@@ -1,0 +1,341 @@
+// A column may have several walkable openings. The same intervals stop feet,
+// headroom, line of sight, projectiles and the navigation search.
+pub fn sectorAt(x: real, z: real) -> int {
+    let a = int(floor((x - minX) / cell))
+    let b = int(floor((z - minZ) / cell))
+    if a < 0 || b < 0 || a >= nx || b >= nz {
+        return -1
+    }
+    return a + b * nx
+}
+
+fn centerX(k: int) -> real = minX + (real(k % nx) + .5) * cell
+
+fn centerZ(k: int) -> real = minZ + (real(k / nx) + .5) * cell
+
+fn bottom(n: int) -> real = spans[2 * n]
+
+fn top(n: int) -> real = spans[2 * n + 1]
+
+pub fn floorAt(x: real, y: real, z: real, body: real, step: real) -> int {
+    let k = sectorAt(x, z)
+    if k < 0 {
+        return -1
+    }
+    for n in offsets[k]..offsets[k + 1] {
+        let low = bottom(n)
+        if low <= y + step + .0005 && top(n) >= max(low, y) + body - .0005 {
+            return n
+        }
+    }
+    return -1
+}
+
+pub fn airAt(x: real, y: real, z: real) -> bool = floorAt(x, y, z, .001, 0.0) >= 0
+
+fn resetWorld() {
+    boxCount = 0
+    decorCount = 0
+    spawnCount = 0
+    padCount = 0
+    ladderCount = 0
+    crossingCount = 0
+    itemCount = 0
+    serial = 0
+    rooms = 0
+}
+
+pub fn beginImport(w: int, d: int, pitch: real, x: real, z: real) -> bool {
+    if w < 4 || w > SIDE || d < 4 || d > SIDE || !(pitch >= .16 && pitch <= 3.0) {
+        return false
+    }
+    if !(abs(x) < 1000.0 && abs(z) < 1000.0) {
+        return false
+    }
+    resetWorld()
+    area = 4
+    nx = w
+    nz = d
+    cell = pitch
+    minX = x
+    minZ = z
+    return true
+}
+
+pub fn indexWorld() -> bool {
+    if offsets[0] != 0 {
+        return false
+    }
+    for k in 0..nx * nz {
+        let a = offsets[k]
+        let b = offsets[k + 1]
+        if b < a || b > AIR || b - a > LEVELS {
+            return false
+        }
+        var high = -2000.0
+        for n in a..b {
+            if !(bottom(n) >= high && top(n) > bottom(n) && top(n) <= 2000.0) {
+                return false
+            }
+            node[n].sector = k
+            node[n].stamp = 0
+            high = top(n)
+        }
+    }
+    rooms = offsets[nx * nz]
+    return rooms > 0
+}
+
+pub fn addSpawn(x: real, y: real, z: real, team: int) {
+    if spawnCount >= 64 || team < 0 || team > 1 {
+        return
+    }
+    let i = spawnCount
+    spawn[i].x = x
+    spawn[i].y = y
+    spawn[i].z = z
+    spawn[i].team = team
+    spawnCount += 1
+}
+
+pub fn setSite(i: int, x: real, y: real, z: real) {
+    if i < 0 || i >= 6 {
+        return
+    }
+    site[i].x = x
+    site[i].y = y
+    site[i].z = z
+}
+
+pub fn pad(x: real, y: real, z: real, vx: real, vy: real, vz: real) {
+    if padCount >= 48 {
+        return
+    }
+    let i = padCount
+    launch[i].x = x
+    launch[i].y = y
+    launch[i].z = z
+    launch[i].vx = clamp(vx, -13.0, 13.0)
+    launch[i].vy = clamp(vy, 6.0, 18.0)
+    launch[i].vz = clamp(vz, -13.0, 13.0)
+    padCount += 1
+}
+
+pub fn ladder(x: real, low: real, z: real, high: real) {
+    if ladderCount >= 64 || !(high > low) {
+        return
+    }
+    let i = ladderCount
+    rung[i].x = x
+    rung[i].z = z
+    rung[i].y = low
+    rung[i].top = high
+    ladderCount += 1
+}
+
+pub fn connect(x: real, y: real, z: real, tx: real, ty: real, tz: real) -> bool {
+    if crossingCount >= 64 {
+        return false
+    }
+    let k = crossingCount
+    let a = floorAt(x, y, z, DUCK, .46)
+    let b = floorAt(tx, ty, tz, DUCK, .46)
+    if a < 0 || b < 0 || a == b {
+        return false
+    }
+    crossing[k].x = x
+    crossing[k].y = y
+    crossing[k].z = z
+    crossing[k].tx = tx
+    crossing[k].ty = ty
+    crossing[k].tz = tz
+    crossing[k].from = a
+    crossing[k].to = b
+    crossingCount += 1
+    return true
+}
+
+pub fn pickup(x: real, y: real, z: real, kind: int) {
+    if itemCount >= 32 {
+        return
+    }
+    let i = itemCount
+    collectible[i].x = x
+    collectible[i].y = y
+    collectible[i].z = z
+    collectible[i].kind = kind
+    collectible[i].taken = 0
+    itemCount += 1
+}
+
+fn beginTown(w: int, d: int) {
+    resetWorld()
+    nx = w
+    nz = d
+    minX = -.5 * real(w)
+    minZ = -.5 * real(d)
+    cell = 1.0
+    for k in 0..w * d {
+        layerCount[k] = 1
+        spans[k * LEVELS * 2] = 0.0
+        spans[k * LEVELS * 2 + 1] = 80.0
+    }
+}
+// Subtract a box from each free column, splitting an opening under a bridge.
+fn occupy(k: int, low: real, high: real) {
+    let start = k * LEVELS
+    var i = start
+    while i < start + layerCount[k] {
+        let a = bottom(i)
+        let b = top(i)
+        if a >= high || b <= low {
+            i += 1
+            continue
+        }
+        let left = low - a > .002
+        let right = b - high > .002
+        if left && right {
+            assert layerCount[k] < LEVELS
+            var j = start + layerCount[k]
+            while j > i {
+                spans[j * 2] = bottom(j - 1)
+                spans[j * 2 + 1] = top(j - 1)
+                j -= 1
+            }
+            spans[i * 2 + 1] = low
+            spans[(i + 1) * 2] = high
+            layerCount[k] += 1
+            return
+        }
+        if left {
+            spans[i * 2 + 1] = low
+        } else if right {
+            spans[i * 2] = high
+        } else {
+            for j in i..start + layerCount[k] - 1 {
+                spans[j * 2] = bottom(j + 1)
+                spans[j * 2 + 1] = top(j + 1)
+            }
+            layerCount[k] -= 1
+            continue
+        }
+        i += 1
+    }
+}
+
+fn compressTown() {
+    var p = 0
+    for k in 0..nx * nz {
+        offsets[k] = p
+        for j in 0..layerCount[k] {
+            let from = k * LEVELS + j
+            spans[2 * p] = bottom(from)
+            spans[2 * p + 1] = top(from)
+            p += 1
+        }
+    }
+    offsets[nx * nz] = p
+    assert indexWorld()
+}
+
+fn box(x: int, y: real, z: int, w: int, h: real, d: int, material: int, tint: int = 0) {
+    let i = boxCount
+    assert i < 1600 && w > 0 && h > 0.0 && d > 0
+    solid[i].x = real(x)
+    solid[i].y = y
+    solid[i].z = real(z)
+    solid[i].w = real(w)
+    solid[i].h = h
+    solid[i].d = real(d)
+    solid[i].surface = material
+    solid[i].tint = tint
+    boxCount += 1
+    for zz in z..z + d {
+        for xx in x..x + w {
+            let k = sectorAt(real(xx) + .5, real(zz) + .5)
+            if k >= 0 {
+                occupy(k, y, y + h)
+            }
+        }
+    }
+}
+
+fn prop(kind: int, x: real, y: real, z: real, yaw: real =
+        0.0, scale: real = 1.0, tint: int = 0) {
+    let i = decorCount
+    assert i < 360
+    art[i].x = x
+    art[i].y = y
+    art[i].z = z
+    art[i].kind = kind
+    art[i].yaw = yaw
+    art[i].scale = scale
+    art[i].tint = tint
+    decorCount += 1
+}
+// DDA checks every crossed cell and vertically clips the ray inside it.
+// The result is a distance, for a normalized direction vector.
+pub fn ray(x: real, y: real, z: real, dx: real,
+    dy: real, dz: real, limit: real) -> real {
+    let k0 = sectorAt(x, z)
+    if k0 < 0 {
+        return .0
+    }
+    var a = k0 % nx
+    var b = k0 / nx
+    let ux = dx < .0 ? -1 : 1
+    let uz = dz < .0 ? -1 : 1
+    let sx = cell / max(.000001, abs(dx))
+    let sz = cell / max(.000001, abs(dz))
+    var tx = abs(dx) < .000001 ? 99999.0 : abs((minX +
+                real(a + int(ux > 0)) * cell - x) / dx)
+    var tz = abs(dz) < .000001 ? 99999.0 : abs((minZ +
+                real(b + int(uz > 0)) * cell - z) / dz)
+    var t = 0.0
+    repeat 520 {
+        if a < 0 || b < 0 || a >= nx || b >= nz {
+            return t
+        }
+        let k = a + b * nx
+        let next = min(limit, min(tx, tz))
+        var ok = false
+        let now = y + dy * t
+        let end = y + dy * next
+        for i in offsets[k]..offsets[k + 1] {
+            if now < bottom(i) - .0001 || now > top(i) + .0001 {
+                continue
+            }
+            if end < bottom(i) && dy < .0 {
+                return max(t, (bottom(i) - y) / dy)
+            }
+            if end > top(i) && dy > .0 {
+                return max(t, (top(i) - y) / dy)
+            }
+            ok = true
+            break
+        }
+        if !ok {
+            return t
+        }
+        if next >= limit {
+            return limit
+        }
+        if tx < tz {
+            a += ux
+            tx += sx
+        } else {
+            b += uz
+            tz += sz
+        }
+        t = next
+    }
+    return t
+}
+
+fn visible(x: real, y: real, z: real, tx: real, ty: real, tz: real) -> bool {
+    let d = sqrt(sqr(tx - x) + sqr(ty - y) + sqr(tz - z))
+    if d < .01 {
+        return true
+    }
+    return ray(x, y, z, (tx - x) / d, (ty - y) / d, (tz - z) / d, d) >= d - .01
+}

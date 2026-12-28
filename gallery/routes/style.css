@@ -21,3 +21,23 @@
 .route #tools #due + output {
   width: 5.2em;
 }
+@media (max-width: 700px) and (orientation: portrait) {
+  .route #tools {
+    gap: 5px;
+    padding-block: 6px max(6px, env(safe-area-inset-bottom));
+    max-height: 31dvh;
+  }
+  .route #tools button,
+  .route #tools select {
+    min-height: 34px;
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .route #tools .range {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .route #tools #due + output {
+    font-size: 12px;
+  }
+}

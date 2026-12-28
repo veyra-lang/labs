@@ -30,17 +30,13 @@ field flow[N] { x: real, y: real, rho: real, wall: int, curl: real }
 field dust[6800] { x: real, y: real }
 
 state inlet = 0.097
-state relax = 1.8292683
+state viscosity = .028
+state relax = 1.0 / (.5 + 3.0 * .028)
 state frame = 0
-state seed = 891
-state repairs = 0
 
-fn rand() -> real {
-    seed ^= seed << 13
-    seed ^= seed >>> 17
-    seed ^= seed << 5
-    return real(seed >>> 8) * (1.0 / 16777216.0)
-}
+rng turbulence = xorshift32(891)
+
+state repairs = 0
 
 fn eq(i: int, u: real, v: real) {
     let a = 1.0 - 1.5 * (sqr(u) + sqr(v))
@@ -70,7 +66,7 @@ pub fn paint(x: int, y: int, r: int, value: int) {
 pub fn init(kind: int) {
     frame = 0
     repairs = 0
-    seed = 891
+    turbulence.seed(891)
     each p in flow {
         p.wall = 0
         p.x = inlet
@@ -97,8 +93,8 @@ pub fn init(kind: int) {
         paint(146, 148, 16, 1)
     }
     each p in dust {
-        p.x = rand() * 432.0
-        p.y = rand() * 216.0
+        p.x = turbulence.real() * 432.0
+        p.y = turbulence.real() * 216.0
     }
 }
 
@@ -195,9 +191,9 @@ pub fn advance(n: int) {
         p.x += flow[i].x * real(n) * 1.6
         p.y += flow[i].y * real(n) * 1.6
         if p.x >= 431.0 || p.x < 0.0 || p.y >= 215.0 ||
-            p.y < 0.0 || flow[i].wall != 0 || rand() < .001 {
-            p.x = rand() * 2.0
-            p.y = rand() * 215.0
+            p.y < 0.0 || flow[i].wall != 0 || turbulence.real() < .001 {
+            p.x = turbulence.real() * 2.0
+            p.y = turbulence.real() * 215.0
         }
     }
 }
@@ -231,6 +227,208 @@ pub fn trace() {
             stream[at].speed = speed
             x += ux * sc
             y += uy * sc
+        }
+    }
+}
+// A controlled shelter experiment. Both drawings share a fixed body,
+// protected rectangle and cell budget. A drawing cannot occupy the target.
+const LIMIT = 640
+
+buffer fixedBody: byte[N]
+buffer designs: byte[2 * N]
+buffer costs: int[2]
+
+state choice = 0
+state bodyKind = 0
+state zoneX = 206
+state zoneY = 89
+state zoneW = 48
+state zoneH = 34
+state meanSpeed = .0
+state peakSpeed = .0
+
+pub fn fluid(speed: real, nu: real) {
+    inlet = clamp(speed, .035, .119)
+    viscosity = clamp(nu, .014, .09)
+    relax = 1.0 / (.5 + 3.0 * viscosity)
+}
+
+pub fn shelter(kind: int) {
+    assert kind >= 0 && kind <= 3
+    bodyKind = kind
+    init(kind)
+    choice = 0
+    zoneX = 206
+    zoneY = 89
+    zoneW = 48
+    zoneH = 34
+    costs[0] = 0
+    costs[1] = 0
+    for i in 0..N {
+        fixedBody[i] = flow[i].wall
+        designs[i] = 0
+        designs[N + i] = 0
+    }
+}
+
+pub fn protect(x: int, y: int, width: int, height: int) -> bool {
+    guard width >= 12 && width <= 96 && height >= 12 && height <= 72 else {
+        return false
+    }
+    guard x >= 9 && x <= W - width - 9 && y >= 5 && y <= H - height - 5 else {
+        return false
+    }
+    for j in (y - 3)..(y + height + 3) {
+        for i in (x - 3)..(x + width + 3) {
+            let at = j * W + i
+            if fixedBody[at] != 0 || designs[at] != 0 || designs[N + at] != 0 {
+                return false
+            }
+        }
+    }
+    zoneX = x
+    zoneY = y
+    zoneW = width
+    zoneH = height
+    return true
+}
+
+fn change(at: int, value: int) {
+    flow[at].wall = value
+    let speed = value == 0 ? inlet : .0
+    flow[at].x = speed
+    flow[at].y = .0
+    flow[at].rho = 1.0
+    flow[at].curl = .0
+    eq(at, speed, .0)
+}
+
+pub fn use(which: int) {
+    assert which == 0 || which == 1
+    let start = which * N
+    choice = which
+    var count = 0
+    for i in 0..N {
+        let added = designs[start + i]
+        assert added <= 1
+        count += added
+        if added != 0 {
+            let x = i % W
+            let y = i / W
+            assert x >= 5 && x < W - 5 && y >= 1 && y < H - 1
+            assert fixedBody[i] == 0
+            assert x < zoneX - 3 || x >= zoneX + zoneW + 3 ||
+                y < zoneY - 3 || y >= zoneY + zoneH + 3
+        }
+        let wall = max(fixedBody[i], added)
+        if flow[i].wall != wall {
+            change(i, wall)
+        }
+    }
+    assert count <= LIMIT
+    costs[which] = count
+}
+
+pub fn stroke(x: int, y: int, radius: int, add: bool) -> int {
+    guard x >= 0 && x < W && y >= 0 && y < H && radius >= 1 && radius <= 12 else {
+        return 0
+    }
+    let start = choice * N
+    let before = costs[choice]
+    for j in max(1, y - radius)..min(H - 1, y + radius + 1) {
+        for i in max(5, x - radius)..min(W - 5, x + radius + 1) {
+            let at = j * W + i
+            if sqr(i - x) + sqr(j - y) > sqr(radius) || fixedBody[at] != 0 {
+                continue
+            }
+            if i >= zoneX - 3 && i < zoneX + zoneW + 3 &&
+                j >= zoneY - 3 && j < zoneY + zoneH + 3 {
+                continue
+            }
+            if designs[start + at] == int(add) {
+                continue
+            }
+            if add && costs[choice] >= LIMIT {
+                continue
+            }
+            designs[start + at] = int(add)
+            costs[choice] += add ? 1 : -1
+            change(at, int(add))
+        }
+    }
+    return costs[choice] - before
+}
+
+pub fn duplicate() {
+    let other = 1 - choice
+    for i in 0..N {
+        designs[other * N + i] = designs[choice * N + i]
+    }
+    costs[other] = costs[choice]
+}
+
+pub fn clearPlan() {
+    for i in 0..N {
+        designs[choice * N + i] = 0
+    }
+    use(choice)
+}
+
+pub fn measure() -> real {
+    var total = .0f64
+    var high = .0
+    for j in zoneY..(zoneY + zoneH) {
+        for i in zoneX..(zoneX + zoneW) {
+            let at = j * W + i
+            assert flow[at].wall == 0
+            let speed = sqrt(sqr(flow[at].x) + sqr(flow[at].y))
+            total += double(speed)
+            high = max(high, speed)
+        }
+    }
+    meanSpeed = real(total / double(zoneW * zoneH))
+    peakSpeed = high
+    return meanSpeed
+}
+
+test "flow control and an independent drawing allowance" {
+    shelter(0)
+    assert abs(relax - 1.0 / (.5 + 3.0 * viscosity)) < .000001
+    assert stroke(106, 106, 4, false) == 0
+    assert stroke(222, 105, 4, true) == 0
+    assert stroke(180, 90, 4, true) > 0
+    assert stroke(180, 90, 4, true) == 0
+    assert !protect(168, 80, 24, 24)
+    duplicate()
+    assert costs[0] == costs[1]
+    use(1)
+    clearPlan()
+    assert costs[0] > 0 && costs[1] == 0
+}
+// Resample the scalar quantity before applying the colour ramp. Contours,
+// streamlines and solid boundaries remain independent device-space paths.
+buffer display: real[N]
+buffer ramp: int[1025]
+buffer raster: int[N * 16]
+
+pub fn rasterize(width: int, height: int, exactCells: bool) {
+    assert width >= 2 && height >= 2 && width <= W * 4 && height <= H * 4
+    let rx = real(W) / real(width)
+    let ry = real(H) / real(height)
+    for y in 0..height {
+        let v = clamp((real(y) + .5) * ry - .5, .0, real(H - 1))
+        let top = int(v) * W
+        let bottom = min(H - 1, int(v) + 1) * W
+        let ty = exactCells ? floor(fract(v) + .5) : fract(v)
+        for x in 0..width {
+            let u = clamp((real(x) + .5) * rx - .5, .0, real(W - 1))
+            let left = int(u)
+            let right = min(W - 1, left + 1)
+            let tx = exactCells ? floor(fract(u) + .5) : fract(u)
+            let a = mix(display[top + left], display[top + right], tx)
+            let b = mix(display[bottom + left], display[bottom + right], tx)
+            let value = clamp(mix(a, b, ty), -1.0, 1.0)
+            raster[y * width + x] = ramp[int(512.0 * (value + 1.0))]
         }
     }
 }

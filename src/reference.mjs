@@ -1,12 +1,38 @@
 // Shared by the editor, web listings and the offline guide. The comparison
 // describes a related construct. It does not imply identical semantics.
 import { lex, parse } from './parser.mjs'
+import { sourceScopes } from './scope.mjs'
 
 const table = Object.create(null)
 function add(key, meaning, lowering, example, chapter = 'language') {
   table[key] = { key, meaning, lowering, example, chapter }
 }
 
+add(
+  'view',
+  'Name a view of one or two numeric buffers. Run the program to see their values.',
+  'Only the names and shape are added to module metadata. A viewer reads a bounded snapshot after execution. No drawing commands are inserted in the loop.',
+  'Python · plt.plot(loss)',
+  'views',
+)
+for (const [name, note, analogue] of [
+  ['plot', 'Connect samples in index order.', 'plt.plot(loss)'],
+  [
+    'bars',
+    'Draw one bar per value from a shared zero line.',
+    'plt.bar(range(len(counts)), counts)',
+  ],
+  ['scatter', 'Plot pairs of coordinates as separate points.', 'plt.scatter(x, y)'],
+  ['path', 'Join pairs of coordinates in their recorded order.', 'plt.plot(x, y)'],
+  ['heatmap', 'Display a rectangular field with one colour per sample.', 'plt.imshow(grid)'],
+])
+  add(
+    'view.' + name,
+    note,
+    'The compiler resolves buffer names and checks their lengths and dimensions. The host draws the samples from a copy.',
+    'Python · ' + analogue,
+    'views',
+  )
 add(
   'fn',
   'Define a function with typed parameters and an optional result.',
@@ -19,6 +45,13 @@ add(
   'A Wasm export points to the compiled function. A native library exposes a vy_call_* wrapper with a status code.',
   'Rust · pub fn score() -> i32 { 42 }',
   'wasm',
+)
+add(
+  'flow',
+  'Give an ordered sequence of computation steps a name and typed inputs.',
+  'The compiler validates every kernel argument, emits one CPU function and records the launch order. Workers and WebGPU can reuse intermediate data between steps.',
+  'WebGPU · dispatchWorkgroups for each compute pass in order',
+  'gpu',
 )
 add(
   'kernel',
@@ -54,9 +87,16 @@ add(
 )
 add(
   'buffer',
-  'Reserve a contiguous array of a fixed length.',
-  'The compiler assigns a byte offset. Each access checks the logical array bounds unless the compiler proves the index safe.',
+  'Reserve a fixed array. Write buffer scores = [2, 5, 1] to infer the length and type, or [0; 128] to repeat a value.',
+  'Values are set once per instance. The compiler stores constant data in the module and fills long runs at startup. Access is checked unless the index is proved safe.',
   'Rust · [f32; 256]',
+  'storage',
+)
+add(
+  'buffer.fill',
+  'Write one value into the whole buffer or a range. scores.fill(5, 1, 4) updates positions 1, 2 and 3.',
+  'Arguments run once from left to right. Bounds and any execution budget are checked before writing. WebAssembly fills bytes directly and copies an expanding prefix for wider cells.',
+  'TypeScript · scores.fill(5, 1, 4) with strict bounds',
   'storage',
 )
 add(
@@ -75,7 +115,7 @@ add(
 )
 add(
   'list',
-  'Keep a variable number of items within a fixed capacity.',
+  'Append items in order. A size reserves a fixed buffer. Empty brackets grow on demand.',
   'A typed buffer holds the items and a counter records the live length. A full push stops at the caller. tryPush returns false instead.',
   'Rust · ArrayVec<i32, 32> from arrayvec',
   'collections',
@@ -281,7 +321,16 @@ for (const [alias, type] of [
   ['f32', 'real'],
   ['f64', 'double'],
 ])
-  table[alias] = { ...table[type], key: alias }
+  add(
+    alias,
+    'A type alias for ' + type + '. To convert a value, write ' + type + '(x).',
+    table[type].lowering +
+      (alias === 'i32'
+        ? ''
+        : ' A suffix such as 1.0' + alias + ' fixes the precision of a literal.'),
+    table[type].example,
+    'numbers',
+  )
 for (const [t, n] of [
   ['true', 1],
   ['false', 0],
@@ -495,6 +544,12 @@ for (const [key, meaning, op, analog] of [
     'NumPy · np.dot(a, b)',
   ],
   [
+    'dotI8',
+    'Multiply matching signed bytes and add the products. Supply two equal byte buffers, a row offset and a vector, or two slices of the same length.',
+    'Each byte is interpreted as a signed eight-bit integer. The sum wraps to 32 bits. Both slices are checked before reading. WebAssembly can widen eight pairs at a time.',
+    'NumPy · a.view(np.int8).astype(np.int32) @ b.view(np.int8).astype(np.int32)',
+  ],
+  [
     'matmul',
     'Multiply two matrices and write into a third.',
     'The compiler checks inner dimensions and rejects overlapping output. It generates loops for rows, columns and shared indices.',
@@ -662,13 +717,15 @@ for (const [key, meaning] of Object.entries({
   log: 'Natural logarithm.',
   log2: 'Base-two logarithm.',
   log10: 'Base-ten logarithm.',
-  pow: 'Raise the first number to the second power.',
+  pow: 'Raise the first argument to the power given by the second. For example, pow(2.0, 3.0) is 8.0.',
 }))
   add(
     key,
     meaning,
     'WebAssembly calls a typed host math import. Native code uses the corresponding math library function.',
-    'JavaScript · Math.' + key + '(…)',
+    'JavaScript · Math.' +
+      key +
+      (key === 'atan2' ? '(y, x)' : key === 'pow' ? '(base, exponent)' : '(x)'),
     'numbers',
   )
 for (const [key, meaning, analog] of [
@@ -723,9 +780,11 @@ for (const [key, meaning, op, analog] of [
 ])
   add(key, meaning, op, analog, 'storage')
 for (const [key, what] of Object.entries({
-  capacity: 'Declared maximum number of items or encoded bytes.',
+  capacity: 'Current space in elements or encoded bytes. This can grow for empty brackets.',
+  limit: 'Largest allowed number of elements or bytes.',
+  reserve: 'Ensure room for at least n elements, returning false if unavailable.',
   empty: 'True when there are no live values.',
-  full: 'True when the logical length reaches capacity.',
+  full: 'True at the declared limit, including on a growing collection.',
   push: 'Append one value. A ring overwrites the oldest item at capacity. A full list reports V3005.',
   tryPush: 'Add one item only if there is space. Return false on a full list or ring.',
   pop: 'Remove and return the last live value.',
@@ -748,7 +807,7 @@ for (const [key, what] of Object.entries({
   add(
     'seq.' + key,
     what,
-    'The operation uses a fixed buffer and a logical length. A ring also keeps the position of its oldest value.',
+    'A fixed collection has a single buffer. A growing list or text may request extra memory up to its limit. A ring tracks the oldest value.',
     'Similar storage · Rust ArrayVec, Python deque or a bounded UTF-8 byte array',
     'collections',
   )
@@ -767,6 +826,13 @@ add(
   'storage',
 )
 add(
+  'field.column',
+  'Read or write one property of a row in a field.',
+  'Each property occupies a separate typed array. The row number selects one element in that array.',
+  'JavaScript · positions.x[row]',
+  'storage',
+)
+add(
   'rows',
   'Read the first dimension of a matrix.',
   'The compiler replaces the property with the declared height.',
@@ -780,43 +846,221 @@ add(
   'NumPy · matrix.shape[1]',
   'tensors',
 )
-for (const [key, meaning] of Object.entries({
-  fill: 'Fill a box. The maximum coordinates are excluded.',
-  line: 'Trace a segment through cells and paint them.',
-  ball: 'Fill cells inside a sphere.',
-  count: 'Count cells of a material.',
-  get: 'Read the material at one coordinate.',
-  set: 'Change a material and mark affected chunks.',
-  replace: 'Replace occurrences of one material with another.',
-  inside: 'Test whether a coordinate lies in the world.',
-  index: 'Convert (x, y, z) into a contiguous cell offset.',
-  chunkId: 'Find the region that owns this cell.',
-  rebuild: 'Recount solid cells and mark every chunk for rebuilding.',
-  markAll: 'Mark the whole world dirty.',
-  neighbors: 'Count neighbouring occupied faces.',
-  top: 'Find the highest solid cell in a column.',
-  overlaps: 'Test a box for contact with occupied cells.',
-  pick: 'Walk a ray through the voxel grid to find a hit.',
-  mesh: 'Generate the visible quads of one chunk.',
-  noise: 'Sample deterministic terrain noise.',
-  dirty: 'Visit the chunk IDs whose surface needs an update.',
-  cells: 'Access the byte array that stores the material IDs.',
-  width: 'Read the size along X.',
-  height: 'Read the size along Y.',
-  depth: 'Read the size along Z.',
-  side: 'Read the chunk edge length.',
-  chunks: 'Read the total number of chunks.',
-  faces: 'Read the current packed face buffer.',
-  solid: 'Read the number of nonempty cells.',
-}))
-  add(
-    'world.' + key,
-    meaning,
-    'World operations expand to checked Veyra functions and storage. X is contiguous, then Z, then Y. Each material takes one byte.',
-    'Comparable approach · a chunked voxel grid in C++',
-    'voxels',
+// Both grids index X first, followed by Z and Y. Occupancy differs from density.
+for (const kind of ['world', 'volume']) {
+  const block = kind === 'world'
+  const chapter = block ? 'voxels' : 'volume'
+  const grid = (key, meaning, op, analog) => add(kind + '.' + key, meaning, op, analog, chapter)
+  for (const [axis, key] of [
+    ['X', 'width'],
+    ['Y', 'height'],
+    ['Z', 'depth'],
+  ]) {
+    grid(
+      key,
+      'Read the grid size along ' + axis + '.',
+      'This constant comes from the declaration. Valid coordinates start at zero and end one below it.',
+      'JavaScript · grid.' + key,
+    )
+    grid(
+      'chunk' + axis,
+      'Read the number of chunks along ' + axis + '.',
+      'An incomplete chunk at the far edge still counts as one.',
+      'JavaScript · Math.ceil(' + key + ' / side)',
+    )
+    grid(
+      'hit' + axis,
+      block
+        ? 'Read the ' + axis + ' coordinate of the cell hit by pick.'
+        : 'Read the ' + axis + ' coordinate of the last surface crossing.',
+      block
+        ? 'The hit position is an integer cell address. A miss sets each coordinate to −1.'
+        : 'The ray method records a continuous position only on success. A miss leaves the previous coordinates in place.',
+      'Graphics · ' + (block ? 'cell' : 'intersection') + '.' + axis.toLowerCase(),
+    )
+    if (block)
+      grid(
+        'n' + axis.toLowerCase(),
+        'Read the ' + axis + ' component of the face normal after pick.',
+        'The crossed axis has sign +1 or −1. All components are zero on a miss or when the ray starts inside a solid cell.',
+        'Graphics · normal.' + axis.toLowerCase(),
+      )
+  }
+  grid(
+    'side',
+    'Read the edge length of a chunk.',
+    'The same power of two applies to every axis. The final chunk can be shorter.',
+    'JavaScript · chunkSize',
   )
+  grid(
+    'chunks',
+    'Read the total number of chunks.',
+    'A chunk ID ranges from zero to one below this count.',
+    'JavaScript · chunkX * chunkY * chunkZ',
+  )
+  grid(
+    'inside',
+    'Check integer coordinates before accessing the grid.',
+    'All three coordinates must be nonnegative and below the size of their axis.',
+    'Python · 0 <= x < width and 0 <= y < height and 0 <= z < depth',
+  )
+  grid(
+    'index',
+    'Find the flat array offset of valid coordinates.',
+    'Check bounds with inside first. The formula assumes valid inputs.',
+    'JavaScript · x + width * (z + depth * y)',
+  )
+  grid(
+    'chunkId',
+    'Find the chunk that contains a grid point.',
+    'Outside the grid the result is −1. Within it, the three chunk coordinates are flattened in X, Z, Y order.',
+    'JavaScript · cx + chunkX * (cz + chunkZ * cy)',
+  )
+  grid(
+    'markAll',
+    'Schedule every chunk for remeshing.',
+    'Sets all chunk flags while preserving the grid data.',
+    'C++ · dirty.set() on a bitset',
+  )
+  grid(
+    'cells',
+    'Read one material byte per grid point.',
+    block
+      ? 'Material 0 is air. After direct host writes use rebuild to restore the occupancy counts and dirty flags.'
+      : 'Treat this array as read-only. Samples below density 0.5 carry material 0.',
+    'JavaScript · new Uint8Array(width * depth * height)',
+  )
+  grid(
+    'palette',
+    'Name a material for this grid.',
+    'The compiler assigns consecutive byte IDs in declaration order. The first entry, air, has ID 0.',
+    'C++ · enum class Material : uint8_t { Air, Stone }',
+  )
+  grid(
+    'filled',
+    'Read the number of occupied points in each chunk.',
+    block
+      ? 'A nonzero material contributes one to its chunk counter.'
+      : 'Samples with density at least 0.5 count as occupied.',
+    'JavaScript · filled[chunkId]',
+  )
+  grid(
+    'solid',
+    'Read the total number of occupied points.',
+    'Edits maintain this count alongside the per-chunk counters. Reading it avoids scanning the grid.',
+    'Python · sum(filled)',
+  )
+  grid(
+    'distance',
+    'Read how far the ray travelled before a hit.',
+    block
+      ? 'A miss resets the distance to zero. Test the returned material ID to distinguish a miss from starting inside a block.'
+      : 'The ray direction is normalised. The distance is measured in lattice spacings and a miss sets it to −1.',
+    'Graphics · distance(origin, hit)',
+  )
+}
+for (const [key, meaning, op, analog] of [
+  [
+    'fill',
+    'Fill a box with one material.',
+    'The lower corner is included. Each maximum coordinate is excluded. The return value counts changed cells.',
+    'NumPy · cells[y0:y1, z0:z1, x0:x1] = material',
+  ],
+  [
+    'line',
+    'Draw a segment of blocks.',
+    'The longest axis determines the step count. The other coordinates are rounded at each step.',
+    'Graphics · digital differential analyser',
+  ],
+  [
+    'ball',
+    'Paint a solid sphere of blocks.',
+    'The integer brush compares squared distances within a clipped box.',
+    'JavaScript · dx*dx + dy*dy + dz*dz <= r*r',
+  ],
+  [
+    'count',
+    'Count cells with a specific material ID.',
+    'The generated function visits material bytes in the grid.',
+    'Python · cells.count(material) on a list',
+  ],
+  [
+    'get',
+    'Read a material at integer coordinates.',
+    'A request outside the grid returns air, material 0.',
+    'JavaScript · inside(x,y,z) ? cells[index(x,y,z)] : 0',
+  ],
+  [
+    'set',
+    'Change one cell and mark affected chunks.',
+    'A successful edit updates the material and occupancy counts. A boundary change can invalidate a neighbouring surface.',
+    'Graphics · a voxel edit with mesh invalidation',
+  ],
+  [
+    'replace',
+    'Replace one material within a box.',
+    'A negative old ID matches every material. Upper coordinates are exclusive.',
+    'NumPy · box[box == old] = replacement',
+  ],
+  [
+    'rebuild',
+    'Recount occupied cells after direct writes.',
+    'Scans the block grid, repairs the counters and marks all chunks for remeshing.',
+    'NumPy · np.count_nonzero(cells) plus mesh invalidation',
+  ],
+  [
+    'neighbors',
+    'Count occupied cells sharing a face.',
+    'Checks the two neighbours on each axis. Corners and diagonals do not count.',
+    'Graphics · a six-neighbour stencil',
+  ],
+  [
+    'top',
+    'Find the highest solid cell in a column.',
+    'Searches down the Y axis. An empty column returns −1.',
+    'Python · max(occupied_heights, default=-1)',
+  ],
+  [
+    'overlaps',
+    'Test a box for occupied cells.',
+    'The box is clipped to the grid. Touching a face without entering the block does not count.',
+    'Graphics · axis-aligned box overlap',
+  ],
+  [
+    'pick',
+    'Find the first solid cell along a ray.',
+    'Walks cell boundaries for at most 8,192 iterations. Returns the hit material ID or zero on a miss.',
+    'Graphics · voxel traversal',
+  ],
+  [
+    'mesh',
+    'Extract visible quads from one chunk.',
+    'Coplanar faces with matching material and direction can share a rectangle. Returns a quad count.',
+    'Graphics · greedy meshing',
+  ],
+  [
+    'noise',
+    'Sample deterministic terrain noise.',
+    'The seed and integer X and Z coordinates pick corner values. Smooth interpolation blends them.',
+    'Graphics · 2D value noise',
+  ],
+  [
+    'dirty',
+    'Visit chunk IDs awaiting a surface update.',
+    'An edit sets affected bits. Meshing a chunk clears its flag.',
+    'C++ · a bitset of pending chunks',
+  ],
+  [
+    'faces',
+    'Read packed quads from the last successful mesh call.',
+    'Each face uses two 32-bit words. Copy the used portion before extracting another chunk.',
+    'JavaScript · faces.subarray(0, 2 * quads)',
+  ],
+])
+  add('world.' + key, meaning, op, analog, 'voxels')
 for (const [key, meaning] of Object.entries({
+  field:
+    'Read the value accepted by the most recent successful unpack. Packing a record does not update this value.',
   size: 'Read the exact frame length including the header.',
   pack: 'Encode a complete record into the packet buffer.',
   unpack: 'Check the header and frame length, then commit all fields.',
@@ -829,15 +1073,426 @@ for (const [key, meaning] of Object.entries({
     'Python · struct.pack and struct.unpack',
     'network',
   )
+add(
+  'rng',
+  'Declare an independent, reproducible random stream with an integer seed.',
+  'A stream occupies one 32-bit global. WebAssembly and native code execute the same wrapping steps without a system call. Use a separate stream per game system.',
+  'C++ · a seeded random engine, such as std::minstd_rand',
+  'random',
+)
+add(
+  'xorshift32',
+  'Replay older simulations that use the xorshift32 sequence.',
+  'The three shifts are 13 left, 17 right and 5 left. Zero is remapped to one to avoid a fixed point.',
+  'JavaScript · x ^= x << 13, x ^= x >>> 17, x ^= x << 5',
+  'random',
+)
+for (const [key, meaning, op, analog] of [
+  [
+    'state',
+    'Read the current stream state without advancing it.',
+    'The host can snapshot this global alongside the rest of the simulation.',
+    'Python · Random.getstate()',
+  ],
+  [
+    'seed',
+    'Start or resume the sequence at this integer.',
+    'The call writes a single global. A seed of zero is valid for the default stream.',
+    'Python · Random.seed(n)',
+  ],
+  [
+    'next',
+    'Advance the stream by one word.',
+    'The default engine updates a 32-bit state and permutes its bits. The returned int can be negative.',
+    'Java · Random.nextInt()',
+  ],
+  [
+    'real',
+    'Draw a real number from zero up to, but excluding, one.',
+    'Converts the upper 24 bits to a multiple of 2⁻²⁴.',
+    'Java · Random.nextFloat()',
+  ],
+  [
+    'signed',
+    'Draw a real from -1 up to, but excluding, 1.',
+    'One real draw is doubled and shifted down by one.',
+    'Rust · rng.random_range(-1.0..1.0)',
+  ],
+  [
+    'int',
+    'Draw an integer in the half-open interval [lo, hi).',
+    'The compiler emits a rejection loop to avoid the bias of a simple remainder. An empty interval stops before the stream advances.',
+    'Python · rng.randrange(lo, hi)',
+  ],
+  [
+    'roll',
+    'Roll a die with a positive number of sides.',
+    'Draws in [0, sides) and adds one.',
+    'Python · rng.randint(1, sides)',
+  ],
+  [
+    'chance',
+    'Test a probability with one random draw.',
+    'Compares a real in [0, 1) to p. Even 0 and 1 advance the stream once.',
+    'JavaScript · Math.random() < p',
+  ],
+  [
+    'shuffle',
+    'Reorder a fixed buffer in place.',
+    'Uses a Fisher–Yates shuffle. The swap uses a temporary scalar without allocating a second copy.',
+    'Python · rng.shuffle(items)',
+  ],
+  [
+    'pick',
+    'Choose a single element without removing it.',
+    'Draws a valid index into a non-empty fixed buffer and returns that element.',
+    'Python · rng.choice(items)',
+  ],
+])
+  add('rng.' + key, meaning, op, analog, 'random')
+
+add(
+  'curve',
+  'Define a value at exact times. Sample it in any order, in seconds.',
+  'The compiler orders time comparisons into a balanced tree. Each segment evaluates a polynomial. There is no cursor, array or heap allocation.',
+  'Godot · Curve.sample or an Animation track',
+  'motion',
+)
+for (const [key, meaning, op, analog] of [
+  [
+    'at',
+    'Compute the value at this time.',
+    'At a key, use its exact value. Between keys, use the easing on the destination.',
+    'Unity · AnimationCurve.Evaluate(time)',
+  ],
+  [
+    'velocity',
+    'Return the change per second.',
+    'Evaluate the derivative of the segment and negate it on a return trip. A held segment has zero speed.',
+    'Calculus · first derivative',
+  ],
+  [
+    'duration',
+    'Read the time of the last key.',
+    'The compiler inserts this real constant at the use site.',
+    'Web Animations · one-way duration in seconds',
+  ],
+  [
+    'keys',
+    'Read the number of keys.',
+    'An int constant. The first key at zero counts.',
+    'JavaScript · keyframes.length',
+  ],
+  [
+    'period',
+    'Read the length of one full path.',
+    'The period doubles for pingpong. It equals the duration for a single pass or loop.',
+    'CSS · duration of a complete cycle',
+  ],
+  [
+    'mode.once',
+    'Play once and stay at the endpoint.',
+    'Times outside the curve return the nearest endpoint and zero speed.',
+    'CSS · animation-fill-mode: both',
+  ],
+  [
+    'mode.loop',
+    'Repeat from the first key.',
+    'Take the fractional part of time divided by the duration. Negative times wrap too.',
+    'CSS · animation-iteration-count: infinite',
+  ],
+  [
+    'mode.pingpong',
+    'Move forward, then retrace the same path.',
+    'Reflect time in the second half of a cycle. Velocity changes sign on the way back.',
+    'CSS · animation-direction: alternate',
+  ],
+  [
+    'ease.hold',
+    'Jump at the destination key.',
+    'Keep the starting value throughout the open segment.',
+    'CSS · steps(1, end)',
+  ],
+  [
+    'ease.linear',
+    'Move at a constant speed between two keys.',
+    'Interpolate by the fraction of the interval already travelled.',
+    'GLSL · mix(a, b, t)',
+  ],
+  [
+    'ease.smooth',
+    'Start and finish a segment at rest.',
+    'Apply the cubic weight u²(3 − 2u) to the distance.',
+    'GLSL · smoothstep(0, 1, u)',
+  ],
+  [
+    'ease.smoother',
+    'Start and finish with zero velocity and zero acceleration.',
+    'Apply a quintic polynomial to normalised time.',
+    'Interpolation · smootherstep',
+  ],
+  [
+    'ease.easeIn',
+    'Start at rest and accelerate.',
+    'The position changes by the square of the time fraction.',
+    'JavaScript · u * u',
+  ],
+  [
+    'ease.easeOut',
+    'Slow down to a stop.',
+    'Multiply the time fraction by two minus itself.',
+    'JavaScript · 1 - (1 - u) ** 2',
+  ],
+])
+  add('curve.' + key, meaning, op, analog, 'motion')
+
+add(
+  'volume',
+  'Declare a 3D grid of sampled densities with a material palette.',
+  'Each sample uses one 32-bit float and one material byte. A shared vertex and index workspace handles one chunk at a time.',
+  'Rust · a scalar grid and a Surface Nets extractor',
+  'volume',
+)
+for (const [key, meaning, op, analog] of [
+  [
+    'material',
+    'Read the palette ID at integer coordinates.',
+    'Solid samples have a nonzero ID. Empty and out-of-bounds samples return zero.',
+    'integer texture lookup',
+  ],
+  [
+    'clear',
+    'Empty the volume and schedule a complete mesh update.',
+    'The operation visits every sample, zeros densities and materials and updates the occupancy counts.',
+    'clearing a 3D texture',
+  ],
+  [
+    'density',
+    'Read the raw sample densities.',
+    'Use values in [0, 1] for the shape. A value of 0.5 or greater counts as solid. Edit through the volume methods.',
+    'a single-channel floating-point texture',
+  ],
+  [
+    'spacing',
+    'Read the sample step currently used for extraction.',
+    'The default is one. The detail method accepts powers of two up to the chunk edge.',
+    'a mesh sampling stride',
+  ],
+  [
+    'vertices',
+    'Read the vertex count from the last successful mesh call.',
+    'Only the first three times this count of position and normal values are in use.',
+    'a vertex count',
+  ],
+  [
+    'triangles',
+    'Read the triangle count from the last successful mesh call.',
+    'Each triangle references three vertices in the current chunk.',
+    'an index count divided by three',
+  ],
+  [
+    'positions',
+    'Read vertex positions from the current chunk mesh.',
+    'Each vertex occupies three floats in X, Y, Z order. Copy the used portion before the next mesh call.',
+    'a position attribute',
+  ],
+  [
+    'normals',
+    'Read the direction used to light each vertex.',
+    'Three floats store each normal. A zero gradient falls back to the positive Y direction.',
+    'a normal attribute',
+  ],
+  [
+    'materials',
+    'Read the material ID of each mesh vertex.',
+    'There is one palette byte per vertex in the extracted chunk.',
+    'a palette index attribute',
+  ],
+  [
+    'indices',
+    'Read the triangles of the current chunk.',
+    'Each consecutive triple of integers names three vertices. The next mesh call reuses this buffer.',
+    'an index buffer',
+  ],
+  [
+    'get',
+    'Read a density at integer coordinates.',
+    'Out of bounds the value is zero. Inside, X is contiguous, then Z and Y.',
+    'grid[x, y, z]',
+  ],
+  [
+    'sample',
+    'Read density between lattice points.',
+    'Trilinear interpolation blends the eight surrounding densities.',
+    'textureSample on a 3D texture',
+  ],
+  [
+    'set',
+    'Change a sample and optionally the material.',
+    'A changed point invalidates chunks whose surface can depend on that point. The affected region extends by the current sample spacing.',
+    'a grid write and a dirty-region update',
+  ],
+  [
+    'ball',
+    'Add a sphere of material.',
+    'The brush clips its bounding box to the volume and writes a fractional shell.',
+    'a union with a sphere',
+  ],
+  [
+    'carve',
+    'Remove a sphere of material.',
+    'One brush updates both the field and the affected chunks.',
+    'a sphere subtraction',
+  ],
+  [
+    'stroke',
+    'Sweep material between two points.',
+    'Samples the distance to the nearest point of a line segment.',
+    'a capsule union',
+  ],
+  [
+    'tunnel',
+    'Subtract a capsule between two points.',
+    'A swept sphere cuts through an overhang and invalidates only the affected area.',
+    'a capsule subtraction',
+  ],
+  [
+    'paint',
+    'Recolour solid samples inside a sphere.',
+    'The brush preserves the density and edits material IDs.',
+    'a 3D paint tool',
+  ],
+  [
+    'mesh',
+    'Extract indexed triangles for one chunk.',
+    'One vertex is shared by faces incident to a cell. The next mesh call overwrites the output buffers.',
+    'surface nets',
+  ],
+  [
+    'ray',
+    'Look for a crossing of the density threshold.',
+    'Advances by 0.25 units, then uses ten bisections. A very thin grazing intersection can be missed.',
+    'fixed-step ray marching',
+  ],
+  [
+    'detail',
+    'Set uniform sample spacing.',
+    'A new power-of-two step invalidates all chunks. Each doubling can hide small details.',
+    'a discrete level of detail',
+  ],
+  [
+    'dirty',
+    'Iterate over the chunks that may have changed.',
+    'A compact bit set is cleared one chunk at a time by successful extraction.',
+    'a dirty bit set',
+  ],
+  [
+    'smooth',
+    'Use interpolated edge crossings and smooth normals.',
+    'Average the intersection points in each cell and use the local density gradient for its normal.',
+    'smooth-shaded surface nets',
+  ],
+  [
+    'faceted',
+    'Snap vertices to a coarser pattern inside each cell.',
+    'The renderer can compute a normal per triangle to keep the surface visibly faceted.',
+    'flat shading',
+  ],
+  [
+    'block',
+    'Place each vertex at the centre of its cell.',
+    'Adjacent coplanar faces remain separate in this mode. For greedy face merging, use world.',
+    'a block mesh',
+  ],
+])
+  add('volume.' + key, meaning, op, 'Graphics · ' + analog, 'volume')
+add(
+  'limit',
+  'Set a hard ceiling on a growable list or string.',
+  'Space is requested on demand, starting with up to eight slots. The compiler checks the worst case against the storage budget.',
+  'Rust · Vec::try_reserve with an explicit size check',
+  'collections',
+)
+add(
+  'big',
+  'Declare exact signed integer storage with a decimal digit budget.',
+  'Groups of four decimal digits occupy 32-bit words. Each variable has two banks. A successful operation changes the active bank only after the new value is complete.',
+  'Python · int or Rust · num_bigint::BigInt with an explicit digit ceiling',
+  'big',
+)
+add(
+  'n',
+  'Keep a decimal integer exact from the first digit, including digits beyond the range of int.',
+  'The compiler packs groups of four digits directly into program data. No floating point conversion is involved.',
+  'JavaScript · 9007199254740993n',
+  'big',
+)
+for (const [key, meaning] of Object.entries({
+  digits: 'Read the number of decimal digits, without the sign. Zero has one digit.',
+  negative: 'Read the sign of this number.',
+  capacity: 'Read the maximum number of decimal digits.',
+  digit: 'Read a digit starting at zero on the right, or return -1 if out of bounds.',
+  writeTo:
+    'Format the signed decimal digits in a text collection. Returns false if they do not fit.',
+  compare: 'Return -1, 0 or 1 for less, equal or greater.',
+  set: 'Copy an exact integer.',
+  add: 'Add an integer.',
+  sub: 'Subtract an integer.',
+  mul: 'Multiply by an integer.',
+  div: 'Divide and truncate towards zero.',
+  rem: 'Take the signed remainder.',
+  negate: 'Change the sign.',
+})) {
+  add(
+    'big.' + key,
+    meaning,
+    'The implementation uses bounded decimal arrays in the generated program on both targets.',
+    'JavaScript · BigInt arithmetic',
+    'big',
+  )
+  if (['set', 'add', 'sub', 'mul', 'div', 'rem', 'negate'].includes(key))
+    add(
+      'big.try' + key[0].toUpperCase() + key.slice(1),
+      meaning + ' Return false on failure.',
+      'Overflow or division by zero leaves the previous value readable.',
+      'Rust · checked arithmetic',
+      'big',
+    )
+}
 export const terms = Object.freeze(table)
-export const describe = key => table[key]
+const sequences = new Set(['text', 'list', 'ring'])
+const shared = new Set(['capacity', 'limit', 'reserve', 'empty', 'full', 'clear'])
+const values = new Set(['push', 'tryPush', 'pop', 'first', 'last', 'get'])
+function memberKey(kind, name) {
+  if (!sequences.has(kind)) return kind + '.' + name
+  if (name === 'len') return 'len'
+  if (!shared.has(name)) {
+    if (name === 'shift') {
+      if (kind !== 'ring') return
+    } else if (values.has(name)) {
+      if (kind === 'text') return
+    } else if (kind !== 'text') return
+  }
+  return 'seq.' + name
+}
+export function describe(key) {
+  if (typeof key !== 'string') return
+  if (table[key]) return table[key]
+  const [owner, name, ...extra] = key.split('.')
+  if (extra.length || !name || !sequences.has(owner)) return
+  const entry = table[memberKey(owner, name)]
+  if (entry) return { ...entry, key }
+}
 
 // Look up names using the surrounding program, so a call to a user-defined
 // step() never acquires the meaning of Net.step().
-export function references(source) {
+export function references(source, project = {}) {
   const decls = new Map(),
-    types = new Map(),
+    definitions = new Map(),
+    locals = project.locals ?? new Map(),
+    frames = new Map(),
     out = new Map()
+  const definition = name => definitions.get(name) ?? project.globals?.get(name)
   let tokens
   try {
     tokens = lex(source, '<listing>', true)
@@ -845,12 +1500,44 @@ export function references(source) {
     return out
   }
   try {
-    for (const def of parse(source, '<listing>')) {
+    const defs = parse(source, '<listing>')
+    for (const def of defs) {
       if (def.test !== undefined) continue
+      if (def.kind === 'view') {
+        frames.set(def.t.pos, { key: 'view', context: def.title })
+        frames.set(def.mode.pos, { key: 'view.' + def.mode.text, context: def.title })
+        continue
+      }
       const name = def.id.text
-      types.set(name, def.kind)
+      definitions.set(name, def)
+      for (const field of def.fields ?? [])
+        frames.set(field.id.pos, {
+          key: def.kind === 'packet' ? 'packet.field' : 'field.column',
+          context: name + '.' + field.id.text + ' · ' + field.ty,
+        })
+      for (const [index, color] of (def.palette ?? []).entries())
+        frames.set(color.pos, {
+          key: def.kind + '.palette',
+          context: name + '.' + color.text + ' · ' + index,
+        })
+      for (const layer of def.layers ?? [])
+        frames.set(layer.act.pos, { key: layer.act.text, context: name })
       let note = ''
-      if (def.kind === 'net') {
+      if (def.kind === 'curve') {
+        const mode = def.mode?.text ?? 'once'
+        note = name + ' · ' + def.keys.length + ' keys · ' + mode
+        if (def.mode) frames.set(def.mode.pos, { key: 'curve.mode.' + mode, context: note })
+        for (const p of def.keys)
+          if (p.easing)
+            frames.set(p.easing.pos, { key: 'curve.ease.' + p.easing.text, context: note })
+      } else if (def.kind === 'packet')
+        note = name + ' · ' + def.fields.length + (def.fields.length === 1 ? ' field' : ' fields')
+      else if (def.kind === 'rng')
+        note =
+          name +
+          ' · 4 bytes · ' +
+          (def.x.name === 'xorshift32' ? 'xorshift32' : 'PCG RXS-M-XS 32/32')
+      else if (def.kind === 'net') {
         const sizes = [def.dims[0], ...def.layers.map(v => v.width)]
         if (sizes.every(n => n?.kind === 'num')) {
           const dims = sizes.map(n => n.value)
@@ -863,10 +1550,12 @@ export function references(source) {
             weights.toLocaleString('en-US') +
             ' trainable parameters'
         }
+      } else if (def.kind === 'big') {
+        note = name + ' · ' + (def.size.value ?? 'bounded') + ' decimal digits'
       } else if (def.kind === 'fn') {
         note =
           name + '(' + def.params.map(p => p.id.text + ': ' + p.ty).join(', ') + ') → ' + def.ty
-      } else if (def.kind === 'world' || def.kind === 'tensor') {
+      } else if (def.kind === 'world' || def.kind === 'volume' || def.kind === 'tensor') {
         if (def.dims.every(d => d.kind === 'num'))
           note = name + ' · ' + def.dims.map(d => d.value).join(' × ')
       } else if (def.size?.kind === 'num')
@@ -875,41 +1564,75 @@ export function references(source) {
           ' · ' +
           def.size.value.toLocaleString('en-US') +
           (def.kind === 'text' ? ' bytes' : ' slots')
-      if (note) decls.set(name, note)
+      decls.set(name, note || name)
     }
+    if (!project.locals) sourceScopes(defs, { references: locals, tests: true })
   } catch {
     /* Partial input in the editor still gets keyword help. */
   }
   const tokensOnly = tokens.filter(t => t.kind !== 'comment')
+  const calls = [],
+    indices = []
+  let indexedOwner
   for (const [i, t] of tokensOnly.entries()) {
     if (t.kind === 'end' || t.kind === 'text') continue
     const word = t.text,
       prev = tokensOnly[i - 1]?.text,
       next = tokensOnly[i + 1]?.text
-    const owner = prev === '.' ? tokensOnly[i - 2]?.text : undefined
-    const kind = types.get(owner)
-    const group = ['text', 'list', 'ring'].includes(kind) ? 'seq' : kind
+    if (word === '(')
+      calls.push(
+        tokensOnly[i - 2]?.text === '.' ? definition(tokensOnly[i - 3]?.text)?.kind : undefined,
+      )
+    if (word === ')') calls.pop()
+    if (word === '[') indices.push(prev)
+    if (word === ']') indexedOwner = indices.pop()
+    // A parameter or loop variable named count, limit or index has its own
+    // binding. A keyword card would describe an unrelated operation.
+    if (locals.has(t.pos)) continue
+    const token = prev === '.' ? tokensOnly[i - 2] : undefined
+    const alias = token && locals.get(token.pos)
+    const owner =
+      alias?.kind === 'each' ? alias.ty : token?.text === ']' ? indexedOwner : token?.text
+    const def = definition(owner)
+    const kind = def?.kind
     let key = word,
       context
+    if (frames.has(t.pos)) {
+      const term = frames.get(t.pos)
+      if (table[term.key]) out.set(t.pos, { ...term, token: word })
+      continue
+    }
+    if (!token && word === 'view' && !definition(word)) continue
+    if (!token && word === 'curve' && definition(next)?.kind !== 'curve' && !definition(word))
+      continue
     if (t.kind === 'num') {
-      const suffix = word.match(/(?:ms|deg|f64|f32|s)$/)
+      const suffix = word.match(/(?:ms|deg|f64|f32|s|n)$/)
       if (!suffix || /^0[xXbB]/.test(word)) continue
       key = suffix[0]
-    } else if (owner) {
-      if (table[group + '.' + word]) key = group + '.' + word
+    } else if (token) {
+      const field = def?.fields?.find(x => x.id.text === word)
+      const member = memberKey(kind, word)
+      const material = def?.palette?.findIndex(x => x.text === word) ?? -1
+      if (field) {
+        key = kind === 'packet' ? 'packet.field' : 'field.column'
+        context = owner + '.' + word + ' · ' + field.ty
+      } else if (material >= 0) {
+        key = kind + '.palette'
+        context = owner + '.' + word + ' · ' + material
+      } else if (table[member]) key = member
       else if (!['index', 'len', 'rows', 'cols'].includes(word)) continue
-      context = decls.get(owner)
-    } else if (
-      next === ':' &&
-      (word === 'rate' || word === 'momentum') &&
-      [...types.values()].includes('net')
-    ) {
+      context ??= decls.get(owner) ?? owner
+    } else if (next === ':' && (prev === '(' || prev === ',')) {
+      if (calls.at(-1) !== 'net' || (word !== 'rate' && word !== 'momentum')) continue
       key = 'net.' + word
-    } else if (decls.has(word)) {
-      key = types.get(word)
-      context = decls.get(word)
-    } else if (next && types.get(next) === word) context = decls.get(next)
-    if (key === 's' && t.kind !== 'num') continue
+    } else if (definition(word)) {
+      key = definition(word).kind
+      context = decls.get(word) ?? word
+    } else if (next && definition(next)?.kind === word) context = decls.get(next)
+    else if (word === 'count' && next !== '(') continue
+    else if (word === 'limit' && prev !== ']') continue
+    else if (['index', 'len', 'rows', 'cols'].includes(word)) continue
+    if ((key === 's' || key === 'n') && t.kind !== 'num') continue
     if (key === '_' && next !== '=>') continue
     if (!table[key]) continue
     out.set(t.pos, { key, context, token: word })

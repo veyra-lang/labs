@@ -6,7 +6,7 @@ export const html = s =>
     .replaceAll('"', '&quot;')
 export function highlight(s) {
   const words =
-    /\/\/[^\n]*|^#[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|\b(?:pub|fn|let|var|state|const|list|ring|text|buffer|field|mask|net|tensor|each|in|if|else|guard|unless|match|for|repeat|while|return|break|continue|true|false|packet|test|assert|world|kernel|class|type|from|import|function|export|struct|mut|func|range|def|auto|await|async|new|void|of|as)\b|\b(?:int|real|double|bool|f32|f64|i32|void|number|string|boolean|byte|float32|float|Float32Array|Uint8Array)\b|\b(?:0x[\da-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:ms|s|deg)?)\b|[\p{L}_][\p{L}\d_]*(?=\s*\()/gmu
+    /\/\/[^\n]*|^#[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|\b(?:pub|fn|let|var|state|rng|big|const|list|ring|text|buffer|field|mask|net|tensor|each|in|if|else|guard|unless|match|for|repeat|while|return|break|continue|true|false|packet|test|assert|world|volume|kernel|flow|class|type|from|import|function|export|struct|mut|func|range|def|auto|await|async|new|void|of|as)\b|\b(?:int|real|double|bool|f32|f64|i32|void|number|string|boolean|byte|float32|float|Float32Array|Uint8Array)\b|\b(?:0x[\da-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:ms|s|deg)?)\b|[\p{L}_][\p{L}\d_]*(?=\s*\()/gmu
   let out = '',
     pos = 0
   for (const m of s.matchAll(words)) {
@@ -31,7 +31,7 @@ export function highlight(s) {
 import { lex } from '../../src/parser.mjs'
 import { references } from '../../src/reference.mjs'
 const controls = new Set(
-  'pub fn kernel const state let var buffer field mask net world packet tensor chunk each in if else unless guard match for repeat while break continue return test assert list ring text'.split(
+  'pub fn kernel flow const state let var buffer field mask net world volume rng big packet tensor chunk each in if else unless guard match for repeat while break continue return test assert list ring text'.split(
     ' ',
   ),
 )
@@ -58,7 +58,11 @@ export function veyraCode(source, { overlay = false } = {}) {
           ? 'value'
           : scalar.has(word)
             ? 'type'
-            : controls.has(word)
+            : controls.has(word) ||
+                (info?.key === 'view' && word === 'view') ||
+                (info?.key === 'curve' && word === 'curve') ||
+                info?.key?.startsWith('curve.mode.') ||
+                info?.key?.startsWith('curve.ease.')
               ? 'keyword'
               : t.kind === 'id' && tokens[i + 1]?.text === '('
                 ? 'call'

@@ -78,9 +78,21 @@ export function pointLayout(x, y) {
   return {
     bytes,
     length: n,
+    at(i) {
+      integer(i, 0, n - 1)
+      return [a['dotData.x'][i], a['dotData.y'][i]]
+    },
     map([x0, x1, y0, y1], width, height) {
       ;[x0, x1, y0, y1, width, height].forEach(finite)
       if (x0 >= x1 || y0 >= y1 || width <= 0 || height <= 0) throw RangeError('Empty display range')
+      ;[
+        x1 - x0,
+        y1 - y0,
+        width / (x1 - x0),
+        height / (y1 - y0),
+        Math.fround(width),
+        Math.fround(height),
+      ].forEach(finite)
       e.layout(n, x0, x1, y0, y1, width, height)
       const m = e.visible.value
       return {

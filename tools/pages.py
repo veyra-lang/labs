@@ -1,7 +1,7 @@
 """Build Pages from a Git commit in a disposable, isolated checkout.
 
 Without --prepare this only verifies a build. With --prepare it also creates
-a local commit descending from origin/gh-pages. Nothing here has network
+a local commit descending from the language gh-pages branch. Nothing here has network
 write permissions or performs a push. Never stage the developer's docs folder.
 """
 import argparse
@@ -73,7 +73,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="use only the npm cache")
     parser.add_argument("--prepare", action="store_true", help="create a local Pages commit")
+    parser.add_argument("--pages-remote", default="language", help="remote for veyra-lang/veyra")
     options = parser.parse_args()
+    remote = options.pages_remote
+    require(remote.isidentifier(), "Invalid remote name.")
+    if options.prepare:
+        target = git("remote", "get-url", "--push", remote).removesuffix(".git")
+        require(target in {"https://github.com/veyra-lang/veyra", "git@github.com:veyra-lang/veyra"},
+                "Use the veyra-lang/veyra remote for this site.")
     require(not os.environ.get("GIT_INDEX_FILE"), "Run outside a Git hook.")
     source = git("rev-parse", "HEAD")
     require(not git("ls-tree", "-r", "--name-only", source, "docs"),
@@ -91,7 +98,9 @@ def main():
         if options.offline:
             ci.append("--offline")
         run(*ci)
+        run(sys.executable, "tools/language.py")
         run("node", "tools/layout.mjs")
+        run(npm, "run", "build:kit")
         run(npm, "run", "build")
         run(sys.executable, "tools/check-links.py")
         run(sys.executable, "tools/check-distribution.py")
@@ -101,18 +110,18 @@ def main():
         if not options.prepare:
             return
 
-        parent = git("rev-parse", "--verify", "refs/remotes/origin/gh-pages")
+        parent = git("rev-parse", "--verify", f"refs/remotes/{remote}/gh-pages")
         tree = stage(site, Path(tmp) / "pages-index")
         staged = git("ls-tree", "-r", "--name-only", tree).splitlines()
         require(set(staged) == set(files), "Git did not stage precisely the generated site.")
         verify_downloads(parent, tree)
         if tree == git("rev-parse", parent + "^{tree}"):
-            print("The checked site already matches origin/gh-pages.")
+            print("The checked site already matches the language gh-pages branch.")
             return
         revision = git("commit-tree", tree, "-p", parent, "-m", "Build Veyra Pages from " + source)
         print("Prepared local commit", revision, "based on", parent)
         print("Review with git diff --stat", parent, revision)
-        print("Publish with git push origin", revision + ":refs/heads/gh-pages")
+        print("Publish with git push", remote, revision + ":refs/heads/gh-pages")
 
 
 if __name__ == "__main__":

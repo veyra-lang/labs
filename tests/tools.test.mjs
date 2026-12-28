@@ -262,3 +262,76 @@ test('sheet capacity expands in steps and disconnected profiles are rejected', (
     /one CPU profile root/,
   )
 })
+
+test('auditJoin preserves key identity and stable order across the dense boundary', () => {
+  const values = [
+    null,
+    undefined,
+    NaN,
+    0,
+    -0,
+    0.1,
+    0.5,
+    1,
+    -1,
+    127,
+    128,
+    129,
+    1024,
+    2 ** 32,
+    '0',
+    '-1',
+    'constructor',
+    'λ',
+    '',
+  ]
+  function reference(left, right, limit) {
+    const l = []
+    const r = []
+    let rows = 0
+    const missing = new Set(right.keys())
+    const used = new Map()
+    let unmatchedLeft = 0
+    for (const [i, key] of left.entries()) {
+      let matches = 0
+      for (const [j, value] of right.entries()) {
+        if (key == null || key !== value) continue
+        if (rows < limit) {
+          l.push(i)
+          r.push(j)
+        }
+        missing.delete(j)
+        matches++
+        rows++
+      }
+      if (!matches) unmatchedLeft++
+      if (matches > 1) used.set(key, 1 + (used.get(key) ?? 0))
+    }
+    const manyToMany = [...used.values()].filter(n => n > 1).length
+    return {
+      rows,
+      manyToMany,
+      unmatchedLeft,
+      unmatchedRight: missing.size,
+      left: Int32Array.from(l),
+      right: Int32Array.from(r),
+    }
+  }
+  for (let j = 0; j < 256; j++) {
+    const sample = () => values[rand(values.length)]
+    const a = many(rand(43), sample)
+    const b = many(rand(35), sample)
+    const limit = j % 3 ? rand(30) : 0
+    const { bytes, ...report } = auditJoin(a, b, { limit })
+    assert.deepEqual(report, reference(a, b, limit))
+    assert.ok(bytes > 0)
+  }
+  const sparse = many(128, i => 'key-' + i)
+  const { bytes, ...report } = auditJoin(sparse.slice().reverse(), sparse, { limit: 128 })
+  assert.deepEqual(report, reference(sparse.slice().reverse(), sparse, 128))
+  assert.equal(bytes, 65536)
+  for (const key of [1n, new Number(1), {}, true, Infinity, -Infinity, Symbol()]) {
+    assert.throws(() => auditJoin([key], []), TypeError)
+    assert.throws(() => auditJoin([], [key]), TypeError)
+  }
+})

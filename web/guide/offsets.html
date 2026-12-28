@@ -1,0 +1,41 @@
+<section class="delay-lab" id="detector" aria-label="Rover sensor simulator" aria-busy="true">
+  <div class="delay-head">
+    <strong>Suspension test</strong>
+    <div><button id="lag-weak">Try weak signal</button><button id="lag-reset">Reset</button></div>
+  </div>
+  <div class="delay-knobs">
+    <label>True delay <output id="lag-injected" for="lag-gap">17 ticks</output>
+      <input type="range" min="0" max="63" value="17" id="lag-gap"></label>
+    <label>Signal <output id="lag-share" for="lag-weight">70%</output>
+      <input type="range" min="0" max="100" value="70" id="lag-weight"></label>
+  </div>
+  <div class="delay-screen">
+    <div class="delay-detection"><span>Detected</span> <strong id="lag-result" role="status">Loading…</strong></div>
+    <div class="delay-legend">
+      <span>Front axle</span><span>Cabin</span><span id="lag-window"></span>
+    </div>
+    <svg id="lag-traces" role="img" aria-label="Overlaid sensor readings"></svg>
+    <div class="delay-ruler"><span>Match by delay</span><span>64 scores</span></div>
+    <svg id="lag-graph" role="img" aria-label="Cross-correlation scores"></svg>
+    <div class="delay-endpoints"><span>0</span><span>16</span><span>32</span><span>48</span><span>63</span></div>
+    <div class="delay-probe">
+      <label for="lag-probe">Compare at <output id="lag-tick" for="lag-probe">17 ticks</output></label>
+      <button id="lag-best">Use peak</button>
+    </div>
+    <input id="lag-probe" type="range" min="0" max="63" value="17">
+    <div id="lag-caption"></div>
+  </div>
+  <div class="delay-lower">
+    <p id="lag-readout">Preparing the two WebAssembly builds.</p>
+    <div class="delay-actions">
+      <button id="lag-measure" class="btn" disabled>Compare builds</button>
+      <button id="lag-sample" disabled>New terrain</button>
+      <button id="lag-save" disabled>Save JSON</button>
+    </div>
+    <div class="delay-comparison" id="lag-comparison" hidden>
+      <div><span>Grouped</span><i><b id="lag-line-fast"></b></i><strong id="lag-fast"></strong></div>
+      <div><span>Scalar</span><i><b id="lag-line-plain"></b></i><strong id="lag-plain"></strong></div>
+    </div>
+    <div class="delay-status" id="lag-message" aria-live="polite"></div>
+  </div>
+</section>

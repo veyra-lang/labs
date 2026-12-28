@@ -1,0 +1,266 @@
+.delay-lab {
+  margin: 21px 0;
+  border: 1px solid #c0bdb0;
+  border-radius: 8px;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.45;
+  background: #f0eee5;
+  --pad: clamp(14px, 2vw, 22px);
+}
+.delay-head,
+.delay-head > div,
+.delay-actions,
+.delay-legend,
+.delay-detection,
+.delay-probe,
+.delay-ruler,
+.delay-endpoints {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 16px;
+}
+.delay-head {
+  padding: 5px var(--pad);
+  border-bottom: 1px solid var(--hair);
+}
+.delay-head strong {
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+.delay-lab button {
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 800;
+}
+.delay-lab button:not(.btn) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.delay-lab button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.delay-knobs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 36px;
+  padding: 13px var(--pad) 4px;
+}
+.delay-knobs label {
+  font-weight: 800;
+}
+.delay-knobs output {
+  float: right;
+  color: #9e3414;
+}
+.delay-lab input[type='range'] {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  min-height: 38px;
+  accent-color: #b9340f;
+}
+.delay-screen {
+  padding: 15px var(--pad);
+  background: #14231f;
+  color: #f8f6ef;
+  font: 500 13px/1.5 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.delay-detection {
+  justify-content: start;
+  align-items: baseline;
+  color: #c5d3c8;
+}
+.delay-detection strong {
+  font:
+    800 clamp(21px, 2.1vw, 30px)/1.2 Manrope,
+    sans-serif;
+  letter-spacing: -0.045em;
+  color: #f8f6ef;
+}
+.delay-legend,
+.delay-ruler,
+.delay-endpoints {
+  font-size: 12px;
+  color: #b0c4bd;
+  gap: 4px 12px;
+}
+.delay-legend {
+  justify-content: start;
+  margin-top: 18px;
+  margin-bottom: 6px;
+}
+.delay-legend span:nth-child(1) {
+  color: #f9ad55;
+}
+.delay-legend span:nth-child(2) {
+  color: #74e9ce;
+}
+.delay-legend span:nth-child(1)::before,
+.delay-legend span:nth-child(2)::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 17px;
+  margin-right: 6px;
+  border-top: 2px solid currentColor;
+}
+.delay-legend span:nth-child(2)::before {
+  border-top-style: dashed;
+}
+.delay-legend span:nth-child(3) {
+  margin-left: auto;
+}
+.delay-screen svg {
+  display: block;
+  width: 100%;
+  height: 100px;
+  margin: 0;
+}
+.delay-ruler {
+  margin-top: 14px;
+  margin-bottom: 5px;
+}
+.delay-screen #lag-graph {
+  height: 84px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.delay-endpoints {
+  margin-top: 2px;
+}
+.delay-probe {
+  margin-top: 8px;
+  gap: 8px;
+}
+.delay-screen button {
+  font: 500 13px var(--mono);
+  color: #89edd9;
+}
+.delay-screen button:hover {
+  color: white;
+}
+.delay-screen #lag-probe {
+  accent-color: #7eeed5;
+}
+.delay-screen :focus-visible {
+  outline-color: #ffc069;
+}
+#lag-caption {
+  color: #ceddd7;
+  font-size: 12px;
+  margin-top: 3px;
+  min-height: 18px;
+}
+.delay-lower {
+  padding: 14px var(--pad);
+  font-size: 14px;
+}
+.delay-lower #lag-readout {
+  margin: 0 0 8px;
+  min-height: 2.9em;
+}
+.delay-actions {
+  justify-content: start;
+}
+.delay-actions .btn {
+  padding: 0 16px;
+}
+.delay-comparison {
+  margin: 14px 0 6px;
+}
+.delay-comparison > div {
+  display: grid;
+  grid-template-columns: 9ch minmax(0, 1fr) 11ch;
+  gap: 10px;
+  align-items: center;
+  font: 500 13px/2 var(--mono);
+}
+.delay-comparison > div strong {
+  text-align: right;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.delay-comparison i {
+  height: 8px;
+  background: #d9d8ce;
+}
+.delay-comparison b {
+  display: block;
+  height: 100%;
+  background: #11664e;
+}
+#lag-line-plain {
+  background: #686c69;
+}
+.delay-status {
+  font-size: 13px;
+  color: #515a53;
+}
+.delay-status:not(:empty) {
+  margin: 9px 0 0;
+}
+@media (max-width: 560px) {
+  .delay-lab {
+    font-size: 14px;
+  }
+  .delay-knobs {
+    grid-template-columns: 1fr;
+    gap: 0;
+    padding-block: 8px 0;
+  }
+  .delay-knobs label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 6px;
+  }
+  .delay-knobs label input {
+    grid-column: span 2;
+  }
+  .delay-head {
+    padding-top: 12px;
+  }
+  .delay-head > div {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+  .delay-legend span:nth-child(3) {
+    margin: 0;
+    flex-basis: 100%;
+  }
+  .delay-actions {
+    justify-content: space-between;
+  }
+  .delay-actions .btn {
+    width: 100%;
+  }
+  .delay-comparison > div {
+    font-size: 12px;
+    grid-template-columns: 8ch minmax(0, 1fr) 10ch;
+    gap: 5px;
+  }
+  .delay-screen {
+    font-size: 12px;
+  }
+  .delay-lab .delay-probe button {
+    font-size: 12px;
+  }
+  .delay-legend {
+    margin-top: 10px;
+  }
+  .delay-screen svg {
+    height: 90px;
+  }
+  .delay-detection {
+    gap: 4px 10px;
+  }
+  .delay-detection strong {
+    font-size: 20px;
+  }
+}

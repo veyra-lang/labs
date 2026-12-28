@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#161a1c">
+<meta name="description" content="Play a Veyra game, take over its controls and open your run in the editor. Six editable projects and two blank starting points.">
+<link rel="icon" href="__FAVICON__">
+<title>Veyra Studio · Projects</title>
+<style>/*STYLES*/</style>
+</head>
+<body>
+<header>
+ <a class="brand" href="https://veyra-lang.github.io/veyra/" aria-label="Veyra Studio"><!--MARK--><strong>Veyra Studio</strong></a>
+ <div class="top">
+  <button id="recent" data-t="My projects|Мои проекты"></button>
+  <a id="manual" href="https://veyra-lang.github.io/veyra/guide/studio.html" target="_blank" rel="noopener" data-t="Guide|Справка"></a>
+  <button id="locale">RU</button>
+ </div>
+</header>
+<main>
+ <aside>
+  <div class="left-title">
+   <h1 data-t="New game|Новая игра"></h1>
+   <button id="open" class="open" data-t="Open file|Открыть файл"></button>
+  </div>
+  <div id="examples" role="group" data-title="Choose a project|Выбрать проект"></div>
+  <div id="blank">
+    <a id="make-map" href="index.html#chart/en" data-t="Draw a level|Нарисовать мир"></a>
+    <a id="rollback" href="rollback.html#en" data-t="Network game|Сетевая игра"></a>
+    <a id="blank2" href="play.html#empty/en" data-t="2D board|Поле 2D"></a>
+    <a id="blank3" href="index.html#empty/en" data-t="3D stage|Сцена 3D"></a>
+  </div>
+ </aside>
+ <section id="right" aria-labelledby="name">
+  <div class="preview">
+    <div id="view" tabindex="0" aria-describedby="hint"></div>
+    <div class="overlay">
+      <div id="state"></div>
+      <button id="interact"></button>
+    </div>
+    <div id="pad" class="gamepad" data-title="Controls|Управление" role="group" hidden></div>
+    <div id="touch" class="pad-controls" hidden></div>
+  </div>
+  <div id="mission" hidden>
+    <strong id="objective"></strong>
+    <span id="progress"></span>
+    <span id="condition"></span>
+    <span id="charge"></span>
+  </div>
+  <div id="playback">
+    <button id="pause"></button>
+    <span id="time"></span>
+    <input id="seek" type="range" min="0" max="1" value="0" data-title="Jump to a tick|Перейти к шагу">
+    <span id="ticks"></span>
+    <button id="again" data-icon="reset" data-title="Restart preview|Начать заново"></button>
+  </div>
+  <div id="description">
+   <div><h2 id="name"></h2><p id="hint"></p></div>
+   <div class="go">
+    <a class="choose" id="edit" href="index.html#orchard/en" data-t="Open in editor|Открыть в редакторе"></a>
+    <button id="take" hidden data-t="Inspect my run|Разобрать попытку"></button>
+   </div>
+  </div>
+  <p id="status" role="status" hidden></p>
+ </section>
+</main>
+<footer><span data-t="All changes stay on this device.|Все изменения остаются на устройстве."></span><span>Veyra __VERSION__</span></footer>
+<dialog id="projects" aria-labelledby="library-title">
+ <div class="row"><h2 id="library-title" data-t="On this device|На этом устройстве"></h2>
+  <button id="close" data-t="Close|Закрыть"></button></div>
+ <div id="saved"></div>
+</dialog>
+<input type="file" id="pick" accept=".json,application/json" hidden>
+<script type="text/plain">/*CREDITS*/</script>
+<script>/*CODE*/</script>
+</body></html>

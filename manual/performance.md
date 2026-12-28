@@ -1,21 +1,54 @@
 # Performance and memory
 
-A speed ratio needs a workload, a comparison and a machine. In the [interactive results](https://veyra-lang.github.io/veyra/benchmarks/) the ratio is the other implementation's median time divided by Veyra's median time. A result below one favours the other implementation.
+Open the [interactive results](https://veyra-lang.github.io/veyra/benchmarks/), select a target and choose an opponent. The right edge of each row names the faster implementation. Open a row to see the fastest language overall, the time for one call and what each implementation calculates. The raw report divides the other implementation's median by Veyra's median. A ratio below one favours the other implementation.
 
 ## What the 120 tasks measure
 
 Twelve groups contain ten independent algorithms each. The same source generator emits an implementation in five target languages from a restricted Python reference. This keeps loop bounds and representations close. It also excludes many optimisations an experienced author could introduce by changing the algorithm.
 
-Each driver validates four deterministic input sets. Only the last set is timed. The suite warms up and chooses batch sizes for 21 timed rounds. In the V8 group and the native C harness every task rotates its starting implementation. The harness checks the balance. Native Go and CPython run separately. Input generation, process startup and compilation are outside the measured interval. The browser-target table comes from the Node implementation of V8. It is not a survey of browser engines.
+All four input sets are measured. Each run first checks every answer on all four sets. It then warms up the target, chooses a separate batch size for each candidate and measures 21 rounds. The starting implementation rotates. Native Go and CPython run separately. Compilation, loading, drawing and file access are outside the timer.
 
-For Rust, paired resampling of the timed rounds produces an interval for each ratio. A point estimate can favour one implementation while its interval crosses one. The chart labels that outcome unclear. The experiment covers one machine and one toolchain combination per target.
+In the table, a win requires the entire paired 95% bootstrap interval for that task to lie on one side of equal speed. An interval crossing 1 leaves the outcome unclear. The last column is the median of 120 ratios of Rust time to Veyra time. A value of 1.2 means Rust took 20% longer on the middle comparison. It does not predict the speedup of an application.
 
-| Target | Veyra faster | Unclear | Rust faster | Median ratio |
-| --- | ---: | ---: | ---: | ---: |
-| WebAssembly | 31 | 11 | 78 | 0.940× |
-| Native | 18 | 43 | 59 | 0.991× |
+| Input | Target | Veyra faster | Unclear | Rust faster | Median ratio |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Random A | WebAssembly | 93 | 12 | 15 | 1.227× |
+| Random A | Native | 45 | 45 | 30 | 1.002× |
+| Random B | WebAssembly | 94 | 11 | 15 | 1.221× |
+| Random B | Native | 44 | 45 | 31 | 1.003× |
+| Ramps | WebAssembly | 93 | 13 | 14 | 1.244× |
+| Ramps | Native | 41 | 44 | 35 | 1.002× |
+| Constant | WebAssembly | 92 | 16 | 12 | 1.284× |
+| Constant | Native | 40 | 53 | 27 | 1.004× |
 
-These are the recorded Apple M3 Pro results. They do not support the original 5–10× goal across workloads. Both tables include substantial losses. The [raw report](https://veyra-lang.github.io/veyra/benchmarks/atlas.json) contains individual samples, machine details, compiler versions and seeds.
+## Why a task wins or loses
+
+- [Counting set bits](https://veyra-lang.github.io/veyra/benchmarks/bits.html) has independent operations. Veyra recognises the bit-clearing loop and combines several vectors. Compare with the explicit Rust vector implementation as well as a scalar loop.
+- [All-pairs shortest paths](https://veyra-lang.github.io/veyra/benchmarks/#web-floyd) updates a matrix. Several destinations can share a pivot. Inspect the instruction counts to see which loads and branches the compiler removed.
+- [Collision impulses](https://veyra-lang.github.io/veyra/benchmarks/#web-impulses) update neighbouring velocities. The next comparison can depend on the result of the previous collision. Processing four pairs at once can change the answer. The scalar path preserves this order.
+- [Sand redistribution](https://veyra-lang.github.io/veyra/benchmarks/#web-sand) has conditional writes to neighbouring cells. Unlike the independent bit counts, two updates can target the same address. Counting loads alone cannot identify the cause of the timing difference.
+
+[Compare with the earlier build](https://veyra-lang.github.io/veyra/benchmarks/#retest) selects the twelve tasks where the previous compiler trailed Rust by the largest factor on WebAssembly. Both versions perform the same work in the new run. The instruction counter uses separate binaries. It checks the answers and scratch arrays. A count describes the generated program on one input. It cannot establish the exact cost of a CPU instruction.
+
+## Profile an actual game
+
+The [frame explorer](https://veyra-lang.github.io/veyra/benchmarks/frames.html) follows six complete games. Select **Rules per tick** to inspect the cost of the Veyra simulation. Select **Drawing** to see how much time the graphics code spent rendering one state. The duration of one render is not the duration of a complete display cycle.
+
+Each game ran five times. Every run had to finish with the same observations as the original input recording. A separate export captured the matching frames. You can [bring a local recording](desktop.md) to the same chart. See the [recording driver](https://github.com/veyra-lang/labs/blob/main/tools/studio-profile.mjs) for the exact commands.
+
+## Measure the cost of a call into native code
+
+In the [Godot comparison](https://veyra-lang.github.io/veyra/benchmarks/godot.html), select **One call per hit**. The game makes 4,096 calls from GDScript to a Veyra function. Compare the next row with the loop moved into Veyra, then try the row that copies data from and to Godot arrays. These measure different integration costs. The fastest arithmetic can still make a slow frame when thousands of tiny calls cross the boundary.
+
+The study checks the same four inputs with typed GDScript and two versions of the native extension. One imposes a work budget on each call. The other trusts the code and omits the counter. Only the last input is timed. Import, rendering and physics outside the timed function can still dominate frame time. See [how to reproduce the experiment](https://github.com/veyra-lang/labs/tree/main/bench/godot) and [how to build a Godot extension](godot.md).
+
+## Where a large number comes from
+
+[Count the same bits five ways](https://veyra-lang.github.io/veyra/benchmarks/bits.html) compares an ordinary Veyra loop to the same loop in Rust, the Rust standard operation and two hand-written vector implementations. Set every bit in every word. The answer must be 131,072. Run the measurement again with one bit per word. The new answer is 4,096. Only the data changed.
+
+The Veyra optimiser recognises the step that clears one bit. It accumulates the count in groups of sixteen vectors before widening the byte lanes. Rust can make the same choice explicitly. Compare against both hand-written versions before attributing the difference to the language. This experiment measures one operation. It contributes no extra rows to the 120-task table.
+
+To compare compilation itself, open [the compiler benchmark](https://veyra-lang.github.io/veyra/benchmarks/compile.html). For one of your own programs, use **Compare builds** in the [playground](https://veyra-lang.github.io/veyra/lab/#lift/build). Generating a module quickly and executing it quickly are separate goals.
 
 ## Compare representations before languages
 
@@ -31,6 +64,7 @@ Use a POSIX host with Node.js, Python 3, Rust including `wasm32-unknown-unknown`
 npm ci
 npm test
 npm run bench:atlas
+npm run bench:bits
 python3 -B bench/atlas/verify.py
 npm run bench
 npm run bench:demos
@@ -43,15 +77,21 @@ For each [demo](https://veyra-lang.github.io/veyra/#gallery), the measured opera
 
 ## User interface measurements
 
-The [DOM comparison](https://veyra-lang.github.io/veyra/benchmarks/dom.html) measures attached lists with 120 or 1,200 keyed rows. It includes a direct TypeScript implementation with the same minimum-move algorithm as Veyra. Use `npm run bench:dom` with Playwright's Chromium and WebKit installed. The [raw report](https://veyra-lang.github.io/veyra/benchmarks/dom-0.1.2.json) separates commit, forced layout, mutation counts and frame callbacks.
+The [DOM comparison](https://veyra-lang.github.io/veyra/benchmarks/dom.html) measures attached lists with 120 or 1,200 keyed rows. It includes a direct TypeScript implementation with the same minimum-move algorithm as Veyra. Use `npm run bench:dom` with Playwright's Chromium and WebKit installed. The [list report](https://github.com/veyra-lang/labs/blob/main/results/dom-0.2.0.json) separates commit, forced layout, mutation counts and frame callbacks.
+
+The 36 comparisons with layout combine two browsers, two list sizes and nine operations. The run checked 7,776 timed batches. A directional result needs a median gap of at least five percent and agreement in at least 27 of 36 rounds. Veyra JSX took less time than React DOM in 23 comparisons. In 13 the difference was unclear. Direct TypeScript was faster than JSX in four, with 32 unclear results. Veyra Rows took less time than direct TypeScript in six, with 30 unclear results. Rows requires a fixed text template and integer keys.
+
+The [form experiment](https://github.com/veyra-lang/labs/blob/main/results/dom-editor-0.2.0.json) checked 55,296 edits to a control and its calculated output. In each batch of 96 edits, Veyra JSX 0.1.3 called the neighbouring chart 96 times. Veyra JSX 0.2.0 and React left the chart alone. In four comparisons across two browsers and two controls, Veyra JSX was faster than React in two. Direct TypeScript was faster than JSX in two. Each pair had two unclear results. The list and form timings exclude [server rendering and hydration](react.md#keep-a-name-typed-before-startup).
 
 ## Memory experiments
 
-The [stress report](https://github.com/veyra-lang/veyra/blob/main/results/memory.json) contains ten workloads. After warm-up, the driver records process memory, runs a fixed batch, requests garbage collection and samples again. It checks buffer identity for fixed instances, enforces a history cap and releases temporary instances. One run included 720 fresh 1 MiB instances, 120,000 state-history operations and 300,000 subscription cycles.
+[Run the memory experiment](https://veyra-lang.github.io/veyra/benchmarks/memory.html). In this example a new WebAssembly instance has zero linear-memory pages. One reading and its short label require one 64 KiB page. A batch that fills the 100,000-item limit occupies seven pages, or 458,752 bytes. Clearing both collections returns their storage to those collections for reuse. A fresh instance starts with zero pages again.
 
-In that run, the final `arrayBuffers` counter matched its starting value in all ten tests. Heap and resident size changed. Runtime caches, the allocator, browser rendering, the process stack and native libraries live outside the language's fixed buffers. A finite run cannot prove that every program is free from leaks.
+The [stress report](https://github.com/veyra-lang/labs/blob/main/results/memory.json) contains thirteen workloads. After warm-up, the driver records process memory, runs a fixed batch, requests garbage collection and samples again. It checks buffer identity for fixed instances, enforces a history cap and releases temporary instances. One run included 720 fresh 1 MiB instances, 120,000 state-history operations and 300,000 subscription cycles.
 
-On macOS, use `node tools/native-memory.mjs` to check a separate executable with the system leak detector. The [exit-time result](https://github.com/veyra-lang/veyra/blob/main/results/native-memory.json) covers 1,000 sequential allocations, updates, resets and releases. An exit-time check does not measure how high memory use rose while the program was running.
+In that run, the final `arrayBuffers` counter matched its starting value in all thirteen tests. Heap and resident size changed. Runtime caches, the allocator, browser rendering, the process stack and native libraries live outside the language's fixed buffers. A finite run cannot prove that every program is free from leaks.
+
+On macOS, use `node tools/native-memory.mjs` to check a separate executable with the system leak detector. The [exit-time result](https://github.com/veyra-lang/labs/blob/main/results/native-memory.json) covers 1,000 sequential allocations, updates, resets and releases. During each cycle a list reaches its 16,384-element limit. The test checks that reset releases both dynamic buffers before growing them again. An exit-time check does not measure how high memory use rose while the program was running.
 
 ## Optimise a real application
 

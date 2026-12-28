@@ -264,6 +264,7 @@ button.active {
 #dismiss {
   padding: 0;
   width: 36px;
+  flex: none;
 }
 #info,
 #program {
@@ -276,12 +277,15 @@ button.active {
   font-size: 15px;
   line-height: 1.6;
   color: #c5d5e6;
+  overflow-wrap: anywhere;
+  scrollbar-color: #93a6b766 #0b1321;
+  scrollbar-width: thin;
 }
 #info b {
   color: #fff;
 }
 #info h3 {
-  color: var(--a);
+  color: color-mix(in srgb, var(--a), white 28%);
   font-size: 16px;
   margin: 17px 0 3px;
 }
@@ -299,6 +303,7 @@ button.active {
 #drawer .top b {
   min-width: 0;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 #program {
   position: relative;
@@ -359,19 +364,19 @@ button.active {
   text-indent: 0;
   padding: 0;
 }
-#program .lit-keyword {
+:is(#program, #key-lines) .lit-keyword {
   color: #ff9979;
 }
-#program .lit-call {
+:is(#program, #key-lines) .lit-call {
   color: #96ceff;
 }
-#program .lit-type {
+:is(#program, #key-lines) .lit-type {
   color: #7fe2cc;
 }
-#program .lit-value {
+:is(#program, #key-lines) .lit-value {
   color: #ffda8b;
 }
-#program .lit-comment {
+:is(#program, #key-lines) .lit-comment {
   color: #95a7be;
 }
 #source-tools {
@@ -394,10 +399,6 @@ button.active {
   background: transparent;
   color: #d9e3f0;
 }
-#source-tools #wrap-source:before {
-  content: '↳';
-  font-size: 17px;
-}
 #source-tools #wrap-source[aria-pressed='true'] {
   color: #ffac90;
   background: #422b28;
@@ -405,10 +406,37 @@ button.active {
 .base {
   justify-content: flex-end;
   gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff24;
 }
 .base a {
-  color: var(--a);
+  color: color-mix(in srgb, var(--a), white 28%);
   margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+}
+.base #saveProject {
+  margin-right: 0;
+  color: #fff;
+  text-underline-offset: 3px;
+}
+.base {
+  flex-wrap: wrap;
+}
+@media (max-width: 470px) {
+  #drawer .base {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
+    gap: 5px;
+  }
+  #drawer .base #openGuide {
+    grid-column: 1 / -1;
+    min-height: 28px;
+  }
+  #drawer .base #saveProject {
+    margin-right: auto;
+  }
 }
 @media (hover: hover) {
   button:hover,
@@ -465,6 +493,11 @@ button.active {
   .home svg {
     width: 25px;
   }
+  .home {
+    min-width: 32px;
+    min-height: 36px;
+    justify-content: center;
+  }
   #brand {
     padding-left: 0;
     border: none;
@@ -476,8 +509,8 @@ button.active {
     text-overflow: ellipsis;
   }
   nav button {
-    min-width: 29px;
-    min-height: 29px;
+    min-width: 34px;
+    min-height: 36px;
     padding: 0 5px;
   }
   nav button svg {
@@ -518,7 +551,16 @@ button.active {
     gap: 10px;
   }
   #drawer .top {
+    gap: 10px;
     font-size: 15px;
+    line-height: 1.25;
+  }
+  #info {
+    line-height: 1.5;
+  }
+  #info h3 {
+    line-height: 1.32;
+    text-wrap: balance;
   }
   #source-tools {
     gap: 4px;
@@ -533,9 +575,6 @@ button.active {
     padding: 0 7px;
     font-size: 12px;
     min-height: 33px;
-  }
-  #source-tools #wrap-source:before {
-    display: none;
   }
   #program {
     font-size: 12px;
@@ -557,6 +596,7 @@ button.active {
   .base {
     flex-wrap: wrap;
     gap: 6px;
+    padding-top: 6px;
   }
   .base a {
     font-size: 12px;
@@ -577,9 +617,163 @@ button.active {
     display: none;
   }
   nav button {
+    min-width: 33px;
     padding: 0 4px;
+  }
+  nav {
+    gap: 2px;
   }
   header {
     gap: 5px;
+  }
+  #brand strong {
+    white-space: normal;
+    line-height: 1.08;
+    font-size: 11px;
+    text-overflow: clip;
+  }
+  .base {
+    gap: 5px;
+  }
+  .base button {
+    padding-inline: 5px;
+  }
+}
+/* The first view is the rule that makes this demo work. The line reference
+   opens the exact region of the full file, including its original gutter. */
+#drawer:has(#essence:not([hidden])) {
+  width: min(840px, 95vw);
+}
+#code-switch {
+  display: flex;
+  flex: none;
+  gap: 24px;
+  border-bottom: 1px solid #2f3c50;
+}
+#code-switch button,
+#essence button {
+  background: none;
+  color: #b7c8db;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+  min-height: 36px;
+  font:
+    800 14px/1.3 Manrope,
+    sans-serif;
+}
+#code-switch button {
+  border-bottom: 2px solid transparent;
+}
+#code-switch button[aria-pressed='true'] {
+  border-color: var(--a);
+  color: #fff;
+}
+#code-switch button:hover,
+#essence button:hover {
+  color: #fff;
+}
+#essence {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  user-select: text;
+  -webkit-user-select: text;
+  color: #c9d8e9;
+  font:
+    600 16px/1.55 Manrope,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+#essence h2 {
+  margin: 4px 0 9px;
+  color: #fff;
+  text-wrap: balance;
+  font:
+    800 clamp(20px, 3vw, 27px)/1.2 Manrope,
+    sans-serif;
+}
+#essence p {
+  margin: 0;
+  max-width: 72ch;
+}
+#essence .snippet-head {
+  margin-top: 20px;
+  background: #070e19;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 20px;
+  border-bottom: 1px solid #233042;
+  border-radius: 8px 8px 0 0;
+}
+#essence #show-lines {
+  font:
+    500 13px/1.3 Plex,
+    monospace;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: color-mix(in srgb, var(--a), white 35%);
+}
+#essence pre {
+  padding: 16px 20px 19px;
+  margin: 0 0 17px;
+  overflow: auto;
+  color: #e3ebfa;
+  background: #070e19;
+  border-radius: 0 0 8px 8px;
+  font:
+    500 15px/1.65 Plex,
+    monospace;
+  font-variant-ligatures: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#key-lines {
+  font: inherit;
+}
+#essence-try {
+  border-left: 2px solid var(--a);
+  padding: 0 0 0 14px;
+  margin-bottom: 3px;
+  color: #f0f7ff;
+}
+#program .src-line.origin-line:not(.here) {
+  background: #122734;
+  box-shadow: inset 3px 0 color-mix(in srgb, var(--a), #070e19 28%);
+}
+@media (max-width: 620px), (max-height: 560px) {
+  #code-switch {
+    gap: 16px;
+  }
+  #essence pre {
+    font-size: 12px;
+    padding: 12px;
+  }
+  #essence {
+    font-size: 14px;
+  }
+  #essence .snippet-head {
+    padding: 2px 12px;
+    margin-top: 12px;
+  }
+  #code-switch button,
+  #essence button,
+  #essence #show-lines {
+    font-size: 12px;
+  }
+}
+@media (max-height: 450px) {
+  #drawer[open] {
+    gap: 5px;
+    padding: 8px 15px;
+  }
+  #drawer .top,
+  #drawer #dismiss {
+    min-height: 30px;
+  }
+  #drawer .base {
+    padding-top: 3px;
   }
 }

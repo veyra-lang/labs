@@ -256,8 +256,8 @@ function record(id, operation, baseline, check, bytes, a, b, verify, setup) {
     vb = () => ts.join(l, r, 256)
   record(
     'join',
-    'Count matches for 16,384 × 24,576 keys and copy 256 pairs.',
-    'TypeScript builds a map of right-side lists. Veyra interns both inputs and performs the count and prefix extraction using integer links.',
+    'Match 16,384 rows against 24,576 payments. Count every pair and return the first 256 in order.',
+    'TypeScript builds a map of right-side lists. Veyra indexes small integers directly and assigns compact IDs to the remaining right-side keys. Both time the complete call, including input handling.',
     'Total counts, unmatched rows, many-to-many counts and both index arrays.',
     va().bytes,
     () => va().rows,

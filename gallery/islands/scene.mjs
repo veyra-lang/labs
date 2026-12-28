@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { rng, clamp, tau } from '../paint.mjs'
+import { Boxes, dispose } from './boxes.mjs'
+import { roadStage } from './road-scene.mjs'
 import { voxelWorld } from '../../src/index.mjs'
 
 export const colors = [
@@ -31,45 +33,6 @@ export const colors = [
   '64453b',
 ].map(c => '#' + c)
 const c = h => new T.Color(h)
-const offset = new T.Vector3(),
-  v = new T.Vector3(),
-  quat = new T.Quaternion(),
-  m = new T.Matrix4(),
-  scale = new T.Vector3()
-const cube = new T.BoxGeometry()
-export class Boxes {
-  objects = []
-  add(x, y, z, w, h, d, color, angle = 0, axis = 2) {
-    this.objects.push([x, y, z, w, h, d, color, angle, axis])
-    return this
-  }
-  mesh(parent, shade = true, cast = true) {
-    const mat = shade ? new T.MeshLambertMaterial() : new T.MeshBasicMaterial()
-    const block = new T.InstancedMesh(cube, mat, Math.max(1, this.objects.length))
-    this.objects.forEach(([x, y, z, w, h, d, col, a, axis], i) => {
-      m.compose(
-        offset.set(x, y, z),
-        quat.setFromAxisAngle(v.set(+(axis === 0), +(axis === 1), +(axis === 2)), a),
-        scale.set(w, h, d),
-      )
-      block.setMatrixAt(i, m)
-      block.setColorAt(i, typeof col === 'object' ? col : c(col))
-    })
-    block.count = this.objects.length
-    block.castShadow = cast
-    block.receiveShadow = cast
-    parent.add(block)
-    return block
-  }
-}
-function dispose(root) {
-  root.traverse(n => {
-    if (n.geometry && n.geometry !== cube) n.geometry.dispose()
-    n.material?.dispose()
-    n.dispose?.()
-  })
-  root.clear()
-}
 const voxelShader = `
   float random3(vec3 p){
     p=fract(p*vec3(.1031,.1030,.0973));
@@ -617,6 +580,15 @@ export function buildScene(app) {
     camera = new T.PerspectiveCamera(65, 1, 0.045, 700)
   scene.add(camera)
   const tool = hand(camera)
+  tool.scale.setScalar(app.phone ? 0.19 : 0.36)
+  const block = new T.Mesh(
+    new T.BoxGeometry(0.115, 0.115, 0.115),
+    new T.MeshLambertMaterial({ depthTest: false, depthWrite: false }),
+  )
+  block.renderOrder = 199
+  camera.add(block)
+  const roads = roadStage(scene, camera, app)
+  roads.hide()
   const weather = atmosphere(scene)
   const ships = [
     kite(scene, 56, 48, 0.71, 2.45),
@@ -669,7 +641,7 @@ export function buildScene(app) {
     if (pending.length) renderer.shadowMap.needsUpdate = true
     return pending.length
   }
-  function draw(t, mode) {
+  function draw(t, mode, equipped = 0, first = false) {
     if (revision !== e.revision.value) redraw()
     if (flowerTime > 0 && t >= flowerTime) {
       flowers?.()
@@ -681,7 +653,9 @@ export function buildScene(app) {
       z = e.pz.value,
       s = e.stride.value
     const play = mode === 'live'
-    tool.visible = play
+    const voyage = mode === 'voyage'
+    tool.visible = play && !first && !app.phone && !e.sail.value && e.mining.value > 0
+    block.visible = play && !first && !app.phone && !e.sail.value && !tool.visible
     outline.visible = play && e.aim() !== 0
     if (outline.visible) {
       outline.position.set(
@@ -691,7 +665,11 @@ export function buildScene(app) {
       )
       outline.material.color.set(e.mining.value > 0 ? '#ff814a' : '#fff2a1')
     }
-    if (mode === 'title') {
+    if (!voyage) roads.hide()
+    let focus
+    if (voyage) {
+      focus = roads.draw(t)
+    } else if (mode === 'title') {
       const theta = 0.22 + 0.14 * Math.sin(t * 0.092)
       const r = app.phone ? 40 : 32
       camera.position.set(
@@ -701,6 +679,11 @@ export function buildScene(app) {
       )
       camera.lookAt(app.phone ? 80 : 68, app.phone ? 41 : 38, app.phone ? 78 : 76)
       camera.fov = app.phone ? 61 : 49
+    } else if (first) {
+      const offset = app.phone ? 21 : 13
+      camera.position.set(80.5, app.phone ? 43 : 40, 76.5 + offset)
+      camera.lookAt(80.5, 35.15, 76.5)
+      camera.fov = app.phone ? 70 : 60
     } else {
       const walk = Math.min(1, Math.hypot(e.vx.value, e.vz.value) / 4) * +e.onGround.value
       camera.position.set(x, y + 1.57 + Math.sin(s * 3.1) * 0.045 * walk, z)
@@ -714,9 +697,18 @@ export function buildScene(app) {
         -0.59 - strike * 0.055,
       )
       tool.rotation.set(0.08 - strike * 0.92, -0.34, 0.285 + strike * 0.88)
+      if (block.visible) {
+        block.material.color.set(colors[equipped])
+        block.position.set(
+          0.35 * Math.min(1, camera.aspect) + walk * 0.012 * Math.cos(s * 1.55),
+          -0.257 + 0.01 * Math.sin(t * 2),
+          -0.55,
+        )
+        block.rotation.set(-0.25, 0.67, 0.14)
+      }
     }
     camera.updateProjectionMatrix()
-    weather(t, e.daylight.value, x, z, false, renderer)
+    weather(t, e.daylight.value, focus?.x ?? x, focus?.z ?? z, false, renderer)
     machines?.tick(t)
     ships.forEach(animate => animate(t))
     renderer.render(scene, camera)
@@ -728,6 +720,7 @@ export function buildScene(app) {
     camera,
     redraw,
     draw,
+    roads,
     get quads() {
       return quads
     },

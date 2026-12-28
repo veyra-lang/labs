@@ -1,6 +1,51 @@
 // Explanations use the inputs from tools/lib/demo-work.mjs. The returned
 // number is a correctness check, never the elapsed time.
 const tests = {
+  bridge: [
+    'Can this paper bridge carry the train?',
+    'Join the three deck supports to the same point above the river. Send the loaded train across. Stop as soon as the engine reaches the far bank.',
+    'The train made it across in {n} simulation steps. The time below covers construction and the full crossing.',
+  ],
+  chess: [
+    'How many ways can a game start?',
+    'From the opening board, enumerate one white move, one black reply and the next white move. Discard lines that put the moving side in check.',
+    'The game found {n} legal three-move sequences.',
+  ],
+  maze: [
+    'Can you escape the moving floor?',
+    'Generate floor 1987. Follow one suggested turn at a time through all three corridor changes, then return to the lift.',
+    'The guided trip took {n} steps.',
+  ],
+  islet: [
+    'How many triangles make the coast?',
+    'Keep the rock density unchanged and rebuild all 108 chunks at full resolution. This deliberately does more work than a single brush stroke.',
+    'The mesh contained {n} triangles.',
+  ],
+  verse: [
+    'How well does the model predict unseen characters?',
+    'Train for twelve updates, then calculate mean next-character loss on a separate suffix. Lower loss means the model gave the correct characters more probability.',
+    'On this fixed input the model lost {n} nats per character. This is a correctness check, separate from the elapsed time.',
+  ],
+  parallax: [
+    'How much of a new view was hidden?',
+    'Generate a still life with known depth and move the camera sideways. Project a 256 × 144 depth grid onto a 320 × 180 image.',
+    'The background layer filled {n} pixels that the foreground mesh no longer covered.',
+  ],
+  coral: [
+    'How much red is in this crop?',
+    'Sample a 128 × 80 patch of the Mandelbrot set in double precision. Add the red channel across all 10,240 pixels to check the render.',
+    'The red values added up to {n}. This sum checks the image. The time below measures the calculation.',
+  ],
+  bulb: [
+    'How long does a small ray march take?',
+    'Cast 3,072 rays at a power-eight Mandelbulb. Shade the hits with soft shadows and add the red values to check the result.',
+    'The red values added up to {n} across a 64 × 48 image.',
+  ],
+  voice: [
+    'Can it match a new motion?',
+    'Train three trajectory classes with two synthetic examples each. Match a seventh path with a different scale and speed.',
+    'It selected class {n} of three. Camera capture and video decoding are outside the timer.',
+  ],
   play: [
     'How far did the pilot fly?',
     'Start the same race and advance the pilot and ship through 240 simulation steps.',
@@ -67,9 +112,9 @@ const tests = {
     'The sampled fluid density was {n}. A density of 1 is the resting reference.',
   ],
   loop: [
-    'How much sound did the sequencer produce?',
-    'Start from the second preset and generate a mono audio buffer. The timer stops before playback or file export.',
-    'The buffer contains {n} audio samples.',
+    'How far do the start times have to move?',
+    'Check 64 ticks in Double write and schedule 11 packets in queue order. Add the absolute shifts of their start times.',
+    'The smallest legal repair shifts the starts by {n} ticks in total.',
   ],
   rows: [
     'How many records passed both filters?',
@@ -87,14 +132,14 @@ const tests = {
     'Its horizontal coordinate was {n}. The test also checks the position buffers for all the other stars.',
   ],
   routes: [
-    'What does closing the bridge cost?',
-    'Plan nine stops, close the central bridge and plan again. Count deliveries that finish before their deadlines.',
-    'The second plan serves {n} of 9 stops on time.',
+    'Can a dispatcher change a route already in progress?',
+    'Let both couriers travel for 12 minutes. Close the centre bridge and then the north bridge. Each new schedule starts at the current positions and preserves completed deliveries.',
+    'The resulting schedule completes {n} of 9 stops on time.',
   ],
   sound: [
-    'How much hum did the filter remove?',
-    'Filter an eight-second recording. Compare the strength of the 60 Hz hum in its first second before and after the filter.',
-    'The hum fell by {n} dB. This checks one frequency, not the quality of the whole recording.',
+    'How much power reaches the centre of the filter?',
+    'Compute the response of three notches across 341 bins. Sample each one-hertz bin at four frequencies and average their power.',
+    'The model predicts a reduction of {n} dB in the bin centred at 60 Hz. A recording can give a different result.',
   ],
   stack: [
     'Did eight exposures reconstruct the reference?',

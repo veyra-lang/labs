@@ -33,6 +33,8 @@ export async function verify(root, packages, { offline = false, post = false } =
     '@types/node',
     '@types/react',
     '@types/react-dom',
+    'three',
+    '@types/three',
   ].map(key => key + '@' + versions[key])
   const installed = run(cmd, [
     'install',
@@ -46,7 +48,8 @@ export async function verify(root, packages, { offline = false, post = false } =
   ])
   assert.ok(installed.includes('added') || installed.includes('up to date'), installed)
   const require = createRequire(join(root, 'package.json'))
-  for (const id of ['veyra', 'typescript', 'vite', 'tools', 'net', 'react']) {
+  const members = JSON.parse(read('tools/npm/release.json', 'utf8')).members
+  for (const id of members) {
     const pkg = require('@veyra-lang/' + id + '/package.json')
     assert.equal(pkg.name, '@veyra-lang/' + id)
     assert.equal(pkg.license, 'SEE LICENSE IN LICENSE')
@@ -64,12 +67,70 @@ export async function verify(root, packages, { offline = false, post = false } =
     JSON.parse(bin('veyra', 'debug', 'demo.vey', 'main', '5', '--step', '1', '--json')).paused,
     true,
   )
+  assert.match(bin('veyra-mcp', '--self-test'), /first changed score at input 3/)
   bin('veyra', 'build', 'demo.vey', '-o', 'demo.wasm')
   assert.equal(bin('veyra', 'run', 'demo.wasm', 'main', '9'), '63')
   bin('veyra', 'build', 'demo.vey', '--native', '-o', 'native')
   assert.equal(run(join(root, 'native'), ['9']), '63')
   bin('veyra', 'build', 'demo.vey', '--lib', '-o', 'sample.a')
   assert.ok(existsSync(join(root, 'sample.h')))
+  file(
+    'integrations.mjs',
+    `
+    import {load,densityVolume} from '@veyra-lang/veyra'
+    import {buildGame,studioPage,gamesPage,startPage} from '@veyra-lang/studio'
+    import {Game,arenaProject,arenaRun} from '@veyra-lang/engine/play'
+    import {glassProject,glassRun} from '@veyra-lang/engine/paint'
+    import {compareRuns} from '@veyra-lang/engine/compare'
+    if(!startPage().includes('Veyra Studio'))throw Error('Missing Studio launcher')
+    if(!gamesPage().includes('Veyra Studio'))throw Error('Missing Studio game editor')
+    for(const [project,commands] of [[arenaProject(),arenaRun()],[glassProject(),glassRun()]]){
+      const built=buildGame(project)
+      if(!WebAssembly.validate(built.bytes)||!built.html.includes('Content-Security-Policy'))throw Error('Game export is invalid')
+      const trial=new Game(project)
+      for(const command of commands)trial.step(command)
+      if(trial.result!=='won')throw Error('The saved project should be playable')
+      trial.dispose()
+      const attempt=()=>new Game(project)
+      const same=compareRuns(commands.slice(0,40),attempt,attempt)
+      if(same.first!==null)throw Error('Unchanged gameplay diverged')
+    }
+    import {compileShader} from '@veyra-lang/shader'
+    import {createProject,build} from '@veyra-lang/build'
+    const gl=compileShader('pub fn sample(x:real)->real=x*x')
+    if(!gl.source.includes(gl.entry)||typeof createProject!=='function'||typeof build!=='function')throw Error('Missing shader or builder API')
+    import {createCompiler} from '@veyra-lang/veyra/compiler'
+    import {readFileSync as read} from 'node:fs'
+    const boot=createCompiler(read(new URL(import.meta.resolve('@veyra-lang/veyra/veyrac.wasm'))))
+    const answer=boot.compile('pub fn answer() -> int = 42')
+    if(new WebAssembly.Instance(new WebAssembly.Module(answer.bytes)).exports.answer()!==42)throw Error('Self-hosted compiler failed')
+    import {createRoom} from '@veyra-lang/relay'
+    import {startServer} from '@veyra-lang/relay/server'
+    import {Stage,sampleScene} from '@veyra-lang/engine'
+    const stage=new Stage(sampleScene('empty'))
+    for(let i=0;i<180&&!stage.won;i++)stage.step(2)
+    if(!stage.won||!Stage.fromReplay(stage.replay()).won)throw Error('Replay failed')
+    if(!studioPage().includes('Veyra Studio')||!WebAssembly.validate(buildGame(stage.level).bytes))throw Error('Studio export failed')
+    import {physicsSource,bindPhysics} from '@veyra-lang/engine/physics'
+    const physics=bindPhysics(load(physicsSource('',{particles:8,joints:16,contacts:12})))
+    physics.reset()
+    physics.configure({gravityY:9.8})
+    const bob=physics.particle({x:1,y:3})
+    if(physics.step()!==1||physics.point(bob).y<=3||physics.capacity.contacts!==12)throw Error('Physics simulation failed')
+    import {TerrainView} from '@veyra-lang/engine/terrain'
+    const grid=densityVolume(load('volume W[8,8,8] chunk 4 {air,rock}'),'W')
+    grid.ball(4,4,4,3)
+    const scene=new TerrainView(grid)
+    if(!scene.triangles||[createCompiler,createRoom,startServer].some(v=>typeof v!=='function'))throw Error('Missing component')
+    scene.dispose()
+  `,
+  )
+  run(process.execPath, ['integrations.mjs'])
+  bin('veyra-build', 'init', 'scoreboard')
+  bin('veyra-build', 'build', 'scoreboard')
+  assert.ok(existsSync(join(root, 'scoreboard', 'dist', 'index.html')))
+  bin('veyra-boot', '--out', 'local-compiler')
+  assert.ok(existsSync(join(root, 'local-compiler', 'veyrac.wasm')))
   bin('tsv', 'types', 'demo.vey')
   copy('examples/typescript/scan.ts', join(root, 'prefix.ts'))
   bin('veyra-tsc', '--engine=veyra', 'prefix.ts')

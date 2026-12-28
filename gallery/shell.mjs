@@ -1,4 +1,5 @@
 import { listing } from './source.mjs'
+import { localizeHTML } from './live-text.mjs'
 import { instantiate } from '../src/index.mjs'
 import { icon } from '../game/icons.mjs'
 import { clamp, download } from './paint.mjs'
@@ -6,7 +7,7 @@ import { clamp, download } from './paint.mjs'
 const $ = id => document.getElementById(id)
 const search = new URLSearchParams(location.search)
 const fixed = search.has('capture')
-const ru = (search.get('lang') || navigator.language).startsWith('ru')
+let ru = (search.get('lang') || navigator.language).startsWith('ru')
 const tr = (a, b) => (ru ? a : b)
 const el = (tag, host, text, cls = '') => {
   const n = document.createElement(tag)
@@ -32,10 +33,27 @@ function glyph(id, g, withText = false) {
 }
 
 export async function boot({ meta, source, bytes, create, proof }) {
-  const title = tr(meta.ru, meta.name)
-  document.documentElement.lang = ru ? 'ru' : 'en'
-  document.querySelector('#brand strong').textContent = title
-  $('genre').textContent = meta.genre
+  let title
+  // Only permanent controls register here. Short-lived panels can release
+  // their callback or refresh their current contents in scene.language().
+  const translations = new Set()
+  function localize(fn) {
+    fn()
+    translations.add(fn)
+    return () => translations.delete(fn)
+  }
+  function bind(node, label) {
+    if (typeof label !== 'function' && !Array.isArray(label)) {
+      if (label != null) node.textContent = label
+    } else {
+      const text = document.createTextNode('')
+      node.append(text)
+      localize(() => {
+        text.data = typeof label === 'function' ? label() : tr(...label)
+      })
+    }
+    return node
+  }
   const vm = instantiate(bytes),
     c = $('canvas'),
     box = $('area'),
@@ -60,6 +78,22 @@ export async function boot({ meta, source, bytes, create, proof }) {
     a,
     vm,
     tr,
+    get lang() {
+      return ru ? 'ru' : 'en'
+    },
+    localize,
+    labels(russian, english) {
+      const labels = []
+      localize(() => labels.splice(0, labels.length, ...tr(russian, english)))
+      return labels
+    },
+    title(node, russian, english) {
+      return localize(() => {
+        node.title = tr(russian, english)
+        node.setAttribute('aria-label', node.title)
+      })
+    },
+    markup: (node, render) => localizeHTML(app, node, render),
     bar,
     extra: $('extra'),
     keys,
@@ -70,7 +104,7 @@ export async function boot({ meta, source, bytes, create, proof }) {
     phone: false,
     scale: 1,
     button(id, text, onclick, cls = '') {
-      const b = el('button', bar, text, cls)
+      const b = bind(el('button', bar, null, cls), text)
       b.id = id
       b.onclick = ev => {
         b.blur()
@@ -80,17 +114,19 @@ export async function boot({ meta, source, bytes, create, proof }) {
     },
     range(id, text, min, max, value, step, change, format = v => String(v)) {
       const l = el('label', bar, null, 'range')
-      el('span', l, text)
+      bind(el('span', l), text)
       const input = el('input', l),
-        out = el('output', l, format(value))
+        out = el('output', l)
       Object.assign(input, { type: 'range', id, min, max, step, value })
+      const refresh = () => (out.textContent = format(+input.value))
+      localize(refresh)
       input.oninput = () => {
-        out.textContent = format(+input.value)
+        refresh()
         change(+input.value)
       }
       input.update = v => {
         input.value = v
-        out.textContent = format(+input.value)
+        refresh()
       }
       return input
     },
@@ -98,7 +134,7 @@ export async function boot({ meta, source, bytes, create, proof }) {
       const b = el('select', bar)
       b.id = id
       b.setAttribute('aria-label', id)
-      for (const [v, label] of options) b.add(new Option(label, v))
+      for (const [v, label] of options) b.add(bind(new Option('', v), label))
       b.onchange = () => {
         change(b.value)
         b.blur()
@@ -115,12 +151,12 @@ export async function boot({ meta, source, bytes, create, proof }) {
         try {
           await callback(multiple ? files : files[0])
         } catch (err) {
-          app.say(String(err), 5500)
+          app.say(err?.message || String(err), 5500)
         }
       }
       return app.button(id, text, () => input.click())
     },
-    hint: text => el('span', bar, text, 'hint'),
+    hint: text => bind(el('span', bar, null, 'hint'), text),
     say(text, ms = 2450) {
       clearTimeout(messageTimer)
       $('message').textContent = text
@@ -149,7 +185,7 @@ export async function boot({ meta, source, bytes, create, proof }) {
       g.lineJoin = 'round'
     }
     scene?.resize?.()
-    if (scene) draw(0)
+    if (scene) paint(0)
   }
   function point(ev) {
     const r = c.getBoundingClientRect()
@@ -161,6 +197,7 @@ export async function boot({ meta, source, bytes, create, proof }) {
       button: ev.button,
       buttons: ev.buttons,
       pressure: ev.pressure,
+      cancelled: ev.type === 'pointercancel',
       detail: ev.detail,
     }
   }
@@ -194,6 +231,9 @@ export async function boot({ meta, source, bytes, create, proof }) {
     now += dt
     app.time = now
     scene.update?.(dt)
+    paint(dt)
+  }
+  function paint(dt) {
     if (g) g.save()
     scene.draw?.(now, dt)
     if (g) g.restore()
@@ -207,16 +247,40 @@ export async function boot({ meta, source, bytes, create, proof }) {
     } else last = 0
     requestAnimationFrame(step)
   }
-  glyph('code', 'code', true)
-  glyph('study', 'info', true)
-  glyph('pause', 'pause')
-  glyph('restart', 'retry')
-  glyph('full', 'full')
-  $('lang').textContent = tr('EN', 'RU')
+  $('lang').disabled = true
+  localize(() => {
+    title = tr(meta.ru, meta.name)
+    document.documentElement.lang = app.lang
+    document.querySelector('#brand strong').textContent = title
+    document.title = title + ' · Veyra'
+    $('genre').textContent = tr(meta.genreRu ?? meta.genre, meta.genre)
+    glyph('code', 'code', true)
+    glyph('study', 'info', true)
+    glyph('pause', 'pause')
+    glyph('restart', 'retry')
+    glyph('full', 'full')
+    $('lang').textContent = tr('EN', 'RU')
+    $('lang').title = tr('Перейти на английский', 'Switch to Russian')
+    $('resume').textContent = tr('▶  Продолжить', '▶  Resume')
+    $('dismiss').setAttribute('aria-label', tr('Закрыть', 'Close'))
+    $('openGuide').textContent = tr('Статья (EN) в новой вкладке', 'Case study in new tab')
+    $('saveProject').textContent = tr('Весь проект', 'Full project')
+  })
   $('lang').onclick = () => {
+    ru = !ru
     const url = new URL(location.href)
-    url.searchParams.set('lang', tr('en', 'ru'))
-    location.href = url.href
+    url.searchParams.set('lang', app.lang)
+    try {
+      history.replaceState(history.state, '', url.href)
+    } catch {
+      // Some file: players disallow URL changes. The live translation
+      // still works, including the offline source and study panels.
+    }
+    $('message').hidden = true
+    for (const apply of translations) apply()
+    scene.language?.()
+    last = 0
+    paint(0)
   }
   if (!document.fullscreenEnabled) $('full').hidden = true
   $('full').onclick = async () => {
@@ -230,31 +294,36 @@ export async function boot({ meta, source, bytes, create, proof }) {
   $('restart').onclick = reset
   $('pause').hidden = !meta.game && !['wind', 'orbit'].includes(meta.id)
   $('pause').onclick = () => setMode(mode === 'pause' ? 'live' : 'pause')
-  $('resume').textContent = tr('▶  Продолжить', '▶  Resume')
   $('resume').onclick = () => setMode('live')
   $('dismiss').onclick = () => $('drawer').close()
   $('drawer').onclose = () => {
     sourceView.close()
     setMode(before)
   }
-  $('openGuide').textContent = tr('Подробный разбор', 'Read the case study')
+  $('openGuide').hreflang = 'en'
+  $('openGuide').target = '_blank'
+  $('openGuide').rel = 'noopener noreferrer'
   $('saveSource').onclick = () => download(source, meta.id + '.vey', 'text/plain')
   $('saveModule').onclick = () => download(bytes, meta.id + '.wasm', 'application/wasm')
-  const sourceView = listing(source, tr)
-  $('info').innerHTML =
-    '<p><b>' +
-    escape(tr(meta.hint, meta.pitch)) +
-    '</b></p>' +
-    '<p>' +
-    bytes.length +
-    ' B Wasm · ' +
-    vm.manifest.memory / 65536 +
-    ' × 64 KiB</p>' +
-    (proof || [])
-      .map(([title, body]) => '<h3>' + escape(title) + '</h3><p>' + escape(body) + '</p>')
-      .join('')
+  const sourceView = listing(source, tr, meta.focus)
+  localize(() => {
+    sourceView.language()
+    $('info').innerHTML =
+      '<p><b>' +
+      escape(tr(meta.hint, meta.pitch)) +
+      '</b></p>' +
+      '<p>' +
+      bytes.length +
+      tr(' байт WebAssembly · ', ' B Wasm · ') +
+      vm.manifest.memory / 65536 +
+      tr(' × 64 КиБ</p>', ' × 64 KiB</p>') +
+      (tr(meta.panelRu, proof) ?? proof ?? [])
+        .map(([title, body]) => '<h3>' + escape(title) + '</h3><p>' + escape(body) + '</p>')
+        .join('')
+  })
   resize()
   scene = await create(app)
+  $('lang').disabled = false
   if (!scene.reset) $('restart').hidden = true
   c.oncontextmenu = e => e.preventDefault()
   c.onpointerdown = ev => {
@@ -308,6 +377,7 @@ export async function boot({ meta, source, bytes, create, proof }) {
   const observer = new ResizeObserver(resize)
   observer.observe(box)
   await document.fonts.ready
+  scene.update?.(0)
   resize()
   if (fixed || search.has('test'))
     window.sample = {

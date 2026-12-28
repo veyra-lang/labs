@@ -330,6 +330,7 @@ body.isles {
 }
 .journal {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   overflow: auto;
   background: #0b211db0;
@@ -340,6 +341,7 @@ body.isles {
 .paper {
   position: relative;
   width: min(932px, 96vw);
+  max-width: 100%;
   max-height: calc(100dvh - 45px);
   overflow: auto;
   background: #f3e8c9;
@@ -551,7 +553,13 @@ body.isles {
   .isles #extra .chapter {
     padding: 10vh 7vw 6vh;
     justify-content: flex-end;
-    background: linear-gradient(0deg, #112c25f2, #132e24ba 28%, transparent 59%);
+    background: linear-gradient(
+      0deg,
+      #112c25f7,
+      #132e24bf 25%,
+      #102922b8 min(45%, 265px),
+      transparent min(65%, 360px)
+    );
   }
   .chapter h1 {
     position: absolute;
@@ -564,6 +572,12 @@ body.isles {
   .chapter p {
     margin-bottom: 12px;
     font-size: 14px;
+    text-shadow:
+      0 1px 3px #081c16,
+      0 2px 7px #0e241c;
+  }
+  .chapter form {
+    color: #ebdab3;
   }
   .chapter .chap-line {
     margin-bottom: 9px;
@@ -632,4 +646,950 @@ body.isles {
   #holding {
     bottom: 70px;
   }
+}
+
+/* The flight desk uses the paint and punched brass of the dock. */
+.isles #extra .chapter #windRoad {
+  color: #ffe083;
+}
+.isles #joystick {
+  width: 92px;
+  height: 92px;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 2px solid #fff9d59c;
+  background: #102e2944;
+  border-radius: 50%;
+}
+.isles #joystick span {
+  position: absolute;
+  inset: 23px;
+  border-radius: 50%;
+  background: #ffde9a;
+}
+#wind-road {
+  --oil: #103732;
+  --brass: #ffdc80;
+  --cream: #fff7d9;
+  position: absolute;
+  inset: 0;
+  color: var(--cream);
+}
+.isles #extra #wind-road button {
+  min-height: 42px;
+  min-width: 42px;
+  font: 800 14px/1.1 Manrope;
+  padding: 0 15px;
+  color: var(--cream);
+  border-radius: 3px;
+  letter-spacing: -0.02em;
+  touch-action: none;
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+.isles #extra #wind-road button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}
+.isles
+  #extra
+  #wind-road
+  button:hover:not(:disabled):not(.brass):not([aria-pressed='true']):not(.held) {
+  background: #417265;
+}
+.isles #extra #wind-road button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.isles #extra #wind-road button.brass,
+.isles #extra #wind-road button.held,
+.isles #extra #wind-road button[aria-pressed='true'],
+.isles #extra #paper-actions button:first-child {
+  color: #14322f;
+  background: var(--brass);
+}
+.road-instruments {
+  position: absolute;
+  top: 3.2vh;
+  left: 2.4vw;
+  width: clamp(230px, 19.5vw, 350px);
+  padding: 15px 19px 16px;
+  background: linear-gradient(112deg, #123933fa, #163f3def);
+  border-left: 4px solid var(--brass);
+  box-shadow: 0 4px 18px #172f292b;
+}
+.road-names {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#port-name {
+  font: 700 clamp(19px, 1.55vw, 30px)/1.07 Title;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+.isles #extra #wind-road #wind-menu {
+  font-size: 13px;
+  border: 1px solid #fff5d059;
+  padding: 0 10px;
+  min-height: 36px;
+}
+#wind-stats {
+  font-size: 13px;
+  letter-spacing: -0.02em;
+  margin-top: 12px;
+}
+#wind-stats span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border-bottom: 1px solid #fff7dd2b;
+  padding: 6px 0;
+}
+#wind-stats span::before {
+  content: '';
+  display: block;
+  width: 8px;
+  height: 8px;
+  border: 1px solid #c8d8ae;
+  transform: rotate(45deg);
+  margin-right: 2px;
+}
+#wind-stats span.wind-on {
+  color: #8ff6d9;
+}
+#wind-stats span.wind-on::before {
+  background: #8ff6d9;
+  border-color: #8ff6d9;
+}
+#wind-stats b {
+  margin-left: auto;
+  font: 500 14px Plex;
+}
+#wind-task {
+  font-size: 14px;
+  line-height: 1.48;
+  margin: 12px 0 0;
+  text-wrap: pretty;
+}
+#wind-route {
+  margin-top: 15px;
+}
+#caught {
+  font: 500 13px Plex;
+}
+.wind-track {
+  height: 4px;
+  background: #ffffff55;
+  position: relative;
+  margin: 0 0 12px;
+}
+.wind-track i {
+  background: var(--brass);
+  position: absolute;
+  height: 100%;
+}
+.wind-track b {
+  position: absolute;
+  left: 25%;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%, -4px) rotate(45deg);
+  background: #315754;
+  border: 2px solid var(--brass);
+}
+.wind-track b:nth-of-type(2) {
+  left: 50.78%;
+}
+.wind-track b:last-child {
+  left: 76.56%;
+}
+.wind-track b.caught {
+  background: var(--brass);
+}
+.wind-track b.skipped {
+  background: #b54225;
+  border-color: #eaa491;
+}
+#wind-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  will-change: transform;
+}
+#wind-pin::before,
+#wind-pin::after {
+  content: '';
+  display: block;
+  position: absolute;
+  width: 52px;
+  height: 37px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow: 0 0 18px #ffbd24;
+  border: 3px solid #fff1ae;
+}
+#wind-pin::after {
+  width: 64px;
+  height: 46px;
+  opacity: 0.63;
+  border-width: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #wind-pin::after {
+    animation: wind-pin 1.7s ease-out infinite;
+  }
+  @keyframes wind-pin {
+    from {
+      opacity: 1;
+      scale: 0.84;
+    }
+    to {
+      opacity: 0;
+      scale: 1.4;
+    }
+  }
+}
+#wind-parts,
+#wind-pad {
+  position: absolute;
+  bottom: max(2.6vh, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: 98%;
+  background: #102f2ef7;
+  border-top: 2px solid #f4cd76;
+  box-shadow: 0 5px 25px #0e292c45;
+  padding: 5px;
+  gap: 8px;
+}
+#wind-parts .part-list,
+#wind-parts .road-row {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+#wind-parts .road-row {
+  border-left: 1px solid #ffefc159;
+  padding-left: 8px;
+}
+.isles #extra #wind-parts .part-list button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.part-list em {
+  font: 500 13px Plex;
+  border: 1px solid;
+  border-radius: 3px;
+  min-width: 20px;
+  line-height: 20px;
+}
+.isles #extra #wind-road #take-off:disabled {
+  color: #d2dac5;
+  background: #2c625b;
+}
+.isles #extra #wind-road kbd,
+.isles #extra #air-back small {
+  font: 500 12px Plex;
+  padding: 0;
+  margin: 0 0 0 7px;
+  letter-spacing: 0;
+  border: 0;
+  color: inherit;
+}
+#wind-pad {
+  min-height: 60px;
+}
+.isles #extra #wind-pad button {
+  min-width: 110px;
+}
+.road-paper {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(14, 32, 28, 0.62);
+  pointer-events: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 22px;
+  z-index: 4;
+}
+.road-paper > div {
+  color: #1b3c33;
+  background-color: var(--cream);
+  width: min(430px, 100%);
+  box-shadow: 0 14px 90px #0c2e2f52;
+  padding: clamp(22px, 3vw, 42px);
+  position: relative;
+  border-top: 7px solid #dc5d2f;
+  border-bottom: 4px solid #b47944;
+}
+.isles .paper-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.isles .paper .paper-top {
+  width: 100%;
+  padding-right: 40px;
+  margin-bottom: 16px;
+}
+.isles .paper .paper-top h2 {
+  margin: 0;
+}
+.isles #extra #wind-road #roadLang,
+.isles #extra #islandLang {
+  flex: none;
+  min-height: 34px;
+  width: 40px;
+  color: #184136;
+  border: 1px solid #947f54;
+  background: transparent;
+  font: 700 13px Manrope;
+  padding: 0;
+  text-align: center;
+}
+.isles #extra #wind-road #roadLang:hover,
+.isles #extra #islandLang:hover {
+  background: #ffdb7b;
+}
+.isles #extra .pages #islandLang {
+  color: #fff3cb;
+  background: #25453a;
+  border-color: #b6b790;
+}
+.isles #extra .pages #islandLang:hover,
+.isles #extra .pages #exitBook:hover {
+  transform: none;
+  color: #fff3cb;
+  background: #34594c;
+}
+.isles #extra .pages #islandLang::before,
+.isles #extra .pages #exitBook::before {
+  content: none;
+}
+.isles #extra .pages #exitBook {
+  padding: 0;
+}
+.road-paper small {
+  font: 500 13px Plex;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  color: #964626;
+}
+.road-paper h2 {
+  font: 700 clamp(33px, 3.8vw, 52px)/1.02 Title;
+  letter-spacing: -0.04em;
+  margin: 12px 0 18px;
+  outline: none;
+}
+.road-paper p {
+  font: 600 16px/1.53 Manrope;
+  margin: 0 0 20px;
+}
+#paper-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.isles #extra #wind-road #paper-actions button {
+  color: var(--oil);
+  font-weight: 800;
+  text-align: left;
+  padding: 12px 15px;
+}
+.isles #extra #wind-road #paper-actions button:first-child {
+  background: #174a40;
+  color: #fff4d5;
+}
+.isles #extra #wind-road #paper-actions button:hover:not(:disabled) {
+  color: var(--oil);
+  background: #ffdb7b;
+}
+.isles #extra #wind-road #paper-actions button:focus-visible {
+  outline-color: var(--oil);
+}
+@media (max-width: 1050px), (max-aspect-ratio: 13/10) {
+  .road-instruments {
+    top: 0;
+    left: 0;
+    width: 100%;
+    padding: 10px 4vw 13px;
+    border: 0;
+    background: #0d332ef5;
+  }
+  #port-name {
+    font-size: 22px;
+  }
+  #wind-stats {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 2px;
+  }
+  #wind-stats span {
+    gap: 5px;
+    font-size: 12px;
+    padding: 2px 0;
+    border: 0;
+  }
+  #wind-stats b {
+    font-size: 12px;
+  }
+  #wind-task {
+    font-size: 13px;
+    line-height: 1.36;
+    margin-top: 6px;
+  }
+  #wind-parts {
+    flex-direction: column;
+    padding: 4px;
+    gap: 2px;
+  }
+  #wind-parts .road-row {
+    border: 0;
+    border-top: 1px solid #ffefc148;
+    padding: 4px 0 0;
+  }
+  .isles #extra #wind-road button {
+    font-size: 13px;
+    padding: 0 11px;
+  }
+  #wind-route {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 10px;
+  }
+  .wind-track {
+    flex: 1;
+    margin: 0;
+  }
+  #wind-pad kbd {
+    display: none;
+  }
+}
+@media (pointer: coarse), (max-width: 620px) {
+  .isles #extra #wind-road #wind-pad button {
+    min-width: 0;
+    padding: 0 6px;
+    flex: 1;
+    min-height: 55px;
+    display: grid;
+    align-content: center;
+    font-size: 13px;
+  }
+  #wind-pad,
+  #wind-parts {
+    bottom: 0;
+    padding-bottom: max(5px, env(safe-area-inset-bottom));
+    width: 100%;
+    max-width: 100%;
+    gap: 3px;
+  }
+  #wind-pad kbd {
+    display: none;
+  }
+  .isles #extra #air-back small {
+    display: block;
+    margin: 4px 0 0;
+  }
+  #wind-parts .part-list,
+  #wind-parts .road-row {
+    width: 100%;
+    justify-content: center;
+    gap: 0;
+  }
+  .isles #extra #wind-road #wind-parts button {
+    flex: 1;
+    padding: 0 5px;
+    font-size: 12px;
+    min-width: 0;
+    min-height: 41px;
+    gap: 4px;
+  }
+  .isles #extra #wind-parts .part-list button {
+    position: relative;
+    display: grid;
+    grid-template-columns: 26px auto;
+    grid-template-rows: 24px auto;
+    align-content: center;
+  }
+  .part-list button span {
+    grid-column: 1/-1;
+  }
+  .part-list button svg {
+    height: 22px;
+  }
+  #wind-stats {
+    gap: 10px;
+  }
+  #wind-stats span {
+    gap: 4px;
+  }
+  .road-paper {
+    padding: 16px;
+  }
+}
+@media (max-height: 710px) and (orientation: portrait) {
+  .road-instruments {
+    padding: 6px 12px 10px;
+  }
+  #wind-task {
+    font-size: 12px;
+    line-height: 1.24;
+  }
+  #port-name {
+    font-size: 19px;
+  }
+  #wind-stats {
+    margin-top: 0;
+  }
+  .isles #extra #wind-road #wind-menu {
+    min-height: 32px;
+  }
+  #wind-pin::before {
+    width: 37px;
+    height: 28px;
+  }
+  #wind-pin::after {
+    width: 49px;
+    height: 38px;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .road-instruments {
+    width: 25vw;
+    padding: 9px;
+    top: 6px;
+    left: 6px;
+    border-radius: 3px;
+  }
+  #wind-stats {
+    display: block;
+  }
+  #port-name {
+    font-size: 15px;
+  }
+  .road-names {
+    gap: 6px;
+  }
+  #wind-task {
+    font-size: 11px;
+  }
+  #wind-route {
+    display: block;
+    margin-top: 12px;
+  }
+  #wind-route .wind-track {
+    margin-bottom: 6px;
+  }
+  #caught {
+    display: block;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  #wind-parts {
+    left: auto;
+    right: 5px;
+    width: 23vw;
+    bottom: 8px;
+    transform: none;
+    max-height: 92%;
+    overflow: auto;
+  }
+  #wind-parts .part-list,
+  #wind-parts .road-row {
+    flex-wrap: wrap;
+  }
+  .isles #extra #wind-road #wind-parts button {
+    min-width: 45%;
+    font-size: 11px;
+  }
+}
+@media (max-height: 670px) and (max-width: 650px) {
+  .isles #extra .chapter {
+    padding-bottom: 3vh;
+  }
+  .chapter h1 {
+    top: 12%;
+    font-size: 50px;
+  }
+  .chapter p {
+    font-size: 13px;
+    margin: 6px 0;
+  }
+  .isles #extra .chapter button {
+    font-size: 23px;
+    padding: 4px 0;
+  }
+  .isles #extra .chapter .fine {
+    margin-top: 8px;
+  }
+}
+
+/* Sunlit demolition deck. Keep the centre of the screen free for picking. */
+.isles #extra .chapter #shatter {
+  color: #ffce8b;
+}
+.isles #extra .chapter #shatter:before {
+  background: #ff9766;
+}
+#blast {
+  position: absolute;
+  inset: 0;
+  color: #fff6dd;
+  background:
+    linear-gradient(180deg, #12363f66, #12363f00 min(22vh, 174px)),
+    linear-gradient(0deg, #103638e8, #10363896 8%, #10363800 min(33vh, 228px));
+}
+.blast-top {
+  position: absolute;
+  top: max(3.2vh, env(safe-area-inset-top));
+  left: max(3vw, env(safe-area-inset-left));
+  right: max(3vw, env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.blast-count {
+  display: flex;
+  flex-direction: column;
+  text-shadow: 0 2px 6px #19313b77;
+}
+.blast-count > span:first-child {
+  font: 800 13px Manrope;
+  letter-spacing: 0.045em;
+}
+#blast-count {
+  font: 700 clamp(38px, 5vw, 82px)/1.08 Title;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+#blast-delta {
+  font: 800 14px Manrope;
+}
+.blast-nav {
+  display: flex;
+  gap: 8px;
+}
+.isles #extra #blast button {
+  font: 800 14px Manrope;
+  min-height: 46px;
+  padding: 8px 18px;
+  border-radius: 6px;
+  background: #193438d9;
+  color: #fffbe6;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.isles #extra #blast button:hover,
+.isles #extra #blast button[aria-pressed='true'] {
+  background: #ffdc92;
+  color: #133737;
+}
+.isles #extra #blast button:disabled {
+  opacity: 0.68;
+}
+.blast-dock {
+  position: absolute;
+  bottom: max(4.5vh, 18px, env(safe-area-inset-bottom));
+  left: 3%;
+  right: 3%;
+  text-align: center;
+}
+#blast-end {
+  font: 700 clamp(46px, 6.4vw, 112px)/1 Title;
+  color: #ffe599;
+  letter-spacing: -0.05em;
+  text-shadow: 0 2px 16px #153432a0;
+  margin-bottom: 12px;
+}
+#blast-note {
+  font: 800 clamp(14px, 1.1vw, 18px)/1.45 Manrope;
+  text-wrap: balance;
+  color: #fff8df;
+  text-shadow:
+    0 2px 5px #132426,
+    0 1px 3px #132426;
+  margin: 0 auto 17px;
+}
+.blast-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.isles #extra #blast .blast-row button {
+  flex: 0 1 158px;
+}
+.isles #extra #blast #blast-fire {
+  order: 0;
+  gap: 12px;
+  flex: 0 0 auto;
+  padding: 8px 28px;
+  background: #f65b2d;
+  color: #fff9db;
+  font: 700 clamp(23px, 2.1vw, 31px)/1.2 Title;
+  min-height: 62px;
+  border-radius: 7px;
+  box-shadow:
+    inset 0 1px #ffc38a,
+    0 4px #9c371e;
+}
+#blast #blast-fire svg {
+  color: #6f251a;
+  height: 29px;
+  width: 29px;
+}
+.isles #extra #blast #blast-fire:hover {
+  background: #ff723c;
+}
+.isles #extra #blast #blast-fire:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px #9c371e;
+}
+.isles #extra #blast #blast-keep {
+  margin-top: 12px;
+  color: #153535;
+  background: #ffe5a7;
+}
+@media (max-width: 760px) {
+  .blast-top {
+    top: max(15px, env(safe-area-inset-top));
+    left: 16px;
+    right: 16px;
+  }
+  .blast-nav {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .isles #extra #blast button {
+    min-height: 42px;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  .blast-dock {
+    bottom: max(22px, env(safe-area-inset-bottom));
+  }
+  .blast-row {
+    display: grid;
+    max-width: 350px;
+    margin: auto;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 8px;
+  }
+  .isles #extra #blast #blast-fire {
+    grid-row: 1;
+    grid-column: span 2;
+    min-height: 53px;
+  }
+  #blast-note {
+    font-size: 14px;
+    max-width: 345px;
+    margin-bottom: 12px;
+  }
+  #blast-delta,
+  .blast-count > span:first-child {
+    font-size: 12px;
+  }
+  #blast {
+    background:
+      linear-gradient(180deg, #0c2838ac, transparent 23%),
+      linear-gradient(0deg, #103638f7, #1036389e 14%, transparent 35%);
+  }
+}
+@media (max-height: 700px) {
+  .isles #extra .chapter h1 {
+    font-size: clamp(44px, 14vw, 80px);
+  }
+  .isles #extra .chapter p {
+    margin-bottom: 12px;
+  }
+  .isles #extra .chapter .chap-line {
+    margin-bottom: 8px;
+  }
+  .isles #extra .chapter button {
+    padding: 3px 4px 3px 0;
+    font-size: 23px;
+  }
+  .isles #extra .chapter .fine {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  .isles #extra .chapter form {
+    margin-top: 10px;
+  }
+  .isles #extra .chapter {
+    padding-bottom: 14px;
+  }
+}
+@media (max-height: 550px) {
+  .isles #extra .chapter h1 {
+    font-size: 42px;
+  }
+  .isles #extra .chapter .chap-line,
+  .isles #extra .chapter p {
+    display: none;
+  }
+  .isles #extra .chapter button:not(.fine) {
+    font-size: 19px;
+    padding: 2px 0;
+  }
+  .isles #extra .chapter {
+    padding-top: 46px;
+  }
+  .isles #extra .chapter .fine,
+  .isles #extra .chapter form {
+    margin-top: 4px;
+  }
+  .isles #extra .chapter form {
+    height: 21px;
+  }
+  .blast-dock {
+    bottom: 10px;
+  }
+  .blast-top {
+    top: 10px;
+    left: 12px;
+    right: 12px;
+  }
+  .blast-nav {
+    flex-direction: row;
+  }
+  .blast-row {
+    display: flex;
+    max-width: none;
+    gap: 8px;
+  }
+  #blast-count {
+    font-size: 27px;
+  }
+  #blast-note {
+    max-width: 94vw;
+    font-size: 12px;
+    margin: 0 auto 6px;
+  }
+  #blast-end {
+    font-size: 38px;
+    margin-bottom: 6px;
+  }
+  .isles #extra #blast button {
+    font-size: 12px;
+    min-height: 36px;
+    padding: 6px 9px;
+  }
+  .isles #extra #blast #blast-fire {
+    font-size: 19px;
+    min-height: 41px;
+    padding: 4px 12px;
+  }
+  .isles #extra #blast .blast-row button {
+    flex-basis: auto;
+  }
+}
+@media (max-width: 500px) and (max-height: 550px) {
+  .blast-row {
+    display: grid;
+    max-width: 310px;
+  }
+  .isles #extra #blast .blast-nav {
+    flex-direction: column-reverse;
+  }
+}
+
+/* Keep the flight view readable against the light faces of stone. */
+#blast {
+  background:
+    linear-gradient(150deg, #09282fde, transparent 27%),
+    linear-gradient(0deg, #0b282fef, #0b282fbf 8%, transparent min(32vh, 212px));
+}
+#blast-count {
+  font: 800 clamp(30px, 3.8vw, 60px)/1.13 Manrope;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+}
+#blast-delta {
+  color: #ffe2a5;
+}
+#blast-end {
+  color: #fff3d4;
+  font: 700 clamp(30px, 4.7vw, 72px)/1.12 Title;
+  text-shadow: 0 2px 6px #0f2929;
+  text-wrap: balance;
+}
+#blast-aim {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #0005,
+    inset 0 0 0 1px #0005;
+  border: 2px solid #fff9dd;
+}
+.isles #extra #blast #blast-fire {
+  background: #da4722;
+  box-shadow:
+    inset 0 1px #ffbd80,
+    0 3px #812f20;
+}
+.isles #extra #blast .blast-row button:hover:not(:disabled) {
+  color: #183938;
+  background: #ffdf9a;
+}
+.isles #extra #blast button:disabled {
+  color: #fff8df;
+  background: #193438d9;
+}
+@media (max-width: 760px) {
+  .blast-nav {
+    gap: 5px;
+  }
+  .isles #extra #blast .blast-nav button {
+    padding: 5px 11px;
+    min-height: 38px;
+  }
+  #blast {
+    background:
+      linear-gradient(149deg, #0a2b35df, transparent 25%),
+      linear-gradient(0deg, #0b282fee, #0b282fb8 17%, transparent 36%);
+  }
+}
+@media (max-height: 550px) {
+  #blast-count {
+    font-size: 26px;
+  }
+  #blast-end {
+    font-size: 28px;
+  }
+}
+
+/* The existing WebGL canvas keeps pointer capture, touch and picking. */
+#blast-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }

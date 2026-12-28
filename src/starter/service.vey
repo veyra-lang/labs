@@ -1,0 +1,21 @@
+// Assign a batch to eight workers. A partial batch still takes one turn.
+pub fn main(jobs: int = 65) -> int {
+    guard jobs >= 0 && jobs <= 100_000 else {
+        return -1
+    }
+    return jobs / 8 + int(jobs % 8 != 0)
+}
+
+test "round up only when necessary" {
+    assert main(0) == 0
+    assert main(8) == 1
+    assert main(9) == 2
+    assert main(-1) == -1
+}
+
+test "work is covered" for n in samples(128, seed: 11) {
+    let jobs = (n >>> 1) % 100_001
+    let turns = main(jobs)
+    assert turns * 8 >= jobs
+    assert turns * 8 < jobs + 8
+}

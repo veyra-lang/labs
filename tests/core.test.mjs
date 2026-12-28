@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { load, compile, instantiate, Diagnostic, supportsSIMD } from '../src/index.mjs'
-import { signed, u } from '../src/binary.mjs'
+import { signed, u } from './reference/binary.mjs'
 const run = (code, ...args) => load(code).call('main', ...args)
 const bad = (code, re) =>
   assert.throws(

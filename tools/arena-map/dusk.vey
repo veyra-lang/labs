@@ -1,0 +1,312 @@
+// An alternate warehouse, authored from the supplied street and interior
+// views. Doorways, ladder connections and the alleys beyond frame are new.
+fn freight(x: real, y: real, z: real, color: int, layers: int, across: bool = false) {
+    let w = across ? 8.0 : 3.2
+    let d = across ? 3.2 : 8.0
+    for i in 0..layers {
+        let yy = y + real(i) * 2.8
+        block(x, yy, z, w, 2.8, d, color)
+        for k in 0..2 {
+            let at = yy + real(k) * 2.71
+            trim(x - .04, at, z - .04, w + .08, .09, .09, TYRE)
+            trim(x - .04, at, z + d - .05, w + .08, .09, .09, TYRE)
+            trim(x - .04, at, z + .05, .09, .09, d - .1, TYRE)
+            trim(x + w - .05, at, z + .05, .09, .09, d - .1, TYRE)
+            let pole = x + .06 + real(k) * (w - .2)
+            trim(pole, yy + .1, z - .055, .08, 2.6, .09, STEEL)
+            trim(pole, yy + .1, z + d - .04, .08, 2.6, .1, STEEL)
+        }
+    }
+}
+
+fn cargo(x: real, z: real, size: real = 1.6, y: real = 0.0, variant: int = CRATE) {
+    block(x, y, z, size, size, size, variant)
+}
+
+fn streetBlock(x: real, z: real, w: real, d: real, h: real, material: int) {
+    block(x, .0, z, w, h, d, material)
+    trim(x - .08, h - .28, z - .08, w + .16, .32, d + .16, STEEL)
+    trim(x - .02, .0, z - .02, w + .04, .35, d + .04, CONCRETE)
+}
+
+fn gable(x: real, z: real, w: real, d: real, h: real, rise: real, material: int) {
+    let side = w * .5
+    for i in 0..2 {
+        let a = x + real(i) * side
+        let up = i == 0 ? .0 : rise
+        let angle = i == 0 ? rise : -rise
+        block(a, h - .08, z, side, .1 + up, .4, material, tilt: angle)
+        block(a, h - .08, z + d - .4, side, .1 + up, .4, material, tilt: angle)
+        block(a, h + up, z - .2, side, .28, d + .4, ROOF, tilt: angle, slope: true)
+        for j in 0..3 {
+            let p = z - .24 + real(j) * (d + .24) * .5
+            block(a - .05, h + up - .18, p, side +
+                    .1, .22, .21, STEEL, false, angle, true)
+        }
+    }
+    trim(x + side - .19, h + rise + .12, z - .3, .38, .26, d + .6, STEEL)
+}
+
+fn van(x: real, z: real) {
+    // Delivery van, rolling service window and a dish on the roof.
+    block(x, .0, z, 2.8, 2.65, 5.6, OLIVE)
+    trim(x + .15, 2.65, z + .23, 2.5, .1, 5.1, STEEL)
+    block(x, .0, z + 5.6, 2.8, 1.35, 1.6, OLIVE)
+    trim(x + .21, 1.42, z + 5.58, 2.38, 1.0, .07, BLUEGLASS)
+    trim(x + .36, .49, z + 7.18, 2.08, .54, .08, GRILL)
+    trim(x + .14, .26, z - .025, 2.52, 1.96, .07, SECURITY)
+    trim(x - .05, .24, z - .13, 2.9, .26, .26, TYRE)
+    for i in 0..2 {
+        let left = x + real(i) * 2.76 - .12
+        for k in 0..2 {
+            let front = z + .78 + real(k) * 4.45
+            trim(left, -.01, front, .26, .93, 1.04, TYRE)
+            trim(left - .02, .17, front + .18, .3, .57, .68, IRON)
+        }
+        trim(left, .69, z + 7.19, .28, .31, .06, LIGHT)
+        let side = x - .035 + real(i) * 2.805
+        trim(side, 1.38, z + 4.0, .066, .95, 1.43, BLUEGLASS)
+        trim(side, 1.12, z + .26, .07, .19, 5.12, STRIPE)
+        trim(side, 1.61, z + .62, .068, .54, 2.38, SCREEN)
+        trim(side, 1.38, z + 5.35, .29, .41, .18, TYRE)
+        trim(x + .18 + real(i) * 2.12, .55, z - .065, .32, .42, .07, LAMP)
+        trim(x + .21 + real(i) * 2.15, .81, z + 7.19, .29, .31, .07, LIGHT)
+    }
+    trim(x + .58, 2.66, z + 4.76, 1.64, .18, .24, TYRE)
+    trim(x + .64, 2.84, z + 4.78, .65, .19, .2, LAMP)
+    trim(x + 1.51, 2.84, z + 4.78, .65, .19, .2, LIGHT)
+    trim(x + .45, 2.7, z + .72, .08, 1.12, .08, TYRE)
+    trim(x + 1.23, 2.7, z + 1.9, .27, .54, .27, STEEL)
+    for i in 0..5 {
+        let low = 3.12 + real(i) * .12
+        let w = 1.36 - abs(real(i - 2)) * .3
+        trim(x + 1.4 - w * .5, low, z + 1.66 + real(i) * .12, w, .15, .22, TYRE)
+    }
+}
+
+fn district() {
+    // The street lines up with the loading gate. Two ways around the
+    // customs office let either side break the long sightline.
+    trim(WEST, -.24, NORTH, 76.8, .24, 78.4, ASPHALT)
+    streetBlock(-38.4, -48.0, 76.8, 2.4, 19.2, BLOCK)
+    streetBlock(-38.4, -45.6, 3.2, 76.0, 16.0, STACK)
+    streetBlock(34.4, -45.6, 4.0, 76.0, 18.4, BLOCK)
+    streetBlock(-35.2, 27.2, 69.6, 3.2, 20.0, BLOCK)
+    streetBlock(-33.6, -41.6, 10.4, 11.2, 12.0, BLOCK)
+    streetBlock(-29.6, -25.6, 7.2, 12.0, 10.4, STACK)
+    streetBlock(6.4, -30.4, 11.2, 12.8, 12.0, BRICK)
+    gable(6.4, -30.4, 11.2, 12.8, 12.0, 2.8, BRICK)
+    streetBlock(-17.6, -31.2, 12.0, 9.6, 9.6, CONCRETE)
+    for side in 0..2 {
+        for j in 0..3 {
+            for i in 0..4 {
+                let px = 7.4 + real(i) * 2.6
+                let py = 1.75 + real(j) * 3.38
+                trim(px, py, -30.44 + 12.82 * real(side), 1.4, 1.54, .12, BLUEGLASS)
+                trim(px - .1, py - .14, -30.48 +
+                        12.86 * real(side), 1.6, .15, .16, STEEL)
+                trim(-16.8 + real(i) * 2.9, py, -31.26 +
+                        9.6 * real(side), 1.94, 1.56, .12, BLUEGLASS)
+            }
+            for i in 0..4 {
+                let pz = -29.3 + real(i) * 2.86
+                trim(6.34 + 11.2 * real(side), 1.8 +
+                        real(j) * 3.6, pz, .12, 1.4, 1.55, BLUEGLASS)
+            }
+        }
+    }
+    streetBlock(23.2, -43.2, 9.6, 20.0, 9.2, STACK)
+    van(-12.4, -39.2)
+    cargo(15.6, -40.0, 2.4)
+    cargo(13.6, -39.6)
+    cargo(-23.6, -25.2)
+    cargo(-19.6, -31.2, 2.0)
+    cargo(6.4, -18.0, 1.6)
+    cargo(-33.2, -10.0, 2.4)
+    freight(23.6, .0, -3.2, BLUE, 1, true)
+    freight(22.8, .0, 18.4, RED, 2)
+    freight(-34.4, .0, 9.6, BLUE, 2)
+    // A playable rooftop above the van and a short cover route on
+    // the opposite side.
+    ladder(-18.2, .0, -27.0, 9.6, 1.0, .0)
+    ladder(22.6, .0, -34.0, 9.2, 1.0, .0)
+    block(-5.6, 8.94, -28.0, 12.0, .36, 1.6, STEEL)
+    trim(-5.6, 9.3, -28.0, 12.0, .86, .06, RAIL)
+    ladder(5.8, .0, -26.0, 9.3, .0, -1.0)
+    // Road lamp, boom, backlit turn sign and worn lane markings.
+    for p in 0..3 {
+        let x = -21.0 + real(p) * 21.6
+        trim(x, .0, -32.8, .16, 6.6, .18, STEEL)
+        trim(x, 6.5, -32.8, .19, .16, 2.6, STEEL)
+        trim(x - .13, 6.32, -31.46, .46, .18, 1.4, LIGHT)
+        glow(x, 5.9, -30.8)
+    }
+    for i in 0..13 {
+        trim(8.42, .012, -43.0 + real(i) * 3.15, .18, .012, 1.62, STRIPE)
+        trim(10.68, .012, -43.0 + real(i) * 3.15, .18, .012, 1.62, STRIPE)
+    }
+    // A close skyline and a second distant layer.
+    for i in 0..12 {
+        let x = -49.6 + real(i) * 9.4
+        let h = 19.0 + real((i * 3 + 9) % 11) * 1.48
+        trim(x, .0, 31.0, 7.8, h, 8.0, BLOCK)
+        trim(x + 2.8, .0, 43.0, 9.2, 40.0 - h * .6, 5.6, STACK)
+        trim(x + 1.8, h, 31.6, 2.4, .96, 2.4, IRON)
+        trim(x + 3.1, h, 33.4, .15, 3.0, .15, TYRE)
+        trim(x + 3.05, h + 2.98, 33.36, .25, .23, .25, LAMP)
+        trim(x, .0, -59.2, 6.4, h * .9, 6.4, STACK)
+        trim(39.2, .0, x, 6.4, h - .1, 8.2, BLOCK)
+        trim(-50.0, .0, x, 6.4, h - 1.6, 6.8, BLOCK)
+    }
+}
+
+fn warehouse() {
+    // Offset entrance, rolling door, truck sign and a high ridged roof.
+    block(-20.0, .0, -1.6, 24.8, 11.2, .4, TIN)
+    block(14.4, .0, -1.6, 3.2, 11.2, .4, TIN)
+    block(4.8, 5.6, -1.6, 9.6, 5.6, .4, TIN)
+    trim(4.8, 5.5, -1.69, 9.6, 1.6, .18, GRILL)
+    trim(4.64, .0, -1.74, .26, 7.2, .26, STEEL)
+    trim(14.3, .0, -1.74, .26, 7.2, .26, STEEL)
+    trim(6.64, 7.8, -1.72, 5.92, 2.24, .16, NOTICE)
+    trim(6.56, 10.04, -1.91, 6.08, .18, .24, LIGHT)
+    glow(9.6, 8.0, -2.36, 9.0)
+    block(-20.0, .0, -1.2, .4, 11.2, 16.0, TIN)
+    block(-20.0, .0, 14.8, .4, 11.2, 11.2, TIN)
+    block(17.2, .0, -1.2, .4, 11.2, 8.0, TIN)
+    block(17.2, 3.2, 6.8, .4, 8.0, 3.2, TIN)
+    block(17.2, .0, 10.0, .4, 11.2, 16.0, TIN)
+    block(-20.0, .0, 25.6, 37.6, 11.2, .4, BRICK)
+    gable(-20.0, -1.6, 37.6, 27.6, 11.2, 4.24, TIN)
+    // The high stack frames the mouth of the warehouse.
+    freight(.4, .0, -12.0, RED, 3)
+    freight(-6.0, .0, -17.2, BLUE, 1)
+    cargo(15.2, -6.8, 1.6)
+    cargo(16.8, -6.8, 1.6)
+    for j in 0..6 {
+        let z = -1.2 + real(j) * 5.2
+        trim(-20.1, .0, z, .6, 11.22, .19, STEEL)
+        trim(17.1, .0, z, .6, 11.22, .19, STEEL)
+        trim(-19.6, 10.35, z, 36.8, .47, .44, STEEL)
+    }
+    for j in 0..3 {
+        let x = -12.5 + real(j) * 11.8
+        trim(x, 10.72, .0, .76, .28, 24.8, STEEL)
+        for i in 0..3 {
+            let z = 1.3 + real(i) * 8.0
+            trim(x + .11, 10.58, z, .54, .16, 5.76, LIGHT)
+            glow(x + .4, 10.26, z + 2.9, 12.0)
+        }
+    }
+    // A low loading platform with a long slot down the middle.
+    block(4.8, .0, 4.0, 12.4, 1.2, 2.8, CONCRETE)
+    block(4.8, .0, 10.0, 12.4, 1.2, 9.6, CONCRETE)
+    for i in 0..3 {
+        block(7.6, .0, 6.8 + real(i) * .4, 3.2, .4 * real(3 - i), .4, STEEL)
+        block(7.6, .0, 8.8 + real(i) * .4, 3.2, .4 * real(i + 1), .4, STEEL)
+    }
+    freight(9.2, 1.2, 11.2, RED, 2)
+    freight(.8, .0, 4.4, BLUE, 3)
+    freight(-8.8, .0, 11.6, RED, 2)
+    freight(-8.8, .0, 4.0, BLUE, 1, true)
+    freight(-16.0, .0, 14.8, BLUE, 1)
+    cargo(5.2, 13.2, 1.6, 1.2)
+    cargo(7.1, 13.3, 1.6, 1.2, BOLT)
+    cargo(6.1, 13.3, 1.6, 2.8)
+    cargo(11.6, 3.8, 1.6, 1.2)
+    cargo(-4.4, 16.8, 1.6)
+    cargo(-19.2, 3.6, 2.0)
+    // Catwalks turn a corner and lead into the security room.
+    block(-19.6, 5.2, 20.8, 36.8, .4, 4.8, STEEL)
+    block(13.6, 5.2, 1.6, 3.6, .4, 19.2, STEEL)
+    block(-19.6, 5.2, 4.4, 3.2, .4, 16.4, STEEL)
+    for i in 0..4 {
+        let x = -16.0 + real(i) * 9.8
+        block(x, .0, 20.8, .4, 5.2, .4, STEEL)
+        trim(x - .3, 4.6, 20.76, 1.0, .64, .48, STEEL)
+    }
+    trim(14.6, 5.6, 1.6, 2.6, .91, .08, RAIL)
+    trim(-19.6, 5.6, 20.8, 9.6, .91, .08, RAIL)
+    trim(-5.6, 5.6, 20.8, 11.2, .91, .08, RAIL)
+    trim(13.6, 5.6, 3.4, .08, .91, 12.8, RAIL)
+    // Ascend at either end. Steps are 0.4 m, inside the engine's step limit.
+    for i in 0..14 {
+        block(-12.0, .0, 12.4 + real(i) * .6, 2.4, real(i + 1) * .4, .6, STEEL)
+        block(11.2, 1.2, 16.4 + real(i) * .4, 2.4, real(min(i + 1, 11)) * .4, .4, STEEL)
+    }
+    ladder(-15.8, .0, 10.0, 5.6, -1.0, .0)
+    ladder(13.0, .0, 8.4, 5.6, 1.0, .0)
+    // Off-centre security desk and two opposing doors. A panel spans only
+    // the upper part of each doorway, leaving the passage clear.
+    block(-4.8, 5.6, 13.2, 4.4, 4.8, .4, SECURITY)
+    block(-.4, 8.6, 13.2, 3.2, 1.8, .4, SECURITY)
+    block(2.8, 5.6, 13.2, 2.8, 4.8, .4, SECURITY)
+    block(-4.8, 5.2, 13.2, 10.4, .4, 7.6, CONCRETE)
+    block(-4.8, 5.6, 13.6, .4, 4.8, 7.2, SECURITY)
+    block(5.2, 5.6, 13.6, .4, 4.8, 7.2, SECURITY)
+    trim(-.4, 5.6, 13.12, 3.2, 3.0, .14, DOOR)
+    trim(-3.8, 6.44, 20.69, 2.0, 2.8, .08, DOOR)
+    trim(-2.2, 9.92, 15.2, 3.6, .16, 1.0, LIGHT)
+    glow(-.4, 9.5, 15.7)
+    // Open duct from the roof to the interior catwalk.
+    block(-19.6, 8.8, 6.4, 6.4, .2, 2.0, DUCT)
+    block(-13.2, 8.8, 6.4, 12.0, .2, 2.0, DUCT)
+    block(-20.0, 9.0, 6.4, 18.8, 1.0, .4, DUCT)
+    // Keep an opening at the top of the ladder, including both shoulders.
+    block(-20.0, 9.0, 8.0, 5.2, 1.0, .4, DUCT)
+    block(-12.8, 9.0, 8.0, 11.6, 1.0, .4, DUCT)
+    block(-20.0, 10.0, 6.4, 18.8, .2, 2.0, DUCT)
+    ladder(-13.8, .0, 9.0, 9.0, .0, -1.0)
+    ladder(-20.6, .0, 10.2, 12.0, 1.0, .0)
+    trim(-20.32, 11.6, 9.3, 1.88, .16, 1.72, DUCT)
+    trim(-20.4, 12.3, 9.3, .14, .12, 1.72, RAIL)
+}
+
+pub fn main() -> int {
+    drawn = 0
+    climbs = 0
+    actors = 0
+    lamps = 0
+    excess = false
+    district()
+    warehouse()
+    mark(0, -2.0, .0, -39.6)
+    mark(1, -10.4, 5.6, 22.4)
+    mark(2, -4.0, .0, -25.6)
+    mark(3, 10.0, .0, -8.6)
+    mark(4, -4.0, .0, 8.4)
+    mark(5, .4, 5.6, 17.4)
+    for i in 0..5 {
+        for j in 0..3 {
+            start(-4.2 + 1.9 * real(i), .0, -43.8 + real(j) * 2.6, 0)
+            start(-7.8 + 1.6 * real(i), 5.6, 21.8 + real(j) * 1.5, 1)
+        }
+    }
+    let slots = assemble()
+    return excess ? -1 : slots
+}
+
+test "two squads and every objective fit" {
+    assert main() > 0
+    assert actors == 30
+    for i in 0..actors {
+        assert free(actor[i].x, actor[i].y, actor[i].z, 1.75)
+    }
+    for i in 0..6 {
+        assert free(areas[i].x, areas[i].y, areas[i].z, 1.75)
+    }
+}
+
+test "the loading door separates cover, climb and vent" {
+    assert main() > 0
+    assert free(10.0, .0, -1.4, 1.75)
+    assert !free(1.0, .0, -8.0, 1.75)
+    assert !free(.0, 4.0, 14.4, 1.75)
+    for side in 0..3 {
+        let x = -13.8 + real(side - 1) * .27
+        assert free(x, 9.0, 8.15, .85)
+        assert free(x, 9.0, 7.8, .85)
+    }
+    assert free(-7.0, 9.0, 7.4, .85)
+    assert !free(-7.0, 9.0, 7.4, 1.75)
+}

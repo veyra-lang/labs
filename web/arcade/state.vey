@@ -1,0 +1,271 @@
+// FIZZ RIOT. A fixed-step arena simulation. The same module runs in the tab
+// and on a room host. Metres, seconds, +Y up, yaw zero points along -Z.
+const TEAMS = 0
+const SOLO = 1
+const FLAGS = 2
+const CONTROL = 3
+const LADDER = 4
+const WAVES = 5
+const DELIVERY = 6
+const PRESSURE = 7
+const HZ = 60
+const DT = 1.0 / 60.0
+const ACTORS = 12
+const RACK = 6
+const ROCKETS = 40
+const SIGNALS = 48
+const SIDE = 256
+const CELLS = 65536
+const LEVELS = 6
+const AIR = CELLS * LEVELS
+const FIRE = 1
+const JUMP = 2
+const DASH = 4
+const RELOAD = 8
+const ADS = 16
+const BOMB = 32
+const CROUCH = 64
+const USE = 128
+const WAVE = 256
+const SPRINT = 512
+const INVALID = -10000.0
+const STAND = 1.75
+const DUCK = .85
+const PI = 3.14159265
+const PULSE = 0
+const FAN = 1
+const BEAM = 2
+const CAN = 3
+const SYPHON = 4
+const RAPID = 5
+
+rng dice = 1437
+rng brain = 7732
+rng spray = 325
+
+state area = 0
+state mode = 0
+state difficulty = 1
+state population = 8
+state roundSeed = 42
+state clock = 0
+state duration = 10800
+state goal = 25
+state result = -2
+state wave = 1
+state nextWave = 0
+state scoreA = 0
+state scoreB = 0
+state carrier = -1
+state deliveryDistance = .0
+state fuse = 0
+state charge = 0
+state vent = 0
+state active = 0
+state inputCount = 0
+state sequence = 0
+state winner = -1
+state nx = 56
+state nz = 48
+state cell = 1.0
+state minX = -28.0
+state minZ = -24.0
+state boxCount = 0
+state decorCount = 0
+state spawnCount = 0
+state padCount = 0
+state ladderCount = 0
+state crossingCount = 0
+state itemCount = 0
+state rooms = 0
+state serial = 0
+
+// Only these rows and the public counters need to travel over a wire.
+// Terrain, pathfinder scratch space and input queues stay on each host.
+field player[ACTORS] {
+    x: real, y: real, z: real, vx: real, vy: real, vz: real, yaw: real, pitch: real,
+    hp: int, shield: int, team: int, skin: int, human: bool, alive: bool,
+    gun: int, ammo: int, wait: int, loading: int, dash: int, dashTime: int,
+    tossing: int, protection: int, hurt: int, target: int, invader: int,
+    ground: bool, low: bool, aim: bool, lift: int, respawn: int, haste: int,
+    pops: int, falls: int, assists: int, bonus: int, chain: int, best: int,
+    shots: int, hits: int, sweet: int, lastPop: int, lastShot: int,
+    tagged: int, flashed: int, knock: int, cheers: int, total: int, deliveries: int,
+    climbing: bool, score: int, hitAge: int, damage: int, jumpGrace: int, sport: int,
+}
+field controls[ACTORS] {
+    forward: real, side: real, yaw: real, pitch: real, keys: int, previous: int,
+    requested: int, recent: int, seq: int,
+}
+field bot[ACTORS] {
+    goalX: real, goalY: real, goalZ: real, nx: real, ny: real, nz: real,
+    nextPath: int, nextLook: int, lock: int, seen: int, aggro: int,
+    stuck: int, oldX: real, oldZ: real, offset: real, duck: bool,
+    via: int, climbingAt: int, measured: int,
+}
+field fizz[ROCKETS] {
+    x: real, y: real, z: real, vx: real, vy: real, vz: real, age: int,
+    owner: int, flavor: int, serial: int,
+}
+field event[SIGNALS] {
+    id: int, at: int, type: int, from: int, to: int, value: int,
+    x: real, y: real, z: real, tx: real, ty: real, tz: real,
+}
+field collectible[32] { x: real, y: real, z: real, kind: int, taken: int }
+field banner[2] { owner: int, x: real, y: real, z: real, reset: int }
+field beacon[3] { owner: int, pull: int, disputed: bool }
+
+buffer rounds: int[ACTORS * RACK]
+buffer contributions: int[ACTORS * ACTORS]
+buffer cooldown: int[ACTORS * ACTORS]
+
+field solid[1600] {
+    x: real,
+    y: real,
+    z: real,
+    w: real,
+    h: real,
+    d: real,
+    surface: int,
+    tint: int
+}
+field art[360] {
+    x: real,
+    y: real,
+    z: real,
+    kind: int,
+    yaw: real,
+    scale: real,
+    tint: int
+}
+field launch[48] { x: real, y: real, z: real, vx: real, vy: real, vz: real }
+field rung[64] { x: real, y: real, z: real, top: real }
+field crossing[64] {
+    x: real,
+    y: real,
+    z: real,
+    tx: real,
+    ty: real,
+    tz: real,
+    from: int,
+    to: int
+}
+
+buffer exitAt: byte[AIR]
+
+field spawn[64] { x: real, y: real, z: real, team: int }
+field site[6] { x: real, y: real, z: real }
+
+buffer offsets: int[CELLS + 1]
+buffer spans: real[AIR * 2]
+
+field node[AIR] { parent: int, sector: int, stamp: int }
+
+buffer queue: int[65536]
+buffer layerCount: int[CELLS]
+
+pub fn together() -> bool = mode != SOLO && mode != LADDER
+
+pub fn versus(a: int, b: int) -> bool =
+    a != b && (!together() || player[a].team != player[b].team)
+
+pub fn teamScore(t: int) -> int = t == 0 ? scoreA : scoreB
+
+fn stamp(t: int, n: int) {
+    if t == 0 {
+        scoreA += n
+    } else {
+        scoreB += n
+    }
+}
+
+fn flat(x: real, z: real) -> real = sqrt(x * x + z * z)
+
+fn dist2(a: real, b: real, x: real, z: real) -> real = sqr(x - a) + sqr(z - b)
+
+fn close(i: int, x: real, y: real, z: real, r: real) -> bool =
+    abs(player[i].y - y) < 1.75 && dist2(player[i].x, player[i].z, x, z) < r * r
+
+fn nearSite(i: int, k: int, r: real) -> bool =
+    close(i, site[k].x, site[k].y, site[k].z, r)
+
+fn wrap(a: real) -> real = a - floor((a + PI) / (2.0 * PI)) * (2.0 * PI)
+
+pub fn height(i: int) -> real = player[i].low ? DUCK : STAND
+
+pub fn eye(i: int) -> real = player[i].y + height(i) - .16
+
+pub fn capacity(g: int) -> int = match g {
+    0 => 26,
+    1 => 6,
+    2 => 5,
+    3 => 4,
+    4 => 20,
+    _ => 40
+}
+
+pub fn delay(g: int) -> int = match g {
+    0 => 6,
+    1 => 39,
+    2 => 51,
+    3 => 42,
+    4 => 5,
+    _ => 4
+}
+
+pub fn refill(g: int) -> int = match g {
+    0 => 68,
+    1 => 82,
+    2 => 91,
+    3 => 96,
+    4 => 72,
+    _ => 84
+}
+
+pub fn points(g: int) -> int = match g {
+    0 => 16,
+    1 => 14,
+    2 => 73,
+    3 => 89,
+    4 => 12,
+    _ => 10
+}
+
+pub fn reach(g: int) -> real = match g {
+    0 => 42.0,
+    1 => 17.0,
+    2 => 110.0,
+    4 => 10.5,
+    _ => 30.0
+}
+
+fn scatter(g: int) -> real = match g {
+    0 => .019,
+    1 => .115,
+    2 => .003,
+    4 => .03,
+    _ => .037
+}
+
+fn announce(kind: int, i: int, j: int, value: int, x: real,
+    y: real, z: real, a: real, b: real, c: real) {
+    sequence += 1
+    let n = sequence % SIGNALS
+    event[n].id = sequence
+    event[n].at = clock
+    event[n].type = kind
+    event[n].from = i
+    event[n].to = j
+    event[n].value = value
+    event[n].x = x
+    event[n].y = y
+    event[n].z = z
+    event[n].tx = a
+    event[n].ty = b
+    event[n].tz = c
+}
+
+fn sign(kind: int, i: int, j: int, value: int) {
+    announce(kind, i, j, value, player[i].x, player[i].y +
+            .85, player[i].z, 0.0, 0.0, 0.0)
+}

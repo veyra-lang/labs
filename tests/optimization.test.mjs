@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { load, compile } from '../src/index.mjs'
+import { pair } from './reference/pair.mjs'
 import { readFileSync as read } from 'node:fs'
 
 test('all 120 scalar references, optimized and unoptimized builds, four data sets', () => {
@@ -102,14 +103,22 @@ test('unit stride maps keep reverse-lane reads, tail indices and wrapping arithm
       var i=1
       while i<97 {d[i]=d[i-1]+1 i+=1}
     }`
-  const vm = load(text),
-    ref = load(text, { optimize: false, simd: false })
-  const plans = vm.manifest.optimizations.filter(
+  const { current: vm, reference, compare } = pair(text)
+  const ref = load(text, { optimize: false, simd: false })
+  const plans = reference.manifest.optimizations.filter(
     p => p.kind === 'i32x4-map' || p.kind === 'i32x4-search',
   )
   assert.deepEqual(
     plans.map(o => o.fn),
     ['down', 'up', 'find'],
+  )
+  assert.deepEqual(
+    vm.manifest.optimizations.filter(p => p.kind.startsWith('i32x4-')).map(p => [p.fn, p.kind]),
+    [
+      ['down', 'i32x4-descending'],
+      ['up', 'i32x4-ascending'],
+      ['find', 'i32x4-scan'],
+    ],
   )
   for (let i = 0; i < 97; i++)
     for (const p of [vm, ref]) {
@@ -117,14 +126,14 @@ test('unit stride maps keep reverse-lane reads, tail indices and wrapping arithm
       p.arrays.a[i] = Math.imul(i + 1, 0x6d074635)
     }
   for (let j = 0; j < 90; j++) {
-    assert.equal(vm.call('down', j), ref.call('down', j))
+    assert.equal(compare('down', j), ref.call('down', j))
     assert.deepEqual(vm.arrays.d, ref.arrays.d)
-    assert.equal(vm.call('up'), ref.call('up'))
+    assert.equal(compare('up'), ref.call('up'))
     assert.deepEqual(vm.arrays.d, ref.arrays.d)
     for (const x of [vm.arrays.d[j], -1, vm.arrays.d[96]])
-      assert.equal(vm.call('find', x), ref.call('find', x))
+      assert.equal(compare('find', x), ref.call('find', x))
   }
-  vm.call('dependent')
+  compare('dependent')
   ref.call('dependent')
   assert.deepEqual(vm.arrays.d, ref.arrays.d)
 })

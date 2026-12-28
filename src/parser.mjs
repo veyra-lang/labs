@@ -25,7 +25,7 @@ const patterns = [
   ['space', /\s+|(?:\/\/|#)[^\n]*/uy],
   [
     'num',
-    /(?:0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*|0[bB][01](?:_?[01])*|(?:\d(?:_?\d)*)?(?:\.\d(?:_?\d)*)|\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?(?:ms|deg|f64|f32|s)?/uy,
+    /(?:0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*|0[bB][01](?:_?[01])*|(?:\d(?:_?\d)*)?(?:\.\d(?:_?\d)*)|\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?(?:ms|deg|f64|f32|s|n)?/uy,
   ],
   ['text', /"(?:\\[^\n]|[^"\\\n])*"/uy],
   ['id', /[\p{L}_][\p{L}\p{N}\p{M}_]*/uy],
@@ -109,7 +109,7 @@ const rank = new Map([
 ])
 const assigns = new Set('= += -= *= /= %= |= &= ^= <<= >>= >>>='.split(' '))
 const reserved = new Set(
-  'if else unless match true false fn pub const state buffer mask field let var repeat each for in while break continue return guard net tensor kernel world test assert packet'.split(
+  'if else unless match true false fn pub const state rng big buffer mask field let var repeat each for in while break continue return guard net tensor kernel world volume test assert packet'.split(
     ' ',
   ),
 )
@@ -127,6 +127,10 @@ const node = (kind, t, fields = {}) => ({ kind, t, ...fields })
 const idNode = t => node('id', t, { name: t.text })
 function number(t) {
   const raw = t.text.replaceAll('_', '')
+  if (raw.endsWith('n')) {
+    if (!/^\d+n$/.test(raw)) fail(t, 'Use the n suffix on a decimal integer.')
+    return node('decimalInteger', t, { value: raw.slice(0, -1) })
+  }
   const based = /^0[xXbB]/.test(raw)
   const unit = !based && raw.match(/(ms|deg|f32|f64|s)$/)?.[0]
   const n = Number(unit ? raw.slice(0, -unit.length) : raw)
@@ -237,7 +241,7 @@ export function parse(source, file, layout) {
         take(']')
         a = node('index', t, { a, index, second, third })
       } else if (eat('.')) {
-        const prop = name()
+        const prop = at('state') ? take('state') : name()
         a = node('member', prop, { a, prop: prop.text })
       } else if (eat('(')) {
         if (a.kind === 'member' && a.a.kind === 'id') {
@@ -335,7 +339,7 @@ export function parse(source, file, layout) {
         const ids = [id, name()]
         if (eat(',')) ids.push(name())
         take('in')
-        return node('volume', t, { ids, world: name(), body: block() })
+        return node('volumeLoop', t, { ids, world: name(), body: block() })
       }
       take('in')
       const start = expr()
@@ -366,10 +370,40 @@ export function parse(source, file, layout) {
   function top() {
     const exported = !!eat('pub'),
       kernel = !!eat('kernel'),
-      pub = exported || kernel,
-      t = take()
-    if (pub && t.text !== 'fn')
+      t = take(),
+      flow = !kernel && t.text === 'flow',
+      pub = exported || kernel || flow
+    if (pub && t.text !== 'fn' && !flow)
       fail(t, 'Expected fn or kernel fn after pub. State is exported automatically.')
+    if (t.text === 'view') {
+      if (peek().kind !== 'text')
+        fail(peek(), 'Give the view a title, as in view "Height" = plot(samples).', 'V2401')
+      const id = peek(),
+        title = atom().value
+      take('=')
+      const mode = name()
+      if (!['plot', 'bars', 'scatter', 'path', 'heatmap'].includes(mode.text))
+        fail(mode, 'Choose plot, bars, scatter, path or heatmap.', 'V2402')
+      take('(')
+      function column() {
+        const base = name()
+        const member = eat('.') ? name() : null
+        return { base, member }
+      }
+      const columns = [column()]
+      const dims = []
+      if (mode.text === 'scatter' || mode.text === 'path') {
+        take(',')
+        columns.push(column())
+      } else if (mode.text === 'heatmap') {
+        take(',')
+        dims.push(expr())
+        take(',')
+        dims.push(expr())
+      }
+      take(')')
+      return node('view', t, { id, title, mode, columns, dims })
+    }
     if (t.text === 'test') {
       if (peek().kind !== 'text') fail(peek(), 'Expected a test name in double quotes.')
       const title = atom().value
@@ -410,7 +444,30 @@ export function parse(source, file, layout) {
         samples,
       })
     }
-    if (t.text === 'const' || t.text === 'state') return binding(t)
+    if (t.text === 'const' || t.text === 'state' || t.text === 'rng') return binding(t)
+    if (t.text === 'big') {
+      const id = name()
+      take('[')
+      const size = expr()
+      take(']')
+      const x = eat('=') ? expr() : null
+      return node('big', t, { id, size, x })
+    }
+    if (t.text === 'curve') {
+      const id = name()
+      const mode = at('{') ? null : name()
+      const open = take('{')
+      layout?.blocks.add(open.pos)
+      const keys = list('}', () => {
+        layout?.statements.add(peek().pos)
+        const time = expr()
+        take(':')
+        const value = expr()
+        const easing = peek().kind === 'id' ? name() : null
+        return { time, value, easing }
+      })
+      return node('curve', t, { id, mode, keys })
+    }
     if (t.text === 'packet') {
       const id = name()
       take('[')
@@ -424,14 +481,14 @@ export function parse(source, file, layout) {
       })
       return node('packet', t, { id, wire, fields })
     }
-    if (t.text === 'world') {
+    if (t.text === 'world' || t.text === 'volume') {
       const id = name()
       take('[')
       const dims = list(']', () => expr())
       const chunk = eat('chunk') ? expr() : node('num', t, { value: 16, type: 'integer' })
       take('{')
       const palette = list('}', name)
-      return node('world', t, { id, dims, chunk, palette })
+      return node(t.text, t, { id, dims, chunk, palette })
     }
     if (t.text === 'tensor' || t.text === 'net') {
       const id = name()
@@ -457,9 +514,13 @@ export function parse(source, file, layout) {
         ty = type()
       }
       take('[')
-      const size = expr()
+      const growing = at(']')
+      if (growing && t.text === 'ring')
+        fail(t, 'A ring has a fixed length. Use list for a growing sequence.')
+      let size = growing ? null : expr()
       take(']')
-      return node(t.text, t, { id, ty, size })
+      if (growing) size = eat('limit') ? expr() : node('num', t, { type: 'integer', value: 65536 })
+      return node(t.text, t, { id, ty, size, ...(growing ? { growing: true } : {}) })
     }
     if (['buffer', 'field', 'mask'].includes(t.text)) {
       const id = name()
@@ -467,9 +528,26 @@ export function parse(source, file, layout) {
         fields = []
       let byte = false
       if (t.text === 'buffer') {
-        take(':')
-        byte = !!eat('byte')
-        ty = byte ? 'int' : type()
+        let size, initial, copies
+        if (eat(':')) {
+          byte = !!eat('byte')
+          ty = byte ? 'int' : type()
+          if (eat('[')) {
+            if (!at(']')) size = expr()
+            take(']')
+          }
+        }
+        if (eat('=')) {
+          take('[')
+          if (at(']')) fail(peek(), 'Provide at least one initial value.', 'V2603')
+          initial = [expr()]
+          if (eat(';')) copies = expr()
+          else while (eat(',') && !at(']')) initial.push(expr())
+          take(']')
+          size ??= copies ?? node('num', t, { type: 'integer', value: initial.length })
+        }
+        if (!size) fail(id, 'A buffer needs a fixed length or initial values.', 'V2603')
+        return node('buffer', t, { id, ty, size, fields, byte, initial, copies })
       }
       take('[')
       const size = expr()
@@ -485,7 +563,7 @@ export function parse(source, file, layout) {
       }
       return node(t.text, t, { id, ty, size, fields, byte })
     }
-    if (t.text !== 'fn')
+    if (t.text !== 'fn' && !flow)
       fail(t, 'Expected a top-level declaration such as fn, state, buffer or field.')
     const id = name()
     take('(')
@@ -498,7 +576,7 @@ export function parse(source, file, layout) {
     })
     const ty = eat('->') ? type(true) : 'void'
     const body = eat('=') ? [node('return', t, { x: expr() })] : block()
-    return node('fn', t, { id, pub, kernel, params, ty, body })
+    return node('fn', t, { id, pub, kernel, params, ty, body, ...(flow ? { flow } : {}) })
   }
   const defs = []
   while (peek().kind !== 'end') {

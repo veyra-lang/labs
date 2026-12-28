@@ -1,4 +1,5 @@
-import { mill } from './mill.mjs'
+import { flight } from './pilot.mjs'
+import { paperArt } from './pilot-draw.mjs'
 import { island } from './island.mjs'
 const $ = id => document.getElementById(id)
 const all = key => [...document.querySelectorAll(key)]
@@ -7,39 +8,124 @@ const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0))
 let entry = 0,
   other = 'Rust',
   group = 'all'
-function compare() {
+import { instantiate } from '../../src/index.mjs'
+import { runData } from '../runs/data.mjs'
+import { runViewer } from '../runs/client.mjs'
+
+const viewer = runViewer($('compare-view'), {
+  onClose: () => $('execute').focus({ preventScroll: true }),
+})
+const extensions = __EXTENSIONS__
+function replaceListing(id, markup) {
+  const host = $(id),
+    template = document.createElement('template')
+  template.innerHTML = markup
+  host.querySelector('.snippet-top span').textContent =
+    template.content.querySelector('.snippet-top span').textContent
+  host.querySelector('code').replaceChildren(...template.content.querySelector('code').childNodes)
+  host.querySelector('pre').scrollTo(0, 0)
+}
+function language() {
   const item = samples[entry]
-  $('question').textContent = item.description
-  $('first').innerHTML = item.listings.Veyra
-  $('second').innerHTML = item.listings[other]
-  $('edit').href = 'lab/index.html#' + item.id
-  $('answer').textContent = 'Expected ' + item.result
-  for (const b of all('[data-case]'))
-    b.setAttribute('aria-pressed', String(+b.dataset.case === entry))
+  replaceListing('second', item.listings[other])
+  $('download-other').href = 'compare/' + item.id + '/main.' + extensions[other]
+  $('download-other').textContent = 'Download ' + other
+  $('edit-ts').hidden = other !== 'TypeScript'
+  $('edit-ts').href = 'lab/index.html#ts-tour-' + item.id
   for (const b of all('[data-lang]'))
     b.setAttribute('aria-pressed', String(b.dataset.lang === other))
 }
-for (const button of all('[data-case]'))
-  button.onclick = () => {
-    entry = Number(button.dataset.case)
-    compare()
+function compare(next) {
+  entry = next
+  const item = samples[entry]
+  viewer.clear()
+  $('choose-example').value = String(entry)
+  $('question').textContent = item.description
+  replaceListing('first', item.listings.Veyra)
+  $('edit').href = 'lab/index.html#' + item.id
+  $('download-vey').href = 'compare/' + item.id + '/main.vey'
+  $('answer').textContent = 'Expected ' + item.result
+  for (const b of all('[data-case]'))
+    b.setAttribute('aria-pressed', String(+b.dataset.case === entry))
+  language()
+}
+function remember() {
+  history.replaceState(null, '', '#compare/' + samples[entry].id + '/' + encodeURIComponent(other))
+}
+$('choose-example').onchange = e => {
+  compare(+e.target.value)
+  remember()
+}
+for (const b of all('[data-case]'))
+  b.onclick = () => {
+    compare(+b.dataset.case)
+    remember()
   }
-for (const button of all('[data-lang]'))
-  button.onclick = () => {
-    other = button.dataset.lang
-    compare()
+for (const b of all('[data-lang]'))
+  b.onclick = () => {
+    other = b.dataset.lang
+    language()
+    remember()
   }
-$('execute').onclick = () => {
-  const ex = samples[entry]
+
+function execute() {
+  const item = samples[entry]
   try {
-    const module = new WebAssembly.Module(bytes(ex.wasm))
-    const { exports } = new WebAssembly.Instance(module, { math: Math })
-    const actual = exports.main()
+    const module = new WebAssembly.Module(bytes(item.wasm))
+    const vm = instantiate(module)
+    const actual = vm.call('main')
+    const edits = []
+    const mine = (value, turn, focus) => {
+      const edit =
+        item.id === 'quarry'
+          ? {
+              history: edits.length,
+              value,
+              turn,
+              change(p, next, keyboard = false) {
+                if (p) {
+                  edits.push(p)
+                  value = vm.call('mine', ...p)
+                } else if (edits.length) {
+                  const pos = edits.pop()
+                  vm.call('Cove_set', ...pos, original[pos[0] + 15 * (pos[2] + 11 * pos[1])])
+                  value = vm.call('faces')
+                }
+                $('answer').textContent = edits.length
+                  ? 'Now ' + value + ' faces · started at ' + actual
+                  : 'main() → ' + actual + '   ✓'
+                mine(value, next, keyboard)
+              },
+            }
+          : null
+      viewer.show(runData(vm, item.id, value), edit)
+      if (focus) $('compare-view').querySelector('canvas').focus({ preventScroll: true })
+    }
+    const original = vm.arrays.Cove_cells?.slice()
     $('answer').textContent =
-      'main() → ' + actual + (actual === ex.result ? '   ✓' : '   Check the output')
-  } catch {
-    $('answer').textContent = 'This browser could not start WebAssembly.'
+      'main() → ' + actual + (actual === item.result ? '   ✓' : '   Check the output')
+    mine(actual, 0)
+    const box = $('compare-view').getBoundingClientRect()
+    if (box.bottom > innerHeight - 12 || box.top < 0)
+      $('execute').closest('.runline').scrollIntoView({ block: 'start' })
+  } catch (error) {
+    viewer.clear()
+    $('answer').textContent = 'This browser could not draw the WebAssembly result.'
+    console.error(error)
   }
+}
+$('execute').onclick = execute
+function visitCase(hash) {
+  const [, id, name, action] = hash.split('/')
+  const index = samples.findIndex(s => s.id === id)
+  if (index < 0) return
+  other =
+    all('[data-lang]')
+      .map(b => b.dataset.lang)
+      .find(s => encodeURIComponent(s) === name) || 'Rust'
+  compare(index)
+  $('compare').scrollIntoView({ block: 'start' })
+  if (action === 'run') execute()
 }
 function filter() {
   const needle = $('find-demo').value.trim().toLowerCase()
@@ -69,6 +155,7 @@ $('clear').onclick = () => {
 }
 function links() {
   const target = location.hash.slice(1)
+  if (target.startsWith('compare/')) visitCase(target)
   if (target.startsWith('demo-')) {
     const details = document.getElementById(target)?.querySelector('.case-link a')
     if (details) location.replace(details.href)
@@ -77,9 +164,15 @@ function links() {
 }
 addEventListener('hashchange', links)
 links()
+let paper
 try {
-  const setRotor = island(bytes(__TERRAIN__))
-  mill(bytes(__MILL__), __MILL_SOURCE__, setRotor)
+  paper = paperArt(bytes(__PILOT_ART__))
+  flight(bytes(__PILOT__), __PILOT_SOURCE__, paper)
+} catch {
+  $('launch-pilot').hidden = true
+}
+try {
+  island(bytes(__TERRAIN__), paper?.banner)
 } catch {
   $('land').hidden = $('wind').hidden = true
   $('wind-help').hidden = true

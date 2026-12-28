@@ -1,21 +1,23 @@
 # Start with a moving particle
 
-Veyra is an AI-native programming language for browser games and real-time applications. You can [teach a windmill](https://veyra-lang.github.io/veyra/#teach), [train an autopilot](https://veyra-lang.github.io/veyra/play/) or [build a voxel bridge](https://veyra-lang.github.io/veyra/d/islands/) before installing anything.
+Veyra is an AI-native programming language for browser games and real-time applications. You can [race a pilot trained on your own flight](https://veyra-lang.github.io/veyra/#teach), [train an autopilot](https://veyra-lang.github.io/veyra/play/) or [build a voxel bridge](https://veyra-lang.github.io/veyra/d/islands/) before installing anything.
 
 A Veyra program describes the rules, storage and calculations. The host supplies the window, files and network connections. If you work with a coding agent, give it the [short reference](https://veyra-lang.github.io/veyra/primer.txt) and a test for the behaviour you want. The [assistant guide](assistants.md) explains how to check the code it returns.
 
-This is the 0.1 preview. Start with a function that you can check against the current implementation in your application. Measure the cost of moving its inputs as well as running the function.
+This is the 0.2 preview. Start with a function that you can check against the current implementation in your application. Measure the cost of moving its inputs as well as running the function.
+
+For a complete project, start with [a game or a local service](first-project.md). You can also [edit a level in Studio](studio.md) or [inspect a model as it learns](trace.md).
 
 ## The first minute
 
 Open the [playground](https://veyra-lang.github.io/veyra/lab/) or use Node.js 22.18 or later. These examples use a local installation. The compiler emits WebAssembly itself. A native executable additionally needs a C compiler and system linker.
 
 ```sh
-npm install https://veyra-lang.github.io/veyra/downloads/veyra-lang-veyra-0.1.3.tgz
+npm install @veyra-lang/veyra
 npx veyra --version
 ```
 
-The URL installs the exact npm archive served with this guide. Its [digest](https://veyra-lang.github.io/veyra/downloads/veyra-0.1.3-SHA256SUMS.txt) and [file manifest](https://veyra-lang.github.io/veyra/downloads/veyra-0.1.3-manifest.json) are available separately. The npm registry spelling is `@veyra-lang/veyra@0.1.3`. If your registry lists only a placeholder, use the direct link. For the other chapters, download the [complete package kit](https://veyra-lang.github.io/veyra/downloads/veyra-0.1.3-packages.zip) and install the listed tarballs together as described in `INSTALL.txt`. All six tarballs in the kit have the same version.
+Choose packages on the [install page](https://veyra-lang.github.io/veyra/install/) to get one npm command or the matching entries for your `package.json`. To move an existing project to a new version, [preview the update](upgrading.md) first.
 
 Save the following program as `flight.vey`. It moves three bodies by a quarter of a second and returns the position of the last one.
 
@@ -66,8 +68,15 @@ Both runs print `2`. A call to `main` on the same live instance a second time re
 | --- | --- | --- |
 | Learn the language | [Expressions and functions](language.md) | [Small examples](https://veyra-lang.github.io/veyra/lab/) |
 | Embed a calculation | [WebAssembly](wasm.md) | [TypeScript](typescript.md) |
+| Build and replay a 2D game | [Play in Studio](game-editor.md) | [Build a desktop game](desktop.md) |
 | Ship a command-line tool | [Native code](native.md) | [Command reference](cli.md) |
-| Make a game | [Time and state](games.md) | [Voxel terrain](voxels.md) |
+| Choose an engine | [Studio and Godot](engine-comparison.md) | [Build a Godot extension](godot.md) |
+| Make a game | [Visual editor](studio.md) | [Time and state](games.md) |
+| Sculpt terrain | [Voxel grids](voxels.md) | [Rock surfaces](volume.md) |
+| Build a web project | [Dev server and production builds](builder.md) | [Hot updates](https://veyra-lang.github.io/veyra/builder/) |
+| Host a meeting | [Peer connections and RPC](relay.md) | [Join a room](https://veyra-lang.github.io/veyra/meet/) |
+| Check an assistant's change | [A first project](first-project.md) | [Visual traces](trace.md) |
+| Work with precise counts | [Exact integers](big.md) | [Number formats](numbers.md) |
 | Train a network | [Tensors](tensors.md) | [Learning from examples](learning.md) |
 | Update an interface | [React](react.md) | [Ten modules](tools.md) |
 | Investigate a failure | [Debugging](debugging.md) | [Editor and AI tools](assistants.md) |
@@ -77,10 +86,10 @@ Both runs print `2`. A call to `main` on the same live instance a second time re
 
 A web application benefits when a small, well-defined part of its work dominates an interaction. For example, an image editor can pass decoded pixels into one buffer, register a frame stack and then draw the result. Calling across the language boundary for each pixel would erase much of that benefit.
 
-Use [lists, rings and UTF-8 text](collections.md) when you can choose a maximum size. Use platform libraries for unbounded storage, TLS, databases and UI controls. Veyra 0.1 has no general object heap, garbage collector, promises, OS thread library or built-in package resolver. A package can supply these services through its host.
+Use [lists, rings and UTF-8 text](collections.md) with a fixed capacity or reserve additional space on demand up to a limit. Use platform libraries for unbounded storage, TLS, databases and UI controls. Veyra 0.2 has no general object heap, garbage collector, promises, OS thread library or built-in package resolver. A package can supply these services through its host.
 
 ## Why now
 
 The device receiving a page might also be the machine training a model, drawing a city and mixing audio. Each copy of a million positions spends memory bandwidth and battery. Each extra server pass spends time and money. A newer device is an expensive default requirement.
 
-Veyra lets the author choose the representation, see its cost before allocation and keep repeated work close to the data. A packed mask and a fixed loop are unglamorous choices. They are also choices you can measure.
+Veyra lets the author choose the representation, see its cost before allocation and keep repeated work close to the data. A million Boolean values fit in 125,000 bytes of packed bits before alignment. Ask the compiler for the layout, then measure how much time you spend moving those bytes between the CPU and the GPU.

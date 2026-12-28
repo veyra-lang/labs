@@ -11,3 +11,215 @@
 .loom #tools select {
   background: #402334;
 }
+@media (max-width: 700px) and (orientation: portrait) {
+  .loom #tools {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+    padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+    max-height: 32dvh;
+  }
+  .loom #tools :is(select, button) {
+    grid-column: span 2;
+    min-width: 0;
+    font-size: 12px;
+    min-height: 34px;
+    padding-inline: 5px;
+  }
+  .loom #tools .range {
+    grid-column: span 4;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .loom #tools #limit {
+    flex: 1;
+    min-width: 50px;
+  }
+  .loom #tools .range output {
+    width: 2em;
+    font-size: 12px;
+  }
+  .loom #tools :is(#csv, #png) {
+    grid-column: span 3;
+  }
+}
+
+#draft {
+  width: min(980px, 97vw);
+  max-width: 98vw;
+  max-height: 94dvh;
+  color: #342028;
+  background: #f7efdf;
+  color-scheme: light;
+  padding: 16px 21px;
+  border: 1px solid #402334;
+  font-size: 14px;
+}
+#draft[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#draft::backdrop {
+  background: #1c091cc7;
+}
+#draft button,
+#draft select {
+  min-height: 34px;
+  font-size: 13px;
+  border: 1px solid #ae887d;
+  border-radius: 3px;
+  padding: 0 12px;
+  background: #fff8ec;
+  color: #402334;
+}
+#draft button:hover {
+  background: #fff;
+}
+#draft button:focus-visible,
+#draft select:focus-visible {
+  outline: 2px solid #376081;
+}
+#draft button.action {
+  color: #fff;
+  background: #8b1735;
+}
+#draft .draft-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+#draft-title {
+  font-size: 20px;
+  margin-right: auto;
+}
+#draft .draft-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 6px;
+}
+#draft p {
+  margin: 0 0 10px;
+}
+#draft h3 {
+  margin: 14px 0 6px;
+  font-size: 15px;
+}
+#draft-warning {
+  margin: 10px 0;
+  padding: 8px 12px;
+  background: #d3e6cd;
+  font:
+    500 13px/1.5 Plex,
+    monospace;
+}
+#draft-warning.conflict {
+  background: #f9d1be;
+}
+#draft #ends {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 4px;
+}
+#draft #ends label {
+  display: grid;
+  gap: 3px;
+  text-align: center;
+  font-size: 12px;
+}
+#draft #ends select {
+  padding: 0 4px;
+  min-width: 0;
+  width: 100%;
+}
+#draft .draft-overflow {
+  overflow: auto;
+}
+#draft table {
+  width: 100%;
+  margin: 8px 0;
+  border-spacing: 3px;
+  font:
+    500 13px/1.1 Plex,
+    monospace;
+  text-align: center;
+}
+#draft tbody tr {
+  cursor: pointer;
+}
+#draft tbody tr:hover {
+  outline: 1px solid #8b173566;
+}
+#draft .chosen-pick {
+  outline: 2px solid #8b1735;
+}
+#draft td {
+  background: #e8d6bf;
+  padding: 0;
+  min-width: 24px;
+}
+#draft td:first-child {
+  width: 52px;
+  background: none;
+}
+#draft td button {
+  padding: 0;
+  width: 100%;
+  min-height: 29px;
+  font-size: 12px;
+}
+#draft td.up,
+#draft #ends select.up {
+  background: #5b2c44;
+  color: #fff4ea;
+}
+#draft td.clash,
+#draft #ends select.clash {
+  background: #e69756;
+  color: #280721;
+}
+#draft .pick-nav {
+  font:
+    500 13px/1.4 Plex,
+    monospace;
+}
+#draft #wif {
+  margin-left: auto;
+}
+@media (max-width: 820px) {
+  #draft {
+    padding: 10px 9px;
+    font-size: 13px;
+  }
+  #draft-title {
+    font-size: 16px;
+  }
+  #draft #ends {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  #draft #ends select {
+    font-size: 12px;
+    padding: 0;
+  }
+  #draft button,
+  #draft select {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  #draft .draft-controls {
+    gap: 6px;
+  }
+  #draft .draft-body {
+    padding: 2px 5px;
+  }
+  #draft td {
+    min-width: 20px;
+  }
+  #draft table {
+    border-spacing: 2px;
+  }
+  #lift {
+    flex-basis: 100%;
+  }
+}

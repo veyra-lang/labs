@@ -1,17 +1,731 @@
+.sound {
+  --bg: #0e1020;
+  --surface: #141729;
+  --line: #393956;
+  --light: #ebf0fd;
+  --grey: #b0b3d2;
+  --orange: #ffae74;
+  --green: #8fe4cb;
+  color: var(--light);
+  background: var(--bg);
+}
+.sound #message {
+  bottom: 40%;
+}
 .sound header,
 .sound #tools {
-  background: #171923;
+  border-color: var(--line);
+  background: var(--surface);
 }
 .sound #canvas {
-  cursor: crosshair;
+  visibility: hidden;
 }
-.sound #tools .range input {
-  max-width: 95px;
+.sound #extra {
+  display: grid;
+  place-items: center;
+  padding: clamp(10px, 2.4vmin, 26px) clamp(12px, 4vw, 70px);
 }
-.sound #tools .range output {
-  width: 5.25em;
+.sound #restorer {
+  width: min(1470px, 100%);
+  height: min(850px, 100%);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(11px, 2.4vh, 24px);
+  min-width: 0;
+  min-height: 0;
 }
+.sound #clipTop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 22px;
+}
+.sound #sourceName,
+.sound #selection,
+.sound #readLevel {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.sound #sourceName,
+.sound #selection {
+  flex-direction: column;
+  gap: 2px;
+}
+.sound #clipName {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 700 clamp(19px, 2.6vw, 32px)/1.2 Title;
+}
+.sound #clipInfo,
+.sound #selection span,
+.sound #focusHz {
+  font: 500 14px/1.35 Plex;
+  color: var(--grey);
+}
+.sound #selection {
+  align-items: center;
+  gap: 3px;
+}
+.sound #bounds {
+  font: 500 clamp(15px, 1.7vw, 21px)/1.2 Plex;
+  color: var(--light);
+  white-space: nowrap;
+}
+.sound #readLevel {
+  justify-content: flex-end;
+  align-items: center;
+  white-space: nowrap;
+}
+.sound #drop {
+  color: var(--green);
+  font: 500 clamp(20px, 3vw, 37px)/1.4 Plex;
+}
+.sound #graphDeck {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(350px, 1fr);
+  gap: clamp(12px, 3vw, 40px);
+  min-height: 0;
+}
+.sound #graphDeck section {
+  display: grid;
+  grid-template-rows: 40px minmax(0, 1fr);
+  min-height: 0;
+  gap: 10px;
+}
+.sound .sectionTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.sound #comparison .sectionTop {
+  justify-content: space-between;
+}
+.sound .sectionTop h2 {
+  margin: 0 auto 0 0;
+  font:
+    700 clamp(13px, 1.35vw, 18px)/1.2 Manrope,
+    sans-serif;
+}
+.sound #restorer button,
+.sound #restorer select,
 .sound #tools button,
 .sound #tools select {
   border-radius: 4px;
+  min-height: 36px;
+  border-color: #4c5069;
+}
+.sound .sectionTop button {
+  padding: 0 12px;
+}
+.sound .reading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: 500 13px/1.3 Plex;
+  white-space: nowrap;
+  text-align: right;
+}
+.sound .before {
+  color: var(--orange);
+}
+.sound .after {
+  color: var(--green);
+}
+.sound #heat {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 25px 16%;
+  min-height: 0;
+  gap: 0 6px;
+}
+.sound #freqTicks,
+.sound #timeTicks,
+.sound #axes {
+  position: relative;
+  font:
+    500 12px/1 Plex,
+    monospace;
+  color: var(--grey);
+}
+.sound #freqTicks span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+}
+.sound #freqTicks span:nth-child(1) {
+  top: 0;
+  transform: none;
+}
+.sound #freqTicks span:nth-child(2) {
+  top: 17.65%;
+}
+.sound #freqTicks span:nth-child(3) {
+  top: 35.3%;
+}
+.sound #freqTicks span:nth-child(4) {
+  top: 52.94%;
+}
+.sound #freqTicks span:nth-child(5) {
+  top: 70.59%;
+}
+.sound #freqTicks span:nth-child(6) {
+  top: 88.24%;
+}
+.sound #freqTicks span:nth-child(7) {
+  top: 100%;
+  transform: translateY(-100%);
+}
+.sound #timeTicks,
+.sound #axes {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.sound #timePlot,
+.sound #previewWave,
+.sound #bandsFrame {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  outline: 1px solid var(--line);
+}
+.sound #timePlot {
+  cursor: crosshair;
+  touch-action: none;
+}
+.sound #previewWave {
+  grid-column: 2;
+}
+.sound #restorer canvas {
+  display: block;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+}
+.sound #audioHead {
+  position: absolute;
+  display: block;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #fff8df;
+  pointer-events: none;
+}
+.sound #listenRow,
+.sound #monitor {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.sound #brushHint {
+  font-size: 14px;
+  line-height: 1.4;
+  color: #c1c6e0;
+  text-wrap: balance;
+}
+.sound #monitor {
+  flex-shrink: 0;
+}
+.sound #monitor select {
+  min-width: 132px;
+}
+.sound #listen {
+  min-width: 96px;
+}
+.sound #monitor[data-mode='input'] select {
+  color: var(--orange);
+}
+.sound #monitor[data-mode='clean'] select {
+  color: var(--green);
+}
+.sound #monitor[data-mode='removed'] select {
+  color: #cfbaff;
+}
+.sound #tools {
+  gap: clamp(8px, 2vw, 24px);
+}
+.sound #tools .range input {
+  width: 12vw;
+  max-width: 180px;
+}
+.sound #tools .range output {
+  width: 5.5em;
+}
+.sound #tools button,
+.sound #tools select {
+  min-width: 100px;
+}
+@media (max-width: 1030px) {
+  .sound #extra {
+    padding: 14px;
+  }
+  .sound #readLevel {
+    align-items: flex-end;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .sound #graphDeck {
+    gap: 16px;
+  }
+  .sound #tools {
+    gap: 6px;
+    padding: 8px;
+  }
+  .sound #tools .range input {
+    width: 9vw;
+  }
+  .sound #tools button,
+  .sound #tools select {
+    padding: 0 8px;
+    min-width: 0;
+  }
+  .sound #tools .range {
+    padding: 0 2px;
+    gap: 5px;
+  }
+  .sound #tools .range output {
+    width: 5em;
+  }
+  .sound #brushHint {
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .sound #extra {
+    padding: 10px;
+  }
+  .sound #restorer {
+    gap: 12px;
+  }
+  .sound #clipTop {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .sound #sourceName {
+    display: none;
+  }
+  .sound #selection {
+    align-items: flex-start;
+  }
+  .sound #selection span,
+  .sound #focusHz {
+    font-size: 12px;
+  }
+  .sound #bounds {
+    font-size: 15px;
+  }
+  .sound #drop {
+    font-size: 21px;
+  }
+  .sound #graphDeck {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.85fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .sound #graphDeck section {
+    grid-template-rows: 33px minmax(0, 1fr);
+    gap: 7px;
+  }
+  .sound #graphDeck #comparison {
+    grid-template-rows: 18px minmax(0, 1fr);
+  }
+  .sound #comparison h2 {
+    display: none;
+  }
+  .sound .reading {
+    flex-direction: row;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .sound .sectionTop h2 {
+    font-size: 13px;
+  }
+  .sound .sectionTop {
+    gap: 7px;
+  }
+  .sound #restorer button,
+  .sound #restorer select {
+    min-height: 33px;
+    min-width: 0;
+    height: 100%;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .sound #heat {
+    grid-template-columns: 33px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 20px 14%;
+  }
+  .sound #freqTicks,
+  .sound #timeTicks,
+  .sound #axes {
+    font-size: 10px;
+  }
+  .sound #listenRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 38px;
+    gap: 8px;
+  }
+  .sound #brushHint {
+    text-align: center;
+    line-height: 1.25;
+  }
+  .sound #monitor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.82fr) minmax(0, 1.29fr);
+    gap: 6px;
+  }
+  .sound #restorer #monitor select {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .sound #tools {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .sound #tools select,
+  .sound #tools button {
+    grid-column: span 2;
+    font-size: 11px;
+    min-height: 34px;
+    padding: 0 4px;
+    max-width: 100%;
+  }
+  .sound #tools .range {
+    grid-column: span 3;
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: 14px 26px;
+    gap: 0 4px;
+  }
+  .sound #tools .range input {
+    grid-column: span 2;
+    grid-row: 2;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    height: 26px;
+    margin: 0;
+  }
+  .sound #tools .range output {
+    width: auto;
+    text-align: right;
+    font-size: 11px;
+  }
+}
+@media (max-width: 760px) and (max-height: 675px) {
+  .sound #extra {
+    padding: 7px;
+  }
+  .sound #restorer {
+    gap: 7px;
+  }
+  .sound #graphDeck {
+    grid-template-rows: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 4px;
+  }
+  .sound #graphDeck section {
+    grid-template-rows: 30px minmax(0, 1fr);
+    gap: 4px;
+  }
+  .sound #heat {
+    grid-template-rows: minmax(0, 1fr) 17px;
+  }
+  .sound #previewWave {
+    display: none;
+  }
+  .sound #restorer button,
+  .sound #restorer select {
+    font-size: 11px;
+    padding: 0 5px;
+    min-height: 30px;
+  }
+  .sound #freqTicks span:last-child {
+    transform: translateY(-80%);
+  }
+  .sound #readLevel,
+  .sound #selection {
+    gap: 0;
+  }
+  .sound #drop {
+    font-size: 18px;
+  }
+  .sound .reading,
+  .sound #brushHint {
+    font-size: 11px;
+  }
+  .sound #listenRow {
+    grid-template-rows: 26px 33px;
+    gap: 4px;
+  }
+  .sound #clipTop {
+    gap: 0;
+  }
+  .sound #tools {
+    gap: 5px;
+    padding: 6px;
+  }
+}
+@media (max-height: 460px) and (min-width: 761px) {
+  .sound #extra {
+    padding: 5px 10px;
+  }
+  .sound #restorer {
+    gap: 6px;
+  }
+  .sound #graphDeck section {
+    grid-template-rows: 25px minmax(0, 1fr);
+    gap: 5px;
+  }
+  .sound #readLevel,
+  .sound #selection {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .sound #selection span,
+  .sound #clipInfo {
+    display: none;
+  }
+  .sound .reading {
+    font-size: 10px;
+  }
+  .sound #restorer button,
+  .sound #restorer select {
+    min-height: 26px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+  .sound #heat {
+    grid-template-rows: minmax(0, 1fr) 17px;
+  }
+  .sound #previewWave {
+    display: none;
+  }
+  .sound #freqTicks,
+  .sound #axes,
+  .sound #timeTicks {
+    font-size: 10px;
+  }
+  .sound #tools label,
+  .sound #tools select,
+  .sound #tools button {
+    font-size: 11px;
+  }
+  .sound #tools button,
+  .sound #tools select {
+    min-height: 30px;
+  }
+}
+
+.sound #audioHeader {
+  min-width: 0;
+}
+.sound #waveWindow {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.sound .recordLine,
+.sound .seekLine {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+}
+.sound .seekLine {
+  flex: 1;
+}
+.sound #recordFormat,
+.sound #windowLabel {
+  color: var(--grey);
+  font:
+    500 13px/1.35 Plex,
+    monospace;
+}
+.sound #recordFormat {
+  color: var(--green);
+}
+.sound #windowLabel {
+  white-space: nowrap;
+}
+.sound #windowStart {
+  width: 7.8em;
+  min-width: 0;
+  height: 36px;
+  border: 1px solid #525879;
+  background: #181a2d;
+  border-radius: 4px;
+  font:
+    500 14px/1 Plex,
+    monospace;
+  color: var(--light);
+  padding: 0 6px;
+  user-select: text;
+}
+.sound #windowSeek {
+  flex: 1;
+  min-width: 44px;
+  width: 100%;
+  height: 28px;
+  accent-color: var(--green);
+}
+.sound #restorer #exportInfo,
+.sound #restorer #windowEnd {
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+.sound #previewChannel {
+  max-width: 100px;
+}
+.sound #audioInfo {
+  max-width: min(91vw, 500px);
+  max-height: 87dvh;
+  overflow: auto;
+  background: var(--surface);
+  color: var(--light);
+  border: 1px solid #515172;
+  padding: 20px;
+  border-radius: 12px;
+}
+.sound #audioInfo::backdrop {
+  background: #08091fc2;
+}
+.sound #audioInfo h2 {
+  margin: 0;
+  font:
+    700 19px/1.25 Title,
+    sans-serif;
+}
+.sound #audioInfo p {
+  font:
+    500 14px/1.52 Manrope,
+    sans-serif;
+  margin: 12px 0;
+}
+.sound #fileData {
+  color: var(--green);
+}
+.sound #restorer #closeAudioInfo {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 42px;
+}
+@media (max-width: 980px) {
+  .sound #waveWindow {
+    display: grid;
+    gap: 6px;
+    padding-top: 5px;
+    margin-top: 5px;
+  }
+  .sound .recordLine,
+  .sound .seekLine {
+    gap: 7px;
+    justify-content: space-between;
+  }
+  .sound #recordFormat,
+  .sound #windowLabel {
+    font-size: 11px;
+  }
+  .sound #restorer #exportInfo {
+    min-height: 28px;
+  }
+  .sound #windowStart {
+    width: 7em;
+    font-size: 12px;
+    height: 33px;
+    padding: 0 5px;
+  }
+  .sound #restorer #previewChannel {
+    margin-left: auto;
+    width: auto;
+  }
+  .sound .seekLine:not(:has(> :not([hidden]))) {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .sound #recordFormat {
+    min-width: 0;
+    font-size: 10px;
+  }
+  .sound .recordLine,
+  .sound .seekLine {
+    gap: 5px;
+  }
+  .sound #windowStart {
+    width: 5.7em;
+  }
+  .sound #restorer #windowEnd,
+  .sound #restorer #previewChannel,
+  .sound #restorer #exportInfo {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+}
+@media (max-height: 680px) {
+  .sound #restorer:has(#waveWindow:not([hidden])) #previewWave {
+    display: none;
+  }
+  .sound #restorer:has(#waveWindow:not([hidden])) #heat {
+    grid-template-rows: minmax(0, 1fr) 17px;
+  }
+  .sound #restorer:has(#waveWindow:not([hidden])) #freqTicks span:nth-child(even) {
+    display: none;
+  }
+  .sound #restorer:has(#waveWindow:not([hidden])) {
+    gap: 7px;
+  }
+}
+@media (max-height: 600px) {
+  .sound #extra:has(#waveWindow:not([hidden])) {
+    overflow: auto;
+    pointer-events: auto;
+    place-items: start center;
+    touch-action: pan-y;
+  }
+  .sound #restorer:has(#waveWindow:not([hidden])) {
+    height: auto;
+    min-height: 464px;
+    width: 100%;
+  }
+}
+
+.sound #restorer[data-source='model'] #heat {
+  grid-template-rows: minmax(0, 1fr) 24px;
+}
+.sound #restorer[data-source='model'] #previewWave {
+  display: none;
+}
+.sound #restorer[data-source='model'] #monitor {
+  display: flex;
+}
+.sound #model-data {
+  background: #332c52;
+  color: #e5dcff;
+  font-weight: 800;
+  min-width: 132px;
+}
+@media (max-width: 760px) {
+  .sound #restorer[data-source='model'] #monitor button {
+    width: 100%;
+  }
+  .sound #restorer[data-source='model'] #heat {
+    grid-template-rows: minmax(0, 1fr) 18px;
+  }
+  .sound #restorer[data-source='model'] #brushHint {
+    font-size: 12px;
+  }
 }

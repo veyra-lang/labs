@@ -3,6 +3,7 @@ node_modules/
 .tmp/
 *.log
 /dist/
+/build/
 /docs/
 __pycache__/
 *.pyc

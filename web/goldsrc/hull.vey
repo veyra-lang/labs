@@ -1,0 +1,158 @@
+// An editor operation. Intersect a whole column with the partition tree,
+// then subtract all solid ranges in one pass. No vertical sampling step.
+const LIMIT = 32768
+const DEPTH = 256
+const SLOTS = 6
+
+field plane[LIMIT] { x: real, y: real, z: real, distance: real }
+field split[LIMIT] { planeID: int, positive: int, negative: int }
+field solid[400] {
+    root: int,
+    x0: real,
+    x1: real,
+    y0: real,
+    y1: real,
+    moveX: real,
+    moveY: real,
+    moveZ: real
+}
+
+field visit[DEPTH] { id: int, low: real, high: real }
+field range[DEPTH] { low: real, high: real }
+
+buffer spans: real[256 * 256 * SLOTS * 2]
+buffer starts: int[256 * 256 + 1]
+
+state cuts = 0
+
+fn insert(low: real, high: real) -> bool {
+    if cuts == DEPTH {
+        return false
+    }
+    var i = cuts
+    while i > 0 && range[i - 1].low > low {
+        range[i].low = range[i - 1].low
+        range[i].high = range[i - 1].high
+        i -= 1
+    }
+    range[i].low = low
+    range[i].high = high
+    cuts += 1
+    return true
+}
+
+fn cut(x: real, y: real, bottom: real, top: real, offset: real, root: int) -> bool {
+    visit[0].id = root
+    visit[0].low = bottom
+    visit[0].high = top
+    var pending = 1
+    var budget = LIMIT * 2
+    while pending > 0 {
+        budget -= 1
+        if budget < 0 {
+            return false
+        }
+        pending -= 1
+        let n = visit[pending].id
+        let lo = visit[pending].low
+        let hi = visit[pending].high
+        if n < 0 {
+            if n == -2 && !insert(lo, hi) {
+                return false
+            }
+        } else {
+            let p = split[n].planeID
+            let flat = x * plane[p].x + y * plane[p].y - plane[p].distance
+            let a = flat + (lo - offset) * plane[p].z
+            let b = flat + (hi - offset) * plane[p].z
+            let pos = split[n].positive
+            let neg = split[n].negative
+            if a >= 0.0 && b >= 0.0 {
+                visit[pending].id = pos
+            } else if a <= 0.0 && b <= 0.0 {
+                visit[pending].id = neg
+            } else {
+                if pending + 1 >= DEPTH {
+                    return false
+                }
+                let middle = lo + (hi - lo) * (a / (a - b))
+                visit[pending].id = a < 0.0 ? neg : pos
+                visit[pending].high = middle
+                pending += 1
+                visit[pending].id = b < 0.0 ? neg : pos
+                visit[pending].low = middle
+                visit[pending].high = hi
+            }
+            pending += 1
+        }
+    }
+    return true
+}
+
+pub fn bake(nx: int, nz: int, x0: real, z0: real, pitch: real, floorZ: real,
+    ceilingZ: real, parts: int) -> int {
+    guard nx > 0 && nz > 0 && nx <= 256 && nz <= 256 && pitch > 0.0 &&
+        floorZ < ceilingZ && parts >= 1 && parts <= 400 else {
+        return -1
+    }
+    var used = 0
+    for cell in 0..(nx * nz) {
+        starts[cell] = used
+        let x = x0 + (real(cell % nx) + 0.5) * pitch
+        let y = -z0 - (real(cell / nx) + 0.5) * pitch
+        cuts = 0
+        for model in 0..parts {
+            if x >= solid[model].x0 && x < solid[model].x1 &&
+                y >= solid[model].y0 && y < solid[model].y1 {
+                if !cut(x - solid[model].moveX, y - solid[model].moveY,
+                    floorZ, ceilingZ, solid[model].moveZ, solid[model].root) {
+                    return -2
+                }
+            }
+        }
+        var previous = floorZ
+        for k in 0..(cuts + 1) {
+            let nextZ = k == cuts ? ceilingZ : range[k].low
+            if nextZ - previous > 0.5 {
+                if used - starts[cell] >= SLOTS {
+                    return -3
+                }
+                spans[2 * used] = previous
+                spans[2 * used + 1] = nextZ
+                used += 1
+            }
+            if k < cuts {
+                previous = max(previous, range[k].high)
+            }
+        }
+    }
+    starts[nx * nz] = used
+    return used
+}
+
+test "two usable levels separated by a sloped roof" {
+    plane[0].z = 1.0
+    plane[0].x = -0.5
+    plane[0].distance = 10.0
+    split[0].negative = -1
+    split[0].positive = 1
+    split[1].planeID = 1
+    plane[1].z = 1.0
+    plane[1].distance = 14.0
+    split[1].negative = -2
+    split[1].positive = -1
+    solid[0].x0 = -20.0
+    solid[0].x1 = 20.0
+    solid[0].y0 = -20.0
+    solid[0].y1 = 20.0
+    assert bake(2, 1, 0.0, 0.0, 4.0, 0.0, 20.0, 1) == 4
+    assert starts[2] == 4 && starts[1] == 2
+    assert spans[0] == 0.0 && spans[1] == 11.0
+    assert spans[2] == 14.0 && spans[3] == 20.0
+    assert spans[5] == 13.0
+}
+
+test "bad grid and data bounds fail early" {
+    assert bake(257, 2, 0.0, 0.0, 1.0, 0.0, 42.0, 1) == -1
+    assert bake(1, 1, 0.0, 0.0, 1.0, 0.0, 0.0, 1) == -1
+}

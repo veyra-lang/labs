@@ -6,6 +6,7 @@ Use a compiled module when a browser or Node application owns the input and the 
 
 ```veyra
 field point[1024] { x: real, velocity: real }
+
 state elapsed = 0.0
 
 pub fn advance(dt: real = 125ms) {
@@ -25,7 +26,7 @@ pub fn main() -> real {
 Save the source as `points.vey` and build it with `npx veyra build points.vey -o points.wasm`. A typical browser entry bundled with Vite looks like this.
 
 ```js
-import {instantiate} from '@veyra-lang/veyra'
+import { instantiate } from '@veyra-lang/veyra'
 
 const response = await fetch(new URL('./points.wasm', import.meta.url))
 if (!response.ok) throw Error('Could not load points.wasm')
@@ -44,10 +45,10 @@ The views point directly at linear memory. Writing a view changes what Veyra rea
 ## Compile from source
 
 ```js
-import {compile, instantiate, load} from '@veyra-lang/veyra'
+import { compile, instantiate, load } from '@veyra-lang/veyra'
 
 const source = 'pub fn square(x: int) -> int = x * x'
-const artifact = compile(source, {maxBytes: 262144})
+const artifact = compile(source, { maxBytes: 262144 })
 console.log(artifact.manifest.footprint)
 const vm = instantiate(artifact)
 console.log(vm.call('square', 9)) // 81
@@ -56,16 +57,18 @@ console.log(load(source).call('square', 4)) // 16
 
 `compile` returns bytes and a manifest. `load` combines compilation and instantiation. `instantiate` accepts an artifact, trusted module or byte sequence. Passing the artifact itself retains metadata even when the binary has been stripped.
 
-`vm.call` resolves default arguments and converts a declared boolean return to JavaScript `true` or `false`. For a known hot path, `vm.exports.advance(0.125)` calls the raw function. Supply all parameters. The raw ABI uses numeric booleans. A mutable global is a `WebAssembly.Global` with a `value` property.
+`vm.call` resolves default arguments and converts a declared boolean return to JavaScript `true` or `false`. Pass a number or a boolean for each required argument. Omitting an optional argument or passing `undefined` selects its default. If you instantiate stripped bytes, `vm.call` checks the parameter count and requires every value explicitly. In the example above use `one.call('advance', 0.125)`. The stripped file lacks defaults and boolean result types. Keep the metadata by omitting `--strip` in the regular CLI or passing `--metadata` to `veyrac build`.
+
+For a known hot path, `vm.exports.advance(0.125)` calls the raw function. Supply all parameters. The raw ABI uses numeric booleans. A mutable global is a `WebAssembly.Global` with a `value` property.
 
 ## Without the package at runtime
 
 ```js
 const response = await fetch('./points.wasm')
 if (!response.ok) throw Error('Missing module')
-const {instance} = await WebAssembly.instantiate(
-    await response.arrayBuffer(), {math: Math}
-)
+const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), {
+  math: Math,
+})
 console.log(instance.exports.main()) // 2
 ```
 
@@ -73,14 +76,14 @@ The output uses ordinary Wasm. Some numerical functions import from the `math` n
 
 ## Budget and lifetime
 
-An instance containing arrays declares equal minimum and maximum memory sizes. `memory.grow(1)` cannot add another page. The compiler option `maxBytes` applies to the array layout before rounding to pages. It does not bound the host process.
+With fixed storage the minimum and maximum page counts are equal. A [growing list or text](collections.md#grow-on-demand) opts into a separate tail region. It can allocate additional pages up to the ceiling shown in `manifest.growth`. The compiler option `maxBytes` applies to the largest layout before rounding to pages. It does not bound the host process. After any call that could grow a collection, read the current view from `vm.arrays` again. A memory grow can detach the old buffer. A neighbouring region can also move within the same buffer.
 
 ```js
-const vm = load('pub fn spin() { while true {} }', {fuel: 500})
+const vm = load('pub fn spin() { while true {} }', { fuel: 500 })
 try {
-    vm.call('spin')
+  vm.call('spin')
 } catch (error) {
-    console.log(error instanceof WebAssembly.RuntimeError)
+  console.log(error instanceof WebAssembly.RuntimeError)
 }
 ```
 

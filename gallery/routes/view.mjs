@@ -1,16 +1,4 @@
-import {
-  rect,
-  circle,
-  line,
-  txt,
-  mono,
-  clamp,
-  surface,
-  rng,
-  download,
-  within,
-  shape,
-} from '../paint.mjs'
+import { rect, circle, line, txt, mono, clamp, surface, rng, download, within } from '../paint.mjs'
 const dark = '#163747',
   cream = '#f2f1e7',
   mint = '#9affa1',
@@ -25,45 +13,83 @@ export default function make(app) {
     bg = null,
     area,
     hit = [],
-    paths = [],
-    clock = 0
+    timer = 0,
+    running = false,
+    previous = null
   const stop = app.select(
     'stop',
-    Array.from({ length: 9 }, (_, i) => [i, tr('Дом ', 'Stop ') + id(i)]),
+    Array.from({ length: 9 }, (_, i) => [i, () => tr('Дом ', 'Stop ') + id(i)]),
     v => select(+v),
   )
   const due = app.range(
     'due',
-    tr('Срок', 'Due'),
+    () => tr('Срок', 'Due'),
     1,
     60,
     13,
     1,
     v => {
-      e.deadline(chosen, v)
-      refresh()
+      replan(() => e.deadline(chosen, v))
     },
-    v => v + ' min',
+    v => v + tr(' мин', ' min'),
   )
   const fleet = app.select(
     'fleet',
     [
-      [2, tr('2 курьера', '2 riders')],
-      [1, tr('1 курьер', '1 rider')],
+      [2, () => tr('2 курьера', '2 riders')],
+      [1, () => tr('1 курьер', '1 rider')],
     ],
     v => {
-      e.riders(+v)
-      refresh()
+      replan(() => e.riders(+v))
     },
   )
-  const bridges = tr(['Север', 'Центр', 'Юг'], ['North', 'Centre', 'South']).map((name, i) =>
-    app.button('bridge' + i, name, () => bridge(i)),
+  app.localize(() => {
+    stop.setAttribute('aria-label', tr('Адрес доставки', 'Delivery stop'))
+  })
+  app.localize(() => {
+    fleet.setAttribute('aria-label', tr('Число курьеров', 'Number of riders'))
+  })
+  const bridgeNames = app.labels(['Север', 'Центр', 'Юг'], ['North', 'Centre', 'South'])
+  const bridges = bridgeNames.map((_, i) =>
+    app.button(
+      'bridge' + i,
+      () => bridgeNames[i],
+      () => bridge(i),
+    ),
+  )
+  const dispatch = app.button('dispatch', '', () => play(!running), 'action')
+  const minute = app.button(
+    'minute',
+    () => tr('+1 мин', '+1 min'),
+    () => step(1),
+  )
+  const jump = app.button(
+    'jump',
+    () => tr('+5 мин', '+5 min'),
+    () => step(5),
+  )
+  app.button('day', '↶ 09:00', () => {
+    play(false)
+    e.restart()
+    previous = null
+    refresh()
+  })
+  app.button(
+    'track',
+    () => tr('Путь ↓', 'Trace ↓'),
+    () => {
+      const csv = ['minute,rider,x,y,phase']
+      for (let i = 0; i <= get('duration'); i++)
+        for (let r = 0; r < 2; r++)
+          csv.push([i, r + 1, ...position(r, i), i <= get('now') ? 'actual' : 'planned'].join(','))
+      download(csv.join('\r\n') + '\r\n', 'rider-trace.csv', 'text/csv')
+    },
   )
   app.button(
     'export',
     'CSV ↓',
     () => {
-      const csv = ['id,x,y,deadline,rider,order,arrival']
+      const csv = ['id,x,y,deadline,rider,order,arrival,completion,status,as_of']
       for (let i = 0; i < 9; i++) {
         const r = a['stop.rider'][i]
         csv.push(
@@ -72,9 +98,12 @@ export default function make(app) {
             a['stop.x'][i],
             a['stop.y'][i],
             a['stop.due'][i],
-            r < 0 ? 'late' : r + 1,
+            r < 0 ? '' : r + 1,
             a['stop.rank'][i],
             r < 0 ? '' : a['stop.arrive'][i],
+            r < 0 ? '' : a['stop.complete'][i],
+            r < 0 ? 'unassigned' : e.completed(i) ? 'delivered' : 'planned',
+            get('now'),
           ].join(','),
         )
       }
@@ -86,46 +115,71 @@ export default function make(app) {
     chosen = i
     stop.value = String(i)
     due.update(a['stop.due'][i])
+    due.disabled = !!e.completed(i)
   }
-  function bridge(i) {
-    e.bridge(i)
+  function play(active) {
+    if (active && get('now') >= get('duration')) return
+    running = active
+    timer = 0
+    playLabel()
+  }
+  function playLabel() {
+    dispatch.textContent = running
+      ? tr('Пауза', 'Pause')
+      : get('now')
+        ? tr('Дальше', 'Resume')
+        : tr('В путь', 'Dispatch')
+    dispatch.setAttribute('aria-pressed', String(running))
+  }
+  function step(n) {
+    play(false)
+    e.advance(n)
     refresh()
   }
+  function bridge(i) {
+    replan(() => e.bridge(i))
+  }
+  function replan(change) {
+    const was = a['stop.complete'].slice(),
+      rider = a['stop.rider'].slice(),
+      revision = get('replans')
+    change()
+    if (get('replans') !== revision) {
+      previous = { was, rider }
+      refresh()
+    }
+  }
+  const position = (r, t) => [a['trail.x'][r * 61 + t], a['trail.y'][r * 61 + t]]
   const xy = i => [a['stop.x'][i], a['stop.y'][i]]
   function refresh() {
-    clock = 0
     bridges.forEach((b, i) => {
       const open = !!(get('bridges') & (1 << i))
       b.classList.toggle('closed', !open)
       b.setAttribute('aria-pressed', String(open))
+      b.setAttribute(
+        'aria-label',
+        tr('Мост ', 'Bridge ') +
+          b.textContent +
+          (open ? tr(' открыт', ' open') : tr(' закрыт', ' closed')),
+      )
     })
-    paths = [0, 1].map(r => {
-      const points = [[5, 6, 0]]
-      let prev = 9
-      for (let j = 0; j < a.span[r]; j++) {
-        const next = a.plan[r * 9 + j]
-        const [x, y] = xy(next),
-          [ox, oy] = xy(prev)
-        const cross = a.roads[prev * 10 + next]
-        function add(x, y, d = 0) {
-          const [u, v, t] = points.at(-1),
-            delta = Math.abs(x - u) + Math.abs(y - v) + d
-          if (delta) points.push([x, y, t + delta])
-        }
-        if (cross >= 0) {
-          add(ox, cross)
-          add(x, cross)
-        } else add(x, oy)
-        add(x, y)
-        add(x, y, 1)
-        prev = next
-      }
-      return points
-    })
+    const finished = get('now') >= get('duration')
+    dispatch.disabled = minute.disabled = jump.disabled = finished
+    if (finished || !running) play(false)
+    select(chosen)
+    app.c.setAttribute(
+      'aria-label',
+      get('delivered') +
+        tr(' доставлено, ', ' delivered, ') +
+        get('served') +
+        tr(' вовремя', ' on time'),
+    )
   }
   function reset() {
     e.init()
+    previous = null
     fleet.value = '2'
+    play(false)
     select(6)
     refresh()
   }
@@ -198,7 +252,7 @@ export default function make(app) {
   function resize() {
     const { w, h, phone } = app
     const width = phone ? w : Math.min(w - 374, h * 1.548),
-      height = phone ? Math.min(w * 0.85, h - 248) : h
+      height = phone ? Math.min(w * 0.85, h - 274) : h
     area = { width, height, w: width / 16, h: height / 14 }
     bg = null
   }
@@ -209,7 +263,7 @@ export default function make(app) {
     if (!bg) bg = map()
     rect(g, 0, 0, w, h, dark)
     g.drawImage(bg, 0, 0, mw, mh)
-    const radius = phone ? 12 : 17
+    const radius = phone ? 14 : 17
     for (let j = 0; j < 3; j++) {
       const [x, y] = point([7, 2 + j * 4]),
         closed = !(get('bridges') & (1 << j))
@@ -228,25 +282,23 @@ export default function make(app) {
         mono(g, '×', x, y, 20, cream, 'center')
       }
     }
-    const now = clock % (get('duration') + 3)
+    const now = get('now')
     const couriers = []
-    for (const [r, route] of paths.entries()) {
-      if (route.length === 1) continue
-      const points = route.map(p => point(p))
-      line(g, points, '#fffdf4', phone ? 6 : 8)
-      line(g, points, palette[r], phone ? 3 : 4)
-      for (let i = 1; i < route.length; i++) {
-        const s = route[i - 1][2],
-          f = route[i][2]
-        if (now >= s && now < f) {
-          const q = (now - s) / (f - s)
-          couriers.push([
-            points[i - 1][0] * (1 - q) + points[i][0] * q,
-            points[i - 1][1] * (1 - q) + points[i][1] * q,
-            r,
-          ])
-        }
+    for (let r = 0; r < 2; r++) {
+      const route = Array.from({ length: get('duration') + 1 }, (_, t) => point(position(r, t)))
+      if (now) {
+        g.save()
+        g.setLineDash([6, 5])
+        g.globalAlpha = 0.72
+        line(g, route.slice(0, now + 1), palette[r], phone ? 3 : 4)
+        g.restore()
       }
+      if (now < get('duration')) {
+        const future = route.slice(now)
+        line(g, future, '#fffdf4', phone ? 6 : 8)
+        line(g, future, palette[r], phone ? 3 : 4)
+      }
+      if (r < get('fleet') || now > 0) couriers.push([...route[now], r])
     }
     const [dx, dy] = point([5, 6])
     rect(g, dx - radius, dy - radius, radius * 2, radius * 2, dark, 2, cream, 2)
@@ -255,35 +307,79 @@ export default function make(app) {
       const [x, y] = point(xy(i)),
         r = a['stop.rider'][i]
       circle(g, x, y, radius, r < 0 ? palette[2] : palette[r], cream, 2.4)
-      mono(g, id(i), x, y, radius, cream, 'center')
+      mono(g, id(i), x, y, phone ? 16 : radius, cream, 'center')
+      if (e.completed(i)) {
+        circle(g, x + radius * 0.8, y - radius * 0.8, radius * 0.55, mint, dark, 1)
+        line(
+          g,
+          [
+            [x + radius * 0.55, y - radius * 0.8],
+            [x + radius * 0.74, y - radius * 0.63],
+            [x + radius * 1.1, y - radius],
+          ],
+          dark,
+          1.8,
+        )
+      }
       if (chosen === i) circle(g, x, y, radius + 4, null, dark, 2)
     }
     couriers.forEach(([x, y, r]) => {
-      circle(g, x, y, radius * 0.49, '#fffdf8', palette[r], 2.7)
-      circle(g, x, y, 2.4, palette[r])
+      const z = radius * 0.64
+      const parked = r >= get('fleet')
+      const ux = x + (r === 0 ? -1 : 1) * z,
+        uy = y - z
+      circle(g, ux, uy, z, parked ? '#c5ced5' : '#fffdf8', palette[r], 2.7)
+      mono(g, r + 1, ux, uy, 13, palette[r], 'center')
     })
     const left = phone ? 20 : mw + 37,
       right = w - (phone ? 19 : 37),
       ty = phone ? mh + 30 : 51
-    txt(g, tr('Последняя миля', 'Last Mile'), left, ty, phone ? 22 : 31, cream)
-    mono(
-      g,
-      '09:' + String(Math.floor(now)).padStart(2, '0'),
-      right,
-      ty,
-      phone ? 14 : 18,
-      mint,
-      'right',
+    const heading = tr('Последняя миля', 'Last Mile')
+    const clock = now === 60 ? '10:00' : '09:' + String(now).padStart(2, '0')
+    // Reserve room for the clock even with a wide Cyrillic font.
+    g.font = '800 31px Manrope, sans-serif'
+    const titleSize = Math.min(
+      phone ? 23 : 31,
+      (31 * (right - left - 83)) / g.measureText(heading).width,
     )
+    txt(g, heading, left, ty, titleSize, cream)
+    mono(g, clock, right, ty, 19, mint, 'right')
     const report =
       get('served') +
       tr(' из 9 вовремя', ' / 9 on time') +
       '   ·   ' +
+      get('delivered') +
+      tr(' вручено', ' delivered')
+    mono(
+      g,
+      report,
+      left,
+      ty + (phone ? 32 : 55),
+      Math.min(phone ? 17 : 19, (right - left) / (0.61 * report.length)),
+      mint,
+    )
+    const start = ty + (phone ? 78 : 123),
+      rh = phone ? Math.min(31, (h - start - 60) / 5) : Math.min(48, (h - start - 90) / 9)
+    const changes = previous
+      ? Array.from({ length: 9 }, (_, i) => i).filter(
+          i =>
+            previous.was[i] !== a['stop.complete'][i] || previous.rider[i] !== a['stop.rider'][i],
+        ).length
+      : 0
+    const caption =
       get('duration') +
-      tr(' мин', ' min')
-    mono(g, report, left, ty + (phone ? 32 : 55), phone ? 16 : 19, mint)
-    const start = ty + (phone ? 63 : 112),
-      rh = phone ? Math.min(31, (h - start - 69) / 5) : Math.min(48, (h - start - 90) / 9)
+      tr(' мин от старта', ' min from start') +
+      '   ·   ' +
+      tr('Изменений ', 'Changed ') +
+      changes
+    mono(
+      g,
+      caption,
+      left,
+      ty + (phone ? 52 : 83),
+      Math.min(15, (right - left) / (0.61 * caption.length)),
+      muted,
+    )
     const gap = phone ? 20 : 0,
       span = phone ? (right - left - gap) / 2 : right - left
     hit = []
@@ -297,18 +393,56 @@ export default function make(app) {
       hit.push([x, y - rh * 0.48, span, rh, n])
       const r = a['stop.rider'][n]
       if (n === chosen) rect(g, x - 6, y - rh * 0.47, span + 12, rh * 0.93, '#284e5d', 4)
-      circle(g, x + 10, y, phone ? 9 : 13, r < 0 ? '#687a81' : palette[r], cream, 1)
-      mono(g, id(n), x + 10, y, phone ? 11 : 15, cream, 'center')
-      const who = r < 0 ? tr('мимо', 'late') : 'R' + (r + 1) + ' · ' + a['stop.rank'][n]
-      mono(g, who, x + (phone ? 29 : 48), y, phone ? 11 : 15, r < 0 ? '#ffc49a' : cream)
-      const eta = r < 0 ? '—' : a['stop.arrive'][n]
-      mono(g, eta + ' / ' + a['stop.due'][n], x + span - 4, y, phone ? 12 : 15, muted, 'right')
+      circle(g, x + 10, y, phone ? 11 : 13, r < 0 ? '#687a81' : palette[r], cream, 1)
+      mono(g, id(n), x + 10, y, phone ? 14 : 15, cream, 'center')
+      const who =
+        r < 0
+          ? tr('нет', 'open')
+          : tr('К', 'R') +
+            (r + 1) +
+            (phone ? '·' : ' · ') +
+            a['stop.rank'][n] +
+            (e.completed(n) ? ' ✓' : '')
+      mono(
+        g,
+        who,
+        x + (phone ? 29 : 48),
+        y,
+        phone ? 14 : 15,
+        r < 0 ? '#ffc49a' : e.completed(n) ? mint : cream,
+      )
+      const changed = previous && previous.was[n] !== a['stop.complete'][n]
+      const eta =
+        (changed ? (previous.was[n] || '—') + '→' : '') + (r < 0 ? '—' : a['stop.complete'][n])
+      mono(
+        g,
+        eta + (phone ? '/' : ' / ') + a['stop.due'][n],
+        x + span - 4,
+        y,
+        phone ? 14 : 15,
+        changed ? '#ffe0a6' : muted,
+        'right',
+      )
     }
     const lines = tr(
-      ['Прибытие / срок, минуты от 9:00.', 'Передвигай точки, перекрывай мосты.'],
-      ['Arrival / deadline in minutes after 09:00.', 'Move a stop or close a bridge.'],
+      [
+        'Вручение / срок в минутах от 09:00.',
+        get('now')
+          ? 'Пунктир — уже пройденный путь.'
+          : 'Один квартал или вручение занимают минуту.',
+      ],
+      [
+        'Completion / deadline, minutes after 09:00.',
+        get('now')
+          ? 'Dashes show the route already taken.'
+          : 'Each block or handoff takes one minute.',
+      ],
     )
-    lines.forEach((s, i) => txt(g, s, left, h - 44 + 22 * i, phone ? 12 : 14, muted))
+    lines.forEach((s, i) => {
+      g.font = '800 15px Manrope, sans-serif'
+      const size = Math.min(15, (15 * (right - left)) / g.measureText(s).width)
+      txt(g, s, left, h - 44 + 22 * i, size, muted)
+    })
   }
   function point(p) {
     return [p.x / area.w - 1, p.y / area.h - 1]
@@ -328,8 +462,9 @@ export default function make(app) {
     for (let i = 0; i < 9; i++) {
       const [x0, y0] = xy(i)
       if (Math.hypot(x0 - x, y0 - y) < 0.78) {
-        drag = true
+        drag = !e.completed(i)
         select(i)
+        if (!drag) app.say(tr('Заказ уже доставлен.', 'This order has been delivered.'))
         return
       }
     }
@@ -338,13 +473,19 @@ export default function make(app) {
     if (!drag) return
     const [x, y] = point(p).map(Math.round)
     if (x === a['stop.x'][chosen] && y === a['stop.y'][chosen]) return
-    e.move(chosen, x, y)
-    refresh()
+    replan(() => e.move(chosen, x, y))
   }
   reset()
   resize()
   return {
+    language() {
+      playLabel()
+      refresh()
+    },
     draw,
+    get area() {
+      return area
+    },
     press,
     move,
     release() {
@@ -352,7 +493,14 @@ export default function make(app) {
     },
     resize,
     update(dt) {
-      clock += dt * 2
+      if (!running) return
+      timer += dt * 2
+      if (timer >= 1) {
+        const minutes = Math.floor(timer)
+        timer -= minutes
+        e.advance(minutes)
+        refresh()
+      }
     },
     reset,
   }

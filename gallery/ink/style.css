@@ -1,42 +1,538 @@
+.ink {
+  background: #dddacf;
+  color: #262823;
+  --paper: #fffcf4;
+  --ink: #262823;
+  --cinnabar: #a53520;
+  --rule: #cbc5b6;
+}
 .ink header,
-.ink #tools {
-  background: #f9f7ed;
-  color: #24221f;
-  border-color: #c3b9a2;
-  --a: #b93922;
+.ink #tools,
+.ink #workbench {
+  color: var(--ink);
+  --a: #a53520;
   --bg: #f9f7ed;
   --muted: #53493c;
 }
-.ink header #brand {
-  border-color: #c2b9a6;
+.ink header,
+.ink #tools {
+  background: #f9f7ed;
+  border-color: var(--rule);
 }
-.ink #code,
-.ink #study,
-.ink #tools button,
-.ink #tools select {
-  border: 1px solid #25211f4d;
+.ink header #genre {
+  opacity: 1;
+}
+.ink header #brand {
+  border-color: var(--rule);
+}
+.ink button,
+.ink select {
+  border-color: #25211f4d;
   border-radius: 3px;
 }
-.ink #tools #svg,
-.ink #tools .active {
-  color: white;
-  background: #ad3b23;
+.ink #canvas {
+  visibility: hidden;
 }
-.ink #tools button:hover,
-.ink header button:hover {
-  background: #3524120d;
+.ink #area {
+  background:
+    linear-gradient(90deg, #00000002, transparent 30%, #fff8f123),
+    repeating-linear-gradient(3deg, #00000002 0 1px, transparent 1px 5px);
+}
+.ink #extra {
+  display: grid;
+  place-items: center;
+  padding: clamp(8px, 2vh, 18px) clamp(10px, 4vw, 50px);
+}
+.ink #workbench {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(1350px, 100%);
+  height: min(970px, 100%);
+  min-width: 0;
+  min-height: 0;
+  gap: clamp(10px, 2vh, 20px);
+}
+.ink #ticket {
+  display: flex;
+  align-items: center;
+  gap: clamp(15px, 3vw, 52px);
+  border-bottom: 1px solid #5b584966;
+  padding-bottom: clamp(8px, 1.3vh, 16px);
+}
+.ink #proofTitle {
+  margin-right: auto;
+}
+.ink #proofTitle h1 {
+  font: 700 clamp(20px, 2.25vw, 32px)/1.45 Title;
+  margin: 0 0 3px;
+  color: #2b2924;
+  white-space: nowrap;
+}
+.ink #jobDimensions {
+  font:
+    500 14px/1.1 Plex,
+    monospace;
+  color: #565046;
+}
+.ink #tripOptions {
+  flex: 1;
+  max-width: 540px;
+  display: flex;
+  gap: 14px;
+}
+.ink #tripOptions button {
+  position: relative;
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  padding: 5px 15px 10px;
+  color: #454238;
+  border: 1px solid #78746588;
+  background: #fffcf424;
+  text-align: left;
+  justify-content: start;
+  font:
+    800 13px/1.2 Manrope,
+    sans-serif;
+}
+.ink #tripOptions button b {
+  font:
+    500 clamp(16px, 1.7vw, 22px)/1.05 Plex,
+    monospace;
+}
+.ink #tripOptions button i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: currentColor;
+}
+.ink #tripOptions button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--cinnabar);
+  border-color: var(--cinnabar);
+}
+.ink #savedBox {
+  display: grid;
+  gap: 2px;
+  justify-items: end;
+}
+.ink #savedBox span {
+  font:
+    800 13px/1.1 Manrope,
+    sans-serif;
+}
+.ink #saved {
+  color: #95351c;
+  font:
+    500 clamp(22px, 3vw, 39px)/1.35 Plex,
+    monospace;
+}
+.ink #proofs {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  gap: var(--gutter);
+  align-items: center;
+  justify-content: center;
+}
+.ink figure {
+  margin: 0;
+  width: calc(var(--size) + 32px);
+  display: grid;
+  gap: 13px;
+}
+.ink .paper {
+  padding: 16px;
+  aspect-ratio: 1;
+  position: relative;
+  background-color: var(--paper);
+  box-shadow:
+    0 3px 6px #4e48291a,
+    0 6px 21px #78674923;
+}
+.ink .paper:before,
+.ink .paper:after {
+  content: '';
+  display: block;
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background:
+    linear-gradient(90deg, transparent 46%, #827f70 46% 54%, transparent 54%),
+    linear-gradient(transparent 46%, #827f70 46% 54%, transparent 54%);
+}
+.ink .paper:before {
+  top: 4px;
+  left: 4px;
+}
+.ink .paper:after {
+  right: 4px;
+  bottom: 4px;
+}
+.ink .paper canvas {
+  display: block;
+  background: var(--paper);
+  width: var(--size);
+  height: var(--size);
+}
+.ink #workbench.split #plate {
+  cursor: ew-resize;
+  touch-action: none;
+}
+.ink figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 18px;
+  font:
+    500 clamp(12px, 1.55vmin, 16px)/1.35 Plex,
+    monospace;
+  color: #4e4b46;
+}
+.ink #drawn {
+  text-align: right;
+  color: #7f2c1c;
+}
+.ink #benchControls,
+.ink #views,
+.ink #plotControls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.ink #benchControls {
+  padding-top: clamp(8px, 1.6vh, 16px);
+  border-top: 1px solid #5b584966;
+}
+.ink #benchControls button {
+  min-height: 39px;
+  padding: 0 15px;
+  background: #f8f6ea94;
+  transition: none;
+}
+.ink #benchControls button[aria-pressed='true'] {
+  border-color: #2a2b24;
+  background: #282923;
+  color: #fff9de;
+}
+.ink #benchControls #svg {
+  color: #fffdf2;
+  background: var(--cinnabar);
+}
+.ink #plotControls {
+  width: 44%;
+  max-width: 540px;
+}
+.ink #plotControls button {
+  min-width: 100px;
+}
+.ink #plotControls input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 30px;
+  max-width: none;
+}
+.ink #plotted {
+  white-space: nowrap;
+  font:
+    500 13px/1.1 Plex,
+    monospace;
+  min-width: 9.6em;
+  text-align: right;
+}
+.ink #tools {
+  gap: clamp(7px, 1.5vw, 25px);
 }
 .ink #tools input {
-  max-width: 90px;
+  width: 9vw;
+  max-width: 130px;
 }
 .ink #weight + output {
   width: 5.7em;
 }
-.ink #area {
-  cursor: ew-resize;
+.ink #pitch + output {
+  width: 1.55em;
 }
-@media (max-width: 700px) {
-  .ink #tools input {
-    max-width: 68px;
+.ink #gain + output {
+  width: 2.1em;
+}
+.ink input[type='range'] {
+  accent-color: #a53520;
+}
+.ink input:disabled {
+  cursor: default;
+}
+.ink button:focus-visible,
+.ink select:focus-visible {
+  outline-color: #a53520;
+}
+.ink #message {
+  background: #292822;
+  color: #fff4d3;
+  bottom: 40%;
+}
+@media (min-width: 720px) and (max-width: 1040px) {
+  .ink #extra {
+    padding: 10px 12px;
   }
+  .ink #tools {
+    gap: 6px;
+    padding: 8px 7px;
+  }
+  .ink #tools label.range {
+    padding: 0 2px;
+    gap: 4px;
+  }
+  .ink #tools button,
+  .ink #tools select,
+  .ink #benchControls button {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .ink #tools input {
+    width: 6.5vw;
+  }
+  .ink #plotted {
+    font-size: 11px;
+  }
+  .ink #plotControls button {
+    min-width: 80px;
+  }
+  .ink #plotControls {
+    width: 42%;
+  }
+  .ink #tripOptions {
+    gap: 8px;
+  }
+  .ink #tripOptions button {
+    padding: 5px 10px 10px;
+  }
+}
+@media (max-width: 719px) {
+  .ink #extra {
+    padding: 8px;
+  }
+  .ink #workbench {
+    gap: 8px;
+  }
+  .ink #ticket {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 13px;
+    padding-bottom: 8px;
+  }
+  .ink #proofTitle {
+    grid-column: span 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+  }
+  .ink #proofTitle h1 {
+    font-size: 19px;
+    margin: 0;
+  }
+  .ink #jobDimensions {
+    font-size: 11px;
+  }
+  .ink #tripOptions {
+    gap: 6px;
+  }
+  .ink #tripOptions button {
+    min-width: 0;
+    font-size: 11px;
+    padding: 5px 7px 8px;
+    line-height: 1.2;
+  }
+  .ink #tripOptions button b {
+    font-size: 14px;
+  }
+  .ink #saved {
+    font-size: 20px;
+  }
+  .ink #savedBox span {
+    font-size: 11px;
+  }
+  .ink figure {
+    width: calc(var(--size) + 22px);
+    gap: 10px;
+  }
+  .ink .paper {
+    padding: 11px;
+  }
+  .ink .paper:before {
+    left: 1px;
+    top: 1px;
+  }
+  .ink .paper:after {
+    right: 1px;
+    bottom: 1px;
+  }
+  .ink figcaption {
+    min-height: 14px;
+    font-size: 11px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .ink #benchControls {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding-top: 6px;
+  }
+  .ink #views {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.4fr;
+    gap: 5px;
+  }
+  .ink #benchControls button {
+    min-height: 35px;
+    padding: 0 5px;
+    font-size: 12px;
+  }
+  .ink #plotControls {
+    width: 100%;
+    max-width: none;
+    gap: 6px;
+  }
+  .ink #plotControls button {
+    min-width: 0;
+    width: 28%;
+  }
+  .ink #plotted {
+    font-size: 11px;
+    min-width: 8em;
+  }
+  .ink #tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 7px;
+  }
+  .ink #tools select,
+  .ink #tools button {
+    font-size: 11px;
+    padding: 0 4px;
+    min-height: 34px;
+    width: 100%;
+    min-width: 0;
+  }
+  .ink #tools label.range {
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: 14px 26px;
+    gap: 0;
+    min-width: 0;
+    padding: 0 3px;
+    font-size: 11px;
+  }
+  .ink #tools label.range input {
+    grid-row: 2;
+    grid-column: span 2;
+    height: 25px;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+  .ink #tools label.range output {
+    width: auto;
+    text-align: right;
+    font-size: 10px;
+  }
+}
+@media (max-width: 719px) and (max-height: 675px) {
+  .ink #extra {
+    padding: 6px;
+  }
+  .ink #proofTitle h1 {
+    font-size: 16px;
+  }
+  .ink #ticket {
+    gap: 4px 8px;
+    padding-bottom: 5px;
+  }
+  .ink #tripOptions button {
+    padding: 3px 5px 6px;
+  }
+  .ink #workbench {
+    gap: 5px;
+  }
+  .ink #benchControls {
+    gap: 4px;
+    padding-top: 4px;
+  }
+  .ink #benchControls button {
+    min-height: 31px;
+    font-size: 11px;
+  }
+  .ink #tools {
+    gap: 4px;
+    padding: 6px;
+  }
+  .ink figcaption {
+    font-size: 10px;
+  }
+}
+@media (min-width: 720px) and (max-height: 460px) {
+  .ink #extra {
+    padding: 4px 8px;
+  }
+  .ink #workbench {
+    gap: 4px;
+  }
+  .ink #ticket {
+    gap: 8px;
+    padding-bottom: 4px;
+  }
+  .ink #tripOptions button {
+    padding: 2px 6px 5px;
+    display: flex;
+    align-items: center;
+  }
+  .ink #tripOptions button b {
+    font-size: 14px;
+  }
+  .ink #savedBox {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+  }
+  .ink #saved {
+    font-size: 17px;
+  }
+  .ink #proofTitle h1 {
+    font-size: 18px;
+  }
+  .ink #jobDimensions {
+    display: none;
+  }
+  .ink #benchControls {
+    padding-top: 4px;
+  }
+  .ink #benchControls button,
+  .ink #tools button,
+  .ink #tools select {
+    min-height: 27px;
+    font-size: 11px;
+  }
+  .ink #tools {
+    padding: 5px 10px;
+  }
+  .ink figcaption {
+    font-size: 10px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .ink figure {
+    gap: 4px;
+  }
+}
+.ink #tripOptions.empty button i {
+  display: none;
 }

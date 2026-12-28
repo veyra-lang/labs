@@ -4,9 +4,23 @@ const cap = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
 function verify(vm) {
   const f = vm.exports
   if (
-    ![f.x, f.y, f.vx, f.vy, f.speed, f.distance, f.clock, f.roll, f.energy, f.boost].every(v =>
-      Number.isFinite(v.value),
-    ) ||
+    ![
+      f.x,
+      f.y,
+      f.vx,
+      f.vy,
+      f.speed,
+      f.distance,
+      f.clock,
+      f.roll,
+      f.energy,
+      f.boost,
+      f.partnerX,
+      f.partnerY,
+      f.partnerVx,
+      f.partnerVy,
+      f.partnerRoll,
+    ].every(v => Number.isFinite(v.value)) ||
     Math.abs(f.x.value) > 108.1 ||
     f.y.value < 6 ||
     f.y.value > 76 ||
@@ -110,9 +124,11 @@ export class Flight {
       }
     }
   }
-  reset(course = 0) {
+  reset(course = 0, paired = false) {
     this.course = course
     this.safe('course', course)
+    if (paired) this.safe('formation')
+    this.stride = paired ? 6 : 4
     this.steps = 0
     this.accumulator = 0
     this.tape = []
@@ -127,7 +143,7 @@ export class Flight {
   replay() {
     if (this.profile !== this.sources.profile || !this.recordable || !this.tape.length) return false
     const recorded = this.tape
-    this.reset(this.course)
+    this.reset(this.course, !!this.f.paired.value)
     this.playback = recorded
     this.tape = recorded
     return true
@@ -160,12 +176,33 @@ export class Flight {
       locked: !!f.locked.value,
       multiplier: f.multiplier(),
       remaining: f.nextDistance(),
+      paired: !!f.paired.value,
+      partnerX: f.partnerX.value,
+      partnerY: f.partnerY.value,
+      partnerVy: f.partnerVy.value,
+      partnerRoll: f.partnerRoll.value,
+      partnerHits: f.partnerHits.value,
+      jointHits: f.jointHits.value,
+      charge: f.charge.value,
+      shortcuts: f.shortcuts.value,
+      saved: f.metresSaved.value,
+      cut: !!f.cutOpen(),
+      aimingCut: !!f.aimingCut.value,
       finish: f.finish(),
       tint: this.tint ?? 0.53,
       zone: this.zone,
       idle: this.idle,
       time: this.time,
     }
+  }
+  steering(input, x, y) {
+    const p = input.destination,
+      f = this.f
+    if (!p || p.gate !== f.gate.value) return [Math.fround(x), Math.fround(y)]
+    return [
+      f.pointAxis(p.x - f.x.value, f.vx.value, false),
+      f.pointAxis(p.y - f.y.value, f.vy.value, true),
+    ]
   }
   advance(elapsed, input) {
     const dt = cap(elapsed, 0, 0.1)
@@ -174,7 +211,7 @@ export class Flight {
       this.idle = Math.max(0, this.idle - dt * 1.6)
       if (input.rewind && !this.playback) {
         const back = this.history.rewind(Math.max(1, Math.round(dt * 240)))
-        this.tape.length = Math.max(0, this.tape.length - back * 4)
+        this.tape.length = Math.max(0, this.tape.length - back * this.stride)
         this.steps -= back
         this.accumulator = 0
         this.zone = Math.min(this.zone, this.f.stage.value)
@@ -186,24 +223,39 @@ export class Flight {
           if (this.cursor >= this.playback.length) throw Error('Replay exhausted')
           const i = this.cursor,
             a = this.playback
-          if (a[i + 3] === 2) this.safe('botTick', a[i], a[i + 1], a[i + 2])
+          if (this.stride === 6)
+            this.safe('flyPair', a[i], a[i + 1], a[i + 2], a[i + 4], a[i + 5], a[i + 3])
+          else if (a[i + 3] === 3) this.safe('teacherTick', a[i + 2])
+          else if (a[i + 3] === 2) this.safe('botTick', a[i], a[i + 1], a[i + 2])
           else this.safe('fly', a[i], a[i + 1], a[i + 2], a[i + 3])
-          this.cursor += 4
+          this.cursor += this.stride
         } else {
           this.history.save()
           let args
-          if (input.brain) {
+          if (this.stride === 6) {
+            const [dx, dy] = input.partner.steer(this.f, this.arrays, true)
+            if (!Number.isFinite(dx) || !Number.isFinite(dy)) throw Error('Invalid partner output')
+            const [sx, sy] = this.steering(input, ax, ay)
+            const cut = +(input.destination?.gate === this.f.gate.value && !!input.destination?.cut)
+            args = [sx, sy, +!!input.boost, cut, dx, dy]
+            this.safe('flyPair', sx, sy, args[2], dx, dy, cut)
+          } else if (input.teacher) {
+            const boost = +(this.steps % 642 > 372)
+            args = [0, 0, boost, 3]
+            this.safe('teacherTick', boost)
+          } else if (input.brain) {
             const [dx, dy] = input.brain.steer(this.f, this.arrays)
             if (!Number.isFinite(dx) || !Number.isFinite(dy)) throw Error('Invalid pilot output')
             const boost = +(this.steps % 642 > 372)
             args = [dx, dy, boost, 2]
             this.safe('botTick', dx, dy, boost)
           } else {
-            args = [Math.fround(ax), Math.fround(ay), +!!input.boost, +!!input.auto]
+            const [sx, sy] = this.steering(input, ax, ay)
+            args = [sx, sy, +!!input.boost, +!!input.auto]
             this.safe('fly', ...args)
           }
           if (this.recordable) {
-            if (this.tape.length >= 120 * 180 * 4) this.recordable = false
+            if (this.tape.length >= 120 * 180 * this.stride) this.recordable = false
             else this.tape.push(...args)
           }
         }

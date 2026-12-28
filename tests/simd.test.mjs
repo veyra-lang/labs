@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { load, supportsSIMD } from '../src/index.mjs'
+import { pair } from './reference/pair.mjs'
 const modes = [false, ...(supportsSIMD() ? [true] : [])]
 test('randomized masks, lane boundaries, tail padding, in-place update and sparse loops', () => {
   let seed = 8218
@@ -77,7 +78,11 @@ test('SIMD and scalar execute the same sequence of f32 operations including tail
   }
 })
 test('never widen a loop with cross-row or inter-iteration dependencies', () => {
-  const vm = load(`field t[64] { x:real }
+  const {
+    current: vm,
+    reference,
+    compare,
+  } = pair(`field t[64] { x:real }
     pub fn main() -> real {
       var n=0.0
       each a in t { a.x=n n+=1.0 }
@@ -85,9 +90,13 @@ test('never widen a loop with cross-row or inter-iteration dependencies', () => 
       each a in t { if a.x>0.0 { n+=a.x } }
       return n
     }`)
-  assert.equal(vm.call('main'), 2080)
+  assert.equal(compare('main'), 2080)
+  assert.deepEqual(
+    reference.manifest.optimizations.map(x => x.kind),
+    ['scalar', 'scalar', 'scalar'],
+  )
   assert.deepEqual(
     vm.manifest.optimizations.map(x => x.kind),
-    ['scalar', 'scalar', 'scalar'],
+    ['proved-bounds'],
   )
 })

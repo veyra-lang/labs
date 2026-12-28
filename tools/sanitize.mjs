@@ -140,6 +140,10 @@ for (const id of [
   'wave',
   'xor',
   'compute',
+  'grow',
+  'dice',
+  'mill',
+  'arch',
 ]) {
   const source = text('examples/' + id + '.vey'),
     expected = load(source).call('main')

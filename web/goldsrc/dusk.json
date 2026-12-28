@@ -1,0 +1,18 @@
+{
+  "id": "Assault · Dusk",
+  "format": "VYAR/1",
+  "sourceBytes": 20342,
+  "sourceSHA256": "2eb12dcfaeafd44dcdec3535c2045bfe9a0940cf3084ba023e2920734bb65e59",
+  "bytes": 93533,
+  "sha256": "63e53c28ea5140dc32247bc0bdc90ab4796f61d1bea53e101e8b2754cf5e4a43",
+  "collisionBytes": 4105,
+  "renderBytes": 88176,
+  "faces": 3937,
+  "triangles": 7874,
+  "vertices": 5512,
+  "lightSamples": 300262,
+  "litFaces": 3937,
+  "spawns": 30,
+  "climbs": 7,
+  "intervals": 47679
+}

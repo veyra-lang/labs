@@ -1,0 +1,287 @@
+// Slot zero is assigned by the authority. Network messages never choose it.
+const HOST = 0
+const SLOTS = 16
+const SEATS = 6
+const WAITING = 1
+const INSIDE = 2
+const IDLE = 45000
+const GRACE = 30000
+const LOBBY = 180000
+
+// Public actions are mapped to these numbers by the trusted transport adapter.
+const ADMIT = 1
+const REMOVE = 2
+const LOCK = 3
+const MUTE = 4
+const MEDIA = 5
+const HAND = 6
+const CHAT = 7
+const SIGNAL = 8
+const LEAVE = 9
+
+field people[SLOTS] {
+    stage: int, online: bool, media: int, raised: bool, muted: bool,
+    seen: double, joined: double, lastChat: double, window: double, signals: int
+}
+
+state locked = false
+state ended = false
+state presenter = -1
+state revision = 0
+
+fn valid(slot: int) -> bool =
+    slot >= 0 && slot < SLOTS && people[slot].stage != 0
+
+pub fn stage(slot: int) -> int = valid(slot) ? people[slot].stage : 0
+
+pub fn connected(slot: int) -> bool = valid(slot) && people[slot].online
+
+pub fn media(slot: int) -> int = valid(slot) ? people[slot].media : 0
+
+pub fn raised(slot: int) -> bool = valid(slot) && people[slot].raised
+
+pub fn muted(slot: int) -> bool = valid(slot) && people[slot].muted
+
+fn assign(slot: int, role: int, now: double) {
+    people[slot].stage = role
+    people[slot].online = true
+    people[slot].muted = false
+    people[slot].raised = false
+    people[slot].media = 0
+    people[slot].joined = now
+    people[slot].seen = now
+    people[slot].window = now
+    people[slot].signals = 0
+    people[slot].lastChat = now - 1000.0
+    revision += 1
+}
+
+pub fn start(now: double) -> bool {
+    guard !ended && !valid(HOST) else {
+        return false
+    }
+    assign(HOST, INSIDE, now)
+    return true
+}
+
+fn members(role: int) -> int {
+    var count = 0
+    each p in people {
+        if p.stage == role {
+            count += 1
+        }
+    }
+    return count
+}
+
+// Negative values distinguish a paused room, a lock and a full lobby.
+pub fn knock(now: double) -> int {
+    guard !ended && connected(HOST) else {
+        return -1
+    }
+    guard !locked else {
+        return -2
+    }
+    guard members(WAITING) < SLOTS - SEATS else {
+        return -3
+    }
+    for i in 1..SLOTS {
+        if !valid(i) {
+            assign(i, WAITING, now)
+            return i
+        }
+    }
+    return -3
+}
+
+fn pause(slot: int) {
+    if presenter == slot {
+        presenter = -1
+    }
+    people[slot].media = 0
+    people[slot].raised = false
+}
+
+fn forget(slot: int) {
+    pause(slot)
+    people[slot].stage = 0
+    people[slot].online = false
+    if slot == HOST {
+        ended = true
+    }
+    revision += 1
+}
+
+pub fn drop(slot: int, now: double) -> bool {
+    guard !ended && connected(slot) else {
+        return false
+    }
+    people[slot].online = false
+    people[slot].seen = now
+    pause(slot)
+    if slot == HOST {
+        for i in 1..SLOTS {
+            pause(i)
+        }
+    }
+    revision += 1
+    return true
+}
+
+pub fn tick(now: double) {
+    if ended {
+        return
+    }
+    for i in 0..SLOTS {
+        unless valid(i) {
+            continue
+        }
+        if stage(i) == WAITING && now - people[i].joined >= double(LOBBY) {
+            forget(i)
+        } else if connected(i) {
+            if now - people[i].seen >= double(IDLE) {
+                drop(i, now)
+            }
+        } else if now - people[i].seen >= double(GRACE) {
+            forget(i)
+        }
+    }
+}
+
+pub fn resume(slot: int, now: double) -> bool {
+    tick(now)
+    guard !ended && valid(slot) && !connected(slot) else {
+        return false
+    }
+    people[slot].seen = now
+    people[slot].online = true
+    revision += 1
+    return true
+}
+
+pub fn touch(slot: int, now: double) -> bool {
+    guard !ended && connected(slot) else {
+        return false
+    }
+    people[slot].seen = now
+    return true
+}
+
+// Return zero for success. Refusals distinguish permission, capacity,
+// presentation conflict, message rate, and an unavailable participant.
+pub fn act(actor: int, op: int, target: int, value: int, now: double) -> int {
+    guard touch(actor, now) else {
+        return 5
+    }
+    if op == LEAVE {
+        forget(actor)
+        return 0
+    }
+    guard connected(HOST) && stage(actor) == INSIDE else {
+        return 1
+    }
+    if op == ADMIT || op == REMOVE || op == LOCK || op == MUTE {
+        guard actor == HOST else {
+            return 1
+        }
+        if op == LOCK {
+            locked = value != 0
+        } else {
+            guard valid(target) && target != HOST else {
+                return 5
+            }
+            if op == ADMIT {
+                guard connected(target) && stage(target) == WAITING else {
+                    return 5
+                }
+                guard members(INSIDE) < SEATS else {
+                    return 2
+                }
+                people[target].stage = INSIDE
+            } else if op == REMOVE {
+                forget(target)
+                return 0
+            } else {
+                guard stage(target) == INSIDE else {
+                    return 5
+                }
+                people[target].muted = value != 0
+                if value != 0 {
+                    people[target].media = people[target].media & 6
+                }
+            }
+        }
+    } else if op == MEDIA {
+        guard value >= 0 && value <= 7 else {
+            return 1
+        }
+        if muted(actor) && (value & 1) != 0 {
+            return 1
+        }
+        if (value & 4) != 0 {
+            guard presenter == -1 || presenter == actor else {
+                return 3
+            }
+            presenter = actor
+        } else if presenter == actor {
+            presenter = -1
+        }
+        people[actor].media = value
+    } else if op == HAND {
+        people[actor].raised = value != 0
+    } else if op == CHAT {
+        guard now - people[actor].lastChat >= 250.0 else {
+            return 4
+        }
+        people[actor].lastChat = now
+        return 0
+    } else if op == SIGNAL {
+        guard actor != target && connected(target) && stage(target) == INSIDE else {
+            return 5
+        }
+        if now - people[actor].window >= 1000.0 {
+            people[actor].window = now
+            people[actor].signals = 0
+        }
+        guard people[actor].signals < 20 else {
+            return 4
+        }
+        people[actor].signals += 1
+        return 0
+    } else {
+        return 1
+    }
+    revision += 1
+    return 0
+}
+
+test "lobby and host permissions" {
+    assert start(0.0)
+    let guest = knock(10.0)
+    assert guest == 1
+    assert act(guest, CHAT, 0, 0, 10.0) == 1
+    assert act(guest, ADMIT, guest, 0, 11.0) == 1
+    assert act(HOST, ADMIT, guest, 0, 12.0) == 0
+    assert act(guest, CHAT, 0, 0, 13.0) == 0
+    assert act(guest, CHAT, 0, 0, 14.0) == 4
+    assert act(guest, REMOVE, HOST, 0, 15.0) == 1
+    assert act(HOST, LOCK, 0, 1, 16.0) == 0
+    assert knock(17.0) == -2
+}
+
+test "one presentation, mandatory mute, pause on host disconnect" {
+    assert start(0.0)
+    let guest = knock(0.0)
+    assert act(HOST, ADMIT, guest, 0, 0.0) == 0
+    assert act(guest, MEDIA, 0, 7, 0.0) == 0
+    assert act(HOST, MEDIA, 0, 4, 0.0) == 3
+    assert act(HOST, MUTE, guest, 1, 0.0) == 0
+    assert media(guest) == 6
+    assert act(guest, MEDIA, 0, 7, 0.0) == 1
+    assert drop(HOST, 10.0)
+    assert media(guest) == 0 && presenter == -1
+    assert resume(HOST, 30009.0)
+    assert drop(HOST, 30010.0)
+    assert !resume(HOST, 60010.0)
+    assert ended
+}

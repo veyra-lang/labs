@@ -1,0 +1,1925 @@
+// LAST LIGHT
+// X points to the rider's right, Y is elevation and Z runs downhill.
+// Distances use metres and simulation time advances in sixtieths of a second.
+// The input tape contains controls, never trusted positions or scores.
+
+const HZ = 60
+const DT = 1.0 / 60.0
+const RECORD = 8100
+const COURSE_LIMIT = 960
+const GATES = 12
+
+const LOOK = 0
+const RIDING = 1
+const PAUSED = 2
+const FINISHED = 3
+const WATCH = 4
+const COUNTDOWN = 5
+
+const RACE = 0
+const GUIDE = 1
+const TRAIN = 2
+const CLEARED = 1
+const DARK = 2
+const EXHAUSTED = 3
+const PRACTISED = 4
+
+const TUCK = 4
+const BRAKE = 8
+const JUMP = 16
+const EDGE = 13.0
+
+field gate[GATES] {
+    x: real, z: real, span: real, entry: int,
+}
+field obstacle[2 * GATES] { x: real, z: real, stone: bool }
+field vertex[GATES + 1] { u: real, v: real }
+field ink[GATES * 13] { u: real, v: real }
+
+rng courseSeed = 171
+
+state course = 0
+state length = 520.0
+state pitch = 0.29
+state arches = 8
+state deadline = 0
+state phase = LOOK
+state mode = RACE
+state outcome = 0
+state countdown = 0
+state tick = 0
+state tip = 0
+state branched = false
+state assisted = false
+state guideEnd = 0
+state jumpQueued = false
+state canJump = true
+state subject = 0.0
+state elapsedPart = 0.0
+
+state x = 0.0
+state y = 0.0
+state z = 0.0
+state speed = 0.0
+state vertical = 0.0
+state height = 0.0
+state lean = 0.0
+state turn = 0.0
+state crouch = 0.0
+state spring = 0.0
+state glare = 0.0
+state shadow = 0.0
+state impact = 0
+state launch = 0
+state touchDown = 0
+state lastFall = -999
+state hits = 0
+state next = 0
+state captured = 0
+state design = 0
+state lastGate = -999
+state missed = false
+state rideHash = 0
+state previousKey = 0
+state boost = 0
+state bestSpeed = 0.0
+state longestJump = 0.0
+state sunMetres = 0.0
+
+buffer buttons: int[RECORD]
+
+field moment[RECORD + 1] {
+    x: real, y: real, z: real, speed: real, vertical: real, height: real,
+    lean: real, turn: real, crouch: real, spring: real, impact: int, boost: int,
+    launch: int, touchDown: int, lastFall: int, hits: int, next: int,
+    captured: int, design: int, lastGate: int, missed: bool, outcome: int,
+    bestSpeed: real, longestJump: real, sunMetres: real, receipt: int,
+}
+field other[RECORD + 1] {
+    x: real, y: real, z: real, turn: real, lean: real, crouch: real, height: real,
+    spring: real, impact: int,
+}
+
+buffer rivalAt: int[COURSE_LIMIT + 1]
+
+state otherLast = 0
+state otherPilot = false
+state otherVisible = true
+state forkTick = 0
+state difference = 0.0
+state aligned = false
+
+fn square(a: real) -> real = a * a
+
+// A continuous height field drives both the board and the visible piste.
+// The outer bank rises progressively instead of ending in a vertical wall.
+pub fn centre(d: real) -> real {
+    let a = real(course)
+    return (3.4 + a * 2.0) * sin(d * (0.023 + a * .004)) +
+        (1.3 + a) * sin(d * .055)
+}
+
+pub fn surface(px: real, d: real) -> real {
+    let side = abs(px - centre(d))
+    let hills = 1.24 * sin(d * .049) + .47 * sin(d * .082 + px * .15) +
+        .12 * sin(d * .168 + px * .22)
+    let bank = .0054 * side * side + .038 * square(max(0.0, side - 10.0))
+    return -d * pitch + hills + min(bank, 13.0)
+}
+
+// The same boundary is attached to each snow vertex. Sunlight retreats
+// from the left. The final sweep covers the entire width before dusk.
+pub fn ridge(d: real) -> real =
+    centre(d) + 6.5 * sin(.041 * d + real(course)) + 3.1 * cos(.019 * d)
+
+fn nightAt(t: int) -> real {
+    if mode == TRAIN {
+        return .13
+    }
+    return sat(real(t) / real(max(1, deadline)))
+}
+
+fn sweep(t: int) -> real {
+    let a = nightAt(t)
+    return -6.5 + 9.0 * a + 25.0 * sat((a - .88) / .12)
+}
+
+fn sunlight(px: real, d: real, offset: real) -> real =
+    sat((px - ridge(d) - offset) * .32 + .5)
+
+fn way(i: int, u: real, v: real) {
+    vertex[i].u = u
+    vertex[i].v = v
+}
+
+fn artwork() {
+    if course == 0 {
+        // A swift in a long glide.
+        way(0, 3.0, 14.0)
+        way(1, 29.0, 20.0)
+        way(2, 50.0, 36.0)
+        way(3, 70.0, 18.0)
+        way(4, 97.0, 8.0)
+        way(5, 65.0, 36.0)
+        way(6, 50.0, 55.0)
+        way(7, 37.0, 39.0)
+        way(8, 3.0, 14.0)
+    } else if course == 1 {
+        for i in 0..=10 {
+            let a = real(i) * .62831853
+            let r = i % 2 == 0 ? 29.0 : 13.0
+            way(i, 50.0 + 1.48 * r * sin(a), 32.0 - r * cos(a))
+        }
+    } else {
+        way(0, 3.0, 55.0)
+        way(1, 22.0, 21.0)
+        way(2, 33.0, 36.0)
+        way(3, 50.0, 5.0)
+        way(4, 62.0, 23.0)
+        way(5, 70.0, 13.0)
+        way(6, 97.0, 55.0)
+        way(7, 74.0, 47.0)
+        way(8, 62.0, 56.0)
+        way(9, 47.0, 44.0)
+        way(10, 36.0, 54.0)
+        way(11, 24.0, 48.0)
+        way(12, 3.0, 55.0)
+    }
+}
+
+fn layout() {
+    courseSeed.seed(11717 + 1049 * course)
+    arches = 8 + course * 2
+    length = match course { 0 => 520.0, 1 => 690.0, _ => 855.0 }
+    pitch = .285 + .019 * real(course)
+    deadline = HZ * match course { 0 => 38, 1 => 51, _ => 60 }
+    let spacing = (length - 81.0) / real(arches - 1)
+    var lastX = 0.0
+    var lastZ = 0.0
+    for i in 0..arches {
+        let d = 42.0 + real(i) * spacing
+        let flip = course == 1 ? i / 2 % 2 : (i + course) % 2
+        let sign = flip == 0 ? -1.0 : 1.0
+        let focus = 4.1 + 1.4 * real(course) + .75 * courseSeed.signed()
+        let px = centre(d) + sign * (i == 0 ? 3.9 : focus)
+        gate[i].x = px
+        gate[i].z = d
+        gate[i].span = 4.65 - .55 * real(course)
+        gate[i].entry = -1
+        // Every obstacle leaves a safe, visible corridor between arches.
+        let line = mix(lastX, px, .49)
+        let middle = mix(lastZ, d, .49)
+        let side = line < centre(middle) ? 1.0 : -1.0
+        let reach = course == 0 ? 7.65 : course == 1 ? 6.7 : 7.1
+        obstacle[i * 2].x = line + side * reach
+        obstacle[i * 2].z = middle
+        obstacle[i * 2].stone = (i + course) % 3 == 0
+        obstacle[i * 2 + 1].x = line - side * (reach + 1.7)
+        obstacle[i * 2 + 1].z = middle + 4.0
+        obstacle[i * 2 + 1].stone = course != 2 || i % 2 == 0
+        lastX = px
+        lastZ = d
+    }
+    if course == 0 {
+        obstacle[2].x = .0
+    }
+    if course == 1 {
+        obstacle[6].x = .0
+    }
+    artwork()
+}
+
+// A fragment of the rider's actual line, sampled from the preceding
+// arch to this one, bends each stroke of the finished drawing.
+pub fn drawLine() {
+    for k in 0..arches {
+        let finish = gate[k].entry
+        let start = k == 0 ? 0 : gate[k - 1].entry
+        let show = finish <= tick && start >= 0 &&
+            finish > start && (design & (1 << k)) != 0
+        let dx = vertex[k + 1].u - vertex[k].u
+        let dy = vertex[k + 1].v - vertex[k].v
+        let scale = 1.0 / max(1.0, sqrt(dx * dx + dy * dy))
+        for j in 0..=12 {
+            let t = real(j) / 12.0
+            var bend = 0.0
+            if show {
+                let frame = start + (finish - start) * j / 12
+                let direct = mix(moment[start].x, moment[finish].x, t)
+                bend = clamp(.46 * (moment[frame].x - direct), -3.2, 3.2)
+            }
+            let at = k * 13 + j
+            ink[at].u = vertex[k].u + dx * t - bend * dy * scale
+            ink[at].v = vertex[k].v + dy * t + bend * dx * scale
+        }
+    }
+}
+
+fn keepFrame() {
+    let i = tick
+    moment[i].x = x
+    moment[i].y = y
+    moment[i].z = z
+    moment[i].speed = speed
+    moment[i].vertical = vertical
+    moment[i].height = height
+    moment[i].lean = lean
+    moment[i].turn = turn
+    moment[i].crouch = crouch
+    moment[i].spring = spring
+    moment[i].impact = impact
+    moment[i].boost = boost
+    moment[i].launch = launch
+    moment[i].touchDown = touchDown
+    moment[i].lastFall = lastFall
+    moment[i].hits = hits
+    moment[i].next = next
+    moment[i].captured = captured
+    moment[i].design = design
+    moment[i].lastGate = lastGate
+    moment[i].missed = missed
+    moment[i].outcome = outcome
+    moment[i].bestSpeed = bestSpeed
+    moment[i].longestJump = longestJump
+    moment[i].sunMetres = sunMetres
+    moment[i].receipt = rideHash
+}
+
+fn lightAndPace() {
+    shadow = sweep(tick)
+    glare = sunlight(x, z, shadow)
+    let d = clamp(int(z), 0, COURSE_LIMIT - 1)
+    aligned = otherLast > 0 && z <= other[otherLast].z && tick > 0
+    difference = 0.0
+    if aligned {
+        var j = rivalAt[d]
+        while j + 1 < otherLast && other[j + 1].z < z {
+            j += 1
+        }
+        let t = sat((z - other[j].z) / max(.001, other[j + 1].z - other[j].z))
+        difference = (real(tick - j) - t) * DT
+    }
+}
+
+fn readFrame(i: int) {
+    tick = i
+    x = moment[i].x
+    y = moment[i].y
+    z = moment[i].z
+    speed = moment[i].speed
+    vertical = moment[i].vertical
+    height = moment[i].height
+    lean = moment[i].lean
+    turn = moment[i].turn
+    crouch = moment[i].crouch
+    spring = moment[i].spring
+    impact = moment[i].impact
+    boost = moment[i].boost
+    launch = moment[i].launch
+    touchDown = moment[i].touchDown
+    lastFall = moment[i].lastFall
+    hits = moment[i].hits
+    next = moment[i].next
+    captured = moment[i].captured
+    design = moment[i].design
+    lastGate = moment[i].lastGate
+    missed = moment[i].missed
+    outcome = moment[i].outcome
+    bestSpeed = moment[i].bestSpeed
+    longestJump = moment[i].longestJump
+    sunMetres = moment[i].sunMetres
+    rideHash = moment[i].receipt
+    jumpQueued = false
+    previousKey = i > 0 ? buttons[i - 1] : 0
+    canJump = (previousKey & JUMP) == 0
+    elapsedPart = 0.0
+    lightAndPace()
+}
+
+fn preserveLine() {
+    otherLast = tip
+    otherPilot = assisted
+    for i in 0..=otherLast {
+        other[i].x = moment[i].x
+        other[i].y = moment[i].y
+        other[i].z = moment[i].z
+        other[i].turn = moment[i].turn
+        other[i].lean = moment[i].lean
+        other[i].height = moment[i].height
+        other[i].crouch = moment[i].crouch
+        other[i].spring = moment[i].spring
+        other[i].impact = moment[i].impact
+    }
+    var j = 0
+    for d in 0..=COURSE_LIMIT {
+        while j + 1 < otherLast && other[j + 1].z < real(d) {
+            j += 1
+        }
+        rivalAt[d] = j
+    }
+    otherVisible = true
+}
+
+fn resetRide(kind: int) {
+    mode = kind
+    phase = RIDING
+    tick = 0
+    tip = 0
+    outcome = 0
+    hits = 0
+    captured = 0
+    design = 0
+    next = 0
+    boost = 0
+    lastGate = -999
+    lastFall = -999
+    missed = false
+    impact = 0
+    launch = 0
+    touchDown = 0
+    countdown = 0
+    assisted = mode == GUIDE
+    guideEnd = 0
+    jumpQueued = false
+    branched = false
+    canJump = true
+    previousKey = 0
+    rideHash = 15803 + course
+    forkTick = 0
+    x = 0.0
+    z = 0.0
+    y = surface(x, z)
+    speed = 3.6
+    bestSpeed = speed
+    height = 0.0
+    vertical = 0.0
+    lean = 0.0
+    turn = 0.0
+    crouch = 0.0
+    spring = 0.0
+    longestJump = 0.0
+    sunMetres = 0.0
+    elapsedPart = 0.0
+    subject = 0.0
+    for i in 0..arches {
+        gate[i].entry = -1
+    }
+    lightAndPace()
+    keepFrame()
+}
+
+pub fn prepare(index: int, kind: int) -> bool {
+    guard index >= 0 && index < 3 && kind >= RACE && kind <= TRAIN else {
+        return false
+    }
+    course = index
+    otherLast = 0
+    otherPilot = false
+    otherVisible = true
+    layout()
+    resetRide(kind)
+    return true
+}
+
+pub fn explore(index: int) -> bool {
+    if !prepare(index, RACE) {
+        return false
+    }
+    phase = LOOK
+    return true
+}
+
+pub fn inspectHill(progress: real) {
+    if phase == LOOK {
+        subject = sat(progress) * length
+    }
+}
+
+pub fn depart(kind: int, compare: bool) -> bool {
+    guard kind >= RACE && kind <= TRAIN else {
+        return false
+    }
+    if compare && tip > 0 {
+        preserveLine()
+    }
+    else {
+        otherLast = 0
+    }
+    resetRide(kind)
+    if kind == RACE {
+        phase = COUNTDOWN
+        countdown = 90
+    }
+    return true
+}
+
+// A five-bit keyboard command, optionally followed by a four-bit
+// steering pressure. No pressure bits means a full digital edge.
+pub fn keys(axis: real, tuck: bool, slow: bool, jump: bool) -> int {
+    let magnitude = int(round(16.0 * sat(abs(axis))))
+    let edge = magnitude == 0 ? 0 : (axis < .0 ? 1 : 2) | ((magnitude & 15) << 5)
+    return edge | (slow ? BRAKE : tuck ? TUCK : 0) | (jump ? JUMP : 0)
+}
+
+pub fn valid(word: int) -> bool =
+    word >= 0 && word < 512 && (word & 3) != 3 && (word & 12) != 12 &&
+    ((word & 3) != 0 || (word >> 5) == 0)
+
+fn steering(word: int) -> real {
+    let pressure = (word >> 5) == 0 ? 1.0 : real(word >> 5) / 16.0
+    return ((word & 1) != 0 ? -1.0 : (word & 2) != 0 ? 1.0 : 0.0) * pressure
+}
+
+fn deflect(side: real) {
+    speed = max(3.0, speed * .32)
+    turn = side * .45
+    lean = side * .5
+    spring = 1.0
+    impact = 44
+    boost = 0
+    hits += 1
+    lastFall = tick
+}
+
+fn obstacles() {
+    let lateral = x - centre(z)
+    if abs(lateral) > EDGE {
+        let side = lateral > 0.0 ? -1.0 : 1.0
+        x = centre(z) - side * (EDGE - .03)
+        if impact == 0 {
+            deflect(side)
+        }
+    }
+    if impact > 0 {
+        return
+    }
+    // Broad phase. All objects in slot k lie halfway to arch k.
+    if next < arches {
+        for j in 0..2 {
+            let i = next * 2 + j
+            let dz = z - obstacle[i].z
+            if abs(dz) > 1.7 {
+                continue
+            }
+            let dx = x - obstacle[i].x
+            let boulder = obstacle[i].stone
+            let radius = boulder ? 1.25 : .69
+            if (height < .58 || !boulder) && dx * dx + dz * dz < radius * radius {
+                let side = dx >= .0 ? 1.0 : -1.0
+                x = obstacle[i].x + side * (radius + .04)
+                deflect(side)
+                return
+            }
+        }
+    }
+}
+
+fn crossGate(x0: real, z0: real) {
+    if next >= arches || z < gate[next].z {
+        return
+    }
+    let fraction = sat((gate[next].z - z0) / max(.001, z - z0))
+    let pass = mix(x0, x, fraction)
+    gate[next].entry = tick
+    missed = abs(pass - gate[next].x) > gate[next].span
+    if !missed {
+        captured += 1
+        design |= 1 << next
+        speed = min(27.5, speed + 2.6)
+        boost = 55
+    } else {
+        // Missing the groomed notch pushes the board into deep snow.
+        speed = max(3.0, speed * .5)
+        boost = 0
+        spring = .55
+    }
+    lastGate = tick
+    next += 1
+}
+
+// Explicit semi-implicit steps on the snow. The slope component of gravity
+// comes from the same surface the mesh samples. Lift at takeoff includes
+// the current downhill velocity. Once in flight gravity acts vertically.
+fn moveBoard(word: int) {
+    let onSnow = height <= 0.0
+    let aiming = steering(word)
+    let low = (word & TUCK) != 0
+    let slow = (word & BRAKE) != 0
+    let pop = (word & JUMP) != 0
+    let wanted = impact > 23 ? lean : aiming
+    crouch += (real(int(low)) - crouch) * .14
+    lean += (wanted - lean) * (onSnow ? .165 : .035)
+    let direction = lean * (.90 - crouch * .18)
+    turn += (direction - turn) * (onSnow ? .145 : .012)
+    spring = max(0.0, spring - .051)
+    impact = max(0, impact - 1)
+    boost = max(0, boost - 1)
+    let sx = sin(turn)
+    let sz = cos(turn)
+    let h = surface(x, z)
+    let grade = (h - surface(x + sx * .5, z + sz * .5)) * 2.0
+    if onSnow {
+        let gravity = 9.81 * grade / sqrt(1.0 + grade * grade)
+        let resistance = .0115 * (1.0 - crouch * .29) * speed * speed
+        let carve = abs(lean) * (.42 + .022 * speed)
+        let cold = 1.01 - 1.56 * glare
+        let brake = slow ? 8.0 : .0
+        let gain = boost > 0 ? .7 : .0
+        speed = clamp(speed + (gravity - resistance - carve - cold - brake + gain) * DT,
+            2.4, 27.5)
+        if pop && canJump && tick - touchDown > 12 && impact == 0 {
+            vertical = -grade * speed + 4.65
+            launch = tick
+            height = .001
+        }
+    }
+    canJump = !pop
+    let beforeX = x
+    let beforeZ = z
+    x += speed * sx * DT
+    z += speed * sz * DT
+    if height > .0 {
+        vertical -= 9.81 * DT
+        y += vertical * DT
+        height = y - surface(x, z)
+        if height <= .0 {
+            height = .0
+            vertical = .0
+            touchDown = tick
+            spring = .92
+            longestJump = max(longestJump, real(tick - launch) * DT)
+        }
+    }
+    obstacles()
+    y = surface(x, z) + height
+    crossGate(beforeX, beforeZ)
+    sunMetres += (z - beforeZ) * glare
+    bestSpeed = max(bestSpeed, speed)
+}
+
+// A controller, not a stored winning tape. It sees the same next arch as
+// the rider and submits the same finite set of commands.
+pub fn pilot() -> int {
+    let aim = next < arches ? gate[next].x : centre(length)
+    let ahead = next < arches ? gate[next].z - z : length - z
+    let reach = max(5.0, .56 * ahead)
+    let drift = sin(turn) * speed * .16
+    let line = (aim - x - drift) / reach
+    let choice = clamp(line * 1.24, -1.0, 1.0)
+    return keys(choice, true, false, false)
+}
+
+pub fn step(word: int) -> bool {
+    guard phase == RIDING && tick == tip && tick < RECORD && outcome == 0 &&
+        valid(word) else {
+        return false
+    }
+    buttons[tick] = word
+    previousKey = word
+    tick += 1
+    if mode == GUIDE {
+        guideEnd = tick
+    }
+    tip = tick
+    moveBoard(word)
+    lightAndPace()
+    if z >= length {
+        outcome = mode == TRAIN ? PRACTISED : CLEARED
+    }
+    else if mode != TRAIN && tick >= deadline {
+        outcome = DARK
+    }
+    else if tick >= RECORD {
+        outcome = EXHAUSTED
+    }
+    if outcome != 0 {
+        phase = FINISHED
+    }
+    rideHash = (rideHash * 65599) ^ word ^ (int(round(x * 64.0)) << 5) ^
+    int(round(z * 64.0)) ^ (design << 12) ^ outcome
+    keepFrame()
+    return true
+}
+
+pub fn pause() {
+    if phase == RIDING || phase == WATCH || phase == COUNTDOWN {
+        jumpQueued = false
+        phase = PAUSED
+        elapsedPart = .0
+    }
+}
+
+pub fn seek(frame: int) -> bool {
+    if phase == LOOK || frame < 0 || frame > tip {
+        return false
+    }
+    phase = PAUSED
+    readFrame(frame)
+    return true
+}
+
+pub fn resume() -> bool {
+    if phase != PAUSED {
+        return false
+    }
+    if tick < tip {
+        phase = WATCH
+    } else if outcome != 0 {
+        phase = FINISHED
+    } else {
+        phase = countdown > 0 ? COUNTDOWN : RIDING
+    }
+    return true
+}
+
+pub fn watchFrom(frame: int) -> bool {
+    if tip == 0 || frame < 0 || frame >= tip {
+        return false
+    }
+    if !seek(frame) {
+        return false
+    }
+    phase = WATCH
+    return true
+}
+
+pub fn rewindPoint() -> int {
+    if outcome == DARK {
+        return max(0, lastFall > 0 ? lastFall - 170 : tip - 600)
+    }
+    if missed && lastGate > lastFall {
+        return max(0, lastGate - 170)
+    }
+    if lastFall > 0 {
+        return max(0, lastFall - 170)
+    }
+    return max(0, tick - 180)
+}
+
+// Branch only after an explicit takeover. Seeking and watching by
+// themselves cannot destroy a later command or a failed attempt.
+pub fn takeOver() -> bool {
+    if phase == LOOK || outcome != 0 || tick > tip {
+        return false
+    }
+    if tick < tip {
+        preserveLine()
+        tip = tick
+        branched = true
+        forkTick = tick
+        for i in next..arches {
+            gate[i].entry = -1
+        }
+    }
+    if mode == GUIDE {
+        mode = RACE
+    }
+    guideEnd = min(guideEnd, tick)
+    assisted = guideEnd > 0
+    phase = RIDING
+    countdown = 0
+    elapsedPart = .0
+    lightAndPace()
+    return true
+}
+
+pub fn showRival(visible: bool) {
+    otherVisible = visible
+}
+
+// The host supplies elapsed seconds and physical controls. The clock stops
+// when paused, and an inactive tab never accumulates a backlog of turns.
+pub fn advance(seconds: real, axis: real, tuck: bool, slow: bool, jump: bool) {
+    if phase == LOOK || phase == PAUSED || phase == FINISHED {
+        return
+    }
+    let word = keys(axis, tuck, slow, jump)
+    elapsedPart += clamp(seconds, .0, .10)
+    while elapsedPart >= DT {
+        elapsedPart -= DT
+        if phase == COUNTDOWN {
+            countdown -= 1
+            if countdown <= 0 {
+                phase = RIDING
+            }
+        } else if phase == WATCH {
+            let carry = elapsedPart
+            readFrame(min(tip, tick + 1))
+            elapsedPart = carry
+            if tick == tip {
+                phase = outcome == 0 ? PAUSED : FINISHED
+                break
+            }
+        } else if phase == RIDING {
+            let control = mode == GUIDE ? pilot() : word | (jumpQueued ? JUMP : 0)
+            jumpQueued = false
+            if !step(control) || outcome != 0 {
+                break
+            }
+        } else {
+            break
+        }
+    }
+}
+
+pub fn main(route: int = 0) -> int {
+    if !prepare(route, GUIDE) {
+        return -1
+    }
+    while phase == RIDING {
+        if !step(pilot()) {
+            return -2
+        }
+    }
+    return outcome == CLEARED ? captured : -captured - 10
+}
+
+// For an input file only. The caller must validate structure and size,
+// run these operations on a fresh instance, and compare the final receipt.
+pub fn recorded(word: int, guide: bool) -> bool {
+    if guide && (mode == TRAIN || guideEnd != tick || pilot() != word) {
+        return false
+    }
+    if !step(word) {
+        return false
+    }
+    if guide {
+        guideEnd = tick
+    }
+    return true
+}
+
+pub fn seal(expected: int, fork: int, guide: bool) -> bool {
+    guard expected == rideHash && tip > 0 && fork >= -1 && fork <= tip &&
+        (!guide || guideEnd == tip && mode != TRAIN) else {
+        return false
+    }
+    branched = fork >= 0
+    forkTick = max(0, fork)
+    if guide {
+        mode = GUIDE
+    }
+    assisted = guideEnd > 0
+    phase = PAUSED
+    return true
+}
+
+pub fn hop() {
+    if phase == RIDING && mode != GUIDE && height <= 0.0 {
+        jumpQueued = true
+    }
+}
+
+state aimMetres = 0.0
+state aimSide = 0.0
+state advice = 0
+state danger = 0
+state lightRemaining = 1.0
+state paceDelta = 0.0
+
+pub fn guidance() {
+    let looking = phase == LOOK
+    let d = looking ? subject : z
+    var i = next
+    if looking {
+        i = 0
+        while i < arches && gate[i].z < d {
+            i += 1
+        }
+    }
+    let distance = i < arches ? gate[i].z : length
+    let goal = i < arches ? gate[i].x : centre(length)
+    let rider = looking ? centre(d) : x
+    aimMetres = max(0.0, distance - d)
+    aimSide = goal - rider
+    // On the last route, long S-turns take a little more time to exit.
+    let response = course == 2 ? .34 : .25
+    let drift = aimSide - (looking ? .0 : sin(turn) * speed * response)
+    let wide = max(1.0, (course == 2 ? .23 : .18) * aimMetres)
+    advice = abs(drift) <= wide ? 0 : drift < .0 ? -1 : 1
+    lightRemaining = 1.0 - nightAt(tick)
+    danger = 0
+    if i < arches {
+        for k in 0..2 {
+            let item = i * 2 + k
+            let dz = obstacle[item].z - d
+            let dx = obstacle[item].x - rider - sin(turn) * dz * .60
+            if dz > .0 && dz < max(11.0, speed * 1.16) && abs(dx) < 1.8 {
+                danger = obstacle[item].stone ? 1 : 2
+                // Give the rider time to clear a trunk before centring on
+                // the next arch. Only the displayed cue changes here.
+                let side = goal >= obstacle[item].x ? 1.0 : -1.0
+                let bypass = obstacle[item].x + side * 2.45
+                let shortAim = bypass - rider - sin(turn) * speed * .30
+                if shortAim * side > .48 {
+                    advice = int(side)
+                }
+            }
+        }
+    }
+    paceDelta = speed * 3.6
+}
+
+pub fn backThree() -> bool {
+    if tip < 1 {
+        return false
+    }
+    return seek(max(0, tick - 3 * HZ))
+}
+
+// Geometry. The page uploads this interleaved triangle list unchanged.
+// The first pass is retained as static scenery by the GPU. Later passes
+// reuse the same storage for the moving board, particles and footprints.
+const MAX_VERTICES = 278000
+const CHUNK = 24
+const SOLID = 0
+const WHITE = 1
+const SPRUCE = 2
+const POWDER = 3
+const CAST = 4
+const SUN = 5
+const PEAK = 6
+const CUT = 7
+const OLD = 8
+const RIVAL = 9
+const COAT = 10
+const CLOUD = 11
+const BEACON = 12
+const SPRAY = 13
+const SKI = 14
+
+buffer mesh: real[MAX_VERTICES * 6]
+buffer offsets: int[65]
+
+state points = 0
+state distant = 0
+state sections = 0
+state exhausted = false
+state firstPoint = 0
+state stopPoint = 0
+state geometryTop = 0
+
+rng forest = 142
+rng skyline = 328
+
+state paint = 0
+state fabric = 0
+
+fn color(rgb: int, kind: int) {
+    paint = rgb
+    fabric = kind
+}
+
+fn point(px: real, py: real, pz: real) {
+    if points >= MAX_VERTICES {
+        exhausted = true
+        return
+    }
+    let i = points * 6
+    mesh[i] = px
+    mesh[i + 1] = py
+    mesh[i + 2] = pz
+    mesh[i + 3] = real(paint)
+    mesh[i + 4] = real(fabric)
+    mesh[i + 5] = ridge(pz)
+    points += 1
+}
+
+fn tri(x0: real, y0: real, z0: real, x1: real, y1: real, z1: real,
+    x2: real, y2: real, z2: real) {
+    point(x0, y0, z0)
+    point(x1, y1, z1)
+    point(x2, y2, z2)
+}
+
+fn quad(x0: real, y0: real, z0: real, x1: real, y1: real, z1: real,
+    x2: real, y2: real, z2: real, x3: real, y3: real, z3: real) {
+    tri(x0, y0, z0, x1, y1, z1, x2, y2, z2)
+    tri(x0, y0, z0, x2, y2, z2, x3, y3, z3)
+}
+
+fn cuboid(cx: real, cy: real, cz: real, wide: real, high: real, deep: real) {
+    let a = cx - wide * .5
+    let b = cx + wide * .5
+    let c = cy - high * .5
+    let d = cy + high * .5
+    let g = cz - deep * .5
+    let h = cz + deep * .5
+    quad(a, c, g, b, c, g, b, d, g, a, d, g)
+    quad(a, c, h, b, c, h, b, d, h, a, d, h)
+    quad(a, d, g, b, d, g, b, d, h, a, d, h)
+    quad(a, c, g, b, c, g, b, c, h, a, c, h)
+    quad(a, c, g, a, d, g, a, d, h, a, c, h)
+    quad(b, c, g, b, d, g, b, d, h, b, c, h)
+}
+
+fn cone(cx: real, cy: real, cz: real, radius: real, high: real, count: int, angle: real,
+    broken: real, topShift: real) {
+    var px = cx + cos(angle) * radius
+    var pz = cz + sin(angle) * radius
+    var py = cy
+    for i in 1..=count {
+        let a = angle + 6.2831853 * real(i) / real(count)
+        let r = radius * (1.0 - broken * real(i % 2))
+        let bx = cx + cos(a) * r
+        let bz = cz + sin(a) * r
+        let by = i == count ? cy : cy - radius * broken * real((i * 3) % 4) * .64
+        tri(px, py, pz, bx, by, bz, cx + topShift, cy + high, cz)
+        px = bx
+        py = by
+        pz = bz
+    }
+}
+
+fn tinted(value: int, rate: real) -> int {
+    let r = clamp(int(real(value >> 16) * rate), 0, 255)
+    let g = clamp(int(real((value >> 8) & 255) * rate), 0, 255)
+    let b = clamp(int(real(value & 255) * rate), 0, 255)
+    return (r << 16) | (g << 8) | b
+}
+
+// Directional, slope-conforming silhouettes. All coordinates sampled on
+// the same bank as the base of each object. Y bias only separates surfaces.
+fn silhouette(cx: real, d: real, high: real, width: real) {
+    let ox = -.71 * high
+    let oz = -1.65 * high
+    color(0x9daac9, CAST)
+    for i in 0..4 {
+        let u = real(i) * .25
+        let v = u + .25
+        let x0 = cx + u * ox
+        let x1 = cx + v * ox
+        let z0 = d + u * oz
+        let z1 = d + v * oz
+        let w0 = width * (1.0 - u)
+        let w1 = width * (1.0 - v)
+        quad(x0 - w0, surface(x0 - w0, z0) + .105, z0,
+            x0 + w0, surface(x0 + w0, z0) + .105, z0,
+            x1 + w1, surface(x1 + w1, z1) + .105, z1,
+            x1 - w1, surface(x1 - w1, z1) + .105, z1)
+    }
+}
+
+fn pine(cx: real, d: real, high: real, close: bool) {
+    let h = surface(cx, d)
+    let r = high * (.204 + .047 * forest.real())
+    let a = forest.real() * 6.2831853
+    let hue = forest.real()
+    let wood = hue < .32 ? 0x1b344c : hue < .68 ? 0x195060 : 0x27445f
+    let frost = hue < .29 ? 0xafcce5 : hue < .72 ? 0xd5e0ef : 0xf6f1ed
+    let off = .13 * forest.signed()
+    if close {
+        silhouette(cx, d, high, r * .81)
+        color(0x593743, SPRUCE)
+        cone(cx, h - .24, d, r * .21, high * .92, 5, a, .0, .0)
+    }
+    let tiers = close ? hue < .26 ? 4 : 3 : 2
+    for i in 0..tiers {
+        let j = real(i) / real(tiers)
+        let base = h + high * (.15 + j * .71)
+        let b = r * (1.0 - .65 * j)
+        let canopy = high * (close ? .39 : .495)
+        let shift = off * real(i + 1)
+        color(tinted(wood, .79 + j * .32), SPRUCE)
+        cone(cx + off * real(i), base, d, b, canopy, close ? 8 : 6, a + j, .18, shift)
+        color(frost, POWDER)
+        cone(cx + off * real(i), base + .091 * high, d,
+            b * (.885 + .065 * hue), canopy - .05 * high,
+            close ? 8 : 6, a + j, .16, shift)
+    }
+}
+
+fn boulder(cx: real, d: real, r: real) {
+    let h = surface(cx, d)
+    silhouette(cx, d, r * .75, r * .90)
+    var px = cx + r
+    var pz = d
+    for k in 1..=7 {
+        let a = 6.2831853 * real(k) / 7.0
+        let bx = cx + r * cos(a)
+        let bz = d + r * sin(a)
+        let front = h + r * (.41 - .15 * sin(a))
+        let back = h + r * (.41 - .15 * sin(a - .8976))
+        let p = px * .70 + cx * .30
+        let u = pz * .70 + d * .30
+        let q = bx * .70 + cx * .30
+        let v = bz * .70 + d * .30
+        color(k % 2 == 0 ? 0x716474 : 0x604e61, SOLID)
+        quad(px, h - .48 * r, pz, bx, h - .48 * r, bz, q, front, v, p, back, u)
+        color(0xfaf2ec, POWDER)
+        tri(p, back, u, q, front, v, cx - r * .15, h + .58 * r, d)
+        px = bx
+        pz = bz
+    }
+}
+
+// Snow faces down the valley. The wide outside strips meet the low-angle
+// mountain silhouettes beyond the last point of the playable course.
+fn distantPoint(a: real, h: real, r: real) {
+    point(sin(a) * r, h * r, cos(a) * r)
+}
+
+fn mountains() {
+    skyline.seed(1669 + course * 3989)
+    for layer in 0..3 {
+        let scale = 2000.0 - 480.0 * real(layer)
+        let total = 13 + 3 * layer
+        let span = 3.70 / real(total)
+        let shade = match layer { 0 => 0xda9090, 1 => 0x997799, _ => 0x54618a }
+        let lit = match layer { 0 => 0xffc19b, 1 => 0xeb9d89, _ => 0x9d8095 }
+        let snow = match layer { 0 => 0xffebce, 1 => 0xffd5b8, _ => 0xf2bcaf }
+        let ice = match layer { 0 => 0xefbdc0, 1 => 0xd5a3b6, _ => 0x9a8da9 }
+        var previous = .02
+        for i in 0..total {
+            let a = -1.85 + real(i) * span
+            let b = a + span
+            let mid = a + span * (.23 + .53 * skyline.real())
+            let valley = sat(abs(.15 - mid) * 1.95)
+            let base = -.063 * real(layer) - .015 + valley * .127
+            let tipY = base + .018 +
+                (.147 - .018 * real(layer)) * skyline.real() * (.56 + .44 * valley)
+            let stepY = min(tipY - .032, base - .03 + .041 * skyline.signed())
+            let crease = mix(a, b, .36 + .42 * skyline.real())
+            let tucked = min(previous, stepY) - .113
+            let al = mix(a, mid, .47 + .20 * skyline.real())
+            let bl = mix(b, mid, .42 + .14 * skyline.real())
+            let lowA = mix(previous, tipY, .57)
+            let lowB = mix(stepY, tipY, .53)
+            let centreSnow = mix(tucked, tipY, .55 + .20 * skyline.real())
+            let ridgeX = mix(crease, mid, .56)
+            color(tinted(ice, .93 + .12 * skyline.real()), PEAK)
+            distantPoint(mid, tipY, scale)
+            distantPoint(al, lowA, scale)
+            distantPoint(ridgeX, centreSnow, scale)
+            color(snow, PEAK)
+            distantPoint(mid, tipY, scale)
+            distantPoint(bl, lowB, scale)
+            distantPoint(ridgeX, centreSnow, scale)
+            color(tinted(shade, .87 + .19 * skyline.real()), PEAK)
+            distantPoint(a, previous, scale)
+            distantPoint(al, lowA, scale)
+            distantPoint(ridgeX, centreSnow, scale)
+            distantPoint(a, previous, scale)
+            distantPoint(crease, tucked, scale)
+            distantPoint(ridgeX, centreSnow, scale)
+            color(tinted(lit, .91 + .11 * skyline.real()), PEAK)
+            distantPoint(b, stepY, scale)
+            distantPoint(bl, lowB, scale)
+            distantPoint(ridgeX, centreSnow, scale)
+            distantPoint(b, stepY, scale)
+            distantPoint(crease, tucked, scale)
+            distantPoint(ridgeX, centreSnow, scale)
+            color(shade, PEAK)
+            distantPoint(a, previous, scale)
+            distantPoint(crease, tucked, scale)
+            distantPoint(a, -1.8, scale)
+            distantPoint(crease, tucked, scale)
+            distantPoint(b, stepY, scale)
+            distantPoint(b, -1.8, scale)
+            distantPoint(a, -1.8, scale)
+            distantPoint(crease, tucked, scale)
+            distantPoint(b, -1.8, scale)
+            if layer < 1 {
+                let s = scale * .915
+                let notch = mix(al, ridgeX, .43)
+                let gash = mix(centreSnow, lowA, .54)
+                color(tinted(shade, .88), PEAK)
+                distantPoint(al, lowA - .009, s)
+                distantPoint(notch, gash + .016, s)
+                distantPoint(mix(a, crease, .61), tucked - .05, s)
+                color(tinted(lit, .91), PEAK)
+                distantPoint(mix(ridgeX, bl, .28), mix(centreSnow, lowB, .28) + .025, s)
+                distantPoint(crease, tucked, s)
+                distantPoint(mix(crease, b, .42), mix(tucked, stepY, .54), s)
+            }
+            previous = stepY
+        }
+    }
+}
+
+fn sectionX(i: int, d: real) -> real {
+    let sign = i > 0 ? 1.0 : -1.0
+    let amount = abs(i)
+    let w = amount <= 9 ? real(amount) * 1.65 :
+    amount == 10 ? 18.0 : amount == 11 ? 24.0 : amount == 12 ? 41.0 : 135.0
+    return centre(d) + sign * w
+}
+
+fn segment(start: real) {
+    color(0xfffcf4, WHITE)
+    for k in 0..12 {
+        let a = start + real(k) * 2.0
+        let b = a + 2.0
+        var px = sectionX(-13, a)
+        var bx = sectionX(-13, b)
+        var h0 = surface(px, a)
+        var h1 = surface(bx, b)
+        for i in -12..=13 {
+            let qx = sectionX(i, a)
+            let qz = sectionX(i, b)
+            let h2 = surface(qx, a)
+            let h3 = surface(qz, b)
+            quad(px, h0, a, bx, h1, b, qz, h3, b, qx, h2, a)
+            px = qx
+            bx = qz
+            h0 = h2
+            h1 = h3
+        }
+    }
+}
+
+// A long ribbon defines the safe edge. These poles sit just outside
+// the bank, so turning a fraction too far cannot tunnel through a pine.
+fn marker(px: real, d: real) {
+    let h = surface(px, d)
+    color(0x9e2440, SOLID)
+    cuboid(px, h + .58, d, .075, 1.43, .075)
+    color(0xff6031, SUN)
+    cuboid(px, h + 1.24, d, .22, .33, .13)
+    color(0xfff2d5, SUN)
+    cuboid(px, h + 1.31, d - .01, .23, .09, .16)
+}
+
+fn forestStrip(from: real) {
+    for s in 0..2 {
+        let side = s == 0 ? -1.0 : 1.0
+        for j in 0..11 {
+            let close = j < 5
+            let d = from + forest.real() * 24.0
+            let px = centre(d) + side * (close ? 14.8 + forest.real() * 5.4 :
+                22.0 + forest.real() * 16.0)
+            let high = 3.3 + forest.real() * 7.8
+            if (course == 2 && j % 3 == 2 || j == 4) {
+                boulder(px, d, max(1.0, high * .38))
+            } else {
+                pine(px, d, high, close)
+            }
+        }
+        let post = from + 10.0
+        marker(centre(post) + side * EDGE, post)
+    }
+}
+
+// A timber shelter and its snow-covered gable. The warm squares can be
+// seen before the bend opens up, especially on the second descent.
+fn shelter(px: real, d: real) {
+    let h = surface(px, d)
+    color(0x653a38, SOLID)
+    cuboid(px, h + .81, d, 6.6, 4.0, 5.2)
+    color(0x3e3341, SOLID)
+    cuboid(px, h + .2, d, 6.76, .46, 5.38)
+    cuboid(px, h + 1.24, d - 2.67, 1.3, 2.4, .15)
+    for i in 0..2 {
+        let side = i == 0 ? -1.0 : 1.0
+        let outer = px + side * 3.97
+        let mid = px + side * 2.00
+        color(0x84454b, SOLID)
+        tri(px, h + 4.8, d - 2.6, px, h + 2.7, d -
+                2.6, px + side * 3.3, h + 2.7, d - 2.6)
+        color(0xa84643, SOLID)
+        quad(px, h + 4.91, d - 3.1, outer, h + 2.53, d - 3.1,
+            outer, h + 2.53, d + 3.1, px, h + 4.91, d + 3.1)
+        quad(px, h + 4.91, d - 3.1, outer, h + 2.53, d - 3.1,
+            outer, h + 2.87, d - 3.1, px, h + 5.25, d - 3.1)
+        color(0xfff4ea, POWDER)
+        quad(px, h + 5.25, d - 3.1, outer, h + 2.87, d - 3.1,
+            outer, h + 2.87, d + 3.1, px, h + 5.25, d + 3.1)
+        color(0xffbe55, SUN)
+        cuboid(mid, h + 1.57, d - 2.65, 1.05, 1.0, .07)
+        cuboid(px + side * 3.32, h + 1.75, d, .08, 1.1, 2.1)
+        color(0x4b3340, SOLID)
+        cuboid(mid, h + 1.57, d - 2.72, .08, 1.04, .04)
+        cuboid(px + side * 3.40, h + 1.75, d, .08, 1.19, .10)
+    }
+    color(0x703e3b, SOLID)
+    cuboid(px + 1.9, h + 4.4, d + 1.4, .83, 2.0, .85)
+    color(0xfaf1d9, POWDER)
+    cuboid(px + 1.9, h + 5.43, d + 1.4, .95, .20, 1.01)
+}
+
+fn decal(ax: real, az: real, bx: real, bz: real, cx: real,
+    cz: real, dx: real, dz: real, offset: real) {
+    quad(ax, surface(ax, az) + offset, az, bx, surface(bx, bz) + offset, bz,
+        cx, surface(cx, cz) + offset, cz, dx, surface(dx, dz) + offset, dz)
+}
+
+fn arch(mid: real, d: real, span: real, finish: bool) {
+    let left = mid - span
+    let right = mid + span
+    let h = max(surface(left, d), surface(right, d)) + (finish ? 4.65 : 3.8)
+    for i in 0..2 {
+        let px = i == 0 ? left : right
+        let side = i == 0 ? -1.0 : 1.0
+        let floor = surface(px, d)
+        let high = h + .85 - floor
+        silhouette(px, d, high, .19)
+        color(0x833226, SOLID)
+        cuboid(px, floor + high * .5, d, .13, high, .13)
+        color(0xff8a15, BEACON)
+        cuboid(px, floor + .77, d, .31, 1.67, .31)
+        color(0xfaf3cf, SUN)
+        cuboid(px, floor + 1.32, d, .34, .18, .34)
+        color(0xff6330, BEACON)
+        tri(px, h + .44, d, px + side * .78, h + .09, d - .16, px, h - .11, d)
+        color(0x6d3e51, SOLID)
+        cuboid(px, h + .84, d, .17, .22, .17)
+        // These soft snow ridges mark the slower snow outside each notch.
+        for j in 0..6 {
+            let tx = px + side * (real(j) * 1.62 + .54)
+            color(0xe5e2ef, POWDER)
+            cone(tx, surface(tx, d), d, 1.15, .42, 6, .22, .07, .32)
+        }
+    }
+    if finish {
+        for j in 0..20 {
+            let a = mix(left, right, real(j) / 20.0)
+            let b = mix(left, right, real(j + 1) / 20.0)
+            for k in 0..2 {
+                let bottom = h - .49 + real(k) * .49
+                color((j + k) % 2 == 0 ? 0xfff6e1 : 0x293848, SUN)
+                quad(a, bottom, d, b, bottom, d, b, bottom + .49, d, a, bottom + .49, d)
+            }
+        }
+    } else {
+        for j in 0..8 {
+            let a = mix(left, right, real(j) / 8.0)
+            let b = mix(left, right, real(j + 1) / 8.0)
+            let y0 = h + .245 * square((a - mid) / span)
+            let y1 = h + .245 * square((b - mid) / span)
+            color(j == 0 || j == 7 ? 0xf45c23 : 0xffaa23, BEACON)
+            quad(a, y0, d, b, y1, d, b, y1 + .32, d, a, y0 + .32, d)
+            if j % 2 == 0 {
+                color(0xffebad, SUN)
+                tri(a, y0 + .01, d, b, y1 + .01, d, (a + b) * .5, y0 - .42, d - .16)
+            }
+        }
+        for j in 0..12 {
+            let a = 6.2831853 * real(j) / 12.0
+            let b = 6.2831853 * real(j + 1) / 12.0
+            color(0xfff3ce, SUN)
+            tri(mid, h + .25, d - .17, mid + .53 * cos(a),
+                h + .25 + .53 * sin(a), d - .17,
+                mid + .53 * cos(b), h + .25 + .53 * sin(b), d - .17)
+            color(0xed5423, BEACON)
+            tri(mid, h + .25, d - .18, mid + .30 * cos(a),
+                h + .25 + .30 * sin(a), d - .18,
+                mid + .30 * cos(b), h + .25 + .30 * sin(b), d - .18)
+        }
+    }
+    for j in 0..12 {
+        let a = mix(left, right, real(j) / 12.0)
+        let b = mix(left, right, real(j + 1) / 12.0)
+        color(finish && j % 2 == 0 ? 0x342b45 : 0xf6a456, BEACON)
+        decal(a, d - .15, b, d - .15, b, d + .15, a, d + .15, .05)
+    }
+}
+
+// Geometry is immutable during a ride. Flat triangle intervals let a
+// renderer upload the hill once and draw only the visible stretch.
+pub fn bake() -> int {
+    forest.seed(11891 + course * 421)
+    points = 0
+    exhausted = false
+    mountains()
+    distant = points
+    sections = (int(length) + 264) / CHUNK
+    for i in 0..sections {
+        offsets[i] = points
+        let start = real(i * CHUNK - 48)
+        let stop = start + real(CHUNK)
+        segment(start)
+        forestStrip(start)
+        if i >= 4 && i % 10 == 4 {
+            let side = i % 20 == 4 ? -1.0 : 1.0
+            shelter(centre(start) + side * 16.8, start + 5.0)
+        }
+        for k in 0..arches {
+            let d = gate[k].z
+            if d >= start && d < stop {
+                arch(gate[k].x, d, gate[k].span, false)
+            }
+        }
+        for k in 0..arches * 2 {
+            let p = obstacle[k].z
+            if p < start || p >= stop {
+                continue
+            }
+            let ox = obstacle[k].x
+            if obstacle[k].stone {
+                boulder(ox, p, 1.17)
+            }
+            else {
+                pine(ox, p, 5.82, true)
+            }
+        }
+        if length >= start && length < stop {
+            arch(centre(length), length, 11.86, true)
+        }
+    }
+    offsets[sections] = points
+    geometryTop = points
+    return exhausted ? -1 : points
+}
+
+// The character is assembled in board-local space. The feet follow the
+// steel edge. Knees compress on landing, the shoulders follow the turn,
+// and the free end of the scarf lags behind the body.
+state originX = .0
+state originY = .0
+state originZ = .0
+state across = .0
+state down = .0
+state boardSin = .0
+state boardCos = 1.0
+state twin = false
+
+fn gear(rgb: int) {
+    color(rgb, twin ? RIVAL : COAT)
+}
+
+fn localPoint(u: real, v: real, w: real) {
+    point(originX + u * boardCos + w * boardSin, originY + v + down * w + across * u,
+        originZ + w * boardCos - u * boardSin)
+}
+
+fn localFace(a: real, b: real, c: real, d: real, f: real, g: real,
+    h: real, j: real, k: real, l: real, m: real, n: real) {
+    localPoint(a, b, c)
+    localPoint(d, f, g)
+    localPoint(h, j, k)
+    localPoint(a, b, c)
+    localPoint(h, j, k)
+    localPoint(l, m, n)
+}
+
+// A tapered limb uses an orthogonal cross-section at either joint.
+// The end caps close the silhouette even when both elbows are bent.
+fn sleeve(ax: real, ay: real, az: real, bx: real, by: real, bz: real,
+    start: real, finish: real, sides: int = 7) {
+    let dx = bx - ax
+    let dy = by - ay
+    let dz = bz - az
+    let inv = 1.0 / max(.0001, sqrt(dx * dx + dy * dy + dz * dz))
+    let xx = dx * inv
+    let yy = dy * inv
+    let zz = dz * inv
+    let scale = 1.0 / max(.0001, sqrt(xx * xx + yy * yy))
+    let px = scale * yy
+    let py = -scale * xx
+    let pz = abs(zz) > .9999 ? 1.0 : .0
+    let ux = pz > .0 ? 1.0 : px
+    let uy = pz > .0 ? .0 : py
+    let vx = -zz * uy
+    let vy = zz * ux
+    let vz = xx * uy - yy * ux
+    var u = ux
+    var v = uy
+    var w = .0
+    for i in 1..=sides {
+        let a = 6.2831853 * real(i) / real(sides)
+        let s = sin(a)
+        let c = cos(a)
+        let m = ux * c + vx * s
+        let n = uy * c + vy * s
+        let o = vz * s
+        localFace(ax + start * u, ay + start * v, az + start * w,
+            ax + start * m, ay + start * n, az + start * o,
+            bx + finish * m, by + finish * n, bz + finish * o,
+            bx + finish * u, by + finish * v, bz + finish * w)
+        localPoint(ax, ay, az)
+        localPoint(ax + start * u, ay + start * v, az + start * w)
+        localPoint(ax + start * m, ay + start * n, az + start * o)
+        localPoint(bx, by, bz)
+        localPoint(bx + finish * u, by + finish * v, bz + finish * w)
+        localPoint(bx + finish * m, by + finish * n, bz + finish * o)
+        u = m
+        v = n
+        w = o
+    }
+}
+
+fn snowboard(edge: real) {
+    var last = -.96
+    var size = .076
+    var lift = .16
+    for i in 1..=12 {
+        let w = -.96 + .164 * real(i)
+        let r = i == 12 ? .072 : .145 + .064 * w * w
+        let h = .07 + .105 * square(w * w) + .085 * abs(edge)
+        let start = lift
+        let stop = h
+        gear(i <= 2 || i >= 11 ? 0xf25228 : i == 3 || i == 10 ? 0xffe491 : 0x25445d)
+        localFace(-size, start + edge * size, last, size, start - edge * size, last,
+            r, stop - edge * r, w, -r, stop + edge * r, w)
+        gear(0x161f33)
+        for k in 0..2 {
+            let face = k == 0 ? -1.0 : 1.0
+            let a = size * face
+            let b = r * face
+            let v = start - edge * a
+            let u = stop - edge * b
+            localFace(a, v, last, b, u, w, b, u - .054, w, a, v - .054, last)
+        }
+        gear(0x1d7f89)
+        localFace(-size, start + edge * size - .054,
+            last, size, start - edge * size - .054, last,
+            r, stop - edge * r - .054, w, -r, stop + edge * r - .054, w)
+        if i == 1 || i == 12 {
+            let j = i == 1 ? last : w
+            let top = i == 1 ? start : stop
+            let a = i == 1 ? size : r
+            gear(0x202335)
+            localFace(-a, top + edge * a, j, a, top - edge * a, j, a,
+                top - edge * a - .054, j, -a, top + edge * a - .054, j)
+        }
+        last = w
+        size = r
+        lift = h
+    }
+}
+
+fn scarf(head: real, level: real, forward: real, edge: real, time: real) {
+    var u = head - .07
+    var h = level
+    var w = forward
+    for k in 1..=9 {
+        let t = real(k) / 9.0
+        let a = head - .07 - t * (.43 + edge * .63) +
+            .055 * t * sin(11.0 * t + time * 8.0)
+        let b = level + t * (.14 * sin(time * 8.0 - 8.0 * t) - .19)
+        let d = forward - t * 1.12
+        gear(k == 8 ? 0xfffaeb : 0xffb620)
+        localFace(u - .061, h, w, u + .061, h + .055,
+            w, a + .061, b + .055, d, a - .061, b, d)
+        u = a
+        h = b
+        w = d
+    }
+}
+
+fn castLimb(ux: real, uy: real, uz: real, vx: real,
+    vy: real, vz: real, thick: real, air: real) {
+    let a = .55 + .16 * nightAt(tick)
+    let b = 1.86 + .43 * nightAt(tick)
+    let x1 = originX + boardCos * ux + boardSin * uz - a * (air + uy)
+    let x2 = originX + boardCos * vx + boardSin * vz - a * (air + vy)
+    let z1 = originZ - boardSin * ux + boardCos * uz - b * (air + uy)
+    let z2 = originZ - boardSin * vx + boardCos * vz - b * (air + vy)
+    groove(x1, z1, x2, z2, thick, .033)
+    for k in 0..7 {
+        let v = real(k) * .8975979
+        let u = v + .8975979
+        let q = x2 + thick * cos(v)
+        let r = x2 + thick * cos(u)
+        let g = z2 + thick * sin(v)
+        let h = z2 + thick * sin(u)
+        tri(x2, surface(x2, z2) + .033, z2, q, surface(q, g) +
+                .033, g, r, surface(r, h) + .033, h)
+    }
+}
+
+fn athlete(px: real, py: real, d: real, angle: real, edge: real, low: real, land: real,
+    flying: real, fall: int, copy: bool) {
+    let air = sat(flying * 1.35)
+    originX = px
+    originY = py
+    originZ = d
+    twin = copy
+    let time = real(tick) * DT
+    let twist = angle + air * .29
+    boardSin = sin(twist)
+    boardCos = cos(twist)
+    down = (surface(px + boardSin * .41, d + boardCos * .41) -
+            surface(px - boardSin * .41, d - boardCos * .41)) / .82
+    down += .17 * air
+    across = (surface(px + boardCos * .5, d - boardSin * .5) -
+            surface(px - boardCos * .5, d + boardSin * .5))
+    let banking = edge * .55
+    let squat = sat(low * .65 + land * .72 + air * .45 + real(fall) * .022)
+    let side = edge * .35
+    let waist = .88 - squat * .245
+    let shoulder = waist + .56 - squat * .12
+    let body = side + .19 * edge - .013
+    let ahead = .075 + .35 * squat
+    if !copy {
+        color(0x8e9dc4, CAST)
+        castLimb(.0, .0, -.8, .0, .0, .8, .165, flying)
+        castLimb(.0, .0, -.25, side, waist, .0, .13, flying)
+        castLimb(.0, .0, .26, side + .13, waist, .0, .13, flying)
+        castLimb(side, waist, .0, body, shoulder, ahead, .28, flying)
+        castLimb(body, shoulder, ahead, body, shoulder + .32, ahead + .13, .215, flying)
+        castLimb(body, shoulder, ahead, body - .67,
+            shoulder - .37, ahead - .46, .1, flying)
+        castLimb(body, shoulder, ahead, body + .64,
+            shoulder - .34, ahead + .46, .1, flying)
+    }
+    snowboard(banking)
+    for k in 0..2 {
+        let front = k == 0 ? -1.0 : 1.0
+        let boot = front * .31
+        let heel = .135 + .08 * abs(banking)
+        let knee = .23 + .27 * side + .14 * squat
+        let level = waist * .52 + .035
+        let bent = boot + .135 * front + .105 * squat
+        gear(0x18283c)
+        sleeve(-.14, heel + banking * .13, boot, .171,
+            heel - banking * .13, boot, .076, .081, 6)
+        gear(0x24314a)
+        sleeve(.0, heel, boot, knee, level, bent, .094, .113)
+        gear(0xf6d699)
+        sleeve(.03, heel + .065, boot, .055, heel + .115, boot, .111, .111)
+        gear(0x283451)
+        sleeve(knee, level, bent, side, waist, front * .115, .128, .145)
+        gear(0x1e2a41)
+        sleeve(knee, level - .031, bent, knee - .032, level + .049, bent, .133, .137)
+    }
+    gear(0x25314b)
+    sleeve(side, waist - .116, .0, side, waist + .05, .0, .222, .236, 9)
+    gear(0xa62b29)
+    sleeve(side, waist - .08, .0, body, shoulder, ahead, .25, .30, 10)
+    gear(0xfc4822)
+    sleeve(side, waist, .0, body, shoulder + .035, ahead, .267, .307, 10)
+    gear(0xfc6027)
+    sleeve(body, shoulder, ahead, body, shoulder + .092, ahead, .315, .238, 10)
+    // An enamel sun on the back of the jacket.
+    gear(0xffedb5)
+    let badge = mix(side, body, .68)
+    let badgeY = mix(waist, shoulder, .68)
+    let badgeZ = ahead * .68 - .338
+    sleeve(badge, badgeY, badgeZ, badge, badgeY, badgeZ - .027, .106, .106, 12)
+    gear(0xe83e23)
+    sleeve(badge, badgeY + .023, badgeZ - .033, badge,
+        badgeY + .023, badgeZ - .036, .045, .045, 10)
+    for k in 0..2 {
+        let sign = k == 0 ? -1.0 : 1.0
+        let root = body + sign * .208
+        let rootZ = ahead + sign * .11
+        let bend = body + sign * (.48 - .12 * low)
+        let up = shoulder - .20 + edge * sign * .125 + air * .17
+        let mid = ahead + sign * .28
+        let reach = body + sign * (.68 - .24 * low) + .08
+        let palmY = up - .19 - .11 * low + air * .19
+        let palmZ = mid + sign * (.18 + .09 * low)
+        gear(0xeb4127)
+        sleeve(root, shoulder, rootZ, bend, up, mid, .147, .108)
+        gear(0xff6327)
+        sleeve(bend, up, mid, reach, palmY, palmZ, .12, .099)
+        gear(0xffd675)
+        sleeve(reach, palmY + .028, palmZ, reach, palmY - .016, palmZ, .105, .106)
+        gear(0x182437)
+        sleeve(reach, palmY, palmZ, reach + .036 * sign,
+            palmY - .139, palmZ, .105, .081)
+    }
+    let head = body + .023
+    let crown = shoulder + .27
+    let tilt = ahead + .092
+    gear(0x291e30)
+    sleeve(body, shoulder + .04, ahead, head, crown, tilt, .178, .182)
+    gear(0xffb622)
+    sleeve(body, shoulder + .082, ahead, body, shoulder + .14, ahead, .23, .218, 9)
+    gear(0xfdefcc)
+    sleeve(head, crown - .068, tilt, head, crown + .128, tilt, .216, .209, 12)
+    sleeve(head, crown + .128, tilt, head, crown + .198, tilt, .209, .115, 12)
+    sleeve(head, crown + .198, tilt, head, crown + .226, tilt, .115, .016, 12)
+    gear(0x22334b)
+    sleeve(head, crown - .01, tilt, head, crown + .074, tilt, .223, .223, 12)
+    gear(0x24b4c9)
+    sleeve(head + .034, crown + .024, tilt + .174, head +
+            .062, crown + .024, tilt + .221, .14, .132)
+    gear(0xf64e27)
+    sleeve(head, crown + .183, tilt, head, crown + .245, tilt, .09, .047)
+    scarf(body, shoulder + .09, ahead - .18, edge, time)
+}
+
+// Snow dust is reconstructed from the visible part of the recording.
+// Rewinding never needs a second particle integrator or a random snapshot.
+fn snowflake(i: int) -> real {
+    let a = (i ^ (i >>> 16)) * 0x7feb352d
+    let b = (a ^ (a >>> 15)) * 0x846ca68b
+    return real((b ^ (b >>> 16)) >>> 8) * (1.0 / 16777216.0)
+}
+
+fn sparkle(px: real, py: real, d: real, r: real) {
+    tri(px - r, py - r * .27, d, px + r * .68, py -
+            r * .84, d + .21 * r, px + .33 * r, py + r, d)
+    tri(px - r, py - r * .27, d, px + .33 * r, py + r, d, px + .5 * r, py, d + r)
+}
+
+fn dust() {
+    for i in max(0, tick - 48)..=tick {
+        if moment[i].height > .02 {
+            continue
+        }
+        let age = real(tick - i) * DT
+        let ratio = sat((moment[i].speed - 2.0) / 15.0)
+        let carve = abs(moment[i].lean)
+        let force = sat(carve * 1.33 + moment[i].spring * .84 +
+                real(moment[i].impact) * .08)
+        let sign = moment[i].lean < .0 ? 1.0 : -1.0
+        let n = 2 + int(force * 6.0)
+        let angular = moment[i].turn
+        let width = cos(angular)
+        let turnX = sin(angular)
+        for k in 0..n {
+            let hash = i * 2389 + k * 1781 + 301
+            let side = k == 0 ? -1.0 : k == 1 ? 1.0 : sign
+            let birth = .08 + age * (.8 + force * 4.6) * snowflake(hash + 1)
+            let trail = .59 + age * (.7 + ratio * 2.7) * snowflake(hash + 2)
+            let py = moment[i].y + .18 +
+                age * (.8 + force * 2.9 + ratio * 2.1) * snowflake(hash + 3) -
+                age * age * 5.7
+            let px = moment[i].x + width * birth * side - trail * turnX
+            let d = moment[i].z - width * trail - turnX * side * birth
+            if py < surface(px, d) {
+                continue
+            }
+            let size = (.013 + .069 * snowflake(hash + 4)) * (.63 +
+                    force * .84) * (1.0 - age)
+            color(k % 3 == 0 ? 0xbedcf6 : 0xfffcf6, SPRAY)
+            sparkle(px, py, d, size)
+        }
+    }
+    // A fan of golden powder is released when the leading edge crosses
+    // the ribbon. It remains at the correct distance during replay.
+    if !missed && lastGate >= 0 && tick - lastGate < 45 {
+        let age = real(tick - lastGate) * DT
+        color(0xffda74, SUN)
+        for j in 0..28 {
+            let angle = snowflake(j * 99 + 4) * 6.2831853
+            let r = .55 + .84 * snowflake(j * 697) + age * 2.93
+            let px = moment[lastGate].x + sin(angle) * r
+            let py = moment[lastGate].y + 1.15 + cos(angle) * r - age * age * 2.0
+            sparkle(px, py, moment[lastGate].z + age * 7.0, .078 * (1.0 - age))
+        }
+    }
+}
+
+fn groove(ax: real, az: real, bx: real, bz: real, w: real, bias: real) {
+    let dx = bx - ax
+    let dz = bz - az
+    let f = w / max(.001, sqrt(dx * dx + dz * dz))
+    let u = dz * f
+    let v = -dx * f
+    decal(ax - u, az - v, ax + u, az + v, bx + u, bz + v, bx - u, bz - v, bias)
+}
+
+fn tracks() {
+    var i = max(0, tick - 720)
+    while i < tick {
+        let j = min(tick, i + 2)
+        if moment[i].height <= .02 && moment[j].height <= .02 {
+            let w = .136 + .042 * abs(moment[i].lean)
+            color(0x9eb7d1, CUT)
+            groove(moment[i].x, moment[i].z, moment[j].x, moment[j].z, w, .04)
+            color(0xe4f0fb, CUT)
+            groove(moment[i].x, moment[i].z, moment[j].x, moment[j].z, w * .56, .045)
+            if abs(moment[i].lean) > .23 {
+                let offset = moment[i].lean > .0 ? -.21 : .21
+                color(0xffffff, CUT)
+                groove(moment[i].x + offset, moment[i].z,
+                    moment[j].x + offset, moment[j].z, .043, .062)
+            }
+        }
+        i = j
+    }
+    if otherVisible && otherLast > 0 {
+        var index = rivalAt[clamp(int(z) - 15, 0, COURSE_LIMIT)]
+        color(0x15748f, OLD)
+        while index < otherLast && other[index].z < z + 99.0 {
+            let j = min(otherLast, index + 3)
+            if index % 15 < 11 && other[index].height < .2 {
+                groove(other[index].x, other[index].z,
+                    other[j].x, other[j].z, .159, .094)
+            }
+            index = j
+        }
+        let frame = min(tick, otherLast)
+        let gap = square(x - other[frame].x) + square(z - other[frame].z)
+        if tick <= otherLast && gap > 1.14 &&
+            gap < 12000.0 && other[frame].z >= z - 2.5 {
+            athlete(other[frame].x, other[frame].y, other[frame].z, other[frame].turn,
+                other[frame].lean, other[frame].crouch, other[frame].spring,
+                other[frame].height, other[frame].impact, true)
+        }
+    }
+}
+
+// Projection columns, focal lengths and sunlight are supplied to the
+// renderer by the program. A second camera can inspect both tracks.
+buffer camera: real[24]
+
+fn look(px: real, py: real, d: real, yaw: real, tilt: real,
+    bank: real, aspect: real, zoom: real) {
+    let sx = sin(yaw)
+    let cz = cos(yaw)
+    let sd = sin(tilt)
+    let cd = cos(tilt)
+    let b = sin(bank)
+    let a = cos(bank)
+    camera[0] = px
+    camera[1] = py
+    camera[2] = d
+    camera[3] = cz * a + sx * sd * b
+    camera[4] = cd * b
+    camera[5] = -sx * a + cz * sd * b
+    camera[6] = sx * sd * a - cz * b
+    camera[7] = cd * a
+    camera[8] = cz * sd * a + sx * b
+    camera[9] = sx * cd
+    camera[10] = -sd
+    camera[11] = cz * cd
+    camera[12] = zoom / max(.25, aspect)
+    camera[13] = zoom
+    camera[14] = shadow
+    camera[15] = nightAt(tick)
+    camera[16] = .165
+    camera[17] = .118 - .215 * nightAt(tick)
+    camera[18] = 1.0
+    camera[19] = real(course)
+    camera[20] = x
+    camera[21] = y
+    camera[22] = z
+    camera[23] = real(tick) * DT
+    firstPoint = offsets[clamp(int((d + 39.0) / real(CHUNK)), 0, sections)]
+    stopPoint = offsets[clamp(int((d + 262.0) / real(CHUNK)) + 1, 0, sections)]
+}
+
+pub fn draw(aspect: real, overhead: bool, idle: real) -> int {
+    points = 0
+    exhausted = false
+    guidance()
+    drawLine()
+    let verticalScreen = sat((1.05 - aspect) * 1.75)
+    if phase == LOOK && subject > .2 {
+        let py = surface(centre(subject), subject)
+        let yaw = .019 * (centre(subject + 28.0) - centre(subject))
+        look(centre(subject) - 1.0, py + 10.2,
+            subject - 11.0, yaw, .51, .0, aspect, 1.52)
+    } else {
+        let preview = phase == LOOK
+        let wobble = preview ? sin(idle * .55) : .0
+        if overhead {
+            look(x, y + 17.6, z - 8.5, .14 * turn, .896, .0, aspect, 1.43)
+        } else {
+            let back = 6.37 + 1.17 * verticalScreen
+            let head = turn * .52
+            let side = preview ? (.96 +
+                    wobble * .29) * (1.0 - .84 * verticalScreen) : .0
+            let ox = x - sin(head) * back * .84 + side
+            let oy = surface(x, z) + 3.97 +
+                .19 * verticalScreen + .42 * height + .075 * wobble
+            let oz = z - cos(head) * back
+            let rise = .267 + .018 * wobble
+            let sky = 1.78 - .38 * verticalScreen
+            look(ox, oy, oz, head - side * (.193 - .075 * verticalScreen),
+                rise, -lean * .045, aspect, sky)
+        }
+        tracks()
+        athlete(x, y, z, turn, lean, crouch, spring, height, impact, false)
+        dust()
+    }
+    return exhausted ? -1 : points
+}
+
+test "all three guide runs complete the picture without hitting a tree" {
+    for k in 0..3 {
+        assert main(k) == 8 + k * 2
+        assert outcome == CLEARED && hits == 0
+        assert tick < deadline && captured == arches
+        assert design == (1 << arches) - 1
+        assert guideEnd == tip && assisted
+        drawLine()
+        assert ink[0].u == vertex[0].u
+        assert abs(ink[arches * 13 - 1].v - vertex[arches].v) < .001
+    }
+}
+
+test "a straight line through the powder loses the last light" {
+    for k in 0..3 {
+        assert prepare(k, RACE)
+        while phase == RIDING {
+            assert step(TUCK)
+        }
+        assert outcome == DARK && z < length
+        assert tick == deadline && captured < arches
+        assert glare == 0.0
+        assert !step(0)
+    }
+}
+
+test "a held key gives one jump, the clock stops and no shadow deadline applies to practice" {
+    assert prepare(0, TRAIN)
+    repeat 30 {
+        assert step(0)
+    }
+    repeat 150 {
+        assert step(JUMP)
+    }
+    assert height == .0 && longestJump > .5 && launch == 31
+    pause()
+    let h = rideHash
+    repeat 60 {
+        advance(.1, 1.0, true, false, true)
+    }
+    assert tick == 180 && rideHash == h
+    assert resume()
+    while phase == RIDING {
+        assert step(0)
+    }
+    assert outcome == PRACTISED
+}
+
+test "seeking then replacing the same tail reproduces a recording exactly" {
+    assert main(1) == 10
+    let saved = rideHash
+    let time = tick
+    let px = x
+    assert seek(610)
+    assert tip == time && !step(0)
+    assert takeOver()
+    assert tip == 610 && otherLast == time && branched && assisted
+    assert guideEnd == 610 && mode == RACE
+    while tick < time {
+        assert step(buttons[tick])
+    }
+    assert x == px && rideHash == saved
+    assert aligned && abs(difference) < .0001
+    assert outcome == CLEARED
+    assert seek(501)
+    assert takeOver()
+    repeat 70 {
+        assert step(1)
+    }
+    assert abs(x - other[tick].x) > 2.0
+    assert abs(difference) > .01
+}
+
+test "the steering cue clears the first tree without moving the board" {
+    assert prepare(0, RACE)
+    while z < 104.0 {
+        let start = tick
+        let position = x
+        guidance()
+        assert tick == start && x == position && guideEnd == 0
+        let word = keys(real(advice), true, false, false)
+        repeat 10 {
+            assert step(word)
+        }
+    }
+    assert hits == 0 && captured >= 1 && x > 2.0
+}
+
+test "invalid input, impossible guide frames and a bad end receipt are refused" {
+    assert !prepare(3, TRAIN)
+    assert prepare(0, RACE)
+    assert !step(3) && !step(12) && !step(-1) && !step(512)
+    assert !recorded(0, true)
+    assert tick == 0 && tip == 0
+    assert recorded(pilot(), true)
+    assert recorded(0, false)
+    assert !recorded(pilot(), true)
+    assert !seal(rideHash + 1, -1, false)
+    assert !seal(rideHash, 0, true)
+    assert seal(rideHash, 1, false)
+    assert branched && assisted && phase == PAUSED
+}

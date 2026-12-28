@@ -9,6 +9,7 @@ const options = JSON.parse(read('package.json', 'utf8')).prettier
 const roots = [
   'bench',
   'brand',
+  'compiler',
   'editor',
   'examples',
   'gallery',
@@ -27,6 +28,11 @@ function* sources(dir) {
     )
       continue
     const name = dir + '/' + entry.name
+    if (
+      name === 'packages/engine/physics/source.mjs' ||
+      name === 'packages/engine/play/arena-source.mjs'
+    )
+      continue
     if (entry.isDirectory()) yield* sources(name)
     else if (entry.isFile() && /\.(?:mjs|js|mts|ts|jsx|tsx|css)$/.test(name)) yield name
   }

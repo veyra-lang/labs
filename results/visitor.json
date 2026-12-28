@@ -1,0 +1,553 @@
+{
+  "format": "veyra.visitor.1",
+  "version": "0.2.0",
+  "browser": "Chromium",
+  "views": [
+    "320x568 emulated touch",
+    "1440x900 mouse and keyboard"
+  ],
+  "completed": 106,
+  "downloads": 232,
+  "counts": {
+    "apps": 18,
+    "studio": 6,
+    "other": 4,
+    "games": 14,
+    "workshop": 11
+  },
+  "method": [
+    "Each route completed in both views using visible controls on local builds. Result arrays follow the view order.",
+    "Studio runs started at tick zero with preview playback paused. Each downloaded recording reproduced its win.",
+    "Downloads include repeat exports and deliberate failure cases. File sizes and final screenshots were checked locally."
+  ],
+  "limits": [
+    "Scripted routes include known solutions and the stated in-game aids. They establish reachability. They do not measure how quickly new players learn.",
+    "Touch is browser emulation. No physical phone, microphone, camera, audio quality or cross-network connection was tested here.",
+    "Live input timing can change finish ticks and scores. The checks concern the outcome of each individual recording.",
+    "Route URLs are relative to the site root. The report combines local checks made during development and does not attest a deployed site."
+  ],
+  "paths": [
+    {
+      "id": "link",
+      "url": "d/link/",
+      "check": "Check a local HTTP packet, exchange in-tab messages and reopen a trace with two late replies.",
+      "downloads": 6,
+      "formats": [
+        "json"
+      ]
+    },
+    {
+      "id": "wind",
+      "url": "d/wind/",
+      "check": "Recompute mean and peak changes from 12 exported readings for each shelter.",
+      "downloads": 4,
+      "formats": [
+        "csv",
+        "png"
+      ]
+    },
+    {
+      "id": "loop",
+      "url": "d/loop/",
+      "check": "Shift a hit by one millisecond, undo it and verify an all-muted four-bar export.",
+      "downloads": 2,
+      "formats": [
+        "wav"
+      ]
+    },
+    {
+      "id": "rows",
+      "url": "d/rows/",
+      "check": "Import four rows with Cyrillic text, punctuation and a line break. Check safe spreadsheet export.",
+      "downloads": 2,
+      "formats": [
+        "csv"
+      ]
+    },
+    {
+      "id": "ink",
+      "url": "d/ink/",
+      "check": "Reconstruct both pen routes from SVG. Compare unsigned strokes and measure empty travel.",
+      "downloads": 4,
+      "formats": [
+        "svg"
+      ],
+      "savedPercent": [
+        93.01,
+        93.01
+      ]
+    },
+    {
+      "id": "orbit",
+      "url": "d/orbit/",
+      "check": "Remove one core. Recompute the separation of eight selected stars at every exported sample.",
+      "downloads": 4,
+      "formats": [
+        "csv",
+        "png"
+      ]
+    },
+    {
+      "id": "routes",
+      "url": "d/routes/",
+      "check": "Replan after closing a bridge. Retain four deliveries and 26 historical rider positions.",
+      "downloads": 8,
+      "formats": [
+        "csv"
+      ]
+    },
+    {
+      "id": "sound",
+      "url": "d/sound/",
+      "check": "Process a numerical stereo fixture at 44,100 Hz and 24 bits. Reconstruct both channels sample by sample.",
+      "downloads": 6,
+      "formats": [
+        "wav"
+      ],
+      "framesPerChannel": [
+        661511,
+        661511
+      ]
+    },
+    {
+      "id": "stack",
+      "url": "d/stack/",
+      "check": "Select all eight reference frames. Export the mask and recover the same image on returning to frame five.",
+      "downloads": 8,
+      "formats": [
+        "png"
+      ]
+    },
+    {
+      "id": "attention",
+      "url": "d/attention/",
+      "check": "Compare both 8 by 8 weight tables. Check normalization and the zeroed future keys.",
+      "downloads": 4,
+      "formats": [
+        "csv"
+      ]
+    },
+    {
+      "id": "draw",
+      "url": "d/draw/",
+      "check": "Clear a diagram and reopen it. Verify the four shapes, model header and identical project bytes.",
+      "downloads": 8,
+      "formats": [
+        "json",
+        "svg",
+        "vyn"
+      ]
+    },
+    {
+      "id": "loom",
+      "url": "d/loom/",
+      "check": "Invert all 256 cells, save the rendered textile and undo back to the original table.",
+      "downloads": 8,
+      "formats": [
+        "csv",
+        "png"
+      ]
+    },
+    {
+      "id": "voice",
+      "url": "d/voice/",
+      "check": "Teach two words from four synthetic pen takes, test a fresh take and reopen the same dictionary.",
+      "downloads": 4,
+      "formats": [
+        "json"
+      ]
+    },
+    {
+      "id": "islet",
+      "url": "d/islet/",
+      "check": "Export three terrain modes. Validate the glTF files, surface detail and vertex sharing.",
+      "downloads": 6,
+      "formats": [
+        "glb"
+      ]
+    },
+    {
+      "id": "coral",
+      "url": "d/coral/",
+      "check": "Choose the Julia view, reset, reopen the preset and save an image.",
+      "downloads": 8,
+      "formats": [
+        "json",
+        "png"
+      ]
+    },
+    {
+      "id": "bulb",
+      "url": "d/bulb/",
+      "check": "Change the power, reset, reopen the preset and save an image.",
+      "downloads": 8,
+      "formats": [
+        "json",
+        "png"
+      ]
+    },
+    {
+      "id": "parallax",
+      "url": "d/parallax/",
+      "check": "Import a local image, drag the camera, paint depth, check mesh faces and reopen the original depth map.",
+      "downloads": 10,
+      "formats": [
+        "png",
+        "ply"
+      ]
+    },
+    {
+      "id": "verse",
+      "url": "d/verse/",
+      "check": "Train for 2,500 steps, compare the text download and recover 11,136 weights from a checkpoint.",
+      "downloads": 6,
+      "formats": [
+        "txt",
+        "json"
+      ]
+    },
+    {
+      "id": "studio-orchard",
+      "url": "studio/start.html#orchard",
+      "check": "Jump across the gap, collect three lights and reach the gate.",
+      "downloads": 2,
+      "formats": [
+        "json"
+      ],
+      "finishTicks": [
+        380,
+        381
+      ]
+    },
+    {
+      "id": "studio-tidepost",
+      "url": "studio/start.html#tidepost",
+      "check": "Steer around the buoys for one minute without using boosts.",
+      "downloads": 2,
+      "formats": [
+        "json"
+      ],
+      "finishTicks": [
+        7200,
+        7200
+      ],
+      "letters": [
+        32,
+        41
+      ]
+    },
+    {
+      "id": "studio-prism",
+      "url": "studio/start.html#prism",
+      "check": "Align three receivers in six mirror turns.",
+      "downloads": 2,
+      "formats": [
+        "json"
+      ],
+      "finishTicks": [
+        92,
+        92
+      ]
+    },
+    {
+      "id": "studio-sparks",
+      "url": "studio/start.html#sparks",
+      "check": "Light all five studs with individual taps or clicks.",
+      "downloads": 2,
+      "formats": [
+        "json"
+      ],
+      "finishTicks": [
+        47,
+        49
+      ]
+    },
+    {
+      "id": "studio-crossing",
+      "url": "studio/start.html#crossing",
+      "check": "Detour to the switch and jump over the water.",
+      "downloads": 2,
+      "formats": [
+        "json"
+      ],
+      "finishTicks": [
+        621,
+        618
+      ]
+    },
+    {
+      "id": "studio-midnight",
+      "url": "studio/start.html#midnight",
+      "check": "Time three jumps across the moving platform and hazards.",
+      "downloads": 2,
+      "formats": [
+        "json"
+      ],
+      "finishTicks": [
+        360,
+        348
+      ]
+    },
+    {
+      "id": "lab",
+      "url": "lab/",
+      "check": "Fix a compile error, run a test and verify 66 in the downloaded Wasm. Reject a broken proposal, apply a good one and undo.",
+      "downloads": 4,
+      "formats": [
+        "vey",
+        "wasm"
+      ]
+    },
+    {
+      "id": "network",
+      "url": "network/",
+      "check": "Retry a missing command. Recover at tick 24 and re-import the trace.",
+      "downloads": 4,
+      "formats": [
+        "json"
+      ]
+    },
+    {
+      "id": "rpc",
+      "url": "rpc/",
+      "check": "Run an in-tab worker and check the verified result count in both exported rows.",
+      "downloads": 2,
+      "formats": [
+        "json"
+      ],
+      "verifiedPerRow": [
+        49152,
+        49152
+      ]
+    },
+    {
+      "id": "meet",
+      "url": "meet/",
+      "check": "Admit a second local tab, observe its raised hand, leave and end the meeting with media off.",
+      "downloads": 0
+    },
+    {
+      "id": "play",
+      "url": "play/",
+      "check": "Train a wingman, switch weight formats, fly through 24 gates and take five shortcuts.",
+      "downloads": 2,
+      "formats": [
+        "vyn"
+      ]
+    },
+    {
+      "id": "islands",
+      "url": "d/islands/",
+      "check": "Build three routes without requesting hints, steer by the printed cues, reopen the saved flight.",
+      "downloads": 2,
+      "formats": [
+        "skyloam"
+      ]
+    },
+    {
+      "id": "rail",
+      "url": "d/rail/",
+      "check": "Lose a shift, then get 195 passengers home with 50 transfers. Reject a corrupt log and replay the real one.",
+      "downloads": 12,
+      "formats": [
+        "json",
+        "vey"
+      ]
+    },
+    {
+      "id": "echo",
+      "url": "d/echo/",
+      "check": "Complete three acts, pass the diamond twice, check both sides of the handover and replay the film.",
+      "downloads": 12,
+      "formats": [
+        "json",
+        "vey"
+      ]
+    },
+    {
+      "id": "runes",
+      "url": "d/runes/",
+      "check": "Draw nine signs, compare three water paths, then reopen a custom sign and the completed journal.",
+      "downloads": 24,
+      "formats": [
+        "json",
+        "vey"
+      ]
+    },
+    {
+      "id": "deep",
+      "url": "d/deep/",
+      "check": "Photograph three species and a light wave. Download the contact sheet.",
+      "downloads": 2,
+      "formats": [
+        "png"
+      ]
+    },
+    {
+      "id": "silk",
+      "url": "d/silk/",
+      "check": "Rewind and swing manually 22 times across two courses with slow cues enabled.",
+      "downloads": 0
+    },
+    {
+      "id": "glass",
+      "url": "d/glass/",
+      "check": "Turn mirrors in nine chambers. Miss one pulse, then align the arrivals and export the final pane.",
+      "downloads": 2,
+      "formats": [
+        "png"
+      ]
+    },
+    {
+      "id": "frost",
+      "url": "d/frost/",
+      "check": "Build defences, recover dropped bags and keep all eight letters through six waves.",
+      "downloads": 0
+    },
+    {
+      "id": "cards",
+      "url": "d/cards/",
+      "check": "Pass edicts, carry two laws into the final audience and take the crown.",
+      "downloads": 0
+    },
+    {
+      "id": "radio",
+      "url": "d/radio/",
+      "check": "Read the on-screen bearings, locate five ships and check four predicted intercepts.",
+      "downloads": 0
+    },
+    {
+      "id": "chess",
+      "url": "d/chess/",
+      "check": "Read a blocked move, play two mates, finish five studies and check the exported notation.",
+      "downloads": 2,
+      "formats": [
+        "pgn"
+      ]
+    },
+    {
+      "id": "maze",
+      "url": "d/maze/",
+      "check": "Mark a wall, follow the route aid, retrieve three tapes, return to the lift and save the map.",
+      "downloads": 2,
+      "formats": [
+        "png"
+      ],
+      "guidedSteps": [
+        42,
+        42
+      ]
+    },
+    {
+      "id": "bridge",
+      "url": "d/bridge/",
+      "check": "Find the first bend and tear, build five crossings using printed hints and replay both exported designs.",
+      "downloads": 8,
+      "formats": [
+        "json",
+        "vey"
+      ]
+    },
+    {
+      "id": "work-sheet",
+      "url": "workshop/index.html",
+      "check": "Raise a unit price. Recalculate 128 rows and the total from the CSV.",
+      "downloads": 2,
+      "formats": [
+        "csv"
+      ]
+    },
+    {
+      "id": "work-series",
+      "url": "workshop/series.html",
+      "check": "Load a gap and a tied peak. Check the first peak and the missing bin.",
+      "downloads": 2,
+      "formats": [
+        "csv"
+      ]
+    },
+    {
+      "id": "work-graph",
+      "url": "workshop/graph.html",
+      "check": "Add a cycle, select a module and verify two downstream dependencies.",
+      "downloads": 2,
+      "formats": [
+        "json"
+      ]
+    },
+    {
+      "id": "work-vectors",
+      "url": "workshop/vectors.html",
+      "check": "Double the features and independently check ten cosine scores and their order.",
+      "downloads": 4,
+      "formats": [
+        "csv"
+      ]
+    },
+    {
+      "id": "work-text",
+      "url": "workshop/text.html",
+      "check": "Index three Cyrillic documents. Check two matches and their ranking.",
+      "downloads": 2,
+      "formats": [
+        "json"
+      ]
+    },
+    {
+      "id": "work-join",
+      "url": "workshop/join.html",
+      "check": "Compare eight joined rows with four after deduplication, then undo.",
+      "downloads": 6,
+      "formats": [
+        "json"
+      ]
+    },
+    {
+      "id": "work-diff",
+      "url": "workshop/diff.html",
+      "check": "Reconstruct both text files, including line endings, from the edit script.",
+      "downloads": 6,
+      "formats": [
+        "vey",
+        "json"
+      ]
+    },
+    {
+      "id": "work-atlas",
+      "url": "workshop/atlas.html",
+      "check": "Check the PNG dimensions and 46 non-overlapping rectangles.",
+      "downloads": 4,
+      "formats": [
+        "json",
+        "png"
+      ]
+    },
+    {
+      "id": "work-rig",
+      "url": "workshop/rig.html",
+      "check": "Compare target and reset poses. Check 15 orthonormal joint matrices.",
+      "downloads": 4,
+      "formats": [
+        "json"
+      ]
+    },
+    {
+      "id": "work-profile",
+      "url": "workshop/profile.html",
+      "check": "Reconcile self times with each recording and distinguish two source columns.",
+      "downloads": 2,
+      "formats": [
+        "json"
+      ]
+    },
+    {
+      "id": "work-renderer",
+      "url": "workshop/renderer.html",
+      "check": "Rotate keys, preserve a counter and validate all 320 exported points.",
+      "downloads": 2,
+      "formats": [
+        "csv"
+      ]
+    }
+  ]
+}

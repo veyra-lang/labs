@@ -13,7 +13,7 @@ import { resolve, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
-import { configs, manifest } from './npm/manifests.mjs'
+import { configs, manifest, release } from './npm/manifests.mjs'
 import { compile } from '../src/index.mjs'
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
@@ -29,9 +29,40 @@ function allowed(name) {
   return (
     /^[a-zA-Z0-9._/-]+$/.test(name) &&
     !name.split('/').some(k => k.startsWith('.')) &&
-    (/\.(?:mjs|mts|vey|wasm)$/.test(name) || [readme, 'LICENSE', 'package.json'].includes(name))
+    (/\.(?:mjs|mts|vey|wasm)$/.test(name) ||
+      /^compiler\/(?:object-cache\.h|driver\.c|win32\.c|README\.md|UNICODE-LICENSE\.txt|engine\/order|boot\/(?:prepare|seed|stage|compare)\.c|check\/unicode\.c|runtime\/pool\.h|host\/[\w-]+\.h)$/.test(
+        name,
+      ) ||
+      /^godot\/(?:binding\.c|(?:kernel|player|board|stage|assemble|verify|controls)\.gd|sea\.vshader|README\.md)$/.test(
+        name,
+      ) ||
+      /^desktop\/(?:Makefile|board\.h|metal\.[hm]|stage\.metal|drawing\.[hm]|player\.m|replay\.c|README\.md)$/.test(
+        name,
+      ) ||
+      /^gen\/(?:rpc|meet|studio|player|games|flat|start|rollback)\.html\.gz$/.test(name) ||
+      name === 'gen/game.icns' ||
+      name === 'gen/studio.icns' ||
+      /^app\/(?:host\.m|game\.[mh])$/.test(name) ||
+      name === 'mesh/README.md' ||
+      [readme, 'LICENSE', 'package.json', 'Makefile', 'build-windows.cmd'].includes(name))
   )
 }
+assert.deepEqual(
+  configs.map(c => c.id).sort(),
+  [...release.members].sort(),
+  'All public packages need entries in release.json',
+)
+execFileSync(process.execPath, ['tools/standard.mjs', '--check'])
+execFileSync(process.execPath, ['tools/agent-source.mjs', '--check'])
+execFileSync(process.execPath, ['tools/game-icon.mjs', '--check'])
+execFileSync(process.execPath, ['tools/mcp-templates.mjs', '--check'])
+execFileSync(process.execPath, ['compiler/build.mjs', '--check-wasm'])
+execFileSync(process.execPath, ['tools/builder-kernels.mjs', '--check'])
+execFileSync(process.execPath, ['tools/fractal-compiler.mjs', '--check'])
+execFileSync(process.execPath, ['tools/engine-kernels.mjs', '--check'])
+execFileSync(process.execPath, ['tools/arena-template.mjs', '--check'])
+execFileSync(process.execPath, ['tools/glass-template.mjs', '--check'])
+execFileSync(process.execPath, ['tools/bridge-source.mjs', '--check'])
 const ts = read('packages/typescript/compiler.vey', 'utf8')
 assert.ok(
   Buffer.from(

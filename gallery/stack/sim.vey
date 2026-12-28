@@ -1,48 +1,111 @@
-// Integer translation, with a robust patch score and an exact overlap count.
-// Frames are interleaved RGBA. No temporary canvas is needed during alignment.
+// Work in the coordinate system of the chosen exposure. The anchor pixel is
+// always present. Aligned neighbours outside the image contribute no weight.
 const W = 720
 const H = 405
-const STRIDE = W * H * 4
+const PIXELS = W * H
+const STRIDE = PIXELS * 4
+const COLS = W / 3
+const ROWS = H / 3
 
 buffer shots: byte[8 * STRIDE]
 buffer composite: byte[STRIDE]
 buffer reference: byte[STRIDE]
+buffer matte: byte[STRIDE]
+buffer truth: byte[STRIDE]
+buffer subject: byte[PIXELS]
+buffer included: byte[8]
+buffer greenAvg: byte[8 * PIXELS]
+buffer weak: byte[COLS * ROWS]
+buffer strong: byte[COLS * ROWS]
+buffer rejected: byte[COLS * ROWS]
+buffer moving: byte[COLS * ROWS]
 
 field move[8] { dx: int, dy: int, loss: real }
+field source[8] { dx: int, dy: int }
 
 state rms = 0.0
+state rawRms = 0.0
+state backgroundRms = 0.0
+state rawBackgroundRms = 0.0
+state subjectRms = 0.0
+state rawSubjectRms = 0.0
+state foreground = 0
+state marked = 0
+state cleaned = 0
 state total = 8
 state used = 8
 state aligned = true
 state simulated = true
-state noise = 32
-state seed = 3517
+state noise = 23
+state anchor = 4
+state freeze = true
+state threshold = 42
 
-fn random() -> int {
-    seed = seed * 1664525 + 1013904223
-    return seed >>> 24
+rng noiseRoll = 3517
+
+fn shiftX(i: int) -> int = i == 0 ? 0 : (i * 5) % 13 - 6
+
+fn shiftY(i: int) -> int = i == 0 ? 0 : (i * 7) % 11 - 5
+
+pub fn balloonX(i: int) -> int = 332 + 31 * i + shiftX(i)
+
+pub fn balloonY(i: int) -> int = 158 - 13 * i + i * i / 2 + shiftY(i)
+
+// A lit envelope, burner and basket cross the sky between exposures. This
+// generator and its clean reference are excluded from motion detection.
+fn balloon(x: int, y: int) -> int {
+    if abs(x) > 24 || y < -25 || y > 45 {
+        return -1
+    }
+    if y > 32 {
+        if y >= 39 && abs(x) <= 4 {
+            return y == 39 ? 0x5EADF8 : 0x263EA5
+        }
+        if abs(x) == 4 {
+            return 0x21499C
+        }
+        return abs(x) <= 1 && y < 37 ? 0xABFFFF : -1
+    }
+    let rim = y <= 8 ? int(sqrt(real(max(0, 576 - sqr(y + 1))))) : 22 -
+        (y - 8) * 17 / 24
+    if abs(x) > rim {
+        return -1
+    }
+    let phase = abs(x) * 100 / max(1, rim)
+    let seam = (phase >= 25 && phase < 65) || phase >= 86
+    let rimLight = max(0, y - 10) * 3
+    let edge = (phase * phase) / 170
+    let red = clamp(255 - edge + rimLight, 0, 255)
+    let green = clamp((seam ? 67 : 190) - edge + rimLight, 0, 255)
+    let blue = clamp((seam ? 23 : 66) - edge / 2 + rimLight / 2, 0, 255)
+    return red | (green << 8) | (blue << 16)
 }
 
-fn shifted(i: int, x: int, y: int) -> int =
-    4 * (clamp(x, 0, W - 1) + clamp(y, 0, H - 1) * W) + i * STRIDE
+fn clean(j: int, object: int, k: int) -> int {
+    let v = object >= 0 ? (object >> (8 * k)) & 255 : reference[j + k]
+    return v * (255 - noise * 2) / 255 + noise
+}
 
 pub fn synth(grain: int) {
     simulated = true
     total = 8
-    seed = 7876
+    noiseRoll.seed(7876)
     noise = clamp(grain, 0, 48)
     each m in move {
         let i = m.index
-        let dx = i == 0 ? 0 : ((i * 5) % 13) - 6
-        let dy = i == 0 ? 0 : ((i * 7) % 11) - 5
+        let cx = balloonX(i)
+        let cy = balloonY(i)
         for y in 0..H {
+            let row = clamp(y - shiftY(i), 0, H - 1) * W
             for x in 0..W {
                 let j = 4 * (x + y * W) + i * STRIDE
-                let r = shifted(0, x - dx, y - dy)
-                let n = ((random() - 128) * noise) >> 7
+                let r = 4 * (clamp(x - shiftX(i), 0, W - 1) + row)
+                let object = balloon(x - cx, y - cy)
+                let n = (((noiseRoll.next() >>> 24) - 128) * noise) >> 7
                 for k in 0..3 {
-                    let v = reference[r + k] * (255 - noise * 2) / 255 + noise
-                    shots[j + k] = clamp(v + n + ((random() - 127) >> 4), 0, 255)
+                    let v = clean(r, object, k)
+                    shots[j + k] = clamp(v + n +
+                            (((noiseRoll.next() >>> 24) - 127) >> 4), 0, 255)
                 }
                 shots[j + 3] = 255
             }
@@ -50,19 +113,38 @@ pub fn synth(grain: int) {
     }
 }
 
-fn loss(i: int, dx: int, dy: int) -> int {
-    let off = i * STRIDE + 4 * (dy * W + dx)
+// A 3 by 3 average suppresses grain during registration. No smoothing is
+// applied to the high-resolution samples used to form the final image.
+fn prepare(i: int) {
+    let base = i * PIXELS
+    for y in 1..H - 1 {
+        for x in 1..W - 1 {
+            let j = base + y * W + x
+            var sum = 0
+            for dy in -1..=1 {
+                let at = 4 * (j + W * dy) + 1
+                sum += shots[at - 4] + shots[at] + shots[at + 4]
+            }
+            greenAvg[j] = (sum + 4) / 9
+        }
+    }
+}
+
+fn loss(i: int, dx: int, dy: int, fine: bool) -> int {
+    let off = i * PIXELS + dy * W + dx
+    let sx = fine ? 2 : 7
+    let sy = fine ? 2 : 5
     var error = 0
     var y = 11
     while y < H - 10 {
-        var j = 4 * (y * W + 12) + 1
-        let end = 4 * (y * W + W - 11)
+        var j = y * W + 12
+        let end = y * W + W - 11
         while j < end {
-            let d = shots[j] - shots[j + off]
-            error += min(d * d, 8100)
-            j += 4 * 9
+            let d = greenAvg[j] - greenAvg[j + off]
+            error += min(d * d, 1600)
+            j += sx
         }
-        y += 7
+        y += sy
     }
     return error
 }
@@ -71,13 +153,29 @@ pub fn register(n: int, fromCamera: bool) {
     total = clamp(n, 1, 8)
     simulated = !fromCamera
     for i in 0..total {
-        var best = loss(i, 0, 0)
+        prepare(i)
+        var best = loss(i, 0, 0, false)
         move[i].dx = 0
         move[i].dy = 0
         if i > 0 {
             for dy in -8..=8 {
                 for dx in -8..=8 {
-                    let v = loss(i, dx, dy)
+                    let v = loss(i, dx, dy, false)
+                    if v < best {
+                        best = v
+                        move[i].dx = dx
+                        move[i].dy = dy
+                    }
+                }
+            }
+            // Recheck the winning neighbourhood more densely. A sparse
+            // lattice alone can favour one-pixel errors in a dark noisy sky.
+            let px = move[i].dx
+            let py = move[i].dy
+            best = loss(i, px, py, true)
+            for dy in max(-8, py - 2)..=min(8, py + 2) {
+                for dx in max(-8, px - 2)..=min(8, px + 2) {
+                    let v = loss(i, dx, dy, true)
                     if v < best {
                         best = v
                         move[i].dx = dx
@@ -90,40 +188,215 @@ pub fn register(n: int, fromCamera: bool) {
     }
 }
 
-pub fn stack(n: int, align: bool) {
-    used = clamp(n, 1, total)
-    aligned = align
-    var metric = 0.0f64
-    for y in 0..H {
-        for x in 0..W {
-            var r = 0
-            var g = 0
-            var b = 0
-            var num = 0
-            let dst = 4 * (y * W + x)
-            for i in 0..used {
-                let u = align ? x + move[i].dx : x
-                let v = align ? y + move[i].dy : y
-                if u < 0 || u >= W || v < 0 || v >= H {
+// Compare every 3 by 3 colour average to the anchor. Eight bits identify the
+// exposures that disagree at each site. Pad each donor independently to cover
+// the antialiased edge of a moving subject without importing that donor's blur.
+fn block(i: int, x: int, y: int) -> int {
+    var r = 0
+    var g = 0
+    var b = 0
+    for q in 0..3 {
+        let j = i * STRIDE + 4 * (x + (y + q) * W)
+        for k in 0..3 {
+            r += shots[j + 4 * k]
+            g += shots[j + 4 * k + 1]
+            b += shots[j + 4 * k + 2]
+        }
+    }
+    return ((r + 4) / 9) | (((g + 4) / 9) << 8) | (((b + 4) / 9) << 16)
+}
+
+fn detect() {
+    for row in 0..ROWS {
+        for col in 0..COLS {
+            let at = row * COLS + col
+            let sample = block(anchor, col * 3, row * 3)
+            var lo = 0
+            var hi = 0
+            for i in 0..total {
+                if included[i] == 0 || i == anchor {
                     continue
                 }
-                let src = i * STRIDE + 4 * (u + v * W)
-                r += shots[src]
-                g += shots[src + 1]
-                b += shots[src + 2]
-                num += 1
-            }
-            composite[dst] = (r + num / 2) / num
-            composite[dst + 1] = (g + num / 2) / num
-            composite[dst + 2] = (b + num / 2) / num
-            composite[dst + 3] = 255
-            if simulated {
-                for k in 0..3 {
-                    let target = reference[dst + k] * (255 - noise * 2) / 255 + noise
-                    metric += double(sqr(target - composite[dst + k]))
+                let x = col * 3 + source[i].dx
+                let y = row * 3 + source[i].dy
+                if x < 0 || y < 0 || x + 3 > W || y + 3 > H {
+                    continue
                 }
+                let donor = block(i, x, y)
+                let r = abs((sample & 255) - (donor & 255))
+                let g = abs((sample & 65280) - (donor & 65280)) >> 8
+                let b = abs((sample >> 16) - (donor >> 16))
+                let delta = max(r, max(g, b))
+                if delta >= threshold {
+                    lo = lo | (1 << i)
+                }
+                if delta * 2 >= 3 * threshold {
+                    hi = hi | (1 << i)
+                }
+            }
+            weak[at] = lo
+            strong[at] = hi
+        }
+    }
+    marked = 0
+    cleaned = 0
+    for y in 0..ROWS {
+        for x in 0..COLS {
+            var once = 0
+            var flags = 0
+            for v in max(0, y - 1)..min(ROWS, y + 2) {
+                for u in max(0, x - 1)..min(COLS, x + 2) {
+                    let at = v * COLS + u
+                    flags = flags | strong[at] | (once & weak[at])
+                    once = once | weak[at]
+                }
+            }
+            var count = 0
+            var bits = flags
+            while bits > 0 {
+                bits = bits & (bits - 1)
+                count += 1
+            }
+            // If half or more exposures disagree, pin the anchor exactly.
+            // Else average only the matching donors with it. This suppresses
+            // grain where the moving subject has already left the scene.
+            let keep = count * 2 >= used
+            moving[y * COLS + x] = keep ? 255 : 0
+            rejected[y * COLS + x] = flags
+            marked += keep ? 9 : 0
+            cleaned += flags != 0 && !keep ? 9 : 0
+        }
+    }
+    // Close single-block gaps between two pinned neighbours. A provisional
+    // value of 1 prevents this pass from growing a bridge recursively.
+    for y in 1..ROWS - 1 {
+        for x in 1..COLS - 1 {
+            let at = y * COLS + x
+            if moving[at] != 0 || rejected[at] == 0 {
+                continue
+            }
+            let vertical = moving[at - COLS] == 255 && moving[at + COLS] == 255
+            let horizontal = moving[at - 1] == 255 && moving[at + 1] == 255
+            if vertical || horizontal {
+                moving[at] = 1
+                marked += 9
+                cleaned -= 9
             }
         }
     }
-    rms = real(sqrt(metric / double(W * H * 3)))
+}
+
+pub fn stack(n: int, align: bool) {
+    used = clamp(n, 1, total)
+    anchor = clamp(anchor, 0, total - 1)
+    threshold = clamp(threshold, 8, 160)
+    aligned = align
+    // Include the anchor first, then the earliest other exposures.
+    for i in 0..8 {
+        included[i] = i == anchor || i < used - (anchor >= used ? 1 : 0) ? 1 : 0
+        source[i].dx = align ? move[i].dx - move[anchor].dx : 0
+        source[i].dy = align ? move[i].dy - move[anchor].dy : 0
+    }
+    detect()
+    var metric = .0f64
+    var raw = .0f64
+    var subjectError = .0f64
+    var rawSubjectError = .0f64
+    foreground = 0
+    let cx = balloonX(anchor)
+    let cy = balloonY(anchor)
+    for y in 0..H {
+        let row = clamp(y - shiftY(anchor), 0, H - 1) * W
+        for x in 0..W {
+            let p = y * W + x
+            let dst = 4 * p
+            let original = anchor * STRIDE + dst
+            let cell = y / 3 * COLS + x / 3
+            let flag = moving[cell] != 0 ? 255 : 0
+            let excluded = freeze ? rejected[cell] : 0
+            matte[dst] = flag
+            matte[dst + 1] = flag
+            matte[dst + 2] = flag
+            matte[dst + 3] = 255
+            if freeze && flag != 0 {
+                for k in 0..3 {
+                    composite[dst + k] = shots[original + k]
+                }
+            } else {
+                var r = 0
+                var g = 0
+                var b = 0
+                var count = 0
+                for i in 0..total {
+                    if included[i] == 0 || (excluded & (1 << i)) != 0 {
+                        continue
+                    }
+                    let u = x + source[i].dx
+                    let v = y + source[i].dy
+                    if u < 0 || u >= W || v < 0 || v >= H {
+                        continue
+                    }
+                    let src = i * STRIDE + 4 * (u + v * W)
+                    r += shots[src]
+                    g += shots[src + 1]
+                    b += shots[src + 2]
+                    count += 1
+                }
+                composite[dst] = (r + count / 2) / count
+                composite[dst + 1] = (g + count / 2) / count
+                composite[dst + 2] = (b + count / 2) / count
+            }
+            composite[dst + 3] = 255
+            if simulated {
+                let j = 4 * (clamp(x - shiftX(anchor), 0, W - 1) + row)
+                let object = balloon(x - cx, y - cy)
+                let isSubject = object >= 0
+                subject[p] = isSubject ? 1 : 0
+                foreground += isSubject ? 1 : 0
+                for k in 0..3 {
+                    let target = clean(j, object, k)
+                    truth[dst + k] = target
+                    let a = double(sqr(target - shots[original + k]))
+                    let b = double(sqr(target - composite[dst + k]))
+                    raw += a
+                    metric += b
+                    if isSubject {
+                        rawSubjectError += a
+                        subjectError += b
+                    }
+                }
+                truth[dst + 3] = 255
+            }
+        }
+    }
+    rms = simulated ? real(sqrt(metric / double(PIXELS * 3))) : -1.0
+    rawRms = simulated ? real(sqrt(raw / double(PIXELS * 3))) : -1.0
+    backgroundRms = simulated ? real(
+        sqrt((metric - subjectError) / double((PIXELS - foreground) * 3))) : -1.0
+    rawBackgroundRms =
+        simulated ? real(
+        sqrt((raw - rawSubjectError) / double((PIXELS - foreground) * 3))) : -1.0
+    subjectRms = simulated ? real(sqrt(subjectError / double(foreground * 3))) : -1.0
+    rawSubjectRms = simulated ? real(
+        sqrt(rawSubjectError / double(foreground * 3))) : -1.0
+}
+
+test "the selected frame survives motion and counts in a single exposure" {
+    simulated = false
+    total = 2
+    anchor = 1
+    for y in 27..51 {
+        for x in 27..51 {
+            shots[STRIDE + 4 * (y * W + x)] = 220
+        }
+    }
+    let j = 4 * (36 * W + 36)
+    stack(2, false)
+    assert matte[j] == 255 && composite[j] == 220
+    assert rms == -1.0 && rawRms == -1.0
+    freeze = false
+    stack(2, false)
+    assert composite[j] == 110
+    stack(1, false)
+    assert composite[j] == 220 && marked == 0
 }

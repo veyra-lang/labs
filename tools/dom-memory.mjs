@@ -3,7 +3,14 @@
 import { setImmediate as tick } from 'node:timers/promises'
 import { writeFileSync as write } from 'node:fs'
 import assert from 'node:assert/strict'
-import { createRoot, createElement as h, useState, createRows } from '../packages/react/dom.mjs'
+import {
+  createRoot,
+  createElement as h,
+  useState,
+  useReducer,
+  useLayoutEffect,
+  createRows,
+} from '../packages/react/dom.mjs'
 
 if (!global.gc) throw Error('Use node --expose-gc tools/dom-memory.mjs')
 const count = 65536
@@ -84,6 +91,60 @@ const remainingStateBytes = state.deref()?.byteLength ?? 0
 assert.equal(remainingStateBytes, 0)
 stale(1)
 assert.ok(retained.every(root => typeof root.unmount === 'function'))
+const weak = []
+function watch(kind, value) {
+  weak.push({ kind, ref: new WeakRef(value) })
+  return value
+}
+function failed(props) {
+  const [, dispatch] = useState(props.input)
+  retained.push(dispatch)
+  throw new Error('partial render')
+}
+function interactive({ input, mode }) {
+  const [, dispatch] = useReducer((current, n) => current + n + input.length, 0)
+  const [, setValue] = useState(input)
+  retained.push(dispatch, setValue)
+  useLayoutEffect(
+    () => () => {
+      if (mode === 'cleanup') throw Error('cleanup test')
+    },
+    [],
+  )
+  return h('b', null, 'ready')
+}
+function hostScenario(mode) {
+  const host = watch(mode + ' container', new Host())
+  const payload = watch(mode + ' payload', new Uint8Array(4 << 20))
+  if (mode === 'rows') {
+    const rows = createRows(host, { key: x => x, text: x => payload.length + x })
+    retained.push(rows)
+    rows.render([1, 2])
+    rows.unmount()
+    return
+  }
+  const root = createRoot(host)
+  retained.push(root)
+  if (mode === 'partial') {
+    assert.throws(() => root.render(h(failed, { input: payload })), /partial/)
+    root.render(h('span', null, 'recovered'))
+  } else root.render(h(interactive, { input: payload, mode }))
+  if (mode === 'cleanup') assert.throws(() => root.unmount(), /cleanup test/)
+  else root.unmount()
+}
+for (const mode of ['rows', 'regular', 'partial', 'cleanup']) hostScenario(mode)
+// Concurrent compilation can keep a selector's captures alive past the
+// first forced collection. Always record the same three observation points,
+// with a new event-loop turn after each dereference. The last must be empty.
+const observations = []
+for (let pass = 0; pass < 3; pass++) {
+  if (pass) await new Promise(resolve => setTimeout(resolve, 25))
+  await collect()
+  observations.push(weak.filter(item => item.ref.deref()).map(item => item.kind))
+}
+const remaining = observations.at(-1)
+assert.deepEqual(remaining, [])
+for (const item of retained) if (typeof item === 'function') item(2)
 const result = {
   when: new Date().toISOString(),
   node: process.version,
@@ -91,8 +152,12 @@ const result = {
   summary,
   stateBytes: 4 << 20,
   remainingStateBytes,
+  additionalChecks: weak.map(item => item.kind),
+  observations,
+  remaining,
   scope:
-    'Node with forced collection and a minimal DOM host. Holds all three unmounted roots and the stale state setter. Measures reachability of large private Wasm buffers and one state value, excluding the shared small-list caches and process memory.',
+    'Node with forced collection and a minimal DOM host. Holds unmounted roots, including a failed mount and a throwing cleanup, plus old state and reducer dispatchers. Checks private Wasm buffers, one state value and four host and payload pairs. For those pairs, each observation follows five collections. The three observations are separated by at least 25 ms. Excludes shared small-list caches, process and browser memory.',
 }
-write('results/dom-memory.json', JSON.stringify(result, null, 2) + '\n')
+if (process.argv.includes('--write'))
+  write('results/dom-memory-0.2.0.json', JSON.stringify(result, null, 2) + '\n')
 console.log(summary, remainingStateBytes, 'retained bytes in the state value')

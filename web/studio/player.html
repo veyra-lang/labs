@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Veyra game</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{color-scheme:dark;font:600 16px/1.35 system-ui,sans-serif;color:#fff9ed;background:#1a2229}
+body{margin:0;overflow:hidden}
+main{position:fixed;inset:0;isolation:isolate;outline:0}
+header{position:fixed;top:max(env(safe-area-inset-top),12px);left:14px;right:14px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;pointer-events:none}
+header div,button,#tip{padding:10px 16px;background:#0e161fe8;border-radius:8px;max-width:100%;margin:0}
+button{color:inherit;pointer-events:auto;cursor:pointer;border:1px solid #fff9;font:inherit}
+button:hover{background:#313d4d}
+strong{font-size:clamp(16px,2.4vw,25px);overflow-wrap:anywhere;letter-spacing:-.03em}
+output{color:#fcd463;display:block;font-size:14px}
+#tip{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);text-align:center;pointer-events:none;font-size:14px}
+#pad{bottom:max(15px,env(safe-area-inset-bottom))}
+#finish,#error{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;padding:clamp(22px,6vw,50px);background:#171f26f5;min-width:min(420px,92vw);border-radius:8px}
+h1{font-size:clamp(24px,4vw,44px);line-height:1.04;letter-spacing:-.04em;margin:0}
+#again{background:#ffbc5b;color:#1a1b1b;border:0;padding:14px 28px}
+@media (pointer:coarse),(max-width:760px){#tip{display:none}header{font-size:13px}header div,button{padding:8px 11px}}
+/*TOUCH*/
+</style></head>
+<body><main id="game" tabindex="-1"></main>
+<header><div><strong id="name"></strong><output id="score"></output></div><button id="restart">Restart</button></header>
+<p id="tip"></p><div id="pad" class="pad-controls" role="group"></div>
+<section id="finish" hidden><h1 id="end"></h1><p id="result"></p><button id="again">Play again</button></section>
+<p id="error" role="alert" hidden></p>
+<script type="text/plain" id="data">/*SCENE*/</script>
+<script>/*PLAYER*/</script>
+<script type="text/plain" id="licenses">/*CREDITS*/</script>
+</body></html>

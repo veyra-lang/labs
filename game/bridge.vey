@@ -5,3 +5,13 @@ pub fn fly(ax: real, ay: real, held: bool, auto: bool) {
     let steering = turn() |> clamp(25.0, 140.0)
     tick(ax, ay, held, auto, v, extra, steering, sat(assist()))
 }
+
+// Both sets of controls reach the same fixed tick. Recording the two
+// steering axes of the wingman makes a replay independent of model changes.
+pub fn flyPair(ax: real, ay: real, held: bool,
+    allyX: real, allyY: real, shortcut: bool) {
+    wingInputX = clamp(allyX, -1.0, 1.0)
+    wingInputY = clamp(allyY, -1.0, 1.0)
+    aimingCut = shortcut && cutOpen()
+    fly(ax, ay, held, false)
+}

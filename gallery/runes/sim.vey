@@ -10,7 +10,9 @@ buffer runes: real[120]
 buffer line: real[40]
 
 state points = 0
-state seed = 9126
+
+rng seed = xorshift32(9126)
+
 state ritual = 0
 state hearts = 3
 state roundNo = 0
@@ -24,13 +26,6 @@ state confidence = 0.0
 state loss = 0.0
 state edits = 0
 state feedback = 0
-
-fn rnd() -> real {
-    seed ^= seed << 13
-    seed ^= seed >>> 17
-    seed ^= seed << 5
-    return real(seed >>> 8) * (1.0 / 16777216.0)
-}
 
 pub fn begin() {
     points = 0
@@ -103,21 +98,21 @@ fn learnStroke(id: int) {
 
 pub fn train() {
     Spell.seed(1325)
-    seed = 25165
+    seed.seed(25165)
     for i in 0..1560 {
         let id = i % 3
-        let flip = rnd() > .5
-        let theta = (rnd() - .5) * .51
+        let flip = seed.real() > .5
+        let theta = (seed.real() - .5) * .51
         let sn = sin(theta)
         let cs = cos(theta)
-        let scaleX = .82 + .4 * rnd()
-        let scaleY = .82 + .4 * rnd()
+        let scaleX = .82 + .4 * seed.real()
+        let scaleY = .82 + .4 * seed.real()
         for k in 0..M {
             let at = id * 40 + 2 * (flip ? 19 - k : k)
             let x = runes[at] * scaleX
             let y = runes[at + 1] * scaleY
-            Spell.input[2 * k] = x * cs - y * sn + (rnd() - .5) * .24
-            Spell.input[2 * k + 1] = x * sn + y * cs + (rnd() - .5) * .24
+            Spell.input[2 * k] = x * cs - y * sn + (seed.real() - .5) * .24
+            Spell.input[2 * k + 1] = x * sn + y * cs + (seed.real() - .5) * .24
         }
         for j in 0..3 {
             Spell.target[j] = real(int(id == j))
@@ -148,6 +143,25 @@ fn distinct() -> bool {
 pub fn custom(id: int) -> bool {
     if id < 0 || id >= 3 || !normalizeStroke() {
         return false
+    }
+    // Reject a repeated template before spending two training runs on a
+    // change that cannot separate the two classes in either direction.
+    for other in 0..3 {
+        if other == id {
+            continue
+        }
+        var forward = 0.0
+        var backward = 0.0
+        for j in 0..M {
+            for axis in 0..2 {
+                let v = line[2 * j + axis]
+                forward += sqr(v - runes[40 * other + 2 * j + axis])
+                backward += sqr(v - runes[40 * other + 2 * (M - j - 1) + axis])
+            }
+        }
+        if min(forward, backward) < .001 {
+            return false
+        }
     }
     for i in 0..40 {
         backup[i] = runes[id * 40 + i]
@@ -190,7 +204,122 @@ pub fn recognize() -> int {
     return best
 }
 
+// A ridge changes the path of falling water. Lightning reaches a root
+// only along a continuous wet channel, including every sample in between.
+const BANK = 20
+const DROPS = 48
+
+field rain[DROPS] { x: real, y: real, vx: real, vy: real, landed: bool, alive: bool }
+field stream[2 * BANK + 1] { wet: bool, powered: bool }
+
+state ridge = false
+state effect = 0
+state age = 0.0
+state leftPool = 0
+state rightPool = 0
+state lit = 0
+state streak = 0
+state bestStreak = 0
+
+pub fn heightAt(x: real) -> real = ridge ? max(0.0, .55 - abs(x) * .78) : 0.0
+
+fn dry() {
+    ridge = false
+    leftPool, rightPool = 0, 0
+    each r in stream {
+        r.wet = false;
+        r.powered = false
+    }
+    each drop in rain {
+        drop.alive = false
+    }
+}
+
+fn flow() {
+    effect = 1
+    age = 0.0
+    each p in rain {
+        // First the right root, then the left, then both at once.
+        let right = ritual == 0 || ritual == 2 && p.index % 2 == 0
+        p.x = (right ? 1.0 : -1.0) * (.018 + seed.real() * .094)
+        p.y = .81 + seed.real() * .25 + real(p.index) * .009
+        p.vx = 0.0;
+        p.vy = 0.0
+        p.landed = false
+        p.alive = true
+    }
+}
+
+fn rainfall(dt: real) {
+    each p in rain {
+        if !p.alive {
+            continue
+        }
+        let sign = p.x < 0.0 ? -1.0 : 1.0
+        if !p.landed {
+            p.vy -= 3.9 * dt
+            p.y += p.vy * dt
+            if p.y > heightAt(p.x) {
+                continue
+            }
+            if !ridge {
+                p.alive = false
+                continue
+            }
+            p.landed = true
+            p.vx = sign * abs(p.vy) * .32
+            stream[BANK].wet = true
+        }
+        let from = p.vy == 0.0 ? int(abs(p.x) * real(BANK) / .77) : 0
+        p.vy = 0.0
+        p.vx += sign * 2.95 * dt
+        p.x += p.vx * dt
+        p.y = heightAt(p.x)
+        let to = min(BANK, int(abs(p.x) * real(BANK) / .77))
+        for j in from..=to {
+            stream[BANK + int(sign) * j].wet = true
+        }
+        if to == BANK {
+            p.alive = false
+            if sign < 0.0 {
+                leftPool += 1
+            } else {
+                rightPool += 1
+            }
+        }
+    }
+}
+
+fn joined(direction: int) -> bool {
+    for k in 0..=BANK {
+        if !stream[BANK + k * direction].wet {
+            return false
+        }
+    }
+    return true
+}
+
+pub fn conductive() -> bool {
+    let left = leftPool > 0 && joined(-1)
+    let right = rightPool > 0 && joined(1)
+    return ritual == 0 ? right : ritual == 1 ? left : left && right
+}
+
+fn illuminate() {
+    each s in stream {
+        s.powered = s.wet
+    }
+    lit |= 1 << ritual
+    ritual += 1
+    effect = 2
+    age = 0.0
+}
+
 pub fn start() {
+    dry()
+    effect, age = 0, 0.0
+    ritual, lit = 0, 0
+    streak, bestStreak = 0, 0
     running = false
     result = 0
     hearts = 3
@@ -232,9 +361,22 @@ pub fn reset() {
 
 fn advance(ok: bool) {
     if ok {
+        if goal == 0 {
+            ridge = true
+        }
+        if goal == 1 {
+            flow()
+        }
+        if goal == 2 {
+            illuminate()
+        }
         roundNo += 1
+        streak += 1
+        bestStreak = max(streak, bestStreak)
         feedback = 1
+        goal = roundNo % 3
     } else {
+        streak = 0
         hearts -= 1
         feedback = -1
     }
@@ -243,18 +385,17 @@ fn advance(ok: bool) {
         running = false
         return
     }
-    if roundNo == 9 {
+    if lit == 7 {
         result = 1
         running = false
         return
     }
-    goal = (goal + 1 + int(rnd() > .5)) % 3
-    limit = max(2.6, 6.6 - real(roundNo) * .47)
+    limit = max(3.2, 7.0 - real(roundNo) * .43)
     seconds = limit
 }
 
 pub fn cast() -> int {
-    if result != 0 {
+    if result != 0 || effect != 0 {
         return -1
     }
     last = recognize()
@@ -263,11 +404,38 @@ pub fn cast() -> int {
         return -1
     }
     running = true
-    advance(last == goal)
+    if last == 1 && !ridge {
+        flow()
+    }
+    advance(last == goal && (last != 2 || conductive()))
     return last
 }
 
 pub fn step(dt: real) {
+    if dt <= 0.0 || result != 0 && age > 1.4 {
+        return
+    }
+    // A lower frame rate changes the sampling density of the drawing,
+    // but no droplet may tunnel through the summit or skip a wet cell.
+    if effect != 0 {
+        var rest = min(dt, 2.0)
+        while rest > 0.0 {
+            let frame = min(rest, 1.0 / 120.0)
+            age += frame
+            if effect == 1 {
+                rainfall(frame)
+            }
+            rest -= frame
+        }
+        if effect == 1 && age >= 1.32 {
+            effect = 0
+        }
+        if effect == 2 && age >= .84 && result == 0 {
+            effect = 0
+            dry()
+        }
+        return
+    }
     guard running && result == 0 else {
         return
     }
@@ -276,6 +444,18 @@ pub fn step(dt: real) {
         points = 0
         advance(false)
     }
+}
+
+test "a ridge splits the stream and lightning needs every wet cell" {
+    start()
+    ritual = 2
+    ridge = true
+    flow()
+    step(1.5)
+    assert leftPool == 24 && rightPool == 24
+    assert conductive()
+    stream[3].wet = false
+    assert !conductive()
 }
 
 test "identical glyphs cannot replace two spells" {

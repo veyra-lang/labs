@@ -8,6 +8,7 @@ import fib from '../examples/fibonacci.vey'
 import path from '../examples/route.vey'
 import wave from '../examples/wave.vey'
 import { pilotPanel } from './pilot-panel.mjs'
+import { flightCaseEn, flightCaseRu } from './flight-case.mjs'
 import xor from '../examples/xor.vey'
 import attention from '../examples/attention.vey'
 import classifier from '../examples/classifier.vey'
@@ -44,6 +45,7 @@ export function laboratory(sim, tr, notify, deploy) {
   const blobUrl = URL.createObjectURL(new Blob([__WORKER__], { type: 'text/javascript' }))
   const ai = pilotPanel(sim, tr, blobUrl, deploy)
   const codes = sim.sources
+  const original = sim.live.bytes.slice()
   const presets = [
     ['current', 'Текущая модель', 'Current model', () => sim.profile],
     [
@@ -153,6 +155,56 @@ export function laboratory(sim, tr, notify, deploy) {
           ),
     )
   }
+  function showStudy() {
+    const copy = tr(flightCaseRu, flightCaseEn)
+    $('#flightStudy').scrollTop = 0
+    $('#studyTitle').textContent = copy.trial[0]
+    $('#studyTry').textContent = copy.experiment
+    $('#studyDesign').textContent = copy.design
+    $('#studyAlt').textContent = copy.alternative
+    $('#studyLimit').textContent = copy.limit
+    const before = $('#originalDistance'),
+      after = $('#appliedDistance'),
+      note = $('#trialNote')
+    before.textContent = after.textContent = '…'
+    const metres = n =>
+      n.toLocaleString(tr('ru-RU', 'en-US'), {
+        maximumFractionDigits: 2,
+        minimumFractionDigits: 2,
+      }) + tr('\u00a0м', '\u00a0m')
+    note.textContent = tr('Сравниваю дистанции…', 'Comparing distances…')
+    const run = (worker = new Worker(blobUrl))
+    const fail = () => {
+      if (worker !== run) return
+      stop()
+      before.textContent = after.textContent = '—'
+      note.textContent = tr(
+        'Один из полётов прервался. Проверь модель на вкладке «Полёт».',
+        'A flight stopped. Check the applied model in Flight.',
+      )
+    }
+    run.onerror = fail
+    run.onmessage = ({ data }) => {
+      if (worker !== run) return
+      if (data.error) return fail()
+      stop()
+      before.textContent = metres(data.before)
+      after.textContent = metres(data.after)
+      const delta = data.after - data.before
+      note.textContent =
+        Math.abs(delta) < 0.005
+          ? tr(
+              'Одинаковая дистанция с точностью до сантиметра.',
+              'The distances match to the nearest centimetre.',
+            )
+          : delta > 0
+            ? tr('Текущая модель пролетела дальше на ', 'The applied model flew farther by ') +
+              metres(delta)
+            : tr('Текущая модель отстала на ', 'The applied model trailed by ') + metres(-delta)
+    }
+    timeout = setTimeout(fail, 3500)
+    run.postMessage({ job: 'trial', original, applied: sim.live.bytes })
+  }
   function showTab(next) {
     stop()
     ai.stop()
@@ -162,9 +214,11 @@ export function laboratory(sim, tr, notify, deploy) {
       btn.classList.toggle('active', current)
       btn.setAttribute('aria-pressed', current)
     }
-    $('#editorView').hidden = tab === 'bench' || tab === 'ai'
+    $('#editorView').hidden = tab !== 'profile' && tab !== 'examples'
+    $('#flightStudy').hidden = tab !== 'study'
     $('#aiView').hidden = tab !== 'ai'
     $('#benchView').hidden = tab !== 'bench'
+    if (tab === 'study') return showStudy()
     if (tab === 'bench') {
       chart(bench)
       return

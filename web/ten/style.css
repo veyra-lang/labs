@@ -1,0 +1,450 @@
+.ten {
+  padding: 46px 0 90px;
+}
+.ten [hidden] {
+  display: none !important;
+}
+.ten-intro,
+.ten-turn,
+.ten-actions,
+.ten-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+}
+.ten-intro h1 {
+  font-size: clamp(36px, 5.6vw, 82px);
+  max-width: 18em;
+  line-height: 1.04;
+  letter-spacing: -0.06em;
+  margin: 0;
+}
+.ten-intro a,
+.ten-turn a,
+.ten-actions a {
+  font-size: 16px;
+  font-weight: 800;
+  text-underline-offset: 4px;
+}
+.ten-summary {
+  margin: 20px 0 38px;
+  max-width: 70ch;
+  font-size: clamp(17px, 1.55vw, 23px);
+  line-height: 1.52;
+  color: var(--sub);
+}
+.ten-layout {
+  display: grid;
+  grid-template-columns: minmax(222px, 24%) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(24px, 5vw, 82px);
+  padding-top: 2rem;
+  border-top: 1px solid var(--hair);
+  scroll-margin-top: 12px;
+}
+.ten-nav {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  max-height: calc(100dvh - 45px);
+  overflow-y: auto;
+}
+.ten-nav a {
+  display: flex;
+  align-items: baseline;
+  gap: 15px;
+  text-decoration: none;
+  font-size: clamp(15px, 1.22vw, 18px);
+  line-height: 1.27;
+  padding: 13px 2px;
+  color: #42473d;
+  border-bottom: 1px solid var(--hair);
+}
+.ten-nav span,
+.ten-context,
+.ten-line,
+.ten-command,
+.ten-art {
+  font: 500 14px/1.5 var(--mono);
+}
+.ten-nav span {
+  color: var(--sub);
+}
+.ten-nav a[aria-current],
+.ten-nav a[aria-current] span,
+.ten-nav a:hover,
+.ten-context {
+  color: var(--red);
+}
+.ten-nav a[aria-current] {
+  font-weight: 800;
+  border-bottom: 2px solid currentColor;
+}
+.ten-picker {
+  display: none;
+}
+.ten-context {
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+  margin: 0 0 11px;
+}
+.ten-program {
+  min-width: 0;
+  scroll-margin-top: 34px;
+}
+.ten-program h2 {
+  max-width: 28ch;
+  font-size: clamp(30px, 3.55vw, 55px);
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+  margin: 0 0 16px;
+}
+.ten-lede,
+.ten-explain p {
+  font-size: clamp(16px, 1.28vw, 20px);
+  line-height: 1.56;
+  margin: 0;
+  max-width: 73ch;
+}
+.ten-line,
+.ten-command {
+  color: #143937;
+  background: #e6e9dc;
+  border-left: 3px solid #19755b;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px 17px;
+  margin: 18px 0;
+  font-size: clamp(13px, 1.23vw, 17px);
+}
+.ten-controls {
+  gap: 6px;
+  justify-content: flex-start;
+}
+.ten-controls button {
+  font:
+    800 15px Manrope,
+    Arial,
+    sans-serif;
+  min-height: 44px;
+  background: transparent;
+  padding: 7px 16px;
+  border: 1px solid #bcbfb3;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.ten-controls button:hover {
+  background: #e8e5da;
+}
+.ten-controls button[aria-pressed='true'] {
+  background: #1b2822;
+  color: #fff;
+  border-color: #1b2822;
+}
+.ten-chart {
+  background: #faf8ee;
+  border-block: 1px solid var(--hair);
+  margin: 16px 0 26px;
+}
+.ten-art {
+  max-width: 100%;
+}
+.ten-art canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ten-results {
+  display: block;
+  margin: 0;
+  font:
+    800 clamp(15px, 1.24vw, 18px)/1.5 Manrope,
+    Arial,
+    sans-serif;
+  padding: 13px 16px;
+  background: #dfead8;
+  color: #184836;
+}
+.ten-results[data-state='error'] {
+  background: #fee4da;
+  color: #89280b;
+}
+.ten-explain {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px 40px;
+}
+.ten-program h3 {
+  font-size: clamp(21px, 1.85vw, 27px);
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  margin: 0 0 9px;
+}
+.ten-explain p {
+  font-size: clamp(15px, 1.2vw, 18px);
+  color: var(--sub);
+}
+.ten-actions {
+  padding: 24px 0 30px;
+  border-bottom: 1px solid var(--hair);
+  justify-content: flex-start;
+}
+.ten-program .ten-file {
+  margin: 33px 0 15px;
+}
+.ten-command {
+  color: var(--ink);
+  border-left: none;
+  background: #ebe9e1;
+}
+.ten-turn {
+  border-top: 1px solid var(--hair);
+  margin-top: 32px;
+  padding-top: 24px;
+}
+.ten-program .snippet-top {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.ten-program .snippet-top a {
+  margin-left: auto;
+}
+.ten-program .snippet-top button {
+  margin-left: 0;
+}
+.ten-program .snippet pre {
+  max-height: none;
+}
+.ten-grid,
+.ten-box-list {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  padding: 24px 8px;
+  gap: 6px;
+}
+.ten-grid span,
+.ten-box-list > div,
+.ticks > div {
+  background: #e7e6d9;
+  text-align: center;
+  padding: 11px 1px;
+  color: #1b332f;
+}
+.ten-grid .omitted {
+  background: #ffd9c6;
+  color: #ae2e07;
+}
+.ten-box-list {
+  display: flex;
+  align-items: stretch;
+}
+.ten-box-list > div {
+  flex: 1;
+}
+.ten-art b,
+.ten-art small {
+  display: block;
+  font: 500 clamp(13px, 1.2vw, 17px)/1.55 var(--mono);
+}
+.ten-art b {
+  font-size: clamp(18px, 2.4vw, 36px);
+  letter-spacing: -0.04em;
+}
+.ten-box-list .on,
+.ten-grid .down {
+  background: #234d46;
+  color: #faf8ee;
+}
+.ticks {
+  grid-template-columns: repeat(12, 1fr);
+}
+.jump-table {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+  max-width: 465px;
+  margin: 12px auto 22px;
+}
+.jump-table > * {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.jump-table button {
+  border: 0;
+  font: 500 15px/1 var(--mono);
+  cursor: pointer;
+  padding: 0;
+}
+.jump-table .won {
+  background: #145746;
+  color: #fff;
+}
+.jump-table .lost {
+  background: #ede2d5;
+  color: #953218;
+}
+.jump-table button:hover,
+.jump-table button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px #fa5d21;
+}
+.ten-selected {
+  text-align: center;
+  margin: 15px 0 0;
+  font: inherit;
+}
+@media (max-width: 840px) {
+  .ten {
+    padding-top: 24px;
+  }
+  .ten-nav {
+    display: none;
+  }
+  .ten-layout {
+    display: block;
+    padding-top: 18px;
+  }
+  .ten-picker {
+    display: grid;
+    gap: 7px;
+    margin-bottom: 20px;
+    font-size: 14px;
+    scroll-margin-top: 12px;
+  }
+  .ten-picker select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    font-size: 15px;
+  }
+  .ten-context {
+    font-size: 12px;
+  }
+  .ten-summary {
+    margin: 14px 0 24px;
+  }
+  .ten-explain {
+    grid-template-columns: 1fr;
+  }
+  .ten-program h2 {
+    font-size: clamp(26px, 5.2vw, 39px);
+  }
+  .ten-line,
+  .ten-command {
+    font-size: 13px;
+    padding: 12px;
+  }
+  .ten-intro a,
+  .ten-turn a,
+  .ten-actions a {
+    font-size: 15px;
+  }
+}
+@media (max-width: 520px) {
+  .ten-controls button {
+    font-size: 13px;
+    padding: 7px 11px;
+  }
+  .ten-program .snippet-top a {
+    margin-left: 0;
+  }
+  .ten-program .snippet-top {
+    justify-content: flex-start;
+  }
+  .ten-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .ten-box-list {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #tickets .ten-box-list {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .ticks {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .ten-art b {
+    font-size: 20px;
+  }
+  .jump-table {
+    gap: 2px;
+  }
+  .jump-table button {
+    font-size: 12px;
+  }
+  .ten-chart {
+    margin-block: 13px 22px;
+  }
+}
+.ten-nav {
+  gap: 0;
+}
+.ten-start {
+  display: flex;
+  gap: 4px 16px;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.ten-start .ten-context {
+  margin: 0;
+}
+.ten-start .text-link {
+  padding-block: 5px;
+  font-size: 14px;
+}
+.ten-art {
+  position: relative;
+}
+.ten-probe {
+  padding: 10px 14px;
+  display: grid;
+  gap: 6px;
+  color: #313837;
+  font-size: 14px;
+}
+.ten-probe input {
+  width: 100%;
+  margin: 0;
+  accent-color: #1a6352;
+}
+.ten-marker {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  left: 2%;
+  height: 0;
+  width: 1px;
+  background: #282c25aa;
+  padding-bottom: 30%;
+}
+.ten-marker.vertical {
+  height: 1px;
+  width: 96%;
+  padding: 0;
+}
+.ten-program .ten-turn a {
+  text-decoration: underline;
+}
+@media (max-width: 560px) {
+  .ten-probe {
+    font-size: 12px;
+  }
+  .ten-start .text-link {
+    min-height: 36px;
+    padding: 4px 0;
+  }
+  .ten-intro h1 {
+    font-size: 36px;
+    letter-spacing: -0.043em;
+  }
+  .ten-start {
+    gap: 2px 9px;
+  }
+}

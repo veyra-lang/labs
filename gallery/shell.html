@@ -4,7 +4,7 @@
 <link rel="icon" href="__FAVICON__">
 <style>/*CSS*/</style></head>
 <body>
-<header><a href="../../index.html#gallery" class="home"><!--MARK--><span>VEYRA</span></a>
+<header><a href="../../index.html#gallery" class="home" aria-label="Veyra"><!--MARK--><span>VEYRA</span></a>
   <div id="brand"><strong>__NAME__</strong><small id="genre"></small></div>
   <nav><button id="restart"></button><button id="pause"></button><button id="study"></button><button id="code"></button><button id="lang"></button><button id="full"></button></nav>
 </header>
@@ -13,13 +13,27 @@
 <dialog id="drawer" aria-labelledby="heading">
   <div class="top"><b id="heading"></b><button id="dismiss" aria-label="Close">✕</button></div>
   <div id="info"></div>
+  <div id="code-switch" hidden>
+    <button id="show-focus" aria-controls="essence"></button>
+    <button id="show-file" aria-controls="program"></button>
+  </div>
+  <section id="essence" aria-labelledby="essence-title" hidden>
+    <h2 id="essence-title"></h2>
+    <p id="essence-why"></p>
+    <div class="snippet-head">
+      <button id="show-lines"></button>
+      <button id="copy-lines"></button>
+    </div>
+    <pre tabindex="0"><code id="key-lines"></code></pre>
+    <p id="essence-try"></p>
+  </section>
   <div id="source-tools" hidden>
     <select id="source-jump"></select>
     <button id="wrap-source"></button>
     <button id="copy-source"></button>
   </div>
   <pre id="program" tabindex="0"></pre>
-  <div class="base"><a id="openGuide" href="../../case/__ID__.html"></a><button id="saveSource">.vey</button><button id="saveModule">.wasm</button></div>
+  <div class="base"><a id="openGuide" href="../../case/__ID__.html"></a><a id="saveProject" href="../../projects/__ID__.zip" download="__ID__.zip"></a><button id="saveSource">.vey</button><button id="saveModule">.wasm</button></div>
 </dialog>
 <script>/*JS*/</script>
 </body></html>

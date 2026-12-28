@@ -1,0 +1,154 @@
+.take-dialog {
+  width: min(688px, 96vw);
+  max-height: 94dvh;
+  color: #f5f5ee;
+  background: #202529;
+  padding: 0;
+  border: 1px solid #49515b;
+  border-radius: 8px;
+  margin: auto;
+}
+.take-dialog .heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  padding: 10px 20px;
+  z-index: 2;
+  background: #202529;
+  border-bottom: 1px solid #41494f;
+}
+.take-dialog h2 {
+  margin: 0;
+  font: 650 15px/1.35 system-ui;
+}
+.take-inner {
+  padding: 18px 22px 24px;
+  min-width: 0;
+  font-size: 13px;
+}
+.take-inner h3 {
+  font: 650 clamp(20px, 4vw, 27px)/1.16 system-ui;
+  letter-spacing: -0.03em;
+  margin: 0 0 6px;
+}
+.take-inner h4 {
+  font: 600 13px/1.5 system-ui;
+  color: #c5cfce;
+  margin: 18px 0 4px;
+}
+.take-inner p {
+  margin: 5px 0;
+  color: #c5cfce;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.take-inner .take-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.take-tools select {
+  max-width: 100%;
+  padding: 7px;
+  min-width: 12em;
+  font-size: 13px;
+  color: #f8f6f2;
+}
+.take-tools output,
+.take-delta,
+.take-readout strong,
+.take-list button {
+  font: 12px/1.35 var(--mono, monospace);
+}
+.take-tools small {
+  flex: 1 1 190px;
+}
+.take-tools button {
+  border: 1px solid #596168;
+  padding: 8px;
+}
+.take-readout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 12px 0;
+}
+.take-readout div {
+  color: #91dfd1;
+}
+.take-readout div + div {
+  color: #ff9b72;
+}
+.take-readout strong {
+  font-size: clamp(16px, 3vw, 23px);
+  overflow-wrap: anywhere;
+  display: block;
+  margin-top: 2px;
+}
+.take-list {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.take-list button {
+  border: 1px solid #505961;
+  border-radius: 4px;
+  padding: 8px;
+}
+.take-list button[aria-pressed='true'] {
+  background: #354a49;
+  border-color: #76b8af;
+  color: white;
+}
+.take-inner canvas {
+  display: block;
+  width: 100%;
+  height: clamp(124px, 23dvh, 196px);
+  background: #161b20;
+  border-radius: 4px;
+  touch-action: none;
+  cursor: crosshair;
+}
+.take-inner canvas.route {
+  height: clamp(172px, 35dvh, 340px);
+}
+.take-inner input[type='range'] {
+  width: 100%;
+  display: block;
+  height: 30px;
+  margin: 0;
+}
+.take-inner p[role='alert'] {
+  color: #ffb19a;
+}
+@media (max-width: 540px) {
+  .take-dialog {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    max-width: 100vw;
+    border: 0;
+    border-radius: 0;
+  }
+  .take-dialog .heading,
+  .take-inner {
+    padding: 12px;
+  }
+  .take-tools button {
+    flex-grow: 1;
+    font-size: 12px;
+  }
+  .take-tools select {
+    width: 100%;
+    font-size: 16px;
+  }
+  .take-tools output {
+    font-size: 13px;
+  }
+}

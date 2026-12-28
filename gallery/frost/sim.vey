@@ -19,8 +19,13 @@ field thief[36] {
     enemy: int,
     ice: int,
     burn: int,
-    speed: real
+    speed: real,
+    parcels: int,
+    hidden: bool
 }
+// Eight letters can be in the depot, on a raider, in a dropped bag,
+// or beyond the map. A bag slot is needed only for a non-empty bag.
+field bag[8] { x: real, y: real, count: int }
 
 state wave = 0
 state coins = 125
@@ -32,6 +37,11 @@ state until = 0
 state waiting = 0
 state active = 0
 state elapsed = 0
+state stolen = 0
+state loose = 0
+state lost = 0
+state rescued = 0
+state planned = 1
 
 fn bend(i: int, x: real, y: real) {
     stop[i].x = x
@@ -75,7 +85,15 @@ pub fn init() {
     }
     each t in thief {
         t.life = 0
+        t.parcels = 0
+        t.hidden = false
     }
+    each b in bag {
+        b.count = 0
+    }
+    stolen, loose = 0, 0
+    lost, rescued = 0, 0
+    planned = 1
     wave = 0
     coins = 125
     letters = 8
@@ -96,8 +114,19 @@ pub fn price(kind: int) -> int = kind == 1 ? 40 : kind == 2 ? 50 : 65
 
 pub fn cost() -> int = 24 + post[selected].level * 18
 
-pub fn radius(k: int) -> real =
-    2.49 + .22 * real(post[k].level) + (post[k].kind == 1 ? .25 : 0.0)
+pub fn plan(kind: int) {
+    planned = clamp(kind, 1, 3)
+}
+
+pub fn reach(kind: int, level: int = 1) -> real =
+    2.49 + .22 * real(level) + (kind == 1 ? .25 : 0.0)
+
+pub fn radius(k: int) -> real {
+    if post[k].kind == 0 {
+        return reach(planned)
+    }
+    return reach(post[k].kind, post[k].level)
+}
 
 pub fn build(kind: int) -> bool {
     guard kind > 0 && kind <= 3 && post[selected].kind == 0 &&
@@ -107,6 +136,7 @@ pub fn build(kind: int) -> bool {
     if coins < price(kind) {
         return false
     }
+    planned = kind
     post[selected].kind = kind
     post[selected].level = 1
     post[selected].wait = 0
@@ -124,13 +154,20 @@ pub fn upgrade() -> bool {
     return true
 }
 
-pub fn sell() {
+pub fn refund() -> int {
     let k = post[selected].kind
-    if k == 0 || phase < 0 || phase > 1 {
-        return
+    if k == 0 {
+        return 0
     }
     let l = post[selected].level
-    coins += (price(k) + (l > 1 ? 42 : 0) + (l > 2 ? 60 : 0)) * 3 / 4
+    return (price(k) + (l > 1 ? 42 : 0) + (l > 2 ? 60 : 0)) * 3 / 4
+}
+
+pub fn sell() {
+    if post[selected].kind == 0 || phase < 0 || phase > 1 {
+        return
+    }
+    coins += refund()
     post[selected].kind = 0
     post[selected].level = 0
     post[selected].flash = 0
@@ -158,6 +195,14 @@ fn spawn() {
             2 : kind == 1 ? strength * 2 / 3 : strength
         t.enemy = kind
         t.d = 0.0
+        t.parcels = 0
+        // Every other wave, a snow fox uses the side gate. It cannot
+        // be targeted before it takes its bag and joins the return lane.
+        t.hidden = waiting == 3 && wave % 2 == 1
+        if t.hidden {
+            t.d = stop[7].start
+            t.enemy = 1
+        }
         t.ice = 0
         t.burn = 0
         t.initial = t.life
@@ -170,13 +215,59 @@ fn spawn() {
     }
 }
 
+fn finishWave() {
+    if waiting + active != 0 {
+        return
+    }
+    if loose > 0 {
+        phase = 3
+        return
+    }
+    phase = wave == 6 ? 2 : 0
+    coins += 28
+    each p in post {
+        p.flash = 0
+    }
+}
+
+pub fn recover(i: int) -> bool {
+    if phase != 1 && phase != 3 || i < 0 || i >= 8 || bag[i].count == 0 {
+        return false
+    }
+    letters += bag[i].count
+    rescued += bag[i].count
+    loose -= bag[i].count
+    bag[i].count = 0
+    finishWave()
+    return true
+}
+
+fn dropBag(i: int) {
+    each b in bag {
+        if b.count != 0 {
+            continue
+        }
+        b.count = thief[i].parcels
+        b.x = max(0.0, thief[i].x)
+        b.y = thief[i].y
+        loose += b.count
+        stolen -= b.count
+        thief[i].parcels = 0
+        return
+    }
+    assert false
+}
+
 fn hurt(j: int, power: int) {
-    if thief[j].life <= 0 {
+    if thief[j].life <= 0 || thief[j].hidden {
         return
     }
     thief[j].life -= power
     thief[j].burn = 5
     if thief[j].life <= 0 {
+        if thief[j].parcels > 0 {
+            dropBag(j)
+        }
         active -= 1
         caught += 1
         coins += thief[j].enemy == 3 ? 48 : thief[j].enemy == 2 ? 8 : 5
@@ -196,19 +287,33 @@ pub fn tick() {
         if t.life <= 0 {
             continue
         }
-        t.d += t.speed * (t.ice > 0 ? .51 : 1.0) / 60.0
+        let direction = t.parcels > 0 ? -1.12 : 1.0
+        t.d += direction * t.speed * (t.ice > 0 ? .51 : 1.0) / 60.0
         t.ice = max(0, t.ice - 1)
         t.burn = max(0, t.burn - 1)
-        if t.d >= stop[8].start {
-            letters -= t.enemy == 3 ? 4 : 1
+        if t.parcels > 0 && t.d <= 0.0 {
+            lost += t.parcels
+            stolen -= t.parcels
+            t.parcels = 0
             active -= 1
             t.life = 0
-            if letters <= 0 {
-                letters = 0
+            if lost == 8 {
                 phase = -1
                 return
             }
             continue
+        }
+        if t.d >= stop[8].start {
+            t.d = stop[8].start
+            t.hidden = false
+            t.parcels = min(letters, t.enemy == 3 ? 4 : 1)
+            if t.parcels == 0 {
+                t.life = 0
+                active -= 1
+                continue
+            }
+            letters -= t.parcels
+            stolen += t.parcels
         }
         var k = 1
         while k < 8 && t.d >= stop[k].start {
@@ -226,13 +331,18 @@ pub fn tick() {
         }
         var j = -1
         var far = -1.0
-        let reach = sqr(radius(p.index))
+        let area = sqr(radius(p.index))
         each t in thief {
-            if t.life <= 0 || t.d <= far {
+            if t.life <= 0 || t.hidden {
                 continue
             }
-            if sqr(p.x - t.x) + sqr(p.y - t.y) < reach {
-                far = t.d
+            // A carrier closest to escaping outranks inbound raiders.
+            let priority = t.parcels > 0 ? 2.0 * stop[8].start - t.d : t.d
+            if priority <= far {
+                continue
+            }
+            if sqr(p.x - t.x) + sqr(p.y - t.y) <= area {
+                far = priority
                 j = t.index
             }
         }
@@ -261,12 +371,17 @@ pub fn tick() {
             p.wait = 69 - 4 * k
         }
     }
-    if waiting + active == 0 {
-        phase = wave == 6 ? 2 : 0
-        coins += 28
-        each p in post {
-            p.flash = 0
-        }
+    finishWave()
+    assert letters + stolen + loose + lost == 8
+}
+
+test "purchase preview and weapon range use the same level" {
+    for k in 1..=3 {
+        init()
+        plan(k)
+        let before = radius(0)
+        assert build(k)
+        assert before == radius(0)
     }
 }
 

@@ -1,0 +1,297 @@
+// Tidepost. The boat starts at a white mooring. Gold floats hold mail.
+// Red patrols cut across the route. Boost through a patrol to sink it.
+const REEF = 1
+const GATE = 2
+const POST = 3
+const DOCK = 4
+const HULL = 13.0
+const DRONES = 24
+
+field patrol[DRONES] {
+    life: int,
+    x: real, y: real,
+    angle: real,
+    speed: real
+}
+
+field mooring[128] {
+    available: bool,
+    delay: int,
+    warning: real
+}
+
+buffer gates: int[128]
+buffer reefs: int[128]
+buffer floats: int[128]
+
+state boatX = 0.0
+state boatY = 0.0
+state heading = 0.0
+state speedX = 0.0
+state speedY = 0.0
+state driveX = 0.0
+state driveY = -1.0
+state hearts = 0
+state seconds = 0
+state target = 0
+state mail = 0
+state charge = 100
+state knockedOut = 0
+state result = 0
+
+state coast = 0
+state boost = 0
+state damageDelay = 0
+state held = false
+state shield = false
+state hint = false
+state strikes = 0
+state nextLaunch = 0
+state gateCount = 0
+state reefCount = 0
+state floatCount = 0
+state wave = 0
+state pulse = 0.0
+state aimX = 0.0
+state aimY = 0.0
+state safeX = 0.0
+state safeY = 0.0
+
+fn start() {
+    boatX = PLAY_WIDTH * 0.5
+    boatY = PLAY_HEIGHT * 0.5
+    heading = -90deg
+    driveX, driveY = 0.0, -1.0
+    speedX, speedY = 0.0, 0.0
+    hearts = startingHull
+    seconds = roundSeconds
+    mail, wave = 0, 0
+    result, knockedOut = 0, 0
+    charge = 100
+    coast, boost = 0, 0
+    damageDelay, strikes = 0, 0
+    held, shield = false, false
+    hint = false
+    pulse = 0.0
+    nextLaunch = PLAY_HZ
+    gateCount, reefCount = 0, 0
+    floatCount = 0
+    each d in patrol {
+        d.life = 0
+    }
+    for i in 0..playObjects {
+        mooring[i].available = false
+        mooring[i].delay = 0
+        mooring[i].warning = 0.0
+        let tag = playObject[i].tag
+        if tag == DOCK {
+            boatX = playObject[i].x
+            boatY = playObject[i].y
+        }
+        if tag == REEF {
+            reefs[reefCount] = i
+            reefCount += 1
+        }
+        if tag == GATE {
+            gates[gateCount] = i
+            gateCount += 1
+        }
+        if tag == POST {
+            floats[floatCount] = i
+            floatCount += 1
+            mooring[i].available = true
+        }
+    }
+    target = floatCount == 0 ? 0 : deliveryGoal
+}
+
+// Move a centre onto the edge of a reef. A glancing impact still slides.
+fn constrain(x: real, y: real, body: real) {
+    safeX, safeY = x, y
+    for j in 0..reefCount {
+        let i = reefs[j]
+        let dx = safeX - playObject[i].x
+        let dy = safeY - playObject[i].y
+        let limit = playObject[i].radius + body
+        let distance = dx * dx + dy * dy
+        if distance >= limit * limit {
+            continue
+        }
+        if distance < 0.0001 {
+            safeX = playObject[i].x + limit
+        } else {
+            let push = limit / sqrt(distance) - 1.0
+            safeX += dx * push
+            safeY += dy * push
+        }
+    }
+    safeX = clamp(safeX, body, PLAY_WIDTH - body)
+    safeY = clamp(safeY, body, PLAY_HEIGHT - body)
+}
+
+fn steer(command: int) {
+    var x = real(playHeld(command, ACT_right)) - real(playHeld(command, ACT_left))
+    var y = real(playHeld(command, ACT_down)) - real(playHeld(command, ACT_up))
+    hint = playDown(command) && x == 0.0 && y == 0.0
+    if hint {
+        aimX, aimY = playX(command), playY(command)
+        x = (aimX - boatX) / 32.0
+        y = (aimY - boatY) / 32.0
+    }
+    let power = sqrt(x * x + y * y)
+    if boost == 0 && power > 0.06 {
+        driveX, driveY = x / power, y / power
+        heading = atan2(y, x)
+    }
+    let dash = playHeld(command, ACT_dash)
+    if dash && !held && coast == 0 {
+        boost = max(1, PLAY_HZ * 15 / 100)
+        coast = recoveryTicks
+        playEmit(EVT_dash, boatX, boatY)
+    }
+    held = dash
+    let speed = boost > 0 ? 680.0 : cruise * min(1.0, power)
+    let change = boost > 0 ? 1.0 : min(1.0, 18.0 * PLAY_DT)
+    speedX = mix(speedX, driveX * speed, change)
+    speedY = mix(speedY, driveY * speed, change)
+    constrain(boatX + speedX * PLAY_DT, boatY + speedY * PLAY_DT, HULL)
+    boatX, boatY = safeX, safeY
+    if speed > 12.0 && playTick % max(1, PLAY_HZ / 18) == 0 {
+        let x0 = boatX - driveX * 14.0
+        let y0 = boatY - driveY * 14.0
+        playEmit(EVT_wake, x0, y0, 1.0, -speedX * .3, -speedY * .3)
+    }
+}
+
+// One parcel brings the next boost closer. Every fourth repairs a dent.
+fn collect() {
+    for j in 0..floatCount {
+        let i = floats[j]
+        if mooring[i].delay > 0 {
+            mooring[i].delay -= 1
+            if mooring[i].delay == 0 {
+                mooring[i].available = true
+            }
+            continue
+        }
+        let dx = playObject[i].x - boatX
+        let dy = playObject[i].y - boatY
+        if dx * dx + dy * dy > sqr(HULL + playObject[i].radius) {
+            continue
+        }
+        mooring[i].available = false
+        mooring[i].delay = PLAY_HZ * 7
+        mail += 1
+        coast = max(0, coast - PLAY_HZ / 2)
+        playEmit(EVT_pickup, playObject[i].x, playObject[i].y)
+        if mail % 4 == 0 && hearts < startingHull {
+            hearts += 1
+            playEmit(EVT_repair, boatX, boatY)
+        }
+    }
+}
+
+fn launch() {
+    if gateCount == 0 {
+        return
+    }
+    let gate = gates[wave % gateCount]
+    nextLaunch -= 1
+    let warning = max(1, PLAY_HZ / 2)
+    if nextLaunch > 0 {
+        mooring[gate].warning = sat(1.0 - real(nextLaunch) / real(warning))
+        return
+    }
+    mooring[gate].warning = 0.0
+    let ramp = real(playTick) / real(PLAY_HZ * roundSeconds)
+    let index = wave % DRONES
+    patrol[index].life = PLAY_HZ * 10
+    patrol[index].x = playObject[gate].x
+    patrol[index].y = playObject[gate].y
+    patrol[index].speed = pursuit * (1.0 + ramp * .52)
+    wave += 1
+    nextLaunch = max(1, int(real(spawnTicks) * (1.0 - 0.45 * ramp)))
+}
+
+fn chase() {
+    each d in patrol {
+        if d.life == 0 {
+            continue
+        }
+        d.life -= 1
+        let lead = d.index % 3 == 0 ? 0.22 : 0.0
+        let dx = boatX + speedX * lead - d.x
+        let dy = boatY + speedY * lead - d.y
+        let distance = max(1.0, sqrt(dx * dx + dy * dy))
+        var x = dx / distance
+        var y = dy / distance
+
+        // Turn onto a tangent when a rock blocks the direct approach.
+        for j in 0..reefCount {
+            let i = reefs[j]
+            let rx = playObject[i].x - d.x
+            let ry = playObject[i].y - d.y
+            if rx * x + ry * y <= 0.0 {
+                continue
+            }
+            let r2 = rx * rx + ry * ry
+            if r2 > sqr(playObject[i].radius + 23.0) {
+                continue
+            }
+            let side = rx * y > ry * x ? 1.0 : -1.0
+            let turn = side / max(1.0, sqrt(r2))
+            x, y = -ry * turn, rx * turn
+        }
+
+        d.angle = atan2(y, x)
+        let step = PLAY_DT * d.speed
+        constrain(d.x + step * x, d.y + step * y, 11.0)
+        d.x = safeX
+        d.y = safeY
+        if sqr(d.x - boatX) + sqr(d.y - boatY) > sqr(24.0) {
+            continue
+        }
+        if boost > 0 {
+            knockedOut += 1
+            d.life = 0
+            playEmit(EVT_break, d.x, d.y)
+        } else if damageDelay == 0 {
+            d.life = 0
+            hearts -= 1
+            strikes += 1
+            damageDelay = PLAY_HZ * 2
+            playEmit(EVT_hit, boatX, boatY)
+        }
+    }
+}
+
+fn advance(command: int) {
+    steer(command)
+    collect()
+    launch()
+    chase()
+    pulse = sin(real(playTick) * PLAY_DT * 4.0)
+    coast = max(0, coast - 1)
+    boost = max(0, boost - 1)
+    damageDelay = max(0, damageDelay - 1)
+    shield = boost > 0 || damageDelay > 0
+    charge = (recoveryTicks - coast) * 100 / recoveryTicks
+    seconds = roundSeconds - playTick / PLAY_HZ
+    if hearts <= 0 {
+        result = 2
+    } else if seconds == 0 {
+        result = mail >= target ? 1 : 2
+    }
+}
+
+test "a held boost cannot fire again without a new press" {
+    playReset()
+    gateCount = 0
+    floatCount = 0
+    playStep(ACT_dash)
+    assert coast == recoveryTicks - 1
+    repeat recoveryTicks {
+        playStep(ACT_dash)
+    }
+    assert charge == 100
+}

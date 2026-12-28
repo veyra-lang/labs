@@ -124,6 +124,30 @@ try {
         a.dispose()
         b.dispose()
       }
+      // Exercise growth between completed frames with the same prepared
+      // runner. A reserve can detach even the fixed columns of a module.
+      const dynamic = Veyra.load(
+        'list readings:int[] limit 100000 field points[4]{x:real} kernel fn step(){each p in points {p.x+=1.0}} pub fn expand()->bool=readings.reserve(100000)',
+      )
+      const runner = await Veyra.prepareCompute(
+        dynamic,
+        'step',
+        fallback ? {} : { device, backend: 'webgpu' },
+      )
+      try {
+        const before = dynamic.arrays['points.x']
+        await runner.run()
+        if (!before.every(n => n === 1)) throw Error('Incorrect first frame')
+        if (!dynamic.call('expand') || before.length !== 0)
+          throw Error('The growth fixture must replace the Wasm buffer')
+        dynamic.arrays['points.x'].set([2, 4, 6, 8])
+        await runner.run()
+        const values = [...dynamic.arrays['points.x']]
+        if (values.join(',') !== '3,5,7,9') throw Error('Stale GPU column after memory growth')
+        results.growth = { backend: runner.backend, values }
+      } finally {
+        runner.dispose()
+      }
       device?.destroy()
       return results
     },

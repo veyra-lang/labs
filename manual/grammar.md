@@ -1,25 +1,35 @@
 # Syntax reference
 
-The following compact grammar describes source forms accepted by the 0.1 front end. Brackets mean optional, braces mean repetition, quoted items are literal punctuation or keywords. The [parser](https://github.com/veyra-lang/veyra/blob/main/src/parser.mjs) and [type checker](https://github.com/veyra-lang/veyra/blob/main/src/check.mjs) are authoritative for this preview.
+The following compact grammar describes source forms accepted by the 0.2 front end. Brackets mean optional, braces mean repetition, quoted items are literal punctuation or keywords. The [parser](https://github.com/veyra-lang/veyra/blob/main/compiler/engine/declarations.vey) and [type checker](https://github.com/veyra-lang/veyra/blob/main/compiler/engine/types.vey) are authoritative for this preview.
 
 ## Declarations
 
 ```text
 file         = { declaration | ";" } .
-declaration  = function | constant | state | array | field | mask
-             | tensor | network | packet | world | collection | test .
+declaration  = function | constant | state | stream | big | array | field | mask
+             | flow | tensor | network | packet | world | volume | curve | collection | view | test .
 function     = [ "pub" ] [ "kernel" ] "fn" name "(" parameters ")"
                [ "->" result ] ( block | "=" expression ) .
+flow         = "flow" name "(" parameters ")" "{" stage { stage } "}" .
+stage        = name "(" arguments ")" [ ";" ] .
 parameters   = [ parameter { "," parameter } [ "," ] ] .
 parameter    = name ":" scalar [ "=" expression ] .
 scalar       = "int" | "real" | "double" | "bool" | "i32" | "f32" | "f64" .
 result       = scalar | "void" .
 constant     = "const" binding .
 state        = "state" binding .
+big          = "big" name "[" expression "]" [ "=" [ "-" ] decimalInteger ] .
+decimalInteger = digit { [ "_" ] digit } "n" .
+digit        = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" .
+stream       = "rng" name "=" ( expression | "xorshift32" "(" expression ")" ) .
 binding      = name [ ":" scalar ] "=" expression .
-array        = "buffer" name ":" (scalar | "byte") "[" expression "]" .
+array        = "buffer" name ( ":" element "[" expression "]" [ "=" initial ]
+             | [ ":" element [ "[" "]" ] ] "=" initial ) .
+element      = scalar | "byte" .
+initial      = "[" expression ( ";" expression | { "," expression } [ "," ] ) "]" .
 collection   = ( "list" | "ring" ) name ":" scalar "[" expression "]"
-             | "text" name "[" expression "]" .
+             | "text" name "[" expression "]"
+             | ( "list" name ":" scalar | "text" name ) "[" "]" [ "limit" expression ] .
 mask         = "mask" name "[" expression "]" .
 field        = "field" name "[" expression "]" "{" members "}" .
 members      = member { "," member } [ "," ] .
@@ -31,12 +41,25 @@ activation   = "relu" | "tanh" | "sigmoid" | "linear" | "softmax" .
 packet       = "packet" name "[" expression "]" "{" fields "}" .
 fields       = wireField { "," wireField } [ "," ] .
 wireField    = name ":" ( "int" | "real" | "bool" | "byte" ) .
-world        = "world" name "[" expression "," expression "," expression "]"
+curve        = "curve" name [ "once" | "loop" | "pingpong" ]
+               "{" key "," key { "," key } [ "," ] "}" .
+key          = expression ":" expression [ easing ] .
+easing       = "linear" | "smooth" | "smoother" | "hold" | "easeIn" | "easeOut" .
+volume       = "volume" grid .
+world        = "world" grid .
+grid         = name "[" expression "," expression "," expression "]"
                [ "chunk" expression ] "{" "air" "," name { "," name } [ "," ] "}" .
+view         = "view" string "=" chart .
+chart        = ( "plot" | "bars" ) "(" channel ")"
+             | ( "path" | "scatter" ) "(" channel "," channel ")"
+             | "heatmap" "(" channel "," expression "," expression ")" .
+channel      = name [ "." name ] .
 test         = "test" string [ sampleSet ] block .
 sampleSet    = "for" name { "," name } "in" "samples" "(" integer
                [ "," "seed" ":" integer ] ")" .
 ```
+
+A [view](views.md) describes a plot of existing storage. The title must be unique within the module. Heatmap dimensions are constant expressions.
 
 A `kernel` function is public. Tests take no parameters. A packet ID, data capacity, tensor extent, layer width and world size must be known before execution. Default arguments are constant expressions. A `softmax` network layer is valid only at the output.
 
@@ -59,7 +82,8 @@ statement    = ( "let" | "var" ) binding
              | "each" name "in" fieldName block
              | place assignment expression
              | place "," place "=" expression "," expression
-             | call .
+             | fill | call .
+fill         = bufferName "." "fill" "(" expression [ "," expression [ "," expression ] ] [ "," ] ")" .
 assignment   = "=" | "+=" | "-=" | "*=" | "/=" | "%="
              | "&=" | "|=" | "^=" | "<<=" | ">>=" | ">>>=" .
 ```
@@ -73,7 +97,7 @@ expression   = binary [ "?" expression ":" expression ] .
 binary       = unary { operator unary } .
 unary        = ( "+" | "-" | "!" | "~" ) unary | postfix .
 postfix      = atom { "." name | "[" indices "]" | "(" arguments ")" } .
-atom         = name | number | "true" | "false" | string
+atom         = name | number | decimalInteger | "true" | "false" | string
              | "(" expression ")" | match
              | "if" expression "{" expression "}" "else" "{" expression "}" .
 indices      = expression [ "," expression [ "," expression ] ] .
@@ -85,4 +109,4 @@ arm          = constantExpression "=>" expression .
 
 Binary operators use [the precedence table](language.md#operator-order). The pipe requires a function name or call on its right. String literals are accepted as test names, by the byte-text operations and by [bounded text methods](collections.md). They have no general scalar type.
 
-Names are case sensitive. Compiler-generated networks, packet codecs and world helpers use names derived from the declaration. Leave those names free. The compiler reserves identifiers beginning with `__v`, `_seq_` and `_textOp` for generated operations.
+Names are case sensitive. Compiler-generated networks, packet codecs and world helpers use names derived from the declaration. Leave those names free. The compiler reserves identifiers beginning with `__v`, `_wide_`, `_rnd_`, `_seq_` and `_textOp` for generated operations.

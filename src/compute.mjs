@@ -34,7 +34,16 @@ export async function prepareCompute(vm, name, { backend = 'auto', device } = {}
       if (!adapter) throw Error('No WebGPU adapter available')
       device = await adapter.requestDevice()
     }
-    const size = vm.exports.memory.buffer.byteLength
+    // Shader addresses refer to fixed columns. Growable collections occupy
+    // a separate tail and can replace the Wasm ArrayBuffer between frames.
+    // Keep names, not typed views, then resolve each view at the transfer.
+    const reads = [...k.reads],
+      writes = [...k.writes]
+    let size = 0
+    for (const key of [...reads, ...writes]) {
+      const view = vm.arrays[key]
+      size = Math.max(size, view.byteOffset + view.byteLength)
+    }
     if (size > Math.min(device.limits.maxStorageBufferBindingSize, device.limits.maxBufferSize))
       throw RangeError('Storage buffer exceeds the WebGPU device limit')
     const use = globalThis.GPUBufferUsage
@@ -49,11 +58,8 @@ export async function prepareCompute(vm, name, { backend = 'auto', device } = {}
       compute: { module, entryPoint: 'main' },
     })
     const memory = make(size, use.STORAGE | use.COPY_DST | use.COPY_SRC)
-    const table = names => names.map(key => vm.arrays[key])
-    const reads = table(k.reads),
-      writes = table(k.writes)
     const stage = make(
-      writes.reduce((n, a) => n + a.byteLength, 0),
+      writes.reduce((n, key) => n + vm.arrays[key].byteLength, 0),
       use.MAP_READ | use.COPY_DST,
     )
     const entries = [{ binding: 0, resource: { buffer: memory } }]
@@ -73,7 +79,10 @@ export async function prepareCompute(vm, name, { backend = 'auto', device } = {}
         })
         device.queue.writeBuffer(uniform, 0, params)
       }
-      for (const src of reads) device.queue.writeBuffer(memory, src.byteOffset, src)
+      for (const key of reads) {
+        const src = vm.arrays[key]
+        device.queue.writeBuffer(memory, src.byteOffset, src)
+      }
       const encoder = device.createCommandEncoder()
       const pass = encoder.beginComputePass()
       pass.setPipeline(pipeline)
@@ -81,7 +90,8 @@ export async function prepareCompute(vm, name, { backend = 'auto', device } = {}
       for (let i = 0; i < times; i++) pass.dispatchWorkgroups(...k.groups)
       pass.end()
       let p = 0
-      for (const dst of writes) {
+      for (const key of writes) {
+        const dst = vm.arrays[key]
         encoder.copyBufferToBuffer(memory, dst.byteOffset, stage, p, dst.byteLength)
         p += dst.byteLength
       }
@@ -90,7 +100,8 @@ export async function prepareCompute(vm, name, { backend = 'auto', device } = {}
       try {
         const bytes = stage.getMappedRange()
         let offset = 0
-        for (const dst of writes) {
+        for (const key of writes) {
+          const dst = vm.arrays[key]
           dst.set(new Float32Array(bytes, offset, dst.length))
           offset += dst.byteLength
         }

@@ -1,16 +1,16 @@
-// File-local language service. It never evaluates code or opens an editor URI.
-import { analyze, parse } from './index.mjs'
+// Analyze only supplied document snapshots. Never evaluate code or open a URI.
+import { analyze, parse, Diagnostic } from './index.mjs'
 import { describe, references as termReferences } from './reference.mjs'
 import { sourceScopes } from './scope.mjs'
 import { lex } from './parser.mjs'
 import { format } from './format.mjs'
 import { guide } from './guide.mjs'
 const keywords =
-  'fn pub kernel state const list ring text buffer tensor field mask packet world net if else unless match true false let var repeat each for in while break continue return guard test assert int real double bool byte'.split(
+  'fn pub kernel flow state rng big curve view const list ring text buffer tensor field mask packet world volume net if else unless match true false let var repeat each for in while break continue return guard test assert int real double bool byte void i32 f32 f64 chunk limit linear relu sigmoid'.split(
     ' ',
   )
 const builtins =
-  'sin cos tan tanh asin acos atan atan2 pow exp log log2 log10 sqrt floor ceil trunc round fract mix sat smooth abs min max clamp sqr popcnt clz ctz dot count floatBits fromBits writeText textAt byteAt utf8len'.split(
+  'sin cos tan tanh asin acos atan atan2 pow exp log log2 log10 sqrt floor ceil trunc round fract mix sat smooth abs min max clamp sqr popcnt clz ctz dot dotI8 count floatBits fromBits writeText textAt byteAt utf8len samples xorshift32 matmul affine softmax normalize cosine attention causal argmax'.split(
     ' ',
   )
 const kind = {
@@ -24,7 +24,12 @@ const kind = {
   tensor: 18,
   packet: 23,
   net: 5,
+  big: 13,
+  rng: 13,
+  curve: 5,
+  view: 23,
   world: 5,
+  volume: 5,
   state: 13,
   const: 14,
 }
@@ -46,111 +51,226 @@ function symbol(d) {
         ') -> ' +
         d.ty
       : t.file.lines[line].trim().slice(0, 200)
-  return { name: d.test ?? t.text, kind: kind[d.kind] || 13, detail, range, selectionRange: range }
+  return {
+    name: d.test ?? d.title ?? t.text,
+    kind: kind[d.kind] || 13,
+    detail,
+    range,
+    selectionRange: range,
+  }
 }
 export const completions = [
-  ...keywords.map(label => ({ label, kind: 14 })),
-  ...builtins.map(label => ({ label, kind: 3 })),
+  ...keywords.map(label => ({ label, kind: 14, detail: describe(label).meaning })),
+  ...builtins.map(label => ({ label, kind: 3, detail: describe(label).meaning })),
+  ...['pi', 'tau'].map(label => ({ label, kind: 21, detail: describe(label).meaning })),
   ...Object.entries(guide().examples).map(([name, insertText]) => ({
     label: 'example ' + name,
     insertText,
     kind: 15,
   })),
 ]
-export function documentInfo(source, uri = 'source.vey') {
-  let tokens = [],
-    symbols = [],
-    diagnostics = [],
-    manifest
-  const references = new Map()
-  try {
-    if (source.length > 512000) throw Error('Live checks are limited to 512,000 UTF-16 code units.')
-    tokens = lex(source, uri)
-    const defs = parse(source, uri)
-    symbols = defs.map(symbol)
-    sourceScopes(defs, { references, tests: true })
-    manifest = analyze(source, { tests: true, optimize: false, file: uri }).manifest
-  } catch (e) {
-    const l = (e.line || 1) - 1,
-      c = (e.column || 1) - 1
-    diagnostics = [
-      {
-        range: span(l, c, e.length || 1),
-        message: [e.message, e.hint].filter(Boolean).join(' '),
-        code: e.code ?? 'V1001',
-        source: 'veyra',
-        severity: 1,
-      },
-    ]
-  }
-  function lookup(pos) {
-    const token = tokens.find(
-      x =>
-        x.kind === 'id' &&
-        x.line === pos.line + 1 &&
-        x.col <= pos.character + 1 &&
-        x.col + x.text.length > pos.character + 1,
-    )
-    if (!token) return
-    const decl = references.get(token.pos)
-    if (decl) {
-      const found = symbol(decl)
-      found.detail = decl.kind + ' ' + decl.id.text + (decl.ty ? ': ' + decl.ty : '')
-      return found
-    }
-    const index = tokens.indexOf(token)
-    if (tokens[index - 1]?.text === '.') return
-    return symbols.find(s => s.name === token.text)
-  }
-  let descriptions
-  function hover(position) {
-    const definition = lookup(position)
-    if (definition) return definition.detail
-    const token = tokens.find(
-      x =>
-        x.line === position.line + 1 &&
-        x.col <= position.character + 1 &&
-        x.col + x.text.length > position.character + 1,
-    )
-    if (!token) return
-    descriptions ??= termReferences(source)
-    const ref = descriptions.get(token.pos)
-    const help = ref && describe(ref.key)
-    if (help)
-      return [ref.context, help.meaning, help.lowering, help.example].filter(Boolean).join('\n\n')
-  }
-  function formatting() {
-    if (source.length > 512000) return []
-    let newText
-    try {
-      newText = format(source, { file: uri })
-    } catch {
-      return []
-    }
-    if (newText === source) return []
-    const lines = source.split(/\r\n?|\n/)
-    return [
-      {
-        range: {
-          start: { line: 0, character: 0 },
-          end: { line: lines.length - 1, character: lines.at(-1).length },
-        },
-        newText,
-      },
-    ]
-  }
+
+const sourceLimit = 512000
+function problem(e) {
   return {
-    symbols,
-    diagnostics,
-    manifest,
-    lookup,
-    hover,
-    formatting,
-    complete() {
-      return [
-        ...symbols.map(s => ({ label: s.name, detail: s.detail, kind: s.kind === 12 ? 3 : 6 })),
-        ...completions,
-      ]
-    },
+    range: span((e.line || 1) - 1, (e.column || 1) - 1, e.length || 1),
+    message: [e.message, e.hint].filter(Boolean).join(' '),
+    code: e.code ?? 'V1001',
+    source: 'veyra',
+    severity: 1,
   }
+}
+function tokenAt(tokens, p) {
+  return tokens.find(
+    t =>
+      t.line === p.line + 1 && t.col <= p.character + 1 && t.col + t.text.length > p.character + 1,
+  )
+}
+
+// A field name, colour or interpolation mode isn't a read of an
+// equally named variable in another file.
+function memberPositions(defs) {
+  const members = new Set()
+  for (const d of defs) {
+    for (const f of d.fields ?? []) members.add(f.id?.pos)
+    for (const color of d.palette ?? []) members.add(color.pos)
+    for (const layer of d.layers ?? []) members.add(layer.act.pos)
+    if (d.kind === 'view') members.add(d.mode.pos)
+    if (d.kind === 'curve') {
+      if (d.mode) members.add(d.mode.pos)
+      for (const key of d.keys) if (key.easing) members.add(key.easing.pos)
+    }
+  }
+  return members
+}
+function formatEdit(source, uri) {
+  if (source.length > sourceLimit) return []
+  let newText
+  try {
+    newText = format(source, { file: uri })
+  } catch {
+    return []
+  }
+  if (newText === source) return []
+  const lines = source.split(/\r\n?|\n/)
+  return [
+    {
+      range: {
+        start: { line: 0, character: 0 },
+        end: { line: lines.length - 1, character: lines.at(-1).length },
+      },
+      newText,
+    },
+  ]
+}
+
+export function projectInfo(units) {
+  if (!Array.isArray(units) || !units.length) throw TypeError('Expected named Veyra documents.')
+  let size = 0,
+    manifest
+  const docs = new Map()
+  for (const { name, source } of units) {
+    if (typeof name !== 'string' || !name || typeof source !== 'string' || docs.has(name))
+      throw TypeError('Give each document a distinct name and its text.')
+    size += source.length
+    docs.set(name, {
+      name,
+      source,
+      tokens: [],
+      symbols: [],
+      refs: new Map(),
+      members: new Set(),
+      diagnostics: [],
+    })
+  }
+  const globals = new Map(),
+    declarations = []
+  if (size > sourceLimit) {
+    for (const doc of docs.values())
+      doc.diagnostics.push(
+        problem(Error('Live checks are limited to 512,000 UTF-16 code units per project.')),
+      )
+  } else {
+    // All build diagnostics come from the Veyra module. Navigation uses
+    // a best-effort lexical index while the user is still editing a file.
+    try {
+      manifest = analyze(units, { tests: true, optimize: false }).manifest
+    } catch (error) {
+      const doc = docs.get(error.file) ?? docs.values().next().value
+      doc.diagnostics.push(problem(error))
+    }
+    for (const doc of docs.values()) {
+      try {
+        doc.tokens = lex(doc.source, doc.name)
+        const defs = parse(doc.source, doc.name)
+        doc.symbols = defs.map(symbol)
+        doc.members = memberPositions(defs)
+        for (const d of defs) {
+          declarations.push(d)
+          if (d.test === undefined && d.kind !== 'view' && !globals.has(d.id.text))
+            globals.set(d.id.text, d)
+        }
+      } catch (error) {
+        if (!(error instanceof Diagnostic)) throw error
+      }
+    }
+    try {
+      // Lexical references only point inside their own document. Key by
+      // document as well as offset, since offsets repeat across files.
+      sourceScopes(declarations, {
+        tests: true,
+        references: {
+          set(pos, decl) {
+            docs.get(decl.id.file.name).refs.set(pos, decl)
+          },
+        },
+      })
+    } catch (error) {
+      if (!(error instanceof Diagnostic)) throw error
+    }
+  }
+  function resolve(doc, i) {
+    const token = doc.tokens[i],
+      previous = doc.tokens[i - 1]
+    if (!token || token.kind !== 'id' || doc.members.has(token.pos) || previous?.text === '.')
+      return
+    const local = doc.refs.get(token.pos)
+    if (local) return local
+    // A named call argument labels a parameter. Do not confuse it
+    // with an unrelated global, even when both use the same word.
+    if ((previous?.text === '(' || previous?.text === ',') && doc.tokens[i + 1]?.text === ':')
+      return
+    return globals.get(token.text)
+  }
+  let groups
+  function allReferences() {
+    const bySymbol = new Map()
+    for (const doc of docs.values()) {
+      for (const [i, t] of doc.tokens.entries()) {
+        const d = resolve(doc, i)
+        if (!d) continue
+        if (!bySymbol.has(d)) bySymbol.set(d, [])
+        bySymbol.get(d).push({
+          uri: doc.name,
+          range: span(t.line - 1, t.col - 1, t.text.length),
+          declaration: d.id.file.name === doc.name && d.id.pos === t.pos,
+        })
+      }
+    }
+    return bySymbol
+  }
+  function service(doc) {
+    const { tokens, name, source } = doc
+    function declaration(p) {
+      const token = tokenAt(tokens, p)
+      return token && resolve(doc, tokens.indexOf(token))
+    }
+    function lookup(p) {
+      const d = declaration(p)
+      if (!d) return
+      const found = symbol(d)
+      if (doc.refs.has(d.id.pos) && d.id.file.name === name)
+        found.detail = d.kind + ' ' + d.id.text + (d.ty ? ': ' + d.ty : '')
+      return { ...found, uri: d.id.file.name }
+    }
+    let descriptions
+    function hover(position) {
+      const definition = lookup(position)
+      if (definition) return definition.detail
+      const token = tokenAt(tokens, position)
+      if (!token) return
+      descriptions ??= termReferences(source, { globals, locals: doc.refs })
+      const ref = descriptions.get(token.pos)
+      const help = ref && describe(ref.key)
+      if (help)
+        return [ref.context, help.meaning, help.lowering, help.example].filter(Boolean).join('\n\n')
+    }
+    return {
+      symbols: doc.symbols,
+      diagnostics: doc.diagnostics,
+      manifest,
+      lookup,
+      hover,
+      formatting: () => formatEdit(source, name),
+      findReferences(p, includeDeclaration = true) {
+        const target = declaration(p)
+        if (!target) return []
+        groups ??= allReferences()
+        return (groups.get(target) ?? [])
+          .filter(v => includeDeclaration || !v.declaration)
+          .map(({ uri, range }) => ({ uri, range }))
+      },
+      complete() {
+        const available = Array.from(globals.values(), d => symbol(d))
+        return [
+          ...available.map(s => ({ label: s.name, detail: s.detail, kind: s.kind === 12 ? 3 : 6 })),
+          ...completions,
+        ]
+      },
+    }
+  }
+  return new Map(Array.from(docs, ([name, doc]) => [name, service(doc)]))
+}
+export function documentInfo(source, uri = 'source.vey') {
+  return projectInfo([{ name: uri, source }]).get(uri)
 }

@@ -175,3 +175,196 @@
     font-size: 15px;
   }
 }
+.deep #extra > * {
+  pointer-events: none;
+}
+.deep #extra #contact button:not(:disabled),
+.deep #extra #sighting {
+  pointer-events: auto;
+}
+.deep #findings {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 95%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.deep #findings .exposure,
+.deep #findings .deepGuide {
+  position: static;
+  transform: none;
+  line-height: 1.45;
+}
+.deep #findings .deepGuide {
+  text-wrap: balance;
+  min-height: 2.9em;
+}
+.deep #findings .complete {
+  color: #b4ffec;
+}
+.deep #photoLog {
+  font: 500 14px/1.35 Plex;
+  margin-top: 8px;
+  color: #d9fff3;
+  max-width: 290px;
+}
+.deep #sighting {
+  position: absolute;
+  left: 50%;
+  bottom: calc(4% + 107px);
+  transform: translateX(-50%);
+  padding: 0 15px;
+  min-height: 40px;
+  border-radius: 22px;
+  font: 500 14px Plex;
+  color: #b8f3ff;
+  background: #031324bb;
+  border: 1px solid #93d4f16e;
+}
+.deep #sighting:hover {
+  background: #0b3950;
+}
+.deep #tools #strobe {
+  touch-action: none;
+}
+.deep #strobe.held {
+  background: #ffdf91;
+  color: #422209;
+}
+.deep #tools #shoot {
+  min-height: 43px;
+  min-width: 100px;
+}
+.deep #contact button:last-child {
+  border-color: #f6cb775e;
+}
+.deep #contact button:hover {
+  background: #092941;
+}
+@media (max-width: 1100px) {
+  .deep #tools .hint {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .deep #tools {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+    padding: 6px 7px max(6px, env(safe-area-inset-bottom));
+  }
+  .deep #tools button {
+    grid-column: span 2;
+    min-height: 39px;
+    padding: 0 4px;
+    min-width: 0;
+    font-size: 12px;
+  }
+  .deep #tools #shoot {
+    min-width: 0;
+    min-height: 39px;
+  }
+  .deep #tools .range {
+    grid-column: span 4;
+    width: 100%;
+    padding: 0 4px;
+    gap: 8px;
+  }
+  .deep #tools input[type='range'] {
+    width: 100%;
+    max-width: none;
+    min-width: 45px;
+  }
+  .deep #contact button {
+    padding: 3px;
+  }
+  .deep #photoLog {
+    position: absolute;
+    top: 61px;
+    left: 0;
+    white-space: nowrap;
+    max-width: none;
+    font-size: 12px;
+  }
+  .deep #findings {
+    gap: 8px;
+    bottom: 2%;
+  }
+  .deep #sighting {
+    bottom: calc(2% + 98px);
+    min-height: 38px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 366px) {
+  .deep #contact i {
+    width: 26px;
+    height: 26px;
+  }
+  .deep #expedition strong {
+    font-size: 13px;
+  }
+  .deep #filmMeter {
+    font-size: 10px;
+  }
+  .deep #expedition {
+    top: 13px;
+  }
+  .deep #photoLog {
+    top: 52px;
+    font-size: 11px;
+  }
+  .deep #tools button {
+    font-size: 11px;
+  }
+  .deep #findings .deepGuide {
+    font-size: 11.5px;
+  }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .deep #tools {
+    display: flex;
+    gap: 5px;
+    padding: 5px;
+  }
+  .deep #tools button,
+  .deep #tools #shoot {
+    font-size: 11px;
+    min-height: 34px;
+  }
+  .deep #tools .range {
+    width: 185px;
+  }
+  .deep #findings {
+    bottom: 1%;
+    gap: 3px;
+  }
+  .deep #findings .deepGuide {
+    font-size: 11px;
+    min-height: 0;
+  }
+  .deep #sighting {
+    left: 4%;
+    transform: none;
+    bottom: 18%;
+    font-size: 12px;
+    min-height: 35px;
+  }
+  .deep #contact button {
+    min-width: 130px;
+    grid-template-columns: 31px 1fr 22px;
+    gap: 7px;
+    font-size: 11px;
+  }
+  .deep #contact i {
+    width: 31px;
+    height: 31px;
+  }
+  .deep #contact {
+    gap: 4px;
+  }
+}

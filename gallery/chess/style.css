@@ -1,0 +1,507 @@
+.chess {
+  --gold: #f9d99b;
+  --ivory: #fff3d4;
+  --wire: #eaca892f;
+  --mist: #b7cfc2;
+  color: var(--ivory);
+}
+.chess header {
+  background: #0b211f;
+  border-color: var(--wire);
+}
+.chess #area {
+  background: #122c27;
+}
+.chess #desk {
+  display: grid;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  grid-template-areas: 'board title' 'board player' 'board guide' 'board score' 'board controls';
+  width: calc(var(--extent) + var(--side) + var(--space));
+  column-gap: var(--space);
+  grid-template-columns: var(--extent) minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  row-gap: clamp(10px, 2.1vh, 22px);
+  pointer-events: none;
+}
+.chess #desk > * {
+  pointer-events: auto;
+}
+.chess #slab {
+  grid-area: board;
+  position: relative;
+  width: var(--extent);
+  height: var(--extent);
+  justify-self: center;
+}
+.chess #chessBoard {
+  display: grid;
+  position: absolute;
+  inset: 3.225806%;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  touch-action: none;
+}
+.chess #desk #chessBoard button,
+.chess #desk #chessBoard button:hover {
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  touch-action: none;
+  box-shadow: none;
+}
+.chess #desk #chessBoard.carrying,
+.chess #desk #chessBoard.carrying button {
+  cursor: grabbing !important;
+}
+.chess #chessTitle {
+  grid-area: title;
+  align-self: start;
+}
+.chess #chessTitle h1 {
+  font:
+    700 clamp(38px, 3.8vw, 60px)/1.12 Title,
+    Georgia,
+    serif;
+  letter-spacing: -0.055em;
+  margin: 0 0 24px;
+  color: var(--gold);
+  text-wrap: balance;
+}
+.chess #chessTitle > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.chess #chessTitle i {
+  height: 4px;
+  flex: 1;
+  border-block: 1px solid #dcb1776e;
+}
+.chess #chessTitle b {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border: 1px solid #e6b778;
+}
+.chess #players {
+  grid-area: player;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: space-between;
+}
+.chess .turnBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.chess #turn {
+  font:
+    700 clamp(18px, 1.9vw, 27px)/1.35 Title,
+    Georgia,
+    serif;
+  letter-spacing: -0.02em;
+}
+.chess #turn:before {
+  content: '';
+  display: inline-block;
+  width: 0.58em;
+  height: 0.58em;
+  border-radius: 100%;
+  background: #fff1cc;
+  vertical-align: 0.07em;
+  margin-right: 0.37em;
+  box-shadow: 0 0 0 1px #e1bc7d;
+}
+.chess #turn[data-side='black']:before {
+  background: #071716;
+}
+.chess #pairing {
+  font:
+    500 clamp(11px, 1vw, 13px) Plex,
+    monospace;
+  color: var(--mist);
+}
+.chess #desk button,
+.chess #chessOptions button,
+.chess #chessOptions select {
+  min-height: 42px;
+  padding: 0 13px;
+  border-radius: 4px;
+  background: #ffe4b908;
+  border: 1px solid #dacc9a55;
+  color: var(--ivory);
+}
+.chess #desk button:hover,
+.chess #chessOptions button:hover,
+.chess #chessOptions select:hover {
+  background: #fff1d316;
+  border-color: #ffe8b48f;
+}
+.chess #desk button:focus-visible {
+  outline-color: var(--gold);
+}
+.chess #desk #gameMenu {
+  font: 600 13px Manrope;
+}
+.chess #chessGuide {
+  grid-area: guide;
+  min-height: 84px;
+  font: 600 clamp(13px, 1.15vw, 15px)/1.55 Manrope;
+  color: #f6ebd6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 15px 0;
+  border-block: 1px solid var(--wire);
+}
+.chess #chessGuide[data-kind='warning'] {
+  color: #ffd2af;
+}
+.chess #chessGuide #continueGame {
+  color: var(--gold);
+  padding: 0 10px;
+}
+.chess #paper {
+  grid-area: score;
+  min-height: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.chess .scoreTitle {
+  display: flex;
+  justify-content: space-between;
+  color: var(--mist);
+  font:
+    500 12px Plex,
+    monospace;
+  letter-spacing: 0.04em;
+}
+.chess #score {
+  display: grid;
+  grid-template-columns: 3em 1fr 1fr;
+  align-items: center;
+  gap: 2px;
+  overflow: auto;
+  align-content: start;
+  scrollbar-color: #d8b67a50 transparent;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.chess #score span,
+.chess #score button {
+  font:
+    500 15px Plex,
+    monospace;
+}
+.chess #score > span {
+  color: #93b5a3;
+  text-align: right;
+  padding-right: 10px;
+}
+.chess #score button {
+  padding: 0 8px;
+  min-height: 34px;
+  background: none;
+  border-color: transparent;
+  justify-content: flex-start;
+}
+.chess #score button[aria-current] {
+  background: #fbe5b619;
+  color: var(--gold);
+  border: 1px solid #fbe5b62a;
+}
+.chess #score .wideJump {
+  grid-column: 1/-1;
+}
+.chess #score.practice {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.chess #score.practice button {
+  padding: 0 6px 0 0;
+  gap: 14px;
+  min-height: 48px;
+  color: var(--gold);
+  font: 800 15px Manrope;
+  letter-spacing: 0;
+  border-bottom: 1px solid var(--wire);
+  border-radius: 0;
+}
+.chess #score.practice button span {
+  font:
+    500 12px Plex,
+    monospace;
+  color: #abc2ae;
+}
+
+.chess #desk[data-layout='portrait'] #score.practice button,
+.chess #desk.tight #score.practice button {
+  gap: 6px;
+  font-size: 13px;
+  border: 0;
+  min-height: 34px;
+  padding: 0 9px 0 3px;
+}
+
+.chess #desk[data-layout='portrait'] #score.practice,
+.chess #desk.tight #score.practice {
+  gap: 15px;
+}
+.chess #desk[data-layout='portrait'] #score.practice button span,
+.chess #desk.tight #score.practice button span {
+  font-size: 11px;
+}
+.chess #scoreLabel {
+  font-weight: 500;
+}
+.chess #chessActions {
+  grid-area: controls;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chess #chessActions button {
+  padding: 0;
+  width: clamp(36px, 3.15vw, 47px);
+  flex-shrink: 0;
+  min-height: 44px;
+}
+.chess #chessActions #hint,
+.chess #chessOptions #startChess {
+  flex: 1;
+  background: var(--gold);
+  color: #182d25;
+  border-color: var(--gold);
+  font-size: 13px;
+  font-weight: 800;
+}
+.chess #chessActions #hint:hover,
+.chess #chessOptions #startChess:hover {
+  background: #ffedc8;
+}
+.chess #chessOptions {
+  width: min(410px, 95vw);
+  max-height: 92dvh;
+  background: #11332d;
+  color: var(--ivory);
+  border: 1px solid #d9b67094;
+  border-radius: 6px;
+  padding: clamp(13px, 3vw, 26px);
+  box-shadow: 0 18px 70px #0008;
+  overflow: auto;
+  touch-action: pan-y;
+}
+.chess #chessOptions::backdrop {
+  background: #031310ad;
+  backdrop-filter: blur(3px);
+}
+.chess .menuHead,
+.chess #menuBody label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+}
+.chess #chessOptions h2 {
+  margin: 0;
+  font:
+    700 25px Title,
+    serif;
+  letter-spacing: -0.03em;
+  color: var(--gold);
+}
+.chess #closeOptions {
+  padding: 0 10px;
+}
+.chess #menuBody {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+.chess #menuBody p {
+  margin: 0 0 5px;
+  color: #e0e6d9;
+  font-size: 14px;
+}
+.chess #menuBody label {
+  font-size: 13px;
+}
+.chess #chessOptions select {
+  width: 66%;
+  min-width: 0;
+  background: #0b2823;
+  padding: 0 6px;
+}
+.chess .menuFoot {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.chess .menuFoot:empty {
+  display: none;
+}
+.chess #chessOptions .menuFoot button {
+  background: none;
+  border-color: transparent;
+  padding: 0 5px;
+  font-size: 12px;
+}
+.chess #promotions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.chess #promotions button {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+}
+.chess #promotions canvas {
+  width: 68px;
+  height: 68px;
+}
+.chess #desk.titleless #chessTitle {
+  display: none;
+}
+.chess #desk.titleless {
+  grid-template-areas: 'board player' 'board guide' 'board score' 'board controls';
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.chess #desk[data-layout='portrait'] {
+  width: min(calc(100% - 16px), max(var(--extent), min(420px, 100% - 16px)));
+  grid-template-columns: 100%;
+  grid-template-areas: 'title' 'player' 'board' 'guide' 'score' 'controls';
+  grid-template-rows: auto auto var(--extent) auto minmax(0, 1fr) auto;
+  row-gap: clamp(6px, 1.6vh, 14px);
+}
+.chess #desk[data-layout='portrait'].titleless {
+  grid-template-areas: 'player' 'board' 'guide' 'score' 'controls';
+  grid-template-rows: auto var(--extent) auto minmax(0, 1fr) auto;
+}
+.chess #desk[data-layout='portrait'] #chessTitle h1 {
+  font-size: clamp(21px, 6.1vw, 37px);
+  letter-spacing: -0.04em;
+  text-align: center;
+  margin: 0 0 10px;
+}
+.chess #desk[data-layout='portrait'] #chessGuide {
+  padding: 7px 3px;
+  border-top: 0;
+  min-height: 60px;
+  font-size: 14px;
+  line-height: 1.42;
+}
+.chess #desk[data-layout='portrait'] #chessActions button {
+  width: clamp(43px, 13vw, 60px);
+}
+.chess #desk[data-layout='portrait'] .turnBlock {
+  gap: 2px;
+}
+.chess #desk[data-layout='portrait'] #paper {
+  gap: 4px;
+}
+.chess #desk[data-layout='portrait'] #score,
+.chess #desk.tight #score {
+  display: flex;
+  gap: 3px;
+  touch-action: pan-x;
+  min-height: 0;
+}
+.chess #desk[data-layout='portrait'] #score span,
+.chess #desk.tight #score span {
+  padding-right: 2px;
+  flex-shrink: 0;
+}
+.chess #desk[data-layout='portrait'] #score button,
+.chess #desk.tight #score button {
+  flex-shrink: 0;
+}
+.chess #desk[data-layout='portrait'].titleless .scoreTitle,
+.chess #desk.tight .scoreTitle {
+  display: none;
+}
+.chess #desk.tight {
+  row-gap: 5px;
+}
+.chess #desk.tight #chessGuide {
+  min-height: 50px;
+  font-size: 12px;
+  line-height: 1.35;
+  padding: 3px 1px;
+}
+.chess #desk.tight #chessGuide #continueGame {
+  font-size: 11px;
+  padding: 0 7px;
+  min-height: 35px;
+}
+.chess #desk.tight #players .turnBlock {
+  gap: 1px;
+}
+.chess #desk.tight #turn {
+  font-size: 16px;
+}
+.chess #desk.tight #chessActions button,
+.chess #desk.tight #gameMenu {
+  min-height: 38px;
+}
+.chess #desk.tight #chessTitle h1 {
+  font-size: 26px;
+  margin: 0 0 6px;
+}
+@media (max-width: 980px) {
+  .chess #desk #chessActions {
+    gap: 4px;
+  }
+  .chess #chessActions #hint {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .chess #desk[data-layout='wide'] #hint svg {
+    display: none;
+  }
+  .chess #desk[data-layout='wide'] #chessTitle h1 {
+    font-size: 31px;
+  }
+  .chess #desk[data-layout='wide'] #gameMenu {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 360px) {
+  .chess #desk #gameMenu {
+    padding: 0 9px;
+  }
+  .chess #desk #chessActions #hint svg {
+    display: none;
+  }
+  .chess #desk[data-layout='portrait'] #chessGuide {
+    font-size: 12px;
+  }
+}
+
+.chess #desk[data-layout='portrait'] #score.practice,
+.chess #desk.tight #score.practice {
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+@media (max-width: 360px) {
+  .chess #desk[data-layout='portrait'] #score.practice button {
+    padding: 0 2px;
+    font-size: 12px;
+  }
+}

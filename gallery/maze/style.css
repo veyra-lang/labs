@@ -1,0 +1,583 @@
+.maze {
+  background: #161912;
+  --tape: #fff1b5;
+  --signal: #ff694f;
+  --hud: #f5efd7;
+}
+.maze header {
+  background: #171912;
+  border-color: #494636;
+}
+.maze #extra {
+  font:
+    500 15px/1.35 Plex,
+    monospace;
+  color: var(--hud);
+}
+.maze #extra > #camcorder {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  text-shadow:
+    1px 2px 2px #0e0d07,
+    -1px -1px 4px #231909;
+  --edge: clamp(16px, 3.8vw, 60px);
+}
+.maze #camTop {
+  position: absolute;
+  inset: var(--edge) var(--edge) auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.maze #vhs {
+  pointer-events: auto;
+  border: 0;
+  padding: 0;
+  min-height: 36px;
+  border-radius: 0;
+  background: none;
+  color: var(--hud);
+  text-shadow: inherit;
+  font:
+    500 clamp(15px, 1.45vw, 22px) Plex,
+    monospace;
+  letter-spacing: 0.03em;
+  gap: 10px;
+}
+.maze #vhs i {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  background: var(--signal);
+  border-radius: 50%;
+  box-shadow: 0 0 7px #c00b08bd;
+}
+.maze #vhs b {
+  font-weight: 500;
+}
+.maze #vhs[aria-pressed='false'] i {
+  background: none;
+  border: 2px solid currentColor;
+  box-shadow: none;
+}
+.maze #vhs time {
+  margin-left: 10px;
+}
+.maze #tapes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff4ce;
+}
+.maze #tapes i {
+  width: clamp(24px, 2.4vw, 36px);
+  display: block;
+  opacity: 0.63;
+  filter: drop-shadow(0 1px 2px #0d0b06);
+}
+.maze #tapes i.filled {
+  opacity: 1;
+  color: #ffe348;
+}
+.maze #tapes i.filled rect {
+  fill: #db431f;
+}
+.maze #tapes i svg {
+  display: block;
+  width: 100%;
+}
+.maze #tapes b {
+  margin-left: 10px;
+  font: 500 clamp(16px, 1.5vw, 24px) Plex;
+}
+.maze #objective {
+  position: absolute;
+  top: calc(var(--edge) + 52px);
+  left: var(--edge);
+  max-width: calc(100% - var(--edge) * 2);
+  font-size: clamp(14px, 1.21vw, 19px);
+  color: var(--tape);
+  text-wrap: balance;
+}
+.maze #lensNotches {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0.69;
+  width: 21px;
+  height: 21px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat;
+  filter: drop-shadow(1px 1px 2px #17170d);
+}
+.maze #chalkTag {
+  position: absolute;
+  right: var(--edge);
+  top: calc(var(--edge) + 52px);
+  color: #ffc49f;
+}
+.maze #navigation {
+  position: absolute;
+  bottom: clamp(20px, 4.4vh, 58px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 98%;
+  text-align: center;
+}
+.maze #transport,
+.maze #moveCluster,
+.maze #toolCluster {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+}
+.maze #transport {
+  gap: 16px;
+  pointer-events: auto;
+}
+.maze #transport button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  min-height: 67px;
+  padding: 8px 11px 6px;
+  min-width: 76px;
+  border-radius: 3px;
+  border: 1px solid #e8dfb450;
+  box-shadow:
+    0 3px 0 #111108af,
+    inset 0 1px 0 #fff4d114;
+  color: #fff9de;
+  background: #191c16e6;
+  font:
+    500 12px Plex,
+    monospace;
+}
+.maze #transport button svg {
+  width: 25px;
+  height: 25px;
+}
+.maze #transport button:hover {
+  background: #37362a;
+  color: white;
+  border-color: #ffe7a7;
+}
+.maze #transport button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.maze #transport button:disabled {
+  opacity: 0.68;
+}
+.maze #transport button.open svg {
+  color: #ffdc79;
+}
+.maze #transport button.suggested {
+  background: #ffe895;
+  color: #27260e;
+  border-color: white;
+}
+.maze #transport button.suggested svg {
+  color: inherit;
+}
+.maze #toolCluster button {
+  background: #101510c4;
+  color: #fff7d9;
+}
+.maze #toolCluster button[aria-pressed='true'] {
+  color: #ffe798;
+  background: #313223;
+  border-color: #ffc666;
+}
+.maze #direction {
+  display: inline-block;
+  max-width: 100%;
+  margin-bottom: 16px;
+  padding: 6px 12px;
+  background: #100f087c;
+  text-shadow: 0 1px 2px #000;
+  line-height: 1.35;
+  color: #fff4cb;
+  letter-spacing: -0.02em;
+}
+.maze #deckCode,
+.maze #compass {
+  position: absolute;
+  bottom: var(--edge);
+  font-size: clamp(14px, 1.26vw, 19px);
+  white-space: pre;
+}
+.maze #deckCode {
+  left: var(--edge);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.maze #deckCode b {
+  font-weight: 500;
+  line-height: 1.2;
+  padding: 0 5px;
+  border: 1px solid;
+}
+.maze #compass {
+  right: var(--edge);
+}
+.maze #evacuation,
+.maze #notebook {
+  color: #222414;
+  background: #e8dfc7;
+  border: 1px solid #312911;
+  border-radius: 1px;
+  max-width: 94vw;
+  max-height: 92dvh;
+  overflow: auto;
+  box-shadow: 0 17px 80px #17140870;
+  touch-action: pan-y;
+}
+.maze #evacuation {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%) rotate(-1deg);
+  width: min(440px, 88vw);
+  padding: clamp(19px, 2.7vw, 34px);
+  max-height: 92%;
+}
+.maze #evacuation h1 {
+  font:
+    700 clamp(23px, 3vw, 34px)/1.18 Title,
+    monospace;
+  letter-spacing: -0.05em;
+  margin: 19px 0 9px;
+  color: #243128;
+}
+.maze #logNumber {
+  font-size: 13px;
+  border-bottom: 1px dashed #827257;
+  display: block;
+  padding-bottom: 10px;
+  white-space: pre;
+}
+.maze #evacuation p,
+.maze #notebook p {
+  font: 600 14px/1.48 Manrope;
+  margin: 0 0 14px;
+}
+.maze #reading {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  padding: 14px 0;
+  margin: 20px 0;
+  border-block: 1px dashed #827257;
+  font-size: 14px;
+}
+.maze #reading dd {
+  margin: 0;
+  text-align: right;
+}
+.maze #evacuation button,
+.maze #notebook button,
+.maze #notebook select,
+.maze #notebook input {
+  pointer-events: auto;
+  border: 1px solid #4d4d32;
+  color: #27281a;
+  padding: 0 11px;
+  background: none;
+  border-radius: 1px;
+  min-height: 43px;
+  font: 500 14px Plex;
+}
+.maze #evacuation button:hover,
+.maze #notebook button:hover {
+  background: #ffe8a6;
+}
+.maze #evacuation button:focus-visible,
+.maze #notebook :focus-visible {
+  outline: 2px solid #963f20;
+}
+.maze #evacuation #nextFloor,
+.maze #notebook #resumeWalk,
+.maze #notebook #enterFloor {
+  background: #302e1e;
+  color: #ffe9ad;
+}
+.maze #evacuation #nextFloor:hover,
+.maze #notebook #resumeWalk:hover,
+.maze #notebook #enterFloor:hover {
+  background: #525032;
+}
+.maze #notebook {
+  width: min(740px, 94vw);
+  padding: 14px 21px 20px;
+}
+.maze #notebook::backdrop {
+  background: #0b0c08b0;
+  backdrop-filter: blur(3px);
+}
+.maze .paperHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed #605837;
+  gap: 9px;
+}
+.maze .paperHead strong {
+  font:
+    700 19px Title,
+    monospace;
+  letter-spacing: -0.02em;
+}
+.maze #paperBody {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 20px;
+  align-items: center;
+  padding-top: 14px;
+}
+.maze #myMap canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.maze #mapInstructions button {
+  width: 100%;
+  margin-bottom: 7px;
+}
+.maze #mapProgress {
+  font: 500 13px Plex;
+}
+.maze #planGuide summary {
+  padding-block: 8px;
+  font: 700 13px Manrope;
+  cursor: pointer;
+}
+.maze #mapInstructions {
+  min-width: 0;
+  width: 100%;
+}
+.maze .mapActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.maze #mapInstructions .mapActions button {
+  min-width: 0;
+  font-size: 13px;
+  white-space: normal;
+  padding: 5px;
+  margin-bottom: 3px;
+}
+.maze #newPlan {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 20px;
+}
+.maze #newPlan label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: space-between;
+}
+.maze #notebook input,
+.maze #notebook select {
+  width: 58%;
+  background: #fff8df;
+  font-size: 16px;
+  user-select: text;
+}
+.maze #notebook input {
+  cursor: text;
+}
+.maze #notebook:has(#paperBody[hidden]) {
+  width: min(455px, 95vw);
+}
+@media (max-width: 1110px) {
+  .maze #deckCode,
+  .maze #compass {
+    bottom: 12px;
+  }
+  .maze #navigation {
+    bottom: 47px;
+  }
+}
+@media (max-width: 695px) {
+  .maze #extra {
+    font-size: 13px;
+  }
+  .maze #extra > #camcorder {
+    --edge: 15px;
+  }
+  .maze #vhs {
+    gap: 5px;
+    font-size: 14px;
+  }
+  .maze #vhs time {
+    margin-left: 2px;
+  }
+  .maze #tapes {
+    gap: 4px;
+  }
+  .maze #tapes i {
+    width: 22px;
+  }
+  .maze #tapes b {
+    font-size: 14px;
+    margin-left: 4px;
+  }
+  .maze #objective {
+    top: 57px;
+    font-size: 13px;
+  }
+  .maze #chalkTag {
+    top: 104px;
+    left: var(--edge);
+    right: auto;
+  }
+  .maze #navigation {
+    width: calc(100% - 24px);
+    bottom: max(15px, env(safe-area-inset-bottom));
+  }
+  .maze #transport {
+    flex-direction: column-reverse;
+    gap: 9px;
+  }
+  .maze #moveCluster,
+  .maze #toolCluster {
+    width: 100%;
+    gap: 6px;
+  }
+  .maze #transport button {
+    width: 100%;
+    min-width: 0;
+    padding: 5px 1px 6px;
+    font-size: 11px;
+    gap: 3px;
+    min-height: 62px;
+  }
+  .maze #toolCluster button {
+    min-height: 42px;
+    padding: 3px;
+    flex-direction: row;
+    gap: 7px;
+    font-size: 12px;
+  }
+  .maze #toolCluster button svg {
+    width: 17px;
+    height: 17px;
+  }
+  .maze #deckCode,
+  .maze #compass {
+    top: calc(100% - 218px);
+    bottom: auto;
+    font-size: 12px;
+  }
+  .maze #deckCode {
+    gap: 8px;
+  }
+  .maze #direction {
+    margin: 0 0 10px;
+    padding: 5px;
+    font-size: 13px;
+  }
+  .maze #evacuation button {
+    width: 100%;
+    margin: 3px auto;
+  }
+  .maze #notebook {
+    padding: 9px 13px 15px;
+  }
+  .maze .paperHead strong {
+    font-size: 16px;
+  }
+  .maze #paperBody {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .maze #myMap canvas {
+    width: min(80vw, 47vh);
+  }
+  .maze #notebook p {
+    font-size: 13px;
+    margin: 0 0 8px;
+  }
+  .maze #notebook #newPlan label {
+    font-size: 12px;
+  }
+  .maze #notebook #newPlan select {
+    font-size: 13px;
+    padding: 0 2px;
+  }
+}
+@media (max-height: 610px) and (max-width: 695px) {
+  .maze #navigation {
+    bottom: 9px;
+  }
+  .maze #transport button {
+    min-height: 53px;
+  }
+  .maze #toolCluster button {
+    min-height: 37px;
+  }
+  .maze #transport button svg {
+    height: 20px;
+    width: 20px;
+  }
+  .maze #direction {
+    margin-bottom: 6px;
+    font-size: 12px;
+    padding: 4px;
+  }
+  .maze #deckCode,
+  .maze #compass {
+    top: calc(100% - 183px);
+  }
+}
+@media (max-height: 460px) and (min-width: 696px) {
+  .maze #extra > #camcorder {
+    --edge: 10px;
+  }
+  .maze #objective {
+    top: 46px;
+    font-size: 12px;
+  }
+  .maze #chalkTag {
+    top: 46px;
+  }
+  .maze #navigation {
+    bottom: 8px;
+  }
+  .maze #transport button {
+    min-width: 61px;
+    min-height: 47px;
+    gap: 3px;
+    padding: 4px;
+    font-size: 10px;
+  }
+  .maze #transport button svg {
+    height: 19px;
+    width: 19px;
+  }
+  .maze #direction {
+    margin-bottom: 6px;
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+  .maze #deckCode,
+  .maze #compass {
+    font-size: 11px;
+    bottom: 12px;
+  }
+  .maze #deckCode span {
+    display: none;
+  }
+}

@@ -75,6 +75,8 @@ async function check(meta, mobile) {
         .screenshot({ path: 'web/static/assets/' + meta.id + '.jpg', type: 'jpeg', quality: 88 })
     }
     await page.click('#code')
+    assert.ok(await page.locator('#essence').isVisible())
+    await page.click('#show-file')
     assert.ok((await page.locator('#program').textContent()).includes('fn '))
     await page.click('#dismiss')
     await page.waitForTimeout(30)

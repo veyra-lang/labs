@@ -39,3 +39,99 @@ test('matrix kernel layout, auto fallback and dependency checks', async () => {
   const v2 = load(rejected.at(-1).replace('kernel ', 'pub '))
   assert.throws(() => v2.call('f'), WebAssembly.RuntimeError)
 })
+
+test('a prepared runner uploads and downloads current columns after unrelated collection growth', async t => {
+  // A transfer-only test double makes detachment checks available on hosts
+  // without WebGPU. tools/gpu-check.mjs repeats the sequence on a real device.
+  for (const [key, value] of [
+    ['GPUBufferUsage', { STORAGE: 1, COPY_DST: 2, COPY_SRC: 4, MAP_READ: 8 }],
+    ['GPUMapMode', { READ: 1 }],
+  ]) {
+    if (key in globalThis) continue
+    globalThis[key] = value
+    t.after(() => delete globalThis[key])
+  }
+  const created = [],
+    uploads = []
+  const device = {
+    limits: { maxStorageBufferBindingSize: 64, maxBufferSize: 64 },
+    createBuffer({ size }) {
+      const buffer = new ArrayBuffer(size)
+      const ref = {
+        buffer,
+        size,
+        destroyed: false,
+        destroy() {
+          this.destroyed = true
+        },
+        mapAsync: async () => {},
+        getMappedRange: () => buffer,
+        unmap() {},
+      }
+      created.push(ref)
+      return ref
+    },
+    createShaderModule: () => ({}),
+    createComputePipelineAsync: async () => ({ getBindGroupLayout: () => ({}) }),
+    createBindGroup: ({ entries }) => entries[0].resource.buffer,
+    queue: {
+      writeBuffer(target, offset, values) {
+        uploads.push([...values])
+        new Uint8Array(target.buffer, offset, values.byteLength).set(
+          new Uint8Array(values.buffer, values.byteOffset, values.byteLength),
+        )
+      },
+      submit() {},
+    },
+    createCommandEncoder() {
+      return {
+        beginComputePass() {
+          let memory
+          return {
+            setPipeline() {},
+            setBindGroup(_index, group) {
+              memory = group.buffer
+            },
+            dispatchWorkgroups() {
+              const cells = new Float32Array(memory, 16, 4)
+              for (let i = 0; i < cells.length; i++) cells[i]++
+            },
+            end() {},
+          }
+        },
+        copyBufferToBuffer(from, off, dst, at, bytes) {
+          new Uint8Array(dst.buffer, at, bytes).set(new Uint8Array(from.buffer, off, bytes))
+        },
+        finish() {
+          return {}
+        },
+      }
+    },
+  }
+  const vm = load(`buffer prefix: int[4]
+list entries: int[] limit 100000
+field points[4] {x:real}
+kernel fn step(){each p in points {p.x+=1.0}}
+pub fn expand(n:int)->bool=entries.reserve(n)`)
+  assert.equal(vm.call('expand', 20000), true)
+  const k = await prepareCompute(vm, 'step', { backend: 'webgpu', device })
+  assert.equal(k.backend, 'webgpu')
+  assert.deepEqual(
+    created.map(b => b.size),
+    [32, 16],
+  )
+  const prior = vm.arrays['points.x']
+  await k.run()
+  assert.deepEqual([...prior], [1, 1, 1, 1])
+  assert.equal(vm.call('expand', 100000), true)
+  assert.equal(prior.length, 0)
+  vm.arrays['points.x'].set([2, 4, 6, 8])
+  await k.run()
+  assert.deepEqual(uploads, [
+    [0, 0, 0, 0],
+    [2, 4, 6, 8],
+  ])
+  assert.deepEqual([...vm.arrays['points.x']], [3, 5, 7, 9])
+  k.dispose()
+  assert.ok(created.every(b => b.destroyed))
+})

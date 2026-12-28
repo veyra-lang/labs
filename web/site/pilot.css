@@ -1,0 +1,786 @@
+.hero-text {
+  min-width: 0;
+}
+.hero-word {
+  white-space: nowrap;
+}
+#home-intro .row {
+  gap: 0.7rem;
+}
+#home-intro p a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+@media (max-width: 440px) {
+  #home-intro .row {
+    column-gap: 9px;
+  }
+  #home-intro .row .text-link {
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  #home-intro .row {
+    column-gap: 8px;
+  }
+}
+body:has(.hero.teaching) {
+  overflow-anchor: none;
+}
+.hero.teaching {
+  scroll-margin-top: -26px;
+  grid-template-columns: 100%;
+  min-height: 0;
+  padding-block: clamp(28px, 4vw, 70px);
+}
+#pilot {
+  display: grid;
+  column-gap: clamp(28px, 3.8vw, 60px);
+  grid-template-columns: minmax(300px, 37fr) minmax(0, 63fr);
+  grid-template-areas: 'nav scene' 'brief scene' 'stats scene' 'actions scene' 'links scene';
+  align-items: center;
+  align-content: center;
+  min-width: 0;
+}
+#pilot button,
+#pilot a {
+  touch-action: manipulation;
+}
+#pilot button:disabled {
+  cursor: default;
+}
+.pilot-nav,
+#pilot-code header,
+.pilot-strip,
+.pilot-code,
+.pilot-actions,
+.pilot-files,
+.pilot-tune-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.pilot-nav {
+  grid-area: nav;
+  align-self: start;
+  font: 500 12px/1.35 var(--mono);
+  color: var(--sub);
+}
+#route-name {
+  margin-left: auto;
+}
+.pilot-nav button,
+.pilot-strip button,
+.pilot-code button,
+.pilot-code a,
+.pilot-actions button:not(.btn),
+.pilot-files a,
+.pilot-tune-actions button:not(.btn),
+#pilot-code header button {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+}
+.pilot-nav button,
+.pilot-strip button {
+  color: var(--ink);
+  font-family: Manrope, Arial, sans-serif;
+  font-size: 14px;
+}
+.pilot-nav button:hover,
+.pilot-strip button:hover {
+  color: var(--red);
+}
+.pilot-brief {
+  grid-area: brief;
+  padding: 18px 0;
+}
+#pilot-title {
+  font-size: clamp(36px, 3.75vw, 61px);
+  line-height: 1.04;
+  letter-spacing: -0.056em;
+  text-wrap: balance;
+}
+#pilot-title:focus {
+  outline: none;
+}
+#pilot-goal {
+  color: var(--sub);
+  font-size: clamp(15px, 1.14vw, 18px);
+  line-height: 1.52;
+  max-width: 42ch;
+  margin-top: 15px;
+  min-height: 4.56em;
+  text-wrap: pretty;
+}
+.pilot-scene {
+  grid-area: scene;
+  min-width: 0;
+  align-self: center;
+}
+#pilot-view {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.7;
+  outline-offset: 3px;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#pilot-view[data-fly='true'] {
+  cursor: pointer;
+  touch-action: none;
+}
+#pilot-view:focus-visible {
+  outline: 1.5px dashed var(--sub);
+}
+.pilot-strip {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  border-top: 1px solid var(--hair);
+  font: 500 13px/1.5 var(--mono);
+  min-height: 46px;
+  gap: 8px;
+  padding: 0 2px;
+}
+#pilot-wind {
+  color: var(--sub);
+}
+#pilot-feedback {
+  color: var(--ink);
+}
+.pilot-results {
+  grid-area: stats;
+  border-block: 1px solid var(--hair);
+  padding: 5px 0;
+}
+.pilot-line {
+  display: grid;
+  grid-template-columns: minmax(95px, 1fr) minmax(120px, 1.4fr) minmax(50px, 0.48fr);
+  gap: clamp(8px, 1vw, 18px);
+  min-height: 47px;
+  align-items: center;
+}
+.pilot-key {
+  font-size: 15px;
+  letter-spacing: -0.014em;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.pilot-key::before {
+  content: '';
+  width: 22px;
+  flex-shrink: 0;
+  border-top: 4px solid var(--hot);
+  border-radius: 3px;
+}
+#key-repeat::before {
+  border-top: 3px dashed var(--ink);
+  border-radius: 0;
+}
+.pilot-line strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 19px;
+  white-space: nowrap;
+  letter-spacing: -0.035em;
+}
+.pilot-gates {
+  display: flex;
+  gap: 4px;
+  justify-content: space-between;
+  color: var(--sub);
+  font: 500 12px/1 var(--mono);
+}
+.pilot-gates span {
+  display: grid;
+  width: clamp(20px, 1.8vw, 26px);
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid #aeafa7;
+  border-radius: 50%;
+}
+.pilot-gates [data-pass='1'] {
+  color: var(--paper);
+  background: var(--red);
+  border-color: var(--red);
+  font:
+    800 14px/1 Arial,
+    sans-serif;
+}
+#line-repeat .pilot-gates [data-pass='1'] {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.pilot-gates [data-pass^='-'] {
+  color: var(--ink);
+  background: #e9e7dd;
+  font:
+    600 16px/1 Arial,
+    sans-serif;
+}
+#pilot-metric {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 0;
+  font: 500 13px/1.5 var(--mono);
+}
+#line-repeat:not([hidden]) + #pilot-metric {
+  border-top: 1px solid var(--hair);
+}
+#pilot-metric small {
+  color: var(--sub);
+  display: block;
+  font:
+    600 13px/1.5 Manrope,
+    Arial,
+    sans-serif;
+}
+#error-graph {
+  width: min(36%, 135px);
+  height: auto;
+}
+.pilot-actions {
+  grid-area: actions;
+  gap: 4px 10px;
+  align-self: start;
+  padding: 22px 0 11px;
+}
+#pilot .btn {
+  padding: 0 18px;
+  font-size: 15px;
+  min-height: 47px;
+}
+#pilot-fly {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#pilot-fly.held {
+  background: var(--hot);
+  color: var(--ink);
+  border-color: var(--hot);
+}
+#pilot-fly:disabled {
+  opacity: 0.55;
+}
+#pilot-start,
+#pilot-replay {
+  font-size: 14px;
+}
+#pilot-start,
+#pilot-next {
+  order: 1;
+}
+#flight-progress {
+  flex: 1;
+  display: grid;
+  gap: 6px;
+  padding-right: 12px;
+  font: 500 13px var(--mono);
+}
+#flight-bar {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--red);
+}
+.pilot-code {
+  grid-area: links;
+  gap: 0 16px;
+  align-self: start;
+  font-size: 14px;
+}
+#pilot-explain {
+  color: var(--red);
+  font-weight: 800;
+}
+#pilot-explain:hover {
+  color: var(--ink);
+}
+#pilot-code {
+  padding: clamp(15px, 3vw, 34px);
+  width: min(600px, 95vw);
+  max-width: 95vw;
+  max-height: 93dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 15px;
+  line-height: 1.5;
+}
+#pilot-code::backdrop {
+  background: #24221cb8;
+}
+#pilot-code header {
+  position: sticky;
+  top: calc(-1 * clamp(15px, 3vw, 34px));
+  padding-block: 5px;
+  z-index: 1;
+  justify-content: space-between;
+  background: var(--paper);
+  border-bottom: 1px solid var(--hair);
+}
+#pilot-code h2 {
+  font-size: clamp(23px, 3vw, 32px);
+}
+#pilot-code p {
+  margin-block: 12px;
+  color: #44473f;
+  text-wrap: pretty;
+}
+#pilot-code pre {
+  padding: 14px 15px;
+  color: var(--ink);
+  background: #ebe9de;
+  border-radius: 5px;
+  overflow: auto;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 500 13px/1.58 var(--mono);
+}
+#pilot-code pre code {
+  font: inherit;
+}
+#pilot-code pre [data-v] {
+  color: var(--ink);
+}
+#pilot-code pre [data-v='net'],
+#pilot-code pre [data-v='fn'] {
+  color: #a52e11;
+}
+#pilot-code .lit-value {
+  color: #285d45;
+}
+#pilot-tuning {
+  margin: 18px 0 5px;
+  border: 0;
+  border-top: 1px solid var(--hair);
+  padding: 0;
+}
+#pilot-tuning legend {
+  padding-right: 10px;
+  font-weight: 800;
+  font-size: 17px;
+}
+.pilot-dial {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+}
+#pilot-rate {
+  flex: 1;
+  min-width: 55px;
+  accent-color: var(--red);
+  height: 34px;
+}
+#pilot-setting {
+  font: 500 14px var(--mono);
+}
+.pilot-files {
+  font-size: 14px;
+  margin-top: 8px;
+}
+.pilot-tune-actions {
+  gap: 6px 15px;
+}
+@media (max-width: 1110px) {
+  #pilot {
+    column-gap: 24px;
+    grid-template-columns: minmax(302px, 39fr) minmax(0, 61fr);
+  }
+  .pilot-line {
+    grid-template-columns: minmax(100px, 1fr) minmax(125px, 1.36fr) 48px;
+    gap: 7px;
+    min-height: 42px;
+  }
+  .pilot-key {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .pilot-key::before {
+    width: 16px;
+  }
+  .pilot-gates {
+    gap: 2px;
+    font-size: 11px;
+  }
+  .pilot-gates span {
+    width: 19px;
+  }
+  .pilot-line strong {
+    font-size: 16px;
+  }
+  .pilot-actions,
+  .pilot-code {
+    gap: 0 10px;
+    font-size: 13px;
+  }
+  #pilot .btn {
+    font-size: 14px;
+    padding: 0 13px;
+    min-height: 44px;
+  }
+  #pilot-title {
+    font-size: 34px;
+  }
+  .pilot-brief {
+    padding: 10px 0;
+  }
+  .pilot-actions {
+    padding: 15px 0 4px;
+  }
+  .pilot-strip {
+    font-size: 12px;
+  }
+  .pilot-nav {
+    gap: 2px 10px;
+    font-size: 11px;
+  }
+  .pilot-nav button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 770px) and (orientation: portrait), (max-width: 770px) and (min-height: 501px) {
+  .hero.teaching {
+    padding: 6px 0 15px;
+  }
+  #pilot {
+    grid-template-columns: 100%;
+    grid-template-areas: 'nav' 'brief' 'scene' 'stats' 'actions' 'links';
+    max-width: 570px;
+    justify-self: center;
+    width: 100%;
+  }
+  .pilot-brief {
+    padding: 9px 0 4px;
+  }
+  #pilot-title {
+    font-size: clamp(26px, 7vw, 35px);
+  }
+  #pilot-goal {
+    font-size: 15px;
+    line-height: 1.43;
+    min-height: 4.29em;
+    margin-top: 8px;
+  }
+  .pilot-scene {
+    margin: 0 -3vw;
+  }
+  #pilot-view {
+    aspect-ratio: 1.46;
+  }
+  .pilot-strip {
+    margin: 0 3vw;
+    min-height: 38px;
+  }
+  .pilot-strip button {
+    font-size: 13px;
+  }
+  .pilot-results {
+    padding: 2px 0;
+  }
+  .pilot-line {
+    min-height: 38px;
+  }
+  #pilot-metric {
+    padding: 6px 0;
+  }
+  .pilot-actions {
+    padding: 13px 0 2px;
+  }
+  .pilot-code {
+    justify-content: space-between;
+  }
+  .pilot-code button,
+  .pilot-code a {
+    min-height: 42px;
+  }
+  .pilot-files {
+    gap: 0 15px;
+    font-size: 13px;
+  }
+  .pilot-nav button {
+    min-height: 42px;
+  }
+}
+@media (max-width: 380px) {
+  .pilot-strip,
+  #flight-progress {
+    font-size: 11px;
+  }
+  .pilot-code {
+    font-size: 12px;
+    gap: 0 7px;
+  }
+  #pilot-goal {
+    font-size: 13px;
+    line-height: 1.42;
+    min-height: 4.26em;
+  }
+  #pilot .btn {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .pilot-actions {
+    gap: 0 8px;
+  }
+  .pilot-line {
+    grid-template-columns: minmax(92px, 1fr) minmax(118px, 1.27fr) 43px;
+    gap: 6px;
+  }
+  .pilot-key {
+    font-size: 12px;
+  }
+  .pilot-gates span {
+    width: 18px;
+  }
+  .pilot-actions,
+  .pilot-brief {
+    padding-top: 7px;
+  }
+  .pilot-brief {
+    padding-bottom: 0;
+  }
+  .pilot-nav {
+    gap: 0 8px;
+  }
+  .pilot-strip button {
+    font-size: 12px;
+  }
+  #pilot-code {
+    font-size: 14px;
+  }
+  #pilot-code pre {
+    font-size: 12px;
+    padding: 11px;
+  }
+  .pilot-files {
+    font-size: 12px;
+    gap: 0 12px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .hero.teaching {
+    min-height: 100dvh;
+    padding: 7px 0;
+  }
+  #pilot {
+    grid-template-columns: minmax(242px, 43fr) minmax(0, 57fr);
+    gap: 2px 10px;
+    align-items: center;
+  }
+  .pilot-brief {
+    padding: 2px 0;
+  }
+  #pilot-title {
+    font-size: clamp(19px, 3.3vw, 28px);
+  }
+  #pilot-goal {
+    font-size: 12px;
+    line-height: 1.38;
+    margin-top: 6px;
+  }
+  .pilot-nav {
+    font-size: 11px;
+  }
+  .pilot-nav button {
+    font-size: 12px;
+    min-height: 28px;
+  }
+  #route-name {
+    display: none;
+  }
+  .pilot-scene {
+    align-self: center;
+  }
+  .pilot-strip {
+    font-size: 11px;
+    gap: 5px;
+    line-height: 1.22;
+  }
+  #pilot-view {
+    aspect-ratio: 1.68;
+  }
+  .pilot-line {
+    grid-template-columns: 1fr 40px;
+    min-height: 26px;
+  }
+  .pilot-gates {
+    display: none;
+  }
+  #pilot-metric {
+    font-size: 11px;
+    padding: 3px 0;
+  }
+  #pilot-metric small {
+    font-size: 11px;
+  }
+  .pilot-actions {
+    padding: 4px 0;
+    gap: 2px 9px;
+  }
+  #pilot .btn,
+  .pilot-code button,
+  .pilot-code a,
+  #pilot-start,
+  #pilot-replay,
+  #pilot-next {
+    font-size: 11px;
+    min-height: 31px;
+    padding-inline: 0;
+  }
+  #pilot .btn {
+    min-height: 36px;
+    padding: 0 7px;
+  }
+  .pilot-code {
+    gap: 0 12px;
+  }
+  #flight-progress {
+    font-size: 11px;
+  }
+}
+
+#pilot-goal {
+  min-height: 3.04em;
+}
+#flight-bar {
+  appearance: none;
+  display: block;
+  border: 0;
+  background: var(--hair);
+  height: 5px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+#flight-bar::-webkit-progress-bar {
+  background: var(--hair);
+}
+#flight-bar::-webkit-progress-value {
+  background: var(--red);
+}
+#flight-bar::-moz-progress-bar {
+  background: var(--red);
+}
+@media (max-width: 770px) and (orientation: portrait), (max-width: 770px) and (min-height: 501px) {
+  #pilot-goal {
+    min-height: 4.29em;
+  }
+}
+@media (max-height: 650px) and (max-width: 450px) and (orientation: portrait) {
+  .hero.teaching {
+    padding-block: 3px 12px;
+  }
+  .pilot-nav button {
+    min-height: 34px;
+  }
+  .pilot-brief {
+    padding: 4px 0 0;
+  }
+  #pilot-goal {
+    margin-top: 5px;
+    line-height: 1.38;
+    font-size: 13px;
+    min-height: 4.14em;
+  }
+  #pilot-view {
+    aspect-ratio: 1.65;
+  }
+  #pilot[data-phase='result'] #pilot-view {
+    aspect-ratio: 1.68;
+  }
+  .pilot-line {
+    min-height: 32px;
+  }
+  .pilot-strip {
+    min-height: 32px;
+  }
+  #pilot-metric {
+    padding: 3px 0;
+  }
+  #pilot-metric small {
+    font-size: 12px;
+  }
+  .pilot-actions {
+    padding-top: 6px;
+    padding-bottom: 0;
+  }
+  .pilot-code a,
+  .pilot-code button {
+    min-height: 36px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .hero.teaching {
+    align-content: center;
+    padding-block: 4px;
+  }
+  #pilot {
+    column-gap: 10px;
+  }
+  #pilot-goal {
+    line-height: 1.28;
+    margin-top: 3px;
+  }
+  #pilot .btn {
+    font-size: 11.5px;
+  }
+  .pilot-actions {
+    flex-wrap: wrap;
+  }
+  .pilot-actions {
+    gap: 2px 6px;
+  }
+  .pilot-code {
+    gap: 0 7px;
+  }
+  #pilot-explain {
+    order: 0;
+  }
+  #trace-pilot {
+    order: 1;
+  }
+  #open-pilot {
+    order: 2;
+  }
+  #ask-pilot {
+    order: 3;
+  }
+}
+@media (max-height: 350px) and (orientation: landscape) {
+  #pilot .btn {
+    padding-inline: 6px;
+  }
+  .pilot-actions {
+    padding: 3px 0;
+  }
+  .pilot-code button,
+  .pilot-code a {
+    min-height: 26px;
+  }
+  .pilot-nav button {
+    min-height: 26px;
+  }
+  #pilot-goal {
+    font-size: 11.5px;
+  }
+  #pilot-title {
+    font-size: 20px;
+  }
+}

@@ -1,0 +1,367 @@
+// The route search walks actual free spans, not a 2D silhouette. A bot can
+// choose the passage beneath a span independently of the upper walkway.
+buffer usable: byte[AIR]
+
+fn survey() {
+    for n in 0..rooms {
+        exitAt[n] = 0
+        let k = node[n].sector
+        let x = centerX(k)
+        let z = centerZ(k)
+        usable[n] = fits(x, bottom(n), z, STAND,
+            .46) ? 2 : fits(x, bottom(n), z, DUCK, .46) ? 1 : 0
+    }
+    for k in 0..crossingCount {
+        exitAt[crossing[k].from] = k + 1
+    }
+}
+
+fn route(i: int) {
+    bot[i].nextPath = clock + (area >= 4 ? 10 + i % 4 : 19 + i % 6)
+    bot[i].nx = bot[i].goalX
+    bot[i].ny = bot[i].goalY
+    bot[i].nz = bot[i].goalZ
+    bot[i].duck = false
+    let start = floorAt(player[i].x, player[i].y, player[i].z, height(i), .1)
+    if start < 0 {
+        return
+    }
+    let goalCell = sectorAt(bot[i].goalX, bot[i].goalZ)
+    let targetY = bot[i].goalY
+    let k0 = node[start].sector
+    if goalCell == k0 && abs(bottom(start) - targetY) < 1.9 {
+        return
+    }
+    serial += 1
+    queue[0] = start
+    node[start].stamp = serial
+    node[start].parent = start
+    var read = 0
+    var count = 1
+    var best = start
+    var bestValue = 99999.0
+    while read < count && count < 65525 {
+        let n = queue[read]
+        read += 1
+        let k = node[n].sector
+        let cost = dist2(centerX(k), centerZ(k), bot[i].goalX, bot[i].goalZ) +
+            sqr(bottom(n) - targetY)
+        if cost < bestValue {
+            best = n;
+            bestValue = cost
+        }
+        if k == goalCell && abs(bottom(n) - targetY) < 1.65 {
+            break
+        }
+        for r in 0..4 {
+            let dir = (r + i) % 4
+            if (dir == 0 && k % nx == 0) || (dir == 1 && k % nx == nx - 1) {
+                continue
+            }
+            let dest = k + match dir { 0 => -1, 1 => 1, 2 => -nx, _ => nx }
+            if dest < 0 || dest >= nx * nz {
+                continue
+            }
+            for a in offsets[dest]..offsets[dest + 1] {
+                if node[a].stamp == serial || usable[a] == 0 {
+                    continue
+                }
+                if bottom(a) - bottom(n) > 1.28 || bottom(n) - bottom(a) > 12.0 {
+                    continue
+                }
+                if min(top(n), top(a)) - max(bottom(n), bottom(a)) < DUCK {
+                    continue
+                }
+                node[a].stamp = serial
+                node[a].parent = n
+                queue[count] = a
+                count += 1
+                break
+            }
+        }
+        let link = exitAt[n] - 1
+        if link >= 0 && (i % 4 < 2 || read < 4) {
+            let to = crossing[link].to
+            if node[to].stamp != serial && usable[to] > 0 {
+                node[to].stamp = serial
+                node[to].parent = n
+                queue[count] = to
+                count += 1
+            }
+        }
+    }
+    if best == start {
+        return
+    }
+    var next = best
+    var next2 = best
+    while node[next].parent != start {
+        next2 = next
+        next = node[next].parent
+    }
+    // Move past a tile centre on a straight run, avoiding the stop-start
+    // motion that a narrow imported grid would otherwise introduce.
+    let a = node[next].sector
+    let b = node[next2].sector
+    let link = exitAt[start] - 1
+    if link >= 0 && crossing[link].to == next {
+        bot[i].via = link
+        bot[i].climbingAt = clock
+        return
+    }
+    if b - a == a - k0 && abs(bottom(next2) - bottom(next)) < .48 {
+        next = next2
+    }
+    bot[i].nx = centerX(node[next].sector)
+    bot[i].ny = bottom(next)
+    bot[i].nz = centerZ(node[next].sector)
+    bot[i].duck = usable[next] == 1 ||
+        top(next) - max(bottom(start), bottom(next)) < STAND
+}
+
+fn destination(i: int, x: real, y: real, z: real) {
+    bot[i].goalX = x
+    bot[i].goalY = y
+    bot[i].goalZ = z
+}
+
+fn toSite(i: int, k: int) {
+    destination(i, site[k].x, site[k].y, site[k].z)
+}
+
+fn pursue(i: int, j: int) {
+    destination(i, player[j].x, player[j].y, player[j].z)
+}
+
+fn mission(i: int, enemy: int) {
+    let own = player[i].team
+    let other = 1 - own
+    if mode == FLAGS {
+        if banner[other].owner == i {
+            toSite(i, own);
+            return
+        }
+        if banner[own].owner >= 0 && (i % 4 < 2 || banner[other].owner >= 0) {
+            pursue(i, banner[own].owner);
+            return
+        }
+        if banner[own].reset > 0 && i % 4 >= 2 {
+            destination(i, banner[own].x, banner[own].y, banner[own].z)
+            return
+        }
+        if banner[other].owner >= 0 {
+            pursue(i, banner[other].owner);
+            return
+        }
+        destination(i, banner[other].x, banner[other].y, banner[other].z)
+        return
+    }
+    if mode == CONTROL {
+        var at = (i / 2) % 3
+        if beacon[at].owner == own && !beacon[at].disputed {
+            for j in 0..3 {
+                if beacon[j].owner != own {
+                    at = j;
+                    break
+                }
+            }
+        }
+        toSite(i, 2 + at)
+        return
+    }
+    if mode == PRESSURE {
+        toSite(i, 5);
+        return
+    }
+    if mode == DELIVERY {
+        if carrier == i {
+            toSite(i, other);
+            return
+        }
+        if carrier < 0 {
+            toSite(i, 3);
+            return
+        }
+        pursue(i, carrier)
+        return
+    }
+    if enemy >= 0 && (i % 3 != 0 || clock > 390 || mode == WAVES) {
+        pursue(i, enemy);
+        return
+    }
+    toSite(i, 2 + (i / 2 + clock / 260) % 3)
+}
+
+fn choose(i: int) {
+    var nearest = -1
+    var target = -1
+    var minD = 999999.0
+    var minT = 999999.0
+    for j in 0..population {
+        if !player[j].alive || !versus(i, j) || player[j].protection > 32 {
+            continue
+        }
+        let d = dist2(player[i].x, player[i].z, player[j].x, player[j].z) +
+            sqr(player[i].y - player[j].y)
+        if d < minD {
+            nearest = j;
+            minD = d
+        }
+        if d >= minT || d > sqr(34.0 + real(difficulty) * 6.0) {
+            continue
+        }
+        if visible(player[i].x, eye(i), player[i].z, player[j].x,
+            player[j].y + height(j) * .68, player[j].z) {
+            minT = d
+            target = j
+        }
+    }
+    if target != player[i].target {
+        bot[i].lock = clock + max(4, 27 - difficulty * 9) + brain.int(0, 9)
+        bot[i].offset = brain.signed()
+    }
+    player[i].target = target
+    mission(i, nearest)
+    bot[i].nextLook = clock + 6 + i % 4
+}
+
+fn pilot(i: int) {
+    if clock >= bot[i].nextLook {
+        choose(i)
+    }
+    if clock >= bot[i].nextPath && bot[i].via < 0 {
+        if clock >= bot[i].measured {
+            if dist2(player[i].x, player[i].z, bot[i].oldX, bot[i].oldZ) < .09 {
+                bot[i].stuck += 1
+            }
+            else {
+                bot[i].stuck = 0
+            }
+            bot[i].oldX = player[i].x
+            bot[i].oldZ = player[i].z
+            bot[i].measured = clock + 16
+        }
+        route(i)
+    }
+    let dx = bot[i].nx - player[i].x
+    let dz = bot[i].nz - player[i].z
+    let length = max(.16, flat(dx, dz))
+    if length < max(.3, cell * .4) {
+        bot[i].nextPath = clock + 1
+    }
+    var tx = dx / length
+    var tz = dz / length
+    var want = atan2(tx, -tz)
+    var tilt = .0
+    var keys = 0
+    let enemy = player[i].target
+    if enemy >= 0 && player[enemy].alive {
+        let offX = player[enemy].x - player[i].x
+        let offZ = player[enemy].z - player[i].z
+        let distance = max(.1, flat(offX, offZ))
+        let error = (.023 - real(difficulty) * .0085) * (1.0 +
+                11.0 / max(distance, 3.0))
+        let lead = player[i].gun == CAN ? distance / 26.0 : .0
+        let phase = real(clock) * .133 + real(i) * 3.11
+        want = atan2(offX + player[enemy].vx * lead, -offZ - player[enemy].vz * lead) +
+            (sin(phase) + bot[i].offset * .62) * error
+        tilt = atan2(player[enemy].y + height(enemy) * .66 - eye(i), distance) +
+            cos(phase * .79) * error * .77
+        if clock >= bot[i].lock && abs(wrap(want - player[i].yaw)) < .17 &&
+            distance < reach(player[i].gun) * .97 &&
+            (clock + i * 16) % 86 < 57 + difficulty * 7 {
+            keys |= FIRE
+        }
+        if player[i].gun == BEAM {
+            keys |= ADS
+        }
+        if distance > 5.0 && distance < 15.0 && brain.chance(.008) {
+            keys |= BOMB
+        }
+        if mode != LADDER && distance > reach(player[i].gun) * .91 && distance > 8.0 {
+            controls[i].requested = PULSE
+        }
+        if mode == TEAMS || mode == SOLO || mode == LADDER || mode == WAVES {
+            let slip = sin(real(clock) * .043 + real(i) * 2.65)
+            let lean = distance < 4.2 ? -.74 : distance < 9.0 ? .08 : .82
+            tx = offX / distance * lean + offZ / distance * slip
+            tz = offZ / distance * lean - offX / distance * slip
+        }
+    } else {
+        if player[i].ammo < capacity(player[i].gun) / 3 {
+            keys |= RELOAD
+        }
+        if brain.chance(.005) && area < 4 {
+            keys |= DASH
+        }
+        keys |= SPRINT
+    }
+    if mode == PRESSURE && nearSite(i, 5, 2.1) {
+        tx = .0
+        tz = .0
+        if active == player[i].team {
+            var operator = true
+            for j in 0..i {
+                if player[j].alive &&
+                    player[j].team == player[i].team && nearSite(j, 5, 2.1) {
+                    operator = false
+                }
+            }
+            if operator {
+                keys = USE
+            }
+        }
+    }
+    if bot[i].duck {
+        keys |= CROUCH
+    }
+    if (bot[i].ny > player[i].y + .45 || (bot[i].stuck >= 2 && !nearSite(i, 5, 1.8))) &&
+        clock % 15 == 0 {
+        keys |= JUMP
+    }
+    if bot[i].stuck >= 3 && !nearSite(i, 5, 1.8) {
+        tx += .8 * sin(real(clock) * .18)
+        tz += .8 * cos(real(clock) * .18)
+    }
+    if mode == FLAGS || mode == DELIVERY || mode == PRESSURE || mode == CONTROL {
+        for j in 0..population {
+            if i == j || !player[j].alive || abs(player[i].y - player[j].y) > 1.2 {
+                continue
+            }
+            let rx = player[i].x - player[j].x
+            let rz = player[i].z - player[j].z
+            let sq = rx * rx + rz * rz
+            if sq < 1.6 && sq > .001 {
+                let push = (1.6 - sq) * .6 / sqrt(sq)
+                tx += rx * push
+                tz += rz * push
+            }
+        }
+    }
+    let link = bot[i].via
+    if link >= 0 {
+        let high = crossing[link].ty
+        let up = player[i].y < high - .05
+        let x = (up ? crossing[link].x : crossing[link].tx) - player[i].x
+        let z = (up ? crossing[link].z : crossing[link].tz) - player[i].z
+        let far = max(.22, flat(x, z))
+        tx = x / far
+        tz = z / far
+        if up {
+            want = atan2(crossing[link].tx - crossing[link].x,
+                crossing[link].z - crossing[link].tz)
+        }
+        keys = high > player[i].y + 1.3 ? 0 : CROUCH
+        if (!up && far < .32) || clock - bot[i].climbingAt > 280 {
+            bot[i].via = -1
+            bot[i].nextPath = clock + 1
+        }
+    }
+    let turn = .095 + real(difficulty) * .041
+    let yaw = wrap(player[i].yaw + clamp(wrap(want - player[i].yaw), -turn, turn))
+    controls[i].yaw = yaw
+    controls[i].pitch = mix(player[i].pitch, tilt, .25)
+    controls[i].forward = tx * sin(yaw) - tz * cos(yaw)
+    controls[i].side = tx * cos(yaw) + tz * sin(yaw)
+    controls[i].keys = keys
+}

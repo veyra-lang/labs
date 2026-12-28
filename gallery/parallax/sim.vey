@@ -1,0 +1,584 @@
+// Relative depth, perspective geometry and a z-buffer in one module.
+// The grid stores nearness. A larger value means a shorter camera distance.
+const W = 256
+const H = 144
+const N = W * H
+const TEX_W = 768
+const TEX_H = 432
+const LENS = .46
+const MAX_PIXELS = 1048576
+
+buffer image: byte[N * 4]
+buffer texture: int[TEX_W * TEX_H]
+buffer background: int[N]
+buffer ramp: int[N]
+buffer brushMap: byte[N]
+
+field cell[N] {
+    depth: real, original: real, guess: real, doubt: real, fixed: real, next: real
+}
+
+// Every cell has four independent corners. Smooth regions share equal
+// positions, while a depth jump makes a genuine break at a silhouette.
+buffer mesh: real[(N * 4 + 4) * 8]
+buffer matrix: real[16]
+buffer pixels: int[MAX_PIXELS]
+buffer z: real[MAX_PIXELS]
+buffer layer: byte[MAX_PIXELS]
+
+field projected[4] { x: real, y: real, inv: real, u: real, v: real }
+
+state aspect = 1.7777778
+state corrections = 0
+state uncertain = 0
+state revealed = 0
+state frameWidth = 0
+state frameHeight = 0
+
+fn rgb(r: real, g: real, b: real) -> int {
+    let a = int(255.0 * sat(r) + .5)
+    let c = int(255.0 * sat(g) + .5)
+    let d = int(255.0 * sat(b) + .5)
+    return -16777216 | a | (c << 8) | (d << 16)
+}
+
+fn pixel(i: int) -> int {
+    let j = 4 * i
+    return -16777216 | image[j] | (image[j + 1] << 8) | (image[j + 2] << 16)
+}
+
+fn colourDifference(i: int, j: int) -> real {
+    let a = i * 4
+    let b = j * 4
+    let r = image[a] - image[b]
+    let g = image[a + 1] - image[b + 1]
+    let blue = image[a + 2] - image[b + 2]
+    return real(r * r + g * g + blue * blue)
+}
+
+fn tone(i: int) -> real =
+    real(image[i * 4] + 2 * image[i * 4 + 1] + image[i * 4 + 2]) / 1020.0
+
+fn indexAt(x: int, y: int) -> int = clamp(x, 0, W - 1) + clamp(y, 0, H - 1) * W
+
+fn weight(i: int, j: int) -> real = 1.0 / (1.0 + colourDifference(i, j) * .0018)
+
+fn diffuse() {
+    for y in 0..H {
+        for x in 0..W {
+            let at = x + y * W
+            let l = indexAt(x - 1, y)
+            let r = indexAt(x + 1, y)
+            let u = indexAt(x, y - 1)
+            let d = indexAt(x, y + 1)
+            let a = weight(at, l)
+            let b = weight(at, r)
+            let c = weight(at, u)
+            let f = weight(at, d)
+            let v = cell[l].depth * a + cell[r].depth * b +
+                cell[u].depth * c + cell[d].depth * f
+            cell[at].next = (cell[at].depth * 2.0 + v) / (2.0 + a + b + c + f)
+        }
+    }
+    each p in cell {
+        p.depth = p.next
+    }
+}
+
+// A hand-authored depth study for the included observatory photograph.
+// These coordinates are never applied to a user's uploaded picture.
+fn observatory(x: real, y: real, brightness: real) -> real {
+    let slope = 1.13 - .355 * x
+    if y > slope + .009 * sin(18.0 * x) {
+        return .60 + .36 * sat((y - slope) * 4.0)
+    }
+    if brightness < .116 || (abs(x - .139) < .004 && y > .655) {
+        if abs(x - .139) < .007 + (y - .655) * .218 && y > .655 {
+            return .66
+        }
+        if abs(x - .307) < .009 + (y - .805) * .235 && y > .805 {
+            return .56
+        }
+        if abs(x - .409) < .046 && y > .908 {
+            return .53
+        }
+    }
+    let domeX = (x - .829) / .109
+    let domeY = (y - .658) / .181
+    let square = domeX * domeX + domeY * domeY
+    if y <= .658 && square < 1.0 {
+        return .36 + .068 * sqrt(1.0 - square)
+    }
+    if x > .624 && x < .858 && y > .756 && y < .872 {
+        return .524 - .32 * max(.0, x - .788)
+    }
+    if abs(domeX) < 1.0 && y > .649 && y < .856 {
+        return .39 + .043 * sqrt(1.0 - domeX * domeX)
+    }
+    let ridge = .739 + .011 * sin(x * 31.0) + .009 * sin(x * 73.0)
+    if y > ridge || (y > .705 && brightness < .18) {
+        return .103 + .19 * sat((y - ridge) * 3.8)
+    }
+    return .024
+}
+
+// A light-weight initial guess. Landscape assumes a ground plane. Object
+// compares centre colours to the outer border. Neither infers metric depth.
+pub fn infer(style: int, ratio: real) {
+    assert style >= 0 && style <= 3
+    assert ratio >= .3 && ratio <= 3.5
+    aspect = ratio
+    for y in 0..H {
+        for x in 0..W {
+            let i = x + y * W
+            let u = (real(x) + .5) / real(W)
+            let v = (real(y) + .5) / real(H)
+            let lum = tone(i)
+            let contrast = abs(lum - tone(indexAt(x + 2, y))) +
+                abs(lum - tone(indexAt(x, y + 2)))
+            var depth = .34
+            var doubt = .93
+            if style == 0 {
+                depth = observatory(u, v, lum)
+                doubt = .24 + sat(contrast * 2.5) * .47
+            } else if style == 1 {
+                let ground = smooth((v - .29) * 1.42)
+                let blue = real(image[i * 4 + 2] - image[i * 4]) / 255.0
+                let sky = sat(.5 + blue - v)
+                depth = sat(.09 + .74 * ground - .10 * sky + .17 * sat(contrast))
+                doubt = .61 + .22 * (1.0 - sat(contrast * 4.0))
+            } else if style == 2 {
+                let border = indexAt(x < W / 2 ? 3 : W - 4, y)
+                let delta = sat(sqrt(colourDifference(i, border)) / 123.0)
+                let radius = 3.7 * sqr(u - .5) + 2.9 * sqr(v - .49)
+                let centre = smooth(1.0 - radius)
+                depth = .12 + .64 * centre * (.36 + .64 * delta) + .12 * v
+                doubt = .54 + .29 * (1.0 - delta)
+            }
+            cell[i].depth = depth
+            cell[i].doubt = doubt
+            cell[i].fixed = 0.0
+        }
+    }
+    if style == 1 || style == 2 {
+        repeat 8 {
+            diffuse()
+        }
+    }
+    each p in cell {
+        p.original = p.depth
+        p.guess = p.doubt
+    }
+}
+
+pub fn importDepth() {
+    each p in cell {
+        p.depth = real(brushMap[p.index]) / 255.0
+        p.original = p.depth
+        p.doubt = .32
+        p.guess = p.doubt
+        p.fixed = .0
+    }
+}
+
+// Raise, lower, soften or restore the original estimate. Brush coordinates
+// are normalized to the source image, before any camera movement.
+pub fn brush(x: real, y: real, radius: real, strength: real, tool: int, edges: bool) {
+    assert x >= 0.0 && x <= 1.0 && y >= 0.0 && y <= 1.0
+    assert radius > 0.0 && radius <= .5 && strength >= 0.0 && strength <= 1.0
+    assert tool >= 0 && tool <= 3
+    let anchor = indexAt(int(x * real(W)), int(y * real(H)))
+    let left = clamp(int((x - radius / aspect) * real(W)), 0, W - 1)
+    let right = clamp(int((x + radius / aspect) * real(W)), 0, W - 1)
+    let top = clamp(int((y - radius) * real(H)), 0, H - 1)
+    let bottom = clamp(int((y + radius) * real(H)), 0, H - 1)
+    for j in top..=bottom {
+        for i in left..=right {
+            let dx = ((real(i) + .5) / real(W) - x) * aspect
+            let dy = (real(j) + .5) / real(H) - y
+            let amount = smooth(1.0 - (dx * dx + dy * dy) / (radius * radius))
+            if amount <= 0.0 {
+                continue
+            }
+            let at = i + j * W
+            let control = edges ? 1.0 / (1.0 +
+                    colourDifference(anchor, at) * .00033) : 1.0
+            let alpha = amount * strength * control
+            let before = cell[at].depth
+            var after = before
+            if tool == 0 || tool == 1 {
+                after = sat(before + (tool == 0 ? alpha : -alpha))
+            } else if tool == 2 {
+                let l = cell[indexAt(i - 1, j)].depth + cell[indexAt(i + 1, j)].depth
+                let v = cell[indexAt(i, j - 1)].depth + cell[indexAt(i, j + 1)].depth
+                after = mix(before, (l + v) * .25, sat(4.0 * alpha))
+            } else {
+                after = mix(before, cell[at].original, sat(7.0 * alpha))
+            }
+            cell[at].depth = after
+            if tool == 3 {
+                cell[at].fixed *= 1.0 - sat(7.0 * alpha)
+            } else {
+                cell[at].fixed = max(cell[at].fixed, sat(5.0 * alpha))
+            }
+        }
+    }
+}
+// Extend a nearby farther sample into an unobserved background plate.
+// Missing regions are guesses, flagged separately in the inspection view.
+fn borrow(x: int, y: int, at: int) -> int {
+    let edge = cell[at].depth - .132
+    if edge < .0 {
+        return at
+    }
+    for k in 1..=34 {
+        let l = indexAt(x - k, y)
+        if cell[l].depth < edge {
+            let other = indexAt(x - k - k, y)
+            return cell[other].depth < edge ? other : l
+        }
+        let r = indexAt(x + k, y)
+        if cell[r].depth < edge {
+            let other = indexAt(x + k + k, y)
+            return cell[other].depth < edge ? other : r
+        }
+    }
+    for k in 1..=34 {
+        let top = indexAt(x, y - k)
+        if cell[top].depth < edge {
+            return top
+        }
+        let bottom = indexAt(x, y + k)
+        if cell[bottom].depth < edge {
+            return bottom
+        }
+    }
+    return at
+}
+
+pub fn extend() {
+    for j in 0..H {
+        for i in 0..W {
+            let at = i + j * W
+            background[at] = pixel(borrow(i, j, at))
+        }
+    }
+}
+
+fn corner(x: int, y: int, center: real) -> real {
+    var total = .0
+    var count = .0
+    for v in (y - 1)..=y {
+        for u in (x - 1)..=x {
+            let value = cell[indexAt(u, v)].depth
+            if abs(value - center) <= .125 {
+                total += value
+                count += 1.0
+            }
+        }
+    }
+    return total / max(1.0, count)
+}
+
+fn vertex(id: int, u: real, v: real, distance: real,
+    near: real, doubt: real, light: real) {
+    let dest = id * 8
+    mesh[dest] = (2.0 * u - 1.0) * LENS * aspect * distance
+    mesh[dest + 1] = (1.0 - 2.0 * v) * LENS * distance
+    mesh[dest + 2] = distance
+    mesh[dest + 3] = u
+    mesh[dest + 4] = v
+    mesh[dest + 5] = near
+    mesh[dest + 6] = doubt
+    mesh[dest + 7] = light
+}
+
+pub fn geometry(gain: real) {
+    assert gain >= .0 && gain <= 1.4
+    corrections = 0
+    uncertain = 0
+    for y in 0..H {
+        for x in 0..W {
+            let at = y * W + x
+            let near = cell[at].depth
+            let doubt = mix(cell[at].guess, .08, cell[at].fixed)
+            cell[at].doubt = doubt
+            if cell[at].fixed > .05 {
+                corrections += 1
+            }
+            if doubt >= .58 {
+                uncertain += 1
+            }
+            let dx = cell[indexAt(x + 1, y)].depth - cell[indexAt(x - 1, y)].depth
+            let dy = cell[indexAt(x, y + 1)].depth - cell[indexAt(x, y - 1)].depth
+            let light = sat(.53 + 7.0 * dy - 9.0 * dx)
+            ramp[at] = rgb(.075 + .90 * near, .17 + .75 * near, .36 + .48 * near)
+            brushMap[at] = int(near * 255.0 + .5)
+            for k in 0..4 {
+                let col = x + int(k == 1 || k == 2)
+                let row = y + int(k > 1)
+                let amount = corner(col, row, near)
+                let inverse = clamp(.34 + (.11 + amount * .72 - .34) * gain, .105, .905)
+                vertex(at * 4 + k, real(col) / real(W), real(row) / real(H),
+                    1.0 / inverse, near, doubt, light)
+            }
+        }
+    }
+    for i in 0..4 {
+        let u = real(int(i == 1 || i == 2))
+        let v = real(int(i > 1))
+        vertex(N * 4 + i, u, v, 10.1, 0.0, 1.0, -1.0)
+    }
+}
+
+// Column-major, left-handed pinhole camera. The last row produces the
+// perspective divisor. Both renderers use exactly these coefficients.
+pub fn camera(x: real, y: real, forward: real, focus: real) {
+    assert abs(x) <= .72 && abs(y) <= .55 && abs(forward) <= .45
+    assert focus >= 1.5 && focus <= 7.0
+    let length = sqrt(x * x + y * y + sqr(focus - forward))
+    let fx = -x / length
+    let fy = -y / length
+    let fz = (focus - forward) / length
+    let width = sqrt(fx * fx + fz * fz)
+    let rx = fz / width
+    let rz = -fx / width
+    let ux = fy * rz
+    let uy = fz * rx - fx * rz
+    let uz = -fy * rx
+    let sx = 1.0 / (LENS * aspect)
+    let sy = 1.0 / LENS
+    matrix[0] = sx * rx
+    matrix[4] = .0
+    matrix[8] = sx * rz
+    matrix[12] = -sx * (rx * x + rz * forward)
+    matrix[1] = sy * ux
+    matrix[5] = sy * uy
+    matrix[9] = sy * uz
+    matrix[13] = -sy * (ux * x + uy * y + uz * forward)
+    matrix[3] = fx
+    matrix[7] = fy
+    matrix[11] = fz
+    matrix[15] = -(fx * x + fy * y + fz * forward)
+    for k in 0..4 {
+        matrix[4 * k + 2] = matrix[4 * k + 3] * 1.0025
+    }
+    matrix[14] -= .1602
+}
+
+// An independent procedural still life with known ray intersections.
+// The colour image and visibility depths are sampled at the same ray.
+fn ball(dx: real, dy: real, x: real, y: real, zc: real, radius: real) -> real {
+    let d = 1.0 + dx * dx + dy * dy
+    let h = dx * x + dy * y + zc
+    let offset = x * x + y * y + zc * zc - radius * radius
+    let disc = h * h - d * offset
+    return disc <= 0.0 ? 99.0 : (h - sqrt(disc)) / d
+}
+
+pub fn study() {
+    aspect = real(W) / real(H)
+    for y in 0..H {
+        let v = (real(y) + .5) / real(H)
+        let dy = (1.0 - 2.0 * v) * LENS
+        for x in 0..W {
+            let at = y * W + x
+            let u = (real(x) + .5) / real(W)
+            let dx = (2.0 * u - 1.0) * aspect * LENS
+            let a = ball(dx, dy, -.33, -.30, 2.06, .43)
+            let b = ball(dx, dy, .72, .03, 3.32, .76)
+            let c = ball(dx, dy, -.96, .18, 4.63, .91)
+            let floorZ = dy < -.001 ? -.73 / dy : 99.0
+            let hit = min(a, min(b, c))
+            let distance = min(7.6, min(hit, floorZ))
+            var col = rgb(.08 + .24 * v, .12 + .21 * v, .26 + .20 * v)
+            if distance == hit {
+                let cx = a == hit ? -.33 : b == hit ? .72 : -.96
+                let cy = a == hit ? -.30 : b == hit ? .03 : .18
+                let cz = a == hit ? 2.06 : b == hit ? 3.32 : 4.63
+                let radius = a == hit ? .43 : b == hit ? .76 : .91
+                let nx = (dx * hit - cx) / radius
+                let ny = (dy * hit - cy) / radius
+                let nz = (hit - cz) / radius
+                let diffuse = sat(-.43 * nx + .76 * ny - .49 * nz)
+                let light = .20 + diffuse * .83
+                let gloss = sat(-.27 * nx + .49 * ny - .83 * nz)
+                let hi = sqr(sqr(sqr(sqr(sqr(gloss))))) * .5
+                let r = a == hit ? .99 : b == hit ? .27 : 1.0
+                let g = a == hit ? .44 : b == hit ? .84 : .83
+                let blue = a == hit ? .33 : b == hit ? .83 : .42
+                col = rgb(light * r + hi, light * g + hi, light * blue + hi)
+            } else if distance == floorZ {
+                let tile = int(floor(dx * distance * 3.0)) + int(floor(distance * 3.0))
+                let light = (tile & 1) == 1 ? .57 : .76
+                let shadow = sat(2.0 * sqr(dx * distance + .33) +
+                        2.0 * sqr(distance - 2.06))
+                let l = light * (.50 + .50 * shadow)
+                col = rgb(.87 * l, .88 * l, 1.0 * l)
+            }
+            image[at * 4] = col
+            image[at * 4 + 1] = col >>> 8
+            image[at * 4 + 2] = col >>> 16
+            image[at * 4 + 3] = 255
+            cell[at].depth = sat((1.0 / distance - .11) / .72)
+            cell[at].original = cell[at].depth
+            cell[at].doubt = .0
+            cell[at].guess = .0
+            cell[at].fixed = .0
+        }
+    }
+    for y in 0..TEX_H {
+        for x in 0..TEX_W {
+            texture[y * TEX_W + x] = pixel(x / 3 + y / 3 * W)
+        }
+    }
+}
+
+fn project(at: int) -> bool {
+    for k in 0..4 {
+        let start = (at * 4 + k) * 8
+        let x = mesh[start]
+        let y = mesh[start + 1]
+        let d = mesh[start + 2]
+        let a = x * matrix[0] + y * matrix[4] + d * matrix[8] + matrix[12]
+        let b = x * matrix[1] + y * matrix[5] + d * matrix[9] + matrix[13]
+        let w = x * matrix[3] + y * matrix[7] + d * matrix[11] + matrix[15]
+        guard w > .08 else {
+            return false
+        }
+        let inverse = 1.0 / w
+        projected[k].x = (.5 + .5 * a * inverse) * real(frameWidth)
+        projected[k].y = (.5 - .5 * b * inverse) * real(frameHeight)
+        projected[k].inv = inverse
+        projected[k].u = mesh[start + 3] * inverse
+        projected[k].v = mesh[start + 4] * inverse
+    }
+    return true
+}
+
+fn shade(u: real, v: real, at: int, mode: int, fill: bool) -> int {
+    if at == N {
+        if mode == 2 {
+            return rgb(1.0, .23, .42)
+        }
+        if !fill {
+            return rgb(.09, .12, .17)
+        }
+        return background[indexAt(int(u * real(W)), int(v * real(H)))]
+    }
+    if mode == 1 {
+        return ramp[at]
+    }
+    if mode == 3 {
+        let gx = fract(u * 32.0)
+        let gy = fract(v * 18.0)
+        let l = mesh[at * 32 + 7]
+        if gx < .045 || gy < .045 {
+            return rgb(.12, .33, .50)
+        }
+        return rgb(.18 + .58 * l, .32 + .55 * l, .43 + .51 * l)
+    }
+    let x = clamp(int(u * real(TEX_W)), 0, TEX_W - 1)
+    let y = clamp(int(v * real(TEX_H)), 0, TEX_H - 1)
+    let col = texture[x + y * TEX_W]
+    if mode == 0 {
+        return col
+    }
+    let gray = tone(at) * .32
+    let amount = cell[at].doubt
+    return rgb(gray + .78 * amount, gray + .61 - .23 * amount,
+        gray + .71 * (1.0 - amount))
+}
+
+// Perspective-correct interpolation of UV over w, tested against an
+// inverse-depth buffer. The background can only claim a remaining hole.
+fn triangle(b: int, c: int, at: int, mode: int, fill: bool) {
+    let ax = projected[0].x
+    let ay = projected[0].y
+    let bx = projected[b].x
+    let by = projected[b].y
+    let cx = projected[c].x
+    let cy = projected[c].y
+    let left = max(0, int(floor(min(ax, min(bx, cx)))))
+    let top = max(0, int(floor(min(ay, min(by, cy)))))
+    let right = min(frameWidth, int(ceil(max(ax, max(bx, cx)))))
+    let bottom = min(frameHeight, int(ceil(max(ay, max(by, cy)))))
+    let area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+    if abs(area) < .000001 || right <= left || bottom <= top {
+        return
+    }
+    let invArea = 1.0 / area
+    for j in top..bottom {
+        let y = real(j) + .5 - ay
+        for i in left..right {
+            let index = i + frameWidth * j
+            if at == N && layer[index] != 0 {
+                continue
+            }
+            let x = real(i) + .5 - ax
+            let l = (x * (cy - ay) - y * (cx - ax)) * invArea
+            let m = (y * (bx - ax) - x * (by - ay)) * invArea
+            let n = 1.0 - l - m
+            if min(n, min(l, m)) < -.00001 {
+                continue
+            }
+            let depth = n * projected[0].inv +
+                l * projected[b].inv + m * projected[c].inv
+            if depth <= z[index] {
+                continue
+            }
+            let u = n * projected[0].u + l * projected[b].u + m * projected[c].u
+            let v = n * projected[0].v + l * projected[b].v + m * projected[c].v
+            pixels[index] = shade(u / depth, v / depth, at, mode, fill)
+            z[index] = depth
+            layer[index] = at == N ? 2 : 1
+            if at == N {
+                revealed += 1
+            }
+        }
+    }
+}
+
+pub fn render(w: int, h: int, mode: int, fill: bool) {
+    assert w > 0 && h > 0 && w <= MAX_PIXELS / h
+    assert mode >= 0 && mode <= 3
+    frameWidth = w
+    frameHeight = h
+    revealed = 0
+    for i in 0..(w * h) {
+        z[i] = .0
+        layer[i] = 0
+        pixels[i] = rgb(.09, .12, .17)
+    }
+    for i in 0..=N {
+        if !project(i) {
+            continue
+        }
+        triangle(1, 2, i, mode, fill)
+        triangle(2, 3, i, mode, fill)
+    }
+}
+
+pub fn benchmark() -> int {
+    study()
+    extend()
+    geometry(1.0)
+    camera(.30, .02, .10, 3.2)
+    render(320, 180, 0, true)
+    return revealed
+}
+
+test "near and far brush operations" {
+    let mid = 128 + 72 * W
+    cell[mid].depth = .4
+    brush(.50, .50, .08, .22, 0, false)
+    assert cell[mid].depth > .60
+    brush(.50, .50, .08, .22, 1, false)
+    assert abs(cell[mid].depth - .4) < .0001
+}
+
+test "camera maps the focus plane to the centre" {
+    camera(.28, -.16, .12, 3.0)
+    assert abs(matrix[8] * 3.0 + matrix[12]) < .00001
+    assert abs(matrix[9] * 3.0 + matrix[13]) < .00001
+}

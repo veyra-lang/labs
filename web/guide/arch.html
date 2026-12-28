@@ -1,0 +1,50 @@
+<section class="arch" id="sculpt" aria-label="Live sea arch" aria-busy="true">
+  <div class="arch-bar">
+    <div role="group" aria-label="Sculpting tool" id="arch-tools">
+      <button type="button" aria-pressed="true" data-tool="turn">Turn</button>
+      <button type="button" aria-pressed="false" data-tool="carve">Carve</button>
+      <button type="button" aria-pressed="false" data-tool="ball">Build</button>
+    </div>
+    <div>
+      <button type="button" id="arch-undo" disabled>Undo</button>
+      <button type="button" id="arch-reset">Reset</button>
+    </div>
+  </div>
+  <div class="arch-stage">
+    <canvas
+      id="arch"
+      tabindex="0"
+      aria-label="Editable sea arch. Use arrow keys to turn, or move the brush and press Enter to sculpt."
+      aria-describedby="arch-tip"
+    ></canvas>
+    <span id="arch-brush" hidden></span>
+    <span id="arch-load">Building the arch…</span>
+  </div>
+  <div class="arch-data" role="status">
+    <strong id="arch-count"></strong>
+    <span id="arch-chunks"></span>
+  </div>
+  <div class="arch-bar">
+    <label for="arch-style"
+      >Surface
+      <select id="arch-style">
+        <option value="2">Smooth</option>
+        <option value="1">Low poly</option>
+        <option value="0">Blocks</option>
+      </select>
+    </label>
+    <label for="arch-radius"
+      >Tunnel
+      <input id="arch-radius" type="range" min="0" max="10" value="7" step="0.5" />
+      <output for="arch-radius" id="arch-size">7</output>
+    </label>
+  </div>
+  <div class="arch-tip" id="arch-tip">
+    Change the tunnel radius or drag the model to see the other side.
+  </div>
+  <div class="arch-save">
+    <a href="#cut-a-tunnel">Read the code</a>
+    <button id="arch-vey" disabled>Save edits (.vey)</button>
+    <button id="arch-glb" disabled>Save model (.glb)</button>
+  </div>
+</section>

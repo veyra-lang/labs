@@ -1,0 +1,38 @@
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "strict": true,
+    "module": "nodenext",
+    "target": "ESNext",
+    "types": ["node", "react"],
+    "paths": {
+      "@veyra-lang/typescript": ["../packages/typescript/index.d.mts"],
+      "@veyra-lang/engine": ["../packages/engine/index.d.mts"],
+      "@veyra-lang/engine/mesh": ["../packages/engine/mesh/index.d.mts"],
+      "@veyra-lang/engine/play": ["../packages/engine/play/index.d.mts"],
+      "@veyra-lang/engine/tiles": ["../packages/engine/tiles/index.d.mts"],
+      "@veyra-lang/engine/prefabs": ["../packages/engine/prefabs/index.d.mts"],
+      "@veyra-lang/engine/playtest": ["../packages/engine/playtest/index.d.mts"],
+      "@veyra-lang/engine/paint": ["../packages/engine/paint/index.d.mts"],
+      "@veyra-lang/engine/assets": ["../packages/engine/assets/index.d.mts"],
+      "@veyra-lang/engine/physics": ["../packages/engine/physics/index.d.mts"],
+      "@veyra-lang/engine/*": ["../packages/engine/*.d.mts"]
+    }
+  },
+  "include": [
+    "../src/*.d.mts",
+    "../compiler/*.d.mts",
+    "../packages/*/*.d.mts",
+    "../packages/engine/physics/*.d.mts",
+    "../packages/engine/assets/*.d.mts",
+    "../packages/engine/mesh/*.d.mts",
+    "../packages/engine/play/*.d.mts",
+    "../packages/engine/playtest/*.d.mts",
+    "../packages/engine/prefabs/*.d.mts",
+    "../packages/engine/rollback/*.d.mts",
+    "../packages/engine/tiles/*.d.mts",
+    "../packages/engine/paint/*.d.mts",
+    "../packages/studio/desktop/*.d.mts",
+    "../packages/studio/godot/*.d.mts"
+  ]
+}

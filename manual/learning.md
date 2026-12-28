@@ -2,15 +2,29 @@
 
 Use `net` for a fully connected feed-forward network with one sample per update. The compiler emits typed buffers, forward evaluation, derivatives and an optimiser. Those functions can run in WebAssembly and native builds.
 
-## Teach the windmill
+## Race a pilot you trained
 
-Open the [windmill](https://veyra-lang.github.io/veyra/#teach). Set the first slider to 4 revolutions per minute at 4 metres per second and the second to 20 at 12 metres per second. Press **One step** to make two updates. The black dots are your examples. The line shows the network's prediction. The orange dot marks the wind speed you chose. The largest error compares the two predicted speeds against the two examples.
+Open [flight school](https://veyra-lang.github.io/veyra/#teach). Hold Space or press the sky to climb. Release to glide. Pass as many of the six gates as you can. **Watch a lesson** supplies a recorded flight if you want to see the process first.
 
-Press **Train** to finish 64 passes. At 8 metres per second the network should now predict about 12 revolutions per minute. Change the bottom slider to query another speed. Changing a training example starts over. Try setting both speeds to 6. The line should flatten.
+At each of 180 ticks the game records the plane’s speed, the wind, the lift control and the resulting change in speed. `net Pilot[3] { 8 tanh 1 linear }` gives the model three inputs, eight hidden units and one output. It predicts the effect of each possible move. A separate controller chooses the move that aims closest to the next gate. The model never receives the right move as a label.
 
-The [program](https://github.com/veyra-lang/veyra/blob/main/examples/mill.vey) scales wind and rotor speed before training a single weight and bias. This is a linear fit to instructions you give the mill. It cannot infer the physics of a turbine from two points. The host limits animation to 0 through 24 revolutions per minute and smooths changes to the sails. The displayed value is the model's target speed.
+The [program](https://github.com/veyra-lang/labs/blob/main/examples/pilot.vey) makes twelve passes over the observations. **New wind** changes the test without changing the controls you recorded. The dotted path replays your original button presses. The other plane uses the trained predictions. The score counts gates. The error plot measures the prediction of speed changes, so a low error alone does not mean a perfect flight.
 
-**Edit & run code** opens the same program in the [playground](https://veyra-lang.github.io/veyra/lab/#mill), with the three numbers you chose. **Copy AI task** puts a request for a test and a speed limit, including the program and expected value, on the clipboard. Nothing goes to an assistant until you paste it yourself. Read [the licence](https://github.com/veyra-lang/veyra/blob/main/LICENSE) before using a third-party service.
+Choose **How it learns**. Set the learning rate to zero and repeat the same test. The weights now stay at their initial values. Try the original rate and **Race the pilot** to compete in the same wind. Race input never enters the training set.
+
+**Edit code** opens the program with your flight encoded as numeric arguments. **Trace** opens the same run in the debugger. You can also reproduce the demonstration with the installed command.
+
+```sh
+npx veyra run examples/pilot.vey main 1 1 35 0
+npx veyra run examples/pilot.vey main 1 1 0 0
+npx veyra run examples/pilot.vey main 1 2 35 0
+```
+
+The arguments select the course, test wind, learning rate in thousandths and number of personal recordings. With zero recordings this example uses the sample flight. The gate counts for these calls are 6, 0 and 5.
+
+## Inspect one weight
+
+In the [windmill example](https://veyra-lang.github.io/veyra/lab/#mill) run `main` with `4 20 8`. The first two inputs set target rotation speeds for winds of 4 and 12 metres per second. The last input asks for a prediction at 8 metres per second. After training the answer should be close to 12 revolutions per minute. Try `6 6 8`. Identical targets produce an almost flat line. This short [source file](https://github.com/veyra-lang/labs/blob/main/examples/mill.vey) isolates a single weight and bias.
 
 ## Learn an affine rule
 
@@ -34,7 +48,9 @@ pub fn main() -> real {
     return Dial.output[0]
 }
 
-test "interpolate" { assert abs(main() - 1.5) < 0.001 }
+test "interpolate" {
+    assert abs(main() - 1.5) < 0.001
+}
 ```
 
 The training points are (−1, −1), (0, 1) and (1, 3). The test queries a value between them. The program performs 600 updates. The expected output is 1.5.
@@ -82,9 +98,14 @@ The predicted probability of the second label rounds to zero in single precision
 Use `dial.vey` from [Learn an affine rule](#learn-an-affine-rule). Save the following file as `export.mjs` beside it and run `node export.mjs`.
 
 ```js
-import {readFileSync} from 'node:fs'
-import {load, saveWeights, loadWeights, saveSafeTensors,
-        loadSafeTensors} from '@veyra-lang/veyra'
+import { readFileSync } from 'node:fs'
+import {
+  load,
+  saveWeights,
+  loadWeights,
+  saveSafeTensors,
+  loadSafeTensors,
+} from '@veyra-lang/veyra'
 
 const source = readFileSync('dial.vey', 'utf8')
 const trained = load(source)
@@ -110,7 +131,7 @@ The [SafeTensors](https://github.com/safetensors/safetensors) adapter writes F32
 
 [Skyline Rush](https://veyra-lang.github.io/veyra/play/) collects 20,832 demonstrations across twelve course seeds. Its controller has 97 learned parameters. After 49,152 updates, full and packed policies both passed 192 gates on eight held-out courses. The packed file occupies 244 bytes. A further 100 seeds from the same generator produced 2,400 successful passes in the recorded run.
 
-The [training report](https://github.com/veyra-lang/veyra/blob/main/results/training.json) contains the loss history and evaluation counts. This experiment is imitation learning with a fixed teacher. It does not establish performance in an unrelated simulator.
+The [training report](https://github.com/veyra-lang/labs/blob/main/results/training.json) contains the loss history and evaluation counts. This experiment is imitation learning with a fixed teacher. It does not establish performance in an unrelated simulator.
 
 ## Reproduce the checks
 

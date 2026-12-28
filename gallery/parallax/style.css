@@ -1,0 +1,623 @@
+.parallax {
+  --well: #1d252e;
+  --edge: #374550;
+  --soft: #b6c4d2;
+  --ink: #f3f6f7;
+  --mono: 500 11px/1.35 Plex, monospace;
+  color: var(--ink);
+  background: #10151d;
+}
+.parallax header,
+.parallax #tools {
+  background: #121920;
+  border-color: var(--edge);
+}
+.parallax #brand strong {
+  font:
+    800 18px Manrope,
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.parallax #genre {
+  display: none;
+}
+.parallax .home svg {
+  color: var(--a);
+}
+.parallax #extra {
+  isolation: isolate;
+}
+.parallax #extra :is(button, input, select) {
+  min-height: 40px;
+  min-width: 0;
+}
+.parallax #extra button {
+  padding: 0 12px;
+  transition: none;
+}
+.parallax #extra :is(button, select):hover:not(:disabled) {
+  background: #344450;
+}
+.parallax #extra button[aria-pressed='true']:not(:disabled) {
+  background: var(--a);
+  color: #08283c;
+  border-color: transparent;
+}
+.parallax #extra select {
+  font-size: 13px;
+  border: 1px solid #495a69;
+  padding: 0 10px;
+  background: #141c25;
+  max-width: 100%;
+}
+#dp-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(278px, 24vw, 345px);
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+}
+#dp-stage {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  background: #0d1218;
+}
+.dp-tools,
+.dp-tabs,
+.dp-foot,
+#dp-inputs,
+.dp-overview,
+.dp-motion,
+.dp-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dp-tools,
+.dp-foot {
+  justify-content: space-between;
+}
+.dp-tools {
+  padding: 11px 16px;
+}
+.dp-tabs {
+  gap: 4px;
+  padding: 4px;
+  background: #202936;
+  border-radius: 12px;
+}
+.parallax #extra .dp-tabs button {
+  border: 0;
+  background: transparent;
+}
+.parallax #extra .dp-tabs button[aria-pressed='true'] {
+  color: #e8f6ff;
+  background: #354d62;
+  box-shadow: inset 0 0 0 1px #5d849f;
+}
+#dp-stage .dp-tabs button {
+  min-height: 35px;
+}
+#dp-original {
+  color: var(--soft);
+}
+#dp-board {
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  background-image: radial-gradient(#253444 0.65px, transparent 0.65px);
+  background-size: 16px 16px;
+}
+#dp-frame {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+#dp-frame:active {
+  cursor: grabbing;
+}
+#dp-frame:focus-visible {
+  outline: 2px solid var(--a);
+  outline-offset: -3px;
+}
+#dp-frame.editing {
+  cursor: crosshair;
+}
+#dp-cursor {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  border: 1.75px solid white;
+  box-shadow:
+    0 0 0 1px #121923,
+    inset 0 0 0 1px #121923;
+  pointer-events: none;
+  border-radius: 50%;
+}
+.dp-raster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.dp-foot {
+  padding: 12px 17px;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.35;
+}
+#dp-stats {
+  font: var(--mono);
+  white-space: nowrap;
+  color: #c9d9e5;
+}
+#dp-panel {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(13px, 2.4vh, 24px);
+  background: var(--well);
+  padding: clamp(16px, 1.8vw, 28px);
+  border-left: 1px solid var(--edge);
+  overflow: auto;
+  touch-action: pan-y;
+}
+#dp-inputs {
+  gap: 8px;
+  flex-shrink: 0;
+}
+#dp-source {
+  flex: 1;
+}
+.parallax #extra #dp-open {
+  padding: 0 10px;
+  color: #bdecff;
+  border-color: #587791;
+  gap: 6px;
+}
+.dp-estimate {
+  display: grid;
+  gap: 10px;
+}
+.dp-overview {
+  gap: 13px;
+  align-items: center;
+}
+.dp-overview h2 {
+  margin: 0 0 5px;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.dp-overview p {
+  margin: 0;
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.parallax #extra #dp-overview {
+  display: block;
+  width: 40%;
+  padding: 0;
+  border: 1px solid #8195a2;
+  overflow: hidden;
+  flex: none;
+}
+#dp-map {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#dp-method {
+  width: 100%;
+}
+.dp-edit {
+  background: #111923;
+  flex-shrink: 0;
+}
+.parallax #extra .dp-edit button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  gap: 7px;
+}
+#dp-pose,
+#dp-brush {
+  display: grid;
+  gap: 10px;
+}
+.dp-range {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.dp-range output {
+  color: var(--ink);
+  font: var(--mono);
+  font-size: 12px;
+}
+.parallax #extra .dp-range input[type='range'] {
+  width: 100%;
+  max-width: none;
+  min-height: 21px;
+  grid-column: span 2;
+  margin: 0;
+  accent-color: var(--a);
+}
+.dp-check {
+  font-size: 13px;
+  cursor: pointer;
+  color: #d4dde6;
+}
+.parallax #extra .dp-check input {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  accent-color: var(--a);
+}
+.dp-strokes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.dp-motion {
+  margin-top: 5px;
+}
+#dp-home,
+#dp-undo,
+#dp-redo {
+  width: 43px;
+  flex-shrink: 0;
+}
+.parallax #extra :is(#dp-play, #dp-done) {
+  flex: 1;
+  background: var(--a);
+  color: #102633;
+  border-color: transparent;
+}
+.parallax #extra :is(#dp-play, #dp-done):hover {
+  background: #c9ecff;
+}
+.parallax #tools {
+  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  gap: 7px;
+}
+.parallax #tools button {
+  min-height: 40px;
+  border-color: #435462;
+  background: #202936;
+  color: var(--ink);
+  padding: 0 15px;
+}
+.parallax #tools .action {
+  background: var(--a);
+  color: #162e3e;
+}
+#dp-guide {
+  border: 1px solid #526574;
+  border-radius: 18px;
+  width: min(94%, 520px);
+  max-width: 94%;
+  padding: 24px;
+  color: var(--ink);
+  background: #202936;
+  max-height: 88dvh;
+  overflow: auto;
+  touch-action: pan-y;
+}
+#dp-guide::backdrop {
+  background: #0b0f18b9;
+  backdrop-filter: blur(4px);
+}
+#dp-close {
+  position: absolute;
+  right: 13px;
+  top: 14px;
+}
+#dp-guide h2 {
+  font-size: 22px;
+  line-height: 1.3;
+  margin: 0 44px 12px 0;
+}
+#dp-guide h3 {
+  color: var(--a);
+  font-size: 15px;
+  line-height: 1.3;
+  margin: 18px 0 6px;
+}
+#dp-guide p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #d3dce4;
+  margin: 0;
+}
+@media (min-width: 861px) and (max-height: 750px) {
+  #dp-panel {
+    padding: 14px 18px;
+    gap: 12px;
+    justify-content: flex-start;
+  }
+  #dp-pose,
+  #dp-brush {
+    gap: 7px;
+  }
+  .dp-estimate {
+    gap: 8px;
+  }
+  .dp-motion {
+    margin-top: 3px;
+  }
+  .dp-check {
+    min-height: 24px;
+  }
+}
+@media (max-width: 980px) {
+  .dp-tools {
+    padding: 9px 10px;
+  }
+  .parallax #extra .dp-tabs button {
+    padding: 0 9px;
+  }
+  .dp-foot {
+    font-size: 12px;
+    padding: 11px;
+  }
+}
+@media (max-width: 860px) {
+  .dp-foot:has(#dp-scroll:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px 8px;
+  }
+  .parallax #extra #dp-scroll {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    min-width: 88px;
+    font-size: 12px;
+    min-height: 36px;
+    color: var(--a);
+    padding: 0 8px;
+  }
+  #dp-shell {
+    grid-template-columns: 1fr;
+    /* Keep the image and touch controls in separate rows even above two lines of export buttons. */
+    grid-template-rows: minmax(250px, 1fr) auto;
+    overflow: auto;
+    touch-action: pan-y;
+  }
+  #dp-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: start;
+    align-items: center;
+    gap: 11px 18px;
+    padding: 14px 16px;
+    border: 0;
+    border-top: 1px solid var(--edge);
+  }
+  .dp-estimate {
+    grid-column: 2;
+    grid-row: span 2;
+  }
+  .dp-edit {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  #dp-pose,
+  #dp-brush {
+    grid-column: span 2;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px 20px;
+    align-items: center;
+  }
+  .dp-strokes {
+    grid-column: span 2;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .dp-motion {
+    margin: 0;
+  }
+}
+@media (max-width: 620px) {
+  .parallax header {
+    gap: 8px;
+  }
+  .parallax #brand strong {
+    font-size: 15px;
+  }
+  #dp-panel {
+    gap: 9px 11px;
+    padding: 10px 12px;
+  }
+  #dp-inputs {
+    grid-column: span 2;
+  }
+  .dp-estimate {
+    grid-column: span 2;
+    grid-row: auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 11px;
+  }
+  .dp-edit {
+    grid-column: span 2;
+    grid-row: auto;
+  }
+  .dp-overview h2 {
+    font-size: 12px;
+    margin-bottom: 3px;
+  }
+  .dp-overview p {
+    font-size: 10px;
+  }
+  #dp-quality {
+    line-height: 1.25;
+  }
+  .dp-overview {
+    gap: 7px;
+  }
+  .parallax #extra #dp-overview {
+    width: 35%;
+    min-height: 0;
+  }
+  .parallax #extra #dp-method {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  .dp-tools {
+    padding: 7px 8px;
+    gap: 5px;
+  }
+  .dp-tabs {
+    gap: 1px;
+    padding: 3px;
+  }
+  .parallax #extra .dp-tools button {
+    font-size: 11px;
+    padding: 0 7px;
+    min-height: 37px;
+  }
+  .dp-foot {
+    font-size: 11px;
+    gap: 9px;
+    padding: 9px 11px;
+  }
+  #dp-stats {
+    font-size: 10px;
+  }
+  #dp-pose,
+  #dp-brush {
+    gap: 8px 13px;
+  }
+  .dp-range,
+  .dp-check {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .dp-range output {
+    font-size: 11px;
+  }
+  .dp-motion {
+    gap: 5px;
+  }
+  .parallax #extra .dp-motion button {
+    font-size: 11px;
+    padding: 0 5px;
+    line-height: 1.25;
+    white-space: normal;
+  }
+  .parallax #extra :is(#dp-home, #dp-undo, #dp-redo) {
+    width: 34px;
+  }
+  .parallax #extra .dp-strokes button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  .parallax #tools {
+    padding: 7px 8px max(7px, env(safe-area-inset-bottom));
+    gap: 5px;
+  }
+  .parallax #tools button {
+    font-size: 11px;
+    min-height: 36px;
+    padding: 0 8px;
+  }
+}
+@media (max-width: 390px) {
+  .parallax #message {
+    bottom: 69%;
+    font-size: 13px;
+    padding: 8px 13px;
+  }
+  .parallax #extra .dp-tools button {
+    font-size: 10px;
+    padding: 0 5px;
+  }
+  .parallax #brand strong {
+    font-size: 13px;
+  }
+  .parallax #extra #dp-method {
+    font-size: 10px;
+  }
+  #dp-panel {
+    padding: 9px;
+    gap: 8px;
+  }
+  .parallax #tools button {
+    padding: 0 6px;
+  }
+  .dp-range,
+  .dp-check {
+    font-size: 11px;
+  }
+  .parallax #extra .dp-strokes button {
+    font-size: 10px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #dp-shell {
+    grid-template-columns: minmax(0, 1fr) 230px;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #dp-panel {
+    display: flex;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+  }
+  .parallax #extra :is(select, button) {
+    min-height: 33px;
+    font-size: 11px;
+  }
+  #dp-pose,
+  #dp-brush,
+  .dp-estimate {
+    grid-template-columns: 1fr;
+  }
+  .dp-strokes {
+    grid-template-columns: 1fr 1fr;
+    grid-column: auto;
+  }
+  .dp-tools {
+    padding: 4px;
+  }
+  .parallax #extra .dp-tools button {
+    font-size: 11px;
+    min-height: 32px;
+    padding: 0 5px;
+  }
+  .dp-foot {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+  .parallax #tools {
+    padding: 5px;
+  }
+  .parallax #tools button {
+    font-size: 11px;
+    min-height: 32px;
+    padding: 0 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .parallax #extra button {
+    transition: none;
+  }
+}

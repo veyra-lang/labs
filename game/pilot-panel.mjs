@@ -1,6 +1,5 @@
-import { brain } from './coach.mjs'
+import { brain, diagramWeights } from './coach.mjs'
 import { saveFile } from './lab.mjs'
-import { load, loadWeights } from '../src/index.mjs'
 
 const $ = id => document.getElementById(id)
 const count = n => n.toLocaleString('en-US').replaceAll(',', ' ')
@@ -56,9 +55,34 @@ export function pilotPanel(sim, tr, url, deploy) {
     out.className = bad ? 'fail' : ''
     out.textContent = s
   }
+  function role() {
+    return $('flightRole').value
+  }
   function buttons() {
     $('teach').disabled = !!worker
-    $('deploy').disabled = $('modelSave').disabled = !!worker || !(imported || report)
+    const teacher = role() === 'teacher'
+    $('deploy').disabled = !!worker || (!teacher && !(imported || report))
+    $('modelSave').disabled = !!worker || !(imported || report)
+    $('flightRole').disabled = !!worker
+    $('deploy').querySelector('span').textContent = teacher
+      ? tr('Учитель', 'Teacher')
+      : role() === 'pair'
+        ? tr('В паре', 'Fly pair')
+        : tr('В полёт', 'Fly with AI')
+    $('roleHint').textContent = teacher
+      ? tr(
+          'Учитель летит без нейросети. Его команды послужили примерами для обучения.',
+          'The teacher flies without a network. Its steering commands supplied the training examples.',
+        )
+      : role() === 'pair'
+        ? tr(
+            'Твои кольца бирюзовые, у напарника розовые. Два совместных попадания из трёх открывают золотой путь на 90 метров короче.',
+            'You fly through turquoise gates. Your partner takes pink. Two joint hits in three open a gold shortcut worth 90 metres.',
+          )
+        : tr(
+            'Обучи сеть или открой сохранённую модель. Перехватить управление можно в любой момент.',
+            'Train or import a model. You can take the controls at any time.',
+          )
     $('format').disabled = !!worker || !!imported
     $('modelLoad').disabled = !!worker
   }
@@ -98,18 +122,30 @@ export function pilotPanel(sim, tr, url, deploy) {
     buttons()
     scores()
     const sources = sim.sources
-    let weights
-    if (imported || report) {
-      const vm = load(sources.policy)
-      const mode = loadWeights(vm, 'Pilot', imported?.bytes ?? report.weights.f32)
-      if (mode === 'f32') weights = vm.arrays.Pilot_weights
-      else {
-        const a = vm.arrays
-        const packed = new Int8Array(a.Pilot_packed.buffer, a.Pilot_packed.byteOffset, 80)
-        weights = Array.from(packed, (v, i) => v * a.Pilot_scales[i < 64 ? i >>> 2 : 16])
-      }
+    const mode = $('format').value
+    const bytes = imported?.bytes ?? report?.weights[mode]
+    $('networkTitle').textContent =
+      tr('Сеть · 97 параметров', 'Network · 97 parameters') + (bytes ? ' · ' + mode : '')
+    const weights = bytes ? diagramWeights(sources.policy, bytes) : undefined
+    $('weightInfo').title = tr(
+      'Коэффициент скорости у первого нейрона скрытого слоя',
+      'Velocity coefficient of the first hidden neuron',
+    )
+    $('testError').hidden = !!imported || !report
+    if (report && !imported) {
+      const error = (mode === 'int8' ? report.compact : report.full).mse
+      $('testError').textContent =
+        tr(
+          'Средний квадрат отклонения команд от учителя на 8 трассах',
+          'Mean squared deviation from the teacher’s steering on 8 courses',
+        ) +
+        ' · ' +
+        error.toFixed(6).replace('.', tr(',', '.'))
     }
     network(weights)
+    $('weightInfo').textContent = weights
+      ? tr('Вес скорости ', 'Speed weight ') + weights[1].toFixed(5).replace('.', tr(',', '.'))
+      : tr('4 входа · 16 нейронов · 1 ось', '4 inputs · 16 hidden units · 1 axis')
     curve(imported ? [] : (report?.history ?? []), tr)
     $('loss').parentElement.hidden = !!imported
     if (imported)
@@ -123,7 +159,12 @@ export function pilotPanel(sim, tr, url, deploy) {
       status(
         `${count(report.samples)} ${tr('примеров', 'samples')} · ${count(report.updates)} ${tr('обновления', 'updates')}\n${tr('Обучение', 'Training')} ${report.trainMs.toFixed(1)} ${tr('мс', 'ms')}`,
       )
-    else status(tr('Запусти обучение или открой веса .vyn.', 'Train a model or load a .vyn file.'))
+    else
+      status(
+        role() === 'teacher'
+          ? tr('Можно лететь без обучения.', 'Ready without training.')
+          : tr('Запусти обучение или открой веса .vyn.', 'Train a model or load a .vyn file.'),
+      )
   }
   function show() {
     const old = $('course').value || '101'
@@ -131,6 +172,9 @@ export function pilotPanel(sim, tr, url, deploy) {
     for (const n of [101, 102, 103, 104, 105, 106, 107, 108, 0])
       $('course').add(new Option(n ? tr('Трасса ', 'Course ') + n : tr('Основная', 'Original'), n))
     $('course').value = old
+    const scroll = $('aiView').querySelector('.aiScroll')
+    scroll.style.paddingBottom = ''
+    scroll.scrollTop = 0
     refresh()
   }
   function ask() {
@@ -140,15 +184,16 @@ export function pilotPanel(sim, tr, url, deploy) {
       sim.state.clock > 0 &&
       !window.confirm(
         tr(
-          'Полететь с нейросетью? Текущий заезд начнётся заново.',
-          'Start a new run with this network? This replaces the current run.',
+          'Начать новый полёт? Текущий заезд закончится.',
+          'Start a new flight? This ends the current run.',
         ),
       )
     )
       return
-    const bytes = imported?.bytes ?? report.weights[$('format').value]
     try {
-      deploy(brain(sim.sources.policy, bytes), +$('course').value)
+      const mode = role()
+      const bytes = imported?.bytes ?? report?.weights[$('format').value]
+      deploy(mode === 'teacher' ? null : brain(sim.sources.policy, bytes), +$('course').value, mode)
     } catch (e) {
       status(String(e), true)
     }
@@ -179,11 +224,25 @@ export function pilotPanel(sim, tr, url, deploy) {
       report = data
       imported = null
       refresh()
+      const pane = $('aiView').querySelector('.aiScroll')
+      // Finish with the full graph and table, with no trailing fragment
+      // of the previous guidance line above them.
+      pane.style.paddingBottom = ''
+      if (pane.scrollHeight > pane.clientHeight) {
+        const results = pane.querySelector('.diagrams')
+        const start =
+          results.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop
+        const space = Math.ceil(pane.clientHeight - (pane.scrollHeight - start))
+        if (space > 0 && space <= 40) pane.style.paddingBottom = space + 'px'
+        pane.scrollTop = pane.scrollHeight - pane.clientHeight
+      }
     }
     timeout = setTimeout(() => fail(tr('Превышено время обучения', 'Training timeout')), 30000)
     const { flight, policy, bot, demonstrations } = sim.sources
     worker.postMessage({ job: 'train', sources: { flight, policy, bot, demonstrations } })
   }
+  $('format').onchange = refresh
+  $('flightRole').onchange = refresh
   $('teach').onclick = train
   $('deploy').onclick = ask
   $('modelSave').onclick = () => {

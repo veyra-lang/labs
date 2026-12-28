@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#191c20">
+<meta name="description" content="Build a game on a blank canvas. Draw objects, bind them to Veyra rules, play and save a regression test.">
+<link rel="icon" href="__FAVICON__">
+<title>Veyra Studio · Game editor</title>
+<style>/*STYLES*/</style>
+</head>
+<body>
+<div id="workspace" data-pane="tune" data-mode="edit">
+<header class="bar">
+  <div class="brand-area">
+    <a class="wordmark" href="start.html" aria-label="Veyra Studio"><!--MARK--><strong>Studio</strong></a>
+    <button id="projects" aria-haspopup="dialog"><span id="projectName">Veyra</span><i></i></button>
+    <div class="history">
+      <button id="undo" data-icon="undo" data-label="Undo|Отменить"></button>
+      <button id="redo" data-icon="redo" data-label="Redo|Повторить"></button>
+    </div>
+  </div>
+  <div class="transport">
+    <button id="play" class="primary" data-t="Play|Играть"></button>
+    <button id="stop" data-icon="stop" data-label="Stop and edit|Остановить игру"></button>
+    <button id="step" data-icon="step" data-label="Step once|Шаг вперёд"></button>
+  </div>
+  <div class="bar-right">
+    <small id="local"></small>
+    <button id="language" type="button">RU</button>
+    <button id="save" data-icon="save" data-label="Download project file|Скачать проект"></button>
+    <button id="publish" class="outline" aria-haspopup="dialog" data-t="Export|Экспорт"></button>
+  </div>
+</header>
+<nav id="mobileTools" class="tabs" data-label="Editor|Редактор">
+  <button data-pane="scene" data-t="Scene|Сцена"></button>
+  <button data-pane="tune" data-t="Game|Игра"></button>
+  <button data-pane="inspect" data-t="Edit|Объект"></button>
+  <button data-pane="input" data-t="Input|Ввод"></button>
+  <button data-pane="script" data-t="Code|Код"></button>
+</nav>
+<main>
+<aside id="scene">
+  <div class="row heading">
+    <h2 data-t="Scene|Сцена"></h2>
+    <div class="row tight">
+      <button id="backEdit" data-icon="undo" data-label="Undo|Отменить"></button>
+      <button id="forwardEdit" data-icon="redo" data-label="Redo|Повторить"></button>
+      <button id="add" data-icon="plus" data-t="Add|Добавить"></button>
+    </div>
+  </div>
+  <input id="filter" type="search" data-label="Find object or layer|Объект или слой" autocomplete="off">
+  <nav class="tabs" id="listTabs" data-label="Scene contents|Группы сцены">
+    <button id="objectTab" data-t="Objects|Объекты"></button>
+    <button id="layerTab" data-t="Layers|Слои"></button>
+  </nav>
+  <div id="tree" class="scroll"></div>
+  <div class="row edge">
+    <button id="import" data-icon="art" data-t="Import PNG|Добавить PNG"></button>
+    <small id="count"></small>
+  </div>
+</aside>
+<section id="work">
+  <div class="tools" id="toolset">
+    <button id="select" data-icon="cursor" data-label="Select and move|Выбрать и двигать"></button>
+    <button id="pan" data-icon="pan" data-label="Pan camera|Сдвинуть камеру"></button>
+    <button id="grid" data-icon="grid" data-label="View grid|Показать сетку"></button>
+    <label class="inline"><input type="checkbox" id="snap"><span data-t="Snap|Шаг"></span>
+      <select id="interval" data-label="Grid spacing|Шаг сетки"><option>8</option><option>16</option><option selected>32</option><option>48</option><option>96</option></select>
+    </label>
+    <div class="space"></div>
+    <button id="out" data-icon="minus" data-label="Zoom out|Уменьшить"></button>
+    <button id="home" data-icon="focus" data-label="Frame scene|Показать сцену"></button>
+    <button id="in" data-icon="plus" data-label="Zoom in|Увеличить"></button>
+  </div>
+  <div id="meters" class="meters"></div>
+  <div id="stage">
+    <canvas id="canvas" tabindex="0" aria-describedby="hint"></canvas>
+    <output id="pointerText" hidden></output>
+    <div id="result" hidden><h2 id="outcome"></h2><p id="finalValues"></p>
+      <div class="row"><button id="restart" class="primary" data-t="Play again|Ещё раз"></button>
+      <button id="record" class="outline" data-t="Save run|Повтор"></button></div>
+    </div>
+    <output id="message" hidden></output>
+  </div>
+  <div id="pad" class="gamepad" data-label="Controls|Управление" role="group"></div>
+  <div id="directions" class="row"><p id="hint"></p><button id="timing" aria-haspopup="dialog" class="timingAction" data-t="Timing|Точность"></button><button id="demo"></button></div>
+  <div id="timeline">
+    <div class="row">
+      <div class="row tight">
+        <button id="back" data-icon="reset" data-label="Back one second|Секунду назад"></button>
+        <span id="clock"></span><span id="tick"></span>
+      </div>
+      <div class="row tight">
+        <button id="pin" data-t="Pin run|Запомнить"></button>
+        <button id="compare" data-t="Compare|Сравнить"></button>
+        <button id="timingRun" aria-haspopup="dialog" class="timingAction" data-t="Timing|Точность"></button>
+        <button id="trace" data-icon="clock" data-t="Trace|Разбор"></button>
+      </div>
+    </div>
+    <div id="trail"><div id="markers"></div><input id="seek" type="range" min="0" max="0" value="0" data-label="Timeline|Шаг игры"></div>
+    <div class="row"><small id="event"></small><small id="memory"></small></div>
+  </div>
+</section>
+<aside id="inspector">
+  <nav id="tabs" class="tabs" data-label="Properties|Свойства">
+    <button data-pane="tune" data-t="Game|Игра"></button>
+    <button data-pane="inspect" data-t="Inspect|Объект"></button>
+    <button data-pane="input" data-t="Input|Ввод"></button>
+    <button data-pane="script" data-icon="code" data-t="Code|Код"></button>
+  </nav>
+  <section id="properties" class="scroll"></section>
+  <section id="script" hidden>
+    <div class="row filebar">
+      <select id="file" data-label="Source file|Файл"></select>
+      <button id="format" data-t="Format|Формат"></button>
+      <button id="apply" class="primary" data-t="Apply|Применить"></button>
+    </div>
+    <p id="fileNote" class="muted"></p>
+    <div class="editor">
+      <pre id="syntax" aria-hidden="true"></pre>
+      <textarea id="editor" aria-label="rules.vey" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" maxlength="196608"></textarea>
+    </div>
+    <pre id="diagnostic" role="status"></pre>
+    <div class="row wrap">
+      <button id="discard" data-t="Discard changes|Сбросить"></button>
+      <button id="ask" data-t="AI task|Задание ИИ"></button>
+      <button id="validate" class="outline" data-t="Test edit|Проверить"></button>
+    </div>
+    <div class="row wrap">
+      <button id="pinCode" data-t="Pin run|Запомнить"></button>
+      <button id="compareCode" data-t="Compare runs|Сравнить попытки"></button>
+    </div>
+  </section>
+</aside>
+</main>
+<footer><span id="summary"></span><span id="spaceUsed"></span>
+<button id="shortcuts" data-t="Shortcuts|Клавиши"></button>
+<a href="https://veyra-lang.github.io/veyra/guide/game-runtime.html" target="_blank" rel="noopener" data-t="Runtime guide|Руководство"></a>
+</footer>
+</div>
+<dialog id="modal" aria-labelledby="modalHeading"><div class="row heading"><h2 id="modalHeading"></h2><button id="close" data-icon="close" data-label="Close|Закрыть"></button></div><div id="modalBody"></div></dialog>
+<dialog id="replay" aria-label="Veyra trace"><article id="traceView"></article></dialog>
+<input type="file" id="openFile" accept=".json,application/json" hidden>
+<input type="file" id="imageFile" accept=".png,image/png" hidden>
+<script type="text/plain" id="license">/*CREDITS*/</script>
+<script>/*CODE*/</script>
+</body></html>

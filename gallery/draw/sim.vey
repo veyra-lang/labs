@@ -114,3 +114,510 @@ test "four unseen sketches" {
         assert classify(72) == k
     }
 }
+
+// Diagram coordinates are independent of the screen and export size.
+// Each shape reserves a clear margin for orthogonal connectors.
+const BLOCKS = 96
+const MARGIN = 12
+const GRID = 3 * BLOCKS + 2
+const CELLS = GRID * GRID
+const STATES = CELLS * 2
+
+field box[BLOCKS] { x: int, y: int, w: int, h: int, kind: int }
+
+buffer column: int[1201]
+buffer row: int[821]
+buffer gridX: int[GRID]
+buffer gridY: int[GRID]
+buffer port: int[BLOCKS * 4]
+
+mask blocked[CELLS]
+
+state blocks = 0
+state nx = 0
+state ny = 0
+
+pub fn clearSheet() {
+    blocks = 0
+    nx = 0
+}
+
+fn fits(i: int, k: int, x: int, y: int, w: int, h: int) -> bool {
+    if i < 0 || i > blocks || i >= BLOCKS || k < 0 || k >= 4 {
+        return false
+    }
+    if x < 20 || y < 20 || w < 32 || h < 32 || w > 1160 || h > 780 {
+        return false
+    }
+    if x > 1180 - w || y > 800 - h {
+        return false
+    }
+    for j in 0..blocks {
+        if i != j && x < box[j].x + box[j].w + 2 * MARGIN &&
+            x + w + 2 * MARGIN > box[j].x &&
+            y < box[j].y + box[j].h + 2 * MARGIN && y + h + 2 * MARGIN > box[j].y {
+            return false
+        }
+    }
+    return true
+}
+
+pub fn place(i: int, k: int, x: int, y: int, w: int, h: int) -> bool {
+    if !fits(i, k, x, y, w, h) {
+        return false
+    }
+    box[i].x = x
+    box[i].y = y
+    box[i].w = w
+    box[i].h = h
+    box[i].kind = k
+    blocks = max(blocks, i + 1)
+    nx = 0
+    return true
+}
+
+// Compress the plane to the two margins and the centre of each block.
+// An interior line in both axes ensures no edge skips a whole obstacle.
+fn grid() {
+    for x in 0..1201 {
+        column[x] = -1
+    }
+    for y in 0..821 {
+        row[y] = -1
+    }
+    column[8] = 0
+    column[1192] = 0
+    row[8] = 0
+    row[812] = 0
+    for i in 0..blocks {
+        let x = box[i].x
+        let y = box[i].y
+        column[x - MARGIN] = 0
+        column[x + box[i].w / 2] = 0
+        column[x + box[i].w + MARGIN] = 0
+        row[y - MARGIN] = 0
+        row[y + box[i].h / 2] = 0
+        row[y + box[i].h + MARGIN] = 0
+    }
+    nx = 0
+    ny = 0
+    for x in 0..1201 {
+        if column[x] == 0 {
+            column[x] = nx
+            gridX[nx] = x
+            nx += 1
+        }
+    }
+    for y in 0..821 {
+        if row[y] == 0 {
+            row[y] = ny
+            gridY[ny] = y
+            ny += 1
+        }
+    }
+    blocked = blocked ^ blocked
+    for i in 0..blocks {
+        let x = box[i].x
+        let y = box[i].y
+        let left = column[x - MARGIN]
+        let right = column[x + box[i].w + MARGIN]
+        let top = row[y - MARGIN]
+        let bottom = row[y + box[i].h + MARGIN]
+        let mx = column[x + box[i].w / 2]
+        let my = row[y + box[i].h / 2]
+        for j in top + 1..bottom {
+            for k in left + 1..right {
+                blocked[j * nx + k] = true
+            }
+        }
+        port[i * 4] = my * nx + left
+        port[i * 4 + 1] = my * nx + right
+        port[i * 4 + 2] = top * nx + mx
+        port[i * 4 + 3] = bottom * nx + mx
+    }
+}
+
+// A* stores horizontal and vertical arrivals separately. Turning adds
+// a cost of 34 sheet units. Heap slots allow a decrease-key in place.
+field step[STATES] {
+    cost: int, priority: int, previous: int, slot: int, stamp: int
+}
+
+buffer heap: int[STATES]
+buffer viaX: int[2048]
+buffer viaY: int[2048]
+
+state pending = 0
+state epoch = 0
+state target = 0
+state points = 0
+state visited = 0
+
+fn swap(a: int, b: int) {
+    let v = heap[a]
+    heap[a] = heap[b]
+    heap[b] = v
+    step[heap[a]].slot = a
+    step[v].slot = b
+}
+
+fn pop() -> int {
+    let v = heap[0]
+    pending -= 1
+    swap(0, pending)
+    step[v].slot = -1
+    var i = 0
+    while i * 2 + 1 < pending {
+        var j = i * 2 + 1
+        if j + 1 < pending && step[heap[j + 1]].priority < step[heap[j]].priority {
+            j += 1
+        }
+        if step[heap[i]].priority <= step[heap[j]].priority {
+            break
+        }
+        swap(i, j)
+        i = j
+    }
+    return v
+}
+
+fn visit(cell: int, axis: int, cost: int, prev: int) {
+    if blocked[cell] {
+        return
+    }
+    let id = cell * 2 + axis
+    if step[id].stamp == epoch {
+        if step[id].slot < 0 || step[id].cost <= cost {
+            return
+        }
+    } else {
+        step[id].slot = pending
+        heap[pending] = id
+        step[id].stamp = epoch
+        pending += 1
+    }
+    let x = gridX[cell % nx] - box[target].x
+    let y = gridY[cell / nx] - box[target].y
+    let dx = max(0, max(-x, x - box[target].w))
+    let dy = max(0, max(-y, y - box[target].h))
+    step[id].cost = cost
+    step[id].priority = cost + dx + dy
+    step[id].previous = prev
+    var i = step[id].slot
+    while i > 0 {
+        let j = (i - 1) / 2
+        if step[heap[i]].priority >= step[heap[j]].priority {
+            break
+        }
+        swap(i, j)
+        i = j
+    }
+}
+
+fn appendPoint(x: int, y: int) {
+    if points >= 2048 {
+        return
+    }
+    if points >= 2 {
+        let end = points - 1
+        if (viaX[end] == x && viaX[end - 1] == x) ||
+            (viaY[end] == y && viaY[end - 1] == y) {
+            points -= 1
+        }
+    }
+    viaX[points] = x
+    viaY[points] = y
+    points += 1
+}
+
+fn anchor(i: int, side: int) {
+    let x = box[i].x
+    let y = box[i].y
+    let w = box[i].w
+    let h = box[i].h
+    let inset = box[i].kind == 3 ? w / 4 : 0
+    if side < 2 {
+        appendPoint(side == 0 ? x + inset : x + w - inset, y + h / 2)
+    } else {
+        appendPoint(x + w / 2, side == 2 ? y : y + h)
+    }
+}
+
+pub fn route(src: int, dst: int) -> int {
+    visited = 0
+    points = 0
+    if src == dst || src < 0 || dst < 0 || src >= blocks || dst >= blocks {
+        return 0
+    }
+    if nx == 0 {
+        grid()
+    }
+    epoch += 1
+    if epoch == 0 {
+        for i in 0..STATES {
+            step[i].stamp = 0
+        }
+        epoch = 1
+    }
+    pending = 0
+    target = dst
+    for side in 0..4 {
+        visit(port[src * 4 + side], side / 2, 0, -1 - side)
+    }
+    var end = -1
+    var face = 0
+    var best = 1000000000
+    while pending > 0 {
+        let id = pop()
+        if step[id].priority >= best + MARGIN {
+            break
+        }
+        visited += 1
+        let cell = id / 2
+        let x = cell % nx
+        let y = cell / nx
+        let h = step[id].cost + (id % 2 == 0 ? 0 : 34)
+        let v = step[id].cost + (id % 2 == 1 ? 0 : 34)
+        for side in 0..4 {
+            if port[dst * 4 + side] == cell {
+                let score = side < 2 ? h : v
+                if score < best {
+                    best = score
+                    face = side
+                    end = id
+                }
+            }
+        }
+        if x > 0 {
+            visit(cell - 1, 0, h + gridX[x] - gridX[x - 1], id)
+        }
+        if x + 1 < nx {
+            visit(cell + 1, 0, h + gridX[x + 1] - gridX[x], id)
+        }
+        if y > 0 {
+            visit(cell - nx, 1, v + gridY[y] - gridY[y - 1], id)
+        }
+        if y + 1 < ny {
+            visit(cell + nx, 1, v + gridY[y + 1] - gridY[y], id)
+        }
+    }
+    if end < 0 {
+        return 0
+    }
+    anchor(dst, face)
+    while end >= 0 {
+        let p = end / 2
+        appendPoint(gridX[p % nx], gridY[p / nx])
+        end = step[end].previous
+    }
+    anchor(src, -end - 1)
+    if points >= 2048 {
+        return 0
+    }
+    for i in 0..points / 2 {
+        let j = points - 1 - i
+        let x = viaX[i]
+        let y = viaY[i]
+        viaX[i] = viaX[j]
+        viaY[i] = viaY[j]
+        viaX[j] = x
+        viaY[j] = y
+    }
+    return points
+}
+
+test "an attached arrow detours around a third shape" {
+    clearSheet()
+    assert place(0, 0, 40, 300, 120, 100)
+    assert place(1, 1, 1000, 300, 120, 100)
+    assert route(0, 1) == 2
+    assert place(2, 2, 500, 140, 200, 420)
+    assert route(0, 1) >= 4
+    assert place(2, 2, 500, 20, 200, 200)
+    assert route(0, 1) == 2
+}
+
+// Directed workflow analysis. Geometry can change the drawn length of a
+// connector, but a hand-off always costs one step. A cycle is a problem
+// only if no route from it can reach a block without an outgoing arrow.
+const ARROWS = 192
+
+field flowNode[BLOCKS] {
+    first: int, indegree: int, outdegree: int, hops: int, via: int, stamp: int,
+    cycle: bool, finishes: bool, chosen: bool
+}
+field flowLink[ARROWS] { src: int, dst: int, next: int, cycle: bool, chosen: bool }
+
+mask reachable[BLOCKS * BLOCKS]
+
+buffer frontier: int[BLOCKS]
+buffer journey: int[BLOCKS]
+
+state reached = 0
+state cycles = 0
+state stranded = 0
+state exits = 0
+state chosenEnd = -1
+
+pub fn inspectFlow(arrows: int, origin: int, goal: int) -> int {
+    reached = 0
+    cycles = 0
+    stranded = 0
+    exits = 0
+    chosenEnd = -1
+    guard arrows >= 0 && arrows <= ARROWS else {
+        return -1
+    }
+    if blocks == 0 && arrows == 0 {
+        return 0
+    }
+    guard origin >= 0 && origin < blocks && goal >= -1 && goal < blocks else {
+        return -1
+    }
+    reachable = reachable ^ reachable
+    for i in 0..blocks {
+        flowNode[i].first = -1
+        flowNode[i].indegree = 0
+        flowNode[i].outdegree = 0
+        flowNode[i].hops = -1
+        flowNode[i].via = -1
+        flowNode[i].stamp = -1
+        flowNode[i].finishes = false
+        flowNode[i].chosen = false
+    }
+    // Insert in reverse so equal-length paths follow the order of creation.
+    for j in 0..arrows {
+        let i = arrows - 1 - j
+        let src = flowLink[i].src
+        let dst = flowLink[i].dst
+        guard src >= 0 && src < blocks && dst >= 0 && dst < blocks && src != dst else {
+            return -1
+        }
+        flowLink[i].next = flowNode[src].first
+        flowLink[i].chosen = false
+        flowNode[src].first = i
+        flowNode[src].outdegree += 1
+        flowNode[dst].indegree += 1
+    }
+    flowNode[origin].hops = 0
+    // Each queue contains each block at most once. The reachability mask
+    // includes a diagonal cell only when an actual edge led back to it.
+    for start in 0..blocks {
+        var head = 0
+        var tail = 1
+        frontier[0] = start
+        flowNode[start].stamp = start
+        while head < tail {
+            let at = frontier[head]
+            head += 1
+            if flowNode[at].outdegree == 0 {
+                flowNode[start].finishes = true
+                if start == origin && chosenEnd < 0 {
+                    chosenEnd = at
+                }
+            }
+            var edge = flowNode[at].first
+            while edge >= 0 {
+                let to = flowLink[edge].dst
+                reachable[start * BLOCKS + to] = true
+                if flowNode[to].stamp != start {
+                    if start == origin {
+                        flowNode[to].hops = flowNode[at].hops + 1
+                        flowNode[to].via = edge
+                    }
+                    flowNode[to].stamp = start
+                    frontier[tail] = to
+                    tail += 1
+                }
+                edge = flowLink[edge].next
+            }
+        }
+        if start == origin {
+            reached = tail
+        }
+        flowNode[start].cycle = reachable[start * BLOCKS + start]
+        cycles += int(flowNode[start].cycle)
+        stranded += int(!flowNode[start].finishes)
+        exits += int(flowNode[start].outdegree == 0)
+    }
+    for i in 0..arrows {
+        let back = flowLink[i].dst * BLOCKS + flowLink[i].src
+        flowLink[i].cycle = reachable[back]
+    }
+    if goal >= 0 {
+        chosenEnd = goal
+    }
+    if chosenEnd < 0 || flowNode[chosenEnd].hops < 0 {
+        return 0
+    }
+    var cursor = chosenEnd
+    let length = flowNode[cursor].hops + 1
+    for j in 0..length {
+        journey[length - 1 - j] = cursor
+        flowNode[cursor].chosen = true
+        let edge = flowNode[cursor].via
+        if edge >= 0 {
+            flowLink[edge].chosen = true
+            cursor = flowLink[edge].src
+        }
+    }
+    return length
+}
+
+state proposedX = 0
+state proposedY = 0
+
+pub fn suggestExit(src: int, w: int, h: int) -> bool {
+    guard src >= 0 && src < blocks && blocks < BLOCKS else {
+        return false
+    }
+    guard w >= 32 && w <= 1160 && h >= 32 && h <= 780 else {
+        return false
+    }
+    let cx = box[src].x + box[src].w / 2
+    let cy = box[src].y + box[src].h / 2
+    var best = 1000000000
+    var y = 20
+    while y <= 800 - h {
+        var x = 20
+        while x <= 1180 - w {
+            if fits(blocks, 0, x, y, w, h) {
+                let dx = x + w / 2 - cx
+                let dy = y + h / 2 - cy
+                let cost = dx * dx + dy * dy + 400 * max(0, -dy) + 60 * max(0, -dx)
+                if cost < best {
+                    best = cost
+                    proposedX = x
+                    proposedY = y
+                }
+            }
+            x += 16
+        }
+        y += 16
+    }
+    return best < 1000000000
+}
+
+test "a revision cycle can be kept and still lead to publication" {
+    clearSheet()
+    for i in 0..5 {
+        assert place(i, 1, 60 + i * 210, 150, 140, 80)
+    }
+    for i in 0..3 {
+        flowLink[i].src = i
+        flowLink[i].dst = i + 1
+    }
+    flowLink[3].src = 3
+    flowLink[3].dst = 1
+    assert inspectFlow(4, 0, -1) == 0
+    assert reached == 4 && cycles == 3 && stranded == 4
+    assert !flowLink[0].cycle && flowLink[1].cycle
+    assert suggestExit(2, 208, 96) && blocks == 5
+    flowLink[4].src = 2
+    flowLink[4].dst = 4
+    assert inspectFlow(5, 0, -1) == 4
+    assert reached == 5 && cycles == 3 && stranded == 0
+    assert journey[0] == 0 && journey[1] == 1 && journey[2] == 2 && journey[3] == 4
+    assert flowLink[4].chosen && !flowLink[4].cycle
+    assert inspectFlow(5, 4, 0) == 0 && reached == 1
+}

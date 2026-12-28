@@ -2,24 +2,43 @@
   padding: 27px 0 82px;
   max-width: 1180px;
 }
-.topline {
+.net-title,
+.net .topline {
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 8px 14px;
+}
+.net .topline {
+  flex-wrap: wrap;
   font-size: 14px;
-  margin-bottom: 25px;
+  margin: 21px 0;
+}
+.net .topline a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+}
+.net #net-lang {
+  flex-shrink: 0;
+  min-width: 46px;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 800;
 }
 .net h1 {
   font-size: clamp(42px, 5vw, 70px);
 }
 .net .intro {
   margin: 12px 0 21px;
-  max-width: 79ch;
+  max-width: 90ch;
   font-size: 18px;
 }
 .net .controls {
   display: flex;
   align-items: center;
-  gap: 14px 20px;
+  gap: 8px 17px;
   flex-wrap: wrap;
   font-size: 14px;
   margin: 17px 0;
@@ -47,6 +66,24 @@
   text-align: right;
 }
 .net button {
+  min-height: 39px;
+}
+.net .flight-tools button:not(.btn) {
+  padding: 5px 10px;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+}
+.net input[type='range'] {
+  margin: 0;
+  min-height: 34px;
+}
+.net input[type='checkbox'] {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+}
+.net .controls label {
+  cursor: pointer;
   min-height: 36px;
 }
 .net .btn {
@@ -184,5 +221,366 @@
   }
   #flight {
     height: clamp(220px, 32vh, 380px);
+  }
+}
+
+.net .trace-room {
+  padding: 27px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.trace-heading,
+.trace-metrics,
+.trace-key,
+.scrub {
+  display: flex;
+  align-items: center;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+}
+.trace-heading {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.net .trace-room p {
+  max-width: 84ch;
+  line-height: 1.55;
+}
+.net .trace-metrics {
+  font: 500 14px/1.6 var(--mono);
+  padding: 16px 0 3px;
+}
+.net .trace-room button,
+.net #retry,
+.net #drop,
+.net #once {
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-weight: 800;
+}
+.net .trace-room button:hover,
+.net #drop:hover,
+.net #retry:hover {
+  background: #e8e9df;
+  color: #163438;
+}
+.net button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.net .trace-room #example-loss,
+.net .trace-room #resend-trace:not(:disabled),
+.net #retry:not(:disabled) {
+  background: #173f39;
+  color: #fff;
+}
+.scrub {
+  font-size: 14px;
+  font-weight: 800;
+}
+.scrub input {
+  flex: 1;
+  min-width: 100px;
+}
+.scrub output {
+  font: 500 13px var(--mono);
+}
+.net .trace-hint,
+.net .trace-key {
+  margin: 9px 0 16px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.net .trace-table {
+  overflow: auto;
+  max-height: 442px;
+  overscroll-behavior: contain;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+}
+.net .trace-table table {
+  min-width: 750px;
+  width: 100%;
+  font: 500 13px/1.5 var(--mono);
+  border-collapse: collapse;
+  text-align: left;
+}
+.trace-table td,
+.trace-table th {
+  padding: 6px 10px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--hair);
+}
+.trace-table th {
+  position: sticky;
+  top: 0;
+  background: #163438;
+  color: white;
+  z-index: 1;
+}
+.trace-table td:nth-child(5),
+.trace-table th:nth-child(5) {
+  width: 43%;
+}
+.trace-table .waiting,
+.trace-table .stale {
+  color: #b23518;
+}
+.trace-table .selected {
+  background: #8da88825;
+}
+.net #events button {
+  min-height: 32px;
+  min-width: 46px;
+  padding: 1px 7px;
+}
+.net #events .trace-empty td {
+  text-align: center;
+  white-space: normal;
+  padding-block: 20px;
+}
+.net #events .timing {
+  overflow: hidden;
+}
+.trace-table .timing {
+  display: block;
+  position: relative;
+  height: 12px;
+  background: #a5b8b31e;
+}
+.timing span {
+  position: absolute;
+  height: 6px;
+  top: 3px;
+  min-width: 2px;
+}
+.timing i {
+  position: absolute;
+  top: 1px;
+  width: 3px;
+  height: 10px;
+  background: #c63511;
+}
+.trace-key span:before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+}
+.timing .command,
+.trace-key span:first-child:before {
+  background: #177a74;
+}
+.timing .reply,
+.trace-key span:nth-child(2):before {
+  background: #7c599e;
+}
+.timing .loss,
+.trace-key span:last-child:before {
+  background: #c63511;
+}
+.net #wire-bytes {
+  font: 500 13px/1.6 var(--mono);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+@media (max-width: 840px) {
+  .net .trace-table table,
+  .net .trace-table tbody {
+    display: block;
+    min-width: 0;
+  }
+  .net .trace-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .net .trace-table tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: 4px 8px;
+    padding: 8px 11px 9px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .net .trace-table td {
+    border: 0;
+    padding: 0;
+    min-width: 0;
+    white-space: normal;
+  }
+  .net .trace-table td[data-title]:before {
+    content: attr(data-title);
+    display: block;
+    font:
+      600 12px/1.5 Manrope,
+      Arial,
+      sans-serif;
+    color: var(--sub);
+  }
+  .net .trace-table td:nth-child(6) {
+    grid-area: 1 / 2 / 2 / 4;
+    text-align: right;
+  }
+  .net .trace-empty td,
+  .net .trace-table td:nth-child(5) {
+    width: 100%;
+    grid-column: 1 / -1;
+  }
+  .net #events button {
+    min-height: 36px;
+  }
+}
+@media (min-width: 841px) and (max-width: 1120px) {
+  .net .trace-table th,
+  .net .trace-table td {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 680px) {
+  .net .trace-room {
+    padding: 21px 0;
+  }
+  .net .trace-room h2 {
+    font-size: 26px;
+  }
+  .net .trace-metrics,
+  .net .trace-key,
+  .scrub {
+    font-size: 12px;
+    gap: 5px 12px;
+  }
+  .net .trace-room .controls {
+    gap: 7px;
+  }
+  .net .trace-room button,
+  .net #retry,
+  .net #drop,
+  .net #once {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 680px) {
+  .net {
+    padding-top: 15px;
+  }
+  .net h1 {
+    font-size: clamp(24px, 7.7vw, 43px);
+    letter-spacing: -0.055em;
+  }
+  .net .intro {
+    margin: 6px 0 11px;
+    font-size: 14px;
+    line-height: 1.42;
+  }
+  #flight {
+    height: clamp(172px, 30vh, 302px);
+  }
+  .net figcaption {
+    padding: 8px 10px;
+    justify-content: space-between;
+    gap: 5px 8px;
+    font-size: 12px;
+  }
+  .net figcaption span:before {
+    margin-right: 5px;
+    width: 9px;
+    height: 9px;
+  }
+  .net figcaption small {
+    font:
+      600 12px Manrope,
+      Arial,
+      sans-serif;
+  }
+  .net .controls {
+    display: grid;
+    margin: 12px 0;
+    gap: 6px;
+  }
+  .net .trace-room .controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .net .flight-tools {
+    grid-template-columns: auto 1fr 1fr 1fr;
+    grid-template-areas:
+      'gust pause once reset'
+      'lag lag lag lag'
+      'hold hold jitter jitter'
+      'drop drop retry retry'
+      'auto auto auto auto';
+  }
+  .net .flight-tools .btn,
+  .net .flight-tools button:not(.btn) {
+    min-height: 39px;
+    font-size: 13px;
+    padding: 3px 6px;
+  }
+  .flight-tools #gust {
+    grid-area: gust;
+  }
+  .flight-tools #pause {
+    grid-area: pause;
+  }
+  .flight-tools #once {
+    grid-area: once;
+  }
+  .flight-tools #reset {
+    grid-area: reset;
+  }
+  .flight-tools .lag {
+    grid-area: lag;
+    min-width: 0;
+  }
+  .flight-tools .jitter {
+    grid-area: jitter;
+  }
+  .flight-tools #hold {
+    grid-area: hold;
+  }
+  .flight-tools #drop {
+    grid-area: drop;
+  }
+  .flight-tools #retry {
+    grid-area: retry;
+  }
+  .flight-tools .automatic {
+    grid-area: auto;
+  }
+  .net .flight-tools label {
+    gap: 7px;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .net .trace-metrics {
+    font-size: 13px;
+    display: grid;
+    gap: 1px;
+  }
+  .net .numbers {
+    gap: 9px 14px;
+    padding: 5px 0 0;
+  }
+  .net .numbers small {
+    line-height: 1.3;
+    font-size: 12px;
+  }
+  .net .trace-table {
+    max-height: 54dvh;
+  }
+  .net .trace-room p {
+    font-size: 14px;
+  }
+  .net .trace-room #wire-bytes {
+    font-size: 12px;
+  }
+  .net .notes p {
+    font-size: 15px;
+    line-height: 1.6;
   }
 }

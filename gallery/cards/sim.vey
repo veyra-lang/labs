@@ -15,32 +15,75 @@ state armour = 0
 state roundNo = 1
 state act = 0
 state points = 3
+// The current edict can change during an audience. A law sealed at a
+// victory survives every later deal and binds either side of the table.
 state edict = 0
+state charter = 0
+state changes = 0
 state intent = 0
 state power = 0
 state outcome = 0
-state seed = 1124
+
+// The lesson keeps its original order. Each numbered challenge has
+// separate streams for card choice, hand order and the opponent's plan.
+rng seed = xorshift32(1124)
+rng draws = xorshift32(1)
+rng rival = xorshift32(1)
+
+buffer orders: int[5]
+
+state trial = 0
+
 state extra = 0
 state last = 0
 state skipped = false
 state strikes = 0
 state turns = 0
 
-fn next() -> int {
-    seed ^= seed << 13
-    seed ^= seed >>> 17
-    seed ^= seed << 5
-    return seed >>> 1
+pub fn cost(id: int) -> int = match id { 3 => 2, 4 => 2, 5 => 0, _ => 1 }
+
+pub fn inherited(law: int) -> bool =
+    law >= 1 && law <= 3 && (charter & (1 << law)) != 0
+
+pub fn applies(law: int) -> bool = law > 0 && (edict == law || inherited(law))
+
+pub fn available(law: int) -> bool =
+    law >= 0 && law <= 3 && !inherited(law) && edict != law && (law > 0 || edict > 0)
+
+fn restricted(c: int) -> int {
+    if c == 1 && applies(2) {
+        return 4
+    }
+    if c == 2 && applies(1) {
+        return 3
+    }
+    if c == 2 && hp >= cap {
+        return 5
+    }
+    if c == 4 && skipped {
+        return 6
+    }
+    return 0
 }
 
-pub fn cost(id: int) -> int = match id { 3 => 2, 4 => 2, 5 => 0, _ => 1 }
+pub fn reason(i: int) -> int {
+    if outcome != 0 || i < 0 || i > 3 {
+        return 7
+    }
+    if !dealt[i] {
+        return 1
+    }
+    if cost(hand[i]) > points {
+        return 2
+    }
+    return restricted(hand[i])
+}
 
 pub fn actions() -> int {
     for i in 0..4 {
         let c = hand[i]
         cheap[i] = cost(c) <= points
-        useful[i] = !(c == 1 && edict == 2 || c == 2 &&
-                (edict == 1 || hp >= cap) || c == 4 && skipped)
+        useful[i] = restricted(c) == 0 && outcome == 0
     }
     legal = dealt & cheap & useful
     return count(legal)
@@ -56,13 +99,7 @@ fn plan() {
     power = match intent { 0 => 6 + act * 2 + i % 3, 1 => 5 + act * 2, _ => 5 + act }
 }
 
-fn deal() {
-    points = 3
-    skipped = false
-    block = 0
-    for i in 0..4 {
-        dealt[i] = true
-    }
+fn lessonHand() {
     hand[0] = roundNo % 3 == 0 ? 3 : 0
     hand[1] = roundNo % 3 == 0 ? 0 : 1
     hand[2] = roundNo % 2 == 0 ? 4 : 3
@@ -73,13 +110,65 @@ fn deal() {
     if hand[3] == hand[2] {
         hand[3] = 4
     }
+}
+
+// The five orders always include three attacks, one shield and one heal.
+// Their timing and strength vary. Playing a card consumes no rival draws.
+fn trialPlan() {
+    let i = (roundNo - 1) % 5
+    if i == 0 {
+        for k in 0..5 {
+            orders[k] = max(k - 2, 0)
+            let j = (rival.next() >>> 1) % (k + 1)
+            let order = orders[j]
+            orders[j] = orders[k]
+            orders[k] = order
+        }
+    }
+    intent = orders[i]
+    let base = match intent { 0 => 6 + act * 2, 1 => 5 + act * 2, _ => 5 + act }
+    power = base + (rival.next() >>> 1) % 3
+}
+
+// Pick a guaranteed attack, one way to survive and two different cards
+// from the rest. The opening decree binds both sides for at least one
+// round. A fresh edict is always available on reaching the royal ward.
+fn remainingCard(index: int) -> int = match index {
+    0 => 3 - hand[0],
+    1 => 5 - hand[1],
+    _ => 2
+}
+
+fn trialHand() {
+    hand[0] = (draws.next() & 1) == 0 ? 0 : 3
+    hand[1] = (draws.next() & 1) == 0 ? 1 : 4
+    let choice = (draws.next() >>> 1) % 3
+    let other = (choice + 1 + (draws.next() & 1)) % 3
+    let decree = act == 0 ? roundNo % 2 == 0 : roundNo % 2 == 1
+    hand[2] = remainingCard(choice)
+    hand[3] = decree ? 5 : remainingCard(other)
+}
+
+fn deal() {
+    points = 3
+    skipped = false
+    block = 0
     for i in 0..4 {
-        let j = next() % (i + 1)
+        dealt[i] = true
+    }
+    if trial == 0 {
+        lessonHand()
+        plan()
+    } else {
+        trialHand()
+        trialPlan()
+    }
+    for i in 0..4 {
+        let j = (seed.next() >>> 1) % (i + 1)
         let v = hand[j]
         hand[j] = hand[i]
         hand[i] = v
     }
-    plan()
     actions()
 }
 
@@ -88,15 +177,34 @@ fn begin() {
     edict = 0
     armour = 0
     maxFoe = 23 + act * 10
+    if trial > 0 {
+        // Reset at each audience. Reaching the knight one round earlier
+        // changes your health, but both challengers still get the same deal.
+        let key = trial + act * 1000
+        seed.seed(key * 9701 + 52)
+        draws.seed(key * 16381 + 77)
+        rival.seed(key * 7919 + 2)
+        if act == 0 {
+            edict = 1 + (draws.next() >>> 1) % 3
+        }
+        maxFoe += 1
+    }
     foe = maxFoe
     last = 0
     outcome = 0
     deal()
 }
 
-pub fn reset() {
-    seed = 1124
+fn campaign(number: int) {
+    trial = number
+    seed.seed(1124)
+    draws.seed(1)
+    rival.seed(1)
+    for i in 0..5 {
+        orders[i] = 0
+    }
     cap = 26
+    charter, changes = 0, 0
     hp = cap
     act = 0
     extra = 0
@@ -105,25 +213,70 @@ pub fn reset() {
     begin()
 }
 
-pub fn boon(kind: int) {
-    guard outcome == 1 && act < 2 else {
-        return
+pub fn reset() {
+    campaign(0)
+}
+
+pub fn challenge(number: int) -> bool {
+    guard number >= 1 && number <= 1000 else {
+        return false
     }
-    if kind == 0 {
+    campaign(number)
+    return true
+}
+
+// A gift resolves after sealing. Under Fasting neither kind of gift
+// can restore health, but the increase to capacity or damage remains.
+pub fn reward(law: int, gift: int) -> int {
+    if law == 1 || inherited(1) {
+        return 0
+    }
+    return gift == 0 ? cap + 5 - hp : min(8, cap - hp)
+}
+
+pub fn seal(law: int, gift: int) -> bool {
+    guard outcome == 1 && act < 2 && law >= 1 && law <= 3 &&
+        !inherited(law) && (gift == 0 || gift == 1) else {
+        return false
+    }
+    let heal = reward(law, gift)
+    charter |= 1 << law
+    if gift == 0 {
         cap += 5
-        hp = cap
-    }
-    else {
+    } else {
         extra += 2
-        hp = min(cap, hp + 8)
     }
+    hp += heal
     act += 1
     begin()
+    return true
+}
+
+fn nextLaw() -> int {
+    for i in 1..=3 {
+        let law = (edict + i - 1) % 3 + 1
+        if available(law) {
+            return law
+        }
+    }
+    return 0
+}
+
+pub fn boon(kind: int) {
+    for law in 1..=3 {
+        if !inherited(law) {
+            seal(law, kind);
+            return
+        }
+    }
 }
 
 pub fn preview(id: int) -> int {
-    let plus = edict == 3 ? 3 : 0
-    // The crown caps damage until the player accepts a binding law.
+    let plus = applies(3) ? 3 : 0
+    if restricted(id) != 0 {
+        return 0
+    }
+    // The crown caps damage until a fresh edict is issued in this audience.
     if act == 2 && edict == 0 && (id == 0 || id == 3 || id == 4) {
         return 3
     }
@@ -137,21 +290,32 @@ pub fn preview(id: int) -> int {
     }
 }
 
+pub fn damage(id: int) -> int {
+    if id != 0 && id != 3 && id != 4 {
+        return 0
+    }
+    let hit = max(0, preview(id) - (id == 3 ? 0 : armour))
+    return min(foe, hit)
+}
+
 pub fn incoming() -> int {
-    if skipped {
+    if skipped || outcome != 0 {
         return 0
     }
     if intent == 0 {
-        return max(0, power + (edict == 3 ? 3 : 0) - block)
+        return min(hp, max(0, power + (applies(3) ? 3 : 0) - block))
     }
-    if intent == 1 && edict == 2 || intent == 2 && edict == 1 {
-        return 0
+    if intent == 1 {
+        return applies(2) ? 0 : min(power, 19 - armour)
     }
-    return power
+    return applies(1) ? 0 : min(power, maxFoe - foe)
 }
 
-pub fn play(i: int) -> bool {
+pub fn enact(i: int, law: int) -> bool {
     guard i >= 0 && i < 4 && outcome == 0 && legal[i] else {
+        return false
+    }
+    if hand[i] == 5 && !available(law) {
         return false
     }
     let id = hand[i]
@@ -160,8 +324,9 @@ pub fn play(i: int) -> bool {
     let amount = preview(id)
     last = id + 1
     if id == 5 {
-        edict = edict % 3 + 1
-        if edict == 2 {
+        edict = law
+        changes += 1
+        if applies(2) {
             block = 0
             armour = 0
         }
@@ -181,11 +346,16 @@ pub fn play(i: int) -> bool {
         strikes += 1
     }
     if foe == 0 {
+        turns += 1
         outcome = act == 2 ? 2 : 1
     }
     actions()
     return true
 }
+
+// Non-interactive clients can retain the original one-argument action.
+// The table uses enact for a player-chosen edict.
+pub fn play(i: int) -> bool = enact(i, nextLaw())
 
 pub fn finish() {
     guard outcome == 0 else {
@@ -202,10 +372,54 @@ pub fn finish() {
         foe = min(maxFoe, foe + v)
     }
     if hp == 0 {
+        turns += 1
         outcome = -1
+        actions()
+        return
     }
     roundNo += 1
     turns += 1
     last = 0
     deal()
+}
+
+test "an enemy at full health cannot promise a heal" {
+    reset()
+    intent = 2
+    power = 5
+    assert incoming() == 0
+    foe -= 2
+    assert incoming() == 2
+}
+
+test "an inherited law binds both sides" {
+    reset()
+    hp -= 5
+    outcome = 1
+    assert seal(1, 1)
+    assert hp == 21 && preview(2) == 0
+    intent = 2
+    foe -= 9
+    assert incoming() == 0
+}
+
+test "a challenge starts under a decree, then deals a chance to change it" {
+    assert challenge(83)
+    assert edict > 0 && edict <= 3
+    let opening = hand[0]
+    for i in 0..4 {
+        assert hand[i] != 5
+    }
+    finish()
+    var offered = false
+    for i in 0..4 {
+        if hand[i] == 5 {
+            offered = true
+        }
+    }
+    assert offered
+    assert challenge(83)
+    assert hand[0] == opening && roundNo == 1
+    assert !challenge(1001)
+    assert trial == 83 && hand[0] == opening
 }

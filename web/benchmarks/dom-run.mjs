@@ -26,7 +26,7 @@ const labels = {
   Rows: 'Veyra Rows',
   React: 'React DOM',
   TypeScript: 'TypeScript',
-  Previous: 'Veyra JSX 0.1.1',
+  Previous: 'Veyra JSX 0.1.3',
   ClassicTS: 'TypeScript · insertBefore',
 }
 const format = values => {
@@ -91,7 +91,14 @@ async function run() {
             : 'Timed round ' + (index - 4) + ' of ' + (total - 4)
       },
     })
-    record = { when: new Date().toISOString(), rounds: 6, unit: 'ms', ...result }
+    record = {
+      when: new Date().toISOString(),
+      rounds: 6,
+      unit: 'ms',
+      veyra: '0.2.0',
+      previous: '0.1.3',
+      ...result,
+    }
     display(record)
     status.textContent =
       'Checked order, labels, height and retained nodes in every batch. Short timings can round to zero.'
@@ -132,3 +139,33 @@ for (const el of root.querySelectorAll('[data-try]'))
     select('live-heading').focus({ preventScroll: true })
     run()
   })
+
+const openEditor = select('editor-open'),
+  preview = select('editor-preview')
+let editor
+openEditor.addEventListener('click', async () => {
+  if (editor) {
+    editor.unmount()
+    editor = null
+    preview.hidden = true
+    openEditor.setAttribute('aria-expanded', 'false')
+    openEditor.textContent = 'Try the fare calculator'
+    return
+  }
+  openEditor.disabled = true
+  try {
+    await import('./dom-editor.js')
+    preview.hidden = false
+    preview.replaceChildren()
+    editor = window.showVeyraEditor(preview, 'Veyra')
+    openEditor.textContent = 'Close calculator'
+    openEditor.setAttribute('aria-expanded', 'true')
+    preview.querySelector('input').focus()
+  } catch {
+    preview.hidden = false
+    preview.textContent =
+      'The calculator could not load. The recorded form measurements remain available below.'
+  } finally {
+    openEditor.disabled = false
+  }
+})

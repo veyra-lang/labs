@@ -1,0 +1,251 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  font:
+    600 16px/1.5 Manrope,
+    sans-serif;
+  font-synthesis: none;
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+figure,
+fieldset {
+  margin: 0;
+}
+body {
+  min-width: 300px;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  max-width: 100%;
+}
+button,
+select {
+  cursor: pointer;
+}
+button {
+  border: 0;
+  background: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  line-height: 1.28;
+  font-weight: 800;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+}
+button:disabled,
+select:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+button svg {
+  width: 1.3em;
+  height: 1.3em;
+  flex: none;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+button,
+input,
+a,
+select,
+textarea,
+summary {
+  touch-action: manipulation;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+[hidden] {
+  display: none !important;
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: min(1240px, 93%);
+  margin: auto;
+  height: 74px;
+}
+.brand,
+.product {
+  flex: none;
+}
+.brand {
+  font:
+    600 17px/1 Unbounded,
+    sans-serif;
+  letter-spacing: -0.05em;
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  text-decoration: none;
+}
+.brand svg {
+  height: 31px;
+  width: 31px;
+  color: var(--brand);
+}
+.product {
+  font-size: 15px;
+  line-height: 1.25;
+  color: var(--sub);
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+  font-weight: 800;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  gap: 12px;
+  font-size: 14px;
+}
+.tools button {
+  color: var(--sub);
+  padding: 0 10px;
+}
+.tools button:hover {
+  color: var(--ink);
+  background: var(--shade);
+}
+#language {
+  font-size: 13px;
+  border: 1px solid var(--line);
+  min-width: 44px;
+}
+dialog {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  width: min(94%, 530px);
+  max-width: 94%;
+  max-height: 88dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 22px;
+  padding: 26px;
+  box-shadow: 0 24px 80px #06071140;
+}
+dialog::backdrop {
+  background: #05081799;
+  backdrop-filter: blur(5px);
+}
+dialog h2 {
+  font-size: 23px;
+  margin: 0 0 16px;
+  max-width: calc(100% - 46px);
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+}
+dialog h3 {
+  margin: 18px 0 4px;
+  font-size: 16px;
+}
+dialog p {
+  font-size: 14px;
+  color: var(--sub);
+  line-height: 1.6;
+  margin: 0 0 10px;
+}
+dialog a {
+  display: inline-block;
+  font-size: 14px;
+  margin-top: 8px;
+}
+dialog .close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 44px;
+  font-size: 27px;
+  font-family: Manrope, sans-serif;
+}
+dialog .close:hover {
+  background: var(--shade);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+body[data-deployment='static'] .server-only,
+body[data-deployment='server'] .static-only {
+  display: none !important;
+}
+@media (max-width: 640px) {
+  .top {
+    width: 92%;
+    gap: 10px;
+    height: 60px;
+  }
+  .brand {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .brand svg {
+    height: 26px;
+    width: 26px;
+  }
+  .product {
+    font-size: 13px;
+    padding-left: 10px;
+  }
+  .tools {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .tools button {
+    padding: 0 6px;
+  }
+  dialog {
+    padding: 22px;
+  }
+}
+@media (max-width: 410px) {
+  .top {
+    gap: 7px;
+  }
+  .tools button {
+    padding: 0 4px;
+  }
+  .product {
+    font-size: 12px;
+    padding-left: 7px;
+  }
+  .brand {
+    font-size: 13px;
+  }
+}
+@media (max-width: 365px) {
+  .top .product {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

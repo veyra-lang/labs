@@ -1,6 +1,19 @@
 // A 16 × 16 repeat. Set means that the vertical thread passes on top.
 mask warp[256]
 mask warnings[256]
+mask amended[256]
+
+buffer signatures: int[16]
+buffer threading: int[16]
+buffer ends: int[16]
+buffer lifts: int[16]
+buffer collisions: int[16]
+
+state automatic = true
+state shafts = 4
+state required = 0
+state clashes = 0
+state edits = 0
 
 state limit = 5
 state longest = 0
@@ -11,7 +24,92 @@ state revision = 0
 fn at(axis: int, row: int, u: int) -> int =
     axis == 0 ? row * 16 + (u & 15) : (u & 15) * 16 + row
 
+// One shaft lifts all the ends threaded through it at once.
+// Columns can therefore share exactly when all 16 picks agree.
+// Number of distinct column signatures = minimum shaft count.
+pub fn draft() {
+    required = 0
+    for s in 0..16 {
+        ends[s] = 0
+    }
+    for i in 0..16 {
+        var signature = 0
+        for j in 0..16 {
+            if warp[j * 16 + i] {
+                signature |= 1 << j
+            }
+        }
+        var group = 0
+        while group < required && signatures[group] != signature {
+            group += 1
+        }
+        if group == required {
+            signatures[group] = signature
+            required += 1
+        }
+        if automatic {
+            threading[i] = group % shafts
+        }
+        ends[threading[i]] |= 1 << i
+    }
+    clashes = 0
+    for j in 0..16 {
+        var up = 0
+        for i in 0..16 {
+            if warp[j * 16 + i] {
+                up |= 1 << i
+            }
+        }
+        var raised = 0
+        var conflict = 0
+        var actual = 0
+        for s in 0..shafts {
+            let group = ends[s]
+            let high = group & up
+            let low = group ^ high
+            if high != 0 && low != 0 {
+                conflict |= 1 << s
+            }
+            // Fewest crossing changes for this threading. Ties stay down.
+            if popcnt(high) > popcnt(low) {
+                raised |= 1 << s
+                actual |= group
+            }
+        }
+        lifts[j] = raised
+        collisions[j] = conflict
+        clashes += popcnt(conflict)
+        for i in 0..16 {
+            amended[j * 16 + i] = ((actual ^ up) & (1 << i)) != 0
+        }
+    }
+    edits = count(amended)
+}
+
+pub fn loom(n: int) {
+    shafts = clamp(n, 2, 16)
+    automatic = true
+    draft()
+    revision += 1
+}
+
+pub fn rethread(i: int, shaft: int) {
+    if i < 0 || i >= 16 || shaft < 0 || shaft >= shafts {
+        return
+    }
+    automatic = false
+    threading[i] = shaft
+    draft()
+    revision += 1
+}
+
+pub fn repair() {
+    warp = warp ^ amended
+    inspect()
+}
+
 pub fn inspect() {
+    draft()
     warnings = warp ^ warp
     longest = 0
     full = false
@@ -43,6 +141,7 @@ pub fn inspect() {
 }
 
 pub fn pattern(n: int) {
+    automatic = true
     for y in 0..16 {
         for x in 0..16 {
             let a = abs(2 * x - 15)
@@ -90,4 +189,17 @@ test "a float crosses the boundary of the repeat" {
     assert warnings[64]
     invert()
     assert longest == 7
+}
+
+test "only identical columns can share one shaft" {
+    pattern(4)
+    loom(2)
+    assert required == 2 && clashes == 0
+    rethread(0, 1)
+    assert clashes == 16 && edits == 16
+    loom(2)
+    flip(0, 0, false, false)
+    assert required == 3 && clashes == 1
+    repair()
+    assert clashes == 0 && required == 2
 }

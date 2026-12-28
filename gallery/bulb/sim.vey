@@ -1,0 +1,303 @@
+// The spherical power uses the double-angle identities. Powers 4, 6, 8
+// and 10 need only additions, multiplies and square roots in the inner loop.
+buffer pixels: int[4096]
+
+field beam[4096] { x: real, y: real, dx: real, dy: real, dz: real }
+
+state eyeX = 0.0
+state eyeY = 0.0
+state eyeZ = 3.0
+state sx = 0.0
+state cx = 1.0
+state sy = 0.0
+state cy = 1.0
+
+pub fn look(yaw: real, pitch: real) {
+    sx = sin(yaw)
+    cx = cos(yaw)
+    sy = sin(pitch)
+    cy = cos(pitch)
+}
+
+pub fn place(x: real, y: real, z: real) {
+    eyeX = x
+    eyeY = y
+    eyeZ = z
+}
+
+pub fn orbit(yaw: real, pitch: real, distance: real) {
+    look(yaw, pitch)
+    place(sx * cy * distance, sy * distance, cx * cy * distance)
+}
+
+pub fn fly(side: real, up: real, forward: real) {
+    eyeX += cx * side - sx * (cy * forward + sy * up)
+    eyeY += cy * up - sy * forward
+    eyeZ += -sx * side - cx * (cy * forward + sy * up)
+}
+
+// Estimate distance to a finite Mandelbulb orbit. A twist rotates its
+// azimuth at every step. The clipping plane keeps points below z = cut.
+pub fn fieldAt(
+    x: real, y: real, z: real, power: int, twist: real, cut: real, rounds: int
+) -> real {
+    var u = x
+    var v = y
+    var w = z
+    var dr = 1.0
+    var r2 = u * u + v * v + w * w
+    let spin = sqrt(max(.0, 1.0 - twist * twist))
+    for k in 0..14 {
+        if k >= rounds || r2 > 6.25 || r2 < 1.0e-14 {
+            break
+        }
+        let r = sqrt(r2)
+        let h = sqrt(u * u + v * v)
+        let a = h > 1.0e-8 ? u / h : 1.0
+        let b = h > 1.0e-8 ? v / h : 0.0
+        let c = w / r
+        let d = h / r
+        let a2 = a * a - b * b
+        let b2 = 2.0 * a * b
+        let c2 = c * c - d * d
+        let d2 = 2.0 * c * d
+        var az = a2 * a2 - b2 * b2
+        var ay = 2.0 * a2 * b2
+        var polar = c2 * c2 - d2 * d2
+        var ring = 2.0 * c2 * d2
+        var radius = r2 * r2
+        if power >= 8 {
+            az, ay = az * az - ay * ay, 2.0 * az * ay
+            polar, ring = polar * polar - ring * ring, 2.0 * polar * ring
+            radius *= radius
+        }
+        if power == 6 || power == 10 {
+            az, ay = az * a2 - ay * b2, az * b2 + ay * a2
+            polar, ring = polar * c2 - ring * d2, polar * d2 + ring * c2
+            radius *= r2
+        }
+        dr = real(power) * (radius / r) * dr + 1.0
+        u = radius * ring * (az * spin - ay * twist) + x
+        v = radius * ring * (ay * spin + az * twist) + y
+        w = radius * polar + z
+        r2 = u * u + v * v + w * w
+    }
+    let distance = .25 * log(max(r2, 1.0e-14)) * sqrt(r2) / max(1.0, dr)
+    return max(distance, z - cut)
+}
+
+fn rgb(red: real, green: real, blue: real) -> int {
+    let r = int(255.0 * sat(red) + .5)
+    let g = int(255.0 * sat(green) + .5)
+    let b = int(255.0 * sat(blue) + .5)
+    return (r << 16) | (g << 8) | b
+}
+
+fn sky(y: real, halo: real, theme: int) -> int {
+    let h = sat(halo)
+    let dusk = sat(.42 - .63 * y)
+    if theme == 1 {
+        return rgb(.09 + .24 * dusk + .12 * h, .065 + .12 * dusk + .05 * h,
+            .095 + .12 * dusk + .03 * h)
+    }
+    if theme == 2 {
+        return rgb(.025 + .04 * dusk + .02 * h, .085 + .21 * dusk + .11 * h,
+            .105 + .18 * dusk + .19 * h)
+    }
+    return rgb(.035 + .064 * dusk + .067 * h, .034 + .075 * dusk + .073 * h,
+        .089 + .16 * dusk + .12 * h)
+}
+
+fn shade(
+    x: real, y: real, z: real, dx: real, dy: real, dz: real, eps: real,
+    power: int, twist: real, cut: real, theme: int, steps: int, quality: int
+) -> int {
+    let n = quality == 0 ? 6 : 10
+    let h = eps * 1.75
+    let a = fieldAt(x + h, y - h, z - h, power, twist, cut, n)
+    let b = fieldAt(x - h, y - h, z + h, power, twist, cut, n)
+    let c = fieldAt(x - h, y + h, z - h, power, twist, cut, n)
+    let d = fieldAt(x + h, y + h, z + h, power, twist, cut, n)
+    let ax = a - b - c + d
+    let ay = -a - b + c + d
+    let az = -a + b - c + d
+    let inverse = 1.0 / max(1.0e-8, sqrt(ax * ax + ay * ay + az * az))
+    let nx = ax * inverse
+    let ny = ay * inverse
+    let nz = az * inverse
+    let lx = -.505
+    let ly = .747
+    let lz = .432
+    let diffuse = sat(nx * lx + ny * ly + nz * lz)
+    let view = sat(-nx * dx - ny * dy - nz * dz)
+    let rim = sqr(1.0 - view)
+    let back = sat(nx * .85 + ny * .05 - nz * .54)
+    var shadow = 1.0
+    var ao = 1.0
+    if quality != 0 {
+        let start = max(.0012, h * 2.5)
+        let ox = x + nx * start
+        let oy = y + ny * start
+        let oz = z + nz * start
+        var travel = start
+        if diffuse > .01 {
+            for i in 0..15 {
+                let xx = ox + lx * travel
+                let yy = oy + ly * travel
+                let zz = oz + lz * travel
+                let gap = fieldAt(xx, yy, zz, power, twist, cut, 7)
+                shadow = min(shadow, 9.0 * gap / travel)
+                if shadow < .04 || travel > .8 {
+                    break
+                }
+                travel += clamp(gap, start, .24)
+            }
+        }
+        shadow = sat(shadow)
+        let reach = max(.016, h * 12.0)
+        let near = fieldAt(x + nx * reach, y + ny * reach, z + nz * reach,
+            power, twist, cut, 8)
+        let far = fieldAt(x + nx * .11, y + ny * .11, z + nz * .11,
+            power, twist, cut, 7)
+        ao = .34 + .4 * sat(near / reach) + .26 * sat(far / .095)
+    }
+    let cavity = 1.0 / (1.0 + .015 * real(steps))
+    let light = (.15 + diffuse * (.12 + .92 * shadow)) * ao
+    let hx = lx - dx
+    let hy = ly - dy
+    let hz = lz - dz
+    let hv = max(.0001, sqrt(hx * hx + hy * hy + hz * hz))
+    let gloss = sat((nx * hx + ny * hy + nz * hz) / hv)
+    let spec = sqr(sqr(sqr(sqr(sqr(gloss))))) * shadow
+    var stripe = .5 + .5 * cos(11.0 * y + 7.0 * x - 9.0 * z + 1.7 * twist)
+    if abs(z - cut) < h * 1.8 {
+        let depth = fieldAt(x, y, z, power, twist, 1.6, 11)
+        stripe = .5 + .5 * cos(depth * 122.0 + 8.0 * sqrt(x * x + y * y))
+    }
+    let variation = sat(.54 * stripe + .46 * cavity)
+    let baseR = theme == 0 ? mix(.25, .89, variation) :
+    theme == 1 ? .97 : mix(.14, .72, variation)
+    let baseG = theme == 0 ? mix(.28, 1.0, variation) :
+    theme == 1 ? mix(.25, .83, variation) : mix(.44, .98, variation)
+    let baseB = theme == 0 ? mix(.57, .41, variation) :
+    theme == 1 ? mix(.11, .38, variation) : .93
+    let glint = .48 * spec + .14 * rim
+    let cold = (.075 + .38 * back + .17 * rim) * cavity
+    let r = baseR * light + cold * .56 + glint
+    let g = baseG * light + cold * .54 + glint
+    let blue = baseB * light + cold + glint
+    let red = r * .59 + .49 * sqrt(max(.0, r))
+    let green = g * .59 + .49 * sqrt(max(.0, g))
+    let blueLight = blue * .64 + .40 * sqrt(max(.0, blue))
+    return rgb(red, green, blueLight)
+}
+
+fn march(
+    ox: real, oy: real, oz: real, dx: real, dy: real, dz: real,
+    power: int, twist: real, cut: real, theme: int, quality: int
+) -> int {
+    let along = -(ox * dx + oy * dy + oz * dz)
+    let off = ox * ox + oy * oy + oz * oz - along * along
+    let discriminant = 2.25 - off
+    if discriminant <= 0.0 || along + 1.5 < 0.0 {
+        return sky(dy, .42 / max(.1, off), theme)
+    }
+    let extent = sqrt(discriminant)
+    var t = max(0.0, along - extent)
+    let stop = along + extent
+    let coarse = quality == 0
+    let rounds = coarse ? 6 : 12
+    let scale = coarse ? .00125 : .00034
+    var nearest = 1.0
+    for i in 0..110 {
+        if t > stop || (coarse && i >= 45) {
+            break
+        }
+        let x = ox + t * dx
+        let y = oy + t * dy
+        let z = oz + t * dz
+        let eps = max(.000035, t * scale)
+        let gap = fieldAt(x, y, z, power, twist, cut, rounds)
+        if gap <= eps {
+            return shade(x, y, z, dx, dy, dz, eps, power,
+                twist, cut, theme, i, quality)
+        }
+        nearest = min(gap, nearest)
+        t += gap * .88
+    }
+    return sky(dy, .42 / max(.1, off) + .32 / (1.0 + 29.0 * nearest), theme)
+}
+
+pub fn sample(
+    x: real, y: real, ox: real, oy: real, oz: real,
+    yawS: real, yawC: real, pitchS: real, pitchC: real,
+    fov: real, power: int, twist: real, cut: real, theme: int, quality: int
+) -> int {
+    let u = x * fov
+    let v = y * fov
+    let scale = 1.0 / sqrt(1.0 + u * u + v * v)
+    let dx = (yawC * u - yawS * (pitchC + pitchS * v)) * scale
+    let dy = (pitchC * v - pitchS) * scale
+    let dz = (-yawS * u - yawC * (pitchC + pitchS * v)) * scale
+    return march(ox, oy, oz, dx, dy, dz, power, twist, cut, theme, quality)
+}
+
+// Independent projection lanes let the Wasm backend use SIMD. Each ray
+// then follows its own stopping condition through the fractal.
+fn project(yawS: real, yawC: real, pitchS: real, pitchC: real, fov: real) {
+    each p in beam {
+        let u = p.x * fov
+        let v = p.y * fov
+        let scale = 1.0 / sqrt(1.0 + u * u + v * v)
+        p.dx = (yawC * u - yawS * (pitchC + pitchS * v)) * scale
+        p.dy = (pitchC * v - pitchS) * scale
+        p.dz = (-yawS * u - yawC * (pitchC + pitchS * v)) * scale
+    }
+}
+
+pub fn block(
+    w: int, h: int, first: int, rows: int,
+    ox: real, oy: real, oz: real, yawS: real, yawC: real,
+    pitchS: real, pitchC: real, fov: real, power: int, twist: real, cut: real,
+    theme: int, quality: int
+) {
+    assert w > 0 && h > 0 && h <= 8192
+    assert rows > 0 && rows <= pixels.len / w
+    assert first >= 0 && first <= h - rows
+    assert power == 4 || power == 6 || power == 8 || power == 10
+    for j in 0..rows {
+        let y = (real(h) * .5 - real(first + j) - .5) / real(h)
+        for i in 0..w {
+            beam[j * w + i].x = (real(i) + .5 - real(w) * .5) / real(h)
+            beam[j * w + i].y = y
+        }
+    }
+    project(yawS, yawC, pitchS, pitchC, fov)
+    for i in 0..(w * rows) {
+        let rgb = march(ox, oy, oz, beam[i].dx, beam[i].dy, beam[i].dz,
+            power, twist, cut, theme, quality)
+        pixels[i] = -16777216 | ((rgb & 255) << 16) | (rgb & 0xFF00) | (rgb >> 16)
+    }
+}
+
+pub fn benchmark() -> int {
+    orbit(.65, .29, 3.2)
+    block(64, 48, 0, 48, eyeX, eyeY, eyeZ, sx, cx, sy, cy, .9, 8, .0, 1.6, 0, 1)
+    var sum = 0
+    for i in 0..3072 {
+        sum += pixels[i] & 255
+    }
+    return sum
+}
+
+test "the slice is a half space" {
+    assert fieldAt(0.0, 0.0, 0.0, 8, .0, 1.6, 10) <= 0.0
+    assert fieldAt(0.0, 0.0, 0.0, 8, .0, -.2, 10) >= .2
+    assert fieldAt(2.0, 1.0, 2.0, 8, .0, 1.6, 10) > .0
+}
+
+test "camera moves in local axes" {
+    orbit(0.0, 0.0, 3.0)
+    fly(.1, .2, .5)
+    assert eyeX == .1 && eyeY == .2 && eyeZ == 2.5
+}

@@ -341,6 +341,7 @@ export function check(defs, options, constantPass = false) {
       case 'call': {
         const name = x.name
         if (casts.has(name)) return name
+        if (constantPass && (name === 'utf8len' || name === 'byteAt')) return 'int'
         if (name === 'dot' || name === 'fromBits') return 'real'
         if (name === 'floatBits') return 'int'
         if (integers.has(name) || name === 'count') return 'int'
@@ -359,7 +360,7 @@ export function check(defs, options, constantPass = false) {
         : 'real'
       : h || (want && want !== 'bool' ? want : fallback)
   function call(x, want) {
-    if (constantPass && x.args.length === 1 && x.args[0].x.kind === 'text') {
+    if (constantPass && x.args.length === 1 && !x.args[0].label && x.args[0].x.kind === 'text') {
       const bytes = new TextEncoder().encode(x.args[0].x.value)
       if (x.name === 'utf8len') return int(x.t, bytes.length)
       if (x.name === 'byteAt' && bytes.length === 1) return int(x.t, bytes[0])
@@ -788,7 +789,7 @@ export function check(defs, options, constantPass = false) {
           const shape = d.dims.map(readInt)
           if (shape.every(Number.isInteger))
             global.set(name, { kind: d.kind, size: shape.reduce((a, b) => a * b, 1), shape })
-        } else if (d.size) {
+        } else if (d.size && !d.growing) {
           const value = readInt(d.size)
           if (value !== undefined)
             global.set(
@@ -804,7 +805,14 @@ export function check(defs, options, constantPass = false) {
         if (!(e instanceof Diagnostic)) throw e
       }
     }
-    return { readInt, record }
+    function readReal(x) {
+      try {
+        return constant(expr(x, 'real')).value
+      } catch (e) {
+        if (!(e instanceof Diagnostic)) throw e
+      }
+    }
+    return { readInt, readReal, record }
   }
   for (const def of defs) {
     const { id, kind, ty } = def,

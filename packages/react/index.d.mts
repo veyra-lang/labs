@@ -10,7 +10,11 @@ export interface Store<T extends VM = VM> {
   call(name: string, ...args: Argument[]): ReturnValue
 }
 export function createStore<T extends VM>(vm: T): Store<T>
-export function useVeyra<T extends VM, R>(store: Store<T>, select: (vm: T, version: number) => R): R
+export function useVeyra<T extends VM, R>(
+  store: Store<T>,
+  select: (vm: T, version: number) => R,
+  getServerSnapshot?: () => R,
+): R
 export function useCell(
   sheet: {
     get(index: number): number
@@ -52,6 +56,8 @@ export function pointLayout(
 ): {
   bytes: number
   length: number
+  /** The coordinates copied into the current snapshot. */
+  at(index: number): [number, number]
   /** The returned views are valid until map is called again. */
   map(
     domain: Domain,
@@ -85,6 +91,11 @@ export interface PointCloudProps {
   height?: number
   color?: string
   pageSize?: number
+  /** Zero-based server or initial client page. */
+  initialPage?: number
+  /** Return stable, server-rendered page URLs for Previous and Next. */
+  pageHref?: (page: number) => string
+  tableOpen?: boolean
   onSelect?: (index: number) => void
   format?: (value: number) => string
 }

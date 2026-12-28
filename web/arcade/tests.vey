@@ -1,0 +1,261 @@
+// End-to-end rule fixtures compile only for the test target.
+test "the four native maps admit every spawn, site and pickup" {
+    for map in 0..4 {
+        makeTown(map)
+        for k in 0..spawnCount {
+            assert fits(spawn[k].x, spawn[k].y, spawn[k].z, STAND, .46)
+        }
+        for k in 0..6 {
+            assert fits(site[k].x, site[k].y, site[k].z, STAND, .46)
+        }
+        for k in 0..itemCount {
+            assert fits(collectible[k].x,
+                collectible[k].y, collectible[k].z, STAND, .46)
+        }
+    }
+}
+
+test "a bridge has a real lower route and a real roof" {
+    makeTown(0)
+    assert fits(.0, .0, .0, STAND, .0)
+    assert abs(ceiling - 5.6) < .01
+    assert fits(.0, 6.04, .0, STAND, .0)
+    assert abs(support - 6.04) < .01
+    assert abs(ray(.0, 1.0, .0, .0, 1.0, .0, 30.0) - 4.6) < .01
+    assert !airAt(.0, 5.75, .0)
+}
+
+test "a vent admits a crouched player only" {
+    beginTown(10, 10)
+    box(-1, 1.0, -2, 2, 1.7, 4, 0)
+    compressTown()
+    assert fits(.0, .0, .0, DUCK, .0)
+    assert !fits(.0, .0, .0, STAND, .0)
+    assert !airAt(.0, 1.4, .0)
+    assert fits(.0, 2.7, .0, STAND, .0)
+}
+
+test "a normal jump lands and never reaches a high roof" {
+    assert begin(0, TEAMS, 1, 2, 90, 31)
+    assert seat(0, true, 0, 0)
+    let y = player[0].y
+    assert command(0, 1, .0, .0, .0, .0, JUMP, -1)
+    var peak = y
+    repeat 72 {
+        movePlayer(0);
+        peak = max(peak, player[0].y);
+        controls[0].previous = JUMP
+    }
+    assert peak - y > 1.3 && peak - y < 1.6
+    assert player[0].ground && abs(player[0].y - y) < .001
+}
+
+test "a seat accepts current controls only" {
+    assert begin(0, TEAMS, 1, 4, 90, 32)
+    assert seat(0, true, 0, 0)
+    assert !command(2, 1, 1.0, .0, .0, .0, 0, 0)
+    assert !command(0, 1, 2.0, .0, .0, .0, 0, 0)
+    let n = packetOut(7, .5, .5, .0, .0, FIRE, 1)
+    assert !packetIn(0, n - 1)
+    assert packetIn(0, n)
+    assert !packetIn(0, n)
+    assert controls[0].requested == 1 && controls[0].keys == FIRE
+}
+
+test "ammo and reload persist across weapon changes" {
+    assert begin(0, TEAMS, 1, 4, 90, 33)
+    assert seat(0, true, 0, PULSE)
+    controls[0].keys = FIRE
+    trigger(0)
+    assert player[0].ammo == capacity(PULSE) - 1
+    controls[0].keys = 0
+    controls[0].requested = BEAM
+    trigger(0)
+    assert player[0].ammo == capacity(BEAM)
+    controls[0].requested = PULSE
+    trigger(0)
+    assert player[0].ammo == capacity(PULSE) - 1
+    controls[0].keys = RELOAD
+    trigger(0)
+    repeat 68 {
+        trigger(0)
+    }
+    assert player[0].ammo == capacity(PULSE)
+}
+
+test "shot meets a crate before a target, never a teammate" {
+    assert begin(0, TEAMS, 1, 4, 90, 34)
+    assert seat(0, true, 0, 0)
+    player[0].x = -12.0;
+    player[0].z = 6.0;
+    player[0].y = .0
+    player[1].x = -7.0;
+    player[1].z = 6.0;
+    player[1].y = .0
+    player[1].protection = 0;
+    player[1].shield = 0
+    assert !streak(0, PULSE, PI * .5, -.05, false)
+    assert player[1].hp == 100
+    player[0].x = -8.5
+    assert streak(0, PULSE, PI * .5, -.22, false)
+    assert player[1].hp < 100
+    player[2].protection = 0
+    impact(0, 2, 100, PULSE, false)
+    assert player[2].hp == 100
+}
+
+test "an opposing flag needs a trip home" {
+    assert begin(0, FLAGS, 1, 2, 90, 35)
+    player[0].x = site[1].x;
+    player[0].z = site[1].z
+    flagRules()
+    assert banner[1].owner == 0 && scoreA == 0
+    player[0].x = site[0].x;
+    player[0].z = site[0].z
+    flagRules()
+    assert scoreA == 1 && banner[1].owner == -1
+}
+
+test "one team captures a tap and contention stops scoring" {
+    assert begin(0, CONTROL, 1, 2, 90, 36)
+    player[0].x = site[3].x;
+    player[0].z = site[3].z
+    repeat 121 {
+        clock += 1;
+        zoneRules()
+    }
+    assert beacon[1].owner == 0 && scoreA == 1
+    player[1].x = site[3].x;
+    player[1].z = site[3].z
+    repeat 68 {
+        clock += 1;
+        zoneRules()
+    }
+    assert beacon[1].disputed && scoreA == 1
+}
+
+test "the shaken can boosts, scores and expires" {
+    assert begin(0, DELIVERY, 1, 2, 90, 37)
+    player[0].x = .0;
+    player[0].z = .0
+    sodaRules()
+    assert carrier == 0 && fuse > 0
+    player[0].x = site[1].x;
+    player[0].z = site[1].z
+    sodaRules()
+    assert scoreA == 6 && carrier == -1
+    active = 0;
+    player[0].x = .0;
+    player[0].z = .0
+    sodaRules()
+    fuse = 1
+    sodaRules()
+    assert player[0].vy > 8.0 && scoreA == 6 && carrier == -1
+}
+
+test "defenders can stop the fountain before it spills" {
+    assert begin(0, PRESSURE, 1, 2, 90, 38)
+    player[0].x = .0;
+    player[0].z = .0
+    controls[0].keys = USE
+    repeat 120 {
+        pressureRules()
+    }
+    assert active == 1
+    player[1].x = .0;
+    player[1].z = .0
+    controls[1].keys = USE
+    repeat 150 {
+        pressureRules()
+    }
+    assert result == 1
+}
+
+test "pressure can reach the limit after time runs out" {
+    assert begin(0, PRESSURE, 1, 2, 90, 39)
+    active = 1;
+    fuse = 1;
+    clock = duration
+    pressureRules()
+    assert scoreA == 1 && result == 0
+}
+
+test "a pop switches a blaster in the ladder mode" {
+    assert begin(0, LADDER, 1, 2, 90, 40)
+    defeat(0, 1, 0)
+    assert player[0].pops == 1 && player[0].gun == 1
+}
+
+test "waves finish after the fifth team win" {
+    assert begin(0, WAVES, 1, 8, 90, 41)
+    wave = goal
+    for i in 2..population {
+        player[i].alive = false
+    }
+    waveRules()
+    assert result == 0 && scoreA == 5
+}
+
+test "the result receipt can be applied only once" {
+    assert begin(0, SOLO, 1, 2, 90, 42)
+    assert seat(0, true, 0, 0)
+    assert settle(0) == 0
+    result = 0
+    player[0].pops = 16
+    let amount = settle(0)
+    assert amount > 210 && progress[2] == 1
+    assert awarded(0) && openSkin(5)
+    assert settle(0) == 0 && progress[0] == amount
+}
+
+test "thumb assistance cannot track a player through an opaque crate" {
+    assert begin(0, TEAMS, 1, 2, 90, 83)
+    player[0].x = -12.0;
+    player[0].z = 6.0;
+    player[0].y = .0
+    player[1].x = -7.0;
+    player[1].z = 6.0;
+    player[1].y = .0
+    player[1].protection = 0
+    steady(0, PI * .5, -.05, .14)
+    assert assistedPitch == -.05
+    player[0].z = 8.5;
+    player[1].z = 8.5
+    steady(0, PI * .5, -.05, .14)
+    assert assistedPitch < -.05
+}
+
+test "a fresh room reserves a free seat on a chosen team" {
+    assert begin(0, TEAMS, 0, 4, 90, 401)
+    assert freeSeat(1) == 1
+    assert seat(1, true, 1, 2)
+    assert freeSeat(1) == 3
+    assert seat(3, true, 1, 2)
+    assert freeSeat(1) == 0
+    assert begin(0, WAVES, 0, 8, 90, 401)
+    assert seat(0, true, 0, 0) && seat(1, true, 1, 2)
+    assert freeSeat(-1) == -1
+}
+
+test "shaking the can never awards a distance twice" {
+    assert begin(0, DELIVERY, 0, 2, 90, 18)
+    player[0].x = .0
+    player[0].z = .0
+    sodaRules()
+    player[0].x = 7.0
+    sodaRules()
+    assert scoreA == 1 && charge == 1
+    player[0].x = .0
+    sodaRules()
+    player[0].x = 7.0
+    sodaRules()
+    assert scoreA == 1 && charge == 1
+}
+
+test "a late packet cannot move a departed seat" {
+    assert begin(0, TEAMS, 1, 2, 90, 55)
+    assert seat(0, true, 1, 0)
+    let n = packetOut(11, 1.0, .0, .0, .0, FIRE, -1)
+    assert seat(0, false, 1, 0)
+    assert !packetIn(0, n)
+}

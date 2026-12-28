@@ -1,0 +1,493 @@
+// Original 64 px tiles for the port. A single upload serves the entire map.
+// The return value of paint is an RGB integer. A negative value cuts a hole.
+const SIDE = 64
+const STRIDE = SIDE * 8
+
+buffer pixels: int[STRIDE * SIDE * 8]
+
+buffer orange = [0xbf5b48, 0xab4b49, 0xdb754f, 0xb65346,
+    0xc3664c, 0xc96049, 0xb55349, 0xd06950]
+buffer metal = [0x8997aa, 0x7d91a5, 0x8e9db1, 0x8790a4]
+buffer grain = [0xc47945, 0xd48849, 0xd39350, 0xc37a49,
+    0xe7a25b, 0xdb8d42, 0xd28346, 0xdf9a55]
+
+// The dock cat. Two rows of stars belong to the label on a soda can.
+buffer sign = [
+    0b0000000000000000, 0b0001000000001000,
+    0b0001100000011000, 0b0001111111111000,
+    0b0001111111111000, 0b0011111111111100,
+    0b0011001111001100, 0b0011001111001100,
+    0b0011111111111100, 0b0011101001011100,
+    0b0001110110111000, 0b0000111111110000,
+    0b0000000000000000, 0b0000010000100000,
+    0b0000111001110000, 0b0000010000100000
+]
+
+fn mottling(x: int, y: int) -> int {
+    let v = (x + 1) * 0x21832947 ^ (y + 123) * 0x1656436f
+    return ((v ^ (v >>> 16)) * 0x585725f5) >>> 24
+}
+
+fn adjust(c: int, n: int) -> int {
+    let r = clamp((c >>> 16) + n, 0, 255)
+    let g = clamp(((c >>> 8) & 255) + n, 0, 255)
+    let b = clamp((c & 255) + n, 0, 255)
+    return (r << 16) | (g << 8) | b
+}
+
+fn masonry(x: int, y: int) -> int {
+    let col = (x + (y / 8 % 2) * 8) % 16
+    let row = y % 8
+    let k = mottling((x + (y / 8 % 2) * 8) / 16, y / 8)
+    if row == 7 || col == 15 {
+        return 0x734553
+    }
+    let top = row == 0 ? 21 : (col == 14 || row == 6 ? -12 : 0)
+    return adjust(orange[k % 8], top)
+}
+
+fn rivet(x: int, y: int) -> int {
+    let edge = min(x, y)
+    if edge < 1 {
+        return 0x363b54
+    }
+    if x == 3 && y == 3 {
+        return 0xf2d69a
+    }
+    if x >= 2 && x <= 4 && y >= 2 && y <= 4 {
+        return 0x47546c
+    }
+    return -1
+}
+
+fn plank(x: int, y: int) -> int {
+    if y % 8 == 7 {
+        return 0x673e3d
+    }
+    let tone = grain[mottling(8, y / 8) % 8]
+    if y % 8 == 0 {
+        return adjust(tone, 32)
+    }
+    if (x == 2 || x == 60) && y % 8 == 4 {
+        return 0x71434a
+    }
+    return adjust(tone, mottling(x / 8, y) % 26 - 14)
+}
+
+fn parcel(x: int, y: int, kind: int) -> int {
+    let u = min(x, 63 - x)
+    let v = min(y, 63 - y)
+    let edge = min(u, v)
+    let d = abs(u - v)
+    if edge < 6 {
+        let c = rivet(u, v)
+        if c >= 0 {
+            return c
+        }
+        if kind == 16 {
+            return 0x316b77
+        }
+        return edge == 1 ? 0xfbc56b : 0xab5e37
+    }
+    if edge < 8 {
+        return 0x683e42
+    }
+    if d < 3 {
+        return kind == 16 ? 0x4ab7ac : 0xffc568
+    }
+    if d == 3 {
+        return 0x774447
+    }
+    if x >= 25 && x < 39 && y >= 9 && y <= 20 {
+        if y >= 17 {
+            return y == 18 ? 0x563b3b : 0xffd88f
+        }
+        let arrow = abs(x - (x < 32 ? 28 : 35))
+        if arrow == 0 || (y >= 10 && y < 14 && y - 10 >= arrow) {
+            return 0x613c3d
+        }
+        return 0xffe6ae
+    }
+    return kind == 17 ? plank(y, x) : plank(x, y)
+}
+
+fn port(x: int, y: int, kind: int) -> int {
+    let u = x % 32
+    let v = y % 32
+    if u >= 5 && u <= 26 && v >= 6 && v <= 25 {
+        let k = mottling(x / 32, y / 32 + kind)
+        if v == 25 {
+            return 0xffc872
+        }
+        if v <= 7 || u == 5 || u == 26 || u == 15 || u == 16 || v == 14 {
+            return 0x353654
+        }
+        let reflection = (u + v) % 19 <= 3 ? 17 : 0
+        if k % 5 == 0 {
+            return adjust(0xffa345, reflection - v)
+        }
+        return adjust(kind == 13 ? 0x3c517c : 0x386482, reflection + v - 19)
+    }
+    if v == 26 || v == 27 {
+        return v == 26 ? 0xe4c3a5 : 0x584056
+    }
+    if kind == 12 {
+        return masonry(x, y)
+    }
+    return v < 2 ? 0x5a5770 : (kind == 13 ? 0x8b7b92 : 0xd5996f)
+}
+
+fn label(x: int, y: int, kind: int) -> int {
+    if min(min(x, 63 - x), min(y, 63 - y)) < 3 {
+        return 0x251e45
+    }
+    let logo = kind == 27 ? 0xffb74c : 0x49f3ce
+    if (sign[y / 4] & (1 << (x / 4))) != 0 {
+        return logo
+    }
+    return (x + y) % 18 < 5 ? 0x483467 : 0x33244f
+}
+
+// A 3 by 5 type case. These two signs are readable from the street.
+buffer typeCase = [
+    0b010101111101101, 0b110101110101110, 0b111100100100111,
+    0b110101101101110, 0b111100110100111, 0b111100110100100,
+    0b111100101101111, 0b101101111101101, 0b111010010010111,
+    0b001001001101111, 0b101101110101101, 0b100100100100111,
+    0b101111111101101, 0b101111111111101, 0b111101101101111,
+    0b111101111100100, 0b111101101111001, 0b110101110101101,
+    0b111100111001111, 0b111010010010010, 0b101101101101111,
+    0b101101101101010, 0b101101111111101, 0b101101010101101,
+    0b101101010010010, 0b111001010100111
+]
+
+buffer headlines = [
+    18, 4, 2, 20, 17, 8, 19, 24,
+    11, 14, 0, 3, 8, 13, 6, -1,
+    3, 14, 2, 10, -1, 18, 8, 23
+]
+
+fn headline(x: int, y: int, row: int) -> bool {
+    if x < 0 || x >= 32 || y < 0 || y >= 5 || x % 4 == 3 {
+        return false
+    }
+    let letter = headlines[8 * row + x / 4]
+    return letter >= 0 && ((typeCase[letter] >>> (14 - y * 3 - x % 4)) & 1) != 0
+}
+
+fn container(t: int, x: int, y: int, r: int) -> int {
+    let u = min(x, 63 - x)
+    let v = min(y, 63 - y)
+    let base = (t & 1) == 0 ? 0xb83f44 : 0x426daf
+    let shine = (t & 1) == 0 ? 0xfb725a : 0x659bc6
+    let edge = (t & 1) == 0 ? 0x612d41 : 0x293d70
+    if u < 2 || v < 3 {
+        return (u == 1 || v == 2) ? shine : edge
+    }
+    if r < 30 && (v < 6 || u < 4) {
+        return 0x643e42
+    }
+    if t < 34 {
+        let i = (x - 32) * 3
+        let j = y - 31
+        let radius = i * i + j * j
+        if radius <= 350 && r > 25 {
+            if radius >= 220 || (abs(i - j) < 6 && abs(j) < 12) {
+                return 0xffe6bc
+            }
+        }
+        let v = x % 5
+        return adjust(base, v == 0 ? -31 : (v == 1 ? 18 : (y < 11 ? 9 : 0)))
+    }
+    if t < 50 {
+        return adjust(base, x % 7 < 2 ? -30 : 0)
+    }
+    if u == 16 || u == 17 || u == 7 {
+        return 0x9b827a
+    }
+    if u == 15 || u == 6 || u == 31 {
+        return edge
+    }
+    if (v == 13 || v == 24) && u < 20 {
+        return 0x4e3a47
+    }
+    if x > 38 && y > 24 && x < 46 && y < 32 {
+        return 0xffb452
+    }
+    return adjust(base, y % 12 < 1 ? -19 : 0)
+}
+
+fn street(kind: int, x: int, y: int, r: int) -> int {
+    let u = min(x, 63 - x)
+    let v = min(y, 63 - y)
+    let edge = min(u, v)
+    if kind == 32 || kind == 33 || kind >= 48 {
+        return container(kind, x, y, r)
+    }
+    if kind == 34 {
+        if edge == 0 || u == 30 {
+            return 0x242239
+        }
+        if u == 2 || v == 5 {
+            return 0x7f7e89
+        }
+        return 0x4b4c65
+    }
+    if kind == 35 {
+        if u <= 1 || y == 63 {
+            return 0x545172
+        }
+        let k = x % 7
+        return adjust(0x9f96aa, (k == 0 ? -39 : (k == 1 ? 28 : 0)) -
+                (v < 8 ? r % 30 : 0))
+    }
+    if kind == 36 {
+        if edge < 3 || u == 31 {
+            return 0x272d43
+        }
+        if y > 13 && y < 29 && u > 2 {
+            if headline(x - 16, y - 20, 0) {
+                return 0x2a2337
+            }
+            return 0xe7dcbf
+        }
+        return y < 12 ? 0x393e51 : 0x536076
+    }
+    if kind == 37 {
+        if edge < 2 {
+            return 0x292335
+        }
+        if edge < 4 {
+            return 0xffcb70
+        }
+        if y >= 11 && headline(x / 2, (y - 11) / 4, 1) {
+            return 0xffebae
+        }
+        if y >= 36 && headline(x / 2, (y - 36) / 3, 2) {
+            return 0x5c3246
+        }
+        return 0xe58634
+    }
+    if kind == 38 {
+        return 0x5c6141
+    }
+    if kind == 39 {
+        if edge < 6 {
+            return 0x222033
+        }
+        return (y % 6 == 0 || x % 9 == 0) ? 0x186d73 : 0x153753
+    }
+    if kind == 40 {
+        return r < 16 ? 0x9c775c : 0xf0af45
+    }
+    if kind == 41 {
+        let crack = abs((x - 18) + (y / 12 == 3 ? 5 : y / 3) % 7)
+        if crack < 1 && y > 9 && y < 52 {
+            return 0x3c3a55
+        }
+        return adjust(0x595368, r % 14 - 7 + (r < 6 ? 14 : 0))
+    }
+    if kind == 42 {
+        if v < 5 || u < 3 {
+            return 0x393341
+        }
+        if v % 12 == 2 && u < 6 {
+            return 0xa9995c
+        }
+        return adjust(0x716c47, r % 12)
+    }
+    if kind == 43 {
+        if edge < 3 || x == 31 || y == 30 {
+            return 0x322d44
+        }
+        return y > 42 && r > 47 ? 0x595575 : 0x293258
+    }
+    if kind == 44 {
+        if y > 58 {
+            return 0x383c51
+        }
+        if y == 14 || x == 32 {
+            return 0x6a6e74
+        }
+        return y > 49 ? 0x8e756e : 0x849294
+    }
+    if kind == 45 {
+        if y == 63 || u == 0 {
+            return 0x39425b
+        }
+        if u == 6 && v == 6 {
+            return 0x272f47
+        }
+        return adjust(0x777885, r % 12)
+    }
+    if kind == 46 {
+        return 0xff7e53
+    }
+    if abs(y - 32) < 4 || abs(abs(y - 32) - (48 - x)) < 5 {
+        return 0xffd972
+    }
+    return 0x184961
+}
+
+fn paint(kind: int, x: int, y: int) -> int {
+    let u = min(x, 63 - x)
+    let v = min(y, 63 - y)
+    let d = min(u, v)
+    let r = mottling(x, y)
+    if kind >= 32 {
+        return street(kind, x, y, r)
+    }
+    if kind == 1 {
+        if u < 3 || y % 12 == 0 {
+            return 0x442f46
+        }
+        if u < 9 || y % 12 < 4 {
+            return y % 12 == 1 ? 0xffdf74 : 0xee8334
+        }
+        return -1
+    }
+    if kind == 2 {
+        return (x + y) % 12 < 2 || (x - y + 72) % 12 < 2 ? 0x566785 : -1
+    }
+    if kind == 3 {
+        return v < 6 || x % 30 < 4 ? 0x544565 : -1
+    }
+    if kind == 4 {
+        return d < 4 ? 0x4b5764 : -1
+    }
+    if kind == 5 {
+        return d < 2 || (x + y) % 64 < 2 ? 0x96ebe9 : -1
+    }
+    if kind == 6 {
+        if u < 6 || v < 5 {
+            return 0x635365
+        }
+        if v < 8 || u < 8 {
+            return 0xff8c4b
+        }
+        return x % 16 < 2 ? 0xffba70 : 0xfff2ae
+    }
+    if kind == 7 {
+        if d < 8 {
+            return 0x35334d
+        }
+        if v < 12 {
+            return 0x834459
+        }
+        if (x / 4 % 4) == 1 && y % 8 < 6 {
+            return 0x53fbe1
+        }
+        return y < 35 ? 0x343550 : 0x825058
+    }
+    if kind == 8 {
+        if d == 0 {
+            return 0x45496a
+        }
+        if d == 1 {
+            return 0xc7d3dd
+        }
+        if x % 32 == 3 && v == 3 {
+            return 0x383c51
+        }
+        return adjust(0x75849d, y % 16 < 3 ? 9 : 0)
+    }
+    if kind == 9 || kind == 10 || kind == 24 {
+        let base = kind == 24 ? 0x768099 : (kind == 9 ? 0xe56a36 : 0x17a89f)
+        if v < 3 {
+            return 0x434259
+        }
+        if u < 4 {
+            return 0x565466
+        }
+        return adjust(base, x % 8 < 2 ? -32 : (x % 8 == 2 ? 31 : 0))
+    }
+    if kind == 11 || kind == 31 {
+        return masonry(x, y)
+    }
+    if kind >= 12 && kind <= 14 {
+        return port(x, y, kind)
+    }
+    if kind >= 15 && kind <= 17 {
+        return parcel(x, y, kind)
+    }
+    if kind == 18 {
+        return plank(x, y)
+    }
+    if kind == 19 {
+        return (x + y) % 12 < 8 ? 0x302a41 : 0x443650
+    }
+    if kind == 20 {
+        return y % 32 <= 1 ? 0xfbe178 : 0x318e90
+    }
+    if kind == 21 {
+        return y % 10 <= 3 ? 0x45475e : 0x9b979b
+    }
+    if kind == 22 {
+        if r < 8 {
+            return 0x9b869a
+        }
+        return r < 20 ? 0x575568 : 0x736d80
+    }
+    if kind == 23 || kind == 29 {
+        if x % 32 == 31 || y % 32 == 31 {
+            return 0x595469
+        }
+        if x % 32 == 0 || y % 32 == 0 {
+            return 0xc0ad9d
+        }
+        return kind == 23 ? 0xb49b98 : 0x917d80
+    }
+    if kind == 25 {
+        if d < 4 {
+            return 0x3f435c
+        }
+        if v < 11 {
+            return (x + y) % 16 < 8 ? 0xffb240 : 0x302e4e
+        }
+        return y % 8 < 2 ? 0x305460 : 0x448489
+    }
+    if kind == 26 {
+        return r < 96 ? 0x7a955a : 0x4b765d
+    }
+    if kind == 27 || kind == 28 {
+        return label(x, y, kind)
+    }
+    if kind == 30 {
+        if v < 6 {
+            return 0x108485
+        }
+        return y % 8 == 0 ? 0xc59378 : 0xe9b585
+    }
+    let bolt = rivet(u, v)
+    if bolt >= 0 {
+        return bolt
+    }
+    return metal[mottling(x / 32, y / 32) % 4]
+}
+
+pub fn atlas() {
+    for k in 0..52 {
+        for y in 0..SIDE {
+            for x in 0..SIDE {
+                let p = (k % 8) * SIDE + x + ((k / 8) * SIDE + y) * STRIDE
+                let color = paint(k, x, y)
+                if color < 0 {
+                    pixels[p] = 0
+                } else {
+                    let c = adjust(color, mottling(x, y) % 11 - 5)
+                    pixels[p] = 0xff000000 | (
+                        (c & 255) << 16) | (c & 0xff00) | (c >>> 16)
+                }
+            }
+        }
+    }
+}
+
+test "all tiles have paint, railings have gaps" {
+    atlas()
+    for k in 0..52 {
+        let start = (k % 8) * SIDE + (k / 8) * SIDE * STRIDE
+        assert pixels[start] != 0
+    }
+    assert pixels[2 * SIDE + 7] == 0
+}

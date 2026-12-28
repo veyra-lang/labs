@@ -1,0 +1,168 @@
+// The same quadratic map has two views. Vary c with z0 fixed at zero,
+// or vary z0 while keeping c at the selected point in the first view.
+const MAX_STEPS = 2048
+
+buffer pixels: int[16384]
+
+fn between(a: int, b: int, t: real) -> int {
+    let v = smooth(t)
+    let r = mix(real(a >> 16), real(b >> 16), v)
+    let g = mix(real((a >> 8) & 255), real((b >> 8) & 255), v)
+    let blue = mix(real(a & 255), real(b & 255), v)
+    return (int(r + .5) << 16) | (int(g + .5) << 8) | int(blue + .5)
+}
+
+fn colour(n: real, palette: int, phase: real) -> int {
+    if n < 0.0 {
+        return palette == 1 ? 0x110B25 : 0x061629
+    }
+    let at = fract(.197 * log2(n + 1.0) + .021 * n + phase) * 7.0
+    let violet = palette == 1
+    let kelp = palette == 2
+    let a = violet ? 0x1B0D37 : kelp ? 0x051F22 : 0x09233F
+    let b = violet ? 0x43357D : kelp ? 0x125049 : 0x164D6D
+    let c = violet ? 0x856AD1 : kelp ? 0x3E9680 : 0x249C9F
+    let d = violet ? 0xEF91B8 : kelp ? 0xE2CC6D : 0xFFAE76
+    let e = violet ? 0xFFF0CB : kelp ? 0xF9F9D8 : 0xFFF5CE
+    let f = violet ? 0xBCE9FF : kelp ? 0x85D4B5 : 0xF66D51
+    let g = violet ? 0x33599D : kelp ? 0x216671 : 0x77345B
+    if at < 1.0 {
+        return between(a, b, at)
+    }
+    if at < 2.0 {
+        return between(b, c, at - 1.0)
+    }
+    if at < 3.0 {
+        return between(c, d, at - 2.0)
+    }
+    if at < 4.0 {
+        return between(d, e, at - 3.0)
+    }
+    if at < 5.0 {
+        return between(e, f, at - 4.0)
+    }
+    if at < 6.0 {
+        return between(f, g, at - 5.0)
+    }
+    return between(g, a, at - 6.0)
+}
+
+fn escape32(px: real, py: real, cx: real, cy: real, julia: int, budget: int) -> real {
+    let u = julia == 1 ? cx : px
+    let v = julia == 1 ? cy : py
+    if julia == 0 {
+        let q = sqr(u - .25) + sqr(v)
+        if q * (q + u - .25) <= .25 * sqr(v) {
+            return -1.0
+        }
+        if sqr(u + 1.0) + sqr(v) <= .0625 {
+            return -1.0
+        }
+    }
+    var x = julia == 1 ? px : 0.0
+    var y = julia == 1 ? py : 0.0
+    for i in 0..MAX_STEPS {
+        if i >= budget {
+            break
+        }
+        let a = x * x - y * y + u
+        y = 2.0 * x * y + v
+        x = a
+        let r = x * x + y * y
+        if r > 256.0 {
+            return max(.0, real(i + 3) - log2(log2(r)))
+        }
+    }
+    return -1.0
+}
+
+// This public entry is the checked scalar program used by WebGL 2 and
+// by the equal-precision Wasm comparison. Its result is packed 0xRRGGBB.
+pub fn sample(
+    x: real, y: real, centerX: real, centerY: real, span: real,
+    cx: real, cy: real, julia: int, budget: int, palette: int, phase: real,
+    quality: int
+) -> int {
+    let steps = quality == 0 ? min(budget, 220) : budget
+    let n = escape32(centerX + x * span, centerY + y * span, cx, cy, julia, steps)
+    return colour(n, palette, phase)
+}
+
+// Never narrow the coordinates of a deep view to the shader precision.
+pub fn escape64(
+    px: double, py: double, cx: double, cy: double, julia: int, budget: int
+) -> double {
+    let u = julia == 1 ? cx : px
+    let v = julia == 1 ? cy : py
+    if julia == 0 {
+        let q = sqr(u - .25) + sqr(v)
+        if q * (q + u - .25) <= .25 * sqr(v) {
+            return -1.0
+        }
+        if sqr(u + 1.0) + sqr(v) <= .0625 {
+            return -1.0
+        }
+    }
+    var x = julia == 1 ? px : 0.0
+    var y = julia == 1 ? py : 0.0
+    let steps = min(MAX_STEPS, budget)
+    for i in 0..steps {
+        let a = x * x - y * y + u
+        y = 2.0 * x * y + v
+        x = a
+        let r = x * x + y * y
+        if r > 256.0 {
+            return max(0.0, double(i + 3) - log2(log2(r)))
+        }
+    }
+    return -1.0
+}
+
+fn rgba(rgb: int) -> int =
+    -16777216 | ((rgb & 255) << 16) | (rgb & 0xFF00) | (rgb >> 16)
+
+pub fn block(
+    w: int, h: int, first: int, rows: int,
+    centerX: double, centerY: double, span: double, cx: double, cy: double,
+    julia: int, budget: int, palette: int, phase: real, quality: int
+) {
+    assert w > 0 && h > 0 && h <= 8192
+    assert rows > 0 && rows <= pixels.len / w
+    assert first >= 0 && first <= h - rows
+    let sx = span / double(h)
+    for j in 0..rows {
+        let y = double(h) * .5 - double(first + j) - .5
+        for i in 0..w {
+            let x = double(i) + .5 - double(w) * .5
+            var rgb = 0
+            if quality == 2 {
+                let px = centerX + x * sx
+                let py = centerY + y * sx
+                let n = escape64(px, py, cx, cy, julia, budget)
+                rgb = colour(real(n), palette, phase)
+            } else {
+                rgb = sample(real(x) / real(h), real(y) / real(h), real(centerX),
+                    real(centerY), real(span), real(cx), real(cy), julia,
+                    budget, palette, phase, quality)
+            }
+            pixels[j * w + i] = rgba(rgb)
+        }
+    }
+}
+
+pub fn benchmark() -> int {
+    block(128, 80, 0, 80, -.7436447, .131826, .002, .0, .0, 0, 384, 0, .15, 2)
+    var sum = 0
+    for i in 0..10240 {
+        sum += pixels[i] & 255
+    }
+    return sum
+}
+
+test "bounded and escaping orbits" {
+    assert escape64(0.0, 0.0, 0.0, 0.0, 0, 320) == -1.0
+    assert escape64(-1.0, 0.0, 0.0, 0.0, 0, 320) == -1.0
+    assert escape64(1.0, 1.0, 0.0, 0.0, 0, 320) > 0.0
+    assert escape64(.9, 0.0, 0.0, 0.0, 1, 320) == -1.0
+    assert escape64(1.1, 0.0, 0.0, 0.0, 1, 320) > 0.0
+}

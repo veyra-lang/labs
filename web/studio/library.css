@@ -1,0 +1,112 @@
+.local-projects {
+  display: grid;
+  max-height: 34dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.project-record {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--line, #39414b);
+  padding: 3px 0;
+}
+.project-record .project-open {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  justify-content: stretch;
+  gap: 5px;
+  text-align: left;
+  padding-block: 10px;
+}
+.project-record .project-open strong {
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.project-record .project-open:disabled {
+  color: var(--sea, #91dfd1);
+  opacity: 1;
+}
+.project-record small {
+  font-weight: 500;
+  line-height: 1.35;
+}
+.local-projects p {
+  font-size: 13px;
+  color: var(--muted, #bbc7c8);
+}
+
+/* The controls have their own pressed state. A delayed tap highlight
+   from the previous layer would cover the newly opened dialog. */
+#modalBody button,
+#modalBody a,
+#projects,
+.brand,
+.wordmark,
+#unsaved button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+#unsaved {
+  width: min(440px, 94vw);
+  max-width: 94vw;
+  max-height: 92dvh;
+  overflow: auto;
+  margin: auto;
+  border-radius: 10px;
+  padding: clamp(16px, 4vw, 25px);
+  border: 1px solid #6f5446;
+  background: #202529;
+  color: #faf6f1;
+  overscroll-behavior: contain;
+}
+#unsaved::backdrop {
+  background: #080e12cc;
+}
+#unsaved h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  line-height: 1.2;
+}
+#unsaved p {
+  margin: 10px 0;
+  line-height: 1.5;
+  font-size: 14px;
+}
+#unsaved #backupNotice {
+  color: #ffd39e;
+}
+#unsaved > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 17px;
+}
+#unsaved button {
+  flex: 1 1 152px;
+  min-height: 40px;
+  height: auto;
+  white-space: normal;
+  padding: 9px;
+  font-size: 13px;
+  border: 1px solid #64716e;
+}
+#unsaved #keepEditing {
+  color: #10211d;
+  background: #92dfc6;
+  font-weight: 700;
+}
+#unsaved #leaveProject {
+  flex-basis: 100%;
+  color: #ffc4a8;
+  border-color: #966d59;
+}
+#unsaved[data-state='saved'] #leaveProject {
+  color: #aff0d8;
+  border-color: #709d8a;
+}
+#unsaved button:focus-visible {
+  outline: 2px solid #ffdc88;
+  outline-offset: 2px;
+}

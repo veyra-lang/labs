@@ -1,12 +1,14 @@
-# Contributing to Veyra
+# Contributing to Veyra Labs
 
 You can help by reporting a problem, improving a guide, adding a small example or changing the compiler. You do not need a local build to report a bug or suggest a clearer explanation.
 
+The [language repository](https://github.com/veyra-lang/veyra) owns the compiler and the standard library. Changes to semantics belong there first. Keep browser examples and adapter tests here. To update the matching source snapshot, follow the [repository guide](manual/repository.md).
+
 ## Start here
 
-- [Search existing issues](https://github.com/veyra-lang/veyra/issues) for the problem. A smaller reproduction helps even when someone has already reported it.
-- [Report a bug](https://github.com/veyra-lang/veyra/issues/new?template=bug.yml) with the smallest example you can share, the expected result and the result you saw.
-- [Propose an improvement](https://github.com/veyra-lang/veyra/issues/new?template=feature.yml). For a language change, show the code you write today and the code you would like to write.
+- [Search existing issues](https://github.com/veyra-lang/labs/issues) for the problem. A smaller reproduction helps even when someone has already reported it.
+- [Report a bug](https://github.com/veyra-lang/labs/issues/new?template=bug.yml) with the smallest example you can share, the expected result and the result you saw.
+- [Propose an improvement](https://github.com/veyra-lang/labs/issues/new?template=feature.yml). For a language change, show the code you write today and the code you would like to write.
 - For a sensitive report, follow [the private reporting instructions](SECURITY.md). Public examples should contain no credentials, personal information or private code.
 
 The source is public under [MITNC-1.0](LICENSE). Read the terms, including the exclusions in Section 2. Submit only material you have the right to contribute under these terms.
@@ -14,11 +16,11 @@ The source is public under [MITNC-1.0](LICENSE). Read the terms, including the e
 ## Your first pull request
 
 1. Pick a small change. For example, find a sentence in the [language guide](manual/language.md) that took two reads and add a concrete example. For a text-only edit, use the pencil button on GitHub and propose a change from your fork.
-2. To work locally, [fork the repository](https://github.com/veyra-lang/veyra/fork). Replace `YOUR-USERNAME` with your GitHub name. You can run the checks without an npm account.
+2. To work locally, [fork the repository](https://github.com/veyra-lang/labs/fork). Replace `YOUR-USERNAME` with your GitHub name. You can run the checks without an npm account.
 
 ```sh
-git clone https://github.com/YOUR-USERNAME/veyra.git
-cd veyra
+git clone https://github.com/YOUR-USERNAME/labs.git
+cd labs
 git switch -c clarify-example
 npm ci --ignore-scripts
 node src/cli.mjs run examples/hello.vey
@@ -42,15 +44,11 @@ Use Node.js 22.18 or newer, npm, Python 3, a C11 toolchain and a static library 
 
 ```sh
 npm ci --ignore-scripts
-npm test
-npm run check:types
-npm run check:typescript
-npm run build
-npm run test:links
+npm run verify
 npm start
 ```
 
-Open the address printed by `npm start`. The server binds to 127.0.0.1. A checkout includes the benchmark data, example weights, covers, video and release kits. The build writes to an ignored `docs/` folder. GitHub Pages serves the [gh-pages branch](https://github.com/veyra-lang/veyra/tree/gh-pages). You can build and test locally without permission to publish.
+Open the address printed by `npm start`. The server binds to 127.0.0.1. A checkout includes the benchmark data, example weights, covers, video and release kits. The build writes to an ignored `docs/` folder. GitHub Pages serves the [gh-pages branch](https://github.com/veyra-lang/labs/tree/gh-pages). You can build and test locally without permission to publish.
 
 ## Where a change belongs
 
@@ -81,6 +79,6 @@ WebGPU needs a compatible device and driver. Run `node tools/gpu-check.mjs` for 
 
 ## Packages and release files
 
-The root manifest is private. [Package definitions](tools/npm/manifests.mjs) control the six release artifacts. Use `npm run test:packages -- --online` for an install in a new directory. Without `--online` the fixture expects the dependencies in the local npm cache. Run `python3 tools/npm/inspect.py` on the exact archives. Neither command publishes anything.
+The root manifest is private. [Package definitions](tools/npm/manifests.mjs) control the twelve npm packages. Use `npm run test:packages -- --online` for an install in a new directory. Without `--online` the fixture expects the dependencies in the local npm cache. Run `python3 tools/npm/inspect.py` on the exact archives. Neither command publishes anything.
 
-`npm run build:kit` creates the downloadable archives for a fresh version and refuses to replace existing archives with different bytes. Use it when preparing a new version. `python3 tools/check-distribution.py` checks the Pages bundle and compares archived source files with the checkout. The editor package is built with `node tools/editor.mjs` with `vsce` on the path. Do not copy private configuration, credentials or user files into the published tree.
+`npm run build:kit` prepares local npm publish inputs and verifies their file lists. After publication, `npm run verify:registry` checks every named install against these inputs. Keep the two matching JSON receipts in `results/`. `python3 tools/check-distribution.py` checks the Pages bundle and compares archived source files with the checkout. Build the editor package with `node tools/editor.mjs` after installing the development dependencies. The release build verifies that both VSIX downloads match the editor sources. Do not copy private configuration, credentials or user files into the published tree.

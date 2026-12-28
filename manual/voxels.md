@@ -31,36 +31,87 @@ Use `for x,z in Land` for a height map. Use `for x,y,z in Land` to visit every c
 
 ## Pick, remove and place
 
-```veyra
-world Pit[16, 16, 16] chunk 8 { air, stone, torch }
+Run the program. One torch lights the top of the centre stone. Click a different face to move it. Click the flame to put it out. The buttons work on a touch screen and with a keyboard.
 
-pub fn main() -> int {
-    Pit[3, 1, 4] = Pit.stone
-    let material = Pit.pick(3.5, 6.5, 4.5, 0.0, -1.0, 0.0, 8.0)
-    if material == 0 { return -1 }
-    Pit[Pit.hitX + Pit.nx, Pit.hitY + Pit.ny, Pit.hitZ + Pit.nz] = Pit.torch
-    return Pit.top(3, 4)
+`main()` returns the **vertical coordinate of the torch**. The centre stone sits at `(3, 1, 4)`. Its top face points up, so adding `(0, 1, 0)` places the torch at `(3, 2, 4)`. The value `2` is that second coordinate.
+
+```veyra
+world Pit[16, 16, 16] chunk 8 { air, stone, torch, slate, ore }
+
+state lit = false
+state x = 0
+state y = 0
+state z = 0
+
+pub fn remove() {
+    if lit {
+        Pit[x, y, z] = Pit.air
+        lit = false
+    }
 }
 
-test "torch sits above the selected face" { assert main() == 2 }
+pub fn place(ox: real, oy: real, oz: real, dx: real, dy: real, dz: real) -> int {
+    let hit = Pit.pick(ox, oy, oz, dx, dy, dz, 8.0)
+    if hit == Pit.air || hit == Pit.torch {
+        return -1
+    }
+    let nextX = Pit.hitX + Pit.nx
+    let nextY = Pit.hitY + Pit.ny
+    let nextZ = Pit.hitZ + Pit.nz
+    if !Pit.inside(nextX, nextY, nextZ) || Pit[nextX, nextY, nextZ] != Pit.air {
+        return -1
+    }
+    remove()
+    x = nextX
+    y = nextY
+    z = nextZ
+    Pit[x, y, z] = Pit.torch
+    lit = true
+    return y
+}
+
+pub fn main() -> int {
+    remove()
+    Pit.fill(1, 0, 2, 6, 1, 7, Pit.slate)
+    Pit.fill(1, 1, 2, 2, 3, 3, Pit.stone)
+    Pit[2, 1, 2] = Pit.ore
+    Pit[5, 1, 2] = Pit.stone
+    Pit[3, 1, 4] = Pit.stone
+    return place(3.5, 6.5, 4.5, 0.0, -1.0, 0.0)
+}
+
+test "move the torch from the top to the side" {
+    assert main() == 2
+    assert Pit[3, 2, 4] == Pit.torch
+    assert place(6.5, 1.5, 4.5, -1.0, 0.0, 0.0) == 1
+    assert Pit[3, 2, 4] == Pit.air
+    assert Pit[4, 1, 4] == Pit.torch
+    assert Pit.count(Pit.torch) == 1
+    assert place(0.5, 9.5, 0.5, 0.0, 1.0, 0.0) == -1
+    assert Pit[4, 1, 4] == Pit.torch
+    remove()
+    assert Pit.count(Pit.torch) == 0
+}
 ```
 
-`pick` walks cell boundaries along a ray. A hit returns a material and records `hitX`, `hitY`, `hitZ`, the outward normal `nx`, `ny`, `nz` and the hit distance. Put a block at the hit coordinate to replace it, or add the normal to place a neighbour. Starting inside a solid gives a zero normal. A zero direction or a miss returns zero. Traversal has an 8,192-step limit.
+`pick` follows a ray from its starting point `(ox, oy, oz)` in direction `(dx, dy, dz)` for up to eight block widths. A hit records the cell, distance and outward face direction. A miss returns zero. Starting inside a solid gives a zero direction for the face. The placement check rejects both cases before touching the old torch. Traversal stops after at most 8,192 steps.
+
+The preview draws the wood, flame and light. The downloaded Veyra program owns the material IDs and the placement rules. The initial result describes `main()`. The position in the preview follows each later click.
 
 ## Mesh only changed chunks
 
 ```js
-import {readFileSync} from 'node:fs'
-import {load, voxelWorld, decodeFace} from '@veyra-lang/veyra'
+import { readFileSync } from 'node:fs'
+import { load, voxelWorld, decodeFace } from '@veyra-lang/veyra'
 
 const vm = load(readFileSync('tunnel.vey', 'utf8'))
 vm.call('main')
 const grid = voxelWorld(vm, 'Land')
 const meshes = new Map()
 for (const chunk of grid.dirtyChunks()) {
-    const faces = grid.mesh(chunk).slice()
-    meshes.set(chunk, {origin: grid.origin(chunk), faces})
-    if (faces.length) console.log(decodeFace(faces[0], faces[1]))
+  const faces = grid.mesh(chunk).slice()
+  meshes.set(chunk, { origin: grid.origin(chunk), faces })
+  if (faces.length) console.log(decodeFace(faces[0], faces[1]))
 }
 ```
 
@@ -74,24 +125,30 @@ The six directions in order are +X, −X, +Y, −Y, +Z, −Z. Width extends alon
 
 ```js
 function quad(origin, words, offset = 0) {
-    const {x, y, z, dir, width, height, id} =
-        decodeFace(words[offset], words[offset + 1])
-    const axis = dir >> 1
-    const positive = (dir & 1) === 0
-    const corners = [[0, 0], [width, 0], [width, height], [0, height]]
-    const vertices = corners.map(([u, v]) => [
-        origin[0] + x + (axis === 0 ? 0 : u),
-        origin[1] + y + (axis === 1 ? 0 : v),
-        origin[2] + z + (axis === 0 ? u : axis === 1 ? v : 0)
-    ])
-    const triangles = (axis === 2) === positive
-        ? [0, 1, 2, 0, 2, 3]
-        : [0, 2, 1, 0, 3, 2]
-    return {vertices, triangles, id}
+  const { x, y, z, dir, width, height, id } = decodeFace(
+    words[offset],
+    words[offset + 1],
+  )
+  const axis = dir >> 1
+  const positive = (dir & 1) === 0
+  const corners = [
+    [0, 0],
+    [width, 0],
+    [width, height],
+    [0, height],
+  ]
+  const vertices = corners.map(([u, v]) => [
+    origin[0] + x + (axis === 0 ? 0 : u),
+    origin[1] + y + (axis === 1 ? 0 : v),
+    origin[2] + z + (axis === 0 ? u : axis === 1 ? v : 0),
+  ])
+  const triangles =
+    (axis === 2) === positive ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]
+  return { vertices, triangles, id }
 }
 ```
 
-The triangles wind counterclockwise when seen from outside. Advance by two words per face. Offset the triangle indices by four for each additional face when concatenating them into one mesh. [Skyloam's renderer](https://github.com/veyra-lang/veyra/blob/main/gallery/islands/scene.mjs) adds corner shading and GPU buffers.
+The triangles wind counterclockwise when seen from outside. Advance by two words per face. Offset the triangle indices by four for each additional face when concatenating them into one mesh. [Skyloam's renderer](https://github.com/veyra-lang/labs/blob/main/gallery/islands/scene.mjs) adds corner shading and GPU buffers.
 
 ## A practical lookup table
 

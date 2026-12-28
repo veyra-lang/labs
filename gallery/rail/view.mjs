@@ -1,5 +1,7 @@
+import { Shift } from './ledger.mjs'
+import { ticketDesk } from './tickets.mjs'
 import * as T from 'three'
-import { world, carriage, colors, locate, linePath } from './models.mjs'
+import { world, carriage, colors, locate, linePath, passengers } from './models.mjs'
 
 export default function make(app) {
   const { c, e, a, get, tr, $, extra } = app
@@ -38,7 +40,7 @@ export default function make(app) {
   ground.rotation.x = -Math.PI * 0.5
   ground.receiveShadow = true
   scene.add(sky, sun, ground, world())
-  const tags = tr(['Сосны', 'Липы', 'Маяк'], ['Pine', 'Lime', 'Light'])
+  const tags = app.labels(['Сосны', 'Липы', 'Маяк'], ['Pine', 'Lime', 'Light'])
   const symbols = ['●', '◆', '▲']
   let memo = ''
   function badge(cls, tag = 'div') {
@@ -53,7 +55,9 @@ export default function make(app) {
     [12.35, 7.7],
   ].map(([x, z], k) => {
     const node = badge('station')
-    node.textContent = symbols[k] + ' ' + tags[k]
+    app.localize(() => {
+      node.textContent = symbols[k] + ' ' + tags[k]
+    })
     node.style.setProperty('--tone', colors[k])
     return { x, z, node }
   })
@@ -62,7 +66,6 @@ export default function make(app) {
     [3, 1.6],
   ].map(([x, z], i) => {
     const node = badge('lever', 'button')
-    node.setAttribute('aria-label', tr('Перевести стрелку ', 'Toggle switch ') + (i ? 'B' : 'A'))
     node.id = 'points' + i
     node.onclick = () => {
       node.blur()
@@ -76,6 +79,12 @@ export default function make(app) {
     return mesh
   })
   const models = colors.map(col => [carriage(col, true), carriage(col)])
+  const passenger = passengers()
+  const crowd = new T.InstancedMesh(passenger.geometry, passenger.material, 54)
+  crowd.frustumCulled = false
+  crowd.castShadow = true
+  scene.add(crowd)
+  const coats = colors.map(c => new T.Color(c))
   const trains = Array.from({ length: 18 }, () => {
     const flag = badge('flag')
     return { flag, parts: [], col: -1 }
@@ -94,55 +103,112 @@ export default function make(app) {
     fixed = false,
     prev = -1
   const score = badge('scoreboard')
+  score.innerHTML =
+    '<span id="services"></span><span id="people"></span><span id="fare"></span><em id="chances"></em>'
+  const log = new Shift(app.vm)
+  const desk = ticketDesk(app, log, { tags, symbols, adopt: refresh })
   const note = badge('instruction')
+  const caption = document.createElement('span')
+  note.append(caption)
   const status = badge('terminal')
   status.setAttribute('role', 'status')
   const dispatch = app.button(
     'dispatch',
-    tr('Отправить', 'Dispatch'),
+    () => tr('Отправить', 'Dispatch'),
     () => {
       if (get('phase') !== 0) reset()
-      e.start()
+      log.command(8)
       sync()
     },
     'action',
   )
-  const swapA = app.button('routeA', 'A', () => flip(0))
-  const swapB = app.button('routeB', 'B', () => flip(1))
-  const brake = app.button('brake', tr('Тормоз', 'Brake'), () => e.brake())
+  const swapA = app.button('routeA', '', () => flip(0))
+  const swapB = app.button('routeB', '', () => flip(1))
+  const brake = app.button(
+    'brake',
+    () => tr('Тормоз', 'Brake'),
+    () => {
+      log.command(16)
+      sync()
+    },
+  )
   const difficulty = app.select(
     'shift',
     [
-      [0, tr('Утренняя смена', 'Morning shift')],
-      [1, tr('Вечерняя', 'Rush hour')],
-      [2, tr('Экспресс', 'Express')],
+      [0, () => tr('Утро', 'Morning')],
+      [1, () => tr('Вечер', 'Rush hour')],
+      [2, () => tr('Экспресс', 'Express')],
     ],
     reset,
   )
-  app.select(
+  app.localize(() => difficulty.setAttribute('aria-label', tr('Смена', 'Shift')))
+  const speed = app.select(
     'pace',
     [
       [1, '1×'],
       [1.75, '1.75×'],
+      [3, '3×'],
       [0.6, '0.6×'],
     ],
     v => (tempo = Number(v)),
   )
-  app.hint(tr('A и B — стрелки. Пробел — тормоз.', 'A / B switch tracks. Space slows time.'))
+  app.localize(() => speed.setAttribute('aria-label', tr('Скорость', 'Speed')))
+  const hold = app.button('waitGroup', '', () => {
+    log.command(4)
+    sync()
+  })
   function flip(i) {
     if (get('phase') < 0 || get('phase') > 1) return
-    if (!e.flip(i)) app.say(tr('Стрелка занята поездом', 'Train on the points'), 900)
+    if (!log.command(1 << i))
+      app.say(
+        tr('Сначала поезд должен освободить стрелку.', 'Wait for the last carriage to clear.'),
+        850,
+      )
     sync()
+  }
+  function route(i, n, terminal) {
+    const button = i ? swapB : swapA,
+      lever = levers[i].node
+    const name = i ? 'B' : 'A'
+    const state = get(i ? 'east' : 'west')
+    const locked = !!get(i ? 'busyB' : 'busyA')
+    const path = i ? (state ? 2 : 1) : state ? 0 : 3
+    const target = n >= 0 ? a['train.target'][n] : -1
+    const needs = target < 0 || (i && target === 0) ? -1 : !i && target !== 0 ? 3 : target
+    const label = v => (v < 0 ? '—' : v === 3 ? 'B' : symbols[v] + ' ' + tags[v])
+    const destination = label(path)
+    const request =
+      needs < 0
+        ? tr('Нет поезда', 'No service')
+        : String(n + 1).padStart(2, '0') + ' · ' + label(needs)
+    button.innerHTML =
+      '<strong>' + name + ' → ' + destination + '</strong> <small>' + request + '</small>'
+    button.classList.toggle('change', needs >= 0 && path !== needs)
+    button.classList.toggle('ready', path === needs)
+    const description = tr('Перевести стрелку ', 'Toggle switch ') + name
+    button.setAttribute('aria-description', description)
+    button.setAttribute('aria-pressed', String(!!state))
+    button.title = locked
+      ? tr('Стрелка занята поездом', 'Train on the points')
+      : description + '. ' + tr('Следующий поезд ', 'Next train ') + request
+    lever.classList.toggle('locked', locked && !terminal)
+    lever.setAttribute('aria-pressed', String(!!state))
+    lever.textContent =
+      name + ' ' + (locked && !terminal ? '×' : path === 3 ? '→ B' : symbols[path])
+    lever.setAttribute('aria-label', lever.textContent + ' · ' + description)
+    lever.title = button.title
+    button.disabled = lever.disabled = locked || terminal
   }
   function sync() {
     const phase = get('phase'),
-      west = get('west'),
-      east = get('east')
-    const remaining = 3 - get('misses')
+      remaining = 3 - get('misses')
+    const terminal = phase === 2 || phase === -1
+    const nextA = e.nextTrain(0),
+      nextB = e.nextTrain(1)
     const tag = [
       phase,
-      west,
-      east,
+      get('west'),
+      get('east'),
       remaining,
       get('score'),
       get('rescue'),
@@ -151,65 +217,107 @@ export default function make(app) {
       get('busyB'),
       app.phone,
       get('level'),
+      get('platform'),
+      get('waiting'),
+      get('connected'),
+      get('departureHeld'),
+      get('waitForAll'),
+      get('queued'),
+      nextA,
+      nextB,
     ].join()
-    if (memo === tag) return
+    if (tag === memo) return
     memo = tag
-    score.innerHTML = `<b>${get('delivered')}<small> / 18</small></b><em>${String(get('score')).padStart(4, '0')} PT &nbsp; ${'♥'.repeat(Math.max(0, remaining))}${'♡'.repeat(Math.min(3, get('misses')))}</em>`
+    fixed = false
+    $('services').textContent = tr('Поезда ', 'Trains ') + get('delivered') + '/18'
+    $('people').textContent = tr('Дома ', 'Home ') + get('home') + '/' + get('seats')
+    $('fare').textContent = String(get('score')).padStart(4, '0') + ' ' + tr('очк.', 'pt')
+    $('chances').textContent = '♥'.repeat(remaining) + '♡'.repeat(get('misses'))
+    $('chances').setAttribute(
+      'aria-label',
+      tr('До конца смены ошибок ', 'Mistakes left ') + remaining,
+    )
     dispatch.hidden = phase === 1
     dispatch.textContent = phase === 0 ? tr('Отправить', 'Dispatch') : tr('Ещё смена', 'New shift')
+    brake.hidden = phase !== 1
     brake.disabled = phase !== 1 || get('rescue') === 0 || get('braking') > 0
     brake.textContent = tr('Тормоз', 'Brake') + ' ×' + get('rescue')
-    swapA.textContent = 'A   ' + (west ? symbols[0] + ' ' + tags[0] : '→ B')
-    swapB.textContent = 'B   ' + (east ? symbols[2] + ' ' + tags[2] : symbols[1] + ' ' + tags[1])
-    for (const [i, { node }] of levers.entries()) {
-      const locked = get(i ? 'busyB' : 'busyA')
-      node.classList.toggle('locked', !!locked)
-      node.textContent =
-        (i ? 'B' : 'A') +
-        (locked
-          ? ' ×'
-          : app.phone
-            ? i
-              ? east
-                ? ' ↙'
-                : ' ↘'
-              : west
-                ? ' ↘'
-                : ' ↓'
-            : i
-              ? east
-                ? ' ↘'
-                : ' ↗'
-              : west
-                ? ' ↗'
-                : ' →')
-      node.setAttribute('aria-pressed', String(!!(i ? east : west)))
-      ;(i ? swapB : swapA).disabled = !!locked
-    }
-    spots.forEach((s, i) => (s.visible = i < 2 ? i === (west ? 0 : 1) : i === (east ? 3 : 2)))
-    note.hidden = phase !== 0 && get('braking') <= 0
-    note.textContent =
-      phase === 0
-        ? tr(
-            'Сопоставь знаки поезда и станции. Первый поезд   ',
-            'Match the train to its station. First train   ',
-          ) +
-          symbols[a['train.target'][0]] +
-          ' ' +
-          tags[a['train.target'][0]]
-        : tr('Торможение', 'Slow motion')
-    status.hidden = phase === 0 || phase === 1
-    if (!status.hidden)
-      status.textContent =
+    route(0, nextA, terminal)
+    route(1, nextB, terminal)
+    hold.disabled = terminal
+    hold.textContent = get('waitForAll')
+      ? tr('✓ Ждать всех', '✓ Wait for all')
+      : tr('По графику', 'On time')
+    hold.title = tr(
+      'Ждать пересадку или уходить по расписанию',
+      'Wait for transfers or leave on schedule',
+    )
+    hold.setAttribute('aria-pressed', String(!!get('waitForAll')))
+    spots.forEach(
+      (s, i) => (s.visible = i < 2 ? i === (get('west') ? 0 : 1) : i === (get('east') ? 3 : 2)),
+    )
+    note.hidden = terminal
+    status.hidden = !terminal
+    if (terminal) {
+      const summary =
         phase === 2
-          ? tr('Смена завершена', 'Shift complete') + '   ' + get('score') + ' pt'
-          : tr('Три ошибки. Попробуй ещё раз.', 'Three wrong turns. Try again.')
+          ? tr('Смена завершена', 'Shift complete')
+          : tr('Три ошибки', 'Three wrong turns')
+      const missed = get('lost') + get('waiting')
+      const detail =
+        phase === 2 && missed
+          ? tr('Не добрались домой ', 'Did not get home ') + missed
+          : phase === 2
+            ? tr('Все добрались домой', 'Everyone made it home')
+            : tr('Измени маршрут до стрелки.', 'Set the route before the points.')
+      status.innerHTML =
+        '<b>' +
+        summary +
+        '</b><span>' +
+        detail +
+        '</span><span>' +
+        tr('Пересадки ', 'Connections ') +
+        get('connected') +
+        ' / ' +
+        get('transfers') +
+        ' · ' +
+        get('score') +
+        ' ' +
+        tr('очков', 'points') +
+        '</span>'
+    } else if (!phase) {
+      caption.textContent = tr(
+        'Сверху на кнопке маршрут, снизу — запрос поезда. Настрой A и отправь первый поезд.',
+        'The top line sets the route. Below it is the next train’s request. Set A, then dispatch.',
+      )
+    } else {
+      const queued = get('queued')
+      const waiting = get('waiting')
+      const lead =
+        get('braking') > 0
+          ? tr('Торможение', 'Slow motion')
+          : get('departureHeld')
+            ? tr('Ждём пересадку', 'Holding for transfer')
+            : queued
+              ? tr('В очереди ', 'Queued ') + queued
+              : tr('На платформе ', 'On platform ') + waiting
+      caption.textContent =
+        lead + ' · ' + tr('Пересели ', 'Connected ') + get('connected') + '/' + get('transfers')
+    }
+    const host = terminal ? status : note
+    if (desk.button.parentNode !== host) host.append(desk.button)
+    desk.update()
   }
   function reset() {
-    e.init(+difficulty.value)
-    prev = -1
-    clock = 0
+    log.reset(+difficulty.value)
+    refresh()
+  }
+  function refresh() {
+    difficulty.value = String(log.get('level'))
+    prev = log.get('last')
+    clock = log.ticks / 60
     carry = 0
+    memo = ''
     sync()
     for (let i = 0; i < 18; i++) {
       const type = a['train.target'][i],
@@ -217,7 +325,7 @@ export default function make(app) {
       if (m.col === type) continue
       m.parts.forEach(p => scene.remove(p))
       m.col = type
-      m.flag.textContent = symbols[type]
+      m.flag.textContent = String(i + 1).padStart(2, '0') + ' ' + symbols[type]
       m.flag.style.setProperty('--tone', colors[type])
       m.parts = [0, 1, 1].map(n => {
         const p = models[type][n].clone()
@@ -231,7 +339,8 @@ export default function make(app) {
     renderer.setSize(app.px, app.py, false)
     const phone = app.phone,
       r = app.px / app.py
-    const width = phone ? Math.max(22.8, 37 * r) : Math.max(37, 23.5 * r)
+    const clear = phone ? Math.max(1, app.py - 120) : app.py
+    const width = phone ? Math.max(22.8, (37 * app.px) / clear) : Math.max(37, 23.5 * r)
     camera.position.set(...(phone ? [23, 55, 1.6] : [8, 38, 33]))
     camera.lookAt(0, 0, 0)
     Object.assign(camera, {
@@ -242,42 +351,132 @@ export default function make(app) {
     })
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    for (const { node, x, z } of station) place(node, x, 2.4, z)
-    for (const { node, x, z } of levers) place(node, x, 0.6, z)
+    fixedLabels.length = 0
+    for (const { node, x, z } of station) place(node, x, 2.4, z, false)
+    for (const { node, x, z } of levers) place(node, x, 0.6, z, true)
     fixed = false
     sync()
   }
   const projected = new T.Vector3()
-  function place(node, x, y, z) {
+  const fixedLabels = [],
+    occupied = []
+  function place(node, x, y, z, lever) {
     projected.set(x, y, z).project(camera)
-    node.style.left = (projected.x + 1) * 50 + '%'
-    node.style.top = (1 - projected.y) * 50 + '%'
+    const px = ((projected.x + 1) * app.px) / 2,
+      py = ((1 - projected.y) * app.py) / 2
+    node.style.left = px + 'px'
+    node.style.top = py + 'px'
+    // Keep room for the longest route label as a switch changes state.
+    const compact = app.px <= 850
+    const radius = compact ? 33 : 47
+    fixedLabels.push(
+      lever
+        ? { left: px - radius, right: px + radius, top: py - 7, bottom: py + (compact ? 36 : 43) }
+        : { left: px - radius, right: px + radius, top: py - (compact ? 27 : 31), bottom: py + 6 },
+    )
   }
+  // Project train numbers just once per frame. When an engine passes a
+  // switch, move its flag to a clear slot without reading the DOM layout.
+  function trainLabel(node, x, z) {
+    projected.set(x, 1.79, z).project(camera)
+    const compact = app.px <= 850
+    const rx = compact ? 21 : 28,
+      ry = compact ? 12 : 15
+    const px = ((projected.x + 1) * app.px) / 2,
+      py = ((1 - projected.y) * app.py) / 2 - ry * 0.75
+    let best = null,
+      penalty = Infinity
+    for (const [dx, dy] of slots) {
+      const X = px + dx * rx,
+        Y = py + dy * ry
+      const box = { left: X - rx, right: X + rx, top: Y - ry, bottom: Y + ry }
+      if (box.left < 0 || box.right > app.px || box.top < 0 || box.bottom > app.py) continue
+      let overlap = 0
+      for (const other of occupied) {
+        const w = Math.min(other.right, box.right) - Math.max(other.left, box.left)
+        const h = Math.min(other.bottom, box.bottom) - Math.max(other.top, box.top)
+        if (w > 0 && h > 0) overlap += w * h
+      }
+      if (overlap < penalty) {
+        penalty = overlap
+        best = { X, Y, box }
+      }
+      if (overlap === 0) break
+    }
+    if (!best) return
+    node.style.left = best.X + 'px'
+    node.style.top = best.Y + 'px'
+    occupied.push(best.box)
+  }
+  const slots = [
+    [0, 0],
+    [0, -1.2],
+    [-1.2, -1],
+    [1.2, -1],
+    [0, -2.2],
+    [-2.2, 0],
+    [2.2, 0],
+    [-2.2, -1.5],
+    [2.2, -1.5],
+    [0, 2.1],
+    [-3, 0],
+    [3, 0],
+    [0, -3.3],
+  ]
   function update(dt) {
-    if (get('phase') !== 1) return
+    if (get('phase') !== 1 || desk.active) return
     carry += dt * tempo
     while (carry >= 1 / 60) {
-      e.tick(1 / 60)
+      if (!log.step()) break
       clock += 1 / 60
       carry -= 1 / 60
     }
     const k = get('last')
     if (k !== prev) {
       prev = k
-      if (a['train.path'][k] === a['train.target'][k])
+      if (get('phase') === 1) {
+        const correct = a['train.path'][k] === a['train.target'][k]
         app.say(
-          '+' + (100 + Math.min(5, get('streak') - 1) * 25) + '  ·  ' + tags[a['train.target'][k]],
-          820,
+          correct
+            ? '+' +
+                get('award') +
+                ' · ' +
+                tags[a['train.target'][k]] +
+                ' · ' +
+                get('lastGroup') +
+                tr(' чел.', ' riders')
+            : tr('Ошибка маршрута', 'Wrong station'),
+          850,
         )
-      else app.say(tr('Ошибка маршрута', 'Wrong station'), 1000)
+      }
     }
     sync()
   }
   function draw(t) {
-    if (fixed && get('phase') !== 1 && t === clock) return
+    if (fixed && get('phase') !== 1) return
+    desk.update()
+    let at = 0
+    for (let i = 0; i < get('seats'); i++) {
+      if (a['ticket.status'][i] !== 1) continue
+      const wait = Math.max(0, a['ticket.ready'][i] - get('elapsed'))
+      const x = -12.48 + (at % 11) * 0.305,
+        z = -0.13 + Math.floor(at / 11) * 0.26
+      tmp.position.set(x, 0.26 + 0.018 * Math.sin(clock * 10 + i), z + Math.min(0.52, wait * 0.165))
+      tmp.scale.setScalar(0.91)
+      tmp.rotation.y = wait > 0 ? -Math.PI / 2 : Math.PI
+      tmp.updateMatrix()
+      crowd.setMatrixAt(at, tmp.matrix)
+      crowd.setColorAt(at, coats[a['ticket.destination'][i]])
+      at++
+    }
+    crowd.count = at
+    crowd.instanceMatrix.needsUpdate = true
+    if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true
     let n = 0
+    occupied.length = 0
+    occupied.push(...fixedLabels)
     for (const [i, { parts, flag }] of trains.entries()) {
-      const hide = !!a['train.done'][i] || a['train.delay'][i] > get('elapsed')
+      const hide = !!a['train.done'][i] || !a['train.active'][i]
       const s = a['train.s'][i],
         path = a['train.path'][i]
       flag.hidden = hide
@@ -289,7 +488,7 @@ export default function make(app) {
         obj.position.set(x, 0, z)
         obj.rotation.y = r
         if (j === 0) {
-          place(flag, x, 1.79, z)
+          trainLabel(flag, x, z)
           for (let k = 0; k < 6; k++) {
             const l = (t * 1.08 + k / 6) % 1
             tmp.position.set(x - 0.98 * l, 1.22 + l * 1.15, z + 0.16 * Math.sin(i + l * 7))
@@ -308,15 +507,25 @@ export default function make(app) {
   reset()
   resize()
   return {
+    language() {
+      memo = ''
+      sync()
+    },
     draw,
     update,
     resize,
     reset,
-    key(code) {
+    pause(on) {
+      app.bar.inert = on
+      extra.inert = on
+    },
+    key(code, ev) {
       if (code === 'KeyA') flip(0)
       if (code === 'KeyB') flip(1)
-      if (code === 'Space') e.brake()
-      if (code === 'Enter' && get('phase') !== 1) dispatch.click()
+      if (code === 'Space') brake.click()
+      if (code === 'KeyL') desk.open()
+      if (code === 'KeyH') hold.click()
+      if (code === 'Enter' && get('phase') !== 1 && !ev?.target?.closest('button')) dispatch.click()
     },
   }
 }

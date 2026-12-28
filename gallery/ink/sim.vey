@@ -9,11 +9,14 @@ buffer tone: byte[N * N]
 field pen[MAX] { x: int, y: int, u: int, v: int, spot: int }
 
 state strokes = 0
-state length = 0.0
+state length = 0.0f64
 state clipped = false
 state red = true
 
 fn stroke(x: int, y: int, u: int, v: int, spot: int) {
+    if x == u && y == v {
+        return
+    }
     if strokes >= MAX {
         clipped = true
         return
@@ -24,7 +27,7 @@ fn stroke(x: int, y: int, u: int, v: int, spot: int) {
     pen[strokes].v = v
     pen[strokes].spot = spot
     strokes += 1
-    length += sqrt(real(sqr(x - u) + sqr(y - v)))
+    length += sqrt(double(sqr(x - u) + sqr(y - v)))
 }
 
 pub fn prepare() {
@@ -34,7 +37,7 @@ pub fn prepare() {
     }
 }
 
-fn shade(x: int, y: int, layer: int, turn: int) -> int {
+fn shade(x: int, y: int, layer: int) -> int {
     let i = y * N + x
     if tone[i] > layer {
         return 0
@@ -46,7 +49,7 @@ fn shade(x: int, y: int, layer: int, turn: int) -> int {
     return 1
 }
 
-pub fn render(space: int, exposure: int, mode: int, spot: bool) {
+fn hatch(space: int, exposure: int, mode: int, spot: bool) {
     let pitch = clamp(space, 3, 14)
     length = 0.0
     strokes = 0
@@ -61,7 +64,7 @@ pub fn render(space: int, exposure: int, mode: int, spot: bool) {
                 if (x + y / pitch * (pitch / 2)) % pitch != 1 {
                     continue
                 }
-                let c = shade(x, y, 224 + exposure, 0)
+                let c = shade(x, y, 224 + exposure)
                 if c > 0 {
                     let k = clamp((240 - tone[y * N + x] +
                                 exposure) * pitch / 255, 1, pitch)
@@ -89,9 +92,9 @@ pub fn render(space: int, exposure: int, mode: int, spot: bool) {
             var b = y
             var paint = 0
             while x < N && y >= 0 && y < N {
-                let v = shade(x, y, limit, layer)
+                let v = shade(x, y, limit)
                 if v != paint {
-                    if paint != 0 && (a != x - xStep || b != y - yStep) {
+                    if paint != 0 {
                         stroke(a, b, x - xStep, y - yStep, paint)
                     }
                     a = x
@@ -111,11 +114,379 @@ pub fn render(space: int, exposure: int, mode: int, spot: bool) {
     }
 }
 
+// A signed reference identifies the original segment and its direction.
+// A positive 1 is segment zero from (x,y) to (u,v), a negative 1 reverses it.
+// Both routes use ink 1 first and ink 2 second, just like the SVG layers.
+buffer initial: int[MAX]
+buffer route: int[MAX]
+buffer trial: int[MAX]
+
+state original = 0.0f64
+state travel = 0.0f64
+state saving = 0.0
+state flipped = 0
+state method = 0
+
+fn startX(code: int) -> int = code > 0 ? pen[code - 1].x : pen[-code - 1].u
+
+fn startY(code: int) -> int = code > 0 ? pen[code - 1].y : pen[-code - 1].v
+
+fn colour(code: int) -> int = pen[abs(code) - 1].spot
+
+fn key(id: int) -> int = id % 2 == 0 ? 1 + id / 2 : -1 - id / 2
+
+// Count only journeys between strokes, with no assumed home position.
+// A pen change still travels from the previous end to the next start.
+fn gap(a: int, b: int) -> double {
+    if a == 0 || b == 0 {
+        return 0.0f64
+    }
+    let dx = startX(-a) - startX(b)
+    let dy = startY(-a) - startY(b)
+    return sqrt(double(dx * dx + dy * dy))
+}
+
+fn lengthOfTrial() -> double {
+    var total = 0.0f64
+    for i in 1..strokes {
+        total += gap(trial[i - 1], trial[i])
+    }
+    return total
+}
+
+fn keep(id: int) {
+    let candidate = lengthOfTrial()
+    if candidate < travel {
+        travel = candidate
+        method = id
+        for i in 0..strokes {
+            route[i] = trial[i]
+        }
+    }
+}
+
+// For up to ten strokes, enumerate subsets rather than permutations.
+// The state is (visited set, final directed stroke).
+const SMALL = 10
+const STRIDE = 20
+
+field best[20480] { cost: double, previous: int }
+
+fn shortest() {
+    let full = (1 << strokes) - 1
+    let edges = 2 * strokes
+    for i in 0..((full + 1) * STRIDE) {
+        best[i].cost = 1e15f64
+    }
+    for k in 0..edges {
+        let start = (1 << (k / 2)) * STRIDE + k
+        best[start].cost = 0.0
+        best[start].previous = -1
+    }
+    for seen in 1..full {
+        for u in 0..edges {
+            let at = seen * STRIDE + u
+            if best[at].cost >= 1e15f64 {
+                continue
+            }
+            for v in 0..edges {
+                let bit = 1 << (v / 2)
+                if (seen & bit) != 0 || colour(key(u)) > colour(key(v)) {
+                    continue
+                }
+                let dest = (seen | bit) * STRIDE + v
+                let score = best[at].cost + gap(key(u), key(v))
+                if score < best[dest].cost {
+                    best[dest].cost = score
+                    best[dest].previous = u
+                }
+            }
+        }
+    }
+    var seen = full
+    var prev = 0
+    for u in 1..edges {
+        if best[seen * STRIDE + u].cost < best[seen * STRIDE + prev].cost {
+            prev = u
+        }
+    }
+    for j in 0..strokes {
+        let i = seen * STRIDE + prev
+        trial[strokes - j - 1] = key(prev)
+        seen ^= 1 << (prev / 2)
+        prev = best[i].previous
+    }
+    keep(1)
+}
+
+// On a larger drawing, index both ends of each stroke in eight-pixel
+// squares. Unlinking both entries costs constant time after a choice.
+const SIDE = 75
+
+buffer head: int[SIDE * SIDE]
+
+field entry[MAX * 2] { prev: int, next: int }
+
+state target = -1
+state distance2 = 0
+
+fn bucket(id: int) -> int {
+    let k = key(id)
+    return startX(k) / 8 + SIDE * (startY(k) / 8)
+}
+
+fn insert(id: int) {
+    let cell = bucket(id)
+    let next = head[cell]
+    entry[id].prev = -1
+    entry[id].next = next
+    if next >= 0 {
+        entry[next].prev = id
+    }
+    head[cell] = id
+}
+
+fn unlink(id: int) {
+    let next = entry[id].next
+    let prev = entry[id].prev
+    if next >= 0 {
+        entry[next].prev = prev
+    }
+    if prev >= 0 {
+        entry[prev].next = next
+    }
+    else {
+        head[bucket(id)] = next
+    }
+}
+
+fn probe(col: int, row: int, x: int, y: int) {
+    if col < 0 || row < 0 || col >= SIDE || row >= SIDE {
+        return
+    }
+    var id = head[row * SIDE + col]
+    while id >= 0 {
+        let k = key(id)
+        let dx = x - startX(k)
+        let dy = y - startY(k)
+        let d = dx * dx + dy * dy
+        if d < distance2 || (d == distance2 && id < target) {
+            target = id
+            distance2 = d
+        }
+        id = entry[id].next
+    }
+}
+
+fn nearest(x: int, y: int) -> int {
+    let col = x / 8
+    let row = y / 8
+    target = -1
+    distance2 = 2 * N * N
+    for ring in 0..SIDE {
+        let l = col - ring
+        let r = col + ring
+        let t = row - ring
+        let b = row + ring
+        for i in l..=r {
+            probe(i, t, x, y)
+            if ring > 0 {
+                probe(i, b, x, y)
+            }
+        }
+        for i in (t + 1)..b {
+            probe(l, i, x, y)
+            probe(r, i, x, y)
+        }
+        // Every unvisited cell is at least this far away.
+        let bound = min(min(x - 8 * l, 8 * (r + 1) - x),
+            min(y - 8 * t, 8 * (b + 1) - y))
+        if target >= 0 && distance2 <= sqr(bound) {
+            break
+        }
+    }
+    return target
+}
+
+fn chain(origin: int) {
+    var x = origin
+    var y = origin
+    var cursor = 0
+    for ink in 1..=2 {
+        for j in 0..head.len {
+            head[j] = -1
+        }
+        var count = 0
+        for i in 0..strokes {
+            if pen[i].spot != ink {
+                continue
+            }
+            insert(2 * i)
+            insert(2 * i + 1)
+            count += 1
+        }
+        for j in 0..count {
+            let id = nearest(x, y)
+            let k = key(id)
+            trial[cursor] = k
+            cursor += 1
+            unlink(id)
+            unlink(id ^ 1)
+            x, y = startX(-k), startY(-k)
+        }
+    }
+}
+
+// Reversing a run and every stroke in it preserves all interior gaps.
+// Only the two boundary distances can change. Never mix ink layers.
+fn exchange() {
+    for i in 0..strokes {
+        let before = i == 0 ? 0 : trial[i - 1]
+        let first = trial[i]
+        let opening = gap(before, first)
+        var savingHere = 0.0000001f64
+        var end = -1
+        for j in i..min(i + 14, strokes) {
+            let last = trial[j]
+            if colour(first) != colour(last) {
+                break
+            }
+            let after = j + 1 == strokes ? 0 : trial[j + 1]
+            let delta = opening + gap(last, after) -
+                gap(before, -last) - gap(-first, after)
+            if delta > savingHere {
+                end = j
+                savingHere = delta
+            }
+        }
+        if end < 0 {
+            continue
+        }
+        var start = i
+        while start <= end {
+            let a = trial[start]
+            trial[start] = -trial[end]
+            trial[end] = -a
+            start += 1
+            end -= 1
+        }
+    }
+}
+
+// Two intervals per stroke, one for travel and one for the mark itself.
+// The preview moves at constant distance per tick in this abstract model.
+// No plotter speed, acceleration or pen-change duration is assumed.
+buffer elapsed: double[2 * MAX + 1]
+
+state shortPath = true
+state tipX = 0.0
+state tipY = 0.0
+state current = 0
+state lifted = false
+
+fn at(i: int) -> int = shortPath ? route[i] : initial[i]
+
+pub fn path(shorter: bool) {
+    shortPath = shorter
+    elapsed[0] = 0.0
+    for i in 0..strokes {
+        let k = at(i)
+        let before = i > 0 ? at(i - 1) : 0
+        elapsed[2 * i + 1] = elapsed[2 * i] + gap(before, k)
+        elapsed[2 * i + 2] = elapsed[2 * i + 1] + gap(k, k)
+    }
+    seek(1.0)
+}
+
+pub fn seek(fraction: real) {
+    let count = strokes * 2
+    let time = elapsed[count] * double(sat(fraction))
+    var lo = 0
+    var hi = count
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if elapsed[mid + 1] <= time {
+            lo = mid + 1
+        }
+        else {
+            hi = mid
+        }
+    }
+    current = lo / 2
+    lifted = lo < count && lo % 2 == 0
+    if strokes == 0 {
+        tipX, tipY = 0.0, 0.0
+        return
+    }
+    if current == strokes {
+        let end = -at(strokes - 1)
+        tipX, tipY = real(startX(end)), real(startY(end))
+        return
+    }
+    let k = at(current)
+    let from = lifted ? -at(current - 1) : k
+    let to = lifted ? k : -k
+    let t = real((time - elapsed[lo]) / (elapsed[lo + 1] - elapsed[lo]))
+    tipX = mix(real(startX(from)), real(startX(to)), t)
+    tipY = mix(real(startY(from)), real(startY(to)), t)
+}
+
+pub fn plan() {
+    var cursor = 0
+    for ink in 1..=2 {
+        for i in 0..strokes {
+            if pen[i].spot == ink {
+                initial[cursor] = i + 1
+                route[cursor] = i + 1
+                trial[cursor] = i + 1
+                cursor += 1
+            }
+        }
+    }
+    original = lengthOfTrial()
+    travel = original
+    method = 0
+    flipped = 0
+    if strokes >= 2 && original > 0.0 {
+        if strokes <= SMALL {
+            shortest()
+        } else {
+            for start in 0..2 {
+                chain(start * (N - 1))
+                exchange()
+                keep(2 + start)
+            }
+        }
+    }
+    for i in 0..strokes {
+        if route[i] < 0 {
+            flipped += 1
+        }
+    }
+    saving = original > 0.0 ? real(100.0f64 * (original - travel) / original) : 0.0
+    path(true)
+}
+
+pub fn render(space: int, exposure: int, mode: int, spot: bool) {
+    hatch(space, exposure, mode, spot)
+    plan()
+}
+
 test "a paper white plate has no strokes" {
     for i in 0..rgba.len {
         rgba[i] = 255
     }
     prepare()
     render(5, 0, 0, false)
-    assert strokes == 0
+    assert strokes == 0 && travel == 0.0 && saving == 0.0
+}
+
+test "reverse an isolated stroke instead of lifting across it" {
+    strokes = 0
+    stroke(0, 0, 8, 0, 1)
+    stroke(30, 0, 10, 0, 1)
+    stroke(31, 0, 39, 0, 1)
+    stroke(599, 39, 599, 39, 1)
+    plan()
+    assert strokes == 3 && original == 43.0 && travel == 3.0
 }

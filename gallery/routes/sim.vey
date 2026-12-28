@@ -1,16 +1,22 @@
-// Earliest finish for each (set of stops, last stop). A second pass
-// partitions disjoint reachable sets between two riders.
+// Every change starts a fresh search from the current minute and cells.
+// Completed jobs, rider ranks and the travelled prefix are immutable.
 const N = 9
 const ALL = 511
 const INF = 100000
+const HOURS = 61
+const TABLE = 4608
 
-field stop[10] { x: int, y: int, due: int, rider: int, arrive: int, rank: int }
-field dp[4608] { time: int, parent: int }
+field stop[10] {
+    x: int, y: int, due: int, rider: int, arrive: int, complete: int, rank: int
+}
+field rider[2] { x: int, y: int, delivered: int }
+field trail[122] { x: int, y: int }
+field dp[9216] { time: int, parent: int }
 
-buffer finish: int[512]
-buffer endAt: int[512]
-buffer times: int[100]
-buffer roads: int[100]
+buffer finish: int[1024]
+buffer endAt: int[1024]
+buffer times: int[110]
+buffer roads: int[110]
 buffer plan: int[18]
 buffer span: int[2]
 
@@ -19,11 +25,26 @@ state fleet = 2
 state served = 0
 state duration = 0
 state examined = 0
+state now = 0
+state done = 0
+state delivered = 0
+state replans = 0
+
+pub fn completed(i: int) -> bool = i >= 0 && i < N && (done & (1 << i)) != 0
+
+// A rider already on a bridge must exit in the current direction.
+// Closing a bridge prevents anyone else from entering it.
+fn exitX(r: int) -> int {
+    if rider[r].x != 7 {
+        return rider[r].x
+    }
+    return 14 - trail[r * HOURS + now - 1].x
+}
 
 fn travel(i: int, j: int) {
-    let a = stop[i].x
+    let a = i < N ? stop[i].x : exitX(i - N)
     let b = stop[j].x
-    let s = stop[i].y
+    let s = i < N ? stop[i].y : rider[i - N].y
     let t = stop[j].y
     var best = abs(s - t)
     var cross = -1
@@ -46,51 +67,33 @@ fn travel(i: int, j: int) {
     roads[link] = cross
 }
 
-fn write(r: int, group: int) {
-    span[r] = popcnt(group)
-    var maskNow = group
-    var last = endAt[group]
-    var pos = span[r]
-    while maskNow != 0 {
-        pos -= 1
-        let key = maskNow * N + last
-        plan[r * N + pos] = last
-        stop[last].rank = pos + 1
-        stop[last].rider = r
-        stop[last].arrive = dp[key].time
-        maskNow ^= 1 << last
-        last = dp[key].parent
-    }
-}
-
-pub fn solve() {
-    examined = 0
-    for i in 0..10 {
-        stop[i].rider = -1
-        stop[i].rank = 0
-        stop[i].arrive = 0
-        for j in 0..N {
-            travel(i, j)
-        }
-    }
-    finish[0] = 0
-    endAt[0] = -1
+// Earliest completion for every reachable subset ending at each stop.
+// The two riders can have different origins after the first minute.
+fn search(r: int) {
+    let base = r * 512
+    let offset = r * TABLE
+    let start = now + (rider[r].x == 7 ? 1 : 0)
+    finish[base] = start
+    endAt[base] = -1
     for group in 1..=ALL {
-        finish[group] = INF
-        endAt[group] = -1
+        if (group & done) != 0 {
+            continue
+        }
+        finish[base + group] = INF
+        endAt[base + group] = -1
         var left = group
         while left != 0 {
             let last = ctz(left)
             left &= left - 1
             let before = group ^ (1 << last)
-            let idx = group * N + last
-            var best = before == 0 ? times[N * 10 + last] : INF
-            var from = N
+            let idx = offset + group * N + last
+            var best = before == 0 ? start + times[(N + r) * 10 + last] : INF
+            var from = N + r
             var prev = before
             while prev != 0 {
                 let j = ctz(prev)
                 prev &= prev - 1
-                let t = dp[before * N + j].time + times[j * 10 + last]
+                let t = dp[offset + before * N + j].time + times[j * 10 + last]
                 if t < best {
                     best = t
                     from = j
@@ -101,29 +104,98 @@ pub fn solve() {
             }
             dp[idx].time = best
             dp[idx].parent = from
-            if best < finish[group] {
-                finish[group] = best
-                endAt[group] = last
+            if best < finish[base + group] {
+                finish[base + group] = best
+                endAt[base + group] = last
             }
         }
     }
+}
+
+fn write(r: int, group: int) {
+    span[r] = popcnt(group)
+    var maskNow = group
+    var last = endAt[r * 512 + group]
+    var pos = span[r]
+    while maskNow != 0 {
+        pos -= 1
+        let key = r * TABLE + maskNow * N + last
+        plan[r * N + pos] = last
+        stop[last].rank = rider[r].delivered + pos + 1
+        stop[last].rider = r
+        stop[last].complete = dp[key].time
+        stop[last].arrive = dp[key].time - 1
+        maskNow ^= 1 << last
+        last = dp[key].parent
+    }
+}
+
+// One street per minute and one full minute to hand over an order.
+// Future positions are replaceable. The prefix through now stays put.
+fn itinerary(r: int) {
+    var x = rider[r].x
+    var y = rider[r].y
+    var from = N + r
+    var pos = 0
+    for minute in now + 1..HOURS {
+        let index = r * HOURS + minute
+        if x == 7 {
+            x = 14 - trail[index - 2].x
+        } else if pos < span[r] {
+            let next = plan[r * N + pos]
+            let tx = stop[next].x
+            let ty = stop[next].y
+            let bridgeY = roads[from * 10 + next]
+            if (x < 7) != (tx < 7) && y != bridgeY {
+                y += y < bridgeY ? 1 : -1
+            } else if x != tx {
+                x += x < tx ? 1 : -1
+            } else if y != ty {
+                y += y < ty ? 1 : -1
+            } else {
+                from = next
+                pos += 1
+            }
+        }
+        trail[index].x = x
+        trail[index].y = y
+    }
+}
+
+pub fn solve() {
+    replans += 1
+    examined = 0
+    for i in 0..11 {
+        if i < N && !completed(i) {
+            stop[i].rider = -1
+            stop[i].rank = 0
+            stop[i].arrive = 0
+            stop[i].complete = 0
+        }
+        for j in 0..N {
+            travel(i, j)
+        }
+    }
+    search(0)
+    search(1)
     var a = 0
     var b = 0
     var value = INF
-    served = 0
-    duration = 0
+    served = delivered
+    duration = now
     for first in 0..=ALL {
-        if finish[first] >= INF {
+        if (first & done) != 0 || finish[first] >= INF {
             continue
         }
-        let remain = ALL ^ first
+        let remain = ALL ^ (first | done)
         var second = fleet == 2 ? remain : 0
         while true {
             examined += 1
-            if finish[second] < INF {
-                let n = popcnt(first) + popcnt(second)
-                let end = max(finish[first], finish[second])
-                let cost = end * 256 + finish[first] + finish[second]
+            let t = finish[512 + second]
+            if t < INF {
+                let n = delivered + popcnt(first) + popcnt(second)
+                let end = max(finish[first], t)
+                let cost = end * 256 + finish[first] + t
                 if n > served || n == served && cost < value {
                     served = n
                     duration = end
@@ -140,12 +212,46 @@ pub fn solve() {
     }
     write(0, a)
     write(1, b)
+    itinerary(0)
+    itinerary(1)
+}
+
+pub fn advance(minutes: int) {
+    now = min(duration, now + clamp(minutes, 0, 60))
+    for r in 0..2 {
+        let pos = r * HOURS + now
+        rider[r].x = trail[pos].x
+        rider[r].y = trail[pos].y
+    }
+    for i in 0..N {
+        let r = stop[i].rider
+        if !completed(i) && r >= 0 && stop[i].complete <= now {
+            done |= 1 << i
+            delivered += 1
+            rider[r].delivered += 1
+        }
+    }
 }
 
 fn site(i: int, x: int, y: int, due: int) {
     stop[i].x = x
     stop[i].y = y
     stop[i].due = due
+}
+
+pub fn restart() {
+    now = 0
+    delivered = 0
+    done = 0
+    replans = -1
+    for r in 0..2 {
+        rider[r].x = stop[N].x
+        rider[r].y = stop[N].y
+        rider[r].delivered = 0
+        trail[r * HOURS].x = stop[N].x
+        trail[r * HOURS].y = stop[N].y
+    }
+    solve()
 }
 
 pub fn init() {
@@ -161,11 +267,11 @@ pub fn init() {
     site(7, 11, 10, 30)
     site(8, 9, 7, 20)
     site(9, 5, 6, 0)
-    solve()
+    restart()
 }
 
 pub fn move(i: int, x: int, y: int) {
-    if i >= 0 && i < N && x != 7 && (x != 5 || y != 6) &&
+    if i >= 0 && i < N && !completed(i) && x != 7 && (x != 5 || y != 6) &&
         x >= 0 && x <= 14 && y >= 0 && y <= 12 {
         for j in 0..N {
             if j != i && stop[j].x == x && stop[j].y == y {
@@ -185,7 +291,7 @@ pub fn bridge(i: int) {
 }
 
 pub fn deadline(i: int, due: int) {
-    if i >= 0 && i < N {
+    if i >= 0 && i < N && !completed(i) {
         stop[i].due = clamp(due, 1, 60)
         solve()
     }
@@ -206,4 +312,20 @@ test "no bridge means no east bank deliveries" {
         assert stop[i].rider < 0
     }
     assert served <= 4
+}
+
+test "a live edit locks completed jobs and uses the present position" {
+    init()
+    advance(12)
+    assert delivered > 0
+    let first = ctz(done)
+    let t = stop[first].complete
+    let x = rider[1].x
+    let y = rider[1].y
+    deadline(first, 1)
+    bridge(1)
+    assert stop[first].complete == t
+    assert stop[first].arrive + 1 == t
+    assert rider[1].x == x && rider[1].y == y
+    assert now == 12
 }

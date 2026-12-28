@@ -6,7 +6,7 @@ function* walk(path) {
   for (const entry of ls(path, { withFileTypes: true })) {
     if (
       entry.name.startsWith('.') ||
-      ['node_modules', 'generated', 'prebuilt', 'dist', 'gen', 'build'].includes(entry.name)
+      ['node_modules', 'generated', 'prebuilt', 'dist', 'gen'].includes(entry.name)
     )
       continue
     if (entry.isDirectory()) yield* walk(path + '/' + entry.name)
@@ -30,7 +30,12 @@ for (const file of files) {
     )
   )
     continue
-  if (/(?:^|\/)(?:generated|prebuilt|gen|node_modules|\.tmp|dist|build)(?:\/|$)/.test(path))
+  if (/(?:^|\/)(?:generated|prebuilt|gen|node_modules|\.tmp|dist)(?:\/|$)/.test(path)) continue
+  if (
+    (path === 'packages/engine/physics' && file.name === 'source.mjs') ||
+    (path === 'packages/engine/play' && file.name === 'arena-source.mjs') ||
+    (path === 'gallery/bridge' && file.name === 'sim.vey')
+  )
     continue
   const group = path.split('/')[0]
   const ext = extname(file.name)

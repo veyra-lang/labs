@@ -1,0 +1,21 @@
+// Same clear-the-lowest-set-bit loop as the 120-task comparison.
+buffer input: int[4096]
+
+pub fn scan() -> int {
+    var total = 0
+    for i in 0..4096 {
+        var word = input[i]
+        while word != 0 {
+            word = word & (word - 1)
+            total += 1
+        }
+    }
+    return total
+}
+
+test "all bits" {
+    for i in 0..4096 {
+        input[i] = -1
+    }
+    assert scan() == 131072
+}

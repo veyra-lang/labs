@@ -1,0 +1,668 @@
+/* The two editors use different panel systems. Timing has a single surface
+   and a compact layout for a small sketch or a long platforming take. */
+button.timingAction {
+  font-size: 12px;
+  min-height: 30px;
+  padding-inline: 9px;
+  flex: none;
+  color: #ffe2ab;
+  border: 1px solid #735d40;
+  border-radius: 5px;
+  background: #342b21;
+  white-space: nowrap;
+}
+button.timingAction:hover:not(:disabled) {
+  background: #52412d;
+}
+#timingRun {
+  display: none;
+}
+#instructions #help,
+#directions #hint {
+  flex: 1;
+}
+#timingStudy {
+  --pt-ink: #f2f5ef;
+  --pt-muted: #b8c5c8;
+  --pt-sea: #9de8db;
+  --pt-coral: #ffaf8a;
+  --pt-line: #3b4a51;
+  --pt-font: ui-monospace, SFMono-Regular, Consolas, monospace;
+  color-scheme: dark;
+  color: var(--pt-ink);
+  background: #171d21;
+  border: 1px solid #536069;
+  width: min(1060px, 96vw);
+  max-width: none;
+  max-height: 94dvh;
+  margin: auto;
+  padding: 0;
+  border-radius: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font:
+    600 14px/1.45 Manrope,
+    system-ui,
+    sans-serif;
+  text-align: left;
+  box-shadow: 0 12px 64px #01050777;
+}
+#timingStudy::backdrop {
+  background: #070b0ec7;
+}
+#timingStudy,
+#timingStudy * {
+  box-sizing: border-box;
+}
+#timingStudy :is(h2, h3, h4, p, figure, table) {
+  margin: 0;
+  padding: 0;
+}
+#timingStudy :is(h2, h3, h4) {
+  line-height: 1.2;
+  color: var(--pt-ink);
+  text-transform: none;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+}
+#timingStudy h2 {
+  font-size: clamp(19px, 2.1vw, 25px);
+}
+#timingStudy h3 {
+  font-size: 18px;
+}
+#timingStudy h4 {
+  font-size: 14px;
+}
+#timingStudy p {
+  font-size: 12px;
+  color: var(--pt-muted);
+  line-height: 1.45;
+}
+#timingStudy :is(select, input, button) {
+  font:
+    700 13px/1.2 Manrope,
+    system-ui,
+    sans-serif;
+  background: #293238;
+  border: 1px solid #4d5b62;
+  border-radius: 5px;
+  padding: 6px 10px;
+  min-height: 34px;
+  color: var(--pt-ink);
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+#timingStudy :is(select, button:not(:disabled), input[type='range']) {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#timingStudy button:disabled {
+  opacity: 0.57;
+  cursor: default;
+}
+#timingStudy button:not(:disabled):hover {
+  background: #394952;
+  border-color: #85979f;
+}
+#timingStudy :focus-visible {
+  outline: 2px solid #ffdc8d;
+  outline-offset: 2px;
+}
+#timingStudy .ptHead {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 15px 20px;
+  gap: 12px;
+  background: #1f282d;
+  border-bottom: 1px solid var(--pt-line);
+}
+#timingStudy .ptHead > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+#timingStudy #ptRecording {
+  margin-top: 5px;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+#timingStudy #ptClose {
+  flex-shrink: 0;
+}
+#timingStudy .ptBody {
+  padding: 16px 20px 18px;
+}
+#timingStudy #ptWorking {
+  flex: 1 0 100%;
+  color: var(--pt-sea);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  overflow-wrap: anywhere;
+  min-height: 44px;
+}
+#timingStudy #ptWorking[role='alert'] {
+  color: #ffb89a;
+}
+#timingStudy .ptControls {
+  display: grid;
+  grid-template-columns: 1.15fr 0.83fr 1fr 1.15fr auto;
+  align-items: end;
+  gap: 12px;
+}
+#timingStudy .ptControls label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  min-width: 0;
+  font:
+    700 12px/1.3 Manrope,
+    system-ui;
+  color: var(--pt-muted);
+}
+#timingStudy .ptControls select {
+  width: 100%;
+  height: 36px;
+  padding: 4px 8px;
+}
+#timingStudy .ptNumber {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+#timingStudy #ptIndex {
+  height: 36px;
+  width: 72px;
+  font: 14px var(--pt-font);
+}
+#timingStudy #ptCount {
+  color: var(--pt-ink);
+  white-space: nowrap;
+  font: 12px var(--pt-font);
+}
+#timingStudy :is(#ptSearch, #ptWatch) {
+  color: #112722;
+  background: var(--pt-sea);
+  border-color: #9bd8c8;
+  font-weight: 800;
+  min-height: 36px;
+}
+#timingStudy :is(#ptSearch, #ptWatch):hover {
+  background: #c2fdf2;
+}
+#timingStudy .ptSuggestions {
+  margin: 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--pt-muted);
+}
+#timingStudy #ptPicks {
+  display: flex;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  padding: 2px 0;
+}
+#timingStudy #ptPicks button {
+  font-size: 12px;
+  min-height: 30px;
+  padding: 4px 8px;
+  display: flex;
+  gap: 7px;
+  justify-content: center;
+  align-items: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: #1d2529;
+}
+#timingStudy #ptPicks button b {
+  font-size: 11px;
+  color: var(--pt-sea);
+  white-space: nowrap;
+  font-weight: 600;
+}
+#timingStudy #ptPicks button:hover {
+  background: #34464a;
+}
+#timingStudy .ptColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.15fr);
+  gap: 24px;
+  border-top: 1px solid var(--pt-line);
+  padding-top: 16px;
+}
+#timingStudy .ptColumns section {
+  min-width: 0;
+}
+#timingStudy .ptColumns h3 {
+  overflow-wrap: anywhere;
+}
+#timingStudy :is(#ptSummary, #ptConsequence) {
+  margin: 5px 0 11px;
+  overflow-wrap: anywhere;
+}
+#timingStudy #ptSummary {
+  color: #d7dfdc;
+}
+#timingStudy .ptMap {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0 5px;
+}
+#timingStudy .ptMap > strong {
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+  color: #ced7d5;
+}
+#timingStudy .ptMap > strong:first-child {
+  grid-column: 2;
+  padding-left: 9%;
+}
+#timingStudy .ptMap > strong:nth-child(2) {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  align-self: center;
+  grid-row: 2;
+}
+#timingStudy #ptGrid {
+  border-spacing: 4px;
+  table-layout: fixed;
+  width: 100%;
+  grid-row: 2;
+  grid-column: 2;
+}
+#timingStudy #ptGrid :is(td, th) {
+  border: 0;
+  vertical-align: middle;
+  text-align: center;
+  padding: 0;
+}
+#timingStudy #ptGrid th {
+  font: 500 12px/1.2 var(--pt-font);
+  height: 22px;
+  color: #cdd8d8;
+}
+#timingStudy #ptGrid tr > :first-child {
+  width: 34px;
+}
+#timingStudy #ptGrid button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 1px;
+  font: 600 12px/1 var(--pt-font);
+  padding: 1px;
+  width: 100%;
+  height: clamp(37px, 5.25vh, 53px);
+  border-radius: 4px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#timingStudy :is(#ptGrid, #ptLegend) [data-result='won'] {
+  color: #bef9ed;
+  background: #204940;
+}
+#timingStudy :is(#ptGrid, #ptLegend) [data-result='lost'] {
+  color: #ffd2c6;
+  background: #65352b;
+}
+#timingStudy :is(#ptGrid, #ptLegend) [data-result='open'] {
+  color: #ffe6ad;
+  background: #4b4129;
+}
+#timingStudy :is(#ptGrid, #ptLegend) [data-result='blocked'] {
+  color: #adbac1;
+  background: #242c30;
+}
+#timingStudy :is(#ptGrid, #ptLegend) [data-result='error'] {
+  color: #fff3fa;
+  background: #832e4c;
+}
+#timingStudy #ptGrid button[data-original] {
+  border: 2px solid #fbfff1;
+}
+#timingStudy #ptGrid button:not(:disabled):hover {
+  box-shadow: inset 0 0 0 2px #c5dbd9;
+}
+#timingStudy #ptGrid button[aria-pressed='true'] {
+  color: #321707;
+  background: #ffb58a;
+  box-shadow: inset 0 0 0 2px #ffefce;
+}
+#timingStudy #ptGrid button[data-original][aria-pressed='true'] {
+  border-color: #fbfff1;
+  box-shadow: inset 0 0 0 2px #543623;
+}
+#timingStudy #ptGrid button:focus-visible {
+  outline-offset: 0;
+}
+#timingStudy i {
+  font: 700 14px/1 var(--pt-font);
+  font-style: normal;
+}
+#timingStudy #ptLegend {
+  display: flex;
+  gap: 6px 11px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: #d0dddd;
+  margin: 9px 0;
+}
+#timingStudy #ptLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#timingStudy #ptLegend i {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+}
+#timingStudy .ptImages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+#timingStudy figcaption {
+  display: flex;
+  gap: 4px;
+  justify-content: space-between;
+  color: var(--pt-sea);
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+#timingStudy figure + figure figcaption {
+  color: var(--pt-coral);
+}
+#timingStudy figcaption b {
+  font: 13px var(--pt-font);
+  overflow-wrap: anywhere;
+}
+#timingStudy .ptImages figure > div {
+  aspect-ratio: var(--pt-aspect, 1.83);
+  max-height: clamp(100px, 32dvh, 350px);
+  width: 100%;
+  position: relative;
+  background: #0e1519;
+  overflow: hidden;
+  border-radius: 4px;
+}
+#timingStudy .ptImages canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: pan-y;
+}
+#timingStudy .ptScrub,
+#timingStudy .ptActions,
+#timingStudy .ptPlotHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+#timingStudy .ptScrub {
+  margin: 10px 0 8px;
+}
+#timingStudy #ptSeek {
+  padding: 0 1px;
+  flex: 1;
+  height: 30px;
+  accent-color: var(--pt-sea);
+  background: none;
+  border: none;
+}
+#timingStudy .ptPlotHead {
+  justify-content: space-between;
+  font: 12px var(--pt-font);
+  color: #e2ece9;
+}
+#timingStudy #ptView {
+  min-height: 30px;
+  max-width: 44%;
+  font-size: 12px;
+}
+#timingStudy #ptPlot {
+  display: block;
+  width: 100%;
+  height: 117px;
+  cursor: crosshair;
+  margin-block: 6px;
+  touch-action: pan-y;
+  background: #10171b;
+  border-radius: 5px;
+}
+#timingStudy .ptActions button {
+  flex: 1;
+  padding: 5px 7px;
+  font-size: 12px;
+}
+#timingStudy .ptFiles {
+  margin-top: 12px;
+  border-top: 1px solid var(--pt-line);
+  padding-top: 10px;
+}
+#timingStudy .ptFiles button span {
+  font: 11px var(--pt-font);
+  color: var(--pt-sea);
+}
+#timingStudy .ptFiles .ptActions {
+  margin: 7px 0;
+}
+#timingStudy #ptAbout {
+  margin-top: 13px;
+  font-size: 12px;
+  color: var(--pt-muted);
+  border-top: 1px solid var(--pt-line);
+}
+#timingStudy #ptAbout summary {
+  cursor: pointer;
+  display: list-item;
+  padding: 9px 0 0;
+  color: #e3e8e2;
+}
+#timingStudy #ptAbout p {
+  margin-top: 9px;
+}
+@media (max-width: 860px) {
+  #timingStudy .ptControls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  #timingStudy #ptSearch {
+    grid-column: span 2;
+  }
+  #timingStudy .ptColumns {
+    gap: 12px;
+  }
+  #timingStudy #ptGrid {
+    border-spacing: 3px;
+  }
+  #timingStudy .ptBody,
+  #timingStudy .ptHead {
+    padding: 12px;
+  }
+}
+@media (max-width: 740px) {
+  #timingStudy {
+    width: calc(100vw - 10px);
+    max-height: calc(100dvh - 10px);
+    border-radius: 8px;
+  }
+  #timingStudy .ptHead {
+    padding: 10px;
+    gap: 5px;
+  }
+  #timingStudy .ptHead h2 {
+    font-size: 18px;
+  }
+  #timingStudy #ptRecording {
+    font-size: 11px;
+  }
+  #timingStudy #ptClose {
+    padding: 6px;
+  }
+  #timingStudy .ptBody {
+    padding: 10px;
+  }
+  #timingStudy .ptControls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px 9px;
+  }
+  #timingStudy .ptControls label {
+    font-size: 11px;
+  }
+  #timingStudy .ptControls :is(select, input) {
+    font-size: 12px;
+    padding: 5px;
+  }
+  #timingStudy #ptSearch {
+    min-height: 32px;
+  }
+  #timingStudy .ptSuggestions {
+    display: block;
+    margin: 7px 0;
+  }
+  #timingStudy #ptPicks {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    margin-top: 3px;
+  }
+  #timingStudy #ptPicks button {
+    flex-direction: column;
+    gap: 2px;
+    justify-content: space-between;
+    padding: 5px 3px;
+  }
+  #timingStudy .ptColumns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding-top: 12px;
+  }
+  #timingStudy .ptColumns h3 {
+    font-size: 16px;
+  }
+  #timingStudy #ptDetail {
+    border-top: 1px solid var(--pt-line);
+    padding-top: 14px;
+  }
+  #timingStudy .ptActions button span {
+    display: block;
+  }
+  #timingStudy .ptMap {
+    grid-template-columns: 14px minmax(0, 1fr);
+    gap: 0;
+  }
+  #timingStudy .ptMap > strong {
+    font-size: 11px;
+  }
+  #timingStudy #ptGrid tr > :first-child {
+    width: 27px;
+  }
+  #timingStudy #ptGrid button {
+    font-size: 11px;
+    height: clamp(34px, 10vw, 46px);
+  }
+  #timingStudy #ptGrid th {
+    font-size: 11px;
+  }
+  #timingStudy #ptView {
+    max-width: 42%;
+    padding: 5px;
+  }
+  #timingStudy .ptPlotHead {
+    font-size: 11px;
+  }
+  #timingStudy .ptFiles .ptActions button {
+    font-size: 11px;
+    white-space: normal;
+  }
+}
+@media (max-width: 430px) {
+  #instructions,
+  #directions {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-block: 4px;
+  }
+  #instructions #help,
+  #directions #hint {
+    flex: 1 0 100%;
+    font-size: 11px;
+  }
+  button.timingAction {
+    font-size: 11.5px;
+    padding-inline: 7px;
+  }
+  #directions:has(#timing:not([hidden])),
+  #instructions:has(#timing:not([hidden])) {
+    justify-content: space-between;
+    min-height: 35px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1050px) {
+  #timingRun {
+    display: inline-flex;
+  }
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  #app[data-playing='false'] .work {
+    grid-template-rows: 38px minmax(0, 1fr) auto;
+  }
+}
+#timingStudy #ptImages.ptLarge {
+  grid-template-columns: minmax(0, 1fr);
+}
+#timingStudy :is(#ptImages, #ptDetail, #ptPress) {
+  scroll-margin-top: 96px;
+}
+#timingStudy .ptFrameControls {
+  margin-bottom: 8px;
+}
+#timingStudy .ptMove {
+  display: none;
+}
+#timingStudy #ptGrid button {
+  scroll-margin-top: 96px;
+}
+#timingStudy #ptLarge {
+  flex: 0 1 auto;
+  padding-inline: 12px;
+}
+#timingStudy #ptLarge[aria-pressed='true'] {
+  border-color: var(--pt-sea);
+  color: var(--pt-sea);
+}
+#timingStudy #ptShowFrames {
+  margin: 8px 0 2px;
+  min-height: 38px;
+  width: 100%;
+  color: var(--pt-sea);
+}
+@media (max-width: 740px) {
+  #timingStudy .ptMove {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+  }
+  #timingStudy #ptLarge {
+    flex: 1;
+  }
+}

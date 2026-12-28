@@ -1,0 +1,496 @@
+/* Linked components retain the Studio typography, copper primary action,
+   and sea-green labels. The proposal and edits use the same grid at both sizes. */
+#tree .asset-foot {
+  gap: 4px;
+  padding-inline: 7px;
+}
+#tree .asset-foot button {
+  padding-inline: 5px;
+  min-width: 0;
+}
+#tree #prefabs.pf-active {
+  color: var(--sea);
+}
+#objects button[data-component='root'] {
+  box-shadow: inset 3px 0 var(--sea);
+}
+#objects button[data-component='part'] {
+  box-shadow: inset 1px 0 #63807b;
+}
+#objects button[data-component='root'] span {
+  color: #b4eddf;
+}
+#modal:has(#components) {
+  width: min(694px, calc(100vw - 14px));
+  max-width: none;
+  max-height: 94dvh;
+  overflow: auto;
+  scrollbar-color: #65737a transparent;
+}
+#modal:has(#components) > .heading {
+  z-index: 5;
+}
+#modal:has(#components) #modalHeading {
+  line-height: 1.24;
+  overflow-wrap: anywhere;
+}
+#components {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+#components h3,
+#components h4 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  text-transform: none;
+  color: #f4f4ef;
+  margin: 0;
+  letter-spacing: -0.02em;
+  font-size: 17px;
+  font-weight: 690;
+  overflow-wrap: anywhere;
+}
+#components h3 {
+  font-size: 20px;
+}
+#components h3 small,
+#components h4 small {
+  font: 12px var(--mono);
+  color: #a5c9c2;
+}
+#components .pf-mono {
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: #c4dcda;
+  overflow-wrap: anywhere;
+}
+#components .pf-copy {
+  color: #c8d3d5;
+  font-size: 14px;
+  text-wrap: pretty;
+}
+#components .pf-back {
+  width: max-content;
+  min-height: 32px;
+  color: var(--sea);
+  padding: 0 6px 0 0;
+  justify-self: start;
+}
+#components :is(.pf-actions, .pf-wire) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+#components .pf-wire {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+  align-items: center;
+}
+#components .pf-actions > button {
+  flex: 1 1 124px;
+}
+#components .pf-actions > select {
+  flex: 2 1 190px;
+  min-width: 0;
+  max-width: 100%;
+}
+#components :is(button, input, select) {
+  font-size: 13px;
+  font-weight: 580;
+  min-height: 37px;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.3;
+}
+#components button {
+  padding: 8px 10px;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Native WebKit select boxes can collapse to the font height. Keep the
+   native picker, with a consistent hit area and a visible disclosure mark. */
+#components select {
+  appearance: none;
+  padding-inline-end: 30px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, #ced8d6 51%),
+    linear-gradient(135deg, #ced8d6 50%, transparent 51%);
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+  background-position:
+    calc(100% - 15px) center,
+    calc(100% - 10px) center;
+  text-overflow: ellipsis;
+}
+@media (forced-colors: active) {
+  #components select {
+    appearance: auto;
+    background-image: none;
+  }
+}
+#components :is(button, select):not(:disabled) {
+  cursor: pointer;
+}
+#components :disabled {
+  cursor: default;
+}
+#components button:not(.primary, .bordered, .danger, .pf-back, :hover, [aria-pressed='true']) {
+  background: #303840;
+}
+#components .pf-actions button.primary,
+#components button.primary {
+  font-weight: 720;
+}
+#components .pf-actions button.danger {
+  color: #ffb79f;
+  border: 1px solid #744c42;
+}
+#components .pf-actions button.danger:hover {
+  color: #fff9f4;
+  background: #633329;
+}
+#components :is(.pf-place, .pf-capture, .pf-variant, .pf-owner, .pf-entry, .pf-notes, .pf-result) {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+#components .pf-capture {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  align-items: end;
+}
+#components .pf-variant {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+#components .pf-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  color: #ccdcdf;
+  font-size: 12px;
+  font-weight: 590;
+}
+#components .pf-field :is(input, select) {
+  width: 100%;
+}
+#components .pf-owner,
+#components .pf-entry,
+#components .pf-result {
+  padding: 14px;
+  border: 1px solid #444d54;
+  border-radius: 6px;
+  background: #222a2e;
+}
+#components .pf-owner {
+  border-inline-start: 3px solid var(--sea);
+  background: #202b2e;
+}
+#components .pf-entry {
+  gap: 10px;
+}
+#components .pf-entry.pf-current {
+  border-color: #627c7a;
+}
+#components .pf-set {
+  display: grid;
+  grid-template-columns: minmax(84px, 0.34fr) minmax(0, 1fr);
+  gap: 10px;
+}
+#components .pf-vector {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  gap: 10px;
+}
+#components .pf-vector legend {
+  padding: 0;
+  margin-bottom: 8px;
+  color: #f3f5ef;
+  font-size: 14px;
+  font-weight: 630;
+}
+#components .pf-channels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 8px;
+}
+#components .pf-toggle {
+  display: flex;
+  gap: 1px;
+  flex: 1 1 170px;
+}
+#components .pf-toggle button {
+  border-radius: 3px;
+  flex: 1;
+  background: #343d42;
+}
+#components .pf-toggle button[aria-pressed='true'] {
+  background: #b4eddf;
+  color: #173531;
+}
+#components .pf-scene {
+  width: 100%;
+  height: clamp(150px, 33dvh, 290px);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #10171a;
+}
+#components .pf-outcome {
+  color: var(--sea);
+  font-weight: 650;
+  font-size: 14px;
+  text-wrap: balance;
+}
+#components .pf-bindings,
+#components #pfSummary {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+}
+#components .pf-warning {
+  color: #ffce89;
+}
+#components .pf-diff summary {
+  padding-block: 6px;
+  cursor: pointer;
+  color: #ace4d8;
+  font-size: 13px;
+  font-weight: 610;
+}
+#components .pf-diff ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+#components .pf-diff li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  padding: 7px 0;
+  gap: 8px;
+  border-bottom: 1px solid #ffffff20;
+  overflow-wrap: anywhere;
+}
+#components .pf-diff li small {
+  display: block;
+  margin-top: 3px;
+}
+#components .pf-change {
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: #e4e9e9;
+}
+#components .pf-change span[style]:before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 11px;
+  height: 11px;
+  border: 1px solid #dae1df85;
+  background: var(--swatch);
+  margin-right: 4px;
+  border-radius: 3px;
+}
+#components .pf-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #e5ebe8;
+}
+#components .pf-check input {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  accent-color: var(--sea);
+}
+#components .pf-sticky {
+  position: sticky;
+  bottom: -1px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  padding-block: 12px max(2px, env(safe-area-inset-bottom));
+}
+#modal:has(#components) #modalError {
+  scroll-margin-block: 54px 12px;
+  background: #4d2b24;
+  color: #ffd7c3;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  #modal:has(#components) {
+    width: calc(100vw - 12px);
+    max-height: calc(100dvh - 12px);
+  }
+  #modal:has(#components) > .heading {
+    padding: 9px 12px;
+  }
+  #modal:has(#components) #modalBody {
+    padding: 12px;
+  }
+  #components {
+    gap: 11px;
+  }
+  #components .pf-owner,
+  #components .pf-entry,
+  #components .pf-result {
+    padding: 11px;
+    gap: 8px;
+  }
+  #components :is(.pf-capture, .pf-variant) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #components .pf-field :is(input, select),
+  #components .pf-actions > select {
+    min-height: 40px;
+  }
+  #components .pf-actions {
+    gap: 6px;
+  }
+  #components .pf-actions > button {
+    min-height: 39px;
+    flex-basis: 100px;
+    padding-inline: 6px;
+  }
+  #components .pf-owner .pf-actions:has(#pfPlace) #pfPlace {
+    flex-basis: 100%;
+  }
+  #components .pf-entry .pf-actions:has([data-place]) .danger {
+    flex-basis: 100%;
+  }
+  #components .pf-owner .pf-actions:has(#pfVariant) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #components .pf-diff li:has(.pf-change span[style]) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  #components .pf-diff li:has(.pf-change span[style]) small {
+    display: inline;
+    margin-left: 8px;
+  }
+  #components .pf-field span {
+    font-size: 12px;
+  }
+  #components .pf-bindings,
+  #components #pfSummary {
+    flex-direction: column;
+  }
+  #components .pf-scene {
+    height: clamp(156px, 29dvh, 220px);
+  }
+  #components .pf-sticky {
+    padding-block: 8px;
+  }
+}
+@media (max-width: 480px) and (min-height: 500px) {
+  #components:has(#pfScene) {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px 14px;
+  }
+  #components .pf-actions.pf-controls {
+    display: contents;
+  }
+  #components .pf-controls select,
+  #components .pf-screen,
+  #components .pf-notes,
+  #components .pf-sticky {
+    grid-column: 1 / -1;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 480px) {
+  #modal[open]:has(#pfScene) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 12px);
+    max-height: calc(100dvh - 12px);
+  }
+  #modal:has(#pfScene) > .heading {
+    flex: 0 0 auto;
+    padding: 4px 10px;
+  }
+  #modal:has(#pfScene) #modalBody {
+    flex: 1;
+    min-height: 0;
+    padding: 6px 10px;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #components:has(#pfScene) {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    min-height: 0;
+  }
+  #components .pf-back {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  #components .pf-controls {
+    grid-column: 1;
+    grid-row: 2;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  #components .pf-toggle {
+    flex: 1 0 124px;
+  }
+  #components .pf-controls :is(button, select) {
+    padding-block: 4px;
+    padding-inline-start: 4px;
+    min-height: 34px;
+  }
+  #components .pf-controls > select {
+    flex: 1 1 98px;
+    width: auto;
+  }
+  #components .pf-screen {
+    grid-column: 1;
+    grid-row: 3;
+    min-height: 0;
+  }
+  #components .pf-scene {
+    height: 100%;
+  }
+  #components .pf-notes {
+    grid-column: 2;
+    grid-row: 1/4;
+    align-content: start;
+    gap: 8px;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: #65737a transparent;
+    padding-right: 4px;
+    mask-image: linear-gradient(black calc(100% - 6px), transparent);
+    padding-bottom: 6px;
+  }
+  #components .pf-sticky {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    padding-block: 4px 0;
+  }
+}
+@media (min-width: 861px) and (max-width: 1220px) {
+  #tree .asset-foot #assets svg {
+    display: none;
+  }
+}

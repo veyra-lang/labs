@@ -1,0 +1,214 @@
+<a href="#work" class="skip">Skip to editor</a>
+<header class="wrap mast">
+  <a class="wordmark" href="../index.html" data-site aria-label="Veyra home"><!--MARK-->VEYRA</a>
+  <nav aria-label="Resources">
+    <a href="#study">Token study</a><a href="../guide/agent-context.html" data-site>Guide</a
+    ><a href="../guide/mcp.html" data-site>Connect MCP</a>
+  </nav>
+</header>
+<main class="wrap">
+  <section class="intro">
+    <div>
+      <h1>Edit one function</h1>
+      <p>
+        Prepare a short request for a coding assistant. Test a reply against the original program in
+        this tab.
+      </p>
+    </div>
+    <a class="counter" href="#study" aria-label="See how the lengths were measured">
+      <span class="overline" id="unit">Measured prompt tokens</span>
+      <span class="stat"
+        ><strong id="short">…</strong><span>focused</span><strong id="all">…</strong
+        ><span>full</span></span
+      >
+      <span class="scale"><i id="amount"></i></span>
+    </a>
+  </section>
+  <section id="work" aria-label="Local review">
+    <div class="picker">
+      <label class="picker-main"
+        ><span class="overline">Project</span
+        ><select id="program">
+          __CHOICES__
+        </select></label
+      >
+      <button id="open" class="subtle">Use my code</button>
+      <a id="side" href="#work">Catch a side effect</a>
+      <p id="privacy">No model calls. No upload.</p>
+    </div>
+    <div class="panes">
+      <article class="request">
+        <header>
+          <h2><span>1</span> Request</h2>
+          <button id="copy" disabled>Copy request</button>
+        </header>
+        <div class="copybox">
+          <p id="task">Loading the local compiler…</p>
+          <div class="meta">
+            <span id="reason"></span
+            ><button id="full" aria-pressed="false" disabled>Full source</button>
+          </div>
+          <pre tabindex="0" aria-label="Selected source" id="excerpt"></pre>
+        </div>
+        <button id="expand" class="under" hidden>Expand request</button>
+        <p id="clip" role="status"></p>
+        <div class="actions">
+          <button id="adjust" class="under">Edit source or goal</button>
+          <button id="module" class="under" disabled>Save standalone .vey</button>
+        </div>
+      </article>
+      <article class="reply">
+        <header>
+          <h2><span>2</span> Reply</h2>
+          <button class="under" id="restore">Reset example</button>
+        </header>
+        <p id="explain">Try the sample edit or paste a different reply.</p>
+        <label id="find-row"
+          >Find once in the body<textarea
+            autocomplete="off"
+            spellcheck="false"
+            id="find"
+            rows="1"
+            maxlength="8192"
+          ></textarea>
+        </label>
+        <label id="replace-row"
+          ><span id="caption">Replace with</span
+          ><textarea
+            spellcheck="false"
+            autocomplete="off"
+            id="replacement"
+            rows="2"
+            maxlength="65536"
+          ></textarea>
+        </label>
+        <label
+          >New tests<textarea
+            spellcheck="false"
+            autocomplete="off"
+            id="tests"
+            rows="3"
+            maxlength="65536"
+          ></textarea>
+        </label>
+        <div class="actions">
+          <button id="check" class="primary" disabled>Check change</button>
+          <button id="unchanged" class="subtle" disabled>Test old code</button>
+          <button id="extra" class="under" hidden>Protect position</button>
+          <button id="stop" class="subtle" hidden>Cancel</button>
+        </div>
+        <section id="result" aria-live="polite" aria-label="Check result" tabindex="-1">
+          <h3 id="verdict"></h3>
+          <p id="outcome"></p>
+          <p id="observed"></p>
+          <div class="actions">
+            <button id="retry" class="subtle" hidden></button>
+            <button class="under" id="save" hidden>Save checked file</button>
+            <button class="under" id="show" hidden>See changes</button>
+          </div>
+        </section>
+      </article>
+    </div>
+  </section>
+  <section id="study" aria-labelledby="study-title">
+    <div>
+      <span class="overline">Reproducible measurements</span>
+      <h2 id="study-title">What fits in the request?</h2>
+      <p id="summary"></p>
+      <div class="tabs">
+        <button class="under" id="large" aria-pressed="true">17 projects</button
+        ><button class="under" id="small" aria-pressed="false">10 short lessons</button>
+      </div>
+    </div>
+    <div class="comparison">
+      <div id="bars"></div>
+      <p id="coverage"></p>
+    </div>
+    <details>
+      <summary>Methods, retries and limits</summary>
+      <p>
+        These are counts of text tokens, the pieces of text a language model reads. We used the
+        local o200k_base vocabulary in tiktoken 0.12.0. All requests name one function. A person
+        wrote each reply and new test. No model judged or produced the edits.
+      </p>
+      <p>
+        The full prompt includes the Veyra rules and dependencies. Nearby takes the target, ten
+        source lines on each side and the first test that calls it directly. The guided version adds
+        declarations picked by hand. Focus uses the compiler’s resolved names. All four include the
+        same goal and edit instructions.
+      </p>
+      <p id="matched"></p>
+      <p id="protocol"></p>
+      <p>
+        Each imported program shows UTF-8 bytes only. Provider instructions, billing, cached inputs,
+        finding the right function and model success rates are outside the study.
+      </p>
+      <div class="actions">
+        <button id="report" class="under">Save all counts</button
+        ><a data-site href="../guide/agent-context.html">Reproduce the study</a>
+      </div>
+    </details>
+  </section>
+</main>
+<footer class="wrap">
+  <a data-site href="../lab/index.html">Playground</a><span>Veyra · Local review</span
+  ><a data-site href="../LICENSE.txt">MITNC-1.0</a>
+</footer>
+<dialog id="input">
+  <header>
+    <h2>New request</h2>
+    <button class="subtle" id="cancel">Cancel</button>
+  </header>
+  <p>
+    Paste a complete Veyra program or open one UTF-8 file up to 1 MiB. Keep a copy of your source.
+    This tab stores no drafts after closing.
+  </p>
+  <div class="import-row">
+    <button id="browse" class="subtle">Open .vey</button
+    ><input id="upload" type="file" accept=".vey" hidden /><span id="filename"></span>
+  </div>
+  <label
+    >Source<textarea
+      autocomplete="off"
+      spellcheck="false"
+      id="source"
+      rows="8"
+      maxlength="1048576"
+    ></textarea>
+  </label>
+  <label
+    >What should change?<input
+      id="goal"
+      autocomplete="off"
+      maxlength="1024"
+      placeholder="Keep reward below 20"
+  /></label>
+  <div class="search">
+    <label
+      >Function name<input
+        id="target"
+        autocomplete="off"
+        spellcheck="false"
+        maxlength="128" /></label
+    ><button class="subtle" id="find-functions">Suggest functions</button>
+  </div>
+  <div id="suggestions"></div>
+  <p id="input-status" role="status"></p>
+  <div class="actions">
+    <button class="primary" id="use">Prepare request</button
+    ><button id="allow" class="subtle" hidden></button>
+  </div>
+</dialog>
+<dialog id="changes">
+  <header>
+    <h2>Checked changes</h2>
+    <button id="close" class="subtle">Close</button>
+  </header>
+  <h3>Before</h3>
+  <pre id="before" tabindex="0"></pre>
+  <h3>After</h3>
+  <pre id="after" tabindex="0"></pre>
+  <h3>New tests</h3>
+  <pre id="appended" tabindex="0"></pre>
+</dialog>
+<noscript>Enable JavaScript and WebAssembly to run the local compiler.</noscript>

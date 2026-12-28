@@ -9,20 +9,10 @@ state teacherHits = 0
 state testHits = 0
 state testClean = 0
 state testWins = 0
-state noiseSeed = 14
+
+rng noiseSeed = xorshift32(14)
+
 state testError = 0.0
-
-fn rand() -> int {
-    noiseSeed ^= noiseSeed << 13
-    noiseSeed ^= noiseSeed >>> 17
-    noiseSeed ^= noiseSeed << 5
-    return noiseSeed >>> 1
-}
-
-fn teacher(e: real, v: real, gap: real, pace: real) -> real {
-    let gain = (2.1 + pace * 1.8) / (0.50 + gap * 1.19)
-    return tanh(e * gain - v * 0.32)
-}
 
 fn record(e: real, v: real, gap: real, pace: real, action: real) {
     guard examples < CAPACITY else {
@@ -38,7 +28,7 @@ fn record(e: real, v: real, gap: real, pace: real, action: real) {
 
 pub fn collect(seedValue: int = 812) -> int {
     Pilot.seed(seedValue)
-    noiseSeed = 15971
+    noiseSeed.seed(15971)
     examples, teacherHits = 0, 0
     for path in 1..=12 {
         course(path)
@@ -72,7 +62,7 @@ pub fn learn(updates: int, rate: real) -> real {
     }
     var sum = 0.0
     repeat updates {
-        let k = rand() % examples
+        let k = (noiseSeed.next() >>> 1) % examples
         Pilot.input[0] = demo[k].e
         Pilot.input[1] = demo[k].v
         Pilot.input[2] = demo[k].gap

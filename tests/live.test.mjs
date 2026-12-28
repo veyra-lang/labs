@@ -9,14 +9,28 @@ test('preserves globals and re-lays columns by name, including mask tails', () =
   assert.equal(l.call('step'), 11)
   const b =
     'state extra=40 mask m[33] state n=100 buffer x:real[5] pub fn step() -> int {n+=extra return n}'
-  l.vm.arrays.m[0] = 0xffffffff
+  l.vm.arrays.m.fill(0xffffffff)
   l.replace(b)
   assert.equal(l.call('step'), 51)
   assert.equal(l.vm.arrays.x[1], 1)
   assert.equal(l.vm.arrays.x[4], 0)
   assert.equal(l.vm.arrays.m[0], 0x1ffff)
+  assert.equal(l.vm.arrays.m[1], 0)
+  const resized = [
+    { name: 'x', kind: 'buffer', before: 2, after: 5 },
+    { name: 'm', kind: 'mask', before: 17, after: 33 },
+  ]
+  assert.deepEqual(l.undoInfo, { state: 'before-edit', resized })
   assert.ok(l.undo())
-  assert.equal(l.call('step'), 52)
+  assert.deepEqual(l.lastRollback, {
+    trigger: 'undo',
+    state: 'before-edit',
+    reverted: true,
+    progressReverted: true,
+    discardedCalls: 1,
+    resized,
+  })
+  assert.equal(l.call('step'), 12)
   assert.equal(l.vm.arrays.x[1], 2)
   assert.ok(!l.undo())
 })

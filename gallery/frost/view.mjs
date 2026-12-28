@@ -80,6 +80,19 @@ const wolf = [
   '  gffffffg',
   '   gg  gg',
 ]
+const satchel = [
+  '    gg',
+  '   gwwg',
+  '    rr',
+  '  ggwwgg',
+  ' grywwyrg',
+  'gryyyyyyrg',
+  'gwwwwwwwwg',
+  'grwggggwrg',
+  'grrgwwgrrg',
+  ' grrrrrrg',
+  '  gggggg',
+]
 const tower = [
   '       r',
   '      rrr',
@@ -116,7 +129,7 @@ const base = {
 }
 export default function make(app) {
   document.body.classList.add('frost')
-  const { e, a, get, tr, extra } = app
+  const { e, a, get, tr, extra, $ } = app
   let g,
     bg,
     X,
@@ -130,38 +143,96 @@ export default function make(app) {
     rate = 1,
     prev = '',
     z = 0
-  const names = tr(['Стрелок', 'Лёд', 'Мортира'], ['Archer', 'Ice', 'Mortar'])
+  const names = app.labels(['Стрелок', 'Лёд', 'Мортира'], ['Archer', 'Ice', 'Mortar'])
   const hud = document.createElement('div')
   hud.className = 'mail'
   extra.append(hud)
   const coach = document.createElement('div')
   coach.className = 'coach'
   extra.append(coach)
+  hud.id = 'depot'
+  coach.id = 'mailHint'
+  coach.setAttribute('role', 'status')
+  const mailStatus = document.createElement('div')
+  mailStatus.id = 'mailStatus'
+  extra.append(mailStatus)
+  const zone = (id, label, fn) => {
+    const b = document.createElement('button')
+    b.id = id
+    b.className = 'mailZone'
+    b.type = 'button'
+    b.setAttribute('aria-label', label)
+    b.title = label
+    b.onclick = () => {
+      b.blur()
+      fn()
+      sync()
+    }
+    extra.append(b)
+    return b
+  }
+  const posts = Array.from({ length: 10 }, (_, i) =>
+    zone('post-' + i, tr('Участок ', 'Plot ') + (i + 1), () => e.choose(i)),
+  )
+  const bags = Array.from({ length: 8 }, (_, i) =>
+    zone('bag-' + i, tr('Поднять мешок ', 'Recover bag ') + (i + 1), () => e.recover(i)),
+  )
+  function place(node, kind, index, diameter) {
+    const [x, y] = point(kind, index)
+    const size = Math.max(35, Math.min(64, (unit * diameter * app.px) / W))
+    node.style.width = node.style.height = size + 'px'
+    node.style.left = (x / W) * 100 + '%'
+    node.style.top = (y / H) * 100 + '%'
+  }
+  function position() {
+    if (!W) return
+    for (const [i, n] of posts.entries()) place(n, 'post', i, 1.3)
+    for (const [i, n] of bags.entries()) if (a['bag.count'][i]) place(n, 'bag', i, 1.45)
+  }
+  const range = value => value.toFixed(2).replace('.', tr(',', '.'))
   const next = app.button(
     'wave',
     '',
     () => {
-      if (get('phase') < 0 || get('phase') > 1) e.init()
+      const phase = get('phase')
+      if (phase < 0 || phase === 2) reset()
+      else if (get('loose')) e.recover(a['bag.count'].findIndex(v => v > 0))
       else e.start()
       sync()
     },
     'action',
   )
-  const buttons = names.map((n, i) =>
-    app.button('build' + i, n + ' ' + e.price(i + 1), () => {
+  const buttons = names.map((_, i) => {
+    const b = app.button('build' + i, '', () => {
       if (!e.build(i + 1)) app.say(tr('Мало золота', 'Not enough gold'))
       sync()
-    }),
-  )
+    })
+    app.localize(() => {
+      b.innerHTML =
+        '<strong>' +
+        names[i] +
+        ' ' +
+        e.price(i + 1) +
+        '</strong><small>' +
+        tr('Радиус ', 'Range ') +
+        range(e.reach(i + 1, 1)) +
+        '</small>'
+    })
+    b.onpointerenter = b.onfocus = () => {
+      e.plan(i + 1)
+      sync()
+    }
+    return b
+  })
   const up = app.button('improve', '', () => {
     e.upgrade()
     sync()
   })
-  const sell = app.button('sell', tr('Продать', 'Sell'), () => {
+  const sell = app.button('sell', '', () => {
     e.sell()
     sync()
   })
-  app.select(
+  const pace = app.select(
     'fast',
     [
       [1, '1×'],
@@ -170,44 +241,146 @@ export default function make(app) {
     ],
     s => (rate = +s),
   )
+  app.localize(() => pace.setAttribute('aria-label', tr('Скорость', 'Speed')))
+  const tally = document.createElement('span')
+  tally.id = 'parcelTally'
+  app.bar.append(tally)
   function sync() {
     const n = get('selected'),
       type = a['post.kind'][n],
-      lvl = a['post.level'][n],
-      coin = get('coins'),
+      lvl = a['post.level'][n]
+    const coin = get('coins'),
       p = get('phase'),
       q = get('wave')
-    const state = [n, type, lvl, coin, p, q, get('letters'), get('active')].join()
+    const loose = get('loose'),
+      stolen = get('stolen'),
+      lost = get('lost'),
+      home = get('letters')
+    const state = [
+      n,
+      type,
+      lvl,
+      coin,
+      p,
+      q,
+      home,
+      get('active'),
+      loose,
+      stolen,
+      lost,
+      get('planned'),
+      get('rescued'),
+    ].join()
     if (prev === state) return
     prev = state
-    hud.innerHTML = `<b>${tr('ПОЧТА', 'MAIL')} ${get('letters')}/8</b><em>${tr('ВОЛНА', 'WAVE')} ${q}/6</em><strong>${coin} G</strong>`
+    hud.innerHTML =
+      '<b id="safeMail">' +
+      tr('ПОЧТА ', 'MAIL ') +
+      home +
+      '/8</b><em>' +
+      tr('ВОЛНА ', 'WAVE ') +
+      q +
+      '/6</em><strong>' +
+      coin +
+      ' G</strong>'
     const end = p < 0 || p === 2
+    mailStatus.hidden = end || (!loose && !stolen && !lost)
+    mailStatus.textContent =
+      tr('У налётчиков ', 'Carried ') +
+      stolen +
+      ' · ' +
+      tr('На снегу ', 'Dropped ') +
+      loose +
+      ' · ' +
+      tr('Унесли ', 'Lost ') +
+      lost
     coach.classList.toggle('end', end)
-    coach.textContent =
-      p === 2
-        ? tr('Доставка завершена!', 'Mail delivered!')
-        : p < 0
-          ? tr('Почта потеряна', 'Mail lost')
-          : type
-            ? names[type - 1] +
-              ' ' +
-              ['', 'I', 'II', 'III'][lvl] +
-              '  ·  ' +
-              tr(
-                ['', 'стреляет быстро', 'замораживает', 'бьёт по площади'],
-                ['', 'rapid fire', 'slows raiders', 'hits a group'],
-              )[type]
-            : tr('Выбери участок + и построй башню.', 'Pick a + plot and build a tower.')
-    next.hidden = p === 1
-    next.textContent = end ? tr('Заново', 'Retry') : tr('Волна ', 'Wave ') + (q + 1) + ' ▶'
+    if (end) {
+      coach.innerHTML =
+        '<b>' +
+        (p === 2 ? tr('Почта доставлена', 'Mail delivered') : tr('Почта потеряна', 'Mail lost')) +
+        '</b><span>' +
+        tr('Дома ', 'Safe ') +
+        home +
+        '/8 · ' +
+        tr('Возвращено ', 'Recovered ') +
+        get('rescued') +
+        '</span>'
+    } else if (loose)
+      coach.textContent = tr(
+        'Нажми на мешок в снегу, чтобы вернуть письма.',
+        'Tap a bag in the snow to return its letters.',
+      )
+    else if (stolen)
+      coach.textContent = tr(
+        'Перехвати налётчика с письмами на обратном пути.',
+        'Stop the carrier before it gets back to the woods.',
+      )
+    else if (type)
+      coach.textContent =
+        names[type - 1] +
+        ' ' +
+        ['', 'I', 'II', 'III'][lvl] +
+        ' · ' +
+        tr('радиус ', 'range ') +
+        range(e.radius(n)) +
+        ' · ' +
+        tr(
+          ['', 'частые выстрелы', 'замедление', 'удар по площади'],
+          ['', 'rapid fire', 'slows raiders', 'hits a group'],
+        )[type]
+    else
+      coach.textContent = tr(
+        'Выбери участок + и построй башню. У стрелка дальний круг.',
+        'Pick a + plot and build a tower. The outer ring is the archer’s range.',
+      )
+    next.textContent = end
+      ? tr('Заново', 'Retry')
+      : loose
+        ? tr('Поднять мешок', 'Recover bag')
+        : p === 1
+          ? tr('Волна идёт', 'Wave active')
+          : tr('Волна ', 'Wave ') + (q + 1)
+    next.disabled = p === 1 && !loose
     buttons.forEach((b, i) => {
-      b.hidden = !!type || end
+      b.hidden = !!type || end || p === 3
       b.disabled = coin < e.price(i + 1)
+      b.classList.toggle('planned', get('planned') === i + 1)
     })
-    sell.hidden = !type || end
-    up.hidden = !type || end
+    sell.hidden = up.hidden = !type || end || p === 3
     up.disabled = lvl === 3 || e.cost() > coin
-    up.textContent = lvl === 3 ? 'MAX' : tr('Улучшить ', 'Upgrade ') + e.cost()
+    up.textContent = lvl === 3 ? tr('Максимум', 'Maximum') : tr('Улучшить ', 'Upgrade ') + e.cost()
+    sell.textContent = tr('Продать ', 'Sell ') + e.refund()
+    for (const [i, b] of posts.entries()) {
+      b.disabled = end || p === 3
+      b.setAttribute('aria-pressed', String(i === n))
+      const kind = a['post.kind'][i]
+      const text =
+        tr('Участок ', 'Plot ') +
+        (i + 1) +
+        (kind ? ' · ' + names[kind - 1] + ' ' + a['post.level'][i] : '')
+      b.setAttribute('aria-label', text)
+      b.title = text
+    }
+    for (const [i, b] of bags.entries()) {
+      const amount = a['bag.count'][i]
+      b.hidden = !amount || end
+      if (amount) {
+        const label = tr('Поднять мешок. Писем ', 'Recover mail bag. Letters ') + amount
+        b.title = label
+        b.setAttribute('aria-label', label)
+      }
+    }
+    pace.disabled = end
+    tally.hidden = !end && p !== 3
+    if (!tally.hidden)
+      tally.textContent =
+        tr('Остановлено ', 'Stopped ') +
+        get('caught') +
+        ' · ' +
+        tr('Унесено писем ', 'Letters lost ') +
+        lost
+    position()
   }
   function pt(x, y) {
     return phone ? [X + (9 - y) * unit, Y + x * unit] : [X + x * unit, Y + y * unit]
@@ -252,7 +425,7 @@ export default function make(app) {
     const rand = rng(8763)
     phone = app.phone
     const scale = phone
-      ? Math.min(app.px / 212, app.py / 359)
+      ? Math.min(app.px / 212, app.py / 385)
       : Math.min(app.px / 391, app.py / 253)
     pixel = Math.max(0.65, scale)
     W = Math.ceil(app.px / pixel)
@@ -332,6 +505,7 @@ export default function make(app) {
     bg = g.canvas
     g = surface(W, H)
     g.imageSmoothingEnabled = false
+    position()
   }
   function draw(t) {
     if (!bg) layout()
@@ -339,14 +513,24 @@ export default function make(app) {
     const selected = get('selected')
     const [u, v] = point('post', selected),
       r = e.radius(selected) * unit
+    function perimeter(r, color, weight = 1) {
+      for (let i = 0; i < 88; i++) {
+        const angle = (i / 88) * tau + t * 0.14
+        const cx = u + Math.cos(angle) * r,
+          cy = v + Math.sin(angle) * r
+        box(cx - 0.45, cy - 0.45, weight + 1, weight + 1, '#24436880')
+        box(cx, cy, weight, weight, color)
+      }
+    }
+    const empty = !a['post.kind'][selected]
     g.fillStyle = '#fffb8121'
     g.beginPath()
     g.arc(u, v, r, 0, tau)
     g.fill()
-    for (let i = 0; i < 84; i++) {
-      const a = (i / 84) * tau + t * 0.24
-      box(u + Math.cos(a) * r, v + Math.sin(a) * r, 1.4, 1.4, '#ffee86')
-    }
+    if (empty) {
+      perimeter(e.reach(1, 1) * unit, colors[1], get('planned') === 1 ? 2 : 1)
+      perimeter(e.reach(2, 1) * unit, '#d7fafd', get('planned') === 1 ? 1 : 2)
+    } else perimeter(r, '#ffee86', 1.5)
     const list = []
     for (let i = 0; i < 10; i++) {
       const [x, y] = point('post', i)
@@ -377,8 +561,9 @@ export default function make(app) {
       if (a['thief.life'][i] <= 0) continue
       const [x, y] = point('thief', i),
         k = a['thief.enemy'][i]
-      const tint =
-        a['thief.burn'][i] > 0
+      const tint = a['thief.hidden'][i]
+        ? { r: '#fff7dd', g: '#648bb1' }
+        : a['thief.burn'][i] > 0
           ? { g: '#ff4b37', r: sun }
           : a['thief.ice'][i] > 0
             ? { g: '#286ece', r: '#6effff' }
@@ -395,6 +580,7 @@ export default function make(app) {
             tint,
             size,
           )
+          if (a['thief.parcels'][i] > 0) sprite(satchel, x + 6, y - 5, {}, 0.87)
           const top = y - 13 * size - (k >= 2 ? 4 : 0)
           box(x - 6, top, 12, 2, ink)
           box(
@@ -419,6 +605,15 @@ export default function make(app) {
         box(x + (u - x) * o, y - 8 + (v - y + 6) * o, 2, 2, colors[k])
       }
       disk(u, v, Math.round(1 + f * (k === 3 ? 1 : 0.4)), k === 2 ? '#e1fdff' : '#fff79a')
+    }
+    for (let i = 0; i < 8; i++) {
+      if (!a['bag.count'][i]) continue
+      const [x, y] = point('bag', i)
+      disk(x, y + 1, 10, ink)
+      disk(x, y, 9, sun)
+      disk(x, y, 8, '#fffada')
+      sprite(satchel, x, y + 5 + Math.sin(t * 5 + i) * 0.76, {}, 1.17)
+      box(x - 1, y - 14, 3, 3, '#fffa8c')
     }
     const [x, y] = point('stop', 8)
     for (let j = 0; j < 6; j++) {
@@ -458,6 +653,7 @@ export default function make(app) {
         chosen = i
       }
     }
+    if (get('phase') < 0 || get('phase') >= 2) return
     if (chosen >= 0) {
       e.choose(chosen)
       sync()
@@ -465,12 +661,17 @@ export default function make(app) {
   }
   function reset() {
     e.init()
+    prev = ''
     delta = 0
     z = 0
     sync()
   }
   reset()
   return {
+    language() {
+      prev = ''
+      sync()
+    },
     draw,
     update,
     press,
@@ -478,7 +679,16 @@ export default function make(app) {
     resize() {
       bg = null
     },
-    key(code) {
+    pause(on) {
+      extra.inert = on
+      app.bar.inert = on
+    },
+    key(code, ev) {
+      if (get('phase') !== 0 && get('phase') !== 1 && code !== 'Space') return
+      if (ev?.target?.closest('.mailZone') && code === 'Space') {
+        ev.target.click()
+        return
+      }
       if (code === 'Space' && !next.hidden) next.click()
       if (code === 'ArrowLeft' || code === 'ArrowRight') {
         e.choose((get('selected') + (code === 'ArrowLeft' ? 9 : 1)) % 10)

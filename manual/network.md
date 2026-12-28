@@ -9,7 +9,9 @@ packet Move[7] { seq: int, x: real, y: real, pressed: bool, tool: byte }
 
 pub fn main() -> real {
     let n = Move.pack(82, 12.5, 6.25, true, 3)
-    if Move.unpack(n) { return Move.x + Move.y }
+    if Move.unpack(n) {
+        return Move.x + Move.y
+    }
     return -1.0
 }
 
@@ -38,32 +40,42 @@ Use distinct packet IDs in the range 1 through 255. A packet has 1 to 128 fields
 Install `@veyra-lang/net` alongside the compiler. This example creates two actual RTC peers inside one tab. It never needs a signaling service. The browser may still block host-only candidate negotiation.
 
 ```js
-import {load, packetCodec} from '@veyra-lang/veyra'
-import {peers, channel} from '@veyra-lang/net'
+import { load, packetCodec } from '@veyra-lang/veyra'
+import { peers, channel } from '@veyra-lang/net'
 
 const vm = load('packet Pulse[37] { seq:int, value:real }')
 const codec = packetCodec(vm, 'Pulse')
-const pair = await peers({ordered: true, timeout: 5000})
+const pair = await peers({ ordered: true, timeout: 5000 })
 try {
-    const echo = channel(pair.rx, codec, {receive: p => echo.send(p)})
-    const answer = new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(Error('Timeout')), 3000)
-        const tx = channel(pair.tx, codec, {receive(p) {
-            clearTimeout(timer)
-            resolve(p)
-        }})
-        if (!tx.send({seq: 1, value: 0.75})) {
-            clearTimeout(timer)
-            reject(Error('Channel is busy'))
-        }
+  const echo = channel(pair.rx, codec, { receive: p => echo.send(p) })
+  const answer = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error('Timeout')), 3000)
+    const tx = channel(pair.tx, codec, {
+      receive(p) {
+        clearTimeout(timer)
+        resolve(p)
+      },
     })
-    console.log(await answer)
+    if (!tx.send({ seq: 1, value: 0.75 })) {
+      clearTimeout(timer)
+      reject(Error('Channel is busy'))
+    }
+  })
+  console.log(await answer)
 } finally {
-    pair.close()
+  pair.close()
 }
 ```
 
-With `ordered: false` the helper requests unordered delivery and zero retransmissions. That remains an [RTCDataChannel](https://developer.mozilla.org/en-US/docs/Web/API/RTCDataChannel). An in-tab `MessageChannel` is a separate local option in the demo. It carries no network traffic. A general web page cannot expose arbitrary TCP or UDP sockets. [Direct Sockets](https://developer.chrome.com/docs/iwa/direct-sockets) requires a different browser deployment model.
+With `ordered: false` the helper requests [unordered delivery](https://developer.mozilla.org/en-US/docs/Web/API/RTCDataChannel/ordered) and [zero retransmissions](https://developer.mozilla.org/en-US/docs/Web/API/RTCDataChannel/maxRetransmits) on an RTC data channel. An in-tab [MessageChannel](https://developer.mozilla.org/en-US/docs/Web/API/MessageChannel) connects two local ports. Its success tells you only that the tab can exchange messages. A general web page cannot expose arbitrary TCP or UDP sockets. [Direct Sockets](https://developer.chrome.com/docs/iwa/direct-sockets) requires a different browser deployment model.
+
+## Read a late echo
+
+Open [Wire room](https://veyra-lang.github.io/veyra/d/link/) and choose **Echo timeline**. Before the first connection it opens a local simulation. **In order** shows twelve accepted echoes. **Reorder** delays echoes 3 and 7. Use **Rewind** and **Step** to follow the responses in their arrival order. The fourth reply carries sequence 4. When sequence 3 arrives later it can contribute a latency measurement, but it would move the displayed signal backwards. The receiver counts it as stale.
+
+**Current session** reads a window of up to 256 sent pulses. Pending rows have no reply in the recording. The transport might still deliver those echoes. **JSON ↓** saves that window, with times relative to the first send. Opening a file replays its order in a separate WebAssembly instance. The label records whether the data came from WebRTC, local ports or the simulation. An imported file is a user-supplied record, and cannot establish that a connection succeeded on this browser.
+
+To try actual transport, close the timeline, choose WebRTC and press **Connect**. If the handshake fails the application selects MessageChannel and waits for another click. A successful local-port test does not establish a WebRTC connection. **Test HTTP** reads a separate 16-byte file containing sequence 41. The simulated delay slider adds a wait before the echo is sent back, so set it to zero for a transport measurement.
 
 ## Bound the queues
 
@@ -77,11 +89,43 @@ With `ordered: false` the helper requests unordered delivery and zero retransmis
 
 Steer the kite in [The missing reply](https://veyra-lang.github.io/veyra/network/). A second local instance acts as the authority. Send a gust to that instance alone. The kite splits into a prediction and a true position. When the delayed state arrives, the client restores that state and replays only the inputs the server has yet to confirm. The delay and reordering in this exercise are simulated.
 
-Here is a smaller one-dimensional version. Save it as `motion.vey`.
+At zero reply delay, with **Reorder** off and replies flowing, even a gust is corrected in the same tick. The two positions never visibly split. Increase the delay to see the prediction continue along its old course.
+
+### Recover one missing command
+
+Open the [lost-input example](https://veyra-lang.github.io/veyra/network/?loss=1). It starts paused at tick 9. There are 60 ticks per simulated second, and the first input has sequence 0.
+
+| Tick | What happens |
+| --- | --- |
+| 5 | The client predicts input 4 and its 18-byte packet is lost. |
+| 9 | The server has received inputs 5 through 8. They wait for input 4. The client can still steer. |
+| 9, after **Resend now** | The client finds the missing sequence in its pending queue and sends the same bytes again. The server applies 4 through 8 in order. |
+| 24, after **+15 ticks** | An earlier cumulative confirmation has already covered input 4. Its own delayed reply is stale, and both current positions agree. |
+
+Select a row in the timing diagram to see its packet. **Save run** includes up to 3,600 actions from the beginning of a flight and the 128 most recent command records at that point. **Open run** executes the saved steering inputs and settings in fresh client and server instances. **Verify replay** compares the final vectors, counters and packet history. Drag **Rewind** and press **Step** to start a new branch. Recordings use a deterministic local clock. The verification checks consistency, and provides no evidence about the origin of a file.
+
+The automatic retry waits twelve ticks after the loss. Turn it off and withhold the missing input for 90 ticks. Later commands cannot advance the server past the first missing sequence. The bounded client queue fills and refuses further pushes. Releasing delayed replies alone cannot recover that missing command.
+
+The simulation knows which sequence went missing because it controls both endpoints. A deployed protocol also needs loss detection, retry limits and a trusted way to acknowledge progress. To retransmit an identified pending sequence, compute its offset relative to the last cumulative acknowledgement.
+
+```js
+function resend(q, missingSequence, send) {
+  const offset = (missingSequence - q.confirmed - 1) >>> 0
+  if (offset >= q.pending) return false
+  return send(q.pendingAt(offset))
+}
+```
+
+This copies the original encoding. Calling `push` again would create a different sequence and predict the action a second time. [Inspect the transport simulation](https://github.com/veyra-lang/labs/blob/main/web/network/link.mjs).
+
+### A minimal one-dimensional client
+
+Save this program as `motion.vey`.
 
 ```veyra
 packet Input[1] { seq: int, delta: int }
 packet State[2] { seq: int, value: int }
+
 state position = 0
 
 pub fn step(delta: int) {
@@ -95,25 +139,29 @@ pub fn anchor(value: int) {
 ```
 
 ```js
-import {readFileSync} from 'node:fs'
-import {load, instantiate, packetCodec} from '@veyra-lang/veyra'
-import {prediction} from '@veyra-lang/net'
+import { readFileSync } from 'node:fs'
+import { load, instantiate, packetCodec } from '@veyra-lang/veyra'
+import { prediction } from '@veyra-lang/net'
 
 const client = load(readFileSync('motion.vey', 'utf8'))
 const server = instantiate(client.module)
 const q = prediction(client, {
-    input: 'Input', snapshot: 'State', capacity: 24, maxBytes: 1024
+  input: 'Input',
+  snapshot: 'State',
+  capacity: 24,
+  maxBytes: 1024,
 })
 
-const first = q.push({delta: 2})
-q.push({delta: 5})
+const first = q.push({ delta: 2 })
+q.push({ delta: 5 })
 console.log(client.exports.position.value) // 7
 
 const command = packetCodec(server, 'Input').unpack(first)
 server.call('step', command.delta)
 server.call('anchor', 1) // The server stopped the move at a wall.
 const reply = packetCodec(server, 'State').pack({
-    seq: command.seq, value: server.exports.position.value
+  seq: command.seq,
+  value: server.exports.position.value,
 })
 const result = q.receive(reply)
 console.log(result.replayed, client.exports.position.value) // 1, 6
@@ -132,12 +180,12 @@ The input order is cumulative. A snapshot with sequence 10 means the server has 
 
 If validation, application or replay throws, the helper restores the original application state and queue. A spent execution budget remains spent. Side effects in the host are outside the checkpoint. Keep the simulation small and deterministic. Keep decorative buffers elsewhere.
 
-Snapshots need a trusted source. The helper does not establish identity, validate game rules or recover a missing input on its own. Implement server-side rules and use an ordered channel or an explicit retransmission policy. Never use `resync` as an automatic response to an arbitrary future packet. Sequence numbers are scoped to one session. Before reusing a sequence range, close the old transport and its listener, drain queued messages, or verify a session identifier in an outer envelope. A delayed packet from an earlier session could otherwise acknowledge a new command. [Read the full simulation](https://github.com/veyra-lang/veyra/blob/main/examples/prediction.vey).
+Snapshots need a trusted source. The helper does not establish identity, validate game rules or recover a missing input on its own. Implement server-side rules and use an ordered channel or an explicit retransmission policy. Never use `resync` as an automatic response to an arbitrary future packet. Sequence numbers are scoped to one session. Before reusing a sequence range, close the old transport and its listener, drain queued messages, or verify a session identifier in an outer envelope. A delayed packet from an earlier session could otherwise acknowledge a new command. [Read the full simulation](https://github.com/veyra-lang/labs/blob/main/examples/prediction.vey).
 
 ## Reproduce the transport tests
 
 ```sh
-npm install https://veyra-lang.github.io/veyra/downloads/veyra-lang-veyra-0.1.3.tgz https://veyra-lang.github.io/veyra/downloads/veyra-lang-net-0.1.3.tgz
+npm install @veyra-lang/net
 npx veyra-net --json > local.json
 ```
 

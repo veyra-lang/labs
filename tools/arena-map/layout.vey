@@ -1,0 +1,218 @@
+// Author in metres. A closed slab may have a pitch across X. Its drawing
+// and player clearance use the same plane. Thin trim has no collision.
+const COLS = 192
+const ROWS = 196
+const STEP = 0.4
+const WEST = -38.4
+const NORTH = -48.0
+const LEVELS = 6
+const TALL = 27.0
+const BLOCKS = 2400
+
+const IRON = 0
+const RUNG = 1
+const FENCE = 2
+const RAIL = 3
+const PANE = 5
+const LIGHT = 6
+const BUTTON = 7
+const DUCT = 8
+const BRICK = 11
+const STACK = 12
+const BLOCK = 13
+const CRATE = 15
+const BOLT = 16
+const PLANK = 18
+const TYRE = 19
+const GRILL = 21
+const PAVING = 22
+const CEMENT = 23
+const ROOF = 24
+const YELLOW = 25
+const CAT = 27
+const PAINT = 28
+const FLOOR = 29
+const RED = 32
+const BLUE = 33
+const STEEL = 34
+const TIN = 35
+const DOOR = 36
+const NOTICE = 37
+const AMBULANCE = 38
+const SCREEN = 39
+const STRIPE = 40
+const ASPHALT = 41
+const OLIVE = 42
+const BLUEGLASS = 43
+const SECURITY = 44
+const CONCRETE = 45
+const LAMP = 46
+const ARROW = 47
+
+field slab[BLOCKS] {
+    x: real, y: real, z: real, w: real, h: real, d: real,
+    tilt: real, slope: bool, material: int, hit: bool
+}
+field climb[32] { x: real, y: real, z: real, top: real, tx: real, ty: real, tz: real }
+field actor[64] { x: real, y: real, z: real, team: int }
+field areas[6] { x: real, y: real, z: real }
+field bulbs[48] { x: real, y: real, z: real, radius: real }
+
+buffer offsets: int[COLS * ROWS + 1]
+buffer spans: real[COLS * ROWS * LEVELS * 2]
+buffer ceilings: real[COLS * ROWS * LEVELS * 2]
+buffer depth: int[COLS * ROWS]
+
+state drawn = 0
+state climbs = 0
+state lamps = 0
+state actors = 0
+state excess = false
+
+fn block(x: real, y: real, z: real, w: real, h: real, d: real, m: int,
+    solid: bool = true, tilt: real = 0.0, slope: bool = false) {
+    if drawn >= BLOCKS || w <= 0.0 || h <= 0.0 || d <= 0.0 {
+        excess = true
+        return
+    }
+    slab[drawn].x = x
+    slab[drawn].y = y
+    slab[drawn].z = z
+    slab[drawn].w = w
+    slab[drawn].h = h
+    slab[drawn].d = d
+    slab[drawn].material = m
+    slab[drawn].tilt = tilt
+    slab[drawn].slope = slope
+    slab[drawn].hit = solid
+    drawn += 1
+}
+
+fn trim(x: real, y: real, z: real, w: real, h: real, d: real, m: int) {
+    block(x, y, z, w, h, d, m, false)
+}
+
+fn glow(x: real, y: real, z: real, radius: real = 6.5) {
+    bulbs[lamps].x = x
+    bulbs[lamps].y = y
+    bulbs[lamps].z = z
+    bulbs[lamps].radius = radius
+    lamps += 1
+}
+
+fn mark(i: int, x: real, y: real, z: real) {
+    areas[i].x = x
+    areas[i].y = y
+    areas[i].z = z
+}
+
+fn start(x: real, y: real, z: real, side: int) {
+    actor[actors].x = x
+    actor[actors].y = y
+    actor[actors].z = z
+    actor[actors].team = side
+    actors += 1
+}
+
+fn ladder(x: real, y: real, z: real, h: real, dx: real, dz: real) {
+    let a = x + dx * .5
+    let b = z + dz * .5
+    climb[climbs].x = x
+    climb[climbs].y = y
+    climb[climbs].z = z
+    climb[climbs].top = y + h
+    climb[climbs].tx = x + dx * 1.2
+    climb[climbs].ty = y + h
+    climb[climbs].tz = z + dz * 1.2
+    climbs += 1
+    let w = dx == 0 ? 1.04 : .12
+    let d = dz == 0 ? 1.04 : .12
+    trim(a - w * .5, y, b - d * .5, w, h, d, RUNG)
+}
+
+fn span(base: int, n: int, a: real, b: real) -> int {
+    if b - a <= .001 {
+        return n
+    }
+    if n == LEVELS {
+        excess = true
+        return n
+    }
+    spans[base + 2 * n] = a
+    spans[base + 2 * n + 1] = b
+    return n + 1
+}
+
+// Subtract an obstacle from each opening in order. A ledge splitting
+// one clear column creates a passage below and a walkable level above.
+fn insert(k: int, low: real, high: real) {
+    let base = k * LEVELS * 2
+    var n = 0
+    for part in 0..depth[k] {
+        let start = base + part * 2
+        let a = ceilings[start]
+        let b = ceilings[start + 1]
+        n = span(base, n, a, min(low, b))
+        n = span(base, n, max(high, a), b)
+    }
+    depth[k] = n
+    for c in 0..(2 * n) {
+        ceilings[base + c] = spans[base + c]
+    }
+}
+
+fn assemble() -> int {
+    for k in 0..(COLS * ROWS) {
+        depth[k] = 1
+        ceilings[k * LEVELS * 2] = .0
+        ceilings[k * LEVELS * 2 + 1] = TALL
+    }
+    for i in 0..drawn {
+        if !slab[i].hit {
+            continue
+        }
+        let minX = clamp(int(floor((slab[i].x - WEST) / STEP + .5)), 0, COLS)
+        let maxX = clamp(int(floor((slab[i].x + slab[i].w - WEST) / STEP + .5)),
+            0, COLS)
+        let minZ = clamp(int(floor((slab[i].z - NORTH) / STEP + .5)), 0, ROWS)
+        let maxZ = clamp(int(floor((slab[i].z + slab[i].d - NORTH) / STEP + .5)),
+            0, ROWS)
+        for x in minX..maxX {
+            let at = (WEST + (real(x) + .5) * STEP - slab[i].x) / slab[i].w
+            let rise = slab[i].tilt * at
+            let y = slab[i].y
+            let low = slab[i].slope ? y + rise : y
+            let high = y + slab[i].h + rise
+            for z in minZ..maxZ {
+                insert(x + z * COLS, low, high)
+            }
+        }
+    }
+    var n = 0
+    for i in 0..(COLS * ROWS) {
+        offsets[i] = n
+        for j in 0..depth[i] {
+            let pos = (i * LEVELS + j) * 2
+            spans[2 * n] = ceilings[pos]
+            spans[2 * n + 1] = ceilings[pos + 1]
+            n += 1
+        }
+    }
+    offsets[COLS * ROWS] = n
+    return n
+}
+
+pub fn free(x: real, y: real, z: real, h: real) -> bool {
+    let col = int(floor((x - WEST) / STEP))
+    let row = int(floor((z - NORTH) / STEP))
+    guard col >= 0 && col < COLS && row >= 0 && row < ROWS else {
+        return false
+    }
+    let k = col + row * COLS
+    for i in offsets[k]..offsets[k + 1] {
+        if spans[2 * i] <= y + .0005 && spans[2 * i + 1] >= y + h - .0005 {
+            return true
+        }
+    }
+    return false
+}

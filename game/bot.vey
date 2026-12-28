@@ -3,3 +3,21 @@ pub fn botTick(ax: real, ay: real, held: bool) {
     let base = match stage { 0 => 114.0, 1 => 132.0, _ => 149.0 }
     tick(ax, ay, held, false, base, 72.0, 64.0, 0.0)
 }
+
+// The training teacher sees the same four inputs as the network. The
+// separate scenic autopilot in flight.vey interpolates between gates.
+fn teacher(e: real, v: real, gap: real, pace: real) -> real {
+    let gain = (2.1 + pace * 1.8) / (0.50 + gap * 1.19)
+    return tanh(e * gain - v * 0.32)
+}
+
+pub fn teacherTick(held: bool) {
+    if outcome != 0 {
+        return
+    }
+    let gap = nextDistance() / 300.0
+    let pace = speed / 180.0
+    let ax = teacher((ring[gate].x - x) / 64.0, vx / 64.0, gap, pace)
+    let ay = teacher((ring[gate].y - y) / 50.0, vy / 50.0, gap, pace)
+    botTick(ax, ay, held)
+}

@@ -153,3 +153,108 @@ test(
     }
   },
 )
+
+test(
+  'native and Wasm keep a temporary read by a compound update after a conditional swap',
+  { skip: !available },
+  () => {
+    const text = `pub fn main(a: int, b: int) -> int {
+    var x = a
+    var y = b
+    var t = 0
+    if x > y {
+        t = x
+        x = y
+        y = t
+    }
+    t /= -1
+    return y
+  }`
+    const dir = mkdtempSync(tmpdir() + '/veyra-temporary-')
+    try {
+      const exe = dir + '/program'
+      buildNative(text, exe)
+      const scalar = load(text, { optimize: false, simd: false }),
+        optimized = load(text)
+      for (const [a, b] of [
+        [-2147483648, 0],
+        [-2147483648, -2147483648],
+        [5, -2147483648],
+        [3, 7],
+        [8, 1],
+      ]) {
+        const expected = scalar.call('main', a, b)
+        assert.equal(optimized.call('main', a, b), expected)
+        assert.equal(Number(run(exe, [String(a), String(b)])), expected)
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+test(
+  'host writes to a bool global preserve scalar, vector and native semantics',
+  { skip: !available },
+  () => {
+    const code = `state enabled = false
+  buffer input: int[19]
+  pub fn sum() -> int {
+    var acc = 0
+    for i in 0..19 {
+        acc += enabled ? input[i] + 1 : 0
+    }
+    return acc
+  }
+  pub fn norm() -> int = int(enabled)
+  pub fn both() -> bool = enabled && true`
+    const values = [0, 1, -1, 42, -42, -2147483648, 2147483647]
+    for (const settings of [{}, { simd: false }, { optimize: false, simd: false }]) {
+      const instance = load(code, settings)
+      for (const n of values) {
+        instance.exports.enabled.value = n
+        assert.equal(instance.call('sum'), n ? 19 : 0)
+        assert.equal(instance.call('norm'), n ? 1 : 0)
+        assert.equal(instance.call('both'), Boolean(n))
+        assert.equal(instance.exports.enabled.value, n)
+      }
+    }
+    const dir = mkdtempSync(tmpdir() + '/veyra-global-')
+    try {
+      buildNative(code, dir + '/logic.a', { library: true })
+      write(
+        dir + '/main.c',
+        `#include "logic.h"
+    #include <assert.h>
+    int main(void) {
+      vy_state *s=vy_new();
+      assert(s);
+      int32_t *p=vy_global(s,"enabled");
+      assert(p);
+      int32_t cases[]={0,1,-1,42,-42,INT32_MIN,INT32_MAX};
+      for (size_t i=0;i<sizeof(cases)/sizeof(*cases);i++) {
+        int32_t result=-1;
+        *p=cases[i];
+        assert(!vy_call_sum(s,&result) && result==19*!!cases[i]);
+        assert(!vy_call_norm(s,&result) && result==!!cases[i]);
+        assert(!vy_call_both(s,&result) && result==!!cases[i]);
+        assert(*p==cases[i]);
+      }
+      vy_free(s);
+      return 0;
+    }`,
+      )
+      execFileSync(process.env.CC || 'cc', [
+        '-std=c11',
+        dir + '/main.c',
+        dir + '/logic.a',
+        '-lm',
+        '-o',
+        dir + '/host',
+      ])
+      run(dir + '/host')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)

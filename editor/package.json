@@ -2,30 +2,275 @@
   "name": "veyra",
   "displayName": "Veyra",
   "publisher": "veyra-lang",
-  "version": "0.1.3",
-  "description": "Source diagnostics, outline, completions and declaration lookup for Veyra.",
-  "license": "SEE LICENSE IN LICENSE",
+  "version": "0.2.0",
+  "description": "Local Veyra diagnostics, navigation, test review, metered execution and offline trace replay.",
+  "license": "SEE LICENSE IN LICENSE.txt",
   "engines": {
     "vscode": "^1.90.0"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Testing"
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/veyra-lang/veyra.git"
+    "url": "https://github.com/veyra-lang/labs.git"
   },
-  "files": ["extension.cjs","language.json","syntax.json","LICENSE","README.md"],
+  "files": [
+    "extension.cjs",
+    "worker.cjs",
+    "language.json",
+    "syntax.json",
+    "LICENSE.txt",
+    "readme.md"
+  ],
   "main": "./extension.cjs",
+  "extensionKind": [
+    "ui"
+  ],
   "activationEvents": [
     "onLanguage:veyra"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Source analysis and navigation only. Execution, test review and clipboard tasks require a trusted workspace."
+    },
+    "virtualWorkspaces": {
       "supported": true
     }
   },
   "contributes": {
+    "commands": [
+      {
+        "command": "veyra.run",
+        "category": "Veyra",
+        "title": "Run Public Function",
+        "enablement": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original",
+        "icon": "$(play)"
+      },
+      {
+        "command": "veyra.test",
+        "category": "Veyra",
+        "title": "Run Document Tests",
+        "enablement": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "veyra.trace",
+        "category": "Veyra",
+        "title": "Record Offline Trace",
+        "enablement": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original",
+        "icon": "$(debug-step-over)"
+      },
+      {
+        "command": "veyra.preserve",
+        "category": "Veyra",
+        "title": "Preserve Original for Review",
+        "enablement": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original"
+      },
+      {
+        "command": "veyra.review",
+        "category": "Veyra",
+        "title": "Check Against Preserved Tests",
+        "enablement": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original",
+        "icon": "$(check-all)"
+      },
+      {
+        "command": "veyra.diff",
+        "category": "Veyra",
+        "title": "Compare Preserved and Current Source",
+        "enablement": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original"
+      },
+      {
+        "command": "veyra.copyTask",
+        "category": "Veyra",
+        "title": "Copy Task and Preserve Original",
+        "enablement": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "veyra.forget",
+        "category": "Veyra",
+        "title": "Forget Preserved Version",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "veyra.navigate",
+        "category": "Veyra",
+        "title": "Go to Declaration or Test",
+        "enablement": "editorLangId == veyra",
+        "icon": "$(symbol-method)"
+      },
+      {
+        "command": "veyra.stop",
+        "category": "Veyra",
+        "title": "Cancel Local Calculation",
+        "enablement": "isWorkspaceTrusted",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "veyra.openExample",
+        "category": "Veyra",
+        "title": "Open Reproducing Test",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "veyra.linkOpen",
+        "category": "Veyra",
+        "title": "Link Open Files",
+        "enablement": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original"
+      },
+      {
+        "command": "veyra.unlink",
+        "category": "Veyra",
+        "title": "Unlink Open Files",
+        "enablement": "isWorkspaceTrusted"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "veyra.run",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original"
+        },
+        {
+          "command": "veyra.test",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original"
+        },
+        {
+          "command": "veyra.trace",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original"
+        },
+        {
+          "command": "veyra.preserve",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original"
+        },
+        {
+          "command": "veyra.review",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original"
+        },
+        {
+          "command": "veyra.diff",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original"
+        },
+        {
+          "command": "veyra.copyTask",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original"
+        },
+        {
+          "command": "veyra.forget",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "veyra.navigate",
+          "when": "editorLangId == veyra"
+        },
+        {
+          "command": "veyra.stop",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "veyra.openExample",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "veyra.linkOpen",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original"
+        },
+        {
+          "command": "veyra.unlink",
+          "when": "isWorkspaceTrusted"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "veyra.run",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original",
+          "group": "navigation@1"
+        },
+        {
+          "command": "veyra.test",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original",
+          "group": "navigation@2"
+        },
+        {
+          "command": "veyra.trace",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original",
+          "group": "navigation@3"
+        }
+      ],
+      "editor/context": [
+        {
+          "submenu": "veyra.actions",
+          "when": "editorLangId == veyra",
+          "group": "navigation@50"
+        }
+      ],
+      "veyra.actions": [
+        {
+          "command": "veyra.navigate",
+          "when": "editorLangId == veyra",
+          "group": "1_local@0"
+        },
+        {
+          "command": "veyra.run",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original",
+          "group": "1_local@1"
+        },
+        {
+          "command": "veyra.test",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original",
+          "group": "1_local@2"
+        },
+        {
+          "command": "veyra.trace",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original",
+          "group": "1_local@3"
+        },
+        {
+          "command": "veyra.preserve",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original",
+          "group": "2_review@4"
+        },
+        {
+          "command": "veyra.review",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original",
+          "group": "2_review@5"
+        },
+        {
+          "command": "veyra.diff",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original",
+          "group": "2_review@6"
+        },
+        {
+          "command": "veyra.copyTask",
+          "when": "editorLangId == veyra && isWorkspaceTrusted && resourceScheme != veyra-original",
+          "group": "2_review@7"
+        },
+        {
+          "command": "veyra.forget",
+          "when": "isWorkspaceTrusted",
+          "group": "2_review@8"
+        },
+        {
+          "command": "veyra.stop",
+          "when": "isWorkspaceTrusted",
+          "group": "3_control@9"
+        },
+        {
+          "command": "veyra.openExample",
+          "when": "isWorkspaceTrusted",
+          "group": "2_review@10"
+        }
+      ]
+    },
+    "submenus": [
+      {
+        "id": "veyra.actions",
+        "label": "Veyra"
+      }
+    ],
     "languages": [
       {
         "id": "veyra",

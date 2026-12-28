@@ -1,0 +1,570 @@
+// One causal transformer block over a small Unicode vocabulary.
+// Float64 weights make a central difference check useful even for the
+// weakest paths through query and key projections.
+const T = 16
+const D = 24
+const HEADS = 2
+const K = D / HEADS
+const F = 48
+const V = 128
+const TD = T * D
+
+// Flat parameter array. Matrices are row-major [output, input].
+const TOKEN = 0
+const POSITION = TOKEN + V * D
+const QUERY = POSITION + TD
+const KEY = QUERY + D * D
+const VALUE = KEY + D * D
+const OUTPUT = VALUE + D * D
+const EXPAND = OUTPUT + D * D
+const CONTRACT = EXPAND + F * D
+const READ = CONTRACT + D * F
+const PARAMS = READ + V * D
+
+// Activations share a layout with their derivatives.
+const INPUT = 0
+const NORM1 = INPUT + TD
+const Q = NORM1 + TD
+const KEYS = Q + TD
+const VAL = KEYS + TD
+const MIXED = VAL + TD
+const LAYER = MIXED + TD
+const NORM2 = LAYER + TD
+const HIDDEN = NORM2 + TD
+const FINAL = HIDDEN + T * F
+const NORM3 = FINAL + TD
+const LOGITS = NORM3 + TD
+const SPACE = LOGITS + T * V
+
+buffer corpus: byte[32768]
+buffer tokens: byte[T + 1]
+buffer prompt: byte[T]
+buffer generated: byte[256]
+
+buffer weights: double[PARAMS]
+buffer gradient: double[PARAMS]
+buffer firstMoment: double[PARAMS]
+buffer secondMoment: double[PARAMS]
+
+buffer act: double[SPACE]
+buffer deriv: double[SPACE]
+buffer inverse: double[3 * T]
+buffer alignment: double[HEADS * T * T]
+buffer attentionGrad: double[HEADS * T * T]
+buffer probabilities: double[T * V]
+
+state trainEnd = 0
+state total = 0
+state vocabulary = 0
+state parameters = 0
+state seen = 0
+state step = 0
+state shuffle = 1
+state windowStart = 0
+state power1: double = 1.0
+state power2: double = 1.0
+state loss: double = 0.0
+state norm: double = 0.0
+state measured = 0
+state hits = 0
+state unknown = 0
+
+fn advance(seed: int) -> int {
+    let a = seed ^ (seed << 13)
+    let b = a ^ (a >>> 17)
+    return b ^ (b << 5)
+}
+
+fn unit(seed: int) -> double = double(seed >>> 8) / 16777216.0
+
+fn active(i: int) -> bool =
+    i < vocabulary * D || (i >= POSITION && i < READ + vocabulary * D)
+
+pub fn init(split: int, length: int, classes: int, seed: int) {
+    assert classes >= 3 && classes <= V && seed > 0
+    assert split >= T + 1 && length >= split + T + 1 && length <= corpus.len
+    for i in 0..length {
+        assert corpus[i] < classes
+        if i < split {
+            assert corpus[i] > 0
+        }
+    }
+    trainEnd = split
+    total = length
+    vocabulary = classes
+    parameters = PARAMS - 2 * D * (V - classes)
+    seen = 0
+    step = 0
+    windowStart = 0
+    loss = 0.0
+    norm = 0.0
+    power1 = 1.0
+    power2 = 1.0
+    shuffle = advance(seed ^ -127649)
+    var stateSeed = advance(seed)
+    for i in 0..PARAMS {
+        stateSeed = advance(stateSeed)
+        let strength = i >= POSITION && i < QUERY ? .065f64 : .238f64
+        weights[i] = active(i) ? (unit(stateSeed) * 2.0 - 1.0) * strength : .0
+        gradient[i] = .0
+        firstMoment[i] = .0
+        secondMoment[i] = .0
+    }
+    for i in 0..alignment.len {
+        alignment[i] = .0
+        attentionGrad[i] = .0
+    }
+}
+
+fn dense(src: int, dst: int, weight: int, inputs: int, outputs: int) {
+    for t in 0..seen {
+        let start = src + t * inputs
+        for row in 0..outputs {
+            let at = weight + row * inputs
+            var value = .0f64
+            for i in 0..inputs {
+                value += weights[at + i] * act[start + i]
+            }
+            act[dst + t * outputs + row] = value
+        }
+    }
+}
+
+fn denseGrad(src: int, dst: int, weight: int, inputs: int, outputs: int) {
+    for t in 0..seen {
+        let start = src + t * inputs
+        for row in 0..outputs {
+            let at = weight + row * inputs
+            let d = deriv[dst + t * outputs + row]
+            for i in 0..inputs {
+                gradient[at + i] += d * act[start + i]
+                deriv[start + i] += d * weights[at + i]
+            }
+        }
+    }
+}
+
+fn rms(src: int, dst: int, stage: int) {
+    for t in 0..seen {
+        let offset = t * D
+        var energy = .0f64
+        for i in 0..D {
+            energy += sqr(act[src + offset + i])
+        }
+        let scale = 1.0 / sqrt(.00001 + energy / double(D))
+        inverse[stage * T + t] = scale
+        for i in 0..D {
+            act[dst + offset + i] = act[src + offset + i] * scale
+        }
+    }
+}
+
+fn rmsGrad(src: int, dst: int, stage: int) {
+    for t in 0..seen {
+        let offset = t * D
+        let scale = inverse[stage * T + t]
+        var projection = .0f64
+        for i in 0..D {
+            let index = dst + offset + i
+            projection += deriv[index] * act[index]
+        }
+        projection /= double(D)
+        for i in 0..D {
+            let index = dst + offset + i
+            deriv[src + offset + i] += scale * (deriv[index] - act[index] * projection)
+        }
+    }
+}
+
+fn attend() {
+    let scale = 1.0 / sqrt(double(K))
+    for head in 0..HEADS {
+        for t in 0..seen {
+            let row = (head * T + t) * T
+            let src = t * D + head * K
+            var top = -1.0e100f64
+            // No score or weight is ever computed for a future token.
+            for j in 0..=t {
+                let key = j * D + head * K
+                var score = .0f64
+                for d in 0..K {
+                    score += act[Q + src + d] * act[KEYS + key + d]
+                }
+                score *= scale
+                alignment[row + j] = score
+                top = max(top, score)
+            }
+            var sum = .0f64
+            for j in 0..=t {
+                let p = exp(alignment[row + j] - top)
+                alignment[row + j] = p
+                sum += p
+            }
+            for d in 0..K {
+                act[MIXED + src + d] = 0.0
+            }
+            for j in 0..=t {
+                let p = alignment[row + j] / sum
+                alignment[row + j] = p
+                let value = VAL + j * D + head * K
+                for d in 0..K {
+                    act[MIXED + src + d] += p * act[value + d]
+                }
+            }
+        }
+    }
+}
+
+fn attendGrad() {
+    let scale = 1.0 / sqrt(double(K))
+    for head in 0..HEADS {
+        for t in 0..seen {
+            let row = (head * T + t) * T
+            let src = t * D + head * K
+            var mean = .0f64
+            for j in 0..=t {
+                let index = j * D + head * K
+                let p = alignment[row + j]
+                var dotValue = .0f64
+                for d in 0..K {
+                    let upstream = deriv[MIXED + src + d]
+                    dotValue += upstream * act[VAL + index + d]
+                    deriv[VAL + index + d] += p * upstream
+                }
+                attentionGrad[row + j] = dotValue
+                mean += p * dotValue
+            }
+            for j in 0..=t {
+                let index = j * D + head * K
+                // The full softmax Jacobian projected onto the upstream row.
+                let ds = alignment[row + j] * (attentionGrad[row + j] - mean)
+                attentionGrad[row + j] = ds
+                for d in 0..K {
+                    deriv[Q + src + d] += ds * scale * act[KEYS + index + d]
+                    deriv[KEYS + index + d] += ds * scale * act[Q + src + d]
+                }
+            }
+        }
+    }
+}
+
+fn forward() {
+    for t in 0..seen {
+        let term = TOKEN + tokens[t] * D
+        for d in 0..D {
+            let at = t * D + d
+            act[INPUT + at] = weights[term + d] + weights[POSITION + at]
+        }
+    }
+    rms(INPUT, NORM1, 0)
+    dense(NORM1, Q, QUERY, D, D)
+    dense(NORM1, KEYS, KEY, D, D)
+    dense(NORM1, VAL, VALUE, D, D)
+    attend()
+    dense(MIXED, LAYER, OUTPUT, D, D)
+    for i in 0..(seen * D) {
+        act[LAYER + i] += act[INPUT + i]
+    }
+    rms(LAYER, NORM2, 1)
+    dense(NORM2, HIDDEN, EXPAND, D, F)
+    for i in 0..(seen * F) {
+        act[HIDDEN + i] = tanh(act[HIDDEN + i])
+    }
+    dense(HIDDEN, FINAL, CONTRACT, F, D)
+    for i in 0..(seen * D) {
+        act[FINAL + i] += act[LAYER + i]
+    }
+    rms(FINAL, NORM3, 2)
+    dense(NORM3, LOGITS, READ, D, vocabulary)
+}
+
+fn objectiveData() -> double {
+    var totalLoss = 0.0f64
+    for t in 0..seen {
+        let row = t * vocabulary
+        let target = tokens[t + 1]
+        var winner = 0
+        var top = act[LOGITS + row]
+        for j in 1..vocabulary {
+            let value = act[LOGITS + row + j]
+            if value > top {
+                top = value
+                winner = j
+            }
+        }
+        if winner == target {
+            hits += 1
+        }
+        if target == 0 {
+            unknown += 1
+        }
+        var sum = .0f64
+        for j in 0..vocabulary {
+            let p = exp(act[LOGITS + row + j] - top)
+            probabilities[row + j] = p
+            sum += p
+        }
+        for j in 0..vocabulary {
+            probabilities[row + j] /= sum
+        }
+        totalLoss += top + log(sum) - act[LOGITS + row + target]
+    }
+    return totalLoss / double(seen)
+}
+
+fn backward() {
+    for i in 0..PARAMS {
+        gradient[i] = 0.0
+    }
+    for i in 0..SPACE {
+        deriv[i] = 0.0
+    }
+    for t in 0..seen {
+        let row = t * vocabulary
+        let target = tokens[t + 1]
+        for i in 0..vocabulary {
+            deriv[LOGITS + row + i] =
+                (probabilities[row + i] - double(int(i == target))) / double(seen)
+        }
+    }
+    denseGrad(NORM3, LOGITS, READ, D, vocabulary)
+    rmsGrad(FINAL, NORM3, 2)
+    for i in 0..(D * seen) {
+        deriv[LAYER + i] = deriv[FINAL + i]
+    }
+    denseGrad(HIDDEN, FINAL, CONTRACT, F, D)
+    for i in 0..(F * seen) {
+        deriv[HIDDEN + i] *= 1.0 - sqr(act[HIDDEN + i])
+    }
+    denseGrad(NORM2, HIDDEN, EXPAND, D, F)
+    rmsGrad(LAYER, NORM2, 1)
+    for i in 0..(D * seen) {
+        deriv[INPUT + i] = deriv[LAYER + i]
+    }
+    denseGrad(MIXED, LAYER, OUTPUT, D, D)
+    attendGrad()
+    denseGrad(NORM1, Q, QUERY, D, D)
+    denseGrad(NORM1, KEYS, KEY, D, D)
+    denseGrad(NORM1, VAL, VALUE, D, D)
+    rmsGrad(INPUT, NORM1, 0)
+    for t in 0..seen {
+        let offset = tokens[t] * D
+        for i in 0..D {
+            let at = t * D + i
+            gradient[TOKEN + offset + i] += deriv[INPUT + at]
+            gradient[POSITION + at] += deriv[INPUT + at]
+        }
+    }
+}
+
+fn windowAt(start: int, n: int, gradients: bool) -> double {
+    seen = n
+    windowStart = start
+    for i in 0..=n {
+        tokens[i] = corpus[start + i]
+    }
+    forward()
+    let value = objectiveData()
+    if gradients {
+        backward()
+    }
+    return value
+}
+
+pub fn objective(start: int, gradients: bool) -> double {
+    assert start >= 0 && start < total - T
+    hits = 0
+    unknown = 0
+    return windowAt(start, T, gradients)
+}
+
+fn update(rate: double) {
+    var energy = .0f64
+    for i in 0..PARAMS {
+        energy += sqr(gradient[i])
+    }
+    norm = sqrt(energy)
+    let factor = 1.0 / max(1.0, norm)
+    power1 *= .9
+    power2 *= .99
+    let m = 1.0 / (1.0 - power1)
+    let v = 1.0 / (1.0 - power2)
+    for i in 0..PARAMS {
+        if !active(i) {
+            continue
+        }
+        let g = gradient[i] * factor
+        firstMoment[i] = .9 * firstMoment[i] + .1 * g
+        secondMoment[i] = .99 * secondMoment[i] + .01 * g * g
+        let adjusted = sqrt(secondMoment[i] * v) + 1.0e-8
+        weights[i] -= rate * firstMoment[i] * m / adjusted
+    }
+    step += 1
+}
+
+pub fn train(count: int, rate: double) -> double {
+    assert trainEnd >= T + 1 && count >= 1 && count <= 4096
+    assert rate >= .00001 && rate <= .05
+    repeat count {
+        shuffle = advance(shuffle)
+        let start = int(unit(shuffle) * double(trainEnd - T))
+        loss = objective(start, true)
+        update(rate)
+    }
+    return loss
+}
+
+// Use at most 32 non-overlapping windows, spread through one partition.
+// Evaluation never draws a training window or advances the training RNG.
+pub fn evaluate(heldOut: bool) -> double {
+    let first = heldOut ? trainEnd : 0
+    let length = (heldOut ? total - trainEnd : trainEnd) - 1
+    assert length >= T
+    let count = min(32, length / T)
+    measured = count * T
+    hits = 0
+    unknown = 0
+    var value = .0f64
+    for k in 0..count {
+        let offset = count > 1 ? k * (length - T) / (count - 1) : 0
+        value += windowAt(first + offset, T, false)
+    }
+    return value / double(count)
+}
+
+pub fn generate(length: int, count: int, temperature: double, seed: int) {
+    assert vocabulary >= 3 && length >= 1 && length <= T
+    assert count > 0 && count <= generated.len && temperature > .0 && temperature <= 2.0
+    assert seed > 0
+    seen = length
+    for i in 0..length {
+        assert prompt[i] < vocabulary
+        tokens[i] = prompt[i]
+    }
+    var random = seed
+    for t in 0..count {
+        forward()
+        let row = LOGITS + (seen - 1) * vocabulary
+        var top = act[row + 1]
+        for i in 2..vocabulary {
+            top = max(top, act[row + i])
+        }
+        var sum = .0f64
+        // Index zero is reserved for an unknown character in held-out text.
+        for i in 1..vocabulary {
+            let p = exp((act[row + i] - top) / temperature)
+            probabilities[i] = p
+            sum += p
+        }
+        random = advance(random)
+        let target = unit(random) * sum
+        var cumulative = .0f64
+        var chosen = vocabulary - 1
+        for i in 1..vocabulary {
+            cumulative += probabilities[i]
+            if cumulative > target {
+                chosen = i
+                break
+            }
+        }
+        generated[t] = chosen
+        if seen == T {
+            for j in 1..T {
+                tokens[j - 1] = tokens[j]
+            }
+        } else {
+            seen += 1
+        }
+        tokens[seen - 1] = chosen
+    }
+}
+
+// A checkpoint can run without its source text. Training and evaluation
+// are blocked until the matching corpus is attached.
+pub fn detached(classes: int) {
+    assert classes >= 3 && classes <= V
+    vocabulary = classes
+    parameters = PARAMS - 2 * D * (V - classes)
+    trainEnd = 0
+    total = 0
+    seen = 0
+    for i in 0..corpus.len {
+        corpus[i] = 0
+    }
+}
+
+pub fn inspectPrompt(length: int) {
+    assert length >= 1 && length <= T
+    seen = length
+    for i in 0..length {
+        assert prompt[i] < vocabulary
+        tokens[i] = prompt[i]
+    }
+    for i in 0..alignment.len {
+        alignment[i] = .0
+        attentionGrad[i] = .0
+    }
+    forward()
+    for t in 0..seen {
+        let start = t * vocabulary
+        var top = act[LOGITS + start]
+        for j in 1..vocabulary {
+            top = max(top, act[LOGITS + start + j])
+        }
+        var sum = .0f64
+        for j in 0..vocabulary {
+            let value = exp(act[LOGITS + start + j] - top)
+            sum += value
+            probabilities[start + j] = value
+        }
+        for j in 0..vocabulary {
+            probabilities[start + j] /= sum
+        }
+    }
+}
+
+pub fn benchmark() -> double {
+    for i in 0..640 {
+        corpus[i] = 1 + (i * 3 + i / 11) % 17
+    }
+    init(512, 640, 18, 281)
+    train(12, .005)
+    return evaluate(true)
+}
+
+test "future attention is exactly zero" {
+    for i in 0..80 {
+        corpus[i] = 1 + i % 6
+    }
+    init(60, 80, 7, 919)
+    assert objective(0, true) > .0
+    for head in 0..HEADS {
+        for i in 0..T {
+            let at = (head * T + i) * T
+            var sum = .0f64
+            var change = .0f64
+            for j in 0..T {
+                sum += alignment[at + j]
+                change += attentionGrad[at + j]
+                if j > i {
+                    assert alignment[at + j] == .0
+                    assert attentionGrad[at + j] == .0
+                }
+            }
+            assert abs(sum - 1.0) < .000000001
+            assert abs(change) < .000000001
+        }
+    }
+}
+
+test "a training window never reaches validation" {
+    for i in 0..70 {
+        corpus[i] = 1 + i % 4
+    }
+    init(48, 70, 5, 137)
+    train(4, .005)
+    assert windowStart + T < trainEnd
+    let before = shuffle
+    evaluate(true)
+    assert windowStart >= trainEnd && shuffle == before && step == 4
+}

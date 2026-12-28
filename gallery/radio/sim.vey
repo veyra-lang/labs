@@ -4,6 +4,7 @@ field station[3] {
     x: real,
     y: real,
     azimuth: real,
+    previous: real,
     khz: real,
     lock: real,
     decoded: bool
@@ -26,10 +27,46 @@ state power = 0.0
 state last = -1
 state started = false
 
+// A fictional unit square. Two simultaneous sets of observations are six
+// minutes apart. The first file is a stationary training exercise.
+const STEP = 6.0
+const HARBOUR_X = .282
+const HARBOUR_Y = .792
+const CUTTER = .064
+
+field fix[2] { x: real, y: real }
+
+state report = 0
+state driftX = 0.0
+state driftY = 0.0
+state vx = 0.0
+state vy = 0.0
+state meeting = 0.0
+state forecast = 0.0
+state aheadX = 0.0
+state aheadY = 0.0
+state margin = 0.0
+state aligned = false
+state solved = 0
+
+pub fn portX() -> real = HARBOUR_X
+
+pub fn portY() -> real = HARBOUR_Y
+
+pub fn rangeAt(t: real) -> real = CUTTER * t
+
+pub fn radius() -> real = rangeAt(forecast)
+
+pub fn ended() -> bool = rescued || attempts >= 3
+
+pub fn receiverOpen() -> bool = !ended() && report != 2 && bearings < 3
+
 pub fn init(n: int = 0) {
     file = clamp(n, 0, 4)
     shipX = match file { 0 => .572, 1 => .376, 2 => .72, 3 => .426, _ => .654 }
     shipY = match file { 0 => .412, 1 => .62, 2 => .573, 3 => .295, _ => .71 }
+    driftX = match file { 0 => 0.0, 1 => .0105, 2 => -.014, 3 => .013, _ => -.017 }
+    driftY = match file { 0 => 0.0, 1 => -.012, 2 => -.011, 3 => .010, _ => -.008 }
     station[0].x = .145
     station[0].y = .308
     station[1].x = .824
@@ -38,6 +75,7 @@ pub fn init(n: int = 0) {
     station[2].y = .11
     each s in station {
         s.azimuth = atan2(shipX - s.x, s.y - shipY)
+        s.previous = s.azimuth
         s.khz = 445.0 + real(s.index) * 109.0 + real((file * 71 + 39 * s.index) % 85)
         s.lock = 0.0
         s.decoded = false
@@ -51,15 +89,115 @@ pub fn init(n: int = 0) {
     error = 0.0
     last = -1
     started = false
+    report = 0
+    power = 0.0
+    driftReset()
+}
+
+fn driftReset() {
+    vx, vy = 0.0, 0.0
+    meeting, forecast = 0.0, 0.0
+    aheadX, aheadY = 0.0, 0.0
+    margin = 0.0
+    aligned = false
+    each f in fix {
+        f.x = 0.0;
+        f.y = 0.0
+    }
+    for i in 0..6 {
+        result[i] = 0.0
+    }
+}
+
+pub fn later() -> bool {
+    if report != 0 || file == 0 || bearings != 3 || ended() {
+        return false
+    }
+    report = 1
+    bearings = 0
+    active = -1
+    power = 0.0
+    khz = 400.0
+    last = -1
+    each s in station {
+        s.previous = s.azimuth
+        s.azimuth = atan2(shipX + STEP * driftX - s.x, s.y - shipY - STEP * driftY)
+        s.decoded = false
+        s.lock = 0.0
+        s.khz += s.index == 1 ? 7.0 : -5.0
+    }
+    return true
+}
+
+// Each measured line has a unit normal (cos a, sin a) in chart space.
+// Solve the two-by-two least-squares system for a simultaneous fix. No
+// access to shipX, shipY or the scripted drift is needed by the solver.
+fn locate(epoch: int) -> bool {
+    var xx = 0.0
+    var yy = 0.0
+    var xy = 0.0
+    var bx = 0.0
+    var by = 0.0
+    each s in station {
+        let angle = epoch == 0 ? s.previous : s.azimuth
+        let x = cos(angle)
+        let y = sin(angle)
+        let plane = x * s.x + y * s.y
+        xx += x * x
+        yy += y * y
+        xy += x * y
+        bx += x * plane
+        by += y * plane
+    }
+    let determinant = xx * yy - xy * xy
+    if abs(determinant) < .00001 {
+        return false
+    }
+    fix[epoch].x = (bx * yy - by * xy) / determinant
+    fix[epoch].y = (by * xx - bx * xy) / determinant
+    return true
+}
+
+pub fn predict(minutes: real) {
+    if report != 2 || ended() {
+        return
+    }
+    forecast = clamp(round(minutes * 4.0) / 4.0, 0.0, 14.0)
+    aheadX = fix[1].x + vx * forecast
+    aheadY = fix[1].y + vy * forecast
+    margin = sqrt(sqr(aheadX - HARBOUR_X) + sqr(aheadY - HARBOUR_Y)) - radius()
+    aligned = abs(meeting - forecast) <= .36
+}
+
+fn solve() {
+    if !locate(0) || !locate(1) {
+        return
+    }
+    vx = (fix[1].x - fix[0].x) / STEP
+    vy = (fix[1].y - fix[0].y) / STEP
+    let x = fix[1].x - HARBOUR_X
+    let y = fix[1].y - HARBOUR_Y
+    // Intersect the expanding range circle with the moving target.
+    let a = CUTTER * CUTTER - vx * vx - vy * vy
+    let b = x * vx + y * vy
+    if a <= 0.0 {
+        return
+    }
+    meeting = (b + sqrt(b * b + a * (x * x + y * y))) / a
+    report = 2
+    predict(0.0)
 }
 
 pub fn tune(freq: real) {
+    if !receiverOpen() {
+        return
+    }
     khz = clamp(round(freq), 400.0, 800.0)
     started = true
 }
 
 pub fn step(dt: real) {
-    if rescued {
+    if ended() || report == 2 {
         return
     }
     tick += dt
@@ -82,6 +220,9 @@ pub fn step(dt: real) {
             last = s.index
         }
     }
+    if report == 1 && bearings == 3 {
+        solve()
+    }
     each k in sweep {
         let x = real(k.index)
         let n = sin(31.93 * x + tick * 32.1) * cos(x * 4.79 - tick * 1.6) +
@@ -98,14 +239,18 @@ pub fn step(dt: real) {
 }
 
 pub fn mark(x: real, y: real) -> bool {
-    guard bearings == 3 && !rescued && attempts < 3 else {
+    guard bearings == 3 && !ended() && (file == 0 || report == 2) else {
         return false
     }
-    error = sqrt(sqr(shipX - x) + sqr(shipY - y))
+    let elapsed = STEP + forecast
+    error = sqrt(sqr(shipX + elapsed * driftX - x) + sqr(shipY + elapsed * driftY - y))
     result[attempts * 2] = x
     result[attempts * 2 + 1] = y
     attempts += 1
-    rescued = error <= .041
+    rescued = error <= .041 && (file == 0 || aligned)
+    if rescued {
+        solved |= 1 << file
+    }
     return rescued
 }
 
@@ -120,4 +265,24 @@ test "find and locate the first vessel" {
     assert bearings == 3
     assert !mark(.11, .23)
     assert mark(.571, .412)
+}
+
+test "the recorded bearings predict an intercept and the radio stays frozen" {
+    init(1)
+    for epoch in 0..2 {
+        for i in 0..3 {
+            tune(station[i].khz)
+            step(1.0)
+        }
+        if epoch == 0 {
+            assert later()
+        }
+    }
+    assert report == 2 && meeting > 0.0
+    predict(meeting)
+    assert aligned && mark(aheadX, aheadY)
+    let old = khz
+    tune(758.0)
+    step(1.0)
+    assert khz == old
 }

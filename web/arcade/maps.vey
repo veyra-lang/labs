@@ -1,0 +1,250 @@
+// Four little towns. The walls, stairs and roofs here are used to build
+// both the rendered geometry and the collision intervals. Coordinates are
+// the minimum corner. A roof is a slab with real navigable space below it.
+fn steps(x: int, z: int, dx: int, dz: int, count: int, width: int, h: real, mat: int) {
+    for s in 0..count {
+        box(x + dx * s, 0.0, z + dz * s, dx == 0 ? width : 1,
+            real(s + 1) * h / countReal(count), dz == 0 ? width : 1, mat, s % 2)
+    }
+}
+
+fn countReal(n: int) -> real = real(max(1, n))
+
+fn crate(x: int, z: int, h: real = 1.65, paint: int = 0) {
+    box(x, .0, z, 2, h, 2, 3, paint)
+}
+
+fn portal(x: int, z: int, w: int, across: bool, height: real, mat: int, color: int) {
+    box(x, .0, z, 1, height, 1, mat, color)
+    box(x + (across ? w - 1 : 0), .0, z +
+            (across ? 0 : w - 1), 1, height, 1, mat, color)
+    box(x, height - 1.0, z, across ? w : 1, 1.0, across ? 1 : w, mat, color)
+}
+
+fn ringWall(base: int, h: real) {
+    box(-28, .0, -24, 56, h, 1, base, 0)
+    box(-28, .0, 23, 56, h, 1, base, 1)
+    box(-28, .0, -23, 1, h, 46, base, 0)
+    box(27, .0, -23, 1, h, 46, base, 1)
+}
+
+fn common() {
+    for t in 0..2 {
+        let dir = t == 0 ? -1.0 : 1.0
+        setSite(t, dir * 22.0, .0, .0)
+        for k in 0..6 {
+            addSpawn(dir * (23.5 + real(k % 2)), 0.0, real(k * 5) - 12.5, t)
+        }
+        pickup(dir * 22.0, 0.0, -17.5, 0)
+        pickup(dir * 22.0, 0.0, 17.5, 1)
+        pickup(dir * 20.5, 0.0, 6.0, 2)
+    }
+    setSite(2, -7.0, .0, -14.0)
+    setSite(3, .0, .0, .0)
+    setSite(4, 7.0, .0, 14.0)
+    setSite(5, .0, .0, .0)
+}
+// 1996. Two staggered bottling sheds, with open doors under the skybridge.
+// The central cross street runs under the bridge and around both buildings.
+fn bottling() {
+    ringWall(1, 3.8)
+    for t in 0..2 {
+        let x = t == 0 ? -17 : 5
+        let z = t == 0 ? -10 : -1
+        let side = t == 0 ? -1 : 1
+        let outside = t == 0 ? -11 : 10
+        let inner = t == 0 ? 0 : -1
+        box(x, .0, z, 1, 5.6, 3, 1, t)
+        box(x, .0, z + 8, 1, 5.6, 3, 1, t)
+        box(x + 11, .0, z, 1, 5.6, 3, 1, t)
+        box(x + 11, .0, z + 8, 1, 5.6, 3, 1, t)
+        box(x, .0, outside, 12, 5.6, 1, 1, t)
+        box(x, .0, inner, 4, 5.6, 1, 1, t)
+        box(x + 8, .0, inner, 4, 5.6, 1, 1, t)
+        box(x + 4, 3.6, inner, 4, 2.0, 1, 2, t)
+        box(x, 5.6, z - 1, 12, .44, 13, 5, t)
+        box(x + 1, 6.04, z + 2, 3, 1.4, 3, 2, t)
+        box(x + 8, 6.04, z + 7, 2, 1.0, 2, 2, 1 - t)
+        box(x + 1, 3.75, z, 10, 1.85, 1, 2, t)
+        crate(x + 2, z + 2)
+        crate(x + 7, z + 6, 1.15, t)
+        let sx = t == 0 ? -19 : 17
+        steps(sx, t == 0 ? 8 : -9, 0, side, 14, 2, 6.04, 5)
+        pad(real(x + 6), .0, real(t == 0 ? -13 : 13), .0, 14.4, real(-side) * 6.0)
+        prop(0, real(x + 6), 4.6, real(inner) +
+                (t == 0 ? 1.025 : -.025), t == 0 ? 0.0 : PI, .77, t)
+        prop(9, real(x + 2), 6.04, real(z + 7), .0, .9, t)
+        prop(2, real(x + 6), 6.04, real(z + 3), real(side) * .4, 1.42, t)
+        prop(1, real(x + 6), 5.5, real(z + 5), .0, 1.3, 1)
+        pickup(real(x + 6), 6.04, real(z + 5), 1)
+    }
+    // A diagonal pair of accessible ledges never blocks the lower tunnel.
+    box(-6, 5.6, -4, 4, .44, 4, 5, 0)
+    box(-2, 5.6, -4, 4, .44, 8, 5, 1)
+    box(2, 5.6, 0, 4, .44, 4, 5, 0)
+    box(-4, 0.0, -4, 1, 5.6, 1, 2, 0)
+    box(3, 0.0, 3, 1, 5.6, 1, 2, 1)
+    box(-16, .0, 11, 8, 2.85, 3, 4, 1)
+    box(-16, .0, 14, 3, 2.85, 6, 4, 2)
+    box(8, .0, -14, 8, 2.85, 3, 4, 0)
+    box(13, .0, -20, 3, 2.85, 6, 4, 3)
+    box(-3, .0, -19, 8, 2.85, 3, 4, 0)
+    box(-5, .0, 16, 8, 2.85, 3, 4, 1)
+    box(-3, 2.85, -19, 6, 2.85, 3, 4, 2)
+    box(-3, 2.85, 16, 6, 2.85, 3, 4, 3)
+    crate(-4, 5, 1.15)
+    crate(2, -7, 1.15, 1)
+    crate(9, -7)
+    crate(-11, 5)
+    crate(7, 18)
+    crate(-9, -20)
+    portal(-4, -11, 8, true, 4.5, 2, 3)
+    portal(-4, 10, 8, true, 4.5, 2, 3)
+    for k in 0..5 {
+        prop(1, real(k * 10 - 20), 3.7, -23.0, .0, 1.0, k % 2)
+        prop(1, real(k * 10 - 20), 3.7, 23.0, PI, 1.0, k % 2)
+    }
+    prop(0, .0, 4.1, -10.97, .0, .7, 2)
+    prop(0, .0, 4.1, 10.97, PI, .7, 2)
+    pickup(.0, 6.04, .0, 2)
+}
+// Daylight pier. A boardwalk above a circular market and four kiosks.
+fn reef() {
+    ringWall(9, 1.45)
+    for j in 0..4 {
+        let x = j % 2 == 0 ? -17 : 11
+        let z = j < 2 ? -17 : 10
+        let t = (j + j / 2) % 2
+        box(x, 0.0, z, 6, 2.8, 4, 7, t)
+        box(x, 2.8, z, 6, .45, 4, 6, t)
+        box(x + 1, .0, z + 5, 4, 1.0, 1, 9, t)
+        prop(6, real(x + 3), 3.25, real(z + 2), .0, 1.1, t)
+        prop(3, real(x - 2), .0, real(z + 1), real(j) * .8, 1.1, t)
+        prop(3, real(x + 5), .0, real(z + 7), real(j), .82, t)
+    }
+    for j in 0..2 {
+        let x = j == 0 ? -10 : 7
+        box(x, .0, -5, 3, 3.8, 10, 8, j)
+        box(x + 1, 3.8, -1, 1, 1.4, 2, 7, j)
+        steps(x, 12, 0, -1, 8, 3, 3.8, 9)
+        steps(x, -13, 0, 1, 8, 3, 3.8, 9)
+        pad(real(x) + 1.5, .0, 16.0, .0, 12.4, -7.2)
+        prop(2, real(x) + 1.5, 3.8, -3.0, .0, 1.0, j)
+    }
+    box(-7, 3.4, -4, 14, .4, 3, 9)
+    box(-7, 3.4, 1, 14, .4, 3, 9)
+    pickup(.0, 3.8, 2.5, 0)
+    pickup(.0, 3.8, -2.5, 1)
+    for i in 0..2 {
+        let z = i == 0 ? -12 : 9
+        box(-3, 0.0, z, 6, 1.12, 3, 7, i)
+        prop(6, .0, 1.12, real(z) + 1.5, .0, 1.25, 1 - i)
+        prop(11, .0, 4.0, real(z) + 1.5, .0, 1.4, i)
+        let xx = i == 0 ? -16 : 13
+        box(xx, .0, -1, 3, 2.1, 2, 8, i)
+        prop(2, real(xx) + 1.5, 2.1, .0, .0, 1.0, i)
+        prop(3, real(xx) + 1.5, .0, -8.0, .0, 1.35, i)
+    }
+    prop(8, 0.0, 7.0, 0.0, PI * .5, 1.6, 0)
+    portal(-3, -18, 6, true, 4.0, 7, 0)
+    portal(-3, 17, 6, true, 4.0, 7, 1)
+    crate(-6, -6, 1.1)
+    crate(4, 4, 1.1, 1)
+}
+// Midnight street with tiled ramen shops and a rooftop shortcut on each side.
+fn noodles() {
+    setSite(2, -9.0, 0.0, -14.0)
+    setSite(4, 9.0, 0.0, 14.0)
+    ringWall(11, 4.4)
+    for k in 0..2 {
+        let x = k == 0 ? -17 : 12
+        let s = k == 0 ? 1 : -1
+        for t in 0..2 {
+            let z = t == 0 ? -19 : 9
+            box(x, .0, z, 5, 4.7, 10, 11, k)
+            box(x, 4.7, z, 5, .3, 10, 12, t)
+            prop(5, real(x) + 2.5, 5.0, real(z + 5), .0, 1.5, k)
+            prop(0, real(x) + (k == 0 ? 5.015 : -.015), 3.5,
+                real(z + 5), real(s) * PI * .5, 1.0, t + 3)
+        }
+        box(x, 4.6, -9, 4, .4, 18, 5, k)
+        box(x + 1, .0, -6, 1, 4.6, 1, 11, k)
+        box(x + 1, .0, 5, 1, 4.6, 1, 11, k)
+        pad(real(x) + 2.0, .0, -7.5, real(s) * 6.0, 11.0, 2.0)
+        pad(real(x) - real(s) * 3.0 + 2.5, .0, .0, real(s) * 5.5, 14.2, .0)
+        pickup(real(x) + 2.0, 5.0, .0, 2)
+        let a = k == 0 ? -7 : 4
+        box(a, .0, -7, 3, 3.4, 4, 11, k)
+        box(a, .0, 3, 3, 3.4, 4, 11, k)
+        box(a, 3.2, -3, 3, .2, 6, 12, 1 - k)
+        prop(4, real(a) + 1.5, 3.4, .0, real(s) * PI * .5, 1.2, k)
+        steps(a, k == 0 ? -15 : 14, 0, s, 8, 3, 3.4, 11)
+        box(a + 1, .0, k == 0 ? 10 : -12, 2, 1.3, 2, 11, k)
+    }
+    for i in 0..4 {
+        let z = i < 2 ? -17 : 14
+        let x = i % 2 == 0 ? -3 : 1
+        box(x, .0, z, 2, 2.65, 3, 11, i % 2)
+        box(x, 2.65, z, 2, .4, 3, 12, 1 - i % 2)
+    }
+    portal(-4, -10, 8, true, 5.35, 12, 1)
+    portal(-4, 9, 8, true, 5.35, 12, 0)
+    prop(5, 0.0, 7.0, 0.0, .0, 2.0, 0)
+    prop(11, 0.0, 5.4, -10.0, .0, 1.7, 1)
+    prop(11, 0.0, 5.4, 10.0, .0, 1.7, 0)
+}
+// An archipelago of ice cream mesas with a central mine bridge.
+fn canyon() {
+    ringWall(13, 2.2)
+    for k in 0..2 {
+        let a = k == 0 ? -18 : 10
+        let b = k == 0 ? -18 : 11
+        box(a, 0.0, b, 8, 2.5, 7, 13, k)
+        box(a + 1, 2.5, b + 1, 6, 2.0, 5, 13, 1 - k)
+        box(a + 1, 4.5, b + 1, 6, .55, 5, 15, k)
+        prop(8, real(a) + 4.0, 7.3, real(b) + 3.5, 0.0, 1.2, k)
+        let x = k == 0 ? -16 : 11
+        let z = k == 0 ? 7 : -17
+        box(x, .0, z, 5, 3.4, 10, 14, k)
+        box(x, 3.4, z, 5, .45, 10, 15, k)
+        steps(x, k == 0 ? -2 : 1, 0, k == 0 ? 1 : -1, 9, 3, 3.85, 9)
+        prop(7, real(x) + 2.0, 3.85, real(z) + 4.0, .0, 1.2, k)
+        let s = k == 0 ? -8 : 5
+        box(s, .0, -6, 3, 4.8, 12, 13, k)
+        box(s, 4.8, -6, 3, .5, 12, 15, k)
+        pad(real(s) + 1.5, .0, 8.0, .0, 14.0, -6.0)
+        pickup(real(s) + 1.5, 5.3, .0, 1)
+        prop(7, real(s) + 1.5, 5.3, 4.0, .0, 1.15, k)
+        prop(7, real(x) + 3.0, .0, real(k == 0 ? -5 : 5), .0, 1.3, 1 - k)
+        let q = k == 0 ? -3 : 0
+        let v = k == 0 ? -17 : 11
+        box(q, .0, v, 3, 2.8, 6, 14, k)
+        box(q, 2.8, v, 3, .45, 6, 15, 1 - k)
+    }
+    box(-5, 4.8, -2, 10, .5, 4, 9)
+    prop(0, .0, 4.8, 2.02, .0, .7, 5)
+    prop(0, .0, 4.8, -2.02, PI, .7, 5)
+    crate(-4, -6, 1.3)
+    crate(2, 4, 1.3)
+    crate(-19, 3, 1.55)
+    crate(17, -5, 1.55, 1)
+}
+
+pub fn makeTown(id: int) {
+    area = clamp(id, 0, 3)
+    beginTown(56, 48)
+    common()
+    if area == 0 {
+        bottling()
+    }
+    if area == 1 {
+        reef()
+    }
+    if area == 2 {
+        noodles()
+    }
+    if area == 3 {
+        canyon()
+    }
+    compressTown()
+}

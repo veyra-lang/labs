@@ -1,3 +1,15 @@
+import { buildAgentContext } from '../web/agent-context/build.mjs'
+import { buildArcade } from '../web/arcade/build.mjs'
+import { buildPowder } from '../web/powder/build.mjs'
+import { buildTen } from '../web/ten/build.mjs'
+import { buildInstall } from '../web/site/install.mjs'
+import { buildProjects } from './projects.mjs'
+import { buildExperiments } from '../web/ideas/build.mjs'
+import { buildStudio } from '../web/studio/build.mjs'
+import { buildStudioOffline } from '../web/studio/offline/build.mjs'
+import { buildBuilder } from '../web/builder/build.mjs'
+import { buildCompilation } from '../web/compilation/build.mjs'
+import { buildRelay } from '../web/relay/build.mjs'
 import { buildNetwork } from '../web/network/build.mjs'
 import { fileURLToPath } from 'node:url'
 import { common, file, url } from '../web/site/base.mjs'
@@ -19,6 +31,17 @@ export async function site() {
     filter: path => !path.split(/[\\/]/).at(-1).startsWith('.'),
   })
   await common()
+  await buildInstall()
+  await buildTen()
+  await buildPowder()
+  await buildArcade()
+  await buildAgentContext()
+  await buildCompilation()
+  await buildBuilder()
+  await buildStudio()
+  await buildStudioOffline()
+  await buildExperiments()
+  await buildRelay()
   await buildGuide()
   await landing(chapters.map(c => c[0]))
   tour()
@@ -27,7 +50,7 @@ export async function site() {
   await buildCharts()
   await buildWorkshop()
   await buildMotion()
-  buildCases()
+  buildCases(await buildProjects())
   const paths = readdirSync('docs', { recursive: true })
     .filter(p => p.endsWith('.html'))
     .sort()

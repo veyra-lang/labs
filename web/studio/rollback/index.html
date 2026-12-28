@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10172b">
+  <link rel="icon" href="__FAVICON__">
+  <title>Lantern Circuit · Veyra Studio</title>
+  <style>/*STYLE*/</style>
+</head>
+<body>
+  <header>
+    <a id="studio" href="./start.html#orchard/en">Studio</a>
+    <h1 data-t="Lantern Circuit|Круг фонаря">Lantern Circuit</h1>
+    <nav>
+      <button id="files" data-t="Files|Файлы">Files</button>
+      <button id="lang" aria-label="RU · На русском">RU</button>
+    </nav>
+  </header>
+  <main>
+    <div id="field">
+      <canvas id="ring" width="720" height="720" role="img"></canvas>
+      <div id="finish" hidden>
+        <p id="finalScore"></p>
+        <h2 id="finalTitle"></h2>
+        <button id="watch" data-t="Watch replay|Смотреть повтор">Watch replay</button>
+      </div>
+    </div>
+    <div id="playPanel">
+    <section id="story">
+      <h2 id="goal"></h2>
+      <p id="instructions"></p>
+    </section>
+    <section id="scores" aria-label="Players"></section>
+    <section id="steer" hidden>
+      <button id="switch"><span data-t="Switch lane|Сменить круг">Switch lane</span><kbd data-t="Space|Пробел">Space</kbd></button>
+      <button id="dash"><span data-t="Dash|Рывок">Dash</span><kbd id="cooldown">Shift</kbd></button>
+    </section>
+    <section id="actions">
+      <div class="row" id="startRow">
+        <button id="start" class="primary" data-t="Race for 20 s|Играть 20 секунд">Race for 20 s</button>
+        <button id="connect" data-t="Multiplayer|С друзьями">Multiplayer</button>
+      </div>
+      <div class="row" id="liveRow" hidden>
+        <button id="pause">Pause</button>
+        <button id="reset" data-t="Back to start|К старту">Restart</button>
+        <button id="roomView" data-t="Room|Комната" hidden>Room</button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+    </section>
+    <section id="lab">
+      <div id="setup">
+        <label id="countLabel"><span data-t="Moths|Мотыльки">Moths</span>
+          <select id="count"><option>2</option><option>3</option><option>4</option></select>
+        </label>
+        <label class="latency">
+          <span><span data-t="Input delay|Задержка">Input delay</span><output id="delayLabel" for="delay"></output></span>
+          <input type="range" min="0" max="60" step="3" value="15" id="delay">
+        </label>
+      </div>
+      <label id="lossLabel"><input type="checkbox" id="loss"><span data-t="Drop and reorder packets|Терять пакеты и менять их порядок">Drop and reorder packets</span></label>
+      <div id="metrics">
+        <div><small data-t="Confirmed|Подтверждено">Confirmed</small><span id="confirmed">0 / 0</span></div>
+        <div><small data-t="Corrections|Поправок">Corrections</small><span id="fixes">0</span></div>
+        <div><small data-t="Deepest rewind|Максимум">Deepest rewind</small><span id="rewind">0</span></div>
+      </div>
+      <div class="row links">
+        <button id="lesson" data-t="See a late move|Разобрать перехват">See a late move</button>
+        <button id="source" data-t="Edit rules|Код игры">Edit rules</button>
+      </div>
+    </section>
+    </div>
+  </main>
+
+  <dialog id="lessonView" aria-labelledby="lessonHeading">
+    <div class="heading"><h2 id="lessonHeading" data-t="A late interception|Поздний перехват">A late interception</h2><button data-close>×</button></div>
+    <div class="study">
+      <canvas id="studyRing" width="720" height="720" role="img"></canvas>
+      <div class="stack">
+        <div class="pair"><button id="predicted" data-t="Prediction|Прогноз">Prediction</button><button id="corrected" data-t="After replay|После отката">After replay</button></div>
+        <output id="lessonScore"></output>
+        <p id="lessonText"></p>
+        <label id="counterLabel" class="check"><input type="checkbox" id="counter"><span data-t="Try your own dash|Попробовать свой рывок">Try your own dash</span></label>
+        <label class="latency" id="response" hidden>
+          <span><span data-t="Dash tick|Шаг рывка">Dash tick</span><output id="responseTick" for="responseAt">14</output></span>
+          <input id="responseAt" type="range" min="1" max="24" step="1" value="14">
+        </label>
+        <p id="lessonProof" class="caption"></p>
+        <button id="realMove" hidden></button>
+        <button id="lessonSave" data-t="Save test recording|Сохранить проверку">Save test recording</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="review" aria-labelledby="reviewTitle">
+    <div class="heading"><h2 id="reviewTitle" data-t="Verified replay|Проверенный повтор">Verified replay</h2><button data-close>×</button></div>
+    <div class="study">
+      <canvas id="replayRing" width="720" height="720" role="img"></canvas>
+      <div class="stack">
+        <output id="reviewScore"></output>
+        <label class="latency">
+          <span><span data-t="Tick|Шаг">Tick</span><output id="cursorText" for="cursor"></output></span>
+          <input id="cursor" type="range" min="0" max="0" step="1" value="0">
+        </label>
+        <div class="row"><button id="playback" class="primary">Play</button><button id="single" data-t="One tick|Один шаг">One tick</button></div>
+        <p id="reviewProof" class="caption"></p>
+        <button id="raceFromHere" data-t="Take over from here|Играть с этого шага">Take over from here</button>
+        <button id="compareTape" data-t="Compare another recording|Сравнить с другой записью"></button>
+        <input hidden type="file" id="otherTape" accept=".json,application/json">
+        <p id="comparison" class="caption" role="status" hidden></p>
+        <button id="saveReview" data-t="Save recording|Сохранить повтор">Save recording</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="downloads" aria-labelledby="downloadsTitle">
+    <div class="heading"><h2 id="downloadsTitle" data-t="Game files|Файлы игры">Game files</h2><button data-close>×</button></div>
+    <div class="stack">
+      <button id="saveMatch" data-t="Save confirmed inputs|Скачать подтверждённые команды">Save confirmed inputs</button>
+      <button id="openMatch" data-t="Open and verify a recording|Открыть и проверить повтор">Open and verify a recording</button>
+      <input hidden type="file" id="recordFile" accept=".json,application/json">
+      <p id="fileStatus" class="caption"></p>
+      <hr>
+      <button id="standalone" class="primary" data-t="Game for offline play · HTML|Игра без сети · HTML">Game for offline play · HTML</button>
+      <button id="package" data-t="Editable project · ZIP|Проект с исходниками · ZIP">Editable project · ZIP</button>
+      <button id="saveSource" data-t="Rules · lantern.vey|Правила · lantern.vey">Rules · lantern.vey</button>
+      <p class="caption" data-t="The game includes its rules. Invites and network addresses stay out of downloads.|Правила входят в игру. Приглашения и адреса участников в файлы не попадают."></p>
+      <p role="alert" id="fileError" class="error"></p>
+    </div>
+  </dialog>
+
+  <dialog id="rulesEditor" aria-labelledby="rulesHeading">
+    <div class="heading"><h2 id="rulesHeading">lantern.vey</h2><button data-close>×</button></div>
+    <div class="stack">
+      <p data-t="Change sprint from 42 to 50. Try the late interception again. Keep start(players) and advance(a, b, c, d).|Измени sprint с 42 на 50 и проверь перехват ещё раз. Оставь функции start(players) и advance(a, b, c, d)."></p>
+      <textarea id="sourceCode" maxlength="32768" autocapitalize="off" spellcheck="false" aria-label="Veyra"></textarea>
+      <p id="sourceNote" class="caption"></p>
+      <div class="row"><button id="restoreSource" data-t="Original|Исходник">Original</button><button id="applySource" class="primary" data-t="Try rules|Попробовать">Try rules</button></div>
+      <p role="alert" id="sourceError" class="error"></p>
+    </div>
+  </dialog>
+
+  <dialog id="room" aria-labelledby="roomHeading">
+    <div class="heading"><h2 id="roomHeading" data-t="Play together|Игра с друзьями">Play together</h2><button data-close>×</button></div>
+    <div id="roomBody" class="stack"></div>
+  </dialog>
+  <script type="text/plain" id="rules">/*RULES*/</script>
+  <script>/*PROGRAM*/</script>
+  <!--LICENSE-->
+</body>
+</html>

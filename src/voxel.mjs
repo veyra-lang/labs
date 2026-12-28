@@ -11,15 +11,14 @@ function header(w) {
 export function voxelWorld(vm, name) {
   const spec = vm.manifest?.worlds?.find(w => w.name === name)
   if (!spec) throw Error('World not found: ' + name)
-  const key = name + '_',
-    cells = vm.arrays[key + 'cells'],
-    dirty = vm.arrays[key + 'dirty']
+  const key = name + '_'
   const { side, chunkX, chunkZ } = spec
   const head = header(spec)
   const functions = {}
   for (const [k, v] of Object.entries(vm.exports))
     if (k.startsWith(key) && typeof v === 'function') functions[k.slice(key.length)] = v
   function dirtyChunks() {
+    const dirty = vm.arrays[key + 'dirty']
     const ids = []
     for (let i = 0; i < dirty.length; i++) {
       let m = dirty[i] >>> 0
@@ -45,6 +44,7 @@ export function voxelWorld(vm, name) {
     return vm.arrays[key + 'faces'].subarray(0, 2 * n)
   }
   function save() {
+    const cells = vm.arrays[key + 'cells']
     // Split runs at 65,535 and fall back to raw bytes in high-entropy worlds.
     const bytes = new Uint8Array(head.length + 1 + cells.length)
     bytes.set(head)
@@ -65,6 +65,8 @@ export function voxelWorld(vm, name) {
     return bytes.slice(0, off)
   }
   function restore(bytes) {
+    const cells = vm.arrays[key + 'cells'],
+      dirty = vm.arrays[key + 'dirty']
     if (bytes instanceof ArrayBuffer) bytes = new Uint8Array(bytes)
     if (
       !(bytes instanceof Uint8Array) ||
@@ -125,7 +127,9 @@ export function voxelWorld(vm, name) {
     ...functions,
     vm,
     spec,
-    cells,
+    get cells() {
+      return vm.arrays[key + 'cells']
+    },
     dirtyChunks,
     mesh,
     origin,

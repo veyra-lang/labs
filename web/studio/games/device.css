@@ -1,0 +1,145 @@
+.meters {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px clamp(8px, 2vw, 24px);
+  font:
+    500 13px/1.26 system-ui,
+    sans-serif;
+}
+.meters > div {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  color: #c3cdd5;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.meters strong {
+  font: 650 13px/1.26 var(--mono, monospace);
+  color: #fff3cc;
+}
+.gamepad {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  width: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.gamepad:empty {
+  display: none;
+}
+.direction-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 42px);
+  grid-template-rows: repeat(2, 42px);
+  gap: 1px;
+}
+.action-pad {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-left: auto;
+}
+.gamepad button {
+  margin: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 5px;
+  border: 1px solid #63717b;
+  color: #f6faf8;
+  background: #354045eb;
+  border-radius: 10px;
+  font: 650 13px/1.15 system-ui;
+  cursor: pointer;
+}
+.gamepad .pad-key {
+  min-height: 47px;
+  min-width: 60px;
+  max-width: 145px;
+  overflow-wrap: anywhere;
+  background: #bb4b25;
+  color: #fff4ec;
+  border-color: #e48765;
+  padding: 8px 13px;
+}
+.gamepad .held,
+.gamepad .held:hover {
+  background: #96e2cf;
+  color: #15232a;
+}
+.face-left {
+  grid-area: 2/1;
+}
+.face-right {
+  grid-area: 2/3;
+}
+.face-up {
+  grid-area: 1/2;
+}
+.face-down {
+  grid-area: 2/2;
+}
+.pad-arrow i {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-top: 2px solid currentColor;
+  border-left: 2px solid currentColor;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.face-down i {
+  transform: rotate(225deg);
+}
+.face-left i {
+  transform: rotate(-45deg);
+}
+.face-right i {
+  transform: rotate(135deg);
+}
+@media (pointer: coarse), (max-width: 860px) {
+  .gamepad:not(:empty) {
+    display: flex;
+    padding: 5px 10px;
+  }
+  .meters {
+    font-size: 11px;
+  }
+  .meters > div {
+    gap: 4px;
+  }
+  .meters strong {
+    font-size: 12px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .gamepad:not(:empty) {
+    position: absolute;
+    bottom: 2px;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .gamepad button {
+    pointer-events: auto;
+  }
+  .direction-pad {
+    grid-template-columns: repeat(3, 39px);
+    grid-template-rows: repeat(2, 39px);
+  }
+}

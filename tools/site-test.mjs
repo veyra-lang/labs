@@ -1,3 +1,6 @@
+import { samples as comparisons } from '../web/site/examples.mjs'
+import { catalog } from '../gallery/catalog.mjs'
+import { independentApps } from '../web/site/landing.mjs'
 import { chromium, webkit } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
 import {
@@ -28,8 +31,10 @@ const tests = [
       const before = await loc.textContent()
       await p.click('#grow')
       assert.notEqual(before, await loc.textContent())
-      for (const n of [0, 1, 2]) {
-        await p.click('[data-case="' + n + '"]')
+      for (const [n, example] of comparisons.entries()) {
+        if (await p.locator('#choose-example').isVisible())
+          await p.selectOption('#choose-example', String(n))
+        else await p.click('[data-case="' + n + '"]')
         for (const lang of ['Rust', 'TypeScript', 'C++', 'Go', 'Python']) {
           await p
             .locator('[data-lang="' + lang + '"]')
@@ -40,11 +45,14 @@ const tests = [
         await p.click('#execute')
         assert.equal(
           await p.locator('#answer').textContent(),
-          'main() → ' + [2, 341, 14][n] + '   ✓',
+          'main() → ' + example.result + '   ✓',
         )
       }
       await p.click('[data-filter=game]')
-      assert.equal(await p.locator('.demo-entry:visible').count(), 12)
+      assert.equal(
+        await p.locator('.demo-entry:visible').count(),
+        catalog.concat(independentApps).filter(item => item.game).length,
+      )
       const drive = p.locator('#demo-leonida-drive')
       assert.equal(await drive.locator('a').count(), 1)
       assert.equal(await drive.locator('a').getAttribute('href'), 'https://leonida-drive.io/')
@@ -55,7 +63,10 @@ const tests = [
       await p.fill('#find-demo', '')
       await p.click('[data-filter=app]')
       assert.ok(await drive.isHidden())
-      assert.equal(await p.locator('.demo-entry:visible').count(), 12)
+      assert.equal(
+        await p.locator('.demo-entry:visible').count(),
+        catalog.concat(independentApps).filter(item => !item.game).length,
+      )
       await p.fill('#find-demo', 'wind works')
       assert.equal(await p.locator('.demo-entry:visible').count(), 1)
       await p.fill('#find-demo', '')
@@ -75,7 +86,8 @@ const tests = [
       assert.match(await p.locator('#other-src').textContent(), /extern/)
       await p.click('#close')
       await p.click('[data-mode=native]')
-      assert.equal(await p.locator('#language option').count(), 3)
+      assert.equal(await p.locator('#language option').count(), 4)
+      assert.equal(await p.locator('#language option').last().textContent(), 'Earlier Veyra')
       await p.locator('#group').selectOption('Images')
       assert.equal(await p.locator('.task').count(), 10)
       await p.click('#reset')
@@ -166,7 +178,7 @@ for (const [id] of entries)
       switch (id) {
         case 'sheet': {
           await press('ArrowRight')
-          assert.match(await sample.textContent(), /3 \/ 65,536 cells/)
+          assert.match(await sample.textContent(), /10 \/ 65,536 cells/)
           const list = sample.getByRole('listbox')
           await list.press('End')
           await p.waitForFunction(
@@ -245,7 +257,7 @@ for (const [id] of entries)
           await p.locator('.tag').first().click()
           await p.click('#shift')
           assert.equal(await p.locator('.tag').nth(1).textContent(), 'A · 1')
-          assert.match(await sample.locator('output').textContent(), /1 DOM move/)
+          assert.match(await sample.locator('#key-result').textContent(), /1 DOM move/)
           await sample.locator('summary').first().click()
           await button('Next').click()
           await button('13').click()

@@ -2,7 +2,7 @@
 // and HTML escaping. Third-party scripts and string compilation stay disabled.
 import { createHash } from 'node:crypto'
 
-export function protect(markup) {
+export function protect(markup, { localFrames = false } = {}) {
   const sources = new Set()
   for (const [, attrs, text] of markup.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
     if (/\bsrc\s*=/.test(attrs) || /\btype="text\/plain"/.test(attrs)) continue
@@ -14,6 +14,7 @@ export function protect(markup) {
     "base-uri 'none'",
     "form-action 'none'",
     "object-src 'none'",
+    ...(localFrames ? ["frame-src 'self'"] : []),
     "script-src 'self' 'wasm-unsafe-eval' " + [...sources].join(' '),
     "script-src-attr 'none'",
     "worker-src 'self' blob:",

@@ -1,46 +1,117 @@
 .scope,
+.readout,
 .obs,
-.guide {
+.guide,
+.actions {
   position: absolute;
   pointer-events: none !important;
+  text-shadow:
+    0 2px 8px #010613,
+    0 1px 3px #010613;
 }
-.scope {
-  left: 5vw;
-  top: 7%;
-  text-shadow: 0 2px 14px #000;
+.scope,
+.readout {
+  top: 5.7%;
+}
+.scope,
+.actions,
+.guide {
+  left: 4%;
+}
+.readout,
+.obs {
+  right: 4%;
+  text-align: right;
 }
 .scope h1 {
   font: 700 clamp(25px, 3vw, 54px)/1.08 Title;
-  margin: 12px 0;
   color: #e7edff;
   letter-spacing: -0.04em;
+  margin: 10px 0 16px;
 }
-.scope p,
-.guide {
-  color: #a7b6d2;
+.scope .legend {
+  display: flex;
+  gap: 14px;
   font-size: 13px;
-  margin: 0;
+  font-weight: 800;
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  color: #73ffd7;
+  gap: 8px;
+}
+.legend span:before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.legend span + span {
+  color: #ff9adc;
+}
+.legend span + span:before {
+  width: 7px;
+  height: 7px;
+  border-radius: 0;
+  border: 1.75px solid currentColor;
+  background: none;
+  transform: rotate(45deg);
 }
 .plate,
-.obs {
-  font: 500 13px Plex;
-  letter-spacing: 0.1em;
+.obs,
+.readout {
+  font:
+    500 13px/1.35 Plex,
+    monospace;
+  letter-spacing: 0.045em;
   color: var(--a);
 }
-.obs {
-  right: 4%;
-  bottom: 6%;
-  text-align: right;
-}
-.obs em {
+.readout span,
+.readout strong {
   display: block;
-  color: white;
-  margin-top: 8px;
-  font-style: normal;
 }
-.guide {
-  bottom: 6%;
-  left: 5%;
+.readout strong {
+  color: white;
+  font-size: clamp(23px, 2.4vw, 36px);
+  padding: 4px 0 0;
+}
+#elapsed {
+  color: #e5e9f4;
+}
+.actions {
+  bottom: 8.7%;
+  display: flex;
+  gap: 7px;
+}
+.actions button {
+  pointer-events: auto;
+  background: #091122d9;
+  border: 1px solid #ffffff50;
+}
+.actions #near,
+.actions #far {
+  font:
+    500 21px/1 Plex,
+    monospace;
+  min-width: 37px;
+  padding: 0;
+}
+.actions #cohort {
+  background: #a7c3ff;
+  color: #0a1a39;
+  border-color: transparent;
+}
+.actions #cohort.active {
+  background: #73ffd7;
+}
+.actions #core {
+  color: #ffd9f2;
+}
+.actions button:hover {
+  filter: brightness(1.3);
 }
 #canvas {
   cursor: grab;
@@ -48,18 +119,241 @@
 #canvas:active {
   cursor: grabbing;
 }
-@media (max-width: 720px) {
-  .scope {
-    top: 5%;
+#canvas.picking,
+#canvas.picking:active {
+  cursor: crosshair;
+}
+.guide,
+.obs {
+  bottom: 3.85%;
+}
+.guide {
+  color: #d4def2;
+  font-size: 13px;
+}
+.obs em {
+  display: block;
+  color: white;
+  margin-top: 6px;
+  font-style: normal;
+}
+#resume {
+  inset: 18px auto auto 50%;
+  transform: translateX(-50%);
+  height: auto;
+  width: auto;
+  min-height: 36px;
+  font-size: 13px;
+  padding: 8px 14px;
+  background: #152542;
+  border: 1px solid #e1edff88;
+  border-radius: 18px;
+  backdrop-filter: none;
+}
+#tools {
+  gap: 9px;
+}
+#tools input {
+  max-width: 112px;
+}
+#tools button {
+  padding: 0 13px;
+}
+#tools select {
+  min-width: 100px;
+}
+#message {
+  bottom: 17%;
+}
+@media (min-width: 701px) and (max-width: 1100px) {
+  #tools {
+    gap: 7px;
+  }
+  #tools label {
+    gap: 4px;
+  }
+  #tools .range {
+    padding: 0;
+  }
+  #tools input {
+    max-width: 9.5vw;
+  }
+}
+@media (max-width: 700px) {
+  .scope,
+  .readout {
+    top: 3.2%;
+  }
+  .plate,
+  .readout,
+  .obs {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  .readout strong {
+    padding: 1px 0;
+    font-size: 21px;
+  }
+  .scope h1 {
+    font-size: 21px;
+    max-width: 54vw;
+    margin: 7px 0 9px;
+  }
+  .scope .legend {
+    flex-wrap: wrap;
+    font-size: 11px;
+    gap: 9px;
+  }
+  .legend span {
+    gap: 5px;
+  }
+  .actions {
+    bottom: max(12%, 61px);
+    width: 92%;
+    gap: 5px;
+  }
+  .actions button {
+    font-size: 11px;
+    min-height: 34px;
+    padding: 0 7px;
+    flex: auto;
+  }
+  .actions #near,
+  .actions #far {
+    min-width: 32px;
+    flex: 0 0 32px;
+  }
+  .guide,
+  .obs {
+    bottom: 1.8%;
+    font-size: 11px;
+    line-height: 1.35;
   }
   .guide {
-    font-size: 11px;
-    width: 50%;
+    width: calc(92% - 155px);
   }
+  .obs em {
+    margin-top: 0;
+  }
+  #resume {
+    top: calc(3.2% + 100px);
+    left: 4%;
+    transform: none;
+    font-size: 11px;
+    padding: 6px 11px;
+    min-height: 32px;
+  }
+  #tools {
+    gap: 5px 8px;
+  }
+  #tools input[type='range'] {
+    max-width: 19vw;
+  }
+  #tools select,
+  #tools button {
+    min-width: 0;
+    padding: 0 8px;
+  }
+  #tools .range {
+    flex: 1;
+  }
+  #tools .range output {
+    width: auto;
+  }
+  #tools .range span {
+    flex: 1;
+  }
+}
+@media (max-width: 370px) {
+  .scope h1 {
+    font-size: 18px;
+  }
+  .actions button {
+    font-size: 10px;
+    padding: 0 5px;
+  }
+  .actions {
+    gap: 4px;
+  }
+  .actions #near,
+  .actions #far {
+    min-width: 30px;
+    flex-basis: 30px;
+  }
+  .scope .legend {
+    font-size: 10px;
+  }
+}
+@media (max-height: 500px) {
+  .plate,
+  .guide,
+  #elapsed {
+    display: none !important;
+  }
+  .scope,
+  .readout {
+    top: 4%;
+  }
+  .scope h1 {
+    font-size: 19px;
+    margin: 0 0 5px;
+  }
+  .scope .legend,
+  .readout,
   .obs {
     font-size: 11px;
   }
-  .scope p {
-    font-size: 12px;
+  .readout strong {
+    font-size: 19px;
+  }
+  .actions,
+  .obs {
+    bottom: 5%;
+  }
+  .actions button {
+    min-height: 30px;
+    font-size: 11px;
+  }
+  #tools {
+    gap: 4px;
+  }
+  #tools input[type='range'] {
+    width: 6vw;
+  }
+  #tools label {
+    gap: 2px;
+    font-size: 10px;
+  }
+  #tools button,
+  #tools select {
+    font-size: 10px;
+    padding: 0 6px;
+    min-width: 0;
+    min-height: 28px;
+  }
+  #tools .range {
+    padding: 0;
+  }
+  #resume {
+    inset: 8px auto auto 50%;
+    transform: translateX(-50%);
+  }
+}
+@media (max-height: 500px) and (max-width: 700px) {
+  #resume {
+    inset: calc(4% + 60px) auto auto 4%;
+    transform: none;
+  }
+  .actions {
+    width: auto;
+    right: calc(4% + 164px);
+  }
+}
+@media (max-height: 500px) and (max-width: 545px) {
+  .actions {
+    right: 4%;
+  }
+  .obs {
+    bottom: calc(5% + 38px);
   }
 }

@@ -1,0 +1,202 @@
+.arch {
+  container: sculpture / inline-size;
+  background: #f2f0e7;
+  border: 1px solid #cbc9bd;
+  border-radius: 6px;
+  margin: 20px 0 26px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.arch-bar,
+.arch-save,
+.arch-data,
+.arch-bar > div,
+.arch-bar label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.arch-bar,
+.arch-data,
+.arch-save {
+  padding: 8px 14px;
+  justify-content: space-between;
+}
+.arch-bar > div {
+  gap: 3px;
+}
+.arch-bar button {
+  min-height: 40px;
+  padding: 7px 12px;
+  border-radius: 4px;
+  font-weight: 800;
+}
+.arch button:disabled {
+  opacity: 0.49;
+  color: #32372c;
+  cursor: default;
+}
+.arch [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.arch button:not(:disabled):hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.arch-stage {
+  position: relative;
+  background: #4f9ea1;
+}
+.arch-stage canvas {
+  display: block;
+  width: 100%;
+  height: clamp(264px, 51cqw, 366px);
+  outline-offset: -4px;
+  touch-action: none;
+  cursor: grab;
+}
+.arch-stage canvas:active {
+  cursor: grabbing;
+}
+.arch-stage canvas.edit {
+  cursor: default;
+}
+.arch-stage canvas.touching {
+  cursor: none;
+}
+#arch-load {
+  position: absolute;
+  inset: 30% 8% auto;
+  font-weight: 800;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 14px;
+  text-align: center;
+}
+#arch-brush {
+  pointer-events: none;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 13.4%;
+  max-width: 49px;
+  aspect-ratio: 1;
+  background: #fa51232f;
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 1px #232a21,
+    inset 0 0 0 1px #232a21;
+  border-radius: 100%;
+}
+#arch-brush[data-tool='ball'] {
+  background: #d6ffbb77;
+}
+#arch-brush.miss {
+  opacity: 0.45;
+  border-style: dashed;
+}
+.arch-data {
+  font: 500 13px/1.5 var(--mono);
+  background: #193e42;
+  color: #e5fff2;
+  gap: 4px;
+}
+.arch-data strong {
+  font-weight: 500;
+  color: #fff4c9;
+}
+.arch-save {
+  border-top: 1px solid var(--hair);
+  gap: 8px 14px;
+  padding-block: 6px;
+}
+.arch-save :is(a, button) {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 800;
+}
+.arch-save a {
+  margin-right: auto;
+}
+.arch-tip {
+  color: #46514a;
+  padding: 0 14px 12px;
+  line-height: 1.55;
+}
+.arch-bar label {
+  font-weight: 800;
+}
+.arch-bar select {
+  font-size: 14px;
+  padding: 4px 7px;
+  min-height: 40px;
+}
+.arch-bar output {
+  font: 500 14px var(--mono);
+  min-width: 3ch;
+}
+.arch-bar input {
+  width: clamp(92px, 21cqw, 180px);
+  height: 34px;
+  margin: 0;
+  accent-color: var(--red);
+}
+@container sculpture (max-width:510px) {
+  .arch-bar,
+  .arch-save,
+  .arch-data {
+    padding: 6px 10px;
+  }
+  .arch-bar label {
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+  .arch-bar input {
+    flex: 1;
+    min-width: 72px;
+    margin: 0 6px;
+  }
+  .arch-bar select {
+    width: 52%;
+  }
+  .arch-save {
+    font-size: 13px;
+    gap: 2px 14px;
+  }
+  .arch-tip {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .arch-bar button {
+    padding: 7px 8px;
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .arch-data {
+    font-size: 12px;
+  }
+  .arch-stage canvas {
+    height: clamp(226px, 73cqw, 300px);
+  }
+}
+@container sculpture (max-width:335px) {
+  .arch-bar {
+    padding: 5px 6px;
+    gap: 2px;
+  }
+  .arch-bar button {
+    font-size: 12px;
+    padding: 6px 5px;
+  }
+  .arch-bar > div {
+    gap: 2px;
+  }
+  .arch-save a {
+    width: 100%;
+    min-height: 34px;
+  }
+}

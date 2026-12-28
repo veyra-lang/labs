@@ -1,0 +1,29 @@
+// Edit the score or the controls. The original Glass solver lives in glass.vey.
+// The pieces come from the project. Chambers 8 and 9 also use pulse delays.
+// Reward a match and charge for turns and hints.
+fn score() -> int = max(0, locked * pointsPerLens - moves * 5 - help * 20)
+
+fn start() {
+    arrange(6)
+    turnScore = score()
+    displayOptics()
+}
+
+fn advance(command: int) {
+    opticalControls(command)
+    elapsed += pulseSpeed * PLAY_DT
+    step(PLAY_DT)
+    displayOptics()
+
+    turnScore = score()
+
+    if complete {
+        if resultWait == 0 {
+            playEmit(EVT_finish, 380.0, 380.0)
+        }
+        resultWait += 1
+        if resultWait >= 36 {
+            puzzleStatus = 1
+        }
+    }
+}

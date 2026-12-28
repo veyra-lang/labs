@@ -23,19 +23,19 @@ pub fn main() -> real {
 Serve the example as `particle.vey` beside the browser entry point. The count is intentionally uneven. The CPU has a scalar tail. The shader checks the global invocation ID at the end of the last workgroup.
 
 ```js
-import {load, prepareCompute} from '@veyra-lang/veyra'
+import { load, prepareCompute } from '@veyra-lang/veyra'
 
 const response = await fetch('./particle.vey')
 if (!response.ok) throw Error('Could not load particle.vey')
 const vm = load(await response.text())
 vm.arrays['particle.vx'].fill(8)
-const step = await prepareCompute(vm, 'step', {backend: 'auto'})
+const step = await prepareCompute(vm, 'step', { backend: 'auto' })
 try {
-    await step.repeat(16, 0.125)
-    console.log(step.backend, step.reason)
-    console.log(vm.arrays['particle.x'][65538]) // 16
+  await step.repeat(16, 0.125)
+  console.log(step.backend, step.reason)
+  console.log(vm.arrays['particle.x'][65538]) // 16
 } finally {
-    step.dispose()
+  step.dispose()
 }
 ```
 
@@ -49,6 +49,8 @@ The generated `affine` shader sums four lanes separately, combines pairs in work
 
 The runtime sends the read columns and parameter values to the device and copies written columns back. Repeating multiple steps before readback can amortise transfers. A GPU is often a poor choice when a single cheap update is immediately read by JavaScript.
 
+A list or text collection in the same module may grow between completed dispatches. Growing WebAssembly memory can detach every previously borrowed array, even a fixed-size column. The runner resolves each column by name at transfer time. Reacquire your own host views through `vm.arrays` after a call that can grow storage. The GPU allocation extends to the last byte touched by this kernel and excludes any unused suffix. Wait for the previous call to finish before changing data.
+
 ## Eligible code
 
 Use real-valued scalar parameters and one pointwise `each` over a real-valued field, or a supported `matmul` or `affine` operation. Cross-row reads, arbitrary function calls, unsupported arithmetic and host effects fall outside the shader subset. Use a regular function when a loop has a genuine dependency on the previous row.
@@ -57,7 +59,10 @@ Use real-valued scalar parameters and one pointwise `each` over a real-valued fi
 tensor a[4, 8]
 tensor b[8, 2]
 tensor c[4, 2]
-pub kernel fn product() { matmul(a, b, c) }
+
+pub kernel fn product() {
+    matmul(a, b, c)
+}
 ```
 
 The `compute` manifest entries include `wgsl`, `groups`, `reads`, `writes` and parameter mapping. The [Tidal Arms case study](https://veyra-lang.github.io/veyra/case/orbit.html) counts host-to-device and device-to-host time in its live measurement.
@@ -67,3 +72,7 @@ The `compute` manifest entries include `wgsl`, `groups`, `reads`, `writes` and p
 Browser support, permissions, drivers and adapter limits affect availability. The [WebGPU specification](https://www.w3.org/TR/webgpu/) defines device behaviour. Check numerical tolerances on every device you intend to support. Exact trajectory agreement over thousands of floating-point updates is a different requirement from agreement on one step.
 
 Metered modules use the Wasm path. Operations in a GPU dispatch cannot be stopped by the Wasm iteration counter.
+
+## Reproduce the checks
+
+Run `node tools/gpu-check.mjs` with Chromium and a WebGPU adapter. On a WebKit installation without an adapter, use `node tools/gpu-check.mjs --webkit --check-fallback`. The [Chromium result](https://github.com/veyra-lang/labs/blob/main/results/compute-chromium.json) and [WebKit fallback](https://github.com/veyra-lang/labs/blob/main/results/compute-webkit.json) each cover 601,232 output values across seven kernels. A separate two-frame calculation grows a list by reserving space for 100,000 integers. The previously borrowed array detaches. Reusing the prepared runner on the new view produced `[3, 5, 7, 9]` on both paths.

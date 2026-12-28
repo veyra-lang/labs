@@ -1,118 +1,262 @@
-// Stereo hosts can pan the mono loop. The buffer contains exactly one 4/4 bar.
-const SR = 24000
-const STEPS = 16
-const ROWS = 6
+// Two writers share one wire, one byte per tick. Send requests in queue
+// order. Each earliest time is inclusive. Each deadline is exclusive.
+const TICKS = 64
+const JOBS = 12
+const STRIDE = TICKS + 1
+const NONE = 10000
 
-buffer grid: int[STEPS * ROWS]
-buffer pcm: real[96000]
-buffer pitch: real[16]
-buffer starts: int[16]
-
-state frames = 0
-state seed = 0
-state bpm = 112
-state swing = 0.08
-state tone = 0.53
-
-fn rand() -> real {
-    seed ^= seed << 13
-    seed ^= seed >>> 17
-    seed ^= seed << 5
-    return real(seed >>> 8) * (1.0 / 8388608.0) - 1.0
+field job[JOBS] {
+    lane: int, ready: int, width: int, until: int,
+    start: int, locked: bool, fault: int, planned: int
 }
 
-pub fn preset(style: int) {
-    for i in 0..16 {
-        let q = i % 4
-        let r = i % 8
-        grid[i] = int(q == 0 || (style == 1 && r == 6) || (style == 2 && i == 11)) * 2
-        grid[i + 16] = int((i + 4) % 8 == 0 || (style == 2 && i == 15)) * 2
-        grid[i + 32] = q == 2 ? 2 : (i + style) % 3 == 0 ? 1 : 0
-        grid[i + 48] = int(r == 3 || r == 7 || (style == 2 && q == 1))
-        grid[i + 64] = q == 0 ? 2 : (r == 3 || r == 6 || style == 1 && q == 1) ? 1 : 0
-        grid[i + 80] = int(q == 2 || i == 7 || i == 13 || style == 1 && i == 0)
-        let note = match i / 4 { 0 => 0, 1 => 3, 2 => 7, _ => 5 }
-        let offset = style == 0 ? 0 : style == 1 ? -2 : 5
-        pitch[i] = 55.0 * pow(2.0, real(note + offset) / 12.0)
-    }
+field trace[TICKS] {
+    a: int, b: int, busy: int, collision: int, valid: int, late: int
 }
 
-pub fn edit(track: int, index: int) {
-    guard track >= 0 && track < ROWS && index >= 0 && index < STEPS else {
-        return
-    }
-    let i = track * 16 + index
-    grid[i] = (grid[i] + 1) % 3
+buffer best: int[(JOBS + 1) * STRIDE]
+buffer choice: int[JOBS * STRIDE]
+buffer candidates: int[JOBS * TICKS]
+
+view "Bytes on the line" = bars(trace.busy)
+view "Conflicts per tick" = bars(trace.collision)
+view "Movement cost by request and start tick" = heatmap(candidates, 64, 12)
+
+state queued = 0
+state broken = 0
+state collisions = 0
+state first = -1
+state delivered = 0
+state total = 0
+state cost = 0
+state scenario = 0
+state moved = 0
+
+fn request(lane: int, ready: int, width: int, deadline: int, start: int) {
+    job[queued].lane = lane
+    job[queued].ready = ready
+    job[queued].width = width
+    job[queued].until = deadline
+    job[queued].start = start
+    job[queued].locked = false
+    queued += 1
 }
 
-pub fn empty() {
-    for i in 0..grid.len {
-        grid[i] = 0
+// best[i, t] is the least total shift for suffix i, if the wire
+// becomes free at t. A tie goes to the earlier start. A locked job
+// has one possible start. There are at most 12 x 65 visited states.
+fn plan() -> int {
+    for time in 0..STRIDE {
+        best[queued * STRIDE + time] = 0
     }
-}
-
-fn note(track: int, j: int, amp: real) {
-    let count = match track {
-        0 => 9300,
-        1 => 5900,
-        2 => 1750,
-        3 => 2900,
-        4 => 6800,
-        _ => 11500
+    for k in 0..JOBS * TICKS {
+        candidates[k] = -1
     }
-    let freq = pitch[j]
-    var bass = 0.0
-    var prev = 0.0
-    for i in 0..count {
-        let t = real(i) / 24000.0
-        let r = real(i) / real(count)
-        let env = sqr(1.0 - r) * sat(t * 1640.0)
-        var v = 0.0
-        if track == 0 {
-            v = sin(tau * 49.0 * t + 18.0 * (1.0 - exp(-t * 48.0))) * .85
-        } else if track == 1 {
-            let noise = rand()
-            v = (noise * .39 + .21 * sin(184.0 * tau * t)) * exp(-10.0 * t)
-        } else if track == 2 {
-            let noise = rand()
-            v = (noise - prev) * .22 * exp(-t * (16.0 + tone * 57.0))
-            prev = noise
-        } else if track == 3 {
-            v = (sin(tau * t * (436.0 + tone * 243.0)) +
-                    .5 * sin(tau * t * 594.0)) * .224
-        } else if track == 4 {
-            let z = tau * freq * t
-            bass = mix(bass, sin(z + .8 * sin(z * 2.0)) +
-                    .32 * sin(z * 3.0), .037 + .42 * tone)
-            v = bass * .46 * sat(220.0 * t)
-        } else {
-            let z = tau * freq * real(4 + j % 3) * t
-            v = sin(z + 1.6 * tone * env * sin(z * 2.01)) * .245 * sat(t * 190.0)
+    for reverse in 0..queued {
+        let i = queued - 1 - reverse
+        let offset = i * STRIDE
+        let length = job[i].width
+        let start = job[i].start
+        var price = NONE
+        var pick = -1
+        for back in 0..STRIDE {
+            let time = TICKS - back
+            let end = time + length
+            if time >= job[i].ready && end <= job[i].until &&
+                (!job[i].locked || time == start) {
+                let next = best[offset + STRIDE + end]
+                if next < NONE {
+                    let value = next + abs(time - start)
+                    candidates[i * TICKS + time] = value
+                    if value <= price {
+                        price = value
+                        pick = time
+                    }
+                }
+            }
+            best[offset + time] = price
+            choice[offset + time] = pick
         }
-        let pos = (starts[j] + i) % frames
-        pcm[pos] += v * amp * env
     }
+    moved = 0
+    var tick = 0
+    for i in 0..queued {
+        let slot = best[0] == NONE ? -1 : choice[i * STRIDE + tick]
+        job[i].planned = slot
+        if slot >= 0 {
+            tick = slot + job[i].width
+            moved += int(slot != job[i].start)
+        }
+    }
+    return best[0] == NONE ? -1 : best[0]
 }
 
-pub fn render() -> int {
-    bpm = clamp(bpm, 65, 188)
-    frames = int(round(5760000.0 / real(bpm)))
-    seed = 59431
-    for i in 0..frames {
-        pcm[i] = 0.0
+pub fn inspect() -> int {
+    broken = 0
+    collisions = 0
+    delivered = 0
+    total = 0
+    first = -1
+    for t in 0..TICKS {
+        trace[t].a = 0
+        trace[t].b = 0
+        trace[t].busy = 0
+        trace[t].collision = 0
+        trace[t].valid = 0
+        trace[t].late = 0
     }
-    for j in 0..16 {
-        starts[j] = int(real(frames) * (real(j) +
-                    real(j % 2) * clamp(swing, 0.0, .48)) / 16.0)
-        for k in 0..6 {
-            let v = grid[k * 16 + j]
-            if v != 0 {
-                note(k, j, v == 1 ? .59 : 1.0)
+    for i in 0..queued {
+        let begin = job[i].start
+        let end = begin + job[i].width
+        total += job[i].width
+        let early = begin < job[i].ready
+        let late = end > job[i].until
+        job[i].fault = int(early) + 2 * int(late)
+        for t in begin..end {
+            if job[i].lane == 0 {
+                trace[t].a += 1
+            } else {
+                trace[t].b += 1
+            }
+            trace[t].busy += 1
+            trace[t].late += int(t < job[i].ready || t >= job[i].until)
+        }
+    }
+    for t in 0..TICKS {
+        trace[t].collision = int(trace[t].busy > 1)
+        collisions += trace[t].collision
+    }
+    var prior = 0
+    for i in 0..queued {
+        let begin = job[i].start
+        let end = begin + job[i].width
+        for t in begin..end {
+            if trace[t].collision > 0 {
+                job[i].fault |= 4
+            }
+        }
+        if begin < prior && (job[i].fault & 4) == 0 {
+            job[i].fault |= 8
+        }
+        prior = max(end, prior)
+        if job[i].fault != 0 {
+            if first < 0 {
+                first = i
+            }
+            broken += 1
+        } else {
+            delivered += job[i].width
+            for t in begin..end {
+                trace[t].valid = 1
             }
         }
     }
-    for i in 0..frames {
-        pcm[i] = tanh(pcm[i] * 1.3) * .89
+    cost = plan()
+    return broken
+}
+
+pub fn place(i: int, time: int) -> bool {
+    guard i >= 0 && i < queued else {
+        return false
     }
-    return frames
+    guard time >= 0 && time <= TICKS - job[i].width else {
+        return false
+    }
+    job[i].start = time
+    inspect()
+    return true
+}
+
+pub fn pin(i: int, hold: bool) -> int {
+    guard i >= 0 && i < queued else {
+        return -1
+    }
+    job[i].locked = hold
+    inspect()
+    return cost
+}
+
+pub fn apply() -> bool {
+    guard queued > 0 && cost >= 0 else {
+        return false
+    }
+    for i in 0..queued {
+        job[i].start = job[i].planned
+    }
+    inspect()
+    return broken == 0
+}
+
+pub fn loadCase(which: int = 0) -> int {
+    scenario = clamp(which, 0, 3)
+    queued = 0
+    if scenario == 0 {
+        request(0, 1, 6, 9, 2)
+        request(1, 5, 5, 15, 6)
+        request(0, 15, 7, 23, 16)
+        request(1, 27, 4, 33, 28)
+        request(0, 30, 8, 41, 31)
+        request(1, 42, 4, 49, 44)
+        request(0, 50, 5, 58, 51)
+        request(1, 55, 6, 64, 57)
+    } else if scenario == 1 {
+        request(0, 0, 7, 9, 0)
+        request(1, 5, 4, 14, 8)
+        request(1, 8, 4, 18, 8)
+        request(0, 16, 5, 23, 14)
+        request(0, 22, 7, 32, 24)
+        request(1, 30, 4, 36, 30)
+        request(0, 35, 7, 44, 37)
+        request(1, 42, 5, 49, 44)
+        request(0, 47, 5, 56, 49)
+        request(1, 52, 4, 60, 53)
+        request(0, 58, 5, 64, 58)
+    } else if scenario == 2 {
+        request(0, 0, 6, 8, 1)
+        request(1, 5, 4, 13, 14)
+        request(0, 9, 3, 17, 10)
+        request(1, 14, 5, 21, 17)
+        request(0, 20, 6, 27, 20)
+        request(1, 25, 4, 31, 26)
+        request(0, 30, 6, 38, 29)
+        request(1, 34, 3, 41, 36)
+        request(0, 38, 6, 46, 39)
+        request(1, 44, 6, 52, 45)
+        request(0, 49, 5, 57, 48)
+        request(1, 55, 7, 64, 57)
+    } else {
+        request(1, 1, 10, 12, 1)
+        request(0, 10, 12, 23, 10)
+        request(1, 21, 7, 30, 22)
+        request(0, 28, 12, 42, 28)
+        request(1, 39, 9, 51, 41)
+        request(0, 50, 13, 64, 49)
+        job[0].locked = true
+        job[1].locked = true
+    }
+    return inspect()
+}
+
+pub fn main(which: int = 0) -> int {
+    loadCase(which)
+    return cost
+}
+
+test "a pinned collision is infeasible until one request can move" {
+    loadCase(3)
+    assert cost == -1
+    assert !apply()
+    assert job[0].start == 1
+    assert pin(1, false) >= 0
+    assert apply()
+    assert job[0].start == 1
+    assert total == delivered
+}
+
+test "the first queue has a minimum cost of three" {
+    assert main() == 3
+    assert collisions == 3
+    assert apply()
+    assert cost == 0
+    assert delivered == total
 }

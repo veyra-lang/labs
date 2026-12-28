@@ -1,0 +1,349 @@
+// The glass solver owns the puzzle. This adapter snaps editable pieces to
+// its lattice and turns the directed colour sets into drawable segments.
+const CELL = 96.0
+const EDGE = 44.0
+
+field seat[49] {
+    x: real, y: real, empty: bool, kind: int, way: int, tint: int, goal: int
+}
+field optic[128] {
+    cell: int, on: bool, focused: bool, mirror: bool,
+    splitter: bool, lamp: bool, socket: bool,
+    matches: bool, live: bool, delayed: bool, blocked: bool,
+    x: real, y: real, face: real, desired: real, tint: int, seen: int,
+    size: real, span: real, rise: real,
+    pinX: real, pinY: real, tipX: real, tipY: real, sideX: real, sideY: real,
+    red: bool, green: bool, blue: bool, number: int
+}
+field beam[196] {
+    on: bool, tint: int, x: real, y: real, endX: real, endY: real,
+    dot: bool, dotX: real, dotY: real, alpha: real
+}
+
+state arrivalGap = 0
+state turnScore = 0
+state puzzleStatus = 0
+state resultWait = 0
+state chosenX = 0.0
+state chosenY = 0.0
+state conflict = false
+state custom = false
+state unverified = false
+state cooling = false
+state elapsed = 0.0
+state previousInput = 0
+state ownerCount = 0
+state timedHint = false
+state untimedHint = false
+
+fn columnX(k: int) -> real = EDGE + CELL * (real(k % 7) + .5)
+
+fn rowY(k: int) -> real = EDGE + CELL * (real(k / 7) + .5)
+
+fn opticalCell(x: real, y: real) -> int {
+    if x < EDGE || x >= EDGE + 7.0 * CELL || y < EDGE || y >= EDGE + 7.0 * CELL {
+        return -1
+    }
+    return int((x - EDGE) / CELL) + 7 * int((y - EDGE) / CELL)
+}
+
+fn mountScale(dimension: real, base: real) -> real {
+    return dimension <= 1.0 ? 1.0 : clamp(dimension / base, .68, 1.08)
+}
+
+fn arrange(chamber: int) {
+    cleared = 0
+    mastered = 0
+    init(chamber)
+    puzzleStatus = 0
+    turnScore = 0
+    resultWait = 0
+    previousInput = 0
+    elapsed = .0
+    ownerCount = 0
+    required = 0
+    conflict = false
+    unverified = false
+    custom = false
+    chosenX = PLAY_WIDTH * .5
+    chosenY = PLAY_HEIGHT * .5
+    cursor = -1
+    var lamps = 0
+    each cell in seat {
+        let k = cell.index
+        cell.x = columnX(k)
+        cell.y = rowY(k)
+        cell.kind = tile[k].kind
+        cell.way = tile[k].way
+        cell.tint = tile[k].target
+        cell.goal = tile[k].goal
+        cell.empty = true
+        tile[k].kind = 0
+        tile[k].target = 0
+        tile[k].received = 0
+        tile[k].goal = 0
+        tile[k].way = 0
+        tile[k].delay = 0
+    }
+    for i in 0..playObjects {
+        let typeId = playObject[i].tag
+        let k = opticalCell(playObject[i].x, playObject[i].y)
+        optic[i].cell = k
+        optic[i].x = playObject[i].x
+        optic[i].y = playObject[i].y
+        optic[i].on = false
+        optic[i].blocked = false
+        optic[i].mirror = false
+        optic[i].splitter = false
+        optic[i].lamp = false
+        optic[i].socket = false
+        optic[i].focused = false
+        optic[i].matches = false
+        optic[i].live = false
+        optic[i].delayed = false
+        optic[i].red = false
+        optic[i].green = false
+        optic[i].blue = false
+        if typeId < 1 || typeId > 4 {
+            continue
+        }
+        if k < 0 || !seat[k].empty {
+            optic[i].blocked = true
+            conflict = true
+            continue
+        }
+        seat[k].empty = false
+        optic[i].on = true
+        optic[i].size = mountScale(playObject[i].radius, 39.5)
+        optic[i].span = mountScale(playObject[i].width, 79.0)
+        optic[i].rise = mountScale(playObject[i].height, 79.0)
+        optic[i].x = seat[k].x
+        optic[i].y = seat[k].y
+        tile[k].kind = typeId
+        let tint = clamp(int(round(playObject[i].value)), 1, 7)
+        tile[k].target = typeId >= 3 ? tint : 0
+        if typeId == 3 {
+            tile[k].way = int(round(playObject[i].angle * 4.0 / tau)) & 3
+            lamps += 1
+        }
+        if typeId == 4 {
+            required += 1
+        }
+        if typeId == 1 || typeId == 2 {
+            tile[k].way = sin(2.0 * playObject[i].angle) < .0 ? 1 : 0
+            ownerCount += 1
+        }
+        tile[k].goal = seat[k].goal
+        optic[i].mirror = typeId == 1 || typeId == 2
+        optic[i].splitter = typeId == 2
+        optic[i].lamp = typeId == 3
+        optic[i].socket = typeId == 4
+        optic[i].delayed = timed && typeId == 3
+        optic[i].red = typeId >= 3 && (tint & 1) != 0
+        optic[i].green = typeId >= 3 && (tint & 2) != 0
+        optic[i].blue = typeId >= 3 && (tint & 4) != 0
+        optic[i].tint = tile[k].target
+        optic[i].desired = typeId == 3 ? real(tile[k].way) * tau / 4.0 :
+        (tile[k].way == 0 ? tau / 8.0 : -tau / 8.0)
+        optic[i].face = optic[i].desired
+    }
+    // Changing only initial mirror orientations preserves the proven
+    // target path, including the timing solution for the last two boards.
+    perfect = 0
+    each cell in seat {
+        let k = cell.index
+        if tile[k].kind != cell.kind || tile[k].target != cell.tint ||
+            (cell.kind == 3 && tile[k].way != cell.way) {
+            custom = true
+        }
+        if cell.kind == 1 || cell.kind == 2 {
+            perfect += int(tile[k].way != cell.goal)
+        }
+        if cell.kind == 3 {
+            perfect += cell.goal
+        }
+    }
+    if required == 0 || lamps == 0 {
+        conflict = true
+    }
+    if custom {
+        perfect = 0
+        // Edited boards have no precomputed proof of unique, timed paths.
+        timed = false
+        for i in 0..playObjects {
+            optic[i].delayed = false
+        }
+    }
+    // Select after deciding whether a source is still editable.
+    for k in 0..49 {
+        if editable(k) {
+            cursor = k
+            break
+        }
+    }
+    cast()
+    if conflict {
+        complete = false
+    }
+}
+
+// Probe the current custom layout only when asked. With seven mirrors the
+// bound is 128 casts. The probe restores the entire visible board afterwards.
+fn route() -> int {
+    if ownerCount == 0 || ownerCount > 7 || conflict {
+        return -1
+    }
+    let oldCleared = cleared
+    let oldMastered = mastered
+    each cell in seat {
+        cell.way = tile[cell.index].way
+    }
+    var solution = -1
+    var cost = 8
+    for bitset in 1..(1 << ownerCount) {
+        let weight = popcnt(bitset)
+        if weight >= cost {
+            continue
+        }
+        var bit = 1
+        each piece in tile {
+            if piece.kind == 1 || piece.kind == 2 {
+                piece.way = seat[piece.index].way ^ int((bitset & bit) != 0)
+                bit <<= 1
+            }
+        }
+        cast()
+        if complete {
+            solution = bitset
+            cost = weight
+        }
+    }
+    var nextTurn = -1
+    var bit = 1
+    each piece in tile {
+        if piece.kind == 1 || piece.kind == 2 {
+            piece.way = seat[piece.index].way
+            if solution > 0 && (solution & bit) != 0 && nextTurn < 0 {
+                nextTurn = piece.index
+            }
+            bit <<= 1
+        }
+    }
+    cast()
+    cleared = oldCleared
+    mastered = oldMastered
+    if nextTurn >= 0 {
+        help += 1
+        cursor = nextTurn
+    }
+    return nextTurn
+}
+
+fn opticalControls(command: int) {
+    let edge = command & ~previousInput
+    let press = playDown(command) && !playDown(previousInput)
+    previousInput = command
+    if conflict || complete || firing {
+        return
+    }
+    if playHeld(edge, ACT_left) {
+        select(-1)
+    }
+    if playHeld(edge, ACT_right) {
+        select(1)
+    }
+    if playHeld(edge, ACT_hint) {
+        let found = custom ? route() : hint()
+        unverified = custom && found < 0
+        if found >= 0 {
+            playEmit(EVT_hint, columnX(cursor), rowY(cursor))
+        }
+    }
+    let before = moves
+    if playHeld(edge, ACT_undo) {
+        undo()
+    } else if press {
+        turn(opticalCell(playX(command), playY(command)))
+    } else if playHeld(edge, ACT_turn) {
+        turn(cursor)
+    } else if playHeld(edge, ACT_fire) {
+        fire()
+    }
+    if before != moves {
+        unverified = false
+        playEmit(EVT_turn, columnX(cursor), rowY(cursor))
+    }
+}
+
+fn displayOptics() {
+    let blend = min(1.0, PLAY_DT * 22.0)
+    for i in 0..playObjects {
+        if !optic[i].on {
+            continue
+        }
+        let k = optic[i].cell
+        optic[i].focused = cursor == k && !conflict && !complete
+        if optic[i].mirror {
+            optic[i].desired = tile[k].way == 0 ? tau / 8.0 : -tau / 8.0
+        }
+        optic[i].face += (optic[i].desired - optic[i].face) * blend
+        let x = cos(optic[i].face)
+        let y = sin(optic[i].face)
+        let span = optic[i].span
+        optic[i].pinX = optic[i].x - x * 25.0 * span
+        optic[i].pinY = optic[i].y - y * 25.0 * span
+        optic[i].tipX = optic[i].x + x * 25.0 * span
+        optic[i].tipY = optic[i].y + y * 25.0 * span
+        optic[i].sideX = optic[i].x + x * 19.0 * span
+        optic[i].sideY = optic[i].y + y * 19.0 * span
+        optic[i].seen = tile[k].received
+        optic[i].number = tile[k].delay
+        optic[i].live = optic[i].socket && optic[i].seen != 0
+        let matched = optic[i].socket && optic[i].seen == optic[i].tint
+        if matched && !optic[i].matches && playTick > 0 {
+            playEmit(EVT_lock, optic[i].x, optic[i].y)
+        }
+        optic[i].matches = matched
+    }
+    if cursor >= 0 && !conflict {
+        chosenX = columnX(cursor)
+        chosenY = rowY(cursor)
+    }
+    timedHint = timed && !conflict && !complete
+    untimedHint = custom && stage >= 7 && !conflict && !complete && !unverified
+    cooling = timed && ready && !firing && !complete && !mismatch
+    arrivalGap = mismatch ? latest - earliest : 0
+    each ray in beam {
+        let j = ray.index
+        ray.on = light[j] != 0
+        ray.dot = false
+        if !ray.on {
+            continue
+        }
+        let dir = j & 3
+        let k = j >> 2
+        let dx = dir == 0 ? 1.0 : dir == 2 ? -1.0 : .0
+        let dy = dir == 1 ? 1.0 : dir == 3 ? -1.0 : .0
+        ray.tint = light[j]
+        ray.x = columnX(k)
+        ray.y = rowY(k)
+        ray.endX = clamp(ray.x + dx * CELL, EDGE, EDGE + CELL * 7.0)
+        ray.endY = clamp(ray.y + dy * CELL, EDGE, EDGE + CELL * 7.0)
+        ray.alpha = timed && firing ? .38 : 1.0
+        let progress = timed && firing ? beat - real(departure[j]) : fract(elapsed)
+        if progress >= .0 && progress < 1.0 {
+            ray.dot = true
+            ray.dotX = mix(ray.x, ray.endX, progress)
+            ray.dotY = mix(ray.y, ray.endY, progress)
+        }
+    }
+}
+
+test "all 49 cell centres are selectable and the frame is outside" {
+    for k in 0..49 {
+        assert opticalCell(columnX(k), rowY(k)) == k
+    }
+    assert opticalCell(0.0, 0.0) == -1
+    assert opticalCell(EDGE, EDGE) == 0
+    assert opticalCell(EDGE + CELL * 7.0, EDGE) == -1
+}

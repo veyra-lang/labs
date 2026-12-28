@@ -67,7 +67,7 @@ export function format(source, { file = '<source>' } = {}) {
     if (line) {
       const call = text === '(' && prev.kind === 'id' && !control.has(prior)
       const join =
-        tight.has(text) ||
+        (tight.has(text) && !(text === '[' && prior === '=')) ||
         glue.has(prior) ||
         (text === ':' && !layout.ternary.has(t.pos)) ||
         call ||

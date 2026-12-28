@@ -1,0 +1,79 @@
+// The only client-to-host binary record. The room server associates a peer
+// with its own seat and applies the same checks as a local command.
+packet Stick[87] {
+    seq: int,
+    forward: real,
+    side: real,
+    yaw: real,
+    pitch: real,
+    keys: int,
+    gun: int
+}
+
+pub fn packetIn(i: int, n: int) -> bool {
+    if !Stick.unpack(n) {
+        return false
+    }
+    return command(i, Stick.seq, Stick.forward, Stick.side,
+        Stick.yaw, Stick.pitch, Stick.keys, Stick.gun)
+}
+
+pub fn packetOut(seq: int, forward: real, side: real, yaw: real,
+    pitch: real, keys: int, gun: int) -> int =
+    Stick.pack(seq, forward, side, yaw, pitch, keys, gun)
+
+// Progress belongs to this device. Indexes store XP, finished matches,
+// wins, pops, assists, sweet spots, objectives, best chain, visited-map mask,
+// played-mode mask, earned ribbons and per-mode personal records.
+buffer progress: int[24]
+
+state receipts = 0
+state reward = 0
+state ribbons = 0
+
+pub fn tier() -> int = 1 + progress[0] / 210
+
+pub fn required(skin: int) -> int = skin < 5 ? 1 : (skin - 4) * 2
+
+pub fn openSkin(skin: int) -> bool = skin >= 0 && skin < 10 && tier() >= required(skin)
+
+pub fn challenge(i: int) -> int = match i {
+    0 => progress[3], 1 => progress[5], 2 => progress[6], 3 => progress[7],
+    4 => popcnt(progress[8]), 5 => popcnt(progress[9]),
+    6 => progress[2], _ => progress[4]
+}
+
+pub fn targetFor(i: int) -> int = match i {
+    0 => 15, 1 => 24, 2 => 5, 3 => 4, 4 => 6, 5 => 8, 6 => 7, _ => 12
+}
+
+pub fn awarded(i: int) -> bool = (progress[10] & (1 << i)) != 0
+
+pub fn settle(i: int) -> int {
+    if result == -2 || receipts == 1 || i < 0 || i >= population || !player[i].human {
+        return 0
+    }
+    receipts = 1
+    progress[1] += 1
+    progress[2] += int(won(i))
+    progress[3] += player[i].pops
+    progress[4] += player[i].assists
+    progress[5] += player[i].sweet
+    progress[6] += player[i].deliveries
+    progress[7] = max(progress[7], player[i].best)
+    progress[8] |= 1 << area
+    progress[9] |= 1 << mode
+    progress[11 + mode] = max(progress[11 + mode], player[i].total)
+    ribbons = 0
+    for j in 0..8 {
+        if challenge(j) >= targetFor(j) && !awarded(j) {
+            ribbons |= 1 << j
+            progress[10] |= 1 << j
+        }
+    }
+    reward = 28 + min(205, player[i].pops * 11 +
+            player[i].assists * 7 + player[i].deliveries * 35 +
+            player[i].sweet * 2) + int(won(i)) * 54 + popcnt(ribbons) * 80
+    progress[0] += reward
+    return reward
+}

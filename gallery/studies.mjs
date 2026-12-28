@@ -1,5 +1,48 @@
 // Public case notes. Execution and storage numbers come from tools/evidence.mjs.
+import { notes } from './notes.mjs'
 export const studies = {
+  islet: [
+    'Coast.mesh · from density to triangles',
+    'One density field drives the three views, collision queries, tunnels and material brushes. A stroke marks chunks that depend on the edited samples. Each chunk reuses the same extraction buffers. CPU work in the host, graphics memory, lighting and water are separate costs.',
+    'Use a height map when the land never folds over itself. The arch here has air, stone and sky in the same column. A volume can cut a tunnel through it and still support a ray query from below. A block-only game can save memory with world and its greedy rectangle builder.',
+    'Select Carve, cut a piece from the bridge and compare the chunk count to 108. Change to Low poly. Undo your edit, redo it and export Terrain .glb. The file contains the selected terrain and vertex colours. Inspect it in any glTF viewer.',
+    'The drawing host uses Three.js and WebGL 2. Level of detail is uniform across the grid. A coarse grid can miss a thin overhang. The water, foliage, lighthouse and procedural shader are not part of the terrain export.',
+  ],
+  verse: [
+    'backward · from the next symbol to a weight',
+    'Veyra computes both attention heads, the feed-forward block, the loss and all gradients. The editor reads weights, attention and derivatives from one local model. A checkpoint keeps the optimiser moments and random stream needed to continue the run.',
+    'A tensor library can train much larger models on an accelerator. This small, explicit implementation lets you inspect a single query, compare its gradient to a finite difference and inspect the exact state used for the next update.',
+    'Train on the included lines, pause and select a row in Attention. Compare both heads, then switch to Gradient. Save a checkpoint and a sample. Resume on the same text and try a different temperature.',
+    'The context is sixteen symbols. The bundled corpus is small and deliberately regular. A lower loss on its held-out suffix does not show general language understanding. The checkpoint may carry information about its training text.',
+  ],
+  parallax: [
+    'project · look behind an edge',
+    'A 256 by 144 depth grid generates two triangles per cell. Veyra keeps the front and back edges separate at sharp depth changes. The same geometry drives WebGL, the software renderer and a PLY download.',
+    'A displacement shader needs less geometry for a small pan. An explicit mesh also supports a depth brush, a software renderer and a model that can be inspected in a 3D tool. The trade is a larger fixed allocation.',
+    'Choose Still life. Move the camera until an object hides part of another. Switch to Uncertainty and look for pink areas. Turn off Estimate missing surfaces. Import a photograph and correct its edges with a brush.',
+    'One frame cannot tell you what was behind the subject. Background estimates fill the holes. They are guesses. The still life has known depth, while the photograph starts from a hand-drawn or heuristic map.',
+  ],
+  coral: [
+    'sample · two views of a complex orbit',
+    'A single file defines the escape test, colouring and both sets. The shader package emits the checked single-precision function for a moving preview. Workers run the double-precision loop when the camera settles or the view needs smaller steps.',
+    'Try moving a pixel at high zoom. Adjacent single-precision coordinates can collapse to the same value. The double path spends extra time on the part of the picture where the difference is visible. A hand-written shader also works if you can maintain and verify its CPU equivalent.',
+    'Choose a filament. Switch to Julia, change the marker on the inset and keep a preset. Return to Mandelbrot, try Deep water and compare the settled pixels with the preview. Export the PNG.',
+    'The timed crop uses WebAssembly. Compare in the app measures the 32-bit render paths with readback on the same image. Escape budgets limit visible detail, even at double precision.',
+  ],
+  bulb: [
+    'fieldAt · one distance estimate per ray step',
+    'Veyra computes spherical powers by doubling an angle repeatedly. One checked scalar function supplies both the WebGL shader and the WebAssembly worker. Four adjacent rays share vector operations during projection. Each ray can then stop as soon as it reaches the surface.',
+    'A triangle mesh is cheaper for a rigid model seen from a fixed distance. Here a change of power reshapes the entire object. A distance estimate lets the visitor cut into the new surface without rebuilding a mesh.',
+    'Orbit once, change the power and drag the cut plane through the centre. Switch to Fly to find a cavity. Stop moving to let the full-resolution image settle, then save an image and a camera preset.',
+    'The measured crop includes the distance march and shading. The browser comparison uses a different, fixed 32-bit scene. Neither number predicts the frame rate at every display size.',
+  ],
+  voice: [
+    'recognize · align short motions',
+    'Veyra segments a coloured pen tip or measures a cropped mouth in each frame. It normalises the sequence, aligns it to stored examples and requires a margin over the next word.',
+    'Use a trained visual speech model for an open vocabulary or unfamiliar speakers. Two examples per entry keep this specific dictionary local and inspectable.',
+    'Teach two words, save one dictionary and reopen it in a fresh tab. Test a new take. A repeated training sample cannot count as a fresh test.',
+    'The language comes from the example label. Similar lip movements, occlusion, lighting and a moving camera can defeat the matcher. Synthetic tests do not establish human accuracy.',
+  ],
   play: [
     'fly · policy and physics',
     'The teacher, the learner and a human pilot all steer the same 120 Hz flight model. Holding the inputs still makes a changed policy easy to compare. Packing the 97 parameters gives a 244-byte inference file.',
@@ -11,7 +54,7 @@ export const studies = {
     'Land.mesh · surface first',
     'A material takes one byte. A write marks its chunk and, at a shared boundary, the affected neighbour. Greedy meshing merges adjacent faces of equal material. A solid chunk surrounded by air can leave the mesher as six quads.',
     'A cube mesh per cell is easy to prototype. A packed engine in Rust or C++ can also do greedy meshing. Here the declaration supplies the palette, storage, dirty mask, box queries and ray traversal as one checked interface.',
-    'Bridge two islands, place a turbine and connect a beacon with cable. Break a link, watch the network update, then load the saved world. In creative mode the same grid supports volume brushes.',
+    'Open Wind Roads. Rotate the first vane to feed both stations, then fly through the three rings. Hold Rewind and change direction. The route file records inputs, so it can play back on another device. In Expedition, bridge two islands and connect a turbine to a beacon.',
     'The 2,048,000-cell world is bounded. Geometry must be copied out before the next mesh call. The full rebuild below is a stress case. Ordinary edits visit a subset.',
   ],
   rail: [
@@ -92,11 +135,11 @@ export const studies = {
     'This is an illustrative lattice simulation with a prescribed inlet and vertical wrap. It does not predict drag or validate an airfoil.',
   ],
   loop: [
-    'render · one bar in memory',
-    'The six tracks share a grid of sixteen steps. Each hit has an envelope and a deterministic phase or noise source. The notes wrap into a single PCM buffer so a long tail can cross the end of the bar.',
-    'Scheduling every hit in JavaScript ties the pattern to a callback schedule. Rendering a whole bar once lets Web Audio play it on its own clock. Editing a step does require another render.',
-    'Choose Metro, change the swing and draw across the bass row. Export WAV and compare its frame count with 24,000 × 240 divided by the tempo, rounded to the closest sample.',
-    'The file contains a single bar at 24 kHz, mono. Tempo and swing are quantised to sample positions. The demo has no input recording, microphone access or background playback on page load.',
+    'plan · one shared wire',
+    'The trace records six digital signals. Each transfer needs one byte per tick, an unbroken time window and its place in the queue. A conflict rejects the whole packet.',
+    'A greedy repair can make the next deadline impossible. The Veyra planner considers 65 free times per request and walks backwards. The two fixed tables keep the smallest total shift and the earliest start attaining it.',
+    'In Shared wire choose Preview and Apply plan to deliver 45 bytes. Undo, pin A1 and compare the second plan. In Deadlock the two fixed starts conflict. Release A2 and try again.',
+    'The model covers digital timing only. Save JSON to reopen a schedule. The VCD export contains six sampled wires and the tick scale. It has no analogue voltage or device measurements.',
   ],
   rows: [
     'aggregate · reusable masks',
@@ -127,11 +170,11 @@ export const studies = {
     'Distances use a rectangular street grid and a one-minute service time. Both riders start at D0. The calculation excludes return trips, traffic and loading constraints.',
   ],
   sound: [
-    'filter · hear the residual',
-    'A cascade of second-order notches keeps its state in double precision while storing samples as floats. A frequency scan of the first second checks how much energy remains at the selected centre.',
-    'The Web Audio API provides a native notch filter. A separate offline kernel also exposes the removed signal and renders the file with the same coefficients used for the preview.',
-    'Compare Original, Filtered and Removed signal at 60 Hz. Increase the width. If music becomes audible in the residual, that setting is removing more than the hum.',
-    'Imports are mixed to 24 kHz mono and truncated to twelve seconds. Reported attenuation is at one bin over the first second, not a perceptual quality rating.',
+    'filter · compare two spectra',
+    'The silent example is a frequency diagram of an accelerating motor. Its horizontal stripes represent interference. Veyra evaluates the filter at four positions per one-hertz bin. No audio runs in this model.',
+    'In a recording the reported level comes from the actual samples. One window is enough for the interface. Filtering each channel of the original file in blocks keeps the preview and the final export separate.',
+    'Select Late hum. The 60 Hz stripe begins at four seconds. Increase the bandwidth and compare the two curves. Save the spectrum and inspect nearby rows in the CSV.',
+    'The example omits transients and fades. Open a local WAV to preview a selection, listen or save the complete recording. Input is limited to 128 MiB. The visible window covers up to twelve seconds.',
   ],
   stack: [
     'register · compare shifted patches',
@@ -161,4 +204,15 @@ export const studies = {
     'Choose Plain, then paint across the last three cells and first three cells of a row. Check the longest float. Flip the design and confirm the length is unchanged.',
     'A complete unbound repeat is flagged separately. This model checks crossing runs only. It cannot determine yarn strength, tension or loom compatibility.',
   ],
+}
+for (const [id, note] of Object.entries(notes)) {
+  const entry =
+    note.heading ??
+    studies[id]?.[0] ??
+    (id === 'chess'
+      ? 'perft · count legal replies'
+      : id === 'bridge'
+        ? 'p2Step · rail stress and fracture'
+        : 'fold · recursive floor plan')
+  studies[id] = [entry, note.design, note.alternative, note.experiment, note.limit]
 }

@@ -8,3 +8,187 @@
 .attn #canvas {
   cursor: crosshair;
 }
+
+#head {
+  width: min(810px, 97vw);
+  max-width: 98vw;
+  max-height: 93dvh;
+  color: #f7ecf6;
+  background: #22182f;
+  border: 1px solid #ffb6dd55;
+  border-radius: 17px;
+  padding: 16px 21px;
+  font-size: 14px;
+}
+#head::backdrop {
+  background: #100b18c9;
+}
+#head[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#head .head-top,
+#head .head-controls,
+#head .feature-row,
+#head .feature-row div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#head .head-top {
+  justify-content: space-between;
+}
+#head .head-top strong {
+  font-size: 18px;
+}
+#head .head-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 6px 6px 2px;
+}
+#head .head-guide,
+#head small {
+  color: #d2bddf;
+}
+#head .head-controls {
+  flex-wrap: wrap;
+  margin: 11px 0;
+}
+#head #pair-hint {
+  margin: 9px 0;
+  color: #ffbdde;
+}
+#head .feature-row {
+  margin: 8px 0;
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+}
+#head .feature-row label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#head .feature-row select {
+  min-width: 108px;
+  padding: 0 6px;
+}
+#head .feature-row div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#head input[type='number'] {
+  background: #130f1e;
+  color: #ffe9f8;
+  padding: 8px;
+  border: 1px solid #71567d;
+  border-radius: 7px;
+  min-width: 0;
+  width: 100%;
+  font:
+    500 14px Plex,
+    monospace;
+}
+#head input:invalid {
+  border-color: #ff8c77;
+}
+#head input#head-temperature {
+  width: 6em;
+}
+#head .head-result {
+  border-radius: 11px;
+  background: #120d1b;
+  padding: 12px 16px;
+  display: grid;
+  gap: 5px;
+}
+#head .head-result strong {
+  color: #ffb6dd;
+  font-size: 17px;
+}
+#head #equation {
+  font:
+    500 13px/1.5 Plex,
+    monospace;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#head #note {
+  color: #c4adc8;
+  font-size: 12px;
+}
+#head details {
+  margin-top: 13px;
+}
+#head summary {
+  cursor: pointer;
+}
+#head .head-grid {
+  overflow: auto;
+}
+#head table {
+  width: 100%;
+  margin: 8px 0;
+  border-spacing: 0;
+  font:
+    500 13px/1.5 Plex,
+    monospace;
+  text-align: right;
+}
+#head th,
+#head td {
+  padding: 4px 8px;
+  border-bottom: 1px solid #edcdff1f;
+}
+#head th:first-child,
+#head td:first-child {
+  text-align: left;
+}
+#head .chosen-key {
+  color: #ffb6dd;
+  background: #ffffff0d;
+}
+#head .excluded {
+  color: #b19dc2;
+}
+@media (max-width: 660px) {
+  #head {
+    font-size: 13px;
+    padding: 10px 12px;
+  }
+  #head .head-top strong {
+    font-size: 15px;
+  }
+  #head .head-controls,
+  #head .feature-row div {
+    gap: 6px;
+  }
+  #head .feature-row {
+    grid-template-columns: auto;
+    gap: 4px;
+    margin: 6px 0;
+  }
+  #head button,
+  #head select {
+    font-size: 12px;
+    min-height: 32px;
+    padding: 0 8px;
+  }
+  #head input[type='number'] {
+    font-size: 16px;
+    padding: 6px;
+  }
+  #head th,
+  #head td {
+    font-size: 11px;
+    padding: 4px;
+  }
+  #head .head-result {
+    padding: 8px;
+  }
+  #head .head-result strong {
+    font-size: 14px;
+  }
+}

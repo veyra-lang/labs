@@ -18,3 +18,437 @@
 .draft #tools .action {
   background: #f0d093;
 }
+
+.draft #caption {
+  border: 1px solid #142947;
+  border-radius: 12px;
+  padding: 20px;
+  color: #1b2c4a;
+  background: #fffef7;
+  width: min(390px, 94vw);
+  color-scheme: light;
+}
+.draft #caption::backdrop {
+  background: #16263baf;
+}
+.draft #caption label {
+  display: grid;
+  gap: 7px;
+}
+.draft #caption input {
+  min-width: 0;
+  background: #fff;
+  padding: 10px;
+  font-size: 16px;
+  border: 1px solid #71839b;
+  border-radius: 4px;
+}
+.draft #caption div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.draft #caption button {
+  border-color: #1b2c4a44;
+}
+@media (max-width: 760px) {
+  .draft #tools {
+    gap: 5px;
+  }
+  .draft #tools button {
+    padding: 0 7px;
+  }
+}
+
+.draft #tools #paths {
+  background: #bae9d7;
+  border-color: #bae9d7;
+  color: #173955;
+}
+.draft #tools #sheet-file {
+  background: #f6f7ed;
+  color: #173955;
+}
+.draft #tools button {
+  padding-inline: 10px;
+}
+.draft .page-dialog {
+  --ink: #192f4b;
+  --pencil: #4b606d;
+  --rule: #c9d2cd;
+  --warm: #8d3c13;
+  --green: #076552;
+  --page: #fffdf6;
+  color: var(--ink);
+  background: var(--page);
+  color-scheme: light;
+  padding: 0 22px 22px;
+  max-height: 91dvh;
+  overflow: auto;
+  width: min(770px, 95vw);
+  border: 1px solid #4d6079;
+  border-radius: 15px;
+  box-shadow: 0 12px 64px #16263b55;
+  text-align: left;
+  font:
+    500 14px/1.5 Manrope,
+    sans-serif;
+}
+.draft .page-dialog::backdrop {
+  background: #12243bc2;
+  backdrop-filter: blur(4px);
+}
+.draft .page-dialog header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 61px;
+  height: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 11px 0 8px;
+  background: var(--page);
+  border-bottom: 1px solid var(--rule);
+}
+.draft .page-dialog h2 {
+  margin: 0;
+  font:
+    700 22px/1.2 Manrope,
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.draft .page-dialog p {
+  margin: 12px 0;
+  color: var(--pencil);
+  font-weight: 500;
+  line-height: 1.55;
+}
+.draft .page-dialog :is(button, select) {
+  height: auto;
+  min-height: 39px;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #9faeb5;
+  border-radius: 7px;
+  padding: 7px 12px;
+  font:
+    700 14px/1.2 Manrope,
+    sans-serif;
+  background: #fff;
+  color: var(--ink);
+}
+.draft .page-dialog button {
+  white-space: normal;
+}
+.draft .page-dialog button:hover {
+  background: #e8f1ea;
+}
+.draft .page-dialog header button {
+  min-width: 39px;
+  padding: 0;
+  border-color: transparent;
+  font-size: 26px;
+  font-weight: 500;
+  background: none;
+}
+.draft .page-dialog :is(select, button, summary):focus-visible {
+  outline: 3px solid #0e7f69;
+  outline-offset: 3px;
+}
+.draft .page-dialog button.primary {
+  color: #fff;
+  background: var(--ink);
+  border-color: transparent;
+}
+.draft .page-dialog button.primary:hover {
+  background: #275682;
+}
+.draft .page-actions {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+  justify-content: flex-end;
+  margin-top: 17px;
+}
+.draft .page-dialog .warn,
+.draft .page-dialog [role='alert'] {
+  color: var(--warm);
+}
+.draft #project-dialog {
+  width: min(475px, 95vw);
+}
+.draft #file-preview {
+  width: 100%;
+  height: auto;
+  max-height: 28dvh;
+  object-fit: contain;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.draft .page-dialog .private-note {
+  padding: 12px;
+  background: #f6e8d4;
+  color: #693514;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.draft #file-summary {
+  font:
+    500 13px/1.5 Plex,
+    monospace;
+  color: var(--green);
+}
+.draft .path-filters,
+.draft .path-view {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.draft .path-filters label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  font-weight: 800;
+  font-size: 13px;
+}
+.draft .path-view {
+  margin: 18px 0 10px;
+  grid-template-columns: 1.21fr 1fr;
+}
+.draft #path-preview {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: 1px solid var(--rule);
+  background-color: #fffefa;
+  background-image: radial-gradient(#bacfc997 1px, transparent 1px);
+  background-size: 14px 14px;
+  border-radius: 8px;
+}
+.draft .page-dialog .path-key {
+  font-size: 12px;
+  margin: 6px 0;
+}
+.draft .path-readout {
+  min-width: 0;
+}
+.draft .path-readout > strong {
+  display: block;
+  color: var(--green);
+  font-size: 17px;
+  line-height: 1.35;
+}
+.draft .path-readout > strong.warn {
+  color: var(--warm);
+}
+.draft #ordered-steps {
+  padding: 6px 0 6px 24px;
+  display: grid;
+  gap: 4px;
+  max-height: 150px;
+  overflow: auto;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  margin: 6px 0 0;
+}
+.draft #ordered-steps li::marker {
+  font:
+    500 12px Plex,
+    monospace;
+  color: var(--green);
+}
+.draft #path-summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 14px;
+  margin: 12px 0 0;
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+  font-size: 13px;
+}
+.draft #path-summary dd {
+  font:
+    500 14px Plex,
+    monospace;
+  text-align: right;
+  margin: 0;
+}
+.draft #path-info {
+  border-block: 1px solid var(--rule);
+  padding: 11px 0;
+}
+.draft #path-info summary {
+  font-weight: 800;
+  cursor: pointer;
+}
+.draft #flow-list {
+  list-style: none;
+  padding: 0 10px 0 0;
+  max-height: 210px;
+  display: grid;
+  gap: 8px;
+  overflow: auto;
+  font-size: 13px;
+}
+.draft #flow-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.draft #flow-list bdi {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.draft #flow-list span {
+  text-align: right;
+}
+.draft #fix-path {
+  padding: 10px 14px;
+  margin-top: 14px;
+  background: #f5e8d1;
+  border-radius: 10px;
+}
+.draft .page-dialog #fix-path p {
+  color: #623817;
+  font-size: 13px;
+  margin: 0;
+}
+.draft #fix-path .page-actions {
+  margin-top: 8px;
+  justify-content: space-between;
+}
+.draft #exit-source {
+  flex: 1;
+}
+.draft #add-exit {
+  background: #f8cb86;
+  border: 1px solid #bf8a43;
+}
+@media (max-width: 760px) {
+  .draft #tools button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 600px) {
+  .draft .page-dialog {
+    padding: 0 14px 16px;
+    font-size: 13px;
+    max-height: 93dvh;
+  }
+  .draft .page-dialog h2 {
+    font-size: 20px;
+  }
+  .draft .page-dialog header {
+    min-height: 53px;
+    padding: 5px 0;
+  }
+  .draft .page-dialog p {
+    margin: 9px 0;
+  }
+  .draft .path-filters {
+    gap: 9px;
+  }
+  .draft .path-view {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .draft #path-preview {
+    max-height: 23dvh;
+    object-fit: contain;
+  }
+  .draft .page-dialog :is(button, select) {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .draft #path-summary {
+    grid-template-columns: 1fr auto 1fr auto;
+    gap: 6px 9px;
+    font-size: 11px;
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  .draft #path-summary dd {
+    font-size: 12px;
+  }
+  .draft #ordered-steps {
+    max-height: 106px;
+    gap: 2px;
+    margin: 0;
+  }
+  .draft .page-actions {
+    gap: 8px;
+  }
+  .draft #fix-path {
+    padding: 9px;
+  }
+  .draft .page-actions button {
+    flex: 1;
+  }
+}
+@media (max-width: 480px) {
+  .draft #tools {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    width: 100%;
+    gap: 4px;
+    padding: 6px;
+    max-height: max(155px, 28dvh);
+  }
+  .draft #tools button {
+    grid-column: span 3;
+    padding-inline: 0;
+    min-width: 0;
+    min-height: 33px;
+    font-size: 11px;
+  }
+  .draft #tools #shape1 {
+    grid-column: span 4;
+  }
+  .draft #tools #shape2 {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 360px) {
+  .draft #tools button {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 600px) {
+  .draft #path-summary dt:nth-of-type(even) {
+    padding-left: 9px;
+    border-left: 1px solid var(--rule);
+  }
+  .draft #path-summary {
+    gap: 7px;
+  }
+}
+@media (max-width: 360px) {
+  .draft .page-dialog select {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+}
+
+.draft .page-dialog select {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 40px;
+  padding-right: 26px;
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, transparent 50%, #435775 50%),
+    linear-gradient(-45deg, transparent 50%, #435775 50%);
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+  background-position:
+    right 13px center,
+    right 8px center;
+  text-overflow: ellipsis;
+}

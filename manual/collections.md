@@ -1,6 +1,6 @@
 # Lists, rings and UTF-8 text
 
-A buffer has a fixed length. A collection starts empty and has room for a fixed number of elements. Both use a single allocation when the host creates the program. A push never grows linear memory.
+A buffer has a fixed length. A collection starts empty. Put a size between the brackets for fixed storage. Leave them empty to request memory as the program needs it.
 
 Pick the behaviour you need when storage fills.
 
@@ -9,6 +9,8 @@ Pick the behaviour you need when storage fills.
 | `list hits: int[32]` | Up to 32 integers | `push` stops. `tryPush` returns false. |
 | `ring history: real[120]` | The latest 120 readings | `push` replaces the oldest reading. `tryPush` refuses to overwrite. |
 | `text caption[96]` | Up to 96 UTF-8 bytes | `append` stops. `tryAppend` returns false. |
+| `list hits: int[] limit 4096` | Up to 4,096 integers | Starts with no data allocation. Grows when needed. |
+| `text caption[]` | Up to 65,536 encoded bytes by default | A write may request more space. |
 
 ## Keep the last three scores
 
@@ -16,7 +18,9 @@ Try [the scoreboard](https://veyra-lang.github.io/veyra/lab/#collections) or sav
 
 ```veyra
 ring recent: int[3]
+
 list leaders: int[3]
+
 text caption[48]
 
 pub fn score(points: int) {
@@ -35,10 +39,14 @@ pub fn main() -> int {
     score(22)
 
     var sum = 0
-    for value in recent { sum += value }
+    for value in recent {
+        sum += value
+    }
     caption.set("Top scores · ")
     for i, value in leaders {
-        if i > 0 { caption.append(", ") }
+        if i > 0 {
+            caption.append(", ")
+        }
         caption.appendInt(value)
     }
     return sum
@@ -129,17 +137,17 @@ test "one complete name" {
 Save as `read.mjs` beside `scores.vey`. Run `node read.mjs`.
 
 ```js
-import {readFileSync} from 'node:fs'
-import {collection, load} from '@veyra-lang/veyra'
+import { readFileSync } from 'node:fs'
+import { collection, load } from '@veyra-lang/veyra'
 
 const vm = load(readFileSync('scores.vey', 'utf8'))
 const recent = collection(vm, 'recent')
 const out = new Int32Array(recent.capacity)
 vm.call('main')
 
-console.log(recent.copyTo(out))                  // 3
-console.log([...out])                           // [88, 79, 22]
-console.log(collection(vm, 'caption').string())  // Top scores · 88, 79
+console.log(recent.copyTo(out)) // 3
+console.log([...out]) // [88, 79, 22]
+console.log(collection(vm, 'caption').string()) // Top scores · 88, 79
 ```
 
 `collection(vm, name)` creates a view of one instance. Its `length` follows subsequent edits. `at(-1)` reads the last item in the JavaScript API. Missing positions return `undefined`. Pass a separate typed array of the matching storage type to `copyTo`. It returns the number of items copied. A boolean uses `Int32Array`. A text copy uses `Uint8Array`.
@@ -149,3 +157,72 @@ A host may call `replace(string)` on a text view. Encoding or decoding on the Ja
 ## Diagnose an overflow
 
 Change `text caption[48]` in the first example to `text caption[8]`. Run `npx veyra debug scores.vey main`. The diagnostic reports `V3005` at the first assignment to the label. An unstripped WebAssembly module exposes the location through `vm.call`. Calling the raw WebAssembly export directly gives the engine's own trap. In the native library, check status 6 and read `vy_error_line` and `vy_error_column`.
+
+## Grow on demand
+
+[Watch pages appear](https://veyra-lang.github.io/veyra/benchmarks/memory.html) as you add readings in a browser. Try a batch of 20,000, empty both collections and create a fresh instance.
+
+Consider a sensor that may send ten readings or twenty thousand. Start with empty brackets and set a ceiling. The ceiling applies to items for a list and UTF-8 bytes for text.
+
+```veyra
+list readings: int[] limit 100_000
+
+text report[] limit 256
+
+pub fn main(n: int = 20_000) -> int {
+    readings.clear()
+    report.set("Samples ")
+    for i in 0..n {
+        if !readings.tryPush(i) {
+            break
+        }
+    }
+    report.appendInt(readings.len)
+    return readings.get(readings.len - 1, -1)
+}
+```
+
+[Run it](https://veyra-lang.github.io/veyra/lab/#grow) and compare **At startup**, **After this run** and **Page ceiling**. This program starts with zero WebAssembly memory pages. The state globals, code and host still occupy memory. The default call writes `Samples 20000` and returns 19,999. Try zero, then 120,000. The last call accepts 100,000 readings before `tryPush` returns false.
+
+| Expression | Meaning |
+| --- | --- |
+| `readings.len` | Number of live elements |
+| `readings.capacity` | Space already reserved for this collection |
+| `readings.limit` | Highest allowed length |
+| `readings.reserve(n)` | Request room for at least `n` items. Return false on failure. |
+| `readings.full` | True at the limit. The current allocation may still grow before that point. |
+
+Without an explicit limit the ceiling is 65,536 elements or bytes. The first successful growth reserves up to eight slots, or more for a larger request. Later growth doubles the capacity, respecting the request and ceiling. `clear` sets the length to zero and keeps the allocation for reuse. A ring always requires a fixed size.
+
+If an operation can fail, test its result. The ordinary `push` and `append` operations stop with `V3005` on a failed allocation or exhausted limit. Their `try` forms return false. A failed request preserves existing values and the logical length. An interrupted operation can keep reserved space. Budget exhaustion still stops the call.
+
+## Keep growth away from a frame
+
+Reserve storage while loading a level. The following program does not allocate per frame after `prepare` succeeds.
+
+```veyra
+list events: int[] limit 4096
+
+pub fn prepare() -> bool = events.reserve(256)
+
+pub fn frame(n: int) -> int {
+    events.clear()
+    for i in 0..clamp(n, 0, 256) {
+        events.push(i)
+    }
+    return events.len
+}
+
+test "no growth after setup" {
+    assert prepare()
+    let before = events.capacity
+    assert frame(320) == 256
+    assert events.capacity == before
+}
+```
+
+The WebAssembly backend packs growing regions after fixed storage. Expanding one collection can move the following regions. The engine requests extra 64 KiB pages only if the existing pages are insufficient. During growth it can copy values in neighbouring collections. Growing an early collection repeatedly may therefore cost more than growing one near the end. Use `reserve` before a large import.
+
+A native state uses a separate allocation per growing collection. `vy_reset` and `vy_free` release those allocations. A successful resize can invalidate a previously borrowed pointer. Call `vy_buffer` again after changing capacity. On the web, retrieve typed arrays from `vm.arrays` after any operation that can grow storage. The host adapters reacquire their internal views on demand.
+
+The debugger, hot replacement and rewind can copy state. A timeline charges a growing frame for the live storage extent and the recorded globals. Inspect `history.width` for the current byte cost and `history.effectiveCapacity` for the number of such snapshots that fit. `history.bytes` totals the frames already saved, even when their sizes differ. A frame larger than its budget is rejected without evicting earlier frames. Rewinding restores contents and logical capacities. WebAssembly does not shrink the instance's page count on rewind. Recreate an instance to release retained pages.

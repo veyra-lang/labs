@@ -1,0 +1,20 @@
+// A plant grows by two millimetres per day, starting at four.
+net Sprout[1] { 1 linear }
+
+pub fn main(day: int = 6) -> real {
+    Sprout.seed(42)
+    repeat 72 {
+        for i in 0..2 {
+            Sprout.input[0] = real(2 * i - 1)
+            Sprout.target[0] = real(4 + 20 * i) / 24.0
+            Sprout.train(rate: 0.055)
+        }
+    }
+    Sprout.input[0] = real(day - 5) / 5.0
+    Sprout.predict()
+    return Sprout.output[0] * 24.0
+}
+
+test "predict an unseen day" {
+    assert abs(main(6) - 16.0) < 0.01
+}

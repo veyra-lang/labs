@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#11181d">
+<title>Play</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{color-scheme:dark;--mono:ui-monospace,SFMono-Regular,monospace;color:#f6f7ee;background:#11181d;font:500 15px/1.45 system-ui,sans-serif}
+html,body,h1,p{margin:0}
+body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:9px 16px}
+#name{font-size:16px;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.02em}
+button{color:inherit;font:inherit;cursor:pointer;border:1px solid #5d686f;border-radius:5px;background:#1a2228;padding:6px 12px;min-height:34px}
+:focus-visible{outline:2px solid #ffc784;outline-offset:1px}
+button:disabled{opacity:.5;cursor:default}
+main{position:relative;min-height:0;overflow:hidden;isolation:isolate}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline-offset:-2px!important}
+#shade{position:absolute;inset:0;display:grid;place-content:center;background:rgba(9,15,20,.43);padding:10px;overflow-y:auto;z-index:3}
+section{padding:clamp(16px,4vw,36px);background:#121c22f5;border:1px solid #43545e;border-radius:10px;max-width:495px;margin:auto;display:grid;gap:13px;overflow-wrap:anywhere}
+h1{font-size:clamp(22px,6vw,42px);letter-spacing:-.05em;line-height:1.04}
+#instructions{color:#c6ced1;font-size:14px}
+#play{background:#ff8959;color:#241713;border:0;font:700 16px system-ui;min-height:44px}
+@media(max-width:650px){header{padding:7px;gap:5px}#meters{order:3;flex:0 0 100%}}
+@media(max-height:500px){#name{display:none}header{padding:4px 8px}#meters{order:0;flex:auto}section{gap:8px;padding:14px;font-size:13px}h1{font-size:20px}#play{min-height:33px}}
+/*DEVICE*/
+</style>
+</head>
+<body>
+<header><strong id="name"></strong><div id="meters" class="meters"></div><button id="pause" hidden></button></header>
+<main><canvas id="screen" tabindex="0" aria-describedby="instructions"></canvas>
+<div id="shade"><section><h1 id="heading"></h1><p id="goal"></p><p id="instructions"></p><button id="play"></button><button id="restart" hidden></button></section></div></main>
+<div id="controls" class="gamepad"></div>
+<script id="data" type="text/plain">/*SCENE*/</script>
+<script type="text/plain">/*CREDITS*/</script>
+<script>/*PLAYER*/</script>
+</body></html>

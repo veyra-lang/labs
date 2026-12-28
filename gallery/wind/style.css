@@ -1,18 +1,22 @@
 body.wind {
   display: grid;
-  grid-template-columns: clamp(244px, 21vw, 322px) 1fr;
-  grid-template-rows: 56px 1fr;
+  grid-template-columns: clamp(245px, 22vw, 318px) minmax(0, 1fr);
+  grid-template-rows: 55px minmax(0, 1fr);
   background: #f2f1e9;
   color: #162120;
-  --a: #ee5522;
+  --a: #c7451b;
+}
+.wind header,
+.wind #tools {
+  background: #f2f1e9;
+  color: #142520;
+  min-width: 0;
 }
 .wind header {
   grid-area: 1/1/2/3;
-  height: 56px;
-  background: #f2f1e9;
+  height: 55px;
+  padding: 0 22px;
   border-color: #161f2524;
-  color: #142520;
-  padding: 0 24px;
 }
 .wind #area {
   grid-area: 2/2;
@@ -22,17 +26,6 @@ body.wind {
 .wind #canvas {
   cursor: crosshair;
 }
-.wind #tools {
-  display: block;
-  grid-area: 2/1;
-  min-height: 0;
-  max-height: none;
-  overflow-y: auto;
-  padding: 30px 25px;
-  background: #f2f1e9;
-  color: #152421;
-  border: 0;
-}
 .wind #brand {
   display: none;
 }
@@ -40,145 +33,222 @@ body.wind {
 .wind #study,
 .wind #code {
   border: 0;
-  border-radius: 0;
+  border-radius: 4px;
   color: #142520;
 }
 .wind nav button:hover {
   background: #0000000a;
 }
-.wind #tools h1 {
-  font: 800 clamp(26px, 2.4vw, 36px)/1.07 Manrope;
-  letter-spacing: -0.05em;
-  margin: 0 0 14px;
+.wind #tools {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  grid-area: 2/1;
+  border: 0;
+  gap: 12px;
+  padding: 20px;
+  max-height: none;
+  min-height: 0;
+  overflow: auto;
+  touch-action: pan-y;
+  color-scheme: light;
 }
-.wind #tools h2 {
-  margin: 29px 0 12px;
-  padding-top: 16px;
-  border-top: 1px solid #ccd0c4;
-  font: 500 12px Plex;
-  letter-spacing: 0.085em;
-  text-transform: uppercase;
+.wind #tools > * {
+  flex-shrink: 0;
+}
+.wind #tools h1 {
+  font: 800 clamp(24px, 2.25vw, 34px)/1.08 Manrope;
+  letter-spacing: -0.05em;
+  margin: 0;
 }
 .wind #tools p {
   font-size: 13px;
   line-height: 1.55;
-  color: #52605b;
-  margin: 0 0 18px;
+  color: #465952;
+  margin: 0 0 5px;
 }
-.wind .segment {
+.wind .segment,
+.wind-display,
+.wind-files {
   display: flex;
   align-items: stretch;
+  margin: 0;
   gap: 0;
-  margin: 0 0 9px;
-  border: 1px solid #c7cbc1;
 }
-.wind .segment button,
-.wind #field,
-.wind #save {
-  border: 0;
-  border-radius: 0;
-  flex: 1;
-  background: none;
+.wind #tools :is(button, select) {
   min-height: 39px;
   font-size: 12px;
-  padding: 0 5px;
+  padding: 0 7px;
+  border-radius: 0;
+  color: #142520;
+  background: none;
+  border: 1px solid #bfc6bb;
+  flex: 1;
 }
-.wind .segment button.on {
+.wind #tools button + button {
+  border-left: 0;
+}
+.wind #tools button.on {
   background: #18312e;
   color: #f8f6ea;
 }
-.wind .segment button + button {
-  border-left: 1px solid #c7cbc1;
+.wind #tools button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px #254441;
 }
-.wind #field {
-  background: #f2f1e9;
-  width: 100%;
-  border: 1px solid #c7cbc1;
-  color-scheme: light;
-  padding: 0 10px;
+.wind #tools #clear-plan {
+  flex: 1.8;
 }
-.wind #save {
-  margin-top: 24px;
-  color: white;
-  background: #14332b;
-  width: 100%;
-  font-size: 14px;
-  min-height: 44px;
+.wind #tools #copy-plan {
+  flex: 1.3;
 }
-.wind .range {
-  display: grid !important;
+.wind #tools .range {
+  display: grid;
   grid-template-columns: 1fr auto;
   width: 100%;
-  padding: 0 !important;
-  margin: 18px 0 23px;
+  padding: 0;
+  gap: 4px;
   font-size: 13px;
 }
-.wind .range output {
+.wind #tools .range output {
   grid-area: 1/2;
-  text-align: right;
   font-size: 13px;
 }
-.wind input[type='range'] {
+.wind #tools input[type='range'] {
   appearance: none;
-  grid-column: 1/3;
-  max-width: none;
+  grid-column: span 2;
   width: 100%;
-  margin: 7px 0;
-  height: 2px;
-  border-radius: 0;
-  background: #89978c;
+  max-width: none;
+  margin: 0;
+  min-height: 20px;
+  background: linear-gradient(#89978c, #89978c) left center/100% 2px no-repeat;
 }
 .wind input[type='range']::-webkit-slider-thumb {
   appearance: none;
-  width: 10px;
-  height: 19px;
-  border-radius: 0;
-  background: #e05629;
+  width: 11px;
+  height: 20px;
+  border-radius: 1px;
+  background: #cf4922;
 }
 .wind input[type='range']::-moz-range-thumb {
-  width: 10px;
-  height: 19px;
-  border-radius: 0;
+  width: 11px;
+  height: 20px;
   border: 0;
-  background: #e05629;
+  border-radius: 1px;
+  background: #cf4922;
 }
-.probe {
-  display: block;
-  white-space: pre;
-  margin-top: 24px;
-  font: 12px/1.8 Plex;
-  color: #41534c;
+.wind .meter {
+  font:
+    500 12px/1.35 Plex,
+    monospace;
+  color: #2d4d47;
+  padding: 0 0 6px;
+  background: linear-gradient(to right, #dc6434 var(--used), #c9d0c7 var(--used)) left bottom/100%
+    3px no-repeat;
+}
+.wind #tools #field {
+  flex: 2;
+  min-width: 0;
+  background: #f2f1e9;
+}
+.wind #tools #cells {
+  border-left: 0;
+}
+.wind #tools #compare {
+  background: #173830;
+  color: white;
+  min-height: 42px;
+  width: 100%;
+  flex: none;
+  font-size: 14px;
+}
+.wind #tools .comparison {
+  font:
+    500 12px/1.4 Plex,
+    monospace;
+  color: #314942;
+  text-wrap: balance;
 }
 .wind #resume {
-  color: white;
+  inset: 12px 12px auto auto;
+  min-height: 40px;
+  height: auto;
+  width: auto;
+  font-size: 13px;
+  padding: 8px 14px;
+  background: #102527;
+  color: #fff;
+  border: 1px solid #cce5e5;
 }
-.wind #tools button:hover {
-  filter: brightness(0.86);
+.wind #wind-guide {
+  background: #f2f1e9;
+  color: #162822;
+  max-height: 85dvh;
+  overflow: auto;
+  touch-action: pan-y;
+  width: min(94%, 490px);
+  border: 0;
+  border-radius: 15px;
+  padding: 23px;
 }
-@media (max-height: 780px) and (min-width: 731px) {
+#wind-guide::backdrop {
+  background: #051f23a6;
+}
+#wind-guide h2 {
+  max-width: 90%;
+  font:
+    800 21px/1.26 Manrope,
+    sans-serif;
+}
+#wind-guide p {
+  font:
+    600 14px/1.55 Manrope,
+    sans-serif;
+  color: #314942;
+  text-wrap: balance;
+}
+#wind-close {
+  position: absolute;
+  right: 9px;
+  top: 10px;
+  font-size: 22px;
+  border: none;
+}
+@media (min-width: 731px) and (max-height: 730px) {
   .wind #tools {
-    padding: 18px;
-  }
-  .wind #tools h2 {
-    margin: 16px 0 10px;
-    padding-top: 11px;
+    gap: 9px;
+    padding: 16px;
   }
   .wind #tools p {
-    margin-bottom: 14px;
+    font-size: 12px;
   }
-  .wind .range {
-    margin: 12px 0 16px;
-  }
-  .wind .probe {
-    margin-top: 16px;
+  .wind #tools :is(button, select) {
+    min-height: 35px;
+    font-size: 11px;
+    padding-inline: 5px;
   }
 }
-@media (max-width: 730px) {
+@media (min-width: 731px) and (max-height: 588px) {
+  .wind #tools {
+    justify-content: flex-start;
+    gap: 7px;
+    padding: 9px 13px;
+  }
+  .wind #tools h1,
+  .wind #tools p {
+    display: none;
+  }
+  .wind #tools :is(button, select) {
+    min-height: 33px;
+  }
+}
+@media (max-width: 730px) and (orientation: portrait), (max-width: 730px) and (min-height: 521px) {
   body.wind {
     display: flex;
   }
   .wind header {
-    height: 42px;
+    height: 44px;
     padding: 0 12px;
   }
   .wind #brand {
@@ -186,33 +256,100 @@ body.wind {
   }
   .wind #tools {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 12px;
-    gap: 9px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px 9px;
+    padding: 10px;
     overflow: visible;
   }
-  .wind .segment {
-    margin: 0;
-  }
   .wind #tools h1,
-  .wind #tools h2,
-  .wind #tools p,
-  .wind .probe {
+  .wind #tools p {
     display: none;
   }
-  .wind .range {
-    margin: 0;
-    gap: 4px;
-    padding-bottom: 4px !important;
-  }
-  .wind #save,
-  .wind #field,
-  .wind .segment button {
+  .wind #tools :is(button, select) {
     font-size: 11px;
-    margin: 0;
-    min-height: 33px;
+    padding: 0 4px;
+    min-height: 34px;
+    min-width: 0;
   }
-  .wind .range output {
+  .wind #tools #compare {
+    min-height: 35px;
+    font-size: 12px;
+  }
+  .wind #tools #plan {
+    grid-column: 1;
+  }
+  .wind #tools .meter {
     font-size: 11px;
+    align-self: center;
+  }
+  .wind #tools .range,
+  .wind #tools .range output {
+    font-size: 11px;
+  }
+  .wind-files {
+    grid-column: span 2;
+  }
+  .wind #tools .comparison {
+    grid-column: span 2;
+    font-size: 11px;
+    text-align: center;
+  }
+}
+@media (max-width: 385px) {
+  .wind #tools :is(button, select) {
+    font-size: 10px;
+    padding-inline: 3px;
+  }
+  .wind #tools #plan button {
+    padding-inline: 1px;
+  }
+}
+@media (orientation: landscape) and (max-width: 730px) and (max-height: 520px) {
+  body.wind {
+    grid-template-columns: 215px minmax(0, 1fr);
+    grid-template-rows: 44px minmax(0, 1fr);
+  }
+  .wind header {
+    height: 44px;
+    padding: 0 12px;
+  }
+  .wind #brand {
+    display: block;
+  }
+  .wind #tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 4px 8px;
+    padding: 5px 8px;
+  }
+  .wind #tools > :not(.range) {
+    grid-column: span 2;
+  }
+  .wind #tools .range {
+    gap: 0;
+  }
+  .wind #tools :is(.meter, .comparison) {
+    font-size: 10px;
+  }
+  .wind #tools .meter {
+    padding-bottom: 3px;
+  }
+  .wind #tools:has(.comparison:not([hidden])) #tool {
+    display: none;
+  }
+  .wind #tools h1,
+  .wind #tools p {
+    display: none;
+  }
+  .wind #tools :is(button, select),
+  .wind #tools #compare {
+    min-height: 30px;
+    padding: 0 4px;
+    font-size: 10px;
+  }
+  .wind #tools .range,
+  .wind #tools .range output {
+    font-size: 10px;
   }
 }

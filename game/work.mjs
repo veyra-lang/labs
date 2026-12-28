@@ -11,6 +11,7 @@ import rust from '../bench/prebuilt/rust.wasm'
 import cpp from '../bench/prebuilt/cpp.wasm'
 import program from '../bench/kernels.vey'
 import { train } from './coach.mjs'
+import { flightTrial } from './flight-case.mjs'
 
 function compare() {
   if (!supportsSIMD()) throw Error('This benchmark needs WebAssembly SIMD.')
@@ -31,6 +32,10 @@ function compare() {
 onmessage = msg => {
   const { job, source, language } = msg.data
   try {
+    if (job === 'trial') {
+      postMessage({ before: flightTrial(msg.data.original), after: flightTrial(msg.data.applied) })
+      return
+    }
     if (job === 'bench') {
       postMessage(compare())
       return

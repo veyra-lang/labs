@@ -1,0 +1,59 @@
+// Pass through six wind rings. The browser sends one button 120 times a second.
+state altitude = 0.5
+state lift = 0.0
+state tick = 0
+state gates = 0
+state hits = 0
+state finished = false
+
+pub fn goal(index: int) -> real = 0.52 + 0.21 * sin(real(index) * 2.3)
+
+pub fn reset() {
+    altitude = 0.5
+    lift = 0.0
+    tick = 0
+    gates = 0
+    hits = 0
+    finished = false
+}
+
+pub fn advance(up: bool) {
+    guard !finished else {
+        return
+    }
+    let force = up ? 1.65 : -1.65
+    lift = (lift + force / 120.0) * 0.974
+    altitude = clamp(altitude + lift / 120.0, 0.03, 0.97)
+    if altitude <= 0.03 || altitude >= 0.97 {
+        lift = 0.0
+    }
+    tick += 1
+    if tick % 220 == 0 {
+        if abs(altitude - goal(gates)) < 0.16 {
+            hits += 1
+        }
+        gates += 1
+        finished = gates == 6
+    }
+}
+
+// The automated pilot uses the same input as a human.
+pub fn main(ticks: int = 1320) -> int {
+    reset()
+    repeat clamp(ticks, 0, 1320) {
+        advance(altitude + lift * 0.23 < goal(gates))
+    }
+    return hits
+}
+
+test "all rings" {
+    assert main() == 6
+    assert finished
+    advance(true)
+    assert tick == 1320
+}
+
+test "first flight" {
+    assert main(219) == 0
+    assert main(220) == 1
+}

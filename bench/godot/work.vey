@@ -1,0 +1,89 @@
+// Godot passes the same 4,096 positions into each implementation.
+buffer x: int[4096]
+buffer y: int[4096]
+buffer values: int[4096]
+
+pub fn cost(gain: int, armour: int) -> int = max(0, gain - armour)
+
+pub fn hits() -> int {
+    var total = 0
+    for i in 0..4096 {
+        total += max(0, x[i] - y[i])
+    }
+    return total
+}
+
+pub fn near() -> int {
+    var count = 0
+    for i in 0..4096 {
+        let dx = x[i] - 128
+        let dy = y[i] - 128
+        count += int(dx * dx + dy * dy < 4900)
+    }
+    return count
+}
+
+pub fn peak() -> int {
+    var recent = 0
+    var best = 0
+    for i in 0..4096 {
+        recent += x[i]
+        if i >= 64 {
+            recent -= x[i - 64]
+        }
+        best = max(best, recent)
+    }
+    return best
+}
+
+pub fn heading() -> int {
+    var best = -2147483648
+    var choice = -1
+    for j in 0..64 {
+        var score = 0
+        for i in 0..64 {
+            score += (x[i] - 128) * (y[64 * j + i] - 128)
+        }
+        if score > best {
+            best = score
+            choice = j
+        }
+    }
+    return choice
+}
+
+pub fn route() -> int {
+    for row in 0..64 {
+        for col in 0..64 {
+            let at = row * 64 + col
+            var previous = 0
+            if row > 0 && col > 0 {
+                previous = min(values[at - 1], values[at - 64])
+            } else if row > 0 {
+                previous = values[at - 64]
+            } else if col > 0 {
+                previous = values[at - 1]
+            }
+            values[at] = previous + x[at] + 1
+        }
+    }
+    return values[4095]
+}
+
+pub fn move() -> int {
+    var total = 0
+    for i in 0..4096 {
+        let point = (x[i] + y[i] * 3) & 255
+        values[i] = point
+        total += point
+    }
+    return total
+}
+
+pub fn main() -> int {
+    for i in 0..4096 {
+        x[i] = (i * 97) & 255
+        y[i] = (i * 31 + 17) & 255
+    }
+    return hits() + near() + peak() + heading() + route() + move()
+}

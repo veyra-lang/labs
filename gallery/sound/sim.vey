@@ -1,66 +1,330 @@
-// Three switchable second-order notches, 24 kHz mono.
-// Work in double precision near the lower end of the audio band.
+// Deep Frequency. All edits refer to half-open sample intervals [first,last).
+// The source stays intact. A replacement is mixed only inside the brush.
 const RATE = 24000
 const MAX = 288000
 const TAU = 6.283185307179586f64
+const FFT = 1024
+const BINS = 171
+const COLUMNS = 192
+const STRIDE = 12
 
 buffer input: real[MAX]
 buffer clean: real[MAX]
 buffer removed: real[MAX]
-buffer block: double[2048]
 
 field bin[341] { before: real, after: real }
-field wave[720] { before: real, after: real }
+field wave[720] { before: real, after: real, residual: real }
 
 state length = 0
+state first = 0
+state last = 0
 state hz = 60
 state width = 4.0
+state harmonics = 3
 state difference = 0.0
 state peak = 0.0
+state limited = 0
 
-fn note(offset: int, f: real, gain: real) {
-    let n = min(RATE * 3, length - offset)
-    for i in 0..n {
-        let t = real(i) / 24000.0
-        let a = t * f * 360deg
-        let strike = sat(t * 73.0) * sat((3.0 - t) * 4.0)
-        let base = sin(a) * .67 + sin(2.001 * a) * .22
-        let overtone = sin(a * 3.003) * .078 + sin(a * 5.017) * .032
-        input[i + offset] += gain * strike * (base * exp(-2.51 * t) +
-                overtone * exp(-4.2 * t))
+// The spectrogram uses 192 overlapping Hann windows. A short low-pass
+// filter precedes decimation from 24 kHz to 2 kHz for the display only.
+buffer water: real[COLUMNS * BINS]
+buffer down: double[MAX / STRIDE]
+buffer coeff: double[73]
+
+field fft[FFT] { re: double, im: double, window: double, reverse: int }
+field turn[FFT / 2] { c: double, s: double }
+
+fn tables() {
+    var total = 0.0f64
+    for i in 0..73 {
+        let x = double(i - 36)
+        let taper = .5f64 + .5f64 * cos(TAU * x / 72.0)
+        let sinc = i == 36 ? .0625f64 : 2.0f64 * sin(TAU * x / 32.0) / (TAU * x)
+        coeff[i] = taper * sinc
+        total += coeff[i]
+    }
+    for i in 0..73 {
+        coeff[i] /= total
+    }
+    each f in fft {
+        var n = f.index
+        var k = 0
+        repeat 10 {
+            k = 2 * k + (n & 1)
+            n >>= 1
+        }
+        f.reverse = k
+        f.window = .5f64 - .5f64 * cos(TAU * double(f.index) / 1024.0)
+    }
+    each t in turn {
+        let a = TAU * double(t.index) / 1024.0
+        t.c = cos(a)
+        t.s = -sin(a)
     }
 }
 
-pub fn sample() {
-    length = 8 * RATE
-    for i in 0..length {
-        let t = real(i) / 24000.0
-        let a = t * 60.0 * 360deg
-        input[i] = .082 * sin(a) + .045 * sin(a * 2.0 + .37) + .019 * sin(a * 3.0 + .28)
-    }
-    for i in 0..4 {
-        let j = i * 39200
-        let root = match i { 0 => 146.8324, 1 => 110.0, 2 => 130.8128, _ => 98.0 }
-        note(j + 40, root, .34)
-        note(j + 5000, root * 1.498307, .236)
-        note(j + 9780, root * 2.0, .246)
-        note(j + 14656, root * 2.378414, .194)
-        note(j + 24319, root * 2.99661, .19)
-    }
-    for i in 0..length {
-        input[i] *= sat(real(i) / 200.0) * sat(real(length - i) / 1400.0)
+fn transform() {
+    var half = 1
+    while half < FFT {
+        let span = half * 2
+        let hop = FFT / span
+        var base = 0
+        while base < FFT {
+            for j in 0..half {
+                let lo = base + j
+                let hi = lo + half
+                let c = turn[j * hop].c
+                let s = turn[j * hop].s
+                let x = c * fft[hi].re - s * fft[hi].im
+                let y = s * fft[hi].re + c * fft[hi].im
+                fft[hi].re = fft[lo].re - x
+                fft[hi].im = fft[lo].im - y
+                fft[lo].re += x
+                fft[lo].im += y
+            }
+            base += span
+        }
+        half = span
     }
 }
 
-fn notch(freq: double, band: double) {
-    let w = TAU * freq / 24000.0
-    let alpha = sin(w) * band / (freq * 2.0)
-    let b = 1.0 / (1.0 + alpha)
-    let a = -2.0 * cos(w) * b
-    let c = (1.0 - alpha) * b
+fn spectrogram() {
+    tables()
+    let count = (length + STRIDE - 1) / STRIDE
+    for j in 0..count {
+        let start = j * STRIDE - 36
+        var sample = 0.0f64
+        for k in 0..73 {
+            let at = start + k
+            if at >= 0 && at < length {
+                sample += double(input[at]) * coeff[k]
+            }
+        }
+        down[j] = sample
+    }
+    for col in 0..COLUMNS {
+        let mid = (2 * col + 1) * count / (2 * COLUMNS)
+        for j in 0..FFT {
+            let i = mid + j - FFT / 2
+            let k = fft[j].reverse
+            let sample = i >= 0 && i < count ? down[i] : 0.0f64
+            fft[k].re = sample * fft[j].window
+            fft[k].im = 0.0
+        }
+        transform()
+        for row in 0..BINS {
+            let k = ((20 + 2 * row) * FFT + 1000) / 2000
+            let power = sqr(fft[k].re) + sqr(fft[k].im)
+            water[col * BINS + row] =
+                real(10.0f64 * log10(max(1e-12f64, power / 65536.0)))
+        }
+    }
+}
+
+// A display window has limited time and frequency resolution. Measure the
+// chosen interval separately on a 1 Hz grid, using the same samples before
+// and after filtering. Partial intervals at the end of the clip are valid.
+// Every integer-hertz basis repeats after 24,000 original samples.
+// Fold matching phases before projecting, then low-pass and decimate the
+// periodic sum. Even a twelve-second selection now needs just 2,000
+// recurrences per frequency.
+buffer folded: double[RATE]
+buffer original: double[RATE]
+buffer block: double[2000]
+
+state measured = 0
+state cached = false
+
+// An eight-second diagram of an accelerating motor and a stationary
+// interference band. These values exist only in the frequency domain.
+// The diagram has no time-domain samples, speaker path or audio export.
+state diagram = false
+
+fn lobe(hz: real, center: real, spread: real) -> real {
+    let d = (hz - center) / spread
+    return 1.0 / sqr(1.0 + d * d)
+}
+
+pub fn calibration(delayed: bool) {
+    diagram = true
+    length = RATE * 8
+    first = delayed ? RATE * 4 : 0
+    last = length
+    peak = 0.0
+    limited = 0
+    cached = false
+    for col in 0..COLUMNS {
+        let t = (real(col) + 0.5) / real(COLUMNS)
+        let speed = 76.0 + 92.0 * t + 19.0 * sin(t * 9.0)
+        let floor = 0.00000016 + 0.00000008 * sqr(cos(t * 39.0))
+        for row in 0..BINS {
+            let f = real(20 + row * 2)
+            var power = floor + 0.007 * lobe(f, speed, 2.4)
+            power += 0.003 * lobe(f, speed * 2.0, 3.2)
+            power += 0.0003 * lobe(f, speed * 3.0, 4.0)
+            if !delayed || col >= COLUMNS / 2 {
+                power += 0.032 * lobe(f, 60.0, 1.0)
+                power += 0.005 * lobe(f, 120.0, 1.2)
+                power += 0.001 * lobe(f, 180.0, 1.2)
+            }
+            water[col * BINS + row] = 10.0 * log10(power)
+        }
+    }
+}
+
+// Average power over the selected columns. The display has two hertz
+// between rows. Interpolate the odd bins in power units.
+fn modelSpectrum() {
+    let lo = first * COLUMNS / length
+    let hi = min(COLUMNS, (last * COLUMNS + length - 1) / length)
+    var prior = 0.0
+    for row in 0..BINS {
+        var energy = 0.0
+        for col in lo..hi {
+            let level = water[col * BINS + row] * 0.1
+            energy += exp(level * 2.302585093)
+        }
+        energy /= real(hi - lo)
+        bin[2 * row].before = 10.0 * log10(energy)
+        if row > 0 {
+            bin[2 * row - 1].before = 10.0 * log10((energy + prior) * 0.5)
+        }
+        prior = energy
+    }
+    cached = true
+}
+
+// Squared magnitude of the forward and backward responses. Sample each
+// one-hertz bin at four midpoints. Time-domain fading is excluded.
+fn gain(f: double) -> double {
+    let theta = TAU * f / 24000.0
+    var g = 1.0f64
+    for k in 1..=harmonics {
+        let center = double(k * hz)
+        let w = TAU * center / 24000.0
+        let alpha = sin(w) * double(width) / (center * 2.0)
+        let top = sqr(cos(theta) - cos(w))
+        let bottom = top + sqr(alpha * sin(theta))
+        g *= sqr(top / bottom)
+    }
+    return g
+}
+
+fn estimate() {
+    each f in bin {
+        let h = double(20 + f.index)
+        let sum = gain(h - 0.375) + gain(h - 0.125) + gain(h + 0.125) + gain(h + 0.375)
+        f.after = max(-120.0, f.before + real(10.0f64 * log10(sum * 0.25)))
+    }
+    difference = bin[hz - 20].before - bin[hz - 20].after
+}
+
+fn windowed(filtered: bool) {
+    measured = last - first
+    for i in 0..RATE {
+        folded[i] = 0.0
+    }
+    for i in 0..measured {
+        let x = double(filtered ? clean[first + i] : input[first + i])
+        let weight = .5f64 - .5f64 * cos(TAU * (double(i) + .5) / double(measured))
+        folded[i % RATE] += x * weight
+    }
+    if !filtered {
+        for i in 0..RATE {
+            original[i] = folded[i]
+        }
+    }
+    for j in 0..2000 {
+        var sum = 0.0f64
+        for k in 0..73 {
+            let at = (j * STRIDE - 36 + k + RATE) % RATE
+            sum += coeff[k] * folded[at]
+        }
+        block[j] = sum
+    }
+}
+
+fn level(freq: int) -> real {
+    let c = 2.0f64 * cos(TAU * double(freq) / 2000.0)
     var u = 0.0f64
     var v = 0.0f64
-    for i in 0..length {
+    for i in 0..2000 {
+        let sample = block[i] + c * u - v
+        v = u
+        u = sample
+    }
+    let power = (u * u + v * v - c * u * v) * 16.0 / sqr(double(measured) / 12.0)
+    return real(10.0f64 * log10(max(1e-12f64, power)))
+}
+
+// Do not use the decimated display for the readout. A strong tone at
+// 2,060 Hz can otherwise set the apparent floor after removing 60 Hz.
+fn focus(filtered: bool) -> real {
+    let c = 2.0f64 * cos(TAU * double(hz) / 24000.0)
+    var u = 0.0f64
+    var v = 0.0f64
+    for i in 0..RATE {
+        let x = filtered ? folded[i] : original[i]
+        let sample = x + c * u - v
+        v = u
+        u = sample
+    }
+    let power = (u * u + v * v - c * u * v) * 16.0 / sqr(double(measured))
+    return real(10.0f64 * log10(max(1e-12f64, power)))
+}
+
+fn spectrum(filtered: bool) {
+    if diagram {
+        modelSpectrum()
+        return
+    }
+    windowed(filtered)
+    each f in bin {
+        let db = level(f.index + 20)
+        if filtered {
+            f.after = db
+        } else {
+            f.before = db
+        }
+    }
+    if !filtered {
+        cached = true
+    }
+}
+
+pub fn analyse(n: int) {
+    diagram = false
+    length = clamp(n, 1, MAX)
+    first, last = 0, length
+    spectrogram()
+    spectrum(false)
+}
+
+pub fn region(start: int, end: int) {
+    let a = clamp(min(start, end), 0, length)
+    let b = clamp(max(start, end), 0, length)
+    let minimum = min(length, RATE / 4)
+    let lo = min(a, length - minimum)
+    let hi = max(b, lo + minimum)
+    if first != lo || last != hi {
+        cached = false
+    }
+    first, last = lo, hi
+}
+
+// Keep the filter state in double precision near the lower end of the band.
+// A second pass runs in reverse. No sample outside the selection is read
+// into the filter, so a preceding bass note cannot leak into this repair.
+fn notch(freq: double, band: double, reverse: bool) {
+    let w = TAU * freq / 24000.0
+    let alpha = sin(w) * band / (freq * 2.0)
+    let b = 1.0f64 / (1.0 + alpha)
+    let a = -2.0f64 * cos(w) * b
+    let c = (1.0f64 - alpha) * b
+    var u = 0.0f64
+    var v = 0.0f64
+    for j in 0..(last - first) {
+        let i = reverse ? last - 1 - j : first + j
         let x = double(clean[i])
         let y = x * b + u
         u = a * (x - y) + v
@@ -69,70 +333,162 @@ fn notch(freq: double, band: double) {
     }
 }
 
-fn spectrum(filtered: bool) {
-    // Average each group of twelve. Display the first full second of the clip.
-    for j in 0..2000 {
-        var sum = 0.0f64
-        for k in 0..12 {
-            let i = j * 12 + k
-            if i < length {
-                sum += double(filtered ? clean[i] : input[i])
-            }
-        }
-        block[j] = sum * (1.0 - cos(TAU * double(j) / 2000.0)) / 24.0
+pub fn filter(center: int, band: real, count: int) {
+    if length <= 0 {
+        return
     }
-    each f in bin {
-        let c = 2.0 * cos(TAU * double(f.index + 20) / 2000.0)
-        var u = 0.0f64
-        var v = 0.0f64
-        for i in 0..2000 {
-            let s = block[i] + c * u - v
-            v = u
-            u = s
-        }
-        let db = 10.0 * log10(max(1e-12f64, (u * u + v * v - c * u * v) / 250000.0))
-        if filtered {
-            f.after = real(db)
-        } else {
-            f.before = real(db)
-        }
-    }
-}
-
-pub fn analyse(n: int) {
-    length = clamp(n, 1, MAX)
-    spectrum(false)
-}
-
-pub fn filter(center: int, band: real, harmonics: int) {
     hz = clamp(center, 20, 360)
     width = clamp(band, .5, 25.0)
+    harmonics = clamp(count, 1, 3)
+    if !cached {
+        spectrum(false)
+    }
+    if diagram {
+        estimate()
+        return
+    }
     for i in 0..length {
         clean[i] = input[i]
     }
-    for i in 1..=clamp(harmonics, 1, 3) {
-        notch(double(hz * i), double(width))
+    for i in 1..=harmonics {
+        notch(double(hz * i), double(width), false)
+        notch(double(hz * i), double(width), true)
+    }
+    limited = 0
+    for i in first..last {
+        // Twelve-millisecond smooth fades live entirely inside the selection.
+        let t = sat(real(min(i - first, last - 1 - i)) / 288.0)
+        let x = input[i]
+        let y = mix(x, clean[i], t * t * (3.0 - 2.0 * t))
+        // Preserve the rest of the clip at its original gain, even on peaks.
+        clean[i] = clamp(y, max(-1.0, x - 1.0), min(1.0, x + 1.0))
+        if clean[i] != y {
+            limited += 1
+        }
     }
     spectrum(true)
+    bin[hz - 20].before = focus(false)
+    bin[hz - 20].after = focus(true)
     difference = bin[hz - 20].before - bin[hz - 20].after
     peak = 0.0
     each w in wave {
-        w.before = 0.0
-        w.after = 0.0
+        w.before = 0.0;
+        w.after = 0.0;
+        w.residual = 0.0
     }
     for i in 0..length {
         removed[i] = input[i] - clean[i]
         let j = i * 720 / length
         wave[j].before = max(wave[j].before, abs(input[i]))
         wave[j].after = max(wave[j].after, abs(clean[i]))
+        wave[j].residual = max(wave[j].residual, abs(removed[i]))
         peak = max(peak, abs(clean[i]))
     }
 }
 
-test "mains component is reduced" {
-    sample()
-    analyse(length)
+// Drag horizontally to isolate a carrier. The height of a box adjusts
+// bandwidth. Snap the brush to a measured peak within three hertz. The
+// frequency slider remains exact and does not snap.
+pub fn brush(a: int, b: int, low: int, high: int, count: int) {
+    region(a, b)
+    if !cached {
+        spectrum(false)
+    }
+    let f = clamp((low + high + 1) / 2, 20, 360)
+    var best = f
+    for i in max(20, f - 3)..=min(360, f + 3) {
+        if bin[i - 20].before > bin[best - 20].before {
+            best = i
+        }
+    }
+    let extent = abs(high - low)
+    filter(best, extent < 3 ? width : real(extent), count)
+}
+
+test "a pinned frequency rejects more power than its neighbours" {
+    calibration(true)
     filter(60, 4.0, 3)
-    assert difference > 28.0
-    assert peak < 1.0
+    assert difference > 20.0
+    let near = bin[45].before - bin[45].after
+    assert near < difference
+    assert peak == 0.0 && limited == 0
+}
+
+test "model data stays separate from a recording" {
+    input[100] = 0.42
+    calibration(true)
+    brush(length, 4 * RATE, 62, 62, 3)
+    assert hz == 60
+    assert input[100] == 0.42 && clean[100] == 0.0
+    let hot = bin[40].before
+    region(0, 4 * RATE)
+    filter(60, 4.0, 3)
+    assert hot - bin[40].before > 20.0
+}
+
+// The spectrogram and preview use a 24 kHz window. Exports instead pass
+// each original channel through this bounded, native-rate filter. A block
+// boundary carries both delay elements, including on the backward pass.
+const BLOCK = 8192
+
+buffer sourceBlock: double[BLOCK]
+buffer dryBlock: double[BLOCK]
+
+state wetA = 0.0f64
+state wetB = 0.0f64
+state wetC = 0.0f64
+state wetU = 0.0f64
+state wetV = 0.0f64
+
+pub fn beginBand(sampleRate: int, tone: int, band: real) {
+    assert sampleRate >= 16000 && sampleRate <= 96000
+    assert tone >= 20 && tone <= 1080 && band >= .5 && band <= 25.0
+    let w = TAU * double(tone) / double(sampleRate)
+    let alpha = sin(w) * double(band) / (double(tone) * 2.0)
+    wetB = 1.0f64 / (1.0 + alpha)
+    wetA = -2.0f64 * cos(w) * wetB
+    wetC = (1.0f64 - alpha) * wetB
+    wetU = 0.0
+    wetV = 0.0
+}
+
+pub fn filterBlock(n: int, reverse: bool) {
+    assert n >= 0 && n <= BLOCK
+    let a = wetA
+    let b = wetB
+    let c = wetC
+    var u = wetU
+    var v = wetV
+    for j in 0..n {
+        let i = reverse ? n - 1 - j : j
+        let x = sourceBlock[i]
+        let y = x * b + u
+        u = a * (x - y) + v
+        v = x * b - c * y
+        sourceBlock[i] = y
+    }
+    wetU = u
+    wetV = v
+}
+
+// Use the distance to the actual brush boundaries. Fading at internal
+// block edges would create a regular train of audible interruptions.
+pub fn fadeBlock(n: int, offset: int, total: int, sampleRate: int) -> int {
+    assert sampleRate >= 16000 && sampleRate <= 96000
+    assert n >= 0 && n <= BLOCK && total <= 12 * sampleRate
+    assert offset >= 0 && offset <= total - n
+    var clipped = 0
+    for j in 0..n {
+        let i = offset + j
+        let t = clamp(double(min(i, total - 1 - i)) * 1000.0 /
+                (12.0 * double(sampleRate)), 0.0f64, 1.0f64)
+        let x = dryBlock[j]
+        let y = x + (sourceBlock[j] - x) * t * t * (3.0 - 2.0 * t)
+        let result = clamp(y, max(-1.0f64, x - 1.0), min(1.0f64, x + 1.0))
+        if result != y {
+            clipped += 1
+        }
+        sourceBlock[j] = result
+    }
+    return clipped
 }

@@ -29,7 +29,18 @@ state grown = 0
 state activeBeds = 0
 state edits = 0
 state worldSeed = 1
-state salt = 14703
+state runwayTerrain = false
+
+// Keep the generator's island centres as distinct pockets of rock. A chain
+// reaction propagates between them, then expands out of each in 3D.
+field pocket[27] { x: int, y: int, z: int, trigger: int }
+
+buffer plate: byte[160 * 160]
+
+state pockets = 0
+
+rng salt = xorshift32(14703)
+
 state creative = false
 state canFly = false
 state pickLevel = 1
@@ -64,13 +75,6 @@ state brush = 0
 state lastDrop = 0
 state notice = 0
 state highlight = 0
-
-fn random() -> real {
-    salt ^= salt << 13
-    salt ^= salt >>> 17
-    salt ^= salt << 5
-    return real(salt >>> 8) * (1.0 / 16777216.0)
-}
 
 fn bounds(x: int, z: int) -> bool = x >= 0 && x < Land.width && z >= 0 && z < Land.depth
 
@@ -188,10 +192,10 @@ fn column(x: int, z: int, h: int, depth: int, biome: int) {
     Land.fill(x, max(1, h - depth), z, x + 1, h - 2, z + 1, Land.basalt)
     Land.fill(x, h - 2, z, x + 1, h, z + 1, Land.clay)
     Land[x, h, z] = topsoil
-    if random() < .28 {
-        Land[x, h - 3 - int(random() * real(min(7, depth - 3))), z] = Land.copper
+    if salt.real() < .28 {
+        Land[x, h - 3 - int(salt.real() * real(min(7, depth - 3))), z] = Land.copper
     }
-    if random() < .06 {
+    if salt.real() < .06 {
         Land[x, h - 4, z] = Land.prism
     }
 }
@@ -227,6 +231,13 @@ fn tree(x: int, y: int, z: int, h: int, style: int) {
 }
 
 fn island(centreX: int, centreZ: int, r: int, level: int, biome: int, primary: bool) {
+    let source = min(26, pockets)
+    if !runwayTerrain && pockets < 27 {
+        pocket[source].x = centreX
+        pocket[source].y = level - max(2, r / 4)
+        pocket[source].z = centreZ
+        pockets += 1
+    }
     for z in centreZ - r - 4..centreZ + r + 5 {
         for x in centreX - r - 4..centreX + r + 5 {
             if !bounds(x, z) {
@@ -240,21 +251,24 @@ fn island(centreX: int, centreZ: int, r: int, level: int, biome: int, primary: b
             if shape > 1.0 {
                 continue
             }
+            if !runwayTerrain {
+                plate[x + z * 160] = source
+            }
             let clear = primary &&
                 (abs(dx) <= 2 || abs(dz) <= 2 || (abs(dx) <= 8 && abs(dz) <= 6))
             let n = Land.noise(real(x) * .112, real(z) * .112, worldSeed + 2)
             let high = clear ? 0 : int(round((n - .40) * 7.0))
-            let h = level + high
+            let h = level + (runwayTerrain ? min(1, high) : high)
             let depth = 5 + int((1.0 - shape) * real(r) * 1.12 + grain * 5.0)
             column(x, z, h, depth, biome)
-            if !clear && random() < .009 && shape < .88 &&
+            if !runwayTerrain && !clear && salt.real() < .009 && shape < .88 &&
                 !(centreX == 80 && centreZ == 80 && dx > -10 && dz > -4) {
-                let height = biome == 1 ? 7 : 4 + int(random() * 3.0)
+                let height = biome == 1 ? 7 : 4 + int(salt.real() * 3.0)
                 tree(x, h + 1, z, height, biome)
             }
             if !clear && shape > .81 && grain > .60 {
                 Land.line(x, h - depth, z, x,
-                    max(1, h - depth - int(random() * 6.0)), z, Land.root)
+                    max(1, h - depth - int(salt.real() * 6.0)), z, Land.root)
             }
         }
     }
@@ -322,11 +336,15 @@ fn point(i: int, x: int, z: int, r: int, biome: int) {
 
 pub fn terrain(key: int) {
     worldSeed = key
-    salt = key == 0 ? 159 : key
+    salt.seed(key == 0 ? 159 : key)
     for i in 0..Land.cells.len {
         Land.cells[i] = 0
     }
     Land.rebuild()
+    pockets = 0
+    for i in 0..plate.len {
+        plate[i] = 0
+    }
     point(0, 80, 80, 20, 0)
     point(1, 80, 37, 13, 1)
     point(2, 124, 80, 14, 2)
@@ -388,6 +406,7 @@ pub fn home() {
 }
 
 pub fn init(key: int, free: bool) {
+    voyage = 0
     creative = free
     canFly = free
     terrain(key)
@@ -861,4 +880,1633 @@ pub fn replayStamp(n: int, backward: bool) -> bool {
     }
     network()
     return true
+}
+
+// WIND ROADS
+// Route a current across a terraced island. A flight uses the same pressure,
+// direction, terrain and rising air as the seeds on the workbench.
+const TILES = 49
+const WAYPOINTS = 128
+const REWIND = 480
+const GROUND = 1
+const FLYING = 2
+const MISSED = 3
+const ARRIVED = 4
+const HOMECOMING = 5
+const INLET = 1
+const MILL = 2
+const ORCHARD = 3
+const RUNWAY = 4
+const ROCK = 5
+const VANE = 1
+const FORK = 2
+const LIFT = 3
+
+field port[3] { x: int, y: int, z: int, flowers: int, gates: int }
+field yard[TILES] {
+    fixture: int, tool: int, heading: int, pressure: int, delay: int
+}
+field jet[TILES * 4] {
+    cell: int, heading: int, force: int, age: int, rise: int, sails: int, stop: int
+}
+field weatherLine[WAYPOINTS + 1] { x: real, y: real, z: real, turn: real, width: real }
+field petal[3] { x: real, y: real, z: real, side: real, step: int }
+field turnLog[256] { cell: int, prior: int, next: int }
+field spool[REWIND] {
+    dist: real, offset: real, drift: real, height: real, climb: real,
+    count: int, flags: int, clock: real, breeze: real
+}
+
+buffer visitedJet: byte[TILES * 4]
+buffer supply: int[4]
+buffer fitted: int[4]
+
+state voyage = 0
+state islandNo = 0
+state inlet = 0
+state millSite = 0
+state flowerSite = 0
+state runway = 0
+state jets = 0
+state flowClock = 0.0
+state pressure = 0
+state pump = 0
+state nectar = 0
+state bends = 0
+state blockedAt = -1
+state destination = 1
+state windSide = 1
+state mirror = false
+state turns = 0
+state undos = 0
+state historyEnd = 0
+state currentLength = 1.0
+state alongX = 0.0
+state alongZ = 0.0
+state distance = 0.0
+state lateral = 0.0
+state slip = 0.0
+state altitude = 0.0
+state climb = 0.0
+state liftNow = 0.0
+state pollen = 0
+state collected = 0
+state delivered = 0
+state flightTime = 0.0
+state journeyTime = 0.0
+state retries = 0
+state spoolHead = 0
+state spoolSize = 0
+state borrowed = 0.0
+state crash = 0
+state lastWind = 0
+state circuit = 0
+state sampleIndex = 0
+
+fn east(d: int) -> int = d == 1 ? 1 : d == 3 ? -1 : 0
+
+fn south(d: int) -> int = d == 2 ? 1 : d == 0 ? -1 : 0
+
+pub fn yardCell(x: int, z: int) -> int {
+    guard x >= 0 && z >= 0 && x < 7 && z < 7 else {
+        return -1
+    }
+    return z * 7 + (mirror ? 6 - x : x)
+}
+
+fn tileX(i: int) -> int = port[islandNo].x + (i % 7 - 3) * 2
+
+fn tileZ(i: int) -> int = port[islandNo].z + (i / 7 - 3) * 2
+
+fn portAt(i: int, x: int, y: int, z: int) {
+    port[i].x = x
+    port[i].y = y
+    port[i].z = z
+    port[i].flowers = 0
+    port[i].gates = 0
+    runwayTerrain = true
+    island(x, z, 17, y, i, true)
+    runwayTerrain = false
+    Land.fill(x - 9, y + 1, z - 9, x + 11, 76, z + 11, Land.air)
+    Land.fill(x - 8, y - 3, z - 8, x + 10, y, z + 10, Land.clay)
+    let topsoil = i == 1 ? Land.chalk : i == 2 ? Land.sand : Land.meadow
+    Land.fill(x - 8, y, z - 8, x + 10, y + 1, z + 10, topsoil)
+    Land.fill(x - 7, y, z - 7, x + 9, y + 1, z + 9, Land.deck)
+    // Keep an approach lane open, including turns near the runway.
+    for t in 0..5 {
+        let edge = -8 + 4 * t
+        let tx = i == 1 ? x + edge : x + (i == 0 ? -12 : 12)
+        let tz = i == 1 ? z - 11 : z + edge
+        let floorY = Land.top(tx, tz)
+        if floorY > 0 {
+            tree(tx, floorY + 1, tz, 4 + t % 3, i)
+        }
+    }
+    if i == 0 {
+        cottage(x + 13, y + 1, z + 5, Land.roof)
+    }
+    if i == 1 {
+        cottage(x - 14, y + 1, z - 4, Land.blueTile)
+    }
+    if i == 2 {
+        cottage(x + 3, y + 1, z - 13, Land.roof)
+    }
+}
+
+fn dock(x: int, z: int, kind: int) -> int {
+    let i = yardCell(x, z)
+    yard[i].fixture = kind
+    if kind == ROCK {
+        let tx = tileX(i)
+        let tz = tileZ(i)
+        let h = port[islandNo].y + 1
+        Land.fill(tx, h, tz, tx + 2, h + 2, tz + 2, Land.basalt)
+        Land[tx, h + 2, tz] = Land.copper
+    }
+    return i
+}
+
+fn toolAt(i: int, code: int) {
+    let kind = code / 4
+    if yard[i].tool > 0 {
+        fitted[yard[i].tool] -= 1
+    }
+    if kind > 0 {
+        fitted[kind] += 1
+    }
+    yard[i].tool = kind
+    yard[i].heading = code % 4
+    let mat = match kind {
+        1 => Land.roof, 2 => Land.blueTile, 3 => Land.copper, _ => Land.deck
+    }
+    let h = port[islandNo].y
+    let x = tileX(i)
+    let z = tileZ(i)
+    Land.fill(x, h, z, x + 2, h + 1, z + 2, mat)
+}
+
+fn gust(i: int, d: int, force: int, age: int, rise: int, sails: int) {
+    guard force > 0 && jets < TILES * 4 else {
+        return
+    }
+    let edge = i * 4 + d
+    if visitedJet[edge] != 0 {
+        return
+    }
+    visitedJet[edge] = 1
+    jet[jets].cell = i
+    jet[jets].heading = d
+    jet[jets].force = force
+    jet[jets].age = age
+    jet[jets].rise = rise
+    jet[jets].sails = sails
+    jet[jets].stop = 0
+    jets += 1
+}
+
+fn channelShape() {
+    let originX = real(tileX(runway)) + 1.0
+    let originZ = real(tileZ(runway)) + 1.0
+    let targetX = real(port[destination].x) + 1.0
+    let targetZ = real(port[destination].z) + 1.0
+    let dx = targetX - originX
+    let dz = targetZ - originZ
+    currentLength = sqrt(dx * dx + dz * dz)
+    alongX = dx / currentLength
+    alongZ = dz / currentLength
+    let low = real(port[islandNo].y) + 4.0
+    let high = real(port[destination].y) + 4.0
+    let arc = 7.0 + real(bends) * 4.0 + .045 * real(pressure)
+    let curve = real(windSide) * (bends > 0 ? 5.0 : 11.0)
+    for i in 0..=WAYPOINTS {
+        let t = real(i) / real(WAYPOINTS)
+        let shape = sin(pi * t)
+        let slide = shape * (curve + 2.4 * sin(t * tau + real(worldSeed % 9)))
+        weatherLine[i].x = originX + dx * t - alongZ * slide
+        weatherLine[i].y = mix(low, high, t) + arc * shape
+        weatherLine[i].z = originZ + dz * t + alongX * slide
+        weatherLine[i].turn = slide
+        weatherLine[i].width = 3.6 + real(pressure) * .013
+    }
+    for k in 0..3 {
+        let i = 32 + k * 33
+        let sign = (worldSeed + islandNo + k) % 2 == 0 ? -1.0 : 1.0
+        let lane = real(windSide) * sign * (2.6 + .25 * real(k))
+        petal[k].x = weatherLine[i].x - alongZ * lane
+        petal[k].z = weatherLine[i].z + alongX * lane
+        petal[k].y = weatherLine[i].y
+        petal[k].step = i
+        petal[k].side = lane
+    }
+}
+
+// One directed edge can carry a packet at most once. A loop cannot amplify
+// pressure, and one fork never emits more energy than enters it.
+pub fn routeWind() {
+    jets = 0
+    pump = 0
+    nectar = 0
+    pressure = 0
+    bends = 0
+    blockedAt = -1
+    seedProbe = -1.0
+    flowClock = 0.0
+    windSide = mirror ? -1 : 1
+    for i in 0..TILES * 4 {
+        visitedJet[i] = 0
+    }
+    for i in 0..TILES {
+        yard[i].pressure = 0
+        yard[i].delay = 0
+    }
+    yard[inlet].pressure = 100
+    gust(inlet, yard[inlet].heading, 100, 0, 0, 0)
+    var cursor = 0
+    while cursor < jets {
+        let j = cursor
+        cursor += 1
+        let start = jet[j].cell
+        let d = jet[j].heading
+        let x = start % 7 + east(d)
+        let z = start / 7 + south(d)
+        if x < 0 || z < 0 || x >= 7 || z >= 7 {
+            jet[j].stop = 1
+            continue
+        }
+        let i = x + z * 7
+        var strength = jet[j].force - 1
+        let age = jet[j].age + 1
+        var rise = max(0, jet[j].rise - 1)
+        var sails = jet[j].sails
+        let kind = yard[i].fixture
+        let wall = Land[tileX(i), port[islandNo].y + 1, tileZ(i)]
+        if (wall != Land.air && jet[j].rise == 0) || kind == INLET {
+            jet[j].stop = 1
+            blockedAt = i
+            continue
+        }
+        if strength > yard[i].pressure {
+            yard[i].pressure = strength
+            yard[i].delay = age
+        }
+        if kind == RUNWAY {
+            if strength > pressure {
+                pressure = strength
+                bends = sails
+                windSide = d == 1 || d == 2 ? -1 : 1
+            }
+            continue
+        }
+        if kind == MILL {
+            pump = max(pump, strength)
+            strength -= 4
+        }
+        if kind == ORCHARD {
+            nectar = max(nectar, strength)
+            strength -= 4
+        }
+        let tool = yard[i].tool
+        let arrow = yard[i].heading
+        if tool == VANE {
+            if arrow == (d + 2) % 4 {
+                jet[j].stop = 2
+                blockedAt = i
+                continue
+            }
+            gust(i, arrow, strength - 2, age, rise, sails)
+        } else if tool == FORK && (arrow + d) % 2 != 0 {
+            let share = (strength - 1) / 2
+            gust(i, arrow, share, age, rise, sails)
+            gust(i, d, share, age, rise, sails)
+        } else {
+            if tool == LIFT {
+                strength -= 2
+                rise = 2
+                sails += 1
+            }
+            gust(i, d, strength, age, rise, sails)
+        }
+    }
+    channelShape()
+    circuit += 1
+    revision += 1
+}
+
+pub fn readyToFly() -> bool = pump >= 16 && nectar >= 16 && pressure >= 16
+
+fn layoutYard(stage: int) {
+    islandNo = stage
+    destination = (stage + 1) % 3
+    mirror = stage < 2 && ((worldSeed >>> (stage * 2)) & 1) != 0
+    turns = 0
+    undos = 0
+    historyEnd = 0
+    voyage = GROUND
+    supply[VANE] = stage == 0 ? 3 : stage == 1 ? 4 : 6
+    supply[FORK] = stage == 2 ? 2 : 0
+    supply[LIFT] = stage == 0 ? 0 : 1
+    for i in 0..4 {
+        fitted[i] = 0
+    }
+    for i in 0..TILES {
+        yard[i].fixture = 0
+        yard[i].tool = 0
+        yard[i].heading = 0
+    }
+    if stage == 0 {
+        inlet = dock(0, 5, INLET)
+        flowerSite = dock(3, 3, ORCHARD)
+        millSite = dock(3, 1, MILL)
+        runway = dock(3, 0, RUNWAY)
+        dock(5, 3, ROCK)
+        dock(1, 2, ROCK)
+        toolAt(yardCell(3, 5), VANE * 4 + (mirror ? 1 : 3))
+    } else if stage == 1 {
+        inlet = dock(0, 1, INLET)
+        flowerSite = dock(5, 3, ORCHARD)
+        millSite = dock(3, 1, MILL)
+        runway = dock(5, 6, RUNWAY)
+        dock(5, 5, ROCK)
+        dock(2, 4, ROCK)
+        dock(3, 3, ROCK)
+    } else {
+        inlet = dock(6, 3, INLET)
+        flowerSite = dock(3, 0, ORCHARD)
+        millSite = dock(3, 6, MILL)
+        runway = dock(0, 3, RUNWAY)
+        dock(1, 1, ROCK)
+        dock(1, 5, ROCK)
+        dock(5, 1, ROCK)
+        dock(5, 5, ROCK)
+    }
+    yard[inlet].heading = stage == 2 || mirror ? 3 : 1
+    routeWind()
+}
+
+pub fn beginVoyage(key: int) {
+    worldSeed = clamp(key, 1, 9999999)
+    salt.seed(worldSeed)
+    creative = false
+    canFly = false
+    for i in 0..Land.cells.len {
+        Land.cells[i] = 0
+    }
+    Land.rebuild()
+    portAt(0, 57, 34, 102)
+    portAt(1, 53 + worldSeed % 9, 44 + worldSeed % 5, 33)
+    portAt(2, 121, 34 + worldSeed % 7, 94 + worldSeed % 11)
+    island(24, 53, 12, 31, 0, false)
+    island(111, 28, 14, 33, 2, false)
+    island(30, 128, 13, 30, 1, false)
+    island(92, 130, 9, 38, 0, false)
+    island(141, 54, 7, 45, 1, false)
+    island(78, 70, 5, 25, 1, false)
+    for j in 0..22 {
+        let angle = real(j) * tau / 22.0
+        let x = int(80.0 + 74.0 * cos(angle))
+        let z = int(80.0 + 74.0 * sin(angle))
+        island(x, z, 2 + j % 3, 26 + (j * 17) % 24, j % 3, false)
+    }
+    machines = 0
+    awake = 0
+    elapsed = 0.0
+    airTicks = 0
+    collected = 0
+    spoolSize = 0
+    flightTime = 0.0
+    daylight = .135
+    journeyTime = 0.0
+    delivered = 0
+    retries = 0
+    borrowed = 0.0
+    pollen = 0
+    lastWind = 0
+    crash = 0
+    layoutYard(0)
+}
+
+pub fn fit(i: int, kind: int, heading: int) -> bool {
+    guard voyage == GROUND && i >= 0 && i < TILES else {
+        return false
+    }
+    guard yard[i].fixture == 0 && kind >= 0 && kind <= 3 else {
+        return false
+    }
+    guard heading >= 0 && heading < 4 else {
+        return false
+    }
+    let before = yard[i].tool * 4 + yard[i].heading
+    let next = kind == 0 ? 0 : kind * 4 + heading
+    guard next != before else {
+        return false
+    }
+    if kind != 0 && kind != yard[i].tool && fitted[kind] >= supply[kind] {
+        return false
+    }
+    if undos >= 256 {
+        for j in 1..256 {
+            turnLog[j - 1].cell = turnLog[j].cell
+            turnLog[j - 1].prior = turnLog[j].prior
+            turnLog[j - 1].next = turnLog[j].next
+        }
+        undos -= 1
+    }
+    turnLog[undos].cell = i
+    turnLog[undos].prior = before
+    turnLog[undos].next = next
+    undos += 1
+    historyEnd = undos
+    toolAt(i, next)
+    turns += 1
+    routeWind()
+    return true
+}
+
+pub fn rewindTile(redo: bool) -> bool {
+    guard voyage == GROUND else {
+        return false
+    }
+    if redo {
+        guard undos < historyEnd else {
+            return false
+        }
+        toolAt(turnLog[undos].cell, turnLog[undos].next)
+        undos += 1
+    } else {
+        guard undos > 0 else {
+            return false
+        }
+        undos -= 1
+        toolAt(turnLog[undos].cell, turnLog[undos].prior)
+    }
+    routeWind()
+    return true
+}
+
+// A command fits in one byte. Rewinding restores the exact state at a tick
+// and later inputs overwrite the abandoned branch of the recording.
+buffer commands: byte[4096]
+
+state airTicks = 0
+state seedProbe = -1.0
+state flightSpeed = 0.0
+state pilotX = 0.0
+state pilotY = 0.0
+state pilotZ = 0.0
+state rudder = 0.0
+state brake = false
+
+fn sampleFlight() {
+    let n = clamp(distance / currentLength * real(WAYPOINTS), 0.0, real(WAYPOINTS))
+    let i = min(WAYPOINTS - 1, int(n))
+    let t = n - real(i)
+    sampleIndex = i
+    pilotX = mix(weatherLine[i].x, weatherLine[i + 1].x, t) - alongZ * lateral
+    pilotY = altitude
+    pilotZ = mix(weatherLine[i].z, weatherLine[i + 1].z, t) + alongX * lateral
+}
+
+pub fn releaseSeed() -> bool {
+    guard voyage == GROUND && readyToFly() else {
+        return false
+    }
+    seedProbe = 0.0
+    return true
+}
+
+pub fn advanceWind(dt: real) {
+    let d = clamp(dt, 0.0, .1)
+    elapsed += d
+    flowClock = min(90.0, flowClock + d)
+    if seedProbe >= 0.0 {
+        seedProbe += d * 35.0
+        if seedProbe >= real(WAYPOINTS) {
+            seedProbe = -1.0
+        }
+    }
+}
+
+pub fn launch() -> bool {
+    guard (voyage == GROUND || voyage == MISSED) && readyToFly() else {
+        return false
+    }
+    if voyage == MISSED {
+        retries += 1
+    }
+    voyage = FLYING
+    lastWind = pressure
+    crash = 0
+    spoolHead = 0
+    spoolSize = 0
+    airTicks = 0
+    flightTime = 0.0
+    seedProbe = -1.0
+    distance = 0.0
+    lateral = 0.0
+    slip = 0.0
+    altitude = weatherLine[0].y
+    climb = 0.0
+    flightSpeed = 0.0
+    rudder = 0.0
+    brake = false
+    liftNow = 1.0
+    collected = 0
+    pollen = 0
+    sampleFlight()
+    return true
+}
+
+fn rememberFlight() {
+    let i = spoolHead
+    spool[i].dist = distance
+    spool[i].offset = lateral
+    spool[i].drift = slip
+    spool[i].height = altitude
+    spool[i].climb = climb
+    spool[i].count = collected
+    spool[i].flags = pollen
+    spool[i].clock = flightTime
+    spool[i].breeze = liftNow
+    spoolHead = (i + 1) % REWIND
+    spoolSize = min(REWIND, spoolSize + 1)
+}
+
+pub fn pullBack() -> bool {
+    if voyage != FLYING && voyage != MISSED {
+        return false
+    }
+    guard spoolSize > 0 else {
+        return false
+    }
+    spoolHead = (spoolHead + REWIND - 1) % REWIND
+    spoolSize -= 1
+    airTicks -= 1
+    let i = spoolHead
+    distance = spool[i].dist
+    lateral = spool[i].offset
+    slip = spool[i].drift
+    altitude = spool[i].height
+    climb = spool[i].climb
+    collected = spool[i].count
+    pollen = spool[i].flags
+    flightTime = spool[i].clock
+    liftNow = spool[i].breeze
+    voyage = FLYING
+    crash = 0
+    borrowed += STEP
+    sampleFlight()
+    return true
+}
+
+pub fn needed() -> int = islandNo == 2 ? 2 : 1
+
+fn resolveFlight() {
+    if Land.overlaps(pilotX - .28, pilotY - .33, pilotZ - .28,
+        pilotX + .28, pilotY + .15, pilotZ + .28) || altitude < 1.0 {
+        voyage = MISSED
+        crash = 1
+    } else if distance >= currentLength {
+        let homeHeight = real(port[destination].y)
+        if collected < needed() {
+            voyage = MISSED
+            crash = 2
+        } else if altitude < homeHeight + 1.0 || abs(lateral) > 5.0 {
+            voyage = MISSED
+            crash = 3
+        } else {
+            voyage = ARRIVED
+            port[islandNo].gates = collected
+            port[destination].flowers += collected
+            delivered += collected
+            journeyTime += flightTime
+            for i in 0..collected * 4 {
+                let x = port[destination].x - 5 + i
+                let z = port[destination].z + 9
+                Land[x, port[destination].y + 1, z] = Land.bloom
+            }
+            revision += 1
+        }
+    }
+}
+
+pub fn flyInput(code: int) -> bool {
+    guard voyage == FLYING && code >= 0 && code <= 255 else {
+        return false
+    }
+    if airTicks >= commands.len {
+        voyage = MISSED
+        crash = 3
+        return false
+    }
+    rememberFlight()
+    commands[airTicks] = code
+    airTicks += 1
+    flightTime += STEP
+    rudder = clamp(real((code & 127) - 63) / 63.0, -1.0, 1.0)
+    brake = code >= 128
+
+    let i = sampleIndex
+    let scale = real(WAYPOINTS) / currentLength
+    let slope = (weatherLine[i + 1].y - weatherLine[i].y) * scale
+    let curve = (weatherLine[i + 1].turn - weatherLine[i].turn) * scale
+    let strength = real(pressure) * .01
+    let course = 7.4 + strength * 2.4 + real(bends) * .52
+    flightSpeed = course * (brake ? .62 : 1.0) / sqrt(1.0 + sqr(curve) + sqr(slope))
+    let crosswind = sin(flightTime * 2.3 + real(worldSeed % 7)) * 1.6
+    let bank = rudder * 30.0 + crosswind - lateral * 8.6 - slip * 5.1
+    slip += bank * STEP
+    lateral += slip * STEP
+    let thermal = clamp((weatherLine[i].width + .8 - abs(lateral)) * .8, 0.0, 1.0)
+    let targetY = mix(weatherLine[i].y, weatherLine[i + 1].y,
+        clamp(distance * scale - real(i), 0.0, 1.0))
+    let draft = (targetY - altitude) * 7.6 + slope * flightSpeed * 4.1
+    let pull = thermal * (11.0 + draft) - 11.0 - climb * 4.1
+    liftNow = thermal
+    climb = clamp(climb + pull * STEP, -12.0, 14.0)
+    altitude += climb * STEP
+    let last = distance
+    distance = min(currentLength, distance + STEP * flightSpeed)
+    sampleFlight()
+
+    for k in 0..3 {
+        let mark = real(petal[k].step) * currentLength / real(WAYPOINTS)
+        if last < mark && distance >= mark {
+            let error = sqr(petal[k].side - lateral) + sqr(petal[k].y - altitude)
+            if error <= 1.72 * 1.72 {
+                collected += 1
+                pollen = pollen | (1 << k)
+            }
+        }
+    }
+    resolveFlight()
+    return true
+}
+
+pub fn steer(axis: real, slow: bool) {
+    let code = int(round(63.0 * clamp(axis, -1.0, 1.0))) + 63
+    flyInput(code + (slow ? 128 : 0))
+}
+
+pub fn returnToYard() -> bool {
+    guard voyage == MISSED || voyage == FLYING else {
+        return false
+    }
+    voyage = GROUND
+    retries += 1
+    airTicks = 0
+    crash = 0
+    collected = 0
+    pollen = 0
+    flowClock = 30.0
+    return true
+}
+
+pub fn unload() -> bool {
+    guard voyage == ARRIVED else {
+        return false
+    }
+    if islandNo == 2 {
+        voyage = HOMECOMING
+    } else {
+        layoutYard(islandNo + 1)
+        airTicks = 0
+        collected = 0
+        pollen = 0
+        daylight += .068
+    }
+    return true
+}
+
+// One short route per dock, available as single-step hints. A different
+// arrangement is already a solution when all three stations have pressure.
+fn suggestedPart(i: int) -> int {
+    if islandNo == 0 {
+        return i == yardCell(3, 5) ? VANE * 4 : 0
+    }
+    if islandNo == 1 {
+        if i == yardCell(5, 1) {
+            return VANE * 4 + 2
+        }
+        if i == yardCell(5, 4) {
+            return LIFT * 4
+        }
+        return 0
+    }
+    if i == yardCell(4, 3) {
+        return FORK * 4 + 2
+    }
+    if i == yardCell(4, 6) {
+        return VANE * 4 + 3
+    }
+    if i == yardCell(3, 3) {
+        return FORK * 4
+    }
+    return 0
+}
+
+// Prefer a tile that already carries air. If a necessary part is in use
+// elsewhere, reclaim it first. Return a cell and part in one small integer.
+pub fn nextChange() -> int {
+    guard voyage == GROUND && !readyToFly() else {
+        return -1
+    }
+    var best = -1
+    var rank = -1
+    for i in 0..TILES {
+        if yard[i].fixture != 0 {
+            continue
+        }
+        let want = suggestedPart(i)
+        let tool = yard[i].tool
+        if want == 4 * tool + yard[i].heading {
+            continue
+        }
+        let kind = want / 4
+        if kind == LIFT && tool == LIFT {
+            continue
+        }
+        if kind != 0 && kind != tool && supply[kind] <= fitted[kind] {
+            continue
+        }
+        let priority = yard[i].pressure + (want == 0 ? 0 : 1)
+        if priority > rank {
+            best = i * 16 + want
+            rank = priority
+        }
+    }
+    // A permutation of all the right pieces can leave both inventories empty.
+    if best < 0 {
+        for j in 0..TILES {
+            let code = yard[j].tool * 4 + yard[j].heading
+            if yard[j].tool != 0 && suggestedPart(j) != code {
+                return j * 16
+            }
+        }
+    }
+    return best
+}
+
+pub fn nextGate() -> int {
+    for k in 0..3 {
+        if sampleIndex < petal[k].step {
+            return k
+        }
+    }
+    return -1
+}
+
+// BREAKWATER
+// A disposable edit session. One four-byte record describes a visible
+// square. The renderer never creates an object or a mesh per broken block.
+const FRAGMENTS = 12_288
+const RINGS = 256
+const HZ = 96.0
+
+// Reserve once on entering this mode. Even a completely filled volume fits.
+// Two words per trajectory. The first is (x,y,z,material). The second
+// stores signed half-block velocity components and the release tick.
+list paths: int[] limit 4_096_000
+list pending: int[] limit 6_144_000
+
+buffer departure: byte[98_304]
+buffer expiry: int[1024]
+
+state expiredTick = 0
+
+buffer strike: int[4096]
+buffer strikePower: real[4096]
+
+field charge[12] { x: int, y: int, z: int, time: real, r: int, hot: real }
+
+state fuses = 0
+state fuseX = 0
+state fuseY = 0
+state fuseZ = 0
+state fuseR = 0
+state pulseX = 0
+state pulseY = 0
+state pulseZ = 0
+state pulseAge = 9.0
+state waveReady = false
+state planIndex = 0
+state planFace = 0
+state blastOrigin = 0
+state moving = 0
+state fallen = 0
+state birthCount = 0
+state planned = 0
+state localBroken = 0
+state landContacts = 0
+state blockContacts = 0
+state resting = 0
+state armed = false
+
+buffer buckets: int[8192]
+buffer collide: int[FRAGMENTS]
+
+buffer crust: int[98_304]
+buffer skyline: byte[160 * 160]
+buffer cut: int[4096]
+
+state cutCount = 0
+
+buffer fragment: real[FRAGMENTS * 8]
+
+field flight[FRAGMENTS] {
+    dx: real, dy: real, dz: real, spin: real, life: real,
+    bounce: real, drag: real, mass: real
+}
+
+buffer ringHead: int[RINGS]
+
+rng shrapnel = xorshift32(31419)
+
+state crustCount = 0
+state crustStep = 1
+state crustCursor = 0
+state blastX = 0
+state blastY = 0
+state blastZ = 0
+state blastAge = 0.0
+state blastRadius = -1
+state blastLast = 0
+state blastRing = 0
+state blastBroken = 0
+state blastActive = false
+state burstLimit = 0
+state airborne = 0
+state bounces = 0
+state launched = 0
+
+fn faceAt(x: int, y: int, z: int, blockId: int, side: int) {
+    if crustCount < crust.len {
+        crust[crustCount] = x | (y << 8) | (z << 16) | (blockId << 24) | (side << 29)
+    }
+    crustCount += 1
+}
+
+fn skin(x: int, y: int, z: int, m: int, d: int) {
+    if Land[x + d, y, z] == 0 {
+        faceAt(x, y, z, m, 0)
+    }
+    if Land[x - d, y, z] == 0 {
+        faceAt(x, y, z, m, 1)
+    }
+    if Land[x, y + d, z] == 0 {
+        faceAt(x, y, z, m, 2)
+    }
+    if Land[x, y - d, z] == 0 {
+        faceAt(x, y, z, m, 3)
+    }
+    if Land[x, y, z + d] == 0 {
+        faceAt(x, y, z, m, 4)
+    }
+    if Land[x, y, z - d] == 0 {
+        faceAt(x, y, z, m, 5)
+    }
+}
+
+pub fn beginBlast() -> bool {
+    if armed {
+        endBlast()
+    }
+    paths.clear()
+    pending.clear()
+    let count = clamp(Land.solid, 0, Land.cells.len)
+    armed = paths.reserve(count * 2) && pending.reserve(count * 3)
+    if !armed {
+        return false
+    }
+    crustCursor = 0
+    crustCount = 0
+    crustStep = 1
+    airborne = 0
+    launched = 0
+    bounces = 0
+    blastActive = false
+    blastBroken = 0
+    blastAge = 0.0
+    blastRadius = -1
+    planIndex = 0
+    planFace = 0
+    waveReady = false
+    moving = 0
+    fallen = 0
+    birthCount = 0
+    localBroken = 0
+    planned = 0
+    partition = 0
+    expiredTick = 0
+    for i in 0..expiry.len {
+        expiry[i] = 0
+    }
+    fuses = 0
+    pulseAge = 9.0
+    landContacts = 0
+    blockContacts = 0
+    resting = 0
+    burstLimit = count
+    shrapnel.seed(worldSeed ^ 26704)
+    for i in 0..skyline.len {
+        skyline[i] = 0
+    }
+    return true
+}
+
+// Preparation is resumable. Empty chunks cost a single test. A pathological
+// imported checkerboard switches to a coarse preview, never a partial mesh.
+// At stride 4 all axes have even length. Along a row of n cells at most n
+// sides face air (including both ends). Three axes give at most 96,000.
+pub fn prepareBlast(chunks: int) -> bool {
+    let edge = min(Land.chunks, crustCursor + clamp(chunks, 1, Land.chunks))
+    for k in crustCursor..edge {
+        if Land.filled[k] == 0 {
+            continue
+        }
+        let bx = k % 10 * 16
+        let bz = (k / 10) % 10 * 16
+        let by = k / 100 * 16
+        let step = crustStep
+        var y = by
+        while y < by + 16 {
+            var z = bz
+            while z < bz + 16 {
+                var x = bx
+                while x < bx + 16 {
+                    let id = Land.cells[x + 160 * (z + 160 * y)]
+                    if id != 0 {
+                        skin(x, y, z, id, step)
+                        skyline[x + 160 * z] = y + 1
+                    }
+                    x += step
+                }
+                z += step
+            }
+            y += step
+        }
+        if crustCount > crust.len {
+            crustCursor = 0
+            crustCount = 0
+            crustStep *= 2
+            return false
+        }
+    }
+    crustCursor = edge
+    return edge == Land.chunks
+}
+
+// Stone screens the blocks behind it. Wood and leaves give way first.
+// These are game materials in block units, tuned for the floating islands.
+fn inertia(id: int) -> real {
+    if id == 0 {
+        return 0.0
+    }
+    if id == Land.basalt || id == Land.copper {
+        return 1.86
+    }
+    if id == Land.brick || id == Land.pad || id == Land.beacon {
+        return 1.57
+    }
+    if id == Land.pine || id == Land.foliage || id == Land.autumn ||
+        id == Land.bloom || id == Land.seedling {
+        return 0.22
+    }
+    if id == Land.clay || id == Land.sand {
+        return 0.68
+    }
+    return 0.91
+}
+
+fn grainAt(x: int, y: int, z: int) -> int {
+    var p = x * 19349663 + y * 83492791 + z * 73856093 + worldSeed * 26544357
+    p = (p ^ (p >>> 16)) * 73244475
+    return (p ^ (p >>> 17)) & 65535
+}
+
+// Read the original neighbourhood before the first block moves. Sampling
+// along the longest axis keeps blocking layers intact in every direction.
+fn blastPressure(dx: int, dy: int, dz: int, r: int, id: int) -> real {
+    let n = max(abs(dx), max(abs(dy), abs(dz)))
+    if n == 0 {
+        return 1.0
+    }
+    let distance = sqrt(real(dx * dx + dy * dy + dz * dz))
+    let variation = real(grainAt(dx, dy, dz)) * (1.0 / 65536.0)
+    var left = real(r) + variation * 1.66 - 0.88 - distance - 0.46 * inertia(id)
+    let inv = 1.0 / real(n)
+    for i in 1..n {
+        if left <= 0.0 {
+            return 0.0
+        }
+        let t = real(i) * inv
+        let x = pulseX + int(round(real(dx) * t))
+        let y = pulseY + int(round(real(dy) * t))
+        let z = pulseZ + int(round(real(dz) * t))
+        left -= 0.83 * inertia(Land[x, y, z])
+    }
+    return sat(left / real(r))
+}
+
+fn expose(x: int, y: int, z: int, face: int) {
+    let id = Land[x, y, z]
+    if id != 0 {
+        faceAt(x, y, z, id, face)
+    }
+}
+
+fn fling(x: int, y: int, z: int, id: int, power: real) {
+    let i = airborne
+    let j = i * 8
+    let m = inertia(id)
+    let dx = real(x - pulseX) + shrapnel.real() - 0.5
+    let dy = real(y - pulseY) + shrapnel.real() - 0.5
+    let dz = real(z - pulseZ) + shrapnel.real() - 0.5
+    let speed = (9.0 + 24.0 * power + 4.0 * shrapnel.real()) / (0.74 + m * 0.31)
+    let scale = speed / sqrt(dx * dx + dy * dy + dz * dz + 0.08)
+    // The ground at a free surface redirects a part of the impulse into air.
+    let lift = Land[x, y - 1, z] != 0 && Land[x, y + 1, z] == 0
+    flight[i].dx = dx * scale
+    flight[i].dy = lift ? max(6.0 + 0.38 * speed, dy * scale) : dy * scale
+    flight[i].dz = dz * scale
+    flight[i].spin = (shrapnel.real() - 0.5) * 17.0
+    flight[i].mass = m
+    flight[i].bounce = 0.24 + 0.12 * m
+    flight[i].drag = 0.12 + 0.17 / m
+    flight[i].life = 6.0
+    fragment[j] = real(x) + 0.5
+    fragment[j + 1] = real(y) + 0.5
+    fragment[j + 2] = real(z) + 0.5
+    fragment[j + 3] = 0.95
+    fragment[j + 4] = 0.0
+    fragment[j + 5] = 0.0
+    fragment[j + 6] = real(id)
+    fragment[j + 7] = 0.7 * power
+    airborne += 1
+    launched += 1
+}
+
+fn shock(x: int, y: int, z: int, r: int) {
+    for i in 0..airborne {
+        let j = i * 8
+        let dx = fragment[j] - real(x) - 0.5
+        let dy = fragment[j + 1] - real(y) - 0.5
+        let dz = fragment[j + 2] - real(z) - 0.5
+        let d = sqrt(0.9 + dx * dx + dy * dy + dz * dz)
+        if d > 2.5 * real(r) {
+            continue
+        }
+        let f = 21.0 * (1.0 - d / (2.5 * real(r))) / (d * (0.77 + flight[i].mass * 0.3))
+        flight[i].dx += dx * f
+        flight[i].dy += (dy + 0.85) * f
+        flight[i].dz += dz * f
+        flight[i].life = 6.0
+        flight[i].spin += 4.0
+    }
+    for i in 0..fuses {
+        let d = sqr(charge[i].x - x) + sqr(charge[i].y - y) + sqr(charge[i].z - z)
+        if d < sqr(r + 4) {
+            charge[i].time = min(charge[i].time, 0.095 + 0.017 * sqrt(real(d)))
+            charge[i].hot = 1.0
+        }
+    }
+}
+
+pub fn crater(x: int, y: int, z: int, radius: int) -> int {
+    guard !blastActive && blastRadius < 0 && crustCursor == Land.chunks &&
+        Land.inside(x, y, z) && airborne <= FRAGMENTS - 4096 else {
+        return 0
+    }
+    let r = clamp(radius, 1, 9)
+    let before = blastBroken
+    let firstNew = crustCount
+    cutCount = 0
+    pulseX = x
+    pulseY = y
+    pulseZ = z
+    pulseAge = 0.0
+    shock(x, y, z, r)
+    var nHits = 0
+    for j in max(0, y - r)..min(80, y + r + 1) {
+        for k in max(0, z - r)..min(160, z + r + 1) {
+            for i in max(0, x - r)..min(160, x + r + 1) {
+                let id = Land[i, j, k]
+                if id == 0 || sqr(i - x) + sqr(j - y) + sqr(k - z) > r * r {
+                    continue
+                }
+                let intensity = blastPressure(i - x, j - y, k - z, r, id)
+                if intensity <= 0.0 {
+                    continue
+                }
+                let p = i | (j << 8) | (k << 16) | (id << 24)
+                strike[nHits] = p
+                strikePower[nHits] = intensity
+                nHits += 1
+                if id != Land.pad && id != Land.beacon {
+                    cut[cutCount] = p
+                    cutCount += 1
+                }
+            }
+        }
+    }
+    for i in 0..nHits {
+        let p = strike[i]
+        Land[p & 255, (p >> 8) & 255, (p >> 16) & 255] = Land.air
+    }
+    for i in 0..nHits {
+        let p = strike[i]
+        let u = p & 255
+        let v = (p >> 8) & 255
+        let w = (p >> 16) & 255
+        fling(u, v, w, p >>> 24, strikePower[i])
+        expose(u - 1, v, w, 0)
+        expose(u + 1, v, w, 1)
+        expose(u, v - 1, w, 2)
+        expose(u, v + 1, w, 3)
+        expose(u, v, w - 1, 4)
+        expose(u, v, w + 1, 5)
+    }
+    blastBroken += nHits
+    localBroken += nHits
+    for k in max(0, z - r)..min(160, z + r + 1) {
+        for i in max(0, x - r)..min(160, x + r + 1) {
+            skyline[i + 160 * k] = 1 + Land.top(i, k)
+        }
+    }
+    if crustStep > 1 || crustCount > crust.len {
+        crustCount = 0
+        crustCursor = 0
+        return blastBroken - before
+    }
+    var n = 0
+    for i in 0..firstNew {
+        let p = crust[i]
+        let index = (p & 255) + 160 * (((p >> 16) & 255) + 160 * ((p >> 8) & 255))
+        if Land.cells[index] != 0 {
+            crust[n] = p
+            n += 1
+        }
+    }
+    for i in firstNew..crustCount {
+        crust[n] = crust[i]
+        n += 1
+    }
+    crustCount = n
+    return blastBroken - before
+}
+
+// Creative mode can keep one or more local craters. Validate the entire
+// change before touching the world. The three beacons and sockets stay put.
+pub fn replayCut(n: int, backward: bool) -> bool {
+    guard creative && n > 0 && n <= cut.len else {
+        return false
+    }
+    var count = machines
+    for i in 0..n {
+        let p = cut[i]
+        let x = p & 255
+        let y = (p >> 8) & 255
+        let z = (p >> 16) & 255
+        let id = p >>> 24
+        if id < 1 || id >= THINGS || id == Land.pad || id == Land.beacon ||
+            !Land.inside(x, y, z) || Land[x, y, z] != (backward ? 0 : id) ||
+            (backward && touches(x, y, z)) {
+            return false
+        }
+        if device(id) {
+            count += backward ? 1 : -1
+        }
+    }
+    guard count >= 0 && count <= MACHINES else {
+        return false
+    }
+    for i in 0..n {
+        let p = cut[i]
+        change(p & 255, (p >> 8) & 255, (p >> 16) & 255, backward ? (p >>> 24) : 0)
+    }
+    network()
+    return true
+}
+
+// Place up to twelve pulse stones. A nearby burst cuts a burning fuse short.
+// A full field defers the next burst. No moving block is overwritten.
+pub fn arm(x: int, y: int, z: int, radius: int) -> bool {
+    guard armed && blastRadius < 0 && crustCursor == Land.chunks &&
+        Land[x, y, z] != 0 else {
+        return false
+    }
+    for i in 0..fuses {
+        if charge[i].x == x && charge[i].y == y && charge[i].z == z {
+            charge[i].time = 0.02
+            return true
+        }
+    }
+    if fuses >= 12 {
+        return false
+    }
+    charge[fuses].x = x
+    charge[fuses].y = y
+    charge[fuses].z = z
+    charge[fuses].r = clamp(radius, 1, 9)
+    charge[fuses].time = 1.18
+    charge[fuses].hot = 0.0
+    fuses += 1
+    return true
+}
+
+fn fuseStep(dt: real) {
+    var slot = -1
+    for i in 0..fuses {
+        charge[i].time = max(0.0, charge[i].time - dt)
+        if charge[i].time == 0.0 && slot < 0 {
+            slot = i
+        }
+    }
+    if slot < 0 || airborne > FRAGMENTS - 4096 || crustCursor != Land.chunks {
+        return
+    }
+    let i = slot
+    fuseX = charge[i].x
+    fuseY = charge[i].y
+    fuseZ = charge[i].z
+    fuseR = charge[i].r
+    fuses -= 1
+    charge[i].x = charge[fuses].x
+    charge[i].y = charge[fuses].y
+    charge[i].z = charge[fuses].z
+    charge[i].time = charge[fuses].time
+    charge[i].hot = charge[fuses].hot
+    charge[i].r = charge[fuses].r
+    crater(fuseX, fuseY, fuseZ, fuseR)
+}
+
+// One pressure front per island. A newly built bridge uses the pressure
+// from the first charge. Radial distance includes height and fracture noise.
+fn whenFree(x: int, y: int, z: int, id: int) -> int {
+    let k = plate[x + 160 * z]
+    let dx = x - pocket[k].x
+    let dy = y - pocket[k].y
+    let dz = z - pocket[k].z
+    let d = sqrt(real(dx * dx + dy * dy + dz * dz))
+    let delay = 1.24 * d + 2.64 * inertia(id) + real(grainAt(x, y, z) & 7) * 0.43
+    return min(RINGS - 1, pocket[k].trigger + int(delay))
+}
+
+fn packSpeed(v: real) -> int = clamp(128 + int(round(v * 2.0)), 0, 255)
+
+fn throwStone(x: int, y: int, z: int, id: int, tick: int) -> int {
+    let k = plate[x + 160 * z]
+    let dx = real(x - pocket[k].x) + 1.4 * (shrapnel.real() - 0.5)
+    let dy = real(y - pocket[k].y) + 1.1 * (shrapnel.real() - 0.5)
+    let dz = real(z - pocket[k].z) + 1.4 * (shrapnel.real() - 0.5)
+    let d = sqrt(0.04 + dx * dx + dy * dy + dz * dz)
+    let mass = inertia(id)
+    let speed = (35.0 + 16.0 * shrapnel.real()) / (0.65 + 0.34 * mass + 0.033 * d)
+    let push = speed / d
+    let u = packSpeed(dx * push + 4.0 * (shrapnel.real() - 0.5))
+    let v = packSpeed(dy * push + 5.5 / (0.75 + mass))
+    let w = packSpeed(dz * push + 4.0 * (shrapnel.real() - 0.5))
+    return u | (v << 8) | (w << 16) | (tick << 24)
+}
+
+state firstX = 0
+state firstY = 0
+state firstZ = 0
+
+pub fn endBlast() {
+    if blastRadius >= 0 {
+        pocket[blastOrigin].x = firstX
+        pocket[blastOrigin].y = firstY
+        pocket[blastOrigin].z = firstZ
+    }
+    armed = false
+    blastActive = false
+    blastRadius = -1
+    fuses = 0
+    moving = 0
+    airborne = 0
+}
+
+// Ignition launches a bounded planning pass while the fuse is burning.
+// No distance sort. Each block joins exactly one release bucket.
+pub fn shatter(x: int, y: int, z: int) -> bool {
+    guard armed && blastRadius < 0 && crustCursor == Land.chunks &&
+        Land.inside(x, y, z) && Land.solid > 0 && Land.solid <= burstLimit else {
+        return false
+    }
+    blastX = x
+    blastY = y
+    blastZ = z
+    blastOrigin = plate[x + 160 * z]
+    firstX = pocket[blastOrigin].x
+    firstY = pocket[blastOrigin].y
+    firstZ = pocket[blastOrigin].z
+    pocket[blastOrigin].x = x
+    pocket[blastOrigin].y = y
+    pocket[blastOrigin].z = z
+    blastRing = 0
+    blastRadius = 0
+    blastLast = 0
+    blastAge = -0.85
+    blastActive = true
+    fuses = 0
+    for k in 0..27 {
+        let d = sqrt(real(sqr(x - pocket[k].x) +
+                    sqr(y - pocket[k].y) + sqr(z - pocket[k].z)))
+        let phase = real(grainAt(pocket[k].x, 13, pocket[k].z) & 31)
+        pocket[k].trigger = k == blastOrigin ? 0 : min(215, int(d * 1.44 + phase + 1.0))
+    }
+    for b in 0..RINGS {
+        ringHead[b] = -1
+    }
+    return true
+}
+
+pub fn primeWave(chunks: int) -> bool {
+    if !blastActive || waveReady {
+        return waveReady
+    }
+    let last = min(Land.chunks, planIndex + clamp(chunks, 1, Land.chunks))
+    for k in planIndex..last {
+        if Land.filled[k] == 0 {
+            continue
+        }
+        let bx = k % 10 * 16
+        let bz = (k / 10) % 10 * 16
+        let by = k / 100 * 16
+        for y in by..by + 16 {
+            for z in bz..bz + 16 {
+                for x in bx..bx + 16 {
+                    let id = Land.cells[x + 160 * (z + 160 * y)]
+                    if id == 0 {
+                        continue
+                    }
+                    let b = whenFree(x, y, z, id)
+                    let p = pending.len
+                    pending.push(x | (y << 8) | (z << 16) | (id << 24))
+                    pending.push(throwStone(x, y, z, id, b))
+                    pending.push(ringHead[b])
+                    ringHead[b] = p
+                    planned += 1
+                    blastLast = max(blastLast, b)
+                }
+            }
+        }
+    }
+    planIndex = last
+    if last < Land.chunks {
+        return false
+    }
+    let faceEnd = min(crustCount, planFace + 1024 * clamp(chunks, 1, 128))
+    for i in planFace..faceEnd {
+        let p = crust[i]
+        departure[i] = whenFree(p & 255, (p >> 8) & 255,
+            (p >> 16) & 255, (p >>> 24) & 31)
+    }
+    planFace = faceEnd
+    waveReady = faceEnd == crustCount
+    return waveReady
+}
+
+fn propagate(work: int) {
+    let edge = min(blastLast, int(blastAge * HZ))
+    var left = clamp(work, 1, Land.cells.len)
+    while blastRing <= edge && left > 0 {
+        let p = ringHead[blastRing]
+        if p < 0 {
+            blastRing += 1
+            continue
+        }
+        let cell = pending[p]
+        paths.push(cell)
+        let kick = pending[p + 1]
+        paths.push(kick)
+        // Solve y(t) = -32, including drag, once at release. The counter
+        // remains exact to a physics tick without scanning every trajectory.
+        let h = real((cell >> 8) & 255) + 32.5
+        let up = 0.5 * (real((kick >> 8) & 255) - 128.0) + 0.22 * h
+        let duration = (up + sqrt(up * up + 68.0 * h)) / 34.0
+        let outAt = min(1023, blastRing + int(ceil(duration * HZ)))
+        expiry[outAt] += 1
+        ringHead[blastRing] = pending[p + 2]
+        Land[cell & 255, (cell >> 8) & 255, (cell >> 16) & 255] = Land.air
+        blastBroken += 1
+        launched += 1
+        birthCount += 1
+        left -= 1
+    }
+    if blastRing <= edge {
+        blastAge = real(blastRing) / HZ
+    }
+    blastRadius = blastRing
+    if blastRing > blastLast {
+        blastActive = false
+        crustCount = 0
+    }
+}
+
+// One packed record lives until the complete arc has gone below the
+// archipelago. This formula is shared with the vertex and CPU renderers.
+pub fn bodyPosition(i: int, axis: int, age: real) -> real {
+    guard i >= 0 && i < birthCount && axis >= 0 && axis < 3 else {
+        return 0.0
+    }
+    let place = paths[2 * i]
+    let motion = paths[2 * i + 1]
+    let time = max(0.0, age - real(motion >>> 24) / HZ)
+    let speed = 0.5 * (real((motion >>> (axis * 8)) & 255) - 128.0)
+    let loc = real((place >>> (axis * 8)) & 255) + 0.5
+    return loc + (speed - (axis == 1 ? 17.0 * time : 0.0)) * time / (1.0 + 0.22 * time)
+}
+
+// Broad phase for local ejecta. Scan one staggered neighbourhood per step.
+// A pair can be solved only once and must pass a 3D overlap test even if
+// two unrelated grid positions hash to the same bucket.
+fn collidePair(i: int, k: int) {
+    let a = i * 8
+    let b = k * 8
+    let dx = fragment[a] - fragment[b]
+    let dy = fragment[a + 1] - fragment[b + 1]
+    let dz = fragment[a + 2] - fragment[b + 2]
+    let d2 = dx * dx + dy * dy + dz * dz
+    let size = (fragment[a + 3] + fragment[b + 3]) * 0.46
+    if d2 >= size * size || d2 < .000001 {
+        return
+    }
+    let speed = dx * (flight[i].dx - flight[k].dx) +
+        dy * (flight[i].dy - flight[k].dy) + dz * (flight[i].dz - flight[k].dz)
+    if speed >= -0.02 {
+        return
+    }
+    let aMass = flight[i].mass
+    let bMass = flight[k].mass
+    let impulse = -1.32 * speed / (d2 * (aMass + bMass))
+    flight[i].dx += dx * impulse * bMass
+    flight[i].dy += dy * impulse * bMass
+    flight[i].dz += dz * impulse * bMass
+    flight[k].dx -= dx * impulse * aMass
+    flight[k].dy -= dy * impulse * aMass
+    flight[k].dz -= dz * impulse * aMass
+    flight[i].spin *= -0.79
+    flight[k].spin *= -0.72
+    blockContacts += 1
+}
+
+state partition = 0
+
+fn contacts() {
+    partition = (partition + 1) & 7
+    let mx = real(partition & 1)
+    let my = real((partition >> 1) & 1)
+    let mz = real((partition >> 2) & 1)
+    for i in 0..8192 {
+        buckets[i] = -1
+    }
+    for i in 0..airborne {
+        let j = i * 8
+        let cx = int(floor((fragment[j] + mx) * 0.5))
+        let cy = int(floor((fragment[j + 1] + my) * 0.5))
+        let cz = int(floor((fragment[j + 2] + mz) * 0.5))
+        let hash = (cx * 19349663 ^ cy * 83492791 ^ cz * 73856093) & 8191
+        var item = buckets[hash]
+        collide[i] = item
+        buckets[hash] = i
+        while item >= 0 {
+            collidePair(i, item)
+            item = collide[item]
+        }
+    }
+}
+
+fn flyPiece(i: int, dt: real) {
+    let j = i * 8
+    let drag = 1.0 / (1.0 + flight[i].drag * dt)
+    let x = fragment[j]
+    let y = fragment[j + 1]
+    let z = fragment[j + 2]
+    let half = fragment[j + 3] * 0.39
+    let bounce = -flight[i].bounce
+    let ux = flight[i].dx * drag
+    let uy = flight[i].dy * drag - 27.0 * dt
+    let uz = flight[i].dz * drag
+    var u = x + dt * ux
+    var v = y + dt * uy
+    var w = z + dt * uz
+    var collided = false
+    let wallX = int(floor(u + (ux < 0.0 ? -half : half)))
+    if Land[wallX, int(floor(y)), int(floor(z))] != 0 {
+        u = ux < 0.0 ? real(wallX + 1) + half : real(wallX) - half
+        flight[i].dx = bounce * ux
+        collided = true
+    } else {
+        flight[i].dx = ux
+    }
+    let wallZ = int(floor(w + (uz < 0.0 ? -half : half)))
+    if Land[int(floor(u)), int(floor(y)), wallZ] != 0 {
+        w = uz < 0.0 ? real(wallZ + 1) + half : real(wallZ) - half
+        flight[i].dz = bounce * uz
+        collided = true
+    } else {
+        flight[i].dz = uz
+    }
+    let wallY = int(floor(v + (uy < 0.0 ? -half : half)))
+    if Land[int(floor(u)), wallY, int(floor(w))] != 0 {
+        v = uy < 0.0 ? real(wallY + 1) + half : real(wallY) - half
+        flight[i].dy = abs(uy) < 1.48 ? 0.0 : bounce * uy
+        flight[i].dz *= 0.86
+        flight[i].dx *= 0.86
+        collided = true
+        if abs(uy) > 1.48 {
+            bounces += 1
+        }
+        if abs(uy) < 1.48 && abs(ux) + abs(uz) < 0.3 {
+            flight[i].spin = 0.0
+            flight[i].life = min(1.7, flight[i].life)
+        }
+    } else {
+        flight[i].dy = uy
+    }
+    if collided {
+        flight[i].spin *= -0.71
+        landContacts += 1
+    }
+    fragment[j] = u
+    fragment[j + 1] = v
+    fragment[j + 2] = w
+    fragment[j + 3] = min(0.95, flight[i].life * 1.8)
+    fragment[j + 4] += dt * flight[i].spin
+    fragment[j + 5] += dt * flight[i].spin * 0.71
+    fragment[j + 7] = max(0.0, fragment[j + 7] - dt * 3.5)
+}
+
+fn flyBlocks(dt: real) {
+    var i = 0
+    while i < airborne {
+        let j = i * 8
+        flight[i].life -= dt
+        if flight[i].life <= 0.0 || fragment[j + 1] < -32.0 {
+            airborne -= 1
+            resting += 1
+            let last = airborne
+            if i != last {
+                flight[i].dx = flight[last].dx
+                flight[i].dy = flight[last].dy
+                flight[i].dz = flight[last].dz
+                flight[i].spin = flight[last].spin
+                flight[i].life = flight[last].life
+                flight[i].mass = flight[last].mass
+                flight[i].drag = flight[last].drag
+                flight[i].bounce = flight[last].bounce
+                for a in 0..8 {
+                    fragment[j + a] = fragment[last * 8 + a]
+                }
+            }
+            continue
+        }
+        flyPiece(i, dt)
+        i += 1
+    }
+    if airborne > 1 {
+        contacts()
+    }
+}
+
+pub fn blastStep(dt: real, work: int) {
+    cutCount = 0
+    guard dt > 0.0 && armed else {
+        return
+    }
+    let delta = min(dt, 0.067)
+    pulseAge += delta
+    if fuses > 0 {
+        fuseStep(delta)
+    }
+    if airborne > 0 {
+        let steps = max(1, int(ceil(delta * 88.0)))
+        for i in 0..steps {
+            flyBlocks(delta / real(steps))
+        }
+    }
+    if blastRadius < 0 {
+        return
+    }
+    if !waveReady {
+        primeWave(clamp(work / 52, 8, 64))
+        blastAge = min(-0.02, blastAge + delta)
+        return
+    }
+    blastAge += delta
+    if blastAge < 0.0 {
+        return
+    }
+    if blastActive {
+        propagate(work)
+    }
+    // A block only leaves the field below the cloud floor, never to make
+    // room for the next one. This includes the launch with the highest dy.
+    let finished = min(1023, int(blastAge * HZ))
+    while expiredTick <= finished {
+        fallen += expiry[expiredTick]
+        expiredTick += 1
+    }
+    moving = birthCount - fallen
 }

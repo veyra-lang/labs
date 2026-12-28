@@ -1,8 +1,12 @@
 // A unilateral rope constraint. Only outward velocity is removed at full extension.
 const DT = 1.0 / 120.0
 const LENGTH = 3600.0
+const EDGE = 3577.0
+const LANDING = 330.0
+const FEET = 22.0
+const GRAVITY = 605.0
 
-field branch[11] { x: real, y: real, used: bool }
+field branch[11] { x: real, y: real, used: bool, peg: bool, drop: real }
 field silk[21] { x: real, y: real, oldX: real, oldY: real }
 
 state x = 0.0
@@ -19,9 +23,26 @@ state phase = 0
 state timing = false
 state last = -1
 state course = 0
+state wrapped = false
+state wraps = 0
+state anchorX = 0.0
+state anchorY = 0.0
+state radius = 0.0
+state crossed = false
+state wallHit = false
+state launch = false
+state rebound = 0.0
 
 pub fn reset(difficulty: int = 0) {
-    course = difficulty
+    course = clamp(difficulty, 0, 1)
+    wrapped = false
+    wraps = 0
+    anchorX, anchorY = 0.0, 0.0
+    radius = 0.0
+    crossed = false
+    wallHit = false
+    launch = false
+    rebound = 0.0
     x = 0.0
     y = 305.0
     vx = 232.0
@@ -38,6 +59,8 @@ pub fn reset(difficulty: int = 0) {
         b.x = 221.0 + real(b.index) * 311.0
         b.y = 124.0 + (course == 0 ? 18.0 : 54.0) * sin(real(b.index) * 1.59)
         b.used = false
+        b.peg = b.index % 3 == 1 || b.index == 10
+        b.drop = b.index == 10 ? 128.0 : 91.0
     }
     each p in silk {
         p.x = x - 5.0 * real(p.index)
@@ -69,7 +92,11 @@ pub fn grab() -> bool {
     if length > 440.0 || dy > 0.0 {
         return false
     }
-    rope = clamp(length, 148.0, 319.0)
+    rope = max(length, 165.0)
+    anchorX = branch[next].x
+    anchorY = branch[next].y
+    radius = rope
+    wrapped = false
     attached = next
     last = attached
     next += 1
@@ -78,13 +105,41 @@ pub fn grab() -> bool {
     return true
 }
 
+pub fn cue() -> int {
+    if phase == 2 {
+        return 5
+    }
+    if phase < 0 {
+        return -1
+    }
+    if phase == 0 {
+        return 0
+    }
+    if attached >= 0 {
+        return timing && x - anchorX >= 65.0 ? 2 : 1
+    }
+    if next == branch.len {
+        return 4
+    }
+    let ahead = branch[next].x - x
+    let rise = y - branch[next].y
+    return ahead <= 170.0 && rise >= 0.0 && sqr(ahead) + sqr(rise) <= sqr(440.0) ? 3 : 6
+}
+
 pub fn release() {
     if attached >= 0 {
         if timing {
             vx = min(487.0, vx + 59.0)
             vy = min(vy, -157.0)
+            if wrapped && attached == 10 {
+                // A red pennant marks the final spring spar. Its stored
+                // energy gives a vertical impulse, never a position change.
+                launch = true
+                vy = min(vy, -468.0)
+            }
         }
         attached = -1
+        wrapped = false
         timing = false
     }
 }
@@ -117,38 +172,109 @@ fn cloth() {
     }
 }
 
+fn swing(oldX: real) {
+    let i = attached
+    // Shorten an overlong line gradually. Snapping it to 319 immediately
+    // would move the runner through solid space on the frame of a catch.
+    if rope > 319.0 {
+        rope = max(319.0, rope - 108.0 * DT)
+        radius = rope - (wrapped ? branch[i].drop : 0.0)
+    }
+    let pegY = branch[i].y + branch[i].drop
+    // A projecting pin sits directly below the original pivot. On a
+    // crossing both segments are collinear. Any slack stays available in
+    // the free segment until the runner reaches its shorter radius.
+    if branch[i].peg && y > pegY {
+        let over = x - branch[i].x
+        if !wrapped && oldX <= branch[i].x && over > 0.0 {
+            wrapped = true
+            wraps += 1
+            anchorY = pegY
+            radius = rope - branch[i].drop
+            rebound = .45
+        } else if wrapped && oldX >= branch[i].x && over < 0.0 {
+            wrapped = false
+            anchorY = branch[i].y
+            radius = rope
+        }
+    }
+    let dx = x - anchorX
+    let dy = y - anchorY
+    let d = sqrt(sqr(dx) + sqr(dy))
+    if d > radius {
+        let a = dx / d
+        let b = dy / d
+        let radial = max(0.0, a * vx + b * vy)
+        x -= a * (d - radius)
+        y -= b * (d - radius)
+        vx -= a * radial
+        vy -= b * radial
+    }
+    timing = x - anchorX > 34.0 && x - anchorX < min(175.0, radius * .77) && vx > 95.0
+}
+
+fn landing(oldX: real, oldY: real) {
+    let boundary = EDGE - 15.0
+    if !crossed && oldX < boundary && x >= boundary {
+        let t = (boundary - oldX) / max(.001, x - oldX)
+        if mix(oldY, y, t) + FEET > LANDING {
+            x = boundary - 5.0
+            wallHit = true
+            phase = -1
+            return
+        }
+        crossed = true
+    }
+    if crossed && x >= EDGE && vy >= 0.0 && y + FEET >= LANDING {
+        // The feet, not the runner's chest, touch the actual sketch edge.
+        y = LANDING - FEET
+        vy = 0.0
+        if x >= LENGTH {
+            vx = 0.0
+            phase = 2
+            attached = -1
+            wrapped = false
+            timing = false
+        }
+    }
+}
+
 pub fn step() {
     guard phase == 1 else {
         return
     }
+    let oldX = x
+    let oldY = y
     elapsed += DT
-    vy += 605.0 * DT
+    rebound = max(0.0, rebound - DT)
+    vy += GRAVITY * DT
     vx += (196.0 - vx) * .21 * DT
     x += vx * DT
     y += vy * DT
     if attached >= 0 {
-        let dx = x - branch[attached].x
-        let dy = y - branch[attached].y
-        let d = sqrt(sqr(dx) + sqr(dy))
-        if d > rope {
-            let a = dx / d
-            let b = dy / d
-            let radial = max(0.0, a * vx + b * vy)
-            x -= a * (d - rope)
-            y -= b * (d - rope)
-            vx -= a * radial
-            vy -= b * radial
-        }
-        timing = dx > 34.0 && dx < 185.0 && vx > 100.0
+        swing(oldX)
     }
+    landing(oldX, oldY)
     cloth()
     best = max(best, x)
-    if x >= LENGTH && y < 527.0 {
-        phase = 2
-    }
-    else if y > 593.0 || elapsed > 45.0 || x < -100.0 {
+    if y > 593.0 || elapsed > 45.0 || x < -100.0 {
         phase = -1
     }
 }
 
+pub fn edge() -> real = EDGE
+
+pub fn ledge() -> real = LANDING
+
+pub fn foot() -> real = FEET
+
 pub fn finish() -> real = LENGTH
+
+test "a low approach stops at the face of the cliff" {
+    reset()
+    phase = 1
+    x = EDGE - 16.0
+    y = 433.0
+    step()
+    assert phase == -1 && wallHit && x < EDGE
+}

@@ -1,9 +1,11 @@
-// A film reel contains precisely 720 planar samples per actor.
-// Every take starts at the same clock, so older accomplices never accumulate timing drift.
+// Each take lasts twelve seconds at sixty frames per second. A ghost reads
+// the same absolute sample as the live actor. Only one actor can hold the gem.
 const FRAMES = 720
 const ACTORS = 5
 const WIDTH = 960.0
 const HEIGHT = 392.0
+const EXIT_X = 53.0
+const EXIT_Y = 196.0
 
 field film[FRAMES * ACTORS] { x: real, y: real }
 field actor[ACTORS] { x: real, y: real }
@@ -15,18 +17,41 @@ state stage = 1
 state gates = 2
 state won = false
 state recording = false
-state alarm = false
 state failed = false
+state moving = false
+state targetX = 0.0
+state targetY = 0.0
 state lootX = 887.0
 state lootY = 196.0
+state meetX = 773.0
+state meetY = 196.0
+state owner = -1
+state courier = -1
+state meeting = -1
+state departing = -1
+state returned = false
+state armed = false
+state exchange = -1
+
+fn near(index: int, x: real, y: real, r: real) -> bool =
+    sqr(actor[index].x - x) + sqr(actor[index].y - y) < sqr(r)
 
 fn rewind() {
     tick = 0
     recording = false
-    alarm = false
+    moving = false
+    armed = false
+    owner = -1
+    exchange = -1
+    returned = false
+    if courier < 0 || take <= courier {
+        courier = -1
+        meeting = -1
+        departing = -1
+    }
     each a in actor {
-        a.x = 53.0
-        a.y = 196.0
+        a.x = EXIT_X
+        a.y = EXIT_Y
     }
     each p in plate {
         p.open = false
@@ -40,6 +65,8 @@ pub fn init(scene: int = 1) {
     failed = false
     gates = stage == 3 ? 3 : 2
     lootY = stage == 1 ? 196.0 : stage == 2 ? 88.0 : 302.0
+    meetX = stage == 2 ? 739.0 : 799.0
+    meetY = stage == 2 ? 209.0 : 177.0
     for i in 0..gates {
         let span = WIDTH / real(gates + 1)
         plate[i].x = span * (.52 + real(i))
@@ -50,19 +77,55 @@ pub fn init(scene: int = 1) {
     rewind()
 }
 
+// Select a point on the blueprint. The walking path aims for door gaps,
+// but collision tests still require a live or recorded accomplice to open them.
+pub fn walk(px: real, py: real) {
+    if won || failed || exchange >= 0 {
+        return
+    }
+    targetX = clamp(px, 16.0, WIDTH - 16.0)
+    targetY = clamp(py, 16.0, HEIGHT - 16.0)
+    moving = true
+    recording = true
+    armed = owner == take && sqr(px - meetX) + sqr(py - meetY) < sqr(44.0)
+}
+
+// Waiting at tick zero must advance the film even without steering.
+pub fn waitHere() {
+    if won || failed {
+        return
+    }
+    recording = true
+    moving = false
+}
+
+pub fn filmingCourier() -> bool = stage > 1 && take == gates
+
 pub fn cut() {
     guard !won && tick > 0 && !failed else {
+        return
+    }
+    if stage > 1 && take >= gates && !returned {
+        if tick == FRAMES {
+            failed = true
+            recording = false
+            moving = false
+        }
         return
     }
     if take + 1 == ACTORS {
         failed = true
         recording = false
+        moving = false
         return
     }
     for i in tick..FRAMES {
         let j = take * FRAMES + i
         film[j].x = actor[take].x
         film[j].y = actor[take].y
+    }
+    if filmingCourier() {
+        courier = take
     }
     take += 1
     rewind()
@@ -90,17 +153,7 @@ fn clear(px: real, py: real) -> bool {
     return true
 }
 
-pub fn step(dx: real, dy: real) {
-    guard !won && !failed else {
-        return
-    }
-    let mag = sqrt(sqr(dx) + sqr(dy))
-    if mag > 0.0 {
-        recording = true
-    }
-    guard recording else {
-        return
-    }
+fn replay() {
     for j in 0..take {
         let frame = j * FRAMES + tick
         actor[j].x = film[frame].x
@@ -109,29 +162,131 @@ pub fn step(dx: real, dy: real) {
     for i in 0..gates {
         var down = false
         for j in 0..=take {
-            if sqr(actor[j].x - plate[i].x) + sqr(actor[j].y - plate[i].y) < sqr(32.0) {
+            if near(j, plate[i].x, plate[i].y, 32.0) {
                 down = true
             }
         }
         plate[i].open = down
     }
-    let nx = actor[take].x + dx / max(mag, 1.0) * 3.6 |> clamp(16.0, WIDTH - 16.0)
-    let ny = actor[take].y + dy / max(mag, 1.0) * 3.6 |> clamp(16.0, HEIGHT - 16.0)
-    if clear(nx, actor[take].y) {
+}
+
+fn advance(ax: real, ay: real) {
+    var dx = ax
+    var dy = ay
+    let x = actor[take].x
+    let y = actor[take].y
+    if moving {
+        var waypointX = targetX
+        var waypointY = targetY
+        let sign = x < targetX ? 1.0 : -1.0
+        for i in 0..gates {
+            let k = sign > 0.0 ? i : gates - i - 1
+            let wall = plate[k].wall
+            if (targetX - wall) * sign > 18.0 && (x - wall) * sign < 19.0 {
+                waypointX = wall + sign * 24.0
+                waypointY = plate[k].gap
+                break
+            }
+        }
+        dx = (waypointX - x) / 3.6
+        dy = (waypointY - y) / 3.6
+        if sqr(targetX - x) + sqr(targetY - y) < 1.0 {
+            moving = false
+            return
+        }
+    }
+    let mag = max(1.0, sqrt(sqr(dx) + sqr(dy)))
+    let nx = clamp(x + dx * 3.6 / mag, 16.0, WIDTH - 16.0)
+    let ny = clamp(y + dy * 3.6 / mag, 16.0, HEIGHT - 16.0)
+    if clear(nx, y) {
         actor[take].x = nx
     }
     if clear(actor[take].x, ny) {
         actor[take].y = ny
     }
+}
+
+fn relay() {
+    if filmingCourier() {
+        if meeting < 0 && near(take, meetX, meetY, 20.0) {
+            meeting = tick
+            // Hold the rendezvous until 6.67 seconds at the earliest.
+            // A late arrival still gets a real waiting window.
+            departing = max(400, tick + 110)
+            moving = false
+        }
+        if departing >= 0 && tick > departing && near(take, EXIT_X, EXIT_Y, 27.0) {
+            returned = true
+            moving = false
+        }
+        return
+    }
+    if courier < 0 {
+        return
+    }
+    if owner == -1 && near(take, lootX, lootY, 30.0) {
+        owner = take
+    }
+    if owner == take && armed && tick >= meeting && near(take, meetX, meetY, 27.0) &&
+        near(courier, actor[take].x, actor[take].y, 37.0) {
+        owner = courier
+        exchange = tick
+        moving = false
+        armed = false
+    }
+    if owner == courier && exchange >= 0 && near(courier, EXIT_X, EXIT_Y, 27.0) {
+        won = true
+    }
+}
+
+pub fn step(dx: real, dy: real) {
+    guard !won && !failed else {
+        return
+    }
+    if dx != 0.0 || dy != 0.0 {
+        recording = true
+        moving = false
+        armed = false
+    }
+    guard recording else {
+        return
+    }
+    replay()
+    let waiting = filmingCourier() && meeting >= 0 && tick < departing
+    if !waiting && exchange < 0 && !returned {
+        advance(dx, dy)
+    }
     let idx = take * FRAMES + tick
     film[idx].x = actor[take].x
     film[idx].y = actor[take].y
-    tick += 1
-    if sqr(actor[take].x - lootX) + sqr(actor[take].y - lootY) < sqr(34.0) {
-        won = true
-        recording = false
+    if stage == 1 {
+        if near(take, lootX, lootY, 34.0) {
+            owner = take
+            won = true
+        }
+    } else {
+        relay()
     }
-    if tick == FRAMES && !won {
+    tick += 1
+    if won {
+        recording = false
+        moving = false
+    } else if tick == FRAMES {
         cut()
     }
+}
+
+test "a waiting accomplice can watch the first ghost arrive" {
+    init(1)
+    walk(plate[0].x, plate[0].y)
+    repeat 72 {
+        step(0.0, 0.0)
+    }
+    cut()
+    assert take == 1 && tick == 0
+    waitHere()
+    repeat 72 {
+        step(0.0, 0.0)
+    }
+    assert tick == 72 && plate[0].open && actor[1].x == EXIT_X
 }

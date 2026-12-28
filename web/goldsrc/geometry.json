@@ -1,0 +1,18 @@
+{
+  "id": "de_assault",
+  "format": "VYAR/1",
+  "sourceBytes": 1675856,
+  "sourceSHA256": "876fdd03c14c4ae316fc9b588ee0b809ff66bf07c7a5c42d03015768e6819cad",
+  "bytes": 132224,
+  "sha256": "56bf1b8ba8153a13c1143fdb94b6057637f91391b5f0c1ff64bf93363e841b7f",
+  "collisionBytes": 7565,
+  "renderBytes": 123020,
+  "faces": 3707,
+  "triangles": 10208,
+  "vertices": 5342,
+  "lightSamples": 200230,
+  "litFaces": 3707,
+  "spawns": 30,
+  "climbs": 12,
+  "intervals": 39698
+}

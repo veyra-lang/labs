@@ -1,0 +1,296 @@
+// Recognise an explicit, balanced HTML document. This is intentionally a
+// subset. Return -1 at the first uncertain token so parse5 owns the whole
+// document. All offsets are UTF-16 indices, including for non-ASCII text.
+const CAP = 65_536
+const WORDS = 8192
+
+buffer source: byte[CAP]
+buffer marks: int[WORDS]
+
+state headEnd = 0
+state cursor = 0
+state used = 0
+state stop = 0
+
+const ROOT = 1
+const HEAD = 2
+const BODY = 3
+const META = 4
+const LINK = 5
+const TITLE = 6
+const SCRIPT = 7
+const IMAGE = 8
+const GROUP = 9
+const LINE = 10
+const INLINE = 11
+
+fn role(at: int, n: int) -> int {
+    if n == 4 {
+        if textAt(source, at, "html") {
+            return ROOT
+        }
+        if textAt(source, at, "head") {
+            return HEAD
+        }
+        if textAt(source, at, "body") {
+            return BODY
+        }
+        if textAt(source, at, "meta") {
+            return META
+        }
+        if textAt(source, at, "link") {
+            return LINK
+        }
+        if textAt(source, at, "main") {
+            return GROUP
+        }
+        if textAt(source, at, "span") {
+            return INLINE
+        }
+    } else if n == 6 {
+        if textAt(source, at, "script") {
+            return SCRIPT
+        }
+        if textAt(source, at, "button") {
+            return LINE
+        }
+        if textAt(source, at, "output") {
+            return INLINE
+        }
+    } else if n == 5 && textAt(source, at, "title") {
+        return TITLE
+    } else if n == 3 {
+        if textAt(source, at, "img") {
+            return IMAGE
+        }
+        if textAt(source, at, "div") {
+            return GROUP
+        }
+    } else if n == 1 && source[at] == 112 {
+        return LINE
+    } else if n == 2 && source[at] == 104 &&
+        source[at + 1] >= 49 && source[at + 1] <= 54 {
+        return LINE
+    }
+    return 0
+}
+
+fn allowed(parent: int, kind: int) -> bool {
+    if parent == HEAD {
+        return kind == META || kind == LINK || kind == TITLE || kind == SCRIPT
+    }
+    if parent == BODY || parent == GROUP {
+        return kind == SCRIPT || kind == IMAGE ||
+            kind == GROUP || kind == LINE || kind == INLINE
+    }
+    if parent == LINE {
+        return kind == INLINE || kind == IMAGE
+    }
+    return false
+}
+
+fn peek() -> int = cursor < stop ? source[cursor] : -1
+
+fn take(code: int) -> bool {
+    if peek() != code {
+        return false
+    }
+    cursor += 1
+    return true
+}
+
+fn whitespace() {
+    var c = peek()
+    while c == 32 || c == 9 || c == 10 || c == 13 {
+        cursor += 1
+        c = peek()
+    }
+}
+
+fn letter(c: int) -> bool = c >= 97 && c <= 122
+
+fn word() -> bool {
+    var c = peek()
+    if !letter(c) {
+        return false
+    }
+    while letter(c) || (c >= 48 && c <= 57) || c == 45 {
+        cursor += 1
+        c = peek()
+    }
+    return true
+}
+
+// Both spans have already been checked by word().
+fn equal(a: int, b: int, n: int) -> bool {
+    for i in 0..n {
+        if source[a + i] != source[b + i] {
+            return false
+        }
+    }
+    return true
+}
+
+fn attributes(start: int) -> bool {
+    let first = used
+    while true {
+        let before = cursor
+        whitespace()
+        if take(62) {
+            marks[start + 2] = (used - first) / 4
+            return true
+        }
+        let name = cursor
+        if before == name || used + 4 > WORDS || used - first >= 64 || !word() {
+            return false
+        }
+        let end = cursor
+        var item = first
+        while item < used {
+            if marks[item + 1] - marks[item] == end - name &&
+                equal(marks[item], name, end - name) {
+                return false
+            }
+            item += 4
+        }
+        whitespace()
+        if !take(61) {
+            return false
+        }
+        whitespace()
+        let quote = peek()
+        if quote != 34 && quote != 39 {
+            return false
+        }
+        cursor += 1
+        let value = cursor
+        while peek() != quote {
+            let code = peek()
+            if code < 32 || code == 38 || code == 60 || code == 62 {
+                return false
+            }
+            cursor += 1
+        }
+        marks[used] = name
+        marks[used + 1] = end
+        marks[used + 2] = value
+        marks[used + 3] = cursor
+        used += 4
+        cursor += 1
+    }
+    return false
+}
+
+fn element(parent: int, expected: int, depth: int) -> bool {
+    if depth >= 32 || used + 3 > WORDS || !take(60) {
+        return false
+    }
+    let start = cursor
+    if !word() {
+        return false
+    }
+    let end = cursor
+    let kind = role(start, end - start)
+    if kind == 0 || (expected != 0 ? kind != expected : !allowed(parent, kind)) {
+        return false
+    }
+    let slot = used
+    marks[slot] = start
+    marks[slot + 1] = end
+    used += 3
+    if !attributes(slot) {
+        return false
+    }
+    if kind == META || kind == LINK || kind == IMAGE {
+        return true
+    }
+
+    if kind == ROOT {
+        whitespace()
+        if !element(ROOT, HEAD, depth + 1) {
+            return false
+        }
+        whitespace()
+        if !element(ROOT, BODY, depth + 1) {
+            return false
+        }
+        whitespace()
+    } else {
+        while true {
+            whitespace()
+            if cursor + 1 >= stop {
+                return false
+            }
+            if peek() == 60 {
+                if source[cursor + 1] == 47 {
+                    break
+                }
+                if !element(kind, 0, depth + 1) {
+                    return false
+                }
+            } else {
+                if kind == HEAD || kind == SCRIPT {
+                    return false
+                }
+                while cursor < stop && peek() != 60 {
+                    if peek() == 0 || peek() == 38 {
+                        return false
+                    }
+                    cursor += 1
+                }
+            }
+        }
+    }
+    if kind == HEAD {
+        headEnd = cursor
+    }
+    if !take(60) || !take(47) {
+        return false
+    }
+    let close = cursor
+    if !word() || cursor - close != end - start || !equal(close, start, end - start) {
+        return false
+    }
+    return take(62)
+}
+
+pub fn scan(n: int) -> int {
+    used = 0
+    cursor = 0
+    stop = n
+    headEnd = 0
+    if n < 15 || n > CAP {
+        return -1
+    }
+    if !textAt(source, 0, "<!doctype html>") && !textAt(source, 0, "<!DOCTYPE html>") {
+        return -1
+    }
+    cursor = 15
+    whitespace()
+    if !element(0, ROOT, 0) {
+        return -1
+    }
+    whitespace()
+    return cursor == n ? used : -1
+}
+
+test "a quoted module records its URL and head insertion point" {
+    let a = writeText(source, 0, "<!doctype html><html><head>")
+    let b = writeText(source, a, "</head><body><script type='module' src='")
+    let c = writeText(source, b, "./main.ts")
+    let n = writeText(source, c, "'></script></body></html>")
+    assert scan(n) == 20
+    assert headEnd == a
+    assert marks[18] == b
+    assert marks[19] == c
+}
+
+test "delegate duplicates and incomplete input, then start a fresh scan" {
+    let a = writeText(source, 0, "<!doctype html><html><head></head><body>")
+    let b = writeText(source, a, "<img src='a' src='b'></body></html>")
+    assert scan(b) == -1
+    assert scan(a) == -1
+    assert scan(CAP + 1) == -1
+    let n = writeText(source, a, "</body></html>")
+    assert scan(n) == 9
+}

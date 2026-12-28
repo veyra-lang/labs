@@ -13,7 +13,7 @@
 }
 .wire-room #tools {
   background: #19212a;
-  gap: 14px;
+  gap: 9px;
 }
 .wire-room #tools button,
 .wire-room #tools select {
@@ -23,4 +23,221 @@
 }
 .wire-room #canvas {
   cursor: crosshair;
+}
+
+.wire-room #flight-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 36px;
+  font-size: 13px;
+}
+.wire-room #tools button,
+.wire-room #tools select {
+  padding: 0 10px;
+}
+#echo-log {
+  width: min(920px, 97vw);
+  max-width: 98vw;
+  max-height: 93dvh;
+  padding: 18px 22px;
+  background: #141d25;
+  color: #f0f4ee;
+  border: 1px solid #5b7788;
+  border-radius: 12px;
+}
+#echo-log[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#echo-log::backdrop {
+  background: #071019ca;
+}
+#echo-log .log-row {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#echo-heading {
+  font-size: 20px;
+  margin-right: auto;
+}
+#echo-log .log-info {
+  display: grid;
+  gap: 4px;
+}
+#echo-legend {
+  color: #b4cad3;
+}
+#echo-log .log-grid {
+  overscroll-behavior: contain;
+  overflow: auto;
+  min-height: 96px;
+  border: 1px solid #ffffff24;
+  border-radius: 6px;
+}
+#echo-log table {
+  border-spacing: 0;
+  width: 100%;
+  font:
+    500 13px/1.45 Plex,
+    monospace;
+  text-align: left;
+}
+#echo-log th,
+#echo-log td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #ffffff17;
+}
+#echo-log th:nth-child(4),
+#echo-log td:nth-child(4) {
+  width: 52%;
+  min-width: 120px;
+}
+#echo-log th {
+  position: sticky;
+  top: 0;
+  background: #21323e;
+  white-space: nowrap;
+  z-index: 1;
+}
+#echo-log tr.accepted {
+  color: #bdff64;
+}
+#echo-log tr.stale {
+  color: #ff936f;
+}
+#echo-log tr.pending {
+  color: #a7bac7;
+}
+#echo-log tr.current {
+  background: #ffffff0b;
+}
+#echo-log .echo-time {
+  height: 12px;
+  position: relative;
+  background: #ffffff0c;
+  overflow: hidden;
+}
+#echo-log .echo-time span {
+  height: 100%;
+  background: currentColor;
+  position: absolute;
+  min-width: 2px;
+}
+#echo-seek {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+#echo-cursor {
+  flex: 1;
+  min-width: 60px;
+  max-width: none;
+}
+#echo-summary,
+#echo-index {
+  font:
+    500 13px/1.5 Plex,
+    monospace;
+}
+#echo-log a {
+  margin-left: auto;
+  color: #60dcec;
+  font-size: 13px;
+}
+@media (max-width: 720px), (max-height: 540px) {
+  .wire-room #tools {
+    gap: 6px;
+  }
+  .wire-room #tools button,
+  .wire-room #tools select {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+  #echo-log {
+    padding: 10px;
+    font-size: 13px;
+    overflow: auto;
+  }
+  #echo-log[open] {
+    gap: 7px;
+  }
+  #echo-log .log-row {
+    gap: 6px;
+  }
+  #echo-heading {
+    font-size: 16px;
+  }
+  #echo-log button,
+  #echo-log a {
+    font-size: 11px;
+    min-height: 30px;
+    padding: 0 6px;
+  }
+  #echo-log a {
+    display: inline-flex;
+    align-items: center;
+  }
+  #echo-log td,
+  #echo-log th {
+    font-size: 11px;
+    padding: 6px 5px;
+  }
+  #echo-log th:nth-child(4),
+  #echo-log td:nth-child(4) {
+    min-width: 66px;
+  }
+  #echo-summary,
+  #echo-index {
+    font-size: 11px;
+  }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .wire-room #tools {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr);
+    gap: 4px 6px;
+    padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+    max-height: 32dvh;
+  }
+  .wire-room #tools button,
+  .wire-room #tools select,
+  .wire-room #tools #flight-link {
+    min-height: clamp(32px, 5.65dvh, 40px);
+    min-width: 0;
+    padding-inline: 5px;
+  }
+  .wire-room #transport {
+    grid-area: 1 / 2;
+  }
+  .wire-room #policy {
+    grid-area: 2 / 1;
+  }
+  .wire-room #tools .range {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0;
+    padding-inline: 5px;
+    font-size: 11px;
+  }
+  .wire-room #tools .range output {
+    grid-area: 1 / 2;
+    width: auto;
+    font-size: 11px;
+  }
+  .wire-room #tools .range input {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    height: 18px;
+    margin: 0;
+  }
 }

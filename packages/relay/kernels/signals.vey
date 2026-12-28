@@ -1,0 +1,64 @@
+// Each independent service instance owns its scratch space and counters.
+// A row is a trace of unsigned 8-bit samples. Return one i32 per trace.
+buffer trace: byte[32768]
+buffer answers: int[1024]
+
+state completed = 0
+
+pub fn process(service: int, count: int, width: int) -> int {
+    guard service >= 1 && service <= 3 else {
+        return 0
+    }
+    guard count > 0 && count <= answers.len && width > 0 &&
+        width <= trace.len / count else {
+        return 0
+    }
+    for i in 0..count {
+        let start = i * width
+        let end = start + width
+        var result = 0
+        if service == 1 {
+            // Sum of the samples.
+            for j in start..end {
+                result += trace[j]
+            }
+        } else if service == 2 {
+            // Peak-to-peak amplitude.
+            var low = 255
+            var high = 0
+            for j in start..end {
+                let v = trace[j]
+                low = min(low, v)
+                high = max(high, v)
+            }
+            result = high - low
+        } else {
+            // Number of rising transitions through the midpoint.
+            var previous = trace[start]
+            for j in (start + 1)..end {
+                let v = trace[j]
+                if previous < 128 && v >= 128 {
+                    result += 1
+                }
+                previous = v
+            }
+        }
+        answers[i] = result
+    }
+    completed += count
+    return count * 4
+}
+
+test "independent samples in one batch" {
+    trace[0] = 45
+    trace[1] = 200
+    trace[2] = 121
+    trace[3] = 99
+    assert process(1, 2, 2) == 8
+    assert answers[0] == 245 && answers[1] == 220
+    assert process(2, 2, 2) == 8
+    assert answers[0] == 155 && answers[1] == 22
+    assert process(3, 2, 2) == 8
+    assert answers[0] == 1 && answers[1] == 0
+    assert process(1, 1, 32769) == 0
+}

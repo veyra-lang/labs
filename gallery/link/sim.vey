@@ -7,7 +7,10 @@ field sample[256] {
     arrived: real,
     smoothed: real,
     elapsed: real,
-    ok: bool
+    ok: bool,
+    echoed: bool,
+    order: int,
+    pressed: bool
 }
 
 state sent = 0
@@ -41,6 +44,9 @@ pub fn reset() {
         p.smoothed = 0.0
         p.elapsed = 0.0
         p.ok = false
+        p.echoed = false
+        p.order = 0
+        p.pressed = false
     }
 }
 
@@ -54,14 +60,31 @@ pub fn commit(value: real, ms: double, accepted: bool) {
     }
     sample[sent & 255].sent = value
     sample[sent & 255].ok = false
+    sample[sent & 255].echoed = false
+    sample[sent & 255].elapsed = 0.0
+    sample[sent & 255].pressed = false
     sample[sent & 255].at = ms
     sent += 1
+}
+
+pub fn input(pressed: bool) {
+    if sent > 0 {
+        sample[(sent - 1) & 255].pressed = pressed
+    }
 }
 
 pub fn receive(seq: int, value: real, ms: real) -> bool {
     guard seq >= 0 && seq < sent && seq >= sent - 256 && ms >= 0.0 else {
         return false
     }
+    let j = seq & 255
+    if sample[j].echoed {
+        return false
+    }
+    sample[j].echoed = true
+    sample[j].arrived = value
+    sample[j].elapsed = ms
+    sample[j].order = arrived + late
     // Count each recorded echo in the latency series, even if its value is
     // obsolete. Only fresh values advance the displayed signal.
     let n = arrived + late + 1
@@ -79,14 +102,28 @@ pub fn receive(seq: int, value: real, ms: real) -> bool {
         return false
     }
     newest = seq
-    let j = seq & 255
-    sample[j].arrived = value
-    sample[j].elapsed = ms
     sample[j].ok = true
     arrived += 1
     current = mix(current, value, .61)
     sample[j].smoothed = current
     return true
+}
+
+// These artificial timestamps are separate from transport measurements.
+// The same receive path classifies every echo, including late arrivals.
+pub fn demonstration(reorder: bool) {
+    reset()
+    for i in 0..12 {
+        commit(signal(real(i) * .04, 0.0, false), double(i) * 40.0, true)
+    }
+    for tick in 0..=17 {
+        for i in 0..12 {
+            let extra = !reorder ? 0 : i == 3 ? 5 : i == 7 ? 3 : 0
+            if tick == i + extra {
+                receive(i, sample[i].sent, 12.0 + real(extra) * 40.0)
+            }
+        }
+    }
 }
 
 test "two echoes out of order and one transport refusal" {
@@ -101,4 +138,15 @@ test "two echoes out of order and one transport refusal" {
     assert arrived == 1
     assert average == 50.0
     assert sample[1].at + double(sample[1].elapsed) == 120.0
+}
+
+test "the replay shows order and never accepts a duplicate" {
+    demonstration(true)
+    assert late == 2
+    assert arrived == 10
+    assert sample[3].echoed && !sample[3].ok
+    assert !receive(3, .5, 200.0)
+    assert late == 2
+    demonstration(false)
+    assert late == 0 && arrived == 12
 }

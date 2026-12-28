@@ -2,12 +2,9 @@ import { page, html, repo, number, file, code } from '../site/base.mjs'
 import { text } from '../../tools/build.mjs'
 import { domBundle } from '../../bench/dom/bundle.mjs'
 
-const median = values => {
-  const v = values.slice().sort((a, b) => a - b)
-  return (v[v.length >> 1] + v[(v.length - 1) >> 1]) / 2
-}
+import { median, compareRows } from '../../bench/dom/stats.mjs'
 const labels = {
-  Previous: 'JSX 0.1.1',
+  Previous: 'JSX 0.1.3',
   Veyra: 'Veyra JSX',
   Rows: 'Veyra Rows',
   React: 'React DOM',
@@ -29,24 +26,7 @@ const cell = (name, body, tag = 'td') =>
 // Compare paired batches and use a descriptive threshold. A lower median on
 // its own can be a fraction of a timer tick or depend on one noisy round.
 function pairCounts(results, metric, a, b) {
-  const pair = results.map(({ name, versions }) => {
-    const x = versions[a][metric],
-      y = versions[b][metric]
-    const left = median(x),
-      right = median(y)
-    const wins = x.filter((v, i) => v < y[i]).length,
-      losses = x.filter((v, i) => v > y[i]).length
-    const limit = 0.75 * x.length
-    const status =
-      !left || !right
-        ? 'short'
-        : wins >= limit && left <= 0.95 * right
-          ? 'lower'
-          : losses >= limit && right <= 0.95 * left
-            ? 'higher'
-            : 'close'
-    return { name, status, wins, losses, ties: x.length - wins - losses }
-  })
+  const { pair } = compareRows(results, metric, a, b)
   const count = key => pair.filter(t => t.status === key).length
   const heading = labels[a] + ' vs ' + labels[b]
   const summary = `<div><b>${heading}</b><span>${count('lower')} lower · ${count('close')} close · ${count('higher')} higher${count('short') ? ' · ' + count('short') + ' too short' : ''}</span></div>`
@@ -65,6 +45,8 @@ function comparisons(results, metric) {
   const views = {
     current: [
       pairCounts(results, metric, 'Veyra', 'React'),
+      pairCounts(results, metric, 'Veyra', 'TypeScript'),
+      pairCounts(results, metric, 'Rows', 'React'),
       pairCounts(results, metric, 'Rows', 'TypeScript'),
     ],
     release: [pairCounts(results, metric, 'Veyra', 'Previous')],
@@ -145,13 +127,76 @@ function table({ n, batch, results, nextFrame, atomic }, metric) {
         : ''
     }`
 }
+function editorSection(data) {
+  const entries = data.engines.flatMap(engine =>
+    engine.results.map(row => ({ ...row, engine: caps(engine.name) })),
+  )
+  const columns = ['Veyra', 'React', 'TypeScript', 'Previous']
+  const rows = entries
+    .map(
+      ({ name, engine, versions }) =>
+        '<tr><th scope="row">' +
+        html(engine + ' · ' + name) +
+        '</th>' +
+        columns
+          .map(key => {
+            const ms = median(versions[key].ms)
+            return '<td>' + (ms ? ms.toFixed(3) : 'Too short') + '</td>'
+          })
+          .join('') +
+        '</tr>',
+    )
+    .join('')
+  const summary = ['React', 'TypeScript', 'Previous']
+    .map(key => {
+      const report = compareRows(entries, 'ms', 'Veyra', key)
+      return (
+        '<li>Veyra JSX vs ' +
+        labels[key] +
+        ' · ' +
+        report.lower +
+        ' lower, ' +
+        report.close +
+        ' close, ' +
+        report.higher +
+        ' higher' +
+        (report.short ? ', ' + report.short + ' too short' : '') +
+        '</li>'
+      )
+    })
+    .join('')
+  return `<section class="editor-story" id="editor">
+    <h2>Editing one component</h2>
+    <p>Change a passenger count while a separate chart stays on screen. The previous renderer visited the chart on every edit. Veyra JSX ${html(data.veyra)} updates just the branch that owns the state. React also leaves the chart alone.</p>
+    <button class="btn" type="button" aria-expanded="false" aria-controls="editor-preview" id="editor-open">Try the fare calculator</button>
+    <div id="editor-preview" hidden></div>
+    <table class="local-table editor-table">
+      <caption>Median milliseconds per edit including layout</caption>
+      <thead><tr><th scope="col">Browser and input</th>${columns.map(key => '<th scope="col">' + (key === 'TypeScript' ? 'Type<wbr>Script' : labels[key]) + '</th>').join('')}</tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <ul class="editor-summary">${summary}</ul>
+    <details class="rounds"><summary>How the form was measured</summary>
+      <p>Four implementations mount the same controls, fare breakdown and interactive chart. Passengers replaces the current input text and dispatches a native input event. Meals activates a toggle. Every edit waits for the layout effect or direct callback and reads the host height. Setup, validation, unmount and painting are outside the timer.</p>
+      <p>After four warm-ups each implementation runs ${data.rounds} batches of ${data.batch} changes per operation and browser. Each recorded sample is the mean per edit within a batch. We compare medians with the same 5% and 75% rule as the lists. The on-screen example uses current Veyra JSX.</p>
+      <p>After each edit the test checks all amounts, focus, input selection, control state and chart identity. Separate keyboard checks exercise typing, Tab, Space and Enter before timing. Tab reached both buttons in Chromium. This WebKit configuration skipped both buttons for every renderer, so the test focused each button explicitly before checking activation. The input events in the timed loop are synthetic. The measurements exclude the wait for the next screen refresh.</p>
+      <p><a href="dom-editor-0.2.0.json" download>Raw form samples</a> · <a href="${repo}/tree/main/bench/dom">Form source</a></p>
+    </details>
+  </section>`
+}
+
 export async function buildDOM() {
-  const raw = 'dom-0.1.2.json'
+  const raw = 'dom-0.2.0.json'
+  const editor = JSON.parse(text('results/dom-editor-0.2.0.json'))
   const data = JSON.parse(text('results/' + raw))
   const names = data.engines[0].tests[0].results.map(row => row.name)
   file('benchmarks/dom.json', text('results/dom.json'))
   file('benchmarks/' + raw, text('results/' + raw))
+  file('benchmarks/dom-0.1.2.json', text('results/dom-0.1.2.json'))
+  file('benchmarks/dom-editor-0.2.0.json', text('results/dom-editor-0.2.0.json'))
+  file('benchmarks/dom-memory-0.2.0.json', text('results/dom-memory-0.2.0.json'))
   file('benchmarks/dom-runner.js', await domBundle())
+  file('benchmarks/dom-editor.js', await domBundle('bench/dom/edit-client.mjs'))
   const sections = []
   const metrics = [
     ['ms', 'Commit and layout'],
@@ -177,9 +222,9 @@ export async function buildDOM() {
   ]
   const body = `<section class="frame bench dom-bench">
     <a class="text-link" href="index.html">120 algorithm benchmarks</a>
-    <h1>Updating a list</h1>
+    <h1>Updating lists and forms</h1>
     <p class="intro">Move the last of 1,200 items to the front. React moves 1,199 elements. Veyra and direct TypeScript move one. What happens when you edit a label instead?</p>
-    <nav class="bench-links" aria-label="DOM benchmark resources"><a href="#on-device">Run in this browser</a><a href="../workshop/renderer.html">Try the renderer</a><a href="#method">Method</a><a href="${raw}" download>Raw samples (.json)</a><a href="${repo}/tree/main/bench/dom">Source</a></nav>
+    <nav class="bench-links" aria-label="DOM benchmark resources"><a href="#on-device">Run in this browser</a><a href="../workshop/renderer.html">Try the renderer</a><a href="#editor">Edit a form</a><a href="#method">Method</a><a href="${raw}" download>Raw samples (.json)</a><a href="${repo}/tree/main/bench/dom">Source</a></nav>
     <div class="filters" id="dom-controls">
     ${opts(
       'Engine',
@@ -211,17 +256,19 @@ export async function buildDOM() {
       <p role="status" id="local-status">Four warm-ups and six rounds. This may take a few seconds.</p>
       <div id="local-output"></div>
     </section>
+    ${editorSection(editor)}
     <article id="method">
     <h2>What each version does</h2>
-    <p><b>Veyra JSX ${data.veyra}</b> accepts elements and function components. The JavaScript host handles creation, events and hooks. A Veyra module in WebAssembly matches integer keys and finds a longest increasing subsequence. Nodes in that sequence stay in place. The archive comparison uses <a href="../downloads/veyra-lang-react-0.1.1.tgz">the previous 0.1.1 package</a> in this same run. The separate <a href="dom.json">original measurements</a> remain available.</p>
+    <p><b>Veyra JSX ${data.veyra}</b> accepts elements and function components. The JavaScript host handles creation, events and hooks. A Veyra module in WebAssembly matches integer keys and finds a longest increasing subsequence. Nodes in that sequence stay in place. The earlier renderer and its compiler were both version 0.1.3. We measured them during the same run. You can also download the earlier reports for <a href="dom.json">0.1.1</a> and <a href="dom-0.1.2.json">0.1.2</a>.</p>
     <p><b>Veyra Rows</b> uses the same planner with a fixed text template and integer keys. It accepts all ${number(1200)} records on every update. The test does not use sparse writes, skip invisible elements or drop any rows. Use JSX when each row needs its own component tree or hooks.</p>
-    <p><b>React DOM ${html(data.react)}</b> runs in production mode. We use <a href="https://react.dev/reference/react-dom/flushSync">flushSync</a> to include synchronous writes in the timer. This prevents React from deferring work as it normally could. React offers a larger component model, scheduling and server support.</p>
+    <p><b>React DOM ${html(data.react)}</b> runs in production mode. We use <a href="https://react.dev/reference/react-dom/flushSync">flushSync</a> to include synchronous writes in the timer. This prevents React from deferring work as it normally could. React supports features such as concurrent scheduling, Suspense and streaming. Veyra DOM supports synchronous <a href="../guide/react.html#keep-a-name-typed-before-startup">server rendering and hydration</a>. These client update timings exclude server rendering and hydration for both libraries.</p>
     <p><b>TypeScript</b> updates the list directly. It implements the same subsequence algorithm using typed arrays. Both TypeScript variants check key order first and skip indexing for label-only updates. Veyra and TypeScript use <code>moveBefore</code> for retained nodes where supported. The second TypeScript variant always uses <code>insertBefore</code>. Choose “Direct DOM methods” to compare them.</p>
     <h2>What the timer includes</h2>
     <p>The comparison measures each complete renderer. Differences include host code, allocations and algorithms. These tests cannot isolate a speedup due to WebAssembly alone.</p>
     <p>Every implementation receives the same array of records and produces the same keyed <code>li</code> elements. After every timed batch, the harness checks the text, positions, total height and object identity of retained nodes. A separate observer measures moves.</p>
     <p>Four warm-up rounds precede ${data.rounds} timed rounds. A balanced rotation gives each implementation equal turns in every position. Empty containers and input data are prepared in advance. Mount includes creating the root. Updates start from a mounted, laid-out list. Commit time includes element creation, reconciliation and synchronous writes. The layout measurement additionally reads the list heights. Module download, script evaluation, verification, unmounting and painting are excluded.</p>
     <p>Small differences near the clock resolution are inconclusive. “Too short” means a zero median in the recorded samples. The frame run uses a single mounted list with 1,200 rows and ${data.frames} samples. These tests do not measure display latency or native UI speed.</p>
+    <p>The <a href="dom-memory-0.2.0.json">separate reachability check</a> holds closed roots and stale dispatchers during forced collection in Node. Its scope excludes browser layout memory and small shared workspaces.</p>
     <p>${html(data.cpu)} · ${html(data.os)} · ${data.when.slice(0, 10)} UTC<br>${data.engines.map(e => caps(e.name) + ' ' + html(e.version)).join(' · ')}</p>
     ${code('npm ci\nnpx playwright-core install chromium webkit\nnpm run bench:dom', 'Shell')}
     <a href="../workshop/THIRD_PARTY.txt">Third-party notices</a>
@@ -229,7 +276,7 @@ export async function buildDOM() {
     </section>`
   const styles = text('web/benchmarks/style.css') + text('web/benchmarks/dom.css')
   page('benchmarks/dom.html', {
-    title: 'Keyed lists',
+    title: 'Keyed lists and forms',
     active: 'Benchmarks',
     body,
     description:

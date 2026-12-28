@@ -1,0 +1,384 @@
+.examples-bar,
+.examples-bar .picker {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.examples-bar {
+  gap: 28px;
+  flex-wrap: wrap;
+}
+.example-choice {
+  display: flex;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  width: min(350px, 29vw);
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px 36px 8px 13px;
+  border: 1px solid #969a91;
+  border-radius: 4px;
+  font-weight: 750;
+  font-size: 15px;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.example-choice:focus-within {
+  outline: 2px solid #15608f;
+  outline-offset: 3px;
+}
+.example-choice:after {
+  content: '';
+  position: absolute;
+  right: 15px;
+  top: calc(50% - 6px);
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.lab .example-choice select {
+  -webkit-appearance: none;
+  appearance: none;
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  cursor: pointer;
+}
+.examples-bar .tabs button {
+  font-size: 15px;
+  min-height: 44px;
+}
+.examples-bar small {
+  font: 500 12px var(--mono);
+  color: var(--sub);
+}
+.typescript .work {
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+}
+.typescript .toolrow select {
+  font: 600 13px Manrope;
+  background: #2c3129;
+  color: var(--paper);
+  min-height: 36px;
+  border-color: #848d7e;
+  padding: 0.35em;
+}
+.typescript .toolrow button {
+  min-height: 40px;
+}
+.typescript .toolrow label {
+  min-width: 0;
+}
+.typescript .inspector {
+  padding: 18px 22px;
+  gap: 10px;
+  overflow: auto;
+  align-self: stretch;
+}
+.typescript .inspector > div {
+  margin-bottom: 0;
+}
+#ts-expect,
+#ts-info {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  color: #454a40;
+}
+#ts-info {
+  font: 500 12px/1.6 var(--mono);
+}
+#ts-expect:empty,
+#ts-info:empty {
+  display: none;
+}
+#ts-head {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+#ts-run {
+  font-weight: 800;
+  border: 1px solid #8cc9ad;
+  color: #b1ebd2;
+  border-radius: 4px;
+  padding: 7px 17px;
+}
+#ts-run:hover {
+  background: #40524a;
+}
+#ts-result {
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 160px;
+  min-height: 60px;
+  flex: none;
+  overflow-wrap: anywhere;
+  color: #192f27;
+  background: #e3e9d8;
+  padding: 14px;
+  font: 500 15px/1.6 var(--mono);
+}
+#ts-kernels {
+  font-size: 14px;
+  line-height: 1.55;
+}
+#ts-kernels pre {
+  margin: 10px 0;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#ts-kernels details {
+  border-block: 1px solid var(--hair);
+  padding: 10px 0;
+}
+#ts-kernels summary {
+  font-weight: 800;
+}
+#ts-kernels details p {
+  color: var(--sub);
+  margin-top: 8px;
+}
+.typescript .inspector #out {
+  padding: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: 0;
+}
+.typescript .inspector #out:not(:empty) {
+  min-height: 145px;
+  background: #1a1e19;
+  border-radius: 5px;
+  padding: 16px;
+  color: #f8f5e9;
+  white-space: pre-wrap;
+}
+.typescript .inspector #out code {
+  font: inherit;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+.typescript .inspector #metrics:empty {
+  display: none;
+}
+.typescript .inspector #status {
+  font: 600 15px/1.5 Manrope;
+  padding: 10px 14px;
+}
+.typescript .inspector #status:not(.error) {
+  background: #e8e7de;
+  color: #1c241d;
+}
+.typescript .inspector #status.error + #ts-result {
+  background: #ffe5cf;
+  color: #8f2b15;
+}
+#program-picture {
+  scroll-margin-top: 10px;
+}
+@media (max-width: 1070px) {
+  .lab .section-top {
+    gap: 12px 25px;
+  }
+  .examples-bar {
+    gap: 12px 19px;
+  }
+  .example-choice {
+    width: min(285px, 30vw);
+  }
+}
+@media (max-width: 900px) {
+  .typescript .work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .examples-bar {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .example-choice {
+    width: min(330px, 43vw);
+  }
+  .typescript .inspector {
+    max-height: none;
+    padding: 16px;
+    scroll-margin-top: 5px;
+  }
+  .typescript .inspector #out {
+    max-height: 24em;
+  }
+  .typescript .inspector #out:empty {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .examples-bar .picker,
+  .examples-bar .tabs {
+    width: 100%;
+  }
+  .examples-bar .picker {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .example-choice {
+    width: 100%;
+    font-size: 14px;
+  }
+  .examples-bar .tabs button {
+    min-height: 40px;
+    font-size: 14px;
+  }
+  .lab .section-top {
+    gap: 4px;
+  }
+  .typescript .pad {
+    min-height: 226px;
+    height: 40dvh;
+  }
+  .typescript .primary-actions label {
+    order: 6;
+  }
+  .typescript .toolrow {
+    gap: 7px 11px;
+    padding: 10px;
+  }
+  .typescript .toolrow button {
+    font-size: 13px;
+  }
+  .typescript .inspector #out:not(:empty) {
+    font-size: 12px;
+    padding: 12px;
+  }
+  #ts-result {
+    font-size: 14px;
+  }
+}
+
+#ts-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+#ts-head h3 {
+  font-size: 14px;
+  letter-spacing: -0.02em;
+}
+#ts-positioned {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  font-size: 13px;
+  cursor: pointer;
+}
+#ts-columns {
+  width: 16px;
+  height: 16px;
+  accent-color: #305843;
+}
+.examples-bar .tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.typescript .primary-actions {
+  column-gap: 13px;
+}
+
+.lab .section-top {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px clamp(28px, 4vw, 70px);
+  margin: 0 0 10px;
+}
+.lab .examples-bar .tabs {
+  gap: 22px;
+}
+#mode-note {
+  max-width: 90ch;
+  font-size: clamp(16px, 1.18vw, 20px);
+  line-height: 1.55;
+  color: var(--sub);
+}
+#mode-note strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+.program-picker {
+  border-top: 1px solid var(--hair);
+  margin: 22px 0 10px;
+  padding-top: 18px;
+}
+.program-picker .picker {
+  font-size: 14px;
+  color: var(--sub);
+}
+.program-picker .example-choice {
+  width: min(450px, 44vw);
+  color: var(--ink);
+  background: #fffef7;
+}
+.lab #summary {
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0 0 21px;
+}
+@media (max-width: 760px) {
+  .lab .section-top {
+    gap: 6px;
+    margin-bottom: 13px;
+  }
+  .lab .tabs {
+    width: 100%;
+  }
+  .lab .examples-bar .tabs button {
+    font-size: 14px;
+  }
+  .lab .program-picker .picker {
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    gap: 6px;
+  }
+  .program-picker .example-choice {
+    width: 100%;
+  }
+  .program-picker {
+    margin-top: 16px;
+    padding-top: 12px;
+  }
+  #mode-note,
+  .lab #summary {
+    font-size: 14px;
+  }
+  .lab #summary {
+    margin-bottom: 13px;
+  }
+}
+@media (max-width: 356px) {
+  .lab .examples-bar .tabs {
+    gap: 14px;
+  }
+  .lab .examples-bar .tabs button {
+    font-size: 13px;
+  }
+}

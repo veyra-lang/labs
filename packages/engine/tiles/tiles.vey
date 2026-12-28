@@ -1,0 +1,283 @@
+// An editable 24 by 16 chart. A column contains zero to eight solid voxels.
+// A floor in the resulting scene can cover many columns of one material.
+world Coast[24, 8, 16] chunk 8 { air, grass, sand, clay, slate }
+
+const W = 24
+const D = 16
+const AREA = W * D
+const START = 1
+const EXIT = 2
+const LIGHT = 3
+const HAZARD = 4
+const TREE = 5
+const FLAG = 6
+
+buffer marker: byte[AREA]
+buffer surface: byte[AREA]
+
+mask covered[AREA]
+
+field terrace[AREA] { x: int, z: int, wide: int, deep: int, code: int }
+
+state blocks = 0
+state land = 0
+state plates = 0
+state lights = 0
+state origin = -1
+state finish = -1
+
+fn tileIndex(x: int, z: int) -> int = x + W * z
+
+pub fn resetChart() {
+    Coast.fill(0, 0, 0, W, 8, D, Coast.air)
+    for i in 0..AREA {
+        marker[i] = 0
+        surface[i] = 0
+    }
+    origin = -1
+    finish = -1
+}
+
+pub fn paint(x: int, z: int, h: int, material: int) -> bool {
+    guard x >= 0 && z >= 0 && x < W && z < D else {
+        return false
+    }
+    guard h >= 0 && h <= 8 && material >= 1 && material <= 4 else {
+        return false
+    }
+    let i = tileIndex(x, z)
+    let code = h == 0 ? 0 : (material - 1) * 16 + h
+    if surface[i] == code {
+        return false
+    }
+    Coast.fill(x, 0, z, x + 1, h, z + 1, material)
+    Coast.fill(x, h, z, x + 1, 8, z + 1, Coast.air)
+    surface[i] = code
+    if h == 0 {
+        marker[i] = 0
+    }
+    return true
+}
+
+pub fn place(x: int, z: int, kind: int) -> bool {
+    guard x >= 0 && z >= 0 && x < W && z < D && kind >= 0 && kind <= FLAG else {
+        return false
+    }
+    let at = tileIndex(x, z)
+    if surface[at] == 0 || marker[at] == kind {
+        return false
+    }
+    if kind == START || kind == EXIT {
+        for i in 0..AREA {
+            if marker[i] == kind {
+                marker[i] = 0
+            }
+        }
+    }
+    marker[at] = kind
+    return true
+}
+
+fn span(x: int, z: int, code: int) -> int {
+    var end = x
+    while end < W {
+        let i = tileIndex(end, z)
+        if surface[i] != code || covered[i] {
+            break
+        }
+        end += 1
+    }
+    return end - x
+}
+
+pub fn rebuild() -> int {
+    plates = 0
+    land = 0
+    blocks = 0
+    lights = 0
+    origin = -1
+    finish = -1
+    for x, z in Coast {
+        let i = tileIndex(x, z)
+        let y = Coast.top(x, z)
+        let kind = marker[i]
+        if kind == START {
+            origin = i
+        }
+        if kind == EXIT {
+            finish = i
+        }
+        if kind == LIGHT {
+            lights += 1
+        }
+        covered[i] = false
+        if y >= 0 {
+            surface[i] = (Coast[x, y, z] - 1) * 16 + y + 1
+            land += 1
+            blocks += y + 1
+        } else {
+            surface[i] = 0
+        }
+    }
+    for x, z in Coast {
+        let i = tileIndex(x, z)
+        let code = surface[i]
+        if code == 0 || covered[i] {
+            continue
+        }
+        let wide = span(x, z, code)
+        var deep = 1
+        while z + deep < D && span(x, z + deep, code) >= wide {
+            deep += 1
+        }
+        for row in z..z + deep {
+            for col in x..x + wide {
+                covered[tileIndex(col, row)] = true
+            }
+        }
+        terrace[plates].x = x
+        terrace[plates].z = z
+        terrace[plates].wide = wide
+        terrace[plates].deep = deep
+        terrace[plates].code = code
+        plates += 1
+    }
+    return plates
+}
+
+// Visit the nearest remaining light, then the gate. This is a conservative
+// proposal. The host checks a complete playthrough in the actual game.
+const STOPS = 12
+
+buffer trail: int[AREA * (STOPS + 1)]
+buffer queue: int[AREA]
+buffer previous: int[AREA]
+buffer reversePath: int[AREA]
+
+mask collected[AREA]
+
+state length = 0
+state reached = 0
+state nextPoint = 1
+state heldFrom = -1
+
+fn hill(i: int) -> int = surface[i] & 15
+
+fn neighbour(i: int, heading: int) -> int {
+    if heading == 0 {
+        return i % W + 1 < W ? i + 1 : -1
+    }
+    if heading == 1 {
+        return i + W < AREA ? i + W : -1
+    }
+    if heading == 2 {
+        return i % W > 0 ? i - 1 : -1
+    }
+    return i >= W ? i - W : -1
+}
+
+fn target(from: int) -> int {
+    for k in 0..AREA {
+        previous[k] = -1
+    }
+    previous[from] = from
+    queue[0] = from
+    var read = 0
+    var write = 1
+    while read < write {
+        let i = queue[read]
+        read += 1
+        if (reached == lights && i == finish) || (marker[i] == LIGHT && !collected[i]) {
+            return i
+        }
+        for direction in 0..4 {
+            var j = neighbour(i, direction)
+            if j < 0 {
+                continue
+            }
+            // Cross at most one water cell. A spike is never a landing.
+            if surface[j] == 0 {
+                j = neighbour(j, direction)
+            }
+            if j < 0 || surface[j] == 0 || marker[j] == HAZARD {
+                continue
+            }
+            if previous[j] >= 0 || abs(hill(i) - hill(j)) > 1 {
+                continue
+            }
+            previous[j] = i
+            queue[write] = j
+            write += 1
+        }
+    }
+    return -1
+}
+
+pub fn plan() -> bool {
+    nextPoint = 1
+    heldFrom = -1
+    length = 0
+    reached = 0
+    guard origin >= 0 && finish >= 0 && lights <= STOPS else {
+        return false
+    }
+    for k in 0..AREA {
+        collected[k] = false
+    }
+    var cursor = origin
+    trail[0] = origin
+    length = 1
+    repeat lights + 1 {
+        let goal = target(cursor)
+        if goal < 0 {
+            return false
+        }
+        var k = goal
+        var n = 0
+        while k != cursor {
+            reversePath[n] = k
+            n += 1
+            k = previous[k]
+        }
+        while n > 0 {
+            n -= 1
+            trail[length] = reversePath[n]
+            length += 1
+        }
+        collected[goal] = true
+        if marker[goal] == LIGHT {
+            reached += 1
+        }
+        cursor = goal
+    }
+    return cursor == finish
+}
+
+// The pilot can only press buttons. It has no write access to the game.
+fn cx(i: int) -> real = (real(i % W) - 11.5) * 1.6
+
+fn cz(i: int) -> real = (real(i / W) - 7.5) * 1.6
+
+pub fn steer(x: real, z: real, vx: real, vz: real, grounded: bool) -> int {
+    if nextPoint >= length {
+        return 0
+    }
+    let goal = trail[nextPoint]
+    let from = trail[nextPoint - 1]
+    let jump = hill(goal) > hill(from) || abs(cx(goal) - cx(from)) > 2.0 ||
+        abs(cz(goal) - cz(from)) > 2.0
+    let look = grounded ? 0.029 : 0.068
+    let dx = cx(goal) - x - vx * look
+    let dz = cz(goal) - z - vz * look
+    var command = dx < -0.035 ? 1 : dx > 0.035 ? 2 : 0
+    command += dz < -0.035 ? 4 : dz > 0.035 ? 8 : 0
+    if grounded && abs(dx) < 0.065 && abs(dz) < 0.065 {
+        nextPoint += 1
+        return 0
+    }
+    if jump && (grounded || heldFrom == nextPoint) {
+        heldFrom = nextPoint
+        command += 16
+    }
+    return command
+}

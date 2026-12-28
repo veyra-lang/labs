@@ -6,6 +6,7 @@ A file declares functions, constants, storage and optional tests. The compiler r
 
 ```veyra
 const BASE = 12
+
 state visits = 0
 
 fn discount(cost: int, percent: int = 20) -> int {
@@ -20,7 +21,9 @@ pub fn main() -> int {
     return price
 }
 
-test "an invoice" { assert main() == 90 }
+test "an invoice" {
+    assert main() == 90
+}
 ```
 
 `const` is a compile-time scalar. `state` is a mutable scalar stored per instance. Both appear at file scope. `let` is a local binding that cannot be reassigned, and `var` is mutable. An inferred type comes from the initializer. To choose another type, write `let price: double = 5.2`.
@@ -34,7 +37,7 @@ test "an invoice" { assert main() == 90 }
 | `byte` | 8 bits in storage | Available in byte buffers and packet fields. A buffer read is an `int`. |
 | `void` | No result | The default result of a function without an arrow. |
 
-Decimal fractions default to `real`. Write `1.0f64` for an explicit double. Numeric context can give an unsuffixed literal the expected type. Convert an existing binding explicitly with `int(x)`, `real(x)`, `double(x)` or `bool(x)`. Integer conversion of a floating value truncates toward zero and saturates at the signed limits. NaN converts to integer zero. Numeric conversion to bool tests for nonzero.
+Decimal fractions default to `real`. Write `1.0f64` for an explicit double. Numeric context can give an unsuffixed literal the expected type. Convert an existing binding explicitly with `int(x)`, `real(x)`, `double(x)` or `bool(x)`. Integer conversion of a floating value truncates toward zero and saturates at the signed limits. NaN converts to integer zero. Numeric conversion to bool tests for nonzero. The same rule applies when Veyra reads a boolean parameter, a buffer element or a mutable global supplied by the host. For example, writing 42 to a boolean global from JavaScript makes `int(flag)` return 1. Reading through Veyra does not overwrite the raw host value.
 
 ```veyra
 const FRAME = 16ms
@@ -63,7 +66,9 @@ fn scale(x: real, from: real = 0.0, by: real = 1.0) -> real =
 pub fn main() -> real =
     12.0 |> scale(by: 0.25, from: 4.0) |> clamp(0.0, 1.0)
 
-test "a pipeline feeds the first parameter" { assert main() == 1.0 }
+test "a pipeline feeds the first parameter" {
+    assert main() == 1.0
+}
 ```
 
 The pipe passes the expression on its left as the first argument of the next call. Arguments with side effects are evaluated in source order. The compiler can rearrange their already computed values into parameter order.
@@ -78,16 +83,22 @@ fn label(n: int) -> int = match n {
 }
 
 pub fn main(limit: int = 6) -> int {
-    guard limit > 0 else { return 0 }
+    guard limit > 0 else {
+        return 0
+    }
     var score = 0
     for i in 0..limit {
-        unless i % 2 == 0 { continue }
+        unless i % 2 == 0 {
+            continue
+        }
         score += label(i)
     }
     return score
 }
 
-test "exclusive end" { assert main() == 208 }
+test "exclusive end" {
+    assert main() == 208
+}
 ```
 
 An `if` condition is boolean. `unless` negates it. A `guard` failure block must leave its path with `return`, `break` or `continue`. A `match` is an expression with constant cases and a required final `_` alternative. All arms must agree on their type. Use `condition ? first : second` for a two-way expression.
@@ -98,11 +109,15 @@ An `if` condition is boolean. `unless` negates it. A `guard` failure block must 
 pub fn main(n: int = 10) -> int {
     var a = 0
     var b = 1
-    repeat n { a, b = b, a + b }
+    repeat n {
+        a, b = b, a + b
+    }
     return a
 }
 
-test "simultaneous update" { assert main() == 55 }
+test "simultaneous update" {
+    assert main() == 55
+}
 ```
 
 Both right-hand expressions finish before the paired assignment changes either destination. Destinations must be distinct mutable scalar bindings.

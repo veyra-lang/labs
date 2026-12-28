@@ -1,3 +1,4 @@
+import { notes } from './notes.mjs'
 // Public pitches and the visual vocabulary of each piece.
 export const entries = [
   [
@@ -16,8 +17,8 @@ export const entries = [
     'Skyloam',
     'Сады ветра',
     'Voxel sandbox',
-    'Bridge the gaps between floating islands, harness the wind and rekindle three beacons.',
-    'Соедини парящие острова мостами, поймай ветер и зажги три маяка.',
+    'Guide the wind through a garden, ride it to the next island and rewind a missed turn. Build your own route above the clouds.',
+    'Настрой поток ветра, поймай его планером и развези пыльцу по островам. Не попал в кольцо — перемотай полёт.',
     '#243128',
     '#f3d982',
     'cormorant-garamond',
@@ -146,10 +147,10 @@ export const entries = [
   [
     'loop',
     'Pocket Circuit',
-    'Ритм-машина',
-    'Audio synthesis',
-    'Program a beat, shape the bass and take home a seamless WAV loop.',
-    'Собери ритм, настрой бас и сохрани музыкальный цикл в WAV.',
+    'Общая линия',
+    'Logic analyser',
+    'Move eight packets through one wire. Catch a collision and compare your fix with the cheapest legal schedule.',
+    'Передай восемь пакетов по одной линии. Устрани конфликт и сравни свой план с самым экономным.',
     '#181915',
     '#f9af4e',
     'oswald',
@@ -254,7 +255,35 @@ export const entries = [
     'cormorant-garamond',
   ],
 ]
-export const preview = [
+const secondWave = [
+  {
+    id: 'voice',
+    name: 'Silent Words',
+    ru: 'Слова без звука',
+    genre: 'Visual dictionary',
+    pitch:
+      'Teach a local model lip movements or lettering with the ink hidden. Save the dictionary and check a fresh take.',
+    hint: 'Обучи модель по движению губ или ручки без видимых чернил. Перенеси словарь и проверь новый дубль.',
+    bg: '#171c2a',
+    accent: '#83ebd4',
+    face: 'unbounded',
+    game: false,
+    url: 'd/voice/',
+  },
+  {
+    id: 'islet',
+    name: 'Headlands',
+    ru: 'Береговая линия',
+    genre: 'Terrain studio',
+    pitch:
+      'Carve a sea arch. Switch between blocks, facets and weathered rock without changing the underlying coast.',
+    hint: 'Вырежи арку в скале. Сравни блоки, грани и плавные склоны на одном и том же берегу.',
+    bg: '#151f23',
+    accent: '#f2cd84',
+    face: 'literata',
+    game: false,
+    url: 'd/islet/',
+  },
   {
     id: 'chess',
     name: 'The Brass File',
@@ -281,20 +310,94 @@ export const preview = [
     game: true,
     url: 'd/maze/',
   },
+  {
+    id: 'coral',
+    name: 'Coral Atlas',
+    ru: 'Коралловый атлас',
+    genre: 'Complex dynamics',
+    pitch:
+      'Pick one point in the Mandelbrot set. Explore the Julia set it defines, down to the limits of double precision.',
+    hint: 'Отметь точку Мандельброта, открой связанное множество Жюлиа и исследуй его с двойной точностью.',
+    bg: '#091f35',
+    accent: '#ffc497',
+    face: 'literata',
+    game: false,
+    url: 'd/coral/',
+  },
+  {
+    id: 'bulb',
+    name: 'The Eighth Fold',
+    ru: 'Восьмая степень',
+    genre: 'Fractal flight',
+    pitch:
+      'Pilot a camera through a three-dimensional fractal. Change its power and cut through its interior.',
+    hint: 'Исследуй трёхмерный фрактал, меняй степень и рассмотри срез изнутри.',
+    bg: '#161622',
+    accent: '#c4f188',
+    face: 'unbounded',
+    game: false,
+    url: 'd/bulb/',
+  },
+  {
+    id: 'parallax',
+    name: 'Depth Studio',
+    ru: 'Мастерская глубины',
+    genre: '3D photography',
+    bg: '#161b21',
+    accent: '#94d6ff',
+    face: 'manrope',
+    game: false,
+    url: 'd/parallax/',
+    pitch:
+      'Turn a local photo into a perspective mesh. Brush a depth map, move the camera and inspect hidden surfaces.',
+    hint: 'Собери объёмную сцену из снимка. Уточни глубину кистью, сдвинь камеру и проверь, что открылось за предметами.',
+  },
+  {
+    id: 'verse',
+    name: 'Verse Lab',
+    ru: 'Школа текста',
+    genre: 'Tiny transformer',
+    bg: '#211f2a',
+    accent: '#f8cc80',
+    face: 'literata',
+    game: false,
+    url: 'd/verse/',
+    pitch:
+      'Train a tiny transformer from scratch, follow attention through a sentence and check it on unseen text.',
+    hint: 'Обучи маленький трансформер с нуля, проследи внимание между символами и проверь его на новом тексте.',
+  },
+
+  {
+    id: 'bridge',
+    name: 'Paper Bridge',
+    ru: 'Бумажный мост',
+    genre: 'Physics puzzle',
+    pitch:
+      'Fold paper beams, send a toy train across the gap and rewind to find the first weak joint.',
+    hint: 'Сложи бумажные балки, пусти игрушечный поезд и перемотай испытание до первого прогиба.',
+    bg: '#15333c',
+    accent: '#ffb35f',
+    face: 'literata',
+    game: true,
+    url: 'd/bridge/',
+  },
 ]
-export const catalog = entries.map(
-  ([id, name, ru, genre, pitch, hint, bg, accent, face], index) => ({
-    id,
-    name,
-    ru,
-    genre,
-    pitch,
-    hint,
-    bg,
-    accent,
-    face,
-    index: index + 1,
-    game: index < 11,
-    url: id === 'play' ? 'play/' : 'd/' + id + '/',
-  }),
-)
+export const preview = []
+const launch = entries.map(([id, name, ru, genre, pitch, hint, bg, accent, face], index) => ({
+  id,
+  name,
+  ru,
+  genre,
+  pitch,
+  hint,
+  bg,
+  accent,
+  face,
+  index: index + 1,
+  game: index < 11,
+  url: id === 'play' ? 'play/' : 'd/' + id + '/',
+}))
+export const catalog = [...launch, ...secondWave].map((meta, i) => {
+  const updated = notes[meta.id]
+  return { ...meta, index: i + 1, ...(updated ? { pitch: updated.pitch, hint: updated.ru } : {}) }
+})

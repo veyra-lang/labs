@@ -1,10 +1,12 @@
+import assert from 'node:assert/strict'
+import { common, ld, suffix } from './c-flags.mjs'
+import { artifacts, identify } from './changes.mjs'
 import { readFileSync as read, writeFileSync as write, existsSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
-import { compile, version } from '../../src/index.mjs'
-import { compileC } from '../../src/native.mjs'
+import { version } from '../../src/index.mjs'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const tmp = resolve('../../.tmp/atlas')
@@ -29,15 +31,6 @@ const shell = (exe, args, env = {}) =>
     env: { ...process.env, ...env },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
-const suffix = process.platform === 'darwin' ? '.dylib' : '.so'
-const common = [
-  '-O3',
-  '-ffp-contract=off',
-  '-fno-math-errno',
-  '-fPIC',
-  process.arch === 'arm64' ? '-mcpu=native' : '-march=native',
-]
-const ld = [process.platform === 'darwin' ? '-dynamiclib' : '-shared']
 const rustflags = [
   '--edition=2021',
   '-Copt-level=3',
@@ -47,6 +40,25 @@ const rustflags = [
   '-Cstrip=symbols',
   '--crate-type=cdylib',
 ]
+const options = {
+  rust: {
+    web: [...rustflags, '--target', 'wasm32-unknown-unknown', '-Ctarget-feature=+simd128'],
+    native: [...rustflags, '-Ctarget-cpu=native'],
+  },
+}
+const partial = process.argv.includes('--veyra-only')
+const last = partial ? JSON.parse(read(tmp + '/tools.json')) : null
+// A partial rebuild may replace Veyra outputs only. Reusing the other
+// binaries requires their recorded toolchains, inputs, flags and hashes.
+if (partial) {
+  assert.deepEqual(
+    identify(last.artifacts),
+    last.artifacts,
+    'Do a complete rebuild before reusing binaries',
+  )
+  assert.deepEqual(last.options, options)
+  assert.deepEqual(last.common, common)
+}
 console.log(shell(python, ['-B', 'generate.py']))
 const info = JSON.parse(read('generated/tasks.json'))
 const fixtures = JSON.parse(read('generated/fixtures.json'))
@@ -59,41 +71,19 @@ const controls = Buffer.concat(
 )
 write(tmp + '/data.bin', controls)
 const src = read('generated/suite.vey', 'utf8')
-function buildVeyra() {
-  const wasm = compile(src)
-  const native = compileC(src, { library: true })
-  const glue = `
-static vy_state* state;
-void* ptr(int index) {
-  if(!state)state=vy_new();
-  char key[2]={"abrtxyzw"[index],0};
-  return vy_buffer(state,key,NULL);
+const { before, after, glue, digests } = await artifacts(src, info)
+function buildVeyra(key, source, { wasm, native }) {
+  write(tmp + '/' + key + '.wasm', wasm.bytes)
+  const path = tmp + '/' + source
+  write(path, native.code + (key === 'veyra' ? glue.after : glue.before))
+  shell(cc, [...common, ...ld, '-std=c11', path, '-o', tmp + '/' + key + suffix, '-lm'])
 }
-${info.map((v, i) => `${v.kind === 'double' ? 'double' : 'int32_t'} task${i}(void){${v.kind === 'double' ? 'double' : 'int32_t'} x;if(vy_call_task${i}(state,&x))abort();return x;}`).join('\n')}
-`
-  write(tmp + '/veyra.wasm', wasm.bytes)
-  write(tmp + '/native.c', native.code + glue)
-  shell(cc, [...common, ...ld, '-std=c11', tmp + '/native.c', '-o', tmp + '/veyra' + suffix, '-lm'])
-}
-buildVeyra()
-if (!process.argv.includes('--veyra-only')) {
+buildVeyra('veyra', 'native.c', after)
+buildVeyra('before', 'previous.c', before)
+if (!partial) {
   console.log('Building Rust')
-  shell(rust, [
-    ...rustflags,
-    '--target',
-    'wasm32-unknown-unknown',
-    '-Ctarget-feature=+simd128',
-    'generated/suite.rs',
-    '-o',
-    tmp + '/rust.wasm',
-  ])
-  shell(rust, [
-    ...rustflags,
-    '-Ctarget-cpu=native',
-    'generated/suite.rs',
-    '-o',
-    tmp + '/rust' + suffix,
-  ])
+  shell(rust, [...options.rust.web, 'generated/suite.rs', '-o', tmp + '/rust.wasm'])
+  shell(rust, [...options.rust.native, 'generated/suite.rs', '-o', tmp + '/rust' + suffix])
   console.log('Building C++')
   shell(
     zig,
@@ -166,10 +156,29 @@ const tools = {
   rust: shell(rust, ['--version']).trim(),
   zig: shell(zig, ['version']).trim(),
   cc: shell(cc, ['--version']).split('\n')[0],
+  cxx: shell(cxx, ['--version']).split('\n')[0],
   go: shell(go, ['version'], goenv).trim(),
   python: shell(python, ['--version']).trim(),
   node: process.version,
   v8: process.versions.v8,
 }
-write(tmp + '/tools.json', JSON.stringify({ tools, common, rustflags }, null, 2))
+const artifactsBuilt = identify(digests)
+if (partial) {
+  for (const k of ['goDriver', 'files', 'controls'])
+    assert.deepEqual(
+      artifactsBuilt[k],
+      last.artifacts[k],
+      'A benchmark input changed. Run a complete build.',
+    )
+  for (const k of ['rust', 'zig', 'cxx', 'go', 'python', 'node', 'v8'])
+    assert.equal(tools[k], last.tools[k], 'Toolchain changed. Run a complete build.')
+  for (const k of ['rust', 'cpp', 'go'])
+    assert.equal(artifactsBuilt.wasm[k], last.artifacts.wasm[k])
+  for (const k of ['rust', 'cpp'])
+    assert.equal(artifactsBuilt.libraries[k], last.artifacts.libraries[k])
+}
+write(
+  tmp + '/tools.json',
+  JSON.stringify({ tools, common, rustflags, options, artifacts: artifactsBuilt }, null, 2),
+)
 console.log(tools)

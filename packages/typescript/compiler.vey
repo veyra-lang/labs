@@ -1,7 +1,7 @@
 // TSV single-module front end. Input, emitted bytes and positions are UTF-8.
 // The parser owns the token stream, lexical scopes, type masks and erasure.
-// 90001 requests the full TypeScript compiler. An unsupported construct never
-// receives a success result from this checker.
+// 90001 defers to the project TypeScript compiler. A successful check only
+// covers this subset. It does not imply a successful tsc project check.
 
 const CAP = 262_144
 const TOKENS = 49_152
@@ -42,6 +42,9 @@ const IMPORT = 282
 const FOR = 283
 const POSTFIX = 267
 const COMPOUND = 268
+const SHIFT_L = 284
+const SHIFT_R = 285
+const SHIFT_U = 286
 const NUMBER_T = 1
 const STRING_T = 2
 const BOOLEAN_T = 4
@@ -49,6 +52,10 @@ const VOID_T = 8
 const NULL_T = 16
 const UNDEFINED_T = 32
 const ARRAY = 64
+// Keep the low numeric bit for indexing and distinguish each view from
+// number[] and from other storage widths during assignment.
+const FLOAT32_VIEW = 193
+const FLOAT64_VIEW = 321
 const UNSUPPORTED = 90001
 
 state length = 0
@@ -71,6 +78,10 @@ state marked = 0
 
 buffer marks: int[256]
 
+// Keep flow types separate from declaration types and parameter offsets.
+// One slot per lexical binding, allocated after the existing scanner views.
+buffer flow: int[SYMBOLS]
+
 fn failAt(code: int, at: int) -> int {
     if error == 0 {
         error = code
@@ -87,6 +98,79 @@ fn code(i: int) -> int {
 }
 
 fn digit(c: int) -> bool = c >= 48 && c <= 57
+
+// JavaScript treats both U+2028 and U+2029 as line terminators even in a
+// single-line comment. Keep all three UTF-8 bytes intact when erasing types.
+fn unicodeBreak(i: int) -> bool =
+    code(i) == 226 && code(i + 1) == 128 && (code(i + 2) == 168 || code(i + 2) == 169)
+
+fn lineEnd(i: int) -> bool = code(i) == 10 || code(i) == 13 || unicodeBreak(i)
+
+fn hexDigit(c: int) -> int {
+    if digit(c) {
+        return c - 48
+    }
+    if c >= 65 && c <= 70 {
+        return c - 55
+    }
+    if c >= 97 && c <= 102 {
+        return c - 87
+    }
+    return -1
+}
+
+// An invalid escape must never reach the generated ES module. Keep escapes
+// byte for byte, including a CRLF continuation and a literal backslash.
+fn escapeEnd(slash: int) -> int {
+    let c = code(slash + 1)
+    if c == 13 && code(slash + 2) == 10 {
+        return slash + 3
+    }
+    if digit(c) && (c != 48 || digit(code(slash + 2))) {
+        failAt(c >= 56 ? 1488 : 1487, slash)
+    }
+    if c != 120 && c != 117 {
+        return slash + 2
+    }
+    var i = slash + 2
+    let extended = c == 117 && code(i) == 123
+    if extended {
+        i += 1
+    }
+    let start = i
+    let end = start + (c == 120 ? 2 : 4)
+    var value = 0
+    while extended ? code(i) != 125 : i < end {
+        let next = hexDigit(code(i))
+        if next < 0 {
+            failAt(1125, i)
+            return i
+        }
+        value = value * 16 + next
+        if value > 1_114_111 {
+            failAt(1198, start)
+            return i
+        }
+        i += 1
+    }
+    if i == start {
+        failAt(1125, i)
+    }
+    return extended ? i + 1 : i
+}
+
+// Keep separators in the emitted JavaScript. An underscore is only legal
+// between two digits in the same part of a decimal literal.
+fn digits(start: int) -> int {
+    var p = start
+    while digit(code(p)) {
+        p += 1
+        if code(p) == 95 && digit(code(p + 1)) {
+            p += 1
+        }
+    }
+    return p
+}
 
 fn letter(c: int) -> bool =
     (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95 || c == 36
@@ -180,11 +264,19 @@ pub fn scan(n: int) -> int {
         let start = i
         let c = code(i)
         let d = code(i + 1)
-        if c == 32 || c == 9 || c == 10 || c == 13 {
+        if c == 32 || (c >= 9 && c <= 13) {
             i += 1
             continue
         }
-        if c == 47 && d == 47 {
+        if (c == 239 && d == 187 && code(i + 2) == 191) || unicodeBreak(i) {
+            i += 3
+            continue
+        }
+        if c == 194 && d == 160 {
+            i += 2
+            continue
+        }
+        if (c == 47 && d == 47) || (i == 0 && c == 35 && d == 33) {
             if i + 9 <= n && textAt(source, i, "// @veyra") {
                 if marked == marks.len {
                     return failAt(UNSUPPORTED, i)
@@ -193,7 +285,7 @@ pub fn scan(n: int) -> int {
                 marked += 1
             }
             i += 2
-            while i < n && code(i) != 10 && code(i) != 13 {
+            while i < n && !lineEnd(i) {
                 i += 1
             }
             continue
@@ -219,18 +311,14 @@ pub fn scan(n: int) -> int {
             continue
         }
         if digit(c) || c == 46 && digit(d) {
-            if c == 48 && digit(d) {
+            if c == 48 && (digit(d) || d == 95) {
                 failAt(UNSUPPORTED, i)
                 break
             }
-            while digit(code(i)) {
-                i += 1
-            }
+            i = digits(i)
             if code(i) == 46 {
                 i += 1
-                while digit(code(i)) {
-                    i += 1
-                }
+                i = digits(i)
             }
             if code(i) == 101 || code(i) == 69 {
                 i += 1
@@ -241,9 +329,7 @@ pub fn scan(n: int) -> int {
                     failAt(1124, i)
                     break
                 }
-                while digit(code(i)) {
-                    i += 1
-                }
+                i = digits(i)
             }
             if letter(code(i)) {
                 failAt(UNSUPPORTED, i)
@@ -264,7 +350,11 @@ pub fn scan(n: int) -> int {
                     break
                 }
                 if code(i) == 92 {
-                    i += 1
+                    i = escapeEnd(i)
+                    if error != 0 {
+                        break
+                    }
+                    continue
                 }
                 i += 1
             }
@@ -286,6 +376,13 @@ pub fn scan(n: int) -> int {
             k = match c { 61 => EQ, 33 => NE, 60 => LE, _ => GE }
             i += 1
             if (k == EQ || k == NE) && code(i) == 61 {
+                i += 1
+            }
+        } else if (c == 60 || c == 62) && c == d {
+            k = c == 60 ? SHIFT_L : SHIFT_R
+            i += 1
+            if c == 62 && code(i) == 62 {
+                k = SHIFT_U
                 i += 1
             }
         } else if c == 38 && d == 38 {
@@ -353,11 +450,17 @@ fn erase(left: int, right: int) {
     if error != 0 || left >= right {
         return
     }
-    for p in token[left].start..token[right - 1].end {
+    var p = token[left].start
+    while p < token[right - 1].end {
+        if unicodeBreak(p) {
+            p += 3
+            continue
+        }
         if source[p] != 10 && source[p] != 13 {
             output[p] = 32
             erased += 1
         }
+        p += 1
     }
 }
 
@@ -366,7 +469,7 @@ fn newline() -> bool {
         return false
     }
     for i in token[cursor - 1].end..at() {
-        if source[i] == 10 || source[i] == 13 {
+        if lineEnd(i) {
             return true
         }
     }
@@ -420,6 +523,55 @@ fn nameToken() -> int {
     return k
 }
 
+fn numericView(tok: int) -> int {
+    let n = size(tok)
+    let p = token[tok].start
+    if n == 12 && textAt(source, p, "Float32Array") {
+        return FLOAT32_VIEW
+    }
+    if n == 12 && textAt(source, p, "Float64Array") {
+        return FLOAT64_VIEW
+    }
+    if n == 10 && textAt(source, p, "Uint8Array") {
+        return 449
+    }
+    if n == 10 && textAt(source, p, "Int32Array") {
+        return 577
+    }
+    if n == 11 && textAt(source, p, "Uint32Array") {
+        return 705
+    }
+    if n == 11 && textAt(source, p, "Uint16Array") {
+        return 833
+    }
+    if n == 10 && textAt(source, p, "Int16Array") {
+        return 961
+    }
+    if n == 17 && textAt(source, p, "Uint8ClampedArray") {
+        return 1089
+    }
+    if n == 9 && textAt(source, p, "Int8Array") {
+        return 1217
+    }
+    return 0
+}
+
+fn bindingToken() -> int {
+    let tok = nameToken()
+    let p = token[tok].start
+    let n = size(tok)
+    if (n == 4 && (textAt(source, p, "null") || textAt(source, p, "void"))) || (n == 9 && textAt(source, p, "undefined")) {
+        failAt(UNSUPPORTED, p)
+    }
+    // A shadowed global may also be used before this declaration or from
+    // a closure above it. Let the module checker resolve that binding.
+    if numericView(tok) != 0 || (n == 4 && textAt(source, p, "Math")) ||
+        (n == 7 && textAt(source, p, "console")) {
+        failAt(UNSUPPORTED, p)
+    }
+    return tok
+}
+
 fn find(tok: int) -> int {
     var p = symbols - 1
     while p >= 0 {
@@ -444,12 +596,25 @@ fn bind(tok: int, ty: int, locked: bool) -> int {
     binding[i].ty = ty
     binding[i].locked = locked
     binding[i].arity = -1
+    flow[i] = 0
     return i
 }
 
+// The ARRAY bit applies to the whole mask. It cannot represent a choice
+// between an array and a scalar. Defer those unions to the project checker.
+fn combine(a: int, b: int) -> int {
+    if a != 0 && b != 0 && (a >> 6) != (b >> 6) {
+        return issue(UNSUPPORTED)
+    }
+    return a | b
+}
+
 fn assignable(dest: int, src: int, where: int) {
+    // undefined can flow into void, including a union that contains void.
+    // A void expression is not an undefined value in the other direction.
+    let allowed = (dest & (ARRAY | VOID_T)) == VOID_T ? dest | UNDEFINED_T : dest
     if error == 0 && dest != 0 && src != 0 &&
-        ((dest & src) != src || (dest & ARRAY) != (src & ARRAY)) {
+        ((allowed & src) != src || (dest >> 6) != (src >> 6)) {
         wanted = dest
         actual = src
         failAt(2322, where)
@@ -461,7 +626,7 @@ fn atomType() -> int {
     let pos = at()
     let n = size(cursor)
     let id = nameToken()
-    var ty = 0
+    var ty = numericView(id)
     if n == 6 && textAt(source, pos, "number") {
         ty = NUMBER_T
     }
@@ -480,7 +645,7 @@ fn atomType() -> int {
     else if n == 9 && textAt(source, pos, "undefined") {
         ty = UNDEFINED_T
     }
-    else {
+    else if ty == 0 {
         for j in 0..aliases {
             if same(id, alias[j].name) {
                 ty = alias[j].ty
@@ -526,17 +691,23 @@ fn priority(k: int) -> int =
     match k {
     264 => 1,
     263 => 2,
-    259 => 3,
-    260 => 3,
-    60 => 4,
-    62 => 4,
-    261 => 4,
-    262 => 4,
-    43 => 5,
-    45 => 5,
-    42 => 6,
-    47 => 6,
-    37 => 6,
+    124 => 3,
+    94 => 4,
+    38 => 5,
+    259 => 6,
+    260 => 6,
+    60 => 7,
+    62 => 7,
+    261 => 7,
+    262 => 7,
+    284 => 8,
+    285 => 8,
+    286 => 8,
+    43 => 9,
+    45 => 9,
+    42 => 10,
+    47 => 10,
+    37 => 10,
     _ => 0
 }
 
@@ -564,13 +735,375 @@ fn invoke(id: int) -> int {
     return binding[id].ty
 }
 
+fn constructArray() -> int {
+    let name = nameToken()
+    let ty = numericView(name)
+    if ty == 0 || find(name) >= 0 {
+        return issue(UNSUPPORTED)
+    }
+    require(40)
+    if peek() != 41 {
+        let start = at()
+        let input = expr(1)
+        if input != NUMBER_T && (input & 127) != (NUMBER_T | ARRAY) {
+            return failAt(UNSUPPORTED, start)
+        }
+        eat(44)
+    }
+    require(41)
+    return ty
+}
+
+fn mathArity(n: int, p: int) -> int {
+    if n == 3 && (textAt(source, p, "abs") || textAt(source, p, "cos") || textAt(source, p, "exp") || textAt(source, p, "log") || textAt(source, p, "sin") || textAt(source, p, "tan")) {
+        return 1
+    }
+    if n == 4 && (textAt(source, p, "acos") || textAt(source, p, "asin") || textAt(source, p, "atan") || textAt(source, p, "cbrt") || textAt(source, p, "ceil") || textAt(source, p, "cosh") || textAt(source, p, "log2") || textAt(source, p, "sign") || textAt(source, p, "sinh") || textAt(source, p, "sqrt") || textAt(source, p, "tanh")) {
+        return 1
+    }
+    if n == 5 && (textAt(source, p, "acosh") || textAt(source, p, "asinh") || textAt(source, p, "atanh") || textAt(source, p, "clz32") || textAt(source, p, "expm1") || textAt(source, p, "floor") || textAt(source, p, "log1p") || textAt(source, p, "log10") || textAt(source, p, "round") || textAt(source, p, "trunc")) {
+        return 1
+    }
+    if n == 6 && (textAt(source, p, "fround")) {
+        return 1
+    }
+    if n == 3 && (textAt(source, p, "pow")) {
+        return 2
+    }
+    if n == 4 && (textAt(source, p, "imul")) {
+        return 2
+    }
+    if n == 5 && (textAt(source, p, "atan2")) {
+        return 2
+    }
+    if n == 3 && (textAt(source, p, "min") || textAt(source, p, "max")) {
+        return -1
+    }
+    if n == 5 && (textAt(source, p, "hypot")) {
+        return -1
+    }
+    if n == 6 && (textAt(source, p, "random")) {
+        return 0
+    }
+    return -2
+}
+
+fn mathCall() -> int {
+    require(46)
+    let name = nameToken()
+    let p = token[name].start
+    let arity = mathArity(size(name), p)
+    if arity == -2 {
+        return failAt(UNSUPPORTED, p)
+    }
+    require(40)
+    var count = 0
+    while peek() != 41 && error == 0 {
+        let pos = at()
+        let arg = expr(1)
+        assignable(NUMBER_T, arg, pos)
+        count += 1
+        if !eat(44) {
+            break
+        }
+    }
+    if arity >= 0 && count != arity {
+        return issue(2554)
+    }
+    require(41)
+    return NUMBER_T
+}
+
+// Check the receiver after a literal, a constructor, a call or a name.
+// Unknown properties remain eligible for the full TypeScript checker.
+fn postfix(value: int) -> int {
+    var ty = value
+    while error == 0 {
+        if eat(46) {
+            if size(cursor) != 6 || !textAt(source, at(), "length") {
+                return issue(UNSUPPORTED)
+            }
+            if ty != STRING_T && (ty & ARRAY) == 0 {
+                return issue(2339)
+            }
+            cursor += 1
+            ty = NUMBER_T
+        } else if eat(91) {
+            if (ty & ARRAY) == 0 && ty != STRING_T {
+                return issue(UNSUPPORTED)
+            }
+            let item = expr(1)
+            if item != NUMBER_T {
+                // String keys can be numeric indices, named members or
+                // methods. Delegate that resolution to the project checker.
+                return issue((item & STRING_T) != 0 ? UNSUPPORTED : 2538)
+            }
+            require(93)
+            ty &= 63
+        } else {
+            break
+        }
+    }
+    return ty
+}
+
+fn printCall() -> int {
+    require(46)
+    let name = nameToken()
+    let p = token[name].start
+    let n = size(name)
+    if !((n == 3 && textAt(source, p, "log")) ||
+            (n == 4 && textAt(source, p, "warn")) ||
+            (n == 5 && textAt(source, p, "error"))) {
+        return failAt(UNSUPPORTED, p)
+    }
+    require(40)
+    while peek() != 41 && error == 0 {
+        expr(1)
+        if !eat(44) {
+            break
+        }
+    }
+    require(41)
+    return VOID_T
+}
+
+// Return 1 or -1 only for a boolean literal. Several other literal tests
+// have TypeScript-specific diagnostics, even though JavaScript runs them.
+// Keep ambiguous assertion and literal forms for the project checker.
+fn truth(first: int, last: int, ty: int) -> int {
+    if error != 0 {
+        return 0
+    }
+    var left = first
+    var right = last
+    while right - left > 2 && token[left].kind == 40 && token[right - 1].kind == 41 {
+        left += 1
+        right -= 1
+    }
+    let k = token[left].kind
+    let p = token[left].start
+    if ty == VOID_T {
+        return failAt(1345, p)
+    }
+    if k == 91 && (ty & ARRAY) != 0 {
+        return failAt(UNSUPPORTED, p)
+    }
+    if right - left == 1 {
+        if k == BOOL {
+            return code(p) == 116 ? 1 : -1
+        }
+        if k == NUM && (size(left) != 1 || code(p) > 49) {
+            return failAt(UNSUPPORTED, p)
+        }
+        if k == STRING || (k == IDENT && (ty == NULL_T || ty == UNDEFINED_T)) {
+            return failAt(UNSUPPORTED, p)
+        }
+    } else if token[left + 1].kind == AS {
+        return failAt(UNSUPPORTED, p)
+    }
+    return 0
+}
+
+fn scalarUnion(ty: int) -> bool = (ty & ARRAY) == 0 && (ty & (ty - 1)) != 0
+
+fn missingLiteral(tok: int) -> int {
+    let p = token[tok].start
+    let n = size(tok)
+    if n == 4 && textAt(source, p, "null") {
+        return NULL_T
+    }
+    if n == 9 && textAt(source, p, "undefined") {
+        return UNDEFINED_T
+    }
+    return 0
+}
+
+// Unlike if (x), x != null keeps zero, false and the empty string. Both
+// branches narrow. Use the second range of binding IDs for this case.
+// Loose equality tests both missing values. A strict check against only
+// one member of a three-way union needs the complete project checker.
+fn missingTest(left: int, last: int) -> int {
+    if last - left != 3 || token[left].kind != IDENT || token[left + 2].kind != IDENT {
+        return 0
+    }
+    let op = token[left + 1].kind
+    if op != EQ && op != NE {
+        return 0
+    }
+    let reversed = missingLiteral(left) != 0
+    let missing = missingLiteral(reversed ? left : left + 2)
+    if missing == 0 {
+        return 0
+    }
+    let id = find(reversed ? left + 2 : left)
+    if id < 0 || binding[id].arity >= 0 {
+        return 0
+    }
+    let ty = binding[id].ty
+    let possible = ty & (NULL_T | UNDEFINED_T)
+    if !scalarUnion(ty) || possible == 0 || (ty & VOID_T) != 0 ||
+        (size(left + 1) == 3 && possible != missing) {
+        return 0
+    }
+    let index = SYMBOLS + id + 1
+    return op == NE ? index : -index
+}
+
+// A simple "if (x)" proves x is neither undefined nor null. The opposite
+// arm can still contain zero, false or an empty string. A leading ! switches
+// the arm we can refine. Return a signed one-based binding index.
+fn truthyName(first: int, last: int) -> int {
+    var left = first
+    var right = last
+    var arm = 1
+    while error == 0 && left < right {
+        if token[left].kind == 33 {
+            left += 1
+            arm = -arm
+        } else if token[left].kind == 40 && token[right - 1].kind == 41 {
+            left += 1
+            right -= 1
+        } else {
+            break
+        }
+    }
+    if error != 0 {
+        return 0
+    }
+    if right - left == 3 {
+        return arm * missingTest(left, right)
+    }
+    if right - left != 1 || token[left].kind != IDENT {
+        return 0
+    }
+    let id = find(left)
+    if id < 0 || binding[id].arity >= 0 {
+        return 0
+    }
+    let ty = binding[id].ty
+    if !scalarUnion(ty) || (ty & (NULL_T | UNDEFINED_T)) == 0 {
+        return 0
+    }
+    return arm * (id + 1)
+}
+
+fn refinedBinding(arm: int) -> int {
+    if arm > SYMBOLS || arm < -SYMBOLS {
+        return abs(arm) - SYMBOLS - 1
+    }
+    return arm > 0 ? arm - 1 : -1
+}
+
+// A negative flow type is valid in a guarded descendant block. Positive
+// values describe ordinary assignments in the current lexical scope.
+fn narrow(arm: int) -> int {
+    let id = refinedBinding(arm)
+    if id < 0 {
+        return 0
+    }
+    let old = flow[id]
+    let ty = old == 0 ? binding[id].ty : abs(old)
+    let keep = arm > 0 ? NUMBER_T | STRING_T | BOOLEAN_T : NULL_T | UNDEFINED_T
+    let next = ty & keep
+    if next == 0 || (ty & VOID_T) != 0 {
+        issue(UNSUPPORTED)
+    } else {
+        flow[id] = -next
+    }
+    return old
+}
+
+fn restoreFlow(arm: int, previous: int) {
+    let id = refinedBinding(arm)
+    if id >= 0 {
+        flow[id] = previous
+    }
+}
+
+fn remainingArm(arm: int) {
+    let id = refinedBinding(arm)
+    if id >= scope {
+        narrow(arm)
+    } else if id >= 0 {
+        // A refinement escaping a nested block needs a branch merge.
+        issue(UNSUPPORTED)
+    }
+}
+
+// Follow only a single literal, or a const whose entire initializer is
+// one literal. An explicit annotation may widen the type of a const.
+fn fixedLiteral(first: int, last: int) -> int {
+    var left = first
+    var right = last
+    while right - left > 2 && token[left].kind == 40 && token[right - 1].kind == 41 {
+        left += 1
+        right -= 1
+    }
+    if right - left != 1 {
+        return -1
+    }
+    if token[left].kind == IDENT {
+        let id = find(left)
+        if id < 0 || !binding[id].locked || binding[id].arity >= 0 {
+            return -1
+        }
+        let name = binding[id].name
+        if name + 2 >= total || token[name + 1].kind != 61 {
+            return -1
+        }
+        let after = token[name + 3].kind
+        if after != 0 && after != 59 && after != 125 && after != EXPORT &&
+            after != CONST && after != LET && after != FUNCTION {
+            return -1
+        }
+        left = name + 2
+    }
+    let k = token[left].kind
+    return k == NUM || k == BOOL || k == STRING ? left : -1
+}
+
+fn compareLiterals(first: int, op: int, last: int, ty: int) {
+    if (ty & ARRAY) != 0 {
+        // TypeScript diagnoses equality against a fresh array literal.
+        if token[first].kind == 91 || token[op + 1].kind == 91 {
+            failAt(UNSUPPORTED, token[op].start)
+        }
+        return
+    }
+    let a = fixedLiteral(first, op)
+    let b = fixedLiteral(op + 1, last)
+    if a < 0 || b < 0 || same(a, b) {
+        return
+    }
+    // Two decimal spellings can denote the same number. String escapes
+    // and delimiters also need a decoded comparison. Delegate those cases.
+    let k = token[a].kind
+    for i in 0..2 {
+        let t = i == 0 ? a : b
+        if k == NUM && size(t) > 15 || k == STRING &&
+            code(token[a].start) != code(token[b].start) {
+            failAt(UNSUPPORTED, token[op].start)
+            return
+        }
+        for p in token[t].start..token[t].end {
+            if (k == NUM && !digit(code(p))) ||
+                (k == STRING && (code(p) == 92 || code(p) == 96)) {
+                failAt(UNSUPPORTED, token[op].start)
+                return
+            }
+        }
+    }
+    failAt(2367, token[op].start)
+}
+
 fn primary() -> int {
     let tok = cursor
     if eat(NUM) {
         return NUMBER_T
     }
     if eat(STRING) {
-        return STRING_T
+        return postfix(STRING_T)
     }
     if eat(BOOL) {
         return BOOLEAN_T
@@ -578,15 +1111,18 @@ fn primary() -> int {
     if eat(40) {
         let t = expr(1)
         require(41)
-        return t
+        return postfix(t)
     }
     if eat(33) {
-        expr(7)
+        let value = expr(11)
+        truth(tok + 1, cursor, value)
         return BOOLEAN_T
     }
-    if eat(43) || eat(45) {
-        let v = expr(7)
-        if v != NUMBER_T {
+    if eat(43) || eat(45) || eat(126) {
+        let v = expr(11)
+        // TypeScript follows JavaScript's ToNumber here. In strict mode
+        // only nullish values in our subset require a guard first.
+        if (v & ARRAY) == 0 && (v & (NULL_T | UNDEFINED_T)) != 0 {
             return issue(2362)
         }
         return NUMBER_T
@@ -603,7 +1139,11 @@ fn primary() -> int {
         if item == 0 || (item & ARRAY) != 0 {
             return issue(UNSUPPORTED)
         }
-        return item | ARRAY
+        return postfix(item | ARRAY)
+    }
+    if peek() == IDENT && size(tok) == 3 && textAt(source, at(), "new") {
+        cursor += 1
+        return postfix(constructArray())
     }
     if !eat(IDENT) || reservedWord(tok) {
         return issue(UNSUPPORTED)
@@ -615,10 +1155,19 @@ fn primary() -> int {
         return UNDEFINED_T
     }
     let id = find(tok)
+    if id < 0 && size(tok) == 4 && textAt(source, token[tok].start, "Math") {
+        return mathCall()
+    }
+    if id < 0 && size(tok) == 7 && textAt(source, token[tok].start, "console") {
+        return printCall()
+    }
     if id < 0 {
         return failAt(UNSUPPORTED, token[tok].start)
     }
     var ty = binding[id].ty
+    if ty == 0 && binding[id].arity < 0 {
+        return failAt(2448, token[tok].start)
+    }
     if eat(40) {
         ty = invoke(id)
         if ty == 0 {
@@ -627,29 +1176,13 @@ fn primary() -> int {
     }
     else if binding[id].arity >= 0 {
         return issue(UNSUPPORTED)
-    }
-    if eat(46) {
-        if size(cursor) != 6 || !textAt(source, at(), "length") {
+    } else if flow[id] != 0 {
+        if id < scope && flow[id] > 0 {
             return issue(UNSUPPORTED)
         }
-        if ty != STRING_T && (ty & ARRAY) == 0 {
-            return issue(2339)
-        }
-        cursor += 1
-        return NUMBER_T
+        ty = abs(flow[id])
     }
-    if eat(91) {
-        if (ty & ARRAY) == 0 && ty != STRING_T {
-            return issue(UNSUPPORTED)
-        }
-        let item = expr(1)
-        if item != NUMBER_T {
-            return issue(2538)
-        }
-        require(93)
-        return ty & 63
-    }
-    return ty
+    return postfix(ty)
 }
 
 fn expr(level: int) -> int {
@@ -660,21 +1193,31 @@ fn expr(level: int) -> int {
     if depth > 80 {
         return issue(UNSUPPORTED)
     }
+    let first = cursor
     var lhs = primary()
-    while error == 0 && peek() == AS && level <= 4 {
+    while error == 0 && peek() == AS && level <= 7 && !newline() {
         let start = cursor
         cursor += 1
         let dest = readType()
-        if (lhs & dest & 63) == 0 || (lhs & ARRAY) != (dest & ARRAY) {
+        if (lhs & dest & 63) == 0 || (lhs >> 6) != (dest >> 6) {
             return issue(UNSUPPORTED)
         }
         erase(start, cursor)
+        if newline() && (peek() == 40 || peek() == 91) {
+            return issue(UNSUPPORTED)
+        }
         lhs = dest
     }
     while error == 0 && priority(peek()) >= level {
         let op = peek()
         let where = at()
         cursor += 1
+        let right = cursor
+        // A short-circuit expression can narrow a union on its right.
+        if (op == AND || op == OR) &&
+            (lhs != BOOLEAN_T || truthyName(first, right - 1) != 0) {
+            return failAt(UNSUPPORTED, where)
+        }
         let rhs = expr(priority(op) + 1)
         if op == AND || op == OR {
             if lhs != BOOLEAN_T || rhs != BOOLEAN_T {
@@ -682,8 +1225,15 @@ fn expr(level: int) -> int {
             }
             lhs = BOOLEAN_T
         } else if op == EQ || op == NE || op == GE || op == LE || op == 60 || op == 62 {
-            if lhs != rhs {
+            if lhs != rhs && missingTest(first, cursor) == 0 {
                 return failAt(UNSUPPORTED, where)
+            }
+            if op != EQ && op != NE && (lhs & ARRAY) == 0 &&
+                (lhs & (NULL_T | UNDEFINED_T)) != 0 {
+                return failAt(UNSUPPORTED, where)
+            }
+            if op == EQ || op == NE {
+                compareLiterals(first, right - 1, cursor, lhs)
             }
             lhs = BOOLEAN_T
         } else if op == 43 && (lhs == STRING_T || rhs == STRING_T) {
@@ -697,28 +1247,68 @@ fn expr(level: int) -> int {
         }
     }
     if level == 1 && eat(63) {
+        truth(first, cursor - 1, lhs)
+        let arm = truthyName(first, cursor - 1)
+        let before = narrow(arm)
         let yes = expr(1)
+        restoreFlow(arm, before)
         require(58)
+        let other = narrow(-arm)
         let no = expr(1)
-        lhs = yes | no
+        restoreFlow(-arm, other)
+        lhs = combine(yes, no)
     }
     depth -= 1
     return lhs
 }
 
-fn declaration(locked: bool) {
-    let name = nameToken()
-    if size(name) == 4 && textAt(source, token[name].start, "null") {
-        issue(UNSUPPORTED)
-        return
+fn declaration(locked: bool, header: bool = false) {
+    let name = bindingToken()
+    // Bind before checking an initializer so let x = x cannot read a
+    // shadowed outer x while the local binding is still uninitialized.
+    var id = find(name)
+    if id < scope || binding[id].name != name {
+        id = bind(name, 0, locked)
     }
     let specified = annotation()
     require(61)
     let p = at()
     let init = expr(1)
     assignable(specified, init, p)
-    bind(name, specified == 0 ? init : specified, locked)
-    endStmt()
+    // A primitive initialized inside a declared union narrows immediately.
+    // A later assignment may widen again, so keep its declared type too.
+    binding[id].ty = specified == 0 ||
+        (locked && scalarUnion(specified)) ? init : specified
+    if !locked && scalarUnion(specified) {
+        flow[id] = init
+    }
+    if header {
+        require(59)
+    } else {
+        endStmt()
+    }
+}
+
+// Reserve this block's let and const bindings before resolving any reads.
+// A for-header and nested braces each introduce their own lexical scope.
+fn reserveLocals() {
+    var nested = 0
+    var i = cursor
+    while i < total && error == 0 {
+        let k = token[i].kind
+        if k == 125 {
+            if nested == 0 {
+                break
+            }
+            nested -= 1
+        } else if k == 123 {
+            nested += 1
+        } else if nested == 0 && (k == CONST || k == LET) &&
+            token[i - 1].kind != 40 && token[i + 1].kind == IDENT {
+            bind(i + 1, 0, k == CONST)
+        }
+        i += 1
+    }
 }
 
 fn block(functionBody: bool = false) -> bool {
@@ -733,6 +1323,7 @@ fn block(functionBody: bool = false) -> bool {
     if !functionBody {
         scope = symbols
     }
+    reserveLocals()
     var exits = false
     while error == 0 && peek() != 0 && peek() != 125 {
         let returned = statement()
@@ -750,7 +1341,7 @@ fn functionDecl() {
         issue(UNSUPPORTED)
         return
     }
-    let name = nameToken()
+    let name = bindingToken()
     let fnId = bind(name, 0, true)
     let saved = scope
     let head = symbols
@@ -761,7 +1352,7 @@ fn functionDecl() {
     binding[fnId].param = arguments
     var count = 0
     while error == 0 && peek() != 41 {
-        let param = nameToken()
+        let param = bindingToken()
         let ty = annotation()
         if ty == 0 || arguments >= params.len {
             issue(UNSUPPORTED)
@@ -780,13 +1371,15 @@ fn functionDecl() {
     resultType = annotation()
     binding[fnId].ty = resultType
     let returns = block(true)
-    if !returns && resultType != VOID_T && resultType != 0 &&
-        (resultType & UNDEFINED_T) == 0 {
+    let allowsVoid = (resultType & (VOID_T | ARRAY)) == VOID_T
+    let optional = (resultType & (UNDEFINED_T | ARRAY)) == UNDEFINED_T
+    if !returns && !allowsVoid && resultType != 0 && resultType != UNDEFINED_T &&
+        (!optional || inferred == 0) {
         failAt(2366, token[name].start)
     }
     if resultType == 0 {
         binding[fnId].ty =
-            inferred == 0 ? VOID_T : returns ? inferred : inferred | UNDEFINED_T
+            inferred <= 0 ? VOID_T : returns ? inferred : combine(inferred, UNDEFINED_T)
     }
     inside = false
     scope = saved
@@ -808,20 +1401,26 @@ fn mutation() -> bool {
         return false
     }
     var ty = binding[id].ty
+    if ty == 0 && binding[id].arity < 0 {
+        failAt(2448, token[name].start)
+        return true
+    }
     let indexed = eat(91)
     if indexed {
         if (ty & ARRAY) == 0 {
             issue(UNSUPPORTED)
             return true
         }
-        if expr(1) != NUMBER_T {
-            issue(2538)
+        let item = expr(1)
+        if item != NUMBER_T {
+            issue((item & STRING_T) != 0 ? UNSUPPORTED : 2538)
             return true
         }
         require(93)
         ty &= 63
     }
-    if !prefix && peek() != POSTFIX && peek() != 61 && peek() != COMPOUND {
+    if !prefix && ((peek() == POSTFIX && newline()) ||
+            (peek() != POSTFIX && peek() != 61 && peek() != COMPOUND)) {
         cursor = save
         return false
     }
@@ -829,8 +1428,12 @@ fn mutation() -> bool {
         failAt(2588, token[name].start)
         return true
     }
+    if !indexed && scalarUnion(ty) && id < scope {
+        issue(UNSUPPORTED)
+        return true
+    }
     if prefix || eat(POSTFIX) {
-        if ty != NUMBER_T {
+        if ty != NUMBER_T && abs(flow[id]) != NUMBER_T {
             failAt(2362, token[name].start)
         }
         return true
@@ -841,7 +1444,12 @@ fn mutation() -> bool {
     let pos = at()
     let value = expr(1)
     if compound {
-        if op == 43 && ty == STRING_T {
+        if flow[id] != 0 {
+            issue(UNSUPPORTED)
+            return true
+        }
+        if op == 43 && (ty == STRING_T || (value == STRING_T &&
+                    (ty & ARRAY) == 0 && (ty & STRING_T) != 0)) {
             return true
         }
         if ty != NUMBER_T || value != NUMBER_T {
@@ -849,25 +1457,50 @@ fn mutation() -> bool {
         }
     } else {
         assignable(ty, value, pos)
+        if !indexed && scalarUnion(ty) {
+            flow[id] = value
+        }
     }
     return true
 }
 
-fn loopStatement() {
+fn condition() -> int {
+    let start = cursor
+    let value = expr(1)
+    let branch = truth(start, cursor, value)
+    return start + 1 == cursor ? branch : 0
+}
+
+fn loopBody(branch: int, arm: int) -> bool {
+    let saved = inferred
+    let before = narrow(arm)
+    block()
+    restoreFlow(arm, before)
+    if branch < 0 && resultType != 0 {
+        inferred = saved
+    }
+    // break is outside the subset. A literal true cannot fall through.
+    return branch > 0
+}
+
+fn loopStatement() -> bool {
     let saved = scope
     scope = symbols
     require(40)
     require(LET)
-    declaration(false)
-    expr(1)
+    declaration(false, true)
+    let start = cursor
+    let branch = condition()
+    let arm = truthyName(start, cursor)
     require(59)
     if !mutation() {
         issue(UNSUPPORTED)
     }
     require(41)
-    block()
+    let exits = loopBody(branch, arm)
     symbols = scope
     scope = saved
+    return exits
 }
 
 fn statement() -> bool {
@@ -897,7 +1530,14 @@ fn statement() -> bool {
             issue(UNSUPPORTED)
             return false
         }
-        let name = nameToken()
+        let name = bindingToken()
+        let p = token[name].start
+        let n = size(name)
+        if numericView(name) != 0 || (n == 6 && (textAt(source, p, "number") || textAt(source, p, "string"))) ||
+            (n == 7 && textAt(source, p, "boolean")) || (n == 4 && textAt(source, p, "void")) {
+            failAt(UNSUPPORTED, p)
+            return false
+        }
         for i in 0..aliases {
             if same(name, alias[i].name) {
                 failAt(2300, token[name].start)
@@ -910,6 +1550,11 @@ fn statement() -> bool {
         aliases += 1
         endStmt()
         erase(offset, cursor)
+        // A removed type declaration must still separate the statements
+        // around it (for example 1, a type declaration, then +2).
+        if error == 0 {
+            output[token[offset].start] = 59
+        }
         return false
     }
     if exported {
@@ -923,35 +1568,73 @@ fn statement() -> bool {
         }
         let where = at()
         var t = VOID_T
-        if peek() != 59 && peek() != 125 && !newline() {
+        let bare = peek() == 59 || peek() == 125 || newline()
+        if !bare {
             t = expr(1)
         }
-        assignable(resultType, t, where)
-        inferred |= t
+        if !bare || (resultType & (UNDEFINED_T | ARRAY)) != UNDEFINED_T {
+            assignable(resultType, t, where)
+        }
+        // Bare returns alone infer void. In a function that also returns
+        // values, a bare return contributes undefined to the inferred union.
+        if bare && inferred <= 0 {
+            inferred = -1
+        } else {
+            inferred = combine(inferred < 0 ? UNDEFINED_T : inferred,
+                bare ? UNDEFINED_T : t)
+        }
         endStmt()
         return true
     }
     if eat(IF) {
         require(40)
-        expr(1)
+        let start = cursor
+        let branch = condition()
+        let arm = truthyName(start, cursor)
         require(41)
+        let saved = inferred
+        let previous = narrow(arm)
         let yes = block()
+        restoreFlow(arm, previous)
+        // Inference considers syntactic return values even if a literal
+        // condition prevents execution. An annotation checks live exits.
+        if branch < 0 && resultType != 0 {
+            inferred = saved
+        }
         if eat(ELSE) {
+            let before = inferred
+            let other = narrow(-arm)
             let no = block()
+            restoreFlow(-arm, other)
+            if branch > 0 {
+                if resultType != 0 {
+                    inferred = before
+                }
+                return yes
+            }
+            if branch < 0 {
+                return no
+            }
+            if yes != no {
+                remainingArm(yes ? -arm : arm)
+            }
             return yes && no
         }
-        return false
+        if yes {
+            remainingArm(-arm)
+        }
+        return branch > 0 && yes
     }
     if eat(WHILE) {
         require(40)
-        expr(1)
+        let start = cursor
+        let branch = condition()
+        let arm = truthyName(start, cursor)
         require(41)
-        block()
-        return false
+        return loopBody(branch, arm)
     }
     if eat(FOR) {
-        loopStatement()
-        return false
+        return loopStatement()
     }
     if peek() == 123 {
         return block()
@@ -981,6 +1664,53 @@ pub fn check(n: int) -> int {
     return error
 }
 
+// Compact the checked buffer once. Only spaces inserted by erase() can
+// begin a run. Strings, comments and original line terminators stay intact.
+// Preserve the separator for a type between two expression statements.
+pub fn readable(n: int) -> int {
+    guard n == length && error == 0 else {
+        return -1
+    }
+    var i = 0
+    var dest = 0
+    var leading = true
+    while i < n {
+        let c = output[i]
+        if c == 59 && source[i] != 59 && leading {
+            i += 1
+            continue
+        }
+        if c == 32 && source[i] != 32 {
+            var end = i + 1
+            var j = end
+            while j < n && output[j] == 32 {
+                if source[j] != 32 {
+                    end = j + 1
+                }
+                j += 1
+            }
+            // Drop preceding whitespace before an erased "as" assertion
+            // only when the token to its right cannot join the left one.
+            if source[i] == 97 && dest > 0 && output[dest - 1] == 32 {
+                let next = code(end)
+                if next == 32 || next == 44 || next == 41 || next == 93 || next == 59 ||
+                    next == 10 || next == 13 || end == n {
+                    dest -= 1
+                }
+            }
+            i = end
+            continue
+        }
+        if c != 32 && c != 9 && c != 13 && c != 10 {
+            leading = false
+        }
+        output[dest] = c
+        dest += 1
+        i += 1
+    }
+    return dest
+}
+
 test "erases a typed function and checks its call" {
     let n = writeText(source, 0, "function square(x: number): number { return x * x } const y = square(4)")
     assert check(n) == 0
@@ -1005,4 +1735,21 @@ test "for loop over a numeric array" {
 test "a const array still checks its element assignment" {
     let n = writeText(source, 0, "const xs: number[]=[1,2]; xs[0]=true")
     assert check(n) == 2322
+}
+
+test "typed columns and Math keep the original JavaScript arithmetic" {
+    let n = writeText(source, 0, "function f(x: Float32Array) {for(let i=0;i<x.length;++i){x[i]+=Math.max(0, x[i])}} f(new Float32Array([1,2]))")
+    assert check(n) == 0
+}
+
+test "Float64Array cannot be assigned to Float32Array" {
+    let n = writeText(source, 0, "const x: Float32Array = new Float64Array(8)")
+    assert check(n) == 2322
+    assert actual == FLOAT64_VIEW
+    assert wanted == FLOAT32_VIEW
+}
+
+test "array versus scalar needs the project checker" {
+    let n = writeText(source, 0, "function f(x: boolean){return x ? [1] : 1}")
+    assert check(n) == UNSUPPORTED
 }

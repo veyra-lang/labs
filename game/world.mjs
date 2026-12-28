@@ -26,6 +26,7 @@ export function world(canvas, arrays, { quality = 'high' } = {}) {
     ridge = terrain(scene, u),
     hoops = portals(scene, u, arrays),
     craft = ship(scene, u)
+  let partner = null
   const flock = swarm(scene, u),
     burst = sparks(scene, u),
     lines = contrails(scene, u, craft.group)
@@ -54,7 +55,9 @@ export function world(canvas, arrays, { quality = 'high' } = {}) {
     u.uFlash.value = s.lastEvent > 0 ? s.flash : 0.0
     u.uSun.value
       .set(
-        -0.248 + 0.51 * Math.min(1, s.zone) - 0.55 * Math.max(0, s.zone - 1),
+        (s.paired && w < h ? -0.105 : -0.248) +
+          0.51 * Math.min(1, s.zone) -
+          0.55 * Math.max(0, s.zone - 1),
         0.117 - 0.07 * Math.sin(s.zone * 1.52),
         -1,
       )
@@ -64,6 +67,24 @@ export function world(canvas, arrays, { quality = 'high' } = {}) {
     ridge(s.distance)
     const aim = hoops(s)
     craft.update(s)
+    if (s.paired) {
+      if (!partner) {
+        const hues = { ...u, uGlow: { value: new T.Vector3(1, 0.17, 0.72) } }
+        partner = ship(scene, hues)
+        // The wingman has a separate paint column and engine colour.
+        const paint = partner.group.children[0].geometry.attributes.paint
+        for (let i = 0; i < paint.count; i++) {
+          const r = paint.getX(i),
+            g = paint.getY(i),
+            b = paint.getZ(i)
+          if (r > 0.7 && g < 0.58) paint.setXYZ(i, 0.92, 0.11, 0.48)
+          else if (g > 0.68 && b > 0.68) paint.setXYZ(i, r * 0.81, g * 0.58, b)
+        }
+        paint.needsUpdate = true
+      }
+      partner.group.visible = true
+      partner.update({ ...s, x: s.partnerX, y: s.partnerY, vy: s.partnerVy, roll: s.partnerRoll })
+    } else if (partner) partner.group.visible = false
     flock(motes, changed)
     burst(s)
     lines(s)
@@ -82,7 +103,22 @@ export function world(canvas, arrays, { quality = 'high' } = {}) {
       dist,
     )
     camera.fov = mix(60 + boost * 9, 55, idle) + (vertical ? 7 : 0)
-    if (s.orbit) {
+    if (s.paired && !s.orbit) {
+      // Frame both actual positions, including a split towards the gold gate.
+      // Keep the near ship visible even when the viewport is very narrow.
+      const offset = s.partnerX - x
+      const centreX = x + offset * 0.5,
+        centreY = (s.partnerY + y) * 0.5
+      const ahead = Math.max(
+        44,
+        (Math.max(48, Math.abs(offset)) * 0.52 + 9.2) / (aspect * 0.6) + 4,
+        Math.abs(s.partnerY - y) * 1.7 + 20,
+      )
+      camera.position.set(centreX, centreY + ahead * 0.178, ahead)
+      camera.fov = 65 + boost * 6
+      camera.lookAt(centreX, centreY + ahead * 0.04, 0)
+      camera.rotateZ(-roll * 0.034)
+    } else if (s.orbit) {
       const o = s.orbit
       const len = o.zoom * scale,
         flat = len * Math.cos(o.pitch)

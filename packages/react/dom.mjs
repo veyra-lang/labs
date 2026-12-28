@@ -1,7 +1,23 @@
-// An independent small DOM renderer. The React binding in index.mjs has
-// separate hooks and keeps React's own scheduler and hydration path.
+// The independent JSX renderer shares a host policy and initial tree between
+// the server and hydration. index.mjs keeps React's own hooks and scheduler.
 import { createElement, Fragment } from './jsx-runtime.mjs'
 import { planner, rowPlanner } from './layout.mjs'
+import {
+  attributeName,
+  attributeValue,
+  checkTag,
+  eventProp,
+  hostText,
+  html,
+  prefix,
+  setAttribute,
+  svg,
+} from './renderer/policy.mjs'
+import { checkControl, checkText, describe, markup, selectValues } from './renderer/initial.mjs'
+import { hydrate } from './renderer/hydrate.mjs'
+import { eventName, portal, portalRange, watchHost } from './renderer/portal.mjs'
+export { serializeData } from './renderer/policy.mjs'
+export { createPortal } from './renderer/portal.mjs'
 export { createElement, Fragment }
 // Small siblings use a shared, single-page workspace. The planner copies
 // the result before returning and never runs user code. A larger workspace
@@ -29,31 +45,64 @@ function hook(kind, init) {
   if (component.hooks[i].kind !== kind) throw Error('Hook order changed')
   return component.hooks[i]
 }
+// A stale setter holds this small slot, not the initial value or reducer
+// closure. Both mutable payloads are cleared when the owner leaves the tree.
+function stateSlot(component, value, reduce) {
+  const slot = { value, reduce }
+  return {
+    slot,
+    set(action) {
+      if (component.disposed) return
+      if (component.root.server) throw Error('Cannot update state during a server render')
+      const next = slot.reduce
+        ? slot.reduce(slot.value, action)
+        : typeof action === 'function'
+          ? action(slot.value)
+          : action
+      if (!component.disposed && !Object.is(next, slot.value)) {
+        slot.value = next
+        component.root.schedule(component)
+      }
+    },
+  }
+}
 export function useState(initial) {
-  const h = hook('state', component => {
-    const slot = { value: typeof initial === 'function' ? initial() : initial }
-    return {
-      slot,
-      set(next) {
-        if (component.disposed) return
-        const value = typeof next === 'function' ? next(slot.value) : next
-        if (!Object.is(value, slot.value)) {
-          slot.value = value
-          component.root.schedule()
-        }
-      },
-    }
-  })
+  const h = hook('state', component =>
+    stateSlot(component, typeof initial === 'function' ? initial() : initial),
+  )
   return [h.slot.value, h.set]
 }
 export function useReducer(reduce, initial, init) {
-  const [value, set] = useState(() => (init ? init(initial) : initial))
-  const ref = useRef(reduce)
-  ref.current = reduce
-  return [value, useCallback(action => set(v => ref.current(v, action)), [set])]
+  if (typeof reduce !== 'function') throw TypeError('Expected a reducer')
+  const h = hook('reducer', component =>
+    stateSlot(component, init ? init(initial) : initial, reduce),
+  )
+  h.slot.reduce = reduce
+  return [h.slot.value, h.set]
 }
 export function useRef(initial) {
   return hook('ref', () => ({ box: { current: initial } })).box
+}
+export function useId() {
+  return hook('id', ({ root }) => ({ id: root.prefix + 'vy-' + root.nextId++ })).id
+}
+const contexts = new WeakMap()
+export function createContext(fallback) {
+  function Provider(props) {
+    if (rendering?.type !== Provider) throw Error('Render the provider as a component')
+    rendering.provided = props.value
+    return props.children
+  }
+  contexts.set(Provider, fallback)
+  Object.defineProperty(Provider, 'Provider', { value: Provider })
+  return Provider
+}
+export function useContext(context) {
+  if (!contexts.has(context)) throw TypeError('Expected a Veyra DOM context')
+  hook('context', () => ({}))
+  for (let parent = rendering.owner; parent; parent = parent.owner)
+    if (parent.type === context) return parent.provided
+  return contexts.get(context)
 }
 export function useMemo(create, inputs) {
   const h = hook('memo', () => ({}))
@@ -69,6 +118,7 @@ export function useCallback(fn, inputs) {
 function effect(create, inputs, layout) {
   const component = rendering
   const h = hook(layout ? 'layout' : 'effect', () => ({ token: 0 }))
+  if (component.root.server) return
   if (depsEqual(h.inputs, inputs)) return
   h.inputs = inputs
   const token = ++h.token
@@ -76,8 +126,10 @@ function effect(create, inputs, layout) {
   component[queue] ??= []
   component[queue].push(() => {
     if (token !== h.token || component.disposed) return
-    if (typeof h.dispose === 'function') h.dispose()
-    h.dispose = create()
+    const previous = h.dispose
+    h.dispose = undefined
+    if (typeof previous === 'function') previous()
+    if (!component.disposed && token === h.token) h.dispose = create()
   })
 }
 export function useEffect(create, inputs) {
@@ -87,8 +139,20 @@ export function useLayoutEffect(create, inputs) {
   effect(create, inputs, true)
 }
 function ref(target, value) {
-  if (typeof target === 'function') target(value)
-  else if (target != null) target.current = value
+  if (typeof target === 'function') return target(value)
+  if (target != null) target.current = value
+}
+function detach(node) {
+  node.linked = false
+  const dispose = node.refCleanup
+  node.refCleanup = null
+  if (typeof dispose === 'function') dispose()
+  else ref(node.props.ref, null)
+}
+function listener(el, name, fn, add) {
+  const { event, capture } = eventName(name)
+  if (add) el.addEventListener(event, fn, capture)
+  else el.removeEventListener(event, fn, capture)
 }
 const empty = Object.freeze([])
 const blank = Object.freeze(Object.create(null))
@@ -168,106 +232,94 @@ function elements(value, old, validate = false) {
   }
   return flatten(value, old[groups], validate)
 }
-function cleanup(node) {
+function raise(failures) {
+  if (failures.length > 1) throw new AggregateError(failures, failures[0].message)
+  if (failures.length) throw failures[0]
+}
+// User cleanups can fail. Release every child and sever owners even then.
+function cleanup(node, failures) {
   if (node.disposed) return
+  const own = !failures
+  failures ??= []
   node.disposed = true
   if (node.hooks) {
     for (const hook of node.hooks) {
-      if (typeof hook.dispose === 'function') hook.dispose()
-      if (hook.kind === 'state') hook.slot.value = undefined
+      if (typeof hook.dispose === 'function') {
+        try {
+          hook.dispose()
+        } catch (error) {
+          failures.push(error)
+        }
+        hook.dispose = undefined
+      }
+      if (hook.slot) hook.slot.reduce = hook.slot.value = undefined
     }
     node.layout = node.passive = null
   } else if (node.type !== TEXT) {
-    if (node.linked) ref(node.props.ref, null)
-    if (node.events)
+    if (node.linked) {
+      try {
+        detach(node)
+      } catch (error) {
+        failures.push(error)
+      }
+    }
+    if (node.events && node.el)
       for (const name in node.props) {
         if (Object.hasOwn(node.props, name) && /^on/i.test(name) && node.props[name])
-          node.el.removeEventListener(name.slice(2).toLowerCase(), node.props[name])
+          listener(node.el, name, node.props[name], false)
       }
   }
-  for (const child of node.children) cleanup(child)
-  // Holding a stale state setter should never keep a detached subtree alive.
+  for (const child of node.children) cleanup(child, failures)
+  if (node.type === portal) {
+    node.portals?.delete(node)
+    node.portals = null
+    try {
+      node.range?.remove()
+    } catch (error) {
+      failures.push(error)
+    }
+    node.range = null
+  }
   if (node.hooks) {
     node.hooks = empty
-    node.root = null
+    node.root = node.owner = node.parent = null
+    node.type = null
+    node.provided = undefined
   }
   node.el = node.props = null
   node.children = empty
+  if (own) raise(failures)
 }
-const html = 'http://www.w3.org/1999/xhtml',
-  svg = 'http://www.w3.org/2000/svg'
-const forbidden = new Set([
-  'script',
-  'iframe',
-  'object',
-  'embed',
-  'style',
-  'link',
-  'base',
-  'meta',
-  'foreignobject',
-  'animate',
-  'animatemotion',
-  'animatetransform',
-  'set',
-  'discard',
-  'frame',
-  'frameset',
-])
 function prop(el, name, value, old) {
   if (name === 'children' || name === 'key' || name === 'ref') return
+  // The hot data-column path goes through the same scalar check as HTML.
   if (/^(?:aria|data)-[\w-]+$/.test(name)) {
     if (value == null) el.removeAttribute(name)
-    else el.setAttribute(name, String(value))
+    else el.setAttribute(name, hostText(value))
     return
   }
   if (/^on/i.test(name)) {
-    if (value != null && typeof value !== 'function')
-      throw TypeError('Event handlers must be functions')
-    const event = name.slice(2).toLowerCase()
-    if (old) el.removeEventListener(event, old)
-    if (value) el.addEventListener(event, value)
+    eventProp(name, value)
+    if (old) listener(el, name, old, false)
+    if (value) listener(el, name, value, true)
     return
   }
-  if (name === 'style') {
-    if (value != null && (typeof value !== 'object' || Array.isArray(value)))
-      throw TypeError('Style must be an object')
-    for (const k of Object.keys(old || {}))
-      if (!value || !Object.hasOwn(value, k)) {
-        if (k.startsWith('--')) el.style.removeProperty(k)
-        else el.style[k] = ''
-      }
-    if (value)
-      for (const [k, v] of Object.entries(value)) {
-        if (['__proto__', 'constructor', 'prototype'].includes(k))
-          throw Error('Unsupported style key')
-        if (k.startsWith('--')) el.style.setProperty(k, v ?? '')
-        else el.style[k] = v ?? ''
-      }
-    return
+  const inSVG = el.namespaceURI === svg
+  const tag = el.localName
+  if (!inSVG) {
+    if (tag === 'select' && (name === 'value' || name === 'defaultValue')) return
+    if ((tag === 'input' || tag === 'textarea') && (name === 'value' || name === 'defaultValue')) {
+      const text = value == null ? '' : hostText(value)
+      if (el[name] !== text) el[name] = text
+      return
+    }
+    if (['checked', 'defaultChecked', 'selected', 'muted'].includes(name)) {
+      if (el[name] !== !!value) el[name] = !!value
+      return
+    }
   }
-  if (['value', 'checked', 'selected', 'muted'].includes(name) && el.namespaceURI === html) {
-    el[name] = value ?? (name === 'value' ? '' : false)
-    return
-  }
-  if (name === 'className') name = 'class'
-  if (name === 'htmlFor') name = 'for'
-  if (
-    !/^[a-zA-Z_][\w:-]*$/.test(name) ||
-    /^(srcdoc|innerhtml|outerhtml|dangerouslysetinnerhtml)$/i.test(name)
-  )
-    throw Error('Unsupported attribute ' + name)
-  if (value == null || (value === false && !/^(aria|data)-/.test(name))) {
-    el.removeAttribute(name)
-    return
-  }
-  const string = value === true && !/^(aria|data)-/.test(name) ? '' : String(value)
-  if (
-    /^(?:href|xlink:href|src|action|formaction)$/i.test(name) &&
-    /^(javascript|vbscript|data):/i.test(string.replace(/[\u0000-\u0020]+/g, ''))
-  )
-    throw Error('Unsupported URL scheme')
-  el.setAttribute(name, string)
+  const attr = attributeName(name, inSVG)
+  setAttribute(el, attr, attributeValue(tag, attr, value, inSVG))
 }
 
 // Slots, indices and key maps live as long as their siblings. No root-global
@@ -287,18 +339,14 @@ function collectIds(items, type, match) {
   return keys
 }
 function slot(v, position) {
-  return { type: v.type, key: v.key, props: null, el: null, position, children: empty }
+  return { type: v.type, key: v.key, props: null, el: null, position, children: empty, flat: -1 }
 }
-let lastTag
+let lastTag, lastSVG
 function create(doc, type, inSVG) {
-  if (type !== lastTag || typeof type !== 'string') {
-    if (
-      typeof type !== 'string' ||
-      !/^[a-zA-Z][\w-]*$/.test(type) ||
-      forbidden.has(type.toLowerCase())
-    )
-      throw Error('Unsupported tag')
+  if (type !== lastTag || inSVG !== lastSVG) {
+    checkTag(type, inSVG)
     lastTag = type
+    lastSVG = inSVG
   }
   return inSVG || type === 'svg' ? doc.createElementNS(svg, type) : doc.createElement(type)
 }
@@ -319,7 +367,22 @@ function focusBeforeMove(parent, keep) {
       focused.setSelectionRange(start, end, direction)
   }
 }
+// A flat text host only needs the second attributes pass if an attribute
+// changed or disappeared. Controlled properties still reconcile live DOM state.
+function unchanged(node, old, props) {
+  let left = node.flat
+  const names = Object.keys(props)
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i]
+    if (name === 'key' || name === 'ref' || name === 'children') continue
+    if (!Object.hasOwn(old, name) || !Object.is(props[name], old[name])) return false
+    left--
+  }
+  return !left
+}
 function attributes(node, old, props) {
+  let count = 0,
+    controlled = false
   const el = node.el
   if (old !== blank) {
     for (const k in old) {
@@ -336,57 +399,178 @@ function attributes(node, old, props) {
   for (const k in props) {
     if (k === 'children' || k === 'key' || k === 'ref' || !Object.hasOwn(props, k)) continue
     const value = props[k]
+    count++
+    if (k === 'value' || k === 'checked' || k === 'selected' || k === 'muted') controlled = true
     if (
       !Object.is(old[k], value) ||
       k === 'checked' ||
+      k === 'selected' ||
+      k === 'muted' ||
       (k === 'value' && el.value !== String(value ?? ''))
     ) {
-      if (/^on/i.test(k)) node.events = true
+      if (/^on/i.test(k)) watchHost(node)
       prop(el, k, value, old[k])
     }
   }
+  return controlled ? -1 : count
 }
 
-export function createRoot(container) {
+function slots(items, match) {
+  if (!items.length) return empty
+  const list = new Array(items.length)
+  let byKey
+  const ids = collectIds(items, items[0].type, match)
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i]
+    const node = slot(item, i)
+    list[i] = node
+    if (ids || item.key == null) continue
+    byKey ??= new Map()
+    if (byKey.has(item.key)) throw Error('Duplicate key')
+    byKey.set(item.key, node)
+  }
+  list.byKey = byKey
+  list.ids = ids
+  if (items[groups]) list[groups] = items[groups]
+  return list
+}
+
+function callView(node, props, validate) {
+  const previous = rendering
+  node.cursor = 0
+  let out
+  try {
+    rendering = node
+    const view = node.type
+    out = elements(view(props), node.children, validate)
+  } finally {
+    rendering = previous
+  }
+  if (node.cursor !== node.hooks.length) throw Error('Hook order changed')
+  if (out.length > 1) throw Error('A component must return one root element or null')
+  return out
+}
+const placeholder = { type: TEXT, props: '', key: null }
+
+// Server rendering and hydration run the same components exactly once. Build
+// the initial tree before mutating a host, including all attribute checks.
+function prepare(value, root, match, register, inSVG) {
+  function branch(items, owner, parent, inside, depth) {
+    if (depth > 512) throw RangeError('The initial tree exceeds 512 levels')
+    const list = slots(items, match)
+    for (let i = 0; i < items.length; i++) {
+      const { props, type } = items[i]
+      const node = list[i]
+      if (type === portal) throw Error('Mount a portal after hydration, inside a client effect')
+      if (typeof type === 'function') {
+        node.root = root
+        node.owner = owner
+        node.inSVG = inside
+        node.hooks = []
+        register(node)
+        const out = callView(node, props, false)
+        node.children = branch(out.length ? out : [placeholder], node, parent, inside, depth + 1)
+      } else if (type === TEXT) {
+        checkText(parent, hostText(props))
+      } else {
+        node.props = props
+        const single = scalar(props.children)
+        const host = (node.host = describe(node, parent, inside, single))
+        if (!single && props.children != null)
+          node.children = branch(elements(props.children, empty), owner, host, host.svg, depth + 1)
+      }
+      node.props = props
+    }
+    return list
+  }
+  return branch(elements(value, empty), null, null, inSVG, 0)
+}
+
+export function renderToString(value, { identifierPrefix } = {}) {
+  const root = { server: true, prefix: prefix(identifierPrefix), nextId: 0 }
+  const match = rowPlanner()
+  const components = []
+  try {
+    return markup(prepare(value, root, match, node => components.push(node), false))
+  } finally {
+    match.release()
+    for (const node of components) cleanup(node)
+  }
+}
+
+export function createRoot(container, { identifierPrefix } = {}) {
+  return makeRoot(container, identifierPrefix)
+}
+export function hydrateRoot(container, value, { identifierPrefix, onRecoverableError } = {}) {
+  if (onRecoverableError != null && typeof onRecoverableError !== 'function')
+    throw TypeError('Expected an onRecoverableError callback')
+  // Keep the serializer and DOM adoption code out of createRoot-only bundles.
+  return makeRoot(container, identifierPrefix, { value, prepare, hydrate, onRecoverableError })
+}
+function makeRoot(container, identifierPrefix, resume) {
   if (!container?.ownerDocument) throw TypeError('Expected a container element')
-  const doc = container.ownerDocument
+  let doc = container.ownerDocument
   const plan = planner(),
     match = rowPlanner()
-  let queued = false,
+  let pending,
+    hydration = null,
+    owner,
+    fresh,
     dead = false,
     touched = false,
     building = false,
-    view,
     current = empty
   const stats = { moves: 0, created: 0, removed: 0, text: 0, updates: 0 }
   const root = {
+    prefix: prefix(identifierPrefix),
+    nextId: 0,
     refs: [],
     layout: [],
     passive: [],
-    schedule() {
-      if (!queued && !dead) {
-        queued = true
-        queueMicrotask(() => {
-          if (queued && !dead) render(view)
-        })
+    schedule(component) {
+      if (dead || component.disposed) return
+      if (pending) {
+        pending.add(component)
+        return
       }
+      const batch = (pending = new Set([component]))
+      queueMicrotask(() => {
+        if (pending === batch && !dead) commit(undefined, batch)
+      })
     },
   }
+  function remember(node) {
+    ;(fresh ??= []).push(node)
+  }
+  function link(node, props, el) {
+    if (node.linked) detach(node)
+    if (props.ref)
+      root.refs.push(() => {
+        if (!node.disposed) {
+          node.linked = true
+          node.refCleanup = ref(props.ref, el)
+        }
+      })
+  }
+  function attach(node) {
+    for (const name of Object.keys(node.props))
+      if (/^on/i.test(name) && node.props[name]) {
+        watchHost(node)
+        listener(node.el, name, node.props[name], true)
+      }
+    if (node.props.ref) link(node, node.props, node.el)
+  }
   function component(parent, node, props, inSVG) {
-    const prev = rendering
     node.root = root
-    node.hooks ??= []
-    node.cursor = 0
-    let out
-    try {
-      rendering = node
-      out = elements(node.type(props), node.children, true)
-    } finally {
-      rendering = prev
+    node.owner = owner
+    node.parent = parent
+    node.inSVG = inSVG
+    if (!node.hooks) {
+      node.hooks = []
+      remember(node)
     }
-    if (node.cursor !== node.hooks.length) throw Error('Hook order changed')
-    if (out.length > 1) throw Error('A component must return one root element or null')
-    const child = out[0] ?? { type: TEXT, props: '', key: null }
+    const out = callView(node, props, true)
+    const child = out[0] ?? placeholder
     let item = node.children[0]
     if (item && (item.type !== child.type || item.key !== child.key)) {
       cleanup(item)
@@ -396,11 +580,23 @@ export function createRoot(container) {
       item = slot(child, 0)
       node.children = [item]
     }
-    patch(parent, item, child.props, inSVG)
-    if (node.el && item.el !== node.el && node.el.parentNode === parent)
+    owner = node
+    try {
+      patch(parent, item, child.props, inSVG)
+    } finally {
+      owner = node.owner
+    }
+    if (
+      node.el &&
+      item.el !== node.el &&
+      (node.el.parentNode === parent || node.el.parentNode === parent.target)
+    )
       parent.replaceChild(item.el, node.el)
     node.el = item.el
     node.children[groups] = out[groups]
+    finish(node)
+  }
+  function finish(node) {
     // Commit refs first. Effects run child before parent within each phase.
     if (node.layout) {
       root.layout.push(...node.layout)
@@ -411,35 +607,73 @@ export function createRoot(container) {
       node.passive = null
     }
   }
+  function remote(node, props) {
+    if (!node.el) {
+      node.el = doc.createComment('veyra portal')
+      node.portals = root.portals ??= new Set()
+      node.portals.add(node)
+      remember(node)
+    }
+    if (node.range && node.range.target !== props.target) {
+      const failures = []
+      for (const child of node.children) cleanup(child, failures)
+      node.range.remove()
+      node.range = null
+      node.children = empty
+      raise(failures)
+    }
+    node.range ??= portalRange(props.target, container)
+    node.children = reconcile(
+      node.range,
+      node.children,
+      elements(props.children, node.children, true),
+      props.target.namespaceURI === svg,
+    )
+  }
+  function editText(el, value) {
+    const text = String(value)
+    if (el.firstChild) el.firstChild.nodeValue = text
+    else el.textContent = text
+    stats.text++
+  }
   function patch(parent, node, props, inSVG) {
     touched = true
     const type = node.type
     const old = node.props
+    if (
+      node.flat >= 0 &&
+      old.ref === props.ref &&
+      scalar(props.children) &&
+      unchanged(node, old, props)
+    ) {
+      if (old.children !== props.children) editText(node.el, props.children)
+      node.props = props
+      return
+    }
     if (type === TEXT) {
       if (old === null) node.el = doc.createTextNode(props)
       else if (old !== props) {
         node.el.data = props
         stats.text++
       }
-    } else if (typeof type === 'function') component(parent, node, props, inSVG)
+    } else if (type === portal) remote(node, props)
+    else if (typeof type === 'function') component(parent, node, props, inSVG)
     else {
       if (!old) {
         node.el = create(doc, type, inSVG)
         stats.created++
       }
       const el = node.el
-      attributes(node, old || blank, props)
       const value = props.children
-      if (scalar(value)) {
+      const single = scalar(value)
+      if (type === 'input' || type === 'textarea' || type === 'select') checkControl(type, props)
+      const count = attributes(node, old || blank, props)
+      node.flat = single ? count : -1
+      if (single) {
         // A single text child needs no synthetic VNode, array or key index.
         // On an edit preserve the Text node as well as its parent.
         if (old && scalar(old.children)) {
-          if (old.children !== value) {
-            const text = String(value)
-            if (el.firstChild) el.firstChild.nodeValue = text
-            else el.textContent = text
-            stats.text++
-          }
+          if (old.children !== value) editText(el, value)
         } else {
           if (node.children.length) {
             for (const child of node.children) cleanup(child)
@@ -458,40 +692,18 @@ export function createRoot(container) {
             inSVG || type === 'svg',
           )
       }
-      if (type === 'select' && props.value != null) el.value = props.value
-      if (old?.ref !== props.ref) {
-        if (node.linked) {
-          node.linked = false
-          ref(old.ref, null)
-        }
-        if (props.ref)
-          root.refs.push(() => {
-            if (!node.disposed) {
-              node.linked = true
-              ref(props.ref, el)
-            }
-          })
+      if (type === 'select') {
+        if (props.value != null) selectValues(el, props.value)
+        else if (!old && props.defaultValue != null) selectValues(el, props.defaultValue, true)
       }
+      if (old?.ref !== props.ref) link(node, props, el)
     }
     node.props = props
   }
 
   function mount(parent, items, inSVG) {
-    const list = new Array(items.length)
-    let byKey
-    const ids = collectIds(items, items[0].type, match)
-    for (let i = 0; i < items.length; i++) {
-      const v = items[i],
-        node = slot(v, i)
-      list[i] = node
-      if (ids || v.key == null) continue
-      byKey ??= new Map()
-      if (byKey.has(v.key)) throw Error('Duplicate key')
-      byKey.set(v.key, node)
-    }
-    list.byKey = byKey
-    list.ids = ids
-    if (items[groups]) list[groups] = items[groups]
+    const list = slots(items, match)
+    if (parent === container && !stats.updates && container.firstChild) container.replaceChildren()
     for (let i = 0; i < list.length; i++) {
       patch(parent, list[i], items[i].props, inSVG)
       parent.appendChild(list[i].el)
@@ -599,63 +811,118 @@ export function createRoot(container) {
     restore?.()
     return result
   }
-  function render(next) {
+  // Local state edits visit only the owning component's branch. An ancestor
+  // in the same batch already visits its descendants, regardless of set order.
+  function refresh(batch) {
+    for (const node of batch) {
+      if (node.disposed) continue
+      let ancestor = node.owner
+      while (ancestor && !batch.has(ancestor)) ancestor = ancestor.owner
+      if (ancestor) continue
+      owner = node.owner
+      const previous = node.el
+      patch(node.parent, node, node.props, node.inSVG)
+      if (previous !== node.el) {
+        // Several wrapper components can share the same root element.
+        for (let p = node.owner; p && p.el === previous; p = p.owner) p.el = node.el
+      }
+    }
+  }
+  function commit(next, batch, adoption) {
     if (dead) throw Error('This root is unmounted')
     if (building) throw Error('A render is already in progress')
-    queued = false
+    const scheduled = pending
+    pending = undefined
     stats.moves = stats.created = stats.removed = stats.text = 0
     building = true
     touched = false
-    const refs = root.refs.length,
-      layout = root.layout.length,
-      passive = root.passive.length
     try {
-      const items = elements(next, current, true)
-      if (!stats.updates) container.replaceChildren()
-      current = reconcile(container, current, items, container.namespaceURI === svg)
-    } catch (error) {
-      // A component or host callback can throw after earlier siblings changed.
-      // Invalidate that tree so a later render cannot reuse partial records.
-      root.refs.length = refs
-      root.layout.length = layout
-      root.passive.length = passive
-      if (touched) {
-        current.forEach(cleanup)
-        current = empty
-        view = null
-        queued = false
-        container.replaceChildren()
+      if (adoption) {
+        current = adoption.prepare(next, root, match, remember, container.namespaceURI === svg)
+        touched = true
+        hydration = adoption.hydrate(container, current, {
+          attach,
+          finish,
+          onRecoverableError: adoption.onRecoverableError,
+        })
+        stats.created = hydration.created
+        stats.moves = hydration.moved
+        stats.removed = hydration.removed
+        stats.text = hydration.text
+      } else if (batch) refresh(batch)
+      else {
+        const items = elements(next, current, true)
+        if (!items.length && !stats.updates && container.firstChild) container.replaceChildren()
+        current = reconcile(container, current, items, container.namespaceURI === svg)
       }
-      throw error
+      if (root.portals?.size) for (const node of root.portals) node.range.sync(node, root.portals)
+      if (root.refs.length) for (const fn of root.refs.splice(0)) fn()
+      if (root.layout.length) for (const fn of root.layout.splice(0)) fn()
+      if (root.passive.length) {
+        const after = root.passive.splice(0)
+        queueMicrotask(() => {
+          const failures = []
+          for (const fn of after) {
+            try {
+              fn()
+            } catch (error) {
+              failures.push(error)
+            }
+          }
+          raise(failures)
+        })
+      }
+      stats.updates++
+      return { ...stats }
+    } catch (error) {
+      root.refs.length = root.layout.length = root.passive.length = 0
+      if (!touched) {
+        if (adoption && fresh) for (const node of fresh) cleanup(node)
+        if (!batch) pending = scheduled
+        throw error
+      }
+      const failures = [error]
+      for (const node of current) cleanup(node, failures)
+      if (fresh) for (const node of fresh) cleanup(node, failures)
+      current = empty
+      pending = undefined
+      container.replaceChildren()
+      raise(failures)
     } finally {
+      fresh = owner = undefined
       building = false
     }
-    view = next
-    stats.updates++
-    if (root.refs.length) for (const fn of root.refs.splice(0)) fn()
-    if (root.layout.length) for (const fn of root.layout.splice(0)) fn()
-    if (root.passive.length) {
-      const after = root.passive.splice(0)
-      queueMicrotask(() => after.forEach(fn => fn()))
-    }
-    return { ...stats }
+  }
+  if (resume) {
+    commit(resume.value, undefined, resume)
+    resume = null
   }
   return {
-    render,
+    render(next) {
+      return commit(next)
+    },
     unmount() {
       if (dead) return
       if (building) throw Error('A render is already in progress')
       dead = true
-      queued = false
-      current.forEach(cleanup)
+      pending = undefined
+      const failures = []
+      for (const node of current) cleanup(node, failures)
       current = empty
-      view = null
       match.release()
       plan.release()
-      container.replaceChildren()
+      try {
+        container.replaceChildren()
+      } finally {
+        container = doc = null
+      }
+      raise(failures)
     },
     get stats() {
       return { ...stats }
+    },
+    get hydration() {
+      return hydration
     },
   }
 }
@@ -663,9 +930,11 @@ export function createRoot(container) {
 // A fixed text template for integer-keyed streams from Veyra or JavaScript.
 // Keeps real elements for selection, find-in-page and assistive technology.
 // No virtual nodes, custom components or HTML parsing in this path.
-export function createRows(container, { tag = 'li', key, text, keyAttribute, className } = {}) {
+export function createRows(container, options) {
+  let { tag = 'li', key, text, keyAttribute, className } = options ?? {}
+  options = null
   if (container?.namespaceURI !== html) throw TypeError('Expected an HTML container')
-  const doc = container.ownerDocument
+  let doc = container.ownerDocument
   if (
     typeof tag !== 'string' ||
     !/^(li|option|p|div|span|td|th|dt|dd|output|pre|code|button|label|strong|em|small|h[1-6])$/.test(
@@ -713,28 +982,46 @@ export function createRows(container, { tag = 'li', key, text, keyAttribute, cla
     try {
       const n = count(rows.length)
       if (columns && labels.length !== n) throw RangeError('Expected one label per key')
-      const next = new Int32Array(n),
-        outputs = new Array(n)
-      let same = ids.length === n,
+      const m = ids.length
+      let same = m === n,
+        next = same ? ids : new Int32Array(n),
+        outputs = same ? values : new Array(n),
+        first = n,
+        last = -1,
         sorted = true,
         created = 0,
         moves = 0,
         edits = 0
-      // Snapshot mutable inputs before the first DOM write. This also handles
-      // arrays backed by a Veyra instance whose producer reuses its buffers.
+      // Read and validate all mutable input before the first DOM write.
+      // Keep the owned key snapshot while its values match. Copy changed
+      // labels once and skip unchanged ends when committing text updates.
       for (let i = 0; i < n; i++) {
         const row = rows[i]
         const id = columns ? row : key(row, i)
         if (typeof id !== 'number' || id !== (id | 0))
           throw TypeError('Expected signed 32-bit integer keys')
-        if (id !== ids[i]) same = false
-        if (i > 0 && next[i - 1] >= id) sorted = false
-        next[i] = id
+        if (same && id !== ids[i]) {
+          same = false
+          next = new Int32Array(n)
+          if (i) next.set(ids.subarray(0, i))
+          if (outputs === values) outputs = i ? values.slice() : new Array(n)
+        }
         const value = columns ? labels[i] : text(row, i)
         if (!scalar(value)) throw TypeError('Expected a text or numeric label')
-        outputs[i] = String(value)
+        const label = typeof value === 'string' ? value : String(value)
+        if (!same) {
+          if (!m && i > 0 && next[i - 1] >= id) sorted = false
+          next[i] = id
+          outputs[i] = label
+        } else if (label !== values[i]) {
+          if (outputs === values) {
+            first = i
+            outputs = values.slice()
+          }
+          last = i
+          outputs[i] = label
+        }
       }
-      const m = ids.length
       if (!m) {
         if (!sorted) match(noKeys, next)
         if (!updates && container.firstChild) container.replaceChildren()
@@ -745,7 +1032,7 @@ export function createRows(container, { tag = 'li', key, text, keyAttribute, cla
         nodes = empty
         container.replaceChildren()
       } else if (same) {
-        for (let i = 0; i < n; i++)
+        for (let i = first; i <= last; i++)
           if (outputs[i] !== values[i]) {
             assign(nodes[i], outputs[i])
             edits++
@@ -790,6 +1077,7 @@ export function createRows(container, { tag = 'li', key, text, keyAttribute, cla
   }
   return {
     render(rows) {
+      if (dead) throw Error('This list is unmounted')
       if (typeof key !== 'function' || typeof text !== 'function')
         throw TypeError('Supply key and text functions for object rows')
       return commit(rows, false)
@@ -834,7 +1122,11 @@ export function createRows(container, { tag = 'li', key, text, keyAttribute, cla
       nodes = values = empty
       ids = noKeys
       match.release()
-      container.replaceChildren()
+      try {
+        container.replaceChildren()
+      } finally {
+        container = doc = key = text = className = keyAttribute = null
+      }
     },
   }
 }

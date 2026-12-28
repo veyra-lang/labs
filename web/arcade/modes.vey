@@ -1,0 +1,629 @@
+// All eight rule sets share spawns, pickups and a single authority.
+fn resetFlag(k: int) {
+    banner[k].owner = -1
+    banner[k].reset = 0
+    banner[k].x = site[k].x
+    banner[k].y = site[k].y
+    banner[k].z = site[k].z
+}
+
+fn where(i: int) -> int {
+    var winnerSpawn = -1
+    var best = -99999.0
+    for s in 0..spawnCount {
+        if together() && spawn[s].team != player[i].team {
+            continue
+        }
+        if !fits(spawn[s].x, spawn[s].y, spawn[s].z, STAND, .46) {
+            continue
+        }
+        var safe = 1300.0
+        for j in 0..population {
+            if i == j || !player[j].alive {
+                continue
+            }
+            let d = dist2(spawn[s].x, spawn[s].z, player[j].x, player[j].z)
+            if d < 3.0 {
+                safe = -7000.0
+            }
+            else if versus(i, j) {
+                safe = min(safe, d)
+            }
+        }
+        let value = safe + dice.real() * 90.0
+        if value > best {
+            best = value;
+            winnerSpawn = s
+        }
+    }
+    return winnerSpawn
+}
+
+fn restore(i: int) {
+    let spot = where(i)
+    if spot < 0 {
+        player[i].alive = false;
+        player[i].respawn = 90;
+        return
+    }
+    player[i].x = spawn[spot].x
+    player[i].y = spawn[spot].y
+    player[i].z = spawn[spot].z
+    if fits(player[i].x, player[i].y, player[i].z, STAND, .46) {
+        player[i].y = max(support, player[i].y)
+    }
+    player[i].vx = .0
+    player[i].vy = .0
+    player[i].vz = .0
+    let direct = atan2(site[3].x - player[i].x, player[i].z - site[3].z)
+    var facing = direct
+    // Choose a useful first view rather than staring at the nearest wall.
+    if player[i].human {
+        var best = .0
+        for n in 0..17 {
+            let delta = real(n - 8) * .104
+            let theta = direct + delta
+            let reach = ray(player[i].x, player[i].y + 1.5,
+                player[i].z, sin(theta), .0, -cos(theta), 28.0)
+            let value = reach * (1.0 - abs(delta) * .64)
+            if value > best {
+                best = value;
+                facing = theta
+            }
+        }
+    }
+    player[i].yaw = facing
+    player[i].pitch = .0
+    let foe = mode == WAVES && player[i].team == 1
+    player[i].hp = foe ? 41 + wave * 13 : 100
+    player[i].shield = foe ? 0 : 20
+    player[i].alive = true
+    if mode == LADDER {
+        player[i].gun = player[i].pops % RACK
+    }
+    if !player[i].human && mode != LADDER {
+        player[i].gun = foe ? (i + wave) % 3 : (i / 2 +
+                player[i].falls + abs(roundSeed % RACK)) % RACK
+    }
+    for g in 0..RACK {
+        rounds[i * RACK + g] = capacity(g)
+    }
+    player[i].ammo = capacity(player[i].gun)
+    player[i].wait = 0
+    player[i].loading = 0
+    player[i].dash = 0
+    player[i].dashTime = 0
+    player[i].tossing = 0
+    player[i].protection = player[i].human ? 128 : 92
+    player[i].hurt = 0
+    player[i].hitAge = 0
+    player[i].target = -1
+    player[i].invader = -1
+    player[i].haste = 0
+    player[i].ground = true
+    player[i].low = false
+    player[i].climbing = false
+    player[i].aim = false
+    player[i].lift = 0
+    player[i].respawn = 0
+    player[i].lastShot = -100
+    player[i].tagged = 0
+    player[i].flashed = 0
+    player[i].cheers = 0
+    player[i].jumpGrace = 6
+    player[i].sport += 1
+    controls[i].forward = .0
+    controls[i].side = .0
+    controls[i].yaw = facing
+    controls[i].pitch = .0
+    controls[i].keys = 0
+    controls[i].previous = 0
+    controls[i].requested = -1
+    bot[i].nextLook = clock
+    bot[i].nextPath = clock
+    bot[i].stuck = 0
+    bot[i].measured = clock + 16
+    bot[i].via = -1
+    bot[i].offset = .0
+    for r in 0..ACTORS {
+        contributions[i * ACTORS + r] = 0;
+        cooldown[i * ACTORS + r] = 0
+    }
+}
+
+fn clearStats(i: int) {
+    player[i].pops = 0
+    player[i].falls = 0
+    player[i].assists = 0
+    player[i].bonus = 0
+    player[i].score = 0
+    player[i].chain = 0
+    player[i].best = 0
+    player[i].hits = 0
+    player[i].shots = 0
+    player[i].sweet = 0
+    player[i].damage = 0
+    player[i].deliveries = 0
+    player[i].lastPop = -1000
+    player[i].total = 0
+}
+
+pub fn seat(i: int, human: bool, skin: int, gun: int) -> bool {
+    if i < 0 || i >= population || (mode == WAVES && human && i >= 2) {
+        return false
+    }
+    if player[i].human != human {
+        unburden(i)
+        if human {
+            clearStats(i)
+        }
+        player[i].human = human
+        player[i].gun = clamp(gun, 0, RACK - 1)
+        if human {
+            restore(i)
+        }
+    }
+    player[i].skin = clamp(skin, 0, 9)
+    controls[i].seq = -1
+    controls[i].recent = clock
+    return true
+}
+
+pub fn freeSeat(preferred: int) -> int {
+    let seats = mode == WAVES ? 2 : population
+    var first = -1
+    for i in 0..seats {
+        if player[i].human {
+            continue
+        }
+        if first < 0 {
+            first = i
+        }
+        if player[i].team == preferred {
+            return i
+        }
+    }
+    return first
+}
+
+pub fn begin(map: int, rules: int, level: int, total: int,
+    seconds: int, seed: int) -> bool {
+    if map < 0 || map > 5 || rules < 0 || rules > PRESSURE {
+        return false
+    }
+    if map >= 4 && (area < 4 || rooms <= 0 || spawnCount < 2) {
+        return false
+    }
+    roundSeed = seed
+    receipts = 0
+    reward = 0
+    ribbons = 0
+    dice.seed(seed + 793)
+    brain.seed(seed + 179)
+    spray.seed(seed + 291)
+    if map < 4 {
+        makeTown(map)
+    } else {
+        area = map
+    }
+    survey()
+    mode = rules
+    population = clamp(total, mode == WAVES ? 5 : 2, ACTORS)
+    difficulty = clamp(level, 0, 2)
+    duration = HZ * clamp(seconds, 60, 480)
+    goal = match mode {
+        0 => 26,
+        1 => 13,
+        2 => 3,
+        3 => 95,
+        4 => 12,
+        5 => 5,
+        6 => 12,
+        _ => 1
+    }
+    clock = 0
+    winner = -1
+    result = -2
+    wave = 1
+    nextWave = 0
+    scoreA = 0
+    scoreB = 0
+    active = 0
+    carrier = -1
+    fuse = 0
+    charge = 0
+    vent = 0
+    sequence = 0
+    inputCount = 0
+    for k in 0..ROCKETS {
+        fizz[k].age = 0
+    }
+    for k in 0..SIGNALS {
+        event[k].id = 0
+    }
+    for k in 0..itemCount {
+        collectible[k].taken = 0
+    }
+    for k in 0..2 {
+        resetFlag(k)
+    }
+    for k in 0..3 {
+        beacon[k].owner = -1
+        beacon[k].pull = 0
+        beacon[k].disputed = false
+    }
+    for i in 0..ACTORS {
+        player[i].alive = false
+        player[i].respawn = -1
+        player[i].team = mode == WAVES ? int(i >= 2) : i % 2
+        player[i].skin = (i + 1) % 10
+        player[i].human = false
+        player[i].sport = 0
+        controls[i].seq = -1
+        clearStats(i)
+    }
+    for i in 0..population {
+        if mode != WAVES || i < 4 {
+            restore(i)
+        }
+    }
+    return true
+}
+
+fn gather(i: int) {
+    for k in 0..itemCount {
+        if collectible[k].taken > 0 ||
+            !close(i, collectible[k].x, collectible[k].y, collectible[k].z, 1.05) {
+            continue
+        }
+        let kind = collectible[k].kind
+        if kind == 0 {
+            if player[i].hp >= 100 {
+                continue
+            }
+            player[i].hp = min(100, player[i].hp + 42)
+        } else if kind == 1 {
+            if player[i].shield >= 50 {
+                continue
+            }
+            player[i].shield = min(50, player[i].shield + 35)
+        } else {
+            if player[i].haste > 60 {
+                continue
+            }
+            player[i].haste = 392
+            player[i].dash = 0
+        }
+        collectible[k].taken = 820
+        sign(8, i, k, kind)
+    }
+}
+
+fn scoreFor(i: int, amount: int) {
+    stamp(player[i].team, amount)
+    player[i].score += amount
+    player[i].deliveries += 1
+    sign(9, i, player[i].team, amount)
+}
+
+fn flagRules() {
+    for k in 0..2 {
+        if banner[k].reset > 0 {
+            banner[k].reset -= 1
+            if banner[k].reset == 0 {
+                resetFlag(k)
+            }
+        }
+        let ownerId = banner[k].owner
+        if ownerId >= 0 {
+            let home = 1 - k
+            if nearSite(ownerId, home, 2.4) &&
+                banner[home].owner < 0 && banner[home].reset == 0 {
+                scoreFor(ownerId, 1)
+                resetFlag(k)
+            }
+            continue
+        }
+        for i in 0..population {
+            if !player[i].alive ||
+                !close(i, banner[k].x, banner[k].y, banner[k].z, 1.8) {
+                continue
+            }
+            if player[i].team == k {
+                if banner[k].reset > 0 {
+                    resetFlag(k);
+                    sign(10, i, k, 2)
+                }
+                continue
+            }
+            banner[k].owner = i
+            banner[k].reset = 0
+            player[i].shield = max(40, player[i].shield)
+            player[i].haste = max(player[i].haste, 350)
+            sign(10, i, k, 1)
+            break
+        }
+    }
+}
+
+fn zoneRules() {
+    for k in 0..3 {
+        var a = 0
+        var b = 0
+        for i in 0..population {
+            if !player[i].alive || !nearSite(i, k + 2, 3.35) {
+                continue
+            }
+            if player[i].team == 0 {
+                a += 1
+            } else {
+                b += 1
+            }
+        }
+        beacon[k].disputed = a > 0 && b > 0
+        if !beacon[k].disputed {
+            let delta = clamp(a - b, -2, 2)
+            let prev = beacon[k].pull
+            beacon[k].pull = clamp(prev + delta, -100, 100)
+            if abs(beacon[k].pull) == 100 {
+                let t = int(beacon[k].pull < 0)
+                if beacon[k].owner != t {
+                    beacon[k].owner = t
+                    for i in 0..population {
+                        if player[i].team == t &&
+                            player[i].alive && nearSite(i, k + 2, 3.35) {
+                            player[i].score += 1
+                            player[i].deliveries += 1
+                            sign(9, i, k, 1)
+                        }
+                    }
+                }
+            } else if prev * beacon[k].pull <= 0 {
+                beacon[k].owner = -1
+            }
+            if clock % HZ == 0 && beacon[k].owner >= 0 {
+                stamp(beacon[k].owner, 1)
+            }
+        }
+    }
+}
+// Shake the can. Its carrier accelerates and receives a fresh dash every
+// three seconds. Letting it burst launches its owner and resets possession.
+fn sodaRules() {
+    if active > 0 {
+        active -= 1;
+        return
+    }
+    if carrier < 0 {
+        for i in 0..population {
+            if !player[i].alive || !nearSite(i, 3, 1.9) {
+                continue
+            }
+            carrier = i
+            fuse = (area >= 4 ? 25 : 12) * HZ
+            charge = 0
+            let home = 1 - player[i].team
+            deliveryDistance = max(2.6,
+                flat(site[home].x - player[i].x, site[home].z - player[i].z))
+            player[i].dash = 0
+            player[i].shield = max(40, player[i].shield)
+            sign(10, i, i, 3)
+            break
+        }
+        return
+    }
+    let i = carrier
+    fuse -= 1
+    if fuse % 180 == 0 {
+        player[i].dash = 0
+    }
+    // The liquid level ratchets up as the carrier advances. Backtracking
+    // cannot farm the same distance. The last three points require delivery.
+    let home = 1 - player[i].team
+    let left = flat(site[home].x - player[i].x, site[home].z - player[i].z)
+    while charge < 3 && left <= deliveryDistance * (.75 - real(charge) * .25) {
+        charge += 1
+        stamp(player[i].team, 1)
+        player[i].score += 1
+        player[i].bonus += 1
+        sign(11, i, player[i].team, 1)
+    }
+    if nearSite(i, 1 - player[i].team, 2.6) {
+        scoreFor(i, 3)
+        carrier = -1
+        active = 120
+        fuse = 0
+    } else if fuse <= 0 {
+        carrier = -1
+        active = 90
+        bubble(i, 6, player[i].x, player[i].y + .35, player[i].z)
+        player[i].vy = 11.0
+        player[i].ground = false
+    }
+}
+
+fn pressureRules() {
+    var pushing = -1
+    var stopping = -1
+    for i in 0..population {
+        if !player[i].alive || !nearSite(i, 5, 2.55) || !held(i, USE) || held(i, FIRE) {
+            continue
+        }
+        if player[i].team == 0 {
+            pushing = i
+        } else {
+            stopping = i
+        }
+    }
+    if active == 0 {
+        charge = pushing >= 0 ? min(120, charge + 1) : max(0, charge - 3)
+        if charge == 120 {
+            active = 1
+            fuse = 22 * HZ
+            player[pushing].deliveries += 1
+            sign(10, pushing, 0, 4)
+        }
+    } else {
+        fuse -= 1
+        vent = stopping >= 0 ? min(150, vent + 1) : max(0, vent - 3)
+        if vent == 150 {
+            scoreFor(stopping, 1);
+            result = 1;
+            return
+        }
+        if fuse <= 0 {
+            stamp(0, 1)
+            announce(4, 0, -1, CAN, site[5].x, site[5].y + 1.2, site[5].z, .0, .0, .0)
+            result = 0
+        }
+    }
+    if clock >= duration && active == 0 {
+        result = 1;
+        scoreB = 1
+    }
+}
+
+fn waveRules() {
+    var live = 0
+    var foes = 0
+    for i in 0..population {
+        if player[i].alive {
+            if player[i].team == 0 {
+                live += 1
+            } else {
+                foes += 1
+            }
+        }
+    }
+    scoreB = foes
+    if live == 0 {
+        result = 1;
+        return
+    }
+    if foes > 0 {
+        return
+    }
+    scoreA = wave
+    if wave >= goal {
+        result = 0;
+        return
+    }
+    if nextWave == 0 {
+        nextWave = 168;
+        return
+    }
+    nextWave -= 1
+    if nextWave == 0 {
+        wave += 1
+        for i in 0..population {
+            if i >= 2 + wave + 1 {
+                continue
+            }
+            if i >= 2 || !player[i].alive {
+                restore(i)
+            }
+            else {
+                player[i].hp = 100;
+                player[i].shield = 40
+            }
+        }
+    }
+}
+
+pub fn rank(i: int) -> int {
+    var r = 1
+    for k in 0..population {
+        if player[k].total > player[i].total ||
+            (player[k].total == player[i].total && k < i) {
+            r += 1
+        }
+    }
+    return r
+}
+
+pub fn tick() {
+    if result != -2 {
+        return
+    }
+    clock += 1
+    for k in 0..itemCount {
+        collectible[k].taken = max(0, collectible[k].taken - 1)
+    }
+    for i in 0..population {
+        if !player[i].alive {
+            if player[i].respawn > 0 {
+                player[i].respawn -= 1
+                if player[i].respawn == 0 {
+                    restore(i)
+                }
+            }
+            continue
+        }
+        if !player[i].human {
+            pilot(i)
+        }
+        else if clock - controls[i].recent > 32 {
+            controls[i].keys = 0
+            controls[i].forward = .0
+            controls[i].side = .0
+        }
+        movePlayer(i)
+        gather(i)
+    }
+    for k in 0..population {
+        // Rotate action order to avoid a permanent advantage for slot zero.
+        let i = (clock + k) % population
+        if player[i].alive {
+            trigger(i)
+        }
+        controls[i].previous = controls[i].keys
+    }
+    advanceFizz()
+    if mode == FLAGS {
+        flagRules()
+    }
+    if mode == CONTROL {
+        zoneRules()
+    }
+    if mode == WAVES {
+        waveRules()
+    }
+    if mode == DELIVERY {
+        sodaRules()
+    }
+    if mode == PRESSURE {
+        pressureRules()
+    }
+    var order = 0
+    var tie = false
+    for i in 0..population {
+        player[i].total = player[i].pops * 100 + player[i].assists * 35 +
+            player[i].deliveries * 240 + player[i].bonus * 40
+        if player[i].score > player[order].score {
+            order = i;
+            tie = false
+        }
+        else if i > 0 && player[i].score == player[order].score {
+            tie = true
+        }
+    }
+    winner = order
+    if !together() {
+        if clock >= duration || player[order].score >= goal {
+            result = tie ? -1 : order
+        }
+    } else if mode == WAVES {
+        if clock >= duration && result == -2 {
+            result = 1
+        }
+    } else if mode != PRESSURE && (clock >= duration || max(scoreA, scoreB) >= goal) {
+        result = scoreA == scoreB ? -1 : int(scoreB > scoreA)
+    }
+}
+
+pub fn won(i: int) -> bool = result >= 0 && result == (together() ? player[i].team : i)
+
+pub fn randomMap(seed: int) -> int {
+    dice.seed(seed)
+    return dice.int(0, 6)
+}

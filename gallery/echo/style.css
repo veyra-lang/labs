@@ -1,0 +1,282 @@
+.echo {
+  --gold: #ffcb5b;
+  --paper: #f0e2c6;
+}
+.echo header,
+.echo #tools {
+  background: #171714;
+  border-color: #ffc96240;
+}
+.echo #tools {
+  gap: 8px;
+  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+}
+.echo #tools button,
+.echo #tools select {
+  min-height: 42px;
+  border-radius: 4px;
+}
+.echo #tools button#waypoint {
+  color: #b4edec;
+  border-color: #8ec9c5;
+}
+.echo #tools #wait[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.echo #extra .spot {
+  position: absolute;
+  display: block;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  min-width: 0;
+  min-height: 0;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.echo #extra .spot:focus-visible {
+  outline: 3px solid #87371e;
+  outline-offset: 1px;
+}
+.echo #extra .spot:disabled {
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .echo #extra .spot:not(:disabled):hover {
+    background: #fffadd33;
+    outline: 2px solid #914222;
+    outline-offset: 1px;
+  }
+}
+.echo #extra #filmGuide {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 6px;
+  max-width: 92%;
+  width: max-content;
+  min-height: 62px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  font: 600 14px/1.35 Manrope;
+  color: var(--paper);
+  pointer-events: none;
+  text-wrap: balance;
+}
+.echo #cue {
+  font: 800 clamp(16px, 1.35vw, 22px)/1.2 Manrope;
+  color: var(--gold);
+}
+@media (max-width: 750px) {
+  .echo #tools {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+    padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+  }
+  .echo #tools select,
+  .echo #tools button {
+    font-size: 12px;
+    padding: 0 6px;
+    min-height: 37px;
+    min-width: 0;
+    grid-column: span 2;
+  }
+  .echo #tools #scene,
+  .echo #tools #cut {
+    grid-column: span 3;
+  }
+  .echo #extra #filmGuide {
+    bottom: 3px;
+    font-size: 12px;
+    line-height: 1.28;
+    max-width: 96%;
+    min-height: 66px;
+  }
+  .echo #cue {
+    font-size: 14px;
+  }
+}
+@media (max-width: 350px) {
+  .echo #extra #filmGuide {
+    font-size: 11.5px;
+  }
+  .echo #cue {
+    font-size: 13px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .echo #tools {
+    display: flex;
+    min-height: 0;
+    gap: 5px;
+    padding: 5px;
+  }
+  .echo #tools select,
+  .echo #tools button {
+    font-size: 11px;
+    padding: 0 9px;
+    min-height: 33px;
+  }
+  .echo #extra #filmGuide {
+    font-size: 11px;
+    min-height: 35px;
+    bottom: 2px;
+    gap: 2px;
+  }
+  .echo #cue {
+    font-size: 12px;
+  }
+}
+.echo #extra #viewReels {
+  position: absolute;
+  top: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid #e8c27894;
+  color: #ffe192;
+  padding: 0 16px;
+  min-height: 38px;
+  font: 700 14px Manrope;
+  background: #27231a;
+  transition: none;
+  border-radius: 4px;
+}
+.echo #extra #viewReels:hover,
+.echo #extra #viewReels.ready {
+  color: #211c15;
+  background: #feca60;
+}
+.echo #filmArchive {
+  border: 1px solid #ccac63;
+  background: #211f19;
+  color: #f8eed3;
+  width: min(716px, 96vw);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 18px;
+  border-radius: 5px;
+  font: 600 14px Manrope;
+  touch-action: pan-y;
+}
+.echo #filmArchive::backdrop {
+  background: #16150fca;
+}
+.echo #filmArchive .recordHeading,
+.echo #filmArchive .recordActions,
+.echo #takeSelector,
+.echo #filmMarks {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.echo #filmArchive h2 {
+  font: 700 28px/1.1 Title;
+  margin: 0;
+  color: #ffcb5b;
+}
+.echo #filmArchive button,
+.echo #takeNumber {
+  border-radius: 4px;
+  min-height: 37px;
+  padding: 0 12px;
+  border-color: #efcf8866;
+  font: 700 13px Manrope;
+  color: #ffedc8;
+}
+.echo #filmArchive button:not(:disabled):hover {
+  background: #5b4b28;
+}
+.echo #filmArchive button:is([data-save], #watchTake) {
+  background: #f8c466;
+  color: #251d0c;
+}
+.echo #takeSelector {
+  margin: 12px 0;
+}
+.echo #cutPreview {
+  width: 100%;
+  display: block;
+  border-block: 6px dashed #756c57;
+  background: #100e0c;
+}
+.echo #filmFrame {
+  display: block;
+  font: 500 14px Plex;
+  margin-top: 10px;
+}
+.echo #filmTime {
+  margin: 0;
+  width: 100%;
+  height: 34px;
+  accent-color: #f8c466;
+}
+.echo #filmArchive .recordActions {
+  border-top: 1px dashed #eddab762;
+  padding-top: 12px;
+}
+.echo #filmArchive .recordActions button,
+.echo #filmMarks button {
+  flex: 1;
+}
+.echo #filmNote {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.echo #filmArchive [data-problem] {
+  color: #ffb287;
+  line-height: 1.4;
+}
+@media (max-width: 750px) {
+  .echo #extra #viewReels {
+    top: 5px;
+    left: 55%;
+    min-height: 33px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 485px) {
+  .echo #filmArchive {
+    padding: 12px;
+    font-size: 12px;
+  }
+  .echo #filmArchive h2 {
+    font-size: 22px;
+  }
+  .echo #filmArchive button,
+  .echo #takeNumber {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+  .echo #filmFrame {
+    font-size: 11px;
+  }
+  .echo #filmMarks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .echo #filmNote {
+    font-size: 12px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .echo #extra #viewReels {
+    top: 2px;
+    min-height: 26px;
+    font-size: 11px;
+  }
+}
+
+.echo #filmTime {
+  max-width: none;
+}

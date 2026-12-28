@@ -1,0 +1,372 @@
+// Carbonated blasters. No client can submit a hit; all rays originate at
+// the authoritative eye. A player can take cover under the very same bridge
+// on which another player walks.
+state assistedYaw = .0
+state assistedPitch = .0
+// Optional thumb correction. Only a visible opponent already under a small
+// cone can influence the stick. This never fires or bypasses a damage check.
+pub fn steady(i: int, yaw: real, pitch: real, fraction: real) {
+    assistedYaw = yaw
+    assistedPitch = pitch
+    if i < 0 || i >= population || !player[i].alive {
+        return
+    }
+    var closest = .0121
+    for j in 0..population {
+        if !player[j].alive || !versus(i, j) || player[j].protection > 0 {
+            continue
+        }
+        let dx = player[j].x - player[i].x
+        let dz = player[j].z - player[i].z
+        let d = flat(dx, dz)
+        if d < 1.0 || d > 34.0 {
+            continue
+        }
+        let y = player[j].y + height(j) * .62
+        let ax = wrap(atan2(dx, -dz) - yaw)
+        let ay = atan2(y - eye(i), d) - pitch
+        let delta = ax * ax + ay * ay
+        if delta >= closest {
+            continue
+        }
+        if !visible(player[i].x, eye(i), player[i].z, player[j].x, y, player[j].z) {
+            continue
+        }
+        closest = delta
+        let strength = clamp(fraction, .0, .19)
+        assistedYaw = wrap(yaw + ax * strength)
+        assistedPitch = clamp(pitch + ay * strength, -1.44, 1.44)
+    }
+}
+
+fn unburden(i: int) {
+    for k in 0..2 {
+        if banner[k].owner == i {
+            banner[k].owner = -1
+            banner[k].x = player[i].x
+            banner[k].y = player[i].y
+            banner[k].z = player[i].z
+            banner[k].reset = 660
+        }
+    }
+    if carrier == i {
+        carrier = -1
+        fuse = 0
+        active = 100
+    }
+}
+
+fn defeat(i: int, j: int, gun: int) {
+    player[j].hp = 0
+    player[j].alive = false
+    player[j].falls += 1
+    player[j].chain = 0
+    player[j].respawn = mode == WAVES && player[j].team == 1 ? -1 : 134
+    player[j].invader = i
+    unburden(j)
+    if i != j {
+        player[i].pops += 1
+        player[i].chain += 1
+        player[i].best = max(player[i].chain, player[i].best)
+        player[i].lastPop = clock
+        if mode == WAVES && player[i].team == 0 {
+            player[i].hp = min(100, player[i].hp + 20)
+            player[i].shield = min(50, player[i].shield + 15)
+        }
+        if mode == TEAMS || mode == SOLO || mode == WAVES || mode == LADDER {
+            player[i].score += 1
+        }
+        if mode == TEAMS {
+            stamp(player[i].team, 1)
+        }
+        if mode == LADDER {
+            player[i].gun = player[i].pops % RACK
+            player[i].ammo = capacity(player[i].gun)
+            player[i].loading = 0
+            player[i].wait = 12
+            player[i].hp = min(100, player[i].hp + 24)
+        }
+        for r in 0..population {
+            if r != i && r != j && contributions[j * ACTORS + r] >= 15 &&
+                clock - cooldown[j * ACTORS + r] < 360 {
+                player[r].assists += 1
+            }
+        }
+    }
+    sign(3, j, i, gun)
+}
+
+fn impact(i: int, j: int, value: int, gun: int, crit: bool) {
+    if !player[j].alive || !versus(i, j) || player[j].protection > 0 {
+        return
+    }
+    let raw = crit ? value + value * 2 / 3 : value
+    let botDamage = mode == WAVES &&
+        player[i].team == 1 ? 14 + wave * 6 + difficulty * 7 : 53 + difficulty * 17
+    let amount = player[i].human ? raw : max(1, raw * botDamage / 100)
+    let shield = min(amount, player[j].shield)
+    player[j].shield -= shield
+    player[j].hp -= amount - shield
+    player[j].hurt = 27
+    player[j].invader = i
+    player[j].hitAge = 0
+    contributions[j * ACTORS + i] += amount
+    cooldown[j * ACTORS + i] = clock
+    player[i].damage += amount
+    player[i].tagged = crit ? 18 : 11
+    if crit {
+        player[i].sweet += 1
+    }
+    if gun == SYPHON && player[i].alive {
+        player[i].hp = min(100, player[i].hp + 3)
+    }
+    sign(2, j, i, amount)
+    if player[j].hp <= 0 {
+        defeat(i, j, gun)
+    }
+}
+
+fn bubble(i: int, gun: int, x: real, y: real, z: real) {
+    let radius = gun == CAN ? 4.1 : 5.3
+    let power = gun == CAN ? 91 : 76
+    announce(4, i, -1, gun, x, y, z, .0, .0, .0)
+    var hit = false
+    for j in 0..population {
+        if !player[j].alive {
+            continue
+        }
+        let dx = player[j].x - x
+        let dy = player[j].y + height(j) * .55 - y
+        let dz = player[j].z - z
+        let d = sqrt(dx * dx + dy * dy + dz * dz)
+        if d >= radius || !visible(x, y, z, x + dx, y + dy, z + dz) {
+            continue
+        }
+        let strength = max(.0, 1.0 - d / radius)
+        if i == j || versus(i, j) {
+            player[j].vx += dx / max(.15, d) * (9.0 * strength)
+            player[j].vz += dz / max(.15, d) * (9.0 * strength)
+            player[j].vy = max(player[j].vy, 6.6 * strength)
+            player[j].ground = false
+        }
+        if !versus(i, j) {
+            continue
+        }
+        impact(i, j, int(real(power) * (.19 + .81 * strength)), gun, false)
+        hit = true
+    }
+    if hit {
+        player[i].hits += 1
+    }
+}
+
+fn emitCan(i: int, gun: int) {
+    var n = -1
+    for k in 0..ROCKETS {
+        if fizz[k].age <= 0 {
+            n = k;
+            break
+        }
+    }
+    if n < 0 {
+        return
+    }
+    let yaw = player[i].yaw
+    let pitch = player[i].pitch
+    let speed = gun == CAN ? 25.0 : 14.0
+    fizz[n].x = player[i].x
+    fizz[n].y = eye(i)
+    fizz[n].z = player[i].z
+    fizz[n].vx = sin(yaw) * cos(pitch) * speed
+    fizz[n].vz = -cos(yaw) * cos(pitch) * speed
+    fizz[n].vy = sin(pitch) * speed + (gun == CAN ? 1.4 : 4.7)
+    fizz[n].owner = i
+    fizz[n].flavor = gun
+    fizz[n].age = gun == CAN ? 140 : 72
+    fizz[n].serial = sequence + 1
+    sign(5, i, n, gun)
+}
+
+fn advanceFizz() {
+    for n in 0..ROCKETS {
+        if fizz[n].age <= 0 {
+            continue
+        }
+        let gun = fizz[n].flavor
+        fizz[n].age -= 1
+        fizz[n].vy -= (gun == CAN ? 4.1 : 15.0) * DT
+        let ownerId = fizz[n].owner
+        let pieces = 4
+        repeat pieces {
+            let tx = fizz[n].x + fizz[n].vx * DT / real(pieces)
+            let ty = fizz[n].y + fizz[n].vy * DT / real(pieces)
+            let tz = fizz[n].z + fizz[n].vz * DT / real(pieces)
+            if !airAt(tx, ty, tz) {
+                if gun == CAN {
+                    fizz[n].age = 0
+                } else {
+                    if !airAt(tx, fizz[n].y, fizz[n].z) {
+                        fizz[n].vx *= -.68
+                    }
+                    if !airAt(fizz[n].x, ty, fizz[n].z) {
+                        fizz[n].vy *= -.52;
+                        fizz[n].vx *= .83;
+                        fizz[n].vz *= .83
+                    }
+                    if !airAt(fizz[n].x, fizz[n].y, tz) {
+                        fizz[n].vz *= -.68
+                    }
+                }
+                break
+            }
+            fizz[n].x = tx
+            fizz[n].y = ty
+            fizz[n].z = tz
+            if gun == CAN {
+                for j in 0..population {
+                    if player[j].alive && versus(ownerId, j) &&
+                        dist2(player[j].x, player[j].z, tx, tz) < .21 &&
+                        ty > player[j].y && ty < player[j].y + height(j) {
+                        fizz[n].age = 0
+                    }
+                }
+                if fizz[n].age == 0 {
+                    break
+                }
+            }
+        }
+        if fizz[n].age == 0 {
+            bubble(ownerId, gun, fizz[n].x, fizz[n].y, fizz[n].z)
+        }
+    }
+}
+
+fn streak(i: int, gun: int, yaw: real, pitch: real, draw: bool) -> bool {
+    let x = player[i].x
+    let y = eye(i)
+    let z = player[i].z
+    let dx = sin(yaw) * cos(pitch)
+    let dy = sin(pitch)
+    let dz = -cos(yaw) * cos(pitch)
+    var t = ray(x, y, z, dx, dy, dz, reach(gun))
+    var target = -1
+    var crit = false
+    for j in 0..population {
+        if !player[j].alive || !versus(i, j) || player[j].protection > 0 {
+            continue
+        }
+        let px = player[j].x - x
+        let pz = player[j].z - z
+        let size = height(j)
+        // Closest approach to the vertical center line, then a short
+        // cylinder interval. The cap has a larger silhouette than the torso.
+        let denom = max(.0001, dx * dx + dz * dz)
+        let ahead = (px * dx + pz * dz) / denom
+        if ahead < -.38 || ahead > t + .6 {
+            continue
+        }
+        let rem = .205 - sqr(px - dx * ahead) - sqr(pz - dz * ahead)
+        if rem < .0 {
+            continue
+        }
+        let half = sqrt(rem / denom)
+        var start = max(.0, ahead - half)
+        var stop = min(t, ahead + half)
+        let low = player[j].y - y
+        let high = low + size + .11
+        if abs(dy) < .00001 {
+            if low > .0 || high < .0 {
+                continue
+            }
+        } else {
+            start = max(start, min(low / dy, high / dy))
+            stop = min(stop, max(low / dy, high / dy))
+        }
+        if start >= stop {
+            continue
+        }
+        target = j
+        t = start
+        crit = dy * mix(start, stop, .5) - low >= size * .765
+    }
+    if draw {
+        announce(1, i, target, gun, x, y, z, x + dx * t, y + dy * t, z + dz * t)
+    }
+    if target < 0 {
+        return false
+    }
+    let strength = gun == FAN ? 1.0 - .52 * sat((t - 4.0) / 13.0) : 1.0
+    impact(i, target, int(real(points(gun)) * strength), gun, crit)
+    return true
+}
+
+fn trigger(i: int) {
+    player[i].wait = max(0, player[i].wait - 1)
+    player[i].flashed = max(0, player[i].flashed - 1)
+    player[i].tagged = max(0, player[i].tagged - 1)
+    player[i].hurt = max(0, player[i].hurt - 1)
+    player[i].protection = max(0, player[i].protection - 1)
+    player[i].hitAge += 1
+    if player[i].hitAge > 320 && clock % 8 == 0 {
+        player[i].hp = min(100, player[i].hp + 1)
+    }
+    let choice = controls[i].requested
+    if mode != LADDER && choice >= 0 && choice < RACK && choice != player[i].gun {
+        rounds[i * RACK + player[i].gun] = player[i].ammo
+        player[i].gun = choice
+        player[i].ammo = rounds[i * RACK + choice]
+        player[i].loading = 0
+        player[i].wait = max(player[i].wait, 13)
+    }
+    let gun = player[i].gun
+    if player[i].loading > 0 {
+        player[i].loading -= 1
+        if player[i].loading == 0 {
+            player[i].ammo = capacity(gun);
+            sign(7, i, i, gun)
+        }
+        return
+    }
+    if player[i].ammo == 0 || (held(i, RELOAD) && player[i].ammo < capacity(gun)) {
+        player[i].loading = refill(gun)
+        return
+    }
+    if player[i].wait > 0 {
+        return
+    }
+    if edge(i, BOMB) && player[i].tossing == 0 && mode != LADDER {
+        player[i].tossing = 495
+        player[i].wait = 18
+        player[i].shots += 1
+        player[i].protection = 0
+        emitCan(i, 6)
+        return
+    }
+    if !held(i, FIRE) {
+        return
+    }
+    player[i].wait = delay(gun)
+    player[i].ammo -= 1
+    player[i].shots += 1
+    player[i].lastShot = clock
+    player[i].protection = 0
+    player[i].flashed = gun == BEAM ? 9 : 5
+    if gun == CAN {
+        emitCan(i, gun)
+        return
+    }
+    let pieces = gun == FAN ? 8 : 1
+    let cone = scatter(gun) * (player[i].aim ? (gun == FAN ? .78 : .21) : 1.0)
+    var hit = false
+    for p in 0..pieces {
+        let scale = gun == FAN && p == 0 ? .0 : cone
+        let ax = spray.signed() * scale
+        let ay = spray.signed() * scale
+        if streak(i, gun, player[i].yaw + ax, player[i].pitch + ay, p < 3) {
+            hit = true
+        }
+    }
+    if hit {
+        player[i].hits += 1
+    }
+}

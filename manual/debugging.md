@@ -2,6 +2,18 @@
 
 The fastest route to a small failing example is to make the failing input an argument. Keep the simulation state inside one instance. A replay then needs only the source and those arguments.
 
+For an interactive view, open [the execution timeline](trace.md). It shows which values changed between two recorded events.
+
+## Compare inputs before editing
+
+1. Open [the sum of squares](https://veyra-lang.github.io/veyra/lab/#hello). Each bar represents a separate call. Drag to 5. The result is 55. The initial chart was computed from the example when the site was built.
+2. Select **Trace** under the bars. Follow the accumulator through 1, 5, 14, 30 and 55.
+3. Close the timeline. Select **Compare inputs** below the editor to run the current code on your device. Each point starts in a fresh instance. Open **Change the range** to choose a different parameter or interval. The other arguments keep the values in the editor.
+4. Choose **Add as test** at 5. The editor appends an assertion for the observed result and runs the tests. Check whether 55 is the intended answer before accepting it. A recorded observation can preserve a mistake.
+5. For a table of arguments, results, errors and memory sizes, choose **Download values** while the graph is visible. The file stays local.
+
+The chart samples at most 34 calls, including the selected value when it lies in range. Only the tested inputs count. Missing bars marked with a cross indicate a failed call. Select a cross to read the error. Try [the ninth write](https://veyra-lang.github.io/veyra/lab/#debug). Boolean inputs have two positions. A function without a parameter or a return value gets a single call.
+
 ## Find a failed write
 
 Save the following as `walk.vey`.
@@ -84,7 +96,9 @@ test "fits in a byte" for n in samples(512, seed: 37) {
 }
 
 test "monotone" for a, b in samples(256) {
-    if a <= b { assert clampByte(a) <= clampByte(b) }
+    if a <= b {
+        assert clampByte(a) <= clampByte(b)
+    }
 }
 ```
 
@@ -95,7 +109,26 @@ npx veyra test byte.vey --coverage --json
 
 `samples` supplies 1 to 16 immutable signed integer inputs per trial. The count is a literal from 1 through 65,536. The optional seed is an integer from zero through 2,147,483,647 and defaults to 1. The first eight trials rotate through 0, 1, −1, both signed limits, 31, 32 and 255. Later values depend on the seed, argument position and trial number. To sample an index in a 256-entry table, use `n & 255`.
 
-All trials in a single test run as a loop in the same instance. Reset any state that should be independent between trials. Use `continue` to skip an input. An early `return` or a `break` from the generated trial loop is a compile error. A `break` inside an explicit nested loop is allowed. A failed assertion stops the test. Change the first upper bound from 255 to 256 to see the failure on trial 3, with `n` equal to 2,147,483,647. The debug report includes the zero-based `$sample` index and the visible inputs at the failed assertion. Keep the concrete failure as a regression test. The runner does not shrink inputs.
+All trials in a single test run as a loop in the same instance. Reset any state that should be independent between trials. Use `continue` to skip an input. An early `return` or a `break` from the generated trial loop is a compile error. A `break` inside an explicit nested loop is allowed. A failed assertion stops the test. Change the first upper bound from 255 to 256 to see the failure on trial 3, with `n` equal to 2,147,483,647. The debug report includes the zero-based `$sample` index and the visible inputs at the failed assertion. Try the [failing version](https://veyra-lang.github.io/veyra/lab/#properties/failure). The smaller input, 256, is the first value just outside the byte range.
+
+## Turn a failure into a regression test
+
+Click **See a verified example**. **Trace this case** runs the reproduced failure with a timeline. **Add test to editor** appends the checked test to your source. Change the limit back to 255. Both the generated inputs and the concrete test should now pass.
+
+```veyra
+pub fn clampByte(n: int) -> int = clamp(n, 0, 255)
+
+test "keep the first out-of-range value" {
+    let n: int = 256
+    assert clampByte(n) == 255
+}
+```
+
+When a sampled test fails, the runner first replays the offending inputs in a fresh instance. It tries replacing inputs with zero, then smaller signed values. Each accepted change must trigger the same diagnostic at the same file, function, line and column. The runner compiles the resulting test and verifies the failure again. This search is bounded. It can miss other failing regions of a non-monotone property.
+
+If an earlier input changed the state, one trial alone may succeed. In that case the runner replays the original seed up to and including the failure. It offers this prefix only if it reproduces the failure. A work-budget failure is excluded. No original file changes automatically.
+
+The command line prints the test after the diagnostic. With `--json`, read `records[i].replay`. Its `original` and `values` fields retain both inputs, `isolated` distinguishes a single case from a prefix, and `source` is the proposed test. Use `--no-shrink` for one pass. A report without a replay has no verified example. The [assistant review](first-project.md) applies the same check to failed proposals.
 
 ## Read the coverage report
 
@@ -121,19 +154,19 @@ For a programmatic session, enable `vm.inspector.watch({coverage: true})` on a d
 ## Inspect an instance programmatically
 
 ```js
-import {readFileSync} from 'node:fs'
-import {load, RuntimeFault} from '@veyra-lang/veyra'
+import { readFileSync } from 'node:fs'
+import { load, RuntimeFault } from '@veyra-lang/veyra'
 
 const source = readFileSync('walk.vey', 'utf8')
 
-const vm = load(source, {debug: true, fuel: 50000, file: 'walk.vey'})
-vm.inspector.watch({trace: 10, step: 7})
+const vm = load(source, { debug: true, fuel: 50000, file: 'walk.vey' })
+vm.inspector.watch({ trace: 10, step: 7 })
 try {
-    vm.call('walk', 5)
+  vm.call('walk', 5)
 } catch (error) {
-    if (!(error instanceof RuntimeFault)) throw error
-    console.log(error.code, error.line, error.locals)
-    console.table(vm.inspector.history())
+  if (!(error instanceof RuntimeFault)) throw error
+  console.log(error.code, error.line, error.locals)
+  console.table(vm.inspector.history())
 }
 ```
 

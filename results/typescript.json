@@ -1145,6 +1145,1548 @@
       "veyra": "ok",
       "current": "ok",
       "prior": "ok"
+    },
+    {
+      "text": "export const dst: Float32Array = new Float32Array(4)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export function take(a: Float32Array) {return a.length} export const n=take(new Float32Array(4))",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const dst: Float32Array = new Float64Array(4)",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export function take(a: Float32Array) {return a.length} export const n=take(new Float64Array(4))",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const dst: Float32Array = [1,2]",
+      "veyra": 2322,
+      "current": 2740,
+      "prior": 2740
+    },
+    {
+      "text": "export function take(a: Float32Array) {return a.length} export const n=take([1,2])",
+      "veyra": 2322,
+      "current": 2740,
+      "prior": 2345
+    },
+    {
+      "text": "export const dst: Float32Array = true",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export function take(a: Float32Array) {return a.length} export const n=take(true)",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const xs = new Float32Array([1,2]); xs[0] = 1",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const xs = new Float32Array([1,2]); xs[0] = false",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const xs = new Float32Array([1,2]); xs[0] = \"2\"",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const xs: number[] = new Float32Array(4)",
+      "veyra": 2322,
+      "current": 2740,
+      "prior": 2740
+    },
+    {
+      "text": "type View=Float32Array; export const v: View = new Float32Array([1,2]); export const x: number=v[1]",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export function f(a: Float32Array): number {let sum = 0; for(let i=0;i<a.length;++i){sum += a[i]} return sum} export const n = f(new Float32Array(8))",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const xs = new Float32Array(1_024); export const ys = new Float32Array(xs); export const n: number = ys.length",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const a: Float32Array = new Float32Array([1,2]); a[1] += Math.max(-1, a[0]); a[0] = Math.sqrt(a[0])",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "// @veyra size=4 precision=js\nexport function drift(x: Float32Array, v: Float32Array, dt:number): void {for(let i=0;i<x.length;i++){ x[i] += v[i] * dt }}",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const dst: Float64Array = new Float32Array(4)",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export function take(a: Float64Array) {return a.length} export const n=take(new Float32Array(4))",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const dst: Float64Array = new Float64Array(4)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export function take(a: Float64Array) {return a.length} export const n=take(new Float64Array(4))",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const dst: Float64Array = [1,2]",
+      "veyra": 2322,
+      "current": 2740,
+      "prior": 2740
+    },
+    {
+      "text": "export function take(a: Float64Array) {return a.length} export const n=take([1,2])",
+      "veyra": 2322,
+      "current": 2740,
+      "prior": 2345
+    },
+    {
+      "text": "export const dst: Float64Array = true",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export function take(a: Float64Array) {return a.length} export const n=take(true)",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const xs = new Float64Array([1,2]); xs[0] = 1",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const xs = new Float64Array([1,2]); xs[0] = false",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const xs = new Float64Array([1,2]); xs[0] = \"2\"",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const xs: number[] = new Float64Array(4)",
+      "veyra": 2322,
+      "current": 2740,
+      "prior": 2740
+    },
+    {
+      "text": "type View=Float64Array; export const v: View = new Float64Array([1,2]); export const x: number=v[1]",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export function f(a: Float64Array): number {let sum = 0; for(let i=0;i<a.length;++i){sum += a[i]} return sum} export const n = f(new Float64Array(8))",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const xs = new Float64Array(1_024); export const ys = new Float64Array(xs); export const n: number = ys.length",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const a: Float64Array = new Float64Array([1,2]); a[1] += Math.max(-1, a[0]); a[0] = Math.sqrt(a[0])",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "// @veyra size=4 precision=js\nexport function drift(x: Float64Array, v: Float64Array, dt:number): void {for(let i=0;i<x.length;i++){ x[i] += v[i] * dt }}",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const nums = new Uint8Array(4)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const length: number = new Uint8Array([1, 2, 3]).length",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const first: number = new Uint8Array([10, 20])[0]",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const xs: Uint8Array = new Uint8Array([1, 2]); xs[0] = 7",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const invalid: boolean = new Uint8Array(1)[0]",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const xs = new Uint8Array([1, 2]); xs[0] = false",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const floats: Float32Array = new Uint8Array([1, 2])",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export function add(x:Uint8Array) { return x[0] + x[1] } export const n=add(new Uint8Array([1, 2]))",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const nums = new Int32Array(4)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const length: number = new Int32Array([1, 2, 3]).length",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const first: number = new Int32Array([10, 20])[0]",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const xs: Int32Array = new Int32Array([1, 2]); xs[0] = 7",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const invalid: boolean = new Int32Array(1)[0]",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const xs = new Int32Array([1, 2]); xs[0] = false",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const floats: Float32Array = new Int32Array([1, 2])",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export function add(x:Int32Array) { return x[0] + x[1] } export const n=add(new Int32Array([1, 2]))",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const nums = new Uint32Array(4)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const length: number = new Uint32Array([1, 2, 3]).length",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const first: number = new Uint32Array([10, 20])[0]",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const xs: Uint32Array = new Uint32Array([1, 2]); xs[0] = 7",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const invalid: boolean = new Uint32Array(1)[0]",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const xs = new Uint32Array([1, 2]); xs[0] = false",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const floats: Float32Array = new Uint32Array([1, 2])",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export function add(x:Uint32Array) { return x[0] + x[1] } export const n=add(new Uint32Array([1, 2]))",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const nums = new Uint16Array(4)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const length: number = new Uint16Array([1, 2, 3]).length",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const first: number = new Uint16Array([10, 20])[0]",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const xs: Uint16Array = new Uint16Array([1, 2]); xs[0] = 7",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const invalid: boolean = new Uint16Array(1)[0]",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const xs = new Uint16Array([1, 2]); xs[0] = false",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const floats: Float32Array = new Uint16Array([1, 2])",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export function add(x:Uint16Array) { return x[0] + x[1] } export const n=add(new Uint16Array([1, 2]))",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const nums = new Int16Array(4)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const length: number = new Int16Array([1, 2, 3]).length",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const first: number = new Int16Array([10, 20])[0]",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const xs: Int16Array = new Int16Array([1, 2]); xs[0] = 7",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const invalid: boolean = new Int16Array(1)[0]",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const xs = new Int16Array([1, 2]); xs[0] = false",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const floats: Float32Array = new Int16Array([1, 2])",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export function add(x:Int16Array) { return x[0] + x[1] } export const n=add(new Int16Array([1, 2]))",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const nums = new Uint8ClampedArray(4)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const length: number = new Uint8ClampedArray([1, 2, 3]).length",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const first: number = new Uint8ClampedArray([10, 20])[0]",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const xs: Uint8ClampedArray = new Uint8ClampedArray([1, 2]); xs[0] = 7",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const invalid: boolean = new Uint8ClampedArray(1)[0]",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const xs = new Uint8ClampedArray([1, 2]); xs[0] = false",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const floats: Float32Array = new Uint8ClampedArray([1, 2])",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export function add(x:Uint8ClampedArray) { return x[0] + x[1] } export const n=add(new Uint8ClampedArray([1, 2]))",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const nums = new Int8Array(4)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const length: number = new Int8Array([1, 2, 3]).length",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const first: number = new Int8Array([10, 20])[0]",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const xs: Int8Array = new Int8Array([1, 2]); xs[0] = 7",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const invalid: boolean = new Int8Array(1)[0]",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const xs = new Int8Array([1, 2]); xs[0] = false",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const floats: Float32Array = new Int8Array([1, 2])",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export function add(x:Int8Array) { return x[0] + x[1] } export const n=add(new Int8Array([1, 2]))",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const result: number = 1 + 4 & 2",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const result: boolean = (1 + 4 & 2) === 3",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const result: number = 3 & \"bad\"",
+      "veyra": 2365,
+      "current": 2363,
+      "prior": 2363
+    },
+    {
+      "text": "export const result: boolean = true & 1",
+      "veyra": 2365,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const result: number = 1 + 4 | 2",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const result: boolean = (1 + 4 | 2) === 3",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const result: number = 3 | \"bad\"",
+      "veyra": 2365,
+      "current": 2363,
+      "prior": 2363
+    },
+    {
+      "text": "export const result: boolean = true | 1",
+      "veyra": 2365,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const result: number = 1 + 4 ^ 2",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const result: boolean = (1 + 4 ^ 2) === 3",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const result: number = 3 ^ \"bad\"",
+      "veyra": 2365,
+      "current": 2363,
+      "prior": 2363
+    },
+    {
+      "text": "export const result: boolean = true ^ 1",
+      "veyra": 2365,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const result: number = 1 + 4 << 2",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const result: boolean = (1 + 4 << 2) === 3",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const result: number = 3 << \"bad\"",
+      "veyra": 2365,
+      "current": 2363,
+      "prior": 2363
+    },
+    {
+      "text": "export const result: boolean = true << 1",
+      "veyra": 2365,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const result: number = 1 + 4 >> 2",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const result: boolean = (1 + 4 >> 2) === 3",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const result: number = 3 >> \"bad\"",
+      "veyra": 2365,
+      "current": 2363,
+      "prior": 2363
+    },
+    {
+      "text": "export const result: boolean = true >> 1",
+      "veyra": 2365,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const result: number = 1 + 4 >>> 2",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const result: boolean = (1 + 4 >>> 2) === 3",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const result: number = 3 >>> \"bad\"",
+      "veyra": 2365,
+      "current": 2363,
+      "prior": 2363
+    },
+    {
+      "text": "export const result: boolean = true >>> 1",
+      "veyra": 2365,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const start: number = [1,2,3][0]",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const wrong: string = [1,2,3][0]",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const count: number = (\"hello\").length",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const count: number = [\"hello\"][0].length",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const count: string = [\"hello\"][0].length",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const inverse: number = ~4",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const id = 1; console.log(\"hello\", id)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const errors: void = console.error(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: boolean = console.warn(2)",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const data = new Int32Array(2)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x = Math.random()",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x = Math.random(2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x = Math.hypot(3,4,5)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x = Math.atan2(1,2,3)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.abs(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.abs(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.abs(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.acos(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.acos(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.acos(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.acosh(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.acosh(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.acosh(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.asin(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.asin(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.asin(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.asinh(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.asinh(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.asinh(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.atan(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.atan(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.atan(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.atanh(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.atanh(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.atanh(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.cbrt(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.cbrt(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.cbrt(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.ceil(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.ceil(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.ceil(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.clz32(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.clz32(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.clz32(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.cos(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.cos(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.cos(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.cosh(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.cosh(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.cosh(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.exp(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.exp(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.exp(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.expm1(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.expm1(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.expm1(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.floor(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.floor(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.floor(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.fround(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.fround(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.fround(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.log(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.log(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.log(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.log1p(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.log1p(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.log1p(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.log2(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.log2(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.log2(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.log10(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.log10(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.log10(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.round(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.round(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.round(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.sign(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.sign(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.sign(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.sin(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.sin(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.sin(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.sinh(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.sinh(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.sinh(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.sqrt(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.sqrt(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.sqrt(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.tan(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.tan(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.tan(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.tanh(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.tanh(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.tanh(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.trunc(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.trunc(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.trunc(1,2)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.atan2(1)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.atan2(\"1\")",
+      "veyra": 2322,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.atan2(1,2)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.imul(1)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.imul(\"1\")",
+      "veyra": 2322,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.imul(1,2)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.pow(1)",
+      "veyra": 2554,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.pow(\"1\")",
+      "veyra": 2322,
+      "current": 2554,
+      "prior": 2554
+    },
+    {
+      "text": "export const x: number = Math.pow(1,2)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.min(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.min(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.min(1,2)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.max(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.max(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.max(1,2)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.hypot(1)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x: number = Math.hypot(\"1\")",
+      "veyra": 2322,
+      "current": 2345,
+      "prior": 2345
+    },
+    {
+      "text": "export const x: number = Math.hypot(1,2)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "// журнал 🖋\nexport const x: number = false",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export let x = 1\nx\n++x",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export function f(): number { return\n1 }",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "// журнал 🖋\rexport const x: number = false",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export let x = 1\rx\r++x",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export function f(): number { return\r1 }",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "// журнал 🖋\r\nexport const x: number = false",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export let x = 1\r\nx\r\n++x",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export function f(): number { return\r\n1 }",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "// журнал 🖋 export const x: number = false",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export let x = 1 x ++x",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export function f(): number { return 1 }",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "// журнал 🖋 export const x: number = false",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export let x = 1 x ++x",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export function f(): number { return 1 }",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export let n = 2; if(true){let n=n+1}",
+      "veyra": 2448,
+      "current": 7022,
+      "prior": 7022
+    },
+    {
+      "text": "export function f(n:number){for(let n=n;n<2;++n){n++}}",
+      "veyra": 2448,
+      "current": 7022,
+      "prior": 7022
+    },
+    {
+      "text": "export function typed(): void {return undefined}",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export function maybe(q:boolean):number|undefined {if(q){return 1}return}",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const mass:number = 1_000.0_5e1_0",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "﻿// 注释\nexport const scale:number = 1",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const first:number=1\ntype Alias=number\n+2",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const x:number = Math.min()",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export const y:number = Math.max(1,2,3)",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export function f(x:number){return x as number}",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
+    },
+    {
+      "text": "export function cast(x:string):number {return x}",
+      "veyra": 2322,
+      "current": 2322,
+      "prior": 2322
+    },
+    {
+      "text": "export const x: string = \"left\\\r\nright\"",
+      "veyra": "ok",
+      "current": "ok",
+      "prior": "ok"
     }
   ],
   "versions": [
@@ -1178,6 +2720,62 @@
     },
     {
       "text": "export function f(x:string){return ${x}}",
+      "unsupported": true
+    },
+    {
+      "text": "export function change(x:boolean) {return x ? [1] : 1}",
+      "unsupported": true
+    },
+    {
+      "text": "export function mixed(x:boolean) {if(x){return [1]}return 1}",
+      "unsupported": true
+    },
+    {
+      "text": "export function optional(x:boolean) {if(x){return new Float64Array(2)}}",
+      "unsupported": true
+    },
+    {
+      "text": "export function changed(x:boolean) {return x ? new Float32Array(1) : new Float64Array(1)}",
+      "unsupported": true
+    },
+    {
+      "text": "export function bad(null:number) {return null}",
+      "unsupported": true
+    },
+    {
+      "text": "export const a = 1__2",
+      "unsupported": true
+    },
+    {
+      "text": "export const a = 0_1",
+      "unsupported": true
+    },
+    {
+      "text": "export const wide = new BigInt64Array(2)",
+      "unsupported": true
+    },
+    {
+      "text": "export let x = 1; x\n++",
+      "unsupported": true
+    },
+    {
+      "text": "export function bad(xs:number[]) {for(let i=0\ni<xs.length;++i){}}",
+      "unsupported": true
+    },
+    {
+      "text": "export function wrap<T>(item:T): T {return item}",
+      "unsupported": true
+    },
+    {
+      "text": "export const row = <div>Hello</div>",
+      "unsupported": true
+    },
+    {
+      "text": "export interface A {readonly id:number}",
+      "unsupported": true
+    },
+    {
+      "text": "export const xy = new Map<number, number>()",
       "unsupported": true
     }
   ]

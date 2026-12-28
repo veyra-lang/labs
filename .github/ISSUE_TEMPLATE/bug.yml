@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         This report will be public. Remove credentials, private source, device recordings and personal data.
-        For a possible security issue, [use the private reporting instructions](https://github.com/veyra-lang/veyra/blob/main/SECURITY.md).
+        For a possible security issue, [use the private reporting instructions](https://github.com/veyra-lang/labs/blob/main/SECURITY.md).
   - type: textarea
     id: steps
     attributes:

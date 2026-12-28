@@ -1,0 +1,103 @@
+.pad-controls {
+  position: absolute;
+  z-index: 5;
+  inset: auto 0 0;
+  pointer-events: none;
+  display: none;
+  height: 158px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pad-controls[hidden] {
+  display: none;
+}
+.pad-controls button {
+  pointer-events: auto;
+  font:
+    700 14px/1 system-ui,
+    sans-serif;
+  position: absolute;
+  display: grid;
+  place-items: center;
+  bottom: 53px;
+  left: var(--pad, 10px);
+  background: #131e30de;
+  color: white;
+  border: 1px solid #fffa;
+  border-radius: 17px;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  box-shadow: 0 2px 6px #0001;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pad-controls button i {
+  border-style: solid;
+  border-color: currentColor;
+  border-width: 2px 2px 0 0;
+  width: 12px;
+  height: 12px;
+  transform: rotate(225deg);
+  pointer-events: none;
+}
+.pad-controls .right {
+  left: calc(var(--pad, 10px) + 99px);
+}
+.pad-controls .right i {
+  transform: rotate(45deg);
+}
+.pad-controls .up,
+.pad-controls .down {
+  left: calc(var(--pad, 10px) + 50px);
+}
+.pad-controls .up {
+  bottom: 102px;
+}
+.pad-controls .up i {
+  transform: rotate(-45deg);
+}
+.pad-controls .down {
+  bottom: 4px;
+}
+.pad-controls .down i {
+  transform: rotate(135deg);
+}
+.pad-controls .jump {
+  left: auto;
+  right: var(--pad, 14px);
+  bottom: 24px;
+  width: 77px;
+  height: 77px;
+  background: #ffe599;
+  border-color: #fff5cb;
+  color: #27201c;
+  border-radius: 100%;
+}
+.pad-controls.side :is(.left, .right) {
+  bottom: 30px;
+  width: 60px;
+  height: 60px;
+}
+.pad-controls.side .right {
+  left: calc(var(--pad, 10px) + 68px);
+}
+.pad-controls button.pressed,
+.pad-controls button:active {
+  background: #ff7744;
+  color: #1b1913;
+  transform: translateY(2px);
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .pad-controls {
+    display: block;
+  }
+}
+@media (max-height: 500px) {
+  .pad-controls {
+    transform: scale(0.88);
+    transform-origin: left bottom;
+    width: 113.5%;
+  }
+}

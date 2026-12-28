@@ -1,14 +1,17 @@
-// A deliberately small attention head. The four key features encode
-// colour, object, action and position. The values are display colours.
-// An identity value tensor exposes the weight matrix for the inspector.
+// Edit the unscaled features. The two built-ins use the same scaled
+// queries as the inspector. An identity value tensor exposes the weights.
 tensor query[8, 4]
 tensor key[8, 4]
 tensor value[8, 3]
+tensor scaled[8, 4]
+tensor effective[8, 3]
 tensor basis[8, 8]
+tensor scores[8, 8]
 tensor weights[8, 8]
 tensor output[8, 3]
 
 buffer parts: int[8]
+buffer mode: int[8]
 
 state masked = true
 state temp = 1.0
@@ -17,34 +20,120 @@ pub fn token(i: int, kind: int, r: real, g: real, b: real) {
     if i < 0 || i >= 8 {
         return
     }
+    mode[i] = 0
     parts[i] = kind
     value[i, 0] = r
     value[i, 1] = g
     value[i, 2] = b
+    key[i, 0] = kind == 1 ? 1.0 : 0.0
+    key[i, 1] = kind == 2 ? 1.0 : 0.0
+    key[i, 2] = kind == 3 ? 1.0 : 0.0
+    key[i, 3] = real(i) * .27
+    query[i, 0] = kind == 2 ? 6.0 : kind == 1 ? 2.0 : .1
+    query[i, 1] = kind == 3 ? 6.0 : kind == 0 ? 1.9 : .2
+    query[i, 2] = kind == 0 ? 3.0 : .06
+    query[i, 3] = 2.4
+}
+
+// Mode 1 hides a key from the denominator. Mode 2 keeps its share
+// of the probability but sends zero through all three value channels.
+pub fn source(i: int, action: int) {
+    if i >= 0 && i < 8 {
+        mode[i] = clamp(action, 0, 2)
+    }
+}
+
+pub fn edit(i: int, col: int, v: real) {
+    if i < 0 || i >= 8 || col < 0 || col >= 11 || v != v {
+        return
+    }
+    if col < 4 {
+        query[i, col] = clamp(v, -8.0, 8.0)
+    } else if col < 8 {
+        key[i, col - 4] = clamp(v, -8.0, 8.0)
+    } else {
+        value[i, col - 8] = clamp(v, 0.0, 255.0)
+    }
+}
+
+pub fn visible(i: int, j: int) -> bool = (!masked || j <= i) && mode[j] != 1
+
+// Causal masking is triangular. Arbitrary holes need another softmax.
+// Subtract the largest visible score before exp, even if a hidden
+// score would have dominated it. No visible inputs gives an empty row.
+fn sparse(i: int) {
+    var top = -1.0e6
+    for j in 0..8 {
+        if visible(i, j) {
+            top = max(top, scores[i, j])
+        }
+    }
+    var sum = 0.0
+    for j in 0..8 {
+        let w = visible(i, j) ? exp(scores[i, j] - top) : 0.0
+        weights[i, j] = w
+        sum += w
+    }
+    for k in 0..3 {
+        output[i, k] = 0.0
+    }
+    if sum == 0.0 {
+        return
+    }
+    for j in 0..8 {
+        let w = weights[i, j] / sum
+        weights[i, j] = w
+        for k in 0..3 {
+            output[i, k] += w * effective[j, k]
+        }
+    }
 }
 
 pub fn run(temperature: real, leftOnly: bool) {
     temp = clamp(temperature, .18, 4.0)
     masked = leftOnly
+    var holes = false
     for i in 0..8 {
-        let kind = parts[i]
-        key[i, 0] = kind == 1 ? 1.0 : 0.0
-        key[i, 1] = kind == 2 ? 1.0 : 0.0
-        key[i, 2] = kind == 3 ? 1.0 : 0.0
-        key[i, 3] = real(i) * .27
-        query[i, 0] = (kind == 2 ? 6.0 : kind == 1 ? 2.0 : .1) / temp
-        query[i, 1] = (kind == 3 ? 6.0 : kind == 0 ? 1.9 : .2) / temp
-        query[i, 2] = (kind == 0 ? 3.0 : .06) / temp
-        query[i, 3] = 2.4 / temp
+        holes = holes || mode[i] == 1
+        for k in 0..3 {
+            effective[i, k] = mode[i] == 2 ? 0.0 : value[i, k]
+        }
+        for d in 0..4 {
+            scaled[i, d] = query[i, d] / temp
+        }
         basis[i, i] = 1.0
+        for j in 0..8 {
+            var dotProduct = 0.0
+            for d in 0..4 {
+                dotProduct += scaled[i, d] * key[j, d]
+            }
+            scores[i, j] = dotProduct * .5
+        }
     }
-    if masked {
-        causal(query, key, basis, weights)
-        causal(query, key, value, output)
+    if holes {
+        for i in 0..8 {
+            sparse(i)
+        }
+    } else if masked {
+        causal(scaled, key, basis, weights)
+        causal(scaled, key, effective, output)
     } else {
-        attention(query, key, basis, weights)
-        attention(query, key, value, output)
+        attention(scaled, key, basis, weights)
+        attention(scaled, key, effective, output)
     }
+}
+
+pub fn pair() {
+    for i in 0..8 {
+        let v = i == 0 ? 2.0 : i == 1 ? 6.0 : 0.0
+        token(i, 0, v, v, v)
+        for k in 0..4 {
+            query[i, k] = k == 0 ? 1.0 : 0.0
+            key[i, k] = 0.0
+        }
+        source(i, i < 2 ? 0 : 1)
+    }
+    run(1.0, false)
 }
 
 test "zero future weight and unit sum" {
@@ -59,4 +148,19 @@ test "zero future weight and unit sum" {
         }
         assert abs(sum - 1.0) < .00001
     }
+}
+
+test "removing a key and setting a value to zero are different" {
+    pair()
+    assert output[1, 0] == 4.0
+    source(0, 1)
+    run(1.0, false)
+    assert output[1, 0] == 6.0
+    source(0, 2)
+    run(1.0, false)
+    assert output[1, 0] == 3.0
+    source(0, 1)
+    source(1, 1)
+    run(1.0, false)
+    assert output[1, 0] == 0.0
 }

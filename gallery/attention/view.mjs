@@ -1,4 +1,5 @@
-import { rect, circle, txt, mono, title, line, clamp, download, within } from '../paint.mjs'
+import { inspector } from './editor.mjs'
+import { rect, txt, mono, title, clamp, download, within } from '../paint.mjs'
 const words = [
   ['the', 0, 107, 96, 124],
   ['red', 1, 255, 65, 58],
@@ -19,7 +20,7 @@ const white = '#fbf6fc',
   rose = '#ffb6dd',
   dark = '#191422'
 const rgb = channels => 'rgb(' + Array.from(channels, Math.round).join(',') + ')'
-const coloring = i => rgb(words[i].slice(2))
+
 export default function make(app) {
   document.body.classList.add('attn')
   const { e, a, get, tr, g } = app
@@ -33,66 +34,118 @@ export default function make(app) {
     my,
     cell,
     links = []
-  let previous = null
+  let previous = null,
+    isPair = false
+  const label = i => (isPair ? String.fromCharCode(65 + i) : words[tokens[i]][0])
+  const coloring = i => rgb(a.effective.subarray(3 * i, 3 * i + 3))
   const select = app.select('position', [], v => pick(+v))
   const word = app.select(
     'token',
     words.map(([k], i) => [i, k]),
     v => {
-      previous = { weights: a.weights.slice(), id: chosen, word: tokens[chosen] }
+      previous = {
+        weights: a.weights.slice(),
+        output: a.output.slice(),
+        id: chosen,
+        word: tokens[chosen],
+      }
       tokens[chosen] = +v
+      e.token(chosen, ...words[+v].slice(1))
       run()
     },
   )
   const masked = app.select(
     'mask',
     [
-      [1, tr('Только прошлое', 'Causal')],
-      [0, tr('Всё предложение', 'Full context')],
+      [1, () => tr('Только прошлое', 'Causal')],
+      [0, () => tr('Всё предложение', 'Full context')],
     ],
     v => {
+      previous = null
       mask = !!+v
       run()
     },
   )
+  app.localize(() => {
+    select.setAttribute('aria-label', tr('Позиция запроса', 'Query position'))
+  })
+  app.localize(() => {
+    word.setAttribute('aria-label', tr('Слово в выбранной позиции', 'Selected word'))
+  })
+  app.localize(() => {
+    masked.setAttribute('aria-label', tr('Доступные слова', 'Visible words'))
+  })
   const temperature = app.range(
     'temperature',
-    tr('Температура', 'Temperature'),
+    () => tr('Температура', 'Temperature'),
     0.2,
     3,
     1,
     0.05,
     v => {
+      previous = null
       temp = v
       run()
     },
     v => v.toFixed(2),
   )
+  const open = inspector(app, {
+    label,
+    chosen: () => chosen,
+    choose: pick,
+    isPair: () => isPair,
+    pair,
+    reset,
+    recalculate() {
+      previous = null
+      run()
+    },
+    setContext(t, m) {
+      temp = t
+      mask = m
+      masked.value = m ? '1' : '0'
+      temperature.update(t)
+    },
+  })
+  app.button('features', () => tr('Изменить Q K V', 'Edit Q K V'), open, 'action')
   app.button('save', 'CSV ↓', () => {
-    const csv = ['token,' + tokens.map(i => words[i][0]).join(',')]
-    tokens.forEach((v, i) =>
-      csv.push(words[v][0] + ',' + a.weights.slice(8 * i, 8 * i + 8).join(',')),
-    )
+    const csv = ['token,' + tokens.map((v, i) => label(i)).join(',')]
+    tokens.forEach((v, i) => csv.push(label(i) + ',' + a.weights.slice(8 * i, 8 * i + 8).join(',')))
     download(csv.join('\r\n') + '\r\n', 'attention-weights.csv', 'text/csv')
   })
-  app.hint(tr('Выбери слово на схеме и замени в списке.', 'Select a row, then replace its word.'))
+  app.hint(() => tr('В редакторе Q K V попробуй 2 и 6.', 'Open Q K V to try 2 and 6.'))
   function pick(i) {
     chosen = clamp(i, 0, 7)
+    hover = -1
     select.value = String(chosen)
     word.value = String(tokens[chosen])
     dirty = true
   }
   function run() {
     select.replaceChildren()
+    word.hidden = isPair
     tokens.forEach((v, i) => {
-      e.token(i, ...words[v].slice(1))
-      select.add(new Option(String(i + 1) + ' · ' + words[v][0], i))
+      select.add(new Option(String(i + 1) + ' · ' + label(i), i))
     })
     e.run(temp, mask)
     pick(chosen)
   }
+  function pair() {
+    isPair = true
+    e.pair()
+    previous = null
+    hover = -1
+    chosen = 1
+    temp = 1
+    temperature.update(temp)
+    mask = false
+    masked.value = '0'
+    run()
+  }
   function reset() {
+    isPair = false
     tokens = Array.from({ length: 8 }, (_, i) => i)
+    tokens.forEach((v, i) => e.token(i, ...words[v].slice(1)))
     previous = null
     chosen = 6
     temp = 1
@@ -107,32 +160,34 @@ export default function make(app) {
     dirty = false
     const { w, h, phone } = app
     rect(g, 0, 0, w, h, dark)
-    const margin = phone ? 21 : (w - Math.min(w - 108, 1160)) / 2
+    const margin = phone ? 14 : (w - Math.min(w - 108, 1160)) / 2
     const width = w - 2 * margin
-    title(g, 'Attention Atlas', margin, phone ? 33 : 51, phone ? 24 : 35, white)
-    mono(
-      g,
-      phone ? 'Q · Kᵀ / 2' : 'softmax(Q · Kᵀ / √4) · V',
-      w - margin,
-      phone ? 33 : 51,
-      phone ? 12 : 16,
-      rose,
-      'right',
-    )
+    if (!phone) {
+      title(g, tr('Карта внимания', 'Attention Atlas'), margin, 51, 35, white)
+      mono(g, 'softmax(Q · Kᵀ / (2T)) · V', w - margin, 51, 16, rose, 'right')
+    }
     txt(
       g,
-      tr(
-        'Одна учебная голова внимания. Признаки заданы вручную.',
-        'One teaching head with hand-written features.',
-      ),
+      phone
+        ? isPair
+          ? tr('Сравни исключение и обнуление в Q K V.', 'Compare Mask and Zero in Q K V.')
+          : tr('Выбери строку и замени слово внизу.', 'Pick a row, then replace the word below.')
+        : tr(
+            isPair
+              ? 'Опыт с 2 и 6. Меняй вес и значение в редакторе Q K V.'
+              : 'Одна учебная голова внимания. Признаки заданы вручную.',
+            isPair
+              ? 'Try 2 and 6. Compare Mask key with Zero value in Q K V.'
+              : 'One teaching head with hand-written features.',
+          ),
       margin,
-      phone ? 64 : 91,
-      phone ? 12 : 15,
+      phone ? 21 : 91,
+      phone ? 16 : 15,
       dim,
     )
-    const point = word => words[word][0]
+
     const space = width / 8,
-      row = phone ? 147 : 206
+      row = phone ? 88 : 206
     links = []
     const cx = i => margin + (i + 0.5) * space
     const q = chosen * 8
@@ -144,7 +199,7 @@ export default function make(app) {
       g.beginPath()
       g.moveTo(cx(chosen), row)
       g.bezierCurveTo(cx(chosen), peak, cx(i), peak, cx(i), row)
-      g.strokeStyle = coloring(tokens[i])
+      g.strokeStyle = coloring(i)
       g.globalAlpha = Math.min(1, 0.32 + 3 * weight)
       g.lineWidth = 0.85 + weight * (phone ? 7 : 15)
       g.stroke()
@@ -152,45 +207,52 @@ export default function make(app) {
     }
     for (const [i, t] of tokens.entries()) {
       const x = cx(i),
-        height = phone ? 31 : 44
+        height = phone ? 34 : 44
       const bw = space - (phone ? 3 : 12)
       links.push([x - bw * 0.5, row - height / 2, bw, height])
       rect(g, ...links[i], i === chosen ? rose : '#352841', 5)
-      txt(g, point(t), x, row, phone ? 12 : 19, i === chosen ? dark : white, 'center')
+      txt(
+        g,
+        label(i),
+        x,
+        row,
+        phone ? 14 : 19,
+        i === chosen ? dark : a.mode[i] === 1 ? dim : white,
+        'center',
+      )
       mono(
         g,
-        (100 * a.weights[q + i]).toFixed(1) + '%',
+        e.visible(chosen, i) ? (100 * a.weights[q + i]).toFixed(1) + '%' : '—',
         x,
         row + height * 0.92,
-        phone ? 10 : 13,
+        phone ? 12 : 13,
         dim,
         'center',
       )
     }
+    my = row + (phone ? 70 : 112)
     cell = phone
-      ? Math.min(38, (h - 410) / 8)
+      ? Math.min(44, (h - my - (previous ? (h >= 675 ? 226 : 167) : 139)) / 8)
       : Math.min((h - 342) / 8, (width * 0.55 - 96) / 8, 62)
-    mx = phone ? (w - cell * 8) / 2 + 16 : margin + 73
-    my = row + (phone ? 79 : 112)
+    mx = phone ? (w - cell * 8) / 2 + 24 : margin + 73
     for (let i = 0; i < 8; i++) {
       const y = my + cell * i
+      txt(g, label(i), mx - 12, y + cell / 2, 15, i === chosen ? rose : dim, 'right')
       txt(
         g,
-        point(tokens[i]),
-        mx - 12,
-        y + cell / 2,
-        phone ? 11 : 15,
-        i === chosen ? rose : dim,
-        'right',
+        phone ? String(i + 1) : label(i),
+        mx + (i + 0.5) * cell,
+        my - 15,
+        phone ? 14 : 12,
+        dim,
+        'center',
       )
-      txt(g, point(tokens[i]), mx + (i + 0.5) * cell, my - 15, phone ? 10 : 12, dim, 'center')
       for (let j = 0; j < 8; j++) {
         const x = mx + cell * j,
           weight = a.weights[i * 8 + j]
-        const col =
-          mask && j > i
-            ? '#241e2e'
-            : `rgb(${Math.round(52 + 203 * Math.sqrt(weight))},${Math.round(35 + 127 * Math.sqrt(weight))},${Math.round(104 + 90 * Math.sqrt(weight))})`
+        const col = !e.visible(i, j)
+          ? '#241e2e'
+          : `rgb(${Math.round(52 + 203 * Math.sqrt(weight))},${Math.round(35 + 127 * Math.sqrt(weight))},${Math.round(104 + 90 * Math.sqrt(weight))})`
         rect(g, x, y, cell - 2, cell - 2, col, 2)
         if (weight >= 0.01)
           mono(
@@ -198,7 +260,7 @@ export default function make(app) {
             Math.round(100 * weight),
             x + cell * 0.5,
             y + cell * 0.5,
-            cell < 33 ? 10 : 13,
+            phone ? Math.min(15, (cell - 4) / 1.8) : cell < 33 ? 10 : 13,
             weight > 0.42 ? dark : white,
             'center',
           )
@@ -207,7 +269,7 @@ export default function make(app) {
     }
     rect(g, mx - 4, my + cell * chosen - 4, cell * 8 + 6, cell + 6, null, 4, rose, 1.7)
     const ox = phone ? margin : margin + width * 0.56,
-      oy = phone ? my + 8 * cell + 43 : my + 6
+      oy = phone ? my + 8 * cell + 25 : my + 6
     const span = w - margin - ox,
       val = a.output.subarray(3 * chosen, 3 * chosen + 3)
     const id =
@@ -216,75 +278,100 @@ export default function make(app) {
         : hover
     mono(
       g,
-      point(tokens[id >> 3]) +
+      label(id >> 3) +
         ' ← ' +
-        point(tokens[id % 8]) +
+        label(id % 8) +
         '   ' +
-        (100 * a.weights[id]).toFixed(3) +
-        '%',
+        (e.visible(id >> 3, id % 8)
+          ? (100 * a.weights[id]).toFixed(3) + '%'
+          : tr('Скрыт', 'Masked')),
       ox,
       oy,
-      phone ? 15 : 19,
+      phone ? 17 : 19,
       rose,
     )
-    const yy = oy + (phone ? 30 : 62)
+    const yy = oy + (phone ? 24 : 62)
     txt(
       g,
-      tr('Смешанный цвет', 'Weighted colour') + ' · ' + point(tokens[chosen]),
+      (isPair ? tr('Сумма с весами', 'Weighted sum') : tr('Смешанный цвет', 'Weighted colour')) +
+        ' · ' +
+        label(chosen),
       ox,
       yy,
-      phone ? 13 : 19,
+      phone ? 16 : 19,
       white,
     )
     let off = ox
     for (let j = 0; j < 8; j++) {
       const size = span * a.weights[q + j]
-      if (size > 0) rect(g, off, yy + 22, size, phone ? 21 : 40, coloring(tokens[j]))
+      if (size > 0) rect(g, off, yy + (phone ? 16 : 22), size, phone ? 16 : 40, coloring(j))
       off += size
     }
-    rect(g, ox, yy + (phone ? 51 : 76), span, phone ? 26 : 42, rgb(val), 3)
+    rect(g, ox, yy + (phone ? 39 : 76), span, phone ? 20 : 42, rgb(val), 3)
     mono(
       g,
-      'RGB   ' + Array.from(val, x => x.toFixed(1)).join('  '),
+      (isPair ? 'V   ' : 'RGB   ') + Array.from(val, x => x.toFixed(1)).join('  '),
       ox,
-      yy + (phone ? 96 : 146),
-      phone ? 12 : 15,
+      yy + (phone ? 75 : 146),
+      15,
       dim,
     )
     if (previous) {
       const ids = Array.from({ length: 8 }, (_, j) => j)
         .sort((l, r) => a.weights[q + r] - a.weights[q + l])
         .slice(0, 3)
-      const y = yy + (phone ? 122 : 187)
-      const label = point(previous.word) + ' → ' + point(tokens[previous.id])
-      if (!phone || y + 90 < h) {
-        mono(g, label, ox, y, phone ? 12 : 14, rose)
-        for (const [i, j] of ids.entries()) {
-          const start = (100 * previous.weights[q + j]).toFixed(1),
-            end = (100 * a.weights[q + j]).toFixed(1)
-          mono(
-            g,
-            point(tokens[j]).padEnd(6) + '  ' + start + '% → ' + end + '%',
-            ox,
-            y + 23 + i * (phone ? 17 : 21),
-            phone ? 11 : 14,
-            dim,
-          )
-        }
+      const y = yy + (phone ? 100 : 187)
+      const change = words[previous.word][0] + ' → ' + label(previous.id)
+      const before = Array.from(previous.output.subarray(3 * chosen, 3 * chosen + 3), x =>
+        x.toFixed(1),
+      ).join('  ')
+      if (!phone || y + 12 < h) {
+        mono(g, change + '   ' + tr('Было ', 'Was ') + before, ox, y, 14, rose)
+        if (!phone || y + 68 < h)
+          for (const [i, j] of ids.entries()) {
+            const start = (100 * previous.weights[q + j]).toFixed(1),
+              end = (100 * a.weights[q + j]).toFixed(1)
+            mono(
+              g,
+              (j === previous.id ? change : label(j)).padEnd(13) +
+                '  ' +
+                start +
+                '% → ' +
+                end +
+                '%',
+              ox,
+              y + 23 + i * (phone ? 17 : 21),
+              14,
+              dim,
+            )
+          }
       }
     } else if (!phone) {
-      const expl = tr(
-        [
-          'Выбери строку и замени слово.',
-          'Высокая температура выравнивает веса.',
-          'Цвет — сумма вкладов всех видимых слов.',
-        ],
-        [
-          'Choose a row and replace its token.',
-          'Raise the temperature to flatten the weights.',
-          'The bottom strip is their weighted RGB sum.',
-        ],
-      )
+      const expl = isPair
+        ? tr(
+            [
+              'Открой Q K V и выбери ключ A.',
+              'Исключение меняет веса остальных ключей.',
+              'Обнуление V оставляет веса прежними.',
+            ],
+            [
+              'Open Q K V and choose key A.',
+              'A masked key gives up its share.',
+              'Zeroing V keeps every weight in place.',
+            ],
+          )
+        : tr(
+            [
+              'Выбери строку и замени слово.',
+              'Высокая температура выравнивает веса.',
+              'Цвет — сумма вкладов всех видимых слов.',
+            ],
+            [
+              'Choose a row and replace its token.',
+              'Raise the temperature to flatten the weights.',
+              'The bottom strip is their weighted RGB sum.',
+            ],
+          )
       for (let i = 0; i < 3; i++) txt(g, expl[i], ox, yy + 200 + i * 25, 15, dim)
     }
   }
@@ -295,8 +382,17 @@ export default function make(app) {
   }
   reset()
   return {
+    language() {
+      dirty = true
+    },
     draw,
     reset,
+    get comparison() {
+      return previous?.id ?? null
+    },
+    get links() {
+      return links
+    },
     resize() {
       dirty = true
     },

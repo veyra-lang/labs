@@ -1,0 +1,50 @@
+{
+  "version": "0.2.0",
+  "revision": "639b6b82714a7d09e8e31166227790a2e9ed51fd",
+  "sources": {
+    "build/compiler.vey": "07ff442cb57ffe539621ab8ad59a3f430c15cc7f1e46a5a1bd045671e6bcd9f6",
+    "build/veyra.c": "e99b5ccd9d7194050af3bf9390fad1b87e1ab92508398ff9efcc5046eab5c049",
+    "build/veyra.wasm": "aaef4965c36ec64f2890b74abe8611ab34d0006c6a23a0022bea97f2c3374b53",
+    "compiler/driver.c": "b72d5827390a2a2773d6e830a2965748127ca8b8643e30f39794958ecfbe3623",
+    "compiler/win32.c": "32b826e43b8c24cb5b9d037b65a86ca975fde5302ae86435fc4dc15b6236a181"
+  },
+  "files": [
+    {
+      "path": "darwin-arm64/veyra",
+      "sha256": "41cdd04c699b979ea7f2c97e766bfb2135d5e98b67fa965d6272003d193d1af2",
+      "bytes": 966472
+    },
+    {
+      "path": "darwin-x64/veyra",
+      "sha256": "f7bf6ec0dc6ddbfd2ed263c9ca0c875bce391d0aa7e473dfee287c48d265005a",
+      "bytes": 950008
+    },
+    {
+      "path": "linux-arm64/veyra",
+      "sha256": "40bab699f9aa58c25ed932ce642823b357b8ba8e21e6a787620de6a8e9e2a03a",
+      "bytes": 966896
+    },
+    {
+      "path": "linux-x64/veyra",
+      "sha256": "3f2c3384abe44825b40b988e1d0cefd689434734f8248c05afd7c6dd97e437c0",
+      "bytes": 955496
+    },
+    {
+      "path": "win32-arm64/veyra.exe",
+      "sha256": "00ca20d33c0c3fc6bce52de65499ded8ab8235522c024e3d9b107fc8676f8437",
+      "bytes": 892928
+    },
+    {
+      "path": "win32-x64/veyra.exe",
+      "sha256": "8443e85bb76699232c6783930047302ed52e9b37b2e4fc6d65f839e077d04981",
+      "bytes": 981504
+    }
+  ],
+  "licenses": {
+    "LICENSE": "8c8cb24eace357303c0a95086dcacc574c07ed73dc24cffdeb5a2e9f4dd8db0d",
+    "UNICODE-LICENSE.txt": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
+    "ZIG-LICENSE.txt": "5c537d6853e005298a285d508cff9ac7192cea23576c840d485b2b586a7ff177",
+    "MUSL-COPYRIGHT.txt": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af",
+    "MINGW-COPYING.txt": "99a69660981156c21336fdb5661f89341b013c94e4bf9e1c7467b4745718397f"
+  }
+}

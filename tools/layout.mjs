@@ -60,7 +60,7 @@ let examined = 0
 for (const cfg of configs) {
   const pkg = manifest(cfg)
   const dir = resolve(cfg.source ?? 'packages/' + cfg.id)
-  const roots = cfg.id === 'veyra' ? ['src', ...cfg.files.filter(s => s === 'compiler')] : ['.']
+  const roots = cfg.id === 'veyra' ? ['src', 'compiler'] : ['.']
   const allowed = { ...pkg.dependencies, ...pkg.peerDependencies }
   const links = Object.keys(allowed).filter(name => name.startsWith('@veyra-lang/'))
   graph.set(pkg.name, links)
@@ -85,8 +85,11 @@ for (const cfg of configs) {
           if (!existsSync(target)) problem(label, 'missing ' + spec)
           if (!parts.some(p => inside(p, target)))
             problem(label, 'crosses release boundary ' + spec)
-          if (inside('src', path) && !inside('src', target))
-            problem(label, 'compiler core imports ' + spec)
+          const binding =
+            path === resolve('src/compiler-instance.mjs') &&
+            target === resolve('compiler/browser.mjs')
+          if (inside('src', path) && !inside('src', target) && !binding)
+            problem(label, 'runtime imports outside its package ' + spec)
         } else {
           const dependency = packageName(spec)
           if (dependency !== pkg.name && !Object.hasOwn(allowed, dependency))

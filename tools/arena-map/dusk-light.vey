@@ -1,0 +1,63 @@
+// Static illumination for authored arenas. The render package carries
+// these samples, so window lights and shadows cost no work per frame.
+buffer samples: byte[65536]
+
+fn shadePoint(x: real, y: real, z: real, nx: real, ny: real, nz: real) -> int {
+    var light = 14.0
+    for i in 0..lamps {
+        let u = bulbs[i].x - x
+        let v = bulbs[i].y - y
+        let w = bulbs[i].z - z
+        let size = bulbs[i].radius
+        let energy = sat(1.0 - (u * u + v * v + w * w) / (size * size))
+        if energy > 0.0 && u * nx + v * ny + w * nz > -.02 {
+            light += energy * energy * 17.0
+        }
+    }
+    var solid = 0
+    for a in 0..3 {
+        let u = a == 0 ? .55 : 0.0
+        let v = a == 1 ? .55 : 0.0
+        let w = a == 2 ? .55 : 0.0
+        if !free(x + u, y + v, z + w, .0) {
+            solid += 1
+        }
+        if !free(x - u, y - v, z - w, .0) {
+            solid += 1
+        }
+    }
+    var sky = true
+    if y < TALL && x > WEST && x < -WEST && z > NORTH && z < 28.0 {
+        for step in 1..96 {
+            let t = real(step) * .5
+            if y + t * .62 > 21.0 {
+                break
+            }
+            let sx = x - t * .42
+            let sz = z + t * .8
+            if sx <= WEST || sz >= 29.0 {
+                break
+            }
+            if !free(sx, y + t * .62, sz, .0) {
+                sky = false
+                break
+            }
+        }
+    }
+    let occlusion = clamp(solid - 1, 0, 3)
+    return (sky ? 128 : 0) | (occlusion << 5) | clamp(int(light), 0, 31)
+}
+
+pub fn illuminate(w: int, h: int, x: real, y: real, z: real,
+    ax: real, ay: real, az: real, bx: real, by: real, bz: real,
+    nx: real, ny: real, nz: real, dy: real) {
+    for row in 0..h {
+        let v = real(row) / real(h - 1)
+        for col in 0..w {
+            let u = real(col) / real(w - 1)
+            samples[row * w + col] = shadePoint(x + u * ax + v * bx + nx * .19,
+                y + u * ay + v * by + ny * .19 + dy * u * v,
+                z + u * az + v * bz + nz * .19, nx, ny, nz)
+        }
+    }
+}

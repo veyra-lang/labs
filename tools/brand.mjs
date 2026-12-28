@@ -56,4 +56,4 @@ export const withBrand = html =>
   html
     .replaceAll('<!--MARK-->', mark.replace('<svg', '<svg data-sails aria-hidden="true"'))
     .replaceAll('__FAVICON__', favicon)
-    .replace('</body>', () => '<script>' + markCode + '</script></body>')
+    .replace(/<\/body>(?=\s*(?:<\/html>)?\s*$)/i, () => '<script>' + markCode + '</script></body>')

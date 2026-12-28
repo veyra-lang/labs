@@ -1,6 +1,6 @@
 # Evaluate a language before adopting it
 
-Start with the constraints of one product. A browser game, a data pipeline and a payment service give different weights to asset loading, data layout and recovery from failure. The table below describes the 0.1 implementation. A host feature requires JavaScript, an operating system library or another runtime.
+Start with the constraints of one product. A browser game, a data pipeline and a payment service give different weights to asset loading, data layout and recovery from failure. The table below describes the 0.2 implementation. A host feature requires JavaScript, an operating system library or another runtime.
 
 ## Engineering checklist
 
@@ -8,19 +8,22 @@ Start with the constraints of one product. A browser game, a data pipeline and a
 | --- | --- | --- |
 | Types and inference | Monomorphic functions, local inference, numeric conversions, bool and checked tensor shapes | No generic user-defined types, traits, unions or nullable references |
 | Names and scope | Unicode identifiers, nested lexical scopes, immutable and mutable locals | Source units share a namespace. No module-level privacy beyond non-exported functions |
-| Data layout | Fixed arrays, bounded lists, circular buffers, UTF-8 text, columns and bit sets | Unbounded containers and object graphs live in the host |
+| Data layout | Fixed arrays, fixed and growable lists, circular buffers, bounded UTF-8 text, columns and bit sets | Unbounded containers and object graphs live in the host |
 | Ownership and lifetime | Per-instance state, views and explicit native lifetime | No borrow checker. A host can retain or mutate a view |
-| Numeric semantics | Wrapping 32-bit integers, f32 and f64, explicit casts, strict expression order | Transcendental functions and GPU rounding can differ |
+| Numeric semantics | Wrapping 32-bit integers, exact integers up to 65,536 decimal digits, f32 and f64, explicit casts, strict expression order | Transcendental functions and GPU rounding can differ |
 | Safety | Logical bounds checks, static checks for literal indices, memory ceilings and optional metering | Host imports, C pointers, compilation resources and recursion need separate controls |
 | Error handling | Diagnostics with locations, assertions, traps and native status codes | No typed exception system or general result type |
 | Control flow | Ranges, masks, match, guards, pipelines, named parameters and parallel assignment | No closures or first-class functions |
-| Algorithms and libraries | Tensor operations, dense training, voxel operations, packets, ten packaged kernels | No general filesystem or string library |
+| Game engine | [Studio and Godot](engine-comparison.md), [scenes and replay](studio.md), [portable frame interface and native game](desktop.md), [animation curves](motion.md), [particle constraints](bridge.md) and [rollback](rollback.md) | Native windows require macOS and stages use Metal. Check the collision shape, step rate and rendering requirements. |
+| AI-assisted changes | [Project tasks and independent checks](first-project.md), editor diagnostics and a [visual timeline](trace.md) | A change can pass an incomplete original test suite |
+| Web builds | [A local server and static builds](builder.md), hot updates and compilation of selected numeric functions | Check the import graph, framework hooks, browser support and build plugins |
+| Algorithms and libraries | Tensor operations, dense training, voxel and density operations, packets, ten packaged kernels | No general filesystem or string library |
 | Parallel work | Independent rows, explicit GPU compute, Web Workers in hosts | No language-level scheduler, threads, async functions or shared-memory protocol |
 | Interoperability | JavaScript views, C headers, Node loader, TypeScript declarations, Vite and esbuild integration | Native ABI and binary formats may change during preview |
-| Testability | Embedded checks, seeded integer samples, statement coverage and replay | No automatic shrinking of failing inputs or branch coverage |
-| Editing | Formatting, syntax colours, file-local LSP diagnostics, outline, completion and definition lookup | No automated rename or cross-file semantic navigation |
-| Debugging | CLI and browser step replay, locals, source positions and bounded history | No native source-level debugger adapter |
-| Release engineering | CLI, npm packages, reproducible benchmark inputs, separate website | No package manager intrinsic to Veyra or long-term compatibility policy |
+| Testability | Embedded checks, seeded integer samples, statement coverage and replay | Sampled integer failures have bounded shrinking. Statement coverage does not count branches. |
+| Editing | Formatting, syntax colours, outline and [language service support for linked files](assistants.md). Definitions, references, completions and diagnostics follow explicit project groups. | No automated rename. The editor needs every linked file open. |
+| Debugging | [Declared views and paired runs](views.md), CLI and browser timelines, locals, network weights and replayable game tests | No native source-level debugger adapter |
+| Release engineering | CLI, coordinated updates, a standalone native compiler subset, reproducible benchmarks and a separate website | No package manager intrinsic to Veyra or long-term compatibility policy |
 | Performance | Raw measurements, checked results, independent baselines, SIMD and shader output | No universal speed claim or guaranteed deadline on a specific device |
 | Documentation | Executable examples, memory accounting, case studies and source links | A preview guide is not a formal standard |
 | Licence | MITNC-1.0, with its exclusion and redistribution conditions | Read the [actual licence](https://github.com/veyra-lang/veyra/blob/main/LICENSE) before using or distributing the work |

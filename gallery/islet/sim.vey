@@ -1,0 +1,176 @@
+// One north Atlantic headland, sampled a metre apart. Water lies at y = 9.
+// Density is continuous. All three render styles consume the same samples.
+volume Coast[96, 48, 96] chunk 16 { air, shale, chalk, turf, sand, clay }
+
+rng scree = 1124
+
+state key = 1124
+state lamp = 0.0
+state wind = 0.0
+state clock = 0.0
+state edits = 0
+state cursor = 0
+
+field strokes[256] { x: real, y: real, z: real, r: real, tool: int, id: int }
+
+fn mound(x: real, z: real, dx: real, dz: real, w: real, d: real, h: real) -> real {
+    let a = (x - dx) / w
+    let b = (z - dz) / d
+    return h * (1.0 - sqr(a) - sqr(b))
+}
+
+fn ground(x: real, z: real) -> real {
+    let u = x + sin(z * 0.24) * 1.7 + sin(z * 0.78) * 0.55
+    let v = z + 1.9 * cos(x * 0.18) + sin(x * 0.75) * 0.61
+    let left = mound(u, v, 30, 43, 26, 22, 38)
+    let cape = mound(u, v, 64, 46, 22, 17, 26)
+    let path = mound(u, v, 44, 44, 40, 13, 30)
+    let spit = mound(u, v, 21, 65, 17, 14, 14)
+    let peak = mound(u, v, 81, 26, 11, 12, 24)
+    let stack = mound(u, v, 73, 65, 8, 8, 19)
+    let base = max(max(max(left, cape), path), max(peak, max(spit, stack)))
+    let f = real(key % 19)
+    let wave = sin(x * 0.4 + f) * cos(z * 0.32 - f) + 0.41 * sin(z * 1.47 + x * 0.66)
+    let plateau = min(base, 25.0 + 1.8 * cos(u * 0.14) - 0.084 * (v - 46.0))
+    let beacon = sat((11.5 - sqrt(sqr(x - 30.0) + sqr(z - 44.0))) * 0.23)
+    return mix(max(0.0, plateau + wave * 1.66 + cos(u * 0.53)), 27.1, beacon)
+}
+
+fn coastBed() {
+    Coast.clear()
+    scree.seed(key)
+    for x, z in Coast {
+        let u = real(x)
+        let v = real(z)
+        let height = ground(u, v)
+        if height < 0.5 {
+            continue
+        }
+        let band = 2.3 * cos(u * 0.16 + v * 0.09)
+        let soil = sat((height - 16.0) * 0.17)
+        let cap = sat((sqr(u - 30.0) + sqr(v - 44.0) - 19.0) / 93.0)
+        let top = min(Coast.height, int(ceil(height)) + 2)
+        for y in 0..top {
+            let fy = real(y)
+            let layer = fy + band
+            let ridge = 0.54 * sin(layer * 2.1) + scree.signed() * 0.38
+            let value = sat(height - fy + 0.5 + ridge * cap)
+            if value == 0.0 {
+                continue
+            }
+            let rock = sin(layer * 0.75) < -0.5 ? Coast.shale : Coast.chalk
+            let skin = soil > 0.65 ? Coast.turf : Coast.sand
+            let id = fy < 11.0 ? Coast.shale : height - fy < 1.5 ? skin : rock
+            Coast.set(x, y, z, value, id)
+        }
+    }
+    // A natural bridge and a sea cave. The opening exists all the way through.
+    Coast.tunnel(52.0, 10.0, 20.0, 52.0, 10.0, 67.0, 9.5)
+    Coast.tunnel(52.0, 14.0, 24.0, 52.0, 14.0, 63.0, 7.2)
+    Coast.tunnel(27.0, 10.0, 76.0, 31.0, 10.0, 54.0, 3.8)
+    repeat 90 {
+        let a = scree.real() * tau
+        let r = 28.0 + scree.real() * 13.0
+        let x = 45.0 + r * cos(a)
+        let z = 44.0 + r * 0.71 * sin(a)
+        let size = 0.5 + scree.real() * 2.9
+        if ground(x, z) < 10.0 && abs(x - 52.0) > 10.0 {
+            Coast.ball(x, 7.8, z, size, Coast.shale)
+        }
+    }
+}
+
+pub fn init(seed: int = 1124) {
+    key = seed
+    clock = 0.0
+    lamp = 0.0
+    edits = 0
+    cursor = 0
+    coastBed()
+}
+
+pub fn advance(dt: real) {
+    clock += clamp(dt, 0.0, 0.1)
+    lamp = clock * 0.84
+    wind = 0.4 + 0.3 * sin(clock * 0.7)
+}
+
+fn apply(x: real, y: real, z: real, r: real, tool: int, id: int) -> int {
+    return match tool {
+        1 => Coast.carve(x, y, z, r),
+        2 => Coast.ball(x, y, z, r, id),
+        _ => Coast.paint(x, y, z, r, id)
+    }
+}
+
+pub fn edit(x: real, y: real, z: real, radius: real, tool: int, id: int) -> int {
+    guard cursor < strokes.len else {
+        return -1
+    }
+    guard tool > 0 && tool <= 3 && radius > 0.0 && radius <= 9.0 else {
+        return 0
+    }
+    // The light and cottage stand on a protected circle of rock.
+    if sqr(x - 30.0) + sqr(z - 44.0) < sqr(radius + 5.0) {
+        return -2
+    }
+    let count = apply(x, y, z, radius, tool, id)
+    if count <= 0 {
+        return count
+    }
+    strokes[cursor].x = x
+    strokes[cursor].y = y
+    strokes[cursor].z = z
+    strokes[cursor].r = radius
+    strokes[cursor].tool = tool
+    strokes[cursor].id = id
+    cursor += 1
+    edits = cursor
+    return count
+}
+
+pub fn seek(n: int) -> bool {
+    guard n >= 0 && n <= edits && n != cursor else {
+        return false
+    }
+    if n < cursor {
+        coastBed()
+        cursor = 0
+    }
+    while cursor < n {
+        apply(strokes[cursor].x, strokes[cursor].y,
+            strokes[cursor].z, strokes[cursor].r,
+            strokes[cursor].tool, strokes[cursor].id)
+        cursor += 1
+    }
+    return true
+}
+
+pub fn survey(mode: int) -> int {
+    var count = 0
+    for part in Coast.dirty {
+        count += Coast.mesh(part, mode)
+    }
+    return count
+}
+
+pub fn main() -> int {
+    init()
+    return survey(Coast.smooth)
+}
+
+test "open water under the arch" {
+    init()
+    assert Coast[52, 14, 43] < 0.5
+    assert Coast[52, 23, 43] > 0.5
+    assert Coast.ray(52.0, 12.0, 44.0, 0.0, 1.0, 0.0, 24.0)
+}
+
+test "replay an edit without a world copy" {
+    init()
+    let before = Coast.solid
+    assert edit(65.0, 20.0, 47.0, 5.0, 1, Coast.shale) > 0
+    let after = Coast.solid
+    assert seek(0) && Coast.solid == before
+    assert seek(1) && Coast.solid == after
+}

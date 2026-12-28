@@ -1,0 +1,443 @@
+// Paper Bridge · fold, test, rewind
+// The rules measure strain and wheel contact in an imaginary paper valley.
+// This puzzle has no engineering units or safety interpretation.
+const FOLD = 1
+const RIBBON = 2
+const FINAL_SITE = 4
+const MAX_TICKS = 1200
+const WHEEL = .155
+const RAIL = .045
+
+field peg[16] { x: real, y: real, fixed: bool, connected: bool }
+field beam[32] { a: int, b: int, kind: int, joint: int }
+field sketch[32] { a: int, b: int, kind: int }
+field trace[MAX_TICKS + 1] { sag: real, stress: real, x: real, y: real, stateCode: int }
+
+buffer axle: int[4]
+
+state level = 0
+state status = 0
+state spans = 0
+state cars = 1
+state nodes = 0
+state beams = 0
+state suggestions = 0
+state paper = 0
+state spent = 0
+state reach = 0.0
+state sag = 0.0
+state strain = 0.0
+state peakSag = 0.0
+state recorded = 0
+state firstBend = 0
+state bendNode = -1
+state firstBreak = 0
+state breakJoint = -1
+state failure = 0
+state reason = 0
+state speed = 0.0
+state wheelMass = 0.0
+
+fn node(x: real, y: real, fixed: bool) {
+    peg[nodes].x = x
+    peg[nodes].y = y
+    peg[nodes].fixed = fixed
+    peg[nodes].connected = false
+    nodes += 1
+}
+
+fn suggest(a: int, b: int, kind: int) {
+    sketch[suggestions].a = a
+    sketch[suggestions].b = b
+    sketch[suggestions].kind = kind
+    suggestions += 1
+}
+
+// Each sketch is a possible design. It is never consulted by the solver.
+fn truss() {
+    reach = 1.25
+    paper = 5 * spans - 1
+    let row = nodes
+    for i in 0..spans {
+        node(real(i) + .5, -.88, false)
+        suggest(i, row + i, FOLD)
+        suggest(row + i, i + 1, FOLD)
+    }
+    for i in 1..spans {
+        suggest(row + i - 1, row + i, RIBBON)
+    }
+}
+
+fn clearTest() {
+    p2Reset()
+    recorded = 0
+    firstBend = 0
+    firstBreak = 0
+    bendNode = -1
+    breakJoint = -1
+    reason = 0
+    failure = 0
+    peakSag = 0.0
+    sag = 0.0
+    strain = 0.0
+    status = 0
+}
+
+pub fn init(site: int = 0) {
+    clearTest()
+    level = clamp(site, 0, FINAL_SITE)
+    nodes = 0
+    beams = 0
+    spent = 0
+    suggestions = 0
+    spans = level == 0 || level == 2 ? 4 : 6
+    cars = level < 2 ? 1 : 2
+    speed = 1.36
+    wheelMass = level == 4 ? .93 : .78
+    for i in 0..=spans {
+        node(real(i), 0.0, i == 0 || i == spans)
+    }
+    if level == 0 {
+        // A central pier takes compression.
+        paper = 6
+        reach = 1.6
+        node(2.0, -1.1, true)
+        for i in 1..4 {
+            suggest(i, 5, FOLD)
+        }
+    } else if level == 1 {
+        // Hanging ribbons go behind the railway, leaving the water clear.
+        paper = 6
+        reach = 3.5
+        node(0.0, 1.57, true)
+        node(6.0, 1.57, true)
+        for i in 1..=3 {
+            suggest(i, 7, RIBBON)
+            suggest(6 - i, 8, RIBBON)
+        }
+    } else if level == 3 {
+        paper = 7
+        reach = 1.92
+        node(1.0, -1.1, true)
+        node(5.0, -1.1, true)
+        node(3.0, 1.5, true)
+        suggest(1, 7, FOLD)
+        suggest(5, 8, FOLD)
+        for i in 2..=4 {
+            suggest(i, 9, RIBBON)
+        }
+    } else {
+        truss()
+    }
+}
+
+pub fn cost(kind: int) -> int = kind == FOLD ? 2 : 1
+
+pub fn find(a: int, b: int) -> int {
+    for i in 0..beams {
+        if beam[i].a == a && beam[i].b == b || beam[i].a == b && beam[i].b == a {
+            return i
+        }
+    }
+    return -1
+}
+
+// The same test drives the visible target dots and the saved blueprint.
+pub fn check(a: int, b: int, kind: int) -> int {
+    if status != 0 {
+        return 1
+    }
+    if a < 0 || b < 0 || a >= nodes || b >= nodes || a == b {
+        return 2
+    }
+    if kind != FOLD && kind != RIBBON {
+        return 3
+    }
+    if find(a, b) >= 0 {
+        return 4
+    }
+    if a <= spans && b <= spans {
+        return 5
+    }
+    if peg[a].fixed && peg[b].fixed {
+        return 6
+    }
+    let distance = sqr(peg[a].x - peg[b].x) + sqr(peg[a].y - peg[b].y)
+    if distance > sqr(reach) {
+        return 7
+    }
+    if spent + cost(kind) > paper {
+        return 8
+    }
+    if beams >= 32 {
+        return 9
+    }
+    return 0
+}
+
+pub fn add(a: int, b: int, kind: int) -> bool {
+    if check(a, b, kind) != 0 {
+        return false
+    }
+    beam[beams].a = a
+    beam[beams].b = b
+    beam[beams].kind = kind
+    beam[beams].joint = -1
+    beams += 1
+    spent += cost(kind)
+    return true
+}
+
+pub fn erase(i: int) -> bool {
+    if status != 0 || i < 0 || i >= beams {
+        return false
+    }
+    spent -= cost(beam[i].kind)
+    beams -= 1
+    for j in i..beams {
+        beam[j].a = beam[j + 1].a
+        beam[j].b = beam[j + 1].b
+        beam[j].kind = beam[j + 1].kind
+        beam[j].joint = -1
+    }
+    return true
+}
+
+pub fn hint() -> int {
+    for i in 0..suggestions {
+        let placed = find(sketch[i].a, sketch[i].b)
+        if placed < 0 || beam[placed].kind != sketch[i].kind {
+            return i
+        }
+    }
+    return -1
+}
+
+pub fn edit() {
+    clearTest()
+}
+
+fn track(a: int, b: int, dynamic: bool) {
+    let edge = p2Joint(a, b, 0.0, dynamic ? .00045 : 0.0, P2_BAR)
+    p2Surface(edge, RAIL, .035, 0.0, 1, 2)
+    if dynamic {
+        p2Limit(edge, .016, .045, 2)
+    }
+}
+
+// Each carriage has two discs on a rigid axle. Only the rolling surfaces
+// collide with the wheels. Braces and ribbons sit behind the train.
+fn train() {
+    for i in 0..(2 * cars) {
+        let x = -.48 - real(i) * .63
+        let w = p2Particle(x, WHEEL + RAIL, wheelMass, WHEEL)
+        axle[i] = w
+        p2Material(w, .055, 0.0, 2, 1)
+        p2Velocity(w, speed, 0.0)
+        if i > 0 {
+            p2Joint(axle[i - 1], w, 0.0, i % 2 == 0 ? .00008 : 0.0, P2_BAR)
+        }
+    }
+}
+
+fn build() {
+    p2Reset()
+    p2Configure(120, 2, 9, 0.0, -9.81, .65)
+    for i in 0..nodes {
+        peg[i].connected = i <= spans
+    }
+    for i in 0..beams {
+        peg[beam[i].a].connected = true
+        peg[beam[i].b].connected = true
+    }
+    for i in 0..nodes {
+        let fixed = peg[i].fixed || !peg[i].connected
+        let mass = i <= spans ? .065 : .042
+        p2Particle(peg[i].x, peg[i].y, fixed ? 0.0 : mass, 0.0)
+    }
+    for i in 0..spans {
+        track(i, i + 1, true)
+    }
+    let left = p2Particle(-3.2, 0.0, 0.0, 0.0)
+    let right = p2Particle(real(spans) + 3.2, 0.0, 0.0, 0.0)
+    track(left, 0, false)
+    track(spans, right, false)
+    for i in 0..beams {
+        let rope = beam[i].kind == RIBBON
+        let k = p2Joint(beam[i].a, beam[i].b, 0.0,
+            rope ? .00047 : .00042, rope ? P2_ROPE : P2_BAR)
+        p2Limit(k, rope ? .026 : .028, .019, 3)
+        beam[i].joint = k
+    }
+    train()
+    status = 1
+    failure = 0
+    reason = 0
+    peakSag = 0.0
+    sag = 0.0
+    strain = 0.0
+}
+
+fn record() {
+    let k = p2Tick
+    trace[k].sag = sag
+    trace[k].stress = strain
+    trace[k].x = p2Point[axle[0]].x
+    trace[k].y = p2Point[axle[0]].y
+    trace[k].stateCode = status
+    recorded = k
+}
+
+pub fn launch() -> bool {
+    if status != 0 {
+        return false
+    }
+    clearTest()
+    build()
+    record()
+    return true
+}
+
+fn fail(code: int) {
+    if failure == 0 {
+        failure = p2Tick
+        reason = code
+    }
+}
+
+pub fn step() -> int {
+    if status != 1 {
+        return status
+    }
+    // A bounded motor drives the lead axle while it is on a rail.
+    for i in 0..2 {
+        let w = axle[i]
+        if p2Point[w].hits > 0 && failure == 0 {
+            let change = clamp(speed - p2Point[w].vx, -.09, .09)
+            p2Velocity(w, p2Point[w].vx + change, p2Point[w].vy)
+        }
+    }
+    p2Step()
+    sag = 0.0
+    strain = 0.0
+    var low = -1
+    for i in 1..spans {
+        let d = -p2Point[i].y
+        if d > sag {
+            sag = d
+            low = i
+        }
+    }
+    peakSag = max(peakSag, sag)
+    for i in 0..p2Links {
+        if p2Link[i].active || p2Link[i].brokenAt == p2Tick {
+            strain = max(strain, p2Link[i].stress)
+        }
+    }
+    if sag >= .12 && firstBend == 0 {
+        firstBend = p2Tick
+        bendNode = low
+    }
+    for i in 0..p2Breaks {
+        let k = p2Fracture[i]
+        if firstBreak == 0 {
+            firstBreak = p2Tick
+            breakJoint = k
+        }
+        if k < spans {
+            fail(1)
+        }
+    }
+    var fallen = false
+    for i in 0..(cars * 2) {
+        if p2Point[axle[i]].y < -.55 {
+            fallen = true
+        }
+    }
+    if fallen {
+        fail(2)
+    }
+    if p2Tick >= MAX_TICKS {
+        fail(3)
+    }
+    if failure != 0 {
+        if p2Tick >= failure + 55 || p2Tick == MAX_TICKS {
+            status = 2
+        }
+    } else {
+        let last = axle[2 * cars - 1]
+        if p2Point[last].x >= real(spans) + .33 && p2Point[last].y > 0.0 {
+            status = 3
+        }
+    }
+    if p2Tick > recorded {
+        record()
+    }
+    return status
+}
+
+// Replay the same deterministic construction when going backwards. The
+// known future trace and its first recorded events remain available.
+pub fn seek(tick: int) -> bool {
+    if status == 0 || tick < 0 || tick > recorded {
+        return false
+    }
+    if tick < p2Tick {
+        build()
+    }
+    while p2Tick < tick && status == 1 {
+        step()
+    }
+    return p2Tick == tick
+}
+
+// TickLoop input. A zero advances the train, 1 starts, 2 returns to the
+// drawing. Commands 10..14 choose a site. Other edits pack two peg IDs.
+pub fn command(a: int, b: int, kind: int) -> int = 100 + kind * 256 + a * 16 + b
+
+pub fn start() {
+    init(0)
+}
+
+pub fn advance(input: int) -> int {
+    if input == 0 {
+        return step()
+    }
+    if input == 1 {
+        launch()
+    }
+    if input == 2 {
+        edit()
+    }
+    if input == 3 {
+        erase(beams - 1)
+    }
+    if input >= 10 && input <= 14 {
+        init(input - 10)
+    }
+    if input >= 100 {
+        let key = input - 100
+        add(key / 16 % 16, key % 16, key / 256)
+    }
+    return status
+}
+
+test "the first broken rail can be inspected before adding supports" {
+    init(0)
+    assert launch()
+    repeat 360 {
+        step()
+    }
+    assert status == 2 && firstBend > 0 && firstBreak > firstBend
+    let broken = breakJoint
+    assert seek(firstBreak - 1) && p2Link[broken].active
+    step()
+    assert !p2Link[broken].active && p2Tick == firstBreak
+    edit()
+    assert add(1, 5, FOLD) && add(2, 5, FOLD) && add(3, 5, FOLD)
+    assert launch()
+    repeat 600 {
+        step()
+    }
+    assert status == 3 && firstBreak == 0
+}

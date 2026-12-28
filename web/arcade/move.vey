@@ -1,0 +1,232 @@
+// Input processing lives beside physics so that hosts never trust a reported
+// position, a hit or an inventory. Fall and climb use the same headroom check.
+state support = .0
+state ceiling = .0
+
+pub fn command(i: int, seq: int, forward: real, side: real,
+    yaw: real, pitch: real, keys: int, gun: int) -> bool {
+    if i < 0 || i >= population || !player[i].human || seq <= controls[i].seq {
+        return false
+    }
+    if !(abs(forward) <= 1.01 && abs(side) <= 1.01 &&
+            abs(yaw) <= 40.0 && abs(pitch) <= 2.0) {
+        return false
+    }
+    if keys < 0 || keys > 1023 || gun < -1 || gun >= RACK {
+        return false
+    }
+    controls[i].forward = clamp(forward, -1.0, 1.0)
+    controls[i].side = clamp(side, -1.0, 1.0)
+    controls[i].yaw = wrap(yaw)
+    controls[i].pitch = clamp(pitch, -1.44, 1.44)
+    controls[i].keys = keys
+    controls[i].requested = gun
+    controls[i].recent = clock
+    controls[i].seq = seq
+    inputCount += 1
+    return true
+}
+
+fn held(i: int, maskKey: int) -> bool = (controls[i].keys & maskKey) != 0
+
+fn edge(i: int, maskKey: int) -> bool =
+    held(i, maskKey) && (controls[i].previous & maskKey) == 0
+
+pub fn fits(x: real, y: real, z: real, body: real, step: real) -> bool {
+    support = INVALID
+    ceiling = -INVALID
+    let r = body < 1.0 ? .27 : .34
+    // Midpoints test a flat wall, corners approximate a round body.
+    for i in 0..9 {
+        let a = i % 3 - 1
+        let b = i / 3 - 1
+        let distance = a != 0 && b != 0 ? r * .7071 : r
+        let n = floorAt(x + real(a) * distance, y, z + real(b) * distance, body, step)
+        if n < 0 {
+            return false
+        }
+        support = max(support, bottom(n))
+        ceiling = min(ceiling, top(n))
+    }
+    return max(support, y) + body <= ceiling + .0005
+}
+
+fn slide(i: int, x: real, z: real) -> bool {
+    if !fits(x, player[i].y, z, height(i), player[i].ground ? .46 : .06) {
+        return false
+    }
+    player[i].x = x
+    player[i].z = z
+    player[i].y = max(support, player[i].y)
+    return true
+}
+
+fn stairsAt(i: int) -> int {
+    for k in 0..ladderCount {
+        if player[i].y > rung[k].top + .18 || player[i].y < rung[k].y - .5 {
+            continue
+        }
+        if dist2(player[i].x, player[i].z, rung[k].x, rung[k].z) < .54 {
+            return k
+        }
+    }
+    return -1
+}
+
+fn impulse(i: int) {
+    if player[i].lift > 0 || !player[i].ground {
+        return
+    }
+    for k in 0..padCount {
+        if !close(i, launch[k].x, launch[k].y, launch[k].z, 1.08) {
+            continue
+        }
+        player[i].vy = launch[k].vy
+        player[i].vx += launch[k].vx
+        player[i].vz += launch[k].vz
+        player[i].ground = false
+        player[i].lift = 54
+        player[i].jumpGrace = 0
+        sign(6, i, k, 1)
+        return
+    }
+}
+
+fn movePlayer(i: int) {
+    player[i].yaw = controls[i].yaw
+    player[i].pitch = controls[i].pitch
+    player[i].aim = held(i, ADS)
+    player[i].dash = max(0, player[i].dash - 1)
+    player[i].dashTime = max(0, player[i].dashTime - 1)
+    player[i].tossing = max(0, player[i].tossing - 1)
+    player[i].haste = max(0, player[i].haste - 1)
+    player[i].cheers = max(0, player[i].cheers - 1)
+    player[i].lift = max(0, player[i].lift - 1)
+    player[i].low = held(i, CROUCH) ||
+        !fits(player[i].x, player[i].y, player[i].z, STAND, .0)
+    if edge(i, WAVE) && player[i].cheers == 0 {
+        player[i].cheers = 104;
+        sign(12, i, i, player[i].skin)
+    }
+    if player[i].ground {
+        player[i].jumpGrace = 6
+    } else {
+        player[i].jumpGrace = max(0, player[i].jumpGrace - 1)
+    }
+    let y = player[i].yaw
+    let a = controls[i].forward
+    let b = controls[i].side
+    let strength = max(1.0, flat(a, b))
+    let tx = (a * sin(y) + b * cos(y)) / strength
+    let tz = (b * sin(y) - a * cos(y)) / strength
+    let fast = held(i, SPRINT) && a > .3 && !held(i, FIRE)
+    let boosted = player[i].haste > 0 || (mode == DELIVERY && carrier == i)
+    let speed = (player[i].low ? 3.45 : player[i].aim ? 4.65 : fast ? 9.35 : 7.15) *
+        (boosted ? 1.26 : 1.0) * (player[i].human ? 1.0 : .76 + .08 * real(difficulty))
+    let blend = player[i].ground ? .32 : player[i].lift > 0 ? .026 : .062
+    if player[i].dashTime == 0 {
+        player[i].vx = mix(player[i].vx, tx * speed, blend)
+        player[i].vz = mix(player[i].vz, tz * speed, blend)
+    }
+    if edge(i, DASH) && player[i].dash == 0 {
+        player[i].dash = 124
+        player[i].dashTime = 10
+        let moving = abs(a) + abs(b) > .05
+        player[i].vx = (moving ? tx : sin(y)) * 19.5
+        player[i].vz = (moving ? tz : -cos(y)) * 19.5
+        sign(6, i, i, 0)
+    }
+    if edge(i, JUMP) && player[i].jumpGrace > 0 {
+        player[i].vy = player[i].low ? 6.65 : 7.8
+        player[i].ground = false
+        player[i].jumpGrace = 0
+        sign(6, i, i, 2)
+    }
+    impulse(i)
+    let ladderId = stairsAt(i)
+    if player[i].human {
+        let toward = a > .1 || held(i, JUMP)
+        if !toward {
+            bot[i].via = -1
+        }
+        if bot[i].via >= 0 {
+            let k = bot[i].via
+            if player[i].y >= crossing[k].ty - .05 &&
+                dist2(player[i].x, player[i].z, crossing[k].tx, crossing[k].tz) < .053 {
+                bot[i].via = -1
+            }
+        }
+        if ladderId >= 0 && toward && bot[i].via < 0 {
+            for k in 0..crossingCount {
+                if dist2(rung[ladderId].x, rung[ladderId].z,
+                    crossing[k].x, crossing[k].z) < .14 &&
+                    player[i].y < crossing[k].ty - .24 {
+                    bot[i].via = k
+                    break
+                }
+            }
+        }
+        if bot[i].via >= 0 && crossing[bot[i].via].ty - player[i].y < 1.6 &&
+            usable[crossing[bot[i].via].to] == 1 {
+            player[i].low = true
+        }
+    }
+    let crossingId = bot[i].via
+    let traverse = crossingId >= 0
+    let finish = traverse && crossing[crossingId].ty <= player[i].y + .05
+    let assist = traverse && !finish
+    player[i].climbing = ladderId >= 0 &&
+        (assist || (player[i].human && player[i].y < rung[ladderId].top - .12 &&
+                (a > .05 || held(i, JUMP))))
+    if player[i].climbing {
+        player[i].vy = 4.7
+        if assist {
+            player[i].vx = clamp((crossing[crossingId].x -
+                        player[i].x) * 9.0, -2.0, 2.0)
+            player[i].vz = clamp((crossing[crossingId].z -
+                        player[i].z) * 9.0, -2.0, 2.0)
+        }
+        player[i].ground = false
+        if player[i].vy > .0 && player[i].y > rung[ladderId].top - .12 {
+            player[i].vy = 3.8
+        }
+    }
+    if finish {
+        // Step across the lip while still gripping the upper rung.
+        player[i].climbing = true
+        player[i].vy = clamp((crossing[crossingId].ty +
+                    .045 - player[i].y) * 24.0, -2.0, 2.0)
+        player[i].vx = clamp((crossing[crossingId].tx - player[i].x) * 9.0, -3.6, 3.6)
+        player[i].vz = clamp((crossing[crossingId].tz - player[i].z) * 9.0, -3.6, 3.6)
+    }
+    let parts = 1 + int(max(abs(player[i].vx), abs(player[i].vz)) * DT / .155)
+    for k in 0..parts {
+        let x = player[i].x + player[i].vx * DT / real(parts)
+        let z = player[i].z + player[i].vz * DT / real(parts)
+        if !slide(i, x, player[i].z) {
+            player[i].vx = .0
+        }
+        if !slide(i, player[i].x, z) {
+            player[i].vz = .0
+        }
+    }
+    if !player[i].climbing {
+        player[i].vy = max(-32.0, player[i].vy - 20.0 * DT)
+    }
+    let body = height(i)
+    if !fits(player[i].x, player[i].y, player[i].z, body, .0) {
+        return
+    }
+    let targetY = player[i].y + player[i].vy * DT
+    if targetY <= support + .0005 {
+        player[i].y = support
+        player[i].ground = true
+        player[i].vy = .0
+    } else {
+        player[i].ground = false
+        player[i].y = min(targetY, ceiling - body)
+        if targetY >= ceiling - body {
+            player[i].vy = min(.0, player[i].vy)
+        }
+    }
+}

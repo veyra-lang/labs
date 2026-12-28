@@ -1,23 +1,16 @@
-import { readFileSync as read, writeFileSync as write, existsSync } from 'node:fs'
+import { writeFileSync as write } from 'node:fs'
 import { cpus, platform, arch } from 'node:os'
 import assert from 'node:assert/strict'
-import { compile, instantiate, version } from '../src/index.mjs'
+import { instantiate } from '../src/index.mjs'
 import { catalog } from '../gallery/catalog.mjs'
-import { workload, cases } from './lib/demo-work.mjs'
-import { createHash } from 'node:crypto'
+import { workload } from './lib/demo-work.mjs'
+import { demoMethod, demoRounds, prepareDemo, verifyDemoEvidence } from './demo-evidence.mjs'
 import { describeTrial, timeLabel } from '../gallery/measure.mjs'
 import { studies } from '../gallery/studies.mjs'
-const text = p => read(p, 'utf8')
 function build(meta) {
-  const paths =
-    meta.id === 'play'
-      ? ['profile', 'flight', 'bridge', 'bot'].map(k => 'game/' + k + '.vey')
-      : ['gallery/' + meta.id + '/sim.vey']
-  const inputs = paths.map(name => ({ name: name.split('/').at(-1), source: text(name) }))
-  if (meta.id !== 'play') inputs[0].name = meta.id + '.vey'
-  function program(options) {
-    const artifact = compile(inputs, options),
-      vm = instantiate(artifact),
+  const builds = prepareDemo(meta.id)
+  function program(artifact) {
+    const vm = instantiate(artifact),
       run = workload(meta.id, vm)
     const memory = vm.exports.memory ? new Uint8Array(vm.exports.memory.buffer) : new Uint8Array()
     const initial = memory.slice()
@@ -27,10 +20,10 @@ function build(meta) {
       memory.set(initial)
       globals.forEach((v, j) => (v.value = values[j]))
     }
-    return { artifact, vm, run, memory, reset, globals, times: [] }
+    return { run, memory, reset, globals, times: [] }
   }
-  const main = program({}),
-    baseline = program({ simd: false, optimize: false })
+  const main = program(builds.optimized),
+    baseline = program(builds.scalar)
   function check() {
     const a = main.run(),
       b = baseline.run()
@@ -65,7 +58,7 @@ function build(meta) {
     measure(main, n)
     measure(baseline, n)
   }
-  for (let j = 0; j < 15; j++) {
+  for (let j = 0; j < demoRounds; j++) {
     for (const candidate of j % 2 ? [main, baseline] : [baseline, main])
       candidate.times.push(+measure(candidate, n).toFixed(4))
   }
@@ -79,16 +72,10 @@ function build(meta) {
     baseline.globals.map(v => v.value),
   )
   check()
-  const median = values => values.slice().sort((a, b) => a - b)[7]
+  const median = values => values.toSorted((a, b) => a - b)[demoRounds >> 1]
   const optimized = median(main.times),
     scalar = median(baseline.times)
-  const { manifest, bytes } = main.artifact
-  const lines = inputs.reduce(
-    (sum, f) =>
-      sum + f.source.split('\n').filter(l => l.trim() && !l.trim().startsWith('//')).length,
-    0,
-  )
-  const [work, unit] = cases[meta.id]
+  const { work, unit } = builds.evidence
   const [entry, design, alternative, experiment, limit] = studies[meta.id]
   const trial = describeTrial(meta.id, {
     work,
@@ -118,16 +105,8 @@ function build(meta) {
   ]
   console.log(meta.id, optimized, scalar, 'µs ×', n, value)
   return {
-    paths,
-    sourceHashes: inputs.map(f => createHash('sha256').update(f.source).digest('hex')),
-    moduleHash: createHash('sha256').update(bytes).digest('hex'),
-    lines,
-    bytes: bytes.length,
-    memory: manifest.memory,
-    footprint: manifest.footprint,
-    work,
+    ...builds.evidence,
     value,
-    unit,
     batch: n,
     optimized,
     scalar,
@@ -142,10 +121,9 @@ const result = {
     cpu: cpus()[0].model,
     node: process.version,
     platform: platform() + ' ' + arch(),
-    version,
-    rounds: 15,
-    unit: 'µs',
+    ...demoMethod(),
   },
 }
 for (const meta of catalog) result[meta.id] = build(meta)
+verifyDemoEvidence(result)
 write('results/proof.json', JSON.stringify(result, null, 2) + '\n')

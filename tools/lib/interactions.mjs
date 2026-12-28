@@ -188,12 +188,14 @@ export async function auditDemo(p, meta, mobile) {
       return { all: 9, centreClosed: 8, allClosed: 4, csv: await download('export', '.csv') }
     }
     case 'sound': {
-      assert.ok((await read('difference')) > 28)
+      assert.ok((await read('difference')) > 20)
+      assert.ok(await p.locator('#listen').isHidden())
+      assert.ok(await p.locator('#save').isHidden())
       await slider('hz', 50)
       assert.equal(await read('hz'), 50)
       await slider('hz', 60)
-      const size = await download('save', '.wav')
-      assert.equal(size, 8 * 24000 * 2 + 44)
+      const size = await download('model-data', '.csv')
+      assert.ok(size > 341 * 20)
       return { db: await read('difference'), bytes: size }
     }
     case 'stack': {
@@ -268,11 +270,15 @@ export async function auditDemo(p, meta, mobile) {
     }
     case 'loop': {
       await p.locator('#pattern').selectOption('2')
-      await slider('tempo', 125)
-      assert.equal(await read('bpm'), 125)
-      const size = await download('export', '.wav')
-      assert.equal(2 * (await read('frames')) + 44, size)
-      return { bytes: size }
+      assert.equal(await read('cost'), 14)
+      await tap('#preview')
+      await tap('#apply')
+      assert.equal(await read('delivered'), 61)
+      assert.equal(await read('broken'), 0)
+      const bytes = await download('export', '.vcd')
+      await tap('#undo')
+      assert.equal(await read('cost'), 14)
+      return { delivered: 61, bytes, schedule: await download('save', '.json') }
     }
     case 'orbit': {
       await slider('force', 1.25)

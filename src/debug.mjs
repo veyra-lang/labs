@@ -30,6 +30,12 @@ export function wireDebug(mod, manifest) {
           fn: f.name,
           code,
           ...(f.generated ? { generated: true } : {}),
+          ...(code === 'V0000' && f.samples && s?.idx?.name === '$sample'
+            ? { beginSamples: true }
+            : {}),
+          ...(code === 'V0000' && f.samples && s?.kind === 'init' && s.t === f.samples.inputs[0]
+            ? { nextSample: true }
+            : {}),
           source: k,
           line,
           column: col ?? column,
@@ -38,6 +44,10 @@ export function wireDebug(mod, manifest) {
         }) - 1
       )
     },
+  }
+  if (mod.options.record) {
+    mod.debug.frame = imported('frame', 'void', 'int')
+    manifest.imports.push('debug.frame')
   }
   for (const fn of mod.funcs) fn.index += mod.imports.length - offset
   manifest.debug = { sites, files, lines }
@@ -66,7 +76,9 @@ export function debuggerFor({ sites, files, lines }) {
     breakFile
   const values = [],
     ring = []
-  let hits
+  let hits,
+    recorder,
+    trial = -1
   function locate(id) {
     const s = sites[id]
     return {
@@ -86,6 +98,7 @@ export function debuggerFor({ sites, files, lines }) {
       if (n != null && (!Number.isSafeInteger(n) || n < 1))
         throw RangeError('Lines and steps start at one.')
     total = 0
+    trial = -1
     limit = trace
     stopAt = step ?? Infinity
     position = skip
@@ -113,6 +126,12 @@ export function debuggerFor({ sites, files, lines }) {
     }))
   }
   return {
+    begin() {
+      trial = -1
+    },
+    observe(listener) {
+      recorder = listener
+    },
     watch,
     history,
     coverage,
@@ -122,9 +141,12 @@ export function debuggerFor({ sites, files, lines }) {
     hooks: {
       step(id) {
         const s = sites[id]
+        if (s.beginSamples) trial = -1
+        if (s.nextSample) trial++
         if (hits) hits[id]++
         if (limit) ring[total % limit] = id
         total++
+        if (recorder) return +recorder.accept(id, total)
         return +(
           total === stopAt ||
           (total > position &&
@@ -135,15 +157,29 @@ export function debuggerFor({ sites, files, lines }) {
       value(n) {
         values.push(n)
       },
+      frame(id) {
+        const s = sites[id]
+        const locals = Object.fromEntries(
+          s.visible.slice(0, values.length).map(([k, ty], i) => [k, typed(values[i], ty)]),
+        )
+        values.length = 0
+        if (recorder) recorder.frame(id, total, locals)
+        else throw new RuntimeFault(locate(id), { step: total, locals }, 'Paused before statement.')
+      },
       trap(id, a, b) {
         const s = sites[id],
           where = locate(id)
         const locals = Object.fromEntries(s.visible.map(([k, ty], i) => [k, typed(values[i], ty)]))
         values.length = 0
-        const data = { step: total, locals }
+        const data = { step: total, locals, ...(trial >= 0 ? { trial } : {}) }
         let message
         switch (s.code) {
           case 'V3001':
+            if (s.rangeLength !== undefined) {
+              Object.assign(data, { buffer: s.buffer, start: a, end: b, length: s.rangeLength })
+              message = `Cannot fill ${s.buffer} from ${a} to ${b}. Use 0 <= start <= end <= ${s.rangeLength}.`
+              break
+            }
             data.index = a
             data.length = b
             data.buffer = s.buffer
@@ -169,6 +205,32 @@ export function debuggerFor({ sites, files, lines }) {
             break
           case 'V3004':
             message = 'Execution budget exhausted.'
+            break
+          case 'V3007':
+            data.big = s.big.name
+            data.operation = s.big.operation
+            data.precision = s.big.precision
+            message =
+              data.big +
+              '.' +
+              data.operation +
+              ' failed. Check the ' +
+              data.precision +
+              '-digit capacity and any divisor.'
+            break
+          case 'V3006':
+            data.stream = s.random.name
+            data.operation = s.random.operation
+            data.actual = b
+            data.expected = a
+            message =
+              data.operation === 'roll'
+                ? 'A die needs at least one side.'
+                : 'Expected a non-empty random range with lo < hi. Received ' +
+                  b +
+                  ' and ' +
+                  a +
+                  '.'
             break
           case 'V3005': {
             const { name, operation, issue, capacity } = s.collection

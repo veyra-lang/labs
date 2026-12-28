@@ -6,6 +6,8 @@ import { cpus, platform, arch } from 'node:os'
 import { setImmediate as yieldLoop } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { createSheet } from '../packages/tools/index.mjs'
+import { Game, arenaProject, arenaRun } from '../packages/engine/play/index.mjs'
+import { compareRuns } from '../packages/engine/compare.mjs'
 import { rowLayout } from '../packages/react/layout.mjs'
 
 if (!global.gc) throw Error('Use node --expose-gc tools/stress.mjs')
@@ -57,7 +59,16 @@ async function fixed(path, name, ops, prepare, action) {
   const e = vm.exports,
     mem = e.memory,
     buffer = mem?.buffer
-  if (mem) assert.throws(() => mem.grow(1), RangeError)
+  if (mem) {
+    // Meshing is fixed-size. The optional debris system may reserve storage
+    // explicitly, so try one page past the declared maximum, never a valid
+    // growth request that would detach the host's current view.
+    const extra =
+      (vm.manifest.growth?.maximumPages ?? buffer.byteLength / 65536) - buffer.byteLength / 65536
+    assert.ok(extra >= 0)
+    assert.throws(() => mem.grow(extra + 1), RangeError)
+    assert.equal(mem.buffer, buffer)
+  }
   prepare?.(e)
   await stress(
     name,
@@ -70,7 +81,12 @@ async function fixed(path, name, ops, prepare, action) {
         if (a instanceof Float32Array || a instanceof Float64Array)
           assert.ok(a.every(Number.isFinite), path + ' produced a non-finite value')
     },
-    () => ({ memory: vm.manifest.memory, ...vm.manifest.footprint, bufferReplaced: false }),
+    () => ({
+      memory: vm.manifest.memory,
+      ...vm.manifest.footprint,
+      bufferReplaced: false,
+      ...(vm.manifest.growth ? { maximumPages: vm.manifest.growth.maximumPages } : {}),
+    }),
   )
 }
 const small = load('pub fn add(a:int,b:int)->int=a+b')
@@ -120,6 +136,25 @@ await fixed(
     }
   },
 )
+{
+  const { exports: game, manifest: map } = load(readSource('gallery/islands/sim.vey'))
+  game.init(902, false)
+  const initial = game.memory.buffer.byteLength
+  assert.ok(game.beginBlast())
+  const pool = game.memory.buffer
+  assert.ok(pool.byteLength > initial && pool.byteLength <= map.growth.maximumPages * 65536)
+  for (let trial = 0; trial < 32; ++trial) {
+    game.endBlast()
+    assert.ok(game.beginBlast())
+    assert.equal(game.memory.buffer, pool)
+  }
+  report.debris = {
+    initial,
+    reserved: pool.byteLength,
+    maximum: map.growth.maximumPages * 65536,
+    repeats: 32,
+  }
+}
 await fixed(
   'gallery/draw/sim.vey',
   'Local classifier inference',
@@ -211,6 +246,85 @@ await fixed(
       assert.equal(changes, n)
     },
     () => ({ memory: sheet.bytes + layout.bytes }),
+  )
+}
+{
+  const fresh = new WebAssembly.Module(compile(readSource('examples/grow.vey')).bytes)
+  let peak = 0
+  await stress(
+    'Empty, grow, reuse and release list storage',
+    24,
+    12,
+    n => {
+      for (let i = 0; i < n; i++) {
+        const vm = instantiate(fresh)
+        assert.equal(vm.exports.memory.buffer.byteLength, 0)
+        assert.equal(vm.call('main', 100001), 99999)
+        const block = vm.exports.memory.buffer
+        peak = Math.max(peak, block.byteLength)
+        assert.equal(vm.call('main', 3), 2)
+        assert.equal(vm.exports.memory.buffer, block)
+        assert.ok(block.byteLength <= vm.manifest.growth.maximumPages * 65536)
+      }
+    },
+    () => ({ initialBytes: 0, peakBytes: peak }),
+  )
+}
+{
+  const project = arenaProject()
+  const run = arenaRun()
+  const replay = new Game(project)
+  const loop = replay.loop
+  const checkpoints = loop.frameBytes
+  let high = 0
+  await stress(
+    'Rewind an arena and branch the command stream',
+    12,
+    10,
+    n => {
+      for (let i = 0; i < n; i++) {
+        if (replay.tick + 240 > run.length) replay.reset()
+        const start = replay.tick
+        for (const word of run.subarray(start, start + 240)) replay.step(word)
+        const end = replay.state
+        replay.seek(start + 120)
+        for (const word of run.subarray(start + 120, start + 240)) replay.step(word)
+        assert.deepEqual(replay.state, end)
+        high = Math.max(high, loop.historyBytes)
+        assert.ok(loop.historyBytes <= 6 * 1024 * 1024 + 36000 * 4)
+        assert.equal(loop.frameBytes, checkpoints)
+      }
+    },
+    () => ({ maxRetainedTapeBytes: high, bytesPerCheckpoint: checkpoints }),
+  )
+  replay.dispose()
+}
+{
+  const module = new WebAssembly.Module(compile('state t=0 pub fn step(i:int){ t+=i }').bytes)
+  const commands = Int32Array.from({ length: 3600 }, (_, i) => i & 31)
+  const create = () => {
+    const vm = instantiate(module)
+    return {
+      step: n => vm.call('step', n),
+      get state() {
+        return { t: vm.exports.t.value }
+      },
+    }
+  }
+  let bytes
+  await stress(
+    'Compare and release two recordings',
+    10,
+    10,
+    n => {
+      for (let i = 0; i < n; i++) {
+        const r = compareRuns(commands, create, create)
+        assert.equal(r.count, 0)
+        assert.equal(r.bytes, 3601 * 17)
+        bytes = r.bytes
+      }
+    },
+    () => ({ fields: 1, comparisonBytes: bytes, ticks: commands.length }),
   )
 }
 report.processMaxRssKiB = process.resourceUsage().maxRSS

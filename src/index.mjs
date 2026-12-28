@@ -1,28 +1,24 @@
+import { prepareCall } from './arguments.mjs'
 import { parse, Diagnostic } from './parser.mjs'
-import { gpuKernels } from './wgsl.mjs'
 export { prepareCompute } from './compute.mjs'
-import { lowerPackets } from './packets.mjs'
+export { prepareFlow } from './flow.mjs'
 export { packetCodec } from './packets.mjs'
-import { lowerCollections } from './collections.mjs'
+export { bigInteger } from './big.mjs'
 export { collection } from './collections.mjs'
-import { sourceScopes } from './scope.mjs'
-import { lowerText } from './text.mjs'
-import { lowerWorlds } from './world.mjs'
-import { lower } from './tensors.mjs'
 export { saveSafeTensors, loadSafeTensors } from './safetensors.mjs'
 export { saveWeights, loadWeights } from './weights.mjs'
-import { check } from './check.mjs'
-import { optimize } from './optimize.mjs'
-import { emit } from './emit.mjs'
-import { assemble } from './binary.mjs'
-import { wireDebug, debuggerFor, RuntimeFault } from './debug.mjs'
 export { RuntimeFault } from './debug.mjs'
 export { Diagnostic, parse }
+export { densityVolume } from './volume.mjs'
 export { voxelWorld, decodeFace } from './voxel.mjs'
 export { format } from './format.mjs'
 export { Timeline } from './timeline.mjs'
-export { LiveModule } from './live.mjs'
-export const version = '0.1.3'
+export { LiveModule, LiveCallError } from './live.mjs'
+export const version = '0.2.0'
+import { debuggerFor, RuntimeFault } from './debug.mjs'
+import { compilerInstance } from './compiler-instance.mjs'
+import { emitUnits } from './units.mjs'
+
 const typeView = { int: Int32Array, bool: Int32Array, real: Float32Array, double: Float64Array }
 const simdTest = Uint8Array.of(
   0,
@@ -58,119 +54,45 @@ const simdTest = Uint8Array.of(
 export function supportsSIMD() {
   return WebAssembly.validate(simdTest)
 }
-export function analyze(input, opts = {}) {
-  const options = { simd: true, metadata: true, fuel: false, maxBytes: 256 * 1024 * 1024, ...opts }
-  if (
-    !Number.isSafeInteger(options.maxBytes) ||
-    options.maxBytes < 0 ||
-    options.maxBytes > 0x7fff0000
-  )
-    throw RangeError('maxBytes must be an integer from 0 to 2,147,418,112.')
-  if (
-    options.fuel != null &&
-    typeof options.fuel !== 'boolean' &&
-    (!Number.isInteger(options.fuel) || options.fuel < 0 || options.fuel > 2147483647)
-  )
-    throw RangeError('Invalid execution budget.')
+
+// Both native and WebAssembly builds go through compiler/engine/*.vey.
+// The host transports source units and returns the emitted metadata.
+function generate(input, opts, target) {
+  const options = { metadata: true, ...opts }
+  if (options.record) options.debug = true
   if (options.debug) {
     if (options.metadata === false)
       throw Error('Debug builds require source locations. Remove --strip.')
     options.simd = false
     options.optimize = false
   }
-  if (
-    typeof input !== 'string' &&
-    (!Array.isArray(input) ||
-      input.some(f => !f || typeof f.name !== 'string' || typeof f.source !== 'string'))
-  )
-    throw TypeError('Expected source text or an array of named source files.')
-  const defs = Array.isArray(input)
-    ? input.flatMap(({ name, source }) => parse(source, name))
-    : parse(input, options.file)
-  sourceScopes(defs, { tests: options.tests })
-  const sequences = lowerCollections(defs, options)
-  const text = lowerText(sequences.defs, options)
-  const wire = lowerPackets(text.defs)
-  const expanded = lowerWorlds(wire.defs)
-  const normalized = lower(expanded.defs)
-  const mod = check(normalized.defs, options)
-  if (sequences.faults?.length && options.metadata && !options.debug) {
-    mod.collectionFault = {
-      kind: 'state',
-      name: '$collectionFault',
-      index: mod.states.length,
-      ty: 'int',
-      value: 0,
-    }
-    mod.states.push(mod.collectionFault)
+  try {
+    return emitUnits(compilerInstance(), input, options, target)
+  } catch (error) {
+    if (error.name !== 'CompilerDiagnostic') throw error
+    const location = { file: { name: error.file, lines: [] }, line: error.line, col: error.column }
+    location.file.lines[error.line - 1] = error.excerpt
+    const report = new Diagnostic(location, error.message, error.sourceCode, error.hint)
+    report.length = error.length
+    report.offset = error.offset
+    throw report
   }
-  if (options.fuel) {
-    mod.fuel = {
-      kind: 'state',
-      name: '$fuel',
-      index: mod.states.length,
-      ty: 'int',
-      value: typeof options.fuel === 'number' ? options.fuel : 100000,
-    }
-    mod.states.push(mod.fuel)
-  }
-  if (options.optimize !== false) optimize(mod)
-  else for (const f of mod.funcs) f.canTrap = true
-  const payload = mod.arrays.reduce(
-    (n, a) => n + (a.kind === 'mask' ? Math.ceil(a.size / 8) : a.bytes),
-    0,
-  )
-  const footprint = {
-    payload,
-    alignment: mod.bytes - payload,
-    pages: Math.ceil(mod.bytes / 65536),
-    unused: Math.ceil(mod.bytes / 65536) * 65536 - mod.bytes,
-    globals: mod.states.reduce((n, s) => n + (s.ty === 'double' ? 8 : 4), 0),
-  }
-  const manifest = {
-    footprint,
-    ...(sequences.collections.length ? { collections: sequences.collections } : {}),
-    ...(mod.collectionFault ? { collectionFaults: sequences.faults } : {}),
-    packets: wire.packets,
-    tests: text.tests,
-    version,
-    worlds: expanded.worlds,
-    compute: gpuKernels(mod, normalized.kernels),
-    networks: normalized.networks,
-    kernels: normalized.kernels,
-    memory: Math.ceil(mod.bytes / 65536) * 65536,
-    arrays: mod.arrays,
-    globals: mod.states.map(({ name, ty }) => ({ name, ty })),
-    functions: mod.funcs
-      .filter(f => f.pub)
-      .map(f => ({
-        name: f.name,
-        result: f.ty,
-        params: f.params.map(p => ({
-          name: p.id.text,
-          type: p.ty,
-          ...(p.defaultValue ? { default: p.defaultValue.value } : {}),
-        })),
-      })),
-    imports: mod.imports.map(f => f.name),
-    optimizations: mod.optimizations,
-  }
-  return { mod, manifest }
 }
+
+export function analyze(input, opts = {}) {
+  const manifest = generate(input, opts, 'inspect')
+  return { manifest }
+}
+
 export function compile(input, opts = {}) {
-  const { mod, manifest } = analyze(input, opts)
-  const { options } = mod
-  if (options.debug) wireDebug(mod, manifest)
-  for (const f of mod.funcs) emit(mod, f)
-  const bytes = assemble(mod, manifest)
-  if (!WebAssembly.validate(bytes)) {
-    if (options.simd && !supportsSIMD())
-      throw Error('This engine lacks WebAssembly SIMD support. Use simd: false.')
-    new WebAssembly.Module(bytes) // Ask the engine for the precise offset and reason.
-    throw Error('WebAssembly validation failed.')
-  }
-  return { bytes, manifest }
+  const result = generate(input, opts, 'wasm')
+  const manifest =
+    opts.metadata === false
+      ? analyze(input, opts).manifest
+      : readManifest(new WebAssembly.Module(result.bytes))
+  return { ...result, manifest }
 }
+
 export function readManifest(module) {
   const part = WebAssembly.Module.customSections(module, 'veyra')[0]
   if (!part) return null
@@ -201,21 +123,66 @@ export function instantiate(artifact, imports = { math: Math }) {
   for (const a of manifest?.arrays ?? []) {
     const mask = a.kind === 'mask'
     const View = mask ? Uint32Array : a.storage === 'byte' ? Uint8Array : typeView[a.ty]
-    arrays[a.name] = new View(
-      exports.memory.buffer,
-      a.offset,
-      mask ? Math.ceil(a.size / 32) : a.size,
-    )
+    const fixed = mask ? Math.ceil(a.size / 32) : a.size
+    if (!manifest.growth) arrays[a.name] = new View(exports.memory.buffer, a.offset, fixed)
+    else {
+      let cache
+      Object.defineProperty(arrays, a.name, {
+        enumerable: true,
+        get() {
+          const buffer = exports.memory.buffer
+          const base = a.offset + (a.flex ? exports[a.flex.start].value : 0)
+          const n = a.flex ? exports[a.flex.room].value : fixed
+          if (base < a.offset || n < 0 || n > fixed)
+            throw RangeError('Invalid growable array state.')
+          if (!cache || cache.buffer !== buffer || cache.byteOffset !== base || cache.length !== n)
+            cache = new View(buffer, base, n)
+          return cache
+        },
+      })
+    }
   }
-  const fault = exports.$collectionFault
+  const fault = exports.$collectionFault,
+    invalid = exports.$randomFault,
+    overflow = exports.$bigFault
   function invoke(name, args) {
-    if (!fault) return exports[name](...args)
-    fault.value = 0
+    inspector?.begin()
+    if (!fault && !invalid && !overflow) return exports[name](...args)
+    if (overflow) overflow.value = 0
+    if (fault) fault.value = 0
+    if (invalid) invalid.value = 0
     try {
       return exports[name](...args)
     } catch (error) {
-      const site = manifest?.collectionFaults?.[fault.value - 1]
-      fault.value = 0
+      const wide = manifest?.bigFaults?.[overflow?.value - 1]
+      if (overflow) overflow.value = 0
+      if (wide && error instanceof WebAssembly.RuntimeError) {
+        const { file, line, column, operation, precision } = wide
+        throw new RuntimeFault(
+          { file, line, column, fn: wide.fn ?? name, code: 'V3007', excerpt: '' },
+          { step: 0, locals: {}, big: wide.name, operation, precision },
+          wide.name +
+            '.' +
+            operation +
+            ' failed. Check the ' +
+            precision +
+            '-digit capacity and any divisor.',
+        )
+      }
+      const range = manifest?.randomFaults?.[invalid?.value - 1]
+      const site = manifest?.collectionFaults?.[fault?.value - 1]
+      if (fault) fault.value = 0
+      if (invalid) invalid.value = 0
+      if (range && error instanceof WebAssembly.RuntimeError) {
+        const { file, line, column, operation } = range
+        throw new RuntimeFault(
+          { file, line, column, fn: range.fn ?? name, code: 'V3006', excerpt: '' },
+          { step: 0, locals: {}, stream: range.name, operation },
+          operation === 'roll'
+            ? 'A die needs at least one side.'
+            : 'Expected a non-empty random range with lo < hi.',
+        )
+      }
       if (!site || !(error instanceof WebAssembly.RuntimeError)) throw error
       const { file, line, column, operation, capacity, issue } = site
       const label = site.name + '.' + operation
@@ -226,7 +193,7 @@ export function instantiate(artifact, imports = { math: Math }) {
             ? label + ' cannot read an empty collection.'
             : label + ' exceeds capacity ' + capacity + '.'
       throw new RuntimeFault(
-        { file, line, column, fn: name, code: 'V3005', excerpt: '' },
+        { file, line, column, fn: site.fn ?? name, code: 'V3005', excerpt: '' },
         { step: 0, locals: {}, collection: site.name, operation, capacity },
         message,
       )
@@ -235,15 +202,7 @@ export function instantiate(artifact, imports = { math: Math }) {
   function call(name, ...args) {
     if (typeof exports[name] !== 'function') throw Error(`No exported function named ${name}.`)
     const fn = manifest?.functions.find(f => f.name === name)
-    if (fn) {
-      if (args.length > fn.params.length) throw Error('Too many arguments.')
-      for (const [i, p] of fn.params.entries()) {
-        if (args[i] === undefined) {
-          if (p.default === undefined) throw Error(`Missing argument ${p.name}.`)
-          args[i] = p.default
-        }
-      }
-    }
+    prepareCall(name, args, fn, exports[name].length)
     const value = invoke(name, args)
     return fn?.result === 'bool' ? !!value : value
   }

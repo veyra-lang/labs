@@ -182,80 +182,193 @@ export default function make(app) {
     auto = false,
     pressed = false,
     carry = 0,
-    lastHeld = false,
-    rewind = false
-  function reset() {
-    e.reset(difficulty)
-    pressed = false
-    lastHeld = false
-    carry = 0
-    history.clear()
-  }
-  app.select(
+    rewind = false,
+    slower = true
+  let rewindSteps = 0,
+    activePointer = null,
+    signature = ''
+  const scene = app.select(
     'course',
     [
-      [0, tr('Долина', 'Valley')],
-      [1, tr('Перевал', 'Mountain pass')],
+      [0, () => tr('Долина', 'Valley')],
+      [1, () => tr('Перевал', 'High pass')],
     ],
     v => {
       difficulty = +v
       reset()
     },
   )
-  const assist = app.button('watch', tr('Показать ритм', 'Watch the rhythm'), b => {
-    auto = !auto
-    b.classList.toggle('active', auto)
-    reset()
-    b.textContent = auto
-      ? tr('Играть самому', 'Take control')
-      : tr('Показать ритм', 'Watch the rhythm')
-  })
+  app.localize(() => scene.setAttribute('aria-label', tr('Трасса', 'Course')))
+  const swing = app.button(
+    'swing',
+    '',
+    () => {
+      if (auto) {
+        reset()
+        return
+      }
+      if (get('phase') === -1 || get('phase') === 2) {
+        reset()
+        return
+      }
+      if (get('attached') >= 0) e.release()
+      else e.grab()
+      sync()
+    },
+    'action',
+  )
+  const assist = app.button('watch', '', () => reset(!auto))
+  const slow = app.button(
+    'slow',
+    () => tr('Замедление', 'Slow cues'),
+    () => {
+      slower = !slower
+      sync()
+    },
+  )
   const rewindButton = app.button(
     'reverse',
-    tr('Удерживать для отмотки', 'Hold to rewind'),
-    () => {},
+    () => tr('Отмотать', 'Rewind'),
+    (_, ev) => {
+      if (!ev.detail) rewindBy(75)
+    },
   )
+  const signal = document.createElement('div')
+  signal.id = 'silkSignal'
+  signal.setAttribute('role', 'status')
+  app.extra.append(signal)
+  app.hint(() => tr('Удерживай экран или нажимай «Зацепиться».', 'Hold the scene or tap Hook.'))
+  function sync() {
+    const cue = e.cue(),
+      end = get('phase') === 2 || get('phase') === -1
+    const key = [
+      cue,
+      end,
+      auto,
+      pressed,
+      slower,
+      !!history.length,
+      get('wrapped'),
+      get('wraps'),
+      get('launch'),
+      get('attached'),
+      get('course'),
+    ].join()
+    if (key === signature) return
+    signature = key
+    const action = auto
+      ? tr('Играть', 'Play')
+      : end
+        ? tr('Ещё раз', 'Again')
+        : cue === 0 || cue === 3
+          ? tr('Зацепиться', 'Hook')
+          : cue === 2
+            ? tr('Отпустить', 'Release')
+            : cue === 1
+              ? tr('Держись', 'Hold')
+              : cue === 4
+                ? tr('Посадка', 'Landing')
+                : tr('Летим', 'Glide')
+    if (swing.textContent !== action) swing.textContent = action
+    swing.disabled = !auto && !end && ![0, 2, 3].includes(cue)
+    swing.setAttribute('aria-pressed', String(get('attached') >= 0))
+    swing.classList.toggle('release', cue === 2)
+    assist.textContent = auto
+      ? tr('Играть самому', 'Take control')
+      : tr('Показать ритм', 'Watch rhythm')
+    assist.classList.toggle('active', auto)
+    assist.setAttribute('aria-pressed', String(auto))
+    slow.setAttribute('aria-pressed', String(slower))
+    slow.classList.toggle('active', slower)
+    slow.disabled = auto
+    rewindButton.disabled = !history.length || auto
+    app.c.style.cursor = auto || end ? 'pointer' : pressed ? 'grabbing' : 'grab'
+    const text =
+      cue === 5
+        ? get('course') === 1
+          ? tr('Перевал пройден', 'Over the pass')
+          : tr('Долина пройдена', 'Across the valley')
+        : cue < 0
+          ? tr('Падение', 'Fall')
+          : get('launch')
+            ? tr('Прыжок с выступа', 'Spring jump')
+            : get('wrapped')
+              ? tr('Новая опора', 'Pivot shifted')
+              : tr('Перегибы ', 'Pivots ') + get('wraps') + ' / 4'
+    if (signal.textContent !== text) signal.textContent = text
+  }
+  function reset(demo = false) {
+    e.reset(difficulty)
+    auto = demo === true
+    pressed = false
+    rewind = false
+    activePointer = null
+    carry = 0
+    rewindSteps = 0
+    history.clear()
+    sync()
+  }
+  function rewindBy(n) {
+    if (!history.length || auto) return
+    rewindSteps += history.rewind(n)
+    pressed = false
+    carry = 0
+    sync()
+  }
   rewindButton.onpointerdown = ev => {
     rewindButton.setPointerCapture(ev.pointerId)
+    rewindSteps = 0
     rewind = true
   }
-  rewindButton.onlostpointercapture = rewindButton.onpointerup = () => (rewind = false)
-  app.hint(tr('Пробел — трос · R — отмотка', 'Space to hook · R to rewind'))
+  rewindButton.onpointerup = () => {
+    if (rewindSteps < 36) rewindBy(75 - rewindSteps)
+    rewind = false
+  }
+  rewindButton.onlostpointercapture = rewindButton.onpointercancel = () => {
+    rewind = false
+  }
   reset()
-  function down() {
+  function down(p) {
     if (auto) {
-      assist.click()
+      reset()
       return
     }
+    if (activePointer != null && p?.id !== activePointer) return
     if (get('phase') === -1 || get('phase') === 2) reset()
+    activePointer = p?.id ?? null
     pressed = true
     e.grab()
+    sync()
   }
-  function up() {
+  function up(p) {
+    if (activePointer != null && p?.id !== activePointer) return
+    if (!pressed) return
+    activePointer = null
     pressed = false
     if (!auto) e.release()
+    sync()
   }
   function update(dt) {
-    carry += dt * 120
-    if (rewind || app.keys.has('KeyR')) {
-      if (history.length) history.rewind(Math.max(1, Math.floor(carry) * 2))
-      carry = 0
+    if (!auto && (rewind || app.keys.has('KeyR'))) {
+      if (dt > 0) rewindBy(Math.max(1, Math.round(dt * 240)))
       return
     }
+    const cue = e.cue()
+    const factor = !auto && slower && (cue === 2 || cue === 3) ? 0.26 : 1
+    carry += dt * 120 * factor
     while (carry >= 1) {
       carry--
       if (auto) {
         if (get('phase') === 0) e.grab()
-        if (get('timing') && get('attached') >= 0 && get('x') - a['branch.x'][get('attached')] > 78)
-          e.release()
-        if (get('attached') < 0 && get('next') < 11 && get('x') > a['branch.x'][get('next')] - 165)
-          e.grab()
-      } else if (!pressed && get('attached') >= 0) e.release()
+        if (e.cue() === 2 && get('x') - get('anchorX') > 78) e.release()
+        if (e.cue() === 3) e.grab()
+      } else if (pressed && get('attached') < 0 && e.cue() === 3) e.grab()
       if (get('phase') === 1) {
         history.save()
         e.step()
       }
     }
+    sync()
   }
   function draw(t) {
     const { w, h, phone } = app
@@ -298,11 +411,11 @@ export default function make(app) {
     const random = rng(1302)
     for (let j = -1; j < 12; j++) {
       const left = j === -1 ? -83 : j === 11 ? 3720 : a['branch.x'][j]
-      const top = j === -1 ? 321 : j === 11 ? 330 : a['branch.y'][j]
+      const top = j === -1 ? 305 + e.foot() : j === 11 ? e.ledge() : a['branch.y'][j]
       if (left < x - 0.4 * sc - 200 || left > x + sc + 200) continue
       const side = j % 2 === 0 ? 1 : -1
       if (j < 0 || j === 11) {
-        const edge = j < 0 ? 14 : 3577
+        const edge = j < 0 ? 14 : e.edge()
         const base = j < 0 ? -sc : 4400
         shape(
           g,
@@ -316,7 +429,27 @@ export default function make(app) {
           ],
           ink,
         )
-        pine(g, j < 0 ? -90 : 3690, top, 1.8, side * -0.5, ink, random)
+        pine(g, j < 0 ? -145 : 4010, top, 1.8, side * -0.5, ink, random)
+        if (j === 11) {
+          line(
+            g,
+            [
+              [edge + 35, top],
+              [edge + 35, top - 97],
+            ],
+            ink,
+            3.8,
+          )
+          shape(
+            g,
+            [
+              [edge + 35, top - 97],
+              [edge + 92, top - 88],
+              [edge + 35, top - 68],
+            ],
+            vermilion,
+          )
+        }
         continue
       }
       // A living cantilever reaches in from the top of the scroll.
@@ -348,16 +481,63 @@ export default function make(app) {
       circle(g, left, top, active ? 12 : 8, vermilion)
       circle(g, left, top, 4, paper)
       if (active) circle(g, left, top, 18 + 3 * Math.sin(t * 5), null, vermilion, 2)
-      if (b === j)
+      if (a['branch.peg'][j]) {
+        const py = top + a['branch.drop'][j]
+        // A shorter pivot sits on the end of the spring spar. Ink wash
+        // places its support in the background, clear of the runner.
         line(
           g,
           [
-            [left, top],
-            [x + 10, y - 16],
+            [left + side * 90, top - 54],
+            [left + side * 108, py - 44],
+            [left + side * 66, py - 7],
+            [left, py],
           ],
-          vermilion,
-          3.4,
+          '#263b3483',
+          8,
         )
+        line(
+          g,
+          [
+            [left + side * 13, py],
+            [left + side * 56, py - 6],
+          ],
+          ink,
+          7,
+        )
+        line(
+          g,
+          [
+            [left + side * 61, py - 9],
+            [left + side * 93, py - 34],
+          ],
+          ink,
+          4,
+        )
+        const caught = b === j && get('wrapped')
+        circle(g, left, py, 12, ink)
+        circle(g, left, py, 8, caught || j === 10 ? vermilion : '#b49362')
+        circle(g, left, py, 3, paper)
+        if (caught) circle(g, left, py, 16 + 18 * get('rebound'), null, vermilion, 2.1)
+        if (j === 10)
+          shape(
+            g,
+            [
+              [left + 8, py - 6],
+              [left + 35, py - 10],
+              [left + 28, py + 27],
+              [left + 16, py + 17],
+              [left + 8, py + 30],
+            ],
+            vermilion,
+          )
+      }
+      if (b === j) {
+        const route = [[left, top]]
+        if (get('wrapped')) route.push([get('anchorX'), get('anchorY')])
+        route.push([x, y])
+        line(g, route, vermilion, 3.5)
+      }
     }
     for (let j = 20; j >= 1; j--) {
       const i = j - 1
@@ -377,38 +557,83 @@ export default function make(app) {
     }
     g.restore()
     rect(g, 0, 0, w, h, grain)
+    rect(g, 0, 0, w, 118, gradient(g, 0, 0, 0, 118, paper, [0.63, paper + 'fa'], paper + '00'))
     const m = phone ? 18 : 48
     title(g, tr('Алая нить', 'Red Thread'), m, phone ? 54 : 51, phone ? 42 : 54, ink)
-    mono(g, Math.max(0, Math.floor(x / 10)) + ' / 360 m', w - m, 49, phone ? 13 : 18, ink, 'right')
+    mono(
+      g,
+      Math.floor(clamp(x, 0, e.finish()) / 10) + tr(' / 360 м', ' / 360 m'),
+      w - m,
+      49,
+      phone ? 13 : 18,
+      ink,
+      'right',
+    )
     rect(g, w - m - (phone ? 125 : 230), 71, phone ? 125 : 230, 2, '#beaf8e')
-    rect(g, w - m - (phone ? 125 : 230), 71, (phone ? 125 : 230) * clamp(x / 3600), 3, vermilion)
+    rect(
+      g,
+      w - m - (phone ? 125 : 230),
+      71,
+      (phone ? 125 : 230) * clamp(x / e.finish()),
+      3,
+      vermilion,
+    )
+    const cue = e.cue()
     const label =
       state === 2
-        ? tr('Долина пройдена', 'Across the valley')
+        ? tr('Ветки ', 'Branches ') + get('catches') + ' / 11'
         : state < 0
-          ? tr('Попробуй ещё раз', 'Try again')
+          ? get('wallHit')
+            ? tr('Слишком низко', 'Too low')
+            : tr('Попробуй ещё раз', 'Try again')
           : state === 0
-            ? tr('Зажми, чтобы зацепиться', 'Hold to catch the branch')
-            : get('timing')
+            ? tr('Зацепись за сосну', 'Catch the pine')
+            : cue === 2
               ? tr('Отпусти!', 'Release!')
               : b >= 0
-                ? tr('Держи…', 'Hold…')
-                : tr('Лови следующую ветку', 'Catch the next branch')
-    rect(g, 0, h - 140, w, 140, gradient(g, 0, h - 140, 0, h, '#f3e8cd00', paper, paper))
-    title(g, label, w / 2, h - 68, phone ? 31 : 43, get('timing') ? vermilion : ink, 'center')
-    txt(
-      g,
+                ? tr('Держись…', 'Hold…')
+                : cue === 3
+                  ? tr('Лови ветку!', 'Hook now!')
+                  : cue === 4
+                    ? tr('К берегу', 'To the ledge')
+                    : tr('Летим…', 'Glide…')
+    const tip =
       state === 2
         ? get('elapsed').toFixed(2) + tr(' с · Нажми для повтора', ' s · Tap to restart')
-        : tr('Отпусти на подъёме, чтобы набрать высоту', 'Let go on the upswing to gain height'),
+        : state < 0
+          ? tr('Отмотай полёт и отпусти на подъёме', 'Rewind and release on the upswing')
+          : auto
+            ? tr('Показ ритма. Нажми, чтобы сыграть.', 'Watch the rhythm. Tap to play.')
+            : state === 0
+              ? tr('Зажми экран или используй кнопку', 'Hold the scene or use the button')
+              : get('wrapped')
+                ? tr(
+                    'Шарф огибает выступ. Дуга стала короче.',
+                    'The scarf wraps the peg. The arc is shorter.',
+                  )
+                : cue === 4
+                  ? tr('Ноги должны коснуться края сверху.', 'Land on top of the ledge.')
+                  : tr(
+                      'Отпусти на подъёме, чтобы набрать высоту',
+                      'Let go on the upswing to gain height',
+                    )
+    rect(g, 0, h - 140, w, 140, gradient(g, 0, h - 140, 0, h, '#f3e8cd00', paper, paper))
+    title(
+      g,
+      label,
       w / 2,
-      h - 25,
-      phone ? 13 : 15,
-      '#655446',
+      h - 68,
+      phone ? 34 : 43,
+      cue === 2 || cue === 3 ? vermilion : ink,
       'center',
     )
+    txt(g, tip, w / 2, h - 25, phone ? 14 : 15, '#655446', 'center')
   }
   return {
+    language() {
+      signature = ''
+      sync()
+    },
     draw,
     update,
     reset,
@@ -421,7 +646,12 @@ export default function make(app) {
       if (k === 'Space') up()
     },
     pause(b) {
-      if (b) pressed = false
+      if (b) {
+        pressed = false
+        activePointer = null
+        rewind = false
+      }
+      app.bar.inert = b
     },
   }
 }

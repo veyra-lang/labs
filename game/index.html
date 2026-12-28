@@ -34,9 +34,10 @@
     <section class="intro on-menu">
       <div class="kicker"><b></b><span data-en="3 sectors">3 сектора</span><u></u><span data-en="6.9 km">6,9 км</span></div>
       <h1><span data-en="Skyline">Предел</span><br><span data-en="Rush">неба</span><span class="slashes"><b></b><b></b><b></b></span></h1>
-      <p data-en="Fly through 24 gates. Hit the centre for extra points and boost energy.">Пролети через 24 кольца. За попадание в центр получишь больше очков и энергии.</p>
+      <p data-en="Tap each gate marker or drag to steer through 24 gates. Train a wingman for the paired course.">Нажимай на метки колец или веди корабль вручную. Для парной гонки обучи напарника.</p>
       <div class="launch">
         <button id="play" class="cut primary"><i data-icon="play"></i><span data-en="Fly">Лететь</span></button>
+        <button id="pair" class="cut secondary"><i data-icon="brain"></i><span data-en="Fly pair">В паре</span></button>
         <button id="demo" class="cut secondary"><i data-icon="pilot"></i><span data-en="Autopilot">Автопилот</span></button>
       </div>
       <div id="record" hidden></div>
@@ -54,7 +55,10 @@
     <div id="hud" class="on-play">
       <section id="progress"><div id="progressTitle"><span id="gateN"></span><span id="elapsed"></span></div><div id="track"></div></section>
       <div id="event"><b></b><span></span></div>
-      <div id="target"><div></div><b></b></div>
+      <button id="target" type="button"><span></span><b></b></button>
+      <div id="wingLine" hidden></div>
+      <button id="shortcut" hidden></button>
+      <div id="routeHelp" hidden></div>
       <div id="readout"><div><strong id="speed">0</strong><small data-en="km/h">км/ч</small></div>
         <div class="meter"><i data-icon="flash"></i><div id="battery"><b></b></div></div>
       </div>
@@ -97,13 +101,14 @@
         <button class="primary cut" id="applySettings"><span data-en="Apply">Применить</span><i data-icon="check"></i></button>
       </section>
       <section id="lab" role="dialog" aria-labelledby="labTitle" aria-modal="true" hidden>
-        <div class="labTop"><div><i data-icon="code"></i><h2 id="labTitle">Veyra</h2><small>0.1.1</small></div>
-          <button class="round glass" id="closeLab" aria-label="Закрыть"><i data-icon="close"></i></button></div>
+        <div class="labTop"><div><i data-icon="code"></i><h2 id="labTitle">Veyra</h2><small id="runtimeVersion"></small></div>
+          <a class="sourceKit" href="../projects/play.zip" download="play.zip" data-en="Project">Проект</a><button class="round glass" id="closeLab" aria-label="Закрыть"><i data-icon="close"></i></button></div>
         <nav class="tabs">
-          <button data-tab="profile" data-en="Flight model">Полёт</button>
-          <button data-tab="ai" data-en="Neural pilot">Нейропилот</button>
-          <button data-tab="examples" data-en="Playground">Примеры</button>
-          <button data-tab="bench" data-en="Benchmarks">Сравнение</button>
+          <button data-tab="profile"><span data-en="Flight model">Полёт</span><span data-en="Flight">Полёт</span></button>
+          <button data-tab="ai"><span data-en="Neural pilot">Нейропилот</span><span data-en="Pilot">Пилот</span></button>
+          <button data-tab="examples"><span data-en="Playground">Примеры</span><span data-en="Code">Код</span></button>
+          <button data-tab="bench"><span data-en="Benchmarks">Сравнение</span><span data-en="Speed">Замеры</span></button>
+          <button data-tab="study" data-en="Study">Разбор</button>
         </nav>
         <div id="editorView">
           <div class="editorTop"><select id="snippet" aria-label="Программа"></select>
@@ -117,24 +122,46 @@
         <div id="aiView" hidden>
           <div class="aiScroll">
             <h3 data-en="Train a pilot in this tab">Обучи пилота в этой вкладке</h3>
-            <p data-en="A controller flies 12 courses. A small network learns from its inputs and then flies 8 other courses on its own. No magnetic assist. No server.">Обычный контроллер летит по 12 трассам. Нейросеть учится на его действиях и сама проходит 8 других трасс. Без помощи при наведении. Всё обучение идёт на устройстве.</p>
-            <div class="diagrams">
-              <figure><figcaption data-en="Network · 97 parameters">Сеть · 97 параметров</figcaption><div id="graph"></div>
-                <small data-en="4 inputs · 16 hidden units · 1 axis">4 входа · 16 нейронов · 1 ось</small></figure>
-              <figure><figcaption data-en="Training error per batch">Ошибка по сериям обучения</figcaption><div id="curve"></div><small id="loss"></small></figure>
+            <p id="teacherIntro" data-en="The teacher steers by the distance to the next gate and the ship’s velocity. The menu autopilot follows a preset curve. Learn from 12 courses and test on 8 others, all on your device.">Учитель учитывает расстояние до кольца и скорость корабля. Автопилот в меню следует по готовой кривой. Сеть учится у учителя на 12 трассах и проходит ещё 8 для проверки. Всё на твоём устройстве.</p>
+            <div id="pilotChoice"><label for="flightRole" data-en="Flight">Полёт</label>
+              <select id="flightRole">
+                <option value="solo" data-en="Neural pilot">Нейропилот</option>
+                <option value="pair" data-en="You and a trained wingman">В паре с нейропилотом</option>
+                <option value="teacher" data-en="Watch the teacher">Полёт учителя</option>
+              </select>
             </div>
-            <div id="grades"></div>
             <div id="aiTune">
-              <select id="format" aria-label="Model"><option value="int8" data-en="8-bit weights · 244 B">8 бит · 244 байта</option><option value="f32" data-en="32-bit weights · 416 B">32 бита · 416 байт</option></select>
+              <select id="format" aria-label="Model"><option value="int8" data-en="8-bit · 244 B">8 бит · 244 Б</option><option value="f32" data-en="32-bit · 416 B">32 бита · 416 Б</option></select>
               <select id="course" aria-label="Course"></select>
-              <button id="modelSave" class="mini"><i data-icon="download"></i><span>.vyn</span></button>
+              <button id="modelSave" class="mini"><i data-icon="download"></i><span data-en="Save .vyn">Сохранить</span></button>
               <button id="modelLoad" class="mini"><i data-icon="back"></i><span data-en="Import">Открыть</span></button>
               <input id="modelFile" type="file" accept=".vyn" hidden>
             </div>
+            <p id="roleHint"></p>
+            <div class="diagrams">
+              <figure><figcaption id="networkTitle" data-en="Network · 97 parameters">Сеть · 97 параметров</figcaption><div id="graph"></div>
+                <small id="weightInfo"></small></figure>
+              <figure><figcaption data-en="Training error per batch">Ошибка по сериям обучения</figcaption><div id="curve"></div><small id="loss"></small></figure>
+            </div>
+            <div id="grades"></div>
+            <p id="testError" hidden></p>
           </div>
           <div class="editorBase"><output id="training" aria-live="polite"></output><button class="secondary cut" id="teach"><i data-icon="brain"></i><span data-en="Train">Обучить</span></button>
             <button class="primary cut" id="deploy" disabled><i data-icon="play"></i><span data-en="Fly with AI">В полёт</span></button></div>
         </div>
+        <article id="flightStudy" hidden tabindex="0" aria-labelledby="studyTitle">
+          <h3 id="studyTitle"></h3>
+          <p data-en="Two copies fly the first 240 ticks of course 101 with identical controls. This takes two seconds of game time. Your ship stays where you left it.">Две копии корабля проходят 240 шагов трассы 101 с одинаковым управлением. Это две секунды игрового времени. Твой корабль останется на месте.</p>
+          <div class="trialResults" aria-live="polite">
+            <div><span data-en="Original model">Исходная модель</span><strong id="originalDistance"></strong></div>
+            <div><span data-en="Applied model">Текущая модель</span><strong id="appliedDistance"></strong></div>
+          </div>
+          <p id="trialNote" role="status"></p>
+          <section><h4 data-en="Try it">Попробуй сам</h4><p id="studyTry"></p></section>
+          <section><h4 data-en="What Veyra does">Что делает Veyra</h4><p id="studyDesign"></p></section>
+          <section><h4 data-en="Three ways to steer">Три способа управления</h4><p id="studyAlt"></p></section>
+          <section><h4 data-en="Limits">Ограничения</h4><p id="studyLimit"></p></section>
+        </article>
         <div id="benchView" hidden>
           <h3 data-en="How fast is this device?">Насколько быстро работает это устройство?</h3>
           <p id="method" data-en="Three tasks. Same inputs and byte-for-byte result checks. Rust and C++ use optimised WebAssembly with SIMD. Lower times are better.">Три задачи с одинаковыми данными и побайтовой проверкой результата. Rust и C++ собраны в WebAssembly с оптимизацией и векторными инструкциями. Меньше времени — лучше.</p>

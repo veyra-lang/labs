@@ -1,5 +1,6 @@
 import { chromium, webkit } from 'playwright-core'
 import { readFileSync as read, mkdirSync } from 'node:fs'
+import { highlightFor } from '../gallery/highlights.mjs'
 import { catalog } from '../gallery/catalog.mjs'
 import assert from 'node:assert/strict'
 import { displaySource } from './style.mjs'
@@ -19,7 +20,16 @@ try {
   const entries = catalog.slice(1).filter(t => t.id === 'islands' || args.includes('--all'))
   for (const entry of entries) {
     const id = entry.id
-    const p = await browser.newPage({ viewport: { width: 1370, height: 922 } })
+    const p = await browser.newPage({ viewport: { width: 1370, height: 922 }, hasTouch: true })
+    await p.addInitScript(() =>
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async value => {
+            window.copiedCode = value
+          },
+        },
+      }),
+    )
     p.setDefaultTimeout(11000)
     p.on('pageerror', msg => errors.push([id, msg.message]))
     const expected = read('gallery/' + id + '/sim.vey', 'utf8')
@@ -27,7 +37,56 @@ try {
     const goto = root + entry.url + 'index.html?capture=1&lang=ru'
     await p.goto(goto + (id === 'islands' ? '#fn-station' : ''))
     await p.waitForFunction(() => window.sample)
-    if (id !== 'islands') await p.click('#code')
+    await p.evaluate(() => document.fonts.ready)
+    if (id === 'islands') {
+      assert.equal(await p.locator('#source-jump').inputValue(), 'station')
+      await p.click('#show-focus')
+    } else await p.click('#code')
+    const idea = highlightFor(id, expected)
+    assert.equal(await p.locator('#key-lines').textContent(), idea.excerpt)
+    assert.equal(await p.locator('#essence-title').textContent(), idea.title[0])
+    assert.equal(await p.locator('#program').isVisible(), false)
+    await p.click('#copy-lines')
+    assert.equal(await p.evaluate(() => window.copiedCode), idea.excerpt)
+    for (const [width, height] of [
+      [1370, 922],
+      [390, 844],
+      [320, 568],
+      [568, 320],
+    ]) {
+      await p.setViewportSize({ width, height })
+      await p.waitForTimeout(35)
+      const bad = await p.evaluate(() =>
+        ['drawer', 'essence', 'code-switch', 'show-lines', 'copy-lines'].filter(id => {
+          const el = document.getElementById(id)
+          return (
+            el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > innerWidth + 1
+          )
+        }),
+      )
+      assert.deepEqual(bad, [], id + ' focus at ' + width)
+      if (width !== 568 || id === 'voice')
+        await p.screenshot({
+          path: '.tmp/code/' + engine.name() + '-' + id + '-summary-' + width + '.png',
+        })
+    }
+    await p.setViewportSize({ width: 390, height: 844 })
+    await p.tap('#show-lines')
+    const highlighted = p.locator('.origin-line')
+    assert.equal(await highlighted.count(), idea.count)
+    assert.equal(await highlighted.first().getAttribute('data-line'), String(idea.start + 1))
+    assert.ok(
+      await highlighted.first().evaluate(el => {
+        const row = el.getBoundingClientRect(),
+          host = el.parentNode.getBoundingClientRect()
+        return row.bottom > host.top && row.top < host.bottom
+      }),
+    )
+    await p.tap('#show-focus')
+    await p.tap('#show-file')
+    if (id === 'islands') await p.locator('#source-jump').selectOption('station')
+    await p.tap('#copy-source')
+    assert.equal(await p.evaluate(() => window.copiedCode), expected)
     await p.locator('#program').waitFor()
     await p.evaluate(() => document.fonts.ready)
     assert.equal(await p.locator('#program').textContent(), expected, id)

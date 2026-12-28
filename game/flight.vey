@@ -4,7 +4,11 @@ const GATES = 24
 const DT = 1.0 / 120.0
 const WALL = 108.0
 
-field ring[GATES] { x: real, y: real, depth: real, radius: real, result: int }
+field ring[GATES] {
+    x: real, y: real, depth: real, radius: real, result: int,
+    partnerX: real, partnerY: real, partnerResult: int,
+    cutX: real, cutY: real, cutRadius: real, shortened: bool
+}
 
 state x = 0.0
 state y = 33.0
@@ -31,6 +35,23 @@ state flash = 0.0
 state locked = false
 state spawned = 0
 
+// Two lanes share a gate plane. The second ship has its own steering,
+// velocity, bank and crossings. A joint hit charges the next shortcut.
+state paired = false
+state partnerX = 0.0
+state partnerY = 33.0
+state partnerVx = 0.0
+state partnerVy = 0.0
+state partnerRoll = 0.0
+state partnerHits = 0
+state jointHits = 0
+state charge = 0
+state shortcuts = 0
+state metresSaved = 0
+state wingInputX = 0.0
+state wingInputY = 0.0
+state aimingCut = false
+
 pub fn reset() {
     x, y = 0.0, 33.0
     vx, vy = 0.0, 0.0
@@ -45,6 +66,15 @@ pub fn reset() {
     lastAward, flash = 0, 0.0
     locked = false
     spawned = 0
+    paired = false
+    partnerX, partnerY = 0.0, 33.0
+    partnerVx, partnerVy = 0.0, 0.0
+    partnerRoll = 0.0
+    partnerHits, jointHits = 0, 0
+    charge, shortcuts = 0, 0
+    metresSaved = 0
+    wingInputX, wingInputY = 0.0, 0.0
+    aimingCut = false
     var z = 158.0
     each r in ring {
         let i = r.index
@@ -57,6 +87,13 @@ pub fn reset() {
         r.radius = 20.0 - 2.5 * real(sector)
         r.depth = z
         r.result = 0
+        r.partnerX = 0.0
+        r.partnerY = 0.0
+        r.partnerResult = 0
+        r.cutX = 0.0
+        r.cutY = 0.0
+        r.cutRadius = 0.0
+        r.shortened = false
         z += 280.0 + 26.0 * cos(j * 0.77) + real(sector) * 15.0
     }
 }
@@ -80,6 +117,66 @@ pub fn course(key: int) {
                 (10.0 + real(i / 8) * 4.0) * sin(j * 1.08 + offset) +
                 6.0 * cos(j * .53 + h))
     }
+}
+
+// The paired course keeps the same altitude sequence and splits each
+// horizontal bend into parallel lanes. Gold gates are an optional third
+// route. A shorter next leg gives both pilots less time to change lanes.
+pub fn formation() {
+    guard !paired && gate == 0 && distance == 0.0 else {
+        return
+    }
+    paired = true
+    x, partnerX = -24.0, 24.0
+    each r in ring {
+        let middle = .69 * r.x
+        r.x = middle - 24.0
+        r.partnerX = middle + 24.0
+        r.partnerY = r.y + sin(real(r.index) * .83) * 5.2
+        r.cutX = r.x - 15.0
+        r.cutY = r.y + (r.y <= 42.0 ? 31.0 : -31.0)
+        r.cutRadius = r.radius * .65
+    }
+}
+
+pub fn cutOpen() -> bool =
+    paired && gate < GATES - 1 && gate % 4 == 3 && charge >= 2
+
+// The player picks one destination at a time. This damped steering input
+// expires at that gate. It cannot infer or select a future target.
+pub fn pointAxis(delta: real, velocity: real, vertical: bool) -> real {
+    let gain = vertical ? .10 : .078
+    return clamp(delta * gain - velocity * .009, -1.0, 1.0)
+}
+
+fn wingCross(q: real, oldX: real, oldY: real, hit: bool, cut: bool) {
+    let ex = mix(oldX, partnerX, q) - ring[gate].partnerX
+    let ey = mix(oldY, partnerY, q) - ring[gate].partnerY
+    let through = sqr(ex) + sqr(ey) <= sqr(ring[gate].radius)
+    ring[gate].partnerResult = through ? 1 : -1
+    if through {
+        partnerHits += 1
+        if hit {
+            jointHits += 1
+            charge += 1
+            points += 180
+            lastAward += 180
+        }
+    }
+    if cut {
+        for j in gate + 1..GATES {
+            ring[j].depth -= 90.0
+        }
+        shortcuts += 1
+        metresSaved += 90
+        points += 720
+        lastAward += 720
+        ring[gate].shortened = true
+    }
+    if gate % 4 == 3 {
+        charge = 0
+    }
+    aimingCut = false
 }
 
 // Движение автопилота вдоль гладкой линии между центрами колец.
@@ -149,6 +246,9 @@ pub fn tick(steerX: real, steerY: real, thrust: bool, pilot: bool,
     speed = mix(speed, cruise + overdrive * boost, DT * 2.9)
 
     let remaining = ring[gate].depth - distance
+    let available = cutOpen()
+    let targetX = available && aimingCut ? ring[gate].cutX : ring[gate].x
+    let targetY = available && aimingCut ? ring[gate].cutY : ring[gate].y
     let magnet = smooth(1.0 - remaining / 155.0) * assist
     let turn = response * (1.0 + 0.12 * boost)
     var dx = turn * steerX
@@ -156,8 +256,8 @@ pub fn tick(steerX: real, steerY: real, thrust: bool, pilot: bool,
     if pilot {
         dx, dy = autopilot(true), autopilot(false)
     } else {
-        dx += (ring[gate].x - x) * magnet * 1.8 * (1.0 - abs(steerX))
-        dy += (ring[gate].y - y) * magnet * 1.8 * (1.0 - abs(steerY))
+        dx += (targetX - x) * magnet * 1.8 * (1.0 - abs(steerX))
+        dy += (targetY - y) * magnet * 1.8 * (1.0 - abs(steerY))
     }
     vx = mix(vx, dx, DT * 9.0)
     vy = mix(vy, dy, DT * 9.0)
@@ -167,17 +267,38 @@ pub fn tick(steerX: real, steerY: real, thrust: bool, pilot: bool,
     let oldY = y
     x = x + vx * DT |> clamp(-WALL, WALL)
     y = y + vy * DT |> clamp(6.5, 75.0)
+    let oldWingX = partnerX
+    let oldWingY = partnerY
+    if paired {
+        let control = 64.0 * (1.0 + .12 * boost)
+        partnerVx = mix(partnerVx, wingInputX * control, DT * 9.0)
+        partnerVy = mix(partnerVy, wingInputY * control * .78, DT * 9.0)
+        partnerX = clamp(partnerX + partnerVx * DT, -WALL, WALL)
+        partnerY = clamp(partnerY + partnerVy * DT, 6.5, 75.0)
+        partnerRoll = mix(partnerRoll, clamp(-partnerVx * .0095, -.78, .78), DT * 6.6)
+    }
     distance += speed * DT
     // Interpolate at the exact gate plane even while boosting.
     if remaining <= speed * DT {
         let q = remaining / (speed * DT) |> sat
         let ex = mix(oldX, x, q) - ring[gate].x
         let ey = mix(oldY, y, q) - ring[gate].y
-        let error = sqrt(sqr(ex) + sqr(ey)) / ring[gate].radius
+        var error = sqrt(sqr(ex) + sqr(ey)) / ring[gate].radius
+        var cut = false
+        if available {
+            let tx = mix(oldX, x, q) - ring[gate].cutX
+            let ty = mix(oldY, y, q) - ring[gate].cutY
+            let alternate = sqrt(sqr(tx) + sqr(ty)) / ring[gate].cutRadius
+            cut = alternate <= 1.0
+            error = min(error, alternate)
+        }
         if error <= 1.0 {
             hit(error)
         } else {
             miss()
+        }
+        if paired {
+            wingCross(q, oldWingX, oldWingY, error <= 1.0, cut)
         }
         flash = 1.0
         gate += 1

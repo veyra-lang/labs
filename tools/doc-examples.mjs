@@ -1,3 +1,5 @@
+import { gameExample } from './guide-inputs.mjs'
+import { configs } from './npm/manifests.mjs'
 import { compile, instantiate } from '../src/index.mjs'
 import { readdirSync, readFileSync as read } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -10,7 +12,9 @@ export function verifyExamples() {
     ...readdirSync('manual')
       .filter(x => x.endsWith('.md'))
       .map(x => 'manual/' + x),
-    ...readdirSync('packages').map(x => 'packages/' + x + '/README.md'),
+    ...configs
+      .filter(p => p.id !== 'veyra')
+      .map(p => (p.source ?? 'packages/' + p.id) + '/README.md'),
   ]
   for (const name of files) {
     const inputs = new Map()
@@ -18,7 +22,7 @@ export function verifyExamples() {
       count++
       const file = { name, source: m[2] },
         tag = m[1].match(/with=(\w+)/)
-      const list = tag ? [inputs.get(tag[1]), file] : [file]
+      const list = gameExample(m[1], file) ?? (tag ? [inputs.get(tag[1]), file] : [file])
       const short = file.source.match(/^\/\/ (\w+)\.vey/)
       if (short) inputs.set(short[1], file)
       try {

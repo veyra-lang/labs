@@ -1,0 +1,148 @@
+// Lantern Circuit. Each player's input uses one byte.
+// Bit 0 changes the orbit. Bit 1 starts a short dash.
+// Integer motion keeps the same collision boundaries on every device.
+const turn = 5760
+const cruise = 18
+const sprint = 42
+const dashTicks = 22
+const restTicks = 84
+const raceTicks = 1200
+
+field moth[4] {
+    angle: int, lane: int, aim: int, score: int,
+    dash: int, wait: int, shield: int, flash: int, held: int
+}
+field spark[8] {
+    angle: int, lane: int, sleep: int, owner: int
+}
+
+state pilots = 0
+state tick = 0
+state winner = 0
+state interception = -1
+state catcher = -1
+state donor = -1
+
+fn start(players: int) {
+    pilots = players
+    for i in 0..players {
+        let home = i < 2 ? 0 : turn / 2
+        moth[i].angle = (home + turn - (i % 2) * 260) % turn
+        moth[i].lane = (i == 1 || i == 2) ? 100 : 0
+        moth[i].aim = moth[i].lane
+    }
+    for i in 0..8 {
+        spark[i].angle = 228 + i * (turn / 8)
+        spark[i].lane = ((i + i / 4) % 2) * 100
+        spark[i].owner = -1
+    }
+}
+
+fn gap(a: int, b: int) -> int {
+    let d = a > b ? a - b : b - a
+    return d < turn - d ? d : turn - d
+}
+
+fn fly(i: int, command: int) {
+    let pressed = command & ~moth[i].held
+    moth[i].held = command
+    if moth[i].wait > 0 {
+        moth[i].wait -= 1
+    }
+    if moth[i].shield > 0 {
+        moth[i].shield -= 1
+    }
+    if moth[i].flash > 0 {
+        moth[i].flash -= 1
+    }
+    if (pressed & 1) != 0 {
+        moth[i].aim = 100 - moth[i].aim
+    }
+    if (pressed & 2) != 0 && moth[i].wait == 0 {
+        moth[i].dash = dashTicks
+        moth[i].wait = restTicks
+    }
+    if moth[i].lane != moth[i].aim {
+        moth[i].lane += moth[i].aim > 0 ? 20 : -20
+    }
+    let speed = moth[i].dash > 0 ? sprint : cruise
+    moth[i].angle = (moth[i].angle + speed) % turn
+}
+
+fn gather(slot: int) {
+    if spark[slot].sleep > 0 {
+        spark[slot].sleep -= 1
+        if spark[slot].sleep == 0 {
+            spark[slot].lane = 100 - spark[slot].lane
+        }
+        return
+    }
+    var best = -1
+    var range = 60
+    // Resolve ties in a rotating seat order.
+    for j in 0..pilots {
+        let i = (j + tick + slot) % pilots
+        let d = gap(moth[i].angle, spark[slot].angle)
+        if d < range && moth[i].lane == spark[slot].lane {
+            best = i
+            range = d
+        }
+    }
+    if best >= 0 {
+        moth[best].score += 1
+        moth[best].flash = 16
+        spark[slot].sleep = 116
+        spark[slot].owner = best
+    }
+}
+
+fn intercept(i: int) {
+    if moth[i].dash == 0 {
+        return
+    }
+    for j in 0..pilots {
+        if i != j && moth[j].score > 0 && moth[j].shield == 0 && moth[j].dash == 0
+        && moth[i].lane == moth[j].lane && gap(moth[i].angle, moth[j].angle) <= 48 {
+            moth[j].score -= 1
+            moth[i].score += 1
+            moth[i].flash = 28
+            moth[j].shield = 72
+            moth[i].dash = 0
+            interception = tick
+            catcher = i
+            donor = j
+            return
+        }
+    }
+}
+
+fn advance(a: int, b: int, c: int, d: int) {
+    tick += 1
+    fly(0, a)
+    fly(1, b)
+    if pilots > 2 {
+        fly(2, c)
+    }
+    if pilots > 3 {
+        fly(3, d)
+    }
+    for i in 0..8 {
+        gather(i)
+    }
+    for i in 0..pilots {
+        intercept((i + tick) % pilots)
+    }
+    var high = -1
+    for i in 0..pilots {
+        if moth[i].dash > 0 {
+            moth[i].dash -= 1
+        }
+        if tick == raceTicks && moth[i].score >= high {
+            if moth[i].score > high {
+                winner = 0
+            }
+            high = moth[i].score
+            winner = winner | (1 << i)
+        }
+    }
+}

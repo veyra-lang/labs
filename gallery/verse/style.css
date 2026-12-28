@@ -1,0 +1,750 @@
+.verse {
+  --panel: #2b2737;
+  --edge: #4c4658;
+  --smoke: #c9c4d2;
+  --paper: #fbefd8;
+  --plum: #281e31;
+  --mono: 500 12px/1.35 Plex, monospace;
+  --blue: #89ddd3;
+  color: #f9f4ed;
+  background: #201e29;
+}
+.verse header,
+.verse #tools {
+  background: #1b1922;
+  border-color: #393644;
+}
+.verse #brand strong {
+  font:
+    700 22px/1.2 Title,
+    serif;
+  letter-spacing: -0.05em;
+}
+.verse .home svg {
+  color: var(--a);
+}
+.verse #genre {
+  display: none;
+}
+.verse #extra {
+  pointer-events: auto;
+  overflow: auto;
+  touch-action: auto;
+}
+.verse #extra :is(button, input, select) {
+  min-height: 42px;
+}
+.verse #extra button {
+  padding: 0 12px;
+  line-height: 1.3;
+}
+.verse #extra :is(button, select):hover:not(:disabled) {
+  background: #443d53;
+}
+.verse #extra select {
+  background: #231f2d;
+  color: #faf0de;
+  border: 1px solid #625972;
+  font-size: 13px;
+  border-radius: 9px;
+  min-width: 0;
+}
+.verse #extra input {
+  min-width: 0;
+}
+.verse #extra :is(input, textarea):not([type='range']) {
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.verse #extra :is(input, textarea):focus-visible {
+  outline: 2px solid var(--a);
+  outline-offset: 3px;
+}
+.verse #extra :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.verse #extra .vs-primary {
+  background: var(--a);
+  color: var(--plum);
+  border: 0;
+  min-width: 117px;
+}
+.verse #extra .vs-primary:hover:not(:disabled) {
+  background: #ffe5a7;
+}
+.vs-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#vs-studio {
+  width: min(1190px, 93%);
+  margin: 0 auto;
+  padding: clamp(13px, 3.8vh, 40px) 0 16px;
+}
+#vs-top,
+.vs-controls,
+.vs-head,
+.vs-switch,
+.vs-focus,
+.vs-below,
+.vs-examples,
+.vs-options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#vs-top,
+.vs-head,
+.vs-focus,
+.vs-below {
+  justify-content: space-between;
+}
+#vs-top {
+  margin: 0 0 clamp(16px, 2.4vh, 24px);
+}
+#vs-title {
+  font:
+    700 clamp(23px, 2.15vw, 34px)/1.25 Title,
+    serif;
+  letter-spacing: -0.036em;
+}
+#vs-model {
+  font: var(--mono);
+  font-size: 11px;
+  color: var(--smoke);
+  margin-top: 7px;
+}
+#vs-train i {
+  display: inline-flex;
+}
+#vs-studio[data-training='running'] #vs-train {
+  background: var(--blue);
+}
+#vs-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.21fr);
+  gap: 20px;
+  align-items: stretch;
+}
+.vs-attention,
+.vs-loss,
+.vs-paper {
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  border-radius: 18px;
+  min-width: 0;
+}
+.vs-attention {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  padding: 17px 20px 15px;
+}
+.vs-switch {
+  padding: 3px;
+  gap: 3px;
+  background: #1f1b28;
+  border-radius: 11px;
+}
+.verse #extra .vs-switch button {
+  border: 0;
+  min-height: 36px;
+  background: transparent;
+  padding: 0 11px;
+}
+.verse #extra .vs-switch button[aria-pressed='true'] {
+  background: #494052;
+  color: var(--a);
+}
+.verse #extra .vs-switch button[aria-pressed='false']:hover {
+  background: #3a3348;
+}
+.vs-square {
+  width: min(100%, 47vh);
+  min-width: 280px;
+  max-width: 100%;
+  margin: 12px auto 0;
+}
+#vs-map {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.vs-map-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+}
+.vs-focus {
+  grid-column: span 2;
+}
+#vs-position {
+  font: var(--mono);
+  color: #e8e3f2;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.verse #extra #vs-window,
+.verse #extra #vs-about {
+  border: 0;
+  background: transparent;
+  min-height: 36px;
+  font-size: 12px;
+  color: var(--a);
+  padding: 0 4px;
+  gap: 4px;
+}
+.verse #extra #vs-window:hover,
+.verse #extra #vs-about:hover {
+  background: #494052;
+}
+#vs-window svg {
+  width: 15px;
+  height: 15px;
+}
+.verse #extra #vs-row {
+  max-width: none;
+  min-height: 26px;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--a);
+}
+#vs-weight {
+  font: var(--mono);
+  font-size: 11px;
+  color: var(--smoke);
+  white-space: nowrap;
+}
+.vs-right {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 17px;
+  min-width: 0;
+}
+.vs-paper {
+  color: var(--plum);
+  background: linear-gradient(145deg, #fff4df, #f9e9c9);
+  border-color: #fff1d2;
+  padding: 20px 24px;
+  display: grid;
+  gap: 16px;
+}
+.vs-paper h2,
+.vs-running h2 {
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 800;
+}
+.vs-paper h2 {
+  color: #634633;
+}
+#vs-generation-step {
+  font: var(--mono);
+  color: #79563e;
+}
+.vs-output {
+  font:
+    700 clamp(19px, 1.6vw, 25px)/1.44 Title,
+    serif;
+  letter-spacing: -0.02em;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+  height: 4.5em;
+  scrollbar-color: #ad9074 transparent;
+  scrollbar-width: thin;
+}
+.vs-output:focus-visible {
+  outline: 2px solid #634633;
+  outline-offset: 3px;
+}
+#vs-beginning {
+  font-weight: 700;
+  color: #9e3b2a;
+}
+#vs-generate {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(112px, 0.85fr) auto;
+  gap: 18px;
+  align-items: end;
+  border-top: 1px solid #dac8ac;
+  padding-top: 12px;
+}
+#vs-generate label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #674837;
+  line-height: 1.4;
+  min-width: 0;
+}
+#vs-temperature-value {
+  font: var(--mono);
+  font-size: 11px;
+}
+.verse #extra #vs-prompt {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  padding: 0 12px;
+  border: 1px solid #bcaa8f;
+  color: #302336;
+  background: #fff9eb;
+  border-radius: 8px;
+  font-size: 15px;
+}
+.verse #extra #vs-temperature {
+  display: block;
+  width: 100%;
+  accent-color: #6a4940;
+  max-width: none;
+  margin: 5px 0 0;
+}
+.verse #extra .vs-paper :is(button, input):focus-visible {
+  outline-color: #744736;
+}
+.verse #extra #vs-draw {
+  border: 0;
+  background: #34253e;
+  color: #fff4db;
+}
+.verse #extra #vs-draw:hover {
+  background: #594263;
+}
+.vs-loss {
+  padding: 18px 24px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+.vs-running {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.vs-running > div:not(:first-child) {
+  border-left: 1px solid var(--edge);
+  padding-left: 20px;
+}
+.vs-running h2 {
+  color: var(--smoke);
+  font-size: 13px;
+}
+.vs-running strong {
+  display: block;
+  font:
+    500 clamp(20px, 2vw, 29px)/1.25 Plex,
+    monospace;
+  margin-top: 3px;
+}
+.vs-train-series + strong {
+  color: var(--a);
+}
+.vs-test-series + strong {
+  color: var(--blue);
+}
+#vs-track {
+  height: 3px;
+  border-radius: 9px;
+  background: #423b51;
+  overflow: hidden;
+}
+#vs-bar {
+  height: 100%;
+  background: var(--a);
+}
+#vs-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 147px;
+  aspect-ratio: 5;
+}
+#vs-score {
+  font: var(--mono);
+  color: #e2dcea;
+}
+#vs-note {
+  margin-top: 13px;
+  font-size: 13px;
+  color: var(--smoke);
+  text-align: center;
+}
+.verse #extra dialog {
+  width: min(94%, 560px);
+  max-width: 94%;
+  max-height: 88dvh;
+  overflow: auto;
+  color: #f8eed8;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  padding: 25px;
+  touch-action: pan-y;
+}
+.verse #extra dialog::backdrop {
+  background: #100c1dc2;
+  backdrop-filter: blur(4px);
+}
+.verse #extra .vs-close {
+  position: absolute;
+  top: 15px;
+  right: 13px;
+  border: none;
+}
+.verse #extra dialog h2 {
+  font:
+    700 22px/1.25 Title,
+    serif;
+  margin: 0 45px 13px 0;
+}
+.verse #extra dialog p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #d9d3e2;
+  margin: 8px 0;
+}
+.verse #extra dialog h3 {
+  font-size: 16px;
+  color: var(--a);
+  margin: 18px 0 7px;
+}
+.verse #extra #vs-error {
+  color: #ffb394;
+}
+.vs-examples {
+  margin: 15px 0;
+  flex-wrap: wrap;
+}
+#vs-text,
+#vs-held,
+#vs-seed {
+  background: #1c1925;
+  border: 1px solid #625972;
+  border-radius: 9px;
+  color: #faf1df;
+  width: 100%;
+  padding: 11px;
+  font:
+    600 14px/1.5 Manrope,
+    sans-serif;
+}
+#vs-text {
+  resize: vertical;
+}
+#vs-held {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 170px;
+  overflow: auto;
+}
+#vs-editor summary {
+  cursor: pointer;
+  color: var(--a);
+  font-size: 13px;
+}
+.vs-options {
+  align-items: flex-end;
+  margin: 17px 0;
+  gap: 16px;
+}
+.vs-options label {
+  display: grid;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+.verse #extra #vs-apply {
+  width: 100%;
+  margin-top: 12px;
+}
+.verse #tools {
+  gap: 7px;
+  padding: 11px max(11px, env(safe-area-inset-bottom));
+}
+.verse #tools button {
+  min-height: 39px;
+  border-color: #50495e;
+  color: #ede9f1;
+  background: #292536;
+  min-width: 0;
+}
+.verse #tools .action {
+  background: var(--a);
+  color: var(--plum);
+}
+@media (min-width: 861px) and (max-height: 780px) {
+  #vs-studio {
+    padding: 13px 0 8px;
+    width: min(1140px, 94%);
+  }
+  #vs-top {
+    margin-bottom: 13px;
+  }
+  #vs-grid {
+    gap: 16px;
+  }
+  .vs-attention {
+    padding: 13px 17px 12px;
+  }
+  .vs-square {
+    width: min(100%, 46vh);
+    margin-top: 6px;
+  }
+  .vs-paper {
+    gap: 10px;
+    padding: 15px 20px;
+  }
+  .vs-output {
+    font-size: 19px;
+    height: 4.4em;
+  }
+  .vs-right {
+    gap: 13px;
+  }
+  .vs-loss {
+    padding: 14px 20px 9px;
+    gap: 6px;
+  }
+  #vs-chart {
+    max-height: 97px;
+  }
+  #vs-generate {
+    padding-top: 10px;
+  }
+  #vs-note {
+    font-size: 12px;
+    margin-top: 8px;
+  }
+}
+@media (max-width: 980px) {
+  #vs-grid {
+    grid-template-columns: minmax(320px, 0.92fr) minmax(0, 1.15fr);
+    gap: 12px;
+  }
+  .vs-attention,
+  .vs-loss,
+  .vs-paper {
+    padding-inline: 15px;
+  }
+  .verse #extra .vs-switch button {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  #vs-head {
+    font-size: 12px;
+  }
+  #vs-generate {
+    gap: 12px;
+  }
+  #vs-edit svg {
+    display: none;
+  }
+  .vs-controls {
+    gap: 5px;
+  }
+  .vs-running > div:not(:first-child) {
+    padding-left: 12px;
+  }
+  #vs-title {
+    font-size: 21px;
+  }
+}
+@media (max-width: 860px) {
+  #vs-studio {
+    width: min(620px, 93%);
+    padding: 16px 0 25px;
+  }
+  #vs-top {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 13px;
+  }
+  #vs-title {
+    font-size: 23px;
+  }
+  .vs-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto 1fr;
+    gap: 7px;
+    width: 100%;
+  }
+  #vs-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+  }
+  .vs-right {
+    order: -1;
+    gap: 14px;
+  }
+  .vs-paper {
+    gap: 10px;
+    padding: 16px;
+  }
+  .vs-output {
+    height: 4.4em;
+  }
+  .vs-square {
+    min-width: 0;
+    width: min(100%, 405px);
+  }
+  #vs-chart {
+    max-height: 106px;
+  }
+  .vs-loss {
+    padding-block: 14px 9px;
+    gap: 6px;
+  }
+  #vs-model {
+    margin-top: 5px;
+  }
+  .vs-map-detail {
+    gap: 5px 12px;
+  }
+}
+@media (max-width: 600px) {
+  .verse #brand strong {
+    font-size: 17px;
+  }
+  .verse #tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 8px 11px max(8px, env(safe-area-inset-bottom));
+  }
+  .verse #tools button {
+    min-height: 35px;
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .verse #extra .vs-controls :is(button, select) {
+    padding-inline: 7px;
+    min-width: 0;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .verse #extra .vs-controls #vs-train {
+    min-width: 0;
+  }
+  #vs-train i {
+    display: none;
+  }
+  .vs-controls {
+    gap: 5px;
+    grid-template-columns: 1fr 1.18fr 38px 1fr;
+  }
+  #vs-grid {
+    gap: 12px;
+  }
+  .vs-paper {
+    padding: 14px;
+  }
+  .vs-output {
+    font-size: 17px;
+  }
+  #vs-generate {
+    gap: 9px;
+    grid-template-columns: 1fr minmax(0, 1fr) auto;
+  }
+  .verse #extra #vs-prompt {
+    font-size: 16px;
+    padding-inline: 8px;
+  }
+  #vs-generate label {
+    font-size: 11px;
+  }
+  #vs-temperature-value {
+    font-size: 10px;
+  }
+  .verse #extra #vs-draw {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  #vs-score,
+  #vs-weight {
+    font-size: 10px;
+  }
+  .verse #extra #vs-about {
+    font-size: 11px;
+  }
+  .vs-running h2 {
+    font-size: 12px;
+  }
+  .vs-running strong {
+    font-size: 18px;
+  }
+  #vs-note {
+    font-size: 12px;
+  }
+  .verse #extra #vs-text {
+    font-size: 16px;
+  }
+  .vs-examples {
+    gap: 5px;
+  }
+  .verse #extra .vs-examples button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .verse #extra dialog {
+    padding: 15px 14px;
+    max-height: 93dvh;
+  }
+  .verse #extra dialog h2 {
+    font-size: 19px;
+    margin-bottom: 10px;
+  }
+  .verse #extra #vs-text {
+    height: 145px;
+  }
+  #vs-title {
+    font-size: 21px;
+  }
+  .vs-controls button {
+    white-space: normal;
+  }
+  .verse #extra .vs-controls :is(button, select) {
+    font-size: 11px;
+    padding-inline: 4px;
+  }
+  .vs-running > div:not(:first-child) {
+    padding-left: 9px;
+  }
+  .vs-running {
+    gap: 8px;
+  }
+  #vs-draw svg {
+    display: none;
+  }
+  .vs-focus {
+    gap: 6px;
+  }
+  #vs-head {
+    padding-inline: 5px;
+  }
+  #vs-window svg {
+    display: none;
+  }
+  .vs-running h2 {
+    font-size: 11px;
+  }
+  .verse #extra #vs-about {
+    font-size: 10px;
+    white-space: normal;
+  }
+}

@@ -50,7 +50,7 @@
 }
 .hero h1 {
   font-size: clamp(99px, 11vw, 181px);
-  letter-spacing: -0.058em;
+  letter-spacing: -0.052em;
   line-height: 1.04;
   margin: -0.12em 0 0.22em -0.058em;
 }
@@ -348,6 +348,7 @@
   font: 500 15px var(--mono);
 }
 .mini-score small {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -426,7 +427,9 @@
     max-width: 39em;
   }
   .install {
-    margin-top: 16px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+    row-gap: 0;
   }
   .hero figure {
     margin: 0 -4vw;
@@ -507,22 +510,66 @@
     font-size: 25px;
     margin: 17px 0 8px;
   }
-  .hero .btn {
+  .hero {
+    padding-top: 32px;
     gap: 12px;
   }
+  .hero h1 {
+    font-size: clamp(64px, 20vw, 108px);
+    margin-bottom: 0.18em;
+  }
+  .hero-text .stretch {
+    font-size: clamp(21px, 6.4vw, 26px);
+  }
+  .hero-text .sub {
+    text-wrap: pretty;
+    font-size: 15px;
+    line-height: 1.48;
+    margin: 12px 0 16px;
+  }
+  .hero .btn {
+    min-height: 44px;
+    gap: 12px;
+  }
+  #home-intro .install button,
+  #home-intro .install a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  #home-intro .row a.text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
   .hero .row {
-    gap: 9px;
+    gap: 6px 9px;
   }
   .gallery-controls .tabs {
     gap: 22px;
   }
 }
 @media (max-width: 370px) {
+  .hero {
+    padding-top: 24px;
+    gap: 2px;
+  }
+  #home-intro .install {
+    margin-top: 0;
+  }
+  .hero-text .sub {
+    font-size: 14px;
+    line-height: 1.45;
+    margin: 10px 0 14px;
+  }
+  #home-intro .install:before {
+    display: none;
+  }
   .hero .btn {
-    min-height: 39px;
+    min-height: 44px;
     font-size: 12px;
     gap: 8px;
-    padding: 0 10px;
+    padding: 0 8px;
   }
   .hero figcaption {
     font-size: 10px;
@@ -578,6 +625,12 @@
   flex-wrap: wrap;
   row-gap: 5px;
 }
+.land-tools > button,
+.land-tools > a {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+}
 @media (max-width: 1100px) {
   .hero figcaption {
     font-size: 11px;
@@ -623,17 +676,121 @@
   }
   .land-tools button,
   .land-tools a {
-    min-height: 32px;
-    display: inline-flex;
-    align-items: center;
+    min-height: 40px;
   }
 }
 @media (max-width: 360px) {
   .hero .land-tools {
-    font-size: 10px;
+    font-size: 12px;
     gap: 6px 12px;
   }
   .land-readout {
-    font-size: 9px;
+    font-size: 11px;
+  }
+}
+
+#compare .section-top {
+  align-items: center;
+}
+#compare .case-chooser {
+  margin-top: 19px;
+  gap: 7px 22px;
+}
+#compare .case-chooser button {
+  font-size: 15px;
+  min-height: 42px;
+}
+#compare .runline {
+  padding-top: 0;
+  margin: 16px 0 15px;
+  min-height: 44px;
+  scroll-margin-top: 12px;
+}
+#compare .intro {
+  margin: 14px 0;
+  max-width: 81ch;
+}
+#compare .run-output {
+  margin: 18px auto 23px;
+}
+#compare .pair .slot {
+  grid-template-columns: minmax(0, 1fr);
+}
+#compare .snippet pre {
+  max-height: 530px;
+  overscroll-behavior-x: contain;
+  line-height: 1.55;
+}
+#compare .snippet-top {
+  color: #eef2e6;
+}
+#compare .snippet-top > span:first-child {
+  font-size: 14px;
+}
+.example-selector {
+  font-size: 15px;
+  display: none;
+  align-items: center;
+  gap: 14px;
+}
+.compare-files {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  margin-top: 12px;
+}
+.example-selector select {
+  font-weight: 800;
+  max-width: 100%;
+  margin: 0;
+  min-height: 44px;
+}
+@media (max-width: 1030px) {
+  #compare .case-chooser {
+    display: none;
+  }
+  .example-selector {
+    display: flex;
+  }
+}
+@media (max-width: 770px) {
+  #compare .section-top {
+    gap: 11px;
+  }
+  .example-selector {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .example-selector select {
+    width: auto;
+    min-width: 0;
+    flex: 1;
+  }
+  #compare .runline {
+    gap: 12px 15px;
+  }
+  #compare .runline a {
+    font-size: 14px;
+  }
+  #compare .runline .btn {
+    min-height: 44px;
+  }
+  #compare .intro {
+    font-size: 15px;
+  }
+  #compare .snippet pre {
+    max-height: 380px;
+  }
+  #answer {
+    font-size: 13px;
+    margin: 0;
+  }
+  #compare .compare-files {
+    gap: 8px 14px;
+    font-size: 13px;
   }
 }

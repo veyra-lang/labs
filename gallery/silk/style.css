@@ -3,6 +3,9 @@ body.thread {
   color: #252a21;
   --a: #bd3724;
 }
+.thread #drawer {
+  --a: #ff967c;
+}
 .thread header,
 .thread #tools {
   background: #f2e7cb;
@@ -46,5 +49,121 @@ body.thread {
 @media (max-width: 620px) {
   .thread #tools #reverse {
     font-size: 10px;
+  }
+}
+.thread #extra #silkSignal {
+  position: absolute;
+  top: clamp(67px, 11vh, 106px);
+  right: 4.15%;
+  color: #502b1e;
+  font: 500 clamp(12px, 1.14vw, 17px) Plex;
+  pointer-events: none;
+  letter-spacing: -0.02em;
+  background: #f7ecd1d6;
+  padding: 3px 6px;
+}
+.thread #tools {
+  padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+}
+.thread #tools button,
+.thread #tools select {
+  min-height: 40px;
+  padding: 0 10px;
+  text-transform: none;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+.thread #tools #swing {
+  transition: none;
+  order: -1;
+  min-width: 132px;
+  background: #1a3b32;
+  color: #fff4d4;
+  border: 0;
+  border-radius: 4px;
+}
+.thread #tools #swing.release {
+  background: #a42e1e;
+}
+.thread #tools #swing:disabled {
+  background: #eadcc0;
+  color: #3b4e43;
+  opacity: 1;
+}
+.thread #tools #slow[aria-pressed='true']:before {
+  content: '✓';
+}
+.thread #tools #reverse {
+  font-size: 13px;
+  touch-action: none;
+}
+.thread #tools #reverse:active {
+  background: #ad4837;
+  color: white;
+}
+@media (max-width: 980px) {
+  .thread #tools .hint {
+    display: none;
+  }
+}
+@media (max-width: 670px) and (orientation: portrait) {
+  .thread #tools {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 5px;
+    padding: 6px 7px max(6px, env(safe-area-inset-bottom));
+  }
+  .thread #tools button,
+  .thread #tools select,
+  .thread #tools #reverse {
+    min-width: 0;
+    padding: 0 3px;
+    grid-column: span 2;
+    font-size: 12px;
+    gap: 3px;
+    min-height: 37px;
+  }
+  .thread #tools #swing,
+  .thread #tools #reverse {
+    grid-column: span 3;
+    order: -1;
+    min-height: 42px;
+  }
+  .thread #tools #reverse {
+    border: 1px solid #6c6045;
+    border-radius: 4px;
+  }
+  .thread #tools #swing {
+    min-width: 0;
+  }
+  .thread #extra #silkSignal {
+    top: 68px;
+  }
+}
+@media (max-width: 350px) {
+  .thread #tools button,
+  .thread #tools select,
+  .thread #tools #reverse {
+    font-size: 11px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .thread #tools {
+    padding: 4px;
+    gap: 5px;
+  }
+  .thread #tools button,
+  .thread #tools select,
+  .thread #tools #reverse {
+    min-height: 33px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+  .thread #tools #swing {
+    min-width: 85px;
+  }
+  .thread #extra #silkSignal {
+    top: 43px;
   }
 }

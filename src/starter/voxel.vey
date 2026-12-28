@@ -1,0 +1,30 @@
+// One byte per material. The host can read the same columns that the game edits.
+world Bay[24, 16, 24] chunk 8 { air, rock, grass, snow }
+
+pub fn main(seed: int = 42) -> int {
+    for x, z in Bay {
+        let hill = 8.0 - real(sqr(x - 12) + sqr(z - 12)) / 18.0
+        let peak = 6.0 * Bay.noise(real(x) * 0.13, real(z) * 0.13, seed)
+        let h = clamp(int(hill + peak), 0, 14)
+        if h > 0 {
+            Bay.fill(x, 0, z, x + 1, h, z + 1, Bay.rock)
+            Bay[x, h, z] = h > 8 ? Bay.snow : Bay.grass
+        }
+    }
+    return Bay.solid
+}
+
+pub fn edit(x: int, z: int) -> int {
+    let h = Bay.top(x, z)
+    guard h >= 0 else {
+        return 0
+    }
+    Bay[x, h, z] = Bay.air
+    return Bay.solid
+}
+
+test "remove the top block" {
+    let before = main()
+    assert before > 0
+    assert edit(12, 12) == before - 1
+}

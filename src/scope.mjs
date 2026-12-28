@@ -2,13 +2,27 @@
 // and tensor helpers expand into ordinary functions and storage.
 import { fail } from './parser.mjs'
 
-const expanded = new Set(['world', 'packet', 'net', 'tensor', 'list', 'ring', 'text'])
+const expanded = new Set([
+  'world',
+  'volume',
+  'big',
+  'packet',
+  'net',
+  'tensor',
+  'list',
+  'ring',
+  'text',
+  'rng',
+  'curve',
+])
 export function sourceScopes(defs, { references, tests = false } = {}) {
   const globals = new Map()
   let checkLocals = !!references
   for (const d of defs) {
-    if (d.test !== undefined) continue
+    if (d.test !== undefined || d.kind === 'view') continue
     const name = d.id.text
+    if (name.startsWith('_wide_')) fail(d.id, 'This prefix is reserved for decimal arithmetic.')
+    if (name.startsWith('_rnd_')) fail(d.id, 'This prefix is reserved for random streams.')
     if (name.startsWith('_seq_')) fail(d.id, 'This prefix is reserved for collection storage.')
     if (globals.has(name)) fail(d.id, 'The name ' + name + ' is already in use.')
     globals.set(name, d)
@@ -22,6 +36,8 @@ export function sourceScopes(defs, { references, tests = false } = {}) {
   }
   function bind(t, kind, ty) {
     if (!t) return
+    if (t.text.startsWith('_wide_')) fail(t, 'This prefix is reserved for decimal arithmetic.')
+    if (t.text.startsWith('_rnd_')) fail(t, 'This prefix is reserved for random streams.')
     if (t.text.startsWith('_seq_')) fail(t, 'This prefix is reserved for collection storage.')
     if (expanded.has(globals.get(t.text)?.kind))
       fail(t, 'Local name shadows a module declaration for ' + t.text + '.')
@@ -37,10 +53,19 @@ export function sourceScopes(defs, { references, tests = false } = {}) {
       return
     }
     if (x.kind === 'call') {
-      if (x.name === 'textAt' || x.name === 'writeText') {
+      if (
+        x.name === 'textAt' ||
+        x.name === 'writeText' ||
+        (globals.get(x.name.split('.')[0])?.kind === 'rng' && /\.(?:pick|shuffle)$/.test(x.name))
+      ) {
         const target = x.args[0]?.x
         if (target?.kind === 'id' && local(target.t))
-          fail(target.t, 'Expected a byte buffer. This name refers to a local binding.')
+          fail(
+            target.t,
+            (x.name === 'textAt' || x.name === 'writeText'
+              ? 'Expected a byte buffer. '
+              : 'Expected a buffer. ') + 'This name refers to a local binding.',
+          )
       }
       for (const item of x.args) expression(item.x)
       return

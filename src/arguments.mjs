@@ -1,3 +1,43 @@
+// Contract errors happen before guest code starts. A mistaken host call
+// must not discard a valid live edit.
+export class CallArgumentError extends TypeError {}
+export function prepareCall(name, args, fn, arity) {
+  for (let i = 0; i < args.length; i++) {
+    const value = args[i]
+    if (value !== undefined && typeof value !== 'number' && typeof value !== 'boolean')
+      throw new CallArgumentError(
+        'Expected a number or boolean for argument ' + (i + 1) + ' of ' + name + '.',
+      )
+  }
+  if (!fn) {
+    // Even when the custom section is stripped, Wasm still knows the
+    // number of parameters. It cannot supply Veyra's missing defaults.
+    if (args.length !== arity || args.includes(undefined)) {
+      const provided =
+        args.length === arity ? args.filter(x => x !== undefined).length : args.length
+      throw new CallArgumentError(
+        'Expected ' +
+          arity +
+          ' explicit argument' +
+          (arity === 1 ? '' : 's') +
+          ' for ' +
+          name +
+          ', received ' +
+          provided +
+          '. To retain defaults, use veyrac build --metadata or veyra build without --strip.',
+      )
+    }
+    return
+  }
+  if (args.length > fn.params.length) throw new CallArgumentError('Too many arguments.')
+  for (let i = 0; i < fn.params.length; i++) {
+    const p = fn.params[i]
+    if (args[i] !== undefined) continue
+    if (p.default === undefined) throw new CallArgumentError('Missing argument ' + p.name + '.')
+    args[i] = p.default
+  }
+}
+
 // A textual host should reject invalid numbers before the WebAssembly JS API
 // can silently truncate or wrap them. Stripped Wasm has no parameter metadata.
 export function parseArguments(manifest, name, values) {

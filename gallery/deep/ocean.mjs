@@ -236,6 +236,58 @@ export function ocean(app) {
     scene.add(node)
     return { node, uniforms }
   })
+  // Delayed light packets follow the simulation's predecessor links.
+  // Draw only the short luminous train between two active neighbours.
+  const packets = new T.BufferGeometry()
+  const centres = new T.BufferAttribute(new Float32Array(9 * 8 * 3), 3).setUsage(T.DynamicDrawUsage)
+  packets.setAttribute('position', centres)
+  const motes = new T.Points(
+    packets,
+    new T.ShaderMaterial({
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      vertexShader: `void main(){
+      vec4 p=modelViewMatrix*vec4(position,1.);
+      gl_Position=projectionMatrix*p;
+      gl_PointSize=clamp(128./max(.1,-p.z),3.,32.);
+    }`,
+      fragmentShader: `void main(){
+      float r=length(gl_PointCoord-.5);
+      gl_FragColor=vec4(.47,.92,1.,.62*exp(-r*r*35.));
+    }`,
+    }),
+  )
+  motes.frustumCulled = false
+  scene.add(motes)
+  function propagate() {
+    const t = get('wave')
+    let count = 0
+    if (t >= 0)
+      for (let i = 0; i < 9; i++) {
+        const origin = a['bell.source'][i]
+        if (origin < 0) continue
+        const start = a['bell.arrival'][origin],
+          end = a['bell.arrival'][i]
+        for (let j = 0; j < 8; j++) {
+          const f = (t - start - j * 0.026) / (end - start)
+          if (f <= 0 || f >= 1) continue
+          const axis = name => {
+            const v = a['bell.' + name]
+            return (1 - f) * v[origin] + f * v[i]
+          }
+          centres.setXYZ(
+            count++,
+            axis('x') + 0.032 * Math.sin(11 * i + j),
+            axis('y') + 0.16 * Math.sin(Math.PI * f),
+            axis('z'),
+          )
+        }
+      }
+    packets.setDrawRange(0, count)
+    centres.needsUpdate = count > 0
+    motes.visible = count > 0
+  }
   let focal = 2
   function resize() {
     renderer.setPixelRatio(app.ratio)
@@ -247,6 +299,7 @@ export function ocean(app) {
   }
   function draw() {
     seconds.value = get('time')
+    propagate()
     light.value = 1 - get('dark')
     azimuth.value = get('yaw')
     camera.rotation.set(get('pitch'), -get('yaw'), 0, 'YXZ')
@@ -262,10 +315,12 @@ export function ocean(app) {
         0.22 * Math.sin(3.127 * i + seconds.value * 0.63),
       )
       node.scale.setScalar(a['bell.radius'][i])
-      uniforms.pulse.value = a['bell.pulse'][i]
+      const response = a['bell.glow'][i]
+      uniforms.pulse.value = a['bell.pulse'][i] + 0.58 * response
       const k = i % 3 === 2 ? get('dark') ** 4 : light.value ** 1.25
-      uniforms.opacity.value = k * (i < 3 ? 0.98 : 0.635)
-      node.visible = k > 0.015
+      uniforms.opacity.value =
+        Math.max(k * (i < 3 ? 0.98 : 0.635), response * 1.14) + 0.13 * response
+      node.visible = uniforms.opacity.value > 0.015
     })
     renderer.render(scene, camera)
   }

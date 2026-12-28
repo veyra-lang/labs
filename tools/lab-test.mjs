@@ -22,6 +22,7 @@ try {
   mkdirSync('.tmp/lab', { recursive: true })
   const snap = id => p.screenshot({ path: '.tmp/lab/' + id + '.png' })
   for (const [i, s] of listings.entries()) {
+    if (s.language === 'ts') await p.locator('#show-ts').click()
     await p.locator('#example').selectOption(String(i))
     if (s.id === 'debug') {
       await click('step')
@@ -42,7 +43,7 @@ try {
     } else {
       const answer = await click('execute')
       console.log(s.name, answer)
-      if (answer === 'Stopped' || !answer.match(/→|tokens/))
+      if (answer === 'Stopped' || !answer.match(/→|^Compiled/))
         errors.push([s.name, answer, (await p.locator('#out').textContent()).slice(0, 200)])
       if (s.id === 'properties') {
         assert.match(await click('test'), /passed/)
@@ -59,6 +60,7 @@ try {
       }
     }
   }
+  await p.locator('#show-vey').click()
   await p.locator('#example').selectOption('0')
   await p.locator('#editor').fill('pub fn main()->int=notFound')
   assert.equal(await click('check'), 'Stopped')

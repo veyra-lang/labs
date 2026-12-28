@@ -1,0 +1,267 @@
+.godot {
+  padding: 60px 0 94px;
+}
+.godot h1 {
+  font-size: clamp(42px, 6.35vw, 90px);
+  line-height: 1.04;
+  letter-spacing: -0.06em;
+  margin: 18px 0 20px;
+}
+.godot h2 {
+  font-size: clamp(28px, 3.8vw, 52px);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  margin-block: 12px;
+}
+.godot p {
+  line-height: 1.55;
+  max-width: 70ch;
+}
+.godot .intro {
+  font-size: clamp(17px, 2vw, 24px);
+}
+.gd-modes,
+.gd-run {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.gd-run {
+  align-items: flex-end;
+  margin-top: 24px;
+}
+.gd-modes {
+  justify-content: space-between;
+  margin: 32px 0 12px;
+  border-top: 1px solid var(--hair);
+  padding-top: 16px;
+}
+.gd-modes div {
+  display: flex;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--hair);
+}
+.gd-modes button {
+  min-height: 44px;
+  font-size: 15px;
+  padding: 8px 18px;
+  font-weight: 800;
+}
+.gd-modes button[aria-pressed='true'] {
+  color: var(--paper);
+  background: var(--ink);
+}
+#gd-budget,
+.gd-key,
+.godot figcaption {
+  color: var(--sub);
+  font-size: 14px;
+}
+#gd-outcome {
+  font-size: clamp(21px, 2.1vw, 30px);
+  letter-spacing: -0.017em;
+  max-width: 54ch;
+  margin: 26px 0 8px;
+  line-height: 1.34;
+  font-weight: 800;
+}
+#gd-table button,
+.gd-header {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr 0.87fr;
+  align-items: center;
+  text-align: left;
+  gap: 24px;
+  border-bottom: 1px solid var(--hair);
+  padding: 14px 18px;
+  font-size: 16px;
+}
+.gd-header {
+  margin-top: 22px;
+  background: #e8e7dd;
+  font-size: 13px;
+  font-weight: 800;
+}
+#gd-table button:hover {
+  background: #eeece1;
+}
+#gd-table button[aria-pressed='true'] {
+  background: #e5eee3;
+  box-shadow: inset 4px 0 #30634b;
+}
+.gd-header span:last-child,
+.gd-fast {
+  text-align: right;
+}
+.gd-name {
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+.gd-time {
+  display: grid;
+  gap: 6px;
+  font: 500 14px/1.3 var(--mono);
+  position: relative;
+}
+.gd-time b {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.gd-time:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: #151e1715;
+}
+.gd-time i {
+  display: block;
+  position: relative;
+  min-width: 1px;
+  height: 8px;
+  background: var(--ink);
+  z-index: 1;
+}
+.gd-time:nth-child(3) i {
+  background: #168057;
+}
+.gd-time small {
+  display: none;
+}
+.gd-fast {
+  font-weight: 800;
+}
+.gd-fast small {
+  display: block;
+  font: 500 13px/1.5 var(--mono);
+}
+.gd-ok,
+#gd-result {
+  color: #195e41;
+}
+.gd-gap {
+  color: #9e3b1a;
+}
+#gd-case {
+  margin-top: 35px;
+  padding-top: 24px;
+  scroll-margin-top: 10px;
+}
+#gd-case:focus {
+  outline: none;
+}
+.gd-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px 6%;
+  align-items: start;
+  margin-bottom: 24px;
+}
+.gd-layout figure {
+  margin: 0;
+}
+.gd-layout p {
+  margin: 14px 0;
+}
+.gd-layout canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-bottom: 10px;
+}
+.gd-run label {
+  display: grid;
+  gap: 5px;
+  font-weight: 800;
+}
+.gd-run select {
+  min-height: 44px;
+  font-size: 16px;
+}
+.gd-run button {
+  min-height: 44px;
+}
+#gd-result {
+  font-weight: 800;
+}
+.godot summary {
+  padding: 15px 0;
+  border-top: 1px solid var(--hair);
+  font-weight: 800;
+}
+#gd-samples p {
+  font: 500 13px/1.7 var(--mono);
+  color: var(--sub);
+  margin: 10px 0 20px;
+}
+.godot .snippet pre {
+  max-height: 540px;
+  font-size: 13px;
+}
+.godot .grid2 > div {
+  min-width: 0;
+}
+#gd-method {
+  margin-top: 36px;
+}
+#gd-method p {
+  margin-top: 15px;
+}
+@media (max-width: 820px) {
+  #gd-table button,
+  .gd-header {
+    gap: 16px 10px;
+    padding: 14px 10px;
+    font-size: 14px;
+  }
+  .gd-fast small,
+  .gd-time {
+    font-size: 12px;
+  }
+  .gd-layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .gd-layout figure {
+    max-width: 560px;
+  }
+  .godot {
+    padding-block: 36px;
+  }
+}
+@media (max-width: 650px) {
+  #gd-table button {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 14px;
+  }
+  .gd-header {
+    display: none;
+  }
+  .gd-fast {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .gd-time {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .gd-time small {
+    display: block;
+    font: 600 12px Manrope;
+  }
+  #gd-table {
+    margin-top: 18px;
+    border-top: 1px solid var(--hair);
+  }
+  .gd-modes button {
+    font-size: 13px;
+    padding: 10px;
+  }
+}

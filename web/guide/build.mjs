@@ -1,7 +1,9 @@
+import { compile } from '../../src/index.mjs'
 import { fileURLToPath } from 'node:url'
 import { guideListings } from './listings.mjs'
 import { Marked, Renderer } from 'marked'
 import { chapters } from './catalog.mjs'
+import { demos, demoWindow, launchers } from './demos.mjs'
 import { page, html, code, slug, repo, file, url } from '../site/base.mjs'
 import { bundle, text } from '../../tools/build.mjs'
 import { guide } from '../../src/guide.mjs'
@@ -37,7 +39,18 @@ function render(id) {
     )
   }
   renderer.code = guideListings(id)
-  const content = new Marked({ renderer, gfm: true }).parse(md)
+  let content = new Marked({ renderer, gfm: true }).parse(md)
+  if (id === 'volume') {
+    content = content.replace('</p>', () => '</p>' + text('web/guide/arch.html'))
+    toc.unshift(['sculpt', 'Try the sculpture'])
+  }
+  if (id === 'offsets') {
+    if (!raw.includes(text('examples/offsets.vey').trim()))
+      throw Error('Synchronize the sensor listing with examples/offsets.vey.')
+    content = content.replace('</p>', () => '</p>' + text('web/guide/offsets.html'))
+    toc.unshift(['detector', 'Try the detector'])
+  }
+  if (demos[id]) content = content.replace('</h1>', () => '</h1>' + launchers(id, html))
   return { content, toc, raw }
 }
 export async function buildGuide() {
@@ -57,7 +70,16 @@ export async function buildGuide() {
       search.push({ title, section, text: paragraphs.join(' ').replace(/\s+/g, ' '), href })
     }
   }
-  file('guide/run.js', text('web/guide/run.mjs'))
+  file('guide/offsets.js', await bundle('web/guide/offsets.mjs'))
+  file('guide/measure-offsets.js', await bundle('web/guide/offsets-worker.mjs'))
+  file(
+    'guide/programs/offsets/scalar.wasm',
+    compile([{ name: 'offsets.vey', source: text('examples/offsets.vey') }], { simd: false }).bytes,
+  )
+  file('guide/arch.js', await bundle('web/guide/arch.mjs'))
+  file('guide/arch-notices.txt', text('node_modules/three/LICENSE'))
+  file('guide/run.js', await bundle('web/guide/run.mjs'))
+  file('guide/open-demo.js', await bundle('web/guide/open-demo.mjs'))
   file(
     'guide/search.js',
     await bundle('web/guide/client.mjs', { __SEARCH__: JSON.stringify(search) }),
@@ -83,18 +105,29 @@ export async function buildGuide() {
         </nav>
       </article>
       <aside class="onpage"><h2>On this page</h2><nav aria-label="Sections">${toc.map(([k, label]) => `<a href="#${k}">${html(label)}</a>`).join('')}</nav>
+        ${demos[id]?.map(([title, path]) => `<a href="../${html(path)}" class="try-chapter" data-guide-demo aria-haspopup="dialog">${html(title)}</a>`).join('') || ''}
         <a class="edit" href="${repo}/blob/main/manual/${id}.md">Read Markdown</a></aside>
-      </div>`
+      </div>${demos[id] ? demoWindow : ''}`
     page('guide/' + id + '.html', {
       title: title + ' · Guide',
       active: 'Guide',
       body,
       description: summary,
-      styles: text('web/guide/style.css'),
-      head: '<script defer src="search.js"></script><script defer src="run.js"></script>',
+      localFrames: !!demos[id],
+      styles:
+        text('web/guide/style.css') +
+        text('web/runs/style.css') +
+        (demos[id] ? text('web/guide/demos.css') : '') +
+        (id === 'offsets' ? text('web/guide/offsets.css') : '') +
+        (id === 'volume' ? text('web/guide/arch.css') : ''),
+      head:
+        '<script defer src="search.js"></script><script defer src="run.js"></script>' +
+        (demos[id] ? '<script defer src="open-demo.js"></script>' : '') +
+        (id === 'offsets' ? '<script defer src="offsets.js"></script>' : '') +
+        (id === 'volume' ? '<script defer src="arch.js"></script>' : ''),
     })
   }
-  const notice = `Veyra 0.1.3 is an AI-native programming language for games, numerical kernels and local models. Use veyra check --json to inspect diagnostics and declared memory before running a program. The MITNC-1.0 licence includes a NO CLAUDE exclusion. Review ${url}LICENSE.txt before use.`
+  const notice = `Veyra 0.2.0 is an AI-native programming language for games, numerical kernels and local models. Use veyra check --json to inspect diagnostics and declared memory before running a program. The MITNC-1.0 licence includes a NO CLAUDE exclusion. Review ${url}LICENSE.txt before use.`
   file(
     'llms.txt',
     `# Veyra
@@ -112,9 +145,9 @@ ${pages.map(p => `- [${p.title}](${url}guide/${p.id}.html): ${p.summary}`).join(
 
 ## Examples and results
 
-- [Source repository](${repo}): Compiler, tests, 23 case studies and scripts.
+- [Language source](https://github.com/veyra-lang/veyra) contains the native compiler and standard library.\n- [Veyra Labs](${repo}) contains the demos, editor, packages and benchmarks.
 - [Playground](${url}lab/): Run and step through Veyra.
-- [Teach the mill](${url}#teach): Train a one-input network locally and copy a coding task with a test case.
+- [Train the pilot](${url}#teach) records a flight and compares the trained pilot with a replay in new wind.
 - [Performance](${url}benchmarks/atlas.json): 120 measured tasks with samples and toolchain metadata.
 `,
   )

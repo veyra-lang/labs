@@ -1,0 +1,291 @@
+// Import graph shared by the development server and the browser.
+// Module and edge IDs start at 1. Zero is the end of a linked list.
+const MODULES = 16_384
+const EDGES = 131_072
+
+field vertex[MODULES] {
+    live: bool, root: bool, boundary: bool, outgoing: int, incoming: int,
+    degree: int, dirty: bool, pending: int
+}
+
+field edge[EDGES] {
+    owner: int, child: int, nextOut: int, prevIn: int, nextIn: int, accepted: bool
+}
+
+buffer queue: int[MODULES]
+buffer order: int[MODULES]
+
+field updates[EDGES + MODULES] { owner: int, child: int }
+
+state allocated = 0
+state spare = 0
+state linkCount = 0
+state moduleCount = 0
+state dirtyCount = 0
+state sortedCount = 0
+state updateCount = 0
+
+pub fn capacity() -> int = MODULES - 1
+
+pub fn available() -> int = EDGES - 1 - linkCount
+
+fn valid(id: int) -> bool = id > 0 && id < MODULES
+
+// Remove imports without scanning unrelated files. Reuse freed edge slots.
+fn detach(id: int) {
+    var e = vertex[id].outgoing
+    while e != 0 {
+        let next = edge[e].nextOut
+        let child = edge[e].child
+        let before = edge[e].prevIn
+        let after = edge[e].nextIn
+        if before == 0 {
+            vertex[child].incoming = after
+        }
+        else {
+            edge[before].nextIn = after
+        }
+        if after != 0 {
+            edge[after].prevIn = before
+        }
+        edge[e].nextOut = spare
+        spare = e
+        linkCount -= 1
+        e = next
+    }
+    vertex[id].outgoing = 0
+    vertex[id].degree = 0
+}
+
+pub fn replace(id: int, root: bool, degree: int) -> bool {
+    if !valid(id) || degree < 0 || degree > available() + vertex[id].degree {
+        return false
+    }
+    detach(id)
+    if !vertex[id].live {
+        moduleCount += 1
+    }
+    vertex[id].live = true
+    vertex[id].root = root
+    vertex[id].boundary = false
+    return true
+}
+
+pub fn drop(id: int) {
+    if valid(id) && vertex[id].live {
+        detach(id)
+        vertex[id].live = false
+        vertex[id].root = false
+        vertex[id].boundary = false
+        moduleCount -= 1
+    }
+}
+
+pub fn connect(owner: int, child: int) -> bool {
+    if !valid(owner) || !valid(child) || !vertex[owner].live || available() == 0 {
+        return false
+    }
+    var e = spare
+    if e == 0 {
+        allocated += 1
+        e = allocated
+    } else {
+        spare = edge[e].nextOut
+    }
+    let head = vertex[child].incoming
+    edge[e].owner = owner
+    edge[e].child = child
+    edge[e].accepted = false
+    edge[e].nextOut = vertex[owner].outgoing
+    edge[e].nextIn = head
+    edge[e].prevIn = 0
+    if head != 0 {
+        edge[head].prevIn = e
+    }
+    vertex[owner].outgoing = e
+    vertex[owner].degree += 1
+    vertex[child].incoming = e
+    linkCount += 1
+    return true
+}
+
+// child == 0 means the module accepts an update to itself.
+pub fn accept(owner: int, child: int) -> bool {
+    if !valid(owner) || !vertex[owner].live {
+        return false
+    }
+    if child == 0 {
+        vertex[owner].boundary = true
+        return true
+    }
+    var e = vertex[owner].outgoing
+    while e != 0 {
+        if edge[e].child == child {
+            edge[e].accepted = true
+            return true
+        }
+        e = edge[e].nextOut
+    }
+    return false
+}
+
+pub fn begin() {
+    for k in 0..dirtyCount {
+        let id = queue[k]
+        vertex[id].dirty = false
+        vertex[id].pending = 0
+    }
+    dirtyCount = 0
+    sortedCount = 0
+    updateCount = 0
+}
+
+pub fn mark(id: int) {
+    if valid(id) && vertex[id].live && !vertex[id].dirty {
+        queue[dirtyCount] = id
+        dirtyCount += 1
+        vertex[id].dirty = true
+    }
+}
+
+fn acceptAt(owner: int, child: int) {
+    updates[updateCount].owner = owner
+    updates[updateCount].child = child
+    updateCount += 1
+}
+
+fn schedule(id: int) {
+    order[sortedCount] = id
+    sortedCount += 1
+}
+
+// First walk reverse imports, stopping at registered boundaries. A path
+// reaching an entry without a handler requires a full page reload. Next,
+// visit dirty dependencies before their importers. A remaining cycle cannot
+// be re-evaluated in a safe order, so it also requires a reload.
+pub fn plan(hot: bool) -> int {
+    if dirtyCount == 0 {
+        return 0
+    }
+    var result = 1
+    var i = 0
+    while i < dirtyCount {
+        let id = queue[i]
+        i += 1
+        if hot && vertex[id].boundary {
+            acceptAt(id, id)
+            continue
+        }
+        var e = vertex[id].incoming
+        if hot && (vertex[id].root || e == 0) {
+            result = 2
+        }
+        while e != 0 {
+            let parent = edge[e].owner
+            if hot && edge[e].accepted {
+                acceptAt(parent, id)
+            }
+            else {
+                mark(parent)
+                vertex[parent].pending += 1
+            }
+            e = edge[e].nextIn
+        }
+    }
+    for k in 0..dirtyCount {
+        let id = queue[k]
+        if vertex[id].pending == 0 {
+            schedule(id)
+        }
+    }
+    i = 0
+    while i < sortedCount {
+        let id = order[i]
+        i += 1
+        if hot && vertex[id].boundary {
+            continue
+        }
+        var e = vertex[id].incoming
+        while e != 0 {
+            if !hot || !edge[e].accepted {
+                let parent = edge[e].owner
+                vertex[parent].pending -= 1
+                if vertex[parent].pending == 0 {
+                    schedule(parent)
+                }
+            }
+            e = edge[e].nextIn
+        }
+    }
+    if sortedCount != dirtyCount {
+        return 3
+    }
+    if hot && updateCount == 0 {
+        return 2
+    }
+    return result
+}
+
+pub fn affected(i: int) -> int = queue[i]
+
+pub fn ordered(i: int) -> int = order[i]
+
+pub fn ownerAt(i: int) -> int = updates[i].owner
+
+pub fn childAt(i: int) -> int = updates[i].child
+
+pub fn dirty(id: int) -> bool = valid(id) && vertex[id].dirty
+
+test "a diamond runs shared work once in dependency order" {
+    assert replace(1, true, 2)
+    assert replace(2, false, 1)
+    assert replace(3, false, 1)
+    assert replace(4, false, 0)
+    assert connect(1, 2)
+    assert connect(1, 3)
+    assert connect(2, 4)
+    assert connect(3, 4)
+    assert accept(1, 0)
+    begin()
+    mark(4)
+    mark(4)
+    assert plan(true) == 1
+    assert dirtyCount == 4
+    assert ordered(0) == 4
+    assert ordered(3) == 1
+    assert updateCount == 1
+}
+
+test "replacing an import unlinks the old dependency and reuses a slot" {
+    assert replace(1, true, 1)
+    assert replace(2, false, 0)
+    assert replace(3, false, 0)
+    assert connect(1, 2)
+    assert replace(1, true, 1)
+    assert connect(1, 3)
+    assert allocated == 1
+    begin()
+    mark(2)
+    assert plan(false) == 1
+    assert !dirty(1)
+    begin()
+    mark(3)
+    assert plan(true) == 2
+    assert dirty(1)
+}
+
+test "cycle with no update boundary requests a reload" {
+    assert replace(1, true, 1)
+    assert replace(2, false, 1)
+    assert connect(1, 2)
+    assert connect(2, 1)
+    begin()
+    mark(2)
+    assert plan(true) == 3
+    assert accept(1, 2)
+    begin()
+    mark(2)
+    assert plan(true) == 1
+    assert ownerAt(0) == 1
+    assert childAt(0) == 2
+}

@@ -1,0 +1,298 @@
+// Floor Minus One
+// One bit per open wall, clockwise from north. Every connection is reciprocal.
+// The visitor's map is a separate, fallible memory of the doors last seen.
+const CAPACITY = 256
+
+field cell[CAPACITY] {
+    links: int,
+    remembered: int,
+    visited: int,
+    epoch: int,
+    note: int,
+    facing: int,
+    tape: int
+}
+
+buffer before: int[CAPACITY]
+buffer queue: int[CAPACITY]
+buffer distance: int[CAPACITY]
+buffer first: int[CAPACITY]
+buffer reels: int[3]
+
+state floorCode = 0
+state size = 8
+state rooms = 64
+state home = 0
+state here = 0
+state facing = 0
+state steps = 0
+state turns = 0
+state found = 0
+state taken = 0
+state changed = 0
+state explored = 0
+state marks = 0
+state serial = 0
+state won = false
+state target = -1
+state remaining = 0
+state signal = -1
+
+fn neighbour(i: int, d: int) -> int = match d {
+    0 => i - size, 1 => i + 1, 2 => i + size, _ => i - 1
+}
+
+fn connect(i: int, d: int) {
+    let j = neighbour(i, d)
+    cell[i].links |= 1 << d
+    cell[j].links |= 1 << ((d + 2) % 4)
+}
+
+// Four smaller copies meet along a cross. Omit at most one seam, leaving
+// a connected ring or chain of wings. Inductively every room stays reachable
+// even when all doorway offsets and the missing seam change together.
+fn mixSeed(value: int) -> int {
+    var x = value ^ 0x35d19731
+    x ^= x << 13
+    x ^= x >>> 17
+    x ^= x << 5
+    return x & 0x7fffffff
+}
+
+fn fold(x: int, y: int, width: int, rotation: int, key: int) {
+    if width == 1 {
+        return
+    }
+    let half = width / 2
+    let shape = mixSeed(floorCode * 71 + width * 19)
+    for branch in 0..4 {
+        let q = (branch + rotation) % 4
+        let childX = x + (q == 1 || q == 2 ? half : 0)
+        let childY = y + (q >= 2 ? half : 0)
+        // The same four turns repeat at each scale. A local twist on a
+        // new tape moves some children out of phase with their siblings.
+        let turn = (shape >> (branch * 2)) & 3
+        let childKey = mixSeed(key + branch * 97)
+        let twist = (childKey & 4) == 0 ? 0 : found
+        fold(childX, childY, half, (rotation + turn + twist) % 4, childKey)
+    }
+    let omit = (rotation + shape % 4 + found) % 4
+    let loop = key % 6 == 0
+    for seam in 0..4 {
+        if seam == omit && !loop {
+            continue
+        }
+        let offset = mixSeed(key + seam * 347 + found * 19) % half
+        let i = (y + half - 1) * size + x + half - 1
+        if seam == 0 {
+            connect(i - offset * size, 1)
+        }
+        if seam == 1 {
+            connect(i + 1 + offset, 2)
+        }
+        if seam == 2 {
+            connect(i + (offset + 1) * size, 1)
+        }
+        if seam == 3 {
+            connect(i - offset, 2)
+        }
+        // A second corridor higher up the tree makes distant shortcuts.
+        if half >= 4 && (key + seam) % 3 == 0 {
+            let other = (offset + half / 2) % half
+            if seam == 0 {
+                connect(i - other * size, 1)
+            }
+            if seam == 1 {
+                connect(i + 1 + other, 2)
+            }
+            if seam == 2 {
+                connect(i + (other + 1) * size, 1)
+            }
+            if seam == 3 {
+                connect(i - other, 2)
+            }
+        }
+    }
+}
+
+fn rebuild() {
+    for i in 0..rooms {
+        before[i] = cell[i].links
+        cell[i].links = 0
+    }
+    fold(0, 0, size, floorCode % 4, mixSeed(floorCode))
+    if found == 0 {
+        // The visible tape down the entrance hall teaches the first move.
+        for j in 0..3 {
+            connect(home - j * size, 0)
+        }
+    }
+    changed = 0
+    for i in 0..rooms {
+        changed += popcnt(before[i] ^ cell[i].links)
+    }
+    changed /= 2
+}
+
+fn remember() {
+    if cell[here].visited == 0 {
+        explored += 1
+    }
+    cell[here].visited += 1
+    cell[here].epoch = found
+    cell[here].remembered = cell[here].links
+}
+
+fn available(i: int, d: int) -> bool = (cell[i].links & (1 << d)) != 0
+
+pub fn passage(turn: int) -> bool = available(here, (facing + turn) & 3)
+
+// Breadth first from the current room. Scan every vertex so the tests can
+// verify connectivity independently of which tape happens to be nearest.
+fn survey() {
+    for i in 0..rooms {
+        distance[i] = -1
+    }
+    queue[0] = here
+    distance[here] = 0
+    first[here] = -1
+    var read = 0
+    var write = 1
+    target = -1
+    while read < write {
+        let i = queue[read]
+        read += 1
+        if target == -1 && (found == 3 ? i == home : cell[i].tape != 0) {
+            target = i
+        }
+        for d in 0..4 {
+            if !available(i, d) {
+                continue
+            }
+            let j = neighbour(i, d)
+            if distance[j] != -1 {
+                continue
+            }
+            distance[j] = distance[i] + 1
+            first[j] = i == here ? d : first[i]
+            queue[write] = j
+            write += 1
+        }
+    }
+    assert write == rooms && target >= 0
+    remaining = distance[target]
+    signal = first[target]
+}
+
+pub fn start(code: int, width: int) {
+    floorCode = (code & 0x7fffffff) % 10000
+    size = width >= 16 ? 16 : 8
+    rooms = size * size
+    each r in cell {
+        r.links = 0
+        r.remembered = 0
+        r.visited = 0
+        r.epoch = -1
+        r.note = 0
+        r.facing = 0
+        r.tape = 0
+    }
+    home = (size - 1) * size + size / 4
+    here = home
+    facing = 0
+    steps = 0
+    turns = 0
+    found = 0
+    taken = 0
+    explored = 0
+    marks = 0
+    serial = 0
+    won = false
+    reels[0] = home - size * 3
+    let quarter = size / 4
+    let a = mixSeed(floorCode + 41)
+    let b = mixSeed(floorCode + 117)
+    reels[1] = a % quarter * size + size - 1 - ((a >> 8) % quarter)
+    reels[2] = (size - quarter - 1 + b % quarter) * size +
+        size - 1 - ((b >> 7) % quarter)
+    for i in 0..3 {
+        cell[reels[i]].tape = i + 1
+    }
+    rebuild()
+    changed = 0
+    remember()
+    survey()
+}
+
+pub fn init(code: int) {
+    start(code, 8)
+}
+
+// 0 advances. 1, 2 and 3 turn right, back and left. The result distinguishes
+// a blocked step, an ordinary step, a collected tape and the final lift.
+pub fn step(action: int) -> int {
+    if won || action < 0 || action > 3 {
+        return 0
+    }
+    if action != 0 {
+        facing = (facing + action) % 4
+        turns += 1
+        return 1
+    }
+    if !passage(0) {
+        return 0
+    }
+    here = neighbour(here, facing)
+    steps += 1
+    let reel = cell[here].tape
+    if reel != 0 {
+        taken |= 1 << (reel - 1)
+        cell[here].tape = 0
+        found += 1
+        rebuild()
+    }
+    won = found == 3 && here == home
+    remember()
+    survey()
+    return won ? 3 : reel != 0 ? 2 : 1
+}
+
+// The ink belongs to a room, not a removable door. The renderer projects
+// the same numbered arrow onto the floor and a surviving wall or pillar.
+pub fn mark() -> int {
+    if won {
+        return -1
+    }
+    if cell[here].note != 0 {
+        cell[here].note = 0
+        marks -= 1
+        return 0
+    }
+    serial += 1
+    cell[here].note = serial
+    cell[here].facing = facing
+    marks += 1
+    return serial
+}
+
+pub fn hint() -> int = won ? -1 : (signal - facing + 4) % 4
+
+test "the first tape changes the way back without erasing chalk" {
+    init(1987)
+    assert remaining == 3 && hint() == 0
+    assert mark() == 1
+    assert step(0) == 1 && step(0) == 1 && step(0) == 2
+    assert found == 1 && changed > 0 && distance[home] > 0
+    assert cell[home].note == 1 && cell[home].epoch == 0
+}
+
+test "three folds still lead to a lift" {
+    init(4481)
+    repeat 512 {
+        if won {
+            break
+        }
+        assert step(hint()) > 0
+    }
+    assert won && here == home && found == 3 && hint() == -1
+}

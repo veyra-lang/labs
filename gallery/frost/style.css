@@ -72,3 +72,198 @@
     font-size: 9px;
   }
 }
+.frost #extra > * {
+  pointer-events: none;
+}
+.frost #canvas {
+  cursor: default;
+}
+.frost #extra .mailZone,
+.frost #extra .mailZone:hover {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+  background: transparent;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 50%;
+}
+.frost #extra .mailZone[id^='bag-'] {
+  z-index: 1;
+}
+.frost #extra .mailZone:disabled {
+  pointer-events: none;
+}
+.frost #extra .mailZone:focus-visible {
+  outline: 3px dashed #783e13;
+}
+@media (hover: hover) {
+  .frost #extra .mailZone:not(:disabled):hover {
+    outline: 2px solid #fffbd9;
+    background: #fff3;
+  }
+}
+.frost #mailStatus {
+  position: absolute;
+  left: 50%;
+  top: calc(2% + 51px);
+  transform: translateX(-50%);
+  background: #152648e6;
+  color: #ffdd91;
+  padding: 5px 9px;
+  width: max-content;
+  max-width: 95%;
+  font: 800 13px Manrope;
+  text-align: center;
+}
+.frost #mailHint.end {
+  display: grid;
+  gap: 7px;
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  padding: 19px 24px;
+  font: 700 clamp(13px, 1.45vw, 19px) Title;
+  text-align: center;
+}
+.frost #mailHint.end span {
+  font: 800 14px Manrope;
+  color: #ffde8a;
+}
+.frost #tools {
+  min-height: 73px;
+  padding: 8px 10px max(8px, env(safe-area-inset-bottom));
+}
+.frost #tools button,
+.frost #tools select {
+  min-height: 47px;
+}
+.frost #tools [id^='build'] {
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.frost #tools [id^='build'] small {
+  font-size: 11px;
+  color: #d9ecf8;
+}
+.frost #tools button.planned {
+  border-color: #ffdc7f;
+}
+.frost #tools #wave {
+  min-width: 122px;
+}
+@media (max-width: 700px) {
+  .frost #tools {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-content: start;
+    min-height: 103px;
+    padding: 6px;
+    gap: 5px;
+  }
+  .frost #tools button,
+  .frost #tools select {
+    min-height: 40px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .frost #tools #wave {
+    min-width: 0;
+    grid-column: span 4;
+  }
+  .frost #tools #fast {
+    grid-column: 5/7;
+    grid-row: 1;
+  }
+  .frost #tools [id^='build'] {
+    grid-column: span 2;
+    min-height: 46px;
+    padding: 0 1px;
+    font-size: 12px;
+  }
+  .frost #tools [id^='build'] small {
+    font-size: 10px;
+  }
+  .frost #tools #improve,
+  .frost #tools #sell {
+    grid-column: span 3;
+    min-height: 46px;
+  }
+  .frost #mailStatus {
+    top: calc(2% + 40px);
+    font-size: 11px;
+  }
+  .frost #mailHint {
+    line-height: 1.26;
+    max-width: 95%;
+    padding: 7px 10px;
+    text-wrap: balance;
+  }
+  .frost #extra .mail {
+    gap: 3vw;
+    padding: 9px;
+  }
+}
+@media (max-width: 360px) {
+  .frost #tools [id^='build'] {
+    font-size: 11px;
+  }
+  .frost #extra .mail {
+    font-size: 8px;
+  }
+  .frost #mailHint {
+    font-size: 11px;
+  }
+  .frost #mailStatus {
+    font-size: 10px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .frost #tools {
+    display: flex;
+    min-height: 0;
+    padding: 4px;
+    gap: 4px;
+  }
+  .frost #tools button,
+  .frost #tools select,
+  .frost #tools [id^='build'] {
+    font-size: 11px;
+    min-height: 37px;
+    padding: 0 7px;
+  }
+  .frost #tools #wave {
+    min-width: 0;
+  }
+  .frost #extra .mail {
+    top: 4px;
+    padding: 6px;
+  }
+  .frost #mailStatus {
+    top: 33px;
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+  .frost #mailHint {
+    font-size: 11px;
+    bottom: 2px;
+    padding: 4px;
+  }
+}
+
+.frost #parcelTally {
+  font: 800 13px Manrope;
+  color: #d9ecf8;
+  text-align: center;
+  padding: 6px;
+  grid-column: 1/-1;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .frost #parcelTally {
+    font-size: 11px;
+  }
+}

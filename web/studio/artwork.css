@@ -1,0 +1,490 @@
+.asset-foot {
+  gap: 4px;
+  padding-inline: 8px;
+}
+.asset-foot button {
+  padding: 5px 6px;
+  font-size: 12px;
+}
+#assets {
+  color: var(--sea);
+}
+.artSources,
+.artTop,
+.artLimits,
+.artActions {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+.artSources {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#modalBody .artSources button,
+#modalBody .artTop button {
+  min-height: 40px;
+  line-height: 1.3;
+}
+.artPick {
+  color: var(--sea);
+  border-color: #50786d !important;
+}
+.artTop small {
+  line-height: 1.45;
+}
+.artLimits {
+  grid-template-columns: minmax(0, 1fr) auto;
+  font-size: 12px;
+  color: var(--muted);
+  gap: 1px 5px;
+}
+.artLimits span + span {
+  font: 12px var(--mono);
+  white-space: nowrap;
+  align-self: center;
+}
+.artLimits meter {
+  grid-column: span 2;
+  width: 100%;
+  height: 12px;
+  accent-color: var(--sea);
+}
+.artItem {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+}
+.artSummary {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: 80px minmax(0, 1fr) auto;
+}
+.artSummary canvas {
+  width: 100%;
+  height: auto;
+  background: conic-gradient(#2c3136 0 25%, #393f46 0 50%, #2c3136 0 75%, #393f46 0) 0 0/18px 18px;
+  border-radius: 4px;
+  border: 1px solid #444a51;
+}
+.artSummary > div {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.attachedName {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--sea);
+}
+.artActions {
+  grid-template-columns: 1fr 1.5fr 1fr 1fr;
+  gap: 5px;
+  margin-top: 10px;
+}
+.artActions button {
+  min-height: 36px;
+  font-size: 12px;
+  padding: 4px 5px;
+  line-height: 1.3;
+}
+.assetWarning {
+  padding: 11px 12px;
+  margin-top: 10px;
+  background: #1a1d21;
+  border-inline-start: 2px solid var(--accent);
+}
+.assetWarning .row {
+  justify-content: start;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+@media (min-width: 861px) and (max-width: 1060px) {
+  #assets svg {
+    display: none;
+  }
+  .asset-foot {
+    padding-inline: 6px;
+    gap: 2px;
+  }
+  .asset-foot button {
+    padding: 4px;
+  }
+}
+@media (max-width: 480px) {
+  .artSummary {
+    grid-template-columns: 66px minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .artSummary > div {
+    gap: 2px;
+  }
+  .artActions {
+    grid-template-columns: 1fr 1fr;
+  }
+  .artLimits span + span {
+    font-size: 11px;
+  }
+  .artSources button {
+    font-size: 12px;
+  }
+}
+
+.artCourier {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px;
+  background: #1b3035;
+  border: 1px solid #446763;
+  border-radius: 7px;
+}
+.artCourier canvas {
+  width: 100%;
+  height: auto;
+}
+.artCourier > div {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.artCourier strong {
+  font-size: 16px;
+}
+.artCourier small {
+  line-height: 1.4;
+  color: #cbdbde;
+}
+.artCourier button.bordered,
+#editClip {
+  color: var(--sea);
+  border-color: #4d8075;
+  min-height: 38px;
+  white-space: normal;
+  line-height: 1.3;
+}
+#editClip {
+  width: 100%;
+}
+#modal:has(#clipEditor) {
+  width: min(744px, calc(100vw - 14px));
+  max-width: none;
+  max-height: calc(100dvh - 14px);
+  scrollbar-color: #65737a transparent;
+}
+#modal:has(#clipEditor) > .heading {
+  z-index: 5;
+}
+#clipEditor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 14px 20px;
+  min-width: 0;
+  align-items: start;
+}
+#clipEditor [hidden] {
+  display: none;
+}
+#clipEditor :is(button, input, select) {
+  min-height: 38px;
+  font-size: 13px;
+  font-weight: 580;
+  line-height: 1.25;
+  min-width: 0;
+}
+#clipEditor button:disabled {
+  cursor: default;
+}
+#clipEditor button:not(.primary, .bordered) {
+  background: #303840;
+}
+#clipEditor button:not(:disabled):hover {
+  filter: brightness(1.12);
+}
+#clipEditor button {
+  padding: 7px 10px;
+  white-space: normal;
+}
+#clipEditor select {
+  appearance: none;
+  padding-inline-end: 28px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, #ced8d6 51%),
+    linear-gradient(135deg, #ced8d6 50%, transparent 51%);
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+  background-position:
+    calc(100% - 15px) center,
+    calc(100% - 10px) center;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+#clipEditor :is(.clipFields, .clipStage, .clipDetails, .clipField) {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+#clipEditor .clipStage {
+  gap: 8px;
+}
+.clipScene {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  background: radial-gradient(ellipse at 50% 36%, #46646c, #23373d 72%, #19252b);
+  border: 1px solid #41575f;
+  border-radius: 6px;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+}
+.clipScene::before {
+  content: '';
+  position: absolute;
+  left: 32%;
+  top: 79%;
+  width: 36%;
+  height: 8%;
+  background: radial-gradient(ellipse, #061116bf, transparent 70%);
+}
+#clipPreview {
+  position: relative;
+  width: 100%;
+  height: auto;
+  display: block;
+  touch-action: pan-y;
+}
+#clipEditor .clipField {
+  gap: 5px;
+  color: #cee1e2;
+  font-size: 13px;
+  font-weight: 570;
+}
+#clipEditor .clipDetails {
+  gap: 2px;
+  color: #c7d7da;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#clipEditor .clipDetails span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#clipEditor .clipRate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(94px, 0.54fr);
+  gap: 8px;
+}
+#clipEditor .clipRate.clipStill {
+  grid-template-columns: minmax(0, 1fr);
+}
+#clipEditor .clipOrigin,
+#clipEditor .clipToolbar,
+#clipEditor .clipTabs,
+#clipEditor .clipFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#clipEditor .clipFooter {
+  grid-column: 1/-1;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  padding-block: 12px max(3px, env(safe-area-inset-bottom));
+  position: sticky;
+  bottom: -1px;
+  z-index: 2;
+}
+#clipEditor .clipFooter button {
+  flex: 1 1 auto;
+}
+#clipEditor .clipOrigin button {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+#clipEditor .clipOrigin #clipStart {
+  flex: 2;
+}
+#clipEditor .clipTabs {
+  gap: 2px;
+}
+#clipEditor .clipTabs button {
+  flex: 1;
+  border-radius: 3px;
+  font-size: 13px;
+}
+#clipEditor .clipTabs button[aria-pressed='true'] {
+  background: #a4e7d8;
+  color: #11322e;
+}
+#clipTime {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+#clipEditor .clipTurn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #d5e0e1;
+  cursor: pointer;
+  line-height: 1.35;
+}
+#clipEditor #clipFace {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  accent-color: var(--sea);
+  flex-shrink: 0;
+}
+#clipEditor .clipRoles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#clipEditor #clipPosition {
+  width: 100%;
+  min-height: 26px;
+  padding: 0;
+  margin: 0;
+  cursor: ew-resize;
+  accent-color: var(--sea);
+}
+@media (max-width: 620px) {
+  .artCourier {
+    grid-template-columns: 78px minmax(0, 1fr);
+    gap: 10px;
+    padding: 9px;
+  }
+  .artCourier button.bordered {
+    padding: 7px;
+  }
+  #modal:has(#clipEditor) #modalBody {
+    padding: 10px;
+  }
+  #modal:has(#clipEditor) > .heading {
+    padding: 7px 10px;
+  }
+  #clipEditor {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #clipEditor #clipPreview {
+    width: min(100%, 36dvh);
+  }
+  #clipEditor .clipStage {
+    gap: 4px;
+  }
+  #clipEditor .clipFooter {
+    gap: 5px;
+    padding-block: 7px;
+  }
+  #clipEditor .clipFooter button {
+    padding: 7px 5px;
+  }
+  #clipEditor .clipToolbar button {
+    padding: 5px 8px;
+  }
+  #clipEditor .clipToolbar #clipTime {
+    font-size: 12px;
+  }
+  #clipEditor :is(.clipField, .clipTurn) {
+    font-size: 12px;
+  }
+}
+@media (max-width: 620px) and (min-height: 500px) {
+  #clipEditor .clipStage:has(.clipTabs:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) clamp(72px, 23vw, 110px);
+    gap: 4px 8px;
+  }
+  #clipEditor .clipTabs {
+    grid-row: 1;
+    grid-column: 2;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+  }
+  #clipEditor .clipToolbar,
+  #clipEditor #clipPosition {
+    grid-column: 1 / -1;
+  }
+  #clipEditor .clipTabs button {
+    min-height: 35px;
+    padding: 4px;
+  }
+  #clipEditor .clipFields {
+    gap: 7px;
+  }
+  #clipEditor .clipField {
+    gap: 3px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 480px) {
+  #modal[open]:has(#clipEditor) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 14px);
+  }
+  #modal:has(#clipEditor) > .heading {
+    flex: 0 0 auto;
+    padding: 4px 10px;
+  }
+  #modal:has(#clipEditor) #modalBody {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    flex: 1;
+    min-height: 0;
+    padding: 6px 10px;
+  }
+  #clipEditor {
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    align-items: stretch;
+  }
+  #clipEditor .clipFields {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: #65737a transparent;
+    align-content: start;
+    padding-right: 6px;
+  }
+  #clipEditor .clipStage {
+    grid-template-rows: minmax(0, 1fr) 24px auto auto;
+    gap: 3px;
+    min-height: 0;
+  }
+  #clipEditor .clipScene {
+    grid-template-rows: minmax(0, 1fr);
+    width: 100%;
+  }
+  #clipEditor #clipPreview {
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+  }
+  #clipEditor .clipStage button {
+    min-height: 32px;
+    padding: 4px 6px;
+  }
+  #clipEditor .clipToolbar #clipTime {
+    font-size: 12px;
+  }
+  #clipEditor .clipFooter {
+    padding-block: 5px 0;
+  }
+  #clipEditor .clipRoles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (forced-colors: active) {
+  #clipEditor select {
+    appearance: auto;
+    background-image: none;
+  }
+}

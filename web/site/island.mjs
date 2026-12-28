@@ -2,7 +2,7 @@
 // separate layer so the static cliffs never need to be tessellated per frame.
 import { instantiate } from '../../src/index.mjs'
 import { rng, shape, line, circle, rect } from '../../gallery/paint.mjs'
-export function island(bytes) {
+export function island(bytes, sky) {
   const { arrays: a, exports: e } = instantiate(bytes)
   const base = document.getElementById('land'),
     motion = document.getElementById('wind')
@@ -42,6 +42,7 @@ export function island(bytes) {
     treeKinds = a['land.tree']
   const mill = { id: -1 }
   function build() {
+    if (!base.clientWidth) return
     const ratio = Math.max(1, Math.min(3, (base.clientWidth / 780) * devicePixelRatio * 1.24))
     for (const c of [base, motion]) {
       const w = Math.round(780 * ratio),
@@ -405,6 +406,7 @@ export function island(bytes) {
         i % 4 ? 0.75 : 1.55,
       )
     }
+    sky?.(g, t)
     drawSelection()
     g.save()
     g.translate(mx - 7, my - 92)
@@ -728,8 +730,5 @@ export function island(bytes) {
     b.textContent = pause ? 'Play' : 'Pause'
     paused = pause
     refresh()
-  }
-  return speed => {
-    force = speed
   }
 }

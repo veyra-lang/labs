@@ -2,7 +2,7 @@ import { chromium, webkit } from 'playwright-core'
 import { writeFileSync as write, readFileSync as read } from 'node:fs'
 import { cpus, arch, platform, release } from 'node:os'
 import assert from 'node:assert/strict'
-import { domBundle, prev } from './bundle.mjs'
+import { domBundle, prev, priorCore, version } from './bundle.mjs'
 
 const source = await domBundle()
 const quick = process.argv.includes('--quick')
@@ -15,10 +15,15 @@ const report = {
   os: [platform(), arch(), release()].join(' '),
   baseline: prev.integrity,
   previous: prev.version,
-  veyra: '0.1.2',
+  previousCore: priorCore.integrity,
+  veyra: version,
   react: JSON.parse(read('node_modules/react-dom/package.json')).version,
   rounds,
+  warmups: 4,
   frames,
+  seed: 32791,
+  rotation: [0, 1, 5, 2, 4, 3],
+  threshold: { minimumFraction: 0.75, minimumGap: 0.05 },
   unit: 'ms',
   definitions:
     'commit = root creation (mount only), element creation, reconciliation and synchronous DOM commit. ms = commit plus forced layout. moves = existing list items added again in a separate observed run. nextFrame = [ms, time until next requestAnimationFrame] on right rotations, no paint guarantee.',
@@ -77,4 +82,9 @@ for (const type of quick ? [chromium] : [chromium, webkit]) {
     await browser.close()
   }
 }
-if (!quick) write('results/dom-0.1.2.json', JSON.stringify(report, null, 2) + '\n')
+if (!quick) {
+  assert.equal(version, '0.2.0')
+  write('results/dom-0.2.0.json', JSON.stringify(report, null, 2) + '\n')
+}
+
+if (!quick && !process.argv.includes('--lists-only')) await import('./editor.mjs')

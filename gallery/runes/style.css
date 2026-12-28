@@ -52,3 +52,304 @@
     font-size: 16px;
   }
 }
+.runes #extra #spellStatus,
+.runes #extra #strokeArea {
+  position: absolute;
+  pointer-events: none;
+}
+.runes #spellStatus {
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+  text-shadow: 0 2px 6px #021322;
+  line-height: 1.24;
+}
+.runes #spellTitle {
+  font:
+    700 clamp(26px, 3.8vw, 52px)/1.07 Title,
+    serif;
+  color: #fff4db;
+}
+.runes #spellCue {
+  font-size: clamp(13px, 1.08vw, 17px);
+}
+.runes #spellCount {
+  color: #ebd193;
+  font: 500 12px Plex;
+}
+.runes #tools button {
+  min-height: 40px;
+  padding: 0 8px;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.runes #tools #seal {
+  background: #ffde9a;
+  color: #17393d;
+  border-radius: 4px;
+  padding: 0 17px;
+}
+.runes #tools button:hover {
+  color: #ffdc94;
+  background: #f8eaca0d;
+}
+.runes #tools #teach[aria-pressed='true'] {
+  color: #ffdc94;
+  border-color: #ffd483;
+}
+.runes #tools {
+  padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+}
+@media (max-width: 1140px) {
+  .runes #tools .hint {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .runes #tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .runes #tools button,
+  .runes #tools #seal {
+    margin: 0;
+    padding: 0 3px;
+    min-height: 35px;
+    font-size: 12px;
+  }
+  .runes #spellTitle {
+    font-size: clamp(22px, 7vw, 35px);
+  }
+  .runes #spellCue {
+    font-size: 12px;
+  }
+  .runes #spellCount {
+    font-size: 11px;
+  }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  .runes #extra::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 96px;
+    pointer-events: none;
+    background: linear-gradient(#041825ec, #041822b5 65%, transparent);
+  }
+  .runes #spellStatus {
+    text-shadow:
+      0 1px 3px #021322,
+      0 1px 7px #102e37;
+  }
+}
+@media (max-width: 366px) {
+  .runes #tools button,
+  .runes #tools #seal {
+    font-size: 11px;
+  }
+  .runes #brand strong {
+    font-size: 14px;
+  }
+  .runes #spellStatus {
+    gap: 1px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .runes #tools {
+    display: flex;
+    gap: 6px;
+    padding: 5px;
+  }
+  .runes #tools button,
+  .runes #tools #seal {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  .runes #spellStatus {
+    gap: 1px;
+  }
+  .runes #spellTitle {
+    font-size: 18px;
+  }
+  .runes #spellCue,
+  .runes #spellCount {
+    font-size: 10px;
+  }
+}
+.runes #extra #fieldNotes {
+  position: absolute;
+  right: 18px;
+  top: 15px;
+  padding: 0 12px;
+  color: #ffe09f;
+  border: 1px solid #dfb871a3;
+  background: #061b29dc;
+  transition: none;
+  border-radius: 4px;
+  font: 700 14px Manrope;
+  min-height: 36px;
+}
+.runes #extra #fieldNotes.finished,
+.runes #extra #fieldNotes:hover {
+  background: #ffde9a;
+  color: #162a32;
+}
+.runes #spellJournal {
+  width: min(498px, 96vw);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 19px;
+  border: 1px solid #ebc67b;
+  background: #092430;
+  color: #f9f0d7;
+  border-radius: 7px;
+  font: 600 14px/1.45 Manrope;
+  touch-action: pan-y;
+}
+.runes #spellJournal::backdrop {
+  background: #061421c9;
+}
+.runes #spellJournal :is(.recordHeading, .recordActions, .rainStudy label, #rainControls) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.runes #spellJournal .recordActions button {
+  flex: 1;
+}
+.runes #spellJournal h2 {
+  font: 700 30px/1.13 Title;
+  margin: 0;
+  color: #ffdd9b;
+}
+.runes #spellJournal p {
+  font-size: 13px;
+  margin: 9px 0;
+}
+.runes #spellJournal button,
+.runes #spellJournal select {
+  border: 1px solid #dec4886b;
+  border-radius: 4px;
+  background: #0b2934;
+  color: #f6e8cd;
+  min-height: 37px;
+  font: 700 13px Manrope;
+  padding: 0 10px;
+}
+.runes #spellJournal button:hover {
+  background: #245462;
+}
+.runes #spellJournal button:is([data-save], #rainMotion) {
+  background: #f8d48e;
+  color: #132b35;
+}
+.runes #spellJournal #newMark {
+  width: 100%;
+  margin-bottom: 12px;
+}
+.runes #spellJournal canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 8px 0;
+}
+.runes #spellJournal .rainStudy {
+  padding: 12px 0 4px;
+  margin-top: 10px;
+  border-top: 1px solid #7d94914d;
+}
+.runes #spellJournal .rainStudy label {
+  font: 700 21px Title;
+}
+.runes #spellJournal .rainStudy output,
+.runes #spellJournal .rainStudy strong {
+  display: block;
+  text-align: center;
+  color: #fff4d5;
+  font: 500 14px/1.6 Plex;
+}
+.runes #spellJournal .rainStudy output {
+  color: #9edfd8;
+}
+.runes #spellJournal #rainControls {
+  margin-top: 7px;
+}
+.runes #spellJournal #rainFrame {
+  flex: 1;
+  min-width: 80px;
+  height: 28px;
+  accent-color: #e4b45f;
+}
+.runes #spellJournal [data-problem] {
+  color: #ffb296;
+}
+@media (max-width: 700px) {
+  .runes #extra #fieldNotes {
+    top: 4px;
+    right: 6px;
+    min-height: 31px;
+    font-size: 12px;
+    padding: 0 7px;
+  }
+}
+@media (max-width: 415px) {
+  .runes #extra #fieldNotes {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  .runes #spellJournal {
+    padding: 12px;
+    font-size: 12px;
+  }
+  .runes #spellJournal h2 {
+    font-size: 23px;
+  }
+  .runes #spellJournal .rainStudy label {
+    font-size: 18px;
+  }
+  .runes #spellJournal .rainStudy output,
+  .runes #spellJournal .rainStudy strong {
+    font-size: 11px;
+  }
+  .runes #spellJournal button,
+  .runes #spellJournal select {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+  .runes #spellJournal p {
+    font-size: 12px;
+    line-height: 1.32;
+  }
+}
+
+.runes #rainFrame {
+  max-width: none;
+}
+
+.runes #strokeReview summary {
+  cursor: pointer;
+  color: #ffe09f;
+  min-height: 34px;
+  padding: 6px 0;
+}
+.runes #spellJournal #strokeList,
+.runes #spellJournal #tracePoint {
+  width: 100%;
+  max-width: none;
+}
+.runes #spellJournal #tracePoint {
+  min-height: 32px;
+  accent-color: #e4b45f;
+}
+.runes #strokeStatus {
+  display: block;
+  text-align: center;
+  color: #ffdea4;
+  font: 500 13px Plex;
+}

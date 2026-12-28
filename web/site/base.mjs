@@ -10,10 +10,12 @@ import { dirname } from 'node:path'
 import { withBrand } from '../../tools/brand.mjs'
 import { bundle, text, inline } from '../../tools/build.mjs'
 import { release } from '../../tools/npm/manifests.mjs'
+import { registryReady } from '../../tools/npm/choices.mjs'
 import { version } from '../../src/index.mjs'
 import { displaySource } from '../../tools/style.mjs'
 export const url = 'https://veyra-lang.github.io/veyra/'
-export const repo = 'https://github.com/veyra-lang/veyra'
+export const repo = 'https://github.com/veyra-lang/labs'
+export const languageRepo = 'https://github.com/veyra-lang/veyra'
 import { html, highlight, veyraCode } from '../lab/highlight.mjs'
 export { html, highlight }
 export const number = n => n.toLocaleString('en-US')
@@ -31,6 +33,10 @@ export const size = n =>
 export function code(s, lang = 'veyra', extra = '') {
   const veyra = /^veyra$/i.test(lang) || lang.endsWith('.vey')
   if (veyra) s = displaySource(s, lang)
+  if (/(?:npm (?:install|i)|npx --package=).*@veyra-lang\//.test(s) && !registryReady()) {
+    lang += ' · npm publication pending'
+    s = s.replace(/@veyra-lang\/[a-z-]+(?=\s|$)/g, pkg => pkg + '@' + version)
+  }
   return `<div class="snippet"><div class="snippet-top"><span>${veyra && lang.endsWith('.vey') ? 'Veyra source · ' : ''}${html(lang)}</span>${extra}<button type="button" data-copy>Copy</button></div><pre tabindex="0"><code>${veyra ? veyraCode(s.trimEnd()) : highlight(s.trimEnd())}</code></pre></div>`
 }
 export function file(name, value) {
@@ -72,7 +78,17 @@ export async function common() {
 }
 export function page(
   path,
-  { title, description, active = '', body, styles = '', head = '', js = '', cls = '' },
+  {
+    title,
+    description,
+    active = '',
+    body,
+    styles = '',
+    head = '',
+    js = '',
+    cls = '',
+    localFrames = false,
+  },
 ) {
   const prefix = '../'.repeat(path.split('/').length - 1)
   const home = prefix + 'index.html'
@@ -84,7 +100,7 @@ export function page(
     ['Benchmarks', 'benchmarks/'],
   ]
   const link = target => (target.startsWith('#') ? home + target : prefix + target + 'index.html')
-  const github = `<a class="git" href="${repo}">GitHub</a>`
+  const github = `<a class="git" href="${languageRepo}">GitHub</a>`
   const headTitle =
     title === 'Veyra' ? 'Veyra · A programming language for real-time software' : title + ' · Veyra'
   const markup = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -98,7 +114,7 @@ export function page(
 </div></header>
 <main id="content">${body}</main>
 <footer class="frame site-footer"><div><a class="wordmark" href="${home}"><!--MARK-->VEYRA</a><small>${version} · Preview</small></div>
-<nav aria-label="Project links"><a href="${prefix}downloads/veyra-${release.kit}-packages.zip" download>npm kit (.zip)</a><a href="${link('mark/')}">Motion</a><a href="${prefix}llms.txt">llms.txt</a><a href="${prefix}LICENSE.txt">MITNC-1.0</a><a href="${prefix}assets/fonts.txt">Fonts</a>${github}</nav></footer>
+<nav aria-label="Project links"><a href="${link('install/')}">Install ${release.kit}</a><a href="${link('mark/')}">Motion</a><a href="${prefix}llms.txt">llms.txt</a><a href="${prefix}LICENSE.txt">MITNC-1.0</a><a href="${prefix}assets/fonts.txt">Fonts</a>${github}</nav></footer>
 <script src="${prefix}assets/site.js"></script>${js ? '<script>' + inline(js) + '</script>' : ''}</body></html>`
-  file(path, protect(withBrand(markup)))
+  file(path, protect(withBrand(markup), { localFrames }))
 }

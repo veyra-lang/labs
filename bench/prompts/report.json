@@ -1,0 +1,1297 @@
+{
+  "format": "veyra.prompt-study.1",
+  "tokenizer": {
+    "encoding": "o200k_base",
+    "version": "0.12.0",
+    "sha256": "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d"
+  },
+  "scope": "Local fixed messages for a known function. Each change includes a human reply and a distinguishing test. No model was queried.",
+  "catalogs": {
+    "edit": {
+      "definitions": 513,
+      "wire": 617
+    },
+    "all": {
+      "definitions": 1983,
+      "wire": 2085
+    }
+  },
+  "projects": {
+    "count": 17,
+    "originalTests": 38,
+    "distinguished": 17,
+    "retries": 2,
+    "coverage": {
+      "needed": 42,
+      "near": 12,
+      "focused": 42
+    },
+    "tokens": {
+      "full": 66938,
+      "near": 5565,
+      "guided": 5978,
+      "focused": 4701,
+      "reply": 2636,
+      "verdict": 943,
+      "exchange": 11875,
+      "failedAttempts": 363,
+      "wire": 22998,
+      "wireAll": 22926
+    },
+    "matchedMessages": {
+      "full": 70517,
+      "near": 9144,
+      "guided": 9557,
+      "focused": 8280
+    },
+    "comparison": {
+      "full": {
+        "delta": 62237,
+        "fewer": 17,
+        "tie": 0,
+        "more": 0
+      },
+      "near": {
+        "delta": 864,
+        "fewer": 15,
+        "tie": 0,
+        "more": 2
+      },
+      "guided": {
+        "delta": 1277,
+        "fewer": 16,
+        "tie": 0,
+        "more": 1
+      }
+    },
+    "rows": [
+      {
+        "id": "blast",
+        "file": "gallery/islands/sim.vey",
+        "target": "arm",
+        "kind": "compiled",
+        "revision": "da1c2def9c5565a186741fe2548e51c972f5d078675ef6a70e4ffc2a7518b3a6",
+        "hashes": {
+          "source": "54f11cd62de60a365f408e8b505a4ec5fb91f700d2d9fbf7c1076bb86c290014",
+          "prompt": "823274b1a9d4aace55068968a30a43f58b12153fe17c5b9f153ef55902da9473",
+          "answer": "24549660472febdcb61a212093abb70ebd38fd586a165e1bf65653e6e2b3b234",
+          "wire": "df5652954d3bfd42a4d26c373da52668809ee9595acb889811a6870e3fe37773"
+        },
+        "tests": {
+          "original": 0,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "burning fuse at capacity"
+          }
+        },
+        "failures": [
+          "V8013"
+        ],
+        "coverage": {
+          "needed": 5,
+          "near": 0,
+          "focused": 5
+        },
+        "tokens": {
+          "full": 24245,
+          "near": 452,
+          "guided": 508,
+          "focused": 400,
+          "reply": 376,
+          "verdict": 54,
+          "exchange": 1172,
+          "failedAttempts": 121,
+          "wire": 2121,
+          "wireAll": 2115
+        }
+      },
+      {
+        "id": "flight",
+        "file": "examples/pilot.vey",
+        "target": "mark",
+        "kind": "contract",
+        "revision": "0dc9290d02efccab5d02cf1e31abbe5e048b2098c0464c26314c20ebe111e868",
+        "hashes": {
+          "source": "59b157be6e1873609f0223a5159b942d0ec907e22d0fe3230396d4a947f98529",
+          "prompt": "915354593f6990c88ba3d4a853516bf6aed3443e9cc17327af72eafca16d9c3b",
+          "answer": "1ff1ea80f3eae8a9ac363031364a8bbafd72e143c619d4b084c4a31b1cdcd35c",
+          "wire": "7f1def788c66e2d4a7468339ec4237fe52a1c54dd03f225937e1c8c291b191cc"
+        },
+        "tests": {
+          "original": 9,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "gate tolerance",
+            "actual": -2,
+            "expected": 1,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 1,
+          "near": 0,
+          "focused": 1
+        },
+        "tokens": {
+          "full": 6247,
+          "near": 243,
+          "guided": 252,
+          "focused": 155,
+          "reply": 64,
+          "verdict": 54,
+          "exchange": 436,
+          "failedAttempts": 0,
+          "wire": 918,
+          "wireAll": 914
+        }
+      },
+      {
+        "id": "rail",
+        "file": "gallery/rail/sim.vey",
+        "target": "nextTrain",
+        "kind": "compiled",
+        "revision": "0a210e52adac7427b5f0336eb19d1067e75a640f1b1cb9bb67616508443118a1",
+        "hashes": {
+          "source": "eaba5a37340a41641b3775e1e097ea9cc0c872723e4996a1a961f410a6288b5d",
+          "prompt": "d4e8e9094c229e994b298645a748433381690e17537a119df4b8cd230b92da77",
+          "answer": "2b547c92f1e40a07a4365dd2da6520cccaceb46ba315ca0532ef573439335186",
+          "wire": "5a7d22f52d5ecb6b4fb0285215bf87f22d29a99ab1154d3af2594e2099c3fe29"
+        },
+        "tests": {
+          "original": 2,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "approach order",
+            "actual": 0,
+            "expected": 2,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 2,
+          "near": 0,
+          "focused": 2
+        },
+        "tokens": {
+          "full": 2601,
+          "near": 223,
+          "guided": 293,
+          "focused": 235,
+          "reply": 186,
+          "verdict": 54,
+          "exchange": 666,
+          "failedAttempts": 0,
+          "wire": 1250,
+          "wireAll": 1246
+        }
+      },
+      {
+        "id": "cards",
+        "file": "gallery/cards/sim.vey",
+        "target": "reward",
+        "kind": "contract",
+        "revision": "81785174a10579eb4aaa1b8e410de3cfb53c7ad794ca8ac290e75933425a7b7d",
+        "hashes": {
+          "source": "6ae4ebb33dd128795ca75cd54abd436de1a15c9b401b9e726b5e922149fbdf0d",
+          "prompt": "dc2459e60181e1c0b3623f77f05c129dbacdc066dffb225bce98ed089b555b71",
+          "answer": "e4454a8a5191ac6c69da450288fc65be0cf96b22efff207109d4c2d3b6075352",
+          "wire": "50993849861c547287e1af0f731e87760c8670cab8f07e94176b31128e2c5e26"
+        },
+        "tests": {
+          "original": 3,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "rescue gift",
+            "actual": 8,
+            "expected": 12,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 3,
+          "near": 0,
+          "focused": 3
+        },
+        "tokens": {
+          "full": 3217,
+          "near": 278,
+          "guided": 325,
+          "focused": 239,
+          "reply": 120,
+          "verdict": 54,
+          "exchange": 612,
+          "failedAttempts": 0,
+          "wire": 1192,
+          "wireAll": 1188
+        }
+      },
+      {
+        "id": "courier",
+        "file": "gallery/echo/sim.vey",
+        "target": "walk",
+        "kind": "contract",
+        "revision": "e966ff6f599eb9bfe69d8e72728713497f2476c77e80f60955a92b4179c813ce",
+        "hashes": {
+          "source": "58daedae5fe3fc5fbcdf9bcc553235919f0997ede213c17750d762c4ea18e55e",
+          "prompt": "c0097756fe51cbcad74615bafd35c7c749bd1943a4a15a0ecd48c53c364010c9",
+          "answer": "0bf86c0c408b69a40e639cc03e6808c532bf70ccaee016d9a3163f81a1617f0e",
+          "wire": "1c33764f7a5d53ab282db38680795c2faf8cf867676a55c344b533f9b3ec4c08"
+        },
+        "tests": {
+          "original": 1,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "rendezvous"
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 3,
+          "near": 0,
+          "focused": 3
+        },
+        "tokens": {
+          "full": 2304,
+          "near": 435,
+          "guided": 459,
+          "focused": 374,
+          "reply": 177,
+          "verdict": 42,
+          "exchange": 792,
+          "failedAttempts": 0,
+          "wire": 1546,
+          "wireAll": 1542
+        }
+      },
+      {
+        "id": "radio",
+        "file": "gallery/radio/sim.vey",
+        "target": "predict",
+        "kind": "contract",
+        "revision": "50c5a89704b6eb32e130f07cd597030c27d82e5a12e6f4ae56e623a2e6428af2",
+        "hashes": {
+          "source": "f6f470b080af3b3689ccc40516c2480019e34f640553fe2656b91c0a78344d62",
+          "prompt": "6f27bc0bf7a843f78a36d6524bf878c5c168c2b75d9c77d11c0dfb8c3af766b0",
+          "answer": "98b52cf7fe7cf6285fde215d44a5b516e8ce17d07cb1fef9a5a76bc2da4db770",
+          "wire": "ca2ae7228a70ed5947f65ea1413050e2543223d0e88726dad787066d08527eb4"
+        },
+        "tests": {
+          "original": 2,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "six second steps",
+            "actual": 0.09999990463256836,
+            "expected": 0.0010000000474974513,
+            "operator": "<"
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 4,
+          "near": 0,
+          "focused": 4
+        },
+        "tokens": {
+          "full": 2549,
+          "near": 485,
+          "guided": 523,
+          "focused": 438,
+          "reply": 113,
+          "verdict": 69,
+          "exchange": 831,
+          "failedAttempts": 0,
+          "wire": 1697,
+          "wireAll": 1693
+        }
+      },
+      {
+        "id": "mirrors",
+        "file": "gallery/glass/sim.vey",
+        "target": "select",
+        "kind": "compiled",
+        "revision": "397db4f03d9dae64c8ae1c58ace601affa033a75dc1316c1c6d37134b555346e",
+        "hashes": {
+          "source": "eeee3d6e6a83c2aa6b48d8a4fd9e61a2dea300d67c37be494aff8da6e80c2670",
+          "prompt": "ee65ceef81a991fa490e5d03baed6ab8c6d3fd007b0aa9022ec5f1c8a99279cb",
+          "answer": "18a62bee8200528906a07c93315d7d735e6d8f26561a7fe234634e7df1f5873a",
+          "wire": "8b7264e3799ed66ba7cad4ed24b6598c7eee85e4618feb7c2c91a8ce8e72713c"
+        },
+        "tests": {
+          "original": 3,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "skip empty cells",
+            "actual": 9,
+            "expected": 13,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 2,
+          "near": 0,
+          "focused": 2
+        },
+        "tokens": {
+          "full": 3432,
+          "near": 215,
+          "guided": 277,
+          "focused": 206,
+          "reply": 199,
+          "verdict": 54,
+          "exchange": 640,
+          "failedAttempts": 0,
+          "wire": 1197,
+          "wireAll": 1193
+        }
+      },
+      {
+        "id": "rain",
+        "file": "gallery/runes/sim.vey",
+        "target": "heightAt",
+        "kind": "contract",
+        "revision": "7f6abd97543cb9f7e02b13932452b969e459bb55c56988bbb1c3d09fc31731a8",
+        "hashes": {
+          "source": "72db4884c29bf749f663810bf8f334fbc9c1d95d0fbc2a563611e5e66b6b74cb",
+          "prompt": "07a59fb772243737cf4887f1b4c37bcadd7c9480b8573874818d07fbc9baf989",
+          "answer": "be95b5d35972e20d768315794d8bfbed8145e75bda5e3bc9ab5cf0a140253b06",
+          "wire": "c7306541090c5b9988be39d464e665e10e99bbc4506caae23c79e3d3f1c5a02a"
+        },
+        "tests": {
+          "original": 2,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "flat top",
+            "actual": 0.47200000286102295,
+            "expected": 0.550000011920929,
+            "operator": "=="
+          }
+        },
+        "failures": [
+          "V3004"
+        ],
+        "coverage": {
+          "needed": 1,
+          "near": 1,
+          "focused": 1
+        },
+        "tokens": {
+          "full": 3503,
+          "near": 204,
+          "guided": 204,
+          "focused": 197,
+          "reply": 103,
+          "verdict": 66,
+          "exchange": 806,
+          "failedAttempts": 242,
+          "wire": 1545,
+          "wireAll": 1539
+        }
+      },
+      {
+        "id": "bridge",
+        "file": "gallery/bridge/puzzle.vey",
+        "target": "erase",
+        "kind": "compiled",
+        "revision": "db45611fb16aab32991a1880832e681fed35d55ddb44654e26e411bdeb812359",
+        "hashes": {
+          "source": "14485ded968115d82d4d1fcb49897bd0e22b26b53ca485e29a4e5c12be6135f7",
+          "prompt": "24d65efa683c8ff0d80dc9bbdf94352a7aefdc780c24408808bbeaf8c9cb2550",
+          "answer": "3e9e83b9429d7fe02b6f77d79ca8b2b6fc7324072cc31d80e93d1d011117a140",
+          "wire": "b56870ab94de0a505cd721354be6a2d9114efa26d4270f2d66da257357311e2f"
+        },
+        "tests": {
+          "original": 3,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "erase the last beam"
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 3,
+          "near": 0,
+          "focused": 3
+        },
+        "tokens": {
+          "full": 10490,
+          "near": 297,
+          "guided": 346,
+          "focused": 249,
+          "reply": 195,
+          "verdict": 43,
+          "exchange": 663,
+          "failedAttempts": 0,
+          "wire": 1234,
+          "wireAll": 1230
+        }
+      },
+      {
+        "id": "ink",
+        "file": "gallery/ink/sim.vey",
+        "target": "stroke",
+        "kind": "contract",
+        "revision": "fe3686bb4a24b47eb2a6eac56a4df8a3c931ba92dfc5c0ab99539240001f294a",
+        "hashes": {
+          "source": "f94e5d88a2a69ba1883c546eea7213a57cff589a7296cfee04dda2de799e95d7",
+          "prompt": "8d37ea5bda2e66f3ff3fd3441f3dadd6175d236df82d463473e1fbe367375883",
+          "answer": "d67dfa348ddade1cb2760ca1d37632b7599412bf725d19a6df74256080118331",
+          "wire": "03f51437075ae614ffa85d29cbef9ed2978e0b8f0777f3cc85c29b5f8b7be003"
+        },
+        "tests": {
+          "original": 2,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "no retrace",
+            "actual": 2,
+            "expected": 1,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 3,
+          "near": 3,
+          "focused": 3
+        },
+        "tokens": {
+          "full": 3960,
+          "near": 452,
+          "guided": 452,
+          "focused": 351,
+          "reply": 206,
+          "verdict": 54,
+          "exchange": 802,
+          "failedAttempts": 0,
+          "wire": 1519,
+          "wireAll": 1515
+        }
+      },
+      {
+        "id": "attention",
+        "file": "gallery/attention/sim.vey",
+        "target": "edit",
+        "kind": "compiled",
+        "revision": "f77ae308ba1ef0e046add478b7b2fe94013f03e9c23a92bb6bdf7689e3f75c10",
+        "hashes": {
+          "source": "38cb4b8d2b767dffac31c8b14d7402f8ba8caaaebb567d3bd1e22f747c758f25",
+          "prompt": "5e17bc3a0d2608692558edc26d537146e182caa25bd8cd3c48e3f3282d2c35c9",
+          "answer": "bf5d4e23d0c5fef279c92252c4b0583e8c45016bed819c3538bcef56a790d47c",
+          "wire": "d110a3c3e0494f19cf496c13b9356f295675e088b0511b29510e8f1e7e9348bb"
+        },
+        "tests": {
+          "original": 2,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "byte colours",
+            "actual": 41.79999923706055,
+            "expected": 42,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 2,
+          "near": 0,
+          "focused": 2
+        },
+        "tokens": {
+          "full": 1559,
+          "near": 363,
+          "guided": 379,
+          "focused": 216,
+          "reply": 101,
+          "verdict": 59,
+          "exchange": 555,
+          "failedAttempts": 0,
+          "wire": 1120,
+          "wireAll": 1116
+        }
+      },
+      {
+        "id": "growth",
+        "file": "src/starter/model.vey",
+        "target": "main",
+        "kind": "tested",
+        "revision": "faaf505f118e307d76a9f88541756d90e5f2d46664f4bf195a4b4ec68f8f1268",
+        "hashes": {
+          "source": "08c280a8db3a497f31c9cc635cec5ad2f16b89a0ea6f8dbf9a3def4693e7d753",
+          "prompt": "1bf6ad7cccd54d2e3bf79941a1fa67507ef479b42e9bdb67ef927028e611ae50",
+          "answer": "41c793ca257513b3527ec8ec3f8106b2b634d70aa253787fe43d16aa0c80e9c7",
+          "wire": "2469efa0412a277d2655f63baa79482650b2fb39561617e89ef12ce690e84f55"
+        },
+        "tests": {
+          "original": 1,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "stay within observed days",
+            "actual": 15.999992370605469,
+            "expected": 0.009999999776482582,
+            "operator": "<"
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 1,
+          "near": 1,
+          "focused": 1
+        },
+        "tokens": {
+          "full": 237,
+          "near": 237,
+          "guided": 237,
+          "focused": 230,
+          "reply": 64,
+          "verdict": 68,
+          "exchange": 552,
+          "failedAttempts": 0,
+          "wire": 1136,
+          "wireAll": 1132
+        }
+      },
+      {
+        "id": "mill",
+        "file": "examples/mill.vey",
+        "target": "speed",
+        "kind": "tested",
+        "revision": "5f4d1dbd5bedb27fc763a2c7b1c94b0d510f4644c61834c691da94f9ca894dac",
+        "hashes": {
+          "source": "06fd5d2da7df7e1d355c3cf9d16530ed427b0c7770b5dc4bde6fe48c2f4057eb",
+          "prompt": "77f6ce409e2f0db2c18332216ec2a96e3da759abe5795eeaf43f54669db37293",
+          "answer": "b24352dc969c7043f1caa9affc76f4324a7939e5c469ba72d085501fbc0d85fb",
+          "wire": "643f712ab447572dcd4dd3c35f86b04394e83047c66a82225e53baf67f441bb5"
+        },
+        "tests": {
+          "original": 2,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "outside training winds",
+            "actual": 55.99999237060547,
+            "expected": 24,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 1,
+          "near": 0,
+          "focused": 1
+        },
+        "tokens": {
+          "full": 359,
+          "near": 249,
+          "guided": 259,
+          "focused": 309,
+          "reply": 72,
+          "verdict": 60,
+          "exchange": 648,
+          "failedAttempts": 0,
+          "wire": 1330,
+          "wireAll": 1326
+        }
+      },
+      {
+        "id": "service",
+        "file": "src/starter/service.vey",
+        "target": "main",
+        "kind": "tested",
+        "revision": "107c0fe0581bb262bc92d86dfffa473e9b35f350e837d31aa6df6194d14281a6",
+        "hashes": {
+          "source": "404c7bdb3a414a6809ed6589d5fb9cf0ed552e35c20ca664b378fbf398bf1fe7",
+          "prompt": "c35473863272335ec15c5d2c1903d80b1a31ea07333a5b2a15cb95af2526276c",
+          "answer": "70b7588b96a19a848164500d46970478c1222f3577d7d0f81b4fe29875726be8",
+          "wire": "470bf2d13286dde776eaa448556963aca2a05005c9b25ae429221276228abc0a"
+        },
+        "tests": {
+          "original": 2,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "larger batches",
+            "actual": -1,
+            "expected": 125000,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 2,
+          "near": 2,
+          "focused": 2
+        },
+        "tokens": {
+          "full": 235,
+          "near": 204,
+          "guided": 204,
+          "focused": 163,
+          "reply": 49,
+          "verdict": 56,
+          "exchange": 439,
+          "failedAttempts": 0,
+          "wire": 931,
+          "wireAll": 927
+        }
+      },
+      {
+        "id": "prediction",
+        "file": "examples/prediction.vey",
+        "target": "gust",
+        "kind": "compiled",
+        "revision": "1ba9dfe50ec68a61eb4ab1f4749b6bc04d8185477df67b0d7b9afd41781f49f4",
+        "hashes": {
+          "source": "7efbf50a587b52c98b55c5d438cc2355fe21bb7d5814a1aee5405388cc4ebeba",
+          "prompt": "149ab5f68a01f270394cf9b369a944ba48f7da55347c61d1851643d91b9ae777",
+          "answer": "db14904556ed9113b6c687b67515f05ee919bcf9263208981f7f6d1190748f0a",
+          "wire": "a6287c9d16053b0d6b8c2fed1e3b693150f0f6ac625b3d196470e44cb7191c8e"
+        },
+        "tests": {
+          "original": 1,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "radial gust"
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 4,
+          "near": 0,
+          "focused": 4
+        },
+        "tokens": {
+          "full": 568,
+          "near": 239,
+          "guided": 271,
+          "focused": 136,
+          "reply": 142,
+          "verdict": 42,
+          "exchange": 492,
+          "failedAttempts": 0,
+          "wire": 945,
+          "wireAll": 941
+        }
+      },
+      {
+        "id": "retry",
+        "file": "packages/relay/kernels/relay.vey",
+        "target": "nextWake",
+        "kind": "tested",
+        "revision": "453018a8773b7bf1747b42e3831a611548a3d5fac0aa2692d129a0c8032fd835",
+        "hashes": {
+          "source": "fbfb876ebeecf91779fe7d76e3a2e37b624b3ab30a8147fcbdcf62b62512693f",
+          "prompt": "0973692d0048e93ba13f222aa602a17e347423335c28b26197424e14a2d4ef69",
+          "answer": "270c2ec349ad092fc4327e197ff711fdc4800098df8e6e4c08a547d313c32c25",
+          "wire": "9f80ff91890fc153b15897c2e6fd485152feb08746371821f330e027425fc056"
+        },
+        "tests": {
+          "original": 2,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "large deadline",
+            "actual": -1294967296,
+            "expected": 2000000000,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 2,
+          "near": 2,
+          "focused": 2
+        },
+        "tokens": {
+          "full": 865,
+          "near": 422,
+          "guided": 422,
+          "focused": 258,
+          "reply": 103,
+          "verdict": 60,
+          "exchange": 598,
+          "failedAttempts": 0,
+          "wire": 1204,
+          "wireAll": 1200
+        }
+      },
+      {
+        "id": "signals",
+        "file": "packages/relay/kernels/signals.vey",
+        "target": "process",
+        "kind": "tested",
+        "revision": "eeaff63e74c2479ce2024db8c5f72f06d303b6fb88cb212945f9561378271ec9",
+        "hashes": {
+          "source": "a0ee32434ca679b5d568b2ddb0e722b284068ea74b9cc7acd2048ff197e720a3",
+          "prompt": "baf192346a328bea86ff9aa17c9034796d0ece7e848a7fc1901bf8213a98c29e",
+          "answer": "03755402b59bda2deb47ab7be9a615ce846d90c7cbb8da5a9bf2ff2fdbb3b5fa",
+          "wire": "26aeb0959d139bb38cd4c3b381b4897a02ff000155cba9acdcecfed68704e6e3"
+        },
+        "tests": {
+          "original": 1,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "integer row means",
+            "actual": 0,
+            "expected": 8,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 3,
+          "near": 3,
+          "focused": 3
+        },
+        "tokens": {
+          "full": 567,
+          "near": 567,
+          "guided": 567,
+          "focused": 545,
+          "reply": 366,
+          "verdict": 54,
+          "exchange": 1171,
+          "failedAttempts": 0,
+          "wire": 2113,
+          "wireAll": 2109
+        }
+      }
+    ]
+  },
+  "lessons": {
+    "count": 10,
+    "originalTests": 13,
+    "distinguished": 10,
+    "retries": 0,
+    "coverage": {
+      "needed": 22,
+      "near": 19,
+      "focused": 22
+    },
+    "tokens": {
+      "full": 3454,
+      "near": 3098,
+      "guided": 3148,
+      "focused": 3194,
+      "reply": 847,
+      "verdict": 527,
+      "exchange": 6463,
+      "failedAttempts": 0,
+      "wire": 13246,
+      "wireAll": 13206
+    },
+    "matchedMessages": {
+      "full": 4828,
+      "near": 4472,
+      "guided": 4522,
+      "focused": 4568
+    },
+    "comparison": {
+      "full": {
+        "delta": 260,
+        "fewer": 8,
+        "tie": 0,
+        "more": 2
+      },
+      "near": {
+        "delta": -96,
+        "fewer": 6,
+        "tie": 0,
+        "more": 4
+      },
+      "guided": {
+        "delta": -46,
+        "fewer": 6,
+        "tie": 0,
+        "more": 4
+      }
+    },
+    "rows": [
+      {
+        "id": "lesson-arch",
+        "file": "examples/ten/arch.vey",
+        "target": "main",
+        "kind": "tested",
+        "revision": "8e4f5a43c7c947e8c4707240219c78673c3d4b4731fc472c80275a506a27be7f",
+        "hashes": {
+          "source": "210a687ffb51124459ae308f3890c59a6686766300129e00ec4ac7fb0740385e",
+          "prompt": "686ac7ea3574d47384fc1255e7e5f53e64f8b3add200449d5efe8ac9fdaab6cc",
+          "answer": "6aaa89e94146d97320740879102ddb7f50e25d62f7d1ac1efcb4f7204b8a1ea0",
+          "wire": "292c890db4337da1bcbe558c24f6d4e98794bb6cd22d70f0cbf6a2f5a8ae8b65"
+        },
+        "tests": {
+          "original": 1,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "preview solid reef"
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 2,
+          "near": 2,
+          "focused": 2
+        },
+        "tokens": {
+          "full": 372,
+          "near": 372,
+          "guided": 372,
+          "focused": 380,
+          "reply": 139,
+          "verdict": 42,
+          "exchange": 749,
+          "failedAttempts": 0,
+          "wire": 1469,
+          "wireAll": 1465
+        }
+      },
+      {
+        "id": "lesson-lamps",
+        "file": "examples/ten/lamps.vey",
+        "target": "light",
+        "kind": "tested",
+        "revision": "817bac072d6004f9cdcd57e65df7ecbf87249c707335e29ac729a3ffce4e5c93",
+        "hashes": {
+          "source": "e1c10d2859a2025737cdd8bd8290031e4cdd709883791ff888ffba7c7c5f1dba",
+          "prompt": "f25a0eb3b15156324d42e09fafe3484e270706782686d7be1c47b6125e8b7c6c",
+          "answer": "5fbeadaa97d762884a0279140b5aa54668d33eaaf7ab1974d15ce96b3ea71122",
+          "wire": "804a9ad0b4a3ff68b1933289123746e62b19bd852fc429ac6d6a4244cece8457"
+        },
+        "tests": {
+          "original": 1,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "limit the final lamp",
+            "actual": 1,
+            "expected": 0.800000011920929,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 2,
+          "near": 2,
+          "focused": 2
+        },
+        "tokens": {
+          "full": 357,
+          "near": 215,
+          "guided": 215,
+          "focused": 349,
+          "reply": 78,
+          "verdict": 61,
+          "exchange": 679,
+          "failedAttempts": 0,
+          "wire": 1409,
+          "wireAll": 1405
+        }
+      },
+      {
+        "id": "lesson-samples",
+        "file": "examples/ten/samples.vey",
+        "target": "clampByte",
+        "kind": "tested",
+        "revision": "80e3217323a43ecf16d8157191442816e49e060ca49ad84d4c7210fc1e978235",
+        "hashes": {
+          "source": "c9790182d0fe2de0ec504dba05c8c272f0e2cd651de4459d2ec66b93261fd0b6",
+          "prompt": "081c081f0b4ad63b3471919e43b8ab8ccf50b10dae17acc16779085340b47856",
+          "answer": "40830ff8740c9bbf0f02e4614f4a618c20572c4192ef198d77ccdc7a029db365",
+          "wire": "b7fc95c7973ee833fbb6a214dce962158215d3cef2750b7fd8fe72f847b38261"
+        },
+        "tests": {
+          "original": 2,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "reserved codes",
+            "actual": 254,
+            "expected": 250,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 1,
+          "near": 1,
+          "focused": 1
+        },
+        "tokens": {
+          "full": 195,
+          "near": 159,
+          "guided": 159,
+          "focused": 122,
+          "reply": 58,
+          "verdict": 53,
+          "exchange": 415,
+          "failedAttempts": 0,
+          "wire": 849,
+          "wireAll": 845
+        }
+      },
+      {
+        "id": "lesson-damping",
+        "file": "examples/ten/damping.vey",
+        "target": "main",
+        "kind": "tested",
+        "revision": "2d187b6a8e004a6045bf191b77745713187ee2daa4e03fdfabdfba979de72f32",
+        "hashes": {
+          "source": "d21230664aaa4b776858ba39ee6006f97cc32c5094a29b3b6c492dc8814eae92",
+          "prompt": "9603609ea2fa5d061b0e5586e74697bc33cf054c7787e5ab53f30540135228af",
+          "answer": "d7e7e12ec29f5ac4d14763775ea7ddeb5141942ebccfc6c9a1af121ab32bceac",
+          "wire": "14c00ff576dca178b6c1891d7115daf0baac487b2c8e27e82eba6e464a443dac"
+        },
+        "tests": {
+          "original": 1,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "physical friction range",
+            "actual": 861353812164608,
+            "expected": 1,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 3,
+          "near": 3,
+          "focused": 3
+        },
+        "tokens": {
+          "full": 383,
+          "near": 383,
+          "guided": 383,
+          "focused": 349,
+          "reply": 92,
+          "verdict": 58,
+          "exchange": 680,
+          "failedAttempts": 0,
+          "wire": 1409,
+          "wireAll": 1405
+        }
+      },
+      {
+        "id": "lesson-flight",
+        "file": "examples/ten/flight.vey",
+        "target": "main",
+        "kind": "tested",
+        "revision": "920c3d33c4f2e71dd95a10656d7756613fa7fa84d4638d3b1c4b7b05fcde82b6",
+        "hashes": {
+          "source": "e8a78608a56d04bb701591cea725b9dc03fb92da1571b559eb9e24fc28b13024",
+          "prompt": "ea062b84d2eed9c1a390b44e00d156fff2b58c7fa61346c7be80dc17a7c8f692",
+          "answer": "0ec8d50b7ff000dd2056c00bb0e5a4be7c060a0eb690a4143f9555d29ae5bdd7",
+          "wire": "e846ae5755b61cea703cf1919603b8f5491162d4dec2450e11f85567ebb7fae2"
+        },
+        "tests": {
+          "original": 1,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "saturated gust",
+            "actual": 20.30042839050293,
+            "expected": 11.419825553894043,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 3,
+          "near": 0,
+          "focused": 3
+        },
+        "tokens": {
+          "full": 669,
+          "near": 500,
+          "guided": 550,
+          "focused": 621,
+          "reply": 98,
+          "verdict": 66,
+          "exchange": 1002,
+          "failedAttempts": 0,
+          "wire": 2052,
+          "wireAll": 2048
+        }
+      },
+      {
+        "id": "lesson-jump",
+        "file": "examples/ten/jump.vey",
+        "target": "clears",
+        "kind": "tested",
+        "revision": "bd0d70b9a4d282a84475c2a9ccddaa09565b136066f13b643b111892710f9611",
+        "hashes": {
+          "source": "a1bc23393d3dc499dbf467a12a8dec48c89c2e471f4d110fc43241f46e15646c",
+          "prompt": "e9fe7f8e8a0e32523c17fc0043fea2b3368ab773c3ffde794a686d68472fe03c",
+          "answer": "c121edbba7c1b4f1c9c46fcf9963c457724c1b9f351a01e60ded68ba875a00c0",
+          "wire": "918c88e43990fc1daa835c8cb8718435001c922b8fb0930029af4fd85e1ca6ac"
+        },
+        "tests": {
+          "original": 1,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "late jump"
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 2,
+          "near": 2,
+          "focused": 2
+        },
+        "tokens": {
+          "full": 406,
+          "near": 397,
+          "guided": 397,
+          "focused": 367,
+          "reply": 70,
+          "verdict": 41,
+          "exchange": 679,
+          "failedAttempts": 0,
+          "wire": 1414,
+          "wireAll": 1410
+        }
+      },
+      {
+        "id": "lesson-quarry",
+        "file": "examples/ten/quarry.vey",
+        "target": "main",
+        "kind": "tested",
+        "revision": "0d2fbcea15d7ac3d1be0b2d4b899fe06a53aacf6fd10caa72a75bb3e39b3deb3",
+        "hashes": {
+          "source": "d2344d64ad059b2287906d91a01e3a39af7cea94186745e2925905929d8b74e3",
+          "prompt": "253c4b72eec7cdcff24c0f05476a075bab261e0c83f38e22eba0d61ffe692b24",
+          "answer": "a24be6bb0c32f24ecf5e6be715cce80c369ab8c15bba31457d61a7e5fef4ab88",
+          "wire": "fcbab70e020b0c4181995d16b3e68a9b513b0e508503272e2bddbb7c8b503182"
+        },
+        "tests": {
+          "original": 1,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "intact surface",
+            "actual": 6,
+            "expected": 0,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 3,
+          "near": 3,
+          "focused": 3
+        },
+        "tokens": {
+          "full": 398,
+          "near": 398,
+          "guided": 398,
+          "focused": 388,
+          "reply": 87,
+          "verdict": 54,
+          "exchange": 730,
+          "failedAttempts": 0,
+          "wire": 1497,
+          "wireAll": 1493
+        }
+      },
+      {
+        "id": "lesson-replay",
+        "file": "examples/ten/replay.vey",
+        "target": "main",
+        "kind": "tested",
+        "revision": "b24a2ab8d1a0085a570dea23027188b3239a3b67a3992be1b84688ba4d548fce",
+        "hashes": {
+          "source": "02f7212e4a61e747497a263ad11859953ad4cc57f0fa6f4f15668ee364834ab0",
+          "prompt": "d3e45d40593df44ddf4d5a88743488402887bdda7d3f67c877abe548aaad014b",
+          "answer": "2837aa7d8ba0d1915bc186c4c6093180782207ab64d7c8e4bc57a65fe1aa4038",
+          "wire": "012681ef8b8e7f114adbff7fd3f0c6b037309fce7e6503ed4b119cd84c25b5e6"
+        },
+        "tests": {
+          "original": 2,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "partial recovery",
+            "actual": 6,
+            "expected": 12,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 2,
+          "near": 2,
+          "focused": 2
+        },
+        "tokens": {
+          "full": 285,
+          "near": 285,
+          "guided": 285,
+          "focused": 245,
+          "reply": 68,
+          "verdict": 53,
+          "exchange": 542,
+          "failedAttempts": 0,
+          "wire": 1136,
+          "wireAll": 1132
+        }
+      },
+      {
+        "id": "lesson-tickets",
+        "file": "examples/ten/tickets.vey",
+        "target": "total",
+        "kind": "tested",
+        "revision": "aa8f4386085ce00e1781d05597496ede2a47a28638f5b54d972c1620b3c3a4cb",
+        "hashes": {
+          "source": "3f358c5c62b8c745e305f72d59108fc263c8d493f39222a4a49af5a45825aaa7",
+          "prompt": "bcc3c7023798450053cae0f1e22ef7292637573362c493165dbbe60d32aa709b",
+          "answer": "b2b1758c76b4a4568fbe67ee5dc34e33630e3d9fb02dfa0a7bc512c67c195303",
+          "wire": "9a60c48986ba312fdc60772f47624fda7f78c45c5febcc0e7f2f481f7dfb0df2"
+        },
+        "tests": {
+          "original": 2,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "invalid fares and overflow",
+            "actual": -18,
+            "expected": -1,
+            "operator": "=="
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 2,
+          "near": 2,
+          "focused": 2
+        },
+        "tokens": {
+          "full": 130,
+          "near": 130,
+          "guided": 130,
+          "focused": 106,
+          "reply": 84,
+          "verdict": 57,
+          "exchange": 431,
+          "failedAttempts": 0,
+          "wire": 854,
+          "wireAll": 850
+        }
+      },
+      {
+        "id": "lesson-wire",
+        "file": "examples/ten/wire.vey",
+        "target": "main",
+        "kind": "tested",
+        "revision": "cb9d0fa8039162c39850d2111bea022ea8c98a980eb10068db52c6f7d8a4e112",
+        "hashes": {
+          "source": "7eb1f909d0447ffa1250d032e98e84fe756dc9d640f822367e91179af3507220",
+          "prompt": "b3b430ace0036e246e6ff8294737350878c3749c5b1de1c95a4d5b39f7950fe6",
+          "answer": "745d222415f94201a93889c8a2e4d00b6c57c814db6d51f62104195cfddd31c6",
+          "wire": "47845ca1ff27f9faf4a43e1778bd9b51c3210d5d99c11d45f7c6aa62ec4fffb6"
+        },
+        "tests": {
+          "original": 1,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "negative truncation"
+          }
+        },
+        "failures": [],
+        "coverage": {
+          "needed": 2,
+          "near": 2,
+          "focused": 2
+        },
+        "tokens": {
+          "full": 259,
+          "near": 259,
+          "guided": 259,
+          "focused": 267,
+          "reply": 73,
+          "verdict": 42,
+          "exchange": 556,
+          "failedAttempts": 0,
+          "wire": 1157,
+          "wireAll": 1153
+        }
+      }
+    ]
+  },
+  "observation": {
+    "file": "examples/prediction.vey",
+    "calls": [
+      "anchor(.5,.5,0,0)",
+      "gust()"
+    ],
+    "before": {
+      "x": 0.5,
+      "y": 0.5,
+      "vx": -0.01899999938905239,
+      "vy": -0.014000000432133675
+    },
+    "intended": {
+      "x": 0.5,
+      "y": 0.5,
+      "vx": 0,
+      "vy": 0
+    },
+    "extraLine": "x += .125",
+    "unintended": {
+      "x": 0.625,
+      "y": 0.5,
+      "vx": 0,
+      "vy": 0
+    },
+    "initiallyPassed": true,
+    "guard": "test \"a gust changes velocity only\" { anchor(.5,.5,0,0) gust() assert x == .5 assert y == .5 }",
+    "stopped": "V3003",
+    "expected": 0.5,
+    "actual": 0.625,
+    "guardedEditPassed": true
+  }
+}

@@ -1,3 +1,4 @@
+import { driftChart, navigatorPanel, minutes } from './plotter.mjs'
 import {
   circle,
   gradient,
@@ -20,64 +21,242 @@ const ink = '#342f26',
 const colors = [russet, jade, '#545097']
 export default function make(app) {
   document.body.classList.add('radio')
-  const { g, e, a, tr, get } = app
+  const { g, e, a, tr, get, extra, $ } = app
   let drag = false,
     px = 0,
     py = 0,
     scale = 1,
     phone = false,
+    compact = false,
+    chartY = 0,
     bg,
-    last = -1,
-    phase = -1,
+    signature = '',
+    layout = '',
     mouse = null
-  const files = tr(
+  const files = app.labels(
     ['Чайка', 'Орион', 'Соль', 'Эльба', 'Астер'],
     ['Kittiwake', 'Orion', 'Salt', 'Elbe', 'Aster'],
   )
   const cases = app.select(
     'case',
-    files.map((v, i) => [i, '№ ' + (i + 1) + '   ' + v]),
+    files.map((_, i) => [i, () => '№ ' + (i + 1) + '   ' + files[i]]),
     n => init(+n),
   )
+  app.localize(() => cases.setAttribute('aria-label', tr('Дело', 'Case')))
+  extra.innerHTML = '<div id="chartArea" role="img"></div><div id="radioGuide" role="status"></div>'
+  const chartArea = $('chartArea'),
+    guide = $('radioGuide')
   const dial = app.range(
     'dial',
-    tr('Частота', 'Frequency'),
+    () => tr('Частота', 'Frequency'),
     400,
     800,
     486,
     1,
-    e.tune,
-    v => v + ' kHz',
+    tune,
+    v => v + tr(' кГц', ' kHz'),
   )
-  app.button('minus', '− 1', () => tune(get('khz') - 1))
-  app.button('plus', '+ 1', () => tune(get('khz') + 1))
+  const eta = app.range('eta', () => tr('Время', 'Time'), 0, 14, 0, 0.25, predict, minutes)
+  const minus = app.button('minus', '− 1', () => adjust(-1))
+  const plus = app.button('plus', '+ 1', () => adjust(1))
   const fine = document.createElement('span')
   fine.className = 'fine'
   app.bar.append(fine)
-  fine.append(app.$('minus'), app.$('plus'))
+  fine.append(minus, plus)
   const next = app.button(
     'file',
-    tr('Следующее дело', 'Next case'),
-    () => init((get('file') + 1) % 5),
+    '',
+    () => {
+      if (get('rescued')) init((get('file') + 1) % 5)
+      else if (e.ended()) init(get('file'))
+      else if (get('report') === 2) mark(get('aheadX'), get('aheadY'))
+      else if (e.later()) {
+        e.step(0)
+        layout = ''
+        sync()
+      }
+    },
     'action',
   )
-  app.hint(
-    tr(
-      'Веди по спектру. Стрелки меняют частоту на 1 кГц.',
-      'Drag the spectrum. Use the arrow keys to fine-tune.',
-    ),
-  )
+  const peaks = [],
+    pins = []
+  for (let i = 0; i < 3; i++) {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'wavePeak'
+    b.id = 'peak-' + i
+    app.localize(() =>
+      b.setAttribute(
+        'aria-label',
+        tr(['Левый пик', 'Средний пик', 'Правый пик'], ['Left peak', 'Middle peak', 'Right peak'])[
+          i
+        ],
+      ),
+    )
+    b.onclick = () => {
+      b.blur()
+      tune(a['station.khz'][i])
+    }
+    extra.append(b)
+    peaks.push(b)
+    const pin = document.createElement('div')
+    pin.id = 'station-' + i
+    pin.className = 'bearingMark'
+    pin.innerHTML = '<b>' + 'ABC'[i] + '</b><span></span>'
+    pin.style.setProperty('--ink', colors[i])
+    chartArea.append(pin)
+    pins.push(pin)
+  }
+  function position() {
+    const unit = app.scale * scale
+    const key = [px, py, unit, phone, get('file'), get('report')].join()
+    if (layout === key) return
+    layout = key
+    chartArea.style.left = (phone ? 0 : 570) * unit + px * app.scale + 'px'
+    chartArea.style.top = chartY * unit + py * app.scale + 'px'
+    chartArea.style.width = chartArea.style.height = 500 * unit + 'px'
+    for (const [i, b] of peaks.entries()) {
+      b.style.left = px * app.scale + (a['station.khz'][i] - 350) * unit + 'px'
+      b.style.top = py * app.scale + 226 * unit + 'px'
+      b.style.width = Math.max(30, Math.min(50, unit * 55)) + 'px'
+      b.style.height = Math.max(38, Math.min(78, unit * 102)) + 'px'
+      pins[i].style.left = 100 * a['station.x'][i] + '%'
+      pins[i].style.top = 100 * a['station.y'][i] + '%'
+    }
+  }
+  function adjust(sign) {
+    if (get('report') === 2) predict(get('forecast') + 0.25 * sign)
+    else tune(get('khz') + sign)
+  }
   function tune(v) {
-    e.tune(v)
+    if (e.receiverOpen()) {
+      e.tune(v)
+      e.step(0)
+    }
     dial.update(get('khz'))
+    sync()
+  }
+  function predict(v) {
+    e.predict(v)
+    eta.update(get('forecast'))
+    sync()
+  }
+  function mark(x, y) {
+    if (e.ended()) return
+    if (!e.mark(x, y) && !e.ended())
+      app.say(tr('Промах. Осталось ', 'Miss. Attempts left ') + (3 - get('attempts')), 950)
+    sync()
   }
   function init(i) {
     cases.value = String(i)
     e.init(i)
-    dial.update(get('khz'))
-    last = -1
-    next.disabled = true
+    e.step(0)
+    drag = false
+    mouse = null
+    layout = ''
+    signature = ''
+    sync()
     bg = null
+  }
+  function sync() {
+    const file = get('file'),
+      count = get('bearings'),
+      r = get('report'),
+      moving = file !== 0
+    const over = !!e.ended(),
+      plot = r === 2,
+      open = !!e.receiverOpen(),
+      aligned = get('aligned')
+    const key = [
+      file,
+      count,
+      r,
+      over,
+      open,
+      aligned,
+      get('active'),
+      get('attempts'),
+      get('khz'),
+      get('forecast'),
+      get('solved'),
+    ].join()
+    if (signature === key) return
+    signature = key
+    const saved = get('solved')
+    for (let i = 0; i < 5; i++)
+      cases.options[i].text = (saved & (1 << i) ? '✓ ' : '') + '№ ' + (i + 1) + '  ' + files[i]
+    dial.parentElement.hidden = plot
+    eta.parentElement.hidden = !plot
+    dial.disabled = !open
+    dial.update(get('khz'))
+    eta.disabled = over
+    eta.update(get('forecast'))
+    plus.disabled = minus.disabled = over || (!plot && !open)
+    minus.textContent = plot ? tr('−15 с', '−15 s') : '− 1'
+    plus.textContent = plot ? tr('+15 с', '+15 s') : '+ 1'
+    next.disabled = !over && !(plot || (moving && r === 0 && count === 3))
+    next.textContent = get('rescued')
+      ? file === 4
+        ? tr('Первое дело', 'First case')
+        : tr('Дальше', 'Next case')
+      : over
+        ? tr('Сначала', 'Retry')
+        : plot
+          ? tr('Выслать катер', 'Send cutter')
+          : moving && r === 0
+            ? tr('Сводка II', 'Report II')
+            : tr('Дальше', 'Next case')
+    for (const [i, b] of peaks.entries()) {
+      const decoded = !!a['station.decoded'][i]
+      b.hidden = plot || over
+      b.disabled = !open
+      b.setAttribute('aria-pressed', String(decoded))
+      const angle = Math.round(360 + (a['station.azimuth'][i] * 180) / Math.PI) % 360
+      pins[i].classList.toggle('decoded', decoded)
+      pins[i].lastChild.textContent = decoded ? angle + '°' : '···'
+    }
+    const active = get('active')
+    guide.classList.toggle('ready', !!(get('rescued') || aligned))
+    guide.textContent = get('rescued')
+      ? saved === 31
+        ? tr('Все пять судов найдены.', 'All five vessels located.')
+        : plot
+          ? tr('Перехват через ', 'Intercept in ') +
+            minutes(get('forecast')) +
+            tr('. Катер вышел.', '. Cutter dispatched.')
+          : tr('Судно найдено. Катер вышел.', 'Vessel located. Cutter dispatched.')
+      : over
+        ? tr('Три промаха. Начни дело заново.', 'Three misses. Retry this case.')
+        : plot
+          ? aligned
+            ? tr('Метка на окружности. Высылай катер.', 'Marker on range circle. Send the cutter.')
+            : get('margin') > 0
+              ? tr(
+                  'Увеличь время, пока круг не дойдёт до метки.',
+                  'Add time until the circle meets the marker.',
+                )
+              : tr(
+                  'Уменьши время до совпадения круга и метки.',
+                  'Reduce time until the circle meets the marker.',
+                )
+          : count === 3
+            ? moving
+              ? tr(
+                  'Теперь нужна сводка на шесть минут позже.',
+                  'Get the report from six minutes later.',
+                )
+              : tr(
+                  'Отметь пересечение трёх линий на карте.',
+                  'Mark the intersection of all three lines.',
+                )
+            : (moving ? (r === 0 ? 'I   ' : 'II   ') : '') +
+              count +
+              ' / 3  ·  ' +
+              (active >= 0 && !a['station.decoded'][active]
+                ? tr('Не меняй частоту до захвата.', 'Hold this frequency to lock.')
+                : tr('Нажми на пик и дождись буквы.', 'Tap a peak and wait for a letter.'))
+    chartArea.setAttribute('aria-label', tr('Карта. ', 'Chart. ') + guide.textContent)
+    if (over) app.c.style.cursor = 'default'
   }
   function screw(q, x, y, r) {
     circle(q, x, y + 1, r + 0.5, '#100d0b')
@@ -222,13 +401,8 @@ export default function make(app) {
           2.1,
         )
       }
-      circle(g, x, y, 17, cream, color, 1.9)
-      circle(g, x, y, 12, on ? color : null, color, 1.2)
-      mono(g, 'ABC'[j], x, y, 15, on ? cream : color, 'center')
-      const s = on ? (Math.round((az * 180) / Math.PI + 360) % 360) + '°' : '···'
-      rect(g, x - 23, y + 19, 46, 22, cream, 3)
-      mono(g, s, x, y + 30, 14, color, 'center')
     }
+    driftChart(app)
     for (let i = 0; i < get('attempts'); i++) {
       const x = a.result[i * 2] * 500,
         y = a.result[i * 2 + 1] * 500
@@ -245,7 +419,12 @@ export default function make(app) {
           2,
         )
     }
-    if (mouse && get('bearings') === 3) {
+    if (
+      mouse &&
+      get('bearings') === 3 &&
+      !e.ended() &&
+      (get('file') === 0 || get('report') === 2)
+    ) {
       circle(g, ...mouse, 20, null, ink)
       for (let k = 0; k < 4; k++)
         line(
@@ -341,7 +520,7 @@ export default function make(app) {
     rect(g, 39, 348, 209, 71, '#201710', 4, '#aa8a5c', 2)
     glow(g, 140, 383, 95, '#ff912a29')
     mono(g, freq.toFixed(1), 56, 384, 42, amber)
-    mono(g, 'kHz', 195, 389, 20, amber)
+    mono(g, tr('кГц', 'kHz'), 195, 389, 20, amber)
     const note =
       slot < 0
         ? tr('ПОИСК', 'SCAN')
@@ -406,11 +585,13 @@ export default function make(app) {
   function draw(t) {
     const { w, h } = app
     phone = app.phone
+    compact = phone && app.py / app.px < 1.68
+    chartY = compact ? 344 : phone ? 540 : 0
     const width = phone ? 500 : 1070,
-      height = phone ? 1100 : 568
+      height = phone ? (compact ? 860 : 1100) : 568
     scale = Math.min((w - 26) / width, (h - 20) / height)
     px = (w - width * scale) / 2
-    py = (h - height * scale) / 2
+    py = (h - height * scale) / 2 - (compact ? 59 * scale : 0)
     rect(g, 0, 0, w, h, gradient(g, 0, 0, w, h, '#4e3426', '#281a13', '#422f23'))
     for (let i = 0; i < h; i += 5)
       line(
@@ -425,80 +606,100 @@ export default function make(app) {
     g.save()
     g.translate(px, py)
     g.scale(scale, scale)
-    receiver(t)
+    position()
     g.save()
-    g.translate(phone ? 0 : 570, phone ? 540 : 0)
+    if (compact) {
+      // Preserve a large spectrum and a square chart on shorter phones.
+      g.beginPath()
+      g.rect(-3, 59, 506, 263)
+      g.clip()
+    }
+    if (get('report') === 2) navigatorPanel(app, screw)
+    else receiver(t)
+    g.restore()
+    g.save()
+    g.translate(phone ? 0 : 570, chartY)
     chart()
     g.restore()
-    let message = get('rescued')
-      ? tr('Судно найдено. Спасатели в пути.', 'Vessel found. Rescue boat dispatched.')
-      : get('attempts') >= 3
-        ? tr('Три промаха. Начни заново.', 'Three misses. Reset to try again.')
-        : get('bearings') === 3
-          ? tr('Укажи на карте пересечение линий.', 'Mark the intersection on the chart.')
-          : tr(
-              'Найди три пика. Удерживай частоту.',
-              'Tune each peak. Hold until the light turns green.',
-            )
-    if (get('bearings') < 3) message = get('bearings') + ' / 3    ' + message
-    mono(g, message, width / 2, height - 16, phone ? 15 : 19, cream, 'center')
     g.restore()
   }
   function to(p) {
     return [(p.x - px) / scale, (p.y - py) / scale]
   }
+  function areas(x, y) {
+    const plot = get('report') === 2
+    const face = plot ? within({ x, y }, 45, 70, 410, 220) : within({ x, y }, 38, 68, 424, 241)
+    const knob = !compact && !plot && Math.hypot(x - 395, y - 401) < 79
+    return e.ended() || (!plot && !e.receiverOpen()) ? 0 : face ? 1 : knob ? 2 : 0
+  }
   function move(p) {
     const [x, y] = to(p)
-    if (drag === 1) tune(x + 350)
+    if (drag === 1) {
+      if (get('report') === 2) predict((x - 61) / 27)
+      else tune(x + 350)
+    }
     if (drag === 2) tune(600 + (Math.atan2(x - 395, 401 - y) * 400) / 4.8)
-    const pt = [x - (phone ? 0 : 570), y - (phone ? 540 : 0)]
-    mouse = within({ x: pt[0], y: pt[1] }, 0, 0, 500, 500) ? pt : null
-    app.c.style.cursor = mouse ? 'crosshair' : 'pointer'
+    const u = x - (phone ? 0 : 570),
+      v = y - chartY
+    mouse = u >= 0 && u <= 500 && v >= 0 && v <= 500 ? [u, v] : null
+    const target = mouse && get('bearings') === 3 && (get('file') === 0 || get('report') === 2)
+    app.c.style.cursor = e.ended()
+      ? 'default'
+      : drag
+        ? 'grabbing'
+        : target
+          ? 'crosshair'
+          : areas(x, y)
+            ? 'grab'
+            : 'default'
   }
   function press(p) {
+    if (e.ended()) return
     const [x, y] = to(p)
-    drag = within({ x, y }, 38, 68, 424, 241) ? 1 : Math.hypot(x - 395, y - 401) < 79 ? 2 : 0
+    drag = areas(x, y)
     move(p)
-    if (!mouse || get('rescued')) return
-    if (get('bearings') !== 3) {
-      app.say(tr('Сначала настрой три сигнала.', 'Find all three carriers first.'))
+    if (!mouse) return
+    if (get('bearings') !== 3 || (get('file') > 0 && get('report') !== 2)) {
+      app.say(tr('Сначала получи все направления.', 'Collect the bearings first.'), 1150)
       return
     }
-    const ok = e.mark(mouse[0] / 500, mouse[1] / 500)
-    if (ok) next.disabled = false
-    else app.say(tr('Промах. Осталось ', 'Miss. Attempts left ') + (3 - get('attempts')))
+    mark(mouse[0] / 500, mouse[1] / 500)
   }
   init(0)
   return {
+    language() {
+      signature = ''
+      layout = ''
+      sync()
+    },
     draw,
     press,
     move,
-    release() {
+    release(p) {
       drag = 0
+      move(p)
+    },
+    resize() {
+      layout = ''
+      bg = null
     },
     update(dt) {
       e.step(dt)
-      if (last !== get('last')) {
-        last = get('last')
-        if (last >= 0)
-          app.say(
-            'ABC'[last] +
-              '  /  ' +
-              a['station.khz'][last] +
-              ' kHz   ·   ' +
-              tr('Пеленг нанесён', 'Bearing plotted'),
-            1100,
-          )
-      }
+      sync()
     },
     reset() {
       init(get('file'))
     },
+    pause(on) {
+      extra.inert = on
+      app.bar.inert = on
+      drag = 0
+    },
     wheel(p, d) {
-      tune(get('khz') + Math.sign(d))
+      adjust(Math.sign(d))
     },
     key(k) {
-      if (k.startsWith('Arrow')) tune(get('khz') + (/Up|Right/.test(k) ? 1 : -1))
+      if (k.startsWith('Arrow')) adjust(/Up|Right/.test(k) ? 1 : -1)
     },
   }
 }

@@ -9,15 +9,27 @@ export interface TSVDiagnostic {
   offset: number
 }
 export type CheckResult =
-  | { ok: true; engine: 'veyra'; code: string; tokens: number; erased: number }
+  | { ok: true; engine: 'veyra'; code: string; positioned?: string; tokens: number; erased: number }
   | { ok: false; engine: 'veyra'; unsupported: boolean; diagnostic: TSVDiagnostic }
 export interface Kernel {
   name: string
   length: number
+  precision: 'f32' | 'js'
+  parameters: Array<{
+    name: string
+    type: 'number' | 'Float32Array' | 'Float64Array'
+    slot: string
+    copyIn: boolean
+    copyOut: boolean
+  }>
   src: string
   bytes: number
 }
-export function checkSource(source: string, file?: string): CheckResult
+export function checkSource(
+  source: string,
+  file?: string,
+  options?: { readable?: boolean },
+): CheckResult
 export function tsv(): {
   check: typeof checkSource
   scan(source: string):
@@ -41,6 +53,7 @@ export function transformKernels(
 export function emitModule(
   source: string,
   file?: string,
+  runtime?: string,
 ): { code: string; types: string; manifest: Manifest }
 export function declarations(manifest: Manifest): string
 export function safeOutput(out: string, input: string): void
@@ -54,6 +67,7 @@ export interface PluginOptions {
   onKernel?: (k: Kernel & { file: string }) => void
   onSkip?: (s: SkippedKernel & { file: string }) => void
   strictSubset?: boolean
+  strictKernels?: boolean
 }
 export function plugin(options?: PluginOptions): Plugin
 export function buildTS(
@@ -62,6 +76,7 @@ export function buildTS(
     outfile?: string
     platform?: 'node' | 'browser'
     sourcemap?: boolean
+    tsconfig?: string
     external?: string[]
   },
 ): Promise<BuildResult>

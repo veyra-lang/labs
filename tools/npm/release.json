@@ -1,4 +1,5 @@
 {
-  "kit": "0.1.3",
+  "kit": "0.2.0",
+  "members": ["veyra", "typescript", "vite", "tools", "net", "react", "relay", "engine", "build", "shader", "studio", "mcp"],
   "packages": {}
 }

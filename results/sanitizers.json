@@ -53,6 +53,22 @@
     {
       "id": "compute",
       "result": "0.777910233"
+    },
+    {
+      "id": "grow",
+      "result": "19999"
+    },
+    {
+      "id": "dice",
+      "result": "703"
+    },
+    {
+      "id": "mill",
+      "result": "12"
+    },
+    {
+      "id": "arch",
+      "result": "7328"
     }
   ]
 }

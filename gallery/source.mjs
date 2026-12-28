@@ -3,7 +3,7 @@ import { veyraCode } from '../web/lab/highlight.mjs'
 
 // A line number is CSS content, so copying text never includes the gutter.
 // Keep the original line breaks for the clipboard, .vey download and debugger.
-export function listing(source, tr) {
+export function listing(source, tr, focus) {
   termHelp()
   const byId = id => document.getElementById(id)
   const pane = byId('program'),
@@ -24,7 +24,6 @@ export function listing(source, tr) {
     }
   }
   let drawn = false,
-    timer,
     marked
   function render() {
     if (drawn) return
@@ -35,6 +34,8 @@ export function listing(source, tr) {
       const line = document.createElement('span')
       line.className = 'src-line'
       line.dataset.line = String(i + 1)
+      if (focus && i >= focus.start && i < focus.start + focus.count)
+        line.classList.add('origin-line')
       line.style.setProperty('--hang', Math.min(16, s.length - s.trimStart().length + 4) + 'ch')
       const row = document.createElement('code')
       row.innerHTML = ink[i]
@@ -75,22 +76,72 @@ export function listing(source, tr) {
   }
   jump.onchange = () => select(jump.value, true)
   copy.textContent = tr('Копировать', 'Copy')
-  copy.onclick = async () => {
-    clearTimeout(timer)
-    try {
-      await navigator.clipboard.writeText(source)
-      copy.textContent = tr('Скопировано', 'Copied')
-    } catch {
-      const range = document.createRange(),
-        selection = getSelection()
-      range.selectNodeContents(pane)
-      selection.removeAllRanges()
-      selection.addRange(range)
-      copy.textContent = tr('Код выделен', 'Selected')
+  function copyAction(button, text, block, label) {
+    let timer
+    button.onclick = async () => {
+      clearTimeout(timer)
+      try {
+        await navigator.clipboard.writeText(text)
+        button.textContent = tr('Скопировано', 'Copied')
+      } catch {
+        const range = document.createRange(),
+          selection = getSelection()
+        range.selectNodeContents(block)
+        selection.removeAllRanges()
+        selection.addRange(range)
+        button.textContent = tr('Код выделен', 'Selected')
+      }
+      timer = setTimeout(() => {
+        button.textContent = tr(...label)
+      }, 1500)
     }
-    timer = setTimeout(() => {
-      copy.textContent = tr('Копировать', 'Copy')
-    }, 1500)
+  }
+  copyAction(copy, source, pane, ['Копировать', 'Copy'])
+  const tabs = byId('code-switch'),
+    short = byId('essence')
+  const excerpt = byId('key-lines'),
+    origin = byId('show-lines')
+  const overview = byId('show-focus'),
+    file = byId('show-file')
+  const copyShort = byId('copy-lines')
+  function caption() {
+    if (!focus) return
+    overview.textContent = tr('Главное', 'Key idea')
+    file.textContent = tr('Весь файл', 'Full file') + ' · ' + lines.length
+    byId('essence-title').textContent = tr(...focus.title)
+    byId('essence-why').textContent = tr(...focus.explanation)
+    byId('essence-try').textContent = tr(...focus.experiment)
+    const start = focus.start + 1
+    const range = focus.count === 1 ? start : start + '–' + (start + focus.count - 1)
+    origin.textContent = tr('В файле', 'In file') + ' · ' + range
+    copyShort.textContent = tr('Копировать', 'Copy')
+  }
+  function show(whole, atExcerpt = false) {
+    short.hidden = whole
+    nav.hidden = pane.hidden = !whole
+    overview.setAttribute('aria-pressed', String(!whole))
+    file.setAttribute('aria-pressed', String(whole))
+    if (whole) {
+      render()
+      select(fromHash())
+      if (atExcerpt && focus) {
+        jump.value = targets.has(focus.fn) ? focus.fn : ''
+        pane.scrollTop = Math.max(0, pane.children[focus.start].offsetTop - 14)
+        pane.focus({ preventScroll: true })
+      }
+    } else {
+      short.scrollTop = 0
+      short.querySelector('pre').scrollLeft = 0
+      if (fromHash()) history.replaceState(null, '', location.pathname + location.search)
+    }
+  }
+  if (focus) {
+    caption()
+    excerpt.innerHTML = veyraCode(focus.excerpt)
+    copyAction(copyShort, focus.excerpt, excerpt, ['Копировать', 'Copy'])
+    overview.onclick = () => show(false)
+    file.onclick = () => show(true)
+    origin.onclick = () => show(true, true)
   }
   wrap.textContent = tr('Переносы', 'Wrap lines')
   wrap.setAttribute('aria-pressed', 'true')
@@ -104,12 +155,22 @@ export function listing(source, tr) {
     pane.scrollLeft = 0
   }
   return {
+    language() {
+      caption()
+      const label = tr('К функции', 'Jump to function')
+      jump.options[0].text = label
+      jump.setAttribute('aria-label', label)
+      copy.textContent = tr('Копировать', 'Copy')
+      wrap.textContent = tr('Переносы', 'Wrap lines')
+    },
     fromHash,
-    open(show) {
-      nav.hidden = !show
-      if (!show) return
-      render()
-      select(fromHash())
+    open(sourceMode) {
+      tabs.hidden = !sourceMode || !focus
+      if (!sourceMode) {
+        short.hidden = pane.hidden = nav.hidden = true
+        return
+      }
+      show(!focus || !!fromHash())
     },
     close() {
       if (fromHash()) history.replaceState(null, '', location.pathname + location.search)

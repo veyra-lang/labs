@@ -1,0 +1,187 @@
+<main id="stage">
+  <canvas id="hill" tabindex="0" role="application" aria-label="Last Light"></canvas>
+  <div id="home-top">
+    <a id="brand" href="../index.html" aria-label="Veyra" rel="noopener noreferrer" target="_blank"
+      ><!--MARK-->VEYRA</a
+    >
+    <div class="top-tools">
+      <button id="help" data-t="help"></button>
+      <button id="source" data-t="code"></button>
+      <button id="locale"></button>
+    </div>
+  </div>
+  <section id="home" class="sheet">
+    <div class="hero">
+      <h1 data-t="title"></h1>
+      <p data-t="goal"></p>
+    </div>
+    <div class="choice">
+      <div id="routes" role="group">
+        <button data-route="0">
+          <svg viewBox="0 0 100 64" aria-hidden="true"></svg><span data-t="swift"></span>
+        </button>
+        <button data-route="1">
+          <svg viewBox="0 0 100 64" aria-hidden="true"></svg><span data-t="star"></span>
+        </button>
+        <button data-route="2">
+          <svg viewBox="0 0 100 64" aria-hidden="true"></svg><span data-t="ridge"></span>
+        </button>
+      </div>
+      <div class="meta">
+        <span id="detail"></span><button id="scout" data-t="scout" class="line"></button>
+      </div>
+      <button id="start" data-t="start" class="accent"></button>
+      <div class="other-start">
+        <button id="train" data-t="train"></button><button id="demo" data-t="demo"></button>
+      </div>
+      <div class="open-row">
+        <button id="open" class="line" data-t="open"></button
+        ><button id="recent" class="line" data-t="recent" hidden></button><span id="best"></span>
+      </div>
+    </div>
+  </section>
+  <section id="survey" class="sheet" hidden>
+    <div class="survey-title">
+      <strong data-t="scout"></strong><button id="leave-survey" data-t="back"></button>
+    </div>
+    <div class="meta"><span id="survey-position"></span><span id="survey-next"></span></div>
+    <input id="inspect" type="range" min="0" max="1000" value="0" />
+    <p data-t="survey-help"></p>
+    <div class="buttons">
+      <button id="survey-train" data-t="train"></button
+      ><button id="survey-start" class="accent" data-t="start"></button>
+    </div>
+  </section>
+  <div id="hud" hidden>
+    <div id="skyline">
+      <section id="symbol" class="glass">
+        <svg id="image" viewBox="0 0 100 64" aria-hidden="true"></svg>
+        <div><b id="found"></b><span id="route-name"></span></div>
+      </section>
+      <section id="daylight" class="glass">
+        <div><b id="clock"></b><span id="time-name"></span></div>
+        <i id="horizon"><em id="day"></em></i>
+      </section>
+      <div class="options">
+        <button id="view" class="glass"></button>
+        <button id="pause" class="glass" data-t="pause"></button>
+      </div>
+    </div>
+    <div id="advance-track">
+      <div id="progress"></div>
+      <div id="posts"></div>
+    </div>
+    <div id="stats">
+      <div id="style">
+        <span id="role"></span><button id="handover" hidden data-t="take"></button>
+      </div>
+      <p id="marker"></p>
+      <p id="condition"></p>
+    </div>
+    <div id="rival" hidden>
+      <button id="compare"></button>
+      <span id="delta"></span>
+    </div>
+    <div id="speed" class="glass">
+      <b id="velocity"></b><span id="speed-unit" data-t="kmh"></span><small id="remaining"></small>
+    </div>
+    <div id="line-info" class="glass">
+      <span id="edge-label" data-t="edge"></span>
+      <div id="level"><i id="incline"></i></div>
+      <b id="light"></b>
+    </div>
+    <button class="glass" id="undo" data-t="undo"></button>
+    <output id="count" hidden></output>
+  </div>
+  <section id="pads" hidden>
+    <button id="left" data-key="left"><kbd>A</kbd><span data-t="left"></span></button>
+    <button id="right" data-key="right"><kbd>D</kbd><span data-t="right"></span></button>
+    <button id="brake" data-key="slow"><kbd>S</kbd><span data-t="brake"></span></button>
+    <button id="jump" data-key="jump"><kbd data-t="space"></kbd><span data-t="jump"></span></button>
+    <button id="tuck" data-key="fast"><kbd>W</kbd><span data-t="tuck"></span></button>
+  </section>
+  <section id="stop" class="sheet" hidden>
+    <header>
+      <span id="stop-label" class="label"></span><button id="stop-locale" class="line"></button
+      ><button id="stop-help" data-t="help" class="line"></button>
+    </header>
+    <h2 id="stop-title"></h2>
+    <p id="report"></p>
+    <button class="ending" id="summary">
+      <svg id="final-picture" viewBox="0 0 100 64" aria-hidden="true"></svg
+      ><span id="drawing"></span><span class="print-action" data-t="postcard"></span>
+    </button>
+    <div id="timeline">
+      <label for="cursor"><span data-t="tape"></span><output id="position"></output></label>
+      <input id="cursor" type="range" min="0" max="1" value="0" />
+      <p id="fork-note"></p>
+    </div>
+    <div class="buttons">
+      <button id="resume" class="accent"></button>
+      <button id="watch"></button>
+    </div>
+    <div class="buttons">
+      <button id="repair" data-t="fix"></button>
+      <button id="restart"></button>
+    </div>
+    <div class="links">
+      <button id="save" class="line" data-t="save"></button>
+      <button id="stop-source" class="line" data-t="code"></button>
+      <button id="menu" class="line" data-t="routes"></button>
+    </div>
+  </section>
+  <input id="recording" hidden type="file" accept=".json,application/json" />
+  <div id="toast" role="status" hidden></div>
+  <section id="failure" hidden></section>
+</main>
+<dialog id="dialog">
+  <header>
+    <h2 id="dialog-title"></h2>
+    <button id="close" data-t="close"></button>
+  </header>
+  <section id="help-panel">
+    <p data-t="train-help"></p>
+    <dl>
+      <dt>A / D</dt>
+      <dd data-t="steer-help"></dd>
+      <dt>W / S</dt>
+      <dd data-t="tuck-help"></dd>
+      <dt data-t="space"></dt>
+      <dd data-t="jump-help"></dd>
+      <dt>R</dt>
+      <dd data-t="branch-help"></dd>
+      <dt>Esc</dt>
+      <dd data-t="pause-help"></dd>
+    </dl>
+    <p data-t="touch-help"></p>
+    <p data-t="record-help"></p>
+    <button id="help-load" class="line" data-t="open"></button>
+  </section>
+  <section id="art-panel" hidden>
+    <canvas id="postcard" width="1440" height="960"></canvas>
+    <p data-t="drawLine"></p>
+    <button id="print" class="accent" data-t="photo"></button>
+  </section>
+  <section id="code-panel" hidden>
+    <p data-t="about"></p>
+    <select id="topic">
+      <option value="moveBoard" data-t="move-title"></option>
+      <option value="crossGate" data-t="gate-title"></option>
+      <option value="pilot" data-t="pilot-title"></option>
+      <option value="takeOver" data-t="branch-title"></option>
+      <option value="drawLine" data-t="draw-title"></option>
+    </select>
+    <p id="lesson"></p>
+    <p id="values"></p>
+    <details>
+      <summary data-t="read"></summary>
+      <pre id="snippet" tabindex="0"></pre>
+    </details>
+    <div class="buttons">
+      <button id="rules" data-t="rules"></button
+      ><button id="project" class="accent" data-t="project"></button>
+    </div>
+    <button id="copy" class="line" data-t="copy"></button>
+    <p id="code-note" role="status"></p>
+  </section>
+</dialog>

@@ -2,7 +2,7 @@ import { Flight } from './simulation.mjs'
 import { world } from './world.mjs'
 import { laboratory, saveFile } from './lab.mjs'
 import { drawIcons, icon } from './icons.mjs'
-import { supportsSIMD } from '../src/index.mjs'
+import { supportsSIMD, version } from '../src/index.mjs'
 import flight from './flight.vey'
 import bridge from './bridge.vey'
 import profile from './profile.vey'
@@ -43,8 +43,11 @@ const names = () =>
     ['Iris Bay', 'Twilight Belt', 'Polar Rift'],
   )
 function label(id, text) {
-  $(id).setAttribute('aria-label', text)
-  $(id).title = text
+  const control = $(id)
+  const caption = control.querySelector('span[data-en], #particleLabel')?.textContent
+  const name = caption && !text.startsWith(caption) ? caption + ' · ' + text : text
+  control.setAttribute('aria-label', name)
+  control.title = text
 }
 function translate() {
   document.documentElement.lang = language
@@ -54,15 +57,19 @@ function translate() {
     el.textContent = tr(el.dataset.ru, el.dataset.en)
   }
   $('language').textContent = tr('EN', 'RU')
-  label('language', tr('English', 'Русский'))
+  label('language', tr('EN · English', 'RU · Русский'))
   label('code', tr('Редактор Veyra · C', 'Veyra lab · C'))
   label('ai', tr('Обучить нейропилота · N', 'Train a neural pilot · N'))
   label('modelSave', tr('Сохранить веса', 'Save weights'))
   label('modelLoad', tr('Открыть веса', 'Load weights'))
   label('benchmark', tr('Сравнить с Rust и C++', 'Compare with Rust and C++'))
   label('pause', tr('Пауза · Esc', 'Pause · Esc'))
+  label('demo', tr('Автопилот следует готовой линии трассы', 'Autopilot follows a preset curve'))
+  label('pair', tr('Обучить напарника для парной гонки', 'Train a wingman for the paired course'))
+  label('target', tr('Взять курс на это кольцо', 'Steer to this gate'))
+  label('course', tr('Трасса', 'Course'))
+  label('format', tr('Формат весов', 'Weight format'))
   label('fullscreen', tr('На весь экран · F', 'Full screen · F'))
-  label('settings', tr('Настройки роя и графики', 'Swarm and graphics settings'))
   label('snippet', tr('Программа', 'Program'))
   label('touchBoost', tr('Ускорение', 'Boost'))
   label('touchRewind', tr('Отмотка', 'Rewind'))
@@ -87,6 +94,7 @@ function fatal(e) {
 }
 function launch() {
   drawIcons()
+  $('runtimeVersion').textContent = version
   translate()
   const canvas = $('flight')
   const stored = store.get('density', 65536)
@@ -100,8 +108,15 @@ function launch() {
   let level = quality === 'auto' ? (coarse ? 'medium' : 'high') : quality
   let telemetry = store.get('telemetry', false)
   const view = world(canvas, sim.arrays, { quality: level })
-  let neural = null
-  lab = laboratory(sim, tr, notify, (brain, course) => start(false, false, brain, course))
+  let neural = null,
+    partner = null,
+    teacher = false,
+    destination = null
+  let retryOptions = null,
+    pointed = false
+  lab = laboratory(sim, tr, notify, (brain, course, role) =>
+    start(false, false, brain, course, role),
+  )
   const track = Array.from({ length: 24 }, () =>
     $('track').appendChild(document.createElement('i')),
   )
@@ -115,8 +130,7 @@ function launch() {
     photoFrom = 'pause',
     auto = false,
     assisted = false
-  let previousGate = 0,
-    orbit = null,
+  let orbit = null,
     drag = null,
     thumbX = 0,
     thumbY = 0,
@@ -138,6 +152,8 @@ function launch() {
   function setAuto(enabled) {
     auto = enabled
     neural = null
+    teacher = false
+    destination = null
     $('auto').querySelector('span').textContent = tr('Автопилот', 'Autopilot')
     assisted ||= enabled
     $('auto').classList.toggle('on', auto)
@@ -152,6 +168,7 @@ function launch() {
   }
   function updateMenu() {
     $('particleLabel').textContent = number(sim.density) + tr(' частиц', ' particles')
+    label('settings', tr('Настройки роя и графики', 'Swarm and graphics settings'))
     $('record').hidden = !highScore
     $('record').textContent = tr('Личный рекорд · ', 'Best · ') + number(highScore)
   }
@@ -168,7 +185,7 @@ function launch() {
     $('lab').hidden = mode !== 'lab'
     $('photoUi').hidden = mode !== 'photo'
     $('impact').style.opacity = 0
-    $('auto').hidden = !!sim.playback
+    $('auto').hidden = !!sim.playback || sim.state.paired
     $('touchBoost').hidden = $('touchRewind').hidden = !!sim.playback
     if (mode === 'menu') updateMenu()
     if (mode === 'photo' || mode === 'play' || mode === 'menu') document.activeElement?.blur()
@@ -181,20 +198,31 @@ function launch() {
   function menu() {
     sim.reset()
     auto = assisted = false
-    previousGate = 0
+    partner = null
     orbit = null
     setAuto(false)
     change('menu')
   }
-  function start(pilot = false, replay = false, brain = null, course = 0) {
+  function start(pilot = false, replay = false, brain = null, course = 0, role = 'solo') {
     if (replay) {
       if (!sim.replay()) return
-    } else sim.reset(course)
+    } else {
+      sim.reset(course, role === 'pair')
+      retryOptions = { pilot, brain, course, role }
+    }
     assisted = false
+    pointed = false
+    partner = role === 'pair' ? brain : null
     setAuto(pilot)
-    previousGate = 0
+    teacher = role === 'teacher'
+    $('stage').dataset.paired = String(sim.state.paired)
     wasRecord = false
-    if (brain) {
+    if (teacher) {
+      assisted = true
+      $('auto').querySelector('span').textContent = tr('Учитель', 'Teacher')
+      $('auto').classList.add('on')
+      $('auto').setAttribute('aria-pressed', 'true')
+    } else if (brain && !partner) {
       neural = brain
       assisted = true
       $('auto').querySelector('span').textContent =
@@ -202,7 +230,7 @@ function launch() {
       $('auto').classList.add('on')
       $('auto').setAttribute('aria-pressed', 'true')
     }
-    validRun = !replay && sim.profile === profile
+    validRun = !replay && !partner && sim.profile === profile
     orbit = null
     change('play')
   }
@@ -233,6 +261,17 @@ function launch() {
     const item = document.createElement('b')
     item.textContent = parts.join('   ·   ')
     $('summary').append(item, document.createElement('br'))
+    if (s.paired) {
+      const team = document.createElement('b')
+      team.textContent =
+        tr('Вместе ', 'Together ') +
+        s.jointHits +
+        ' / 24  ·  ' +
+        tr('Срезали ', 'Saved ') +
+        s.saved +
+        tr(' м', ' m')
+      $('summary').append(team, document.createElement('br'))
+    }
     $('summary').append(
       finish
         ? tr(
@@ -250,13 +289,19 @@ function launch() {
         ? tr('Новый рекорд', 'New personal best')
         : replay
           ? tr('Повтор', 'Replay')
-          : neural
-            ? tr('Нейропилот', 'Neural pilot') + ' · ' + neural.mode
-            : assisted
-              ? tr('Полёт с автопилотом', 'Autopilot used')
-              : !validRun
-                ? tr('Тренировка', 'Practice run')
-                : tr('Ручной полёт', 'Manual flight')
+          : partner
+            ? tr('Напарник', 'Wingman') + ' · ' + partner.mode + '  ·  ' + partnerHitsText(s)
+            : teacher
+              ? tr('Учитель', 'Teacher')
+              : neural
+                ? tr('Нейропилот', 'Neural pilot') + ' · ' + neural.mode
+                : assisted
+                  ? tr('Полёт с автопилотом', 'Autopilot used')
+                  : !validRun
+                    ? tr('Тренировка', 'Practice run')
+                    : pointed
+                      ? tr('Управление по меткам', 'Gate-by-gate steering')
+                      : tr('Ручной полёт', 'Manual flight')
       $('summary').append(status)
     }
     $('resume').hidden = finish
@@ -334,6 +379,23 @@ function launch() {
       notify(tr('Этот браузер не разрешил полноэкранный режим.', 'Full screen is unavailable.'))
     }
   }
+  function partnerHitsText(s) {
+    return s.partnerHits + ' / 24 ' + tr('колец', 'gates')
+  }
+  function pickGate(cut = false) {
+    const s = sim.state
+    if (mode !== 'play' || sim.playback || s.gate >= 24 || (cut && !s.cut)) return
+    setAuto(false)
+    const index = s.gate
+    destination = {
+      gate: index,
+      cut,
+      x: sim.arrays[cut ? 'ring.cutX' : 'ring.x'][index],
+      y: sim.arrays[cut ? 'ring.cutY' : 'ring.y'][index],
+    }
+    pointed = true
+    document.activeElement?.blur()
+  }
   function keyboard(e) {
     if (e.code === 'Escape') {
       e.preventDefault()
@@ -351,7 +413,11 @@ function launch() {
       start(false)
     } else if (one && mode === 'menu' && e.code === 'KeyP') start(true)
     else if (mode === 'play') {
-      if (e.code === 'KeyP' && one && !sim.playback) setAuto(!auto && !neural)
+      if (e.code === 'KeyP' && one && !sim.playback && !partner)
+        setAuto(!auto && !neural && !teacher)
+      if (e.code === 'KeyG' && one) pickGate()
+      if (e.code === 'KeyB' && one && sim.state.cut) pickGate(!sim.state.aimingCut)
+      if (e.code === 'KeyR') destination = null
       if (
         [
           'KeyW',
@@ -411,14 +477,26 @@ function launch() {
   const commands = {
     play: () => start(),
     demo: () => start(true),
+    pair: () => {
+      $('flightRole').value = 'pair'
+      showLab('ai')
+    },
+    target: () => pickGate(sim.state.aimingCut),
+    shortcut: () => pickGate(!sim.state.aimingCut),
     auto: () => {
-      setAuto(!auto && !neural)
+      setAuto(!auto && !neural && !teacher)
       $('auto').blur()
     },
-    retry: () => start(auto, false, neural, neural ? sim.course : 0),
+    retry: () => {
+      const { pilot, brain, course, role } = retryOptions
+      start(pilot, false, brain, course, role)
+    },
     menu,
     pause,
-    ai: () => showLab('ai'),
+    ai: () => {
+      $('flightRole').value = 'solo'
+      showLab('ai')
+    },
     resume: () => change('play'),
     replay: () => start(false, true),
     code: () => showLab(),
@@ -442,7 +520,13 @@ function launch() {
   for (const [id, action] of Object.entries(commands)) $(id).onclick = action
   for (const [id, fn] of [
     ['touchBoost', v => (touchFire = v)],
-    ['touchRewind', v => (touchBack = v)],
+    [
+      'touchRewind',
+      v => {
+        touchBack = v
+        if (v) destination = null
+      },
+    ],
   ]) {
     const el = $(id)
     el.onpointerdown = e => {
@@ -512,9 +596,42 @@ function launch() {
       rewind: keys.has('KeyR') || touchBack,
       auto,
       brain: neural,
+      partner,
+      teacher,
+      destination,
     }
   }
   function hud(s, aim) {
+    const direct = !sim.playback && !neural && !teacher && !auto
+    const focused = destination?.gate === s.gate
+    $('target').disabled = !direct
+    $('target').classList.toggle('focused', focused)
+    $('target').classList.toggle('alternate', s.aimingCut)
+    $('target').setAttribute('aria-pressed', String(focused))
+    $('wingLine').hidden = !s.paired
+    if (s.paired)
+      $('wingLine').textContent =
+        tr('Вместе ', 'Together ') +
+        s.jointHits +
+        ' / 24    ·    ' +
+        tr('Напарник ', 'Wingman ') +
+        s.partnerHits +
+        ' / 24'
+    $('shortcut').hidden = !s.cut || !!sim.playback
+    if (s.cut) {
+      $('shortcut').textContent = s.aimingCut
+        ? tr('Вернуться к бирюзовому', 'Back to turquoise')
+        : tr('Золотое кольцо · −90 м', 'Gold gate · −90 m')
+      $('shortcut').setAttribute('aria-pressed', String(s.aimingCut))
+    }
+    $('routeHelp').hidden = !direct || focused || s.gate > 0 || s.cut || !!drag || keys.size > 0
+    if (!$('routeHelp').hidden)
+      $('routeHelp').textContent = s.paired
+        ? tr(
+            'Твои кольца бирюзовые. Нажми на метку.',
+            'Your gates are turquoise. Select the marker.',
+          )
+        : tr('Нажми на метку или веди корабль вручную.', 'Select the marker or drag to steer.')
     $('sector').textContent =
       (sim.playback ? tr('ПОВТОР · ', 'REPLAY · ') : '') +
       tr('СЕКТОР ', 'SECTOR ') +
@@ -544,11 +661,13 @@ function launch() {
     $('event').style.opacity = back ? 1 : Math.min(1, s.flash * 3)
     hit.textContent = back
       ? tr('Отмотка', 'Rewind')
-      : s.lastEvent === 2
-        ? tr('В центр', 'Perfect')
-        : s.lastEvent === 1
-          ? tr('Пролёт', 'Clear')
-          : tr('Промах', 'Miss')
+      : s.paired && s.gate > 0 && sim.arrays['ring.shortened'][s.gate - 1]
+        ? tr('Срезали 90 м', '90 m saved')
+        : s.lastEvent === 2
+          ? tr('В центр', 'Perfect')
+          : s.lastEvent === 1
+            ? tr('Пролёт', 'Clear')
+            : tr('Промах', 'Miss')
     receipt.textContent = back
       ? (sim.history.length / 120).toFixed(1) + tr(' с', ' s')
       : s.award
@@ -559,7 +678,7 @@ function launch() {
     const w = innerWidth,
       h = innerHeight,
       x = clamp(aim.tx, 39, w - 39),
-      y = clamp(aim.ty, 99, h - 108)
+      y = clamp(aim.ty, w < h ? Math.min(h * 0.4, 185) : 98, h - (w < h ? 185 : 108))
     const off = x !== aim.tx || y !== aim.ty
     $('target').hidden = !aim.visible || s.remaining < 9
     $('target').classList.toggle('off', off)
@@ -590,9 +709,7 @@ function launch() {
     if (input?.rewind || sim.profile !== profile) validRun = false
     const s = sim.advance(dt, input)
     simCost += performance.now() - begin
-    if (mode === 'play') {
-      previousGate = s.gate
-    }
+    if (destination && destination.gate !== s.gate) destination = null
     draw()
     if (s.outcome && mode === 'play') stop(true)
   }
@@ -629,7 +746,11 @@ function launch() {
   advance(0)
   $('loading').hidden = true
   if (search.get('lab'))
-    showLab(['bench', 'ai', 'examples'].includes(search.get('lab')) ? search.get('lab') : 'profile')
+    showLab(
+      ['bench', 'ai', 'examples', 'study'].includes(search.get('lab'))
+        ? search.get('lab')
+        : 'profile',
+    )
   if (fixed || search.has('test')) {
     window.demo = {
       sim,

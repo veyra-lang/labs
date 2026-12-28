@@ -1,10 +1,21 @@
 // An edge holds a three-bit set of colours. A ray can cross each directed
 // edge at most once per primary colour, even when two splitters form a loop.
-field tile[49] { kind: int, way: int, target: int, received: int, goal: int }
+field tile[49] {
+    kind: int,
+    way: int,
+    target: int,
+    received: int,
+    goal: int,
+    delay: int
+}
 
 buffer light: int[196]
 buffer queue: int[588]
 buffer history: int[256]
+buffer departure: int[196]
+buffer arrival: int[8]
+
+mask traced[196]
 
 state head = 0
 state tail = 0
@@ -18,6 +29,15 @@ state perfect = 0
 state complete = false
 state mastered = 0
 state cleared = 0
+state retained = 0
+state timed = false
+state firing = false
+state ready = false
+state aligned = false
+state beat = 0.0
+state latest = 0
+state earliest = 0
+state mismatch = false
 
 fn offer(k: int, dir: int, c: int) {
     let edge = 4 * k + dir
@@ -28,6 +48,103 @@ fn offer(k: int, dir: int, c: int) {
     light[edge] |= c
     queue[tail] = edge * 8 + fresh
     tail += 1
+}
+
+// The final two chambers have one directed path per colour. Count one
+// beat per cell and an extra beat for each reflection. No splitter occurs
+// in these chambers. An accidentally closed mirror loop is still finite.
+fn trace(start: int) {
+    for k in 0..196 {
+        traced[k] = false
+    }
+    var cell = start
+    var d = tile[start].way
+    var time = tile[start].delay
+    while true {
+        let edge = cell * 4 + d
+        if traced[edge] {
+            return
+        }
+        traced[edge] = true
+        departure[edge] = time
+        let x = cell % 7 + (d == 0 ? 1 : d == 2 ? -1 : 0)
+        let y = cell / 7 + (d == 1 ? 1 : d == 3 ? -1 : 0)
+        if x < 0 || x >= 7 || y < 0 || y >= 7 {
+            return
+        }
+        time += 1
+        cell = y * 7 + x
+        if tile[cell].kind == 4 {
+            arrival[tile[start].target] = time
+            return
+        }
+        if tile[cell].kind == 3 {
+            return
+        }
+        if tile[cell].kind == 1 {
+            d ^= tile[cell].way == 1 ? 3 : 1
+            time += 1
+        }
+    }
+}
+
+fn synchronise() {
+    earliest = 1000
+    latest = 0
+    ready = locked == required
+    for i in 0..8 {
+        arrival[i] = -1
+    }
+    for i in 0..196 {
+        departure[i] = -1
+    }
+    each source in tile {
+        if source.kind != 3 {
+            continue
+        }
+        trace(source.index)
+        let at = arrival[source.target]
+        if at < 0 {
+            ready = false
+        }
+        earliest = min(earliest, at)
+        latest = max(latest, at)
+    }
+    aligned = ready && earliest == latest
+}
+
+fn finish() {
+    complete = true
+    cleared |= 1 << stage
+    if moves <= perfect && help == 0 {
+        mastered |= 1 << stage
+    }
+}
+
+pub fn fire() -> bool {
+    if !timed || firing || !ready || complete {
+        return false
+    }
+    beat = 0.0
+    mismatch = false
+    firing = true
+    return true
+}
+
+pub fn step(dt: real) {
+    if !firing || dt <= 0.0 {
+        return
+    }
+    beat += 4.5 * dt
+    if beat >= real(latest) {
+        beat = real(latest)
+        firing = false
+        if aligned {
+            finish()
+        } else {
+            mismatch = true
+        }
+    }
 }
 
 fn cast() {
@@ -69,18 +186,22 @@ fn cast() {
             locked += 1
         }
     }
-    complete = locked == required
-    if complete {
-        cleared |= 1 << stage
+    complete = false
+    beat = 0.0
+    mismatch = false
+    if timed {
+        synchronise()
     }
-    if complete && moves <= perfect && help == 0 {
-        mastered |= 1 << stage
+    else if locked == required {
+        finish()
     }
 }
 
-fn source(x: int, y: int, d: int, c: int) {
+fn source(x: int, y: int, d: int, c: int, delay: int = 0) {
     let k = x + 7 * y
     tile[k].kind = 3
+    tile[k].goal = delay
+    perfect += delay
     tile[k].way = d
     tile[k].target = c
 }
@@ -102,7 +223,12 @@ fn glass(x: int, y: int, d: int, split: bool = false, wrong: int = 1) {
 }
 
 pub fn init(n: int = 0) {
-    stage = clamp(n, 0, 6)
+    stage = clamp(n, 0, 8)
+    timed = stage >= 7
+    firing = false
+    aligned = false
+    ready = false
+    retained = 0
     moves = 0
     help = 0
     perfect = 0
@@ -113,6 +239,7 @@ pub fn init(n: int = 0) {
         p.target = 0
         p.received = 0
         p.goal = 0
+        p.delay = 0
     }
     if stage == 0 {
         source(0, 4, 0, 1)
@@ -192,39 +319,86 @@ pub fn init(n: int = 0) {
         glass(3, 4, 1, false, 0)
         glass(6, 4, 1)
     }
+    if stage == 7 {
+        source(0, 1, 0, 1)
+        source(6, 5, 2, 4, 5)
+        window(3, 5, 5)
+        glass(3, 1, 0)
+    }
+    if stage == 8 {
+        source(0, 0, 0, 1)
+        source(0, 6, 0, 2, 2)
+        source(6, 2, 2, 4, 3)
+        window(4, 4, 7)
+        glass(4, 0, 0)
+        glass(4, 6, 1)
+        glass(5, 2, 1)
+        glass(5, 4, 1)
+    }
     cast()
 }
 
-pub fn turn(k: int) -> bool {
-    guard k >= 0 && k < 49 && moves < 256 else {
+fn editable(k: int) -> bool {
+    if k < 0 || k >= 49 {
         return false
     }
-    if tile[k].kind < 1 || tile[k].kind > 2 {
+    return tile[k].kind == 1 || tile[k].kind == 2 || timed && tile[k].kind == 3
+}
+
+// The replay buffer is a rolling undo window. More than 256 turns never
+// stop play. A branch after undo replaces the old continuation.
+pub fn turn(k: int) -> bool {
+    guard !firing && editable(k) else {
         return false
     }
     cursor = k
-    history[moves] = k
+    history[moves % 256] = k
     moves += 1
-    tile[k].way ^= 1
+    retained = min(retained + 1, 256)
+    if tile[k].kind == 3 {
+        tile[k].delay = (tile[k].delay + 1) % 6
+    }
+    else {
+        tile[k].way ^= 1
+    }
     cast()
     return true
 }
 
 pub fn undo() {
-    if moves > 0 {
-        moves -= 1
-        cursor = history[moves]
-        tile[cursor].way ^= 1
-        cast()
+    if retained <= 0 || firing {
+        return
     }
+    moves -= 1
+    retained -= 1
+    cursor = history[moves % 256]
+    if tile[cursor].kind == 3 {
+        tile[cursor].delay = (tile[cursor].delay + 5) % 6
+    }
+    else {
+        tile[cursor].way ^= 1
+    }
+    cast()
 }
 
 pub fn hint() -> int {
+    if firing {
+        return -1
+    }
     each p in tile {
         if (p.kind == 1 || p.kind == 2) && p.way != p.goal {
             cursor = p.index
             help += 1
             return cursor
+        }
+    }
+    if timed {
+        each p in tile {
+            if p.kind == 3 && p.delay != p.goal {
+                cursor = p.index
+                help += 1
+                return cursor
+            }
         }
     }
     return -1
@@ -233,13 +407,13 @@ pub fn hint() -> int {
 pub fn select(step: int) {
     repeat 49 {
         cursor = (cursor + 49 + step) % 49
-        if tile[cursor].kind == 1 || tile[cursor].kind == 2 {
+        if editable(cursor) {
             break
         }
     }
 }
 
-test "every chamber starts dark and has a solution" {
+test "the first seven chambers start dark and have a solution" {
     for s in 0..7 {
         init(s)
         assert !complete
@@ -253,4 +427,32 @@ test "every chamber starts dark and has a solution" {
         undo()
         assert !complete
     }
+}
+
+test "an old undo entry can expire without disabling a mirror" {
+    init(0)
+    repeat 300 {
+        assert turn(19)
+    }
+    assert moves == 300 && retained == 256
+    repeat 260 {
+        undo()
+    }
+    assert moves == 44 && retained == 0
+    assert turn(19)
+}
+
+test "equal colour sets alone cannot finish a timed chamber" {
+    init(7)
+    assert turn(10)
+    assert ready && !aligned
+    assert fire()
+    step(2.0)
+    assert mismatch && !complete
+    repeat 5 {
+        assert turn(41)
+    }
+    assert aligned && fire()
+    step(2.0)
+    assert complete
 }

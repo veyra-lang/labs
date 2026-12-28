@@ -1,5 +1,6 @@
 // Integrity first. Every implementation must return the expected value on four fixtures
 // and again at the end of each batch. Time is reported in nanoseconds per invocation.
+import { pairedIndex } from './inputs.mjs'
 export function candidate(name, vm) {
   const arrays = vm.arrays || vm
   return { name, code: vm.exports || vm, arrays }
@@ -60,6 +61,7 @@ export function webSuite(tasks, fixtures, impl, rounds, ms, onRound = () => {}) 
     }),
   )
   const starts = tasks.map(() => new Uint16Array(impl.length))
+  const previous = tasks.map(() => [])
   for (let r = 0; r < rounds; r++) {
     for (let j = 0; j < n; j++) {
       const index = (47 * j + 17 * r) % n,
@@ -67,7 +69,10 @@ export function webSuite(tasks, fixtures, impl, rounds, ms, onRound = () => {}) 
       const first = (index + r) % impl.length
       starts[index][first]++
       for (let k = 0; k < impl.length; k++) {
-        const s = group[(first + k) % impl.length]
+        const s = group[pairedIndex(index, r, k, impl.length)]
+        if (r % 2 === 0) previous[index][k] = s
+        else if (s !== previous[index][impl.length - 1 - k])
+          throw Error('Candidate order did not reverse')
         s.samples.push((s.measure(s.batch) * 1e6) / s.batch)
       }
     }

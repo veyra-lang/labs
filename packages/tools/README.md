@@ -3,19 +3,19 @@
 Ten in-process data structures and algorithms. Import the function you use. Each entry ships several precompiled WebAssembly sizes. Instantiation chooses the smallest one that fits. The library never fetches code or data.
 
 ```sh
-npm install https://veyra-lang.github.io/veyra/downloads/veyra-lang-veyra-0.1.3.tgz https://veyra-lang.github.io/veyra/downloads/veyra-lang-tools-0.1.3.tgz
+npm install @veyra-lang/tools
 ```
 
 ```ts
-import {createSheet, auditJoin} from '@veyra-lang/tools'
+import { createSheet, auditJoin } from '@veyra-lang/tools'
 
 const quote = createSheet([20, 3, ['*', 0, 1], 40, ['+', 2, 3]])
-quote.set(1, 4)   // visits cells 1, 2 and 4
-quote.get(4)      // 120
+quote.set(1, 4) // visits cells 1, 2 and 4
+quote.get(4) // 120
 
-const plan = auditJoin([7, 7, 9], [7, 7, 7, 8], {limit: 2})
-plan.rows         // 6, even though we requested only two pairs
-plan.manyToMany   // 1 key has duplicates on both sides
+const plan = auditJoin([7, 7, 9], [7, 7, 7, 8], { limit: 2 })
+plan.rows // 6, even though we requested only two pairs
+plan.manyToMany // 1 key has duplicates on both sides
 ```
 
 | Import | Contract |

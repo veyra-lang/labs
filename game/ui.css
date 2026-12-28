@@ -66,6 +66,10 @@ button {
 button:active {
   transform: translateY(2px);
 }
+#bar button:active {
+  transform: none;
+  filter: brightness(1.3);
+}
 button:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
@@ -350,7 +354,7 @@ h1 {
 }
 .primary {
   color: white;
-  background: #f9522c;
+  background: #cb3815;
   box-shadow: inset 0 1px 0 #ffaf92;
 }
 .launch .cut {
@@ -527,7 +531,7 @@ kbd {
   top: 0;
   will-change: transform;
 }
-#target div {
+#target span {
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -548,7 +552,7 @@ kbd {
   transform: translateX(-50%);
   border-radius: 4px;
 }
-#target.off div {
+#target.off span {
   width: 22px;
   height: 22px;
   clip-path: polygon(0 0, 100% 50%, 0 100%, 28% 50%);
@@ -1118,8 +1122,7 @@ output.ok {
     border-color: #cee7ff82;
   }
   button.primary:hover {
-    background: #ff7048;
-    filter: brightness(1.05);
+    background: #ac2d0e;
   }
   .mini:hover,
   .flat:hover,
@@ -1860,4 +1863,482 @@ figure svg {
 }
 .editor .lit-call {
   color: #9fe9b6;
+}
+/* One gate at a time, or a full paired course. */
+#rightHud {
+  padding-right: 5px;
+}
+body[data-mode='play'] #flight,
+body[data-mode='photo'] #flight {
+  cursor: grab;
+}
+body[data-mode='play'] #flight:active,
+body[data-mode='photo'] #flight:active {
+  cursor: grabbing;
+}
+.launch #pair {
+  color: #ffd7ed;
+}
+#hud #target {
+  height: 50px;
+  width: 50px;
+  min-width: 50px;
+  padding: 0;
+  border: 1.6px solid #fff9;
+  border-radius: 50%;
+  background: #09263f33;
+  box-shadow:
+    0 0 0 2px #05274638,
+    inset 0 0 0 2px #05274638;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+  touch-action: manipulation;
+  cursor: crosshair;
+}
+#hud #target:hover {
+  background: #09677d85;
+  border-color: #fff;
+}
+#hud #target.focused {
+  border-color: var(--ice);
+  background: #13dcd744;
+}
+#hud #target.focused span {
+  background: #a3fff9;
+}
+#hud #target.focused:before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 2px solid #91fffd;
+  border-radius: 50%;
+}
+#hud #target.alternate,
+#hud #target.alternate:before {
+  border-color: #ffdc76;
+  background: #c47d172b;
+}
+#hud #target b {
+  top: 51px;
+  left: 50%;
+  font-size: 11px;
+}
+#hud #target:disabled {
+  pointer-events: none;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  opacity: 1;
+}
+#hud #target:disabled b {
+  top: 36px;
+}
+#wingLine,
+#shortcut,
+#routeHelp {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  letter-spacing: 0;
+  text-align: center;
+}
+#wingLine {
+  color: #ffe4fa;
+  top: calc(var(--y) + 40px);
+  font: 800 13px var(--body);
+  padding: 5px 12px;
+  background: #280f36ab;
+  border: 1px solid #ffabe63b;
+  border-radius: 5px;
+}
+#routeHelp {
+  bottom: calc(var(--y) + 65px);
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 6px;
+  background: #061937be;
+}
+#shortcut {
+  bottom: calc(var(--y) + 9px);
+  background: #ffdf89;
+  color: #351e0a;
+  min-height: 44px;
+  padding: 0 19px;
+  border-radius: 5px;
+  box-shadow: 0 4px 18px #41200045;
+}
+#shortcut[aria-pressed='true'] {
+  background: #b3fff7;
+  color: #102334;
+}
+#shortcut:hover {
+  filter: brightness(1.13);
+}
+#pilotChoice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 5px;
+}
+#pilotChoice label {
+  font-size: 14px;
+  color: #cfeaf9;
+}
+#flightRole {
+  font-size: 14px;
+  height: 40px;
+  padding: 0 43px 0 12px;
+  max-width: 100%;
+}
+#roleHint {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ice);
+}
+@media (max-width: 1060px) and (orientation: landscape) {
+  .launch .cut {
+    font-size: 14px;
+    min-width: 0;
+    padding: 0 14px;
+    gap: 7px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .launch {
+    gap: 7px;
+  }
+  .launch .cut {
+    padding: 0 8px;
+    min-width: 0;
+    gap: 5px;
+    font-size: clamp(12px, 3.3vw, 15px);
+  }
+  .launch .cut i svg {
+    width: 15px;
+    height: 15px;
+  }
+  #demo i {
+    display: none;
+  }
+  #wingLine {
+    top: calc(var(--y) + 94px);
+    font-size: 11px;
+  }
+  #routeHelp {
+    top: calc(var(--y) + 143px);
+    bottom: auto;
+    font-size: 12px;
+    white-space: normal;
+    width: max-content;
+    max-width: 90%;
+    text-wrap: balance;
+    padding: 6px;
+  }
+  #shortcut {
+    bottom: calc(var(--y) + 91px);
+    max-width: 64%;
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+  #stage[data-paired='true'] #event {
+    top: 25%;
+    font-size: 14px;
+  }
+}
+@media (max-width: 670px), (max-height: 540px) {
+  #pilotChoice {
+    margin: 9px 0 5px;
+    gap: 7px;
+  }
+  #pilotChoice label,
+  #roleHint {
+    font-size: 12px;
+  }
+  #flightRole {
+    font-size: 12px;
+    min-width: 0;
+    max-width: 100%;
+    height: 34px;
+    padding: 0 29px 0 9px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .launch .cut {
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  #wingLine {
+    font-size: 11px;
+    top: calc(var(--y) + 28px);
+    padding: 3px 7px;
+  }
+  #routeHelp {
+    bottom: calc(var(--y) + 42px);
+    font-size: 11px;
+  }
+  #stage[data-paired='true'] #event {
+    top: 18%;
+  }
+  #shortcut {
+    bottom: var(--y);
+    font-size: 12px;
+    min-height: 37px;
+  }
+}
+@media (max-width: 360px) {
+  .launch .cut {
+    font-size: 12px;
+    padding: 0 3px;
+  }
+  .launch .cut i {
+    display: none;
+  }
+  #pilotChoice label {
+    display: none;
+  }
+  #flightRole {
+    width: 100%;
+  }
+  #routeHelp {
+    font-size: 11px;
+    max-width: 90%;
+  }
+  #shortcut {
+    font-size: 11px;
+    max-width: 61%;
+    padding: 0 8px;
+    bottom: calc(var(--y) + 78px);
+  }
+  #stage[data-paired='true'] #event {
+    top: 26%;
+    padding: 4px 12px;
+  }
+  #stage[data-paired='true'] #event b {
+    font-size: 18px;
+  }
+}
+
+#aiView #aiTune {
+  margin: 8px 0 10px;
+}
+#aiView .aiScroll {
+  touch-action: pan-y;
+  scrollbar-color: #658ca7 #0c1931;
+}
+#aiView .diagrams {
+  margin: 11px 0;
+}
+#aiView figure {
+  padding: 8px 11px;
+}
+#aiView figure svg {
+  height: clamp(92px, 13.4vh, 129px);
+  margin: 4px 0;
+}
+#aiView #grades {
+  margin: 0;
+}
+#aiView #grades > div {
+  padding: 4px 5px;
+}
+@media (min-width: 700px) {
+  #aiView #roleHint {
+    font-size: 13px;
+  }
+  #aiView #teacherIntro {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+}
+@media (max-width: 670px), (max-height: 540px) {
+  #aiView figure {
+    padding: 7px;
+  }
+  #aiView figure svg {
+    height: clamp(56px, 12vh, 91px);
+  }
+  #aiView #aiTune {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 5px;
+  }
+  #aiView #aiTune select {
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+    font-size: 12px;
+  }
+  #aiView #aiTune button {
+    margin: 0;
+    width: 100%;
+  }
+}
+@media (max-width: 360px) {
+  #aiView #aiTune select {
+    font-size: 11px;
+    padding-left: 4px;
+    padding-right: 24px;
+  }
+}
+
+#aiView #aiTune .mini span {
+  display: inline;
+}
+#aiView #testError {
+  font-size: 12px;
+  color: #b9cfdf;
+  margin: 8px 0 0;
+}
+#aiView #aiTune #modelLoad {
+  margin-left: 0;
+}
+.labTop .sourceKit {
+  margin-left: auto;
+  padding: 6px 10px;
+  color: var(--ice);
+  border: 1px solid #90abbd55;
+  border-radius: 5px;
+  text-underline-offset: 3px;
+  font-size: 13px;
+}
+@media (max-width: 500px) {
+  .labTop .sourceKit {
+    font-size: 12px;
+    padding: 4px 7px;
+  }
+  .labTop #runtimeVersion {
+    display: none;
+  }
+}
+/* One row of controls for all five laboratory views, even in a short cockpit. */
+.tabs button span + span {
+  display: none;
+}
+#flightStudy {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-color: #658ca7 #0c1931;
+  padding-inline-end: 4px;
+  max-width: 76ch;
+}
+#flightStudy h3 {
+  font-size: clamp(18px, 2.4vw, 25px);
+  letter-spacing: -0.02em;
+  margin: 2px 0 6px;
+}
+#flightStudy h4 {
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  margin: 17px 0 4px;
+  color: #fff9ed;
+}
+#flightStudy p,
+.trialResults span {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #c8d8e6;
+  margin: 0;
+}
+.trialResults {
+  margin: 14px 0 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid #9edbff35;
+  border-radius: 11px;
+  background: #071528a6;
+}
+.trialResults div {
+  padding: 12px 15px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.trialResults div + div {
+  border-inline-start: 1px solid #9edbff35;
+}
+.trialResults strong {
+  margin-top: 5px;
+  font-family: var(--mono);
+  font-size: clamp(17px, 2.9vw, 28px);
+  color: #fff9ed;
+  letter-spacing: -0.035em;
+}
+#flightStudy #trialNote,
+.trialResults div + div strong {
+  color: var(--ice);
+}
+@media (max-width: 535px), (max-height: 580px) and (orientation: landscape) {
+  .tabs button span:first-child {
+    display: none;
+  }
+  .tabs button span + span {
+    display: inline;
+  }
+  .tabs {
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .tabs button {
+    font-size: clamp(12px, 3vw, 14px);
+    padding: 4px 1px 9px;
+    min-height: 32px;
+  }
+  #flightStudy p,
+  .trialResults span {
+    font-size: 13px;
+  }
+  .trialResults div {
+    padding: 8px;
+  }
+  #flightStudy h4 {
+    font-size: 15px;
+  }
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  .labTop #runtimeVersion,
+  .labTop > div > i {
+    display: none;
+  }
+  .labTop h2 {
+    font-size: 21px;
+  }
+  .labTop {
+    gap: 6px;
+  }
+  .labTop .sourceKit {
+    font-size: 12px;
+    padding: 4px;
+  }
+  #lab .tabs {
+    margin: 0 118px 0 74px;
+    padding: 0;
+    justify-self: stretch;
+    gap: 4px;
+  }
+  #lab .tabs button {
+    padding-bottom: 3px;
+  }
+  #flightStudy {
+    grid-column: 1/3;
+    grid-row: 2;
+  }
+}
+@media (max-height: 580px) and (max-width: 545px) and (orientation: landscape) {
+  .labTop h2 {
+    display: none;
+  }
+  #lab .tabs {
+    margin-inline-start: 0;
+  }
+  #lab .tabs button {
+    font-size: 11px;
+  }
 }

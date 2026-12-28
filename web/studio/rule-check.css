@@ -1,0 +1,77 @@
+#apply,
+#validate,
+#ruleGuard button {
+  -webkit-tap-highlight-color: transparent;
+}
+#diagnostic.good {
+  color: #8edbc3;
+}
+#ruleGuard {
+  margin: auto;
+  width: min(94vw, 460px);
+  max-width: 94vw;
+  max-height: 92dvh;
+  overflow: auto;
+  padding: clamp(14px, 4vw, 24px);
+  border: 1px solid #695248;
+  border-radius: 9px;
+  background: #202529;
+  color: #f3f6f7;
+  font:
+    500 14px/1.5 system-ui,
+    sans-serif;
+  overscroll-behavior: contain;
+}
+#ruleGuard::backdrop {
+  background: #070b0fd4;
+}
+#ruleGuard h2 {
+  margin: 0 0 10px;
+  font-size: 19px;
+  line-height: 1.22;
+}
+#ruleGuard p {
+  margin: 10px 0;
+}
+#ruleGuard pre {
+  padding: 11px;
+  margin: 12px 0 16px;
+  max-height: 24dvh;
+  overflow: auto;
+  background: #111518;
+  color: #ffbc96;
+  font: 12px/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#ruleGuard > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#ruleGuard button {
+  flex: 1 1 150px;
+  min-height: 40px;
+  white-space: normal;
+  padding: 8px;
+  font-weight: 650;
+}
+#ruleGuard #keepDraft {
+  color: #142220;
+  background: #93dfca;
+}
+#ruleGuard #forceApply {
+  color: #ffc1a5;
+  border: 1px solid #936755;
+}
+#ruleGuard #forceApply:hover {
+  background: #4a3128;
+}
+#ruleGuard button:focus-visible {
+  outline: 2px solid #ffdc88;
+  outline-offset: 2px;
+}
+#script .reviewActions {
+  flex-wrap: wrap;
+  gap: 4px;
+}

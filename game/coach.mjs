@@ -67,13 +67,17 @@ export function brain(code, bytes, opts = {}) {
   return {
     v,
     mode,
-    steer(state, arrays) {
+    steer(state, arrays, partner = false) {
       const j = state.gate.value
       v.exports.steer(
-        arrays['ring.x'][j] - state.x.value,
-        arrays['ring.y'][j] - state.y.value,
-        state.vx.value,
-        state.vy.value,
+        partner
+          ? arrays['ring.partnerX'][j] - state.partnerX.value
+          : arrays['ring.x'][j] - state.x.value,
+        partner
+          ? arrays['ring.partnerY'][j] - state.partnerY.value
+          : arrays['ring.y'][j] - state.y.value,
+        partner ? state.partnerVx.value : state.vx.value,
+        partner ? state.partnerVy.value : state.vy.value,
         state.nextDistance(),
         state.speed.value,
         mode === 'int8',
@@ -81,4 +85,14 @@ export function brain(code, bytes, opts = {}) {
       return [v.exports.commandX.value, v.exports.commandY.value]
     },
   }
+}
+
+// The first layer stores sixteen rows of four weights. The last row
+// connects the sixteen hidden units to one output. Each row owns a scale.
+export function diagramWeights(policy, bytes) {
+  const { v, mode } = brain(policy, bytes)
+  const a = v.arrays
+  if (mode === 'f32') return a.Pilot_weights.slice()
+  const packed = new Int8Array(a.Pilot_packed.buffer, a.Pilot_packed.byteOffset, 80)
+  return Float32Array.from(packed, (q, i) => q * a.Pilot_scales[i < 64 ? i >>> 2 : 16])
 }

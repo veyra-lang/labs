@@ -8,7 +8,8 @@ import tarfile
 
 folder = Path("dist/npm")
 reports = json.loads((folder / "manifest.json").read_text())
-assert len(reports) == 6
+members=json.loads(Path('tools/npm/release.json').read_text())['members']
+assert sorted(item['name'] for item in reports)==sorted('@veyra-lang/'+name for name in members)
 for item in reports:
     path = folder / item["archive"]
     assert item["integrity"] == "sha512-" + b64encode(sha512(path.read_bytes()).digest()).decode()

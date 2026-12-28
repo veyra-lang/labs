@@ -10,9 +10,10 @@ field bell[9] {
     size: real,
     pulse: real,
     seen: bool,
-    species: int
+    species: int,
+    arrival: real, glow: real, source: int
 }
-field album[3] { best: int, subject: int }
+field album[4] { best: int, subject: int }
 
 state time = 0.0
 state lamp = true
@@ -28,6 +29,14 @@ state shots = 0
 state found = 0
 state cooldown = 0.0
 state score = 0
+state gain = 0
+state wave = -1.0
+state scattering = 0.0
+state illuminated = 0
+state responding = 0
+state complete = false
+
+mask reached[9]
 
 pub fn init() {
     time = 0.0
@@ -39,6 +48,11 @@ pub fn init() {
     shots = 0
     found = 0
     score = 0
+    gain = 0
+    illuminated, responding = 0, 0
+    complete = false
+    wave = -1.0
+    scattering = 0.0
     blur = 0.0
     quality = 0.0
     selected = -1
@@ -50,6 +64,9 @@ pub fn init() {
     }
     each p in bell {
         p.species = p.index % 3
+        p.glow = 0.0
+        p.source = -1
+        p.arrival = 100.0
         p.radius = p.index == 0 ? 1.12 : p.index < 3 ? 1.0 : .68
     }
 }
@@ -68,8 +85,113 @@ pub fn lens(mag: real) {
     zoom = clamp(mag, 1.0, 3.0)
 }
 
+// A short pulse can start a wave in the dark. Use distances at the
+// instant of exposure. Each animal wakes its neighbours only after its
+// own light arrives. The lowest arrival time wins when paths overlap.
+pub fn strobe(held: real) -> int {
+    if held >= .68 {
+        scattering = 4.2
+        illuminated, responding = 0, 0
+        wave = -1.0
+        each p in bell {
+            p.glow = 0.0
+        }
+        return -3
+    }
+    if scattering > 0.0 {
+        return -3
+    }
+    if lamp || dark <= .81 {
+        return -1
+    }
+    if selected < 0 {
+        return -2
+    }
+    each p in bell {
+        p.source = -1
+        p.arrival = 100.0
+        p.glow = 0.0
+        reached[p.index] = false
+    }
+    bell[selected].arrival = 0.0
+    wave = 0.0
+    responding, illuminated = 0, 0
+    repeat 9 {
+        var next = -1
+        var soonest = 100.0
+        for i in 0..9 {
+            if !reached[i] && bell[i].arrival < soonest {
+                next = i
+                soonest = bell[i].arrival
+            }
+        }
+        if next < 0 {
+            break
+        }
+        reached[next] = true
+        responding += 1
+        each q in bell {
+            if reached[q.index] {
+                continue
+            }
+            let d = sqrt(sqr(bell[next].x - q.x) + sqr(bell[next].y - q.y) +
+                    sqr(bell[next].z - q.z))
+            let arrival = soonest + .25 + .115 * d
+            if d <= 6.85 && arrival < q.arrival {
+                q.arrival = arrival
+                q.source = next
+            }
+        }
+    }
+    return responding
+}
+
+// Optional directional cue for a missing species. Each manual tap pans
+// one increment. It never follows the drifting subject or fires the shutter.
+pub fn bearing(kind: int) -> int {
+    guard kind >= 0 && kind < 3 else {
+        return 0
+    }
+    let x = bell[kind].x
+    let y = bell[kind].y
+    let z = bell[kind].z
+    let h = atan2(x, -z) - yaw
+    let v = atan2(y, sqrt(x * x + z * z)) - pitch
+    if abs(h) * zoom > .099 {
+        return h > 0.0 ? 1 : 3
+    }
+    if abs(v) * zoom > .08 {
+        return v > 0.0 ? 2 : 4
+    }
+    return 0
+}
+
+pub fn pan(direction: int) {
+    if direction == 1 {
+        aim(.18, 0.0)
+    }
+    if direction == 3 {
+        aim(-.18, 0.0)
+    }
+    if direction == 2 {
+        aim(0.0, .14)
+    }
+    if direction == 4 {
+        aim(0.0, -.14)
+    }
+}
+
 pub fn step(dt: real, aspect: real, focal: real) {
     time += dt
+    illuminated = 0
+    scattering = max(0.0, scattering - dt)
+    let flee = sin(scattering * pi / 4.2)
+    if wave >= 0.0 {
+        wave += dt
+        if wave > 7.0 || lamp {
+            wave = -1.0
+        }
+    }
     blur = max(0.0, blur - dt * .8)
     cooldown = max(0.0, cooldown - dt)
     dark = sat(dark + dt * (lamp ? -1.5 : .39))
@@ -83,15 +205,19 @@ pub fn step(dt: real, aspect: real, focal: real) {
         let i = real(p.index)
         let d = p.index == 0 ? 6.55 : p.index == 1 ? 7.4 : p.index == 2 ? 5.9 : 10.0 +
             4.8 * sin(i * 7.7)
-        let bearing = p.index == 0 ? -.098 : p.index == 1 ?
+        let base = p.index == 0 ? -.098 : p.index == 1 ?
             .48 : p.index == 2 ? -.49 : -.96 + (i - 3.0) * .39
         let lift = p.index == 0 ? .64 : p.index == 1 ?
             1.96 : p.index == 2 ? .04 : 3.2 * sin(3.9 * i)
-        let a = bearing + .12 * sin(time * .27 + i * 1.1)
+        let a = base + .12 * sin(time * .27 + i * 1.1) +
+            (p.index % 2 == 0 ? -.44 : .44) * flee
+        let arrival = wave - p.arrival
+        p.glow = arrival < 0.0 ? 0.0 : smooth(arrival * 5.0) * smooth(3.8 - arrival)
         p.pulse = sin(time * 2.35 + i * 1.63)
-        p.x = sin(a) * d
-        p.z = -cos(a) * d + .3 * sin(time * .47 + i)
-        p.y = lift + .47 * sin(time * .69 + i * 5.12) + .066 * p.pulse
+        p.x = sin(a) * (d + flee * 3.5)
+        p.z = -cos(a) * (d + flee * 3.5) + .3 * sin(time * .47 + i)
+        p.y = lift + flee * (.93 + .48 * sin(i)) +
+            .47 * sin(time * .69 + i * 5.12) + .066 * p.pulse
         let center = p.x * sy - p.z * cy
         let depth = max(.01, center * cp + p.y * sp)
         let k = focal * zoom / depth
@@ -100,7 +226,10 @@ pub fn step(dt: real, aspect: real, focal: real) {
         p.u = x / aspect
         p.v = y
         p.size = k * p.radius
-        p.seen = p.species == 2 ? dark > .81 : dark < .72
+        p.seen = p.glow > .18 || (p.species == 2 ? dark > .81 : dark < .72)
+        if p.glow > .32 && abs(p.u) < .94 && abs(y) < .89 {
+            illuminated += 1
+        }
         if p.seen && abs(p.u) < .86 && abs(y) < .82 {
             let frame = sat(1.0 - sqrt(x * x + y * y) * 1.32)
             let scale = sat(1.0 - abs(p.size - .41) * 2.1)
@@ -116,11 +245,26 @@ pub fn step(dt: real, aspect: real, focal: real) {
 
 pub fn shoot() -> int {
     saved = -1
+    gain = 0
     if cooldown > 0.0 {
         return -3
     }
     cooldown = .51
     shots += 1
+    if scattering > 0.0 {
+        return -4
+    }
+    // A wave photograph records the number of glowing animals actually
+    // inside the frame. It never changes the three-species score.
+    if illuminated >= 2 && !lamp {
+        if illuminated > album[3].best {
+            album[3].best = illuminated
+            album[3].subject = selected
+            saved = 3
+        }
+        complete = found == 3 && album[3].best >= 2
+        return illuminated
+    }
     if selected < 0 {
         return -1
     }
@@ -133,11 +277,13 @@ pub fn shoot() -> int {
         if album[k].best == 0 {
             found += 1
         }
-        score += rating - album[k].best
+        gain = rating - album[k].best
+        score += gain
         album[k].best = rating
         album[k].subject = selected
         saved = k
     }
+    complete = found == 3 && album[3].best >= 2
     return rating
 }
 
@@ -151,4 +297,14 @@ test "a long enough blackout reveals the lanterns" {
         step(1.0 / 60.0, 1.5, 2.0)
     }
     assert bell[2].seen && !bell[0].seen
+}
+
+test "an improved photo adds only the difference to the expedition" {
+    init()
+    step(.01, 1.5, 2.0)
+    quality = .69
+    assert shoot() == 69 && gain == 69
+    step(.6, 1.5, 2.0)
+    quality = .74
+    assert shoot() == 74 && gain == 5 && score == 74
 }

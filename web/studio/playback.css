@@ -1,0 +1,46 @@
+#playbackBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 37px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid var(--line);
+  padding-block: 2px 6px;
+  color: #cee7de;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#playbackBar[hidden],
+#singleTick {
+  display: none;
+}
+#playbackState {
+  margin-right: auto;
+}
+#playbackBar button {
+  min-height: 32px;
+  padding-inline: 9px;
+  border: 1px solid #536a69;
+  color: #a5ead5;
+  font-size: 12px;
+  -webkit-tap-highlight-color: transparent;
+}
+#playbackBar button:focus-visible {
+  outline: 2px solid #ffdc88;
+  outline-offset: 1px;
+}
+@media (max-width: 860px),
+  (max-width: 1050px) and (max-height: 500px) and (orientation: landscape) {
+  #playbackBar #singleTick {
+    display: inline-flex;
+  }
+  #playbackBar {
+    flex-wrap: wrap;
+    margin-bottom: 2px;
+    padding-block: 1px 3px;
+  }
+  #playbackBar button {
+    min-height: 34px;
+    padding-inline: 7px;
+  }
+}

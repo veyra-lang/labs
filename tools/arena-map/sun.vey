@@ -1,0 +1,100 @@
+// Prepared at build time. Test the original partition planes for a
+// directed sun ray, plus six short rays for contact shadows.
+buffer shine: byte[65536]
+
+fn blocked(x: real, y: real, z: real, dx: real, dy: real, dz: real) -> bool {
+    visit[0].id = 0
+    visit[0].low = 0.0
+    visit[0].high = 1.0
+    var pending = 1
+    var budget = LIMIT * 2
+    while pending > 0 {
+        budget -= 1
+        if budget < 1 {
+            return true
+        }
+        pending -= 1
+        let n = visit[pending].id
+        if n == -6 {
+            return false
+        }
+        if n == -2 {
+            return true
+        }
+        if n < 0 {
+            continue
+        }
+        let p = split[n].planeID
+        let dist = x * plane[p].x + y * plane[p].y + z * plane[p].z -
+            plane[p].distance
+        let ray = dx * plane[p].x + dy * plane[p].y + dz * plane[p].z
+        let lo = visit[pending].low
+        let hi = visit[pending].high
+        let a = dist + lo * ray
+        let b = dist + hi * ray
+        let front = split[n].positive
+        let back = split[n].negative
+        if a >= 0.0 && b >= 0.0 {
+            visit[pending].id = front
+        } else if a <= 0.0 && b <= 0.0 {
+            visit[pending].id = back
+        } else {
+            if pending + 1 >= DEPTH {
+                return true
+            }
+            let t = -dist / ray
+            // Push the distant interval first so the closest hit wins.
+            visit[pending].id = b < 0.0 ? back : front
+            visit[pending].low = t
+            pending += 1
+            visit[pending].id = a < 0.0 ? back : front
+            visit[pending].low = lo
+            visit[pending].high = t
+        }
+        pending += 1
+    }
+    return false
+}
+
+fn shadow(x: real, y: real, z: real, local: int) -> int {
+    let grey = local & 31
+    var neighbours = 0
+    for axis in 0..3 {
+        let u = axis == 0 ? 23.0 : 0.0
+        let v = axis == 1 ? 23.0 : 0.0
+        let w = axis == 2 ? 23.0 : 0.0
+        if blocked(x, y, z, u, v, w) {
+            neighbours += 1
+        }
+        if blocked(x, y, z, -u, -v, -w) {
+            neighbours += 1
+        }
+    }
+    let occlusion = clamp(neighbours - 1, 0, 3)
+    let sun = blocked(x, y, z, -840.0, -1600.0, 1240.0) ? 0 : 128
+    return sun | (occlusion << 5) | grey
+}
+
+pub fn relight(w: int, h: int, x: real, y: real, z: real,
+    ax: real, ay: real, az: real, bx: real, by: real, bz: real) {
+    for row in 0..h {
+        for col in 0..w {
+            let at = row * w + col
+            shine[at] = shadow(x + ax * real(col) + bx * real(row),
+                y + ay * real(col) + by * real(row),
+                z + az * real(col) + bz * real(row), shine[at])
+        }
+    }
+}
+
+test "a wall beyond a sky portal casts no shadow" {
+    plane[0].x = 1.0
+    plane[0].distance = 10.0
+    split[0].negative = -6
+    split[0].positive = -2
+    assert !blocked(1.0, 0.0, 0.0, 16.0, 0.0, 0.0)
+    assert blocked(11.0, 0.0, 0.0, -16.0, 0.0, 0.0)
+    split[0].negative = -1
+    assert blocked(1.0, 0.0, 0.0, 16.0, 0.0, 0.0)
+    assert !blocked(1.0, 0.0, 0.0, 8.0, 0.0, 0.0)
+}

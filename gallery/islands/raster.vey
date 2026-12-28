@@ -1,0 +1,929 @@
+// Skyloam's small software rasterizer. Camera space points forward.
+// A pixel centre has integer coordinates. The depth buffer stores 1/z,
+// so a larger value is nearer. This module owns no game state.
+const MAX_SCREEN = 524288
+const MAX_EDGE = 2048
+const MAX_SURFACES = 98304
+const BATCH = 98304
+const NEAR = .4
+const BOTTOM = -32.0
+
+buffer picture: int[MAX_SCREEN]
+buffer depth: real[MAX_SCREEN]
+buffer paint: int[64]
+buffer matrix: real[16]
+buffer faces: int[MAX_SURFACES]
+buffer ticks: byte[MAX_SURFACES]
+buffer peaks: byte[160 * 160]
+buffer rock: real[12288 * 8]
+buffer stream: int[BATCH * 2]
+buffer terrainRGB: int[MAX_SURFACES]
+
+state wide = 0
+state high = 0
+state terrainFaces = 0
+state tile = 1
+state middleX = 0.0
+state middleY = 0.0
+state lens = 0.0
+state invLens = 0.0
+state eyeX = 0.0
+state eyeY = 0.0
+state eyeZ = 0.0
+state rx = 0.0
+state ry = 0.0
+state rz = 0.0
+state ux = 0.0
+state uy = 0.0
+state uz = 0.0
+state fx = 0.0
+state fy = 0.0
+state fz = 0.0
+state limitX = 0.0
+state limitY = 0.0
+state submitted = 0
+state visible = 0
+state tiny = 0
+state solid = 0
+state retired = 0
+state occluded = 0
+
+pub fn camera(w: int, h: int, focus: real, x: real, y: real, z: real) -> bool {
+    guard w > 0 && w <= MAX_EDGE && h > 0 && h <= MAX_EDGE && w * h <= MAX_SCREEN &&
+        focus > .0 && focus < 16384.0 else {
+        return false
+    }
+    wide = w
+    high = h
+    middleX = real(w) * .5 - .5
+    middleY = real(h) * .5 - .5
+    lens = focus
+    invLens = 1.0 / focus
+    limitX = real(w) * .5 * invLens
+    limitY = real(h) * .5 * invLens
+    eyeX = x
+    eyeY = y
+    eyeZ = z
+    rx = matrix[0]
+    ry = matrix[4]
+    rz = matrix[8]
+    ux = matrix[1]
+    uy = matrix[5]
+    uz = matrix[9]
+    fx = -matrix[2]
+    fy = -matrix[6]
+    fz = -matrix[10]
+    return true
+}
+
+pub fn begin() {
+    submitted = 0
+    visible = 0
+    retired = 0
+    tiny = 0
+    solid = 0
+    occluded = 0
+    for i in 0..wide * high {
+        depth[i] = .0
+    }
+}
+
+fn rgba(r: int, g: int, b: int) -> int =
+    0xff000000 | clamp(r, 0, 255) | (clamp(g, 0, 255) << 8) | (clamp(b, 0, 255) << 16)
+
+fn red(c: int) -> real = real(c & 255)
+
+fn green(c: int) -> real = real((c >>> 8) & 255)
+
+fn blue(c: int) -> real = real((c >>> 16) & 255)
+
+fn tint(c: int, m: real) -> int =
+    rgba(int(red(c) * m), int(green(c) * m), int(blue(c) * m))
+
+fn light(c: int, fire: real) -> int =
+    rgba(int(red(c) + fire * 128.0), int(green(c) + fire * 55.0),
+    int(blue(c) + fire * 21.0))
+
+fn mixColor(c: int, d: int, t: real) -> int =
+    rgba(int(mix(red(c), red(d), t)), int(mix(green(c), green(d), t)),
+    int(mix(blue(c), blue(d), t)))
+
+fn shade(c: int) -> int = c - ((c & 0x00f8f8f8) >>> 3)
+
+fn pixels(u: int, v: int, q: real, rgb: int) {
+    if u < 0 || u >= wide || v < 0 || v >= high {
+        return
+    }
+    let i = u + v * wide
+    if depth[i] < q {
+        depth[i] = q
+        picture[i] = rgb
+    }
+}
+
+field line[MAX_EDGE] {
+    a: real, b: real, p: real, q: real,
+}
+
+// A convex face touches each scan line twice. Orienting edge intervals
+// half-open means two adjacent edges never disagree at a shared corner.
+fn edge(x: real, y: real, q: real, bx: real, by: real, bq: real) {
+    if y == by {
+        return
+    }
+    let first = clamp(int(ceil(min(y, by))), 0, high)
+    let stop = clamp(int(ceil(max(y, by))), 0, high)
+    if stop <= first {
+        return
+    }
+    let scale = 1.0 / (by - y)
+    let dx = (bx - x) * scale
+    let dq = (bq - q) * scale
+    let offset = real(first) - y
+    var u = x + offset * dx
+    var z = q + offset * dq
+    if by > y {
+        for j in first..stop {
+            line[j].a = u
+            line[j].p = z
+            u += dx
+            z += dq
+        }
+    } else {
+        for j in first..stop {
+            line[j].b = u
+            line[j].q = z
+            u += dx
+            z += dq
+        }
+    }
+}
+
+// Recover tile detail from the camera ray at this pixel. This keeps
+// timber and ore attached to their faces as the camera moves.
+state chargeX = .0
+state chargeY = .0
+state chargeZ = .0
+state beat = .0
+state haze = .0
+
+fn cage(a: real, b: real, direction: int) -> int {
+    let x = abs(a - (direction < 2 ? chargeZ : chargeX)) / 1.09
+    let y = abs(b - (direction == 2 ? chargeZ : chargeY)) / 1.09
+    let rim = max(x, y)
+    let background = rim >= .29 ? 0xff5e5933 : 0xff3b311a
+    var c = rim >= .29 && rim <= .39 ? 0xff2b75d9 : background
+    if min(x, y) >= .315 {
+        c = 0xff63c7fc
+    }
+    if x + y >= .15 && x + y <= .25 {
+        c = 0xff52c9ff
+    }
+    let lit = direction == 2 ? 1.0 : direction == 3 ?
+        .68 : direction == 0 ? .74 : direction == 1 ? .94 : .84
+    return mixColor(tint(c, lit), 0xffc9f5ff, beat)
+}
+
+fn grain(x: int, y: int, q: real, id: int, c: int, dim: int) -> int {
+    let v = (middleY - real(y)) * invLens
+    let u = (real(x) - middleX) * invLens
+    let direction = (id >> 5) & 7
+    let material = id & 31
+    let a = direction < 2 ? eyeZ + (fz + uz * v + rz * u) / q : eyeX +
+        (fx + ux * v + rx * u) / q
+    let b = (direction == 2 ||
+            direction == 3) ? eyeZ + (fz + uz * v + rz * u) / q : eyeY +
+        (fy + uy * v + ry * u) / q
+    if id >= 256 {
+        return cage(a, b, direction)
+    }
+    let s = fract(a)
+    let t = fract(b)
+    if min(min(s, t), min(1.0 - s, 1.0 - t)) < .027 {
+        return dim
+    }
+    if material == 9 || material == 15 || material == 22 {
+        if fract(3.0 * t) < .088 {
+            return dim
+        }
+    }
+    let checker = (int(s * 5.0) * 3 + int(t * 5.0) * 7) & 15
+    if material == 7 && checker < 6 {
+        return shade(dim)
+    }
+    if (material == 8 || material == 24) && checker > 12 {
+        return light(c, .45)
+    }
+    return checker < 3 ? c - ((c & 0xf0f0f0) >>> 4) : c
+}
+
+fn fill(lo: real, hi: real, c: int, detail: int) {
+    let end = clamp(int(ceil(hi)), 0, high)
+    let first = clamp(int(ceil(lo)), 0, high)
+    let dim = shade(c)
+    for y in first..end {
+        let a = line[y].a
+        let b = line[y].b
+        let start = clamp(int(ceil(min(a, b))), 0, wide)
+        let stop = clamp(int(ceil(max(a, b))), 0, wide)
+        if stop <= start {
+            continue
+        }
+        let dz = (line[y].q - line[y].p) / (b - a)
+        var q = line[y].p + dz * (real(start) - a)
+        let row = y * wide
+        if detail < 0 {
+            for i in (row + start)..(row + stop) {
+                if q > depth[i] {
+                    picture[i] = mixColor(picture[i], c, haze)
+                }
+                q += dz
+            }
+        } else if detail >= 256 || (detail > 0 && stop - start >= 5) {
+            for x in start..stop {
+                let i = row + x
+                if q > depth[i] {
+                    picture[i] = grain(x, y, q, detail, c, dim)
+                    depth[i] = q
+                }
+                q += dz
+            }
+        } else {
+            for i in (row + start)..(row + stop) {
+                if q > depth[i] {
+                    picture[i] = c
+                    depth[i] = q
+                }
+                q += dz
+            }
+        }
+    }
+}
+
+field poly[12] { x: real, y: real, z: real }
+
+state sides = 0
+
+fn corner(x: real, y: real, z: real) {
+    let inv = 1.0 / z
+    poly[sides].x = middleX + x * lens * inv
+    poly[sides].y = middleY - y * lens * inv
+    poly[sides].z = inv
+    sides += 1
+}
+
+// Clip against the near plane before dividing by depth. A face that
+// spans the camera remains on screen even when its centre is behind it.
+fn cut(x: real, y: real, z: real, bx: real, by: real, bz: real) {
+    if (z < NEAR) != (bz < NEAR) {
+        let t = (NEAR - z) / (bz - z)
+        corner(mix(x, bx, t), mix(y, by, t), NEAR)
+    }
+    if bz >= NEAR {
+        corner(bx, by, bz)
+    }
+}
+
+fn drawPoly(c: int, detail: int) {
+    if sides < 3 {
+        return
+    }
+    var last = sides - 1
+    var top = real(high)
+    var bottom = .0
+    for i in 0..sides {
+        let y = poly[i].y
+        top = min(top, y)
+        bottom = max(bottom, y)
+        edge(poly[last].x, poly[last].y, poly[last].z, poly[i].x, y, poly[i].z)
+        last = i
+    }
+    fill(top, bottom, c, detail)
+}
+
+fn plane(x: real, y: real, z: real, a: real, b: real, d: real,
+    e: real, f: real, g: real, c: int, detail: int) {
+    let x0 = x - a - e
+    let x1 = x + a - e
+    let x2 = x + a + e
+    let x3 = x - a + e
+    let y0 = y - b - f
+    let y1 = y + b - f
+    let y2 = y + b + f
+    let y3 = y - b + f
+    let d0 = z - d - g
+    let d1 = z + d - g
+    let d2 = z + d + g
+    let d3 = z - d + g
+    if z - abs(d) - abs(g) < NEAR {
+        sides = 0
+        cut(x3, y3, d3, x0, y0, d0)
+        cut(x0, y0, d0, x1, y1, d1)
+        cut(x1, y1, d1, x2, y2, d2)
+        cut(x2, y2, d2, x3, y3, d3)
+        drawPoly(c, detail)
+        return
+    }
+    let q0 = 1.0 / d0
+    let q1 = 1.0 / d1
+    let q2 = 1.0 / d2
+    let q3 = 1.0 / d3
+    let v0 = middleY - y0 * lens * q0
+    let v1 = middleY - y1 * lens * q1
+    let v2 = middleY - y2 * lens * q2
+    let v3 = middleY - y3 * lens * q3
+    let lo = min(min(v0, v1), min(v2, v3))
+    let hi = max(max(v0, v1), max(v2, v3))
+    if hi <= .0 || lo >= real(high) || ceil(lo) >= hi {
+        return
+    }
+    let u0 = middleX + x0 * lens * q0
+    let u1 = middleX + x1 * lens * q1
+    let u2 = middleX + x2 * lens * q2
+    let u3 = middleX + x3 * lens * q3
+    edge(u0, v0, q0, u1, v1, q1)
+    edge(u1, v1, q1, u2, v2, q2)
+    edge(u2, v2, q2, u3, v3, q3)
+    edge(u3, v3, q3, u0, v0, q0)
+    fill(lo, hi, c, detail)
+}
+
+// Exactly the six directions used by the packed crust in sim.vey.
+// Cache static material, occlusion and grain once when the ground changes.
+fn rgbOf(id: int, side: int, kind: int) -> int {
+    let rockColor = paint[clamp(id, 0, 63)]
+    if id == 1 && side != 2 {
+        return mixColor(paint[2], rockColor, .17)
+    }
+    return rockColor
+}
+
+fn glow(id: int) -> real = id == 8 || id == 24 || id == 14 ? 1.0 : .0
+
+fn sunlight(rgb: int, north: real, up: real,
+    east: real, grade: real, lit: real) -> int {
+    let spot = max(.0, north * .48 + up * .76 - east * .44)
+    let top = up * .12
+    return rgba(
+        int(red(rgb) * grade * (.64 + top + .54 * spot + .36 * lit)),
+        int(green(rgb) * grade * (.66 + top + .44 * spot + .29 * lit)),
+        int(blue(rgb) * grade * (.77 + top + .32 * spot + .12 * lit)))
+}
+
+pub fn ground(n: int, step: int) -> bool {
+    guard n >= 0 && n <= MAX_SURFACES && (step == 1 || step == 2 || step == 4) else {
+        return false
+    }
+    terrainFaces = n
+    tile = step
+    for i in 0..n {
+        let v = faces[i]
+        let side = v >>> 29
+        let mat = (v >>> 24) & 31
+        let x = v & 255
+        let y = (v >>> 8) & 255
+        let z = (v >>> 16) & 255
+        let at = clamp(x, 0, 159) + 160 * clamp(z, 0, 159)
+        let h0 = peaks[clamp(at + 2 - 160, 0, 25599)]
+        let h1 = peaks[min(25599, at + 1)]
+        let occlusion = (h0 > y + 2 ? .145 : .0) + (h1 > y + 1 ? .124 : .0)
+        let k = (v ^ (v >>> 13)) * 0x5bd1e995
+        let seed = real(k >>> 24) * (.19 / 255.0)
+        let albedo = rgbOf(mat, side, 0)
+        let nx = side == 0 ? 1.0 : side == 1 ? -1.0 : .0
+        let ny = side == 2 ? 1.0 : side == 3 ? -1.0 : .0
+        let nz = side == 4 ? 1.0 : side == 5 ? -1.0 : .0
+        terrainRGB[i] = sunlight(albedo, nx, ny, nz,
+            (.89 + seed) * (1.0 - occlusion), glow(mat))
+    }
+    return true
+}
+
+pub fn terrain(wave: int, chosen: int, px: real, py: real, pz: real, ember: real) {
+    let d = real(tile)
+    let h = d * .5
+    let x0 = rx * h
+    let x1 = ux * h
+    let x2 = fx * h
+    let y0 = ry * h
+    let y1 = uy * h
+    let y2 = fy * h
+    let z0 = rz * h
+    let z1 = uz * h
+    let z2 = fz * h
+    for i in 0..terrainFaces {
+        if wave >= 0 && wave > ticks[i] {
+            continue
+        }
+        let v = faces[i]
+        let dir = v >>> 29
+        var bx = real(v & 255) + h - eyeX
+        var by = real((v >>> 8) & 255) + h - eyeY
+        var bz = real((v >>> 16) & 255) + h - eyeZ
+        if dir < 2 {
+            if dir == 0 {
+                bx += h
+                if bx >= .0 {
+                    continue
+                }
+            }
+            else {
+                bx -= h
+                if bx <= .0 {
+                    continue
+                }
+            }
+        } else if dir < 4 {
+            if dir == 2 {
+                by += h
+                if by >= .0 {
+                    continue
+                }
+            }
+            else {
+                by -= h
+                if by <= .0 {
+                    continue
+                }
+            }
+        } else {
+            if dir == 4 {
+                bz += h
+                if bz >= .0 {
+                    continue
+                }
+            }
+            else {
+                bz -= h
+                if bz <= .0 {
+                    continue
+                }
+            }
+        }
+        let z = fx * bx + fy * by + fz * bz
+        if z + d < NEAR {
+            continue
+        }
+        let x = rx * bx + ry * by + rz * bz
+        if abs(x) > limitX * (z + d) + d {
+            continue
+        }
+        let y = ux * bx + uy * by + uz * bz
+        if abs(y) > limitY * (z + d) + d {
+            continue
+        }
+        var rgb = terrainRGB[i]
+        if z > 42.0 {
+            let t = sat((z - 42.0) / 115.0)
+            rgb = mixColor(rgb, 0xff9ec0ed, .56 * t * t * (3.0 - 2.0 * t))
+        }
+        if wave >= 0 {
+            let gap = ticks[i] - wave
+            if gap < 3 {
+                rgb = light(rgb, .25 - real(gap) / 12.0)
+            }
+        } else {
+            if ember > .0 {
+                let dx = bx + eyeX - px
+                let dy = by + eyeY - py
+                let dz = bz + eyeZ - pz
+                let r = dx * dx + dy * dy + dz * dz
+                if r < 116.0 {
+                    rgb = light(rgb, ember * (1.0 - .093 * sqrt(r)))
+                }
+            }
+            if (v & 0xffffff) == chosen {
+                rgb = mixColor(rgb, 0xffa1fcff, .88)
+            }
+        }
+        let detail = z * 7.0 < lens ? v >>> 24 : 0
+        if dir < 2 {
+            plane(x, y, z, y0, y1, y2, z0, z1, z2, rgb, detail)
+        } else if dir < 4 {
+            plane(x, y, z, x0, x1, x2, z0, z1, z2, rgb, detail)
+        } else {
+            plane(x, y, z, x0, x1, x2, y0, y1, y2, rgb, detail)
+        }
+    }
+}
+
+// Columns of the rotated cube in camera coordinates. For each axis only
+// the plane facing the observer can be seen. Outside the near clip, the
+// three planes together cover the projected silhouette of the whole cube.
+fn wall(x: real, y: real, z: real, a: real, b: real, d: real, e: real, f: real, g: real,
+    u: real, v: real, w: real, rgb: int, nx: real, ny: real, nz: real, r2: real) {
+    let toward = x * a + y * b + z * d
+    if abs(toward) <= r2 {
+        return
+    }
+    let sign = toward > .0 ? -1.0 : 1.0
+    let lit = .70 + .15 * ny * sign +
+        .37 * max(.0, (.48 * nx + .76 * ny - .44 * nz) * sign)
+    plane(x + a * sign, y + b * sign, z + d * sign, e, f, g, u, v, w, tint(rgb, lit), 0)
+}
+
+fn sideLight(rgb: int, k: real, nx: real, ny: real, nz: real) -> int {
+    let sign = k > .0 ? -1.0 : 1.0
+    return tint(rgb, .70 + .15 * ny * sign +
+            .37 * max(.0, (.48 * nx + .76 * ny - .44 * nz) * sign))
+}
+
+// For small cubes the rays are parallel within a few pixels. Intersect
+// the three pairs of rotated planes directly at each pixel centre. Each
+// intersection retains its own depth and the normal of the nearest face.
+fn smallBox(x: real, y: real, z: real, r: real, bx: real,
+    by: real, bz: real, dx: real, dy: real, dz: real,
+    gx: real, gy: real, gz: real, rgb: int) {
+    let m = lens / z
+    let u = x / z
+    let v = y / z
+    let cx = middleX + x * m
+    let cy = middleY - y * m
+    let a = rx * bx + ry * by + rz * bz
+    let b = ux * bx + uy * by + uz * bz
+    let c = fx * bx + fy * by + fz * bz
+    let d = rx * dx + ry * dy + rz * dz
+    let e = ux * dx + uy * dy + uz * dz
+    let f = fx * dx + fy * dy + fz * dz
+    let g = rx * gx + ry * gy + rz * gz
+    let h = ux * gx + uy * gy + uz * gz
+    let j = fx * gx + fy * gy + fz * gz
+    let sx = (abs(a - u * c) + abs(d - u * f) + abs(g - u * j)) * r * m
+    let sy = (abs(b - v * c) + abs(e - v * f) + abs(h - v * j)) * r * m
+    let left = max(0, int(ceil(cx - sx)))
+    let right = min(wide - 1, int(floor(cx + sx)))
+    let top = max(0, int(ceil(cy - sy)))
+    let bottom = min(high - 1, int(floor(cy + sy)))
+    let a0 = a * u + b * v + c
+    let d0 = d * u + e * v + f
+    let g0 = g * u + h * v + j
+    let ca = sideLight(rgb, a0, bx, by, bz)
+    let cd = sideLight(rgb, d0, dx, dy, dz)
+    let cg = sideLight(rgb, g0, gx, gy, gz)
+    let ax = 1.0 / (abs(a0) < .00001 ? .00001 : a0)
+    let ay = 1.0 / (abs(d0) < .00001 ? .00001 : d0)
+    let az = 1.0 / (abs(g0) < .00001 ? .00001 : g0)
+    let ex = r * abs(ax)
+    let ey = r * abs(ay)
+    let ez = r * abs(az)
+    let axx = -a * ax / m
+    let ayx = -d * ay / m
+    let azx = -g * az / m
+    let axy = b * ax / m
+    let ayy = e * ay / m
+    let azy = h * az / m
+    let lx = real(left) - cx
+    for row in top..bottom + 1 {
+        let ly = real(row) - cy
+        var px = axx * lx + axy * ly
+        var py = ayx * lx + ayy * ly
+        var pz = azx * lx + azy * ly
+        let first = row * wide
+        for i in first + left..first + right + 1 {
+            let tx = px - ex
+            let ty = py - ey
+            let tz = pz - ez
+            let lo = max(tx, max(ty, tz))
+            let hi = min(px + ex, min(py + ey, pz + ez))
+            if hi >= lo {
+                let q = 1.0 / (z + lo)
+                if q > depth[i] {
+                    picture[i] = lo == tx ? ca : lo == ty ? cd : cg
+                    depth[i] = q
+                }
+            }
+            px += axx
+            py += ayx
+            pz += azx
+        }
+    }
+}
+
+fn box(x: real, y: real, z: real, r: real, bx: real, by: real,
+    bz: real, dx: real, dy: real, dz: real,
+    gx: real, gy: real, gz: real, rgb: int) {
+    let a = (rx * bx + ry * by + rz * bz) * r
+    let b = (ux * bx + uy * by + uz * bz) * r
+    let d = (fx * bx + fy * by + fz * bz) * r
+    let e = (rx * dx + ry * dy + rz * dz) * r
+    let f = (ux * dx + uy * dy + uz * dz) * r
+    let g = (fx * dx + fy * dy + fz * dz) * r
+    let u = (rx * gx + ry * gy + rz * gz) * r
+    let v = (ux * gx + uy * gy + uz * gz) * r
+    let w = (fx * gx + fy * gy + fz * gz) * r
+    wall(x, y, z, a, b, d, e, f, g, u, v, w, rgb, bx, by, bz, r * r)
+    wall(x, y, z, e, f, g, u, v, w, a, b, d, rgb, dx, dy, dz, r * r)
+    wall(x, y, z, u, v, w, a, b, d, e, f, g, rgb, gx, gy, gz, r * r)
+}
+
+// The trigonometric table is used only for the short, tumbling phase.
+// Truncation below one eighth degree is smaller than the detail of a
+// projected face at the scale where software rendering is used.
+buffer spin: real[4096]
+
+field bucket[256] {
+    time: real, drag: real, gravity: real, size: real, heat: real
+}
+
+state primed = false
+
+pub fn age(seconds: real) {
+    if !primed {
+        for i in 0..4096 {
+            spin[i] = sin(real(i) * (6.283185307 / 4096.0))
+        }
+        primed = true
+    }
+    for i in 0..256 {
+        let t = max(.0, seconds - real(i) / 96.0)
+        bucket[i].time = t
+        bucket[i].drag = t / (1.0 + .22 * t)
+        bucket[i].gravity = 17.0 * t
+        bucket[i].size = .5 * (1.0 - min(.10, t * .43))
+        bucket[i].heat = .46 * max(.0, 1.0 - 8.0 * t)
+    }
+}
+
+fn shard(x: real, y: real, z: real, b: int, place: int) {
+    let grain = fract(real(place & 255) * .0637 + real((place >>> 8) & 255) * .731 +
+            real((place >>> 16) & 255) * .337)
+    let t = bucket[b].time
+    let angle = int(t * (grain + .4) * 2307.75) & 4095
+    let tilt = int(t * (grain - .45) * 3715.83) & 4095
+    let s = spin[angle]
+    let c = spin[(angle + 1024) & 4095]
+    let q = spin[tilt]
+    let p = spin[(tilt + 1024) & 4095]
+    let color = tint(paint[(place >>> 24) & 31], .94 + grain * .12)
+    let glow = bucket[b].heat
+    let rgb = glow > .0 ? light(color, glow) : color
+    if z > 10.0 && lens < z * 6.0 {
+        smallBox(x, y, z, bucket[b].size, c, s * p,
+            -s * q, -s, c * p, -c * q, .0, q, p, rgb)
+    } else {
+        box(x, y, z, bucket[b].size, c, s * p, -s * q, -s, c * p, -c * q, .0, q, p, rgb)
+    }
+}
+
+// The silhouette is contained by a sphere that encloses every rotated
+// corner. Only reject a block when *every* covered pixel already has a
+// surface closer than the nearest point of that sphere.
+fn covered(x: real, y: real, z: real, r: real) -> bool {
+    let q = 1.0 / z
+    let near = 1.0 / (z - r)
+    let u = x * q
+    let v = y * q
+    let cx = middleX + u * lens
+    let cy = middleY - v * lens
+    let s = r * near * lens
+    let sx = s * sqrt(1.0 + u * u)
+    let sy = s * sqrt(1.0 + v * v)
+    let lo = max(0, int(ceil(cx - sx)))
+    let hi = min(wide - 1, int(floor(cx + sx)))
+    let top = max(0, int(ceil(cy - sy)))
+    let bottom = min(high - 1, int(floor(cy + sy)))
+    for row in top..bottom + 1 {
+        let start = row * wide
+        for i in start + lo..start + hi + 1 {
+            if depth[i] < near {
+                return false
+            }
+        }
+    }
+    return true
+}
+
+pub fn flying(n: int) -> bool {
+    if n < 0 || n > BATCH {
+        return false
+    }
+    submitted += n
+    var i = 0
+    while i < n * 2 {
+        let place = stream[i]
+        let motion = stream[i + 1]
+        i += 2
+        let b = motion >>> 24
+        let drag = bucket[b].drag
+        let py = real((place >>> 8) & 255) + .5 +
+            (real((motion >>> 8) & 255) * .5 - 64.0 - bucket[b].gravity) * drag
+        if py < BOTTOM {
+            retired += 1
+            continue
+        }
+        let bx = real(place & 255) + .5 + (real(motion & 255) * .5 - 64.0) * drag - eyeX
+        let by = py - eyeY
+        let bz = real((place >>> 16) & 255) + .5 +
+            (real((motion >>> 16) & 255) * .5 - 64.0) * drag - eyeZ
+        let z = fx * bx + fy * by + fz * bz
+        if z + .87 < NEAR {
+            continue
+        }
+        let x = rx * bx + ry * by + rz * bz
+        if abs(x) > limitX * (z + .87) + .87 {
+            continue
+        }
+        let y = ux * bx + uy * by + uz * bz
+        if abs(y) > limitY * (z + .87) + .87 {
+            continue
+        }
+        visible += 1
+        if lens < z * 1.5 {
+            // A distant cube projects to one or two pixels along an edge.
+            // Test depth independently for every splat. Never sample the list.
+            let q = 1.0 / z
+            let px = int(floor(middleX + x * lens * q + .5))
+            let py = int(floor(middleY - y * lens * q + .5))
+            let rgb = paint[(place >>> 24) & 31]
+            if lens > z * 1.12 {
+                pixels(px, py, q, shade(rgb))
+                pixels(px + 1, py, q, shade(shade(rgb)))
+                pixels(px, py - 1, q, rgb)
+            } else {
+                pixels(px, py, q, rgb)
+            }
+            tiny += 1
+        } else {
+            if z > 2.0 && covered(x, y, z, bucket[b].size * 1.733) {
+                occluded += 1
+                continue
+            }
+            shard(x, y, z, b, place)
+            solid += 1
+        }
+    }
+    return true
+}
+
+// Local blast fragments already have explicit positions and Euler angles.
+// The same depth buffer lets them fall behind the remaining terrain.
+fn piece(px: real, py: real, pz: real, size: real, t: real, chop: real, c: int) {
+    let dx = px - eyeX
+    let dy = py - eyeY
+    let dz = pz - eyeZ
+    let z = fx * dx + fy * dy + fz * dz
+    if z + size < NEAR {
+        return
+    }
+    let x = rx * dx + ry * dy + rz * dz
+    let y = ux * dx + uy * dy + uz * dz
+    if abs(x) > limitX * (z + size) + size || abs(y) > limitY * (z + size) + size {
+        return
+    }
+    let a = cos(t)
+    let b = sin(t)
+    let p = cos(chop)
+    let q = sin(chop)
+    box(x, y, z, .5 * size, a, -b * q, b * p, .0, p, q, -b, -a * q, a * p, c)
+}
+
+pub fn rubble(n: int) -> bool {
+    if n < 0 || n > 12288 {
+        return false
+    }
+    for i in 0..n {
+        let j = i * 8
+        let id = clamp(int(rock[j + 6]), 0, 25)
+        let rgb = light(paint[id], rock[j + 7] * .92)
+        piece(rock[j], rock[j + 1], rock[j + 2],
+            rock[j + 3], rock[j + 4], rock[j + 5], rgb)
+    }
+    return true
+}
+
+// The active charge uses the same copper bands and lit core as the
+// instanced box. The ray test in grain keeps the pattern on each side.
+pub fn charge(px: real, py: real, pz: real, ttl: real, bounce: real, reduced: bool) {
+    beat = reduced ? .25 : .14 + .75 * max(.0, sin(ttl * 18.8))
+    chargeX = px + .5
+    chargeY = py + .51 + bounce * sin(min(.22, ttl) * 13.0) * 1.6
+    chargeZ = pz + .5
+    let a = chargeX - eyeX
+    let b = chargeY - eyeY
+    let d = chargeZ - eyeZ
+    let x = rx * a + ry * b + rz * d
+    let y = ux * a + uy * b + uz * d
+    let z = fx * a + fy * b + fz * d
+    let r = .545
+    if z + 1.0 < NEAR {
+        return
+    }
+    if abs(a) > r {
+        let t = a > .0 ? -r : r
+        plane(x + t * rx, y + t * ux, z + t * fx, r * ry, r * uy,
+            r * fy, r * rz, r * uz, r * fz, 0, a > .0 ? 288 : 256)
+    }
+    if abs(b) > r {
+        let t = b > .0 ? -r : r
+        plane(x + t * ry, y + t * uy, z + t * fy, r * rx, r * ux,
+            r * fx, r * rz, r * uz, r * fz, 0, b > .0 ? 352 : 320)
+    }
+    if abs(d) > r {
+        let t = d > .0 ? -r : r
+        plane(x + t * rz, y + t * uz, z + t * fz, r * rx, r * ux,
+            r * fx, r * ry, r * uy, r * fy, 0, d > .0 ? 416 : 384)
+    }
+}
+
+buffer spray: real[19 * 27 * 4]
+buffer puff: real[20 * 9]
+buffer tone: real[20]
+
+fn ease(a: real, b: real, t: real) -> real {
+    let f = sat((t - a) / (b - a))
+    return f * f * (3.0 - 2.0 * f)
+}
+
+fn cloud(x: real, y: real, z: real, size: real, rgb: int) {
+    for k in 0..20 {
+        let i = k * 9
+        let a = puff[i] + puff[i + 3] + puff[i + 6]
+        let b = puff[i + 1] + puff[i + 4] + puff[i + 7]
+        let d = puff[i + 2] + puff[i + 5] + puff[i + 8]
+        if x * a + y * b + z * d + size * 1.89 >= .0 {
+            continue
+        }
+        sides = 0
+        var px = .0
+        var py = .0
+        var pz = .0
+        for j in -1..3 {
+            let at = i + ((j + 3) % 3) * 3
+            let dx = x + size * puff[at]
+            let dy = y + size * puff[at + 1]
+            let dz = z + size * puff[at + 2]
+            let bx = rx * dx + ry * dy + rz * dz
+            let by = ux * dx + uy * dy + uz * dz
+            let bz = fx * dx + fy * dy + fz * dz
+            if j >= 0 {
+                cut(px, py, pz, bx, by, bz)
+            }
+            px = bx
+            py = by
+            pz = bz
+        }
+        drawPoly(tint(rgb, tone[k]), -1)
+    }
+}
+
+// Translucent impact effects are drawn last, respecting the existing
+// terrain and debris depth. They never add to the count of flying blocks.
+pub fn smoke(px: real, py: real, pz: real, seconds: real, offset: int) {
+    if offset < 0 || offset > 19 * 26 || seconds < .0 || seconds > .73 {
+        return
+    }
+    for i in offset..offset + 19 {
+        let t = seconds - spray[i * 4 + 3]
+        if t <= .0 || t >= .51 {
+            continue
+        }
+        let up = spray[i * 4 + 1]
+        let expand = 1.0 - exp(-t * 9.0)
+        let size = (1.03 + abs(up) * .65) * expand * (1.0 - ease(.20, .61, t))
+        let x = px + .5 - eyeX + spray[i * 4] * 5.7 * expand
+        let y = py + 1.0 - eyeY + up * 5.7 * expand + t * 2.7
+        let z = pz + .5 - eyeZ + spray[i * 4 + 2] * 5.7 * expand
+        let d = fx * x + fy * y + fz * z
+        if d + size < NEAR ||
+            abs(rx * x + ry * y + rz * z) > limitX * (d + size) + size ||
+            abs(ux * x + uy * y + uz * z) > limitY * (d + size) + size {
+            continue
+        }
+        let p = mixColor(0xff7d8791, 0xffbae3f7, up * .52 + .48)
+        let color = mixColor(0xff96e3ff, p, ease(.03, .14, t))
+        haze = .84 * (1.0 - ease(.20, .51, t))
+        cloud(x, y, z, size, color)
+    }
+}
+
+test "a rotated launch in front of the camera wins over a hidden neighbour" {
+    matrix[0] = 1.0
+    matrix[5] = 1.0
+    matrix[10] = 1.0
+    assert camera(41, 41, 48.0, 12.5, 12.5, 14.5)
+    paint[1] = 0xff60a370
+    paint[2] = 0xff5353f2
+    stream[0] = 12 | (12 << 8) | (10 << 16) | (1 << 24)
+    stream[1] = 0x808080
+    stream[2] = 12 | (12 << 8) | (1 << 16) | (2 << 24)
+    stream[3] = 0x808080
+    begin()
+    age(.08)
+    assert flying(1)
+    let colour = picture[840]
+    assert colour != 0
+    assert depth[840] > .24
+    begin()
+    assert flying(2)
+    assert submitted == 2
+    assert picture[840] == colour
+}
+
+test "screen and batch limits are checked before touching the buffers" {
+    assert !camera(2049, 8, 50.0, .0, .0, .0)
+    assert !camera(800, 800, 400.0, .0, .0, .0)
+    assert !ground(MAX_SURFACES + 1, 1)
+    assert !rubble(12289)
+    assert !flying(BATCH + 1)
+    assert submitted == 0
+}

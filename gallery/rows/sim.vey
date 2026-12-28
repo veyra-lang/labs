@@ -1,6 +1,7 @@
 // Two numeric columns, nullable pairs, and a reusable bit mask for each filter.
 const N = 1_048_576
 const BINS = 64
+const VERTICES = 128
 
 buffer x: double[N]
 buffer y: double[N]
@@ -8,7 +9,16 @@ buffer y: double[N]
 mask present[N]
 mask horizontal[N]
 mask vertical[N]
+mask outline[N]
 mask keep[N]
+
+// A strip stores every edge crossing that Y bin. The test itself uses
+// the original coordinates, including when two rows share a density cell.
+buffer vx: double[VERTICES]
+buffer vy: double[VERTICES]
+buffer strip: int[BINS * VERTICES]
+buffer edges: int[BINS]
+buffer selectedId: int[N]
 
 buffer xBin: int[N]
 buffer yBin: int[N]
@@ -17,31 +27,31 @@ buffer totalY: int[BINS]
 buffer seenX: int[BINS]
 buffer seenY: int[BINS]
 buffer density: int[BINS * BINS]
+buffer densityAll: int[BINS * BINS]
 
 state lowX: double = 0
 state highX: double = 0
 state lowY: double = 0
 state highY: double = 0
+state activeLasso = false
 state selected = 0
 state rows = 0
 state valid = 0
 state sumX: double = 0
 state sumY: double = 0
-state seed = 92481
 
-fn rand() -> double {
-    seed ^= seed << 13
-    seed ^= seed >>> 17
-    seed ^= seed << 5
-    return double(seed >>> 1) / 2147483648.0
-}
+rng cloud = xorshift32(92481)
 
 pub fn prepare(n: int) {
+    activeLasso = false
     rows = clamp(n, 0, N)
     valid = 0
     for j in 0..BINS {
         totalX[j] = 0
         totalY[j] = 0
+    }
+    for j in 0..BINS * BINS {
+        densityAll[j] = 0
     }
     for i in 0..N {
         let ok = i < rows && x[i] == x[i] && y[i] == y[i] &&
@@ -70,12 +80,13 @@ pub fn prepare(n: int) {
     let dx = highX == lowX ? 1.0 : highX - lowX
     let dy = highY == lowY ? 1.0 : highY - lowY
     for i in present {
-        let a = clamp(int(64.0 * (x[i] - lowX) / dx), 0, 63)
-        let b = clamp(int(64.0 * (y[i] - lowY) / dy), 0, 63)
+        let a = highX == lowX ? 32 : clamp(int((x[i] - lowX) / dx * 64.0), 0, 63)
+        let b = highY == lowY ? 32 : clamp(int((y[i] - lowY) / dy * 64.0), 0, 63)
         xBin[i] = a
         yBin[i] = b
         totalX[a] += 1
         totalY[b] += 1
+        densityAll[b * BINS + a] += 1
     }
     filterX(0, 63)
     filterY(0, 63)
@@ -83,15 +94,19 @@ pub fn prepare(n: int) {
 }
 
 pub fn sample() {
-    seed = 92481
+    cloud.seed(92481)
     for i in 0..N {
-        let g = rand()
-        let t = rand() + rand() + rand() - 1.5
+        let g = (double(cloud.next() >>> 1) / 2147483648.0)
+        let t = (double(cloud.next() >>> 1) / 2147483648.0) +
+            (double(cloud.next() >>> 1) / 2147483648.0) +
+            (double(cloud.next() >>> 1) / 2147483648.0) - 1.5
         let price = clamp((g < .64 ? 42.0 : 96.0) +
                 t * (g < .64 ? 25.0 : 39.0), 1.0, 155.0)
         x[i] = double(int(price * 100.0)) / 100.0
         y[i] = double(int(max(0.0, 12.0 + .19 * price +
-                        (rand() + rand() + rand() - 1.5) * 15.0 +
+                        ((double(cloud.next() >>> 1) / 2147483648.0) +
+                            (double(cloud.next() >>> 1) / 2147483648.0) +
+                            (double(cloud.next() >>> 1) / 2147483648.0) - 1.5) * 15.0 +
                         (g > .89 ? 27.0 : 0.0))))
     }
     prepare(N)
@@ -109,8 +124,64 @@ pub fn filterY(lo: int, hi: int) {
     }
 }
 
+// Even–odd fill. A point on a segment belongs to the selection.
+// Testing the half-open interval in Y counts a shared vertex just once.
+fn inside(px: double, py: double, bin: int, n: int) -> bool {
+    var hit = false
+    for k in 0..edges[bin] {
+        let i = strip[bin * VERTICES + k]
+        let j = i == 0 ? n - 1 : i - 1
+        let ax = vx[i]
+        let ay = vy[i]
+        let bx = vx[j]
+        let by = vy[j]
+        let cross = (px - ax) * (by - ay) - (py - ay) * (bx - ax)
+        if abs(cross) <= 1.0e-13f64 * (abs(ax - bx) + abs(ay - by)) &&
+            px >= min(ax, bx) && px <= max(ax, bx) &&
+            py >= min(ay, by) && py <= max(ay, by) {
+            return true
+        }
+        if (ay > py) != (by > py) && (cross < 0.0) == (by > ay) {
+            hit = !hit
+        }
+    }
+    return hit
+}
+
+pub fn lasso(n: int) {
+    activeLasso = n >= 3 && n <= VERTICES
+    if !activeLasso {
+        return
+    }
+    var left = vx[0]
+    var right = vx[0]
+    for b in 0..BINS {
+        edges[b] = 0
+    }
+    for i in 0..n {
+        let j = i == 0 ? n - 1 : i - 1
+        left = min(left, vx[i])
+        right = max(right, vx[i])
+        for b in 0..BINS {
+            if min(vy[i], vy[j]) * 64.0 <= double(b + 1) &&
+                max(vy[i], vy[j]) * 64.0 >= double(b) {
+                strip[b * VERTICES + edges[b]] = i
+                edges[b] += 1
+            }
+        }
+    }
+    for i in present {
+        let px = highX == lowX ? 0.5f64 : (x[i] - lowX) / (highX - lowX)
+        let py = highY == lowY ? 0.5f64 : (y[i] - lowY) / (highY - lowY)
+        outline[i] = px >= left && px <= right && inside(px, py, yBin[i], n)
+    }
+}
+
 pub fn combine() {
     keep = present & horizontal & vertical
+    if activeLasso {
+        keep = keep & outline
+    }
 }
 
 pub fn aggregate() {
@@ -124,12 +195,15 @@ pub fn aggregate() {
     for j in 0..BINS * BINS {
         density[j] = 0
     }
+    var index = 0
     for i in keep {
+        selectedId[index] = i
+        index += 1
         seenX[xBin[i]] += 1
         seenY[yBin[i]] += 1
         density[yBin[i] * BINS + xBin[i]] += 1
         sumX += x[i]
         sumY += y[i]
     }
-    selected = count(keep)
+    selected = index
 }

@@ -60,6 +60,10 @@ export function restore(vm, json) {
     a = next.arrays
   const w = voxelWorld(next, 'Land')
   const within = (v, l, h) => Number.isFinite(v) && v >= l && v <= h
+  // The column-to-island map is procedural. Recreate it before loading
+  // the saved cells so older saves keep all their original blast centres.
+  if (!Number.isInteger(s.values?.worldSeed)) throw Error('Invalid worldSeed')
+  e.terrain(s.values.worldSeed)
   for (const name of keys) {
     const v = s.values[name]
     if (!within(v, -2147483648, 2147483647)) throw Error('Invalid ' + name)
@@ -134,13 +138,23 @@ export class BrushLog {
     this.redo = []
     return true
   }
+  saveCut(cut) {
+    this.undo.push(cut)
+    if (this.undo.length > 100) this.undo.shift()
+    this.redo = []
+  }
   apply(back = true) {
     const origin = back ? this.undo : this.redo,
       other = back ? this.redo : this.undo
     const action = origin.at(-1)
     if (!action) return false
-    edits.forEach((k, i) => this.vm.arrays[k].set(action[i]))
-    if (!this.vm.exports.replayStamp(action[0].length, back)) return false
+    if (action instanceof Int32Array) {
+      this.vm.arrays.cut.set(action)
+      if (!this.vm.exports.replayCut(action.length, back)) return false
+    } else {
+      edits.forEach((k, i) => this.vm.arrays[k].set(action[i]))
+      if (!this.vm.exports.replayStamp(action[0].length, back)) return false
+    }
     other.push(origin.pop())
     return true
   }

@@ -79,7 +79,7 @@ test('CLI array layout budgets apply to checks, release and C output', () => {
     ]) {
       const outcome = cli(['build', '-', '--max-bytes', '1KiB', ...flags])
       assert.equal(outcome.status, 1)
-      assert.match(JSON.parse(outcome.stderr).error, /Storage exceeds/)
+      assert.match(JSON.parse(outcome.stderr).error, /storage exceeds/i)
     }
   } finally {
     rmSync(tmp, { recursive: true, force: true })

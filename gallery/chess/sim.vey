@@ -1,0 +1,931 @@
+// The Brass File
+// a1 = 0, h8 = 63. White pieces are positive, black pieces negative.
+// A move contains a six-bit start, six-bit finish and optional promotion.
+const PAWN = 1
+const KNIGHT = 2
+const BISHOP = 3
+const ROOK = 4
+const QUEEN = 5
+const KING = 6
+
+buffer board: int[64]
+
+state side = 1
+state rights = 15
+state ep = -1
+state quiet = 0
+state whiteKing = 4
+state blackKing = 60
+
+// Direction 0..3 straight, 4..7 diagonal, 8..15 knight.
+buffer next: int[64 * 16]
+buffer options: int[7 * 64 * 32]
+buffer length: int[7 * 64]
+
+fn dx(d: int) -> int = match d {
+    0 => 1, 1 => -1, 2 => 0, 3 => 0,
+    4 => 1, 5 => -1, 6 => 1, 7 => -1,
+    8 => 2, 9 => -2, 10 => 2, 11 => -2,
+    12 => 1, 13 => -1, 14 => 1, _ => -1
+}
+
+fn dy(d: int) -> int = match d {
+    0 => 0, 1 => 0, 2 => 1, 3 => -1,
+    4 => 1, 5 => 1, 6 => -1, 7 => -1,
+    8 => 1, 9 => 1, 10 => -1, 11 => -1,
+    12 => 2, 13 => 2, _ => -2
+}
+
+fn remember(k: int, dest: int) {
+    options[k * 32 + length[k]] = dest
+    length[k] += 1
+}
+
+// Build the geometry once. A drawn arrow, a computer move and a perft
+// branch all face the same occupancy, castling and king safety tests.
+fn geometry() {
+    for s in 0..64 {
+        for d in 0..16 {
+            let x = s % 8 + dx(d)
+            let y = s / 8 + dy(d)
+            next[16 * s + d] = x < 0 || x > 7 || y < 0 || y > 7 ? -1 : y * 8 + x
+        }
+    }
+    for p in PAWN..=KING {
+        for s in 0..64 {
+            let k = p * 64 + s
+            length[k] = 0
+            let start = p == PAWN ? 2 : p == BISHOP ? 4 : p == KNIGHT ? 8 : 0
+            let end = p == KNIGHT ? 16 : p == ROOK ? 4 : 8
+            for d in start..end {
+                var t = next[16 * s + d]
+                while t >= 0 {
+                    remember(k, t)
+                    if p == PAWN || p == KNIGHT || p == KING {
+                        break
+                    }
+                    t = next[16 * t + d]
+                }
+            }
+            if p == PAWN && (s / 8 == 1 || s / 8 == 6) {
+                remember(k, s + (s / 8 == 1 ? 16 : -16))
+            }
+            if p == KING && (s == 4 || s == 60) {
+                remember(k, s + 2)
+                remember(k, s - 2)
+            }
+        }
+    }
+}
+
+fn royal(team: int) -> int = team == 1 ? whiteKing : blackKing
+
+// A pinned piece still attacks squares for purposes of king safety.
+pub fn attacker(target: int, team: int) -> int {
+    guard target >= 0 && target < 64 else {
+        return -1
+    }
+    for d in 8..16 {
+        let n = next[target * 16 + d]
+        if n >= 0 && board[n] == team * KNIGHT {
+            return n
+        }
+    }
+    for d in 0..8 {
+        let adjacent = next[target * 16 + d]
+        var s = adjacent
+        while s >= 0 {
+            let unit = team * board[s]
+            if unit != 0 {
+                if unit == QUEEN || unit == (d < 4 ? ROOK : BISHOP) {
+                    return s
+                }
+                if s == adjacent {
+                    if unit == KING {
+                        return s
+                    }
+                    if unit == PAWN && d >= 4 && (s / 8 + team == target / 8) {
+                        return s
+                    }
+                }
+                break
+            }
+            s = next[s * 16 + d]
+        }
+    }
+    return -1
+}
+
+// The left two bits are Black's rights. A rook leaving its own corner
+// loses that right forever. Capturing a rook on its corner does too.
+fn corner(s: int) -> int = match s { 7 => 1, 0 => 2, 63 => 4, 56 => 8, _ => 0 }
+
+fn source(move: int) -> int = move & 63
+
+fn endSquare(move: int) -> int = (move >> 6) & 63
+
+fn replacement(move: int) -> int = move >> 12
+
+fn encode(s: int, t: int, piece: int) -> int = s | (t << 6) | (piece << 12)
+
+field stack[8] {
+    piece: int, taken: int, at: int, rights: int, ep: int, quiet: int
+}
+
+fn push(move: int, level: int) {
+    let s = source(move)
+    let t = endSquare(move)
+    let promo = replacement(move)
+    let p = side * board[s]
+    let at = p == PAWN && t == ep ? t - 8 * side : t
+    stack[level].piece = board[s]
+    stack[level].taken = board[at]
+    stack[level].at = at
+    stack[level].rights = rights
+    stack[level].ep = ep
+    stack[level].quiet = quiet
+
+    quiet = p == PAWN || board[at] != 0 ? 0 : quiet + 1
+    ep = p == PAWN && abs(t - s) == 16 ? s + side * 8 : -1
+    rights &= ~(corner(s) | corner(t))
+    if p == KING {
+        if side == 1 {
+            whiteKing = t
+        } else {
+            blackKing = t
+        }
+        rights &= side == 1 ? 12 : 3
+        if abs(t - s) == 2 {
+            board[t > s ? s + 3 : s - 4] = 0
+            board[(t + s) / 2] = ROOK * side
+        }
+    }
+    board[at] = 0
+    board[t] = promo == 0 ? board[s] : promo * side
+    board[s] = 0
+    side = -side
+}
+
+fn pop(move: int, level: int) {
+    let s = source(move)
+    let t = endSquare(move)
+    side = -side
+    board[s] = stack[level].piece
+    board[t] = 0
+    board[stack[level].at] = stack[level].taken
+    rights = stack[level].rights
+    ep = stack[level].ep
+    quiet = stack[level].quiet
+    if board[s] == KING * side {
+        if side == 1 {
+            whiteKing = s
+        } else {
+            blackKing = s
+        }
+        if abs(t - s) == 2 {
+            board[t > s ? s + 3 : s - 4] = ROOK * side
+            board[(t + s) / 2] = 0
+        }
+    }
+}
+
+// Rejections carry coordinates. A blocker gets one square. A threat gets
+// a line from the attacking piece to the endangered king or transit square.
+state obstacle = -1
+state danger = -1
+state exposed = -1
+
+fn inspectCastle(s: int, t: int) -> int {
+    let step = t > s ? 1 : -1
+    let rook = s + (step == 1 ? 3 : -4)
+    if s != (side == 1 ? 4 : 60) {
+        return 11
+    }
+    if (rights & corner(rook)) == 0 || board[rook] != side * ROOK {
+        return 11
+    }
+    var sq = s + step
+    while sq != rook {
+        if board[sq] != 0 {
+            obstacle = sq
+            return 12
+        }
+        sq += step
+    }
+    for i in 0..2 {
+        exposed = s + i * step
+        danger = attacker(exposed, -side)
+        if danger >= 0 {
+            return 13
+        }
+    }
+    return 0
+}
+
+fn reason(s: int, t: int, level: int) -> int {
+    let p = board[s] * side
+    let x = t % 8 - s % 8
+    let y = t / 8 - s / 8
+    let ax = abs(x)
+    let ay = abs(y)
+    let castle = p == KING && ax == 2 && ay == 0
+    if castle {
+        let err = inspectCastle(s, t)
+        if err != 0 {
+            return err
+        }
+    } else if board[t] * side > 0 {
+        obstacle = t
+        return 3
+    } else if board[t] * side == -KING {
+        return 4
+    } else if p == PAWN {
+        if ax == 0 {
+            if y != side && (y != side * 2 || s / 8 != (side == 1 ? 1 : 6)) {
+                return 5
+            }
+            if ay == 2 && board[s + side * 8] != 0 {
+                obstacle = s + side * 8
+                return 6
+            }
+            if board[t] != 0 {
+                obstacle = t
+                return 6
+            }
+        } else {
+            if ax != 1 || y != side {
+                return 5
+            }
+            if board[t] == 0 && t != ep {
+                return 7
+            }
+        }
+    } else if p == KNIGHT {
+        if ax * ay != 2 {
+            return 8
+        }
+    } else if p == KING {
+        if max(ax, ay) != 1 {
+            return 9
+        }
+    } else {
+        let diagonal = ax == ay
+        let straight = ax * ay == 0
+        if p == BISHOP && !diagonal || p == ROOK &&
+            !straight || !diagonal && !straight {
+            return 10
+        }
+        let step = clamp(x, -1, 1) + 8 * clamp(y, -1, 1)
+        var at = s + step
+        while at != t {
+            if board[at] != 0 {
+                obstacle = at
+                return 14
+            }
+            at += step
+        }
+    }
+    // A promoted piece shields the king on exactly the same square as the pawn.
+    let move = encode(s, t, 0)
+    push(move, level)
+    exposed = royal(-side)
+    danger = attacker(exposed, side)
+    pop(move, level)
+    if danger >= 0 {
+        return castle ? 13 : 15
+    }
+    return 0
+}
+
+state examined = 0
+state suggestion = -1
+state evaluation = 0
+state searchIndex = 0
+state horizon = 0
+
+state result = 0
+state checked = -1
+state legalCount = 0
+
+buffer moves: int[8 * 256]
+
+pub fn explain(s: int, t: int) -> int {
+    obstacle = -1
+    danger = -1
+    exposed = -1
+    if result != 0 {
+        return 16
+    }
+    if s < 0 || t < 0 || s >= 64 || t >= 64 || s == t || board[s] == 0 {
+        return 1
+    }
+    if side * board[s] < 0 {
+        return 2
+    }
+    return reason(s, t, 0)
+}
+
+fn generate(level: int, one: bool = false) -> int {
+    var count = 0
+    for s in 0..64 {
+        let p = board[s] * side
+        if p <= 0 {
+            continue
+        }
+        let k = p * 64 + s
+        for i in 0..length[k] {
+            let t = options[k * 32 + i]
+            if reason(s, t, level) != 0 {
+                continue
+            }
+            if one {
+                return 1
+            }
+            if p == PAWN && (t < 8 || t >= 56) {
+                for piece in KNIGHT..=QUEEN {
+                    moves[level * 256 + count] = encode(s, t, piece)
+                    count += 1
+                }
+            } else {
+                moves[level * 256 + count] = encode(s, t, 0)
+                count += 1
+            }
+        }
+    }
+    return count
+}
+
+// A full game is bounded by the automatic 75-move draw. At most 16 * 6
+// pawn advances and 30 captures can reset that clock. Store a complete
+// position per ply. Eight 4-bit pieces fit in each rank. No hash collisions.
+const HISTORY = 19201
+
+buffer rows: int[HISTORY * 8]
+
+field logbook[HISTORY] { flags: int, quiet: int, move: int, finish: int }
+
+state ply = 0
+state last = 0
+state repeats = 0
+state claimable = 0
+state intended = -1
+
+fn rankBits(row: int) -> int {
+    var bits = 0
+    for x in 0..8 {
+        bits |= (board[row * 8 + x] + 6) << (x * 4)
+    }
+    return bits
+}
+
+// An en passant target only distinguishes positions if a legal capture
+// exists. A horizontal or vertical pin may forbid the apparent capture.
+fn flags() -> int {
+    var effective = -1
+    if ep >= 0 {
+        for i in 0..2 {
+            let s = ep - side * 8 + (i == 0 ? -1 : 1)
+            if abs(s % 8 - ep % 8) == 1 && board[s] == side && reason(s, ep, 0) == 0 {
+                effective = ep
+            }
+        }
+    }
+    return rights | ((effective + 1) << 4) | ((ep + 1) << 11) | (side == 1 ? 262144 : 0)
+}
+
+fn record(move: int) {
+    for i in 0..8 {
+        rows[ply * 8 + i] = rankBits(i)
+    }
+    logbook[ply].flags = flags()
+    logbook[ply].quiet = quiet
+    logbook[ply].move = move
+    logbook[ply].finish = 0
+}
+
+fn same(at: int, tag: int) -> bool {
+    if (logbook[at].flags & 2047) != (tag & 2047) {
+        return false
+    }
+    for i in 0..8 {
+        if rows[at * 8 + i] != rankBits(i) {
+            return false
+        }
+    }
+    return true
+}
+
+fn occurrences(index: int, tag: int) -> int {
+    var count = 1
+    var prev = index - 2
+    let low = max(index - quiet, 0)
+    while prev >= low {
+        if same(prev, tag) {
+            count += 1
+        }
+        prev -= 2
+    }
+    return count
+}
+
+fn insufficient() -> bool {
+    var knights = 0
+    var bishops = 0
+    var colour = -1
+    for s in 0..64 {
+        let p = abs(board[s])
+        if p == PAWN || p == ROOK || p == QUEEN {
+            return false
+        }
+        if p == KNIGHT {
+            knights += 1
+        }
+        if p == BISHOP {
+            let square = (s / 8 + s % 8) % 2
+            if colour != -1 && colour != square {
+                return false
+            }
+            colour = square
+            bishops += 1
+        }
+    }
+    return knights == 0 || knights == 1 && bishops == 0
+}
+
+// A second provable class of dead positions is a wall of locked pawns.
+// Ignore the other king entirely. If neither king can reach an enemy pawn
+// even in this larger space, the wall can never change or produce a check.
+buffer frontier: int[64]
+
+mask reached[64]
+
+fn pawnThreat(s: int, owner: int) -> bool {
+    for d in 4..8 {
+        let t = next[16 * s + d]
+        if t >= 0 && t / 8 + owner == s / 8 && board[t] == owner {
+            return true
+        }
+    }
+    return false
+}
+
+fn kingCanBreak(team: int) -> bool {
+    for s in 0..64 {
+        reached[s] = false
+    }
+    frontier[0] = royal(team)
+    reached[royal(team)] = true
+    var head = 0
+    var tail = 1
+    while head < tail {
+        let q = frontier[head]
+        head += 1
+        for d in 0..8 {
+            let t = next[16 * q + d]
+            if t < 0 || reached[t] || board[t] == team || pawnThreat(t, -team) {
+                continue
+            }
+            if board[t] == -team {
+                return true
+            }
+            reached[t] = true
+            frontier[tail] = t
+            tail += 1
+        }
+    }
+    return false
+}
+
+fn lockedPawns() -> bool {
+    if ep >= 0 || checked >= 0 {
+        return false
+    }
+    for s in 0..64 {
+        let p = board[s]
+        if p == 0 || abs(p) == KING {
+            continue
+        }
+        if abs(p) != PAWN || abs(board[s + 8 * p]) != PAWN || pawnThreat(s, -p) {
+            return false
+        }
+    }
+    return !kingCanBreak(1) && !kingCanBreak(-1)
+}
+
+fn claims() {
+    if repeats >= 3 {
+        claimable = 6;
+        return
+    }
+    if quiet >= 100 {
+        claimable = 7;
+        return
+    }
+    if quiet < 7 {
+        return
+    }
+    // FIDE 9.2.1 / 9.3.1 also allow a claim by declaring an intended move.
+    for i in 0..legalCount {
+        let m = moves[i]
+        push(m, 1)
+        if quiet >= 100 {
+            claimable = 7
+        } else if quiet >= 8 && occurrences(ply + 1, rights) >= 3 {
+            claimable = 6
+        }
+        pop(m, 1)
+        if claimable != 0 {
+            intended = m
+            return
+        }
+    }
+}
+
+fn adjudicate() {
+    horizon = 0
+    suggestion = -1
+    checked = attacker(royal(side), -side)
+    legalCount = generate(0)
+    repeats = occurrences(ply, logbook[ply].flags)
+    claimable = 0
+    intended = -1
+    result = logbook[ply].finish
+    if result != 0 {
+        return
+    }
+    if legalCount == 0 {
+        result = checked >= 0 ? 1 : 2
+    } else if insufficient() {
+        result = 3
+    } else if lockedPawns() {
+        result = 10
+    } else if repeats >= 5 {
+        result = 4
+    } else if quiet >= 150 {
+        result = 5
+    } else {
+        claims()
+    }
+    logbook[ply].finish = result
+}
+
+// Load a position supplied in board[]. Rights use 1=K, 2=Q, 4=k, 8=q.
+// Captures of a king and an inconsistent en passant target are rejected.
+pub fn setup(turn: int, castling: int, target: int, half: int) -> bool {
+    if abs(turn) != 1 || castling < 0 || castling > 15 || half < 0 || half > 150 {
+        return false
+    }
+    if target != -1 {
+        if target < 0 || target >= 64 || target / 8 != (turn == 1 ? 5 : 2) {
+            return false
+        }
+        if board[target] != 0 || board[target - 8 * turn] != -turn {
+            return false
+        }
+        if board[target + 8 * turn] != 0 || half != 0 {
+            return false
+        }
+    }
+    geometry()
+    whiteKing = -1
+    blackKing = -1
+    var whites = 0
+    var blacks = 0
+    for s in 0..64 {
+        let p = board[s]
+        if p < -KING || p > KING || abs(p) == PAWN && (s < 8 || s >= 56) {
+            return false
+        }
+        if p > 0 {
+            whites += 1
+        }
+        if p < 0 {
+            blacks += 1
+        }
+        if p == KING {
+            if whiteKing != -1 {
+                return false
+            }
+            whiteKing = s
+        }
+        if p == -KING {
+            if blackKing != -1 {
+                return false
+            }
+            blackKing = s
+        }
+    }
+    if whites > 16 || blacks > 16 || whiteKing < 0 || blackKing < 0 {
+        return false
+    }
+    if attacker(royal(-turn), turn) != -1 {
+        return false
+    }
+    if (castling & 3) != 0 && whiteKing != 4 ||
+        (castling & 12) != 0 && blackKing != 60 {
+        return false
+    }
+    for i in 0..4 {
+        let s = match i { 0 => 7, 1 => 0, 2 => 63, _ => 56 }
+        if (castling & corner(s)) != 0 && board[s] != (s < 8 ? ROOK : -ROOK) {
+            return false
+        }
+    }
+    ply = 0
+    last = 0
+    side = turn
+    rights = castling
+    ep = target
+    quiet = half
+    record(-1)
+    adjudicate()
+    return true
+}
+
+pub fn init() {
+    for i in 0..64 {
+        board[i] = 0
+    }
+    for f in 0..8 {
+        let p = match min(f, 7 - f) {
+            0 => ROOK,
+            1 => KNIGHT,
+            2 => BISHOP,
+            _ => f == 3 ? QUEEN : KING
+        }
+        board[f] = p
+        board[8 + f] = PAWN
+        board[48 + f] = -PAWN
+        board[56 + f] = -p
+    }
+    assert setup(1, 15, -1, 0)
+}
+
+pub fn seek(index: int) -> bool {
+    if index < 0 || index > last {
+        return false
+    }
+    ply = index
+    let tag = logbook[index].flags
+    side = (tag & 262144) != 0 ? 1 : -1
+    rights = tag & 15
+    ep = ((tag >> 11) & 127) - 1
+    quiet = logbook[index].quiet
+    for s in 0..64 {
+        let p = ((rows[index * 8 + s / 8] >>> ((s % 8) * 4)) & 15) - 6
+        board[s] = p
+        if p == KING {
+            whiteKing = s
+        }
+        if p == -KING {
+            blackKing = s
+        }
+    }
+    adjudicate()
+    return true
+}
+
+// Return an explanation code instead of mutating the board on rejection.
+pub fn play(s: int, t: int, promo: int = 0) -> int {
+    let code = explain(s, t)
+    if code != 0 {
+        return code
+    }
+    let promotes = abs(board[s]) == PAWN && (t < 8 || t >= 56)
+    if promotes ? promo < KNIGHT || promo > QUEEN : promo != 0 {
+        return 17
+    }
+    if ply + 1 >= HISTORY {
+        return 18
+    }
+    let m = encode(s, t, promo)
+    push(m, 0)
+    ply += 1
+    last = ply
+    record(m)
+    adjudicate()
+    return 0
+}
+
+pub fn finish(kind: int) -> bool {
+    if result != 0 {
+        return false
+    }
+    if kind == 6 || kind == 7 {
+        if kind != claimable {
+            return false
+        }
+    } else if kind != 8 && (kind != 9 || ply < 2) {
+        return false
+    }
+    horizon = 0
+    suggestion = -1
+    result = kind
+    last = ply
+    logbook[ply].finish = result
+    return true
+}
+
+fn leaves(level: int, depth: int) -> double {
+    if depth == 0 {
+        return 1.0f64
+    }
+    let n = generate(level)
+    if depth == 1 {
+        return double(n)
+    }
+    var total = 0.0f64
+    for i in 0..n {
+        let move = moves[level * 256 + i]
+        push(move, level)
+        total += leaves(level + 1, depth - 1)
+        pop(move, level)
+    }
+    return total
+}
+
+// Count move paths, ignoring claim and automatic draw rules as perft does.
+pub fn perft(depth: int) -> double {
+    if depth < 0 || depth > 6 {
+        return -1.0f64
+    }
+    return leaves(1, depth)
+}
+
+// A small local opponent. Score material and development, switch the king
+// to the centre in an endgame, and order captures before quiet moves.
+fn price(p: int) -> int = match p {
+    1 => 100, 2 => 320, 3 => 330, 4 => 500, 5 => 910, 6 => 20000, _ => 0
+}
+
+fn centre(s: int) -> int = 14 - abs(7 - 2 * (s / 8)) - abs(7 - 2 * (s % 8))
+
+fn value() -> int {
+    var total = 0
+    var force = 0
+    for s in 0..64 {
+        let p = abs(board[s])
+        if p == 0 || p == KING {
+            continue
+        }
+        let owner = board[s] > 0 ? 1 : -1
+        let advance = owner == 1 ? s / 8 : 7 - s / 8
+        var gain = price(p)
+        if p == PAWN {
+            gain += advance * advance * 2 + centre(s) * 2
+            let file = s % 8
+            if file == 3 || file == 4 {
+                gain += min(advance, 3) * 9
+            }
+        } else {
+            force += gain
+            if p == KNIGHT || p == BISHOP {
+                gain += 4 * centre(s)
+            }
+            if p == ROOK && advance == 6 {
+                gain += 22
+            }
+            if p == QUEEN {
+                gain += centre(s)
+            }
+        }
+        total += owner * gain
+    }
+    let distance = abs(whiteKing / 8 - blackKing / 8) +
+        abs(whiteKing % 8 - blackKing % 8)
+    if force <= 1600 {
+        total += 5 * (centre(whiteKing) - centre(blackKing))
+        if abs(total) > 250 {
+            total += (total > 0 ? -1 : 1) * 3 * distance
+        }
+    } else {
+        total -= 2 * (centre(whiteKing) - centre(blackKing))
+        if whiteKing == 6 || whiteKing == 2 {
+            total += 30
+        }
+        if blackKing == 62 || blackKing == 58 {
+            total -= 30
+        }
+    }
+    return total * side
+}
+
+fn priority(m: int) -> int {
+    let victim = price(abs(board[endSquare(m)]))
+    let taker = price(abs(board[source(m)]))
+    return 32 * (victim + price(replacement(m))) - taker
+}
+
+fn search(level: int, depth: int, low: int, high: int) -> int {
+    examined += 1
+    let threat = attacker(royal(side), -side) >= 0
+    // Extend forcing lines by at most two plies. A mate on the final ply
+    // takes priority over material and over the no-progress clock.
+    let leaf = depth <= -2
+    let available = generate(level, leaf)
+    if available == 0 {
+        return threat ? level - 30000 : 0
+    }
+    if insufficient() || quiet >= 100 {
+        return 0
+    }
+    if leaf {
+        return value()
+    }
+    var alpha = low
+    let forcing = depth <= 0 && !threat
+    if forcing {
+        alpha = max(alpha, value())
+        if alpha >= high {
+            return alpha
+        }
+    }
+    let base = level * 256
+    for i in base..base + available {
+        var index = i
+        var weight = priority(moves[i])
+        for j in i + 1..base + available {
+            let gain = priority(moves[j])
+            if gain > weight {
+                index = j;
+                weight = gain
+            }
+        }
+        let move = moves[index]
+        moves[index] = moves[i]
+        moves[i] = move
+        if forcing && weight < 0 && endSquare(move) != ep {
+            continue
+        }
+        push(move, level)
+        let score = -search(level + 1, depth - 1, -high, -alpha)
+        pop(move, level)
+        if score > alpha {
+            alpha = score
+        }
+        if alpha >= high {
+            break
+        }
+    }
+    return alpha
+}
+
+// Split the root into resumable pieces so a pointer or a pause is never
+// waiting for the entire tree. Search uses separate move and undo slots.
+pub fn think(depth: int) {
+    horizon = clamp(depth, 1, 3)
+    examined = 0
+    evaluation = -32000
+    suggestion = -1
+    searchIndex = 0
+}
+
+pub fn consider(batch: int) -> bool {
+    if result != 0 || horizon == 0 {
+        return true
+    }
+    let stop = min(legalCount, searchIndex + clamp(batch, 1, 256))
+    while searchIndex < stop {
+        let m = moves[searchIndex]
+        push(m, 0)
+        let score = -search(1, horizon - 1, -32000, -evaluation)
+        pop(m, 0)
+        if score > evaluation {
+            evaluation = score
+            suggestion = m
+        }
+        searchIndex += 1
+    }
+    return searchIndex >= legalCount
+}
+
+test "all opening replies and one more ply" {
+    init()
+    assert perft(1) == 20
+    assert perft(2) == 400
+    assert perft(3) == 8902
+    assert legalCount == 20 && ply == 0
+}
+
+test "the black queen ends the game on h4" {
+    init()
+    assert play(13, 21) == 0
+    assert play(52, 36) == 0
+    assert play(14, 30) == 0
+    assert play(59, 31) == 0
+    assert result == 1 && checked == 31
+    assert seek(2) && result == 0 && ep == 44
+    assert seek(4) && result == 1
+}
+
+test "only the next move can capture en passant" {
+    init()
+    assert play(12, 28) == 0
+    assert play(48, 40) == 0
+    assert play(28, 36) == 0
+    assert play(51, 35) == 0
+    assert play(36, 43) == 0 && board[35] == 0
+    assert seek(4) && board[35] == -PAWN
+    assert play(8, 16) == 0 && play(40, 32) == 0
+    assert explain(36, 43) == 7
+}

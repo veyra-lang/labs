@@ -33,7 +33,11 @@ test "first class wins" {
 | Call | Inputs and output |
 | --- | --- |
 | `dot(a,b)` | Equal shapes or equal-length real buffers. Returns a scalar. |
+| `dot(a,i,b)` | Use all of b and an equally long slice starting at a[i]. |
 | `dot(a,i,b,j,n)` | Dot product over two contiguous slices of constant length n. |
+| `dotI8(a,b)` | Signed dot product of two equal-length byte buffers. Returns an int. |
+| `dotI8(a,i,b)` | Multiply a row of packed weights by all of b. |
+| `dotI8(a,i,b,j,n)` | Signed byte dot product of two slices of constant length n. |
 | `matmul(a,b,c)` | `[m,k]` times `[k,n]` writes `[m,n]`. |
 | `affine(x,w,b,y)` | `[batch,in]` times transposed `[out,in]` plus bias `[out]` writes `[batch,out]`. |
 | `normalize(v)` | Divide a vector by its Euclidean length unless it has zero length. |
@@ -60,7 +64,9 @@ pub fn main() -> real {
     return cosine(a, b)
 }
 
-test "same direction" { assert main() == 1.0 }
+test "same direction" {
+    assert main() == 1.0
+}
 ```
 
 For sufficiently wide `matmul` outputs, inspect the manifest for `f32x4-columns`. The compiler accumulates several adjacent columns at once while preserving the original order of k terms in every sum. It handles leftover columns with a scalar loop. This also applies to eligible hand-written loops over flat buffers, including `f64x2-columns` for doubles. Metering, aliasing or an unproved address can prevent this transformation.
@@ -92,3 +98,27 @@ All queries and keys are zero, so the permitted weights are equal. Row one sees 
 The implementation uses a running maximum and normalisation term to avoid allocating a full matrix of scores. The [Attention Atlas](https://veyra-lang.github.io/veyra/d/attention/) deliberately passes an identity matrix as values to make individual weights visible.
 
 The algorithm follows [scaled dot-product attention](https://arxiv.org/abs/1706.03762) and the [online softmax normaliser](https://arxiv.org/abs/1805.02867). The current operators handle forward computation. Automatic gradients are specific to the [dense network declaration](learning.md).
+
+## Multiplying packed model weights
+
+The layer below uses one byte per weight. The input and the weights have different scales. Multiply the integer sum by both scales to recover the prediction in real units.
+
+```veyra
+buffer weights: byte[] = [4, -2, 1, 0, -4, 2, 1, 1]
+buffer features: byte[] = [6, 2, -8, 4]
+
+pub fn score(row: int) -> real {
+    let total = dotI8(weights, row * features.len, features)
+    return real(total) * 0.25 * 0.5
+}
+
+pub fn main() -> real = score(0)
+
+test "a signed byte and two rows" {
+    assert weights[1] == 254
+    assert main() == 1.5
+    assert score(1) == -3.0
+}
+```
+
+An ordinary byte read returns 0 through 255. Inside `dotI8`, bytes 128 through 255 represent −128 through −1. The sum wraps like `int`. Both offsets must select a full slice. A metered call costs one unit per started group of 16 elements, after checking the offsets. The scalar path and the vector path give identical integer sums. Rounding a model to eight bits can still change its answers.

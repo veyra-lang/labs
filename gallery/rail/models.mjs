@@ -201,6 +201,7 @@ export function world() {
       z = random() * 18.9 - 9.45
     if (
       Math.abs(x) < 1.95 ||
+      (x > -13.1 && x < -8.2 && z > -0.5 && z < 1.4) ||
       (x > 2 && z < -4.5 && x < 8) ||
       (x > 11 && z < -1.35 && z > -6) ||
       (x > 9.6 && z > 3.1) ||
@@ -229,6 +230,17 @@ export function world() {
     box(-6 + i * 0.34, 0.02, 5.9, 0.28, 0.053, 3.6, i % 2 ? '#e7b738' : '#ffce4d', 0.02)
   for (let i = 0; i < 18; i++)
     box(-7.1, 0.11, 1.8 + i * 0.35, 0.43, 0.075, 0.36, cream, Math.sin(i) * 0.08)
+  // Transfer platform along the passenger cars of a stopped service.
+  box(-10.9, 0.12, 0.17, 4.36, 0.27, 1.18, '#e3ce9e')
+  box(-10.9, 0.26, -0.32, 4.28, 0.046, 0.09, '#f3bb35')
+  for (let i = 0; i < 10; i++) box(-12.84 + i * 0.43, 0.27, 0.15, 0.014, 0.025, 0.89, '#b39969')
+  for (const x of [-12.9, -8.91]) {
+    tube(x, 0.91, 0.62, 0.045, 0.073, 1.32, navy)
+    box(x, 1.59, 0.62, 0.39, 0.18, 0.31, '#fbdb88')
+    box(x, 1.72, 0.62, 0.49, 0.075, 0.41, navy)
+  }
+  box(-10.97, 0.45, 0.82, 2.1, 0.42, 0.12, wood)
+  box(-10.97, 0.68, 0.82, 2.14, 0.055, 0.15, cream)
   // Portal and clock at the west entrance.
   box(-15, 0.65, -1, 1, 1.3, 1.87, '#46535a')
   box(-14.97, 1.25, -1, 1.25, 0.25, 2.1, '#e1cf9d')
@@ -279,5 +291,14 @@ export function carriage(color, front = false) {
     tube(0.35, 0.91, 0, 0.125, 0.1, 0.33, navy)
     ball(0.536, 0.59, 0, 0.103, '#fffcad')
   }
+  return combine()
+}
+
+export function passengers() {
+  tube(0, 0.23, 0, 0.08, 0.125, 0.32, '#fdfbf4', 6)
+  ball(0, 0.47, 0, 0.126, '#ffe4b2')
+  tube(0, 0.565, 0, 0.102, 0.139, 0.069, navy, 7)
+  for (const x of [-0.045, 0.045]) box(x, 0.068, 0, 0.066, 0.136, 0.083, navy)
+  box(0.129, 0.13, 0.048, 0.12, 0.17, 0.08, wood)
   return combine()
 }

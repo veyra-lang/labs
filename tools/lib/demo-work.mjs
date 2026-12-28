@@ -3,6 +3,43 @@
 export function workload(id, vm) {
   const { exports: e, arrays: a } = vm
   switch (id) {
+    case 'bridge':
+      return () => {
+        e.init(0)
+        for (let point = 1; point <= 3; point++) e.add(point, 5, 1)
+        e.launch()
+        let ticks = 0
+        while (e.status.value === 1 && ticks < 1200) {
+          e.step()
+          ticks++
+        }
+        if (e.status.value !== 3) throw Error('The train did not arrive')
+        return ticks
+      }
+    case 'chess':
+      return () => {
+        e.init()
+        return e.perft(3)
+      }
+    case 'maze':
+      return () => {
+        e.init(1987)
+        for (let i = 0; i < 2048 && !e.won.value; i++) e.step(e.hint())
+        if (!e.won.value) throw Error('Floor not solved')
+        return e.steps.value
+      }
+    case 'islet':
+      e.init(1124)
+      return () => {
+        e.Coast_markAll()
+        return e.survey(2)
+      }
+    case 'verse':
+    case 'parallax':
+    case 'bulb':
+    case 'coral':
+    case 'voice':
+      return () => e.benchmark()
     case 'play':
       return () => {
         e.reset()
@@ -29,7 +66,7 @@ export function workload(id, vm) {
       }
     case 'echo':
       return () => {
-        e.init(2)
+        e.init(1)
         for (let person = 0; person < 3; person++) {
           for (let i = 0; i < 200; i++) e.step(1, (person - 1) * 0.52)
           e.cut()
@@ -111,10 +148,7 @@ export function workload(id, vm) {
         return a['flow.rho'][49000]
       }
     case 'loop':
-      return () => {
-        e.preset(1)
-        return e.render()
-      }
+      return () => e.main(1)
     case 'rows': {
       e.sample()
       return () => {
@@ -144,12 +178,15 @@ export function workload(id, vm) {
     case 'routes':
       return () => {
         e.init()
+        e.advance(12)
         e.bridge(1)
+        e.bridge(0)
         return e.served.value
       }
     case 'sound': {
-      e.sample()
-      e.analyse(e.length.value)
+      e.calibration(true)
+      e.region(4 * 24000, 8 * 24000)
+      e.filter(60, 4, 3)
       return () => {
         e.filter(60, 4, 3)
         return e.difference.value
@@ -189,6 +226,24 @@ export function workload(id, vm) {
   }
 }
 export const cases = {
+  bridge: [
+    'Assemble three beams and simulate the loaded train to the far bank',
+    'simulation steps',
+  ],
+  chess: ['Count all legal sequences through three plies', 'legal move sequences'],
+  maze: ['Generate floor 1987, follow the route and recover the tapes', 'steps'],
+  islet: ['Extract a smooth surface over the entire headland', 'triangles'],
+  verse: [
+    'Train a two-head character transformer for 12 steps and evaluate a separate suffix',
+    'nats per character',
+  ],
+  parallax: [
+    'Project a 256 × 144 depth grid into a 320 × 180 view',
+    'newly visible background pixels',
+  ],
+  coral: ['Render a 128 × 80 double-precision Mandelbrot crop', 'sum of red channels'],
+  bulb: ['Trace a 64 × 48 power-eight Mandelbulb with soft shadows', 'sum of red channels'],
+  voice: ['Classify a synthetic hidden-ink trajectory against six examples', 'matched class'],
   play: ['Simulate 240 assisted flight ticks', 'distance units'],
   islands: ['Rebuild every chunk of a 160 × 80 × 160 world', 'visible quads'],
   rail: ['Advance the timetable by 600 ticks', 'train position'],
@@ -202,12 +257,15 @@ export const cases = {
   radio: ['Tune three known channels for 48 steps each', 'bearings'],
   link: ['Pack, decode and account for 512 pulse echoes in memory', 'accepted frames'],
   wind: ['Initialise the channel, step five times and trace the flow', 'sample density'],
-  loop: ['Render the second pattern into a mono buffer', 'samples'],
+  loop: ['Schedule eleven requests on one shared wire', 'ticks of total shift'],
   rows: ['Apply two ranges and aggregate 1,048,576 rows', 'matches'],
-  ink: ['Prepare and hatch a generated 600 × 600 test plate', 'segments'],
+  ink: ['Hatch a 600 × 600 test plate and reorder the strokes for pen-up travel', 'segments'],
   orbit: ['Reset 131,072 tracers and integrate five substeps on the CPU', 'sample x coordinate'],
-  routes: ['Solve the nine-stop schedule twice, closing the centre bridge', 'on-time stops'],
-  sound: ['Filter eight seconds of mono PCM and measure the first second', 'dB reduction at 60 Hz'],
+  routes: [
+    'Dispatch two couriers, then close the centre and north bridges after 12 minutes',
+    'on-time stops',
+  ],
+  sound: ['Predict three filter notches across 341 bins', 'modelled dB reduction at 60 Hz'],
   stack: ['Register and blend eight shifted test frames at 720 × 405', 'RGB error'],
   attention: ['Compute weights and RGB values for an eight-token causal head', 'blue output'],
   draw: ['Train on 2,800 strokes and classify a fresh diamond', 'class index'],

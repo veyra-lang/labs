@@ -46,5 +46,14 @@
       "max": 0,
       "scaledMax": 0
     }
-  ]
+  ],
+  "growth": {
+    "backend": "wasm",
+    "values": [
+      3,
+      5,
+      7,
+      9
+    ]
+  }
 }

@@ -1,2 +1,7 @@
 import type { Plugin } from 'vite'
-export default function veyra(options?: { declarations?: boolean }): Plugin
+import type { PluginOptions } from '@veyra-lang/typescript'
+
+export type VeyraPluginOptions = Pick<PluginOptions, 'onKernel' | 'onSkip' | 'strictKernels'> & {
+  declarations?: boolean | 'node'
+}
+export default function veyra(options?: VeyraPluginOptions): Plugin

@@ -1,5 +1,10 @@
 * text=auto
 *.vey text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+*.cmd text eol=crlf
+compiler/boot/seed.c text eol=lf linguist-generated=true -whitespace
+compiler/engine/order text eol=lf
 *.mjs text eol=lf
 *.mts text eol=lf
 *.wasm binary
@@ -15,4 +20,9 @@
 web/static/downloads/** linguist-generated=true -whitespace
 bench/atlas/generated/** linguist-generated=true
 packages/*/gen/** linguist-generated=true
+src/gen/** linguist-generated=true -whitespace
+packages/engine/physics/source.mjs linguist-generated=true -whitespace
+packages/engine/play/arena-source.mjs linguist-generated=true -whitespace
+packages/engine/paint/gen/** linguist-generated=true -whitespace
+gallery/bridge/sim.vey linguist-generated=true
 results/*.json linguist-generated=true

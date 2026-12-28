@@ -1,22 +1,47 @@
-# Veyra
+# Veyra Labs
 
-**An AI-native programming language for people and coding agents.** Train a small model in the browser, then compile the same code to a native executable. Veyra also targets WebAssembly and, for selected parallel loops, WebGPU.
+Build a game, train a model or test a service with [the Veyra programming language](https://github.com/veyra-lang/veyra). Labs brings together the browser playground, game projects, editor integrations, npm packages and reproducible comparisons.
 
-**Contributions welcome.** [Make your first change](CONTRIBUTING.md) · [Report a bug](https://github.com/veyra-lang/veyra/issues/new?template=bug.yml) · [Suggest an improvement](https://github.com/veyra-lang/veyra/issues/new?template=feature.yml)
+**The [compiler](https://github.com/veyra-lang/veyra/tree/main/compiler/engine) is written in Veyra.** You can build and use it without JavaScript. The browser and Node.js adapters here host a WebAssembly build of that same compiler. For local builds, [install the native command](tools/native-npm/) or [build it from source](https://github.com/veyra-lang/veyra#try-it).
+
+**Contributions welcome.** [Make your first change](CONTRIBUTING.md) · [Report a bug](https://github.com/veyra-lang/labs/issues/new?template=bug.yml) · [Suggest an improvement](https://github.com/veyra-lang/labs/issues/new?template=feature.yml)
 
 Veyra is source-available under the [MIT + NO CLAUDE License](LICENSE). Section 2 excludes Anthropic and related parties. Read the terms before using or sharing the code.
 
-[Teach the windmill](https://veyra-lang.github.io/veyra/#teach) how fast to turn. Choose two speeds, press **Train** and change the wind. The orange dot is the network's prediction. Open the program to edit it or copy a task for your coding agent. Training runs on your device.
+[Make a game](https://veyra-lang.github.io/veyra/studio/start.html) · [Learn Veyra](https://veyra-lang.github.io/veyra/guide/) · [Install](https://veyra-lang.github.io/veyra/install/) · [Explore the demos](https://veyra-lang.github.io/veyra/#gallery) · [Check the benchmarks](https://veyra-lang.github.io/veyra/benchmarks/)
 
-```veyra
-net Mill[1] { 1 linear }
-```
+## Three things to try
 
-This line declares one input, one output, a weight and a bias. The [full program](examples/mill.vey) supplies the data and runs the learning loop. [Run it with your own inputs](https://veyra-lang.github.io/veyra/lab/#mill) or [inspect the compiler's implementation](https://veyra-lang.github.io/veyra/guide/learning.html).
+**Turn a missed jump into a test.** Open [Orchard run](https://veyra-lang.github.io/veyra/studio/#orchard/en), choose **Show a run** and take over before the first gap. Pause and rewind. Under **Export**, save a regression test. The browser and the native test can replay the same inputs.
 
-Coding agents can read [a compact language guide](https://veyra-lang.github.io/veyra/llms.txt), check a patch against a memory budget and get structured diagnostics from `veyra check --json`. You choose your own assistant. Veyra never sends your source to a model.
+**Find an assistant's mistake.** In [the playground](https://veyra-lang.github.io/veyra/lab/#hello), choose **AI review**. Replace the sum of squares with a plain sum and change the expected result to match. The proposal passes its own test. Veyra also runs the original assertion and shows why it failed. Follow the [walkthrough](https://veyra-lang.github.io/veyra/guide/first-project.html) or open a [trace of a failed write](https://veyra-lang.github.io/veyra/lab/#debug/trace) and inspect the last valid value.
 
-[Language guide](https://veyra-lang.github.io/veyra/guide/) · [Demos](https://veyra-lang.github.io/veyra/#gallery) · [Benchmarks](https://veyra-lang.github.io/veyra/benchmarks/) · [Voxel sandbox](https://veyra-lang.github.io/veyra/d/islands/) · [Motion](https://veyra-lang.github.io/veyra/mark/)
+**Teach a pilot and race it.** [Fly through six gates](https://veyra-lang.github.io/veyra/#teach). Hold to climb and release to glide. Choose **Watch a lesson** to start with a recorded flight instead. Training uses 180 observations from one flight, or 360 from two. In the new wind, the dashed path repeats the original inputs and the solid path follows the trained controller. Choose **Race the pilot** to fly against it under the same conditions.
+
+Open **How it learns** and set the learning rate to zero. The weights stop changing. In **Edit code**, the [same program](examples/pilot.vey) opens with the flight and wind you selected. The [introductory model](https://veyra-lang.github.io/veyra/lab/#mill) isolates one weight and one bias if you want to start with the arithmetic.
+
+Compare two [landing-zone models](https://veyra-lang.github.io/veyra/lab/#radar). Press **Run**, choose **Pin run**, then enter `67` in **Arguments** and run again. Select **Threshold crossings** to find every point where a different initial weight changed the decision. [Compare your own program](https://veyra-lang.github.io/veyra/guide/views.html) with the same controls.
+
+Connect an assistant through the [local MCP bridge](https://veyra-lang.github.io/veyra/guide/mcp.html) to check a proposed edit and find the first changed score or array element. Coding agents can also read [a compact language guide](https://veyra-lang.github.io/veyra/llms.txt), check a patch against a memory budget and get structured diagnostics from `veyra check --json`. You choose your own assistant. Veyra never sends your source to a model.
+
+## Use the game engine
+
+[Play six editable projects](https://veyra-lang.github.io/veyra/studio/start.html). Take control, try a turn and open that attempt in the editor. The preview and editor run the same inputs.
+
+- [Draw a level](https://veyra-lang.github.io/veyra/studio/index.html#chart/en). Paint a bridge, add lights and watch the pilot try your route. Check the [timing of a jump](https://veyra-lang.github.io/veyra/guide/playtesting.html) before making a harder level.
+- [Make a 2D game](https://veyra-lang.github.io/veyra/guide/game-editor.html). Move a reef in Tidepost or design a mirror puzzle in Prism Foundry. Bind layers to Veyra fields and change keyboard and touch controls.
+- [Build a 3D stage](https://veyra-lang.github.io/veyra/guide/studio.html). Import a model, draw a motion path, set a camera and change a rule during play.
+- [Install Studio](https://veyra-lang.github.io/veyra/install/#studio) in a project directory. On macOS, follow the [Mac app guide](https://veyra-lang.github.io/veyra/guide/studio-app.html) and run `node ./node_modules/@veyra-lang/studio/cli.mjs app -o "Veyra Studio.app"` in that directory. Open the app in Finder. Use Command-B to export the game you are editing.
+- [Ship a desktop game](https://veyra-lang.github.io/veyra/guide/desktop.html). Build a native 2D or 3D game on macOS, replay an input file from the browser or connect a renderer through the portable C11 frame interface.
+- [Use Veyra in Godot 4.8](https://veyra-lang.github.io/veyra/guide/godot.html). Call a native function, import a Studio recording or compare [eight tasks in an exported game](https://veyra-lang.github.io/veyra/benchmarks/godot.html).
+- [Race another player](https://veyra-lang.github.io/veyra/studio/rollback.html#en). Rewind a late interception and try a different move. Learn how to [handle delayed input](https://veyra-lang.github.io/veyra/guide/rollback.html).
+- [Compare two runs](https://veyra-lang.github.io/veyra/guide/compare.html). Replay the same attempt against an edit, find the first difference and save a test that reproduces it.
+
+The [engine](packages/engine) and [Studio](packages/studio) install separately. A published game can be a single HTML file. The editor also exports the complete source project and a headless replay for a native build.
+
+[Find a slow frame](https://veyra-lang.github.io/veyra/benchmarks/frames.html#tidepost). Choose **Jump to peak** and **Play from here** to take the controls at that tick. A game built on macOS from your own recording supports `--capture take`. Open the resulting images and timings on the same page. They stay on your machine.
+
+## Update 65,536 stars
 
 ```veyra
 field stars[65_536] { x: real, vx: real }
@@ -34,33 +59,58 @@ The compiler lays out positions and velocities in two contiguous arrays. The Web
 
 [Open the playground](https://veyra-lang.github.io/veyra/lab/) to edit a program without installing anything. For a local project, use Node.js 22.18 or newer.
 
-The preview is available from the source checkout. The named release `@veyra-lang/veyra@0.1.3` is still pending on npm. To try it locally, install the locked dependencies with npm.
+Check [npm availability](https://veyra-lang.github.io/veyra/install/) for your release. To try the examples immediately from a source checkout, use `npm ci --ignore-scripts` and `node src/cli.mjs run examples/pilot.vey`. For a published release these commands create a flight game, a working pilot, tests and a task for a coding assistant.
 
 ```sh
-git clone https://github.com/veyra-lang/veyra.git
-cd veyra
-npm ci --ignore-scripts
-node src/cli.mjs guide
+npm install @veyra-lang/veyra
+npx veyra new courier --template game
+cd courier
+npm start
 ```
 
-Save the following as `quote.vey`.
+Open the printed address. Press Space to fly. See [the starter projects](https://veyra-lang.github.io/veyra/guide/first-project.html) for a service, a model and a block world. The [experiment library](https://veyra-lang.github.io/veyra/ideas/) adds 30 runnable studies with a suggested next change and a way to check it.
+
+## Build a standalone executable
+
+In the original project folder, save the following as `quote.vey`.
 
 ```veyra
 pub fn main(units: int = 3) -> int = units * 14
 
-test "four units" { assert main(4) == 56 }
+test "four units" {
+    assert main(4) == 56
+}
 ```
 
 ```sh
-node src/cli.mjs check quote.vey
-node src/cli.mjs test quote.vey --both --coverage
-node src/cli.mjs run quote.vey main 4
-node src/cli.mjs build quote.vey -o quote.wasm
-node src/cli.mjs build quote.vey --native -o quote
+npx veyra check quote.vey
+npx veyra test quote.vey --both --coverage
+npx veyra run quote.vey main 4
+npx veyra build quote.vey -o quote.wasm
+npx veyra build quote.vey --native -o quote
 ./quote 4
 ```
 
 Both versions print `56`. A native build needs a local C compiler. The executable runs without Node.js or WebAssembly. Use `--lib -o quote.a` to generate an archive and C header.
+
+## Shorten the edit cycle
+
+```sh
+npx veyra build quote.vey --size -o quote.wasm
+npx veyra build quote.vey --watch --native -o quote
+```
+
+Watch mode keeps the Veyra compiler in memory across saves. An invalid edit leaves the previous file intact. [Compare two builds of one file](https://veyra-lang.github.io/veyra/lab/#lift/build) to see how optimisations affect compilation time, file size and the result.
+
+To skip the cost of starting npm and loading the Node.js CLI on each build, create a local compiler once. On macOS or Linux, run these commands from the same directory.
+
+```sh
+npx veyra-boot --out build-tools
+./build-tools/veyrac build quote.vey --metadata -o quote.wasm
+npx veyra run quote.wasm
+```
+
+The last command prints `42`. The metadata records the default value of `units`. Pass `main 4` after the filename for `56`. The [compiler guide](https://veyra-lang.github.io/veyra/guide/compilation.html) explains which tasks need the host toolchain.
 
 ## Keep memory predictable
 
@@ -68,11 +118,14 @@ A [bounded collection](https://veyra-lang.github.io/veyra/guide/collections.html
 
 ```veyra
 ring samples: int[3]
+
 text label[32]
 
 pub fn main() -> int {
     samples.clear()
-    for n in 1..=4 { samples.push(n) }
+    for n in 1..=4 {
+        samples.push(n)
+    }
     label.set("Oldest ")
     label.appendInt(samples.first())
     return samples.first()
@@ -84,30 +137,37 @@ test "sliding window" {
 }
 ```
 
-Use `list` when dropping an item would be a mistake. `tryPush` reports a full list without changing it. `push` on a full list stops the program at that operation.
+Use `list` when dropping an item would be a mistake. `list queue: int[128]` allocates once. `list queue: int[] limit 8192` grows only when needed. `tryPush` reports a full list without changing it. Ask `veyra inspect` for the layout. Code that holds a JavaScript view into a growing buffer must reacquire it after a possible growth call.
 
 ## Packages
 
-These are the package names reserved on npm. Check the version with `npm view @veyra-lang/veyra versions`. The staging placeholder does not include a compiler. Until version 0.1.3 appears, use the [local setup](#try-it).
+The [install page](https://veyra-lang.github.io/veyra/install/) builds an npm command and a `package.json` fragment for the modules you select. To change versions, [preview an update](https://veyra-lang.github.io/veyra/guide/upgrading.html) before writing any files.
 
 | Name | What it provides |
 | --- | --- |
-| [@veyra-lang/veyra](https://www.npmjs.com/package/@veyra-lang/veyra) | Compiler, runtime, native backend, formatter, test coverage, language server, snapshots, weights and voxel helpers |
-| [@veyra-lang/typescript](https://www.npmjs.com/package/@veyra-lang/typescript) | `tsv`, `veyra-tsc`, a Veyra frontend for small TS modules, a Node loader and an esbuild plugin |
-| [@veyra-lang/vite](https://www.npmjs.com/package/@veyra-lang/vite) | Import `.vey` in Vite and compile annotated numeric loops |
-| [@veyra-lang/net](https://www.npmjs.com/package/@veyra-lang/net) | Fixed binary records, connected channels and bounded prediction and replay, and a TCP, UDP, WebSocket and HTTP loopback test |
-| [@veyra-lang/react](https://www.npmjs.com/package/@veyra-lang/react) | React hooks, a virtual list, a canvas chart with a data table and an independent experimental JSX renderer |
-| [@veyra-lang/tools](https://www.npmjs.com/package/@veyra-lang/tools) | Ten precompiled tools for data, search, graphics and profiling |
+| [@veyra-lang/veyra](src) | Compiler, runtime, native backend, formatter, test coverage, language server, snapshots, weights and voxel helpers |
+| [@veyra-lang/mcp](packages/mcp) | Local [agent tools](https://veyra-lang.github.io/veyra/guide/mcp.html) for syntax, 34 starters, tests, traces, code review and input replay |
+| [@veyra-lang/engine](packages/engine) | Fixed-step simulation, scene graph, replay, physics and a Three.js terrain adapter |
+| [@veyra-lang/studio](packages/studio) | Scene editor, playable HTML export and command-line builds |
+| [@veyra-lang/build](packages/build) | Web development server, hot updates and static production builds |
+| [@veyra-lang/shader](packages/shader) | Emit a GLSL function for WebGL 2 from checked Veyra |
+| [@veyra-lang/relay](packages/relay) | Binary RPC, WebRTC rooms, worker hosts and a local WebSocket server |
+| [@veyra-lang/typescript](packages/typescript) | `tsv`, `veyra-tsc`, a Veyra frontend for small TS modules, a Node loader and an esbuild plugin |
+| [@veyra-lang/vite](packages/vite) | Import `.vey` in Vite and compile annotated numeric loops |
+| [@veyra-lang/net](packages/net) | Fixed binary records, connected channels and bounded prediction and replay, and a TCP, UDP, WebSocket and HTTP loopback test |
+| [@veyra-lang/react](packages/react) | React hooks, a virtual list, a canvas chart with a data table and an independent experimental JSX renderer |
+| [@veyra-lang/tools](packages/tools) | Ten precompiled tools for data, search, graphics and profiling |
 
 The [workshop](https://veyra-lang.github.io/veyra/workshop/) shows how to use each tool. The [TypeScript guide](https://veyra-lang.github.io/veyra/guide/typescript.html) distinguishes the small Veyra checker from the official compiler used for full project semantics. The independent DOM renderer covers a subset of React-style components. Existing React applications can use the bindings with React DOM.
 
 ## How this repository is built
 
-The bootstrap compiler runs in Node or in a browser. Its JavaScript frontend checks the program and writes WebAssembly bytes directly. The native backend emits C11 and invokes a C compiler. The output executable does not require JavaScript. The browser host supplies drawing, files and device APIs. The .vey modules own the numerical work.
+The compiler produces WebAssembly directly and generates C11 for native builds. Once linked, a native program runs without a browser or a JavaScript runtime. A browser supplies rendering, input, storage and network access. The old implementation under [tests/reference](tests/reference/) is a differential test fixture. It is absent from both the runtime and the npm package.
 
 | Directory | What to read |
 | --- | --- |
-| [src](src) | Parser, type checker, optimiser and backends |
+| [compiler](compiler) | Pinned compiler sources and the JavaScript adapter for WebAssembly. `npm run check:language` verifies the [source lock](language.lock.json). |
+| [src](src) | Runtime bindings, command-line tools, formatting and language services |
 | [game](game) and [gallery](gallery) | Veyra simulation code alongside its browser controls and rendering |
 | [packages](packages) | The TypeScript frontend in Veyra, kernels and host bindings |
 | [manual](manual) and [web](web) | Guides, runnable examples and the site |
@@ -116,21 +176,21 @@ GitHub's [language chart](https://github.com/github-linguist/linguist/blob/main/
 
 ## A reproducible preview
 
-The [120-task comparison](https://veyra-lang.github.io/veyra/benchmarks/) records raw samples, inputs, source and both wins and losses. On the recorded Apple M3 Pro run, the median Rust time divided by Veyra time was 0.940× in WebAssembly and 0.991× in native code. These results rule out a general claim of a fivefold speedup on this suite.
+The [120-task comparison](https://veyra-lang.github.io/veyra/benchmarks/) records raw samples, inputs, source and both wins and losses. Use the target switch to separate native and WebAssembly timings. [Count bits in this browser](https://veyra-lang.github.io/veyra/benchmarks/bits.html) to see how much the result changes when Rust uses explicit vector instructions. A separate [compilation experiment](https://veyra-lang.github.io/veyra/benchmarks/compile.html) measures how long it takes to produce the code.
 
-To work from the [source checkout](https://github.com/veyra-lang/veyra), install dependencies with `npm ci` and run `npm test`. `npm run build` regenerates the playable pages and documentation from the checked-in evidence. `npm start` serves the site on the loopback interface. The full benchmark build additionally needs Rust with the wasm32-unknown-unknown target, Zig, Go, Python 3 and a C/C++ toolchain.
+To work from the [source checkout](https://github.com/veyra-lang/labs), install dependencies with `npm ci` and run `npm test`. `npm run build` regenerates the playable pages and documentation from the checked-in evidence. `npm start` serves the site on the loopback interface. The full benchmark build additionally needs Rust with the wasm32-unknown-unknown target, Zig, Go, Python 3 and a C/C++ toolchain.
 
 Use [the editor and assistant guide](https://veyra-lang.github.io/veyra/guide/assistants.html) for the VS Code package and machine-readable diagnostics. Read the [security notes](https://veyra-lang.github.io/veyra/guide/security.html) before running user-supplied code. This is a preview release. Archive formats, compiler APIs and language syntax may change.
 
-The [separate renderer comparison](https://veyra-lang.github.io/veyra/benchmarks/dom.html) measures nine list updates in Chromium and WebKit. It records both the cost and the number of moved elements. The [memory report](results/memory.json) measures ten stress workloads and separates buffer capacity from process memory.
+The [separate renderer comparison](https://veyra-lang.github.io/veyra/benchmarks/dom.html) measures nine list updates in Chromium and WebKit. It records both the cost and the number of moved elements. The [memory report](results/memory.json) measures thirteen stress workloads and separates buffer capacity from process memory.
 
-## Why build a language now?
+## Design constraints
 
 A browser tab can be a physics engine, an image editor, a recording studio and the place where a model learns from a drawing. It may have to do all four on a phone the user bought five years ago. A faster laptop, a larger server and a permanent connection all cost somebody money.
 
 Veyra starts with three questions. What data has to exist? Which work can run together? What has to cross the boundary between the program and the machine running it?
 
-* **Make storage visible.** A million yes-or-no flags need 125,000 bytes when packed. A voxel material can fit in one byte. The compiler reports the layout before the program runs.
+* **Make storage visible.** A million flags use 125,000 bytes of data. Declared alone, their buffer takes 125,008 bytes after alignment, which fits in two WebAssembly pages (131,072 bytes). A voxel material can fit in one byte. The compiler reports the layout before the program runs.
 * **Keep the loop close to the data.** Independent rows can use SIMD. A tensor operation can check its dimensions at build time. An edit to one block should leave distant chunks alone.
 * **Let the host choose where to run.** Test the calculation in a browser. Reuse it in a native tool. Send suitable work to WebGPU when the savings cover the transfer.
 

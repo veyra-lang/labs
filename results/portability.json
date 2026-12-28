@@ -1,0 +1,863 @@
+{
+  "when": "2026-12-28T11:08:04.332966+00:00",
+  "host": "macOS 26.4.1 arm64, Apple Virtualization, 4096 MiB, 2 virtual CPUs, no network or shared host folders",
+  "inputFilesVerified": 106,
+  "guestRunnerSHA256": "2e813faf50f727202cd081ceeeac1aef943047c7dccf624e980a7e8a184f21c1",
+  "guestTranscriptSHA256": "e786dbc055c548278675621ec2a3819197dda3ba52adba096bbdfefaffc3269a",
+  "guestKernelSHA256": "9704c5270982d8e4fabf85a9aa3a0457c130c582be47ec1b8396e784486a779a",
+  "source": {
+    "revision": "639b6b82714a7d09e8e31166227790a2e9ed51fd",
+    "compilerUnit": "07ff442cb57ffe539621ab8ad59a3f430c15cc7f1e46a5a1bd045671e6bcd9f6",
+    "generatedC": "e99b5ccd9d7194050af3bf9390fad1b87e1ab92508398ff9efcc5046eab5c049",
+    "wasm": "aaef4965c36ec64f2890b74abe8611ab34d0006c6a23a0022bea97f2c3374b53",
+    "win32": "32b826e43b8c24cb5b9d037b65a86ca975fde5302ae86435fc4dc15b6236a181",
+    "posix": "b72d5827390a2a2773d6e830a2965748127ca8b8643e30f39794958ecfbe3623",
+    "bootSeed": "7a0a9fcb99d580c48206848dbcd12a04fb51bf3b96ff7886f47735e949b69663",
+    "modules": "22366511aa511bec88a84f53634bf440748a38abc803ca09aa0c853e3e51e2ba"
+  },
+  "test": "tools/linux-tests.mjs and tests/host/debug.py",
+  "veyra": "0.2.0",
+  "guest": {
+    "version": "Alpine Linux 3.25.1, Linux 7.3.9-0-virt aarch64 Linux",
+    "image": "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/alpine-virt-3.25.1-aarch64.iso",
+    "sha256": "cf1d3e11b10a910f56c09f5c72209f895ad568cc1bf05518958c3d1675bd4ebd"
+  },
+  "emulator": {
+    "version": "qemu-x86_64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+    "sha256": "c73711af02b97cd5e2667e735d9c06890c57165517110ca4e646c95a7083158d",
+    "package": "https://deb.debian.org/debian/pool/main/q/qemu/qemu-user_10.0.13+ds-0+deb13u1_arm64.deb",
+    "executableSHA256": "9af86352fd463ad9ec25bdd6a4b891ac6b6a7f3d46a7db3da6f23e2c09094a59"
+  },
+  "vectorSuite": {
+    "suite": "bench/compile/loop-audit.mjs --quick",
+    "casesPerTarget": 1024,
+    "fixtureInfo": {
+      "zig": "0.17.1",
+      "functions": 64,
+      "inputs": 16,
+      "traps": 52,
+      "bytes": 4022272,
+      "source": "ffe5ff72194c3cfb40d0e60d7f90e80fcf571d5d48073e8c4fec40a1102e442f",
+      "c": "4bea3688a09929a9066a2ffb75d5346eefa16d6cb373eca6ae26addfe5a23da9",
+      "input": "e02ebed951e1df7abce80fc4524bd4f5101690950b6f9a7c92e99d06eded6142",
+      "expected": "e0307be9b9a20163f65733c9b4ee6266b6748e50550626f210acee9235299d0d",
+      "binaries": [
+        {
+          "name": "check-arm64",
+          "target": "aarch64-linux-musl",
+          "bytes": 52512,
+          "sha256": "2e5b573143143550202a362475bb265e0b38a3ead0f3606c45b54b07f37b15a4"
+        },
+        {
+          "name": "check-x64",
+          "target": "x86_64-linux-musl",
+          "bytes": 57688,
+          "sha256": "9ef97596a9f9ff200718c37b9914e1bad91c1cd4a1659d5f51b7df84abe50d56"
+        }
+      ]
+    }
+  },
+  "filterSuite": {
+    "suite": "bench/compile/loop-audit.mjs --quick --filters",
+    "casesPerTarget": 1456,
+    "fixtureInfo": {
+      "zig": "0.17.1",
+      "functions": 91,
+      "inputs": 16,
+      "traps": 270,
+      "bytes": 5719168,
+      "source": "4cfc76ccafc0566f0eda438ed0b32c1d0246015be82c4149bfdd0017d70690f8",
+      "c": "ca528e20865aa9df7fa62ccdbf00bc0d4ff89e1515c4717a0128892590031aca",
+      "input": "f000c402d195c53f1c26191fc0caa7ddfd2243514c1d27bc27675b02e5ef2e6c",
+      "expected": "d55deb1ba6370e3467dbe4ba50d7f7f639eac437d6fdb7720653ce15023de806",
+      "binaries": [
+        {
+          "name": "check-arm64",
+          "target": "aarch64-linux-musl",
+          "bytes": 75264,
+          "sha256": "06a708fb6bad54a9ea648c0b5c05d17f181fec9992d147c184d05bcfe965790a"
+        },
+        {
+          "name": "check-x64",
+          "target": "x86_64-linux-musl",
+          "bytes": 75304,
+          "sha256": "c1271034fae36e4268caee45b3ee3b39a3d308a26fdf4465597b9aa42d1b7b78"
+        }
+      ]
+    }
+  },
+  "targets": {
+    "aarch64": {
+      "execution": "native in the ARM64 Linux guest",
+      "toolchain": {
+        "zig": "0.17.1",
+        "node": "v25.9.0",
+        "target": "aarch64-linux-musl"
+      },
+      "exit": 0,
+      "callSuite": {
+        "suite": "bench/compile/call-targets.mjs",
+        "toolchain": "0.17.1",
+        "sanitize": false,
+        "source": "74fb9d5c349b05598a2790d114b8a294baea3af20faafb8d109a4b8604b63275",
+        "cases": [
+          {
+            "name": "single",
+            "budget": 1,
+            "c": "56281dbac275b55312df62424e8e0d53626498cba179f304fdf2d813cde7a875",
+            "binary": {
+              "name": "check-arm64",
+              "target": "aarch64-linux-musl",
+              "bytes": 42320,
+              "sha256": "0b23f446f013b913e093a1224132e87499480b7e298fd4c757c8c7c36312e808"
+            },
+            "checks": 22
+          },
+          {
+            "name": "recursive",
+            "budget": 3000000,
+            "c": "be091659faa231a2f28bae84ada81dcc07024368b45dc70f247f38e9a6f695a2",
+            "binary": {
+              "name": "check-arm64",
+              "target": "aarch64-linux-musl",
+              "bytes": 44536,
+              "sha256": "5f529ce2de9cf86e028e96649c924f69f066021b94c6811187bec2507a803394"
+            },
+            "checks": 2040
+          }
+        ]
+      },
+      "loops": {
+        "suite": "bench/compile/loops.mjs",
+        "checks": 66778,
+        "guideTests": 56,
+        "c": "d116debe29e1d9e9c40aab430d6cb898dbcb0fa21a9955c39e0d83c70c7da34f",
+        "source": "4ada9bda46f3f54c51a6a1e71159a6428689a113126a2924c55ab4d78b7a608c",
+        "executable": {
+          "name": "loops-linux-arm64",
+          "target": "aarch64-linux-musl",
+          "bytes": 38688,
+          "sha256": "6b3a88c0a99780d1b40cc974812faf9f7139cff26b0b953b54186d3d9dc3f441"
+        }
+      },
+      "compilerSHA256": "40bab699f9aa58c25ed932ce642823b357b8ba8e21e6a787620de6a8e9e2a03a",
+      "fixedPoints": [
+        "compiler.c",
+        "compiler.wasm"
+      ],
+      "debuggerChecks": 4,
+      "modulesEqual": [
+        "veyrac.wasm",
+        "suite.wasm"
+      ],
+      "atlas": 480,
+      "tests": {
+        "views": 10,
+        "loopChecks": 66778,
+        "loopSHA256": "6b3a88c0a99780d1b40cc974812faf9f7139cff26b0b953b54186d3d9dc3f441",
+        "listLast": 99999,
+        "triangles": 7328,
+        "decimalDigits": 2568,
+        "decimalSHA256": "cc336cf135d690c1105664b3b859db66b940db51cd66cf891fee120584cf7873"
+      },
+      "diagnosticsAndThreads": {
+        "nestedPop": {
+          "source": "list q:int[2]\npub fn main()->int {return ((q)).pop()}\n",
+          "location": {
+            "name": "q",
+            "capacity": 2,
+            "issue": "empty",
+            "operation": "pop",
+            "file": "pop.vey",
+            "line": 2,
+            "column": 30,
+            "site": 1,
+            "fn": "main"
+          },
+          "status": 1,
+          "runtimeCode": "V3005",
+          "metadataWasm": "9ff6c9f321df3f459c1e8a5c6f42f096e56ba19ed6270d5553a6966d585a11c4",
+          "generatedC": "d405bfd194bb6ce2cdc02aa197e400ba39efb50e059a7e5a7dc2ba58cd2c970c"
+        },
+        "unicode": {
+          "file": "ошибка.vey",
+          "line": 2,
+          "column": 43,
+          "byte": 72,
+          "code": "V8006",
+          "message": "Unknown name 𐐀неа.",
+          "length": 5,
+          "sourceCode": "V2102",
+          "hint": "Did you mean 𐐀ена?"
+        },
+        "limit": {
+          "file": "limit.vey",
+          "line": 1,
+          "column": 6,
+          "byte": 5,
+          "code": "V8013",
+          "message": "Collection exceeds the 31 byte limit.",
+          "length": 5,
+          "sourceCode": "V8013"
+        },
+        "runtime": [
+          "V3005",
+          "V3006",
+          "V3007"
+        ],
+        "columnAfterSupplementaryUnicode": 23,
+        "releaseMetadataSHA256": "b75d71b26dc0bd528c0bbd21bb542e75bd87e9bad0b11bba238ab78cf260b231",
+        "threadsRequested": 4,
+        "rows": 65539,
+        "iterations": 23,
+        "sum": 3014794,
+        "threadedSourceSHA256": "eff8d7573c8d4398367423e93730c998b4fcde5a1c8e0b1a4e4f2bd2c17442e3",
+        "threadedC_SHA256": "19705b4b72ee59eab4f9a9490366bc3b3843c7cc94bb9338da4ef0f4af988a62",
+        "binaries": {
+          "threads-arm": "73b9afc892a7387076e9e3f63bc7b7b692b062f87a9332d8157a950b705331d0",
+          "fault-arm": "592458f6215fdc8ce9b6ff852ebd056460bae20152748d8f39f2609d49a079cb",
+          "pop-arm": "1aa797cac773e1216df6f4d5daa8402cab1e087ae8375b174bd48a389e3c7cd9"
+        }
+      },
+      "games": {
+        "sparks": {
+          "tick": 145,
+          "result": 1,
+          "shapes": 16,
+          "effects": 2,
+          "values": [
+            5,
+            5
+          ]
+        },
+        "prism1": {
+          "tick": 99,
+          "result": 1,
+          "shapes": 229,
+          "effects": 2,
+          "values": [
+            1,
+            1,
+            2,
+            90,
+            572,
+            284
+          ]
+        },
+        "prism2": {
+          "tick": 163,
+          "result": 1,
+          "shapes": 268,
+          "effects": 2,
+          "values": [
+            2,
+            2,
+            4,
+            180,
+            188,
+            572
+          ]
+        },
+        "prism3": {
+          "tick": 131,
+          "result": 1,
+          "shapes": 251,
+          "effects": 2,
+          "values": [
+            1,
+            1,
+            3,
+            85,
+            476,
+            572
+          ]
+        },
+        "prism4": {
+          "tick": 163,
+          "result": 1,
+          "shapes": 290,
+          "effects": 2,
+          "values": [
+            3,
+            3,
+            4,
+            280,
+            380,
+            572
+          ]
+        },
+        "prism5": {
+          "tick": 163,
+          "result": 1,
+          "shapes": 277,
+          "effects": 2,
+          "values": [
+            1,
+            1,
+            4,
+            80,
+            380,
+            668
+          ]
+        },
+        "prism6": {
+          "tick": 227,
+          "result": 1,
+          "shapes": 338,
+          "effects": 2,
+          "values": [
+            3,
+            3,
+            6,
+            270,
+            572,
+            476
+          ]
+        },
+        "prism7": {
+          "tick": 227,
+          "result": 1,
+          "shapes": 349,
+          "effects": 2,
+          "values": [
+            3,
+            3,
+            6,
+            270,
+            380,
+            668
+          ]
+        },
+        "prism8": {
+          "tick": 364,
+          "result": 1,
+          "shapes": 219,
+          "effects": 1,
+          "values": [
+            1,
+            1,
+            6,
+            70,
+            668,
+            572
+          ]
+        },
+        "prism9": {
+          "tick": 474,
+          "result": 1,
+          "shapes": 276,
+          "effects": 1,
+          "values": [
+            1,
+            1,
+            9,
+            55,
+            92,
+            668
+          ]
+        },
+        "tidepost": {
+          "tick": 7200,
+          "result": 1,
+          "shapes": 61,
+          "effects": 10,
+          "values": [
+            41,
+            8,
+            3,
+            0,
+            25,
+            182.60723876953125,
+            447.2411804199219,
+            5,
+            10
+          ]
+        }
+      },
+      "files": {
+        "veyrac.wasm": "aaef4965c36ec64f2890b74abe8611ab34d0006c6a23a0022bea97f2c3374b53",
+        "veyrac.vey": "07ff442cb57ffe539621ab8ad59a3f430c15cc7f1e46a5a1bd045671e6bcd9f6",
+        "veyrac": "40bab699f9aa58c25ed932ce642823b357b8ba8e21e6a787620de6a8e9e2a03a",
+        "suite.vey": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
+        "suite.wasm": "6439472b9e6c9b9562e50f5a6f22d159dd7ccf6867c31268f4925d2089bd0310",
+        "atlas": "b7dc54780232bba7aee34b6c3c543900a7ead95b1837eceabbeb30360a2c0a51",
+        "grow": "4e536d38ab8c03d0ea5377912caf85efcaa11e3653340a970ebe5513502cb5cf",
+        "arch": "f2443980af778f69077c573279e348c24b13ba0fac5a9119369a81594c9d161c",
+        "factorial": "d5268432580cb018c0ee61387037161b30fbc52746efd391e06dc86e1001aae4",
+        "sparks": "dae2042b3c45bb093ffc909b226b5eb41db7d38a3c0428137c38699e3f1a8e9b",
+        "prism1": "cd91cd323efc6ea4b94b5cbe99724f9535dfe1c8ea3659892b23e480bbc1a98c",
+        "prism2": "76d0a75c594f28a646ad6ebea804ac6c7845b80b4eb406f65de827fd7dfd51ca",
+        "prism3": "656f8b7e56897627ce5e8d67d3cf50da79a4a3cb327078d8d5d14b74badf3af0",
+        "prism4": "bcc987bba1476fe5244fa1912aceaef169826c906601a45eb8b5b34f0d2d01ab",
+        "prism5": "c6c024018f1ba8387ec7e63e9ac51f29be9d0712bf7d79287ea17cd1f07e8f08",
+        "prism6": "828780407c8db2b7325ce668af2dbe97c36d266397194685fb4259a9a40c009e",
+        "prism7": "3c6eb4dfd1f227df646778ff2e9359dadb2ec7aeb27988745686f5b122ab9a63",
+        "prism8": "333752eb1b7dd2a6a176422ee31ee0b37592f0c8f8fef7e816b48ccd9df783d7",
+        "prism9": "9e29c3e3477ae563b570ef5505d03db0f711eaaaec99ac9798b5157dace00282",
+        "tidepost": "b3f73b91f9fbb060e37244c50a3e1a08e4a3b00abf66d0c0a7feaa7ec36f20d0",
+        "run.sh": "a7847635185ed2a88ba701e57b14a4d13927b2c90824de5a884a17fb3a27c17f"
+      }
+    },
+    "x86_64": {
+      "execution": "QEMU user-mode emulation in the ARM64 Linux guest",
+      "toolchain": {
+        "zig": "0.17.1",
+        "node": "v25.9.0",
+        "target": "x86_64-linux-musl"
+      },
+      "exit": 0,
+      "callSuite": {
+        "suite": "bench/compile/call-targets.mjs",
+        "toolchain": "0.17.1",
+        "sanitize": false,
+        "source": "74fb9d5c349b05598a2790d114b8a294baea3af20faafb8d109a4b8604b63275",
+        "cases": [
+          {
+            "name": "single",
+            "budget": 1,
+            "c": "56281dbac275b55312df62424e8e0d53626498cba179f304fdf2d813cde7a875",
+            "binary": {
+              "name": "check-x64",
+              "target": "x86_64-linux-musl",
+              "bytes": 33544,
+              "sha256": "5bcfea41b9db95484257989ac9bb53fa13f91c0157da6db4b67753b442df5343"
+            },
+            "checks": 22
+          },
+          {
+            "name": "recursive",
+            "budget": 3000000,
+            "c": "be091659faa231a2f28bae84ada81dcc07024368b45dc70f247f38e9a6f695a2",
+            "binary": {
+              "name": "check-x64",
+              "target": "x86_64-linux-musl",
+              "bytes": 35656,
+              "sha256": "f10915efc1ef6374876756230449869bde60ec08a4da441211f76758117be32f"
+            },
+            "checks": 2040
+          }
+        ]
+      },
+      "loops": {
+        "suite": "bench/compile/loops.mjs",
+        "checks": 66778,
+        "guideTests": 56,
+        "c": "d116debe29e1d9e9c40aab430d6cb898dbcb0fa21a9955c39e0d83c70c7da34f",
+        "source": "4ada9bda46f3f54c51a6a1e71159a6428689a113126a2924c55ab4d78b7a608c",
+        "executable": {
+          "name": "loops-linux-x64",
+          "target": "x86_64-linux-musl",
+          "bytes": 32520,
+          "sha256": "f2e95fb874bc1b2b6ba8628d54e981c53e640d66a28015eeb2cccfd8af92ee3a"
+        }
+      },
+      "compilerSHA256": "3f2c3384abe44825b40b988e1d0cefd689434734f8248c05afd7c6dd97e437c0",
+      "fixedPoints": [
+        "compiler.c",
+        "compiler.wasm"
+      ],
+      "debuggerChecks": 4,
+      "modulesEqual": [
+        "veyrac.wasm",
+        "suite.wasm"
+      ],
+      "atlas": 480,
+      "tests": {
+        "views": 10,
+        "loopChecks": 66778,
+        "loopSHA256": "f2e95fb874bc1b2b6ba8628d54e981c53e640d66a28015eeb2cccfd8af92ee3a",
+        "listLast": 99999,
+        "triangles": 7328,
+        "decimalDigits": 2568,
+        "decimalSHA256": "cc336cf135d690c1105664b3b859db66b940db51cd66cf891fee120584cf7873"
+      },
+      "diagnosticsAndThreads": {
+        "nestedPop": {
+          "source": "list q:int[2]\npub fn main()->int {return ((q)).pop()}\n",
+          "location": {
+            "name": "q",
+            "capacity": 2,
+            "issue": "empty",
+            "operation": "pop",
+            "file": "pop.vey",
+            "line": 2,
+            "column": 30,
+            "site": 1,
+            "fn": "main"
+          },
+          "status": 1,
+          "runtimeCode": "V3005",
+          "metadataWasm": "9ff6c9f321df3f459c1e8a5c6f42f096e56ba19ed6270d5553a6966d585a11c4",
+          "generatedC": "d405bfd194bb6ce2cdc02aa197e400ba39efb50e059a7e5a7dc2ba58cd2c970c"
+        },
+        "unicode": {
+          "file": "ошибка.vey",
+          "line": 2,
+          "column": 43,
+          "byte": 72,
+          "code": "V8006",
+          "message": "Unknown name 𐐀неа.",
+          "length": 5,
+          "sourceCode": "V2102",
+          "hint": "Did you mean 𐐀ена?"
+        },
+        "limit": {
+          "file": "limit.vey",
+          "line": 1,
+          "column": 6,
+          "byte": 5,
+          "code": "V8013",
+          "message": "Collection exceeds the 31 byte limit.",
+          "length": 5,
+          "sourceCode": "V8013"
+        },
+        "runtime": [
+          "V3005",
+          "V3006",
+          "V3007"
+        ],
+        "columnAfterSupplementaryUnicode": 23,
+        "releaseMetadataSHA256": "b75d71b26dc0bd528c0bbd21bb542e75bd87e9bad0b11bba238ab78cf260b231",
+        "threadsRequested": 4,
+        "rows": 65539,
+        "iterations": 23,
+        "sum": 3014794,
+        "threadedSourceSHA256": "eff8d7573c8d4398367423e93730c998b4fcde5a1c8e0b1a4e4f2bd2c17442e3",
+        "threadedC_SHA256": "19705b4b72ee59eab4f9a9490366bc3b3843c7cc94bb9338da4ef0f4af988a62",
+        "binaries": {
+          "threads-x64": "f8a6bc9c602a35aa604ee296ef0635a8698432d6aeb889f15cf792b3d679fef6",
+          "fault-x64": "e84ac53ad15eedd0cfe0782d733a46ddc416104f5aa04b44f879418fc9ae18b7",
+          "pop-x64": "3c7c3b3bb1592a6b2b0adf2e70fde61043490f1dc9d55409b889ff15dce7bb20"
+        }
+      },
+      "games": {
+        "sparks": {
+          "tick": 145,
+          "result": 1,
+          "shapes": 16,
+          "effects": 2,
+          "values": [
+            5,
+            5
+          ]
+        },
+        "prism1": {
+          "tick": 99,
+          "result": 1,
+          "shapes": 229,
+          "effects": 2,
+          "values": [
+            1,
+            1,
+            2,
+            90,
+            572,
+            284
+          ]
+        },
+        "prism2": {
+          "tick": 163,
+          "result": 1,
+          "shapes": 268,
+          "effects": 2,
+          "values": [
+            2,
+            2,
+            4,
+            180,
+            188,
+            572
+          ]
+        },
+        "prism3": {
+          "tick": 131,
+          "result": 1,
+          "shapes": 251,
+          "effects": 2,
+          "values": [
+            1,
+            1,
+            3,
+            85,
+            476,
+            572
+          ]
+        },
+        "prism4": {
+          "tick": 163,
+          "result": 1,
+          "shapes": 290,
+          "effects": 2,
+          "values": [
+            3,
+            3,
+            4,
+            280,
+            380,
+            572
+          ]
+        },
+        "prism5": {
+          "tick": 163,
+          "result": 1,
+          "shapes": 277,
+          "effects": 2,
+          "values": [
+            1,
+            1,
+            4,
+            80,
+            380,
+            668
+          ]
+        },
+        "prism6": {
+          "tick": 227,
+          "result": 1,
+          "shapes": 338,
+          "effects": 2,
+          "values": [
+            3,
+            3,
+            6,
+            270,
+            572,
+            476
+          ]
+        },
+        "prism7": {
+          "tick": 227,
+          "result": 1,
+          "shapes": 349,
+          "effects": 2,
+          "values": [
+            3,
+            3,
+            6,
+            270,
+            380,
+            668
+          ]
+        },
+        "prism8": {
+          "tick": 364,
+          "result": 1,
+          "shapes": 219,
+          "effects": 1,
+          "values": [
+            1,
+            1,
+            6,
+            70,
+            668,
+            572
+          ]
+        },
+        "prism9": {
+          "tick": 474,
+          "result": 1,
+          "shapes": 276,
+          "effects": 1,
+          "values": [
+            1,
+            1,
+            9,
+            55,
+            92,
+            668
+          ]
+        },
+        "tidepost": {
+          "tick": 7200,
+          "result": 1,
+          "shapes": 61,
+          "effects": 10,
+          "values": [
+            41,
+            8,
+            3,
+            0,
+            25,
+            182.60723876953125,
+            447.2411804199219,
+            5,
+            10
+          ]
+        }
+      },
+      "files": {
+        "veyrac.wasm": "aaef4965c36ec64f2890b74abe8611ab34d0006c6a23a0022bea97f2c3374b53",
+        "veyrac.vey": "07ff442cb57ffe539621ab8ad59a3f430c15cc7f1e46a5a1bd045671e6bcd9f6",
+        "veyrac": "3f2c3384abe44825b40b988e1d0cefd689434734f8248c05afd7c6dd97e437c0",
+        "suite.vey": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
+        "suite.wasm": "6439472b9e6c9b9562e50f5a6f22d159dd7ccf6867c31268f4925d2089bd0310",
+        "atlas": "95723165153acec35287738855f0b28cb1fb18c21a5e28e0d9a7e636edd6e706",
+        "grow": "fd3683a7adf0916e7ed67624b03368b45cb13e7c85f1fdcc30cd9499096d0f3c",
+        "arch": "769bb847e6b387ff9fa92a902f978bf8ffd196e40bdc433f6044c907ec727db3",
+        "factorial": "f239aaedc13b2a1aa3dc97591cc09d2e4a985c06d1f3d553867f52ccd77aef92",
+        "sparks": "e119d4fe2fea7b2c591b683f547226804d69a3bbd6694477a40251daa478715b",
+        "prism1": "e2456c1c1530b6e14b242a0e7987f0e195e7aa089b4ab5968d1b944d6bad5dc6",
+        "prism2": "d6934a6dafffb7d8ec27c36a74de178298afffbf8501bfad78a8bcfe47844102",
+        "prism3": "69d620f53592f94b8435423f84d836ce774007a6e7b2519f0e64f289b4fe905a",
+        "prism4": "955a9bd5b3fadcae56deb8778eb68367ed7f7313d83019317f166390fdfe203c",
+        "prism5": "016f00c98b10376b3c1efa16a0ebfd72147c659fb455a41cb4f1fc9152923135",
+        "prism6": "a839926edba764a943f93e0070e2ae72e491d65d352c82d20daa0c3f32f5cd7d",
+        "prism7": "825203f7897261bcf4dba945bb555c9fdaf6a88176b66a3605eb5cee20643e74",
+        "prism8": "cee6380510faf3d2da0ae98a582ba42968d30ae45485cf45e85b275f4633c97a",
+        "prism9": "f4125ad3476c397c7dd6ea3cd726c3dd8a5ed2945e083cf5c9de1d35d1c97ded",
+        "tidepost": "7fdb45279a34ee5242f2fc5bdc42bf27873e0c1311c78437d95dea3d5b2dffcf",
+        "run.sh": "a7847635185ed2a88ba701e57b14a4d13927b2c90824de5a884a17fb3a27c17f"
+      }
+    }
+  },
+  "transcript": [
+    "Veyra Linux test",
+    "Linux 7.3.9-0-virt aarch64 Linux",
+    "qemu-x86_64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+    "Copyright (c) 2003-2025 Fabrice Bellard and the QEMU Project developers",
+    "Digest verification 0",
+    "Begin aarch64",
+    "Both Wasm modules match",
+    "Atlas 480/480",
+    "Dynamic list, terrain and all digits of 1000! match",
+    "sparks",
+    "{\"tick\":145,\"result\":1,\"shapes\":16,\"effects\":2,\"values\":[5,5]}",
+    "prism1",
+    "{\"tick\":99,\"result\":1,\"shapes\":229,\"effects\":2,\"values\":[1,1,2,90,572,284]}",
+    "prism2",
+    "{\"tick\":163,\"result\":1,\"shapes\":268,\"effects\":2,\"values\":[2,2,4,180,188,572]}",
+    "prism3",
+    "{\"tick\":131,\"result\":1,\"shapes\":251,\"effects\":2,\"values\":[1,1,3,85,476,572]}",
+    "prism4",
+    "{\"tick\":163,\"result\":1,\"shapes\":290,\"effects\":2,\"values\":[3,3,4,280,380,572]}",
+    "prism5",
+    "{\"tick\":163,\"result\":1,\"shapes\":277,\"effects\":2,\"values\":[1,1,4,80,380,668]}",
+    "prism6",
+    "{\"tick\":227,\"result\":1,\"shapes\":338,\"effects\":2,\"values\":[3,3,6,270,572,476]}",
+    "prism7",
+    "{\"tick\":227,\"result\":1,\"shapes\":349,\"effects\":2,\"values\":[3,3,6,270,380,668]}",
+    "prism8",
+    "{\"tick\":364,\"result\":1,\"shapes\":219,\"effects\":1,\"values\":[1,1,6,70,668,572]}",
+    "prism9",
+    "{\"tick\":474,\"result\":1,\"shapes\":276,\"effects\":1,\"values\":[1,1,9,55,92,668]}",
+    "tidepost",
+    "{\"tick\":7200,\"result\":1,\"shapes\":61,\"effects\":10,\"values\":[41,8,3,0,25,182.60723876953125,447.24118041992188,5,10]}",
+    "11 recordings match",
+    "Applications 0",
+    "Two fixed points and four debugger checks passed",
+    "Rebuild and debugger 0",
+    "10 standalone view checks passed",
+    "Charts 0",
+    "ok 66778 checks",
+    "Loops 0",
+    "1024 loop results and final memory images verified",
+    "vectors 0",
+    "1456 loop results and final memory images verified",
+    "filters 0",
+    "22 native call checks passed",
+    "single 0",
+    "2040 native call checks passed",
+    "recursive 0",
+    "Unicode status and hint, memory limit, release Wasm, threaded C, 4 lanes (3014794), V3005/6/7 passed",
+    "Nested ((q)).pop() metadata, Wasm, C and V3005 at line 2, column 30 passed",
+    "Diagnostics and pool 0",
+    "End aarch64",
+    "Begin x86_64",
+    "Both Wasm modules match",
+    "Atlas 480/480",
+    "Dynamic list, terrain and all digits of 1000! match",
+    "sparks",
+    "{\"tick\":145,\"result\":1,\"shapes\":16,\"effects\":2,\"values\":[5,5]}",
+    "prism1",
+    "{\"tick\":99,\"result\":1,\"shapes\":229,\"effects\":2,\"values\":[1,1,2,90,572,284]}",
+    "prism2",
+    "{\"tick\":163,\"result\":1,\"shapes\":268,\"effects\":2,\"values\":[2,2,4,180,188,572]}",
+    "prism3",
+    "{\"tick\":131,\"result\":1,\"shapes\":251,\"effects\":2,\"values\":[1,1,3,85,476,572]}",
+    "prism4",
+    "{\"tick\":163,\"result\":1,\"shapes\":290,\"effects\":2,\"values\":[3,3,4,280,380,572]}",
+    "prism5",
+    "{\"tick\":163,\"result\":1,\"shapes\":277,\"effects\":2,\"values\":[1,1,4,80,380,668]}",
+    "prism6",
+    "{\"tick\":227,\"result\":1,\"shapes\":338,\"effects\":2,\"values\":[3,3,6,270,572,476]}",
+    "prism7",
+    "{\"tick\":227,\"result\":1,\"shapes\":349,\"effects\":2,\"values\":[3,3,6,270,380,668]}",
+    "prism8",
+    "{\"tick\":364,\"result\":1,\"shapes\":219,\"effects\":1,\"values\":[1,1,6,70,668,572]}",
+    "prism9",
+    "{\"tick\":474,\"result\":1,\"shapes\":276,\"effects\":1,\"values\":[1,1,9,55,92,668]}",
+    "tidepost",
+    "{\"tick\":7200,\"result\":1,\"shapes\":61,\"effects\":10,\"values\":[41,8,3,0,25,182.60723876953125,447.24118041992188,5,10]}",
+    "11 recordings match",
+    "Applications 0",
+    "Two fixed points and four debugger checks passed",
+    "Rebuild and debugger 0",
+    "10 standalone view checks passed",
+    "Charts 0",
+    "ok 66778 checks",
+    "Loops 0",
+    "1024 loop results and final memory images verified",
+    "vectors 0",
+    "1456 loop results and final memory images verified",
+    "filters 0",
+    "22 native call checks passed",
+    "single 0",
+    "2040 native call checks passed",
+    "recursive 0",
+    "Unicode status and hint, memory limit, release Wasm, threaded C, 4 lanes (3014794), V3005/6/7 passed",
+    "Nested ((q)).pop() metadata, Wasm, C and V3005 at line 2, column 30 passed",
+    "Diagnostics and pool 0",
+    "End x86_64",
+    "Finished"
+  ],
+  "macOS": {
+    "arm64": {
+      "execution": "native on Apple Silicon",
+      "version": "26.4.1",
+      "target": "11.0",
+      "sdk": "26.2",
+      "compiler": "Apple clang 17.0.0 (clang-1700.6.3.2)",
+      "compilerSHA256": "41cdd04c699b979ea7f2c97e766bfb2135d5e98b67fa965d6272003d193d1af2",
+      "programs": 53,
+      "multiFileDecoder": true,
+      "nativeTestSuites": 30,
+      "fixedPoints": [
+        "compiler.c",
+        "compiler.wasm"
+      ],
+      "nestedPop": {
+        "line": 2,
+        "column": 30,
+        "code": "V3005"
+      },
+      "diagnostics": true,
+      "debugger": true,
+      "signature": "ad hoc",
+      "exit": 0
+    },
+    "x86_64": {
+      "execution": "Intel binaries under Rosetta on Apple Silicon",
+      "version": "26.4.1",
+      "target": "11.0",
+      "sdk": "26.2",
+      "compiler": "Apple clang 17.0.0 (clang-1700.6.3.2)",
+      "compilerSHA256": "f7bf6ec0dc6ddbfd2ed263c9ca0c875bce391d0aa7e473dfee287c48d265005a",
+      "programs": 53,
+      "multiFileDecoder": true,
+      "nativeTestSuites": 30,
+      "fixedPoints": [
+        "compiler.c",
+        "compiler.wasm"
+      ],
+      "nestedPop": {
+        "line": 2,
+        "column": 30,
+        "code": "V3005"
+      },
+      "diagnostics": true,
+      "debugger": true,
+      "signature": "ad hoc",
+      "exit": 0
+    }
+  }
+}

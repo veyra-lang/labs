@@ -1,282 +1,396 @@
 import { picture, pictureTypes } from '../photos.mjs'
 import crane from './crane.png'
-import { rect, line, mono, title, txt, clamp, number, download } from '../paint.mjs'
-const paper = '#fffdf5',
-  black = '#24241f',
-  red = '#bc3b21'
+import { clamp } from '../paint.mjs'
+import { platePixels } from './plate.mjs'
+import { sheet } from './sheet.mjs'
+
+const paper = '#fffdf5'
 const palettes = [
-  ['#14223d', '#cf3426'],
+  ['#17223d', '#c93920'],
   ['#111211', '#111211'],
   ['#003ac9', '#003ac9'],
   ['#6d3522', '#e16726'],
 ]
 export default async function make(app) {
   document.body.classList.add('ink')
-  const { a, e, get, tr, g } = app
+  const { a, e, get, tr, $, extra } = app
+  const metres = length => (length / 4000).toFixed(2) + tr(' м', ' m')
+  const number = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
   let src,
-    mode = 0,
-    space = 5,
-    exposure = 0,
-    style = 0,
-    commands = [],
-    paths = [],
-    split = 0.27,
-    drag = false,
-    dirty = true,
-    pos,
-    compare = false,
-    thick = 1.55,
-    token = 0
-  async function load(input) {
-    const id = ++token
-    const pic = await picture(input, 1200, 1200)
-    if (id !== token) return
-    src = pic.canvas
-    const reduced = await picture(input, 600, 600)
-    if (id !== token) return
-    a.rgba.set(reduced.getImageData(0, 0, 600, 600).data)
-    e.prepare()
-    render()
-  }
-  function render() {
-    e.render(space, exposure, mode, style === 0 || style === 3)
-    const parts = [[], []]
-    for (let i = 0; i < get('strokes'); i++)
-      parts[a['pen.spot'][i] - 1].push(
-        `M${a['pen.x'][i]} ${a['pen.y'][i]}L${a['pen.u'][i]} ${a['pen.v'][i]}`,
-      )
-    commands = parts.map(list => list.join(''))
-    paths = commands.map(d => new Path2D(d))
+    token = 0,
+    plan,
+    plate,
+    side,
+    dual = false,
     dirty = true
-    if (get('clipped'))
-      app.say(
-        tr('Достигнут предел штрихов. Увеличь шаг.', 'Stroke limit reached. Increase the spacing.'),
-      )
-  }
-  function svg() {
-    const body = commands
-      .map((d, i) => (d ? `<path stroke="${palettes[style][i]}" d="${d}"/>` : ''))
-      .join('')
-    download(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="150mm" height="150mm" viewBox="0 0 600 600" fill="none" stroke-width="${thick}" stroke-linecap="round">${body}</svg>`,
-      'ink-engine.svg',
-      'image/svg+xml',
-    )
-  }
-  app.upload('open', tr('Снимок…', 'Open image'), pictureTypes, load)
-  const kind = app.select(
+  let order = 'route',
+    compare = false,
+    moves = false,
+    split = 0.4,
+    drag = null,
+    progress = 1,
+    playing = false
+  app.markup(
+    extra,
+    tr => `
+    <div id="workbench">
+      <div id="ticket">
+        <div id="proofTitle">
+          <h1>${tr('Путь поднятого пера', 'Pen-up travel')}</h1>
+          <span id="jobDimensions">150 × 150 ${tr('мм', 'mm')}</span>
+        </div>
+        <div id="tripOptions">
+          <button id="initial"><span>${tr('Исходный', 'Original')}</span><b id="regular"></b><i></i></button>
+          <button id="route"><span>${tr('Короткий', 'Shorter')}</span><b id="short"></b><i id="barShort"></i></button>
+        </div>
+        <div id="savedBox">
+          <span>${tr('Экономия', 'Saved')}</span>
+          <output id="saved"></output>
+        </div>
+      </div>
+      <div id="proofs">
+        <figure id="reference">
+          <div class="paper"><canvas id="photo"></canvas></div>
+          <figcaption id="photoTitle"></figcaption>
+        </figure>
+        <figure id="print">
+          <div class="paper"><canvas id="plate"></canvas></div>
+          <figcaption><span id="plotLabel"></span><span id="drawn"></span></figcaption>
+        </figure>
+      </div>
+      <div id="benchControls">
+        <div id="views">
+          <button id="compare">${tr('Сравнить', 'Compare')}</button>
+          <button id="travel">${tr('Путь пера', 'Pen travel')}</button>
+        </div>
+        <div id="plotControls">
+          <button id="plot"></button>
+          <input id="scrub" type="range" min="0" max="1000" value="1000" step="1" aria-label="${tr('Ход печати', 'Plot progress')}">
+          <output id="plotted"></output>
+        </div>
+      </div>
+    </div>`,
+  )
+
+  const plateCanvas = $('plate')
+  const workbench = $('workbench')
+  const timeline = $('scrub')
+  const mode = app.select(
     'hatch',
     [
-      [0, tr('Штриховка', 'Crosshatch')],
-      [1, tr('Полутон', 'Halftone')],
-      [2, tr('Перо', 'Single angle')],
+      [0, () => tr('Штриховка', 'Crosshatch')],
+      [1, () => tr('Полутон', 'Halftone')],
+      [2, () => tr('Перо', 'Single angle')],
     ],
-    v => {
-      mode = +v
-      render()
-    },
+    render,
   )
+  app.localize(() => {
+    mode.setAttribute('aria-label', tr('Рисунок штрихов', 'Stroke pattern'))
+  })
   const ink = app.select(
     'pen',
     [
-      [0, tr('Киноварь', 'Vermilion')],
-      [1, tr('Тушь', 'Sumi')],
-      [2, tr('Кобальт', 'Cobalt')],
-      [3, tr('Сепия', 'Sepia')],
+      [0, () => tr('Киноварь', 'Vermilion')],
+      [1, () => tr('Тушь', 'Sumi')],
+      [2, () => tr('Кобальт', 'Cobalt')],
+      [3, () => tr('Сепия', 'Sepia')],
     ],
-    v => {
-      style = +v
-      render()
-    },
+    render,
   )
-  const pitch = app.range('pitch', tr('Шаг', 'Spacing'), 3, 12, space, 1, v => {
-    space = v
-    render()
+  app.localize(() => {
+    ink.setAttribute('aria-label', tr('Чернила', 'Ink'))
   })
-  const gain = app.range('gain', tr('Тон', 'Tone'), -80, 55, 0, 1, v => {
-    exposure = v
-    render()
-  })
-  const weight = app.range(
+  app.upload('open', () => tr('Фото', 'Image'), pictureTypes, load)
+  const pitch = app.range('pitch', () => tr('Шаг', 'Spacing'), 3, 12, 5, 1, render)
+  const tone = app.range('gain', () => tr('Тон', 'Tone'), -80, 55, 0, 1, render)
+  const nib = app.range(
     'weight',
-    tr('Перо', 'Nib'),
+    () => tr('Перо', 'Nib'),
     0.55,
     2.4,
     1.55,
     0.05,
-    v => {
-      thick = v
+    () => {
+      plate?.reset()
       dirty = true
     },
-    v => (v / 4).toFixed(2) + ' mm',
+    v => (v / 4).toFixed(2) + tr(' мм', ' mm'),
   )
-  const toggle = app.button('compare', tr('Сравнить', 'Compare'), b => {
-    compare = !compare
-    dirty = true
-    b.classList.toggle('active', compare)
-  })
-  app.button('svg', 'SVG ↓', svg, 'action')
-  function plate(x, y, size, showOriginal = false, divider = false) {
-    g.save()
-    g.shadowColor = '#44391c30'
-    g.shadowBlur = 15
-    g.shadowOffsetY = 5
-    rect(g, x - 15, y - 15, size + 30, size + 30, paper)
-    g.restore()
-    g.save()
-    g.translate(x, y)
-    g.scale(size / 600, size / 600)
-    if (showOriginal) g.drawImage(src, 0, 0, 600, 600)
-    else {
-      g.lineWidth = thick
-      g.lineCap = 'round'
-      paths.forEach((p, i) => {
-        g.strokeStyle = palettes[style][i]
-        g.stroke(p)
-      })
-      if (divider) {
-        g.save()
-        g.beginPath()
-        g.rect(0, 0, split * 600, 600)
-        g.clip()
-        g.drawImage(src, 0, 0, 600, 600)
-        g.restore()
-        line(
-          g,
-          [
-            [split * 600, -7],
-            [split * 600, 607],
-          ],
-          red,
-          2,
-        )
-      }
+  const save = app.button(
+    'svg',
+    () => tr('Сохранить SVG', 'Save SVG'),
+    () => {
+      plate.save(palettes[+ink.value], +nib.value)
+    },
+    'action',
+  )
+  $('views').append(save)
+  const pressed = (id, value) => $(id).setAttribute('aria-pressed', String(value))
+
+  async function load(input) {
+    const id = ++token
+    const size = input === crane ? 1254 : 1200
+    let pic
+    try {
+      pic = await picture(input, size, size)
+    } catch (error) {
+      if (id !== token) return
+      if (input === crane) throw error
+      app.say(
+        tr(
+          'Не удалось открыть фото. Выбери изображение JPEG, PNG или WebP.',
+          'Could not open this photo. Choose a JPEG, PNG or WebP image.',
+        ),
+        5500,
+      )
+      return
     }
-    g.restore()
-    for (const dx of [-1, 1])
-      for (const dy of [-1, 1]) {
-        const u = dx > 0 ? x + size : x,
-          v = dy > 0 ? y + size : y
-        line(
-          g,
-          [
-            [u + dx * 4, v],
-            [u + dx * 12, v],
-          ],
-          '#28221599',
-          0.7,
-        )
-        line(
-          g,
-          [
-            [u, v + dy * 4],
-            [u, v + dy * 12],
-          ],
-          '#28221599',
-          0.7,
-        )
-      }
+    if (id !== token) return
+    src = pic.canvas
+    platePixels(pic.getImageData(0, 0, size, size).data, size, a.rgba)
+    e.prepare()
+    render()
   }
-  function draw() {
-    if (!dirty) return
-    dirty = false
-    const { w, h, phone } = app,
-      dual = !phone && !compare
-    const size = dual ? Math.min(h - 151, (w - 174) / 2) : Math.min(h - 188, w - 64)
-    const x = dual ? w / 2 - size - 31 : (w - size) / 2,
-      y = (h - size) / 2 + 7
-    rect(g, 0, 0, w, h, '#dedbd0')
-    title(g, tr('Мастерская туши', 'Ink Engine'), x - 14, y - 58, phone ? 23 : 29, black)
-    mono(
-      g,
-      tr('ОТТИСК', 'PLATE') + '   150 × 150 mm',
-      w - x + 14,
-      y - 58,
-      phone ? 11 : 14,
-      black,
-      'right',
+
+  function metrics(n) {
+    $('regular').textContent = metres(get('original'))
+    $('short').textContent = metres(get('travel'))
+    $('saved').textContent = get('original') > 0 ? get('saving').toFixed(1) + '%' : '—'
+    $('tripOptions').classList.toggle('empty', !get('original'))
+    $('barShort').style.width = 100 - get('saving') + '%'
+    $('drawn').textContent = number(n) + tr(' штрихов', ' strokes') + ' · ' + metres(get('length'))
+    $('route').title =
+      n <= 10
+        ? tr('Точный минимум', 'Exact shortest route')
+        : tr('Лучшая найденная последовательность', 'Best order found')
+    $('initial').title = tr('Исходный порядок штрихов по цветам', 'Original stroke order by ink')
+    $('savedBox').title = tr(
+      'Сравнение расстояний между штрихами. Длина линий сохраняется.',
+      'Compares pen-up travel between strokes. Inked length stays the same.',
     )
+  }
+  function saveLabel() {
+    save.title =
+      tr('Весь рисунок без направляющих. ', 'Complete drawing without guides. ') +
+      $(order).firstChild.textContent
+  }
+  function playLabel() {
+    $('plot').textContent = playing
+      ? tr('Пауза', 'Pause')
+      : progress > 0 && progress < 1
+        ? tr('Дальше', 'Resume')
+        : tr('Рисовать', 'Plot')
+  }
+  function render() {
+    if (!src) return
+    const style = +ink.value
+    e.render(+pitch.value, +tone.value, +mode.value, style === 0 || style === 3)
+    const n = get('strokes')
+    plan = { initial: sheet(a, get, 'initial', n), route: sheet(a, get, 'route', n) }
+    metrics(n)
+    save.disabled = !n
+    $('plot').disabled = timeline.disabled = !n
+    if (get('clipped'))
+      app.say(
+        tr('Достигнут предел штрихов. Увеличь шаг.', 'Stroke limit reached. Increase the spacing.'),
+      )
+    else if (!n)
+      app.say(
+        tr(
+          'Нет штрихов. Увеличь тон или выбери другой снимок.',
+          'No strokes. Raise Tone or choose another image.',
+        ),
+      )
+    else $('message').hidden = true
+    choose(order)
+  }
+
+  function choose(which) {
+    order = which
+    plate = plan[order]
+    if (!!get('shortPath') !== (order === 'route')) e.path(order === 'route')
+    pressed('route', order === 'route')
+    pressed('initial', order === 'initial')
+    saveLabel()
+    show(1)
+    layout()
+  }
+
+  function show(t, running = false) {
+    playing = running && t < 1
+    progress = clamp(t)
+    e.seek(progress)
+    playLabel()
+    timeline.value = Math.round(progress * 1000)
+    dirty = true
+    if (side && !playing) draw()
+  }
+
+  function togglePlot() {
+    if (!plate?.count) return
+    if (compare) {
+      compare = false
+      layout()
+    }
+    show(progress === 1 ? 0 : progress, !playing)
+  }
+  $('plot').onclick = togglePlot
+  timeline.oninput = () => {
+    if (compare) {
+      compare = false
+      layout()
+    }
+    show(timeline.value / 1000)
+  }
+  $('initial').onclick = () => choose('initial')
+  $('route').onclick = () => choose('route')
+  $('compare').onclick = () => {
+    compare = !compare
+    moves = false
+    show(1)
+    layout()
+  }
+  $('travel').onclick = () => {
+    moves = !moves
+    compare = false
+    show(1)
+    layout()
+  }
+
+  function layout() {
+    if (!plate) return
+    dual = app.px >= 720 && !compare
+    $('reference').hidden = !dual
+    pressed('compare', compare)
+    pressed('travel', moves)
+    workbench.classList.toggle('split', compare)
+    $('photoTitle').textContent = moves
+      ? tr('Исходный путь', 'Original pen travel')
+      : tr('Фотография', 'Photograph')
+    $('plotLabel').textContent = compare
+      ? tr('Веди по листу', 'Drag to compare')
+      : moves
+        ? order === 'route'
+          ? tr('Короткий путь', 'Shorter path')
+          : tr('Исходный путь', 'Original path')
+        : tr('Оттиск', 'Print')
+    if (moves && order === 'initial')
+      $('photoTitle').textContent = tr('Короткий путь', 'Shorter pen travel')
+    const wrap = $('proofs')
+    const gap = dual ? Math.max(28, Math.min(54, wrap.clientWidth * 0.04)) : 0
+    const caption = app.px < 720 ? 31 : 41
+    const frame = app.px < 720 ? 23 : 33
+    side = Math.max(
+      16,
+      Math.floor(
+        Math.min(
+          (wrap.clientWidth - gap) / (dual ? 2 : 1) - frame,
+          wrap.clientHeight - caption - frame,
+        ),
+      ),
+    )
+    wrap.style.setProperty('--size', side + 'px')
+    wrap.style.setProperty('--gutter', gap + 'px')
+    for (const canvas of [plateCanvas, $('photo')]) {
+      canvas.width = canvas.height = Math.round(side * Math.max(1.5, app.ratio))
+    }
     if (dual) {
-      plate(x, y, size, true)
-      plate(w / 2 + 31, y, size)
-    } else plate(x, y, size, false, true)
-    pos = { x, y, size, dual }
-    const len = (get('length') / 4000).toFixed(1) + ' m'
-    if (phone) {
-      mono(
-        g,
-        number(get('strokes')) + tr(' штрихов', ' strokes') + '   /   ' + len,
-        w / 2,
-        y + size + 51,
-        14,
-        black,
-        'center',
-      )
-      txt(
-        g,
-        tr('Веди по листу для сравнения', 'Drag across the print to compare'),
-        w / 2,
-        y + size + 79,
-        14,
-        black,
-        'center',
-      )
-      toggle.hidden = true
+      const ctx = context($('photo'))
+      if (moves) plan[order === 'route' ? 'initial' : 'route'].inspect(ctx)
+      else ctx.drawImage(src, 0, 0, 600, 600)
+    }
+    plate.reset()
+    dirty = true
+    draw()
+  }
+
+  function context(canvas) {
+    const g = canvas.getContext('2d', { alpha: false })
+    const scale = canvas.width / 600
+    g.setTransform(scale, 0, 0, scale, 0, 0)
+    g.fillStyle = paper
+    g.fillRect(0, 0, 600, 600)
+    g.lineCap = 'round'
+    return g
+  }
+
+  function draw() {
+    if (!plate || !dirty) return
+    dirty = false
+    const g = context(plateCanvas)
+    const colors = palettes[+ink.value]
+    const thickness = +nib.value
+    if (progress < 1 && get('current') < plate.count) {
+      const { done, up } = plate.preview(g, colors, thickness, moves, side / 600)
+      $('plotted').textContent =
+        (up ? tr('Переход', 'Lift') : tr('Штрих', 'Stroke')) + ' ' + number(done + 1)
     } else {
-      toggle.hidden = false
-      mono(
-        g,
-        dual ? tr('01   ОРИГИНАЛ', '01   ORIGINAL') : tr('ВЕДИ ДЛЯ СРАВНЕНИЯ', 'DRAG TO COMPARE'),
-        x - 14,
-        y + size + 46,
-        14,
-        black,
-      )
-      mono(
-        g,
-        number(get('strokes')) + tr(' штрихов', ' strokes') + '   /   ' + len,
-        w - x + 14,
-        y + size + 46,
-        14,
-        red,
-        'right',
-      )
+      if (moves) plate.inspect(g)
+      else plate.ready(g, colors, thickness)
+      $('plotted').textContent = plate.count ? tr('Готово', 'Complete') : tr('Пусто', 'Empty')
+    }
+    if (compare) {
+      g.save()
+      g.beginPath()
+      g.rect(0, 0, split * 600, 600)
+      g.clip()
+      g.drawImage(src, 0, 0, 600, 600)
+      g.restore()
+      const unit = 600 / side
+      g.fillStyle = '#be4023'
+      g.fillRect(split * 600 - unit, 0, 2 * unit, 600)
+      g.beginPath()
+      g.arc(split * 600, 300, 9 * unit, 0, Math.PI * 2)
+      g.fill()
+      g.fillStyle = paper
+      for (const d of [-1, 1])
+        g.fillRect(split * 600 + d * 2.7 * unit - unit, 300 - 5 * unit, unit * 1.6, unit * 10)
     }
   }
-  function move(p) {
-    if (drag) {
-      split = clamp((p.x - pos.x) / pos.size)
-      dirty = true
-    }
+
+  function splitAt(ev) {
+    if (drag !== ev.pointerId) return
+    const box = plateCanvas.getBoundingClientRect()
+    split = clamp((ev.clientX - box.x) / box.width)
+    dirty = true
+  }
+  plateCanvas.onpointerdown = ev => {
+    if (!compare || drag !== null) return
+    drag = ev.pointerId
+    plateCanvas.setPointerCapture(drag)
+    splitAt(ev)
+  }
+  plateCanvas.onpointermove = splitAt
+  plateCanvas.onpointercancel = plateCanvas.onpointerup = () => {
+    drag = null
   }
   await load(crane)
   return {
+    language() {
+      if (!plate) return
+      metrics(get('strokes'))
+      saveLabel()
+      playLabel()
+      layout()
+    },
     draw,
-    resize() {
-      dirty = true
+    update(dt) {
+      if (playing) show(progress + dt / 12, true)
     },
-    press(p) {
-      if (!pos.dual) {
-        drag = true
-        move(p)
-      } else toggle.click()
-    },
-    move,
-    release() {
-      drag = false
+    resize: layout,
+    pause(on) {
+      if (on && playing) show(progress)
     },
     reset() {
-      mode = style = exposure = 0
-      space = 5
-      thick = 1.55
-      compare = false
-      split = 0.27
-      kind.value = ink.value = '0'
+      order = 'route'
+      compare = moves = false
+      split = 0.4
+      mode.value = ink.value = '0'
       pitch.update(5)
-      gain.update(0)
-      weight.update(thick)
-      toggle.classList.remove('active')
-      load(crane).catch(e => app.say(String(e)))
+      tone.update(0)
+      nib.update(1.55)
+      show(1)
+      load(crane).catch(err => app.say(String(err)))
     },
   }
 }

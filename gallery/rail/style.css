@@ -129,3 +129,471 @@
     padding: 0 6px;
   }
 }
+/* Brass-backed timetable and two stable levers. A route stays legible
+   while the train tail temporarily locks its switch. */
+.rail #extra > * {
+  pointer-events: none;
+}
+.rail #extra .lever:not(:disabled) {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.rail #extra .lever:disabled {
+  opacity: 0.85;
+}
+.rail #extra .scoreboard {
+  border-radius: 8px;
+  gap: 0;
+  padding: 0 6px;
+  max-width: 96vw;
+  border-bottom: 3px solid #c8b582;
+}
+.rail #extra .scoreboard span,
+.rail #extra .scoreboard em {
+  padding: 10px 12px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.rail #extra .scoreboard span {
+  border-right: 1px dashed #bda975;
+}
+.rail #extra #fare {
+  font: 500 14px Plex;
+}
+.rail #extra .flag {
+  transform: translate(-50%, -50%);
+  font: 500 14px Plex;
+  line-height: 1.55;
+  border-radius: 4px;
+  padding: 0 6px;
+  color: #0b211f;
+}
+.rail #extra .station {
+  font-size: 13px;
+  border-radius: 4px;
+}
+.rail #extra .terminal {
+  display: grid;
+  gap: 7px;
+  border-radius: 8px;
+  min-width: 250px;
+  bottom: 50%;
+  transform: translate(-50%, 50%);
+  border-bottom: 5px solid #c8b582;
+}
+.rail #extra .terminal span {
+  font: 800 14px Manrope;
+}
+.rail #extra .instruction {
+  font-size: 13px;
+  padding: 10px 17px;
+  border-radius: 7px;
+  text-wrap: balance;
+  max-width: min(81%, 680px);
+}
+.rail #tools {
+  padding: 9px 10px max(9px, env(safe-area-inset-bottom));
+  gap: 7px;
+}
+.rail #tools button,
+.rail #tools select {
+  min-height: 44px;
+  border-radius: 6px;
+  min-width: 0;
+}
+.rail #tools #routeA,
+.rail #tools #routeB {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 116px;
+  line-height: 1.15;
+  padding: 6px 12px;
+}
+.rail #tools strong {
+  font: 800 14px Manrope;
+}
+.rail #tools small {
+  font: 500 12px Plex;
+  color: #e3e7d8;
+}
+.rail #tools button:disabled {
+  opacity: 0.66;
+}
+.rail #tools button.change {
+  background: #ffe3a3;
+  color: #4c250c;
+  border-color: #ffc365;
+}
+.rail #tools button.change small {
+  color: #853819;
+}
+.rail #tools button.ready {
+  background: #275947;
+  color: #b1fed1;
+  border-color: #95d8ad80;
+}
+.rail #tools #waitGroup[aria-pressed='true'] {
+  border-color: #95d8ad80;
+  color: #b1fed1;
+}
+.rail #tools #routeA {
+  order: -2;
+}
+.rail #tools #routeB {
+  order: -1;
+}
+.rail #message {
+  bottom: 13%;
+  font: 800 13px Manrope;
+  padding: 8px 13px;
+}
+@media (max-width: 850px) {
+  .rail #tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    padding: 6px 7px max(6px, env(safe-area-inset-bottom));
+  }
+  .rail #tools button,
+  .rail #tools select {
+    padding: 0 5px;
+    font-size: 12px;
+    min-width: 0;
+    min-height: 35px;
+  }
+  .rail #tools #routeA,
+  .rail #tools #routeB {
+    min-width: 0;
+    min-height: 46px;
+    padding: 4px;
+  }
+  .rail #tools strong {
+    font-size: 12px;
+  }
+  .rail #tools small {
+    font-size: 11px;
+  }
+  .rail #extra .flag {
+    font-size: 11px;
+    padding: 0 4px;
+  }
+  .rail #extra .scoreboard {
+    top: 8px;
+    left: 8px;
+    max-width: calc(100% - 16px);
+    width: 100%;
+    justify-content: space-between;
+    padding: 0 2px;
+  }
+  .rail #extra .scoreboard span,
+  .rail #extra .scoreboard em,
+  .rail #extra #fare {
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+  .rail #extra .instruction {
+    max-width: calc(100% - 16px);
+    width: 100%;
+    bottom: 8px;
+    line-height: 1.27;
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+  .rail #extra .station {
+    font-size: 11px;
+  }
+}
+@media (max-width: 365px) {
+  .rail #extra .scoreboard span,
+  .rail #extra .scoreboard em,
+  .rail #extra #fare {
+    padding: 7px 5px;
+    font-size: 11px;
+  }
+  .rail #tools small {
+    font-size: 10px;
+  }
+  .rail #tools strong,
+  .rail #tools #waitGroup {
+    font-size: 11px;
+  }
+  .rail #extra .instruction {
+    font-size: 11px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .rail #tools {
+    display: flex;
+    padding: 5px;
+    max-height: none;
+    gap: 6px;
+  }
+  .rail #tools button,
+  .rail #tools select {
+    font-size: 11px;
+    padding: 0 9px;
+    min-height: 36px;
+  }
+  .rail #tools #routeA,
+  .rail #tools #routeB {
+    min-width: 90px;
+    min-height: 38px;
+    gap: 0;
+    padding: 2px;
+  }
+  .rail #tools small {
+    font-size: 10px;
+  }
+  .rail #extra .scoreboard {
+    width: max-content;
+    top: 3px;
+    left: 5px;
+  }
+  .rail #extra .scoreboard span,
+  .rail #extra .scoreboard em,
+  .rail #extra #fare {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .rail #extra .instruction {
+    bottom: 3px;
+    width: max-content;
+    font-size: 11px;
+  }
+}
+.rail #extra #transferRibbon,
+.rail #extra #ticketBook {
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 5px;
+  min-height: 34px;
+  white-space: nowrap;
+  font: 800 13px Manrope;
+  padding: 0 12px;
+}
+.rail #extra #ticketBook {
+  background: #20554a;
+  color: var(--paper);
+  border: 1px solid #134637;
+}
+.rail #extra #ticketBook:hover {
+  background: #123d32;
+}
+.rail #extra .instruction {
+  gap: 12px;
+  padding: 7px 10px 7px 15px;
+}
+.rail #extra #transferRibbon {
+  position: absolute;
+  right: 2vw;
+  top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #e5dcad;
+  border-bottom: 3px solid #c9b986;
+  color: #183e35;
+  background: var(--paper);
+  box-shadow: 0 4px 8px #18372a24;
+}
+.rail #transferRibbon canvas {
+  height: 39px;
+  width: 118px;
+}
+.rail #transferRibbon:hover {
+  outline: 2px solid #15473f;
+}
+.rail #ticketLedger {
+  width: min(452px, 96vw);
+  max-height: 94dvh;
+  overflow: auto;
+  background: #fcf3d9;
+  color: #183e35;
+  padding: 18px;
+  border: 2px solid #b1aa7f;
+  border-radius: 9px;
+  font: 600 14px/1.42 Manrope;
+  touch-action: pan-y;
+}
+.rail #ticketLedger::backdrop {
+  background: #103937ad;
+}
+.rail #ticketLedger .recordHeading,
+.rail #ticketLedger .recordActions,
+.rail #rideStops,
+.rail #ticketStub label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rail #ticketLedger h2,
+.rail #ticketLedger h3 {
+  font: 700 clamp(20px, 4vw, 25px)/1.08 Title;
+  margin: 0;
+}
+.rail #ticketLedger h3 {
+  font-size: 19px;
+}
+.rail #ticketLedger button,
+.rail #ticketLedger select {
+  border-radius: 5px;
+  font: 800 13px Manrope;
+  color: #204734;
+  border: 1px solid #245e4366;
+  min-height: 36px;
+  padding: 0 9px;
+  background: #fff9e8;
+}
+.rail #ticketLedger button:hover {
+  background: #ffe0a2;
+}
+.rail #ticketLedger button[data-save] {
+  background: #184c40;
+  color: #fff4cd;
+}
+.rail #ticketLedger :focus-visible {
+  outline: 3px solid #a55025;
+  outline-offset: 1px;
+}
+.rail #dispatchTotals {
+  font: 500 13px/1.45 Plex;
+  margin: 12px 0;
+}
+.rail #ticketStub {
+  padding: 13px;
+  background: #f6e5bb;
+  border-block: 1px dashed #aa8745;
+}
+.rail #ticketDestination,
+.rail #ticketStatus,
+.rail #rideTimes {
+  display: block;
+  text-align: center;
+  margin: 8px 0 2px;
+}
+.rail #ticketDestination {
+  font-size: 18px;
+}
+.rail #ticketTrip {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.rail #rideTime {
+  width: 100%;
+  display: block;
+  min-height: 26px;
+  accent-color: #286052;
+}
+.rail #rideTimes {
+  font-size: 12px;
+  margin: 0;
+}
+.rail #ticketStatus {
+  font: 500 13px Plex;
+}
+.rail #rideStops {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 12px;
+}
+.rail #rideStops button {
+  font-size: 12px;
+  min-width: 0;
+  padding: 4px 5px;
+}
+.rail #dispatchStudy {
+  margin: 16px 0;
+}
+.rail #dispatchStudy p {
+  font-size: 12px;
+  margin: 4px 0;
+}
+.rail #serviceChoice {
+  font: 500 13px/1.7 Plex;
+}
+.rail #ticketLedger [data-problem] {
+  color: #8e3321;
+  margin: 7px 0;
+}
+.rail #ticketLedger .recordActions {
+  margin-top: 14px;
+}
+.rail #ticketLedger .recordActions button {
+  flex: 1;
+}
+@media (max-width: 850px) {
+  .rail #extra #transferRibbon {
+    top: 48px;
+    right: 8px;
+    left: 8px;
+    justify-content: center;
+    padding: 0 6px;
+    gap: 9px;
+    font-size: 12px;
+  }
+  .rail #transferRibbon canvas {
+    width: 96px;
+    height: 31px;
+  }
+  .rail #extra #ticketBook {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  .rail #extra .instruction {
+    gap: 7px;
+    padding: 5px 6px;
+  }
+}
+@media (max-width: 385px) {
+  .rail #ticketLedger {
+    font-size: 12px;
+    padding: 12px;
+  }
+  .rail #ticketLedger button,
+  .rail #ticketLedger select {
+    font-size: 12px;
+  }
+  .rail #ticketStub {
+    padding: 9px;
+  }
+  .rail #ticketLedger .recordHeading h2 {
+    max-width: 62%;
+  }
+  .rail #dispatchTotals,
+  .rail #serviceChoice,
+  .rail #ticketStatus {
+    font-size: 11px;
+  }
+  .rail #extra #transferRibbon {
+    top: 43px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .rail #extra #transferRibbon {
+    left: auto;
+    right: 5px;
+    top: 3px;
+    min-height: 28px;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .rail #transferRibbon canvas {
+    width: 77px;
+    height: 25px;
+  }
+  .rail #extra #ticketBook {
+    min-height: 26px;
+  }
+  .rail #extra .terminal {
+    padding: 12px;
+    gap: 5px;
+  }
+}
+
+.rail #rideTime {
+  max-width: none;
+}

@@ -2,8 +2,10 @@ import * as T from 'three'
 import { shared } from './sky.mjs'
 
 const arcColor = `
-  uniform float uLead, uWin;
+  uniform float uLead, uWin, uLane;
   vec3 coreColor(){
+    if(uLane>1.5)return vec3(1.,.72,.085);
+    if(uLane>.5)return vec3(1.,.23,.71);
     return mix(mix(vec3(.11,.76,1.),vec3(.11,1.,.945),uLead),vec3(1.,.68,.125),uWin);
   }`
 function archGeometry() {
@@ -121,8 +123,8 @@ const fieldFrag =
 export function portals(scene, u, arrays) {
   const arch = archGeometry(),
     plane = new T.PlaneGeometry(3, 3)
-  const list = Array.from({ length: 7 }, () => {
-    const uniforms = { ...u, uLead: { value: 0 }, uWin: { value: 0 } }
+  function gate(lane) {
+    const uniforms = { ...u, uLead: { value: 0 }, uWin: { value: 0 }, uLane: { value: lane } }
     const ring = new T.Mesh(
       arch,
       new T.ShaderMaterial({
@@ -150,22 +152,42 @@ export function portals(scene, u, arrays) {
     ring.add(field)
     scene.add(ring)
     return ring
-  })
+  }
+  const list = Array.from({ length: 7 }, () => gate(0))
   const at = new T.Vector3()
+  let partners = null,
+    shortcut = null
   return state => {
     const lead = Math.min(state.gate, 23)
-    for (let i = 0; i < list.length; i++) {
-      const m = list[i],
-        j = i + lead - 1
+    if (state.paired && !partners) {
+      partners = Array.from({ length: 5 }, () => gate(1))
+      shortcut = gate(2)
+    }
+    function place(m, j, x, y, radius, active) {
       const depth = arrays['ring.depth'][j] - state.distance
       m.visible = j >= 0 && j < 24 && depth > -22 && depth < 1350
-      if (!m.visible) continue
-      m.position.set(arrays['ring.x'][j], arrays['ring.y'][j], -depth)
-      m.scale.setScalar(arrays['ring.radius'][j])
-      m.material.uniforms.uLead.value = +(j === lead)
+      if (!m.visible) return
+      m.position.set(arrays[x][j], arrays[y][j], -depth)
+      m.scale.setScalar(arrays[radius][j])
+      m.material.uniforms.uLead.value = +active
       m.material.uniforms.uWin.value = +(j === 23)
       m.rotation.z = Math.sin(state.time * 0.42 + j) * 0.139
-      if (j === lead) at.copy(m.position)
+    }
+    for (let i = 0; i < list.length; i++) {
+      const j = lead + i - 1
+      place(list[i], j, 'ring.x', 'ring.y', 'ring.radius', j === lead && !state.aimingCut)
+    }
+    at.copy(list[1].position)
+    if (partners) {
+      for (const [i, m] of partners.entries()) {
+        const j = lead + i - 1
+        if (state.paired) place(m, j, 'ring.partnerX', 'ring.partnerY', 'ring.radius', j === lead)
+        else m.visible = false
+      }
+      if (state.cut) {
+        place(shortcut, lead, 'ring.cutX', 'ring.cutY', 'ring.cutRadius', true)
+        if (state.aimingCut) at.copy(shortcut.position)
+      } else shortcut.visible = false
     }
     return at
   }
