@@ -274,7 +274,9 @@ test "the first shot cancels the extended beginner shield" {
     assert player[0].tossing > 0 && player[0].protection == 0
     restore(0)
     controls[0].keys = 0
-    repeat 209 { trigger(0) }
+    repeat 209 {
+        trigger(0)
+    }
     assert player[0].protection == 1
     trigger(0)
     assert player[0].protection == 0
