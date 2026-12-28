@@ -595,14 +595,6 @@ h2 {
   padding: 14px;
   line-height: 1.55;
 }
-.agentExample summary {
-  color: var(--gold);
-  cursor: pointer;
-  padding: 10px 0;
-}
-.agentExample p {
-  user-select: text;
-}
 .renderSize {
   display: flex;
   justify-content: space-between;

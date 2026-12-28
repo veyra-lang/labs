@@ -344,25 +344,6 @@ async function main() {
       c.net?.send({ type: 'start' })
       return
     }
-    if (name === 'copyTask') {
-      const field = $('requestText')
-      const select = () => {
-        if (!field.isConnected) return
-        const range = document.createRange()
-        range.selectNodeContents(field)
-        const selection = window.getSelection()
-        selection.removeAllRanges()
-        selection.addRange(range)
-        notify('Select Copy to keep the prompt')
-      }
-      if (!navigator.clipboard) select()
-      else
-        navigator.clipboard
-          .writeText(field.textContent)
-          .then(() => notify('Prompt copied'))
-          .catch(select)
-      return
-    }
     if (name === 'copy') {
       const u = new URL(location.href)
       u.search = ''

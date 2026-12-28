@@ -526,16 +526,8 @@ export function modal(c, name) {
     title = 'Spawn protection'
     content =
       '<p>' +
-      'On Easy you get 3.5 seconds to look around. The protection ends when you fire. A second is 60 game steps.' +
-      '</p><pre class="sourceSample" id="sample"></pre><details class="agentExample"><summary>' +
-      'Prompt for an agent' +
-      '</summary><p id="requestText" tabindex="0">' +
-      'In Fizz Riot, give human players 3.5 seconds of protection after spawning on Easy. End it on their first shot or throw. Keep other difficulties and bots unchanged. Test both ways to end protection.' +
-      '</p>' +
-      mainBtn('copyTask', null, 'Copy prompt') +
-      '</details><p>' +
-      'The full file includes movement, bots, collisions, eight modes and tests.' +
-      '</p>' +
+      'On Easy you get 3.5 seconds to look around. Your first shot or throw ends it. The game runs at 60 steps per second.' +
+      '</p><pre class="sourceSample" id="sample"></pre>' +
       mainBtn('download', 'down', 'Save the Veyra source', 'aqua') +
       '<p>Veyra Engine · MITNC-1.0 · Manrope · Russo One · Press Start 2P · fflate</p><details><summary>' +
       'Licences' +

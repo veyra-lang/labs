@@ -55,8 +55,8 @@ async function inventory() {
     if (panel === 'heroes') assert.equal(await page.locator('.faces button').count(), 10)
     if (panel === 'source') {
       assert.match(await page.locator('#sample').innerText(), /fn protectionFrames/)
-      await page.locator('.agentExample summary').click()
-      assert.match(await page.locator('#requestText').innerText(), /3\.5 seconds/)
+      await page.locator('[data-act="download"]').waitFor()
+      assert.doesNotMatch(await page.locator('.panelBody').innerText(),/prompt|coding agent/i)
     }
     await shot(page, panel)
     await button(page, 'close')
@@ -167,8 +167,8 @@ async function multitouch() {
       if (name === 'source') {
         await page.locator('[data-act="settings"]').first().tap()
         await page.locator('.panel [data-act="source"]').tap()
-        await page.locator('.agentExample summary').tap()
-        await page.locator('#requestText').waitFor()
+        await page.locator('#sample').waitFor()
+        await page.locator('[data-act="download"]').waitFor()
       } else if (name !== 'menu') {
         await page
           .locator('[data-act="' + name + '"]')
