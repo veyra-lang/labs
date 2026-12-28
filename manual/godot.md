@@ -121,19 +121,19 @@ The generated player uses Godot materials, lights, shadow maps and a water shade
 
 ## Ship a local build
 
-The macOS builder writes a preset for the current processor. Install the matching [Godot export templates](https://godotengine.org/download/archive/4.8-stable/). From the game's directory, export a locally signed application and check its saved run without opening a window.
+The macOS builder writes a preset for the current processor. Install the matching Godot export templates. From the game's directory, export a locally signed application and check its saved run without opening a window.
 
 ```sh
 godot --headless --export-release macOS ../Garden.app
 ../Garden.app/Contents/MacOS/Veyra --headless -- --verify
 ```
 
-An exported game uses the engine's bundled runtime and the native extension. It needs neither Node.js nor WebAssembly at launch. The supplied preset uses local signing. Before public distribution review [Godot's macOS export guide](https://docs.godotengine.org/en/4.8/tutorials/export/exporting_for_macos.html) and [licence requirements](https://docs.godotengine.org/en/4.8/about/complying_with_licenses.html). **Licences** shows the Veyra terms and the engine's licence and component notices. Add the notices for your own assets.
+An exported game uses the engine's bundled runtime and the native extension. It needs neither Node.js nor WebAssembly at launch. The supplied preset uses local signing. Before public distribution review Godot's macOS export guide and licence requirements. **Licences** shows the Veyra terms and the engine's licence and component notices. Add the notices for your own assets.
 
 This integration was exercised on macOS ARM64. The builder chooses a host-specific filename for Linux and Windows, but these desktop exports have not been tested there. A library for one platform does not run on another. Browser games use the separate [WebAssembly export](studio.md).
 
 ## First import on a build server
 
-New projects contain a small `.godot/extension_list.cfg` so the editor can see the class before scanning scripts. If a checkout omits this folder, open the editor normally once and allow the scan to finish. A fresh extension scan followed by immediate headless shutdown reproduced a crash in Godot 4.8. The symptoms match [Godot issue 111048](https://github.com/godotengine/godot/issues/111048). The generated list avoided the failure in the clean builds here.
+New projects contain a small `.godot/extension_list.cfg` so the editor can see the class before scanning scripts. If a checkout omits this folder, open the editor normally once and allow the scan to finish. A fresh extension scan followed by immediate headless shutdown reproduced a crash in Godot 4.8. The symptoms match Godot issue 111048. The generated list avoided the failure in the clean builds here.
 
-For the native interface itself, see [Godot's GDExtension overview](https://docs.godotengine.org/en/4.8/engine_details/engine_api/gdextension/what_is_gdextension.html) and [the binding source](https://github.com/veyra-lang/labs/tree/main/packages/studio/godot).
+Read [the native interface implementation](https://github.com/veyra-lang/labs/tree/main/packages/studio/godot).

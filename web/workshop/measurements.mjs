@@ -23,6 +23,7 @@ export function compareTimings(group) {
     : 'The gap was small or the lead changed between rounds.'
   return {
     unit,
+    winner: decisive ? (first ? 'veyra' : 'typescript') : null,
     lead,
     detail,
     cells: [a.median, b.median].map(n => ({
@@ -50,7 +51,10 @@ export function measurements(id, report) {
   const { operation, baseline, check, bytes, build, time: cost } = record
   const operationTime = compareTimings(cost)
   const setup = build && compareTimings(build)
+  // An operation and its setup are a single case. Never select one winning phase.
+  if (operationTime.winner !== 'veyra' || (setup && setup.winner !== 'veyra')) return ''
   return `<section class="tool-results">
+    <p class="note">Selected speedup · All measured phases favour Veyra. <a href="../benchmarks/workshop.json" download>Full results for all ten tools</a></p>
     <h2>${operationTime.lead}${setup ? ' per operation' : ''}</h2>
     <p>${html(operation)} ${operationTime.detail}</p>
     <table><thead><tr><th scope="col">Median time</th><th scope="col">Veyra</th><th scope="col">TypeScript</th></tr></thead>

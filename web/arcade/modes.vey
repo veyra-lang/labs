@@ -39,6 +39,13 @@ fn where(i: int) -> int {
     return winnerSpawn
 }
 
+fn protectionFrames(human: bool, level: int) -> int {
+    if !human {
+        return 92
+    }
+    return level == 0 ? 3 * HZ + HZ / 2 : 128
+}
+
 fn restore(i: int) {
     let spot = where(i)
     if spot < 0 {
@@ -57,17 +64,22 @@ fn restore(i: int) {
     player[i].vz = .0
     let direct = atan2(site[3].x - player[i].x, player[i].z - site[3].z)
     var facing = direct
-    // Choose a useful first view rather than staring at the nearest wall.
+    // A freight door or an upper gallery can face away from the objective.
+    // Prefer a broad path. A single long ray can see through a tiny gap.
     if player[i].human {
+        let x = player[i].x
+        let y = player[i].y + STAND - .16
+        let z = player[i].z
         var best = .0
-        for n in 0..17 {
-            let delta = real(n - 8) * .104
+        for n in 0..64 {
+            let delta = real(n - 32) * (PI / 32.0)
             let theta = direct + delta
-            let reach = ray(player[i].x, player[i].y + 1.5,
-                player[i].z, sin(theta), .0, -cos(theta), 28.0)
-            let value = reach * (1.0 - abs(delta) * .64)
+            let reach = ray(x, y, z, sin(theta), .0, -cos(theta), 28.0)
+            let left = ray(x, y, z, sin(theta - .23), .0, -cos(theta - .23), 12.0)
+            let right = ray(x, y, z, sin(theta + .23), .0, -cos(theta + .23), 12.0)
+            let value = (min(left, right) * 1.4 + reach) * (.75 + .25 * cos(delta))
             if value > best {
-                best = value;
+                best = value
                 facing = theta
             }
         }
@@ -94,7 +106,7 @@ fn restore(i: int) {
     player[i].dash = 0
     player[i].dashTime = 0
     player[i].tossing = 0
-    player[i].protection = player[i].human ? 128 : 92
+    player[i].protection = protectionFrames(player[i].human, difficulty)
     player[i].hurt = 0
     player[i].hitAge = 0
     player[i].target = -1

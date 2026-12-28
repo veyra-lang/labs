@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../../packages/engine/render/index.mjs'
 import {
   attach,
   positioned,
@@ -220,13 +220,13 @@ export function blaster(kind, first = false, skin = 0) {
     b(5.1, -6.33, 2.99, 5.2, 3.18, 5.24, dark)
     b(6.76, -8.26, 1.96, 5.4, 3.44, 6.07, accent)
   }
-  const group = new T.Group()
+  const group = new R.Group()
   group.add(h.mesh(), l.mesh(glow))
   group.userData.tip = 5.96 + length
   return group
 }
 export function character(id = 0, team = 0, gun = 0) {
-  const root = new T.Group(),
+  const root = new R.Group(),
     body = positioned(root),
     torso = new Batch(),
     [fur, cream, shadow, trim] = skins[id]

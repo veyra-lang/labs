@@ -2,7 +2,7 @@
 
 Import `project.godot` in Godot 4.8 on the same OS and architecture used for the build. Press F6 on `main.tscn` or F5 to run. The extension is native code. Run only a build from a trusted source.
 
-On a newly generated project, the builder has already listed the extension in `.godot/extension_list.cfg`. If your checkout excludes `.godot`, open the editor normally once and allow the initial scan to complete before using headless commands. Rapid editor shutdown during first discovery can interrupt [extension documentation generation](https://github.com/godotengine/godot/issues/111048). Keep the extension list of an existing project intact.
+On a newly generated project, the builder has already listed the extension in `.godot/extension_list.cfg`. If your checkout excludes `.godot`, open the editor normally once and allow the initial scan to complete before using headless commands. Rapid editor shutdown during first discovery can interrupt extension documentation generation. Keep the extension list of an existing project intact.
 
 The `source` directory contains the project input, C11 emitted by Veyra, the generated method list in `api.json` and the C binding. The Godot header in this folder carries the Godot license. The other Veyra project files use the accompanying MITNC license. Project-specific artwork and code keep their original terms.
 

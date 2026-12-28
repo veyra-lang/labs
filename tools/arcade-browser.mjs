@@ -53,11 +53,53 @@ async function inventory() {
       await page.waitForFunction(() => document.querySelectorAll('.arena img').length === 6)
     if (panel === 'mode') assert.equal(await page.locator('.modes .option').count(), 8)
     if (panel === 'heroes') assert.equal(await page.locator('.faces button').count(), 10)
+    if (panel === 'source') {
+      assert.match(await page.locator('#sample').innerText(), /fn protectionFrames/)
+      await page.locator('.agentExample summary').click()
+      assert.match(await page.locator('#requestText').innerText(), /3\.5 seconds/)
+    }
     await shot(page, panel)
     await button(page, 'close')
   }
-  await button(page, 'language')
-  assert.equal(await page.locator('html').getAttribute('lang'), 'ru')
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en')
+  await button(page, 'settings')
+  await button(page, 'quality-0')
+  await page.waitForFunction(() => riot.view.dimensions[0] <= 1280)
+  await button(page, 'quality-2')
+  await page.waitForFunction(
+    () => riot.view.dimensions[0] === Math.round(innerWidth * devicePixelRatio),
+  )
+  await button(page, 'quality-1')
+  assert.equal(await page.locator('#renderSize').innerText(), '1366 × 768')
+  await button(page, 'close')
+  const frame = await page.evaluate(() => riot.view.frame)
+  const recovery = await page.evaluate(async () => {
+    const { view, canvas } = riot
+    const device = view.gl.getContext()
+    const control = device.getExtension('WEBGL_lose_context')
+    if (!control) return 'extension unavailable'
+    const result = new Promise((ok, fail) => {
+      const timer = setTimeout(() => fail(Error('WebGL context did not recover')), 6000)
+      canvas.addEventListener(
+        'webglcontextrestored',
+        () => {
+          clearTimeout(timer)
+          ok('restored')
+        },
+        { once: true },
+      )
+      canvas.addEventListener(
+        'webglcontextlost',
+        () => setTimeout(() => control.restoreContext(), 50),
+        { once: true },
+      )
+    })
+    control.loseContext()
+    return result
+  })
+  await page.waitForFunction(before => riot.view.frame > before + 5 && !riot.view.gl.lost, frame)
+  assert.equal(await page.evaluate(() => riot.view.gl.getContext().getError()), 0)
+  proof.context = recovery
   await button(page, 'play')
   await page.waitForFunction(() => riot.c.phase === 'play' && riot.vm.s.clock > 8)
   await page.keyboard.down('KeyW')
@@ -78,7 +120,7 @@ async function inventory() {
   })
   await page.waitForFunction(() => riot.c.phase === 'result')
   assert.equal(await page.evaluate(() => riot.vm.a.progress[1]), 1)
-  await shot(page, 'finished-ru')
+  await shot(page, 'finished')
   await button(page, 'leave')
   await page.waitForFunction(() => riot.c.phase === 'menu')
   await page.reload()
@@ -92,10 +134,10 @@ async function inventory() {
   }
   for (let mode = 0; mode < 8; mode++) {
     const map = mode === 7 ? 5 : mode % 4
-    await page.goto(local + '?map=' + map + '&mode=' + mode + '&play=1&lang=ru')
+    await page.goto(local + '?map=' + map + '&mode=' + mode + '&play=1')
     await page.waitForFunction(() => window.riot?.vm.s.clock >= 10)
     assert.equal(await page.evaluate(() => riot.vm.s.mode), mode)
-    await shot(page, 'mode-' + mode + '-ru')
+    await shot(page, 'mode-' + mode)
   }
   proof.offline = { maps: 6, modes: 8, localProgress: true }
   await page.close()
@@ -105,10 +147,11 @@ async function multitouch() {
     hasTouch: true,
     isMobile: true,
     viewport: { width: 390, height: 844 },
-    deviceScaleFactor: 1,
+    deviceScaleFactor: 2,
   })
-  await ready(page, local + '?lang=ru&touch=1')
+  await ready(page, local + '?touch=1')
   await shot(page, 'touch-menu')
+  assert.deepEqual(await page.evaluate(() => riot.view.dimensions), [780, 1688])
   proof.sizes = []
   for (const [width, height] of [
     [320, 568],
@@ -120,15 +163,21 @@ async function multitouch() {
     [844, 390],
   ]) {
     await page.setViewportSize({ width, height })
-    for (const name of ['menu', 'mode', 'map', 'heroes']) {
-      if (name !== 'menu')
+    for (const name of ['menu', 'mode', 'map', 'heroes', 'settings', 'source']) {
+      if (name === 'source') {
+        await page.locator('[data-act="settings"]').first().tap()
+        await page.locator('.panel [data-act="source"]').tap()
+        await page.locator('.agentExample summary').tap()
+        await page.locator('#requestText').waitFor()
+      } else if (name !== 'menu') {
         await page
           .locator('[data-act="' + name + '"]')
           .first()
           .tap()
+      }
       if (name === 'map')
         await page.waitForFunction(() => document.querySelectorAll('.arena img').length === 6)
-      await shot(page, 'ru-' + width + '-' + name)
+      await shot(page, 'narrow-' + width + '-' + name)
       const bad = await page.evaluate(() => {
         const nodes = document.querySelectorAll(
           document.querySelector('.panel') ? '.panel button,.panel input' : '.home button',

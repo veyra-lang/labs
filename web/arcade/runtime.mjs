@@ -139,8 +139,8 @@ export function options(input = {}, maxMap = 5) {
   return {
     map: int('map', 0, maxMap, 0),
     mode: int('mode', 0, 7, 0),
-    level: int('level', 0, 2, 1),
-    count: int('count', 2, 12, 8),
+    level: int('level', 0, 2, 0),
+    count: int('count', 2, 12, 6),
     seconds: int('seconds', 60, 480, 150),
     seed: int('seed', 1, 2147483640, 713),
   }

@@ -2,7 +2,6 @@ import { maps, modes, cast, weapons, quests, levels, teamNames, bindings } from 
 import { logo, ico } from './icons.mjs'
 import { skins } from './cast.mjs'
 import { flavors } from './blocks.mjs'
-export const at = (state, a, b) => (state.ru ? b : a)
 const hex = c => '#' + c.toString(16).padStart(6, '0')
 const arrow = () => '<span class="arr">' + ico('next') + '</span>'
 const badge = (name, i) => '<span class="badge c' + i + '">' + ico(name) + '</span>'
@@ -43,9 +42,7 @@ function face(i) {
   )
 }
 export function home(c) {
-  const { o, vm } = c,
-    L = +c.ru,
-    t = (a, b) => (L ? b : a)
+  const { o, vm } = c
   const level = vm.e.tier(),
     xp = vm.a.progress[0]
   const mode = modes[o.mode],
@@ -66,7 +63,7 @@ export function home(c) {
     '<div class="home"><header><button class="profile" data-act="records">' +
     face(o.skin) +
     '<span><strong>' +
-    t('LV', 'УР') +
+    'LV' +
     ' ' +
     level +
     '</strong><span class="xp"><i style="width:' +
@@ -74,44 +71,43 @@ export function home(c) {
     '%"></i></span></span>' +
     ico('cup') +
     '</button>' +
-    '<div class="tools"><button class="square lang" data-act="language">' +
-    t('RU', 'EN') +
-    '</button>' +
-    square('sound', o.sound ? 'sound' : 'mute', t('Sound', 'Звук')) +
-    square('settings', 'gear', t('Settings', 'Настройки')) +
-    square('full', 'full', t('Fullscreen', 'Во весь экран'), 'fs') +
+    '<div class="tools">' +
+    square('sound', o.sound ? 'sound' : 'mute', 'Sound') +
+    square('settings', 'gear', 'Settings') +
+    square('full', 'full', 'Fullscreen', 'fs') +
     '</div></header>' +
     '<div class="main-col"><div class="word">' +
     logo() +
     '</div><div class="picks">' +
-    pick('mode', mode[4], t('MODE', 'РЕЖИМ'), mode[L]) +
-    pick('map', 'pin', t('MAP', 'КАРТА'), map[L]) +
+    pick('mode', mode.icon, 'MODE', mode.title) +
+    pick('map', 'pin', 'MAP', map.title) +
     '</div>' +
     '<button data-act="play" class="btn play">' +
     ico('play') +
     '<span>' +
-    t('PLAY', 'ИГРАТЬ') +
+    'PLAY' +
     '</span><small>' +
-    t('VS BOTS', 'С БОТАМИ') +
+    'BOTS · ' +
+    levels[o.level].toUpperCase() +
     '</small></button>' +
     '<div class="duo">' +
-    mainBtn('rooms', 'room', t('Friends', 'Друзья'), 'aqua') +
-    mainBtn('heroes', 'gun', t('Loadout', 'Арсенал'), 'lilac') +
+    mainBtn('rooms', 'room', 'Friends', 'aqua') +
+    mainBtn('heroes', 'gun', 'Loadout', 'lilac') +
     '</div>' +
     '<div class="minor"><button data-act="how">' +
-    t('How to play', 'Управление') +
+    'How to play' +
     '</button><button data-act="records">' +
-    t('Challenges', 'Испытания') +
+    'Challenges' +
     '</button></div></div>' +
     '<div class="hero-tabs">' +
-    square('prevSkin', 'back', t('Previous hero', 'Предыдущий герой')) +
+    square('prevSkin', 'back', 'Previous hero') +
     '<button data-act="heroes">' +
-    cast[o.skin][L] +
+    cast[o.skin].title +
     '</button>' +
-    square('nextSkin', 'next', t('Next hero', 'Следующий герой')) +
+    square('nextSkin', 'next', 'Next hero') +
     '</div>' +
     '<button data-act="source" class="source" title="' +
-    t('View Veyra source', 'Открыть код на Veyra') +
+    'View Veyra source' +
     '"><svg viewBox="-4 1 46 46" aria-hidden="true" fill="currentColor"><path d="M19 19Q20 4 38 3L31 19Z"/><path d="M19 19Q20 4 38 3L31 19Z" transform="rotate(120 24 24)"/><path d="M19 19Q20 4 38 3L31 19Z" transform="rotate(240 24 24)"/></svg>Veyra</button></div>'
   )
 }
@@ -142,29 +138,21 @@ function optionsRow(action, label, items, current) {
 export function standings(c, finish = false) {
   const { vm, me } = c,
     { a, s, e } = vm,
-    p = a.player,
-    L = +c.ru,
-    t = (a, b) => (L ? b : a)
+    p = a.player
   const rows = Array.from({ length: s.population }, (_, i) => i).sort(
     (a, b) => e.rank(a) - e.rank(b),
   )
-  const names = [
-    t('Player', 'Игрок'),
-    t('Pops', 'Победы'),
-    t('Down', 'Падения'),
-    t('Help', 'Помощь'),
-    t('Score', 'Очки'),
-  ]
+  const names = ['Player', 'Pops', 'Down', 'Help', 'Score']
   return (
     (e.together()
       ? '<div class="total"><b class="mint">' +
-        teamNames[0][L] +
+        teamNames[0] +
         ' ' +
         s.scoreA +
         '</b><b class="mango">' +
         s.scoreB +
         ' ' +
-        teamNames[1][L] +
+        teamNames[1] +
         '</b></div>'
       : '') +
     '<table class="stand"><thead><tr>' +
@@ -179,9 +167,9 @@ export function standings(c, finish = false) {
           '"><td><b>' +
           face(p.skin[i]) +
           ' ' +
-          cast[p.skin[i]][L] +
+          cast[p.skin[i]].title +
           '</b> <small>' +
-          (i === me ? t('YOU', 'ТЫ') : p.human[i] ? '#' + (i + 1) : t('BOT', 'БОТ')) +
+          (i === me ? 'YOU' : p.human[i] ? '#' + (i + 1) : 'BOT') +
           '</small></td><td>' +
           p.pops[i] +
           '</td><td>' +
@@ -198,20 +186,20 @@ export function standings(c, finish = false) {
       ? '<div class="prize">+' +
         s.reward +
         ' ' +
-        t('XP', 'опыта') +
+        'XP' +
         ' · ' +
-        t('Best streak', 'Лучшая серия') +
+        'Best streak' +
         ' ' +
         p.best[me] +
         ' · ' +
-        t('Accuracy', 'Точность') +
+        'Accuracy' +
         ' ' +
         Math.round((p.hits[me] * 100) / Math.max(1, p.shots[me])) +
         '%</div>'
       : '')
   )
 }
-function rooms(c, L, t) {
+function rooms(c) {
   const o = c.o,
     r = c.netInfo
   if (!r) {
@@ -219,57 +207,48 @@ function rooms(c, L, t) {
       '<div class="stack">' +
       optionsRow(
         'transport',
-        t('Room type', 'Тип комнаты'),
+        'Room type',
         [
-          ['tabs', t('This browser', 'Вкладки')],
-          ['lan', t('Server', 'Сервер')],
+          ['tabs', 'This browser'],
+          ['lan', 'Server'],
         ],
         o.transport,
       ) +
       '<p>' +
       (o.transport === 'tabs'
-        ? t(
-            'Open the same page in a second tab of this browser and enter the room code. Keep the host tab open.',
-            'Открой эту же страницу во второй вкладке того же браузера и введи код комнаты. Оставь вкладку ведущего открытой.',
-          )
-        : t(
-            'Everyone opens the page served by the same Fizz Riot host. The server comes with the game source.',
-            'Все открывают страницу одного сервера Fizz Riot. Сервер входит в исходный код игры.',
-          )) +
+        ? 'Open the same page in a second tab of this browser and enter the room code. Keep the host tab open.'
+        : 'Everyone opens the page served by the same Fizz Riot host. The server comes with the game source.') +
       '</p>' +
       optionsRow(
         'team',
-        t('Team', 'Команда'),
+        'Team',
         [
-          [-1, t('Auto', 'Авто')],
-          [0, teamNames[0][L]],
-          [1, teamNames[1][L]],
+          [-1, 'Auto'],
+          [0, teamNames[0]],
+          [1, teamNames[1]],
         ],
         o.team,
       ) +
       '<div class="infoBox"><b>' +
-      modes[o.mode][L] +
+      modes[o.mode].title +
       ' · ' +
-      maps[o.map][L] +
+      maps[o.map].title +
       '</b><small>' +
-      t('Empty seats are filled by bots.', 'Свободные места займут боты.') +
+      'Empty seats are filled by bots.' +
       '</small></div>' +
-      mainBtn('createRoom', 'room', t('Create room', 'Создать комнату'), 'play') +
+      mainBtn('createRoom', 'room', 'Create room', 'play') +
       '<div class="join"><input id="roomInput" aria-label="' +
-      t('Room code', 'Код комнаты') +
+      'Room code' +
       '" maxlength="6" placeholder="' +
-      t('CODE', 'КОД') +
+      'CODE' +
       '" autocomplete="off" spellcheck="false">' +
-      mainBtn('join', 'next', t('Join', 'Войти'), 'aqua') +
+      mainBtn('join', 'next', 'Join', 'aqua') +
       '</div>' +
       (o.transport === 'lan'
         ? '<details><summary>' +
-          t('How to host', 'Как запустить сервер') +
+          'How to host' +
           '</summary><p>' +
-          t(
-            'From the Veyra checkout, after building the page, run',
-            'Из папки Veyra после сборки страницы запусти',
-          ) +
+          'From the Veyra checkout, after building the page, run' +
           '</p><code>node web/arcade/server.mjs</code><p>http://127.0.0.1:8188/arcade/</p></details>'
         : '') +
       '</div>'
@@ -279,12 +258,12 @@ function rooms(c, L, t) {
     '<div class="stack"><button data-act="copy" class="code">' +
     c.code +
     '<small>' +
-    t('Copy invite', 'Скопировать приглашение') +
+    'Copy invite' +
     '</small></button>' +
     '<b>' +
-    modes[r.config.mode][L] +
+    modes[r.config.mode].title +
     ' · ' +
-    maps[r.config.map][L] +
+    maps[r.config.map].title +
     '</b>' +
     r.players
       .map(
@@ -292,34 +271,32 @@ function rooms(c, L, t) {
           '<div class="guest">' +
           face(p.skin) +
           ' ' +
-          cast[p.skin][L] +
+          cast[p.skin].title +
           ' #' +
           (p.slot + 1) +
-          (p.slot === r.me ? t(' · YOU', ' · ТЫ') : '') +
+          (p.slot === r.me ? ' · YOU' : '') +
           '<span class="' +
           (p.team ? 'mango' : 'mint') +
           '">' +
-          teamNames[p.team][L] +
+          teamNames[p.team] +
           '</span></div>',
       )
       .join('') +
     (r.owner
-      ? mainBtn('launch', 'play', t('Start match', 'Начать матч'), 'play')
-      : '<p>' + t('Waiting for the host to start.', 'Ждём старта от ведущего.') + '</p>') +
-    mainBtn('leave', 'back', t('Leave room', 'Покинуть комнату')) +
+      ? mainBtn('launch', 'play', 'Start match', 'play')
+      : '<p>' + 'Waiting for the host to start.' + '</p>') +
+    mainBtn('leave', 'back', 'Leave room') +
     '</div>'
   )
 }
 export function modal(c, name) {
-  const { o, vm } = c,
-    L = +c.ru,
-    t = (a, b) => (L ? b : a)
+  const { o, vm } = c
   let title = '',
     content = '',
     size = 'normal'
   if (name === 'mode') {
     size = 'wide'
-    title = t('Pick a mode', 'Выбери режим')
+    title = 'Pick a mode'
     content =
       '<div class="modes">' +
       modes
@@ -330,30 +307,30 @@ export function modal(c, name) {
             '" data-act="rule-' +
             i +
             '">' +
-            badge(m[4], i) +
+            badge(m.icon, i) +
             '<span><b>' +
-            m[L] +
+            m.title +
             '</b><small>' +
-            m[L + 2] +
+            m.hint +
             '</small></span></button>',
         )
         .join('') +
       '</div>' +
       optionsRow(
         'level',
-        t('Bots', 'Боты'),
-        levels.map((a, i) => [i, a[L]]),
+        'Bots',
+        levels.map((a, i) => [i, a]),
         o.level,
       ) +
       optionsRow(
         'count',
-        t('Players', 'Игроки'),
+        'Players',
         [2, 4, 6, 8, 10, 12].map(i => [i, i]),
         o.count,
       ) +
       optionsRow(
         'seconds',
-        t('Time limit', 'Время игры'),
+        'Time limit',
         [
           [90, '1:30'],
           [150, '2:30'],
@@ -363,7 +340,7 @@ export function modal(c, name) {
       )
   } else if (name === 'map') {
     size = 'wide'
-    title = t('Pick an arena', 'Выбери арену')
+    title = 'Pick an arena'
     content =
       '<div class="maps">' +
       [5, 4, 0, 1, 2, 3]
@@ -379,31 +356,31 @@ export function modal(c, name) {
             '">' +
             (c.covers[i] ? '<img alt="" src="' + c.covers[i] + '">' : ico('pin')) +
             '</div><b>' +
-            maps[i][L] +
+            maps[i].title +
             '</b><small>' +
-            maps[i][L + 2] +
+            maps[i].hint +
             '</small></button>',
         )
         .join('') +
       '</div>' +
-      mainBtn('area-6', 'reload', maps[6][L], 'aqua')
+      mainBtn('area-6', 'reload', maps[6].title, 'aqua')
   } else if (name === 'heroes') {
     size = 'wardrobe'
-    title = t('Loadout', 'Арсенал')
+    title = 'Loadout'
     content =
       '<div class="selection"><h3>' +
-      cast[o.skin][L] +
+      cast[o.skin].title +
       '</h3><span>' +
-      cast[o.skin][L + 2] +
+      cast[o.skin].hint +
       '</span></div>' +
       '<div class="faces">' +
       cast
         .map(
           (m, i) =>
             '<button title="' +
-            m[L] +
+            m.title +
             '" aria-label="' +
-            m[L] +
+            m.title +
             '" class="' +
             (o.skin === i ? 'selected ' : '') +
             (vm.e.openSkin(i) ? '' : 'locked') +
@@ -411,7 +388,7 @@ export function modal(c, name) {
             i +
             '">' +
             face(i) +
-            (vm.e.openSkin(i) ? '' : '<small>' + t('LV ', 'УР ') + vm.e.required(i) + '</small>') +
+            (vm.e.openSkin(i) ? '' : '<small>' + 'LV ' + vm.e.required(i) + '</small>') +
             '</button>',
         )
         .join('') +
@@ -429,26 +406,26 @@ export function modal(c, name) {
             '">' +
             ico('gun') +
             '</i>' +
-            w[L] +
+            w.title +
             '</button>',
         )
         .join('') +
       '</div><p>' +
-      weapons[o.gun][L + 2] +
+      weapons[o.gun].hint +
       '</p>' +
-      mainBtn('close', 'check', t('Ready', 'Готово'), 'play')
+      mainBtn('close', 'check', 'Ready', 'play')
   } else if (name === 'records') {
     const p = vm.a.progress
-    title = t('Challenges', 'Испытания')
+    title = 'Challenges'
     size = 'wide'
     content =
       '<div class="summary">' +
       [
-        [p[1], t('Matches', 'Матчи')],
-        [p[2], t('Wins', 'Победы')],
-        [p[3], t('Pops', 'Хлопки')],
-        [p[4], t('Assists', 'Помощь')],
-        [vm.e.tier(), t('Level', 'Уровень')],
+        [p[1], 'Matches'],
+        [p[2], 'Wins'],
+        [p[3], 'Pops'],
+        [p[4], 'Assists'],
+        [vm.e.tier(), 'Level'],
       ]
         .map(v => '<span><b>' + v[0] + '</b>' + v[1] + '</span>')
         .join('') +
@@ -465,7 +442,7 @@ export function modal(c, name) {
             '">' +
             ico(done ? 'check' : 'star') +
             '<span>' +
-            q[L] +
+            q +
             '</span><b>' +
             current +
             '/' +
@@ -475,128 +452,124 @@ export function modal(c, name) {
         })
         .join('') +
       '</div><p>' +
-      t(
-        'Each challenge adds 80 XP. Your progress stays on this device.',
-        'За каждое испытание начисляется 80 очков опыта. Прогресс хранится на этом устройстве.',
-      ) +
+      'Each challenge adds 80 XP. Your progress stays on this device.' +
       '</p>' +
       '<details><summary>' +
-      t('Personal bests by mode', 'Личные рекорды по режимам') +
+      'Personal bests by mode' +
       '</summary>' +
       modes
-        .map((m, i) => '<div class="choiceRow">' + m[L] + '<b>' + p[11 + i] + '</b></div>')
+        .map((m, i) => '<div class="choiceRow">' + m.title + '<b>' + p[11 + i] + '</b></div>')
         .join('') +
       '</details>'
   } else if (name === 'rooms') {
-    title = t('Friends', 'Друзья')
-    content = rooms(c, L, t)
+    title = 'Friends'
+    content = rooms(c)
   } else if (name === 'settings') {
-    title = t('Settings', 'Настройки')
+    title = 'Settings'
     const toggle = (key, label) =>
       optionsRow(
         key,
         label,
         [
-          [0, t('Off', 'Выкл')],
-          [1, t('On', 'Вкл')],
+          [0, 'Off'],
+          [1, 'On'],
         ],
         +o[key],
       )
     content =
       optionsRow(
+        'level',
+        'Bots',
+        levels.map((a, i) => [i, a]),
+        o.level,
+      ) +
+      optionsRow(
         'quality',
-        t('Detail', 'Детализация'),
+        'Graphics',
         [
-          [0, t('Fast', 'Низкая')],
-          [1, t('Pixel', 'Пиксели')],
-          [2, t('Sharp', 'Чётко')],
+          [0, 'Fast'],
+          [1, 'Auto'],
+          [2, 'Sharp'],
         ],
         o.quality,
       ) +
+      '<div class="renderSize"><span>' +
+      'Rendered frame' +
+      '</span><b id="renderSize">' +
+      c.view.dimensions.join(' × ') +
+      '</b></div>' +
       '<label class="choiceRow"><span>' +
-      t('Sensitivity', 'Чувствительность') +
+      'Sensitivity' +
       '</span><input id="sensitivity" type="range" min="20" max="200" value="' +
       o.sensitivity +
       '"></label>' +
-      toggle('sound', t('Effects', 'Звуки')) +
-      toggle('touch', t('Touch controls', 'Сенсорное управление')) +
-      (o.touch ? toggle('steady', t('Touch aim assist', 'Помощь при прицеливании')) : '') +
-      toggle('reduced', t('Less motion', 'Меньше движения')) +
-      optionsRow(
-        'language',
-        t('Language', 'Язык'),
-        [
-          [0, 'English'],
-          [1, 'Русский'],
-        ],
-        L,
-      ) +
-      (c.phase === 'menu' ? mainBtn('source', 'list', t('Veyra source', 'Код на Veyra')) : '') +
-      mainBtn('close', 'check', t('Done', 'Готово'), 'aqua')
+      toggle('sound', 'Effects') +
+      toggle('touch', 'Touch controls') +
+      (o.touch ? toggle('steady', 'Touch aim assist') : '') +
+      toggle('reduced', 'Less motion') +
+      (c.phase === 'menu' ? mainBtn('source', 'list', 'Veyra source') : '') +
+      mainBtn('close', 'check', 'Done', 'aqua')
   } else if (name === 'how') {
-    title = t('Controls', 'Управление')
+    title = 'Controls'
     content =
       '<p>' +
-      t(
-        'Click to capture the mouse. Drag to turn if the cursor stays visible. On a touchscreen use the left pad to move and swipe the right side to aim.',
-        'Нажми на игру, чтобы захватить мышь. Если курсор остался на экране, веди мышью с зажатой кнопкой. На сенсорном экране двигайся левым стиком, целься касанием справа.',
-      ) +
+      'Click to capture the mouse. Drag to turn if the cursor stays visible. On a touchscreen use the left pad to move and swipe the right side to aim.' +
       '</p><div class="bindings">' +
       bindings
-        .map(row => '<div><kbd>' + row[0] + '</kbd><span>' + row[L + 1] + '</span></div>')
+        .map(row => '<div><kbd>' + row[0] + '</kbd><span>' + row[1] + '</span></div>')
         .join('') +
       '</div>' +
       '<p>' +
-      t(
-        'Walk into ladders to climb. Duck to crawl through vents. Jump pads launch you. Pick up hearts, shields and speed cans.',
-        'Двигайся к лестнице, чтобы подняться. В вентиляции присядь. На трамплине взлетишь. Собирай сердечки, щиты и банки ускорения.',
-      ) +
+      'Walk into ladders to climb. Duck to crawl through vents. Jump pads launch you. Pick up hearts, shields and speed cans.' +
       '</p>'
   } else if (name === 'source') {
-    title = 'Fizz Riot × Veyra'
+    title = 'Spawn protection'
     content =
       '<p>' +
-      t(
-        'The arenas, controls, bot decisions, movement, collisions, blasters and match rules run in the same Veyra module on each host.',
-        'Арены, управление, решения ботов, движение, столкновения, бластеры и правила матча работают в одном модуле Veyra.',
-      ) +
+      'On Easy you get 3.5 seconds to look around. The protection ends when you fire. A second is 60 game steps.' +
+      '</p><pre class="sourceSample" id="sample"></pre><details class="agentExample"><summary>' +
+      'Prompt for an agent' +
+      '</summary><p id="requestText" tabindex="0">' +
+      'In Fizz Riot, give human players 3.5 seconds of protection after spawning on Easy. End it on their first shot or throw. Keep other difficulties and bots unchanged. Test both ways to end protection.' +
       '</p>' +
-      mainBtn('download', 'down', t('Save the Veyra source', 'Сохранить код на Veyra'), 'aqua') +
-      '<p>MITNC-1.0 · Manrope · Russo One · Press Start 2P · Three.js</p><details><summary>' +
-      t('Licences', 'Лицензии') +
+      mainBtn('copyTask', null, 'Copy prompt') +
+      '</details><p>' +
+      'The full file includes movement, bots, collisions, eight modes and tests.' +
+      '</p>' +
+      mainBtn('download', 'down', 'Save the Veyra source', 'aqua') +
+      '<p>Veyra Engine · MITNC-1.0 · Manrope · Russo One · Press Start 2P · fflate</p><details><summary>' +
+      'Licences' +
       '</summary><pre id="notices"></pre></details>'
   } else if (name === 'pause') {
-    title = c.net ? t('Match in progress', 'Матч продолжается') : t('Paused', 'Пауза')
+    title = c.net ? 'Match in progress' : 'Paused'
     content =
       '<div class="stack"><p>' +
-      modes[vm.s.mode][L + 2] +
+      modes[vm.s.mode].hint +
       '</p>' +
-      mainBtn('resume', 'play', t('Resume', 'Вернуться'), 'play') +
-      mainBtn('how', 'list', t('Controls', 'Управление')) +
-      mainBtn('settings', 'gear', t('Settings', 'Настройки')) +
-      (c.net
-        ? mainBtn('copy', 'room', t('Copy invite', 'Скопировать приглашение'))
-        : mainBtn('restart', 'reload', t('Restart', 'Заново'))) +
-      mainBtn('leave', 'back', t('Back to lobby', 'В меню')) +
+      mainBtn('resume', 'play', 'Resume', 'play') +
+      mainBtn('how', 'list', 'Controls') +
+      mainBtn('settings', 'gear', 'Settings') +
+      (c.net ? mainBtn('copy', 'room', 'Copy invite') : mainBtn('restart', 'reload', 'Restart')) +
+      mainBtn('leave', 'back', 'Back to lobby') +
       '</div>'
   } else if (name === 'board' || name === 'result') {
     size = 'board'
     const finish = name === 'result'
     title = !finish
-      ? t('Scoreboard', 'Таблица')
+      ? 'Scoreboard'
       : vm.s.result === -1
-        ? t('Draw', 'Ничья')
+        ? 'Draw'
         : vm.e.won(c.me)
-          ? t('Victory!', 'Победа!')
-          : t('Round over', 'Матч окончен')
+          ? 'Victory!'
+          : 'Round over'
     content =
       standings(c, finish) +
       (finish
         ? '<div class="duo">' +
-          mainBtn('leave', 'back', t('Lobby', 'Меню')) +
+          mainBtn('leave', 'back', 'Lobby') +
           (c.net && !c.netInfo.owner
-            ? '<small>' + t('Waiting for a rematch', 'Ждём реванша') + '</small>'
-            : mainBtn(c.net ? 'launch' : 'restart', 'reload', t('Rematch', 'Реванш'), 'play')) +
+            ? '<small>' + 'Waiting for a rematch' + '</small>'
+            : mainBtn(c.net ? 'launch' : 'restart', 'reload', 'Rematch', 'play')) +
           '</div>'
         : '')
   }
@@ -606,7 +579,7 @@ export function modal(c, name) {
     '"><section role="dialog" aria-modal="true" aria-labelledby="modalHeading" class="panel"><div class="panelHeader"><h2 id="modalHeading">' +
     title +
     '</h2>' +
-    (name === 'result' ? '' : square('close', 'close', t('Close', 'Закрыть'))) +
+    (name === 'result' ? '' : square('close', 'close', 'Close')) +
     '</div><div class="panelBody">' +
     content +
     '</div></section></div>'

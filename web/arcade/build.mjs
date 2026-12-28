@@ -12,28 +12,24 @@ function faces(root) {
     ['Display', 'russo-one', 400],
     ['Body', 'manrope', 800],
   ]) {
-    for (const [locale, range] of [
-      ['latin', 'U+0000-024F,U+2000-206F,U+20AC,U+2190-21FF,U+2212'],
-      ['cyrillic', 'U+0400-052F,U+2116'],
-    ]) {
-      const f = resolve(
-        root,
-        'node_modules/@fontsource',
-        font,
-        'files',
-        font + '-' + locale + '-' + weight + '-normal.woff2',
-      )
-      css +=
-        '@font-face{font-family:' +
-        family +
-        ';font-weight:' +
-        weight +
-        ';font-display:swap;unicode-range:' +
-        range +
-        ';src:url(data:font/woff2;base64,' +
-        read(f).toString('base64') +
-        ') format("woff2")}\n'
-    }
+    const range = 'U+0000-024F,U+2000-206F,U+20AC,U+2190-21FF,U+2212'
+    const f = resolve(
+      root,
+      'node_modules/@fontsource',
+      font,
+      'files',
+      font + '-latin-' + weight + '-normal.woff2',
+    )
+    css +=
+      '@font-face{font-family:' +
+      family +
+      ';font-weight:' +
+      weight +
+      ';font-display:swap;unicode-range:' +
+      range +
+      ';src:url(data:font/woff2;base64,' +
+      read(f).toString('base64') +
+      ') format("woff2")}\n'
   }
   return css
 }
@@ -46,20 +42,20 @@ export async function buildArcade(
   const program = await compileArcade(root)
   const assets = [
     resolve(root, 'LICENSE'),
-    ...[
-      'three',
-      'fflate',
-      '@fontsource/press-start-2p',
-      '@fontsource/russo-one',
-      '@fontsource/manrope',
-    ].map(p => resolve(root, 'node_modules', p, 'LICENSE')),
+    ...['fflate', '@fontsource/press-start-2p', '@fontsource/russo-one', '@fontsource/manrope'].map(
+      p => resolve(root, 'node_modules', p, 'LICENSE'),
+    ),
   ]
   const credits = assets.map(text).join('\n\n')
+  const source = code()
+  const excerpt = source.match(/fn protectionFrames\([\s\S]*?\n\}/)?.[0]
+  if (!excerpt) throw Error('Refresh the in-game source excerpt.')
   const bundle = await build({
     entryPoints: [resolve(dir, entry)],
     format: 'iife',
     platform: 'browser',
     bundle: true,
+    metafile: true,
     write: false,
     minify: true,
     target: 'es2022',
@@ -71,6 +67,7 @@ export async function buildArcade(
     },
     define: {
       __RIOT_INSPECT__: String(inspect),
+      __SPAWN_EXAMPLE__: JSON.stringify(excerpt),
       __RIOT__: JSON.stringify(Buffer.from(program).toString('base64')),
       __VEYRA_CODE__: JSON.stringify(
         text(assets[0])
@@ -78,10 +75,14 @@ export async function buildArcade(
           .map(line => '// ' + line)
           .join('\n') +
           '\n' +
-          code(),
+          source,
       ),
     },
   })
+  const files = Object.keys(bundle.metafile.inputs).map(name => name.replaceAll('\\', '/'))
+  const render = files.some(name => name.endsWith('engine/render/renderer.mjs'))
+  if (!render || files.some(name => name.includes('node_modules/three/')))
+    throw Error('Fizz Riot must use the Veyra renderer.')
   const inline = source => source.replace(/<\/script/gi, '<\\/script')
   const page = text(join(dir, 'screen.html'))
     .replace('/*STYLES*/', () => faces(root) + text(join(dir, 'style.css')))

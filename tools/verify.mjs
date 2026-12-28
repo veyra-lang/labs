@@ -65,6 +65,7 @@ async function browsers() {
       ['ts-playground-test'],
     ]
     for (const [name, ...args] of jobs) node('tools/' + name + '.mjs', url, ...args)
+    node('tools/arcade-browser.mjs')
     node('tools/projects-test.mjs', '--browser')
     node('tools/projects-test.mjs', '--browser', '--webkit')
   } finally {
@@ -79,6 +80,8 @@ if (suite !== 'browser') {
   task('check:types')
   task('check:typescript')
   node('bench/prompts/report.mjs', '--replay')
+  node('tools/render-program.mjs', '--check')
+  node('tools/render-shapes.mjs', '--check')
   node('tools/arena-map/art.mjs', '--check')
   node('tools/arena-map/pack.mjs', 'dusk', '--check')
   run(npm, 'test')

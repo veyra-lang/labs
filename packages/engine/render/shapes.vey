@@ -1,0 +1,594 @@
+// Veyra renderer. Indexed surface patches, in right-handed coordinates.
+// The fixed scratch buffers work in slices, independent of mesh resolution.
+const BATCH = 768
+const VECTORS = BATCH * 3
+const MAX_PROFILE = 1024
+const TAU = 6.28318530718
+const PI = 3.14159265359
+const PLANE = 0
+const SIDE = 1
+const BALL = 2
+const DISC = 3
+const HEAD = 4
+const FOOT = 5
+const TUBE = 6
+const SPIN = 7
+const FRONT = 8
+const BACK = 9
+const EAST = 10
+const WEST = 11
+const UP = 12
+const DOWN = 13
+
+buffer positions: real[VECTORS]
+buffer normals: real[VECTORS]
+buffer uv: real[BATCH * 2]
+buffer indices: int[BATCH * 6]
+buffer profileR: real[MAX_PROFILE]
+buffer profileY: real[MAX_PROFILE]
+
+state emitted = 0
+state facet = 0
+state columns = 0
+state rows = 0
+state a = .0
+state b = .0
+state c = .0
+state start = .0
+state span = .0
+state polar = .0
+state sweep = .0
+state roundness = .0
+
+pub fn patch(kind: int, nu: int, nv: int, x: real, y: real, z: real, phi: real,
+    arc: real, theta: real, elevation: real, edge: real) {
+    facet = kind
+    columns = nu
+    rows = nv
+    a = x
+    b = y
+    c = z
+    start = phi
+    span = arc
+    polar = theta
+    sweep = elevation
+    roundness = edge
+}
+
+fn put(i: int, x: real, y: real, z: real, nx: real,
+    ny: real, nz: real, u: real, v: real) {
+    let n = i * 3
+    positions[n] = x
+    positions[n + 1] = y
+    positions[n + 2] = z
+    normals[n] = nx
+    normals[n + 1] = ny
+    normals[n + 2] = nz
+    uv[2 * i] = u
+    uv[2 * i + 1] = v
+}
+
+fn triangle(i: int, j: int, k: int) {
+    indices[emitted] = i
+    indices[emitted + 1] = j
+    indices[emitted + 2] = k
+    emitted += 3
+}
+
+fn inset(t: real, d: real, n: int) -> real {
+    if roundness <= .0 {
+        return (t - .5) * d
+    }
+    let s = real(n / 2)
+    let step = t * real(n)
+    if step <= s {
+        return -.5 * d + roundness * step / s
+    }
+    return .5 * d - roundness * (real(n) - step) / s
+}
+
+fn face(i: int, x: real, y: real, z: real, nx: real,
+    ny: real, nz: real, u: real, v: real) {
+    let r = roundness
+    if r <= .0 {
+        put(i, x, y, z, nx, ny, nz, u, v);
+        return
+    }
+    let hx = max(.0, a * .5 - r)
+    let hy = max(.0, b * .5 - r)
+    let hz = max(.0, c * .5 - r)
+    let px = clamp(x, -hx, hx)
+    let py = clamp(y, -hy, hy)
+    let pz = clamp(z, -hz, hz)
+    let dx = x - px
+    let dy = y - py
+    let dz = z - pz
+    let length = max(.0000001, sqrt(dx * dx + dy * dy + dz * dz))
+    put(i, px + dx * r / length, py + dy * r / length, pz + dz * r / length,
+        dx / length, dy / length, dz / length, u, v)
+}
+
+fn cube(i: int, u: real, v: real) {
+    let h = facet == EAST || facet == WEST ? c : a
+    let d = facet == UP || facet == DOWN ? c : b
+    let p = inset(u, h, columns)
+    let q = inset(v, d, rows)
+    if facet == FRONT {
+        face(i, p, q, c * .5, .0, .0, 1.0, u, v)
+    }
+    else if facet == BACK {
+        face(i, -p, q, -c * .5, .0, .0, -1.0, u, v)
+    }
+    else if facet == EAST {
+        face(i, a * .5, q, -p, 1.0, .0, .0, u, v)
+    }
+    else if facet == WEST {
+        face(i, -a * .5, q, p, -1.0, .0, .0, u, v)
+    }
+    else if facet == UP {
+        face(i, p, b * .5, -q, .0, 1.0, .0, u, v)
+    }
+    else {
+        face(i, p, -b * .5, q, .0, -1.0, .0, u, v)
+    }
+}
+
+fn atPole(j: int) -> bool {
+    if facet == SIDE {
+        return (j == 0 && b == .0) || (j == rows && a == .0)
+    }
+    if facet == BALL {
+        return (j == 0 && polar + sweep >= PI - .0000002) ||
+            (j == rows && polar <= .0000002)
+    }
+    if facet == HEAD || facet == FOOT {
+        return j == rows
+    }
+    if facet == DISC {
+        return a == .0 && j == rows
+    }
+    if facet == SPIN {
+        return profileR[j] == .0
+    }
+    return false
+}
+
+fn samplePoint(i: int, j: int, u: real, v: real) {
+    if facet == PLANE {
+        put(i, (u - .5) * a, (v - .5) * b, .0, .0, .0, 1.0, u, v)
+        return
+    }
+    if facet >= FRONT {
+        cube(i, u, v);
+        return
+    }
+    let angle = u == 1.0 && abs(span - TAU) < .000001 ? start : start + u * span
+    let sn = sin(angle)
+    let cs = cos(angle)
+    if facet == SIDE {
+        let r = mix(b, a, v)
+        let h = sqrt(sqr(b - a) + c * c)
+        put(i, sn * r, (v - .5) * c, cs * r, sn * c / h, (b - a) / h, cs * c / h, u, v)
+    } else if facet == HEAD || facet == FOOT {
+        let sign = facet == HEAD ? 1.0 : -1.0
+        let r = 1.0 - v
+        let x = sn * r
+        let z = cs * r
+        put(i, x * a, sign * c * .5, z * a,
+            .0, sign, .0, .5 + .5 * x, .5 - .5 * sign * z)
+    } else if facet == DISC {
+        let r = mix(b, a, v)
+        put(i, cs * r, sn * r, .0, .0, .0, 1.0, .5 +
+                .5 * cs * r / b, .5 + .5 * sn * r / b)
+    } else if facet == BALL {
+        let theta = polar + (1.0 - v) * sweep
+        let ring = atPole(j) ? .0 : sin(theta)
+        let x = -cs * ring
+        let y = cos(theta)
+        let z = sn * ring
+        put(i, a * x, a * y, a * z, x, y, z, u, v)
+    } else if facet == TUBE {
+        let beta = v == 1.0 ? .0 : TAU * v
+        let outer = cos(beta)
+        let rise = sin(beta)
+        let r = a + b * outer
+        put(i, r * cs, r * sn, b * rise, outer * cs, outer * sn, rise, u, v)
+    } else if facet == SPIN {
+        let prev = max(0, j - 1)
+        let next = min(rows, j + 1)
+        let dy = profileY[next] - profileY[prev]
+        let dr = profileR[next] - profileR[prev]
+        let length = max(.00000001, sqrt(dy * dy + dr * dr))
+        put(i, sn * profileR[j], profileY[j], cs * profileR[j],
+            sn * dy / length, -dr / length, cs * dy / length, u, v)
+    }
+}
+
+pub fn emit(first: int, count: int, offset: int) -> int {
+    emitted = 0
+    let stride = columns + 1
+    for i in 0..count {
+        let k = first + i
+        let x = k % stride
+        let j = k / stride
+        let u = real(x) / real(columns)
+        let v = real(j) / real(rows)
+        samplePoint(i, j, u, v)
+        if x == columns || j == rows {
+            continue
+        }
+        let p = k + offset
+        let q = p + stride
+        if facet == FOOT {
+            triangle(p, q, p + 1)
+            continue
+        }
+        if !atPole(j) {
+            triangle(p, p + 1, q)
+        }
+        if !atPole(j + 1) {
+            triangle(q, p + 1, q + 1)
+        }
+    }
+    return emitted
+}
+
+// Construct regular solids from their symmetric point sets. A supporting
+// face contributes one fan rooted at its lowest numbered corner. Testing a
+// nearest-neighbour edge on the far side also handles pentagonal faces.
+field corner[20] { x: real, y: real, z: real }
+field fan[40] { p: int, q: int, r: int, nx: real, ny: real, nz: real }
+
+state cornerCount = 0
+state fanCount = 0
+state lastFamily = 0
+
+fn vertex(x: real, y: real, z: real) {
+    let d = sqrt(x * x + y * y + z * z)
+    let i = cornerCount
+    corner[i].x = x / d
+    corner[i].y = y / d
+    corner[i].z = z / d
+    cornerCount += 1
+}
+
+fn gap(i: int, j: int) -> real =
+    sqr(corner[i].x - corner[j].x) + sqr(corner[i].y - corner[j].y) +
+    sqr(corner[i].z - corner[j].z)
+
+fn dotCorner(i: int, x: real, y: real, z: real) -> real =
+    corner[i].x * x + corner[i].y * y + corner[i].z * z
+
+fn support(i: int, j: int, k: int) {
+    let ux = corner[j].x - corner[i].x
+    let uy = corner[j].y - corner[i].y
+    let uz = corner[j].z - corner[i].z
+    let vx = corner[k].x - corner[i].x
+    let vy = corner[k].y - corner[i].y
+    let vz = corner[k].z - corner[i].z
+    let x = uy * vz - uz * vy
+    let y = uz * vx - ux * vz
+    let z = ux * vy - uy * vx
+    let d = dotCorner(i, x, y, z)
+    if abs(d) < .00001 {
+        return
+    }
+    let sign = d < .0 ? -1.0 : 1.0
+    for m in 0..cornerCount {
+        let residual = (dotCorner(m, x, y, z) - d) * sign
+        if residual > .00001 || (m < i && abs(residual) < .00001) {
+            return
+        }
+    }
+    let f = fanCount
+    let scale = sign / sqrt(x * x + y * y + z * z)
+    fan[f].p = i
+    fan[f].q = d < .0 ? k : j
+    fan[f].r = d < .0 ? j : k
+    fan[f].nx = x * scale
+    fan[f].ny = y * scale
+    fan[f].nz = z * scale
+    fanCount += 1
+}
+
+pub fn regular(sides: int) -> int {
+    if sides == lastFamily {
+        return fanCount
+    }
+    lastFamily = sides
+    fanCount = 0
+    cornerCount = 0
+    if sides == 8 {
+        for j in 0..2 {
+            let d = j == 0 ? -1.0 : 1.0
+            vertex(d, .0, .0)
+            vertex(.0, d, .0)
+            vertex(.0, .0, d)
+        }
+    } else {
+        let golden = (1.0 + sqrt(5.0)) * .5
+        for j in 0..4 {
+            let x = j % 2 == 0 ? 1.0 : -1.0
+            let y = j < 2 ? 1.0 : -1.0
+            if sides == 4 {
+                vertex(x, y, x * y);
+                continue
+            }
+            let u = sides == 12 ? x / golden : x
+            let v = y * golden
+            vertex(.0, u, v)
+            vertex(v, .0, u)
+            vertex(u, v, .0)
+            if sides == 12 {
+                vertex(x, y, -1.0)
+                vertex(x, y, 1.0)
+            }
+        }
+    }
+    var edge = 9.0
+    for i in 1..cornerCount {
+        edge = min(edge, gap(0, i))
+    }
+    for i in 0..cornerCount {
+        for j in i + 1..cornerCount {
+            for k in j + 1..cornerCount {
+                if gap(j, k) < edge + .0001 {
+                    support(i, j, k)
+                }
+            }
+        }
+    }
+    return fanCount
+}
+
+fn geodesic(slot: int, f: int, row: int, col: int, n: int, radius: real) {
+    let i = fan[f].p
+    let j = fan[f].q
+    let k = fan[f].r
+    let u = real(n - row)
+    let v = real(row - col)
+    let w = real(col)
+    let x = u * corner[i].x + v * corner[j].x + w * corner[k].x
+    let y = u * corner[i].y + v * corner[j].y + w * corner[k].y
+    let z = u * corner[i].z + v * corner[j].z + w * corner[k].z
+    let d = sqrt(x * x + y * y + z * z)
+    let p = x / d
+    let q = y / d
+    let t = z / d
+    let nx = n == 1 ? fan[f].nx : p
+    let ny = n == 1 ? fan[f].ny : q
+    let nz = n == 1 ? fan[f].nz : t
+    put(slot, p * radius, q * radius, t * radius, nx, ny, nz, .5 +
+            atan2(p, t) / TAU, .5 + atan2(y, sqrt(x * x + z * z)) / PI)
+}
+
+pub fn subdivide(first: int, count: int, n: int, radius: real) {
+    emitted = 0
+    for i in 0..count {
+        let id = first + i
+        let f = id / (n * n)
+        let j = id % (n * n)
+        let row = int(sqrt(real(j)))
+        let step = j - row * row
+        let col = step / 2
+        let v = i * 3
+        geodesic(v, f, row, col, n, radius)
+        if step % 2 == 0 {
+            geodesic(v + 1, f, row + 1, col, n, radius)
+            geodesic(v + 2, f, row + 1, col + 1, n, radius)
+        } else {
+            geodesic(v + 1, f, row + 1, col + 1, n, radius)
+            geodesic(v + 2, f, row, col + 1, n, radius)
+        }
+        let base = 3 * id
+        triangle(base, base + 1, base + 2)
+    }
+}
+
+// For a wire view the normal of a triangle comes from its actual positions,
+// including any edits after generation. Zero-area triangles have no edges.
+pub fn wireNormals(count: int) {
+    for k in 0..count {
+        let n = 9 * k
+        let ux = positions[n + 3] - positions[n]
+        let uy = positions[n + 4] - positions[n + 1]
+        let uz = positions[n + 5] - positions[n + 2]
+        let vx = positions[n + 6] - positions[n]
+        let vy = positions[n + 7] - positions[n + 1]
+        let vz = positions[n + 8] - positions[n + 2]
+        let nx = uy * vz - uz * vy
+        let ny = uz * vx - ux * vz
+        let nz = ux * vy - uy * vx
+        let size = sqrt(nx * nx + ny * ny + nz * nz)
+        let factor = size > 1e-17 ? 1.0 / size : .0
+        normals[k * 3] = nx * factor
+        normals[k * 3 + 1] = ny * factor
+        normals[k * 3 + 2] = nz * factor
+    }
+}
+
+pub fn crease(x: real, y: real, z: real, n: int, limit: real) -> bool {
+    return x * normals[n] + y * normals[n + 1] + z * normals[n + 2] <= limit
+}
+
+// A single closed XY contour. Ear clipping keeps concave corners, with an
+// independent miter at each vertex for the optional bevel at both ends.
+const CONTOUR = 192
+
+field outline[CONTOUR] { x: real, y: real, mx: real, my: real, next: int, prev: int }
+
+state count2D = 0
+state minX = .0
+state minY = .0
+state spanX = .0
+state spanY = .0
+state outlineEps = .0
+
+pub fn arcPoints(x: real, y: real, radius: real, phi: real, length: real, n: int) {
+    for k in 0..=n {
+        let angle = phi + length * real(k) / real(n)
+        positions[k * 2] = x + radius * cos(angle)
+        positions[k * 2 + 1] = y + radius * sin(angle)
+    }
+}
+
+fn turn(i: int, j: int, k: int) -> real =
+    (outline[j].x - outline[i].x) * (outline[k].y - outline[i].y) -
+    (outline[j].y - outline[i].y) * (outline[k].x - outline[i].x)
+
+fn ear(i: int, j: int, k: int) -> bool {
+    if turn(i, j, k) <= outlineEps {
+        return false
+    }
+    var n = outline[k].next
+    while n != i {
+        if turn(i, j, n) >= -outlineEps && turn(j, k, n) >= -outlineEps &&
+            turn(k, i, n) >= -outlineEps {
+            return false
+        }
+        n = outline[n].next
+    }
+    return true
+}
+
+fn miter(i: int) {
+    let j = outline[i].prev
+    let k = outline[i].next
+    let ax = outline[i].y - outline[j].y
+    let ay = outline[j].x - outline[i].x
+    let bx = outline[k].y - outline[i].y
+    let by = outline[i].x - outline[k].x
+    let da = sqrt(ax * ax + ay * ay)
+    let db = sqrt(bx * bx + by * by)
+    let scale = max(.125, 1.0 + (ax * bx + ay * by) / (da * db))
+    outline[i].mx = (ax / da + bx / db) / scale
+    outline[i].my = (ay / da + by / db) / scale
+}
+
+pub fn cap(n: int, depth: real, bevel: real) -> int {
+    if n < 3 || n > CONTOUR {
+        return -1
+    }
+    count2D = n
+    var area = .0
+    minX = profileR[0]
+    minY = profileY[0]
+    var maxX = minX
+    var maxY = minY
+    for i in 0..n {
+        let j = (i + 1) % n
+        let x = profileR[i]
+        let y = profileY[i]
+        if x == profileR[j] && y == profileY[j] {
+            return -1
+        }
+        minX = min(x, minX);
+        minY = min(y, minY)
+        maxX = max(x, maxX);
+        maxY = max(y, maxY)
+        area += (x - profileR[0]) * (profileY[j] - profileY[0]) -
+            (y - profileY[0]) * (profileR[j] - profileR[0])
+    }
+    spanX = maxX - minX
+    spanY = maxY - minY
+    outlineEps = spanX * spanY * .00000001
+    if abs(area) <= outlineEps {
+        return -1
+    }
+    for i in 0..n {
+        let j = area > .0 ? i : n - 1 - i
+        let x = profileR[j]
+        let y = profileY[j]
+        outline[i].x = x
+        outline[i].y = y
+        outline[i].next = (i + 1) % n
+        outline[i].prev = (i + n - 1) % n
+        let u = (x - minX) / spanX
+        let v = (y - minY) / spanY
+        put(i, x, y, -bevel, .0, .0, -1.0, u, v)
+        put(i + n, x, y, depth + bevel, .0, .0, 1.0, u, v)
+    }
+    for i in 0..n {
+        miter(i)
+    }
+    emitted = 0
+    var left = n
+    var i = 0
+    var tried = 0
+    while left >= 3 {
+        let j = outline[i].next
+        let k = outline[j].next
+        if ear(i, j, k) {
+            triangle(i, k, j)
+            triangle(i + n, j + n, k + n)
+            outline[i].next = k
+            outline[k].prev = i
+            left -= 1
+            tried = 0
+        } else {
+            i = j
+            tried += 1
+            if tried >= left {
+                return -1
+            }
+        }
+    }
+    return emitted
+}
+
+fn edgeOffset(layer: int, steps: int, size: real) -> real {
+    if steps < 1 {
+        return .0
+    }
+    let k = min(layer, steps * 2 + 1 - layer)
+    return size * sin(real(k) * PI * .5 / real(steps))
+}
+
+fn edgeHeight(layer: int, steps: int, depth: real, height: real) -> real {
+    if steps < 1 {
+        return layer == 0 ? .0 : depth
+    }
+    let k = min(layer, steps * 2 + 1 - layer)
+    let extra = height * cos(real(k) * PI * .5 / real(steps))
+    return layer <= steps ? -extra : depth + extra
+}
+
+pub fn sides(layer: int, steps: int, depth: real,
+    size: real, height: real, offset: int) -> int {
+    let low = edgeHeight(layer, steps, depth, height)
+    let high = edgeHeight(layer + 1, steps, depth, height)
+    let outer = edgeOffset(layer, steps, size)
+    let inner = edgeOffset(layer + 1, steps, size)
+    emitted = 0
+    for i in 0..count2D {
+        let j = (i + 1) % count2D
+        let ax = outline[i].x + outer * outline[i].mx
+        let ay = outline[i].y + outer * outline[i].my
+        let bx = outline[j].x + outer * outline[j].mx
+        let by = outline[j].y + outer * outline[j].my
+        let cx = outline[i].x + inner * outline[i].mx
+        let cy = outline[i].y + inner * outline[i].my
+        let dx = outline[j].x + inner * outline[j].mx
+        let dy = outline[j].y + inner * outline[j].my
+        let nx = (by - ay) * (high - low)
+        let ny = (ax - bx) * (high - low)
+        let nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+        let d = sqrt(nx * nx + ny * ny + nz * nz)
+        if d <= .00000000001 {
+            return -1
+        }
+        let p = 4 * i
+        let u = real(i) / real(count2D)
+        let v = real(i + 1) / real(count2D)
+        let t = (low + height) / (depth + height * 2.0)
+        let s = (high + height) / (depth + height * 2.0)
+        put(p, ax, ay, low, nx / d, ny / d, nz / d, u, t)
+        put(p + 1, bx, by, low, nx / d, ny / d, nz / d, v, t)
+        put(p + 2, cx, cy, high, nx / d, ny / d, nz / d, u, s)
+        put(p + 3, dx, dy, high, nx / d, ny / d, nz / d, v, s)
+        let q = p + offset
+        triangle(q, q + 1, q + 2)
+        triangle(q + 2, q + 1, q + 3)
+    }
+    return emitted
+}

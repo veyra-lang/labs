@@ -1,0 +1,205 @@
+// Veyra Engine · right-handed coordinates, column-major matrices.
+// A device loads poses in parent-before-child order. A negative parent
+// denotes a root. Each pass gets an independent, bounded piece of memory.
+const LIMIT = 8192
+const SIZE = LIMIT * 16
+
+buffer ancestors: int[LIMIT]
+buffer pose: real[SIZE]
+buffer models: real[SIZE]
+buffer eyes: real[SIZE]
+buffer view: real[16]
+buffer projection: real[16]
+buffer clip: real[16]
+buffer bounds: real[LIMIT * 4]
+buffer shown: byte[LIMIT]
+buffer planes: real[6 * 4]
+
+state accepted = 0
+
+// The first ten pose values are translation, a unit quaternion and scale.
+// Negative or non-uniform scales do not require a separate matrix type.
+// The browser sets the last word when it has supplied a complete local
+// matrix, for example a rig with a pivot or an authored basis.
+fn compose(k: int) {
+    if pose[k + 15] != 0.0 {
+        return
+    }
+    let dx = pose[k]
+    let dy = pose[k + 1]
+    let dz = pose[k + 2]
+    let x = pose[k + 3]
+    let y = pose[k + 4]
+    let z = pose[k + 5]
+    let w = pose[k + 6]
+    let sx = pose[k + 7]
+    let sy = pose[k + 8]
+    let sz = pose[k + 9]
+    let xx = 2.0 * x * x
+    let xy = 2.0 * x * y
+    let xz = 2.0 * x * z
+    let xw = 2.0 * x * w
+    let yy = 2.0 * y * y
+    let yz = 2.0 * y * z
+    let yw = 2.0 * y * w
+    let zz = 2.0 * z * z
+    let zw = 2.0 * z * w
+    pose[k] = (1.0 - yy - zz) * sx
+    pose[k + 1] = (xy + zw) * sx
+    pose[k + 2] = (xz - yw) * sx
+    pose[k + 3] = 0.0
+    pose[k + 4] = (xy - zw) * sy
+    pose[k + 5] = (1.0 - xx - zz) * sy
+    pose[k + 6] = (yz + xw) * sy
+    pose[k + 7] = 0.0
+    pose[k + 8] = (xz + yw) * sz
+    pose[k + 9] = (yz - xw) * sz
+    pose[k + 10] = (1.0 - xx - yy) * sz
+    pose[k + 11] = 0.0
+    pose[k + 12] = dx
+    pose[k + 13] = dy
+    pose[k + 14] = dz
+    pose[k + 15] = 1.0
+}
+
+fn locate(k: int, parent: int) {
+    if parent < 0 {
+        for j in 0..16 {
+            models[k + j] = pose[k + j]
+        }
+        return
+    }
+    let base = parent * 16
+    for row in 0..4 {
+        let a = models[base + row]
+        let b = models[base + row + 4]
+        let c = models[base + row + 8]
+        let d = models[base + row + 12]
+        for col in 0..4 {
+            let at = k + col * 4
+            models[at + row] = a * pose[at] + b * pose[at + 1] +
+                c * pose[at + 2] + d * pose[at + 3]
+        }
+    }
+}
+
+fn cameraPlanes() {
+    for row in 0..4 {
+        for col in 0..4 {
+            let i = col * 4
+            clip[i + row] = projection[row] * view[i] +
+                projection[row + 4] * view[i + 1] +
+                projection[row + 8] * view[i + 2] + projection[row + 12] * view[i + 3]
+        }
+    }
+    for i in 0..6 {
+        let row = i / 2
+        let sign = i % 2 == 0 ? 1.0 : -1.0
+        for j in 0..4 {
+            planes[i * 4 + j] = clip[3 + j * 4] + sign * clip[row + j * 4]
+        }
+    }
+}
+
+// Pull each clip plane back through the model matrix. Its length
+// scales the radius in local units. This also works for shear and
+// for a rotated child inside a non-uniformly scaled parent.
+fn inFrame(index: int, k: int) -> bool {
+    let spot = index * 4
+    let radius = bounds[spot + 3]
+    if radius < 0.0 {
+        return true
+    }
+    let a = bounds[spot]
+    let b = bounds[spot + 1]
+    let c = bounds[spot + 2]
+    let x = models[k] * a + models[k + 4] * b + models[k + 8] * c + models[k + 12]
+    let y = models[k + 1] * a + models[k + 5] * b + models[k + 9] * c + models[k + 13]
+    let z = models[k + 2] * a + models[k + 6] * b + models[k + 10] * c + models[k + 14]
+    for i in 0..6 {
+        let p = i * 4
+        let nx = planes[p]
+        let ny = planes[p + 1]
+        let nz = planes[p + 2]
+        let distance = x * nx + y * ny + z * nz + planes[p + 3]
+        if distance >= -.0001 {
+            continue
+        }
+        let sx = nx * models[k] + ny * models[k + 1] + nz * models[k + 2]
+        let sy = nx * models[k + 4] + ny * models[k + 5] + nz * models[k + 6]
+        let sz = nx * models[k + 8] + ny * models[k + 9] + nz * models[k + 10]
+        if distance * distance > radius * radius * (sx * sx +
+                sy * sy + sz * sz) + .00001 {
+            return false
+        }
+    }
+    return true
+}
+
+pub fn place(count: int) {
+    assert count >= 0 && count <= LIMIT
+    for i in 0..count {
+        let parent = ancestors[i]
+        assert parent >= -1 && parent < i
+        compose(i * 16)
+        locate(i * 16, parent)
+    }
+}
+
+pub fn project(count: int) -> int {
+    assert count >= 0 && count <= LIMIT
+    cameraPlanes()
+    accepted = 0
+    for i in 0..count {
+        let offset = i * 16
+        shown[i] = int(inFrame(i, offset))
+        if shown[i] == 0 {
+            continue
+        }
+        accepted += 1
+        for col in 0..4 {
+            let k = offset + col * 4
+            for row in 0..4 {
+                eyes[k + row] = view[row] * models[k] + view[row + 4] * models[k + 1] +
+                    view[row + 8] * models[k + 2] + view[row + 12] * models[k + 3]
+            }
+        }
+    }
+    return accepted
+}
+
+test "a child inherits the parent scale and translation" {
+    ancestors[0] = -1
+    ancestors[1] = 0
+    pose[0] = 5.0
+    pose[6] = 1.0
+    pose[7] = 3.0
+    pose[8] = 1.0
+    pose[9] = 1.0
+    pose[16] = 2.0
+    pose[22] = 1.0
+    pose[23] = 1.0
+    pose[24] = 1.0
+    pose[25] = 1.0
+    place(2)
+    assert models[28] == 11.0
+    assert models[31] == 1.0
+}
+
+test "a sphere reaching inside a clip plane remains visible" {
+    ancestors[0] = -1
+    pose[0] = 2.1
+    pose[6] = 1.0
+    pose[7] = 2.0
+    pose[8] = 1.0
+    pose[9] = 1.0
+    for j in 0..4 {
+        view[5 * j] = 1.0
+        projection[5 * j] = 1.0
+    }
+    place(1)
+    bounds[3] = .6
+    assert project(1) == 1
+    bounds[3] = .5
+    assert project(1) == 0
+}

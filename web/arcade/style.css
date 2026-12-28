@@ -100,8 +100,7 @@ h2,
 h3,
 strong,
 .btn,
-.hero-tabs,
-.lang {
+.hero-tabs {
   font:
     400 1em/1.1 Display,
     Body,
@@ -219,9 +218,6 @@ pre {
   font-size: max(20px, calc(var(--unit) * 24));
   display: grid;
   place-items: center;
-}
-.lang {
-  font-size: max(16px, calc(18 * var(--unit)));
 }
 .profile {
   height: max(48px, calc(62 * var(--unit)));
@@ -589,6 +585,35 @@ h2 {
 .tile6 .image {
   background: repeating-linear-gradient(130deg, #ffce38, #ffce38 20px, #ffac33 20px, #ffac33 40px);
   color: var(--ink);
+}
+.sourceSample {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #b7ffef;
+  background: #171328;
+  border-radius: 6px;
+  padding: 14px;
+  line-height: 1.55;
+}
+.agentExample summary {
+  color: var(--gold);
+  cursor: pointer;
+  padding: 10px 0;
+}
+.agentExample p {
+  user-select: text;
+}
+.renderSize {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0 3px 4px;
+  font-size: .84em;
+  color: #d6d3f0;
+}
+.renderSize b {
+  color: var(--cream);
+  font-variant-numeric: tabular-nums;
 }
 .choiceRow,
 .selection,

@@ -1,0 +1,211 @@
+// A slow display alone is not evidence that the scene is expensive.
+// Each evaluation window has to contain both enough frames and enough time.
+state pressure = 0
+state slowWindows = 0
+state spareWindows = 0
+state benefit = 0
+state prior = 0.0
+state elapsed = 0.0
+state frameCount = 0
+state late = 0
+state expensive = 0
+state slack = 0
+state sumIntervals = 0.0
+state known = 0
+state cpuLimited = 0
+state sumCost = 0.0
+state steady = 0
+state fps = 0
+state cooldown = 0.0
+state probe = false
+
+fn clearWindow() {
+    frameCount = 0
+    elapsed = 0.0
+    late = 0
+    expensive = 0
+    slack = 0
+    sumIntervals = 0.0
+    known = 0
+    cpuLimited = 0
+    sumCost = 0.0
+}
+
+pub fn pauseQuality() {
+    clearWindow()
+    slowWindows = 0
+    spareWindows = 0
+    prior = 0.0
+    probe = false
+    cooldown = 360.0
+}
+
+pub fn resetQuality() {
+    pressure = 0
+    fps = 0
+    steady = 0
+    benefit = 0
+    pauseQuality()
+}
+
+// First lower shadow cost. Reduce the display resolution only when the
+// cheaper lighting pass still cannot keep up. Never use device names.
+pub fn factor() -> real {
+    if pressure < 2 {
+        return 1.0
+    }
+    if pressure == 2 {
+        return .875
+    }
+    if pressure == 3 {
+        return .75
+    }
+    if pressure == 4 {
+        return .625
+    }
+    return .5
+}
+
+// All times in milliseconds. Use a negative GPU value for a missing query.
+// 0 denotes an unchanged configuration, +/-1 a change of one cost level.
+pub fn observeFrame(interval: real, draw: real, gpu: real, budget: real) -> int {
+    if interval > 180.0 || interval < 0.0 || budget < 4.0 {
+        pauseQuality()
+        return 0
+    }
+    if interval < 1.0 {
+        return 0
+    }
+    if cooldown > 0.0 {
+        cooldown -= interval
+        return 0
+    }
+    frameCount += 1
+    elapsed += interval
+    let missed = interval > budget * 1.32
+    if missed {
+        late += 1
+    }
+    if draw > budget * .98 {
+        cpuLimited += 1
+    }
+    if gpu > 0.0 {
+        known += 1
+        sumCost += min(gpu, budget * 6.0)
+        if gpu > budget * .94 {
+            expensive += 1
+        }
+        if gpu < budget * .64 {
+            slack += 1
+        }
+    }
+    sumIntervals += min(interval, budget * 4.0)
+    if frameCount < 10 || elapsed < 680.0 {
+        return 0
+    }
+    fps = int(1000.0 * real(frameCount) / elapsed + .5)
+    let average = sumIntervals / real(frameCount)
+    let timed = known * 4 >= frameCount
+    let missedOften = late * 4 >= frameCount
+    let overloaded = timed ? expensive * 3 >= known : missedOften
+    let headroom = timed ? slack * 5 >= known * 4 : late * 14 < frameCount
+    // Do not chase CPU stalls by reducing the pixel frameCount over and over.
+    let limited = cpuLimited * 4 >= frameCount
+    let cost = timed ? sumCost / real(known) : average
+    clearWindow()
+
+    if probe {
+        probe = false
+        if prior > 0.0 && cost >= prior * .93 && overloaded && !timed && pressure >= 2 {
+            // Fixed refresh or CPU work. Restore the last resolution and
+            // hold it for a while rather than walking down to the minimum.
+            pressure -= 1
+            steady = 12
+            cooldown = 650.0
+            return -1
+        }
+        if cost < prior * .93 {
+            benefit += 1
+        }
+    }
+    if steady > 0 {
+        steady -= 1
+        if !headroom {
+            return 0
+        }
+    }
+    let lower = overloaded && (missedOften || timed) &&
+        (!limited || pressure == 0 || timed)
+    slowWindows = lower ? slowWindows + 1 : 0
+    spareWindows = headroom && !lower ? spareWindows + 1 : 0
+    if slowWindows >= 2 && pressure < 5 {
+        slowWindows = 0
+        pressure += 1
+        prior = cost
+        probe = true
+        cooldown = 400.0
+        return 1
+    }
+    if spareWindows >= 4 && pressure > 0 {
+        pressure -= 1
+        spareWindows = 0
+        cooldown = 660.0
+        return -1
+    }
+    return 0
+}
+
+test "one late frame and a hidden tab do not change quality" {
+    resetQuality()
+    repeat 50 {
+        observeFrame(16.6, 2.0, 7.0, 16.67)
+    }
+    observeFrame(70.0, 56.0, 54.0, 16.67)
+    observeFrame(450.0, 1.0, -1.0, 16.67)
+    repeat 120 {
+        observeFrame(16.6, 2.0, 7.0, 16.67)
+    }
+    assert pressure == 0
+}
+
+test "costly shadows are removed before detail" {
+    resetQuality()
+    repeat 60 {
+        observeFrame(33.3, 5.0, 29.0, 16.67)
+    }
+    assert pressure == 1
+    assert factor() == 1.0
+    repeat 60 {
+        observeFrame(33.3, 5.0, 23.0, 16.67)
+    }
+    assert pressure == 2
+    assert factor() < 1.0
+    repeat 540 {
+        observeFrame(16.6, 3.0, 7.0, 16.67)
+    }
+    assert pressure == 0
+}
+
+test "a capped display is not mistaken for an overloaded GPU" {
+    resetQuality()
+    repeat 400 {
+        observeFrame(33.3, 3.0, 7.0, 16.67)
+    }
+    assert pressure == 0
+    repeat 400 {
+        observeFrame(33.3, 3.0, -1.0, 16.67)
+    }
+    assert pressure <= 2
+}
+
+test "real graphics pressure reaches a bounded floor and recovers" {
+    resetQuality()
+    repeat 600 {
+        observeFrame(44.0, 5.0, 38.0, 16.67)
+    }
+    assert pressure == 5
+    repeat 1800 {
+        observeFrame(16.7, 2.0, 5.0, 16.67)
+    }
+    assert pressure == 0
+}

@@ -6,6 +6,8 @@ import { code } from '../web/arcade/compile.mjs'
 import { machine, allArenas, options } from '../web/arcade/runtime.mjs'
 import { room } from '../web/arcade/room.mjs'
 import { readArena } from '../web/goldsrc/import.mjs'
+import { createArenaMesh } from '../web/goldsrc/mesh.mjs'
+import { Vec3, Raycaster } from '../packages/engine/render/index.mjs'
 
 const source = code()
 const compiler = createCompiler(read('compiler/veyrac.wasm'))
@@ -36,6 +38,38 @@ test('Fizz Riot Veyra rules run in independent scalar and optimized WebAssembly 
       const e = new WebAssembly.Instance(compiled, { math: Math }).exports
       assert.doesNotThrow(() => e[item.name](), item.title)
     }
+  }
+})
+test('a human starts facing a usable path on either side of every map', async () => {
+  const vm = machine(binary)
+  const { s, a, e } = vm
+  const p = a.player
+  assert.deepEqual([options().level, options().count], [0, 6])
+  for (let map = 0; map < 6; map++) {
+    const mesh = map < 4 ? null : await createArenaMesh(maps[map])
+    const checked = new Set()
+    for (let seed = 10; seed < 138; seed++) {
+      vm.start(options({ map, seed }), maps)
+      for (let seat = 0; seat < 2; seat++) {
+        assert.ok(e.seat(seat, true, 0, 0))
+        const origin = new Vec3(p.x[seat], e.eye(seat), p.z[seat])
+        const id = origin.toArray().join()
+        if (checked.has(id)) continue
+        checked.add(id)
+        const yaw = p.yaw[seat]
+        const look = new Vec3(Math.sin(yaw), 0, -Math.cos(yaw))
+        const distance = e.ray(...origin.toArray(), ...look.toArray(), 100)
+        assert.ok(distance >= 4, 'Blocked spawn at ' + id + ' on ' + map)
+        if (mesh) {
+          const near = new Raycaster(origin, look, 0, 4)
+          assert.equal(near.intersectObject(mesh).length, 0, 'Visible wall at ' + id + ' on ' + map)
+        }
+      }
+      if (checked.size === s.spawnCount) break
+    }
+    assert.equal(checked.size, s.spawnCount)
+    mesh?.geometry.dispose()
+    mesh?.material.dispose()
   }
 })
 test('all six maps admit a player at every spawn and every objective', () => {

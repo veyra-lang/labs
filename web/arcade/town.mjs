@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../../packages/engine/render/index.mjs'
 import {
   attach,
   positioned,
@@ -188,9 +188,9 @@ function paint(kind) {
     g.fillRect(x, y, 1 + Math.floor(rand() * 3), 1 + Math.floor(rand() * 2))
   }
   const texture = pixelTexture(canvas, true)
-  return new T.MeshLambertMaterial({ vertexColors: true, map: texture })
+  return new R.Diffuse({ vertexColors: true, map: texture })
 }
-const sunVector = new T.Vector3(-0.42, 0.62, 0.8).normalize()
+const sunVector = new R.Vec3(-0.42, 0.62, 0.8).normalize()
 function sky(scene, id) {
   const info = weather[id],
     rand = generator(id * 449 + 182)
@@ -232,11 +232,11 @@ function sky(scene, id) {
     }
   }
   const tex = pixelTexture(c)
-  tex.wrapS = T.RepeatWrapping
+  tex.wrapS = 'repeat'
   const group = positioned(scene)
-  const skyMesh = new T.Mesh(
-    new T.SphereGeometry(290, 48, 30),
-    new T.MeshBasicMaterial({ map: tex, side: T.BackSide, fog: false, depthWrite: false }),
+  const skyMesh = new R.Mesh(
+    R.sphere(290, 48, 30),
+    new R.Flat({ map: tex, side: 'back', fog: false, depthWrite: false }),
   )
   skyMesh.renderOrder = -111
   group.add(skyMesh)
@@ -246,9 +246,7 @@ function sky(scene, id) {
     if (n < -3 && n % 4 === 0) continue
     sun.block(0, n * 1.7, 0, w * 1.7, 1.72, 0.1, info.sun)
   }
-  const disk = sun.mesh(
-    new T.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: false }),
-  )
+  const disk = sun.mesh(new R.Flat({ vertexColors: true, fog: false, depthWrite: false }))
   disk.position.copy(sunVector).multiplyScalar(180)
   disk.lookAt(0, 0, 0)
   disk.renderOrder = -110
@@ -257,10 +255,10 @@ function sky(scene, id) {
 }
 export function lighting(scene, id, shadows = true) {
   const info = weather[id]
-  scene.background = new T.Color(info.horizon)
-  scene.fog = new T.Fog(info.fog, id >= 4 ? 30 : 15, id === 2 ? 65 : id >= 4 ? 135 : 88)
+  scene.background = new R.RGB(info.horizon)
+  scene.fog = new R.Fog(info.fog, id >= 4 ? 30 : 15, id === 2 ? 65 : id >= 4 ? 135 : 88)
   const sk = sky(scene, id)
-  const sun = new T.DirectionalLight(id === 2 ? 0xa9d9ff : 0xfff1cc, id === 2 ? 1.4 : 2.2)
+  const sun = new R.Sun(id === 2 ? 0xa9d9ff : 0xfff1cc, id === 2 ? 1.4 : 2.2)
   sun.position.copy(sunVector).multiplyScalar(87)
   if (id >= 4) {
     sun.position.z -= 20
@@ -283,7 +281,7 @@ export function lighting(scene, id, shadows = true) {
   scene.add(
     sun,
     sun.target,
-    new T.HemisphereLight(
+    new R.Hemisphere(
       id === 2 ? 0xb5b3ff : 0xe5f1ff,
       id === 2 ? 0xf776ae : 0xffb6b0,
       id === 2 ? 2.36 : 2.25,
@@ -320,10 +318,7 @@ function display(
   g.font = fontSize + 'px Pixel,monospace'
   g.fillText(text, 72, 17, 135)
   for (let n of [4, 138]) for (let s of [4, 26]) g.fillRect(n, s, 2, 2)
-  const face = new T.Mesh(
-    new T.PlaneGeometry(w, h),
-    new T.MeshBasicMaterial({ map: pixelTexture(c), side: T.DoubleSide }),
-  )
+  const face = new R.Mesh(R.plane(w, h), new R.Flat({ map: pixelTexture(c), side: 'both' }))
   face.rotation.y = angle
   return attach(group, face, x, y, z)
 }
@@ -531,11 +526,11 @@ function horizon(id, h, hot, group) {
   }
 }
 export async function town(vm, arena) {
-  const root = new T.Group(),
+  const root = new R.Group(),
     { a, s } = vm,
     id = s.area
   if (id >= 4) {
-    root.add(await createArenaMesh(T, arena[id] ?? arena))
+    root.add(await createArenaMesh(arena[id] ?? arena))
     return root
   }
   const w = weather[id],

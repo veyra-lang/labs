@@ -192,6 +192,21 @@ fn mission(i: int, enemy: int) {
     toSite(i, 2 + (i / 2 + clock / 260) % 3)
 }
 
+// Let a new player deal with one attacker at a time. Other opponents
+// keep pursuing objectives and can still target the rest of the team.
+fn engaged(i: int, j: int) -> bool {
+    if difficulty >= 2 || !player[j].human {
+        return false
+    }
+    var attackers = 0
+    for other in 0..population {
+        if i != other && !player[other].human && player[other].alive && player[other].target == j {
+            attackers += 1
+        }
+    }
+    return attackers > difficulty
+}
+
 fn choose(i: int) {
     var nearest = -1
     var target = -1
@@ -203,21 +218,43 @@ fn choose(i: int) {
         }
         let d = dist2(player[i].x, player[i].z, player[j].x, player[j].z) +
             sqr(player[i].y - player[j].y)
-        if d < minD {
+        let learning = difficulty == 0 && player[j].human
+        if learning && player[j].protection > 0 || engaged(i, j) {
+            continue
+        }
+        if d < minD && (!learning || mode == WAVES) {
             nearest = j;
             minD = d
         }
-        if d >= minT || d > sqr(34.0 + real(difficulty) * 6.0) {
+        let radius = learning ? 21.0 : 34.0 + real(difficulty) * 6.0
+        if d >= minT || d > sqr(radius) {
             continue
+        }
+        // Give the player time to approach from behind. Nearby footsteps
+        // or a recent hit can alert a bot outside its normal cone of sight.
+        if learning && d > 9.0 && !(player[i].invader == j && player[i].hitAge < 90) {
+            let dx = player[j].x - player[i].x
+            let dz = player[j].z - player[i].z
+            let ahead = dx * sin(player[i].yaw) - dz * cos(player[i].yaw)
+            if ahead < flat(dx, dz) * .25 {
+                continue
+            }
         }
         if visible(player[i].x, eye(i), player[i].z, player[j].x,
             player[j].y + height(j) * .68, player[j].z) {
             minT = d
             target = j
+            if learning && d < minD {
+                nearest = j
+                minD = d
+            }
         }
     }
     if target != player[i].target {
-        bot[i].lock = clock + max(4, 27 - difficulty * 9) + brain.int(0, 9)
+        let human = target >= 0 && player[target].human
+        let wait = human && difficulty == 0 ? 49 : human && difficulty == 1 ? 26 :
+            max(4, 27 - difficulty * 9)
+        bot[i].lock = clock + wait + brain.int(0, 9)
         bot[i].offset = brain.signed()
     }
     player[i].target = target
@@ -259,30 +296,33 @@ fn pilot(i: int) {
         let offX = player[enemy].x - player[i].x
         let offZ = player[enemy].z - player[i].z
         let distance = max(.1, flat(offX, offZ))
-        let error = (.023 - real(difficulty) * .0085) * (1.0 +
-                11.0 / max(distance, 3.0))
+        let learning = difficulty == 0 && player[enemy].human
+        let error = learning ? .045 + .47 / max(3.0, distance) :
+            (.023 - real(difficulty) * .0085) * (1.0 + 11.0 / max(distance, 3.0))
         let lead = player[i].gun == CAN ? distance / 26.0 : .0
         let phase = real(clock) * .133 + real(i) * 3.11
         want = atan2(offX + player[enemy].vx * lead, -offZ - player[enemy].vz * lead) +
             (sin(phase) + bot[i].offset * .62) * error
         tilt = atan2(player[enemy].y + height(enemy) * .66 - eye(i), distance) +
             cos(phase * .79) * error * .77
-        if clock >= bot[i].lock && abs(wrap(want - player[i].yaw)) < .17 &&
-            distance < reach(player[i].gun) * .97 &&
-            (clock + i * 16) % 86 < 57 + difficulty * 7 {
+        let ready = clock >= bot[i].lock
+        let burst = learning ? (clock - bot[i].lock) % 96 < 24 :
+            (clock + i * 16) % 86 < 57 + difficulty * 7
+        if ready && burst && abs(wrap(want - player[i].yaw)) < .17 &&
+            distance < reach(player[i].gun) * .97 {
             keys |= FIRE
         }
         if player[i].gun == BEAM {
             keys |= ADS
         }
-        if distance > 5.0 && distance < 15.0 && brain.chance(.008) {
+        if ready && !learning && distance > 5.0 && distance < 15.0 && brain.chance(.008) {
             keys |= BOMB
         }
         if mode != LADDER && distance > reach(player[i].gun) * .91 && distance > 8.0 {
             controls[i].requested = PULSE
         }
         if mode == TEAMS || mode == SOLO || mode == LADDER || mode == WAVES {
-            let slip = sin(real(clock) * .043 + real(i) * 2.65)
+            let slip = sin(real(clock) * .043 + real(i) * 2.65) * (learning ? .35 : 1.0)
             let lean = distance < 4.2 ? -.74 : distance < 9.0 ? .08 : .82
             tx = offX / distance * lean + offZ / distance * slip
             tz = offZ / distance * lean - offX / distance * slip
@@ -357,7 +397,8 @@ fn pilot(i: int) {
             bot[i].nextPath = clock + 1
         }
     }
-    let turn = .095 + real(difficulty) * .041
+    let turn = difficulty == 0 && enemy >= 0 && player[enemy].human ?
+        .052 : .095 + real(difficulty) * .041
     let yaw = wrap(player[i].yaw + clamp(wrap(want - player[i].yaw), -turn, turn))
     controls[i].yaw = yaw
     controls[i].pitch = mix(player[i].pitch, tilt, .25)

@@ -3,7 +3,7 @@ import { machine, options, allArenas } from './runtime.mjs'
 import { renderer } from './view.mjs'
 import { controls } from './controls.mjs'
 import { hud } from './hud.mjs'
-import { home, modal, at } from './menu.mjs'
+import { home, modal } from './menu.mjs'
 import { connect, roomCode } from './network.mjs'
 import { effects } from './audio.mjs'
 const $ = id => document.getElementById(id)
@@ -31,14 +31,18 @@ async function main() {
     saved = memory?.settings ?? {}
   const number = (field, min, max, base) =>
     integer(qp.has(field) ? Number(qp.get(field)) : saved[field], min, max, base)
+  // Earlier versions stored even the old implicit defaults. Migrate those
+  // once, keeping explicit URL settings, unlocked items and expert matches.
+  const returning = saved.controlsVersion === 2
   const o = {
+    controlsVersion: 2,
     mode: number('mode', 0, 7, 0),
     map: number('map', 0, 6, 0),
     skin: number('skin', 0, 9, 0),
     gun: number('gun', 0, 5, 0),
-    level: number('level', 0, 2, 1),
+    level: !returning && !qp.has('level') && saved.level === 1 ? 0 : number('level', 0, 2, 0),
     seconds: number('seconds', 60, 480, 150),
-    count: number('count', 2, 12, 8),
+    count: !returning && !qp.has('count') && saved.count === 8 ? 6 : number('count', 2, 12, 6),
     team: number('team', -1, 1, -1),
     quality: number('quality', 0, 2, 1),
     sensitivity: number('sensitivity', 20, 200, 100),
@@ -48,8 +52,6 @@ async function main() {
     steady: saved.steady !== false,
     transport: (qp.get('kind') ?? saved.transport) === 'lan' ? 'lan' : 'tabs',
   }
-  const ru = (qp.get('lang') ?? saved.lang ?? navigator.language).toLowerCase().startsWith('ru')
-  const t = (a, b) => at(c, a, b)
   const bytes = Uint8Array.from(atob(__RIOT__), c => c.charCodeAt(0)),
     program = new WebAssembly.Module(bytes)
   const vm = machine(program),
@@ -63,7 +65,6 @@ async function main() {
     o,
     vm,
     view,
-    ru,
     me: 0,
     phase: 'loading',
     panel: '',
@@ -94,10 +95,7 @@ async function main() {
     coverRun = 0
   const write = () => {
     try {
-      localStorage.setItem(
-        localKey,
-        JSON.stringify({ settings: { ...o, lang: c.ru ? 'ru' : 'en' }, progress: [...a.progress] }),
-      )
+      localStorage.setItem(localKey, JSON.stringify({ settings: o, progress: [...a.progress] }))
     } catch {}
   }
   const notify = (x, ms = 2700) => {
@@ -119,12 +117,14 @@ async function main() {
     c.panel = name
     document.body.dataset.panel = name
     overlay.innerHTML = name ? modal(c, name) : ''
-    if (name === 'source') $('notices').textContent = $('licenses').textContent
+    if (name === 'source') {
+      $('notices').textContent = $('licenses').textContent
+      $('sample').textContent = __SPAWN_EXAMPLE__
+    }
     if (name) pad.clear()
     if (name === 'map') covers()
   }
   function redraw() {
-    document.documentElement.lang = c.ru ? 'ru' : 'en'
     if (c.phase === 'menu') root.innerHTML = home(c)
     else if (c.phase === 'play') guide = hud(root, c)
     if (c.panel) showPanel(c.panel)
@@ -243,13 +243,13 @@ async function main() {
   function enter(create) {
     const code = create ? roomCode() : ($('roomInput')?.value ?? '').trim().toUpperCase()
     if (!/^[A-Z2-9]{6}$/.test(code)) {
-      notify(t('Enter the six-character room code.', 'Введи шесть символов кода комнаты.'))
+      notify('Enter the six-character room code.')
       return
     }
     if (c.net) return
     c.code = code
     netRound = -1
-    notify(t('Connecting…', 'Подключение…'), 6000)
+    notify('Connecting…', 6000)
     const config = configure()
     c.net = connect({
       kind: o.transport,
@@ -285,20 +285,14 @@ async function main() {
       },
       disconnect(reason) {
         const messages = {
-          server: t(
-            'Open the page served by Fizz Riot, or choose tabs.',
-            'Открой страницу сервера Fizz Riot или выбери вкладки.',
-          ),
-          missing: t('No active room with this code.', 'Комната с таким кодом не найдена.'),
-          version: t(
-            'Both players need the same game build.',
-            'Откройте одну и ту же сборку игры.',
-          ),
-          full: t('Room is full.', 'В комнате нет мест.'),
+          server: 'Open the page served by Fizz Riot, or choose tabs.',
+          missing: 'No active room with this code.',
+          version: 'Both players need the same game build.',
+          full: 'Room is full.',
         }
         lobby().then(() => {
           showPanel('rooms')
-          notify(messages[reason] ?? t('The host ended the room.', 'Ведущий закрыл комнату.'))
+          notify(messages[reason] ?? 'The host ended the room.')
         })
       },
     })
@@ -350,6 +344,25 @@ async function main() {
       c.net?.send({ type: 'start' })
       return
     }
+    if (name === 'copyTask') {
+      const field = $('requestText')
+      const select = () => {
+        if (!field.isConnected) return
+        const range = document.createRange()
+        range.selectNodeContents(field)
+        const selection = window.getSelection()
+        selection.removeAllRanges()
+        selection.addRange(range)
+        notify('Select Copy to keep the prompt')
+      }
+      if (!navigator.clipboard) select()
+      else
+        navigator.clipboard
+          .writeText(field.textContent)
+          .then(() => notify('Prompt copied'))
+          .catch(select)
+      return
+    }
     if (name === 'copy') {
       const u = new URL(location.href)
       u.search = ''
@@ -363,7 +376,7 @@ async function main() {
       }
       navigator.clipboard
         .writeText(value)
-        .then(() => notify(t('Invite copied', 'Приглашение скопировано')))
+        .then(() => notify('Invite copied'))
         .catch(() => notify(c.code))
       return
     }
@@ -379,7 +392,7 @@ async function main() {
       const p = document.fullscreenElement
         ? document.exitFullscreen?.()
         : document.documentElement.requestFullscreen?.()
-      p?.catch(() => notify(t('Fullscreen unavailable', 'Полный экран недоступен')))
+      p?.catch(() => notify('Fullscreen unavailable'))
       return
     }
     if (
@@ -407,8 +420,7 @@ async function main() {
       write()
       lobby()
       return
-    } else if (key === 'language') c.ru = index < 0 ? !c.ru : !!n
-    else if (key === 'transport') o.transport = raw
+    } else if (key === 'transport') o.transport = raw
     else if (key === 'prevSkin' || key === 'nextSkin' || key === 'skin') {
       let chosen = n
       if (key !== 'skin') {
@@ -418,7 +430,7 @@ async function main() {
         } while (!e.openSkin(chosen))
       }
       if (!e.openSkin(chosen)) {
-        notify(t('Unlock at level ', 'Откроется на уровне ') + e.required(chosen))
+        notify('Unlock at level ' + e.required(chosen))
         return
       }
       o.skin = chosen
@@ -509,6 +521,13 @@ async function main() {
       guide.update(now)
       if (s.result !== -2) end()
     }
+    if (c.panel === 'settings') {
+      const size = $('renderSize')
+      if (size) {
+        const label = view.dimensions.join(' × ')
+        if (size.textContent !== label) size.textContent = label
+      }
+    }
     requestAnimationFrame(frame)
   }
   await lobby()
@@ -527,6 +546,6 @@ async function main() {
 function error(err) {
   console.error(err)
   root.innerHTML =
-    '<div class="shade"><div class="panel"><div class="panelBody"><h2>Fizz Riot</h2><p>WebGL 2 and WebAssembly are required. Reload the page with graphics acceleration enabled.</p><p>Нужны WebGL 2 и WebAssembly. Включи ускорение графики и перезагрузи страницу.</p></div></div></div>'
+    '<div class="shade"><div class="panel"><div class="panelBody"><h2>Fizz Riot</h2><p>WebGL 2 and WebAssembly are required. Reload the page with graphics acceleration enabled.</p></div></div></div>'
 }
 main().catch(error)

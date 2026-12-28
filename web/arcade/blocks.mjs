@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../../packages/engine/render/index.mjs'
 export const dark = 0x20203a,
   black = 0x16152d,
   white = 0xfff5dc,
@@ -8,7 +8,7 @@ export const dark = 0x20203a,
 export const teams = [0x29ddf6, 0xff653e]
 export const inks = [0x0096b8, 0xda333e]
 export const flavors = [0x17cef4, 0xff6549, 0xc478fa, 0xffc631, 0x71e05b, 0xff649d]
-const rgb = new T.Color()
+const rgb = new R.RGB()
 const colors = new Map()
 function source(c) {
   if (!colors.has(c)) {
@@ -23,7 +23,7 @@ export function attach(root, node, x = 0, y = 0, z = 0) {
   return node
 }
 export function positioned(root, x = 0, y = 0, z = 0) {
-  return attach(root, new T.Group(), x, y, z)
+  return attach(root, new R.Group(), x, y, z)
 }
 export function shaded(hex, n) {
   rgb.set(hex).multiplyScalar(n)
@@ -36,8 +36,8 @@ export function generator(seed = 729) {
     return state / 4294967296
   }
 }
-export const matte = new T.MeshLambertMaterial({ vertexColors: true })
-export const glow = new T.MeshBasicMaterial({ vertexColors: true })
+export const matte = new R.Diffuse({ vertexColors: true })
+export const glow = new R.Flat({ vertexColors: true })
 // Baked block geometry. One indexed mesh per material, even for thousands
 // of small details. Faces share a tile scale to keep the pixel grid visible.
 export class Batch {
@@ -142,25 +142,25 @@ export class Batch {
     return this
   }
   mesh(material = matte) {
-    const geo = new T.BufferGeometry()
-    geo.setAttribute('position', new T.Float32BufferAttribute(this.xyz, 3))
-    geo.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3))
-    geo.setAttribute('normal', new T.Float32BufferAttribute(this.norm, 3))
-    geo.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2))
+    const geo = new R.Geometry()
+    geo.setAttribute('position', new R.FloatAttribute(this.xyz, 3))
+    geo.setAttribute('color', new R.FloatAttribute(this.colors, 3))
+    geo.setAttribute('normal', new R.FloatAttribute(this.norm, 3))
+    geo.setAttribute('uv', new R.FloatAttribute(this.uv, 2))
     geo.setIndex(this.idx)
-    const obj = new T.Mesh(geo, material)
+    const obj = new R.Mesh(geo, material)
     obj.castShadow = material !== glow
     obj.receiveShadow = material !== glow
     return obj
   }
 }
 export function pixelTexture(canvas, tile = false) {
-  const t = new T.CanvasTexture(canvas)
-  t.colorSpace = T.SRGBColorSpace
-  t.magFilter = T.NearestFilter
-  t.minFilter = tile ? T.NearestMipmapLinearFilter : T.NearestFilter
+  const t = new R.Bitmap(canvas)
+  t.colorSpace = 'srgb'
+  t.magFilter = 'nearest'
+  t.minFilter = tile ? 'nearest-mip-linear' : 'nearest'
   t.generateMipmaps = tile
-  if (tile) t.wrapS = t.wrapT = T.RepeatWrapping
+  if (tile) t.wrapS = t.wrapT = 'repeat'
   return t
 }
 export function dispose(root) {
@@ -180,9 +180,9 @@ export function dispose(root) {
   root.removeFromParent()
 }
 export function disc(group, x, y, z, width, height, opacity = 0.28) {
-  const mesh = new T.Mesh(
-    new T.CircleGeometry(1, 16),
-    new T.MeshBasicMaterial({
+  const mesh = new R.Mesh(
+    R.circle(1, 16),
+    new R.Flat({
       color: 0x160f35,
       transparent: true,
       opacity,

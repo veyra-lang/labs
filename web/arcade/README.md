@@ -1,97 +1,97 @@
 # Fizz Riot
 
-[Play](https://veyra-lang.github.io/veyra/arcade/) · [Играть по-русски](https://veyra-lang.github.io/veyra/arcade/?lang=ru) · [de_assault](https://veyra-lang.github.io/veyra/arcade/?map=4&mode=7&play=1) · [Assault · Dusk](https://veyra-lang.github.io/veyra/arcade/?map=5&mode=7&play=1)
+[Play](https://veyra-lang.github.io/veyra/arcade/) · [Warehouse](https://veyra-lang.github.io/veyra/arcade/?map=4&mode=7&play=1) · [Assault at dusk](https://veyra-lang.github.io/veyra/arcade/?map=5&mode=7&play=1)
 
-Арена от первого лица для браузера. Выбери карту, режим и бластер. Нажми **Играть**, чтобы начать матч с ботами. Для одиночной игры достаточно одного файла `docs/arcade/index.html`. Он содержит обе локализации, все карты, шрифты и скомпилированный модуль Veyra. Нужен браузер с WebGL 2 и WebAssembly.
+Grab a soda blaster and race for the fountain. Play offline against bots, compete in two tabs or host a room on a local network. The browser needs WebGL 2 and WebAssembly. A single `docs/arcade/index.html` contains the game, its six maps, fonts, source file and licences.
 
-## Как играть
+A new match starts on **Easy** with six participants. Only one bot deliberately aims at a beginner at once. The bot takes at least 49 simulation steps to react, fires short bursts and saves thrown cans for other targets. Crossfire and splash damage still count. Open **Settings** or the mode picker to change difficulty.
 
-Мышь поворачивает камеру. Щелчок по полю захватывает указатель. Если браузер оставляет его на экране, веди мышью с зажатой кнопкой или используй стрелки.
+## Change a rule
 
-| Действие | Управление |
+Give a new player a moment to find cover. At 60 steps per second, the first branch gives a bot 92 steps of protection. The last line gives a beginner 3.5 seconds and players on other levels 128 steps.
+
+```veyra
+fn protectionFrames(human: bool, level: int) -> int {
+    if !human {
+        return 92
+    }
+    return level == 0 ? 3 * HZ + HZ / 2 : 128
+}
+```
+
+**Try with an agent**
+
+> Give beginners four seconds of protection after spawning in Fizz Riot. End protection on the first shot or throw. Keep bots and other levels unchanged. Test the timeout and both ways to cancel it.
+
+The change starts in [modes.vey](modes.vey). [battle.vey](battle.vey) clears protection on the first shot or throw. A [test](tests.vey) checks the last protected tick. The in-game **Veyra source** panel extracts its example from the same file at build time.
+
+## Controls
+
+| Action | Keyboard and mouse |
 | --- | --- |
-| Движение, бег, рывок | W A S D, X, Shift |
-| Прыжок, приседание | Пробел, C или Ctrl |
-| Стрельба, прицел | Левая кнопка мыши или Z, правая кнопка мыши |
-| Перезарядка, смена бластера | R, 1–6 или колесо мыши |
-| Бросить банку, использовать автомат | Q, удерживать E без стрельбы |
-| Танец, звук, счёт, меню | F, M, Tab, Esc или P |
+| Move, sprint, dash | W A S D, X, Shift |
+| Look | Mouse, drag or arrow keys |
+| Jump, crouch | Space, C or Ctrl |
+| Fire, aim | Left mouse or Z, right mouse |
+| Reload, switch blaster | R, 1–6 or scroll |
+| Throw a can, use the fountain | Q, hold E without firing |
+| Celebrate, toggle sound, score, pause | F, M, Tab, Esc or P |
 
-На телефоне левый круг отвечает за движение. Проведи пальцем справа, чтобы осмотреться, или веди его по кнопке огня во время стрельбы. На лестницу можно подняться, двигаясь вперёд. Перед низким выходом в вентиляцию персонаж пригибается. В настройках можно изменить чувствительность, включить помощь при прицеливании на сенсорном экране и уменьшить движение камеры.
+On touch screens, drag the left pad to move and swipe the right side to turn. Slide on the fire control to turn while firing. Walk towards a ladder to climb. Crouch to enter low vents. Settings include sensitivity, touch assist and reduced motion. Five of the ten characters start unlocked. Progress, best scores, eight challenges and preferences stay in your browser profile.
 
-В игре шесть бластеров и десять героев. Пять героев доступны сразу, остальные открываются за уровни. Результаты матчей, личные рекорды, восемь испытаний и настройки остаются в местном хранилище браузера. Учётной записи, покупок и передачи этих записей на сервер нет.
+**Auto** starts from the physical size of the canvas within the device budget. Sustained slow frames first reduce shadow detail. Resolution can then step down and recover when headroom returns. **Sharp** keeps the display resolution within hardware and allocation limits. **Fast** caps the long edge at 1,280 pixels. The settings panel shows the actual frame size.
 
-## Карты и режимы
+## Arenas and modes
 
-К ссылке на игру можно добавить `?map=0&mode=6&play=1&lang=ru`. Параметр `play=1` сразу начинает бой. Без него откроется меню с выбранными параметрами. Для английского укажи `lang=en`. Ещё доступны `count` от 2 до 12, `level` от 0 до 2, `seconds` от 60 до 480, `gun` от 0 до 5 и `touch=1`.
+Share `?map=0&mode=6&play=1` to jump straight into a match. Omit `play` to open the lobby. Other options include `count` (2–12), `level` (0–2), `seconds` (60–480), `gun` (0–5), `quality` (0–2) and `touch=1`.
 
-| Карта | Номер | Особенность |
-| --- | ---: | --- |
-| Цех крышек | 0 | Цеха розлива, крыши, контейнеры, трамплины и переход над двором |
-| Бухта лайма | 1 | Рынок на пирсе и две верхние дорожки |
-| Неоновая лапша | 2 | Ночные лавки с выходами на крыши |
-| Вафельное ущелье | 3 | Слоистые утёсы и деревянный мост |
-| de_assault | 4 | Полученная геометрия склада с новыми материалами и освещением |
-| Assault · Сумерки | 5 | Самостоятельная вариация по переданной видеозаписи |
-| Случайная | 6 | Выбор одной из шести карт перед началом матча |
+| Map | Arena | Route |
+| ---: | --- | --- |
+| 0 | Cap Works | Bottling sheds, containers, pads and a bridge |
+| 1 | Lime Bay | A pier market and two upper routes |
+| 2 | Neon Noodles | Midnight stalls with rooftop exits |
+| 3 | Waffle Gulch | Layered cliffs and a timber bridge |
+| 4 | de_assault | Adapted warehouse geometry with new lighting and tiles |
+| 5 | Assault · Dusk | A separate freight terminal, loading dock and security office |
+| 6 | Shuffle | Pick one of the six layouts before each match |
 
-| mode | Цель |
+| Mode | How to win |
 | ---: | --- |
-| 0 | Командный бой до 26 очков |
-| 1 | Каждый за себя до 13 очков |
-| 2 | Доставить три чужих флага. Собственный флаг должен быть на базе |
-| 3 | Удерживать краны A, B и C. Спорная точка перестаёт приносить очки |
-| 4 | Менять оружие после каждой победы над соперником. Пройти два круга |
-| 5 | Вдвоём выдержать пять волн. Напарником может быть бот |
-| 6 | Забрать банку в центре. Каждый пройденный рубеж даёт очко, доставка ещё три. Возврат назад не позволяет набрать очки за тот же рубеж снова. Достичь 12 очков |
-| 7 | Мята запускает автомат за две секунды. Манго успевает убрать пену, если удерживает кнопку две с половиной секунды до истечения 22 секунд |
+| 0 | Score 26 team pops. |
+| 1 | Reach 13 individual pops. |
+| 2 | Capture three flags while your own flag is home. |
+| 3 | Control taps A, B and C. Contested taps stop scoring. |
+| 4 | Switch blaster after every pop. Complete two circuits. |
+| 5 | Survive five waves with a teammate or a bot. |
+| 6 | Carry a can through new milestones, deliver it for three more points and reach 12. Repeating a milestone earns nothing. |
+| 7 | Mint needs two seconds to start the fountain. Mango has 22 seconds to hold it for 2.5 seconds and shut it down. |
 
-## Сборка
+## Build and play locally
 
-Из корня репозитория после установки его зависимостей выполни команды ниже.
+From the repository root with dependencies installed, run the following commands.
 
 ```sh
 node --input-type=module -e "import {buildArcade} from './web/arcade/build.mjs'; await buildArcade()"
 node --test tests/arcade.test.mjs
-```
-
-[Сборщик](build.mjs) вызывает компилятор, выполняет встроенные тесты, упаковывает страницу и добавляет политику безопасности через [protect](../../tools/policy.mjs). По умолчанию результат записывается в `docs/arcade/index.html`. Для своей папки можно вызвать `buildArcade('.tmp/preview')`.
-
-## Комнаты для друзей
-
-**Вкладки.** В меню **Друзья** выбери **Вкладки** и создай комнату. Открой ту же страницу ещё в одной вкладке того же профиля браузера, введи код и нажми **Войти**. Ведущий нажимает **Начать матч**. Его вкладка ведёт симуляцию и должна оставаться открытой. Браузер может замедлять фоновые вкладки.
-
-**Сервер.** Для разных браузеров или устройств собери страницу, затем запусти сервер.
-
-```sh
 node web/arcade/server.mjs
 ```
 
-По умолчанию он принимает соединения только на этом компьютере по [локальному адресу](http://127.0.0.1:8188/arcade/). Для доверенной локальной сети явно задай адрес интерфейса в этой сети, например `node web/arcade/server.mjs --host=192.168.1.25 --port=8188`. Все игроки открывают страницу на этом сервере, выбирают **Друзья → Сервер** и вводят общий код. Серверный вариант требует работающего процесса Node.js. Статический сайт поддерживает ботов и комнаты во вкладках.
+Open [the local game](http://127.0.0.1:8188/arcade/). For a same-profile match, choose **Friends**, use the tabs option, create a room and enter its code in a second tab. The owner starts the match and must keep the simulating tab open. Background tabs can be throttled.
 
-Код комнаты предназначен для небольшой доверенной группы. У этого примера нет учётных записей, публичного подбора игроков и защиты интернет-сервера. Для завершения локального процесса нажми Ctrl+C. Состояние комнат хранится только в памяти.
+For a trusted local network, start the server with `--host=YOUR_LAN_IP --port=8188`. Both players open the same server address and select the server transport. The host steps the Veyra simulation at 60 Hz. Clients send compact input packets. The host publishes the authoritative state, including late arrivals and seat changes. A public static site cannot host the room server. This development host has no public identity service or account system. Stop it with Ctrl+C.
 
-Ведущий или сервер принимает двоичные команды Stick, назначает каждому подключению своё место и запускает 60 шагов Veyra в секунду. Клиент отправляет направление, кнопки и выбранное оружие. Попадания, движение и очки вычисляет симуляция. Состояние публикуется для участников каждые три шага. Игрок может занять место бота во время боя. После выхода игрока его место возвращается боту.
+## Source and verification
 
-## Где менять правила
+[compile.mjs](compile.mjs) assembles the modules in dependency order. [build.mjs](build.mjs) runs the embedded tests and checks that the bundle resolves [Veyra Engine](../../packages/engine/render). The browser sends the renderer’s generated geometry, scene transforms and visibility data to WebGL 2. The [level importer](../goldsrc/README.md) explains the packed map, original materials and collision data.
 
-[compile.mjs](compile.mjs) объединяет файлы в порядке из `sources` через перевод строки. Этим же способом функция `code()` получает исходник для кнопки сохранения в игре. Внутри игры выбери **Настройки → Код на Veyra**.
-
-| Файл | Назначение |
+| Source | Responsibility |
 | --- | --- |
-| [state.vey](state.vey) | Игроки, оружие, предметы, команды, кольцевой журнал событий |
-| [terrain.vey](terrain.vey) | Просветы по высоте, коллизии, линии видимости, этажи и лестницы |
-| [maps.vey](maps.vey) | Четыре авторские арены и размещение объектов |
-| [move.vey](move.vey) | Проверка команд, шаг, прыжок, рывок, приседание и подъём |
-| [battle.vey](battle.vey) | Бластеры, урон, помощь при прицеливании и траектории банок |
-| [pilot.vey](pilot.vey) | Поиск пути по проходимым просветам, выбор цели, реакция ботов |
-| [modes.vey](modes.vey) | Старт, распределение мест, все режимы и финальный счёт |
-| [profile.vey](profile.vey) | Запись Stick, опыт, уровни, открытия и личные рекорды |
-| [tests.vey](tests.vey) | Проверки отдельных правил |
-
-[Адаптер](runtime.mjs) читает расположение массивов из метаданных модуля. [Комната](room.mjs), [браузерный транспорт](network.mjs) и [сервер](server.mjs) отвечают за доставку и тактирование. [Камера](view.mjs), [декорации](town.mjs), [герои](cast.mjs), [геометрия](blocks.mjs) и [звуковые эффекты](audio.mjs) используют состояние игры. Ввод, интерфейс и переводы находятся в [controls.mjs](controls.mjs), [app.mjs](app.mjs), [hud.mjs](hud.mjs), [menu.mjs](menu.mjs) и [i18n.mjs](i18n.mjs).
-
-## Проверка агентом и повтор команд
+| [state](state.vey), [terrain](terrain.vey), [maps](maps.vey) | Shared state, height intervals, ray queries and four procedural maps |
+| [move](move.vey), [battle](battle.vey), [pilot](pilot.vey) | Input, movement, damage, pathfinding and targeting |
+| [modes](modes.vey), [profile](profile.vey), [tests](tests.vey) | Objectives, progress, packets and regression tests |
+| [runtime](runtime.mjs), [room](room.mjs), [network](network.mjs), [server](server.mjs) | Hosts for local, tab and server play |
+| [view](view.mjs), [town](town.mjs), [cast](cast.mjs), [blocks](blocks.mjs) | Cameras, buildings, characters and mesh batches |
+| [app](app.mjs), [controls](controls.mjs), [hud](hud.mjs), [menu](menu.mjs), [audio](audio.mjs) | Browser input, game screens and sound effects |
 
 ```sh
 node tools/arcade-replay.mjs run
@@ -102,14 +102,8 @@ node tools/arcade-browser.mjs
 node tools/arcade-preview.mjs
 ```
 
-[Повтор](../../tools/arcade-replay.mjs) подаёт 600 сценарных команд в тот же модуль, что работает в игре. Вариант `record` создаёт новый файл, включая исходные параметры, 34-байтовые команды Stick и десять контрольных точек. Вариант `verify` повторяет их с начального состояния, сравнивает версии модуля и карт, проверяет состояние каждую секунду. Для воспроизведения подойдут та же сборка и совместимая реализация математических функций. Файл содержит синтетический сценарий проверки. Сеансы игроков автоматически не записываются.
+[Replay](../../tools/arcade-replay.mjs) checks the result of a recorded input sequence. [Simulation](../../tools/arcade-sim.mjs) exercises 48 combinations of arenas and modes. [Browser checks](../../tools/arcade-browser.mjs) cover controls, mobile layouts, saved progress, two real clients and a local room. [Previews](../../tools/arcade-preview.mjs) render the game at 1920 × 1080.
 
-[Полные матчи](../../tools/arcade-sim.mjs) проверяют 48 сочетаний режимов и карт на каждое начальное число. Сохрани результаты до и после изменения отдельно. Для сравнения сопоставь `seed`, `map` и `mode`, затем проверь счёт, длительность, посещённые ячейки, выполнение целей и среднее время шага. Время шага зависит от компьютера. Во время игры `vm.a.event` хранит последние 48 событий с номером и временем, `vm.a.progress` — числовые итоги на устройстве.
+## Rights
 
-[Проверка браузера](../../tools/arcade-browser.mjs) требует Chromium, доступный через Playwright. Она проверяет автономный запуск, экипировку, режимы, движение, паузу, прогресс, две точки касания, комнаты во вкладках и бой двух клиентов локального сервера. Отчёт и снимки находятся в `.tmp/arcade28/acceptance`. [Сценарий съёмки](../../tools/arcade-preview.mjs) сохраняет кадры 1920 × 1080 в `.tmp/arcade28/press/stills`. Доступ к проверке внутреннего состояния включён только в тестовой сборке.
-
-## Происхождение материалов
-
-Авторские материалы Veyra распространяются по [MITNC-1.0](../../LICENSE). Для геометрии de_assault действуют отдельные условия. Передавшая её сторона разрешила распространение в формате движка. Право собственности на исходную стороннюю карту и право менять её лицензию не заявляются. Вариант Assault · Dusk создан по предоставленной видеозаписи с собственными маршрутами и целями. Новые пиксельные материалы строит [tiles.vey](../goldsrc/tiles.vey). Подробнее в [описании карт](../goldsrc/README.md).
-
-Three.js, Manrope, Press Start 2P и Russo One сохраняют свои лицензии. Тексты условий включены в собранную страницу.
+Veyra’s original work uses [MITNC-1.0](../../LICENSE). The supplier authorised distribution of the converted de_assault geometry. Its underlying rights remain separate. The original archive, video, textures and sky assets are excluded. The build includes the notices for fflate, Manrope, Press Start 2P and Russo One.

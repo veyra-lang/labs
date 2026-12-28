@@ -14,9 +14,7 @@ function set(el, key, value) {
 export function hud(root, c) {
   const { vm, view, me } = c,
     { a, s, e } = vm,
-    p = a.player,
-    L = +c.ru,
-    t = (x, y) => (L ? y : x)
+    p = a.player
   const bit = (n, icoName, text, cls = '') =>
     '<button aria-label="' +
     text +
@@ -29,15 +27,15 @@ export function hud(root, c) {
     '</button>'
   const touch = c.o.touch
     ? '<div class="touch"><div id="stick"><i></i></div>' +
-      bit(1, 'aim', t('Fire', 'Огонь'), 'fire') +
-      bit(2, 'jump', t('Jump', 'Прыжок'), 'jump') +
-      bit(4, 'bolt', t('Dash', 'Рывок'), 'dash') +
-      bit(16, 'aim', t('Aim', 'Прицел'), 'scope') +
-      bit(64, 'down', t('Crouch', 'Присесть'), 'duck') +
-      bit(8, 'reload', t('Reload', 'Перезарядить'), 'reload') +
-      bit(-1, 'gun', t('Swap', 'Сменить'), 'swap') +
-      bit(32, 'can', t('Throw', 'Бросить'), 'throw') +
-      bit(128, 'gear', t('Use', 'Действие'), 'use') +
+      bit(1, 'aim', 'Fire', 'fire') +
+      bit(2, 'jump', 'Jump', 'jump') +
+      bit(4, 'bolt', 'Dash', 'dash') +
+      bit(16, 'aim', 'Aim', 'scope') +
+      bit(64, 'down', 'Crouch', 'duck') +
+      bit(8, 'reload', 'Reload', 'reload') +
+      bit(-1, 'gun', 'Swap', 'swap') +
+      bit(32, 'can', 'Throw', 'throw') +
+      bit(128, 'gear', 'Use', 'use') +
       '</div>'
     : ''
   root.innerHTML =
@@ -45,17 +43,17 @@ export function hud(root, c) {
     (c.o.touch ? ' mobile' : '') +
     '"><div id="vignette"></div><div id="scope"></div><div id="markers"></div>' +
     '<div class="scoreline"><div id="leftscore"></div><div class="clock"><b id="timer"></b><small>' +
-    modes[s.mode][L] +
+    modes[s.mode].title +
     '</small></div><div id="rightscore"></div></div>' +
     '<div class="radar"><canvas id="radar" width="220" height="172"></canvas><small>' +
-    maps[s.area][L] +
+    maps[s.area].title +
     '</small></div>' +
     '<div class="hudButtons"><span id="latency"></span><button aria-label="' +
-    t('Scoreboard', 'Таблица') +
+    'Scoreboard' +
     '" data-act="board">' +
     ico('list') +
     '</button><button aria-label="' +
-    t('Pause', 'Пауза') +
+    'Pause' +
     '" data-act="pause">' +
     ico('pause') +
     '</button></div>' +
@@ -92,7 +90,7 @@ export function hud(root, c) {
     scoreText = '',
     oldRadar = 0,
     last = 0
-  const playerName = i => (i === me ? t('You', 'Ты') : cast[p.skin[i]][L])
+  const playerName = i => (i === me ? 'You' : cast[p.skin[i]].title)
   function event(i) {
     const ev = a.event,
       kind = ev.type[i],
@@ -111,11 +109,7 @@ export function hud(root, c) {
         scoreText =
           chain < 2
             ? playerName(from) + '  +100'
-            : (chain === 2
-                ? t('Double pop!', 'Два хлопка!')
-                : chain === 3
-                  ? t('Triple fizz!', 'Тройная пена!')
-                  : t('Soda storm!', 'Пенный шторм!')) +
+            : (chain === 2 ? 'Double pop!' : chain === 3 ? 'Triple fizz!' : 'Soda storm!') +
               ' ×' +
               chain
         blink('scorepop')
@@ -123,17 +117,17 @@ export function hud(root, c) {
     }
     if (kind === 11 && from === me) {
       scoreUntil = s.clock + 44
-      scoreText = t('Pressure +1', 'Давление +1')
+      scoreText = 'Pressure +1'
       blink('scorepop')
     }
     if ((kind === 8 || kind === 9 || kind === 10) && from === me) {
       flashUntil = s.clock + 90
       flashText =
         kind === 8
-          ? [t('Heart', 'Сердце'), t('Shield', 'Щит'), t('Speed boost', 'Ускорение')][ev.value[i]]
+          ? ['Heart', 'Shield', 'Speed boost'][ev.value[i]]
           : kind === 9
-            ? t('Scored!', 'Очко!')
-            : t('Go!', 'Вперёд!')
+            ? 'Scored!'
+            : 'Go!'
     }
   }
   const terrain = document.createElement('canvas')
@@ -224,15 +218,14 @@ export function hud(root, c) {
     if (s.mode === 2) {
       for (let n = 0; n < 2; n++) {
         const owner = a.banner.owner[n]
-        if (owner === me) label(1 - n, t('HOME', 'БАЗА'), color[1 - n])
-        else if (owner >= 0)
-          marker(p.x[owner], p.y[owner] + 2.45, p.z[owner], t('FLAG', 'ФЛАГ'), color[n])
+        if (owner === me) label(1 - n, 'HOME', color[1 - n])
+        else if (owner >= 0) marker(p.x[owner], p.y[owner] + 2.45, p.z[owner], 'FLAG', color[n])
         else
           marker(
             a.banner.x[n],
             a.banner.y[n] + 2.3,
             a.banner.z[n],
-            n === other ? t('TAKE', 'ВЗЯТЬ') : t('BASE', 'БАЗА'),
+            n === other ? 'TAKE' : 'BASE',
             color[n],
           )
       }
@@ -249,11 +242,11 @@ export function hud(root, c) {
       }
     if (s.mode === 6) {
       const k = s.carrier
-      if (k === me) label(other, t('DROP', 'СЮДА'), color[other])
-      else if (k >= 0) marker(p.x[k], p.y[k] + 3, p.z[k], t('CAN', 'БАНКА'), '#ffdf40')
-      else if (!s.active) label(3, t('CAN', 'БАНКА'), '#ffdf40')
+      if (k === me) label(other, 'DROP', color[other])
+      else if (k >= 0) marker(p.x[k], p.y[k] + 3, p.z[k], 'CAN', '#ffdf40')
+      else if (!s.active) label(3, 'CAN', '#ffdf40')
     }
-    if (s.mode === 7) label(5, t('FOUNTAIN', 'ФОНТАН'), '#ffdf40')
+    if (s.mode === 7) label(5, 'FOUNTAIN', '#ffdf40')
     for (let j = 0; j < s.population; j++) {
       if (j === me || !p.alive[j]) continue
       const friend = mates && p.team[j] === p.team[me]
@@ -293,7 +286,7 @@ export function hud(root, c) {
     ids.shieldbar.style.width = clamp(p.shield[me] * 2, 0, 100) + '%'
     const gun = p.gun[me]
     text('clip', '/ ' + e.capacity(gun))
-    text('blaster', p.loading[me] ? t('Reloading…', 'Зарядка…') : weapons[gun][L])
+    text('blaster', p.loading[me] ? 'Reloading…' : weapons[gun].title)
     for (const [key, value, hotkey] of [
       ['dash', p.dash[me], 'SHIFT'],
       ['bomb', p.tossing[me], 'Q'],
@@ -319,25 +312,16 @@ export function hud(root, c) {
       ')'
     text('scorepop', scoreUntil > s.clock ? scoreText : '')
     const gone = !p.alive[me] && s.result === -2
-    text('dead', gone ? t('Back in ', 'Возвращение через ') + seconds(p.respawn[me]) + '…' : '')
-    let goal = t('First to ', 'До ') + s.goal
+    text('dead', gone ? 'Back in ' + seconds(p.respawn[me]) + '…' : '')
+    let goal = 'First to ' + s.goal
     if (s.mode === 5)
-      goal =
-        t('Wave ', 'Волна ') +
-        s.wave +
-        '/' +
-        s.goal +
-        (s.nextWave ? ' · ' + seconds(s.nextWave) : '')
+      goal = 'Wave ' + s.wave + '/' + s.goal + (s.nextWave ? ' · ' + seconds(s.nextWave) : '')
     if (s.mode === 6)
       goal =
         (s.carrier === me
-          ? t('Run! ', 'Беги! ') +
-            seconds(s.fuse) +
-            ' · ' +
-            '◆'.repeat(s.charge) +
-            '◇'.repeat(3 - s.charge)
+          ? 'Run! ' + seconds(s.fuse) + ' · ' + '◆'.repeat(s.charge) + '◇'.repeat(3 - s.charge)
           : s.carrier < 0
-            ? t('Grab the can', 'Забери банку')
+            ? 'Grab the can'
             : playerName(s.carrier) + ' · ' + seconds(s.fuse)) + ' / 12'
     let using = false
     if (s.mode === 7) {
@@ -347,14 +331,10 @@ export function hud(root, c) {
         needed &&
         Math.abs(p.y[me] - a.site.y[5]) < 1.75 &&
         Math.hypot(p.x[me] - a.site.x[5], p.z[me] - a.site.z[5]) < 2.55
-      goal = needed
-        ? my
-          ? t('Stop the foam', 'Останови пену')
-          : t('Start the fountain', 'Запусти фонтан')
-        : t('Defend', 'Защищай')
+      goal = needed ? (my ? 'Stop the foam' : 'Start the fountain') : 'Defend'
       if (using)
         goal =
-          (c.o.touch ? t('Hold gear', 'Удерживай шестерёнку') : t('Hold E', 'Удерживай E')) +
+          (c.o.touch ? 'Hold gear' : 'Hold E') +
           ' · ' +
           Math.floor((my ? s.vent / 150 : s.charge / 120) * 100) +
           '%'
@@ -372,11 +352,11 @@ export function hud(root, c) {
       flashUntil > s.clock
         ? flashText
         : s.clock < 270
-          ? modes[s.mode][2 + L]
+          ? modes[s.mode].hint
           : p.protection[me]
-            ? t('Shielded', 'Защита после старта')
+            ? 'Shielded'
             : s.mode === 7 && using
-              ? t('Release fire to use', 'Отпусти огонь, чтобы включить')
+              ? 'Release fire to use'
               : '',
     )
     html(

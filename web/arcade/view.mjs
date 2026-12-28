@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../../packages/engine/render/index.mjs'
 import {
   attach,
   positioned,
@@ -22,29 +22,29 @@ import {
 import { character, blaster } from './cast.mjs'
 import { town, lighting } from './town.mjs'
 const tau = 2 * Math.PI
-const vec = new T.Vector3(),
-  screenPoint = new T.Vector3(),
-  unit = new T.Vector3(0, 0, 1),
-  matrix = new T.Object3D()
+const vec = new R.Vec3(),
+  screenPoint = new R.Vec3(),
+  unit = new R.Vec3(0, 0, 1),
+  matrix = new R.Node()
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b))
 function studio() {
-  const scene = new T.Scene()
-  const sun = attach(scene, new T.DirectionalLight(0xffebc3, 2.4), -2, 4, 5)
-  const rim = attach(scene, new T.DirectionalLight(0x9fe5ff, 2.3), 3, 2, -3)
-  scene.add(new T.HemisphereLight(0xfaf8ff, 0xffccb5, 1.9))
+  const scene = new R.Scene()
+  const sun = attach(scene, new R.Sun(0xffebc3, 2.4), -2, 4, 5)
+  const rim = attach(scene, new R.Sun(0x9fe5ff, 2.3), 3, 2, -3)
+  scene.add(new R.Hemisphere(0xfaf8ff, 0xffccb5, 1.9))
   return scene
 }
 function physical(color) {
-  return new T.MeshBasicMaterial({ color })
+  return new R.Flat({ color })
 }
 function ring(root, color, radius) {
-  const edge = new T.Mesh(new T.RingGeometry(radius - 0.11, radius, 32), physical(color))
+  const edge = new R.Mesh(R.ring(radius - 0.11, radius, 32), physical(color))
   edge.rotation.x = -Math.PI * 0.5
   edge.position.y = 0.038
   root.add(edge)
-  const plate = new T.Mesh(
-    new T.CircleGeometry(radius, 32),
-    new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.18, depthWrite: false }),
+  const plate = new R.Mesh(
+    R.circle(radius, 32),
+    new R.Flat({ color, transparent: true, opacity: 0.18, depthWrite: false }),
   )
   plate.rotation.x = -Math.PI * 0.5
   plate.position.y = 0.03
@@ -73,13 +73,13 @@ function bonus(kind) {
   return b.mesh(glow)
 }
 function shots() {
-  const root = new T.Group()
-  const debris = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial(), 540)
+  const root = new R.Group()
+  const debris = new R.Instances(R.box(1, 1, 1), new R.Flat(), 540)
   debris.frustumCulled = false
   debris.count = 0
   root.add(debris)
   const parts = [],
-    color = new T.Color(),
+    color = new R.RGB(),
     rand = generator(88321)
   function puff(x, y, z, c, amount, power) {
     for (let j = 0; j < amount; j++) {
@@ -180,19 +180,19 @@ const vista = [
   [0, 9.0, -26.4, -5, 4, -9],
 ]
 export function renderer(canvas, vm, arena) {
-  const gl = new T.WebGLRenderer({
+  const gl = new R.Renderer({
     canvas,
     antialias: false,
     powerPreference: 'high-performance',
     alpha: false,
     preserveDrawingBuffer: false,
   })
-  gl.outputColorSpace = T.SRGBColorSpace
+  gl.outputColorSpace = 'srgb'
+  const qualityControl = new R.DisplayQuality({ gl: gl.getContext() })
   gl.autoClear = false
   gl.shadowMap.enabled = true
-  gl.shadowMap.type = T.PCFShadowMap
-  const view = new T.PerspectiveCamera(72, 1, 0.042, 420)
-  const overlay = new T.PerspectiveCamera(40, 1, 0.015, 20)
+  const view = new R.Perspective(72, 1, 0.042, 420)
+  const overlay = new R.Perspective(40, 1, 0.015, 20)
   const dressing = studio(),
     hands = studio(),
     fx = shots()
@@ -213,10 +213,7 @@ export function renderer(canvas, vm, arena) {
     [-0.077, 0.914, dark],
     [-0.018, 0.83, 0x514774],
   ]) {
-    const disk = new T.Mesh(
-      new T.CylinderGeometry(r, r, 0.06, 16),
-      new T.MeshLambertMaterial({ color: c }),
-    )
+    const disk = new R.Mesh(R.cylinder(r, r, 0.06, 16), new R.Diffuse({ color: c }))
     attach(pedestal, disk, 0, h, 0)
   }
   disc(pedestal, 0, 0.018, 0, 0.63, 0.36, 0.48)
@@ -243,15 +240,18 @@ export function renderer(canvas, vm, arena) {
   let sensitivity = 0,
     vizH = 0
   const random = generator(79)
-  const gunOrigin = new T.Vector3()
+  const gunOrigin = new R.Vec3()
   const bundle = () => vm.a.player
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
-    const scale = Math.min(1.35, Math.max(0.35, [560, 900, 1440, 1920][quality] / Math.max(w, h)))
-    const rw = Math.max(2, Math.round(w * scale)),
-      rh = Math.max(2, Math.round(h * scale))
-    if (width === rw && height === rh) return
+    if (sun) {
+      const current = qualityControl.shadows
+      sun.castShadow = loaded < 4 && current !== 'off'
+      sun.shadow.mapSize.setScalar(current === 'full' ? 1536 : 768)
+    }
+    if (!qualityControl.resize(w, h)) return
+    const { width: rw, height: rh } = qualityControl
     width = rw
     height = rh
     gl.setSize(rw, rh, false)
@@ -261,6 +261,7 @@ export function renderer(canvas, vm, arena) {
   }
   function style(value) {
     quality = value
+    qualityControl.setMode(['fast', 'auto', 'sharp', 'capture'][value] ?? 'auto')
     resize()
   }
   function createMarkers() {
@@ -321,7 +322,7 @@ export function renderer(canvas, vm, arena) {
       sun.shadow.dispose()
       dispose(scene)
     }
-    scene = new T.Scene()
+    scene = new R.Scene()
     const light = lighting(scene, id, quality !== 0 && id < 4)
     sky = light.sky
     sun = light.sun
@@ -329,6 +330,7 @@ export function renderer(canvas, vm, arena) {
     scene.add(terrain, fx.root)
     fx.reset()
     createMarkers()
+    qualityControl.reset()
     loaded = id
     lastPose = -1
     shake = kick = zoom = 0
@@ -430,8 +432,8 @@ export function renderer(canvas, vm, arena) {
       z = ev.z[n]
     if (kind === 1) {
       const tint = flavors[v] ?? yellow
-      const origin = who === me ? gunOrigin.clone() : new T.Vector3(x, y - 0.19, z)
-      const to = new T.Vector3(ev.tx[n], ev.ty[n], ev.tz[n])
+      const origin = who === me ? gunOrigin.clone() : new R.Vec3(x, y - 0.19, z)
+      const to = new R.Vec3(ev.tx[n], ev.ty[n], ev.tz[n])
       fx.beam(origin, to, tint)
       fx.puff(to.x, to.y, to.z, tint, small ? 2 : 6, 1.8)
       if (who === me) {
@@ -574,10 +576,15 @@ export function renderer(canvas, vm, arena) {
     const t = now / 1000,
       dt = Math.min(0.09, Math.max(0.001, t - prevTime))
     prevTime = t
-    if (options.me == null)
-      lobby(t, options.skin, options.gun, options.spin ?? 0, options.reduced, options.clear)
-    else play(t, dt, options.me, options.input, options.reduced)
-    frame++
+    qualityControl.begin(now, !document.hidden && !options.clear)
+    try {
+      if (options.me == null)
+        lobby(t, options.skin, options.gun, options.spin ?? 0, options.reduced, options.clear)
+      else play(t, dt, options.me, options.input, options.reduced)
+      frame++
+    } finally {
+      qualityControl.end()
+    }
   }
   return {
     draw,
@@ -586,6 +593,7 @@ export function renderer(canvas, vm, arena) {
     project,
     effect,
     destroy() {
+      qualityControl.dispose()
       sun?.shadow.dispose()
       if (scene) dispose(scene)
       dispose(hands)
@@ -595,6 +603,9 @@ export function renderer(canvas, vm, arena) {
     },
     get map() {
       return loaded
+    },
+    get graphics() {
+      return qualityControl
     },
     get dimensions() {
       return [width, height]

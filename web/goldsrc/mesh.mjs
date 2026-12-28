@@ -1,3 +1,4 @@
+import * as R from '../../packages/engine/render/index.mjs'
 // The whole visible port is one indexed draw. An array texture gives each
 // repeated tile isolated mip levels. Lighting is one compact monochrome sheet.
 import { polygons } from './import.mjs'
@@ -151,7 +152,7 @@ void main(){
   gl_FragColor=vec4(c,1.);
 }`
 
-export function geometry(THREE, arena) {
+export function geometry(arena) {
   const { positions: p, transform: t, refs, description: d, material, light } = polygons(arena)
   const l = lighting(d, light),
     n = refs.length
@@ -206,33 +207,33 @@ export function geometry(THREE, arena) {
     }
   }
   if (indices !== triangles.length || point !== n) throw Error('Arena face count mismatch.')
-  const geo = new THREE.BufferGeometry()
+  const geo = new R.Geometry()
   for (const [name, bytes, stride] of [
     ['position', positions, 3],
     ['uv', uvs, 2],
     ['tile', tile, 1],
     ['shadeAt', shadeAt, 2],
   ])
-    geo.setAttribute(name, new THREE.BufferAttribute(bytes, stride))
-  geo.setIndex(new THREE.BufferAttribute(triangles, 1))
+    geo.setAttribute(name, new R.Attribute(bytes, stride))
+  geo.setIndex(new R.Attribute(triangles, 1))
   geo.computeVertexNormals()
   geo.computeBoundingBox()
   geo.computeBoundingSphere()
   return { geo, l }
 }
 
-export async function createArenaMesh(THREE, arena) {
-  const { geo, l } = geometry(THREE, arena)
-  const paint = new THREE.DataArrayTexture(palette(), 64, 64, 52)
-  paint.magFilter = THREE.NearestFilter
-  paint.minFilter = THREE.NearestMipmapLinearFilter
-  paint.wrapS = paint.wrapT = THREE.RepeatWrapping
+export async function createArenaMesh(arena) {
+  const { geo, l } = geometry(arena)
+  const paint = new R.TextureArray(palette(), 64, 64, 52)
+  paint.magFilter = 'nearest'
+  paint.minFilter = 'nearest-mip-linear'
+  paint.wrapS = paint.wrapT = 'repeat'
   paint.generateMipmaps = true
   paint.needsUpdate = true
-  const energy = new THREE.DataTexture(l.sheet, l.width, l.height, THREE.RGBAFormat)
-  energy.magFilter = energy.minFilter = THREE.LinearFilter
+  const energy = new R.Texture(l.sheet, l.width, l.height, 'rgba')
+  energy.magFilter = energy.minFilter = 'linear'
   energy.needsUpdate = true
-  const material = new THREE.ShaderMaterial({
+  const material = new R.Program({
     vertexShader,
     fragmentShader,
     uniforms: {
@@ -240,14 +241,14 @@ export async function createArenaMesh(THREE, arena) {
       energy: { value: energy },
       dusk: { value: arena.dusk ? 1 : 0 },
     },
-    side: THREE.FrontSide,
+    side: 'front',
     toneMapped: false,
   })
-  material.addEventListener('dispose', () => {
+  material.listen(() => {
     paint.dispose()
     energy.dispose()
   })
-  const scene = new THREE.Mesh(geo, material)
+  const scene = new R.Mesh(geo, material)
   scene.name = arena.name
   return scene
 }

@@ -260,10 +260,12 @@ fn street(kind: int, x: int, y: int, r: int) -> int {
         if edge < 4 {
             return 0xffcb70
         }
-        if y >= 11 && headline(x / 2, (y - 11) / 4, 1) {
+        // Keep all 32 columns of lettering inside the four-pixel sign border.
+        let glyph = (x - 4) * 32 / 56
+        if y >= 11 && headline(glyph, (y - 11) / 4, 1) {
             return 0xffebae
         }
-        if y >= 36 && headline(x / 2, (y - 36) / 3, 2) {
+        if y >= 36 && headline(glyph, (y - 36) / 3, 2) {
             return 0x5c3246
         }
         return 0xe58634

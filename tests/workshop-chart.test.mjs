@@ -21,11 +21,22 @@ test('times share a unit on either side of one millisecond', () => {
   assert.match(compareTimings(pair(0.5, 1.4)).lead, /Veyra was 2.80× faster/)
   assert.throws(() => compareTimings(pair(0, 0)))
 })
-test('every measured workshop chart identifies a result and explains the comparison', () => {
+test('workshop examples show complete cases with confirmed wins and link the full series', () => {
   const report = JSON.parse(read('results/workshop.json'))
   for (const [id, entry] of Object.entries(report.cases)) {
     const html = measurements(id, report)
-    for (const group of [entry.time, entry.build].filter(Boolean)) {
+    const groups = [entry.time, entry.build].filter(Boolean)
+    const shown = groups.every(
+      ({ veyra: a, typescript: b }) =>
+        b.median - a.median >= b.median * 0.05 &&
+        a.raw.filter((t, i) => t < b.raw[i]).length * 4 >= a.raw.length * 3,
+    )
+    if (!shown) {
+      assert.equal(html, '', id + ' is a partial win, a tie or a loss')
+      continue
+    }
+    assert.ok(html.includes('Full results for all ten tools'))
+    for (const group of groups) {
       const row = compareTimings(group)
       for (const cell of row.cells) assert.ok(html.includes(cell.text))
       assert.ok(html.includes(row.lead))

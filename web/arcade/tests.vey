@@ -259,3 +259,66 @@ test "a late packet cannot move a departed seat" {
     assert seat(0, false, 1, 0)
     assert !packetIn(0, n)
 }
+
+test "the first shot cancels the extended beginner shield" {
+    assert begin(0, TEAMS, 0, 4, 90, 705)
+    assert seat(0, true, 0, PULSE)
+    assert player[0].protection == 210
+    controls[0].keys = FIRE
+    trigger(0)
+    assert player[0].shots == 1
+    assert player[0].protection == 0
+    restore(0)
+    controls[0].keys = BOMB
+    trigger(0)
+    assert player[0].tossing > 0 && player[0].protection == 0
+    restore(0)
+    controls[0].keys = 0
+    repeat 209 { trigger(0) }
+    assert player[0].protection == 1
+    trigger(0)
+    assert player[0].protection == 0
+    assert begin(0, TEAMS, 2, 4, 90, 705)
+    assert seat(0, true, 0, PULSE)
+    assert player[0].protection == 128
+}
+
+test "one learner receives attention from only one live opponent" {
+    assert begin(0, TEAMS, 0, 6, 90, 706)
+    assert seat(0, true, 0, PULSE)
+    player[1].target = 0
+    assert engaged(3, 0)
+    assert !engaged(1, 0)
+    difficulty = 1
+    assert !engaged(3, 0)
+    player[3].target = 0
+    assert engaged(5, 0)
+    player[3].alive = false
+    assert !engaged(5, 0)
+    difficulty = 2
+    player[3].alive = true
+    assert !engaged(5, 0)
+}
+
+test "a trainee needs a clear view and a reaction interval" {
+    assert begin(0, TEAMS, 0, 2, 90, 707)
+    assert seat(0, true, 0, PULSE)
+    player[0].x = -12.0
+    player[0].y = .0
+    player[0].z = 8.5
+    player[1].x = -7.0
+    player[1].y = .0
+    player[1].z = 8.5
+    player[1].yaw = -PI * .5
+    player[0].protection = 1
+    choose(1)
+    assert player[1].target == -1
+    player[0].protection = 0
+    player[1].yaw = PI * .5
+    choose(1)
+    assert player[1].target == -1
+    player[1].yaw = -PI * .5
+    choose(1)
+    assert player[1].target == 0
+    assert bot[1].lock >= clock + 49
+}
