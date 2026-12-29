@@ -30,6 +30,10 @@ off()
 
 A formula is an operator and two input indices. Operators are `+`, `-`, `*`, `/`, `min` and `max`. Forward references work. Cycles fail during construction. A repeated edit in one batch uses the last supplied value. Only input cells can be edited. The listener receives a borrowed list of affected indices. Copy it to keep it. The upper limit is 1,048,576 cells.
 
+The engine inspects dependencies during setup. If each cell has at most one consumer, it can follow a direct path from one edited input to its ancestors. When a single binary tree fits in the current capacity, it also places siblings together. That saves a lookup at each step. The quote exercise above uses shared inputs and stays on the general graph path.
+
+The [tree study](https://github.com/veyra-lang/labs/tree/main/bench/workshop/history/sheet) times construction, edits and copies separately. It includes a long chain, a shared graph, mixed formulas and edits to every leaf. Packing takes extra work up front. A plain array can be a better fit for a one-time calculation.
+
 ## Time series
 
 In [Peak finder](https://veyra-lang.github.io/veyra/workshop/series.html), open **Use your own frame times**. Paste `12, 49, -, 4, 49, 1` and choose **Load trace**. The first 49 is at index 1 because counting starts at zero. A dash records a missing frame. Select **Go to peak** and save the visible columns. The CSV gives the original sample indices, the measured times and the number of gaps.

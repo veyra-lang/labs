@@ -28,6 +28,7 @@ const dir = mkdtempSync(join(tmpdir(), 'veyra-runtime-'))
 const axe = read('node_modules/axe-core/axe.min.js', 'utf8')
 function verify(html, project) {
   assert.match(html, /Content-Security-Policy/)
+  assert.doesNotMatch(html, /id="(?:ask|assistant|prompt)"|Ask an agent|Prepare an AI task/i)
   assert.doesNotMatch(html, /<script\s+src=|'unsafe-eval'/)
   const data = JSON.parse(html.match(/<script id="data" type="text\/plain">([^<]+)<\/script>/)[1])
   assert.deepEqual(data.scene, project)
@@ -225,7 +226,7 @@ async function run(width, height, id) {
     await file.setFiles({ name: 'input.json', mimeType: 'application/json', buffer: input })
   }
   try {
-    await p.goto(base + 'studio/play.html#' + id + '/' + (mobile ? 'ru' : 'en'))
+    await p.goto(base + 'studio/play.html#' + id + (mobile ? '/en' : ''))
     await p.locator('#workspace[data-ready=true]').waitFor()
     await p.waitForFunction(() => document.querySelector('#canvas').width > 100)
     await snap('edit')
@@ -273,7 +274,7 @@ async function run(width, height, id) {
       await hit('#play')
     }
     await p.locator('#result').waitFor({ timeout: id === 'tidepost' ? 105000 : 12500 })
-    assert.match(await p.textContent('#outcome'), /Победа|You won/)
+    assert.match(await p.textContent('#outcome'), /You won/)
     await layout('done')
     await snap('finish')
     const record = await get('saveRecording')
@@ -343,7 +344,7 @@ async function run(width, height, id) {
         await viewer.waitForTimeout(60)
       }
       await viewer.locator('#shade').waitFor()
-      assert.match(await viewer.textContent('#heading'), /You won|Победа/)
+      assert.match(await viewer.textContent('#heading'), /You won/)
     } else {
       await hit('#pause', viewer)
       await viewer.locator('#restart').waitFor()
@@ -363,7 +364,7 @@ async function run(width, height, id) {
       await hit('#validate')
       await p
         .locator('#diagnostic')
-        .filter({ hasText: /original tests|Исходные тесты/ })
+        .filter({ hasText: /original tests/ })
         .waitFor()
       await hit('#compareCode')
       await p.locator('#firstChange').waitFor()
@@ -419,7 +420,7 @@ async function run(width, height, id) {
       await hit('#closeTake')
       await openFile(record)
       await p.locator('#result').waitFor({ timeout: 15000 })
-      assert.match(await p.textContent('#outcome'), /Победа|You won/)
+      assert.match(await p.textContent('#outcome'), /You won/)
     }
     console.log(tag, run.state.tick, 'ticks, replay + source verified. No offline requests.')
   } catch (error) {

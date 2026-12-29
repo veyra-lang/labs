@@ -14,7 +14,7 @@ import {
 
 export default async function bulb(app) {
   document.body.classList.add('bulb')
-  const { extra, $, tr, e } = app
+  const { extra, $, e } = app
   const powers = [4, 6, 8, 10]
   const slider = (
     id,
@@ -24,56 +24,60 @@ export default async function bulb(app) {
     step,
   ) => `<label class="fb-slider"><span>${name}</span><output id="fb-${id}-value"></output>
     <input type="range" min="${low}" max="${high}" step="${step}" id="fb-${id}"></label>`
-  app.markup(extra, tr => {
-    const titles = tr(
-      ['Янтарное ядро', 'Иней', 'Пещеры', 'Солнечный цветок', 'Срез', 'Вблизи'],
-      ['Amber core', 'Frost shelf', 'Hollows', 'Sun flower', 'Cross-section', 'Close approach'],
-    )
-    const themes = tr(['Мох', 'Янтарь', 'Лёд'], ['Moss', 'Amber', 'Ice'])
-    const label = tr('Восьмая степень', 'The Eighth Fold')
+  extra.innerHTML = (() => {
+    const titles = [
+      'Amber core',
+      'Frost shelf',
+      'Hollows',
+      'Sun flower',
+      'Cross-section',
+      'Close approach',
+    ]
+    const themes = ['Moss', 'Amber', 'Ice']
+    const label = 'The Eighth Fold'
 
     return `
     <div id="fb-layout">
-      <aside id="fb-model" aria-label="${tr('Свойства фрактала', 'Fractal controls')}">
-        <select id="fb-scene" aria-label="${tr('Начальный вид', 'View preset')}">
+      <aside id="fb-model" aria-label="Fractal controls">
+        <select id="fb-scene" aria-label="View preset">
           ${titles.map((title, i) => '<option value="' + i + '">' + title + '</option>').join('')}
-          <option value="-1" disabled>${tr('Свой вид', 'Custom view')}</option>
+          <option value="-1" disabled>Custom view</option>
         </select>
         <div class="fb-power">
-          <div class="fb-current"><span>${tr('Степень', 'Power')}</span><strong id="fb-power"></strong></div>
-          <div class="fb-buttons" role="group" aria-label="${tr('Степень', 'Power')}">
+          <div class="fb-current"><span>Power</span><strong id="fb-power"></strong></div>
+          <div class="fb-buttons" role="group" aria-label="Power">
             ${powers.map(n => '<button id="fb-p' + n + '">' + n + '</button>').join('')}
           </div>
         </div>
         <div class="fb-tune">
-          ${slider('twist', tr('Закручивание', 'Twist'), -0.85, 0.85, 0.01)}
-          ${slider('cut', tr('Плоскость среза', 'Cut plane'), -0.98, 1.6, 0.01)}
-          ${slider('lens', tr('Угол обзора', 'Field of view'), 0.14, 1.5, 0.01)}
+          ${slider('twist', 'Twist', -0.85, 0.85, 0.01)}
+          ${slider('cut', 'Cut plane', -0.98, 1.6, 0.01)}
+          ${slider('lens', 'Field of view', 0.14, 1.5, 0.01)}
         </div>
-        <div class="fb-themes" role="group" aria-label="${tr('Материал', 'Material')}">
+        <div class="fb-themes" role="group" aria-label="Material">
           ${themes.map((name, i) => '<button id="fb-t' + i + '"><i></i><span>' + name + '</span></button>').join('')}
         </div>
         <button id="fb-spin"><i></i><span></span></button>
       </aside>
 
       <section id="fb-stage" aria-label="${label}">
-        <div id="fr-view" role="group" tabindex="0" aria-label="${tr('Вращайте фрактал перетаскиванием', 'Drag to rotate the fractal')}"></div>
+        <div id="fr-view" role="group" tabindex="0" aria-label="Drag to rotate the fractal"></div>
         <div class="fb-camera">
-          <button id="fb-orbit">${tr('Орбита', 'Orbit')}</button>
-          <button id="fb-fly">${tr('Полёт', 'Fly')}</button>
+          <button id="fb-orbit">Orbit</button>
+          <button id="fb-fly">Fly</button>
         </div>
         <div class="fb-dolly">
-          ${button('fb-home', 'target', tr('Вернуться к объекту', 'Return to object'))}
-          ${button('fb-in', 'plus', tr('Ближе', 'Move closer'))}
-          ${button('fb-out', 'minus', tr('Дальше', 'Move away'))}
+          ${button('fb-home', 'target', 'Return to object')}
+          ${button('fb-in', 'plus', 'Move closer')}
+          ${button('fb-out', 'minus', 'Move away')}
         </div>
         <div id="fb-pad" hidden>
-          ${button('fb-a', 'back', tr('Влево', 'Move left'))}
-          ${button('fb-w', 'up', tr('Вперёд', 'Forward'))}
-          ${button('fb-d', 'next', tr('Вправо', 'Move right'))}
-          <button id="fb-q">${tr('Выше', 'Rise')}</button>
-          ${button('fb-s', 'down', tr('Назад', 'Back'))}
-          <button id="fb-e">${tr('Ниже', 'Fall')}</button>
+          ${button('fb-a', 'back', 'Move left')}
+          ${button('fb-w', 'up', 'Forward')}
+          ${button('fb-d', 'next', 'Move right')}
+          <button id="fb-q">Rise</button>
+          ${button('fb-s', 'down', 'Back')}
+          <button id="fb-e">Fall</button>
         </div>
         <div class="fb-readout">
           <div id="fb-hint"></div>
@@ -82,7 +86,7 @@ export default async function bulb(app) {
         <div id="fr-progress"></div>
       </section>
     </div>`
-  })
+  })()
 
   const host = $('fr-view'),
     held = new Set()
@@ -102,7 +106,7 @@ export default async function bulb(app) {
   }
   function value(key) {
     if (key === 'lens') return Math.round((360 * Math.atan(lens() / 2)) / Math.PI) + '°'
-    if (key === 'cut' && config.cut > 1.3) return tr('Выкл.', 'Off')
+    if (key === 'cut' && config.cut > 1.3) return 'Off'
     return (config[key] > 0 ? '+' : '') + config[key].toFixed(2)
   }
   function panel() {
@@ -121,16 +125,11 @@ export default async function bulb(app) {
     $('fb-pad').hidden = !flight()
     $('fb-stage').classList.toggle('flight', flight())
     $('fb-hint').textContent = flight()
-      ? tr('WASD · Q и E · тяните для поворота', 'WASD · Q and E · drag to look')
-      : tr(
-          'Потяните для поворота. Щипок меняет масштаб.',
-          'Drag to rotate. Pinch or scroll to zoom.',
-        )
+      ? 'WASD · Q and E · drag to look'
+      : 'Drag to rotate. Pinch or scroll to zoom.'
     $('fb-spin').setAttribute('aria-pressed', String(spinning))
     $('fb-spin').querySelector('i').innerHTML = icon(spinning ? 'pause' : 'play')
-    $('fb-spin').querySelector('span').textContent = spinning
-      ? tr('Остановить', 'Stop orbit')
-      : tr('Вращать', 'Auto orbit')
+    $('fb-spin').querySelector('span').textContent = spinning ? 'Stop orbit' : 'Auto orbit'
   }
   function pause() {
     held.clear()
@@ -170,18 +169,13 @@ export default async function bulb(app) {
   function safeShape() {
     if (flight() && clearance(e, config) < 0.0008) {
       home()
-      app.say(tr('Камера вернулась за поверхность', 'Camera moved outside the new surface'))
+      app.say('Camera moved outside the new surface')
     }
   }
   function shift(side, up, forward) {
     if (!move(e, config, side, up, forward) && performance.now() - lastWarning > 2500) {
       lastWarning = performance.now()
-      app.say(
-        tr(
-          'Граница полёта. Отступите или нажмите мишень.',
-          'Flight boundary. Back away or use the target.',
-        ),
-      )
+      app.say('Flight boundary. Back away or use the target.')
     }
   }
   function rotate(dx, dy, point) {
@@ -272,20 +266,11 @@ export default async function bulb(app) {
     get help() {
       return (
         '<p>' +
-        tr(
-          'Степень задаёт, во сколько раз увеличиваются углы и в какую степень возводится радиус. Закручивание поворачивает каждую итерацию. Срез открывает внутренние слои.',
-          'Power multiplies the spherical angles and raises the radius to that power. Twist rotates each step. Lower the cut plane to look inside.',
-        ) +
+        'Power multiplies the spherical angles and raises the radius to that power. Twist rotates each step. Lower the cut plane to look inside.' +
         '</p><p>' +
-        tr(
-          'На орбите потяните для поворота. Колесо и щипок меняют масштаб. В полёте используйте WASD для перемещения, Q и E для высоты, Shift для ускорения. Стрелки поворачивают камеру. Мишень возвращает вас к объекту.',
-          'Drag to orbit. Zoom with the wheel or pinch. In flight, move with WASD, rise or descend with Q and E, and hold Shift for speed. Arrow keys turn the camera. The target brings you back.',
-        ) +
+        'Drag to orbit. Zoom with the wheel or pinch. In flight, move with WASD, rise or descend with Q and E, and hold Shift for speed. Arrow keys turn the camera. The target brings you back.' +
         '</p><p>' +
-        tr(
-          'Луч движется на оценочное расстояние до поверхности. В движении число шагов уменьшено. Полный кадр добавляет мягкие тени и затемняет углубления.',
-          'Each ray advances by an estimated distance to the surface. Moving views use fewer steps. The full image adds soft shadows and darkens recesses.',
-        ) +
+        'Each ray advances by an estimated distance to the surface. Moving views use fewer steps. The full image adds soft shadows and darkens recesses.' +
         '</p>'
       )
     },
@@ -327,7 +312,6 @@ export default async function bulb(app) {
     if (code === 'KeyF') camera('fly')
   }
   return {
-    language: panel,
     update,
     key,
     reset: () => select(0),

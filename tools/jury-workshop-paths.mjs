@@ -73,13 +73,13 @@ const actions = {
   },
   async text({ tap, expand, sample, json }) {
     await expand('Replace the corpus')
-    await sample.locator('textarea').fill('Бухта и маяк\nОблака над водой\nМаяк маяк')
+    await sample.locator('textarea').fill('Αβγδε λ κλμν\nΑβγδεζ πρτ ωψχφυ\nΚλμν κλμν')
     await tap('Index documents')
-    await sample.locator('input[type="search"]').fill('маяк')
+    await sample.locator('input[type="search"]').fill('κλμν')
     const log = await json('Save matches JSON')
     assert.equal(log.documents, 3)
     assert.equal(log.matches.length, 2)
-    assert.equal(log.matches[0].text, 'Маяк маяк')
+    assert.equal(log.matches[0].text, 'Κλμν κλμν')
     assert(log.matches[0].score > log.matches[1].score)
     return { documents: 3, matches: 2, query: log.query }
   },

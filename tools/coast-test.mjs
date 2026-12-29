@@ -19,7 +19,6 @@ const source = read('gallery/islet/sim.vey', 'utf8')
 mkdirSync('.tmp/coast', { recursive: true })
 async function run(width, height) {
   const touch = width < 700,
-    ru = width === 320,
     tag = engine.name() + '-' + width
   const page = await browser.newPage({
     viewport: { width, height },
@@ -85,7 +84,7 @@ async function run(width, height) {
     return digest.digest('hex')
   }
   try {
-    await page.goto(root + 'd/islet/index.html?lang=' + (ru ? 'ru' : 'en'))
+    await page.goto(root + 'd/islet/index.html' + (width === 320 ? '?lang=zz' : ''))
     await page.waitForSelector('body[data-ready]')
     await wait()
     await snap('smooth')
@@ -109,7 +108,7 @@ async function run(width, height) {
     }
     await click('#coast-light')
     await page.waitForFunction(
-      () => document.querySelector('#coast-light').textContent.match(/Day|День/) !== null,
+      () => document.querySelector('#coast-light').textContent.match(/Day/) !== null,
     )
     await page.waitForFunction(() => document.querySelector('[data-light="evening"]') !== null)
     await wait()

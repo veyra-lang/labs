@@ -220,10 +220,10 @@ export async function library(kind, onSave = () => {}) {
   }
 }
 
-export function projectLink(id, ru) {
+export function projectLink(id) {
   if (!ident.test(id)) return
   try {
-    history.replaceState(null, '', '#draft/' + id + '/' + (ru ? 'ru' : 'en'))
+    history.replaceState(null, '', '#draft/' + id)
   } catch {}
 }
 
@@ -251,20 +251,15 @@ export function projectMenu(container, { shelf, tr, open, clone, issue, name }) 
   }
   if (!shelf.available) {
     container.append(
-      element(
-        'p',
-        tr(
-          'Local storage is unavailable. Download your file before closing this tab.|Нет доступа к хранилищу. Скачай файл перед закрытием.',
-        ),
-      ),
+      element('p', 'Local storage is unavailable. Download your file before closing this tab.'),
     )
     return
   }
   const list = element('div')
   list.className = 'local-projects'
   list.id = 'localProjects'
-  const title = element('h3', tr('On this device|На этом устройстве'))
-  const copy = action(tr('Save a copy|Сделать копию'), async () => clone(name))
+  const title = element('h3', 'On this device')
+  const copy = action('Save a copy', async () => clone(name))
   copy.id = 'duplicateProject'
   copy.className = 'bordered'
   const head = element('div')
@@ -278,12 +273,7 @@ export function projectMenu(container, { shelf, tr, open, clone, issue, name }) 
     list.replaceChildren()
     if (!items.length)
       list.append(
-        element(
-          'p',
-          tr(
-            'The first edit starts a local draft. Templates open as separate projects.|Первая правка создаст локальный черновик. Каждый шаблон открывается отдельно.',
-          ),
-        ),
+        element('p', 'The first edit starts a local draft. Templates open as separate projects.'),
       )
     for (const item of items) {
       const row = element('div')
@@ -303,7 +293,7 @@ export function projectMenu(container, { shelf, tr, open, clone, issue, name }) 
       select.className = 'project-open'
       select.dataset.local = item.id
       if (current) select.disabled = true
-      const time = new Date(item.time).toLocaleString(tr('en|ru'), {
+      const time = new Date(item.time).toLocaleString('en', {
         day: 'numeric',
         month: 'short',
         hour: '2-digit',
@@ -318,32 +308,29 @@ export function projectMenu(container, { shelf, tr, open, clone, issue, name }) 
             item.id.slice(0, 6) +
             ' · ' +
             item.count +
-            tr(' objects| объектов') +
-            (item.draft ? tr(' · code draft| · черновик кода') : '') +
-            (current ? tr(' · open| · открыт') : ''),
+            ' objects' +
+            (item.draft ? ' · code draft' : '') +
+            (current ? ' · open' : ''),
         ),
       )
       row.append(select)
       if (!current) {
-        const remove = action(tr('Remove|Убрать'), async b => {
+        const remove = action('Remove', async b => {
           if (!b.dataset.again) {
             b.dataset.again = 'yes'
-            b.textContent = tr('Delete locally?|Удалить здесь?')
+            b.textContent = 'Delete locally?'
             b.classList.add('danger')
             b.onblur = () => {
               b.dataset.again = ''
               b.classList.remove('danger')
-              b.textContent = tr('Remove|Убрать')
+              b.textContent = 'Remove'
             }
             return
           }
           await shelf.remove(item)
           await paint()
         })
-        remove.setAttribute(
-          'aria-label',
-          tr('Remove local copy of |Убрать локальную копию ') + item.name,
-        )
+        remove.setAttribute('aria-label', 'Remove local copy of ' + item.name)
         row.append(remove)
       }
       list.append(row)

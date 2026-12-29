@@ -1,5 +1,4 @@
-import * as T from 'three'
-import { Water } from 'three/addons/objects/Water.js'
+import * as R from '../../packages/engine/render/index.mjs'
 import { rng, tau } from '../paint.mjs'
 
 // A tileable normal map made from the analytic derivatives of crossing swells.
@@ -28,11 +27,11 @@ function ripples() {
       data[i + 2] = 251
       data[i + 3] = 255
     }
-  const map = new T.DataTexture(data, n, n)
-  map.wrapS = map.wrapT = T.RepeatWrapping
+  const map = new R.Texture(data, n, n)
+  map.wrapS = map.wrapT = 'repeat'
   map.generateMipmaps = true
-  map.minFilter = T.LinearMipmapLinearFilter
-  map.magFilter = T.LinearFilter
+  map.minFilter = 'linear-mip-linear'
+  map.magFilter = 'linear'
   map.needsUpdate = true
   return map
 }
@@ -54,16 +53,57 @@ export const noise = `
   }
 `
 
+// Expose the coast once on its way to the display. The mirror stays linear
+// so ripples mix reflected and transmitted light before the final curve.
+const exposure = `
+vec3 exposeCoast(vec3 colour) {
+  vec3 c = max(.96 * colour, vec3(0.));
+  return clamp(c * (2.18*c + .040) / (c * (2.13*c + .61) + .17), 0., 1.);
+}
+`
+export function prepareCoast(scene) {
+  const materials = new Set()
+  scene.traverse(node => {
+    if (node.material && !(node.material instanceof R.Program)) materials.add(node.material)
+  })
+  for (const material of materials) {
+    const patch = material.patch
+    material.patch = input => {
+      const shader = patch?.(input) ?? input
+      shader.fragment = shader.fragment
+        .replace(
+          'void main(){',
+          exposure +
+            `
+        void main(){
+        #ifdef LINEAR_TARGET
+          if(worldPoint.y < 9.) discard;
+        #endif
+      `,
+        )
+        .replace(
+          '#ifndef LINEAR_TARGET',
+          `
+        #ifndef LINEAR_TARGET
+        radiance = exposeCoast(radiance);
+      `,
+        )
+      return shader
+    }
+  }
+}
+
 export function sky(scene, day) {
   const u = {
     time: { value: 0 },
     evening: { value: 0 },
     solar: { value: day },
+    reflected: { value: false },
     style: { value: 2 },
   }
-  const material = new T.ShaderMaterial({
+  const material = new R.Program({
     depthWrite: false,
-    side: T.BackSide,
+    side: 'back',
     uniforms: u,
     vertexShader: `varying vec3 point;
     void main(){
@@ -73,6 +113,8 @@ export function sky(scene, day) {
     }`,
     fragmentShader: `varying vec3 point;
     uniform vec3 solar;
+    uniform bool reflected;
+    ${exposure}
     uniform float time,evening,style;
     ${noise}
     void main(){
@@ -93,12 +135,10 @@ export function sky(scene, day) {
       float sun=max(0.,dot(v,solar));
       sky+=(1.-.56*cloud)*mix(vec3(1.,.87,.57),vec3(1.,.41,.054),evening)
         *(.40*pow(sun,9.)+1.67*pow(sun,90.)+12.*smoothstep(.99949,.99982,sun));
-      gl_FragColor=vec4(sky,1.);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
+      gl_FragColor=vec4(reflected ? sky : displayRGB(exposeCoast(sky)),1.);
     }`,
   })
-  const dome = new T.Mesh(new T.SphereGeometry(430, 40, 18), material)
+  const dome = new R.Mesh(R.sphere(430, 40, 18), material)
   dome.frustumCulled = false
   dome.renderOrder = -5
   scene.add(dome)
@@ -107,61 +147,126 @@ export function sky(scene, day) {
 
 export function ocean(scene, sun, grid, small) {
   const data = new Uint8Array(grid.spec.width * grid.spec.depth)
-  const shore = new T.DataTexture(data, grid.spec.width, grid.spec.depth, T.RedFormat)
-  shore.minFilter = shore.magFilter = T.LinearFilter
-  const water = new Water(new T.PlaneGeometry(1250, 1250), {
-    textureWidth: small ? 384 : 768,
-    textureHeight: small ? 256 : 512,
-    waterNormals: ripples(),
-    sunDirection: sun.clone(),
-    sunColor: 0xfff0d7,
-    waterColor: 0x007e89,
-    distortionScale: 2.3,
-    fog: true,
-    clipBias: 0.001,
-  })
-  water.rotation.x = -Math.PI * 0.5
-  water.position.set(48, 9, 48)
-  const m = water.material
-  m.uniforms.size.value = 6.9
-  m.uniforms.shore = { value: shore }
-  m.uniforms.dim = { value: new T.Vector2(grid.spec.width, grid.spec.depth) }
-  m.uniforms.style = { value: 2 }
-  m.fragmentShader =
-    'uniform sampler2D shore;uniform vec2 dim;uniform float style;\n' +
-    noise +
-    m.fragmentShader.replace(
-      'vec3 outgoingLight = albedo;',
-      `
-      vec2 P=worldPosition.xz;
+  const shore = new R.Texture(data, grid.spec.width, grid.spec.depth, 'red')
+  shore.minFilter = shore.magFilter = 'linear'
+  const reflection = new R.Target(small ? 384 : 768, small ? 256 : 512)
+  const mirror = new R.Perspective()
+  const direction = new R.Vec3(),
+    up = new R.Vec3(0, 1, 0)
+  const uniforms = {
+    shore: { value: shore },
+    dim: { value: new R.Vec2(grid.spec.width, grid.spec.depth) },
+    style: { value: 2 },
+    time: { value: 0 },
+    solar: { value: sun },
+    sunColor: { value: new R.RGB(0xfff0d7) },
+    waveMap: { value: ripples() },
+    reflection: { value: reflection.texture },
+    reflectedView: { value: new R.Mat4() },
+  }
+  const m = new R.Diffuse({ uniforms })
+  m.patch = shader => {
+    shader.fragment = shader.fragment
+      .replace(
+        'void main(){',
+        noise +
+          `
+      uniform sampler2D shore, waveMap, reflection;
+      uniform vec2 dim;
+      uniform vec3 solar, sunColor;
+      uniform float style, time;
+      uniform mat4 reflectedView;
+
+      vec3 swell(vec2 p) {
+        vec2 shift=vec2(time*.013, -time*.022);
+        vec2 wind=texture(waveMap,p*.039+shift).xy;
+        vec2 current=texture(waveMap,p.yx*.073-shift*.72).xy;
+        vec2 fine=texture(waveMap,p*.147+shift.yx).xy;
+        vec2 slope=(wind+current.yx+fine*.36-1.18)*.56;
+        return normalize(vec3(slope.x,1.,slope.y));
+      }
+      void main(){
+    `,
+      )
+      .replace(
+        '// lighting',
+        `
+      vec2 P=worldPoint.xz;
+      vec3 crest=swell(P);
+      vec4 projected=reflectedView*vec4(worldPoint,1.);
+      vec2 reflected=projected.xy/projected.w*.5+.5;
+      float distanceFade=1./max(1.,cameraDepth*.019);
+      vec2 distortion=crest.xz*(.028+.042*distanceFade);
+      vec3 reflectionSample=texture(reflection,reflected+distortion).rgb;
+      float fresnel=.025+.975*pow(clamp(1.-dot(eyeDirection,crest),0.,1.),5.);
+      float spark=pow(max(0.,dot(eyeDirection,reflect(-solar,crest))),125.);
+      vec3 specularLight=sunColor*spark*.49;
+      float shadow=1.;
+      #ifdef LIGHT_DEPTH
+        shadow=litAt(baseNormal);
+      #endif
       vec2 st=(P+.5)/dim;
       float local=step(.001,min(st.x,st.y))*step(max(st.x,st.y),.999);
       vec2 warp=vec2(0.);
       float rippled=sin(P.y*1.7+cos(P.x*.46+time*2.)*1.1-time*4.0);
-      if(style>1.5)warp=surfaceNormal.xz*.011;
-      float h=texture2D(shore,st+warp).r*local;
+      if(style>1.5)warp=crest.xz*.011;
+      float h=texture(shore,st+warp).r*local;
       float foam=smoothstep(.13,.41,h+rippled*.078);
       float beds=fBm(P*.113+warp*8.);
       float rim=1.-smoothstep(27.,67.,length(P-vec2(46.,49.)));
       vec3 deep=mix(vec3(.002,.040,.082),vec3(.004,.229,.270),rim*(.32+.81*beds));
       vec3 surf=mix(deep,vec3(.058,.49,.42),smoothstep(.05,.4,h));
       surf*=.80+.42*valueNoise(P*vec2(.77,2.4)+vec2(time*.31,0.));
-      float varF=clamp(.10+reflectance*.68,.03,.87);
-      vec3 outgoingLight=mix(surf*(.44+.56*getShadowMask()),reflectionSample,varF)
+      float varF=clamp(.10+fresnel*.68,.03,.87);
+      vec3 outgoingLight=mix(surf*(.44+.56*shadow),reflectionSample,varF)
         +specularLight*1.38;
-      outgoingLight*=mix(.53,1.0,smoothstep(.25,.55,sunDirection.y));
-      float ripple=sin(P.y*3.+P.x*1.07+time*.9+9.*beds+9.*surfaceNormal.z);
+      outgoingLight*=mix(.53,1.0,smoothstep(.25,.55,solar.y));
+      float ripple=sin(P.y*3.+P.x*1.07+time*.9+9.*beds+9.*crest.z);
       outgoingLight+=smoothstep(.978,1.,ripple)*smoothstep(.5,.8,beds)*.066;
       float cap=foam*(.33+.65*smoothstep(.34,.69,valueNoise(P*2.5+time*.4)));
       cap+=smoothstep(.927,.999,ripple)*step(.02,h)*.23;
       if(style<1.5){
-        outgoingLight=mix(surf,reflectionSample,.14)*(.53+.47*getShadowMask());
+        outgoingLight=mix(surf,reflectionSample,.14)*(.53+.47*shadow);
         cap=step(.59,cap);
       }
       outgoingLight=mix(outgoingLight,vec3(.71,.91,.86),cap);
+      radiance=outgoingLight;
     `,
-    )
+      )
+  }
+  const water = new R.Mesh(R.plane(1250, 1250), m)
+  water.rotation.x = -Math.PI * 0.5
+  water.position.set(48, 9, 48)
+  water.receiveShadow = true
   scene.add(water)
+
+  // Reflect the lens and its up axis across the editable waterline. The
+  // underwater half of each cliff is clipped in the reflection pass.
+  function reflect(renderer, camera, skyUniform) {
+    mirror.position.copy(camera.position)
+    mirror.position.y = 2 * water.position.y - camera.position.y
+    camera.getWorldDirection(direction).reflect(up)
+    mirror.up.copy(camera.up).applyQuaternion(camera.quaternion).reflect(up)
+    mirror.lookAt(direction.add(mirror.position))
+    mirror.projectionMatrix.copy(camera.projectionMatrix)
+    mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
+    mirror.updateMatrixWorld()
+    uniforms.reflectedView.value.multiplyMatrices(
+      mirror.projectionMatrix,
+      mirror.matrixWorldInverse,
+    )
+    const previous = renderer.getRenderTarget()
+    try {
+      water.visible = false
+      skyUniform.reflected.value = true
+      renderer.setRenderTarget(reflection)
+      renderer.render(scene, mirror)
+    } finally {
+      renderer.setRenderTarget(previous)
+      skyUniform.reflected.value = false
+      water.visible = true
+    }
+  }
   function update() {
     // Only the waterline is needed. The rest of the 3D field stays in Wasm.
     const { width: w, depth: d } = grid.spec
@@ -174,69 +279,56 @@ export function ocean(scene, sun, grid, small) {
     }
     shore.needsUpdate = true
   }
-  return { update, material: m, water }
+  return { update, material: m, reflect }
 }
 
 export function stoneMaterial() {
   const u = { style: { value: 2 } }
-  const m = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.92 })
-  m.onBeforeCompile = shader => {
+  const m = new R.Standard({ vertexColors: true, metalness: 0, roughness: 0.92 })
+  m.patch = shader => {
     shader.uniforms.style = u.style
-    shader.vertexShader =
-      'varying vec3 vRock;varying vec3 vRockN;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nvRock = position;vRockN=normal;',
-      )
-    shader.fragmentShader =
-      'varying vec3 vRock;varying vec3 vRockN;uniform float style;\n' +
-      noise +
-      shader.fragmentShader
-        .replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
+    shader.fragment = shader.fragment
+      .replace('void main(){', noise + 'uniform float style;\nvoid main(){')
+      .replace(
+        '// surface',
+        `
       if(style>1.5){
-        vec3 p=vRock;
+        vec3 p=worldPoint;
         vec2 uv=vec2(p.x+p.z*.72,p.y);
         vec2 bedding=vec2(p.x-p.z*.47,p.y+p.z*.028);
         float strata=fBm(bedding*vec2(.098,.68));
         float patchiness=fBm(p.xz*.87+vec2(.36,p.y));
         float fine=valueNoise((bedding+uv)*12.);
-        float top=smoothstep(.41,.89,vRockN.y);
+        float top=smoothstep(.41,.89,surfaceNormal.y);
         vec3 limestone=mix(vec3(.129,.123,.114),vec3(.661,.536,.381), smoothstep(.16,.88,strata));
         float veins=sin(uv.y*13.+uv.x*.27+3.*strata+1.7*patchiness);
         limestone*=mix(.68,1.18,patchiness)*(.88+.21*fine)*(.88+.18*veins);
-        float dirt=step(11.,p.y)*(1.-top)*step(.78*diffuseColor.r,diffuseColor.g);
-        diffuseColor.rgb=mix(diffuseColor.rgb,limestone,.80*dirt);
+        float dirt=step(11.,p.y)*(1.-top)*step(.78*albedo.r,albedo.g);
+        albedo=mix(albedo,limestone,.80*dirt);
         vec3 grass=mix(vec3(.055,.078,.013),vec3(.48,.44,.148),smoothstep(.21,.81,patchiness));
-        diffuseColor.rgb=mix(diffuseColor.rgb,grass,top*.6*smoothstep(14.,21.,p.y));
+        albedo=mix(albedo,grass,top*.6*smoothstep(14.,21.,p.y));
         float st=fBm(uv*vec2(.27,.53));
         float vein=p.y*2.29 + p.x*.19+2.6*st+sin(p.x*.62+p.z*.4);
         float grain=valueNoise(uv*vec2(3.1,10.8));
         float lines=smoothstep(.82,.99,cos(vein));
         float grain2=fBm((p.xz+vec2(-.8,1.)*p.y)*vec2(2.4,.91));
-        float vertical=1.-smoothstep(.56,.94,vRockN.y);
+        float vertical=1.-smoothstep(.56,.94,surfaceNormal.y);
         vec3 shale=mix(vec3(.41,.4,.36),vec3(.80,.73,.60),st*st);
         vec3 band=mix(vec3(1.),shale,lines*.74*vertical);
         float rockLight=(.76+.35*grain2+.20*grain)*(.70+.54*st);
         float wet=smoothstep(8.7,11.9,p.y+.56*grain);
-        diffuseColor.rgb*=band*rockLight*mix(.44,1.,wet);
-        diffuseColor.rgb*=1.-.15*vertical*pow(valueNoise(uv*vec2(2.9,.18)),3.);
-      }`,
-        )
-        .replace(
-          '#include <normal_fragment_maps>',
-          `#include <normal_fragment_maps>
-      if(style>1.5){
-        vec2 strataUV=vec2(vRock.x+vRock.z*.77,vRock.y);
+        albedo*=band*rockLight*mix(.44,1.,wet);
+        albedo*=1.-.15*vertical*pow(valueNoise(uv*vec2(2.9,.18)),3.);
+        vec2 strataUV=vec2(worldPoint.x+worldPoint.z*.77,worldPoint.y);
         float displace= .101*fBm(strataUV*vec2(.56,2.6))+.052*valueNoise(strataUV*vec2(3.21,6.11))+.014*valueNoise(strataUV*vec2(17.,25.));
-        vec3 dx=dFdx(-vViewPosition), dz=dFdy(-vViewPosition);
-        vec3 a=cross(dz,normal), b=cross(normal,dx);
+        vec3 dx=dFdx(worldPoint), dz=dFdy(worldPoint);
+        vec3 a=cross(dz,normalView), b=cross(normalView,dx);
         float det=dot(dx,a);
         vec3 slope=sign(det)*(dFdx(displace)*a+dFdy(displace)*b);
-        normal=normalize(normal-slope/max(abs(det),.0000001));
-      }`,
-        )
+        normalView=normalize(normalView-slope/max(abs(det),.0000001));
+      }
+    `,
+      )
   }
   return { material: m, uniforms: u }
 }

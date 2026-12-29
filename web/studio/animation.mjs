@@ -25,21 +25,15 @@ export function animate(api) {
   const dialog = $('animation')
   const flat = doc.level.mode === '2d'
   if (flat && hasDepthMotion(doc.selection)) {
-    api.message(
-      tr(
-        'Switch to 3D to edit this path. Its depth keys are saved.|Чтобы изменить эту траекторию, перейди в 3D. Движение по глубине сохранено.',
-      ),
-    )
+    api.message('Switch to 3D to edit this path. Its depth keys are saved.')
     return
   }
   const candidates = doc.objects.filter(n => n.kind !== 'player' && (!flat || !hasDepthMotion(n)))
   if (!candidates.length) {
     api.message(
-      tr(
-        flat && doc.objects.some(hasDepthMotion)
-          ? 'Switch to 3D to see the saved motion.|Перейди в 3D, чтобы изменить движение по глубине.'
-          : 'Add a platform or a group first.|Сначала добавь платформу или группу.',
-      ),
+      flat && doc.objects.some(hasDepthMotion)
+        ? 'Switch to 3D to see the saved motion.'
+        : 'Add a platform or a group first.',
     )
     return
   }
@@ -103,7 +97,7 @@ export function animate(api) {
   function stop() {
     running = false
     $('pathPlay').replaceChildren(icon('play'))
-    $('pathPlay').setAttribute('aria-label', tr('Preview motion|Запустить движение'))
+    $('pathPlay').setAttribute('aria-label', 'Preview motion')
     $('pathPlay').title = $('pathPlay').getAttribute('aria-label')
   }
   function toggle() {
@@ -119,7 +113,7 @@ export function animate(api) {
     const base = reverse ? 2 * path.last.frame - head : head
     anchor = performance.now() - (base / stepRate) * 1000
     $('pathPlay').replaceChildren(icon('pause'))
-    $('pathPlay').setAttribute('aria-label', tr('Pause motion|Пауза'))
+    $('pathPlay').setAttribute('aria-label', 'Pause motion')
     $('pathPlay').title = $('pathPlay').getAttribute('aria-label')
   }
   function seek(tick) {
@@ -141,11 +135,7 @@ export function animate(api) {
     $('pathSeek').max = path.last.frame
     $('pathWhich').replaceChildren(
       ...keys.map(
-        (p, i) =>
-          new Option(
-            tr('Key |Кадр ') + (i + 1) + ' · ' + seconds(p.frame) + tr(' s| с'),
-            String(i),
-          ),
+        (p, i) => new Option('Key ' + (i + 1) + ' · ' + seconds(p.frame) + ' s', String(i)),
       ),
     )
     $('pathWhich').value = String(chosen)
@@ -174,17 +164,15 @@ export function animate(api) {
     }
     text(
       'pathDescription',
-      tr(
-        !path.source
-          ? 'Move a key away from zero or choose a preset.|Смести хотя бы одну точку или выбери заготовку.'
-          : first
-            ? 'Key 1 stays at the origin. Change the node position to move the whole path.|Начало совпадает с положением объекта. Перемести сам объект, чтобы сместить весь путь.'
-            : path.track.mode === 'loop' && axes.some(k => path.last[k] !== 0)
-              ? 'The last point differs from the first. Each restart will jump to the origin.|Последняя точка отличается от первой. При повторе объект прыгнет в начало.'
-              : target.axis !== 'none'
-                ? 'Applying a path replaces the current axis motion.|Применение заменит движение вдоль оси.'
-                : 'Distances are offsets from the object. Its children follow the same path.|Расстояния отсчитываются от объекта. Вместе с ним движутся дочерние элементы.',
-      ),
+      !path.source
+        ? 'Move a key away from zero or choose a preset.'
+        : first
+          ? 'Key 1 stays at the origin. Change the node position to move the whole path.'
+          : path.track.mode === 'loop' && axes.some(k => path.last[k] !== 0)
+            ? 'The last point differs from the first. Each restart will jump to the origin.'
+            : target.axis !== 'none'
+              ? 'Applying a path replaces the current axis motion.'
+              : 'Distances are offsets from the object. Its children follow the same path.',
     )
     dirty = true
   }
@@ -258,7 +246,7 @@ export function animate(api) {
       else at = Math.min(maxFrame, path.last.frame + stepRate / 2)
     }
     if (keys.some(p => p.frame === at)) {
-      report(Error(tr('Move the playhead to an empty tick.|Выбери свободный момент на шкале.')))
+      report(Error('Move the playhead to an empty tick.'))
       return
     }
     const position = path.position(Math.min(at, path.last.frame))
@@ -285,15 +273,15 @@ export function animate(api) {
       ghost.pose(head, point)
       view.render({ editing: true, selection: ghost.index, time: head / stepRate })
       overlay.draw(point, ghost.center())
-      text('pathTime', format(head / stepRate) + tr(' s| с'))
+      text('pathTime', format(head / stepRate) + ' s')
       text(
         'pathReadout',
         axis.toUpperCase() +
           '  ' +
           format(point[axis]) +
-          tr(' m  | м  ') +
+          ' m  ' +
           format(path.velocity(axis, head, reverse)) +
-          tr(' m/s   ·   Tick | м/с   ·   Шаг ') +
+          ' m/s   ·   Tick ' +
           head,
       )
       $('pathSeek').value = head
@@ -329,13 +317,7 @@ export function animate(api) {
     if (ok) {
       dialog.close()
       api.select(id, true)
-      api.message(
-        tr(
-          value
-            ? 'Path saved. Play to try it.|Готово. Запусти игру и проверь движение.'
-            : 'Path removed.|Траектория удалена.',
-        ),
-      )
+      api.message(value ? 'Path saved. Play to try it.' : 'Path removed.')
     } else report(Error($('message').textContent))
   }
   const observer = new ResizeObserver(() => (dirty = true))
@@ -346,7 +328,7 @@ export function animate(api) {
     dialog.showModal()
     dialog.scrollTop = 0
     view = new StageView(preview, {
-      label: tr('Animation preview|Просмотр движения'),
+      label: 'Animation preview',
       software: api.view.path === 'Canvas axonometric',
       onLost: () => (dirty = true),
     })

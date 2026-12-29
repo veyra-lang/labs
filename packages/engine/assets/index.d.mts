@@ -1,4 +1,11 @@
-import type { Vector3 } from 'three'
+export interface AssetPoint {
+  x: number
+  y: number
+  z: number
+  clone(): AssetPoint
+  toArray(): number[]
+  distanceTo(point: Pick<AssetPoint, 'x' | 'y' | 'z'>): number
+}
 
 export interface SceneAsset {
   id: string
@@ -83,8 +90,7 @@ export const assetLimits: Readonly<{
   poseTracks: number
 }>
 export class AssetError extends Error {
-  constructor(message: string, ru: string)
-  readonly ru: string
+  constructor(message: string)
 }
 export function importAsset(
   input: ArrayBuffer | Uint8Array,
@@ -121,7 +127,7 @@ export interface MeshData {
   joints?: number
   poseNodes?: number
   poseBytes?: number
-  bounds: { min: Vector3; max: Vector3 }
+  bounds: { min: AssetPoint; max: AssetPoint }
   parts: Array<{
     attrs: Record<string, Float32Array>
     order: Uint16Array | Uint32Array

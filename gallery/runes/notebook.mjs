@@ -29,42 +29,42 @@ function drawGlyphs(canvas, book, names) {
   }
 }
 export function notebook(app, book, labels, adopt, teach) {
-  const { tr, extra } = app
+  const { extra } = app
   let trial = null,
     playing = false,
     frame = 0
   const room = recording(app, {
     id: 'spellJournal',
     prefix: 'runeweaver',
-    title: tr => tr('Дневник рун', 'Rune journal'),
+    title: 'Rune journal',
     limit: bookBytes,
-    body: tr => `
+    body: () => `
     <p id="journalScore"></p>
-    <canvas id="journalGlyphs" width="720" height="150" aria-label="${tr('Три текущих знака', 'Current three glyphs')}"></canvas>
+    <canvas id="journalGlyphs" width="720" height="150" aria-label="Current three glyphs"></canvas>
     <p id="spellEvidence"></p>
     <details id="strokeReview">
-      <summary>${tr('Смотреть свои штрихи', 'Review your strokes')}</summary>
-      <select id="strokeList" aria-label="${tr('Рисунок', 'Stroke')}"></select>
+      <summary>Review your strokes</summary>
+      <select id="strokeList" aria-label="Stroke"></select>
       <canvas id="strokeWindow" width="720" height="226" aria-hidden="true"></canvas>
-      <input id="tracePoint" type="range" min="1" step="1" aria-label="${tr('Точка контура', 'Stroke point')}">
+      <input id="tracePoint" type="range" min="1" step="1" aria-label="Stroke point">
       <output id="strokeStatus"></output>
     </details>
     <section class="rainStudy">
-      <label>${tr('Опыт с водой', 'Water study')}
+      <label>Water study
         <select id="flowMode">
-          <option value="game">${tr('Во время игры', 'Your game')}</option>
-          <option value="0">${tr('Без горы', 'No ridge')}</option>
-          <option value="1">${tr('Один склон', 'One slope')}</option>
-          <option value="2">${tr('Оба склона', 'Both slopes')}</option>
+          <option value="game">Your game</option>
+          <option value="0">No ridge</option>
+          <option value="1">One slope</option>
+          <option value="2">Both slopes</option>
         </select>
       </label>
       <canvas id="rainWindow" width="800" height="268" aria-hidden="true"></canvas>
       <strong id="poolCounts"></strong>
       <output id="wetCells"></output>
-      <div id="rainControls"><button id="rainMotion"></button><input id="rainFrame" type="range" min="0" max="229" step="1" aria-label="${tr('Ход опыта', 'Experiment frame')}"></div>
+      <div id="rainControls"><button id="rainMotion"></button><input id="rainFrame" type="range" min="0" max="229" step="1" aria-label="Experiment frame"></div>
       <p id="rainExplanation"></p>
     </section>
-    <button id="newMark">${tr('Новая игра со своим знаком', 'New trial with your own glyph')}</button>`,
+    <button id="newMark">New trial with your own glyph</button>`,
     capture: () => book.capture(),
     proof: data => glyphProof(source, data),
     load: text => {
@@ -85,10 +85,10 @@ export function notebook(app, book, labels, adopt, teach) {
     play = find('#rainMotion')
   const button = document.createElement('button')
   button.id = 'fieldNotes'
-  app.localize(() => {
-    button.textContent = tr('Дневник', 'Journal')
-    button.title = tr('Опыты, знаки и запись игры', 'Experiments, glyphs and game recording')
-  })
+
+  button.textContent = 'Journal'
+  button.title = 'Experiments, glyphs and game recording'
+
   button.onclick = room.show
   extra.append(button)
   const history = find('#strokeReview')
@@ -120,47 +120,30 @@ export function notebook(app, book, labels, adopt, teach) {
     }
     plot(ref, 20, 180, traceColour[wanted])
     plot(flat, actual, 540, '#ecf8eb')
-    mono(c, tr('Образец', 'Template'), 180, 196, 25, '#f8eaca', 'center')
-    mono(
-      c,
-      tr('Точка ', 'Point ') + actual + '/' + flat.length / 2,
-      540,
-      196,
-      25,
-      '#f8eaca',
-      'center',
-    )
+    mono(c, 'Template', 180, 196, 25, '#f8eaca', 'center')
+    mono(c, 'Point ' + actual + '/' + flat.length / 2, 540, 196, 25, '#f8eaca', 'center')
     const detected =
       code === 2
-        ? tr('Новый знак', 'Learned')
+        ? 'Learned'
         : code === -3
-          ? tr('Слишком похоже', 'Too similar')
+          ? 'Too similar'
           : recognized < 0
-            ? tr('Не узнал', 'Unknown')
+            ? 'Unknown'
             : labels[recognized] + ' ' + confidence + '%'
     find('#strokeStatus').textContent =
-      (frame / 120).toFixed(2) +
-      tr(' с · Цель ', ' s · Target ') +
-      labels[wanted] +
-      ' · ' +
-      detected
+      (frame / 120).toFixed(2) + ' s · Target ' + labels[wanted] + ' · ' + detected
   }
   strokes.onchange = selected
   point.oninput = inspect
   function prepare() {
     const n = book.get('roundNo')
-    find('#journalScore').textContent =
-      tr('Верно ', 'Matched ') +
-      n +
-      '/9 · ' +
-      tr('Лучшая серия ', 'Best chain ') +
-      book.get('bestStreak')
+    find('#journalScore').textContent = 'Matched ' + n + '/9 · Best chain ' + book.get('bestStreak')
     drawGlyphs(find('#journalGlyphs'), book, labels)
     history.hidden = !book.commands.length
     history.open = false
     strokes.replaceChildren()
     for (const [i, [goal, , , code]] of book.changes.entries()) {
-      const type = code === 2 || code === -3 ? tr('Обучение', 'Teaching') : labels[goal]
+      const type = code === 2 || code === -3 ? 'Teaching' : labels[goal]
       strokes.add(new Option(String(i + 1).padStart(2, '0') + ' · ' + type, i))
     }
     if (book.commands.length) {
@@ -170,19 +153,11 @@ export function notebook(app, book, labels, adopt, teach) {
     for (const selector of ['[data-save]', '[data-proof]']) find(selector).disabled = book.overflow
     const recent = book.changes.filter(action => action[3] === 1).length
     find('#spellEvidence').textContent = recent
-      ? tr(
-          'Проценты показывают уверенность модели в последнем верном знаке каждого вида.',
-          'Percentages show model confidence in your last match for each glyph.',
-        )
-      : tr(
-          'Измени любой маленький знак в игре или нарисуй свой в новом испытании.',
-          'Tap a small glyph in the game to change it, or draw your own in a new trial.',
-        )
+      ? 'Percentages show model confidence in your last match for each glyph.'
+      : 'Tap a small glyph in the game to change it, or draw your own in a new trial.'
     if (book.overflow)
-      find('#spellEvidence').textContent = tr(
-        'Дневник вмещает 64 штриха и 10 240 точек. Начни новую попытку, чтобы записать её.',
-        'A recording holds 64 strokes and 10,240 points. Start a new trial to record it.',
-      )
+      find('#spellEvidence').textContent =
+        'A recording holds 64 strokes and 10,240 points. Start a new trial to record it.'
     mode.value = book.get('ridge') || book.get('effect') ? 'game' : '1'
     choose()
   }
@@ -204,37 +179,18 @@ export function notebook(app, book, labels, adopt, teach) {
     )
     const { left, right, wet, powered } = readings
     find('#poolCounts').textContent =
-      tr('Слева ', 'Left ') +
-      left +
-      tr(' · Справа ', ' · Right ') +
-      right +
-      tr(' · Капель ', ' · Drops ') +
-      (left + right) +
-      '/48'
-    find('#wetCells').textContent =
-      tr('Влажных участков ', 'Wet cells ') + wet + tr(' · Под током ', ' · Conducting ') + powered
+      'Left ' + left + ' · Right ' + right + ' · Drops ' + (left + right) + '/48'
+    find('#wetCells').textContent = 'Wet cells ' + wet + ' · Conducting ' + powered
     slider.value = String(Math.floor(frame))
-    play.textContent = playing ? tr('Пауза', 'Pause') : tr('Запустить', 'Run')
+    play.textContent = playing ? 'Pause' : 'Run'
     play.setAttribute('aria-pressed', String(playing))
     find('#rainExplanation').textContent = !trial
-      ? tr(
-          'Снимок твоей попытки. Выбери другой опыт, чтобы сравнить рельеф.',
-          'Your current attempt. Choose a study to compare terrain.',
-        )
+      ? 'Your current attempt. Choose a study to compare terrain.'
       : mode.value === '0'
-        ? tr(
-            'Без горы вода уходит в землю. Разряд не достигает корней.',
-            'Without a ridge the drops drain away. The bolt cannot reach a root.',
-          )
+        ? 'Without a ridge the drops drain away. The bolt cannot reach a root.'
         : mode.value === '1'
-          ? tr(
-              'Первый ливень падает справа от вершины. Вода прокладывает путь к правому корню.',
-              'The first shower falls just right of the peak. Water opens a path to the right root.',
-            )
-          : tr(
-              'Третий ливень падает по обе стороны. Две струи проводят разряд к обоим корням.',
-              'The third shower falls on both slopes. Two streams carry the bolt to both roots.',
-            )
+          ? 'The first shower falls just right of the peak. Water opens a path to the right root.'
+          : 'The third shower falls on both slopes. Two streams carry the bolt to both roots.'
   }
   mode.onchange = choose
   slider.oninput = () => {

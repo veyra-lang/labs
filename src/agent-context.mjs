@@ -20,7 +20,7 @@ async function compilerFor(options) {
 function problem(code, message) {
   return Object.assign(Error(message), { code })
 }
-function bounded(value, name, limit = 1048576) {
+function bounded(value, name, limit = 2097152) {
   if (typeof value !== 'string' || value.length > limit || /[\u0000\ud800-\udfff]/u.test(value))
     throw problem(
       'A1001',
@@ -33,7 +33,7 @@ function units(source, options) {
   if (!Array.isArray(deps) || deps.length > 63)
     throw problem('A1001', 'Use up to 63 earlier Veyra files.')
   const names = new Set()
-  let room = 1048576
+  let room = 2097152
   return [...deps, { name: options.file ?? 'main.vey', source }].map(item => {
     const name = typeof item?.name === 'string' ? item.name.split(/[\\/]/).at(-1) : ''
     if (!name?.trim() || name.length > 255 || /[\x00-\x1f\x7f\u2028\u2029]/.test(name))

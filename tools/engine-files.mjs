@@ -6,7 +6,7 @@ import { readFileSync as read, realpathSync, lstatSync } from 'node:fs'
 
 await init
 const root = realpathSync('packages/engine')
-const host = new Set(['@veyra-lang/veyra', '@veyra-lang/veyra/trace', 'fflate', 'three'])
+const host = new Set(['@veyra-lang/veyra', '@veyra-lang/veyra/trace', 'fflate'])
 export function engineFiles(entries) {
   const files = new Map()
   function visit(path) {
@@ -26,7 +26,7 @@ export function engineFiles(entries) {
     for (const entry of imports) {
       if (entry.type === 'import.meta') continue
       const name = entry.specifier
-      if (host.has(name) || /^three\/addons\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.js$/.test(name))
+      if (host.has(name))
         continue
       if (!name || !name.startsWith('.'))
         throw Error(

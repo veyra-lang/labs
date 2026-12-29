@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../packages/engine/render/index.mjs'
 import { uniforms, sky, sea } from './sky.mjs'
 import { terrain } from './terrain.mjs'
 import { portals } from './portals.mjs'
@@ -6,21 +6,21 @@ import { ship } from './ship.mjs'
 import { swarm, sparks, contrails } from './effects.mjs'
 
 const mix = (a, b, t) => a + (b - a) * t
-export function world(canvas, arrays, { quality = 'high' } = {}) {
-  const renderer = new T.WebGLRenderer({
+export function world(canvas, arrays, { quality = 'auto' } = {}) {
+  const renderer = new R.Renderer({
     canvas,
     antialias: true,
     alpha: false,
     powerPreference: 'high-performance',
   })
-  const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(60, 1.66, 0.25, 3450)
+  const scene = new R.Scene(),
+    camera = new R.Perspective(60, 1.66, 0.25, 3450)
   camera.layers.enable(1)
   renderer.setClearColor(0x111f39)
   const u = uniforms(),
-    vec = new T.Vector3(),
-    at = new T.Vector3(),
-    tint = new T.Color()
+    vec = new R.Vec3(),
+    at = new R.Vec3(),
+    tint = new R.RGB()
   sky(scene, u)
   const reflect = sea(scene, u),
     ridge = terrain(scene, u),
@@ -32,21 +32,32 @@ export function world(canvas, arrays, { quality = 'high' } = {}) {
     lines = contrails(scene, u, craft.group)
   let w = 1,
     h = 1
-  function resize(width = innerWidth, height = innerHeight, level = quality) {
-    w = width
-    h = height
-    quality = level
-    const cap = level === 'low' ? 830000 : level === 'medium' ? 1550000 : 2850000
-    const ratio = Math.min(2, devicePixelRatio, Math.sqrt(cap / (w * h)))
-    renderer.setPixelRatio(ratio)
-    renderer.setSize(w, h, false)
+  const display = new R.DisplayQuality({
+    gl: renderer.getContext(),
+    maxPixels: 6000000,
+    maxSide: 4096,
+  })
+  function fit() {
+    // Match display density unless a measured frame budget or a player's
+    // explicit setting calls for a smaller drawing buffer.
+    const dpr = quality === 'medium' ? Math.min(1.5, devicePixelRatio) : devicePixelRatio
+    if (display.resize(w, h, dpr)) renderer.setSize(display.width, display.height, false)
     u.uHeight.value = canvas.height
-    u.uRatio.value = ratio
+    u.uRatio.value = canvas.height / h
+  }
+  function resize(width = innerWidth, height = innerHeight, level = quality) {
+    w = Math.max(1, width)
+    h = Math.max(1, height)
+    quality = level
+    display.maxPixels = level === 'medium' ? 1700000 : 6000000
+    display.setMode(level === 'high' ? 'sharp' : level === 'low' ? 'fast' : 'auto')
+    fit()
     u.uAspect.value = w / h
     camera.aspect = w / h
     camera.updateProjectionMatrix()
   }
   function draw(s, motes, changed = false) {
+    fit()
     const { x, y, vx, vy, time, idle, roll, boost } = s
     u.uTime.value = time
     u.uTravel.value = s.distance
@@ -69,7 +80,7 @@ export function world(canvas, arrays, { quality = 'high' } = {}) {
     craft.update(s)
     if (s.paired) {
       if (!partner) {
-        const hues = { ...u, uGlow: { value: new T.Vector3(1, 0.17, 0.72) } }
+        const hues = { ...u, uGlow: { value: new R.Vec3(1, 0.17, 0.72) } }
         partner = ship(scene, hues)
         // The wingman has a separate paint column and engine colour.
         const paint = partner.group.children[0].geometry.attributes.paint
@@ -144,7 +155,8 @@ export function world(canvas, arrays, { quality = 'high' } = {}) {
     }
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    reflect(renderer, camera, quality !== 'low')
+    const pressure = display.pressure
+    reflect(renderer, camera, pressure >= 3 ? 0 : pressure || quality === 'medium' ? 0.6 : 1)
     renderer.render(scene, camera)
     at.copy(aim).project(camera)
     return {
@@ -156,5 +168,9 @@ export function world(canvas, arrays, { quality = 'high' } = {}) {
     }
   }
   resize()
-  return { renderer, scene, draw, resize, camera, craft }
+  function dispose() {
+    display.dispose()
+    renderer.dispose()
+  }
+  return { renderer, display, scene, draw, resize, camera, craft, dispose }
 }

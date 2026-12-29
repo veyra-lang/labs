@@ -436,9 +436,7 @@ async function run(browser, platform, id) {
     const originalWeights = await save('#weights')
     assert.ok(!model.equals(originalWeights))
     await upload('#loadModel', 'shapes.vyn', model, 'application/octet-stream')
-    await page.waitForFunction(() =>
-      /loaded|загружена/.test(document.querySelector('#message').textContent),
-    )
+    await page.waitForFunction(() => /loaded/.test(document.querySelector('#message').textContent))
     assert.ok(model.equals(await save('#weights')))
     await tap('#undo')
     assert.ok(originalWeights.equals(await save('#weights')))
@@ -509,7 +507,7 @@ async function run(browser, platform, id) {
   async function linkChecks() {
     const vm = instantiate(compile(read('gallery/link/sim.vey', 'utf8')))
     await tap('#timeline')
-    assert.match(await $('#medium').textContent(), /Simulation|Модель/)
+    assert.match(await $('#medium').textContent(), /Simulation/)
     assert.equal(await $('#echo-log .stale').count(), 2)
     assert.equal(await $('#echo-log .accepted').count(), 10)
     await shot('reorder')
@@ -517,13 +515,13 @@ async function run(browser, platform, id) {
     assert.equal(transcript(vm.module, JSON.parse(trace)).stale, 2)
     await tap('#echo-order')
     assert.equal(await $('#echo-log .stale').count(), 0)
-    assert.match(await $('#echo-summary').textContent(), /No reordering|Перестановок нет/)
+    assert.match(await $('#echo-summary').textContent(), /No reordering/)
     await tap('#echo-start')
     await tap('#echo-next')
     assert.equal(await $('#echo-index').textContent(), '1 / 12')
     await upload('#echo-import', 'trace.json', trace, 'application/json')
     await page.waitForFunction(() =>
-      /From file|Из файла/.test(document.querySelector('#medium').textContent),
+      /From file/.test(document.querySelector('#medium').textContent),
     )
     assert.equal(await $('#echo-log .stale').count(), 2)
     await tap('#echo-close')
@@ -624,9 +622,7 @@ async function run(browser, platform, id) {
       [c.x + 25, c.y + 15],
     ])
     assert.equal(await get('selected'), 0)
-    assert.ok(
-      ['Empty', 'Пусто'].includes(await page.evaluate(() => sample.scene.charts[0].rangeText)),
-    )
+    assert.equal(await page.evaluate(() => sample.scene.charts[0].rangeText), 'Empty')
     assert.equal(String(await save('#export')), 'x,y\r\n')
     await tap('#clear')
     assert.equal(await get('selected'), 3)
@@ -635,7 +631,7 @@ async function run(browser, platform, id) {
     await page.goto(
       id === 'network'
         ? origin + '/network/index.html?loss=1'
-        : origin + '/d/' + id + '/index.html?test&lang=' + (mobile ? 'ru' : 'en'),
+        : origin + '/d/' + id + '/index.html?test',
     )
     await page.waitForFunction(
       () => window.sample || document.querySelector('#next-input')?.textContent,

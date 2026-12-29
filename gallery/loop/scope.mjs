@@ -10,7 +10,7 @@ const type = 'Plex, ui-monospace, monospace'
 export function scope(app, callbacks) {
   const canvas = app.$('bus-display')
   const c = canvas.getContext('2d', { alpha: false })
-  const { a, get, tr } = app
+  const { a, get } = app
   let geometry,
     drag,
     selected = 0,
@@ -55,10 +55,7 @@ export function scope(app, callbacks) {
     geometry = { left, right, top, banner, dt }
     const labels = tight
       ? ['A', 'B', 'BUS', 'ERR', 'OK', 'LIM']
-      : tr(
-          ['Источник A', 'Источник B', 'Линия', 'Конфликт', 'Принято', 'Вне окна'],
-          ['Writer A', 'Writer B', 'Bus', 'Collision', 'Received', 'Too early / late'],
-        )
+      : ['Writer A', 'Writer B', 'Bus', 'Collision', 'Received', 'Too early / late']
     const selectedStart = jobs('start')[selected]
     const selectedEnd = selectedStart + jobs('width')[selected]
     const ready = jobs('ready')[selected],
@@ -226,11 +223,7 @@ export function scope(app, callbacks) {
     unit = tick
     canvas.setAttribute(
       'aria-label',
-      tr('Пакет ', 'Packet ') +
-        ticket(index) +
-        tr('. Начало на шаге ', '. Starts on tick ') +
-        jobs('start')[index] +
-        '.',
+      'Packet ' + ticket(index) + '. Starts on tick ' + jobs('start')[index] + '.',
     )
     paint()
   }

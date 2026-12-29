@@ -1,0 +1,243 @@
+{
+  "web": {
+    "meanAboveOne": 120,
+    "meanBelowOne": 0,
+    "ratioAboveOneOnAllFour": 107,
+    "lowerBoundAboveOneOnAllFour": 82,
+    "upperBoundBelowOneOnAllFour": 0,
+    "lowerBoundAboveOneCells": 403,
+    "upperBoundBelowOneCells": 5,
+    "inconclusiveCells": 72,
+    "reversals": [
+      "heat",
+      "faces",
+      "unions",
+      "sand"
+    ],
+    "aboveOneOnlyWithConstant": [
+      "unions",
+      "sand"
+    ],
+    "hiddenLossOnBothRandomInputs": [
+      "unions"
+    ],
+    "belowOneWithoutAnyDecisiveRustCell": [],
+    "ratioOfMediansVsMedianOfRatiosChangesSide": 9,
+    "inputCounts": [
+      {
+        "input": "sample",
+        "medianRatio": 1.3506287662598089,
+        "aboveOne": 117,
+        "belowOne": 3,
+        "clearVeyra": 103,
+        "clearRust": 2,
+        "unresolved": 15,
+        "lowestRecordedMedian": 101
+      },
+      {
+        "input": "repeat",
+        "medianRatio": 1.3206920739049197,
+        "aboveOne": 117,
+        "belowOne": 3,
+        "clearVeyra": 88,
+        "clearRust": 1,
+        "unresolved": 31,
+        "lowestRecordedMedian": 105
+      },
+      {
+        "input": "ramp",
+        "medianRatio": 1.3263479454954257,
+        "aboveOne": 114,
+        "belowOne": 6,
+        "clearVeyra": 106,
+        "clearRust": 1,
+        "unresolved": 13,
+        "lowestRecordedMedian": 100
+      },
+      {
+        "input": "flat",
+        "medianRatio": 1.4485962498497684,
+        "aboveOne": 116,
+        "belowOne": 4,
+        "clearVeyra": 106,
+        "clearRust": 1,
+        "unresolved": 13,
+        "lowestRecordedMedian": 104
+      }
+    ]
+  },
+  "native": {
+    "meanAboveOne": 93,
+    "meanBelowOne": 27,
+    "ratioAboveOneOnAllFour": 75,
+    "lowerBoundAboveOneOnAllFour": 52,
+    "upperBoundBelowOneOnAllFour": 0,
+    "lowerBoundAboveOneCells": 263,
+    "upperBoundBelowOneCells": 8,
+    "inconclusiveCells": 209,
+    "reversals": [
+      "impulses"
+    ],
+    "aboveOneOnlyWithConstant": [],
+    "hiddenLossOnBothRandomInputs": [],
+    "belowOneWithoutAnyDecisiveRustCell": [
+      "span",
+      "welford",
+      "unique",
+      "knockout",
+      "uppercase",
+      "lcs",
+      "prim",
+      "luma",
+      "wavegrid",
+      "boxes",
+      "kmeans",
+      "saturator",
+      "cachemiss",
+      "scheduler",
+      "arena",
+      "bucket",
+      "sand",
+      "inventory",
+      "reservoir",
+      "traffic",
+      "pid",
+      "bresenham"
+    ],
+    "ratioOfMediansVsMedianOfRatiosChangesSide": 48,
+    "inputCounts": [
+      {
+        "input": "sample",
+        "medianRatio": 1.128608619785169,
+        "aboveOne": 91,
+        "belowOne": 29,
+        "clearVeyra": 64,
+        "clearRust": 1,
+        "unresolved": 55,
+        "lowestRecordedMedian": 70
+      },
+      {
+        "input": "repeat",
+        "medianRatio": 1.1449413722632271,
+        "aboveOne": 96,
+        "belowOne": 24,
+        "clearVeyra": 56,
+        "clearRust": 0,
+        "unresolved": 64,
+        "lowestRecordedMedian": 75
+      },
+      {
+        "input": "ramp",
+        "medianRatio": 1.1370652518257214,
+        "aboveOne": 96,
+        "belowOne": 24,
+        "clearVeyra": 73,
+        "clearRust": 4,
+        "unresolved": 43,
+        "lowestRecordedMedian": 74
+      },
+      {
+        "input": "flat",
+        "medianRatio": 1.1320478257312208,
+        "aboveOne": 90,
+        "belowOne": 30,
+        "clearVeyra": 70,
+        "clearRust": 3,
+        "unresolved": 47,
+        "lowestRecordedMedian": 73
+      }
+    ]
+  },
+  "reports": {
+    "atlas.json": "d4cbe67d62fa6a9d52e6eefb3e6b4f48c0bbc719fa8824dd4c6bc2eef6e6fcf9",
+    "atlas-repeat.json": "3c812e315ed032def84bb542e059dd364af82d08ba9194146e20452e0981f59b",
+    "atlas-ramp.json": "3d1f5a5883dbfefac3bba4144a58001c6160b7803c51ecc030cf63245d7cc5e0",
+    "atlas-flat.json": "6ddc78d10677d53460d3847611807ccebaf53ad2a23a133e6a390b10dc4a8bc6"
+  },
+  "medianBatchDurations": {
+    "web/Veyra": {
+      "count": 480,
+      "minMs": 3.669541,
+      "medianMs": 6.9108125000000005,
+      "maxMs": 9.642,
+      "under1ms": 0
+    },
+    "web/Rust": {
+      "count": 480,
+      "minMs": 4.61775,
+      "medianMs": 6.9445835,
+      "maxMs": 10.106916,
+      "under1ms": 0
+    },
+    "web/C++": {
+      "count": 480,
+      "minMs": 4.585875,
+      "medianMs": 6.919521,
+      "maxMs": 9.536958,
+      "under1ms": 0
+    },
+    "web/Go": {
+      "count": 480,
+      "minMs": 3.867292,
+      "medianMs": 7.0030205,
+      "maxMs": 11.158625,
+      "under1ms": 0
+    },
+    "web/TypeScript": {
+      "count": 480,
+      "minMs": 2.873375,
+      "medianMs": 7.060582999999999,
+      "maxMs": 11.88975,
+      "under1ms": 0
+    },
+    "web/Python": {
+      "count": 480,
+      "minMs": 2.261167,
+      "medianMs": 7.144187499999999,
+      "maxMs": 11.168667,
+      "under1ms": 0
+    },
+    "web/Previous": {
+      "count": 480,
+      "minMs": 2.979042,
+      "medianMs": 6.983271,
+      "maxMs": 10.021083,
+      "under1ms": 0
+    },
+    "native/Veyra": {
+      "count": 480,
+      "minMs": 1.675,
+      "medianMs": 7.2745,
+      "maxMs": 10.562,
+      "under1ms": 0
+    },
+    "native/Rust": {
+      "count": 480,
+      "minMs": 1.965,
+      "medianMs": 7.289,
+      "maxMs": 10.32,
+      "under1ms": 0
+    },
+    "native/C++": {
+      "count": 480,
+      "minMs": 2.932,
+      "medianMs": 7.2605,
+      "maxMs": 10.284,
+      "under1ms": 0
+    },
+    "native/Go": {
+      "count": 480,
+      "minMs": 4.597125,
+      "medianMs": 7.110188,
+      "maxMs": 10.829375,
+      "under1ms": 0
+    },
+    "native/Previous": {
+      "count": 480,
+      "minMs": 4.385,
+      "medianMs": 7.294,
+      "maxMs": 10.805,
+      "under1ms": 0
+    }
+  }
+}

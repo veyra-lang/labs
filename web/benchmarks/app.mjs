@@ -40,6 +40,19 @@ let target = 'web',
   other = 'Rust',
   current = 0,
   displayed = []
+let initialized = false
+function linkFilters() {
+  if (!initialized || location.protocol === 'file:') return
+  const url = new URL(location.href)
+  if (target === 'native' && !url.hash.startsWith('#native-'))
+    url.searchParams.set('target', target)
+  else url.searchParams.delete('target')
+  if (other !== 'Rust') url.searchParams.set('compare', other)
+  else url.searchParams.delete('compare')
+  if (stability) url.searchParams.set('across', stability)
+  else url.searchParams.delete('across')
+  if (url.href !== location.href) history.replaceState(null, '', url.href)
+}
 function candidates() {
   const old = $('language').value
   $('language').replaceChildren()
@@ -70,6 +83,7 @@ function drawBar(x, extent, ci) {
 }
 function paint() {
   other = $('language').value
+  linkFilters()
   const filter = $('filter').value,
     group = $('group').value,
     order = $('order').value,
@@ -80,9 +94,7 @@ function paint() {
   $('review').setAttribute('aria-pressed', String(reviewing))
   $('review').textContent = reviewing ? 'Return to all 120 tasks' : 'Revisit 12 earlier losses'
   $('subset').hidden = !reviewing
-  $('subset').textContent = reviewing
-    ? 'These were the twelve biggest losses to Rust on WebAssembly in the original run. The two time columns show the new measurement. Open any task to compare both compilers.'
-    : ''
+  $('comparison-study').hidden = !reviewing
   $('metric').textContent = other + ' time ÷ Veyra time'
   $('vs').textContent = other
   $('unit').textContent =
@@ -269,7 +281,7 @@ function detail(i, preserve = false) {
   $('ranges').innerHTML = rank
     .map(
       ({ name, timing: t }) =>
-        `<tr><th scope="row">${html(name)}</th><td>${time(t.lo)}</td><td>${time(t.median)}</td><td>${time(t.hi)}</td><td>${pretty(t.batch)}</td></tr>`,
+        `<tr><th scope="row">${html(name)}</th><td>${time(t.lo)}</td><td>${time(t.median)}</td><td>${time(t.hi)}</td><td>${pretty(t.batch)}</td><td>${t.medianBatch ? time(t.medianBatch) : '—'}</td></tr>`,
     )
     .join('')
   $('interval-note').textContent =
@@ -281,6 +293,21 @@ function detail(i, preserve = false) {
     ' to ' +
     ratioText(pair[1]) +
     '.'
+  const paired = $('paired-note')
+  paired.hidden = other !== 'Rust' || !rec.pairedMedian
+  if (!paired.hidden) {
+    const ratio = b.median / l.median
+    const reversed = (rec.pairedMedian - 1) * (ratio - 1) < 0
+    paired.textContent =
+      'Dividing the two median times gives ' +
+      ratio.toFixed(5) +
+      '×. Pairing each Rust round with the same Veyra round first gives a median of ' +
+      rec.pairedMedian.toFixed(5) +
+      '×.' +
+      (reversed
+        ? ' The order reverses with the calculation method. Treat this difference with caution.'
+        : '')
+  }
   for (const node of $('detail').querySelectorAll('details')) node.open = false
   rawNumbers(chosen, r.id, i, target)
   $('fix').textContent = report.seeds
@@ -305,6 +332,8 @@ function detail(i, preserve = false) {
   $('second-lang').value = other === previewName ? 'Rust' : other
   swap()
   const destination = new URL(location.href)
+  destination.searchParams.delete('across')
+  destination.searchParams.delete('target')
   if (selected) destination.searchParams.set('input', chosen.id)
   else destination.searchParams.delete('input')
   if (other !== 'Rust') destination.searchParams.set('compare', other)
@@ -392,10 +421,20 @@ $('reset').onclick = () => {
   $('group').onchange()
 }
 if (location.hash === '#retest') $('group').value = '@losses'
-selectMode(location.hash.startsWith('#native-') ? 'native' : 'web')
+const byTask = /^#(native|web)-/.exec(location.hash)
+const byMode = searchParams.get('target') === 'native' ? 'native' : 'web'
+const selection = searchParams.get('across')
+if (
+  !byTask &&
+  location.hash !== '#retest' &&
+  ['wins', 'losses', 'flips', 'uncertain'].includes(selection)
+)
+  stability = selection
+selectMode(byTask?.[1] ?? (location.hash === '#retest' ? 'web' : byMode))
 if ([...$('language').options].some(o => o.value === searchParams.get('compare'))) {
   $('language').value = searchParams.get('compare')
   paint()
 }
+initialized = true
 const focus = rows.findIndex(r => location.hash === '#' + target + '-' + r.id)
 if (focus >= 0) detail(focus)

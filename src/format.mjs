@@ -1,4 +1,4 @@
-import { lex, parse } from './parser.mjs'
+import { lex, parseTokens, syntaxTokens } from './parser.mjs'
 
 // The parser identifies statement boundaries and the few ambiguous operators.
 // The printer keeps original literal spellings, comments and intentional line
@@ -28,7 +28,7 @@ function verify(original, printed, file) {
     prevA = t
     prevB = n
   }
-  parse(printed, file)
+  parseTokens(syntaxTokens(next))
 }
 export function format(source, { file = '<source>' } = {}) {
   if (typeof source !== 'string') throw TypeError('Expected source text')
@@ -39,8 +39,8 @@ export function format(source, { file = '<source>' } = {}) {
     ternary: new Set(),
     top: new Set(),
   }
-  parse(source, file, layout)
   const tokens = lex(source, file, true)
+  parseTokens(syntaxTokens(tokens), layout)
   const lines = [],
     stack = []
   let prev = null,

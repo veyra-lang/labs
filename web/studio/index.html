@@ -14,100 +14,99 @@
     <a class="brand" href="start.html" aria-label="Veyra Studio"><!--MARK--><strong>Studio</strong></a>
     <button id="projects" class="project-name"><span id="projectName"></span><i></i></button>
     <div class="pair desktop-edit">
-      <button id="undo" data-icon="undo" data-label="Undo|Отменить"></button>
-      <button id="redo" data-icon="redo" data-label="Redo|Повторить"></button>
+      <button id="undo" data-icon="undo" aria-label="Undo" title="Undo"></button>
+      <button id="redo" data-icon="redo" aria-label="Redo" title="Redo"></button>
     </div>
   </div>
   <div class="transport">
-    <button class="primary" id="play" data-icon="play"><span data-t="Play|Играть"></span></button>
-    <button id="stop" data-icon="stop" data-label="Stop and edit|Остановить и редактировать"></button>
-    <button id="one" data-icon="step" data-label="Advance one tick|Пройти один шаг"></button>
+    <button class="primary" id="play" data-icon="play"><span>Play</span></button>
+    <button id="stop" data-icon="stop" aria-label="Stop and edit" title="Stop and edit"></button>
+    <button id="one" data-icon="step" aria-label="Advance one tick" title="Advance one tick"></button>
   </div>
   <div class="right-menu">
     <small id="local"></small>
-    <button id="language">RU</button>
-    <button id="save" data-icon="save" data-label="Save scene|Сохранить сцену"></button>
-    <button class="publish" id="export" data-t="Export|Экспорт"></button>
+    <button id="save" data-icon="save" aria-label="Save scene" title="Save scene"></button>
+    <button class="publish" id="export">Export</button>
   </div>
 </header>
-<nav class="mobile-tabs" id="mobileTabs" data-label="Editor panels|Панели редактора">
-  <button data-pane="tree" data-icon="list" data-t="Scene|Сцена"></button>
-  <button data-pane="properties" data-icon="settings" data-t="Edit|Правка"></button>
-  <button data-pane="rules" data-t="Rules|Правила"></button>
-  <button data-pane="script" data-icon="code" data-t="Code|Код"></button>
+<nav class="mobile-tabs" id="mobileTabs" aria-label="Editor panels" title="Editor panels">
+  <button data-pane="tree" data-icon="list">Scene</button>
+  <button data-pane="properties" data-icon="settings">Edit</button>
+  <button data-pane="rules">Rules</button>
+  <button data-pane="script" data-icon="code">Code</button>
 </nav>
 <main class="layout">
   <section id="tree" class="panel">
-    <div class="heading"><h2 data-t="Scene|Сцена"></h2>
-      <button id="add" data-icon="plus" data-t="Add|Добавить"></button>
+    <div class="heading"><h2>Scene</h2>
+      <button id="add" data-icon="plus">Add</button>
     </div>
     <div class="mobile-edit pair">
-      <button id="mUndo" data-icon="undo" data-t="Undo|Отмена"></button>
-      <button id="mRedo" data-icon="redo" data-t="Redo|Повтор"></button>
+      <button id="mUndo" data-icon="undo">Undo</button>
+      <button id="mRedo" data-icon="redo">Redo</button>
     </div>
-    <div class="search"><input id="filter" type="search" data-label="Find an object|Найти объект" autocomplete="off"></div>
+    <div class="search"><input id="filter" type="search" aria-label="Find an object" title="Find an object" placeholder="Find an object" autocomplete="off"></div>
     <div id="objects" class="scroll"></div>
     <div class="asset-foot">
-      <button id="assets" data-icon="art" data-t="Artwork|Файлы"></button>
-      <button id="prefabs" aria-haspopup="dialog" aria-keyshortcuts="G" data-t="Components|Компоненты"></button>
+      <button id="assets" data-icon="art">Artwork</button>
+      <button id="prefabs" aria-haspopup="dialog" aria-keyshortcuts="G">Components</button>
       <span id="count"></span>
     </div>
   </section>
   <section class="work" id="workspace">
     <div class="tools" id="viewportTools">
       <div class="pair" id="toolset">
-        <button data-tool="select" data-icon="cursor" data-label="Select and move|Выбрать и двигать"></button>
-        <button data-tool="orbit" data-icon="rotate" data-label="Orbit camera|Вращать камеру"></button>
-        <button data-tool="pan" data-icon="pan" data-label="Pan camera|Сдвинуть камеру"></button>
-        <button id="grid" data-icon="grid" data-label="Toggle grid|Сетка"></button>
+        <button data-tool="select" data-icon="cursor" aria-label="Select and move" title="Select and move"></button>
+        <button data-tool="orbit" data-icon="rotate" aria-label="Orbit camera" title="Orbit camera"></button>
+        <button data-tool="pan" data-icon="pan" aria-label="Pan camera" title="Pan camera"></button>
+        <button id="grid" data-icon="grid" aria-label="Toggle grid" title="Toggle grid"></button>
       </div>
-      <label id="snapLabel"><input type="checkbox" checked id="snap"><span data-t="Snap|Шаг"></span> 0.25</label>
-      <button id="animate" data-icon="curve" data-t="Animate|Анимация"></button>
+      <label id="snapLabel"><input type="checkbox" checked id="snap"><span>Snap</span> 0.25</label>
+      <button id="animate" data-icon="curve">Animate</button>
       <span class="space"></span>
       <span id="path"></span>
       <div class="pair">
-        <button id="minus" data-icon="minus" data-label="Zoom out|Уменьшить"></button>
-        <button id="home" data-icon="focus" data-label="Frame scene|Показать сцену"></button>
-        <button id="plus" data-icon="plus" data-label="Zoom in|Увеличить"></button>
+        <button id="minus" data-icon="minus" aria-label="Zoom out" title="Zoom out"></button>
+        <button id="home" data-icon="focus" aria-label="Frame scene" title="Frame scene"></button>
+        <button id="plus" data-icon="plus" aria-label="Zoom in" title="Zoom in"></button>
       </div>
     </div>
     <div id="viewport" tabindex="-1">
       <div id="canvas"></div>
       <div id="hud" hidden>
         <span id="tally"></span>
-        <button id="follow" aria-pressed="true" data-t="Follow|Следить"></button>
+        <button id="follow" aria-pressed="true">Follow</button>
       </div>
       <div id="stageNote"></div>
-      <div id="touch" class="pad-controls" role="group" data-label="Controls|Управление" hidden></div>
+      <div id="touch" class="pad-controls" role="group" aria-label="Controls" title="Controls" hidden></div>
       <section id="finish" hidden>
-        <h2 data-t="Gate reached|Ворота открыты"></h2><p id="result"></p>
-        <div class="pair"><button id="again" class="primary" data-t="Play again|Ещё раз"></button>
-        <button id="keep" data-t="Save run|Скачать повтор"></button></div>
+        <h2>Gate reached</h2><p id="result"></p>
+        <div class="pair"><button id="again" class="primary">Play again</button>
+        <button id="keep">Save run</button></div>
       </section>
       <output id="message" role="status" hidden></output>
     </div>
-    <div id="instructions"><span id="help"></span><button id="timing" aria-haspopup="dialog" class="timingAction" data-t="Timing|Точность"></button><button id="demo"></button></div>
+    <div id="instructions"><span id="help"></span><button id="timing" aria-haspopup="dialog" class="timingAction">Timing</button><button id="demo"></button></div>
     <section id="track">
-      <div class="row"><div class="pair"><button id="back" data-icon="reset" data-label="Back one second|Назад на секунду"></button>
+      <div class="row"><div class="pair"><button id="back" data-icon="reset" aria-label="Back one second" title="Back one second"></button>
         <strong id="seconds">0.00 s</strong><span id="ticks"></span></div>
-        <button id="timingRun" aria-haspopup="dialog" class="timingAction" data-t="Timing|Точность"></button>
-        <button id="trace" data-icon="clock" data-t="Trace next tick|Разобрать шаг"></button>
+        <button id="timingRun" aria-haspopup="dialog" class="timingAction">Timing</button>
+        <button id="trace" data-icon="clock">Trace next tick</button>
       </div>
-      <div class="timeline"><div id="markers"></div><input type="range" min="0" max="0" step="1" value="0" id="seek" data-label="Time in ticks|Время в шагах"></div>
+      <div class="timeline"><div id="markers"></div><input type="range" min="0" max="0" step="1" value="0" id="seek" aria-label="Time in ticks" title="Time in ticks"></div>
       <div class="history-line"><span id="eventText"></span><span id="bytes"></span></div>
     </section>
   </section>
   <aside class="right panel" id="right">
-    <nav id="tabs" data-label="Editing tools|Настройки">
-      <button data-pane="properties" data-t="Inspect|Объект"></button>
-      <button data-pane="rules" data-t="Rules|Правила"></button>
-      <button data-pane="script" data-icon="code" data-t="Code|Код"></button>
+    <nav id="tabs" aria-label="Editing tools" title="Editing tools">
+      <button data-pane="properties">Inspect</button>
+      <button data-pane="rules">Rules</button>
+      <button data-pane="script" data-icon="code">Code</button>
     </nav>
     <section class="scroll" id="properties"></section>
     <section class="scroll" id="rules" hidden></section>
     <section id="script" hidden>
-      <div class="row"><strong>rules.vey</strong><button id="format" data-t="Format|Формат"></button><button id="apply" class="primary" data-t="Apply|Применить"></button></div>
-      <p class="muted" data-t="Apply compatible rules while playing. Playback starts a new timeline.|Меняй правила без остановки игры. После правки запись начнётся заново."></p>
+      <div class="row"><strong>rules.vey</strong><button id="format">Format</button><button id="apply" class="primary">Apply</button></div>
+      <p class="muted">Apply compatible rules while playing. Playback starts a new timeline.</p>
       <div class="editor">
         <pre id="syntax" aria-hidden="true"></pre>
         <textarea id="editor" aria-label="rules.vey" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" maxlength="32768"></textarea>
@@ -117,17 +116,17 @@
         <div class="row"><button id="pinTake"></button><button class="bordered" id="compareRules"></button></div>
         <p id="takeInfo" class="muted"></p>
       </section>
-      <div class="row reviewActions"><button id="restore" data-t="Discard changes|Сбросить"></button><button id="assistant" data-t="Ask an agent|Задача для ИИ"></button><button id="validate" class="bordered" data-t="Test edit|Проверить"></button></div>
+      <div class="row reviewActions"><button id="restore">Discard changes</button><button id="assistant">Ask an agent</button><button id="validate" class="bordered">Test edit</button></div>
     </section>
   </aside>
 </main>
 <footer><span id="summary"></span><span id="status"></span>
-<a href="https://veyra-lang.github.io/veyra/guide/studio.html" target="_blank" rel="noopener" data-t="Studio guide|Руководство"></a>
-<button id="shortcuts" data-t="Shortcuts|Клавиши"></button>
+<a href="https://veyra-lang.github.io/engine/guide/studio.html" target="_blank" rel="noopener">Studio guide</a>
+<button id="shortcuts">Shortcuts</button>
 </footer>
 </div>
 <!--ANIMATION-->
-<dialog id="modal" aria-labelledby="modalHeading"><div class="heading"><h2 id="modalHeading"></h2><button data-dismiss data-label="Close|Закрыть" data-icon="close"></button></div><div id="modalBody"></div></dialog>
+<dialog id="modal" aria-labelledby="modalHeading"><div class="heading"><h2 id="modalHeading"></h2><button data-dismiss aria-label="Close" title="Close" data-icon="close"></button></div><div id="modalBody"></div></dialog>
 <dialog id="replay" aria-label="Veyra trace"><article id="traceView"></article></dialog>
 <input type="file" id="openFile" accept=".json,application/json" hidden>
 <script type="text/plain" id="licenses">/*CREDITS*/</script>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>A fresh round · Veyra</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f3e9">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header><a href="https://veyra-lang.github.io/veyra/">VEYRA</a><span>Memory · Local arrays</span></header>
+<main>
+<h1>One point per target.</h1>
+<p class="intro">You get six shots. Hit the same target twice and you still earn one point. Which marks should carry over to the next round?</p>
+<div class="field">
+<section class="game">
+<div class="round"><h2 id="heading">Round 1</h2><span id="counter"></span></div>
+<div class="shots" id="shots" role="group" aria-label="Change the target for each shot"></div>
+<p class="hint">Select any shot to change its target.</p>
+<div class="targets" id="targets" role="img" aria-label="Four targets"></div>
+<div class="track">
+<div id="marks" class="marks" role="img" aria-label="Temporary marks"></div>
+<div class="meter"><code>Inside main</code><b id="score"></b></div></div>
+<div id="shared" class="track secondary">
+<div id="persist" class="marks" role="img" aria-label="Persistent marks"></div>
+<div class="meter"><code>Outside main</code><b id="lasting"></b></div></div>
+<div class="controls"><button id="next">Next shot</button><button id="go">Play both rounds</button><button id="reset">Reset</button></div>
+<p role="status" id="note">Two versions run locally in WebAssembly.</p>
+</section>
+<section class="code">
+<div><h2>Veyra</h2><button id="scope" aria-pressed="false">Move hit outside</button><button id="copy">Copy code</button></div>
+<pre tabindex="0"><code id="source"><!--SOURCE--></code></pre>
+</section></div>
+<section class="why"><div><h2>Why score twice?</h2><p>The only difference between the two runs is where <code>hit</code> lives. Both versions replay the same six shots. A local array starts the next call empty. The module buffer still remembers every hit, so round two earns zero points.</p></div>
+<div><h2>What does it cost?</h2><p>The compiler plans room for the four marks in advance. Other functions can reuse those slots after this one returns. Clearing the four marks takes work each round.</p></div></section>
+<details><summary>How the replay works</summary><p>The example runs twice in two independent instances. In the second program, <code>buffer hit: bool[4]</code> moves outside the function. Both record the score and marks after every hit so you can step through the results. Editing a target restarts the comparison from empty memory.</p><a href="https://github.com/veyra-lang/veyra/blob/main/examples/targets.vey">Open the example and tests</a></details>
+</main>
+<script type="application/json" id="modules">/*DATA*/</script>
+<script type="module">/*APP*/</script></body></html>

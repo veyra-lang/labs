@@ -102,31 +102,24 @@ export function gesture(node, { pan, zoom, tap, end }) {
 }
 
 export async function studio(app, program, adapter) {
-  const { $, tr } = app
+  const { $ } = app
   const host = $('fr-view')
   const output = $('fr-stats')
   const state = $('fr-progress')
-  app.localize(() => {
-    document
-      .querySelector('.home')
-      .setAttribute('aria-label', tr('Veyra · Галерея', 'Veyra · Gallery'))
-  })
-  app.localize(() => {
-    app.$('lang').setAttribute('aria-label', tr('EN · Switch to English', 'RU · По-русски'))
-  })
+
+  document.querySelector('.home').setAttribute('aria-label', 'Veyra · Gallery')
+
   app.$('area').setAttribute('role', 'main')
-  app.localize(() => {
-    app.$('area').setAttribute('aria-label', tr(app.meta.ru, app.meta.name))
-  })
+
+  app.$('area').setAttribute('aria-label', app.meta.name)
+
   const dialog = document.createElement('dialog')
   dialog.id = 'fr-dialog'
   dialog.setAttribute('aria-labelledby', 'fr-title')
-  app.markup(
-    dialog,
-    tr =>
-      button('fr-close', 'close', tr('Закрыть', 'Close')) +
-      '<h2 id="fr-title"></h2><div id="fr-copy"></div><div role="status" id="fr-result"></div>',
-  )
+  dialog.innerHTML =
+    button('fr-close', 'close', 'Close') +
+    '<h2 id="fr-title"></h2><div id="fr-copy"></div><div role="status" id="fr-result"></div>'
+
   app.extra.append(dialog)
   $('fr-close').onclick = () => dialog.close()
   let timer = 0,
@@ -140,9 +133,7 @@ export async function studio(app, program, adapter) {
         : 'Wasm' +
           (frame.quality === 2 ? ' f64' : '') +
           (frame.workers ? ' × ' + frame.workers : '')
-    const pace = frame.fps
-      ? Math.round(frame.fps) + tr(' кадр/с', ' fps')
-      : Math.round(frame.ms) + tr(' мс', ' ms')
+    const pace = frame.fps ? Math.round(frame.fps) + ' fps' : Math.round(frame.ms) + ' ms'
     output.textContent = who + ' · ' + frame.w + ' × ' + frame.h + ' · ' + pace
   }
   function report(frame) {
@@ -163,11 +154,11 @@ export async function studio(app, program, adapter) {
     },
     finished: report,
   })
-  app.localize(() => {
-    for (const canvas of host.querySelectorAll('canvas.raster'))
-      canvas.setAttribute('aria-label', adapter.label)
-    if (raster.current) describeFrame(raster.current)
-  })
+
+  for (const canvas of host.querySelectorAll('canvas.raster'))
+    canvas.setAttribute('aria-label', adapter.label)
+  if (raster.current) describeFrame(raster.current)
+
   function draw(draft = false) {
     clearTimeout(timer)
     timer = 0
@@ -204,12 +195,7 @@ export async function studio(app, program, adapter) {
       if (!blob) throw Error('No image')
       download(blob, app.meta.id + '.png')
     } catch {
-      app.say(
-        tr(
-          'Не удалось сохранить кадр. Дождитесь отрисовки.',
-          'Wait for the render to finish and try again.',
-        ),
-      )
+      app.say('Wait for the render to finish and try again.')
     } finally {
       btn.disabled = false
     }
@@ -230,9 +216,9 @@ export async function studio(app, program, adapter) {
       adapter.pause?.()
       adapter.load(item.parameters)
       draw(false)
-      app.say(tr('Настройки загружены', 'Preset loaded'))
+      app.say('Preset loaded')
     } catch {
-      app.say(tr('Проверьте файл настроек этой сцены', 'Choose a valid preset for this scene'))
+      app.say('Choose a valid preset for this scene')
     }
   }
   function popup(title, body) {
@@ -243,48 +229,34 @@ export async function studio(app, program, adapter) {
   }
   function explain() {
     adapter.pause?.()
-    const fallback = tr(
-      'При движении разрешение подстраивается под скорость устройства. После остановки строится полный кадр. Если WebGL 2 недоступен, работают фоновые потоки WebAssembly.',
-      'Resolution adapts during motion. A full-size image follows at rest. Wasm workers take over if WebGL 2 is unavailable.',
-    )
+    const fallback =
+      'Resolution adapts during motion. A full-size image follows at rest. Wasm workers take over if WebGL 2 is unavailable.'
     popup(adapter.label, adapter.help + '<p>' + fallback + '</p>')
   }
   async function compare() {
     const button = $('fr-compare')
     adapter.pause?.()
     popup(
-      tr('Сравнение на этом устройстве', 'Compare on this device'),
+      'Compare on this device',
       '<p>' +
-        tr(
-          'Один фиксированный вид, 288 × 162 точки, 32-битные вычисления. Каждый способ строит тот же кадр пять раз после прогрева. Считаем время до получения всех пикселей в браузере.',
-          'One fixed 288 × 162 view using 32-bit coordinates. Both paths render it five times after a warm-up. Time ends when the browser has all the pixels.',
-        ) +
+        'One fixed 288 × 162 view using 32-bit coordinates. Both paths render it five times after a warm-up. Time ends when the browser has all the pixels.' +
         '</p><p>' +
-        tr(
-          'Показываем медиану. Для сравнения средняя разница цветов должна быть не больше 3 из 255. Разница свыше 32 допустима максимум у 3,5% пикселей.',
-          'We report the median. Mean channel error must stay within 3 of 255. At most 3.5% of pixels may differ by more than 32 in any channel.',
-        ) +
+        'We report the median. Mean channel error must stay within 3 of 255. At most 3.5% of pixels may differ by more than 32 in any channel.' +
         '</p>',
     )
     button.disabled = true
     const result = $('fr-result')
-    result.textContent = tr('Сравниваем кадры…', 'Comparing frames…')
+    result.textContent = 'Comparing frames…'
     try {
       await settled()
       measurement = await raster.compare()
       if (!measurement) {
-        result.textContent = tr(
-          'WebGL 2 недоступен. Используется WebAssembly.',
-          'WebGL 2 is unavailable. Rendering with WebAssembly.',
-        )
+        result.textContent = 'WebGL 2 is unavailable. Rendering with WebAssembly.'
       } else if (!measurement.equivalent) {
-        result.textContent = tr(
-          'Кадры различаются. Сравнение скорости скрыто.',
-          'The images differ. No speed comparison is shown.',
-        )
+        result.textContent = 'The images differ. No speed comparison is shown.'
       } else {
         const { workers, wasm, gl, mean } = measurement
-        const units = tr(' мс', ' ms')
+        const units = ' ms'
         result.textContent =
           'Wasm' +
           (workers ? ' × ' + workers : '') +
@@ -294,15 +266,11 @@ export async function studio(app, program, adapter) {
           '\nWebGL 2   ' +
           gl.toFixed(2) +
           units +
-          '\n' +
-          tr('Средняя разница ', 'Mean difference ') +
+          '\nMean difference ' +
           mean.toFixed(4)
       }
     } catch {
-      result.textContent = tr(
-        'Повторите замер после остановки.',
-        'Wait for motion to stop and retry.',
-      )
+      result.textContent = 'Wait for motion to stop and retry.'
     } finally {
       button.disabled = false
     }
@@ -310,7 +278,7 @@ export async function studio(app, program, adapter) {
   backend = app.select(
     'fr-backend',
     [
-      ['auto', () => tr('Авто', 'Auto')],
+      ['auto', () => 'Auto'],
       ['gl', 'WebGL 2'],
       ['wasm', 'Wasm'],
     ],
@@ -319,18 +287,16 @@ export async function studio(app, program, adapter) {
       draw(false)
     },
   )
-  app.localize(() => {
-    backend.setAttribute('aria-label', tr('Способ отрисовки', 'Renderer'))
-  })
+
+  backend.setAttribute('aria-label', 'Renderer')
+
   backend.querySelector('[value=gl]').disabled = !raster.available
-  app.button('fr-compare', () => tr('Сравнить', 'Compare'), compare)
-  app.button('fr-help', () => tr('Управление', 'Controls'), explain)
-  app.button(
-    'fr-save',
-    () => tr('Настройки ↓', 'Preset ↓'),
-    () => download(JSON.stringify(preset(), null, 2), app.meta.id + '.json', 'application/json'),
+  app.button('fr-compare', 'Compare', compare)
+  app.button('fr-help', 'Controls', explain)
+  app.button('fr-save', 'Preset ↓', () =>
+    download(JSON.stringify(preset(), null, 2), app.meta.id + '.json', 'application/json'),
   )
-  app.upload('fr-open', () => tr('Загрузить', 'Load preset'), '.json,application/json', restore)
+  app.upload('fr-open', 'Load preset', '.json,application/json', restore)
   app.button('fr-png', 'PNG ↓', save, 'action')
   new ResizeObserver(resize).observe(host)
   resize()

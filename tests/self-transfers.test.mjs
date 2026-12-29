@@ -11,7 +11,7 @@ import { instantiate, collection } from '../src/index.mjs'
 const compiler = createCompiler(buildCompilerWasm())
 const budget = 64
 const initial = 'π'
-const value = '∆Ж🙂あ'
+const value = '∆Ω🙂あ'
 const operations = ['set', 'append', 'trySet', 'tryAppend'].flatMap(op =>
   ['b', JSON.stringify(value)].map(arg => ({ op, arg, append: /append/i.test(op) })),
 )

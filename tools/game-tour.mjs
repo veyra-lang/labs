@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync as write } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { switchesAt, switchLanguages } from './lib/game-tour-language.mjs'
+import { checkAt, checkLayoutChange } from './lib/game-tour-controls.mjs'
 import { chess } from './lib/game-tour-chess.mjs'
 
 import { maze } from './lib/game-tour-maze.mjs'
@@ -43,14 +43,17 @@ const games = {
 }
 const args = process.argv.slice(2)
 const option = key => args.includes('--' + key)
-const targets = args.filter(a => !a.startsWith('--'))
+const server = args.find(arg => /^https?:/.test(arg))
+const targets = args.filter(a => !a.startsWith('--') && a !== server)
 const names = targets.length ? targets : Object.keys(games)
 const engine = option('webkit') ? webkit : option('firefox') ? firefox : chromium
-const root = option('local')
-  ? 'http://127.0.0.1:42179/'
-  : option('http')
-    ? 'http://127.0.0.1:42173/'
-    : pathToFileURL(resolve('docs')).href + '/'
+const root =
+  server ||
+  (option('local')
+    ? 'http://127.0.0.1:42179/'
+    : option('http')
+      ? 'http://127.0.0.1:42173/'
+      : pathToFileURL(resolve('docs')).href + '/')
 const folder = '.tmp/game-tour/' + engine.name()
 const sizes = { desktop: [1400, 890], phone: [390, 844], small: [320, 568], landscape: [812, 375] }
 const selected = Object.keys(sizes).filter(option)
@@ -66,11 +69,10 @@ const browser = await engine.launch(
 async function run(id, type) {
   const [width, height] = sizes[type]
   const touch = type !== 'desktop'
-  const ru = option('ru') || (!option('en') && touch)
-  const tag = id + '-' + width + (ru ? '-ru' : '-en') + (option('keys') ? '-keys' : '')
+  const tag = id + '-' + width + (option('keys') ? '-keys' : '')
   const page = await browser.newPage({
     viewport: { width, height },
-    locale: ru ? 'ru-RU' : 'en-US',
+    locale: touch ? 'de-DE' : 'en-US',
     deviceScaleFactor: 1,
     hasTouch: touch,
     isMobile: touch && engine !== firefox,
@@ -97,17 +99,8 @@ async function run(id, type) {
       [sel, re.source],
     )
   async function shot(label) {
-    if (option('switch') && id === 'play' && label === 'opening') {
-      const canvas = await el('canvas').first().elementHandle()
-      for (const locale of ru ? ['en', 'ru'] : ['ru', 'en']) {
-        await tap('#language')
-        assert.equal(await el('html').getAttribute('lang'), locale)
-        assert(await canvas.evaluate(c => c.isConnected))
-      }
-      await canvas.dispose()
-    }
-    if (option('switch') && switchesAt(id, label))
-      await switchLanguages({ page, id, el, tap, ru, layout }, label, async () => {
+    if (option('layout') && checkAt(id, label))
+      await checkLayoutChange({ page, id, el, tap, layout }, label, async () => {
         const path = folder + '/' + tag + '-' + label + '-alternate.png'
         await page.screenshot({ path })
         shots.push(path)
@@ -147,13 +140,17 @@ async function run(id, type) {
     assert.deepEqual(issues, [])
   }
   const route =
-    root + (id === 'play' ? 'play/' : 'd/' + id + '/') + 'index.html?lang=' + (ru ? 'ru' : 'en')
+    root +
+    (id === 'play' ? 'play/' : 'd/' + id + '/') +
+    'index.html' +
+    (type === 'small' ? '?lang=zz' : '')
   let result
   try {
     await page.goto(route, { waitUntil: 'load' })
     if (id !== 'play') await el('body[data-ready="true"]').waitFor()
     else await el('#loading').waitFor({ state: 'hidden' })
     await page.evaluate(() => document.fonts.ready)
+    assert.equal(await el('html').getAttribute('lang'), 'en')
     await shot('opening')
     if (!option('opening'))
       result = await games[id]({
@@ -163,7 +160,6 @@ async function run(id, type) {
         touch,
         width,
         height,
-        ru,
         el,
         tap,
         at,
@@ -196,7 +192,6 @@ async function run(id, type) {
       type,
       width,
       height,
-      ru,
       touch,
       engine: engine.name(),
       result,

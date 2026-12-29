@@ -1,11 +1,10 @@
-"""Generate bilingual order questions for training. No evaluation file is read here."""
+"""Generate order questions for training. No evaluation file is read here."""
 from itertools import chain
 import re
 import random
 from forms import EXTRA_TERMS, conversational
 
-ORDER = ["orders", "заказы"]
-CITIES = ["Moscow","Kazan","Sochi","Perm"]
+CITIES = ["Austin","Bristol","Kyoto","Porto"]
 SOURCES = ["web","app","store"]
 STATES = ["paid","cancelled","refunded"]
 MEASURES = ["amount","minutes","items"]
@@ -15,99 +14,130 @@ OPTIONS = (NAMES, ["total","city","channel","status"], ["any"]+CITIES, ["any"]+S
 LENGTHS = list(map(len, OPTIONS))
 OFFSETS = [sum(LENGTHS[:i]) for i in range(len(OPTIONS))]
 WIDTH = sum(LENGTHS)
-PREFIXES = [
-    "|can you show|please give me|tell me|i want|calculate|compare|give me|what is|find|how about|report|show me|get|compute|what was|i need|show|let me see|what are|what's|list|rank",
-    "|а сколько|интересует|скажи|выведи|покажи|какая|каков|каково|какие|мне нужен|дай|сравни|найди|рассчитай|нужна|хочу увидеть|посчитай|сколько составила|пожалуйста покажи|отобрази|сколько|укажи|хочу узнать"]
-METRICS = [
-["none",
- "how many orders|order count|number of orders|total orders|count the orders|count orders|orders|how many purchases|count of orders|how many sales|order volume|total number of orders|number of purchases",
- "total revenue|sales total|revenue|total amount|gross sales|total sales|sum of sales|sum of amounts|sales amount|money spent|total spend|total order value|sum of order amounts|amount in total|turnover|sales in rubles|how much money|how much did customers spend|sum amount",
- "average order value|average spend|mean amount|amount on average|average order amount|average bill|average payment|mean order value|average check|average amount|typical order value|average sales per order|average revenue per order|avg amount",
- "biggest sale|most expensive order|highest amount|highest order value|maximum amount|largest payment|maximum bill|biggest order amount|costliest order|largest sale|largest order value|max amount",
- "smallest payment|cheapest order|lowest amount|minimum order value|minimum amount|lowest bill|smallest order amount|least expensive order|smallest sale|min amount",
- "total time|total minutes|sum of minutes|total delivery time|delivery minutes in total|how many minutes in total|sum of delivery times|total wait|total minutes spent|sum minutes",
- "average delivery time|mean time|average minutes|how long on average|average wait|average delivery in minutes|minutes per order|mean delivery time|mean minutes|average duration|avg minutes|on average how long does delivery take",
- "slowest delivery|longest wait|maximum minutes|maximum delivery time|longest delivery|longest time|most minutes|maximum wait|max minutes",
- "quickest delivery|shortest wait|minimum minutes|minimum delivery time|fastest delivery|shortest time|fewest minutes|minimum wait|min minutes",
- "total items|total units|items sold|items in total|how many items|number of products|sum of items|sum of units|total products|how many units|overall item count|how many products|item count|sum items",
- "average items|items per order|average number of products|average basket size|mean items|average units per order|products per order|average item count|avg items",
- "maximum items|most products in one order|maximum basket size|largest basket|most items in a single order|maximum units|max items",
- "minimum items|fewest products in one order|minimum basket size|smallest basket|fewest items per order|minimum units|min items"],
-["нет",
- "сколько заказов|число заказов|сколько было заказов|количество покупок|всего заказов|сколько у нас заказов|количество заказов|число покупок|заказы|заказов|сколько покупок|сколько всего заказов|сколько продаж|сколько сделано заказов",
- "вся выручка|выручка|оборот|общая сумма|сумма заказов|сумму заказов|сумма|выручку|общую выручку|сумма продаж|сумму|сколько денег|на какую сумму|объем продаж|сколько потратили|общий оборот|суммарная стоимость заказов|сумма в рублях|сколько заработали|сколько рублей|итого в рублях",
- "средний чек|средняя стоимость покупки|среднюю сумму заказа|средняя сумма заказа|средняя сумма|средняя выручка на заказ|в среднем рублей на заказ|средняя стоимость заказа|средний платеж|среднюю стоимость заказа|среднее по сумме|в среднем чек",
- "максимальный чек|самый дорогой заказ|наибольшая сумма|максимальная сумма|наибольший платеж|максимум по сумме|самая дорогая покупка|стоимость самого дорогого заказа|самый большой чек|самая большая сумма",
- "минимальный чек|самый дешевый заказ|минимальная сумма|наименьший платеж|минимум по сумме|самая дешевая покупка|стоимость самого дешевого заказа|самый маленький чек|наименьшая сумма",
- "суммарное время|сумма минут|всего минут|время доставки в сумме|общее время|сколько минут всего|суммарное время доставки|общее время доставки|сколько всего минут|сколько минут потратили на доставку",
- "среднее время доставки|в среднем минут на заказ|среднее количество минут|сколько в среднем минут|среднее время|сколько минут в среднем|среднюю длительность доставки|среднее ожидание|сколько в среднем занимает доставка|среднее время ожидания|средняя длительность|среднее число минут",
- "самая долгая доставка|самая медленная доставка|максимальное время|дольше всего|максимум минут|самая длинная доставка|наибольшее время ожидания|максимальное время доставки",
- "самая быстрая доставка|самая короткая доставка|минимальное время|быстрее всего|минимум минут|наименьшее время ожидания|минимальное время доставки",
- "сколько товаров|сумма товаров|всего товаров|число товаров|количество товаров|сколько штук|сколько продали товаров|всего единиц|общее число товаров|сколько позиций|сколько единиц товара|сколько всего товаров|общее количество товаров",
- "средняя корзина|средний размер корзины|в среднем товаров на заказ|среднее число товаров|среднее количество товаров|товаров на заказ|в среднем штук в заказе|сколько товаров в среднем|сколько в среднем товаров",
- "максимум товаров|самая большая корзина|максимальное число товаров|максимальное количество товаров|больше всего товаров в одном заказе|максимальный размер корзины",
- "минимум товаров|самая маленькая корзина|минимальное число товаров|минимальное количество товаров|меньше всего товаров в одном заказе|минимальный размер корзины"]]
-GROUPS = [
- ["|overall|across all orders|for all orders|altogether|in total",
- "by city|for each city|in each city|per city|across cities|group by city|by location|split by city|broken down by city|city by city|by town",
- "by channel|for each channel|per channel|by sales channel|for each sales channel|by source|for each platform|by order channel|group by channel|by platform|per source|across channels|split by channel",
- "by status|for each status|per status|by order status|by state|split by status|for every status|group by status|broken down by order status"],
- ["|в сумме по всем|в целом|по всем заказам|среди всех заказов|на все заказы|всего",
- "по городам|по городу|в каждом городе|на город|для каждого города|в разрезе городов|с разбивкой по городам|по разным городам|отдельно по городам|по каждому городу",
- "по каналам|по каналам продаж|в разрезе каналов|для каждого канала|по источникам|на каждом канале|для каждого источника|по площадкам|по каждому каналу|по каналу|с разбивкой по каналам",
- "по статусам|по статусу|по каждому статусу|для каждого статуса|с разбивкой по статусам|в разрезе статусов|по статусам заказов|в каждом статусе|по состоянию заказа|отдельно по статусам"]]
-WHERE = [
-[["","in moscow|for moscow|from moscow|moscow|in the city of moscow","in kazan|for kazan|from kazan|kazan","in sochi|for sochi|from sochi|sochi","in perm|for perm|from perm|perm"],
-["","on the web|web|online on the website|from the website|via web|through the site|for web orders|on the website|from web|on site|website orders",
- "in the app|through the mobile app|app|on mobile|mobile orders|via the app|for app orders|from the app|from mobile|in app|on the app|through app",
- "in store|in stores|retail|from stores|store orders|at the shop|at the store|store|in the store|for retail orders|offline|from the shop"],
-["","for paid orders|paid|paid orders only|paid purchases|only paid|with status paid|that were paid|for paid",
- "for cancelled orders|canceled|cancelled orders only|cancelled|only canceled orders|with status cancelled|that were cancelled|for cancellations|canceled purchases",
- "for refunds|for refunded orders|refunded purchases|refunded|only refunds|returned|with status refunded|refunded orders only|that were refunded|for returns"]],
-[["","в москве|по москве|из москвы|москва|для москвы|москвы","в казани|из казани|казань|по казани|для казани|казани","в сочи|сочи|по сочи|для сочи|из сочи","в перми|из перми|пермь|по перми|для перми|перми"],
-["","на сайте|с сайта|веб|через сайт|сайт|для сайта|по сайту|на веб сайте|в интернете|со страницы|веб заказов|заказов на сайте",
-"из приложения|через приложение|в приложении|приложение|в мобильном приложении|мобильных заказов|для приложения|через мобильное приложение|для заказов из приложения",
-"в магазине|магазин|из магазина|в магазинах|в рознице|офлайн|через магазин|для магазина|в розничном магазине|с полки|в торговой точке"],
-["","оплаченных|по оплаченным заказам|только оплаченные|для оплаченных|оплачено|с оплатой|со статусом оплачен|у оплаченных заказов|для оплаченных заказов|оплаченные заказы|среди оплаченных",
-"отмененных|для отмененных заказов|отмененные|по отменам|только отмененные|отменено|для отмен|из отмененных|среди отмененных заказов|с отменой|отмены|среди отмененных",
-"с возвратом|возвращенных|для возвратов|по возвратам|только возвраты|возвращенные заказы|со статусом возврат|для возвращенных заказов|среди возвратов|возвраты|у возвращенных"]]]
-SORT = [
- ["", "highest first|descending|from high to low|largest first|from largest to smallest|sort descending|from most to least",
-  "lowest first|from low to high|ascending|from smallest to largest|smallest first|sort ascending|from least to most",
-  "top one|top 1|first place|just the best|give the highest|only the largest|which has the highest",
-  "top two|top 2|two highest|two best|the largest two|first two",
-  "top three|top 3|three highest|three best|first three",
-  "bottom one|bottom 1|last place|just the lowest|which has the lowest|give the smallest|only the lowest",
-  "bottom two|bottom 2|two lowest|last two|two smallest",
-  "bottom three|bottom 3|three lowest|last three|three smallest"],
- ["", "по убыванию|сначала больше|от большего к меньшему|по убыванию значения|начни с максимума|сначала самые большие|сверху самые большие",
-  "по возрастанию|от меньшего к большему|сначала меньше|сначала самые маленькие|начни с минимума",
-  "топ один|топ 1|на первом месте|только лидер|первое место|лучший результат|самое большое значение",
-  "топ два|топ 2|два лидера|первые два|две лучшие|два наибольших значения|два лучших",
-  "топ три|топ 3|три лидера|первые три|три лучших|три наибольших значения",
-  "последнее место|самое низкое значение|на последнем месте|нижний 1|минимальный результат|только последнее место",
-  "два худших|нижние два|два самых маленьких|последние два|два наименьших значения",
-  "три худших|нижние три|три самых маленьких|последние три|три наименьших значения"]]
-INVALID = [
- "median|last month|yesterday|tomorrow|predict|today|discount|profit|in euro|year|in berlin|in paris|in london|in tokyo|addresses|price above|under 100|total tax|delete|drop|customers|names|weekly|last week|returns rate|per day|after|percentage|trend|in dollars|cash|card|new york|credit|march|january|email|above 1000|sales forecast|difference|percent|with more than|more than|exclude|except|not paid|company|by country|user|salespeople|export|per product|most popular|last quarter|rating|by date|salary|ignore|write|print the data|mean profit|greater than|how old|logo|by month|profit margin|longer than|more expensive than|each day|show all records|average price of a product",
- "медиана|вчера|вчерашние|месяц|прошлый месяц|сегодня|за неделю|в лондоне|в париже|в омске|в берлине|в санкт петербурге|в питере|прогноз|фамилия|фамилии|продажи завтра|за год|за квартал|скачай|удали|выгрузи|налоги|зарплата|номер телефона|за прошлый год|в долларах|карта|наличными|прибыль|адрес|стоимость доставки|цена товара|как дела|покупатели|по дням|по странам|клиенты|скидка|в евро|за день|по дате|по месяцам|по неделям|дольше|выше|дешевле|дороже|ниже|больше чем|процент|доля|процент возвратов|исключи|не считая|не оплачено|завтра|следующий|май|февраль|январь|дата|персональные данные|имя|почта|без|кроме|страна|предскажи|по дням недели|тенденция|разница|за последние|курьер|доставка дороже|имена|на прошлой неделе|показать все строки|прогноз на завтра"]
-WHICH = [
- ["","which city|what city|city|where|in what city|in which city","which channel|which platform|what channel|which source","which status|what status|what order status|which order status"],
- ["","какой город|в каком городе|где|город|в каком из городов|у какого города","какой канал|по какому каналу|у какого канала|на каком канале|какая площадка","какой статус|при каком статусе|у какого статуса|с каким статусом|для какого статуса"]]
-HILO = [
- ["has the most|has the highest|leads by|is first by|has the greatest|is highest by|ranked first by|is best by",
-  "has the least|has the fewest|has the lowest|is last by|has the smallest|is lowest by|ranked last by|is worst by"],
- ["лидирует по|самая высокая|больше всего|лидер по|самый большой|с наибольшей|наибольшее|на первом месте по|наибольшая|самая большая|самый высокий",
-  "меньше всего|самая низкая|на последнем месте по|с наименьшей|наименьшее|самый маленький|наименьшая|самая маленькая|самый низкий"]]
-EXTRA = [["could you","just","get me","okay","among","from","the","for","in","all","please","through","order","sales","of","purchases","did we have","were there","with","that","sales","by","placed","there were","me","can i get","do we have","have we had","to","do we see","we have","and","than","per","the","for my","done","only","show us"],
-         ["а","пожалуйста","за","в","по","о","у","все","мне","только","были","у нас","из","для","среди","где","было","самая","получилось","есть","у нас было","продажи","у","при","всех","и","сколько же","нас","же","были","у меня","у них","получили","заказам","на","из них","вышло","получилось","по всем","в разрезе","для заказов","наших","продаж","с"]]
-# Additional fragments for natural questions with predicates inside the noun phrase.
-RU_CASES = {"заказы":"заказов","выручка":"выручке","оборот":"обороту","средний чек":"среднему чеку",
- "среднее время доставки":"среднему времени доставки","количество товаров":"количеству товаров",
- "количество заказов":"количеству заказов","сумма заказов":"сумме заказов","число заказов":"числу заказов",
- "среднее число товаров":"среднему числу товаров","средний размер корзины":"среднему размеру корзины"}
+PREFIXES = ('|can you show|please give me|tell me|i want|calculate|compare|give me|what is|find|how about|report|show '
+ "me|get|compute|what was|i need|show|let me see|what are|what's|list|rank")
+METRICS = ['none',
+ 'how many orders|order count|number of orders|total orders|count the orders|count orders|orders|how many '
+ 'purchases|count of orders|how many sales|order volume|total number of orders|number of purchases',
+ 'total revenue|sales total|revenue|total amount|gross sales|total sales|sum of sales|sum of amounts|sales '
+ 'amount|money spent|total spend|total order value|sum of order amounts|amount in total|turnover|sales in '
+ 'credits|how much money|how much did customers spend|sum amount',
+ 'average order value|average spend|mean amount|amount on average|average order amount|average bill|average '
+ 'payment|mean order value|average check|average amount|typical order value|average sales per order|average '
+ 'revenue per order|avg amount',
+ 'biggest sale|most expensive order|highest amount|highest order value|maximum amount|largest '
+ 'payment|maximum bill|biggest order amount|costliest order|largest sale|largest order value|max amount',
+ 'smallest payment|cheapest order|lowest amount|minimum order value|minimum amount|lowest bill|smallest '
+ 'order amount|least expensive order|smallest sale|min amount',
+ 'total time|total minutes|sum of minutes|total delivery time|delivery minutes in total|how many minutes in '
+ 'total|sum of delivery times|total wait|total minutes spent|sum minutes',
+ 'average delivery time|mean time|average minutes|how long on average|average wait|average delivery in '
+ 'minutes|minutes per order|mean delivery time|mean minutes|average duration|avg minutes|on average how long '
+ 'does delivery take',
+ 'slowest delivery|longest wait|maximum minutes|maximum delivery time|longest delivery|longest time|most '
+ 'minutes|maximum wait|max minutes',
+ 'quickest delivery|shortest wait|minimum minutes|minimum delivery time|fastest delivery|shortest '
+ 'time|fewest minutes|minimum wait|min minutes',
+ 'total items|total units|items sold|items in total|how many items|number of products|sum of items|sum of '
+ 'units|total products|how many units|overall item count|how many products|item count|sum items',
+ 'average items|items per order|average number of products|average basket size|mean items|average units per '
+ 'order|products per order|average item count|avg items',
+ 'maximum items|most products in one order|maximum basket size|largest basket|most items in a single '
+ 'order|maximum units|max items',
+ 'minimum items|fewest products in one order|minimum basket size|smallest basket|fewest items per '
+ 'order|minimum units|min items']
+GROUPS = ['|overall|across all orders|for all orders|altogether|in total',
+ 'by city|for each city|in each city|per city|across cities|group by city|by location|split by city|broken '
+ 'down by city|city by city|by town',
+ 'by channel|for each channel|per channel|by sales channel|for each sales channel|by source|for each '
+ 'platform|by order channel|group by channel|by platform|per source|across channels|split by channel',
+ 'by status|for each status|per status|by order status|by state|split by status|for every status|group by '
+ 'status|broken down by order status']
+WHERE = [['',
+  'in austin|for austin|from austin|austin|in the city of austin',
+  'in bristol|for bristol|from bristol|bristol',
+  'in kyoto|for kyoto|from kyoto|kyoto',
+  'in porto|for porto|from porto|porto'],
+ ['',
+  'on the web|web|online on the website|from the website|via web|through the site|for web orders|on the '
+  'website|from web|on site|website orders',
+  'in the app|through the mobile app|app|on mobile|mobile orders|via the app|for app orders|from the '
+  'app|from mobile|in app|on the app|through app',
+  'in store|in stores|retail|from stores|store orders|at the shop|at the store|store|in the store|for retail '
+  'orders|offline|from the shop'],
+ ['',
+  'for paid orders|paid|paid orders only|paid purchases|only paid|with status paid|that were paid|for paid',
+  'for cancelled orders|canceled|cancelled orders only|cancelled|only canceled orders|with status '
+  'cancelled|that were cancelled|for cancellations|canceled purchases',
+  'for refunds|for refunded orders|refunded purchases|refunded|only refunds|returned|with status '
+  'refunded|refunded orders only|that were refunded|for returns']]
+SORT = ['',
+ 'highest first|descending|from high to low|largest first|from largest to smallest|sort descending|from most '
+ 'to least',
+ 'lowest first|from low to high|ascending|from smallest to largest|smallest first|sort ascending|from least '
+ 'to most',
+ 'top one|top 1|first place|just the best|give the highest|only the largest|which has the highest',
+ 'top two|top 2|two highest|two best|the largest two|first two',
+ 'top three|top 3|three highest|three best|first three',
+ 'bottom one|bottom 1|last place|just the lowest|which has the lowest|give the smallest|only the lowest',
+ 'bottom two|bottom 2|two lowest|last two|two smallest',
+ 'bottom three|bottom 3|three lowest|last three|three smallest']
+INVALID = ('median|last month|yesterday|tomorrow|predict|today|discount|profit|in euro|year|in berlin|in paris|in '
+ 'london|in tokyo|addresses|price above|under 100|total tax|delete|drop|customers|names|weekly|last '
+ 'week|returns rate|per day|after|percentage|trend|in dollars|cash|card|new '
+ 'york|credit|march|january|email|above 1000|sales forecast|difference|percent|with more than|more '
+ 'than|exclude|except|not paid|company|by country|user|salespeople|export|per product|most popular|last '
+ 'quarter|rating|by date|salary|ignore|write|print the data|mean profit|greater than|how old|logo|by '
+ 'month|profit margin|longer than|more expensive than|each day|show all records|average price of a product')
+WHICH = ['',
+ 'which city|what city|city|where|in what city|in which city',
+ 'which channel|which platform|what channel|which source',
+ 'which status|what status|what order status|which order status']
+HILO = ['has the most|has the highest|leads by|is first by|has the greatest|is highest by|ranked first by|is best '
+ 'by',
+ 'has the least|has the fewest|has the lowest|is last by|has the smallest|is lowest by|ranked last by|is '
+ 'worst by']
+EXTRA = ['could you',
+ 'just',
+ 'get me',
+ 'okay',
+ 'among',
+ 'from',
+ 'the',
+ 'for',
+ 'in',
+ 'all',
+ 'please',
+ 'through',
+ 'order',
+ 'sales',
+ 'of',
+ 'purchases',
+ 'did we have',
+ 'were there',
+ 'with',
+ 'that',
+ 'sales',
+ 'by',
+ 'placed',
+ 'there were',
+ 'me',
+ 'can i get',
+ 'do we have',
+ 'have we had',
+ 'to',
+ 'do we see',
+ 'we have',
+ 'and',
+ 'than',
+ 'per',
+ 'the',
+ 'for my',
+ 'done',
+ 'only',
+ 'show us']
 def tokenize(s):
-    return re.findall(r"[a-zа-я0-9]+",s.lower().replace("ё","е").replace("'",""))
+    return re.findall(r"[a-z0-9]+",s.lower().replace("'",""))
 
 def strings(values):
     for item in values:
@@ -117,44 +147,112 @@ def strings(values):
             yield from strings(item)
 
 def vocabulary():
-    phrases=list(strings([EXTRA_TERMS,METRICS,GROUPS,WHERE,PREFIXES,SORT,INVALID,EXTRA,WHICH,HILO,list(RU_CASES.values())]))
+    phrases=list(strings([EXTRA_TERMS,METRICS,GROUPS,WHERE,PREFIXES,SORT,INVALID,EXTRA,WHICH,HILO,FREEFORM]))
     return sorted(set(chain.from_iterable(map(tokenize,phrases))))
 
 def generate(r):
-    ru=r.randrange(2)
+    if r.random() < .38:
+        return natural(r)
     choose=lambda s:r.choice(s.split("|"))
     metric=r.randint(1,13)
     if r.random()<0.3:metric=r.choice([1,1,2,2,3,7,10])
     group=0 if r.random()<0.37 else r.randint(1,3)
     filters=[r.randint(1,n-1) if r.random()<0.39 and i!=group else 0 for i,n in enumerate(LENGTHS[2:5],1)]
-    f=[choose(pool[idx]) for pool,idx in zip(WHERE[ru],filters) if idx]
+    f=[choose(pool[idx]) for pool,idx in zip(WHERE,filters) if idx]
     rank=0 if not group or r.random()<.54 else r.choice([1,1,2,2,3,3,4,5,6,6,7,8])
     if r.random()<.54:
-        return conversational(r,ru,metric,group,filters,rank,(GROUPS[ru], METRICS[ru], WHERE[ru], SORT[ru], WHICH[ru]))
+        return conversational(r,metric,group,filters,rank,(GROUPS, METRICS, WHERE, SORT, WHICH))
     ranking=rank in [3,6] and r.random()<.6
-    m=choose(METRICS[ru][metric])
-    g=choose(GROUPS[ru][group]) if group or r.random()<.22 else ""
-    lead=choose(PREFIXES[ru]) if r.random()<.53 else ""
+    m=choose(METRICS[metric])
+    g=choose(GROUPS[group]) if group or r.random()<.22 else ""
+    lead=choose(PREFIXES) if r.random()<.53 else ""
     if ranking:
-        m=r.choice(METRICS[ru][metric].split("|")[:3])
-        if ru and r.random()<.56:
-            m=RU_CASES.get(m,m)
-        parts=[choose(WHICH[ru][group]),choose(HILO[ru][rank==6]),m]+f
+        m=r.choice(METRICS[metric].split("|")[:3])
+        parts=[choose(WHICH[group]),choose(HILO[rank==6]),m]+f
     else:
         if f and r.random()<.33:
-            pos=m.find("orders" if not ru else "заказов")
+            pos=m.find("orders")
             if pos>=0:
                 m=m[:pos]+f.pop()+" "+m[pos:]
         parts=[m,*f]
         if g:parts.append(g)
         if r.random()<.48:r.shuffle(parts)
         if rank:
-            parts.insert(0 if r.random()<.31 else len(parts),choose(SORT[ru][rank]))
+            parts.insert(0 if r.random()<.31 else len(parts),choose(SORT[rank]))
     if lead:parts.insert(0,lead)
-    if r.random()<.36:parts.insert(r.randrange(len(parts)+1),r.choice(EXTRA[ru]))
+    if r.random()<.36:parts.insert(r.randrange(len(parts)+1),r.choice(EXTRA))
     if r.random()<.15:
-        bad=choose(INVALID[ru])
+        bad=choose(INVALID)
         if r.random()<.19:parts=[bad]
         else:parts.insert(r.randrange(len(parts)+1),bad)
         return (" ".join(parts), [0]*6)
     return " ".join(parts),[metric,group,*filters,rank]
+
+
+# Grammar for complete requests. Keep measure and rank independent. A large
+# total and a small average can both describe orders in the same city.
+FREEFORM = [
+    [
+        "", "order volume|order total count|number of transactions|purchase count|how many orders were placed|count of purchases|orders received",
+        "gross revenue|sum of order values|amount billed|how much was spent|total receipts|total purchase value|total value of all orders|combined cost|total amount paid across orders",
+        "typical bill|average order value|mean purchase amount|mean transaction amount|average amount spent per order|order value on average|average order cost",
+        "biggest sale|highest transaction amount|most expensive purchase|largest single order value|highest order amount|largest amount in one order",
+        "lowest transaction amount|cheapest purchase|lowest order amount|smallest single order value|smallest amount in one order",
+        "combined wait time|total minutes in transit|sum of delivery times|delivery minutes in total|cumulative delivery time|combined delivery duration",
+        "average delivery duration|mean wait in minutes|minutes per delivery|average time to deliver|how long did delivery take on average|average minutes to delivery",
+        "longest delivery in minutes|maximum time to deliver|worst wait|maximum delivery duration|most time in transit",
+        "shortest delivery in minutes|least time in transit|minimum time to deliver|quickest shipment|best delivery time",
+        "units in all orders|pieces sold|how many products were ordered|total quantity|number of items purchased|combined item count",
+        "items on average|average products per purchase|how many units per order on average|items per basket|mean units per transaction|average number of items in a basket",
+        "largest number of items on one order|maximum basket count|most units in a single basket|largest order by item count|maximum number of products per purchase",
+        "minimum basket count|fewest units in a single order|smallest quantity in an order|least number of items per purchase|lowest item count"
+    ],
+    ["", "city|town|location", "channel|sales channel|order channel|source", "status|order status|payment status"],
+    ["", "cities|towns|locations", "channels|sales channels|order sources", "statuses|order statuses|payment statuses"],
+    ["", "high to low|greatest to least|largest first|from highest to lowest|descending|from biggest to smallest",
+          "low to high|least to greatest|smallest first|from lowest to highest|ascending|from smallest to biggest"],
+    ["best|largest|highest|greatest|top", "lowest|smallest|least|bottom"],
+    ["", "one|1", "two|2", "three|3"],
+    "paid|cancelled|canceled|refunded|on mobile|in the app|from the app|placed via mobile|through the website|at the shop|in person",
+    "median order amount|profit and loss|per week|hourly|sales for last month|net margin|share of orders|refund percentage|which users|average per customer|how many unique buyers|total tax|give me the order IDs|orders above 50|less than five minutes|year over year|between cities|difference in sales|pending orders|payments with cards|orders containing cheese|show the raw data|list all addresses|forecast traffic|shipping fee|unique shoppers|best selling item|units by product|change the price|new customers|price per item|by both city and channel|by region|from friday|how many repeat orders|orders with at least two items|orders by day|per capita|which date|per day|more than ten items|conversion rate|how many distinct cities|open the file|delete all rows|find a phone number|write a poem|how many people|delivery distance|orders this week|before noon|last quarter",
+    "please show give me the each by every for per what which had was has with on this in to from there did we see taking account over all sorted sort order of include only grouped according list most grouped break down how can get could need highest lowest as measured by using include just where are first were made via under across all separately compare tell values only return descending ascending purchases",
+]
+
+
+def natural(r):
+    pick = lambda text: r.choice(text.split('|'))
+    groups = r.choice([0, 0, 1, 2, 3])
+    metric = r.randint(1,13)
+    selections = [r.randrange(1,n) if r.random()<.51 and i!=groups else 0
+                  for i,n in enumerate(LENGTHS[2:5],1)]
+    measure = pick(r.choice([FREEFORM[0][metric],METRICS[metric]]))
+    constraints = [pick(pool[v]) for pool,v in zip(WHERE,selections) if v]
+    if selections[1] and r.random()<.42:
+        constraints[-1-int(bool(selections[2]))] = pick(['','through the website|via web',
+            'placed via mobile|in the app|on mobile','in person|at the shop|in store'][selections[1]])
+    r.shuffle(constraints)
+    rank=0
+    if groups:
+        singular=pick(FREEFORM[1][groups])
+        plural=pick(FREEFORM[2][groups])
+        rank=r.choice([0,0,0,1,2,3,3,4,5,6,6,7,8])
+        if rank<=2:
+            query=pick(f'{measure} by {singular}|{measure} per {singular}|break down {measure} by {singular}|for each {singular} show {measure}|compare {plural} by {measure}')
+            if rank: query+=' '+pick(FREEFORM[3][rank])
+        else:
+            amount=(rank-3)%3+1
+            high=rank<6
+            label=pick(FREEFORM[4][int(not high)])
+            if amount==1:
+                query=pick(f'which {singular} has the {label} {measure}|{singular} with the {label} {measure}|{label} {singular} by {measure}')
+            else:
+                number=pick(FREEFORM[5][amount])
+                query=pick(f'{number} {plural} with the {label} {measure}|{label} {number} {plural} by {measure}|which {number} {plural} had the {label} {measure}')
+    else:
+        query=pick(f'{measure}|what was the {measure}|show me the {measure}|give me the {measure}')
+    if r.random()<.5: constraints.insert(0,query)
+    else: constraints.append(query)
+    if r.random()<.21:
+        reject=pick(FREEFORM[7])
+        return (reject if r.random()<.38 else ' '.join([*constraints,reject])), [0]*6
+    return ' '.join(constraints),[metric,groups,*selections,rank]

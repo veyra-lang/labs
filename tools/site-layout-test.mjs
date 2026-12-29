@@ -19,6 +19,10 @@ const root = [
   'mark/index.html',
   'tour/index.html',
   'ideas/index.html',
+  'scratch/index.html',
+  'cookbook/index.html',
+  'ledger/index.html',
+  'ten/index.html',
 ]
 const pages = [
   ...root,

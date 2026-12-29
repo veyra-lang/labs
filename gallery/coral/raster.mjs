@@ -247,7 +247,7 @@ export async function makeRaster(app, host, program, reference, { label, progres
         if (!pending) request(job.args, job.draft, job.deep)
       } else {
         host.dataset.state = 'failed'
-        app.say(app.tr('Не удалось построить кадр', 'Could not render a frame'))
+        app.say('Could not render a frame')
         console.error(error)
       }
     } finally {

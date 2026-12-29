@@ -46,15 +46,31 @@ test('both targets need two independent streams, fixed bounds and constant addit
     base.replace('a[i]+b[i]+1', 'b[i+1]'),
     base.replace('+= 2147483647', '+= i'),
     base.replace('-= 2147483647', '-= bins[i&15]'),
-    base.replace('3..51', '3..49'),
+
     base.replace('3..51', '3..55'),
-    base.replace('bins:int[16]', 'bins:int[13]'),
+
     base.replace('b:int[53]', 'b:int[50]'),
     base.replace('bins[a[i]+b[i]+1]', 'if i == 11 { break } bins[a[i]+b[i]+1]'),
     base.replace('bins[a[i]]', 'bins[bins[i&15]]'),
     base.replace('+= 2147483647', '^= 2147483647'),
   ])
     check(text)
+  // A scalar suffix and per-key range comparisons allow both of
+  // these cases on the native target. WebAssembly still requires full
+  // groups with an OR bound on a power-of-two destination.
+  for (const text of [
+    base.replace('3..51', '3..49'),
+    base.replace('bins:int[16]', 'bins:int[13]'),
+  ]) {
+    for (const native of [true, false]) {
+      const tags = engine.inspect(text, { native }).optimizations
+      assert.equal(
+        tags.some(o => o.kind === pair),
+        native,
+        text,
+      )
+    }
+  }
   for (const config of [
     { simd: false },
     { optimize: false },

@@ -94,7 +94,6 @@ export async function buildStart() {
     ['style.css', '../touch.css', '../games/device.css'].map(p => text(dir + p)).join('\n')
   const licenses = [
     'LICENSE',
-    'node_modules/three/LICENSE',
     'node_modules/fflate/LICENSE',
     'node_modules/@fontsource/manrope/LICENSE',
   ]

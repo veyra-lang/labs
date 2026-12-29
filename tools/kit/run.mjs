@@ -9,14 +9,14 @@ import {
 import { join, dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compile, instantiate } from './src/index.mjs'
-import { task as prepare, review } from './src/review.mjs'
+import { review } from './src/review.mjs'
 import assert from 'node:assert/strict'
 process.chdir(dirname(fileURLToPath(import.meta.url)))
 const project = JSON.parse(read('project.json', 'utf8'))
 
 if (project.id === 'bridge') await import('./tools/bridge-source.mjs')
 
-function assistant(action) {
+function compare() {
   const flags = process.argv.slice(3)
   if (flags.includes('--list')) {
     for (const [i, names] of project.inputs.entries()) console.log(i + 1, names.join(' + '))
@@ -25,26 +25,12 @@ function assistant(action) {
   const position = flags.indexOf('--module')
   const which = position < 0 ? null : Number(flags[position + 1])
   if (which !== null && (!Number.isInteger(which) || which < 1 || which > project.inputs.length))
-    throw Error('Choose a number from npm run task -- --list.')
-  const prompt = flags.indexOf('--goal')
-  if (prompt >= 0 && !flags[prompt + 1]) throw Error('Provide a short goal after --goal.')
+    throw Error('Choose a number from npm run review -- --list.')
   const reports = []
   for (const [i, names] of project.inputs.entries()) {
-    if ((which !== null && i !== which - 1) || (which === null && action === 'task' && i !== 0))
-      continue
+    if (which !== null && i !== which - 1) continue
     const source = names.map(name => read(name, 'utf8')).join('\n')
     const settings = { budget: 28000000, maxBytes: 128 * 1024 * 1024 }
-    if (action === 'task') {
-      const brief = read('TASK.md', 'utf8')
-      const goal = prompt >= 0 ? flags[prompt + 1] : project.firstChange
-      const packet = prepare(source, {
-        ...settings,
-        goal,
-        file: names.length === 1 ? names[0] : 'combined.vey',
-      })
-      console.log(brief + '\n\n' + packet.prompt)
-      return
-    }
     const baseline = project.references[i]
     const before = read(baseline, 'utf8')
     const result = review(before, source, {
@@ -116,6 +102,10 @@ async function check() {
 }
 
 async function build() {
+  if (project.renderer) {
+    await import('./tools/render-program.mjs')
+    await import('./tools/render-shapes.mjs')
+  }
   switch (project.kind) {
     case 'flight': {
       const { buildGame } = await import('./tools/build.mjs')
@@ -180,7 +170,7 @@ function externalLinks(page, path) {
     )
     .join('')
 }
-if (['task', 'review'].includes(process.argv[2])) assistant(process.argv[2])
+if (process.argv[2] === 'review') compare()
 else if (process.argv[2] === 'test') await check()
 else if (process.argv[2] === 'build') await build()
-else throw Error('Use npm start, npm test, npm run task, npm run review or npm run build.')
+else throw Error('Use npm start, npm test, npm run review or npm run build.')

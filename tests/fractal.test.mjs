@@ -31,13 +31,13 @@ test('GLSL emits only reachable checked scalars and preserves paired writes', ()
   const text = `
     buffer unrelated: byte[8]
     fn host(i:int)->int=unrelated[i]
-    fn перемена(value:real)->real=smooth(value)
+    fn πρστυφχψ(value:real)->real=smooth(value)
     pub fn sample(x:real,n:int=3)->real {
        var a=x
        var b=1.0
        for i in 1..=8 {
          if i>n {break}
-         a,b=b,перемена(a)
+         a,b=b,πρστυφχψ(a)
        }
        return sqr(a)+sqr(b)
     }`
@@ -51,7 +51,7 @@ test('GLSL emits only reachable checked scalars and preserves paired writes', ()
   assert.match(shader.source, /vyTmp0/)
   assert.match(shader.source, /vySmooth\(/)
   assert.equal(shader.source.match(/float vySquare\(/g).length, 1)
-  assert.doesNotMatch(shader.source, /перемена|unrelated|host|#version/)
+  assert.doesNotMatch(shader.source, /πρστυφχψ|unrelated|host|#version/)
   assert.equal(shader.source, compileShader([{ source: text, name: 'sample.vey' }]).source)
 })
 

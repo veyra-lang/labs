@@ -30,7 +30,7 @@ for (const engine of [chromium, webkit]) {
     for (const [width, height] of widths) {
       if (filter.length && !filter.includes(width)) continue
       const mobile = width < 1000
-      const lang = mobile ? 'ru' : 'en'
+      const suffix = mobile ? '/en' : ''
       const tag = engine.name() + width
       const p = await b.newPage({
         viewport: { width, height },
@@ -80,7 +80,7 @@ for (const engine of [chromium, webkit]) {
         assert.ok(header && header.y <= 1, 'transport should stay at the top')
       }
       try {
-        await p.goto(home + 'studio/index.html#orchard/' + lang)
+        await p.goto(home + 'studio/index.html#orchard' + suffix)
         await p.locator('#demo').waitFor()
         await p.waitForFunction(() => document.querySelector('#canvas canvas')?.width > 8)
         await photo('edit')
@@ -141,10 +141,7 @@ for (const engine of [chromium, webkit]) {
         await nav('properties')
         await act('#demo')
         await p.locator('#finish').waitFor({ timeout: 22000 })
-        assert.match(
-          await text('result'),
-          mobile ? /500 очков · 3\.05 с · Падений 0/ : /500 pts · 3\.05 s · Falls 0/,
-        )
+        assert.match(await text('result'), /500 pts · 3\.05 s · Falls 0/)
         await layout('end')
         await photo('finish')
         if (mobile) {

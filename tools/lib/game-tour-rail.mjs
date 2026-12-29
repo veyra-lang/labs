@@ -16,7 +16,7 @@ export async function rail(ui) {
   await choose('#pace', 3)
   await tap('#dispatch')
   await el('.terminal').waitFor({ timeout: 56000 })
-  await match('.terminal', /Три ошибки|Three wrong turns/)
+  await match('.terminal', /Three wrong turns/)
   await locked()
   await shot('missed')
   await tap('#restart')
@@ -41,14 +41,14 @@ export async function rail(ui) {
   const stop = Date.now() + 105000
   while (!(await el('.terminal').isVisible()) && Date.now() < stop) {
     for (const i of ['A', 'B']) if (await follow(i)) switches++
-    if (!recorded && /Connected [1-9]|Пересели [1-9]/.test(await el('.instruction').innerText())) {
+    if (!recorded && /Connected [1-9]/.test(await el('.instruction').innerText())) {
       await layout(['#transferRibbon', '#ticketBook', '.scoreboard', '.lever'])
       await shot('platform')
       recorded = true
     }
     await page.waitForTimeout(70)
   }
-  await match('.terminal', /Everyone made it home|Все добрались домой/)
+  await match('.terminal', /Everyone made it home/)
   await match('.terminal', /50 \/ 50/)
   await match('#people', /195\/195/)
   await match('#services', /18\/18/)

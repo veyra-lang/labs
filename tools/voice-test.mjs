@@ -92,11 +92,11 @@ try {
   const click = name => page.locator('#v-' + name).click()
   const state = () => page.evaluate(() => window.fixtureState())
   const word = () => page.textContent('#v-word')
-  async function visit(locale = 'en') {
-    await page.goto(origin + '/d/voice/?test=1&lang=' + locale)
+  async function visit() {
+    await page.goto(origin + '/d/voice/?test=1')
     await page.waitForFunction(() => window.sample)
     await page.evaluate(() => document.fonts.ready)
-    assert.equal(await word(), 'мир')
+    assert.equal(await word(), 'map')
     assert.deepEqual(await state(), { requests: 0, active: 0 })
     assert.equal(await page.evaluate(() => window.fixtureCSP), undefined)
   }
@@ -142,7 +142,7 @@ try {
     await visit()
     await click('personal')
     await saveTwice(0, 'River', 'English')
-    await saveTwice(1, 'Солнце', 'Русский')
+    await saveTwice(1, '\u4eac\u90fd', 'Japanese')
     await click('clip0')
     await page.selectOption('#v-slot', '0')
     await click('examine')
@@ -164,7 +164,7 @@ try {
       parsed.words.map(row => [row.word, row.language, row.examples.length]),
       [
         ['River', 'English', 2],
-        ['Солнце', 'Русский', 2],
+        ['\u4eac\u90fd', 'Japanese', 2],
       ],
     )
     for (const row of parsed.words) for (const trace of row.examples) assert.equal(trace.length, 96)
@@ -251,10 +251,10 @@ try {
   if (has('cover')) await page.screenshot({ path: '.tmp/voice.jpg', quality: 94 })
   await audit()
   await click('ink')
-  assert.equal(await word(), 'мир')
+  assert.equal(await word(), 'map')
   await click('ink')
   await click('overlay')
-  assert.equal(await word(), 'мир')
+  assert.equal(await word(), 'map')
   await click('overlay')
   await click('clip3')
   await finishDemo()
@@ -263,7 +263,7 @@ try {
   await page.mouse.move(0, 0)
   await page.waitForTimeout(200)
   await page.screenshot({ path: '.tmp/voice-lips.png' })
-  assert.equal(await word(), 'мама')
+  assert.equal(await word(), 'mama')
   await click('clip1')
   await finishDemo()
   assert.equal(await word(), 'hello')
@@ -279,7 +279,7 @@ try {
   await visit()
   await click('personal')
   await saveTwice(0, 'River', 'English')
-  await saveTwice(1, 'Солнце', 'Русский')
+  await saveTwice(1, '\u4eac\u90fd', 'Japanese')
   await click('clip0')
   await click('run')
   await finishDemo()
@@ -323,7 +323,7 @@ try {
     await page.waitForFunction(
       () => document.querySelector('#v-result-title').textContent !== 'Reading motion',
     )
-    assert.equal(await word(), 'Солнце')
+    assert.equal(await word(), '\u4eac\u90fd')
     await click('device-off')
     assert.deepEqual(await state(), { requests: 1, active: 0 })
     await page.evaluate(() => {
@@ -334,7 +334,7 @@ try {
     assert.deepEqual(await state(), { requests: 2, active: 0 })
     console.log('Silent canvas camera classified, explicit stop and denial passed')
     await click('lips')
-    await saveTwice(0, 'Test A', 'Русский')
+    await saveTwice(0, 'Test A', 'English')
     await saveTwice(1, 'Test B', 'English')
     await page.evaluate(() => {
       window.refuse = false
@@ -363,7 +363,7 @@ try {
       'Separate personal lip bank recognized synthetic camera, source drawer stopped capture',
     )
   }
-  await visit('ru')
+  await visit()
   for (const [w, h] of [
     [320, 640],
     [390, 844],

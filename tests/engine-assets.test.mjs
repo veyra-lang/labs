@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
-import { Box3, Vector2, Vector3 } from 'three'
+import { Box3, Vec2, Vec3 } from '../packages/engine/render/math.mjs'
 import {
   assetInfo,
   assetBytes,
@@ -11,7 +11,7 @@ import {
   assetLimits,
 } from '../packages/engine/assets/index.mjs'
 import { unpack } from '../packages/engine/assets/bounds.mjs'
-import { MeshAssets, visiblePixel } from '../packages/engine/assets/webgl.mjs'
+import { MeshAssets, visiblePixel } from '../packages/engine/render/glb.mjs'
 import { placement } from '../packages/engine/assets/placement.mjs'
 import { readScene, node } from '../packages/engine/scene.mjs'
 import { Stage } from '../packages/engine/runtime.mjs'
@@ -314,7 +314,7 @@ test('Artwork: one geometry and material survive duplication, then release on re
     ['material', material],
     ['texture', material.map],
   ])
-    item.addEventListener('dispose', () => events.push(name))
+    item.listen(() => events.push(name))
   bank.setup(level, [modelNode, modelNode])
   assert.deepEqual(events, [])
   const swapped = importAsset(spriteData(), { id: mesh.id })
@@ -324,8 +324,8 @@ test('Artwork: one geometry and material survive duplication, then release on re
   bank.setup({ assets: [swapped] }, [modelNode])
   assert.deepEqual(events.sort(), ['geometry', 'material', 'texture'])
   const plane = bank.get(mesh.id).instance(modelNode).children[0].children[0]
-  assert.equal(visiblePixel({ object: plane, uv: new Vector2(0.5, 0.5) }), false)
-  assert.equal(visiblePixel({ object: plane, uv: new Vector2(0.8, 0.5) }), true)
+  assert.equal(visiblePixel({ object: plane, uv: new Vec2(0.5, 0.5) }), false)
+  assert.equal(visiblePixel({ object: plane, uv: new Vec2(0.8, 0.5) }), true)
   bank.setup({ assets: [swapped] }, [])
   assert.equal(bank.entries.size, 0)
   bank.dispose()
@@ -342,8 +342,8 @@ test('Artwork: the unturned shape fits, rotation preserves size and the platform
     turned = box({ ...n, rotationY: 90 }),
     large = box({ ...n, scale: 2 })
   near(upright.min.y, 0)
-  near(upright.getSize(new Vector3()).x, 1)
-  near(turned.getSize(new Vector3()).z, 1)
-  near(large.getSize(new Vector3()).x, 2)
+  near(upright.getSize(new Vec3()).x, 1)
+  near(turned.getSize(new Vec3()).z, 1)
+  near(large.getSize(new Vec3()).x, 2)
   near(box({ ...n, kind: 'floor', rotationZ: 35 }).max.y, 0)
 })

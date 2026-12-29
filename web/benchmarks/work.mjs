@@ -7,6 +7,42 @@ import assert from 'node:assert/strict'
 
 const tasks = { ...leftTasks, ...rightTasks }
 export const operations = {
+  'exact-vector-sum':
+    'Use packed additions only when the values meet the checks for an exact sum. Other values keep the ordered calculation.',
+  'unsigned-halfword-sum':
+    'Use unsigned 16-bit lanes for bounded partial sums and widen before they could overflow.',
+  'checked-byte-fold':
+    'Check the input range before using a packed byte calculation. Keep a general path for wider values.',
+  'placed-words':
+    'Combine decisions for neighbouring positions and store a finished bit word together.',
+  'packed-table-digits': 'Evaluate several small table lookups on parts of a word in parallel.',
+  'native-modular-prefix':
+    'Carry a partial integer result from one group into the next with the original wraparound rule.',
+  'native-vector-selection':
+    'Calculate independent conditions in parallel and select the values that the original branches would use.',
+  'grouped-conditions':
+    'Test a group of conditions together when possible. Keep individual edits in their required order.',
+  'native-pivot-update':
+    'Reuse the pivot while updating a row, preserving the order in which the next row reads it.',
+  'native-affine-neighbours':
+    'Use the fixed distances between nearby cells to simplify address calculations in the inner loop.',
+  'conditional-float-fold':
+    'Calculate contributions that satisfy the condition and retain the ordered floating-point accumulation.',
+  'forward-neighbour':
+    'Reuse a nearby value across successive iterations. Keep the distinction between an old value and a value just written.',
+  'adjacent-sum': 'Reuse neighbouring samples while summing contributions from adjacent pairs.',
+  'adjacent-filter':
+    'Check adjacent samples for a crossing before applying the contribution of the current segment.',
+  'packed-float-to-int':
+    'Convert groups of floating-point values to integers while preserving the original conversion rules.',
+  'resident-columns':
+    'Keep a small set of intermediate columns close to the arithmetic across a block of rows.',
+  'bounded-float-window':
+    'Check the current span of floating-point values before processing several samples at once.',
+  'bounded-descent':
+    'Use the bounds of a descending search to avoid repeating checks that are already guaranteed.',
+  'native-conditional-write':
+    'Apply a conditional store only to selected elements. Other entries keep their previous values.',
   'vector-unroll':
     'Run several independent vector operations per loop test. Each step covers more elements.',
   'checked-indirect':

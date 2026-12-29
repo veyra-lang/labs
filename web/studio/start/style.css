@@ -106,16 +106,18 @@ header {
   font-size: 14px;
   gap: 24px;
 }
+.top > a,
+.top > button,
+.open,
+.brand {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
 .top :hover,
 .open:hover,
 #blank a:hover {
   color: var(--sea);
-}
-#locale {
-  font: 600 12px var(--mono);
-  border: 1px solid #525c60;
-  padding: 6px;
-  border-radius: 4px;
 }
 main {
   width: min(1410px, 90vw);

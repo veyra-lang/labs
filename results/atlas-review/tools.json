@@ -1,0 +1,116 @@
+{
+  "tools": {
+    "veyra": "0.2.1",
+    "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "zig": "0.17.1",
+    "cc": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+    "cxx": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+    "go": "go version go1.27.5 darwin/arm64",
+    "python": "Python 3.12.10",
+    "node": "v25.9.0",
+    "v8": "14.1.146.11-node.25"
+  },
+  "common": [
+    "-O3",
+    "-ffp-contract=off",
+    "-fno-math-errno",
+    "-fPIC",
+    "-mcpu=native"
+  ],
+  "rustflags": [
+    "--edition=2021",
+    "-Copt-level=3",
+    "-Ccodegen-units=1",
+    "-Clto=fat",
+    "-Cpanic=abort",
+    "-Cstrip=symbols",
+    "--crate-type=cdylib"
+  ],
+  "options": {
+    "rust": {
+      "web": [
+        "--edition=2021",
+        "-Copt-level=3",
+        "-Ccodegen-units=1",
+        "-Clto=fat",
+        "-Cpanic=abort",
+        "-Cstrip=symbols",
+        "--crate-type=cdylib",
+        "--target",
+        "wasm32-unknown-unknown",
+        "-Ctarget-feature=+simd128"
+      ],
+      "native": [
+        "--edition=2021",
+        "-Copt-level=3",
+        "-Ccodegen-units=1",
+        "-Clto=fat",
+        "-Cpanic=abort",
+        "-Cstrip=symbols",
+        "--crate-type=cdylib",
+        "-Ctarget-cpu=native"
+      ]
+    }
+  },
+  "artifacts": {
+    "source": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
+    "inputs": "d0eac630bd64928ca3a9123043c18caa3d859a11c7e1c540f185eaaccb19fa29",
+    "compiler": "ebaff27dc5c6e370b7da9599e4e2afe15914c1032a05e389a27fdb796f7fa5cb",
+    "wasm": {
+      "before": "b052d1e8110ba61e1fdb5ef8f566a0d51e54e63d23334cc6b14feca50b2946a2",
+      "after": "72495e8080186fd25ae5f2ab5911f0543cd6bc0e56b85c7b3e34320774ec983b",
+      "rust": "19b2a0476293e4958f8e329b08c1a92546fa7dcafe2d993d15306430d42a4cff",
+      "cpp": "e2415e304979a04ada9e9059419a68f0842efff74ee64dd7c935b5089e6035e4",
+      "go": "b1be280d0efc0c3fa2e8afca413074aa174580921bf3439d0765e82ac7ba2b29"
+    },
+    "native": {
+      "before": "ad8027ddea0fbfbb91def6c4d828a42011ebd3877e1601a430cf06b32541a531",
+      "after": "d44860f9693472214ba86e11e0adaf3544aa2d07d426133e886a6881d03d4712"
+    },
+    "backend": {
+      "implementation": "Veyra",
+      "compiler": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+      "source": "1feea1948c061c84c534548fc801205af4f0ae115c60b98b045604e785b3613a"
+    },
+    "glue": {
+      "before": "e26308478543a4221cd18e02d7b756359a5cc001c33fe4c3b51c136da2a44ba0",
+      "after": "1de201d04660c4faa5f9efa680b12dc664740cdab4b6ab460520f803ee934030"
+    },
+    "libraries": {
+      "veyra": "a7b0f4be192ae30ccb914226676a86f3ec96485e9ed32cdd72ea40e1355928ec",
+      "before": "6c8f199bb5d430746a2b65803d85f8c75bce44aef2e6b98b6232c5d102281235",
+      "rust": "6a21123da6c8d29db432827d2d156bd3834f40838a0e2d5c3121ac7234841406",
+      "cpp": "ded6617b7d03b9650a1432e7d03db1b810cc451a9e396e2f1ca600456bf4db3c"
+    },
+    "controls": "cd3178e72715f70d4eca65156c2998ec65c5cbef6316f0d8f52ff08360fecefb",
+    "driver": "515dd1316289d5cf4773405e4273a0b399d6abac336b294de0949978d42ed5a3",
+    "goDriver": "e93f7ae028dc9c766b274331eb880aaeb794bb3f9c233386447d271b3288c552",
+    "files": {
+      "generated/tasks.json": "221e4f1d664bf7a3b8a741749a0dfc02e82aff385cdcc6b2455de4848e3fee3f",
+      "generated/fixtures.json": "d0eac630bd64928ca3a9123043c18caa3d859a11c7e1c540f185eaaccb19fa29",
+      "generated/suite.vey": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
+      "generated/suite.ts": "da62bf9190fc4db11f545924f8987eeb050773760e6a8705c89bc79814783d91",
+      "generated/suite.cpp": "157d3a7fccadfbd996f42e267a7ac05104e655bfb9e2227dc4e032462201147b",
+      "generated/suite.rs": "3fda765ec200c16337e4d39ed10fcd21cc670a320c4e4c24217295e6cc186c04",
+      "generated/suite.go": "281742cfe95103696e05433c649c02ec13952bfced7f47a0cc844b59aba0ee28",
+      "cases.py": "e206ff010c2a752b73d5bfa511e32d33fba505dfbec0de72bf3e5279d24c050f",
+      "generate.py": "e7dde66211c526e5a845539e5d1a05b8db9086d18ad542bdd157fb061eeaf3b8",
+      "python_time.py": "bc46d3398e68d81e37bd811401455e11acac966f9206622c344343bf3f81aada",
+      "inputs.mjs": "c5dfcbc803b5251f19f2e3ed055248c7da7d97854e4e484598f41166567bff87",
+      "wasm-run.mjs": "d6fc708e97d0661e6fadee89e4c194e43891014d1c9262b677580de9f8f76721",
+      "run.mjs": "9acba06dfb1bbfb0963c8f03fb8b06427e624944005f0b5bb2b65913e64725bc",
+      "timed.mjs": "c3c69799d29555cbe67c12039f9de5dad8df75a5f843ad1606ae626d8dc53801",
+      "native-run.c": "01fc2e0adc80c26936b43c1765510190b525f38a821e69be14ab016842938e49",
+      "native-go.txt": "a13ce1179f7f4eb72616724210c2dc17c8f14fc929df38edb6f4f570aecfb939",
+      "native-glue.mjs": "00fff8463fe8d6e1aa4ca647ed945eaf75e2024c89527fb6edc6fcaec3a4d25a",
+      "c-flags.mjs": "d84b6584eb1017924911bcb564530d940311e59ac9d442290c604ae14e18cd27",
+      "build.mjs": "303ebb8043bfc3c1c03a7b1538c011788630560717c4250babba54d41bd0976a",
+      "changes.mjs": "66b996576a582b6c1224b16199e8df14c20c4f591118dab9d01d98d8b35395e2",
+      "baseline.mjs": "8efcfcd4b426def23954c47488e380d7973f598e0c031966a19d85ee2441be37",
+      "current.mjs": "a8f0ba6e87193cb2d1888c6224535c5e1572f0c2cd73228c766e62745209fcc6",
+      "../../compiler/browser.mjs": "f71d08d0282ddd886fe356681e528499236c62c85a641e437591bf3aa4a2091d",
+      "../../compiler/veyrac.wasm": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+      "../../web/benchmarks/standings.mjs": "bbd57838e1ced35e385e9f3d58ba08090b1134152fcf755e94e30e297f0a4cc8"
+    }
+  }
+}

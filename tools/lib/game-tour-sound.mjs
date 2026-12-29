@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { wav } from './game-tour-files.mjs'
+import { saved, wav } from './game-tour-files.mjs'
 import { stroke } from './game-tour-input.mjs'
 
 const rate = 24000
@@ -78,13 +78,12 @@ export async function sound(ui) {
   }
   await check()
   await match('#drop', /−\d+\.\d/)
-  if (engine === 'chromium') {
-    await tap('#listen')
-    await el('#audioHead').waitFor({ state: 'visible' })
-    await tap('#code')
-    await tap('#dismiss')
-    await el('#audioHead').waitFor({ state: 'hidden' })
-  }
+  // The built-in example is a spectrum only. Import a local recording
+  // before requesting playback or a downloadable waveform.
+  assert.ok(await el('#listen').isHidden())
+  assert.ok(await el('#save').isHidden())
+  const { bytes } = await saved(ui, '#model-data', 'csv')
+  assert.equal(bytes.toString('utf8').trim().split('\n').length, 342)
   await tap('#whole')
   await match('#bounds', /0\.00–8\.00/)
   await tap('#undoAudio')
@@ -93,6 +92,13 @@ export async function sound(ui) {
   const [dialog] = await Promise.all([page.waitForEvent('filechooser'), tap('#track')])
   await dialog.setFiles({ name: 'second-half.wav', mimeType: 'audio/wav', buffer: file })
   await ui.wait('#clipName', /second-half\.wav/)
+  if (engine === 'chromium') {
+    await tap('#listen')
+    await el('#audioHead').waitFor({ state: 'visible' })
+    await tap('#code')
+    await tap('#dismiss')
+    await el('#audioHead').waitFor({ state: 'hidden' })
+  }
   const source = await grab('input', 'original')
   assert.deepEqual(source, pcm)
   await choose('#harmonics', 1)
@@ -104,7 +110,7 @@ export async function sound(ui) {
   const points = [mark(4.16, 73), mark(6, 73), mark(7.84, 73)]
   if (touch && engine !== 'chromium') {
     await ui.at(...points[0])
-    await match('#brushHint', /конец полосы|other end/)
+    await match('#brushHint', /other end/)
     await ui.at(...points[2])
   } else await stroke(ui, points)
   await ui.wait('#focusHz', /73 /)

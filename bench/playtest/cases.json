@@ -1,0 +1,192 @@
+[
+  {
+    "id": "bells",
+    "unitNames": [
+      "bindings.vey",
+      "rules.vey"
+    ],
+    "win": {
+      "state": {
+        "tick": 84,
+        "won": true,
+        "lost": false,
+        "score": 12,
+        "hits": 3,
+        "needle": 470,
+        "bob": 150,
+        "misses": 0
+      },
+      "hash": "b89032616f1270d5772b7225b742922b58c3a7460286d42ef980b3cd635ffb94",
+      "ticks": 84,
+      "events": 0
+    },
+    "miss": {
+      "state": {
+        "tick": 95,
+        "won": false,
+        "lost": true,
+        "score": 0,
+        "hits": 0,
+        "needle": 525,
+        "bob": 150,
+        "misses": 0
+      },
+      "hash": "6357b26c93f26feadea5c6f4f59816db329c0b69ca8049565183cf8661b5c832",
+      "ticks": 95,
+      "events": 0
+    },
+    "goal": "Give a perfect strike eight points. Keep the timing window and needle movement.",
+    "target": "points",
+    "find": "? 5 : 2",
+    "replacement": "? 8 : 2",
+    "added": "test \"clean strike\" { assert points(0) == 8 }",
+    "protected": [
+      "hits",
+      "needle",
+      "bob",
+      "misses",
+      "won",
+      "lost"
+    ],
+    "intended": [
+      "score"
+    ],
+    "wrong": "{ if hits == 0 { bob += 2 } if error > 3 { return 0 } return error == 0 ? 8 : 2 }",
+    "unexpected": "bob"
+  },
+  {
+    "id": "salvage",
+    "unitNames": [
+      "bindings.vey",
+      "geometry.vey",
+      "cargo.vey",
+      "rules.vey"
+    ],
+    "win": {
+      "state": {
+        "tick": 42,
+        "won": true,
+        "lost": false,
+        "score": 21,
+        "left": 1,
+        "rescued": 3,
+        "grabX": 501.1143798828125,
+        "grabY": 110.1466293334961
+      },
+      "hash": "16ec91160a1fe97e80e7af118cb5d0577ade4553ade30053cdd5ec270865422e",
+      "ticks": 42,
+      "events": 1
+    },
+    "miss": {
+      "state": {
+        "tick": 7,
+        "won": false,
+        "lost": true,
+        "score": 0,
+        "left": 0,
+        "rescued": 0,
+        "grabX": 15.014662742614746,
+        "grabY": 9.853372573852539
+      },
+      "hash": "687dfd8c51c53e2aa821e8bf0c75f61b667d21c8ecae15702d3bd333635d6ac5",
+      "ticks": 7,
+      "events": 0
+    },
+    "goal": "Give the third pod a six-point bonus and leave charges and capture positions alone.",
+    "target": "reward",
+    "find": "? 3 : 0",
+    "replacement": "? 6 : 0",
+    "added": "test \"third pod\" { assert reward(2) == 14 }",
+    "protected": [
+      "left",
+      "rescued",
+      "grabX",
+      "grabY",
+      "won",
+      "lost"
+    ],
+    "intended": [
+      "score"
+    ],
+    "failureTarget": "within",
+    "wrong": "{ if index == 2 { left += 1 } return cargo(index) + (index == 2 ? 6 : 0) }",
+    "unexpected": "left"
+  },
+  {
+    "id": "stairs",
+    "unitNames": [
+      "stage.vey",
+      "level.vey",
+      "rules.vey"
+    ],
+    "win": {
+      "state": {
+        "tick": 207,
+        "score": 60,
+        "lights": 2,
+        "required": 2,
+        "jumps": 0,
+        "falls": 0,
+        "playerX": 2.9371187686920166,
+        "playerY": -0.5,
+        "playerZ": 2.999999523162842,
+        "vx": 5.999999046325684,
+        "vy": 0,
+        "vz": 8.301688581013877e-07,
+        "grounded": true,
+        "won": true,
+        "ride": 3,
+        "home": 0,
+        "shield": 0,
+        "closed": false
+      },
+      "hash": "8e01c42bf4ba2b5d114a8b8855d422c6dc5d0c28e5f6f9fe6608a6517dc3234d",
+      "ticks": 207,
+      "events": 4
+    },
+    "miss": {
+      "state": {
+        "tick": 170,
+        "score": 0,
+        "lights": 0,
+        "required": 2,
+        "jumps": 0,
+        "falls": 1,
+        "playerX": -4,
+        "playerY": -0.5687500238418579,
+        "playerZ": -1.9369553327560425,
+        "vx": 0,
+        "vy": -1.6500000953674316,
+        "vz": -5.993554592132568,
+        "grounded": false,
+        "won": false,
+        "ride": -1,
+        "home": 0,
+        "shield": 0,
+        "closed": false
+      },
+      "hash": "9a5aa3e1efd715d057ef564f38d0415bfc3bc9bbc15f192f378158c2fcaba37a",
+      "ticks": 170,
+      "events": 3
+    },
+    "goal": "Pay 45 points for a clean landing at the gate. Keep the route and the two lights unchanged.",
+    "target": "gateAward",
+    "find": "? 30 : 10",
+    "replacement": "? 45 : 10",
+    "added": "test \"no falls\" { assert gateAward(0) == 45 }",
+    "protected": [
+      "playerX",
+      "playerY",
+      "playerZ",
+      "won",
+      "falls",
+      "jumps",
+      "lights"
+    ],
+    "intended": [
+      "score"
+    ],
+    "wrong": "{ if fallCount == 0 { playerY += 0.5 return 45 } return 10 }",
+    "unexpected": "playerY"
+  }
+]

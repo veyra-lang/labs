@@ -1,8 +1,8 @@
 # Contributing to Veyra Labs
 
-You can help by reporting a problem, improving a guide, adding a small example or changing the compiler. You do not need a local build to report a bug or suggest a clearer explanation.
+You can help by reporting a problem, improving a guide, adding a small example or testing a package. You do not need a local build to report a bug or suggest a clearer explanation.
 
-The [language repository](https://github.com/veyra-lang/veyra) owns the compiler and the standard library. Changes to semantics belong there first. Keep browser examples and adapter tests here. To update the matching source snapshot, follow the [repository guide](manual/repository.md).
+The [language repository](https://github.com/veyra-lang/veyra) owns the compiler and the standard library. Changes to semantics belong there first. The [Engine repository](https://github.com/veyra-lang/engine) owns the game runtime, renderer, export and Studio. Report [issues with those tools there](https://github.com/veyra-lang/engine/issues). Keep Labs browser examples, package integration, benchmark drivers and adapter tests here. To update the matching source snapshot, follow the [repository guide](manual/repository.md).
 
 ## Start here
 
@@ -78,6 +78,8 @@ node tools/smoke.mjs --more
 WebGPU needs a compatible device and driver. Run `node tools/gpu-check.mjs` for hardware output. On a browser without a GPU adapter, `node tools/gpu-check.mjs --webkit --check-fallback` verifies automatic Wasm execution. The optional [WebRTC checks](manual/network.md#reproduce-the-transport-tests) require Go and permission to bind a loopback port.
 
 ## Packages and release files
+
+For a release candidate, follow the [Labs release checklist](RELEASING.md). It covers reproducible downloads, upgrade tests, public verification and recovery.
 
 The root manifest is private. [Package definitions](tools/npm/manifests.mjs) control the twelve npm packages. Use `npm run test:packages -- --online` for an install in a new directory. Without `--online` the fixture expects the dependencies in the local npm cache. Run `python3 tools/npm/inspect.py` on the exact archives. Neither command publishes anything.
 

@@ -67,7 +67,7 @@ export async function testDeparture(
   browser,
   base,
   out,
-  { stage, width, denied = false, lang = 'en' },
+  { stage, width, denied = false, legacy = false },
 ) {
   const mobile = width < 1000
   const label =
@@ -98,7 +98,9 @@ export async function testDeparture(
   const first = stage ? 'orchard' : 'sparks',
     next = stage ? 'crossing' : 'tidepost'
   const go = async id => {
-    await page.goto(base + 'studio/' + (stage ? 'index' : 'play') + '.html#' + id + '/' + lang)
+    await page.goto(
+      base + 'studio/' + (stage ? 'index' : 'play') + '.html#' + id + (legacy ? '/en' : ''),
+    )
     await page.locator(stage ? '#canvas canvas' : '#workspace[data-ready=true]').waitFor()
     await page.evaluate(() => document.fonts.ready)
   }
@@ -177,7 +179,7 @@ export async function testDeparture(
       await saved('saved')
       await page.evaluate(() => window.resumeFile())
       await page.waitForFunction(() =>
-        /changed while|проект изменился/i.test(document.getElementById('message').textContent),
+        /changed while/i.test(document.getElementById('message').textContent),
       )
       await preserve(draft + ' // later', working)
       // Cancel before a failed write arrives. It must not continue an old

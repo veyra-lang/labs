@@ -65,7 +65,7 @@ test('native symbol prefixes affect only the host ABI and have a strict portable
     'bad_',
     'hello world',
     'x.y',
-    'имя',
+    'αβγ',
     null,
     7,
   ]) {

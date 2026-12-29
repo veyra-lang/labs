@@ -16,22 +16,7 @@ export function flightTrial(bytes) {
   return distance
 }
 
-export const flightCaseRu = {
-  category: 'Воздушная гонка',
-  design:
-    'Человек, учитель и обученная сеть управляют одним и тем же кораблём. Veyra пересчитывает полёт 120 раз в секунду и проверяет, где каждый корабль пересёк плоскость кольца. Пройди с напарником два кольца из трёх, чтобы открыть золотой маршрут. Он сокращает оставшийся путь на 90 метров.',
-  experiment:
-    'На вкладке «Полёт» выбери «Комету» и нажми «Применить». Вернись сюда и сравни пройденный путь. Затем открой вкладку пилота, обучи напарника и начни гонку в паре. Когда появится золотое кольцо, пройди через него. Отмотай полёт назад и теперь выбери обычное кольцо.',
-  trial: [
-    'Как далеко улетел корабль?',
-    'На трассе 101 задаём одинаковое управление в течение 240 шагов. Пройденное расстояние — {n} м.',
-  ],
-  alternative:
-    'Автопилот в меню следует готовой линии. Учитель учитывает положение кольца и скорость корабля. Нейросеть учится по примерам учителя. Её 97 параметров можно сохранить в файле на 244 байта и использовать в следующей гонке.',
-  limit:
-    'Трассы для обучения и проверки создаёт один генератор. В паре корабли летят с одинаковой продольной скоростью. У каждого своё управление по высоте и по горизонтали. За море, камеру и модели отвечает Three.js.',
-}
-export const flightCaseEn = {
+export const flightCase = {
   design:
     'You, the teacher and the trained network steer the same ship. Veyra advances it 120 times a second and checks where each ship crossed the gate plane. Hit two of three gates together to unlock a golden shortcut. Each shortcut saves 90 metres.',
   experiment:
@@ -43,5 +28,24 @@ export const flightCaseEn = {
   alternative:
     'The menu autopilot follows a preset curve. The teacher responds to the location of the gate and the velocity of the ship. A network learns from the teacher’s examples. Its 97 parameters fit in a 244-byte file for another race.',
   limit:
-    'Training and evaluation share a course generator. Both ships travel at the same forward speed but steer independently in two directions. Three.js draws the sea, the view and the ships.',
+    'Training and evaluation share a course generator. Both ships travel at the same forward speed but steer independently in two directions. Veyra renders the reflective sea, the ships and the particles with WebGL 2.',
+}
+
+// Match whole literals in the original profile once. A boost of 72.0 must
+// never match the end of the Comet's new 172.0 metre-per-second cruise.
+const tuning = {
+  comet: {
+    '114.0': '172.0',
+    '132.0': '190.0',
+    '149.0': '209.0',
+    '72.0': '115.0',
+    '64.0': '98.0',
+    0.53: '0.057',
+  },
+  mint: { '114.0': '87.0', '132.0': '94.0', '149.0': '106.0', 0.48: '1.0', 0.53: '0.405' },
+}
+export function flightPreset(source, name) {
+  if (!Object.hasOwn(tuning, name)) throw RangeError('Unknown flight preset')
+  const values = tuning[name]
+  return source.replace(/\b\d+\.\d+\b/g, literal => values[literal] ?? literal)
 }

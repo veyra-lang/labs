@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../../packages/engine/render/index.mjs'
 import { samples, trajectories } from './cohort.mjs'
 
 export function traces(vm, world) {
@@ -9,19 +9,19 @@ export function traces(vm, world) {
     const lines = new Float32Array(paths.slots * paths.group * 6)
     const points = new Float32Array(paths.group * 3)
     const make = arr => {
-      const g = new T.BufferGeometry()
-      g.setAttribute('position', new T.BufferAttribute(arr, 3).setUsage(T.DynamicDrawUsage))
+      const g = new R.Geometry()
+      g.setAttribute('position', new R.Attribute(arr, 3).setUsage(R.DynamicDrawUsage))
       return g
     }
-    const trail = new T.LineSegments(
+    const trail = new R.LineSegments(
       make(lines),
-      new T.LineBasicMaterial({ ...base, color, opacity: 0.66 }),
+      new R.LinePaint({ ...base, color, opacity: 0.66 }),
     )
-    const marker = new T.Points(
+    const marker = new R.Points(
       make(points),
-      new T.ShaderMaterial({
+      new R.Program({
         ...base,
-        uniforms: { size: { value: 1 }, tint: { value: new T.Color(color) }, ring: { value: j } },
+        uniforms: { size: { value: 1 }, tint: { value: new R.RGB(color) }, ring: { value: j } },
         vertexShader: `uniform float size;
         void main(){
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
@@ -34,7 +34,7 @@ export function traces(vm, world) {
           if(r>1.||ring>.5&&r<.37)discard;
           vec3 color=mix(tint,vec3(.02,.035,.075),smoothstep(.65,.86,r));
           gl_FragColor=vec4(color,1.-smoothstep(.86,1.,r));
-          #include <colorspace_fragment>
+          gl_FragColor.rgb = displayRGB(gl_FragColor.rgb);
         }`,
       }),
     )

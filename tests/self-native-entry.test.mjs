@@ -82,7 +82,7 @@ test('the final native body check is closed to unfamiliar helpers and directives
   const testSource = text + '\n' + 'pub fn checkBody(n:int)->bool{used=n return plainBody(0)}'
   const { bytes } = engine.compile(testSource)
   const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes))
-  const input = new Uint8Array(exports.memory.buffer, 1 << 20)
+  const input = new Uint8Array(exports.memory.buffer, exports.inputCapacity())
   const check = code => {
     const bytes = new TextEncoder().encode(code)
     input.set(bytes)

@@ -24,12 +24,9 @@ const elements = experiments.map(item => {
 })
 // Compare the actual painted pixels, not just the value printed underneath.
 function pixels(canvas, record = false) {
-  const dst = document.createElement('canvas')
-  dst.width = 160
-  dst.height = 84
-  const g = dst.getContext('2d')
-  g.drawImage(canvas, 0, 0, dst.width, dst.height)
-  const data = g.getImageData(0, 0, dst.width, dst.height).data
+  // Compare the backing store. Scaling through a second canvas can
+  // introduce one-level rounding noise and miss narrow marks entirely.
+  const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
   const colors = new Set()
   for (let i = 0; i < data.length; i += 4)
     colors.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2])

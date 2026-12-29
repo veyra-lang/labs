@@ -149,7 +149,7 @@ try {
       return grab('save-sheet', 'shape-project.json')
     }
     const go = async () => {
-      await page.goto(origin + '/d/draw/?test=1&lang=' + (mobile ? 'ru' : 'en'))
+      await page.goto(origin + '/d/draw/?test=1' + (mobile ? '&lang=zz' : ''))
       await page.waitForFunction(() => window.sample)
       await page.evaluate(() => document.fonts.ready)
     }

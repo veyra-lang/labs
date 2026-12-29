@@ -1,0 +1,1682 @@
+{
+  "total": {
+    "Veyra": {
+      "start": 11,
+      "end": 19,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L11-L19"
+    },
+    "Rust": {
+      "start": 13,
+      "end": 23,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L13-L23"
+    }
+  },
+  "span": {
+    "Veyra": {
+      "start": 21,
+      "end": 32,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L21-L32"
+    },
+    "Rust": {
+      "start": 25,
+      "end": 38,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L25-L38"
+    }
+  },
+  "sse": {
+    "Veyra": {
+      "start": 34,
+      "end": 44,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L34-L44"
+    },
+    "Rust": {
+      "start": 40,
+      "end": 53,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L40-L53"
+    }
+  },
+  "mad": {
+    "Veyra": {
+      "start": 46,
+      "end": 61,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L46-L61"
+    },
+    "Rust": {
+      "start": 55,
+      "end": 72,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L55-L72"
+    }
+  },
+  "mode8": {
+    "Veyra": {
+      "start": 63,
+      "end": 79,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L63-L79"
+    },
+    "Rust": {
+      "start": 74,
+      "end": 93,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L74-L93"
+    }
+  },
+  "welford": {
+    "Veyra": {
+      "start": 81,
+      "end": 94,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L81-L94"
+    },
+    "Rust": {
+      "start": 95,
+      "end": 110,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L95-L110"
+    }
+  },
+  "covariance": {
+    "Veyra": {
+      "start": 96,
+      "end": 114,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L96-L114"
+    },
+    "Rust": {
+      "start": 112,
+      "end": 133,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L112-L133"
+    }
+  },
+  "weighted": {
+    "Veyra": {
+      "start": 116,
+      "end": 127,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L116-L127"
+    },
+    "Rust": {
+      "start": 135,
+      "end": 149,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L135-L149"
+    }
+  },
+  "rms": {
+    "Veyra": {
+      "start": 129,
+      "end": 137,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L129-L137"
+    },
+    "Rust": {
+      "start": 151,
+      "end": 161,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L151-L161"
+    }
+  },
+  "equalpairs": {
+    "Veyra": {
+      "start": 139,
+      "end": 151,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L139-L151"
+    },
+    "Rust": {
+      "start": 163,
+      "end": 178,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L163-L178"
+    }
+  },
+  "population": {
+    "Veyra": {
+      "start": 153,
+      "end": 166,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L153-L166"
+    },
+    "Rust": {
+      "start": 180,
+      "end": 195,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L180-L195"
+    }
+  },
+  "parity": {
+    "Veyra": {
+      "start": 168,
+      "end": 181,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L168-L181"
+    },
+    "Rust": {
+      "start": 197,
+      "end": 212,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L197-L212"
+    }
+  },
+  "gray": {
+    "Veyra": {
+      "start": 183,
+      "end": 196,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L183-L196"
+    },
+    "Rust": {
+      "start": 214,
+      "end": 229,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L214-L229"
+    }
+  },
+  "morton": {
+    "Veyra": {
+      "start": 198,
+      "end": 216,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L198-L216"
+    },
+    "Rust": {
+      "start": 231,
+      "end": 252,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L231-L252"
+    }
+  },
+  "bitrun": {
+    "Veyra": {
+      "start": 218,
+      "end": 233,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L218-L233"
+    },
+    "Rust": {
+      "start": 254,
+      "end": 271,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L254-L271"
+    }
+  },
+  "thresholdbits": {
+    "Veyra": {
+      "start": 235,
+      "end": 248,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L235-L248"
+    },
+    "Rust": {
+      "start": 273,
+      "end": 288,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L273-L288"
+    }
+  },
+  "backwards": {
+    "Veyra": {
+      "start": 250,
+      "end": 262,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L250-L262"
+    },
+    "Rust": {
+      "start": 290,
+      "end": 304,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L290-L304"
+    }
+  },
+  "hamming": {
+    "Veyra": {
+      "start": 264,
+      "end": 278,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L264-L278"
+    },
+    "Rust": {
+      "start": 306,
+      "end": 324,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L306-L324"
+    }
+  },
+  "unique": {
+    "Veyra": {
+      "start": 280,
+      "end": 298,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L280-L298"
+    },
+    "Rust": {
+      "start": 326,
+      "end": 347,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L326-L347"
+    }
+  },
+  "transitions": {
+    "Veyra": {
+      "start": 300,
+      "end": 314,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L300-L314"
+    },
+    "Rust": {
+      "start": 349,
+      "end": 365,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L349-L365"
+    }
+  },
+  "insertion": {
+    "Veyra": {
+      "start": 316,
+      "end": 337,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L316-L337"
+    },
+    "Rust": {
+      "start": 367,
+      "end": 391,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L367-L391"
+    }
+  },
+  "counting": {
+    "Veyra": {
+      "start": 339,
+      "end": 358,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L339-L358"
+    },
+    "Rust": {
+      "start": 393,
+      "end": 415,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L393-L415"
+    }
+  },
+  "shellsort": {
+    "Veyra": {
+      "start": 360,
+      "end": 387,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L360-L387"
+    },
+    "Rust": {
+      "start": 417,
+      "end": 447,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L417-L447"
+    }
+  },
+  "lowerbound": {
+    "Veyra": {
+      "start": 389,
+      "end": 416,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L389-L416"
+    },
+    "Rust": {
+      "start": 449,
+      "end": 480,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L449-L480"
+    }
+  },
+  "merging": {
+    "Veyra": {
+      "start": 418,
+      "end": 442,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L418-L442"
+    },
+    "Rust": {
+      "start": 482,
+      "end": 511,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L482-L511"
+    }
+  },
+  "partition": {
+    "Veyra": {
+      "start": 444,
+      "end": 466,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L444-L466"
+    },
+    "Rust": {
+      "start": 513,
+      "end": 538,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L513-L538"
+    }
+  },
+  "topk": {
+    "Veyra": {
+      "start": 468,
+      "end": 492,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L468-L492"
+    },
+    "Rust": {
+      "start": 540,
+      "end": 568,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L540-L568"
+    }
+  },
+  "nearest": {
+    "Veyra": {
+      "start": 494,
+      "end": 507,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L494-L507"
+    },
+    "Rust": {
+      "start": 570,
+      "end": 586,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L570-L586"
+    }
+  },
+  "linearsearch": {
+    "Veyra": {
+      "start": 509,
+      "end": 522,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L509-L522"
+    },
+    "Rust": {
+      "start": 588,
+      "end": 604,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L588-L604"
+    }
+  },
+  "knockout": {
+    "Veyra": {
+      "start": 524,
+      "end": 546,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L524-L546"
+    },
+    "Rust": {
+      "start": 606,
+      "end": 632,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L606-L632"
+    }
+  },
+  "runs": {
+    "Veyra": {
+      "start": 548,
+      "end": 567,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L548-L567"
+    },
+    "Rust": {
+      "start": 634,
+      "end": 655,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L634-L655"
+    }
+  },
+  "unpackruns": {
+    "Veyra": {
+      "start": 569,
+      "end": 585,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L569-L585"
+    },
+    "Rust": {
+      "start": 657,
+      "end": 677,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L657-L677"
+    }
+  },
+  "delta": {
+    "Veyra": {
+      "start": 587,
+      "end": 598,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L587-L598"
+    },
+    "Rust": {
+      "start": 679,
+      "end": 692,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L679-L692"
+    }
+  },
+  "leadbytes": {
+    "Veyra": {
+      "start": 600,
+      "end": 624,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L600-L624"
+    },
+    "Rust": {
+      "start": 694,
+      "end": 720,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L694-L720"
+    }
+  },
+  "nesting": {
+    "Veyra": {
+      "start": 626,
+      "end": 645,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L626-L645"
+    },
+    "Rust": {
+      "start": 722,
+      "end": 743,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L722-L743"
+    }
+  },
+  "linebreaks": {
+    "Veyra": {
+      "start": 647,
+      "end": 662,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L647-L662"
+    },
+    "Rust": {
+      "start": 745,
+      "end": 762,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L745-L762"
+    }
+  },
+  "uppercase": {
+    "Veyra": {
+      "start": 664,
+      "end": 677,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L664-L677"
+    },
+    "Rust": {
+      "start": 764,
+      "end": 779,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L764-L779"
+    }
+  },
+  "crlf": {
+    "Veyra": {
+      "start": 679,
+      "end": 698,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L679-L698"
+    },
+    "Rust": {
+      "start": 781,
+      "end": 802,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L781-L802"
+    }
+  },
+  "quoted": {
+    "Veyra": {
+      "start": 700,
+      "end": 717,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L700-L717"
+    },
+    "Rust": {
+      "start": 804,
+      "end": 823,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L804-L823"
+    }
+  },
+  "words": {
+    "Veyra": {
+      "start": 719,
+      "end": 738,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L719-L738"
+    },
+    "Rust": {
+      "start": 825,
+      "end": 846,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L825-L846"
+    }
+  },
+  "minpath": {
+    "Veyra": {
+      "start": 740,
+      "end": 753,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L740-L753"
+    },
+    "Rust": {
+      "start": 848,
+      "end": 864,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L848-L864"
+    }
+  },
+  "editdistance": {
+    "Veyra": {
+      "start": 755,
+      "end": 777,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L755-L777"
+    },
+    "Rust": {
+      "start": 866,
+      "end": 892,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L866-L892"
+    }
+  },
+  "lcs": {
+    "Veyra": {
+      "start": 779,
+      "end": 799,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L779-L799"
+    },
+    "Rust": {
+      "start": 894,
+      "end": 918,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L894-L918"
+    }
+  },
+  "knapsack": {
+    "Veyra": {
+      "start": 801,
+      "end": 817,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L801-L817"
+    },
+    "Rust": {
+      "start": 920,
+      "end": 940,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L920-L940"
+    }
+  },
+  "lis": {
+    "Veyra": {
+      "start": 819,
+      "end": 833,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L819-L833"
+    },
+    "Rust": {
+      "start": 942,
+      "end": 959,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L942-L959"
+    }
+  },
+  "bfs": {
+    "Veyra": {
+      "start": 835,
+      "end": 862,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L835-L862"
+    },
+    "Rust": {
+      "start": 961,
+      "end": 992,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L961-L992"
+    }
+  },
+  "floyd": {
+    "Veyra": {
+      "start": 864,
+      "end": 887,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L864-L887"
+    },
+    "Rust": {
+      "start": 994,
+      "end": 1020,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L994-L1020"
+    }
+  },
+  "dijkstra": {
+    "Veyra": {
+      "start": 889,
+      "end": 916,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L889-L916"
+    },
+    "Rust": {
+      "start": 1022,
+      "end": 1053,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1022-L1053"
+    }
+  },
+  "prim": {
+    "Veyra": {
+      "start": 918,
+      "end": 945,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L918-L945"
+    },
+    "Rust": {
+      "start": 1055,
+      "end": 1086,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1055-L1086"
+    }
+  },
+  "chain": {
+    "Veyra": {
+      "start": 947,
+      "end": 967,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L947-L967"
+    },
+    "Rust": {
+      "start": 1088,
+      "end": 1111,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1088-L1111"
+    }
+  },
+  "gaussian": {
+    "Veyra": {
+      "start": 969,
+      "end": 987,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L969-L987"
+    },
+    "Rust": {
+      "start": 1113,
+      "end": 1133,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1113-L1133"
+    }
+  },
+  "sobel": {
+    "Veyra": {
+      "start": 989,
+      "end": 1005,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L989-L1005"
+    },
+    "Rust": {
+      "start": 1135,
+      "end": 1153,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1135-L1153"
+    }
+  },
+  "crossmedian": {
+    "Veyra": {
+      "start": 1007,
+      "end": 1034,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1007-L1034"
+    },
+    "Rust": {
+      "start": 1155,
+      "end": 1185,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1155-L1185"
+    }
+  },
+  "morph": {
+    "Veyra": {
+      "start": 1036,
+      "end": 1060,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1036-L1060"
+    },
+    "Rust": {
+      "start": 1187,
+      "end": 1213,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1187-L1213"
+    }
+  },
+  "composite": {
+    "Veyra": {
+      "start": 1062,
+      "end": 1072,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1062-L1072"
+    },
+    "Rust": {
+      "start": 1215,
+      "end": 1228,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1215-L1228"
+    }
+  },
+  "dither": {
+    "Veyra": {
+      "start": 1074,
+      "end": 1100,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1074-L1100"
+    },
+    "Rust": {
+      "start": 1230,
+      "end": 1259,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1230-L1259"
+    }
+  },
+  "luma": {
+    "Veyra": {
+      "start": 1102,
+      "end": 1112,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1102-L1112"
+    },
+    "Rust": {
+      "start": 1261,
+      "end": 1273,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1261-L1273"
+    }
+  },
+  "summedarea": {
+    "Veyra": {
+      "start": 1114,
+      "end": 1138,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1114-L1138"
+    },
+    "Rust": {
+      "start": 1275,
+      "end": 1302,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1275-L1302"
+    }
+  },
+  "equalize": {
+    "Veyra": {
+      "start": 1140,
+      "end": 1160,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1140-L1160"
+    },
+    "Rust": {
+      "start": 1304,
+      "end": 1328,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1304-L1328"
+    }
+  },
+  "bilinear": {
+    "Veyra": {
+      "start": 1162,
+      "end": 1178,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1162-L1178"
+    },
+    "Rust": {
+      "start": 1330,
+      "end": 1348,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1330-L1348"
+    }
+  },
+  "spring": {
+    "Veyra": {
+      "start": 1180,
+      "end": 1191,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1180-L1191"
+    },
+    "Rust": {
+      "start": 1350,
+      "end": 1365,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1350-L1365"
+    }
+  },
+  "verlet": {
+    "Veyra": {
+      "start": 1193,
+      "end": 1204,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1193-L1204"
+    },
+    "Rust": {
+      "start": 1367,
+      "end": 1382,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1367-L1382"
+    }
+  },
+  "gravity": {
+    "Veyra": {
+      "start": 1206,
+      "end": 1225,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1206-L1225"
+    },
+    "Rust": {
+      "start": 1384,
+      "end": 1406,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1384-L1406"
+    }
+  },
+  "pendulum": {
+    "Veyra": {
+      "start": 1227,
+      "end": 1243,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1227-L1243"
+    },
+    "Rust": {
+      "start": 1408,
+      "end": 1427,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1408-L1427"
+    }
+  },
+  "impulses": {
+    "Veyra": {
+      "start": 1245,
+      "end": 1257,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1245-L1257"
+    },
+    "Rust": {
+      "start": 1429,
+      "end": 1444,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1429-L1444"
+    }
+  },
+  "wavegrid": {
+    "Veyra": {
+      "start": 1259,
+      "end": 1274,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1259-L1274"
+    },
+    "Rust": {
+      "start": 1446,
+      "end": 1465,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1446-L1465"
+    }
+  },
+  "heat": {
+    "Veyra": {
+      "start": 1276,
+      "end": 1296,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1276-L1296"
+    },
+    "Rust": {
+      "start": 1467,
+      "end": 1490,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1467-L1490"
+    }
+  },
+  "inertia": {
+    "Veyra": {
+      "start": 1298,
+      "end": 1318,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1298-L1318"
+    },
+    "Rust": {
+      "start": 1492,
+      "end": 1515,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1492-L1515"
+    }
+  },
+  "rk4": {
+    "Veyra": {
+      "start": 1320,
+      "end": 1343,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1320-L1343"
+    },
+    "Rust": {
+      "start": 1517,
+      "end": 1542,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1517-L1542"
+    }
+  },
+  "bounce": {
+    "Veyra": {
+      "start": 1345,
+      "end": 1365,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1345-L1365"
+    },
+    "Rust": {
+      "start": 1544,
+      "end": 1567,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1544-L1567"
+    }
+  },
+  "boxes": {
+    "Veyra": {
+      "start": 1367,
+      "end": 1377,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1367-L1377"
+    },
+    "Rust": {
+      "start": 1569,
+      "end": 1582,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1569-L1582"
+    }
+  },
+  "disk": {
+    "Veyra": {
+      "start": 1379,
+      "end": 1393,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1379-L1393"
+    },
+    "Rust": {
+      "start": 1584,
+      "end": 1601,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1584-L1601"
+    }
+  },
+  "capsule": {
+    "Veyra": {
+      "start": 1395,
+      "end": 1413,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1395-L1413"
+    },
+    "Rust": {
+      "start": 1603,
+      "end": 1624,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1603-L1624"
+    }
+  },
+  "area": {
+    "Veyra": {
+      "start": 1415,
+      "end": 1426,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1415-L1426"
+    },
+    "Rust": {
+      "start": 1626,
+      "end": 1640,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1626-L1640"
+    }
+  },
+  "arclength": {
+    "Veyra": {
+      "start": 1428,
+      "end": 1440,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1428-L1440"
+    },
+    "Rust": {
+      "start": 1642,
+      "end": 1657,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1642-L1657"
+    }
+  },
+  "faces": {
+    "Veyra": {
+      "start": 1442,
+      "end": 1469,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1442-L1469"
+    },
+    "Rust": {
+      "start": 1659,
+      "end": 1688,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1659-L1688"
+    }
+  },
+  "stencil": {
+    "Veyra": {
+      "start": 1471,
+      "end": 1485,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1471-L1485"
+    },
+    "Rust": {
+      "start": 1690,
+      "end": 1706,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1690-L1706"
+    }
+  },
+  "skyline": {
+    "Veyra": {
+      "start": 1487,
+      "end": 1500,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1487-L1500"
+    },
+    "Rust": {
+      "start": 1708,
+      "end": 1723,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1708-L1723"
+    }
+  },
+  "depthbuffer": {
+    "Veyra": {
+      "start": 1502,
+      "end": 1518,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1502-L1518"
+    },
+    "Rust": {
+      "start": 1725,
+      "end": 1745,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1725-L1745"
+    }
+  },
+  "polygon": {
+    "Veyra": {
+      "start": 1520,
+      "end": 1542,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1520-L1542"
+    },
+    "Rust": {
+      "start": 1747,
+      "end": 1772,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1747-L1772"
+    }
+  },
+  "matvec": {
+    "Veyra": {
+      "start": 1544,
+      "end": 1557,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1544-L1557"
+    },
+    "Rust": {
+      "start": 1774,
+      "end": 1790,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1774-L1790"
+    }
+  },
+  "matmul32": {
+    "Veyra": {
+      "start": 1559,
+      "end": 1577,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1559-L1577"
+    },
+    "Rust": {
+      "start": 1792,
+      "end": 1814,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1792-L1814"
+    }
+  },
+  "l2norm": {
+    "Veyra": {
+      "start": 1579,
+      "end": 1595,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1579-L1595"
+    },
+    "Rust": {
+      "start": 1816,
+      "end": 1835,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1816-L1835"
+    }
+  },
+  "layernorm": {
+    "Veyra": {
+      "start": 1597,
+      "end": 1622,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1597-L1622"
+    },
+    "Rust": {
+      "start": 1837,
+      "end": 1865,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1837-L1865"
+    }
+  },
+  "hardsigmoid": {
+    "Veyra": {
+      "start": 1624,
+      "end": 1632,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1624-L1632"
+    },
+    "Rust": {
+      "start": 1867,
+      "end": 1877,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1867-L1877"
+    }
+  },
+  "quant": {
+    "Veyra": {
+      "start": 1634,
+      "end": 1651,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1634-L1651"
+    },
+    "Rust": {
+      "start": 1879,
+      "end": 1898,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1879-L1898"
+    }
+  },
+  "gradient": {
+    "Veyra": {
+      "start": 1653,
+      "end": 1674,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1653-L1674"
+    },
+    "Rust": {
+      "start": 1900,
+      "end": 1924,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1900-L1924"
+    }
+  },
+  "kmeans": {
+    "Veyra": {
+      "start": 1676,
+      "end": 1693,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1676-L1693"
+    },
+    "Rust": {
+      "start": 1926,
+      "end": 1946,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1926-L1946"
+    }
+  },
+  "similarities": {
+    "Veyra": {
+      "start": 1695,
+      "end": 1718,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1695-L1718"
+    },
+    "Rust": {
+      "start": 1948,
+      "end": 1974,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1948-L1974"
+    }
+  },
+  "linearattention": {
+    "Veyra": {
+      "start": 1720,
+      "end": 1746,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1720-L1746"
+    },
+    "Rust": {
+      "start": 1976,
+      "end": 2007,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L1976-L2007"
+    }
+  },
+  "window": {
+    "Veyra": {
+      "start": 1748,
+      "end": 1762,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1748-L1762"
+    },
+    "Rust": {
+      "start": 2009,
+      "end": 2025,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2009-L2025"
+    }
+  },
+  "fir": {
+    "Veyra": {
+      "start": 1764,
+      "end": 1777,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1764-L1777"
+    },
+    "Rust": {
+      "start": 2027,
+      "end": 2043,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2027-L2043"
+    }
+  },
+  "highpass": {
+    "Veyra": {
+      "start": 1779,
+      "end": 1790,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1779-L1790"
+    },
+    "Rust": {
+      "start": 2045,
+      "end": 2058,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2045-L2058"
+    }
+  },
+  "autocorr": {
+    "Veyra": {
+      "start": 1792,
+      "end": 1805,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1792-L1805"
+    },
+    "Rust": {
+      "start": 2060,
+      "end": 2075,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2060-L2075"
+    }
+  },
+  "matched": {
+    "Veyra": {
+      "start": 1807,
+      "end": 1820,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1807-L1820"
+    },
+    "Rust": {
+      "start": 2077,
+      "end": 2093,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2077-L2093"
+    }
+  },
+  "haar": {
+    "Veyra": {
+      "start": 1822,
+      "end": 1841,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1822-L1841"
+    },
+    "Rust": {
+      "start": 2095,
+      "end": 2117,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2095-L2117"
+    }
+  },
+  "peaks": {
+    "Veyra": {
+      "start": 1843,
+      "end": 1853,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1843-L1853"
+    },
+    "Rust": {
+      "start": 2119,
+      "end": 2131,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2119-L2131"
+    }
+  },
+  "envelope": {
+    "Veyra": {
+      "start": 1855,
+      "end": 1872,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1855-L1872"
+    },
+    "Rust": {
+      "start": 2133,
+      "end": 2152,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2133-L2152"
+    }
+  },
+  "saturator": {
+    "Veyra": {
+      "start": 1874,
+      "end": 1884,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1874-L1884"
+    },
+    "Rust": {
+      "start": 2154,
+      "end": 2166,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2154-L2166"
+    }
+  },
+  "biquad": {
+    "Veyra": {
+      "start": 1886,
+      "end": 1902,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1886-L1902"
+    },
+    "Rust": {
+      "start": 2168,
+      "end": 2186,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2168-L2186"
+    }
+  },
+  "sieve": {
+    "Veyra": {
+      "start": 1904,
+      "end": 1925,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1904-L1925"
+    },
+    "Rust": {
+      "start": 2188,
+      "end": 2212,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2188-L2212"
+    }
+  },
+  "cachemiss": {
+    "Veyra": {
+      "start": 1927,
+      "end": 1943,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1927-L1943"
+    },
+    "Rust": {
+      "start": 2214,
+      "end": 2233,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2214-L2233"
+    }
+  },
+  "scheduler": {
+    "Veyra": {
+      "start": 1945,
+      "end": 1968,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1945-L1968"
+    },
+    "Rust": {
+      "start": 2235,
+      "end": 2261,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2235-L2261"
+    }
+  },
+  "fenwick": {
+    "Veyra": {
+      "start": 1970,
+      "end": 1993,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1970-L1993"
+    },
+    "Rust": {
+      "start": 2263,
+      "end": 2290,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2263-L2290"
+    }
+  },
+  "unions": {
+    "Veyra": {
+      "start": 1995,
+      "end": 2021,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L1995-L2021"
+    },
+    "Rust": {
+      "start": 2292,
+      "end": 2322,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2292-L2322"
+    }
+  },
+  "arena": {
+    "Veyra": {
+      "start": 2023,
+      "end": 2034,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L2023-L2034"
+    },
+    "Rust": {
+      "start": 2324,
+      "end": 2338,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2324-L2338"
+    }
+  },
+  "probing": {
+    "Veyra": {
+      "start": 2036,
+      "end": 2055,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L2036-L2055"
+    },
+    "Rust": {
+      "start": 2340,
+      "end": 2363,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2340-L2363"
+    }
+  },
+  "heap": {
+    "Veyra": {
+      "start": 2057,
+      "end": 2077,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L2057-L2077"
+    },
+    "Rust": {
+      "start": 2365,
+      "end": 2388,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2365-L2388"
+    }
+  },
+  "intervals": {
+    "Veyra": {
+      "start": 2079,
+      "end": 2097,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L2079-L2097"
+    },
+    "Rust": {
+      "start": 2390,
+      "end": 2412,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2390-L2412"
+    }
+  },
+  "bucket": {
+    "Veyra": {
+      "start": 2099,
+      "end": 2113,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L2099-L2113"
+    },
+    "Rust": {
+      "start": 2414,
+      "end": 2431,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2414-L2431"
+    }
+  },
+  "lifecells": {
+    "Veyra": {
+      "start": 2115,
+      "end": 2139,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L2115-L2139"
+    },
+    "Rust": {
+      "start": 2433,
+      "end": 2459,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2433-L2459"
+    }
+  },
+  "sand": {
+    "Veyra": {
+      "start": 2141,
+      "end": 2163,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L2141-L2163"
+    },
+    "Rust": {
+      "start": 2461,
+      "end": 2486,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2461-L2486"
+    }
+  },
+  "inventory": {
+    "Veyra": {
+      "start": 2165,
+      "end": 2184,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L2165-L2184"
+    },
+    "Rust": {
+      "start": 2488,
+      "end": 2509,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2488-L2509"
+    }
+  },
+  "reservoir": {
+    "Veyra": {
+      "start": 2186,
+      "end": 2198,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L2186-L2198"
+    },
+    "Rust": {
+      "start": 2511,
+      "end": 2526,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2511-L2526"
+    }
+  },
+  "traffic": {
+    "Veyra": {
+      "start": 2200,
+      "end": 2228,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L2200-L2228"
+    },
+    "Rust": {
+      "start": 2528,
+      "end": 2560,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2528-L2560"
+    }
+  },
+  "pid": {
+    "Veyra": {
+      "start": 2230,
+      "end": 2249,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L2230-L2249"
+    },
+    "Rust": {
+      "start": 2562,
+      "end": 2583,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2562-L2583"
+    }
+  },
+  "bresenham": {
+    "Veyra": {
+      "start": 2251,
+      "end": 2281,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L2251-L2281"
+    },
+    "Rust": {
+      "start": 2585,
+      "end": 2618,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2585-L2618"
+    }
+  },
+  "tour": {
+    "Veyra": {
+      "start": 2283,
+      "end": 2313,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L2283-L2313"
+    },
+    "Rust": {
+      "start": 2620,
+      "end": 2654,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2620-L2654"
+    }
+  },
+  "lifespan": {
+    "Veyra": {
+      "start": 2315,
+      "end": 2332,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L2315-L2332"
+    },
+    "Rust": {
+      "start": 2656,
+      "end": 2677,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2656-L2677"
+    }
+  },
+  "bins": {
+    "Veyra": {
+      "start": 2334,
+      "end": 2353,
+      "source": "bench/atlas/generated/suite.vey",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.vey#L2334-L2353"
+    },
+    "Rust": {
+      "start": 2679,
+      "end": 2701,
+      "source": "bench/atlas/generated/suite.rs",
+      "link": "https://github.com/veyra-lang/labs/blob/main/bench/atlas/generated/suite.rs#L2679-L2701"
+    }
+  }
+}

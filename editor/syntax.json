@@ -52,7 +52,7 @@
     },
     {
       "name": "keyword.control.veyra",
-      "match": "\\bcurve(?=\\s+[\\p{L}_])"
+      "match": "\\b(?:curve|scratch)(?=\\s+[\\p{L}_])"
     },
     {
       "name": "storage.modifier.veyra",

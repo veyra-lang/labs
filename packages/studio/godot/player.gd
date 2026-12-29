@@ -51,10 +51,7 @@ var fixed := {
 
 
 func local(label: String) -> String:
-	var values := label.split("|")
-	if TranslationServer.get_locale().begins_with("ru") and values.size() > 1:
-		return values[1]
-	return values[0]
+	return label.get_slice("|", 0)
 
 
 func action_key(s: String) -> int:
@@ -84,7 +81,7 @@ func _ready() -> void:
 	head.add_spacer(false)
 	head.add_child(stats)
 	var about := Button.new()
-	about.text = local("Licences|Лицензии")
+	about.text = "Licences"
 	about.flat = true
 	about.focus_mode = Control.FOCUS_NONE
 	about.pressed.connect(
@@ -113,11 +110,11 @@ func _ready() -> void:
 	chapter.add_child(input_bar)
 	input_bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	var labels := [
-		local("Left|Влево"),
-		local("Right|Вправо"),
-		local("Forward|Вперёд"),
-		local("Back|Назад"),
-		local("Jump|Прыжок")
+		"Left",
+		"Right",
+		"Forward",
+		"Back",
+		"Jump"
 	]
 	for i in info.actions.size():
 		var keys := PackedInt32Array()
@@ -147,10 +144,10 @@ func _ready() -> void:
 		b.add_theme_font_size_override("font_size", 18)
 		PanelStyle.button(b, b == run)
 		bottom.add_child(b)
-	restart.text = local("New run|Заново")
-	watch.text = local("Replay|Повтор")
+	restart.text = "New run"
+	watch.text = "Replay"
 	watch.visible = game.recorded_ticks() > 0
-	step_one.text = local("One tick|Один такт")
+	step_one.text = "One tick"
 	run.pressed.connect(toggle)
 	restart.pressed.connect(begin.bind(false))
 	watch.pressed.connect(begin.bind(true))
@@ -337,9 +334,7 @@ func seek(value: float) -> void:
 func present() -> void:
 	frame = game.frame()
 	if frame.is_empty():
-		message.text = local(
-			"The simulation stopped. Start a new run.|Симуляция остановлена. Начните заново."
-		)
+		message.text = "The simulation stopped. Start a new run."
 		playing = false
 		return
 	visual.present(frame)
@@ -364,32 +359,24 @@ func present() -> void:
 	track.max_value = maxi(1, max_tick)
 	track.editable = max_tick > 0
 	track.set_value_no_signal(tick)
-	counter.text = local("Tick %d|Такт %d") % tick
+	counter.text = "Tick %d" % tick
 	step_one.disabled = frame[1] != 0 or (recorded and tick == max_tick)
-	run.text = local("Pause|Пауза") if playing else local("Play|Играть")
+	run.text = "Pause" if playing else "Play"
 	if recorded and tick == max_tick:
 		message.text = (
-			local("Replay matched|Повтор совпал")
+			"Replay matched"
 			if game.verify_recording() == 0
-			else local("Replay differs|Расхождение повтора")
+			else "Replay differs"
 		)
-		run.text = local("Play again|Играть заново")
+		run.text = "Play again"
 	elif frame[1] == 1:
-		message.text = local(
-			"Complete. Rewind to play again.|Готово. Перемотайте, чтобы сыграть снова."
-		)
+		message.text = "Complete. Rewind to play again."
 	elif frame[1] == 2:
-		message.text = local(
-			"Try another path. Rewind to an earlier tick.|Попробуйте другой путь. Вернитесь на предыдущий такт."
-		)
+		message.text = "Try another path. Rewind to an earlier tick."
 	elif tick >= 216000:
-		message.text = local(
-			"Recording full. Rewind or start again.|Запись заполнена. Перемотайте или начните заново."
-		)
+		message.text = "Recording full. Rewind or start again."
 	elif recorded:
-		message.text = local(
-			"Replay. Use a game control to take over.|Повтор. Нажмите игровую кнопку, чтобы продолжить самостоятельно."
-		)
+		message.text = "Replay. Use a game control to take over."
 	else:
 		message.text = local(info.goal) + "  " + local(info.instructions)
 

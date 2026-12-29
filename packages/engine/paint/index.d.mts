@@ -1,8 +1,6 @@
 import type { GameProject, Frame, Shape } from '../play/index.mjs'
 
 export interface PaintOptions {
-  /** Language for labels written as English|Русский. Defaults to English. */
-  language?: string
   /** Outside the project rectangle. */
   letterbox?: string
   /** Combined cap on backing pixels for the live canvas. */
@@ -17,7 +15,6 @@ export interface GameCamera {
   zoom?: number
 }
 export interface PaintView {
-  language?: string
   camera?: GameCamera
   /** A clockwise quarter-turn. Input and snapshots keep canonical world coordinates. */
   rotate?: boolean

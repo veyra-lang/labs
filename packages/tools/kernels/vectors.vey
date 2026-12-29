@@ -13,7 +13,7 @@ state size = 0
 state width = 0
 state found = 0
 
-pub fn index(n: int, dim: int) {
+pub fn index(n: int, dim: int) -> bool {
     size = n
     width = dim
     for row in 0..n {
@@ -21,8 +21,14 @@ pub fn index(n: int, dim: int) {
         for j in 0..dim {
             sum += sqr(double(data[row * dim + j]))
         }
+        // A sum of at most 4096 squared finite f32 values fits in f64.
+        // A non-finite sum therefore identifies a non-finite input.
+        if sum - sum != 0.0f64 {
+            return false
+        }
         scale[row] = sum > 0.0 ? 1.0 / sqrt(sum) : 0.0
     }
+    return true
 }
 
 pub fn search(k: int) {

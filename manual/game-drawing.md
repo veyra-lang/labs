@@ -2,9 +2,13 @@
 
 A project contains the rules, artwork and control mapping. Veyra advances it by a fixed time step. A frame describes what is visible at one step. The painter converts that frame to a regular HTML canvas. It never advances the game or listens for input. This separation lets the player, editor, replay viewer and PNG exporter all use the same picture.
 
+## Build a one-turn puzzle with an agent
+
+> Use the Prism Foundry board and place a red source at (92, 92), a mirror at (284, 92) and a red receiver at (284, 284). Verify that one turn wins with 95 points. Export the final frame and a playable HTML file.
+
 ## Try a complete game
 
-Open [the game editor](https://veyra-lang.github.io/veyra/studio/play.html#prism/en) and choose **Prism Foundry**. Tap the mirrors to route the red, green and blue beams. A triangular prism lets a beam continue straight and sends a second beam around the corner. The dots under the rim tell you which colours a receiver requires. The central lens shows what it has. A check appears on an exact match.
+Open [the game editor](https://veyra-lang.github.io/engine/studio/play.html#prism) and choose **Prism Foundry**. Tap the mirrors to route the red, green and blue beams. A triangular prism lets a beam continue straight and sends a second beam around the corner. The dots under the rim tell you which colours a receiver requires. The central lens shows what it has. A check appears on an exact match.
 
 Arrow keys select a piece, Space turns it, Z undoes one change and H highlights a move. One press makes one change even if the key stays down. A turn costs five points and a successful hint costs twenty. By default each lit receiver earns one hundred. The seventh chamber needs six turns for three receivers. To try the solution by hand, count rows and columns from one at the top left.
 
@@ -19,7 +23,7 @@ Arrow keys select a piece, Space turns it, Z undoes one change and H highlights 
 
 In chambers eight and nine, matching the light unlocks a timing puzzle. Tap each source to cycle its delay from zero through five beats. Light needs one beat per cell and an extra beat for each reflection. Press Enter or **Send**. If the pulses arrive apart, the top line reports the gap in beats. Try delaying the shorter route and send again.
 
-The project includes the full [Glass solver](https://github.com/veyra-lang/labs/blob/main/gallery/glass/sim.vey), a [board adapter](https://github.com/veyra-lang/labs/blob/main/packages/engine/paint/optics.vey) and [editable rules](https://github.com/veyra-lang/labs/blob/main/packages/engine/paint/rules.vey). The supplied recordings contain ordinary presses and releases. Replaying a recording still runs the solver on every step.
+The project includes the full [Glass solver](https://github.com/veyra-lang/engine/blob/main/gallery/glass/sim.vey), a [board adapter](https://github.com/veyra-lang/engine/blob/main/packages/engine/paint/optics.vey) and [editable rules](https://github.com/veyra-lang/engine/blob/main/packages/engine/paint/rules.vey). The supplied recordings contain ordinary presses and releases. Replaying a recording still runs the solver on every step.
 
 ## Reproduce the result from a checkout
 
@@ -53,7 +57,7 @@ JS
 
 ## Put the game on a page
 
-Use the matching 0.2.0 packages of `@veyra-lang/engine` and `@veyra-lang/veyra` in a browser project with a JavaScript bundler. Give the canvas its own size through CSS. A border or padding belongs on its wrapper so pointer coordinates correspond to the drawing area.
+Use the matching 0.2.1 packages of `@veyra-lang/engine` and `@veyra-lang/veyra` in a browser project with a JavaScript bundler. Give the canvas its own size through CSS. A border or padding belongs on its wrapper so pointer coordinates correspond to the drawing area.
 
 ```html
 <canvas id="board" aria-label="Prism Foundry. Rotate mirrors to light every receiver."></canvas>
@@ -75,7 +79,6 @@ const game = new Game(project)
 const canvas = document.querySelector('#board')
 const score = document.querySelector('#score')
 const painter = createPainter(canvas, project, {
-  language: 'en',
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
 })
 const queue = []
@@ -204,7 +207,7 @@ Every numeric binding accepts a literal, a state or parameter name, a field lane
 ```js
 custom.graphics.push({
   id: 'targetGuide',
-  label: 'Goal marker|Метка цели',
+  label: 'Goal marker',
   kind: 'ring',
   field: 'playObject',
   when: { read: 'playObject.tag', equals: 4 },
@@ -227,7 +230,7 @@ All positions are in world units. The origin is at the top left. Positive X poin
 | `path` | A closed silhouette of 3 to 64 pairs in `points: [x0, y0, x1, y1, ...]`. Each coordinate runs from −1 to 1 relative to half the width or height. Filling and picking use the even–odd rule. |
 | `line` | From `x, y` to `x2, y2` with round caps. `width` gives thickness. |
 | `sprite` | Embedded PNG asset id in `asset`. Picking samples source alpha before display filtering. |
-| `text` | Height is the font size and width limits the text. Picking uses the box. Write `Score {value}|Очки {value}` for bilingual labels. |
+| `text` | Height is the font size and width limits the text. Picking uses the box. Write `Score {value}` to insert the current score. |
 
 Choose a project `surface` of `plain`, `paper`, `slate` or `water`. The latter three build a seeded texture over the background colour. Filled shapes support `flat`, `enamel`, `metal`, `glass`, `stone` and `glow` finishes. A stone on water has foam along its rim. The numeric `glow` binding controls the halo. `shadow` offsets a solid shape or adds a shadow to text and sprites. A reflected beam uses two end points, so rotate that line by computing its ends in Veyra.
 
@@ -244,7 +247,7 @@ custom.events.push({
 })
 ```
 
-The following small game uses the same event on a 568 by 568 board. It emits one spark burst at the centre on the first tick. The game runtime supplies `playReset`, `playStep`, `playEmit` and the event constants. The downloadable source includes those definitions.
+The following small game uses the same event on a 568 by 568 board. It emits one spark burst at the centre on the first tick. The game runtime supplies `playReset`, `playStep`, `playEmit` and the event constants. Create a board with a `collect` event before running these rules.
 
 ```veyra game=spark
 fn start() {}
@@ -301,7 +304,6 @@ Apply your edited project with a fresh `Game` and `painter.setProject(game.proje
 - `view.camera` has optional centre coordinates `x`, `y` and a `zoom` between 0.05 and 64. One fits the entire project.
 - `view.grid: true` follows the project grid, falling back to 32-unit intervals. A positive number gives an interval starting at the world origin. Very small intervals are doubled until the visible lines are far enough apart.
 - `view.selected` accepts a layer id, a scene object id or a specific `{ id, index }` from a frame. A selected multi-part object gets one enclosing box.
-- `view.language` overrides the option set when creating the painter. The default is English. Languages beginning with `ru` select the second half of a bilingual label.
 - `painter.box` gives the world rectangle in CSS pixels relative to the canvas, its scale, pixel ratio and rotation flag. A zoomed view can extend past the edges.
 - `screen(x, y)` maps world coordinates to the same viewport coordinates used by `PointerEvent.clientX` and `clientY`. `point(clientX, clientY)` maps back, returning world `x, y` and normalised `u, v`. It returns `null` outside the project. During an active drag, pass a third argument of `true` to clamp and inspect `inside`.
 - `pick(clientX, clientY)` returns the topmost visible shape under a point. Use `{ objectsOnly: true }` as a third argument to pick through labels or rays belonging to separate graphics. Effects, shadows and halos do not intercept a click.

@@ -8,7 +8,7 @@ const markers = [
   [
     1,
     'reef',
-    'Reef|Риф',
+    'Reef',
     [
       [300, 168, 51, 0.1],
       [626, 159, 40, -0.2],
@@ -21,7 +21,7 @@ const markers = [
   [
     2,
     'gate',
-    'Patrol dock|Патруль',
+    'Patrol dock',
     [
       [928, 181, 15],
       [424, 510, 15],
@@ -32,7 +32,7 @@ const markers = [
   [
     3,
     'post',
-    'Mail buoy|Посылка',
+    'Mail buoy',
     [
       [132, 92, 17],
       [483, 89, 17],
@@ -42,15 +42,12 @@ const markers = [
       [132, 446, 17],
     ],
   ],
-  [4, 'start', 'Boat mooring|Причал', [[132, 270, 24]]],
+  [4, 'start', 'Boat mooring', [[132, 270, 24]]],
 ]
 const objects = markers.flatMap(([tag, prefix, label, points]) =>
   points.map(([x, y, radius, angle = 0], n) => ({
     id: prefix + (n + 1),
-    label: label
-      .split('|')
-      .map(s => s + ' ' + (n + 1))
-      .join('|'),
+    label: label + ' ' + (n + 1),
     tag,
     x,
     y,
@@ -61,20 +58,20 @@ const objects = markers.flatMap(([tag, prefix, label, points]) =>
   })),
 )
 const actions = [
-  { id: 'left', label: 'Left|Влево', keys: ['ArrowLeft', 'KeyA'], touch: 'left' },
-  { id: 'right', label: 'Right|Вправо', keys: ['ArrowRight', 'KeyD'], touch: 'right' },
-  { id: 'up', label: 'Up|Вверх', keys: ['ArrowUp', 'KeyW'], touch: 'up' },
-  { id: 'down', label: 'Down|Вниз', keys: ['ArrowDown', 'KeyS'], touch: 'down' },
-  { id: 'dash', label: 'Boost|Рывок', keys: ['Space', 'ShiftLeft', 'ShiftRight'], touch: 'button' },
+  { id: 'left', label: 'Left', keys: ['ArrowLeft', 'KeyA'], touch: 'left' },
+  { id: 'right', label: 'Right', keys: ['ArrowRight', 'KeyD'], touch: 'right' },
+  { id: 'up', label: 'Up', keys: ['ArrowUp', 'KeyW'], touch: 'up' },
+  { id: 'down', label: 'Down', keys: ['ArrowDown', 'KeyS'], touch: 'down' },
+  { id: 'dash', label: 'Boost', keys: ['Space', 'ShiftLeft', 'ShiftRight'], touch: 'button' },
 ]
 const parameters = [
-  ['deliveryGoal', 'Mail to collect|Цель по почте', 8, 1, 36, 1],
-  ['roundSeconds', 'Round length (s)|Длина раунда (с)', 60, 10, 60, 5],
-  ['startingHull', 'Hull strength|Прочность катера', 5, 1, 10, 1],
-  ['cruise', 'Cruise speed|Скорость катера', 242, 100, 420, 2, 'real'],
-  ['pursuit', 'Patrol speed|Скорость погони', 96, 60, 240, 2, 'real'],
-  ['spawnTicks', 'Patrol interval (ticks)|Выход патрулей (шаги)', 250, 60, 360, 5],
-  ['recoveryTicks', 'Boost cooldown (ticks)|Заряд рывка (шаги)', 204, 60, 480, 6],
+  ['deliveryGoal', 'Mail to collect', 8, 1, 36, 1],
+  ['roundSeconds', 'Round length (s)', 60, 10, 60, 5],
+  ['startingHull', 'Hull strength', 5, 1, 10, 1],
+  ['cruise', 'Cruise speed', 242, 100, 420, 2, 'real'],
+  ['pursuit', 'Patrol speed', 96, 60, 240, 2, 'real'],
+  ['spawnTicks', 'Patrol interval (ticks)', 250, 60, 360, 5],
+  ['recoveryTicks', 'Boost cooldown (ticks)', 204, 60, 480, 6],
 ].map(([id, label, value, min, max, step, type = 'int']) => ({
   id,
   label,
@@ -85,23 +82,23 @@ const parameters = [
   type,
 }))
 const values = [
-  { id: 'mail', label: 'Mail|Почта' },
-  { id: 'target', label: 'Goal|Цель' },
-  { id: 'hearts', label: 'Hull|Корпус' },
-  { id: 'seconds', label: 'Time|Время', unit: 's|с' },
-  { id: 'charge', label: 'Boost|Рывок', unit: '%' },
-  { id: 'boatX', label: 'Boat X|Катер X', digits: 1, hidden: true, axis: 'x', trace: 'boat' },
-  { id: 'boatY', label: 'Boat Y|Катер Y', digits: 1, hidden: true, axis: 'y', trace: 'boat' },
-  { id: 'knockedOut', label: 'Patrols sunk|Сбитые патрули', hidden: true },
-  { id: 'strikes', label: 'Hits taken|Столкновения', hidden: true },
+  { id: 'mail', label: 'Mail' },
+  { id: 'target', label: 'Goal' },
+  { id: 'hearts', label: 'Hull' },
+  { id: 'seconds', label: 'Time', unit: 's' },
+  { id: 'charge', label: 'Boost', unit: '%' },
+  { id: 'boatX', label: 'Boat X', digits: 1, hidden: true, axis: 'x', trace: 'boat' },
+  { id: 'boatY', label: 'Boat Y', digits: 1, hidden: true, axis: 'y', trace: 'boat' },
+  { id: 'knockedOut', label: 'Patrols sunk', hidden: true },
+  { id: 'strikes', label: 'Hits taken', hidden: true },
 ]
 const events = [
-  ['wake', 'Wake|Кильватер', 'trail', '#f8fff8', 0.49, 5],
-  ['hit', 'Impact|Удар', 'burst', '#ff4834', 0.55, 20],
-  ['break', 'Sinking|Потопление', 'spark', '#ff9860', 0.48, 18],
-  ['dash', 'Boost|Рывок', 'ring', '#ffffec', 0.38, 1],
-  ['pickup', 'Mail|Почта', 'spark', '#ffdc5e', 0.52, 18],
-  ['repair', 'Repair|Ремонт', 'pulse', '#6df68a', 0.6, 2],
+  ['wake', 'Wake', 'trail', '#f8fff8', 0.49, 5],
+  ['hit', 'Impact', 'burst', '#ff4834', 0.55, 20],
+  ['break', 'Sinking', 'spark', '#ff9860', 0.48, 18],
+  ['dash', 'Boost', 'ring', '#ffffec', 0.38, 1],
+  ['pickup', 'Mail', 'spark', '#ffdc5e', 0.52, 18],
+  ['repair', 'Repair', 'pulse', '#6df68a', 0.6, 2],
 ].map(([id, label, effect, color, duration, count]) => ({
   id,
   label,
@@ -137,7 +134,7 @@ const graphics = [
   {
     ...places(4),
     id: 'dock',
-    label: 'Start|Старт',
+    label: 'Start',
     kind: 'ring',
     radius: 23,
     color: '#ecfff7',
@@ -147,7 +144,7 @@ const graphics = [
   {
     ...reef,
     id: 'shelf',
-    label: 'Submerged ledge|Подводный склон',
+    label: 'Submerged ledge',
     radius: { read: 'playObject.radius', offset: 10 },
     x: { read: 'playObject.x', offset: 3 },
     y: { read: 'playObject.y', offset: 5 },
@@ -157,7 +154,7 @@ const graphics = [
   {
     ...reef,
     id: 'surf',
-    label: 'Surf|Прибой',
+    label: 'Surf',
     radius: { read: 'playObject.radius', offset: 8 },
     color: '#c4f6df',
     alpha: 0.3,
@@ -165,7 +162,7 @@ const graphics = [
   {
     ...reef,
     id: 'reef',
-    label: 'Reefs|Рифы',
+    label: 'Reefs',
     finish: 'stone',
     color: '#697775',
     stroke: '#334b50',
@@ -175,7 +172,7 @@ const graphics = [
   {
     ...gate,
     id: 'spawn',
-    label: 'Patrol docks|Патрули',
+    label: 'Patrol docks',
     kind: 'polygon',
     sides: 4,
     radius: 16,
@@ -187,7 +184,7 @@ const graphics = [
   {
     ...gate,
     id: 'signal',
-    label: 'Signals|Сигналы',
+    label: 'Signals',
     kind: 'disc',
     radius: 6,
     color: '#ee5538',
@@ -196,7 +193,7 @@ const graphics = [
   {
     ...gate,
     id: 'warning',
-    label: 'Launch|Выход патруля',
+    label: 'Launch',
     kind: 'ring',
     radius: { read: 'mooring.warning', scale: -19, offset: 40 },
     alpha: 'mooring.warning',
@@ -206,7 +203,7 @@ const graphics = [
   {
     ...places(3),
     id: 'anchor',
-    label: 'Buoy anchors|Якоря',
+    label: 'Buoy anchors',
     kind: 'disc',
     radius: 5,
     color: '#447879',
@@ -214,7 +211,7 @@ const graphics = [
   {
     ...post,
     id: 'buoy',
-    label: 'Mail buoys|Буйки',
+    label: 'Mail buoys',
     kind: 'ring',
     radius: { read: 'pulse', scale: 1.6, offset: 18 },
     color: '#ffd442',
@@ -224,7 +221,7 @@ const graphics = [
   {
     ...post,
     id: 'letter',
-    label: 'Letters|Письма',
+    label: 'Letters',
     kind: 'rect',
     width: 23,
     height: 16,
@@ -237,7 +234,7 @@ const graphics = [
   {
     ...post,
     id: 'flap',
-    label: 'Envelopes|Конверты',
+    label: 'Envelopes',
     kind: 'path',
     points: [-1, -1, 1, -1, 0, 0.3],
     width: 21,
@@ -249,7 +246,7 @@ const graphics = [
   {
     ...patrol,
     id: 'fins',
-    label: 'Patrol fins|Крылья патруля',
+    label: 'Patrol fins',
     kind: 'path',
     angle: 'patrol.angle',
     points: [
@@ -266,7 +263,7 @@ const graphics = [
   {
     ...patrol,
     id: 'drone',
-    label: 'Patrols|Дроны',
+    label: 'Patrols',
     kind: 'kite',
     angle: 'patrol.angle',
     width: 30,
@@ -279,10 +276,10 @@ const graphics = [
     glow: 8,
     shadow: 4,
   },
-  { ...patrol, id: 'eye', label: 'Patrol lamps|Фары', kind: 'disc', radius: 3, color: '#fff7dd' },
+  { ...patrol, id: 'eye', label: 'Patrol lamps', kind: 'disc', radius: 3, color: '#fff7dd' },
   {
     id: 'helm',
-    label: 'Heading|Курс',
+    label: 'Heading',
     kind: 'ring',
     active: 'hint',
     x: 'aimX',
@@ -294,7 +291,7 @@ const graphics = [
   {
     ...boat,
     id: 'shield',
-    label: 'Shield|Защита',
+    label: 'Shield',
     kind: 'ring',
     active: 'shield',
     radius: 25,
@@ -305,7 +302,7 @@ const graphics = [
   {
     ...boat,
     id: 'pilot',
-    label: 'Mail boat|Катер',
+    label: 'Mail boat',
     kind: 'path',
     points: [1, 0, -0.8, -1, -0.46, 0, -0.8, 1],
     width: 42,
@@ -320,7 +317,7 @@ const graphics = [
   {
     ...boat,
     id: 'cabin',
-    label: 'Cabin|Рубка',
+    label: 'Cabin',
     kind: 'disc',
     radius: 5,
     color: '#00676a',
@@ -333,13 +330,13 @@ const graphics = [
 export function arenaProject() {
   return readGame({
     format: 'veyra.game.1',
-    name: 'Tidepost|Морская почта',
+    name: 'Tidepost',
     width,
     height,
     hz,
-    goal: 'Pick up the gold letters and keep your hull intact until the timer runs out.|Собери нужное число золотых писем и продержись до конца раунда.',
+    goal: 'Pick up the gold letters and keep your hull intact until the timer runs out.',
     instructions:
-      'Steer with WASD, arrows or by holding a point on the water. Press Space or Boost to ram red patrols. Every fourth letter repairs one hull point.|Управляй клавишами WASD, стрелками или удерживай точку на воде. Пробел или «Рывок» сбивает красные патрули. Каждое четвёртое письмо чинит корпус на одно деление.',
+      'Steer with WASD, arrows or by holding a point on the water. Press Space or Boost to ram red patrols. Every fourth letter repairs one hull point.',
     portrait: 'rotate',
     surface: 'water',
     background: '#76c9c7',

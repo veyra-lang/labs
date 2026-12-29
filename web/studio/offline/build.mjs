@@ -16,9 +16,9 @@ const block = html => '<!--studio-offline-->' + html + '<!--/studio-offline-->'
 const tag =
   /<meta http-equiv="Content-Security-Policy" content="[^"]+"><meta name="referrer" content="no-referrer">/
 const marked = /<!--studio-offline-->[\s\S]*?<!--\/studio-offline-->/g
-const button = `<button type="button" id="offline" aria-haspopup="dialog" aria-controls="offline-dialog" data-title="Offline|Без сети">
+const button = `<button type="button" id="offline" aria-haspopup="dialog" aria-controls="offline-dialog" title="Offline" aria-label="Offline">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path class="os-arrow" d="M12 3v12m-5-5 5 5 5-5"/><path class="os-tick" d="m5 10 5 5 9-10"/><path d="M4 16v4h16v-4"/></svg>
-  <span data-t="Offline|Без сети"></span>
+  <span>Offline</span>
 </button>`
 
 async function bundle(name) {

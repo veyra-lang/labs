@@ -4,7 +4,7 @@ import { createPainter } from '@veyra-lang/engine/paint'
 import { mountTrace, traceHTML } from '@veyra-lang/veyra/trace'
 import { termHelp } from '../../site/term-help.mjs'
 import { icon } from '../icons.mjs'
-import { receiveTake, fillTimeline } from '../courses.mjs'
+import { studioRoute, receiveTake, fillTimeline } from '../courses.mjs'
 import { library, projectLink } from '../library.mjs'
 import { Playback, playbackBar } from '../playback.mjs'
 import { departure } from '../departure.mjs'
@@ -25,40 +25,23 @@ const small = matchMedia(
 const root = $('workspace')
 const canvas = $('canvas')
 const json = JSON.stringify
-const hash = location.hash.slice(1).split('/')
-let ru = hash.includes('ru') || (!hash.includes('en') && navigator.language.startsWith('ru'))
-try {
-  if (!hash.includes('ru') && !hash.includes('en')) {
-    const lang = localStorage.getItem('veyra-studio-lang')
-    if (lang) ru = lang === 'ru'
-  }
-} catch {}
-const tr = word => String(word).split('|')[+ru] ?? String(word).split('|')[0]
-const lang = () => (ru ? 'ru' : 'en')
+const hash = studioRoute(location.hash)
+// A saved project can contain a secondary caption. Preserve the source data.
+const tr = word => String(word).split('|', 1)[0]
 let timeout
 function notify(message, error = false) {
   clearTimeout(timeout)
   const target = $('message')
   target.classList.toggle('error', error)
-  target.textContent = ru && message?.ru ? message.ru : String(message)
+  target.textContent = String(message)
   target.hidden = false
   timeout = setTimeout(() => (target.hidden = true), error ? 7900 : 3600)
 }
 function updateLabels() {
-  document.documentElement.lang = lang()
-  for (const item of document.querySelectorAll('[data-t]')) item.textContent = tr(item.dataset.t)
-  for (const item of document.querySelectorAll('[data-label]')) {
-    const title = tr(item.dataset.label)
-    item.setAttribute('aria-label', title)
-    item.title = title
-    if (item.tagName === 'INPUT' && item.type === 'search') item.placeholder = title
-  }
   for (const item of document.querySelectorAll('[data-icon]')) {
     item.querySelector('svg')?.remove()
     item.prepend(icon(item.dataset.icon))
   }
-  put('language', ru ? 'EN' : 'RU')
-  $('language').title = ru ? 'English' : 'Русский'
 }
 const size = n =>
   n < 1024
@@ -75,10 +58,10 @@ async function start() {
       'local',
       tr(
         {
-          template: 'Template|Шаблон',
-          saved: 'Saved locally|Сохранено',
-          saving: 'Saving…|Сохраняю…',
-          failed: 'Tab only|В этой вкладке',
+          template: 'Template',
+          saved: 'Saved locally',
+          saving: 'Saving…',
+          failed: 'Tab only',
         }[storage],
       ),
     )
@@ -86,20 +69,10 @@ async function start() {
   const shelf = await library('game', ({ state, id, branched }) => {
     storage = state
     saveStatus()
-    if (state === 'saved') projectLink(id, ru)
-    if (branched)
-      notify(
-        tr(
-          'A second tab edited this game. Saved a separate copy.|Есть правки в другой вкладке. Сохранена отдельная копия.',
-        ),
-      )
+    if (state === 'saved') projectLink(id)
+    if (branched) notify('A second tab edited this game. Saved a separate copy.')
     if (state === 'failed')
-      notify(
-        tr(
-          'Storage unavailable. Save the game and any draft before closing.|Не удалось сохранить. Скачай проект и черновик перед закрытием.',
-        ),
-        true,
-      )
+      notify('Storage unavailable. Save the game and any draft before closing.', true)
   })
   let entry = Object.hasOwn(templates, hash[0]) ? hash[0] : null
   let initial, doc
@@ -110,7 +83,7 @@ async function start() {
         doc = new Board(initial.data)
         shelf.activate(initial.info)
         storage = 'saved'
-        projectLink(shelf.id, ru)
+        projectLink(shelf.id)
       }
     } catch (error) {
       initial = null
@@ -121,7 +94,6 @@ async function start() {
     doc = new Board(templates[entry].create())
   }
   const painter = createPainter(canvas, doc.project, {
-    language: lang(),
     letterbox: '#14191d',
     reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
   })
@@ -172,9 +144,6 @@ async function start() {
     },
     get playing() {
       return playing()
-    },
-    get lang() {
-      return lang()
     },
     get pane() {
       return pane
@@ -243,7 +212,7 @@ async function start() {
   }
   function edit(change) {
     if (playing()) {
-      notify(tr('Stop play before editing the scene.|Сначала останови игру.'))
+      notify('Stop play before editing the scene.')
       return false
     }
     const draft = api.draft
@@ -290,10 +259,10 @@ async function start() {
     storage = record ? 'saved' : 'template'
     entry = template ?? null
     base = entry ? doc.project : null
-    if (record) projectLink(record.info.id, ru)
+    if (record) projectLink(record.info.id)
     else if (entry)
       try {
-        history.replaceState(null, '', '#' + entry + '/' + lang())
+        history.replaceState(null, '', '#' + entry)
       } catch {}
     pane = 'tune'
     mode = 'edit'
@@ -322,7 +291,7 @@ async function start() {
         if (playback.following) {
           playback.select(false)
           feedback()
-          notify(tr('You have control.|Теперь управляешь ты.'))
+          notify('You have control.')
         }
       },
     })
@@ -348,25 +317,16 @@ async function start() {
   function feedback() {
     const playingNow = playing()
     $('demo').hidden = !playingNow && !playbackAvailable()
-    put(
-      'demo',
-      playingNow
-        ? tr('Restart|Заново')
-        : doc.sequence
-          ? tr('Try earlier input|Старые команды')
-          : tr('Show a run|Прохождение'),
-    )
+    put('demo', playingNow ? 'Restart' : doc.sequence ? 'Try earlier input' : 'Show a run')
     put(
       'hint',
       playback.following
-        ? tr('Recorded input. Move to take control.|Запись игры. Начни играть для перехвата.')
+        ? 'Recorded input. Move to take control.'
         : playingNow
           ? tr(doc.project.instructions)
-          : tr(
-              'Drag a piece to move it. Choose Game to change the rules.|Перетаскивай детали на сцене. Правила на вкладке «Игра».',
-            ),
+          : 'Drag a piece to move it. Choose Game to change the rules.',
     )
-    for (const id of ['pin', 'pinCode']) put(id, tr(pin ? 'Unpin|Открепить' : 'Pin run|Запомнить'))
+    for (const id of ['pin', 'pinCode']) put(id, pin ? 'Unpin' : 'Pin run')
   }
   function refresh() {
     root.dataset.mode = mode
@@ -375,9 +335,7 @@ async function start() {
       over = mode === 'done'
     $('play').replaceChildren(
       icon(running ? 'pause' : 'play'),
-      document.createTextNode(
-        tr(running ? 'Pause|Пауза' : mode === 'paused' ? 'Resume|Дальше' : 'Play|Играть'),
-      ),
+      document.createTextNode(running ? 'Pause' : mode === 'paused' ? 'Resume' : 'Play'),
     )
     $('stop').disabled = !active
     $('step').disabled = running || over
@@ -391,7 +349,7 @@ async function start() {
     $('record').disabled = !doc.engine.loop.replayable
     $('pad').hidden = !running
     if (over) {
-      put('outcome', tr(doc.engine.result === 'won' ? 'You won|Победа' : 'Try again|Ещё попытка'))
+      put('outcome', doc.engine.result === 'won' ? 'You won' : 'Try again')
       put(
         'finalValues',
         doc.engine.values.map(v => tr(v.label) + ' ' + v.value.toFixed(v.digits)).join(' · '),
@@ -411,7 +369,7 @@ async function start() {
         doc.project.hz +
         ' Hz   ·   ' +
         doc.project.objects.length +
-        tr(' objects| объектов'),
+        ' objects',
     )
     put('spaceUsed', 'Wasm ' + size(doc.engine.vm.exports.memory.buffer.byteLength))
     feedback()
@@ -435,12 +393,7 @@ async function start() {
     mode = 'run'
     refresh()
     canvas.focus({ preventScroll: true })
-    if (code.changed)
-      notify(
-        tr(
-          'Playing the applied code. Your draft is still in Code.|Игра запущена с последним применённым кодом. Черновик остался на вкладке «Код».',
-        ),
-      )
+    if (code.changed) notify('Playing the applied code. Your draft is still in Code.')
   }
   function replay(commands, state) {
     begin(true)
@@ -516,10 +469,10 @@ async function start() {
       here
         ? tr(here.label) + ' · ' + (here.tick / doc.project.hz).toFixed(2) + ' s'
         : !playing()
-          ? tr('Play to record your input.|Запусти игру, чтобы записать действия.')
-          : tr('Recording|Идёт запись'),
+          ? 'Play to record your input.'
+          : 'Recording',
     )
-    const key = [from, to, events.length, events.at(-1)?.tick, lang()].join('/')
+    const key = [from, to, events.length, events.at(-1)?.tick].join('/')
     if (lastMarker === key) return
     lastMarker = key
     const markers = $('markers')
@@ -555,9 +508,9 @@ async function start() {
     range.disabled = to === from
     range.style.setProperty('--play', ((g.tick - from) * 100) / Math.max(1, to - from) + '%')
     $('back').disabled = g.tick <= from
-    put('clock', (g.tick / doc.project.hz).toFixed(2) + tr(' s| с'))
-    put('tick', tr('Tick |Шаг ') + g.tick)
-    put('memory', tr('Replay |Запись ') + size(g.loop.historyBytes))
+    put('clock', (g.tick / doc.project.hz).toFixed(2) + ' s')
+    put('tick', 'Tick ' + g.tick)
+    put('memory', 'Replay ' + size(g.loop.historyBytes))
     bookmark(frame, g)
     dirty = false
   }
@@ -565,21 +518,13 @@ async function start() {
     if (doc.engine.tick > 0 && doc.engine.loop.replayable)
       return { commands: doc.engine.loop.commands(), before: doc.project }
     if (playbackAvailable()) return { commands: templates[entry].run(), before: base }
-    throw Error(
-      tr(
-        'Play from the start, then pause or finish to keep the input.|Начни игру и поставь на паузу или пройди её.',
-      ),
-    )
+    throw Error('Play from the start, then pause or finish to keep the input.')
   }
   function holdRun() {
     pause()
     pin = pin ? null : take()
     feedback()
-    notify(
-      pin
-        ? tr('Pinned |Сохранено шагов: ') + pin.commands.length
-        : tr('Run unpinned.|Запись откреплена.'),
-    )
+    notify(pin ? 'Pinned ' + pin.commands.length : 'Run unpinned.')
   }
   function compare() {
     pause()
@@ -601,19 +546,9 @@ async function start() {
     pause()
     const own = doc.engine.tick > 0
     if (!pin && own && !doc.engine.loop.replayable)
-      throw Error(
-        tr(
-          'Record from the start after changing the rules.|После изменения правил начни запись с начала.',
-        ),
-      )
+      throw Error('Record from the start after changing the rules.')
     const { before, commands } = pin ?? take()
-    const source = tr(
-      pin
-        ? 'Pinned run|Закреплённая запись'
-        : own
-          ? 'Current run|Своя попытка'
-          : 'Example run|Пример',
-    )
+    const source = pin ? 'Pinned run' : own ? 'Current run' : 'Example run'
     openTiming({
       project: before,
       commands,
@@ -621,7 +556,7 @@ async function start() {
       tr,
       workerSource: gameWorker,
       save: download,
-      renderer: boardRenderer(before, lang()),
+      renderer: boardRenderer(before),
     })
   }
   function trace() {
@@ -657,21 +592,6 @@ async function start() {
     shortcuts: menu.shortcuts,
     add: menu.add,
     import: menu.openImage,
-    language() {
-      ru = !ru
-      try {
-        localStorage.setItem('veyra-studio-lang', lang())
-      } catch {}
-      if (shelf.id) projectLink(shelf.id, ru)
-      else if (entry)
-        try {
-          history.replaceState(null, '', '#' + entry + '/' + lang())
-        } catch {}
-      updateLabels()
-      controls()
-      refresh()
-      code.render()
-    },
     objectTab: () => select('objects', doc.project.objects[0]?.id ?? null),
     layerTab: () => select('graphics', doc.project.graphics[0]?.id ?? null),
     undo: () => historyStep(true),
@@ -748,7 +668,7 @@ async function start() {
   sync({ home: true, draft: initial?.draft })
   if (code.changed) show('script')
   render()
-  if (entry && hash[2] === 'run') {
+  if (entry && hash[1] === 'run') {
     try {
       const received = receiveTake(entry, hash)
       if (received) {
@@ -757,7 +677,7 @@ async function start() {
         mode = doc.engine.result === 'running' ? 'paused' : 'done'
         refresh()
         render()
-        notify(tr('Your run is on the timeline.|Твоя попытка на шкале времени.'))
+        notify('Your run is on the timeline.')
       }
     } catch (error) {
       doc.engine.reset()

@@ -13,8 +13,8 @@ const palettes = [
 ]
 export default async function make(app) {
   document.body.classList.add('ink')
-  const { a, e, get, tr, $, extra } = app
-  const metres = length => (length / 4000).toFixed(2) + tr(' м', ' m')
+  const { a, e, get, $, extra } = app
+  const metres = length => (length / 4000).toFixed(2) + ' m'
   const number = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
   let src,
     token = 0,
@@ -30,21 +30,19 @@ export default async function make(app) {
     drag = null,
     progress = 1,
     playing = false
-  app.markup(
-    extra,
-    tr => `
+  extra.innerHTML = `
     <div id="workbench">
       <div id="ticket">
         <div id="proofTitle">
-          <h1>${tr('Путь поднятого пера', 'Pen-up travel')}</h1>
-          <span id="jobDimensions">150 × 150 ${tr('мм', 'mm')}</span>
+          <h1>Pen-up travel</h1>
+          <span id="jobDimensions">150 × 150 mm</span>
         </div>
         <div id="tripOptions">
-          <button id="initial"><span>${tr('Исходный', 'Original')}</span><b id="regular"></b><i></i></button>
-          <button id="route"><span>${tr('Короткий', 'Shorter')}</span><b id="short"></b><i id="barShort"></i></button>
+          <button id="initial"><span>Original</span><b id="regular"></b><i></i></button>
+          <button id="route"><span>Shorter</span><b id="short"></b><i id="barShort"></i></button>
         </div>
         <div id="savedBox">
-          <span>${tr('Экономия', 'Saved')}</span>
+          <span>Saved</span>
           <output id="saved"></output>
         </div>
       </div>
@@ -60,17 +58,16 @@ export default async function make(app) {
       </div>
       <div id="benchControls">
         <div id="views">
-          <button id="compare">${tr('Сравнить', 'Compare')}</button>
-          <button id="travel">${tr('Путь пера', 'Pen travel')}</button>
+          <button id="compare">Compare</button>
+          <button id="travel">Pen travel</button>
         </div>
         <div id="plotControls">
           <button id="plot"></button>
-          <input id="scrub" type="range" min="0" max="1000" value="1000" step="1" aria-label="${tr('Ход печати', 'Plot progress')}">
+          <input id="scrub" type="range" min="0" max="1000" value="1000" step="1" aria-label="Plot progress">
           <output id="plotted"></output>
         </div>
       </div>
-    </div>`,
-  )
+    </div>`
 
   const plateCanvas = $('plate')
   const workbench = $('workbench')
@@ -78,34 +75,34 @@ export default async function make(app) {
   const mode = app.select(
     'hatch',
     [
-      [0, () => tr('Штриховка', 'Crosshatch')],
-      [1, () => tr('Полутон', 'Halftone')],
-      [2, () => tr('Перо', 'Single angle')],
+      [0, () => 'Crosshatch'],
+      [1, () => 'Halftone'],
+      [2, () => 'Single angle'],
     ],
     render,
   )
-  app.localize(() => {
-    mode.setAttribute('aria-label', tr('Рисунок штрихов', 'Stroke pattern'))
-  })
+
+  mode.setAttribute('aria-label', 'Stroke pattern')
+
   const ink = app.select(
     'pen',
     [
-      [0, () => tr('Киноварь', 'Vermilion')],
-      [1, () => tr('Тушь', 'Sumi')],
-      [2, () => tr('Кобальт', 'Cobalt')],
-      [3, () => tr('Сепия', 'Sepia')],
+      [0, () => 'Vermilion'],
+      [1, () => 'Sumi'],
+      [2, () => 'Cobalt'],
+      [3, () => 'Sepia'],
     ],
     render,
   )
-  app.localize(() => {
-    ink.setAttribute('aria-label', tr('Чернила', 'Ink'))
-  })
-  app.upload('open', () => tr('Фото', 'Image'), pictureTypes, load)
-  const pitch = app.range('pitch', () => tr('Шаг', 'Spacing'), 3, 12, 5, 1, render)
-  const tone = app.range('gain', () => tr('Тон', 'Tone'), -80, 55, 0, 1, render)
+
+  ink.setAttribute('aria-label', 'Ink')
+
+  app.upload('open', 'Image', pictureTypes, load)
+  const pitch = app.range('pitch', 'Spacing', 3, 12, 5, 1, render)
+  const tone = app.range('gain', 'Tone', -80, 55, 0, 1, render)
   const nib = app.range(
     'weight',
-    () => tr('Перо', 'Nib'),
+    'Nib',
     0.55,
     2.4,
     1.55,
@@ -114,11 +111,11 @@ export default async function make(app) {
       plate?.reset()
       dirty = true
     },
-    v => (v / 4).toFixed(2) + tr(' мм', ' mm'),
+    v => (v / 4).toFixed(2) + ' mm',
   )
   const save = app.button(
     'svg',
-    () => tr('Сохранить SVG', 'Save SVG'),
+    'Save SVG',
     () => {
       plate.save(palettes[+ink.value], +nib.value)
     },
@@ -136,13 +133,7 @@ export default async function make(app) {
     } catch (error) {
       if (id !== token) return
       if (input === crane) throw error
-      app.say(
-        tr(
-          'Не удалось открыть фото. Выбери изображение JPEG, PNG или WebP.',
-          'Could not open this photo. Choose a JPEG, PNG or WebP image.',
-        ),
-        5500,
-      )
+      app.say('Could not open this photo. Choose a JPEG, PNG or WebP image.', 5500)
       return
     }
     if (id !== token) return
@@ -158,28 +149,16 @@ export default async function make(app) {
     $('saved').textContent = get('original') > 0 ? get('saving').toFixed(1) + '%' : '—'
     $('tripOptions').classList.toggle('empty', !get('original'))
     $('barShort').style.width = 100 - get('saving') + '%'
-    $('drawn').textContent = number(n) + tr(' штрихов', ' strokes') + ' · ' + metres(get('length'))
-    $('route').title =
-      n <= 10
-        ? tr('Точный минимум', 'Exact shortest route')
-        : tr('Лучшая найденная последовательность', 'Best order found')
-    $('initial').title = tr('Исходный порядок штрихов по цветам', 'Original stroke order by ink')
-    $('savedBox').title = tr(
-      'Сравнение расстояний между штрихами. Длина линий сохраняется.',
-      'Compares pen-up travel between strokes. Inked length stays the same.',
-    )
+    $('drawn').textContent = number(n) + ' strokes · ' + metres(get('length'))
+    $('route').title = n <= 10 ? 'Exact shortest route' : 'Best order found'
+    $('initial').title = 'Original stroke order by ink'
+    $('savedBox').title = 'Compares pen-up travel between strokes. Inked length stays the same.'
   }
   function saveLabel() {
-    save.title =
-      tr('Весь рисунок без направляющих. ', 'Complete drawing without guides. ') +
-      $(order).firstChild.textContent
+    save.title = 'Complete drawing without guides. ' + $(order).firstChild.textContent
   }
   function playLabel() {
-    $('plot').textContent = playing
-      ? tr('Пауза', 'Pause')
-      : progress > 0 && progress < 1
-        ? tr('Дальше', 'Resume')
-        : tr('Рисовать', 'Plot')
+    $('plot').textContent = playing ? 'Pause' : progress > 0 && progress < 1 ? 'Resume' : 'Plot'
   }
   function render() {
     if (!src) return
@@ -190,17 +169,8 @@ export default async function make(app) {
     metrics(n)
     save.disabled = !n
     $('plot').disabled = timeline.disabled = !n
-    if (get('clipped'))
-      app.say(
-        tr('Достигнут предел штрихов. Увеличь шаг.', 'Stroke limit reached. Increase the spacing.'),
-      )
-    else if (!n)
-      app.say(
-        tr(
-          'Нет штрихов. Увеличь тон или выбери другой снимок.',
-          'No strokes. Raise Tone or choose another image.',
-        ),
-      )
+    if (get('clipped')) app.say('Stroke limit reached. Increase the spacing.')
+    else if (!n) app.say('No strokes. Raise Tone or choose another image.')
     else $('message').hidden = true
     choose(order)
   }
@@ -264,18 +234,15 @@ export default async function make(app) {
     pressed('compare', compare)
     pressed('travel', moves)
     workbench.classList.toggle('split', compare)
-    $('photoTitle').textContent = moves
-      ? tr('Исходный путь', 'Original pen travel')
-      : tr('Фотография', 'Photograph')
+    $('photoTitle').textContent = moves ? 'Original pen travel' : 'Photograph'
     $('plotLabel').textContent = compare
-      ? tr('Веди по листу', 'Drag to compare')
+      ? 'Drag to compare'
       : moves
         ? order === 'route'
-          ? tr('Короткий путь', 'Shorter path')
-          : tr('Исходный путь', 'Original path')
-        : tr('Оттиск', 'Print')
-    if (moves && order === 'initial')
-      $('photoTitle').textContent = tr('Короткий путь', 'Shorter pen travel')
+          ? 'Shorter path'
+          : 'Original path'
+        : 'Print'
+    if (moves && order === 'initial') $('photoTitle').textContent = 'Shorter pen travel'
     const wrap = $('proofs')
     const gap = dual ? Math.max(28, Math.min(54, wrap.clientWidth * 0.04)) : 0
     const caption = app.px < 720 ? 31 : 41
@@ -322,12 +289,11 @@ export default async function make(app) {
     const thickness = +nib.value
     if (progress < 1 && get('current') < plate.count) {
       const { done, up } = plate.preview(g, colors, thickness, moves, side / 600)
-      $('plotted').textContent =
-        (up ? tr('Переход', 'Lift') : tr('Штрих', 'Stroke')) + ' ' + number(done + 1)
+      $('plotted').textContent = (up ? 'Lift' : 'Stroke') + ' ' + number(done + 1)
     } else {
       if (moves) plate.inspect(g)
       else plate.ready(g, colors, thickness)
-      $('plotted').textContent = plate.count ? tr('Готово', 'Complete') : tr('Пусто', 'Empty')
+      $('plotted').textContent = plate.count ? 'Complete' : 'Empty'
     }
     if (compare) {
       g.save()
@@ -366,13 +332,6 @@ export default async function make(app) {
   }
   await load(crane)
   return {
-    language() {
-      if (!plate) return
-      metrics(get('strokes'))
-      saveLabel()
-      playLabel()
-      layout()
-    },
     draw,
     update(dt) {
       if (playing) show(progress + dt / 12, true)

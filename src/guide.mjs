@@ -29,6 +29,26 @@ pub fn score(n: int) -> int {
     }
     return sum |> clamp(0, 100)
 }`,
+  localArrays: `// Score each target once.
+buffer shots = [2, 0, 2, 1, 2, 0]
+
+pub fn main() -> int {
+    buffer hit: bool[4]
+    var score = 0
+    for i in 0..shots.len {
+        let target = shots[i]
+        if !hit[target] {
+            hit[target] = true
+            score += 1
+        }
+    }
+    return score
+}
+
+test "a repeated hit gives no extra point" {
+    assert main() == 3
+    assert main() == 3
+}`,
   arrays: `buffer samples: real[256]
 mask active[256]
 field bodies[256] { x: real, vx: real }

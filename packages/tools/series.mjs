@@ -4,8 +4,15 @@ import { engine, integer, finite } from './runtime.mjs'
 export function timeSeries(input) {
   const n = integer(input.length, 1, 1048576)
   const { a, e, bytes } = engine(variants, n)
-  for (let i = 0; i < n; i++) a.value[i] = Number.isNaN(input[i]) ? NaN : finite(input[i])
-  e.build(n)
+  const values = a.value
+  if (input instanceof Float64Array) values.set(input)
+  else {
+    for (let i = 0; i < n; i++) {
+      const value = input[i]
+      values[i] = Number.isNaN(value) ? NaN : finite(value)
+    }
+  }
+  if (!e.build(n)) throw TypeError('Expected a finite number')
   function bounds(start, end) {
     integer(start, 0, n - 1, 'Start')
     integer(end, start + 1, n, 'End')
@@ -33,5 +40,9 @@ export function timeSeries(input) {
       gaps: a['bins.gaps'].slice(0, k),
     }
   }
-  return { length: n, bytes, at: i => a.value[integer(i, 0, n - 1, 'Index')], range, window }
+  function at(i) {
+    const value = values[integer(i, 0, n - 1, 'Index')]
+    return Number.isNaN(value) ? NaN : value
+  }
+  return { length: n, bytes, at, range, window }
 }

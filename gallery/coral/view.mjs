@@ -12,43 +12,36 @@ import {
 } from './state.mjs'
 
 export default async function atlas(app) {
-  const { tr, $, extra, e, a } = app
+  const { $, extra, e, a } = app
   document.body.classList.add('coral')
-  const explanation = choose =>
-    choose(
-      'Перетащите карту для перемещения. Нажмите на точку, чтобы задать параметр для множества Жюлиа.',
-      'Drag to pan. Pick a point to set the parameter of the Julia view.',
-    )
-  app.markup(extra, tr => {
-    const labels = tr(
-      ['Коралловый риф', 'Два вихря', 'Глубина', 'Дендрит', 'Вся карта', 'Кролик'],
-      ['Coral reef', 'Twin spirals', 'Deep water', 'Dendrite', 'Full set', 'Rabbit'],
-    )
-    const paletteNames = tr(['Коралл', 'Аметист', 'Ламинария'], ['Coral', 'Amethyst', 'Kelp'])
-    const mapName = tr('Мандельброт', 'Mandelbrot'),
-      juliaName = tr('Жюлиа', 'Julia')
+  const explanation = 'Drag to pan. Pick a point to set the parameter of the Julia view.'
+  extra.innerHTML = (() => {
+    const labels = ['Coral reef', 'Twin spirals', 'Deep water', 'Dendrite', 'Full set', 'Rabbit']
+    const paletteNames = ['Coral', 'Amethyst', 'Kelp']
+    const mapName = 'Mandelbrot',
+      juliaName = 'Julia'
 
     return `
-    <div id="fr-view" tabindex="0" role="group" aria-label="${explanation(tr)}">
+    <div id="fr-view" tabindex="0" role="group" aria-label="${explanation}">
       <i id="ca-pin" hidden></i>
     </div>
     <div class="ca-top">
-      <div class="ca-tabs" role="group" aria-label="${tr('Вид карты', 'Map view')}">
+      <div class="ca-tabs" role="group" aria-label="Map view">
         <button id="ca-map">${mapName}</button>
         <button id="ca-julia">${juliaName}</button>
       </div>
-      <select id="ca-scene" aria-label="${tr('Выбрать место', 'Choose a location')}">
+      <select id="ca-scene" aria-label="Choose a location">
         ${labels.map((name, i) => '<option value="' + i + '">' + name + '</option>').join('')}
-        <option value="-1" disabled>${tr('Своя точка', 'Custom view')}</option>
+        <option value="-1" disabled>Custom view</option>
       </select>
     </div>
-    <div class="ca-palette" role="group" aria-label="${tr('Палитра', 'Palette')}">
+    <div class="ca-palette" role="group" aria-label="Palette">
       ${paletteNames.map((name, i) => '<button id="ca-p' + i + '" title="' + name + '" aria-label="' + name + '"><span></span></button>').join('')}
     </div>
     <div class="ca-side">
       <div class="ca-plane">
         <button id="ca-other"><span id="ca-other-title"></span>${icon('swap')}</button>
-        <div id="ca-inset" role="group" tabindex="0" aria-label="${tr('Связанная карта', 'Linked map')}">
+        <div id="ca-inset" role="group" tabindex="0" aria-label="Linked map">
           <canvas id="ca-thumb" width="270" height="152" aria-hidden="true"></canvas>
           <i id="ca-thumb-pin" hidden></i>
         </div>
@@ -57,24 +50,21 @@ export default async function atlas(app) {
     </div>
     <div class="ca-lower">
       <div class="ca-zoom">
-        ${button('ca-out', 'minus', tr('Отдалить', 'Zoom out'))}<output id="ca-scale"></output>${button('ca-in', 'plus', tr('Приблизить', 'Zoom in'))}
-        ${button('ca-all', 'all', tr('Всё множество', 'Show entire set'))}
-        ${button('ca-position', 'target', tr('Точные координаты', 'Exact coordinates'))}
+        ${button('ca-out', 'minus', 'Zoom out')}<output id="ca-scale"></output>${button('ca-in', 'plus', 'Zoom in')}
+        ${button('ca-all', 'all', 'Show entire set')}
+        ${button('ca-position', 'target', 'Exact coordinates')}
       </div>
       <div id="ca-hint"></div>
       <div id="fr-stats"></div>
     </div>
     <div id="fr-progress"></div>
     <dialog id="ca-edit" aria-labelledby="ca-title">
-      ${button('ca-close', 'close', tr('Закрыть', 'Close'))}
-      <h2 id="ca-title">${tr('Координаты карты', 'Map coordinates')}</h2>
-      <p>${tr('Центр и высота видимой части комплексной плоскости.', 'Centre and height of the visible complex plane.')}</p>
+      ${button('ca-close', 'close', 'Close')}
+      <h2 id="ca-title">Map coordinates</h2>
+      <p>Centre and height of the visible complex plane.</p>
       <form id="ca-form">
         <div class="ca-fields">
-          ${tr(
-            ['Центр X', 'Центр Y', 'Высота', 'Шагов', 'Параметр c · X', 'Параметр c · Y'],
-            ['Centre X', 'Centre Y', 'Height', 'Iterations', 'Parameter c · X', 'Parameter c · Y'],
-          )
+          ${['Centre X', 'Centre Y', 'Height', 'Iterations', 'Parameter c · X', 'Parameter c · Y']
             .map(
               (name, i) =>
                 '<label>' +
@@ -85,13 +75,14 @@ export default async function atlas(app) {
             )
             .join('')}
         </div>
-        <label class="ca-phase">${tr('Сдвиг палитры', 'Palette shift')}<input id="ca-phase" type="range" min="0" max="1" step=".001"></label>
-        <p id="ca-validation" role="alert" hidden>${tr('Координаты от −4 до 4, высота от 2.4e−11 до 4, от 32 до 2048 шагов.', 'Coordinates must be within ±4. Height ranges from 2.4e−11 to 4, iterations from 32 to 2,048.')}</p>
-        <button type="submit" class="action" id="ca-apply">${tr('Применить', 'Apply')}</button>
+        <label class="ca-phase">Palette shift<input id="ca-phase" type="range" min="0" max="1" step=".001"></label>
+        <p id="ca-validation" role="alert" hidden>Coordinates must be within ±4. Height ranges from 2.4e−11 to 4, iterations from 32 to 2,048.</p>
+        <button type="submit" class="action" id="ca-apply">Apply</button>
       </form>
     </dialog>
   `
-  })
+  })()
+
   const host = $('fr-view'),
     inset = $('ca-inset'),
     thumb = $('ca-thumb'),
@@ -182,10 +173,10 @@ export default async function atlas(app) {
       (magnification < 100
         ? Number(magnification.toFixed(2))
         : Math.round(magnification)
-      ).toLocaleString(tr('ru', 'en')) + '×'
+      ).toLocaleString('en') + '×'
     $('ca-hint').textContent = config.active
-      ? tr('Сдвиньте точку на малой карте', 'Move the point on the small map')
-      : tr('Выберите точку для Жюлиа', 'Pick a point for the Julia view')
+      ? 'Move the point on the small map'
+      : 'Pick a point for the Julia view'
     linked()
   }
   function changed(draft = false) {
@@ -299,27 +290,18 @@ export default async function atlas(app) {
     snapshot: () => copy(config),
     resize: linked,
     get label() {
-      return tr('Коралловый атлас', 'Coral Atlas')
+      return 'Coral Atlas'
     },
     get help() {
       return (
         '<p>' +
-        explanation(tr) +
+        explanation +
         '</p><p>' +
-        tr(
-          'На большой карте Мандельброта каждая точка задаёт свой параметр c. Начинаем с нуля и повторяем z² + c. В виде Жюлиа параметр фиксирован. Каждая точка становится начальным z.',
-          'Each point in the Mandelbrot map is a candidate c. We start at zero and iterate z² + c. In the Julia view c stays fixed and each point supplies the starting z.',
-        ) +
+        'Each point in the Mandelbrot map is a candidate c. We start at zero and iterate z² + c. In the Julia view c stays fixed and each point supplies the starting z.' +
         '</p><p>' +
-        tr(
-          'Колесо или щипок меняют масштаб. J переключает карту. Стрелки сдвигают её. Мишень открывает точные координаты. Тёмные точки не вышли за границу за выбранное число шагов.',
-          'Zoom with the wheel or pinch. J swaps maps. Arrow keys pan. The target opens exact coordinates. Dark points did not escape within the selected step count.',
-        ) +
+        'Zoom with the wheel or pinch. J swaps maps. Arrow keys pan. The target opens exact coordinates. Dark points did not escape within the selected step count.' +
         '</p><p>' +
-        tr(
-          'Итоговый кадр считает WebAssembly с двойной точностью. При малой высоте карты этот режим включён и в движении. Выбор WebGL 2 относится к быстрому просмотру.',
-          'Wasm uses 64-bit coordinates for the final frame and for deep views during motion. The WebGL 2 setting applies to the fast preview.',
-        ) +
+        'Wasm uses 64-bit coordinates for the final frame and for deep views during motion. The WebGL 2 setting applies to the fast preview.' +
         '</p>'
       )
     },
@@ -350,7 +332,6 @@ export default async function atlas(app) {
     }
   }
   return {
-    language: panel,
     update,
     key,
     reset: () => select(0),

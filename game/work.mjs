@@ -30,7 +30,7 @@ function compare() {
   return { rows, visible: expected.count, route: expected.row.at(-1) }
 }
 onmessage = msg => {
-  const { job, source, language } = msg.data
+  const { job, source } = msg.data
   try {
     if (job === 'trial') {
       postMessage({ before: flightTrial(msg.data.original), after: flightTrial(msg.data.applied) })
@@ -49,7 +49,6 @@ onmessage = msg => {
       file: 'lab.vey',
       simd: supportsSIMD(),
       maxBytes: 64 * 1024 * 1024,
-      language,
     })
     const t = performance.now()
     if (job === 'download') {

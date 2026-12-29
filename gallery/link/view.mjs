@@ -9,7 +9,7 @@ const green = '#bdff64',
   red = '#ff8257'
 export default function make(app) {
   document.body.classList.add('wire-room')
-  const { vm, e, a, g, get, tr, $ } = app,
+  const { vm, e, a, g, get, $ } = app,
     codec = packetCodec(vm, 'Pulse')
   let loop,
     one,
@@ -29,17 +29,12 @@ export default function make(app) {
     kind = 'WebRTC'
   const ids = new Int32Array(256).fill(-1)
   const pending = new Set()
-  const send = app.button(
-    'connect',
-    () => tr('Соединить', 'Connect'),
-    () => (net ? close() : connect()),
-    'action',
-  )
+  const send = app.button('connect', 'Connect', () => (net ? close() : connect()), 'action')
   const policy = app.select(
     'policy',
     [
-      [1, () => tr('По порядку', 'Ordered')],
-      [0, () => tr('Без повторов', 'No retries')],
+      [1, () => 'Ordered'],
+      [0, () => 'No retries'],
     ],
     v => {
       mode = v === '1'
@@ -62,114 +57,79 @@ export default function make(app) {
       e.reset()
     },
   )
-  app.localize(() => {
-    policy.setAttribute('aria-label', tr('Порядок доставки WebRTC', 'WebRTC delivery order'))
-  })
-  app.localize(() => {
-    route.setAttribute('aria-label', tr('Способ связи', 'Transport'))
-  })
+
+  policy.setAttribute('aria-label', 'WebRTC delivery order')
+
+  route.setAttribute('aria-label', 'Transport')
+
   const slider = app.range(
     'jitter',
-    () => tr('Задержка', 'Delay'),
+    'Delay',
     0,
     250,
     0,
     10,
     v => (delay = v),
-    v => v + tr(' мс', ' ms'),
+    v => v + ' ms',
   )
-  app.localize(() => {
-    slider.setAttribute(
-      'aria-label',
-      tr('Искусственная задержка, мс', 'Simulated delay in milliseconds'),
-    )
+
+  slider.setAttribute('aria-label', 'Simulated delay in milliseconds')
+
+  const url = app.button('probe', 'Test HTTP', async () => {
+    if (location.protocol === 'file:') {
+      app.say('Open the hosted demo to test HTTP.')
+      return
+    }
+    const start = performance.now()
+    url.disabled = true
+    try {
+      const probe = await fetchPacket(new URL('./probe.bin', location.href), codec)
+      http = `HTTP   #${probe.seq}  ·  16 B   ${(performance.now() - start).toFixed(2)} ms`
+      app.say(http)
+    } catch {
+      app.say('HTTP test failed. Check access to probe.bin.')
+    } finally {
+      url.disabled = false
+    }
   })
-  const url = app.button(
-    'probe',
-    () => tr('Проверить HTTP', 'Test HTTP'),
-    async () => {
-      if (location.protocol === 'file:') {
-        app.say(tr('Открой сайт по HTTP или HTTPS.', 'Open the hosted demo to test HTTP.'))
-        return
-      }
-      const start = performance.now()
-      url.disabled = true
-      try {
-        const probe = await fetchPacket(new URL('./probe.bin', location.href), codec)
-        http = `HTTP   #${probe.seq}  ·  16 B   ${(performance.now() - start).toFixed(2)} ms`
-        app.say(http)
-      } catch {
-        app.say(
-          tr(
-            'Нет ответа HTTP. Проверь доступ к файлу probe.bin.',
-            'HTTP test failed. Check access to probe.bin.',
-          ),
-        )
-      } finally {
-        url.disabled = false
-      }
-    },
-  )
-  app.upload(
-    'local',
-    () => tr('Локальный отчёт', 'Load local report'),
-    '.json,application/json',
-    async f => {
-      if (f.size > 100000)
-        return app.say(
-          tr('Выбери отчёт меньше 100 КБ.', 'Choose a report smaller than 100 kB.'),
-          5500,
-        )
-      let report
-      try {
-        report = JSON.parse(await f.text())
-      } catch {
-        return app.say(
-          tr(
-            'Выбери файл local.json, созданный командой veyra-net.',
-            'Choose a local.json file created by veyra-net.',
-          ),
-          5500,
-        )
-      }
-      if (
-        report?.schema !== 'veyra.loopback.1' ||
-        report.host !== '127.0.0.1' ||
-        !Array.isArray(report.rows) ||
-        report.rows.length !== 4 ||
-        report.rows.some(
-          (r, i) =>
-            r?.label !== ['TCP', 'UDP', 'HTTP', 'WebSocket'][i] ||
-            r.bytes !== 16 ||
-            r.messages !== 36 ||
-            !Number.isFinite(r.median) ||
-            !Number.isFinite(r.p95) ||
-            r.median < 0 ||
-            r.p95 < r.median,
-        )
+  app.upload('local', 'Load local report', '.json,application/json', async f => {
+    if (f.size > 100000) return app.say('Choose a report smaller than 100 kB.', 5500)
+    let report
+    try {
+      report = JSON.parse(await f.text())
+    } catch {
+      return app.say('Choose a local.json file created by veyra-net.', 5500)
+    }
+    if (
+      report?.schema !== 'veyra.loopback.1' ||
+      report.host !== '127.0.0.1' ||
+      !Array.isArray(report.rows) ||
+      report.rows.length !== 4 ||
+      report.rows.some(
+        (r, i) =>
+          r?.label !== ['TCP', 'UDP', 'HTTP', 'WebSocket'][i] ||
+          r.bytes !== 16 ||
+          r.messages !== 36 ||
+          !Number.isFinite(r.median) ||
+          !Number.isFinite(r.p95) ||
+          r.median < 0 ||
+          r.p95 < r.median,
       )
-        return app.say(
-          tr(
-            'Нужен отчёт veyra-net с четырьмя измерениями на 127.0.0.1.',
-            'Choose a veyra-net report with all four loopback measurements.',
-          ),
-          5500,
-        )
-      local = report.rows
-    },
-  )
+    )
+      return app.say('Choose a veyra-net report with all four loopback measurements.', 5500)
+    local = report.rows
+  })
   app.button(
     'timeline',
-    () => tr('Журнал эха', 'Echo timeline'),
+    'Echo timeline',
     logPanel(app, () => capture(vm, kind, mode)),
   )
   const predictionLink = document.createElement('a')
-  app.localize(() => {
-    predictionLink.href = '../../network/index.html?loss=1' + tr('&lang=ru', '')
-  })
-  app.localize(() => {
-    predictionLink.textContent = tr('Потерять команду', 'Lose a command')
-  })
+
+  predictionLink.href = '../../network/index.html?loss=1'
+
+  predictionLink.textContent = 'Lose a command'
+
   predictionLink.id = 'flight-link'
   app.bar.appendChild(predictionLink)
   function close() {
@@ -184,7 +144,7 @@ export default function make(app) {
     net = false
     connecting = false
     send.disabled = false
-    send.textContent = tr('Соединить', 'Connect')
+    send.textContent = 'Connect'
     policy.disabled = kind === 'MessageChannel'
     route.disabled = false
   }
@@ -214,7 +174,7 @@ export default function make(app) {
     close()
     const active = runId
     connecting = send.disabled = policy.disabled = route.disabled = true
-    send.textContent = tr('Подключение…', 'Connecting…')
+    send.textContent = 'Connecting…'
     e.reset()
     last = -1
     try {
@@ -252,23 +212,20 @@ export default function make(app) {
       if (kind === 'WebRTC') delete app.c.dataset.transportError
       connecting = send.disabled = route.disabled = false
       policy.disabled = kind === 'MessageChannel'
-      send.textContent = tr('Отключить', 'Disconnect')
+      send.textContent = 'Disconnect'
     } catch (err) {
       if (active !== runId) return
       app.c.dataset.transportError = String(err)
       if (kind === 'MessageChannel') {
         close()
-        app.say(tr('Локальный канал недоступен.', 'MessageChannel is unavailable.'))
+        app.say('MessageChannel is unavailable.')
         return
       }
       close()
       route.value = 'tab'
       route.onchange()
       app.say(
-        tr(
-          'WebRTC недоступен. Нажми «Соединить» для обмена внутри вкладки без сети.',
-          'WebRTC unavailable. Connect again to use MessageChannel within this tab, without a network.',
-        ),
+        'WebRTC unavailable. Connect again to use MessageChannel within this tab, without a network.',
         5800,
       )
     }
@@ -296,26 +253,17 @@ export default function make(app) {
       area = h - top - bottom
     bounds = { y: top, h: area }
     rect(g, 0, 0, w, h, '#10151b')
-    txt(g, tr('Линия связи', 'Wire room'), m, 48, phone ? 27 : 37, paper)
-    const state = connecting
-      ? tr('СОЕДИНЕНИЕ', 'CONNECTING')
-      : net
-        ? tr('В ЭФИРЕ', 'LIVE')
-        : tr('НЕТ СВЯЗИ', 'OFFLINE')
+    txt(g, 'Wire room', m, 48, phone ? 27 : 37, paper)
+    const state = connecting ? 'CONNECTING' : net ? 'LIVE' : 'OFFLINE'
     mono(g, state, w - m, 46, 14, net ? green : grey, 'right')
     circle(g, w - m - state.length * 8.42 - 14, 46, 4, net ? green : red)
     mono(
       g,
       kind === 'MessageChannel'
-        ? tr(
-            'MessageChannel  /  внутри вкладки, без сети',
-            'MessageChannel  /  in this tab, no network',
-          )
+        ? 'MessageChannel  /  in this tab, no network'
         : net
-          ? (mode
-              ? tr('WebRTC  /  по порядку', 'WebRTC  /  ordered')
-              : tr('WebRTC  /  без повторов', 'WebRTC  /  unordered')) + tr('    16 Б', '    16 B')
-          : tr('Два узла WebRTC в одной вкладке', 'Two WebRTC peers in one tab'),
+          ? (mode ? 'WebRTC  /  ordered' : 'WebRTC  /  unordered') + '    16 B'
+          : 'Two WebRTC peers in one tab',
       m,
       phone ? 78 : 84,
       14,
@@ -373,15 +321,7 @@ export default function make(app) {
       const frame = codec.pack({ seq: 1, value: 0.5, pressed: true, lane: 1 })
       const side = Math.min(48, (width - 24) / (phone ? 8 : 16)),
         x = w / 2 - side * (phone ? 4 : 8)
-      mono(
-        g,
-        tr('ОБРАЗЕЦ ПАКЕТА', 'SAMPLE FRAME') + '  ·  Pulse[37]',
-        w / 2,
-        mid - 68,
-        phone ? 15 : 13,
-        grey,
-        'center',
-      )
+      mono(g, 'SAMPLE FRAME  ·  Pulse[37]', w / 2, mid - 68, phone ? 15 : 13, grey, 'center')
       for (let i = 0; i < 16; i++) {
         const pos = i % (phone ? 8 : 16),
           y = mid + (phone ? Math.floor(i / 8) * side - side * 0.5 : 0)
@@ -397,31 +337,17 @@ export default function make(app) {
           'center',
         )
       }
-      txt(
-        g,
-        tr('Нажми «Соединить», затем веди по полю.', 'Connect, then drag to send a signal.'),
-        w / 2,
-        mid + 70,
-        16,
-        paper,
-        'center',
-      )
+      txt(g, 'Connect, then drag to send a signal.', w / 2, mid + 70, 16, paper, 'center')
     } else {
-      mono(g, tr('ОТПРАВЛЕНО  ·  8 с', 'SENT  ·  8 s'), m + 10, top + 17, phone ? 14 : 12, green)
-      mono(g, tr('СГЛАЖЕННЫЙ ОТВЕТ', 'SMOOTHED ECHO'), m + 10, top + 37, phone ? 14 : 12, teal)
+      mono(g, 'SENT  ·  8 s', m + 10, top + 17, phone ? 14 : 12, green)
+      mono(g, 'SMOOTHED ECHO', m + 10, top + 37, phone ? 14 : 12, teal)
     }
     const y = h - bottom + 25
     const rows = [
-      [tr('Принято', 'Accepted'), get('arrived') + ' / ' + n],
-      [tr('Устарело / отказ', 'Stale / declined'), get('late') + ' / ' + get('declined')],
-      [
-        tr('Туда и обратно', 'Mean round trip'),
-        get('arrived') ? get('average').toFixed(2) + tr(' мс', ' ms') : '—',
-      ],
-      [
-        tr('Тайм-аут модели', 'Suggested timeout'),
-        get('arrived') ? get('forecast').toFixed(2) + tr(' мс', ' ms') : '—',
-      ],
+      ['Accepted', get('arrived') + ' / ' + n],
+      ['Stale / declined', get('late') + ' / ' + get('declined')],
+      ['Mean round trip', get('arrived') ? get('average').toFixed(2) + ' ms' : '—'],
+      ['Suggested timeout', get('arrived') ? get('forecast').toFixed(2) + ' ms' : '—'],
     ]
     for (const [j, [label, val]] of rows.entries()) {
       const x = m + ((j % (phone ? 2 : 4)) * width) / (phone ? 2 : 4),
@@ -438,20 +364,13 @@ export default function make(app) {
       '#304148',
     )
     if (!local) {
-      txt(
-        g,
-        tr('Локально · TCP, UDP, HTTP, WebSocket', 'Local · TCP, UDP, HTTP, WebSocket'),
-        m,
-        h - 60,
-        15,
-        grey,
-      )
+      txt(g, 'Local · TCP, UDP, HTTP, WebSocket', m, h - 60, 15, grey)
       mono(g, 'npx --offline veyra-net --json > local.json', m, h - 29, phone ? 14 : 15, green)
     } else
       for (const [j, p] of local.entries()) {
         const x = m + (j * width) / 4
         mono(g, p.label, x, h - 61, phone ? 12 : 14, paper)
-        mono(g, p.median.toFixed(1) + tr(' мкс', ' µs'), x, h - 32, phone ? 14 : 16, green)
+        mono(g, p.median.toFixed(1) + ' µs', x, h - 32, phone ? 14 : 16, green)
       }
   }
   function move(p) {
@@ -459,13 +378,6 @@ export default function make(app) {
   }
   window.addEventListener('pagehide', close)
   return {
-    language() {
-      send.textContent = connecting
-        ? tr('Подключение…', 'Connecting…')
-        : net
-          ? tr('Отключить', 'Disconnect')
-          : tr('Соединить', 'Connect')
-    },
     draw,
     update,
     press(p) {

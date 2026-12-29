@@ -262,9 +262,6 @@ footer {
 #benchmark i svg {
   height: 16px;
 }
-#language {
-  font-size: 13px;
-}
 .intro {
   position: absolute;
   left: calc(var(--x) + 1.18vw);
@@ -1336,9 +1333,6 @@ output.ok {
   .round i svg {
     width: 16px;
     height: 16px;
-  }
-  #language {
-    font-size: 11px;
   }
   #dialogLayer {
     padding: 9px;

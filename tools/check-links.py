@@ -12,7 +12,13 @@ repo = "https://github.com/veyra-lang/labs/"
 language = "https://github.com/veyra-lang/veyra/"
 root = Path("docs").resolve()
 native = set(json.loads(Path("language.lock.json").read_text())["files"])
-native.update(("compiler", "compiler/engine", "LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "Makefile", "docs", "examples", "tests", "tests/atlas"))
+native.update(("compiler", "compiler/engine", "LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "Makefile", "docs", "examples", "tests", "tests/atlas",
+               "releases", "examples/host/link", "examples/host/link/pair.rs"))
+# The two public scratch examples are mirrored alongside the compiler
+# sources. Require a real local file before accepting either project link.
+native.update(
+    path for path in ("examples/targets.vey", "examples/scratch.vey") if Path(path).is_file()
+)
 links = defaultdict(set)
 issues = set()
 ids = {}
@@ -22,6 +28,50 @@ studio_routes = {
     "studio/play.html": r"(?:tidepost|prism[1-9]?|sparks|empty)",
     "studio/start.html": r"(?:orchard|midnight|crossing|tidepost|prism|sparks)",
 }
+
+# This site also points to a separate Engine release. Keep a finite route
+# list here so an unknown repository path cannot pass as a local page.
+engine_guides = {
+    "guide/studio.html": {"", "run-studio-locally", "try-a-network-game"},
+    "guide/desktop.html": {""},
+    "guide/assets.html": {""},
+    "guide/gamepad.html": {""},
+    "guide/game-editor.html": {""},
+    "guide/motion.html": {""},
+    "guide/playtesting.html": {""},
+    "guide/prefabs.html": {""},
+    "guide/rendering.html": {""},
+    "guide/rollback.html": {""},
+    "guide/tiles.html": {""},
+    "guide/studio-offline.html": {""},
+    "guide/game-runtime.html": {""},
+    "guide/game-drawing.html": {""},
+    "guide/compare.html": {""},
+    "guide/wheel.html": {""},
+    "guide/offscreen.html": {""},
+    "guide/agents.html": {"", "jump-window"},
+    "guide/ports.html": {""},
+    "guide/lighting.html": {""},
+    "guide/island.html": {""},
+    "guide/character.html": {""},
+    "guide/": {""},
+    "compare/": {"", "time", "shipping", "workflows"},
+}
+
+def engine_reference(key, fragment):
+    if key in engine_guides:
+        return fragment in engine_guides[key]
+    if key == "wheel/":
+        return not fragment or bool(re.fullmatch(r"look=(?:[0-3][0-3]|(?:0|[1-9]|[1-3][0-9])-(?:0|[1-9]|[1-3][0-9]))", fragment))
+    if key in {"", "index.html", "studio/", "island/", "character/", "lighting/", "murmuration/"}:
+        return not fragment
+    if key == "studio/rollback.html":
+        return not fragment or bool(re.fullmatch(r"[a-z]{2}", fragment))
+    if key in studio_routes:
+        return not fragment or bool(
+            re.fullmatch(studio_routes[key] + r"(?:/[a-z]{2})?", fragment)
+        )
+    return False
 
 
 class Scan(HTMLParser):
@@ -65,7 +115,7 @@ for f in [
     Path("THIRD_PARTY.md"),
     Path("CONTRIBUTING.md"),
     *Path("manual").glob("*.md"),
-    *Path("packages").glob("*/README.md"),
+    *(path for path in Path("packages").rglob("README.md") if "node_modules" not in path.parts),
 ]:
     for href in re.findall(r"\]\(([^\s()]+)\)", f.read_text()):
         links[str(f)].add(urljoin(repo + "blob/main/" + str(f), href))
@@ -78,6 +128,15 @@ for source, targets in sorted(links.items()):
         uri = urlsplit(target)
         path = unquote(uri.path)
         if uri.hostname == "veyra-lang.github.io":
+            if uri.scheme != "https" or uri.netloc != "veyra-lang.github.io":
+                issues.add(f"{source} unexpected Pages URL {target}")
+                continue
+            if path.startswith("/engine/"):
+                if not engine_reference(path.removeprefix("/engine/"), unquote(uri.fragment)):
+                    issues.add(f"{source} unknown Engine reference {target}")
+                else:
+                    count += 1
+                continue
             if not path.startswith("/veyra/"):
                 issues.add(f"{source} escapes project path: {path}")
                 continue
@@ -122,10 +181,10 @@ for source, targets in sorted(links.items()):
                     issues.add(f"{source} missing the Last Light code panel")
                 count += 1
                 continue
-            if key == "studio/rollback.html" and fragment in {"en", "ru"}:
+            if key == "studio/rollback.html" and re.fullmatch(r"[a-z]{2}", fragment):
                 count += 1
                 continue
-            if key in studio_routes and re.fullmatch(studio_routes[key] + r"/(?:en|ru)", fragment):
+            if key in studio_routes and re.fullmatch(studio_routes[key] + r"(?:/[a-z]{2})?", fragment):
                 count += 1
                 continue
             if key in ids and fragment and key not in dynamic and fragment not in ids[key]:

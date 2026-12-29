@@ -25,18 +25,12 @@ const offset = n => (n > 0 ? '+' + n : String(n))
 
 export default async function make(app) {
   document.body.classList.add('stack')
-  const { g, e, a, get, tr, $ } = app
-  app.localize(() => {
-    $('area').setAttribute('aria-label', tr('Ночная серия', 'Night Stack'))
-  })
-  app.localize(() => {
-    document
-      .querySelector('.home')
-      .setAttribute('aria-label', tr('Veyra · Галерея', 'Veyra · Gallery'))
-  })
-  app.localize(() => {
-    $('lang').setAttribute('aria-label', tr('EN · Switch to English', 'RU · По-русски'))
-  })
+  const { g, e, a, get, $ } = app
+
+  $('area').setAttribute('aria-label', 'Night Stack')
+
+  document.querySelector('.home').setAttribute('aria-label', 'Veyra · Gallery')
+
   let split = 0.38,
     align = true,
     n = 8,
@@ -72,14 +66,9 @@ export default async function make(app) {
       : { x: W / 2, y: H / 2 }
   }
   function captions() {
-    choice(alignButton, align, tr('Совмещено', 'Aligned'), tr('Без сдвига', 'Unaligned'))
-    choice(
-      freezeButton,
-      freeze,
-      tr('Движение замерло', 'Motion frozen'),
-      tr('Усреднение', 'Motion averaged'),
-    )
-    choice(maskButton, showMask, tr('Скрыть маску', 'Hide mask'), tr('Маска', 'Show mask'))
+    choice(alignButton, align, 'Aligned', 'Unaligned')
+    choice(freezeButton, freeze, 'Motion frozen', 'Motion averaged')
+    choice(maskButton, showMask, 'Hide mask', 'Show mask')
     summary()
     dirty = true
   }
@@ -100,16 +89,13 @@ export default async function make(app) {
   }
   function summary() {
     status.textContent =
-      tr('Опорный кадр ', 'Reference frame ') +
+      'Reference frame ' +
       (focus + 1) +
-      tr('. Изменения ', '. Motion ') +
+      '. Motion ' +
       ((100 * get('marked')) / (W * H)).toFixed(1) +
       '%.' +
       (get('simulated')
-        ? tr(' Ошибка до ', ' Error before ') +
-          get('rawRms').toFixed(2) +
-          tr(', после ', ', after ') +
-          get('rms').toFixed(2)
+        ? ' Error before ' + get('rawRms').toFixed(2) + ', after ' + get('rms').toFixed(2)
         : '')
   }
   function render() {
@@ -128,9 +114,9 @@ export default async function make(app) {
   const buttons = Array.from({ length: 8 }, (_, i) => {
     const button = document.createElement('button')
     button.className = 'exposure'
-    app.localize(() => {
-      button.setAttribute('aria-label', tr('Опорный кадр ', 'Reference frame ') + (i + 1))
-    })
+
+    button.setAttribute('aria-label', 'Reference frame ' + (i + 1))
+
     button.onclick = () => choose(i)
     app.extra.append(button)
     return button
@@ -170,8 +156,7 @@ export default async function make(app) {
   }
   async function load(files) {
     const id = ++epoch
-    if (files.length < 2 || files.length > 8)
-      throw Error(tr('Отметьте от 2 до 8 кадров одной серии.', 'Select 2–8 images from one burst.'))
+    if (files.length < 2 || files.length > 8) throw Error('Select 2–8 images from one burst.')
     const stack = []
     try {
       for (const src of files) {
@@ -181,12 +166,7 @@ export default async function make(app) {
       }
     } catch {
       if (id !== epoch) return
-      throw Error(
-        tr(
-          'Не удалось прочитать серию. Проверьте снимки JPEG, PNG или WebP.',
-          'Could not open this burst. Check each JPEG, PNG or WebP image.',
-        ),
-      )
+      throw Error('Could not open this burst. Check each JPEG, PNG or WebP image.')
     }
     clearTimeout(timer)
     timer = null
@@ -196,44 +176,20 @@ export default async function make(app) {
     stack.forEach((v, i) => a.shots.set(v, i * N))
     prepare(files.length, true, true)
   }
-  app.upload('burst', () => tr('Своя серия', 'Open burst'), pictureTypes, load, true)
-  const amount = app.range(
-    'frames',
-    () => tr('Кадры', 'Frames'),
-    1,
-    8,
-    8,
-    1,
-    v => {
-      n = v
-      render()
-    },
-  )
-  const gain = app.range(
-    'grain',
-    () => tr('Шум', 'Noise'),
-    5,
-    44,
-    noise,
-    1,
-    v => {
-      noise = v
-      clearTimeout(timer)
-      timer = setTimeout(() => simulate(), 90)
-    },
-  )
-  const cutoff = app.range(
-    'cutoff',
-    () => tr('Порог', 'Threshold'),
-    8,
-    160,
-    threshold,
-    1,
-    v => {
-      threshold = v
-      render()
-    },
-  )
+  app.upload('burst', 'Open burst', pictureTypes, load, true)
+  const amount = app.range('frames', 'Frames', 1, 8, 8, 1, v => {
+    n = v
+    render()
+  })
+  const gain = app.range('grain', 'Noise', 5, 44, noise, 1, v => {
+    noise = v
+    clearTimeout(timer)
+    timer = setTimeout(() => simulate(), 90)
+  })
+  const cutoff = app.range('cutoff', 'Threshold', 8, 160, threshold, 1, v => {
+    threshold = v
+    render()
+  })
   const alignButton = app.button('align', '', () => {
     align = !align
     render()
@@ -255,63 +211,30 @@ export default async function make(app) {
     },
     'action',
   )
-  app.button(
-    'mask-png',
-    () => tr('Маска PNG', 'Mask PNG'),
-    () => {
-      flush()
-      saveCanvas(matte.canvas, 'night-motion')
-    },
-  )
+  app.button('mask-png', 'Mask PNG', () => {
+    flush()
+    saveCanvas(matte.canvas, 'night-motion')
+  })
   const guide = document.createElement('dialog')
   guide.id = 'stack-guide'
   guide.setAttribute('aria-labelledby', 'stack-heading')
-  app.markup(
-    guide,
-    tr =>
-      '<button id="stack-close" aria-label="' +
-      tr('Закрыть', 'Close') +
-      '">×</button><h2 id="stack-heading">' +
-      tr('Сохранить движение в ночной серии', 'Keep one instant from a night burst') +
-      '</h2>' +
-      '<p>' +
-      tr(
-        'Выберите опорный кадр внизу. Его положение сохраняется во всём снимке. Ползунок задаёт общее число кадров. К опорному добавляются первые остальные снимки. Уменьшите число до одного, чтобы увидеть исходник.',
-        'Choose the reference frame below. The entire result uses its coordinates. The frame count includes this exposure first, then the earliest other images. Select one frame to see the untouched exposure.',
-      ) +
-      '</p>' +
-      '<p>' +
-      tr(
-        'Включите совмещение, чтобы убрать дрожание камеры. Розовая маска отмечает цветовые изменения в блоках 3 × 3. Малый порог ловит слабое движение и часть шума. Слишком высокий оставляет шлейфы. Если половина кадров или больше отличаются, берём опорный кадр. На мятных участках отбрасываем изменившиеся кадры и усредняем остальные. Режим усреднения снимает оба ограничения.',
-        'Enable alignment to compensate for camera shake. Pink marks changes between 3 × 3 colour averages. A lower threshold detects faint motion and more noise. A high setting can miss a subject. If half the frames or more disagree, Motion frozen uses only the reference. Mint marks where a minority disagree. We average the other frames there. Motion averaged disables both filters.',
-      ) +
-      '</p>' +
-      '<p>' +
-      tr(
-        'Потяните границу для сравнения. Касание снимка перемещает лупу. Клавиши 1–8 выбирают опору. Стрелки сдвигают границу. PNG сохраняет результат без подсветки. На отдельной маске белым отмечены участки, для которых выбран только опорный кадр.',
-        'Drag the divider to compare. Tap the image to move the magnifier. Keys 1–8 select an exposure. Arrow keys move the divider. PNG saves the result without highlights. The separate mask marks in white where the reference alone is selected.',
-      ) +
-      '</p>' +
-      '<p>' +
-      tr(
-        'Для примера добавлены воздушный шар, сдвиги и шум. Ошибка измерена по цветовым каналам относительно чистой версии именно выбранного кадра. Чем меньше, тем лучше. Фон включает места, через которые шар пролетел в другие моменты.',
-        'The sample adds a balloon, jitter and grain. The errors are root mean square differences across RGB channels against the clean version of the chosen frame. Lower is better. The background includes positions occupied by the balloon in other exposures.',
-      ) +
-      '</p>' +
-      '<p>' +
-      tr(
-        'Своя серия остаётся в этой вкладке. Выберите от 2 до 8 файлов JPEG, WebP или PNG до 20 МиБ и 36 мегапикселей каждый. Снимки обрезаются по центру до 720 × 405. Сдвиг относительно первого кадра ищется в пределах ±8 пикселей. Вращение камеры, сильная смена экспозиции и параллакс могут создать ложную маску.',
-        'Your burst stays in this tab. Choose 2–8 JPEG, WebP or PNG files up to 20 MiB and 36 megapixels each. Photos are centre cropped to 720 × 405. Registration searches ±8 pixels from the first exposure. Rotation, changing exposure and parallax can create false motion.',
-      ) +
-      '</p>',
-  )
+  guide.innerHTML =
+    '<button id="stack-close" aria-label="' +
+    'Close">×</button><h2 id="stack-heading">Keep one instant from a night burst</h2><p>' +
+    'Choose the reference frame below. The entire result uses its coordinates. The frame count includes this exposure first, then the earliest other images. Select one frame to see the untouched exposure.' +
+    '</p><p>' +
+    'Enable alignment to compensate for camera shake. Pink marks changes between 3 × 3 colour averages. A lower threshold detects faint motion and more noise. A high setting can miss a subject. If half the frames or more disagree, Motion frozen uses only the reference. Mint marks where a minority disagree. We average the other frames there. Motion averaged disables both filters.' +
+    '</p><p>' +
+    'Drag the divider to compare. Tap the image to move the magnifier. Keys 1–8 select an exposure. Arrow keys move the divider. PNG saves the result without highlights. The separate mask marks in white where the reference alone is selected.' +
+    '</p><p>' +
+    'The sample adds a balloon, jitter and grain. The errors are root mean square differences across RGB channels against the clean version of the chosen frame. Lower is better. The background includes positions occupied by the balloon in other exposures.' +
+    '</p><p>' +
+    'Your burst stays in this tab. Choose 2–8 JPEG, WebP or PNG files up to 20 MiB and 36 megapixels each. Photos are centre cropped to 720 × 405. Registration searches ±8 pixels from the first exposure. Rotation, changing exposure and parallax can create false motion.' +
+    '</p>'
+
   document.body.append(guide)
   $('stack-close').onclick = () => guide.close()
-  app.button(
-    'stack-help',
-    () => tr('Метод', 'Method'),
-    () => guide.showModal(),
-  )
+  app.button('stack-help', 'Method', () => guide.showModal())
   const sample = await picture(mountain, W, H)
   a.reference.set(sample.getImageData(0, 0, W, H).data)
   function reset() {
@@ -338,22 +261,22 @@ export default async function make(app) {
     g.drawImage(original ? frames[focus] : product.canvas, box.x, box.y, box.w, box.h, x, y, bw, bh)
     if (showMask && !original) g.drawImage(overlay.canvas, box.x, box.y, box.w, box.h, x, y, bw, bh)
     g.restore()
-    const label = original ? tr('Кадр ', 'Frame ') + (focus + 1) : tr('Итог', 'Result')
+    const label = original ? 'Frame ' + (focus + 1) : 'Result'
     const width = label.length * 7 + 18
     rect(g, x + 5, y + 5, width, 20, '#12101ce6', 3)
     mono(g, label, x + 5 + width / 2, y + 15, 11, side, 'center')
   }
   function metrics(x, y, w, phone, sim, step = phone ? 24 : 35) {
-    const raw = tr('Кадр ', 'Frame ') + (focus + 1),
-      result = tr('Итог', 'Result')
+    const raw = 'Frame ' + (focus + 1),
+      result = 'Result'
     const fs = phone && !app.phone ? 11 : 13
     const l = x + w * (phone ? 0.65 : 0.68),
       r = x + w
-    mono(g, sim ? tr('ОШИБКА', 'RGB ERROR') : '720 × 405', x, y, fs, grey)
+    mono(g, sim ? 'RGB ERROR' : '720 × 405', x, y, fs, grey)
     if (sim) {
       mono(g, raw, l, y, fs, grey, 'right')
       mono(g, result, r, y, fs, mauve, 'right')
-    } else mono(g, tr('БЕЗ ЭТАЛОНА', 'NO TARGET'), r, y, fs, grey, 'right')
+    } else mono(g, 'NO TARGET', r, y, fs, grey, 'right')
     line(
       g,
       [
@@ -364,9 +287,9 @@ export default async function make(app) {
     )
     if (sim) {
       const rows = [
-        [tr('Весь кадр', 'All pixels'), 'rawRms', 'rms'],
-        [tr('Фон', 'Backdrop'), 'rawBackgroundRms', 'backgroundRms'],
-        [tr('Шар', 'Balloon'), 'rawSubjectRms', 'subjectRms'],
+        ['All pixels', 'rawRms', 'rms'],
+        ['Backdrop', 'rawBackgroundRms', 'backgroundRms'],
+        ['Balloon', 'rawSubjectRms', 'subjectRms'],
       ]
       rows.forEach(([label, a, b], i) => {
         const top = y + step * (i + 1.1)
@@ -376,12 +299,9 @@ export default async function make(app) {
       })
     } else {
       const items = [
-        [tr('Опора', 'Reference'), raw],
-        [
-          tr('Сдвиг', 'Shift'),
-          offset(a['move.dx'][focus]) + ' ' + offset(a['move.dy'][focus]) + ' px',
-        ],
-        [tr('В серии', 'In burst'), n + ' / ' + get('total')],
+        ['Reference', raw],
+        ['Shift', offset(a['move.dx'][focus]) + ' ' + offset(a['move.dy'][focus]) + ' px'],
+        ['In burst', n + ' / ' + get('total')],
       ]
       items.forEach(([label, value], i) => {
         txt(g, label, x, y + step * (i + 1.1), fs + 1, cream)
@@ -390,7 +310,7 @@ export default async function make(app) {
     }
     const percent = ((100 * get('marked')) / (W * H)).toFixed(1) + '%'
     const cy = y + step * 4.25
-    txt(g, tr('Маска движения', 'Motion mask'), x, cy, fs + 1, showMask ? pink : grey)
+    txt(g, 'Motion mask', x, cy, fs + 1, showMask ? pink : grey)
     mono(g, percent, r, cy, fs + 1, pink, 'right')
     rect(g, x, cy + 13, w, 3, '#45404e')
     rect(g, x, cy + 13, (w * get('marked')) / (W * H), 3, pink)
@@ -436,11 +356,8 @@ export default async function make(app) {
     const u = x + sw * split,
       right = x + sw + gap
     rect(g, 0, 0, w, h, '#101019')
-    if (!flat && !compact)
-      title(g, tr('Ночная серия', 'Night Stack'), x, y - (phone ? 42 : 40), phone ? 24 : 33, cream)
-    const tag = sim
-      ? tr('МОДЕЛЬ · 8 КАДРОВ', 'SIMULATED BURST')
-      : tr('ЛОКАЛЬНЫЕ КАДРЫ', 'LOCAL BURST')
+    if (!flat && !compact) title(g, 'Night Stack', x, y - (phone ? 42 : 40), phone ? 24 : 33, cream)
+    const tag = sim ? 'SIMULATED BURST' : 'LOCAL BURST'
     if (!flat && !compact)
       mono(
         g,
@@ -452,13 +369,10 @@ export default async function make(app) {
         'right',
       )
     const description = showMask
-      ? tr('Розовый · опора   Мятный · отбор кадров', 'Pink · pinned   Mint · filtered')
+      ? 'Pink · pinned   Mint · filtered'
       : freeze
-        ? tr('Опора ', 'Reference ') +
-          (focus + 1) +
-          tr(' · всего кадров ', ' · total exposures ') +
-          n
-        : tr('Усреднение · кадров ', 'Average · frames ') + n
+        ? 'Reference ' + (focus + 1) + ' · total exposures ' + n
+        : 'Average · frames ' + n
     if (flat) mono(g, description, right, y + 9, 12, grey)
     else if (phone) mono(g, description, x, y - 15, 14, grey)
     else mono(g, description, x + sw, y - 39, 14, grey, 'right')
@@ -480,9 +394,7 @@ export default async function make(app) {
     rect(g, bx, by, bw, bh, null, 0, '#fcf2dcbf', 1.25)
     g.restore()
     for (const column of [0, 1]) {
-      const label = column
-        ? (showMask ? tr('МАСКА', 'MASK') : tr('ИТОГ', 'STACK')) + ' ×' + n
-        : tr('КАДР ', 'FRAME ') + (focus + 1)
+      const label = column ? (showMask ? 'MASK' : 'STACK') + ' ×' + n : 'FRAME ' + (focus + 1)
       const width = label.length * 8.4 + 20
       const lx = column ? x + sw - width - 11 : x + 11
       if ((column ? 1 - split : split) * sw < width + 16) continue
@@ -521,36 +433,22 @@ export default async function make(app) {
       const edge = 100
       loupe(right, y + 31, edge, (edge * 84) / 92, mauve)
       metrics(right + edge + 14, y + 32, side - edge - 14, true, sim, 19)
-      if (sh > 146) txt(g, tr('Тяни границу', 'Drag the divider'), right, y + 140, 12, grey)
+      if (sh > 146) txt(g, 'Drag the divider', right, y + 140, 12, grey)
     } else if (phone) {
       const lw = Math.min(compact ? 109 : 132, sw * 0.34)
       loupe(x, y + sh + 18, lw, (lw * 84) / 92, mauve)
       metrics(x + lw + 17, y + sh + 23, sw - lw - 17, phone, sim, compact ? 20 : 24)
     } else {
       const lw = (side - 8) / 2
-      mono(g, tr('ДЕТАЛЬ    92 × 84 px', 'DETAIL    92 × 84 px'), right, y + 9, 13, grey)
+      mono(g, 'DETAIL    92 × 84 px', right, y + 9, 13, grey)
       loupe(right, y + 31, lw, (lw * 84) / 92, grey, true)
       loupe(right + lw + 8, y + 31, lw, (lw * 84) / 92, mauve)
-      txt(
-        g,
-        tr('Коснитесь снимка, чтобы сдвинуть лупу.', 'Tap the photo to move the magnifier.'),
-        right,
-        y + 193,
-        13,
-        grey,
-      )
+      txt(g, 'Tap the photo to move the magnifier.', right, y + 193, 13, grey)
       metrics(right, y + 249, side, phone, sim)
       const top = y + sh + 17
       rect(g, right, top, side, th + 23, '#1c1b2b', 7)
-      txt(g, tr('Выберите опорный кадр', 'Pick a reference frame'), right + 15, top + 22, 15, cream)
-      txt(
-        g,
-        tr('Сохранятся его ракурс и движение.', 'Keep its framing and moving subject.'),
-        right + 15,
-        top + 47,
-        13,
-        grey,
-      )
+      txt(g, 'Pick a reference frame', right + 15, top + 22, 15, cream)
+      txt(g, 'Keep its framing and moving subject.', right + 15, top + 47, 13, grey)
     }
     const ty = y + sh + padding + preview
     const coords = []
@@ -585,14 +483,8 @@ export default async function make(app) {
       )
     }
     const hint = phone
-      ? tr(
-          'Выберите кадр. Потяните границу для сравнения.',
-          'Pick a frame. Drag the divider to compare.',
-        )
-      : tr(
-          'Потяните границу для сравнения. Под кадрами указан сдвиг относительно первого снимка.',
-          'Drag the divider. Offsets below the frames are measured from the first exposure.',
-        )
+      ? 'Pick a frame. Drag the divider to compare.'
+      : 'Drag the divider. Offsets below the frames are measured from the first exposure.'
     if (!flat)
       txt(
         g,
@@ -624,7 +516,6 @@ export default async function make(app) {
   }
   reset()
   return {
-    language: captions,
     draw,
     reset,
     resize() {

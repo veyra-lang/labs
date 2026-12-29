@@ -2,9 +2,7 @@ import { instantiate, prepareFlow } from '../../src/index.mjs'
 
 const examples = __TEN__
 const guide = document.querySelector('.ten')
-const ru = guide.lang === 'ru'
-const t = (a, b) => (ru ? b : a)
-const num = (n, k = 4) => n.toLocaleString(ru ? 'ru-RU' : 'en-US', { maximumFractionDigits: k })
+const num = (n, k = 4) => n.toLocaleString('en-US', { maximumFractionDigits: k })
 const style = {
   paper: '#faf8ee',
   green: '#116450',
@@ -13,7 +11,6 @@ const style = {
   grid: '#d8dacd',
 }
 const selector = document.getElementById('ten-select')
-const language = document.getElementById('ten-lang')
 let job,
   generation = 0
 function vmFor(binary) {
@@ -161,12 +158,7 @@ function timings(art, results, vm, base) {
     board.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false')
     b.setAttribute('aria-pressed', 'true')
     status.textContent =
-      t('Press ', 'Нажатие ') +
-      press +
-      t(' · release ', ' · отпускание ') +
-      release +
-      ' · ' +
-      (safe ? t('landed', 'долетел') : t('missed', 'упал'))
+      'Press ' + press + ' · release ' + release + ' · ' + (safe ? 'landed' : 'missed')
   }
   element(board, 'span', '')
   for (let i = 0; i < 9; i++) element(board, 'span', base - 4 + i)
@@ -178,11 +170,11 @@ function timings(art, results, vm, base) {
       b.type = 'button'
       b.setAttribute(
         'aria-label',
-        t('Press ', 'Нажатие ') +
+        'Press ' +
           (base - 4 + x) +
-          t(', release ', ', отпускание ') +
+          ', release ' +
           (base + 1 + y) +
-          (safe ? t(', landed', ', долетел') : t(', missed', ', упал')),
+          (safe ? ', landed' : ', missed'),
       )
       b.setAttribute('aria-pressed', 'false')
       b.onclick = () => change(b, x, y)
@@ -211,7 +203,7 @@ function cursor(host, canvas, count, describe, vertical = false) {
   line.hidden = true
   function move() {
     const n = Number(slider.value) - 1
-    readout.textContent = t('Step ', 'Шаг ') + (n + 1) + ' · ' + describe(n)
+    readout.textContent = 'Step ' + (n + 1) + ' · ' + describe(n)
     const v = n / (count - 1)
     if (vertical) {
       line.style.marginTop = (10 + 187 * v) / 7.2 + '%'
@@ -246,45 +238,24 @@ function render(host, key, vm, value, index, params) {
         p.canvas,
         96,
         i =>
-          t('Controller ', 'Пилот ') +
-          num(a['trial.pilot'][i], 2) +
-          t(' · Replay ', ' · Повтор ') +
-          num(a['trial.replay'][i], 2),
+          'Controller ' + num(a['trial.pilot'][i], 2) + ' · Replay ' + num(a['trial.replay'][i], 2),
       )
       return (
-        t('Green · controller ', 'Зелёный · контроллер ') +
-        value +
-        '/96. ' +
-        t('Orange · replay ', 'Оранжевый · повтор ') +
-        n(a['trial.replay']) +
-        '/96.'
+        'Green · controller ' + value + '/96. ' + 'Orange · replay ' + n(a['trial.replay']) + '/96.'
       )
     }
     case 'damping':
       heatmap(host, a.history, 48, 40, a.peak)
-      cursor(
-        host,
-        host.querySelector('canvas'),
-        40,
-        i => t('Peak ', 'Отклонение ') + num(a.peak[i], 4),
-        true,
-      )
-      return (
-        t('Final peak ', 'Отклонение в конце ') +
-        num(value) +
-        t(
-          '. Green is positive, orange negative.',
-          '. Зелёный цвет означает подъём, оранжевый — спад.',
-        )
-      )
+      cursor(host, host.querySelector('canvas'), 40, i => 'Peak ' + num(a.peak[i], 4), true)
+      return 'Final peak ' + num(value) + '. Green is positive, orange negative.'
     case 'quarry':
       elevation(host, a.surface)
       return (
-        t('Removed ', 'Удалено ') +
+        'Removed ' +
         value +
-        t(' blocks. Rebuilt ', ' блоков. Обновлено ') +
+        ' blocks. Rebuilt ' +
         e.rebuilt.value +
-        t(' of 32 chunks. New faces ', ' из 32 участков. Граней ') +
+        ' of 32 chunks. New faces ' +
         e.quads.value +
         '.'
       )
@@ -293,13 +264,7 @@ function render(host, key, vm, value, index, params) {
       const clear = !e.Reef_ray(23, 10, 0, 0, 0, 1, 32)
       const roof = e.Reef_ray(23, 10, 16, 0, 1, 0, 32)
       if (!clear || !roof) throw Error('Ray checks failed')
-      return (
-        num(value) +
-        t(
-          ' triangles. Section at z = 16. The dot lies in the clear passage.',
-          ' треугольников. Срез на z = 16. Точка находится в свободном проходе.',
-        )
-      )
+      return num(value) + ' triangles. Section at z = 16. The dot lies in the clear passage.'
     }
     case 'wire':
       grid(host, 20, 'packets', (row, i) => {
@@ -312,10 +277,8 @@ function render(host, key, vm, value, index, params) {
         )
       })
       return (
-        (e.accepted.value
-          ? t('20 bytes accepted', 'Все 20 байтов приняты')
-          : t('19 of 20 bytes, update rejected', 'Пришло 19 байтов из 20. Обновление отклонено')) +
-        t('. Move ', '. Ход ') +
+        (e.accepted.value ? '20 bytes accepted' : '19 of 20 bytes, update rejected') +
+        '. Move ' +
         value +
         ' · x = ' +
         num(e.Move_x.value) +
@@ -330,21 +293,14 @@ function render(host, key, vm, value, index, params) {
         index ? 5 : 0,
         points.map(p => [p, e.clampByte(p)]),
       )
-      return (
-        t('768 trials passed. main returned ', 'Все 768 испытаний пройдены. main вернула ') +
-        value +
-        '.'
-      )
+      return '768 trials passed. main returned ' + value + '.'
     }
     case 'jump':
       timings(host, a.results, vm, params[0] ?? 16)
       return (
-        t('Successful jumps ', 'Успешные прыжки ') +
+        'Successful jumps ' +
         value +
-        t(
-          ' out of 81. Columns change the press. Rows change the release.',
-          ' из 81. По горизонтали меняется нажатие, по вертикали — отпускание.',
-        )
+        ' out of 81. Columns change the press. Rows change the release.'
       )
     case 'replay':
       grid(host, 12, 'ticks', (row, i) => {
@@ -353,10 +309,8 @@ function render(host, key, vm, value, index, params) {
         element(step, 'b', a.trace[i])
       })
       return (
-        (value
-          ? t('Missed gate at tick ', 'Пропуск на такте ') + value
-          : t('Both gates passed', 'Пройдены оба рубежа')) +
-        t('. Steps taken ', '. Сделано шагов ') +
+        (value ? 'Missed gate at tick ' + value : 'Both gates passed') +
+        '. Steps taken ' +
         a.trace[11] +
         '.'
       )
@@ -372,7 +326,7 @@ async function run(article, index) {
   const result = article.querySelector('.ten-results')
   const controls = article.querySelectorAll('button[data-option]')
   controls.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
-  result.textContent = t('Running…', 'Запускаю…')
+  result.textContent = 'Running…'
   result.dataset.state = 'running'
   art.replaceChildren()
   try {
@@ -387,18 +341,12 @@ async function run(article, index) {
       const total = claim.call('main')
       if (failures.length !== (index ? 2 : 0)) throw Error('Unexpected review result.')
       values(art, index ? 1 : 0, [
-        [t('Proposed', 'Предложено'), total],
-        [t('Required', 'Требуется'), value],
+        ['Proposed', total],
+        ['Required', value],
       ])
       caption = index
-        ? t(
-            'Rejected. Two original tests catch the change.',
-            'Правка отклонена. Оба исходных теста ловят ошибку.',
-          )
-        : t(
-            'The new test passes with the wrong answer.',
-            'Новый тест проходит с ошибочным ответом.',
-          )
+        ? 'Rejected. Two original tests catch the change.'
+        : 'The new test passes with the wrong answer.'
     } else if (key === 'lamps') {
       const backend = ['wasm', 'workers', 'webgpu'][index]
       const sample = vmFor(spec.binary)
@@ -425,13 +373,13 @@ async function run(article, index) {
         }
         caption =
           num(actual.length) +
-          t(' values checked. Last ', ' значений сверено. Последнее ') +
+          ' values checked. Last ' +
           num(actual.at(-1), 5) +
-          t('. Setup ', '. Подготовка ') +
+          '. Setup ' +
           num(setup, 2) +
-          t(' ms. Run ', ' мс. Проход ') +
+          ' ms. Run ' +
           num(work.milliseconds, 2) +
-          t(' ms including transfers.', ' мс вместе с передачей данных.')
+          ' ms including transfers.'
       } finally {
         op.dispose()
       }
@@ -445,11 +393,8 @@ async function run(article, index) {
       key === 'lamps' &&
       index === 2 &&
       /adapter|WebGPU not available|unavailable/i.test(error.message)
-        ? t(
-            'WebGPU is unavailable here. Choose one thread or three workers to compare results.',
-            'Браузер не дал доступ к WebGPU. Сравнить результаты можно в одном и трёх потоках.',
-          )
-        : t('This run could not finish. ', 'Не удалось выполнить этот запуск. ') + error.message
+        ? 'WebGPU is unavailable here. Choose one thread or three workers to compare results.'
+        : 'This run could not finish. ' + error.message
     result.dataset.state = 'error'
   }
 }
@@ -462,7 +407,6 @@ function choose() {
     else link.removeAttribute('aria-current')
   }
   selector.value = target.dataset.key
-  language.hash = target.dataset.key
   if (location.hash) {
     const top = guide.querySelector(innerWidth <= 840 ? '.ten-picker' : '.ten-layout')
     top.scrollIntoView({ block: 'start' })

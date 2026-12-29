@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../../packages/engine/render/index.mjs'
 import { lights, shards } from './blast-light.mjs'
 import { rasterScene, softwareDriver } from './blast-raster.mjs'
 import { clamp, rng, tau } from '../paint.mjs'
@@ -79,10 +79,10 @@ function evening() {
     const y = 346 + rand() * 410
     oval(x, y, 4 + rand() * 65, rand() * 1.7, '#fffada53')
   }
-  const texture = new T.CanvasTexture(sky)
-  texture.colorSpace = T.SRGBColorSpace
+  const texture = new R.Bitmap(sky)
+  texture.colorSpace = 'srgb'
   texture.generateMipmaps = false
-  texture.minFilter = T.LinearFilter
+  texture.minFilter = 'linear'
   return texture
 }
 
@@ -190,12 +190,12 @@ const painted = `
   }
 `
 function batch(scene, shape, vertexShader, uniforms, defines = {}) {
-  const g = new T.InstancedBufferGeometry()
+  const g = new R.Geometry()
   g.index = shape.index
   for (const key of ['position', 'normal', 'uv']) g.setAttribute(key, shape.attributes[key])
-  const mesh = new T.Mesh(
+  const mesh = new R.Mesh(
     g,
-    new T.ShaderMaterial({ vertexShader, fragmentShader: painted, uniforms, defines }),
+    new R.Program({ vertexShader, fragmentShader: painted, uniforms, defines }),
   )
   mesh.frustumCulled = false
   mesh.geometry.instanceCount = 0
@@ -203,14 +203,44 @@ function batch(scene, shape, vertexShader, uniforms, defines = {}) {
   return g
 }
 
-function accelerated(app, renderer, colors, sky, reduce) {
+function accelerated(app, view, colors, sky, reduce) {
+  const { renderer } = view
   const { a, e } = app
-  const scene = new T.Scene()
-  scene.background = sky
+  const scene = new R.Scene()
+  // Clip-space sky follows the same crop as the software rasterizer.
+  const horizon = new R.Mesh(
+    R.plane(2, 2),
+    new R.Program({
+      uniforms: { sky: { value: sky }, span: { value: sky.repeat }, start: { value: sky.offset } },
+      depthWrite: false,
+      vertexShader: `varying vec2 sampleAt;
+      uniform vec2 span, start;
+      void main() {
+        sampleAt = uv * span + start;
+        gl_Position = vec4(position.xy, 1., 1.);
+      }`,
+      fragmentShader: `varying vec2 sampleAt;
+      uniform sampler2D sky;
+      void main() {
+        gl_FragColor = vec4(displayRGB(texture(sky, sampleAt).rgb), 1.);
+      }`,
+    }),
+  )
+  horizon.renderOrder = -10
+  horizon.frustumCulled = false
+  scene.add(horizon)
   const activate = lights(scene, app, reduce)
-  const hills = new T.DataTexture(a.skyline, 160, 160, T.RedFormat)
+  const hills = new R.Texture(a.skyline, 160, 160, 'red')
+  hills.minFilter = hills.magFilter = 'nearest'
   const surface = {
-    palette: { value: colors.map(hex => new T.Color(hex).convertLinearToSRGB()) },
+    palette: {
+      value: new Float32Array(
+        colors.flatMap(hex => {
+          const { r, g, b } = new R.RGB(hex).convertLinearToSRGB()
+          return [r, g, b]
+        }),
+      ),
+    },
     centre: { value: null },
     target: { value: null },
     tileSize: { value: 1 },
@@ -218,26 +248,27 @@ function accelerated(app, renderer, colors, sky, reduce) {
     wave: { value: -1 },
     ember: { value: 0 },
   }
-  const terrain = batch(scene, new T.PlaneGeometry(), faceShader, surface, { LAND: 1 })
-  const rubble = batch(scene, new T.BoxGeometry(), rockShader, { palette: surface.palette })
-  const cells = new T.InstancedBufferAttribute(
+  const terrain = batch(scene, R.plane(), faceShader, surface, { LAND: 1 })
+  const rubble = batch(scene, R.box(), rockShader, { palette: surface.palette })
+  const cells = new R.InstanceAttribute(
     new Uint8Array(a.crust.buffer, a.crust.byteOffset, 4 * a.crust.length),
     4,
-  ).setUsage(T.DynamicDrawUsage)
+  ).setUsage(R.DynamicDrawUsage)
   terrain.setAttribute('packedFace', cells)
-  const instances = new T.InstancedInterleavedBuffer(a.fragment, 8).setUsage(T.StreamDrawUsage)
-  rubble.setAttribute('pose', new T.InterleavedBufferAttribute(instances, 4, 0))
-  rubble.setAttribute('rotation', new T.InterleavedBufferAttribute(instances, 4, 4))
+  const instances = new R.InstanceBuffer(a.fragment, 8).setUsage(R.StreamDrawUsage)
+  rubble.setAttribute('pose', instances.field(4, 0))
+  rubble.setAttribute('rotation', instances.field(4, 4))
   const launch = shards(scene, app, surface.palette)
-  const release = new T.InstancedBufferAttribute(a.departure, 1).setUsage(T.DynamicDrawUsage)
+  const release = new R.InstanceAttribute(a.departure, 1).setUsage(R.DynamicDrawUsage)
   terrain.setAttribute('releaseTick', release)
   let lastTime = -1,
     first = true,
     seen = false,
     submitted = 0
-  function size(w, h, pixels) {
-    renderer.setPixelRatio(Math.min(app.ratio, Math.sqrt(pixels / (w * h))))
-    renderer.setSize(w, h, false)
+  let budget
+  function size(_w, _h, pixels) {
+    budget = pixels
+    view.fit(budget)
   }
   function ground() {
     terrain.instanceCount = e.crustCount.value
@@ -274,6 +305,7 @@ function accelerated(app, renderer, colors, sky, reduce) {
     lastTime = local
     activate(age, wave >= 0, first)
     submitted = launch(first)
+    view.fit(budget)
     renderer.render(scene, camera)
     first = false
   }
@@ -308,19 +340,19 @@ function accelerated(app, renderer, colors, sky, reduce) {
 export function blastScene(app, view, colors) {
   const { a, e } = app
   const renderer = view.renderer
-  const camera = new T.PerspectiveCamera(44, 1, 0.4, 560)
+  const camera = new R.Perspective(44, 1, 0.4, 560)
   const sky = evening()
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const centre = new T.Vector3()
-  const target = new T.Vector3(-3, -3, -3)
+  const centre = new R.Vec3()
+  const target = new R.Vec3(-3, -3, -3)
   let device = softwareDriver(renderer)
     ? rasterScene(app, colors, sky, reduce)
-    : accelerated(app, renderer, colors, sky, reduce)
+    : accelerated(app, view, colors, sky, reduce)
   const memory = a.crust.buffer
   const pathLength = a._seq_paths_data.length
-  const ray = new T.Vector3()
-  const eye = new T.Vector3()
-  const focus = new T.Vector3(80, 31, 80)
+  const ray = new R.Vec3()
+  const eye = new R.Vec3()
+  const focus = new R.Vec3(80, 31, 80)
   let yaw = 0,
     elevation = 0,
     zoom = 1,

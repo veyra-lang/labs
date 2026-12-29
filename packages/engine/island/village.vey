@@ -1,0 +1,232 @@
+fn plot(u: int, v: int, w: int, d: int, h: int, r: int, c: int, turn: int = 0) {
+    let n = addHouse(u, v, w, d, c)
+    if n >= 0 {
+        storeHome(n, u, v, w, d, h, r, c, turn)
+    }
+}
+
+fn grove(u: int, v: int, kind: int) {
+    stroke(u, v, kind, 0)
+}
+
+pub fn village() {
+    emptyIsland(3721)
+    // The azur stream enters the western end of a little crescent bay.
+    paintLine(15, 1, 13, 9, CANAL, 1)
+    paintLine(13, 9, 15, 16, CANAL, 1)
+    paintLine(15, 16, 14, 21, CANAL, 1)
+    paintLine(14, 21, 17, 26, CANAL, 1)
+    paintLine(17, 26, 18, 33, CANAL, 1)
+    paintLine(18, 33, 19, 37, CANAL, 1)
+    // Streets. A canal always wins under a bridge, so streets stop at banks.
+    paintLine(19, 23, 37, 23, PATH, 0)
+    paintLine(25, 11, 25, 24, PATH, 0)
+    paintLine(31, 13, 31, 20, PATH, 0)
+    paintLine(24, 22, 32, 14, PATH, 0)
+    paintLine(18, 14, 34, 14, PATH, 0)
+    paintLine(34, 14, 37, 24, PATH, 0)
+    paintLine(23, 25, 29, 25, QUAY, 1)
+    paintLine(8, 15, 8, 26, PATH, 0)
+    paintLine(8, 21, 11, 21, PATH, 0)
+    paintLine(18, 21, 24, 21, PATH, 0)
+    paintLine(20, 25, 22, 25, PATH, 0)
+    paintLine(32, 23, 36, 26, PATH, 0)
+    paintLine(36, 26, 39, 26, PATH, 0)
+    // Houses may be rearranged, pulled taller or removed at any time.
+    plot(19, 15, 5, 5, 18, 9, 0)
+    plot(26, 16, 5, 4, 12, 8, 2)
+    plot(31, 16, 4, 4, 17, 5, 1, 1)
+    plot(18, 9, 6, 4, 13, 10, 1)
+    plot(26, 9, 4, 4, 20, 9, 3)
+    plot(30, 8, 5, 5, 13, 9, 0)
+    plot(24, 5, 4, 3, 11, 7, 0)
+    plot(36, 14, 4, 5, 10, 8, 3)
+    plot(6, 16, 5, 4, 12, 8, 2)
+    plot(8, 23, 3, 3, 14, 6, 1)
+    plot(33, 24, 3, 3, 9, 7, 0)
+    // A damask garden and cypresses leave an open building plot to the west.
+    paintLine(18, 20, 22, 20, FLOWERS, 0)
+    paintLine(26, 21, 32, 21, FLOWERS, 0)
+    paintLine(10, 12, 11, 14, FLOWERS, 0)
+    paintLine(6, 28, 12, 28, FLOWERS, 0)
+    paintLine(35, 21, 40, 22, FLOWERS, 0)
+    paintLine(19, 7, 22, 7, FLOWERS, 0)
+    paintLine(28, 15, 30, 15, FLOWERS, 0)
+    paintLine(22, 12, 24, 12, FLOWERS, 0)
+    paintLine(16, 18, 18, 17, FLOWERS, 0)
+    grove(8, 12, LIMON);
+    grove(10, 11, OLIVE);
+    grove(9, 14, PINE)
+    grove(8, 28, OLIVE);
+    grove(11, 26, LIMON);
+    grove(13, 29, OLIVE)
+    grove(6, 22, PINE);
+    grove(5, 20, PINE);
+    grove(4, 17, OLIVE)
+    grove(19, 22, LIMON);
+    grove(17, 18, PINE);
+    grove(17, 16, PINE)
+    grove(19, 13, OLIVE);
+    grove(17, 9, LIMON);
+    grove(21, 6, PINE)
+    grove(24, 15, PINE);
+    grove(29, 6, OLIVE);
+    grove(27, 14, POT)
+    grove(27, 21, LIMON);
+    grove(25, 20, POT);
+    grove(31, 20, PINE)
+    grove(35, 12, PINE);
+    grove(36, 12, PINE);
+    grove(34, 14, LIMON)
+    grove(41, 17, OLIVE);
+    grove(39, 20, PINE);
+    grove(38, 23, LIMON)
+    grove(37, 28, OLIVE);
+    grove(38, 29, PINE);
+    grove(35, 27, POT)
+    grove(33, 20, OLIVE);
+    grove(22, 26, POT);
+    grove(23, 27, POT)
+    addBridge(11, 21, 18, 21)
+    addBridge(10, 14, 18, 14)
+    restartWalk()
+    setSun(16.3)
+    seal()
+}
+
+fn quay() {
+    let x = 1.28
+    let z = 4.26
+    let h = ground(x, z) + .12
+    origin(x, h, z, .0)
+    for k in 0..15 {
+        let f = real(k) / 14.0
+        block(rgb(WOOD, 0xeeb670, gardenSeed.real()), .0,
+            -f * .47, .269 * real(k), 1.62, .14, .255)
+    }
+    for k in 0..4 {
+        for j in 0..2 {
+            let px = j == 0 ? -.76 : .76
+            let y = 1.04 - .18 * real(k)
+            post(BRANCH, px, -.69, real(k) * 1.22, .15, y + 1.43)
+            post(0xffde9c, px, -.19 - .11 * real(k), real(k) * 1.22, .177, .09)
+        }
+    }
+    block(WOOD, .42, -.071, 2.6, .68, .43, .65)
+    block(0xf6c479, .42, .13, 2.6, .69, .068, .66)
+    jar(-.48, -.04, .186, .39, CLAY)
+}
+
+fn parasol(x: real, z: real, c: int) {
+    let y = ground(x, z)
+    origin(x, y, z, .0)
+    post(BRANCH, .0, .76, .0, .076, 1.52)
+    post(0xf9dfaa, .0, .49, .0, .87, .098)
+    for i in 0..3 {
+        let a = real(i) * SUN / 3.0
+        let px = .64 * sin(a)
+        let pz = .64 * cos(a)
+        post(BRANCH, px, .141, pz, .085, .282)
+        post(c, px, .29, pz, .41, .094)
+    }
+    for i in 0..12 {
+        let a = real(i) * SUN / 12.0
+        let color = i % 2 == 0 ? PLASTER : c
+        piece(CLOTH, color, .0, 1.53, .0, 2.17, .48, 2.17, a)
+        ball(color, .92 * sin(a), 1.51, .92 * cos(a), .51, .185, .51)
+    }
+    post(HONEY, .0, 2.055, .0, .128, .21)
+}
+
+fn drawStreets() {
+    for k in 0..SITE {
+        if busy[k] > 0 || pathAt[k] > 0 {
+            continue
+        }
+        if ink[k] == PATH || ink[k] == QUAY {
+            paving(k % IX, k / IX, k)
+        }
+    }
+    for k in 0..SITE {
+        if busy[k] > 0 || pathAt[k] > 0 {
+            continue
+        }
+        if ink[k] >= LIMON && ink[k] <= POT && ink[k] != QUAY {
+            plantAt(k % IX, k / IX, k)
+        }
+    }
+    // A dense bed shares one plant cluster for each marked tile.
+    var blossomsLeft = PARTS - 2400 - countParts()
+    for k in 0..SITE {
+        if busy[k] > 0 || pathAt[k] > 0 || ink[k] != FLOWERS || blossomsLeft < 2 {
+            continue
+        }
+        let n = blossomsLeft > 1600 ? 6 : 1
+        let x = center(k % IX)
+        let z = middle(k / IX)
+        gardenSeed.seed(roundSeed + 451 + 3539 * k)
+        blossoms(x, ground(x, z), z, n, k % 6)
+        blossomsLeft -= n * 2
+    }
+}
+
+fn countParts() -> int = partCount
+// Bake a small light field once per plan, including moved doors and windows.
+// The renderer scales the result across dusk, night and dawn.
+fn eveningLight() {
+    for i in 0..SAMPLES {
+        soil[i].warmth = .0
+        soil[i].lightY = .0
+    }
+    for i in 0..partCount {
+        let lamp = part[i].kind == LANTERN
+        if !lamp && part[i].kind != WINDOW {
+            continue
+        }
+        let px = part[i].x
+        let pz = part[i].z
+        let u = IX + int(px * 2.0 / STEP)
+        let v = IZ + int(pz * 2.0 / STEP)
+        let range = lamp ? 3.18 : 2.18
+        let power = lamp ? 1.0 : .57
+        for b in max(0, v - 10)..min(PZ, v + 11) {
+            for a in max(0, u - 10)..min(PX, u + 11) {
+                let q = delta(px, pz,
+                    real(a - IX) * STEP * .5, real(b - IZ) * STEP * .5)
+                let k = a + PX * b
+                let intensity = power * sqr(max(.0, 1.0 - q / sqr(range)))
+                if intensity > soil[k].warmth {
+                    soil[k].warmth = intensity
+                    soil[k].lightY = part[i].y
+                }
+            }
+        }
+    }
+}
+
+pub fn buildVillage() -> int {
+    partCount = 0
+    overflow = false
+    modelOwner = -1
+    gardenSeed.seed(roundSeed)
+    tower()
+    windmill(MILL_X, MILL_Z)
+    quay()
+    for i in 0..HOMES {
+        drawHouse(i)
+    }
+    for i in 0..BRIDGES {
+        drawBridge(i)
+    }
+    if busy[index(29, 25)] == 0 {
+        parasol(3.43, 3.54, CLAY)
+    }
+    if busy[index(20, 25)] == 0 {
+        parasol(-2.61, 3.54, OCEAN)
+    }
+    drawStreets()
+    coastLife()
+    eveningLight()
+    fixedCount = partCount
+    return partCount
+}

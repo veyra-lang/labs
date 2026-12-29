@@ -4,11 +4,20 @@ import assert from 'node:assert/strict'
 import { inputs, forTiming } from '../../bench/atlas/inputs.mjs'
 import { evidence } from './standings.mjs'
 
-const withoutSamples = ({ raw, ...values }) => values
+const withoutSamples = ({ raw, elapsedNs, probes, ...values }) => ({
+  ...values,
+  ...(elapsedNs
+    ? {
+        medianBatch: [...elapsedNs].sort((a, b) => a - b)[elapsedNs.length >> 1],
+        attempts: probes.length,
+      }
+    : {}),
+})
 function compact(record, target) {
   const standings = evidence(record, target)
   return {
     standings,
+    pairedMedian: record.pairedMedian,
     results: Object.fromEntries(
       Object.entries(record.results).map(([name, value]) => [name, withoutSamples(value)]),
     ),
@@ -34,6 +43,8 @@ export function prepareProfiles(reports, stories, fixtures) {
       'os',
       'rounds',
       'ms',
+      'protocol',
+      'calibration',
       'seeds',
       'tools',
       'options',
@@ -57,6 +68,8 @@ export function prepareProfiles(reports, stories, fixtures) {
     seeds: base.seeds,
     rows: base.rows.map(({ web, native, ...row }, i) => ({
       ...row,
+      // The historical report labels this checksum as a mean, but the result is the sum.
+      title: row.id === 'mad' ? 'Sum of absolute deviations from the integer mean' : row.title,
       story: stories[i],
       runs: reports.map(r => ({
         web: compact(r.rows[i].web, 'web'),

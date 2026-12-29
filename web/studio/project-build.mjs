@@ -6,19 +6,17 @@ import { strFromU8, strToU8 } from 'fflate'
 import { readFileSync as read, lstatSync, readdirSync } from 'node:fs'
 import ts from 'typescript-compat'
 import { engineFiles } from '../../tools/engine-files.mjs'
+import { addPortKit } from '../../packages/studio/ports/archive.mjs'
 
 await init
 const json = data => strToU8(JSON.stringify(data, null, 2) + '\n')
 const local = 'vendor/veyra/'
-const rounded = 'three/addons/geometries/RoundedBoxGeometry.js'
 const aliases = new Map([
   ['@veyra-lang/veyra', '#veyra'],
   ['@veyra-lang/veyra/trace', '#veyra/trace'],
   ['@veyra-lang/veyra/review', '#veyra/review'],
   ['@veyra-lang/veyra/native', '#veyra/native'],
   ['fflate', '#fflate'],
-  ['three', '#three'],
-  [rounded, '#rounded-box'],
 ])
 
 function compiler(files, pkg) {
@@ -35,6 +33,7 @@ function compiler(files, pkg) {
   }
   for (const file of [
     'LICENSE',
+    'compiler/UNICODE-LICENSE.txt',
     'compiler/browser.mjs',
     'compiler/browser.d.mts',
     'compiler/veyrac.wasm',
@@ -95,7 +94,7 @@ async function platform(stage) {
   )
   const bundle = await build({
     stdin: { contents: dependencies.join('\n'), resolveDir: process.cwd() },
-    banner: { js: '// Geometry and compression for local builds. See CREDITS.txt for licences.' },
+    banner: { js: '// Compression for local builds. See CREDITS.txt for licences.' },
     bundle: true,
     format: 'esm',
     platform: 'browser',
@@ -123,7 +122,7 @@ export async function projectTools(files, config, stage) {
   files['vendor/platform.mjs'] = await platform(stage)
   files['build-support.mjs'] = read('web/studio/build-support.mjs')
   const shared = name => ({ node: './vendor/platform.mjs', default: name })
-  const { esbuild, fflate, three } = config.devDependencies
+  const { esbuild, fflate } = config.devDependencies
   files['package.json'] = json({
     name: stage ? 'veyra-game' : 'studio-project',
     private: true,
@@ -139,10 +138,9 @@ export async function projectTools(files, config, stage) {
       '#veyra': './vendor/veyra/src/index.mjs',
       '#veyra/*': './vendor/veyra/src/*.mjs',
       '#fflate': shared('fflate'),
-      '#three': shared('three'),
-      ...(stage ? { '#rounded-box': shared(rounded) } : {}),
     },
-    dependencies: { '@veyra-lang/veyra': 'file:vendor/veyra', three, fflate },
+    dependencies: { '@veyra-lang/veyra': 'file:vendor/veyra', fflate },
     devDependencies: { esbuild },
   })
+  await addPortKit(files, stage, build)
 }

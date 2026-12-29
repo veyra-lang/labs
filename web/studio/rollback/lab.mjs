@@ -2,10 +2,10 @@ import { Rollback, readMatch, verifyMatch } from '@veyra-lang/engine/rollback'
 
 export const settings = Object.freeze({ hz: 60, frames: 1200, prediction: 36 })
 export const roster = Object.freeze([
-  { name: 'Marigold|Бархатец', tint: '#ffd061', dark: '#783a16', light: '#fff3ae' },
-  { name: 'Mint|Мята', tint: '#64eedb', dark: '#00555d', light: '#ddffea' },
-  { name: 'Poppy|Мак', tint: '#ff8c95', dark: '#7a2147', light: '#ffe5cd' },
-  { name: 'Iris|Ирис', tint: '#c0b2ff', dark: '#35246d', light: '#fff5ff' },
+  { name: 'Marigold', tint: '#ffd061', dark: '#783a16', light: '#fff3ae' },
+  { name: 'Mint', tint: '#64eedb', dark: '#00555d', light: '#ddffea' },
+  { name: 'Poppy', tint: '#ff8c95', dark: '#7a2147', light: '#ffe5cd' },
+  { name: 'Iris', tint: '#c0b2ff', dark: '#35246d', light: '#fff5ff' },
 ])
 export const score = snapshot =>
   Array.from(snapshot.fields['moth.score'].subarray(0, snapshot.values.pilots))

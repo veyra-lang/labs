@@ -1,0 +1,396 @@
+// A vertical capsule, measured from the soles. Shrinking never moves the
+// feet. Attempting to stand under a low ceiling keeps the shorter shape.
+const POST_JUMP = 1
+const POST_RUN = 2
+const POST_CROUCH = 4
+const POST_GLIDE = 8
+const POST_TRACK = 16
+const POST_WORLD = 32
+
+state radius = .285
+state stature = 1.38
+state lowHeight = .83
+state bodyHeight = 1.38
+state strideHeight = .31
+state speed = 4.62
+state runRatio = 1.49
+state gravity = 19.2
+state jumpSpeed = 7.24
+state brake = 29.0
+state acceleration = 24.0
+state flightSpeed = 6.83
+state drift = -1.23
+state breeze = .0
+state px = .0
+state py = .0
+state pz = .0
+state vx = .0
+state vy = .0
+state vz = .0
+state heading = 3.14159265
+state grounded = false
+state support = -1
+state stepsOff = 0
+state bufferJump = 0
+state held = false
+state squeezed = false
+state crouched = false
+state wingOpen = false
+state glideAge = 0
+state hangTime = 0
+state jumps = 0
+state glides = 0
+state landing = 0
+state landForce = .0
+state impact = 0
+state speedNow = .0
+state directionX = .0
+state directionZ = .0
+state wishSpeed = .0
+state wingLift = .0
+state impulse = .0
+state freeGravity = .0
+state inWind = false
+state buttonsHeld = 0
+state turnNow = .0
+
+pub fn body(height: real, width: real, low: real, step: real) {
+    stature = clamp(height, .72, 2.4)
+    radius = clamp(width, .12, min(.53, stature * .39))
+    lowHeight = clamp(low, 2.0 * radius + .02, stature)
+    strideHeight = clamp(step, .0, .58)
+}
+
+pub fn movement(walk: real, run: real, jump: real, down: real,
+    thrust: real, drag: real, fall: real) {
+    speed = clamp(walk, .25, 36.0)
+    runRatio = clamp(run, 1.0, 2.1)
+    jumpSpeed = clamp(jump, 1.0, 40.0)
+    gravity = clamp(down, 1.0, 80.0)
+    acceleration = clamp(thrust, 3.0, 125.0)
+    brake = clamp(drag, 3.0, 125.0)
+    fallLimit = fall
+}
+
+pub fn glider(cruise: real, sink: real, wind: real) {
+    flightSpeed = clamp(cruise, 2.0, 15.0)
+    drift = -clamp(sink, .38, 5.0)
+    breeze = clamp(wind, -9.0, 9.0)
+}
+
+pub fn capsuleHits(i: int, x: real, y: real, z: real, h: real, r: real) -> bool {
+    if !item[i].enabled {
+        return false
+    }
+    let flat = lateral(i, x, z)
+    if flat >= r * r - POST_EPS {
+        return false
+    }
+    let high = surfaceY(i, x, z)
+    let low = high - item[i].height
+    let gap = max(.0, max(y + r - high, low - (y + h - r)))
+    return flat + gap * gap < r * r - POST_EPS
+}
+
+pub fn room(x: real, y: real, z: real, h: real) -> bool {
+    for k in 0..solidCount {
+        if capsuleHits(solid[k], x, y, z, h, radius) {
+            return false
+        }
+    }
+    return true
+}
+
+fn moveTo(x: real, z: real) -> bool {
+    var y = py
+    if grounded && vy <= .0 {
+        for k in 0..solidCount {
+            let i = solid[k]
+            if !item[i].enabled || lateral(i, x, z) >= radius * radius - POST_EPS {
+                continue
+            }
+            let high = surfaceY(i, x, z)
+            if high > y && high <= py + strideHeight + POST_EPS {
+                y = high
+            }
+        }
+    }
+    if !room(x, y, z, bodyHeight) {
+        return false
+    }
+    px = x
+    pz = z
+    py = y
+    return true
+}
+
+fn vertical(delta: real) {
+    let before = grounded
+    let contact = radius * radius - POST_EPS
+    var upper = 100000.0
+    var lower = -100000.0
+    var base = -1
+    for k in 0..solidCount {
+        let i = solid[k]
+        if !item[i].enabled || lateral(i, px, pz) >= contact {
+            continue
+        }
+        let top = surfaceY(i, px, pz)
+        let bottom = top - item[i].height
+        if top <= py + POST_EPS && top > lower {
+            lower = top
+            base = i
+        }
+        if bottom >= py + bodyHeight - POST_EPS {
+            upper = min(upper, bottom - bodyHeight)
+        }
+    }
+    let settle = before && delta <= .0 ? min(strideHeight, .16) : POST_EPS
+    if base >= 0 && py + delta <= lower + settle {
+        if !before {
+            landing = 24
+            landForce = sat(abs(vy) * .103)
+        }
+        grounded = true
+        support = base
+        stepsOff = 0
+        hangTime = 0
+        py = lower
+        vy = .0
+    } else {
+        grounded = false
+        support = -1
+        stepsOff += 1
+        hangTime += 1
+        py += delta
+        if py > upper {
+            py = upper
+            vy = min(vy, .0)
+        }
+    }
+}
+
+pub fn warp(x: real, y: real, z: real, yaw: real) {
+    px = x
+    py = y
+    pz = z
+    vx = .0
+    vy = .0
+    vz = .0
+    heading = yaw
+    crouched = false
+    squeezed = false
+    bodyHeight = stature
+    if !room(px, py, pz, stature) && room(px, py, pz, lowHeight) {
+        crouched = true
+        bodyHeight = lowHeight
+    }
+    held = false
+    stepsOff = 99
+    bufferJump = 0
+    wingOpen = false
+    glideAge = 0
+    landing = 0
+    support = -1
+    grounded = false
+    hangTime = 0
+    vertical(.0)
+    landing = 0
+}
+
+fn respawn() {
+    let i = checkpoint >= 0 ? checkpoint : playerId
+    warp(item[i].x, item[i].y + .012, item[i].z, 3.14159265)
+    deaths += 1
+    impact = 60
+    signal(4, i)
+    resetLens()
+    resetTail()
+    refreshTarget()
+}
+
+fn carry() -> bool {
+    if support >= 0 && item[support].enabled && moving[support] == 1 {
+        px += item[support].dx
+        py += item[support].dy
+        pz += item[support].dz
+    }
+    if room(px, py, pz, bodyHeight) {
+        return true
+    }
+    if room(px, py, pz, lowHeight) {
+        bodyHeight = lowHeight
+        crouched = true
+        return true
+    }
+    // A lift can push a grounded rider against a wall or an overhang.
+    // First try to step onto its cap, then resolve the smaller side.
+    for k in 0..solidCount {
+        let i = solid[k]
+        if !capsuleHits(i, px, py, pz, bodyHeight, radius) {
+            continue
+        }
+        let cap = surfaceY(i, px, pz)
+        if cap <= py + strideHeight && room(px, cap, pz, bodyHeight) {
+            py = cap
+            return true
+        }
+        let dx = px - item[i].x
+        let dz = pz - item[i].z
+        let stepX = item[i].width * .5 + radius - abs(dx) + POST_EPS
+        let stepZ = item[i].depth * .5 + radius - abs(dz) + POST_EPS
+        if stepX < stepZ {
+            px += dx < .0 ? -stepX : stepX
+        }
+        else {
+            pz += dz < .0 ? -stepZ : stepZ
+        }
+    }
+    return room(px, py, pz, bodyHeight)
+}
+
+fn sensors() {
+    var exit = -1
+    for k in 0..triggerCount {
+        let i = trigger[k]
+        if !item[i].enabled {
+            continue
+        }
+        if lateral(i, px, pz) > sqr(radius + .038) ||
+            py + bodyHeight < item[i].y - .08 || py > item[i].y + item[i].height + .04 {
+            continue
+        }
+        let kind = item[i].kind
+        if kind == LIGHT {
+            item[i].enabled = false
+            collected += 1
+            signal(1, i)
+            refreshTarget()
+        } else if kind == PORTAL {
+            exit = i
+        }
+        else if kind == HAZARD && impact == 0 {
+            respawn();
+            return
+        }
+        else if kind == FLAG && checkpoint != i {
+            checkpoint = i
+            signal(3, i)
+        } else if kind == PAD && vy <= .0 && py >= item[i].y - .09 {
+            vy = max(jumpSpeed, item[i].force)
+            grounded = false
+            support = -1
+            stepsOff = 99
+            hangTime = 1
+            signal(2, i)
+        } else if kind == SWITCH && !item[i].active {
+            item[i].active = true
+            for j in 0..solidCount {
+                let b = solid[j]
+                if item[b].kind == DOOR && item[b].channel == item[i].channel {
+                    item[b].enabled = false
+                }
+            }
+            layoutRevision += 1
+            signal(5, i)
+            refreshTarget()
+        }
+    }
+    if exit >= 0 && collected >= goalCount && victory == 0 {
+        victory = max(1, tick)
+        signal(6, exit)
+    }
+}
+
+fn motor(horizontal: real, forward: real, buttons: int) {
+    buttonsHeld = buttons
+    let jump = (buttons & POST_JUMP) != 0
+    if jump && !held {
+        bufferJump = 15
+    }
+    held = jump
+    if bufferJump > 0 {
+        bufferJump -= 1
+    }
+    if impact > 0 {
+        impact -= 1
+    }
+    if landing > 0 {
+        landing -= 1
+    }
+    squeezed = !room(px, py, pz, stature)
+    crouched = (buttons & POST_CROUCH) != 0 || squeezed
+    bodyHeight = crouched ? lowHeight : stature
+    let size = length2(horizontal, forward)
+    let factor = 1.0 / max(size, 1.0)
+    if (buttons & POST_WORLD) != 0 {
+        directionX = horizontal * factor
+        directionZ = forward * factor
+    } else {
+        directionX = (horizontal * cos(orbitYaw) - forward * sin(orbitYaw)) * factor
+        directionZ = (-horizontal * sin(orbitYaw) - forward * cos(orbitYaw)) * factor
+    }
+    let wing = !grounded && !crouched &&
+        (buttons & POST_GLIDE) != 0 && hangTime > 10 && vy < 1.6
+    if wing && !wingOpen {
+        glides += 1
+    }
+    wingOpen = wing
+    glideAge = wing ? glideAge + 1 : 0
+    wishSpeed = wing ? flightSpeed : speed * (
+        crouched ? .48 : (buttons & POST_RUN) != 0 ? runRatio : 1.0)
+    impulse = jumpSpeed
+    freeGravity = gravity
+    wingLift = drift
+    inWind = false
+    onControl()
+    wishSpeed = clamp(wishSpeed, .0, 48.0)
+    impulse = clamp(impulse, .0, 40.0)
+    freeGravity = clamp(freeGravity, .0, 96.0)
+    wingLift = clamp(wingLift, -10.0, 5.0)
+    if bufferJump > 0 && stepsOff <= 12 && !squeezed && !crouched {
+        vy = impulse
+        grounded = false
+        stepsOff = 99
+        support = -1
+        bufferJump = 0
+        jumps += 1
+        hangTime = 0
+        landing = 0
+    }
+    let desiredX = directionX * wishSpeed + (wing ? breeze : .0)
+    let desiredZ = directionZ * wishSpeed
+    let power = grounded ? (size > .04 ? acceleration : brake) : wing ? 17.0 : 12.0
+    let distance = length2(desiredX - vx, desiredZ - vz)
+    let blend = min(1.0, power * POST_DT / max(.0001, distance))
+    vx = mix(vx, desiredX, blend)
+    vz = mix(vz, desiredZ, blend)
+    if wing {
+        vy = approach(vy, wingLift, 17.0)
+    }
+    else {
+        vy = max(-35.0, vy - freeGravity * POST_DT)
+    }
+    let startX = px
+    let startZ = pz
+    // Subdivision keeps the most permissive movement presets from skipping
+    // narrow barriers in imported scenes.
+    let count = clamp(int(ceil(max(abs(vx), abs(vz)) * POST_DT / (radius * .72))), 1, 8)
+    let dt = POST_DT / real(count)
+    repeat count {
+        if !moveTo(px + vx * dt, pz) {
+            vx = .0
+        }
+        if !moveTo(px, pz + vz * dt) {
+            vz = .0
+        }
+    }
+    vertical(vy * POST_DT)
+    if grounded {
+        wingOpen = false
+    }
+    speedNow = length2(px - startX, pz - startZ) / POST_DT
+    let angle = speedNow > .16 ? angleDelta(atan2(vx, vz) - heading) : .0
+    turnNow = damp(turnNow, angle, 9.0)
+    heading = angleDelta(heading + clamp(angle, -.118, .118))
+}

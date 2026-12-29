@@ -8,16 +8,27 @@ const text = (id, value) => {
   const item = $(id)
   if (item.textContent !== String(value)) item.textContent = value
 }
+// The hosted editor adds install metadata for the whole Studio. A saved
+// one-file game must not request neighbouring files when opened locally.
+function standalonePage() {
+  const page = document.documentElement.cloneNode(true)
+  for (const link of page.querySelectorAll(
+    'head link[rel="manifest"], head link[rel="apple-touch-icon"]',
+  ))
+    link.remove()
+  const policy = page.querySelector('meta[http-equiv="Content-Security-Policy"]')
+  if (policy) policy.content = policy.content.replace(" manifest-src 'self';", '')
+  return '<!doctype html>\n' + page.outerHTML
+}
 function boot() {
   // Capture the clean project once. Room codes, temporary addresses,
   // recordings and unsaved editor text must never enter a standalone page.
-  const pristine = '<!doctype html>\n' + document.documentElement.outerHTML
+  const pristine = standalonePage()
   const original = new TextDecoder().decode(
     Uint8Array.from(atob($('rules').textContent.trim()), c => c.charCodeAt(0)),
   )
-  const requested = location.hash.slice(1) || new URL(location.href).searchParams.get('lang')
-  let ru = requested === 'ru' || (requested !== 'en' && navigator.language.startsWith('ru'))
-  const tr = value => value.split('|')[ru ? 1 : 0] ?? value.split('|')[0]
+  // A saved project can contain a secondary caption. Preserve the source data.
+  const tr = word => String(word).split('|', 1)[0]
   const smaller = matchMedia('(prefers-reduced-motion: reduce)')
   const canvas = board($('ring'))
   let source = original,
@@ -86,7 +97,7 @@ function boot() {
         demo.after.values.pilots !== 2 ||
         !Number.isInteger(demo.after.values.winner)
       )
-        throw Error(tr('Keep the moth and spark fields.|Сохрани поля moth и spark.'))
+        throw Error('Keep the moth and spark fields.')
       source = next
       practice()
     },
@@ -117,18 +128,14 @@ function boot() {
       }
       if (event.event === 'wake' && document.hidden) pump(performance.now())
       if (event.event === 'lost') {
-        incident = tr(
-          'Link interrupted. Reconnect in Room or finish in practice.|Связь прервана. Вернись в комнату или продолжи тренировку.',
-        )
+        incident = 'Link interrupted. Reconnect in Room or finish in practice.'
         warning = true
         move('lobby')
         roomControls.open()
       }
       if (event.event === 'error') {
         if (room.phase === 'fault') {
-          incident = tr(
-            'The games disagree. Keep the recordings.|Итоги не совпали. Сохрани записи.',
-          )
+          incident = 'The games disagree. Keep the recordings.'
           warning = true
           move('lobby')
           roomControls.open()
@@ -139,33 +146,26 @@ function boot() {
   }
   const roomControls = roomUI(api)
   study(api, pristine)
-  function localize() {
-    document.documentElement.lang = ru ? 'ru' : 'en'
-    document.title = tr('Lantern Circuit · Veyra Studio|Круг фонаря · Veyra Studio')
+  function prepareControls() {
+    document.title = 'Lantern Circuit · Veyra Studio'
     const standalone = location.protocol === 'file:'
-    text('studio', standalone ? tr('Studio online|Studio онлайн') : 'Studio')
+    text('studio', standalone ? 'Studio online' : 'Studio')
     $('studio').href =
-      (standalone ? 'https://veyra-lang.github.io/veyra/studio/start.html' : './start.html') +
-      '#orchard/' +
-      (ru ? 'ru' : 'en')
-    for (const node of document.querySelectorAll('[data-t]')) node.textContent = tr(node.dataset.t)
+      (standalone ? 'https://veyra-lang.github.io/engine/studio/start.html' : './start.html') +
+      '#orchard'
     for (const button of document.querySelectorAll('[data-close]'))
-      button.setAttribute('aria-label', tr('Close|Закрыть'))
-    text('lang', ru ? 'EN' : 'RU')
-    $('lang').setAttribute('aria-label', ru ? 'EN · In English' : 'RU · На русском')
-    $('scores').setAttribute('aria-label', tr('Scores|Очки игроков'))
+      button.setAttribute('aria-label', 'Close')
+    $('scores').setAttribute('aria-label', 'Scores')
     $('ring').setAttribute(
       'aria-label',
-      tr(
-        'Race on two rings. Use Space to switch and Shift to dash.|Гонка по двум кругам. Пробел меняет круг. Shift включает рывок.',
-      ),
+      'Race on two rings. Use Space to switch and Shift to dash.',
     )
     caption = incident = ''
     delay()
   }
   function delay() {
     const lag = +$('delay').value
-    text('delayLabel', Math.round((lag * 1000) / 60) + tr(' ms| мс'))
+    text('delayLabel', Math.round((lag * 1000) / 60) + ' ms')
     offline?.delay(lag, $('loss').checked)
   }
   function resetInput() {
@@ -226,19 +226,14 @@ function boot() {
     $('setup').hidden = $('lossLabel').hidden = network
     $('count').disabled = playing
     $('lesson').disabled = $('files').disabled = $('source').disabled = network && playing
-    text('start', tr(completed ? 'Play again|Ещё раунд' : 'Race for 20 s|Играть 20 секунд'))
-    text('pause', tr(mode === 'paused' ? 'Resume|Продолжить' : 'Pause|Пауза'))
+    text('start', completed ? 'Play again' : 'Race for 20 s')
+    text('pause', mode === 'paused' ? 'Resume' : 'Pause')
     text(
       'goal',
-      tr(network ? 'Your moth|Твой мотылёк' : 'Collect the most sparks|Собери больше искр') +
+      (network ? 'Your moth' : 'Collect the most sparks') +
         (network ? ' · ' + (Math.max(0, room.seat) + 1) : ''),
     )
-    text(
-      'instructions',
-      tr(
-        'Switch lanes to catch sparks. Dash through another moth to steal one.|Собирай искры на двух кругах. Рывок рядом с соперником забирает одну.',
-      ),
-    )
+    text('instructions', 'Switch lanes to catch sparks. Dash through another moth to steal one.')
     const bar = $('scores')
     bar.dataset.players = n
     bar.replaceChildren()
@@ -250,7 +245,7 @@ function boot() {
       badge.className = 'who'
       badge.textContent = i + 1
       const label = document.createElement('strong')
-      label.textContent = i === seat ? tr('You|Ты') : tr(roster[i].name)
+      label.textContent = i === seat ? 'You' : tr(roster[i].name)
       const value = document.createElement('b')
       value.id = 'points' + i
       value.textContent = '0'
@@ -263,12 +258,12 @@ function boot() {
       text(
         'finalTitle',
         !winners.length
-          ? tr('Round finished|Раунд окончен')
+          ? 'Round finished'
           : winners.length > 1
-            ? tr('Tie|Ничья')
+            ? 'Tie'
             : winners[0] === seat
-              ? tr('You won|Победа')
-              : tr('Winner · |Победа · ') + tr(roster[winners[0]].name),
+              ? 'You won'
+              : 'Winner · ' + tr(roster[winners[0]].name),
       )
       text('finalScore', amounts.join('  ·  '))
     }
@@ -292,14 +287,14 @@ function boot() {
     const donor = to.findIndex((value, i) => value < from[i])
     const action =
       recipient >= 0 && donor >= 0
-        ? tr('Spark moved from |Искра перешла от ') + (donor + 1) + tr(' to | к ') + (recipient + 1)
-        : tr('Late move from player |Поздний ход игрока ') + (report.seat + 1)
-    caption = action + tr('. Ticks replayed |. Пересчитано шагов ') + report.replayed
+        ? 'Spark moved from ' + (donor + 1) + ' to ' + (recipient + 1)
+        : 'Late move from player ' + (report.seat + 1)
+    caption = action + '. Ticks replayed ' + report.replayed
   }
   function draw() {
     const p = session()
     if (!p || !snapshot) {
-      text('status', incident || tr('Open the room to start.|Чтобы начать, открой комнату.'))
+      text('status', incident || 'Open the room to start.')
       return
     }
     const now = performance.now()
@@ -312,55 +307,31 @@ function boot() {
     text('confirmed', snapshot.confirmed + ' / ' + snapshot.tick)
     text('fixes', stats.corrections)
     const depth = stats.largest
-    const unit = ru
-      ? depth % 10 === 1 && depth % 100 !== 11
-        ? 'шаг'
-        : depth % 10 >= 2 && depth % 10 <= 4 && (depth % 100 < 12 || depth % 100 > 14)
-          ? 'шага'
-          : 'шагов'
-      : depth === 1
-        ? 'tick'
-        : 'ticks'
+    const unit = depth === 1 ? 'tick' : 'ticks'
     text('rewind', depth + ' ' + unit)
     const cool = snapshot.fields['moth.wait'][p.seat]
     $('dash').setAttribute('aria-disabled', String(cool > 0))
-    text('cooldown', cool ? Math.ceil(cool / 6) / 10 + tr(' s| с') : 'Shift')
+    text('cooldown', cool ? Math.ceil(cool / 6) / 10 + ' s' : 'Shift')
     if (mode === 'running') {
       const current = snapshot.fields['moth.aim'][p.seat]
-      const title = tr(current ? 'Move inside|На внутренний круг' : 'Move outside|На внешний круг')
+      const title = current ? 'Move inside' : 'Move outside'
       $('switch').title = title
       $('switch').setAttribute('aria-description', title)
     }
     let line = incident
     let caution = warning
-    if (mode === 'idle')
-      line = tr(
-        'Practice against the computer. You are number 1.|Тренировка с компьютером. Твой номер 1.',
-      )
-    else if (mode === 'paused')
-      line = tr(
-        'Paused. Adjust the delay or inspect a late move.|Пауза. Измени задержку или разбери перехват.',
-      )
-    else if (mode === 'finished')
-      line =
-        tr('All players agree. Checksum |Итог у всех совпал. Контрольная сумма ') +
-        idText(snapshot.hash)
+    if (mode === 'idle') line = 'Practice against the computer. You are number 1.'
+    else if (mode === 'paused') line = 'Paused. Adjust the delay or inspect a late move.'
+    else if (mode === 'finished') line = 'All players agree. Checksum ' + idText(snapshot.hash)
     else if (p.status === 'waiting' && p.tick < p.frames) {
-      line = tr(
-        'Prediction limit reached. Waiting for input. Play resumes on delivery.|Достигнут предел прогноза. Игра продолжится, когда придут команды.',
-      )
+      line = 'Prediction limit reached. Waiting for input. Play resumes on delivery.'
       caution = true
-    } else if (p.tick === p.frames)
-      line = tr('Waiting for the final inputs and checksums…|Сверяем последние команды и суммы…')
+    } else if (p.tick === p.frames) line = 'Waiting for the final inputs and checksums…'
     else if (!line && caption && age < 2500) line = caption
     else if (!line)
       line = room
-        ? tr(
-            'Connected. Confirmed ticks use every player’s input.|На связи. В подтверждённых шагах есть ввод всех игроков.',
-          )
-        : tr(
-            'Local simulation. A pale trail shows the old prediction.|Тренировка. Светлый след показывает старый прогноз.',
-          )
+        ? 'Connected. Confirmed ticks use every player’s input.'
+        : 'Local simulation. A pale trail shows the old prediction.'
     $('status').classList.toggle('warn', caution)
     text('status', line)
   }
@@ -392,7 +363,7 @@ function boot() {
       snapshot = session().snapshot()
       draw()
     } catch (error) {
-      incident = tr('Simulation stopped. |Расчёт остановлен. ') + error.message
+      incident = 'Simulation stopped. ' + error.message
       warning = true
       move('fault')
     } finally {
@@ -422,15 +393,6 @@ function boot() {
   }
   $('delay').oninput = delay
   $('loss').onchange = delay
-  $('lang').onclick = () => {
-    ru = !ru
-    try {
-      history.replaceState(null, '', '#' + (ru ? 'ru' : 'en'))
-    } catch {}
-    localize()
-    layout()
-    draw()
-  }
   for (const button of document.querySelectorAll('[data-close]'))
     button.onclick = () => button.closest('dialog').close()
   window.addEventListener('keydown', e => {
@@ -473,7 +435,7 @@ function boot() {
   })
   window.addEventListener('pagehide', () => room?.close())
   window.addEventListener('resize', () => draw())
-  localize()
+  prepareControls()
   preview()
   requestAnimationFrame(animate)
 }

@@ -75,7 +75,7 @@ Lists and rings store one scalar type. Index zero is the first live item. A ring
 
 | Operation | Behaviour |
 | --- | --- |
-| `.len`, `.capacity` | Live count and declared maximum |
+| `.len`, `.capacity` | Live items and reserved slots. On a growable list, `.limit` gives the ceiling. |
 | `.empty`, `.full` | Boolean tests |
 | `.push(value)` | Append a value, following the full behaviour above |
 | `.tryPush(value)` | Append only when there is space. Return a boolean. |

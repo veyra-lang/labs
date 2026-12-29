@@ -68,7 +68,7 @@ function burglar(g, x, y, hue, phase, isGhost) {
   g.restore()
 }
 export default function make(app) {
-  const { a, e, g, tr } = app,
+  const { a, e, g } = app,
     read = app.get
   const rand = rng(245)
   const { extra, $, c } = app
@@ -87,10 +87,10 @@ export default function make(app) {
     button.className = 'spot'
     button.type = 'button'
     button.id = id
-    app.localize(() => {
-      button.title = label()
-      button.setAttribute('aria-label', button.title)
-    })
+
+    button.title = label()
+    button.setAttribute('aria-label', button.title)
+
     button.onclick = () => {
       button.blur()
       reels.walk(x(), y())
@@ -102,28 +102,28 @@ export default function make(app) {
   for (let i = 0; i < 3; i++)
     spot(
       'plate' + i,
-      () => tr('Круг ', 'Plate ') + (i + 1),
+      () => 'Plate ' + (i + 1),
       () => a['plate.x'][i],
       () => a['plate.y'][i],
       36,
     )
   spot(
     'diamond',
-    () => tr('Алмаз', 'Diamond'),
+    () => 'Diamond',
     () => read('lootX'),
     () => read('lootY'),
     42,
   )
   spot(
     'meeting',
-    () => tr('Место встречи', 'Rendezvous'),
+    () => 'Rendezvous',
     () => read('meetX'),
     () => read('meetY'),
     39,
   )
   spot(
     'exit',
-    () => tr('Выход', 'Exit'),
+    () => 'Exit',
     () => 53,
     () => 196,
     36,
@@ -149,16 +149,17 @@ export default function make(app) {
   const scenes = app.select(
     'scene',
     [
-      [1, () => tr('Акт I · Касса', 'Act I · The till')],
-      [2, () => tr('Акт II · Архив', 'Act II · Records')],
-      [3, () => tr('Акт III · Сейф', 'Act III · The vault')],
+      [1, () => 'Act I · The till'],
+      [2, () => 'Act II · Records'],
+      [3, () => 'Act III · The vault'],
     ],
     v => {
       scene = +v
       reset()
     },
   )
-  app.localize(() => scenes.setAttribute('aria-label', tr('Выбрать акт', 'Choose act')))
+  scenes.setAttribute('aria-label', 'Choose act')
+
   const review = cuttingRoom(app, reels, refresh)
   function undo() {
     reels.undo()
@@ -178,23 +179,14 @@ export default function make(app) {
       sync()
     }
   }
-  const cutBtn = app.button('cut', () => tr('Завершить дубль', 'Cut this take'), cut, 'action')
+  const cutBtn = app.button('cut', 'Cut this take', cut, 'action')
   const go = app.button('waypoint', '', () => $(go.dataset.target)?.click())
-  const wait = app.button(
-    'wait',
-    () => tr('Ждать', 'Wait'),
-    () => {
-      reels.wait()
-      sync()
-    },
-  )
-  const back = app.button('undo', () => tr('Отменить', 'Undo'), undo)
-  app.hint(() =>
-    tr(
-      'WASD или клик по плану. Пробел — монтаж.',
-      'Walk with WASD or click the plan. Space to cut.',
-    ),
-  )
+  const wait = app.button('wait', 'Wait', () => {
+    reels.wait()
+    sync()
+  })
+  const back = app.button('undo', 'Undo', undo)
+  app.hint('Walk with WASD or click the plan. Space to cut.')
   function place() {
     const { x0, y0, scale, phone, stretch, zoom } = panel
     for (const { button, x, y, radius } of targets) {
@@ -251,122 +243,77 @@ export default function make(app) {
       description,
       target = '',
       label = ''
-    let cutText = tr('Завершить дубль', 'Cut this take')
+    let cutText = 'Cut this take'
     if (won) {
-      cue = tr('Алмаз твой', 'Diamond secured')
+      cue = 'Diamond secured'
       description =
         scene === 1
-          ? tr(
-              'В архиве понадобится курьер из прошлого.',
-              'The archive needs a courier from a past take.',
-            )
-          : tr(
-              'Курьер вынес единственный алмаз через выход.',
-              'The courier carried the only diamond out.',
-            )
-      cutText = scene === 3 ? tr('Первый акт', 'First act') : tr('Следующий акт', 'Next act')
+          ? 'The archive needs a courier from a past take.'
+          : 'The courier carried the only diamond out.'
+      cutText = scene === 3 ? 'First act' : 'Next act'
     } else if (failed) {
-      cue = tr('Плёнка кончилась', 'Out of film')
-      description = tr(
-        'Отмени последний дубль или начни акт заново.',
-        'Undo this take or restart the act.',
-      )
-      cutText = tr('Сначала', 'New run')
+      cue = 'Out of film'
+      description = 'Undo this take or restart the act.'
+      cutText = 'New run'
     } else if (n < gates) {
-      cue = arrived
-        ? tr('Круг нажат. Заверши дубль.', 'Plate held. Cut this take.')
-        : tr('Встань на круг ', 'Stand on plate ') + (n + 1)
+      cue = arrived ? 'Plate held. Cut this take.' : 'Stand on plate ' + (n + 1)
       description = arrived
-        ? tr('Запись удержит дверь открытой.', 'Your recording will hold the door open.')
+        ? 'Your recording will hold the door open.'
         : n === 0
-          ? tr(
-              'Нажми на круг. Остановись на нём и заверши дубль.',
-              'Tap the circle, stand on it and cut the take.',
-            )
-          : tr(
-              'Дождись двойника или сразу укажи следующий круг.',
-              'Wait for the ghost or select the next plate now.',
-            )
+          ? 'Tap the circle, stand on it and cut the take.'
+          : 'Wait for the ghost or select the next plate now.'
       target = 'plate' + n
-      label = tr('К кругу ', 'Plate ') + (n + 1)
+      label = 'Plate ' + (n + 1)
     } else if (role) {
       if (returning) {
-        cue = tr('Курьер вернулся. Заверши дубль.', 'Courier back. Cut this take.')
-        description = tr(
-          'В следующем дубле передай ему алмаз.',
-          'Give the courier the diamond in the next take.',
-        )
+        cue = 'Courier back. Cut this take.'
+        description = 'Give the courier the diamond in the next take.'
       } else if (meeting < 0) {
-        cue = tr('Сними путь курьера', 'Record the courier’s route')
-        description = tr(
-          'Нажми на голубые часы. Потом укажи выход.',
-          'Tap the blue clock. Then choose the exit.',
-        )
+        cue = 'Record the courier’s route'
+        description = 'Tap the blue clock. Then choose the exit.'
         target = 'meeting'
-        label = tr('К часам', 'Meet')
+        label = 'Meet'
       } else {
-        cue = moving
-          ? tr('Путь назад записывается', 'Recording the return')
-          : tr('Нажми на выход', 'Choose the exit')
+        cue = moving ? 'Recording the return' : 'Choose the exit'
         description = moving
-          ? tr(
-              'Курьер ждёт до отметки на плёнке и идёт назад.',
-              'The courier waits for the cue and heads back.',
-            )
-          : tr(
-              'Курьер задержится у часов, пока ты найдёшь алмаз.',
-              'The courier will wait here while you find the gem.',
-            )
+          ? 'The courier waits for the cue and heads back.'
+          : 'The courier will wait here while you find the gem.'
         target = 'exit'
-        label = tr('К выходу', 'Exit')
+        label = 'Exit'
       }
     } else if (!relay || owner < 0) {
-      cue = tr('Забери алмаз', 'Take the diamond')
+      cue = 'Take the diamond'
       description = relay
-        ? tr(
-            'Дойди до алмаза, затем передай его курьеру у часов.',
-            'Reach the gem, then hand it to the courier by the clock.',
-          )
-        : tr(
-            'Нажми на алмаз. Двойники откроют обе двери.',
-            'Tap the diamond. Your ghosts will hold both doors.',
-          )
+        ? 'Reach the gem, then hand it to the courier by the clock.'
+        : 'Tap the diamond. Your ghosts will hold both doors.'
       target = 'diamond'
-      label = tr('К алмазу', 'Gem')
+      label = 'Gem'
     } else if (handed) {
-      cue = tr('Алмаз у курьера', 'The courier has the gem')
-      description = tr('Проследи за ним до выхода.', 'Watch the courier return to the exit.')
+      cue = 'The courier has the gem'
+      description = 'Watch the courier return to the exit.'
     } else {
-      cue = armed
-        ? tr('Встреча у часов', 'Meeting by the clock')
-        : tr('Передай алмаз у часов', 'Hand over the diamond')
+      cue = armed ? 'Meeting by the clock' : 'Hand over the diamond'
       description = armed
-        ? tr('Передача произойдёт при встрече.', 'The handover happens when you meet.')
-        : tr(
-            'Нажми на голубые часы, пока курьер ждёт.',
-            'Tap the blue clock while the courier waits.',
-          )
+        ? 'The handover happens when you meet.'
+        : 'Tap the blue clock while the courier waits.'
       target = 'meeting'
-      label = tr('Передать', 'Pass gem')
+      label = 'Pass gem'
     }
     if (!won && !failed && relay) {
-      cutText = tr('Переснять', 'Retake')
+      cutText = 'Retake'
       if (late && !handed) {
-        cue = tr('Курьер ушёл', 'You missed the courier')
-        description = tr(
-          'Пересними дубль и передай алмаз раньше.',
-          'Retake and hand over the gem sooner.',
-        )
+        cue = 'You missed the courier'
+        description = 'Retake and hand over the gem sooner.'
       }
     }
-    $('viewReels').textContent = won || failed ? tr('Смотреть', 'Review') : tr('Плёнка', 'Reels')
+    $('viewReels').textContent = won || failed ? 'Review' : 'Reels'
     $('viewReels').classList.toggle('ready', !!won)
     $('cue').textContent = cue
     $('filmText').textContent = description
     cutBtn.textContent = cutText
     cutBtn.disabled = !won && !failed && (!tick || (role && !returning) || handed)
     go.dataset.target = target
-    go.textContent = label || tr('Встреча', 'Meet')
+    go.textContent = label || 'Meet'
     go.disabled = !target || !!won || !!failed || !!arrived || !!armed
     back.disabled = !!won || (!tick && !n)
     wait.disabled = !!won || !!failed || handed || !!returning
@@ -427,7 +374,7 @@ export default function make(app) {
       panel = { x0, y0, scale, phone, stretch, zoom }
       place()
     }
-    const main = tr('ВТОРОЙ ДУБЛЬ', 'SECOND TAKE')
+    const main = 'SECOND TAKE'
     const top = y0 - head * 0.66
     const strip = y0 - Math.max(15, head * 0.215)
     const headingSize = phone ? (app.px < 355 ? 22 : 25) : 51
@@ -435,7 +382,7 @@ export default function make(app) {
     const right = phone ? w - 23 : x0 + ww
     mono(
       g,
-      tr('ДУБЛЬ ', 'TAKE ') + pad(n + 1) + ' / 05',
+      'TAKE ' + pad(n + 1) + ' / 05',
       right,
       top - head * 0.16,
       phone ? 11 : 15,
@@ -444,7 +391,7 @@ export default function make(app) {
     )
     mono(
       g,
-      ((720 - k) / 60).toFixed(2) + tr(' с', ' s'),
+      ((720 - k) / 60).toFixed(2) + ' s',
       right,
       top + head * 0.15,
       Math.min(phone ? 17 : 24, head * 0.3),
@@ -616,7 +563,7 @@ export default function make(app) {
       )
       g.restore()
       rect(g, 12, 196 * stretch - 40 * zoom, 82, 80 * zoom, '#b3c58f', 3, ink, 3)
-      boardNumber(tr('ВЫХ', 'OUT'), 53, 196 * stretch, 20 * zoom, ink)
+      boardNumber('OUT', 53, 196 * stretch, 20 * zoom, ink)
     }
     const dx = read('lootX'),
       dy = read('lootY') * stretch
@@ -713,7 +660,7 @@ export default function make(app) {
     }
     if (read('won') || read('failed')) {
       const passed = read('won')
-      const stamp = tr(passed ? 'СНЯТО' : 'ДУБЛЬ СОРВАН', passed ? 'PRINT IT' : 'CUT')
+      const stamp = passed ? 'PRINT IT' : 'CUT'
       g.save()
       g.translate(480, height / 2)
       g.scale(zoom, zoom)
@@ -727,10 +674,6 @@ export default function make(app) {
     g.restore()
   }
   return {
-    language() {
-      signature = ''
-      sync()
-    },
     draw,
     update,
     reset,

@@ -73,7 +73,7 @@ export async function chess({ page, touch, el, tap, choose, match, wait, shot, l
   await move('c7c8')
   await shot('promote')
   await tap('#promote5')
-  await match('#guidance', /Stalemate|Пат/)
+  await match('#guidance', /Stalemate/)
   await tap('#restart')
   await move('c7c8')
   await tap('#promote4')
@@ -89,7 +89,7 @@ export async function chess({ page, touch, el, tap, choose, match, wait, shot, l
   await match('#guidance', /1\/2-1\/2/)
   await start(0, 2)
   await el('[data-ply="1"]').waitFor()
-  await match('#turn', /Black|чёрных/)
+  await match('#turn', /Black/)
   await check()
   return { twoPlayerMate: 7, computerMate: 3, studies: 5, drawByIntendedMove: true, notation: true }
 }

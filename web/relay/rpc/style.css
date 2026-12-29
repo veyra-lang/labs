@@ -21,7 +21,6 @@ main {
 .top {
   border-bottom: 1px solid var(--line);
 }
-#language,
 .tools button,
 .close {
   border-radius: 8px;

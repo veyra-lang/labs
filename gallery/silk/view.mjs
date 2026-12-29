@@ -168,7 +168,7 @@ function runner(g, x, y, angle, time, flying) {
 }
 export default function make(app) {
   document.body.classList.add('thread')
-  const { e, a, g, get, tr } = app,
+  const { e, a, g, get } = app,
     history = new Timeline(app.vm, { steps: 480 })
   const layers = [0, 1, 2].map(i => mountains(1430, 790, i))
   const tex = surface(730, 610),
@@ -190,15 +190,16 @@ export default function make(app) {
   const scene = app.select(
     'course',
     [
-      [0, () => tr('Долина', 'Valley')],
-      [1, () => tr('Перевал', 'High pass')],
+      [0, () => 'Valley'],
+      [1, () => 'High pass'],
     ],
     v => {
       difficulty = +v
       reset()
     },
   )
-  app.localize(() => scene.setAttribute('aria-label', tr('Трасса', 'Course')))
+  scene.setAttribute('aria-label', 'Course')
+
   const swing = app.button(
     'swing',
     '',
@@ -218,26 +219,18 @@ export default function make(app) {
     'action',
   )
   const assist = app.button('watch', '', () => reset(!auto))
-  const slow = app.button(
-    'slow',
-    () => tr('Замедление', 'Slow cues'),
-    () => {
-      slower = !slower
-      sync()
-    },
-  )
-  const rewindButton = app.button(
-    'reverse',
-    () => tr('Отмотать', 'Rewind'),
-    (_, ev) => {
-      if (!ev.detail) rewindBy(75)
-    },
-  )
+  const slow = app.button('slow', 'Slow cues', () => {
+    slower = !slower
+    sync()
+  })
+  const rewindButton = app.button('reverse', 'Rewind', (_, ev) => {
+    if (!ev.detail) rewindBy(75)
+  })
   const signal = document.createElement('div')
   signal.id = 'silkSignal'
   signal.setAttribute('role', 'status')
   app.extra.append(signal)
-  app.hint(() => tr('Удерживай экран или нажимай «Зацепиться».', 'Hold the scene or tap Hook.'))
+  app.hint('Hold the scene or tap Hook.')
   function sync() {
     const cue = e.cue(),
       end = get('phase') === 2 || get('phase') === -1
@@ -257,25 +250,23 @@ export default function make(app) {
     if (key === signature) return
     signature = key
     const action = auto
-      ? tr('Играть', 'Play')
+      ? 'Play'
       : end
-        ? tr('Ещё раз', 'Again')
+        ? 'Again'
         : cue === 0 || cue === 3
-          ? tr('Зацепиться', 'Hook')
+          ? 'Hook'
           : cue === 2
-            ? tr('Отпустить', 'Release')
+            ? 'Release'
             : cue === 1
-              ? tr('Держись', 'Hold')
+              ? 'Hold'
               : cue === 4
-                ? tr('Посадка', 'Landing')
-                : tr('Летим', 'Glide')
+                ? 'Landing'
+                : 'Glide'
     if (swing.textContent !== action) swing.textContent = action
     swing.disabled = !auto && !end && ![0, 2, 3].includes(cue)
     swing.setAttribute('aria-pressed', String(get('attached') >= 0))
     swing.classList.toggle('release', cue === 2)
-    assist.textContent = auto
-      ? tr('Играть самому', 'Take control')
-      : tr('Показать ритм', 'Watch rhythm')
+    assist.textContent = auto ? 'Take control' : 'Watch rhythm'
     assist.classList.toggle('active', auto)
     assist.setAttribute('aria-pressed', String(auto))
     slow.setAttribute('aria-pressed', String(slower))
@@ -286,15 +277,15 @@ export default function make(app) {
     const text =
       cue === 5
         ? get('course') === 1
-          ? tr('Перевал пройден', 'Over the pass')
-          : tr('Долина пройдена', 'Across the valley')
+          ? 'Over the pass'
+          : 'Across the valley'
         : cue < 0
-          ? tr('Падение', 'Fall')
+          ? 'Fall'
           : get('launch')
-            ? tr('Прыжок с выступа', 'Spring jump')
+            ? 'Spring jump'
             : get('wrapped')
-              ? tr('Новая опора', 'Pivot shifted')
-              : tr('Перегибы ', 'Pivots ') + get('wraps') + ' / 4'
+              ? 'Pivot shifted'
+              : 'Pivots ' + get('wraps') + ' / 4'
     if (signal.textContent !== text) signal.textContent = text
   }
   function reset(demo = false) {
@@ -559,10 +550,10 @@ export default function make(app) {
     rect(g, 0, 0, w, h, grain)
     rect(g, 0, 0, w, 118, gradient(g, 0, 0, 0, 118, paper, [0.63, paper + 'fa'], paper + '00'))
     const m = phone ? 18 : 48
-    title(g, tr('Алая нить', 'Red Thread'), m, phone ? 54 : 51, phone ? 42 : 54, ink)
+    title(g, 'Red Thread', m, phone ? 54 : 51, phone ? 42 : 54, ink)
     mono(
       g,
-      Math.floor(clamp(x, 0, e.finish()) / 10) + tr(' / 360 м', ' / 360 m'),
+      Math.floor(clamp(x, 0, e.finish()) / 10) + ' / 360 m',
       w - m,
       49,
       phone ? 13 : 18,
@@ -581,42 +572,36 @@ export default function make(app) {
     const cue = e.cue()
     const label =
       state === 2
-        ? tr('Ветки ', 'Branches ') + get('catches') + ' / 11'
+        ? 'Branches ' + get('catches') + ' / 11'
         : state < 0
           ? get('wallHit')
-            ? tr('Слишком низко', 'Too low')
-            : tr('Попробуй ещё раз', 'Try again')
+            ? 'Too low'
+            : 'Try again'
           : state === 0
-            ? tr('Зацепись за сосну', 'Catch the pine')
+            ? 'Catch the pine'
             : cue === 2
-              ? tr('Отпусти!', 'Release!')
+              ? 'Release!'
               : b >= 0
-                ? tr('Держись…', 'Hold…')
+                ? 'Hold…'
                 : cue === 3
-                  ? tr('Лови ветку!', 'Hook now!')
+                  ? 'Hook now!'
                   : cue === 4
-                    ? tr('К берегу', 'To the ledge')
-                    : tr('Летим…', 'Glide…')
+                    ? 'To the ledge'
+                    : 'Glide…'
     const tip =
       state === 2
-        ? get('elapsed').toFixed(2) + tr(' с · Нажми для повтора', ' s · Tap to restart')
+        ? get('elapsed').toFixed(2) + ' s · Tap to restart'
         : state < 0
-          ? tr('Отмотай полёт и отпусти на подъёме', 'Rewind and release on the upswing')
+          ? 'Rewind and release on the upswing'
           : auto
-            ? tr('Показ ритма. Нажми, чтобы сыграть.', 'Watch the rhythm. Tap to play.')
+            ? 'Watch the rhythm. Tap to play.'
             : state === 0
-              ? tr('Зажми экран или используй кнопку', 'Hold the scene or use the button')
+              ? 'Hold the scene or use the button'
               : get('wrapped')
-                ? tr(
-                    'Шарф огибает выступ. Дуга стала короче.',
-                    'The scarf wraps the peg. The arc is shorter.',
-                  )
+                ? 'The scarf wraps the peg. The arc is shorter.'
                 : cue === 4
-                  ? tr('Ноги должны коснуться края сверху.', 'Land on top of the ledge.')
-                  : tr(
-                      'Отпусти на подъёме, чтобы набрать высоту',
-                      'Let go on the upswing to gain height',
-                    )
+                  ? 'Land on top of the ledge.'
+                  : 'Let go on the upswing to gain height'
     rect(g, 0, h - 140, w, 140, gradient(g, 0, h - 140, 0, h, '#f3e8cd00', paper, paper))
     title(
       g,
@@ -630,10 +615,6 @@ export default function make(app) {
     txt(g, tip, w / 2, h - 25, phone ? 14 : 15, '#655446', 'center')
   }
   return {
-    language() {
-      signature = ''
-      sync()
-    },
     draw,
     update,
     reset,

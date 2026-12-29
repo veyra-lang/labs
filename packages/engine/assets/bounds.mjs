@@ -35,23 +35,19 @@ export const assetLimits = Object.freeze({
 })
 
 export class AssetError extends Error {
-  constructor(message, ru) {
+  constructor(message) {
     super(message)
     this.name = 'AssetError'
-    this.ru = ru
   }
 }
-export function fail(en, ru) {
-  throw new AssetError(en, ru)
+export function fail(message) {
+  throw new AssetError(message)
 }
-export function invalid(message = 'Damaged file.', ru = 'Повреждённый файл.') {
-  fail(message, ru)
+export function invalid(message = 'Damaged file.') {
+  fail(message)
 }
 export function storageError() {
-  fail(
-    'Keep the scene within 16 files, 10 MiB of source data and 2 MiB after packing.',
-    'В сцене помещается до 16 файлов, 10 МиБ исходных данных и 2 МиБ после сжатия.',
-  )
+  fail('Keep the scene within 16 files, 10 MiB of source data and 2 MiB after packing.')
 }
 export function imageSpace(width, height, left) {
   if (
@@ -63,10 +59,7 @@ export function imageSpace(width, height, left) {
     height > assetLimits.imageEdge ||
     width * height > left.pixels
   )
-    fail(
-      'Use images up to 2,048 px per side and 4,194,304 pixels across the scene.',
-      'Сторона изображения не больше 2048 пикселей. В сцене помещается до 4 194 304 пикселей.',
-    )
+    fail('Use images up to 2,048 px per side and 4,194,304 pixels across the scene.')
   left.pixels -= width * height
 }
 
@@ -88,8 +81,7 @@ function adler32(data) {
 // Supply a fixed destination and feed short slices. Abort the stream at
 // the first overrun. A false size declaration cannot expand the target.
 export function unpack(bytes, size, maximum) {
-  const corrupt = () =>
-    invalid('Invalid compressed data or size.', 'Неверные сжатые данные или размер.')
+  const corrupt = () => invalid('Invalid compressed data or size.')
   if (
     !Number.isSafeInteger(size) ||
     size <= 0 ||
@@ -134,8 +126,7 @@ export function packedLength(data) {
     data.length > 4 * Math.ceil(assetLimits.packedBytes / 3)
   )
     storageError()
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data))
-    invalid('Expected embedded base64 data.', 'Нужны встроенные данные base64.')
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data)) invalid('Expected embedded base64 data.')
   return (data.length / 4) * 3 - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0)
 }
 export function fromBase64(data) {

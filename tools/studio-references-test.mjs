@@ -70,16 +70,16 @@ function rebuild(zip, stage, id, name) {
 
 const browser = await type.launch({ headless: true })
 const sizes = { 320: 568, 390: 844, 568: 320, 1440: 900 }
-async function run(stage, width, lang) {
+async function run(stage, width, routeMode) {
   const mobile = width < 1000
   const label = stage ? 'orchard' : 'sparks'
-  const tag = [type.name(), width, lang, label].join('-')
+  const tag = [type.name(), width, routeMode, label].join('-')
   const page = await browser.newPage({
     viewport: { width, height: sizes[width] },
     acceptDownloads: true,
     isMobile: mobile,
     hasTouch: mobile,
-    locale: lang === 'ru' ? 'ru-RU' : 'en-US',
+    locale: routeMode === 'legacy' ? 'de-DE' : 'en-US',
   })
   page.setDefaultTimeout(7500)
   const errors = []
@@ -123,7 +123,14 @@ async function run(stage, width, lang) {
   const id = stage ? 'first' : 'lamp2'
   const name = 'OBJ_' + id
   try {
-    await page.goto(root + 'studio/' + (stage ? 'index' : 'play') + '.html#' + label + '/' + lang)
+    await page.goto(
+      root +
+        'studio/' +
+        (stage ? 'index' : 'play') +
+        '.html#' +
+        label +
+        (routeMode === 'legacy' ? '/zz' : ''),
+    )
     await el(stage ? '#canvas canvas' : '#workspace[data-ready=true]').waitFor()
     await page.evaluate(() => document.fonts.ready)
     await pick(id)
@@ -178,7 +185,7 @@ async function run(stage, width, lang) {
     await pick(id)
     await hit(remove)
     await el('#message')
-      .filter({ hasText: lang === 'ru' ? /Не найден объект/ : /No object matches/ })
+      .filter({ hasText: /No object matches/ })
       .waitFor()
     assert.equal(await el('#objectRef').inputValue(), name)
     await shot('rejected')
@@ -210,7 +217,7 @@ async function run(stage, width, lang) {
         await page.waitForTimeout(70)
       }
       await el('#result').waitFor()
-      assert.match(await el('#outcome').innerText(), /Победа|You won/)
+      assert.match(await el('#outcome').innerText(), /You won/)
     }
     assert(await el('#message').isHidden())
     await shot('played')
@@ -252,8 +259,10 @@ try {
       : args.includes('--board')
         ? [false]
         : [true, false])
-      for (const lang of args.includes('--both') ? ['ru', 'en'] : [width < 1000 ? 'ru' : 'en'])
-        await run(stage, width, lang)
+      for (const routeMode of args.includes('--both')
+        ? ['legacy', 'direct']
+        : [width < 1000 ? 'legacy' : 'direct'])
+        await run(stage, width, routeMode)
 } finally {
   await browser.close()
   rmSync(folder, { force: true, recursive: true })

@@ -7,6 +7,21 @@ buffer a: real[CAP * 3]
 buffer b: real[CAP * 3]
 buffer matrix: real[CAP * 6]
 
+// Endpoints usually stay fixed across many animation frames. The bit
+// pattern of the delta distinguishes negative zero. A new endpoint, or
+// any non-finite difference, takes the original trigonometric path.
+buffer previousDelta: int[CAP]
+buffer arc: real[CAP]
+
+fn turn(i: int, delta: real) -> real {
+    let bits = floatBits(delta)
+    if bits != previousDelta[i] || (bits & 2147483647) >= 2139095040 {
+        previousDelta[i] = bits
+        arc[i] = atan2(sin(delta), cos(delta))
+    }
+    return arc[i]
+}
+
 pub fn blend(n: int, phase: real) {
     let t = sat(phase)
     for i in 0..n {
@@ -16,7 +31,7 @@ pub fn blend(n: int, phase: real) {
         let x = mix(a[j], b[j], t)
         let y = mix(a[j + 1], b[j + 1], t)
         let delta = b[j + 2] - a[j + 2]
-        let r = a[j + 2] + t * atan2(sin(delta), cos(delta))
+        let r = a[j + 2] + t * turn(i, delta)
         let c = cos(r)
         let s = sin(r)
         if p < 0 {

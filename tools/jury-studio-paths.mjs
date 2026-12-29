@@ -47,11 +47,11 @@ export const studioPaths = Object.fromEntries(
       await reveal('#interact')
       const tick = async () => Number(await loc('#seek').inputValue())
       const label = () => loc('#state').textContent()
-      const complete = async () => /Completed|Успех/.test(await label())
+      const complete = async () => /Completed/.test(await label())
       // No automatic initial moves. Reduced motion keeps the preview paused.
       assert.equal(await tick(), 0)
       await click('#interact')
-      assert.match(await label(), /Your run|Моя попытка/)
+      assert.match(await label(), /Your run/)
       proof.instructions = await loc('#hint').textContent()
       proof.firstCounters = await loc('#mission').innerText()
       proof.ui = await page

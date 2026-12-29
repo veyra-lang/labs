@@ -1,4 +1,4 @@
-import { IcosahedronGeometry } from 'three'
+import { icosahedron } from '../../packages/engine/render/index.mjs'
 import { sprayPattern, puffCount } from './blast-light.mjs'
 import { instantiate } from '../../src/index.mjs'
 
@@ -41,7 +41,7 @@ export function rasterScene(app, colors, sky, reduce) {
     Uint8Array.from(atob(__BLAST_RASTER__), c => c.charCodeAt(0)),
   )
   b.paint.set(colors.map(rgba))
-  const puff = new IcosahedronGeometry(1, 0)
+  const puff = icosahedron(1, 0)
   b.puff.set(puff.attributes.position.array)
   const normals = puff.attributes.normal
   for (let i = 0; i < 20; i++)
@@ -171,6 +171,9 @@ export function rasterScene(app, colors, sky, reduce) {
     draw,
     canvas,
     backend: 'raster',
+    get softwareBytes() {
+      return raster.memory.buffer.byteLength
+    },
     get calls() {
       return 1
     },

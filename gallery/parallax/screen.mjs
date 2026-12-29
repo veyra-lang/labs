@@ -19,44 +19,33 @@ export function icon(name) {
   )
 }
 export function screen(app) {
-  const { tr, extra } = app
+  const { extra } = app
   const slider = (id, title, min, max, step) =>
     `<label class="dp-range"><span>${title}</span><output id="dp-${id}-value"></output><input type="range" id="dp-${id}" min="${min}" max="${max}" step="${step}"></label>`
   const short = (id, glyph, label) =>
     `<button id="dp-${id}" aria-label="${label}" title="${label}">${icon(glyph)}</button>`
   document.body.classList.add('parallax')
-  app.localize(() => {
-    document
-      .querySelector('.home')
-      .setAttribute('aria-label', tr('Veyra · Галерея', 'Veyra · Gallery'))
-  })
-  app.localize(() => {
-    app.$('lang').setAttribute('aria-label', tr('EN · Switch to English', 'RU · По-русски'))
-  })
+
+  document.querySelector('.home').setAttribute('aria-label', 'Veyra · Gallery')
+
   app.$('area').setAttribute('role', 'main')
-  app.localize(() => {
-    app.$('area').setAttribute('aria-label', tr('Мастерская глубины', 'Depth Studio'))
-  })
-  app.markup(extra, tr => {
-    const tabs = tr(
-      ['Сцена', 'Глубина', 'Допущения', 'Сетка'],
-      ['Scene', 'Depth', 'Uncertainty', 'Mesh'],
-    )
-    const brushes = tr(
-      ['Ближе', 'Дальше', 'Сгладить', 'Вернуть'],
-      ['Nearer', 'Farther', 'Soften', 'Restore'],
-    )
+
+  app.$('area').setAttribute('aria-label', 'Depth Studio')
+
+  extra.innerHTML = (() => {
+    const tabs = ['Scene', 'Depth', 'Uncertainty', 'Mesh']
+    const brushes = ['Nearer', 'Farther', 'Soften', 'Restore']
     return `
     <div id="dp-shell">
-      <section id="dp-stage" aria-label="${tr('Трёхмерная сцена', '3D scene')}">
+      <section id="dp-stage" aria-label="3D scene">
         <div class="dp-tools">
-          <div class="dp-tabs" role="group" aria-label="${tr('Режим просмотра', 'View mode')}">
+          <div class="dp-tabs" role="group" aria-label="View mode">
             ${tabs.map((name, i) => '<button id="dp-mode' + i + '">' + name + '</button>').join('')}
           </div>
-          <button id="dp-original">${tr('Оригинал', 'Original')}</button>
+          <button id="dp-original">Original</button>
         </div>
         <div id="dp-board">
-          <div id="dp-frame" role="group" tabindex="0" aria-label="${tr('Перетащите для перемещения камеры или рисования', 'Drag to move the camera or paint')}">
+          <div id="dp-frame" role="group" tabindex="0" aria-label="Drag to move the camera or paint">
             <i id="dp-cursor" hidden></i>
           </div>
         </div>
@@ -65,71 +54,71 @@ export function screen(app) {
           <button id="dp-scroll" aria-controls="dp-panel" hidden></button>
         </div>
       </section>
-      <aside id="dp-panel" aria-label="${tr('Настройки сцены', 'Scene settings')}">
+      <aside id="dp-panel" aria-label="Scene settings">
         <div id="dp-inputs">
-          <select id="dp-source" aria-label="${tr('Сцена', 'Source image')}">
-            <option value="summit">${tr('Обсерватория', 'Observatory')}</option>
-            <option value="study">${tr('Натюрморт', 'Still life')}</option>
-            <option value="local" disabled hidden>${tr('Свой снимок', 'Your photo')}</option>
+          <select id="dp-source" aria-label="Source image">
+            <option value="summit">Observatory</option>
+            <option value="study">Still life</option>
+            <option value="local" disabled hidden>Your photo</option>
           </select>
-          <button id="dp-open">${icon('image')}${tr('Фото', 'Photo')}</button>
+          <button id="dp-open">${icon('image')}Photo</button>
           <input type="file" id="dp-image-file" accept="image/jpeg,image/png,image/webp" hidden>
         </div>
         <div class="dp-estimate">
           <div class="dp-overview">
-            <button id="dp-overview" aria-label="${tr('Открыть карту глубины', 'Open depth map')}"><canvas id="dp-map" width="256" height="144"></canvas></button>
+            <button id="dp-overview" aria-label="Open depth map"><canvas id="dp-map" width="256" height="144"></canvas></button>
             <div>
-              <h2>${tr('Карта глубины', 'Depth map')}</h2>
+              <h2>Depth map</h2>
               <p id="dp-quality"></p>
             </div>
           </div>
-          <select id="dp-method" aria-label="${tr('Начальная глубина', 'Starting depth')}">
-            <option value="0">${tr('Готовая разметка', 'Authored depth')}</option>
-            <option value="4">${tr('Геометрия сцены', 'Known geometry')}</option>
-            <option value="1">${tr('Оценка для пейзажа', 'Landscape estimate')}</option>
-            <option value="2">${tr('Объект в центре', 'Centred subject')}</option>
-            <option value="3">${tr('Плоская основа', 'Flat surface')}</option>
-            <option value="5" disabled hidden>${tr('Загруженная карта', 'Imported map')}</option>
+          <select id="dp-method" aria-label="Starting depth">
+            <option value="0">Authored depth</option>
+            <option value="4">Known geometry</option>
+            <option value="1">Landscape estimate</option>
+            <option value="2">Centred subject</option>
+            <option value="3">Flat surface</option>
+            <option value="5" disabled hidden>Imported map</option>
           </select>
         </div>
-        <div class="dp-tabs dp-edit" role="group" aria-label="${tr('Инструмент', 'Edit tool')}">
-          <button id="dp-camera">${icon('move')}${tr('Камера', 'Camera')}</button>
-          <button id="dp-paint">${icon('brush')}${tr('Кисть', 'Brush')}</button>
+        <div class="dp-tabs dp-edit" role="group" aria-label="Edit tool">
+          <button id="dp-camera">${icon('move')}Camera</button>
+          <button id="dp-paint">${icon('brush')}Brush</button>
         </div>
         <div id="dp-pose">
-          ${slider('x', tr('Влево и вправо', 'Horizontal'), -0.55, 0.55, 0.005)}
-          ${slider('y', tr('Высота', 'Height'), -0.34, 0.34, 0.005)}
-          ${slider('z', tr('Приближение', 'Dolly'), -0.26, 0.36, 0.005)}
-          ${slider('gain', tr('Рельеф', 'Relief'), 0, 1.4, 0.01)}
-          <label class="dp-check"><input id="dp-gaps" type="checkbox" checked>${tr('Заполнить пустоты', 'Estimate missing surfaces')}</label>
-          <div class="dp-motion"><button id="dp-play"></button>${short('home', 'home', tr('Исходная камера', 'Reset camera'))}</div>
+          ${slider('x', 'Horizontal', -0.55, 0.55, 0.005)}
+          ${slider('y', 'Height', -0.34, 0.34, 0.005)}
+          ${slider('z', 'Dolly', -0.26, 0.36, 0.005)}
+          ${slider('gain', 'Relief', 0, 1.4, 0.01)}
+          <label class="dp-check"><input id="dp-gaps" type="checkbox" checked>Estimate missing surfaces</label>
+          <div class="dp-motion"><button id="dp-play"></button>${short('home', 'home', 'Reset camera')}</div>
         </div>
         <div id="dp-brush" hidden>
-          <div class="dp-strokes" role="group" aria-label="${tr('Действие кисти', 'Brush action')}">
+          <div class="dp-strokes" role="group" aria-label="Brush action">
             ${brushes.map((name, i) => '<button id="dp-brush' + i + '">' + name + '</button>').join('')}
           </div>
-          ${slider('radius', tr('Размер', 'Brush size'), 0.025, 0.32, 0.005)}
-          ${slider('amount', tr('Сила', 'Strength'), 0.04, 0.34, 0.01)}
-          <label class="dp-check"><input type="checkbox" id="dp-edges" checked>${tr('Учитывать цвет', 'Respect colour edges')}</label>
+          ${slider('radius', 'Brush size', 0.025, 0.32, 0.005)}
+          ${slider('amount', 'Strength', 0.04, 0.34, 0.01)}
+          <label class="dp-check"><input type="checkbox" id="dp-edges" checked>Respect colour edges</label>
           <div class="dp-motion">
-            ${short('undo', 'undo', tr('Отменить', 'Undo'))}
-            ${short('redo', 'redo', tr('Повторить', 'Redo'))}
-            <button id="dp-done">${tr('Проверить', 'Preview')}</button>
+            ${short('undo', 'undo', 'Undo')}
+            ${short('redo', 'redo', 'Redo')}
+            <button id="dp-done">Preview</button>
           </div>
         </div>
       </aside>
     </div>
     <dialog id="dp-guide" aria-labelledby="dp-title">
-      ${short('close', 'close', tr('Закрыть', 'Close'))}
-      <h2 id="dp-title">${tr('Из фотографии в объём', 'From one photo to a scene')}</h2>
-      <p>${tr('Один кадр не задаёт точные расстояния. Для обсерватории глубина размечена вручную. Натюрморт построен из трёх сфер в трёхмерной сцене. Для своего снимка выберите начальную оценку и уточните её кистью.', 'One image does not determine exact distances. The observatory has a hand-authored depth map. The still life uses three spheres with known geometry. For your own photo, choose a starting estimate and refine it with the brush.')}</p>
-      <h3>${tr('Правка глубины', 'Refine depth')}</h3>
-      <p>${tr('Светлее значит ближе. В режиме кисти камера смотрит прямо. Кнопки «Ближе» и «Дальше» меняют расстояние. «Сгладить» смягчает ступеньки, «Вернуть» восстанавливает исходную оценку. Сохраняются 16 последних действий.', 'Brighter pixels are nearer. Brush mode returns the camera to the front. Nearer and Farther change distance. Soften reduces sharp steps and Restore returns to the starting estimate. Undo covers the last 16 strokes.')}</p>
-      <h3>${tr('Что скрыто за предметами', 'Behind the objects')}</h3>
-      <p>${tr('У каждой ячейки четыре угла в пространстве. Камера видит ближайшие треугольники. За разрывами расположена дополнительная плоскость с цветами соседних дальних участков. В режиме допущений голубым показана заданная глубина, янтарным — приблизительная, розовым — невидимые на снимке места. Цвет показывает происхождение оценки.', 'Every grid cell has four 3D corners. The nearest triangles win at each pixel. A backing plane borrows colours from farther neighbours. Uncertainty shows assigned depth in cyan, weak estimates in amber and unseen surfaces in pink. The colours indicate the source of the estimate.')}</p>
-      <h3>${tr('Сохранение', 'Save your work')}</h3>
-      <p>${tr('PNG сохраняет текущий ракурс. Карта глубины — отдельный серый PNG. В PLY попадает видимая поверхность с цветами и оценкой неопределённости без фоновой плоскости. Фотографии обрабатываются локально.', 'PNG saves the current view. Depth PNG contains a separate grayscale map. PLY exports the visible surface with vertex colours and uncertainty, leaving out the inferred backing plane. Photos stay local.')}</p>
+      ${short('close', 'close', 'Close')}
+      <h2 id="dp-title">From one photo to a scene</h2>
+      <p>One image does not determine exact distances. The observatory has a hand-authored depth map. The still life uses three spheres with known geometry. For your own photo, choose a starting estimate and refine it with the brush.</p>
+      <h3>Refine depth</h3>
+      <p>Brighter pixels are nearer. Brush mode returns the camera to the front. Nearer and Farther change distance. Soften reduces sharp steps and Restore returns to the starting estimate. Undo covers the last 16 strokes.</p>
+      <h3>Behind the objects</h3>
+      <p>Every grid cell has four 3D corners. The nearest triangles win at each pixel. A backing plane borrows colours from farther neighbours. Uncertainty shows assigned depth in cyan, weak estimates in amber and unseen surfaces in pink. The colours indicate the source of the estimate.</p>
+      <h3>Save your work</h3>
+      <p>PNG saves the current view. Depth PNG contains a separate grayscale map. PLY exports the visible surface with vertex colours and uncertainty, leaving out the inferred backing plane. Photos stay local.</p>
     </dialog>
   `
-  })
+  })()
 }

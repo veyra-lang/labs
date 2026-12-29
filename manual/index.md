@@ -17,6 +17,8 @@ npm install @veyra-lang/veyra
 npx veyra --version
 ```
 
+Before installing, check the [published versions](https://veyra-lang.github.io/veyra/install/). If the preview package is pending, open the Playground above or clone [Veyra Labs](https://github.com/veyra-lang/labs). From the repository root, run `npm ci` and substitute `node src/cli.mjs` for `npx veyra` in the examples. For native builds, the [standalone compiler](https://github.com/veyra-lang/veyra/releases) also works without Node.js.
+
 Choose packages on the [install page](https://veyra-lang.github.io/veyra/install/) to get one npm command or the matching entries for your `package.json`. To move an existing project to a new version, [preview the update](upgrading.md) first.
 
 Save the following program as `flight.vey`. It moves three bodies by a quarter of a second and returns the position of the last one.
@@ -70,7 +72,7 @@ Both runs print `2`. A call to `main` on the same live instance a second time re
 | Embed a calculation | [WebAssembly](wasm.md) | [TypeScript](typescript.md) |
 | Build and replay a 2D game | [Play in Studio](game-editor.md) | [Build a desktop game](desktop.md) |
 | Ship a command-line tool | [Native code](native.md) | [Command reference](cli.md) |
-| Choose an engine | [Studio and Godot](engine-comparison.md) | [Build a Godot extension](godot.md) |
+| Choose a game workflow | [Compare engines](https://veyra-lang.github.io/engine/compare/) | [Build a game for your platform](ports.md) |
 | Make a game | [Visual editor](studio.md) | [Time and state](games.md) |
 | Sculpt terrain | [Voxel grids](voxels.md) | [Rock surfaces](volume.md) |
 | Build a web project | [Dev server and production builds](builder.md) | [Hot updates](https://veyra-lang.github.io/veyra/builder/) |

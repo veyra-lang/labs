@@ -1,0 +1,826 @@
+{
+  "transcript": "358d8109ea16f6a84e13aec3cc1710e6c8624432dfc3454a2b24a04f8ed792d9",
+  "tokenizer": {
+    "encoding": "o200k_base",
+    "version": "0.12.0",
+    "sha256": "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d"
+  },
+  "totals": {
+    "inspect": {
+      "calls": 13,
+      "cold": 5839,
+      "exchange": 3061,
+      "protocol": 10064,
+      "bytes": 35289
+    },
+    "only": {
+      "calls": 12,
+      "cold": 4836,
+      "exchange": 2058,
+      "protocol": 8006,
+      "bytes": 29136
+    },
+    "rules": {
+      "calls": 12,
+      "cold": 3498,
+      "exchange": 2058,
+      "protocol": 6698,
+      "bytes": 23745
+    },
+    "edit": {
+      "calls": 6,
+      "cold": 2621,
+      "exchange": 1082,
+      "protocol": 4248,
+      "bytes": 15342
+    }
+  },
+  "rows": [
+    {
+      "id": "bells",
+      "route": "inspect",
+      "calls": 4,
+      "tools": 6,
+      "catalog": {
+        "tokens": 926,
+        "bytes": 3790
+      },
+      "exchange": {
+        "tokens": 795,
+        "bytes": 2564
+      },
+      "wire": {
+        "tokens": 2901,
+        "bytes": 10458
+      },
+      "cold": 1721,
+      "result": {
+        "revision": "01ff5d5f87c4b79817dca96c0c295541f3bd9a97554822a6f3d76aae76d2aa9f",
+        "rank": 1,
+        "changes": [
+          {
+            "name": "score",
+            "first": 22,
+            "ticks": 63
+          }
+        ],
+        "checked": 8,
+        "ticks": 84
+      }
+    },
+    {
+      "id": "bells",
+      "route": "only",
+      "calls": 4,
+      "tools": 6,
+      "catalog": {
+        "tokens": 926,
+        "bytes": 3790
+      },
+      "exchange": {
+        "tokens": 643,
+        "bytes": 2119
+      },
+      "wire": {
+        "tokens": 2588,
+        "bytes": 9461
+      },
+      "cold": 1569,
+      "result": {
+        "revision": "01ff5d5f87c4b79817dca96c0c295541f3bd9a97554822a6f3d76aae76d2aa9f",
+        "rank": 1,
+        "changes": [
+          {
+            "name": "score",
+            "first": 22,
+            "ticks": 63
+          }
+        ],
+        "checked": 8,
+        "ticks": 84
+      }
+    },
+    {
+      "id": "bells",
+      "route": "rules",
+      "calls": 4,
+      "tools": 3,
+      "catalog": {
+        "tokens": 480,
+        "bytes": 1963
+      },
+      "exchange": {
+        "tokens": 643,
+        "bytes": 2119
+      },
+      "wire": {
+        "tokens": 2152,
+        "bytes": 7664
+      },
+      "cold": 1123,
+      "result": {
+        "revision": "01ff5d5f87c4b79817dca96c0c295541f3bd9a97554822a6f3d76aae76d2aa9f",
+        "rank": 1,
+        "changes": [
+          {
+            "name": "score",
+            "first": 22,
+            "ticks": 63
+          }
+        ],
+        "checked": 8,
+        "ticks": 84
+      }
+    },
+    {
+      "id": "bells",
+      "route": "edit",
+      "calls": 2,
+      "tools": 2,
+      "catalog": {
+        "tokens": 513,
+        "bytes": 2088
+      },
+      "exchange": {
+        "tokens": 362,
+        "bytes": 1162
+      },
+      "wire": {
+        "tokens": 1422,
+        "bytes": 5085
+      },
+      "cold": 875,
+      "result": {
+        "revision": "01ff5d5f87c4b79817dca96c0c295541f3bd9a97554822a6f3d76aae76d2aa9f",
+        "checks": {
+          "original": 1,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "clean strike",
+            "actual": 5,
+            "expected": 8,
+            "operator": "=="
+          }
+        }
+      }
+    },
+    {
+      "id": "bells",
+      "route": "negative",
+      "calls": 6,
+      "tools": 6,
+      "catalog": {
+        "tokens": 926,
+        "bytes": 3790
+      },
+      "exchange": {
+        "tokens": 1191,
+        "bytes": 3871
+      },
+      "wire": {
+        "tokens": 3694,
+        "bytes": 13318
+      },
+      "cold": 2117,
+      "result": {
+        "name": "bob",
+        "first": 22,
+        "ticks": 1,
+        "before": 150,
+        "after": 152,
+        "final": [
+          150,
+          150
+        ]
+      }
+    },
+    {
+      "id": "salvage",
+      "route": "inspect",
+      "calls": 4,
+      "tools": 6,
+      "catalog": {
+        "tokens": 926,
+        "bytes": 3790
+      },
+      "exchange": {
+        "tokens": 876,
+        "bytes": 2784
+      },
+      "wire": {
+        "tokens": 3067,
+        "bytes": 10886
+      },
+      "cold": 1802,
+      "result": {
+        "revision": "c8b731deba978ddf7662fc01e8e470f6470dbc073f22e90bf6bc363be72fcee9",
+        "rank": 3,
+        "changes": [
+          {
+            "name": "score",
+            "first": 42,
+            "ticks": 1
+          }
+        ],
+        "checked": 8,
+        "ticks": 42
+      }
+    },
+    {
+      "id": "salvage",
+      "route": "only",
+      "calls": 4,
+      "tools": 6,
+      "catalog": {
+        "tokens": 926,
+        "bytes": 3790
+      },
+      "exchange": {
+        "tokens": 666,
+        "bytes": 2220
+      },
+      "wire": {
+        "tokens": 2638,
+        "bytes": 9651
+      },
+      "cold": 1592,
+      "result": {
+        "revision": "c8b731deba978ddf7662fc01e8e470f6470dbc073f22e90bf6bc363be72fcee9",
+        "rank": 3,
+        "changes": [
+          {
+            "name": "score",
+            "first": 42,
+            "ticks": 1
+          }
+        ],
+        "checked": 8,
+        "ticks": 42
+      }
+    },
+    {
+      "id": "salvage",
+      "route": "rules",
+      "calls": 4,
+      "tools": 3,
+      "catalog": {
+        "tokens": 480,
+        "bytes": 1963
+      },
+      "exchange": {
+        "tokens": 666,
+        "bytes": 2220
+      },
+      "wire": {
+        "tokens": 2202,
+        "bytes": 7854
+      },
+      "cold": 1146,
+      "result": {
+        "revision": "c8b731deba978ddf7662fc01e8e470f6470dbc073f22e90bf6bc363be72fcee9",
+        "rank": 3,
+        "changes": [
+          {
+            "name": "score",
+            "first": 42,
+            "ticks": 1
+          }
+        ],
+        "checked": 8,
+        "ticks": 42
+      }
+    },
+    {
+      "id": "salvage",
+      "route": "edit",
+      "calls": 2,
+      "tools": 2,
+      "catalog": {
+        "tokens": 513,
+        "bytes": 2088
+      },
+      "exchange": {
+        "tokens": 369,
+        "bytes": 1226
+      },
+      "wire": {
+        "tokens": 1441,
+        "bytes": 5205
+      },
+      "cold": 882,
+      "result": {
+        "revision": "c8b731deba978ddf7662fc01e8e470f6470dbc073f22e90bf6bc363be72fcee9",
+        "checks": {
+          "original": 1,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "third pod",
+            "actual": 11,
+            "expected": 14,
+            "operator": "=="
+          }
+        }
+      }
+    },
+    {
+      "id": "salvage",
+      "route": "negative",
+      "calls": 6,
+      "tools": 6,
+      "catalog": {
+        "tokens": 926,
+        "bytes": 3790
+      },
+      "exchange": {
+        "tokens": 1194,
+        "bytes": 3945
+      },
+      "wire": {
+        "tokens": 3724,
+        "bytes": 13472
+      },
+      "cold": 2120,
+      "result": {
+        "name": "left",
+        "first": 42,
+        "ticks": 1,
+        "before": 1,
+        "after": 2,
+        "final": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "id": "stairs",
+      "route": "inspect",
+      "calls": 5,
+      "tools": 6,
+      "catalog": {
+        "tokens": 926,
+        "bytes": 3790
+      },
+      "exchange": {
+        "tokens": 1390,
+        "bytes": 4188
+      },
+      "wire": {
+        "tokens": 4096,
+        "bytes": 13945
+      },
+      "cold": 2316,
+      "result": {
+        "revision": "998a2b14cb330c1684fc558f678a6c767f7898a42ee97907c352137deb461cfe",
+        "rank": 1,
+        "changes": [
+          {
+            "name": "score",
+            "first": 207,
+            "ticks": 1
+          }
+        ],
+        "checked": 18,
+        "ticks": 207
+      }
+    },
+    {
+      "id": "stairs",
+      "route": "only",
+      "calls": 4,
+      "tools": 6,
+      "catalog": {
+        "tokens": 926,
+        "bytes": 3790
+      },
+      "exchange": {
+        "tokens": 749,
+        "bytes": 2416
+      },
+      "wire": {
+        "tokens": 2780,
+        "bytes": 10024
+      },
+      "cold": 1675,
+      "result": {
+        "revision": "998a2b14cb330c1684fc558f678a6c767f7898a42ee97907c352137deb461cfe",
+        "rank": 1,
+        "changes": [
+          {
+            "name": "score",
+            "first": 207,
+            "ticks": 1
+          }
+        ],
+        "checked": 18,
+        "ticks": 207
+      }
+    },
+    {
+      "id": "stairs",
+      "route": "rules",
+      "calls": 4,
+      "tools": 3,
+      "catalog": {
+        "tokens": 480,
+        "bytes": 1963
+      },
+      "exchange": {
+        "tokens": 749,
+        "bytes": 2416
+      },
+      "wire": {
+        "tokens": 2344,
+        "bytes": 8227
+      },
+      "cold": 1229,
+      "result": {
+        "revision": "998a2b14cb330c1684fc558f678a6c767f7898a42ee97907c352137deb461cfe",
+        "rank": 1,
+        "changes": [
+          {
+            "name": "score",
+            "first": 207,
+            "ticks": 1
+          }
+        ],
+        "checked": 18,
+        "ticks": 207
+      }
+    },
+    {
+      "id": "stairs",
+      "route": "edit",
+      "calls": 2,
+      "tools": 2,
+      "catalog": {
+        "tokens": 513,
+        "bytes": 2088
+      },
+      "exchange": {
+        "tokens": 351,
+        "bytes": 1170
+      },
+      "wire": {
+        "tokens": 1385,
+        "bytes": 5052
+      },
+      "cold": 864,
+      "result": {
+        "revision": "998a2b14cb330c1684fc558f678a6c767f7898a42ee97907c352137deb461cfe",
+        "checks": {
+          "original": 1,
+          "added": 1,
+          "publicInterface": true,
+          "distinguished": 1,
+          "example": {
+            "test": "no falls",
+            "actual": 30,
+            "expected": 45,
+            "operator": "=="
+          }
+        }
+      }
+    },
+    {
+      "id": "stairs",
+      "route": "negative",
+      "calls": 6,
+      "tools": 6,
+      "catalog": {
+        "tokens": 926,
+        "bytes": 3790
+      },
+      "exchange": {
+        "tokens": 1272,
+        "bytes": 4143
+      },
+      "wire": {
+        "tokens": 3870,
+        "bytes": 13867
+      },
+      "cold": 2198,
+      "result": {
+        "name": "playerY",
+        "first": 207,
+        "ticks": 1,
+        "before": -0.5,
+        "after": 0,
+        "final": [
+          -0.5,
+          0
+        ]
+      }
+    }
+  ],
+  "counts": [
+    926,
+    15,
+    10,
+    61,
+    26,
+    79,
+    29,
+    227,
+    92,
+    256,
+    47,
+    983,
+    57,
+    186,
+    73,
+    226,
+    77,
+    528,
+    140,
+    584,
+    926,
+    15,
+    10,
+    61,
+    26,
+    79,
+    29,
+    227,
+    97,
+    99,
+    47,
+    983,
+    57,
+    186,
+    73,
+    226,
+    77,
+    528,
+    144,
+    267,
+    480,
+    15,
+    10,
+    61,
+    26,
+    79,
+    29,
+    227,
+    97,
+    99,
+    47,
+    539,
+    57,
+    188,
+    73,
+    228,
+    77,
+    530,
+    144,
+    269,
+    513,
+    15,
+    30,
+    171,
+    93,
+    53,
+    47,
+    570,
+    78,
+    416,
+    141,
+    170,
+    926,
+    15,
+    10,
+    61,
+    26,
+    79,
+    29,
+    227,
+    97,
+    125,
+    116,
+    125,
+    116,
+    165,
+    47,
+    983,
+    57,
+    186,
+    73,
+    226,
+    77,
+    528,
+    144,
+    322,
+    163,
+    322,
+    163,
+    403,
+    926,
+    16,
+    10,
+    76,
+    27,
+    79,
+    30,
+    238,
+    86,
+    314,
+    47,
+    983,
+    57,
+    216,
+    74,
+    226,
+    78,
+    552,
+    134,
+    700,
+    926,
+    16,
+    10,
+    76,
+    27,
+    79,
+    30,
+    238,
+    91,
+    99,
+    47,
+    983,
+    57,
+    216,
+    74,
+    226,
+    78,
+    552,
+    138,
+    267,
+    480,
+    16,
+    10,
+    76,
+    27,
+    79,
+    30,
+    238,
+    91,
+    99,
+    47,
+    539,
+    57,
+    218,
+    74,
+    228,
+    78,
+    554,
+    138,
+    269,
+    513,
+    16,
+    31,
+    182,
+    87,
+    53,
+    47,
+    570,
+    79,
+    440,
+    135,
+    170,
+    926,
+    16,
+    10,
+    76,
+    27,
+    79,
+    30,
+    238,
+    91,
+    125,
+    106,
+    125,
+    106,
+    165,
+    47,
+    983,
+    57,
+    216,
+    74,
+    226,
+    78,
+    552,
+    138,
+    322,
+    153,
+    322,
+    153,
+    403,
+    926,
+    21,
+    10,
+    138,
+    32,
+    108,
+    36,
+    213,
+    86,
+    545,
+    93,
+    108,
+    47,
+    983,
+    57,
+    340,
+    79,
+    285,
+    84,
+    498,
+    134,
+    1162,
+    140,
+    287,
+    926,
+    21,
+    10,
+    138,
+    32,
+    108,
+    36,
+    213,
+    91,
+    100,
+    47,
+    983,
+    57,
+    340,
+    79,
+    285,
+    84,
+    498,
+    138,
+    269,
+    480,
+    21,
+    10,
+    138,
+    32,
+    108,
+    36,
+    213,
+    91,
+    100,
+    47,
+    539,
+    57,
+    342,
+    79,
+    287,
+    84,
+    500,
+    138,
+    271,
+    513,
+    21,
+    37,
+    153,
+    87,
+    53,
+    47,
+    570,
+    85,
+    378,
+    135,
+    170,
+    926,
+    21,
+    10,
+    138,
+    32,
+    108,
+    36,
+    213,
+    91,
+    126,
+    99,
+    126,
+    99,
+    173,
+    47,
+    983,
+    57,
+    340,
+    79,
+    285,
+    84,
+    498,
+    138,
+    324,
+    146,
+    324,
+    146,
+    419
+  ]
+}

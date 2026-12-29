@@ -12,7 +12,7 @@ function surface(w, h) {
   c.height = h
   return c.getContext('2d', { alpha: false, willReadFrequently: true })
 }
-async function decode(file, tr) {
+async function decode(file) {
   if (typeof file === 'string') {
     const image = new Image()
     image.src = file
@@ -20,9 +20,7 @@ async function decode(file, tr) {
     return image
   }
   if (file.size > 20971520 || !pictureTypes.split(',').includes(file.type))
-    throw Error(
-      tr('Выберите PNG, JPEG или WebP до 20 МиБ.', 'Choose a PNG, JPEG or WebP up to 20 MiB.'),
-    )
+    throw Error('Choose a PNG, JPEG or WebP up to 20 MiB.')
   const image = await createImageBitmap(file)
   const ratio = image.width / image.height
   if (
@@ -32,12 +30,7 @@ async function decode(file, tr) {
     ratio > 3.5
   ) {
     image.close()
-    throw Error(
-      tr(
-        'До 36 мегапикселей. Соотношение сторон от 0,3 до 3,5.',
-        'Use up to 36 megapixels and an aspect ratio between 0.3 and 3.5.',
-      ),
-    )
+    throw Error('Use up to 36 megapixels and an aspect ratio between 0.3 and 3.5.')
   }
   return image
 }
@@ -52,7 +45,7 @@ function drawImage(target, image) {
 
 export default async function depthStudio(app) {
   screen(app)
-  const { a, e, get, tr } = app
+  const { a, e, get } = app
   const $ = key => app.$('dp-' + key)
   const press = (key, value) => $(key).setAttribute('aria-pressed', String(!!value))
   const map = $('map').getContext('2d', { alpha: false })
@@ -90,8 +83,7 @@ export default async function depthStudio(app) {
     const distance = pane.scrollHeight - pane.clientHeight
     jump.hidden = distance <= 2
     jump.setAttribute('aria-controls', pane.id)
-    const label =
-      pane.scrollTop > distance / 2 ? tr('В начало', 'To top') : tr('Настройки', 'Settings')
+    const label = pane.scrollTop > distance / 2 ? 'To top' : 'Settings'
     if (jump.textContent !== label) jump.textContent = label
   }
   jump.onclick = () => {
@@ -159,8 +151,7 @@ export default async function depthStudio(app) {
     press('original', original)
     press('play', playing)
     $('play').innerHTML =
-      icon(playing ? 'pause' : 'play') +
-      (playing ? tr('Остановить', 'Stop motion') : tr('Запустить движение', 'Play motion'))
+      icon(playing ? 'pause' : 'play') + (playing ? 'Stop motion' : 'Play motion')
     for (let i = 0; i < 4; i++) {
       press('mode' + i, !original && mode === i)
       press('brush' + i, brush === i)
@@ -170,17 +161,14 @@ export default async function depthStudio(app) {
     host.classList.toggle('editing', painting && !original)
     if (!painting || original) $('cursor').hidden = true
     const hint = original
-      ? tr('Снимок без смещения', 'Original viewpoint')
+      ? 'Original viewpoint'
       : mode === 2
-        ? tr(
-            'Голубой — задано · янтарный — оценка · розовый — фон',
-            'Cyan assigned · amber estimated · pink unseen',
-          )
+        ? 'Cyan assigned · amber estimated · pink unseen'
         : painting
-          ? tr('Светлее — ближе. Проведите кистью.', 'Brighter is closer. Paint on the image.')
+          ? 'Brighter is closer. Paint on the image.'
           : mode === 3
-            ? tr('Линии через восемь ячеек', 'Lines every eight cells')
-            : tr('Перетащите для смены ракурса', 'Drag to move the camera')
+            ? 'Lines every eight cells'
+            : 'Drag to move the camera'
     $('advice').textContent = hint
     updateReadings()
   }
@@ -199,9 +187,7 @@ export default async function depthStudio(app) {
   function quality() {
     const edited = ((100 * get('corrections')) / N).toFixed(1)
     const guessed = method === 1 || method === 2 || method === 3
-    $('quality').textContent =
-      tr('Правки ' + edited + '%', 'Edited ' + edited + '%') +
-      (guessed ? tr(' · оценка', ' · estimate') : '')
+    $('quality').textContent = 'Edited ' + edited + '%' + (guessed ? ' · estimate' : '')
   }
   function draw() {
     if (!stale) return
@@ -252,7 +238,7 @@ export default async function depthStudio(app) {
         const bytes = new Uint8ClampedArray(a.image.buffer, a.image.byteOffset, N * 4)
         photo.putImageData(new ImageData(bytes, W, H), 0, 0)
       } else {
-        image = await decode(kind === 'summit' ? summit : file, tr)
+        image = await decode(kind === 'summit' ? summit : file)
         if (token !== request) return
         const scale = Math.min(1, 2048 / Math.max(image.width, image.height))
         const full = surface(
@@ -282,22 +268,11 @@ export default async function depthStudio(app) {
       size()
       draw()
       if (kind === 'local')
-        app.say(
-          tr(
-            'Это начальная оценка. Исправьте глубину кистью.',
-            'This is a starting estimate. Refine depth with the brush.',
-          ),
-          4000,
-        )
+        app.say('This is a starting estimate. Refine depth with the brush.', 4000)
     } catch (error) {
       if (token === request) {
         $('source').value = source
-        app.say(
-          error.name === 'Error'
-            ? error.message
-            : tr('Не удалось прочитать изображение', 'Cannot read the image'),
-          5000,
-        )
+        app.say(error.name === 'Error' ? error.message : 'Cannot read the image', 5000)
       }
     } finally {
       image?.close?.()
@@ -305,7 +280,7 @@ export default async function depthStudio(app) {
   }
   async function loadMap(file) {
     const token = ++request
-    const image = await decode(file, tr)
+    const image = await decode(file)
     try {
       if (token !== request) return
       const data = drawImage(small, image)
@@ -522,7 +497,7 @@ export default async function depthStudio(app) {
   function save(canvas, name) {
     canvas.toBlob(blob => {
       if (blob) download(blob, name + '.png')
-      else app.say(tr('Ошибка сохранения', 'Export failed'))
+      else app.say('Export failed')
     }, 'image/png')
   }
   app.button(
@@ -534,34 +509,26 @@ export default async function depthStudio(app) {
     },
     'action',
   )
-  app.button(
-    'dp-depth',
-    () => tr('Глубина ↓', 'Depth PNG ↓'),
-    () => {
-      flush()
-      const bytes = new Uint8ClampedArray(N * 4)
-      for (let i = 0; i < N; i++) {
-        const n = a.brushMap[i]
-        bytes[i * 4] = bytes[i * 4 + 1] = bytes[i * 4 + 2] = n
-        bytes[i * 4 + 3] = 255
-      }
-      small.putImageData(new ImageData(bytes, W, H), 0, 0)
-      save(small.canvas, 'depth-map')
-    },
-  )
+  app.button('dp-depth', 'Depth PNG ↓', () => {
+    flush()
+    const bytes = new Uint8ClampedArray(N * 4)
+    for (let i = 0; i < N; i++) {
+      const n = a.brushMap[i]
+      bytes[i * 4] = bytes[i * 4 + 1] = bytes[i * 4 + 2] = n
+      bytes[i * 4 + 3] = 255
+    }
+    small.putImageData(new ImageData(bytes, W, H), 0, 0)
+    save(small.canvas, 'depth-map')
+  })
   app.button('dp-ply', 'PLY ↓', () => {
     flush()
     download(ply(a), 'depth-surface.ply')
   })
-  app.upload('dp-import', () => tr('Открыть карту', 'Load depth'), pictureTypes, loadMap)
-  app.button(
-    'dp-help',
-    () => tr('Как работает', 'How it works'),
-    () => {
-      pause()
-      $('guide').showModal()
-    },
-  )
+  app.upload('dp-import', 'Load depth', pictureTypes, loadMap)
+  app.button('dp-help', 'How it works', () => {
+    pause()
+    $('guide').showModal()
+  })
   $('close').onclick = () => $('guide').close()
   await load('summit')
   new ResizeObserver(size).observe(board)
@@ -581,11 +548,6 @@ export default async function depthStudio(app) {
     if (event.persisted) location.reload()
   })
   return {
-    language() {
-      controls()
-      quality()
-      scrolling()
-    },
     draw,
     update,
     key,

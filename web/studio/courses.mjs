@@ -25,6 +25,14 @@ export const courses = {
   empty: [[2, 150]],
 }
 
+// Links created by earlier Studio releases can include an extra two-letter
+// segment between the project and its run or tick. Leave draft IDs intact.
+export function studioRoute(fragment) {
+  const parts = fragment.replace(/^#/, '').split('/')
+  if (parts[0] !== 'draft' && /^[a-z]{2}$/.test(parts[1])) parts.splice(1, 1)
+  return parts
+}
+
 const storage = 'veyra-studio-take:'
 export function sendTake(id, words) {
   if (!/^[a-z0-9]+$/.test(id) || words.length > 36000)
@@ -39,12 +47,13 @@ export function sendTake(id, words) {
   return token
 }
 export function receiveTake(id, hash, buttons = false) {
-  if (hash[2] !== 'run' || !/^[a-f0-9]{24}$/.test(hash[3])) return
+  if (hash.length !== 3 || hash[0] !== id || hash[1] !== 'run' || !/^[a-f0-9]{24}$/.test(hash[2]))
+    return
   const key = storage + 'v1'
   const raw = sessionStorage.getItem(key)
   if (!raw || raw.length > 500000) return
   const record = JSON.parse(raw)
-  if (record?.id !== id || record.token !== hash[3] || !Array.isArray(record.commands)) return
+  if (record?.id !== id || record.token !== hash[2] || !Array.isArray(record.commands)) return
   const data = record.commands
   const low = buttons ? 0 : -2147483648,
     high = buttons ? 31 : 2147483647
@@ -55,7 +64,7 @@ export function receiveTake(id, hash, buttons = false) {
   )
     return
   sessionStorage.removeItem(key)
-  history.replaceState(null, '', '#' + id + '/' + hash[1])
+  history.replaceState(null, '', '#' + id)
   return buttons ? Uint8Array.from(data) : Int32Array.from(data)
 }
 

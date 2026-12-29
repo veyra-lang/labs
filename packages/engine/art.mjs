@@ -1,7 +1,6 @@
 // Miniature scenery from shared primitives. Static parts of an object become
 // a single vertex-coloured mesh, so an orchard is not one draw per leaf.
-import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import * as R from './render/index.mjs'
 
 const tau = Math.PI * 2
 export function dice(seed) {
@@ -10,29 +9,29 @@ export function dice(seed) {
 }
 export function geometrySet() {
   const raw = {
-    box: new T.BoxGeometry(),
-    bevel: new RoundedBoxGeometry(1, 1, 1, 1, 0.1),
-    rock: new T.DodecahedronGeometry(0.5, 0),
-    crown: new T.IcosahedronGeometry(0.5, 1),
-    cylinder: new T.CylinderGeometry(0.5, 0.5, 1, 10),
-    cone: new T.ConeGeometry(0.5, 1, 8),
-    spike: new T.ConeGeometry(0.5, 1, 4),
-    ring: new T.TorusGeometry(0.44, 0.055, 7, 28),
-    thin: new T.TorusGeometry(0.48, 0.015, 4, 36),
-    kite: new T.OctahedronGeometry(0.5),
-    pillar: new T.CylinderGeometry(0.48, 0.54, 1, 8),
+    box: R.box(),
+    bevel: R.roundedBox(1, 1, 1, 1, 0.1),
+    rock: R.dodecahedron(0.5, 0),
+    crown: R.icosahedron(0.5, 1),
+    cylinder: R.cylinder(0.5, 0.5, 1, 10),
+    cone: R.cone(0.5, 1, 8),
+    spike: R.cone(0.5, 1, 4),
+    ring: R.torus(0.44, 0.055, 7, 28),
+    thin: R.torus(0.48, 0.015, 4, 36),
+    kite: R.octahedron(0.5),
+    pillar: R.cylinder(0.48, 0.54, 1, 8),
   }
   const geo = {}
   for (const [name, g] of Object.entries(raw)) {
     geo[name] = g.index ? g.toNonIndexed() : g
     if (geo[name] !== g) g.dispose()
   }
-  const v = new T.Vector3(),
-    mat = new T.Matrix4(),
-    rot = new T.Quaternion(),
-    euler = new T.Euler(),
-    tint = new T.Color(),
-    size = new T.Vector3()
+  const v = new R.Vec3(),
+    mat = new R.Mat4(),
+    rot = new R.Quat(),
+    euler = new R.Euler(),
+    tint = new R.RGB(),
+    size = new R.Vec3()
   function batch() {
     const coords = [],
       colors = []
@@ -48,11 +47,11 @@ export function geometrySet() {
     }
     function finish(parent, material, cast = true) {
       if (!coords.length) return null
-      const geometry = new T.BufferGeometry()
-      geometry.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
-      geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+      const geometry = new R.Geometry()
+      geometry.setAttribute('position', new R.FloatAttribute(coords, 3))
+      geometry.setAttribute('color', new R.FloatAttribute(colors, 3))
       geometry.computeVertexNormals()
-      const mesh = new T.Mesh(geometry, material)
+      const mesh = new R.Mesh(geometry, material)
       mesh.castShadow = cast
       mesh.receiveShadow = true
       parent.add(mesh)
@@ -71,7 +70,7 @@ const ink = '#263749',
   navy = '#253c4a',
   metal = '#536673',
   orange = '#ef552b'
-const shift = (c, n) => new T.Color(c).multiplyScalar(n)
+const shift = (c, n) => new R.RGB(c).multiplyScalar(n)
 function hill(add, w, h, d, c, random) {
   const grassH = Math.min(0.25, h * 0.25)
   const base = h - grassH
@@ -252,7 +251,7 @@ function tree(add, w, h, d, c, rand) {
 }
 function avatar(node, parts, registry, material) {
   const { color: c } = node
-  const body = new T.Group()
+  const body = new R.Group()
   const b = registry.batch()
   b.add('bevel', 0, 0.45, 0, 0.48, 0.5, 0.36, c)
   b.add('box', 0, 0.5, -0.21, 0.38, 0.38, 0.2, '#9c6746')
@@ -291,7 +290,7 @@ function avatar(node, parts, registry, material) {
   parts.scarf.position.set(-0.16, 0.71, -0.19)
 }
 export function makeModel(entry, index, registry, material, lightMaterial) {
-  const group = new T.Group()
+  const group = new R.Group()
   const item = { group }
   group.name = entry.id
   group.userData.index = index

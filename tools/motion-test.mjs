@@ -54,7 +54,7 @@ for (const e of [chromium, webkit]) {
               return t === 'webgl2' ? null : get.call(this, t, ...a)
             }
           })
-        await page.goto(base + 'studio/index.html#orchard/' + (width === 320 ? 'ru' : 'en'))
+        await page.goto(base + 'studio/index.html#orchard' + (width === 320 ? '/zz' : ''))
         await page.locator('#canvas canvas').waitFor()
         await wait()
         await page.evaluate(axe)

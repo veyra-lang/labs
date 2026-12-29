@@ -67,9 +67,9 @@ export function buildCases(projects = JSON.parse(text('docs/projects/list.json')
     const focus = highlightFor(meta.id, text(entryFile))
     const start = focus.start + 1
     const end = start + focus.count - 1
-    const excerpt = `<section class="focus"><h2>${html(focus.title[1])}</h2><p>${html(focus.explanation[1])}</p>
+    const excerpt = `<section class="focus"><h2>${html(focus.title)}</h2><p>${html(focus.explanation)}</p>
       <div class="snippet"><div class="snippet-top"><a href="${repo}/blob/main/${entryFile}#L${start}-L${end}">Veyra · ${html(entryFile.split('/').pop())} · ${start === end ? start : start + '–' + end}</a><button type="button" data-copy>Copy</button></div><pre tabindex="0"><code>${veyraCode(focus.excerpt)}</code></pre></div>
-      <p>${html(focus.experiment[1])}</p></section>`
+      <p>${html(focus.experiment)}</p></section>`
     const source = s.paths
       .map(
         p =>
@@ -108,7 +108,7 @@ export function buildCases(projects = JSON.parse(text('docs/projects/list.json')
           </details>
         </aside>
       </div>
-      <section id="source" class="source"><h2>Build your own version</h2><p>Extract <a class="text-link" href="../projects/${meta.id}.zip" download>the full project</a> and run <code>npm start</code> in its folder. Node.js 22.18 or newer can serve the included game or application without a package install.</p><div class="project-map"><section><h3>Files to start with</h3><ul>${links}</ul></section><section><h3>A first change</h3><p>${html(project.change)}</p>${notes[meta.id]?.operations ? '<p>' + html(notes[meta.id].operations) + '</p>' : ''}<p>Use <code>npm run task</code> to prepare a request for a coding assistant. Review the text locally before sharing it. After your edit, compare it with the original tests and rebuild.</p>${code('npm run review\nnpm test\nnpm install\nnpm run build\nnpm start', 'Terminal commands')}<p class="small sub">The archive includes the matching Veyra compiler, a test input, the rendering host and any assets used by this project.</p></section></div><h2>Veyra source</h2>${source}</section>
+      <section id="source" class="source"><h2>Build your own version</h2><p>Extract <a class="text-link" href="../projects/${meta.id}.zip" download>the full project</a> and run <code>npm start</code> in its folder. Node.js 22.18 or newer can serve the included game or application without a package install.</p><div class="project-map"><section><h3>Files to start with</h3><ul>${links}</ul></section><section><h3>A first change</h3><p>${html(project.change)}</p>${notes[meta.id]?.operations ? '<p>' + html(notes[meta.id].operations) + '</p>' : ''}<p>After an edit, run the original tests and compare the public interface. Rebuild the project and check the result in your browser.</p>${code('npm run review\nnpm test\nnpm install\nnpm run build\nnpm start', 'Terminal commands')}<p class="small sub">The archive includes the matching Veyra compiler, a test input, the rendering host and any assets used by this project.</p></section></div><h2>Veyra source</h2>${source}</section>
       <div class="next spread"><a href="../index.html#gallery">All demos</a><a href="${next.id}.html">Next · ${next.name}</a></div>
     </article>`
     page('case/' + meta.id + '.html', {

@@ -56,7 +56,7 @@ async function inventory() {
     if (panel === 'source') {
       assert.match(await page.locator('#sample').innerText(), /fn protectionFrames/)
       await page.locator('[data-act="download"]').waitFor()
-      assert.doesNotMatch(await page.locator('.panelBody').innerText(),/prompt|coding agent/i)
+      assert.doesNotMatch(await page.locator('.panelBody').innerText(), /prompt|coding agent/i)
     }
     await shot(page, panel)
     await button(page, 'close')

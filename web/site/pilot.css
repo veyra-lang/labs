@@ -759,7 +759,7 @@ body:has(.hero.teaching) {
   #open-pilot {
     order: 2;
   }
-  #ask-pilot {
+  #share-pilot {
     order: 3;
   }
 }

@@ -1,0 +1,7 @@
+// Edit the air response here. Velocities are metres per second.
+fn onControl() {
+    if wingOpen {
+        wishSpeed = flightSpeed
+        wingLift = drift
+    }
+}

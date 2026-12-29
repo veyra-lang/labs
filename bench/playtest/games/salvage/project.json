@@ -1,0 +1,128 @@
+{
+  "format": "veyra.game.1",
+  "name": "Ink Salvage",
+  "goal": "Recover three drifting ink pods with four charges.",
+  "instructions": "Tap the glowing pods in any order. Each missed pull spends a charge.",
+  "width": 640,
+  "height": 360,
+  "hz": 30,
+  "portrait": "fit",
+  "surface": "water",
+  "background": "#082d38",
+  "entry": {
+    "start": "start",
+    "advance": "advance"
+  },
+  "modules": [
+    {
+      "name": "geometry.vey",
+      "source": "fn distance2(dx: real, dy: real) -> real = dx * dx + dy * dy\nfn within(dx: real, dy: real) -> bool = distance2(dx, dy) <= 24.0 * 24.0\n"
+    },
+    {
+      "name": "cargo.vey",
+      "source": "fn cargo(index: int) -> int = 4 + index * 2\n"
+    }
+  ],
+  "source": "field pod[3] { x: real, y: real, live: int }\nstate grabX = 320.0\nstate grabY = 180.0\nstate left = 4\nstate rescued = 0\nstate score = 0\nstate verdict = 0\nstate gripping = false\n\nfn reward(index: int) -> int {\n    let extra = index == 2 ? 3 : 0\n    return cargo(index) + extra\n}\nfn start() {\n    left = 4\n    rescued = 0\n    score = 0\n    verdict = 0\n    gripping = false\n    for i in 0..3 {\n        pod[i].x = real(100 + i * 190)\n        pod[i].y = real(110 + (i % 2) * 114)\n        pod[i].live = 1\n    }\n}\nfn advance(command: int) {\n    for i in 0..3 { pod[i].x += 0.5 }\n    if playPointer(command) {\n        grabX = playX(command)\n        grabY = playY(command)\n    }\n    if playDown(command) && !gripping {\n        left -= 1\n        for i in 0..3 {\n            if pod[i].live != 0 && within(grabX - pod[i].x, grabY - pod[i].y) {\n                pod[i].live = 0\n                rescued += 1\n                score += reward(i)\n                playEmit(EVT_caught, grabX, grabY)\n                break\n            }\n        }\n        if rescued == 3 { verdict = 1 }\n        else if left == 0 { verdict = 2 }\n    }\n    gripping = playDown(command)\n    if playTick >= 240 && rescued < 3 { verdict = 2 }\n}\n\ntest \"ordinary cargo\" {\n    assert reward(0) == 4 && reward(1) == 6\n}\n",
+  "parameters": [],
+  "objects": [],
+  "actions": [],
+  "values": [
+    {
+      "id": "score",
+      "label": "Points",
+      "read": "score",
+      "digits": 0,
+      "unit": ""
+    },
+    {
+      "id": "left",
+      "label": "Charges",
+      "read": "left",
+      "digits": 0,
+      "unit": ""
+    },
+    {
+      "id": "rescued",
+      "label": "Pods",
+      "read": "rescued",
+      "digits": 0,
+      "unit": ""
+    },
+    {
+      "id": "grabX",
+      "label": "grabX",
+      "read": "grabX",
+      "digits": 0,
+      "unit": "",
+      "hidden": true,
+      "axis": "x",
+      "trace": "main"
+    },
+    {
+      "id": "grabY",
+      "label": "grabY",
+      "read": "grabY",
+      "digits": 0,
+      "unit": "",
+      "hidden": true,
+      "axis": "y",
+      "trace": "main"
+    }
+  ],
+  "outcome": {
+    "read": "verdict",
+    "win": 1,
+    "lose": 2
+  },
+  "graphics": [
+    {
+      "id": "zone",
+      "label": "zone",
+      "kind": "ring",
+      "color": "#ffcd8b",
+      "finish": "flat",
+      "x": "pod.x",
+      "y": "pod.y",
+      "radius": 24,
+      "active": "pod.live",
+      "strokeWidth": 3,
+      "field": "pod"
+    },
+    {
+      "id": "glow",
+      "label": "glow",
+      "kind": "disc",
+      "color": "#ffaa64",
+      "finish": "glow",
+      "x": "pod.x",
+      "y": "pod.y",
+      "radius": 13,
+      "active": "pod.live",
+      "glow": 7,
+      "field": "pod"
+    },
+    {
+      "id": "aim",
+      "label": "aim",
+      "kind": "ring",
+      "color": "#89f2bd",
+      "finish": "flat",
+      "x": "grabX",
+      "y": "grabY",
+      "radius": 12,
+      "strokeWidth": 3
+    }
+  ],
+  "events": [
+    {
+      "id": "caught",
+      "label": "caught",
+      "effect": "burst",
+      "color": "#ff9c62",
+      "duration": 0.4,
+      "count": 8
+    }
+  ],
+  "assets": []
+}

@@ -1,0 +1,95 @@
+// Eight signed 32-bit words per active fragment. The fixed build changes
+// only this declaration and the capacity check in acquire().
+list pool: int[] limit 1048600
+
+pub fn capacity() -> int = pool.capacity
+
+pub fn countLive() -> int = pool.len / 8
+
+pub fn clearPool() {
+    pool.clear()
+}
+
+fn acquire(words: int) -> bool = pool.reserve(words)
+
+pub fn emit(n: int, first: int, lifetime: int) -> bool {
+    if n < 0 || n > 268435455 - countLive() || lifetime < 1 {
+        return false
+    }
+    if !acquire(pool.len + 8 * n) {
+        return false
+    }
+    for i in 0..n {
+        let id = first + i
+        pool.push(id)
+        pool.push((id * 197 + 31) & 65535)
+        pool.push((id * 113 + 8191) & 65535)
+        pool.push(((id * 43) & 1023) - 512)
+        pool.push(((id * 61) & 1023) - 512)
+        pool.push(lifetime)
+        pool.push((id * 17 + 97) & 4095)
+        pool.push((id * 131 + 171) & 65535)
+    }
+    return true
+}
+
+pub fn advance(wind: int, gravity: int, tick: int) {
+    var write = 0
+    let size = countLive()
+    for i in 0..size {
+        let k = 8 * i
+        let ttl = pool[k + 5] - 1
+        if ttl <= 0 {
+            continue
+        }
+        let id = pool[k]
+        let vx = pool[k + 3] + wind + ((id + tick) & 3) - 1
+        var vy = pool[k + 4] - gravity
+        let x = (pool[k + 1] + vx) & 65535
+        var y = pool[k + 2] + vy
+        if y < 0 {
+            y = -y
+            vy = (-vy * 3) / 4
+        }
+        if y > 65535 {
+            y = 131070 - y
+            vy = -(vy * 3 / 4)
+        }
+        let energy = (pool[k + 6] + (x & 63) + (y & 31)) & 4095
+        let colour = (pool[k + 7] + energy + tick) & 65535
+        pool[write] = id
+        pool[write + 1] = x
+        pool[write + 2] = y
+        pool[write + 3] = vx
+        pool[write + 4] = vy
+        pool[write + 5] = ttl
+        pool[write + 6] = energy
+        pool[write + 7] = colour
+        write += 8
+    }
+    while pool.len > write {
+        pool.pop()
+    }
+}
+
+pub fn fingerprint() -> int {
+    var hash = 16568
+    for value in pool {
+        hash = ((hash * 33) ^ value) & 2147483647
+    }
+    return hash
+}
+
+test "reject the entire burst, preserve earlier particles" {
+    assert emit(17, 91, 4)
+    let before = fingerprint()
+    let room = capacity()
+    assert !emit(131059, 108, 6)
+    assert !emit(-1, 108, 6)
+    assert countLive() == 17 && capacity() == room
+    assert fingerprint() == before
+    advance(2, 9, 1)
+    assert countLive() == 17 && fingerprint() != before
+    clearPool()
+    assert countLive() == 0 && capacity() == room
+}

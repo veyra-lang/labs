@@ -1,16 +1,20 @@
 {
-  "when": "2026-12-28T11:24:16.483294+00:00",
+  "when": "2026-12-28T22:04:10.624176+00:00",
   "source": {
-    "revision": "639b6b82714a7d09e8e31166227790a2e9ed51fd",
-    "compilerUnit": "07ff442cb57ffe539621ab8ad59a3f430c15cc7f1e46a5a1bd045671e6bcd9f6",
-    "generatedC": "e99b5ccd9d7194050af3bf9390fad1b87e1ab92508398ff9efcc5046eab5c049",
-    "wasm": "aaef4965c36ec64f2890b74abe8611ab34d0006c6a23a0022bea97f2c3374b53",
-    "win32": "32b826e43b8c24cb5b9d037b65a86ca975fde5302ae86435fc4dc15b6236a181",
-    "posix": "b72d5827390a2a2773d6e830a2965748127ca8b8643e30f39794958ecfbe3623",
-    "bootSeed": "7a0a9fcb99d580c48206848dbcd12a04fb51bf3b96ff7886f47735e949b69663",
-    "modules": "22366511aa511bec88a84f53634bf440748a38abc803ca09aa0c853e3e51e2ba"
+    "version": "0.2.1",
+    "revision": "a95a6a63c4b948f8551ff684a6666b68faf1f44c",
+    "labsCompilerUnit": "1feea1948c061c84c534548fc801205af4f0ae115c60b98b045604e785b3613a",
+    "labsLockSHA256": "92124b43eada14e595bc24c34b56f0ec649007b8f7043a710c4f91aed3657bb2",
+    "sourceNote": "The compiler units differ only in one comment naming the Unicode conformance source. Their generated C and WebAssembly match byte for byte.",
+    "compilerUnit": "5129275936bdb3aff98d1fefedb50f46823a60c8bfdb7ebe95200e8e8389a27d",
+    "generatedC": "72eface5934fe7f6aaed084dd423c0bb51adfbbae3fb87e5fee3825245c3d805",
+    "wasm": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+    "win32": "3481662e4699b8f7e9dac79611da7275ae63f795d24d4fb5f14cf6161f045611",
+    "posix": "c0c68d55471a803cc50f1978ff7c4551eea1bc72190cf1a8c9e9017ad4aa879c",
+    "bootSeed": "099d5d8baccdf905b0f5bc22a00470c4b5fcb1048153eb1af7ca41b90c44ff8f",
+    "modules": "58bd1ac80b5c14a2efcae4fd459575eebd5994cb60ac11b4dee49cd61ff3d44a"
   },
-  "wasm": "aaef4965c36ec64f2890b74abe8611ab34d0006c6a23a0022bea97f2c3374b53",
+  "wasm": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
   "scope": "Windows console applications under Wine on ARM64 and x86-64. The x86-64 guest programs also used QEMU user-mode emulation. No native Windows session or GUI was tested.",
   "suite": "tests/host/windows.py",
   "checksPerTarget": 91,
@@ -20,25 +24,212 @@
   "exit": 0,
   "targets": {
     "aarch64": {
-      "when": "2026-12-28T11:08:43.165738+00:00",
+      "when": "2026-12-28T21:58:37.291686+00:00",
       "host": "macOS 26.4.1 arm64, Apple Virtualization, 4096 MiB, 2 virtual CPUs, no network or shared host folders",
-      "inputFilesVerified": 244,
-      "guestRunnerSHA256": "3d67a91e1965d84107a73e2a0788ad4753e2bc29440a7f058ed387db2ed82596",
-      "guestTranscriptSHA256": "082db9a3fd3b24b5b31437b4b79c874c01533ca3d8e1916c6fe9f306dfe28898",
+      "inputFilesVerified": 334,
+      "guestRunnerSHA256": "224110a0810e9da5ddbb3ac3eeac070050ed7ff6ba5cdee9cdc390776b6a5709",
+      "guestTranscriptSHA256": "74c4fd3453cbac4bd482397e94071405a0bda22e4979e6c744a8b1b03d49b3c9",
       "guestKernelSHA256": "9704c5270982d8e4fabf85a9aa3a0457c130c582be47ec1b8396e784486a779a",
+      "guestInitramfsSHA256": "cdb7b751316e9e92962eb15fe3ab6405d6e921f98646f2f7baa0c1bb3a4c93b1",
       "source": {
-        "revision": "639b6b82714a7d09e8e31166227790a2e9ed51fd",
-        "compilerUnit": "07ff442cb57ffe539621ab8ad59a3f430c15cc7f1e46a5a1bd045671e6bcd9f6",
-        "generatedC": "e99b5ccd9d7194050af3bf9390fad1b87e1ab92508398ff9efcc5046eab5c049",
-        "wasm": "aaef4965c36ec64f2890b74abe8611ab34d0006c6a23a0022bea97f2c3374b53",
-        "win32": "32b826e43b8c24cb5b9d037b65a86ca975fde5302ae86435fc4dc15b6236a181",
-        "posix": "b72d5827390a2a2773d6e830a2965748127ca8b8643e30f39794958ecfbe3623",
-        "bootSeed": "7a0a9fcb99d580c48206848dbcd12a04fb51bf3b96ff7886f47735e949b69663",
-        "modules": "22366511aa511bec88a84f53634bf440748a38abc803ca09aa0c853e3e51e2ba"
+        "version": "0.2.1",
+        "revision": "a95a6a63c4b948f8551ff684a6666b68faf1f44c",
+        "labsCompilerUnit": "1feea1948c061c84c534548fc801205af4f0ae115c60b98b045604e785b3613a",
+        "labsLockSHA256": "92124b43eada14e595bc24c34b56f0ec649007b8f7043a710c4f91aed3657bb2",
+        "sourceNote": "The compiler units differ only in one comment naming the Unicode conformance source. Their generated C and WebAssembly match byte for byte.",
+        "compilerUnit": "5129275936bdb3aff98d1fefedb50f46823a60c8bfdb7ebe95200e8e8389a27d",
+        "generatedC": "72eface5934fe7f6aaed084dd423c0bb51adfbbae3fb87e5fee3825245c3d805",
+        "wasm": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+        "win32": "3481662e4699b8f7e9dac79611da7275ae63f795d24d4fb5f14cf6161f045611",
+        "posix": "c0c68d55471a803cc50f1978ff7c4551eea1bc72190cf1a8c9e9017ad4aa879c",
+        "bootSeed": "099d5d8baccdf905b0f5bc22a00470c4b5fcb1048153eb1af7ca41b90c44ff8f",
+        "modules": "58bd1ac80b5c14a2efcae4fd459575eebd5994cb60ac11b4dee49cd61ff3d44a"
       },
       "llvmMinGWArchive": {
-        "name": "llvm-mingw-20261215-ucrt-aarch64.zip",
-        "sha256": "229e7ee3a76c1a8a1814691508bbd1671976262f7b63b9c260aeac3bad047bc6"
+        "name": "mingw-win-layer.gz",
+        "format": "installed guest layer, cpio.gz",
+        "sha256": "1b7e54e978c4e75ecc2fecd67667fc16d400d5226737d83a60ebb258053a34a0"
+      },
+      "wineLayerSHA256": "eaefd4aad391e1ce972a2a62eed4f397981ebc5c6a6f97bb977158fe64d3f617",
+      "labs": {
+        "suite": "bench/compile/windows.mjs",
+        "passed": 48,
+        "negativeCases": 23,
+        "scriptSHA256": "b3d380f623b85c19f4fac8b9abbc2a52572ba575537ebc484967b3733f85ea82",
+        "expectationsSHA256": "0941803bd58eaed5736fc351032ec42dbef9a1400ca96773a5e36fa87138b839",
+        "executables": [
+          {
+            "name": "veyrac.exe",
+            "imports": [
+              "api-ms-win-crt-convert-l1-1-0.dll",
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-private-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "api-ms-win-crt-string-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-math-l1-1-0.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll"
+            ],
+            "size": 1094656,
+            "sha256": "6731c2a30349e03eb57ac21afe606b47dd8d0fc1af3ec104f10cdf5439990a62"
+          },
+          {
+            "name": "compute.exe",
+            "imports": [
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll",
+              "api-ms-win-crt-math-l1-1-0.dll"
+            ],
+            "size": 14848,
+            "sha256": "f2de90f662123f28492b0393d25ad5a43d6d19fdf7bfd6632632d7bd7fce9dec"
+          },
+          {
+            "name": "compute-direct.exe",
+            "imports": [
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll",
+              "api-ms-win-crt-math-l1-1-0.dll"
+            ],
+            "size": 14848,
+            "sha256": "f2de90f662123f28492b0393d25ad5a43d6d19fdf7bfd6632632d7bd7fce9dec"
+          },
+          {
+            "name": "arch.exe",
+            "imports": [
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll",
+              "api-ms-win-crt-math-l1-1-0.dll"
+            ],
+            "size": 18432,
+            "sha256": "1cb86b23b0749cb93c555900cc6ce68e350cfca6be5fcdc5ec0d6c19212629e1"
+          },
+          {
+            "name": "arch-direct.exe",
+            "imports": [
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll",
+              "api-ms-win-crt-math-l1-1-0.dll"
+            ],
+            "size": 18432,
+            "sha256": "1cb86b23b0749cb93c555900cc6ce68e350cfca6be5fcdc5ec0d6c19212629e1"
+          },
+          {
+            "name": "factorial.exe",
+            "imports": [
+              "api-ms-win-crt-convert-l1-1-0.dll",
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "api-ms-win-crt-string-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll",
+              "api-ms-win-crt-math-l1-1-0.dll"
+            ],
+            "size": 41984,
+            "sha256": "ff891b1f3a6482f568f14e804ef539c992ffc10c8e91b10cdf58fa93afecb442"
+          },
+          {
+            "name": "factorial-direct.exe",
+            "imports": [
+              "api-ms-win-crt-convert-l1-1-0.dll",
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "api-ms-win-crt-string-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll",
+              "api-ms-win-crt-math-l1-1-0.dll"
+            ],
+            "size": 41984,
+            "sha256": "29d227bc8da4002da0b7da3aab5d5ea1a187a525d2b4428216a540f3c9d86506"
+          },
+          {
+            "name": "arguments.exe",
+            "imports": [
+              "api-ms-win-crt-convert-l1-1-0.dll",
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "api-ms-win-crt-string-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll",
+              "api-ms-win-crt-math-l1-1-0.dll"
+            ],
+            "size": 14848,
+            "sha256": "dc9f12c7b98f878c5fe57dc38930401edcde2b7932348f06900d0c62eb8967ba"
+          }
+        ],
+        "tests": [
+          "rebuild veyrac",
+          "rebuild compute",
+          "rebuild arch",
+          "rebuild factorial",
+          "check compiler",
+          "self-build C",
+          "standard input",
+          "UTF-16 path and UTF-8 BOM",
+          "preceding unit",
+          "explicit metadata",
+          "views, stripped",
+          "views, with labels and dimensions",
+          "reject invalid view V2401",
+          "reject invalid view V2402",
+          "reject invalid view V2403",
+          "reject invalid view V2404",
+          "reject invalid view V2405",
+          "reject invalid view V2406",
+          "reject invalid view V2407",
+          "reject invalid view V2408",
+          "C output",
+          "memory ceiling",
+          "limit in bytes",
+          "no entry point",
+          "first-unit diagnostic",
+          "bad edit preserves last output",
+          "never replace source",
+          "metadata conflicts with strip",
+          "missing native toolchain",
+          "failed linker preserves last output",
+          "compute",
+          "compute direct",
+          "arch",
+          "arch direct",
+          "factorial",
+          "factorial direct",
+          "arguments 5",
+          "arguments -5 false",
+          "arguments -7 2 0.75",
+          "arguments 2147483647",
+          "arguments -2147483648 false",
+          "arguments 1 true 1e-1",
+          "reject missing input",
+          "reject 2147483648",
+          "reject 1.5",
+          "reject 3 true NaN",
+          "reject 3 true 1e9999",
+          "reject 1 true 0.25 1"
+        ]
       },
       "execution": "Wine in an ARM64 Linux guest",
       "wine": "wine-12.0-rc3 (debian 12.0~rc3~repack-1)",
@@ -46,10 +237,10 @@
       "llvmMinGW": "clang version 23.1.8 (https://github.com/llvm/llvm-project.git 8bd1f7f0e77138b8a5a310dd1d74e74510aa32a3)",
       "locale": "C.UTF-8",
       "suite": "tests/host/windows.py",
-      "driverSource": "32b826e43b8c24cb5b9d037b65a86ca975fde5302ae86435fc4dc15b6236a181",
-      "wasm": "aaef4965c36ec64f2890b74abe8611ab34d0006c6a23a0022bea97f2c3374b53",
-      "shellScript": "eb0219ded37106dedbbc6237f9f47fc731d9fdfc2e934d3c077487f4a301dc50",
-      "clangScript": "7f80540eb9c9613ab75f8039454ac08d4fa0d60ea89eba9755218e41c5ee89a0",
+      "driverSource": "3481662e4699b8f7e9dac79611da7275ae63f795d24d4fb5f14cf6161f045611",
+      "wasm": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+      "shellScript": "47725ec88f1562143ef6461b35890e878fa3888dd691f7c89e268a3e58495705",
+      "clangScript": "3e9e59fc52f947a429f6f1cc97bee8c6a5aad02210993469b66ba0a72bd48603",
       "passed": 91,
       "standalone": 73,
       "clang": 18,
@@ -62,7 +253,7 @@
           {
             "name": "arch.exe",
             "size": 18432,
-            "sha256": "bceeb63ab5939643299c0cc28a28a1ab5080d9af18e330cf78abef80d9b32aee",
+            "sha256": "1cb86b23b0749cb93c555900cc6ce68e350cfca6be5fcdc5ec0d6c19212629e1",
             "imports": [
               "api-ms-win-crt-heap-l1-1-0.dll",
               "api-ms-win-crt-locale-l1-1-0.dll",
@@ -92,7 +283,7 @@
           {
             "name": "compute.exe",
             "size": 14848,
-            "sha256": "150869e7ec809dd3680c361e338b8f499cd939214e25b77c3d67e3de557058f8",
+            "sha256": "f2de90f662123f28492b0393d25ad5a43d6d19fdf7bfd6632632d7bd7fce9dec",
             "imports": [
               "api-ms-win-crt-heap-l1-1-0.dll",
               "api-ms-win-crt-locale-l1-1-0.dll",
@@ -122,7 +313,7 @@
           {
             "name": "library.exe",
             "size": 52224,
-            "sha256": "d4c38d556a331fccd00f3b1d5c1e48f9ee7ba91d3f5fec4d2b801e4d3d59d252",
+            "sha256": "9dd059d22b259c90d73449338f58facd27b96f0a704e24bba446a9c17d6d297b",
             "imports": [
               "api-ms-win-crt-heap-l1-1-0.dll",
               "api-ms-win-crt-locale-l1-1-0.dll",
@@ -152,7 +343,7 @@
           {
             "name": "test.exe",
             "size": 16896,
-            "sha256": "4fa7583f3e9efde4e42427ab1adce05ba9847e341171be5256d75119a39be465",
+            "sha256": "ecfc78b72dc7e94e2e3ea66e41b9a7c65f3454880fbd127a046a8727515065a8",
             "imports": [
               "api-ms-win-crt-heap-l1-1-0.dll",
               "api-ms-win-crt-locale-l1-1-0.dll",
@@ -167,8 +358,8 @@
           },
           {
             "name": "veyra.exe",
-            "size": 892928,
-            "sha256": "00ca20d33c0c3fc6bce52de65499ded8ab8235522c024e3d9b107fc8676f8437",
+            "size": 1094656,
+            "sha256": "6731c2a30349e03eb57ac21afe606b47dd8d0fc1af3ec104f10cdf5439990a62",
             "imports": [
               "api-ms-win-crt-convert-l1-1-0.dll",
               "api-ms-win-crt-heap-l1-1-0.dll",
@@ -468,8 +659,8 @@
         "exit": 0,
         "CAndWasmMatch": true,
         "executable": {
-          "size": 953856,
-          "sha256": "84090b6816af0a4f86e00a1c977f6d4344324e5e3511489a01b38a9f58e5be02",
+          "size": 1153536,
+          "sha256": "e6a4824b13a8fd6244dbca4cdac81175b430013afdb86e49c4f6aeb0f44e2439",
           "imports": [
             "api-ms-win-crt-stdio-l1-1-0.dll",
             "api-ms-win-crt-runtime-l1-1-0.dll",
@@ -514,19 +705,68 @@
           },
           "status": 1,
           "runtimeCode": "V3005",
-          "metadataWasm": "9ff6c9f321df3f459c1e8a5c6f42f096e56ba19ed6270d5553a6966d585a11c4",
-          "generatedC": "d405bfd194bb6ce2cdc02aa197e400ba39efb50e059a7e5a7dc2ba58cd2c970c"
+          "metadataWasm": "74cad8d0036062dbb962dff91bd8b6b0b1d61c21771cdf985d7f12a8ed1554ac",
+          "generatedC": "dd8c1f5094fbe0deadf47a5b0e3ded8400f36b1b04b157e2743d43888857edd8"
+        },
+        "population": {
+          "sourceSHA256": "b048bb1ec9ed49eefff435e863daa42ed437e0281ab8f9d0b81e597eb2fe0f62",
+          "optimizedC": "49c4f9eeb6bb7c1e7d423cffd6fc89ee77a00c550a6746a650d956fb82858a82",
+          "wasm": "37535e8fbe148edc5cbadc6a845eea6b977c524a420ba8ab4e89e504d7972913",
+          "answer": 24777,
+          "scanAnswer": 0,
+          "scanSHA256": "f23cce4f724013a462fd1db5ec58baaf7a5eebedc4ccb6fa4e2318a7d8c3264b",
+          "scanC": "7d37283e40edbb32fb5b8b0f9bd971126197d9b26aac9902c0ee1f59c1782363",
+          "scanWasm": "4515c159687089bdb30f65633e93cb8338c1c44b06af164f8dc46236cb3cb800"
+        },
+        "scratch": {
+          "sourceSHA256": "132f898d982807291671edaedebb3c68bf36ea76fa42b91aba3a081631ce1fa1",
+          "footprint": {
+            "payload": 16,
+            "alignment": 0,
+            "scratch": 16448,
+            "pages": 1,
+            "unused": 49072,
+            "globals": 0
+          },
+          "metadataWasm": "ec9d46559db3c515d59107644d7df62cedca214a0f8676ae2bc650c1e39311fc",
+          "generatedC": "64a3b68cb5a4ce8cc6cf7b12c918ac334c132666bb004a4a1cc62736b20fad09",
+          "seeds": {
+            "17": 906011,
+            "18": 894014
+          },
+          "acceptedMaxBytes": 16464,
+          "rejectedMaxBytes": 16463,
+          "limit": {
+            "file": "scratch.vey",
+            "line": 36,
+            "column": 12,
+            "byte": 865,
+            "code": "V8013",
+            "message": "Live scratch storage exceeds the program limit of 16463 bytes. Reduce a buffer size or run these stages sequentially.",
+            "length": 5,
+            "sourceCode": "V8013"
+          },
+          "cycle": {
+            "file": "cycle.vey",
+            "line": 4,
+            "column": 12,
+            "byte": 84,
+            "code": "V2611",
+            "message": "Local buffer a can be entered again before its owner returns. Move it outside the recursive cycle.",
+            "length": 1,
+            "sourceCode": "V2611"
+          }
         },
         "unicode": {
-          "file": "ошибка.vey",
+          "file": "ικλμνξ.vey",
           "line": 2,
           "column": 43,
           "byte": 72,
           "code": "V8006",
-          "message": "Unknown name 𐐀неа.",
+          "message": "Unknown name 𐐀βαγ.",
           "length": 5,
           "sourceCode": "V2102",
-          "hint": "Did you mean 𐐀ена?"
+          "hint": "Did you mean 𐐀αβγ?"
         },
         "limit": {
           "file": "limit.vey",
@@ -544,16 +784,19 @@
           "V3007"
         ],
         "columnAfterSupplementaryUnicode": 23,
-        "releaseMetadataSHA256": "b75d71b26dc0bd528c0bbd21bb542e75bd87e9bad0b11bba238ab78cf260b231",
+        "releaseMetadataSHA256": "2815bd438cda07b851ef4cc74f973a6dfc3c82bb6b5904ef1b17f38965b81734",
         "threadsRequested": 4,
         "rows": 65539,
         "iterations": 23,
         "sum": 3014794,
         "threadedSourceSHA256": "eff8d7573c8d4398367423e93730c998b4fcde5a1c8e0b1a4e4f2bd2c17442e3",
-        "threadedC_SHA256": "19705b4b72ee59eab4f9a9490366bc3b3843c7cc94bb9338da4ef0f4af988a62",
+        "threadedC_SHA256": "6cf6d63be6d8f9c119fb55a5dbe6c09557efcfac13739d3e425bfacc4b3bb3e6",
         "binaries": {
           "threads-windows.exe": "553017ac72c2b370e9b94f14900a6664ce07dec55f33f48ed17adcc7c4c4e69d",
           "fault-windows.exe": "e079c29004bb0bb77bd0df1b5e205b80938c757c259461b0dc649c9353858086",
+          "scratch-windows.exe": "0acf3c15ab836411d30dab68f7c829326fc044b5fb763d629b58c1dd0ea92016",
+          "population-windows.exe": "05e4ecd5496f59cdedab29dde29bcf2ce8bc5ae9e3c44738228e86fa8082a0c1",
+          "ones-windows.exe": "34ff4a76e56b787866678ff2b025321b6c60a269b3802ec7c5da0d56fb47b0bb",
           "pop-windows.exe": "4e639918566cb68039be11efc87c01dc8ec970ffcf9b50363bc5c57c955c1c7b"
         }
       },
@@ -565,13 +808,13 @@
         "suite": "bench/compile/loops.mjs",
         "checks": 66778,
         "guideTests": 56,
-        "c": "d116debe29e1d9e9c40aab430d6cb898dbcb0fa21a9955c39e0d83c70c7da34f",
+        "c": "ed97dc1286f54c3584efa9a072c775f7ace8b5a6dad1760dc58377ecfd3aa5d2",
         "source": "4ada9bda46f3f54c51a6a1e71159a6428689a113126a2924c55ab4d78b7a608c",
         "executable": {
           "name": "loops-arm64.exe",
           "target": "aarch64-windows-gnu",
           "bytes": 22016,
-          "sha256": "80e12d06f44d447455ad938a89877ad7dfa9a415d28d2eb44ff297709f3e0833"
+          "sha256": "24cd9e97ca01cebd864030991bdaa617d260351a83d63d7511e660d776df54b0"
         }
       },
       "callSuite": {
@@ -583,24 +826,24 @@
           {
             "name": "single",
             "budget": 1,
-            "c": "56281dbac275b55312df62424e8e0d53626498cba179f304fdf2d813cde7a875",
+            "c": "a0034d4455d8e4a3cb74ddb176817fee7936de3efca681e32694630c6e22e38b",
             "binary": {
               "name": "check-arm64.exe",
               "target": "aarch64-windows-gnu",
               "bytes": 24064,
-              "sha256": "84131f6251333b5947a5334a81ee28af50f4f5015c7b4c1f280330f881d6212a"
+              "sha256": "762af97264a9a99a21d80c971f80e0800db891beba877b206175cdb204eddb23"
             },
             "checks": 22
           },
           {
             "name": "recursive",
             "budget": 3000000,
-            "c": "be091659faa231a2f28bae84ada81dcc07024368b45dc70f247f38e9a6f695a2",
+            "c": "dbdb95ea6ce2df98e4a9e5e03b5df0e82759060d4aa272bfa168b215e6a22f1b",
             "binary": {
               "name": "check-arm64.exe",
               "target": "aarch64-windows-gnu",
               "bytes": 26624,
-              "sha256": "906a74674fd08a12cc6208ec1e7ca579cdfe5ccd99e8e839e7d89f77b8aed9ad"
+              "sha256": "5fc0c91273bc28c3c699e6588c21d975a364e50e7cc0beaf036343f1a16a95d6"
             },
             "checks": 2040
           }
@@ -616,15 +859,15 @@
           "traps": 52,
           "bytes": 4022272,
           "source": "ffe5ff72194c3cfb40d0e60d7f90e80fcf571d5d48073e8c4fec40a1102e442f",
-          "c": "4bea3688a09929a9066a2ffb75d5346eefa16d6cb373eca6ae26addfe5a23da9",
+          "c": "3fbaab8b6018c7170a69e8d0cb7b12c1b151f5d0c9c77a48cd5e97f38e2de426",
           "input": "e02ebed951e1df7abce80fc4524bd4f5101690950b6f9a7c92e99d06eded6142",
           "expected": "e0307be9b9a20163f65733c9b4ee6266b6748e50550626f210acee9235299d0d",
           "binaries": [
             {
               "name": "check-arm64.exe",
               "target": "aarch64-windows-gnu",
-              "bytes": 52736,
-              "sha256": "79dd5f5a1577889cbb0f775a744d09b50eacce11155edda452ea217ac7a3f576"
+              "bytes": 53760,
+              "sha256": "6a3deaaceeeb3f37862321cfe766d84387a1f053332d9d85b14669a40fc26a5a"
             }
           ]
         }
@@ -639,7 +882,7 @@
           "traps": 270,
           "bytes": 5719168,
           "source": "4cfc76ccafc0566f0eda438ed0b32c1d0246015be82c4149bfdd0017d70690f8",
-          "c": "ca528e20865aa9df7fa62ccdbf00bc0d4ff89e1515c4717a0128892590031aca",
+          "c": "9e46ed6a11dea616dddc18920bbba7ad747803b149efd9d040aa1d037e02ecec",
           "input": "f000c402d195c53f1c26191fc0caa7ddfd2243514c1d27bc27675b02e5ef2e6c",
           "expected": "d55deb1ba6370e3467dbe4ba50d7f7f639eac437d6fdb7720653ce15023de806",
           "binaries": [
@@ -647,12 +890,13 @@
               "name": "check-arm64.exe",
               "target": "aarch64-windows-gnu",
               "bytes": 73728,
-              "sha256": "aed966b42e9cbdbea1fcf33063e39c65b392341992f3384049d3297fcaf10854"
+              "sha256": "e58c6d2ccb8d2b94cbc6fd70d558b989aebb73ffbd6efcc4a8e838b32420f085"
             }
           ]
         }
       },
-      "note": "The minimal guest logged font configuration warnings. Console output and exit statuses were checked independently.",
+      "fontWarnings": 62,
+      "note": "Each console result was checked against its expected output and exit status. These guests did not run a desktop session.",
       "transcript": [
         "Veyra Windows test",
         "Linux 7.3.9-0-virt aarch64 Linux",
@@ -660,7 +904,7 @@
         "UTF-8",
         "Digest verification 0",
         "Setup 0",
-        "0.2.0",
+        "0.2.1",
         "Driver exit 0",
         "clang version 23.1.8 (https://github.com/llvm/llvm-project.git 8bd1f7f0e77138b8a5a310dd1d74e74510aa32a3)",
         "Target: aarch64-w64-windows-gnu",
@@ -761,6 +1005,56 @@
         "18. failed archiver preserves the previous pair",
         "18 Windows checks passed",
         "Clang suite 0",
+        "rebuild veyrac",
+        "rebuild compute",
+        "rebuild arch",
+        "rebuild factorial",
+        "check compiler",
+        "self-build C",
+        "standard input",
+        "UTF-16 path and UTF-8 BOM",
+        "preceding unit",
+        "explicit metadata",
+        "views, stripped",
+        "views, with labels and dimensions",
+        "reject invalid view V2401",
+        "reject invalid view V2402",
+        "reject invalid view V2403",
+        "reject invalid view V2404",
+        "reject invalid view V2405",
+        "reject invalid view V2406",
+        "reject invalid view V2407",
+        "reject invalid view V2408",
+        "C output",
+        "memory ceiling",
+        "limit in bytes",
+        "no entry point",
+        "first-unit diagnostic",
+        "bad edit preserves last output",
+        "never replace source",
+        "metadata conflicts with strip",
+        "missing native toolchain",
+        "failed linker preserves last output",
+        "compute",
+        "compute direct",
+        "arch",
+        "arch direct",
+        "factorial",
+        "factorial direct",
+        "arguments 5",
+        "arguments -5 false",
+        "arguments -7 2 0.75",
+        "arguments 2147483647",
+        "arguments -2147483648 false",
+        "arguments 1 true 1e-1",
+        "reject missing input",
+        "reject 2147483648",
+        "reject 1.5",
+        "reject 3 true NaN",
+        "reject 3 true 1e9999",
+        "reject 1 true 0.25 1",
+        "48 Windows checks passed through Wine",
+        "Labs driver checks 0",
         "Fontconfig error: Cannot load default config file: No such file: (null)",
         "Fontconfig error: Cannot load default config file: No such file: (null)",
         "Fontconfig error: Cannot load default config file: No such file: (null)",
@@ -769,9 +1063,23 @@
         "Fontconfig error: Cannot load default config file: No such file: (null)",
         "Fontconfig error: Cannot load default config file: No such file: (null)",
         "Nested ((q)).pop() metadata, Wasm, C and V3005 at line 2, column 30 passed",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Optimized scan returned 0 and population returned 24777",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Scratch arena 16448 bytes, total 16464, seeds 906011 and 894014, lower cap and cycle rejected",
         "Diagnostics and pool 0",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
         "ok 66778 checks",
         "Loops 0",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
         "Fontconfig error: Cannot load default config file: No such file: (null)",
         "1024 loop results and final memory images verified",
         "vectors 0",
@@ -787,12 +1095,12 @@
         "ok 1 - \"ordinary integers are too small for 25 factorial\" (line 13, 3 assertions)",
         "ok 2 - \"zero factorial\" (line 18, 3 assertions)",
         "2 of 2 tests passed (6 assertions)",
-        "0.2.0",
+        "0.2.1",
         "build-windows.cmd 0",
         "Source and fixed points 0",
-        "84090b6816af0a4f86e00a1c977f6d4344324e5e3511489a01b38a9f58e5be02  build/veyra.exe",
-        "aaef4965c36ec64f2890b74abe8611ab34d0006c6a23a0022bea97f2c3374b53  build/veyra.wasm",
-        "e99b5ccd9d7194050af3bf9390fad1b87e1ab92508398ff9efcc5046eab5c049  build/veyra.c",
+        "e6a4824b13a8fd6244dbca4cdac81175b430013afdb86e49c4f6aeb0f44e2439  build/veyra.exe",
+        "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21  build/veyra.wasm",
+        "72eface5934fe7f6aaed084dd423c0bb51adfbbae3fb87e5fee3825245c3d805  build/veyra.c",
         "385",
         "README command, program, library 0",
         "Compare second 1",
@@ -818,30 +1126,60 @@
         "Fontconfig error: Cannot load default config file: No such file: (null)",
         "Fontconfig error: Cannot load default config file: No such file: (null)",
         "Nested ((q)).pop() metadata, Wasm, C and V3005 at line 2, column 30 passed",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Optimized scan returned 0 and population returned 24777",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Scratch arena 16448 bytes, total 16464, seeds 906011 and 894014, lower cap and cycle rejected",
         "Cold diagnostics and pool 0",
-        "818+1 records in",
-        "819+0 records out",
-        "419328 bytes (409.5KB) copied, 0.007149 seconds, 55.9MB/s",
-        "Cold executable bytes 419103",
+        "984+1 records in",
+        "985+0 records out",
+        "504320 bytes (492.5KB) copied, 0.013649 seconds, 35.2MB/s",
+        "Cold executable bytes 504037",
         "Finished"
       ]
     },
     "x86_64": {
-      "when": "2026-12-28T11:24:16.483294+00:00",
+      "when": "2026-12-28T22:04:10.624176+00:00",
       "host": "macOS 26.4.1 arm64, Apple Virtualization, 4096 MiB, 2 virtual CPUs, no network or shared host folders",
-      "inputFilesVerified": 250,
-      "guestRunnerSHA256": "b9d6a22b2cc13a7fcf56d5a15b7050f53971f98a5f6f4276cd29b99d1abc977c",
-      "guestTranscriptSHA256": "6d17cc8ef7921b4aa7ac9b51b1b998faeccd607fb80b42f066df101a14f6d8b4",
+      "inputFilesVerified": 327,
+      "guestRunnerSHA256": "488cc7b142ba58fa114dafc77ed28776660920ab0386c4c4c508667b57a53fca",
+      "guestTranscriptSHA256": "25b438a7dc12c564edd254c45b9099732244b0e0948ea1800276a36b5ee38710",
       "guestKernelSHA256": "9704c5270982d8e4fabf85a9aa3a0457c130c582be47ec1b8396e784486a779a",
+      "guestInitramfsSHA256": "af9568653ac06214fc1e8d6720b21d2c4059b52eeee379105da8754c71186bad",
       "source": {
-        "revision": "639b6b82714a7d09e8e31166227790a2e9ed51fd",
-        "compilerUnit": "07ff442cb57ffe539621ab8ad59a3f430c15cc7f1e46a5a1bd045671e6bcd9f6",
-        "generatedC": "e99b5ccd9d7194050af3bf9390fad1b87e1ab92508398ff9efcc5046eab5c049",
-        "wasm": "aaef4965c36ec64f2890b74abe8611ab34d0006c6a23a0022bea97f2c3374b53",
-        "win32": "32b826e43b8c24cb5b9d037b65a86ca975fde5302ae86435fc4dc15b6236a181",
-        "posix": "b72d5827390a2a2773d6e830a2965748127ca8b8643e30f39794958ecfbe3623",
-        "bootSeed": "7a0a9fcb99d580c48206848dbcd12a04fb51bf3b96ff7886f47735e949b69663",
-        "modules": "22366511aa511bec88a84f53634bf440748a38abc803ca09aa0c853e3e51e2ba"
+        "version": "0.2.1",
+        "revision": "a95a6a63c4b948f8551ff684a6666b68faf1f44c",
+        "labsCompilerUnit": "1feea1948c061c84c534548fc801205af4f0ae115c60b98b045604e785b3613a",
+        "labsLockSHA256": "92124b43eada14e595bc24c34b56f0ec649007b8f7043a710c4f91aed3657bb2",
+        "sourceNote": "The compiler units differ only in one comment naming the Unicode conformance source. Their generated C and WebAssembly match byte for byte.",
+        "compilerUnit": "5129275936bdb3aff98d1fefedb50f46823a60c8bfdb7ebe95200e8e8389a27d",
+        "generatedC": "72eface5934fe7f6aaed084dd423c0bb51adfbbae3fb87e5fee3825245c3d805",
+        "wasm": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+        "win32": "3481662e4699b8f7e9dac79611da7275ae63f795d24d4fb5f14cf6161f045611",
+        "posix": "c0c68d55471a803cc50f1978ff7c4551eea1bc72190cf1a8c9e9017ad4aa879c",
+        "bootSeed": "099d5d8baccdf905b0f5bc22a00470c4b5fcb1048153eb1af7ca41b90c44ff8f",
+        "modules": "58bd1ac80b5c14a2efcae4fd459575eebd5994cb60ac11b4dee49cd61ff3d44a"
       },
       "emulator": {
         "version": "qemu-x86_64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
@@ -850,8 +1188,190 @@
       },
       "extraBuild": "The same C fixtures as the ARM64 run, built separately for x86_64-windows-gnu with Zig cc -static -s -O3 -std=c11 -ffp-contract=off -fno-math-errno.",
       "llvmMinGWArchive": {
-        "name": "llvm-mingw-20261215-ucrt-x86_64.zip",
-        "sha256": "3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797"
+        "name": "mingw-win-layer.gz",
+        "format": "installed guest layer, cpio.gz",
+        "sha256": "f5dd148d4e6251097884493b50fc31391564ebee022c41c91667ed95cef12561"
+      },
+      "wineLayerSHA256": "8502cca40cc1f6a1e2be737d6ad96b37d3bf5cd2542f828a04ab45e0d0f51cc2",
+      "labs": {
+        "suite": "bench/compile/windows.mjs",
+        "passed": 48,
+        "negativeCases": 23,
+        "scriptSHA256": "b3d380f623b85c19f4fac8b9abbc2a52572ba575537ebc484967b3733f85ea82",
+        "expectationsSHA256": "ae21af9ea5c013c0f0a1860e3619b7f17c06e478aed14b0357b3289da316bd0c",
+        "executables": [
+          {
+            "name": "veyrac.exe",
+            "imports": [
+              "api-ms-win-crt-convert-l1-1-0.dll",
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-private-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "api-ms-win-crt-string-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-math-l1-1-0.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll"
+            ],
+            "size": 1182208,
+            "sha256": "f9414ed3990cf3ecadc61c8dcab5d5c9fc6c4ce32765c29a1a7192d33ad81feb"
+          },
+          {
+            "name": "compute.exe",
+            "imports": [
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll",
+              "api-ms-win-crt-math-l1-1-0.dll"
+            ],
+            "size": 73728,
+            "sha256": "4703bd03817dbd7db1e2bdb05577c163e09bd2b7f34141e6284f24ea686f4154"
+          },
+          {
+            "name": "compute-direct.exe",
+            "imports": [
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll",
+              "api-ms-win-crt-math-l1-1-0.dll"
+            ],
+            "size": 73728,
+            "sha256": "4703bd03817dbd7db1e2bdb05577c163e09bd2b7f34141e6284f24ea686f4154"
+          },
+          {
+            "name": "arch.exe",
+            "imports": [
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll",
+              "api-ms-win-crt-math-l1-1-0.dll"
+            ],
+            "size": 79360,
+            "sha256": "6d5932ea4c6a3037bc3dd07b2920686d2e63d920a4ecad1942d7e648c6202690"
+          },
+          {
+            "name": "arch-direct.exe",
+            "imports": [
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll",
+              "api-ms-win-crt-math-l1-1-0.dll"
+            ],
+            "size": 79360,
+            "sha256": "6d5932ea4c6a3037bc3dd07b2920686d2e63d920a4ecad1942d7e648c6202690"
+          },
+          {
+            "name": "factorial.exe",
+            "imports": [
+              "api-ms-win-crt-convert-l1-1-0.dll",
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "api-ms-win-crt-string-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll",
+              "api-ms-win-crt-math-l1-1-0.dll"
+            ],
+            "size": 101376,
+            "sha256": "59cdabd75ade7f980fc4439b182236c4e8122a3e76ee92d9bbe00154953388c8"
+          },
+          {
+            "name": "factorial-direct.exe",
+            "imports": [
+              "api-ms-win-crt-convert-l1-1-0.dll",
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "api-ms-win-crt-string-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll",
+              "api-ms-win-crt-math-l1-1-0.dll"
+            ],
+            "size": 100864,
+            "sha256": "2c3b6c4676bac643ef3f46150c4ce1ccb183b84888abe6bd8b8385bd99de754e"
+          },
+          {
+            "name": "arguments.exe",
+            "imports": [
+              "api-ms-win-crt-convert-l1-1-0.dll",
+              "api-ms-win-crt-heap-l1-1-0.dll",
+              "api-ms-win-crt-locale-l1-1-0.dll",
+              "api-ms-win-crt-runtime-l1-1-0.dll",
+              "api-ms-win-crt-stdio-l1-1-0.dll",
+              "api-ms-win-crt-string-l1-1-0.dll",
+              "KERNEL32.dll",
+              "api-ms-win-crt-environment-l1-1-0.dll",
+              "api-ms-win-crt-math-l1-1-0.dll"
+            ],
+            "size": 74240,
+            "sha256": "a6638bb6e14ce982f5eb706e3705649b4f3a70ee07792965d31026990c0dded2"
+          }
+        ],
+        "tests": [
+          "rebuild veyrac",
+          "rebuild compute",
+          "rebuild arch",
+          "rebuild factorial",
+          "check compiler",
+          "self-build C",
+          "standard input",
+          "UTF-16 path and UTF-8 BOM",
+          "preceding unit",
+          "explicit metadata",
+          "views, stripped",
+          "views, with labels and dimensions",
+          "reject invalid view V2401",
+          "reject invalid view V2402",
+          "reject invalid view V2403",
+          "reject invalid view V2404",
+          "reject invalid view V2405",
+          "reject invalid view V2406",
+          "reject invalid view V2407",
+          "reject invalid view V2408",
+          "C output",
+          "memory ceiling",
+          "limit in bytes",
+          "no entry point",
+          "first-unit diagnostic",
+          "bad edit preserves last output",
+          "never replace source",
+          "metadata conflicts with strip",
+          "missing native toolchain",
+          "failed linker preserves last output",
+          "compute",
+          "compute direct",
+          "arch",
+          "arch direct",
+          "factorial",
+          "factorial direct",
+          "arguments 5",
+          "arguments -5 false",
+          "arguments -7 2 0.75",
+          "arguments 2147483647",
+          "arguments -2147483648 false",
+          "arguments 1 true 1e-1",
+          "reject missing input",
+          "reject 2147483648",
+          "reject 1.5",
+          "reject 3 true NaN",
+          "reject 3 true 1e9999",
+          "reject 1 true 0.25 1"
+        ]
       },
       "execution": "Wine x86-64 under QEMU user-mode emulation in an ARM64 Linux guest",
       "wine": "wine-10.0 (Debian 10.0~repack-6)",
@@ -859,10 +1379,10 @@
       "llvmMinGW": "clang version 23.1.8 (https://github.com/llvm/llvm-project.git 8bd1f7f0e77138b8a5a310dd1d74e74510aa32a3)",
       "locale": "C.UTF-8",
       "suite": "tests/host/windows.py",
-      "driverSource": "32b826e43b8c24cb5b9d037b65a86ca975fde5302ae86435fc4dc15b6236a181",
-      "wasm": "aaef4965c36ec64f2890b74abe8611ab34d0006c6a23a0022bea97f2c3374b53",
-      "shellScript": "eb0219ded37106dedbbc6237f9f47fc731d9fdfc2e934d3c077487f4a301dc50",
-      "clangScript": "7f80540eb9c9613ab75f8039454ac08d4fa0d60ea89eba9755218e41c5ee89a0",
+      "driverSource": "3481662e4699b8f7e9dac79611da7275ae63f795d24d4fb5f14cf6161f045611",
+      "wasm": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+      "shellScript": "47725ec88f1562143ef6461b35890e878fa3888dd691f7c89e268a3e58495705",
+      "clangScript": "3e9e59fc52f947a429f6f1cc97bee8c6a5aad02210993469b66ba0a72bd48603",
       "passed": 91,
       "standalone": 73,
       "clang": 18,
@@ -874,8 +1394,8 @@
         "executables": [
           {
             "name": "arch.exe",
-            "size": 79872,
-            "sha256": "6024acc1b699b8d7151b94662e225030539477c2b43db4254fae85730d05a8bc",
+            "size": 79360,
+            "sha256": "6d5932ea4c6a3037bc3dd07b2920686d2e63d920a4ecad1942d7e648c6202690",
             "imports": [
               "api-ms-win-crt-heap-l1-1-0.dll",
               "api-ms-win-crt-locale-l1-1-0.dll",
@@ -905,7 +1425,7 @@
           {
             "name": "compute.exe",
             "size": 73728,
-            "sha256": "aaecc2214606be1ab715d53700224aa1771e0af3946383dd12915c1c3bb6fbc4",
+            "sha256": "4703bd03817dbd7db1e2bdb05577c163e09bd2b7f34141e6284f24ea686f4154",
             "imports": [
               "api-ms-win-crt-heap-l1-1-0.dll",
               "api-ms-win-crt-locale-l1-1-0.dll",
@@ -935,7 +1455,7 @@
           {
             "name": "library.exe",
             "size": 113152,
-            "sha256": "229361ea12076bfc10fa0847a3bab4bbbd421935dee293f6cc8b23c5de3dc5d1",
+            "sha256": "43e7407e297ade1e80a67e5bf9f39c30dbc39df2d663b5cb4cb3554a9712696b",
             "imports": [
               "api-ms-win-crt-heap-l1-1-0.dll",
               "api-ms-win-crt-locale-l1-1-0.dll",
@@ -965,7 +1485,7 @@
           {
             "name": "test.exe",
             "size": 75776,
-            "sha256": "b467148d0227f7167a23f99ea0abe28fff0896ce3c5dc4f7e828d2c76e8d6d84",
+            "sha256": "271ab56bfef33fe75377963558736dfa5d447ad84a60acff4fca751e1033ccac",
             "imports": [
               "api-ms-win-crt-heap-l1-1-0.dll",
               "api-ms-win-crt-locale-l1-1-0.dll",
@@ -980,8 +1500,8 @@
           },
           {
             "name": "veyra.exe",
-            "size": 981504,
-            "sha256": "8443e85bb76699232c6783930047302ed52e9b37b2e4fc6d65f839e077d04981",
+            "size": 1182208,
+            "sha256": "f9414ed3990cf3ecadc61c8dcab5d5c9fc6c4ce32765c29a1a7192d33ad81feb",
             "imports": [
               "api-ms-win-crt-convert-l1-1-0.dll",
               "api-ms-win-crt-heap-l1-1-0.dll",
@@ -1281,8 +1801,8 @@
         "exit": 0,
         "CAndWasmMatch": true,
         "executable": {
-          "size": 988672,
-          "sha256": "60cc5e87d948b5ac77793e4ed97ab0b4f9ef744f58d684eaf0ceb1d6ef5b1c0d",
+          "size": 1194496,
+          "sha256": "3bdaa2afd08681b4acd5b8e2303404c80bd5a9e3296ecabce7b9f2c8a89392cf",
           "imports": [
             "api-ms-win-crt-stdio-l1-1-0.dll",
             "api-ms-win-crt-runtime-l1-1-0.dll",
@@ -1327,19 +1847,68 @@
           },
           "status": 1,
           "runtimeCode": "V3005",
-          "metadataWasm": "9ff6c9f321df3f459c1e8a5c6f42f096e56ba19ed6270d5553a6966d585a11c4",
-          "generatedC": "d405bfd194bb6ce2cdc02aa197e400ba39efb50e059a7e5a7dc2ba58cd2c970c"
+          "metadataWasm": "74cad8d0036062dbb962dff91bd8b6b0b1d61c21771cdf985d7f12a8ed1554ac",
+          "generatedC": "dd8c1f5094fbe0deadf47a5b0e3ded8400f36b1b04b157e2743d43888857edd8"
+        },
+        "population": {
+          "sourceSHA256": "b048bb1ec9ed49eefff435e863daa42ed437e0281ab8f9d0b81e597eb2fe0f62",
+          "optimizedC": "49c4f9eeb6bb7c1e7d423cffd6fc89ee77a00c550a6746a650d956fb82858a82",
+          "wasm": "37535e8fbe148edc5cbadc6a845eea6b977c524a420ba8ab4e89e504d7972913",
+          "answer": 24777,
+          "scanAnswer": 0,
+          "scanSHA256": "f23cce4f724013a462fd1db5ec58baaf7a5eebedc4ccb6fa4e2318a7d8c3264b",
+          "scanC": "7d37283e40edbb32fb5b8b0f9bd971126197d9b26aac9902c0ee1f59c1782363",
+          "scanWasm": "4515c159687089bdb30f65633e93cb8338c1c44b06af164f8dc46236cb3cb800"
+        },
+        "scratch": {
+          "sourceSHA256": "132f898d982807291671edaedebb3c68bf36ea76fa42b91aba3a081631ce1fa1",
+          "footprint": {
+            "payload": 16,
+            "alignment": 0,
+            "scratch": 16448,
+            "pages": 1,
+            "unused": 49072,
+            "globals": 0
+          },
+          "metadataWasm": "ec9d46559db3c515d59107644d7df62cedca214a0f8676ae2bc650c1e39311fc",
+          "generatedC": "64a3b68cb5a4ce8cc6cf7b12c918ac334c132666bb004a4a1cc62736b20fad09",
+          "seeds": {
+            "17": 906011,
+            "18": 894014
+          },
+          "acceptedMaxBytes": 16464,
+          "rejectedMaxBytes": 16463,
+          "limit": {
+            "file": "scratch.vey",
+            "line": 36,
+            "column": 12,
+            "byte": 865,
+            "code": "V8013",
+            "message": "Live scratch storage exceeds the program limit of 16463 bytes. Reduce a buffer size or run these stages sequentially.",
+            "length": 5,
+            "sourceCode": "V8013"
+          },
+          "cycle": {
+            "file": "cycle.vey",
+            "line": 4,
+            "column": 12,
+            "byte": 84,
+            "code": "V2611",
+            "message": "Local buffer a can be entered again before its owner returns. Move it outside the recursive cycle.",
+            "length": 1,
+            "sourceCode": "V2611"
+          }
         },
         "unicode": {
-          "file": "ошибка.vey",
+          "file": "ικλμνξ.vey",
           "line": 2,
           "column": 43,
           "byte": 72,
           "code": "V8006",
-          "message": "Unknown name 𐐀неа.",
+          "message": "Unknown name 𐐀βαγ.",
           "length": 5,
           "sourceCode": "V2102",
-          "hint": "Did you mean 𐐀ена?"
+          "hint": "Did you mean 𐐀αβγ?"
         },
         "limit": {
           "file": "limit.vey",
@@ -1357,16 +1926,19 @@
           "V3007"
         ],
         "columnAfterSupplementaryUnicode": 23,
-        "releaseMetadataSHA256": "b75d71b26dc0bd528c0bbd21bb542e75bd87e9bad0b11bba238ab78cf260b231",
+        "releaseMetadataSHA256": "2815bd438cda07b851ef4cc74f973a6dfc3c82bb6b5904ef1b17f38965b81734",
         "threadsRequested": 4,
         "rows": 65539,
         "iterations": 23,
         "sum": 3014794,
         "threadedSourceSHA256": "eff8d7573c8d4398367423e93730c998b4fcde5a1c8e0b1a4e4f2bd2c17442e3",
-        "threadedC_SHA256": "19705b4b72ee59eab4f9a9490366bc3b3843c7cc94bb9338da4ef0f4af988a62",
+        "threadedC_SHA256": "6cf6d63be6d8f9c119fb55a5dbe6c09557efcfac13739d3e425bfacc4b3bb3e6",
         "binaries": {
           "threads-windows-x64.exe": "6babd51bc81a2d465e54d745e6599e563c53dc71650519adf676350e428f17b0",
           "fault-windows-x64.exe": "66b1e598fa45414f5616850dc5bafbd5113cdead832c85577c896d4cc8d4baf0",
+          "scratch-windows-x64.exe": "a088fc490b323c949c4152dcaf2c2c6d685fe9324cbf8275befc5e3d93fe3f15",
+          "population-windows-x64.exe": "1ea38b62de43dd9891ba2619ce489b3f645894b5cc7c45d2a405000c1b86961a",
+          "ones-windows-x64.exe": "bc421abdc13ccf6770664ae4ee9142d15c145edeec8bb14bf58269d2c2d0f7cc",
           "pop-windows-x64.exe": "806e23013185ce169c37b0a43e82cabbddac26599f738ec5f249a64f4e2d4449"
         }
       },
@@ -1378,15 +1950,15 @@
         "guideTests": 56,
         "source": "4ada9bda46f3f54c51a6a1e71159a6428689a113126a2924c55ab4d78b7a608c",
         "tools": "0.17.1",
-        "c": "d116debe29e1d9e9c40aab430d6cb898dbcb0fa21a9955c39e0d83c70c7da34f",
+        "c": "ed97dc1286f54c3584efa9a072c775f7ace8b5a6dad1760dc58377ecfd3aa5d2",
         "stdout": "ok 66778 checks",
         "checks": 66778,
         "suite": "bench/compile/loops.mjs",
         "executable": {
-          "c": "d116debe29e1d9e9c40aab430d6cb898dbcb0fa21a9955c39e0d83c70c7da34f",
+          "c": "ed97dc1286f54c3584efa9a072c775f7ace8b5a6dad1760dc58377ecfd3aa5d2",
           "name": "loops.exe",
           "target": "x86_64-windows-gnu",
-          "sha256": "1a42862960ae4f1688ad24b680472c2d3e36ac4e24ae54d6046fde7319c5a54a",
+          "sha256": "397efc6a67a8de6513fbb0541e823394c516d1c33070b3eaf83469e6d56e6b5e",
           "bytes": 83968
         }
       },
@@ -1398,26 +1970,26 @@
           {
             "name": "single",
             "budget": 1,
-            "c": "56281dbac275b55312df62424e8e0d53626498cba179f304fdf2d813cde7a875",
+            "c": "a0034d4455d8e4a3cb74ddb176817fee7936de3efca681e32694630c6e22e38b",
             "checks": 22,
             "binary": {
-              "c": "56281dbac275b55312df62424e8e0d53626498cba179f304fdf2d813cde7a875",
+              "c": "a0034d4455d8e4a3cb74ddb176817fee7936de3efca681e32694630c6e22e38b",
               "name": "single.exe",
               "target": "x86_64-windows-gnu",
-              "sha256": "802a98ef3f18ebd2de307fc9986c155f61cd891065a3647915aa456bf02b41ea",
+              "sha256": "ac15b1bacde93049319ab7f3bd5226f998eabbb29edfcc44a8c9286626120e34",
               "bytes": 83968
             }
           },
           {
             "name": "recursive",
             "budget": 3000000,
-            "c": "be091659faa231a2f28bae84ada81dcc07024368b45dc70f247f38e9a6f695a2",
+            "c": "dbdb95ea6ce2df98e4a9e5e03b5df0e82759060d4aa272bfa168b215e6a22f1b",
             "checks": 2040,
             "binary": {
-              "c": "be091659faa231a2f28bae84ada81dcc07024368b45dc70f247f38e9a6f695a2",
+              "c": "dbdb95ea6ce2df98e4a9e5e03b5df0e82759060d4aa272bfa168b215e6a22f1b",
               "name": "recursive.exe",
               "target": "x86_64-windows-gnu",
-              "sha256": "adad39cb7e2eefaf9f22f0543346e8e79856b1c1b88a6cf875afeb05266929d2",
+              "sha256": "dc04e56aa760e671b77c674eba960a17f7df95e6651a5e24e8d7295a0077fd5f",
               "bytes": 86528
             }
           }
@@ -1434,16 +2006,16 @@
           "traps": 52,
           "bytes": 4022272,
           "source": "ffe5ff72194c3cfb40d0e60d7f90e80fcf571d5d48073e8c4fec40a1102e442f",
-          "c": "4bea3688a09929a9066a2ffb75d5346eefa16d6cb373eca6ae26addfe5a23da9",
+          "c": "3fbaab8b6018c7170a69e8d0cb7b12c1b151f5d0c9c77a48cd5e97f38e2de426",
           "input": "e02ebed951e1df7abce80fc4524bd4f5101690950b6f9a7c92e99d06eded6142",
           "expected": "e0307be9b9a20163f65733c9b4ee6266b6748e50550626f210acee9235299d0d",
           "binaries": [
             {
-              "c": "4bea3688a09929a9066a2ffb75d5346eefa16d6cb373eca6ae26addfe5a23da9",
+              "c": "3fbaab8b6018c7170a69e8d0cb7b12c1b151f5d0c9c77a48cd5e97f38e2de426",
               "name": "vectors.exe",
               "target": "x86_64-windows-gnu",
-              "sha256": "dc6fff7ca472e1d26e52928401275a7dce5cfea3351bb815270667a01e1a321c",
-              "bytes": 124928
+              "sha256": "6337a73cd0f29c730041ace37bfd6831122e17409a7c361fdcc11084b43f4ebe",
+              "bytes": 127488
             }
           ]
         }
@@ -1458,21 +2030,22 @@
           "traps": 270,
           "bytes": 5719168,
           "source": "4cfc76ccafc0566f0eda438ed0b32c1d0246015be82c4149bfdd0017d70690f8",
-          "c": "ca528e20865aa9df7fa62ccdbf00bc0d4ff89e1515c4717a0128892590031aca",
+          "c": "9e46ed6a11dea616dddc18920bbba7ad747803b149efd9d040aa1d037e02ecec",
           "input": "f000c402d195c53f1c26191fc0caa7ddfd2243514c1d27bc27675b02e5ef2e6c",
           "expected": "d55deb1ba6370e3467dbe4ba50d7f7f639eac437d6fdb7720653ce15023de806",
           "binaries": [
             {
-              "c": "ca528e20865aa9df7fa62ccdbf00bc0d4ff89e1515c4717a0128892590031aca",
+              "c": "9e46ed6a11dea616dddc18920bbba7ad747803b149efd9d040aa1d037e02ecec",
               "name": "filters.exe",
               "target": "x86_64-windows-gnu",
-              "sha256": "3ff5959b3d20a3b579fb2c2cd00daf1204fad6e2b4f5aec19b1a3be94000e3cf",
+              "sha256": "9a075bd8e83c2471d276ad63d01093b460a50f25a8f723746d92f8797e78da45",
               "bytes": 139264
             }
           ]
         }
       },
-      "note": "The minimal guest logged font configuration warnings. Console output and exit statuses were checked independently.",
+      "fontWarnings": 65,
+      "note": "Each console result was checked against its expected output and exit status. These guests did not run a desktop session.",
       "transcript": [
         "Windows x64",
         "Linux 7.3.9-0-virt aarch64 Linux",
@@ -1489,10 +2062,10 @@
         "Zlib 0",
         "wine-10.0 (Debian 10.0~repack-6)",
         "Setup 0",
-        "0.2.0",
+        "0.2.1",
         "System zlib and cmd 0",
         "              total        used        free      shared  buff/cache   available",
-        "Mem:           3916         225        1609           0        2082        1545",
+        "Mem:           3916         210        1617           0        2090        1552",
         "Swap:             0           0           0",
         "Driver exit 0",
         "clang version 23.1.8 (https://github.com/llvm/llvm-project.git 8bd1f7f0e77138b8a5a310dd1d74e74510aa32a3)",
@@ -1596,6 +2169,56 @@
         "18. failed archiver preserves the previous pair",
         "18 Windows checks passed",
         "Clang suite 0",
+        "rebuild veyrac",
+        "rebuild compute",
+        "rebuild arch",
+        "rebuild factorial",
+        "check compiler",
+        "self-build C",
+        "standard input",
+        "UTF-16 path and UTF-8 BOM",
+        "preceding unit",
+        "explicit metadata",
+        "views, stripped",
+        "views, with labels and dimensions",
+        "reject invalid view V2401",
+        "reject invalid view V2402",
+        "reject invalid view V2403",
+        "reject invalid view V2404",
+        "reject invalid view V2405",
+        "reject invalid view V2406",
+        "reject invalid view V2407",
+        "reject invalid view V2408",
+        "C output",
+        "memory ceiling",
+        "limit in bytes",
+        "no entry point",
+        "first-unit diagnostic",
+        "bad edit preserves last output",
+        "never replace source",
+        "metadata conflicts with strip",
+        "missing native toolchain",
+        "failed linker preserves last output",
+        "compute",
+        "compute direct",
+        "arch",
+        "arch direct",
+        "factorial",
+        "factorial direct",
+        "arguments 5",
+        "arguments -5 false",
+        "arguments -7 2 0.75",
+        "arguments 2147483647",
+        "arguments -2147483648 false",
+        "arguments 1 true 1e-1",
+        "reject missing input",
+        "reject 2147483648",
+        "reject 1.5",
+        "reject 3 true NaN",
+        "reject 3 true 1e9999",
+        "reject 1 true 0.25 1",
+        "48 Windows checks passed through Wine",
+        "Labs driver checks 0",
         "Fontconfig error: Cannot load default config file: No such file: (null)",
         "Fontconfig error: Cannot load default config file: No such file: (null)",
         "Fontconfig error: Cannot load default config file: No such file: (null)",
@@ -1604,7 +2227,21 @@
         "Fontconfig error: Cannot load default config file: No such file: (null)",
         "Fontconfig error: Cannot load default config file: No such file: (null)",
         "Nested ((q)).pop() metadata, Wasm, C and V3005 at line 2, column 30 passed",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Optimized scan returned 0 and population returned 24777",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Scratch arena 16448 bytes, total 16464, seeds 906011 and 894014, lower cap and cycle rejected",
         "Diagnostics and pool 0",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
         "ok 66778 checks",
         "Loops 0",
         "Fontconfig error: Cannot load default config file: No such file: (null)",
@@ -1622,12 +2259,12 @@
         "ok 1 - \"ordinary integers are too small for 25 factorial\" (line 13, 3 assertions)",
         "ok 2 - \"zero factorial\" (line 18, 3 assertions)",
         "2 of 2 tests passed (6 assertions)",
-        "0.2.0",
+        "0.2.1",
         "build-windows.cmd 0",
         "Source and fixed points 0",
-        "60cc5e87d948b5ac77793e4ed97ab0b4f9ef744f58d684eaf0ceb1d6ef5b1c0d  build/veyra.exe",
-        "aaef4965c36ec64f2890b74abe8611ab34d0006c6a23a0022bea97f2c3374b53  build/veyra.wasm",
-        "e99b5ccd9d7194050af3bf9390fad1b87e1ab92508398ff9efcc5046eab5c049  build/veyra.c",
+        "3bdaa2afd08681b4acd5b8e2303404c80bd5a9e3296ecabce7b9f2c8a89392cf  build/veyra.exe",
+        "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21  build/veyra.wasm",
+        "72eface5934fe7f6aaed084dd423c0bb51adfbbae3fb87e5fee3825245c3d805  build/veyra.c",
         "385",
         "README command, program, library 0",
         "Compare second 1",
@@ -1653,13 +2290,42 @@
         "Fontconfig error: Cannot load default config file: No such file: (null)",
         "Fontconfig error: Cannot load default config file: No such file: (null)",
         "Nested ((q)).pop() metadata, Wasm, C and V3005 at line 2, column 30 passed",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Optimized scan returned 0 and population returned 24777",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "Scratch arena 16448 bytes, total 16464, seeds 906011 and 894014, lower cap and cycle rejected",
         "Cold diagnostics and pool 0",
-        "929+1 records in",
-        "930+0 records out",
-        "476160 bytes (465.0KB) copied, 0.005449 seconds, 83.3MB/s",
-        "Cold executable bytes 475736",
+        "Fontconfig error: Cannot load default config file: No such file: (null)",
+        "1124+1 records in",
+        "1125+0 records out",
+        "576000 bytes (562.5KB) copied, 0.265791 seconds, 2.1MB/s",
+        "Cold executable bytes 575523",
         "Finished"
       ]
     }
-  }
+  },
+  "supplementalSuite": "bench/compile/windows.mjs",
+  "supplementalPassed": 96,
+  "totalNamedChecks": 278
 }

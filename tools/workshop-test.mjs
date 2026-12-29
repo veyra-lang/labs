@@ -415,13 +415,13 @@ async function exercise(browser, engine, id) {
         break
       }
       case 'diff': {
-        const before = '\uFEFFДобро\r\nsecond\nthird\rlast'
-        const after = '\uFEFFДобро\r\nsecond\r\nthird\rlast\n'
+        const before = '\uFEFFΑβγδε\r\nsecond\nthird\rlast'
+        const after = '\uFEFFΑβγδε\r\nsecond\r\nthird\rlast\n'
         const inputs = sample.locator('input[type=file]')
         await inputs.first().setInputFiles(upload('old.txt', before))
         await inputs.last().setInputFiles(upload('new.txt', after))
         await p.waitForFunction(() =>
-          [...document.querySelectorAll('#sample textarea')].every(x => x.value.includes('Добро')),
+          [...document.querySelectorAll('#sample textarea')].every(x => x.value.includes('Αβγδε')),
         )
         assert.deepEqual(await save('Download original', 'before.vey'), Buffer.from(before))
         assert.deepEqual(await save('Download edited', 'after.vey'), Buffer.from(after))

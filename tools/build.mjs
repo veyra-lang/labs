@@ -15,7 +15,7 @@ export function fonts() {
     ['Russo One', 'russo-one', [400]],
   ]) {
     for (const weight of weights)
-      for (const mode of ['latin', 'cyrillic']) {
+      for (const mode of ['latin']) {
         const file =
           'node_modules/@fontsource/' +
           font +
@@ -63,7 +63,6 @@ export async function bundle(file, define = {}) {
 export const notices = () =>
   [
     ['Veyra ' + version, 'LICENSE'],
-    ['Three.js', 'node_modules/three/LICENSE'],
     ['Manrope', 'node_modules/@fontsource/manrope/LICENSE'],
     ['Russo One', 'node_modules/@fontsource/russo-one/LICENSE'],
   ]

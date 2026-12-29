@@ -23,34 +23,24 @@ export function departure({ root, shelf, tr, pause, project, draft, download }) 
     const slow = state === 'slow'
     const saved = state === 'saved'
     const failed = state === 'failed'
-    $('unsavedTitle').textContent = tr(
-      saved
-        ? 'Saved locally|Проект сохранён'
+    $('unsavedTitle').textContent = saved
+      ? 'Saved locally'
+      : failed
+        ? 'Local save failed'
+        : slow
+          ? 'Saving is taking longer'
+          : 'Saving this project…'
+    $('unsavedBody').textContent = saved
+      ? 'Your project is saved on this device. You can continue.'
+      : slow
+        ? 'The write may still finish. Download a backup before leaving or wait here for confirmation.'
         : failed
-          ? 'Local save failed|Не удалось сохранить проект'
-          : slow
-            ? 'Saving is taking longer|Сохранение занимает больше времени'
-            : 'Saving this project…|Сохраняю текущий проект…',
-    )
-    $('unsavedBody').textContent = tr(
-      saved
-        ? 'Your project is saved on this device. You can continue.|Проект сохранён на устройстве. Можно продолжить.'
-        : slow
-          ? 'The write may still finish. Download a backup before leaving or wait here for confirmation.|Запись ещё может завершиться. Дождись подтверждения или скачай резервную копию перед переходом.'
-          : failed
-            ? 'Changing projects can lose your work. The backup includes your current project and any unfinished code.|При переходе можно потерять изменения. В резервную копию войдут текущий проект и черновик кода.'
-            : 'Waiting for the local write before switching. A backup includes the project and any unfinished code.|Дожидаюсь сохранения перед переходом. В резервную копию войдут проект и черновик кода.',
-    )
-    stay.textContent = tr('Keep editing|Продолжить правку')
-    backup.textContent = tr('Download backup|Скачать копию')
+          ? 'Changing projects can lose your work. The backup includes your current project and any unfinished code.'
+          : 'Waiting for the local write before switching. A backup includes the project and any unfinished code.'
+    stay.textContent = 'Keep editing'
+    backup.textContent = 'Download backup'
     leave.hidden = state === 'saving'
-    leave.textContent = tr(
-      saved
-        ? 'Continue|Продолжить'
-        : slow
-          ? 'Leave without waiting|Перейти, не дожидаясь записи'
-          : 'Leave without saving|Перейти без сохранения',
-    )
+    leave.textContent = saved ? 'Continue' : slow ? 'Leave without waiting' : 'Leave without saving'
   }
   function finish(ok) {
     const job = pending
@@ -100,13 +90,9 @@ export function departure({ root, shelf, tr, pause, project, draft, download }) 
         typeof code === 'string' ? 'working-copy.json' : 'project-backup.json',
         'application/json',
       )
-      notice.textContent = tr(
-        'Check the downloaded file before leaving. The project is still open.|Проверь скачанный файл перед переходом. Проект пока открыт.',
-      )
+      notice.textContent = 'Check the downloaded file before leaving. The project is still open.'
     } catch {
-      notice.textContent = tr(
-        'The backup could not be downloaded. Keep this project open.|Не удалось скачать резервную копию. Оставь проект открытым.',
-      )
+      notice.textContent = 'The backup could not be downloaded. Keep this project open.'
     }
     notice.hidden = false
   }

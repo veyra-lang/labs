@@ -21,17 +21,17 @@ mkdirSync(out, { recursive: true })
 const source = read('web/studio/rollback/lantern.vey', 'utf8')
 const sizes = { 320: 568, 390: 844, 568: 320, 844: 390, 1024: 768, 1440: 900 }
 const widths = args.filter(k => Object.hasOwn(sizes, k)).map(Number)
-const langs = args.includes('--ru') ? ['ru'] : args.includes('--en') ? ['en'] : ['ru', 'en']
+const variants = ['legacy', 'direct']
 const browser = await engine.launch({ headless: true })
 const axe = read('node_modules/axe-core/axe.min.js', 'utf8')
 const results = []
-async function check(width, lang) {
+async function check(width, variant) {
   const tag =
     engine.name() +
     '-' +
     width +
     '-' +
-    lang +
+    variant +
     (args.includes('--rebuilt') ? '-rebuilt' : args.includes('--preview') ? '-preview' : '')
   const path = label => out + '/' + tag + '-' + label
   const mobile = width <= 900
@@ -41,7 +41,7 @@ async function check(width, lang) {
     isMobile: mobile,
     hasTouch: mobile,
     deviceScaleFactor: 1,
-    locale: lang === 'ru' ? 'ru-RU' : 'en-US',
+    locale: variant === 'legacy' ? 'en-GB' : 'en-US',
     reducedMotion: 'reduce',
   })
   const record = { tag, checks: [], errors: [], images: [] }
@@ -136,8 +136,7 @@ async function check(width, lang) {
         : null
     await page.goto(
       (editedFile ? pathToFileURL(resolve(out, editedFile)).href : root + 'studio/rollback.html') +
-        '#' +
-        lang,
+        (variant === 'legacy' ? '#en' : ''),
     )
     if (editedFile) {
       await hit('#files')
@@ -159,9 +158,9 @@ async function check(width, lang) {
       return
     }
     await el('body[data-mode=idle]').waitFor()
-    assert.equal(await el('html').getAttribute('lang'), lang)
+    assert.equal(await el('html').getAttribute('lang'), 'en')
     assert(await el('#studio').isVisible())
-    assert((await el('#studio').getAttribute('href')).endsWith('#orchard/' + lang))
+    assert((await el('#studio').getAttribute('href')).endsWith('#orchard'))
     await audit('home')
     await hit('#lesson')
     await audit('correction')
@@ -315,9 +314,11 @@ async function check(width, lang) {
     record.checks.push(
       'detected a changed checksum, scrubbed a replay, branched and applied edited rules',
     )
-    await page.goto(pathToFileURL(path('game.html')).href + '#' + lang)
+    await page.goto(pathToFileURL(path('game.html')).href + (variant === 'legacy' ? '#en' : ''))
     await el('body[data-mode=idle]').waitFor()
     assert.match(await el('#studio').getAttribute('href'), /^https:/)
+    assert.equal(await el('link[rel="manifest"], link[rel="apple-touch-icon"]').count(), 0)
+    assert.equal(await el('#assistant,#prompt,#ask').count(), 0)
     await audit('offline')
     await el('#delay').press('End')
     await hit('#start')
@@ -375,7 +376,7 @@ async function check(width, lang) {
 }
 try {
   for (const width of widths.length ? widths : [320, 1440])
-    for (const lang of langs) await check(width, lang)
+    for (const variant of variants) await check(width, variant)
 } finally {
   await browser.close()
 }

@@ -1,0 +1,19 @@
+{
+  "id": "atlas/2",
+  "cases": 120,
+  "seeds": [341098,20261223,0,-1],
+  "rounds": 21,
+  "targetNs": 7000000,
+  "floorNs": 1000000,
+  "probes": 3,
+  "attempts": 8,
+  "maximum": 500000,
+  "growth": 64,
+  "lowPercent": 85,
+  "highPercent": 135,
+  "cohort": "All cases on all four distributions for each target, including the earlier compiler control",
+  "actionOnShortMedian": "Reject the complete report set. Keep all staged observations. Never replace a single timed cell.",
+  "primaryStatistic": "The ratio of medians is the median Rust time divided by the median Veyra time.",
+  "sensitivity": "Report the median paired ratio and disclose direction disagreements.",
+  "version1Archive": "ac74a21b0b74b075be7554a9de7b9453d077666d62d79cdd6b005f81de5de910"
+}

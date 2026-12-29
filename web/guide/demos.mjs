@@ -8,7 +8,10 @@ export const demos = {
   'agent-context': [['Check a change', 'context/index.html']],
   cli: [['Compare two builds', 'lab/index.html#lift/build']],
   language: [['Try a function', 'lab/index.html#hello']],
-  storage: [['Inspect a million flags', 'lab/index.html#masks']],
+  storage: [
+    ['Score each target once', 'scratch/index.html'],
+    ['Inspect a million flags', 'lab/index.html#masks'],
+  ],
   big: [['Calculate 1,000 factorial', 'lab/index.html#factorial']],
   random: [['Roll the dice', 'lab/index.html#dice']],
   collections: [

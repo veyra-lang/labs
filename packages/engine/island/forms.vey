@@ -1,0 +1,132 @@
+// Shared construction vocabulary. One row describes a local primitive.
+// The adapter batches like shapes. A zero or negative extent is a no-op.
+const PARTS = 24576
+const BLOCK = 0
+const POST = 1
+const BALL = 2
+const ROCK = 3
+const TAPER = 4
+const BUSH = 5
+const CYPRESS = 6
+const DOME = 7
+const GABLE = 8
+const WINDOW = 9
+const LIGHT = 10
+const PETAL = 11
+const FOLIAGE = 12
+const CLOTH = 13
+const LANTERN = 14
+const BARREL = 15
+const HULL = 17
+const SAIL = 18
+const PLASTER = 0xffefcf
+const SUNSTONE = 0xecd2ab
+const WHITE = 0xfff9e9
+const OCEAN = 0x237599
+const NAVY = 0x193e59
+const SKY = 0x59bbca
+const LEAF = 0x46884c
+const MOSS = 0x719944
+const DARK = 0x245d4f
+const BRANCH = 0x99533a
+const WOOD = 0xbc7446
+const HONEY = 0xf6b64e
+const CLAY = 0xd8693f
+const RUST = 0xa9452b
+const LEMON = 0xffd132
+const ROSE = 0xf15379
+const PETUNIA = 0xbf3b76
+const VIOLET = 0x9a6ed4
+const QUARTER = 1.57079633
+
+field part[PARTS] {
+    kind: int, color: int, owner: int,
+    x: real, y: real, z: real, sx: real, sy: real, sz: real,
+    yaw: real, pitch: real, roll: real,
+}
+
+state partCount = 0
+state fixedCount = 0
+state overflow = false
+state anchorX = .0
+state anchorY = .0
+state anchorZ = .0
+state direction = .0
+state rightX = 1.0
+state rightZ = .0
+state modelOwner = -1
+state beaconY = .0
+state windX = .0
+state windY = .0
+state windZ = .0
+
+pub fn origin(x: real, y: real, z: real, yaw: real = .0) {
+    anchorX = x
+    anchorY = y
+    anchorZ = z
+    direction = yaw
+    rightX = cos(yaw)
+    rightZ = sin(yaw)
+}
+
+pub fn piece(kind: int, color: int, x: real, y: real,
+    z: real, w: real, h: real, d: real,
+    yaw: real = .0, pitch: real = .0, roll: real = .0) {
+    if w <= .0 || h <= .0 || d <= .0 {
+        return
+    }
+    if partCount >= PARTS || (modelOwner != -2 && partCount >= PARTS - 400) {
+        overflow = true;
+        return
+    }
+    let i = partCount
+    part[i].kind = kind
+    part[i].color = color
+    part[i].owner = modelOwner
+    part[i].x = anchorX + x * rightX + z * rightZ
+    part[i].y = anchorY + y
+    part[i].z = anchorZ - x * rightZ + z * rightX
+    part[i].sx = w
+    part[i].sy = h
+    part[i].sz = d
+    part[i].yaw = direction + yaw
+    part[i].pitch = pitch
+    part[i].roll = roll
+    partCount += 1
+}
+
+fn block(c: int, x: real, y: real, z: real, w: real, h: real, d: real) {
+    piece(BLOCK, c, x, y, z, w, h, d)
+}
+
+fn post(c: int, x: real, y: real, z: real, w: real, h: real) {
+    piece(POST, c, x, y, z, w, h, w)
+}
+
+fn ball(c: int, x: real, y: real, z: real, w: real, h: real, d: real) {
+    piece(BALL, c, x, y, z, w, h, d)
+}
+
+fn twig(c: int, x: real, y: real, z: real, a: real, b: real, d: real, width: real) {
+    let dx = a - x
+    let dy = b - y
+    let dz = d - z
+    let size = sqrt(dx * dx + dy * dy + dz * dz)
+    piece(BARREL, c, (x + a) * .5, (y + b) * .5, (z + d) * .5, width,
+        size, width, atan2(dx, dz), atan2(norm(dx, dz), dy))
+}
+
+fn lamp(x: real, y: real, z: real, size: real) {
+    post(NAVY, x, y + .095 * size, z, .22 * size, .039 * size)
+    post(NAVY, x, y - .095 * size, z, .2 * size, .043 * size)
+    piece(LANTERN, 0xffd98b, x, y, z, .17 * size, .2 * size, .17 * size)
+}
+
+fn jar(x: real, y: real, z: real, r: real, color: int) {
+    piece(TAPER, color, x, y + .45 * r, z, .96 * r, .9 * r, .96 * r, .0, SUN * .5)
+    post(color, x, y + .9 * r, z, 1.04 * r, .16 * r)
+    post(BRANCH, x, y + .99 * r, z, .91 * r, .045 * r)
+    ball(LEAF, x, y + 1.07 * r, z, 1.05 * r, .65 * r, 1.05 * r)
+    ball(ROSE, x + .16 * r, y + 1.32 * r, z + .14 * r, .48 * r, .36 * r, .49 * r)
+    ball(WHITE, x - .19 * r, y + 1.4 * r, z - .09 * r, .5 * r, .31 * r, .5 * r)
+}

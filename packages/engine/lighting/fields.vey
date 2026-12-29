@@ -1,0 +1,236 @@
+// Bake one scan line at a time. The same workspace serves every material,
+// the procedural panorama, and the standalone C11 verification.
+const ROW = 1024
+const BRASS = 0
+const STONE = 1
+const MARBLE = 2
+const AMBER = 3
+const CERAMIC = 4
+const GRANITE = 5
+const LEAF = 6
+
+buffer colour: byte[ROW * 4]
+buffer packed: byte[ROW * 4]
+buffer normals: byte[ROW * 4]
+buffer height: real[ROW]
+buffer previous: real[ROW]
+buffer current: real[ROW]
+buffer following: real[ROW]
+buffer panorama: int[ROW * 2]
+buffer east: real[ROW]
+buffer north: real[ROW]
+buffer mountains: real[ROW * 3]
+buffer sky: real[16]
+
+fn hashUnit(x: int, y: int) -> real {
+    var n = (x * 733337) ^ (y * 257371) ^ 43758
+    n = (n ^ (n >>> 16)) * 0x7feb352d
+    n = (n ^ (n >>> 15)) * 0x846ca68b
+    return real((n ^ (n >>> 16)) >>> 8) * (1.0 / 16777216.0)
+}
+
+pub fn tile(u: real, v: real, w: int, h: int) -> real {
+    let x = fract(u) * real(w)
+    let y = fract(v) * real(h)
+    let ix = int(x)
+    let iy = int(y)
+    let jx = (ix + 1) % w
+    let jy = (iy + 1) % h
+    let a = smooth(x - real(ix))
+    let b = smooth(y - real(iy))
+    let near = mix(hashUnit(ix, iy), hashUnit(jx, iy), a)
+    let far = mix(hashUnit(ix, jy), hashUnit(jx, jy), a)
+    return mix(near, far, b)
+}
+
+pub fn strata(u: real, v: real, width: int, depth: int) -> real {
+    var weight = 0.5
+    var value = 0.0
+    var w = width
+    var h = depth
+    repeat 6 {
+        value += weight * tile(u, v, w, h)
+        w *= 2
+        h *= 2
+        weight *= 0.5
+    }
+    return value / 0.984375
+}
+
+fn unorm(value: real) -> int = int(255.0 * sat(value))
+
+pub fn material(kind: int, y: int, side: int) {
+    assert kind >= 0 && kind <= LEAF
+    assert side >= 1 && side <= ROW && y >= 0 && y < side
+    let v = real(y) / real(side)
+    for x in 0..side {
+        let u = real(x) / real(side)
+        let n = strata(u, v, 4, 4)
+        let a = strata(u + 0.22 * n, v - 0.18 * n, 6, 6)
+        let b = tile(u, v, 48, 48)
+        let dust = hashUnit(x, y)
+        let streak = sin(tau * (u * 2.0 + v * 3.0 + 1.6 * n + 0.38 * a))
+        var red = 0.0
+        var green = 0.0
+        var blue = 0.0
+        var rough = 0.0
+        var z = 0.0
+        if kind == BRASS {
+            let patina = smooth((0.51 * n + 0.35 * a + 0.14 * b - 0.45) * 5.0)
+            let brush = tile(u, v, 5, 220)
+            let scuff = max(0.0, brush - 0.84) * 5.0
+            let value = 1.0 - 0.33 * patina - 0.53 * scuff + 0.19 * (dust - 0.5)
+            red = value * (1.0 - 0.5 * patina)
+            green = value * (0.99 - 0.14 * patina)
+            blue = value * (0.93 + 0.07 * patina)
+            rough = 0.24 + 0.54 * patina + 0.24 * brush + 0.15 * scuff
+            z = 0.55 * n + 0.35 * a + 0.12 * brush - 0.17 * scuff +
+                0.057 * dust + 0.19 * tile(u, v, 14, 24)
+        } else if kind == AMBER {
+            let swirls = strata(u + 0.22 * a, v + 0.38 * n, 13, 9)
+            let veins = pow(1.0 - abs(streak), 5.0)
+            let pool = smooth(2.4 * a + 1.7 * n + swirls - 2.08)
+            let fleck = dust > 0.976 ? 0.56 : 0.0
+            red = 0.19 + 0.69 * pool + 0.25 * swirls + 0.13 * veins + fleck
+            green = 0.19 + 0.57 * n + 0.38 * veins + fleck
+            blue = 0.23 + 0.64 * n + 0.38 * veins + fleck
+            rough = 0.27 + 0.38 * a + 0.36 * veins
+            z = 0.26 * a + 0.21 * veins + 0.055 * dust
+        } else if kind == STONE || kind == MARBLE {
+            let veins = pow(1.0 - abs(streak), 12.0) * (0.24 + a)
+            let water = tile(u, v, 22, 44)
+            red = (kind == MARBLE ? 0.51 : 0.32) + n * 0.53 +
+                veins * 0.29 + a * 0.15 + dust * 0.065
+            green = red * 0.985
+            blue = red * 0.95
+            rough = 0.24 + 0.35 * a + 0.21 * veins + 0.14 * water
+            z = 0.23 * n + 0.05 * b + 0.17 * veins + 0.011 * dust
+        } else if kind == CERAMIC {
+            let waves = 0.5 + 0.5 * sin(tau * (v * 5.0 + 1.8 * n + 0.6 * a))
+            green = 0.27 + 0.39 * a + 0.23 * waves + 0.15 * n
+            red = green * 0.7 + 0.29 * waves
+            blue = green * 1.25
+            rough = 0.24 + 0.57 * a + 0.2 * waves
+            z = 0.32 * a + 0.31 * n + 0.18 * waves + 0.018 * dust
+        } else if kind == LEAF {
+            let spine = exp(-abs(u - 0.5) * 95.0)
+            let veins = pow(0.5 +
+                    0.5 * cos(tau * (12.0 * v - 3.0 * abs(u - 0.5))), 10.0)
+            blue = 0.3 + 0.3 * n + 0.16 * a + 0.12 * veins + 0.26 * spine + 0.06 * dust
+            red = blue + 0.12 * spine
+            green = blue * 1.2
+            rough = 0.34 + 0.5 * n
+            z = 0.26 * spine + 0.065 * veins + 0.08 * a
+        } else {
+            let joints = pow(1.0 - abs(streak), 8.0)
+            red = 0.34 + 0.43 * n + 0.26 * a + 0.09 * dust - 0.18 * joints
+            green = red * 0.965
+            blue = red * 0.93
+            rough = 0.55 + 0.35 * b + 0.15 * a
+            z = 0.46 * a + 0.55 * n - 0.12 * joints + 0.21 * b + 0.09 * dust
+        }
+        let p = x * 4
+        colour[p] = unorm(red)
+        colour[p + 1] = unorm(green)
+        colour[p + 2] = unorm(blue)
+        colour[p + 3] = 255
+        packed[p] = unorm(z)
+        packed[p + 1] = unorm(rough)
+        packed[p + 2] = unorm(n)
+        packed[p + 3] = 255
+        height[x] = z
+    }
+}
+
+pub fn gradient(side: int, gain: real) {
+    assert side >= 1 && side <= ROW
+    for x in 0..side {
+        let dx = (current[(x + side - 1) % side] - current[(x + 1) % side]) * gain
+        let dy = (previous[x] - following[x]) * gain
+        let length = 127.5 / sqrt(dx * dx + dy * dy + 1.0)
+        let i = x * 4
+        normals[i] = int(127.5 + length * dx)
+        normals[i + 1] = int(127.5 + length * dy)
+        normals[i + 2] = int(127.5 + length)
+        normals[i + 3] = 255
+    }
+}
+
+// Positive finite radiance converted to the nearest binary16 texel.
+pub fn half(x: real) -> int {
+    let v = clamp(x, 0.0, 65504.0)
+    let bits = floatBits(v)
+    if bits < 0x38800000 {
+        return min(1024, int(v * 16777216.0 + 0.5))
+    }
+    return ((bits + 4095 + ((bits >>> 13) & 1)) >>> 13) - 114688
+}
+
+pub fn horizon(start: int, width: int, n: int) {
+    assert n <= ROW && n > 0 && width > 0
+    for x in 0..n {
+        let u = real(x + start) / real(width)
+        let angle = (u - 0.5) * tau
+        east[x] = cos(angle)
+        north[x] = sin(angle)
+        for i in 0..3 {
+            mountains[x * 3 + i] = -0.456 + real(i) * 0.089 +
+                strata(u, 0.37 * real(i) + 0.1, 19 + i * 7, 8) * 0.359
+        }
+    }
+}
+
+pub fn atmosphere(start: int, width: int, n: int, v: real, style: int) {
+    assert n <= ROW && n > 0 && width > 0
+    let theta = (v - 0.5) * pi
+    let h = sin(theta)
+    let radius = cos(theta)
+    for x in 0..n {
+        let u = real(x + start) / real(width)
+        let px = radius * east[x]
+        let pz = radius * north[x]
+        let facing = px * sky[0] + h * sky[1] + pz * sky[2]
+        let sun = exp((facing - 1.0) * 6300.0) * 29.0
+        let center = style == -1 ? 0.085 : -0.447
+        let bounce = exp(-(sqr(px - center) +
+                    sqr(h - 0.045) * 0.67) * 15.0) * real(pz < -0.16)
+        let glow = exp((facing - 1.0) * 56.0) * 1.3 + exp((facing - 1.0) * 6.0) * 0.44
+        let t = smooth(0.65 + h * 1.53)
+        let vapor = strata(u + 0.05 * h, v, 11, 26)
+        let cloud = smooth((vapor - 0.45) * 4.2) * (1.0 - t * 0.58)
+        let opening = exp(-pow(abs((abs(px) - 0.7) / 0.16), 8.0)) *
+            exp(-pow(abs((h - 0.14) / 0.49), 8.0)) * (pz > 0.15 ? 2.45 : 0.03)
+        let strip = exp(-pow(abs((px + 0.16) / 0.12), 8.0)) *
+            exp(-pow(abs((h - 0.55) / 0.3), 8.0)) * (pz > 0.25 ? 4.0 : 0.015)
+        var luminance = 0.68 - cloud * (style == 0 ? 0.49 : 0.38)
+        var scatter = sun * (1.0 - cloud * 0.6) + glow * 0.52 + cloud * 0.115 +
+            opening + strip + bounce * (1.28 - cloud * 0.8)
+        for k in 0..3 {
+            let i = 2 - k
+            let ridge = mountains[x * 3 + i]
+            if h < ridge {
+                luminance = (0.047 + 0.056 * real(i)) * (0.65 + vapor * 0.87)
+                scatter = glow * 0.046 + (ridge - h) * 0.18 +
+                    opening * 0.9 + bounce * (0.013 + 0.046 * real(i))
+            }
+        }
+        if h < -0.46 {
+            luminance = 0.058 + 0.026 * cloud
+            scatter = 0.012 + opening * 0.54
+        }
+        let red = half(mix(sky[3], sky[6], t) * luminance + sky[9] * scatter)
+        let green = half(mix(sky[4], sky[7], t) * luminance + sky[10] * scatter)
+        let blue = half(mix(sky[5], sky[8], t) * luminance + sky[11] * scatter)
+        panorama[x * 2] = red | (green << 16)
+        panorama[x * 2 + 1] = blue | (15360 << 16)
+    }
+}
+
+test "half values, seamless noise and bounded output" {
+    assert half(1.0) == 15360
+    assert half(0.0) == 0
+    assert half(65504.0) == 31743
+    assert abs(tile(0.25, 0.5, 4, 5) - tile(1.25, -0.5, 4, 5)) < 0.00001
+    material(AMBER, 2, 32)
+    assert colour[3] == 255 && packed[7] == 255
+}

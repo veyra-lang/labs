@@ -1,0 +1,187 @@
+{
+  "format": "veyra.game-replay.1",
+  "project": {
+    "format": "veyra.game.1",
+    "name": "Bell Current",
+    "goal": "Hit all three bells as the needle crosses them.",
+    "instructions": "Tap Space once per bell. A clean strike earns a bonus.",
+    "width": 600,
+    "height": 300,
+    "hz": 30,
+    "portrait": "fit",
+    "surface": "slate",
+    "background": "#14233a",
+    "entry": {
+      "start": "start",
+      "advance": "advance"
+    },
+    "modules": [],
+    "source": "state needle = 50\nstate bob = 150\nstate score = 0\nstate hits = 0\nstate misses = 0\nstate verdict = 0\nstate heldLast = false\n\nfn points(error: int) -> int {\n    if error > 3 { return 0 }\n    return error == 0 ? 5 : 2\n}\n\nfn start() {\n    needle = 50\n    bob = 150\n    score = 0\n    hits = 0\n    misses = 0\n    verdict = 0\n    heldLast = false\n}\n\nfn advance(command: int) {\n    needle = 50 + 5 * playTick\n    bob = 150\n    let pressed = playHeld(command, ACT_strike)\n    if pressed && !heldLast {\n        let amount = points(abs(playTick - (22 + hits * 30)))\n        if amount > 0 {\n            score += amount\n            hits += 1\n        } else {\n            misses += 1\n        }\n    }\n    heldLast = pressed\n    if hits == 3 { verdict = 1 }\n    if playTick >= 95 && hits < 3 { verdict = 2 }\n}\n\ntest \"outer strikes\" {\n    assert points(3) == 2 && points(4) == 0\n}\n",
+    "parameters": [],
+    "objects": [],
+    "actions": [
+      {
+        "id": "strike",
+        "label": "Strike",
+        "touch": "button",
+        "keys": [
+          "Space"
+        ]
+      }
+    ],
+    "values": [
+      {
+        "id": "score",
+        "label": "Points",
+        "read": "score",
+        "digits": 0,
+        "unit": ""
+      },
+      {
+        "id": "hits",
+        "label": "Bells",
+        "read": "hits",
+        "digits": 0,
+        "unit": ""
+      },
+      {
+        "id": "needle",
+        "label": "needle",
+        "read": "needle",
+        "digits": 0,
+        "unit": "",
+        "hidden": true,
+        "axis": "x",
+        "trace": "main"
+      },
+      {
+        "id": "bob",
+        "label": "bob",
+        "read": "bob",
+        "digits": 0,
+        "unit": "",
+        "hidden": true,
+        "axis": "y",
+        "trace": "main"
+      },
+      {
+        "id": "misses",
+        "label": "Misses",
+        "read": "misses",
+        "digits": 0,
+        "unit": ""
+      }
+    ],
+    "outcome": {
+      "read": "verdict",
+      "win": 1,
+      "lose": 2
+    },
+    "graphics": [
+      {
+        "id": "rail",
+        "label": "rail",
+        "kind": "rect",
+        "color": "#7c9aab",
+        "finish": "flat",
+        "x": 300,
+        "y": 150,
+        "width": 540,
+        "height": 5
+      },
+      {
+        "id": "halo0",
+        "label": "halo0",
+        "kind": "ring",
+        "color": "#86ead4",
+        "finish": "flat",
+        "x": 160,
+        "y": 150,
+        "radius": 29,
+        "strokeWidth": 5
+      },
+      {
+        "id": "core0",
+        "label": "core0",
+        "kind": "disc",
+        "color": "#ffdb77",
+        "finish": "enamel",
+        "x": 160,
+        "y": 150,
+        "radius": 12
+      },
+      {
+        "id": "halo1",
+        "label": "halo1",
+        "kind": "ring",
+        "color": "#86ead4",
+        "finish": "flat",
+        "x": 310,
+        "y": 150,
+        "radius": 29,
+        "strokeWidth": 5
+      },
+      {
+        "id": "core1",
+        "label": "core1",
+        "kind": "disc",
+        "color": "#ffdb77",
+        "finish": "enamel",
+        "x": 310,
+        "y": 150,
+        "radius": 12
+      },
+      {
+        "id": "halo2",
+        "label": "halo2",
+        "kind": "ring",
+        "color": "#86ead4",
+        "finish": "flat",
+        "x": 460,
+        "y": 150,
+        "radius": 29,
+        "strokeWidth": 5
+      },
+      {
+        "id": "core2",
+        "label": "core2",
+        "kind": "disc",
+        "color": "#ffdb77",
+        "finish": "enamel",
+        "x": 460,
+        "y": 150,
+        "radius": 12
+      },
+      {
+        "id": "pendulum",
+        "label": "pendulum",
+        "kind": "kite",
+        "color": "#f96540",
+        "finish": "glow",
+        "x": "needle",
+        "y": "bob",
+        "width": 17,
+        "height": 105,
+        "glow": 7
+      }
+    ],
+    "events": [],
+    "assets": []
+  },
+  "commands": [
+    [
+      0,
+      95
+    ]
+  ],
+  "state": {
+    "tick": 95,
+    "won": false,
+    "lost": true,
+    "score": 0,
+    "hits": 0,
+    "needle": 525,
+    "bob": 150,
+    "misses": 0
+  }
+}

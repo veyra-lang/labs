@@ -9,18 +9,18 @@ import { makeGoal } from './source.mjs'
 export { playtestLimits } from './actions.mjs'
 
 const stageFields = [
-  ['falls', 'Falls|Падения'],
-  ['lights', 'Lights|Огоньки'],
-  ['score', 'Score|Очки'],
-  ['jumps', 'Jumps|Прыжки'],
-  ['grounded', 'Grounded|На земле'],
-  ['closed', 'Gate locked|Ворота закрыты'],
-  ['playerX', 'Position X|Координата X'],
-  ['playerY', 'Height|Высота'],
-  ['playerZ', 'Position Z|Координата Z'],
-  ['vx', 'Speed X|Скорость X'],
-  ['vy', 'Speed Y|Скорость Y'],
-  ['vz', 'Speed Z|Скорость Z'],
+  ['falls', 'Falls'],
+  ['lights', 'Lights'],
+  ['score', 'Score'],
+  ['jumps', 'Jumps'],
+  ['grounded', 'Grounded'],
+  ['closed', 'Gate locked'],
+  ['playerX', 'Position X'],
+  ['playerY', 'Height'],
+  ['playerZ', 'Position Z'],
+  ['vx', 'Speed X'],
+  ['vy', 'Speed Y'],
+  ['vz', 'Speed Z'],
 ].map(([id, label]) => ({ id, label }))
 const outcome = state => (state.won ? 'won' : state.lost ? 'lost' : 'open')
 const sample = state => ({ outcome: outcome(state), tick: state.tick, state })
@@ -99,7 +99,7 @@ export class Playtest {
       this.#fields = stage
         ? stageFields
         : [...this.#project.values].sort((a, b) => Number(!!a.hidden) - Number(!!b.hidden))
-      this.#fields = [...this.#fields, { id: 'tick', label: 'Time in ticks|Время в шагах' }]
+      this.#fields = [...this.#fields, { id: 'tick', label: 'Time in ticks' }]
       const original = this.#run(this.#tape.words, meter)
       if (original.outcome === 'error')
         throw Error('The original recording stopped. ' + original.error)
@@ -260,6 +260,36 @@ export class Playtest {
           meter.advance(cells.length, offsets.length ** 2)
         }
       return { window: selected, field, step, radius, offsets, cells }
+    })
+  }
+  // A fixed-duration scan tests every integer press, including both
+  // boundaries. A failure in the middle must split the winning intervals.
+  sweep(action, index = 0, options = {}) {
+    return this.#batch(options, meter => {
+      const window = this.window(action, index)
+      const hold = window.release - window.press
+      const firstAllowed = Math.max(window.first, window.press - limits.offset)
+      const lastAllowed = Math.min(window.last - hold, window.press + limits.offset)
+      const first = integer(options.first ?? firstAllowed, firstAllowed, lastAllowed, 'the first press tick')
+      const last = integer(options.last ?? lastAllowed, first, lastAllowed, 'the last press tick')
+      const tested = last - first + 1
+      if (tested * (this.ticks + this.#interval - 1) > meter.steps)
+        throw RangeError('This sweep exceeds the replay step limit. Select a smaller first and last tick.')
+      const spans = []
+      let wins = 0
+      for (let press = first; press <= last; press++) {
+        const shift = press - window.press
+        const trial = shift === 0 ? this.#original :
+          this.#trial({action,index,pressBy:shift,releaseBy:shift},meter)
+        if (trial.outcome === 'error') throw Error('Run stopped at press '+press+'. '+trial.error)
+        if (trial.outcome === 'won') wins++
+        const end = spans.at(-1)
+        if (end?.outcome === trial.outcome) end.last = press
+        else spans.push({first:press,last:press,outcome:trial.outcome})
+        meter.advance(press-first+1,tested)
+      }
+      return {window,hold,first,last,tested,wins,spans,
+        complete:first===window.first && last===window.last-hold}
     })
   }
   compare(change, options = {}) {

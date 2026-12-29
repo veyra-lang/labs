@@ -6,6 +6,8 @@ export interface RelayOptions {
   format?: 'binary' | 'json'
   maxInFlight?: number
   maxBuffered?: number
+  /** Include local MessagePort queueing in the budget. Enable at both ends. */
+  includeQueueTime?: boolean
 }
 export interface RelayServerOptions extends RelayOptions {
   replayLimit?: number
@@ -27,6 +29,8 @@ export interface RelayReply {
 }
 export interface RelayRequest extends RelayReply {
   timeout: number
+  /** Absolute deadline in the receiver’s performance.now() clock. */
+  readonly deadline: number
   signal: AbortSignal
 }
 export type RelayHandler = (request: RelayRequest) => Uint8Array | PromiseLike<Uint8Array>
@@ -44,6 +48,12 @@ export interface RelayStats {
   duplicates: number
   late: number
   peak: number
+  /** Calls rejected before dispatch after their port budget expired. */
+  expiredBeforeDispatch: number
+  /** Completed results exceeding the permanent output ceiling. */
+  repliesLimited: number
+  /** Reply attempts rejected by the local transport or its capacity limit. */
+  repliesDropped: number
 }
 export interface RelayClient {
   readonly pending: number

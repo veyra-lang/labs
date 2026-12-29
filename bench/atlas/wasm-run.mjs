@@ -29,6 +29,24 @@ export function verify(meta, idx, c, input, v) {
     throw Error(`${c.name} • ${meta.title} • ${input.seed}: ${v} expected ${wanted}`)
 }
 let sink = 0
+// One fixed batch size per competitor and input. Only untimed calibration
+// probes choose the count. Keep their full history for independent replay.
+export function calibrate(measure, target) {
+  const probes = []
+  let n = 1
+  for (;;) {
+    const times = [measure(n), measure(n), measure(n)]
+    probes.push([n, ...times])
+    const mid = times.sort((a, b) => a - b)[1]
+    if (
+      probes.length === 8 ||
+      ((mid * 100 >= 85 * target || n === 500000) && (mid * 100 <= 135 * target || n === 1))
+    )
+      return { batch: n, probes }
+    const dt = Math.max(1, mid)
+    n = Math.min(500000, n * 64, Math.max(1, Math.floor((n * target + Math.floor(dt / 2)) / dt)))
+  }
+}
 export function webSuite(tasks, fixtures, impl, rounds, ms, onRound = () => {}) {
   const n = tasks.length,
     timed = fixtures.at(-1)
@@ -48,16 +66,10 @@ export function webSuite(tasks, fixtures, impl, rounds, ms, onRound = () => {}) 
         const elapsed = performance.now() - t
         sink += last
         verify(m, i, c, timed, last)
-        return elapsed
+        return Math.round(elapsed * 1e6)
       }
-      let iters = 1
-      while (measure(iters) < ms * 0.3 && iters < 131072) iters *= 2
-      const batch = Math.min(
-        500000,
-        Math.max(1, Math.round((ms * iters) / Math.max(0.00001, measure(iters)))),
-      )
-      measure(batch)
-      return { i, key: c.name, batch, samples: [], measure }
+      const { batch, probes } = calibrate(measure, Math.round(ms * 1e6))
+      return { i, key: c.name, batch, probes, elapsed: [], samples: [], measure }
     }),
   )
   const starts = tasks.map(() => new Uint16Array(impl.length))
@@ -73,7 +85,9 @@ export function webSuite(tasks, fixtures, impl, rounds, ms, onRound = () => {}) 
         if (r % 2 === 0) previous[index][k] = s
         else if (s !== previous[index][impl.length - 1 - k])
           throw Error('Candidate order did not reverse')
-        s.samples.push((s.measure(s.batch) * 1e6) / s.batch)
+        const ns = s.measure(s.batch)
+        s.elapsed.push(ns)
+        s.samples.push(ns / s.batch)
       }
     }
     onRound(r + 1)

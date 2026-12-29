@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../packages/engine/render/index.mjs'
 import { shared } from './sky.mjs'
 
 // A single, faceted airframe. Positions are in metres, nose along -Z.
@@ -94,14 +94,14 @@ class Shell {
     }
   }
   make(uniforms) {
-    const geometry = new T.BufferGeometry()
-    geometry.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3))
-    geometry.setAttribute('paint', new T.Float32BufferAttribute(this.col, 3))
-    geometry.setAttribute('style', new T.Float32BufferAttribute(this.style, 1))
+    const geometry = new R.Geometry()
+    geometry.setAttribute('position', new R.FloatAttribute(this.pos, 3))
+    geometry.setAttribute('paint', new R.FloatAttribute(this.col, 3))
+    geometry.setAttribute('style', new R.FloatAttribute(this.style, 1))
     geometry.computeVertexNormals()
-    const m = new T.ShaderMaterial({
+    const m = new R.Program({
       uniforms,
-      side: T.DoubleSide,
+      side: 'both',
       vertexShader: `attribute vec3 paint;
         attribute float style;
         varying vec3 vPaint,vN,vP; varying float vStyle;
@@ -140,7 +140,7 @@ class Shell {
           gl_FragColor=vec4(paint,1.);
         }`,
     })
-    return new T.Mesh(geometry, m)
+    return new R.Mesh(geometry, m)
   }
 }
 
@@ -658,26 +658,26 @@ const flameFrag =
     gl_FragColor=vec4(col,beat*(.75*plume+.52*core*pow(1.-t,1.55)));
   }`
 function flame(uni) {
-  const group = new T.Group()
-  const m = new T.ShaderMaterial({
+  const group = new R.Group()
+  const m = new R.Program({
     uniforms: uni,
     transparent: true,
-    side: T.DoubleSide,
+    side: 'both',
     depthWrite: false,
-    blending: T.AdditiveBlending,
+    blending: 'add',
     vertexShader: flameVert,
     fragmentShader: flameFrag,
   })
   m.forceSinglePass = true
   for (const dir of [1, -1]) {
-    const geo = new T.PlaneGeometry(1, 1)
+    const geo = R.plane(1, 1)
     const p = geo.attributes.position,
       uv = geo.attributes.uv
     for (let i = 0; i < p.count; i++) {
       const t = uv.getY(i)
       p.setXYZ(i, p.getX(i) * (2.55 + 0.31 * t), p.getX(i) * dir * 1.65, t)
     }
-    const mesh = new T.Mesh(geo, m)
+    const mesh = new R.Mesh(geo, m)
     mesh.renderOrder = 8
     group.add(mesh)
   }
@@ -691,14 +691,14 @@ export function radialTexture() {
     const r = Math.hypot(((i % s) + 0.5) / s - 0.5, (Math.floor(i / s) + 0.5) / s - 0.5) * 2
     pix.set([255, 255, 255, Math.round(255 * Math.exp(-4.4 * r * r) * Math.max(0, 1 - r))], 4 * i)
   }
-  const tex = new T.DataTexture(pix, s, s)
-  tex.magFilter = T.LinearFilter
+  const tex = new R.Texture(pix, s, s)
+  tex.magFilter = 'linear'
   tex.needsUpdate = true
   return tex
 }
 
 export function ship(scene, u) {
-  const group = new T.Group()
+  const group = new R.Group()
   group.add(frame(u))
   const engines = [],
     lamps = [],
@@ -715,12 +715,12 @@ export function ship(scene, u) {
     group.add(jet)
     jet.scale.set(r, r, 1)
     engines.push(jet)
-    const lamp = new T.Sprite(
-      new T.SpriteMaterial({
+    const lamp = new R.Sprite(
+      new R.SpritePaint({
         map,
         transparent: true,
         depthWrite: false,
-        blending: T.AdditiveBlending,
+        blending: 'add',
       }),
     )
     lamp.renderOrder = 10

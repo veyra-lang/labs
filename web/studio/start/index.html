@@ -11,25 +11,24 @@
 </head>
 <body>
 <header>
- <a class="brand" href="https://veyra-lang.github.io/veyra/" aria-label="Veyra Studio"><!--MARK--><strong>Veyra Studio</strong></a>
+ <a class="brand" href="https://veyra-lang.github.io/engine/" aria-label="Veyra Studio"><!--MARK--><strong>Veyra Studio</strong></a>
  <div class="top">
-  <button id="recent" data-t="My projects|Мои проекты"></button>
-  <a id="manual" href="https://veyra-lang.github.io/veyra/guide/studio.html" target="_blank" rel="noopener" data-t="Guide|Справка"></a>
-  <button id="locale">RU</button>
+  <button id="recent">My projects</button>
+  <a id="manual" href="https://veyra-lang.github.io/engine/guide/studio.html" target="_blank" rel="noopener">Guide</a>
  </div>
 </header>
 <main>
  <aside>
   <div class="left-title">
-   <h1 data-t="New game|Новая игра"></h1>
-   <button id="open" class="open" data-t="Open file|Открыть файл"></button>
+   <h1>New game</h1>
+   <button id="open" class="open">Open file</button>
   </div>
-  <div id="examples" role="group" data-title="Choose a project|Выбрать проект"></div>
+  <div id="examples" role="group" aria-label="Choose a project" title="Choose a project"></div>
   <div id="blank">
-    <a id="make-map" href="index.html#chart/en" data-t="Draw a level|Нарисовать мир"></a>
-    <a id="rollback" href="rollback.html#en" data-t="Network game|Сетевая игра"></a>
-    <a id="blank2" href="play.html#empty/en" data-t="2D board|Поле 2D"></a>
-    <a id="blank3" href="index.html#empty/en" data-t="3D stage|Сцена 3D"></a>
+    <a id="make-map" href="index.html#chart">Draw a level</a>
+    <a id="rollback" href="rollback.html">Network game</a>
+    <a id="blank2" href="play.html#empty">2D board</a>
+    <a id="blank3" href="index.html#empty">3D stage</a>
   </div>
  </aside>
  <section id="right" aria-labelledby="name">
@@ -39,7 +38,7 @@
       <div id="state"></div>
       <button id="interact"></button>
     </div>
-    <div id="pad" class="gamepad" data-title="Controls|Управление" role="group" hidden></div>
+    <div id="pad" class="gamepad" aria-label="Controls" title="Controls" role="group" hidden></div>
     <div id="touch" class="pad-controls" hidden></div>
   </div>
   <div id="mission" hidden>
@@ -51,24 +50,24 @@
   <div id="playback">
     <button id="pause"></button>
     <span id="time"></span>
-    <input id="seek" type="range" min="0" max="1" value="0" data-title="Jump to a tick|Перейти к шагу">
+    <input id="seek" type="range" min="0" max="1" value="0" aria-label="Jump to a tick" title="Jump to a tick">
     <span id="ticks"></span>
-    <button id="again" data-icon="reset" data-title="Restart preview|Начать заново"></button>
+    <button id="again" data-icon="reset" aria-label="Restart preview" title="Restart preview"></button>
   </div>
   <div id="description">
    <div><h2 id="name"></h2><p id="hint"></p></div>
    <div class="go">
-    <a class="choose" id="edit" href="index.html#orchard/en" data-t="Open in editor|Открыть в редакторе"></a>
-    <button id="take" hidden data-t="Inspect my run|Разобрать попытку"></button>
+    <a class="choose" id="edit" href="index.html#orchard">Open in editor</a>
+    <button id="take" hidden>Inspect my run</button>
    </div>
   </div>
   <p id="status" role="status" hidden></p>
  </section>
 </main>
-<footer><span data-t="All changes stay on this device.|Все изменения остаются на устройстве."></span><span>Veyra __VERSION__</span></footer>
+<footer><span>All changes stay on this device.</span><span>Veyra __VERSION__</span></footer>
 <dialog id="projects" aria-labelledby="library-title">
- <div class="row"><h2 id="library-title" data-t="On this device|На этом устройстве"></h2>
-  <button id="close" data-t="Close|Закрыть"></button></div>
+ <div class="row"><h2 id="library-title">On this device</h2>
+  <button id="close">Close</button></div>
  <div id="saved"></div>
 </dialog>
 <input type="file" id="pick" accept=".json,application/json" hidden>

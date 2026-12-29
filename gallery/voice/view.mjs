@@ -13,7 +13,7 @@ const names = [lips, ink]
 
 export default function silentWords(app) {
   layout(app)
-  const { tr, get, a, e } = app
+  const { get, a, e } = app
   const $ = name => app.$('v-' + name)
   const text = (key, value) => {
     if ($(key).textContent !== String(value)) $(key).textContent = value
@@ -49,79 +49,32 @@ export default function silentWords(app) {
   const labels = () => (personal ? book() : names[mode])
   const trained = () => labels().filter((entry, i) => entry && e.examples(i) >= 2).length
   const samples = () => (selected < 0 ? 0 : e.examples(selected))
-  const motion = () => (mode ? tr('Кончик ручки', 'Pen tip') : tr('Движение губ', 'Lip movement'))
+  const motion = () => (mode ? 'Pen tip' : 'Lip movement')
   const message = key =>
     ({
-      file: tr(
-        'Выберите локальный файл MP4, MOV, WebM или Ogg до 256 МиБ.',
-        'Choose a local MP4, MOV, WebM or Ogg file up to 256 MiB.',
-      ),
-      video: tr(
-        'Не удалось прочитать видео. Проверьте формат записи.',
-        'Cannot read the video. Check the recording format.',
-      ),
-      camera: tr(
-        'Камера недоступна. Проверьте разрешение или откройте видеофайл.',
-        'The camera is unavailable. Check permission or use a local video.',
-      ),
-      duration: tr(
-        'Подойдёт ролик от половины секунды до десяти минут.',
-        'Use a clip between half a second and ten minutes.',
-      ),
-      export: tr(
-        'Браузер не смог записать тестовый ролик.',
-        'This browser could not export the drawing.',
-      ),
-      name: tr('Укажите слово и язык.', 'Enter both the word and its language.'),
-      exists: tr(
-        'Такая пара уже есть. Выберите её в словаре.',
-        'That entry exists. Select it from the dictionary.',
-      ),
-      color: tr(
-        'Выберите яркую насыщенную метку на кончике ручки.',
-        'Pick a bright, saturated patch on the pen tip.',
-      ),
-      [-1]: tr('Сначала запишите одно движение.', 'First capture one motion.'),
+      file: 'Choose a local MP4, MOV, WebM or Ogg file up to 256 MiB.',
+      video: 'Cannot read the video. Check the recording format.',
+      camera: 'The camera is unavailable. Check permission or use a local video.',
+      duration: 'Use a clip between half a second and ten minutes.',
+      export: 'This browser could not export the drawing.',
+      name: 'Enter both the word and its language.',
+      exists: 'That entry exists. Select it from the dictionary.',
+      color: 'Pick a bright, saturated patch on the pen tip.',
+      [-1]: 'First capture one motion.',
       [-2]: mode
-        ? tr(
-            'Метка теряется. Выберите её цвет на кадре и держите кончик в поле зрения.',
-            'Marker lost. Pick the marker colour and keep the tip in frame.',
-          )
-        : tr(
-            'Границы губ не видны. Приблизьте рот и выровняйте освещение.',
-            'Lips not found. Frame the mouth more tightly in even light.',
-          ),
-      [-3]: tr('Слишком мало движения для сравнения.', 'Too little movement for a comparison.'),
-      [-4]: tr('Уже есть три образца.', 'Three examples are already saved.'),
-      [-5]: tr(
-        'Этот пример уже сохранён. Нужен другой дубль.',
-        'That example is already saved. Use a different take.',
-      ),
-      [-6]: tr(
-        'Другое слово выглядит почти так же. Выберите более заметное отличие.',
-        'This is too close to another word. Choose a more distinct motion.',
-      ),
-      [-7]: tr(
-        'Движение сильно отличается от первого примера. Попробуйте ещё раз.',
-        'This differs too much from the first example. Try another take.',
-      ),
-      [-8]: tr(
-        'Сначала сохраните по два образца двух разных слов.',
-        'Save two examples each of two distinct words first.',
-      ),
-      [-9]: tr(
-        'До ближайшего слова слишком далеко.',
-        'The nearest word is outside its distance limit.',
-      ),
-      [-11]: tr(
-        'Этот дубль уже есть в словаре. Покажите новое движение.',
-        'This take is already in your dictionary. Show a new movement.',
-      ),
-      [-10]: tr('Два слова слишком похожи.', 'Two words are too close to distinguish.'),
-    })[key] || tr('Попробуйте другой пример.', 'Try another example.')
-  let alertKey = null
+        ? 'Marker lost. Pick the marker colour and keep the tip in frame.'
+        : 'Lips not found. Frame the mouth more tightly in even light.',
+      [-3]: 'Too little movement for a comparison.',
+      [-4]: 'Three examples are already saved.',
+      [-5]: 'That example is already saved. Use a different take.',
+      [-6]: 'This is too close to another word. Choose a more distinct motion.',
+      [-7]: 'This differs too much from the first example. Try another take.',
+      [-8]: 'Save two examples each of two distinct words first.',
+      [-9]: 'The nearest word is outside its distance limit.',
+      [-11]: 'This take is already in your dictionary. Show a new movement.',
+      [-10]: 'Two words are too close to distinguish.',
+    })[key] || 'Try another example.'
   function alertUser(key) {
-    alertKey = key
     $('alert').hidden = !key
     text('alert', key ? message(key) : '')
     if (key) app.say(message(key), 4200)
@@ -148,7 +101,7 @@ export default function silentWords(app) {
     const choice = $('slot')
     choice.replaceChildren()
     const empty = book().includes(null)
-    if (empty) choice.add(new Option(tr('+ Новое слово', '+ New word'), '-1'))
+    if (empty) choice.add(new Option('+ New word', '-1'))
     book().forEach((entry, i) => {
       if (entry)
         choice.add(
@@ -228,77 +181,45 @@ export default function silentWords(app) {
     $('export').hidden = !exportFormat()
     $('ink-label').hidden = !test || !mode
     $('ink-note').hidden = !test || !mode
-    text(
-      'ink-note',
-      $('ink').checked ? tr('Чернила видны', 'Ink visible') : tr('Без чернил', 'No ink'),
-    )
+    text('ink-note', $('ink').checked ? 'Ink visible' : 'No ink')
     $('device-off').hidden = test
-    text(
-      'off-label',
-      file ? tr('Закрыть файл', 'Close video') : tr('Остановить камеру', 'Stop camera'),
-    )
-    text('draw-label', mode ? tr('Траектория', 'Recovered path') : tr('Контур губ', 'Lip region'))
+    text('off-label', file ? 'Close video' : 'Stop camera')
+    text('draw-label', mode ? 'Recovered path' : 'Lip region')
     text(
       'frame-tip',
       mode
-        ? tr(
-            'Приблизьте метку и выберите её цвет. Перетащите кадр, чтобы сдвинуть область.',
-            'Zoom in and pick the marker colour. Drag the frame to move the crop.',
-          )
-        : tr(
-            'Перетащите кадр. Расположите рот по центру и оставьте немного кожи по краям.',
-            'Drag the frame to centre the mouth and leave a small border of skin.',
-          ),
+        ? 'Zoom in and pick the marker colour. Drag the frame to move the crop.'
+        : 'Drag the frame to centre the mouth and leave a small border of skin.',
     )
     text(
       'source',
       job?.kind === 'opening'
-        ? tr('Открываем', 'Opening')
+        ? 'Opening'
         : test
-          ? tr('Рисованный пример', 'Drawn example')
+          ? 'Drawn example'
           : file
-            ? tr('Локальное видео', 'Local video')
-            : tr('Камера включена', 'Camera active'),
+            ? 'Local video'
+            : 'Camera active',
     )
     $('training').hidden = !personal
     $('ranking').hidden = !outcome?.scores || personal
     $('personal').disabled = busy
-    text(
-      'personal',
-      personal
-        ? tr('К готовым примерам', 'Back to examples')
-        : tr('Научить своим словам', 'Teach my own words'),
-    )
+    text('personal', personal ? 'Back to examples' : 'Teach my own words')
     $('train').disabled = busy || samples() >= 3
     $('examine').hidden = !personal || trained() < 2
     $('examine').disabled = busy || samples() < 2
     $('run').disabled = !busy && personal && trained() < 2
     $('run-icon').innerHTML = icon(busy ? 'stop' : personal ? 'play' : 'replay')
-    text(
-      'run-label',
-      busy
-        ? tr('Отменить', 'Cancel')
-        : personal
-          ? tr('Распознать слово', 'Recognize word')
-          : tr('Повторить опыт', 'Run again'),
-    )
+    text('run-label', busy ? 'Cancel' : personal ? 'Recognize word' : 'Run again')
     text(
       'add-label',
-      samples() >= 3
-        ? tr('Три примера сохранены', 'Three examples saved')
-        : tr('Записать пример ', 'Capture example ') + (samples() + 1) + '/3',
+      samples() >= 3 ? 'Three examples saved' : 'Capture example ' + (samples() + 1) + '/3',
     )
     text(
       'teach-hint',
       trained() >= 2
-        ? tr(
-            'Для проверки выберите ожидаемое слово и нажмите «Сверить дубль».',
-            'Choose the expected word and press Test a take.',
-          )
-        : tr(
-            'Нужны два слова и минимум два примера каждого.',
-            'Add at least two examples for each of two words.',
-          ),
+        ? 'Choose the expected word and press Test a take.'
+        : 'Add at least two examples for each of two words.',
     )
     $('mark').style.pointerEvents = test ? 'none' : 'auto'
     $('mark').style.cursor = picking ? 'crosshair' : 'grab'
@@ -313,70 +234,47 @@ export default function silentWords(app) {
     if (job) {
       title =
         job.kind === 'export'
-          ? tr('Записываем пример', 'Exporting a drawing')
+          ? 'Exporting a drawing'
           : job.kind === 'opening'
-            ? tr('Открываем источник', 'Opening input')
-            : tr('Записываем движение', 'Reading motion')
+            ? 'Opening input'
+            : 'Reading motion'
       word = motion()
       hint =
-        job.kind === 'capture'
-          ? tr('Одно движение от начала до конца.', 'One movement from start to finish.')
-          : tr('Оставьте вкладку открытой.', 'Keep this tab visible.')
+        job.kind === 'capture' ? 'One movement from start to finish.' : 'Keep this tab visible.'
     } else if (!outcome) {
-      title = tr('Личный словарь', 'My dictionary')
+      title = 'My dictionary'
       word = motion()
       hint = demo()
-        ? tr(
-            'Сохраните клип A и клип B под разными словами. Каждый дубль немного отличается.',
-            'Label clips A and B with different words. Each take varies slightly.',
-          )
-        : tr(
-            'Запишите одно слово. Для проверки используйте новое движение.',
-            'Capture one word at a time. Use a fresh take for testing.',
-          )
+        ? 'Label clips A and B with different words. Each take varies slightly.'
+        : 'Capture one word at a time. Use a fresh take for testing.'
     } else if (valid) {
-      title = outcome.saved
-        ? tr('Пример сохранён', 'Example saved')
-        : tr('Совпадение', 'Matched word')
+      title = outcome.saved ? 'Example saved' : 'Matched word'
       word = outcome.label[0]
       language = outcome.label[1]
       hint = outcome.saved
-        ? tr('Образцов этого слова в памяти вкладки · ', 'Examples of this word in this tab · ') +
-          outcome.saved
+        ? 'Examples of this word in this tab · ' + outcome.saved
         : mode
-          ? tr(
-              'Сравнили движение цветной метки с примерами.',
-              'The marker’s motion matched a learned example.',
-            )
-          : tr(
-              'Сопоставили форму губ и ритм движения.',
-              'The lip shape and timing matched a learned example.',
-            )
+          ? 'The marker’s motion matched a learned example.'
+          : 'The lip shape and timing matched a learned example.'
     } else {
-      title = tr('Результат', 'Result')
-      word = outcome.training ? tr('Не сохранено', 'Not saved') : tr('Нет совпадения', 'No match')
+      title = 'Result'
+      word = outcome.training ? 'Not saved' : 'No match'
       hint = message(outcome.code)
     }
     if (!job && outcome?.expected >= 0) {
       const expected = book()[outcome.expected]
       title =
         outcome.expected === outcome.code
-          ? tr('Верно', 'Correct')
+          ? 'Correct'
           : outcome.code >= 0
-            ? tr('Другое слово', 'Different word')
+            ? 'Different word'
             : outcome.scores
-              ? tr('Модель отказалась', 'No match')
-              : tr('Не засчитано', 'Not counted')
-      hint = tr('Ожидалось ', 'Expected ') + expected.join(' · ') + '. ' + hint
+              ? 'No match'
+              : 'Not counted'
+      hint = 'Expected ' + expected.join(' · ') + '. ' + hint
     }
     if (personal && !job && outcome?.scores)
-      hint +=
-        ' ' +
-        tr('Расстояние ', 'Distance ') +
-        number(get('distance')) +
-        tr(', порог ', ', limit ') +
-        number(get('limit')) +
-        '.'
+      hint += ' Distance ' + number(get('distance')) + ', limit ' + number(get('limit')) + '.'
     text('result-title', title)
     text('word', word)
     text('language', language)
@@ -384,10 +282,7 @@ export default function silentWords(app) {
     $('word').classList.toggle('long', word.length > 9)
     $('word').classList.toggle('refused', !!outcome && !valid && !job)
     $('language').hidden = !language
-    text(
-      'feature-label',
-      mode ? tr('Положение метки', 'Marker position') : tr('Размер губ', 'Lip shape'),
-    )
+    text('feature-label', mode ? 'Marker position' : 'Lip shape')
     const list = $('ranks')
     list.replaceChildren()
     if (outcome?.scores) {
@@ -403,30 +298,18 @@ export default function silentWords(app) {
         div.append(name, language, score)
         list.append(div)
       }
-      text(
-        'threshold',
-        tr('Порог ', 'Limit ') +
-          number(outcome.limit) +
-          tr(' · меньше — ближе', ' · smaller is closer'),
-      )
+      text('threshold', 'Limit ' + number(outcome.limit) + ' · smaller is closer')
     }
-    text(
-      'count',
-      get('frames') ? get('seen') + ' / ' + get('frames') + tr(' кадров', ' frames') : '',
-    )
+    text('count', get('frames') ? get('seen') + ' / ' + get('frames') + ' frames' : '')
   }
   function status() {
     if (job)
       text(
         'status',
-        job.kind === 'export'
-          ? tr('Экспорт', 'Export')
-          : job.kind === 'opening'
-            ? tr('Загрузка', 'Loading')
-            : tr('Измеряем', 'Tracking'),
+        job.kind === 'export' ? 'Export' : job.kind === 'opening' ? 'Loading' : 'Tracking',
       )
-    else if (demo()) text('status', tr('Клип ', 'Clip ') + ['A', 'B', 'C', '?'][clip])
-    else text('status', tracked ? tr('Видно', 'In view') : tr('Настройте кадр', 'Adjust crop'))
+    else if (demo()) text('status', 'Clip ' + ['A', 'B', 'C', '?'][clip])
+    else text('status', tracked ? 'In view' : 'Adjust crop')
   }
   function refresh() {
     controls()
@@ -444,7 +327,7 @@ export default function silentWords(app) {
       chart.fillStyle = '#414c63'
       chart.fillRect(0, (height * i) / 4, width, 1)
     }
-    const feature = mode ? 'X / Y' : tr('Высота / ширина', 'Height / width')
+    const feature = mode ? 'X / Y' : 'Height / width'
     if ($('feature-info').textContent !== feature) {
       const [x, y] = feature.split(' / ')
       const first = document.createElement('span'),
@@ -647,7 +530,7 @@ export default function silentWords(app) {
     tracked = !!e.sample(stamp)
     a.pixels.fill(0)
     stale = true
-    text('count', get('seen') + ' / ' + get('frames') + tr(' кадров', ' frames'))
+    text('count', get('seen') + ' / ' + get('frames') + ' frames')
   }
   function update(dt) {
     const task = job
@@ -665,7 +548,7 @@ export default function silentWords(app) {
         task.index++
       }
       showFrame(next, false)
-      text('count', get('seen') + ' / ' + get('frames') + tr(' кадров', ' frames'))
+      text('count', get('seen') + ' / ' + get('frames') + ' frames')
       $('progress').style.width = 100 * ratio + '%'
       if (ratio >= 1) respond(task, e.prepare())
       return
@@ -698,8 +581,10 @@ export default function silentWords(app) {
     $('countdown').hidden = true
     const elapsed = task.time - task.lead
     const done = elapsed >= task.duration || (file && media.ended)
+    // Keep dense samples on short videos, reserving room for both endpoints.
+    const spacing = file ? Math.max(1 / 60, task.duration / 178) : 1 / 32
     if (
-      (task.stamp < 0 || elapsed - task.stamp >= 1 / 32 || (done && elapsed > task.stamp)) &&
+      (task.stamp < 0 || elapsed - task.stamp >= spacing || (done && elapsed > task.stamp)) &&
       media.draw(film)
     ) {
       track(film.canvas, elapsed)
@@ -721,7 +606,7 @@ export default function silentWords(app) {
     if (media.kind === 'file') {
       $('start').max = String(Math.max(0, media.duration - 0.5))
       $('start').value = '0'
-      text('time', '0.00' + tr(' с', ' s'))
+      text('time', '0.00 s')
     }
     liveAt = liveStamp = -1
   }
@@ -856,7 +741,7 @@ export default function silentWords(app) {
   $('start').oninput = async () => {
     if (job) return
     const at = Number($('start').value)
-    text('time', at.toFixed(2) + tr(' с', ' s'))
+    text('time', at.toFixed(2) + ' s')
     try {
       await media.seek(at)
       if (!job && media.kind === 'file') redrawCrop()
@@ -930,7 +815,7 @@ export default function silentWords(app) {
       choose(next, true, true)
       updateBook(book().findIndex(Boolean))
       refresh()
-      app.say(tr('Словарь открыт в памяти вкладки.', 'Dictionary opened in this tab.'), 2400)
+      app.say('Dictionary opened in this tab.', 2400)
     },
   })
   $('personal').onclick = () => choose(mode, !personal)
@@ -939,11 +824,7 @@ export default function silentWords(app) {
     controls()
   }
   $('erase').onclick = () => {
-    if (
-      selected < 0 ||
-      !window.confirm(tr('Удалить все примеры этого слова?', 'Delete all examples of this word?'))
-    )
-      return
+    if (selected < 0 || !window.confirm('Delete all examples of this word?')) return
     e.erase(selected)
     book()[selected] = null
     begin()
@@ -1001,12 +882,7 @@ export default function silentWords(app) {
   function reset() {
     if (
       books.some(items => items.some(Boolean)) &&
-      !window.confirm(
-        tr(
-          'Очистить личный словарь и вернуться к примерам?',
-          'Clear my personal dictionary and return to examples?',
-        ),
-      )
+      !window.confirm('Clear my personal dictionary and return to examples?')
     )
       return
     purge()
@@ -1027,13 +903,6 @@ export default function silentWords(app) {
   })
   choose(1, false, true)
   return {
-    language() {
-      const empty = $('slot').querySelector('option[value="-1"]')
-      if (empty) empty.textContent = tr('+ Новое слово', '+ New word')
-      text('time', Number($('start').value).toFixed(2) + tr(' с', ' s'))
-      if (alertKey) text('alert', message(alertKey))
-      refresh()
-    },
     update,
     draw,
     reset,

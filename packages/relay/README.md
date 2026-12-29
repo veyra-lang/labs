@@ -2,7 +2,7 @@
 
 A bounded request/reply protocol over an ordered WebSocket, RTCDataChannel or MessagePort. Veyra compiles the header, retry schedule, signal processors and meeting access rules to WebAssembly. A Node.js host can also serve both interactive pages and coordinate meetings without a third-party service.
 
-Use Node.js 22.18 or newer. From your project folder, install `@veyra-lang/relay` and start the local server in that same folder.
+Use Node.js 22.18 or newer. Check the [registry status](https://veyra-lang.github.io/veyra/install/) before installing a preview. Once the package is published, run these commands from your project folder.
 
 ```sh
 npm install @veyra-lang/relay
@@ -32,5 +32,7 @@ try {
 ```
 
 In the same project folder, run `npx --offline veyra-relay-test --quick` to compare binary records and JSON on three temporary local WebSocket servers. The tester never accepts a remote target.
+
+A timeout stops the caller waiting. A write may still finish. For a local MessageChannel, pass `{ includeQueueTime: true }` to both `createClient` and `serve` to skip expired calls before dispatch. Check the handler's `deadline` against `performance.now()` before writing. Use durable request keys when a repeated write would matter. `server.stats.completed` counts valid handler results. The separate `repliesLimited` and `repliesDropped` counters distinguish oversized results and failed sends.
 
 The package is a preview. Its meeting rooms are transient. Access requires a host decision and guests use display names. Bring your own authenticated deployment for private meetings. See the [complete manual](https://github.com/veyra-lang/labs/blob/main/manual/relay.md) for wire layout, bounds, local deployment, reproduction and caveats.

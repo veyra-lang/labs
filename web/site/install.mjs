@@ -117,7 +117,10 @@ export async function buildInstall() {
     <p class="intro">Choose a native command for a terminal, or select integrations for your project.</p>
     <details class="native-only" id="native"><summary>Standalone compiler for macOS, Linux and Windows</summary>
       <p>The compiler is written in Veyra. The native command runs without Node.js. Use a C11 toolchain when you need to link a native binary. You can <a class="text-link" href="https://github.com/veyra-lang/veyra#try-it">build from source today</a>.</p>
-      <p>These are the npm commands for the 0.2.0 native release. Check <a href="https://www.npmjs.com/org/veyra-lang">availability on npm</a> before installation. Choose one package. The six platform packages contain no install scripts.</p>
+      <p>Download <a class="text-link" href="https://github.com/veyra-lang/veyra/releases/tag/v${info.kit}">Veyra ${info.kit} for your platform</a>. Check the archive against the published SHA-256 list and extract it to a new folder.</p>
+      ${
+        info.nativeRegistry
+          ? `<p>For npm, choose the package for your operating system and CPU. The six platform packages contain no install scripts.</p>
       ${[
         ['darwin-arm64', 'macOS · Apple silicon'],
         ['darwin-x64', 'macOS · Intel'],
@@ -134,9 +137,11 @@ export async function buildInstall() {
           ),
         )
         .join('')}
-      <p>Check your selection with <code>veyra --version</code>. To update it, install the same package at the next release version.</p>
+      <p>Check the installed command with <code>veyra --version</code>.</p>`
+          : `<p id="native-pending">The native packages are awaiting npm verification. Run <code>./veyra --version</code> from the extracted folder, or <code>.\\veyra.exe --version</code> on Windows.</p>`
+      }
     </details>
-    <noscript><p>Without JavaScript the commands below install the compiler only. Select the text to copy it. The package names below also work with npm install.</p></noscript>
+    <noscript><p>This preview shows the compiler only. ${info.registry ? 'Select the command text to copy it.' : 'The npm packages are awaiting publication. Use the native release above.'}</p></noscript>
     <div class="setup-layout">
       <section id="choose" aria-labelledby="what"><div class="package-head"><h2 id="what">Packages</h2><button class="text-link" id="all">Select all</button><button class="text-link" id="clear">Clear</button></div>
         ${choices}

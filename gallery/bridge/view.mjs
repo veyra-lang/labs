@@ -12,7 +12,7 @@ const pressed = (node, value) => node.setAttribute('aria-pressed', String(value)
 
 export default function make(app) {
   document.body.classList.add('paperBridge')
-  const { $, tr, e, get, a } = app
+  const { $, e, get, a } = app
   const physics = bindPhysics(app.vm)
   const state = {
     selected: -1,
@@ -41,33 +41,19 @@ export default function make(app) {
     signature = ''
   let lastPaint = -1,
     dirty = true
-  const material = app.labels(['Снять', 'Балка', 'Лента'], ['Remove', 'Fold', 'Ribbon'])
-  const warnings = app.labels(
-    [
-      '',
-      'Вернись к сборке.',
-      'Выбери другую точку.',
-      'Выбери материал.',
-      'Здесь уже есть соединение.',
-      'Рельсы уже соединены. Выбери точку над или под ними.',
-      'Обе опоры закреплены. Соедини опору с подвижной точкой.',
-      'Полоса не дотянется. Выбери точку ближе.',
-      'Бумага закончилась. Сними лишнюю полосу.',
-      'Больше полос не поместится.',
-    ],
-    [
-      '',
-      'Return to Build.',
-      'Choose a different point.',
-      'Choose a material.',
-      'Already connected.',
-      'These rails are connected. Pick a point above or below them.',
-      'Both points are fixed. Connect one to a movable point.',
-      'The strip is too short. Choose a closer point.',
-      'Out of paper. Remove an extra strip.',
-      'No more strips fit.',
-    ],
-  )
+  const material = ['Remove', 'Fold', 'Ribbon']
+  const warnings = [
+    '',
+    'Return to Build.',
+    'Choose a different point.',
+    'Choose a material.',
+    'Already connected.',
+    'These rails are connected. Pick a point above or below them.',
+    'Both points are fixed. Connect one to a movable point.',
+    'The strip is too short. Choose a closer point.',
+    'Out of paper. Remove an extra strip.',
+    'No more strips fit.',
+  ]
 
   function blankSelection() {
     state.selected = state.target = state.hoverBeam = -1
@@ -128,7 +114,7 @@ export default function make(app) {
     const cost = e.cost(a['beam.kind'][i])
     e.erase(i)
     blankSelection()
-    show(tr('Бумага возвращена. ', 'Paper returned. ') + '+' + cost)
+    show('Paper returned. +' + cost)
   }
   function join(x, y) {
     const reason = e.check(x, y, state.kind)
@@ -257,14 +243,10 @@ export default function make(app) {
         !!state.guide && (state.guide.from === i || state.guide.to === i),
       )
       pressed(pin, state.selected === i)
-      const type = a['peg.fixed'][i]
-        ? tr('опора', 'fixed point')
-        : i <= get('spans')
-          ? tr('рельс', 'rail')
-          : tr('соединение', 'joint')
+      const type = a['peg.fixed'][i] ? 'fixed point' : i <= get('spans') ? 'rail' : 'joint'
       pin.title =
         why === 4
-          ? tr('Снять полосу', 'Remove strip')
+          ? 'Remove strip'
           : why && state.selected !== i
             ? warnings[why]
             : letter(i) + ' · ' + type
@@ -302,16 +284,13 @@ export default function make(app) {
       tick = physics.tick
     const guide = state.guide
     if (!status) {
-      const defaultTitle = tr('Доведи поезд до станции', 'Reach the station')
+      const defaultTitle = 'Reach the station'
       if (notice) return [defaultTitle, notice]
       if (state.selected >= 0) {
         const current = letter(state.selected)
         return [
           material[state.kind] + ' · ' + current,
-          tr(
-            'Выбери вторую точку. Повторное нажатие отменяет выбор.',
-            'Choose the other end. Tap the first point again to cancel.',
-          ),
+          'Choose the other end. Tap the first point again to cancel.',
         ]
       }
       if (guide) {
@@ -319,97 +298,59 @@ export default function make(app) {
         return [
           name,
           guide.remove
-            ? tr(
-                'Соедини эти точки ещё раз, чтобы снять полосу.',
-                'Connect the same points again to remove the strip.',
-              )
+            ? 'Connect the same points again to remove the strip.'
             : state.kind !== guide.kind
-              ? tr(
-                  'Сначала смени материал, затем соедини эти точки.',
-                  'Change material first, then connect these points.',
-                )
+              ? 'Change material first, then connect these points.'
               : site === 0
                 ? stationUI.roles[site]
-                : tr(
-                    'Соедини подсвеченные точки, чтобы продолжить.',
-                    'Connect the highlighted points to continue.',
-                  ),
+                : 'Connect the highlighted points to continue.',
         ]
       }
-      if (e.hint() < 0)
-        return [
-          tr('Пора испытать мост', 'Ready for a trial'),
-          tr(
-            'Пусти поезд и проследи за всеми колёсами.',
-            'Send the train and watch every wheel cross.',
-          ),
-        ]
+      if (e.hint() < 0) return ['Ready for a trial', 'Send the train and watch every wheel cross.']
       return [defaultTitle, stationUI.roles[site]]
     }
     if (status === 3) {
       const all = state.wins.size === 5
       return [
+        all ? 'All mail delivered!' : 'Across the river!',
         all
-          ? tr('Вся почта доставлена!', 'All mail delivered!')
-          : tr('Поезд на другом берегу', 'Across the river!'),
-        all
-          ? tr(
-              'Все пять мостов выдержали. Сохрани чертёж с повтором.',
-              'All five bridges held. Save a plan with its replay.',
-            )
-          : tr('Мостов пройдено ', 'Bridges crossed ') +
+          ? 'All five bridges held. Save a plan with its replay.'
+          : 'Bridges crossed ' +
             state.wins.size +
-            ' / 5 · ' +
-            tr('Осталось бумаги ', 'Paper left ') +
+            ' / 5 · Paper left ' +
             (get('paper') - get('spent')),
       ]
     }
     if (status === 2) {
       const title =
         get('reason') === 1
-          ? tr('Рельс разорвался', 'The rail tore')
+          ? 'The rail tore'
           : get('reason') === 2
-            ? tr('Поезд сошёл с пути', 'The train derailed')
-            : tr('Поезд застрял', 'The train stalled')
+            ? 'The train derailed'
+            : 'The train stalled'
       return [
         title,
         get('firstBreak')
-          ? tr(
-              'Проверь первый разрыв, затем вернись к сборке.',
-              'Select Tear to inspect the first break, then Build to repair.',
-            )
-          : tr('Перемотай испытание и укрепи пролёт.', 'Rewind the test and reinforce the span.'),
+          ? 'Select Tear to inspect the first break, then Build to repair.'
+          : 'Rewind the test and reinforce the span.',
       ]
     }
     if (tick > 0 && tick === get('firstBreak')) {
       const id = get('breakJoint')
       return [
-        tr('Первый разрыв', 'First tear') +
-          ' · ' +
-          letter(a['p2Link.a'][id]) +
-          '–' +
-          letter(a['p2Link.b'][id]),
-        tr('Шаг ', 'Tick ') +
-          tick +
-          tr('. Добавь опору рядом с разрывом.', '. Add support near the tear.'),
+        'First tear · ' + letter(a['p2Link.a'][id]) + '–' + letter(a['p2Link.b'][id]),
+        'Tick ' + tick + '. Add support near the tear.',
       ]
     }
     if (tick > 0 && tick === get('firstBend')) {
       return [
-        tr('Первый прогиб у ', 'First bend at ') + letter(get('bendNode')),
-        tr('Шаг ', 'Tick ') +
-          tick +
-          tr('. Укрепи эту точку рельса.', '. Reinforce this point on the rail.'),
+        'First bend at ' + letter(get('bendNode')),
+        'Tick ' + tick + '. Reinforce this point on the rail.',
       ]
     }
     return [
-      state.rolling
-        ? tr('Поезд в пути', 'Train in motion')
-        : tr('Разбор движения', 'Inspect the crossing'),
-      tr(
-        'Голубая линия показывает прогиб, жёлтая — нагрузку.',
-        'Blue tracks sag. Gold shows how close a strip is to breaking.',
-      ),
+      state.rolling ? 'Train in motion' : 'Inspect the crossing',
+      'Blue tracks sag. Gold shows how close a strip is to breaking.',
     ]
   }
   function sync() {
@@ -446,21 +387,11 @@ export default function make(app) {
     pressed($('guide'), state.guided)
     state.guide = !status && state.guided ? suggest() : null
     if (!status) updatePins()
-    label(
-      $('stock'),
-      tr('Бумага ', 'Paper ') + (get('paper') - get('spent')) + ' / ' + get('paper'),
-    )
-    label(
-      $('motion'),
-      state.rolling
-        ? tr('Пауза', 'Pause')
-        : status > 1
-          ? tr('Повтор', 'Replay')
-          : tr('Дальше', 'Play'),
-    )
+    label($('stock'), 'Paper ' + (get('paper') - get('spent')) + ' / ' + get('paper'))
+    label($('motion'), state.rolling ? 'Pause' : status > 1 ? 'Replay' : 'Play')
     label($('rate'), choices[rate] + '×')
     $('nextSite').hidden = !last
-    label($('nextSite'), get('level') === 4 ? tr('К началу', 'First site') : tr('Дальше', 'Next'))
+    label($('nextSite'), get('level') === 4 ? 'First site' : 'Next')
     $('bend').disabled = !get('firstBend')
     $('tear').disabled = !get('firstBreak')
     $('brief').classList.toggle('success', last)
@@ -607,13 +538,6 @@ export default function make(app) {
   }
   enter(0)
   return {
-    language() {
-      notice = ''
-      signature = ''
-      stationUI.refresh()
-      tape.reset()
-      sync()
-    },
     key,
     move,
     press,

@@ -4,6 +4,10 @@ Try **Timing** in the Studio scene editor or game editor. The first example need
 
 Orchard runs at 120 steps per second. A shift of 15 steps is one eighth of a second. Choose a cell that moves both ends of the jump 45 steps earlier. The character falls. Moving the same jump 30 steps earlier still reaches the gate. Use the first difference button and advance the two previews together to see the landing change.
 
+## Measure jump timing with an agent
+
+> Replay Orchard run, shift the first jump and release 30 ticks earlier, then 45 ticks earlier. Compare each attempt with the original. Report the first changed observation and save one failing jump as a regression case.
+
 ## Test your own run
 
 1. Play from the start. Pause at the end of the sequence you want to test, or finish the level.
@@ -41,6 +45,15 @@ A goal test that fails can serve as the starting point for changing a jump, coll
 
 ```js
 import { Playtest } from '@veyra-lang/engine/playtest'
+import { sampleScene } from '@veyra-lang/engine/templates'
+import { expandInputs } from '@veyra-lang/engine/scene'
+
+const project = sampleScene('orchard')
+const commands = expandInputs([
+  [2, 89],
+  [18, 100],
+  [2, 177],
+])
 
 const study = new Playtest(project, commands)
 try {

@@ -167,7 +167,7 @@ links()
 let paper
 try {
   paper = paperArt(bytes(__PILOT_ART__))
-  flight(bytes(__PILOT__), __PILOT_SOURCE__, paper)
+  flight(bytes(__PILOT__), paper)
 } catch {
   $('launch-pilot').hidden = true
 }

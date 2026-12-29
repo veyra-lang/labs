@@ -1,0 +1,1973 @@
+{
+  "seed": 2601287331,
+  "modes": [
+    "dense",
+    "irregular",
+    "signed",
+    "flat",
+    "boundary",
+    "precision",
+    "late-key",
+    "early-key",
+    "spread",
+    "special"
+  ],
+  "node": "v25.9.0",
+  "machine": "darwin-arm64",
+  "compiler": "79d452f60aafe0aadaf5fe33e33e41f33eb0eeecf7308b2c806972d2e57e08b4",
+  "native": {
+    "flags": [
+      "-O3",
+      "-std=c11",
+      "-ffp-contract=off",
+      "-fno-math-errno"
+    ],
+    "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)"
+  },
+  "shapes": [
+    {
+      "index": 0,
+      "shape": {
+        "n": 147,
+        "slots": 32,
+        "rows": 10,
+        "columns": 15,
+        "depth": 33,
+        "width": 28,
+        "pitches": [
+          16,
+          36
+        ],
+        "taps": 10,
+        "scale": 127,
+        "cap": 23,
+        "fee": 6
+      },
+      "source": "f9ba9831197038c7a5d883059f8ef33f6dba8a92754ddfa502890714f13185d4",
+      "functions": {
+        "quotedCharge": {
+          "wasm": [],
+          "traps": [],
+          "native": [
+            "native-scalar-entry"
+          ]
+        },
+        "adjustMeters": {
+          "wasm": [
+            "f64x2",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "segmentCost": {
+          "wasm": [
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "i32x4-capped-runs",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "categoryBalances": {
+          "wasm": [
+            "checked-indirect",
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "late-key"
+          ],
+          "native": [
+            "frequency-runs",
+            "grouped-indices",
+            "proved-bounds"
+          ]
+        },
+        "depositBatch": {
+          "wasm": [
+            "checked-indirect",
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "early-key"
+          ],
+          "native": [
+            "frequency-runs",
+            "grouped-indices",
+            "proved-bounds"
+          ]
+        },
+        "settlePairs": {
+          "wasm": [
+            "paired-indices",
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "early-key"
+          ],
+          "native": [
+            "paired-indices",
+            "proved-bounds"
+          ]
+        },
+        "rollingPhase": {
+          "wasm": [
+            "masked-sum",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "occupancy": {
+          "wasm": [
+            "i32x4-last",
+            "i32x4-reduction",
+            "popcnt",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "popcnt",
+            "proved-bounds",
+            "vector-unroll"
+          ]
+        },
+        "placeWords": {
+          "wasm": [
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "placed-words",
+            "proved-bounds"
+          ]
+        },
+        "unpackSamples": {
+          "wasm": [
+            "i32x4-last",
+            "i32x4-reduction",
+            "proved-bounds",
+            "vector-unroll"
+          ],
+          "traps": [],
+          "native": [
+            "checked-byte-fold",
+            "proved-bounds"
+          ]
+        },
+        "energyMeter": {
+          "wasm": [
+            "i32x4-division",
+            "i32x4-last",
+            "i32x4-reduction",
+            "proved-bounds",
+            "vector-unroll"
+          ],
+          "traps": [],
+          "native": [
+            "checked-byte-fold",
+            "proved-bounds"
+          ]
+        },
+        "channelLevel": {
+          "wasm": [
+            "exact-vector-sum",
+            "f64x2-rows",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "exact-vector-sum",
+            "f64x2-rows",
+            "proved-bounds"
+          ]
+        },
+        "detector": {
+          "wasm": [
+            "forward-neighbour",
+            "ordered-blocks",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "weightedReadings": {
+          "wasm": [
+            "parallel-rows",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "parallel-rows",
+            "proved-bounds"
+          ]
+        },
+        "sensorEnergy": {
+          "wasm": [
+            "f64x2-offsets",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2-offsets",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "sampleFilter": {
+          "wasm": [
+            "f32x4-offsets",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f32x4-offsets",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "projectCoordinates": {
+          "wasm": [
+            "f64x2-columns",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2-columns",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "projectColor": {
+          "wasm": [
+            "f32x4-columns",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f32x4-columns",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        }
+      },
+      "inputs": [
+        {
+          "mode": "dense",
+          "arg": -1692424155,
+          "bytes": "c0348b5b6613a6f8d7a8400417183b19b1ce4323e0ff16f64f85551795b664ac"
+        },
+        {
+          "mode": "irregular",
+          "arg": -1691823188,
+          "bytes": "88db76e9e531035aeec10e9b9d754268dee225b2b47d4addf2b85ed5fd8a2890"
+        },
+        {
+          "mode": "signed",
+          "arg": -1690960585,
+          "bytes": "7dfbf5ecf83cc0571e2e2bae7f9b06d603862b99173a5c41c8ad8267e58eaa5e"
+        },
+        {
+          "mode": "flat",
+          "arg": -1689901890,
+          "bytes": "7c5e13ec0f7a18c4f26bd39456a3b6a7cfffc972bc03f20e9159981d82380ed0"
+        },
+        {
+          "mode": "boundary",
+          "arg": -1689039359,
+          "bytes": "2406e03768876689d39f2616db716a9ae51ad15d1a4b3faef234cad9d6bc1a39"
+        },
+        {
+          "mode": "precision",
+          "arg": -1686341240,
+          "bytes": "ad2112cee051a381cb75aa291344758b55716731837374c1c141543222d9e571"
+        },
+        {
+          "mode": "late-key",
+          "arg": -1685150957,
+          "bytes": "cfe004cad412bff0db7f88bb7d028c637ec49e167c498f2e2fa0dd2ad52d06c1"
+        },
+        {
+          "mode": "early-key",
+          "arg": -1684288870,
+          "bytes": "2feeae4dcd1428ba60e022b2b48980bc511fcbb3215569f97d6f16d2fa66799f"
+        },
+        {
+          "mode": "spread",
+          "arg": -1683688419,
+          "bytes": "2ac438d13bdefb86d89f6276b61690f3be4f4c28dfc2deb3b0eb3d5cd1533ef0"
+        },
+        {
+          "mode": "special",
+          "arg": -1682890780,
+          "bytes": "c83033ac58ade815125fedf524909d396c43ddc8145461cfa57baf8f0f693901"
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "shape": {
+        "n": 275,
+        "slots": 37,
+        "rows": 15,
+        "columns": 14,
+        "depth": 21,
+        "width": 20,
+        "pitches": [
+          17,
+          23
+        ],
+        "taps": 9,
+        "scale": 31,
+        "cap": 8,
+        "fee": 3
+      },
+      "source": "b7c99052dcc010ff14181c6f99d82624b25e5ae2ca0f45539e362c6a7838eece",
+      "functions": {
+        "quotedCharge": {
+          "wasm": [],
+          "traps": [],
+          "native": [
+            "native-scalar-entry"
+          ]
+        },
+        "adjustMeters": {
+          "wasm": [
+            "f64x2",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "segmentCost": {
+          "wasm": [
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "i32x4-capped-runs",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "categoryBalances": {
+          "wasm": [
+            "checked-indirect",
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "late-key"
+          ],
+          "native": [
+            "frequency-runs",
+            "grouped-indices",
+            "proved-bounds"
+          ]
+        },
+        "depositBatch": {
+          "wasm": [
+            "checked-indirect",
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "early-key"
+          ],
+          "native": [
+            "frequency-runs",
+            "grouped-indices",
+            "proved-bounds"
+          ]
+        },
+        "settlePairs": {
+          "wasm": [
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "early-key"
+          ],
+          "native": [
+            "paired-indices",
+            "proved-bounds"
+          ]
+        },
+        "rollingPhase": {
+          "wasm": [
+            "masked-sum",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "occupancy": {
+          "wasm": [
+            "i32x4-last",
+            "i32x4-reduction",
+            "popcnt",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "popcnt",
+            "proved-bounds",
+            "vector-unroll"
+          ]
+        },
+        "placeWords": {
+          "wasm": [
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "placed-words",
+            "proved-bounds"
+          ]
+        },
+        "unpackSamples": {
+          "wasm": [
+            "i32x4-last",
+            "i32x4-reduction",
+            "proved-bounds",
+            "vector-unroll"
+          ],
+          "traps": [],
+          "native": [
+            "checked-byte-fold",
+            "proved-bounds"
+          ]
+        },
+        "energyMeter": {
+          "wasm": [
+            "i32x4-division",
+            "i32x4-last",
+            "i32x4-reduction",
+            "proved-bounds",
+            "vector-unroll"
+          ],
+          "traps": [],
+          "native": [
+            "checked-byte-fold",
+            "proved-bounds"
+          ]
+        },
+        "channelLevel": {
+          "wasm": [
+            "exact-vector-sum",
+            "f64x2-rows",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "exact-vector-sum",
+            "f64x2-rows",
+            "proved-bounds"
+          ]
+        },
+        "detector": {
+          "wasm": [
+            "forward-neighbour",
+            "ordered-blocks",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "weightedReadings": {
+          "wasm": [
+            "parallel-rows",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "parallel-rows",
+            "proved-bounds"
+          ]
+        },
+        "sensorEnergy": {
+          "wasm": [
+            "f64x2-offsets",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2-offsets",
+            "proved-bounds"
+          ]
+        },
+        "sampleFilter": {
+          "wasm": [
+            "f32x4-offsets",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f32x4-offsets",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "projectCoordinates": {
+          "wasm": [
+            "f64x2-columns",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2-columns",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "projectColor": {
+          "wasm": [
+            "f32x4-columns",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f32x4-columns",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        }
+      },
+      "inputs": [
+        {
+          "mode": "dense",
+          "arg": -1692620762,
+          "bytes": "4c454083263ebe43711f0b3694ee7e69499e47c001e6c405145a68552156bb12"
+        },
+        {
+          "mode": "irregular",
+          "arg": -1691626577,
+          "bytes": "9529868d1b882921614c9b3331cf7cf148d80741726258f8069fc7ca513a8007"
+        },
+        {
+          "mode": "signed",
+          "arg": -1690895052,
+          "bytes": "12f2236aa4d189ecafe2c29ed3daf14aae223ade4fde5cbd77675a43d9df5892"
+        },
+        {
+          "mode": "flat",
+          "arg": -1689967427,
+          "bytes": "4d98be6262e939c535703114535df81fc579800be09e62cac87e9f8a275dffb7"
+        },
+        {
+          "mode": "boundary",
+          "arg": -1689235966,
+          "bytes": "d94960266808991b909eefda083f37b0df343f505c2642127493ac4d5b87d6eb"
+        },
+        {
+          "mode": "precision",
+          "arg": -1686144629,
+          "bytes": "64c36b6ca8204cbf7983abe1b4a8555cba7e9414a1390f227f84902337c96736"
+        },
+        {
+          "mode": "late-key",
+          "arg": -1685216496,
+          "bytes": "895e8324cb5e3c85a3e7f4e30f96ac49c292ee14f16eb6f5dcb5905f5be0c6e6"
+        },
+        {
+          "mode": "early-key",
+          "arg": -1684485479,
+          "bytes": "2aab92d5f3f59c04e085a2cca13ba3626606b6f1e343721c0c57f96b54ca1f1c"
+        },
+        {
+          "mode": "spread",
+          "arg": -1683491810,
+          "bytes": "cfe7e956c41e9ef115f33874a8dba66b6219c49398d6b34764702340c22dc0db"
+        },
+        {
+          "mode": "special",
+          "arg": -1682825241,
+          "bytes": "e5e0643a6dfcab45ca9b7a9b6692f0f7863b48bc16aa2cfce84f4d219d63f747"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "shape": {
+        "n": 524,
+        "slots": 64,
+        "rows": 19,
+        "columns": 17,
+        "depth": 32,
+        "width": 20,
+        "pitches": [
+          19,
+          35
+        ],
+        "taps": 10,
+        "scale": 127,
+        "cap": 58,
+        "fee": 9
+      },
+      "source": "1cca2a0b081c2f08bab8d4d4ca66c1cd8b9b39e0fa32b48791792825453fbada",
+      "functions": {
+        "quotedCharge": {
+          "wasm": [],
+          "traps": [],
+          "native": [
+            "native-scalar-entry"
+          ]
+        },
+        "adjustMeters": {
+          "wasm": [
+            "f64x2",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "segmentCost": {
+          "wasm": [
+            "proved-bounds",
+            "unroll"
+          ],
+          "traps": [],
+          "native": [
+            "i32x4-capped-runs",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "categoryBalances": {
+          "wasm": [
+            "checked-indirect",
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "late-key"
+          ],
+          "native": [
+            "frequency-runs",
+            "grouped-indices",
+            "proved-bounds"
+          ]
+        },
+        "depositBatch": {
+          "wasm": [
+            "checked-indirect",
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "early-key"
+          ],
+          "native": [
+            "frequency-runs",
+            "grouped-indices",
+            "proved-bounds"
+          ]
+        },
+        "settlePairs": {
+          "wasm": [
+            "paired-indices",
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "late-key",
+            "early-key"
+          ],
+          "native": [
+            "paired-indices",
+            "proved-bounds"
+          ]
+        },
+        "rollingPhase": {
+          "wasm": [
+            "masked-sum",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "occupancy": {
+          "wasm": [
+            "i32x4-reduction",
+            "popcnt",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "popcnt",
+            "proved-bounds",
+            "vector-unroll"
+          ]
+        },
+        "placeWords": {
+          "wasm": [
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "placed-words",
+            "proved-bounds"
+          ]
+        },
+        "unpackSamples": {
+          "wasm": [
+            "i32x4-reduction",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "checked-byte-fold",
+            "proved-bounds"
+          ]
+        },
+        "energyMeter": {
+          "wasm": [
+            "i32x4-division",
+            "i32x4-reduction",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "checked-byte-fold",
+            "proved-bounds"
+          ]
+        },
+        "channelLevel": {
+          "wasm": [
+            "exact-vector-sum",
+            "f64x2-rows",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "exact-vector-sum",
+            "f64x2-rows",
+            "proved-bounds"
+          ]
+        },
+        "detector": {
+          "wasm": [
+            "forward-neighbour",
+            "ordered-blocks",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "weightedReadings": {
+          "wasm": [
+            "parallel-rows",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "parallel-rows",
+            "proved-bounds"
+          ]
+        },
+        "sensorEnergy": {
+          "wasm": [
+            "f64x2-offsets",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2-offsets",
+            "proved-bounds"
+          ]
+        },
+        "sampleFilter": {
+          "wasm": [
+            "f32x4-offsets",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f32x4-offsets",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "projectCoordinates": {
+          "wasm": [
+            "f64x2-columns",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2-columns",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "projectColor": {
+          "wasm": [
+            "f32x4-columns",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f32x4-columns",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        }
+      },
+      "inputs": [
+        {
+          "mode": "dense",
+          "arg": -1692555225,
+          "bytes": "2621349f621042bd065818411c46ffb3935abd2a06ac1ac9e7ade3a9cdf23f0f"
+        },
+        {
+          "mode": "irregular",
+          "arg": -1691692114,
+          "bytes": "87819462ed5836dcef86bd50abaa3c1d42c184326b6a174bc48c8c3ec8d9d113"
+        },
+        {
+          "mode": "signed",
+          "arg": -1690829515,
+          "bytes": "be81e1d3f2f089b1b69034e7079b2fe1bc794fd937bbf79f62e230e02e93980d"
+        },
+        {
+          "mode": "flat",
+          "arg": -1690032964,
+          "bytes": "3f900ee6bff3a84775a249c69219cb7d81897131f62e759b6f2fd32770230b02"
+        },
+        {
+          "mode": "boundary",
+          "arg": -1689170429,
+          "bytes": "387216e0f58444ae1af36d106680ecb899da0ed5d508733727763d9279846367"
+        },
+        {
+          "mode": "precision",
+          "arg": -1686210166,
+          "bytes": "2cd8b225930540fb711fee2d3c90bee035d72ef8bf4ce97d0ad3f6fd1b8f7133"
+        },
+        {
+          "mode": "late-key",
+          "arg": -1685282031,
+          "bytes": "0a653ee869134d68d8345fb17141c0c6956011debb4e15e4759597a3acaee88a"
+        },
+        {
+          "mode": "early-key",
+          "arg": -1684419944,
+          "bytes": "ce696a887e69b9cf8d121983de1f8532aceffbda982ac10232549a5c135e505a"
+        },
+        {
+          "mode": "spread",
+          "arg": -1683557345,
+          "bytes": "77dff46736ba40a1ca92a10f36ff58c322c1625a2167af706f1d7f4cf1488517"
+        },
+        {
+          "mode": "special",
+          "arg": -1682759706,
+          "bytes": "965f841279e967fc8a8562b80ba26e397698fd3c7f28c8dcb6b9b2f9ab6a2491"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "shape": {
+        "n": 1033,
+        "slots": 71,
+        "rows": 16,
+        "columns": 15,
+        "depth": 26,
+        "width": 16,
+        "pitches": [
+          16,
+          27
+        ],
+        "taps": 13,
+        "scale": 127,
+        "cap": 47,
+        "fee": 9
+      },
+      "source": "e4bc23d6240c9b4f9a6caab9211ae501109ab295f58de050e8cb2f6fc18bafce",
+      "functions": {
+        "quotedCharge": {
+          "wasm": [],
+          "traps": [],
+          "native": [
+            "native-scalar-entry"
+          ]
+        },
+        "adjustMeters": {
+          "wasm": [
+            "f64x2",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "segmentCost": {
+          "wasm": [
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "i32x4-capped-runs",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "categoryBalances": {
+          "wasm": [
+            "checked-indirect",
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "late-key"
+          ],
+          "native": [
+            "frequency-runs",
+            "grouped-indices",
+            "proved-bounds"
+          ]
+        },
+        "depositBatch": {
+          "wasm": [
+            "checked-indirect",
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "early-key"
+          ],
+          "native": [
+            "frequency-runs",
+            "grouped-indices",
+            "proved-bounds"
+          ]
+        },
+        "settlePairs": {
+          "wasm": [
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "late-key",
+            "early-key"
+          ],
+          "native": [
+            "paired-indices",
+            "proved-bounds"
+          ]
+        },
+        "rollingPhase": {
+          "wasm": [
+            "masked-sum",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "occupancy": {
+          "wasm": [
+            "i32x4-last",
+            "i32x4-reduction",
+            "popcnt",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "popcnt",
+            "proved-bounds",
+            "vector-unroll"
+          ]
+        },
+        "placeWords": {
+          "wasm": [
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "placed-words",
+            "proved-bounds"
+          ]
+        },
+        "unpackSamples": {
+          "wasm": [
+            "i32x4-last",
+            "i32x4-reduction",
+            "proved-bounds",
+            "vector-unroll"
+          ],
+          "traps": [],
+          "native": [
+            "checked-byte-fold",
+            "proved-bounds"
+          ]
+        },
+        "energyMeter": {
+          "wasm": [
+            "i32x4-division",
+            "i32x4-last",
+            "i32x4-reduction",
+            "proved-bounds",
+            "vector-unroll"
+          ],
+          "traps": [],
+          "native": [
+            "checked-byte-fold",
+            "proved-bounds"
+          ]
+        },
+        "channelLevel": {
+          "wasm": [
+            "exact-vector-sum",
+            "f64x2-rows",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "exact-vector-sum",
+            "f64x2-rows",
+            "proved-bounds"
+          ]
+        },
+        "detector": {
+          "wasm": [
+            "forward-neighbour",
+            "ordered-blocks",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "weightedReadings": {
+          "wasm": [
+            "parallel-rows",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "parallel-rows",
+            "proved-bounds"
+          ]
+        },
+        "sensorEnergy": {
+          "wasm": [
+            "f64x2-offsets",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2-offsets",
+            "proved-bounds"
+          ]
+        },
+        "sampleFilter": {
+          "wasm": [
+            "f32x4-offsets",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f32x4-offsets",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "projectCoordinates": {
+          "wasm": [
+            "f64x2-columns",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2-columns",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "projectColor": {
+          "wasm": [
+            "f32x4-columns",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f32x4-columns",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        }
+      },
+      "inputs": [
+        {
+          "mode": "dense",
+          "arg": -1692751840,
+          "bytes": "54de5ebe7a62207f5c2dd67d1bc5668abbe57258c76cb22133bb6ec24ed47529"
+        },
+        {
+          "mode": "irregular",
+          "arg": -1691495511,
+          "bytes": "f5cb9536be9d67efb2f13b48eba51fcf4ba34b1b313222e16bbcef11a6a46edb"
+        },
+        {
+          "mode": "signed",
+          "arg": -1691288270,
+          "bytes": "e15be519dcf51da4bc27eac63c27c0da69c12fb5987699d1e4b956e06db05be5"
+        },
+        {
+          "mode": "flat",
+          "arg": -1690098501,
+          "bytes": "a9e399f22924c57e6c40a0903f1478b7e4902dd1c77e4989b06b2a29eda96628"
+        },
+        {
+          "mode": "boundary",
+          "arg": -1688842748,
+          "bytes": "7eac5be877a191bdf40a22d3ffb6c2e5e21c3c5c9700f742ae3f01a28716c329"
+        },
+        {
+          "mode": "precision",
+          "arg": -1686537843,
+          "bytes": "1e958e6998f255878c68833a0d6308667c0b05f49ad834183362407b52935ea8"
+        },
+        {
+          "mode": "late-key",
+          "arg": -1685347562,
+          "bytes": "de8a5673d83e727eb560ec97d0d344a4ea3d84d377e87bc19ef51014f33dfbd5"
+        },
+        {
+          "mode": "early-key",
+          "arg": -1684092257,
+          "bytes": "46d12c052db4ceb47a65d89ab3a8a39ea12786abe4238df8c8f4913ced6577e3"
+        },
+        {
+          "mode": "spread",
+          "arg": -1683885032,
+          "bytes": "cefebf32876be3c781a518c77e477995806f88a26714134829602468cd5ecc3c"
+        },
+        {
+          "mode": "special",
+          "arg": -1682694175,
+          "bytes": "69071be23d13ec6ceb23c27456c482464d24e876e14362efba34bb152e00ebcc"
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "shape": {
+        "n": 2058,
+        "slots": 128,
+        "rows": 18,
+        "columns": 14,
+        "depth": 32,
+        "width": 20,
+        "pitches": [
+          16,
+          33
+        ],
+        "taps": 14,
+        "scale": 127,
+        "cap": 51,
+        "fee": 6
+      },
+      "source": "6411dfb2defd2cd62068ce9e9e19b658a1ff2e3700a95aea330e876b5e7a1caa",
+      "functions": {
+        "quotedCharge": {
+          "wasm": [],
+          "traps": [],
+          "native": [
+            "native-scalar-entry"
+          ]
+        },
+        "adjustMeters": {
+          "wasm": [
+            "f64x2",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "segmentCost": {
+          "wasm": [
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "i32x4-capped-runs",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "categoryBalances": {
+          "wasm": [
+            "checked-indirect",
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "late-key"
+          ],
+          "native": [
+            "frequency-runs",
+            "grouped-indices",
+            "proved-bounds"
+          ]
+        },
+        "depositBatch": {
+          "wasm": [
+            "checked-indirect",
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "early-key"
+          ],
+          "native": [
+            "frequency-runs",
+            "grouped-indices",
+            "proved-bounds"
+          ]
+        },
+        "settlePairs": {
+          "wasm": [
+            "paired-indices",
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "late-key",
+            "early-key"
+          ],
+          "native": [
+            "paired-indices",
+            "proved-bounds"
+          ]
+        },
+        "rollingPhase": {
+          "wasm": [
+            "masked-sum",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "occupancy": {
+          "wasm": [
+            "i32x4-last",
+            "i32x4-reduction",
+            "popcnt",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "popcnt",
+            "proved-bounds",
+            "vector-unroll"
+          ]
+        },
+        "placeWords": {
+          "wasm": [
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "placed-words",
+            "proved-bounds"
+          ]
+        },
+        "unpackSamples": {
+          "wasm": [
+            "i32x4-last",
+            "i32x4-reduction",
+            "proved-bounds",
+            "vector-unroll"
+          ],
+          "traps": [],
+          "native": [
+            "checked-byte-fold",
+            "proved-bounds"
+          ]
+        },
+        "energyMeter": {
+          "wasm": [
+            "i32x4-division",
+            "i32x4-last",
+            "i32x4-reduction",
+            "proved-bounds",
+            "vector-unroll"
+          ],
+          "traps": [],
+          "native": [
+            "checked-byte-fold",
+            "proved-bounds"
+          ]
+        },
+        "channelLevel": {
+          "wasm": [
+            "exact-vector-sum",
+            "f64x2-rows",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "exact-vector-sum",
+            "f64x2-rows",
+            "proved-bounds"
+          ]
+        },
+        "detector": {
+          "wasm": [
+            "forward-neighbour",
+            "ordered-blocks",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "weightedReadings": {
+          "wasm": [
+            "parallel-rows",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "parallel-rows",
+            "proved-bounds"
+          ]
+        },
+        "sensorEnergy": {
+          "wasm": [
+            "f64x2-offsets",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2-offsets",
+            "proved-bounds"
+          ]
+        },
+        "sampleFilter": {
+          "wasm": [
+            "f32x4-offsets",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f32x4-offsets",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "projectCoordinates": {
+          "wasm": [
+            "f64x2-columns",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2-columns",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "projectColor": {
+          "wasm": [
+            "f32x4-columns",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f32x4-columns",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        }
+      },
+      "inputs": [
+        {
+          "mode": "dense",
+          "arg": -1692686303,
+          "bytes": "f59267314f8a965ae0eb832d06fe4ab187143eb3174ff8901fe0ec1387bee423"
+        },
+        {
+          "mode": "irregular",
+          "arg": -1691561048,
+          "bytes": "ab0d8aeaf17591c5ec2e6b499a2036ae40b8e2afd7bba3f9f44f0e153f9059b0"
+        },
+        {
+          "mode": "signed",
+          "arg": -1691222733,
+          "bytes": "32ccb273ef8d4a48c394df442046fd11a5c833d332f168ed062c9baf3ec2a6c4"
+        },
+        {
+          "mode": "flat",
+          "arg": -1690164038,
+          "bytes": "2f3c76b4cc4c80560cef251a2f184540413d53b33f20239e35c1d1b6c3e8de21"
+        },
+        {
+          "mode": "boundary",
+          "arg": -1688777211,
+          "bytes": "49d1b435d4e982070e451bb92abf47dcac685178fe06855604c98a3efc853aa3"
+        },
+        {
+          "mode": "precision",
+          "arg": -1686603380,
+          "bytes": "6fdf56b15ac4de4e6cdb73ff3a16b90c60485b2c40d37857740737405f752537"
+        },
+        {
+          "mode": "late-key",
+          "arg": -1685413097,
+          "bytes": "d6c887a71deab699f46947e6f93c4b24d9418916f5638957b33c9d9b7d3c73a0"
+        },
+        {
+          "mode": "early-key",
+          "arg": -1684026722,
+          "bytes": "2db34adc39a46d46f289bc15fcfc167f953b6880cc1ae5de8c7ae13493660b0a"
+        },
+        {
+          "mode": "spread",
+          "arg": -1683950567,
+          "bytes": "a164b1f0279d628efdbada191e406c7d70f45bcafcc8f51450966be5e39fe233"
+        },
+        {
+          "mode": "special",
+          "arg": -1682628640,
+          "bytes": "3ec0e9a2e1beedf399a073e6a0496e654a98930272279b0f166c031622832009"
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "shape": {
+        "n": 4105,
+        "slots": 131,
+        "rows": 20,
+        "columns": 8,
+        "depth": 29,
+        "width": 24,
+        "pitches": [
+          11,
+          33
+        ],
+        "taps": 6,
+        "scale": 31,
+        "cap": 57,
+        "fee": 2
+      },
+      "source": "4b9b839d75bacbaca5d0a359820208c4d3450fabaca6a8a77e14eaaa8bba9ea4",
+      "functions": {
+        "quotedCharge": {
+          "wasm": [],
+          "traps": [],
+          "native": [
+            "native-scalar-entry"
+          ]
+        },
+        "adjustMeters": {
+          "wasm": [
+            "f64x2",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "segmentCost": {
+          "wasm": [
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "i32x4-capped-runs",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "categoryBalances": {
+          "wasm": [
+            "checked-indirect",
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "late-key"
+          ],
+          "native": [
+            "frequency-runs",
+            "grouped-indices",
+            "proved-bounds"
+          ]
+        },
+        "depositBatch": {
+          "wasm": [
+            "checked-indirect",
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "early-key"
+          ],
+          "native": [
+            "frequency-runs",
+            "grouped-indices",
+            "proved-bounds"
+          ]
+        },
+        "settlePairs": {
+          "wasm": [
+            "proved-bounds"
+          ],
+          "traps": [
+            "signed",
+            "late-key",
+            "early-key"
+          ],
+          "native": [
+            "paired-indices",
+            "proved-bounds"
+          ]
+        },
+        "rollingPhase": {
+          "wasm": [
+            "masked-sum",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "occupancy": {
+          "wasm": [
+            "i32x4-last",
+            "i32x4-reduction",
+            "popcnt",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "popcnt",
+            "proved-bounds",
+            "vector-unroll"
+          ]
+        },
+        "placeWords": {
+          "wasm": [
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "placed-words",
+            "proved-bounds"
+          ]
+        },
+        "unpackSamples": {
+          "wasm": [
+            "i32x4-last",
+            "i32x4-reduction",
+            "proved-bounds",
+            "vector-unroll"
+          ],
+          "traps": [],
+          "native": [
+            "checked-byte-fold",
+            "proved-bounds"
+          ]
+        },
+        "energyMeter": {
+          "wasm": [
+            "i32x4-division",
+            "i32x4-last",
+            "i32x4-reduction",
+            "proved-bounds",
+            "vector-unroll"
+          ],
+          "traps": [],
+          "native": [
+            "checked-byte-fold",
+            "proved-bounds"
+          ]
+        },
+        "channelLevel": {
+          "wasm": [
+            "exact-vector-sum",
+            "f64x2-rows",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "exact-vector-sum",
+            "f64x2-rows",
+            "proved-bounds"
+          ]
+        },
+        "detector": {
+          "wasm": [
+            "forward-neighbour",
+            "ordered-blocks",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "weightedReadings": {
+          "wasm": [
+            "parallel-rows",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "native-direct-entry",
+            "parallel-rows",
+            "proved-bounds"
+          ]
+        },
+        "sensorEnergy": {
+          "wasm": [
+            "f64x2-offsets",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2-offsets",
+            "proved-bounds"
+          ]
+        },
+        "sampleFilter": {
+          "wasm": [
+            "f32x4-offsets",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f32x4-offsets",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "projectCoordinates": {
+          "wasm": [
+            "f64x2-columns",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f64x2-columns",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        },
+        "projectColor": {
+          "wasm": [
+            "f32x4-columns",
+            "proved-bounds"
+          ],
+          "traps": [],
+          "native": [
+            "f32x4-columns",
+            "native-direct-entry",
+            "proved-bounds"
+          ]
+        }
+      },
+      "inputs": [
+        {
+          "mode": "dense",
+          "arg": -1692882910,
+          "bytes": "2a90c74bc2ead8da00ad4494a0416fd150225702be9e050b4a3605b09b5b020c"
+        },
+        {
+          "mode": "irregular",
+          "arg": -1691364437,
+          "bytes": "a623ed797f90fd2ddb958cc93154b89781eb79450fa116a0e506b2f48003d418"
+        },
+        {
+          "mode": "signed",
+          "arg": -1691157200,
+          "bytes": "7aafdd951e355b0c7fb4e1405c5464900b471a8325ffb58ac57b12bfa96aa6f2"
+        },
+        {
+          "mode": "flat",
+          "arg": -1690229575,
+          "bytes": "cfa73c40db2dfc35b439901484d8f47bf618a3819304e812fdc30f9220d23217"
+        },
+        {
+          "mode": "boundary",
+          "arg": -1688973818,
+          "bytes": "a2798311f5057e932bdd0c573e2a6932a75941750730d0837ac4337e811039b6"
+        },
+        {
+          "mode": "precision",
+          "arg": -1686406769,
+          "bytes": "e82f9c322ffad7b65ceea8e868695bd93439d669dd36e4bedae18b13ecff7e0c"
+        },
+        {
+          "mode": "late-key",
+          "arg": -1685478636,
+          "bytes": "1e878f4f205cc69b39bb7abd53817216b0db9bc56af86a0fa77ba37e570575bd"
+        },
+        {
+          "mode": "early-key",
+          "arg": -1684223331,
+          "bytes": "91e6a5235d37d0017df42b4b8a8431b2a2434fce0acba3f19eab518aa7784482"
+        },
+        {
+          "mode": "spread",
+          "arg": -1683753958,
+          "bytes": "424564c447e59bb0596bcebe27be4450818d9564e68fb076a85aeef6337b570f"
+        },
+        {
+          "mode": "special",
+          "arg": -1682563101,
+          "bytes": "7f61acadb7f5c2b2f6d0f0aa1912f583a8674639fd22568c2ec7ebcd83dbe04d"
+        }
+      ]
+    }
+  ],
+  "differences": [
+    {
+      "description": "native 0 sampleFilter special",
+      "changes": 1,
+      "nanEncodings": 1,
+      "examples": [
+        {
+          "byte": 23375,
+          "field": "samples",
+          "expectedLE": "0000c0ff",
+          "actualLE": "0000c07f",
+          "bothNan": true
+        }
+      ]
+    },
+    {
+      "description": "native 0 projectCoordinates special",
+      "changes": 20,
+      "nanEncodings": 20,
+      "examples": [
+        {
+          "byte": 14959,
+          "field": "values",
+          "expectedLE": "000000000000f87f",
+          "actualLE": "000000000000f8ff",
+          "bothNan": true
+        },
+        {
+          "byte": 15023,
+          "field": "values",
+          "expectedLE": "000000000000f87f",
+          "actualLE": "000000000000f8ff",
+          "bothNan": true
+        },
+        {
+          "byte": 15087,
+          "field": "values",
+          "expectedLE": "000000000000f87f",
+          "actualLE": "000000000000f8ff",
+          "bothNan": true
+        },
+        {
+          "byte": 15151,
+          "field": "values",
+          "expectedLE": "000000000000f87f",
+          "actualLE": "000000000000f8ff",
+          "bothNan": true
+        }
+      ]
+    },
+    {
+      "description": "native 0 projectColor special",
+      "changes": 10,
+      "nanEncodings": 10,
+      "examples": [
+        {
+          "byte": 23387,
+          "field": "samples",
+          "expectedLE": "0000c07f",
+          "actualLE": "0000c0ff",
+          "bothNan": true
+        },
+        {
+          "byte": 23451,
+          "field": "samples",
+          "expectedLE": "0000c07f",
+          "actualLE": "0000c0ff",
+          "bothNan": true
+        },
+        {
+          "byte": 23515,
+          "field": "samples",
+          "expectedLE": "0000c07f",
+          "actualLE": "0000c0ff",
+          "bothNan": true
+        },
+        {
+          "byte": 23579,
+          "field": "samples",
+          "expectedLE": "0000c07f",
+          "actualLE": "0000c0ff",
+          "bothNan": true
+        }
+      ]
+    },
+    {
+      "description": "native 1 sensorEnergy special",
+      "changes": 1,
+      "nanEncodings": 1,
+      "examples": [
+        {
+          "byte": 10159,
+          "field": "values",
+          "expectedLE": "000000000000f8ff",
+          "actualLE": "000000000000f87f",
+          "bothNan": true
+        }
+      ]
+    },
+    {
+      "description": "native 1 projectCoordinates special",
+      "changes": 18,
+      "nanEncodings": 18,
+      "examples": [
+        {
+          "byte": 10191,
+          "field": "values",
+          "expectedLE": "000000000000f87f",
+          "actualLE": "000000000000f8ff",
+          "bothNan": true
+        },
+        {
+          "byte": 10255,
+          "field": "values",
+          "expectedLE": "000000000000f87f",
+          "actualLE": "000000000000f8ff",
+          "bothNan": true
+        },
+        {
+          "byte": 10471,
+          "field": "values",
+          "expectedLE": "000000000000f8ff",
+          "actualLE": "000000000000f87f",
+          "bothNan": true
+        },
+        {
+          "byte": 10535,
+          "field": "values",
+          "expectedLE": "000000000000f8ff",
+          "actualLE": "000000000000f87f",
+          "bothNan": true
+        }
+      ]
+    },
+    {
+      "description": "native 1 projectColor special",
+      "changes": 14,
+      "nanEncodings": 14,
+      "examples": [
+        {
+          "byte": 15883,
+          "field": "samples",
+          "expectedLE": "0000c07f",
+          "actualLE": "0000c0ff",
+          "bothNan": true
+        },
+        {
+          "byte": 16023,
+          "field": "samples",
+          "expectedLE": "0000c0ff",
+          "actualLE": "0000c07f",
+          "bothNan": true
+        },
+        {
+          "byte": 16075,
+          "field": "samples",
+          "expectedLE": "0000c07f",
+          "actualLE": "0000c0ff",
+          "bothNan": true
+        },
+        {
+          "byte": 16107,
+          "field": "samples",
+          "expectedLE": "0000c07f",
+          "actualLE": "0000c0ff",
+          "bothNan": true
+        }
+      ]
+    }
+  ],
+  "checks": {
+    "wasm": 2160,
+    "native": 1080,
+    "traps": 40
+  },
+  "byteExact": false
+}

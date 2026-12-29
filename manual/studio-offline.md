@@ -1,6 +1,6 @@
 # Use Studio offline
 
-Before a trip, save the [project chooser](https://veyra-lang.github.io/veyra/studio/start.html) and both editors in the browser you plan to use. You can edit, play and export projects there without a connection.
+Before a trip, save the [project chooser](https://veyra-lang.github.io/engine/studio/start.html) and both editors in the browser you plan to use. You can edit, play and export projects there without a connection.
 
 1. Open **Offline** while online. The panel shows how much space the files need. Choose **Save offline** and wait for **Ready offline**.
 2. Bookmark the project chooser, or add an app icon using the steps below.
@@ -8,6 +8,10 @@ Before a trip, save the [project chooser](https://veyra-lang.github.io/veyra/stu
 4. Choose **My projects** to resume a saved game or an unfinished script.
 
 The download contains the chooser, the [2D editor](game-editor.md), the [stage editor](studio.md), six examples, Lantern Circuit, the app manifest and icons. Open **Network game** to race against the computer offline or play across tabs on one device. For a live WebRTC race with another device you need a working network. Links to the guide and the rest of the website still need a connection.
+
+## Rehearse a trip without a connection with an agent
+
+> In a disposable browser profile, save Studio for offline use, disconnect, open both editors and export a game. Restart the browser and verify the draft still opens. Confirm that removing the offline files leaves the project intact.
 
 ## Add an icon
 
@@ -34,13 +38,15 @@ Saving requires a secure connection or a local development address. Studio regis
 
 The web build records each file's size and SHA-256 digest in `offline-files.json`. Studio checks all nine downloads before replacing the previous version in one IndexedDB transaction. This detects partial deployments and damaged transfers. Trust in the published file list still comes from the website's HTTPS connection. Browsers can check the worker script for updates separately.
 
-Studio uses a separate database for the editor files. Saving or checking for updates sends no game, script or draft data. This web feature leaves the [macOS application](studio-app.md) and npm's bundled editors unchanged.
+Studio uses a separate database for the editor files. Saving or checking for updates sends no game, script or draft data. This web feature leaves the [macOS application](studio.md#run-studio-locally) and npm's bundled editors unchanged.
 
 ## Check a local build
 
 From a repository checkout with dependencies installed, build the website. Run the tests after `docs/studio/` contains the four pages and `offline-files.json`.
 
 ```sh
+node web/studio/build.mjs
+node web/studio/offline/build.mjs
 node --test tests/studio-offline.test.mjs
 node tools/studio-offline-test.mjs
 ```

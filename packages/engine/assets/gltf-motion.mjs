@@ -1,4 +1,4 @@
-import { Matrix4, Vector3 } from 'three'
+import { Mat4, Vec3 } from '../render/math.mjs'
 import { assetLimits as limits, fail } from './bounds.mjs'
 
 const paths = new Set(['translation', 'rotation', 'scale'])
@@ -7,19 +7,16 @@ const methods = new Set(['STEP', 'LINEAR', 'CUBICSPLINE'])
 export function malformedRig() {
   fail(
     'Invalid GLB skeleton. Check joint indices, inverse bind matrices and the weights on each vertex.',
-    'Некорректный скелет GLB. Проверь номера суставов, обратные матрицы привязки и веса вершин.',
   )
 }
 function badClip() {
   fail(
     'Invalid animation. Use unique node tracks, increasing key times in seconds and matching transform values.',
-    'Некорректная анимация. Проверь, что у каждого свойства свой путь с возрастающим временем ключей в секундах и подходящими значениями.',
   )
 }
 function overBudget() {
   fail(
     'Keep a GLB within 32 clips, 512 channels, 65,536 keys, 16 skins and 128 joints per skin. Each clip may last up to one hour.',
-    'Лимиты GLB — 32 анимации, 512 дорожек, 65 536 ключей, 16 скелетных привязок и 128 суставов в каждой. Длительность анимации до часа.',
   )
 }
 function bounded(array, max, invalid) {
@@ -57,7 +54,7 @@ function skinsFor(gltf, reader, tree) {
     )
       malformedRig()
     const inverse = joints.map((_, i) => {
-      const m = new Matrix4()
+      const m = new Mat4()
       if (source) {
         const e = m.elements
         for (let k = 0; k < 16; k++) e[k] = reader.value(source, i, k)
@@ -66,7 +63,7 @@ function skinsFor(gltf, reader, tree) {
           e[7] !== 0 ||
           e[11] !== 0 ||
           e[15] !== 1 ||
-          Math.abs(m.determinant()) < 1e-20
+          Math.abs(m.signedVolume()) < 1e-20
         )
           malformedRig()
       }
@@ -191,9 +188,9 @@ function trackBound(track) {
 function magnitude(matrix) {
   const m = matrix.elements
   // Maximum transformed basis length for an ordinary TRS matrix.
-  const a = new Vector3().fromArray(m),
-    b = new Vector3().fromArray(m, 4),
-    c = new Vector3().fromArray(m, 8)
+  const a = new Vec3().fromArray(m),
+    b = new Vec3().fromArray(m, 4),
+    c = new Vec3().fromArray(m, 8)
   const shear = Math.abs(a.dot(b)) + Math.abs(a.dot(c)) + Math.abs(b.dot(c))
   return {
     translation: Math.hypot(m[12], m[13], m[14]),

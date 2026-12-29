@@ -25,41 +25,34 @@ export function icon(name) {
 }
 
 export function layout(app) {
-  const { tr, extra } = app
+  const { extra } = app
   document.body.classList.add('voice')
   app.c.setAttribute('aria-hidden', 'true')
-  app.localize(() => {
-    document
-      .querySelector('.home')
-      .setAttribute('aria-label', tr('Veyra · Галерея', 'Veyra · Gallery'))
-  })
-  app.localize(() => {
-    app.$('lang').setAttribute('aria-label', tr('EN · Switch to English', 'RU · По-русски'))
-  })
+
+  document.querySelector('.home').setAttribute('aria-label', 'Veyra · Gallery')
+
   app.$('area').setAttribute('role', 'main')
-  app.localize(() => {
-    app.$('area').setAttribute('aria-label', tr('Слова без звука', 'Silent Words'))
-  })
-  app.markup(
-    extra,
-    tr => `
+
+  app.$('area').setAttribute('aria-label', 'Silent Words')
+
+  extra.innerHTML = `
     <div id="voice-lab">
       <div class="v-toolbar">
-        <div class="v-modes" role="group" aria-label="${tr('Движение', 'Motion')}">
-          <button id="v-pen">${icon('pen')}${tr('Ручка', 'Pen tip')}</button>
-          <button id="v-lips">${icon('lips')}${tr('Губы', 'Lips')}</button>
+        <div class="v-modes" role="group" aria-label="Motion">
+          <button id="v-pen">${icon('pen')}Pen tip</button>
+          <button id="v-lips">${icon('lips')}Lips</button>
         </div>
-        <div class="v-sources" role="group" aria-label="${tr('Источник', 'Input')}">
-          <button id="v-demo">${tr('Примеры', 'Examples')}</button>
-          <button id="v-file">${icon('video')}${tr('Видео', 'Open video')}</button>
-          <button id="v-camera">${icon('camera')}${tr('Камера', 'Camera')}</button>
+        <div class="v-sources" role="group" aria-label="Input">
+          <button id="v-demo">Examples</button>
+          <button id="v-file">${icon('video')}Open video</button>
+          <button id="v-camera">${icon('camera')}Camera</button>
           <input type="file" id="v-upload" accept="video/mp4,video/webm,video/quicktime,video/ogg" hidden>
         </div>
       </div>
       <div id="v-layout">
-        <section class="v-left" aria-label="${tr('Видео и измерения', 'Video and measurements')}">
+        <section class="v-left" aria-label="Video and measurements">
           <div class="v-crop">
-            <canvas id="v-film" width="768" height="480" aria-label="${tr('Текущий кадр', 'Current frame')}"></canvas>
+            <canvas id="v-film" width="768" height="480" aria-label="Current frame"></canvas>
             <canvas id="v-mark" width="768" height="480" aria-hidden="true"></canvas>
             <div class="v-stage-head">
               <span id="v-source"></span>
@@ -70,38 +63,38 @@ export function layout(app) {
             <div id="v-progress"></div>
           </div>
           <div class="v-slider" id="v-review">
-            <label for="v-frame">${tr('Кадр', 'Frame')}</label>
+            <label for="v-frame">Frame</label>
             <input id="v-frame" type="range" min="0" max="63" value="34" step="1">
             <output id="v-frame-count"></output>
           </div>
           <div id="v-clips">
-            <div class="v-choices" role="group" aria-label="${tr('Движение для проверки', 'Test movement')}">
-              ${[0, 1, 2, 3].map(i => '<button id="v-clip' + i + '">' + (i === 3 ? tr('Новое', 'Unseen') : tr('Клип ', 'Clip ') + ['A', 'B', 'C'][i]) + '</button>').join('')}
+            <div class="v-choices" role="group" aria-label="Test movement">
+              ${[0, 1, 2, 3].map(i => '<button id="v-clip' + i + '">' + (i === 3 ? 'Unseen' : 'Clip ' + ['A', 'B', 'C'][i]) + '</button>').join('')}
             </div>
-            <button id="v-export" title="${tr('Скачать тестовое видео', 'Download sample video')}" aria-label="${tr('Скачать тестовое видео', 'Download sample video')}">${icon('download')}</button>
+            <button id="v-export" title="Download sample video" aria-label="Download sample video">${icon('download')}</button>
           </div>
           <div id="v-source-settings" hidden>
             <div class="v-slider">
-              <label for="v-zoom">${tr('Масштаб', 'Zoom')}</label>
+              <label for="v-zoom">Zoom</label>
               <input type="range" min="1" max="4" step=".05" value="1" id="v-zoom">
               <output id="v-magnification">1×</output>
-              <button id="v-center">${tr('В центр', 'Center')}</button>
+              <button id="v-center">Center</button>
             </div>
             <div class="v-slider" id="v-timing" hidden>
-              <label for="v-start">${tr('Начало', 'From')}</label>
+              <label for="v-start">From</label>
               <input type="range" min="0" max="1" step=".05" value="0" id="v-start">
               <output id="v-time">0</output>
-              <select id="v-length" aria-label="${tr('Секунд на слово', 'Seconds per word')}">${[1, 1.5, 2, 2.6, 3, 4, 5].map(n => '<option value="' + n + '" ' + (n === 2.6 ? 'selected' : '') + '>' + n + tr(' с', ' s') + '</option>').join('')}</select>
+              <select id="v-length" aria-label="Seconds per word">${[1, 1.5, 2, 2.6, 3, 4, 5].map(n => '<option value="' + n + '" ' + (n === 2.6 ? 'selected' : '') + '>' + n + ' s</option>').join('')}</select>
             </div>
             <div id="v-marker">
-              <label for="v-color">${tr('Цвет метки', 'Marker colour')}</label>
+              <label for="v-color">Marker colour</label>
               <input type="color" id="v-color" value="#04d8ee">
-              <button id="v-pick">${icon('penpoint')}${tr('Взять с кадра', 'Pick from frame')}</button>
+              <button id="v-pick">${icon('penpoint')}Pick from frame</button>
             </div>
             <p id="v-frame-tip"></p>
           </div>
           <div class="v-toggles">
-            <label id="v-ink-label"><input id="v-ink" type="checkbox">${tr('Показать чернила', 'Show ink')}</label>
+            <label id="v-ink-label"><input id="v-ink" type="checkbox">Show ink</label>
             <label><input id="v-overlay" type="checkbox" checked><span id="v-draw-label"></span></label>
             <button id="v-device-off" hidden>${icon('close')}<span id="v-off-label"></span></button>
           </div>
@@ -123,74 +116,73 @@ export function layout(app) {
               <canvas id="v-chart" width="720" height="136" aria-hidden="true"></canvas>
             </div>
             <div id="v-ranking">
-              <div class="v-rank-head"><h3>${tr('Словарь', 'Dictionary')}</h3><span>${tr('Расстояние ↓', 'Distance ↓')}</span></div>
+              <div class="v-rank-head"><h3>Dictionary</h3><span>Distance ↓</span></div>
               <div id="v-ranks"></div>
               <p id="v-threshold"></p>
             </div>
             <div id="v-training" hidden>
-              <label for="v-slot">${tr('Личный словарь', 'My dictionary')}</label>
+              <label for="v-slot">My dictionary</label>
               <div class="v-row">
                 <select id="v-slot"></select>
-                <button id="v-erase">${tr('Удалить', 'Delete')}</button>
+                <button id="v-erase">Delete</button>
               </div>
               <div id="v-entry">
-                <label>${tr('Слово', 'Word')}<input id="v-name" maxlength="24" autocomplete="off" dir="auto"></label>
-                <label>${tr('Язык', 'Language')}<input id="v-lang" maxlength="24" autocomplete="off" dir="auto"></label>
+                <label>Word<input id="v-name" maxlength="24" autocomplete="off" dir="auto"></label>
+                <label>Language<input id="v-lang" maxlength="24" autocomplete="off" dir="auto"></label>
               </div>
               <p id="v-teach-hint"></p>
               <div class="v-teach-actions"><button id="v-train">${icon('plus')}<span id="v-add-label"></span></button>
-              <button id="v-examine" hidden>${tr('Сверить дубль', 'Test a take')}</button></div>
+              <button id="v-examine" hidden>Test a take</button></div>
             </div>
             <button id="v-run" class="v-primary"><span id="v-run-icon"></span><span id="v-run-label"></span></button>
             <div class="v-portable"><button id="v-personal"></button>
-              <button id="v-library" aria-haspopup="dialog">${tr('Файл словаря', 'Dictionary file')}</button></div>
+              <button id="v-library" aria-haspopup="dialog">Dictionary file</button></div>
           </div>
         </section>
       </div>
       <p class="v-alert" role="alert" id="v-alert" hidden></p>
       <footer>
-        <span>${icon('shield')}${tr('Локально, без звука. Язык берётся из подписи к слову.', 'Local and silent. The language comes from the word label.')}</span>
-        <button id="v-help">${icon('tips')}${tr('Как пользоваться', 'How to use')}</button>
+        <span>${icon('shield')}Local and silent. The language comes from the word label.</span>
+        <button id="v-help">${icon('tips')}How to use</button>
       </footer>
     </div>
     <dialog id="v-book-dialog" aria-labelledby="v-book-title">
-      <button class="v-dismiss" id="v-book-close" aria-label="${tr('Закрыть', 'Close')}">${icon('close')}</button>
+      <button class="v-dismiss" id="v-book-close" aria-label="Close">${icon('close')}</button>
       <h2 id="v-book-title"></h2>
       <p id="v-book-summary"></p>
       <ul id="v-book-items"></ul>
       <section id="v-book-privacy">
-        <h3>${icon('shield')}${tr('Личные данные', 'Personal data')}</h3>
-        <p>${tr('В файле будут слова, названия языков и 48 измерений движения на каждый пример. По ним можно восстановить особенности почерка или движения губ. Кадры, видео и звук не сохраняются. Любой, у кого есть файл, сможет прочитать его.', 'The file contains words, language labels and 48 motion measurements per example. They can reveal handwriting or lip movements. Frames, video and sound are excluded. Anyone with the file can read it.')}</p>
+        <h3>${icon('shield')}Personal data</h3>
+        <p>The file contains words, language labels and 48 motion measurements per example. They can reveal handwriting or lip movements. Frames, video and sound are excluded. Anyone with the file can read it.</p>
       </section>
       <p id="v-book-warning"></p>
       <p id="v-book-alert" role="alert" hidden></p>
       <div id="v-book-actions">
-        <button id="v-open-book">${tr('Открыть файл', 'Open file')}</button>
-        <button id="v-save-book" class="v-book-main">${icon('download')}${tr('Сохранить JSON', 'Save JSON')}</button>
+        <button id="v-open-book">Open file</button>
+        <button id="v-save-book" class="v-book-main">${icon('download')}Save JSON</button>
       </div>
       <div id="v-book-approval" hidden>
-        <button id="v-cancel-book">${tr('Отмена', 'Cancel')}</button>
+        <button id="v-cancel-book">Cancel</button>
         <button id="v-accept-book" class="v-book-main"></button>
       </div>
       <input type="file" id="v-book-file" accept=".json,application/json" hidden>
     </dialog>
     <dialog id="v-guide" aria-labelledby="v-guide-title">
-      <button class="v-dismiss" id="v-close-guide" aria-label="${tr('Закрыть', 'Close')}">${icon('close')}</button>
-      <h2 id="v-guide-title">${tr('Научите модель своим словам', 'Teach the model your words')}</h2>
-      <p>${tr('Выберите два хорошо различимых слова. Для каждого сохраните два или три разных примера. На проверке повторите одно слово. Модель сравнит движение с образцами и откажется от ответа, если они не похожи или два варианта слишком близки.', 'Choose two distinct words. Save two or three different examples for each. Repeat one word for a test. The model compares the movement with your samples and declines a weak or ambiguous match.')}</p>
-      <h3>${tr('Попробовать без камеры', 'Try it without a camera')}</h3>
-      <p>${tr('Выберите личный словарь. Для клипа A введите слово и язык. Сохраните два варианта. Повторите с клипом B и другим словом. При каждом запуске движение слегка меняется. Проверьте незнакомое движение кнопкой «Новое».', 'Choose the personal dictionary. Pick clip A, enter a word and language and save two variations. Repeat with clip B and a different word. The movement varies on each run. Try the unseen motion to check rejection.')}</p>
-      <h3>${tr('Ручка', 'Pen tip')}</h3>
-      <p>${tr('Прикрепите яркую цветную метку у кончика ручки. Положите камеру неподвижно, выберите цвет на кадре и напишите одно слово. Следим за цветной точкой. Чернила можно скрыть в примере. Держите метку в кадре даже при отрыве ручки.', 'Place a bright marker near the pen tip. Use a fixed camera, pick its colour from the frame and write one word. Tracking follows the coloured dot. Hide ink in the example and keep the marker visible even when lifting the pen.')}</p>
-      <h3>${tr('Губы', 'Lips')}</h3>
-      <p>${tr('Увеличьте и сдвиньте кадр до крупного плана рта. Оставьте по краям немного кожи. Держите голову ровно, начните и закончите с закрытым ртом. Нужен ровный свет и заметный контраст губ.', 'Zoom and drag to frame a close-up of the mouth with some skin around it. Hold your head still. Start and finish with lips closed. Use even light and visible lip contrast.')}</p>
-      <h3>${tr('Видеофайл и камера', 'Video and camera')}</h3>
-      <p>${tr('В видео выберите начало и длительность одного слова. Для камеры дождитесь отсчёта и двигайтесь в течение 2,6 секунды. Используйте только свои записи или записи с разрешения участников. Микрофон не нужен.', 'For a video, set the start and length of one word. With a camera, wait for the countdown and move for 2.6 seconds. Only use your own footage or a recording you have permission to analyse. No microphone is needed.')}</p>
-      <h3>${tr('Сверить новый дубль', 'Test a fresh take')}</h3>
-      <p>${tr('Выберите слово, которое собираетесь показать, и нажмите «Сверить дубль». Модель не учится на проверке. Точное повторение учебного примера не засчитывается. Чтобы перенести образцы, откройте «Файл словаря». Словари ручки и губ сохраняются по отдельности.', 'Choose the word you intend to show, then use Test a take. The model stays unchanged. An exact training take cannot count as a fresh test. Open Dictionary file to save the pen and lips dictionaries separately.')}</p>
-      <h3>${tr('Границы метода', 'Limits')}</h3>
-      <p>${tr('Два слова могут выглядеть одинаково. Язык — ваша подпись к слову. Незнакомую речь и произвольный текст модель не расшифровывает. Расстояние показывает различие движений. Меньше означает ближе. Образцы хранятся в памяти вкладки до сброса или перезагрузки.', 'Two words can look identical. You supply each language label. The model cannot transcribe arbitrary speech or text. Distance measures motion difference. Smaller means closer. Samples stay in this tab’s memory until reset or reload.')}</p>
+      <button class="v-dismiss" id="v-close-guide" aria-label="Close">${icon('close')}</button>
+      <h2 id="v-guide-title">Teach the model your words</h2>
+      <p>Choose two distinct words. Save two or three different examples for each. Repeat one word for a test. The model compares the movement with your samples and declines a weak or ambiguous match.</p>
+      <h3>Try it without a camera</h3>
+      <p>Choose the personal dictionary. Pick clip A, enter a word and language and save two variations. Repeat with clip B and a different word. The movement varies on each run. Try the unseen motion to check rejection.</p>
+      <h3>Pen tip</h3>
+      <p>Place a bright marker near the pen tip. Use a fixed camera, pick its colour from the frame and write one word. Tracking follows the coloured dot. Hide ink in the example and keep the marker visible even when lifting the pen.</p>
+      <h3>Lips</h3>
+      <p>Zoom and drag to frame a close-up of the mouth with some skin around it. Hold your head still. Start and finish with lips closed. Use even light and visible lip contrast.</p>
+      <h3>Video and camera</h3>
+      <p>For a video, set the start and length of one word. With a camera, wait for the countdown and move for 2.6 seconds. Only use your own footage or a recording you have permission to analyse. No microphone is needed.</p>
+      <h3>Test a fresh take</h3>
+      <p>Choose the word you intend to show, then use Test a take. The model stays unchanged. An exact training take cannot count as a fresh test. Open Dictionary file to save the pen and lips dictionaries separately.</p>
+      <h3>Limits</h3>
+      <p>Two words can look identical. You supply each language label. The model cannot transcribe arbitrary speech or text. Distance measures motion difference. Smaller means closer. Samples stay in this tab’s memory until reset or reload.</p>
     </dialog>
-  `,
-  )
+  `
 }

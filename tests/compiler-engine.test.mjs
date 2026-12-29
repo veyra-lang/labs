@@ -263,7 +263,7 @@ test('diagnostics never return a stale module or switch compilers', () => {
   const faults = [
     ['thisFeatureIsNotDefined abc', 8001],
     ['futureType xyz', 8001],
-    ['тип несуществующий', 8001],
+    ['δζη αβγδεζηθικλμνξ', 8001],
     ['pub wronglyExposed', 8004],
     [')', 8004],
     ['pub fn main() -> int = ' + '('.repeat(110) + '1' + ')'.repeat(110), 8002],
@@ -306,14 +306,14 @@ test('diagnostics never return a stale module or switch compilers', () => {
     column: bad.indexOf('missing') + 1,
     file: 'case.vey',
   })
-  const retry = engine.compile('pub fn main()->int {let итог=10 return итог}', {
+  const retry = engine.compile('pub fn main()->int {let ιζηθ=10 return ιζηθ}', {
     fallback: assert.fail,
   })
   assert.equal(retry.engine, 'veyrac')
   assert.equal(instantiate(retry).exports.main(), 10)
   for (const [extra, expected] of [
     ['pub fn main()->int {let résultat=12 return résultat}', 12],
-    ['pub fn main()->int{let привет=7 return привет}', 7],
+    ['pub fn main()->int{let αβγδεζ=7 return αβγδεζ}', 7],
     ['pub fn main()->int = utf8len("\\u0041")', 1],
   ]) {
     const recovered = engine.compile(extra)
@@ -361,7 +361,7 @@ pub fn main() -> real {
 view "Values" = bars(h)
 view "Route" = path(P.x, P.y)
 view "Dots" = scatter(P.x, P.y)
-view "  Карта \u2605 \ud83c\udfc1 \"quoted\" \\  " = heatmap(h, h.len / Height, Height)
+view "  Αβγδε \u2605 \ud83c\udfc1 \"quoted\" \\  " = heatmap(h, h.len / Height, Height)
 `
   const vm = sameViews(plain.replace('buffer', declarations + 'buffer'), plain)
   assert.deepEqual(
@@ -369,7 +369,7 @@ view "  Карта \u2605 \ud83c\udfc1 \"quoted\" \\  " = heatmap(h, h.len / Hei
     ['plot', 'bars', 'path', 'scatter', 'heatmap'],
   )
   assert.deepEqual(vm.manifest.views.at(-1), {
-    title: 'Карта ★ 🏁 "quoted" \\',
+    title: 'Αβγδε ★ 🏁 "quoted" \\',
     kind: 'heatmap',
     width: 2,
     height: 3,
@@ -529,11 +529,11 @@ test('view diagnostics enforce the same limits on stripped Wasm, metadata and C,
   const raw = base + 'view "\ud800"=plot(h)'
   assert.throws(() => engine.compile(raw), { code: 'V8001' })
   assert.throws(() => engine.compile(raw, { fallback: assert.fail }), { code: 'V8001' })
-  const localized = 'buffer высота:real[6] view "Высота"=plot(высота) pub fn main()->int=6'
+  const localized = 'buffer αβγδεζ:real[6] view "Αβγδεζ"=plot(αβγδεζ) pub fn main()->int=6'
   const recovered = engine.compile(localized, { metadata: true })
   assert.equal(recovered.engine, 'veyrac')
   assert.deepEqual(instantiate(recovered).manifest.views[0].channels, [
-    { key: 'высота', label: 'высота' },
+    { key: 'αβγδεζ', label: 'αβγδεζ' },
   ])
 })
 
@@ -831,7 +831,7 @@ test('fixed queues, UTF-8 transfer and relocation during expression evaluation a
     text footer[] limit 64
     pub fn initialize(){
       events.push(19)
-      label.set("Кофе")
+      label.set("Πρτυ")
       prices.push(2.5)
       footer.set("雪")
     }
@@ -853,18 +853,18 @@ test('fixed queues, UTF-8 transfer and relocation during expression evaluation a
   assert.equal(vm.call('inspect'), 19)
   vm.call('shift')
   const label = collection(vm, 'label')
-  assert.equal(label.string(), 'Кофе雪')
+  assert.equal(label.string(), 'Πρτυ雪')
   assert.equal(collection(vm, 'prices').at(0), 10)
   for (let i = 0; i < 13; i++) assert.equal(vm.call('twice'), true)
   assert.equal(vm.call('twice'), false)
-  assert.equal(label.string(), 'Кофе雪'.repeat(8192))
+  assert.equal(label.string(), 'Πρτυ雪'.repeat(8192))
   assert.equal(collection(vm, 'prices').reserve(190000), true)
   assert.equal(collection(vm, 'footer').string(), '雪')
   assert.equal(vm.exports.memory.buffer.byteLength, vm.manifest.growth.maximumPages * 65536)
   const fixed = tagged(`
     ring recent:int[2]
     text name[8]
-    pub fn start(){recent.push(7) recent.push(8) recent.push(9) name.set("Ж🙂")}
+    pub fn start(){recent.push(7) recent.push(8) recent.push(9) name.set("Ω🙂")}
     pub fn countLetters()->int=name.codepoints()
     pub fn again()->bool=name.tryAppend("雪")
   `)
@@ -872,7 +872,7 @@ test('fixed queues, UTF-8 transfer and relocation during expression evaluation a
   assert.equal(collection(fixed, 'recent').at(0), 8)
   assert.equal(fixed.call('countLetters'), 2)
   assert.equal(fixed.call('again'), false)
-  assert.equal(collection(fixed, 'name').string(), 'Ж🙂')
+  assert.equal(collection(fixed, 'name').string(), 'Ω🙂')
 })
 
 test('curve interpolation and velocity work in both directions and reject invalid segments', () => {
@@ -1086,7 +1086,7 @@ test(
       const stream = full(read(path('stream.vey'), 'utf8'))
       for (const n of [42, -2147483648, 0])
         assert.equal(Number(execFileSync(path('stream'), [String(n)])), stream.main(n))
-      write(path('extended.vey'), 'pub fn main()->int {let итог=10 return итог}')
+      write(path('extended.vey'), 'pub fn main()->int {let ιζηθ=10 return ιζηθ}')
       ok(['build', 'extended.vey', '-o', 'extended.wasm'])
       assert.equal(
         run(['build', 'extended.vey', '-o', 'extended.wasm', '--fallback', 'obsolete']).status,
@@ -1104,7 +1104,7 @@ test('invalid edits and fixed workspace boundaries leave the compiler reusable',
   assert.equal(standalone(wrap(95)).main(), 1)
   for (const text of [
     wrap(96),
-    ';'.repeat(196606),
+    ';'.repeat(compilerLimits.tokens - 2),
     'fn many(' + Array.from({ length: 129 }, (_, i) => 'x' + i + ': int').join(',') + ') {}',
     'fn deep() {' + 'repeat 1 {'.repeat(97) + '}'.repeat(98),
   ])
@@ -1193,7 +1193,7 @@ test('the Windows verification cases cover both backends, UTF-8 paths, preserved
   const tests = windowsCases()
   assert.equal(new Set(tests.map(t => t.id)).size, tests.length)
   assert.ok(tests.some(t => t.stdin))
-  assert.ok(tests.some(t => t.file?.includes('сумма')))
+  assert.ok(tests.some(t => t.file?.includes('πκλμν')))
   assert.ok(tests.some(t => t.file === 'saved.wasm' && t.status !== 0))
   assert.ok(tests.some(t => t.exe === 'compute-direct.exe'))
   assert.ok(tests.some(t => t.exe === 'compute.exe'))

@@ -1,4 +1,4 @@
-import { $, set, t, setup } from '../shared.mjs'
+import { $, set, setup } from '../shared.mjs'
 import { ticket, isTicket } from '../../../packages/relay/lib/room.mjs'
 import { decorate } from './icons.mjs'
 import { paint } from './postcard.mjs'
@@ -9,11 +9,7 @@ import { createSession } from './session.mjs'
 import { createView } from './view.mjs'
 
 decorate()
-const names = [
-  ['Coral Bay', 'Коралловая бухта'],
-  ['Alpine Lake', 'Горное озеро'],
-  ['Amber Valley', 'Янтарная долина'],
-]
+const names = ['Coral Bay', 'Alpine Lake', 'Amber Valley']
 let scene = 0,
   mode = __RELAY_SERVER__ ? 'server' : 'tab',
   invitation = null,
@@ -32,80 +28,38 @@ let generation = 0,
   confirmAction
 const message = key =>
   ({
-    denied: t('The host declined your request.', 'Ведущий отклонил запрос.'),
-    removed: t('The host removed you from the meeting.', 'Ведущий исключил вас из встречи.'),
-    ended: t('The meeting has ended.', 'Встреча завершена.'),
-    expired: t(
-      'The seat has expired. Ask the host for another invitation.',
-      'Время ожидания истекло. Попросите новое приглашение.',
-    ),
-    taken: t(
-      'This room is already active. Return to its original tab.',
-      'Комната уже открыта. Вернитесь в исходную вкладку.',
-    ),
-    locked: t('The host has locked the room.', 'Ведущий закрыл вход в комнату.'),
-    paused: t('Waiting for the host to return.', 'Ждём возвращения ведущего.'),
-    full: t('All six seats are taken.', 'Все шесть мест заняты.'),
-    lobbyFull: t(
-      'The waiting room is full. Try again shortly.',
-      'Все места для ожидания заняты. Попробуйте чуть позже.',
-    ),
-    missing: t(
-      'Room unavailable. A tab link requires the same browser profile and an open host tab.',
-      'Комната недоступна. Ссылка для вкладки работает в том же профиле браузера, пока открыта вкладка ведущего.',
-    ),
-    name: t('Enter a name to show in the room.', 'Введите имя, которое увидят участники.'),
-    invalid: t(
-      'Check the name or invitation and try again.',
-      'Проверьте имя или приглашение и попробуйте ещё раз.',
-    ),
-    input: t(
-      'Use the entire invitation link from this site.',
-      'Вставьте полную ссылку на встречу с этого сайта.',
-    ),
-    answer: t(
-      'That reply does not match this invitation. Check the code.',
-      'Ответ не подходит к приглашению. Проверьте код.',
-    ),
-    unsupported: t(
-      'This feature is unavailable. Use a current browser over HTTPS or loopback.',
-      'Функция недоступна. Нужен современный браузер с HTTPS или локальным подключением.',
-    ),
-    device: t(
-      'The device is unavailable or permission was declined. You can still use a postcard.',
-      'Устройство недоступно или вы отказали в доступе. Можно показать пейзаж.',
-    ),
-    screen: t('Screen sharing did not start.', 'Не удалось начать показ экрана.'),
-    virtual: t('This browser cannot send a landscape.', 'Этот браузер не может передать пейзаж.'),
-    presenting: t('Someone is already presenting.', 'Другой участник уже показывает экран.'),
-    muted: t('The host disabled your microphone.', 'Ведущий отключил ваш микрофон.'),
-    permission: t('This action is unavailable.', 'Действие недоступно.'),
-    unavailable: t('The participant is no longer connected.', 'Участник уже отключился.'),
-    rate: t('Please wait a moment before trying again.', 'Повторите через секунду.'),
-    worker: t(
-      'The tab server could not start. Check browser permissions.',
-      'Сервер во вкладке не запустился. Проверьте разрешения браузера.',
-    ),
-    unreachable: t(
-      'The room did not respond. Open a new invitation to reconnect.',
-      'Комната не отвечает. Откройте новое приглашение для подключения.',
-    ),
-    directLost: t(
-      'Direct connection closed. Ask the host to create a fresh invitation.',
-      'Прямая связь прервалась. Попросите ведущего создать новое приглашение.',
-    ),
-    rtc: t(
-      'The browser could not establish a direct connection. Try the tab link in the same browser or use your own server.',
-      'Прямое соединение не удалось. Попробуйте ссылку в этом же браузере или свой сервер.',
-    ),
-    copied: t('Copied', 'Скопировано'),
-    selected: t(
-      'The text is selected. Use your device’s Copy command.',
-      'Текст выделен. Выберите команду копирования на устройстве.',
-    ),
-    preparing: t('Preparing a direct connection…', 'Готовим прямое соединение…'),
-    connecting: t('Connecting…', 'Подключаемся…'),
-  })[key] || t('Could not complete the action.', 'Не удалось выполнить действие.')
+    denied: 'The host declined your request.',
+    removed: 'The host removed you from the meeting.',
+    ended: 'The meeting has ended.',
+    expired: 'The seat has expired. Ask the host for another invitation.',
+    taken: 'This room is already active. Return to its original tab.',
+    locked: 'The host has locked the room.',
+    paused: 'Waiting for the host to return.',
+    full: 'All six seats are taken.',
+    lobbyFull: 'The waiting room is full. Try again shortly.',
+    missing: 'Room unavailable. A tab link requires the same browser profile and an open host tab.',
+    name: 'Enter a name to show in the room.',
+    invalid: 'Check the name or invitation and try again.',
+    input: 'Use the entire invitation link from this site.',
+    answer: 'That reply does not match this invitation. Check the code.',
+    unsupported: 'This feature is unavailable. Use a current browser over HTTPS or loopback.',
+    device: 'The device is unavailable or permission was declined. You can still use a postcard.',
+    screen: 'Screen sharing did not start.',
+    virtual: 'This browser cannot send a landscape.',
+    presenting: 'Someone is already presenting.',
+    muted: 'The host disabled your microphone.',
+    permission: 'This action is unavailable.',
+    unavailable: 'The participant is no longer connected.',
+    rate: 'Please wait a moment before trying again.',
+    worker: 'The tab server could not start. Check browser permissions.',
+    unreachable: 'The room did not respond. Open a new invitation to reconnect.',
+    directLost: 'Direct connection closed. Ask the host to create a fresh invitation.',
+    rtc: 'The browser could not establish a direct connection. Try the tab link in the same browser or use your own server.',
+    copied: 'Copied',
+    selected: 'The text is selected. Use your device’s Copy command.',
+    preparing: 'Preparing a direct connection…',
+    connecting: 'Connecting…',
+  })[key] || 'Could not complete the action.'
 
 function notice(reason) {
   clearTimeout(toastTimer)
@@ -159,75 +113,48 @@ function entry() {
   const manual = mode === 'direct'
   const server = mode === 'server'
   const resume = !!recovery
-  set(
-    'entry-mode',
-    guest
-      ? t('Guest invitation', 'Приглашение для гостя')
-      : server
-        ? t('Server hosted', 'На своём сервере')
-        : t('Browser hosted', 'Сервер в браузере'),
-  )
+  set('entry-mode', guest ? 'Guest invitation' : server ? 'Server hosted' : 'Browser hosted')
   set(
     'entry-title',
     resume
-      ? t('Return to the room', 'Вернуться на встречу')
+      ? 'Return to the room'
       : guest
-        ? t('Join a meeting', 'Войти на встречу')
+        ? 'Join a meeting'
         : server
-          ? t('Your meeting room', 'Ваша комната')
-          : t('A room in your tab', 'Встреча во вкладке'),
+          ? 'Your meeting room'
+          : 'A room in your tab',
   )
   set(
     'entry-description',
     resume && recovery.owner && !server
-      ? t(
-          'Restart the tab server and approve your guests again. Devices stay off.',
-          'Запустите сервер во вкладке и снова впустите гостей. Камера и микрофон останутся выключенными.',
-        )
+      ? 'Restart the tab server and approve your guests again. Devices stay off.'
       : manual
-        ? t(
-            'Prepare a reply and share it with your host. Connection details are included, so only use an invitation you trust.',
-            'Подготовьте ответ и передайте его ведущему. В нём есть сведения о соединении. Принимайте приглашения только от знакомых людей.',
-          )
+        ? 'Prepare a reply and share it with your host. Connection details are included, so only use an invitation you trust.'
         : guest
-          ? t(
-              'Your host will let you in. Camera and microphone stay off until you switch them on.',
-              'Ведущий подтвердит вход. Камера и микрофон останутся выключенными, пока вы сами их не включите.',
-            )
+          ? 'Your host will let you in. Camera and microphone stay off until you switch them on.'
           : server
-            ? t(
-                'Invite up to five guests with a link. The server keeps the room open through brief disconnects.',
-                'Пригласите до пяти гостей по ссылке. Сервер сохранит комнату при коротком обрыве связи.',
-              )
-            : t(
-                'Host up to five guests in this browser. You decide who comes in and who can speak.',
-                'Пригласите до пяти гостей. Вы решаете, кого впустить и кому разрешить включить микрофон.',
-              ),
+            ? 'Invite up to five guests with a link. The server keeps the room open through brief disconnects.'
+            : 'Host up to five guests in this browser. You decide who comes in and who can speak.',
   )
   set(
     'join-label',
     resume
-      ? t('Return to meeting', 'Вернуться')
+      ? 'Return to meeting'
       : manual
-        ? t('Prepare reply', 'Подготовить ответ')
+        ? 'Prepare reply'
         : guest
-          ? t('Request to join', 'Попросить впустить')
-          : t('Start meeting', 'Создать встречу'),
+          ? 'Request to join'
+          : 'Start meeting',
   )
-  set(
-    'link-label',
-    invitation
-      ? t('Start a new meeting', 'Создать другую встречу')
-      : t('I have an invitation', 'У меня есть приглашение'),
-  )
+  set('link-label', invitation ? 'Start a new meeting' : 'I have an invitation')
   $('hosting').hidden = !!invitation || !__RELAY_SERVER__
   $('mode-tab').setAttribute('aria-pressed', String(!server))
   $('mode-server').setAttribute('aria-pressed', String(server))
-  $('alias').placeholder = t('Enter a display name', 'Как вас представить')
+  $('alias').placeholder = 'Enter a display name'
   $('alias').setAttribute('aria-invalid', String(problem === 'name'))
   $('entry-error').hidden = !problem
   set('entry-error', problem ? message(problem) : '')
-  set('art-name', t(...names[scene]))
+  set('art-name', names[scene])
 }
 function waitingView() {
   const code = waiting === 'reply',
@@ -235,24 +162,14 @@ function waitingView() {
   $('reply').hidden = !code
   set(
     'waiting-title',
-    code
-      ? t('Send your reply', 'Передайте ответ')
-      : pending
-        ? t('Waiting for the host', 'Ждём ведущего')
-        : t('Joining the room', 'Подключаемся'),
+    code ? 'Send your reply' : pending ? 'Waiting for the host' : 'Joining the room',
   )
   set(
     'waiting-text',
     code
-      ? t(
-          'Give this code to your host privately. Keep this page open for approval.',
-          'Передайте этот код лично ведущему. Оставьте страницу открытой и дождитесь допуска.',
-        )
+      ? 'Give this code to your host privately. Keep this page open for approval.'
       : pending
-        ? t(
-            'Your request was delivered. Your microphone and camera are off.',
-            'Запрос доставлен. Камера и микрофон выключены.',
-          )
+        ? 'Your request was delivered. Your microphone and camera are off.'
         : message(waiting),
   )
 }
@@ -294,26 +211,14 @@ function finish(reason = '', notify = true) {
 }
 function confirm(action, name, fn) {
   const ending = action === 'end'
-  set(
-    'confirm-title',
-    ending
-      ? t('End this meeting?', 'Завершить встречу?')
-      : t('Remove participant?', 'Исключить участника?'),
-  )
+  set('confirm-title', ending ? 'End this meeting?' : 'Remove participant?')
   set(
     'confirm-body',
     ending
-      ? t(
-          'Everyone will leave and this invitation will expire.',
-          'Все участники выйдут. Приглашение перестанет действовать.',
-        )
-      : name +
-          t(
-            ' will leave the room and need fresh approval to return.',
-            ' покинет комнату. Для возвращения понадобится новый допуск.',
-          ),
+      ? 'Everyone will leave and this invitation will expire.'
+      : name + ' will leave the room and need fresh approval to return.',
   )
-  set('confirm-action', ending ? t('End for all', 'Завершить для всех') : t('Remove', 'Исключить'))
+  set('confirm-action', ending ? 'End for all' : 'Remove')
   confirmAction = fn
   $('confirm').showModal()
 }
@@ -352,26 +257,12 @@ function invite() {
   set(
     'invite-description',
     tab
-      ? t(
-          'Open this link in another tab of this browser profile. Approve the request in People.',
-          'Откройте ссылку в другой вкладке того же профиля браузера. Впустите гостя в разделе участников.',
-        )
+      ? 'Open this link in another tab of this browser profile. Approve the request in People.'
       : location.hostname === '127.0.0.1'
-        ? t(
-            'This server is local. Use the same device, or expose your own HTTPS origin to invite other devices.',
-            'Сервер работает локально. Откройте ссылку на этом устройстве. Для других устройств нужен ваш сервер с HTTPS.',
-          )
-        : t(
-            'Anyone with this link can request admission. You decide who comes in.',
-            'По этой ссылке можно запросить вход. Вы решаете, кого впустить.',
-          ),
+        ? 'This server is local. Use the same device, or expose your own HTTPS origin to invite other devices.'
+        : 'Anyone with this link can request admission. You decide who comes in.',
   )
-  set(
-    'room-link-label',
-    tab
-      ? t('Link for this browser', 'Ссылка для этого браузера')
-      : t('Meeting link', 'Ссылка на встречу'),
-  )
+  set('room-link-label', tab ? 'Link for this browser' : 'Meeting link')
   $('room-link').value = url
   $('open-tab').href = url
   $('invites').showModal()
@@ -603,7 +494,7 @@ $('accept-link').onclick = () => {
 function art(next) {
   scene = (next + names.length) % names.length
   paint($('postcard'), scene)
-  set('art-name', t(...names[scene]))
+  set('art-name', names[scene])
 }
 $('prev').onclick = () => art(scene - 1)
 $('next').onclick = () => art(scene + 1)

@@ -50,6 +50,8 @@ const original = await release(docs)
 const next = await updated()
 assert.notEqual(original.info.revision, next.info.revision)
 
+const observerPath = '/offline-test-observer'
+
 function site() {
   const state = {
     active: original,
@@ -61,6 +63,15 @@ function site() {
   }
   const prefix = '/veyra/studio/'
   const server = createServer((req, res) => {
+    if (state.watch && !state.offline && req.url === observerPath && req.method === 'GET') {
+      state.watch = false
+      return res
+        .writeHead(200, {
+          'Content-Type': 'text/html',
+          'Cache-Control': 'no-store',
+        })
+        .end('<!doctype html><title>Worker observer</title>')
+    }
     if (req.url === '/favicon.ico') return res.writeHead(204).end()
     const name = req.url.slice(prefix.length)
     state.requests.push([req.method, req.url, req.headers['content-length']])
@@ -118,7 +129,8 @@ async function check(browser) {
   const phone = { width: 320, height: 568 },
     desktop = { width: 1440, height: 900 }
   const errors = []
-  let context, page, lastDelivery
+  const observerURL = new URL(observerPath, base).href
+  let context, page, lastDelivery, observer, oldWorker
   async function boot() {
     trace('boot', state.offline)
     await context?.close()
@@ -127,7 +139,7 @@ async function check(browser) {
       viewport: mobile ? phone : desktop,
       isMobile: mobile,
       hasTouch: mobile,
-      locale: 'ru-RU',
+      locale: 'en-GB',
       reducedMotion: 'reduce',
       ...(browser === chromium && process.platform === 'darwin'
         ? { channel: 'chromium', args: ['--use-angle=metal'] }
@@ -138,6 +150,7 @@ async function check(browser) {
     context.pages().forEach(watch)
     context.on('page', watch)
     context.on('request', req => {
+      if (req.url() === observerURL && req.frame() === observer?.mainFrame()) return
       if (/^https?:/.test(req.url()) && !req.url().startsWith(base)) errors.push(req.url())
     })
     await context.addInitScript({ content: axe })
@@ -216,18 +229,15 @@ async function check(browser) {
     assert.deepEqual(await regs(), [])
     for (const size of [phone, desktop]) {
       await page.setViewportSize(size)
-      for (const lang of ['ru', 'en']) {
-        await act('#locale')
+      for (const pass of ['first', 'repeat']) {
+        assert.equal(await page.locator('#locale').count(), 0)
         await act('#offline')
         await mode('missing')
-        assert.equal(
-          await page.textContent('#offline-title'),
-          lang === 'ru' ? 'Работа без сети' : 'Work offline',
-        )
+        assert.equal(await page.textContent('#offline-title'), 'Work offline')
         assert.equal(await page.getAttribute('.preview', 'data-running'), 'false')
         await act('#offline-help summary')
         assert.match(await page.textContent('#offline-help p:first-of-type'), /Safari/)
-        await audit(lang + '-' + size.width)
+        await audit(pass + '-' + size.width)
         await act('#offline-help summary')
         await act('#offline-close')
       }
@@ -270,15 +280,15 @@ async function check(browser) {
     await act('#offline-close')
     await goOffline()
     await act('#edit')
-    await page.waitForURL(/play\.html#tidepost\/en/)
+    await page.waitForURL(/play\.html#tidepost$/)
     await act('#play')
     await page.locator('#workspace[data-mode=run]').waitFor()
     await act('#stop')
     await act('.wordmark')
     await page.locator('#view canvas').waitFor()
-    assert.equal(await page.getAttribute('#rollback', 'href'), 'rollback.html#en')
+    assert.equal(await page.getAttribute('#rollback', 'href'), 'rollback.html')
     await act('#rollback')
-    await page.waitForURL(/rollback\.html#en$/)
+    await page.waitForURL(/rollback\.html$/)
     await act('#start')
     await page.locator('#steer:visible').waitFor()
     await act('#switch')
@@ -292,7 +302,7 @@ async function check(browser) {
     const draft = (await page.inputValue('#editor')) + '\nfn unfinished('
     await page.fill('#editor', draft)
     await page.locator('#app[data-storage=saved]').waitFor()
-    await page.waitForURL(/#draft\/[0-9a-f]{32}\/en$/)
+    await page.waitForURL(/#draft\/[0-9a-f]{32}$/)
     const edit = page,
       draftUrl = page.url()
     const input = await edit.locator('#editor').elementHandle()
@@ -363,6 +373,23 @@ async function check(browser) {
     assert.equal(await page.inputValue('#editor'), draft)
     await act('.brand')
     await page.locator('#view canvas').waitFor()
+    if (browser === webkit) {
+      // Unregister can resolve while a client still owns the worker. Observe
+      // it from the same origin, outside its scope, before closing WebKit.
+      await reconnect()
+      observer = await context.newPage()
+      state.watch = true
+      await observer.goto(observerURL)
+      assert.equal(state.watch, false)
+      assert.equal(state.delivered, lastDelivery)
+      await goOffline()
+      oldWorker = await observer.evaluateHandle(async url => {
+        if (navigator.serviceWorker.controller) throw Error('Observer must be uncontrolled')
+        return (await navigator.serviceWorker.getRegistration(url)).active
+      }, base)
+      assert.equal(await oldWorker.evaluate(worker => worker.state), 'activated')
+      await page.bringToFront()
+    }
     await act('#offline')
     await mode('saved')
     await act('#offline-remove')
@@ -381,9 +408,20 @@ async function check(browser) {
       ),
       false,
     )
+    if (observer) {
+      await page.close()
+      await observer.waitForFunction(worker => worker.state === 'redundant', oldWorker)
+      assert.equal(
+        await observer.evaluate(
+          async () => (await navigator.serviceWorker.getRegistrations()).length,
+        ),
+        0,
+      )
+    }
     await reconnect()
     await boot()
     assert.deepEqual(await regs(), [])
+    assert.equal(await page.evaluate(() => navigator.serviceWorker.controller === null), true)
     await act('#recent')
     await act('#saved a')
     await page.waitForURL(draftUrl)
@@ -400,7 +438,7 @@ async function check(browser) {
     assert.deepEqual(errors, [])
     console.log(
       name,
-      'passed online choice, EN + RU 320/1440, offline 2D and 3D, draft, cancellation, recovery, update, offline restart, removal and project recovery',
+      'passed online choice, first and repeated open at 320/1440, offline 2D and 3D, draft, cancellation, recovery, update, offline restart, removal and project recovery',
     )
   } catch (error) {
     if (page && !page.isClosed()) await shot('issue').catch(() => {})

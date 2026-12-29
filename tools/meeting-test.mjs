@@ -206,7 +206,7 @@ async function tabs({ origin, context, rtc }) {
   await locked.close()
   await press(host, 'lock')
   await active(host, 'lock', false)
-  await press(guest, 'language')
+  await phase(guest, 'room')
   for (const width of [320, 375, 430, 768, 1024, 1440]) {
     await guest.setViewportSize({ width, height: 820 })
     await layout(guest)
@@ -230,7 +230,7 @@ async function tabs({ origin, context, rtc }) {
 async function direct({ origin, context, rtc }) {
   if (!rtc) return
   const hostContext = await context()
-  const guestContext = await context({ locale: 'ru' })
+  const guestContext = await context({ locale: 'ja-JP' })
   const host = await open(hostContext, origin + '/meet/')
   await join(host, 'Lake')
   await phase(host, 'room')
@@ -251,7 +251,7 @@ async function direct({ origin, context, rtc }) {
   await host.fill('#answer', reply)
   await press(host, 'pair')
   await admit(host, guest)
-  await chat(guest, host, 'Прямое соединение')
+  await chat(guest, host, 'Direct connection · \u4eac\u90fd')
   await press(host, 'virtual')
   await video(guest)
   assert.deepEqual(await captureState(guest), { count: 0, active: 0 })

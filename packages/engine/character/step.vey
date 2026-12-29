@@ -1,0 +1,64 @@
+// All inputs and positions are sampled at the simulation tick. The view
+// can render at a different rate or replay a recorded series without it.
+pub fn resetPilot() -> bool {
+    if playerId < 0 || nodeCount == 0 || capacityHit {
+        return false
+    }
+    tick = 0
+    updateCourse(true)
+    let i = playerId
+    checkpoint = -1
+    deaths = 0
+    jumps = 0
+    glides = 0
+    collected = 0
+    victory = 0
+    message = 0
+    messageTime = 0
+    messageId = -1
+    impact = 0
+    bodyHeight = stature
+    poseCode = POSE_IDLE
+    poseAge = 0
+    previousPose = 0
+    phase = .0
+    lowAmount = .0
+    wingAmount = .0
+    strideAmount = .0
+    lifted = .0
+    speedNow = .0
+    turnNow = .0
+    leg[0].ground = .0
+    leg[1].ground = .0
+    warp(item[i].x, item[i].y, item[i].z, angleDelta(orbitYaw + POST_TAU * .5))
+    resetGuide()
+    resetTail()
+    resetLens()
+    pose()
+    frameLens(true)
+    return room(px, py, pz, bodyHeight)
+}
+
+pub fn advance(horizontal: real, forward: real, turn: real, pitch: real, buttons: int) {
+    if playerId < 0 || !(abs(horizontal) <= 1.11 && abs(forward) <= 1.11 &&
+            abs(turn) <= 7.0 && abs(pitch) <= 7.0) {
+        return
+    }
+    tick += 1
+    if messageTime > 0 {
+        messageTime -= 1
+    }
+    updateCourse(false)
+    look(turn, pitch, (buttons & POST_TRACK) != 0)
+    if !carry() {
+        respawn()
+    }
+    motor(horizontal, forward, buttons)
+    if py < fallLimit {
+        respawn()
+    }
+    sensors()
+    guide()
+    pose()
+    frameLens(false)
+}

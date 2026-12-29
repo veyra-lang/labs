@@ -74,7 +74,7 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
     host.id = 'components'
     body.append(host)
     if (back) {
-      const b = button('pfBack', 'Back|Назад', back, 'pf-back')
+      const b = button('pfBack', 'Back', back, 'pf-back')
       b.prepend(api.icon('previous'))
       host.append(b)
     }
@@ -111,15 +111,15 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
       const id = node.dataset.node
       if (!membership.has(id)) continue
       node.dataset.component = roots.has(id) ? 'root' : 'part'
-      node.title += ' · ' + tr('Component |Компонент ') + membership.get(id)
+      node.title += ' · ' + 'Component ' + membership.get(id)
     }
     control.classList.toggle('pf-active', membership.has(doc.id))
     control.title = membership.has(doc.id)
       ? membership.get(doc.id) + ' · G'
-      : tr('Linked components · G|Связанные компоненты · G')
+      : 'Linked components · G'
   }
   function validateEditing() {
-    if (api.playing) throw Error(tr('Stop play before editing components.|Сначала останови игру.'))
+    if (api.playing) throw Error('Stop play before editing components.')
   }
   function addFile(data) {
     validateEditing()
@@ -141,8 +141,7 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
       const request = ++pending
       const active = () => first === serial && request === pending && host.isConnected && modal.open
       try {
-        if (file.size > prefabLimits.fileBytes)
-          throw Error(tr('Choose a component under 6 MiB.|Выбери файл компонента до 6 МиБ.'))
+        if (file.size > prefabLimits.fileBytes) throw Error('Choose a component under 6 MiB.')
         const data = await file.text()
         if (active()) addFile(data)
       } catch (error) {
@@ -150,12 +149,7 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
       }
     }
     host.append(picker)
-    return button(
-      'pfImport',
-      'Import component|Импорт компонента',
-      () => picker.click(),
-      'bordered',
-    )
+    return button('pfImport', 'Import component', () => picker.click(), 'bordered')
   }
   function make(host) {
     const builder = el('form', null, 'pf-capture')
@@ -185,7 +179,7 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
       name.value = by.get(source.value).name
     }
     source.onchange()
-    const create = button('pfCreate', 'Create component|Создать компонент', () => {}, 'primary')
+    const create = button('pfCreate', 'Create component', () => {}, 'primary')
     create.type = 'submit'
     builder.onsubmit = event => {
       event.preventDefault()
@@ -194,11 +188,7 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
         if (commit(next, source.value)) open()
       })
     }
-    builder.append(
-      field(tr('Object and its children|Объект с дочерними деталями'), source),
-      field(tr('Component name|Название компонента'), name),
-      create,
-    )
+    builder.append(field('Object and its children', source), field('Component name', name), create)
     host.append(builder)
   }
   function confirm(title, copy, execute) {
@@ -206,7 +196,7 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
     host.append(
       paragraph(copy),
       row(
-        button('pfCancel', 'Cancel|Отмена', open, 'bordered'),
+        button('pfCancel', 'Cancel', open, 'bordered'),
         button(
           'pfConfirm',
           title,
@@ -219,15 +209,12 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
     )
   }
   function branch(instance, template) {
-    const host = screen('Save a variant|Сохранить вариант', open)
-    const name = textBox(
-      'pfVariantName',
-      (template.name.slice(0, 48) + tr(' variant| · вариант')).trim(),
-    )
+    const host = screen('Save a variant', open)
+    const name = textBox('pfVariantName', (template.name.slice(0, 48) + ' variant').trim())
     const form = el('form', null, 'pf-variant')
-    const keep = button('pfFork', 'Save variant|Сохранить вариант', () => {}, 'primary')
+    const keep = button('pfFork', 'Save variant', () => {}, 'primary')
     keep.type = 'submit'
-    form.append(field(tr('Variant name|Название варианта'), name), keep)
+    form.append(field('Variant name', name), keep)
     form.onsubmit = event => {
       event.preventDefault()
       run(() => {
@@ -236,7 +223,7 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
     }
     host.append(
       paragraph(
-        'This copy becomes the first of a separate component. Its future changes stay separate from the original.|Эта копия станет образцом нового компонента. В дальнейшем у него и исходного компонента будут независимые правки.',
+        'This copy becomes the first of a separate component. Its future changes stay separate from the original.',
       ),
       form,
     )
@@ -246,10 +233,10 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
   function review(command, back) {
     const report = preview(doc.project, command)
     const title = {
-      place: 'Place copies|Расстановка копий',
-      publish: 'Update the component|Обновление компонента',
-      revert: 'Restore this copy|Восстановление копии',
-      bind: 'Change bindings|Изменение связей',
+      place: 'Place copies',
+      publish: 'Update the component',
+      revert: 'Restore this copy',
+      bind: 'Change bindings',
     }[report.kind]
     const host = screen(title, back)
     const controls = el('div', null, 'pf-actions pf-controls')
@@ -262,7 +249,7 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
     host.append(notes)
     const accept = button(
       'pfApply',
-      report.kind === 'place' ? 'Place copies|Поставить копии' : 'Apply changes|Применить',
+      report.kind === 'place' ? 'Place copies' : 'Apply changes',
       () => {
         const next = apply(doc.project, report)
         if (!commit(next, report.selection)) return
@@ -270,27 +257,19 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
         api.select(report.selection, true)
         if (command.kind === 'place') api.view.recenter(doc.world(report.selection))
         api.dirty()
-        api.message(
-          tr(
-            command.kind === 'place'
-              ? 'Copies placed.|Копии добавлены.'
-              : 'Changes applied.|Изменения применены.',
-          ),
-          false,
-          1450,
-        )
+        api.message(command.kind === 'place' ? 'Copies placed.' : 'Changes applied.', false, 1450)
       },
       'primary',
     )
-    const bottom = row(button('pfCancel', 'Cancel|Отмена', open, 'bordered'), accept)
+    const bottom = row(button('pfCancel', 'Cancel', open, 'bordered'), accept)
     bottom.classList.add('pf-sticky')
     host.append(bottom)
   }
   function place(template, instance, bind = false) {
-    const host = screen(bind ? 'Connections|Связи' : 'Place copies|Расставить копии', open)
+    const host = screen(bind ? 'Connections' : 'Place copies', open)
     host.append(el('h3', template.name))
     const resume = () => {
-      const placeholder = screen(bind ? 'Connections|Связи' : 'Place copies|Расставить копии', open)
+      const placeholder = screen(bind ? 'Connections' : 'Place copies', open)
       placeholder.replaceWith(host)
     }
     placementForm({
@@ -308,67 +287,49 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
     const { template, instance, overrides } = owner
     const title = el('h3', template.name)
     title.append(el('small', 'v' + template.version))
-    const label = el('p', tr('Selected copy |Выбрана копия ') + instance.root, 'pf-mono')
+    const label = el('p', 'Selected copy ' + instance.root, 'pf-mono')
     const group = el('div', null, 'pf-owner')
     group.append(title, label)
     if (overrides.length) {
-      differences(
-        group,
-        tr('Edits to this copy|Правки этой копии'),
-        overrides,
-        tr,
-        overrides.length <= 2,
-      )
+      differences(group, 'Edits to this copy', overrides, tr, overrides.length <= 2)
     } else
       group.append(
-        paragraph(
-          'Edit any part in the inspector. Moving the root only moves this copy.|Меняй детали в панели свойств. Если перенести корневой объект, сдвинется только эта копия.',
-        ),
+        paragraph('Edit any part in the inspector. Moving the root only moves this copy.'),
       )
     const shared = el('input')
     shared.id = 'pfShareTargets'
     shared.type = 'checkbox'
     const share = el('label', null, 'pf-check')
-    share.append(
-      shared,
-      document.createTextNode(
-        tr('Use new external targets for every copy|Подключить все копии к новым внешним объектам'),
-      ),
-    )
+    share.append(shared, document.createTextNode('Use new external targets for every copy'))
     if (overrides.some(change => change.field === 'actions' || change.field === 'added'))
       group.append(share)
     const send = button(
       'pfPublish',
-      'Update all|Обновить все',
+      'Update all',
       () => review({ kind: 'publish', root: instance.root, shareNewTargets: shared.checked }, open),
       'bordered',
     )
     const reset = button(
       'pfRevert',
-      'Restore|Сбросить',
+      'Restore',
       () => review({ kind: 'revert', root: instance.root }, open),
       'bordered',
     )
     send.disabled = reset.disabled = !overrides.length
     group.append(
       row(
-        button(
-          'pfPlace',
-          'Place copies|Расставить копии',
-          () => place(template, instance),
-          'primary',
-        ),
+        button('pfPlace', 'Place copies', () => place(template, instance), 'primary'),
         send,
         reset,
       ),
     )
     group.append(
       row(
-        button('pfVariant', 'Save variant|Сохранить вариант', () => branch(instance, template)),
-        button('pfDetach', 'Unlink this copy|Отвязать копию', () =>
+        button('pfVariant', 'Save variant', () => branch(instance, template)),
+        button('pfDetach', 'Unlink this copy', () =>
           confirm(
-            'Unlink this copy|Отвязать копию',
-            'Every object stays in place. Changes to the component will no longer affect this copy.|Все объекты останутся на месте. Изменения компонента больше не затронут эту копию.',
+            'Unlink this copy',
+            'Every object stays in place. Changes to the component will no longer affect this copy.',
             () => detach(doc.project, instance.root),
           ),
         ),
@@ -378,12 +339,7 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
       const connections = el('div', null, 'pf-wire')
       connections.append(
         bindingSummary(instance, doc.level.nodes, tr),
-        button(
-          'pfBind',
-          'Edit bindings|Настроить связи',
-          () => place(template, instance, true),
-          'bordered',
-        ),
+        button('pfBind', 'Edit bindings', () => place(template, instance, true), 'bordered'),
       )
       group.append(connections)
     }
@@ -396,23 +352,20 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
     if (active) entry.classList.add('pf-current')
     const heading = el('h4', template.name)
     heading.append(el('small', 'v' + template.version))
-    const info = [
-      tr('Parts |Детали ') + template.nodes.length,
-      tr('Copies |Копии ') + copies.length,
-    ]
-    if (template.actions.length) info.push(tr('Rules |События ') + template.actions.length)
+    const info = ['Parts ' + template.nodes.length, 'Copies ' + copies.length]
+    if (template.actions.length) info.push('Rules ' + template.actions.length)
     entry.append(heading, el('p', info.join(' · '), 'pf-mono'))
-    const placeCopy = button(null, 'Place|Вставить', () => place(template, copies[0]), 'bordered')
+    const placeCopy = button(null, 'Place', () => place(template, copies[0]), 'bordered')
     placeCopy.dataset.place = template.id
-    const download = button(null, 'Export JSON|Скачать JSON', () => saveComponent(template))
+    const download = button(null, 'Export JSON', () => saveComponent(template))
     download.dataset.saveComponent = template.id
     const remove = button(
       null,
-      'Remove|Удалить',
+      'Remove',
       () =>
         confirm(
-          'Remove component|Удалить компонент',
-          'Its existing objects stay in the scene as independent copies. The component leaves this library.|Объекты останутся в сцене как независимые копии. Компонент исчезнет из библиотеки.',
+          'Remove component',
+          'Its existing objects stay in the scene as independent copies. The component leaves this library.',
           () => forget(doc.project, template.id),
         ),
       'danger',
@@ -421,14 +374,14 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
     entry.append(row(placeCopy, download, remove))
     if (copies.length) {
       const select = el('select')
-      select.setAttribute('aria-label', tr('Find copy of |Найти копию ') + template.name)
+      select.setAttribute('aria-label', 'Find copy of ' + template.name)
       select.dataset.jump = template.id
       const byId = new Map(doc.level.nodes.map(n => [n.id, n]))
       for (const copy of copies) select.add(new Option(partName(byId.get(copy.root)), copy.root))
       if (active) select.value = active
       const go = button(
         null,
-        'Show in scene|На сцене',
+        'Show in scene',
         () => {
           close()
           $('filter').value = ''
@@ -444,53 +397,41 @@ export function components(api, { show, issue, close, body, modal, save, legacy 
   }
   function open(recent) {
     if (api.playing) {
-      api.message(tr('Stop play before editing components.|Сначала останови игру.'), true)
+      api.message('Stop play before editing components.', true)
       return
     }
-    const host = screen('Components|Компоненты')
+    const host = screen('Components')
     const owner = doc.linked ? inspect(doc.project, doc.id) : null
     if (owner && !recent) selected(host, owner)
     else if (!recent) {
       host.append(
         paragraph(
-          'Start with a platform, a group or a single object. Place linked copies, then update them together or keep local edits.|Выбери платформу, группу или отдельный объект. Связанные копии можно обновлять вместе, сохраняя правки каждой.',
+          'Start with a platform, a group or a single object. Place linked copies, then update them together or keep local edits.',
         ),
       )
       make(host)
     }
     const templates = doc.linked?.templates ?? []
-    if (templates.length) host.append(el('h3', tr('Project library|Библиотека проекта')))
+    if (templates.length) host.append(el('h3', 'Project library'))
     const action = upload(host)
     const tools = row(action)
     if (owner || recent)
       tools.append(
         button(
           'pfNew',
-          'New component|Новый компонент',
+          'New component',
           () => {
-            const page = screen('New component|Новый компонент', open)
+            const page = screen('New component', open)
             make(page)
             if (!page.querySelector('form'))
-              page.append(
-                paragraph(
-                  'Add a new object outside a linked copy first.|Сначала добавь объект вне связанных копий.',
-                ),
-              )
+              page.append(paragraph('Add a new object outside a linked copy first.'))
           },
           'bordered',
         ),
       )
     host.append(tools)
     if (recent)
-      host.append(
-        el(
-          'p',
-          tr(
-            'Imported. Place the new component where you need it.|Импорт завершён. Выбери место для нового компонента.',
-          ),
-          'pf-outcome',
-        ),
-      )
+      host.append(el('p', 'Imported. Place the new component where you need it.', 'pf-outcome'))
     for (const template of [...templates].reverse())
       libraryEntry(host, template, owner?.template.id === template.id ? owner.instance.root : null)
     legacy()

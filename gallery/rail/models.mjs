@@ -1,44 +1,36 @@
-import * as T from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import * as R from '../../packages/engine/render/index.mjs'
+import { coloredBatch } from '../colored-batch.mjs'
 import { rng } from '../paint.mjs'
-const UP = new T.Vector3(0, 1, 0)
 const random = rng(11384)
 export const colors = ['#27ab79', '#ffb433', '#ee473a']
 const wood = '#8b5042',
   cream = '#fff0c9',
   navy = '#253b4a'
-const material = new T.MeshStandardMaterial({
+const material = new R.Standard({
   roughness: 0.89,
   flatShading: true,
   vertexColors: true,
 })
-let parts = []
-function add(geo, c, x, y, z, yaw = 0, roll = 0, pitch = 0) {
-  if (geo.index) geo = geo.toNonIndexed()
-  geo.deleteAttribute('uv')
-  const rgb = new T.Color(c),
-    arr = new Float32Array(geo.attributes.position.count * 3)
-  for (let i = 0; i < arr.length; i += 3) rgb.toArray(arr, i)
-  geo.setAttribute('color', new T.BufferAttribute(arr, 3))
-  geo.rotateX(pitch)
-  geo.rotateZ(roll)
-  geo.rotateY(yaw)
-  geo.translate(x, y, z)
-  parts.push(geo)
+const parts = []
+function add(geometry, color, x, y, z, yaw = 0, roll = 0, pitch = 0) {
+  if (pitch) geometry.rotateX(pitch)
+  if (roll) geometry.rotateZ(roll)
+  if (yaw) geometry.rotateY(yaw)
+  geometry.translate(x, y, z)
+  parts.push({ geometry, color })
 }
 function box(x, y, z, w, h, d, c, a = 0, r = 0, p = 0) {
-  add(new T.BoxGeometry(w, h, d), c, x, y, z, a, r, p)
+  add(R.box(w, h, d), c, x, y, z, a, r, p)
 }
 function tube(x, y, z, top, base, h, c, s = 8, p = 0) {
-  add(new T.CylinderGeometry(top, base, h, s), c, x, y, z, 0, 0, p)
+  add(R.cylinder(top, base, h, s), c, x, y, z, 0, 0, p)
 }
 function ball(x, y, z, r, c, h = 1) {
-  add(new T.DodecahedronGeometry(r).scale(1, h, 1), c, x, y, z)
+  add(R.dodecahedron(r).scale(1, h, 1), c, x, y, z)
 }
 function combine() {
-  const m = new T.Mesh(mergeGeometries(parts, false), material)
-  parts.forEach(p => p.dispose())
-  parts = []
+  const m = new R.Mesh(coloredBatch(parts), material)
+  parts.length = 0
   m.castShadow = true
   m.receiveShadow = true
   return m
@@ -114,24 +106,94 @@ const pts = [
     [13.2, 6.2],
   ],
 ]
-const tracks = pts.map(path => new T.CatmullRomCurve3(path.map(([x, z]) => new T.Vector3(x, 0, z))))
+// A centripetal Catmull–Rom track passes through every control point. Use
+// arc length for motion so a short bend takes less time than a long straight.
+function buildTrack(points) {
+  const end = points.length - 1
+  const extend = (a, b) => [2 * a[0] - b[0], 2 * a[1] - b[1]]
+  const controls = [extend(points[0], points[1]), ...points, extend(points[end], points[end - 1])]
+  const interval = (a, b) => Math.sqrt(Math.hypot(a[0] - b[0], a[1] - b[1]))
+  const spans = []
+  for (let i = 0; i < end; i++) {
+    const [a, b, c, d] = controls.slice(i, i + 4)
+    const h = interval(a, b),
+      k = interval(b, c),
+      m = interval(c, d)
+    function axis(j) {
+      const entry = k * ((b[j] - a[j]) / h - (c[j] - a[j]) / (h + k)) + c[j] - b[j]
+      const exit = k * ((d[j] - c[j]) / m - (d[j] - b[j]) / (k + m)) + c[j] - b[j]
+      const q = 3 * (c[j] - b[j]) - 2 * entry - exit
+      const r = 2 * (b[j] - c[j]) + entry + exit
+      return {
+        at: t => b[j] + t * (entry + t * (q + t * r)),
+        slope: t => entry + t * (2 * q + 3 * r * t),
+      }
+    }
+    spans.push([axis(0), axis(1)])
+  }
+  function evaluate(t) {
+    const index = Math.min(end - 1, Math.floor(t))
+    const [x, z] = spans[index]
+    const u = t - index
+    return { x: x.at(u), z: z.at(u), angle: -Math.atan2(z.slope(u), x.slope(u)) }
+  }
+  const steps = end * 64
+  const distance = new Float64Array(steps + 1)
+  let previous = evaluate(0)
+  for (let i = 1; i <= steps; i++) {
+    const p = evaluate((i * end) / steps)
+    distance[i] = distance[i - 1] + Math.hypot(p.x - previous.x, p.z - previous.z)
+    previous = p
+  }
+  const length = distance[steps]
+  function sample(fraction) {
+    const goal = Math.max(0, Math.min(1, fraction)) * length
+    let low = 0,
+      high = steps
+    while (high - low > 1) {
+      const mid = (low + high) >>> 1
+      if (distance[mid] > goal) high = mid
+      else low = mid
+    }
+    const blend = (goal - distance[low]) / (distance[high] - distance[low])
+    return evaluate(((low + blend) * end) / steps)
+  }
+  return { length, sample }
+}
+
+const tracks = pts.map(buildTrack)
 const lengths = [9, 12.8, 9, 12.7, 11.2]
+const start = [0, 9, 9, 18, 18]
 export function locate(path, s) {
   const idx = s < 9 ? 0 : path === 0 ? 1 : s < 18 ? 2 : path === 2 ? 4 : 3
-  const curve = tracks[idx],
-    u = T.MathUtils.clamp((s - [0, 9, 9, 18, 18][idx]) / lengths[idx], 0, 1)
-  const p = curve.getPointAt(u),
-    t = curve.getTangentAt(u)
-  return [p.x, p.z, -Math.atan2(t.z, t.x)]
+  const { x, z, angle } = tracks[idx].sample((s - start[idx]) / lengths[idx])
+  return [x, z, angle]
 }
+
+// Sweep the bright turnout marker along the same route as the carriages.
 export function linePath(route) {
-  const list = []
+  const positions = [],
+    indices = []
   const a = route < 2 ? 9 : 18
+  const destination = route === 0 ? 0 : route === 3 ? 2 : 1
+  const sides = 6
   for (let i = 0; i < 36; i++) {
-    const [x, z] = locate(route === 0 ? 0 : route === 3 ? 2 : 1, a + 0.15 + i * 0.092)
-    list.push(new T.Vector3(x, 0.23, z))
+    const [x, z, angle] = locate(destination, a + 0.15 + i * 0.092)
+    for (let j = 0; j < sides; j++) {
+      const phase = (j * 2 * Math.PI) / sides
+      const offset = 0.085 * Math.cos(phase)
+      positions.push(
+        x + Math.sin(angle) * offset,
+        0.23 + 0.085 * Math.sin(phase),
+        z + Math.cos(angle) * offset,
+      )
+      if (!i) continue
+      const u = i * sides + j,
+        v = i * sides + ((j + 1) % sides)
+      indices.push(u - sides, u, v, u - sides, v, v - sides)
+    }
   }
-  return new T.TubeGeometry(new T.CatmullRomCurve3(list), 20, 0.085, 6)
+  return new R.Geometry({ positions, indices })
 }
 export function world() {
   const moss = '#98bf58',
@@ -164,13 +226,10 @@ export function world() {
   // Railway embankments and bridges.
   const posts = []
   for (const curve of tracks) {
-    const len = curve.getLength(),
-      n = Math.ceil(len / 0.36)
+    const n = Math.ceil(curve.length / 0.36)
     for (let i = 0; i <= n; i++) {
-      const p = curve.getPointAt(i / n),
-        t = curve.getTangentAt(i / n),
-        a = -Math.atan2(t.z, t.x)
-      const { x, z } = p
+      const { x, z, angle: a } = curve.sample(i / n)
+      const t = { x: Math.cos(a), z: -Math.sin(a) }
       posts.push([x, z])
       if (Math.abs(x) < 1.9) {
         box(x, 0.02, z, 0.52, 0.18, 1.07, wood, a)

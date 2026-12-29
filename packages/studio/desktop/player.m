@@ -398,7 +398,7 @@ static NSString *virtualKey(unsigned short code) {
         self.accessibilityHelp = VGLabel(VGMetadata()[@"instructions"]);
         _history = [NSMutableData data];
         _paused = YES;
-        _message = VGLabel(@"Ready\nClick to play|Начало\nНажми, чтобы играть");
+        _message = @"Ready\nClick to play";
 #ifdef VG_METAL
         if (_frame->nodeCount &&
             ![NSProcessInfo.processInfo.arguments containsObject:@"--smoke-view"]) {
@@ -443,7 +443,7 @@ static NSString *virtualKey(unsigned short code) {
         if (!VGStagePresent(_surface, _frame, _message)) {
             [_surface removeFromSuperview];
             _surface = nil;
-            _message = VGLabel(@"Display unavailable|Нет доступа к графике");
+            _message = @"Display unavailable";
             _paused = YES;
         }
     }
@@ -471,7 +471,7 @@ static NSString *virtualKey(unsigned short code) {
                   NSParagraphStyleAttributeName : center
               }];
     }
-    NSString *bottom = VGLabel(@"Esc pauses. Option-R restarts.|Esc — пауза. Option-R — сначала.");
+    NSString *bottom = @"Esc pauses. Option-R restarts.";
     NSString *help =
         [NSString stringWithFormat:@"%@   %@", VGLabel(VGMetadata()[@"instructions"]), bottom];
     [help drawInRect:NSMakeRect(13, self.bounds.size.height - 43, self.bounds.size.width - 26, 40)
@@ -506,19 +506,19 @@ static NSString *virtualKey(unsigned short code) {
 }
 - (void)toolbar {
     self.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
-    _play = [self control:@"pause.fill" text:@"Pause|Пауза" action:@selector(toggle:)];
+    _play = [self control:@"pause.fill" text:@"Pause" action:@selector(toggle:)];
     _back = [self control:@"gobackward"
-                     text:@"Go back one second|Назад на секунду"
+                     text:@"Go back one second"
                    action:@selector(back:)];
     _restart = [self control:@"arrow.counterclockwise"
-                        text:@"Start again|Начать заново"
+                        text:@"Start again"
                       action:@selector(restart:)];
     if (vg_recorded_count())
         _watch = [self control:@"play.rectangle"
-                          text:@"Play the original recording|Посмотреть исходную запись"
+                          text:@"Play the original recording"
                         action:@selector(watch:)];
     _save = [self control:@"square.and.arrow.down"
-                     text:@"Save inputs for Studio|Сохранить запись для Studio"
+                     text:@"Save inputs for Studio"
                    action:@selector(saveRun:)];
     _slider = [NSSlider sliderWithValue:0
                                minValue:0
@@ -527,7 +527,7 @@ static NSString *virtualKey(unsigned short code) {
                                  action:@selector(scrub:)];
     _slider.continuous = YES;
     _slider.trackFillColor = [NSColor colorWithSRGBRed:.96 green:.5 blue:.28 alpha:1];
-    _slider.accessibilityLabel = VGLabel(@"Recording position in ticks|Позиция в записи в шагах");
+    _slider.accessibilityLabel = @"Recording position in ticks";
     [self addSubview:_slider];
     _time = [NSTextField labelWithString:@"0.00"];
     _time.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightRegular];
@@ -563,7 +563,7 @@ static NSString *virtualKey(unsigned short code) {
         _showPlaying = playing;
         [self describe:_play
                   icon:playing ? @"pause.fill" : @"play.fill"
-                  text:playing ? @"Pause|Пауза" : @"Play|Играть"];
+                  text:playing ? @"Pause" : @"Play"];
     }
     NSUInteger total = self.count;
     _play.enabled = !_seeking;
@@ -574,9 +574,9 @@ static NSString *virtualKey(unsigned short code) {
     NSUInteger tick = _seeking ? _target : (_frame ? _frame->tick : 0);
     _slider.doubleValue = MIN(tick, total);
     _time.stringValue =
-        _frame ? [NSString stringWithFormat:@"%.2f %@", (double)tick / _frame->hz, VGLabel(@"s|с")]
+        _frame ? [NSString stringWithFormat:@"%.2f %@", (double)tick / _frame->hz, @"s"]
                : @"";
-    _time.toolTip = [NSString stringWithFormat:VGLabel(@"Tick %lu|Шаг %lu"), (unsigned long)tick];
+    _time.toolTip = [NSString stringWithFormat:@"Tick %lu", (unsigned long)tick];
     [self updateTitle];
     self.needsDisplay = YES;
 }
@@ -584,7 +584,7 @@ static NSString *virtualKey(unsigned short code) {
     _frame = NULL;
     _seeking = NO;
     _paused = YES;
-    _message = VGLabel(@"Runtime error\nOption-R to restart|Ошибка\nOption-R для перезапуска");
+    _message = @"Runtime error\nOption-R to restart";
     [self stateChanged];
 }
 - (void)finished {
@@ -593,9 +593,9 @@ static NSString *virtualKey(unsigned short code) {
         return;
     }
     if (_frame->result == VG_WON)
-        _message = VGLabel(@"You won\nClick to play again|Победа\nНажми для новой попытки");
+        _message = @"You won\nClick to play again";
     else if (_frame->result == VG_LOST)
-        _message = VGLabel(@"Try again\nClick to restart|Попробуй ещё раз\nНажми для перезапуска");
+        _message = @"Try again\nClick to restart";
     else
         _message = nil;
     [self stateChanged];
@@ -617,7 +617,7 @@ static NSString *virtualKey(unsigned short code) {
     [self releaseInput];
     if (_frame && _frame->result == VG_RUNNING) {
         _paused = !_paused;
-        _message = _paused ? VGLabel(@"Paused\nEsc to resume|Пауза\nEsc для продолжения") : nil;
+        _message = _paused ? @"Paused\nEsc to resume" : nil;
         [self stateChanged];
     }
 }
@@ -671,7 +671,7 @@ static NSString *virtualKey(unsigned short code) {
         _seeking = NO;
         [self finished];
     } else {
-        _message = VGLabel(@"Replaying inputs|Восстанавливаю запись");
+        _message = @"Replaying inputs";
         [self stateChanged];
     }
 }
@@ -726,10 +726,8 @@ static NSString *virtualKey(unsigned short code) {
     if (!data)
         return;
     NSSavePanel *panel = NSSavePanel.savePanel;
-    panel.title = VGLabel(@"Save recording|Сохранить запись");
-    panel.message = VGLabel(@"Open this file in Studio with the same project. It contains controls "
-                            @"and final values.|Открой файл с тем же проектом в Studio. Внутри "
-                            @"только команды и итоговые значения.");
+    panel.title = @"Save recording";
+    panel.message = @"Open this file in Studio with the same project. It contains controls and final values.";
     panel.nameFieldStringValue = @"recording.json";
     [panel beginSheetModalForWindow:self.window
                   completionHandler:^(NSModalResponse result) {
@@ -985,7 +983,7 @@ static NSString *virtualKey(unsigned short code) {
     [self.window makeFirstResponder:self.view];
     self.window.title = VGLabel(data[@"name"]);
     NSMenuItem *save = [NSApp.mainMenu.itemArray.firstObject.submenu
-        insertItemWithTitle:VGLabel(@"Save recording|Сохранить запись")
+        insertItemWithTitle:@"Save recording"
                      action:@selector(saveRun:)
               keyEquivalent:@"s"
                     atIndex:0];
@@ -1067,7 +1065,7 @@ int main(int argc, const char *argv[]) {
         [bar addItem:appItem];
         NSMenu *menu = [NSMenu new];
         [appItem setSubmenu:menu];
-        [menu addItemWithTitle:VGLabel(@"Quit|Выйти")
+        [menu addItemWithTitle:@"Quit"
                         action:@selector(terminate:)
                  keyEquivalent:@"q"];
         NSApp.mainMenu = bar;

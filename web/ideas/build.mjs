@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { zipSync, strToU8 } from 'fflate'
-import { compile, instantiate } from '../../src/index.mjs'
+import { compile, instantiate, version } from '../../src/index.mjs'
 import { file, page, code, html } from '../site/base.mjs'
 import { text, bundle } from '../../tools/build.mjs'
 import { experiments } from './experiments.mjs'
@@ -44,7 +44,7 @@ export async function buildExperiments() {
       throw Error('Non-finite experiment data in ' + spec.id)
     if (!Number.isFinite(result)) throw Error('Invalid experiment output in ' + spec.id)
     const request = [
-      'Build a working project in Veyra 0.2.0. Use the included example as a starting point.',
+      `Build a working project in Veyra ${version}. Use the included example as a starting point.`,
       'Interaction: ' + spec.pitch,
       'Current implementation: ' + spec.seed,
       'Design: ' + spec.why,

@@ -1,0 +1,177 @@
+// The courier can be drawn using these joint positions alone. The values
+// are in actor-local units relative to standing height, facing positive Z.
+// The scarf is a short strip in world space with fixed-length links.
+const POSE_IDLE = 0
+const POSE_WALK = 1
+const POSE_RUN = 2
+const POSE_RISE = 3
+const POSE_FALL = 4
+const POSE_GLIDE = 5
+const POSE_LAND = 6
+const POSE_LOW = 7
+
+state poseCode = 0
+state previousPose = 0
+state poseAge = 0
+state phase = .0
+state lean = .0
+state bank = .0
+state bob = .0
+state pelvis = .44
+state wingAmount = .0
+state strideAmount = .0
+state lowAmount = .0
+state lifted = .0
+state blink = .0
+state shoulderYaw = .0
+
+field leg[2] {
+    footY: real, footZ: real, angle: real, kneeY: real, kneeZ: real, ground: real,
+    elbowX: real, elbowY: real, elbowZ: real, handX: real, handY: real, handZ: real,
+}
+field ribbon[9] { x: real, y: real, z: real, lastX: real, lastY: real, lastZ: real }
+
+fn resetTail() {
+    for k in 0..9 {
+        let span = (.139 + .095 * real(k)) * stature
+        ribbon[k].x = px - span * sin(heading)
+        ribbon[k].z = pz - span * cos(heading)
+        ribbon[k].y = py + stature * (.733 - .034 * real(k))
+        ribbon[k].lastX = ribbon[k].x
+        ribbon[k].lastY = ribbon[k].y
+        ribbon[k].lastZ = ribbon[k].z
+    }
+}
+
+fn scarf() {
+    let sx = sin(heading)
+    let sz = cos(heading)
+    ribbon[0].x = px - .122 * stature * sx + .126 * stature * sz
+    ribbon[0].z = pz - .122 * stature * sz - .126 * stature * sx
+    ribbon[0].y = py + stature * (pelvis + .281 - .047 * lowAmount)
+    let air = min(9.0, speedNow) + wingAmount * 2.7
+    let time = real(tick) * POST_DT
+    for i in 1..9 {
+        let x = ribbon[i].x
+        let y = ribbon[i].y
+        let z = ribbon[i].z
+        let across = sin(time * 7.4 - real(i) * .45) * .00033
+        ribbon[i].x += (x - ribbon[i].lastX) * .931 -
+            sx * (.00036 + air * .00012) + sz * across
+        ribbon[i].z += (z - ribbon[i].lastZ) * .931 -
+            sz * (.00036 + air * .00012) - sx * across
+        ribbon[i].y += (y - ribbon[i].lastY) * .931 - .00069 + air * .00009
+        ribbon[i].y = max(ribbon[i].y, py + .1)
+        ribbon[i].lastX = x
+        ribbon[i].lastY = y
+        ribbon[i].lastZ = z
+    }
+    repeat 4 {
+        for j in 1..9 {
+            let i = j - 1
+            let dx = ribbon[j].x - ribbon[i].x
+            let dy = ribbon[j].y - ribbon[i].y
+            let dz = ribbon[j].z - ribbon[i].z
+            let d = max(.00001, length3(dx, dy, dz))
+            let scale = 1.0 - .090 * stature / d
+            let f = i == 0 ? .0 : .43
+            if i > 0 {
+                ribbon[i].x += dx * scale * f
+                ribbon[i].y += dy * scale * f
+                ribbon[i].z += dz * scale * f
+            }
+            ribbon[j].x -= dx * scale * (1.0 - f)
+            ribbon[j].y -= dy * scale * (1.0 - f)
+            ribbon[j].z -= dz * scale * (1.0 - f)
+        }
+    }
+}
+
+fn pose() {
+    var stateId = POSE_IDLE
+    if crouched {
+        stateId = POSE_LOW
+    }
+    else if wingOpen {
+        stateId = POSE_GLIDE
+    }
+    else if !grounded {
+        stateId = vy > .0 ? POSE_RISE : POSE_FALL
+    }
+    else if landing > 9 {
+        stateId = POSE_LAND
+    }
+    else if speedNow > speed * 1.04 {
+        stateId = POSE_RUN
+    }
+    else if speedNow > .16 {
+        stateId = POSE_WALK
+    }
+    if stateId != poseCode {
+        previousPose = poseCode
+        poseCode = stateId
+        poseAge = 0
+    }
+    poseAge += 1
+    let time = real(tick) * POST_DT
+    let pace = sat(speedNow / 7.2)
+    if grounded {
+        phase = fract((phase + speedNow * POST_DT * 3.13) / POST_TAU) * POST_TAU
+    }
+    strideAmount = damp(strideAmount, grounded ? sat(speedNow * .89) : .0, 17.0)
+    wingAmount = damp(wingAmount, wingOpen ? 1.0 : .0, 13.2)
+    lowAmount = damp(lowAmount, crouched ? 1.0 - lowHeight / stature : .0, 22.0)
+    lifted = damp(lifted, grounded ? .0 : 1.0, 17.0)
+    let shock = landForce * sin(real(landing) / 24.0 * 3.14159265)
+    let walk = sin(phase) * strideAmount
+    bob = .009 * sin(time * 3.27) + .031 * abs(walk)
+    pelvis = .466 + bob - .077 * shock - .704 * lowAmount
+    lean = .086 * pace + .36 * wingAmount + .85 * lowAmount + .18 * shock
+    bank = clamp(-turnNow * .22, -.43, .43) * pace
+    shoulderYaw = .17 * walk
+    blink = smooth(1.0 - abs(fract(time * .299) - .087) * 37.0)
+    for i in 0..2 {
+        let side = i == 0 ? -1.0 : 1.0
+        let swing = side * walk
+        let lift = max(.0, side * cos(phase)) * strideAmount
+        let run = 1.0 - lowAmount
+        let fz = (.155 + pace * .081) * swing * run + lifted * (side * .13 - .056)
+        let x = px + stature * (side * .083 * cos(heading) + fz * sin(heading))
+        let z = pz + stature * (-side * .083 * sin(heading) + fz * cos(heading))
+        let floor = floorAt(x, z, py + strideHeight)
+        let mount = grounded &&
+            floor > py - .235 ? clamp((floor - py) / stature, -.065, .149) : .0
+        leg[i].ground = damp(leg[i].ground, mount, 42.0)
+        let fy = .074 + lift * .154 * run +
+            lifted * (.103 - side * .038) + leg[i].ground
+        let dy = max(.03, pelvis - fy)
+        let dist = max(.03, length2(dy, fz))
+        let fold = sqrt(max(.0, .207 * .207 - .25 * dist * dist)) / dist
+        leg[i].footY = fy
+        leg[i].footZ = fz
+        leg[i].kneeY = pelvis - .5 * dy + fz * fold
+        leg[i].kneeZ = .5 * fz + dy * fold
+        leg[i].angle = -.216 * lift + .37 * lifted
+        leg[i].elbowX = side * (.183 + .099 * lifted + .05 * wingAmount)
+        leg[i].elbowY = pelvis + .097 + .19 * wingAmount + .076 * lifted
+        leg[i].elbowZ = -.102 * swing - .045 + .059 * wingAmount
+        leg[i].handX = side * (.158 + .199 * lifted + .025 * wingAmount)
+        leg[i].handY = pelvis - .017 + .064 * pace + .215 * lifted + .192 * wingAmount
+        leg[i].handZ = -.183 * swing + .055 + .064 * pace + .018 * wingAmount
+    }
+    scarf()
+}
+
+// In-place pose sampler for an outfit editor. The showcase owns a separate
+// instance, so scrubbing the cycle never advances the player's recording.
+pub fn showPose(mode: int) {
+    tick += 1
+    grounded = mode != POSE_RISE && mode != POSE_FALL && mode != POSE_GLIDE
+    wingOpen = mode == POSE_GLIDE
+    crouched = mode == POSE_LOW
+    vy = mode == POSE_RISE ? 3.5 : mode == POSE_FALL ? -3.1 : .0
+    speedNow = mode == POSE_RUN ? speed *
+        runRatio : mode == POSE_WALK ? speed : mode == POSE_GLIDE ? flightSpeed : .0
+    landing = mode == POSE_LAND ? 18 : 0
+    pose()
+}

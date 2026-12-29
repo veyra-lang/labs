@@ -1,5 +1,6 @@
-// Input edits are the roots of a breadth-first traversal. Count incoming
-// dirty edges, then visit only the affected cells in dependency order.
+// Use direct links in ordered forests and a heap when the tree fits.
+// Shared inputs and forward references need the general graph. A graph
+// edit counts dirty edges, then visits affected cells in dependency order.
 const CAP = 128
 
 field cell[CAP] {
@@ -21,6 +22,9 @@ state links = 0
 state writes = 0
 state touched = 0
 state cycle = -1
+state direct = false
+state expanded = false
+state layout = 0
 
 fn link(source: int, dest: int) {
     edge[links].dest = dest
@@ -29,19 +33,21 @@ fn link(source: int, dest: int) {
     links += 1
 }
 
-fn evaluate(i: int) {
-    if cell[i].op == 0 {
-        return
-    }
-    let x = cell[cell[i].a].value
-    let y = cell[cell[i].b].value
-    cell[i].value = match cell[i].op {
+fn arithmetic(op: int, x: double, y: double) -> double {
+    return match op {
         1 => x + y,
         2 => x - y,
         3 => x * y,
         4 => x / y,
         5 => min(x, y),
         _ => max(x, y)
+    }
+}
+
+fn evaluate(i: int) {
+    let op = cell[i].op
+    if op != 0 {
+        cell[i].value = arithmetic(op, cell[cell[i].a].value, cell[cell[i].b].value)
     }
 }
 
@@ -87,6 +93,9 @@ pub fn build(n: int) -> bool {
     if n < 1 || n > CAP {
         return false
     }
+    direct = false
+    expanded = false
+    layout = 0
     size = n
     links = 0
     cycle = -1
@@ -107,7 +116,109 @@ pub fn build(n: int) -> bool {
     return cycle < 0
 }
 
+// A fresh instance starts with zeroed links. For an ordered forest,
+// each input has at most one consumer. Pack that consumer and its
+// operation in one word. The sign of the sibling index preserves the
+// operand order for subtraction, division and exceptional values.
+// A shared input or a forward reference needs the general graph.
+pub fn prepare(n: int) -> bool {
+    if n < 1 || n > CAP || size != 0 {
+        return build(n)
+    }
+    for i in 0..n {
+        let op = cell[i].op
+        if op != 0 {
+            let a = cell[i].a
+            let b = cell[i].b
+            if a >= i || b >= i || a == b || edge[a].dest != 0 || edge[b].dest != 0 {
+                return build(n)
+            }
+            let route = (i << 3) | op
+            edge[a].dest = route
+            edge[b].dest = route
+            edge[a].next = b
+            edge[b].next = ~a
+            cell[i].value = arithmetic(op, cell[a].value, cell[b].value)
+        }
+    }
+    size = n
+    writes = n
+    touched = n
+    direct = true
+    return true
+}
+
+// A batch may have several paths converging at one formula. Materialize
+// the full adjacency lists once, before visiting any of those paths.
+// This form has at most one outgoing edge per node. The second half
+// of the edge array holds the entire expanded graph without replacing
+// the direct links used by future single edits.
+fn expand() {
+    expanded = true
+    links = CAP
+    for i in 0..size {
+        cell[i].head = -1
+    }
+    for i in 0..size {
+        if cell[i].op != 0 {
+            link(cell[i].a, i)
+            link(cell[i].b, i)
+        }
+    }
+}
+
+fn propagate(index: int, value: double) -> int {
+    var i = index
+    var x = value
+    var count = 0
+    while count < size {
+        cell[i].value = x
+        changed[count] = i
+        queue[count] = i
+        count += 1
+        let route = edge[i].dest
+        if route == 0 {
+            break
+        }
+        let other = edge[i].next
+        var y = 0.0f64
+        if other < 0 {
+            y = x
+            x = cell[~other].value
+        } else {
+            y = cell[other].value
+        }
+        x = match route & 7 {
+            1 => x + y,
+            2 => x - y,
+            3 => x * y,
+            4 => x / y,
+            5 => min(x, y),
+            _ => max(x, y)
+        }
+        i = route >>> 3
+    }
+    writes = count
+    touched = count
+    return count
+}
+
 pub fn update(n: int) {
+    if layout != 0 {
+        writes = updateTree(n)
+        touched = writes
+        return
+    }
+    if direct {
+        if n == 1 {
+            let i = queue[0]
+            propagate(i, cell[i].value)
+            return
+        }
+        if !expanded {
+            expand()
+        }
+    }
     var top = 0
     for k in 0..n {
         let i = queue[k]
@@ -134,4 +245,268 @@ pub fn update(n: int) {
     }
     touched = top
     order(top)
+}
+
+pub fn change(index: int, value: double) -> int {
+    if layout != 0 {
+        let p = edge[CAP + index].dest
+        writes = foldMixed(p, value)
+        touched = writes
+        traceTree(p)
+        return writes
+    }
+    if direct {
+        return propagate(index, value)
+    }
+    cell[index].value = value
+    queue[0] = index
+    update(1)
+    return writes
+}
+
+// Number a binary heap from the end of the buffer. This leaves input
+// values before their formulas and puts siblings in adjacent slots.
+// With a power-of-two capacity, the parent of p is CAP/2 + floor(p/2).
+// The root occupies CAP - 2. A sparse tree may need more slots than
+// the current allocation even when the number of cells is small.
+// Finish both maps before moving a value, so refusal leaves the direct
+// links usable. The adapter requests this layout on a fresh instance.
+// An operator code selects a uniform fold. Code 7 means mixed formulas.
+pub fn packTree() -> int {
+    if layout != 0 {
+        return layout
+    }
+    if !direct || expanded || size < 2 {
+        return 0
+    }
+    if CAP > (1 << 24) || (CAP & (CAP - 1)) != 0 {
+        return 0
+    }
+    // Complement pending slots so zero still means unassigned.
+    var family = 0
+    let offset = CAP - 1 - size
+    var linear = true
+    edge[CAP + size - 1].dest = ~(CAP - 2)
+    for row in 0..size {
+        let i = size - 1 - row
+        let p = ~edge[CAP + i].dest
+        if p < 0 {
+            return 0
+        } // Another root in a disconnected forest.
+        if p != i + offset {
+            linear = false
+        }
+        edge[CAP + i].dest = p
+        let op = cell[i].op
+        // Reserve the low 24 bits for the ID. Pack its operator above it
+        // so a mixed path needs only one lookup.
+        edge[CAP + p].next = i | (op << 24)
+        if op != 0 {
+            if p < CAP / 2 {
+                return 0
+            }
+            if family == 0 {
+                family = op
+            }
+            if family != op {
+                family = 7
+            }
+            let left = (p * 2) & (CAP - 1)
+            edge[CAP + cell[i].a].dest = ~left
+            edge[CAP + cell[i].b].dest = ~(left + 1)
+        }
+    }
+
+    // A contiguous layout needs at most one backward copy. Return
+    // a negative family number so the host can slice this interval.
+    if linear {
+        if offset != 0 {
+            for j in 0..size {
+                let i = size - 1 - j
+                cell[i + offset].value = cell[i].value
+            }
+        }
+        layout = -family
+        return layout
+    }
+
+    // Move values in place. Each logical cell has one destination,
+    // so a chain ends at an empty slot or a value we have already moved.
+    for i in 0..size {
+        var k = i
+        var x = cell[k].value
+        while k < size && !cell[k].dirty {
+            cell[k].dirty = true
+            let dest = edge[CAP + k].dest
+            let old = cell[dest].value
+            cell[dest].value = x
+            x = old
+            k = dest
+        }
+    }
+    for i in 0..size {
+        cell[i].dirty = false
+    }
+    layout = family
+    return layout
+}
+
+// A subscriber receives the original IDs in leaf-to-root order.
+pub fn traceTree(index: int) {
+    var p = index
+    var i = 0
+    while p < CAP - 1 {
+        changed[i] = edge[CAP + p].next & (CAP - 1)
+        p = (CAP / 2) | (p >>> 1)
+        i += 1
+    }
+}
+
+// The host supplies distinct, validated input IDs. Count affected
+// operands first. Evaluate each formula when its last operand arrives.
+// This preserves the queue order of the general dependency traversal.
+fn updateTree(n: int) -> int {
+    for i in 0..n {
+        changed[i] = queue[i]
+    }
+    var read = 0
+    var open = n
+    while read < open {
+        let parent = edge[changed[read]].dest >>> 3
+        if parent != 0 {
+            if cell[parent].todo == 0 {
+                changed[open] = parent
+                open += 1
+            }
+            cell[parent].todo += 1
+        }
+        read += 1
+    }
+    read = 0
+    open = n
+    while read < open {
+        let i = queue[read]
+        changed[read] = i
+        let parent = edge[i].dest >>> 3
+        if parent != 0 {
+            cell[parent].todo -= 1
+            if cell[parent].todo == 0 {
+                let p = edge[CAP + parent].dest
+                let a = (2 * p) & (CAP - 1)
+                cell[p].value = arithmetic(cell[parent].op,
+                    cell[a].value, cell[a + 1].value)
+                queue[open] = parent
+                open += 1
+            }
+        }
+        read += 1
+    }
+    return open
+}
+
+// A position determines both the sibling and the depth. The integer
+// complement within CAP gives its one-based heap number. Its bit length
+// counts the changed input and every ancestor, including the root.
+pub fn foldMixed(index: int, value: double) -> int {
+    var p = index
+    var x = value
+    cell[p].value = x
+    while p < CAP - 2 {
+        let y = cell[(p ^ 1) & (CAP - 1)].value
+        let up = (CAP / 2) | (p >>> 1)
+        let op = edge[CAP + up].next >>> 24
+        x = match op {
+            1 => x + y,
+            2 => (p & 1) != 0 ? y - x : x - y,
+            3 => x * y,
+            4 => (p & 1) != 0 ? y / x : x / y,
+            5 => min(x, y),
+            _ => max(x, y)
+        }
+        p = up
+        cell[p & (CAP - 1)].value = x
+    }
+    return 32 - clz(index ^ (CAP - 1))
+}
+
+// Uniform trees dispatch once per edit. Keep a running value through
+// all levels. Subtraction and division use the child's position to
+// preserve the original operand order. The slots keep their full
+// double precision and all intermediate formulas remain observable.
+pub fn foldAdd(index: int, value: double) -> int {
+    var p = index
+    var x = value
+    cell[p].value = x
+    while p < CAP - 2 {
+        let y = cell[(p ^ 1) & (CAP - 1)].value
+        x = x + y
+        p = (CAP / 2) | (p >>> 1)
+        cell[p & (CAP - 1)].value = x
+    }
+    return 32 - clz(index ^ (CAP - 1))
+}
+
+pub fn foldSubtract(index: int, value: double) -> int {
+    var p = index
+    var x = value
+    cell[p].value = x
+    while p < CAP - 2 {
+        let y = cell[(p ^ 1) & (CAP - 1)].value
+        x = (p & 1) != 0 ? y - x : x - y
+        p = (CAP / 2) | (p >>> 1)
+        cell[p & (CAP - 1)].value = x
+    }
+    return 32 - clz(index ^ (CAP - 1))
+}
+
+pub fn foldMultiply(index: int, value: double) -> int {
+    var p = index
+    var x = value
+    cell[p].value = x
+    while p < CAP - 2 {
+        let y = cell[(p ^ 1) & (CAP - 1)].value
+        x = x * y
+        p = (CAP / 2) | (p >>> 1)
+        cell[p & (CAP - 1)].value = x
+    }
+    return 32 - clz(index ^ (CAP - 1))
+}
+
+pub fn foldDivide(index: int, value: double) -> int {
+    var p = index
+    var x = value
+    cell[p].value = x
+    while p < CAP - 2 {
+        let y = cell[(p ^ 1) & (CAP - 1)].value
+        x = (p & 1) != 0 ? y / x : x / y
+        p = (CAP / 2) | (p >>> 1)
+        cell[p & (CAP - 1)].value = x
+    }
+    return 32 - clz(index ^ (CAP - 1))
+}
+
+pub fn foldMin(index: int, value: double) -> int {
+    var p = index
+    var x = value
+    cell[p].value = x
+    while p < CAP - 2 {
+        let y = cell[(p ^ 1) & (CAP - 1)].value
+        x = min(x, y)
+        p = (CAP / 2) | (p >>> 1)
+        cell[p & (CAP - 1)].value = x
+    }
+    return 32 - clz(index ^ (CAP - 1))
+}
+
+pub fn foldMax(index: int, value: double) -> int {
+    var p = index
+    var x = value
+    cell[p].value = x
+    while p < CAP - 2 {
+        let y = cell[(p ^ 1) & (CAP - 1)].value
+        x = max(x, y)
+        p = (CAP / 2) | (p >>> 1)
+        cell[p & (CAP - 1)].value = x
+    }
+    return 32 - clz(index ^ (CAP - 1))
 }

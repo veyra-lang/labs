@@ -34,6 +34,7 @@ export class Attribute extends Resource {
     super()
     if (
       !ArrayBuffer.isView(array) ||
+      !Number.isInteger(array.length) ||
       !Number.isInteger(itemSize) ||
       itemSize < 1 ||
       itemSize > 16 ||
@@ -44,53 +45,88 @@ export class Attribute extends Resource {
     this.itemSize = itemSize
     this.normalized = normalized
     this.usage = 35044
+    this.stride = itemSize
+    this.offset = 0
+    this.updateRanges = []
   }
   get count() {
-    return this.array.length / this.itemSize
+    return this.array.length / this.stride
   }
   setUsage(mode) {
     this.usage = mode
     return this
   }
+  clearUpdateRanges() {
+    this.updateRanges.length = 0
+    return this
+  }
+  addUpdateRange(start, count) {
+    if (
+      !Number.isSafeInteger(start) ||
+      !Number.isSafeInteger(count) ||
+      start < 0 ||
+      count < 0 ||
+      count > this.array.length - start
+    )
+      throw RangeError('Outside attribute storage')
+    if (!count) return this
+    // Keep sorted, disjoint component intervals. Adjacent writes share one transfer.
+    const ranges = this.updateRanges
+    let end = start + count,
+      i = 0
+    while (i < ranges.length && ranges[i + 1] < start) i += 2
+    let j = i
+    while (j < ranges.length && ranges[j] <= end) {
+      start = Math.min(start, ranges[j])
+      end = Math.max(end, ranges[j + 1])
+      j += 2
+    }
+    if (i === ranges.length) ranges.push(start, end)
+    else if (i + 2 === j) {
+      ranges[i] = start
+      ranges[i + 1] = end
+    } else ranges.splice(i, j - i, start, end)
+    return this
+  }
   getComponent(i, j) {
-    return this.array[i * this.itemSize + j]
+    return this.array[i * this.stride + this.offset + j]
   }
   setComponent(i, j, v) {
-    this.array[i * this.itemSize + j] = v
+    this.array[i * this.stride + this.offset + j] = v
     return this
   }
   getX(i) {
-    return this.array[i * this.itemSize]
+    return this.array[i * this.stride + this.offset]
   }
   getY(i) {
-    return this.array[i * this.itemSize + 1]
+    return this.array[i * this.stride + this.offset + 1]
   }
   getZ(i) {
-    return this.array[i * this.itemSize + 2]
+    return this.array[i * this.stride + this.offset + 2]
   }
   getW(i) {
-    return this.array[i * this.itemSize + 3]
+    return this.array[i * this.stride + this.offset + 3]
   }
   setX(i, n) {
-    this.array[i * this.itemSize] = n
+    this.array[i * this.stride + this.offset] = n
     return this
   }
   setY(i, n) {
-    this.array[i * this.itemSize + 1] = n
+    this.array[i * this.stride + this.offset + 1] = n
     return this
   }
   setZ(i, n) {
-    this.array[i * this.itemSize + 2] = n
+    this.array[i * this.stride + this.offset + 2] = n
     return this
   }
   setXY(i, x, y) {
-    const k = i * this.itemSize
+    const k = i * this.stride + this.offset
     this.array[k] = x
     this.array[k + 1] = y
     return this
   }
   setXYZ(i, x, y, z) {
-    const k = i * this.itemSize
+    const k = i * this.stride + this.offset
     this.array[k] = x
     this.array[k + 1] = y
     this.array[k + 2] = z
@@ -98,7 +134,7 @@ export class Attribute extends Resource {
   }
   setXYZW(i, x, y, z, w) {
     this.setXYZ(i, x, y, z)
-    this.array[i * this.itemSize + 3] = w
+    this.array[i * this.stride + this.offset + 3] = w
     return this
   }
   set(array, offset = 0) {
@@ -107,6 +143,84 @@ export class Attribute extends Resource {
   }
   clone() {
     return new Attribute(this.array.slice(), this.itemSize, this.normalized).setUsage(this.usage)
+  }
+}
+// An instanced attribute advances once per draw instance, with no matrix requirement.
+// An interleaved buffer can expose several fields backed by one GPU allocation.
+export class InstanceAttribute extends Attribute {
+  constructor(array, itemSize, normalized = false) {
+    super(array, itemSize, normalized)
+    this.divisor = 1
+  }
+  clone() {
+    return new InstanceAttribute(this.array.slice(), this.itemSize, this.normalized).setUsage(
+      this.usage,
+    )
+  }
+}
+export class InstanceBuffer extends Attribute {
+  constructor(array, stride = 8) {
+    super(array, stride)
+  }
+  field(size = 4, offset = 0, normalized = false) {
+    if (
+      !Number.isInteger(size) ||
+      size < 1 ||
+      size > 4 ||
+      !Number.isInteger(offset) ||
+      offset < 0 ||
+      size + offset > this.stride
+    )
+      throw RangeError('Expected a complete instance field')
+    return new InstanceField(this, size, offset, normalized)
+  }
+  clone() {
+    return new InstanceBuffer(this.array.slice(), this.stride).setUsage(this.usage)
+  }
+}
+class InstanceField extends InstanceAttribute {
+  constructor(source, size, offset, normalized) {
+    super(source.array, source.stride, normalized)
+    this.data = source
+    this.itemSize = size
+    this.offset = offset
+  }
+  setUsage(mode) {
+    this.data.setUsage(mode)
+    return this
+  }
+  set needsUpdate(value) {
+    this.data.needsUpdate = value
+  }
+  clearUpdateRanges() {
+    this.data.clearUpdateRanges()
+    return this
+  }
+  addUpdateRange(start, count) {
+    // Component positions on a field refer to its shared interleaved buffer.
+    this.data.addUpdateRange(start, count)
+    return this
+  }
+  set(values, offset = 0) {
+    if (
+      !Number.isInteger(offset) ||
+      offset < 0 ||
+      values.length > this.count * this.itemSize - offset
+    )
+      throw RangeError('Outside instance field')
+    for (let i = 0; i < values.length; i++) {
+      const n = i + offset
+      this.setComponent(Math.floor(n / this.itemSize), n % this.itemSize, values[i])
+    }
+    return this
+  }
+  clone(shared) {
+    let copy = shared?.get(this.data)
+    if (!copy) {
+      copy = this.data.clone()
+      shared?.set(this.data, copy)
+    }
+    return copy.field(this.itemSize, this.offset, this.normalized)
   }
 }
 export class FloatAttribute extends Attribute {
@@ -130,6 +244,7 @@ export class Geometry extends Resource {
     super()
     this.attributes = Object.create(null)
     this.index = null
+    this.instanceCount = undefined
     this.groups = []
     this.drawRange = { start: 0, count: Infinity }
     this.boundingBox = null
@@ -292,7 +407,9 @@ export class Geometry extends Resource {
   }
   clone() {
     const g = new Geometry()
-    for (const [name, v] of Object.entries(this.attributes)) g.setAttribute(name, v.clone())
+    g.instanceCount = this.instanceCount
+    const shared = new Map()
+    for (const [name, v] of Object.entries(this.attributes)) g.setAttribute(name, v.clone(shared))
     if (this.index) g.setIndex(this.index.clone())
     g.drawRange = { ...this.drawRange }
     g.groups = this.groups.map(row => ({ ...row }))
@@ -302,7 +419,13 @@ export class Geometry extends Resource {
   toNonIndexed() {
     if (!this.index) return this.clone()
     const g = new Geometry()
+    g.instanceCount = this.instanceCount
+    const shared = new Map()
     for (const [name, v] of Object.entries(this.attributes)) {
+      if (v.divisor) {
+        g.setAttribute(name, v.clone(shared))
+        continue
+      }
       const size = v.itemSize,
         a = new v.array.constructor(this.index.count * size)
       for (let i = 0; i < this.index.count; i++) {

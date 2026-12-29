@@ -8,7 +8,6 @@ export const gameNotes = {
       'generate and explain share a rejection test. push and pop support perft and short search. seek restores a packed position including en passant and castling rights.',
     pitch:
       'Try a move that exposes your king. Trace the attack, then turn a losing line around against a local opponent.',
-    ru: 'Попробуй открыть своего короля. Проследи линию удара, отмени ход и переиграй партию против компьютера.',
     design:
       'One Veyra move generator drives the board, the opponent and the explanation of a rejected move. A rejected castle supplies the attacked square and the attacker. Six independent perft positions check the generator, including 4,865,609 move paths over five plies from the initial position.',
     alternative:
@@ -26,7 +25,6 @@ export const gameNotes = {
       'fold joins four wings. survey searches the connected graph. step moves the player, while mark and remember preserve the history of the visited rooms.',
     pitch:
       'Recover three tapes on a floor that changes its corridors after every pickup. Your chalk survives. Your map goes out of date.',
-    ru: 'Найди три кассеты и вернись к лифту. После каждой находки проходы меняются. Твои метки останутся, а план устареет.',
     design:
       'A recursive Veyra function joins four smaller wings at each scale. At least three of their four seams stay open, keeping the whole floor connected. One four-bit door mask drives movement, the remembered map and the geometry built by the host.',
     alternative:
@@ -44,7 +42,6 @@ export const gameNotes = {
       'collect gathers 20,832 demonstrations. learn trains 97 parameters. steer evaluates one axis at a time. flyPair and wingCross resolve both lanes.',
     pitch:
       'Teach a wingman to fly. Take the turquoise lane, meet your partner at each gate and unlock a shorter route together.',
-    ru: 'Обучи напарника. Проходи бирюзовые кольца, пока он летит сквозь розовые. Совместные попадания откроют короткий путь.',
     design:
       'One fixed 120 Hz Veyra simulation accepts manual steering, the training controller or the learned policy. In the paired course it interpolates both crossings at the gate plane. Two joint hits in three open a gold route. Each successful shortcut shortens all remaining gate depths by 90 metres.',
     alternative:
@@ -52,7 +49,7 @@ export const gameNotes = {
     experiment:
       'Choose Fly pair and train in the browser. Compare the steering error for the two weight formats. Start a paired flight and select each turquoise marker. Take a gold shortcut, rewind past it and choose the regular gate instead. Replay uses both recorded steering streams.',
     limit:
-      'Training and evaluation share a course generator. The paired run puts both ships on one longitudinal clock and tests their lateral steering. It is an arcade model. The sea, camera and aircraft are drawn by the JavaScript host and Three.js.',
+      'Training and evaluation share a course generator. The paired run puts both ships on one longitudinal clock and tests their lateral steering. It is an arcade model. The Veyra renderer draws the sea and aircraft from the chase camera.',
   },
   rail: {
     measure:
@@ -62,7 +59,6 @@ export const gameNotes = {
       'sell creates through tickets, unload starts a transfer, board handles waiting passengers, and terminate checks the actual destination.',
     pitch:
       'A late connection is holding up the express. Keep the platform clear and get every passenger home.',
-    ru: 'Экспресс ждёт пересадку, за ним уже очередь. Переводи стрелки и помоги всем добраться домой.',
     design:
       'In Veyra a ticket keeps its destination when its owner changes trains. The simulation moves travellers from carriage to platform to a later service and checks their actual terminus. The same tick keeps the points locked until the last coach clears. Open Tickets to inspect the four times for a passenger who changed trains. The exported Veyra test checks every ticket against the actual result.',
     alternative:
@@ -75,7 +71,6 @@ export const gameNotes = {
   echo: {
     pitch:
       'Record a getaway, rewind and give your past self the diamond before the courier leaves.',
-    ru: 'Запиши путь отхода, вернись за алмазом и передай его себе из прошлого до ухода курьера.',
     design:
       'Five takes share 720 clock ticks each. Veyra records two coordinates per sample, so the five routes occupy 28,800 payload bytes. Pressure plates read live and recorded positions at the same tick. The gem has exactly one owner and passes only when both actors meet.',
     alternative:
@@ -93,7 +88,6 @@ export const gameNotes = {
   runes: {
     pitch:
       'Teach the forest your handwriting. Raise a ridge, split a stream and send lightning along the wet roots.',
-    ru: 'Обучи книгу своему почерку. Подними гору, направь поток к корням и проведи по воде молнию.',
     design:
       'Veyra normalises a stroke into twenty points, then a local classifier checks it against three learned gestures. The recognised summit changes the terrain. Forty-eight falling drops trace the slopes and mark a 41-cell channel. A bolt reaches a root only across a continuous wet path.',
     alternative:
@@ -111,7 +105,6 @@ export const gameNotes = {
   deep: {
     pitch:
       'Turn off your lamp, send a short pulse through the dark and catch a wave of living light before the bells scatter.',
-    ru: 'Выключи фонарь и дай короткую вспышку. Сними волну свечения, пока медузы не разбежались.',
     design:
       'Nine projected bell centres determine framing, exposure and which animals are actually in the shot. Each flash builds a small graph from their positions. The earliest arrival time sets when a neighbour glows. The score rises only by the improvement over the best photo of that species.',
     alternative:
@@ -129,7 +122,6 @@ export const gameNotes = {
   silk: {
     pitch:
       'Wrap your scarf around a stone peg. The swing tightens. Release from the last spring spar and land on the far ledge.',
-    ru: 'Обогни шарфом выступ, чтобы укоротить дугу. Отпусти последнюю ветку вовремя и приземлись на другом берегу.',
     design:
       'Veyra checks a one-sided rope constraint at 120 Hz. When the scarf wraps a peg, the distance from the branch to the peg is subtracted from the free radius. The final spar adds an upward impulse on a timed release. A separate landing test checks foot height at the cliff face.',
     alternative:
@@ -147,7 +139,6 @@ export const gameNotes = {
   glass: {
     pitch:
       'Turn mirrors to mix stained-glass colours. In the last two chambers, delay the early beams until all their pulses arrive together.',
-    ru: 'Поворачивай зеркала и смешивай цвета. В двух последних залах задержи ранние лучи, чтобы все импульсы пришли одновременно.',
     design:
       'Veyra packs the three primary colours into a bit set. Each directed edge accepts a primary at most once, bounding the queue at 588 entries. The two timed chambers also count one beat per cell and one extra beat per reflection. Matching colours alone cannot light the final pane.',
     alternative:
@@ -165,7 +156,6 @@ export const gameNotes = {
   frost: {
     pitch:
       'An arctic fox stole the post. Stop it on its way back, then collect the missing letters from the snow.',
-    ru: 'Полярный лис похитил почту. Перехвати его на обратном пути и подбери мешок с письмами в снегу.',
     design:
       'Eight letters move between the depot, carriers, dropped bags and the forest. The simulation checks that the counts still sum to eight. A tower targets escaping carriers first. Preview circles and live targeting share one range calculation.',
     alternative:
@@ -183,7 +173,6 @@ export const gameNotes = {
   cards: {
     pitch:
       'Seal two laws before facing the king, then share a challenge number and try to win the crown in fewer turns.',
-    ru: 'Закрепи два закона до встречи с королём. Поделись кодом испытания и попробуй завоевать корону за меньшее число ходов.',
     design:
       'A playable card must be in your hand, affordable and effective. An edict binds both sides. Separate Veyra random streams select cards, shuffle your hand and plan the enemy’s moves. Each audience starts with the same deal for both players, even if one of them won the last fight sooner.',
     alternative:
@@ -206,7 +195,6 @@ export const gameNotes = {
       'tune and step decode the carriers. later records the previous bearings. locate solves the two normal equations. predict compares the moving vessel with the cutter range and mark checks both time and position.',
     pitch:
       'Catch three distress signals. Plot the ship, compare two reports six minutes apart and dispatch a cutter to meet it.',
-    ru: 'Настройся на три сигнала бедствия. Найди судно по двум сводкам с интервалом шесть минут и выбери время перехвата.',
     design:
       'Veyra stores each station’s frequency, lock and direction together. Two sets of three directions give two positions by least squares. The module derives a velocity and solves for the first time a cutter can reach the moving vessel. The graph and map use that same prediction.',
     alternative:
@@ -224,7 +212,6 @@ export const gameNotes = {
       'inspect marks overlaps, time-window violations and queue inversions. plan fills a suffix cost table. apply commits a feasible schedule and checks every tick again.',
     pitch:
       'Two devices need the same wire. Fix their timing by hand, pin a deadline and check the smallest possible repair.',
-    ru: 'У двух устройств общая линия. Сдвинь передачу вручную, закрепи время старта и проверь минимальную цену исправления.',
     design:
       'A Veyra field stores the 12 request slots in columns. A second field holds the measured state of each tick. The planner walks backwards through the queue. At each free time it chooses between waiting and sending the next packet. Each table entry compares two costs.',
     alternative:
@@ -242,7 +229,6 @@ export const gameNotes = {
       'calibration sets up a frequency map without a waveform. estimate computes the response. For local files, spectrogram uses 192 overlapping transforms, filterBlock carries state and fadeBlock blends inside the selection.',
     pitch:
       'Find a hum on a silent frequency map. Open a local WAV to isolate a noisy section and keep the original rate and channels.',
-    ru: 'Разбери гул на карте частот без звука. Для своей записи WAV выдели участок, обработай его и сохрани исходную частоту и каналы.',
     design:
       'A moving ridge shows an accelerating motor. A stationary stripe begins at four seconds. The viewer predicts the effect of a forward and backward filter across the selected band. When a WAV is loaded, the same interface displays measured levels and a moving window.',
     alternative:
@@ -260,7 +246,6 @@ export const gameNotes = {
       'hatch extracts line segments. plan compares routes without changing the drawing. shortest enumerates small subsets. chain indexes both endpoints in spatial buckets. exchange reverses local runs. seek locates the pen by distance.',
     pitch:
       'Turn a photograph into pen strokes. Watch the plotter lift, reverse and retrace its path. Keep the same marks with a shorter journey between them.',
-    ru: 'Преврати фотографию в штрихи. Сравни движения поднятого пера и сохрани тот же рисунок с более короткими переходами в SVG.',
     design:
       'Veyra keeps one list of inked segments and two lists of signed references. Reversing a reference changes direction alone. The stroke count, pen-down distance and colours stay fixed. A browser test reads both SVG files and compares every undirected mark, including duplicates.',
     alternative:
@@ -278,7 +263,6 @@ export const gameNotes = {
       'p2Step predicts motion, projects links and contacts, then checks sustained strain. add charges for a strip. step drives the train and records the deck. seek reconstructs an earlier tick without erasing the trace.',
     pitch:
       'Fold paper beams, roll a toy mail train over five crossings and rewind a torn rail to find the first weak joint.',
-    ru: 'Сложи бумажные балки для почтового поезда. Пройди пять переправ и перемотай испытание до первого прогиба или разрыва.',
     design:
       'The same Veyra physics kernel can be loaded on its own or compiled with the game. Each wheel applies its load to the two ends of the moving rail beneath it. A fold can push or pull. A ribbon only pulls. The first bend and tear remain marked after rewinding.',
     alternative:

@@ -9,7 +9,6 @@ export const scienceNotes = {
       'fluid sets the inlet and relaxation rate. protect reserves the measurement area. stroke charges new wall cells. advance moves nine populations per site. measure returns mean speed and records the peak.',
     pitch:
       'Shelter a patch of air with 640 wall cells. Test two designs in the same current and find out whether a lower average hides a stronger gust.',
-    ru: 'Защити участок от ветра стенкой из 640 ячеек. Сравни два варианта в одном потоке и проверь, не скрывает ли низкая средняя скорость сильный порыв.',
     design:
       'Draw a rectangle and two arrangements of walls. Veyra keeps the target and a three-cell margin clear. Each design starts from the same inlet, viscosity, obstacle and initial disturbance. After 720 steps, twelve measurements cover every target cell at intervals of 30 steps. The CSV includes all observations.',
     alternative:
@@ -27,7 +26,6 @@ export const scienceNotes = {
       'centres moves the prescribed cores. step integrates every tracer. selectAt ranks visible stars under the pointer. fork copies their positions and velocities. follow advances an alternate path and records the 3D separation.',
     pitch:
       'Pick eight stars, remove the blue core and rewind. Follow the same stars from the same instant under two different gravitational fields.',
-    ru: 'Выбери восемь звёзд и убери синее ядро. Перемотай время назад и сравни, как у тех же звёзд меняются траектории под действием двух разных полей тяготения.',
     design:
       'Veyra projects the stars into the current camera view and selects up to eight near a tap. Each has a second trajectory with the other core setting. Both start with the same position and velocity. Mint circles trace two cores. Pink diamonds trace one. The distance is the mean of the three-dimensional gaps between matching stars.',
     alternative:
@@ -45,7 +43,6 @@ export const scienceNotes = {
       'synth adds grain, integer camera shifts and a moving balloon. register searches translations. detect compares local colour averages and rejects inconsistent donors. stack combines the remaining samples and scores the selected exposure.',
     pitch:
       'Keep one balloon sharp while eight night shots clean up the sky. Inspect the mask, pick another instant or combine your own local burst.',
-    ru: 'Сохрани воздушный шар резким, пока восемь кадров очищают небо от шума. Проверь маску, выбери другой момент или загрузи свою серию снимков.',
     design:
       'The chosen frame defines the output coordinates, so it is available even at the edges. Veyra compares aligned 3 × 3 colour averages and records which exposures differ. When at least half disagree, the anchor is kept exactly. Elsewhere only matching exposures contribute. A short gap-filling pass protects thin details.',
     alternative:

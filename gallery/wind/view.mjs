@@ -11,24 +11,15 @@ const ice = '#b0dee8',
 const initial = { speed: 0.097, nu: 0.028 }
 export default async function wind(app) {
   document.body.classList.add('wind')
-  const { g, a, e, tr, $ } = app
+  const { g, a, e, $ } = app
   app.$('area').setAttribute('role', 'main')
-  app.localize(() => {
-    app.$('area').setAttribute('aria-label', tr('Аэротруба', 'Wind tunnel'))
-  })
-  app.localize(() => {
-    document
-      .querySelector('.home')
-      .setAttribute('aria-label', tr('Veyra · Галерея', 'Veyra · Gallery'))
-  })
-  app.localize(() => {
-    $('lang').setAttribute('aria-label', tr('EN · Switch to English', 'RU · По-русски'))
-  })
+
+  app.$('area').setAttribute('aria-label', 'Wind tunnel')
+
+  document.querySelector('.home').setAttribute('aria-label', 'Veyra · Gallery')
+
   const render = visual(app)
-  const names = app.labels(
-    ['Завихрённость', 'Скорость', 'Плотность'],
-    ['Vorticity', 'Speed', 'Density'],
-  )
+  const names = ['Vorticity', 'Speed', 'Density']
   let kind = 0,
     mode = 0,
     view = 0,
@@ -42,7 +33,6 @@ export default async function wind(app) {
     dirty = true
   let pair = null,
     trial = null,
-    anchor = null,
     results = null,
     paused = false
   const zone = () => [e.zoneX.value, e.zoneY.value, e.zoneW.value, e.zoneH.value]
@@ -50,10 +40,7 @@ export default async function wind(app) {
   const plan = () => e.choice.value
   function part(tag, text, cls = '') {
     const node = document.createElement(tag)
-    if (typeof text === 'function')
-      app.localize(() => {
-        node.textContent = text()
-      })
+    if (typeof text === 'function') node.textContent = text()
     else node.textContent = text
     node.className = cls
     app.bar.append(node)
@@ -94,27 +81,17 @@ export default async function wind(app) {
     meter.textContent = 'A ' + a.costs[0] + ' · B ' + a.costs[1] + ' / ' + allowance
     meter.style.setProperty('--used', (100 * a.costs[plan()]) / allowance + '%')
     copy.textContent = plan() ? 'B → A' : 'A → B'
-    copy.title = tr('Скопировать в другой вариант', 'Copy into the other design')
+    copy.title = 'Copy into the other design'
     empty.disabled = a.costs[plan()] === 0
-    run.textContent = trial
-      ? tr('Остановить', 'Cancel')
-      : pair
-        ? tr('К рисунку', 'Back to drawing')
-        : tr('Сравнить A и B', 'Compare A and B')
+    run.textContent = trial ? 'Cancel' : pair ? 'Back to drawing' : 'Compare A and B'
     csv.hidden = !pair
     if (!trial) progress.hidden = true
     result.hidden = !pair
     if (pair) {
       const corrected = pair.some(item => item.repairs > 0)
       result.textContent = corrected
-        ? tr(
-            'Есть сбросы ячеек. Уменьшите скорость.',
-            'Cell resets occurred. Lower the inlet speed.',
-          )
-        : tr('B к A · средняя ', 'B vs A · mean ') +
-          changeLabel(pair, 'mean') +
-          tr(' · пик ', ' · peak ') +
-          changeLabel(pair, 'peak')
+        ? 'Cell resets occurred. Lower the inlet speed.'
+        : 'B vs A · mean ' + changeLabel(pair, 'mean') + ' · peak ' + changeLabel(pair, 'peak')
     }
     if (paused || pair) draw()
   }
@@ -168,22 +145,21 @@ export default async function wind(app) {
     const current = (trial = new AbortController())
     progress.hidden = false
     progress.dataset.percent = '0%'
-    progress.textContent = tr('Сравнение · 0%', 'Comparing · 0%')
+    progress.textContent = 'Comparing · 0%'
     status()
     const config = configuration(app.vm)
     try {
       const data = await compare(config, current.signal, n => {
         if (trial === current) {
           progress.dataset.percent = Math.round(n * 100) + '%'
-          progress.textContent = tr('Сравнение · ', 'Comparing · ') + progress.dataset.percent
+          progress.textContent = 'Comparing · ' + progress.dataset.percent
         }
       })
       if (trial !== current) return
       pair = data
       results = records(config, data)
     } catch {
-      if (!current.signal.aborted)
-        app.say(tr('Не удалось сравнить. Попробуйте ещё раз.', 'Comparison failed. Please retry.'))
+      if (!current.signal.aborted) app.say('Comparison failed. Please retry.')
     } finally {
       if (trial === current) {
         trial = null
@@ -193,44 +169,28 @@ export default async function wind(app) {
       }
     }
   }
-  part('h1', () => tr('Аэротруба', 'Wind tunnel'))
-  part('p', () =>
-    tr(
-      'Защитите отмеченную зону. В B уже стоит преграда. У каждого варианта есть 640 ячеек.',
-      'Shelter the marked area. B starts with a windbreak. Each design gets 640 cells.',
-    ),
-  )
-  options(
-    'body',
-    app.labels(['Круг', 'Крыло', 'Три', 'Нет'], ['Disc', 'Wing', 'Trio', 'Clear']),
-    index => {
-      kind = index
-      reset()
-    },
-  )
-  options('tool', app.labels(['Кисть', 'Ластик', 'Зона'], ['Draw', 'Erase', 'Zone']), index => {
+  part('h1', () => 'Wind tunnel')
+  part('p', () => 'Shelter the marked area. B starts with a windbreak. Each design gets 640 cells.')
+  options('body', ['Disc', 'Wing', 'Trio', 'Clear'], index => {
+    kind = index
+    reset()
+  })
+  options('tool', ['Draw', 'Erase', 'Zone'], index => {
     mode = index
     invalidate()
     status()
-    if (mode === 2)
-      app.say(
-        tr('Обведите прямоугольник на свободном участке', 'Drag a rectangle in a clear region'),
-      )
+    if (mode === 2) app.say('Drag a rectangle in a clear region')
   })
   const choose = options('plan', ['A', 'B'], select)
   const copy = app.button('copy-plan', 'A → B', () => {
     e.duplicate()
     select(1 - plan())
   })
-  const empty = app.button(
-    'clear-plan',
-    () => tr('Очистить', 'Clear plan'),
-    () => {
-      invalidate()
-      e.clearPlan()
-      select(plan())
-    },
-  )
+  const empty = app.button('clear-plan', 'Clear plan', () => {
+    invalidate()
+    e.clearPlan()
+    select(plan())
+  })
   $('plan').append(copy, empty)
   const meter = part('div', '', 'meter')
   function flow(speed, viscosity) {
@@ -240,7 +200,7 @@ export default async function wind(app) {
   }
   app.range(
     'speed',
-    () => tr('На входе', 'Inlet speed'),
+    'Inlet speed',
     0.035,
     0.119,
     initial.speed,
@@ -250,7 +210,7 @@ export default async function wind(app) {
   )
   app.range(
     'viscosity',
-    () => tr('Вязкость', 'Viscosity'),
+    'Viscosity',
     0.014,
     0.09,
     initial.nu,
@@ -260,27 +220,23 @@ export default async function wind(app) {
   )
   const field = app.select(
     'field',
-    names.map((_, j) => [j, () => (j === 0 ? tr('Вихри', names[j]) : names[j])]),
+    names.map((_, j) => [j, () => (j === 0 ? names[j] : names[j])]),
     v => {
       view = Number(v)
       dirty = true
       draw()
     },
   )
-  app.localize(() => {
-    field.setAttribute('aria-label', tr('Физическая величина', 'Flow field'))
+
+  field.setAttribute('aria-label', 'Flow field')
+
+  const exact = app.button('cells', 'Cells', () => {
+    cells = !cells
+    exact.setAttribute('aria-pressed', String(cells))
+    exact.classList.toggle('on', cells)
+    dirty = true
+    draw()
   })
-  const exact = app.button(
-    'cells',
-    () => tr('Ячейки', 'Cells'),
-    () => {
-      cells = !cells
-      exact.setAttribute('aria-pressed', String(cells))
-      exact.classList.toggle('on', cells)
-      dirty = true
-      draw()
-    },
-  )
   exact.setAttribute('aria-pressed', 'false')
   const display = part('div', '', 'wind-display')
   display.append(field, exact)
@@ -295,49 +251,23 @@ export default async function wind(app) {
   const csv = app.button('wind-csv', 'CSV ↓', () => {
     if (results) download(results, 'wind-trials.csv', 'text/csv')
   })
-  const help = app.button(
-    'wind-help',
-    () => tr('Условия', 'Method'),
-    () => $('wind-guide').showModal(),
-  )
+  const help = app.button('wind-help', 'Method', () => $('wind-guide').showModal())
   const files = part('div', '', 'wind-files')
   files.append(save, csv, help)
   const guide = document.createElement('dialog')
   guide.id = 'wind-guide'
   guide.setAttribute('aria-labelledby', 'wind-title')
-  app.markup(
-    guide,
-    tr =>
-      '<button id="wind-close" aria-label="' +
-      tr('Закрыть', 'Close') +
-      '">×</button><h2 id="wind-title">' +
-      tr('Испытание двух преград', 'Compare two barriers') +
-      '</h2>' +
-      '<p>' +
-      tr(
-        'Выберите неподвижное белое препятствие. Смена формы очистит оба рисунка. Кнопкой «Зона» обведите область, которую надо защитить. Там и в трёх соседних ячейках ставить стены нельзя.',
-        'Choose a fixed white body. Changing it clears both drawings. Select Zone and drag the area to shelter. Walls cannot enter the target or its three-cell margin.',
-      ) +
-      '</p>' +
-      '<p>' +
-      tr(
-        'А и B получают по 640 ячеек. Ластик возвращает их в запас. Стрелка копирует рисунок в другой вариант и открывает его для правки.',
-        'A and B each get 640 cells. Erasing returns them to the budget. The arrow copies a design into the other slot and opens it for editing.',
-      ) +
-      '</p>' +
-      '<p>' +
-      tr(
-        'Сравнение начинает оба расчёта заново с одинаковым потоком и формой. Через 720 шагов измеряем скорость в каждой точке зоны 12 раз с интервалом 30 шагов. Выигрывает меньшая средняя скорость. Пики проверяйте отдельно. Процент на карте — отношение средней скорости в зоне к скорости на входе.',
-        'The comparison restarts both runs with the same flow and fixed body. After 720 steps, we sample speed across every target cell twelve times, 30 steps apart. Lower mean speed wins. Review peak speed separately. Each map shows mean speed in the zone as a percentage of the inlet speed.',
-      ) +
-      '</p>' +
-      '<p>' +
-      tr(
-        'Линии нарисованы в разрешении экрана. Переключатель «Ячейки» показывает исходную сетку 432 × 216. Вверху и внизу поток замыкается. Единицы условные.',
-        'Paths use screen resolution. Cells shows the 432 × 216 simulation grid. Flow wraps vertically. Units are lattice cells per time step.',
-      ) +
-      '</p>',
-  )
+  guide.innerHTML =
+    '<button id="wind-close" aria-label="Close">×</button><h2 id="wind-title">Compare two barriers</h2><p>' +
+    'Choose a fixed white body. Changing it clears both drawings. Select Zone and drag the area to shelter. Walls cannot enter the target or its three-cell margin.' +
+    '</p><p>' +
+    'A and B each get 640 cells. Erasing returns them to the budget. The arrow copies a design into the other slot and opens it for editing.' +
+    '</p><p>' +
+    'The comparison restarts both runs with the same flow and fixed body. After 720 steps, we sample speed across every target cell twelve times, 30 steps apart. Lower mean speed wins. Review peak speed separately. Each map shows mean speed in the zone as a percentage of the inlet speed.' +
+    '</p><p>' +
+    'Paths use screen resolution. Cells shows the 432 × 216 simulation grid. Flow wraps vertically. Units are lattice cells per time step.' +
+    '</p>'
+
   app.extra.append(guide)
   $('wind-close').onclick = () => guide.close()
   if (typeof DecompressionStream !== 'undefined')
@@ -400,7 +330,7 @@ export default async function wind(app) {
       )
       mono(
         g,
-        tr('Пик ', 'Peak ') + item.peak.toFixed(4),
+        'Peak ' + item.peak.toFixed(4),
         x + width,
         sideBySide ? y + width / 2 + 13 * unit : y - 23,
         sideBySide ? 11 * unit : phone ? 12 : 15,
@@ -424,7 +354,7 @@ export default async function wind(app) {
     const max = Math.max(0.001, ...pair.flatMap(r => r.samples.map(p => p.mean))) * 1.1
     mono(
       g,
-      tr('СРЕДНЯЯ СКОРОСТЬ', 'MEAN SPEED'),
+      'MEAN SPEED',
       left,
       y - (sideBySide ? 15 * unit : 30),
       sideBySide ? 11 * unit : phone ? 14 : 17,
@@ -455,12 +385,12 @@ export default async function wind(app) {
     mono(g, '750', left, axis, Math.max(12, 10 * unit), ice)
     mono(g, '1080', left + chartWidth, axis, Math.max(12, 10 * unit), ice, 'right')
     if (!phone && !sideBySide) {
-      txt(g, tr('Защищённая зона', 'Protected area'), left, y - 130, 24, cream)
+      txt(g, 'Protected area', left, y - 130, 24, cream)
       const [x0, y0, rw, rh] = zone()
       mono(g, rw + ' × ' + rh + '  ·  (' + x0 + ', ' + y0 + ')', left, y - 92, 16, ice)
       mono(
         g,
-        tr('Стены  A ', 'Walls  A ') + a.costs[0] + '    B ' + a.costs[1],
+        'Walls  A ' + a.costs[0] + '    B ' + a.costs[1],
         left,
         y + chartHeight + 75,
         16,
@@ -541,16 +471,14 @@ export default async function wind(app) {
     const average = e.measure()
     mono(
       g,
-      tr('ЗОНА ', 'ZONE ') + average.toFixed(4) + '  ·  ' + percent(average),
+      'ZONE ' + average.toFixed(4) + '  ·  ' + percent(average),
       w - edge,
       yy - 3,
       size,
       gold,
       'right',
     )
-    const note = e.repairs.value
-      ? tr('Сбросов ячеек ', 'Cell resets ') + e.repairs.value
-      : tr('ШАГ ', 'STEP ') + e.frame.value
+    const note = e.repairs.value ? 'Cell resets ' + e.repairs.value : 'STEP ' + e.frame.value
     mono(
       g,
       note,
@@ -616,12 +544,6 @@ export default async function wind(app) {
   }
   window.addEventListener('pagehide', () => trial?.abort())
   return {
-    language() {
-      if (trial)
-        progress.textContent = tr('Сравнение · ', 'Comparing · ') + progress.dataset.percent
-      dirty = true
-      status()
-    },
     draw,
     update,
     reset,
@@ -651,16 +573,9 @@ export default async function wind(app) {
       if (!stroke) return
       strokeTo(p)
       if (region && !e.protect(...region))
-        app.say(
-          tr(
-            'Оставьте зазор до препятствий и обеих преград',
-            'Leave clearance from both designs and the fixed body',
-          ),
-        )
+        app.say('Leave clearance from both designs and the fixed body')
       if (mode !== 2 && a.costs[plan()] === allowance && stroke.add)
-        app.say(
-          tr('Лимит исчерпан. Ластик вернёт ячейки.', 'Budget used. Erase cells to reuse them.'),
-        )
+        app.say('Budget used. Erase cells to reuse them.')
       region = null
       stroke = null
       dirty = true

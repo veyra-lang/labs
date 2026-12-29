@@ -17,8 +17,8 @@ const turns = [
 export async function glass({ page, tap, match, wait, shot, layout, el, type }) {
   if (type === 'small' || type === 'phone') {
     const opening = await page.locator('body').innerText()
-    assert.match(opening, /Коснись зеркала|Tap a mirror/, 'first touch instruction')
-    assert.match(opening, /красное окно|red pane/, 'first visible objective')
+    assert.match(opening, /Tap a mirror/, 'first touch instruction')
+    assert.match(opening, /red pane/, 'first visible objective')
     await layout(['#paneLesson'])
   }
   const turn = id => tap('#tile-' + id)
@@ -36,7 +36,7 @@ export async function glass({ page, tap, match, wait, shot, layout, el, type }) 
       await tap('#advance')
     } else if (stage === 7) {
       await tap('#pulse')
-      await wait('#timeHelp', /не совпали|missed/)
+      await wait('#timeHelp', /missed/)
       assert.ok(await el('#advance').isDisabled())
       for (let i = 0; i < 5; i++) await turn('G6')
       await match('#arrivalTimes', /R 8.*B 8/s)
@@ -53,7 +53,7 @@ export async function glass({ page, tap, match, wait, shot, layout, el, type }) 
       await page.waitForTimeout(875)
       await shot('flight')
       await el('#fresco:visible').waitFor()
-      await match('#frescoTitle', /девять|nine/)
+      await match('#frescoTitle', /nine/)
       await shot('rosette')
     }
   }

@@ -23,7 +23,7 @@ const cream = '#f7e5b7',
 const fronts = ['Steel', 'Oak', 'Grail', 'Longbow', 'Borrow time', 'Edict']
 export default async function cards(app) {
   document.body.classList.add('crown')
-  const { g, e, a, tr, get, extra } = app
+  const { g, e, a, get, extra } = app
   const image = new Image()
   image.src = atlas
   await image.decode()
@@ -42,32 +42,15 @@ export default async function cards(app) {
   const pattern = g.createPattern(back.canvas, 'repeat')
   const game = new Campaign(app.vm)
   const history = game.history
-  const cardNames = app.labels(
-    ['Сталь', 'Дуб', 'Чаша', 'Длинный лук', 'Чужое время', 'Указ'],
-    fronts,
-  )
-  const opponents = app.labels(
-    ['Судья', 'Рогатый рыцарь', 'Старый король'],
-    ['The Magistrate', 'The Stag Knight', 'The Old King'],
-  )
-  const laws = app.labels(
-    ['Без указа', 'Пост', 'Без доспехов', 'Возмездие'],
-    ['No edict', 'Fasting', 'Disarmament', 'Retribution'],
-  )
-  const detail = app.labels(
-    [
-      'Карта указа меняет закон для обоих.',
-      'Лечение запрещено для всех.',
-      'Обе стороны теряют всю защиту.',
-      'Все удары сильнее на 3.',
-    ],
-    [
-      'Play an edict to bind both sides.',
-      'Neither side can heal.',
-      'Neither side can use armour.',
-      'All attacks gain 3 damage.',
-    ],
-  )
+  const cardNames = fronts
+  const opponents = ['The Magistrate', 'The Stag Knight', 'The Old King']
+  const laws = ['No edict', 'Fasting', 'Disarmament', 'Retribution']
+  const detail = [
+    'Play an edict to bind both sides.',
+    'Neither side can heal.',
+    'Neither side can use armour.',
+    'All attacks gain 3 damage.',
+  ]
   const art = (id, x, y, w, h) => {
     const col = id % 3,
       row = Math.floor(id / 3),
@@ -81,28 +64,16 @@ export default async function cards(app) {
     const sy = cuts[row] + 6 + (rawHeight - sh) * (id === 8 ? 0.12 : 0.49)
     g.drawImage(image, sx, sy, sw, sh, x, y, w, h)
   }
-  const reasons = app.labels(
-    [
-      '',
-      'Эта карта уже сыграна.',
-      'Недостаточно действий.',
-      'Пост запрещает лечение.',
-      'Закон запрещает защиту.',
-      'Здоровье уже полное.',
-      'Соперник и так пропустит ход.',
-      'Аудиенция окончена.',
-    ],
-    [
-      '',
-      'Already played.',
-      'Not enough actions.',
-      'Fasting forbids healing.',
-      'Armour is forbidden.',
-      'Health is full.',
-      'The opponent is already stunned.',
-      'Audience over.',
-    ],
-  )
+  const reasons = [
+    '',
+    'Already played.',
+    'Not enough actions.',
+    'Fasting forbids healing.',
+    'Armour is forbidden.',
+    'Health is full.',
+    'The opponent is already stunned.',
+    'Audience over.',
+  ]
   let cards = [],
     buttons = [],
     hover = -1,
@@ -232,24 +203,14 @@ export default async function cards(app) {
     const price = e.cost(id),
       value = e.preview(id)
     const damage = e.damage(id)
-    const details = tr(
-      [
-        damage + ' урона',
-        value ? 'Защита +' + value : 'Защита запрещена',
-        value ? 'Лечение +' + value : e.applies(1) ? 'Пост' : 'Здоровье полное',
-        damage + ' сквозь щит',
-        damage + ' и пропуск хода',
-        'Выбрать закон',
-      ],
-      [
-        damage + ' damage',
-        value ? value + ' armour' : 'Armour forbidden',
-        value ? 'Heal ' + value : e.applies(1) ? 'Fasting' : 'Health full',
-        damage + ' piercing',
-        damage + ' + skip foe',
-        'Choose law',
-      ],
-    )
+    const details = [
+      damage + ' damage',
+      value ? value + ' armour' : 'Armour forbidden',
+      value ? 'Heal ' + value : e.applies(1) ? 'Fasting' : 'Health full',
+      damage + ' piercing',
+      damage + ' + skip foe',
+      'Choose law',
+    ]
     if (!get('outcome')) {
       const label =
         cardNames[id] + ' · ' + price + ' · ' + (ok ? details[id] : reasons[e.reason(i)])
@@ -315,13 +276,7 @@ export default async function cards(app) {
       mood = get('intent'),
       out = get('outcome')
     const sealed = laws.filter((_, i) => e.inherited(i)).join(' · ')
-    const rule =
-      n === 2 && !law
-        ? tr(
-            'До нового указа король теряет до 3 за удар.',
-            'Royal ward limits hits to 3 until a new edict.',
-          )
-        : detail[law]
+    const rule = n === 2 && !law ? 'Royal ward limits hits to 3 until a new edict.' : detail[law]
     const top = phone || compact ? 19 : 31
     const space = phone ? Math.min(177, h * 0.218) : Math.min(258, h * 0.345)
     const side = space
@@ -332,7 +287,7 @@ export default async function cards(app) {
     const lx = m + width * (compact ? 0.58 : 0.67)
     mono(
       g,
-      tr('АУДИЕНЦИЯ   ', 'AUDIENCE   ') + ['I', 'II', 'III'][n] + '   /   III',
+      'AUDIENCE   ' + ['I', 'II', 'III'][n] + '   /   III',
       x,
       top + space * 0.12,
       phone ? 13 : legible(14, 10.5),
@@ -343,35 +298,28 @@ export default async function cards(app) {
     bar(x, top + space * 0.48, length, get('foe'), get('maxFoe'))
     mono(
       g,
-      get('foe') + ' / ' + get('maxFoe') + tr('  ·  Щит ', '  ·  Guard ') + get('armour'),
+      get('foe') + ' / ' + get('maxFoe') + '  ·  Guard ' + get('armour'),
       x,
       top + space * 0.48 + legible(23, 12),
       legible(14),
       '#dbc9a6',
     )
-    const intent = tr(['Удар', 'Защита', 'Лечение'], ['Attack', 'Guard', 'Heal'])[mood]
+    const intent = ['Attack', 'Guard', 'Heal'][mood]
     const incoming = e.incoming()
     const preview = get('skipped')
-      ? tr('Пропустит ход', 'Stunned')
+      ? 'Stunned'
       : incoming
         ? intent + ' ' + incoming
         : mood === 0
-          ? tr('Удар заблокирован', 'Attack blocked')
+          ? 'Attack blocked'
           : mood === 1
             ? e.applies(2)
-              ? tr('Защита запрещена', 'No armour allowed')
-              : tr('Щит полный', 'Guard full')
+              ? 'No armour allowed'
+              : 'Guard full'
             : e.applies(1)
-              ? tr('Лечение запрещено', 'No healing allowed')
-              : tr('Здоровье полное', 'Health full')
-    txt(
-      g,
-      tr('Далее · ', 'Next · ') + preview,
-      x,
-      top + space * 0.855,
-      phone ? 15 : legible(18, 12),
-      '#ffb18b',
-    )
+              ? 'No healing allowed'
+              : 'Health full'
+    txt(g, 'Next · ' + preview, x, top + space * 0.855, phone ? 15 : legible(18, 12), '#ffb18b')
     if (!phone) {
       line(
         g,
@@ -381,19 +329,12 @@ export default async function cards(app) {
         ],
         '#695336',
       )
-      mono(
-        g,
-        tr('ЗАКОН ЗЕМЛИ', 'LAW OF THE LAND'),
-        lx,
-        top + space * (compact ? 0.12 : 0.18),
-        legible(13, 10.5),
-        gold,
-      )
+      mono(g, 'LAW OF THE LAND', lx, top + space * (compact ? 0.12 : 0.18), legible(13, 10.5), gold)
       title(g, laws[law], lx, top + space * (compact ? 0.325 : 0.38), legible(34, 18), cream)
       wrap(rule, lx, top + space * 0.57, w - m - lx, legible(14), '#e1ca9f')
       if (sealed)
         wrap(
-          tr('Навсегда · ', 'Sealed · ') + sealed,
+          'Sealed · ' + sealed,
           lx,
           top + space * (compact ? 0.86 : 0.73),
           w - m - lx,
@@ -401,12 +342,10 @@ export default async function cards(app) {
           gold,
         )
       if (!out && !compact)
-        control('lawsInfo', tr('Все законы', 'All laws'), lx, top, width * 0.31, space, () =>
-          book.show('read'),
-        )
+        control('lawsInfo', 'All laws', lx, top, width * 0.31, space, () => book.show('read'))
       mono(
         g,
-        tr('РАУНД ', 'TURN ') + get('roundNo'),
+        'TURN ' + get('roundNo'),
         compact ? w - m : lx,
         top + space * (compact ? 0.12 : 0.89),
         legible(13, 10.5),
@@ -415,25 +354,10 @@ export default async function cards(app) {
       )
     } else {
       txt(g, rule, w / 2, top + space + 22, 15, gold, 'center')
-      if (sealed)
-        mono(
-          g,
-          tr('Навсегда · ', 'Sealed · ') + sealed,
-          w / 2,
-          top + space + 43,
-          14,
-          cream,
-          'center',
-        )
+      if (sealed) mono(g, 'Sealed · ' + sealed, w / 2, top + space + 43, 14, cream, 'center')
       if (!out)
-        control(
-          'lawsInfo',
-          tr('Все законы', 'All laws'),
-          m,
-          top + space + 1,
-          width,
-          sealed ? 57 : 40,
-          () => book.show('read'),
+        control('lawsInfo', 'All laws', m, top + space + 1, width, sealed ? 57 : 40, () =>
+          book.show('read'),
         )
     }
     const mid = top + space + (phone ? (sealed ? 61 : 45) : 29)
@@ -448,19 +372,13 @@ export default async function cards(app) {
     const unit = phone ? 15 : legible(19, 12)
     txt(
       g,
-      tr('Здоровье ', 'Health ') +
-        get('hp') +
-        '/' +
-        get('cap') +
-        '    ' +
-        tr('Щит ', 'Guard ') +
-        get('block'),
+      'Health ' + get('hp') + '/' + get('cap') + '    Guard ' + get('block'),
       m,
       mid + 28,
       unit,
       cream,
     )
-    txt(g, tr('Действия ', 'Actions ') + get('points') + '/3', w - m, mid + 28, unit, gold, 'right')
+    txt(g, 'Actions ' + get('points') + '/3', w - m, mid + 28, unit, gold, 'right')
     cards = []
     buttons = []
     const cy = mid + 56
@@ -483,25 +401,25 @@ export default async function cards(app) {
       )
     if (phone) {
       const y = h - 61
-      button(m, y, width * 0.34, 44, tr('Отмена', 'Undo'), undo, false)
-      button(m + width * 0.37, y, width * 0.63, 44, tr('Завершить ход', 'End turn'), finish)
+      button(m, y, width * 0.34, 44, 'Undo', undo, false)
+      button(m + width * 0.37, y, width * 0.63, 44, 'End turn', finish)
     } else if (compact) {
       const x = m + 4 * (cw + 15) + 5,
         width = w - m - x
       const gap = 6 / app.scale,
         height = (ch - 2 * gap) / 3
-      button(x, cy, width, height, tr('Законы', 'Laws'), () => book.show('read'), false, 'lawsInfo')
-      button(x, cy + height + gap, width, height, tr('Отмена', 'Undo'), undo, false)
-      button(x, cy + 2 * (height + gap), width, height, tr('Завершить ход', 'End turn'), finish)
+      button(x, cy, width, height, 'Laws', () => book.show('read'), false, 'lawsInfo')
+      button(x, cy + height + gap, width, height, 'Undo', undo, false)
+      button(x, cy + 2 * (height + gap), width, height, 'End turn', finish)
     } else {
       const lx = m + 4 * (cw + 15) + 5,
         ww = w - m - lx
-      button(lx, cy + ch - 60, ww, 54, tr('Завершить ход', 'End turn'), finish)
-      button(lx, cy + ch - 117, ww, 43, tr('Отмена', 'Undo'), undo, false)
+      button(lx, cy + ch - 60, ww, 54, 'End turn', finish)
+      button(lx, cy + ch - 117, ww, 43, 'Undo', undo, false)
       mono(g, '1 — 4', lx, cy + 17, 15, gold)
-      txt(g, tr('Сыграть карту', 'Play a card'), lx, cy + 42, 13, '#c7af84')
+      txt(g, 'Play a card', lx, cy + 42, 13, '#c7af84')
       mono(g, 'SPACE', lx, cy + 78, 14, gold)
-      txt(g, tr('Завершить ход', 'End turn'), lx, cy + 102, 13, '#c7af84')
+      txt(g, 'End turn', lx, cy + 102, 13, '#c7af84')
     }
     if (out) {
       staging.clear()
@@ -585,19 +503,11 @@ export default async function cards(app) {
         )
       g.restore()
       const titleText =
-        out === 1
-          ? tr('Дары двора', 'Gifts of the court')
-          : out === 2
-            ? tr('Корона твоя', 'The crown is yours')
-            : tr('Изгнание', 'Exile')
+        out === 1 ? 'Gifts of the court' : out === 2 ? 'The crown is yours' : 'Exile'
       title(g, titleText, w / 2, h * 0.33, phone ? 42 : 73, cream, 'center')
       mono(
         g,
-        tr('ХОДЫ ', 'TURNS ') +
-          get('turns') +
-          '   /   ' +
-          tr('УДАРЫ ', 'STRIKES ') +
-          get('strikes'),
+        'TURNS ' + get('turns') + '   /   STRIKES ' + get('strikes'),
         w / 2,
         h * 0.43,
         legible(15),
@@ -612,17 +522,14 @@ export default async function cards(app) {
           h * 0.51,
           mainWidth,
           mainHeight,
-          tr('Выбрать закон и дар', 'Choose law and gift'),
+          'Choose law and gift',
           () => book.show('seal'),
           true,
           'inherit',
         )
         txt(
           g,
-          tr(
-            'Закон останется до конца партии.',
-            'The law will bind you both for the rest of the game.',
-          ),
+          'The law will bind you both for the rest of the game.',
           w / 2,
           h * 0.51 + mainHeight + legible(26, 13),
           phone ? 13 : legible(16),
@@ -635,9 +542,7 @@ export default async function cards(app) {
           h * 0.54,
           legible(280, 142),
           mainHeight,
-          get('trial')
-            ? tr('Повторить испытание', 'Retry challenge')
-            : tr('Новая партия', 'New campaign'),
+          get('trial') ? 'Retry challenge' : 'New campaign',
           reset,
           true,
           'newCampaign',
@@ -645,7 +550,7 @@ export default async function cards(app) {
       if (out === 2) {
         txt(
           g,
-          tr('Законы двора', 'Laws of the court'),
+          'Laws of the court',
           w / 2,
           h * 0.54 + mainHeight + legible(34, 14),
           phone ? 14 : legible(16),
@@ -668,7 +573,7 @@ export default async function cards(app) {
           h * 0.51 + mainHeight + legible(58, 28),
           legible(190, 122),
           legible(42, 30),
-          tr('Отменить ход', 'Undo action'),
+          'Undo action',
           undo,
           false,
         )
@@ -680,7 +585,7 @@ export default async function cards(app) {
   return {
     draw,
     reset,
-    language: contest.update,
+
     move(p) {
       hover = cards.findIndex(b => within(p, b.x, b.y, b.w, b.h))
       app.c.style.cursor =

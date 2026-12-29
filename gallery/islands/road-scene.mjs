@@ -1,4 +1,5 @@
-import * as T from 'three'
+import { windRail } from './wind-rail.mjs'
+import * as R from '../../packages/engine/render/index.mjs'
 import { Boxes, dispose } from './boxes.mjs'
 import { clamp, rng, tau } from '../paint.mjs'
 
@@ -19,23 +20,23 @@ const terrain = [
   ['#4f8191', '#669897', '#6e969b', '#668d8f'],
   ['#987043', '#825333', '#976337', '#b37e46'],
 ]
-const point = () => new T.Vector3()
-const basic = colour => new T.MeshBasicMaterial({ color: colour })
-const matte = colour => new T.MeshLambertMaterial({ color: colour })
+const point = () => new R.Vec3()
+const basic = colour => new R.Flat({ color: colour })
+const matte = colour => new R.Diffuse({ color: colour })
 function group(parent, x = 0, y = 0, z = 0) {
-  const child = new T.Group()
+  const child = new R.Group()
   parent.add(child)
   child.position.set(x, y, z)
   return child
 }
 function cylinder(parent, x, y, z, r, h, colour, n = 16, base = r) {
-  const mesh = new T.Mesh(new T.CylinderGeometry(r, base, h, n), matte(colour))
+  const mesh = new R.Mesh(R.cylinder(r, base, h, n), matte(colour))
   mesh.position.set(x, y, z)
   parent.add(mesh)
   return mesh
 }
 function circle(parent, x, y, z, r, rim, colour) {
-  const mesh = new T.Mesh(new T.RingGeometry(r - rim, r, 48), basic(colour))
+  const mesh = new R.Mesh(R.ring(r - rim, r, 48), basic(colour))
   mesh.rotation.x = -Math.PI * 0.5
   mesh.position.set(x, y, z)
   parent.add(mesh)
@@ -373,13 +374,16 @@ function mosaic(parent, app) {
 }
 
 function particles(parent, capacity) {
-  const geometry = new T.BoxGeometry()
-  const mesh = new T.InstancedMesh(geometry, new T.MeshBasicMaterial(), capacity)
+  const geometry = R.box()
+  const mesh = new R.Instances(geometry, new R.Flat(), capacity)
   mesh.frustumCulled = false
-  const transform = new T.Matrix4(),
-    axis = point(),
-    color = new T.Color()
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  const transform = new R.Mat4(),
+    up = new R.Vec3(0, 1, 0),
+    position = point(),
+    scale = point(),
+    rotation = new R.Quat(),
+    color = new R.RGB()
+  mesh.instanceMatrix.setUsage(R.DynamicDrawUsage)
   parent.add(mesh)
   let n = 0
   return {
@@ -388,10 +392,11 @@ function particles(parent, capacity) {
     },
     dot(x, y, z, w, h, d, angle, tint) {
       if (n >= capacity) return
-      transform
-        .makeRotationY(angle)
-        .scale(axis.set(w, h, d))
-        .setPosition(x, y, z)
+      transform.compose(
+        position.set(x, y, z),
+        rotation.setFromAxisAngle(up, angle),
+        scale.set(w, h, d),
+      )
       mesh.setMatrixAt(n, transform)
       mesh.setColorAt(n++, color.set(tint))
     },
@@ -485,7 +490,7 @@ function makeGlider(parent) {
 function gate(parent, x, y, z, n, direction) {
   const goal = group(parent, x, y, z)
   goal.lookAt(x + direction.x, y + direction.y, z + direction.z)
-  const metal = new T.Mesh(new T.TorusGeometry(1.72, 0.058, 7, 48), basic('#ffe87b'))
+  const metal = new R.Mesh(R.torus(1.72, 0.058, 7, 48), basic('#ffe87b'))
   goal.add(metal)
   const bars = new Boxes()
   for (let i = 0; i < 18; i++) {
@@ -503,7 +508,7 @@ function gate(parent, x, y, z, n, direction) {
   }
   bars.mesh(goal, false, false)
   const centre = group(goal)
-  const seed = new T.Mesh(new T.OctahedronGeometry(0.44), matte('#ff921b'))
+  const seed = new R.Mesh(R.octahedron(0.44), matte('#ff921b'))
   centre.add(seed)
   const petals = new Boxes()
   for (let i = 0; i < 6; i++) {
@@ -511,11 +516,11 @@ function gate(parent, x, y, z, n, direction) {
     petals.add(0.56 * cos(a), 0.56 * sin(a), 0, 0.48, 0.25, 0.17, i % 2 ? ivory : gold, a)
   }
   petals.mesh(centre, false, false)
-  const disk = new T.Mesh(
-    new T.CircleGeometry(1.67, 36),
-    new T.MeshBasicMaterial({
+  const disk = new R.Mesh(
+    R.circle(1.67, 36),
+    new R.Flat({
       color: 0xffce33,
-      side: T.DoubleSide,
+      side: 'both',
       transparent: true,
       opacity: 0.18,
       depthWrite: false,
@@ -544,7 +549,7 @@ function highway(parent, app) {
     y = a['weatherLine.y'],
     z = a['weatherLine.z']
   const tangent = i =>
-    new T.Vector3(x[i + 2] - x[i - 2], y[i + 2] - y[i - 2], z[i + 2] - z[i - 2]).normalize()
+    new R.Vec3(x[i + 2] - x[i - 2], y[i + 2] - y[i - 2], z[i + 2] - z[i - 2]).normalize()
   for (let k = 0; k < 3; k++) {
     const i = a['petal.step'][k]
     gates.push(gate(road, a['petal.x'][k], a['petal.y'][k], a['petal.z'][k], k, tangent(i)))
@@ -560,14 +565,14 @@ function highway(parent, app) {
   ])
   for (const side of [-1, 1]) {
     const points = []
-    for (let i = 0; i <= 128; i += 2) {
+    for (let i = 0; i <= 128; i++) {
       const offset = side * a['weatherLine.width'][i]
-      points.push(new T.Vector3(x[i] - alongZ * offset, y[i] - 0.88, z[i] + alongX * offset))
+      points.push(new R.Vec3(x[i] - alongZ * offset, y[i] - 0.88, z[i] + alongX * offset))
     }
-    const geo = new T.TubeGeometry(new T.CatmullRomCurve3(points), 128, 0.039, 4, false)
-    const line = new T.Mesh(
+    const geo = windRail(points, 0.039)
+    const line = new R.Mesh(
       geo,
-      new T.MeshBasicMaterial({
+      new R.Flat({
         color: '#fff8ca',
         transparent: true,
         opacity: 0.46,
@@ -628,9 +633,9 @@ export function roadStage(scene, camera, app) {
   const base = group(scene),
     stage = group(base)
   const plane = makeGlider(base)
-  const ray = new T.Raycaster(),
-    mouse = new T.Vector2(),
-    floor = new T.Plane(new T.Vector3(0, 1, 0), 0)
+  const ray = new R.Raycaster(),
+    mouse = new R.Vec2(),
+    floor = new R.Plane(new R.Vec3(0, 1, 0), 0)
   const hit = point(),
     origin = point(),
     center = point(),

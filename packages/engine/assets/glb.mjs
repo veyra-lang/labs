@@ -1,4 +1,4 @@
-import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three'
+import { Mat3, Mat4, Quat, Vec3 } from '../render/math.mjs'
 import { assetLimits as limits, fail } from './bounds.mjs'
 import { decodePNG } from './png.mjs'
 
@@ -24,28 +24,20 @@ const fields = [
 ]
 
 function invalid() {
-  fail(
-    'Invalid GLB geometry or buffer range. Re-export a glTF 2.0 binary.',
-    'В GLB есть неверная геометрия или границы буферов. Сохрани модель в бинарном glTF 2.0.',
-  )
+  fail('Invalid GLB geometry or buffer range. Re-export a glTF 2.0 binary.')
 }
 function unsupported() {
   fail(
     'Use triangle meshes with up to eight weights per vertex. Omit morph targets, sparse buffers and compression extensions.',
-    'Используй треугольные сетки до восьми весов на вершину. Исключи морфинг, разреженные буферы и расширения сжатия.',
   )
 }
 function outside() {
   fail(
     'External references and scripts are not allowed. Embed geometry and PNG textures in the GLB.',
-    'Нельзя использовать внешние ссылки и сценарии. Встрой геометрию и текстуры PNG в сам GLB.',
   )
 }
 function complex() {
-  fail(
-    'Reduce the GLB to 160,000 vertices, 100,000 triangles, 256 parts and 128 materials.',
-    'Уменьши GLB до 160 000 вершин, 100 000 треугольников, 256 частей и 128 материалов.',
-  )
+  fail('Reduce the GLB to 160,000 vertices, 100,000 triangles, 256 parts and 128 materials.')
 }
 function integer(v, min, max) {
   if (!Number.isSafeInteger(v) || v < min || v > max) invalid()
@@ -209,10 +201,7 @@ function paints(gltf, bytes, views, budget) {
   const images = sequence(gltf.images, 16).map(entry => {
     const image = object(entry)
     if (image.mimeType !== 'image/png' || image.bufferView === undefined)
-      fail(
-        'Use PNG images embedded in GLB buffer views.',
-        'Встрой текстуры PNG в буфер самого GLB.',
-      )
+      fail('Use PNG images embedded in GLB buffer views.')
     const v = reference(views, image.bufferView)
     if (v.stride || v.target !== undefined) invalid()
     return decodePNG(bytes.subarray(v.start, v.start + v.n), budget)
@@ -288,10 +277,7 @@ function paints(gltf, bytes, views, budget) {
   const storedPixels = images.reduce((n, im) => n + im.width * im.height, 0)
   const pixels = Math.max(storedPixels, uploadPixels)
   if (pixels - storedPixels > budget.pixels)
-    fail(
-      'Reduce the texture size or the number of sampler variants.',
-      'Уменьши разрешение текстур или число вариантов их обработки.',
-    )
+    fail('Reduce the texture size or the number of sampler variants.')
   budget.pixels -= pixels - storedPixels
   return {
     images,
@@ -302,7 +288,7 @@ function paints(gltf, bytes, views, budget) {
 }
 
 function transform(node) {
-  const m = new Matrix4()
+  const m = new Mat4()
   if (node.matrix !== undefined) {
     if (node.translation !== undefined || node.rotation !== undefined || node.scale !== undefined)
       invalid()
@@ -310,13 +296,13 @@ function transform(node) {
     if (values[3] !== 0 || values[7] !== 0 || values[11] !== 0 || values[15] !== 1) invalid()
     m.fromArray(values)
   } else {
-    const p = new Vector3(...vector(node.translation ?? [0, 0, 0], 3))
-    const q = new Quaternion(...vector(node.rotation ?? [0, 0, 0, 1], 4))
-    const s = new Vector3(...vector(node.scale ?? [1, 1, 1], 3))
-    if (Math.abs(q.lengthSq() - 1) > 0.001) invalid()
+    const p = new Vec3(...vector(node.translation ?? [0, 0, 0], 3))
+    const q = new Quat(...vector(node.rotation ?? [0, 0, 0, 1], 4))
+    const s = new Vec3(...vector(node.scale ?? [1, 1, 1], 3))
+    if (Math.abs(q.dot(q) - 1) > 0.001) invalid()
     m.compose(p, q.normalize(), s)
   }
-  if (Math.abs(m.determinant()) < 1e-14) invalid()
+  if (Math.abs(m.signedVolume()) < 1e-14) invalid()
   return m
 }
 
@@ -384,9 +370,7 @@ function graph(gltf, meshes) {
       local,
       fixed: node.matrix !== undefined,
       translation: node.translation ?? [0, 0, 0],
-      rotation: node.rotation
-        ? new Quaternion(...node.rotation).normalize().toArray()
-        : [0, 0, 0, 1],
+      rotation: node.rotation ? new Quat(...node.rotation).normalize().toArray() : [0, 0, 0, 1],
       scale: node.scale ?? [1, 1, 1],
     })
     for (const n of matrix.elements) number(n)
@@ -407,7 +391,7 @@ function graph(gltf, meshes) {
       visit(child, matrix, depth + 1, index, root)
   }
   for (const root of sequence(chosen.nodes, limits.nodes, true))
-    visit(root, new Matrix4(), 1, null, root)
+    visit(root, new Mat4(), 1, null, root)
   if (!parts.length) invalid()
   return { parts, vertices, triangles, tree }
 }
@@ -482,9 +466,9 @@ function descriptors(gltf, accessors, paints) {
 
 function geometry(part, reader, bounds) {
   const { matrix, vertices, attributes, indices, paint } = part
-  const normalTransform = new Matrix3().getNormalMatrix(matrix)
-  const point = new Vector3()
-  const mirrored = matrix.determinant() < 0
+  const normalTransform = new Mat3().getNormalMatrix(matrix)
+  const point = new Vec3()
+  const mirrored = matrix.signedVolume() < 0
   const attrs = {}
   let bytes = 0
   for (const [name, v] of Object.entries(attributes)) {
@@ -508,7 +492,7 @@ function geometry(part, reader, bounds) {
         point.toArray(data, offset)
       } else if (name === 'NORMAL' || name === 'TANGENT') {
         point.fromArray(data, offset)
-        if (name === 'NORMAL') point.applyNormalMatrix(normalTransform)
+        if (name === 'NORMAL') point.applyMatrix3(normalTransform).normalize()
         else {
           point.transformDirection(matrix)
           if (mirrored) data[offset + 3] *= -1
@@ -549,11 +533,11 @@ export function decodeGLB(source, budget = { pixels: limits.pixels }) {
   }
   if (allocation > (budget.geometry ?? 24 * 1024 * 1024)) complex()
   const bounds = {
-    min: new Vector3(Infinity, Infinity, Infinity),
-    max: new Vector3(-Infinity, -Infinity, -Infinity),
+    min: new Vec3(Infinity, Infinity, Infinity),
+    max: new Vec3(-Infinity, -Infinity, -Infinity),
   }
   const parts = plan.parts.map((p, index) => {
-    const raw = geometry(rig ? { ...p, matrix: new Matrix4() } : p, reader, bounds)
+    const raw = geometry(rig ? { ...p, matrix: new Mat4() } : p, reader, bounds)
     if (rig) verifyInfluences(raw, rig, index)
     return raw
   })

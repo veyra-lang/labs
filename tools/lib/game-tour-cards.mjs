@@ -9,10 +9,10 @@ export async function cards(ui) {
     else await button.click()
   }
   await check()
-  await pick(/Сталь|Steel/)
+  await pick(/Steel/)
   await tap('#undoCard')
   for (let act = 0; act < 3; act++) {
-    await pick(/Указ|Edict/)
+    await pick(/Edict/)
     await el('#council[open]').waitFor()
     if (act > 0) assert.ok(await el('#law-2').isDisabled())
     if (act === 2) {
@@ -20,15 +20,15 @@ export async function cards(ui) {
       await shot('inherited')
     }
     await tap(act === 2 ? '#law-1' : '#law-3')
-    await pick(/Длинный лук|Longbow/)
-    await pick(/Сталь|Steel/)
+    await pick(/Longbow/)
+    await pick(/Steel/)
     await tap('#endTurn')
-    await pick(/Чужое время|Borrow time/)
-    if (act > 0) await pick(/Сталь|Steel/)
+    await pick(/Borrow time/)
+    if (act > 0) await pick(/Steel/)
     if (act < 2) {
       await tap('#inherit')
       await tap('#law-1')
-      await match('#gift1', /без лечения|without healing/)
+      await match('#gift1', /without healing/)
       await tap(act === 0 ? '#law-2' : '#law-3')
       await check()
       await shot('seal-' + act)

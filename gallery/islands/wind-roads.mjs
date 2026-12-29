@@ -18,80 +18,54 @@ const icon = i =>
 
 // The simulation commits a leg exactly once, at landing. While airborne
 // the progress panel also includes the part that a save would restore.
-export function voyageSummary(get, tr) {
+export function voyageSummary(get) {
   const inFlight = get('voyage') === AIR
   const count = get('delivered') + (inFlight ? get('collected') : 0)
   const time = get('journeyTime') + (inFlight ? get('flightTime') : 0)
-  const seconds = tr(' с', ' s')
+  const seconds = ' s'
   return (
     count +
-    tr(' из 9 колец', ' of 9 rings') +
+    ' of 9 rings' +
     '   ·   ' +
     time.toFixed(2) +
     seconds +
     '   ·   ' +
-    tr('Перемотка ', 'Rewound ') +
+    'Rewound ' +
     get('borrowed').toFixed(1) +
     seconds
   )
 }
 
-export function ringGoal(count, minimum, tr) {
-  return tr('Кольца ', 'Rings ') + count + '/3 · ' + tr('нужно ', 'need ') + minimum
+export function ringGoal(count, minimum) {
+  return 'Rings ' + count + '/3 · ' + 'need ' + minimum
 }
 
 export function windRoads(app, view, change, backToTitle) {
-  const { $, tr, a, e, get, vm, c, keys } = app
+  const { $, a, e, get, vm, c, keys } = app
   const touch = matchMedia('(pointer:coarse)').matches
-  const words = app.labels(
-    ['Убрать', 'Флюгер', 'Развилка', 'Подъём'],
-    ['Remove', 'Vane', 'Fork', 'Lift'],
-  )
-  const compass = app.labels(['вверх', 'вправо', 'вниз', 'влево'], ['up', 'right', 'down', 'left'])
-  const stations = app.labels(
-    ['Долина маяков', 'Каменный сад', 'Медовый мыс'],
-    ['Beacon Vale', 'Quarry Gardens', 'Honey Head'],
-  )
-  const list = app.labels(
-    ['', 'Впуск', 'Мельница', 'Цветы', 'Стапель', 'Скала'],
-    ['', 'Intake', 'Mill', 'Flowers', 'Launch', 'Rock'],
-  )
-  const tips = app.labels(
-    [
-      'Коснись красного флюгера внизу. Направь поток к цветам, мельнице и стапелю.',
-      'Ветер должен пройти через цветы и попасть на стапель. Подъём перекинет поток через скалу.',
-      'Две развилки разделят поток. Питай мельницу, цветы и стапель. Каждому нужно 16 единиц.',
-    ],
-    [
-      'Tap the red vane near the bottom until the wind reaches the flowers, mill and launch pad.',
-      'Turn the wind down through the flowers. Use a lift to carry it over the rock.',
-      'Feed the mill, flowers and launch pad. Forks split the wind. Each station needs at least 16.',
-    ],
-  )
-  const help = app.labels(
-    [
-      'Нажми на деталь, чтобы убрать её и вернуть в запас.',
-      'Флюгер поворачивает ветер. Коснись свободной клетки, затем нажимай, чтобы его вращать.',
-      'Развилка делит поток пополам. Одна струя идёт прямо, другая вбок. Нажми для поворота.',
-      'Поставь подъём перед скалой. Ветер пролетит над двумя клетками по прямой.',
-    ],
-    [
-      'Tap a part to put it back in your supply.',
-      'Tap an empty tile to set a vane. Tap it again to turn the wind clockwise.',
-      'Half the wind continues straight. Half turns sideways. Tap again to rotate the fork.',
-      'Place a lift just before a rock. Air passes above the next two tiles in a straight line.',
-    ],
-  )
+  const words = ['Remove', 'Vane', 'Fork', 'Lift']
+  const compass = ['up', 'right', 'down', 'left']
+  const stations = ['Beacon Vale', 'Quarry Gardens', 'Honey Head']
+  const list = ['', 'Intake', 'Mill', 'Flowers', 'Launch', 'Rock']
+  const tips = [
+    'Tap the red vane near the bottom until the wind reaches the flowers, mill and launch pad.',
+    'Turn the wind down through the flowers. Use a lift to carry it over the rock.',
+    'Feed the mill, flowers and launch pad. Forks split the wind. Each station needs at least 16.',
+  ]
+  const help = [
+    'Tap a part to put it back in your supply.',
+    'Tap an empty tile to set a vane. Tap it again to turn the wind clockwise.',
+    'Half the wind continues straight. Half turns sideways. Tap again to rotate the fork.',
+    'Place a lift just before a rock. Air passes above the next two tiles in a straight line.',
+  ]
   const panel = document.createElement('div')
   panel.id = 'wind-road'
   panel.hidden = true
   app.extra.append(panel)
-  app.markup(
-    panel,
-    tr => `
+  panel.innerHTML = `
   <section class="road-instruments">
     <div class="road-names"><b id="port-name"></b>
-      <button id="wind-menu">${tr('Меню', 'Menu')}</button>
+      <button id="wind-menu">Menu</button>
     </div>
     <div id="wind-stats">${[2, 3, 4].map(n => `<span>${list[n]} <b id="pressure-${n}"></b></span>`).join('')}</div>
     <p id="wind-task" role="status"></p>
@@ -104,25 +78,24 @@ export function windRoads(app, view, change, backToTitle) {
     ${[1, 2, 3, 0].map(n => `<button data-part="${n}">${icon(n)}<span>${words[n]}</span>${n ? '<em></em>' : ''}</button>`).join('')}
     </div>
     <div class="road-row">
-     <button id="undo-part">${tr('Отмена', 'Undo')}</button>
-     <button id="redo-part">${tr('Повтор', 'Redo')}</button>
-     <button id="next-part">${tr('Подсказка', 'Hint')}</button>
-     <button id="seed-run" hidden>${tr('Разведка', 'Scout')}</button>
-     <button id="take-off" class="brass">${tr('Взлететь', 'Launch')}</button>
+     <button id="undo-part">Undo</button>
+     <button id="redo-part">Redo</button>
+     <button id="next-part">Hint</button>
+     <button id="seed-run" hidden>Scout</button>
+     <button id="take-off" class="brass">Launch</button>
     </div>
   </div>
   <div id="wind-pad" hidden>
-    <button id="air-left">${tr('Влево', 'Left')}<kbd>A</kbd></button>
-    <button id="air-brake">${tr('Медленнее', 'Slow')}<kbd>Space</kbd></button>
-    <button id="air-back">${tr('Назад', 'Rewind')}<kbd>R</kbd><small></small></button>
-    <button id="air-right">${tr('Вправо', 'Right')}<kbd>D</kbd></button>
+    <button id="air-left">Left<kbd>A</kbd></button>
+    <button id="air-brake">Slow<kbd>Space</kbd></button>
+    <button id="air-back">Rewind<kbd>R</kbd><small></small></button>
+    <button id="air-right">Right<kbd>D</kbd></button>
   </div>
   <section class="road-paper" id="road-paper" hidden aria-labelledby="paper-title" role="dialog" aria-modal="true">
-    <div><div class="paper-top"><small id="paper-label"></small><button id="roadLang" title="${tr('Перейти на английский', 'Switch to Russian')}">${tr('EN', 'RU')}</button></div><h2 tabindex="-1" id="paper-title"></h2>
+    <div><div class="paper-top"><small id="paper-label"></small></div><h2 tabindex="-1" id="paper-title"></h2>
       <p id="paper-note"></p><div id="paper-actions"></div></div>
-  </section>`,
-  )
-  $('roadLang').onclick = () => $('lang').click()
+  </section>`
+
   const parts = [...panel.querySelectorAll('[data-part]')]
   const deck = $('wind-parts'),
     sheet = $('road-paper'),
@@ -143,9 +116,7 @@ export function windRoads(app, view, change, backToTitle) {
     active = false,
     showingMenu = false,
     watching = null,
-    needSave = false,
-    currentHint,
-    relabelSheet
+    needSave = false
   const disabled = () => !sheet.hidden
   const phase = () => get('voyage')
   const yard = () => phase() === GROUND && get('seedProbe') < 0
@@ -185,7 +156,6 @@ export function windRoads(app, view, change, backToTitle) {
   function hideSheet() {
     clear()
     sheet.hidden = true
-    relabelSheet = null
     for (const node of panel.children) node.inert = false
     showingMenu = false
     if (oldFocus?.isConnected && !oldFocus.closest('[hidden]'))
@@ -198,22 +168,19 @@ export function windRoads(app, view, change, backToTitle) {
     if (!disabled()) oldFocus = document.activeElement
     const buttons = $('paper-actions')
     buttons.replaceChildren()
-    relabelSheet = () => {
-      const [label, title, note, actions] = render()
-      $('paper-label').textContent = label
-      $('paper-title').textContent = title
-      $('paper-note').textContent = note
-      for (const [id, caption, action] of actions) {
-        const name = 'road-' + id
-        const b = $(name) || document.createElement('button')
-        b.type = 'button'
-        b.id = name
-        b.textContent = caption
-        b.onclick = action
-        if (!b.parentNode) buttons.append(b)
-      }
+    const [label, title, note, actions] = render()
+    $('paper-label').textContent = label
+    $('paper-title').textContent = title
+    $('paper-note').textContent = note
+    for (const [id, caption, action] of actions) {
+      const name = 'road-' + id
+      const b = $(name) || document.createElement('button')
+      b.type = 'button'
+      b.id = name
+      b.textContent = caption
+      b.onclick = action
+      if (!b.parentNode) buttons.append(b)
     }
-    relabelSheet()
     for (const node of panel.children) node.inert = node !== sheet
     sheet.hidden = false
     $('paper-title').focus({ preventScroll: true })
@@ -269,20 +236,15 @@ export function windRoads(app, view, change, backToTitle) {
       n = (code >> 2) & 3
     choose(n)
     aim(target)
-    currentHint = () =>
+    const currentHint =
       n === 0
-        ? tr('Убери выделенную деталь.', 'Remove the highlighted part.')
+        ? 'Remove the highlighted part.'
         : n === 3
-          ? tr('Установи подъём в отмеченной клетке.', 'Put a lift in the marked square.')
-          : tr(
-              'Нажимай на выделенную клетку. Выход должен смотреть ',
-              'Tap the marked square until the outlet points ',
-            ) +
-            compass[code % 4] +
-            '.'
-    say(currentHint())
+          ? 'Put a lift in the marked square.'
+          : 'Tap the marked square until the outlet points ' + compass[code % 4] + '.'
+    say(currentHint)
   }
-  function status(relabel = false) {
+  function status() {
     const scout = get('seedProbe') >= 0,
       ground = yard()
     $('wind-parts').hidden = !ground
@@ -290,29 +252,17 @@ export function windRoads(app, view, change, backToTitle) {
     $('wind-route').hidden = ground
     $('wind-stats').hidden = !ground
     $('port-name').textContent = watching
-      ? tr('Запись полёта', 'Flight replay')
+      ? 'Flight replay'
       : phase() === HOME
-        ? tr('Воздушная почта', 'Wind Roads')
+        ? 'Wind Roads'
         : '0' + (get('islandNo') + 1) + ' / 03   ' + stations[get('islandNo')]
     if (ground) {
       refreshParts()
       const ok = e.readyToFly()
-      if (ok)
-        say(
-          tr(
-            'Все три станции работают. В полёте собери пыльцу внутри колец.',
-            'All stations have wind. Fly through flower rings to collect pollen.',
-          ),
-        )
+      if (ok) say('All stations have wind. Fly through flower rings to collect pollen.')
       else say(tips[get('islandNo')])
-      if (!relabel && !ok && get('islandNo') === 0 && get('turns') === 0) aim(e.yardCell(3, 5))
-    } else if (scout)
-      say(
-        tr(
-          'Пробный полёт семени. Запомни, с какой стороны первое кольцо.',
-          'Scouting with a seed. Watch which side the first ring is on.',
-        ),
-      )
+      if (!ok && get('islandNo') === 0 && get('turns') === 0) aim(e.yardCell(3, 5))
+    } else if (scout) say('Scouting with a seed. Watch which side the first ring is on.')
     c.style.cursor = 'default'
   }
   function alter(i, remove = false) {
@@ -322,23 +272,11 @@ export function windRoads(app, view, change, backToTitle) {
     if (fixture) {
       const notes = [
         null,
-        tr(
-          'Здесь рождается ветер. Направь его к трём станциям.',
-          'The wind starts here. Send it through all three stations.',
-        ),
-        tr('Ветер должен пройти через мельницу.', 'Wind must pass through the mill.'),
-        tr(
-          'Направь ветер к цветам, чтобы они раскрылись.',
-          'Bring wind to the flowers to open their petals.',
-        ),
-        tr(
-          'Поток уходит в небо. Это конец пути на земле.',
-          'The wind takes off here. This ends its path on the ground.',
-        ),
-        tr(
-          'Скала преграждает путь. Подними поток или обойди её.',
-          'A rock blocks the stream. Lift the wind or turn around it.',
-        ),
+        'The wind starts here. Send it through all three stations.',
+        'Wind must pass through the mill.',
+        'Bring wind to the flowers to open their petals.',
+        'The wind takes off here. This ends its path on the ground.',
+        'A rock blocks the stream. Lift the wind or turn around it.',
       ]
       say(notes[fixture])
       return
@@ -352,14 +290,7 @@ export function windRoads(app, view, change, backToTitle) {
     }
     const dir = prior === tool ? (d + 1) % 4 : 0
     if (!e.fit(i, tool, dir)) {
-      say(
-        tool
-          ? tr(
-              'Свободных деталей нет. Сними одну или отмени ход.',
-              'No spare parts. Remove one or undo a move.',
-            )
-          : help[0],
-      )
+      say(tool ? 'No spare parts. Remove one or undo a move.' : help[0])
       return
     }
     const guided = i === hint
@@ -367,11 +298,7 @@ export function windRoads(app, view, change, backToTitle) {
     status()
     if (guided && !e.readyToFly() && e.nextChange() >> 4 === i) suggest()
     else if (!e.readyToFly() && a['yard.tool'][i] === 1)
-      say(
-        tr('Флюгер направлен ', 'Vane points ') +
-          compass[a['yard.heading'][i]] +
-          tr('. Нажми ещё раз, чтобы повернуть.', '. Tap it again to turn it.'),
-      )
+      say('Vane points ' + compass[a['yard.heading'][i]] + '. Tap it again to turn it.')
     save()
   }
   function undo(redo) {
@@ -414,46 +341,31 @@ export function windRoads(app, view, change, backToTitle) {
             ? 'skipped'
             : ''
     }
-    $('caught').textContent =
-      probe >= 0 ? tr('Разведка', 'Scouting') : ringGoal(get('collected'), e.needed(), tr)
-    $('air-back').lastElementChild.textContent =
-      (get('spoolSize') / 120).toFixed(1) + tr(' с', ' s')
+    $('caught').textContent = probe >= 0 ? 'Scouting' : ringGoal(get('collected'), e.needed())
+    $('air-back').lastElementChild.textContent = (get('spoolSize') / 120).toFixed(1) + ' s'
     if (probe >= 0) return
     if (phase() === PORT || phase() === HOME) {
-      say(tr('Пыльца доставлена.', 'Pollen delivered.'))
+      say('Pollen delivered.')
       return
     }
     if (phase() === MISS) {
-      say(tr('Планер не долетел до стапеля.', 'The glider missed the landing.'))
+      say('The glider missed the landing.')
       return
     }
     const next = e.nextGate()
-    if (watching)
-      say(
-        tr(
-          'Повторяю твои действия. Нажми «Меню», чтобы остановить.',
-          'Playing your saved inputs. Use Menu to stop.',
-        ),
-      )
-    else if (keys.has('KeyR') || held.has('back'))
-      say(tr('Отпусти, чтобы снова управлять.', 'Release to fly from here.'))
+    if (watching) say('Playing your saved inputs. Use Menu to stop.')
+    else if (keys.has('KeyR') || held.has('back')) say('Release to fly from here.')
     else if (next < 0)
       say(
         get('collected') >= e.needed()
-          ? tr('Отпусти управление и заходи на посадку.', 'Let go of the controls to land.')
-          : tr(
-              'Не хватает пыльцы. Удерживай перемотку.',
-              'Short on pollen. Hold rewind to try again.',
-            ),
+          ? 'Let go of the controls to land.'
+          : 'Short on pollen. Hold rewind to try again.',
       )
     else {
       const left = a['petal.side'][next] < 0
       say(
-        (left ? tr('Держи влево', 'Hold left') : tr('Держи вправо', 'Hold right')) +
-          tr(
-            ' до кольца ' + (next + 1) + '. Планер сам набирает высоту.',
-            ' through ring ' + (next + 1) + '. The glider climbs on its own.',
-          ),
+        (left ? 'Hold left' : 'Hold right') +
+          (' through ring ' + (next + 1) + '. The glider climbs on its own.'),
       )
     }
   }
@@ -470,16 +382,13 @@ export function windRoads(app, view, change, backToTitle) {
   function saveExit() {
     if (save()) return abandon()
     paper(() => [
-      tr('Сохранение', 'Local save'),
-      tr('Нет места', 'Save unavailable'),
-      tr(
-        'Браузер не смог сохранить маршрут. Скачай его перед выходом.',
-        'This browser could not save the route. Download a copy before leaving.',
-      ),
+      'Local save',
+      'Save unavailable',
+      'This browser could not save the route. Download a copy before leaving.',
       [
-        ['export', tr('Скачать маршрут', 'Download route'), exportFile],
-        ['return', tr('Продолжить', 'Resume'), hideSheet],
-        ['leave', tr('Выйти без сохранения', 'Leave without saving'), abandon],
+        ['export', 'Download route', exportFile],
+        ['return', 'Resume', hideSheet],
+        ['leave', 'Leave without saving', abandon],
       ],
     ])
   }
@@ -489,27 +398,17 @@ export function windRoads(app, view, change, backToTitle) {
     save()
     showingMenu = true
     paper(() => [
-      tr('Воздушная почта', 'Wind Roads'),
+      'Wind Roads',
       stations[get('islandNo')],
-      voyageSummary(get, tr) +
+      voyageSummary(get) +
         '. ' +
-        tr(
-          'Сохранение включает маршруты ветра и каждое движение планера.',
-          'The save includes each wind route and every steering input.',
-        ) +
-        (needSave
-          ? tr(
-              ' Скачай копию, локальное сохранение недоступно.',
-              ' Download a copy. Local storage is unavailable.',
-            )
-          : ''),
+        'The save includes each wind route and every steering input.' +
+        (needSave ? ' Download a copy. Local storage is unavailable.' : ''),
       [
-        ['return', tr('Продолжить', 'Resume'), hideSheet],
-        ['export', tr('Скачать маршрут', 'Download route'), exportFile],
-        ...(phase() === AIR
-          ? [['edit', tr('Вернуться на площадку', 'Return to the board'), edit]]
-          : []),
-        ['leave', tr('Сохранить и выйти', 'Save and exit'), saveExit],
+        ['return', 'Resume', hideSheet],
+        ['export', 'Download route', exportFile],
+        ...(phase() === AIR ? [['edit', 'Return to the board', edit]] : []),
+        ['leave', 'Save and exit', saveExit],
       ],
     ])
   }
@@ -528,24 +427,16 @@ export function windRoads(app, view, change, backToTitle) {
     if (n === MISS) {
       const note = () =>
         get('crash') === 2
-          ? tr('Нужно пройти колец: ', 'Rings required: ') +
-            e.needed() +
-            tr(
-              '. Перемотай полёт и веди планер в центр цветка.',
-              '. Rewind and aim for the centre of a flower.',
-            )
-          : tr(
-              'Не отклоняйся от потока надолго. Отпусти управление после последнего кольца.',
-              'Stay close to the moving air. Release the controls after the last ring.',
-            )
+          ? 'Rings required: ' + e.needed() + '. Rewind and aim for the centre of a flower.'
+          : 'Stay close to the moving air. Release the controls after the last ring.'
       paper(() => [
         label(),
-        tr('Мимо острова', 'Missed the landing'),
+        'Missed the landing',
         note(),
         [
           [
             'rewind',
-            tr('На 4 секунды назад', 'Rewind four seconds'),
+            'Rewind four seconds',
             () => {
               for (let t = 0; t < 480 && e.pullBack(); t++) {}
               hideSheet()
@@ -554,26 +445,20 @@ export function windRoads(app, view, change, backToTitle) {
               save()
             },
           ],
-          ['retry', tr('Попробовать ещё раз', 'Try again'), launch],
-          ['edit', tr('Изменить поток', 'Edit route'), edit],
-          ['leave', tr('Сохранить и выйти', 'Save and exit'), saveExit],
+          ['retry', 'Try again', launch],
+          ['edit', 'Edit route', edit],
+          ['leave', 'Save and exit', saveExit],
         ],
       ])
     } else if (n === PORT) {
       paper(() => [
         label(),
-        tr('Пыльца доставлена', 'Pollen delivered'),
-        tr('Собрано ', 'Collected ') +
-          count +
-          tr(' из 3. На острове выросло ', ' of 3 rings. You grew ') +
-          count * 4 +
-          tr(' цветов.', ' flowers on the island.'),
+        'Pollen delivered',
+        'Collected ' + count + ' of 3 rings. You grew ' + count * 4 + ' flowers on the island.',
         [
           [
             'next',
-            get('islandNo') === 2
-              ? tr('Вернуться домой', 'Return home')
-              : tr('Следующий остров', 'Next island'),
+            get('islandNo') === 2 ? 'Return home' : 'Next island',
             () => {
               const record = leg(vm)
               if (!e.unload()) return
@@ -583,24 +468,19 @@ export function windRoads(app, view, change, backToTitle) {
               else ground()
             },
           ],
-          ['leave', tr('Сохранить и выйти', 'Save and exit'), saveExit],
+          ['leave', 'Save and exit', saveExit],
         ],
       ])
     } else if (n === HOME) {
       paper(() => [
-        tr('Воздушная почта', 'Wind Roads'),
-        get('delivered') === 9
-          ? tr('Девять из девяти', 'Nine out of nine')
-          : tr('Три сада цветут', 'Three gardens in bloom'),
-        voyageSummary(get, tr) +
-          tr(
-            '. Ты связал три острова воздушными дорогами. Скачай запись и открой её на другом устройстве.',
-            '. You connected three islands by air. Download the route and open it on another device.',
-          ),
+        'Wind Roads',
+        get('delivered') === 9 ? 'Nine out of nine' : 'Three gardens in bloom',
+        voyageSummary(get) +
+          '. You connected three islands by air. Download the route and open it on another device.',
         [
-          ['watch', tr('Посмотреть полёты', 'Watch the flights'), watch],
-          ['export', tr('Скачать маршрут', 'Download route'), exportFile],
-          ['leave', tr('К выбору режима', 'Back to title'), saveExit],
+          ['watch', 'Watch the flights', watch],
+          ['export', 'Download route', exportFile],
+          ['leave', 'Back to title', saveExit],
         ],
       ])
     }
@@ -661,12 +541,7 @@ export function windRoads(app, view, change, backToTitle) {
       fresh(seed, json)
     } catch (error) {
       if (active) abandon()
-      app.say(
-        tr(
-          'Не удалось воспроизвести маршрут. Файл повреждён.',
-          'The route could not be replayed. Check the save file.',
-        ),
-      )
+      app.say('The route could not be replayed. Check the save file.')
     }
   }
   function open(seed) {
@@ -674,26 +549,23 @@ export function windRoads(app, view, change, backToTitle) {
     if (!previous) return start(seed)
     panel.hidden = false
     paper(() => [
-      tr('Воздушная почта', 'Wind Roads'),
-      tr('Маршрут сохранён', 'A route is on file'),
-      tr(
-        'Продолжи с последнего острова или начни заново. Новый маршрут заменит старый.',
-        'Continue your last journey or start a new one. A new route replaces your saved flight.',
-      ),
+      'Wind Roads',
+      'A route is on file',
+      'Continue your last journey or start a new one. A new route replaces your saved flight.',
       [
         [
           'resume',
-          tr('Открыть маршрут', 'Resume route'),
+          'Resume route',
           () => {
             hideSheet()
             panel.hidden = true
             start(seed, previous)
           },
         ],
-        ['new', tr('Начать заново', 'Start over'), () => start(seed)],
+        ['new', 'Start over', () => start(seed)],
         [
           'cancel',
-          tr('Назад', 'Back'),
+          'Back',
           () => {
             hideSheet()
             panel.hidden = true
@@ -785,14 +657,14 @@ export function windRoads(app, view, change, backToTitle) {
         ? list[tile]
         : tool
           ? words[tool] + ' ' + compass[a['yard.heading'][selected]]
-          : tr('Пусто', 'Empty')
+          : 'Empty'
       say(
         String.fromCharCode(65 + x) +
           (z + 1) +
           ' · ' +
           name +
           ' · ' +
-          tr('Сила ветра ', 'Wind ') +
+          'Wind ' +
           a['yard.pressure'][selected],
       )
     }
@@ -874,16 +746,6 @@ export function windRoads(app, view, change, backToTitle) {
     }
   })
   return {
-    language() {
-      for (const b of parts) b.querySelector('span').textContent = words[+b.dataset.part]
-      for (const i of [2, 3, 4]) $('pressure-' + i).parentNode.firstChild.data = list[i] + ' '
-      if (active) {
-        status(true)
-        if (!yard()) flightHUD()
-        else if (yard() && hint >= 0 && currentHint) say(currentHint())
-      }
-      relabelSheet?.()
-    },
     open,
     start,
     key,

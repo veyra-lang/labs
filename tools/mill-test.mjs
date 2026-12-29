@@ -112,7 +112,7 @@ const work = async (browser, width) => {
       tag + ' clipped controls at ' + label + ' ' + JSON.stringify(bounds),
     )
   }
-  const actionIds = ['open-pilot', 'pilot-explain', 'ask-pilot', 'trace-pilot']
+  const actionIds = ['open-pilot', 'pilot-explain', 'share-pilot', 'trace-pilot']
   const checked = async (entry, label) => {
     const path = await $('open-pilot').getAttribute('href')
     const trace = await $('trace-pilot').getAttribute('href')
@@ -132,11 +132,14 @@ const work = async (browser, width) => {
       .locator('span')
       .evaluateAll(nodes => nodes.map(el => Number(el.dataset.pass)))
     assert.deepEqual(hits, [...vm.arrays[position]])
-    await hit('ask-pilot')
-    await page.waitForFunction(() => document.getElementById('ask-pilot').textContent === 'Copied')
+    await hit('share-pilot')
+    await page.waitForFunction(
+      () => document.getElementById('share-pilot').textContent === 'Copied',
+    )
     const copy = await page.evaluate(() => window.copiedPilot)
-    assert.ok(copy.endsWith(source))
-    assert.ok(copy.includes(entry + '(' + words.join(', ') + ')'))
+    assert.equal(copy, new URL(path, root).href)
+    assert.equal(await page.locator('#ask-pilot').count(), 0)
+    assert.equal(await page.getByText('Copy AI task', { exact: true }).count(), 0)
     log(tag + '-' + label + '-flight.json', { entry, words, score, other, hits })
     return { entry, path, trace, words, score, other }
   }

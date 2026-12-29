@@ -271,9 +271,6 @@ footer,
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#language {
-  font: 600 12px var(--mono);
-}
 main {
   display: grid;
   grid-template-columns: clamp(210px, 17vw, 310px) minmax(0, 1fr) clamp(282px, 21vw, 360px);
@@ -1208,9 +1205,6 @@ dialog > .heading {
   button#play {
     min-width: 62px;
     padding: 7px;
-  }
-  #language {
-    padding: 5px;
   }
   .project-name {
     padding: 5px;

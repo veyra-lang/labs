@@ -27,8 +27,8 @@ await page.route('**/*', route => {
 })
 const click = name => page.locator('#vs-' + name).click()
 const snapshot = () => page.evaluate(() => window.sample.scene.snapshot())
-async function visit(locale) {
-  await page.goto(pathToFileURL(resolve('docs/d/verse/index.html')).href + '?test=1&lang=' + locale)
+async function visit() {
+  await page.goto(pathToFileURL(resolve('docs/d/verse/index.html')).href + '?test=1')
   await page.waitForFunction(() => window.sample)
   await page.evaluate(() => document.fonts.ready)
 }
@@ -76,7 +76,7 @@ const heat = () =>
     return sum
   })
 try {
-  await visit('en')
+  await visit()
   const initial = await snapshot(),
     startHeat = await heat()
   const output = await sample()
@@ -100,7 +100,7 @@ try {
   const trained = await snapshot()
   assert.equal(trained.step, 2500)
   const expected = load(read('gallery/verse/sim.vey', 'utf8'))
-  initialize(expected, prepare(preset('en')), 281)
+  initialize(expected, prepare(preset('tides')), 281)
   expected.exports.train(2500, 0.003)
   const reference = assess(expected),
     final = trained.metrics.at(-1)
@@ -138,7 +138,10 @@ try {
   await click('one')
   const restored = JSON.parse(await save('save'))
   assert.equal(restored.step, 2501)
-  const local = 'Солнце идёт по следам луны.\nЛист летит над туманом.\n'.repeat(12)
+  const local =
+    'Zo\u00eb watches the tide in \u4eac\u90fd.\nThe boat passes a cafe\u0301. \u{1f6a4}\n'.repeat(
+      12,
+    )
   await click('edit')
   await page.fill('#vs-text', 'too short')
   assert.ok(await page.locator('#vs-apply').isDisabled())
@@ -152,6 +155,7 @@ try {
   await click('apply')
   await page.waitForSelector('#vs-editor', { state: 'hidden' })
   assert.equal((await snapshot()).seed, 1401)
+  assert.equal((await snapshot()).trainEnd, prepare(local).split)
   await page.selectOption('#vs-steps', '100')
   await click('train')
   await page.waitForFunction(() => window.sample.app.e.step.value === 100)
@@ -162,7 +166,7 @@ try {
   await click('draw')
   assert.ok((await sample()).length >= 78)
   await click('edit')
-  await click('en')
+  await click('tides')
   await click('apply')
   await page.waitForFunction(() => window.sample.scene.snapshot().attached)
   assert.equal((await snapshot()).step, 2500)
@@ -178,7 +182,16 @@ try {
   await click('help')
   await audit()
   await click('close-guide')
-  await visit('ru')
+  await visit()
+  await click('edit')
+  await click('city')
+  assert.equal(await page.inputValue('#vs-text'), preset('city'))
+  await click('apply')
+  await page.waitForSelector('#vs-editor', { state: 'hidden' })
+  assert.equal((await snapshot()).trainEnd, prepare(preset('city')).split)
+  assert.equal(await page.inputValue('#vs-prompt'), 'the tram ')
+  await click('one')
+  assert.equal((await snapshot()).step, 1)
   for (const [w, h] of [
     [320, 680],
     [390, 844],

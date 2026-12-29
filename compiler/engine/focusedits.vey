@@ -1,7 +1,9 @@
 // A revision permits exactly one changed function body followed by optional
 // new tests. The compiler parses the result again and checks the boundary
 // of every old top-level declaration, including those sharing a source line.
-buffer afSaved: byte[SOURCE_LIMIT]
+// The previous compilation has finished. Its output arena is idle through
+// the token scan and edit, until the candidate is submitted for validation.
+// Keep the original in that arena and stop reading it before compile().
 buffer afPrefix: int[24576]
 
 field afHeading[8192] { start: int, end: int }
@@ -73,7 +75,7 @@ fn afUnique(start: int, end: int) -> int {
     var right = false
     for t in afPart[afEdit].body..afPart[afEdit].after {
         left = left || tok[t].start == picked
-        right = right || tok[t].end == picked + n
+        right = right || tokenEnd(t) == picked + n
     }
     return left && right ? picked : -1
 }
@@ -86,11 +88,11 @@ fn afSameHeader(n: int) -> bool {
         let t = i + 1
         let offset = afHeading[i].start
         let size = afHeading[i].end - offset
-        if tok[t].end - tok[t].start != size {
+        if tokenLength(t) != size {
             return false
         }
         for j in 0..size {
-            if afSaved[offset + j] != source[tok[t].start + j] {
+            if output[offset + j] != source[tok[t].start + j] {
                 return false
             }
         }
@@ -151,10 +153,10 @@ fn afPatch(length: int, maximum: int) -> int {
     }
     for i in first..body {
         afHeading[i - first].start = tok[i].start
-        afHeading[i - first].end = tok[i].end
+        afHeading[i - first].end = tokenEnd(i)
     }
     for i in 0..length {
-        afSaved[i] = source[i]
+        output[i] = source[i]
     }
     afEnding = 10
     for i in afMain..length {
@@ -181,14 +183,14 @@ fn afPatch(length: int, maximum: int) -> int {
         while right > left && afReply[right - 1] <= 32 {
             right -= 1
         }
-        if total < 2 || tok[1].start != left || tok[total - 1].end != right {
+        if total < 2 || tok[1].start != left || tokenEnd(total - 1) != right {
             return -AF_BODY
         }
         if tok[total - 1].kind == 59 {
             if total < 3 {
                 return -AF_BODY
             }
-            right = tok[total - 2].end
+            right = tokenEnd(total - 2)
         }
         if tok[1].kind != 61 && tok[1].kind != 123 {
             if !afSameHeader(body - first) {
@@ -199,11 +201,11 @@ fn afPatch(length: int, maximum: int) -> int {
     }
     afWritten = 0
     for i in 0..a {
-        afPut(afSaved[i])
+        afPut(output[i])
     }
     afInsert(left, right, false)
     for i in b..length {
-        afPut(afSaved[i])
+        afPut(output[i])
     }
     if failure != 0 {
         return -failure
@@ -212,7 +214,7 @@ fn afPatch(length: int, maximum: int) -> int {
     afChanged = afDifference != 0
     if !afChanged {
         for i in a..b {
-            if source[i] != afSaved[i] {
+            if source[i] != output[i] {
                 afChanged = true
                 break
             }

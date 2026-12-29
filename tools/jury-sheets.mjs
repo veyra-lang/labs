@@ -1,5 +1,5 @@
 // Browse the original screenshots as local side-by-side contact sheets.
-// Run jury-paths and studio-playtest with --visual and each of --ru and --en first.
+// Run jury-paths and studio-playtest with --visual and each of --direct and --legacy first.
 import { chromium } from 'playwright-core'
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -71,12 +71,12 @@ for (const id of only.length ? only : Object.keys(map))
         .map(shot => (timing && width === 1440 && shot === 'matrix' ? 'guide' : shot))
     const shots = []
     for (const phase of phases)
-      for (const locale of ['ru', 'en'])
+      for (const routeMode of ['direct', 'legacy'])
         for (const name of names) {
-          const file = prefix + locale + '-' + name + '.png',
+          const file = prefix + routeMode + '-' + name + '.png',
             dir = phase + '/' + key
           if (!sources[dir].has(file)) continue
-          shots.push({ name, locale, phase, file: root + '/' + dir + '/' + file })
+          shots.push({ name, routeMode, phase, file: root + '/' + dir + '/' + file })
         }
     if (!shots.length) continue
     if (width === 1440) shots.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name))
@@ -95,7 +95,7 @@ for (const id of only.length ? only : Object.keys(map))
         'px;height:' +
         h +
         'px;display:block}</style>' +
-        shots.map(s => article([s.phase, id, s.locale, s.name].join(' · '), s.file)).join(''),
+        shots.map(s => article([s.phase, id, s.routeMode, s.name].join(' · '), s.file)).join(''),
     )
     await page.screenshot({
       path: out + '/' + id + '-' + width + (args.includes('--extra') ? '-extra' : '') + '.png',

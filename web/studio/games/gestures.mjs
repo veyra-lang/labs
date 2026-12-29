@@ -72,11 +72,7 @@ export function gestures(api) {
     e.preventDefault()
     if (at) select(at.list, at.id, true)
     if (!grab && !at.free) {
-      api.notify(
-        tr(
-          'Position comes from Veyra. See the layer bindings.|Координаты задаёт Veyra. Открой привязки слоя.',
-        ),
-      )
+      api.notify('Position comes from Veyra. See the layer bindings.')
       return
     }
     canvas.setPointerCapture(e.pointerId)
@@ -153,7 +149,7 @@ export function gestures(api) {
   )
   function draw(frame) {
     if (api.playing) {
-      painter.draw(frame, { language: api.lang, rotate: portrait(doc.project, canvas) })
+      painter.draw(frame, { rotate: portrait(doc.project, canvas) })
       return
     }
     if (dragging?.at) {
@@ -170,7 +166,6 @@ export function gestures(api) {
       }
     }
     painter.draw(frame, {
-      language: api.lang,
       selected: api.pane === 'inspect' ? api.current : null,
       grid: grid
         ? doc.project.grid?.size === Number($('interval').value)

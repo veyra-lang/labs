@@ -9,19 +9,45 @@ import { resolve, join } from 'node:path'
 import { compile, instantiate, saveWeights } from '../../src/index.mjs'
 import { buildCompilerWasm } from '../../compiler/build.mjs'
 import { createCompiler } from '../../compiler/browser.mjs'
-import { sceneSources } from '../../packages/engine/scene.mjs'
+import { expandInputs, sceneSources } from '../../packages/engine/scene.mjs'
+import { expandCommands, gameSources } from '../../packages/engine/play/source.mjs'
+import { readers } from '../../packages/engine/play/frame.mjs'
 import { sampleScene } from '../../packages/engine/templates.mjs'
 import { workload } from '../../tools/lib/demo-work.mjs'
 import { code as arcadeCode, sources as arcadeSources } from '../../web/arcade/compile.mjs'
 import { atlas } from './cases.mjs'
 import { recordHost } from './host.mjs'
 import { recordedGames } from './recorded-games.mjs'
-import { corpusInputs } from './corpus-inputs.mjs'
+import { corpusInputs, playtests } from './corpus-inputs.mjs'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const read = path => readFileSync(resolve(root, path), 'utf8')
 const sha = value => createHash('sha256').update(value).digest('hex')
 const paths = ['examples', 'gallery', 'packages', 'web', 'bench']
+// Authored pieces use one namespace in their shipping modules. Exercise each
+// complete program, including both generations of the local model adapter.
+const assemblies = [
+  ...Array.from(playtests, ([path, { unitNames }]) => [
+    path,
+    unitNames.map(name => path + '/' + name),
+  ]),
+  [
+    'engine/character',
+    ['world', 'body', 'lens', 'guide', 'pose', 'step', 'rules'].map(
+      key => 'packages/engine/character/' + key + '.vey',
+    ),
+  ],
+  [
+    'engine/island',
+    ['island', 'history', 'walk', 'forms', 'houses', 'flora', 'village', 'life', 'tests'].map(
+      key => 'packages/engine/island/' + key + '.vey',
+    ),
+  ],
+  ...['adapter', 'edition-2/adapter', 'edition-2/small'].map(which => [
+    'bench/ledger/' + which,
+    ['bench/ledger/' + which + '/shape.vey', 'examples/ledger/transformer.vey'],
+  ]),
+]
 const fragments = [
   'gallery/bridge/puzzle.vey',
   'packages/engine/kernels/stage.vey',
@@ -29,6 +55,7 @@ const fragments = [
   'examples/ledger/shape.vey',
   'examples/ledger/transformer.vey',
   ...arcadeSources.map(n => 'web/arcade/' + n + '.vey'),
+  ...assemblies.flatMap(([, parts]) => parts),
 ]
 const game = (...names) => names.map(name => read('game/' + name + '.vey')).join('\n;\n')
 export function inventory() {
@@ -83,16 +110,72 @@ export function inventory() {
       source: [read(fragments[1]), level, read(fragments[2])].join('\n'),
     },
     { path: 'web/arcade', group: 'joined', source: arcadeCode() },
+    ...assemblies.map(([path, parts]) => ({
+      path,
+      group: 'joined',
+      source: parts.map(name => read(name).trimEnd()).join('\n\n') + '\n',
+    })),
     ...games,
   )
   return entries
 }
 
+// The published trace hashes include the initial frame and every tick. Read
+// the same exposed fields through the recorded host so native checks each one.
+function playtest(path, vm, route) {
+  const spec = playtests.get(path)[route]
+  const project = JSON.parse(read(path + '/project.json'))
+  const tape = JSON.parse(read(path + '/' + route + '.json'))
+  const stage = project.format === 'veyra.scene.1'
+  assert.equal(tape.format, stage ? 'veyra.replay.1' : 'veyra.game-replay.1')
+  assert.deepEqual(stage ? tape.scene : tape.project, project)
+  const units = stage ? sceneSources(project) : gameSources(project)
+  assert.deepEqual(
+    units.map(unit => unit.name),
+    playtests.get(path).unitNames,
+  )
+  for (const { name, source } of units) assert.equal(read(path + '/' + name), source, name)
+  const commands = stage ? expandInputs(tape.commands) : expandCommands(tape.commands)
+  assert.equal(commands.length, spec.ticks)
+  const e = vm.exports
+  const booleans = new Set(vm.manifest.globals.filter(g => g.ty === 'bool').map(g => g.name))
+  const state = stage
+    ? () =>
+        Object.fromEntries(
+          Object.keys(spec.state).map(k => [k, booleans.has(k) ? !!e[k].value : e[k].value]),
+        )
+    : readers(project, vm).state
+  const step = stage ? e.advance : e.playStep
+  if (stage) e.start()
+  else e.playReset()
+  const frames = [state()]
+  for (const command of commands) {
+    const last = frames.at(-1)
+    assert.ok(!last.won && !last.lost, 'Recording continues after the game ended.')
+    step(command)
+    frames.push(state())
+  }
+  assert.deepEqual(frames.at(-1), tape.state)
+  assert.deepEqual(tape.state, spec.state)
+  assert.equal(tape.state.won, route === 'win')
+  // Board events expire. The fixture records the events still visible at the end.
+  assert.equal(
+    stage ? Math.min(e.messageCount.value, 32) : readers(project, vm).events().length,
+    spec.events,
+  )
+  assert.equal(sha(JSON.stringify(frames)), spec.hash, path + ' · ' + route)
+  return frames.at(-1).tick
+}
+
 // Each package kernel receives actual data and an observable operation.
 // The callback's scalar, all user globals and the complete linear memory
 // are compared after identical calls in two independent instances.
-export function exercise(path, vm, bytes) {
+export function exercise(path, vm, bytes, route) {
   const { arrays: a, exports: e, manifest: m } = vm
+  if (playtests.has(path)) {
+    if (route) return playtest(path, vm, route)
+    return playtest(path, vm, 'win') + playtest(path, instantiate(bytes), 'miss')
+  }
   if (path === 'gallery/islands/raster.vey') {
     a.matrix[0] = a.matrix[5] = a.matrix[10] = 1
     assert.ok(e.camera(41, 41, 48, 12.5, 12.5, 14.5))
@@ -111,6 +194,17 @@ export function exercise(path, vm, bytes) {
     return vm.call('main', ...params.map(p => p.default ?? 0))
   }
   switch (path) {
+    case 'examples/positions/snapshot.vey':
+      a.x.set([-20, 32767])
+      a.z.set([513, -32768])
+      a.flags.set([165, 7])
+      assert.equal(e.encode(4097), -1)
+      assert.equal(e.encode(2), 10)
+      assert.deepEqual(
+        Array.from({ length: 10 }, (_, i) => a.payload[i]),
+        [236, 255, 1, 2, 165, 255, 127, 0, 128, 7],
+      )
+      return a.payload[4]
     case 'web/arcade':
       assert.ok(e.begin(0, 6, 1, 8, 90, 42))
       assert.ok(e.seat(0, 1, 0, 0))
@@ -134,6 +228,103 @@ export function exercise(path, vm, bytes) {
       e.atlas()
       assert.equal(a.pixels[135], 0)
       return a.pixels[0]
+    case 'packages/engine/gamepad/gamepad.vey': {
+      e.reset(false)
+      assert.ok(e.sample(1, 0.5, 0, 0, 0, 0, 0, 0.18, 0.04))
+      assert.equal(e.pressed.value, 1)
+      const steer = e.leftX.value
+      assert.ok(Math.abs(steer - 0.32 / 0.82) < 1e-6)
+      e.sample(0, 0, 0, 0, 0, 0, 0, 0.18, 0.04)
+      assert.equal(e.pendingPress.value, 1)
+      assert.equal(e.pendingRelease.value, 1)
+      e.consume()
+      assert.equal(e.pendingPress.value | e.pendingRelease.value, 0)
+      return steer
+    }
+    case 'engine/character': {
+      e.clearCourse()
+      assert.equal(e.place(2, -1, 0, 0, 0, 18, 1, 18), 0)
+      assert.equal(e.place(1, -1, 0, 0, 0, 0.6, 1.38, 0.6), 1)
+      assert.ok(e.resetPilot())
+      assert.equal(e.floorAt(0, 0, 5), 0)
+      for (let tick = 0; tick < 36; tick++) e.advance(0, 1, 0, 0, tick === 2 ? 1 : 0)
+      assert.equal(e.tick.value, 36)
+      assert.ok(e.py.value > 0)
+      return e.py.value
+    }
+    case 'engine/island': {
+      e.emptyIsland(2)
+      const route = () => e.planRoute(-5, 0, 5, 0)
+      assert.ok(route() > 0)
+      e.beginEdit()
+      e.paintLine(24, 0, 24, 39, 2, 1)
+      assert.ok(e.commit())
+      assert.equal(route(), -1)
+      e.beginEdit()
+      assert.ok(e.addBridge(20, 20, 28, 20) >= 0)
+      assert.ok(e.commit() && route() > 0)
+      assert.ok(e.undo())
+      assert.equal(route(), -1)
+      assert.ok(e.redo())
+      return route()
+    }
+    case 'packages/engine/render/space.vey': {
+      a.ancestors.set([-1, 0])
+      a.pose.set([5, 0, 0, 0, 0, 0, 1, 3, 1, 1])
+      a.pose.set([2, 0, 0, 0, 0, 0, 1, 1, 1, 1], 16)
+      e.place(2)
+      assert.equal(a.models[28], 11)
+      return a.models[31]
+    }
+    case 'packages/engine/render/quality.vey': {
+      e.resetQuality()
+      for (let i = 0; i < 60; i++) e.observeFrame(33.3, 5, 29, 16.67)
+      assert.equal(e.pressure.value, 1)
+      assert.equal(e.factor(), 1)
+      for (let i = 0; i < 60; i++) e.observeFrame(33.3, 5, 23, 16.67)
+      assert.equal(e.pressure.value, 2)
+      return e.factor()
+    }
+    case 'packages/engine/render/shapes.vey': {
+      const first = e.regular(8)
+      assert.ok(first > 0)
+      assert.equal(e.regular(8), first)
+      const second = e.regular(4)
+      assert.ok(second > 0 && second !== first)
+      return second
+    }
+    case 'packages/engine/lighting/fields.vey': {
+      assert.equal(e.half(1), 15360)
+      assert.equal(e.half(65504), 31743)
+      const value = e.tile(0.25, 0.5, 4, 5)
+      assert.ok(Math.abs(value - e.tile(1.25, -0.5, 4, 5)) < 1e-5)
+      return value
+    }
+    case 'bench/memory-lab/particles.vey': {
+      assert.ok(e.emit(17, 91, 6))
+      const first = e.fingerprint()
+      assert.equal(e.emit(131059, 108, 6), 0)
+      assert.equal(e.fingerprint(), first)
+      e.advance(2, 9, 1)
+      const next = e.fingerprint()
+      assert.notEqual(next, first)
+      e.clearPool()
+      assert.equal(e.countLive(), 0)
+      return next
+    }
+    case 'examples/ledger/query.vey': {
+      a.city.set([1, 1, 1])
+      a.status.set([1, 1, 1])
+      a.channel.set([1, 2, 3])
+      a.amount.set([10, 10, 10])
+      assert.equal(e.query(3, 2, 2, 0, 0, 0, 4), 2)
+      assert.equal(a.ranked[0], 2)
+      assert.equal(a.ranked[1], 3)
+      return a.totals[3]
+    }
+    case 'bench/ledger/adapter':
+    case 'bench/ledger/edition-2/adapter':
+    case 'bench/ledger/edition-2/small':
     case 'examples/ledger': {
       // Exercise the real scoring boundary with synthetic logits. Model
       // quality and training are checked separately with the trained weights.
@@ -413,26 +604,55 @@ function compareABI(a, b) {
   assert.deepEqual(new Set(a.imports), new Set(b.imports), 'Math import names differ')
 }
 function checkProgram(entry, engine, dir) {
-  const { path, source, group } = entry
-  const emitted = engine.compile(source, { metadata: true, file: path })
+  const { path, source } = entry
+  const options = path.startsWith('bench/ledger/') ? { maxBytes: 1100000000 } : {}
+  const emitted = engine.compile(source, { ...options, metadata: true, file: path })
   // Both modules expose the same trap controls. Stripping metadata also
   // removes those private globals, so exercise that ABI separately in tests.
-  const normal = compile(source, { metadata: true, simd: false, optimize: false, file: path })
-  const a = instantiate(emitted),
-    b = instantiate(normal)
-  compareABI(a.manifest, b.manifest)
+  const normal = compile(source, {
+    ...options,
+    metadata: true,
+    simd: false,
+    optimize: false,
+    file: path,
+  })
   // Replay gallery and recorded workloads, including their host arguments
   // and edits. A gallery may export main and call it with a non-default
   // input, so using the signature defaults for native would test a
   // different program state.
-  const replayHost = entry.record || path.startsWith('gallery/')
-  const main = replayHost ? undefined : a.manifest.functions.find(f => f.name === 'main')
+  const replayHost = entry.record || path.startsWith('gallery/') || playtests.has(path)
+  const main = replayHost ? undefined : normal.manifest.functions.find(f => f.name === 'main')
+  const c = engine.emitC(source, { ...options, module: !main, file: path })
+  const run = route => checkInstance(entry, emitted, normal, main, c, dir, route)
+  if (!playtests.has(path)) return run()
+
+  // A replay starts in a fresh instance, including globals that the game's
+  // reset function does not overwrite. Each route also gets a fresh C process.
+  const win = run('win'),
+    miss = run('miss')
+  const pair = key => sha(JSON.stringify([win[key], miss[key]]))
+  return {
+    ...win,
+    result: win.result + miss.result,
+    observations: win.observations + miss.observations,
+    memoryHash: pair('memoryHash'),
+    globals: pair('globals'),
+    transcript: dir ? pair('transcript') : undefined,
+    routes: { win: win.result, miss: miss.result },
+  }
+}
+
+function checkInstance(entry, emitted, normal, main, c, dir, route) {
+  const { path, source, group } = entry
+  const a = instantiate(emitted),
+    b = instantiate(normal)
+  compareABI(a.manifest, b.manifest)
   const host = dir && !main ? recordHost(a) : null
   const replay = entry.record?.(host?.api ?? a)
   const reference = entry.record?.(b)
   assert.deepEqual(replay, reference, 'Recorded game state differs')
-  const result = replay?.tick ?? exercise(path, host?.api ?? a, emitted.bytes)
-  const expected = reference?.tick ?? exercise(path, b, normal.bytes)
+  const result = replay?.tick ?? exercise(path, host?.api ?? a, emitted.bytes, route)
+  const expected = reference?.tick ?? exercise(path, b, normal.bytes, route)
   assert.ok(typeof result === 'boolean' || Number.isFinite(result), 'Missing or non-finite result')
   assert.equal(result, expected)
   const left = Buffer.from(a.exports.memory?.buffer ?? []),
@@ -446,18 +666,20 @@ function checkProgram(entry, engine, dir) {
   for (const network of a.manifest.networks)
     for (const mode of ['f32', 'int8'])
       assert.deepEqual(saveWeights(a, network.name, mode), saveWeights(b, network.name, mode))
-  const c = engine.emitC(source, { module: !main, file: path })
   let native,
     observations = 0,
     transcript
   if (dir) {
     const binary = join(dir, 'program')
     const probe = host?.finish()
-    const options = { input: c + (probe?.code ?? ''), encoding: 'utf8', timeout: 45000 }
+    // Keep source transport outside the command pipe. Some toolchain
+    // launchers can stall on a large synchronous stdin while delegating.
+    const translationUnit = join(dir, 'program.c')
+    writeFileSync(translationUnit, c + (probe?.code ?? ''))
     execFileSync(
       'cc',
-      ['-std=c11', '-ffp-contract=off', '-fno-math-errno', '-x', 'c', '-', '-lm', '-o', binary],
-      options,
+      ['-std=c11', '-ffp-contract=off', '-fno-math-errno', translationUnit, '-lm', '-o', binary],
+      { encoding: 'utf8', timeout: 45000 },
     )
     if (probe) {
       assert.equal(

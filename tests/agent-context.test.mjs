@@ -117,13 +117,13 @@ test('lexical search ranks a matching name ahead of repeated occurrences, includ
 
 test('body substitution preserves raw surrounding bytes, private signatures, Unicode and CRLF', async () => {
   const text =
-    '# α source\r\nfn рост(n:int=2) -> int = n+1; /*цвет*/\r\npub fn main()->int=рост()\r\n'
-  const f = await focus(text, { target: 'рост' })
+    '# α source\r\nfn δοπρ(n:int=2) -> int = n+1; /*αβγδ*/\r\npub fn main()->int=δοπρ()\r\n'
+  const f = await focus(text, { target: 'δοπρ' })
   assert.equal(f.kind, 'compiled')
-  const receipt = { target: 'рост', revision: f.revision }
+  const receipt = { target: 'δοπρ', revision: f.revision }
   const changed = await patchFunction(text, {
     ...receipt,
-    replacement: 'fn рост( n : int = 2 )->int {\n return n+2\n}',
+    replacement: 'fn δοπρ( n : int = 2 )->int {\n return n+2\n}',
   })
   assert.equal(changed.ok, true, JSON.stringify(changed))
   assert.equal(changed.source, text.replace('= n+1', '{\r\n return n+2\r\n}'))
@@ -131,10 +131,10 @@ test('body substitution preserves raw surrounding bytes, private signatures, Uni
   assert.match(changed.notice, /No original tests/)
   assert.equal(load(changed.source).call('main'), 4)
   for (const bad of [
-    'pub fn рост(n:int=2)->int=4',
-    'fn рост(x:int=2)->int=4',
-    'fn рост(n:int=3)->int=4',
-    'fn рост(n:int=2)->real=4.0',
+    'pub fn δοπρ(n:int=2)->int=4',
+    'fn δοπρ(x:int=2)->int=4',
+    'fn δοπρ(n:int=3)->int=4',
+    'fn δοπρ(n:int=2)->real=4.0',
   ]) {
     const attempt = await patchFunction(text, { ...receipt, replacement: bad })
     assert.equal(attempt.ok, false)
@@ -439,7 +439,7 @@ test('the direct compiler is reusable after a malformed edit, a search and a deb
   assert.match(timed.diagnostic.hint, /10000000/)
   assert.equal((await oracle(source, { budget: 10000001 })).diagnostic.code, 'A1001')
   assert.equal((await oracle(source, { maxBytes: 67108865 })).diagnostic.code, 'A1001')
-  const tiny = await oracle(source, { goal: 'Ж'.repeat(100), maxChars: 256 })
+  const tiny = await oracle(source, { goal: 'Ω'.repeat(100), maxChars: 256 })
   assert.equal(tiny.diagnostic.code, 'A1003')
 })
 

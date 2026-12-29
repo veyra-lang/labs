@@ -5,7 +5,7 @@ import json
 import math
 
 rounds, ms = int(sys.argv[1]), float(sys.argv[2])
-ns = ms * 1_000_000
+ns = round(ms * 1_000_000)
 fixtures = json.load(open("generated/fixtures.json"))
 seed = int(sys.argv[3])
 fixtures.sort(key=lambda f: f["seed"] == seed)
@@ -39,8 +39,14 @@ for i, (_, _, fn) in enumerate(cases):
         return dt
 
     n = 1
-    while (t := measure(n)) < ns * 0.22 and n < 131072:
-        n *= 2
-    batch = max(1, round(n * ns / max(1, t)))
-    measure(batch)
-    print(i, "Python", batch, *[measure(batch) / batch for _ in range(rounds)], sep="\t")
+    log = []
+    for attempt in range(8):
+        probes = [measure(n) for _ in range(3)]
+        log.extend([n, *probes])
+        dt = sorted(probes)[1]
+        if attempt == 7 or ((dt * 100 >= 85 * ns or n == 500000) and
+                            (dt * 100 <= 135 * ns or n == 1)):
+            break
+        dt = max(dt, 1)
+        n = min(500000, n * 64, max(1, (n * ns + dt // 2) // dt))
+    print(i, "Python", n, len(log) // 4, *log, *[measure(n) for _ in range(rounds)], sep="\t")

@@ -37,6 +37,22 @@ function channels(left, right, keys) {
 }
 
 export function compareRuns(commands, original, proposed, options = {}) {
+  return replay(commands, original, proposed, options, true)
+}
+
+// A rule check only needs to know where a difference first occurred,
+// which fields it affected and how the run ended. Keep one simultaneous
+// observation of every field, including brief changes on earlier ticks.
+export function summarizeRuns(commands, original, proposed, options = {}) {
+  return replay(commands, original, proposed, options, false)
+}
+
+function summaryFrame(tick, tracks) {
+  const values = i => Object.fromEntries(tracks.map(row => [row.key, row.final[i]]))
+  return { tick, before: values(0), after: values(1) }
+}
+
+function replay(commands, original, proposed, options, history) {
   const ticks = commands?.length
   if (!Number.isSafeInteger(ticks) || ticks < 0 || ticks > slots)
     throw new RangeError('Expected at most 36,000 input ticks.')
@@ -57,17 +73,19 @@ export function compareRuns(commands, original, proposed, options = {}) {
       right = read(b)
     const fields = channels(left, right, options.fields)
     const bytes = (ticks + 1) * (fields.length * 16 + 1)
-    if (bytes > maxPayload)
+    if (history && bytes > maxPayload)
       throw new RangeError('Choose fewer fields or a shorter run for the 16 MiB comparison buffer.')
     const tracks = fields.map(f => ({
       ...f,
       first: null,
       count: 0,
       peak: 0,
-      before: new Float64Array(ticks + 1),
-      after: new Float64Array(ticks + 1),
+      ...(history
+        ? { before: new Float64Array(ticks + 1), after: new Float64Array(ticks + 1) }
+        : { firstValues: null, final: [null, null] }),
     }))
-    const changes = new Uint8Array(ticks + 1)
+    const changes = history ? new Uint8Array(ticks + 1) : null
+    let firstFrame = null
     let first = null,
       count = 0,
       stopA = null,
@@ -80,6 +98,7 @@ export function compareRuns(commands, original, proposed, options = {}) {
         left = read(a)
         right = read(b)
       }
+      let changed = 0
       for (const row of tracks) {
         const x = left[row.key],
           y = right[row.key]
@@ -90,21 +109,43 @@ export function compareRuns(commands, original, proposed, options = {}) {
           !Number.isFinite(+y)
         )
           throw new TypeError('Invalid ' + row.key + ' at tick ' + i + '.')
-        row.before[i] = x
-        row.after[i] = y
+        if (history) {
+          row.before[i] = x
+          row.after[i] = y
+        } else if (first === null || i === ticks) {
+          row.final[0] = x
+          row.final[1] = y
+        }
         if (!Object.is(x, y)) {
-          row.first ??= i
+          if (row.first === null) {
+            row.first = i
+            if (!history) row.firstValues = [x, y]
+          }
           row.count++
           row.peak = Math.max(row.peak, Math.abs(x - y))
-          changes[i]++
+          changed++
         }
       }
-      if (changes[i] || stopA !== stopB) {
-        first ??= i
+      if (history) changes[i] = changed
+      if (changed || stopA !== stopB) {
+        if (first === null) {
+          first = i
+          if (!history) firstFrame = summaryFrame(i, tracks)
+        }
         count++
       }
     }
-    return { ticks, bytes, tracks, changes, first, count, stopA, stopB }
+    if (history) return { ticks, bytes, tracks, changes, first, count, stopA, stopB }
+    return {
+      ticks,
+      tracks,
+      first,
+      count,
+      stopA,
+      stopB,
+      firstFrame,
+      finalFrame: summaryFrame(ticks, tracks),
+    }
   } finally {
     try {
       a?.dispose?.()

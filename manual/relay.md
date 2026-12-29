@@ -1,6 +1,6 @@
 # Remote calls and meetings
 
-[Signal Lab](https://veyra-lang.github.io/veyra/rpc/) and [Veyra Rooms](https://veyra-lang.github.io/veyra/meet/) are self-contained pages. Open them from the website or serve them from your own machine. Each page has an English and a Russian interface. Both ship with precompiled WebAssembly and embedded fonts.
+[Signal Lab](https://veyra-lang.github.io/veyra/rpc/) and [Veyra Rooms](https://veyra-lang.github.io/veyra/meet/) are self-contained pages. Open them from the website or serve them from your own machine. Both ship with precompiled WebAssembly and embedded fonts.
 
 ## Make a call without a camera
 
@@ -82,7 +82,7 @@ Place this Dockerfile in an empty directory. Building the image resolves the `ws
 FROM node:24-alpine
 WORKDIR /app
 
-RUN npm install --ignore-scripts --omit=dev --no-fund --no-audit @veyra-lang/relay@0.2.0
+RUN npm install --ignore-scripts --omit=dev --no-fund --no-audit @veyra-lang/relay@0.2.1
 USER node
 ENTRYPOINT ["./node_modules/.bin/veyra-relay", "serve", "--container", "--port", "4178"]
 ```
@@ -164,6 +164,7 @@ On the client, call `client.call(7, bytes, {count, signal})`. Aborting the signa
 | `replayLimit` | 128 | Completed calls kept by one server binding |
 | `replayBytes` | 2,097,152 | Combined cached request and response frame bytes |
 | `timeout` | 5,000 | Local milliseconds per call, 1–120,000 |
+| `includeQueueTime` | false | Enable on both ends of a local MessagePort to include waiting in the port queue |
 | `retries` | 0 | At most three retries on the same connection |
 | `retryAfter` | 100 | Milliseconds to the first retry, then twice the interval |
 
@@ -171,7 +172,58 @@ The client refuses excess work with `RelayError('busy')` instead of growing an a
 
 Retries resend the identical request with the same sequence. While the handler runs, duplicates do not dispatch it again. A cached reply can be replayed. A changed request using the same sequence or a replay after eviction receives a duplicate error. Sequences only increase within a session. Open a new connection before exhausting 2,147,483,647 sequence numbers. No replay state survives reconnects or process restarts. A business operation that must survive those events needs its own durable idempotency key.
 
-The client checks an absolute local deadline. The server starts its own timeout when it receives the first request. The two clocks never have to agree. Different arrival times and a stalled event loop can still allow server work to finish after the caller has timed out. Use `client.stats`, `server.stats`, `client.pending`, `server.active` and `server.cachedBytes` to inspect the binding.
+### Timeouts and side effects
+
+By default, the caller stops waiting after its local timeout. The server starts its own timer on arrival. If a port holds five requests while a worker is starting, all five handlers may run even after the caller has given up. A cancellation queued behind a call cannot retract a completed write. The in-flight limit counts pending client promises. It cannot count messages waiting inside the port.
+
+For a pair of local workers, include the time spent waiting for the worker. Use the same option on both bindings.
+
+```js
+import { createClient, serve } from '@veyra-lang/relay'
+
+const { port1, port2 } = new MessageChannel()
+const options = { includeQueueTime: true, maxInFlight: 1 }
+const client = createClient(port1, options)
+const server = serve(
+  port2,
+  ({ data, signal, deadline }) => {
+    if (signal.aborted || performance.now() >= deadline) {
+      throw new Error('No time left')
+    }
+    return data
+  },
+  options,
+)
+try {
+  const reply = await client.call(1, Uint8Array.of(7), { timeout: 500 })
+  console.log(reply.data[0]) // 7
+} finally {
+  client.close()
+  server.close()
+  port1.close()
+  port2.close()
+}
+```
+
+With this option the port sends a structured clone `{startedAt, frame}` for calls. The inner VY1 bytes stay the same. The sender records `performance.timeOrigin + performance.now()` once before encoding. The receiver translates it to its own monotonic clock and caps the remaining budget at the original timeout. A queued call whose time has run out never enters the handler. Retries reuse the original timestamp. Both ends must opt in. A mismatched receiver counts the call as invalid. Replies and cancellation still use bare frames.
+
+This requires a shared clock on one device. Use the default mode for WebSockets and RTCDataChannels. A network deadline belongs in the application contract when the endpoints have separate clocks. Check `signal.aborted` and the local `deadline` again after each wait and immediately before committing a change. Use a storage deadline and a durable idempotency key for writes. A blocked event loop, a suspended device or an external database can outlive a timeout.
+
+### Handler completion and delivery
+
+A handler can finish successfully even if the answer never reaches the caller. An oversized result that cannot fit the permanent `maxBuffered` ceiling becomes a compact `unavailable` failure when that fits. The reply cache preserves this outcome for the same sequence. A server-side `busy` rejection at admission happens before the handler runs. An `unavailable` failure or a timeout leaves the outcome of a write uncertain. Check the original operation key before attempting another write.
+
+| Counter | What it counts |
+| --- | --- |
+| `server.stats.completed` | Successful handler results that passed encoding |
+| `server.stats.expiredBeforeDispatch` | Local calls refused because the queue exhausted their budget |
+| `server.stats.repliesLimited` | Successful results larger than the fixed output ceiling |
+| `server.stats.repliesDropped` | Reply sends refused by the transport or its current write limit |
+| `server.stats.sent` | Frames accepted by the local send API, including cached replies and failures |
+| `client.stats.completed` | Calls whose valid results reached the client in time |
+| `client.stats.late` | Frames received after the call left the pending map |
+
+For example, 100 bytes of binary result plus the 24-byte header exceed a 90-byte limit. The handler completes, the server records one limited result, and the 24-byte failure still fits. If even a failure is too large, the dropped counter increases and the client eventually times out. Temporary socket pressure keeps the original response available for a same-sequence retry within the replay window.
 
 ## Wire layout
 

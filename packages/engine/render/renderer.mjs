@@ -556,7 +556,13 @@ export class Renderer {
     if (!depth) node.onBeforeRender?.(this, this.scene, camera, g, material, group)
     this.configure(node, material, depth)
     const { gl, uniforms: u } = this,
-      instanceCount = node.instanceMatrix ? node.count : 1
+      instanced = !!node.instanceMatrix || g.instanceCount !== undefined,
+      instanceCount = node.instanceMatrix ? node.count : (g.instanceCount ?? 1)
+    if (instanced) {
+      if (!Number.isInteger(instanceCount) || instanceCount < 0 || instanceCount > 0x7fffffff)
+        throw RangeError('Expected a non-negative instance count')
+      if (instanceCount === 0) return
+    }
     const active = this.shaders.request(
       material,
       node,
@@ -612,13 +618,12 @@ export class Renderer {
       entry.upload(value, this, slot)
       if (entry.sampler) slot++
     }
-    const index = this.streams.bind(node, program)
+    const index = this.streams.bind(node, program, instanceCount)
     if (index) {
       const offset = start * index.source.array.BYTES_PER_ELEMENT
-      if (node.instanceMatrix)
-        gl.drawElementsInstanced(node.mode, n, index.type, offset, instanceCount)
+      if (instanced) gl.drawElementsInstanced(node.mode, n, index.type, offset, instanceCount)
       else gl.drawElements(node.mode, n, index.type, offset)
-    } else if (node.instanceMatrix) gl.drawArraysInstanced(node.mode, start, n, instanceCount)
+    } else if (instanced) gl.drawArraysInstanced(node.mode, start, n, instanceCount)
     else gl.drawArrays(node.mode, start, n)
     const stat = this.info.render
     const vertices = instanceCount * n

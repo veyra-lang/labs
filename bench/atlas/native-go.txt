@@ -59,15 +59,26 @@ func main() {
 		}
 	}
 	for i := range calls {
-		n := 1
-		for measure(i, n) < ms*220000 && n < 131072 {
-			n *= 2
+		n, target := int64(1), int64(math.Round(ms*1e6))
+		probes := make([][4]int64, 0, 8)
+		for {
+			a, b, c := int64(measure(i, int(n))), int64(measure(i, int(n))), int64(measure(i, int(n)))
+			probes = append(probes, [4]int64{n, a, b, c})
+			dt := max(min(a, b), min(max(a, b), c))
+			if len(probes) == 8 || ((dt*100 >= 85*target || n == 500000) && (dt*100 <= 135*target || n == 1)) {
+				break
+			}
+			dt = max(1, dt)
+			n = min(500000, n*64, max(1, (n*target+dt/2)/dt))
 		}
-		batch := min(500000, max(1, int(float64(n)*ms*1000000/math.Max(1, measure(i, n)))))
-		measure(i, batch)
-		fmt.Printf("%d\tGo\t%d", i, batch)
+		fmt.Printf("%d\tGo\t%d\t%d", i, n, len(probes))
+		for _, row := range probes {
+			for _, cell := range row {
+				fmt.Printf("\t%d", cell)
+			}
+		}
 		for j := 0; j < rounds; j++ {
-			fmt.Printf("\t%.4f", measure(i, batch)/float64(batch))
+			fmt.Printf("\t%.0f", measure(i, int(n)))
 		}
 		fmt.Println()
 	}

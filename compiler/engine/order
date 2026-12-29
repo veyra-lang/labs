@@ -20,6 +20,11 @@ floatswasm
 floatsc
 floatcolumns
 trajectories
+floatguards
+floatnative
+floatchecked
+roundedsums
+floatedges
 vector
 vectorflow
 vectoremit
@@ -39,6 +44,7 @@ pairs
 extrema
 facts
 sweeps
+descent
 ascending
 guards
 intervals
@@ -48,6 +54,15 @@ series
 repeats
 indirect
 cgroups
+nativevectors
+placedbits
+checkedbytes
+scaledbytes
+gridvectors
+centered
+pivot
+packedhalf
+lookupfold
 groupswasm
 columns
 corrections
@@ -82,6 +97,7 @@ packets
 lower
 meter
 calls
+scratch
 search
 statements
 entry

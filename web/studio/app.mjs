@@ -19,7 +19,7 @@ import { menus } from './menus.mjs'
 import { animate } from './animation.mjs'
 import { gestures } from './gestures.mjs'
 
-import { courses, receiveTake, fillTimeline } from './courses.mjs'
+import { courses, studioRoute, receiveTake, fillTimeline } from './courses.mjs'
 import { library, projectLink } from './library.mjs'
 import { departure } from './departure.mjs'
 import { save } from './export.mjs'
@@ -31,19 +31,15 @@ async function openStudio() {
     if (head.textContent !== String(value)) head.textContent = value
   }
   const key = 'veyra-studio-scene-v1'
-  const hash = location.hash.slice(1).split('/')
+  const hash = studioRoute(location.hash)
   const drawing = hash[0] === 'chart'
   if (drawing) hash[0] = 'empty'
-  let ru = hash.includes('ru') || (!hash.includes('en') && navigator.language.startsWith('ru'))
-  const tr = word => word.split('|')[+ru] ?? word.split('|')[0]
+  // A saved project can contain a secondary caption. Preserve the source data.
+  const tr = word => String(word).split('|', 1)[0]
   let doc, loaded, legacy
   let explanation = ''
   const shelf = await library('stage', saveState)
   try {
-    if (!hash.includes('ru') && !hash.includes('en')) {
-      const lang = localStorage.getItem('veyra-studio-lang')
-      if (lang) ru = lang === 'ru'
-    }
     if (!Object.hasOwn(templates, hash[0])) {
       const requested = hash[0] === 'draft' && hash[1]?.length === 32 ? hash[1] : null
       loaded = await shelf.open(requested)
@@ -56,19 +52,15 @@ async function openStudio() {
       }
     }
   } catch (err) {
-    explanation = ru && err.ru ? err.ru : err.message
+    explanation = err.message
   }
   if (!doc) doc = new Document(sampleScene(Object.hasOwn(templates, hash[0]) ? hash[0] : 'orchard'))
 
   const stage = $('viewport')
   const view = new StageView($('canvas'), {
-    label: tr('Interactive game scene|Игровая сцена'),
+    label: 'Interactive game scene',
     onLost: () => {
-      message(
-        tr(
-          'Graphics context lost. Continuing in Canvas.|Потерян контекст 3D. Включена отрисовка на Canvas.',
-        ),
-      )
+      message('Graphics context lost. Continuing in Canvas.')
       dirty = true
     },
   })
@@ -108,9 +100,9 @@ async function openStudio() {
   const media = matchMedia(
     '(max-width: 860px), (max-width: 1050px) and (max-height: 500px) and (orientation: landscape)',
   )
-  const date = n => (n / 120).toFixed(2) + tr(' s| с')
+  const date = n => (n / 120).toFixed(2) + ' s'
   const size = n => (n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' KiB')
-  const errorText = e => (ru && e?.ru ? e.ru : (e?.message ?? String(e)))
+  const errorText = e => e?.message ?? String(e)
   const api = {
     doc,
     view,
@@ -130,8 +122,7 @@ async function openStudio() {
           level.shot = view.capture(level.shot?.mode ?? 'fixed')
         }),
       )
-      if (done)
-        message(tr('Saved this camera for play and export.|Ракурс сохранён для игры и экспорта.'))
+      if (done) message('Saved this camera for play and export.')
       return done
     },
     showShot: () => {
@@ -194,12 +185,12 @@ async function openStudio() {
           storedRevision = options.record || options.template ? doc.revision : -1
           if (options.template)
             try {
-              history.replaceState(null, '', '#' + options.template + '/' + (ru ? 'ru' : 'en'))
+              history.replaceState(null, '', '#' + options.template)
             } catch {}
           return true
         }, true)
         if (result && options.record) {
-          projectLink(shelf.id, ru)
+          projectLink(shelf.id)
           recoverSource(options.record)
         }
         if (result && typeof options.draft === 'string') {
@@ -211,7 +202,7 @@ async function openStudio() {
     },
     openReplay: async (level, commands, state) => {
       if (!state || !Number.isInteger(state.tick) || state.tick !== commands.length)
-        throw Error(tr('Invalid replay state.|Неверные данные повтора.'))
+        throw Error('Invalid replay state.')
       if (level === undefined) {
         // A desktop recording carries only inputs and final observations.
         // Restart the active level, keeping its undo history and draft.
@@ -264,10 +255,10 @@ async function openStudio() {
       'local',
       tr(
         {
-          template: 'Template|Шаблон',
-          saving: 'Saving…|Сохраняю…',
-          saved: 'Saved locally|Сохранено',
-          failed: 'Tab only|В этой вкладке',
+          template: 'Template',
+          saving: 'Saving…',
+          saved: 'Saved locally',
+          failed: 'Tab only',
         }[savedStatus],
       ),
     )
@@ -275,20 +266,10 @@ async function openStudio() {
   }
   function saveState({ state, id, branched }) {
     savedStatus = state
-    if (state === 'saved') projectLink(id, ru)
-    if (branched)
-      message(
-        tr(
-          'Another tab changed the project. Saved this version as a separate copy.|В другой вкладке есть изменения. Создана отдельная копия.',
-        ),
-      )
+    if (state === 'saved') projectLink(id)
+    if (branched) message('Another tab changed the project. Saved this version as a separate copy.')
     if (state === 'failed')
-      message(
-        tr(
-          'Local saving failed. Download the project and any draft before closing.|Не удалось сохранить. Скачай проект и черновик перед закрытием.',
-        ),
-        true,
-      )
+      message('Local saving failed. Download the project and any draft before closing.', true)
     saveLabel()
   }
   function recoverSource(record) {
@@ -301,11 +282,7 @@ async function openStudio() {
     editor.value = record.draft
     highlight()
     choose('script', true)
-    message(
-      tr(
-        'Recovered an unapplied edit. The game still uses the last working code.|Восстановлен черновик. Игра работает на последней принятой версии.',
-      ),
-    )
+    message('Recovered an unapplied edit. The game still uses the last working code.')
   }
   function autosave(raw = false) {
     if (!raw && storedRevision === doc.revision) return
@@ -315,35 +292,24 @@ async function openStudio() {
   function controls() {
     inputs?.dispose()
     inputs = bindInputs($('touch'), {
-      ru,
       side: doc.level.mode === '2d',
       active: () => mode === 'run' && !document.querySelector('dialog[open]'),
       onChange: mask => {
         if (mask && playback.following) {
           text('stageNote', '')
           playback.select(false)
-          message(tr('You have control.|Теперь управляешь ты.'))
+          message('You have control.')
         }
       },
     })
   }
-  function localize() {
-    document.documentElement.lang = ru ? 'ru' : 'en'
-    for (const el of document.querySelectorAll('[data-t]')) el.textContent = tr(el.dataset.t)
-    for (const el of document.querySelectorAll('[data-label]')) {
-      const value = tr(el.dataset.label)
-      el.setAttribute('aria-label', value)
-      el.title = value
-      if (el.tagName === 'INPUT') el.placeholder = value
-    }
+  function prepareControls() {
     for (const el of document.querySelectorAll('[data-icon]')) {
       el.querySelector('svg')?.remove()
       el.prepend(icon(el.dataset.icon))
     }
-    text('language', ru ? 'EN' : 'RU')
     references(objects)
     review.sync()
-    $('language').title = ru ? 'English' : 'Русский'
     controls()
   }
   function placeGrid(x) {
@@ -431,7 +397,7 @@ async function openStudio() {
         })
       playback.clear()
       setup(false, true)
-      message(keep ? liveNotice(doc.game.loop, tr) : tr('Script compiled.|Код скомпилирован.'))
+      message(keep ? liveNotice(doc.game.loop, tr) : 'Script compiled.')
       return true
     } catch (e) {
       scriptError(e)
@@ -459,7 +425,7 @@ async function openStudio() {
       (doc.level.mode === '2d' ? '2D' : '3D') +
       '   ·   ' +
       objects.length +
-      tr(' nodes| объектов') +
+      ' nodes' +
       '   ·   ' +
       view.path
     autosave()
@@ -469,7 +435,7 @@ async function openStudio() {
   function change(action, home = false, reportToModal = false) {
     if (changing) return false
     if (mode !== 'edit' && !home) {
-      message(tr('Stop play before editing the scene.|Сначала останови игру.'))
+      message('Stop play before editing the scene.')
       return false
     }
     changing = true
@@ -504,9 +470,7 @@ async function openStudio() {
     $('app').dataset.playing = String(playing)
     $('play').replaceChildren(
       icon(running ? 'pause' : 'play'),
-      document.createTextNode(
-        tr(running ? 'Pause|Пауза' : mode === 'pause' ? 'Resume|Дальше' : 'Play|Играть'),
-      ),
+      document.createTextNode(running ? 'Pause' : mode === 'pause' ? 'Resume' : 'Play'),
     )
     $('play').dataset.icon = running ? 'pause' : 'play'
     $('stop').disabled = !playing
@@ -525,30 +489,19 @@ async function openStudio() {
     $('keep').disabled = !doc.game.loop.replayable
     takes.update()
     $('demo').hidden = !exampleRoute() && mode === 'edit'
-    text('demo', playing ? tr('Restart|Заново') : tr('Show a run|Прохождение'))
+    text('demo', playing ? 'Restart' : 'Show a run')
     const touch = media.matches || matchMedia('(pointer:coarse)').matches
     text(
       'help',
       playing && touch
-        ? tr(
-            'Use the pad. Hold Jump across the gap. Collect every light.|Двигайся кнопками. Удерживай прыжок над пропастью. Собери огоньки.',
-          )
+        ? 'Use the pad. Hold Jump across the gap. Collect every light.'
         : playing
-          ? tr(
-              doc.level.mode === '2d'
-                ? 'Move left or right. Hold Jump across the gap.|Двигайся вбок. Удерживай прыжок над пропастью.'
-                : 'WASD to move. Hold Space to jump. Collect the lights.|Движение WASD. Зажми пробел для прыжка. Собери огоньки.',
-            )
-          : tr(
-              'Drag an object to move it. Scroll or pinch to zoom.|Перетащи объект. Колесо и щипок меняют масштаб.',
-            ),
+          ? doc.level.mode === '2d'
+            ? 'Move left or right. Hold Jump across the gap.'
+            : 'WASD to move. Hold Space to jump. Collect the lights.'
+          : 'Drag an object to move it. Scroll or pinch to zoom.',
     )
-    text(
-      'stageNote',
-      running && playback.following
-        ? tr('Replay · Move to take control|Повтор · Начни двигаться для перехвата')
-        : '',
-    )
+    text('stageNote', running && playback.following ? 'Replay · Move to take control' : '')
     saveLabel()
     ui.tree()
     menu.markCopies()
@@ -581,17 +534,12 @@ async function openStudio() {
     mode = 'run'
     refreshMode()
     stage.focus({ preventScroll: true })
-    if (api.hasDraft())
-      message(
-        tr(
-          'Playing the last applied code. Your draft is still in Code.|Игра запущена с применённым кодом. Черновик остался на вкладке «Код».',
-        ),
-      )
+    if (api.hasDraft()) message('Playing the last applied code. Your draft is still in Code.')
   }
   function playTape(commands, state) {
     begin()
     playback.load(commands, state)
-    text('stageNote', tr('Replay · Move to take control|Повтор · Начни двигаться для перехвата'))
+    text('stageNote', 'Replay · Move to take control')
   }
   function pause() {
     if (mode !== 'run') return
@@ -620,10 +568,7 @@ async function openStudio() {
   function finish() {
     mode = 'done'
     const s = doc.game.state
-    text(
-      'result',
-      s.score + tr(' pts · | очков · ') + date(s.tick) + tr(' · Falls | · Падений ') + s.falls,
-    )
+    text('result', s.score + ' pts · ' + date(s.tick) + ' · Falls ' + s.falls)
     refreshMode()
   }
   function step() {
@@ -657,18 +602,12 @@ async function openStudio() {
     const k = loop.tick
     playbackStatus(mode === 'pause', k)
     text('seconds', date(k))
-    text('ticks', tr('Tick |Шаг ') + k)
+    text('ticks', 'Tick ' + k)
     text(
       'tally',
       e.waitingForRoom?.value
-        ? tr('Waiting for space at the checkpoint|Ждём свободного места для возврата')
-        : tr('Lights |Огоньки ') +
-            e.lights.value +
-            ' / ' +
-            e.required.value +
-            '  ·  ' +
-            e.score.value +
-            tr(' pts| очков'),
+        ? 'Waiting for space at the checkpoint'
+        : 'Lights ' + e.lights.value + ' / ' + e.required.value + '  ·  ' + e.score.value + ' pts',
     )
     const slider = $('seek')
     slider.min = String(loop.earliest)
@@ -681,16 +620,16 @@ async function openStudio() {
     )
     $('back').disabled = loop.tick <= loop.earliest
     const allocated = game.vm.exports.memory.buffer.byteLength
-    text('bytes', tr('Replay |Запись ') + size(loop.historyBytes))
-    text('status', '120 Hz   ·   ' + tr('Wasm memory |Память Wasm ') + size(allocated))
+    text('bytes', 'Replay ' + size(loop.historyBytes))
+    text('status', '120 Hz   ·   ' + 'Wasm memory ' + size(allocated))
     if ($('runtime'))
       text(
         'runtime',
-        tr('One saved state uses |Один снимок занимает ') +
+        'One saved state uses ' +
           size(loop.frameBytes) +
-          tr('. Wasm allocated |. Для Wasm выделено ') +
+          '. Wasm allocated ' +
           size(allocated) +
-          tr('. Replay uses |. Для перемотки используется ') +
+          '. Replay uses ' +
           size(loop.historyBytes) +
           '.',
       )
@@ -701,13 +640,13 @@ async function openStudio() {
       text(
         'eventText',
         last
-          ? tr(effectNames[last.kind] ?? 'Event|Событие') + ' · ' + date(last.tick)
+          ? tr(effectNames[last.kind] ?? 'Event') + ' · ' + date(last.tick)
           : mode === 'edit'
-            ? tr('Play to record a timeline.|Запусти игру для записи.')
-            : tr('Recording|Идёт запись'),
+            ? 'Play to record a timeline.'
+            : 'Recording',
       )
       if (mode === 'run' && !playback.following && last?.kind === 'LOCKED')
-        text('stageNote', tr('Collect the remaining lights.|Собери оставшиеся огоньки.'))
+        text('stageNote', 'Collect the remaining lights.')
       else if (!playback.following && mode !== 'edit') text('stageNote', '')
       $('markers').replaceChildren()
       const seen = new Set()
@@ -716,7 +655,7 @@ async function openStudio() {
         if (seen.has(ev.tick) || ev.tick < loop.earliest || ev.tick > loop.latest) continue
         seen.add(ev.tick)
         const mark = document.createElement('button')
-        mark.title = tr(effectNames[ev.kind] ?? 'Event|Событие') + ' · ' + date(ev.tick)
+        mark.title = tr(effectNames[ev.kind] ?? 'Event') + ' · ' + date(ev.tick)
         mark.setAttribute('aria-label', mark.title)
         mark.onclick = () => jump(ev.tick)
         mark.dataset.event = ev.kind
@@ -791,17 +730,6 @@ async function openStudio() {
   command('animate', api.animate)
   command('assistant', menu.ask)
   command('shortcuts', menu.shortcuts)
-  command('language', () => {
-    ru = !ru
-    try {
-      localStorage.setItem('veyra-studio-lang', ru ? 'ru' : 'en')
-      if (shelf.id) projectLink(shelf.id, ru)
-    } catch {}
-    localize()
-    refreshMode()
-    countBefore = -1
-    if (mode === 'done') finish()
-  })
   command('play', () => (mode === 'run' ? pause() : begin()))
   command('stop', reset)
   command('one', () => {
@@ -939,21 +867,16 @@ async function openStudio() {
   const resize = new ResizeObserver(() => (dirty = true))
   resize.observe(stage)
   media.addEventListener('change', () => choose(pane, true))
-  localize()
+  prepareControls()
   termHelp()
   setup(true, true)
   choose(pane, true)
   if (loaded && shelf.id) {
-    projectLink(shelf.id, ru)
+    projectLink(shelf.id)
     recoverSource(loaded)
   }
-  if (explanation)
-    message(
-      tr('Saved project could not be opened. |Не удалось открыть сохранённую сцену. ') +
-        explanation,
-      true,
-    )
-  if (Object.hasOwn(templates, hash[0]) && hash[2] === 'run') {
+  if (explanation) message('Saved project could not be opened. ' + explanation, true)
+  if (Object.hasOwn(templates, hash[0]) && hash[1] === 'run') {
     try {
       const received = receiveTake(hash[0], hash, true)
       if (received) {
@@ -962,7 +885,7 @@ async function openStudio() {
         mode = 'pause'
         if (doc.game.won) finish()
         else refreshMode()
-        message(tr('Your run is on the timeline.|Твоя попытка на шкале времени.'))
+        message('Your run is on the timeline.')
       }
     } catch (error) {
       doc.game.reset()

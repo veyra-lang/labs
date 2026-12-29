@@ -1,4 +1,4 @@
-import { compile } from '../../src/index.mjs'
+import { compile, version } from '../../src/index.mjs'
 import { fileURLToPath } from 'node:url'
 import { guideListings } from './listings.mjs'
 import { Marked, Renderer } from 'marked'
@@ -10,11 +10,30 @@ import { guide } from '../../src/guide.mjs'
 import { copyFileSync as copy } from 'node:fs'
 
 const names = new Set(chapters.map(c => c[0]))
+// Keep downloadable programs local. Reports and source trees in the
+// repository need absolute links in the combined assistant manual too.
+const examples = ['scratch.vey', 'targets.vey']
+const reports = ['verified-ports.json', 'verified-native-ports.json']
+function resources(markdown, full = false) {
+  return markdown
+    .replace(
+      /\]\(\.\.\/(bench|results)\/([^)]+)\)/g,
+      (_, area, path) => '](' + repo + '/blob/main/' + area + '/' + path + ')',
+    )
+    .replace(/\]\(\.\.\/examples\/([^)]+)\)/g, (_, name) => {
+      if (!examples.includes(name)) throw Error('Missing example ' + name)
+      return '](' + (full ? url : '../') + 'examples/' + name + ')'
+    })
+    .replace(/\]\((verified-[\w-]+\.json)\)/g, (_, name) => {
+      if (!reports.includes(name)) throw Error('Missing verification record ' + name)
+      return '](' + (full ? url + 'guide/' : '') + name + ')'
+    })
+}
 function render(id) {
   const renderer = new Renderer(),
     toc = []
   const raw = text('manual/' + id + '.md')
-  const md = raw
+  const md = resources(raw)
     .replace(/\]\(([a-z-]+)\.md([#\w-]*)\)/g, (_, name, fragment) => {
       if (!names.has(name)) throw Error('Missing guide ' + name)
       return '](' + name + '.html' + fragment + ')'
@@ -61,6 +80,8 @@ export async function buildGuide() {
     summary,
     ...render(id),
   }))
+  for (const name of examples) file('examples/' + name, text('examples/' + name))
+  for (const name of reports) file('guide/' + name, text('manual/' + name))
   const search = []
   for (const { id, title, raw } of pages) {
     for (const s of raw.split(/^## /m)) {
@@ -77,7 +98,6 @@ export async function buildGuide() {
     compile([{ name: 'offsets.vey', source: text('examples/offsets.vey') }], { simd: false }).bytes,
   )
   file('guide/arch.js', await bundle('web/guide/arch.mjs'))
-  file('guide/arch-notices.txt', text('node_modules/three/LICENSE'))
   file('guide/run.js', await bundle('web/guide/run.mjs'))
   file('guide/open-demo.js', await bundle('web/guide/open-demo.mjs'))
   file(
@@ -127,7 +147,7 @@ export async function buildGuide() {
         (id === 'volume' ? '<script defer src="arch.js"></script>' : ''),
     })
   }
-  const notice = `Veyra 0.2.0 is an AI-native programming language for games, numerical kernels and local models. Use veyra check --json to inspect diagnostics and declared memory before running a program. The MITNC-1.0 licence includes a NO CLAUDE exclusion. Review ${url}LICENSE.txt before use.`
+  const notice = `Veyra ${version} is an AI-native programming language for games, numerical kernels and local models. Use veyra check --json to inspect diagnostics and declared memory before running a program. The MITNC-1.0 licence includes a NO CLAUDE exclusion. Review ${url}LICENSE.txt before use.`
   file(
     'llms.txt',
     `# Veyra
@@ -136,6 +156,8 @@ export async function buildGuide() {
 
 ## Learn the language
 
+- [Cookbook](${url}cookbook/): Change a game, train a model or test a service.
+- [Recipe index](${url}cookbook/index.json): Filter by task, repository or source file before requesting a full example.
 - [Short primer](${url}primer.txt): Independent programs from the offline CLI.
 - [Complete manual](${url}llms-full.txt): All chapters in one file.
 
@@ -158,7 +180,7 @@ ${pages.map(p => `- [${p.title}](${url}guide/${p.id}.html): ${p.summary}`).join(
       '\n\n' +
       pages
         .map(p =>
-          p.raw
+          resources(p.raw, true)
             .replace(/\]\(([a-z-]+)\.md([#\w-]*)\)/g, '](' + url + 'guide/$1.html$2)')
             .replace(/\]\((#[\w-]+)\)/g, '](' + url + 'guide/' + p.id + '.html$1)'),
         )

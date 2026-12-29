@@ -1,7 +1,7 @@
 // Exercise each explainer with a real mouse and a touch device. Long pages
 // may scroll vertically. No heading or control may be clipped horizontally.
 import { chromium, webkit } from 'playwright-core'
-import { mkdirSync, writeFileSync as write } from 'node:fs'
+import { mkdirSync, readFileSync as read, writeFileSync as write } from 'node:fs'
 import { catalog } from '../gallery/catalog.mjs'
 import assert from 'node:assert/strict'
 
@@ -27,21 +27,26 @@ const widths = args
   ?.slice(9)
   .split(',')
   .map(Number) ?? [320, 1440]
-const langs = args.includes('--ru') ? ['ru'] : args.includes('--en') ? ['en'] : ['ru', 'en']
+const reports = JSON.parse(read('results/proof.json'))
+const modes = args.includes('--legacy')
+  ? ['legacy']
+  : args.includes('--direct')
+    ? ['direct']
+    : ['direct', 'legacy']
 const heights = { 320: 568, 390: 844, 568: 320, 844: 390, 1440: 900 }
 try {
   for (const meta of routes)
-    for (const locale of langs)
+    for (const routeMode of modes)
       for (const width of widths) {
         const mobile = width < 1000
         const page = await browser.newPage({
           viewport: { width, height: heights[width] },
           isMobile: mobile,
           hasTouch: mobile,
-          locale: locale === 'ru' ? 'ru-RU' : 'en-US',
+          locale: routeMode === 'legacy' ? 'de-DE' : 'en-US',
           deviceScaleFactor: 1,
         })
-        const tag = engine.name() + '-' + meta.id + '-' + width + '-' + locale
+        const tag = engine.name() + '-' + meta.id + '-' + width + '-' + routeMode
         const errors = []
         page.setDefaultTimeout(7500)
         page.on('pageerror', error => errors.push(String(error)))
@@ -92,14 +97,16 @@ try {
         }
         const shot = async label =>
           page.screenshot({ path: out + '/' + tag + '-' + label + '.png' })
-        const result = { id: meta.id, width, locale, errors }
+        const result = { id: meta.id, width, routeMode, errors }
         try {
-          await page.goto(root + meta.url + 'index.html?lang=' + locale)
+          await page.goto(
+            root + meta.url + 'index.html' + (routeMode === 'legacy' ? '?lang=zz' : ''),
+          )
           if (meta.id === 'play') await loc('#loading').waitFor({ state: 'hidden', timeout: 18000 })
           else await loc('body[data-ready=true]').waitFor({ timeout: 18000 })
           await page.evaluate(() => document.fonts.ready)
           await page.waitForTimeout(300)
-          assert.equal(await loc('html').getAttribute('lang'), locale)
+          assert.equal(await loc('html').getAttribute('lang'), 'en')
           if (meta.id === 'play') {
             await press('#code')
             await shot('flight')
@@ -119,7 +126,8 @@ try {
             await loc('#snippet').selectOption('comet')
             await press('#run')
             await loc('#result.ok').waitFor()
-            await study(/357[,.]86/, 'comet')
+            await study(/286[,.]29/, 'comet')
+            assert.match(await loc('#trialNote').textContent(), /applied model flew farther/i)
             result.distance = await loc('#appliedDistance').innerText()
             await loc('#studyLimit').scrollIntoViewIfNeeded()
             await shot('limit')
@@ -138,12 +146,14 @@ try {
             assert.equal(headings.length, 6)
             const content = await loc('#info').innerText()
             assert(!content.includes('{n}'))
-            if (locale === 'ru') {
-              assert.equal(headings[0], 'Что делает Veyra')
-              assert.equal(headings.at(-1), 'Ограничения')
-              assert.match(await loc('#genre').textContent(), /[а-яё]/i)
-              assert(!/Try it|Why Veyra|What did|optimis|No clear|When to use/.test(content))
-            } else assert.equal(headings[0], 'Why Veyra fits')
+            assert.deepEqual(
+              headings,
+              reports[meta.id].panel.map(([heading]) => heading),
+            )
+            assert.equal(headings[0], 'Why Veyra fits')
+            assert.equal(headings.at(-1), 'Limits')
+            assert.equal(await loc('#genre').textContent(), meta.genre)
+            assert.equal(await loc('#language,#locale').count(), 0)
             await check(
               'header,#brand,#genre,#drawer,#drawer .top,#heading,#dismiss,#info,#info h3,#drawer .base,#drawer .base a,#drawer .base button',
             )
@@ -180,5 +190,5 @@ try {
   await browser.close()
 }
 console.log(
-  routes.length + ' projects × ' + langs.length + ' languages × ' + widths.length + ' viewports',
+  routes.length + ' projects × ' + modes.length + ' link styles × ' + widths.length + ' viewports',
 )

@@ -4,7 +4,7 @@ import { east, south } from './architecture.mjs'
 // The notebook deliberately uses remembered doors, never the unexplored
 // map. A stale wing is cross-hatched until the player sees it again.
 export function mapPage(app) {
-  const { a, get, tr } = app
+  const { a, get } = app
   const g = surface(960, 1108),
     r = rng(4133),
     n = get('size')
@@ -17,7 +17,7 @@ export function mapPage(app) {
   rect(g, 0, 0, 960, 1108, '#e5dcc3')
   for (let i = 0; i < 27000; i++)
     rect(g, r() * 960, r() * 1108, r() * 3, 1, r() < 0.5 ? '#12090009' : '#fffced25')
-  mono(g, tr('ПЛАН  /  ЭТАЖ −1', 'PLAN  /  LEVEL −1'), 54, 53, 34, ink)
+  mono(g, 'PLAN  /  LEVEL −1', 54, 53, 34, ink)
   mono(g, '№ ' + code, 903, 53, 32, ink, 'right')
   g.save()
   g.translate(56, 112)
@@ -141,7 +141,7 @@ export function mapPage(app) {
     2,
   )
   g.restore()
-  mono(g, tr('▲ Вы    ▥ Лифт    ① Метка', '▲ You    ▥ Lift    ① Chalk'), 56, 1010, 31, ink)
-  mono(g, tr('Штриховка — старые проходы', 'Hatching marks old passages'), 56, 1063, 29, '#67583d')
+  mono(g, '▲ You    ▥ Lift    ① Chalk', 56, 1010, 31, ink)
+  mono(g, 'Hatching marks old passages', 56, 1063, 29, '#67583d')
   return g.canvas
 }

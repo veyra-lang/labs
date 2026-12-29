@@ -1,0 +1,2 @@
+fn distance2(dx: real, dy: real) -> real = dx * dx + dy * dy
+fn within(dx: real, dy: real) -> bool = distance2(dx, dy) <= 24.0 * 24.0

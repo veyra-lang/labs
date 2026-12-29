@@ -1,6 +1,6 @@
 # Use your own artwork
 
-Start with a PNG of a character on a transparent background. Pick a small one with the feet close to its bottom edge. Open [Orchard run](https://veyra-lang.github.io/veyra/studio/#orchard/en) and stop play.
+Start with a PNG of a character on a transparent background. Pick a small one with the feet close to its bottom edge. Open [Orchard run](https://veyra-lang.github.io/engine/studio/index.html#orchard) and stop play.
 
 1. Select **Pip** in the scene tree. On a phone, open **Scene** first.
 2. In **Inspect** choose **Use PNG, GLB or glTF**, then choose the file button with the same label. Pick a local PNG. Pip keeps the same controls, jump height and collision box.
@@ -8,9 +8,13 @@ Start with a PNG of a character on a transparent background. Pick a small one wi
 4. Choose **Export** and **Snapshot** for a PNG of this view, or **Play offline** for the game. Open the saved HTML file with the network disconnected. The character travels with the level.
 5. Choose **Editable scene** to keep building. **Restore original** in the inspector returns just the selected object to its built-in appearance.
 
+## Replace the player artwork with an agent
+
+> Give Pip the supplied PNG in Orchard run. Keep the collision box, controls and jump height. Replay all 366 ticks and verify three lights and 500 points. Save a frame of the jump and the editable scene.
+
 ## Try an animated hero
 
-Open [Orchard run](https://veyra-lang.github.io/veyra/studio/#orchard/en) in the scene editor. You can try the built-in character without preparing any art.
+Open [Orchard run](https://veyra-lang.github.io/engine/studio/index.html#orchard) in the scene editor. You can try the built-in character without preparing any art.
 
 1. Select **Pip** and choose **Use PNG, GLB or glTF**, then **Try an animated hero**. A harbour tern appears with a canvas satchel, scarf and four movements.
 2. Select **Idle**, **Run** and **Air** in the preview. Use **Play** to start a paused preview. Drag the time slider to inspect a pose. **Turn** changes only the preview angle.

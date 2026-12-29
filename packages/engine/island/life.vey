@@ -1,0 +1,186 @@
+fn sails(time: real) {
+    origin(windX, windY, windZ, .0)
+    for k in 0..5 {
+        let a = time * .276 + real(k) * SUN / 5.0
+        let cx = cos(a)
+        let cy = sin(a)
+        twig(WOOD, cx * .12, cy * .12, .0, cx * 2.35, cy * 2.35, .0, .088)
+        for i in 0..5 {
+            let r = .42 + real(i) * .397
+            let w = .11 + real(i) * .086
+            piece(BLOCK, i % 2 == 0 ? WHITE : 0xf9eac5, cx * r - cy * w * .48,
+                cy * r + cx * w * .48, .01, .405, w, .047, .0, .0, a)
+        }
+    }
+    ball(CLAY, .0, .0, .1, .47, .47, .39)
+    ball(HONEY, .0, .0, .275, .21, .21, .17)
+}
+
+fn skiff(x: real, z: real, yaw: real, w: real, c: int, sail: bool, time: real) {
+    let a = sin(time * 1.72 + x)
+    origin(x, .052 + .054 * a, z, yaw + .035 * cos(time * .94 + z))
+    let roll = .08 * a
+    let len = 2.76 * w
+    piece(HULL, c, .0, .013 * w, .0, w, .56 * w, len, .0, .0, roll)
+    piece(HULL, PLASTER, .0, .228 * w, .0, 1.015 * w,
+        .193 * w, len * 1.013, .0, .0, roll)
+    piece(HULL, WOOD, .0, .276 * w, .0, .83 * w, .126 * w, len * .895, .0, .0, roll)
+    if sail {
+        post(BRANCH, .0, 1.56 * w, .0, .065 * w, 2.77 * w)
+        piece(SAIL, PLASTER, .0, .56 * w, .066 * w, .21 * w, 2.13 * w, 1.18 * w)
+        piece(SAIL, WHITE, .0, .63 * w, -.05 * w, .12 * w, 1.76 * w, .96 * w, SUN * .5)
+        twig(WOOD, .0, .53 * w, .0, .0, .53 * w, 1.33 * w, .048 * w)
+        twig(BRANCH, .0, 2.67 * w, .0, .0, .31 * w, -1.34 * w, .023 * w)
+        block(c, .0, 2.87 * w, -.24 * w, .087 * w, .21 * w, .43 * w)
+    } else {
+        block(BRANCH, .0, .395 * w, .06 * w, .93 * w, .083 * w, .235 * w)
+        twig(0xffd587, -w * .395, .56 * w, -w * .68, w * .5, .43 * w, .81 * w, .047)
+    }
+}
+
+fn mariner(time: real) {
+    let x = playerX
+    let y = playerY
+    let z = playerZ
+    origin(x, y, z, playerYaw)
+    let stride = sin(pose) * min(.34, playerSpeed * .1)
+    let lift = abs(stride) * .08
+    let petting = sin((1.0 - real(greet) / 88.0) * 3.14159)
+    for k in 0..2 {
+        let s = k == 0 ? -1.0 : 1.0
+        let leg = (grounded ? s * stride : s * .36)
+        let footX = s * .09
+        let footY = .055 + max(.0, leg) * .19
+        let footZ = leg * .47
+        twig(0x356981, footX, .48, 0.0, footX, footY, footZ, .135)
+        ball(0x6f3b2e, footX, footY, footZ + .022, .155, .118, .218)
+    }
+    let h = .54 + lift - .13 * petting
+    ball(0x267d99, .0, h, .0, .407, .46, .325)
+    ball(WHITE, .0, h + .016, .0, .423, .127, .34)
+    ball(0x318eaa, .0, h + .09, .0, .427, .155, .332)
+    for k in 0..2 {
+        let s = k == 0 ? -1.0 : 1.0
+        let az = -s * stride * .48 + petting * (k == 0 ? .532 : .17)
+        let wrist = h - .16 + (k == 0 ? .362 : .04) * petting +
+            .03 * petting * sin(real(greet) * .26)
+        twig(0x32819b, s * .148, h + .107, .0, s * .24, h - .01, az * .47, .147)
+        twig(0xffb581, s * .24, h - .01, az * .47, s * .238, wrist, az, .103)
+        ball(0xffb988, s * .238, wrist - .01, az, .116, .13, .125)
+    }
+    let topY = h + .329
+    let front = petting * .18
+    ball(0xffbd8f, .0, topY, front, .433, .398, .43)
+    ball(0x69412f, .0, topY + .054, front - .048, .456, .446, .411)
+    for k in 0..2 {
+        let s = k == 0 ? -1.0 : 1.0
+        ball(0x3f3430, s * .092, topY, front + .191, .041, .067, .042)
+        ball(0xf99276, s * .125, topY - .048, front + .162, .066, .037, .045)
+        ball(0x693e32, s * .194, topY + .058, front + .068, .09, .221, .112)
+    }
+    post(0xe4a44d, .0, topY + .161, front, .706, .069)
+    post(0xffcc72, .0, topY + .197, front, .676, .029)
+    post(0xefb95d, .0, topY + .259, front, .464, .14)
+    post(CLAY, .0, topY + .237, front, .47, .055)
+    ball(0xfbc96f, .0, topY + .339, front, .456, .126, .45)
+    block(CLAY, .0, h + .176, .0, .34, .109, .342)
+    ball(0xa85932, .0, h, -.188, .286, .355, .189)
+    block(0xf0ac4c, .0, h + .018, -.267, .192, .129, .072)
+    block(HONEY, .0, h, -.311, .038, .045, .02)
+}
+
+fn ginger(time: real) {
+    origin(catX, catY, catZ, catYaw)
+    let fur = 0xed8a37
+    let stripe = 0xa84b24
+    let b = .27 + .017 * sin(time * 3.4)
+    for k in 0..4 {
+        let s = k % 2 == 0 ? -1.0 : 1.0
+        let stepZ = sin(catPose +
+                real(k % 2 + k / 2) * 3.14) * min(.077, catSpeed * .04)
+        let pz = (k < 2 ? .128 : -.146) + stepZ
+        ball(fur, s * .097, .14, pz, .114, .254, .116)
+        ball(PLASTER, s * .097, .059, pz + .014, .119, .091, .156)
+    }
+    ball(fur, .0, b, .0, .324, .336, .583)
+    ball(PLASTER, .0, b - .041, .161, .267, .275, .265)
+    let face = b + .159 + .032 * sin(time * 1.6) + .026 * sin(real(greet) * .24)
+    ball(fur, .0, face, .239, .454, .384, .404)
+    for i in 0..2 {
+        let s = i == 0 ? -1.0 : 1.0
+        piece(CYPRESS, fur, s * .144, face + .167,
+            .244, .154, .242, .141, .0, .0, -s * .245)
+        piece(CYPRESS, 0xe68c82, s * .144, face + .172,
+            .276, .091, .174, .123, .0, .0, -s * .245)
+        ball(PLASTER, s * .057, face - .044, .423, .151, .117, .075)
+        ball(0x293f3c, s * .093, face + .014, .417, .047, greet > 0 ? .015 : .078, .033)
+        if greet == 0 {
+            ball(WHITE, s * .091, face + .033, .433, .017, .024, .016)
+        }
+        for w in 0..2 {
+            twig(0xffebcc, s * .085, face - .04, .446,
+                s * .275, face - .03 - real(w) * .046, .463, .009)
+        }
+        ball(stripe, s * .067, face + .125, .376, .036, .091, .037)
+    }
+    ball(0xce6257, .0, face - .024, .465, .053, .04, .031)
+    post(0x1d8d85, .0, b + .062, .205, .317, .055)
+    ball(HONEY, .0, b, .35, .059, .069, .056)
+    var x = .0
+    var y = b
+    var z = -.19
+    for k in 0..7 {
+        let a = real(k + 1) / 7.0
+        let px = .142 * a * sin(time * 2.12 + a * 2.1)
+        let py = b + .36 * a * a
+        let pz = -.19 - .347 * sin(a * 1.67)
+        let c = k == 6 ? PLASTER : k % 3 == 0 ? stripe : fur
+        twig(c, x, y, z, px, py, pz, .099)
+        ball(c, px, py, pz, .101, .101, .101)
+        x = px;
+        y = py;
+        z = pz
+    }
+    if greet > 0 {
+        origin(catX, catY, catZ, playerYaw - QUARTER)
+        let amount = 1.0 - real(greet) / 88.0
+        let size = .133 * sin(amount * 3.14159)
+        let h = .92 + amount * .48
+        for i in 0..2 {
+            let s = i == 0 ? 1.0 : -1.0
+            ball(ROSE, s * size * .48, h, .0, size * 1.14, size * 1.19, size)
+        }
+        piece(CYPRESS, ROSE, .0, h - .51 * size, .0,
+            size * 1.95, size * 1.59, size, SUN * .0, SUN * .5)
+    }
+}
+
+pub fn animate(time: real) -> int {
+    partCount = fixedCount
+    modelOwner = -2
+    sails(time)
+    skiff(3.13, 7.17, .23, .91, 0x337894, false, time)
+    skiff(-.72, 7.9, -.51, 1.13, 0xc45d3f, true, time)
+    let dir = time * .068
+    skiff(15.85 * sin(dir + .73), 13.58 * cos(dir + .73),
+        dir + .73 + QUARTER, 1.39, 0x497e8c, true, time)
+    for k in 0..6 {
+        let a = real(k) * .27 + time * (.118 + .006 * real(k))
+        let x = cos(a) * 12.0
+        let z = sin(a) * 6.66
+        let y = 6.9 + real(k % 3) * .51 + .65 * sin(a * 3.16)
+        origin(x, y, z, 1.57 - a)
+        let rise = .16 * sin(time * 3.39 + real(k) * 2.1)
+        ball(WHITE, .0, .0, .0, .108, .103, .288)
+        for j in 0..2 {
+            let s = j == 0 ? -1.0 : 1.0
+            twig(WHITE, .0, .0, .0, s * .23, rise, .0, .079)
+            twig(PLASTER, s * .23, rise, .0, s * .45, rise * .46, -.085, .052)
+        }
+    }
+    ginger(time)
+    if walking {
+        mariner(time)
+    }
+    return partCount
+}

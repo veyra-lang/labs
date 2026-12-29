@@ -80,25 +80,22 @@ export function recording(
   app,
   { id, title, body, prefix, limit, capture, load, proof, onOpen, onClose },
 ) {
-  const { tr } = app
   const dialog = document.createElement('dialog')
   dialog.className = 'recordingSheet'
   dialog.id = id
   dialog.setAttribute('aria-labelledby', id + 'Title')
-  app.markup(
-    dialog,
-    tr => `
-    <div class="recordHeading"><h2 id="${id}Title">${title(tr)}</h2><button data-close>${tr('Закрыть', 'Close')}</button></div>
-    ${body(tr)}
+  dialog.innerHTML = `
+    <div class="recordHeading"><h2 id="${id}Title">${title}</h2><button data-close>Close</button></div>
+    ${body()}
     <p data-problem role="alert" hidden></p>
     <p data-match role="status" hidden></p>
     <div class="recordActions">
-      <button data-save>${tr('Сохранить', 'Save')} JSON</button>
-      <button data-open>${tr('Открыть', 'Open')} JSON</button>
-      <button data-proof>${tr('Код с тестом', 'Source + test')} .vey</button>
+      <button data-save>Save JSON</button>
+      <button data-open>Open JSON</button>
+      <button data-proof>Source + test .vey</button>
     </div>
-    <input type="file" accept=".json,application/json" hidden>`,
-  )
+    <input type="file" accept=".json,application/json" hidden>`
+
   document.body.append(dialog)
   const find = s => dialog.querySelector(s)
   const input = find('input[type=file]'),
@@ -139,11 +136,7 @@ export function recording(
     match.hidden = true
     problem()
     if (file.size > limit) {
-      problem(
-        tr('Слишком большой файл. Максимум ', 'This file is too large. Limit ') +
-          limit / 1024 +
-          tr(' КиБ.', ' KiB.'),
-      )
+      problem('This file is too large. Limit ' + limit / 1024 + ' KiB.')
       return
     }
     read.disabled = true
@@ -152,20 +145,12 @@ export function recording(
       if (token !== request || !dialog.open) return
       load(text)
       onOpen()
-      match.textContent = tr(
-        'Запись проверена. Можно вернуться в игру.',
-        'Recording verified. Close this panel to return to the game.',
-      )
+      match.textContent = 'Recording verified. Close this panel to return to the game.'
       match.hidden = false
       match.scrollIntoView({ block: 'nearest' })
     } catch {
       if (token === request)
-        problem(
-          tr(
-            'Запись не прошла проверку. Текущая игра сохранена.',
-            'This recording failed validation. Your current game is unchanged.',
-          ),
-        )
+        problem('This recording failed validation. Your current game is unchanged.')
     } finally {
       if (token === request) read.disabled = false
     }
@@ -182,12 +167,7 @@ export function recording(
         program ? 'text/plain' : 'application/json',
       )
     } catch {
-      problem(
-        tr(
-          'Запись слишком длинная для выгрузки. Начни новую попытку.',
-          'This recording is too long to export. Start a new attempt.',
-        ),
-      )
+      problem('This recording is too long to export. Start a new attempt.')
     }
   }
   find('[data-save]').onclick = () => save(false)

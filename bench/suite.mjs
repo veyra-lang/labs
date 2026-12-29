@@ -91,12 +91,12 @@ export function veyraCandidate(artifact, key = 'Veyra') {
   }
 }
 function same(key, a, b) {
-  if (a.byteLength !== b.byteLength) throw Error(key + ' • разная длина')
+  if (a.byteLength !== b.byteLength) throw Error(key + ' • buffer lengths differ')
   const x = new Uint8Array(a.buffer, a.byteOffset, a.byteLength),
     y = new Uint8Array(b.buffer, b.byteOffset, b.byteLength)
   for (let i = 0; i < x.length; i++)
     if (x[i] !== y[i])
-      throw Error(key + ' • расхождение в байте ' + i + ': ' + x[i] + ' вместо ' + y[i])
+      throw Error(key + ' • mismatch at byte ' + i + ': ' + x[i] + ' instead of ' + y[i])
 }
 export function prepare(candidates, data, expected) {
   const cases = []
@@ -128,7 +128,7 @@ export function prepare(candidates, data, expected) {
     same(c.key + ' / move 17', c.body, expected.many)
     add('move', 'f32', move, reset)
     cases.at(-1).verify = () => same(c.key + ' / move batch', c.body, expected.many)
-    if (c.route() !== expected.row.at(-1)) throw Error(c.key + ' • ошибка в стоимости маршрута')
+    if (c.route() !== expected.row.at(-1)) throw Error(c.key + ' • wrong route cost')
     same(c.key + ' / route', c.row, expected.row)
     add('route', 'i32', c.route)
   }

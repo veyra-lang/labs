@@ -163,6 +163,12 @@ The prefix begins with an ASCII letter and has a maximum length of 128 character
 
 Choose a dedicated output pair. The driver stages the header and the archive before replacing either file. If the second replacement fails, it attempts to restore the previous header. A crash or a second filesystem error can interrupt this recovery. The two file names cannot be updated in one atomic operation.
 
+## Link two portable C files
+
+A server that needs separate state or recoverable errors can follow the [Rust example](https://github.com/veyra-lang/veyra/blob/main/examples/host/link/pair.rs). Both Veyra files export `step`. The host calls `gain_call_step` and `spend_call_step` independently through the generated libraries.
+
+When an existing host takes direct C snapshots, each `--module-c` output defines four storage helpers even for a program with no arrays. The [C wrappers](https://github.com/veyra-lang/veyra/tree/main/examples/host/link) rename `vy_column`, `vy_columns`, `vy_global` and `vy_globals` separately in each translation unit. Rename any overlapping `vx_` functions and named buffer accessors as well. Veyra 0.2.1 reserves `--prefix` for `--lib`. Direct modules still share static state within a module and can terminate the process on a trap.
+
 ## Floating-point policy
 
 Native builds use `-O3 -ffp-contract=off -fno-math-errno` by default. With [`--size`](cli.md) the toolchain uses `-Os` while keeping the same floating-point flags. The standalone command also has `--balanced` for `-O2` and `--debug` for `-O0 -g`. Integer wrapping uses unsigned operations where necessary. Clang or GCC may vectorise eligible loops. Check numerical tolerances for platform transcendental functions. Identical low bits across every math library are not guaranteed.

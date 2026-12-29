@@ -14,7 +14,6 @@ import demonstrations from './demonstrations.vey'
 const $ = id => document.getElementById(id)
 const search = new URLSearchParams(location.search)
 const fixed = search.has('capture')
-const coarse = matchMedia('(pointer:coarse)').matches
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
 const number = n => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
 const pad = n => String(n).padStart(2, '0')
@@ -34,46 +33,31 @@ const store = {
     } catch {}
   },
 }
-let language =
-  search.get('lang') || store.get('language', navigator.language.startsWith('ru') ? 'ru' : 'en')
-const tr = (a, b) => (language === 'en' ? b : a)
-const names = () =>
-  tr(
-    ['Бухта Ириды', 'Сумеречный пояс', 'Полярный разлом'],
-    ['Iris Bay', 'Twilight Belt', 'Polar Rift'],
-  )
+const names = () => ['Iris Bay', 'Twilight Belt', 'Polar Rift']
 function label(id, text) {
   const control = $(id)
-  const caption = control.querySelector('span[data-en], #particleLabel')?.textContent
+  const caption = control.querySelector('span:not(:empty), #particleLabel')?.textContent
   const name = caption && !text.startsWith(caption) ? caption + ' · ' + text : text
   control.setAttribute('aria-label', name)
   control.title = text
 }
-function translate() {
-  document.documentElement.lang = language
-  document.title = tr('Предел неба', 'Skyline Rush') + ' · Veyra'
-  for (const el of document.querySelectorAll('[data-en]')) {
-    el.dataset.ru ??= el.textContent
-    el.textContent = tr(el.dataset.ru, el.dataset.en)
-  }
-  $('language').textContent = tr('EN', 'RU')
-  label('language', tr('EN · English', 'RU · Русский'))
-  label('code', tr('Редактор Veyra · C', 'Veyra lab · C'))
-  label('ai', tr('Обучить нейропилота · N', 'Train a neural pilot · N'))
-  label('modelSave', tr('Сохранить веса', 'Save weights'))
-  label('modelLoad', tr('Открыть веса', 'Load weights'))
-  label('benchmark', tr('Сравнить с Rust и C++', 'Compare with Rust and C++'))
-  label('pause', tr('Пауза · Esc', 'Pause · Esc'))
-  label('demo', tr('Автопилот следует готовой линии трассы', 'Autopilot follows a preset curve'))
-  label('pair', tr('Обучить напарника для парной гонки', 'Train a wingman for the paired course'))
-  label('target', tr('Взять курс на это кольцо', 'Steer to this gate'))
-  label('course', tr('Трасса', 'Course'))
-  label('format', tr('Формат весов', 'Weight format'))
-  label('fullscreen', tr('На весь экран · F', 'Full screen · F'))
-  label('snippet', tr('Программа', 'Program'))
-  label('touchBoost', tr('Ускорение', 'Boost'))
-  label('touchRewind', tr('Отмотка', 'Rewind'))
-  for (const k of ['closeSettings', 'closeLab', 'leavePhoto']) label(k, tr('Закрыть', 'Close'))
+function labelControls() {
+  label('code', 'Veyra lab · C')
+  label('ai', 'Train a neural pilot · N')
+  label('modelSave', 'Save weights')
+  label('modelLoad', 'Load weights')
+  label('benchmark', 'Compare with Rust and C++')
+  label('pause', 'Pause · Esc')
+  label('demo', 'Autopilot follows a preset curve')
+  label('pair', 'Train a wingman for the paired course')
+  label('target', 'Steer to this gate')
+  label('course', 'Course')
+  label('format', 'Weight format')
+  label('fullscreen', 'Full screen · F')
+  label('snippet', 'Program')
+  label('touchBoost', 'Boost')
+  label('touchRewind', 'Rewind')
+  for (const k of ['closeSettings', 'closeLab', 'leavePhoto']) label(k, 'Close')
 }
 let toastId = 0
 function notify(text) {
@@ -86,16 +70,12 @@ function fatal(e) {
   console.error(e)
   $('loading').hidden = false
   document.querySelector('.loader').hidden = true
-  $('waitText').textContent =
-    tr(
-      'Не удалось запустить игру. Нужен браузер с WebGL 2 и WebAssembly. ',
-      'This game requires WebGL 2 and WebAssembly. ',
-    ) + String(e)
+  $('waitText').textContent = 'This game requires WebGL 2 and WebAssembly. ' + String(e)
 }
 function launch() {
   drawIcons()
   $('runtimeVersion').textContent = version
-  translate()
+  labelControls()
   const canvas = $('flight')
   const stored = store.get('density', 65536)
   const density = [16384, 65536, 262144, 1048576].includes(stored) ? stored : 65536
@@ -104,19 +84,17 @@ function launch() {
     { flight, bridge, profile, swarm, bot, policy, demonstrations },
     { density, onError: () => lab?.failed() },
   )
-  let quality = store.get('quality', 'auto')
-  let level = quality === 'auto' ? (coarse ? 'medium' : 'high') : quality
+  const saved = store.get('quality', 'auto')
+  let quality = ['high', 'medium', 'low'].includes(saved) ? saved : 'auto'
   let telemetry = store.get('telemetry', false)
-  const view = world(canvas, sim.arrays, { quality: level })
+  const view = world(canvas, sim.arrays, { quality })
   let neural = null,
     partner = null,
     teacher = false,
     destination = null
   let retryOptions = null,
     pointed = false
-  lab = laboratory(sim, tr, notify, (brain, course, role) =>
-    start(false, false, brain, course, role),
-  )
+  lab = laboratory(sim, notify, (brain, course, role) => start(false, false, brain, course, role))
   const track = Array.from({ length: 24 }, () =>
     $('track').appendChild(document.createElement('i')),
   )
@@ -144,9 +122,7 @@ function launch() {
     spent = 0,
     simCost = 0,
     fps = 0,
-    lastCost = 0,
-    lowFrames = 0,
-    calibration = 0
+    lastCost = 0
   let contextLost = false,
     needsDraw = true
   function setAuto(enabled) {
@@ -154,7 +130,7 @@ function launch() {
     neural = null
     teacher = false
     destination = null
-    $('auto').querySelector('span').textContent = tr('Автопилот', 'Autopilot')
+    $('auto').querySelector('span').textContent = 'Autopilot'
     assisted ||= enabled
     $('auto').classList.toggle('on', auto)
     $('auto').setAttribute('aria-pressed', String(auto))
@@ -167,14 +143,15 @@ function launch() {
     $('stick').hidden = true
   }
   function updateMenu() {
-    $('particleLabel').textContent = number(sim.density) + tr(' частиц', ' particles')
-    label('settings', tr('Настройки роя и графики', 'Swarm and graphics settings'))
+    $('particleLabel').textContent = number(sim.density) + ' particles'
+    label('settings', 'Swarm and graphics settings')
     $('record').hidden = !highScore
-    $('record').textContent = tr('Личный рекорд · ', 'Best · ') + number(highScore)
+    $('record').textContent = 'Best · ' + number(highScore)
   }
   function change(next) {
     if (mode === 'lab') lab.close()
     mode = next
+    view.display.pause()
     resetInput()
     const dialog = ['pause', 'finish', 'options', 'lab'].includes(mode)
     document.body.dataset.mode = dialog ? 'dialog' : mode
@@ -219,14 +196,13 @@ function launch() {
     wasRecord = false
     if (teacher) {
       assisted = true
-      $('auto').querySelector('span').textContent = tr('Учитель', 'Teacher')
+      $('auto').querySelector('span').textContent = 'Teacher'
       $('auto').classList.add('on')
       $('auto').setAttribute('aria-pressed', 'true')
     } else if (brain && !partner) {
       neural = brain
       assisted = true
-      $('auto').querySelector('span').textContent =
-        tr('Нейропилот', 'Neural pilot') + ' · ' + brain.mode
+      $('auto').querySelector('span').textContent = 'Neural pilot' + ' · ' + brain.mode
       $('auto').classList.add('on')
       $('auto').setAttribute('aria-pressed', 'true')
     }
@@ -240,68 +216,48 @@ function launch() {
     const end = finish ? 'finish' : 'pause'
     const replay = !!sim.playback
     $('modalSub').textContent = replay
-      ? tr('Повтор полёта', 'Replay')
-      : names()[s.stage] + ' · ' + tr('Сектор ', 'Sector ') + pad(s.stage + 1)
-    $('modalHeading').textContent = finish
-      ? win
-        ? tr('Финиш', 'Finish')
-        : tr('Щит разбит', 'Shield lost')
-      : tr('Пауза', 'Paused')
+      ? 'Replay'
+      : names()[s.stage] + ' · ' + 'Sector ' + pad(s.stage + 1)
+    $('modalHeading').textContent = finish ? (win ? 'Finish' : 'Shield lost') : 'Paused'
     if (finish && validRun && !assisted && !replay && s.score > highScore) {
       highScore = s.score
       wasRecord = true
       store.set('record', highScore)
     }
-    const parts = [
-      number(s.score) + ' ' + tr('очк.', 'pts'),
-      s.hits + ' / 24 ' + tr('колец', 'gates'),
-      clock(s.clock),
-    ]
+    const parts = [number(s.score) + ' ' + 'pts', s.hits + ' / 24 ' + 'gates', clock(s.clock)]
     $('summary').replaceChildren()
     const item = document.createElement('b')
     item.textContent = parts.join('   ·   ')
     $('summary').append(item, document.createElement('br'))
     if (s.paired) {
       const team = document.createElement('b')
-      team.textContent =
-        tr('Вместе ', 'Together ') +
-        s.jointHits +
-        ' / 24  ·  ' +
-        tr('Срезали ', 'Saved ') +
-        s.saved +
-        tr(' м', ' m')
+      team.textContent = 'Together ' + s.jointHits + ' / 24  ·  ' + 'Saved ' + s.saved + ' m'
       $('summary').append(team, document.createElement('br'))
     }
     $('summary').append(
       finish
-        ? tr(
-            `Точно в центр — ${s.clean}. Лучшая серия — ${s.best}.`,
-            `Perfect hits: ${s.clean}. Longest streak: ${s.best}.`,
-          )
-        : tr(
-            'Промах снимает одну единицу щита. Шесть колец подряд восстанавливают одну. Зажми R для отмотки.',
-            'A miss costs one shield. Six gates in a row restore one. Hold R to rewind.',
-          ),
+        ? `Perfect hits: ${s.clean}. Longest streak: ${s.best}.`
+        : 'A miss costs one shield. Six gates in a row restore one. Hold R to rewind.',
     )
     if (finish) {
       const status = document.createElement('small')
       status.textContent = wasRecord
-        ? tr('Новый рекорд', 'New personal best')
+        ? 'New personal best'
         : replay
-          ? tr('Повтор', 'Replay')
+          ? 'Replay'
           : partner
-            ? tr('Напарник', 'Wingman') + ' · ' + partner.mode + '  ·  ' + partnerHitsText(s)
+            ? 'Wingman' + ' · ' + partner.mode + '  ·  ' + partnerHitsText(s)
             : teacher
-              ? tr('Учитель', 'Teacher')
+              ? 'Teacher'
               : neural
-                ? tr('Нейропилот', 'Neural pilot') + ' · ' + neural.mode
+                ? 'Neural pilot' + ' · ' + neural.mode
                 : assisted
-                  ? tr('Полёт с автопилотом', 'Autopilot used')
+                  ? 'Autopilot used'
                   : !validRun
-                    ? tr('Тренировка', 'Practice run')
+                    ? 'Practice run'
                     : pointed
-                      ? tr('Управление по меткам', 'Gate-by-gate steering')
-                      : tr('Ручной полёт', 'Manual flight')
+                      ? 'Gate-by-gate steering'
+                      : 'Manual flight'
       $('summary').append(status)
     }
     $('resume').hidden = finish
@@ -329,7 +285,7 @@ function launch() {
     change('options')
   }
   function resize() {
-    view.resize(innerWidth, innerHeight, level)
+    view.resize(innerWidth, innerHeight, quality)
     needsDraw = true
   }
   function applySettings() {
@@ -337,9 +293,7 @@ function launch() {
     try {
       if (sim.density !== n) sim.resize(n)
       quality = $('quality').value
-      level = quality === 'auto' ? (coarse ? 'medium' : 'high') : quality
       telemetry = $('telemetry').checked
-      lowFrames = calibration = 0
       store.set('density', n)
       store.set('quality', quality)
       store.set('telemetry', telemetry)
@@ -376,11 +330,11 @@ function launch() {
       if (document.fullscreenElement) await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
     } catch {
-      notify(tr('Этот браузер не разрешил полноэкранный режим.', 'Full screen is unavailable.'))
+      notify('Full screen is unavailable.')
     }
   }
   function partnerHitsText(s) {
-    return s.partnerHits + ' / 24 ' + tr('колец', 'gates')
+    return s.partnerHits + ' / 24 ' + 'gates'
   }
   function pickGate(cut = false) {
     const s = sim.state
@@ -510,12 +464,6 @@ function launch() {
     photo,
     leavePhoto,
     shot: takeShot,
-    language: () => {
-      language = tr('en', 'ru')
-      store.set('language', language)
-      translate()
-      updateMenu()
-    },
   }
   for (const [id, action] of Object.entries(commands)) $(id).onclick = action
   for (const [id, fn] of [
@@ -553,17 +501,12 @@ function launch() {
     e.preventDefault()
     contextLost = true
     pause()
-    notify(
-      tr(
-        'Графика приостановлена. Жду восстановления.',
-        'Graphics paused. Waiting for the context to recover.',
-      ),
-    )
+    notify('Graphics paused. Waiting for the context to recover.')
   })
   canvas.addEventListener('webglcontextrestored', () => {
     contextLost = false
     resize()
-    notify(tr('Графика восстановлена.', 'Graphics restored.'))
+    notify('Graphics restored.')
   })
   if (!document.fullscreenEnabled) $('fullscreen').hidden = true
   document.addEventListener('fullscreenchange', () => {
@@ -578,8 +521,15 @@ function launch() {
     if (!fixed) pause()
   })
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && !fixed) pause()
+    if (document.hidden) {
+      view.display.pause()
+      if (!fixed) pause()
+    }
     last = 0
+  })
+  window.addEventListener('pagehide', event => {
+    view.display.pause()
+    if (event.isTrusted && !event.persisted) view.dispose()
   })
   function inputs() {
     const down = (a, b) => +(keys.has(a) || keys.has(b))
@@ -611,34 +561,21 @@ function launch() {
     $('wingLine').hidden = !s.paired
     if (s.paired)
       $('wingLine').textContent =
-        tr('Вместе ', 'Together ') +
-        s.jointHits +
-        ' / 24    ·    ' +
-        tr('Напарник ', 'Wingman ') +
-        s.partnerHits +
-        ' / 24'
+        'Together ' + s.jointHits + ' / 24    ·    ' + 'Wingman ' + s.partnerHits + ' / 24'
     $('shortcut').hidden = !s.cut || !!sim.playback
     if (s.cut) {
-      $('shortcut').textContent = s.aimingCut
-        ? tr('Вернуться к бирюзовому', 'Back to turquoise')
-        : tr('Золотое кольцо · −90 м', 'Gold gate · −90 m')
+      $('shortcut').textContent = s.aimingCut ? 'Back to turquoise' : 'Gold gate · −90 m'
       $('shortcut').setAttribute('aria-pressed', String(s.aimingCut))
     }
     $('routeHelp').hidden = !direct || focused || s.gate > 0 || s.cut || !!drag || keys.size > 0
     if (!$('routeHelp').hidden)
       $('routeHelp').textContent = s.paired
-        ? tr(
-            'Твои кольца бирюзовые. Нажми на метку.',
-            'Your gates are turquoise. Select the marker.',
-          )
-        : tr('Нажми на метку или веди корабль вручную.', 'Select the marker or drag to steer.')
+        ? 'Your gates are turquoise. Select the marker.'
+        : 'Select the marker or drag to steer.'
     $('sector').textContent =
-      (sim.playback ? tr('ПОВТОР · ', 'REPLAY · ') : '') +
-      tr('СЕКТОР ', 'SECTOR ') +
-      pad(s.stage + 1) +
-      ' / 03'
+      (sim.playback ? 'REPLAY · ' : '') + 'SECTOR ' + pad(s.stage + 1) + ' / 03'
     $('zone').textContent = names()[s.stage]
-    $('gateN').textContent = tr('Кольцо ', 'Gate ') + pad(Math.min(24, s.gate + 1)) + ' / 24'
+    $('gateN').textContent = 'Gate ' + pad(Math.min(24, s.gate + 1)) + ' / 24'
     $('elapsed').textContent = clock(s.clock)
     $('speed').textContent = Math.round(3.6 * s.speed)
     charge.style.transform = 'scaleX(' + s.energy + ')'
@@ -660,19 +597,19 @@ function launch() {
     const back = keys.has('KeyR') || touchBack
     $('event').style.opacity = back ? 1 : Math.min(1, s.flash * 3)
     hit.textContent = back
-      ? tr('Отмотка', 'Rewind')
+      ? 'Rewind'
       : s.paired && s.gate > 0 && sim.arrays['ring.shortened'][s.gate - 1]
-        ? tr('Срезали 90 м', '90 m saved')
+        ? '90 m saved'
         : s.lastEvent === 2
-          ? tr('В центр', 'Perfect')
+          ? 'Perfect'
           : s.lastEvent === 1
-            ? tr('Пролёт', 'Clear')
-            : tr('Промах', 'Miss')
+            ? 'Clear'
+            : 'Miss'
     receipt.textContent = back
-      ? (sim.history.length / 120).toFixed(1) + tr(' с', ' s')
+      ? (sim.history.length / 120).toFixed(1) + ' s'
       : s.award
         ? '+' + number(s.award)
-        : tr('−1 щит', '−1 shield')
+        : '−1 shield'
     $('impact').style.setProperty('--hit', s.lastEvent < 0 ? '#ff3e1a' : '#48fffb')
     $('impact').style.opacity = back ? 0.27 : s.flash * s.flash * (s.lastEvent < 0 ? 0.85 : 0.43)
     const w = innerWidth,
@@ -685,11 +622,11 @@ function launch() {
     $('target').style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
     $('target').firstElementChild.style.transform =
       'rotate(' + Math.atan2(aim.ty - h / 2, aim.tx - w / 2) + 'rad)'
-    $('target').lastElementChild.textContent = Math.max(0, Math.round(s.remaining)) + tr(' м', ' m')
+    $('target').lastElementChild.textContent = Math.max(0, Math.round(s.remaining)) + ' m'
     $('metrics').hidden = !telemetry
     if (telemetry)
       $('metrics').textContent =
-        `${Math.round(fps)} FPS  ·  ${supportsSIMD() ? 'SIMD' : 'scalar'}\n${number(sim.density)} ${tr('частиц', 'particles')}\n${tr('Симуляция', 'Simulation')} ${lastCost.toFixed(2)} ${tr('мс', 'ms')}\n${tr('Память роя', 'Swarm memory')} ${(sim.motes.manifest.memory / 1048576).toFixed(1)} MiB`
+        `${Math.round(fps)} FPS  ·  ${supportsSIMD() ? 'SIMD' : 'scalar'}\n${number(sim.density)} particles\nSimulation ${lastCost.toFixed(2)} ms\nSwarm memory ${(sim.motes.manifest.memory / 1048576).toFixed(1)} MiB`
   }
   function draw() {
     const s = sim.state
@@ -723,19 +660,18 @@ function launch() {
         if (spent > 0.79) {
           fps = frames / spent
           lastCost = simCost / frames
-          calibration++
-          if (quality === 'auto' && calibration > 1 && level !== 'low') {
-            lowFrames = fps < (coarse ? 29 : 39) ? lowFrames + 1 : 0
-            if (lowFrames >= 2) {
-              level = level === 'high' ? 'medium' : 'low'
-              resize()
-              lowFrames = 0
-            }
-          }
           spent = frames = simCost = 0
         }
       }
-      if (!document.hidden) advance(dt)
+      if (!document.hidden && !contextLost) {
+        const moving = mode === 'menu' || mode === 'play'
+        view.display.begin(t, moving)
+        try {
+          advance(dt)
+        } finally {
+          view.display.end()
+        }
+      }
       requestAnimationFrame(frame)
     } catch (e) {
       fatal(e)

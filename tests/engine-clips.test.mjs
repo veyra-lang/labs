@@ -1,7 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { AnimationMixer, LoopOnce, Vector3 } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
   importAsset,
   assetBytes,
@@ -12,7 +10,7 @@ import {
   frozenClip,
   assetLimits,
 } from '../packages/engine/assets/index.mjs'
-import { MeshAssets } from '../packages/engine/assets/webgl.mjs'
+import { MeshAssets } from '../packages/engine/render/glb.mjs'
 import { bakeScene } from '../packages/engine/mesh/index.mjs'
 import { sampleScene } from '../packages/engine/templates.mjs'
 import { Stage } from '../packages/engine/runtime.mjs'
@@ -20,7 +18,7 @@ import { readScene, ordered, node } from '../packages/engine/scene.mjs'
 import { Document, branch } from '../web/studio/document.mjs'
 import { harbourTern } from '../web/studio/artwork-tern.mjs'
 import { pennant, embedded } from './engine-clips-fixture.mjs'
-import { boat, sprite } from '../tools/studio-assets-fixtures.mjs'
+import { boat, sprite, readGLB } from '../tools/studio-assets-fixtures.mjs'
 import {
   capture,
   inspect,
@@ -122,51 +120,151 @@ test('Track endpoints, STEP, cubic tangents in seconds, independent channels and
   different.seek(2, 0)
   assert.deepEqual([...different.parts[0].order], [0, 1, 2])
 })
-test('The independent Three.js glTF loader agrees at keyframes and intermediate times, including the courier', async () => {
+// Independent scalar reference for the two authored, dense GLB fixtures.
+// Transform points up the parent chain, without matrices from the runtime.
+// Cubic channels use Bezier control points derived from the tangent velocities.
+function referenceVertices(bytes) {
+  const { doc, bin } = readGLB(Buffer.from(bytes))
+  const parent = doc.nodes.map(() => -1)
+  for (const [id, n] of doc.nodes.entries()) for (const k of n.children ?? []) parent[k] = id
+  const accessors = doc.accessors.map(a => {
+    const v = doc.bufferViews[a.bufferView]
+    const [size, read, range] = {
+      5120: [1, 'readInt8', 127],
+      5121: [1, 'readUInt8', 255],
+      5122: [2, 'readInt16LE', 32767],
+      5123: [2, 'readUInt16LE', 65535],
+      5125: [4, 'readUInt32LE', 4294967295],
+      5126: [4, 'readFloatLE', 1],
+    }[a.componentType]
+    const width = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type]
+    return Array.from({ length: a.count }, (_, i) =>
+      Array.from({ length: width }, (_, j) => {
+        const offset =
+          (v.byteOffset ?? 0) + (a.byteOffset ?? 0) + i * (v.byteStride ?? size * width) + j * size
+        const number = bin[read](offset)
+        return a.normalized ? Math.max(-1, number / range) : number
+      }),
+    )
+  })
+  function unit(q) {
+    const d = Math.hypot(...q)
+    return q.map(c => c / d)
+  }
+  function lerp(a, b, t) {
+    return a.map((v, i) => v + (b[i] - v) * t)
+  }
+  function sample(curve, time, rotation) {
+    const ts = accessors[curve.input].map(k => k[0]),
+      out = accessors[curve.output]
+    let i = 0
+    while (i + 1 < ts.length && ts[i + 1] <= time) i++
+    const cubic = curve.interpolation === 'CUBICSPLINE'
+    const a = out[cubic ? i * 3 + 1 : i]
+    if (i === ts.length - 1 || time <= ts[i] || curve.interpolation === 'STEP') return a
+    const dt = ts[i + 1] - ts[i],
+      f = (time - ts[i]) / dt
+    if (cubic) {
+      const b = a.map((c, j) => c + (out[i * 3 + 2][j] * dt) / 3)
+      const d = out[i * 3 + 4]
+      const c = d.map((u, j) => u - (out[i * 3 + 3][j] * dt) / 3)
+      const bc = lerp(b, c, f)
+      return lerp(lerp(lerp(a, b, f), bc, f), lerp(bc, lerp(c, d, f), f), f)
+    }
+    const b = out[i + 1]
+    if (!rotation) return lerp(a, b, f)
+    const p = unit(a),
+      q = unit(b)
+    const dot = p.reduce((n, x, k) => n + x * q[k], 0)
+    const other = dot < 0 ? q.map(x => -x) : q
+    const angle = Math.acos(Math.min(1, Math.abs(dot)))
+    if (angle < 1e-8) return p
+    const target = other.map((x, k) => x - Math.abs(dot) * p[k])
+    const perpendicular = unit(target)
+    return p.map((x, k) => x * Math.cos(f * angle) + perpendicular[k] * Math.sin(angle * f))
+  }
+  const cross = (u, v) => [
+    u[1] * v[2] - u[2] * v[1],
+    u[2] * v[0] - u[0] * v[2],
+    u[0] * v[1] - u[1] * v[0],
+  ]
+  return (index, time) => {
+    const state = doc.nodes.map(n => ({ ...n }))
+    const action = doc.animations[index]
+    for (const { target, sampler } of action.channels)
+      state[target.node][target.path] = sample(
+        action.samplers[sampler],
+        time,
+        target.path === 'rotation',
+      )
+    for (const n of state) n.rotation = unit(n.rotation ?? [0, 0, 0, 1])
+    function world(id, p) {
+      while (id >= 0) {
+        const n = state[id]
+        const v = n.scale ? p.map((x, j) => x * n.scale[j]) : p
+        const a = cross(n.rotation, v),
+          b = cross(n.rotation, a)
+        p = v.map((x, j) => x + 2 * (n.rotation[3] * a[j] + b[j]) + (n.translation?.[j] ?? 0))
+        id = parent[id]
+      }
+      return p
+    }
+    return name => {
+      const id = state.findIndex(n => n.name === name)
+      assert.ok(id >= 0)
+      const obj = state[id],
+        skin = doc.skins?.[obj.skin]
+      const attrs = doc.meshes[obj.mesh].primitives[0].attributes
+      const positions = accessors[attrs.POSITION]
+      return positions.map((p, v) => {
+        if (!skin) return world(id, p)
+        const weights = accessors[attrs.WEIGHTS_0][v],
+          joints = accessors[attrs.JOINTS_0][v]
+        const out = [0, 0, 0]
+        for (let k = 0; k < weights.length; k++) {
+          if (!weights[k]) continue
+          const slot = joints[k],
+            m = accessors[skin.inverseBindMatrices][slot]
+          const local = out.map(
+            (_, j) => m[j] * p[0] + m[j + 4] * p[1] + m[j + 8] * p[2] + m[j + 12],
+          )
+          const xyz = world(skin.joints[slot], local)
+          for (let a = 0; a < 3; a++) out[a] += xyz[a] * weights[k]
+        }
+        return out
+      })
+    }
+  }
+}
+test('An independent scalar skinning reference agrees at keyframes and intermediate times, including the courier', () => {
   for (const [bytes, labels] of [
     [pennant(), ['vane', 'cloth']],
     [harbourTern(), ['Courier']],
   ]) {
-    const pose = createPose(decodeAsset(importAsset(bytes)))
-    const { scene, animations } = await new GLTFLoader().parseAsync(
-      Uint8Array.from(bytes).buffer,
-      '',
-    )
-    const mixer = new AnimationMixer(scene)
-    const actual = new Vector3(),
-      reference = new Vector3()
+    const model = decodeAsset(importAsset(bytes))
+    const pose = createPose(model),
+      reference = referenceVertices(bytes)
     let checks = 0
-    for (const [index, clip] of animations.entries()) {
-      const action = mixer.clipAction(clip)
-      action.clampWhenFinished = true
-      action.setLoop(LoopOnce, 1).play()
+    for (const [index, clip] of model.clips.entries()) {
       const tolerance = clip.name === 'Quantized' ? 1e-4 : 3e-5
       for (const ratio of [0, 0.071, 0.18, 0.25, 0.5, 0.75, 0.927, 1]) {
         const time = ratio * clip.duration
         pose.seek(index, time)
-        mixer.setTime(time)
-        scene.updateMatrixWorld(true)
+        const expected = reference(index, time)
         for (const [slot, name] of labels.entries()) {
-          const mesh = scene.getObjectByName(name)
+          const points = expected(name)
           const data = pose.parts[slot].attrs.POSITION
-          const count = mesh.geometry.attributes.position.count
-          assert.equal(count * 3, data.length)
-          for (let vertex = 0; vertex < count; vertex++) {
-            mesh.getVertexPosition(vertex, reference)
-            mesh.localToWorld(reference)
-            actual.fromArray(data, vertex * 3)
-            const distance = actual.distanceTo(reference)
-            if (!(distance < tolerance))
-              assert.fail(clip.name + ' #' + vertex + ' at ' + time + ' differed by ' + distance)
+          assert.equal(points.length * 3, data.length)
+          for (const [i, p] of points.entries()) {
+            const d = Math.hypot(data[3 * i] - p[0], data[3 * i + 1] - p[1], data[3 * i + 2] - p[2])
+            if (!(d < tolerance))
+              assert.fail(clip.name + ' #' + i + ' at ' + time + ' differed by ' + d)
             checks++
           }
         }
       }
-      action.stop()
     }
-    assert(checks >= 288)
-    mixer.stopAllAction()
-    mixer.uncacheRoot(scene)
+    assert.ok(checks >= 288)
   }
 })
 test('Embedded glTF converts locally, including multiple buffers and an inline PNG. Missing files and scripts are rejected.', () => {
@@ -532,7 +630,7 @@ test('Two synchronized copies share render buffers and one changed schedule rele
     first.sampleClip(30, {})
     assert.deepEqual(mesh.attributes.position.array, start)
     let released = 0
-    mesh.addEventListener('dispose', () => released++)
+    mesh.listen(() => released++)
     for (const item of nodes) if (item.asset) item.clip = { index: 1 }
     assets.setup(level, nodes)
     assert.equal(released, 1)

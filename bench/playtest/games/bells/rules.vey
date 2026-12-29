@@ -1,0 +1,44 @@
+state needle = 50
+state bob = 150
+state score = 0
+state hits = 0
+state misses = 0
+state verdict = 0
+state heldLast = false
+
+fn points(error: int) -> int {
+    if error > 3 { return 0 }
+    return error == 0 ? 5 : 2
+}
+
+fn start() {
+    needle = 50
+    bob = 150
+    score = 0
+    hits = 0
+    misses = 0
+    verdict = 0
+    heldLast = false
+}
+
+fn advance(command: int) {
+    needle = 50 + 5 * playTick
+    bob = 150
+    let pressed = playHeld(command, ACT_strike)
+    if pressed && !heldLast {
+        let amount = points(abs(playTick - (22 + hits * 30)))
+        if amount > 0 {
+            score += amount
+            hits += 1
+        } else {
+            misses += 1
+        }
+    }
+    heldLast = pressed
+    if hits == 3 { verdict = 1 }
+    if playTick >= 95 && hits < 3 { verdict = 2 }
+}
+
+test "outer strikes" {
+    assert points(3) == 2 && points(4) == 0
+}

@@ -73,10 +73,18 @@
                completionHandler:^(id reply, NSError *error) {
                  if (error)
                      [self error:error.description];
-                 VSBuildGame(self.web, file, ^(NSString *problem) {
+                 NSButton *option = universalMacOption();
+                 if (option.state != NSControlStateValueOff || !option.toolTip.length)
+                     [self error:@"A new Mac export should default to this Mac."];
+                 if ([NSProcessInfo.processInfo.arguments containsObject:@"--universal"]) {
+                     [option performClick:nil];
+                     if (option.state != NSControlStateValueOn)
+                         [self error:@"The universal Mac option did not switch on."];
+                 }
+                 buildSelectedGame(self.web, file, option, ^(NSString *problem) {
                    if (problem)
                        [self error:problem];
-                   VSBuildGame(self.web, file, ^(NSString *err) {
+                   buildSelectedGame(self.web, file, option, ^(NSString *err) {
                      if (!err)
                          [self error:@"A second build replaced the first."];
                      NSLog(@"Exported %@", name);
@@ -277,7 +285,7 @@
     case 24:
         if (board && !self.checking && ![v[@"guard"] boolValue] && [v[@"dirty"] boolValue]) {
             NSMenuItem *item = NSMenuItem.new;
-            item.representedObject = @"start.html#orchard/ru";
+            item.representedObject = @"start.html#orchard";
             [self go:item];
             [self next:25];
             return;
@@ -301,8 +309,8 @@
             NSMenuItem *item = NSMenuItem.new;
             item.action = @selector(buildGame:);
             if ([self validateMenuItem:item] || editorPage(self.web.URL) ||
-                ![v[@"url"] isEqual:@"#ru"])
-                [self error:@"Incorrect menu command or locale for a network game."];
+                ![v[@"url"] isEqual:@""])
+                [self error:@"Incorrect menu command or address for a network game."];
             [self js:@"document.getElementById('start').click()" then:15];
             return;
         }

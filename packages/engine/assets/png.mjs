@@ -12,7 +12,7 @@ function crc(bytes, start, end) {
   return (x ^ -1) >>> 0
 }
 function bad() {
-  fail('Damaged PNG. Export the image again.', 'Повреждённый PNG. Сохрани изображение заново.')
+  fail('Damaged PNG. Export the image again.')
 }
 function paeth(a, b, c) {
   const p = a + b - c
@@ -69,7 +69,6 @@ export function decodePNG(bytes, budget = { pixels: assetLimits.pixels }) {
       )
         fail(
           'Export a non-interlaced, 8-bit PNG. RGB, grayscale, indexed colour and alpha are supported.',
-          'Сохрани PNG без чересстрочной развёртки, по 8 бит на канал. Можно использовать палитру и прозрачность.',
         )
     } else if (tag === 'PLTE') {
       if (palette || total || !n || n > 768 || n % 3 || (type === 3 && n > 3 * (1 << depth))) bad()
@@ -97,7 +96,7 @@ export function decodePNG(bytes, budget = { pixels: assetLimits.pixels }) {
       if (!total || n !== 0 || end + 4 !== bytes.length) bad()
       finished = true
     } else if (['acTL', 'fcTL', 'fdAT'].includes(tag)) {
-      fail('Use a single static PNG frame.', 'Выбери один неподвижный кадр PNG.')
+      fail('Use a single static PNG frame.')
     } else if (!/^[a-z][A-Za-z]{3}$/.test(tag)) bad()
     i = end + 4
   }

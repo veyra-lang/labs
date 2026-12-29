@@ -31,12 +31,7 @@ func paint(color: Color, amount: float) -> Color:
 
 
 func phrase(text: String, value: float) -> String:
-	var parts := text.split("|")
-	var label := (
-		parts[1]
-		if TranslationServer.get_locale().begins_with("ru") and parts.size() > 1
-		else parts[0]
-	)
+	var label := text.get_slice("|", 0)
 	return label.replace("{value}", str(int(round(value))))
 
 

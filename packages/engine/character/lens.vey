@@ -1,0 +1,166 @@
+// Clip a line segment to a box expanded by the camera's near-plane
+// clearance. Sloped decks use the same test in a sheared coordinate frame.
+state clipStart = .0
+state clipEnd = 1.0
+state hitIndex = -1
+state orbitYaw = .0
+state orbitTilt = .247
+state boomLength = 4.57
+state lensRadius = .174
+state lensSpring = 8.5
+state lensAvoid = true
+state lensSwing = .0
+state lensSafe = .0
+state lensTravel = .0
+state lensAngle = .0
+state lensHit = -1
+state lensX = .0
+state lensY = .0
+state lensZ = .0
+state aimX = .0
+state aimY = .0
+state aimZ = .0
+state smoothEye = .0
+state guideYaw = .0
+state guidePitch = .0
+state useGuidance = false
+
+pub fn orbit(yaw: real, tilt: real, distance: real,
+    padding: real, spring: real, avoid: bool) {
+    orbitYaw = angleDelta(yaw)
+    orbitTilt = clamp(tilt, -.35, 1.27)
+    boomLength = clamp(distance, .9, 11.0)
+    lensRadius = clamp(padding, .06, .36)
+    lensSpring = clamp(spring, 1.5, 26.0)
+    lensAvoid = avoid
+}
+
+fn slab(origin: real, direction: real, extent: real) -> bool {
+    if abs(direction) < .000001 {
+        return abs(origin) <= extent
+    }
+    let a = (-extent - origin) / direction
+    let b = (extent - origin) / direction
+    clipStart = max(clipStart, min(a, b))
+    clipEnd = min(clipEnd, max(a, b))
+    return clipStart <= clipEnd
+}
+
+fn clipBody(i: int, x: real, y: real, z: real, dx: real,
+    dy: real, dz: real, margin: real) -> real {
+    let cx = x - item[i].x
+    let cz = z - item[i].z
+    clipStart = .0
+    clipEnd = 1.0
+    if !slab(cx, dx, item[i].width * .5 + margin) {
+        return 1.0
+    }
+    if !slab(cz, dz, item[i].depth * .5 + margin) {
+        return 1.0
+    }
+    let gx = item[i].gradeX
+    let gz = item[i].gradeZ
+    let cy = y - item[i].y - cx * gx - cz * gz
+    let mid = item[i].kind == FLOOR ? cy +
+        item[i].height * .5 : cy - item[i].height * .5
+    let thick = margin * sqrt(1.0 + gx * gx + gz * gz)
+    if !slab(mid, dy - dx * gx - dz * gz, item[i].height * .5 + thick) {
+        return 1.0
+    }
+    return clipStart
+}
+
+pub fn visibility(x: real, y: real, z: real, tx: real,
+    ty: real, tz: real, margin: real) -> real {
+    hitIndex = -1
+    var best = 1.0
+    for k in 0..solidCount {
+        let i = solid[k]
+        if !item[i].enabled {
+            continue
+        }
+        let f = clipBody(i, x, y, z, tx - x, ty - y, tz - z, margin)
+        if f < best {
+            best = f;
+            hitIndex = i
+        }
+    }
+    return best
+}
+
+fn available(yaw: real, tilt: real, distance: real, r: real) -> real {
+    let length = distance * cos(tilt)
+    return distance * visibility(aimX, aimY, aimZ, aimX + length * sin(yaw),
+        aimY + distance * sin(tilt), aimZ + length * cos(yaw), r)
+}
+
+fn resetLens() {
+    lensSwing = .0
+    smoothEye = py + .69 * bodyHeight
+    lensTravel = boomLength
+    lensHit = -1
+}
+
+fn frameLens(first: bool) {
+    aimX = px
+    aimZ = pz
+    let height = py + bodyHeight * .69
+    let lag = grounded ? .18 : .36
+    smoothEye = first ? height : clamp(damp(smoothEye, height, 17.0),
+        height - lag, height + lag)
+    aimY = smoothEye
+    let span = boomLength * (1.0 + .13 * wingAmount)
+    let r = min(lensRadius, .77 * radius)
+    let unobstructed = available(orbitYaw, orbitTilt, span, r)
+    lensHit = hitIndex
+    lensSafe = unobstructed
+    var adjustment = .0
+    // Reward clearance, with a bias towards the previous side to suppress
+    // jitter between equally good shoulders as the player rounds a corner.
+    if lensAvoid && unobstructed < span * .88 {
+        var metric = unobstructed + .15
+        for n in 0..4 {
+            let turn = match n { 0 => .38, 1 => -.38, 2 => .77, _ => -.77 }
+            let clear = available(orbitYaw + turn, orbitTilt, span, r)
+            let score = clear - .38 * abs(turn) - .29 * abs(turn - lensSwing)
+            if score > metric {
+                metric = score
+                adjustment = turn
+            }
+        }
+    }
+    lensSwing = first ? adjustment : damp(lensSwing, adjustment, 12.5)
+    lensAngle = angleDelta(orbitYaw + lensSwing)
+    let remaining = available(lensAngle, orbitTilt, span, r)
+    let limit = remaining >= span ? span : max(.024, remaining - .002)
+    // Clip immediately towards the target. Ease only on the way back out.
+    lensTravel = first ? limit : min(limit, damp(lensTravel, limit, lensSpring))
+    let hz = lensTravel * cos(orbitTilt)
+    lensX = aimX + hz * sin(lensAngle)
+    lensY = aimY + lensTravel * sin(orbitTilt)
+    lensZ = aimZ + hz * cos(lensAngle)
+}
+
+pub fn look(turn: real, pitch: real, track: bool) {
+    if track && destination >= 0 {
+        let i = destination
+        let yaw = atan2(px - item[i].x, pz - item[i].z)
+        orbitYaw = angleDelta(orbitYaw + angleDelta(yaw - orbitYaw) * .075)
+        orbitTilt = damp(orbitTilt, .242, 8.0)
+    }
+    orbitYaw = angleDelta(orbitYaw + clamp(turn, -3.15, 3.15))
+    orbitTilt = clamp(orbitTilt + pitch, -.35, 1.27)
+}
+
+// In the camera lesson, walk towards a wall behind the pilot, hold still,
+// then walk into open ground. The ordinary motor handles every step.
+pub fn cameraInput(frame: int) -> real {
+    let n = frame % 744
+    if n >= 90 && n < 225 {
+        return -1.0
+    }
+    if n >= 369 && n < 504 {
+        return 1.0
+    }
+    return .0
+}

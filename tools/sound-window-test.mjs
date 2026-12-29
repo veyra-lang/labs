@@ -115,7 +115,7 @@ try {
       await download.delete()
       return bytes
     }
-    await page.goto(origin + '/d/sound/?test=1&lang=' + (mobile ? 'ru' : 'en'))
+    await page.goto(origin + '/d/sound/?test=1' + (mobile ? '&lang=zz' : ''))
     await page.waitForFunction(() => window.sample)
     const sample = numericFile()
     const { sr, frames, offset, bits, align, bytes, value } = sample

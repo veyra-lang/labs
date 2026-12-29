@@ -33,8 +33,6 @@ export async function verify(root, packages, { offline = false, post = false } =
     '@types/node',
     '@types/react',
     '@types/react-dom',
-    'three',
-    '@types/three',
   ].map(key => key + '@' + versions[key])
   const installed = run(cmd, [
     'install',
@@ -68,6 +66,11 @@ export async function verify(root, packages, { offline = false, post = false } =
     true,
   )
   assert.match(bin('veyra-mcp', '--self-test'), /first changed score at input 3/)
+  const playtest = JSON.parse(bin('veyra-playtest', '--self-test'))
+  assert.ok(playtest.ok)
+  assert.equal(playtest.first.tick, 45)
+  assert.deepEqual([playtest.final.before.score, playtest.final.after.score], [500, 950])
+  assert.ok(playtest.final.before.won && playtest.final.after.won)
   bin('veyra', 'build', 'demo.vey', '-o', 'demo.wasm')
   assert.equal(bin('veyra', 'run', 'demo.wasm', 'main', '9'), '63')
   bin('veyra', 'build', 'demo.vey', '--native', '-o', 'native')
@@ -100,7 +103,7 @@ export async function verify(root, packages, { offline = false, post = false } =
     const gl=compileShader('pub fn sample(x:real)->real=x*x')
     if(!gl.source.includes(gl.entry)||typeof createProject!=='function'||typeof build!=='function')throw Error('Missing shader or builder API')
     import {createCompiler} from '@veyra-lang/veyra/compiler'
-    import {readFileSync as read} from 'node:fs'
+    import {readFileSync as read, writeFileSync} from 'node:fs'
     const boot=createCompiler(read(new URL(import.meta.resolve('@veyra-lang/veyra/veyrac.wasm'))))
     const answer=boot.compile('pub fn answer() -> int = 42')
     if(new WebAssembly.Instance(new WebAssembly.Module(answer.bytes)).exports.answer()!==42)throw Error('Self-hosted compiler failed')
@@ -111,6 +114,15 @@ export async function verify(root, packages, { offline = false, post = false } =
     for(let i=0;i<180&&!stage.won;i++)stage.step(2)
     if(!stage.won||!Stage.fromReplay(stage.replay()).won)throw Error('Replay failed')
     if(!studioPage().includes('Veyra Studio')||!WebAssembly.validate(buildGame(stage.level).bytes))throw Error('Studio export failed')
+    import {Renderer, DisplayQuality} from '@veyra-lang/engine/render'
+    import {createLighting} from '@veyra-lang/engine/lighting'
+    import {bindIsland} from '@veyra-lang/engine/island'
+    import {sampleCharacter} from '@veyra-lang/engine/character'
+    import {characterView} from '@veyra-lang/engine/character/view'
+    import {plan} from '@veyra-lang/studio/ports'
+    if([Renderer, DisplayQuality, createLighting, bindIsland, sampleCharacter, characterView, plan]
+        .some(value=>typeof value!=='function')) throw Error('A packaged Studio or renderer export is missing')
+    writeFileSync('recording.json',JSON.stringify(stage.replay()))
     import {physicsSource,bindPhysics} from '@veyra-lang/engine/physics'
     const physics=bindPhysics(load(physicsSource('',{particles:8,joints:16,contacts:12})))
     physics.reset()
@@ -126,6 +138,43 @@ export async function verify(root, packages, { offline = false, post = false } =
   `,
   )
   run(process.execPath, ['integrations.mjs'])
+  // Exercise installed commands from an unrelated consumer directory. No
+  // source-tree import hooks, external account, SDK or publishing operation.
+  const ports = (...args) => JSON.parse(bin('veyra-ports', ...args, '--json'))
+  const targets = ['web', 'source', 'abi', 'android', 'ios', 'unreal']
+  const choices = ['recording.json', '--target', targets.join(','), '--mobile-runtime', 'native']
+  const plan = ports('plan', ...choices)
+  assert.equal(plan.mobileRuntime, 'native')
+  assert.deepEqual(plan.targets, targets)
+  const exported = ports('build', ...choices, '--out', 'release')
+  assert.equal(exported.projectSHA256, plan.projectSHA256)
+  assert.equal(ports('check', 'release').verified, true)
+  const source = (...path) => read(join(root, 'release', ...path))
+  const profile = JSON.parse(source('abi', 'profile.json'))
+  assert.equal(profile.projectSHA256, plan.projectSHA256)
+  assert.ok(profile.recordedTicks > 0)
+  for (const artifact of exported.artifacts) {
+    assert.ok(existsSync(join(root, 'release', artifact.entry)))
+    if (artifact.profile) assert.deepEqual(JSON.parse(source(artifact.profile)), profile)
+  }
+  for (const dir of [
+    'ios/Native',
+    'android/app/src/main/cpp',
+    'unreal/Plugins/VeyraGame/Source/VeyraGame/Private/Generated',
+  ])
+    for (const name of ['game.c', 'board.c', 'veyra_port.h', 'veyra_port.c'])
+      assert.ok(source('abi', name).equals(source(dir, name)), dir + '/' + name)
+  assert.ok(!existsSync(join(root, 'release/ios/game.html')))
+  assert.ok(!existsSync(join(root, 'release/android/app/src/main/assets/game.html')))
+  const mobile = ports('build', 'recording.json', '--target', 'ios,android', '--out', 'phones')
+  assert.equal(mobile.mobileRuntime, 'webview')
+  assert.equal(ports('check', 'phones').verified, true)
+  assert.ok(
+    read(join(root, 'phones/ios/game.html')).equals(
+      read(join(root, 'phones/android/app/src/main/assets/game.html')),
+    ),
+  )
+  assert.equal(ports('check', 'release').verified, true)
   bin('veyra-build', 'init', 'scoreboard')
   bin('veyra-build', 'build', 'scoreboard')
   assert.ok(existsSync(join(root, 'scoreboard', 'dist', 'index.html')))
@@ -150,7 +199,9 @@ import {createSheet} from '@veyra-lang/tools'
 import {load, packetCodec} from '@veyra-lang/veyra'
 import {Latest,prediction} from '@veyra-lang/net'
 import {planKeys} from '@veyra-lang/react'
+import type {ExportOptions} from '@veyra-lang/studio/ports'
 
+export const phoneOptions: ExportOptions={target:['abi','ios','android'],mobileRuntime:'native'}
 const ctx=load('packet Item[1] { value:int }')
 const packet=packetCodec<{value:number}>(ctx,'Item')
 const item=packet.unpack(packet.pack({value:13}))

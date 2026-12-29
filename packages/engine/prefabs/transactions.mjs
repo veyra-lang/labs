@@ -10,6 +10,7 @@ import {
   invalid,
   links,
   prefabLimits,
+  PrefabError,
   readProject,
   requireInstance,
   targetFor,
@@ -20,11 +21,7 @@ import { bySource, differences, preserve, resolve, same, variation } from './var
 
 const plans = new WeakMap()
 function nodeLimit() {
-  fail(
-    'nodes',
-    'This change would exceed 512 scene objects. Reduce the copy count.',
-    'После изменения в сцене будет больше 512 объектов. Уменьши число копий.',
-  )
+  fail('nodes', 'This change would exceed 512 scene objects. Reduce the copy count.')
 }
 function missing(object) {
   fail(
@@ -32,9 +29,6 @@ function missing(object) {
     'Keep ' +
       object +
       '. Another object, local edit or external connection still needs it. Detach that copy or remove the connection first.',
-    'Объект «' +
-      object +
-      '» нужен другой детали, местной правке или внешней связи. Сначала отвяжи эту копию или убери зависимость.',
   )
 }
 function channelsUsed(project) {
@@ -48,11 +42,7 @@ function free(used) {
       used.add(i)
       return i
     }
-  fail(
-    'channels',
-    'All 16 channels are taken. Use shared channels or free a channel in the scene.',
-    'Все 16 каналов заняты. Выбери общие каналы или освободи канал в сцене.',
-  )
+  fail('channels', 'All 16 channels are taken. Use shared channels or free a channel in the scene.')
 }
 function wiring(template, mode, used, prior = []) {
   const keys = channelsIn(template)
@@ -80,22 +70,14 @@ function connections(template, by, blocked, list = []) {
 function coordinate(value, fallback) {
   if (value === undefined) return fallback
   if (!Number.isFinite(value) || Math.abs(value) > 4096)
-    fail(
-      'position',
-      'Choose a position or offset between −4,096 and 4,096.',
-      'Выбери положение или сдвиг от −4096 до 4096.',
-    )
+    fail('position', 'Choose a position or offset between −4,096 and 4,096.')
   return value
 }
 function insertion(project, command) {
   const template = templateFor(project, command.template)
   const count = command.count ?? 1
   if (!Number.isInteger(count) || count < 1 || count > prefabLimits.copies)
-    fail(
-      'count',
-      'Place 1 to 64 copies at a time.',
-      'За один раз можно поставить от 1 до 64 копий.',
-    )
+    fail('count', 'Place 1 to 64 copies at a time.')
   const level = project.level
   if (level.nodes.length + count * template.nodes.length > limit) nodeLimit()
   const by = idIndex(level),
@@ -104,11 +86,7 @@ function insertion(project, command) {
     parent !== null &&
     (!by.has(parent) || instanceFor(project, parent) || by.get(parent).kind === 'player')
   )
-    fail(
-      'parent',
-      'Place the new copies outside existing components and the player.',
-      'Выбери родителя вне других компонентов и героя.',
-    )
+    fail('parent', 'Place the new copies outside existing components and the player.')
   const used = channelsUsed(project),
     ids = new Set(by.keys())
   const targets = connections(template, by, new Set(), command.targets)
@@ -121,11 +99,7 @@ function insertion(project, command) {
       point[axis] = coordinate(at + i * step)
     }
     if (level.mode === '2d' && point.z !== 0)
-      fail(
-        'depth',
-        'Use zero depth for a side-view placement.',
-        'В боковом виде ставь копии на нулевой глубине.',
-      )
+      fail('depth', 'Use zero depth for a side-view placement.')
     const parts = template.nodes.map(n => [n.id, fresh(ids, n.kind)])
     const root = parts[0][1]
     const channels = wiring(template, command.channels, used)
@@ -239,7 +213,6 @@ function refresh(project, from, to, instance, options = {}) {
         fail(
           'new-target',
           'A new connection needs a target in every copy. Choose to share the source target or save a separate variant.',
-          'Новая связь требует назначения в каждой копии. Выбери общий объект или сохрани отдельный вариант.',
         )
       return [p.key, existing]
     })
@@ -317,11 +290,7 @@ function update(project, command) {
   if (command.kind !== 'publish') invalid()
   const templateChanges = variation(project.level, old, instance).details
   if (!templateChanges.length)
-    fail(
-      'unchanged',
-      'Edit a part of this copy first. Moving the root only changes its position.',
-      'Сначала измени деталь этой копии. Перенос всей группы меняет только её положение.',
-    )
+    fail('unchanged', 'Edit a part of this copy first. Moving the root only changes its position.')
   const next = describe(project, instance.root, instance)
   const copies = []
   // Earlier copies can reserve channels for later ones. Keep all existing
@@ -351,8 +320,7 @@ function makePreview(input, command) {
   const { template, copies, selection, templateChanges } =
     command.kind === 'place' ? insertion(project, command) : update(project, command)
   const next = readProject(project)
-  if (JSON.stringify(next) === identity)
-    fail('unchanged', 'All values already match.', 'Все значения уже совпадают.')
+  if (JSON.stringify(next) === identity) fail('unchanged', 'All values already match.')
   const report = {
     kind: command.kind,
     template: template.id,
@@ -372,22 +340,14 @@ export function preview(input, command) {
   try {
     return makePreview(input, command)
   } catch (error) {
-    if (error.ru) throw error
-    fail(
-      'scene',
-      error.message,
-      'Проверь размеры объектов, связи, число событий и пути движения. Для бокового вида нужен путь без движения по Z.',
-    )
+    if (error instanceof PrefabError) throw error
+    fail('scene', error.message)
   }
 }
 export function apply(input, report) {
   const plan = plans.get(report)
   if (!plan || plan.identity !== JSON.stringify(readProject(input)))
-    fail(
-      'stale',
-      'The scene changed. Review the update again.',
-      'Сцена изменилась. Проверь обновление ещё раз.',
-    )
+    fail('stale', 'The scene changed. Review the update again.')
   // Report data is detached. A mutated preview can never inject extra
   // actions, relink another copy or change the validated transaction.
   return readProject(plan.next)

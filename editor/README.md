@@ -1,8 +1,8 @@
 # Veyra for VS Code
 
-Edit a Veyra module, keep its tests and inspect a proposed change without leaving the editor. Version 0.2.0 bundles the compiler, test runner and trace viewer. It needs no global Veyra installation, model account or network service.
+Edit a Veyra module, keep its tests and inspect a proposed change without leaving the editor. Version 0.2.1 bundles the compiler, test runner and trace viewer. It needs no global Veyra installation, model account or network service.
 
-Install the [0.2.0 VSIX](https://veyra-lang.github.io/veyra/downloads/veyra-0.2.0.vsix) using **Install from VSIX** in the Extensions view of desktop VS Code 1.90 or later. Open a file ending in `.vey`. The following example accepts a passenger count and includes a default fare.
+Install the [0.2.1 VSIX](https://veyra-lang.github.io/veyra/downloads/veyra-0.2.1.vsix) using **Install from VSIX** in the Extensions view of desktop VS Code 1.90 or later. Open a file ending in `.vey`. The following example accepts a passenger count and includes a default fare.
 
 ```veyra
 pub fn total(count: int, fare: int = 18) -> int = count * fare

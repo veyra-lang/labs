@@ -296,7 +296,7 @@ export function painting(canvas) {
     const { width, height } = info.sheet
     return info.pixels[(Math.floor(x * width) + width * Math.floor(y * height)) * 4 + 3] > 0
   }
-  function draw(g, s, unit, language) {
+  function draw(g, s, unit) {
     if (s.alpha <= 0 || (s.kind === 'ring' && !(s.strokeWidth > 0))) return
     if (s.kind === 'line') return pathLine(g, s)
     const { w, h, r } = dimensions(s)
@@ -321,7 +321,7 @@ export function painting(canvas) {
     }
     if (s.angle) g.rotate(s.angle)
     if (s.kind === 'text') {
-      const text = caption(s.text, language, s.value)
+      const text = caption(s.text, s.value)
       g.textAlign = 'center'
       g.textBaseline = 'middle'
       g.font = '700 ' + h + 'px system-ui, sans-serif'

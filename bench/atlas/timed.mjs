@@ -63,8 +63,20 @@ function run(exe, args, input) {
     .trim()
     .split('\n')
     .map(l => {
-      const [i, key, batch, ...samples] = l.split('\t')
-      return { i: Number(i), key, batch: Number(batch), samples: samples.map(Number) }
+      const [index, key, ...rest] = l.split('\t')
+      const [batch, attempts, ...values] = rest.map(Number)
+      assert.ok(Number.isInteger(attempts) && attempts >= 1 && attempts <= 8)
+      assert.equal(values.length, rounds + attempts * 4)
+      const probes = Array.from({ length: attempts }, (_, i) => values.slice(i * 4, i * 4 + 4))
+      const elapsed = values.slice(4 * attempts)
+      return {
+        i: Number(index),
+        key,
+        batch,
+        probes,
+        elapsed,
+        samples: elapsed.map(time => time / batch),
+      }
     })
 }
 console.log('WebAssembly and TypeScript', rounds, 'rounds ×', ms, 'ms')
@@ -102,13 +114,20 @@ function summarize(entries) {
     assert.equal(r.samples.length, rounds)
     assert.ok(r.samples.every(x => Number.isFinite(x) && x > 0))
     assert.ok(!map[r.key])
-    const raw = r.samples.map(n => +n.toFixed(3)),
+    const raw = r.elapsed.map(ns => {
+        const numerator = ns * 1000 + Math.floor(r.batch / 2)
+        assert.ok(Number.isSafeInteger(numerator))
+        return Math.floor(numerator / r.batch) / 1000
+      }),
       sort = [...raw].sort((a, b) => a - b)
     map[r.key] = {
       median: median(raw),
       lo: sort[Math.floor(0.05 * rounds)],
       hi: sort[Math.floor(0.95 * rounds)],
       batch: r.batch,
+      probes: r.probes,
+      elapsedNs: r.elapsed,
+      sufficient: median(r.elapsed) >= (quick ? 80000 : 1000000),
       raw,
     }
   }
@@ -119,7 +138,13 @@ function summarize(entries) {
     boots.push(median(indices.map(i => rust.raw[i])) / median(indices.map(i => v.raw[i])))
   }
   boots.sort((a, b) => a - b)
-  return { ...splitPrevious(map), ratio: rust.median / v.median, ci: [boots[20], boots[779]] }
+  const pairedMedian = median(v.raw.map((n, i) => rust.raw[i] / n))
+  return {
+    ...splitPrevious(map),
+    ratio: rust.median / v.median,
+    pairedMedian,
+    ci: [boots[20], boots[779]],
+  }
 }
 const results = tasks.map(({ code, ...m }, i) => {
   const w = summarize([...web.filter(r => r.i === i), python[i]]),
@@ -130,6 +155,23 @@ const results = tasks.map(({ code, ...m }, i) => {
 })
 const info = {
   when: new Date().toISOString(),
+  protocol: 'atlas/2',
+  calibration: {
+    targetNs: Math.round(ms * 1e6),
+    floorNs: quick ? 80000 : 1000000,
+    probes: 3,
+    attempts: 8,
+    maximum: 500000,
+    growth: 64,
+    lowPercent: 85,
+    highPercent: 135,
+    clocks: {
+      web: 'performance.now',
+      native: 'CLOCK_MONOTONIC',
+      Go: 'time.Since',
+      Python: 'perf_counter_ns',
+    },
+  },
   cpu: cpus()[0]?.model,
   os: [platform(), arch(), release()].join(' '),
   rounds,

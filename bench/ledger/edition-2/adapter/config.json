@@ -1,0 +1,3067 @@
+{
+  "d": 1024,
+  "h": 16,
+  "k": 8,
+  "head": 128,
+  "ff": 3072,
+  "layers": 28,
+  "output": 40,
+  "cap": 90,
+  "vocab": 624,
+  "base": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+  "tokenizer": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+  "words": [
+    "1",
+    "100",
+    "1000",
+    "2",
+    "20",
+    "2024",
+    "2027",
+    "3",
+    "30",
+    "50",
+    "a",
+    "about",
+    "above",
+    "according",
+    "account",
+    "accounts",
+    "across",
+    "active",
+    "add",
+    "address",
+    "addresses",
+    "after",
+    "aggregate",
+    "all",
+    "along",
+    "altogether",
+    "among",
+    "amount",
+    "amounts",
+    "an",
+    "analysis",
+    "and",
+    "any",
+    "anyone",
+    "app",
+    "application",
+    "are",
+    "around",
+    "arrive",
+    "as",
+    "ascending",
+    "at",
+    "austin",
+    "average",
+    "avg",
+    "back",
+    "based",
+    "basket",
+    "be",
+    "been",
+    "before",
+    "berlin",
+    "best",
+    "between",
+    "biggest",
+    "bill",
+    "billed",
+    "billing",
+    "both",
+    "bottom",
+    "bought",
+    "brand",
+    "break",
+    "brick",
+    "bring",
+    "bristol",
+    "broken",
+    "browser",
+    "buy",
+    "buyer",
+    "buyers",
+    "by",
+    "calculate",
+    "calculated",
+    "called",
+    "came",
+    "can",
+    "canada",
+    "cancelations",
+    "canceled",
+    "cancellations",
+    "cancelled",
+    "capita",
+    "card",
+    "cards",
+    "cash",
+    "change",
+    "channel",
+    "channels",
+    "charge",
+    "charges",
+    "cheapest",
+    "check",
+    "checkout",
+    "checkouts",
+    "cheese",
+    "cities",
+    "city",
+    "code",
+    "collected",
+    "combination",
+    "combined",
+    "come",
+    "company",
+    "compare",
+    "completed",
+    "compute",
+    "contact",
+    "contain",
+    "containing",
+    "conversion",
+    "convert",
+    "corresponding",
+    "cost",
+    "costliest",
+    "could",
+    "count",
+    "counted",
+    "counting",
+    "country",
+    "counts",
+    "coupon",
+    "credit",
+    "credits",
+    "cumulative",
+    "currency",
+    "customer",
+    "customers",
+    "data",
+    "dataset",
+    "date",
+    "dates",
+    "day",
+    "days",
+    "decreasing",
+    "delay",
+    "delayed",
+    "delete",
+    "deliver",
+    "delivered",
+    "deliveries",
+    "delivering",
+    "delivery",
+    "descending",
+    "details",
+    "deviation",
+    "did",
+    "difference",
+    "different",
+    "differs",
+    "discount",
+    "discounts",
+    "display",
+    "distance",
+    "distinct",
+    "do",
+    "does",
+    "dollars",
+    "done",
+    "down",
+    "driver",
+    "drop",
+    "dubai",
+    "duration",
+    "each",
+    "earn",
+    "earned",
+    "email",
+    "employee",
+    "error",
+    "euro",
+    "euros",
+    "every",
+    "except",
+    "exclude",
+    "excluding",
+    "expenses",
+    "expensive",
+    "export",
+    "fall",
+    "fastest",
+    "fee",
+    "fees",
+    "fewer",
+    "fewest",
+    "fifth",
+    "figure",
+    "figures",
+    "file",
+    "find",
+    "finished",
+    "first",
+    "five",
+    "for",
+    "forecast",
+    "forecasts",
+    "four",
+    "fraction",
+    "france",
+    "friday",
+    "from",
+    "full",
+    "generate",
+    "generated",
+    "get",
+    "give",
+    "got",
+    "great",
+    "greater",
+    "greatest",
+    "gross",
+    "group",
+    "grouped",
+    "growth",
+    "had",
+    "has",
+    "have",
+    "hey",
+    "high",
+    "highest",
+    "hour",
+    "hourly",
+    "how",
+    "i",
+    "id",
+    "identity",
+    "ids",
+    "if",
+    "ignore",
+    "in",
+    "include",
+    "including",
+    "income",
+    "increase",
+    "increasing",
+    "individual",
+    "information",
+    "instead",
+    "inventory",
+    "is",
+    "it",
+    "item",
+    "items",
+    "january",
+    "just",
+    "kilometres",
+    "kyoto",
+    "largest",
+    "last",
+    "late",
+    "lead",
+    "leading",
+    "leads",
+    "least",
+    "leave",
+    "less",
+    "let",
+    "limited",
+    "list",
+    "listed",
+    "little",
+    "location",
+    "locations",
+    "logo",
+    "london",
+    "long",
+    "longer",
+    "longest",
+    "looking",
+    "loss",
+    "low",
+    "lowest",
+    "lunch",
+    "made",
+    "make",
+    "managers",
+    "many",
+    "march",
+    "margin",
+    "marked",
+    "max",
+    "maximum",
+    "may",
+    "me",
+    "mean",
+    "measured",
+    "median",
+    "method",
+    "methods",
+    "mileage",
+    "min",
+    "minimum",
+    "minutes",
+    "mobile",
+    "mode",
+    "money",
+    "month",
+    "months",
+    "more",
+    "mortar",
+    "most",
+    "much",
+    "my",
+    "name",
+    "names",
+    "need",
+    "net",
+    "new",
+    "next",
+    "ninety",
+    "none",
+    "noon",
+    "not",
+    "noting",
+    "number",
+    "numbers",
+    "numerical",
+    "of",
+    "off",
+    "offline",
+    "okay",
+    "old",
+    "on",
+    "once",
+    "one",
+    "ones",
+    "online",
+    "only",
+    "open",
+    "or",
+    "order",
+    "ordered",
+    "ordering",
+    "orders",
+    "our",
+    "out",
+    "outcome",
+    "outcomes",
+    "outliers",
+    "over",
+    "overall",
+    "paid",
+    "paris",
+    "payment",
+    "payments",
+    "pending",
+    "people",
+    "per",
+    "percent",
+    "percentage",
+    "percentile",
+    "person",
+    "phone",
+    "physical",
+    "pieces",
+    "place",
+    "placed",
+    "platform",
+    "platforms",
+    "please",
+    "plus",
+    "poem",
+    "popular",
+    "porto",
+    "possible",
+    "postcode",
+    "predict",
+    "previous",
+    "price",
+    "priciest",
+    "print",
+    "proceeds",
+    "process",
+    "processed",
+    "product",
+    "products",
+    "profit",
+    "proportion",
+    "purchase",
+    "purchased",
+    "purchases",
+    "put",
+    "qualify",
+    "quantities",
+    "quantity",
+    "quarter",
+    "quickest",
+    "quickly",
+    "rank",
+    "ranked",
+    "ranks",
+    "rate",
+    "rating",
+    "ratio",
+    "raw",
+    "receipt",
+    "receipts",
+    "receive",
+    "received",
+    "record",
+    "records",
+    "refund",
+    "refunded",
+    "refunds",
+    "regardless",
+    "region",
+    "reimbursed",
+    "repeat",
+    "report",
+    "retail",
+    "return",
+    "returned",
+    "returns",
+    "revenue",
+    "reverse",
+    "rome",
+    "row",
+    "rows",
+    "salary",
+    "sale",
+    "sales",
+    "salespeople",
+    "see",
+    "sell",
+    "selling",
+    "sent",
+    "separate",
+    "separately",
+    "settled",
+    "share",
+    "shipment",
+    "shipping",
+    "shop",
+    "shopper",
+    "shoppers",
+    "shops",
+    "short",
+    "shortest",
+    "show",
+    "shown",
+    "since",
+    "single",
+    "site",
+    "size",
+    "slowest",
+    "smallest",
+    "smartphone",
+    "sold",
+    "sort",
+    "sorted",
+    "source",
+    "sources",
+    "spain",
+    "speed",
+    "spend",
+    "spending",
+    "spent",
+    "split",
+    "standard",
+    "start",
+    "state",
+    "states",
+    "status",
+    "statuses",
+    "stock",
+    "store",
+    "stores",
+    "sum",
+    "summer",
+    "supplier",
+    "table",
+    "take",
+    "taken",
+    "taking",
+    "tally",
+    "tax",
+    "taxes",
+    "tell",
+    "ten",
+    "terms",
+    "than",
+    "thanks",
+    "that",
+    "the",
+    "their",
+    "then",
+    "there",
+    "these",
+    "this",
+    "three",
+    "through",
+    "ticket",
+    "time",
+    "times",
+    "to",
+    "today",
+    "todays",
+    "together",
+    "tokyo",
+    "tomorrow",
+    "too",
+    "top",
+    "total",
+    "totals",
+    "town",
+    "towns",
+    "traffic",
+    "trail",
+    "transaction",
+    "transactions",
+    "transit",
+    "trend",
+    "trip",
+    "turnover",
+    "two",
+    "typical",
+    "typically",
+    "under",
+    "unique",
+    "unit",
+    "units",
+    "unpaid",
+    "up",
+    "us",
+    "user",
+    "users",
+    "using",
+    "usually",
+    "value",
+    "values",
+    "vegetables",
+    "via",
+    "voided",
+    "volume",
+    "wages",
+    "wait",
+    "waited",
+    "waiting",
+    "want",
+    "was",
+    "we",
+    "web",
+    "website",
+    "week",
+    "weekday",
+    "weekend",
+    "weekly",
+    "well",
+    "went",
+    "were",
+    "what",
+    "whats",
+    "when",
+    "where",
+    "which",
+    "who",
+    "whole",
+    "will",
+    "winner",
+    "with",
+    "within",
+    "work",
+    "worst",
+    "worth",
+    "would",
+    "write",
+    "year",
+    "yearly",
+    "yesterday",
+    "york",
+    "you"
+  ],
+  "pieces": {
+    "1": [
+      51,
+      44
+    ],
+    "100": [
+      51,
+      44,
+      43,
+      43
+    ],
+    "1000": [
+      51,
+      44,
+      43,
+      43,
+      43
+    ],
+    "2": [
+      51,
+      45
+    ],
+    "20": [
+      51,
+      45,
+      43
+    ],
+    "2024": [
+      51,
+      45,
+      43,
+      45,
+      47
+    ],
+    "2027": [
+      51,
+      45,
+      43,
+      45,
+      49
+    ],
+    "3": [
+      51,
+      46
+    ],
+    "30": [
+      51,
+      46,
+      43
+    ],
+    "50": [
+      51,
+      48,
+      43
+    ],
+    "a": [
+      52
+    ],
+    "about": [
+      112
+    ],
+    "above": [
+      270
+    ],
+    "according": [
+      299
+    ],
+    "account": [
+      229
+    ],
+    "accounts": [
+      428
+    ],
+    "across": [
+      295
+    ],
+    "active": [
+      313
+    ],
+    "add": [
+      113
+    ],
+    "address": [
+      221
+    ],
+    "addresses": [
+      487
+    ],
+    "after": [
+      146
+    ],
+    "aggregate": [
+      543
+    ],
+    "all": [
+      90
+    ],
+    "along": [
+      251
+    ],
+    "altogether": [
+      563
+    ],
+    "among": [
+      301
+    ],
+    "amount": [
+      263
+    ],
+    "amounts": [
+      492
+    ],
+    "an": [
+      69
+    ],
+    "analysis": [
+      357
+    ],
+    "and": [
+      58
+    ],
+    "any": [
+      109
+    ],
+    "anyone": [
+      335
+    ],
+    "app": [
+      111
+    ],
+    "application": [
+      285
+    ],
+    "are": [
+      78
+    ],
+    "around": [
+      204
+    ],
+    "arrive": [
+      513
+    ],
+    "as": [
+      67
+    ],
+    "ascending": [
+      575
+    ],
+    "at": [
+      77
+    ],
+    "austin": [
+      52,
+      590
+    ],
+    "average": [
+      334
+    ],
+    "avg": [
+      524
+    ],
+    "back": [
+      136
+    ],
+    "based": [
+      249
+    ],
+    "basket": [
+      483
+    ],
+    "be": [
+      61
+    ],
+    "been": [
+      120
+    ],
+    "before": [
+      171
+    ],
+    "berlin": [
+      592
+    ],
+    "best": [
+      184
+    ],
+    "between": [
+      193
+    ],
+    "biggest": [
+      415
+    ],
+    "bill": [
+      298
+    ],
+    "billed": [
+      598
+    ],
+    "billing": [
+      572
+    ],
+    "both": [
+      205
+    ],
+    "bottom": [
+      342
+    ],
+    "bought": [
+      444
+    ],
+    "brand": [
+      369
+    ],
+    "break": [
+      157
+    ],
+    "brick": [
+      551
+    ],
+    "bring": [
+      309
+    ],
+    "bristol": [
+      155,
+      620
+    ],
+    "broken": [
+      447
+    ],
+    "browser": [
+      374
+    ],
+    "buy": [
+      279
+    ],
+    "buyer": [
+      553
+    ],
+    "buyers": [
+      539
+    ],
+    "by": [
+      81
+    ],
+    "calculate": [
+      448
+    ],
+    "calculated": [
+      507
+    ],
+    "called": [
+      220
+    ],
+    "came": [
+      280
+    ],
+    "can": [
+      88
+    ],
+    "canada": [
+      565
+    ],
+    "cancelations": [
+      421,
+      98
+    ],
+    "canceled": [
+      570
+    ],
+    "cancellations": [
+      518,
+      98
+    ],
+    "cancelled": [
+      557
+    ],
+    "capita": [
+      604
+    ],
+    "card": [
+      282
+    ],
+    "cards": [
+      388
+    ],
+    "cash": [
+      411
+    ],
+    "change": [
+      210
+    ],
+    "channel": [
+      336
+    ],
+    "channels": [
+      465
+    ],
+    "charge": [
+      370
+    ],
+    "charges": [
+      437
+    ],
+    "cheapest": [
+      583
+    ],
+    "check": [
+      180
+    ],
+    "checkout": [
+      560
+    ],
+    "checkouts": [
+      180,
+      463
+    ],
+    "cheese": [
+      512
+    ],
+    "cities": [
+      431
+    ],
+    "city": [
+      260
+    ],
+    "code": [
+      200
+    ],
+    "collected": [
+      490
+    ],
+    "combination": [
+      441
+    ],
+    "combined": [
+      446
+    ],
+    "come": [
+      217
+    ],
+    "company": [
+      236
+    ],
+    "compare": [
+      425
+    ],
+    "completed": [
+      405
+    ],
+    "compute": [
+      474
+    ],
+    "contact": [
+      276
+    ],
+    "contain": [
+      364
+    ],
+    "containing": [
+      414
+    ],
+    "conversion": [
+      489
+    ],
+    "convert": [
+      337
+    ],
+    "corresponding": [
+      467
+    ],
+    "cost": [
+      232
+    ],
+    "costliest": [
+      232,
+      542
+    ],
+    "could": [
+      154
+    ],
+    "count": [
+      179
+    ],
+    "counted": [
+      562
+    ],
+    "counting": [
+      552
+    ],
+    "country": [
+      250
+    ],
+    "counts": [
+      491
+    ],
+    "coupon": [
+      545
+    ],
+    "credit": [
+      366
+    ],
+    "credits": [
+      526
+    ],
+    "cumulative": [
+      579
+    ],
+    "currency": [
+      457
+    ],
+    "customer": [
+      348
+    ],
+    "customers": [
+      356
+    ],
+    "data": [
+      100
+    ],
+    "dataset": [
+      438
+    ],
+    "date": [
+      213
+    ],
+    "dates": [
+      476
+    ],
+    "day": [
+      190
+    ],
+    "days": [
+      238
+    ],
+    "decreasing": [
+      586
+    ],
+    "delay": [
+      391
+    ],
+    "delayed": [
+      540
+    ],
+    "delete": [
+      281
+    ],
+    "deliver": [
+      358
+    ],
+    "delivered": [
+      475
+    ],
+    "deliveries": [
+      607
+    ],
+    "delivering": [
+      547
+    ],
+    "delivery": [
+      430
+    ],
+    "descending": [
+      584
+    ],
+    "details": [
+      274
+    ],
+    "deviation": [
+      577
+    ],
+    "did": [
+      166
+    ],
+    "difference": [
+      367
+    ],
+    "different": [
+      203
+    ],
+    "differs": [
+      585
+    ],
+    "discount": [
+      450
+    ],
+    "discounts": [
+      564
+    ],
+    "display": [
+      244
+    ],
+    "distance": [
+      349
+    ],
+    "distinct": [
+      473
+    ],
+    "do": [
+      89
+    ],
+    "does": [
+      170
+    ],
+    "dollars": [
+      452
+    ],
+    "done": [
+      237
+    ],
+    "down": [
+      164
+    ],
+    "driver": [
+      340
+    ],
+    "drop": [
+      346
+    ],
+    "dubai": [
+      535,
+      202
+    ],
+    "duration": [
+      403
+    ],
+    "each": [
+      183
+    ],
+    "earn": [
+      385
+    ],
+    "earned": [
+      498
+    ],
+    "email": [
+      219
+    ],
+    "employee": [
+      424
+    ],
+    "error": [
+      159
+    ],
+    "euro": [
+      515
+    ],
+    "euros": [
+      566
+    ],
+    "every": [
+      158
+    ],
+    "except": [
+      277
+    ],
+    "exclude": [
+      533
+    ],
+    "excluding": [
+      589
+    ],
+    "expenses": [
+      517
+    ],
+    "expensive": [
+      456
+    ],
+    "export": [
+      390
+    ],
+    "fall": [
+      306
+    ],
+    "fastest": [
+      556
+    ],
+    "fee": [
+      449
+    ],
+    "fees": [
+      472
+    ],
+    "fewer": [
+      508
+    ],
+    "fewest": [
+      214,
+      73
+    ],
+    "fifth": [
+      516
+    ],
+    "figure": [
+      379
+    ],
+    "figures": [
+      470
+    ],
+    "file": [
+      123
+    ],
+    "find": [
+      161
+    ],
+    "finished": [
+      400
+    ],
+    "first": [
+      133
+    ],
+    "five": [
+      302
+    ],
+    "for": [
+      59
+    ],
+    "forecast": [
+      514
+    ],
+    "forecasts": [
+      601
+    ],
+    "four": [
+      246
+    ],
+    "fraction": [
+      520
+    ],
+    "france": [
+      596
+    ],
+    "friday": [
+      617
+    ],
+    "from": [
+      76
+    ],
+    "full": [
+      216
+    ],
+    "generate": [
+      373
+    ],
+    "generated": [
+      397
+    ],
+    "get": [
+      87
+    ],
+    "give": [
+      242
+    ],
+    "got": [
+      227
+    ],
+    "great": [
+      208
+    ],
+    "greater": [
+      378
+    ],
+    "greatest": [
+      469
+    ],
+    "gross": [
+      525
+    ],
+    "group": [
+      186
+    ],
+    "grouped": [
+      580
+    ],
+    "growth": [
+      362
+    ],
+    "had": [
+      121
+    ],
+    "has": [
+      93
+    ],
+    "have": [
+      86
+    ],
+    "hey": [
+      573
+    ],
+    "high": [
+      169
+    ],
+    "highest": [
+      413
+    ],
+    "hour": [
+      361
+    ],
+    "hourly": [
+      594
+    ],
+    "how": [
+      143
+    ],
+    "i": [
+      84
+    ],
+    "id": [
+      105
+    ],
+    "identity": [
+      427
+    ],
+    "ids": [
+      485
+    ],
+    "if": [
+      64
+    ],
+    "ignore": [
+      434
+    ],
+    "in": [
+      55
+    ],
+    "include": [
+      241
+    ],
+    "including": [
+      226
+    ],
+    "income": [
+      398
+    ],
+    "increase": [
+      327
+    ],
+    "increasing": [
+      393
+    ],
+    "individual": [
+      289
+    ],
+    "information": [
+      198
+    ],
+    "instead": [
+      311
+    ],
+    "inventory": [
+      500
+    ],
+    "is": [
+      60
+    ],
+    "it": [
+      66
+    ],
+    "item": [
+      165
+    ],
+    "items": [
+      275
+    ],
+    "january": [
+      569,
+      272
+    ],
+    "just": [
+      130
+    ],
+    "kilometres": [
+      603
+    ],
+    "kyoto": [
+      608,
+      201
+    ],
+    "largest": [
+      395
+    ],
+    "last": [
+      168
+    ],
+    "late": [
+      262
+    ],
+    "lead": [
+      243
+    ],
+    "leading": [
+      360
+    ],
+    "leads": [
+      460
+    ],
+    "least": [
+      256
+    ],
+    "leave": [
+      328
+    ],
+    "less": [
+      228
+    ],
+    "let": [
+      128
+    ],
+    "limited": [
+      384
+    ],
+    "list": [
+      132
+    ],
+    "listed": [
+      433
+    ],
+    "little": [
+      223
+    ],
+    "location": [
+      283
+    ],
+    "locations": [
+      439
+    ],
+    "logo": [
+      471
+    ],
+    "london": [
+      612
+    ],
+    "long": [
+      147
+    ],
+    "longer": [
+      323
+    ],
+    "longest": [
+      534
+    ],
+    "looking": [
+      264
+    ],
+    "loss": [
+      319
+    ],
+    "low": [
+      265
+    ],
+    "lowest": [
+      501
+    ],
+    "lunch": [
+      503
+    ],
+    "made": [
+      185
+    ],
+    "make": [
+      145
+    ],
+    "managers": [
+      523
+    ],
+    "many": [
+      174
+    ],
+    "march": [
+      494
+    ],
+    "margin": [
+      320
+    ],
+    "marked": [
+      477
+    ],
+    "max": [
+      192
+    ],
+    "maximum": [
+      383
+    ],
+    "may": [
+      142
+    ],
+    "me": [
+      96
+    ],
+    "mean": [
+      248
+    ],
+    "measured": [
+      509
+    ],
+    "median": [
+      537
+    ],
+    "method": [
+      177
+    ],
+    "methods": [
+      333
+    ],
+    "mileage": [
+      600
+    ],
+    "min": [
+      148
+    ],
+    "minimum": [
+      399
+    ],
+    "minutes": [
+      307
+    ],
+    "mobile": [
+      359
+    ],
+    "mode": [
+      291
+    ],
+    "money": [
+      255
+    ],
+    "month": [
+      209
+    ],
+    "months": [
+      297
+    ],
+    "more": [
+      97
+    ],
+    "mortar": [
+      610
+    ],
+    "most": [
+      156
+    ],
+    "much": [
+      178
+    ],
+    "my": [
+      103
+    ],
+    "name": [
+      102
+    ],
+    "names": [
+      324
+    ],
+    "need": [
+      137
+    ],
+    "net": [
+      300
+    ],
+    "new": [
+      75
+    ],
+    "next": [
+      182
+    ],
+    "ninety": [
+      616
+    ],
+    "none": [
+      372
+    ],
+    "noon": [
+      576
+    ],
+    "not": [
+      79
+    ],
+    "noting": [
+      559
+    ],
+    "number": [
+      150
+    ],
+    "numbers": [
+      325
+    ],
+    "numerical": [
+      574
+    ],
+    "of": [
+      57
+    ],
+    "off": [
+      119
+    ],
+    "offline": [
+      558
+    ],
+    "okay": [
+      510
+    ],
+    "old": [
+      211
+    ],
+    "on": [
+      62
+    ],
+    "once": [
+      247
+    ],
+    "one": [
+      101
+    ],
+    "ones": [
+      352
+    ],
+    "online": [
+      239
+    ],
+    "only": [
+      134
+    ],
+    "open": [
+      181
+    ],
+    "or": [
+      72
+    ],
+    "order": [
+      195
+    ],
+    "ordered": [
+      459
+    ],
+    "ordering": [
+      531
+    ],
+    "orders": [
+      435
+    ],
+    "our": [
+      125
+    ],
+    "out": [
+      92
+    ],
+    "outcome": [
+      496
+    ],
+    "outcomes": [
+      522
+    ],
+    "outliers": [
+      619
+    ],
+    "over": [
+      114
+    ],
+    "overall": [
+      402
+    ],
+    "paid": [
+      382
+    ],
+    "paris": [
+      582
+    ],
+    "payment": [
+      407
+    ],
+    "payments": [
+      486
+    ],
+    "pending": [
+      497
+    ],
+    "people": [
+      144
+    ],
+    "per": [
+      99
+    ],
+    "percent": [
+      258
+    ],
+    "percentage": [
+      458
+    ],
+    "percentile": [
+      613
+    ],
+    "person": [
+      176
+    ],
+    "phone": [
+      312
+    ],
+    "physical": [
+      375
+    ],
+    "pieces": [
+      429
+    ],
+    "place": [
+      197
+    ],
+    "placed": [
+      420
+    ],
+    "platform": [
+      331
+    ],
+    "platforms": [
+      499
+    ],
+    "please": [
+      310
+    ],
+    "plus": [
+      338
+    ],
+    "poem": [
+      568
+    ],
+    "popular": [
+      332
+    ],
+    "porto": [
+      224,
+      50
+    ],
+    "possible": [
+      253
+    ],
+    "postcode": [
+      615
+    ],
+    "predict": [
+      377
+    ],
+    "previous": [
+      278
+    ],
+    "price": [
+      266
+    ],
+    "priciest": [
+      80,
+      268,
+      73
+    ],
+    "print": [
+      135
+    ],
+    "proceeds": [
+      571
+    ],
+    "process": [
+      187
+    ],
+    "processed": [
+      495
+    ],
+    "product": [
+      196
+    ],
+    "products": [
+      292
+    ],
+    "profit": [
+      455
+    ],
+    "proportion": [
+      530
+    ],
+    "purchase": [
+      392
+    ],
+    "purchased": [
+      493
+    ],
+    "purchases": [
+      544
+    ],
+    "put": [
+      206
+    ],
+    "qualify": [
+      555
+    ],
+    "quantities": [
+      567
+    ],
+    "quantity": [
+      468
+    ],
+    "quarter": [
+      410
+    ],
+    "quickest": [
+      618
+    ],
+    "quickly": [
+      351
+    ],
+    "rank": [
+      380
+    ],
+    "ranked": [
+      529
+    ],
+    "ranks": [
+      527
+    ],
+    "rate": [
+      305
+    ],
+    "rating": [
+      443
+    ],
+    "ratio": [
+      454
+    ],
+    "raw": [
+      381
+    ],
+    "receipt": [
+      538
+    ],
+    "receipts": [
+      609
+    ],
+    "receive": [
+      326
+    ],
+    "received": [
+      296
+    ],
+    "record": [
+      257
+    ],
+    "records": [
+      389
+    ],
+    "refund": [
+      528
+    ],
+    "refunded": [
+      622
+    ],
+    "refunds": [
+      614
+    ],
+    "regardless": [
+      502
+    ],
+    "region": [
+      339
+    ],
+    "reimbursed": [
+      623,
+      602
+    ],
+    "repeat": [
+      480
+    ],
+    "report": [
+      188
+    ],
+    "retail": [
+      445
+    ],
+    "return": [
+      71
+    ],
+    "returned": [
+      345
+    ],
+    "returns": [
+      318
+    ],
+    "revenue": [
+      478
+    ],
+    "reverse": [
+      432
+    ],
+    "rome": [
+      51,
+      365
+    ],
+    "row": [
+      234
+    ],
+    "rows": [
+      376
+    ],
+    "salary": [
+      505
+    ],
+    "sale": [
+      353
+    ],
+    "sales": [
+      363
+    ],
+    "salespeople": [
+      363,
+      504
+    ],
+    "see": [
+      162
+    ],
+    "sell": [
+      314
+    ],
+    "selling": [
+      453
+    ],
+    "sent": [
+      254
+    ],
+    "separate": [
+      417
+    ],
+    "separately": [
+      554
+    ],
+    "settled": [
+      536
+    ],
+    "share": [
+      303
+    ],
+    "shipment": [
+      588
+    ],
+    "shipping": [
+      462
+    ],
+    "shop": [
+      401
+    ],
+    "shopper": [
+      621
+    ],
+    "shoppers": [
+      597
+    ],
+    "shops": [
+      521
+    ],
+    "short": [
+      235
+    ],
+    "shortest": [
+      578
+    ],
+    "show": [
+      160
+    ],
+    "shown": [
+      371
+    ],
+    "since": [
+      215
+    ],
+    "single": [
+      252
+    ],
+    "site": [
+      230
+    ],
+    "size": [
+      152
+    ],
+    "slowest": [
+      355,
+      73
+    ],
+    "smallest": [
+      549
+    ],
+    "smartphone": [
+      532
+    ],
+    "sold": [
+      350
+    ],
+    "sort": [
+      269
+    ],
+    "sorted": [
+      442
+    ],
+    "source": [
+      218
+    ],
+    "sources": [
+      408
+    ],
+    "spain": [
+      117,
+      70
+    ],
+    "speed": [
+      316
+    ],
+    "spend": [
+      409
+    ],
+    "spending": [
+      436
+    ],
+    "spent": [
+      387
+    ],
+    "split": [
+      368
+    ],
+    "standard": [
+      329
+    ],
+    "start": [
+      138
+    ],
+    "state": [
+      172
+    ],
+    "states": [
+      330
+    ],
+    "status": [
+      225
+    ],
+    "statuses": [
+      611
+    ],
+    "stock": [
+      341
+    ],
+    "store": [
+      273
+    ],
+    "stores": [
+      440
+    ],
+    "sum": [
+      222
+    ],
+    "summer": [
+      386
+    ],
+    "supplier": [
+      519
+    ],
+    "table": [
+      194
+    ],
+    "take": [
+      189
+    ],
+    "taken": [
+      308
+    ],
+    "taking": [
+      317
+    ],
+    "tally": [
+      605
+    ],
+    "tax": [
+      284
+    ],
+    "taxes": [
+      479
+    ],
+    "tell": [
+      261
+    ],
+    "ten": [
+      343
+    ],
+    "terms": [
+      288
+    ],
+    "than": [
+      129
+    ],
+    "thanks": [
+      423
+    ],
+    "that": [
+      65
+    ],
+    "the": [
+      53
+    ],
+    "their": [
+      104
+    ],
+    "then": [
+      141
+    ],
+    "there": [
+      127
+    ],
+    "these": [
+      163
+    ],
+    "this": [
+      63
+    ],
+    "three": [
+      212
+    ],
+    "through": [
+      167
+    ],
+    "ticket": [
+      464
+    ],
+    "time": [
+      107
+    ],
+    "times": [
+      245
+    ],
+    "to": [
+      56
+    ],
+    "today": [
+      267
+    ],
+    "todays": [
+      461,
+      115
+    ],
+    "together": [
+      287
+    ],
+    "tokyo": [
+      56,
+      396,
+      50
+    ],
+    "tomorrow": [
+      506
+    ],
+    "too": [
+      207
+    ],
+    "top": [
+      191
+    ],
+    "total": [
+      233
+    ],
+    "totals": [
+      587
+    ],
+    "town": [
+      354
+    ],
+    "towns": [
+      550
+    ],
+    "traffic": [
+      426
+    ],
+    "trail": [
+      418
+    ],
+    "transaction": [
+      394
+    ],
+    "transactions": [
+      484
+    ],
+    "transit": [
+      548
+    ],
+    "trend": [
+      422
+    ],
+    "trip": [
+      412
+    ],
+    "turnover": [
+      595
+    ],
+    "two": [
+      151
+    ],
+    "typical": [
+      488
+    ],
+    "typically": [
+      451
+    ],
+    "under": [
+      140
+    ],
+    "unique": [
+      321
+    ],
+    "unit": [
+      322
+    ],
+    "units": [
+      406
+    ],
+    "unpaid": [
+      606
+    ],
+    "up": [
+      94
+    ],
+    "us": [
+      85
+    ],
+    "user": [
+      139
+    ],
+    "users": [
+      290
+    ],
+    "using": [
+      175
+    ],
+    "usually": [
+      347
+    ],
+    "value": [
+      110
+    ],
+    "values": [
+      231
+    ],
+    "vegetables": [
+      546
+    ],
+    "via": [
+      315
+    ],
+    "voided": [
+      95,
+      54
+    ],
+    "volume": [
+      404
+    ],
+    "wages": [
+      541
+    ],
+    "wait": [
+      286
+    ],
+    "waited": [
+      561
+    ],
+    "waiting": [
+      416
+    ],
+    "want": [
+      149
+    ],
+    "was": [
+      82
+    ],
+    "we": [
+      83
+    ],
+    "web": [
+      271
+    ],
+    "website": [
+      293
+    ],
+    "week": [
+      199
+    ],
+    "weekday": [
+      593
+    ],
+    "weekend": [
+      419
+    ],
+    "weekly": [
+      511
+    ],
+    "well": [
+      173
+    ],
+    "went": [
+      294
+    ],
+    "were": [
+      122
+    ],
+    "what": [
+      131
+    ],
+    "whats": [
+      581
+    ],
+    "when": [
+      118
+    ],
+    "where": [
+      153
+    ],
+    "which": [
+      108
+    ],
+    "who": [
+      106
+    ],
+    "whole": [
+      304
+    ],
+    "will": [
+      91
+    ],
+    "winner": [
+      481
+    ],
+    "with": [
+      68
+    ],
+    "within": [
+      240
+    ],
+    "work": [
+      116
+    ],
+    "worst": [
+      466
+    ],
+    "worth": [
+      344
+    ],
+    "would": [
+      124
+    ],
+    "write": [
+      259
+    ],
+    "year": [
+      126
+    ],
+    "yearly": [
+      591
+    ],
+    "yesterday": [
+      482
+    ],
+    "york": [
+      599
+    ],
+    "you": [
+      74
+    ]
+  },
+  "embedding": [
+    220,
+    937,
+    549,
+    264,
+    293,
+    272,
+    294,
+    384,
+    282,
+    342,
+    305,
+    600,
+    502,
+    595,
+    326,
+    296,
+    308,
+    297,
+    281,
+    2804,
+    435,
+    274,
+    259,
+    575,
+    348,
+    289,
+    856,
+    379,
+    1147,
+    362,
+    425,
+    356,
+    422,
+    468,
+    434,
+    479,
+    472,
+    358,
+    619,
+    730,
+    444,
+    386,
+    451,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    22,
+    78,
+    220,
+    264,
+    279,
+    291,
+    304,
+    311,
+    315,
+    323,
+    369,
+    374,
+    387,
+    389,
+    419,
+    421,
+    429,
+    432,
+    438,
+    448,
+    458,
+    466,
+    470,
+    476,
+    477,
+    498,
+    501,
+    504,
+    518,
+    525,
+    537,
+    548,
+    553,
+    572,
+    582,
+    600,
+    601,
+    614,
+    633,
+    646,
+    653,
+    678,
+    686,
+    700,
+    702,
+    705,
+    737,
+    752,
+    803,
+    804,
+    817,
+    821,
+    825,
+    829,
+    847,
+    862,
+    877,
+    879,
+    882,
+    892,
+    894,
+    897,
+    906,
+    911,
+    912,
+    916,
+    942,
+    975,
+    978,
+    979,
+    1007,
+    1012,
+    1030,
+    1033,
+    1034,
+    1035,
+    1039,
+    1042,
+    1052,
+    1077,
+    1091,
+    1101,
+    1128,
+    1140,
+    1156,
+    1172,
+    1173,
+    1182,
+    1184,
+    1191,
+    1196,
+    1212,
+    1221,
+    1231,
+    1246,
+    1251,
+    1281,
+    1283,
+    1293,
+    1308,
+    1366,
+    1372,
+    1378,
+    1379,
+    1380,
+    1410,
+    1411,
+    1429,
+    1438,
+    1449,
+    1465,
+    1473,
+    1477,
+    1490,
+    1493,
+    1495,
+    1509,
+    1521,
+    1526,
+    1537,
+    1550,
+    1558,
+    1573,
+    1584,
+    1632,
+    1657,
+    1667,
+    1697,
+    1714,
+    1753,
+    1760,
+    1779,
+    1787,
+    1790,
+    1817,
+    1850,
+    1865,
+    1874,
+    1882,
+    1895,
+    1896,
+    1899,
+    1909,
+    1932,
+    1948,
+    1965,
+    1973,
+    1985,
+    1992,
+    1995,
+    2003,
+    2038,
+    2072,
+    2143,
+    2155,
+    2163,
+    2176,
+    2182,
+    2238,
+    2244,
+    2254,
+    2297,
+    2310,
+    2326,
+    2400,
+    2421,
+    2474,
+    2480,
+    2525,
+    2530,
+    2551,
+    2598,
+    2621,
+    2629,
+    2632,
+    2635,
+    2639,
+    2670,
+    2684,
+    2686,
+    2692,
+    2747,
+    2750,
+    2783,
+    2790,
+    2802,
+    2805,
+    2813,
+    2814,
+    2849,
+    2860,
+    2878,
+    2924,
+    2968,
+    2990,
+    3037,
+    3039,
+    3040,
+    3055,
+    3076,
+    3118,
+    3146,
+    3156,
+    3175,
+    3204,
+    3208,
+    3220,
+    3245,
+    3255,
+    3266,
+    3270,
+    3283,
+    3291,
+    3309,
+    3311,
+    3330,
+    3347,
+    3349,
+    3351,
+    3375,
+    3378,
+    3403,
+    3482,
+    3536,
+    3553,
+    3565,
+    3589,
+    3645,
+    3650,
+    3681,
+    3695,
+    3697,
+    3698,
+    3701,
+    3728,
+    3742,
+    3766,
+    3783,
+    3786,
+    3793,
+    3842,
+    3847,
+    3856,
+    3871,
+    3910,
+    3937,
+    3941,
+    3949,
+    3951,
+    4031,
+    4092,
+    4179,
+    4221,
+    4236,
+    4332,
+    4361,
+    4379,
+    4399,
+    4420,
+    4429,
+    4446,
+    4486,
+    4518,
+    4540,
+    4541,
+    4559,
+    4566,
+    4628,
+    4633,
+    4675,
+    4709,
+    4745,
+    4911,
+    4982,
+    5021,
+    5036,
+    5109,
+    5258,
+    5263,
+    5274,
+    5297,
+    5302,
+    5339,
+    5411,
+    5413,
+    5461,
+    5489,
+    5496,
+    5508,
+    5519,
+    5537,
+    5579,
+    5591,
+    5622,
+    5779,
+    5802,
+    5927,
+    5943,
+    5990,
+    6002,
+    6010,
+    6088,
+    6157,
+    6174,
+    6278,
+    6290,
+    6301,
+    6310,
+    6358,
+    6359,
+    6371,
+    6388,
+    6460,
+    6513,
+    6625,
+    6644,
+    6648,
+    6668,
+    6672,
+    6718,
+    6741,
+    6757,
+    6839,
+    6857,
+    6923,
+    6929,
+    6961,
+    6978,
+    7023,
+    7046,
+    7071,
+    7077,
+    7112,
+    7171,
+    7192,
+    7199,
+    7232,
+    7324,
+    7391,
+    7411,
+    7424,
+    7485,
+    7626,
+    7627,
+    7703,
+    7745,
+    7772,
+    7891,
+    7907,
+    7911,
+    8028,
+    8060,
+    8061,
+    8084,
+    8090,
+    8123,
+    8145,
+    8153,
+    8160,
+    8173,
+    8329,
+    8338,
+    8350,
+    8411,
+    8426,
+    8482,
+    8538,
+    8580,
+    8651,
+    8849,
+    9001,
+    9099,
+    9121,
+    9149,
+    9339,
+    9364,
+    9429,
+    9442,
+    9569,
+    9618,
+    9666,
+    9691,
+    9720,
+    9931,
+    10007,
+    10034,
+    10163,
+    10164,
+    10195,
+    10337,
+    10468,
+    10533,
+    10601,
+    10615,
+    10728,
+    10788,
+    10806,
+    10856,
+    10865,
+    11047,
+    11060,
+    11089,
+    11136,
+    11192,
+    11236,
+    11341,
+    11372,
+    11392,
+    11413,
+    11414,
+    11457,
+    11508,
+    11530,
+    11601,
+    11672,
+    11727,
+    11744,
+    11785,
+    12159,
+    12194,
+    12196,
+    12396,
+    12426,
+    12436,
+    12460,
+    12564,
+    12600,
+    12713,
+    12864,
+    12957,
+    13125,
+    13153,
+    13632,
+    13671,
+    14024,
+    14131,
+    14151,
+    14173,
+    14230,
+    14260,
+    14409,
+    14548,
+    14579,
+    14713,
+    14733,
+    15217,
+    15233,
+    15274,
+    15280,
+    15303,
+    15409,
+    15444,
+    15457,
+    15484,
+    15786,
+    16069,
+    16107,
+    16577,
+    16588,
+    16745,
+    16878,
+    16910,
+    17059,
+    17163,
+    17331,
+    17595,
+    17672,
+    17702,
+    18024,
+    18467,
+    18823,
+    19419,
+    19456,
+    19554,
+    19680,
+    19712,
+    19952,
+    20141,
+    20803,
+    20965,
+    21006,
+    21117,
+    21391,
+    21511,
+    21687,
+    22032,
+    22113,
+    22378,
+    22553,
+    22567,
+    22630,
+    22706,
+    23123,
+    23138,
+    23192,
+    23491,
+    23821,
+    23880,
+    23988,
+    24065,
+    24632,
+    24824,
+    24837,
+    25009,
+    25114,
+    25156,
+    25384,
+    25648,
+    25681,
+    26166,
+    26305,
+    27264,
+    29215,
+    29994,
+    30055,
+    31062,
+    31763,
+    32488,
+    32676,
+    32794,
+    32862,
+    33446,
+    33455,
+    33531,
+    34209,
+    34776,
+    35388,
+    37145,
+    37564,
+    39143,
+    39844,
+    40041,
+    40109,
+    40858,
+    42049,
+    43084,
+    43542,
+    43549,
+    43645,
+    43754,
+    43778,
+    44235,
+    44270,
+    44581,
+    46578,
+    46629,
+    47539,
+    47587,
+    48735,
+    49446,
+    49572,
+    49852,
+    50065,
+    51732,
+    51857,
+    52055,
+    52295,
+    54084,
+    54559,
+    54953,
+    56480,
+    57460,
+    59358,
+    62046,
+    65157,
+    72518,
+    72836,
+    77876,
+    79313,
+    80510,
+    86663,
+    91768,
+    93203,
+    93452,
+    97578
+  ],
+  "rank": 8,
+  "scale": 2.0,
+  "seed": 817,
+  "batch": 16,
+  "steps": 2400,
+  "rate": 0.00035,
+  "history": [
+    {
+      "step": 200,
+      "valid": 0.78515625,
+      "loss": 0.058830201625823975,
+      "time": 75.15,
+      "peak": 2661944502
+    },
+    {
+      "step": 400,
+      "valid": 0.859375,
+      "loss": 0.4065447449684143,
+      "time": 147.58,
+      "peak": 2661950182
+    },
+    {
+      "step": 600,
+      "valid": 0.92578125,
+      "loss": 0.0977305993437767,
+      "time": 220.5,
+      "peak": 2661950182
+    },
+    {
+      "step": 800,
+      "valid": 0.92578125,
+      "loss": 0.11874048411846161,
+      "time": 292.89,
+      "peak": 2661950182
+    },
+    {
+      "step": 1000,
+      "valid": 0.93359375,
+      "loss": 0.10153739899396896,
+      "time": 365.43,
+      "peak": 2661950182
+    },
+    {
+      "step": 1200,
+      "valid": 0.9375,
+      "loss": 0.015089946798980236,
+      "time": 438.48,
+      "peak": 2661950182
+    },
+    {
+      "step": 1400,
+      "valid": 0.9453125,
+      "loss": 0.09126210957765579,
+      "time": 513.26,
+      "peak": 2661950182
+    },
+    {
+      "step": 1600,
+      "valid": 0.9453125,
+      "loss": 0.004373746924102306,
+      "time": 586.82,
+      "peak": 2661950182
+    },
+    {
+      "step": 1800,
+      "valid": 0.9375,
+      "loss": 0.022545263171195984,
+      "time": 668.87,
+      "peak": 2661950182
+    },
+    {
+      "step": 2000,
+      "valid": 0.96484375,
+      "loss": 0.11677186191082001,
+      "time": 741.59,
+      "peak": 2661950182
+    },
+    {
+      "step": 2200,
+      "valid": 0.96875,
+      "loss": 0.021717993542551994,
+      "time": 814.93,
+      "peak": 2661950182
+    },
+    {
+      "step": 2400,
+      "valid": 0.9609375,
+      "loss": 0.11331388354301453,
+      "time": 888.11,
+      "peak": 2661950182
+    }
+  ],
+  "trainingSha256": "a7b28ab1ab5091df15fa1a6cd4632896cd654689898617c0abf4744c7cacb980",
+  "trainCap": 36
+}

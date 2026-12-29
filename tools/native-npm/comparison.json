@@ -1,0 +1,195 @@
+{
+  "format": "veyra.native-comparison.1",
+  "before": {
+    "version": "0.2.0",
+    "revision": "9719c5a742002803937f49ee61bc39dc8b5e0c75",
+    "indexes": {
+      "binaries": "63894d67c3f06f3588d1a95e22f3079730681c09e513c6e5f5cf2ff6a946e1e4",
+      "packages": "b24bffa83c6d4b681c83a6cd2c3874508201f5413efd42478ae8e2265affa6fb",
+      "timings": "91bdb9bdf3ea2455bbb695ce286adbaf02b51c8349361289807a679ee6eae3e1"
+    }
+  },
+  "current": {
+    "version": "0.2.1",
+    "revision": "a95a6a63c4b948f8551ff684a6666b68faf1f44c",
+    "indexes": {
+      "binaries": "380229784c82fa8a306653e737d5e0ef8cab31143273fe36899869fba4eb77ac",
+      "packages": "bf3bd107f27881dc62952d7b80aca1414afa93db8e444d57d6da8dcf09db8e0e",
+      "timings": "d7626f61659e7334457cadfcdc44bf54046e31d88a91f7baa9cae3450684875b"
+    }
+  },
+  "executables": [
+    {
+      "path": "darwin-arm64/veyra",
+      "beforeBytes": 1118952,
+      "currentBytes": 1169560,
+      "changeBytes": 50608
+    },
+    {
+      "path": "darwin-x64/veyra",
+      "beforeBytes": 1114872,
+      "currentBytes": 1157224,
+      "changeBytes": 42352
+    },
+    {
+      "path": "linux-arm64/veyra",
+      "beforeBytes": 1123864,
+      "currentBytes": 1172048,
+      "changeBytes": 48184
+    },
+    {
+      "path": "linux-x64/veyra",
+      "beforeBytes": 1112096,
+      "currentBytes": 1152072,
+      "changeBytes": 39976
+    },
+    {
+      "path": "win32-arm64/veyra.exe",
+      "beforeBytes": 1047552,
+      "currentBytes": 1094656,
+      "changeBytes": 47104
+    },
+    {
+      "path": "win32-x64/veyra.exe",
+      "beforeBytes": 1141760,
+      "currentBytes": 1182208,
+      "changeBytes": 40448
+    }
+  ],
+  "archives": [
+    {
+      "name": "@veyra-lang/cli-darwin-arm64",
+      "beforeBytes": 493123,
+      "currentBytes": 508729,
+      "changeBytes": 15606
+    },
+    {
+      "name": "@veyra-lang/cli-darwin-x64",
+      "beforeBytes": 570577,
+      "currentBytes": 590691,
+      "changeBytes": 20114
+    },
+    {
+      "name": "@veyra-lang/cli-linux-arm64",
+      "beforeBytes": 527092,
+      "currentBytes": 545847,
+      "changeBytes": 18755
+    },
+    {
+      "name": "@veyra-lang/cli-linux-x64",
+      "beforeBytes": 529833,
+      "currentBytes": 546638,
+      "changeBytes": 16805
+    },
+    {
+      "name": "@veyra-lang/cli-win32-arm64",
+      "beforeBytes": 485245,
+      "currentBytes": 503440,
+      "changeBytes": 18195
+    },
+    {
+      "name": "@veyra-lang/cli-win32-x64",
+      "beforeBytes": 585177,
+      "currentBytes": 602832,
+      "changeBytes": 17655
+    },
+    {
+      "name": "@veyra-lang/cli",
+      "beforeBytes": 9529,
+      "currentBytes": 9521,
+      "changeBytes": -8
+    }
+  ],
+  "timing": [
+    {
+      "source": "examples/hello.vey",
+      "kind": "check",
+      "currentMedianMs": 2.798,
+      "beforeMedianMs": 2.672
+    },
+    {
+      "source": "examples/hello.vey",
+      "kind": "wasm",
+      "currentMedianMs": 2.878,
+      "beforeMedianMs": 2.864
+    },
+    {
+      "source": "examples/hello.vey",
+      "kind": "c",
+      "currentMedianMs": 2.944,
+      "beforeMedianMs": 3.099
+    },
+    {
+      "source": "examples/hello.vey",
+      "kind": "native",
+      "currentMedianMs": 69.672,
+      "beforeMedianMs": 69.253
+    },
+    {
+      "source": "examples/hello.vey",
+      "kind": "incremental",
+      "currentMedianMs": 86.666,
+      "beforeMedianMs": 71.38
+    },
+    {
+      "source": "examples/ten/quarry.vey",
+      "kind": "check",
+      "currentMedianMs": 3.065,
+      "beforeMedianMs": 2.48
+    },
+    {
+      "source": "examples/ten/quarry.vey",
+      "kind": "wasm",
+      "currentMedianMs": 3.351,
+      "beforeMedianMs": 2.936
+    },
+    {
+      "source": "examples/ten/quarry.vey",
+      "kind": "c",
+      "currentMedianMs": 2.988,
+      "beforeMedianMs": 2.885
+    },
+    {
+      "source": "examples/ten/quarry.vey",
+      "kind": "native",
+      "currentMedianMs": 124.986,
+      "beforeMedianMs": 121.045
+    },
+    {
+      "source": "examples/ten/quarry.vey",
+      "kind": "incremental",
+      "currentMedianMs": 72.985,
+      "beforeMedianMs": 74.113
+    },
+    {
+      "source": "examples/scratch.vey",
+      "kind": "check",
+      "currentMedianMs": 2.459,
+      "excluded": "Input or host changed"
+    },
+    {
+      "source": "examples/scratch.vey",
+      "kind": "wasm",
+      "currentMedianMs": 2.625,
+      "excluded": "Input or host changed"
+    },
+    {
+      "source": "examples/scratch.vey",
+      "kind": "c",
+      "currentMedianMs": 2.934,
+      "excluded": "Input or host changed"
+    },
+    {
+      "source": "examples/scratch.vey",
+      "kind": "native",
+      "currentMedianMs": 71.959,
+      "excluded": "Input or host changed"
+    },
+    {
+      "source": "examples/scratch.vey",
+      "kind": "incremental",
+      "currentMedianMs": 71.988,
+      "excluded": "Input or host changed"
+    }
+  ]
+}

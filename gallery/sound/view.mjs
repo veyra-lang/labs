@@ -9,13 +9,13 @@ const names = { input: 'original', clean: 'filtered', removed: 'removed' }
 
 export default function make(app) {
   document.body.classList.add('sound')
-  const { a, e, get, tr, $, extra } = app
+  const { a, e, get, $, extra } = app
   let sec, unit, db
-  app.localize(() => {
-    sec = tr(' с', ' s')
-    unit = tr(' Гц', ' Hz')
-    db = tr(' дБ', ' dB')
-  })
+
+  sec = ' s'
+  unit = ' Hz'
+  db = ' dB'
+
   const history = []
   let request = 0,
     mode = 'clean',
@@ -25,38 +25,36 @@ export default function make(app) {
     slider = null,
     title = '',
     local = null
-  app.markup(
-    extra,
-    tr => `
+  extra.innerHTML = `
     <div id="restorer">
       <div id="audioHeader"><div id="clipTop">
         <div id="sourceName"><strong id="clipName"></strong><small id="clipInfo"></small></div>
-        <div id="selection"><span id="selectionTitle">${tr('Участок', 'Selection')}</span><output id="bounds"></output></div>
+        <div id="selection"><span id="selectionTitle">Selection</span><output id="bounds"></output></div>
         <div id="readLevel"><span id="focusHz"></span><output id="drop"></output></div>
       </div>
 <div id="waveWindow" hidden>
           <div class="recordLine">
             <output id="recordFormat"></output>
-            <button id="exportInfo">${tr('О файле', 'File details')}</button>
+            <button id="exportInfo">File details</button>
           </div>
           <div class="seekLine">
-            <label id="windowLabel" for="windowStart">${tr('От, с', 'From, s')}</label>
+            <label id="windowLabel" for="windowStart">From, s</label>
             <input id="windowStart" type="number" step=".01" min="0" value="0">
-            <input id="windowSeek" type="range" min="0" step="1" value="0" aria-label="${tr('Начало окна', 'Window start')}">
-            <button id="windowEnd">${tr('Конец', 'End')}</button>
-            <select id="previewChannel" aria-label="${tr('Канал для прослушивания', 'Preview channel')}">
-              <option value="mix">${tr('Микс', 'Mix')}</option>
-              <option value="left">${tr('Левый', 'Left')}</option>
-              <option value="right">${tr('Правый', 'Right')}</option>
+            <input id="windowSeek" type="range" min="0" step="1" value="0" aria-label="Window start">
+            <button id="windowEnd">End</button>
+            <select id="previewChannel" aria-label="Preview channel">
+              <option value="mix">Mix</option>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
             </select>
           </div>
           <dialog id="audioInfo" aria-labelledby="audioInfoTitle">
-            <h2 id="audioInfoTitle">${tr('Запись и выгрузка', 'Recording and export')}</h2>
+            <h2 id="audioInfoTitle">Recording and export</h2>
             <p id="fileData"></p>
-            <p>${tr('График и прослушивание показывают одно окно в моно при 24 кГц. При смене окна выделение начинается заново. Для сравнения каналов выберите левый или правый.', 'Display and playback preview a single window in mono at 24 kHz. Changing windows replaces the selection. Choose left or right to compare stereo channels.')}</p>
-            <p>${tr('Весь файл сохранится с исходными частотой и каналами. В режиме «Очищено» фильтр работает отдельно в каждом канале, только на выделенном участке. В режиме «Удалено» вне участка будет тишина. «Оригинал» возвращает исходный файл.', 'The full file keeps its original rate and channels. Filtered mode treats each channel separately, only inside the selection. Removed mode leaves silence elsewhere. Original returns your source file.')}</p>
-            <p>${tr('Служебные поля WAV сохраняются. Они могут содержать личные данные. Файл остаётся на устройстве.', 'Original WAV metadata is preserved. It can contain personal details. Processing stays on this device.')}</p>
-            <button id="closeAudioInfo">${tr('Понятно', 'Done')}</button>
+            <p>Display and playback preview a single window in mono at 24 kHz. Changing windows replaces the selection. Choose left or right to compare stereo channels.</p>
+            <p>The full file keeps its original rate and channels. Filtered mode treats each channel separately, only inside the selection. Removed mode leaves silence elsewhere. Original returns your source file.</p>
+            <p>Original WAV metadata is preserved. It can contain personal details. Processing stays on this device.</p>
+            <button id="closeAudioInfo">Done</button>
           </dialog>
         </div>
       </div>
@@ -64,8 +62,8 @@ export default function make(app) {
         <section id="spectral">
           <div class="sectionTop">
             <h2 id="spectrum-title"></h2>
-            <button id="whole">${tr('Всё время', 'Full clip')}</button>
-            <button id="undoAudio">${tr('Отмена', 'Undo')}</button>
+            <button id="whole">Full clip</button>
+            <button id="undoAudio">Undo</button>
           </div>
           <div id="heat">
             <div id="freqTicks"><span>360</span><span>300</span><span>240</span><span>180</span><span>120</span><span>60</span><span>20</span></div>
@@ -73,15 +71,15 @@ export default function make(app) {
               <canvas id="waterline"></canvas><canvas id="brushPaint"></canvas>
               <i id="audioHead" hidden></i>
             </div>
-            <span id="axes">${tr('Гц', 'Hz')}</span><div id="timeTicks"></div>
+            <span id="axes">Hz</span><div id="timeTicks"></div>
             <div id="previewWave"><canvas id="previewShape"></canvas></div>
           </div>
         </section>
         <section id="comparison">
           <div class="sectionTop">
-            <h2>${tr('В выделении', 'Selection spectrum')}</h2>
-            <div class="reading before">${tr('До', 'Before')} <span id="dbIn"></span></div>
-            <div class="reading after">${tr('После', 'After')} <span id="dbOut"></span></div>
+            <h2>Selection spectrum</h2>
+            <div class="reading before">Before <span id="dbIn"></span></div>
+            <div class="reading after">After <span id="dbOut"></span></div>
           </div>
           <div id="bandsFrame"><canvas id="bands" role="img"></canvas></div>
         </section>
@@ -90,8 +88,7 @@ export default function make(app) {
         <output id="brushHint"></output>
         <div id="monitor"></div>
       </div>
-    </div>`,
-  )
+    </div>`
 
   const activeWindow = () => (clips.value === 'local' ? local?.part : null)
   const offset = () => {
@@ -103,30 +100,30 @@ export default function make(app) {
   const clips = app.select(
     'example',
     [
-      ['late', () => tr('Поздний гул', 'Late hum')],
-      ['steady', () => tr('Постоянный гул', 'Steady hum')],
+      ['late', () => 'Late hum'],
+      ['steady', () => 'Steady hum'],
     ],
     key => sample(key),
   )
-  app.localize(() => {
-    clips.setAttribute('aria-label', tr('Запись', 'Recording'))
-  })
-  app.upload('track', () => tr('Свой WAV', 'Open WAV'), '.wav,audio/wav', load)
+
+  clips.setAttribute('aria-label', 'Recording')
+
+  app.upload('track', 'Open WAV', '.wav,audio/wav', load)
   const harmonic = app.select(
     'harmonics',
     [
-      [1, () => tr('Один тон', 'One tone')],
-      [2, () => tr('Два тона', 'Two tones')],
-      [3, () => tr('Три тона', 'Three tones')],
+      [1, () => 'One tone'],
+      [2, () => 'Two tones'],
+      [3, () => 'Three tones'],
     ],
     n => change(() => e.filter(get('hz'), get('width'), +n)),
   )
-  app.localize(() => {
-    harmonic.setAttribute('aria-label', tr('Основной тон и гармоники', 'Fundamental and harmonics'))
-  })
+
+  harmonic.setAttribute('aria-label', 'Fundamental and harmonics')
+
   const hz = app.range(
     'hz',
-    () => tr('Частота', 'Frequency'),
+    'Frequency',
     20,
     360,
     60,
@@ -136,7 +133,7 @@ export default function make(app) {
   )
   const width = app.range(
     'width',
-    () => tr('Ширина', 'Width'),
+    'Width',
     0.5,
     25,
     4,
@@ -151,9 +148,9 @@ export default function make(app) {
   const choice = app.select(
     'audition',
     [
-      ['input', () => tr('Оригинал', 'Original')],
-      ['clean', () => tr('Очищено', 'Filtered')],
-      ['removed', () => tr('Удалено', 'Removed')],
+      ['input', () => 'Original'],
+      ['clean', () => 'Filtered'],
+      ['removed', () => 'Removed'],
     ],
     key => {
       mode = key
@@ -162,66 +159,48 @@ export default function make(app) {
       saveLabel()
     },
   )
-  app.localize(() => {
-    choice.setAttribute('aria-label', tr('Что слушать и сохранять', 'Playback and export'))
-  })
+
+  choice.setAttribute('aria-label', 'Playback and export')
+
   const listen = app.button(
     'listen',
-    () => tr('Слушать', 'Listen'),
+    'Listen',
     () => activeWindow() && player.toggle(samples),
     'action',
   )
-  const save = app.button(
-    'save',
-    () => tr('Сохранить WAV', 'Save WAV'),
-    () => {
-      const part = activeWindow()
-      const filename = names[mode] + '.wav'
-      if (!part) return
-      try {
-        const { data, limited } = exportWav(app.vm, part, mode)
-        download(data, filename, 'audio/wav')
-        if (limited)
-          app.say(tr('Ограничены пики. Отсчётов ', 'Limited peak samples ') + limited, 3800)
-      } catch {
-        app.say(
-          tr(
-            'Не удалось сохранить файл. Проверьте исходную запись.',
-            'Could not save this WAV. Check the original file.',
-          ),
-          4200,
-        )
-      }
-    },
-  )
-  const modelData = app.button(
-    'model-data',
-    () => tr('Сохранить спектр', 'Save spectrum'),
-    () => {
-      if (activeWindow() || !get('diagram')) return
-      const csv = [
-        'frequency_hz,model_db,estimated_db,start_seconds,end_seconds,filter_hz,width_hz,notches',
-      ]
-      const settings = ['first', 'last']
-        .map(key => get(key) / rate)
-        .concat(['hz', 'width', 'harmonics'].map(get))
-      for (let i = 0; i < 341; i++)
-        csv.push([20 + i, a['bin.before'][i], a['bin.after'][i], ...settings].join(','))
-      download(csv.join('\r\n') + '\r\n', 'filter-model.csv', 'text/csv;charset=utf-8')
-    },
-  )
+  const save = app.button('save', 'Save WAV', () => {
+    const part = activeWindow()
+    const filename = names[mode] + '.wav'
+    if (!part) return
+    try {
+      const { data, limited } = exportWav(app.vm, part, mode)
+      download(data, filename, 'audio/wav')
+      if (limited) app.say('Limited peak samples ' + limited, 3800)
+    } catch {
+      app.say('Could not save this WAV. Check the original file.', 4200)
+    }
+  })
+  const modelData = app.button('model-data', 'Save spectrum', () => {
+    if (activeWindow() || !get('diagram')) return
+    const csv = [
+      'frequency_hz,model_db,estimated_db,start_seconds,end_seconds,filter_hz,width_hz,notches',
+    ]
+    const settings = ['first', 'last']
+      .map(key => get(key) / rate)
+      .concat(['hz', 'width', 'harmonics'].map(get))
+    for (let i = 0; i < 341; i++)
+      csv.push([20 + i, a['bin.before'][i], a['bin.after'][i], ...settings].join(','))
+    download(csv.join('\r\n') + '\r\n', 'filter-model.csv', 'text/csv;charset=utf-8')
+  })
   $('monitor').append(choice, listen, save, modelData)
   const player = audition({
     loop: false,
     change(on) {
-      listen.textContent = on ? tr('Стоп', 'Stop') : tr('Слушать', 'Listen')
+      listen.textContent = on ? 'Stop' : 'Listen'
       listen.setAttribute('aria-pressed', String(on))
       $('audioHead').hidden = !on
     },
-    error: () =>
-      app.say(
-        tr('Браузер не смог воспроизвести запись.', 'The browser could not play the recording.'),
-      ),
+    error: () => app.say('The browser could not play the recording.'),
   })
   function samples() {
     return a[mode].subarray(0, get('length'))
@@ -282,31 +261,18 @@ export default function make(app) {
   }
   function hint() {
     const message = anchor
-      ? tr(
-          'Укажи конец полосы. Отмена сбросит первое касание.',
-          'Tap the other end of the stripe. Undo cancels the first tap.',
-        )
+      ? 'Tap the other end of the stripe. Undo cancels the first tap.'
       : get('limited') > 0
-        ? tr('Ограничены пики в выделении. Отсчётов ', 'Limited samples inside the selection ') +
-          get('limited')
-        : tr(
-            'Проведи по полосе гула или коснись её начала и конца.',
-            'Drag along a hum stripe, or tap its start and end.',
-          )
+        ? 'Limited samples inside the selection ' + get('limited')
+        : 'Drag along a hum stripe, or tap its start and end.'
     $('brushHint').textContent =
       !activeWindow() && !anchor
-        ? tr(
-            'Выбери участок на карте. Звук доступен для своего WAV.',
-            'Select a strip. Open your own WAV to listen or save audio.',
-          )
+        ? 'Select a strip. Open your own WAV to listen or save audio.'
         : message
     $('undoAudio').disabled = !anchor && !history.length
     plot.setAttribute(
       'aria-label',
-      tr(
-        'Время по горизонтали, частота по вертикали. ',
-        'Time on the horizontal axis and frequency on the vertical. ',
-      ) + message,
+      'Time on the horizontal axis and frequency on the vertical. ' + message,
     )
   }
   function sync(preserveControls = false) {
@@ -325,21 +291,13 @@ export default function make(app) {
     choice.hidden = listen.hidden = save.hidden = !loaded
     modelData.hidden = loaded
     $('restorer').dataset.source = loaded ? 'file' : 'model'
-    $('spectrum-title').textContent = loaded
-      ? tr('Исходная запись', 'Original recording')
-      : tr('Модель', 'Model spectrum')
+    $('spectrum-title').textContent = loaded ? 'Original recording' : 'Model spectrum'
     $('readLevel').title = loaded
-      ? tr(
-          'Сравнение в окне Ханна на выделенном участке.',
-          'Comparison over the selection with a Hann window.',
-        )
-      : tr('Расчётное ослабление в полосе 1 Гц.', 'Predicted reduction in a one-hertz bin.')
+      ? 'Comparison over the selection with a Hann window.'
+      : 'Predicted reduction in a one-hertz bin.'
     $('clipInfo').textContent = loaded
-      ? tr('Просмотр · ', 'Preview · ') +
-        seconds(get('length')) +
-        sec +
-        tr(' · 24 кГц · Моно', ' · 24 kHz · Mono')
-      : tr('Модель без звука', 'Frequency model · silent')
+      ? 'Preview · ' + seconds(get('length')) + sec + ' · 24 kHz · Mono'
+      : 'Frequency model · silent'
     const slot = get('hz') - 20
     const measured = key => Math.max(-120, a[key][slot]).toFixed(1)
     $('dbIn').textContent = measured('bin.before') + db
@@ -380,11 +338,8 @@ export default function make(app) {
   function contextInfo(preserveControls = false) {
     const part = activeWindow()
     $('waveWindow').hidden = !part
-    $('selectionTitle').textContent =
-      part && app.phone ? tr('Моно · 24 кГц', 'Mono · 24 kHz') : tr('Участок', 'Selection')
-    $('whole').textContent = part?.recording.lastStart
-      ? tr('Всё окно', 'Full window')
-      : tr('Всё время', 'Full clip')
+    $('selectionTitle').textContent = part && app.phone ? 'Mono · 24 kHz' : 'Selection'
+    $('whole').textContent = part?.recording.lastStart ? 'Full window' : 'Full clip'
     if (!part) return
     const { recording, start } = part
     const { sr, frames, channels, bits, lastStart, type } = recording
@@ -404,10 +359,9 @@ export default function make(app) {
       sr +
       unit +
       ' · ' +
-      (channels === 2 ? tr('Стерео', 'Stereo') : tr('Моно', 'Mono'))
-    $('recordFormat').textContent = tr('Весь WAV · ', 'Full WAV · ') + details
-    $('fileData').textContent =
-      details + ' · ' + (type === 3 ? 'Float ' : 'PCM ') + bits + tr(' бит', ' bit')
+      (channels === 2 ? 'Stereo' : 'Mono')
+    $('recordFormat').textContent = 'Full WAV · ' + details
+    $('fileData').textContent = details + ' · ' + (type === 3 ? 'Float ' : 'PCM ') + bits + ' bit'
   }
   function release(part) {
     if (!part) return
@@ -471,10 +425,7 @@ export default function make(app) {
     } catch {
       if (id === request) {
         contextInfo()
-        app.say(
-          tr('Не удалось открыть выбранное окно записи.', 'Could not read the selected window.'),
-          3500,
-        )
+        app.say('Could not read the selected window.', 3500)
       }
     } finally {
       if (id === request) setLoading(false)
@@ -535,26 +486,20 @@ export default function make(app) {
     setLoading(true)
     player.stop()
     try {
-      if (file.size > limit)
-        throw Error(tr('Максимальный размер файла 128 МиБ.', 'Choose a file up to 128 MiB.'))
-      const recording = await inspectWav(file, tr)
+      if (file.size > limit) throw Error('Choose a file up to 128 MiB.')
+      const recording = await inspectWav(file)
       if (id !== request) return
       const part = await readWindow(recording)
       if (id !== request) return release(part)
       release(local?.part)
       local = { name: file.name, part, channel: 'mix' }
       if (!clips.querySelector('option[value="local"]'))
-        clips.add(new Option(tr('Свой файл', 'Local file'), 'local'))
+        clips.add(new Option('Local file', 'local'))
       displayPart()
     } catch (error) {
       if (id === request) {
         if (error.message.includes('normalised range'))
-          throw Error(
-            tr(
-              'Отсчёты Float WAV должны быть конечными и лежать между −1 и 1.',
-              'Float WAV samples must be finite and between −1 and 1.',
-            ),
-          )
+          throw Error('Float WAV samples must be finite and between −1 and 1.')
         throw error
       }
     } finally {
@@ -627,15 +572,6 @@ export default function make(app) {
 
   sample('late')
   return {
-    language() {
-      const option = clips.querySelector('option[value="local"]')
-      if (option) option.textContent = tr('Свой файл', 'Local file')
-      listen.textContent = player.playing ? tr('Стоп', 'Stop') : tr('Слушать', 'Listen')
-      map.ticks()
-      sync(true)
-      const point = hover ?? anchor ?? pointer?.origin
-      if (point) preview(point)
-    },
     reset() {
       forget()
       clips.querySelector('option[value="local"]')?.remove()

@@ -6,16 +6,18 @@ import { assetLimits } from '@veyra-lang/engine/assets'
 
 const usage = [
   'veyra-studio [--port 4174]',
-  'veyra-studio app -o "Veyra Studio.app"',
+  'veyra-studio app [--universal] -o "Veyra Studio.app"',
   'veyra-studio build stage.json -o game.html',
   'veyra-studio build level.json --godot godot -o game',
   'veyra-studio build physics.vey --godot godot --class ShipPhysics -o simulation',
   '    --budget N   Operations per kernel call. 0 disables metering for trusted code.',
-  'veyra-studio build board.json --native [--size] [--no-drawing-cache] -o Game.app',
+  'veyra-studio build board.json --native [--universal] [--sign-local] [--size] [--no-drawing-cache] -o Game.app',
   'veyra-studio build play.json --source [--size] -o sources',
   'veyra-studio build game.json --recording recording.json --native -o Run.app',
   '',
   'Both desktop targets accept boards, stages and recordings. Use --native on macOS.',
+  'On macOS, --universal builds a sealed macOS 13 app for Apple silicon and Intel.',
+  '--sign-local seals the native game for this Mac. The editor always has a local signature.',
   'Choose a new output file or directory.',
 ].join('\n')
 const args = process.argv.slice(2)
@@ -23,11 +25,22 @@ try {
   if (args[0] === '--help') {
     console.log(usage)
   } else if (args[0] === 'app') {
-    if (args.length !== 3 || args[1] !== '-o' || !args[2] || args[2].startsWith('-'))
-      throw Error(usage)
+    const options = args.slice(1)
+    const at = options.indexOf('-o')
+    if (at < 0 || !options[at + 1] || options[at + 1].startsWith('-')) throw Error(usage)
+    const [, out] = options.splice(at, 2)
+    const universal = options.length === 1 && options[0] === '--universal'
+    if (options.length && !universal) throw Error(usage)
     const { buildApplication } = await import('./app/build.mjs')
-    buildApplication(args[2])
-    console.log('Open ' + args[2] + ' in Finder. This is a local build for your Mac.')
+    buildApplication(out, null, { universal })
+    console.log(
+      'Open ' +
+        out +
+        ' in Finder. ' +
+        (universal
+          ? 'Locally signed for Apple silicon and Intel on macOS 13 or later.'
+          : 'This is a local build for your Mac.'),
+    )
   } else if (args[0] === 'build') {
     const options = args.slice(2)
     const at = options.indexOf('-o')
@@ -59,13 +72,27 @@ try {
     const source = flags.has('--source')
     const size = flags.has('--size')
     const drawingCache = !flags.has('--no-drawing-cache')
+    const universal = flags.has('--universal')
+    const signLocal = flags.has('--sign-local')
+    if (!native && (universal || signLocal))
+      throw Error('Use --native on macOS with --universal or --sign-local.')
     if (
       (!drawingCache && !native) ||
       (native && source) ||
       (godot && (native || source || (kernel && recording))) ||
       (!godot && (className || kernel)) ||
       flags.size !== options.length ||
-      options.some(k => !['--native', '--source', '--size', '--no-drawing-cache'].includes(k)) ||
+      options.some(
+        k =>
+          ![
+            '--native',
+            '--source',
+            '--size',
+            '--no-drawing-cache',
+            '--universal',
+            '--sign-local',
+          ].includes(k),
+      ) ||
       (!native && !source && !godot && (size || recording || !out.endsWith('.html')))
     )
       throw Error(usage)
@@ -101,8 +128,11 @@ try {
     } else if (native || source) {
       const { buildDesktop, desktopSources } = await import('./desktop/index.mjs')
       if (native) {
-        const { bytes } = buildDesktop(input, out, { size, drawingCache })
+        const { bytes } = buildDesktop(input, out, { size, drawingCache, universal, signLocal })
         console.log(out + ' · ' + bytes + ' bytes of native code and assets')
+        if (universal)
+          console.log('Locally signed for Apple silicon and Intel on macOS 13 or later.')
+        else if (signLocal) console.log('Local app signature and resources verified.')
       } else {
         const { files } = desktopSources(input, out, { size })
         console.log(out + ' · ' + files.length + ' files including board.h and replay.c')

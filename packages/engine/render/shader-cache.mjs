@@ -55,14 +55,25 @@ function binder(gl, program, entry) {
       case gl.FLOAT_VEC2:
         upload = v => (v.x !== undefined ? gl.uniform2f(loc, v.x, v.y) : gl.uniform2fv(loc, v))
         break
-      case gl.FLOAT_VEC3:
-        upload = v =>
-          v.r !== undefined
-            ? gl.uniform3f(loc, v.r, v.g, v.b)
-            : v.x !== undefined
-              ? gl.uniform3f(loc, v.x, v.y, v.z)
-              : gl.uniform3fv(loc, v)
+      case gl.FLOAT_VEC3: {
+        let packed
+        upload = v => {
+          if (v.r !== undefined) gl.uniform3f(loc, v.r, v.g, v.b)
+          else if (v.x !== undefined) gl.uniform3f(loc, v.x, v.y, v.z)
+          else if (Array.isArray(v) && typeof v[0] === 'object') {
+            if (v.length < size) throw RangeError('Missing vec3 values for ' + key)
+            packed ??= new Float32Array(3 * size)
+            for (let i = 0; i < size; i++) {
+              const row = v[i]
+              packed[i * 3] = row.r ?? row.x
+              packed[i * 3 + 1] = row.g ?? row.y
+              packed[i * 3 + 2] = row.b ?? row.z
+            }
+            gl.uniform3fv(loc, packed)
+          } else gl.uniform3fv(loc, v)
+        }
         break
+      }
       case gl.FLOAT_VEC4:
         upload = v =>
           v.x !== undefined ? gl.uniform4f(loc, v.x, v.y, v.z, v.w) : gl.uniform4fv(loc, v)

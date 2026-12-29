@@ -1,0 +1,1322 @@
+[
+  {
+    "question": "For every status, can you put order count and total order value side by side?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Where was delivery slowest on average for refunded orders? Just name the city and the average in minutes.",
+    "plan": [
+      7,
+      1,
+      0,
+      0,
+      3,
+      3
+    ]
+  },
+  {
+    "question": "How do total delivery minutes break down across paid, cancelled and refunded orders?",
+    "plan": [
+      6,
+      3,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Can you break down order counts by both city and channel in one table?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Which status accounts for the fewest items in total across all Porto orders?",
+    "plan": [
+      10,
+      3,
+      4,
+      0,
+      0,
+      6
+    ]
+  },
+  {
+    "question": "If we only count paid orders, which three cities lead in order volume?",
+    "plan": [
+      1,
+      1,
+      0,
+      0,
+      1,
+      5
+    ]
+  },
+  {
+    "question": "I’m looking at refunded orders coming through the Bristol website. What’s the highest item count on one such order?",
+    "plan": [
+      12,
+      0,
+      2,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "question": "Show me the three most expensive individual orders, including their city and item count.",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "What's the average amount per order?",
+    "plan": [
+      3,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "How much did shoppers save altogether by using promo codes on the app?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "For each city, what was the lowest order value?",
+    "plan": [
+      5,
+      1,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "How many different customers have ordered from the Austin store?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "After subtracting the cost of the goods, what profit did we make on paid orders in Porto?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Rank the cities by total revenue, biggest earner first.",
+    "plan": [
+      2,
+      1,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  {
+    "question": "What do the order amounts add up to across all statuses?",
+    "plan": [
+      2,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Which two channels had the longest average delivery times for Bristol orders that were paid?",
+    "plan": [
+      7,
+      2,
+      2,
+      0,
+      1,
+      4
+    ]
+  },
+  {
+    "question": "How many items per cancelled in-store order did each city average? Start with the smallest average.",
+    "plan": [
+      11,
+      1,
+      0,
+      3,
+      2,
+      2
+    ]
+  },
+  {
+    "question": "What’s the average order value for in-store purchases in Porto? Include all order statuses.",
+    "plan": [
+      3,
+      0,
+      4,
+      3,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "What was the most common reason customers gave for cancelling their orders?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Which two cities have the fewest items per order on average?",
+    "plan": [
+      11,
+      1,
+      0,
+      0,
+      0,
+      7
+    ]
+  },
+  {
+    "question": "How many items in total came from each channel on cancelled Austin orders?",
+    "plan": [
+      10,
+      2,
+      1,
+      0,
+      2,
+      0
+    ]
+  },
+  {
+    "question": "Rank the channels in Porto by their longest recorded delivery, in descending order of minutes.",
+    "plan": [
+      8,
+      2,
+      4,
+      0,
+      0,
+      1
+    ]
+  },
+  {
+    "question": "Add up order values for each status and list the totals in increasing order.",
+    "plan": [
+      2,
+      3,
+      0,
+      0,
+      0,
+      2
+    ]
+  },
+  {
+    "question": "What’s the total value of orders containing between four and seven items inclusive?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "How many minutes did delivery take on average across the whole order book?",
+    "plan": [
+      7,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "For our delivery log, could you total the minutes recorded against refunded web orders from Porto?",
+    "plan": [
+      6,
+      0,
+      4,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "question": "List the sales channels by total number of items ordered, most items first.",
+    "plan": [
+      10,
+      2,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  {
+    "question": "Among Kyoto website orders, what’s the minimum item count for each status? Put the lowest minimum first.",
+    "plan": [
+      13,
+      3,
+      3,
+      1,
+      0,
+      2
+    ]
+  },
+  {
+    "question": "Bristol needs an item count for its paid orders. How many units were ordered in total?",
+    "plan": [
+      10,
+      0,
+      2,
+      0,
+      1,
+      0
+    ]
+  },
+  {
+    "question": "Rank order statuses by mean delivery minutes for the app, slowest first.",
+    "plan": [
+      7,
+      3,
+      0,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "question": "Check the worst delivery time in each city for refunded app orders. Which city has the lowest maximum in minutes?",
+    "plan": [
+      8,
+      1,
+      0,
+      2,
+      3,
+      6
+    ]
+  },
+  {
+    "question": "Which two channels account for the highest combined order amounts on refunds? Sum the original order values per channel.",
+    "plan": [
+      2,
+      2,
+      0,
+      0,
+      3,
+      4
+    ]
+  },
+  {
+    "question": "I need a city breakdown of the total units in refunded website orders. Put the city with the most units first.",
+    "plan": [
+      10,
+      1,
+      0,
+      1,
+      3,
+      1
+    ]
+  },
+  {
+    "question": "Show the largest order amount on each channel. Sort those amounts from low to high.",
+    "plan": [
+      4,
+      2,
+      0,
+      0,
+      0,
+      2
+    ]
+  },
+  {
+    "question": "Which two order statuses have the highest average number of items per order?",
+    "plan": [
+      11,
+      3,
+      0,
+      0,
+      0,
+      4
+    ]
+  },
+  {
+    "question": "Of the orders cancelled in Porto, which channel had the highest item count on a single order?",
+    "plan": [
+      12,
+      2,
+      4,
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "question": "Restrict the figures to paid web orders in Kyoto. What’s the longest a delivery took, in minutes?",
+    "plan": [
+      8,
+      0,
+      3,
+      1,
+      1,
+      0
+    ]
+  },
+  {
+    "question": "For each channel, look at its smallest order by number of items. Which two channels have the lowest counts on that measure?",
+    "plan": [
+      13,
+      2,
+      0,
+      0,
+      0,
+      7
+    ]
+  },
+  {
+    "question": "Which channel has the highest average order value?",
+    "plan": [
+      3,
+      2,
+      0,
+      0,
+      0,
+      3
+    ]
+  },
+  {
+    "question": "I’m reviewing refunds in Austin. What's the longest delivery time recorded on one of those orders?",
+    "plan": [
+      8,
+      0,
+      1,
+      0,
+      3,
+      0
+    ]
+  },
+  {
+    "question": "For orders placed on the website, list the status counts with the least frequent status first.",
+    "plan": [
+      1,
+      3,
+      0,
+      1,
+      0,
+      2
+    ]
+  },
+  {
+    "question": "What's the smallest amount recorded on any one order?",
+    "plan": [
+      5,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "For orders that were cancelled after being placed through the app in Porto, what was the lowest item count on any single order?",
+    "plan": [
+      13,
+      0,
+      4,
+      2,
+      2,
+      0
+    ]
+  },
+  {
+    "question": "What was the cheapest individual order on each channel, including the website, app and store?",
+    "plan": [
+      5,
+      2,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Among Austin store orders marked paid, how many minutes did the speediest delivery take?",
+    "plan": [
+      9,
+      0,
+      1,
+      3,
+      1,
+      0
+    ]
+  },
+  {
+    "question": "How many items were ordered altogether in each city?",
+    "plan": [
+      10,
+      1,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "For each order status, what’s the shortest delivery time on record?",
+    "plan": [
+      9,
+      3,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "How much revenue came through each sales channel?",
+    "plan": [
+      2,
+      2,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Which ordering channels are busiest? List them all by number of orders, highest first.",
+    "plan": [
+      1,
+      2,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  {
+    "question": "In Kyoto, which two statuses have the largest totals when we sum the order amounts?",
+    "plan": [
+      2,
+      3,
+      3,
+      0,
+      0,
+      4
+    ]
+  },
+  {
+    "question": "Could you subtract the value of refunded orders from the value of paid orders and give me the net figure?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Show total delivery minutes by city, starting with the largest combined time.",
+    "plan": [
+      6,
+      1,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  {
+    "question": "Could you break down the number of orders by city?",
+    "plan": [
+      1,
+      1,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "In Kyoto, what was the fastest delivery for each sales channel? List the times from shortest to longest.",
+    "plan": [
+      9,
+      2,
+      3,
+      0,
+      0,
+      2
+    ]
+  },
+  {
+    "question": "How widely do delivery times vary in Austin? I need the standard deviation in minutes.",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "If I add up the delivery minutes for Austin store orders by status, which status takes the top spot?",
+    "plan": [
+      6,
+      3,
+      1,
+      3,
+      0,
+      3
+    ]
+  },
+  {
+    "question": "Compare the average value of website orders across the cities, lowest to highest.",
+    "plan": [
+      3,
+      1,
+      0,
+      1,
+      0,
+      2
+    ]
+  },
+  {
+    "question": "What day of the week brings in the most store orders?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "For Austin's app orders, rank all statuses from most common to least common by order count.",
+    "plan": [
+      1,
+      3,
+      1,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "question": "If we compare the cheapest order in each status, which status has the lowest amount?",
+    "plan": [
+      5,
+      3,
+      0,
+      0,
+      0,
+      6
+    ]
+  },
+  {
+    "question": "Can you give me each city’s best delivery time in minutes for website orders marked refunded?",
+    "plan": [
+      9,
+      1,
+      0,
+      1,
+      3,
+      0
+    ]
+  },
+  {
+    "question": "For Porto mobile app orders, what’s the largest order value in every status? List those maximums from highest down.",
+    "plan": [
+      4,
+      3,
+      4,
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "question": "Bristol wants to know how many orders came in through each channel.",
+    "plan": [
+      1,
+      2,
+      2,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "If we add up delivery times for every app order, how many minutes does that come to?",
+    "plan": [
+      6,
+      0,
+      0,
+      2,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "On the Kyoto website, how many items do we see per order on average?",
+    "plan": [
+      11,
+      0,
+      3,
+      1,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "For paid purchases in Kyoto, compare the longest delivery time per channel. Which channel had the lowest maximum?",
+    "plan": [
+      8,
+      2,
+      3,
+      0,
+      1,
+      6
+    ]
+  },
+  {
+    "question": "When an order is placed in a Kyoto store, which status has the fastest delivery on average?",
+    "plan": [
+      7,
+      3,
+      3,
+      3,
+      0,
+      6
+    ]
+  },
+  {
+    "question": "Across all paid orders, divide the total amount by the total number of items. What do we earn per item?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Which amount was lowest within each status for orders placed on the Bristol website?",
+    "plan": [
+      5,
+      3,
+      2,
+      1,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Could you group the orders by their exact item count and show the average amount in each group?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Which way of placing an order has the quickest average delivery?",
+    "plan": [
+      7,
+      2,
+      0,
+      0,
+      0,
+      6
+    ]
+  },
+  {
+    "question": "Of the orders placed in the Kyoto store, how many were cancelled?",
+    "plan": [
+      1,
+      0,
+      3,
+      3,
+      2,
+      0
+    ]
+  },
+  {
+    "question": "What was the highest order amount we recorded?",
+    "plan": [
+      4,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "For each city, how many minutes did the slowest delivery from an in-store order take?",
+    "plan": [
+      8,
+      1,
+      0,
+      3,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "What's the most items anyone put in a single order?",
+    "plan": [
+      12,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Rank Austin’s channels by average items per order, putting the biggest baskets first.",
+    "plan": [
+      11,
+      2,
+      1,
+      0,
+      0,
+      1
+    ]
+  },
+  {
+    "question": "How many minutes is the 95th percentile delivery time in Bristol?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Is there a correlation between the number of items in an order and its delivery time?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Which product was purchased most often in Bristol?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Where do cancelled orders have the lowest average value? I’m after one channel.",
+    "plan": [
+      3,
+      2,
+      0,
+      0,
+      2,
+      6
+    ]
+  },
+  {
+    "question": "On in-store orders, show me the highest item count per order for each status. Put the largest count at the top.",
+    "plan": [
+      12,
+      3,
+      0,
+      3,
+      0,
+      1
+    ]
+  },
+  {
+    "question": "For Austin's paid app checkouts, how much revenue do the order amounts represent altogether?",
+    "plan": [
+      2,
+      0,
+      1,
+      2,
+      1,
+      0
+    ]
+  },
+  {
+    "question": "Which status was assigned to the order with the highest amount? Group by status and compare the maximums.",
+    "plan": [
+      4,
+      3,
+      0,
+      0,
+      0,
+      3
+    ]
+  },
+  {
+    "question": "What was the quickest delivery time in minutes among Bristol's paid orders?",
+    "plan": [
+      9,
+      0,
+      2,
+      0,
+      1,
+      0
+    ]
+  },
+  {
+    "question": "Take the total value for each status on the Porto website. Can you show me just the two smallest totals and their statuses?",
+    "plan": [
+      2,
+      3,
+      4,
+      1,
+      0,
+      7
+    ]
+  },
+  {
+    "question": "Show each channel’s average item count per refunded order in Porto, from smallest to largest.",
+    "plan": [
+      11,
+      2,
+      4,
+      0,
+      3,
+      2
+    ]
+  },
+  {
+    "question": "Which two statuses have the lowest average order amounts for web purchases?",
+    "plan": [
+      3,
+      3,
+      0,
+      1,
+      0,
+      7
+    ]
+  },
+  {
+    "question": "Can you show paid website revenue for each month of last year?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Which exact basket size, measured in items, occurs most often?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "How many paid orders took more than 45 minutes to arrive?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Which city had the order with the most items? Show me just the leader and that item count.",
+    "plan": [
+      12,
+      1,
+      0,
+      0,
+      0,
+      3
+    ]
+  },
+  {
+    "question": "How much revenue did Austin and Kyoto generate together, excluding the other cities?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Pick the three cities with the lowest number of cancelled orders from the app.",
+    "plan": [
+      1,
+      1,
+      0,
+      2,
+      2,
+      8
+    ]
+  },
+  {
+    "question": "Looking only at paid orders, take the fastest delivery in each city. Which three cities have the shortest such times?",
+    "plan": [
+      9,
+      1,
+      0,
+      0,
+      1,
+      8
+    ]
+  },
+  {
+    "question": "For Bristol, how small does an order get in each status? Use the fewest items on a single order.",
+    "plan": [
+      13,
+      3,
+      2,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Take the largest paid order by value on each channel. Which two channels lead by that amount?",
+    "plan": [
+      4,
+      2,
+      0,
+      0,
+      1,
+      4
+    ]
+  },
+  {
+    "question": "What percentage of all website orders were cancelled?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "In Bristol, what was the average value of cancelled app orders?",
+    "plan": [
+      3,
+      0,
+      2,
+      2,
+      2,
+      0
+    ]
+  },
+  {
+    "question": "Could you add up delivery minutes separately for each channel using just the paid orders?",
+    "plan": [
+      6,
+      2,
+      0,
+      0,
+      1,
+      0
+    ]
+  },
+  {
+    "question": "Which three cities have the highest average order amount when you look only at paid app purchases?",
+    "plan": [
+      3,
+      1,
+      0,
+      2,
+      1,
+      5
+    ]
+  },
+  {
+    "question": "How many in-store orders ended up marked as refunded?",
+    "plan": [
+      1,
+      0,
+      0,
+      3,
+      3,
+      0
+    ]
+  },
+  {
+    "question": "I’d like to see average spend per order by status, from highest to lowest.",
+    "plan": [
+      3,
+      3,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  {
+    "question": "In the Bristol app data, find the biggest basket by item count within each status. Give me the two statuses with the highest of those counts.",
+    "plan": [
+      12,
+      3,
+      2,
+      2,
+      0,
+      4
+    ]
+  },
+  {
+    "question": "How many orders are on file altogether?",
+    "plan": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "How many orders were placed through either the app or the website, excluding stores?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "I’m reviewing money from paid Austin orders. Show the total amount per channel in descending order.",
+    "plan": [
+      2,
+      2,
+      1,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "question": "List every city with its average delivery time, from quickest to slowest.",
+    "plan": [
+      7,
+      1,
+      0,
+      0,
+      0,
+      2
+    ]
+  },
+  {
+    "question": "Looking at Austin alone, which status had the single longest delivery time?",
+    "plan": [
+      8,
+      3,
+      1,
+      0,
+      0,
+      3
+    ]
+  },
+  {
+    "question": "How many orders fall into each order status?",
+    "plan": [
+      1,
+      3,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Within Bristol's refunded orders, find the smallest order value on each channel and sort those values ascending.",
+    "plan": [
+      5,
+      2,
+      2,
+      0,
+      3,
+      2
+    ]
+  },
+  {
+    "question": "In Kyoto, which two sales channels have the fewest orders marked refunded?",
+    "plan": [
+      1,
+      2,
+      3,
+      0,
+      3,
+      7
+    ]
+  },
+  {
+    "question": "Take the cheapest cancelled website order in each city. Show only the two cities where that amount is lowest.",
+    "plan": [
+      5,
+      1,
+      0,
+      1,
+      2,
+      7
+    ]
+  },
+  {
+    "question": "What's the median order amount for paid app orders?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Could I get a grand total of items ordered, including every status?",
+    "plan": [
+      10,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "Can I see the biggest refunded order amount for each city, sorted from highest to lowest?",
+    "plan": [
+      4,
+      1,
+      0,
+      0,
+      3,
+      1
+    ]
+  },
+  {
+    "question": "Which single city has brought in the least revenue through the mobile app?",
+    "plan": [
+      2,
+      1,
+      0,
+      2,
+      0,
+      6
+    ]
+  },
+  {
+    "question": "For cancelled orders, compare the minimum number of items per order in each city. Which two cities have the highest minimums?",
+    "plan": [
+      13,
+      1,
+      0,
+      0,
+      2,
+      4
+    ]
+  },
+  {
+    "question": "Which courier handled the most deliveries in Kyoto?",
+    "plan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "For the Porto team, what’s the smallest number of items on any one order?",
+    "plan": [
+      13,
+      0,
+      4,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "question": "What are the top two cities for revenue from paid orders placed in store?",
+    "plan": [
+      2,
+      1,
+      0,
+      3,
+      1,
+      4
+    ]
+  }
+]

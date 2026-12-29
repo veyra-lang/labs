@@ -15,8 +15,7 @@ export const prefabLimits: Readonly<{
 }>
 export class PrefabError extends Error {
   code: string
-  ru: string
-  constructor(code: string, message: string, ru: string)
+  constructor(code: string, message: string)
 }
 export interface Port {
   key: string

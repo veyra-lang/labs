@@ -2,13 +2,13 @@ import { download } from '../paint.mjs'
 import { dictionaryLimit, readDictionary, saveDictionary } from './dictionary.mjs'
 
 export function dictionaryDialog(app, { books, beforeOpen, loaded }) {
-  const { tr, vm } = app
+  const { vm } = app
   const $ = name => app.$('v-' + name)
   const dialog = $('book-dialog')
   let pending = null,
     mode = 1,
     token = 0
-  const label = mode => (mode ? tr('Ручка', 'Pen tip') : tr('Губы', 'Lips'))
+  const label = mode => (mode ? 'Pen tip' : 'Lips')
   function notify(message) {
     $('book-alert').textContent = message
     $('book-alert').hidden = !message
@@ -40,49 +40,30 @@ export function dictionaryDialog(app, { books, beforeOpen, loaded }) {
     }
     list.hidden = !n
     const previous = books[next].filter(Boolean).length
-    $('book-title').textContent = pending
-      ? tr('Открыть словарь', 'Open a dictionary')
-      : tr('Файл словаря', 'Dictionary file')
+    $('book-title').textContent = pending ? 'Open a dictionary' : 'Dictionary file'
     $('book-summary').textContent =
       label(next) +
-      tr(' · слов ' + n, ' · ' + n + (n === 1 ? ' word' : ' words')) +
+      (' · ' + n + (n === 1 ? ' word' : ' words')) +
       (pending
-        ? tr(
-            ' · образцов ' + pending.examples,
-            ' · ' + pending.examples + (pending.examples === 1 ? ' example' : ' examples'),
-          )
+        ? ' · ' + pending.examples + (pending.examples === 1 ? ' example' : ' examples')
         : '')
     $('book-warning').textContent = pending
       ? previous
-        ? tr(
-            'Этот файл заменит текущий словарь в этой вкладке. Сейчас в нём слов ',
-            'Replacing this dictionary removes its current entries from this tab. Entries to replace ',
-          ) +
+        ? 'Replacing this dictionary removes its current entries from this tab. Entries to replace ' +
           previous +
           '.'
-        : tr(
-            'Заполнится только выбранный словарь. Другой останется без изменений.',
-            'The other dictionary will stay unchanged.',
-          )
+        : 'The other dictionary will stay unchanged.'
       : n
-        ? tr(
-            'Сохранится только выбранный словарь. Без файла он исчезнет после перезагрузки.',
-            'Only the selected dictionary is saved. Without a file it disappears on reload.',
-          )
-        : tr(
-            'Сначала запишите пример или откройте файл словаря.',
-            'Record an example or open a dictionary file.',
-          )
+        ? 'Only the selected dictionary is saved. Without a file it disappears on reload.'
+        : 'Record an example or open a dictionary file.'
     $('book-actions').hidden = !!pending
     $('book-approval').hidden = !pending
     $('save-book').disabled = n === 0
-    $('accept-book').textContent = previous
-      ? tr('Заменить словарь', 'Replace dictionary')
-      : tr('Загрузить слова', 'Load words')
+    $('accept-book').textContent = previous ? 'Replace dictionary' : 'Load words'
   }
-  app.localize(() => {
-    if (dialog.open) show()
-  })
+
+  if (dialog.open) show()
+
   $('library').onclick = () => {
     const active = beforeOpen()
     if (active == null) return
@@ -101,12 +82,7 @@ export function dictionaryDialog(app, { books, beforeOpen, loaded }) {
       download(data, mode ? 'silent-pen.json' : 'silent-lips.json', 'application/json')
       dialog.close()
     } catch {
-      notify(
-        tr(
-          'Не удалось подготовить файл. Проверьте примеры.',
-          'Could not save this dictionary. Check your examples.',
-        ),
-      )
+      notify('Could not save this dictionary. Check your examples.')
     }
   }
   $('open-book').onclick = () => $('book-file').click()
@@ -126,10 +102,7 @@ export function dictionaryDialog(app, { books, beforeOpen, loaded }) {
     } catch {
       if (active === token && dialog.open)
         notify(
-          tr(
-            'Не удалось прочитать словарь. Нужен JSON этого инструмента до 160 КиБ. Ваши слова сохранены.',
-            'Choose a dictionary JSON from this tool up to 160 KiB. Your current words are unchanged.',
-          ),
+          'Choose a dictionary JSON from this tool up to 160 KiB. Your current words are unchanged.',
         )
     }
   }

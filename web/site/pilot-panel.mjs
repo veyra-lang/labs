@@ -64,7 +64,7 @@ export function flightPanel(source) {
       <button id="pilot-explain" aria-haspopup="dialog">How it learns</button>
       <a id="open-pilot" target="_blank" rel="noopener noreferrer" title="Edit and run in a new tab" href="lab/index.html#pilot">Edit code</a>
       <a id="trace-pilot" target="_blank" rel="noopener noreferrer" title="Trace the program in a new tab" href="lab/index.html#pilot/trace">Trace</a>
-      <button id="ask-pilot" data-copy title="Copy this program, the flight inputs and a change request">Copy AI task</button>
+      <button id="share-pilot" data-copy title="Copy a link to this flight in the Playground">Copy flight link</button>
     </div>
     <dialog id="pilot-code" aria-labelledby="pilot-code-title">
       <form method="dialog">

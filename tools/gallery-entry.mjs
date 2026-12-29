@@ -78,7 +78,6 @@ export async function buildEntry(meta, study, strict = true) {
   const licenses = [...new Set(['manrope', 'ibm-plex-mono', meta.face])].map(
     font => font + '\n' + text('node_modules/@fontsource/' + font + '/LICENSE'),
   )
-  if (meta.gl) licenses.push(text('node_modules/three/LICENSE'))
   licenses.unshift(text('LICENSE'))
   const html = withBrand(text('gallery/shell.html'))
     .replace('/*CSS*/', () => css)

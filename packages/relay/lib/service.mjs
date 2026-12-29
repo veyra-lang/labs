@@ -50,7 +50,9 @@ export function serve(transport, handler = createSignalService(), options = {}) 
     // If even a small error frame won't fit, a client deadline or retry wins.
     try {
       send(bytes)
-    } catch {}
+    } catch {
+      stats.repliesDropped++
+    }
   }
   function error(frame, code) {
     const id = status.indexOf(code)
@@ -95,7 +97,19 @@ export function serve(transport, handler = createSignalService(), options = {}) 
       stats.failed++
       if (code === 'timeout' || code === 'cancelled') job.controller.abort()
       response = error(frame, code)
-    } else stats.completed++
+    } else {
+      stats.completed++
+      // A result larger than the fixed ceiling can never drain. The
+      // handler already ran, so a "busy" rejection would be misleading.
+      if (size(response) > link.maxBuffered) {
+        stats.repliesLimited++
+        const compact = error(frame, 'unavailable')
+        if (size(compact) <= link.maxBuffered) {
+          stats.pressure++
+          response = compact
+        }
+      }
+    }
     remember(frame, response)
   }
   function deadline(job) {
@@ -131,6 +145,13 @@ export function serve(transport, handler = createSignalService(), options = {}) 
     }
     high = seq
     stats.calls++
+    const start = frame.started ?? performance.now()
+    if (frame.started !== undefined && vm.due(performance.now() - start, budget)) {
+      stats.expiredBeforeDispatch++
+      stats.failed++
+      remember(frame, error(frame, 'timeout'))
+      return
+    }
     if (active.size >= link.maxInFlight) {
       stats.failed++
       stats.pressure++
@@ -140,7 +161,7 @@ export function serve(transport, handler = createSignalService(), options = {}) 
     const job = {
       frame,
       controller: new AbortController(),
-      start: performance.now(),
+      start,
       done: false,
       timer: null,
     }
@@ -154,6 +175,7 @@ export function serve(transport, handler = createSignalService(), options = {}) 
         count,
         width,
         timeout: budget,
+        deadline: start + budget,
         data: new Uint8Array(data),
         signal: job.controller.signal,
       })

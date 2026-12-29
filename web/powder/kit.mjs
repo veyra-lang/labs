@@ -30,9 +30,8 @@ export function compileGame(compiler, files, verify = true) {
     console.log(info.tests.length + ' Last Light tests passed')
   }
   const result = compiler.compile(source, { metadata: true, maxBytes: 16 << 20 })
-  // Ask the same offline Veyra edit planner used by the CLI. Keep only
-  // declarations needed for each exercise, separately from the whole game.
-  const cards = {}
+  // Only the five source ranges shown in the code viewer go into the page.
+  const snippets = {}
   const lines = source.split(/\r\n?|\n/)
   for (const target of ['moveBoard', 'crossGate', 'pilot', 'takeOver', 'drawLine']) {
     const found = compiler.prepareEdit([{ name: 'last-light.vey', source }], {
@@ -40,14 +39,10 @@ export function compileGame(compiler, files, verify = true) {
       target,
       maxChars: 5200,
     })
-    if (!found.error)
-      cards[target] = {
-        context: found.module,
-        snippet: lines.slice(found.line - 1, found.endLine).join('\n'),
-      }
+    if (!found.error) snippets[target] = lines.slice(found.line - 1, found.endLine).join('\n')
   }
   return {
-    cards,
+    snippets,
     source,
     program: Buffer.from(result.bytes).toString('base64'),
     rules: createHash('sha256').update(source).digest('hex'),
@@ -55,7 +50,7 @@ export function compileGame(compiler, files, verify = true) {
 }
 
 export const modules = [
-  'i18n.mjs',
+  'labels.mjs',
   'runtime.mjs',
   'record.mjs',
   'shaders.mjs',

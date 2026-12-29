@@ -18,9 +18,9 @@ for (const engine of [chromium, webkit]) {
       for (const width of [1440, 320]) {
         if (narrow && process.argv.includes('--desktop') && width === 320) continue
         if (narrow && process.argv.includes('--mobile') && width === 1440) continue
-        await testDeparture(browser, home, out, { stage, width, lang: width === 320 ? 'ru' : 'en' })
+        await testDeparture(browser, home, out, { stage, width, legacy: width === 320 })
         if (width === 320)
-          await testDeparture(browser, home, out, { stage, width, denied: true, lang: 'ru' })
+          await testDeparture(browser, home, out, { stage, width, denied: true, legacy: true })
       }
     }
     if (narrow) continue
@@ -47,7 +47,7 @@ for (const engine of [chromium, webkit]) {
       }
       const saved = async p => {
         await p.locator('#app[data-storage=saved]').waitFor()
-        await p.waitForURL(/#draft\/[0-9a-f]{32}\/en$/)
+        await p.waitForURL(/#draft\/[0-9a-f]{32}$/)
         return p.url()
       }
       const name = async (p, v) => {
@@ -63,16 +63,18 @@ for (const engine of [chromium, webkit]) {
       let p
       try {
         p = await open(home + 'studio/index.html#empty/en')
-        const own = await name(p, 'Amber ferry')
+        const own = await name(p, 'Amber ferry ✧')
         const original = await snapshot(p)
-        assert.equal(original.nodes.find(n => n.kind === 'player').name, 'Amber ferry')
+        assert.equal(original.nodes.find(n => n.kind === 'player').name, 'Amber ferry ✧')
         const template = await open(home + 'studio/index.html#orchard/en')
         assert.equal(await template.locator('#app').getAttribute('data-storage'), 'template')
         await template.close()
         await p.reload()
         await p.locator('#canvas canvas').waitFor()
         assert.deepEqual(await snapshot(p), original)
-        const second = await open(own)
+        // Bookmarks saved by earlier editors may include one trailing tag.
+        const second = await open(own + '/en')
+        assert.deepEqual(await snapshot(second), original)
         await name(p, 'Tide guide')
         const branch = await name(second, 'Garden guide')
         assert.notEqual(own, branch)
@@ -104,12 +106,12 @@ for (const engine of [chromium, webkit]) {
         await act(p, '#projects')
         await p.locator('.project-open').first().waitFor()
         assert.equal(await p.locator('.project-open').count(), 3)
-        const id = own.split('/').at(-2)
+        const id = own.split('/').at(-1)
         await act(p, '[data-local="' + id + '"]')
         await p.waitForURL(own)
         assert.equal(await p.inputValue('#editor'), original.script)
         await act(p, '#projects')
-        const del = '[data-local="' + copy.split('/').at(-2) + '"] + button'
+        const del = '[data-local="' + copy.split('/').at(-1) + '"] + button'
         await act(p, del)
         assert.equal(await p.locator('.project-open').count(), 3)
         await act(p, del)

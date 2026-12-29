@@ -1,4 +1,4 @@
-import type { Color, Group, Material, Mesh, Vector3 } from 'three'
+import type { RGB, Group, Paint, Mesh, Vec3 } from './render/index.mjs'
 import type { DensityVolume } from '@veyra-lang/veyra'
 export type Style = 0 | 1 | 2
 export interface TerrainUpdate {
@@ -11,8 +11,8 @@ export interface TerrainUpdate {
   bytes: number
 }
 export interface TerrainOptions {
-  material?: Material
-  color?: (x: number, y: number, z: number, normal: Vector3, id: number, output: Color) => void
+  material?: Paint
+  color?: (x: number, y: number, z: number, normal: Vec3, id: number, output: RGB) => void
   style?: Style
   spacing?: number
 }

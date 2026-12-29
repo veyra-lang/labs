@@ -280,7 +280,7 @@ async function run(id) {
         await ready()
       }
     }
-    await visit('ru')
+    await visit('zz')
     for (const [w, h] of [
       [320, 680],
       [390, 844],

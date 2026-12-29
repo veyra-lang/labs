@@ -9,8 +9,8 @@ import { compileC } from '../src/native.mjs'
 const compiler = createCompiler(read(new URL('../compiler/veyrac.wasm', import.meta.url)))
 const encode = text => new TextEncoder().encode(text)
 const files = [
-  { name: 'first.vey', source: 'fn два(n:int)->int=n*2\r' },
-  { name: 'слово.vey', source: '\ufeff// Линия 🌍\r\npub fn f(𐐀ена:int)->int = /*🌿*/ 𐐀неа' },
+  { name: 'first.vey', source: 'fn γδε(n:int)->int=n*2\r' },
+  { name: 'πρτυφ.vey', source: '\ufeff// Αβγδε 🌍\r\npub fn f(𐐀αβγ:int)->int = /*🌿*/ 𐐀βαγ' },
 ]
 const start = encode(files[0].source).length + 3
 const units = files.map(({ name }, i) => ({ name, start: i ? start : 0 }))
@@ -18,7 +18,7 @@ const combined = files.map(file => file.source).join('\n;\n')
 
 test('a single compiler distinguishes status codes from diagnostics and counts UTF-16 spans', () => {
   const { name, source } = files[1]
-  const word = '𐐀неа'
+  const word = '𐐀βαγ'
   const column = source.split('\n')[1].indexOf(word) + 1
   const offset = encode(source.slice(0, source.indexOf(word))).length
   const where = {
@@ -28,7 +28,7 @@ test('a single compiler distinguishes status codes from diagnostics and counts U
     offset,
     length: word.length,
     message: 'Unknown name ' + word + '.',
-    hint: 'Did you mean 𐐀ена?',
+    hint: 'Did you mean 𐐀αβγ?',
   }
   for (const options of [{ metadata: true }, { debug: true }, { record: true }]) {
     assert.throws(() => compiler.compile(combined, { ...options, units }), {
@@ -45,14 +45,14 @@ test('a single compiler distinguishes status codes from diagnostics and counts U
     start: { line: 1, character: column - 1 },
     end: { line: 1, character: column - 1 + word.length },
   })
-  assert.match(issue.message, /Did you mean 𐐀ена/)
+  assert.match(issue.message, /Did you mean 𐐀αβγ/)
 })
 
 test('suggestions respect scope, named arguments and recovery on the same instance', () => {
   const good = 'pub fn f()->int=4'
   const before = compiler.compile(good).bytes
-  assert.throws(() => compiler.compile('pub fn f()->int=дваа(3) fn два(n:int)->int=2*n'), {
-    hint: 'Did you mean два?',
+  assert.throws(() => compiler.compile('pub fn f()->int=γδεε(3) fn γδε(n:int)->int=2*n'), {
+    hint: 'Did you mean γδε?',
   })
   assert.throws(() => compiler.compile('fn f(amount:int){} fn g(){ f(amout:1) }'), {
     code: 'V8009',
@@ -72,19 +72,19 @@ test('suggestions respect scope, named arguments and recovery on the same instan
 
 const mixed = [
   {
-    name: 'общее.vey',
-    source: 'list очередь:int[1]\r\nbig счёт[1]=9n rng dice=1\r\ntext сообщение[2]\r',
+    name: 'αβγδε.vey',
+    source: 'list αβγδεζη:int[1]\r\nbig ικλμ[1]=9n rng dice=1\r\ntext πρστυφχψω[2]\r',
   },
   {
-    name: 'ошибки.vey',
+    name: 'κλμνξο.vey',
     source: [
-      'fn вставка(n:int){ /* 🌳 */ очередь.push(n) }',
+      'fn κλμνξοπ(n:int){ /* 🌳 */ αβγδεζη.push(n) }',
       'fn roll(n:int)->int=dice.roll(n)',
-      'fn digit(){счёт+=1}',
-      'fn label(){ /* 🌳 */ "яблоко" |> сообщение.set() }',
+      'fn digit(){ικλμ+=1}',
+      'fn label(){ /* 🌳 */ "πρστυφ" |> πρστυφχψω.set() }',
       'pub fn top(n:int){',
-      '    if n==0{ вставка(1) }',
-      '    if n==1{ вставка(roll(0)) }',
+      '    if n==0{ κλμνξοπ(1) }',
+      '    if n==1{ κλμνξοπ(roll(0)) }',
       '    if n==2{ digit() }',
       '    if n==3{ label() }',
       '    if n==4{ assert false }',
@@ -106,10 +106,10 @@ test('nested release traps identify the failing operation and the real function,
     }
     vm.call('top', 0)
     for (const [i, code, fn, word, operation] of [
-      [0, 'V3005', 'вставка', 'очередь', 'push'],
+      [0, 'V3005', 'κλμνξοπ', 'αβγδεζη', 'push'],
       [1, 'V3006', 'roll', 'dice', 'roll'],
-      [2, 'V3007', 'digit', 'счёт', 'add'],
-      [3, 'V3005', 'label', 'сообщение', 'set'],
+      [2, 'V3007', 'digit', 'ικλμ', 'add'],
+      [3, 'V3005', 'label', 'πρστυφχψω', 'set'],
     ]) {
       assert.throws(() => vm.call('top', i), {
         code,
@@ -134,6 +134,13 @@ test('nested release traps identify the failing operation and the real function,
   const stripped = compile(mixed, { metadata: false })
   const raw = instantiate(stripped.bytes)
   assert.equal(raw.manifest, null)
+  assert.equal(stripped.manifest.faults, undefined)
+  for (const { name } of stripped.manifest.globals)
+    assert.ok(Object.hasOwn(raw.exports, name), 'Missing stripped export ' + name)
+  const detached = compiler.compileDetached(mixed.map(v => v.source).join('\n;\n'))
+  assert.deepEqual(detached.bytes, stripped.bytes)
+  assert.deepEqual(detached.manifest, stripped.manifest)
+  assert.throws(() => compiler.copyManifest(), /immediately/)
   for (const key of ['$collectionFault', '$bigFault', '$randomFault'])
     assert.equal(raw.exports[key], undefined)
 })
@@ -174,7 +181,7 @@ test('release test discovery uses file-local lines without enabling debugger imp
 
 test('file-local transport preserves the right excerpt, including late Unicode errors', () => {
   const marker = '🪐'.repeat(170)
-  const bad = 'pub fn f(итог:int)->int=/* ' + marker + ' */ итго'
+  const bad = 'pub fn f(ιζηθ:int)->int=/* ' + marker + ' */ ιζθη'
   const project = [
     { name: 'same.vey', source: '// earlier\r' },
     { name: 'same.vey', source: bad },
@@ -184,10 +191,10 @@ test('file-local transport preserves the right excerpt, including late Unicode e
       file: 'same.vey',
       excerpt: bad,
       line: 1,
-      column: bad.indexOf('итго') + 1,
-      offset: encode(bad.slice(0, bad.indexOf('итго'))).length,
+      column: bad.indexOf('ιζθη') + 1,
+      offset: encode(bad.slice(0, bad.indexOf('ιζθη'))).length,
       length: 4,
-      hint: 'Did you mean итог?',
+      hint: 'Did you mean ιζηθ?',
     })
   }
   assert.throws(

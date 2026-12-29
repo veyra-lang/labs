@@ -7,7 +7,7 @@ import { ValleyView } from './render2.mjs'
 // A renderer is replaceable. It consumes simulation state and has no access to
 // input dispatch or the game clock. Render a paused tick as often as needed.
 export class StageView {
-  constructor(host, { label = 'Game scene', quality = 2, software = false, onLost } = {}) {
+  constructor(host, { label = 'Game scene', quality = Infinity, software = false, onLost } = {}) {
     this.host = host
     this.label = label
     this.quality = quality
@@ -33,7 +33,7 @@ export class StageView {
         canvas.getContext('webgl2', { alpha: true, antialias: true })
       this.view = gl ? new HarbourView(canvas, gl) : new ValleyView(canvas, level.mode === '3d')
       this.path = gl ? 'WebGL 2' : level.mode === '3d' ? 'Canvas axonometric' : 'Canvas 2D'
-      this.view.quality = this.quality
+      this.view.quality = gl ? this.quality : Number.isFinite(this.quality) ? this.quality : 2
       canvas.addEventListener('webglcontextlost', event => {
         event.preventDefault()
         if (this.canvas !== canvas) return

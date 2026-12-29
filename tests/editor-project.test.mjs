@@ -8,9 +8,9 @@ const library = 'file:///work%20area/price.vey',
   main = 'untitled:engine.vey',
   other = 'file:///unrelated.vey'
 const libText =
-  'const bonus=7\r\nstate x=19\r\nlist levels:double[8]\r\nfn цена(n:int)->int=n+bonus'
+  'const bonus=7\r\nstate x=19\r\nlist levels:double[8]\r\nfn πκλμ(n:int)->int=n+bonus'
 const mainText =
-  'field pos[3]{x:int}\npub fn main()->int{let bonus=4 return цена(bonus)+x}\nfn read(){for i,v in levels { let a=v }}'
+  'field pos[3]{x:int}\npub fn main()->int{let bonus=4 return πκλμ(bonus)+x}\nfn read(){for i,v in levels { let a=v }}'
 const files = [
   { name: library, source: libText },
   { name: main, source: mainText },
@@ -27,14 +27,14 @@ test('cross-file definitions, completions, references and inferred element types
     b = docs.get(main)
   assert.deepEqual(a.diagnostics, [])
   assert.deepEqual(b.diagnostics, [])
-  const use = position(mainText, 1, 'цена')
-  const definition = position(libText, 3, 'цена')
+  const use = position(mainText, 1, 'πκλμ')
+  const definition = position(libText, 3, 'πκλμ')
   assert.equal(b.lookup(use).uri, library)
   assert.deepEqual(b.lookup(use).selectionRange.start, definition)
-  assert.match(b.hover(use), /fn цена\(n: int\) -> int/)
+  assert.match(b.hover(use), /fn πκλμ\(n: int\) -> int/)
   assert.equal(b.lookup(position(mainText, 2, 'v', true)).detail, 'for v: double')
-  assert(b.complete().some(c => c.label === 'цена'))
-  assert(!b.symbols.some(s => s.name === 'цена'))
+  assert(b.complete().some(c => c.label === 'πκλμ'))
+  assert(!b.symbols.some(s => s.name === 'πκλμ'))
   assert.deepEqual(
     a.findReferences(definition).map(o => [o.uri, o.range.start]),
     [
@@ -86,7 +86,7 @@ test('LSP projects are opt-in, use only open text, invalidate all affected files
   open(library, libText)
   assert.deepEqual(latest(main).diagnostics, [])
   assert.deepEqual(latest(library).diagnostics, [])
-  const at = { textDocument: { uri: main }, position: position(mainText, 1, 'цена') }
+  const at = { textDocument: { uri: main }, position: position(mainText, 1, 'πκλμ') }
   msg('textDocument/definition', at, 2)
   assert.equal(sent.at(-1).result.uri, library)
   msg('textDocument/references', { ...at, context: { includeDeclaration: false } }, 3)
@@ -95,8 +95,8 @@ test('LSP projects are opt-in, use only open text, invalidate all affected files
     [main],
   )
   msg('textDocument/hover', at, 4)
-  assert.match(sent.at(-1).result.contents.value, /цена/)
-  edit(library, libText.replace('цена', 'amount'), 3)
+  assert.match(sent.at(-1).result.contents.value, /πκλμ/)
+  edit(library, libText.replace('πκλμ', 'amount'), 3)
   assert.equal(latest(main).diagnostics[0].code, 'V2102')
   assert.deepEqual(latest(library).diagnostics, [])
   edit(library, libText, 2)

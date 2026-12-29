@@ -2,15 +2,19 @@
 
 If a playtester scores 500 points on Monday and 950 on Tuesday, it is tempting to blame the final bonus. In this example the gate pays exactly the same amount in both versions. The first difference happens in less than half a second.
 
+## Locate a score change with an agent
+
+> In a copy of Orchard run, change each pickup reward from 100 to 250. Compare both games on the same inputs. Prove the first score difference occurs at tick 45 and the final scores are 500 and 950.
+
 ## Try it in Studio
 
-1. Open a fresh [Orchard run](https://veyra-lang.github.io/veyra/studio/#orchard/en) and select **Code**.
+1. Open a fresh [Orchard run](https://veyra-lang.github.io/engine/studio/index.html#orchard) and select **Code**.
 2. Choose **Try 250 points**. Studio runs the same 366 input ticks with two rewards per light, 100 and 250. Your open script stays intact.
 3. At tick 45 the first light pays out. Choose **Previous tick**. Both scores read 0. Choose **First change** to return to the pickup.
 4. Move the slider to the end. Three pickups add an extra 450 points to the second run. Switch the selected field to **Height**. Both curves still match.
 5. On the score chart choose **First change** and **Save test for this tick**. Keep the downloaded file. Its code contains the new rule. Its assertion expects the original score.
 
-Run the test with the [command line](cli.md).
+Run the test with the [command line](https://veyra-lang.github.io/veyra/guide/cli.html).
 
 ```sh
 npx veyra test compare-45.vey --both
@@ -28,7 +32,7 @@ The pinned input stays in this tab. The comparison runs in a disposable worker, 
 
 ## Use the same operation in a test
 
-Install [Veyra Engine](https://veyra-lang.github.io/veyra/install/#engine) and save this example as `check.mjs`.
+In a checkout with the workspace packages installed, save this example as `check.mjs`. Run `node check.mjs` from the same directory.
 
 ```js
 import { compareRuns, comparisonState } from '@veyra-lang/engine/compare'

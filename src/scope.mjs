@@ -53,13 +53,17 @@ export function sourceScopes(defs, { references, tests = false } = {}) {
       return
     }
     if (x.kind === 'call') {
+      if (x.receiver) {
+        const d = local(x.receiver)
+        if (d?.kind === 'scratch') references?.set(x.receiver.pos, d)
+      }
       if (
         x.name === 'textAt' ||
         x.name === 'writeText' ||
         (globals.get(x.name.split('.')[0])?.kind === 'rng' && /\.(?:pick|shuffle)$/.test(x.name))
       ) {
         const target = x.args[0]?.x
-        if (target?.kind === 'id' && local(target.t))
+        if (target?.kind === 'id' && local(target.t) && local(target.t).kind !== 'scratch')
           fail(
             target.t,
             (x.name === 'textAt' || x.name === 'writeText'
@@ -79,6 +83,11 @@ export function sourceScopes(defs, { references, tests = false } = {}) {
     for (const s of list) {
       for (const key of ['a', 'b', 'x', 'y', 'test', 'start', 'end']) if (s[key]) expression(s[key])
       if (s.kind === 'let' || s.kind === 'var') bind(s.id, s.kind, s.ty)
+      if (s.kind === 'scratch') {
+        expression(s.size)
+        if (s.initial) for (const element of s.initial) expression(element)
+        bind(s.id, s.kind, s.byte ? 'byte' : s.ty)
+      }
       if (s.body)
         body(s.body, () => {
           const owner = globals.get(s.world?.text ?? s.mask?.text)

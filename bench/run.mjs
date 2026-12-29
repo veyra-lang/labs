@@ -34,7 +34,7 @@ for (const [id, key] of [
 ]) {
   const file = 'bench/prebuilt/' + id
   if (!existsSync(file + '.wasm') && has('partial')) {
-    console.warn('Пропущен ' + key)
+    console.warn('Skipped ' + key)
     continue
   }
   versions[id] = JSON.parse(readFileSync(file + '.json', 'utf8')).tool
@@ -51,9 +51,9 @@ for (const [id, key] of [
 candidates.push({ key: 'TypeScript', ...kernels() })
 const cases = prepare(candidates, data, expected)
 console.log(
-  'Совпали все байты. Видно объектов',
+  'All output bytes match. Visible objects',
   expected.count,
-  'Стоимость пути',
+  'Path cost',
   expected.row.at(-1),
 )
 const results = runCases(cases, { rounds, ms })

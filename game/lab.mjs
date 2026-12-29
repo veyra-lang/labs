@@ -8,7 +8,7 @@ import fib from '../examples/fibonacci.vey'
 import path from '../examples/route.vey'
 import wave from '../examples/wave.vey'
 import { pilotPanel } from './pilot-panel.mjs'
-import { flightCaseEn, flightCaseRu } from './flight-case.mjs'
+import { flightCase, flightPreset } from './flight-case.mjs'
 import xor from '../examples/xor.vey'
 import attention from '../examples/attention.vey'
 import classifier from '../examples/classifier.vey'
@@ -27,7 +27,7 @@ export function saveFile(data, name, mime = 'application/wasm') {
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
-export function laboratory(sim, tr, notify, deploy) {
+export function laboratory(sim, notify, deploy) {
   termHelp()
   const src = $('#source'),
     pre = $('#highlight'),
@@ -43,50 +43,26 @@ export function laboratory(sim, tr, notify, deploy) {
     timeout = null,
     bench = null
   const blobUrl = URL.createObjectURL(new Blob([__WORKER__], { type: 'text/javascript' }))
-  const ai = pilotPanel(sim, tr, blobUrl, deploy)
+  const ai = pilotPanel(sim, blobUrl, deploy)
   const codes = sim.sources
   const original = sim.live.bytes.slice()
   const presets = [
-    ['current', 'Текущая модель', 'Current model', () => sim.profile],
-    [
-      'comet',
-      'Комета · скорость',
-      'Comet · speed',
-      () =>
-        codes.profile
-          .replace('114.0', '172.0')
-          .replace('132.0', '190.0')
-          .replace('149.0', '209.0')
-          .replace('72.0', '115.0')
-          .replace('64.0', '98.0')
-          .replace('0.53', '0.057'),
-    ],
-    [
-      'mint',
-      'Мята · помощь в полёте',
-      'Mint · flight assist',
-      () =>
-        codes.profile
-          .replace('114.0', '87.0')
-          .replace('132.0', '94.0')
-          .replace('149.0', '106.0')
-          .replace('0.48', '1.0')
-          .replace('0.53', '0.405'),
-    ],
+    ['current', 'Current model', () => sim.profile],
+    ['comet', 'Comet · speed', () => flightPreset(codes.profile, 'comet')],
+    ['mint', 'Mint · flight assist', () => flightPreset(codes.profile, 'mint')],
   ]
   const examples = [
-    ['hello', 'Сумма квадратов', 'Sum of squares', first],
-    ['xor', 'Нейросеть · XOR', 'Learn XOR', xor],
-    ['attention', 'Механизм внимания', 'Causal attention', attention],
-    ['classifier', 'Классификация', 'Tensor classifier', classifier],
-    ['fib', 'Числа Фибоначчи', 'Fibonacci', fib],
-    ['particles', 'Движение звёзд', 'Particle motion', stars],
-    ['masks', 'Миллион объектов', 'A million objects', bits],
-    ['route', 'Кратчайший путь', 'Cheapest route', path],
-    ['wave', 'Энергия волны', 'Wave energy', wave],
+    ['hello', 'Sum of squares', first],
+    ['xor', 'Learn XOR', xor],
+    ['attention', 'Causal attention', attention],
+    ['classifier', 'Tensor classifier', classifier],
+    ['fib', 'Fibonacci', fib],
+    ['particles', 'Particle motion', stars],
+    ['masks', 'A million objects', bits],
+    ['route', 'Cheapest route', path],
+    ['wave', 'Wave energy', wave],
     [
       'track',
-      'Гонка · полный код',
       'Full race simulation',
       codes.flight +
         '\n\n' +
@@ -97,7 +73,6 @@ export function laboratory(sim, tr, notify, deploy) {
     ],
     [
       'swarm',
-      'Рой · полный код',
       'Full swarm simulation',
       'const MOTES = 65_536\n' +
         codes.swarm +
@@ -132,31 +107,24 @@ export function laboratory(sim, tr, notify, deploy) {
     const base =
       reset && active === 'current'
         ? codes.profile
-        : typeof entry[3] === 'string'
-          ? entry[3]
-          : entry[3]()
+        : typeof entry[2] === 'string'
+          ? entry[2]
+          : entry[2]()
     src.value = drafts.get(active) ?? base
     if (reset) drafts.set(active, src.value)
     src.scrollTop = src.scrollLeft = 0
     refresh()
     $('#undo').hidden = tab !== 'profile'
     $('#undo').disabled = !sim.live.canUndo
-    $('#run span').textContent =
-      tab === 'profile' ? tr('Применить', 'Apply') : tr('Запустить', 'Run')
+    $('#run span').textContent = tab === 'profile' ? 'Apply' : 'Run'
     message(
       tab === 'profile'
-        ? tr(
-            'Собери новую модель. Позиция и счёт сохранятся.',
-            'Rebuild the flight model without losing position or score.',
-          )
-        : tr(
-            'Измени программу и вызови main(). Быстрый запуск — Ctrl + Enter.',
-            'Edit the program and run main(). Shortcut: Ctrl + Enter.',
-          ),
+        ? 'Rebuild the flight model without losing position or score.'
+        : 'Edit the program and run main(). Shortcut: Ctrl + Enter.',
     )
   }
   function showStudy() {
-    const copy = tr(flightCaseRu, flightCaseEn)
+    const copy = flightCase
     $('#flightStudy').scrollTop = 0
     $('#studyTitle').textContent = copy.trial[0]
     $('#studyTry').textContent = copy.experiment
@@ -168,20 +136,17 @@ export function laboratory(sim, tr, notify, deploy) {
       note = $('#trialNote')
     before.textContent = after.textContent = '…'
     const metres = n =>
-      n.toLocaleString(tr('ru-RU', 'en-US'), {
+      n.toLocaleString('en-US', {
         maximumFractionDigits: 2,
         minimumFractionDigits: 2,
-      }) + tr('\u00a0м', '\u00a0m')
-    note.textContent = tr('Сравниваю дистанции…', 'Comparing distances…')
+      }) + '\u00a0m'
+    note.textContent = 'Comparing distances…'
     const run = (worker = new Worker(blobUrl))
     const fail = () => {
       if (worker !== run) return
       stop()
       before.textContent = after.textContent = '—'
-      note.textContent = tr(
-        'Один из полётов прервался. Проверь модель на вкладке «Полёт».',
-        'A flight stopped. Check the applied model in Flight.',
-      )
+      note.textContent = 'A flight stopped. Check the applied model in Flight.'
     }
     run.onerror = fail
     run.onmessage = ({ data }) => {
@@ -193,14 +158,10 @@ export function laboratory(sim, tr, notify, deploy) {
       const delta = data.after - data.before
       note.textContent =
         Math.abs(delta) < 0.005
-          ? tr(
-              'Одинаковая дистанция с точностью до сантиметра.',
-              'The distances match to the nearest centimetre.',
-            )
+          ? 'The distances match to the nearest centimetre.'
           : delta > 0
-            ? tr('Текущая модель пролетела дальше на ', 'The applied model flew farther by ') +
-              metres(delta)
-            : tr('Текущая модель отстала на ', 'The applied model trailed by ') + metres(-delta)
+            ? 'The applied model flew farther by ' + metres(delta)
+            : 'The applied model trailed by ' + metres(-delta)
     }
     timeout = setTimeout(fail, 3500)
     run.postMessage({ job: 'trial', original, applied: sim.live.bytes })
@@ -228,27 +189,27 @@ export function laboratory(sim, tr, notify, deploy) {
       return
     }
     sel.replaceChildren()
-    for (const [key, ru, en] of tab === 'profile' ? presets : examples)
-      sel.add(new Option(tr(ru, en), key))
+    for (const [key, title] of tab === 'profile' ? presets : examples)
+      sel.add(new Option(title, key))
     sel.value = selection[tab]
     showSource()
   }
   function chart(report) {
     const results = $('#benchResults')
     results.replaceChildren()
-    const unit = tr('мкс', 'µs')
+    const unit = 'µs'
     const tasks = [
-      ['scan', tr('Отбор 1 048 576 объектов', 'Filter 1,048,576 objects')],
-      ['move', tr('Движение 262 144 частиц', 'Move 262,144 particles')],
-      ['route', tr('Путь по сетке 512 × 512', 'Route on a 512 × 512 grid')],
+      ['scan', 'Filter 1,048,576 objects'],
+      ['move', 'Move 262,144 particles'],
+      ['route', 'Route on a 512 × 512 grid'],
     ]
     for (const [id, title] of tasks) {
       const section = document.createElement('div')
       section.className = 'chart'
       const labels = {
-        byte: tr('байты', 'bytes'),
-        packed: tr('биты', 'bits'),
-        manual: tr('биты вручную', 'manual SIMD'),
+        byte: 'bytes',
+        packed: 'bits',
+        manual: 'manual SIMD',
       }
       const names =
         id === 'scan'
@@ -281,14 +242,8 @@ export function laboratory(sim, tr, notify, deploy) {
       results.append(section)
     }
     const note = report
-      ? tr(
-          'Медиана 13 серий после прогрева. Упаковка данных и отрисовка не входят в замер. Сверены все выходные байты.',
-          'Median of 13 warmed batches. Input packing and rendering are excluded. All output bytes matched.',
-        )
-      : tr(
-          'Приостанови тяжёлые задачи и оставь эту вкладку активной.',
-          'Keep this tab active and pause other intensive tasks.',
-        )
+      ? 'Median of 13 warmed batches. Input packing and rendering are excluded. All output bytes matched.'
+      : 'Keep this tab active and pause other intensive tasks.'
     message(note, report ? 'ok' : '', status)
   }
   function start(job) {
@@ -297,13 +252,7 @@ export function laboratory(sim, tr, notify, deploy) {
       field = isBench ? status : result
     const code = src.value
     if (!isBench && code.length > 65536) {
-      message(
-        tr(
-          'Слишком длинная программа. Лимит редактора — 65 536 символов.',
-          'Editor limit: 65,536 characters.',
-        ),
-        'fail',
-      )
+      message('Editor limit: 65,536 characters.', 'fail')
       return
     }
     if (tab === 'profile' && !isBench) {
@@ -312,28 +261,19 @@ export function laboratory(sim, tr, notify, deploy) {
         if (job === 'download') {
           const build = compile(sim.program(code), { simd: supportsSIMD(), maxBytes: 131072 })
           saveFile(build.bytes, 'flight.wasm')
-          message(tr('Сохранён полный модуль полёта.', 'Saved the full flight module.'), 'ok')
+          message('Saved the full flight module.', 'ok')
         } else {
           sim.replace(code)
           drafts.delete('current')
           const ms = (performance.now() - t).toFixed(1),
             size = sim.live.bytes.length
-          message(
-            tr(
-              `Модель применена за ${ms} мс · ${size} байт. Закрой редактор, чтобы продолжить.`,
-              `Applied in ${ms} ms · ${size} bytes. Close the editor to resume.`,
-            ),
-            'ok',
-          )
+          message(`Applied in ${ms} ms · ${size} bytes. Close the editor to resume.`, 'ok')
           $('#undo').disabled = false
         }
       } catch (e) {
         message(
           e instanceof WebAssembly.RuntimeError
-            ? tr(
-                'Код вызвал ошибку или превысил лимит выполнения. Модель не изменена.',
-                'Trap or execution budget exceeded. Flight model unchanged.',
-              )
+            ? 'Trap or execution budget exceeded. Flight model unchanged.'
             : String(e),
           'fail',
         )
@@ -341,20 +281,16 @@ export function laboratory(sim, tr, notify, deploy) {
       return
     }
     measure.disabled = run.disabled = $('#download').disabled = true
-    message(
-      isBench ? tr('Проверяю результаты…', 'Checking results…') : tr('Компиляция…', 'Compiling…'),
-      '',
-      field,
-    )
+    message(isBench ? 'Checking results…' : 'Compiling…', '', field)
     worker = new Worker(blobUrl)
     const fail = text => {
       stop()
       message(text, 'fail', field)
     }
-    worker.onerror = e => fail(e.message || tr('Ошибка в отдельном потоке', 'Worker error'))
+    worker.onerror = e => fail(e.message || 'Worker error')
     worker.onmessage = ({ data }) => {
       if (data.progress) {
-        message(tr('Серия ', 'Batch ') + data.progress + ' / ' + data.total, '', field)
+        message('Batch ' + data.progress + ' / ' + data.total, '', field)
         return
       }
       if (data.error) {
@@ -369,22 +305,16 @@ export function laboratory(sim, tr, notify, deploy) {
       }
       if (job === 'download') {
         saveFile(data.bytes, active + '.wasm')
-        message(tr('Модуль сохранён.', 'Module downloaded.'), 'ok')
+        message('Module downloaded.', 'ok')
         return
       }
       message(
-        tr(
-          `Результат main() — ${data.result} · ${data.size} байт\nСборка ${data.compile.toFixed(2)} мс · Запуск ${data.run.toFixed(2)} мс`,
-          `main() → ${data.result} · ${data.size} bytes\nCompile ${data.compile.toFixed(2)} ms · Run ${data.run.toFixed(2)} ms`,
-        ),
+        `main() → ${data.result} · ${data.size} bytes\nCompile ${data.compile.toFixed(2)} ms · Run ${data.run.toFixed(2)} ms`,
         'ok',
       )
     }
-    timeout = setTimeout(
-      () => fail(tr('Программа остановлена по лимиту времени.', 'Stopped at the time limit.')),
-      isBench ? 45000 : 3500,
-    )
-    worker.postMessage({ job, source: code, language: document.documentElement.lang })
+    timeout = setTimeout(() => fail('Stopped at the time limit.'), isBench ? 45000 : 3500)
+    worker.postMessage({ job, source: code })
   }
   for (const btn of document.querySelectorAll('[data-tab]'))
     btn.onclick = () => showTab(btn.dataset.tab)
@@ -395,19 +325,13 @@ export function laboratory(sim, tr, notify, deploy) {
     drafts.delete('current')
     sel.value = 'current'
     showSource()
-    message(
-      tr(
-        'Возвращена предыдущая версия. Положение корабля сохранено.',
-        'Previous version restored. Ship position retained.',
-      ),
-      'ok',
-    )
+    message('Previous version restored. Ship position retained.', 'ok')
   }
   src.oninput = () => {
     drafts.set(active, src.value)
     if (worker) stop()
     refresh()
-    message(tr('Есть изменения.', 'Edited.'))
+    message('Edited.')
   }
   src.onscroll = sync
   src.onkeydown = e => {
@@ -433,12 +357,7 @@ export function laboratory(sim, tr, notify, deploy) {
     failed() {
       drafts.delete('current')
       selection.profile = 'current'
-      notify(
-        tr(
-          'Ошибка модели. Вернул предыдущий код и сохранил прогресс.',
-          'The model failed. Restored the previous code and kept your progress.',
-        ),
-      )
+      notify('The model failed. Restored the previous code and kept your progress.')
     },
   }
 }

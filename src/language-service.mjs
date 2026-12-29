@@ -1,8 +1,8 @@
 // Analyze only supplied document snapshots. Never evaluate code or open a URI.
-import { analyze, parse, Diagnostic } from './index.mjs'
+import { analyze, Diagnostic } from './index.mjs'
 import { describe, references as termReferences } from './reference.mjs'
 import { sourceScopes } from './scope.mjs'
-import { lex } from './parser.mjs'
+import { lex, parseTokens } from './parser.mjs'
 import { format } from './format.mjs'
 import { guide } from './guide.mjs'
 const keywords =
@@ -19,6 +19,7 @@ const kind = {
   ring: 18,
   text: 15,
   buffer: 18,
+  scratch: 18,
   mask: 18,
   field: 23,
   tensor: 18,
@@ -80,11 +81,19 @@ function problem(e) {
     severity: 1,
   }
 }
-function tokenAt(tokens, p) {
-  return tokens.find(
-    t =>
-      t.line === p.line + 1 && t.col <= p.character + 1 && t.col + t.text.length > p.character + 1,
-  )
+function tokenIndex(tokens, position) {
+  const line = position.line + 1
+  const col = position.character + 1
+  let lo = 0,
+    hi = tokens.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    const t = tokens[mid]
+    if (t.line < line || (t.line === line && t.col <= col)) lo = mid + 1
+    else hi = mid
+  }
+  const t = tokens[lo - 1]
+  return t && t.line === line && col < t.col + t.text.length ? lo - 1 : -1
 }
 
 // A field name, colour or interpolation mode isn't a read of an
@@ -137,6 +146,7 @@ export function projectInfo(units) {
       name,
       source,
       tokens: [],
+      definitions: [],
       symbols: [],
       refs: new Map(),
       members: new Set(),
@@ -162,7 +172,8 @@ export function projectInfo(units) {
     for (const doc of docs.values()) {
       try {
         doc.tokens = lex(doc.source, doc.name)
-        const defs = parse(doc.source, doc.name)
+        const defs = parseTokens(doc.tokens)
+        doc.definitions = defs
         doc.symbols = defs.map(symbol)
         doc.members = memberPositions(defs)
         for (const d of defs) {
@@ -222,24 +233,37 @@ export function projectInfo(units) {
   function service(doc) {
     const { tokens, name, source } = doc
     function declaration(p) {
-      const token = tokenAt(tokens, p)
-      return token && resolve(doc, tokens.indexOf(token))
+      const index = tokenIndex(tokens, p)
+      return index < 0 ? undefined : resolve(doc, index)
     }
     function lookup(p) {
-      const d = declaration(p)
+      return resolvedSymbol(declaration(p))
+    }
+    function resolvedSymbol(d) {
       if (!d) return
       const found = symbol(d)
       if (doc.refs.has(d.id.pos) && d.id.file.name === name)
-        found.detail = d.kind + ' ' + d.id.text + (d.ty ? ': ' + d.ty : '')
+        found.detail =
+          (d.kind === 'scratch' ? 'local buffer' : d.kind) +
+          ' ' +
+          d.id.text +
+          (d.ty ? ': ' + d.ty : '')
       return { ...found, uri: d.id.file.name }
     }
     let descriptions
     function hover(position) {
-      const definition = lookup(position)
+      const index = tokenIndex(tokens, position)
+      if (index < 0) return
+      const definition = resolvedSymbol(resolve(doc, index))
       if (definition) return definition.detail
-      const token = tokenAt(tokens, position)
+      const token = tokens[index]
       if (!token) return
-      descriptions ??= termReferences(source, { globals, locals: doc.refs })
+      descriptions ??= termReferences(source, {
+        globals,
+        locals: doc.refs,
+        tokens,
+        definitions: doc.definitions,
+      })
       const ref = descriptions.get(token.pos)
       const help = ref && describe(ref.key)
       if (help)

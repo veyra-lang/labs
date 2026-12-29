@@ -12,54 +12,49 @@ import { bindInputs } from '../inputs.mjs'
 import { bindControls, startClock } from '../games/device.mjs'
 import { icon } from '../icons.mjs'
 import { library, unpackCopy } from '../library.mjs'
-import { sendTake } from '../courses.mjs'
+import { sendTake, studioRoute } from '../courses.mjs'
 
 const $ = id => document.getElementById(id)
 const text = (id, value) => {
   if ($(id).textContent !== value) $(id).textContent = value
 }
 const games = __GAMES__
-const args = location.hash.slice(1).split('/')
-let ru = args.includes('ru') || (!args.includes('en') && navigator.language.startsWith('ru'))
-try {
-  const locale = localStorage.getItem('veyra-studio-lang')
-  if (!args.includes('ru') && !args.includes('en') && locale) ru = locale === 'ru'
-} catch {}
-const tr = word => String(word).split('|')[+ru] ?? String(word).split('|')[0]
-const lang = () => (ru ? 'ru' : 'en')
+const args = studioRoute(location.hash)
+// A saved project can contain a secondary caption. Preserve the source data.
+const tr = word => String(word).split('|', 1)[0]
 const strings = {
   orchard: [
-    'Orchard run|Абрикосовый сад',
-    '3D platformer|3D-платформер',
-    'Change the height of the spring, or move an entire island. Rewind a missed jump and turn it into a test.|Поменяй силу трамплина или передвинь целый остров. Перемотай неудачный прыжок и преврати его в тест.',
-    'Use A and D or the pad to run. Hold Space or Jump at the first gap. Take all three lights to the gate.|Беги на A и D или кнопками. Перед первой пропастью зажми пробел или «Прыжок». Собери три огонька и доберись до ворот.',
+    'Orchard run',
+    '3D platformer',
+    'Change the height of the spring, or move an entire island. Rewind a missed jump and turn it into a test.',
+    'Use A and D or the pad to run. Hold Space or Jump at the first gap. Take all three lights to the gate.',
   ],
   tidepost: [
-    'Tidepost|Морская почта',
-    'Survival arcade|Аркада на выживание',
-    'Deliver eight letters before the tide turns. Drag a reef into the shipping lane and see how one change affects the voyage.|Собери восемь писем и продержись минуту. Передвинь риф на пути катера и посмотри, как изменится рейс.',
+    'Tidepost',
+    'Survival arcade',
+    'Deliver eight letters before the tide turns. Drag a reef into the shipping lane and see how one change affects the voyage.',
   ],
   prism: [
-    'Prism Foundry|Мастерская призм',
-    'Optical puzzle|Задача со светом',
-    'Aim three beams at the receivers. Place mirrors and splitters to design another puzzle from the same rules.|Направь три луча в приёмники. Переставь зеркала и делители, чтобы придумать свою задачу.',
+    'Prism Foundry',
+    'Optical puzzle',
+    'Aim three beams at the receivers. Place mirrors and splitters to design another puzzle from the same rules.',
   ],
   midnight: [
-    'Night ferry|Ночной паром',
-    'Side view|Вид сбоку',
-    'Jump aboard a moving platform. Draw its path with keyframes and choose where the ferry waits.|Запрыгни на движущуюся платформу. Нарисуй её траекторию и выбери, где паром остановится.',
-    'Move with A and D or the pad. Hold Jump while leaving the first ledge. Find the lights and the gate.|Беги на A и D или кнопками. Перед краем зажми пробел или «Прыжок». Собери огоньки и найди ворота.',
+    'Night ferry',
+    'Side view',
+    'Jump aboard a moving platform. Draw its path with keyframes and choose where the ferry waits.',
+    'Move with A and D or the pad. Hold Jump while leaving the first ledge. Find the lights and the gate.',
   ],
   crossing: [
-    'Signal crossing|Сигнальная переправа',
-    'Switches and doors|Кнопки и барьеры',
-    'Wire a switch to a gate. Group objects into a reusable crossing and move the whole mechanism together.|Свяжи кнопку с воротами. Объедини детали перехода и передвинь весь механизм.',
-    'Use WASD or the pad. Reach the switch before the barrier. Jump over the water.|Двигайся на WASD или кнопками. Нажми выключатель перед барьером. Перепрыгни через воду.',
+    'Signal crossing',
+    'Switches and doors',
+    'Wire a switch to a gate. Group objects into a reusable crossing and move the whole mechanism together.',
+    'Use WASD or the pad. Reach the switch before the barrier. Jump over the water.',
   ],
   sparks: [
-    'Five sparks|Пять искр',
-    'First Veyra script|Первая программа',
-    'A small board with one script. Add a sixth light, change the hit area or make your own rule for the last move.|Одна доска и один файл кода. Добавь шестой огонёк, измени размер кнопки или придумай условие последнего хода.',
+    'Five sparks',
+    'First Veyra script',
+    'A small board with one script. Add a sixth light, change the hit area or make your own rule for the last move.',
   ],
 }
 const stamps = {
@@ -113,11 +108,11 @@ let running = false,
   ended = false,
   dirty = false,
   delay = 0
-const href = (stage, id) => (stage ? 'index.html' : 'play.html') + '#' + id + '/' + lang()
+const href = (stage, id) => (stage ? 'index.html' : 'play.html') + '#' + id
 function writeLink() {
   const position = linkedTick === null ? '' : '/tick/' + linkedTick
   try {
-    history.replaceState(null, '', '#' + game.id + '/' + lang() + position)
+    history.replaceState(null, '', '#' + game.id + position)
   } catch {}
 }
 function reset() {
@@ -177,20 +172,20 @@ function next() {
 function showProgress() {
   const e = vm.exports
   if (game.stage) {
-    text('objective', tr('Reach the gate|Доберись до ворот'))
-    text('progress', tr('Lights |Огоньки ') + e.lights.value + '/' + e.required.value)
+    text('objective', 'Reach the gate')
+    text('progress', 'Lights ' + e.lights.value + '/' + e.required.value)
   } else if (game.id === 'tidepost') {
-    text('objective', tr('Time left |До финиша ') + e.seconds.value + tr(' s| с'))
-    text('progress', tr('Mail |Письма ') + e.mail.value + '/' + e.target.value)
-    text('condition', tr('Hull |Корпус ') + e.hearts.value)
-    text('charge', tr('Boost |Рывок ') + e.charge.value + '%')
+    text('objective', 'Time left ' + e.seconds.value + ' s')
+    text('progress', 'Mail ' + e.mail.value + '/' + e.target.value)
+    text('condition', 'Hull ' + e.hearts.value)
+    text('charge', 'Boost ' + e.charge.value + '%')
   } else if (game.id === 'prism') {
-    text('objective', tr('Match colours|Совмести цвета'))
-    text('progress', tr('Receivers |Приёмники ') + e.locked.value + '/' + e.required.value)
-    text('condition', tr('Turns |Ходы ') + e.moves.value)
+    text('objective', 'Match colours')
+    text('progress', 'Receivers ' + e.locked.value + '/' + e.required.value)
+    text('condition', 'Turns ' + e.moves.value)
   } else {
-    text('objective', tr('Light every stud|Зажги все кнопки'))
-    text('progress', tr('Lit |Горит ') + e.lit.value + '/' + e.playObjects.value)
+    text('objective', 'Light every stud')
+    text('progress', 'Lit ' + e.lit.value + '/' + e.playObjects.value)
   }
 }
 function draw() {
@@ -198,18 +193,18 @@ function draw() {
   dirty = false
   const frame = stage ? null : readFrame(game.project, vm)
   if (stage) stage.render({ follow: false, time: tick / game.hz })
-  else painter.draw(frame, { language: lang() })
+  else painter.draw(frame)
   if (live) showProgress()
   const span = $('seek')
   span.max = String(Math.max(best, 1))
   span.value = String(tick)
   span.disabled = !best
   span.style.setProperty('--play', (tick / Math.max(1, best)) * 100 + '%')
-  text('time', (tick / game.hz).toFixed(2) + tr(' s| с'))
-  text('ticks', tr('Tick |Шаг ') + tick)
+  text('time', (tick / game.hz).toFixed(2) + ' s')
+  text('ticks', 'Tick ' + tick)
   if (ended) {
     const won = stage ? !!vm.exports.won.value : frame.result === 'won'
-    text('state', tr(won ? 'Completed|Успех' : 'Try again|Ещё попытка'))
+    text('state', won ? 'Completed' : 'Try again')
   }
 }
 function update() {
@@ -223,7 +218,7 @@ function update() {
   outer.dataset.panel = game.stage ? 'stage' : pad.querySelector('button') ? 'controls' : 'pointer'
   pad.hidden = outer.dataset.panel !== 'controls' || !playing
   $('interact').hidden = live && running && !ended
-  text('interact', tr(live ? 'New attempt|С начала' : 'Take control|Играть самому'))
+  text('interact', live ? 'New attempt' : 'Take control')
   $('take').hidden = !live || tick === 0
   if (live) showProgress()
   $('mission').hidden = !live
@@ -235,37 +230,22 @@ function update() {
   text('name', tr(copy[0]))
   const atLink = !live && !running && linkedTick !== null
   const linkedHint =
-    tr('Tick |Шаг ') +
+    'Tick ' +
     tick +
-    tr(
-      ended
-        ? '. Press Enter to inspect this finish.|. Нажми Enter, чтобы разобрать финиш.'
-        : '. Press Enter to take control from here.|. Нажми Enter, чтобы продолжить с этого момента.',
-    )
+    (ended ? '. Press Enter to inspect this finish.' : '. Press Enter to take control from here.')
   text('hint', atLink ? linkedHint : tr(live ? (copy[3] ?? game.project.instructions) : copy[2]))
-  text(
-    'state',
-    tr(
-      live
-        ? running
-          ? 'Your run|Моя попытка'
-          : 'Paused|Пауза'
-        : running
-          ? 'Replay|Повтор'
-          : 'Paused|Пауза',
-    ),
-  )
+  text('state', live ? (running ? 'Your run' : 'Paused') : running ? 'Replay' : 'Paused')
   $('pause').replaceChildren(icon(running ? 'pause' : 'play'))
-  const title = tr(running ? 'Pause|Пауза' : 'Continue|Продолжить')
+  const title = running ? 'Pause' : 'Continue'
   $('pause').setAttribute('aria-label', title)
   $('pause').title = title
   $('edit').href = href(game.stage, game.id)
   $('blank2').href = href(false, 'empty')
   $('blank3').href = href(true, 'empty')
   $('make-map').href = href(true, 'chart')
-  $('rollback').href = 'rollback.html#' + lang()
+  $('rollback').href = 'rollback.html'
   $('manual').href =
-    'https://veyra-lang.github.io/veyra/guide/' + (game.stage ? 'studio' : 'game-editor') + '.html'
+    'https://veyra-lang.github.io/engine/guide/' + (game.stage ? 'studio' : 'game-editor') + '.html'
   viewport.setAttribute('aria-label', tr(copy[0]))
   for (const b of $('examples').children)
     b.setAttribute('aria-pressed', String(b.dataset.key === game.id))
@@ -283,7 +263,7 @@ function bind() {
   controls?.dispose()
   const enabled = () => live && running && !ended && !$('projects').open
   if (stage) {
-    controls = bindInputs($('touch'), { active: enabled, side: game.project.mode === '2d', ru })
+    controls = bindInputs($('touch'), { active: enabled, side: game.project.mode === '2d' })
   } else {
     controls = bindControls({
       project: game.project,
@@ -332,7 +312,6 @@ function choose(nextGame, position = null) {
       viewport.append(canvas)
       canvas.tabIndex = -1
       painter = createPainter(canvas, game.project, {
-        language: lang(),
         letterbox: '#111b20',
         reducedMotion: reduce.matches,
       })
@@ -347,10 +326,7 @@ function choose(nextGame, position = null) {
     } else {
       if (position !== null) {
         $('status').hidden = false
-        text(
-          'status',
-          tr('Use a whole tick from 0 to |Укажи целый номер шага от 0 до ') + best + '.',
-        )
+        text('status', 'Use a whole tick from 0 to ' + best + '.')
       }
       update()
     }
@@ -361,15 +337,6 @@ function choose(nextGame, position = null) {
   }
 }
 function populate() {
-  document.documentElement.lang = lang()
-  $('locale').textContent = ru ? 'EN' : 'RU'
-  $('locale').title = ru ? 'English' : 'Русский'
-  for (const el of document.querySelectorAll('[data-t]')) el.textContent = tr(el.dataset.t)
-  for (const el of document.querySelectorAll('[data-title]')) {
-    const name = tr(el.dataset.title)
-    el.title = name
-    el.setAttribute('aria-label', name)
-  }
   $('again').replaceChildren(icon('reset'))
   $('examples').replaceChildren()
   for (const game of games) {
@@ -394,16 +361,6 @@ function populate() {
     b.onclick = () => choose(game)
     $('examples').append(b)
   }
-}
-$('locale').onclick = () => {
-  ru = !ru
-  try {
-    localStorage.setItem('veyra-studio-lang', lang())
-  } catch {}
-  writeLink()
-  populate()
-  bind()
-  update()
 }
 $('pause').onclick = () => {
   if (ended || tick >= 36000) {
@@ -465,19 +422,18 @@ $('recent').onclick = async () => {
       title.textContent = tr(file.name)
       const detail = document.createElement('small')
       detail.textContent =
-        tr(file.kind === 'stage' ? 'Stage|Сцена' : 'Board|Поле') +
+        (file.kind === 'stage' ? 'Stage' : 'Board') +
         ' · ' +
-        new Date(file.time).toLocaleString(lang()) +
+        new Date(file.time).toLocaleString('en') +
         ' · ' +
         file.id.slice(0, 6) +
-        (file.draft ? tr(' · code draft| · черновик кода') : '')
+        (file.draft ? ' · code draft' : '')
       a.append(title, detail)
       list.append(a)
     }
     if (!files.length)
-      list.textContent = tr(
-        'Your first edit will appear here. Download a copy to move it to another device.|Здесь появится твой первый проект. Чтобы перенести его на другое устройство, скачай копию.',
-      )
+      list.textContent =
+        'Your first edit will appear here. Download a copy to move it to another device.'
   } catch (error) {
     list.textContent = String(error)
   }
@@ -489,29 +445,20 @@ $('pick').onchange = async e => {
   e.target.value = ''
   if (!file) return
   try {
-    if (file.size > prefabLimits.projectBytes)
-      throw Error(tr('Choose a project under 8 MiB.|Выбери проект до 8 МиБ.'))
+    if (file.size > prefabLimits.projectBytes) throw Error('Choose a project under 8 MiB.')
     const { data, draft } = unpackCopy(JSON.parse(await file.text()))
     if (data.format === 'veyra.scene.1' && file.size > prefabLimits.fileBytes)
-      throw Error(tr('Choose a scene under 6 MiB.|Выбери сцену до 6 МиБ.'))
+      throw Error('Choose a scene under 6 MiB.')
     const linked = data.format === projectFormat
     const stage = data.format === 'veyra.scene.1' || linked
     if (!stage && data.format !== 'veyra.game.1')
-      throw Error(
-        tr(
-          'Open a scene or game JSON file. Import recordings inside the editor.|Открой JSON сцены или игры. Записи открываются в редакторе.',
-        ),
-      )
+      throw Error('Open a scene or game JSON file. Import recordings inside the editor.')
     const project = linked ? readProject(data) : stage ? readScene(data) : readGame(data)
     const shelf = await stores[stage ? 0 : 1]
     shelf.activate()
     shelf.save(project, draft)
     if (!(await shelf.flush()))
-      throw Error(
-        tr(
-          'Unable to store this file. Open it in the editor directly.|Хранилище недоступно. Открой файл в редакторе.',
-        ),
-      )
+      throw Error('Unable to store this file. Open it in the editor directly.')
     location.assign(href(stage, 'draft/' + shelf.id))
   } catch (error) {
     problem(error)
@@ -559,17 +506,17 @@ new ResizeObserver(() => {
   dirty = true
 }).observe(viewport)
 function openLink(parts) {
-  const [id, locale, action, number] = parts
-  if (locale === 'en' || locale === 'ru') ru = locale === 'ru'
+  const [id, ...suffix] = parts
+  const [action, number] = suffix
   const selected = games.find(sample => sample.id === id)
-  const valid = selected && parts.length === 4 && ['ru', 'en'].includes(locale)
+  const valid = selected && suffix.length === 2
   populate()
   choose(selected ?? games[0], action === 'tick' ? (valid ? number : '') : null)
   // All six projects fit in the selector. Keep the viewport steady on
-  // launch so narrow screens start at the header and language switch.
+  // launch so narrow screens start at the header.
 }
 openLink(args)
-window.addEventListener('hashchange', () => openLink(location.hash.slice(1).split('/')))
+window.addEventListener('hashchange', () => openLink(studioRoute(location.hash)))
 startClock({
   active: () => running && !document.hidden,
   frequency: () => game.hz,

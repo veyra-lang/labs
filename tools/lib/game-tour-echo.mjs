@@ -12,7 +12,7 @@ export async function echo(ui) {
   for (let stage = 1; stage <= 3; stage++) {
     const gates = stage === 3 ? 3 : 2
     for (let i = 0; i < gates; i++) {
-      await travel('#plate' + i, /Круг нажат|Plate held/)
+      await travel('#plate' + i, /Plate held/)
       await tap('#cut')
       if (i === 0 && stage === 1) {
         await tap('#wait')
@@ -23,30 +23,30 @@ export async function echo(ui) {
       }
     }
     if (stage > 1) {
-      await travel('#meeting', /Нажми на выход|Choose the exit/)
+      await travel('#meeting', /Choose the exit/)
       await tap('#exit')
       await shot('courier-' + stage)
-      await wait('#cue', /Курьер вернулся|Courier back/)
+      await wait('#cue', /Courier back/)
       await tap('#cut')
-      await travel('#diamond', /Передай алмаз|Hand over/)
+      await travel('#diamond', /Hand over/)
       await tap('#meeting')
-      await wait('#cue', /Алмаз у курьера|courier has the gem/)
+      await wait('#cue', /courier has the gem/)
       await shot('handover-' + stage)
     } else await tap('#diamond')
-    await wait('#cue', /Алмаз твой|Diamond secured/)
+    await wait('#cue', /Diamond secured/)
     await check()
     await shot('success-' + stage)
     if (stage === 3) {
       await tap('#viewReels')
       await el('#filmArchive').waitFor()
-      await match('#filmFrame', /курьера|courier/)
+      await match('#filmFrame', /courier/)
       const handover = +(await el('#filmTime').inputValue())
       await shot('relay-tick')
       await tap('#findDiamond')
-      await match('#filmFrame', /героя|actor/)
+      await match('#filmFrame', /actor/)
       assert.ok(+(await el('#filmTime').inputValue()) < handover)
       await tap('#findRelay')
-      await match('#filmFrame', /курьера|courier/)
+      await match('#filmFrame', /courier/)
       await tap('#findExit')
       const last = +(await el('#filmTime').inputValue())
       await tap('#watchTake')
@@ -70,10 +70,10 @@ export async function echo(ui) {
           assert.deepEqual(data.result.opened, [1, 1, 1])
         },
       })
-      await wait('#cue', /Алмаз твой|Diamond secured/)
+      await wait('#cue', /Diamond secured/)
     }
     await tap('#cut')
   }
-  await match('#cue', /круг 1|plate 1/)
+  await match('#cue', /plate 1/)
   return { acts: 3, handovers: 2, waitFromStart: true, record }
 }

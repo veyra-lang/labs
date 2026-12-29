@@ -149,17 +149,17 @@ test('cosine ranking matches brute force, ignores zero vectors and keeps stable 
   assert.throws(() => vectorIndex([NaN], 1))
 })
 test('search term frequency, Unicode normalization and repeated queries', () => {
-  const docs = ['Море и небо', 'море море', 'кофе', 'café', '', 'море']
+  const docs = ['Αβγδ λ ηθικ', 'αβγδ αβγδ', 'μνξπ', 'café', '', 'αβγδ']
   const s = textIndex(docs)
-  const observed = s.search('МОРЕ')
+  const observed = s.search('ΑΒΓΔ')
   assert.deepEqual(
     observed.map(r => r.index),
     [1, 5, 0],
   )
   assert.equal(s.search('cafe\u0301')[0].index, 3)
-  assert.deepEqual(s.search('море море'), observed)
+  assert.deepEqual(s.search('αβγδ αβγδ'), observed)
   assert.deepEqual(s.search('inexistent'), [])
-  assert.ok(s.search('небо кофе')[0].score > 0)
+  assert.ok(s.search('ηθικ μνξπ')[0].score > 0)
 })
 test('join preserves duplicate order, null semantics and counts beyond i32 without allocating the Cartesian product', () => {
   const x = auditJoin([1, '1', 1, 3, NaN], [1, 1, '1', null], { limit: 4 })
@@ -175,8 +175,8 @@ test('join preserves duplicate order, null semantics and counts beyond i32 witho
 })
 test('line diff round-trips both sides and has minimal edit count on independent dynamic programming cases', () => {
   for (let n = 0; n < 80; n++) {
-    const a = many(rand(17), () => ['🙂\n', 'A\r\n', 'Б\n', '\n'][rand(4)])
-    const b = many(rand(17), () => ['🙂\n', 'A\r\n', 'Б\n', '\n'][rand(4)])
+    const a = many(rand(17), () => ['🙂\n', 'A\r\n', 'Δ\n', '\n'][rand(4)])
+    const b = many(rand(17), () => ['🙂\n', 'A\r\n', 'Δ\n', '\n'][rand(4)])
     const result = diffLines(a.join(''), b.join(''))
     for (const [text, skip] of [
       [a, 'insert'],

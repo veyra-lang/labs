@@ -48,11 +48,7 @@ export function takeControls(api, route) {
     if (loop.replayable && loop.tick > 0) return { commands: loop.commands(), before: doc.level }
     const path = route()
     if (path) return { commands: expandInputs(path), before: doc.level }
-    throw Error(
-      tr(
-        'Play from the start to record your own input.|Сыграй с начала, чтобы записать свои действия.',
-      ),
-    )
+    throw Error('Play from the start to record your own input.')
   }
   function trial() {
     return (
@@ -65,19 +61,13 @@ export function takeControls(api, route) {
     )
   }
   function update() {
-    pin.textContent = tr(saved ? 'Unpin run|Открепить' : 'Pin run|Запомнить')
-    compare.textContent = tr(
-      trial() ? 'Try 250 points|Если дать 250 очков' : 'Compare runs|Сравнить',
-    )
+    pin.textContent = saved ? 'Unpin run' : 'Pin run'
+    compare.textContent = trial() ? 'Try 250 points' : 'Compare runs'
     summary.textContent = saved
-      ? saved.before.name + ' · ' + saved.commands.length + tr(' ticks pinned| шагов в памяти')
+      ? saved.before.name + ' · ' + saved.commands.length + ' ticks pinned'
       : trial()
-        ? tr(
-            'Replay with 250 points per light instead of 100. Your script stays intact.|Повтор с наградой 250 очков вместо 100. Код останется прежним.',
-          )
-        : tr(
-            'Pin a run, change a rule and compare before applying.|Запомни попытку, измени правило и сравни до применения.',
-          )
+        ? 'Replay with 250 points per light instead of 100. Your script stays intact.'
+        : 'Pin a run, change a rule and compare before applying.'
   }
   function pinRun() {
     api.pause()
@@ -105,7 +95,7 @@ export function takeControls(api, route) {
       after,
       save,
       hz: 120,
-      label: demo ? tr('100 or 250 per light|100 или 250 за огонёк') : before.name,
+      label: demo ? '100 or 250 per light' : before.name,
       makeTest: (inputs, state, key) => testForTake(after, inputs, state, key),
     })
   }
@@ -113,19 +103,9 @@ export function takeControls(api, route) {
     api.pause()
     const own = doc.game.loop.tick > 0
     if (!saved && own && !doc.game.loop.replayable)
-      throw Error(
-        tr(
-          'Record from the start after changing the rules.|После изменения правил начни запись с начала.',
-        ),
-      )
+      throw Error('Record from the start after changing the rules.')
     const { before, commands } = saved ?? input()
-    const source = tr(
-      saved
-        ? 'Pinned run|Закреплённая запись'
-        : own
-          ? 'Current run|Своя попытка'
-          : 'Example run|Пример',
-    )
+    const source = saved ? 'Pinned run' : own ? 'Current run' : 'Example run'
     openTiming({
       project: before,
       commands,

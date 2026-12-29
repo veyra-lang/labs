@@ -4,10 +4,8 @@ export const entries = [
   [
     'play',
     'Skyline Rush',
-    'Предел неба',
     'Flight racing',
     'Train a pilot over an alien ocean, shrink its weights to 244 bytes and put it in the cockpit.',
-    'Обучи нейропилота над океаном, сожми веса до 244 байт и передай ему управление.',
     '#0c142a',
     '#75f9ee',
     'russo-one',
@@ -15,10 +13,8 @@ export const entries = [
   [
     'islands',
     'Skyloam',
-    'Сады ветра',
     'Voxel sandbox',
     'Guide the wind through a garden, ride it to the next island and rewind a missed turn. Build your own route above the clouds.',
-    'Настрой поток ветра, поймай его планером и развези пыльцу по островам. Не попал в кольцо — перемотай полёт.',
     '#243128',
     '#f3d982',
     'cormorant-garamond',
@@ -26,10 +22,8 @@ export const entries = [
   [
     'rail',
     'Last Train Home',
-    'Последний поезд',
     'Rail dispatch',
     'Three towns, one junction. Turn the switches in time to get everyone home.',
-    'Три станции и один узел. Переводи стрелки и отправляй поезда домой.',
     '#183d36',
     '#ffe980',
     'comfortaa',
@@ -37,10 +31,8 @@ export const entries = [
   [
     'echo',
     'Second Take',
-    'Второй дубль',
     'Time-loop heist',
     'You have twelve seconds to rob a bank. Hire your past selves.',
-    'На ограбление есть 12 секунд. Доверь часть работы себе из прошлого.',
     '#151514',
     '#ffc959',
     'oswald',
@@ -48,10 +40,8 @@ export const entries = [
   [
     'runes',
     'Runeweaver',
-    'Книга рун',
     'Gesture duel',
     'Teach a spellbook your handwriting, then draw your way out of a duel.',
-    'Научи книгу своему почерку, затем сразись с чудовищем, рисуя заклинания.',
     '#191329',
     '#f6cc80',
     'cormorant-garamond',
@@ -59,10 +49,8 @@ export const entries = [
   [
     'deep',
     'Below the Blue',
-    'Ниже света',
     'Underwater photography',
     'Switch off your lamp. The creature you came to photograph glows in the dark.',
-    'Выключи фонарь. Твоя цель светится только в темноте.',
     '#031827',
     '#77ffed',
     'unbounded',
@@ -70,10 +58,8 @@ export const entries = [
   [
     'silk',
     'Red Thread',
-    'Алая нить',
     'Momentum platformer',
     'Hook your scarf onto a pine and swing across a valley painted in ink.',
-    'Зацепись шарфом за сосну и перелети через долину, написанную тушью.',
     '#302b29',
     '#f15841',
     'caveat',
@@ -81,10 +67,8 @@ export const entries = [
   [
     'glass',
     'Prism Abbey',
-    'Цветной свет',
     'Optics puzzle',
     'Turn mirrored tiles until every window gets the exact colour it needs.',
-    'Поворачивай зеркала и смешивай свет, пока все окна не загорятся нужным цветом.',
     '#18223d',
     '#ffc771',
     'literata',
@@ -92,10 +76,8 @@ export const entries = [
   [
     'frost',
     'Winter Post',
-    'Зимняя почта',
     'Tower defence',
     'Guard the winter mail route. Where you build determines how long the raiders stay in range.',
-    'Защити зимний почтовый тракт. Выбирай место для каждой башни с учётом дальности выстрела.',
     '#142844',
     '#ffdc7f',
     'press-start-2p',
@@ -103,10 +85,8 @@ export const entries = [
   [
     'cards',
     'Borrowed Crown',
-    'Чужая корона',
     'Card strategy',
     'Pass a law to strip the king of his powers. Remember, you have to obey it too.',
-    'Прими закон, чтобы лишить короля силы. И не забудь, что закон действует и на тебя.',
     '#1d1816',
     '#f3ce89',
     'cormorant-garamond',
@@ -114,10 +94,8 @@ export const entries = [
   [
     'radio',
     'Dead Air',
-    'Мёртвый эфир',
     'Radio mystery',
     'Tune three distress signals and use their bearings to find a missing vessel.',
-    'Настройся на три сигнала бедствия и найди пропавшее судно по пеленгам.',
     '#2c231b',
     '#ffb748',
     'ibm-plex-mono',
@@ -125,10 +103,8 @@ export const entries = [
   [
     'link',
     'Wire room',
-    'Линия связи',
     'Networking',
     'Try a WebRTC echo or an in-tab channel. Measure TCP, UDP, HTTP and WebSocket on your machine.',
-    'Испытай WebRTC или обмен внутри вкладки. Сравни с локальными измерениями TCP, UDP, HTTP и WebSocket.',
     '#151a23',
     '#a5ef68',
     'ibm-plex-mono',
@@ -136,10 +112,8 @@ export const entries = [
   [
     'wind',
     'Wind Works',
-    'Аэротруба',
     'Fluid mechanics',
     'Draw an obstacle in a current and watch the wake break into vortices.',
-    'Нарисуй препятствие и посмотри, как за ним образуются вихри.',
     '#081e2f',
     '#40f3ce',
     'ibm-plex-mono',
@@ -147,10 +121,8 @@ export const entries = [
   [
     'loop',
     'Pocket Circuit',
-    'Общая линия',
     'Logic analyser',
     'Move eight packets through one wire. Catch a collision and compare your fix with the cheapest legal schedule.',
-    'Передай восемь пакетов по одной линии. Устрани конфликт и сравни свой план с самым экономным.',
     '#181915',
     '#f9af4e',
     'oswald',
@@ -158,10 +130,8 @@ export const entries = [
   [
     'rows',
     'Million Rows',
-    'Миллион строк',
     'Local analytics',
     'Combine filters over a million rows or bring a CSV. Export the exact matching records.',
-    'Фильтруй миллион строк или открой свой CSV. Выгрузи совпадения.',
     '#152821',
     '#a7ee87',
     'manrope',
@@ -169,10 +139,8 @@ export const entries = [
   [
     'ink',
     'Ink Engine',
-    'Мастерская туши',
     'Plotter graphics',
     'Convert a photo into pen strokes and download a vector drawing sized for paper.',
-    'Преобразуй фотографию в штрихи и сохрани векторный рисунок для печати.',
     '#252220',
     '#ecca8c',
     'literata',
@@ -180,10 +148,8 @@ export const entries = [
   [
     'orbit',
     'Tidal Arms',
-    'Приливные рукава',
     'Gravitation',
     'Change the orbit of two galactic cores and watch them pull stars into tidal tails.',
-    'Меняй орбиты двух галактических ядер и наблюдай за приливными хвостами звёзд.',
     '#080d1b',
     '#a8c4ff',
     'unbounded',
@@ -191,10 +157,8 @@ export const entries = [
   [
     'routes',
     'Last Mile',
-    'Последняя миля',
     'Route planning',
     'Close a bridge, change a deadline and see which stops your couriers can still reach.',
-    'Закрой мост, измени сроки и узнай, к каким адресам ещё успеют курьеры.',
     '#102b36',
     '#5edfb8',
     'manrope',
@@ -202,10 +166,8 @@ export const entries = [
   [
     'sound',
     'Deep Frequency',
-    'Чистая частота',
     'Audio restoration',
     'Find a persistent hum, isolate it and listen to what the filter removes.',
-    'Найди гул в записи и послушай отдельно то, что убирает фильтр.',
     '#12151f',
     '#b7abff',
     'ibm-plex-mono',
@@ -213,10 +175,8 @@ export const entries = [
   [
     'stack',
     'Night Stack',
-    'Ночная серия',
     'Computational photography',
     'Align a burst of night shots and compare the result with a single exposure.',
-    'Совмести серию ночных кадров и сравни результат с одиночным снимком.',
     '#181526',
     '#d7bdff',
     'oswald',
@@ -224,10 +184,8 @@ export const entries = [
   [
     'attention',
     'Attention Atlas',
-    'Карта внимания',
     'Machine learning',
     'Change a token and inspect exactly which earlier values reach the output.',
-    'Замени токен и проследи, как меняется вклад предыдущих значений в результат.',
     '#211736',
     '#ffacdf',
     'unbounded',
@@ -235,10 +193,8 @@ export const entries = [
   [
     'draw',
     'Shape School',
-    'Чертёжная доска',
     'Local classifier',
     'Sketch a diagram. Correct the model as you draw, then keep the editable shapes.',
-    'Набросай схему. Исправляй модель по ходу рисования и сохрани фигуры.',
     '#192838',
     '#86e3ff',
     'caveat',
@@ -246,10 +202,8 @@ export const entries = [
   [
     'loom',
     'Handloom',
-    'Ткацкая мастерская',
     'Textile design',
     'Draw a weave, see every crossing and find long floats before threading a loom.',
-    'Создай узор ткани и найди длинные протяжки до заправки станка.',
     '#3f1e28',
     '#ffb887',
     'cormorant-garamond',
@@ -259,11 +213,9 @@ const secondWave = [
   {
     id: 'voice',
     name: 'Silent Words',
-    ru: 'Слова без звука',
     genre: 'Visual dictionary',
     pitch:
       'Teach a local model lip movements or lettering with the ink hidden. Save the dictionary and check a fresh take.',
-    hint: 'Обучи модель по движению губ или ручки без видимых чернил. Перенеси словарь и проверь новый дубль.',
     bg: '#171c2a',
     accent: '#83ebd4',
     face: 'unbounded',
@@ -273,11 +225,9 @@ const secondWave = [
   {
     id: 'islet',
     name: 'Headlands',
-    ru: 'Береговая линия',
     genre: 'Terrain studio',
     pitch:
       'Carve a sea arch. Switch between blocks, facets and weathered rock without changing the underlying coast.',
-    hint: 'Вырежи арку в скале. Сравни блоки, грани и плавные склоны на одном и том же берегу.',
     bg: '#151f23',
     accent: '#f2cd84',
     face: 'literata',
@@ -287,10 +237,8 @@ const secondWave = [
   {
     id: 'chess',
     name: 'The Brass File',
-    ru: 'Латунная вертикаль',
     genre: 'Chess studio',
     pitch: 'Play a full game or inspect the line that makes a move illegal.',
-    hint: 'Сыграй партию или разбери линию, из-за которой ход невозможен.',
     bg: '#112a2c',
     accent: '#ffd085',
     face: 'literata',
@@ -299,11 +247,9 @@ const secondWave = [
   },
   {
     id: 'maze',
-    name: 'Floor Minus One',
-    ru: 'Этаж −1',
+    name: 'Backstage',
     genre: 'Shifting labyrinth',
     pitch: 'Mark the walls of a changing maze. Find a way back when the corridors start to repeat.',
-    hint: 'Оставляй метки на стенах и ищи выход из меняющегося лабиринта.',
     bg: '#25271b',
     accent: '#fff1a7',
     face: 'ibm-plex-mono',
@@ -313,11 +259,9 @@ const secondWave = [
   {
     id: 'coral',
     name: 'Coral Atlas',
-    ru: 'Коралловый атлас',
     genre: 'Complex dynamics',
     pitch:
       'Pick one point in the Mandelbrot set. Explore the Julia set it defines, down to the limits of double precision.',
-    hint: 'Отметь точку Мандельброта, открой связанное множество Жюлиа и исследуй его с двойной точностью.',
     bg: '#091f35',
     accent: '#ffc497',
     face: 'literata',
@@ -327,11 +271,9 @@ const secondWave = [
   {
     id: 'bulb',
     name: 'The Eighth Fold',
-    ru: 'Восьмая степень',
     genre: 'Fractal flight',
     pitch:
       'Pilot a camera through a three-dimensional fractal. Change its power and cut through its interior.',
-    hint: 'Исследуй трёхмерный фрактал, меняй степень и рассмотри срез изнутри.',
     bg: '#161622',
     accent: '#c4f188',
     face: 'unbounded',
@@ -341,7 +283,6 @@ const secondWave = [
   {
     id: 'parallax',
     name: 'Depth Studio',
-    ru: 'Мастерская глубины',
     genre: '3D photography',
     bg: '#161b21',
     accent: '#94d6ff',
@@ -350,12 +291,10 @@ const secondWave = [
     url: 'd/parallax/',
     pitch:
       'Turn a local photo into a perspective mesh. Brush a depth map, move the camera and inspect hidden surfaces.',
-    hint: 'Собери объёмную сцену из снимка. Уточни глубину кистью, сдвинь камеру и проверь, что открылось за предметами.',
   },
   {
     id: 'verse',
     name: 'Verse Lab',
-    ru: 'Школа текста',
     genre: 'Tiny transformer',
     bg: '#211f2a',
     accent: '#f8cc80',
@@ -364,17 +303,14 @@ const secondWave = [
     url: 'd/verse/',
     pitch:
       'Train a tiny transformer from scratch, follow attention through a sentence and check it on unseen text.',
-    hint: 'Обучи маленький трансформер с нуля, проследи внимание между символами и проверь его на новом тексте.',
   },
 
   {
     id: 'bridge',
     name: 'Paper Bridge',
-    ru: 'Бумажный мост',
     genre: 'Physics puzzle',
     pitch:
       'Fold paper beams, send a toy train across the gap and rewind to find the first weak joint.',
-    hint: 'Сложи бумажные балки, пусти игрушечный поезд и перемотай испытание до первого прогиба.',
     bg: '#15333c',
     accent: '#ffb35f',
     face: 'literata',
@@ -383,13 +319,11 @@ const secondWave = [
   },
 ]
 export const preview = []
-const launch = entries.map(([id, name, ru, genre, pitch, hint, bg, accent, face], index) => ({
+const launch = entries.map(([id, name, genre, pitch, bg, accent, face], index) => ({
   id,
   name,
-  ru,
   genre,
   pitch,
-  hint,
   bg,
   accent,
   face,
@@ -399,5 +333,5 @@ const launch = entries.map(([id, name, ru, genre, pitch, hint, bg, accent, face]
 }))
 export const catalog = [...launch, ...secondWave].map((meta, i) => {
   const updated = notes[meta.id]
-  return { ...meta, index: i + 1, ...(updated ? { pitch: updated.pitch, hint: updated.ru } : {}) }
+  return { ...meta, index: i + 1, ...(updated ? { pitch: updated.pitch } : {}) }
 })

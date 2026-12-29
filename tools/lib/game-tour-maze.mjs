@@ -10,8 +10,8 @@ function explorer() {
   let stage = -1
   const offsets = [-16, 1, 16, -1]
   return async ({ text, el }, buttons) => {
-    const [direction, file, row] = (await text('#compass')).match(/[NESWСВЮЗ]|[A-P]|[0-9]{2}/g)
-    const facing = 'NESWСВЮЗ'.indexOf(direction) % 4
+    const [direction, file, row] = (await text('#compass')).match(/[NESW]|[A-P]|[0-9]{2}/g)
+    const facing = 'NESW'.indexOf(direction) % 4
     const here = file.charCodeAt(0) - 65 + Number(row) * 16
     const phase = Number((await text('#tally'))[0])
     if (phase !== stage) {

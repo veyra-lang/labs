@@ -71,7 +71,7 @@ test('Pages builds a deterministic opt-in Studio layer and retains its inline sc
   const read = name => readFileSync(join(dir, name))
   const write = (name, body) => writeFileSync(join(dir, name), body)
   const html =
-    '<html><head><meta charset="utf-8"></head><body><a id="manual"></a><script type="text/plain">credits</script><script>window.message = "граница"</script></body></html>'
+    '<html><head><meta charset="utf-8"></head><body><a id="manual"></a><script type="text/plain">credits</script><script>window.message = "Edge · ✧ · 🔭"</script></body></html>'
   const bytes = gzipSync(protect(html))
   for (const name of pages) {
     write(name, protect(html))

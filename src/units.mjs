@@ -30,6 +30,8 @@ export function emitUnits(compiler, input, options = {}, target = 'wasm') {
     if (target === 'program') return { code: compiler.emitC(source, options) }
     if (target === 'inspect') return compiler.inspect(source, options)
     if (target !== 'wasm') throw new TypeError('Unknown Veyra output.')
+    if (options.metadata === false && !options.tests)
+      return compiler.compileDetached(source, options)
     return compiler.compile(source, options)
   } catch (error) {
     if (error.name === 'CompilerDiagnostic') {

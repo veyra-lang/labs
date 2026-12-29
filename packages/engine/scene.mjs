@@ -367,7 +367,8 @@ function regressionSource(inputs, state, entry, names) {
   const head = []
   const program = ['pub fn ' + entry + '() -> int {', '    start()']
   if (commands.length <= 24) {
-    for (const [code, ticks] of commands) program.push('    hold(' + code + ', ' + ticks + ')')
+    for (const [code, ticks] of commands)
+      program.push('    hold(' + code + ', ' + ticks + ')')
   } else {
     const take = recordingBuffer(names, commands, true)
     head.push(take.source, '')

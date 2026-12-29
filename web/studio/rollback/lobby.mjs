@@ -8,22 +8,18 @@ const node = (tag, text, kind) => {
   return n
 }
 const errors = {
-  signal:
-    'Use the complete offer or answer for this invitation.|Нужен полный текст приглашения или ответа для этой пары.',
+  signal: 'Use the complete offer or answer for this invitation.',
   candidates:
-    'No local address found. Try the tab option or check whether local connections are allowed.|Локальный адрес недоступен. Проверь разрешение на локальные соединения или используй вкладки.',
-  gather:
-    'The browser could not collect local addresses. Try tabs instead.|Браузер не смог получить локальные адреса. Попробуй вкладки.',
-  busy: 'This room is already full or playing.|В комнате уже все места заняты или началась игра.',
-  game: 'The rules differ. Open the same version of the game on every device.|Правила отличаются. Открой одну версию игры на всех устройствах.',
-  room: 'Wait for every player to join.|Дождись подключения всех участников.',
-  code: 'Enter the seven characters of a room code.|Введи семь знаков кода комнаты.',
-  tabs: 'Tab messaging is unavailable in this browser.|Этот браузер не поддерживает связь между вкладками.',
-  rtc: 'A local WebRTC data channel is unavailable.|В этом браузере нет локального канала WebRTC.',
-  timeout:
-    'Could not start in time. Create a new room.|Не удалось начать вовремя. Создай комнату заново.',
-  desync:
-    'The state checksums disagree. Keep the recordings for comparison.|Контрольные суммы разошлись. Сохрани записи для сравнения.',
+    'No local address found. Try the tab option or check whether local connections are allowed.',
+  gather: 'The browser could not collect local addresses. Try tabs instead.',
+  busy: 'This room is already full or playing.',
+  game: 'The rules differ. Open the same version of the game on every device.',
+  room: 'Wait for every player to join.',
+  code: 'Enter the seven characters of a room code.',
+  tabs: 'Tab messaging is unavailable in this browser.',
+  rtc: 'A local WebRTC data channel is unavailable.',
+  timeout: 'Could not start in time. Create a new room.',
+  desync: 'The state checksums disagree. Keep the recordings for comparison.',
 }
 export function roomUI(api) {
   const tr = api.tr
@@ -37,16 +33,13 @@ export function roomUI(api) {
     reason = ''
   function notice(error) {
     const key = error?.code ?? error?.message
-    reason = tr(
-      errors[key] ??
-        'Connection failed. Use a fresh code on the same local network.|Связь не установлена. Создай новое приглашение для той же локальной сети.',
-    )
+    reason = tr(errors[key] ?? 'Connection failed. Use a fresh code on the same local network.')
     const fault = error?.details
     if (fault && Number.isInteger(fault.tick))
       reason +=
-        tr(' Tick | Шаг ') +
+        ' Tick ' +
         fault.tick +
-        (Number.isInteger(fault.seat) ? tr(' · Player | · Игрок ') + (fault.seat + 1) : '') +
+        (Number.isInteger(fault.seat) ? ' · Player ' + (fault.seat + 1) : '') +
         (Number.isInteger(fault.local) && Number.isInteger(fault.remote)
           ? ' · ' +
             fault.local.toString(16).toUpperCase() +
@@ -92,10 +85,10 @@ export function roomUI(api) {
     return entry
   }
   function copy(id, value, control) {
-    return button(id, 'Copy|Скопировать', async () => {
+    return button(id, 'Copy', async () => {
       try {
         await navigator.clipboard.writeText(value)
-        $(id).textContent = tr('Copied|Скопировано')
+        $(id).textContent = 'Copied'
       } catch {
         if (control) {
           control.focus()
@@ -106,7 +99,7 @@ export function roomUI(api) {
           getSelection().removeAllRanges()
           getSelection().addRange(range)
         }
-        $(id).textContent = tr('Copy the selection|Скопируй выделенный текст')
+        $(id).textContent = 'Copy the selection'
       }
     })
   }
@@ -141,11 +134,11 @@ export function roomUI(api) {
     return room
   }
   function choose() {
-    const tab = button('tabMode', 'Tabs|Вкладки', () => {
+    const tab = button('tabMode', 'Tabs', () => {
       mode = 'tabs'
       render()
     })
-    const lan = button('lanMode', 'Devices|Устройства', () => {
+    const lan = button('lanMode', 'Devices', () => {
       mode = 'lan'
       render()
     })
@@ -154,7 +147,7 @@ export function roomUI(api) {
     const pair = row(tab, lan)
     pair.className = 'pair'
     body.append(pair)
-    const amount = node('label', tr('Players in a new room|Игроков в новой комнате'))
+    const amount = node('label', 'Players in a new room')
     const count = node('select')
     count.id = 'seats'
     for (let i = 2; i <= 4; i++) count.add(new Option(String(i), String(i)))
@@ -164,33 +157,33 @@ export function roomUI(api) {
     if (mode === 'tabs') {
       body.append(
         note(
-          'Open this page in another tab of the same browser and site. Create a room here. Join there with the code.|Открой эту страницу в другой вкладке того же браузера. Здесь создай комнату, там введи её код.',
+          'Open this page in another tab of the same browser and site. Create a room here. Join there with the code.',
         ),
         amount,
-        button('createTabs', 'Create tab room|Создать комнату', () => setup(false), 'primary'),
+        button('createTabs', 'Create tab room', () => setup(false), 'primary'),
         node('hr'),
       )
-      const code = input('joinCode', 'Room code from the other tab|Код из другой вкладки')
+      const code = input('joinCode', 'Room code from the other tab')
       code.value = text
       code.oninput = () => (text = code.value)
       code.onkeydown = e => {
         if (e.key === 'Enter') $('joinTabs').click()
       }
-      body.append(button('joinTabs', 'Join room|Войти в комнату', () => setup(true, code.value)))
+      body.append(button('joinTabs', 'Join room', () => setup(true, code.value)))
     } else {
       body.append(
         note(
-          'Use the same local network. Exchange text only with people you trust. It includes local connection details. No relay server, camera or microphone.|Подключись к одной локальной сети с друзьями. Передавай текст только тем, кому доверяешь. В нём есть сведения о локальном соединении. Сервер, камера и микрофон не нужны.',
+          'Use the same local network. Exchange text only with people you trust. It includes local connection details. No relay server, camera or microphone.',
         ),
         amount,
-        button('createLan', 'Host a local game|Создать игру в сети', () => setup(false), 'primary'),
+        button('createLan', 'Host a local game', () => setup(false), 'primary'),
         node('hr'),
       )
-      const invite = input('offerText', 'Invitation from the host|Приглашение от ведущего', true)
+      const invite = input('offerText', 'Invitation from the host', true)
       invite.value = savedText
       invite.oninput = () => (savedText = invite.value)
       body.append(
-        button('joinLan', 'Prepare answer|Подготовить ответ', async () => {
+        button('joinLan', 'Prepare answer', async () => {
           const value = invite.value.trim()
           if (!value) throw Error('signal')
           const room = setup(true)
@@ -213,7 +206,7 @@ export function roomUI(api) {
   }
   function rosterList(room) {
     const present = room.roster
-    const title = node('p', tr('Ready |Подключились ') + present.size + ' / ' + room.players)
+    const title = node('p', 'Ready ' + present.size + ' / ' + room.players)
     title.id = 'readyCount'
     body.append(title)
     for (let i = 0; i < room.players; i++) {
@@ -221,12 +214,8 @@ export function roomUI(api) {
       item.style.setProperty('--who', roster[i].tint)
       item.append(
         node('span', i + 1, 'who'),
-        node('span', tr(roster[i].name) + (i === room.seat ? tr(' · you| · ты') : '')),
-        node(
-          'b',
-          tr(present.has(i) ? 'Ready|На связи' : 'Waiting|Ждём'),
-          present.has(i) ? 'connected' : 'caption',
-        ),
+        node('span', tr(roster[i].name) + (i === room.seat ? ' · you' : '')),
+        node('b', present.has(i) ? 'Ready' : 'Waiting', present.has(i) ? 'connected' : 'caption'),
       )
       body.append(item)
     }
@@ -235,17 +224,13 @@ export function roomUI(api) {
     const lost = room.phase === 'lost'
     const finished = room.phase === 'running' && room.match?.status === 'finished'
     if (lost || room.phase === 'fault') {
-      body.append(
-        note(
-          'Connection stopped. The latest confirmed input is available in Files.|Связь прервана. Последние подтверждённые команды можно сохранить в разделе «Файлы».',
-        ),
-      )
+      body.append(note('Connection stopped. The latest confirmed input is available in Files.'))
     } else if (room.phase === 'joining') {
-      if (answer) output('Send this answer back to the host|Отправь ответ ведущему', answer)
-      body.append(note('Waiting for the host…|Ждём ведущего…'))
+      if (answer) output('Send this answer back to the host', answer)
+      body.append(note('Waiting for the host…'))
     } else {
       if (room.mode === 'tabs') {
-        body.append(note('Enter this code in the other tab.|Введи этот код во второй вкладке.'))
+        body.append(note('Enter this code in the other tab.'))
         const code = node('code', room.code)
         code.id = 'roomCode'
         body.append(code, copy('copyCode', room.code))
@@ -253,26 +238,24 @@ export function roomUI(api) {
       rosterList(room)
       if (room.saved?.tick)
         body.append(
-          note(
-            'The next start restores the last agreed inputs. Newer guesses are discarded.|При старте игра восстановит последние подтверждённые ходы. Более поздние прогнозы будут отброшены.',
-          ),
-          node('strong', tr('Resume at tick |Продолжить с шага ') + room.saved.tick),
+          note('The next start restores the last agreed inputs. Newer guesses are discarded.'),
+          node('strong', 'Resume at tick ' + room.saved.tick),
         )
       if (room.mode === 'lan' && room.host && !room.prepared) {
         if (pending) {
-          output('Send this invitation to one guest|Передай приглашение одному игроку', pending)
-          const reply = input('answerText', 'Their answer|Ответ игрока', true)
+          output('Send this invitation to one guest', pending)
+          const reply = input('answerText', 'Their answer', true)
           body.append(
             button(
               'applyAnswer',
-              'Connect player|Подключить игрока',
+              'Connect player',
               async () => {
                 await room.complete(reply.value.trim())
-                if ($('applyAnswer')) $('applyAnswer').textContent = tr('Connecting…|Подключаем…')
+                if ($('applyAnswer')) $('applyAnswer').textContent = 'Connecting…'
               },
               'primary',
             ),
-            button('cancelOffer', 'New invitation|Новое приглашение', () => {
+            button('cancelOffer', 'New invitation', () => {
               room.cancelOffer()
               pending = ''
               render()
@@ -282,7 +265,7 @@ export function roomUI(api) {
           body.append(
             button(
               'makeOffer',
-              waiting ? 'Preparing…|Подготовка…' : 'Make invitation|Подготовить приглашение',
+              waiting ? 'Preparing…' : 'Make invitation',
               async () => {
                 if (waiting) return
                 waiting = true
@@ -302,25 +285,19 @@ export function roomUI(api) {
       if (room.host && (room.phase === 'lobby' || finished)) {
         const start = button(
           'startRoom',
-          finished
-            ? 'Race again|Новый раунд'
-            : room.saved?.tick
-              ? 'Resume together|Продолжить вместе'
-              : 'Start together|Начать вместе',
+          finished ? 'Race again' : room.saved?.tick ? 'Resume together' : 'Start together',
           () => room.start(finished),
           'primary',
         )
         start.disabled = !room.prepared
         body.append(start)
       } else if (room.phase !== 'running')
-        body.append(
-          note('The host starts when everyone is here.|Ведущий начнёт, когда все подключатся.'),
-        )
+        body.append(note('The host starts when everyone is here.'))
     }
     const resume = room.saved
     if (resume && resume.tick < resume.frames)
       body.append(
-        button('finishLocal', 'Continue with practice pilots|Доиграть с компьютером', () => {
+        button('finishLocal', 'Continue with practice pilots', () => {
           const seat = Math.max(0, room.seat)
           api.leave()
           $('room').close()
@@ -328,7 +305,7 @@ export function roomUI(api) {
         }),
       )
     body.append(
-      button('exitRoom', 'Leave room|Выйти из комнаты', () => {
+      button('exitRoom', 'Leave room', () => {
         api.leave()
         pending = answer = text = savedText = reason = ''
         $('room').close()

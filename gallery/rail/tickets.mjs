@@ -79,7 +79,7 @@ function trip(canvas, t, at, active, times) {
 }
 
 export function ticketDesk(app, log, { tags, symbols, adopt }) {
-  const { tr, extra } = app
+  const { extra } = app
   const ribbon = document.createElement('button')
   ribbon.id = 'transferRibbon'
   ribbon.innerHTML = '<span></span><canvas width="410" height="136" aria-hidden="true"></canvas>'
@@ -89,11 +89,11 @@ export function ticketDesk(app, log, { tags, symbols, adopt }) {
   const button = document.createElement('button')
   button.id = 'ticketBook'
   let number, unit
-  app.localize(() => {
-    button.textContent = tr('Билеты', 'Tickets')
-    number = tr('Билет ', 'Ticket ')
-    unit = tr(' с', ' s')
-  })
+
+  button.textContent = 'Tickets'
+  number = 'Ticket '
+  unit = ' s'
+
   const open = () => desk.show()
   button.onclick = ribbon.onclick = open
   const seconds = tick => log.times[tick].toFixed(2)
@@ -101,23 +101,23 @@ export function ticketDesk(app, log, { tags, symbols, adopt }) {
   let selected = 0
   const desk = recording(app, {
     id: 'ticketLedger',
-    title: tr => tr('Журнал пересадок', 'Connection ledger'),
+    title: 'Connection ledger',
     prefix: 'last-train-home',
     limit: railBytes,
-    body: tr => `
+    body: () => `
       <div id="dispatchTotals"></div>
       <section id="ticketStub">
-        <label>${tr('Пассажир', 'Passenger')}<select id="ticketNumber"></select></label>
+        <label>Passenger<select id="ticketNumber"></select></label>
         <strong id="ticketDestination"></strong>
         <canvas id="ticketTrip" width="1040" height="204" aria-hidden="true"></canvas>
         <div id="rideTimes"></div>
-        <input id="rideTime" type="range" min="0" step="1" aria-label="${tr('Время поездки', 'Journey time')}">
+        <input id="rideTime" type="range" min="0" step="1" aria-label="Journey time">
         <p id="ticketStatus"></p>
         <div id="rideStops"></div>
       </section>
       <section id="dispatchStudy" hidden>
-        <h3>${tr('Ждать пересадку?', 'Hold the connection?')}</h3>
-        <p>${tr('Те же станции, без замедления. Время в пути и сколько человек добрались домой.', 'Same termini with no slow motion. Compare journey time and passengers home.')}</p>
+        <h3>Hold the connection?</h3>
+        <p>Same termini with no slow motion. Compare journey time and passengers home.</p>
         <div id="serviceChoice"></div>
       </section>`,
     capture: () => log.capture(),
@@ -131,12 +131,11 @@ export function ticketDesk(app, log, { tags, symbols, adopt }) {
   const select = desk.find('#ticketNumber'),
     timeline = desk.find('#rideTime')
   function status(t, frame) {
-    if (t.arrive && frame >= t.arrive)
-      return t.status === 2 ? tr('Дома', 'Home') : tr('Не та станция', 'Wrong town')
-    if (t.board && frame >= t.board) return tr('В поезде ', 'Aboard ') + train(t.via)
-    if (t.ready && frame >= t.ready) return tr('Ждёт посадки', 'Waiting to board')
-    if (t.off && frame >= t.off) return tr('Идёт по платформе', 'Walking to the train')
-    return tr('Билет на поезд ', 'Ticket for ') + train(t.from)
+    if (t.arrive && frame >= t.arrive) return t.status === 2 ? 'Home' : 'Wrong town'
+    if (t.board && frame >= t.board) return 'Aboard ' + train(t.via)
+    if (t.ready && frame >= t.ready) return 'Waiting to board'
+    if (t.off && frame >= t.off) return 'Walking to the train'
+    return 'Ticket for ' + train(t.from)
   }
   function updateTrip() {
     const t = log.tickets[selected],
@@ -150,11 +149,7 @@ export function ticketDesk(app, log, { tags, symbols, adopt }) {
     const t = log.tickets[selected]
     const destination = desk.find('#ticketDestination')
     destination.textContent =
-      train(t.from) +
-      '   /   ' +
-      (t.board ? train(t.via) : tr('пересадка', 'transfer')) +
-      '   /   ' +
-      town(t.town)
+      train(t.from) + '   /   ' + (t.board ? train(t.via) : 'transfer') + '   /   ' + town(t.town)
     timeline.max = String(log.ticks)
     timeline.disabled = !log.ticks
     timeline.value = String(log.ticks)
@@ -170,17 +165,15 @@ export function ticketDesk(app, log, { tags, symbols, adopt }) {
       }
       marks.append(b)
     }
-    moment(t.off, tr('Выход', 'Off'))
-    moment(t.ready, tr('Готов', 'Ready'))
-    moment(t.board, tr('Посадка', 'Aboard'))
-    moment(t.arrive, tr('Прибытие', 'Arrival'))
+    moment(t.off, 'Off')
+    moment(t.ready, 'Ready')
+    moment(t.board, 'Aboard')
+    moment(t.arrive, 'Arrival')
     const text = t.board
-      ? tr('Ожидание после перехода ', 'Wait after walking ') +
-        (log.times[t.board] - log.times[t.ready]).toFixed(2) +
-        unit
+      ? 'Wait after walking ' + (log.times[t.board] - log.times[t.ready]).toFixed(2) + unit
       : t.off
-        ? tr('Пассажир не уехал с платформы.', 'Still on the platform.')
-        : tr('Первый поезд ещё в пути.', 'The first train is still due.')
+        ? 'Still on the platform.'
+        : 'The first train is still due.'
     desk.find('#rideTimes').textContent = text
     updateTrip()
   }
@@ -189,16 +182,15 @@ export function ticketDesk(app, log, { tags, symbols, adopt }) {
   function prepare() {
     const data = log.result()
     const lead =
-      tr('Дома ', 'Home ') +
+      'Home ' +
       data.home +
       '/' +
       data.seats +
-      ' · ' +
-      tr('Пересели ', 'Connected ') +
+      ' · Connected ' +
       data.connected +
       '/' +
       data.transfers
-    desk.find('#dispatchTotals').textContent = lead + ' · ' + tr('Ждут ', 'Waiting ') + data.waiting
+    desk.find('#dispatchTotals').textContent = lead + ' · Waiting ' + data.waiting
     select.replaceChildren()
     // On a completed shift, start with the longest real wait, not
     // whichever ticket happened to board last.
@@ -221,8 +213,8 @@ export function ticketDesk(app, log, { tags, symbols, adopt }) {
     rows.replaceChildren()
     if (variants) {
       for (const [label, result] of [
-        [tr('Ждать всех', 'Wait for all'), variants.hold],
-        [tr('По графику', 'On time'), variants.onTime],
+        ['Wait for all', variants.hold],
+        ['On time', variants.onTime],
       ]) {
         const row = document.createElement('div')
         row.textContent =
@@ -245,8 +237,8 @@ export function ticketDesk(app, log, { tags, symbols, adopt }) {
     const detail = t.board
       ? train(t.from) + ' → ' + train(t.via)
       : t.off
-        ? tr('С платформы', 'Platform')
-        : tr('Скоро с ', 'From ') + train(t.from)
+        ? 'Platform'
+        : 'From ' + train(t.from)
     const label = detail + ' · ' + town(t.town)
     if (summary.textContent !== label) summary.textContent = label
     ribbon.title = number + (t.id + 1) + ' · ' + status(t, log.ticks)

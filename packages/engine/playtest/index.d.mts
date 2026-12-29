@@ -86,6 +86,17 @@ export interface TimingGrid {
   cells: Cell[]
   work: Work
 }
+export interface TimingSweep {
+  window: InputWindow
+  hold: number
+  first: number
+  last: number
+  tested: number
+  wins: number
+  spans: Array<{first:number; last:number; outcome:Run['outcome']}>
+  complete: boolean
+  work: Work
+}
 export interface Comparison {
   ticks: number
   before: Run
@@ -124,6 +135,8 @@ export class Playtest {
   commands(change?: TimingChange): Int32Array
   scan(options?: StudyOptions & { probes?: number }): Scan
   grid(action: string, index: number, options?: StudyOptions & { radius?: number }): TimingGrid
+  /** Inclusive press ticks at the original hold length, grouped by outcome. */
+  sweep(action:string,index?:number,options?:Budget & {first?:number;last?:number}):TimingSweep
   compare(change: TimingChange, options?: Budget & { fields?: readonly string[] }): Comparison
   views(change: TimingChange, tick: number, options?: Budget): Views
   capture(change: TimingChange, options?: Budget & { field?: string }): Capture

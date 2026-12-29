@@ -1,53 +1,86 @@
-# Native Veyra command
+# Install the native Veyra command
 
-Install **one** package for your system. These six packages have no JavaScript, install hooks or npm dependencies. Each package exposes one native executable. Check the registry for your release before using the named install commands. A local package index alone does not establish publication.
+Choose **one** package. The six platform packages contain a native executable with no npm dependencies, JavaScript or installation scripts. They work with `--ignore-scripts`. These commands apply once the version is available in your registry. A local build or package index alone does not establish publication.
 
-| System | Installation for 0.2.0 |
+Check the architecture npm sees with `node -p "process.platform + '-' + process.arch"`. On a Mac running Node through Rosetta this can report `darwin-x64`.
+
+| Platform | Install version 0.2.1 |
 | --- | --- |
-| Apple Silicon | `npm install -g --ignore-scripts @veyra-lang/cli-darwin-arm64@0.2.0` |
-| Mac with Intel processor | `npm install -g --ignore-scripts @veyra-lang/cli-darwin-x64@0.2.0` |
-| Linux ARM64 | `npm install -g --ignore-scripts @veyra-lang/cli-linux-arm64@0.2.0` |
-| Linux x86-64 | `npm install -g --ignore-scripts @veyra-lang/cli-linux-x64@0.2.0` |
-| Windows ARM64 | `npm install -g --ignore-scripts @veyra-lang/cli-win32-arm64@0.2.0` |
-| Windows x86-64 | `npm install -g --ignore-scripts @veyra-lang/cli-win32-x64@0.2.0` |
+| Apple Silicon | `npm install -g --ignore-scripts @veyra-lang/cli-darwin-arm64@0.2.1` |
+| Intel Mac | `npm install -g --ignore-scripts @veyra-lang/cli-darwin-x64@0.2.1` |
+| Linux ARM64 | `npm install -g --ignore-scripts @veyra-lang/cli-linux-arm64@0.2.1` |
+| Linux x86-64 | `npm install -g --ignore-scripts @veyra-lang/cli-linux-x64@0.2.1` |
+| Windows ARM64 | `npm install -g --ignore-scripts @veyra-lang/cli-win32-arm64@0.2.1` |
+| Windows x86-64 | `npm install -g --ignore-scripts @veyra-lang/cli-win32-x64@0.2.1` |
 
-For automatic selection, `npm install -g @veyra-lang/cli@0.2.0` needs optional dependencies and a one-time npm preinstall script. The installer reads the package for the current Node process's operating system and CPU, verifies its name, exact version and SHA-256, then replaces a diagnostic file with the real executable before npm links the command. No download or shell is started by the installer. With scripts disabled, the diagnostic exits with status 1 and prints how to switch to a direct installation. If an existing global Labs package already supplies `veyra`, use a separate npm prefix or remove that package before switching. Avoid overwriting an unrelated command.
+For automatic selection, `npm install -g @veyra-lang/cli@0.2.1` needs optional dependencies and permission to run a one-time npm preinstall script. The installer checks the local package’s name, exact version, platform, CPU, expected executable and SHA-256. It replaces its own diagnostic file atomically before npm links the command. No runtime JavaScript wrapper is needed. The installer itself does not fetch files or launch a shell.
+
+Both this command and the Labs package `@veyra-lang/veyra` provide `veyra`. Use separate npm prefixes or uninstall the existing provider before changing packages. Check `npm ls -g --depth=0` and `npm prefix -g` if you already have the command.
+
+## Check the installation
+
+Run `veyra --version`. Expect `0.2.1` for this kit. Save the following as `main.vey`.
+
+```veyra
+pub fn main() -> int = 42
+```
 
 ```sh
-veyra --version
 veyra check main.vey
+veyra inspect main.vey
 veyra build main.vey --strip -o main.wasm
 ```
 
-Try a file containing `pub fn main() -> int = 42`. These commands work without Node after setup. Compiling a native application uses a C11 toolchain. On Linux and macOS, `veyra run main.vey` uses cc. On Windows, supply the full path with `veyra run main.vey --cc C:\llvm\bin\clang.exe`. The library target also needs an archiver.
+These steps need only the installed executable. To run the result locally, use `veyra run main.vey` with a C11 compiler available as `cc` on Linux or macOS. On Windows, use `veyra run main.vey --cc C:\llvm\bin\clang.exe` with the absolute path to your LLVM-MinGW compiler. Expect `42`.
 
-## Build and validate the packages
+## Upgrade or recover
 
-Run the following from the Labs repository root on macOS. Use a Veyra Git checkout at the intended commit, Apple command line development tools, a complete Zig distribution, Node.js and npm. Set `ZIG` to the path to the executable inside the extracted distribution. The build reads the exact committed tree, verifies self-compilation in C and WebAssembly, then creates both Mac architectures and the four Linux and Windows cross-builds. It leaves the checkout unchanged.
+- **Stay on the same package.** Repeat the installation command with the desired exact version, then run `veyra --version`. Restore the earlier release by installing its exact version the same way.
+- **Change providers.** Run `npm uninstall -g PACKAGE` with the current package name, then install the replacement. Avoid forcing npm to overwrite another tool’s command.
+- **Setup script was skipped.** The selector exits with an explanation and prints the matching direct-install command. Run `npm uninstall -g @veyra-lang/cli` and choose the matching row above. If you deliberately allow the installer and the native dependency is present, `npm rebuild -g --offline @veyra-lang/cli` can repair the existing installation.
+- **Missing dependency or checksum mismatch.** Install a fresh, verified platform package. Keep npm’s integrity checks enabled. A selector with unexpected bytes refuses to overwrite the installed command.
+- **Only one project needs Veyra.** Use `npm install --save-dev --save-exact --ignore-scripts PACKAGE@VERSION` with the matching direct package. Commit the lockfile. `npm ci --offline --ignore-scripts` can restore that platform from an already populated npm cache. For a multi-platform project, choose the correct package separately on each build machine.
+- **Local archive.** Check the package digest against a separately trusted release index, then replace the name and version in the install command with the path to the exact platform `.tgz`. A direct archive supports `npm install -g --offline --ignore-scripts ./FILE.tgz`.
+
+See npm’s [package controls](https://docs.npmjs.com/cli/v11/configuring-npm/package-json/), [install options](https://docs.npmjs.com/cli/v11/commands/npm-install/) and [rebuild command](https://docs.npmjs.com/cli/v11/commands/npm-rebuild/) for script and dependency policy. Registry integrity protects transfer. It does not authenticate a locally edited index.
+
+## Reproduce the release
+
+For the complete two-build procedure, patch rehearsal, receipt gates and reviewed transfers, see [Release readiness](RELEASE.md). The following commands reproduce one candidate.
+
+Use the Labs checkout containing `language.lock.json`, a separate local Git checkout of [the compiler](https://github.com/veyra-lang/veyra) at its pinned revision, and a complete Zig distribution. The build host needs macOS, the Apple C11 toolchain, Make, Git, Python 3, Node 22.18 or newer, and npm. Set `ZIG` to the path of the Zig executable. Use a new directory for every output.
 
 ```sh
 mkdir -p .tmp
 work=$(mktemp -d .tmp/native-release.XXXXXXXX)
+python3 tools/language.py --from ../veyra
 sh tools/native-npm/build.sh ../veyra "$work/build" "$ZIG"
 node tools/native-npm/pack.mjs "$work/build/out" "$work/packages"
+node tools/native-npm/verify.mjs "$work/build/out" "$work/packages" --frozen
 node tools/native-npm/test.mjs "$work/build/out" "$work/packages" "$work/install"
+node tools/native-npm/check-host.mjs "$work/build" "$work/host"
 node tools/native-npm/bench.mjs "$work/install" "$work/timing"
 ```
 
-The build for 0.2.0 used Xcode 26.2, Apple clang 17.0.0, Zig 0.17.1 and npm 11.21.3. See the [core revision](https://github.com/veyra-lang/veyra/commit/639b6b82714a7d09e8e31166227790a2e9ed51fd), [binary digests](releases/0.2.0/binaries.json) and [package integrity values](releases/0.2.0/packages.json). For an exact rebuild compare the two generated manifests with the frozen records.
+The build reads a fresh Git archive, checks the complete pinned input list, bootstraps the compiler and verifies that rebuilding C and WebAssembly produces identical bytes. Six executables are built with fresh Zig caches. macOS targets use the linker’s ad hoc signature and an 11.0 deployment target. Linux targets are static musl ELF binaries. Windows targets are PE32+ console executables. No publisher certificate, Apple identity or notarization is used.
+
+The binary and package indexes record the revision, source digest, compiler SHA-256, executable hashes and archive integrity. Verify the [binary index](releases/0.2.1/binaries.json) and [package index](releases/0.2.1/packages.json) with `--frozen`. To inspect an unrecorded candidate first, omit that flag. `verify.mjs` checks the complete file set, file modes, package contents, source identity, platform restrictions, notices, digests and installer target map. It rejects unexpected files and archive links.
+
+For a separate Windows host, run the target check with `--cc C:\llvm\bin\clang.exe`. To check a specific installed native file, add `--command PATH`. On Apple Silicon with Rosetta installed, use `--target darwin-x64` for the Intel build. These checks cover self-compilation, a Unicode filename, the scratch storage cap, WebAssembly execution and a native program.
+
+## Rehearse a patch release
 
 ```sh
-cmp "$work/build/out/manifest.json" tools/native-npm/releases/0.2.0/binaries.json
-cmp "$work/packages/manifest.json" tools/native-npm/releases/0.2.0/packages.json
-(cd "$work/packages" && shasum -a 256 -c SHA256SUMS)
+node tools/native-npm/rehearse.mjs ../veyra "$work/trial" "$ZIG"
+node tools/native-npm/upgrade.mjs "$work/build/out" "$work/packages" "$work/trial" "$work/upgrade"
 ```
 
-For a new release, update the Labs version, matching compiler module and both native drivers first. Use a fresh output directory and keep the previous version's records. Freeze the new manifests only after repeating native target tests and the local installation test. The packaging tools have no publication command.
+The rehearsal creates a private Git fixture without remotes under the requested directory. It increments the patch in the native ABI and emitted metadata, rebuilds the compiler, and marks all seven resulting package manifests `private: true`. Keep this fixture separate from real releases. A loopback registry and isolated prefixes exercise upgrade, rollback, removal, locked offline installs, disabled setup and damaged inputs. No command in this kit publishes packages.
 
-## What the tests prove
+For a real release, update the compiler and Labs version together. Refresh `language.lock.json` through `tools/language.py` after source review. Rebuild twice in clean directories. Compare both `out` directories and both package directories byte for byte before preserving new indexes under a fresh version. Keep historical records. A new compiler, packaging tool or toolchain can change the hashes.
 
-The test starts a temporary registry on the loopback interface. Every install uses a temporary prefix, an empty npm cache and an isolated configuration. It validates complete archive file lists, integrity, executable digests, direct links, platform filtering, failure when setup is disabled and the documented recovery sequence. It exercises the host command with an empty search path for checking and emitting WebAssembly, then uses the system C compiler to run the example.
+## What was measured
 
-For 0.2.0, both npm 11.12.1 and 11.21.3 passed on macOS ARM64. The five foreign packages used npm's force option in isolated test directories to inspect their installed bytes. A separate test checks that npm rejects the wrong platform by default. These are packaging tests on a Mac. See [Linux and macOS results](../../results/portability.json) and [Windows results](../../results/windows.json) for actual execution of the same binaries. Windows ran under Wine. Intel versions of macOS ran via Rosetta, and x86-64 Linux and Wine used QEMU.
+The [verification record](releases/0.2.1/verification.json) identifies the source, tested clients, host, emulators and scope. Foreign archives were installed on the Mac into disposable prefixes with npm’s platform check overridden for byte inspection. Separate runtime checks exercised those same bytes. Windows command shims ran under Wine. This does not establish native Windows npm or PowerShell behaviour.
 
-The [timings](releases/0.2.0/timings.json) compare whole commands, including process startup and file writes. Emitted C and stripped WebAssembly had to match byte for byte. Every native program had to print the same answer. On one Apple M3 Pro, median native build time fell from 107.75 to 64.79 ms for hello and from 189.72 to 133.87 ms for quarry. Reusing the last object improved the larger example and cost extra time on the small one. The benchmark measures build latency, including the host toolchain. It makes no claim about application frame rate.
+The [timings](releases/0.2.1/timings.json) measure launch-to-exit time, including file writes and native linking. Two warm-ups precede twelve alternating pairs. C and stripped WebAssembly must match byte for byte. Every native run must return the expected value. Incremental builds compare a fresh native compilation with object reuse. These timings describe one host and do not predict frame rate.

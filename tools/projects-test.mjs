@@ -20,7 +20,14 @@ const args = process.argv.slice(2)
 const ids = args.filter(s => !s.startsWith('--'))
 const records = JSON.parse(read('docs/projects/list.json', 'utf8'))
 const engine = args.includes('--webkit') ? webkit : chromium
-const browser = args.includes('--browser') ? await engine.launch({ headless: true }) : null
+const browser = args.includes('--browser')
+  ? await engine.launch({
+      headless: true,
+      ...(engine === chromium && process.platform === 'darwin' && !args.includes('--cpu')
+        ? { channel: 'chromium', args: ['--use-angle=metal'] }
+        : {}),
+    })
+  : null
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const issues = []
 let count = 0
@@ -55,9 +62,18 @@ async function serve(dir, info) {
     await page
       .locator(info.id === 'relay' ? '#help' : info.id === 'workshop' ? '#tool-picker' : '#code')
       .waitFor({ state: 'attached', timeout: 8000 })
+    if (info.id === 'play') {
+      await page.locator('#loading').waitFor({ state: 'hidden', timeout: 18000 })
+      await page.locator('#code').click()
+      await page.locator('#lab').waitFor({ state: 'visible' })
+      assert.equal(await page.locator('#source').count(), 1)
+    }
     if (info.id !== 'relay' && info.id !== 'workshop' && info.id !== 'play') {
+      await page.locator('body[data-ready=true]').waitFor({ timeout: 15000 })
       await page.locator('#code').click({ timeout: 8000 })
       await page.locator('#key-lines').waitFor()
+      assert.equal(await page.locator('#program').isVisible(), false)
+      assert.equal(await page.locator('#program .src-line').count(), 0)
       await page.locator('#show-file').click()
       await page.locator('#program').waitFor({ state: 'visible', timeout: 8000 })
       const reference = read(join(dir, 'gallery', info.id, 'sim.vey'), 'utf8').trimEnd()
@@ -75,8 +91,15 @@ async function serve(dir, info) {
       await page.locator('#check-trace').click()
       const back = await page.getByRole('link', { name: 'Transport lab' }).getAttribute('href')
       const expected = new URL(info.entry, url)
-      expected.searchParams.set('lang', 'en')
       assert.equal(new URL(back, page.url()).href, expected.href)
+      await page.getByRole('link', { name: 'Five bytes per player' }).click()
+      await page.waitForFunction(() => document.getElementById('xBytes')?.textContent === 'EC FF')
+      await page.locator('[name=players]').selectOption('4096')
+      await page.waitForFunction(() =>
+        document.getElementById('payload')?.textContent.includes('20,480 B out'),
+      )
+      await page.getByRole('link', { name: 'Try a delayed packet' }).click()
+      assert.equal(page.url(), url + 'network/index.html')
       await page.goto(expected.href)
       assert.equal(await page.locator('html').getAttribute('lang'), 'en')
     }
@@ -112,20 +135,20 @@ try {
         execFileSync(cmd, list, { cwd: base, encoding: 'utf8', timeout: 110000, stdio: 'pipe' })
       stage = 'test before install'
       run(process.execPath, ['project.mjs', 'test'])
-      stage = 'compare and prepare a local task'
-      const instructions = read(join(base, 'AGENTS.md'), 'utf8')
+      stage = 'compare with original modules'
+      const instructions = read(join(base, 'README.md'), 'utf8')
       assert.ok(instructions.includes('npm run review'))
       const report = JSON.parse(run(process.execPath, ['project.mjs', 'review', '--json']))
       const properties = JSON.parse(read(join(base, 'project.json'), 'utf8'))
       assert.equal(report.reports.length, properties.inputs.length)
       for (const row of report.reports) assert.equal(row.ok, true)
-      const task = run(process.execPath, ['project.mjs', 'task'])
-      assert.ok(task.includes(read(join(base, 'TASK.md'), 'utf8')))
-      assert.ok(task.includes(read(join(base, properties.references[0]), 'utf8').trimEnd()))
-      assert.equal(
-        run(process.execPath, ['project.mjs', 'task', '--list']).trim().split('\n').length,
-        properties.inputs.length,
-      )
+      const list = run(process.execPath, ['project.mjs', 'review', '--list']).trim().split('\n')
+      assert.equal(list.length, properties.inputs.length)
+      for (const [i, names] of properties.inputs.entries()) {
+        assert.equal(list[i], i + 1 + ' ' + names.join(' + '))
+        const reference = read(join(base, properties.references[i]), 'utf8')
+        assert.equal(reference, names.map(name => read(join(base, name), 'utf8')).join('\n'))
+      }
       stage = 'standalone compiler before install'
       write(join(base, 'verify.vey'), 'pub fn main(n: int = 14) -> int = n * 3\n')
       const built = JSON.parse(
@@ -145,8 +168,22 @@ try {
         ])
         stage = 'rebuild'
         rmSync(join(base, 'docs', info.entry))
-        if (info.id === 'link') rmSync(join(base, 'docs/network/index.html'))
+        if (info.id === 'link') {
+          rmSync(join(base, 'docs/network/index.html'))
+          rmSync(join(base, 'docs/network/positions/snapshot.wasm'))
+          rmSync(join(base, 'docs/network/positions/index.html'))
+        }
+        // Recreate renderer code from the bundled Veyra programs so that a
+        // cached binary cannot conceal a missing generator or source file.
+        const kernels = properties.renderer
+          ? ['space', 'quality', 'shapes'].map(
+              name => 'packages/engine/render/' + name + '-bytes.mjs',
+            )
+          : []
+        for (const name of kernels) rmSync(join(base, name))
         run(process.execPath, ['project.mjs', 'build'])
+        for (const name of kernels)
+          assert.equal(digest(read(join(base, name))), digest(files[name]), name)
         assert.ok(existsSync(join(base, 'docs', info.entry)))
         stage = 'serve and run'
         await serve(base, info)

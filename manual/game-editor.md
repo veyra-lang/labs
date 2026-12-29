@@ -1,6 +1,10 @@
 # Make a 2D game in Studio
 
-Open [Studio](https://veyra-lang.github.io/veyra/studio/start.html#sparks/en). Pick **Five sparks**. The preview plays a recorded solution. Pause, drag the timeline to the left and choose **Take control**. Light two studs. Choose **Inspect my run**. Studio opens a copy of the game at the tick you selected, with your input history intact. Choose **Stop and edit** to start changing the board.
+Open [Studio](https://veyra-lang.github.io/engine/studio/start.html#sparks). Pick **Five sparks**. The preview plays a recorded solution. Pause, drag the timeline to the left and choose **Take control**. Light two studs. Choose **Inspect my run**. Studio opens a copy of the game at the tick you selected, with your input history intact. Choose **Stop and edit** to start changing the board.
+
+## Add a sixth light with an agent
+
+> In Five sparks, add one stud at X 235, Y 305. Keep the original five studs and the existing hit radius. Record a win with six separate presses. Return the editable board and a test that replays those inputs.
 
 ## Place a sixth light
 
@@ -25,7 +29,7 @@ Use **Game** to edit the parameters, world dimensions, colour and tick rate. Par
 
 ## Compare two voyages
 
-1. Open [Tidepost](https://veyra-lang.github.io/veyra/studio/play.html#tidepost/en). Choose **Show a run**. The boat follows an existing input sequence. You can take over with the arrow keys, WASD, a held pointer or the on-screen controls.
+1. Open [Tidepost](https://veyra-lang.github.io/engine/studio/play.html#tidepost). Choose **Show a run**. The boat follows an existing input sequence. You can take over with the arrow keys, WASD, a held pointer or the on-screen controls.
 2. After the boat rounds the first reef, pause. Choose **Pin run**. Stop the game and change **Cruise speed** under **Game**.
 3. Choose **Compare**. On a phone, open **Code** and choose **Compare runs**. Pick the boat route in the field menu. Move the slider to compare the two boat positions at the same tick.
 4. Select **Hull** or **Mail** in the list of observations. If the trajectories differ but these values still match, try a longer recording or move a reef into the original path.
@@ -34,7 +38,7 @@ A comparison input is independent of the display resolution. **Tall screens** ca
 
 ## Design a light puzzle
 
-Open [Prism Foundry](https://veyra-lang.github.io/veyra/studio/play.html#prism/en). Rooms 1 through 9 are available under the project name. Move one mirror on the grid, then try the earlier inputs. Play the edited board yourself if the recording misses a receiver. The editor cannot guarantee that your new layout has a solution.
+Open [Prism Foundry](https://veyra-lang.github.io/engine/studio/play.html#prism). Rooms 1 through 9 are available under the project name. Move one mirror on the grid, then try the earlier inputs. Play the edited board yourself if the recording misses a receiver. The editor cannot guarantee that your new layout has a solution.
 
 The project includes three source files. `glass.vey` computes paths and colour matches. `optics.vey` translates board positions into drawing data. `rules.vey` handles the controls and score. Rooms 8 and 9 add timed impulses. Change one delay at a time and send a pulse to see when it arrives.
 
@@ -72,7 +76,11 @@ Paste the result in `rules.vey`. **Test edit** assembles the current bindings an
 
 **Apply** accepts an edit while paused when the storage layouts are compatible. The new rules start a timeline at the current tick. Restart to record a complete replay with the updated script. If the browser can save local data it also remembers unapplied code, separately from the active game. Use **Discard changes** to remove a draft. If you have unfinished code, the download button offers **Working copy with draft**. Open the saved file on another device to recover the active project and the uncompiled text separately.
 
-## Publish a copy
+## Prepare a copy for another device
+
+Choose **Export → Choose platforms**. Select Web or a desktop target. The downloaded project includes a compiler, the current game files and a build command. Follow [the export guide](ports.md) for Android, iOS, Steam staging or Unreal.
+
+## Save a copy
 
 | Choose | Result |
 | --- | --- |

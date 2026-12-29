@@ -187,7 +187,7 @@ try {
   await click('help')
   await audit()
   await click('close')
-  await visit('ru')
+  await visit('zz')
   for (const [w, h] of [
     [320, 680],
     [390, 844],

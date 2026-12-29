@@ -381,8 +381,9 @@ test('Picking follows the outline, rotation, transparency and line caps of the a
     h: 12,
     r: 4,
   })
-  assert.equal(caption('Score {value}|Очки {value}', 'ru-RU', 17), 'Очки 17')
-  assert.equal(caption('Score {value}', 'ru', 0), 'Score 0')
+  assert.equal(caption('Score {value}|Legacy {value}', 17), 'Score 17')
+  assert.equal(caption('⭐ {value} · 🌙', 42), '⭐ 42 · 🌙')
+  assert.equal(caption('Score {value}', 0), 'Score 0')
 })
 
 test('A clockwise portrait view uses the full available height while retaining canonical coordinates', () => {

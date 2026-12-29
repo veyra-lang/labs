@@ -14,7 +14,7 @@ import {
 
 // A rosette of nine leaded panels. Each completed chamber lights one
 // medallion, so the exported image records the route through the abbey.
-export function fresco(stage, cleared, mastered, tr) {
+export function fresco(stage, cleared, mastered) {
   const g = surface(1120, 1300),
     rand = rng(3911)
   const lead = '#120e21',
@@ -176,8 +176,8 @@ export function fresco(stage, cleared, mastered, tr) {
       rand() < 0.5 ? '#e7f2ff24' : '#09083122',
     )
   rect(g, 47, 1071, 1026, 173, '#141327f5', 14, gold, 2)
-  title(g, tr('Цветной свет', 'Prism Abbey'), 560, 1128, 54, '#ffe7b0', 'center')
+  title(g, 'Prism Abbey', 560, 1128, 54, '#ffe7b0', 'center')
   const count = active.filter(Boolean).length
-  mono(g, tr('МЕДАЛЬОНЫ  ', 'MEDALLIONS  ') + count + ' / 9', 560, 1200, 43, '#c1d9fa', 'center')
+  mono(g, 'MEDALLIONS  ' + count + ' / 9', 560, 1200, 43, '#c1d9fa', 'center')
   return g.canvas
 }

@@ -1,0 +1,207 @@
+{
+  "packages": {
+    "mlx-lm": "0.32.2",
+    "mlx": "0.33.0",
+    "tokenizers": "0.23.3"
+  },
+  "results": {
+    "Qwen3-0.6B": [
+      {
+        "mode": "sql",
+        "tokens": 415,
+        "primary": 4858,
+        "independent": 4858,
+        "maxLogitDelta": 0.03125,
+        "cosine": 1.0
+      },
+      {
+        "mode": "sql",
+        "tokens": 416,
+        "primary": 4858,
+        "independent": 4858,
+        "maxLogitDelta": 0.03125,
+        "cosine": 1.0
+      },
+      {
+        "mode": "sql",
+        "tokens": 413,
+        "primary": 91799,
+        "independent": 91799,
+        "maxLogitDelta": 0.0625,
+        "cosine": 1.0
+      },
+      {
+        "mode": "sql",
+        "tokens": 422,
+        "primary": 4858,
+        "independent": 4858,
+        "maxLogitDelta": 0.03125,
+        "cosine": 1.0
+      },
+      {
+        "mode": "grammar",
+        "tokens": 447,
+        "primary": 362,
+        "independent": 362,
+        "maxLogitDelta": 0.0078125,
+        "cosine": 1.0
+      },
+      {
+        "mode": "grammar",
+        "tokens": 448,
+        "primary": 356,
+        "independent": 356,
+        "maxLogitDelta": 0.015625,
+        "cosine": 1.0
+      },
+      {
+        "mode": "grammar",
+        "tokens": 445,
+        "primary": 362,
+        "independent": 362,
+        "maxLogitDelta": 0.015625,
+        "cosine": 1.0
+      },
+      {
+        "mode": "grammar",
+        "tokens": 454,
+        "primary": 472,
+        "independent": 472,
+        "maxLogitDelta": 0.03125,
+        "cosine": 1.0
+      }
+    ],
+    "Qwen2.5-Coder-0.5B-Instruct": [
+      {
+        "mode": "sql",
+        "tokens": 411,
+        "primary": 4858,
+        "independent": 4858,
+        "maxLogitDelta": 0.1875,
+        "cosine": 0.999912
+      },
+      {
+        "mode": "sql",
+        "tokens": 412,
+        "primary": 4858,
+        "independent": 4858,
+        "maxLogitDelta": 0.203125,
+        "cosine": 0.999911
+      },
+      {
+        "mode": "sql",
+        "tokens": 409,
+        "primary": 4858,
+        "independent": 4858,
+        "maxLogitDelta": 0.21875,
+        "cosine": 0.999801
+      },
+      {
+        "mode": "sql",
+        "tokens": 418,
+        "primary": 4858,
+        "independent": 4858,
+        "maxLogitDelta": 0.1875,
+        "cosine": 0.999881
+      },
+      {
+        "mode": "grammar",
+        "tokens": 443,
+        "primary": 220,
+        "independent": 220,
+        "maxLogitDelta": 0.1875,
+        "cosine": 0.999975
+      },
+      {
+        "mode": "grammar",
+        "tokens": 444,
+        "primary": 362,
+        "independent": 362,
+        "maxLogitDelta": 0.1875,
+        "cosine": 0.999981
+      },
+      {
+        "mode": "grammar",
+        "tokens": 441,
+        "primary": 362,
+        "independent": 362,
+        "maxLogitDelta": 0.1875,
+        "cosine": 0.999977
+      },
+      {
+        "mode": "grammar",
+        "tokens": 450,
+        "primary": 472,
+        "independent": 472,
+        "maxLogitDelta": 0.25,
+        "cosine": 0.999975
+      }
+    ],
+    "SmolLM2-135M-Instruct": [
+      {
+        "mode": "sql",
+        "tokens": 471,
+        "primary": 1882,
+        "independent": 1882,
+        "maxLogitDelta": 0.125,
+        "cosine": 1.0
+      },
+      {
+        "mode": "sql",
+        "tokens": 472,
+        "primary": 504,
+        "independent": 504,
+        "maxLogitDelta": 0.0625,
+        "cosine": 1.0
+      },
+      {
+        "mode": "sql",
+        "tokens": 469,
+        "primary": 4590,
+        "independent": 4590,
+        "maxLogitDelta": 0.0,
+        "cosine": 1.0
+      },
+      {
+        "mode": "sql",
+        "tokens": 478,
+        "primary": 2068,
+        "independent": 2068,
+        "maxLogitDelta": 0.0,
+        "cosine": 1.0
+      },
+      {
+        "mode": "grammar",
+        "tokens": 456,
+        "primary": 216,
+        "independent": 216,
+        "maxLogitDelta": 0.015625,
+        "cosine": 1.0
+      },
+      {
+        "mode": "grammar",
+        "tokens": 457,
+        "primary": 19292,
+        "independent": 19292,
+        "maxLogitDelta": 0.0625,
+        "cosine": 1.0
+      },
+      {
+        "mode": "grammar",
+        "tokens": 454,
+        "primary": 216,
+        "independent": 216,
+        "maxLogitDelta": 0.03125,
+        "cosine": 1.0
+      },
+      {
+        "mode": "grammar",
+        "tokens": 463,
+        "primary": 378,
+        "independent": 378,
+        "maxLogitDelta": 0.03125,
+        "cosine": 1.0
+      }
+    ]
+  }
+}

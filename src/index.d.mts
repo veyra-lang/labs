@@ -10,7 +10,7 @@ export interface Options {
   /** true (default) favours speed. 'size' limits loop expansion. false skips the optimizer. */
   optimize?: boolean | 'size'
   maxBytes?: number
-  /** Count calls and loop iterations. Set the exported $fuel before each independent call. */
+  /** Count calls, loop iterations, bulk writes and scratch initialization. Set the exported $fuel before each independent call. */
   fuel?: boolean | number
   tests?: boolean
   /** Scalar debug builds carry original source excerpts and require metadata. */
@@ -124,7 +124,14 @@ export interface Manifest {
   version: string
   memory: number
   growth?: { start: number; maximum: number; maximumPages: number }
-  footprint: { payload: number; alignment: number; pages: number; unused: number; globals: number }
+  footprint: {
+    payload: number
+    scratch?: number
+    alignment: number
+    pages: number
+    unused: number
+    globals: number
+  }
   functions: Array<{
     name: string
     result: Scalar | 'void'

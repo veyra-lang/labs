@@ -56,7 +56,7 @@ test('the checked scanner preserves UTF-16 offsets and delegates ambiguous or ov
 test('the full parser and the strict scanner share URL edits, validation and diagnostics', async t => {
   const { file, config } = local(t, '')
   const img = `<img alt="🚲" src = './logo.svg'>`
-  const source = page('<main><h1>Привет</h1>' + img + '</main>\n' + entry)
+  const source = page('<main><h1>Αβγδεζ</h1>' + img + '</main>\n' + entry)
   write(file('logo.svg'), '<svg/>')
   write(file('main.ts'), 'export const price:number=3')
   for (const fallback of [false, true]) {

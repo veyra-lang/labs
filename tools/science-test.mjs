@@ -139,8 +139,7 @@ async function run(id, mobile, fn) {
       pathToFileURL(resolve('docs/d/' + id + '/index.html')).href +
         '?test=1&' +
         (id === 'orbit' ? 'capture=1&' : '') +
-        'lang=' +
-        (mobile ? 'ru' : 'en'),
+        (mobile ? 'lang=zz' : 'lang=en'),
     )
     await page.waitForFunction(() => window.sample)
     await page.evaluate(() => document.fonts.ready)
@@ -208,7 +207,7 @@ async function wind({
   assert.equal(pair[0].repairs + pair[1].repairs, 0)
   assert.equal(
     await page.locator('.comparison:visible').textContent(),
-    mobile ? 'B к A · средняя -37.2% · пик +11.2%' : 'B vs A · mean -37.2% · peak +11.2%',
+    'B vs A · mean -37.2% · peak +11.2%',
   )
   await shot('pair')
   await audit()

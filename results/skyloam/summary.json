@@ -1,0 +1,820 @@
+{
+  "pageSha256": "34d3cf10b9ed0c9392698bd14b8f95836c059c01b8fb74a83e00ce67a604ff76",
+  "files": {
+    "chromium-close.json": "6cb0adb8e4171d9903bfd178fc4ea415996bb883e724b213e2eb11671d53fefe",
+    "chromium-aerial.json": "9c1d206378b70d37797f8ee0f6f4b85f39efaecdf3b92a5f8eab77854463b4ec",
+    "chromium-memory.json": "5b1fdcb86282bbc253161837ff721c70b89344a44750c400da6eef007beeb731",
+    "webkit-close.json": "094b841ca61ecd19c873b09410e44be68a4ad45d303a7f18980f79a9d5e0837b",
+    "webkit-aerial.json": "e3092315d0c80a5ca3e587247a4e1f0f45461a9fd4ff04d53b35de37e1a08fc9",
+    "webkit-memory.json": "177275ed92a335c5196e0fd0495ff05ab2a9e70f60e3e392ef84725579f8f7fe",
+    "software-close.json": "796408a7e5eb5b518f277afcb4e67db5f6a2581c9a9760bfbe9bc7b3c782b372",
+    "software-aerial.json": "80f5a77e4ba2375c5c631fde3ed4f01eb3c69ceda67a002f35d0eb421784a27e",
+    "software-memory.json": "2a26b656fa1704da97bab7e862affb212a1c0243cb3c11003522880ec1e38790"
+  },
+  "viewports": [
+    {
+      "tag": "chromium",
+      "view": "close",
+      "dims": [
+        1440,
+        900,
+        1,
+        1
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 120.23,
+        "max": 10.4,
+        "p95": 10.2,
+        "p99": 10.4,
+        "over50": 0,
+        "over25": 0
+      },
+      "active": {
+        "frames": 2681,
+        "fps": 120.49,
+        "max": 10.4,
+        "p95": 10,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "dense": {
+        "frames": 543,
+        "fps": 120.67,
+        "max": 10.4,
+        "p95": 10.1,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "minBuffer": [
+        1440,
+        900
+      ],
+      "maxBuffer": [
+        1440,
+        900
+      ],
+      "allPixels": 2681
+    },
+    {
+      "tag": "chromium",
+      "view": "close",
+      "dims": [
+        1440,
+        900,
+        2,
+        1
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 120.92,
+        "max": 10.4,
+        "p95": 10,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "active": {
+        "frames": 2702,
+        "fps": 121.42,
+        "max": 10.4,
+        "p95": 10,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "dense": {
+        "frames": 549,
+        "fps": 121.82,
+        "max": 10.4,
+        "p95": 10,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "minBuffer": [
+        2880,
+        1800
+      ],
+      "maxBuffer": [
+        2880,
+        1800
+      ],
+      "allPixels": 2702
+    },
+    {
+      "tag": "chromium",
+      "view": "close",
+      "dims": [
+        390,
+        844,
+        3,
+        4
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 122.94,
+        "max": 10.3,
+        "p95": 10,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "active": {
+        "frames": 2680,
+        "fps": 120.46,
+        "max": 10.4,
+        "p95": 10,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "dense": {
+        "frames": 541,
+        "fps": 120.21,
+        "max": 10.4,
+        "p95": 10.1,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "minBuffer": [
+        1170,
+        2532
+      ],
+      "maxBuffer": [
+        1170,
+        2532
+      ],
+      "allPixels": 2680
+    },
+    {
+      "tag": "chromium",
+      "view": "close",
+      "dims": [
+        320,
+        568,
+        2,
+        6
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 120.96,
+        "max": 10.4,
+        "p95": 10.1,
+        "p99": 10.2,
+        "over50": 0,
+        "over25": 0
+      },
+      "active": {
+        "frames": 2707,
+        "fps": 121.68,
+        "max": 10.4,
+        "p95": 10.1,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "dense": {
+        "frames": 547,
+        "fps": 121.59,
+        "max": 10.4,
+        "p95": 10.1,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "minBuffer": [
+        640,
+        1136
+      ],
+      "maxBuffer": [
+        640,
+        1136
+      ],
+      "allPixels": 2707
+    },
+    {
+      "tag": "chromium",
+      "view": "aerial",
+      "dims": [
+        1440,
+        900,
+        1,
+        1
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 121.02,
+        "max": 10.4,
+        "p95": 10,
+        "p99": 10.2,
+        "over50": 0,
+        "over25": 0
+      },
+      "active": {
+        "frames": 2684,
+        "fps": 120.63,
+        "max": 10.4,
+        "p95": 10.2,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "dense": {
+        "frames": 545,
+        "fps": 121.03,
+        "max": 10.4,
+        "p95": 10.2,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "minBuffer": [
+        1440,
+        900
+      ],
+      "maxBuffer": [
+        1440,
+        900
+      ],
+      "allPixels": 2684
+    },
+    {
+      "tag": "chromium",
+      "view": "aerial",
+      "dims": [
+        1440,
+        900,
+        2,
+        1
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 121.53,
+        "max": 10.4,
+        "p95": 10.2,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "active": {
+        "frames": 2688,
+        "fps": 120.82,
+        "max": 10.4,
+        "p95": 10.2,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "dense": {
+        "frames": 543,
+        "fps": 120.65,
+        "max": 10.4,
+        "p95": 10.2,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "minBuffer": [
+        2880,
+        1800
+      ],
+      "maxBuffer": [
+        2880,
+        1800
+      ],
+      "allPixels": 2688
+    },
+    {
+      "tag": "chromium",
+      "view": "aerial",
+      "dims": [
+        390,
+        844,
+        3,
+        4
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 120.56,
+        "max": 10.3,
+        "p95": 10,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "active": {
+        "frames": 2697,
+        "fps": 121.22,
+        "max": 10.4,
+        "p95": 10.1,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "dense": {
+        "frames": 545,
+        "fps": 121.1,
+        "max": 10.4,
+        "p95": 10.1,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "minBuffer": [
+        1170,
+        2532
+      ],
+      "maxBuffer": [
+        1170,
+        2532
+      ],
+      "allPixels": 2697
+    },
+    {
+      "tag": "chromium",
+      "view": "aerial",
+      "dims": [
+        320,
+        568,
+        2,
+        6
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 120.74,
+        "max": 10.4,
+        "p95": 10.2,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "active": {
+        "frames": 2700,
+        "fps": 121.35,
+        "max": 16.5,
+        "p95": 10,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "dense": {
+        "frames": 547,
+        "fps": 121.77,
+        "max": 10.3,
+        "p95": 10,
+        "p99": 10.2,
+        "over50": 0,
+        "over25": 0
+      },
+      "minBuffer": [
+        640,
+        1136
+      ],
+      "maxBuffer": [
+        640,
+        1136
+      ],
+      "allPixels": 2700
+    },
+    {
+      "tag": "webkit",
+      "view": "close",
+      "dims": [
+        390,
+        844,
+        2,
+        1
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 60.21,
+        "max": 19,
+        "p95": 18,
+        "p99": 19,
+        "over50": 0,
+        "over25": 0
+      },
+      "active": {
+        "frames": 1337,
+        "fps": 60.08,
+        "max": 47,
+        "p95": 18,
+        "p99": 19,
+        "over50": 0,
+        "over25": 1
+      },
+      "dense": {
+        "frames": 271,
+        "fps": 60.13,
+        "max": 19,
+        "p95": 18,
+        "p99": 19,
+        "over50": 0,
+        "over25": 0
+      },
+      "minBuffer": [
+        780,
+        1688
+      ],
+      "maxBuffer": [
+        780,
+        1688
+      ],
+      "allPixels": 1337
+    },
+    {
+      "tag": "webkit",
+      "view": "close",
+      "dims": [
+        1440,
+        900,
+        1,
+        1
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 60.09,
+        "max": 19,
+        "p95": 18,
+        "p99": 19,
+        "over50": 0,
+        "over25": 0
+      },
+      "active": {
+        "frames": 1336,
+        "fps": 60.04,
+        "max": 19,
+        "p95": 18,
+        "p99": 19,
+        "over50": 0,
+        "over25": 0
+      },
+      "dense": {
+        "frames": 270,
+        "fps": 60.04,
+        "max": 19,
+        "p95": 18,
+        "p99": 19,
+        "over50": 0,
+        "over25": 0
+      },
+      "minBuffer": [
+        1440,
+        900
+      ],
+      "maxBuffer": [
+        1440,
+        900
+      ],
+      "allPixels": 1336
+    },
+    {
+      "tag": "webkit",
+      "view": "aerial",
+      "dims": [
+        390,
+        844,
+        2,
+        1
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 60.14,
+        "max": 20,
+        "p95": 19,
+        "p99": 19,
+        "over50": 0,
+        "over25": 0
+      },
+      "active": {
+        "frames": 1337,
+        "fps": 60.09,
+        "max": 19,
+        "p95": 18,
+        "p99": 19,
+        "over50": 0,
+        "over25": 0
+      },
+      "dense": {
+        "frames": 270,
+        "fps": 59.97,
+        "max": 19,
+        "p95": 18,
+        "p99": 19,
+        "over50": 0,
+        "over25": 0
+      },
+      "minBuffer": [
+        780,
+        1688
+      ],
+      "maxBuffer": [
+        780,
+        1688
+      ],
+      "allPixels": 1337
+    },
+    {
+      "tag": "webkit",
+      "view": "aerial",
+      "dims": [
+        1440,
+        900,
+        1,
+        1
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 61.11,
+        "max": 19,
+        "p95": 18,
+        "p99": 19,
+        "over50": 0,
+        "over25": 0
+      },
+      "active": {
+        "frames": 1354,
+        "fps": 60.8,
+        "max": 19,
+        "p95": 18,
+        "p99": 19,
+        "over50": 0,
+        "over25": 0
+      },
+      "dense": {
+        "frames": 275,
+        "fps": 61.23,
+        "max": 19,
+        "p95": 18,
+        "p99": 19,
+        "over50": 0,
+        "over25": 0
+      },
+      "minBuffer": [
+        1440,
+        900
+      ],
+      "maxBuffer": [
+        1440,
+        900
+      ],
+      "allPixels": 1354
+    },
+    {
+      "tag": "software",
+      "view": "close",
+      "dims": [
+        360,
+        690,
+        1,
+        1
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 121.16,
+        "max": 10.3,
+        "p95": 9.2,
+        "p99": 10.1,
+        "over50": 0,
+        "over25": 0
+      },
+      "active": {
+        "frames": 2684,
+        "fps": 120.48,
+        "max": 83.4,
+        "p95": 9.4,
+        "p99": 10.2,
+        "over50": 1,
+        "over25": 2
+      },
+      "dense": {
+        "frames": 537,
+        "fps": 118.69,
+        "max": 83.4,
+        "p95": 8.9,
+        "p99": 10.1,
+        "over50": 1,
+        "over25": 2
+      },
+      "minBuffer": [
+        360,
+        690
+      ],
+      "maxBuffer": [
+        360,
+        690
+      ],
+      "allPixels": 2684
+    },
+    {
+      "tag": "software",
+      "view": "close",
+      "dims": [
+        1440,
+        900,
+        1,
+        1
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 118.22,
+        "max": 25.1,
+        "p95": 9.9,
+        "p99": 16.6,
+        "over50": 0,
+        "over25": 1
+      },
+      "active": {
+        "frames": 2519,
+        "fps": 112.98,
+        "max": 58.4,
+        "p95": 10.3,
+        "p99": 18.4,
+        "over50": 5,
+        "over25": 19
+      },
+      "dense": {
+        "frames": 470,
+        "fps": 104.45,
+        "max": 49.9,
+        "p95": 16.8,
+        "p99": 33.3,
+        "over50": 0,
+        "over25": 8
+      },
+      "minBuffer": [
+        915,
+        572
+      ],
+      "maxBuffer": [
+        915,
+        572
+      ],
+      "allPixels": 0
+    },
+    {
+      "tag": "software",
+      "view": "aerial",
+      "dims": [
+        360,
+        690,
+        1,
+        1
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 120.56,
+        "max": 17,
+        "p95": 10.1,
+        "p99": 10.4,
+        "over50": 0,
+        "over25": 0
+      },
+      "active": {
+        "frames": 2699,
+        "fps": 121.31,
+        "max": 25,
+        "p95": 10.1,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "dense": {
+        "frames": 539,
+        "fps": 119.84,
+        "max": 17,
+        "p95": 10.2,
+        "p99": 10.3,
+        "over50": 0,
+        "over25": 0
+      },
+      "minBuffer": [
+        360,
+        690
+      ],
+      "maxBuffer": [
+        360,
+        690
+      ],
+      "allPixels": 2699
+    },
+    {
+      "tag": "software",
+      "view": "aerial",
+      "dims": [
+        1440,
+        900,
+        1,
+        1
+      ],
+      "baseline": {
+        "frames": 390,
+        "fps": 119.35,
+        "max": 18.6,
+        "p95": 10.1,
+        "p99": 17.2,
+        "over50": 0,
+        "over25": 0
+      },
+      "active": {
+        "frames": 2405,
+        "fps": 108.04,
+        "max": 33.2,
+        "p95": 16.7,
+        "p99": 17.9,
+        "over50": 0,
+        "over25": 1
+      },
+      "dense": {
+        "frames": 317,
+        "fps": 70.6,
+        "max": 21.7,
+        "p95": 18.1,
+        "p99": 18.6,
+        "over50": 0,
+        "over25": 0
+      },
+      "minBuffer": [
+        915,
+        572
+      ],
+      "maxBuffer": [
+        915,
+        572
+      ],
+      "allPixels": 0
+    }
+  ],
+  "memory": {
+    "chromium": {
+      "before": 6029312,
+      "armed": {
+        "gameBytes": 7602176,
+        "backupBytes": 2468880,
+        "softwareBytes": 0,
+        "bufferBytes": 3434424,
+        "bufferCount": 553,
+        "trajectoryCapacity": 626104,
+        "pendingCapacity": 939156,
+        "transformBytes": 1769472
+      },
+      "launches": 3,
+      "recovered": {
+        "total": 78263,
+        "testedBytes": 2361920,
+        "different": 0,
+        "maximum": 0
+      }
+    },
+    "webkit": {
+      "before": 6029312,
+      "armed": {
+        "gameBytes": 7602176,
+        "backupBytes": 2468880,
+        "softwareBytes": 0,
+        "bufferBytes": 3434424,
+        "bufferCount": 553,
+        "trajectoryCapacity": 626104,
+        "pendingCapacity": 939156,
+        "transformBytes": 1769472
+      },
+      "launches": 3,
+      "recovered": {
+        "total": 78263,
+        "testedBytes": 2361920,
+        "different": 0,
+        "maximum": 0
+      }
+    },
+    "software": {
+      "before": 6029312,
+      "armed": {
+        "gameBytes": 7602176,
+        "backupBytes": 2468880,
+        "softwareBytes": 7864320,
+        "bufferBytes": 2296720,
+        "bufferCount": 531,
+        "trajectoryCapacity": 626104,
+        "pendingCapacity": 939156,
+        "transformBytes": 1769472
+      },
+      "launches": 3,
+      "recovered": null
+    }
+  },
+  "browsers": {
+    "chromium": "147.0.7727.15",
+    "webkit": "26.4",
+    "software": "147.0.7727.15"
+  },
+  "blocks": 78263,
+  "host": [
+    "darwin 25.4.0 arm64",
+    "Apple M3 Pro"
+  ],
+  "cellsSha256": "ba7df8db9d4877e774d45e09be15532625ec594ae0f899cd0a07820874228f8d"
+}

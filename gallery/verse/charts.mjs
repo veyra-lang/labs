@@ -26,7 +26,7 @@ export function lookup(event, canvas, count) {
   return { row, column }
 }
 
-export function paintMatrix(canvas, vm, { alphabet, head, gradient, row, column, tr }) {
+export function paintMatrix(canvas, vm, { alphabet, head, gradient, row, column }) {
   const n = vm.exports.seen.value
   const c = canvas.getContext('2d')
   const step = span / n
@@ -81,11 +81,7 @@ export function paintMatrix(canvas, vm, { alphabet, head, gradient, row, column,
     c.fillRect(x - 73, y - 41, 146, 82)
     c.fillStyle = '#b4afc4'
     c.font = '600 12px Manrope,sans-serif'
-    c.fillText(
-      gradient ? tr('Градиент связи', 'Score gradient') : tr('Вес связи', 'Attention weight'),
-      x,
-      y - 19,
-    )
+    c.fillText(gradient ? 'Score gradient' : 'Attention weight', x, y - 19)
     const value = weights[index(row, picked)]
     c.font = '700 21px Title,serif'
     c.fillStyle = gradient ? (value >= 0 ? '#ffad84' : '#85d5f7') : gold
@@ -104,7 +100,7 @@ export function paintMatrix(canvas, vm, { alphabet, head, gradient, row, column,
   return { picked, value: weights[index(row, picked)], from: symbol(row), to: symbol(picked) }
 }
 
-export function paintLoss(canvas, history, tr) {
+export function paintLoss(canvas, history) {
   const c = canvas.getContext('2d')
   const w = 540,
     h = 112,
@@ -123,11 +119,7 @@ export function paintLoss(canvas, history, tr) {
     c.fillStyle = '#c9c4d2'
     c.textAlign = 'center'
     c.font = '600 15px Manrope,sans-serif'
-    c.fillText(
-      tr('Откройте исходный текст для оценки', 'Open the original text to evaluate'),
-      w * 0.5,
-      h * 0.5,
-    )
+    c.fillText('Open the original text to evaluate', w * 0.5, h * 0.5)
     return
   }
   const maxY = Math.max(
@@ -157,11 +149,7 @@ export function paintLoss(canvas, history, tr) {
     c.textAlign = 'center'
     c.font = '600 15px Manrope,sans-serif'
     c.fillStyle = '#ded9e9'
-    c.fillText(
-      tr('Запустите обучение, чтобы увидеть кривые', 'Start training to see both curves'),
-      w / 2,
-      h / 2,
-    )
+    c.fillText('Start training to see both curves', w / 2, h / 2)
   }
   for (const [key, stroke] of [
     ['train', gold],

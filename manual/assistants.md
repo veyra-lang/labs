@@ -14,7 +14,7 @@ For one local file run `veyra focus game.vey --goal "change gate clearance"`, re
 
 ## Configure VS Code
 
-Download [Veyra 0.2.0 for VS Code](https://veyra-lang.github.io/veyra/downloads/veyra-0.2.0.vsix) or the [current extension](https://veyra-lang.github.io/veyra/downloads/veyra.vsix). In the Extensions view, select **Install from VSIX** and choose the downloaded file. Use desktop VS Code 1.90 or later. The package includes its own compiler, worker and trace viewer.
+Download [Veyra 0.2.1 for VS Code](https://veyra-lang.github.io/veyra/downloads/veyra-0.2.1.vsix) or the [current extension](https://veyra-lang.github.io/veyra/downloads/veyra.vsix). In the Extensions view, select **Install from VSIX** and choose the downloaded file. Use desktop VS Code 1.90 or later. The package includes its own compiler, worker and trace viewer.
 
 Open a `.vey` document. Syntax colouring, hover, completions, Go to Definition, Find All References and the document outline use the current text. The Problems panel receives the first compiler diagnostic. Type `example` in the completion menu to insert a checked starter. **Format Document** uses the same formatter as `veyra fmt`.
 

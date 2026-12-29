@@ -1,14 +1,14 @@
 import { colours, palettes, scheme, swatches } from '../../packages/engine/appearance.mjs'
 
 const titles = {
-  sky: 'Sky|Небо',
-  horizon: 'Horizon|Горизонт',
-  sun: 'Sun|Солнце',
-  shade: 'Shade|Тень',
-  surface: 'Surface|Поверхность',
-  accent: 'Accent|Акцент',
+  sky: 'Sky',
+  horizon: 'Horizon',
+  sun: 'Sun',
+  shade: 'Shade',
+  surface: 'Surface',
+  accent: 'Accent',
 }
-const names = { linen: 'Linen|Лён', lagoon: 'Lagoon|Лагуна', violet: 'Violet|Сирень' }
+const names = { linen: 'Linen', lagoon: 'Lagoon', violet: 'Violet' }
 
 export function appearancePanel(api, host, { section, field, element, button }) {
   const { doc, tr, commit } = api
@@ -27,12 +27,12 @@ export function appearancePanel(api, host, { section, field, element, button }) 
     return control
   }
 
-  const background = section(host, 'Background|Окружение')
+  const background = section(host, 'Background')
   background.id = 'sceneLook'
   background.append(
     field(
       'backdrop',
-      'Setting|Фон',
+      'Setting',
       backdrop,
       next =>
         edit(l => {
@@ -40,11 +40,11 @@ export function appearancePanel(api, host, { section, field, element, button }) 
         }),
       {
         choices: [
-          ['classic', tr(level.mode === '2d' ? 'Valley|Долина' : 'Harbour|Залив')],
-          ['city', tr('Skyline|Город')],
-          ['draft', tr('Drafting table|Чертёж')],
-          ['plain', tr('Solid colour|Один цвет')],
-          ['transparent', tr('Transparent|Прозрачный')],
+          ['classic', level.mode === '2d' ? 'Valley' : 'Harbour'],
+          ['city', 'Skyline'],
+          ['draft', 'Drafting table'],
+          ['plain', 'Solid colour'],
+          ['transparent', 'Transparent'],
         ],
       },
     ),
@@ -54,9 +54,7 @@ export function appearancePanel(api, host, { section, field, element, button }) 
     background.append(
       element(
         'p',
-        tr(
-          'The checkerboard marks empty space. Export a snapshot for a transparent PNG.|Клетки обозначают пустоту. Прозрачность сохранится в снимке PNG.',
-        ),
+        'The checkerboard marks empty space. Export a snapshot for a transparent PNG.',
         'note',
       ),
     )
@@ -94,12 +92,11 @@ export function appearancePanel(api, host, { section, field, element, button }) 
     const colors = element('div', null, 'sceneSwatches')
     for (const key of visible) {
       let label = titles[key]
-      if (key === 'sky' && backdrop === 'plain') label = 'Colour|Цвет'
-      if (key === 'horizon' && ['plain', 'transparent'].includes(backdrop))
-        label = 'Fill light|Подсветка'
-      if (key === 'surface' && backdrop === 'classic') label = 'Water|Вода'
-      if (key === 'surface' && backdrop === 'city') label = 'Glass|Стекло'
-      if (key === 'surface' && backdrop === 'draft') label = 'Lines|Линии'
+      if (key === 'sky' && backdrop === 'plain') label = 'Colour'
+      if (key === 'horizon' && ['plain', 'transparent'].includes(backdrop)) label = 'Fill light'
+      if (key === 'surface' && backdrop === 'classic') label = 'Water'
+      if (key === 'surface' && backdrop === 'city') label = 'Glass'
+      if (key === 'surface' && backdrop === 'draft') label = 'Lines'
       const slot = field(
         'tone-' + key,
         label,
@@ -118,7 +115,7 @@ export function appearancePanel(api, host, { section, field, element, button }) 
     background.append(
       action(
         'clearPalette',
-        'Use theme colours|Цвета освещения',
+        'Use theme colours',
         () =>
           edit(l => {
             l.appearance = { backdrop }
@@ -127,20 +124,15 @@ export function appearancePanel(api, host, { section, field, element, button }) 
       ),
     )
 
-  const shot = section(host, 'Game camera|Камера игры')
+  const shot = section(host, 'Game camera')
   const note = camera
     ? camera.mode === 'fixed'
-      ? 'A fixed camera keeps this centre during play. Check that the entire route fits.|Камера останется на месте. Проверь, что весь маршрут помещается в кадр.'
-      : 'The camera follows the player using this angle and zoom.|Камера следует за героем с выбранным ракурсом и масштабом.'
-    : 'Pan, orbit or zoom the scene, then save the view for play and export.|Сдвинь, поверни или приблизь сцену и сохрани ракурс для игры и экспорта.'
+      ? 'A fixed camera keeps this centre during play. Check that the entire route fits.'
+      : 'The camera follows the player using this angle and zoom.'
+    : 'Pan, orbit or zoom the scene, then save the view for play and export.'
   shot.append(
     element('p', tr(note), 'note'),
-    action(
-      'saveShot',
-      camera ? 'Update from view|Обновить из сцены' : 'Use current view|Сохранить ракурс',
-      api.saveShot,
-      'focus',
-    ),
+    action('saveShot', camera ? 'Update from view' : 'Use current view', api.saveShot, 'focus'),
   )
   if (!camera) return
   const setting = (key, title, options) =>
@@ -155,10 +147,10 @@ export function appearancePanel(api, host, { section, field, element, button }) 
       options,
     )
   shot.append(
-    setting('mode', 'Tracking|Режим', {
+    setting('mode', 'Tracking', {
       choices: [
-        ['fixed', tr('Fixed|На месте')],
-        ['follow', tr('Follow|За героем')],
+        ['fixed', 'Fixed'],
+        ['follow', 'Follow'],
       ],
     }),
   )
@@ -171,26 +163,20 @@ export function appearancePanel(api, host, { section, field, element, button }) 
   if (level.mode === '3d') {
     if (api.view.path !== 'WebGL 2')
       shot.append(
-        element(
-          'p',
-          tr(
-            'Camera angles apply in WebGL. This preview uses a fixed projection.|Поворот виден в WebGL. Сейчас доступна фиксированная проекция.',
-          ),
-          'note',
-        ),
+        element('p', 'Camera angles apply in WebGL. This preview uses a fixed projection.', 'note'),
       )
     shot.append(
-      setting('yaw', 'Yaw °|Поворот °', { min: -180, max: 180, step: 'any' }),
-      setting('pitch', 'Pitch °|Наклон °', { min: 8, max: 85, step: 'any' }),
+      setting('yaw', 'Yaw °', { min: -180, max: 180, step: 'any' }),
+      setting('pitch', 'Pitch °', { min: 8, max: 85, step: 'any' }),
     )
   }
-  shot.append(setting('zoom', 'Zoom|Масштаб', { min: 0.15, max: 8, step: 'any' }))
+  shot.append(setting('zoom', 'Zoom', { min: 0.15, max: 8, step: 'any' }))
   const controls = element('div', null, 'savedCameraActions')
   controls.append(
-    action('showShot', 'Restore view|Показать', api.showShot),
+    action('showShot', 'Restore view', api.showShot),
     action(
       'clearShot',
-      'Default|Сбросить',
+      'Default',
       () =>
         edit(l => {
           delete l.shot

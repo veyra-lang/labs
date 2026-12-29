@@ -1,5 +1,6 @@
 // Independent audit of the published pages. Work only through their visible
 // controls. No capture hooks or private game state. Keep evidence local.
+import { pathFor } from './lib/entry-links.mjs'
 import { chromium, webkit } from 'playwright-core'
 import { mkdirSync, writeFileSync as write, readFileSync as read } from 'node:fs'
 import { resolve } from 'node:path'
@@ -46,14 +47,14 @@ const axe = args.includes('--axe') ? read('node_modules/axe-core/axe.min.js', 'u
 async function inspect(id, url, width) {
   const mobile = width < 1000
   const height = widths.get(width)
-  const locale = mobile ? 'ru' : 'en'
+  const routeMode = mobile ? 'legacy' : 'direct'
   const page = await browser.newPage({
     viewport: { width, height },
     hasTouch: mobile,
     isMobile: mobile,
     acceptDownloads: true,
     permissions: [],
-    locale: locale === 'ru' ? 'ru-RU' : 'en-US',
+    locale: routeMode === 'legacy' ? 'de-DE' : 'en-US',
     deviceScaleFactor: 1,
   })
   page.setDefaultTimeout(7500)
@@ -80,7 +81,7 @@ async function inspect(id, url, width) {
   })
   const el = id => page.locator(id)
   try {
-    const location = origin + url + (url.includes('#') ? locale : '?lang=' + locale)
+    const location = origin + pathFor(url, routeMode)
     const response = await page.goto(location)
     evidence.status = response?.status()
     if (url.startsWith('d/')) await el('body[data-ready=true]').waitFor({ timeout: 14000 })

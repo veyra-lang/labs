@@ -1,0 +1,507 @@
+.pool-study {
+  --green: #066450;
+  --orange: #b84219;
+  --wash: #eaeee6;
+  max-width: 1220px;
+  margin-top: clamp(22px, 3vw, 56px);
+  margin-bottom: 112px;
+}
+.pool-study h1 {
+  margin-top: 42px;
+}
+.pool-study .crumb,
+.pool-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 28px;
+}
+.pool-study .crumb a,
+.pool-study .pool-foot a {
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pool-study p {
+  max-width: 78ch;
+  margin: 0.75em 0;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.pool-study .intro {
+  font-size: clamp(18px, 1.8vw, 23px);
+  line-height: 1.5;
+  color: var(--sub);
+  max-width: 63ch;
+}
+.pool-study h2 {
+  font-size: clamp(30px, 3vw, 44px);
+  margin-bottom: 14px;
+}
+.pool-study h3 {
+  font-size: clamp(22px, 2.4vw, 32px);
+  line-height: 1.23;
+}
+.pool-study .plot-title {
+  font-size: clamp(20px, 1.8vw, 26px);
+}
+.pool-chapter,
+#pool-run {
+  border-top: 1px solid var(--hair);
+  padding-top: clamp(28px, 3.8vw, 54px);
+  margin-top: clamp(38px, 4.5vw, 71px);
+}
+.pool-study label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  font: 500 13px/1.5 var(--mono);
+  letter-spacing: 0.012em;
+  color: #484c44;
+}
+.pool-study select {
+  font:
+    800 16px/1.4 Manrope,
+    sans-serif;
+  min-height: 46px;
+  color: var(--ink);
+  border: 1px solid #93998c;
+  background-color: var(--paper);
+  border-radius: 6px;
+  max-width: 100%;
+  padding: 0 12px;
+}
+.plot-tools,
+.pick-two {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr minmax(100px, 0.42fr);
+  gap: 22px;
+  margin: 26px 0;
+}
+.storage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(310px, 0.95fr);
+  gap: 36px;
+  margin-block: 35px 22px;
+  align-items: stretch;
+}
+.plot {
+  min-width: 0;
+  position: relative;
+  padding-inline: 12px;
+}
+.plot .legend {
+  display: flex;
+  gap: 16px;
+  justify-content: flex-end;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 800;
+}
+.plot .legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.plot .legend span:before {
+  content: '';
+  width: 21px;
+  height: 3px;
+  background: var(--green);
+}
+.plot .legend span + span:before {
+  background: repeating-linear-gradient(
+    to right,
+    var(--orange) 0%,
+    var(--orange) 37%,
+    transparent 37%,
+    transparent 59%
+  );
+}
+#peak-value {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font: 500 14px/1.5 var(--mono);
+  color: var(--sub);
+}
+#step-plot {
+  display: block;
+  width: 100%;
+  height: clamp(160px, 21vw, 290px);
+  overflow: visible;
+}
+#step-plot path,
+#step-plot circle {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  stroke-width: 3;
+}
+#step-plot .grid-line {
+  stroke: var(--hair);
+  stroke-width: 1;
+}
+#step-plot .marker {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+#step-plot .fixed {
+  stroke: var(--green);
+}
+#step-plot path.growing {
+  stroke: var(--orange);
+  stroke-dasharray: 8 4;
+}
+#step-plot circle.growing {
+  stroke: var(--orange);
+}
+#step-plot circle {
+  fill: var(--paper);
+}
+#seek {
+  display: block;
+  margin: -9px -10px 0;
+  width: calc(100% + 20px);
+  min-height: 44px;
+  accent-color: var(--ink);
+}
+.pool-study .axis {
+  display: flex;
+  justify-content: space-between;
+  font: 500 12px/1.5 var(--mono);
+  color: var(--sub);
+}
+.pool-focus {
+  border-radius: 10px;
+  background: var(--wash);
+  padding: clamp(20px, 3vw, 37px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+.pool-focus #live-count {
+  font-size: clamp(22px, 2.5vw, 33px);
+  font-weight: 800;
+  letter-spacing: -0.043em;
+  line-height: 1.2;
+  margin: 0.4em 0;
+}
+.pool-values {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #bdc5b9;
+  margin: 6px 0 12px;
+}
+.pool-values p {
+  margin: 8px 0;
+  display: flex;
+  align-items: baseline;
+  color: var(--green);
+  font-weight: 800;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.pool-values p + p {
+  color: var(--orange);
+}
+.pool-values strong {
+  font: 500 clamp(15px, 1.22vw, 19px)/1.45 var(--mono);
+  white-space: nowrap;
+  letter-spacing: -0.045em;
+}
+.pool-study #difference {
+  font-size: 16px;
+  margin: 0;
+  min-height: 3.2em;
+}
+.checkpoints,
+.model-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+}
+.checkpoints button,
+.model-switch button {
+  min-height: 44px;
+  border-radius: 6px;
+  padding: 8px 13px;
+  border: 1px solid var(--hair);
+  font-size: 14px;
+  font-weight: 800;
+}
+.pool-study button[aria-pressed='true']:not([data-lane]) {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.pool-study .reading {
+  margin-top: 20px;
+  max-width: 82ch;
+  color: var(--sub);
+}
+.pool-study .table-wrap {
+  overflow: auto;
+  max-width: 100%;
+  margin-top: 26px;
+}
+.pool-study table {
+  border-collapse: collapse;
+  min-width: 100%;
+  text-align: right;
+  font-size: 14px;
+}
+.pool-study td {
+  font: 500 14px/1.6 var(--mono);
+  white-space: nowrap;
+  letter-spacing: -0.03em;
+}
+.pool-study :is(th, td) {
+  border-bottom: 1px solid var(--hair);
+  padding: 10px 15px;
+}
+.pool-study th:first-child {
+  text-align: left;
+}
+.pool-study thead th {
+  padding-block: 11px;
+  line-height: 1.3;
+}
+.pool-study tbody th:has(button) {
+  padding-block: 0;
+  position: sticky;
+  left: 0;
+  background: var(--paper);
+}
+.pool-study tbody th button {
+  min-height: 46px;
+  text-align: left;
+  white-space: nowrap;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.pool-study tr:has([aria-pressed='true']) :is(th, td) {
+  background: var(--wash);
+  color: var(--green);
+}
+.pool-study details {
+  border-top: 1px solid var(--hair);
+  margin-top: 8px;
+}
+.pool-study details > summary {
+  display: list-item;
+  padding-block: 16px;
+  font-weight: 800;
+  font-size: 17px;
+}
+.pool-study details > summary:hover {
+  color: var(--green);
+}
+.pool-study details details {
+  padding-left: 12px;
+  margin: 0;
+}
+.pool-study details dt {
+  font-weight: 800;
+}
+.pool-study details dd {
+  margin: 0 0 16px;
+  line-height: 1.6;
+}
+.spark-example {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 1.39fr);
+  gap: 36px;
+  margin-top: 25px;
+}
+.spark-example .snippet {
+  min-width: 0;
+  margin: 0;
+}
+.spark-example details {
+  margin-top: 26px;
+}
+.spark-example button {
+  min-height: 44px;
+}
+.spark-example .snippet pre {
+  font-size: clamp(13px, 1.13vw, 16px);
+}
+.spark-example .snippet pre code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.spark-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 7px;
+  max-width: 360px;
+  margin-top: 24px;
+}
+.spark-grid i {
+  display: block;
+  aspect-ratio: 1;
+  border: 1px solid #96421c;
+  border-radius: 6px;
+  background: #ff6925;
+}
+.spark-grid .idle {
+  background: transparent;
+  border-color: var(--sub);
+}
+.pool-study .small,
+.model-context,
+.rule-sources,
+.references {
+  font-size: 14px;
+  color: var(--sub);
+  line-height: 1.55;
+}
+.pick-two {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.model-context {
+  font:
+    600 14px/1.6 Manrope,
+    sans-serif;
+}
+.pairwise [data-sheet] {
+  margin-top: 32px;
+}
+.pairwise .decisions > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  row-gap: 12px;
+  column-gap: 34px;
+  border-top: 1px solid var(--hair);
+  padding: 20px 0;
+}
+.pairwise dt {
+  grid-column: span 2;
+  font-size: 18px;
+  font-weight: 800;
+}
+.pairwise dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.pairwise dd b {
+  display: block;
+  color: var(--green);
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+.rule-sources {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+}
+.rule-sources strong {
+  color: var(--ink);
+  margin-right: 7px;
+}
+.pool-study a {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .storage-grid,
+  .spark-example {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .pool-focus {
+    display: grid;
+    grid-template-columns: 1fr 1.12fr;
+    gap: 3px 20px;
+  }
+  .pool-values {
+    grid-column: 2;
+    grid-row: 1/3;
+    padding-bottom: 0;
+    border-bottom: 0;
+    margin: 0;
+  }
+  .pool-study #difference {
+    grid-column: 1/-1;
+    min-height: 0;
+    margin-top: 8px;
+  }
+  .plot-tools {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.52fr);
+    gap: 13px;
+  }
+  .plot-tools label:nth-child(2) {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+}
+@media (max-width: 620px) {
+  .pool-study h1 {
+    margin-top: 25px;
+  }
+  .pool-study .crumb,
+  .pool-foot {
+    gap: 14px 20px;
+  }
+  .pool-study table :is(th, td) {
+    padding-inline: 9px;
+  }
+  .pool-study td {
+    font-size: 13px;
+  }
+  .pool-study .table-wrap {
+    margin-inline: 0;
+  }
+  .plot .legend {
+    font-size: 12px;
+    gap: 11px;
+  }
+  #peak-value {
+    font-size: 12px;
+  }
+  .plot .legend span:before {
+    width: 14px;
+  }
+  .pool-focus {
+    display: block;
+  }
+  .pool-focus #live-count {
+    margin-bottom: 0.55em;
+  }
+  .pick-two,
+  .pairwise .decisions > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pairwise .decisions dd {
+    grid-column: 1 !important;
+  }
+  .pairwise dt {
+    grid-column: 1;
+  }
+  .model-switch {
+    align-items: stretch;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .model-switch button,
+  .checkpoints button {
+    padding-inline: 9px;
+  }
+  .pool-study details > summary {
+    font-size: 16px;
+  }
+}
+@media (max-width: 365px) {
+  .plot .legend {
+    justify-content: flex-start;
+    padding-top: 24px;
+  }
+  .checkpoints {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

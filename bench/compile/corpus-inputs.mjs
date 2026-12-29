@@ -2,12 +2,23 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 
+export const playtests = new Map(
+  JSON.parse(readFileSync(new URL('../playtest/cases.json', import.meta.url), 'utf8')).map(spec => [
+    'bench/playtest/games/' + spec.id,
+    spec,
+  ]),
+)
+
 export function corpusInputs() {
   const paths = [
     'bench/compile/corpus.mjs',
     'bench/compile/corpus-inputs.mjs',
     'bench/compile/host.mjs',
     'bench/compile/recorded-games.mjs',
+    'bench/playtest/cases.json',
+    ...Array.from(playtests).flatMap(([path, { unitNames }]) =>
+      ['project.json', 'win.json', 'miss.json', ...unitNames].map(file => path + '/' + file),
+    ),
     'web/arcade/compile.mjs',
     'tools/lib/demo-work.mjs',
     'packages/engine/scene.mjs',

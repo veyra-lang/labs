@@ -25,86 +25,34 @@ let data = { ready: false },
   sequence = 0
 let installed = matchMedia('(display-mode:standalone)').matches || !!navigator.standalone
 
-const ru = () => document.documentElement.lang === 'ru'
-const tr = (en, local) => (ru() ? local : en)
-const volume = bytes =>
-  (bytes / 1e6).toLocaleString(ru() ? 'ru-RU' : 'en-US', { maximumFractionDigits: 1 }) +
-  tr(' MB', ' МБ')
+const volume = bytes => (bytes / 1e6).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' MB'
 const labels = {
-  missing: [
-    'Save a copy while connected to the internet.',
-    'Скачай редакторы, пока есть интернет.',
-  ],
-  saved: [
-    'Ready offline. Reopen Studio in this browser to keep working.',
-    'Готово. В этом браузере Studio откроется без интернета.',
-  ],
-  current: ['You have the latest version.', 'У тебя последняя версия.'],
-  newer: [
-    'An update is available. Open projects keep running until you close them.',
-    'Есть обновление. Открытые проекты продолжат работать до закрытия.',
-  ],
-  updated: [
-    'Updated. Reopen Studio to use the new version. Your open editors are unchanged.',
-    'Обновлено. Открой Studio заново, чтобы увидеть новую версию. Открытые редакторы продолжают работать.',
-  ],
-  incomplete: [
-    'Some files are missing. Reconnect and save a new copy.',
-    'Часть файлов отсутствует. Подключись к интернету и скачай их заново.',
-  ],
-  deleting: [
-    'Remove both offline editors? Your projects and any installed app icon will stay.',
-    'Удалить оба скачанных редактора? Проекты и значок приложения останутся.',
-  ],
-  removed: [
-    'Offline files removed. Your projects are still on this device.',
-    'Файлы для работы без сети удалены. Проекты остались на устройстве.',
-  ],
-  disabled: [
-    'Offline storage requires HTTPS and a supported browser.',
-    'Для работы без сети нужен HTTPS и браузер с поддержкой автономного хранения.',
-  ],
-  denied: [
-    'Storage is unavailable. Check this site’s storage permissions.',
-    'Хранилище недоступно. Проверь разрешения браузера для этого сайта.',
-  ],
-  scope: [
-    'This folder already uses another offline service. Its files are unchanged.',
-    'Эту папку уже обслуживает другая программа. Её файлы не изменены.',
-  ],
-  connection: [
-    'Download failed. Check the connection and try again.',
-    'Загрузка не удалась. Проверь соединение и попробуй снова.',
-  ],
-  integrity: [
-    'The files do not match one release. Wait a moment and try again.',
-    'Файлы относятся к разным версиям. Немного подожди и попробуй снова.',
-  ],
-  quota: [
-    'There is not enough space. Free some storage, then try again.',
-    'Недостаточно места. Освободи немного памяти и повтори загрузку.',
-  ],
-  cancelled: ['Download cancelled.', 'Загрузка отменена.'],
-  previous: ['The previous copy is still ready.', 'Предыдущая версия по-прежнему доступна.'],
-  checking: ['Checking for updates…', 'Проверяем обновления…'],
-  removing: ['Removing offline files…', 'Удаляем файлы…'],
-  loading: ['Checking saved files…', 'Проверяем файлы…'],
-  downloading: ['Downloading and checking files…', 'Загружаем и проверяем файлы…'],
-  dismissed: [
-    'Installation cancelled. Your offline files are still saved.',
-    'Установка отменена. Скачанные файлы остались на устройстве.',
-  ],
-  accepted: [
-    'Installation requested. The browser will finish adding Studio.',
-    'Запрос на установку отправлен. Браузер завершит установку Studio.',
-  ],
-  installed: ['Studio is installed.', 'Studio установлена.'],
-  installHelp: [
-    'Open the browser menu to install Studio. See the instructions below.',
-    'Открой меню браузера. Инструкция по установке есть ниже.',
-  ],
+  missing: 'Save a copy while connected to the internet.',
+  saved: 'Ready offline. Reopen Studio in this browser to keep working.',
+  current: 'You have the latest version.',
+  newer: 'An update is available. Open projects keep running until you close them.',
+  updated: 'Updated. Reopen Studio to use the new version. Your open editors are unchanged.',
+  incomplete: 'Some files are missing. Reconnect and save a new copy.',
+  deleting: 'Remove both offline editors? Your projects and any installed app icon will stay.',
+  removed: 'Offline files removed. Your projects are still on this device.',
+  disabled: 'Offline storage requires HTTPS and a supported browser.',
+  denied: 'Storage is unavailable. Check this site’s storage permissions.',
+  scope: 'This folder already uses another offline service. Its files are unchanged.',
+  connection: 'Download failed. Check the connection and try again.',
+  integrity: 'The files do not match one release. Wait a moment and try again.',
+  quota: 'There is not enough space. Free some storage, then try again.',
+  cancelled: 'Download cancelled.',
+  previous: 'The previous copy is still ready.',
+  checking: 'Checking for updates…',
+  removing: 'Removing offline files…',
+  loading: 'Checking saved files…',
+  downloading: 'Downloading and checking files…',
+  dismissed: 'Installation cancelled. Your offline files are still saved.',
+  accepted: 'Installation requested. The browser will finish adding Studio.',
+  installed: 'Studio is installed.',
+  installHelp: 'Open the browser menu to install Studio. See the instructions below.',
 }
-const label = key => tr(...labels[key])
+const label = key => labels[key]
 const problems = [
   'connection',
   'integrity',
@@ -141,16 +89,14 @@ function render() {
   action.hidden = !api || mode === 'scope' || mode === 'denied'
   action.disabled = busy
   action.textContent = confirm
-    ? tr('Remove files', 'Удалить файлы')
+    ? 'Remove files'
     : update
-      ? tr('Save update', 'Скачать обновление')
+      ? 'Save update'
       : data.ready
-        ? tr('Check for updates', 'Проверить обновления')
-        : tr('Save offline', 'Скачать для работы без сети')
+        ? 'Check for updates'
+        : 'Save offline'
   remove.hidden = !(data.ready || data.partial) || busy || mode === 'scope'
-  remove.textContent = confirm
-    ? tr('Keep files', 'Оставить файлы')
-    : tr('Remove offline files', 'Удалить скачанные файлы')
+  remove.textContent = confirm ? 'Keep files' : 'Remove offline files'
   install.hidden = busy || confirm || installed || !event || !data.ready
 }
 
@@ -277,10 +223,6 @@ window.addEventListener('appinstalled', () => {
   installed = true
   notice = 'installed'
   render()
-})
-new MutationObserver(render).observe(document.documentElement, {
-  attributes: true,
-  attributeFilter: ['lang'],
 })
 window.addEventListener('pageshow', inspect)
 document.addEventListener('visibilitychange', () => {

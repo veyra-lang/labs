@@ -15,28 +15,17 @@ import { save } from '../export.mjs'
 import { glyph, paint } from './paint.mjs'
 
 const key = 'veyra-studio-chart-v1'
-const ruin = [
-  'Clear object|Без объекта',
-  'Start|Старт',
-  'Gate|Ворота',
-  'Light|Огонь',
-  'Spikes|Шипы',
-  'Tree|Дерево',
-  'Checkpoint|Флаг',
-]
-const ground = ['Grass|Трава', 'Sand|Песок', 'Clay|Глина', 'Slate|Сланец']
+const ruin = ['Clear object', 'Start', 'Gate', 'Light', 'Spikes', 'Tree', 'Checkpoint']
+const ground = ['Grass', 'Sand', 'Clay', 'Slate']
 const explain = {
-  start: 'Place a start on a dry tile.|Поставь старт на суше.',
-  gate: 'Place a gate on a dry tile.|Поставь ворота на суше.',
-  lights:
-    'The pilot tests up to 12 lights. Play the level yourself to try more.|Автопроверка охватывает до 12 огней. Карту с большим числом огней можно пройти вручную.',
+  start: 'Place a start on a dry tile.',
+  gate: 'Place a gate on a dry tile.',
+  lights: 'The pilot tests up to 12 lights. Play the level yourself to try more.',
   route:
-    'No route found. Join the shores or keep each step one level high. The pilot can jump one water tile.|Маршрут не найден. Соедини берега или снизь перепад до одной ступени. Робот перепрыгивает одну клетку воды.',
-  limit:
-    'The trial reached its tick limit. Try a shorter route.|Достигнут лимит шагов. Попробуй более короткий маршрут.',
-  fall: 'The pilot fell. Try adding ground at the red square.|Робот упал. Добавь землю в красной клетке.',
-  stuck:
-    'The pilot stopped at the red square. Try a wider landing.|Робот застрял у красной клетки. Расширь площадку.',
+    'No route found. Join the shores or keep each step one level high. The pilot can jump one water tile.',
+  limit: 'The trial reached its tick limit. Try a shorter route.',
+  fall: 'The pilot fell. Try adding ground at the red square.',
+  stuck: 'The pilot stopped at the red square. Try a wider landing.',
 }
 function make(tag, text, className) {
   const el = document.createElement(tag)
@@ -51,69 +40,69 @@ export function drawChart(api) {
   const modal = make('dialog')
   modal.id = 'tile-window'
   modal.setAttribute('aria-labelledby', 'tile-title')
-  // Only fixed bilingual labels enter this markup. Chart names use value.
+  // Only fixed labels enter this markup. Assign user-supplied chart names through value.
   modal.innerHTML = `
   <div class="tile-shell">
     <div class="tile-header">
-      <h2 id="tile-title">${tr('Draw a level|Нарисовать мир')}</h2>
-      <select id="tile-template" aria-label="${tr('Starting map|Начальная карта')}">
-       <option value="estuary">${tr('Salt road|Соляной путь')}</option>
-       <option value="climb">${tr('Pine stair|Сосновая лестница')}</option>
-       <option value="night">${tr('The narrow sea|Узкое море')}</option>
-       <option value="blank">${tr('Two shores|Два берега')}</option>
-       <option value="edit" disabled>${tr('Custom map|Своя карта')}</option>
+      <h2 id="tile-title">${'Draw a level'}</h2>
+      <select id="tile-template" aria-label="${'Starting map'}">
+       <option value="estuary">${'Salt road'}</option>
+       <option value="climb">${'Pine stair'}</option>
+       <option value="night">${'The narrow sea'}</option>
+       <option value="blank">${'Two shores'}</option>
+       <option value="edit" disabled>${'Custom map'}</option>
       </select>
       <div class="tile-pair">
-       <button id="tile-undo">${tr('Undo|Отменить')}</button>
-       <button id="tile-redo">${tr('Redo|Вернуть')}</button>
+       <button id="tile-undo">${'Undo'}</button>
+       <button id="tile-redo">${'Redo'}</button>
       </div>
-      <button id="tile-check">${tr('See 3D|Вид 3D')}</button>
-      <button id="tile-close">${tr('Close|Закрыть')}</button>
+      <button id="tile-check">${'See 3D'}</button>
+      <button id="tile-close">${'Close'}</button>
     </div>
     <div class="tile-panels">
-      <section class="tile-first" aria-label="${tr('Map|Карта')}">
-        <div class="tile-brush" role="group" id="tile-ground" aria-label="${tr('Terrain brushes|Кисти рельефа')}"></div>
+      <section class="tile-first" aria-label="${'Map'}">
+        <div class="tile-brush" role="group" id="tile-ground" aria-label="${'Terrain brushes'}"></div>
         <div class="tile-tools">
-          <label>${tr('Height|Высота')} <input id="tile-h" type="range" min="1" max="8" value="1"><output id="tile-height" for="tile-h">1</output></label>
-          <label>${tr('Brush|Кисть')} <select id="tile-size"><option value="0">1 × 1</option><option value="1">3 × 3</option><option value="2">5 × 5</option></select></label>
+          <label>${'Height'} <input id="tile-h" type="range" min="1" max="8" value="1"><output id="tile-height" for="tile-h">1</output></label>
+          <label>${'Brush'} <select id="tile-size"><option value="0">1 × 1</option><option value="1">3 × 3</option><option value="2">5 × 5</option></select></label>
         </div>
-        <div id="tile-box"><canvas id="tile-grid" width="960" height="640" tabindex="0" aria-label="${tr('Paint on the map. Move with arrow keys, apply a brush with Space.|Нарисуй карту. Стрелками выбирай клетку, пробелом рисуй.')}" aria-describedby="tile-more"></canvas></div>
-        <div class="tile-axis"><span id="tile-point"></span><span id="tile-location"></span><div class="tile-zoom"><select id="tile-zoom" aria-label="${tr('Map zoom|Масштаб карты')}"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select><button id="tile-pan" disabled aria-pressed="false">${tr('Pan|Сдвиг')}</button></div></div>
-        <div class="tile-brush" id="tile-pieces" role="group" aria-label="${tr('Place an object|Поставить объект')}"></div>
-        <p id="tile-more">${tr('Drag to paint. Numbers show raised land. Choose a piece and tap on dry ground, or use the arrow keys and Space.|Веди кистью по карте. Цифры указывают высоту. Выбери объект и коснись суши. С клавиатуры работают стрелки и пробел.')}</p>
+        <div id="tile-box"><canvas id="tile-grid" width="960" height="640" tabindex="0" aria-label="${'Paint on the map. Move with arrow keys, apply a brush with Space.'}" aria-describedby="tile-more"></canvas></div>
+        <div class="tile-axis"><span id="tile-point"></span><span id="tile-location"></span><div class="tile-zoom"><select id="tile-zoom" aria-label="${'Map zoom'}"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select><button id="tile-pan" disabled aria-pressed="false">${'Pan'}</button></div></div>
+        <div class="tile-brush" id="tile-pieces" role="group" aria-label="${'Place an object'}"></div>
+        <p id="tile-more">${'Drag to paint. Numbers show raised land. Choose a piece and tap on dry ground, or use the arrow keys and Space.'}</p>
       </section>
-      <section class="tile-second" aria-label="${tr('Level preview|Просмотр уровня')}">
+      <section class="tile-second" aria-label="${'Level preview'}">
        <div id="tile-preview"></div>
        <div id="tile-readout">
           <h3 id="tile-pass"></h3>
           <p id="tile-result" role="status"></p>
           <div class="tile-pair">
-            <button id="tile-play" class="primary">${tr('Watch the run|Смотреть забег')}</button>
-            <button id="tile-open">${tr('Edit in 3D|Открыть в 3D')}</button>
+            <button id="tile-play" class="primary">${'Watch the run'}</button>
+            <button id="tile-open">${'Edit in 3D'}</button>
           </div>
        </div>
        <div class="tile-fields">
-        <label>${tr('Level name|Название')}<input id="tile-name" maxlength="48"></label>
-        <label>${tr('Light|Свет')}<select id="tile-light">
-          <option value="morning">${tr('Morning|Утро')}</option>
-          <option value="dusk">${tr('Dusk|Сумерки')}</option>
-          <option value="midnight">${tr('Midnight|Полночь')}</option>
+        <label>${'Level name'}<input id="tile-name" maxlength="48"></label>
+        <label>${'Light'}<select id="tile-light">
+          <option value="morning">${'Morning'}</option>
+          <option value="dusk">${'Dusk'}</option>
+          <option value="midnight">${'Midnight'}</option>
         </select></label>
        </div>
        <div id="tile-metrics"></div>
-       <details><summary>${tr('How does the pilot work?|Как работает проверка?')}</summary>
-          <p>${tr('Veyra merges columns with the same material and height. The pilot walks to the closest unvisited light, then looks for the gate. It can change height by one step or jump a single water tile.|Veyra объединяет столбцы одной высоты и материала. Робот ищет ближайший несобранный огонь, затем ворота. Он может преодолеть одну ступень или клетку воды.')}</p>
-          <p>${tr('The line is a proposed route. A win requires a complete game using movement and jump buttons. If the pilot gets stuck, a different path may still work.|Линия показывает план. Победа засчитывается только после полного прохождения с помощью кнопок движения и прыжка. Если робот застрял, игрок всё ещё может найти другой путь.')}</p>
+       <details><summary>${'How does the pilot work?'}</summary>
+          <p>${'Veyra merges columns with the same material and height. The pilot walks to the closest unvisited light, then looks for the gate. It can change height by one step or jump a single water tile.'}</p>
+          <p>${'The line is a proposed route. A win requires a complete game using movement and jump buttons. If the pilot gets stuck, a different path may still work.'}</p>
           <p id="tile-memory"></p>
        </details>
       </section>
     </div>
     <div class="tile-footer"><div class="tile-pair">
-      <button id="tile-import">${tr('Open map|Открыть карту')}</button>
+      <button id="tile-import">${'Open map'}</button>
       <input type="file" id="tile-file" accept=".json,application/json" hidden>
-      <button id="tile-export">${tr('Save map|Сохранить карту')}</button>
-      <button id="tile-source">${tr('Veyra source|Код Veyra')}</button>
-      <button id="tile-tape">${tr('Recording|Запись')}</button>
+      <button id="tile-export">${'Save map'}</button>
+      <button id="tile-source">${'Veyra source'}</button>
+      <button id="tile-tape">${'Recording'}</button>
     </div><span id="tile-saved" role="status"></span></div>
   </div>`
   document.body.append(modal)
@@ -185,7 +174,7 @@ export function drawChart(api) {
   for (const [i, name] of [...materials, 'erase'].entries()) {
     const color = make('i')
     color.style.background = colors[i] ?? '#2399a8'
-    $('ground').append(toolButton(name, ground[i] ?? 'Water|Вода', color))
+    $('ground').append(toolButton(name, ground[i] ?? 'Water', color))
   }
   for (const i of [1, 2, 3, 4, 5, 6, 0]) {
     const icon = make('canvas')
@@ -228,12 +217,9 @@ export function drawChart(api) {
       const data = JSON.stringify(map.data())
       localStorage.setItem(key, data)
       last = data
-      note(tr('Last drawing saved on this device|Последняя карта сохранена здесь'))
+      note('Last drawing saved on this device')
     } catch {
-      note(
-        tr('Use Save map to keep this drawing.|Сохрани карту в файл, чтобы не потерять её.'),
-        true,
-      )
+      note('Use Save map to keep this drawing.', true)
     }
   }
   function tools() {
@@ -275,37 +261,21 @@ export function drawChart(api) {
     clearTimeout(job)
     report = null
     $('tape').disabled = $('open').disabled = $('play').disabled = true
-    text('pass', tr('Testing the route…|Проверяем путь…'))
+    text('pass', 'Testing the route…')
     $('pass').className = ''
-    text(
-      'result',
-      tr(
-        'The pilot uses only the movement and jump buttons.|Робот использует только движение и прыжок.',
-      ),
-    )
+    text('result', 'The pilot uses only the movement and jump buttons.')
     $('preview').classList.add('updating')
   }
   function showModel() {
     if (stage) preview.render({ editing: false, follow: false, time: 0 })
   }
-  function amount(n, en, one, few, many) {
-    if (tr('en|ru') === 'en') return n + ' ' + en + (n === 1 ? '' : 's')
-    return (
-      n +
-      ' ' +
-      (n % 100 >= 11 && n % 100 <= 14
-        ? many
-        : n % 10 === 1
-          ? one
-          : n % 10 >= 2 && n % 10 <= 4
-            ? few
-            : many)
-    )
+  function amount(n, label) {
+    return n + ' ' + label + (n === 1 ? '' : 's')
   }
   function show(report) {
     const { summary, status, replay } = report
     const success = status === 'won'
-    $('check').textContent = tr(success ? 'Run · 3D|Забег 3D' : 'See 3D|Вид 3D')
+    $('check').textContent = success ? 'Run · 3D' : 'See 3D'
     const valid = summary.start >= 0 && summary.exit >= 0
     $('play').disabled = !success
     $('tape').disabled = !replay
@@ -313,33 +283,27 @@ export function drawChart(api) {
     text(
       'metrics',
       [
-        amount(summary.blocks, 'voxel', 'воксель', 'вокселя', 'вокселей'),
-        amount(summary.land, 'land tile', 'клетка', 'клетки', 'клеток'),
-        amount(summary.slabs.length, 'platform', 'платформа', 'платформы', 'платформ'),
+        amount(summary.blocks, 'voxel'),
+        amount(summary.land, 'land tile'),
+        amount(summary.slabs.length, 'platform'),
       ].join(' · '),
     )
     text(
       'memory',
       summary.bytes / 1024 +
-        tr(
-          ' KiB of Wasm memory for the map and its route. The game and drawing use separate memory.| КиБ памяти Wasm на карту и маршрут. Игра и отрисовка требуют отдельной памяти.',
-        ),
+        ' KiB of Wasm memory for the map and its route. The game and drawing use separate memory.',
     )
     $('pass').className = success ? 'ok' : 'warn'
-    text(
-      'pass',
-      tr(success ? 'Reached the gate|Ворота пройдены' : 'Try another route|Проверь маршрут'),
-    )
+    text('pass', success ? 'Reached the gate' : 'Try another route')
     const s = replay?.state
     text(
       'result',
       success
         ? [
-            (s.tick / 120).toLocaleString(tr('en-US|ru-RU'), { maximumFractionDigits: 2 }) +
-              tr(' s| с'),
-            ...(s.required ? [tr('Lights |Огни ') + s.lights + '/' + s.required] : []),
-            amount(s.jumps, 'jump', 'прыжок', 'прыжка', 'прыжков'),
-            tr('0 falls|без падений'),
+            (s.tick / 120).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' s',
+            ...(s.required ? ['Lights ' + s.lights + '/' + s.required] : []),
+            amount(s.jumps, 'jump'),
+            '0 falls',
           ].join(' · ')
         : tr(explain[status]),
     )
@@ -352,7 +316,7 @@ export function drawChart(api) {
         if (!preview)
           preview = new StageView($('preview'), {
             quality: 1.75,
-            label: tr('3D preview. Drag to turn.|Просмотр в 3D. Потяни, чтобы повернуть.'),
+            label: '3D preview. Drag to turn.',
             onLost: showModel,
           })
         preview.setup(stage)
@@ -375,7 +339,7 @@ export function drawChart(api) {
     worker?.terminate()
     worker = null
     if (dead) return
-    text('pass', tr('Check interrupted|Проверка прервана'))
+    text('pass', 'Check interrupted')
     $('pass').className = 'warn'
     text('result', String(e))
     $('preview').hidden = true
@@ -407,21 +371,11 @@ export function drawChart(api) {
             report = data.chart
             show(report)
           }
-          worker.onerror = () =>
-            fail(
-              tr(
-                'Could not start the pilot. Try reopening the map.|Не удалось запустить проверку. Переоткрой карту.',
-              ),
-            )
+          worker.onerror = () => fail('Could not start the pilot. Try reopening the map.')
         }
         worker.postMessage({ id, tileChart: map.data() })
         timeout = setTimeout(() => {
-          if (revision === id)
-            fail(
-              tr(
-                'Time limit reached. Try a simpler path.|Проверка не уложилась в лимит. Упрости путь.',
-              ),
-            )
+          if (revision === id) fail('Time limit reached. Try a simpler path.')
         }, 6000)
       } catch (e) {
         fail(api.errorText(e))
@@ -443,7 +397,7 @@ export function drawChart(api) {
           ', ' +
           (Math.floor(i / w) + 1) +
           ' · ' +
-          (m ? tr(ruin[m]) : h ? tr(ground[data.columns[i] >> 4]) + ' ' + h : tr('Water|Вода')),
+          (m ? tr(ruin[m]) : h ? tr(ground[data.columns[i] >> 4]) + ' ' + h : 'Water'),
       )
     }
   }
@@ -453,8 +407,7 @@ export function drawChart(api) {
     try {
       if (marks.includes(tool)) {
         changed = map.place(x, z, tool)
-        if (!changed && !map.data().columns[x + z * w])
-          note(tr('Put objects on land.|Ставь объекты на суше.'), true)
+        if (!changed && !map.data().columns[x + z * w]) note('Put objects on land.', true)
       } else {
         for (let row = Math.max(0, z - radius); row <= Math.min(d - 1, z + radius); row++)
           for (let col = Math.max(0, x - radius); col <= Math.min(w - 1, x + radius); col++) {
@@ -472,7 +425,7 @@ export function drawChart(api) {
         touched = true
       }
     } catch {
-      note(tr('A map can hold 64 pieces.|На карте помещается 64 объекта.'), true)
+      note('A map can hold 64 pieces.', true)
     }
   }
   function at(e) {
@@ -617,7 +570,7 @@ export function drawChart(api) {
       refresh()
     } catch {
       tools()
-      note(tr('Choose a name up to 48 characters.|Дай карте имя до 48 знаков.'), true)
+      note('Choose a name up to 48 characters.', true)
     }
   }
   $('light').onchange = () => {
@@ -646,10 +599,7 @@ export function drawChart(api) {
       const next = new TileMap(await f.text())
       if (!dead) replace(next)
     } catch {
-      note(
-        tr('Choose a tile map saved with Save map.|Выбери JSON из кнопки «Сохранить карту».'),
-        true,
-      )
+      note('Choose a tile map saved with Save map.', true)
     }
   }
   $('export').onclick = () =>

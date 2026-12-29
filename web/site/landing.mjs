@@ -1,3 +1,5 @@
+import { inputs } from '../../bench/atlas/inputs.mjs'
+import { winTable } from './score.mjs'
 import { installationInfo } from '../../tools/npm/choices.mjs'
 import { plan } from './selection.mjs'
 import { common, page, file, html, highlight, code, number, size, repo } from './base.mjs'
@@ -36,21 +38,42 @@ const cards = [
     ),
   ],
 ]
-const colors = ['#267355', '#bcbdb3', '#f5562a']
-function miniScore(rows, key) {
-  const n = rows.filter(r => r[key].ci[0] > 1).length,
-    l = rows.filter(r => r[key].ci[1] < 1).length,
-    m = rows.length - n - l
-  return `<article><strong>${key === 'web' ? 'WebAssembly' : 'Native'}</strong><b>${n} Veyra wins</b>
-  <div class="bar" aria-hidden="true">${[n, m, l].map((v, i) => `<i style="flex:${v};background:${colors[i]}"></i>`).join('')}</div>
-  <small>${[n, m, l].map((value, index) => `<span style="--tone:${colors[index]}"></span>${value} ${['Veyra', 'unclear', 'Rust'][index]}`).join('')}</small></article>`
-}
 export const independentApps = [
   {
     id: 'leonida-drive',
     name: 'Leonida Drive',
     game: true,
     direct: 'https://leonida-drive.io/',
+  },
+  {
+    id: 'wheel',
+    name: 'Mimo &amp; the Moonwheel',
+    game: true,
+    genre: 'Balance and racing',
+    pitch:
+      'Roll through 40 courses, jump between moving piers and spend the coins you collect on 40 outfits and 40 sculpted wheels.',
+    url: 'https://veyra-lang.github.io/engine/wheel/',
+    launch: 'https://veyra-lang.github.io/engine/wheel/',
+    read: 'https://veyra-lang.github.io/engine/guide/wheel.html',
+  },
+  {
+    id: 'murmuration',
+    name: 'Murmuration',
+    genre: 'Interactive simulation',
+    pitch:
+      'Drag a path across the lake. Gather up to 8,192 birds, scatter the flock or bring them together at night.',
+    url: 'https://veyra-lang.github.io/engine/murmuration/',
+    launch: 'https://veyra-lang.github.io/engine/murmuration/',
+    read: 'https://veyra-lang.github.io/engine/guide/offscreen.html',
+  },
+  {
+    id: 'ledger',
+    name: 'Ledger',
+    genre: 'Local language model',
+    pitch:
+      'Ask a question about an order table. Change the model’s choices and see each number update. Open a CSV to try your own orders.',
+    url: 'ledger/',
+    read: 'guide/ledger.html',
   },
   {
     id: 'arcade',
@@ -115,8 +138,11 @@ const data = s => Buffer.from(compile(s, { simd: false }).bytes).toString('base6
 export async function landing(guides = []) {
   const demos = catalog.concat(independentApps).sort((a, b) => {
     const order = [
+      'wheel',
       'leonida-drive',
+      'ledger',
       'arcade',
+      'murmuration',
       'studio',
       'chess',
       'powder',
@@ -152,16 +178,16 @@ export async function landing(guides = []) {
       if (m.direct)
         return `<article class="demo-entry direct-game" id="demo-${m.id}" data-type="game">
   <a href="${html(m.direct)}">
-    <img alt="" width="1080" height="1040" loading="lazy" decoding="async" src="assets/${m.id}.jpg">
-    <h3>${html(m.name)}</h3>
-    <svg aria-hidden="true" viewBox="0 0 44 44" width="44" height="44"><circle cx="22" cy="22" r="22" fill="currentColor"/><path d="M18 14.5 30 22 18 29.5Z" fill="#171c19"/></svg>
+    <figure><img alt="" width="1280" height="720" loading="lazy" decoding="async" src="assets/${m.id}.jpg"></figure>
+    <h3>${html(m.name)}<svg aria-hidden="true" viewBox="0 0 44 44" width="44" height="44"><circle cx="22" cy="22" r="22" fill="currentColor"/><path d="M18 14.5 30 22 18 29.5Z" fill="#fffaf0"/></svg></h3>
   </a></article>`
       return `<article class="demo-entry" id="demo-${m.id}" data-type="${m.game ? 'game' : 'app'}">
   <a href="${m.launch ?? m.url + 'index.html'}"><figure><img alt="" width="1120" height="630" loading="lazy" decoding="async" src="assets/${m.id}.jpg"></figure><h3>${m.name}</h3></a>
   <p>${html(m.pitch)}</p><div class="case-link"><span>${m.genre}</span><a href="${rel(m)}" aria-label="Why Veyra for ${m.name}">Why Veyra?</a></div></article>`
     })
     .join('')
-  const atlas = JSON.parse(text('results/atlas.json'))
+  const records = inputs.map(entry => JSON.parse(text('results/' + entry.file)))
+  const atlas = records[0]
   const examples = samples.map(({ id, name, description, Veyra, result, ...other }) => {
     if (instantiate(compile(Veyra)).call('main') !== result) throw Error(id)
     for (const [lang, ext] of Object.entries(extensions))
@@ -188,7 +214,6 @@ export async function landing(guides = []) {
     __GUIDES__: JSON.stringify(guides),
     __PILOT__: JSON.stringify(data(pilot)),
     __PILOT_ART__: JSON.stringify(data(art)),
-    __PILOT_SOURCE__: JSON.stringify(pilot),
     __LISTINGS__: JSON.stringify(examples),
     __EXTENSIONS__: JSON.stringify(extensions),
   })
@@ -198,8 +223,8 @@ export async function landing(guides = []) {
   <div id="home-intro"><h1>Veyra</h1>
   <p class="stretch">A high-performance, <span class="hero-word">AI-native</span> language for games and real-time apps.</p>
   <p class="sub">Fly a glider through six gates. Train a pilot on your own flight, then see how it handles a new wind.</p>
-  <div class="row"><button id="launch-pilot" class="btn" aria-controls="pilot" aria-expanded="false" hidden>Fly &amp; train</button><a class="btn secondary" href="studio/start.html">Make a game</a><a class="text-link" href="lab/index.html">Playground</a></div>
-  <div class="install"><button data-copy="${html(command)}" title="${html(command)}">${info.registry ? 'Copy npm command' : 'Preview npm command'} <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="7" y="7" width="11" height="11" rx="1"/><path d="M13 5V2H2v11h3"/></svg></button><a href="install/index.html">Packages · ${info.kit}</a></div>
+  <div class="row"><button id="launch-pilot" class="btn" aria-controls="pilot" aria-expanded="false" hidden>Fly &amp; train</button><a class="btn secondary" href="https://veyra-lang.github.io/engine/">Make a game</a><a class="text-link" href="lab/index.html">Playground</a></div>
+  <div class="install">${info.registry ? '<button data-copy="' + html(command) + '" title="' + html(command) + '">Copy npm command <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="7" y="7" width="11" height="11" rx="1"/><path d="M13 5V2H2v11h3"/></svg></button>' : '<a class="compiler-link" href="https://github.com/veyra-lang/veyra/releases/tag/v' + info.kit + '">Native builds ↗</a>'}<a href="install/index.html">Packages · ${info.kit}</a></div>
   </div>
   </div>
   <figure id="home-island"><div class="island"><canvas id="land" role="img" aria-label="A red windmill on a chain of floating islands"></canvas><canvas id="wind" tabindex="0" role="application" aria-label="Island editor. Use the arrows to select a tile, Enter to edit, A and D to turn, Z to undo." aria-describedby="land-hint"></canvas><img id="static-isle" hidden alt="A windmill on a floating island" src="assets/island.png"></div>
@@ -217,8 +242,8 @@ export async function landing(guides = []) {
   <div class="run-output" id="compare-view" hidden></div>
   <div class="grid2 pair"><div class="tabs" id="choose-lang" role="group" aria-label="Compare Veyra with">${languages.map((v, i) => `<button data-lang="${v}" aria-pressed="${!i}">${v}</button>`).join('')}</div>
   <div class="slot" id="first">${examples[0].listings.Veyra}</div><div class="slot" id="second">${examples[0].listings.Rust}</div></div>
-  <div class="compare-files"><a href="ten/index.html">Ten complete programs with tests</a><a id="download-vey" href="compare/${samples[0].id}/main.vey" download>Download Veyra</a><a id="edit-ts" class="text-link" hidden href="lab/index.html#ts-tour-${samples[0].id}">Run TypeScript in playground</a><a id="download-other" href="compare/${samples[0].id}/main.rs" download>Download Rust</a></div></section>
-  <section id="gallery" class="rule block"><div class="heading"><h2>Demos</h2><div class="row"><span class="mono sub">${demos.filter(x => x.game).length} games · ${demos.filter(x => !x.game).length} applications</span><a class="text-link" href="ideas/index.html">30 project ideas</a><a class="text-link" href="tour/index.html">Watch 30 seconds</a></div></div>
+  <div class="compare-files"><a href="cookbook/index.html">Browse the cookbook</a><a href="ten/index.html">Ten complete programs with tests</a><a id="download-vey" href="compare/${samples[0].id}/main.vey" download>Download Veyra</a><a id="edit-ts" class="text-link" hidden href="lab/index.html#ts-tour-${samples[0].id}">Run TypeScript in playground</a><a id="download-other" href="compare/${samples[0].id}/main.rs" download>Download Rust</a></div></section>
+  <section id="gallery" class="rule block"><div class="heading"><h2>Demos</h2><div class="row"><span class="mono sub">${demos.filter(x => x.game).length} games · ${demos.filter(x => !x.game).length} applications</span><a class="text-link" href="https://github.com/veyra-lang/labs/releases/download/v0.2.1/veyra-collection-0.2.1.zip">40 offline demos ↓</a><a class="text-link" href="ideas/index.html">30 project ideas</a><a class="text-link" href="tour/index.html">Watch 30 seconds</a></div></div>
   <div class="gallery-controls"><div class="tabs">${[
     ['all', 'All'],
     ['game', 'Games'],
@@ -234,11 +259,11 @@ export async function landing(guides = []) {
   <p id="none" hidden>No matches. <button id="clear" class="text-link">Show all demos</button></p><div class="g-wall">${articles}</div></section></div>
   <section class="news"><div class="frame block callout"><div><h2>Use it in a web app</h2><p class="intro">Keep your React components and TypeScript project. Import a Veyra file or use a ready-made module for search, charts, sprites and more.</p><div class="row"><a href="workshop/index.html" class="btn accent">Open the workshop</a><a href="guide/typescript.html" class="text-link">TypeScript guide</a></div></div>
   <div class="art"><img src="mark/vortex.svg" loading="lazy" alt="The three sails of Veyra"><a href="mark/index.html">10 motion studies</a></div></div></section>
-  <section class="frame block callout" id="benchmarks"><div><h2>120 tasks against Rust</h2>
-  <p class="intro">Each task runs on four inputs over 21 rounds apiece. These totals use the first random input. Switch to a different one to see which results hold up.</p>
-  <div class="row"><a class="btn secondary" href="benchmarks/index.html">See every result</a><a href="benchmarks/compile.html" class="text-link">Compiler speed</a></div></div><div class="mini-score">
-  ${miniScore(atlas.rows, 'web')}${miniScore(atlas.rows, 'native')}
-  <small class="sub">${atlas.cpu} · 95% bootstrap intervals on paired rounds</small></div></section>`
+  <section class="frame block callout" id="benchmarks"><div><h2>Where Veyra leads</h2>
+  <p class="intro">A task counts only when Veyra took less time on all four inputs, with a clear result on each. Select a bar to see the tasks behind it.</p>
+  <div class="row"><a class="btn secondary" href="benchmarks/index.html">All 120 tasks and outcomes</a><a href="benchmarks/compile.html" class="text-link">Compiler speed</a><a href="benchmarks/pools.html" class="text-link">Memory use</a></div></div><div class="mini-score">
+  ${winTable(records)}
+  <small>${atlas.cpu} · 21 rounds per input · 95% intervals per comparison. Node.js ran WebAssembly and TypeScript. Python ran separately. A dash means no native comparison.</small></div></section>`
   page('index.html', {
     title: 'Veyra',
     body: main,

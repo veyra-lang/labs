@@ -5,7 +5,6 @@ const keys = new Set(['index', 'mode', 'speed', 'offset', 'moving', 'airborne', 
 function invalidClip() {
   fail(
     'Choose an animation in this GLB. Use a speed from 0.1 to 4 and a non-negative offset in seconds.',
-    'Выбери анимацию из этого GLB, скорость от 0,1 до 4 и неотрицательное начальное время в секундах.',
   )
 }
 function indexOf(value, info) {
@@ -13,7 +12,6 @@ function indexOf(value, info) {
   if (info && !info.clips?.[value])
     fail(
       'The attached file does not have this clip. Switch the clip off before replacing the artwork.',
-      'В прикреплённом файле нет такой анимации. Сначала отключи её или выбери другой файл.',
     )
   return value
 }
@@ -69,7 +67,6 @@ export function remapClip(settings, before, after) {
     else if (after.clips[id]?.name !== name)
       fail(
         'A selected animation is missing from this replacement. Keep its clip names or disable animation on the affected objects and components first.',
-        'В новом файле нет выбранной анимации. Сохрани имена клипов или сначала отключи анимацию у связанных объектов и компонентов.',
       )
   }
   return readClip(clip, 'player', after)
@@ -95,7 +92,6 @@ export function accountPose(left, info) {
   if (Object.values(left).some(v => v < 0))
     fail(
       'Reduce animated copies. The scene supports 64 poses, 160,000 posed vertices, 100,000 triangles, 4,096 animated nodes and 4,096 active tracks within 12 MiB.',
-      'Уменьши число моделей с анимацией. Лимиты сцены — 64 позы, 160 000 вершин, 100 000 треугольников, 4096 узлов, 4096 дорожек и 12 МиБ для поз.',
     )
 }
 
@@ -103,7 +99,7 @@ export function accountPose(left, info) {
 // states samples the same absolute phase as a direct seek into that state.
 export function clipFrame(clips, clip, tick, state = {}) {
   if (!Number.isSafeInteger(tick) || tick < 0 || tick > 2147483647)
-    fail('Use a non-negative simulation tick.', 'Нужен целый неотрицательный номер шага.')
+    fail('Use a non-negative simulation tick.')
   const vx = state.vx ?? 0,
     vz = state.vz ?? 0
   if (!Number.isFinite(vx) || !Number.isFinite(vz)) invalidClip()

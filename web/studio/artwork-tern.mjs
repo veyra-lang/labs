@@ -2,17 +2,7 @@ import { packGLB } from '../../packages/engine/assets/embedded.mjs'
 // An original harbour courier for the clip inspector. Build an ordinary
 // downloadable GLB with the same vertex, skin and sampler data a user
 // would supply. No special rendering path is used by this character.
-import {
-  BoxGeometry,
-  Color,
-  CylinderGeometry,
-  Euler,
-  Matrix4,
-  Quaternion,
-  SphereGeometry,
-  TorusGeometry,
-  Vector3,
-} from 'three'
+import * as R from '../../packages/engine/render/index.mjs'
 
 const pi = Math.PI
 const vec = (x = 0, y = 0, z = 0) => [x, y, z]
@@ -82,7 +72,7 @@ export function harbourTern() {
     ;(link.children ??= []).push(node)
     const bone = { id, node, p, translation }
     bones.push(bone)
-    inverse.push(...new Matrix4().makeTranslation(-p[0], -p[1], -p[2]).elements)
+    inverse.push(...new R.Mat4().makeTranslation(-p[0], -p[1], -p[2]).elements)
     return bone
   }
   const root = joint('Hips', vec(0, 0.72, 0))
@@ -108,14 +98,14 @@ export function harbourTern() {
     indices = []
   const one = vec(1, 1, 1),
     zero = vec(),
-    at = new Vector3()
+    at = new R.Vec3()
   function shape(geometry, bone, color, centre, scale = one, turn = zero, soften = null) {
     geometry.scale(...scale)
-    geometry.applyMatrix4(new Matrix4().makeRotationFromEuler(new Euler(...turn)))
+    geometry.applyMatrix4(new R.Mat4().makeRotationFromEuler(new R.Euler(...turn)))
     geometry.translate(...centre)
     const position = geometry.getAttribute('position')
     const normals = geometry.getAttribute('normal')
-    const ink = new Color(color)
+    const ink = new R.RGB(color)
     const base = xyz.length / 3
     for (let i = 0; i < position.count; i++) {
       at.fromBufferAttribute(position, i)
@@ -131,11 +121,11 @@ export function harbourTern() {
     for (let i = 0; i < order.count; i++) indices.push(base + order.getX(i))
     geometry.dispose()
   }
-  const sphere = (...args) => shape(new SphereGeometry(1, 14, 9), ...args)
-  const bead = (...args) => shape(new SphereGeometry(1, 9, 6), ...args)
-  const box = (...args) => shape(new BoxGeometry(1, 1, 1), ...args)
-  const cone = (...args) => shape(new CylinderGeometry(0.06, 1, 1, 10), ...args)
-  const rim = (...args) => shape(new TorusGeometry(1, 0.15, 6, 18), ...args)
+  const sphere = (...args) => shape(R.sphere(1, 14, 9), ...args)
+  const bead = (...args) => shape(R.sphere(1, 9, 6), ...args)
+  const box = (...args) => shape(R.box(1, 1, 1), ...args)
+  const cone = (...args) => shape(R.cylinder(0.06, 1, 1, 10), ...args)
+  const rim = (...args) => shape(R.torus(1, 0.15, 6, 18), ...args)
   const navy = '#102834',
     dark = '#141720',
     white = '#fff0d6',
@@ -278,7 +268,7 @@ export function harbourTern() {
     }
     const turn = (bone, from) =>
       add(bone, 'rotation', (a, t) =>
-        new Quaternion().setFromEuler(new Euler(...from(a, t))).toArray(),
+        new R.Quat().setFromEuler(new R.Euler(...from(a, t))).toArray(),
       )
     const move = (bone, from) =>
       add(bone, 'translation', (a, t) => from(a, t).map((v, i) => v + bone.translation[i]))

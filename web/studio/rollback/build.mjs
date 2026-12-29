@@ -14,7 +14,7 @@ const dir = 'web/studio/rollback/'
 const text = name => read(dir + name, 'utf8')
 const metadata = JSON.parse(read('package.json', 'utf8'))
 const host = ['app', 'arena', 'lab', 'signal', 'room', 'lobby', 'study']
-const license = ['LICENSE', 'node_modules/three/LICENSE', 'node_modules/fflate/LICENSE']
+const license = ['LICENSE', 'node_modules/fflate/LICENSE', 'compiler/UNICODE-LICENSE.txt']
   .map(p => read(p, 'utf8'))
   .join('\n\n')
 const script = s => s.replaceAll(/<\/script/gi, '<\\/script')

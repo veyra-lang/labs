@@ -39,10 +39,10 @@ export async function radio(ui) {
     if (n) await tap('#file')
     await decode()
     if (!n) {
-      await wait('#radioGuide', /пересечение|intersection/)
+      await wait('#radioGuide', /intersection/)
       await shot('bearings')
       await at(...(await intersection(ui)))
-      await wait('#radioGuide', /Судно найдено|Vessel located/)
+      await wait('#radioGuide', /Vessel located/)
       const frozen = await el('#dial').inputValue()
       assert.ok(await el('#dial').isDisabled())
       const face = await el('#canvas').boundingBox()
@@ -55,27 +55,27 @@ export async function radio(ui) {
     } else {
       await tap('#file')
       await decode()
-      await wait('#radioGuide', /Увеличь время|Add time/)
+      await wait('#radioGuide', /Add time/)
       await checks()
       if (n === 1) await shot('forecast')
       const track = await el('#eta').boundingBox()
       await at(track.x + track.width * 0.41, track.y + track.height / 2)
       for (let j = 0; j < 56; j++) {
         const guide = await text('#radioGuide')
-        if (/на окружности|on range circle/.test(guide)) break
-        await tap(/Увеличь|Add time/.test(guide) ? '#plus' : '#minus')
+        if (/on range circle/.test(guide)) break
+        await tap(/Add time/.test(guide) ? '#plus' : '#minus')
       }
-      await match('#radioGuide', /на окружности|on range circle/)
+      await match('#radioGuide', /on range circle/)
       times.push(await text('label:has(#eta) output'))
       if (n === 1) await shot('intercept')
       await tap('#file')
-      await wait('#radioGuide', /Перехват через|Intercept in|Все пять судов|All five vessels/)
+      await wait('#radioGuide', /Intercept in|All five vessels/)
       assert.ok(await el('#eta').isDisabled())
     }
     assert.ok((await el('#minus').isDisabled()) && (await el('#plus').isDisabled()))
     await checks()
   }
-  await match('#radioGuide', /Все пять судов|All five vessels/)
+  await match('#radioGuide', /All five vessels/)
   await shot('home')
   return { reports, times, located: 5 }
 }

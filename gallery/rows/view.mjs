@@ -11,7 +11,7 @@ const fmt = n =>
       ? n.toPrecision(3)
       : String(+n.toFixed(2))
 export default function make(app) {
-  const { a, e, g, get, tr } = app
+  const { a, e, g, get } = app
   let data = null,
     upload = 0,
     plot,
@@ -25,10 +25,7 @@ export default function make(app) {
     dirty = true,
     last = 0,
     painted = 0
-  const exampleLabels = app.labels(
-    ['Сумма покупки', 'Минуты в пути'],
-    ['Order value', 'Travel minutes'],
-  )
+  const exampleLabels = ['Order value', 'Travel minutes']
   let labels = exampleLabels
   function filters(axes = [0, 1], polygon = null) {
     const t = performance.now()
@@ -47,12 +44,7 @@ export default function make(app) {
   function describeSelection() {
     app.c.setAttribute(
       'aria-label',
-      tr('Выбрано ', 'Selected ') +
-        get('selected') +
-        ' / ' +
-        get('rows') +
-        '. ' +
-        tr('Обведи точки или выдели столбцы.', 'Outline points or brush the bars.'),
+      'Selected ' + get('selected') + ' / ' + get('rows') + '. Outline points or brush the bars.',
     )
   }
   function reset() {
@@ -83,75 +75,57 @@ export default function make(app) {
     e.prepare(data.rows.length)
     reset()
   }
-  app.upload(
-    'open',
-    () => tr('Открыть CSV', 'Open CSV'),
-    '.csv,.tsv,text/csv',
-    async f => {
-      const ticket = ++upload
-      if (f.size > 32 * 1024 * 1024)
-        return app.say(tr('Выбери CSV до 32 МиБ.', 'Choose a CSV up to 32 MiB.'), 5500)
-      let text
-      try {
-        text = await f.text()
-      } catch {
-        if (ticket === upload)
-          app.say(
-            tr(
-              'Не удалось прочитать файл. Выбери его заново.',
-              'Could not read the file. Choose it again.',
-            ),
-            5500,
-          )
-        return
-      }
-      if (ticket !== upload) return
-      try {
-        data = readCSV(text, 1048576, tr)
-      } catch (err) {
-        return app.say(err.message, 5500)
-      }
-      const choices = data.header
-        .map((label, j) => ({
-          label,
-          j,
-          n: data.rows.slice(0, 60).filter(row => Number.isFinite(numeric(row[j]))).length,
-        }))
-        .sort((a, b) => b.n - a.n)
-        .slice(0, 2)
-        .sort((a, b) => a.j - b.j)
-      for (const sel of [xsel, ysel]) {
-        sel.hidden = false
-        sel.replaceChildren()
-        for (const [j, label] of data.header.entries())
-          sel.add(new Option((sel === xsel ? 'X · ' : 'Y · ') + label.slice(0, 26), j))
-        sel.value = choices[+(sel === ysel)].j
-      }
-      columns()
-    },
-  )
+  app.upload('open', 'Open CSV', '.csv,.tsv,text/csv', async f => {
+    const ticket = ++upload
+    if (f.size > 32 * 1024 * 1024) return app.say('Choose a CSV up to 32 MiB.', 5500)
+    let text
+    try {
+      text = await f.text()
+    } catch {
+      if (ticket === upload) app.say('Could not read the file. Choose it again.', 5500)
+      return
+    }
+    if (ticket !== upload) return
+    try {
+      data = readCSV(text)
+    } catch (err) {
+      return app.say(err.message, 5500)
+    }
+    const choices = data.header
+      .map((label, j) => ({
+        label,
+        j,
+        n: data.rows.slice(0, 60).filter(row => Number.isFinite(numeric(row[j]))).length,
+      }))
+      .sort((a, b) => b.n - a.n)
+      .slice(0, 2)
+      .sort((a, b) => a.j - b.j)
+    for (const sel of [xsel, ysel]) {
+      sel.hidden = false
+      sel.replaceChildren()
+      for (const [j, label] of data.header.entries())
+        sel.add(new Option((sel === xsel ? 'X · ' : 'Y · ') + label.slice(0, 26), j))
+      sel.value = choices[+(sel === ysel)].j
+    }
+    columns()
+  })
   const xsel = app.select('x-column', [], columns),
     ysel = app.select('y-column', [], columns)
-  app.localize(() => {
-    xsel.setAttribute('aria-label', tr('Столбец X', 'X column'))
-  })
-  app.localize(() => {
-    ysel.setAttribute('aria-label', tr('Столбец Y', 'Y column'))
-  })
-  app.button('data', () => tr('Пример', 'Sample data'), sample)
-  app.button('clear', () => tr('Все строки', 'Clear filters'), reset)
-  const erase = app.button(
-    'erase',
-    () => tr('Снять контур', 'Clear outline'),
-    () => filters([], []),
-  )
+
+  xsel.setAttribute('aria-label', 'X column')
+
+  ysel.setAttribute('aria-label', 'Y column')
+
+  app.button('data', 'Sample data', sample)
+  app.button('clear', 'Clear filters', reset)
+  const erase = app.button('erase', 'Clear outline', () => filters([], []))
   const save = () => download(csvSelection(data, a, get('selected')), 'filtered.csv')
   app.button(
     'inspect',
-    () => tr('Просмотр строк', 'View rows'),
+    'View rows',
     table(app, () => data, save),
   )
-  app.button('export', () => tr('Выборка ↓ CSV', 'Selection ↓ CSV'), save, 'action')
+  app.button('export', 'Selection ↓ CSV', save, 'action')
   sample()
   function draw() {
     const { w, h, phone } = app
@@ -161,14 +135,7 @@ export default function make(app) {
     const m = phone ? 17 : 47,
       top = phone ? 121 : 149
     rect(g, 0, 0, w, h, '#edf1e8')
-    mono(
-      g,
-      data ? tr('ЛОКАЛЬНЫЙ CSV', 'LOCAL CSV') : tr('СИНТЕТИЧЕСКИЕ ЗАКАЗЫ', 'SYNTHETIC ORDERS'),
-      m,
-      29,
-      phone ? 14 : 13,
-      soft,
-    )
+    mono(g, data ? 'LOCAL CSV' : 'SYNTHETIC ORDERS', m, 29, phone ? 14 : 13, soft)
     const n = get('selected'),
       rows = get('rows')
     txt(g, number(n), m, phone ? 62 : 78, phone ? 33 : 51, dark)
@@ -181,12 +148,12 @@ export default function make(app) {
       soft,
     )
     const invalid = rows - get('valid')
-    const caption = tr('Строк с пропусками ', 'Invalid pairs ') + number(invalid)
+    const caption = 'Invalid pairs ' + number(invalid)
     mono(g, caption, m, phone ? 88 : 126, phone ? 14 : 12, soft)
     const k = phone ? m : w * 0.5
     const y = phone ? 109 : 69
     for (let i = 0; i < 2; i++) {
-      const label = tr('Среднее ', 'Mean ') + (i ? 'Y' : 'X')
+      const label = 'Mean ' + (i ? 'Y' : 'X')
       const x = phone ? k + i * w * 0.47 : k + i * w * 0.164
       if (phone) mono(g, label + '  ' + fmt(get(i ? 'sumY' : 'sumX') / n), x, y, 15, dark)
       else {
@@ -194,17 +161,8 @@ export default function make(app) {
         txt(g, fmt(get(i ? 'sumY' : 'sumX') / n), x, y + 18, 26, dark)
       }
     }
-    mono(
-      g,
-      (phone ? tr('Отбор ', 'Filter ') : '') + last.toFixed(2) + tr(' мс', ' ms'),
-      w - m,
-      29,
-      14,
-      accent,
-      'right',
-    )
-    if (!phone)
-      mono(g, tr('Фильтр и агрегация', 'Filter + aggregate'), w - m, 52, 12, soft, 'right')
+    mono(g, (phone ? 'Filter ' : '') + last.toFixed(2) + ' ms', w - m, 29, 14, accent, 'right')
+    if (!phone) mono(g, 'Filter + aggregate', w - m, 52, 12, soft, 'right')
     const cw = phone ? w - 2 * m : (w - 2 * m) * 0.565,
       dy = phone ? clamp((h - top - 170) / 3, 84, 140) : (h - top - 56) * 0.5
     charts = []
@@ -221,7 +179,7 @@ export default function make(app) {
         hi = get(i ? 'highY' : 'highX')
       charts.push({ x: m, y: cy + 24, w: cw, h: dy - 27, i })
       const rangeText = !n
-        ? tr('Пусто', 'Empty')
+        ? 'Empty'
         : lo === hi
           ? '= ' + fmt(lo)
           : fmt(lo + ((hi - lo) * start) / 64) + ' … ' + fmt(lo + ((hi - lo) * (end + 1)) / 64)
@@ -284,8 +242,7 @@ export default function make(app) {
     const x0 = phone ? w * 0.5 - size / 2 : w - m - size - 13,
       y0 = phone ? top + dy * 2 + 9 : top + 45
     if (size > 50) {
-      if (!phone)
-        txt(g, tr('Обведи точки · X и Y', 'Outline points · X and Y'), x0, y0 - 29, 19, dark)
+      if (!phone) txt(g, 'Outline points · X and Y', x0, y0 - 29, 19, dark)
       plot = { x: x0, y: y0, size }
       rect(g, x0 - 6, y0 - 6, size + 12, size + 12, dark, 7)
       const max = Math.log1p(Math.max(...a.density)) || 1
@@ -351,14 +308,8 @@ export default function make(app) {
     txt(
       g,
       phone
-        ? tr(
-            'Выдели столбцы или обведи точки на карте.',
-            'Brush the bars or draw around points on the map.',
-          )
-        : tr(
-            'Выдели столбцы и обведи точки. В выборку попадут строки, прошедшие оба фильтра.',
-            'Brush the bars, then outline points. View rows to see which records pass both filters.',
-          ),
+        ? 'Brush the bars or draw around points on the map.'
+        : 'Brush the bars, then outline points. View rows to see which records pass both filters.',
       w * 0.5,
       h - 23,
       15,
@@ -393,10 +344,6 @@ export default function make(app) {
   app.c.ondblclick = reset
   app.c.style.cursor = 'crosshair'
   return {
-    language() {
-      dirty = true
-      describeSelection()
-    },
     reset,
     get charts() {
       return charts

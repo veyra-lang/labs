@@ -29,12 +29,12 @@ export async function cardTrial(ui) {
     if (touch) await button.tap()
     else await button.click()
   }
-  const bow = () => pick(/^(Длинный лук|Longbow)/)
-  const steel = () => pick(/^(Сталь|Steel)/)
-  const borrow = () => pick(/^(Чужое время|Borrow time)/)
+  const bow = () => pick(/^(Longbow)/)
+  const steel = () => pick(/^(Steel)/)
+  const borrow = () => pick(/^(Borrow time)/)
   const finish = () => tap('#endTurn')
   async function decree(n) {
-    await pick(/^(Указ|Edict)/)
+    await pick(/^(Edict)/)
     await tap('#law-' + n)
   }
   async function seal(n, gift) {
@@ -119,12 +119,12 @@ export async function cardTrial(ui) {
   }
   await upload(file.bytes)
   await el('#courtMatch').waitFor()
-  await match('#courtWinner', /Ничья|Tie/)
-  await match('#courtFirst', /Все решения совпали|Every choice matched/)
+  await match('#courtWinner', /Tie/)
+  await match('#courtFirst', /Every choice matched/)
   await tap('#playRival')
   await crown(true)
   await show()
-  await match('#courtWinner', /Твоя победа|You win/)
+  await match('#courtWinner', /You win/)
   await match('#courtFirst', /13/)
   await match('#courtCurrent', /18/)
   await match('#courtOther', /13/)
@@ -136,7 +136,7 @@ export async function cardTrial(ui) {
   assert.equal(better.result.turns, 7)
   assert.equal(better.result.hp, 18)
   await upload(partial.bytes)
-  await ui.wait('#courtOther', /Ходов 1|Turns 1/)
+  await ui.wait('#courtOther', /Turns 1/)
   await tap('#resumeRival')
   await show()
   assert.deepEqual((await record()).bytes, partial.bytes)
@@ -145,7 +145,7 @@ export async function cardTrial(ui) {
   await show()
   assert.equal(JSON.parse((await record()).bytes).result.turns, 0)
   await tap('#classic')
-  await match('#courtLine', /Классика|Classic/)
+  await match('#courtLine', /Classic/)
   return {
     code: 1,
     turns: 7,

@@ -1,15 +1,16 @@
-import * as T from 'three'
+import { terrainBinary } from './render/terrain-glb.mjs'
+import * as R from './render/index.mjs'
 
 // The simulation owns one small extraction buffer, reused for every chunk.
 // Keep GPU geometry for unchanged chunks, including across single brush strokes.
 export class TerrainView {
   constructor(volume, { material, color, style = 2, spacing = 1 } = {}) {
     this.volume = volume
-    this.group = new T.Group()
+    this.group = new R.Group()
     this.group.name = volume.spec.name
     this.chunks = new Map()
     this.ownsMaterial = !material
-    this.material = material ?? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 })
+    this.material = material ?? new R.Standard({ vertexColors: true, roughness: 0.94 })
     this.color =
       color ?? ((x, y, z, normal, id, output) => output.setHSL((id * 0.182) % 1, 0.3, 0.44))
     this.triangles = 0
@@ -34,18 +35,18 @@ export class TerrainView {
     return this.update()
   }
   #build(data, chunk) {
-    const geometry = new T.BufferGeometry()
+    const geometry = new R.Geometry()
     const { positions, normals, indices, materials, vertices, triangles } = data
     const flat = this.style !== 2
     const count = flat ? indices.length : vertices
     const xyz = new Float32Array(3 * count)
     const rgb = new Float32Array(3 * count)
     const directions = new Float32Array(3 * count)
-    const P = new T.BufferAttribute(xyz, 3),
-      N = new T.BufferAttribute(directions, 3)
+    const P = new R.Attribute(xyz, 3),
+      N = new R.Attribute(directions, 3)
     geometry.setAttribute('position', P)
     geometry.setAttribute('normal', N)
-    geometry.setAttribute('color', new T.BufferAttribute(rgb, 3))
+    geometry.setAttribute('color', new R.Attribute(rgb, 3))
     if (flat) {
       for (let j = 0; j < count; j++) {
         const i = indices[j] * 3
@@ -55,11 +56,11 @@ export class TerrainView {
     } else {
       xyz.set(positions)
       directions.set(normals)
-      geometry.setIndex(new T.BufferAttribute(Uint16Array.from(indices), 1))
+      geometry.setIndex(new R.Attribute(Uint16Array.from(indices), 1))
     }
-    const p = new T.Vector3(),
-      n = new T.Vector3(),
-      color = new T.Color()
+    const p = new R.Vec3(),
+      n = new R.Vec3(),
+      color = new R.RGB()
     const colorAt = j => {
       p.fromBufferAttribute(P, j)
       n.fromBufferAttribute(N, j)
@@ -91,7 +92,7 @@ export class TerrainView {
     }
     geometry.computeBoundingBox()
     geometry.computeBoundingSphere()
-    const mesh = new T.Mesh(geometry, this.material)
+    const mesh = new R.Mesh(geometry, this.material)
     mesh.name = 'chunk-' + chunk
     mesh.castShadow = mesh.receiveShadow = true
     const bytes =
@@ -153,28 +154,7 @@ export class TerrainView {
   }
   async glb() {
     if (this.volume.dirtyChunks().length) this.update()
-    const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js')
-    // Exports keep the indexed or flat topology currently on screen. Procedural
-    // lighting and atmosphere are scene effects, independent of the geometry.
-    const snapshot = new T.Group()
-    snapshot.name = this.group.name
-    snapshot.userData = {
-      style: this.style,
-      spacing: this.volume.spacing,
-      triangles: this.triangles,
-    }
-    const paint = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 })
-    for (const [chunk, { mesh }] of [...this.chunks].sort(([a], [b]) => a - b)) {
-      const frozen = new T.Mesh(mesh.geometry, paint)
-      frozen.name = 'chunk-' + chunk
-      snapshot.add(frozen)
-    }
-    try {
-      return await new GLTFExporter().parseAsync(snapshot, { binary: true, onlyVisible: true })
-    } finally {
-      snapshot.clear()
-      paint.dispose()
-    }
+    return terrainBinary(this)
   }
   dispose() {
     for (const index of this.chunks.keys()) this.#drop(index)

@@ -18,7 +18,7 @@ const source = compile(read('gallery/islands/sim.vey', 'utf8'))
 mkdirSync('.tmp/roads', { recursive: true })
 async function run(width, height) {
   const touch = width < 700,
-    ru = width === 320,
+    legacyLink = width === 320,
     tag = engine.name() + '-' + width
   const page = await browser.newPage({
     viewport: { width, height },
@@ -77,7 +77,7 @@ async function run(width, height) {
     held = key
   }
   try {
-    await page.goto(root + 'd/islands/index.html?lang=' + (ru ? 'ru' : 'en'))
+    await page.goto(root + 'd/islands/index.html' + (legacyLink ? '?lang=zz' : ''))
     await page.locator('#windRoad').waitFor()
     await wait()
     await snap('title')
@@ -127,8 +127,8 @@ async function run(width, height) {
       while (!(await page.locator('#road-paper').isVisible())) {
         if (Date.now() - start > 95000) throw Error('Long flight')
         const s = await text('wind-task')
-        if (/left|влево/i.test(s)) await steer(true)
-        else if (/right|вправо/i.test(s)) await steer(false)
+        if (/left/i.test(s)) await steer(true)
+        else if (/right/i.test(s)) await steer(false)
         else await lift()
         if (!shot && Date.now() - start > 900) {
           await snap('flight-' + stage)

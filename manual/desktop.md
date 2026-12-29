@@ -2,15 +2,21 @@
 
 A Studio project contains its rules, controls, artwork and level data. Keep that file. You can build a browser page, a macOS application and a portable C11 simulation from it. The macOS application draws 2D boards with Quartz and stages with Metal. It runs offline without Node.js, a web view or a WebAssembly runtime.
 
-In the [Mac editor](studio-app.md), press Command-B to build the open game without a terminal. The commands below also work with projects saved from the browser.
+In the [Mac editor](studio.md#run-studio-locally), press Command-B to build the open game without a terminal. The commands below also work with projects saved from the browser.
+
+For Windows or Linux, select **Export → Choose platforms** in Studio. Pick the operating system and CPU, then **Download project**. Unzip it and run `npm run ports:doctor`, `npm run build:ports` and `npm run check:ports`. See the [platform guide](ports.md) for cross-compilation, mobile builds and Steam preparation.
+
+## Build a playable desktop copy with an agent
+
+> From the supplied Studio export, build a new Mac app and a portable C11 project. Reproduce the recording, compare its tick and final observations, and save a PNG from the jump. Keep the original project unchanged.
 
 ## Get a board and a recording
 
-1. Open [Five sparks](https://veyra-lang.github.io/veyra/studio/play.html#sparks/en). Use **Play**, light the five studs and open **Export**.
+1. Open [Five sparks](https://veyra-lang.github.io/engine/studio/play.html#sparks). Use **Play**, light the five studs and open **Export**.
 2. Choose **Editable project**. This saves `game.json`. A saved project always starts from its initial state.
 3. Choose **Recording**. This saves `play.json`, which contains the same game, your inputs and the final values. If the option is missing, start a new run and play at least one tick. Editing a script during a run can break its recording history.
 
-Work from the directory containing the files. Install [Studio](https://veyra-lang.github.io/veyra/install/) and make sure you have Node.js 22.18 or newer. The Mac build uses Apple's command line developer tools. Check that `cc --version` works before you start.
+Work from the directory containing the files. Install the [Studio command](studio.md#run-studio-locally) and make sure you have Node.js 22.18 or newer. The Mac build uses Apple's command line developer tools. Check that `cc --version` works before you start.
 
 ## Build straight from the browser
 
@@ -28,7 +34,7 @@ The build plays your recorded inputs and prints the final values. On macOS, use 
 | --- | --- | --- |
 | Browser | `npx veyra-studio build game.json -o sparks.html` | A current browser |
 | Mac application | `npx veyra-studio build game.json --native -o Sparks.app` | macOS on the architecture you built for |
-| [Godot 4.8 project](godot.md) | `npx veyra-studio build play.json --godot godot -o game` | A matching editor and C compiler for the build |
+| Godot 4.8 project | `npx veyra-studio build play.json --godot godot -o game` | A matching editor and C compiler for the build |
 | C11 project | `npx veyra-studio build play.json --source -o sources` | A C11 compiler to build the included command-line player |
 
 Use a new name for each build. Studio refuses to overwrite an existing output. Add `--size` to either desktop command to favour smaller code. This switch does not rescale the artwork.
@@ -37,7 +43,7 @@ Open `Sparks.app` from Finder. The keys come from the game's input map. In Five 
 
 ## Build a 3D level
 
-Open [Orchard run](https://veyra-lang.github.io/veyra/studio/#orchard/en), choose **Show a run** and wait for the character to reach the gate. Save the editable scene and a replay. The project archive uses `scene.json` and `replay.json`.
+Open [Orchard run](https://veyra-lang.github.io/engine/studio/index.html#orchard), choose **Show a run** and wait for the character to reach the gate. Save the editable scene and a replay. The project archive uses `scene.json` and `replay.json`.
 
 ```sh
 npx veyra-studio build scene.json --native -o Orchard.app

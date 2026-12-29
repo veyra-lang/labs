@@ -2,6 +2,7 @@
 // exact-version check, an integrity comparison and the clean consumer test.
 import { readFileSync as read, existsSync } from 'node:fs'
 import { configs, manifest, release } from './manifests.mjs'
+import { nativeRegistryReady } from './native-status.mjs'
 
 const load = name => JSON.parse(read(name))
 export function registryVerified(checked, archives) {
@@ -46,5 +47,10 @@ export function installationInfo() {
       peers: Object.fromEntries(relevant.map(name => [name, peers[name]])),
     }
   }
-  return { kit: release.kit, registry: registryReady(), items }
+  return {
+    kit: release.kit,
+    registry: registryReady(),
+    nativeRegistry: nativeRegistryReady(),
+    items,
+  }
 }

@@ -129,7 +129,7 @@ const base = {
 }
 export default function make(app) {
   document.body.classList.add('frost')
-  const { e, a, get, tr, extra, $ } = app
+  const { e, a, get, extra, $ } = app
   let g,
     bg,
     X,
@@ -143,7 +143,7 @@ export default function make(app) {
     rate = 1,
     prev = '',
     z = 0
-  const names = app.labels(['Стрелок', 'Лёд', 'Мортира'], ['Archer', 'Ice', 'Mortar'])
+  const names = ['Archer', 'Ice', 'Mortar']
   const hud = document.createElement('div')
   hud.className = 'mail'
   extra.append(hud)
@@ -172,10 +172,10 @@ export default function make(app) {
     return b
   }
   const posts = Array.from({ length: 10 }, (_, i) =>
-    zone('post-' + i, tr('Участок ', 'Plot ') + (i + 1), () => e.choose(i)),
+    zone('post-' + i, 'Plot ' + (i + 1), () => e.choose(i)),
   )
   const bags = Array.from({ length: 8 }, (_, i) =>
-    zone('bag-' + i, tr('Поднять мешок ', 'Recover bag ') + (i + 1), () => e.recover(i)),
+    zone('bag-' + i, 'Recover bag ' + (i + 1), () => e.recover(i)),
   )
   function place(node, kind, index, diameter) {
     const [x, y] = point(kind, index)
@@ -189,7 +189,7 @@ export default function make(app) {
     for (const [i, n] of posts.entries()) place(n, 'post', i, 1.3)
     for (const [i, n] of bags.entries()) if (a['bag.count'][i]) place(n, 'bag', i, 1.45)
   }
-  const range = value => value.toFixed(2).replace('.', tr(',', '.'))
+  const range = value => value.toFixed(2).replace('.', '.')
   const next = app.button(
     'wave',
     '',
@@ -204,20 +204,19 @@ export default function make(app) {
   )
   const buttons = names.map((_, i) => {
     const b = app.button('build' + i, '', () => {
-      if (!e.build(i + 1)) app.say(tr('Мало золота', 'Not enough gold'))
+      if (!e.build(i + 1)) app.say('Not enough gold')
       sync()
     })
-    app.localize(() => {
-      b.innerHTML =
-        '<strong>' +
-        names[i] +
-        ' ' +
-        e.price(i + 1) +
-        '</strong><small>' +
-        tr('Радиус ', 'Range ') +
-        range(e.reach(i + 1, 1)) +
-        '</small>'
-    })
+
+    b.innerHTML =
+      '<strong>' +
+      names[i] +
+      ' ' +
+      e.price(i + 1) +
+      '</strong><small>Range ' +
+      range(e.reach(i + 1, 1)) +
+      '</small>'
+
     b.onpointerenter = b.onfocus = () => {
       e.plan(i + 1)
       sync()
@@ -241,7 +240,8 @@ export default function make(app) {
     ],
     s => (rate = +s),
   )
-  app.localize(() => pace.setAttribute('aria-label', tr('Скорость', 'Speed')))
+  pace.setAttribute('aria-label', 'Speed')
+
   const tally = document.createElement('span')
   tally.id = 'parcelTally'
   app.bar.append(tally)
@@ -274,73 +274,46 @@ export default function make(app) {
     if (prev === state) return
     prev = state
     hud.innerHTML =
-      '<b id="safeMail">' +
-      tr('ПОЧТА ', 'MAIL ') +
+      '<b id="safeMail">MAIL ' +
       home +
-      '/8</b><em>' +
-      tr('ВОЛНА ', 'WAVE ') +
+      '/8</b><em>WAVE ' +
       q +
       '/6</em><strong>' +
       coin +
       ' G</strong>'
     const end = p < 0 || p === 2
     mailStatus.hidden = end || (!loose && !stolen && !lost)
-    mailStatus.textContent =
-      tr('У налётчиков ', 'Carried ') +
-      stolen +
-      ' · ' +
-      tr('На снегу ', 'Dropped ') +
-      loose +
-      ' · ' +
-      tr('Унесли ', 'Lost ') +
-      lost
+    mailStatus.textContent = 'Carried ' + stolen + ' · Dropped ' + loose + ' · Lost ' + lost
     coach.classList.toggle('end', end)
     if (end) {
       coach.innerHTML =
         '<b>' +
-        (p === 2 ? tr('Почта доставлена', 'Mail delivered') : tr('Почта потеряна', 'Mail lost')) +
-        '</b><span>' +
-        tr('Дома ', 'Safe ') +
+        (p === 2 ? 'Mail delivered' : 'Mail lost') +
+        '</b><span>Safe ' +
         home +
-        '/8 · ' +
-        tr('Возвращено ', 'Recovered ') +
+        '/8 · Recovered ' +
         get('rescued') +
         '</span>'
-    } else if (loose)
-      coach.textContent = tr(
-        'Нажми на мешок в снегу, чтобы вернуть письма.',
-        'Tap a bag in the snow to return its letters.',
-      )
-    else if (stolen)
-      coach.textContent = tr(
-        'Перехвати налётчика с письмами на обратном пути.',
-        'Stop the carrier before it gets back to the woods.',
-      )
+    } else if (loose) coach.textContent = 'Tap a bag in the snow to return its letters.'
+    else if (stolen) coach.textContent = 'Stop the carrier before it gets back to the woods.'
     else if (type)
       coach.textContent =
         names[type - 1] +
         ' ' +
         ['', 'I', 'II', 'III'][lvl] +
-        ' · ' +
-        tr('радиус ', 'range ') +
+        ' · range ' +
         range(e.radius(n)) +
         ' · ' +
-        tr(
-          ['', 'частые выстрелы', 'замедление', 'удар по площади'],
-          ['', 'rapid fire', 'slows raiders', 'hits a group'],
-        )[type]
+        ['', 'rapid fire', 'slows raiders', 'hits a group'][type]
     else
-      coach.textContent = tr(
-        'Выбери участок + и построй башню. У стрелка дальний круг.',
-        'Pick a + plot and build a tower. The outer ring is the archer’s range.',
-      )
+      coach.textContent = 'Pick a + plot and build a tower. The outer ring is the archer’s range.'
     next.textContent = end
-      ? tr('Заново', 'Retry')
+      ? 'Retry'
       : loose
-        ? tr('Поднять мешок', 'Recover bag')
+        ? 'Recover bag'
         : p === 1
-          ? tr('Волна идёт', 'Wave active')
-          : tr('Волна ', 'Wave ') + (q + 1)
+          ? 'Wave active'
+          : 'Wave ' + (q + 1)
     next.disabled = p === 1 && !loose
     buttons.forEach((b, i) => {
       b.hidden = !!type || end || p === 3
@@ -349,16 +322,14 @@ export default function make(app) {
     })
     sell.hidden = up.hidden = !type || end || p === 3
     up.disabled = lvl === 3 || e.cost() > coin
-    up.textContent = lvl === 3 ? tr('Максимум', 'Maximum') : tr('Улучшить ', 'Upgrade ') + e.cost()
-    sell.textContent = tr('Продать ', 'Sell ') + e.refund()
+    up.textContent = lvl === 3 ? 'Maximum' : 'Upgrade ' + e.cost()
+    sell.textContent = 'Sell ' + e.refund()
     for (const [i, b] of posts.entries()) {
       b.disabled = end || p === 3
       b.setAttribute('aria-pressed', String(i === n))
       const kind = a['post.kind'][i]
       const text =
-        tr('Участок ', 'Plot ') +
-        (i + 1) +
-        (kind ? ' · ' + names[kind - 1] + ' ' + a['post.level'][i] : '')
+        'Plot ' + (i + 1) + (kind ? ' · ' + names[kind - 1] + ' ' + a['post.level'][i] : '')
       b.setAttribute('aria-label', text)
       b.title = text
     }
@@ -366,20 +337,14 @@ export default function make(app) {
       const amount = a['bag.count'][i]
       b.hidden = !amount || end
       if (amount) {
-        const label = tr('Поднять мешок. Писем ', 'Recover mail bag. Letters ') + amount
+        const label = 'Recover mail bag. Letters ' + amount
         b.title = label
         b.setAttribute('aria-label', label)
       }
     }
     pace.disabled = end
     tally.hidden = !end && p !== 3
-    if (!tally.hidden)
-      tally.textContent =
-        tr('Остановлено ', 'Stopped ') +
-        get('caught') +
-        ' · ' +
-        tr('Унесено писем ', 'Letters lost ') +
-        lost
+    if (!tally.hidden) tally.textContent = 'Stopped ' + get('caught') + ' · Letters lost ' + lost
     position()
   }
   function pt(x, y) {
@@ -668,10 +633,6 @@ export default function make(app) {
   }
   reset()
   return {
-    language() {
-      prev = ''
-      sync()
-    },
     draw,
     update,
     press,

@@ -1,0 +1,1688 @@
+{
+  "seed": 2601287331,
+  "compiler": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+  "modules": [
+    {
+      "group": "suite",
+      "id": "atlas",
+      "sha256": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
+      "web": 120,
+      "native": 120
+    },
+    {
+      "group": "gallery",
+      "id": "play",
+      "sha256": "819388426e9155dd2458cea52f0e685711347424126910b2302b100b674e584f",
+      "web": 18,
+      "native": 18
+    },
+    {
+      "group": "gallery",
+      "id": "islands",
+      "sha256": "54f11cd62de60a365f408e8b505a4ec5fb91f700d2d9fbf7c1076bb86c290014",
+      "web": 60,
+      "native": 60
+    },
+    {
+      "group": "gallery",
+      "id": "rail",
+      "sha256": "eaba5a37340a41641b3775e1e097ea9cc0c872723e4996a1a961f410a6288b5d",
+      "web": 8,
+      "native": 8
+    },
+    {
+      "group": "gallery",
+      "id": "echo",
+      "sha256": "58daedae5fe3fc5fbcdf9bcc553235919f0997ede213c17750d762c4ea18e55e",
+      "web": 7,
+      "native": 7
+    },
+    {
+      "group": "gallery",
+      "id": "runes",
+      "sha256": "72db4884c29bf749f663810bf8f334fbc9c1d95d0fbc2a563611e5e66b6b74cb",
+      "web": 20,
+      "native": 20
+    },
+    {
+      "group": "gallery",
+      "id": "deep",
+      "sha256": "67c8807ed61c002fd74595f49dab75315cc908a8576508bb2444b8c004d60c74",
+      "web": 9,
+      "native": 9
+    },
+    {
+      "group": "gallery",
+      "id": "silk",
+      "sha256": "1f60f66f5ff167d3ae61cc53412298926559f1ce9e725ff2c76e7b70d09ee5b1",
+      "web": 9,
+      "native": 9
+    },
+    {
+      "group": "gallery",
+      "id": "glass",
+      "sha256": "eeee3d6e6a83c2aa6b48d8a4fd9e61a2dea300d67c37be494aff8da6e80c2670",
+      "web": 7,
+      "native": 7
+    },
+    {
+      "group": "gallery",
+      "id": "frost",
+      "sha256": "e4663a6e0e2172c3b6f58448e04e147deecc1e2e8251afd7cb346fc5a1680dd3",
+      "web": 14,
+      "native": 14
+    },
+    {
+      "group": "gallery",
+      "id": "cards",
+      "sha256": "6ae4ebb33dd128795ca75cd54abd436de1a15c9b401b9e726b5e922149fbdf0d",
+      "web": 17,
+      "native": 17
+    },
+    {
+      "group": "gallery",
+      "id": "radio",
+      "sha256": "f6f470b080af3b3689ccc40516c2480019e34f640553fe2656b91c0a78344d62",
+      "web": 12,
+      "native": 12
+    },
+    {
+      "group": "gallery",
+      "id": "link",
+      "sha256": "1395aa5b8e870e6594cf1f9c9e4e1ae52094254aec03e2177d9d57b540b7cedd",
+      "web": 8,
+      "native": 8
+    },
+    {
+      "group": "gallery",
+      "id": "wind",
+      "sha256": "c81a31b5e6035b96c350df7158ca7613c5e5c5d7a129ebbc81622cc725791ff2",
+      "web": 14,
+      "native": 14
+    },
+    {
+      "group": "gallery",
+      "id": "loop",
+      "sha256": "2ed3b528176a14dc6e8a73cfe127aa84675239df761eef330f56d0332acbd348",
+      "web": 6,
+      "native": 6
+    },
+    {
+      "group": "gallery",
+      "id": "rows",
+      "sha256": "06caae38993feab8fba6152bbc628eef104d7b3c2a88a46bf909fc5eb1192732",
+      "web": 7,
+      "native": 7
+    },
+    {
+      "group": "gallery",
+      "id": "ink",
+      "sha256": "f94e5d88a2a69ba1883c546eea7213a57cff589a7296cfee04dda2de799e95d7",
+      "web": 5,
+      "native": 5
+    },
+    {
+      "group": "gallery",
+      "id": "orbit",
+      "sha256": "9242b66864e7f7b152d75d8729b497ab4ed2e8e81b2d94eeff9d8dda56d4d112",
+      "web": 7,
+      "native": 7
+    },
+    {
+      "group": "gallery",
+      "id": "routes",
+      "sha256": "fc496c2b51f95276052f50062590c0d3f39566d0b7e48495739ca470fe99757a",
+      "web": 9,
+      "native": 9
+    },
+    {
+      "group": "gallery",
+      "id": "sound",
+      "sha256": "0dfe3abec111ea7b5855147f76966a4f8f583343a688cf904d142983a7613eaf",
+      "web": 8,
+      "native": 8
+    },
+    {
+      "group": "gallery",
+      "id": "stack",
+      "sha256": "643292c27ab35aad5f3fdfede14db70d3f365fc18c5e80a98b0a11d78ba01b92",
+      "web": 5,
+      "native": 5
+    },
+    {
+      "group": "gallery",
+      "id": "attention",
+      "sha256": "38cb4b8d2b767dffac31c8b14d7402f8ba8caaaebb567d3bd1e22f747c758f25",
+      "web": 6,
+      "native": 6
+    },
+    {
+      "group": "gallery",
+      "id": "draw",
+      "sha256": "dd537d34247f56b7c0be3622fb73013f75a04b45ea05e3b924d0a230db790cc2",
+      "web": 17,
+      "native": 17
+    },
+    {
+      "group": "gallery",
+      "id": "loom",
+      "sha256": "44092d7176b82d0e516d111e8b4f6ea4d2d56e1c6785990668c63e43135c46b5",
+      "web": 9,
+      "native": 9
+    },
+    {
+      "group": "gallery",
+      "id": "voice",
+      "sha256": "3887caafe0048f5bd961423a339f15aa9b240f080b2986bfe8a7673f58a68265",
+      "web": 12,
+      "native": 12
+    },
+    {
+      "group": "gallery",
+      "id": "islet",
+      "sha256": "29ff2c3c49a72d7202d481a7a94ad70ab0f9f3b04946c90aabf061927ac8c8a7",
+      "web": 23,
+      "native": 23
+    },
+    {
+      "group": "gallery",
+      "id": "chess",
+      "sha256": "daf7d5cccc7599897f6e1c3b10ca0863b28c8f3357f28bd6625b396a33c69b72",
+      "web": 10,
+      "native": 10
+    },
+    {
+      "group": "gallery",
+      "id": "maze",
+      "sha256": "57700628f987b1ce520f3a7522db8807b6cbf489899f5d95091f94d1904a982e",
+      "web": 6,
+      "native": 6
+    },
+    {
+      "group": "gallery",
+      "id": "coral",
+      "sha256": "48ac14e9ccbefde61776d67f2fc936bdd1f74caf8b50b0910e8a124dd105efaa",
+      "web": 4,
+      "native": 4
+    },
+    {
+      "group": "gallery",
+      "id": "bulb",
+      "sha256": "eea067c4c698d52df872c54575564127110a77bc960f520e8fc1eecb2f00341d",
+      "web": 8,
+      "native": 8
+    },
+    {
+      "group": "gallery",
+      "id": "parallax",
+      "sha256": "bca11d4b8dff290744447f8a5f7b7cf1c818f095abf20cb4593bfc11fa54f153",
+      "web": 9,
+      "native": 9
+    },
+    {
+      "group": "gallery",
+      "id": "verse",
+      "sha256": "18cf2b624309de663604362da188fa8a19ceaa18be412db0b455c24da7d77f57",
+      "web": 8,
+      "native": 8
+    },
+    {
+      "group": "gallery",
+      "id": "bridge",
+      "sha256": "5127df333420eee5cc1cb8d8938fae778767d513e9e43b2de43b22c8562bff66",
+      "web": 27,
+      "native": 27
+    },
+    {
+      "group": "gallery",
+      "id": "islands/raster",
+      "sha256": "052c072efda97f9d38ceadcf41c148a614fc9b788020573c7eba1e7179493fbc",
+      "web": 9,
+      "native": 9
+    },
+    {
+      "group": "examples",
+      "id": "stars",
+      "sha256": "f3f8cd65e02171fe62303cec7d291de2ad719251eacdcb0ca0b491f6bc1dd9d2",
+      "web": 2,
+      "native": 2
+    },
+    {
+      "group": "examples",
+      "id": "compute",
+      "sha256": "8fbec2be30e549fbbb2b87a1e08e6e15305fa649beacd7659f3a7db55c0c63d6",
+      "web": 2,
+      "native": 2
+    },
+    {
+      "group": "examples",
+      "id": "offsets",
+      "sha256": "bfe820f3633eefbf944537585d31ec345aebec8b34e18672ee5836be9fb52f92",
+      "web": 2,
+      "native": 2
+    },
+    {
+      "group": "examples",
+      "id": "prediction",
+      "sha256": "7efbf50a587b52c98b55c5d438cc2355fe21bb7d5814a1aee5405388cc4ebeba",
+      "web": 8,
+      "native": 8
+    },
+    {
+      "group": "generated",
+      "id": "group-0",
+      "sha256": "f9ba9831197038c7a5d883059f8ef33f6dba8a92754ddfa502890714f13185d4",
+      "web": 18,
+      "native": 18
+    },
+    {
+      "group": "generated",
+      "id": "group-1",
+      "sha256": "b7c99052dcc010ff14181c6f99d82624b25e5ae2ca0f45539e362c6a7838eece",
+      "web": 18,
+      "native": 18
+    },
+    {
+      "group": "generated",
+      "id": "group-2",
+      "sha256": "1cca2a0b081c2f08bab8d4d4ca66c1cd8b9b39e0fa32b48791792825453fbada",
+      "web": 18,
+      "native": 18
+    },
+    {
+      "group": "generated",
+      "id": "group-3",
+      "sha256": "e4bc23d6240c9b4f9a6caab9211ae501109ab295f58de050e8cb2f6fc18bafce",
+      "web": 18,
+      "native": 18
+    },
+    {
+      "group": "generated",
+      "id": "group-4",
+      "sha256": "6411dfb2defd2cd62068ce9e9e19b658a1ff2e3700a95aea330e876b5e7a1caa",
+      "web": 18,
+      "native": 18
+    },
+    {
+      "group": "generated",
+      "id": "group-5",
+      "sha256": "4b9b839d75bacbaca5d0a359820208c4d3450fabaca6a8a77e14eaaa8bba9ea4",
+      "web": 18,
+      "native": 18
+    }
+  ],
+  "summary": {
+    "web": {
+      "suiteLabels": 54,
+      "singleUse": 24,
+      "seenOutside": 20,
+      "singleSeenOutside": 4,
+      "casesWithoutAdditionalLabels": 10
+    },
+    "native": {
+      "suiteLabels": 36,
+      "singleUse": 19,
+      "seenOutside": 18,
+      "singleSeenOutside": 6,
+      "casesWithoutAdditionalLabels": 53
+    }
+  },
+  "tables": {
+    "web": {
+      "proved-bounds": {
+        "suite": [
+          "total",
+          "span",
+          "sse",
+          "mad",
+          "mode8",
+          "welford",
+          "covariance",
+          "weighted",
+          "rms",
+          "equalpairs",
+          "population",
+          "parity",
+          "gray",
+          "morton",
+          "bitrun",
+          "thresholdbits",
+          "backwards",
+          "hamming",
+          "unique",
+          "transitions",
+          "insertion",
+          "counting",
+          "shellsort",
+          "lowerbound",
+          "merging",
+          "partition",
+          "topk",
+          "nearest",
+          "linearsearch",
+          "knockout",
+          "runs",
+          "unpackruns",
+          "delta",
+          "leadbytes",
+          "nesting",
+          "linebreaks",
+          "uppercase",
+          "quoted",
+          "words",
+          "minpath",
+          "editdistance",
+          "lcs",
+          "knapsack",
+          "lis",
+          "bfs",
+          "floyd",
+          "dijkstra",
+          "prim",
+          "chain",
+          "gaussian",
+          "sobel",
+          "crossmedian",
+          "morph",
+          "composite",
+          "dither",
+          "luma",
+          "summedarea",
+          "equalize",
+          "bilinear",
+          "spring",
+          "verlet",
+          "gravity",
+          "pendulum",
+          "impulses",
+          "wavegrid",
+          "heat",
+          "inertia",
+          "rk4",
+          "bounce",
+          "boxes",
+          "disk",
+          "capsule",
+          "area",
+          "arclength",
+          "faces",
+          "stencil",
+          "depthbuffer",
+          "polygon",
+          "matvec",
+          "matmul32",
+          "l2norm",
+          "layernorm",
+          "hardsigmoid",
+          "quant",
+          "gradient",
+          "kmeans",
+          "similarities",
+          "linearattention",
+          "window",
+          "fir",
+          "highpass",
+          "autocorr",
+          "matched",
+          "haar",
+          "peaks",
+          "envelope",
+          "saturator",
+          "biquad",
+          "cachemiss",
+          "scheduler",
+          "fenwick",
+          "unions",
+          "arena",
+          "probing",
+          "heap",
+          "intervals",
+          "bucket",
+          "lifecells",
+          "sand",
+          "inventory",
+          "reservoir",
+          "traffic",
+          "pid",
+          "bresenham",
+          "tour",
+          "lifespan",
+          "bins"
+        ],
+        "gallery": 180,
+        "examples": 5,
+        "generated": 102
+      },
+      "i32x4-reduction": {
+        "suite": [
+          "total",
+          "span",
+          "sse",
+          "mad",
+          "population",
+          "gray",
+          "thresholdbits",
+          "backwards",
+          "insertion",
+          "shellsort",
+          "partition",
+          "nearest",
+          "unpackruns",
+          "delta",
+          "leadbytes",
+          "uppercase",
+          "quoted",
+          "words",
+          "floyd",
+          "chain",
+          "gaussian",
+          "sobel",
+          "crossmedian",
+          "morph",
+          "composite",
+          "luma",
+          "summedarea",
+          "boxes",
+          "disk",
+          "stencil",
+          "skyline",
+          "window",
+          "peaks",
+          "scheduler",
+          "intervals",
+          "lifecells",
+          "lifespan"
+        ],
+        "gallery": 3,
+        "examples": 0,
+        "generated": 18
+      },
+      "vector-unroll": {
+        "suite": [
+          "total",
+          "span",
+          "sse",
+          "mad",
+          "population",
+          "gray",
+          "backwards",
+          "insertion",
+          "shellsort",
+          "partition",
+          "nearest",
+          "linearsearch",
+          "delta",
+          "leadbytes",
+          "uppercase",
+          "quoted",
+          "words",
+          "knapsack",
+          "lis",
+          "floyd",
+          "dijkstra",
+          "prim",
+          "composite",
+          "summedarea",
+          "equalize",
+          "boxes",
+          "disk",
+          "skyline",
+          "depthbuffer",
+          "window",
+          "peaks",
+          "scheduler",
+          "intervals",
+          "sand",
+          "traffic",
+          "lifespan",
+          "bins"
+        ],
+        "gallery": 3,
+        "examples": 0,
+        "generated": 10
+      },
+      "bulk-fill": {
+        "suite": [
+          "mode8",
+          "equalpairs",
+          "unique",
+          "counting",
+          "topk",
+          "lcs",
+          "knapsack",
+          "bfs",
+          "equalize",
+          "cachemiss",
+          "fenwick",
+          "probing",
+          "intervals",
+          "traffic",
+          "tour"
+        ],
+        "gallery": 31,
+        "examples": 0,
+        "generated": 0
+      },
+      "checked-indirect": {
+        "suite": [
+          "mode8",
+          "equalpairs",
+          "counting",
+          "equalize"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 12
+      },
+      "ordered-blocks": {
+        "suite": [
+          "welford",
+          "covariance",
+          "weighted",
+          "bilinear",
+          "spring",
+          "verlet",
+          "gravity",
+          "pendulum",
+          "impulses",
+          "wavegrid",
+          "inertia",
+          "rk4",
+          "bounce",
+          "capsule",
+          "arclength",
+          "l2norm",
+          "layernorm",
+          "quant",
+          "gradient",
+          "kmeans",
+          "similarities",
+          "linearattention",
+          "highpass",
+          "haar",
+          "saturator",
+          "biquad"
+        ],
+        "gallery": 3,
+        "examples": 0,
+        "generated": 6
+      },
+      "exact-vector-sum": {
+        "suite": [
+          "rms",
+          "heat",
+          "area",
+          "matmul32",
+          "l2norm",
+          "hardsigmoid",
+          "haar"
+        ],
+        "gallery": 1,
+        "examples": 0,
+        "generated": 6
+      },
+      "f64x2-rows": {
+        "suite": [
+          "rms",
+          "bilinear",
+          "spring",
+          "verlet",
+          "gravity",
+          "pendulum",
+          "impulses",
+          "wavegrid",
+          "heat",
+          "rk4",
+          "bounce",
+          "capsule",
+          "matmul32",
+          "l2norm",
+          "layernorm",
+          "hardsigmoid",
+          "kmeans",
+          "similarities",
+          "linearattention",
+          "haar"
+        ],
+        "gallery": 4,
+        "examples": 0,
+        "generated": 6
+      },
+      "popcnt": {
+        "suite": [
+          "population"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "unsigned-halfword-sum": {
+        "suite": [
+          "parity",
+          "morton",
+          "transitions"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-bit-runs": {
+        "suite": [
+          "bitrun"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-gather": {
+        "suite": [
+          "thresholdbits",
+          "prim",
+          "chain",
+          "luma"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "unroll": {
+        "suite": [
+          "thresholdbits",
+          "unique",
+          "runs",
+          "nesting",
+          "editdistance",
+          "lcs",
+          "crossmedian",
+          "morph",
+          "summedarea",
+          "depthbuffer",
+          "arena",
+          "lifecells"
+        ],
+        "gallery": 11,
+        "examples": 0,
+        "generated": 1
+      },
+      "i32x4-taps": {
+        "suite": [
+          "thresholdbits",
+          "gaussian",
+          "sobel",
+          "crossmedian",
+          "morph",
+          "luma",
+          "summedarea",
+          "stencil",
+          "lifecells"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "packed-table-digits": {
+        "suite": [
+          "hamming"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "guarded-store": {
+        "suite": [
+          "insertion",
+          "shellsort",
+          "topk"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "integer-series": {
+        "suite": [
+          "counting"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "bulk-copy": {
+        "suite": [
+          "shellsort",
+          "dither",
+          "heat",
+          "haar",
+          "traffic",
+          "lifespan"
+        ],
+        "gallery": 3,
+        "examples": 0,
+        "generated": 0
+      },
+      "forward-stores": {
+        "suite": [
+          "lowerbound",
+          "merging",
+          "minpath",
+          "editdistance",
+          "lcs"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-scan": {
+        "suite": [
+          "linearsearch",
+          "bins"
+        ],
+        "gallery": 1,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-index-fill": {
+        "suite": [
+          "knockout",
+          "unions"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "checked-pairs": {
+        "suite": [
+          "knockout"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-dynamic-range": {
+        "suite": [
+          "unpackruns",
+          "lis",
+          "chain"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "bounded-run-fill": {
+        "suite": [
+          "unpackruns"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-history": {
+        "suite": [
+          "delta",
+          "quoted",
+          "words",
+          "equalize",
+          "window",
+          "scheduler",
+          "intervals"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-prefix": {
+        "suite": [
+          "delta",
+          "equalize",
+          "window",
+          "scheduler",
+          "intervals"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-select": {
+        "suite": [
+          "leadbytes",
+          "uppercase",
+          "quoted",
+          "lis",
+          "boxes",
+          "disk",
+          "skyline",
+          "peaks",
+          "scheduler",
+          "lifecells",
+          "lifespan"
+        ],
+        "gallery": 1,
+        "examples": 0,
+        "generated": 0
+      },
+      "interval-test": {
+        "suite": [
+          "leadbytes",
+          "uppercase",
+          "words"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-pair-sum": {
+        "suite": [
+          "crlf"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-rows": {
+        "suite": [
+          "editdistance",
+          "floyd",
+          "dijkstra",
+          "prim",
+          "equalize",
+          "depthbuffer",
+          "scheduler",
+          "sand",
+          "traffic",
+          "lifespan"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-descending": {
+        "suite": [
+          "knapsack"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-last": {
+        "suite": [
+          "lis",
+          "chain",
+          "gaussian",
+          "sobel",
+          "crossmedian",
+          "morph",
+          "luma",
+          "summedarea",
+          "stencil",
+          "peaks",
+          "lifecells"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 15
+      },
+      "i32x4-cell-reduction": {
+        "suite": [
+          "lis"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "grouped-conditions": {
+        "suite": [
+          "bfs",
+          "sand",
+          "traffic"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-row-update": {
+        "suite": [
+          "floyd"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "argmin": {
+        "suite": [
+          "dijkstra",
+          "prim",
+          "tour"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-division": {
+        "suite": [
+          "gaussian",
+          "composite"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "scalar-slots": {
+        "suite": [
+          "crossmedian"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "compare-exchange": {
+        "suite": [
+          "crossmedian"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "parallel-trajectories": {
+        "suite": [
+          "gravity",
+          "pendulum",
+          "rk4",
+          "bounce",
+          "kmeans",
+          "similarities",
+          "linearattention"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "conditional-float-fold": {
+        "suite": [
+          "impulses"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "symmetric-bounds": {
+        "suite": [
+          "impulses"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "forward-neighbour": {
+        "suite": [
+          "heat",
+          "highpass"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "adjacent-sum": {
+        "suite": [
+          "area"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-search-rows": {
+        "suite": [
+          "skyline"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "adjacent-filter": {
+        "suite": [
+          "polygon"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "parallel-rows": {
+        "suite": [
+          "matvec"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "f64x2-columns": {
+        "suite": [
+          "matmul32"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "resident-columns": {
+        "suite": [
+          "linearattention"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "f64x2-offsets": {
+        "suite": [
+          "fir",
+          "autocorr",
+          "matched"
+        ],
+        "gallery": 0,
+        "examples": 1,
+        "generated": 6
+      },
+      "bounded-float-window": {
+        "suite": [
+          "haar"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "bit-step": {
+        "suite": [
+          "fenwick"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "paired-guard": {
+        "suite": [
+          "probing"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "paired-indices": {
+        "suite": [
+          "intervals"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 3
+      },
+      "f32x4": {
+        "suite": [],
+        "gallery": 7,
+        "examples": 2,
+        "generated": 0
+      },
+      "f32x4-dot": {
+        "suite": [],
+        "gallery": 6,
+        "examples": 0,
+        "generated": 0
+      },
+      "f32x4-rows": {
+        "suite": [],
+        "gallery": 10,
+        "examples": 0,
+        "generated": 0
+      },
+      "scalar": {
+        "suite": [],
+        "gallery": 1,
+        "examples": 0,
+        "generated": 0
+      },
+      "f64x2": {
+        "suite": [],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "masked-sum": {
+        "suite": [],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "f32x4-offsets": {
+        "suite": [],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "f32x4-columns": {
+        "suite": [],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      }
+    },
+    "native": {
+      "proved-bounds": {
+        "suite": [
+          "total",
+          "span",
+          "sse",
+          "mad",
+          "mode8",
+          "welford",
+          "covariance",
+          "weighted",
+          "rms",
+          "equalpairs",
+          "population",
+          "parity",
+          "gray",
+          "morton",
+          "bitrun",
+          "thresholdbits",
+          "backwards",
+          "hamming",
+          "unique",
+          "transitions",
+          "insertion",
+          "counting",
+          "shellsort",
+          "lowerbound",
+          "merging",
+          "partition",
+          "topk",
+          "nearest",
+          "linearsearch",
+          "knockout",
+          "runs",
+          "unpackruns",
+          "delta",
+          "leadbytes",
+          "nesting",
+          "linebreaks",
+          "uppercase",
+          "quoted",
+          "words",
+          "minpath",
+          "editdistance",
+          "lcs",
+          "knapsack",
+          "lis",
+          "bfs",
+          "floyd",
+          "dijkstra",
+          "prim",
+          "chain",
+          "gaussian",
+          "sobel",
+          "crossmedian",
+          "morph",
+          "composite",
+          "dither",
+          "luma",
+          "summedarea",
+          "equalize",
+          "bilinear",
+          "spring",
+          "verlet",
+          "gravity",
+          "pendulum",
+          "impulses",
+          "wavegrid",
+          "heat",
+          "inertia",
+          "rk4",
+          "bounce",
+          "boxes",
+          "disk",
+          "capsule",
+          "area",
+          "arclength",
+          "faces",
+          "stencil",
+          "depthbuffer",
+          "polygon",
+          "matvec",
+          "matmul32",
+          "l2norm",
+          "layernorm",
+          "hardsigmoid",
+          "quant",
+          "gradient",
+          "kmeans",
+          "similarities",
+          "linearattention",
+          "window",
+          "fir",
+          "highpass",
+          "autocorr",
+          "matched",
+          "haar",
+          "peaks",
+          "envelope",
+          "saturator",
+          "biquad",
+          "cachemiss",
+          "scheduler",
+          "fenwick",
+          "unions",
+          "arena",
+          "probing",
+          "heap",
+          "intervals",
+          "bucket",
+          "lifecells",
+          "sand",
+          "inventory",
+          "reservoir",
+          "traffic",
+          "pid",
+          "bresenham",
+          "tour",
+          "lifespan",
+          "bins"
+        ],
+        "gallery": 180,
+        "examples": 5,
+        "generated": 102
+      },
+      "grouped-indices": {
+        "suite": [
+          "mode8",
+          "equalpairs",
+          "counting",
+          "equalize"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 12
+      },
+      "frequency-runs": {
+        "suite": [
+          "mode8",
+          "equalpairs",
+          "counting",
+          "equalize"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 12
+      },
+      "exact-vector-sum": {
+        "suite": [
+          "covariance",
+          "weighted",
+          "rms",
+          "heat",
+          "inertia",
+          "area",
+          "arclength",
+          "matmul32",
+          "l2norm",
+          "layernorm",
+          "hardsigmoid"
+        ],
+        "gallery": 1,
+        "examples": 0,
+        "generated": 6
+      },
+      "f64x2-rows": {
+        "suite": [
+          "covariance",
+          "weighted",
+          "rms",
+          "spring",
+          "verlet",
+          "gravity",
+          "pendulum",
+          "impulses",
+          "wavegrid",
+          "heat",
+          "inertia",
+          "rk4",
+          "bounce",
+          "capsule",
+          "arclength",
+          "matmul32",
+          "l2norm",
+          "layernorm",
+          "hardsigmoid",
+          "quant",
+          "gradient",
+          "kmeans",
+          "similarities",
+          "linearattention",
+          "haar"
+        ],
+        "gallery": 6,
+        "examples": 0,
+        "generated": 6
+      },
+      "ordered-blocks": {
+        "suite": [
+          "covariance",
+          "bilinear",
+          "spring",
+          "verlet",
+          "gravity",
+          "pendulum",
+          "impulses",
+          "wavegrid",
+          "inertia",
+          "rk4",
+          "bounce",
+          "capsule",
+          "l2norm",
+          "layernorm",
+          "gradient",
+          "kmeans",
+          "similarities",
+          "linearattention",
+          "haar",
+          "saturator"
+        ],
+        "gallery": 3,
+        "examples": 0,
+        "generated": 0
+      },
+      "vector-unroll": {
+        "suite": [
+          "population",
+          "linearsearch",
+          "bins"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "popcnt": {
+        "suite": [
+          "population"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "unsigned-halfword-sum": {
+        "suite": [
+          "parity",
+          "morton",
+          "transitions"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "checked-byte-fold": {
+        "suite": [
+          "gray",
+          "composite"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 12
+      },
+      "i32x4-streak": {
+        "suite": [
+          "bitrun",
+          "linebreaks"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "placed-words": {
+        "suite": [
+          "thresholdbits"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "integer-series": {
+        "suite": [
+          "counting"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "guarded-store": {
+        "suite": [
+          "shellsort"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-scan": {
+        "suite": [
+          "linearsearch",
+          "bins"
+        ],
+        "gallery": 1,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-capped-runs": {
+        "suite": [
+          "runs"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "native-modular-prefix": {
+        "suite": [
+          "delta"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "native-vector-selection": {
+        "suite": [
+          "leadbytes",
+          "quoted",
+          "words",
+          "skyline",
+          "peaks"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "clipped-counter": {
+        "suite": [
+          "nesting"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "i32x4-pair-sum": {
+        "suite": [
+          "crlf"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "native-pivot-update": {
+        "suite": [
+          "floyd"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "native-affine-neighbours": {
+        "suite": [
+          "sobel",
+          "summedarea",
+          "stencil",
+          "lifecells"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "unroll": {
+        "suite": [
+          "crossmedian",
+          "morph",
+          "lifecells"
+        ],
+        "gallery": 7,
+        "examples": 0,
+        "generated": 0
+      },
+      "parallel-trajectories": {
+        "suite": [
+          "gravity",
+          "pendulum",
+          "rk4",
+          "bounce",
+          "kmeans",
+          "similarities"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "conditional-float-fold": {
+        "suite": [
+          "impulses"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "symmetric-bounds": {
+        "suite": [
+          "impulses"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "bulk-copy": {
+        "suite": [
+          "heat",
+          "haar"
+        ],
+        "gallery": 2,
+        "examples": 0,
+        "generated": 0
+      },
+      "adjacent-sum": {
+        "suite": [
+          "area"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "parallel-rows": {
+        "suite": [
+          "matvec"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "f64x2-columns": {
+        "suite": [
+          "matmul32"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "packed-float-to-int": {
+        "suite": [
+          "quant"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "f64x2-offsets": {
+        "suite": [
+          "fir",
+          "autocorr",
+          "matched"
+        ],
+        "gallery": 0,
+        "examples": 1,
+        "generated": 6
+      },
+      "bounded-float-window": {
+        "suite": [
+          "haar"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "bounded-descent": {
+        "suite": [
+          "heap"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "paired-indices": {
+        "suite": [
+          "intervals"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "native-conditional-write": {
+        "suite": [
+          "lifespan"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "f32x4-rows": {
+        "suite": [],
+        "gallery": 14,
+        "examples": 0,
+        "generated": 0
+      },
+      "f32x4": {
+        "suite": [],
+        "gallery": 7,
+        "examples": 2,
+        "generated": 0
+      },
+      "scalar": {
+        "suite": [],
+        "gallery": 1,
+        "examples": 0,
+        "generated": 0
+      },
+      "f64x2": {
+        "suite": [],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "f32x4-offsets": {
+        "suite": [],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      },
+      "f32x4-columns": {
+        "suite": [],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 6
+      }
+    }
+  }
+}

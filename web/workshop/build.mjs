@@ -65,7 +65,7 @@ export async function buildWorkshop() {
     <article class="readout"><h1>${name}</h1><p class="lead">${pitch}</p>
     <div id="sample" data-view="${id}">${ssr}</div>
     <p class="reading">${about} ${id === 'renderer' ? '<a class="text-link" href="../benchmarks/dom.html">Compare nine updates across two browsers</a>' : ''}</p>
-    <p class="small"><a href="../guide/tools.html#${chapter[id]}">Try the step-by-step exercise</a> · <a href="../projects/workshop.zip" download>Get all workshop projects</a></p>
+    <p class="small"><a href="../guide/tools.html#${chapter[id]}">Try the step-by-step exercise</a> · <a href="../projects/workshop.zip" download>Get all workshop projects</a>${id === 'renderer' ? '' : ' · <a href="../benchmarks/workshop.html#' + id + '">All timings and inputs</a>'}</p>
     ${measurements(id, report)}
     <div class="code">
       ${code(snippet, 'TypeScript · @veyra-lang/' + pkg)}

@@ -5,7 +5,6 @@ export const toolNotes = {
     heading: 'lasso · from a patch of colour to the original records',
     pitch:
       'Circle a cluster in a million orders. Inspect the matching records, combine two ranges and export just those rows.',
-    ru: 'Обведи группу на карте миллиона заказов. Добавь фильтры, проверь исходные строки и сохрани выборку.',
     design:
       'Veyra stores both numeric columns as doubles. The histograms and density map use 64 bins per axis. The outline test works on the original coordinates. It checks just the polygon edges that cross the current horizontal strip. A point on a segment counts as inside. The mask intersection supplies both the visible totals and a list of source record numbers.',
     alternative:
@@ -24,7 +23,6 @@ export const toolNotes = {
     heading: 'solve · change a plan halfway across town',
     pitch:
       'Dispatch two couriers, close a bridge mid-route and see who can still make the deadline. Keep the actual route beside the new plan.',
-    ru: 'Отправь двух курьеров и закрой мост посреди смены. Сравни пройденный путь с новым планом и узнай, кто ещё успеет.',
     design:
       'Each rider searches from the current street corner and minute. For every set of stops and last address, Veyra keeps the earliest feasible handoff. The solver pairs disjoint sets to maximise deliveries, then minimises the latest finish and the sum of finish times. A rider already on a closing bridge completes the crossing. Completed jobs keep their courier, rank, arrival and handoff times.',
     alternative:
@@ -43,7 +41,6 @@ export const toolNotes = {
     heading: 'run · why masking a key changes the answer',
     pitch:
       'Edit one attention head. Give two words equal weight, then compare hiding the first key with setting its value to zero.',
-    ru: 'Измени запрос и ключи в одной голове внимания. Сравни, что произойдёт при исключении слова и при обнулении его значения.',
     design:
       'A query describes what a row seeks. Keys describe what each word offers. A score comes from their dot product divided by two and the temperature. Softmax turns visible scores into weights. With an identity value matrix, the attention operation exposes those weights. With three colour channels it produces the mixed output. Arbitrary hidden keys use a separate stable softmax over the remaining scores.',
     alternative:
@@ -62,7 +59,6 @@ export const toolNotes = {
     heading: 'inspectFlow · follow a diagram to its end',
     pitch:
       'Sketch a flowchart. Find a loop with no exit, attach an end and save the editable diagram with your trained classifier.',
-    ru: 'Нарисуй схему. Найди цикл без выхода, добавь завершение и сохрани проект вместе с обученной моделью.',
     design:
       'Fourteen measurements describe the pen path after normalising its size. A local neural network predicts four shape scores. The diagram router compresses the sheet to margin and centre lines, then runs A* with separate costs for horizontal and vertical arrivals. The same integer coordinates drive the drawing and SVG. Each arrow stays attached while blocks move. Breadth-first searches find shortest directed paths, cycles and branches without an exit.',
     alternative:
@@ -81,7 +77,6 @@ export const toolNotes = {
     heading: 'draft · turn a pattern into a lift plan',
     pitch:
       'Draw a weave, find the minimum shaft count and try your loom’s threading. Resolve conflicting lifts and save a weaving draft.',
-    ru: 'Нарисуй переплетение, узнай минимальное число рам и проверь заправку. Устрани конфликты и сохрани план подъёма.',
     design:
       'A shaft lifts every warp end threaded through it at once. Two columns can share a shaft exactly when their 16 crossings agree. Counting distinct columns gives the minimum shaft count. For a fixed threading the program reports each impossible shaft and row pair. A repair follows the majority for that pair, changing the fewest crossings on that threading. Ties stay down.',
     alternative:
@@ -100,7 +95,6 @@ export const toolNotes = {
     heading: 'receive · follow a late echo and recover a lost input',
     pitch:
       'Compare a real in-tab connection with a repeatable packet trace. Step through late echoes, then recover a missing steering command.',
-    ru: 'Проследи путь сообщения между двумя узлами в браузере. Разбери запоздалый ответ и повторно отправь потерянную команду.',
     design:
       'Pulse is a 16-byte Veyra packet. Each echo contributes to round-trip statistics at most once. A late echo still has a measured time, while only a fresh sequence advances the signal. The timeline replays up to 256 samples in observed order. The linked flight example uses two independent Veyra instances. The server buffers later inputs until the missing command arrives.',
     alternative:

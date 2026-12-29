@@ -1,0 +1,14 @@
+fn gateAward(fallCount: int) -> int = fallCount == 0 ? 30 : 10
+
+fn onStart() { score = 0 }
+
+fn onStep() {}
+
+fn onEvent(event: int, object: int) {
+    if event == COLLECTED { score += 15 }
+    if event == FINISHED { score += gateAward(falls) }
+}
+
+test "arriving after a fall" {
+    assert gateAward(1) == 10
+}

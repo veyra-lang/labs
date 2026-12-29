@@ -1,14 +1,15 @@
 # Veyra Engine
 
-[Open the scene editor](https://veyra-lang.github.io/veyra/studio/) or [install the runtime](https://veyra-lang.github.io/veyra/install/#engine) in your own project. Use the root entry point for the browser. The simulation also runs headlessly in Node.
+[Open the scene editor](https://veyra-lang.github.io/engine/studio/) or [install the runtime](https://veyra-lang.github.io/veyra/install/#engine) in your own project. Use the root entry point for the browser. The simulation also runs headlessly in Node.
 
 ## Choose a runtime
 
-The [project chooser](https://veyra-lang.github.io/veyra/studio/start.html) runs six original games. `Stage` provides a character controller, collisions and a scene hierarchy. `Game` reads your own input actions, placements, state bindings, outcomes and Veyra source. Both use a fixed simulation step. Their inputs are independent of frame rate.
+The [project chooser](https://veyra-lang.github.io/engine/studio/start.html) runs six original games. `Stage` provides a character controller, collisions and a scene hierarchy. `Game` reads your own input actions, placements, state bindings, outcomes and Veyra source. Both use a fixed simulation step. Their inputs are independent of frame rate.
 
-- [Build a project with your own controls](https://veyra-lang.github.io/veyra/guide/game-runtime.html)
-- [Connect fields to drawing layers](https://veyra-lang.github.io/veyra/guide/game-drawing.html)
-- [Test a change against recorded inputs](https://veyra-lang.github.io/veyra/guide/compare.html)
+- [Build a project with your own controls](https://veyra-lang.github.io/engine/guide/game-runtime.html)
+- [Add a gamepad to a character or another fixed-step game](gamepad/README.md)
+- [Connect fields to drawing layers](https://veyra-lang.github.io/engine/guide/game-drawing.html)
+- [Test a change against recorded inputs](https://veyra-lang.github.io/engine/guide/compare.html)
 
 ## Replay a level
 
@@ -30,7 +31,7 @@ console.log(stage.state.playerY)
 stage.dispose()
 ```
 
-A scene describes nodes, their parents, a camera and Veyra callbacks. A replay stores the scene and inputs. Seeking restores a checkpoint and replays intervening inputs. Stepping from an earlier tick starts a new branch. Use [the editor guide](https://veyra-lang.github.io/veyra/guide/studio.html) to export a run as a Veyra test.
+A scene describes nodes, their parents, a camera and Veyra callbacks. A replay stores the scene and inputs. Seeking restores a checkpoint and replays intervening inputs. Stepping from an earlier tick starts a new branch. Use [the editor guide](https://veyra-lang.github.io/engine/guide/studio.html) to export a run as a Veyra test.
 
 For different rules, import `TickLoop` from `@veyra-lang/engine/runtime`. Provide a module that implements a start function and a fixed step taking one integer command. Configure the tick rate, history budget and maximum commands in the constructor.
 
@@ -55,10 +56,10 @@ This two-dimensional solver supports bars, ropes and struts. Give a body zero ma
 
 ## Update a 3D surface
 
-Use `TerrainView` to transfer changed pieces of a density volume to a Three.js scene. The numeric work lives in [volume.vey](https://github.com/veyra-lang/labs/blob/main/src/standard/volume.vey). The adapter retains the parts of the scene that an edit did not touch.
+Use `TerrainView` to transfer changed pieces of a density volume to a Veyra scene. The numeric work lives in [volume.vey](https://github.com/veyra-lang/veyra/blob/main/library/volume.vey). The adapter retains the parts of the scene that an edit did not touch.
 
 ```js
-import { Scene } from 'three'
+import { Scene } from '@veyra-lang/engine/render'
 import { load, densityVolume } from '@veyra-lang/veyra'
 import { TerrainView } from '@veyra-lang/engine/terrain'
 

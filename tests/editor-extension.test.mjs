@@ -111,7 +111,7 @@ test('an offline trace follows a real curve and an assertion fault', () => {
 })
 
 test('reference navigation distinguishes local bindings, fields and non-ASCII names', () => {
-  const text = 'state n=1\r\nfn times(n:int)->int=n*n\r\npub fn итог()->int=times(n)'
+  const text = 'state n=1\r\nfn times(n:int)->int=n*n\r\npub fn ιζηθ()->int=times(n)'
   const refs = references(text)
   const positions = (line, character) =>
     refs({ line, character }).map(v => [v.start.line, v.start.character])

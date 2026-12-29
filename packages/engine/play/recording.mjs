@@ -71,19 +71,12 @@ export function recordingBuffer(names, pairs, stage) {
   for (const [command, steps] of pairs)
     for (let k = 0; k < (compact ? 1 : steps); k++) commands.push(command)
   values(keys, commands, stage ? 'byte' : 'int')
-  if (compact)
-    values(
-      durations,
-      pairs.map(pair => pair[1]),
-      'int',
-    )
+  if (compact) values(durations, pairs.map(pair => pair[1]), 'int')
   const ticks = compact ? durations + '[' + frame + ']' : '1'
   const code = keys + '[' + frame + ']'
   const next = stage
     ? 'hold(' + code + ', ' + ticks + ')'
-    : compact
-      ? 'repeat ' + ticks + ' { playStep(' + code + ') }'
-      : 'playStep(' + code + ')'
+    : compact ? 'repeat ' + ticks + ' { playStep(' + code + ') }' : 'playStep(' + code + ')'
   source.push(
     'fn ' + name + '() {',
     '    for ' + frame + ' in 0..' + keys + '.len {',

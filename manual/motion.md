@@ -21,6 +21,10 @@ test "on the way back" {
 
 A key records a time and a value. The word after the value describes how to reach that key from the previous one. Omit it for constant speed. The first key has no incoming segment.
 
+## Animate a lift with an agent
+
+> Move the platform up two metres in half a second, hold it for half a second and reverse the path. Check that the heights agree at 0.25 and 1.75 seconds, with opposite velocities. Keep the player attached while standing on it.
+
 ## Pick a clock
 
 | Mode | Before zero | After the last key |
@@ -82,4 +86,4 @@ The compiler emits one function for the value and one for the velocity. A balanc
 
 The first time must be zero. Supply 2 to 256 keys per curve and up to 4,096 per module. Key times and values must be finite constants representable as `real`. Times must still increase after conversion to that type. Excessive slopes are rejected. For long-running simulations, keep the time argument close to the active cycle. A 32-bit floating-point clock loses fine timing as its value grows.
 
-Use the full `veyra` command for this language feature. The [standalone compiler](compilation.md) covers a subset of the language.
+The same Veyra source can drive both a native executable and a WebAssembly host.

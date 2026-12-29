@@ -1,74 +1,65 @@
-import * as T from 'three'
+import * as R from '../../packages/engine/render/index.mjs'
 import { prepareCompute, Timeline } from '../../src/index.mjs'
 import { traces } from './traces.mjs'
 import { clamp, rng, download, saveCanvas } from '../paint.mjs'
 export default function galaxy(app) {
-  const { tr, c, e, a, vm } = app
-  app.localize(() => {
-    app.$('area').setAttribute('aria-label', tr('Приливные рукава', 'Tidal Arms'))
-  })
-  app.localize(() => {
-    document
-      .querySelector('.home')
-      .setAttribute('aria-label', tr('Veyra · Галерея', 'Veyra · Gallery'))
-  })
-  app.localize(() => {
-    app.$('lang').setAttribute('aria-label', tr('EN · Switch to English', 'RU · По-русски'))
-  })
-  const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(42, 1, 0.1, 2600)
-  const renderer = new T.WebGLRenderer({
+  const { c, e, a, vm } = app
+
+  app.$('area').setAttribute('aria-label', 'Tidal Arms')
+
+  document.querySelector('.home').setAttribute('aria-label', 'Veyra · Gallery')
+
+  const scene = new R.Scene(),
+    camera = new R.Perspective(42, 1, 0.1, 2600)
+  const renderer = new R.Renderer({
     canvas: c,
     antialias: false,
     preserveDrawingBuffer: true,
     powerPreference: 'high-performance',
   })
   renderer.setClearColor(0x04070f)
-  const world = new T.Group()
+  const world = new R.Group()
   scene.add(world)
   const rand = rng(3916),
     n = 3600
-  const geo = new T.BufferGeometry()
+  const geo = new R.Geometry()
   geo.setAttribute(
     'position',
-    new T.Float32BufferAttribute(
+    new R.FloatAttribute(
       Array.from({ length: 3 * n }, () => 1000 * (rand() - 0.5)),
       3,
     ),
   )
-  const bg = new T.Points(
+  const bg = new R.Points(
     geo,
-    new T.PointsMaterial({
+    new R.PointPaint({
       color: 0xb6dbff,
       size: 0.83,
       transparent: true,
       opacity: 0.46,
-      blending: T.AdditiveBlending,
+      blending: 'add',
       depthWrite: false,
     }),
   )
   scene.add(bg)
-  const stars = new T.BufferGeometry()
+  const stars = new R.Geometry()
   for (const [key, field] of [
     ['position', 'x'],
     ['sy', 'y'],
     ['sz', 'z'],
     ['tone', 'tone'],
   ])
-    stars.setAttribute(
-      key,
-      new T.BufferAttribute(a['star.' + field], 1).setUsage(T.DynamicDrawUsage),
-    )
-  stars.boundingSphere = new T.Sphere(new T.Vector3(), 400)
+    stars.setAttribute(key, new R.Attribute(a['star.' + field], 1).setUsage(R.DynamicDrawUsage))
+  stars.boundingSphere = new R.Sphere(new R.Vec3(), 400)
   const un = { height: { value: 1024 }, light: { value: 1 } }
-  const glow = new T.Points(
+  const glow = new R.Points(
     stars,
-    new T.ShaderMaterial({
+    new R.Program({
       uniforms: un,
       transparent: true,
       depthTest: false,
       depthWrite: false,
-      blending: T.AdditiveBlending,
+      blending: 'add',
       vertexShader: `attribute float sy,sz,tone; uniform float height;varying float vTone,lum;
     void main(){
       vec4 v=modelViewMatrix*vec4(position.x,sy,sz,1.);
@@ -90,15 +81,15 @@ export default function galaxy(app) {
   glow.frustumCulled = false
   world.add(glow)
   const cores = [0, 1].map(i => {
-    const mesh = new T.Mesh(
-      new T.PlaneGeometry(126, 126),
-      new T.ShaderMaterial({
+    const mesh = new R.Mesh(
+      R.plane(126, 126),
+      new R.Program({
         depthTest: false,
         depthWrite: false,
         transparent: true,
-        blending: T.AdditiveBlending,
+        blending: 'add',
         uniforms: {
-          col: { value: i ? new T.Vector3(1, 0.34, 0.15) : new T.Vector3(0.175, 0.46, 1) },
+          col: { value: i ? new R.Vec3(1, 0.34, 0.15) : new R.Vec3(0.175, 0.46, 1) },
         },
         vertexShader: `varying vec2 p;void main(){p=uv*2.-1.;vec4 centre=modelViewMatrix*vec4(0.,0.,0.,1.);gl_Position=projectionMatrix*(centre+vec4(position,0.));}`,
         fragmentShader: `uniform vec3 col;varying vec2 p;void main(){
@@ -114,8 +105,8 @@ export default function galaxy(app) {
   })
   const history = new Timeline(vm, { steps: 9, maxBytes: 36 * 1024 * 1024 })
   const tracks = traces(vm, world)
-  const matrix = new T.Matrix4(),
-    v = new T.Vector3()
+  const matrix = new R.Mat4(),
+    v = new R.Vec3()
   let angle = 0.067,
     incline = 0.38,
     zoom = 1,
@@ -132,53 +123,29 @@ export default function galaxy(app) {
   const queue = new Map()
   const panel = app.extra
   const $ = app.$
-  app.markup(
-    panel,
-    tr =>
-      '<section class="scope"><div class="plate" id="sky"></div><h1>' +
-      tr('Приливные рукава', 'Tidal Arms') +
-      '</h1>' +
-      '<div class="legend"><span>' +
-      tr('Оба ядра', 'Both cores') +
-      '</span><span>' +
-      tr('Без синего', 'No blue core') +
-      '</span></div></section>' +
-      '<section class="readout"><span id="tracked"></span><strong id="distance"></strong><span>' +
-      tr('Среднее расхождение', 'Mean separation') +
-      '</span>' +
-      '<span id="elapsed"></span></section>' +
-      '<div class="actions"><button id="cohort"></button><button id="core"></button>' +
-      '<button id="near" aria-label="' +
-      tr('Приблизить', 'Zoom in') +
-      '">+</button>' +
-      '<button id="far" aria-label="' +
-      tr('Отдалить', 'Zoom out') +
-      '">−</button></div>' +
-      '<div class="guide"></div>' +
-      '<div class="obs"><span id="engine">Wasm SIMD</span><em id="epoch"></em></div>',
-  )
+  panel.innerHTML =
+    '<section class="scope"><div class="plate" id="sky"></div><h1>' +
+    'Tidal Arms</h1><div class="legend"><span>Both cores</span><span>No blue core' +
+    '</span></div></section><section class="readout"><span id="tracked"></span><strong id="distance"></strong><span>' +
+    'Mean separation</span><span id="elapsed"></span></section>' +
+    '<div class="actions"><button id="cohort"></button><button id="core"></button>' +
+    '<button id="near" aria-label="Zoom in">+</button><button id="far" aria-label="Zoom out">−</button></div>' +
+    '<div class="guide"></div><div class="obs"><span id="engine">Wasm SIMD</span><em id="epoch"></em></div>'
+
   const guide = panel.querySelector('.guide')
   const near = $('near'),
     far = $('far'),
     choose = $('cohort'),
     core = $('core')
-  const editSpan = app.range(
-    'separation',
-    () => tr('Орбита', 'Orbit'),
-    60,
-    155,
-    95,
-    5,
-    v => {
-      action('span', () => {
-        span = v
-        startOver(false)
-      })
-    },
-  )
+  const editSpan = app.range('separation', 'Orbit', 60, 155, 95, 5, v => {
+    action('span', () => {
+      span = v
+      startOver(false)
+    })
+  })
   const pace = app.range(
     'pace',
-    () => tr('Темп', 'Rate'),
+    'Rate',
     0.1,
     4,
     1.45,
@@ -190,7 +157,7 @@ export default function galaxy(app) {
   )
   const force = app.range(
     'force',
-    () => tr('Тяготение', 'Gravity'),
+    'Gravity',
     0.25,
     2.25,
     1,
@@ -216,21 +183,17 @@ export default function galaxy(app) {
   force.addEventListener('pointerdown', () => {
     firstChange = true
   })
-  const rewind = app.button(
-    'rewind',
-    () => tr('Назад', 'Rewind'),
-    () => {
-      app.pause()
-      action('rewind', () => {
-        if (!history.rewind()) return
-        lastSave = e.time.value - 0.01
-        firstChange = true
-        picking = false
-        dirty()
-        sync()
-      })
-    },
-  )
+  const rewind = app.button('rewind', 'Rewind', () => {
+    app.pause()
+    action('rewind', () => {
+      if (!history.rewind()) return
+      lastSave = e.time.value - 0.01
+      firstChange = true
+      picking = false
+      dirty()
+      sync()
+    })
+  })
   const select = app.select(
     'backend',
     [
@@ -241,9 +204,9 @@ export default function galaxy(app) {
       action('engine', () => switchEngine(key))
     },
   )
-  app.localize(() => {
-    select.setAttribute('aria-label', tr('Вычисления', 'Compute backend'))
-  })
+
+  select.setAttribute('aria-label', 'Compute backend')
+
   app.button(
     'save',
     'PNG',
@@ -315,38 +278,25 @@ export default function galaxy(app) {
     kernel = null
     select.value = 'wasm'
     $('engine').textContent = 'Wasm SIMD'
-    app.say(
-      tr(
-        'WebGPU недоступен. Продолжаем на WebAssembly.',
-        'WebGPU unavailable. Running on WebAssembly.',
-      ),
-    )
+    app.say('WebGPU unavailable. Running on WebAssembly.')
   }
   function sync() {
     const both = e.companion.value === 1
     force.update(e.gravity.value)
     editSpan.update(e.reach.value)
     rewind.disabled = history.length === 0
-    choose.textContent = picking ? tr('Отмена', 'Cancel') : tr('Выбрать звёзды', 'Pick stars')
+    choose.textContent = picking ? 'Cancel' : 'Pick stars'
     choose.classList.toggle('active', picking)
     choose.setAttribute('aria-pressed', String(picking))
     c.classList.toggle('picking', picking)
-    core.textContent = both
-      ? tr('Убрать синее ядро', 'Remove blue core')
-      : tr('Вернуть синее ядро', 'Restore blue core')
-    $('sky').textContent =
-      tr('131 072 звезды', '131,072 stars') +
-      ' · ' +
-      (both ? tr('два ядра', 'two cores') : tr('одно ядро', 'one core'))
-    $('tracked').textContent = tr('Выбрано звёзд · ', 'Tracked stars · ') + e.selected.value
+    core.textContent = both ? 'Remove blue core' : 'Restore blue core'
+    $('sky').textContent = '131,072 stars · ' + (both ? 'two cores' : 'one core')
+    $('tracked').textContent = 'Tracked stars · ' + e.selected.value
     guide.textContent = picking
-      ? tr(
-          'Коснитесь диска. Сравним до 8 ближайших звёзд.',
-          'Tap a disc to follow up to 8 nearby stars.',
-        )
+      ? 'Tap a disc to follow up to 8 nearby stars.'
       : app.phone
-        ? tr('Ведите по небу для поворота', 'Drag the sky to rotate')
-        : tr('Потяните для поворота. Колесо меняет масштаб.', 'Drag to orbit. Scroll to zoom.')
+        ? 'Drag the sky to rotate'
+        : 'Drag to orbit. Scroll to zoom.'
   }
   function dirty() {
     renderDirty = true
@@ -391,9 +341,7 @@ export default function galaxy(app) {
   function costLabel() {
     $('engine').textContent =
       (kernel ? 'WebGPU' : 'Wasm SIMD') +
-      (stepCost == null || costBackend !== !!kernel
-        ? ''
-        : ' · ' + stepCost + tr(' мс/шаг', ' ms/step'))
+      (stepCost == null || costBackend !== !!kernel ? '' : ' · ' + stepCost + ' ms/step')
   }
   function report(start, n) {
     if (lastKernel !== kernel) {
@@ -413,12 +361,7 @@ export default function galaxy(app) {
     if (busy || dt <= 0) return
     if (e.time.value >= 48) {
       app.pause()
-      app.say(
-        tr(
-          'Конец опыта. Сохраните пути, перемотайте или продолжите с начала.',
-          'Run complete. Save tracks, rewind, or resume from the beginning.',
-        ),
-      )
+      app.say('Run complete. Save tracks, rewind, or resume from the beginning.')
       return
     }
     if (e.time.value - lastSave >= 0.82) remember()
@@ -466,8 +409,7 @@ export default function galaxy(app) {
     camera.position.set(0, 0, (app.phone ? 567 : 352) * zoom)
     renderer.render(scene, camera)
     $('epoch').textContent = 't = ' + e.time.value.toFixed(2)
-    $('elapsed').textContent =
-      tr('Прошло ', 'Elapsed ') + (e.time.value - e.forkTime.value).toFixed(2)
+    $('elapsed').textContent = 'Elapsed ' + (e.time.value - e.forkTime.value).toFixed(2)
     $('distance').textContent = e.meanGap.value.toFixed(2)
   }
   function projection() {
@@ -489,9 +431,7 @@ export default function galaxy(app) {
       if (!found) {
         history.rewind()
         lastSave = e.time.value - 0.01
-        app.say(
-          tr('Здесь нет звёзд. Коснитесь светлой области.', 'No stars here. Tap a brighter patch.'),
-        )
+        app.say('No stars here. Tap a brighter patch.')
       } else picking = false
       dirty()
       sync()
@@ -543,10 +483,6 @@ export default function galaxy(app) {
     return [(v.x + 1) * app.w * 0.5, (1 - v.y) * app.h * 0.5]
   }
   return {
-    language() {
-      sync()
-      if (!busy) costLabel()
-    },
     reset,
     draw,
     update,

@@ -18,44 +18,26 @@ const icon = k =>
   '"/></svg>'
 
 export default function make(app) {
-  const { vm, e, a, get, tr, $, extra } = app
-  let { piece, basics, studies, why } = coach(tr)
+  const { vm, e, a, get, $, extra } = app
+  const { piece, basics, studies, why } = coach()
   const art = engraving(app)
-  const colours = app.labels(['Белые', 'Чёрные'], ['White', 'Black'])
+  const colours = ['White', 'Black']
   const colour = s => colours[s === 1 ? 0 : 1]
-  const opponents = app.labels(
-    ['Вдвоём', 'За белых', 'За чёрных'],
-    ['Two players', 'Play White', 'Play Black'],
-  )
-  const levels = app.labels(['Ученик', 'Партнёр', 'Тактик'], ['Learner', 'Partner', 'Tactician'])
-  const outcomes = app.labels(
-    [
-      '',
-      'Мат',
-      'Пат',
-      'Недостаточно фигур для мата',
-      'Пять повторений',
-      '75 ходов без взятий и ходов пешками',
-      'Три повторения',
-      '50 ходов без взятий и ходов пешками',
-      'Сдача',
-      'По соглашению',
-      'Пешки заблокированы, оба короля отрезаны',
-    ],
-    [
-      '',
-      'Checkmate',
-      'Stalemate',
-      'Insufficient material',
-      'Fivefold repetition',
-      '75 moves without a pawn move or capture',
-      'Threefold repetition',
-      '50 moves without a pawn move or capture',
-      'Resignation',
-      'By agreement',
-      'Locked pawns keep the kings apart',
-    ],
-  )
+  const opponents = ['Two players', 'Play White', 'Play Black']
+  const levels = ['Learner', 'Partner', 'Tactician']
+  const outcomes = [
+    '',
+    'Checkmate',
+    'Stalemate',
+    'Insufficient material',
+    'Fivefold repetition',
+    '75 moves without a pawn move or capture',
+    'Threefold repetition',
+    '50 moves without a pawn move or capture',
+    'Resignation',
+    'By agreement',
+    'Locked pawns keep the kings apart',
+  ]
   document.body.classList.add('chess')
   const btn = (id, label, symbol = '', show = true) =>
     '<button type="button" id="' +
@@ -68,18 +50,16 @@ export default function make(app) {
     (symbol ? icon(symbol) : '') +
     (show ? '<span>' + label + '</span>' : '') +
     '</button>'
-  app.markup(
-    extra,
-    tr => `
+  extra.innerHTML = `
     <div id="desk">
-      <div id="slab"><div id="chessBoard" role="group" aria-label="${tr('Шахматная доска', 'Chessboard')}"></div></div>
+      <div id="slab"><div id="chessBoard" role="group" aria-label="Chessboard"></div></div>
       <div id="chessTitle">
-        <h1>${tr('Латунная вертикаль', 'The Brass File')}</h1>
+        <h1>The Brass File</h1>
         <div><i></i><b></b><i></i></div>
       </div>
       <div id="players">
         <div class="turnBlock"><span id="turn"></span><small id="pairing"></small></div>
-        ${btn('gameMenu', tr('Партия', 'Game'), 'menu')}
+        ${btn('gameMenu', 'Game', 'menu')}
       </div>
       <div id="chessGuide" role="status" aria-live="polite">
         <span id="guidance"></span>
@@ -87,22 +67,22 @@ export default function make(app) {
       </div>
       <div id="paper">
         <div class="scoreTitle"><b id="scoreLabel"></b> <span id="ply"></span></div>
-        <div id="score" aria-label="${tr('История ходов', 'Move history')}"></div>
+        <div id="score" aria-label="Move history"></div>
       </div>
       <div id="chessActions">
-        ${btn('previous', tr('Ход назад', 'Previous move'), 'back', false)}
-        ${btn('next', tr('Ход вперёд', 'Next move'), 'next', false)}
-        ${btn('undo', tr('Отменить', 'Undo'), 'undo', false)}
-        ${btn('flip', tr('Развернуть доску', 'Flip board'), 'flip', false)}
-        ${btn('hint', tr('Подсказка', 'Hint'), 'hint')}
+        ${btn('previous', 'Previous move', 'back', false)}
+        ${btn('next', 'Next move', 'next', false)}
+        ${btn('undo', 'Undo', 'undo', false)}
+        ${btn('flip', 'Flip board', 'flip', false)}
+        ${btn('hint', 'Hint', 'hint')}
       </div>
     </div>
     <dialog id="chessOptions" aria-labelledby="chessMenuTitle">
-      <div class="menuHead"><h2 id="chessMenuTitle"></h2>${btn('closeOptions', tr('Закрыть', 'Close'), 'x', false)}</div>
+      <div class="menuHead"><h2 id="chessMenuTitle"></h2>${btn('closeOptions', 'Close', 'x', false)}</div>
       <div id="menuBody"></div>
     </dialog>
-  `,
-  )
+  `
+
   const board = $('chessBoard'),
     desk = $('desk'),
     menu = $('chessOptions'),
@@ -149,20 +129,18 @@ export default function make(app) {
   const outcome = () =>
     !get('result') ? '*' : !victory() ? '1/2-1/2' : get('side') === 1 ? '0-1' : '1-0'
   const solved = () => study && get('ply') && runs[0] === studies[study].solution
-  const round = s => tr('Ход ' + (s === 1 ? 'белых' : 'чёрных'), colour(s) + ' to move')
-  const sideName = s => tr(s === 1 ? 'Победа белых' : 'Победа чёрных', colour(s) + ' wins')
+  const round = s => colour(s) + ' to move'
+  const sideName = s => colour(s) + ' wins'
   const code = m => square(m.from) + square(m.to) + '  nbrq'.charAt(m.promote).trim()
   function message(text, kind = '') {
     $('guidance').textContent = text
     $('chessGuide').dataset.kind = kind
   }
   function textForTurn() {
-    if (get('result')) return victory() ? sideName(-get('side')) : tr('Ничья', 'Draw')
-    if (reviewing()) return tr('Разбор', 'Review') + ' · ' + get('ply') + '/' + get('last')
-    if (!human()) return tr('Соперник думает', 'Thinking…')
-    return get('checked') >= 0
-      ? tr('Шах', 'Check') + ' · ' + round(get('side'))
-      : round(get('side'))
+    if (get('result')) return victory() ? sideName(-get('side')) : 'Draw'
+    if (reviewing()) return 'Review · ' + get('ply') + '/' + get('last')
+    if (!human()) return 'Thinking…'
+    return get('checked') >= 0 ? 'Check · ' + round(get('side')) : round(get('side'))
   }
   function guide() {
     const done = get('result'),
@@ -174,70 +152,39 @@ export default function make(app) {
           (solved() && done === 1
             ? '  ' + studies[study].reason
             : study && !solved()
-              ? tr('. Попробуй задачу ещё раз.', '. Try the study again.')
+              ? '. Try the study again.'
               : ''),
       )
     } else if (reviewing()) {
       message(
         human()
-          ? tr(
-              'Сейчас ' + round(turn).toLowerCase() + '. Новый ход заменит продолжение.',
-              'It is ' + colour(turn) + '’s turn. Playing here replaces the later moves.',
-            )
-          : tr(
-              'Посмотри ответ соперника или вернись на ход назад.',
-              'Step forward for the reply or go back one move.',
-            ),
+          ? 'It is ' + colour(turn) + '’s turn. Playing here replaces the later moves.'
+          : 'Step forward for the reply or go back one move.',
       )
     } else if (get('claimable')) {
       const intended = get('intended')
       const move = intended >= 0 ? decode(intended) : null
-      const suffix = move
-        ? tr(' после ', ' after ') + square(move.from) + '–' + square(move.to)
-        : ''
+      const suffix = move ? ' after ' + square(move.from) + '–' + square(move.to) : ''
       message(outcomes[get('claimable')] + suffix + '.')
     } else if (!human()) {
-      message(
-        tr(
-          'Соперник проверяет ответы. Можно отменить последний ход.',
-          'Your opponent is weighing the replies. You can still take back the last move.',
-        ),
-      )
+      message('Your opponent is weighing the replies. You can still take back the last move.')
     } else if (study) {
       message(
         !get('ply')
           ? studies[study].intro
           : solved()
             ? studies[study].reason
-            : tr(
-                'Это разрешённый ход. Вернись к началу, чтобы найти решение задачи.',
-                'That move is legal. Try the study again to find its solution.',
-              ),
+            : 'That move is legal. Try the study again to find its solution.',
       )
     } else if (get('checked') >= 0) {
       message(
-        tr(
-          'Угроза с ' +
-            square(get('checked')) +
-            '. Уведи короля, перекрой линию или возьми нападающего.',
-          'Attack from ' +
-            square(get('checked')) +
-            '. Move your king, block the line or capture the attacker.',
-        ),
+        'Attack from ' +
+          square(get('checked')) +
+          '. Move your king, block the line or capture the attacker.',
         'warning',
       )
     } else if (!get('ply')) message(studies[0].intro)
-    else
-      message(
-        tr('Последний ход', 'Last move') +
-          '  ' +
-          turns[get('ply') - 1] +
-          '. ' +
-          tr(
-            'Выбери фигуру, чтобы увидеть доступные поля.',
-            'Select a piece to see its legal moves.',
-          ),
-      )
+    else message('Last move  ' + turns[get('ply') - 1] + '. Select a piece to see its legal moves.')
   }
   function history() {
     const n = get('ply'),
@@ -248,9 +195,7 @@ export default function make(app) {
     const list = $('score')
     list.replaceChildren()
     $('ply').textContent = end ? String(Math.ceil(n / 2)).padStart(2, '0') : ''
-    $('scoreLabel').textContent = end
-      ? tr('Запись партии', 'Score sheet')
-      : tr('Учебные задачи', 'Practice positions')
+    $('scoreLabel').textContent = end ? 'Score sheet' : 'Practice positions'
     list.classList.toggle('practice', !end)
     if (!end) {
       const compact = desk.dataset.layout === 'portrait' || desk.classList.contains('tight')
@@ -269,7 +214,7 @@ export default function make(app) {
       if (compact) {
         const all = document.createElement('button')
         all.type = 'button'
-        all.textContent = tr('Все задачи', 'All studies')
+        all.textContent = 'All studies'
         all.onclick = () => showGame(study || 1)
         list.append(all)
       }
@@ -323,19 +268,19 @@ export default function make(app) {
     action.removeAttribute('title')
     action.hidden = false
     if (study && solved() && study < studies.length - 1 && !reviewing()) {
-      action.textContent = tr('Дальше', 'Next study')
+      action.textContent = 'Next study'
       action.onclick = () => begin(study + 1)
     } else if (done || (study && get('ply') && !solved())) {
-      action.textContent = tr('Сначала', 'Again')
+      action.textContent = 'Again'
       action.onclick = reset
     } else if (get('claimable') && !reviewing() && human()) {
-      action.textContent = tr('Ничья', 'Claim draw')
+      action.textContent = 'Claim draw'
       action.onclick = () => {
         e.finish(get('claimable'))
         refresh()
       }
     } else if (reviewing()) {
-      action.textContent = tr('К концу', 'Latest')
+      action.textContent = 'Latest'
       action.onclick = () => seek(get('last'))
     } else action.hidden = true
     $('previous').disabled = get('ply') === 0
@@ -368,7 +313,7 @@ export default function make(app) {
         'aria-label',
         square(i) +
           (p ? ' · ' + colour(Math.sign(p)) + ' · ' + piece[Math.abs(p)] : '') +
-          (accessible ? tr(' · можно пойти', ' · legal target') : ''),
+          (accessible ? ' · legal target' : ''),
       )
       cell.setAttribute('aria-pressed', String(i === view.selected))
       cell.style.cursor = on
@@ -405,7 +350,7 @@ export default function make(app) {
   function startSearch(analysis) {
     e.think(analysis ? 3 : strength)
     search = { analysis, delay: analysis ? 0 : 0.38, ready: false }
-    if (analysis) message(tr('Проверяю варианты…', 'Checking continuations…'))
+    if (analysis) message('Checking continuations…')
     $('hint').disabled = true
   }
   function seek(index) {
@@ -470,12 +415,7 @@ export default function make(app) {
         }
       }
       if (block != null) reject(index, block, e.explain(index, block))
-      else
-        message(
-          tr('У этой фигуры сейчас нет ходов. ', 'This piece has no legal moves now. ') +
-            basics[unit],
-          'warning',
-        )
+      else message('This piece has no legal moves now. ' + basics[unit], 'warning')
     } else message(piece[unit] + ' · ' + square(index) + '   ' + basics[unit])
     updateSquares()
   }
@@ -528,11 +468,8 @@ export default function make(app) {
     else {
       message(
         a.board[i]
-          ? tr(
-              'Сейчас ' + round(get('side')).toLowerCase() + '. Выбери свою фигуру.',
-              'It is ' + colour(get('side')) + '’s turn. Select one of your pieces.',
-            )
-          : tr('Сначала выбери свою фигуру.', 'Choose one of your pieces first.'),
+          ? 'It is ' + colour(get('side')) + '’s turn. Select one of your pieces.'
+          : 'Choose one of your pieces first.',
       )
     }
     $('hint').disabled = !playing()
@@ -572,9 +509,7 @@ export default function make(app) {
   }
   function showHint(m, name) {
     const mate = get('evaluation') > 29990
-    const suffix = mate
-      ? tr('Виден путь к мату.', 'A mating line is available.')
-      : tr('Один из вариантов после проверки ответов.', 'A candidate after checking replies.')
+    const suffix = mate ? 'A mating line is available.' : 'A candidate after checking replies.'
     message(name + ' · ' + square(m.from) + ' → ' + square(m.to) + '. ' + suffix)
     $('hint').disabled = false
   }
@@ -585,7 +520,7 @@ export default function make(app) {
     if (!menu.open) menu.showModal()
   }
   function showPromotion() {
-    show(tr('Превратить пешку', 'Promote pawn'), '<div id="promotions"></div>')
+    show('Promote pawn', '<div id="promotions"></div>')
     for (const p of [5, 4, 3, 2]) {
       const button = document.createElement('button')
       button.type = 'button'
@@ -605,17 +540,17 @@ export default function make(app) {
       list.map((name, i) => '<option value="' + i + '">' + name + '</option>').join('')
     const canFinish = human() && !get('result') && !reviewing() && !study
     show(
-      tr('Партия', 'Game'),
+      'Game',
       `
-      <label>${tr('Режим', 'Position')}<select id="chessPosition">${options(studies.map(x => x.name))}</select></label>
-      <label id="seatLabel">${tr('Сторона', 'Seat')}<select id="seat">${options(opponents)}</select></label>
-      <label id="levelLabel">${tr('Соперник', 'Opponent')}<select id="level">${options(levels)}</select></label>
+      <label>Position<select id="chessPosition">${options(studies.map(x => x.name))}</select></label>
+      <label id="seatLabel">Seat<select id="seat">${options(opponents)}</select></label>
+      <label id="levelLabel">Opponent<select id="level">${options(levels)}</select></label>
       <p id="menuHint"></p>
-      ${btn('startChess', tr('Начать заново', 'Start new game'))}
+      ${btn('startChess', 'Start new game')}
       <div class="menuFoot">
-        ${get('ply') ? btn('savePgn', tr('Скачать запись', 'Save game') + ' .pgn') : ''}
-        ${canFinish ? btn('resign', tr('Сдаться', 'Resign')) : ''}
-        ${canFinish && !mode && get('ply') >= 2 ? btn('agree', tr('Ничья', 'Agree draw')) : ''}
+        ${get('ply') ? btn('savePgn', 'Save game .pgn') : ''}
+        ${canFinish ? btn('resign', 'Resign') : ''}
+        ${canFinish && !mode && get('ply') >= 2 ? btn('agree', 'Agree draw') : ''}
       </div>`,
     )
     const position = $('chessPosition'),
@@ -628,17 +563,12 @@ export default function make(app) {
       const n = +position.value
       $('seatLabel').hidden = !!n
       $('levelLabel').hidden = !!n || +seat.value === 0
-      $('startChess').textContent = n
-        ? tr('Начать задачу', 'Start study')
-        : tr('Начать новую партию', 'Start new game')
+      $('startChess').textContent = n ? 'Start study' : 'Start new game'
       $('menuHint').textContent = n
         ? studies[n].intro
         : +seat.value
-          ? tr(
-              'Соперник рассчитывает ходы на этом устройстве. Игра без часов.',
-              'Your opponent calculates moves on this device. No clock.',
-            )
-          : tr('Передавайте устройство после каждого хода.', 'Pass the device after each move.')
+          ? 'Your opponent calculates moves on this device. No clock.'
+          : 'Pass the device after each move.'
     }
     position.onchange = seat.onchange = changed
     changed()
@@ -656,10 +586,10 @@ export default function make(app) {
         )
     function confirm(kind) {
       show(
-        kind === 8 ? tr('Сдаться?', 'Resign?') : tr('Оба игрока согласны?', 'Both players agree?'),
+        kind === 8 ? 'Resign?' : 'Both players agree?',
         `
-        ${btn('acceptEnd', tr('Завершить партию', 'End game'))}
-        ${btn('keepPlaying', tr('Продолжить', 'Keep playing'))}`,
+        ${btn('acceptEnd', 'End game')}
+        ${btn('keepPlaying', 'Keep playing')}`,
       )
       $('acceptEnd').onclick = () => {
         menu.close()
@@ -840,21 +770,5 @@ export default function make(app) {
   }
   reset()
   resize()
-  function language() {
-    ;({ piece, basics, studies, why } = coach(tr))
-    lastHistory = ''
-    if (view.attempt) message(why(view.attempt), 'warning')
-    else if (view.hint) {
-      const m = view.hint
-      showHint(m, notation(vm, m.from, m.to, m.promote))
-    } else if (search?.analysis) message(tr('Проверяю варианты…', 'Checking continuations…'))
-    else if (view.selected >= 0) {
-      const index = view.selected
-      const unit = Math.abs(a.board[index])
-      message(piece[unit] + ' · ' + square(index) + '   ' + basics[unit])
-    } else guide()
-    sync()
-    art.invalidate()
-  }
-  return { update: tick, draw: () => art.paint(view), reset, resize, pause, key, language }
+  return { update: tick, draw: () => art.paint(view), reset, resize, pause, key }
 }

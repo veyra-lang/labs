@@ -15,7 +15,7 @@ const engine = 'packages/engine/'
 const generated = 'packages/studio/gen/'
 const get = path => read(path, 'utf8')
 const config = JSON.parse(get('package.json'))
-const licenses = ['LICENSE', 'node_modules/three/LICENSE', 'node_modules/fflate/LICENSE']
+const licenses = ['LICENSE', 'node_modules/fflate/LICENSE', 'compiler/UNICODE-LICENSE.txt']
   .map(get)
   .join('\n\n')
 const escapeScript = s => s.replaceAll(/<\/script/gi, '<\\/script')

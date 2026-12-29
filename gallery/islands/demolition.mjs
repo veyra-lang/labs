@@ -13,32 +13,27 @@ const clock = symbol(
   '<circle cx="12" cy="12" r="9" stroke-dasharray="2 3.27"/><path d="M12 7v5l3 2"/>',
   19,
 )
-const number = {
-  ru: new Intl.NumberFormat('ru-RU'),
-  en: new Intl.NumberFormat('en-US'),
-}
+const print = new Intl.NumberFormat('en-US')
 
 // One session owns one fixed-size backup. It is never stored, exported or
 // written to the autosave slot. Only explicit "Keep craters" replays edits.
 export function demolition(app, view, colors, log, change, back) {
-  const { $, a, e, tr, c } = app
+  const { $, a, e, c } = app
   const root = document.createElement('div')
   root.id = 'blast'
   root.hidden = true
   app.extra.append(root)
-  app.markup(
-    root,
-    tr => `
+  root.innerHTML = `
     <div class="blast-top">
       <div class="blast-count">
-        <span>${tr('Блоков осталось', 'Blocks left')}</span>
+        <span>Blocks left</span>
         <strong id="blast-count"></strong>
         <span id="blast-delta"></span>
       </div>
       <div class="blast-nav">
         <button id="blast-mode"></button>
-        <button id="blast-undo">${rewind}${tr('Вернуть мир', 'Restore world')}</button>
-        <button id="blast-out">${tr('Выйти', 'Exit')}</button>
+        <button id="blast-undo">${rewind}Restore world</button>
+        <button id="blast-out">Exit</button>
       </div>
     </div>
     <div id="blast-aim" aria-hidden="true"></div>
@@ -46,13 +41,12 @@ export function demolition(app, view, colors, log, change, back) {
       <div id="blast-end" hidden></div>
       <div id="blast-note" role="status"></div>
       <div class="blast-row">
-        <button id="blast-slow" aria-pressed="false">${clock}${tr('Замедлить', 'Slow motion')}</button>
+        <button id="blast-slow" aria-pressed="false">${clock}Slow motion</button>
         <button id="blast-fire">${spark}<span></span></button>
         <button id="blast-stop" aria-pressed="false"></button>
       </div>
-      <button id="blast-keep" hidden>${tr('Оставить воронки в постройке', 'Keep craters in my build')}</button>
-    </div>`,
-  )
+      <button id="blast-keep" hidden>Keep craters in my build</button>
+    </div>`
   let stage,
     backup,
     free,
@@ -62,14 +56,14 @@ export function demolition(app, view, colors, log, change, back) {
     slow,
     paused,
     lastText
-  let pointer, second, pinch, lastHit, level, samples, lag, timer, warmed
+  let pointer, second, pinch, lastHit, level, samples, lag, timer, warmed, quickFrames
   const edits = []
   const touch = matchMedia('(pointer:coarse)').matches
   const profiles = [
     { pixels: 320000, work: 2400 },
-    { pixels: 680000, work: 3200 },
-    { pixels: 1250000, work: 4000 },
-    { pixels: 2270000, work: 5500 },
+    { pixels: 820000, work: 3200 },
+    { pixels: 2100000, work: 4000 },
+    { pixels: 6000000, work: 5500 },
   ]
   function copyIn() {
     backup ??= {
@@ -109,12 +103,7 @@ export function demolition(app, view, colors, log, change, back) {
   }
   function reset() {
     if (!e.beginBlast()) {
-      app.say(
-        tr(
-          'Не хватило памяти. Мир сохранён без изменений.',
-          'Not enough memory. The original island is untouched.',
-        ),
-      )
+      app.say('Not enough memory. The original island is untouched.')
       return close()
     }
     if (stage && !stage.usable()) {
@@ -122,7 +111,7 @@ export function demolition(app, view, colors, log, change, back) {
       stage = null
     }
     if (!stage) stage = blastScene(app, view, colors)
-    if (stage.device.backend === 'raster') level = 0
+    if (stage.device.backend === 'raster') level = Math.min(level, 1)
     stage.size(profiles[level].pixels)
     stage.reset()
     ready = !!backup.step
@@ -150,15 +139,9 @@ export function demolition(app, view, colors, log, change, back) {
     change('blast')
     root.hidden = false
     copyIn()
-    level =
-      (navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 8) <= 2
-        ? 0
-        : touch || app.phone
-          ? 1
-          : navigator.hardwareConcurrency >= 8
-            ? 3
-            : 2
-    warmed = 0
+    // Start at display density. Every level consumes the complete stream.
+    level = profiles.length - 1
+    warmed = quickFrames = 0
     slow = false
     reset()
     if (new URLSearchParams(location.search).has('capture')) {
@@ -194,71 +177,42 @@ export function demolition(app, view, colors, log, change, back) {
     const over = !count && !e.airborne.value && !e.moving.value
     const burning = e.fuses.value || (world && e.blastAge.value < 0)
     const status = !ready ? 'loading' : paused ? 'paused' : over ? 'clear' : world ? 'wave' : 'aim'
-    const text = [status, slow, app.lang, broken > 0, level, burning, stage.overview].join(':')
-    const print = number[app.lang]
+    const text = [status, slow, broken > 0, level, burning, stage.overview].join(':')
     $('blast-count').textContent = print.format(count)
     $('blast-delta').textContent = broken
-      ? tr('Выбито ', 'Dislodged ') + print.format(e.launched.value)
-      : tr('Копия мира', 'Sandbox copy')
+      ? 'Dislodged ' + print.format(e.launched.value)
+      : 'Sandbox copy'
     if (text === lastText) return
     lastText = text
     $('blast-end').hidden = !over
-    $('blast-end').textContent =
-      tr('Взорвано блоков ', 'Blocks shattered ') + print.format(e.launched.value)
-    $('blast-mode').textContent = stage.overview
-      ? tr('Вблизи', 'Close up')
-      : tr('С высоты', 'Aerial view')
+    $('blast-end').textContent = 'Blocks shattered ' + print.format(e.launched.value)
+    $('blast-mode').textContent = stage.overview ? 'Close up' : 'Aerial view'
     $('blast-aim').hidden = world || stage.overview || touch
     $('blast-undo').hidden = !broken && !world && !burning
     $('blast-fire').disabled = !ready
-    $('blast-fire').lastElementChild.textContent = world
-      ? tr('Повторить взрыв', 'Replay blast')
-      : tr('Взорвать мир', 'Shatter world')
+    $('blast-fire').lastElementChild.textContent = world ? 'Replay blast' : 'Shatter world'
     $('blast-keep').hidden = !free || !edits.length || world || !ready || !!burning
     $('blast-slow').setAttribute('aria-pressed', String(slow))
     $('blast-stop').setAttribute('aria-pressed', String(paused))
-    $('blast-stop').innerHTML = paused
-      ? play + tr('Продолжить', 'Resume')
-      : hold + tr('Пауза', 'Pause')
+    $('blast-stop').innerHTML = paused ? play + 'Resume' : hold + 'Pause'
     $('blast-stop').disabled = !ready || !!over
     $('blast-note').textContent = !ready
-      ? tr('Готовим острова…', 'Preparing islands…')
+      ? 'Preparing islands…'
       : paused
-        ? tr('Пауза. Оглянись вокруг, пока время стоит.', 'Time is frozen. Drag to look around.')
+        ? 'Time is frozen. Drag to look around.'
         : over
-          ? tr(
-              'Верни мир или повтори взрыв в замедленной съёмке.',
-              'Restore the islands or replay in slow motion.',
-            )
+          ? 'Restore the islands or replay in slow motion.'
           : burning
             ? world
-              ? tr(
-                  'Заряды связаны. Взрыв пройдёт по всем островам.',
-                  'Charges linked across the archipelago.',
-                )
-              : tr(
-                  'Ещё одно нажатие на заряд запустит его сразу.',
-                  'Tap a lit block again to set it off now.',
-                )
+              ? 'Charges linked across the archipelago.'
+              : 'Tap a lit block again to set it off now.'
             : world
-              ? tr(
-                  'Поверни камеру или поставь взрыв на паузу.',
-                  'Drag to look around or pause the blast.',
-                )
+              ? 'Drag to look around or pause the blast.'
               : touch
-                ? tr(
-                    'Нажми на блок, чтобы поставить заряд. Веди пальцем, чтобы осмотреться.',
-                    'Tap to plant a charge. Drag to look around.',
-                  )
-                : tr(
-                    'Нажми на блок, чтобы поставить заряд. WASD — полёт.',
-                    'Click a block to plant a charge. Fly with WASD.',
-                  )
+                ? 'Tap to plant a charge. Drag to look around.'
+                : 'Click a block to plant a charge. Fly with WASD.'
     if (e.crustStep.value > 1 && ready && !world)
-      $('blast-note').textContent += tr(
-        ' Крупная сетка для плотного мира.',
-        ' Dense world shown at lower detail.',
-      )
+      $('blast-note').textContent += ' Dense world shown at lower detail.'
   }
   function resetWorld() {
     restore()
@@ -284,7 +238,7 @@ export function demolition(app, view, colors, log, change, back) {
       y = e.Land_hitY.value,
       z = e.Land_hitZ.value
     if (!e.arm(x, y, z, p.shift ? 9 : 7)) {
-      app.say(tr('Дождись взрыва одного из зарядов.', 'Wait for a charge to go off.'))
+      app.say('Wait for a charge to go off.')
       return
     }
     lastHit = { x, y, z }
@@ -342,6 +296,7 @@ export function demolition(app, view, colors, log, change, back) {
   function pause() {
     if (!ready || (!e.Land_solid.value && !e.airborne.value && !e.moving.value)) return
     paused = !paused
+    view.display.pause()
     stage.clear()
     refresh()
   }
@@ -384,9 +339,12 @@ export function demolition(app, view, colors, log, change, back) {
       )
     if (paused || dt <= 0) return
     timer += dt
-    if (stage.device.backend === 'webgl' && warmed > 0.23) {
+    if (dt < 0.02 && quickFrames < 6) quickFrames++
+    // A steady 30 Hz display is healthy. Watch for a drop from the
+    // measured baseline, a slow GPU pass, or severe frame stalls.
+    if ((stage.device.backend === 'webgl' || level) && warmed > 0.23) {
       samples++
-      if (dt > 0.023) lag++
+      if (dt > 0.041 || (dt > 0.023 && (quickFrames >= 6 || view.display.gpu > 23))) lag++
       if (samples === 18) {
         if (!level && lag > 12) stage.fallback()
         else if (level && lag > 6) {
@@ -427,8 +385,24 @@ export function demolition(app, view, colors, log, change, back) {
     press,
     move,
     release,
+    dispose() {
+      stage?.dispose()
+    },
+    get backupBytes() {
+      if (!backup) return 0
+      return (
+        backup.cells.byteLength +
+        backup.count.byteLength +
+        backup.dirty.byteLength +
+        backup.skin.byteLength +
+        backup.height.byteLength
+      )
+    },
     get device() {
       return stage?.device
+    },
+    get paused() {
+      return paused
     },
     get level() {
       return level
@@ -436,9 +410,7 @@ export function demolition(app, view, colors, log, change, back) {
     get camera() {
       return stage?.camera
     },
-    language() {
-      if (active) refresh()
-    },
+
     wheel(_p, d) {
       stage.magnify(Math.exp(clamp(d, -180, 180) * 0.0016))
     },

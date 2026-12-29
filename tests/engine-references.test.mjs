@@ -72,7 +72,7 @@ test('Both editors use one reversible spelling for every valid object ID', () =>
     '-',
     '1a',
     'a\n',
-    'а',
+    'é',
     'a'.repeat(64),
     null,
     {},
@@ -153,7 +153,7 @@ test('A group and a renamed light bind to their ordered slots, undo still works,
         error.line === 16 &&
         error.column === 22 &&
         error.length === 9 &&
-        error.ru.includes('OBJ_first'),
+        error.message.includes('OBJ_first'),
     )
     assert.equal(doc.level, before)
     assert.equal(doc.revision, revision)

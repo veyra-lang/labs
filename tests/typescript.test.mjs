@@ -24,7 +24,7 @@ function annotated(lines, n = 4) {
 }
 
 test('multiple TypeScript array writes copy back even with automatic semicolon insertion', async () => {
-  for (const gap of [';', '\n', '\r\n', ' /* new\nline */ ', ' // next buffer\n', '\n // еж\n ']) {
+  for (const gap of [';', '\n', '\r\n', ' /* new\nline */ ', ' // next buffer\n', '\n // αβ\n ']) {
     const src = annotated('x[i] += y[i]' + gap + 'y[i] += x[i]')
     const lowered = transformKernels(src)
     assert.equal(lowered.kernels.length, 1)

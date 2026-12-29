@@ -122,7 +122,7 @@ async function open(index) {
         }
       }
   }, config)
-  await page.goto(root + 'studio/rollback.html#' + (index % 2 ? 'ru' : 'en'))
+  await page.goto(root + 'studio/rollback.html' + (index % 2 ? '#en' : ''))
   const el = id => page.locator(id)
   const hit = id => (touch ? el(id).tap() : el(id).click())
   const text = id => el(id).innerText()

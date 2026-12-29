@@ -31,22 +31,22 @@ export function compareFrames({ api, host, report, controls, button }) {
   scene.id = 'pfScene'
   const proposed = new Stage(report.level)
   const view = new StageView(scene, {
-    label: tr('Component preview|Предпросмотр компонента'),
+    label: 'Component preview',
     quality: 1.6,
     onLost: () => draw(),
   })
   let after = true,
     focus = null
-  const before = button('pfBefore', 'Before|Было', () => switchTo(false))
-  const next = button('pfAfter', 'After|Станет', () => switchTo(true))
+  const before = button('pfBefore', 'Before', () => switchTo(false))
+  const next = button('pfAfter', 'After', () => switchTo(true))
   const group = el('div', null, 'pf-toggle')
   group.append(before, next)
   controls.append(group)
   if (report.copies.length > 1) {
     const select = el('select')
     select.id = 'pfFocus'
-    select.setAttribute('aria-label', tr('Show copy|Показать копию'))
-    select.add(new Option(tr('All copies|Все копии'), ''))
+    select.setAttribute('aria-label', 'Show copy')
+    select.add(new Option('All copies', ''))
     for (const copy of report.copies)
       select.add(new Option(copy.name + ' · ' + copy.root, copy.root))
     select.onchange = () => {

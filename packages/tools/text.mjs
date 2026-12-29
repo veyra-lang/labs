@@ -15,19 +15,22 @@ export function textIndex(documents) {
     for (const t of tokens) unique.set(t, (unique.get(t) || 0) + 1)
     for (const [key, freq] of unique) {
       if (++size > 1048576) throw RangeError('Too many postings')
-      if (!lists.has(key)) lists.set(key, [])
-      lists.get(key).push(i, freq)
+      const previous = lists.get(key)
+      if (previous) previous.push(i, freq)
+      else lists.set(key, [i, freq])
     }
   }
   const { e, a, bytes } = engine(variants, size, n)
   const offsets = new Map()
   a['document.size'].set(lengths)
+  const docs = a['posting.doc']
+  const counts = a['posting.freq']
   let p = 0
   for (const [term, list] of lists) {
     offsets.set(term, [p, list.length >> 1])
     for (let i = 0; i < list.length; i += 2) {
-      a['posting.doc'][p] = list[i]
-      a['posting.freq'][p++] = list[i + 1]
+      docs[p] = list[i]
+      counts[p++] = list[i + 1]
     }
   }
   lists.clear()
@@ -35,7 +38,10 @@ export function textIndex(documents) {
   function search(query, k = 10) {
     integer(k, 1, 256, 'k')
     e.begin()
-    for (const t of new Set(terms(query))) if (offsets.has(t)) e.term(...offsets.get(t))
+    for (const t of new Set(terms(query))) {
+      const posting = offsets.get(t)
+      if (posting) e.term(posting[0], posting[1])
+    }
     e.rank(k)
     return Array.from({ length: e.found.value }, (_, i) => {
       const index = a.best[i]

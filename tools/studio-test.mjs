@@ -43,6 +43,7 @@ async function audit(page, tag) {
 }
 function checkMarkup(markup, scene) {
   assert.match(markup, /Content-Security-Policy/)
+  assert.doesNotMatch(markup, /id="(?:ask|assistant|prompt)"|Ask an agent|Prepare an AI task/i)
   assert.doesNotMatch(markup, /'unsafe-eval'|<script\s+src=/)
   const data = JSON.parse(markup.match(/id="data">([^<]+)<\/script>/)[1])
   assert.deepEqual(data.scene, scene)
@@ -284,7 +285,7 @@ async function run(width, height) {
       }
     })
   try {
-    await page.goto(url + 'studio/index.html#orchard/' + (width === 320 ? 'ru' : 'en'))
+    await page.goto(url + 'studio/index.html#orchard' + (width === 320 ? '/en' : ''))
     await page.locator('#canvas canvas').waitFor()
     await wait()
     await page.evaluate(axe)
@@ -402,7 +403,7 @@ async function run(width, height) {
     await loadCompact({ ...compact, state: { tick: compact.state.tick } })
     await page
       .locator('#message')
-      .filter({ hasText: /complete final state|итоговыми значениями/ })
+      .filter({ hasText: /complete final state/ })
       .waitFor()
     assert.equal(await page.inputValue('#seek'), before)
     const draft = base.script + '\n// keep my local edit'
@@ -416,7 +417,7 @@ async function run(width, height) {
     await page.locator('#finish').waitFor({ timeout: 26000 })
     await page
       .locator('#message')
-      .filter({ hasText: /matches|совпало/ })
+      .filter({ hasText: /matches/ })
       .waitFor()
     assert.equal(await page.inputValue('#seek'), String(compact.state.tick))
     assert.deepEqual(await take(), base)
@@ -427,10 +428,7 @@ async function run(width, height) {
     await click('#stop')
     await loadFile({ name: 'route.json', mimeType: 'application/json', buffer: raw })
     await page.locator('#finish').waitFor({ timeout: 26000 })
-    await page
-      .locator('#message')
-      .filter({ hasText: /match|совпало/ })
-      .waitFor()
+    await page.locator('#message').filter({ hasText: /match/ }).waitFor()
     await click('#stop')
     await click('#projects')
     await click('[data-project=empty]')

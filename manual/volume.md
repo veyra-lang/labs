@@ -39,7 +39,7 @@ The [complete example](https://github.com/veyra-lang/labs/blob/main/examples/arc
 | A continuous surface for lighting | `Reef.smooth` | Use interpolated edge crossings and the density gradient for vertex normals. |
 | A block view of a sculpture | `Reef.block` | Place vertices at cell centres. This path keeps adjacent faces separate. |
 
-The editor uses Three.js to upload geometry, add textures, cast shadows and render water. Veyra generates the terrain, applies brushes, marks changed chunks and extracts the positions, normals, material IDs and indices. The GPU and browser allocate their own memory.
+Veyra Engine uploads the geometry, applies the materials, casts shadows and renders the water. Veyra generates the terrain, applies brushes, marks changed chunks and extracts the positions, normals, material IDs and indices. The GPU and browser allocate their own memory.
 
 ## Values and bounds
 
@@ -67,12 +67,14 @@ A ray advances by 0.25 units and refines the first sign change with ten bisectio
 
 ## Read the mesh in a web app
 
-The following JavaScript is written by the host application. It needs the Veyra module text above as `source`, a Three.js scene and the engine adapter.
+Pass the Veyra module above as `source`. Attach the editable terrain to a Veyra Engine scene and limit each update to four chunks.
 
 ```js
 import { load, densityVolume } from '@veyra-lang/veyra'
 import { TerrainView } from '@veyra-lang/engine/terrain'
+import { Scene } from '@veyra-lang/engine/render'
 
+const scene = new Scene()
 const vm = load(source)
 vm.call('main')
 const reef = densityVolume(vm, 'Reef')

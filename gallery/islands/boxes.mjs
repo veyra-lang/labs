@@ -1,11 +1,11 @@
-import * as T from 'three'
-const c = h => new T.Color(h)
-const offset = new T.Vector3(),
-  v = new T.Vector3(),
-  quat = new T.Quaternion(),
-  m = new T.Matrix4(),
-  scale = new T.Vector3()
-const cube = new T.BoxGeometry()
+import * as R from '../../packages/engine/render/index.mjs'
+const c = h => new R.RGB(h)
+const offset = new R.Vec3(),
+  v = new R.Vec3(),
+  quat = new R.Quat(),
+  m = new R.Mat4(),
+  scale = new R.Vec3()
+const cube = R.box()
 export class Boxes {
   objects = []
   add(x, y, z, w, h, d, color, angle = 0, axis = 2) {
@@ -13,8 +13,8 @@ export class Boxes {
     return this
   }
   mesh(parent, shade = true, cast = true) {
-    const mat = shade ? new T.MeshLambertMaterial() : new T.MeshBasicMaterial()
-    const block = new T.InstancedMesh(cube, mat, Math.max(1, this.objects.length))
+    const mat = shade ? new R.Diffuse() : new R.Flat()
+    const block = new R.Instances(cube, mat, Math.max(1, this.objects.length))
     this.objects.forEach(([x, y, z, w, h, d, col, a, axis], i) => {
       m.compose(
         offset.set(x, y, z),

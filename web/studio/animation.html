@@ -1,58 +1,58 @@
 <dialog id="animation" aria-labelledby="motionHeading">
   <div class="heading">
-    <h2 id="motionHeading" data-t="Animation|Анимация"></h2>
-    <button id="pathCancel" data-t="Cancel|Отмена"></button>
-    <button class="primary" id="pathApply" data-t="Apply|Применить"></button>
+    <h2 id="motionHeading">Animation</h2>
+    <button id="pathCancel">Cancel</button>
+    <button class="primary" id="pathApply">Apply</button>
   </div>
   <div class="path-editor">
     <div class="motion-stage">
       <div id="pathPreview"></div>
       <canvas id="pathTrail" aria-hidden="true"></canvas>
       <div class="path-overlay">
-        <select id="pathTarget" data-label="Animated object|Движущийся объект"></select>
+        <select id="pathTarget" aria-label="Animated object" title="Animated object"></select>
         <div class="pair">
-          <button id="pathMinus" data-label="Zoom out|Уменьшить" data-icon="minus"></button>
-          <button id="pathPlus" data-label="Zoom in|Увеличить" data-icon="plus"></button>
+          <button id="pathMinus" aria-label="Zoom out" title="Zoom out" data-icon="minus"></button>
+          <button id="pathPlus" aria-label="Zoom in" title="Zoom in" data-icon="plus"></button>
         </div>
       </div>
       <div id="pathReadout"></div>
     </div>
     <section class="path-bottom">
       <div class="path-controls">
-        <button id="pathPlay" data-icon="play" data-label="Preview motion|Запустить движение"></button>
+        <button id="pathPlay" data-icon="play" aria-label="Preview motion" title="Preview motion"></button>
         <output for="pathSeek" id="pathTime"></output>
-        <input type="range" min="0" max="120" value="0" step="1" id="pathSeek" data-label="Position on path|Положение на траектории">
-        <button class="bordered" id="pathAdd" data-t="Add key|Добавить"></button>
+        <input type="range" min="0" max="120" value="0" step="1" id="pathSeek" aria-label="Position on path" title="Position on path">
+        <button class="bordered" id="pathAdd">Add key</button>
       </div>
       <div class="curve-head">
         <div class="curve-axes">
           <button data-axis="x">X</button><button data-axis="y">Y</button><button data-axis="z">Z</button>
         </div>
-        <small id="pathTip" data-t="Drag a point here or in the scene.|Двигай точки на графике и в сцене."></small>
+        <small id="pathTip">Drag a point here or in the scene.</small>
       </div>
-      <canvas id="pathChart" role="img" aria-describedby="pathTip" data-label="Displacement over time|Смещение по времени"></canvas>
+      <canvas id="pathChart" role="img" aria-describedby="pathTip" aria-label="Displacement over time" title="Displacement over time"></canvas>
     </section>
     <section class="path-form">
       <div class="path-inner">
-        <h3 data-t="Motion path|Траектория"></h3>
+        <h3>Motion path</h3>
         <div class="path-presets">
-          <button id="pathLift" data-t="Lift|Лифт"></button>
-          <button id="pathFerry" data-t="Ferry|Паром"></button>
-          <button id="pathArc" data-t="Arc|Дуга"></button>
+          <button id="pathLift">Lift</button>
+          <button id="pathFerry">Ferry</button>
+          <button id="pathArc">Arc</button>
         </div>
-        <label><span data-t="Playback|Режим"></span>
+        <label><span>Playback</span>
           <select id="pathMode">
-            <option value="pingpong" data-t="Out and back|Туда и обратно"></option>
-            <option value="loop" data-t="Loop|Повтор"></option>
-            <option value="once" data-t="Once|Один раз"></option>
+            <option value="pingpong">Out and back</option>
+            <option value="loop">Loop</option>
+            <option value="once">Once</option>
           </select>
         </label>
         <div class="key-choice">
-          <button id="pathPrev" class="bordered" data-label="Previous key|Предыдущий кадр" data-icon="previous"></button>
-          <select id="pathWhich" data-label="Edit key|Изменить кадр"></select>
-          <button id="pathNext" class="bordered" data-label="Next key|Следующий кадр" data-icon="next"></button>
+          <button id="pathPrev" class="bordered" aria-label="Previous key" title="Previous key" data-icon="previous"></button>
+          <select id="pathWhich" aria-label="Edit key" title="Edit key"></select>
+          <button id="pathNext" class="bordered" aria-label="Next key" title="Next key" data-icon="next"></button>
         </div>
-        <label><span data-t="Time · seconds|Время · с"></span>
+        <label><span>Time · seconds</span>
           <input type="number" step="0.05" id="pathSeconds" min="0" max="180" inputmode="decimal">
         </label>
         <div class="xyz">
@@ -60,31 +60,31 @@
           <label>Y · m<input id="pathY" type="number" min="-160" max="160" step=".1"></label>
           <label>Z · m<input id="pathZ" type="number" min="-160" max="160" step=".1"></label>
         </div>
-        <label><span data-t="Approach|К точке"></span>
+        <label><span>Approach</span>
           <select id="pathEase">
-            <option value="linear" data-t="Linear|Равномерно"></option>
-            <option value="smooth" data-t="Smooth|Плавно"></option>
-            <option value="smoother" data-t="Smoother|Мягко"></option>
-            <option value="easeIn" data-t="Speed up|С разгоном"></option>
-            <option value="easeOut" data-t="Slow down|С торможением"></option>
-            <option value="hold" data-t="Hold, then jump|Ждать и прыгнуть"></option>
+            <option value="linear">Linear</option>
+            <option value="smooth">Smooth</option>
+            <option value="smoother">Smoother</option>
+            <option value="easeIn">Speed up</option>
+            <option value="easeOut">Slow down</option>
+            <option value="hold">Hold, then jump</option>
           </select>
         </label>
         <p id="pathDescription" class="note"></p>
         <div class="path-edit">
-          <button id="pathRemove" class="danger" data-t="Delete key|Удалить кадр"></button>
-          <button id="pathUndo" data-icon="undo" data-t="Undo|Отменить"></button>
+          <button id="pathRemove" class="danger">Delete key</button>
+          <button id="pathUndo" data-icon="undo">Undo</button>
         </div>
         <div class="path-source">
-          <button class="bordered" id="pathCode" data-icon="code" data-t="See Veyra|Код Veyra"></button>
-          <button id="pathClear" class="danger" data-t="Remove path|Убрать путь"></button>
+          <button class="bordered" id="pathCode" data-icon="code">See Veyra</button>
+          <button id="pathClear" class="danger">Remove path</button>
         </div>
         <p id="pathProblem" role="alert"></p>
       </div>
     </section>
   </div>
   <section id="pathListing" hidden>
-    <div><button id="pathBack" data-t="Back to scene|К сцене"></button><button class="primary" id="pathSave" data-t="Save .vey|Сохранить .vey"></button></div>
+    <div><button id="pathBack">Back to scene</button><button class="primary" id="pathSave">Save .vey</button></div>
     <pre tabindex="0"><code id="pathText"></code></pre>
   </section>
 </dialog>

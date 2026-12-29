@@ -52,7 +52,7 @@ export async function runes(ui) {
     [1, -0.7],
     [-1, -0.7],
   ])
-  await wait('#teach', /Teach|Свой знак/)
+  await wait('#teach', /Teach/)
   await tap('#restore')
   await tap('#memory')
   assert.equal(await el('#memory').getAttribute('aria-pressed'), 'true')
@@ -70,7 +70,7 @@ export async function runes(ui) {
       await shot('conduction')
     }
   }
-  await match('#spellTitle', /Лес проснулся|grove awakens/)
+  await match('#spellTitle', /grove awakens/)
   await check()
   await shot('awakened')
   await tap('#fieldNotes')
@@ -80,7 +80,7 @@ export async function runes(ui) {
   await shot('journal')
   await tap('#strokeReview summary')
   await ui.choose('#strokeList', 0)
-  await match('#strokeStatus', /Гора|Summit/)
+  await match('#strokeStatus', /Summit/)
   await shot('stroke')
   await tap('#strokeReview summary')
   for (const [mode, counts, power] of [
@@ -117,7 +117,7 @@ export async function runes(ui) {
       assert.equal(vm.exports.bestStreak.value, 9)
     },
   })
-  await match('#spellTitle', /Лес проснулся|grove awakens/)
+  await match('#spellTitle', /grove awakens/)
   await tap('#fieldNotes')
   await tap('#newMark')
   const square = [
@@ -128,7 +128,7 @@ export async function runes(ui) {
     [-1, -0.7],
   ]
   await draw(square)
-  await wait('#teach', /Teach|Свой знак/)
+  await wait('#teach', /Teach/)
   await draw(square)
   await wait('#spellCount', /1 \/ 9/)
   await tap('#fieldNotes')

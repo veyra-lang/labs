@@ -44,9 +44,8 @@ async function check(meta, mobile) {
   })
   page.on('pageerror', e => errors.push(e.message))
   page.on('dialog', d => d.accept())
-  const lang = has('ru') || mobile ? 'ru' : 'en'
   try {
-    await page.goto(base + meta.url + 'index.html?capture=1&lang=' + lang)
+    await page.goto(base + meta.url + 'index.html?capture=1')
     await page.waitForFunction(() => window.sample || !document.querySelector('#message').hidden)
     const info = await page.evaluate(() => {
       if (!window.sample) throw Error(document.querySelector('#message').textContent)
@@ -76,11 +75,36 @@ async function check(meta, mobile) {
     }
     await page.click('#code')
     assert.ok(await page.locator('#essence').isVisible())
+    assert.equal(await page.locator('#program').isVisible(), false)
+    assert.equal(await page.locator('#program .src-line').count(), 0)
+    assert.equal(await page.locator('#show-focus').getAttribute('aria-pressed'), 'true')
+    const excerpt = await page.locator('#key-lines').textContent()
+    assert.ok(excerpt.length && excerpt.split('\n').length <= 12)
+    if (has('source')) await page.screenshot({ path: '.tmp/gallery/' + tag + '-source.png' })
+    await page.click('#show-lines')
+    assert.ok(await page.locator('#program').isVisible())
+    const selected = await page.locator('#program .origin-line').allTextContents()
+    assert.deepEqual(
+      selected.map(line => line.trimStart()),
+      excerpt.split('\n').map(line => line.trimStart()),
+    )
+    await page.click('#show-focus')
+    assert.equal(await page.locator('#program').isVisible(), false)
     await page.click('#show-file')
     assert.ok((await page.locator('#program').textContent()).includes('fn '))
+    if (has('source')) {
+      const first = await page.locator('#source-jump option').nth(1).getAttribute('value')
+      await page.selectOption('#source-jump', first)
+      assert.ok((await page.locator('#program .here').textContent()).includes('fn ' + first + '('))
+      await page.click('#show-focus')
+      assert.equal(await page.locator('#essence').isVisible(), true)
+      assert.equal(await page.locator('#program').isVisible(), false)
+    }
     await page.click('#dismiss')
     await page.waitForTimeout(30)
     await page.click('#study')
+    assert.ok(await page.locator('#info').isVisible())
+    assert.equal(await page.locator('#program').isVisible(), false)
     await page.click('#dismiss')
     await page.waitForTimeout(30)
     let audit = null

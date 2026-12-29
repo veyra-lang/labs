@@ -84,7 +84,7 @@ export function check({ Rollback, verifyMatch, readMatch, MatchReplay, compareMa
 }
 function archive(name) {
   const root = resolve('.tmp/studio-rollback')
-  if (!/^(chromium|webkit)-[0-9]+-(en|ru)-project\.zip$/.test(name))
+  if (!/^(chromium|webkit)-[0-9]+-(?:direct|legacy)-project\.zip$/.test(name))
     throw Error('Use an archive from studio-rollback-test.')
   const files = unzipSync(read(resolve(root, name)))
   assert.equal(strFromU8(files['lantern.vey']), source)

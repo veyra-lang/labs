@@ -9,60 +9,7 @@ const data = new WebAssembly.Module(Uint8Array.from(atob(__BINARY__), c => c.cha
 const bright = '#dcff63',
   orange = '#ff965c',
   paper = '#f6faf3'
-let russian = new URLSearchParams(location.search).get('lang') === 'ru'
-const tr = (en, ru) => (russian ? ru : en)
-const outcome = {
-  applied: 'принято',
-  stale: 'устарел',
-  lost: 'потеря',
-  buffered: 'в очереди',
-  'in flight': 'в пути',
-}
-const navCopy = {
-  Guide: 'Руководство',
-  Playground: 'Песочница',
-  Demos: 'Галерея',
-  Workshop: 'Мастерская',
-  Benchmarks: 'Замеры',
-}
-const menu = $('mobile-nav')
-function menuLabel() {
-  if (!menu) return
-  menu.textContent =
-    menu.getAttribute('aria-expanded') === 'true' ? tr('Close', 'Закрыть') : tr('Menu', 'Меню')
-}
-if (menu) new MutationObserver(menuLabel).observe(menu, { attributeFilter: ['aria-expanded'] })
-let timeColumns
-function labels() {
-  const net = document.querySelector('.net')
-  net.lang = tr('en', 'ru')
-  if (menu) {
-    menu.closest('header').lang = net.lang
-    menuLabel()
-    $('sections').setAttribute('aria-label', tr('Main', 'Главное меню'))
-    for (const link of $('sections').querySelectorAll('a')) {
-      link.dataset.en ??= link.textContent
-      const translated = navCopy[link.dataset.en]
-      if (translated) link.textContent = tr(link.dataset.en, translated)
-    }
-  }
-  for (const node of net.querySelectorAll('[data-ru]')) {
-    node.dataset.en ??= node.textContent
-    node.textContent = tr(node.dataset.en, node.dataset.ru)
-  }
-  for (const node of net.querySelectorAll('[data-ru-label]')) {
-    node.dataset.enLabel ??= node.getAttribute('aria-label')
-    node.setAttribute('aria-label', tr(node.dataset.enLabel, node.dataset.ruLabel))
-  }
-  const toggle = $('net-lang')
-  toggle.textContent = tr('RU', 'EN')
-  toggle.lang = tr('ru', 'en')
-  toggle.setAttribute('aria-label', tr('RU · Перейти на русский', 'EN · Switch to English'))
-  document.title = net.querySelector('h1').textContent + ' · Veyra'
-  timeColumns = Array.from(net.querySelectorAll('th'), n => n.textContent).slice(1, 4)
-  for (const a of net.querySelectorAll('[data-transport]'))
-    a.href = '../d/link/index.html?lang=' + net.lang
-}
+const timeColumns = Array.from(document.querySelectorAll('.net th'), n => n.textContent).slice(1, 4)
 const clamp = x => Math.max(0, Math.min(1, x))
 const fixed = 1 / 60
 let model,
@@ -76,23 +23,20 @@ let model,
   mistakes = [],
   last = 0,
   elapsed = 0
-let notice = null,
-  traceNotice = null,
+let traceNotice = null,
   steering = false,
   shot = 0,
   history = null,
   selected = null,
   rendered = -1,
   upload = 0
-function status(en, ru) {
-  notice = [en, ru]
-  const text = tr(en, ru)
+function status(text) {
   if ($('note').textContent !== text) $('note').textContent = text
 }
-function recorded(en, ru) {
-  traceNotice = [en, ru]
+function recorded(text) {
+  traceNotice = text
   $('trace-state').setAttribute('aria-live', 'polite')
-  $('trace-state').textContent = tr(en, ru)
+  $('trace-state').textContent = text
 }
 function stroke(context, color, width) {
   context.lineWidth = width
@@ -260,26 +204,24 @@ function paint() {
   ctx.font = '500 11px Plex, monospace'
   ctx.fillStyle = '#c9dbd2'
   ctx.textAlign = 'left'
-  ctx.fillText(tr('Δ   /   2 s', 'Δ   /   2 с'), left, h - 7)
+  ctx.fillText('Δ   /   2 s', left, h - 7)
   ctx.textAlign = 'right'
-  ctx.fillText(tr('TICK ', 'ШАГ ') + String(tick).padStart(5, '0'), w - 19, h - 14)
+  ctx.fillText('TICK ' + String(tick).padStart(5, '0'), w - 19, h - 14)
   $('pending').textContent = readout.pending + ' / ' + readout.limit
-  $('error').textContent = ((gap * 100) / Math.SQRT2).toFixed(2).replace('.', tr('.', ',')) + '%'
-  $('replay').textContent = readout.replays + tr(' inputs', '')
+  $('error').textContent = ((gap * 100) / Math.SQRT2).toFixed(2).replace('.', '.') + '%'
+  $('replay').textContent = readout.replays + ' inputs'
   $('stale').textContent = String(readout.stale)
   timeline()
 }
 function sync() {
   readout = model.read()
   $('hold').setAttribute('aria-pressed', String(readout.held))
-  $('hold').textContent = readout.held
-    ? tr('Release replies', 'Отпустить ответы')
-    : tr('Hold replies', 'Задержать ответы')
-  $('pause').textContent = paused ? tr('Play', 'Пуск') : tr('Pause', 'Пауза')
+  $('hold').textContent = readout.held ? 'Release replies' : 'Hold replies'
+  $('pause').textContent = paused ? 'Play' : 'Pause'
   $('jitter').checked = readout.jitter
   $('auto').checked = readout.automatic
   $('delay').value = readout.delay
-  $('latency').textContent = Math.round((readout.delay * 1000) / 60) + tr(' ms', ' мс')
+  $('latency').textContent = Math.round((readout.delay * 1000) / 60) + ' ms'
   $('delay').setAttribute('aria-valuetext', $('latency').textContent)
 }
 function branch() {
@@ -298,38 +240,23 @@ function timeline() {
   if (rendered === tick) return
   if (!paused && rendered >= 0 && tick - rendered < 6) return
   rendered = tick
-  $('next-input').textContent = tr('Server expects #', 'Сервер ждёт № ') + expected
-  $('held-inputs').textContent = tr(
-    buffered + ' held at server',
-    'В очереди на сервере — ' + buffered,
-  )
-  $('retries').textContent = tr(
-    dropped + ' lost · ' + resent + ' resent',
-    'Потери ' + dropped + ' · Повторы ' + resent,
-  )
+  $('next-input').textContent = 'Server expects #' + expected
+  $('held-inputs').textContent = buffered + ' held at server'
+  $('retries').textContent = dropped + ' lost · ' + resent + ' resent'
   const max = history?.state.tick ?? tick
-  $('tick').textContent = tr('Tick ', 'Шаг ') + tick + (history ? ' / ' + max : '')
+  $('tick').textContent = 'Tick ' + tick + (history ? ' / ' + max : '')
   $('cursor').max = max
   $('cursor').value = tick
   $('cursor').setAttribute('aria-valuetext', $('tick').textContent)
   if (!history && !traceNotice)
     $('trace-state').textContent =
       traceSize === TRACE_LIMIT
-        ? tr(
-            'Recording full. Save the first 3,600 actions or start a new run.',
-            'Запись заполнена. Сохрани первые 3 600 действий или начни заново.',
-          )
+        ? 'Recording full. Save the first 3,600 actions or start a new run.'
         : missing !== null
-          ? tr('Missing #', 'Пропущена команда № ') +
+          ? 'Missing #' +
             missing +
-            (readout.automatic
-              ? tr(' · retry at tick ', ' · повтор на шаге ') + retryAt
-              : tr(' · automatic retry is off', ' · автоповтор отключён'))
-          : tr('Recording locally · ', 'Действий в памяти · ') +
-            traceSize +
-            ' / ' +
-            TRACE_LIMIT +
-            tr(' actions', '')
+            (readout.automatic ? ' · retry at tick ' + retryAt : ' · automatic retry is off')
+          : 'Recording locally · ' + traceSize + ' / ' + TRACE_LIMIT + ' actions'
   const entries = model.timeline()
   const lost = entries.findLast(v => v.lost)
   const pin = entries.find(v => v.seq === selected) ?? lost
@@ -347,7 +274,7 @@ function timeline() {
     pick.dataset.seq = entry.seq
     pick.textContent = '#' + entry.seq
     pick.setAttribute('aria-pressed', String(pin === entry))
-    pick.setAttribute('aria-label', tr('Inspect input ', 'Посмотреть команду № ') + entry.seq)
+    pick.setAttribute('aria-label', 'Inspect input ' + entry.seq)
     pick.onclick = () => {
       selected = entry.seq
       paused = true
@@ -383,9 +310,7 @@ function timeline() {
         : entry.applied === null
           ? 'buffered'
           : 'in flight')
-    result.textContent =
-      (entry.retry !== null ? tr('resent · ', 'повтор · ') : '') +
-      tr(label, outcome[label] ?? label)
+    result.textContent = (entry.retry !== null ? 'resent · ' : '') + label
     if (label === 'lost' || label === 'stale') result.className = 'stale'
     fragment.append(row)
   }
@@ -394,10 +319,7 @@ function timeline() {
     row.className = 'trace-empty'
     const cell = row.insertCell()
     cell.colSpan = 6
-    cell.textContent = tr(
-      'No commands yet. Choose Step or +15 ticks.',
-      'Пока нет команд. Нажми «Шаг» или «+15 шагов».',
-    )
+    cell.textContent = 'No commands yet. Choose Step or +15 ticks.'
     fragment.append(row)
   }
   body.replaceChildren(fragment)
@@ -409,9 +331,7 @@ function timeline() {
       info.seq +
       ' · ' +
       info.packet.match(/../g).join(' ') +
-      (info.retry === null
-        ? ''
-        : tr(' · same bytes resent at tick ', ' · те же байты отправлены на шаге ') + info.retry)
+      (info.retry === null ? '' : ' · same bytes resent at tick ' + info.retry)
     : ''
 }
 function advance() {
@@ -426,7 +346,6 @@ function advance() {
     shot = 1
     status(
       'Caught up. Replayed ' + readout.replays + ' unconfirmed inputs. The two positions agree.',
-      'Позиции совпали. Повторено команд без подтверждения — ' + readout.replays + '.',
     )
   }
   if (gap > 1e-6 && before.gap < 1e-6)
@@ -434,23 +353,16 @@ function advance() {
       readout.missing !== null
         ? 'The server is waiting for input ' + readout.missing + '. New commands are buffered.'
         : 'The server felt a gust. The client is still following its old path.',
-      readout.missing !== null
-        ? 'Сервер ждёт команду № ' + readout.missing + '. Новые команды остаются в очереди.'
-        : 'На сервере подул ветер. Клиент пока летит по старому пути.',
     )
   if (readout.resent > before.resent)
     status(
       'Retransmitted the original 18 bytes. The server drained its buffered commands in order.',
-      'Снова отправлены исходные 18 байт. Сервер выполнил накопленные команды по порядку.',
     )
   if (pending === limit)
     status(
       readout.missing !== null
         ? 'Input queue full. Resend the missing command.'
         : 'Input queue full. Release replies to accept the latest state and continue.',
-      readout.missing !== null
-        ? 'Очередь заполнена. Повтори пропущенную команду.'
-        : 'Очередь заполнена. Отпусти ответы, чтобы продолжить.',
     )
   shot *= 0.935
 }
@@ -468,10 +380,7 @@ function reset(warm = true) {
   if (warm) for (let i = 0; i < 148; i++) advance()
   sync()
   paint()
-  status(
-    'In sync. Press Send a gust to separate the two paths.',
-    'Позиции совпадают. Нажми «Порыв ветра», чтобы пути разошлись.',
-  )
+  status('In sync. Press Send a gust to separate the two paths.')
 }
 function onFrame(t) {
   if (last && !paused) {
@@ -495,10 +404,7 @@ function refresh() {
 }
 $('gust').onclick = () => {
   if (readout.pending === readout.limit) {
-    status(
-      'Make room in the input queue before adding a gust.',
-      'Освободи место в очереди перед новым порывом.',
-    )
+    status('Make room in the input queue before adding a gust.')
     return
   }
   branch()
@@ -506,35 +412,20 @@ $('gust').onclick = () => {
   advance()
   refresh()
   if (immediate())
-    status(
-      'Immediate reply. The correction arrived in the same tick, so no position gap opened.',
-      'Ответ пришёл на том же шаге. Позиции не успели разойтись.',
-    )
-  else if (paused)
-    status(
-      'Gust sent. Press Step or Play to follow the correction.',
-      'Ветер подул. Нажми «Шаг» или «Пуск», чтобы увидеть поправку.',
-    )
+    status('Immediate reply. The correction arrived in the same tick, so no position gap opened.')
+  else if (paused) status('Gust sent. Press Step or Play to follow the correction.')
 }
 $('jitter').onchange = () => {
   branch()
   model.jitter($('jitter').checked)
   refresh()
-  if (immediate())
-    status(
-      'Zero delay and no reordering. New replies arrive in the same tick.',
-      'Нет задержки и перестановок. Ответы приходят на том же шаге.',
-    )
+  if (immediate()) status('Zero delay and no reordering. New replies arrive in the same tick.')
 }
 $('delay').oninput = () => {
   branch()
   model.delay(+$('delay').value)
   refresh()
-  if (immediate())
-    status(
-      'Zero delay and no reordering. New replies arrive in the same tick.',
-      'Нет задержки и перестановок. Ответы приходят на том же шаге.',
-    )
+  if (immediate()) status('Zero delay and no reordering. New replies arrive in the same tick.')
 }
 $('hold').onclick = () => {
   branch()
@@ -547,11 +438,6 @@ $('hold').onclick = () => {
       : readout.missing !== null
         ? 'Replies released. Resend the missing input to unblock the server.'
         : 'Latest reply applied. The input queue is ready.',
-    held
-      ? 'Ответы задержаны. Команды заполняют очередь.'
-      : readout.missing !== null
-        ? 'Ответы отпущены. Повтори пропущенную команду, чтобы продолжить.'
-        : 'Последний ответ принят. Очередь команд готова.',
   )
 }
 $('drop').onclick = () => {
@@ -559,20 +445,14 @@ $('drop').onclick = () => {
   if (!model.drop()) return
   advance()
   refresh()
-  status(
-    'Input #' + readout.missing + ' was lost. Later commands must wait for these bytes.',
-    'Команда № ' + readout.missing + ' потеряна. Следующие команды ждут её повтора.',
-  )
+  status('Input #' + readout.missing + ' was lost. Later commands must wait for these bytes.')
 }
 $('retry').onclick = $('resend-trace').onclick = () => {
   branch()
   const id = readout.missing
   if (!model.retry()) return
   refresh()
-  status(
-    'Resent input #' + id + ' byte for byte. The server applied buffered commands in order.',
-    'Команда № ' + id + ' повторена без изменений. Сервер выполнил очередь по порядку.',
-  )
+  status('Resent input #' + id + ' byte for byte. The server applied buffered commands in order.')
 }
 $('auto').onchange = () => {
   branch()
@@ -608,7 +488,6 @@ function example() {
   refresh()
   status(
     'Input #4 is missing. Four later commands are buffered. Press Resend now to deliver the original bytes.',
-    'Нет команды № 4. Четыре следующие команды в очереди. Нажми «Повторить», чтобы отправить исходные байты.',
   )
 }
 $('example-loss').onclick = example
@@ -627,17 +506,11 @@ function restore(trace, tick = Infinity) {
   const progress = ' · ' + readout.tick + ' / ' + trace.state.tick
   recorded(
     (tick === Infinity ? 'Verified replay' : 'Rewound') + progress + ' ticks. Step to branch.',
-    (tick === Infinity ? 'Повтор проверен' : 'Перемотка') +
-      progress +
-      ' шагов. Нажми «Шаг», чтобы изменить полёт.',
   )
   status(
     tick === Infinity
       ? 'Replay checked. The final vectors, counters and packet history match.'
       : 'Viewing recorded inputs. Step or play to branch from here.',
-    tick === Infinity
-      ? 'Проверили повтор. Координаты, скорости, счётчики и история пакетов совпадают.'
-      : 'Просмотр записи. Нажми «Шаг» или «Пуск», чтобы изменить полёт с этого места.',
   )
 }
 $('cursor').oninput = () => {
@@ -679,7 +552,6 @@ $('trace-file').onchange = async () => {
       refresh()
       recorded(
         'Could not open this run. Choose a valid kite-run.json up to 512 KiB. Your current run is intact.',
-        'Не удалось открыть запись. Выбери исправный файл kite-run.json до 512 КиБ. Текущий полёт сохранён в памяти.',
       )
     }
   }
@@ -733,17 +605,6 @@ reduced.onchange = () => {
     sync()
   }
 }
-$('net-lang').onclick = () => {
-  russian = !russian
-  labels()
-  if (notice) status(...notice)
-  if (traceNotice) recorded(...traceNotice)
-  refresh()
-  const url = new URL(location.href)
-  url.searchParams.set('lang', tr('en', 'ru'))
-  if (url.protocol !== 'file:') window.history.replaceState(window.history.state, '', url.href)
-}
-labels()
 if (new URLSearchParams(location.search).has('loss')) example()
 else reset()
 new ResizeObserver(backdrop).observe(canvas)

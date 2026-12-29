@@ -70,6 +70,7 @@ export class Streams {
       colour: node.instanceColor,
       refs: [],
       defaults: [],
+      instances: [],
       element: null,
     }
     gl.bindVertexArray(record.id)
@@ -89,26 +90,20 @@ export class Streams {
           record.defaults.push(input)
           continue
         }
-        const data = this.acquire(record, value, gl.ARRAY_BUFFER)
+        if (instanced || value.divisor) record.instances.push(value)
+        const data = this.acquire(record, value.data ?? value, gl.ARRAY_BUFFER)
         const cols = matrix ? 4 : 1,
           n = value.itemSize / cols
         if (n > 4) throw Error('Use an instance matrix for 16-component transforms.')
         for (let j = 0; j < cols; j++) {
           const loc = input.location + j,
-            bytes = value.array.BYTES_PER_ELEMENT
+            bytes = value.array.BYTES_PER_ELEMENT,
+            stride = bytes * value.stride,
+            offset = bytes * (value.offset + j * n)
           gl.enableVertexAttribArray(loc)
-          if (input.integer)
-            gl.vertexAttribIPointer(loc, n, data.type, n * cols * bytes, j * bytes * n)
-          else
-            gl.vertexAttribPointer(
-              loc,
-              n,
-              data.type,
-              value.normalized,
-              n * cols * bytes,
-              j * bytes * n,
-            )
-          if (instanced) gl.vertexAttribDivisor(loc, 1)
+          if (input.integer) gl.vertexAttribIPointer(loc, n, data.type, stride, offset)
+          else gl.vertexAttribPointer(loc, n, data.type, value.normalized, stride, offset)
+          if (instanced || value.divisor) gl.vertexAttribDivisor(loc, 1)
         }
       }
       if (geom.index) record.element = this.acquire(record, geom.index, gl.ELEMENT_ARRAY_BUFFER)
@@ -118,7 +113,7 @@ export class Streams {
     }
     return record
   }
-  bind(node, program) {
+  bind(node, program, count = 1) {
     const key = node.instanceMatrix ? node : node.geometry,
       gl = this.gl
     let list = this.records.get(key)
@@ -141,6 +136,10 @@ export class Streams {
       vao = this.build(key, node, program)
       list.set(program, vao)
     } else gl.bindVertexArray(vao.id)
+    for (let i = 0; i < vao.instances.length; i++) {
+      if (count > vao.instances[i].count)
+        throw RangeError('Instance count exceeds the instance stream')
+    }
     for (let i = 0; i < vao.refs.length; i++) {
       const data = vao.refs[i],
         source = data.source
@@ -149,7 +148,23 @@ export class Streams {
       if (data.length !== source.array.byteLength) {
         gl.bufferData(data.target, source.array, source.usage)
         data.length = source.array.byteLength
+      } else if (data.version + 1 === source.version && source.updateRanges.length) {
+        const a = source.array,
+          ranges = source.updateRanges
+        for (let j = 0; j < ranges.length; j += 2) {
+          const start = ranges[j]
+          gl.bufferSubData(
+            data.target,
+            start * a.BYTES_PER_ELEMENT,
+            a,
+            start,
+            ranges[j + 1] - start,
+          )
+        }
       } else gl.bufferSubData(data.target, 0, source.array)
+      // A second renderer or a device that skipped a version takes the full
+      // fallback. A range is a one-shot transfer hint, never a lifetime promise.
+      if (source.updateRanges.length) source.clearUpdateRanges()
       data.version = source.version
     }
     for (let i = 0; i < vao.defaults.length; i++) {

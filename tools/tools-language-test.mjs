@@ -1,12 +1,8 @@
-// Read and edit only isolated fixtures. A user-initiated switch must keep
-// the same controls, language-independent Veyra state and exported records.
-// Usage: node tools/tools-language-test.mjs [--mobile] [--webkit] [--docs=docs] [id...]
-// The optional --portable profile reads rebuilt project pages from one docs tree.
-// It verifies outgoing article links without navigating away from local fixtures.
+// Opening the source drawer must leave edits, controls, memory and exports
+// intact. Exercises use isolated fixtures and block external requests.
 import { chromium, webkit, firefox } from 'playwright-core'
 import { readFileSync as file, writeFileSync as write, mkdirSync } from 'node:fs'
 import { resolve, join } from 'node:path'
-import { build } from 'esbuild'
 import assert from 'node:assert/strict'
 const flags = process.argv.slice(2),
   has = name => flags.includes('--' + name)
@@ -39,7 +35,7 @@ const landscape = has('landscape'),
   width = landscape ? 568 : mobile ? 320 : 1440,
   height = landscape ? 320 : mobile ? 568 : 900
 const label = engine.name() + '-' + width
-const out = resolve('.tmp/language-live', has('portable') ? 'portable-results' : 'actions', label)
+const out = resolve('.tmp/drawer-state', has('portable') ? 'portable-results' : 'actions', label)
 mkdirSync(out, { recursive: true })
 const origin = 'http://127.0.0.1:49189'
 const browser = await engine.launch({
@@ -67,148 +63,8 @@ const titleFor = {
   verse: '#vs-edit',
   sound: '#selectionTitle',
 }
-async function verifyMarkup() {
-  // Check forms and subscriptions apart from the examples that use them.
-  const source = (
-    await build({
-      entryPoints: ['gallery/live-text.mjs'],
-      bundle: true,
-      format: 'iife',
-      globalName: 'fixtureAPI',
-      platform: 'browser',
-      write: false,
-    })
-  ).outputFiles[0].text
-  const p = await browser.newPage()
-  try {
-    await p.setContent('<!doctype html><main id="fields"></main>')
-    await p.addScriptTag({ content: source })
-    const after = await p.evaluate(() => {
-      const view = document.querySelector('main'),
-        listeners = []
-      let lang = 'en',
-        activations = 0
-      const app = {
-        tr: (ru, en) => (lang === 'en' ? en : ru),
-        localize(fn) {
-          listeners.push(fn)
-          fn()
-        },
-      }
-      const render = tr =>
-        '<input title="' +
-        tr('Имя', 'Name') +
-        '" placeholder="' +
-        tr('Введите имя', 'Enter name') +
-        '">' +
-        '<textarea aria-label="' +
-        tr('Текст', 'Text') +
-        '"></textarea>' +
-        '<select aria-description="' +
-        tr('Режим', 'Mode') +
-        '"><option value="x">' +
-        tr('Ночь', 'Night') +
-        '</option><option value="y">' +
-        tr('День', 'Day') +
-        '</option></select>' +
-        '<span contenteditable>' +
-        tr('Черновик', 'Draft') +
-        '</span>' +
-        '<button>' +
-        tr('Старт', 'Start') +
-        '</button><output>' +
-        tr('Авто', 'Auto') +
-        '</output><img alt="' +
-        tr('Схема', 'Diagram') +
-        '">'
-      const mount = template => window.fixtureAPI.localizeHTML(app, view, template)
-      mount(render)
-      mount(render)
-      const [input, area, select, editable, button, status, img] = view.children
-      input.value = 'user input'
-      area.value = 'private <tag>'
-      select.value = 'y'
-      editable.textContent = 'user draft'
-      status.firstChild.data = 'changed by app'
-      button.onclick = () => activations++
-      area.focus()
-      area.setSelectionRange(3, 5)
-      const apply = next => {
-        lang = next
-        for (const fn of listeners) fn()
-      }
-      for (let i = 0; i < 8; i++) {
-        apply('ru')
-        apply('en')
-      }
-      apply('ru')
-      button.click()
-      let rejected = 0
-      for (const fixture of [
-        tr => tr('<i>А</i>', '<b>A</b>'),
-        tr => '<input value="' + tr('1', '2') + '">',
-        tr => '<option>' + tr('Ночь', 'Night') + '</option>',
-        tr => '<a href="' + tr('/ru', '/en') + '">Link</a>',
-      ]) {
-        try {
-          mount(fixture)
-        } catch {
-          rejected++
-        }
-      }
-      return [
-        listeners.length,
-        rejected,
-        activations,
-        document.activeElement === area,
-        input.title,
-        input.placeholder,
-        input.value,
-        area.getAttribute('aria-label'),
-        area.value,
-        area.selectionStart,
-        area.selectionEnd,
-        select.getAttribute('aria-description'),
-        select.value,
-        select.selectedOptions[0].textContent,
-        editable.textContent,
-        button.textContent,
-        status.textContent,
-        img.alt,
-        [...view.children].every(
-          (v, i) => v === [input, area, select, editable, button, status, img][i],
-        ),
-      ]
-    })
-    assert.deepEqual(after, [
-      1,
-      4,
-      1,
-      true,
-      'Имя',
-      'Введите имя',
-      'user input',
-      'Текст',
-      'private <tag>',
-      3,
-      5,
-      'Режим',
-      'y',
-      'День',
-      'user draft',
-      'Старт',
-      'changed by app',
-      'Схема',
-      true,
-    ])
-    console.log('labels, accessibility, active edits, identity and mismatched templates checked')
-  } finally {
-    await p.close()
-  }
-}
-
 function guard() {
-  const state = (window.languageFixture = { writes: 0, requests: 0 })
+  const state = (window.stateFixture = { writes: 0, requests: 0 })
   for (const name of [
     'AudioContext',
     'webkitAudioContext',
@@ -259,8 +115,24 @@ function instant() {
     .map(([k, v]) => [k, v, v.value])
   const t = s.app.time
   const controls = [...document.querySelectorAll('input,textarea,select')]
-  const active = document.activeElement
-  document.getElementById('lang').click()
+  const active = document.getElementById('code')
+  active.focus({ preventScroll: true })
+  active.click()
+  const drawer = document.getElementById('drawer')
+  const excerpt = document.getElementById('key-lines')
+  const initial =
+    drawer.open &&
+    !document.getElementById('essence').hidden &&
+    document.getElementById('program').hidden &&
+    excerpt.textContent === s.app.meta.focus.excerpt
+  document.getElementById('show-file').click()
+  const whole =
+    !document.getElementById('program').hidden &&
+    document.querySelectorAll('#program .origin-line').length === s.app.meta.focus.count
+  document.getElementById('show-focus').click()
+  const restored =
+    !document.getElementById('essence').hidden && document.getElementById('program').hidden
+  drawer.close()
   const changed = runs
     .filter(([, a, b]) => {
       const now = new Uint8Array(a.buffer, a.byteOffset, a.byteLength)
@@ -278,8 +150,10 @@ function instant() {
       .map(([e]) => e.id || e.localName),
     arrays: changed,
     globals: global.filter(([, v, x]) => !Object.is(x, v.value)).map(([k]) => k),
-    lang: document.documentElement.lang,
-    writes: window.languageFixture.writes,
+    initial,
+    whole,
+    restored,
+    writes: window.stateFixture.writes,
   }
 }
 
@@ -364,64 +238,42 @@ async function check(id) {
       await separated('.actions', '.obs')
     }
   }
-  async function switchOnce() {
-    const title = at(titleFor[id]).first(),
-      en = (await title.textContent()).trim()
+  async function inspectSource() {
+    const title = at(titleFor[id]).first()
+    const label = (await title.textContent()).trim()
+    const url = p.url()
     const report = await p.evaluate(instant)
     assert.ok(report.same, 'the same app, memory and instant')
-    assert.equal(report.lang, 'ru')
+    assert.ok(
+      report.initial && report.whole && report.restored,
+      'key lines, complete program, key lines',
+    )
     assert.equal(report.writes, 0)
-    if (report.fields.length || report.globals.length || report.arrays.length)
-      console.log(id, JSON.stringify(report).slice(0, 480))
     assert.deepEqual(report.fields, [])
     assert.deepEqual(report.globals, [])
     assert.deepEqual(report.arrays, [])
     assert.ok(report.controls)
     assert.ok(report.focus)
-    const translated = (await title.textContent()).trim()
-    assert.notEqual(translated, en)
-    assert.match(translated, /[а-яё]/i)
-    assert.deepEqual(
-      [...new URL(p.url()).searchParams],
-      [
-        ['lang', 'ru'],
-        ['test', '1'],
-      ],
-    )
-    assert.equal(await p.evaluate(() => history.state), null)
+    assert.equal((await title.textContent()).trim(), label)
+    assert.equal(p.url(), url)
     await p.waitForTimeout(100)
-    await shot('ru')
+    await shot('source-closed')
     await checkLayout()
-  }
-  async function back() {
-    await click('#lang')
-    await p.waitForFunction(() => document.documentElement.lang === 'en')
     assert.ok(
       await p.evaluate(
         () => window.initialApp === window.sample && window.initialVM === window.sample.app.vm,
       ),
     )
-    assert.deepEqual(
-      [...new URL(p.url()).searchParams],
-      [
-        ['lang', 'en'],
-        ['test', '1'],
-      ],
-    )
-    assert.match((await at(titleFor[id]).first().textContent()).trim(), /[a-z]/i)
-    await shot('en')
-    await checkLayout()
   }
   async function equalFile(get) {
     const before = await get()
     await close()
-    await switchOnce()
+    await inspectSource()
     const after = await get()
     assert.equal(after.name, before.name)
-    assert.ok(after.buffer.equals(before.buffer), before.name + ' changed when translated')
+    assert.ok(after.buffer.equals(before.buffer), before.name + ' changed after inspecting source')
     console.log(id, before.name, before.buffer.length, 'bytes equal')
     await close()
-    await back()
     return before
   }
   async function study() {
@@ -446,7 +298,7 @@ async function check(id) {
     assert.ok(await p.evaluate(() => window.initialApp === window.sample))
   }
   try {
-    await p.goto(origin + pathname + '?lang=en&test=1')
+    await p.goto(origin + pathname + '?test=1')
     await p.waitForFunction(() => window.sample && document.body.dataset.ready === 'true')
     await p.evaluate(() => {
       window.initialApp = window.sample
@@ -538,7 +390,7 @@ async function check(id) {
           }
         }
         await capture(0, 'River', 'English')
-        await capture(1, 'Солнце', 'Русский')
+        await capture(1, '\u4eac\u90fd', 'Japanese')
         const book = async () => {
           await click('#v-library')
           return save('#v-save-book')
@@ -549,16 +401,15 @@ async function check(id) {
           words.map(row => [row.word, row.language, row.examples.length]),
           [
             ['River', 'English', 2],
-            ['Солнце', 'Русский', 2],
+            ['\u4eac\u90fd', 'Japanese', 2],
           ],
         )
         await click('#v-clip0')
         await at('#v-slot').selectOption('-1')
         await at('#v-name').fill('private label')
         await at('#v-lang').fill('English')
-        await switchOnce()
+        await inspectSource()
         assert.equal(await at('#v-name').inputValue(), 'private label')
-        await back()
         await study()
         assert.equal(await at('#v-name').inputValue(), 'private label')
         if (
@@ -570,9 +421,13 @@ async function check(id) {
           console.log('voice synthetic video', clip.name, clip.buffer.length, 'bytes')
           const mimeType = clip.name.endsWith('mp4') ? 'video/mp4' : 'video/webm'
           await at('#v-upload').setInputFiles({ ...clip, mimeType })
-          await p.waitForFunction(() => !document.getElementById('v-run').disabled)
-          await switchOnce()
-          await back()
+          await p.waitForFunction(
+            () =>
+              !document.getElementById('v-start').disabled &&
+              !document.getElementById('v-timing').hidden &&
+              !document.getElementById('v-run').disabled,
+          )
+          await inspectSource()
           await study()
           assert.ok(await at('#v-timing').isVisible(), 'file remains open after visiting the study')
           await click('#v-run')
@@ -595,7 +450,8 @@ async function check(id) {
         break
       }
       case 'verse': {
-        const corpus = 'Весна идёт по следам луны.\nЛист летит над туманом.\n'.repeat(12)
+        const corpus =
+          'Zo\u00eb visits \u4eac\u90fd.\nThe wind moves over the water. \u{1f6a4}\n'.repeat(12)
         await click('#vs-edit')
         await at('#vs-upload').setInputFiles({
           name: 'text.txt',
@@ -779,8 +635,8 @@ async function check(id) {
       }
     }
     assert.deepEqual(errors, [])
-    assert.deepEqual(await p.evaluate(() => window.languageFixture), { writes: 0, requests: 0 })
-    console.log(id, 'state and text preserved')
+    assert.deepEqual(await p.evaluate(() => window.stateFixture), { writes: 0, requests: 0 })
+    console.log(id, 'state, controls and exports preserved')
   } catch (error) {
     await p.screenshot({ path: join(out, id + '-failed.png') }).catch(() => {})
     failures.push({ id, message: String(error).slice(0, 360), errors })
@@ -790,7 +646,6 @@ async function check(id) {
   }
 }
 try {
-  await verifyMarkup()
   for (const id of ids) await check(id)
 } finally {
   await browser.close()

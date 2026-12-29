@@ -1,0 +1,229 @@
+// A facade always faces local +Z. Turning the frame reuses the same
+// windows, shutters, awnings and balconies on all four sides.
+fn paintWall(style: int) -> int = match style {
+    0 => 0xffefd7, 1 => 0xfffbec, 2 => 0xf2b069, _ => 0xe69d91
+}
+
+fn paintTimber(style: int) -> int = match style {
+    0 => 0x258488, 1 => 0x2a6ca3, 2 => 0x247762, _ => 0x7e4763
+}
+
+fn paintRoof(style: int) -> int = match style {
+    0 => 0xd96943, 1 => 0x3784ae, 2 => 0xb34e37, _ => 0x86445c
+}
+
+fn shadeRoof(style: int) -> int = match style {
+    0 => 0x9f4330, 1 => 0x235380, 2 => 0x863526, _ => 0x533044
+}
+
+fn opening(x: real, y: real, z: real, size: real, wood: int, boxFlowers: bool) {
+    let w = size * .5
+    block(SUNSTONE, x, y, z + .016, size + .13, size * 1.38, .074)
+    block(NAVY, x, y, z + .066, size, size * 1.21, .055)
+    piece(WINDOW, 0x457289, x, y, z + .108, size * .82, size * 1.04, .046)
+    block(WHITE, x, y, z + .14, size * .071, size * 1.16, .038)
+    block(WHITE, x, y + .07, z + .141, size * .9, size * .067, .04)
+    block(PLASTER, x, y - size * .68, z + .121, size * 1.44, .093, .22)
+    for k in 0..2 {
+        let v = x + (k == 0 ? -1.0 : 1.0) * w * 1.5
+        block(wood, v, y, z + .093, w * .77, size * 1.17, .085)
+        for q in 0..3 {
+            block(rgb(wood, NAVY, .22), v, y +
+                    (real(q) - 1.0) * size * .3, z + .141, w * .63, .037, .021)
+        }
+    }
+    if boxFlowers {
+        block(CLAY, x, y - size * .58, z + .22, size * 1.26, .152, .19)
+        for f in 0..5 {
+            let px = x + real(f - 2) * size * .228
+            ball(DARK, px, y - size * .44, z + .24, .2, .16, .22)
+            ball(f % 2 == 0 ? ROSE : WHITE, px, y -
+                    size * .37, z + .29, .143, .126, .14)
+        }
+    }
+}
+
+fn door(x: real, z: real, wood: int, h: real, archway: bool) {
+    let w = min(1.02, h * .59)
+    if archway {
+        ball(SUNSTONE, x, h * .76, z + .039, w + .24, w + .24, .17)
+        ball(wood, x, h * .76, z + .124, w, w, .123)
+    }
+    block(SUNSTONE, x, h * .41, z + .04, w + .24, h * .82, .14)
+    block(wood, x, h * .41, z + .131, w, h * .82, .11)
+    for i in 0..4 {
+        block(rgb(wood, NAVY, .28), x + real(2 * i - 3) * w * .116,
+            h * .41, z + .19, .018, h * .77, .019)
+    }
+    ball(HONEY, x + w * .31, h * .4, z + .218, .104, .104, .08)
+    block(WHITE, x, h * .83 + .37, z + .11, w + .23, .12, .23)
+    for f in 0..3 {
+        block(f == 0 ? WHITE : SUNSTONE, x, -.042 - real(f) * .139, z +
+                .22 + .19 * real(f), w + .32 + .1 * real(f), .155, .35)
+    }
+}
+
+fn awning(x: real, y: real, z: real, w: real, c: int) {
+    let pieces = 9
+    let bw = w / real(pieces)
+    for j in 0..pieces {
+        let px = x - w * .5 + (real(j) + .5) * bw
+        let dye = j % 2 == 0 ? c : WHITE
+        piece(BLOCK, dye, px, y - .12, z + .47, bw + .008, .075, .94, .0, .24)
+        block(dye, px, y - .321, z + .921, bw, .17, .055)
+        ball(dye, px, y - .387, z + .92, bw, .105, .055)
+    }
+    twig(WOOD, x - w * .47, y - .6, z, x - w * .47, y - .27, z + .9, .047)
+    twig(WOOD, x + w * .47, y - .6, z, x + w * .47, y - .27, z + .9, .047)
+}
+
+fn ledge(x: real, y: real, z: real, w: real, c: int) {
+    block(PLASTER, x, y, z + .37, w + .2, .14, .81)
+    block(c, x, y + .57, z + .72, w, .067, .077)
+    for i in 0..=8 {
+        block(c, x + w * (real(i) / 8.0 - .5), y + .32, z + .72, .041, .5, .041)
+    }
+    for i in 0..2 {
+        let px = x + (i == 0 ? -.5 : .5) * w
+        block(c, px, y + .57, z + .39, .061, .071, .68)
+        twig(WOOD, px, y - .51, z + .05, px, y - .055, z + .56, .082)
+    }
+}
+
+fn roof(w: real, d: real, h: real, peak: real, style: int) {
+    let red = paintRoof(style)
+    let low = shadeRoof(style)
+    let r = d * .5 + .24
+    let pitch = atan2(peak, r)
+    let slope = norm(peak, r)
+    let bw = w + .45
+    piece(GABLE, paintWall(style), .0, h + peak * .5, .0, w - .02, peak, d)
+    for side in 0..2 {
+        let s = side == 0 ? -1.0 : 1.0
+        let xz = s * r * .5
+        piece(BLOCK, low, .0, h + peak * .5 - .024, xz, bw, .154, slope, .0, s * pitch)
+        piece(BLOCK, red, .0, h + peak * .5 + .043, xz,
+            bw - .02, .11, slope + .018, .0, s * pitch)
+        let n = max(6, int(bw / .19))
+        for i in 0..=n {
+            let x = (real(i) / real(n) - .5) * (bw - .08)
+            let shade = rgb(red, style == 1 ? SKY : 0xff9a62,
+                .12 + .24 * gardenSeed.real())
+            piece(BARREL, shade, x, h + peak * .5 + .104, xz,
+                .116, slope + .069, .116, .0, QUARTER + s * pitch)
+        }
+        for j in 1..int(slope / .42) + 1 {
+            let t = real(j) * .42 / slope
+            piece(BLOCK, rgb(red, low, .35), .0, h + peak * (1.0 - t) +
+                    .14, s * r * t, bw, .026, .031, .0, pitch * s)
+        }
+        block(low, .0, h - .065, s * r, bw + .03, .135, .087)
+    }
+    piece(BARREL, rgb(red, WHITE, .14), .0, h + peak +
+            .139, .0, .23, bw + .2, .227, .0, .0, QUARTER)
+}
+
+fn floweringVine(x: real, y: real, z: real, w: real) {
+    twig(BRANCH, x, .0, z + .19, x - .16, y, z + .15, .055)
+    for k in 0..25 {
+        let a = real(k) / 24.0
+        let xx = x + .16 * gardenSeed.signed() + (a > .47 ? (a - .47) * w : .0)
+        let yy = y * min(.99, .16 + a * 1.66) + .22 * gardenSeed.signed()
+        let zz = z + .195 + gardenSeed.real() * .11
+        let r = .21 + gardenSeed.real() * .21
+        ball(k % 3 == 0 ? LEAF : DARK, xx, yy, zz, r * 1.5, r, r)
+        if k % 4 != 0 {
+            ball(k % 2 == 0 ? PETUNIA : ROSE, xx, yy +
+                    .065, zz + .102, r, r * .75, r * .83)
+        }
+    }
+}
+
+pub fn drawHouse(i: int) {
+    if i < 0 || i >= HOMES || !house[i].used {
+        return
+    }
+    modelOwner = i
+    gardenSeed.seed(1789 + i * 321 + roundSeed)
+    let style = house[i].style
+    let wood = paintTimber(style)
+    let hue = paintWall(style)
+    let turn = house[i].angle
+    let a = real(turn) * QUARTER
+    let x = houseX(i)
+    let z = houseZ(i)
+    let y = house[i].floorY
+    let w = real(turn % 2 == 0 ? house[i].w : house[i].d) * STEP - .16
+    let d = real(turn % 2 == 0 ? house[i].d : house[i].w) * STEP - .16
+    let h = walls(i)
+    let peak = ridge(i)
+    let tall = h > 3.18
+    let levels = tall ? 2 : 1
+    let fh = h / real(levels)
+    origin(x, y, z, a)
+    block(0xb98d72, .0, -1.05, .0, w + .088, 2.1, d + .088)
+    block(SUNSTONE, .0, -.054, .0, w + .19, .19, d + .19)
+    block(hue, .0, h * .5, .0, w, h, d)
+    block(PLASTER, .0, h - .13, .0, w + .077, .11, d + .077)
+    if tall {
+        block(rgb(hue, WHITE, .57), .0, fh, .0, w + .059, .087, d + .059)
+    }
+    let ft = d * .5
+    let entry = w > 2.65 ? -w * .22 : .0
+    door(entry, ft, wood, min(1.68, fh * .84), style != 2)
+    if w > 2.5 {
+        opening(w * .227, fh * .52, ft, min(.67, w * .19), wood, true)
+    }
+    if i % 3 == 0 || style == 2 {
+        awning(entry, fh - .075, ft, min(2.4, w * .91), style == 2 ? CLAY : wood)
+    }
+    else {
+        floweringVine(-w * .46, h - .122, ft, w * 1.54)
+    }
+    if tall {
+        let countW = w > 3.52 ? 3 : 2
+        for n in 0..countW {
+            let xx = w * ((real(n) + .5) / real(countW) - .5)
+            opening(xx, fh * 1.55, ft,
+                min(.632, w / real(countW) * .48), wood, i % 2 == 1)
+        }
+        if i % 2 == 0 && w > 2.66 {
+            ledge(.0, fh + .1, ft, w * .81, wood)
+        }
+    }
+    if w > 2.43 {
+        jar(w * .42, .036, ft + .228, .34, CLAY)
+    }
+    lamp(entry + .69, fh * .79, ft + .24, .76)
+    for side in 1..4 {
+        origin(x, y, z, a + real(side) * QUARTER)
+        let u = side == 2 ? w : d
+        let f = (side == 2 ? d : w) * .5
+        let n = u > 2.85 ? 2 : 1
+        for level in 0..levels {
+            for j in 0..n {
+                let xx = u * ((real(j) + .5) / real(n) - .5)
+                opening(xx, fh * (real(level) + .53), f, min(.642, u / real(n) * .44),
+                    wood, level == 0 && side == 1 && i % 3 == 1)
+            }
+        }
+        if side == 1 && style == 1 && u > 2.8 {
+            awning(.0, fh - .06, f, u * .74, wood)
+        }
+    }
+    origin(x, y, z, a)
+    if style == 1 && peak < .78 {
+        block(WHITE, .0, h + .04, .0, w + .21, .22, d + .21)
+        piece(DOME, 0x2e8fc9, .0, h + .156, .0,
+            min(w, d) * .78, peak * 1.62, min(w, d) * .78)
+        post(HONEY, .0, h + .16 + peak * 1.62, .0, .16, .28)
+    } else {
+        roof(w, d, h, peak, style)
+        let cx = w * .292
+        let cz = -d * .18
+        block(PLASTER, cx, h + peak + .17, cz, .4, .94, .39)
+        block(rgb(CLAY, PLASTER, .35), cx, h + peak + .645, cz, .51, .106, .5)
+        post(RUST, cx, h + peak + .79, cz, .23, .21)
+    }
+    modelOwner = -1
+}

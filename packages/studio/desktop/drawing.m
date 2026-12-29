@@ -21,15 +21,14 @@ NSString *VGLabel(NSString *value) {
     if (!value)
         return @"";
     NSArray *parts = [value componentsSeparatedByString:@"|"];
-    BOOL ru = [NSLocale.preferredLanguages.firstObject hasPrefix:@"ru"];
-    return parts[ru && parts.count > 1 ? 1 : 0];
+    return parts.firstObject;
 }
 
 NSString *VGTitle(const vg_frame *frame) {
     NSDictionary *data = VGMetadata();
     NSMutableArray *labels = [NSMutableArray arrayWithObject:VGLabel(data[@"name"])];
     if (!frame) {
-        [labels addObject:VGLabel(@"Stopped on a runtime error|Остановка после ошибки")];
+        [labels addObject:@"Stopped on a runtime error"];
         return [labels componentsJoinedByString:@"   ·   "];
     }
     NSArray *values = data[@"values"];

@@ -1,4 +1,5 @@
-// Veyra front end. Locations are one-based and refer to the unmodified source.
+// Syntax for editing and formatting. The production compiler parses in Veyra.
+// Locations are one-based. Positions refer to line-normalized input.
 export class Diagnostic extends SyntaxError {
   constructor(token, reason, code = 'V1001', hint) {
     super(reason)
@@ -150,7 +151,16 @@ function number(t) {
 }
 
 export function parse(source, file, layout) {
-  const input = lex(source, file)
+  return parseTokens(lex(source, file), layout)
+}
+
+// Editor tokens are immutable. Reuse them while the document is unchanged.
+// Consumers with comment tokens keep them for display, outside the syntax tree.
+export function syntaxTokens(tokens) {
+  return tokens.some(t => t.kind === 'comment') ? tokens.filter(t => t.kind !== 'comment') : tokens
+}
+
+export function parseTokens(input, layout) {
   let i = 0
   const peek = (n = 0) => input[i + n] || input.at(-1)
   const at = text => peek().text === text
@@ -244,6 +254,7 @@ export function parse(source, file, layout) {
         const prop = at('state') ? take('state') : name()
         a = node('member', prop, { a, prop: prop.text })
       } else if (eat('(')) {
+        const receiver = a.kind === 'member' && a.a.kind === 'id' ? a.a.t : null
         if (a.kind === 'member' && a.a.kind === 'id') {
           const key = a.a.name + '.' + a.prop
           a = idNode({ ...a.t, text: key })
@@ -257,7 +268,7 @@ export function parse(source, file, layout) {
           }
           return { label, x: expr() }
         })
-        a = node('call', a.t, { name: a.name, args })
+        a = node('call', a.t, { name: a.name, args, ...(receiver ? { receiver } : {}) })
       } else if (rank.has(t.text) && rank.get(t.text) >= min) {
         take()
         const b = expr(rank.get(t.text) + 1)
@@ -284,7 +295,39 @@ export function parse(source, file, layout) {
     take('=')
     return node(t.text, t, { id, ty, x: expr() })
   }
-  function block() {
+  function readBuffer(t, id, local) {
+    let byte = false,
+      ty = null
+    let size, initial, copies
+    if (eat(':')) {
+      byte = !!eat('byte')
+      ty = byte ? 'int' : type()
+      if (eat('[')) {
+        if (!at(']')) size = expr()
+        take(']')
+      }
+    }
+    if (eat('=')) {
+      take('[')
+      if (at(']')) fail(peek(), 'Provide at least one initial value.', 'V2603')
+      initial = [expr()]
+      if (eat(';')) copies = expr()
+      else while (eat(',') && !at(']')) initial.push(expr())
+      take(']')
+      size ??= copies ?? node('num', t, { type: 'integer', value: initial.length })
+    }
+    if (!size) fail(id, 'A buffer needs a fixed length or initial values.', 'V2603')
+    return node(local ? 'scratch' : 'buffer', t, {
+      id,
+      ty,
+      size,
+      fields: [],
+      byte,
+      initial,
+      copies,
+    })
+  }
+  function block(allowScratch = false) {
     layout?.blocks.add(peek().pos)
     take('{')
     const body = []
@@ -292,7 +335,34 @@ export function parse(source, file, layout) {
       if (peek().kind === 'end') fail(peek(), 'Unclosed block. Add }.')
       if (eat(';')) continue
       layout?.statements.add(peek().pos)
-      body.push(statement())
+      if (at('buffer')) {
+        const t = take(),
+          id = name()
+        if (!allowScratch)
+          fail(
+            id,
+            'Declare the local buffer before the first statement of a function or test.',
+            'V2610',
+          )
+        body.push(readBuffer(t, id, true))
+      } else if (at('scratch') && peek(1).kind === 'id') {
+        const t = take()
+        const id = name()
+        if (!allowScratch)
+          fail(id, 'Declare scratch buffers at the start of a function or test body.', 'V2610')
+        take(':')
+        const byte = !!eat('byte')
+        const ty = byte ? 'int' : type()
+        take('[')
+        if (at(']')) fail(id, 'Give this scratch buffer a fixed length.', 'V2613')
+        const size = expr()
+        take(']')
+        if (at('=')) fail(id, 'Scratch buffers start with zeroes.', 'V2616')
+        body.push(node('scratch', t, { id, byte, ty, size }))
+      } else {
+        allowScratch = false
+        body.push(statement())
+      }
       eat(';')
     }
     return body
@@ -439,7 +509,7 @@ export function parse(source, file, layout) {
         pub: true,
         params: [],
         ty: 'void',
-        body: block(),
+        body: block(true),
         test: title,
         samples,
       })
@@ -526,29 +596,7 @@ export function parse(source, file, layout) {
       const id = name()
       let ty = null,
         fields = []
-      let byte = false
-      if (t.text === 'buffer') {
-        let size, initial, copies
-        if (eat(':')) {
-          byte = !!eat('byte')
-          ty = byte ? 'int' : type()
-          if (eat('[')) {
-            if (!at(']')) size = expr()
-            take(']')
-          }
-        }
-        if (eat('=')) {
-          take('[')
-          if (at(']')) fail(peek(), 'Provide at least one initial value.', 'V2603')
-          initial = [expr()]
-          if (eat(';')) copies = expr()
-          else while (eat(',') && !at(']')) initial.push(expr())
-          take(']')
-          size ??= copies ?? node('num', t, { type: 'integer', value: initial.length })
-        }
-        if (!size) fail(id, 'A buffer needs a fixed length or initial values.', 'V2603')
-        return node('buffer', t, { id, ty, size, fields, byte, initial, copies })
-      }
+      if (t.text === 'buffer') return readBuffer(t, id, false)
       take('[')
       const size = expr()
       take(']')
@@ -561,7 +609,7 @@ export function parse(source, file, layout) {
         })
         if (!fields.length) fail(id, 'Declare at least one field.')
       }
-      return node(t.text, t, { id, ty, size, fields, byte })
+      return node(t.text, t, { id, ty, size, fields, byte: false })
     }
     if (t.text !== 'fn' && !flow)
       fail(t, 'Expected a top-level declaration such as fn, state, buffer or field.')
@@ -575,7 +623,7 @@ export function parse(source, file, layout) {
       return { id, ty, init }
     })
     const ty = eat('->') ? type(true) : 'void'
-    const body = eat('=') ? [node('return', t, { x: expr() })] : block()
+    const body = eat('=') ? [node('return', t, { x: expr() })] : block(!kernel && !flow)
     return node('fn', t, { id, pub, kernel, params, ty, body, ...(flow ? { flow } : {}) })
   }
   const defs = []

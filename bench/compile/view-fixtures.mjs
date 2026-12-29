@@ -9,7 +9,7 @@ buffer h: int[6]
 net N[2] { 3 tanh 1 sigmoid }
 pub fn main() -> int { h[2] = 42 return h[2] }
 `
-const charts = String.raw`view "  Высота \u2605 \ud83c\udfc1  " = heatmap(h, W, h.len / W)
+const charts = String.raw`view "  Αβγδεζ \u2605 \ud83c\udfc1  " = heatmap(h, W, h.len / W)
 view "Path" = path(P.x, P.y)
 view "Cloud" = scatter(P.y, P.x)
 view "Trace" = plot(h)
@@ -33,7 +33,7 @@ export function viewFixtures(engine, put) {
   const parsed = instantiate(rich)
   assert.deepEqual(parsed.manifest.views, compile(source).manifest.views)
   assert.equal(parsed.call('main'), 42)
-  assert.equal(parsed.manifest.views[0].title, 'Высота ★ 🏁')
+  assert.equal(parsed.manifest.views[0].title, 'Αβγδεζ ★ 🏁')
   assert.deepEqual(engine.compile(source).bytes, stripped)
   put('views.vey', source)
   put('charts.wasm', rich)

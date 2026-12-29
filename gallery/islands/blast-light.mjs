@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../../packages/engine/render/index.mjs'
 import { rng, tau } from '../paint.mjs'
 
 // A copper cage with a light stone inside. Draw each lit charge with a
@@ -62,10 +62,12 @@ export function sprayPattern() {
 
 export function lights(scene, app, reduce) {
   const { a, e } = app
-  const charge = new T.InstancedMesh(
-    new T.BoxGeometry(),
-    new T.ShaderMaterial({
+  const charge = new R.Instances(
+    R.box(),
+    new R.Program({
       vertexShader: `
+      attribute mat4 instanceMatrix;
+      attribute vec3 instanceColor;
       varying vec2 cell;
       varying float light;
       varying float spark;
@@ -81,24 +83,25 @@ export function lights(scene, app, reduce) {
     12,
   )
   charge.frustumCulled = false
-  const matrix = new T.Matrix4(),
-    col = new T.Color()
+  const matrix = new R.Mat4(),
+    col = new R.RGB()
   charge.setColorAt(0, col)
   scene.add(charge)
   const size = puffCount,
     max = size * 27
-  const rock = new T.IcosahedronGeometry(1, 0)
-  const g = new T.InstancedBufferGeometry()
+  const rock = R.icosahedron(1, 0)
+  const g = new R.Geometry()
+  g.setIndex(rock.index)
   g.setAttribute('position', rock.attributes.position)
   g.setAttribute('normal', rock.attributes.normal)
   const sprays = sprayPattern()
-  const data = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4)
-  data.setUsage(T.DynamicDrawUsage)
-  g.setAttribute('spray', new T.InstancedBufferAttribute(sprays, 4))
+  const data = new R.InstanceAttribute(new Float32Array(max * 4), 4)
+  data.setUsage(R.DynamicDrawUsage)
+  g.setAttribute('spray', new R.InstanceAttribute(sprays, 4))
   g.setAttribute('burst', data)
-  const plumes = new T.Mesh(
+  const plumes = new R.Mesh(
     g,
-    new T.ShaderMaterial({
+    new R.Program({
       transparent: true,
       depthWrite: false,
       vertexShader: vapour,
@@ -198,13 +201,13 @@ export function shards(scene, app, palette) {
   const paths = a._seq_paths_data
   const payload = new Uint8Array(paths.buffer, paths.byteOffset, paths.byteLength)
   const uniforms = { seconds: { value: 0 }, palette }
-  const geometry = new T.InstancedBufferGeometry()
-  const records = new T.InstancedInterleavedBuffer(payload, 8).setUsage(T.DynamicDrawUsage)
-  geometry.setAttribute('origin', new T.InterleavedBufferAttribute(records, 4, 0))
-  geometry.setAttribute('launch', new T.InterleavedBufferAttribute(records, 4, 4))
+  const geometry = new R.Geometry()
+  const records = new R.InstanceBuffer(payload, 8).setUsage(R.DynamicDrawUsage)
+  geometry.setAttribute('origin', records.field(4, 0))
+  geometry.setAttribute('launch', records.field(4, 4))
   geometry.setAttribute(
     'position',
-    new T.Float32BufferAttribute(
+    new R.FloatAttribute(
       [-1, -1, -1, 1, -1, -1, 1, 1, -1, -1, 1, -1, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1].map(
         n => n * 0.5,
       ),
@@ -215,12 +218,12 @@ export function shards(scene, app, palette) {
     0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5, 3, 7, 6, 3, 6, 2, 0, 1,
     5, 0, 5, 4,
   ])
-  const material = new T.ShaderMaterial({
+  const material = new R.Program({
     uniforms,
     vertexShader: pathVertex,
     fragmentShader: pathColour,
   })
-  const stream = new T.Mesh(geometry, material)
+  const stream = new R.Mesh(geometry, material)
   stream.frustumCulled = false
   scene.add(stream)
   let previous = 0

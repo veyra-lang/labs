@@ -1,5 +1,5 @@
-// ПРЕДЕЛ НЕБА • Рой над океаном.
-// Размер роя задаёт среда при сборке модуля.
+// Skyline Rush • A swarm over the ocean.
+// The host sets the swarm size when it compiles the module.
 const PERIOD = 1240.0
 
 field spark[MOTES] {
@@ -19,7 +19,7 @@ state lit = 0
 
 rng seed = xorshift32(8333)
 
-// Обновляем список ярких точек только при смене режима.
+// Refresh the list of bright particles only when the mode changes.
 pub fn selectLights(thrust: bool) {
     if thrust {
         bright = strong & (rare | trail) & !dim
@@ -68,8 +68,8 @@ pub fn create() {
     selectLights(false)
 }
 
-// Независимые частицы. Компилятор объединяет четыре итерации.
-// Воздушный поток, пружина к своей ленте и возмущение от корабля.
+// The compiler groups four independent particle updates into one vector.
+// Combine the slipstream, a spring to the home lane and the ship’s wake.
 pub fn drift(dt: real, t: real, shipX: real,
     shipY: real, travelled: real, power: real) {
     let wind = 4.0 * sin(t * 0.65)

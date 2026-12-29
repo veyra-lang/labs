@@ -57,6 +57,7 @@ export const configs = [
       ...files('index'),
       'cli.mjs',
       'transport.mjs',
+      'protocol.mjs',
       'worker.mjs',
       'tools.mjs',
       'compare.mjs',
@@ -165,23 +166,36 @@ export const configs = [
   {
     id: 'studio',
     description:
-      'Visual Veyra editors for 2D and 3D games. Export HTML, C11, macOS apps and Godot 4.8 projects.',
-    bin: { 'veyra-studio': './cli.mjs' },
-    files: [...files('index'), 'standalone.mjs', 'cli.mjs', 'gen', 'desktop', 'app', 'godot'],
+      'Veyra Studio for 2D and 3D games. Inspect replays with an agent. Export web, desktop and mobile projects.',
+    bin: {
+      'veyra-studio': './cli.mjs',
+      'veyra-ports': './ports/cli.mjs',
+      'veyra-playtest': './agent/cli.mjs',
+    },
+    files: [
+      ...files('index'),
+      'standalone.mjs',
+      'cli.mjs',
+      'gen',
+      'desktop',
+      'app',
+      'godot',
+      'ports',
+      'agent',
+    ],
     dependencies: { ...core, '@veyra-lang/engine': version, fflate: root.devDependencies.fflate },
     exports: {
       '.': output(),
       './desktop': output('desktop/index'),
       './godot': output('godot/index'),
+      './ports': output('ports/index'),
     },
   },
   {
     id: 'engine',
     description:
-      'Veyra game runtime for browser and native simulation, with a Three.js terrain adapter.',
+      'Veyra Engine runtime for 2D and 3D games, with its own renderer, terrain, simulation and replay tools.',
     dependencies: { ...core, fflate: root.devDependencies.fflate },
-    peerDependencies: { three: '>=0.187.0 <0.189.0', '@types/three': '>=0.187.0 <0.189.0' },
-    peerDependenciesMeta: { '@types/three': { optional: true } },
     files: [
       ...files('index', 'runtime', 'scene', 'templates', 'terrain', 'view', 'motion', 'compare'),
       'render3.mjs',
@@ -199,9 +213,21 @@ export const configs = [
       'rollback',
       'tiles',
       'mesh',
+      'render',
+      'island',
+      'lighting',
+      'character',
+      'gamepad',
     ],
     exports: {
       '.': output(),
+      './render': output('render/index'),
+      './island': output('island/index'),
+      './lighting': output('lighting/index'),
+      './character': output('character/index'),
+      './character/view': output('character/view'),
+      './gamepad': output('gamepad/index'),
+      './gamepad.vey': './gamepad/gamepad.vey',
       './terrain': output('terrain'),
       './physics': output('physics/index'),
       './assets': output('assets/index'),
@@ -251,6 +277,11 @@ export function manifest({
   peerDependenciesMeta,
 }) {
   const name = '@veyra-lang/' + id
+  const games = id === 'engine' || id === 'studio'
+  const project = games ? 'engine' : 'labs'
+  const source = games
+    ? { ...repository, url: 'https://github.com/veyra-lang/engine.git' }
+    : repository
   return {
     name,
     version: release.packages[id] ?? version,
@@ -258,9 +289,9 @@ export function manifest({
     type: 'module',
     license,
     engines,
-    homepage,
-    repository: id === 'veyra' ? repository : { ...repository, directory: 'packages/' + id },
-    bugs: { url: 'https://github.com/veyra-lang/labs/issues' },
+    homepage: games ? 'https://veyra-lang.github.io/engine/' : homepage,
+    repository: id === 'veyra' ? repository : { ...source, directory: 'packages/' + id },
+    bugs: { url: 'https://github.com/veyra-lang/' + project + '/issues' },
     exports: { ...exports, './package.json': './package.json' },
     bin,
     dependencies,

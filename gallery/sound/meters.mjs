@@ -24,7 +24,7 @@ function canvas(node, ratio) {
 }
 
 export function meters(app, offset = () => 0) {
-  const { a, get, $, tr } = app
+  const { a, get, $ } = app
   const chart = surface(192, 171)
 
   function prepare() {
@@ -58,7 +58,7 @@ export function meters(app, offset = () => 0) {
       const label = ticks.children[i] ?? document.createElement('span')
       label.textContent =
         String(+(offset() + (i * get('length')) / 96000).toFixed(offset() >= 100 ? 0 : 2)) +
-        (i === 4 ? tr(' с', ' s') : '')
+        (i === 4 ? ' s' : '')
       if (!label.parentNode) ticks.append(label)
     }
   }
@@ -103,11 +103,7 @@ export function meters(app, offset = () => 0) {
       g.fillStyle = '#fffb'
       g.fillRect(x, 0, 1, h)
       g.fillRect(0, y, w, 1)
-      const tag =
-        (offset() + hover.frame / 24000).toFixed(2) +
-        tr(' с  ', ' s  ') +
-        hover.hz +
-        tr(' Гц', ' Hz')
+      const tag = (offset() + hover.frame / 24000).toFixed(2) + ' s  ' + hover.hz + ' Hz'
       g.font = '500 11px Plex,monospace'
       const label = g.measureText(tag).width + 14
       const left = clamp(x + 9, 0, w - label),

@@ -146,8 +146,8 @@ import { readDictionary, saveDictionary, dictionaryLimit } from '../gallery/voic
 const encoded = data => new TextEncoder().encode(JSON.stringify(data))
 const words = () => {
   const names = Array(8).fill(null)
-  names[0] = ['Rio', 'Español']
-  names[7] = ['Река', 'Русский']
+  names[0] = ['Rio', 'Spanish']
+  names[7] = ['\u4eac\u90fd', 'Japanese']
   return names
 }
 function enrol(vm, mode) {
@@ -232,7 +232,7 @@ test('Reject damaged imports and discarded previews without changing even one by
     f => (f.words[0].language = 'L'.repeat(25)),
     f => (f.words[1].slot = 0),
     f => (f.words[1].slot = 8),
-    f => Object.assign(f.words[1], { word: 'RIO', language: 'Español' }),
+    f => Object.assign(f.words[1], { word: 'RIO', language: 'Spanish' }),
     f => f.words[0].examples.push(f.words[0].examples[0]),
     f => f.words[1].examples[0].pop(),
     f => (f.words[1].examples[0][18] = null),

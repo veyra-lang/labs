@@ -7,63 +7,33 @@ import { clamp, shape, line, circle, download, tau, txt, rect } from '../paint.m
 
 const STORAGE = 'skyloam.1.'
 const tools = [11, 9, 10, 12, 14, 4, 3, 1]
-const names = [
-  [
-    'Воздух',
-    'Дёрн',
-    'Глина',
-    'Базальт',
-    'Древесина',
-    'Хвоя',
-    'Рыжая листва',
-    'Медь',
-    'Кристалл',
-    'Настил',
-    'Кладка',
-    'Проводник',
-    'Ветряк',
-    'Маяк',
-    'Фонарь',
-    'Черепица',
-    'Штукатурка',
-    'Песок',
-    'Цветы',
-    'Основание',
-    'Листва',
-    'Саженец',
-    'Синяя крыша',
-    'Мел',
-    'Янтарь',
-    'Корень',
-  ],
-  [
-    'Air',
-    'Turf',
-    'Clay',
-    'Basalt',
-    'Timber',
-    'Needles',
-    'Autumn leaves',
-    'Copper',
-    'Crystal',
-    'Deck',
-    'Masonry',
-    'Conduit',
-    'Turbine',
-    'Beacon',
-    'Lantern',
-    'Roof tile',
-    'Plaster',
-    'Sand',
-    'Flowers',
-    'Socket',
-    'Leaves',
-    'Sapling',
-    'Blue tile',
-    'Chalk',
-    'Amber',
-    'Root',
-  ],
+const items = [
+  'Air',
+  'Turf',
+  'Clay',
+  'Basalt',
+  'Timber',
+  'Needles',
+  'Autumn leaves',
+  'Copper',
+  'Crystal',
+  'Deck',
+  'Masonry',
+  'Conduit',
+  'Turbine',
+  'Beacon',
+  'Lantern',
+  'Roof tile',
+  'Plaster',
+  'Sand',
+  'Flowers',
+  'Socket',
+  'Leaves',
+  'Sapling',
+  'Blue tile',
+  'Chalk',
+  'Amber',
+  'Root',
 ]
 const recipes = [
   [9, 8, [[4, 1]]],
@@ -220,11 +190,10 @@ function blockIcon(id) {
 
 export default function make(app) {
   document.body.classList.add('isles')
-  const { a, e, get, tr, keys, vm, $, c } = app
+  const { a, e, get, keys, vm, $, c } = app
   const view = buildScene(app),
     world = view.world,
     log = new BrushLog(vm)
-  const items = app.labels(names[0], names[1])
   const touch = matchMedia('(pointer:coarse)').matches || innerWidth < 700
   const capture = new URLSearchParams(location.search).has('capture')
   const msg = app.say
@@ -248,37 +217,34 @@ export default function make(app) {
     savedAt = 0,
     seenWin = false
   $('pause').hidden = true
-  app.markup(
-    root,
-    tr => `
+  root.innerHTML = `
     <div class="chapter" id="chapter">
-      <h1>${tr('Сады ветра', 'Skyloam')}</h1>
-      <p>${tr('Научи ветер огибать скалы. Пролети на планере между островами и верни цветы в сады.', 'Bend the wind around the cliffs. Ride it to three islands and bring their gardens back to life.')}</p>
+      <h1>Skyloam</h1>
+      <p>Bend the wind around the cliffs. Ride it to three islands and bring their gardens back to life.</p>
       <div class="chap-line"></div>
-      <button id="windRoad">${tr('Воздушная почта', 'Wind Roads')}</button>
-      <button id="continueGame">${tr('Продолжить', 'Continue')}</button>
-      <button id="adventure">${tr('Экспедиция', 'Expedition')}</button>
-      <button id="shatter">${tr('Взорвать мир', 'Shatter world')}</button>
-      <button id="creative">${tr('Свободное строительство', 'Free build')}</button>
-      <form id="world-settings"><label for="key">${tr('Номер мира', 'World seed')}</label><input id="key" type="number" min="1" max="9999999" value="902"></form>
-      <button class="fine" id="import">${tr('Открыть файл мира', 'Open saved world')}</button>
+      <button id="windRoad">Wind Roads</button>
+      <button id="continueGame">Continue</button>
+      <button id="adventure">Expedition</button>
+      <button id="shatter">Shatter world</button>
+      <button id="creative">Free build</button>
+      <form id="world-settings"><label for="key">World seed</label><input id="key" type="number" min="1" max="9999999" value="902"></form>
+      <button class="fine" id="import">Open saved world</button>
       <input id="file" type="file" hidden accept=".skyloam,.json">
     </div>
     <div class="hud-isle" id="hud-isle" hidden>
-      <div class="mission"><b id="objective"></b><span id="tip"></span><button id="tipGuide">${tr('Как играть', 'Field notes')}</button></div>
+      <div class="mission"><b id="objective"></b><span id="tip"></span><button id="tipGuide">Field notes</button></div>
       <div id="bearing"></div>
-      <div id="isle-actions"><button id="book">${tr('Рюкзак', 'Pack')} <kbd>E</kbd></button><button id="map">${tr('Карта', 'Map')} <kbd>M</kbd></button><button id="buildBlast" hidden>${tr('Взрыв', 'Blast')} <kbd>G</kbd></button><button id="stow">${tr('Меню', 'Menu')}</button></div>
+      <div id="isle-actions"><button id="book">Pack <kbd>E</kbd></button><button id="map">Map <kbd>M</kbd></button><button id="buildBlast" hidden>Blast <kbd>G</kbd></button><button id="stow">Menu</button></div>
       <div class="aim"></div><div id="progress-isle"></div><div id="mark"></div>
       <div id="joystick" hidden><span></span></div><div id="holding"></div><div id="pocket"></div><div id="energy"><b></b></div>
       <div id="keyline"></div>
       <div id="touch-isle">
-        <button id="jump">${tr('Прыжок', 'Jump')}</button><button id="lower">↓</button>
-        <button id="dig">${tr('Добыть', 'Mine')}</button><button id="place">${tr('Ставить', 'Place')}</button>
-        <button id="walkway">${tr('Мост', 'Bridge')}</button>
+        <button id="jump">Jump</button><button id="lower">↓</button>
+        <button id="dig">Mine</button><button id="place">Place</button>
+        <button id="walkway">Bridge</button>
       </div>
     </div>
-    <div id="journal" class="journal" hidden><div class="paper" id="paper"></div></div>`,
-  )
+    <div id="journal" class="journal" hidden><div class="paper" id="paper"></div></div>`
   const voyage = windRoads(app, view, change, title)
   const blast = demolition(app, view, colors, log, change, title)
   $('shatter').onclick = () => {
@@ -308,6 +274,7 @@ export default function make(app) {
   function change(next) {
     const was = mode
     mode = next
+    view.display.pause()
     if (next !== 'live') $('message').hidden = true
     document.body.dataset.view = next
     inputOff()
@@ -352,12 +319,11 @@ export default function make(app) {
       const data = archive(vm, world)
       localStorage.setItem(STORAGE + storage, data)
       localStorage.setItem(STORAGE + 'last', storage)
-      if (!silent) msg(tr('Мир сохранён на устройстве.', 'World saved on this device.'))
+      if (!silent) msg('World saved on this device.')
       saveClock = 0
       return true
     } catch {
-      if (!silent)
-        msg(tr('Мало места. Сохрани мир файлом.', 'Storage full. Export a save file instead.'))
+      if (!silent) msg('Storage full. Export a save file instead.')
     }
   }
   function title() {
@@ -383,19 +349,19 @@ export default function make(app) {
       view.redraw(true)
       change('live')
     } catch (err) {
-      msg(tr('Не удалось прочитать файл мира.', 'Could not load this save.') + ' ' + err.message)
+      msg('Could not load this save.' + ' ' + err.message)
     }
   }
   function start(slot) {
     const previous = local(slot)
     if (previous) {
       page(
-        tr => [
-          tr('Сохранённый мир', 'Saved world'),
-          `<p>${tr('У этого режима уже есть сохранение. Новый мир заменит его.', 'This mode has a save. Starting over replaces it.')}</p>
-        <button id="resumeOld">${tr('Продолжить', 'Continue')}</button>
-        <button id="startOver">${tr('Заменить мир', 'Start over')}</button>
-        <button id="cancelSave">${tr('Назад', 'Back')}</button>`,
+        () => [
+          'Saved world',
+          `<p>This mode has a save. Starting over replaces it.</p>
+        <button id="resumeOld">Continue</button>
+        <button id="startOver">Start over</button>
+        <button id="cancelSave">Back</button>`,
         ],
         true,
         'confirm',
@@ -416,64 +382,51 @@ export default function make(app) {
     const file = $('file').files[0]
     $('file').value = ''
     if (!file) return
-    if (file.size > 3800000) return msg(tr('Слишком большой файл', 'File too large'))
+    if (file.size > 3800000) return msg('File too large')
     const text = await file.text()
     try {
       const data = JSON.parse(text)
       if (data?.format === voyageKey) {
-        if (
-          localStorage.getItem(voyageKey) &&
-          !confirm(tr('Заменить маршрут полёта?', 'Replace the flight save?'))
-        )
-          return
+        if (localStorage.getItem(voyageKey) && !confirm('Replace the flight save?')) return
         storage = ''
         voyage.start(1, text)
         return
       }
       const mode = data?.values?.creative ? 'free' : 'expedition'
-      if (
-        local(mode) &&
-        !confirm(tr('Заменить сохранение в этом режиме?', 'Replace the save for this mode?'))
-      )
-        return
+      if (local(mode) && !confirm('Replace the save for this mode?')) return
       open(mode, text)
     } catch {
-      msg(tr('Нужен файл .skyloam', 'Expected a .skyloam file'))
+      msg('Expected a .skyloam file')
     }
   }
   function page(render, dark, kind) {
     if (mode !== kind) change(kind)
     const book = $('paper')
     book.className = 'paper' + (dark ? ' pages' : '')
-    app.markup(book, tr => {
-      const [heading, body] = render(tr)
-      const html =
-        kind === 'map' && !touch
-          ? body.replace('«Мост»', 'Q').replace('use Bridge', 'press Q')
-          : body
-      return `<div class="paper-top"><h2>${heading}</h2><button id="islandLang" title="${tr('Перейти на английский', 'Switch to Russian')}">${tr('EN', 'RU')}</button></div>${html}`
-    })
-    $('islandLang').onclick = () => $('lang').click()
+    const [heading, body] = render()
+    const html = kind === 'map' && !touch ? body.replace('use Bridge', 'press Q') : body
+    book.innerHTML = `<div class="paper-top"><h2>${heading}</h2></div>${html}`
+
     if (kind !== 'confirm') {
       const close = document.createElement('button')
       close.id = 'exitBook'
       close.textContent = '×'
-      close.setAttribute('aria-label', tr('Закрыть', 'Close'))
+      close.setAttribute('aria-label', 'Close')
       close.onclick = () => change('live')
       book.appendChild(close)
     }
   }
   function menu() {
     page(
-      tr => [
-        tr('Привал', 'Camp'),
-        `<p>${tr('Мир', 'World')} ${get('worldSeed')} · ${get('creative') ? tr('Строительство', 'Free build') : tr('Экспедиция', 'Expedition')} · ${Math.floor(get('travel'))} m</p>
-      <button id="continue">${tr('Продолжить', 'Resume')}</button>
-      <button id="save">${tr('Сохранить', 'Save here')}</button>
-      <button id="export">${tr('Скачать мир', 'Export world')}</button>
-      <button id="guide">${tr('Карта и управление', 'Map and controls')}</button>
-      <button id="backHome">${tr('К стартовому острову', 'Return to camp')}</button>
-      <button id="leave">${tr('Сохранить и выйти', 'Save and exit')}</button>`,
+      () => [
+        'Camp',
+        `<p>World ${get('worldSeed')} · ${get('creative') ? 'Free build' : 'Expedition'} · ${Math.floor(get('travel'))} m</p>
+      <button id="continue">Resume</button>
+      <button id="save">Save here</button>
+      <button id="export">Export world</button>
+      <button id="guide">Map and controls</button>
+      <button id="backHome">Return to camp</button>
+      <button id="leave">Save and exit</button>`,
       ],
       true,
       'menu',
@@ -489,10 +442,7 @@ export default function make(app) {
     }
     $('leave').onclick = () => {
       if (store()) title()
-      else
-        msg(
-          tr('Не удалось сохранить. Скачай копию мира.', 'Could not save. Export the world first.'),
-        )
+      else msg('Could not save. Export the world first.')
     }
   }
   function toggle() {
@@ -535,31 +485,25 @@ export default function make(app) {
       items[slots[chosen]] + (get('brush') ? ' · ' + (2 * get('brush') + 1) + '³' : '')
     $('lower').hidden = !get('creative')
     $('keyline').textContent = get('creative')
-      ? tr(
-          'WASD — движение    ·    Пробел / Shift — высота    ·    V — кисть    ·    Z / X — отмена / повтор    ·    T — день и ночь',
-          'WASD move    ·    Space / Shift altitude    ·    V brush    ·    Z / X undo / redo    ·    T day or night',
-        )
-      : tr(
-          'WASD — движение    ·    Пробел — прыжок    ·    ЛКМ — добыть    ·    ПКМ — ставить    ·    Q — мост    ·    Shift — край    ·    R — домой',
-          'WASD move    ·    Space jump    ·    Hold left to mine    ·    Right to place    ·    Q bridge    ·    Shift edge guard    ·    R home',
-        )
+      ? 'WASD move    ·    Space / Shift altitude    ·    V brush    ·    Z / X undo / redo    ·    T day or night'
+      : 'WASD move    ·    Space jump    ·    Hold left to mine    ·    Right to place    ·    Q bridge    ·    Shift edge guard    ·    R home'
   }
   function pack() {
     const free = !!get('creative')
     page(
-      tr => [
-        tr('Рюкзак', 'Pack'),
+      () => [
+        'Pack',
         `
       <div class="col-book">
         <div>
-          <h3>${tr('Материалы', 'Materials')}</h3>
+          <h3>Materials</h3>
           <div class="stock" id="stock"></div>
-          <p>${tr('Выбери материал, чтобы взять его в руку.', 'Select a material to equip it.')}</p>
+          <p>Select a material to equip it.</p>
           <p id="inspect">${items[slots[chosen]]}</p>
-          <p>${tr('Кирка', 'Pickaxe')} · ${['I', 'II', 'III'][get('pickLevel') - 1]}   ${get('glider') ? tr(' / Планер', ' / Glider') : ''}</p>
+          <p>Pickaxe · ${['I', 'II', 'III'][get('pickLevel') - 1]}   ${get('glider') ? ' / Glider' : ''}</p>
         </div>
         <div>
-          <h3>${free ? tr('Мастерская', 'Free build') : tr('Рецепты', 'Recipes')}</h3>
+          <h3>${free ? 'Free build' : 'Recipes'}</h3>
           <div id="recipes"></div>
         </div>
       </div>`,
@@ -581,13 +525,13 @@ export default function make(app) {
     }
     if (free) {
       $('recipes').innerHTML =
-        `<p>${tr('Запасы не ограничены. Нажми F для полёта. Пробел поднимает, Shift опускает. V меняет размер кисти. Z отменяет мазок, X восстанавливает.', 'Unlimited stock. F toggles flight. Space ascends, Shift descends. V switches brush size. Z undoes a stroke and X reapplies it.')}</p>`
+        `<p>Unlimited stock. F toggles flight. Space ascends, Shift descends. V switches brush size. Z undoes a stroke and X reapplies it.</p>`
       for (const [text, fn] of [
-        [tr('Сменить кисть', 'Change brush'), radius],
-        [tr('Полёт', 'Toggle flight'), flight],
-        [tr('Время суток', 'Day or night'), day],
-        [tr('Отменить', 'Undo'), () => undo(true)],
-        [tr('Повторить', 'Redo'), () => undo(false)],
+        ['Change brush', radius],
+        ['Toggle flight', flight],
+        ['Day or night', day],
+        ['Undo', () => undo(true)],
+        ['Redo', () => undo(false)],
       ]) {
         const b = document.createElement('button')
         b.className = 'recipe'
@@ -600,7 +544,7 @@ export default function make(app) {
       }
       return
     }
-    const names = tr(['Кирка II', 'Кирка III', 'Планер'], ['Pickaxe II', 'Pickaxe III', 'Glider'])
+    const names = ['Pickaxe II', 'Pickaxe III', 'Glider']
     recipes.forEach(([id, count, costs], i) => {
       const b = document.createElement('button')
       b.className = 'recipe'
@@ -613,12 +557,12 @@ export default function make(app) {
       b.disabled =
         !!done || costs.some(([k, v]) => a.bag[k] < v) || (i === 5 && get('pickLevel') !== 2)
       const materials = costs.map(([k, v]) => items[k] + ' ' + a.bag[k] + '/' + v).join(' · ')
-      b.innerHTML = `<div><b>${label}</b><span>${materials}${i === 5 && get('pickLevel') < 2 ? ' · ' + names[0] : ''}</span></div><em>${done ? '✓' : b.disabled ? '' : tr('Сделать', 'Craft')}</em>`
+      b.innerHTML = `<div><b>${label}</b><span>${materials}${i === 5 && get('pickLevel') < 2 ? ' · ' + names[0] : ''}</span></div><em>${done ? '✓' : b.disabled ? '' : 'Craft'}</em>`
       b.onclick = () => {
         if (e.craft(i)) {
           pack()
           refreshPocket()
-          msg(tr('Готово · ', 'Made · ') + label)
+          msg('Made · ' + label)
         }
       }
       $('recipes').append(b)
@@ -626,21 +570,21 @@ export default function make(app) {
   }
   function map() {
     page(
-      tr => [
-        tr('Полевой журнал', 'Field notes'),
+      () => [
+        'Field notes',
         `
     <div class="col-book">
-      <div><canvas class="map" id="arch" width="640" height="640"></canvas><p>${tr('Треугольник — ты. Круги — маяки.', 'The triangle marks your position. Circles mark beacons.')}</p>
-        <p>${tr('Установлено блоков', 'Placed')} ${get('built')} · ${tr('Добыто', 'Mined')} ${get('harvested')} · ${tr('Рецепты', 'Crafts')} ${get('recipes')}</p></div>
+      <div><canvas class="map" id="arch" width="640" height="640"></canvas><p>The triangle marks your position. Circles mark beacons.</p>
+        <p>Placed ${get('built')} · Mined ${get('harvested')} · Crafts ${get('recipes')}</p></div>
       <div>
-        <h3>${tr('Верни свет трём маякам', 'Relight three beacons')}</h3>
-        <p>${tr('1. Поставь проводник в разрыв между мельницей и маяком на родном острове. Для работы ветряка нужно открытое небо.', '1. Place a conduit in the gap between the mill and the home beacon. Turbines need clear sky above the base.')}</p>
-        <p>${tr('2. Руби стволы и добывай базальт, медь и кристаллы в каменных жилах. Открой рюкзак и собери настил, ветряк и семь проводников на каждый остров.', '2. Mine trees and rock outcrops for timber, basalt, copper and crystals. Craft decking, a turbine and seven conduits per island.')}</p>
-        <p>${tr('3. Иди на север и на восток. У края смотри в сторону острова и нажимай «Мост», чтобы выложить до семи блоков настила. Пройди вперёд и повтори.', '3. Head north and east. Face the island at the edge and use Bridge to lay up to seven deck blocks. Walk forward and repeat.')}</p>
-        <p>${tr('4. Поставь ветряк на янтарную метку в начале дорожки. Соедини его с маяком по золотым плитам. Соседи соединяются гранями.', '4. Put the turbine on the amber marker. Follow the gold sockets to the beacon. Connections run through touching faces.')}</p>
-        <h3>${tr('В пути', 'Exploration')}</h3>
-        <p>${touch ? tr('Палец слева — движение. Проведи справа для обзора. Кнопки справа отвечают за прыжок, мост, добычу и строительство.', 'Drag on the left to walk. Swipe on the right to look. Use the buttons to jump, bridge, mine and place blocks.') : tr('Мышь или движение с зажатой левой кнопкой — обзор. WASD — ходьба. Ctrl — бег. Пробел — прыжок. Shift удержит на краю. E — рюкзак. Q — мост. R — домой.', 'Look with the mouse or drag. WASD walks. Ctrl runs. Space jumps. Shift stops at ledges. E opens your pack. Q builds a bridge. R returns home.')}</p>
-        <p>${tr('В воздухе удерживай прыжок с планером. Ветер восполняется на земле. Саженцы растут вдали от тебя. Падение вернёт на старт с вещами.', 'Hold jump in the air with a glider. Wind recharges on land. Saplings grow when you step away. Falling returns you home with your gear.')}</p>
+        <h3>Relight three beacons</h3>
+        <p>1. Place a conduit in the gap between the mill and the home beacon. Turbines need clear sky above the base.</p>
+        <p>2. Mine trees and rock outcrops for timber, basalt, copper and crystals. Craft decking, a turbine and seven conduits per island.</p>
+        <p>3. Head north and east. Face the island at the edge and use Bridge to lay up to seven deck blocks. Walk forward and repeat.</p>
+        <p>4. Put the turbine on the amber marker. Follow the gold sockets to the beacon. Connections run through touching faces.</p>
+        <h3>Exploration</h3>
+        <p>${touch ? 'Drag on the left to walk. Swipe on the right to look. Use the buttons to jump, bridge, mine and place blocks.' : 'Look with the mouse or drag. WASD walks. Ctrl runs. Space jumps. Shift stops at ledges. E opens your pack. Q builds a bridge. R returns home.'}</p>
+        <p>Hold jump in the air with a glider. Wind recharges on land. Saplings grow when you step away. Falling returns you home with your gear.</p>
       </div>
     </div>`,
       ],
@@ -690,7 +634,7 @@ export default function make(app) {
     if (get('creative')) {
       e.canFly.value = +!get('canFly')
       e.vy.value = 0
-      msg(get('canFly') ? tr('Полёт', 'Flying') : tr('Пешком', 'Walking'))
+      msg(get('canFly') ? 'Flying' : 'Walking')
     }
   }
   function undo(back) {
@@ -698,12 +642,9 @@ export default function make(app) {
     msg(
       log.apply(back)
         ? back
-          ? tr('Мазок отменён', 'Stroke undone')
-          : tr('Восстановлено', 'Redone')
-        : tr(
-            'Нет доступного мазка. Проверь, не стоишь ли ты внутри блока.',
-            'No available stroke. Check that you are clear of the edited cells.',
-          ),
+          ? 'Stroke undone'
+          : 'Redone'
+        : 'No available stroke. Check that you are clear of the edited cells.',
     )
   }
   function bridge() {
@@ -713,42 +654,30 @@ export default function make(app) {
     const n = e.bridge()
     msg(
       n > 0
-        ? tr('Настил +', 'Deck +') + n
+        ? 'Deck +' + n
         : n < 0
-          ? tr('Встань на твёрдый блок.', 'Stand on solid ground.')
+          ? 'Stand on solid ground.'
           : !a.bag[9] && !get('creative')
-            ? tr('Нужен настил. Открой рюкзак.', 'Craft decking in your pack.')
-            : tr('Подойди к краю и повернись к пропасти.', 'Move to the edge and face the gap.'),
+            ? 'Craft decking in your pack.'
+            : 'Move to the edge and face the gap.',
     )
     refreshPocket()
   }
-  const reasons = app.labels(
-    [
-      '',
-      'Место занято или защищено.',
-      'Слишком далеко.',
-      'Ты стоишь на месте блока.',
-      'Нет материала. Загляни в рюкзак.',
-      'Нужно твёрдое основание и открытое небо.',
-      'Ветряк нужен дальше от маяка.',
-      'Посади на траве или глине.',
-    ],
-    [
-      '',
-      'Occupied or protected.',
-      'Too far away.',
-      'Move clear of the block.',
-      'Out of stock. Open your pack.',
-      'Needs a solid base and open sky.',
-      'Build the turbine farther from the beacon.',
-      'Plant on grass or clay.',
-    ],
-  )
+  const reasons = [
+    '',
+    'Occupied or protected.',
+    'Too far away.',
+    'Move clear of the block.',
+    'Out of stock. Open your pack.',
+    'Needs a solid base and open sky.',
+    'Build the turbine farther from the beacon.',
+    'Plant on grass or clay.',
+  ]
   function action(dig, dt = 0) {
     fresh = false
     const target = e.aim()
     if (!target) {
-      if (!dig) msg(tr('Наведи прицел на грань блока.', 'Aim at a nearby block face.'))
+      if (!dig) msg('Aim at a nearby block face.')
       e.mining.value = 0
       return
     }
@@ -773,7 +702,7 @@ export default function make(app) {
       const drop = e.mine(x, y, z, dt)
       if (drop < 0) {
         cut = false
-        msg(tr('Основание маяка защищено.', 'Beacon hardware is protected.'))
+        msg('Beacon hardware is protected.')
       }
       if (drop > 0) {
         msg('+ ' + (drop === 7 ? 2 : 1) + '  ' + items[drop], 870)
@@ -796,43 +725,27 @@ export default function make(app) {
       `conic-gradient(#ffce60 ${get('mining') * 360}deg,transparent 0deg)`
     $('energy').firstChild.style.width = 100 * get('wind') + '%'
     const isFree = !!get('creative')
-    $('objective').textContent = isFree
-      ? tr('Свободное строительство', 'Free build')
-      : tr('Горящие маяки  ', 'Beacons lit  ') + n + ' / 3'
+    $('objective').textContent = isFree ? 'Free build' : 'Beacons lit  ' + n + ' / 3'
     const hint = isFree
       ? get('canFly')
-        ? tr('Полёт · F для посадки', 'Flying · F to land')
-        : tr('F — взлететь', 'F to fly')
+        ? 'Flying · F to land'
+        : 'F to fly'
       : get('buried') > 0
-        ? tr('Освободи небо над ветряком.', 'Clear the sky over the turbine.')
+        ? 'Clear the sky over the turbine.'
         : n === 0
-          ? tr('Поставь проводник в разрыв перед собой.', 'Place a conduit in the gap ahead.')
+          ? 'Place a conduit in the gap ahead.'
           : n < 3
-            ? tr(
-                'Собери ветряк. Построй мост к следующему острову.',
-                'Craft a turbine. Bridge to the next island.',
-              )
-            : tr(
-                'Все острова освещены. Мир открыт для строительства.',
-                'All beacons lit. Build wherever the wind takes you.',
-              )
-    $('tip').textContent =
-      touch && isFree
-        ? tr(
-            'Открой рюкзак для выбора блока или полёта.',
-            'Open the pack to choose a block or fly.',
-          )
-        : hint
+            ? 'Craft a turbine. Bridge to the next island.'
+            : 'All beacons lit. Build wherever the wind takes you.'
+    $('tip').textContent = touch && isFree ? 'Open the pack to choose a block or fly.' : hint
     const bearing = (get('yaw') / tau) * 8 + 8
-    $('bearing').textContent = tr(
-      ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'],
-      ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
-    )[Math.round(bearing) % 8]
+    $('bearing').textContent = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(bearing) % 8]
     const sub = document.createElement('small')
     sub.textContent = [get('px'), get('py'), get('pz')].map(v => Math.floor(v)).join('  ·  ')
     $('bearing').append(sub)
   }
   function update(dt) {
+    if (view.renderer.lost) return
     if (mode === 'blast') return blast.update(dt)
     if (mode === 'voyage') return voyage.update(dt)
     if (mode !== 'live') return
@@ -864,11 +777,11 @@ export default function make(app) {
         seenWin = true
         store()
         page(
-          tr => [
-            tr('Ветер вернулся', 'The wind returns'),
-            `<p>${tr('Свет всех трёх маяков виден над облаками.', 'All three beacons shine above the clouds.')}</p>
-          <p>${Math.floor(get('travel'))} m · ${get('built')} ${tr('блоков поставлено', 'blocks placed')} · ${get('recipes')} ${tr('рецептов', 'crafts')}</p>
-          <button id="stay">${tr('Продолжить строительство', 'Keep building')}</button>`,
+          () => [
+            'The wind returns',
+            `<p>All three beacons shine above the clouds.</p>
+          <p>${Math.floor(get('travel'))} m · ${get('built')} blocks placed · ${get('recipes')} crafts</p>
+          <button id="stay">Keep building</button>`,
           ],
           true,
           'win',
@@ -877,13 +790,10 @@ export default function make(app) {
       } else
         msg(
           event === 4
-            ? tr(
-                'Ветер вернул тебя домой. Вещи на месте.',
-                'The wind brought you home. Your pack is safe.',
-              )
+            ? 'The wind brought you home. Your pack is safe.'
             : event === 2
-              ? tr('Цепь разомкнута.', 'Connection lost.')
-              : tr('Маяк горит!', 'Beacon lit!'),
+              ? 'Connection lost.'
+              : 'Beacon lit!',
         )
     }
     saveClock += dt
@@ -999,32 +909,41 @@ export default function make(app) {
       cut = false
     }
   }
-  window.addEventListener('pagehide', () => {
+  c.addEventListener('webglcontextlost', () => {
+    inputOff()
+    msg('Graphics paused. Waiting for the display to recover.')
+  })
+  c.addEventListener('webglcontextrestored', () => {
+    msg('Graphics restored.')
+  })
+  window.addEventListener('pagehide', event => {
     if (mode !== 'title' && mode !== 'confirm') store()
+    view.display.pause()
+    if (event.isTrusted && !event.persisted) {
+      blast.dispose()
+      view.dispose()
+    }
   })
   e.init(seed, false)
   view.redraw(true)
   title()
   if (new URLSearchParams(location.search).has('blast')) $('shatter').click()
   return {
-    language() {
-      if (mode === 'live') {
-        refreshPocket()
-        hud()
-      } else if (mode === 'pack') {
-        const paper = $('paper')
-        const scroll = paper.scrollTop
-        pack()
-        paper.scrollTop = scroll
+    draw(time, dt) {
+      if (view.renderer.lost) return
+      const moving =
+        !capture &&
+        dt > 0 &&
+        !document.hidden &&
+        (mode !== 'blast' || (!blast.paused && blast.device.backend === 'webgl'))
+      view.display.begin(performance.now(), moving)
+      try {
+        if (mode === 'blast') return blast.draw()
+        view.draw(time, mode, slots[chosen], fresh && mode === 'live')
+        if (mode === 'voyage') voyage.placeGuide()
+      } finally {
+        view.display.end()
       }
-      $('exitBook')?.setAttribute('aria-label', tr('Закрыть', 'Close'))
-      voyage.language()
-      blast.language()
-    },
-    draw(time) {
-      if (mode === 'blast') return blast.draw()
-      view.draw(time, mode, slots[chosen], fresh && mode === 'live')
-      if (mode === 'voyage') voyage.placeGuide()
     },
     update,
     key,
@@ -1041,6 +960,7 @@ export default function make(app) {
     },
     blast,
     pause(on) {
+      if (on) view.display.pause()
       if (on && mode === 'voyage') return voyage.pause()
       if (on && mode === 'live') {
         inputOff()

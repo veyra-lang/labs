@@ -1,6 +1,8 @@
 # Command reference
 
-With a local installation, prefix each command below with `npx` or run it from an npm script. A checkout can substitute `node src/cli.mjs` for `veyra`.
+This reference covers the `@veyra-lang/veyra` developer tools. With a local npm installation, prefix commands with `npx`. In a [Labs checkout](https://github.com/veyra-lang/labs) use `node src/cli.mjs` in place of `veyra`. Project commands such as `new`, `review`, `task` and `upgrade` use these developer tools.
+
+The [standalone compiler](https://github.com/veyra-lang/veyra/releases) also uses the command name `veyra`. It can check, test and build Veyra files without Node.js. Run `veyra --help` to see the commands in your installation.
 
 ## Check your first file
 

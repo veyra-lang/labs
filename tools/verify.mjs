@@ -62,9 +62,24 @@ async function browsers() {
       ['guide-demos-test', '--all'],
       ['lab-build-test'],
       ['install-test'],
+      ['cookbook-test'],
+      ['cookbook-test', '--webkit'],
+      ['outcomes-test'],
+      ['pools-test'],
+      ['position-test'],
+      ['atlas-inputs-test'],
+      ['mill-test', '--short'],
+      ['ten-test'],
+      ['ten-test', '--webkit'],
+      ['ideas-test'],
+      ['ideas-test', '--webkit'],
       ['ts-playground-test'],
     ]
     for (const [name, ...args] of jobs) node('tools/' + name + '.mjs', url, ...args)
+    for (const flag of ['--chromium', '--webkit', '--firefox'])
+      node('tools/ledger-test.mjs', url + 'ledger/', flag)
+    node('tools/agent-context-test.mjs', '--short')
+    node('tools/powder-test.mjs')
     node('tools/arcade-browser.mjs')
     node('tools/projects-test.mjs', '--browser')
     node('tools/projects-test.mjs', '--browser', '--webkit')
@@ -75,6 +90,7 @@ async function browsers() {
 save()
 if (suite !== 'browser') {
   task('check:language')
+  run(python, '-B', 'tools/engine.py')
   task('check:layout')
   task('format:check')
   task('check:types')
@@ -82,6 +98,7 @@ if (suite !== 'browser') {
   node('bench/prompts/report.mjs', '--replay')
   node('tools/render-program.mjs', '--check')
   node('tools/render-shapes.mjs', '--check')
+  node('tools/gamepad-source.mjs', '--check')
   node('tools/arena-map/art.mjs', '--check')
   node('tools/arena-map/pack.mjs', 'dusk', '--check')
   run(npm, 'test')
@@ -92,9 +109,24 @@ if (suite === 'release') {
   task('test:packages')
   run(python, 'tools/npm/inspect.py')
   node('tools/npm/clean-test.mjs', '--cached', '--sources')
+  node('bench/playtest/report.mjs', '--replay')
   node('tools/upgrade-test.mjs', '--cached')
   task('test:distribution')
   task('test:atlas')
+  run(python, '-B', 'bench/workshop/verify.py')
+  run(python, '-B', 'bench/memory-lab/verify.py', '--compiler', 'compiler/veyrac.wasm')
+  run(python, '-B', 'bench/skyloam/verify.py', '--page')
+  run(python, '-B', 'bench/skyloam/order.py', '--prepare')
+  node('bench/skyloam/compare.mjs')
+  run(python, '-B', 'bench/audit/test_atlas.py')
+  run(python, '-B', 'bench/audit/verify_record.py')
+  run(python, '-B', 'bench/audit/rejected_series.py')
+  run(python, '-B', 'bench/audit/comparisons.py')
+  run(python, '-B', 'bench/audit/compare_releases.py')
+  node('bench/audit/compare-releases.mjs')
+  run(python, '-B', 'bench/ledger/evaluate.py', '--check')
+  run(python, '-B', 'bench/ledger/replication.py', '--check')
+  node('tools/native-npm/release.mjs', 'verify')
   node('tools/performance-tables.mjs')
   node('bench/atlas/changes.mjs', '--check')
   node('bench/compile/verify.mjs')

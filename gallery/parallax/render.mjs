@@ -135,14 +135,14 @@ function driver(canvas, arrays) {
 }
 
 export function renderer(app, holder, onFallback) {
-  const { a, e, tr } = app
+  const { a, e } = app
   const hardware = document.createElement('canvas'),
     software = document.createElement('canvas')
   for (const canvas of [hardware, software]) {
     canvas.setAttribute('role', 'img')
-    app.localize(() => {
-      canvas.setAttribute('aria-label', tr('Перспективный вид', 'Perspective render'))
-    })
+
+    canvas.setAttribute('aria-label', 'Perspective render')
+
     canvas.className = 'dp-raster'
     canvas.hidden = true
     holder.prepend(canvas)

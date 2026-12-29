@@ -1,7 +1,7 @@
 {
   "name": "@veyra-lang/veyra",
   "description": "Veyra, an AI-native programming language for WebAssembly, native code and WebGPU.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "private": true,
   "exports": {
@@ -127,6 +127,8 @@
     "test:docs": "node tools/doc-examples.mjs",
     "test:atlas": "python3 -B bench/atlas/verify.py",
     "test:registry": "node tools/npm/registry.mjs --install",
+    "test:registry:native": "node tools/npm/native-registry.mjs",
+    "verify:registry:native": "node tools/npm/native-registry.mjs --record",
     "verify:registry": "node tools/npm/registry.mjs --install --record",
     "test:install": "node tools/install-test.mjs",
     "build:kit": "node tools/pack.mjs && python3 tools/npm/inspect.py",
@@ -152,7 +154,6 @@
     "@types/node": "22.20.8",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@types/three": "0.187.0",
     "axe-core": "4.14.1",
     "es-module-lexer": "3.0.6",
     "esbuild": "0.28.2",
@@ -165,7 +166,6 @@
     "quickjs-emscripten-core": "0.32.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "three": "0.187.0",
     "typescript": "7.1.2",
     "typescript-compat": "npm:typescript@5.9.3",
     "vite": "8.4.5",

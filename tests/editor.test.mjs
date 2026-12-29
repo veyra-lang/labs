@@ -4,17 +4,17 @@ import { spawnSync } from 'node:child_process'
 import { documentInfo } from '../src/language-service.mjs'
 
 test('language service highlights a broken reference and locates Unicode function names', () => {
-  const text = 'fn высота(x:int)->int=x+1\npub fn main()->int = высота(6)'
+  const text = 'fn αβγδεζ(x:int)->int=x+1\npub fn main()->int = αβγδεζ(6)'
   const a = documentInfo(text)
   assert.deepEqual(a.diagnostics, [])
   assert.equal(a.lookup({ line: 1, character: 23 }).range.start.line, 0)
-  assert.ok(a.complete().some(c => c.label === 'высота'))
-  assert.match(documentInfo(text.slice(0, -3) + 'ь(1)').diagnostics[0].message, /Did you mean/)
+  assert.ok(a.complete().some(c => c.label === 'αβγδεζ'))
+  assert.match(documentInfo(text.slice(0, -3) + 'ψ(1)').diagnostics[0].message, /Did you mean/)
 })
 test('streamed LSP session handles UTF-8 framing, a full edit, completion and close', () => {
   const textDocument = {
     uri: 'untitled:ex.vey',
-    text: 'state n=1\npub fn main()->int=n+ошибка',
+    text: 'state n=1\npub fn main()->int=n+ικλμνξ',
     version: 1,
   }
   const msg = (method, id, params = {}) => {

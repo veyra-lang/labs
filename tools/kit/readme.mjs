@@ -43,7 +43,7 @@ const edits = {
     'Change the learning rate in the controls. Restart with the same seed and compare loss on the held-out suffix.',
 }
 export const edit = id => edits[id]
-export function readme(project, paths) {
+export function readme(project) {
   const { id, title, kind, entry, inputs } = project
   const [heading, design, alternative, experiment, limit] = studies[id] ?? []
   const root = kind === 'flight' ? 'game' : 'gallery/' + id
@@ -75,7 +75,7 @@ This folder also builds The missing reply. Open the second link on the start pag
 | ${root}/${direct} | Draw the current state and translate input into simulation calls |
 | ${kind === 'flight' ? 'game/index.html' : 'gallery/shell.html'} | Accessible controls, source view and dialogs |
 | ${kind === 'flight' ? 'game/ui.css' : 'gallery/shell.css'} | Interface layout and responsive styles |
-| exercise.mjs | The exact input sequence used in the test |
+${project.renderer ? '| packages/engine/render/ | The scene, geometry and matrix programs. The build recompiles their Veyra sources. |\n' : ''}| exercise.mjs | The exact input sequence used in the test |
 | project.json | Project metadata, check result and input files |
 | project.mjs | Local build and verification entry |
 | src/ | Compiler and runtime sources for this version |
@@ -129,24 +129,21 @@ Use Node.js 22.18 or newer. From the extracted folder, run the following command
 
 Open the address printed by the server. The first page leads to ${entry}. To run directly on another port, use node tools/serve.mjs 4201.
 
-## Work with a coding assistant
+## Compare with the original
 
-Read TASK.md for a small first change. To print a self-contained request with the current Veyra module, run the following command. Inspect the text locally before deciding what to share.
+The local compiler checks the original tests against your edit and compares the public interface. List the modules, check the project or select one module for a detailed report.
 
-    npm run task
-    npm run task -- --list
-    npm run task -- --module 1 --goal "Add a test for the smallest valid input"
-
-After editing, run the original checks and the tests in the modified module. The comparison also checks the public interface. Omit the module argument to check every entry.
-
+    npm run review -- --list
     npm run review
     npm run review -- --module 1 --json
 
-No network access or model account is required by the task and review commands. Commands run the compiler included with this project. A passing review covers the checks it reports. Test the actual controls and file downloads in the browser too.
+${project.inputs.map((names, i) => '- Module ' + (i + 1) + ' uses ' + names.join(', ') + '. Its reference is ' + project.references[i] + '.').join('\n')}
+
+A passing report covers the checks it lists. After rebuilding, exercise the controls, open an exported file and compare it with the selected input.
 
 ## Edit and rebuild
 
-Open ${where} in your editor. The project includes the Veyra compiler and versioned dependencies for the browser build. Start with the embedded tests and the original source.
+Open ${where} in your editor. The project contains the Veyra compiler and pins the dependencies for the browser build. Start with the embedded tests and the original source.
 
     npm test
     npm install
@@ -154,87 +151,10 @@ Open ${where} in your editor. The project includes the Veyra compiler and versio
     npm start
 
 Changes to the source files take effect after a rebuild. Follow the original controls in the browser. The server serves only the docs/ folder on localhost.
+${gallery ? '' : '\n## First change\n\n' + project.firstChange + '\n'}
 ${body}
 ## Source map
 
 See FILES.txt for the authored files and resources. Compiled output is in docs/. Credits and the project licence are included.
 `
-}
-
-export function agentFiles(meta) {
-  const host =
-    meta.kind === 'workshop'
-      ? 'web/workshop/'
-      : meta.kind === 'relay'
-        ? 'web/relay/'
-        : meta.kind === 'flight'
-          ? 'game/'
-          : 'gallery/' + meta.id + '/'
-  const entries = meta.inputs
-    .map(
-      (files, i) =>
-        '- Module ' +
-        (i + 1) +
-        ' uses ' +
-        files.join(', ') +
-        '. Its original program is in ' +
-        meta.references[i] +
-        '.',
-    )
-    .join('\n')
-  const special =
-    meta.id === 'bridge'
-      ? 'Edit gallery/bridge/puzzle.vey for the puzzle or packages/engine/physics/physics.vey for the solver. The project script regenerates gallery/bridge/sim.vey. Apply changes to the authored files.'
-      : meta.id === 'play'
-        ? 'Flight rules and constants are split across four Veyra files. Keep each change in its corresponding file. A task may show these files concatenated.'
-        : meta.id === 'link'
-          ? 'The transport lab and flight correction example use independent modules. Choose module 2 to inspect the prediction example.'
-          : meta.kind === 'workshop'
-            ? 'The project includes ten utilities and the renderer example. List the modules and choose the one connected to your view.'
-            : meta.kind === 'relay'
-              ? 'The room and the request/reply protocol share a project. Check admission rules with two independent peers and the protocol with a fresh connection.'
-              : 'Change the simulation and its tests in ' +
-                meta.inputs[0].join(', ') +
-                '. The browser controls live in ' +
-                host +
-                'view.mjs.'
-  const outcome = meta.exercise
-    ? meta.exercise.operation +
-      '. The original result is ' +
-      meta.exercise.expected +
-      ' ' +
-      meta.exercise.unit +
-      '.'
-    : 'Run the tests and verify one saved result or recorded exchange against its on-screen source.'
-  const task = `# ${meta.title}
-
-${meta.description}
-
-## First change
-
-${meta.firstChange}
-
-## What to check
-
-${outcome}
-
-${special}
-
-Open the local preview with npm start. Complete the interaction with a keyboard or mouse, then repeat with touch controls if possible. Reopen any exported file and check that it represents the selected input. State which inputs you actually checked.
-`
-  const agents = `# Working on ${meta.title}
-
-Read README.md and TASK.md. The project includes its own local compiler. The task is to change the example, so keep unrelated runtime code intact.
-
-${special}
-
-${entries}
-
-Use npm run task -- --list to locate a module. Run npm run review and npm test before and after the edit. After installing the pinned build dependencies, run npm run build, then npm start. The server prints a loopback URL.
-
-Keep the reference copies as independent evidence when testing new behaviour. If an intentional change requires a different result, explain which expectation changed and compare both outputs. The browser scripts are under ${host}. Rebuild docs/ from source.
-
-The task command prints source text locally. Review it before sharing anything. No credential is needed to run the included simulation or its tests.
-`
-  return { 'AGENTS.md': agents, 'TASK.md': task }
 }

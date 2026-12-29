@@ -1,0 +1,1069 @@
+{
+  "auto": {
+    "browser": "147.0.7727.15",
+    "started": "2026-12-29T02:26:55.156Z",
+    "finished": "2026-12-29T02:30:01.697Z",
+    "pages": {
+      "original": "e65ed17ee8bd7b6806ec1f0e03e3b67a49dbd2a2805ae604b4d2d78b2d4bdd32",
+      "candidate": "29e233ecf61b6fc8a10d00e079e0d8b285d4e46bf6a6c321a0b666c5e71a32ec"
+    },
+    "runs": [
+      {
+        "tag": "1-1-original-aerial-1440",
+        "sha256": "a61dc48ee00103ed6c34f7a281ecdd9d431552733a1543c9c370157b403ea273"
+      },
+      {
+        "tag": "1-2-candidate-aerial-1440",
+        "sha256": "94e68e840ce2eddbb64b982b034f2ac0644e06c365937d058bee3b4bd44cf28a"
+      },
+      {
+        "tag": "1-1-candidate-close-360",
+        "sha256": "c19746ca5fc84ba6f07d595c5de6dae7bda9a832605df619104b188d8dedf371"
+      },
+      {
+        "tag": "1-2-original-close-360",
+        "sha256": "30647b3547538c01d90055d90e949a8def36d61e36d4fa63c571059ced2da1c3"
+      },
+      {
+        "tag": "1-1-original-aerial-360",
+        "sha256": "2238471b97ddb53a61aaeb61250349dac80a9b93ba337c594ddf71fe5fe71008"
+      },
+      {
+        "tag": "1-2-candidate-aerial-360",
+        "sha256": "4d05b323e9766cb7d309f21164306443d7291b330c0391f23daa6b893c8586be"
+      },
+      {
+        "tag": "1-1-candidate-close-1440",
+        "sha256": "87beb9268886b59fae150352095723c276bbd3d4cfba420b41672aaea55c74f9"
+      },
+      {
+        "tag": "1-2-original-close-1440",
+        "sha256": "e0130cc4f2e0387e2043a11b5e10570e9a90a15a2d8fdc25ec03b4aa161f953a"
+      },
+      {
+        "tag": "2-1-original-close-1440",
+        "sha256": "1fb6938a9ca7a328ba9f4db53ada592d5f30f0e6c1684ea6ad60c7eed16e7f0c"
+      },
+      {
+        "tag": "2-2-candidate-close-1440",
+        "sha256": "ac67ccc572ced1789687a2118d37570621f2fbe2ca983077ca4c2174067a4021"
+      },
+      {
+        "tag": "2-1-candidate-aerial-360",
+        "sha256": "da4afbca9b688c79f76b1d9ff19c72f48e1f437b2c005c60bb0333e0846a6422"
+      },
+      {
+        "tag": "2-2-original-aerial-360",
+        "sha256": "a53e51a8ebab35d4e71f22fe714139135e42c3d26b2dfa0311f494f897d20fbc"
+      },
+      {
+        "tag": "2-1-original-close-360",
+        "sha256": "e113fe76b3678911bde784e77bdb66a8cdffa199e472ec896730b5cfe5d9c0bf"
+      },
+      {
+        "tag": "2-2-candidate-close-360",
+        "sha256": "3a5a271bc9a389af18b453ce0ba423c2ce188dbf94d52a6a4e4972ef10fa7ef6"
+      },
+      {
+        "tag": "2-1-candidate-aerial-1440",
+        "sha256": "dce9d710850045c535f09ed80671d9101aff2a9df7c45e262c8967572a5dc5c3"
+      },
+      {
+        "tag": "2-2-original-aerial-1440",
+        "sha256": "d4a47029cc8598dcb429e9b6cfde9d65651ef9c0b2db4c417d686016b22a5f38"
+      }
+    ],
+    "profiles": [
+      {
+        "view": "aerial",
+        "width": 1440,
+        "original": {
+          "dense": {
+            "frames": 219,
+            "fps": 72.825,
+            "p95": 18.6,
+            "p99": 25.1,
+            "max": 26.9,
+            "over25": 3,
+            "over50": 0,
+            "pixels": 355894,
+            "sizes": {
+              "715x447": 180,
+              "915x572": 39
+            }
+          },
+          "active": {
+            "frames": 1600,
+            "fps": 107.414,
+            "p95": 16.7,
+            "p99": 24.9,
+            "max": 65,
+            "over25": 12,
+            "over50": 1,
+            "pixels": 355393,
+            "sizes": {
+              "715x447": 1319,
+              "915x572": 281
+            }
+          },
+          "wallDense": {
+            "frames": 219,
+            "fps": 72.823,
+            "p95": 19.8,
+            "p99": 20.7,
+            "max": 21.2,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 355894,
+            "sizes": {
+              "715x447": 180,
+              "915x572": 39
+            }
+          },
+          "wallActive": {
+            "frames": 1600,
+            "fps": 107.45,
+            "p95": 15,
+            "p99": 20.7,
+            "max": 69.8,
+            "over25": 9,
+            "over50": 1,
+            "pixels": 355393,
+            "sizes": {
+              "715x447": 1319,
+              "915x572": 281
+            }
+          }
+        },
+        "candidate": {
+          "dense": {
+            "frames": 203,
+            "fps": 67.685,
+            "p95": 18.3,
+            "p99": 22.4,
+            "max": 25.2,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 203
+            }
+          },
+          "active": {
+            "frames": 1570,
+            "fps": 105.762,
+            "p95": 16.8,
+            "p99": 18.5,
+            "max": 32.2,
+            "over25": 6,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 1570
+            }
+          },
+          "wallDense": {
+            "frames": 203,
+            "fps": 67.478,
+            "p95": 16.9,
+            "p99": 17.1,
+            "max": 17.3,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 203
+            }
+          },
+          "wallActive": {
+            "frames": 1570,
+            "fps": 105.799,
+            "p95": 15.7,
+            "p99": 17.2,
+            "max": 32.5,
+            "over25": 3,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 1570
+            }
+          }
+        }
+      },
+      {
+        "view": "close",
+        "width": 360,
+        "original": {
+          "dense": {
+            "frames": 363,
+            "fps": 120.976,
+            "p95": 10.1,
+            "p99": 10.3,
+            "max": 10.3,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 363
+            }
+          },
+          "active": {
+            "frames": 1787,
+            "fps": 120.492,
+            "p95": 10,
+            "p99": 10.3,
+            "max": 14.8,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 1787
+            }
+          },
+          "wallDense": {
+            "frames": 363,
+            "fps": 121.093,
+            "p95": 10.1,
+            "p99": 10.7,
+            "max": 10.9,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 363
+            }
+          },
+          "wallActive": {
+            "frames": 1787,
+            "fps": 120.546,
+            "p95": 10,
+            "p99": 10.5,
+            "max": 14.9,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 1787
+            }
+          }
+        },
+        "candidate": {
+          "dense": {
+            "frames": 362,
+            "fps": 120.683,
+            "p95": 9.8,
+            "p99": 10.2,
+            "max": 13.5,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 362
+            }
+          },
+          "active": {
+            "frames": 1787,
+            "fps": 120.432,
+            "p95": 10,
+            "p99": 10.3,
+            "max": 57.8,
+            "over25": 1,
+            "over50": 1,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 1787
+            }
+          },
+          "wallDense": {
+            "frames": 362,
+            "fps": 120.775,
+            "p95": 9.9,
+            "p99": 10.5,
+            "max": 13.4,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 362
+            }
+          },
+          "wallActive": {
+            "frames": 1787,
+            "fps": 120.487,
+            "p95": 10,
+            "p99": 10.4,
+            "max": 59.1,
+            "over25": 1,
+            "over50": 1,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 1787
+            }
+          }
+        }
+      },
+      {
+        "view": "aerial",
+        "width": 360,
+        "original": {
+          "dense": {
+            "frames": 309,
+            "fps": 103.079,
+            "p95": 16.9,
+            "p99": 17.5,
+            "max": 18.3,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 309
+            }
+          },
+          "active": {
+            "frames": 1736,
+            "fps": 117.044,
+            "p95": 10.2,
+            "p99": 16.9,
+            "max": 18.3,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 1736
+            }
+          },
+          "wallDense": {
+            "frames": 309,
+            "fps": 102.528,
+            "p95": 10.8,
+            "p99": 15.4,
+            "max": 17.4,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 309
+            }
+          },
+          "wallActive": {
+            "frames": 1736,
+            "fps": 117.069,
+            "p95": 10.3,
+            "p99": 11,
+            "max": 17.4,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 1736
+            }
+          }
+        },
+        "candidate": {
+          "dense": {
+            "frames": 355,
+            "fps": 118.547,
+            "p95": 10,
+            "p99": 16.7,
+            "max": 24.9,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 355
+            }
+          },
+          "active": {
+            "frames": 1750,
+            "fps": 117.965,
+            "p95": 10.2,
+            "p99": 15.8,
+            "max": 49,
+            "over25": 5,
+            "over50": 0,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 1750
+            }
+          },
+          "wallDense": {
+            "frames": 355,
+            "fps": 118.393,
+            "p95": 9.1,
+            "p99": 16.4,
+            "max": 22.6,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 355
+            }
+          },
+          "wallActive": {
+            "frames": 1750,
+            "fps": 117.991,
+            "p95": 10.2,
+            "p99": 13.5,
+            "max": 55.4,
+            "over25": 7,
+            "over50": 1,
+            "pixels": 248400,
+            "sizes": {
+              "360x690": 1750
+            }
+          }
+        }
+      },
+      {
+        "view": "close",
+        "width": 1440,
+        "original": {
+          "dense": {
+            "frames": 323,
+            "fps": 107.548,
+            "p95": 16.7,
+            "p99": 17.6,
+            "max": 25,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 323
+            }
+          },
+          "active": {
+            "frames": 1744,
+            "fps": 117.443,
+            "p95": 10.2,
+            "p99": 16.8,
+            "max": 50,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 1744
+            }
+          },
+          "wallDense": {
+            "frames": 323,
+            "fps": 108.346,
+            "p95": 12.3,
+            "p99": 13.1,
+            "max": 25.8,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 323
+            }
+          },
+          "wallActive": {
+            "frames": 1744,
+            "fps": 117.566,
+            "p95": 10.4,
+            "p99": 12.5,
+            "max": 55,
+            "over25": 2,
+            "over50": 1,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 1744
+            }
+          }
+        },
+        "candidate": {
+          "dense": {
+            "frames": 332,
+            "fps": 110.622,
+            "p95": 16.7,
+            "p99": 17,
+            "max": 17.8,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 332
+            }
+          },
+          "active": {
+            "frames": 1753,
+            "fps": 118.064,
+            "p95": 10.1,
+            "p99": 16.8,
+            "max": 23.9,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 1753
+            }
+          },
+          "wallDense": {
+            "frames": 332,
+            "fps": 111.238,
+            "p95": 12,
+            "p99": 12.4,
+            "max": 12.9,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 332
+            }
+          },
+          "wallActive": {
+            "frames": 1753,
+            "fps": 118.181,
+            "p95": 10.4,
+            "p99": 12.1,
+            "max": 21.5,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 1753
+            }
+          }
+        }
+      }
+    ]
+  },
+  "high": {
+    "browser": "147.0.7727.15",
+    "started": "2026-12-29T02:42:40.467Z",
+    "finished": "2026-12-29T02:44:13.462Z",
+    "pages": {
+      "original": "9de12f59bcf1723f64c39484185d75dfa7e542af2a53bd40e625dda092763f31",
+      "candidate": "ea05980be098fbd146fb00e0c526d6db18b2ee44088fbf1745c40236a6908421"
+    },
+    "runs": [
+      {
+        "tag": "1-1-original-aerial-1440",
+        "sha256": "d4e0736704d11e2c03d88692028f7649f3246e31926d6deb96b6496d96945eab"
+      },
+      {
+        "tag": "1-2-candidate-aerial-1440",
+        "sha256": "518b8bd28fdb0b6709266d260280954f6bf3c5183d5e7519a495eabf9c2d0f67"
+      },
+      {
+        "tag": "1-1-candidate-close-1440",
+        "sha256": "c53d1d0d5dc5716d90cf48c254be44ac09932a35434ca7809e2c31f71f8c603a"
+      },
+      {
+        "tag": "1-2-original-close-1440",
+        "sha256": "3dea37e91eb635cb7e3183e69d88ab58a8e3c553bde9514e7342dcbb46a5cbde"
+      },
+      {
+        "tag": "2-1-original-close-1440",
+        "sha256": "99fe1324cda0489b0eb4efd04896dc432cc6a43baeff2a8571d6b80a52fb60fd"
+      },
+      {
+        "tag": "2-2-candidate-close-1440",
+        "sha256": "0f8016ad5a42969016fe733b900be6f5a5df68e473511466f721d932521fe659"
+      },
+      {
+        "tag": "2-1-candidate-aerial-1440",
+        "sha256": "abe4916a4c6a48ddeef1665bc96f5474358959536370b03bfb78fec57dd7a742"
+      },
+      {
+        "tag": "2-2-original-aerial-1440",
+        "sha256": "921e7c91186132b21bd4a503b7eda731cc21e119b4c35f20f0341ed828181497"
+      }
+    ],
+    "profiles": [
+      {
+        "view": "aerial",
+        "width": 1440,
+        "original": {
+          "dense": {
+            "frames": 182,
+            "fps": 60.736,
+            "p95": 25,
+            "p99": 26.5,
+            "max": 26.6,
+            "over25": 7,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 182
+            }
+          },
+          "active": {
+            "frames": 1586,
+            "fps": 106.829,
+            "p95": 16.7,
+            "p99": 24.6,
+            "max": 26.6,
+            "over25": 8,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 1586
+            }
+          },
+          "wallDense": {
+            "frames": 182,
+            "fps": 60.65,
+            "p95": 20.3,
+            "p99": 20.7,
+            "max": 20.8,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 182
+            }
+          },
+          "wallActive": {
+            "frames": 1586,
+            "fps": 106.857,
+            "p95": 17.2,
+            "p99": 20,
+            "max": 32.9,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 1586
+            }
+          }
+        },
+        "candidate": {
+          "dense": {
+            "frames": 212,
+            "fps": 70.962,
+            "p95": 17.7,
+            "p99": 18.2,
+            "max": 18.3,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 212
+            }
+          },
+          "active": {
+            "frames": 1610,
+            "fps": 108.505,
+            "p95": 16.7,
+            "p99": 17.6,
+            "max": 18.3,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 1610
+            }
+          },
+          "wallDense": {
+            "frames": 212,
+            "fps": 70.863,
+            "p95": 16.5,
+            "p99": 17,
+            "max": 17.6,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 212
+            }
+          },
+          "wallActive": {
+            "frames": 1610,
+            "fps": 108.545,
+            "p95": 14.8,
+            "p99": 16.4,
+            "max": 18.9,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 1610
+            }
+          }
+        }
+      },
+      {
+        "view": "close",
+        "width": 1440,
+        "original": {
+          "dense": {
+            "frames": 327,
+            "fps": 109.266,
+            "p95": 16.7,
+            "p99": 18.1,
+            "max": 25.4,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 327
+            }
+          },
+          "active": {
+            "frames": 1738,
+            "fps": 117.03,
+            "p95": 10.2,
+            "p99": 16.8,
+            "max": 33.3,
+            "over25": 3,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 1738
+            }
+          },
+          "wallDense": {
+            "frames": 327,
+            "fps": 109.968,
+            "p95": 11.9,
+            "p99": 12.4,
+            "max": 25.2,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 327
+            }
+          },
+          "wallActive": {
+            "frames": 1738,
+            "fps": 117.146,
+            "p95": 10.5,
+            "p99": 12,
+            "max": 41.7,
+            "over25": 2,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 1738
+            }
+          }
+        },
+        "candidate": {
+          "dense": {
+            "frames": 332,
+            "fps": 110.667,
+            "p95": 16.6,
+            "p99": 16.9,
+            "max": 18.4,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 332
+            }
+          },
+          "active": {
+            "frames": 1747,
+            "fps": 117.78,
+            "p95": 10.2,
+            "p99": 16.7,
+            "max": 33,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 1747
+            }
+          },
+          "wallDense": {
+            "frames": 332,
+            "fps": 111.627,
+            "p95": 11.7,
+            "p99": 12.2,
+            "max": 12.8,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 332
+            }
+          },
+          "wallActive": {
+            "frames": 1747,
+            "fps": 117.915,
+            "p95": 10.4,
+            "p99": 11.9,
+            "max": 29.8,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 523380,
+            "sizes": {
+              "915x572": 1747
+            }
+          }
+        }
+      }
+    ]
+  },
+  "low": {
+    "browser": "147.0.7727.15",
+    "started": "2026-12-29T02:44:17.415Z",
+    "finished": "2026-12-29T02:45:55.595Z",
+    "pages": {
+      "original": "0c914fb6e9699868cf120c670b2199cabb94bc6ffbb0d7b25f543d111d6f16b3",
+      "candidate": "dcc0015b8e204772a88dbb36f3c7724e58296a37eb0979a297f06594a5265dd8"
+    },
+    "runs": [
+      {
+        "tag": "1-1-original-aerial-1440",
+        "sha256": "da31f517da63f1c3fb29c7d6798f3674f5c1b28714cec1798a1fc083be1aade4"
+      },
+      {
+        "tag": "1-2-candidate-aerial-1440",
+        "sha256": "9cd027200a473190fb634edec01ff5b8df53862073eb18b7ff83229142e86881"
+      },
+      {
+        "tag": "1-1-candidate-close-1440",
+        "sha256": "2ce05115956b0281e2a6b10c937737c70d640d32ab7013c4079050cf8690e136"
+      },
+      {
+        "tag": "1-2-original-close-1440",
+        "sha256": "3422724f5b9821e823a73c77284e52a92cfa60f1f153f1ef2a32113feee60fae"
+      },
+      {
+        "tag": "2-1-original-close-1440",
+        "sha256": "ccdc68c7739ab22488c7b4dca5ffa88b701c97a04d679870d59233f4b2719f48"
+      },
+      {
+        "tag": "2-2-candidate-close-1440",
+        "sha256": "4e2bfa371445b9681521299baf5e044658717d6a5dc79799931f1801989f1354"
+      },
+      {
+        "tag": "2-1-candidate-aerial-1440",
+        "sha256": "f9502594865cdb4ec21d816e2f16d8648a6c7203714f0c8731040fb429f3a485"
+      },
+      {
+        "tag": "2-2-original-aerial-1440",
+        "sha256": "912adfa6296bc7e474a5dcd25e8f499c2366264ef2273e39a8a35b2c3bbf556a"
+      }
+    ],
+    "profiles": [
+      {
+        "view": "aerial",
+        "width": 1440,
+        "original": {
+          "dense": {
+            "frames": 234,
+            "fps": 77.643,
+            "p95": 17.9,
+            "p99": 18.6,
+            "max": 25.8,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 234
+            }
+          },
+          "active": {
+            "frames": 1650,
+            "fps": 110.491,
+            "p95": 16.6,
+            "p99": 17.8,
+            "max": 25.8,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 1650
+            }
+          },
+          "wallDense": {
+            "frames": 234,
+            "fps": 77.45,
+            "p95": 15.3,
+            "p99": 16.1,
+            "max": 27.1,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 234
+            }
+          },
+          "wallActive": {
+            "frames": 1650,
+            "fps": 110.518,
+            "p95": 14.4,
+            "p99": 15.4,
+            "max": 27.1,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 1650
+            }
+          }
+        },
+        "candidate": {
+          "dense": {
+            "frames": 279,
+            "fps": 92.746,
+            "p95": 16.8,
+            "p99": 18.1,
+            "max": 18.3,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 279
+            }
+          },
+          "active": {
+            "frames": 1680,
+            "fps": 112.101,
+            "p95": 16.3,
+            "p99": 17.1,
+            "max": 85,
+            "over25": 6,
+            "over50": 3,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 1680
+            }
+          },
+          "wallDense": {
+            "frames": 279,
+            "fps": 92.488,
+            "p95": 12.4,
+            "p99": 12.9,
+            "max": 13,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 279
+            }
+          },
+          "wallActive": {
+            "frames": 1680,
+            "fps": 112.129,
+            "p95": 11.8,
+            "p99": 16.3,
+            "max": 84.2,
+            "over25": 6,
+            "over50": 3,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 1680
+            }
+          }
+        }
+      },
+      {
+        "view": "close",
+        "width": 1440,
+        "original": {
+          "dense": {
+            "frames": 357,
+            "fps": 118.77,
+            "p95": 10.3,
+            "p99": 16.7,
+            "max": 18,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 357
+            }
+          },
+          "active": {
+            "frames": 1788,
+            "fps": 119.734,
+            "p95": 10.1,
+            "p99": 10.4,
+            "max": 26.3,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 1788
+            }
+          },
+          "wallDense": {
+            "frames": 357,
+            "fps": 119.414,
+            "p95": 10,
+            "p99": 10.6,
+            "max": 11.3,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 357
+            }
+          },
+          "wallActive": {
+            "frames": 1788,
+            "fps": 119.809,
+            "p95": 10.1,
+            "p99": 10.5,
+            "max": 31.4,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 1788
+            }
+          }
+        },
+        "candidate": {
+          "dense": {
+            "frames": 354,
+            "fps": 117.393,
+            "p95": 10.3,
+            "p99": 16.5,
+            "max": 17,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 354
+            }
+          },
+          "active": {
+            "frames": 1779,
+            "fps": 119.146,
+            "p95": 10.1,
+            "p99": 10.4,
+            "max": 41.2,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 1779
+            }
+          },
+          "wallDense": {
+            "frames": 354,
+            "fps": 118.134,
+            "p95": 10,
+            "p99": 10.8,
+            "max": 23.6,
+            "over25": 0,
+            "over50": 0,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 354
+            }
+          },
+          "wallActive": {
+            "frames": 1779,
+            "fps": 119.223,
+            "p95": 10.1,
+            "p99": 10.7,
+            "max": 47.1,
+            "over25": 1,
+            "over50": 0,
+            "pixels": 319605,
+            "sizes": {
+              "715x447": 1779
+            }
+          }
+        }
+      }
+    ]
+  }
+}

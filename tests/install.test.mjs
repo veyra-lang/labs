@@ -39,7 +39,17 @@ test('each installation preserves its complete dependency closure without unrela
   assert.throws(() => plan(info, ['constructor']), RangeError)
   assert.deepEqual(plan(info, ['relay']).packages, ['relay'])
   assert.deepEqual(plan(info, ['vite']).extras.sort(), ['typescript', 'vite'])
-  assert.deepEqual(plan(info, ['studio']).extras, ['three'])
+  const studio = plan(info, ['studio'])
+  assert.deepEqual(studio.extras, [])
+  assert.deepEqual(studio.packages.slice().sort(), ['engine', 'studio', 'veyra'])
+  assert.deepEqual(plan(info, ['engine']).extras, [])
+  assert.deepEqual(plan(info, ['engine']).packages.slice().sort(), ['engine', 'veyra'])
+  for (const id of ['studio', 'engine']) {
+    const pkg = graph.get(id)
+    assert.equal(pkg.dependencies.fflate, graph.get('studio').dependencies.fflate)
+    assert.match(pkg.dependencies.fflate, /^\d+\.\d+\.\d+$/)
+    assert.deepEqual(Object.keys(pkg.peerDependencies ?? {}), [])
+  }
   assert.deepEqual(plan(info, ['react']).extras.sort(), ['react', 'react-dom'])
 })
 

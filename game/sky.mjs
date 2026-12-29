@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../packages/engine/render/index.mjs'
 
 // All procedural materials produce display-referred colours; no external textures.
 export function random(seed = 73841) {
@@ -13,10 +13,10 @@ export function random(seed = 73841) {
 export function uniforms() {
   const rand = random(48015)
   const data = Uint8Array.from({ length: 256 * 256 * 4 }, () => Math.floor(256 * rand()))
-  const noise = new T.DataTexture(data, 256, 256, T.RGBAFormat)
-  noise.wrapS = noise.wrapT = T.RepeatWrapping
-  noise.magFilter = T.LinearFilter
-  noise.minFilter = T.LinearMipmapLinearFilter
+  const noise = new R.Texture(data, 256, 256, 'rgba')
+  noise.wrapS = noise.wrapT = 'repeat'
+  noise.magFilter = 'linear'
+  noise.minFilter = 'linear-mip-linear'
   noise.generateMipmaps = true
   noise.needsUpdate = true
   return {
@@ -25,12 +25,12 @@ export function uniforms() {
     uStage: { value: 0 },
     uMirror: { value: 0 },
     uNoise: { value: noise },
-    uSun: { value: new T.Vector3(-0.25, 0.102, -1).normalize() },
+    uSun: { value: new R.Vec3(-0.25, 0.102, -1).normalize() },
     uRatio: { value: 1 },
     uHeight: { value: 800 },
     uAspect: { value: 1.6 },
     uBoost: { value: 0 },
-    uGlow: { value: new T.Vector3(0.11, 0.84, 1) },
+    uGlow: { value: new R.Vec3(0.11, 0.84, 1) },
     uFinish: { value: 0 },
     uFlash: { value: 0 },
   }
@@ -189,11 +189,11 @@ void main() {
 }`
 
 export function sky(scene, uniforms) {
-  const sphere = new T.Mesh(
-    new T.SphereGeometry(1000, 48, 32),
-    new T.ShaderMaterial({
+  const sphere = new R.Mesh(
+    R.sphere(1000, 48, 32),
+    new R.Program({
       uniforms,
-      side: T.BackSide,
+      side: 'back',
       depthWrite: false,
       depthTest: false,
       vertexShader: `varying vec3 vDir;
@@ -271,7 +271,7 @@ const waterFrag =
   }`
 
 export function sea(scene, sharedUniforms) {
-  const geo = new T.PlaneGeometry(1, 1, 160, 222)
+  const geo = R.plane(1, 1, 160, 222)
   const pos = geo.attributes.position
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i) * 2,
@@ -279,23 +279,23 @@ export function sea(scene, sharedUniforms) {
     pos.setXYZ(i, 145 * x + 2600 * x ** 5, 0, -281 * z - 2452 * z ** 5)
   }
   // The reflecting camera is mirrored across the mean water plane.
-  const target = new T.WebGLRenderTarget(800, 450, { depthBuffer: true })
-  const mirror = new T.PerspectiveCamera(),
-    look = new T.Vector3(),
-    up = new T.Vector3()
+  const target = new R.Target(800, 450, { depthBuffer: true })
+  const mirror = new R.Perspective(),
+    look = new R.Vec3(),
+    up = new R.Vec3()
   const u = {
     ...sharedUniforms,
-    uMatrix: { value: new T.Matrix4() },
+    uMatrix: { value: new R.Mat4() },
     uReflection: { value: target.texture },
     uReflect: { value: 1 },
   }
-  const water = new T.Mesh(
+  const water = new R.Mesh(
     geo,
-    new T.ShaderMaterial({
+    new R.Program({
       uniforms: u,
       vertexShader: waterVert,
       fragmentShader: waterFrag,
-      side: T.DoubleSide,
+      side: 'both',
     }),
   )
   water.frustumCulled = false
@@ -303,7 +303,11 @@ export function sea(scene, sharedUniforms) {
   return (renderer, camera, quality) => {
     u.uReflect.value = quality ? 1 : 0
     if (!quality) return
-    const width = Math.round(Math.min(930, renderer.domElement.width * 0.52))
+    // A tall viewport caps the longer edge too. The reflection stays at
+    // the camera aspect even on portrait and ultra-wide screens.
+    const width = Math.round(
+      Math.min(1240, 1440 * camera.aspect, renderer.domElement.width * 0.52) * quality,
+    )
     target.setSize(Math.max(100, width), Math.max(100, Math.round(width / camera.aspect)))
     camera.updateMatrixWorld()
     camera.getWorldDirection(look)
@@ -319,10 +323,14 @@ export function sea(scene, sharedUniforms) {
     u.uMatrix.value.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)
     water.visible = false
     u.uMirror.value = 1
-    renderer.setRenderTarget(target)
-    renderer.render(scene, mirror)
-    renderer.setRenderTarget(null)
-    water.visible = true
-    u.uMirror.value = 0
+    const previous = renderer.getRenderTarget()
+    try {
+      renderer.setRenderTarget(target)
+      renderer.render(scene, mirror)
+    } finally {
+      renderer.setRenderTarget(previous)
+      water.visible = true
+      u.uMirror.value = 0
+    }
   }
 }

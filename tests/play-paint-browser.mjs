@@ -246,7 +246,7 @@ function setup(mobile) {
           y: 90,
           width: 130,
           height: 20,
-          text: 'Turn {value}|Ход {value}',
+          text: 'Turn {value}|Earlier {value}',
           value: 2,
           color: '#242e36',
         },
@@ -279,9 +279,13 @@ function setup(mobile) {
         picture.data[offset + channel] === 255 && picture.data[offset + 1 - channel] === 0,
         'Stale sprite cache in PNG',
       )
-      painter.draw(game.frame(), { language: 'ru', rotate: false })
+      const marked = game.frame()
+      marked.graphics = marked.graphics.map(item =>
+        item.id === 'caption' ? { ...item, text: '★ Moon {value}' } : item,
+      )
+      painter.draw(marked, { rotate: false })
       check(!painter.box.rotate, 'Return to regular view')
-      check(differences(picture, await pixels(1)) > 30, 'Label translation missing')
+      check(differences(picture, await pixels(1)) > 30, 'Updated Unicode caption missing')
     }
     const c = document.createElement('canvas')
     c.width = 160
@@ -312,8 +316,8 @@ function setup(mobile) {
     const effects = ['spark', 'trail', 'ring', 'pulse', 'label', 'burst']
     frame.events = effects.map((effect, i) => ({
       id: effect,
-      label: 'Score|Очки',
-      text: 'Value {value}|Очки {value}',
+      label: 'Score',
+      text: 'Value {value}',
       effect,
       value: 11,
       count: 12,

@@ -33,6 +33,6 @@ self.onmessage = ({ data }) => {
       ...report.tracks.flatMap(t => [t.before.buffer, t.after.buffer]),
     ])
   } catch (error) {
-    self.postMessage({ error: String(error), ru: error?.ru })
+    self.postMessage({ error: String(error) })
   }
 }

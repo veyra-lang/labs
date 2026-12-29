@@ -2,17 +2,16 @@
 
 from collections import Counter
 import hashlib
-import json
 import sys
-import math
 import re
 import struct
 from pathlib import Path
 from statistics import median
 from cases import cases
+from report_contract import strict_json, metadata, check_candidate_map, check_batch, check_calibration
 
 here = Path(__file__).resolve().parent
-load = lambda name: json.loads((here / name).read_text(encoding="utf-8"))
+load = lambda name: strict_json((here / name).read_text(encoding="utf-8"))
 quick = "--quick" in sys.argv
 
 if not __debug__:
@@ -117,6 +116,7 @@ for label, seed, filename in [
     ("flat", -1, "atlas-flat.json"),
 ]:
     report = report_for(filename)
+    metadata(report, quick)
     rows = report["rows"]
     rounds = report["rounds"]
     for field in (
@@ -128,6 +128,7 @@ for label, seed, filename in [
         "os",
         "ms",
         "rounds",
+        "wasmBytes",
         "common",
         "rustflags",
     ):
@@ -180,12 +181,15 @@ for label, seed, filename in [
         ratios = []
         for row in rows:
             rec = row[platform]
+            check_candidate_map(rec)
             impl = dict(rec["results"], Previous=rec["previous"])
             assert set(impl) == set(group + (["Python"] if platform == "web" else ["Go"]))
             for name, result in impl.items():
+                check_batch(name, result, rounds)
+                check_calibration(result, rounds, quick)
+                if not result["sufficient"] and not quick:
+                    raise ValueError(f"{label} {platform} {row['id']} {name} has a sub-millisecond median batch. Keep the staged reports for diagnosis.")
                 raw = result["raw"]
-                assert len(raw) == rounds and result["batch"] > 0
-                assert all(math.isfinite(x) and x > 0 for x in raw)
                 assert result["median"] == median(raw)
                 assert result["lo"] == sorted(raw)[int(rounds * 0.05)]
                 assert result["hi"] == sorted(raw)[int(rounds * 0.95)]
@@ -193,6 +197,8 @@ for label, seed, filename in [
             rust, veyra = impl["Rust"], impl["Veyra"]
             ratio = rust["median"] / veyra["median"]
             assert rec["ratio"] == ratio
+            paired = median(v / w for v, w in zip(rust["raw"], veyra["raw"], strict=True))
+            assert type(rec["pairedMedian"]) in (int, float) and rec["pairedMedian"] == paired
             ratios.append(ratio)
             state, bootstrap, changes = 421, [], []
             for iteration in range(800):

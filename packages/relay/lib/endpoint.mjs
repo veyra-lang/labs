@@ -1,4 +1,4 @@
-import { wire, size, RelayError } from './wire.mjs'
+import { CALL, wire, size, RelayError } from './wire.mjs'
 
 export function bound(n, min, max, name) {
   if (!Number.isSafeInteger(n) || n < min || n > max)
@@ -10,7 +10,7 @@ export function bound(n, min, max, name) {
 // For a MessagePort the caller's in-flight window supplies the flow control.
 export function endpoint(
   transport,
-  { format, maxInFlight = 32, maxBuffered = 262144 },
+  { format, maxInFlight = 32, maxBuffered = 262144, includeQueueTime = false },
   receive,
   dispose,
 ) {
@@ -24,6 +24,12 @@ export function endpoint(
   )
     throw TypeError('Expected a WebSocket, ordered RTCDataChannel or MessagePort')
   const port = typeof transport.postMessage === 'function'
+  if (typeof includeQueueTime !== 'boolean' || (includeQueueTime && !port))
+    throw TypeError('includeQueueTime requires a MessagePort and a boolean')
+  // Only an explicitly paired local port has a common time origin. Use
+  // a structured clone around CALL, leaving the VY1 bytes untouched.
+  const origin = includeQueueTime ? performance.timeOrigin : 0
+  if (!Number.isFinite(origin)) throw TypeError('A shared monotonic clock is required')
   if (
     !port &&
     (typeof transport.send !== 'function' ||
@@ -47,13 +53,26 @@ export function endpoint(
     duplicates: 0,
     late: 0,
     peak: 0,
+    expiredBeforeDispatch: 0,
+    repliesLimited: 0,
+    repliesDropped: 0,
   }
   let closed = false
   function message(event) {
     if (closed) return
     let frame
     try {
-      frame = codec.decode(event.data)
+      const raw = event.data
+      if (includeQueueTime && raw && typeof raw === 'object' && Object.hasOwn(raw, 'startedAt')) {
+        if (!Number.isFinite(raw.startedAt) || raw.startedAt < 0) throw new RelayError('invalid')
+        frame = codec.decode(raw.frame)
+        if (frame.op !== CALL) throw new RelayError('invalid')
+        // A sender whose clock is ahead cannot extend the handler budget.
+        frame.started = Math.min(performance.now(), raw.startedAt - origin)
+      } else {
+        frame = codec.decode(raw)
+        if (includeQueueTime && frame.op === CALL) throw new RelayError('invalid')
+      }
     } catch {
       stats.invalid++
       return
@@ -70,7 +89,7 @@ export function endpoint(
     for (const kind of ends) transport.removeEventListener(kind, close)
     dispose()
   }
-  function send(raw, active = 0) {
+  function send(raw, active = 0, start) {
     if (closed || (!port && transport.readyState !== 1 && transport.readyState !== 'open'))
       throw new RelayError('closed')
     const length = size(raw)
@@ -81,7 +100,9 @@ export function endpoint(
       throw new RelayError('busy', 'Outstanding call or write buffer limit reached')
     }
     try {
-      if (port) transport.postMessage(raw)
+      if (includeQueueTime && start !== undefined)
+        transport.postMessage({ startedAt: origin + start, frame: raw })
+      else if (port) transport.postMessage(raw)
       else transport.send(raw)
     } catch {
       throw new RelayError('closed', 'Transport write failed')
@@ -101,5 +122,6 @@ export function endpoint(
       return closed
     },
     maxInFlight,
+    maxBuffered,
   }
 }

@@ -39,7 +39,7 @@ export const demoPaths = {
     await press('button#skip')
     await press('#check-trace')
     await loc('#trace-state')
-      .filter({ hasText: /Verified|Повтор проверен/ })
+      .filter({ hasText: /Verified/ })
       .waitFor()
     await reveal('#save-trace')
     const data = await download('#save-trace')
@@ -211,11 +211,11 @@ export const demoPaths = {
       await pause(220)
       await loc('#v-clip0:enabled').waitFor({ timeout: 8000 })
     }
-    assert.equal(await loc('#v-word').textContent(), 'мир')
+    assert.equal(await loc('#v-word').textContent(), 'map')
     await tap('personal')
     for (const [clip, word, language] of [
       ['clip0', 'Stone', 'English'],
-      ['clip1', 'Облако', 'Русский'],
+      ['clip1', '\u4eac\u90fd', 'Japanese'],
     ]) {
       await tap(clip)
       await show('slot')
@@ -243,7 +243,7 @@ export const demoPaths = {
       parsed.words.map(v => [v.word, v.examples.length]),
       [
         ['Stone', 2],
-        ['Облако', 2],
+        ['\u4eac\u90fd', 2],
       ],
     )
     for (const row of parsed.words) for (const trace of row.examples) assert.equal(trace.length, 96)
@@ -260,7 +260,7 @@ export const demoPaths = {
   },
   async rows({ click, upload, download, proof }) {
     const fixture =
-      'Hours,Power,Note\r\n1,2,"A, B"\r\n3,8,"1\n2"\r\n5,10,=not-formula\r\n7,0,Яблоко\r\n'
+      'Hours,Power,Note\r\n1,2,"A, B"\r\n3,8,"1\n2"\r\n5,10,=not-formula\r\n7,0,\u4eac\u90fd\r\n'
     await upload('#open', 'sample.csv', 'text/csv', Buffer.from(fixture))
     await click('#clear')
     const result = (await download('#export')).toString('utf8')

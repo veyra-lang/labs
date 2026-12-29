@@ -5,6 +5,8 @@ import { createHash } from 'node:crypto'
 import { createCompiler } from '@veyra-lang/veyra/compiler'
 import { runtime } from '../web/powder/runtime.mjs'
 import { archive, restore, recordLimit } from '../web/powder/record.mjs'
+import { compileGame, names } from '../web/powder/kit.mjs'
+import { labels } from '../web/powder/labels.mjs'
 
 const source = read('web/powder/last-light.vey', 'utf8')
 const identity = createHash('sha256').update(source).digest('hex')
@@ -13,6 +15,24 @@ const binary = new WebAssembly.Module(
   compiler.compile(source, { metadata: true, maxBytes: 16 << 20 }).bytes,
 )
 const fresh = () => runtime(binary)
+
+test('the offline viewer embeds source excerpts and every control has one label', () => {
+  const files = Object.fromEntries(names.map(name => [name, read('web/powder/' + name, 'utf8')]))
+  const page = Object.values(files).join('\n')
+  assert.doesNotMatch(page, /\p{Script=Cyrillic}|navigator\.(?:language|clipboard)|:lang\(/u)
+  assert.doesNotMatch(page, /\b(?:AI|agent|prompt)\b/i)
+  for (const [, id] of files['screen.html'].matchAll(/data-t="([^"]+)"/g))
+    assert.ok(typeof labels[id] === 'string' && labels[id].trim(), id)
+  const bundle = compileGame(compiler, files, false)
+  assert.deepEqual(Object.keys(bundle).sort(), ['program', 'rules', 'snippets', 'source'])
+  assert.equal(bundle.rules, identity)
+  const topics = [...files['screen.html'].matchAll(/<option value="([^"]+)"/g)].map(m => m[1])
+  assert.deepEqual(Object.keys(bundle.snippets), topics)
+  for (const [fn, text] of Object.entries(bundle.snippets)) {
+    assert.ok(source.includes(text) && text.includes('fn ' + fn + '('), fn)
+    assert.ok(labels[fn === 'pilot' ? 'pilot-help' : fn].length > 45)
+  }
+})
 
 test('Last Light tests run in independent scalar and optimized WebAssembly instances', () => {
   for (const optimize of [false, true]) {

@@ -136,7 +136,7 @@ function diagram(vm) {
       w: 164,
       h: 136,
       k: i,
-      label: i ? 'Часть ' + i : 'A < B & C',
+      label: i ? 'Αβγδε ' + i : 'A < B & C',
       data,
     }
   })

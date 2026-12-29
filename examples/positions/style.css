@@ -1,0 +1,221 @@
+.packet-board {
+  max-width: 1080px;
+  margin: 0 auto;
+  color: #1c211d;
+  box-sizing: border-box;
+}
+.packet-board * {
+  box-sizing: border-box;
+}
+.packet-board h1 {
+  font-size: clamp(40px, 6.45vw, 80px);
+  letter-spacing: -0.061em;
+  line-height: 1.04;
+  font-weight: 800;
+  margin: 0 0 18px;
+}
+.packet-board p {
+  font-size: clamp(16px, 1.8vw, 20px);
+  line-height: 1.57;
+  max-width: 74ch;
+  margin: 0 0 22px;
+}
+.packet-board p.packet-note {
+  color: #525649;
+  font-size: 15px;
+  margin-top: 24px;
+}
+.packet-board form {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.25fr);
+  gap: clamp(24px, 4.2vw, 58px);
+  align-items: center;
+  margin-top: 32px;
+}
+.packet-board .chunk {
+  background: #1b201c;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.packet-board svg {
+  cursor: crosshair;
+  touch-action: none;
+  width: 100%;
+  display: block;
+  aspect-ratio: 1;
+  user-select: none;
+  max-height: none;
+}
+.packet-board .axis-labels {
+  font: 500 11px/1.4 var(--mono, monospace);
+}
+.packet-board .control-stack {
+  display: grid;
+  gap: 21px;
+  min-width: 0;
+}
+.packet-board label {
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+  line-height: 1.25;
+  font-weight: 750;
+  font-size: 15px;
+}
+.packet-board .packet-fields,
+.packet-board .packet-options,
+.packet-board .packet-wire {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.packet-board .packet-options {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: end;
+}
+.packet-board :is(input, select, button) {
+  border: 1px solid #93998c;
+  background: #fffdf6;
+  padding: 8px 11px;
+  min-height: 48px;
+  width: 100%;
+  min-width: 0;
+  color: #1b201c;
+  font: 550 17px/1.35 var(--mono, monospace);
+  border-radius: 7px;
+}
+.packet-board select {
+  height: 48px;
+  appearance: none;
+  padding-right: 32px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, #1b201c 50%),
+    linear-gradient(135deg, #1b201c 50%, transparent 50%);
+  background-size: 5px 5px;
+  background-position:
+    calc(100% - 17px) center,
+    calc(100% - 12px) center;
+  background-repeat: no-repeat;
+}
+.packet-board #payload span {
+  white-space: nowrap;
+}
+.packet-board .packet-run {
+  color: #fff;
+  background: #1b201c;
+  border-color: #1b201c;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 16px;
+  cursor: pointer;
+}
+.packet-board button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+.packet-board .packet-wire {
+  grid-template-columns: 1fr 1fr 0.62fr;
+  background: #ebe9de;
+  border-radius: 9px;
+  overflow: hidden;
+  gap: 1px;
+}
+.packet-board .packet-wire div {
+  padding: 14px clamp(12px, 1.6vw, 20px);
+  color: #00604f;
+  background: #dfece4;
+}
+.packet-board .packet-wire div + div {
+  background: #e1e7f5;
+  color: #2d4d7f;
+}
+.packet-board .packet-wire div:last-child {
+  background: #fae3d3;
+  color: #8e341c;
+}
+.packet-board .packet-wire span {
+  font-size: 14px;
+  font-weight: 800;
+  display: block;
+  margin-bottom: 6px;
+}
+.packet-board .packet-wire strong {
+  white-space: nowrap;
+  display: block;
+  font: 550 clamp(21px, 3vw, 34px)/1.2 var(--mono, monospace);
+  letter-spacing: -0.045em;
+}
+.packet-board #payload {
+  font-size: clamp(16px, 1.7vw, 22px);
+  font-weight: 800;
+  display: block;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+.packet-board #transport {
+  margin-top: -14px;
+  font-size: 14px;
+  color: #565c50;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.packet-lesson {
+  margin: clamp(28px, 5vw, 68px) auto 96px;
+  max-width: 1080px;
+}
+.packet-lesson > details {
+  border-top: 1px solid var(--hair);
+  margin: 28px 0;
+}
+.packet-lesson summary {
+  display: list-item;
+  padding: 18px 0;
+  font-weight: 800;
+  font-size: 18px;
+}
+.packet-lesson a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 780px) {
+  .packet-board form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 21px;
+    margin-top: 18px;
+  }
+  .packet-board .chunk {
+    width: clamp(208px, 65vw, 325px);
+    justify-self: center;
+  }
+  .packet-board .control-stack {
+    gap: 16px;
+  }
+  .packet-board #transport {
+    margin-top: -6px;
+  }
+  .packet-board .packet-fields,
+  .packet-board .packet-options {
+    gap: 9px;
+  }
+  .packet-board :is(input, select, button) {
+    font-size: 16px;
+    padding: 8px;
+  }
+}
+@media (max-width: 405px) {
+  .packet-board input[type='number'] {
+    appearance: textfield;
+    padding-inline: 5px;
+  }
+  .packet-board input::-webkit-inner-spin-button,
+  .packet-board input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .packet-board .packet-wire div {
+    padding-inline: 10px;
+  }
+  .packet-board .packet-fields {
+    grid-template-columns: 1fr 1fr 0.7fr;
+  }
+}

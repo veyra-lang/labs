@@ -20,8 +20,8 @@ for (const driver of [chromium, webkit]) {
       [1440, 900],
     ]) {
       const touch = width < 1000
-      for (const lang of ['en', 'ru']) {
-        const tag = driver.name() + '-' + width + '-' + lang
+      for (const legacy of [false, true]) {
+        const tag = driver.name() + '-' + width + (legacy ? '-legacy' : '-direct')
         const p = await browser.newPage({
           viewport: { width, height },
           hasTouch: touch,
@@ -34,7 +34,7 @@ for (const driver of [chromium, webkit]) {
         p.on('pageerror', e => issues.push(e.message))
         const row = p.locator('#properties .block.actions')
         try {
-          await p.goto(base + 'studio/index.html#orchard/' + lang)
+          await p.goto(base + 'studio/index.html#orchard' + (legacy ? '/en' : ''))
           await p.locator('#canvas canvas').waitFor({ state: 'attached' })
           await p.evaluate(() => document.fonts.ready)
           if (!(await p.locator('[data-node=grove]').isVisible()))

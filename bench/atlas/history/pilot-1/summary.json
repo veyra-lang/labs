@@ -1,0 +1,254 @@
+{
+  "web": {
+    "meanAboveOne": 119,
+    "meanBelowOne": 1,
+    "ratioAboveOneOnAllFour": 109,
+    "lowerBoundAboveOneOnAllFour": 94,
+    "upperBoundBelowOneOnAllFour": 0,
+    "lowerBoundAboveOneCells": 423,
+    "upperBoundBelowOneCells": 6,
+    "inconclusiveCells": 51,
+    "reversals": [
+      "heat",
+      "unions",
+      "sand"
+    ],
+    "aboveOneOnlyWithConstant": [
+      "unions",
+      "sand"
+    ],
+    "hiddenLossOnBothRandomInputs": [
+      "partition",
+      "editdistance",
+      "unions",
+      "sand"
+    ],
+    "belowOneWithoutAnyDecisiveRustCell": [
+      "gradient"
+    ],
+    "ratioOfMediansVsMedianOfRatiosChangesSide": 9,
+    "inputCounts": [
+      {
+        "input": "sample",
+        "medianRatio": 1.3289376303508296,
+        "aboveOne": 116,
+        "belowOne": 4,
+        "clearVeyra": 107,
+        "clearRust": 2,
+        "unresolved": 11,
+        "lowestRecordedMedian": 103
+      },
+      {
+        "input": "repeat",
+        "medianRatio": 1.3480005369089234,
+        "aboveOne": 115,
+        "belowOne": 5,
+        "clearVeyra": 102,
+        "clearRust": 2,
+        "unresolved": 16,
+        "lowestRecordedMedian": 104
+      },
+      {
+        "input": "ramp",
+        "medianRatio": 1.3409552516777148,
+        "aboveOne": 114,
+        "belowOne": 6,
+        "clearVeyra": 105,
+        "clearRust": 1,
+        "unresolved": 14,
+        "lowestRecordedMedian": 101
+      },
+      {
+        "input": "flat",
+        "medianRatio": 1.4494855641054336,
+        "aboveOne": 118,
+        "belowOne": 2,
+        "clearVeyra": 109,
+        "clearRust": 1,
+        "unresolved": 10,
+        "lowestRecordedMedian": 106
+      }
+    ]
+  },
+  "native": {
+    "meanAboveOne": 94,
+    "meanBelowOne": 26,
+    "ratioAboveOneOnAllFour": 72,
+    "lowerBoundAboveOneOnAllFour": 61,
+    "upperBoundBelowOneOnAllFour": 1,
+    "lowerBoundAboveOneCells": 287,
+    "upperBoundBelowOneCells": 15,
+    "inconclusiveCells": 178,
+    "reversals": [
+      "unique",
+      "impulses"
+    ],
+    "aboveOneOnlyWithConstant": [
+      "insertion",
+      "disk",
+      "arena",
+      "bucket",
+      "sand"
+    ],
+    "hiddenLossOnBothRandomInputs": [
+      "disk",
+      "bucket"
+    ],
+    "belowOneWithoutAnyDecisiveRustCell": [
+      "span",
+      "sse",
+      "welford",
+      "nearest",
+      "knockout",
+      "uppercase",
+      "lcs",
+      "lis",
+      "luma",
+      "spring",
+      "verlet",
+      "boxes",
+      "depthbuffer",
+      "kmeans",
+      "highpass",
+      "biquad",
+      "scheduler",
+      "traffic",
+      "bresenham"
+    ],
+    "ratioOfMediansVsMedianOfRatiosChangesSide": 52,
+    "inputCounts": [
+      {
+        "input": "sample",
+        "medianRatio": 1.1389579202706446,
+        "aboveOne": 94,
+        "belowOne": 26,
+        "clearVeyra": 74,
+        "clearRust": 2,
+        "unresolved": 44,
+        "lowestRecordedMedian": 79
+      },
+      {
+        "input": "repeat",
+        "medianRatio": 1.1488381954200007,
+        "aboveOne": 98,
+        "belowOne": 22,
+        "clearVeyra": 72,
+        "clearRust": 5,
+        "unresolved": 43,
+        "lowestRecordedMedian": 79
+      },
+      {
+        "input": "ramp",
+        "medianRatio": 1.1480555610855783,
+        "aboveOne": 95,
+        "belowOne": 25,
+        "clearVeyra": 73,
+        "clearRust": 4,
+        "unresolved": 43,
+        "lowestRecordedMedian": 71
+      },
+      {
+        "input": "flat",
+        "medianRatio": 1.1428736403734647,
+        "aboveOne": 92,
+        "belowOne": 28,
+        "clearVeyra": 68,
+        "clearRust": 4,
+        "unresolved": 48,
+        "lowestRecordedMedian": 74
+      }
+    ]
+  },
+  "reports": {
+    "atlas.json": "12bce793a438abd6f2ebae4037775918bd9ef90974de675c896316a382e9245b",
+    "atlas-repeat.json": "5552e28e20b10a51fda9d518d69ede91bf79a0420cc954a849df9c3b092c4d51",
+    "atlas-ramp.json": "1c33137f1a5f4ef676a96e386a8872d206c71f68ef7507b2d9334cb2b79f3407",
+    "atlas-flat.json": "5a97eb8636cb354a6cb6a1a14cbe72ef47938dffbf4a4fd34a17133dd437149a"
+  },
+  "medianBatchDurations": {
+    "web/Veyra": {
+      "count": 480,
+      "minMs": 2.4671657519999997,
+      "medianMs": 6.910436869,
+      "maxMs": 8.441540514,
+      "under1ms": 0
+    },
+    "web/Rust": {
+      "count": 480,
+      "minMs": 3.125833697,
+      "medianMs": 6.9653533975,
+      "maxMs": 11.733954899999999,
+      "under1ms": 0
+    },
+    "web/C++": {
+      "count": 480,
+      "minMs": 2.648249856,
+      "medianMs": 6.941813811499999,
+      "maxMs": 9.94554008,
+      "under1ms": 0
+    },
+    "web/Go": {
+      "count": 480,
+      "minMs": 1.42970898,
+      "medianMs": 6.9628332754999995,
+      "maxMs": 8.062249755,
+      "under1ms": 0
+    },
+    "web/TypeScript": {
+      "count": 480,
+      "minMs": 3.4345831,
+      "medianMs": 6.959854235,
+      "maxMs": 11.141292,
+      "under1ms": 0
+    },
+    "web/Python": {
+      "count": 480,
+      "minMs": 2.0423330060000002,
+      "medianMs": 6.922041999999999,
+      "maxMs": 9.731292012,
+      "under1ms": 0
+    },
+    "web/Previous": {
+      "count": 480,
+      "minMs": 2.7544579340000004,
+      "medianMs": 6.9759168885000005,
+      "maxMs": 8.806000698,
+      "under1ms": 0
+    },
+    "native/Veyra": {
+      "count": 480,
+      "minMs": 0.231000024,
+      "medianMs": 6.987999618,
+      "maxMs": 16.719999887999997,
+      "under1ms": 6
+    },
+    "native/Rust": {
+      "count": 480,
+      "minMs": 0.089999998,
+      "medianMs": 7.007499569,
+      "maxMs": 12.977000339,
+      "under1ms": 4
+    },
+    "native/C++": {
+      "count": 480,
+      "minMs": 0.023,
+      "medianMs": 7.0204992725,
+      "maxMs": 9.985000179,
+      "under1ms": 4
+    },
+    "native/Go": {
+      "count": 480,
+      "minMs": 3.130000552,
+      "medianMs": 7.0096253475,
+      "maxMs": 9.275875488,
+      "under1ms": 0
+    },
+    "native/Previous": {
+      "count": 480,
+      "minMs": 0.04399999499999999,
+      "medianMs": 7.0134998060000004,
+      "maxMs": 8.100999872000001,
+      "under1ms": 6
+    }
+  }
+}

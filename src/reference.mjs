@@ -1,6 +1,6 @@
 // Shared by the editor, web listings and the offline guide. The comparison
 // describes a related construct. It does not imply identical semantics.
-import { lex, parse } from './parser.mjs'
+import { lex, parseTokens, syntaxTokens } from './parser.mjs'
 import { sourceScopes } from './scope.mjs'
 
 const table = Object.create(null)
@@ -88,8 +88,22 @@ add(
 add(
   'buffer',
   'Reserve a fixed array. Write buffer scores = [2, 5, 1] to infer the length and type, or [0; 128] to repeat a value.',
-  'Values are set once per instance. The compiler stores constant data in the module and fills long runs at startup. Access is checked unless the index is proved safe.',
+  'At module level values persist between calls. At function entry a local buffer starts fresh. Access is checked unless the index is proved safe.',
   'Rust · [f32; 256]',
+  'storage',
+)
+add(
+  'buffer.local',
+  'Create a local array for one call. Without an initializer every element starts at zero.',
+  'The compiler reuses temporary space across separate calls and keeps active callers apart. The length is fixed. Initialization runs on every call.',
+  'Rust · let mut hit = [false; 4];',
+  'storage',
+)
+add(
+  'scratch',
+  'Create a local array at the start of a function. All its entries start at zero on every call.',
+  'The compiler reuses slots across separate calls and keeps active callers disjoint. A recursive owner or a kernel is rejected. Clearing costs one budget unit per element.',
+  'Rust · let mut hit = [false; 4];',
   'storage',
 )
 add(
@@ -1495,13 +1509,22 @@ export function references(source, project = {}) {
   const definition = name => definitions.get(name) ?? project.globals?.get(name)
   let tokens
   try {
-    tokens = lex(source, '<listing>', true)
+    tokens = project.tokens ?? lex(source, '<listing>')
   } catch {
     return out
   }
+  const tokensOnly = syntaxTokens(tokens)
   try {
-    const defs = parse(source, '<listing>')
+    const defs = project.definitions ?? parseTokens(tokensOnly)
     for (const def of defs) {
+      if (def.kind === 'fn')
+        for (const local of def.body) {
+          if (local.kind !== 'scratch') break
+          frames.set(local.t.pos, {
+            key: local.t.text === 'buffer' ? 'buffer.local' : 'scratch',
+            context: local.id.text + ' · ' + (local.size?.value ?? 'fixed') + ' slots per call',
+          })
+        }
       if (def.test !== undefined) continue
       if (def.kind === 'view') {
         frames.set(def.t.pos, { key: 'view', context: def.title })
@@ -1570,7 +1593,6 @@ export function references(source, project = {}) {
   } catch {
     /* Partial input in the editor still gets keyword help. */
   }
-  const tokensOnly = tokens.filter(t => t.kind !== 'comment')
   const calls = [],
     indices = []
   let indexedOwner
@@ -1594,7 +1616,7 @@ export function references(source, project = {}) {
     const owner =
       alias?.kind === 'each' ? alias.ty : token?.text === ']' ? indexedOwner : token?.text
     const def = definition(owner)
-    const kind = def?.kind
+    const kind = alias?.kind === 'scratch' ? 'buffer' : def?.kind
     let key = word,
       context
     if (frames.has(t.pos)) {

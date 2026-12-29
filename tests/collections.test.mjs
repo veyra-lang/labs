@@ -66,8 +66,8 @@ test('overflows point at the right operation and leave storage intact in debug a
 })
 test('text tracks UTF-8 bytes separately from code points and cannot commit half a multi-byte write', () => {
   const text = `text a[16] text b[12]
-    pub fn first(){a.set("Ж🙂") b.set("λ") a.append(b)}
-    pub fn check()->bool=a.startsWith("Ж") && a.endsWith(b) && a.codepoints()==3 && a.len==8
+    pub fn first(){a.set("\u0416🙂") b.set("λ") a.append(b)}
+    pub fn check()->bool=a.startsWith("\u0416") && a.endsWith(b) && a.codepoints()==3 && a.len==8
     pub fn pair()->bool=a.tryAppend(a)
     pub fn more(){a.append("!")}
     pub fn read()->int=a[0]
@@ -79,7 +79,7 @@ test('text tracks UTF-8 bytes separately from code points and cannot commit half
     const v = load(text, options),
       a = collection(v, 'a')
     v.call('first')
-    assert.equal(a.string(), 'Ж🙂λ')
+    assert.equal(a.string(), '\u0416🙂λ')
     assert.ok(v.call('check'))
     assert.equal(v.call('read'), 208)
     assert.equal(
@@ -94,9 +94,9 @@ test('text tracks UTF-8 bytes separately from code points and cannot commit half
       () => v.call('more'),
       e => e.code === 'V3005',
     )
-    assert.equal(a.string(), 'Ж🙂λЖ🙂λ')
+    assert.equal(a.string(), '\u0416🙂λ\u0416🙂λ')
     assert.throws(() => a.replace('01234567890123456'))
-    assert.equal(a.string(), 'Ж🙂λЖ🙂λ')
+    assert.equal(a.string(), '\u0416🙂λ\u0416🙂λ')
     a.replace('🎈')
     assert.equal(a.length, 4)
     assert.equal(a.string(), '🎈')

@@ -63,12 +63,16 @@ class Page {
     }
     let radius = -1
     const geom = item.geometry
-    if (geom && item.material && (!item.instanceMatrix || item.count > 0)) {
+    if (
+      geom &&
+      item.material &&
+      (item.instanceMatrix ? item.count > 0 : geom.instanceCount !== 0)
+    ) {
       // Moving instances are cheaply depth-tested in one GPU call. Optional
       // aggregate bounds can be supplied by a static chunk or by the caller.
       const sphere =
         item.frustumCulled &&
-        (item.instanceMatrix
+        (item.instanceMatrix || geom.instanceCount !== undefined
           ? item.boundingSphere
           : (geom.boundingSphere ?? geom.computeBoundingSphere()))
       if (sphere) {

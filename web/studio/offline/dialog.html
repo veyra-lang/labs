@@ -1,7 +1,7 @@
 <dialog id="offline-dialog" aria-labelledby="offline-title" aria-describedby="offline-note">
   <div class="os-heading">
-    <h2 id="offline-title" data-t="Work offline|Работа без сети"></h2>
-    <button id="offline-close" type="button" data-title="Close|Закрыть" autofocus>
+    <h2 id="offline-title">Work offline</h2>
+    <button id="offline-close" type="button" aria-label="Close" title="Close" autofocus>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14m0-14L5 19"/></svg>
     </button>
   </div>
@@ -9,23 +9,23 @@
     <div class="os-logo" aria-hidden="true"><!--OFFLINE_MARK--></div>
     <div>
       <strong>Veyra Studio</strong>
-      <span data-t="2D and 3D editors · 7 games|Редакторы 2D и 3D · 7 игр"></span>
+      <span>2D and 3D editors · 7 games</span>
       <small id="offline-size" data-bytes="0000000000"></small>
     </div>
   </div>
-  <p id="offline-note" data-t="Only the editors and examples are downloaded. Projects stay on this device. Export your work to keep a backup.|Скачиваются только редакторы и примеры. Проекты остаются на устройстве. Для резервной копии сохрани проект в файл."></p>
+  <p id="offline-note">Only the editors and examples are downloaded. Projects stay on this device. Export your work to keep a backup.</p>
   <div class="os-feedback">
     <p id="offline-state" role="status" aria-live="polite"></p>
-    <progress id="offline-progress" data-title="Download progress|Ход загрузки" hidden></progress>
+    <progress id="offline-progress" aria-label="Download progress" title="Download progress" hidden></progress>
   </div>
   <div class="os-actions">
     <button id="offline-action" type="button"></button>
     <button id="offline-remove" type="button" hidden></button>
-    <button id="offline-install" type="button" hidden data-t="Install Studio|Установить Studio"></button>
+    <button id="offline-install" type="button" hidden>Install Studio</button>
   </div>
   <details id="offline-help">
-    <summary data-t="Add Studio to this device|Добавить Studio на устройство"></summary>
-    <p data-t="In Chrome or Edge, choose Install from the browser menu. On iPhone or iPad, use Share → Add to Home Screen in Safari. On Mac, use Safari → File → Add to Dock.|В Chrome или Edge выбери установку приложения в меню браузера. На iPhone или iPad в Safari нажми «Поделиться» → «На экран Домой». На Mac в Safari выбери «Файл» → «Добавить в Dock»."></p>
-    <p data-t="Open the installed app once online. If it has separate storage, save the offline files there too. To remove the app icon, use your browser or system settings.|Первый раз открой приложение с интернетом. Если у него отдельное хранилище, скачай файлы и там. Значок приложения удаляется в настройках браузера или системы."></p>
+    <summary>Add Studio to this device</summary>
+    <p>In Chrome or Edge, choose Install from the browser menu. On iPhone or iPad, use Share → Add to Home Screen in Safari. On Mac, use Safari → File → Add to Dock.</p>
+    <p>Open the installed app once online. If it has separate storage, save the offline files there too. To remove the app icon, use your browser or system settings.</p>
   </details>
 </dialog>

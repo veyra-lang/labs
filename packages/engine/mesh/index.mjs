@@ -1,18 +1,6 @@
-import {
-  ClampToEdgeWrapping,
-  DoubleSide,
-  Group,
-  Matrix3,
-  Matrix4,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  MirroredRepeatWrapping,
-  RepeatWrapping,
-  Vector2,
-  Vector3,
-} from 'three'
+import { Group, Mat3, Mat4, Flat, Standard, Vec2, Vec3 } from '../render/index.mjs'
 import { geometrySet, harbour, makeModel } from '../art.mjs'
-import { MeshAssets } from '../assets/webgl.mjs'
+import { MeshAssets, textureUV } from '../render/glb.mjs'
 import { colours } from '../appearance.mjs'
 import { ordered, readScene } from '../scene.mjs'
 
@@ -25,11 +13,11 @@ export const meshLimits = Object.freeze({
   pixels: 4194304,
 })
 const wraps = new Map([
-  [ClampToEdgeWrapping, 33071],
-  [MirroredRepeatWrapping, 33648],
-  [RepeatWrapping, 10497],
+  ['clamp', 33071],
+  ['mirror', 33648],
+  ['repeat', 10497],
 ])
-const identity = new Matrix4()
+const identity = new Mat4()
 const clamp = x => Math.max(0, Math.min(1, x))
 const byte = x => Math.round(clamp(x) * 255)
 const srgb = value =>
@@ -49,7 +37,7 @@ function textureTable() {
   let pixels = 0
   function index(map) {
     if (!map) return -1
-    const { width, height, data } = map.image
+    const { width, height, data } = map
     const wrapS = wraps.get(map.wrapS),
       wrapT = wraps.get(map.wrapT)
     if (!wrapS || !wrapT || !(data instanceof Uint8Array) || data.length !== width * height * 4)
@@ -75,11 +63,11 @@ function materialInfo(m, table) {
   if (Array.isArray(m)) throw TypeError('Each mesh must use one material.')
   return {
     texture: table.index(m.map),
-    unlit: !!m.isMeshBasicMaterial,
+    unlit: m.kind === 'flat',
     metal: m.metalness ?? 0,
     rough: m.roughness ?? 1,
     cutoff: m.alphaTest ?? 0,
-    double: m.side === DoubleSide,
+    double: m.side === 'both',
     blend: m.transparent,
     emissive: m.emissive
       ? m.emissive.toArray().map(c => clamp(c * m.emissiveIntensity))
@@ -124,10 +112,9 @@ function collect(level, nodes, registry, solid, unlit, assets, table, geometries
       const matrix =
         pivot === mesh
           ? identity
-          : new Matrix4().copy(pivot.matrixWorld).invert().multiply(mesh.matrixWorld)
+          : new Mat4().copy(pivot.matrixWorld).invert().multiply(mesh.matrixWorld)
       const material = mesh.material
       const map = material.map
-      if (map?.matrixAutoUpdate) map.updateMatrix()
       const uv = map ? geometry.getAttribute(map.channel === 1 ? 'uv1' : 'uv') : null
       if (map && !uv) throw TypeError('The base colour texture needs UV coordinates.')
       jobs.push({
@@ -135,7 +122,7 @@ function collect(level, nodes, registry, solid, unlit, assets, table, geometries
         role: roles.get(pivot),
         origin: pivot.position.toArray(),
         matrix,
-        normals: new Matrix3().getNormalMatrix(matrix),
+        normals: new Mat3().getNormalMatrix(matrix),
         count,
         position,
         index: geometry.index,
@@ -176,13 +163,13 @@ function pack({ jobs, capacity }) {
   const data = new Uint8Array(capacity * vertexStride)
   const out = new DataView(data.buffer)
   const parts = []
-  const positions = [new Vector3(), new Vector3(), new Vector3()]
+  const positions = [new Vec3(), new Vec3(), new Vec3()]
   const indices = [0, 0, 0]
-  const ab = new Vector3(),
-    ac = new Vector3(),
-    face = new Vector3(),
-    unit = new Vector3()
-  const uv = new Vector2()
+  const ab = new Vec3(),
+    ac = new Vec3(),
+    face = new Vec3(),
+    unit = new Vec3()
+  const uv = new Vec2()
   let cursor = 0
   for (const job of jobs) {
     const first = cursor
@@ -204,8 +191,7 @@ function pack({ jobs, capacity }) {
         if (!normal || !unit.lengthSq()) unit.copy(face)
         else unit.normalize()
         if (map) {
-          uv.fromBufferAttribute(job.uv, n).applyMatrix3(map.matrix)
-          if (map.flipY) uv.y = 1 - uv.y
+          textureUV(map, job.uv.getX(n), job.uv.getY(n), uv)
         } else uv.set(0, 0)
         const offset = cursor * vertexStride
         out.setFloat32(offset, p.x, true)
@@ -248,13 +234,13 @@ export function bakeScene(input) {
   const nodes = ordered(level),
     palette = colours(level)
   const registry = geometrySet()
-  const solid = new MeshStandardMaterial({
+  const solid = new Standard({
     vertexColors: true,
     roughness: 0.92,
     metalness: 0.015,
     flatShading: true,
   })
-  const unlit = new MeshBasicMaterial({ vertexColors: true })
+  const unlit = new Flat({ vertexColors: true })
   const assets = new MeshAssets(),
     table = textureTable(),
     geometries = new Set()

@@ -14,29 +14,20 @@ export const prefabLimits = Object.freeze({
   projectBytes: 8 * 1024 * 1024,
 })
 export class PrefabError extends Error {
-  constructor(code, message, ru) {
+  constructor(code, message) {
     super(message)
     this.name = 'PrefabError'
     this.code = code
-    this.ru = ru
   }
 }
-export function fail(code, en, ru) {
-  throw new PrefabError(code, en, ru)
+export function fail(code, message) {
+  throw new PrefabError(code, message)
 }
 export function invalid() {
-  fail(
-    'format',
-    'Invalid component data. Open a component or linked Studio project.',
-    'Повреждены данные компонента. Выбери файл компонента или проект Studio со связями.',
-  )
+  fail('format', 'Invalid component data. Open a component or linked Studio project.')
 }
 function overBudget() {
-  fail(
-    'budget',
-    'Keep the library within 48 components, 2,048 parts and 1 MiB of linking data.',
-    'В библиотеке поместится до 48 компонентов, 2 048 деталей и 1 МиБ данных о связях.',
-  )
+  fail('budget', 'Keep the library within 48 components, 2,048 parts and 1 MiB of linking data.')
 }
 function object(item, allowed) {
   if (
@@ -57,11 +48,7 @@ export function identifier(id) {
 }
 export function label(name) {
   if (typeof name !== 'string' || !name.trim() || name.length > 64 || /[\0-\x1f\x7f]/.test(name))
-    fail(
-      'name',
-      'Use a name with 1 to 64 printable characters.',
-      'Нужно название от 1 до 64 символов без переносов строк.',
-    )
+    fail('name', 'Use a name with 1 to 64 printable characters.')
   return name.trim()
 }
 export function fresh(set, prefix) {
@@ -75,11 +62,7 @@ export function fresh(set, prefix) {
 }
 function byteCount(input, max) {
   if (input.length > max || new TextEncoder().encode(input).length > max)
-    fail(
-      'size',
-      'This file is too large for the component library.',
-      'Файл слишком большой для библиотеки компонентов.',
-    )
+    fail('size', 'This file is too large for the component library.')
 }
 function parse(input, max) {
   if (typeof input !== 'string') return input
@@ -92,7 +75,7 @@ function parse(input, max) {
 }
 export function channel(n) {
   if (!Number.isInteger(n) || n < 0 || n >= prefabLimits.channels)
-    fail('channel', 'Use a channel from 0 to 15.', 'Выбери канал от 0 до 15.')
+    fail('channel', 'Use a channel from 0 to 15.')
   return n
 }
 export const wired = node => node.kind === 'door' || node.kind === 'switch'
@@ -231,28 +214,18 @@ export const instanceFor = (project, id) => {
 }
 export function templateFor(project, id) {
   const found = project.templates.find(t => t.id === id)
-  if (!found)
-    fail('template', 'Choose a component in this project.', 'Выбери компонент из этого проекта.')
+  if (!found) fail('template', 'Choose a component in this project.')
   return found
 }
 export function requireInstance(project, id) {
   const owner = instanceFor(project, id)
-  if (!owner)
-    fail(
-      'instance',
-      'Select a linked copy or one of its parts.',
-      'Выбери связанную копию или её деталь.',
-    )
+  if (!owner) fail('instance', 'Select a linked copy or one of its parts.')
   return owner
 }
 export function targetFor(byId, port, value, blocked) {
   const n = byId.get(value)
   if (!n || n.kind !== port.kind || blocked.has(n.id))
-    fail(
-      'target',
-      'Connect ' + port.name + ' to an external ' + port.kind + ' in this scene.',
-      'Нужна внешняя связь для «' + port.name + '». Выбери объект того же типа вне копии.',
-    )
+    fail('target', 'Connect ' + port.name + ' to an external ' + port.kind + ' in this scene.')
   return n.id
 }
 
@@ -291,11 +264,7 @@ export function readProject(input) {
     if (!byId.has(root) || subtree.has(level.nodes.find(n => n.kind === 'player').id)) invalid()
     for (const id of subtree) {
       if (owned.has(id))
-        fail(
-          'nested',
-          'Keep linked copies separate. Detach the inner copy before nesting it.',
-          'Внутри связанной копии нельзя создать другую. Сначала отвяжи внутреннюю копию.',
-        )
+        fail('nested', 'Keep linked copies separate. Detach the inner copy before nesting it.')
       owned.add(id)
     }
     mapped += template.nodes.length
@@ -311,7 +280,6 @@ export function readProject(input) {
         fail(
           'part',
           'A linked part must stay under its root and keep its type. Detach the copy to move it out.',
-          'Деталь должна остаться в своей группе и сохранить тип. Чтобы перенести её наружу, отвяжи копию.',
         )
     const channels = links(entry.channels, channelsIn(template), channel)
     const targets = links(

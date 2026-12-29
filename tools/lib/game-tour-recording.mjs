@@ -31,7 +31,7 @@ export async function inspectRecording(
   await input(Buffer.from(JSON.stringify(bad)))
   const alert = el(prefix + '[data-problem]')
   await alert.waitFor()
-  await match(prefix + '[data-problem]', /failed|прошла/)
+  await match(prefix + '[data-problem]', /failed/)
   await shot('rejected')
   assert.deepEqual(await bytes(), initial)
   await tap(prefix + '[data-close]')
@@ -47,7 +47,7 @@ export async function inspectRecording(
   }
   await input(Buffer.alloc(limit + 1))
   await alert.waitFor()
-  await match(prefix + '[data-problem]', /too large|большой/)
+  await match(prefix + '[data-problem]', /too large/)
   assert.deepEqual(await bytes(), reopened)
   if (reset) {
     await tap(prefix + '[data-close]')

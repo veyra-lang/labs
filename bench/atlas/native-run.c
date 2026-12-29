@@ -18,6 +18,8 @@ typedef struct {
     fd doubles[N];
     double samples[N][MAX_ROUNDS];
     int batch[N];
+    int attempts[N];
+    double probes[N][8][4];
 } Impl;
 static Impl impl[K];
 static volatile double sink;
@@ -109,12 +111,21 @@ int main(int argc, char **argv) {
     for (int i = 0; i < N; i++)
         for (int j = 0; j < K; j++) {
             int n = 1;
-            double dt = 0;
-            while ((dt = measure(j, i, n)) < ns * .22 && n < 131072)
-                n *= 2;
-            int batch = (int)fmax(1, fmin(500000, n * ns / fmax(dt, 1)));
-            impl[j].batch[i] = batch;
-            measure(j, i, batch);
+            for (int attempt = 0; attempt < 8; ++attempt) {
+                double *log = impl[j].probes[i][attempt];
+                log[0] = n;
+                for (int k = 1; k <= 3; ++k)
+                    log[k] = round(measure(j, i, n));
+                double a = log[1], b = log[2], c = log[3];
+                double dt = fmax(fmin(a, b), fmin(fmax(a, b), c));
+                impl[j].attempts[i] = attempt + 1;
+                if (attempt == 7 || ((dt * 100 >= 85 * ns || n == 500000) &&
+                                    (dt * 100 <= 135 * ns || n == 1)))
+                    break;
+                dt = fmax(1, dt);
+                n = (int)fmin(fmin(500000, n * 64), fmax(1, floor((n * ns + floor(dt / 2)) / dt)));
+            }
+            impl[j].batch[i] = n;
         }
     int starts[N][K] = {{0}}, previous[N][K] = {{0}};
     for (int r = 0; r < rounds; r++)
@@ -129,15 +140,18 @@ int main(int argc, char **argv) {
                 if (!k)
                     starts[i][j]++;
                 int batch = impl[j].batch[i];
-                impl[j].samples[i][r] = measure(j, i, batch) / batch;
+                impl[j].samples[i][r] = round(measure(j, i, batch));
             }
     for (int i = 0; i < N; i++)
         for (int j = 0; j < K; j++) {
             if (starts[i][j] < rounds / K || starts[i][j] > (rounds + K - 1) / K)
                 return 5;
-            printf("%d\t%s\t%d", i, impl[j].name, impl[j].batch[i]);
+            printf("%d\t%s\t%d\t%d", i, impl[j].name, impl[j].batch[i], impl[j].attempts[i]);
+            for (int a = 0; a < impl[j].attempts[i]; ++a)
+                for (int k = 0; k < 4; ++k)
+                    printf("\t%.0f", impl[j].probes[i][a][k]);
             for (int r = 0; r < rounds; r++)
-                printf("\t%.4f", impl[j].samples[i][r]);
+                printf("\t%.0f", impl[j].samples[i][r]);
             puts("");
         }
 }

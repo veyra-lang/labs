@@ -1,17 +1,45 @@
 import { colours, painting, crop } from './appearance.mjs'
-import { MeshAssets, visiblePixel } from './assets/webgl.mjs'
+import { MeshAssets, visiblePixel } from './render/glb.mjs'
 import { actorState } from './assets/clips.mjs'
 import { instanceKey } from './assets/placement.mjs'
-import * as T from 'three'
+import * as R from './render/index.mjs'
 import { geometrySet, harbour, makeModel } from './art.mjs'
 
+function guideLines() {
+  const segments = []
+  for (let n = -20; n <= 20; n++) segments.push(-20, 0, n, 20, 0, n, n, 0, -20, n, 0, 20)
+  const geometry = new R.Geometry({ positions: new Float32Array(segments) })
+  return new R.LineSegments(geometry, new R.LinePaint({ color: 0xfffcde, depthWrite: false }))
+}
+// A screen-aligned image is independent of the orbit and lighting.
+function backdrop(map) {
+  const sky = new R.Mesh(
+    R.plane(2, 2),
+    new R.Program({
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        picture: { value: map },
+        span: { value: map.repeat },
+        start: { value: map.offset },
+      },
+      vertexShader:
+        'varying vec2 skyUv; void main(){skyUv=uv;gl_Position=vec4(position.xy,.999,1.);}',
+      fragmentShader:
+        'varying vec2 skyUv; uniform sampler2D picture; uniform vec2 span,start; void main(){gl_FragColor=texture2D(picture,skyUv*span+start);\n #include <colorspace_fragment>\n}',
+    }),
+  )
+  sky.frustumCulled = false
+  sky.renderOrder = -300
+  return sky
+}
 function water(colors) {
-  const shader = new T.ShaderMaterial({
+  const shader = new R.Program({
     uniforms: {
-      uDeep: { value: new T.Color(colors.surface) },
-      uShine: { value: new T.Color(colors.accent) },
+      uDeep: { value: new R.RGB(colors.surface) },
+      uShine: { value: new R.RGB(colors.accent) },
       clock: { value: 0 },
-      banks: { value: Array.from({ length: 18 }, () => new T.Vector4()) },
+      banks: { value: new Float32Array(18 * 4) },
       count: { value: 0 },
     },
     vertexShader: `
@@ -66,7 +94,7 @@ function water(colors) {
       }
     `,
   })
-  const lake = new T.Mesh(new T.PlaneGeometry(20000, 20000), shader)
+  const lake = new R.Mesh(R.plane(20000, 20000), shader)
   lake.rotation.x = -Math.PI * 0.5
   lake.position.y = -2.3
   return lake
@@ -84,19 +112,18 @@ function free(root, materials = false) {
 export class HarbourView {
   constructor(canvas, context) {
     this.canvas = canvas
-    const engine = (this.renderer = new T.WebGLRenderer({
+    const engine = (this.renderer = new R.Renderer({
       canvas,
       context,
       antialias: true,
       alpha: true,
     }))
     engine.shadowMap.enabled = true
-    engine.shadowMap.type = T.PCFShadowMap
-    this.scene = new T.Scene()
-    this.camera = new T.OrthographicCamera(-12, 12, 8, -8, 1, 160)
-    this.ray = new T.Raycaster()
-    const hemi = (this.hemi = new T.HemisphereLight(0xffeed9, 0xc0ddde, 1.65))
-    const sun = (this.sun = new T.DirectionalLight(0xfff0ce, 2.13))
+    this.scene = new R.Scene()
+    this.camera = new R.Orthographic(-12, 12, 8, -8, 1, 160)
+    this.ray = new R.Raycaster()
+    const hemi = (this.hemi = new R.Hemisphere(0xffeed9, 0xc0ddde, 1.65))
+    const sun = (this.sun = new R.Sun(0xfff0ce, 2.13))
     sun.castShadow = true
     sun.position.set(-11, 18, 8)
     sun.shadow.mapSize.setScalar(canvas.clientWidth < 540 ? 1024 : 2048)
@@ -111,30 +138,34 @@ export class HarbourView {
     sun.shadow.normalBias = 0.018
     sun.shadow.bias = -0.00015
     sun.shadow.radius = 2
-    this.stage = new T.Group()
+    this.stage = new R.Group()
     this.assets = new MeshAssets()
-    this.sky = new T.Group()
-    this.material = new T.MeshStandardMaterial({
+    this.sky = new R.Group()
+    this.material = new R.Standard({
       vertexColors: true,
       roughness: 0.92,
       metalness: 0.015,
       flatShading: true,
     })
-    this.light = new T.MeshBasicMaterial({ vertexColors: true })
+    this.light = new R.Flat({ vertexColors: true })
     this.registry = geometrySet()
-    this.outline = new T.Box3Helper(new T.Box3(), 0xfff3a5)
+    this.outline = new R.LineSegments(
+      R.edges(R.box()),
+      new R.LinePaint({ color: 0xfff3a5, depthWrite: false }),
+    )
+    this.selectionBounds = new R.Box3()
     this.outline.material.depthTest = false
     this.outline.renderOrder = 10
     this.outline.visible = false
-    this.grid = new T.GridHelper(40, 40, 0xfffcde, 0xfffcde)
+    this.grid = guideLines()
     this.grid.material.transparent = true
     this.grid.material.opacity = 0.32
     this.grid.material.depthTest = false
     this.grid.renderOrder = 4
     this.grid.visible = false
-    this.shadow = new T.Mesh(
-      new T.CircleGeometry(0.37, 20),
-      new T.MeshBasicMaterial({
+    this.shadow = new R.Mesh(
+      R.circle(0.37, 20),
+      new R.Flat({
         color: 0x142738,
         transparent: true,
         opacity: 0.32,
@@ -142,7 +173,7 @@ export class HarbourView {
       }),
     )
     this.shadow.rotation.x = -Math.PI * 0.5
-    this.marker = new T.Group()
+    this.marker = new R.Group()
     const tips = this.registry.batch()
     tips.add('spike', 0, 0, 0, 0.36, 0.33, 0.36, '#fffae6', Math.PI)
     tips.finish(this.marker, this.light, false)
@@ -160,14 +191,15 @@ export class HarbourView {
     this.yaw = 0.31
     this.pitch = 0.515
     this.zoom = 1
-    this.center = new T.Vector3(0, 0.65, 0)
+    this.center = new R.Vec3(0, 0.65, 0)
     this.aim = this.center.clone()
     this.follow = false
     this.width = 0
     this.height = 0
     this.face = 1.13
-    this.look = new T.Vector3()
-    this.quality = 2
+    this.look = new R.Vec3()
+    this.quality = Infinity
+    this.display = new R.DisplayQuality({ gl: engine.getContext() })
   }
   clearBackdrop() {
     if (this.texture) {
@@ -175,6 +207,8 @@ export class HarbourView {
       this.texture.image.width = this.texture.image.height = 0
       this.texture = null
     }
+    this.plate?.material.dispose()
+    this.plate = null
     this.sea?.material.dispose()
     free(this.sky)
     this.sky.clear()
@@ -190,19 +224,19 @@ export class HarbourView {
       this.clearBackdrop()
       const art = painting(palette)
       if (art) {
-        const map = (this.texture = new T.CanvasTexture(art))
-        map.colorSpace = T.SRGBColorSpace
-        map.minFilter = T.LinearFilter
+        const map = (this.texture = new R.Bitmap(art))
+        map.colorSpace = 'srgb'
+        map.minFilter = 'linear'
         map.generateMipmaps = false
-        this.scene.background = map
-      } else if (palette.backdrop !== 'transparent')
-        this.scene.background = new T.Color(palette.sky)
+        this.plate = backdrop(map)
+        this.sky.add(this.plate)
+      } else if (palette.backdrop !== 'transparent') this.scene.background = new R.RGB(palette.sky)
       this.renderer.setClearColor(0, 0)
       if (palette.backdrop === 'classic') {
         this.sea = water(palette)
         this.sky.add(this.sea)
         this.boats = harbour(this.sky, this.registry, this.material, level.theme)
-        this.scene.fog = new T.Fog(palette.sky, 49, 82)
+        this.scene.fog = new R.Fog(palette.sky, 49, 82)
       }
       this.sun.color.set(palette.sun)
       this.hemi.color.set(palette.horizon)
@@ -234,14 +268,12 @@ export class HarbourView {
     this.marker.visible = false
   }
   size(w, h, dpr) {
-    const ratio = Math.min(this.quality, dpr, Math.sqrt(4_200_000 / (w * h)))
-    if (w !== this.width || h !== this.height || this.ratio !== ratio) {
-      this.width = w
-      this.height = h
-      this.ratio = ratio
-      this.renderer.setPixelRatio(ratio)
-      this.renderer.setSize(w, h, false)
-    }
+    const q = this.display
+    this.width = w
+    this.height = h
+    if (q.resize(w, h, Math.min(this.quality, dpr))) this.renderer.setSize(q.width, q.height, false)
+    this.renderer.shadowMap.enabled = q.shadows !== 'off'
+    this.sun.shadow.mapSize.setScalar(q.shadows === 'full' ? 2048 : 1024)
   }
   recenter(point) {
     this.center.set(point?.x ?? 0, point?.y ?? 0.65, point?.z ?? 0)
@@ -316,12 +348,12 @@ export class HarbourView {
       obj.visible = Boolean(enabled[i])
       if (!obj.visible) continue
       if (this.sea && n.kind === 'floor' && ys[i] - n.height <= -1.9 && bankCount < 18) {
-        this.sea.material.uniforms.banks.value[bankCount++].set(
-          xs[i],
-          zs[i],
-          n.width * 0.5 + 0.045,
-          n.depth * 0.5 + 0.05,
-        )
+        const banks = this.sea.material.uniforms.banks.value
+        const base = 4 * bankCount++
+        banks[base] = xs[i]
+        banks[base + 1] = zs[i]
+        banks[base + 2] = n.width * 0.5 + 0.045
+        banks[base + 3] = n.depth * 0.5 + 0.05
       }
       if (
         n.kind === 'floor' &&
@@ -373,7 +405,9 @@ export class HarbourView {
     this.outline.visible = !!selected && this.nodes[selection].kind !== 'group'
     if (this.outline.visible) {
       selected.group.updateWorldMatrix(true, true)
-      this.outline.box.setFromObject(selected.group).expandByScalar(0.09)
+      this.selectionBounds.setFromObject(selected.group).expandByScalar(0.09)
+      this.selectionBounds.getCenter(this.outline.position)
+      this.selectionBounds.getSize(this.outline.scale)
     }
     this.grid.visible = editing && !!grid
     if (this.grid.visible)
@@ -382,11 +416,21 @@ export class HarbourView {
         selected ? selected.group.position.y + 0.02 : 0,
         Math.round(z),
       )
-    this.renderer.render(this.scene, this.camera)
+    if (editing || options.snapshot) {
+      if (this.display.last) this.display.pause()
+      this.renderer.render(this.scene, this.camera)
+    } else {
+      this.display.begin(performance.now(), !document.hidden)
+      try {
+        this.renderer.render(this.scene, this.camera)
+      } finally {
+        this.display.end()
+      }
+    }
   }
   rayAt(x, y) {
     this.ray.setFromCamera(
-      new T.Vector2((x * 2) / this.width - 1, 1 - (y * 2) / this.height),
+      new R.Vec2((x * 2) / this.width - 1, 1 - (y * 2) / this.height),
       this.camera,
     )
     return this.ray
@@ -403,13 +447,13 @@ export class HarbourView {
   }
   point(x, y, h = 0) {
     const result = this.rayAt(x, y).ray.intersectPlane(
-      new T.Plane(new T.Vector3(0, 1, 0), -h),
-      new T.Vector3(),
+      new R.Plane(new R.Vec3(0, 1, 0), -h),
+      new R.Vec3(),
     )
     return result ? { x: result.x, y: h, z: result.z } : null
   }
   project(x, y, z) {
-    const v = new T.Vector3(x, y, z).project(this.camera)
+    const v = new R.Vec3(x, y, z).project(this.camera)
     return { x: (1 + v.x) * 0.5 * this.width, y: (1 - v.y) * 0.5 * this.height }
   }
   dispose() {
@@ -421,6 +465,7 @@ export class HarbourView {
     this.material.dispose()
     this.light.dispose()
     this.sun.shadow.dispose()
+    this.display.dispose()
     this.renderer.dispose()
   }
 }

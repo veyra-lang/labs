@@ -86,11 +86,7 @@ export function panels(api) {
       tree.append(
         node(
           'p',
-          tr(
-            filter
-              ? 'No matching items.|Нет совпадений.'
-              : 'Choose Add to place your first object.|Нажми «Добавить», чтобы поставить первый объект.',
-          ),
+          filter ? 'No matching items.' : 'Choose Add to place your first object.',
           'muted',
         ),
       )
@@ -138,7 +134,7 @@ export function panels(api) {
     start.append(node('p', tr(project.goal || project.name), 'lead'))
     if (project.instructions) start.append(node('p', tr(project.instructions), 'muted'))
     if (project.parameters.length) {
-      const params = group('Gameplay|Правила')
+      const params = group('Gameplay')
       for (const param of project.parameters) {
         const wrap = node('div', undefined, 'adjustment')
         const title = tr(param.label)
@@ -188,7 +184,7 @@ export function panels(api) {
         params.append(wrap)
       }
     }
-    const canvas = group('Drawing surface|Холст')
+    const canvas = group('Drawing surface')
     const field = (title, key, spec) =>
       entryControl(
         title,
@@ -201,27 +197,27 @@ export function panels(api) {
         spec,
       )
     canvas.append(
-      field('Backdrop|Фон', 'surface', {
+      field('Backdrop', 'surface', {
         choices: [
-          ['plain', 'Plain|Цвет'],
-          ['paper', 'Paper|Бумага'],
-          ['slate', 'Slate|Графит'],
-          ['water', 'Water|Вода'],
+          ['plain', 'Plain'],
+          ['paper', 'Paper'],
+          ['slate', 'Slate'],
+          ['water', 'Water'],
         ],
       }),
-      field('Colour|Цвет', 'background', { type: 'color' }),
-      field('Tall screens|Портретный экран', 'portrait', {
+      field('Colour', 'background', { type: 'color' }),
+      field('Tall screens', 'portrait', {
         choices: [
-          ['fit', 'Fit|Вписать'],
-          ['rotate', 'Turn|Повернуть'],
+          ['fit', 'Fit'],
+          ['rotate', 'Turn'],
         ],
       }),
-      field('Width|Ширина', 'width', { min: 1, max: 8192, step: 1 }),
-      field('Height|Высота', 'height', { min: 1, max: 8192, step: 1 }),
-      field('Ticks per second|Шагов в секунду', 'hz', { min: 1, max: 240, step: 1 }),
+      field('Width', 'width', { min: 1, max: 8192, step: 1 }),
+      field('Height', 'height', { min: 1, max: 8192, step: 1 }),
+      field('Ticks per second', 'hz', { min: 1, max: 240, step: 1 }),
     )
     if (project.events.length) {
-      const fx = group('Effects|Эффекты')
+      const fx = group('Effects')
       for (const [i, e] of project.events.entries()) {
         const effect = entryControl(
           e.label,
@@ -233,19 +229,19 @@ export function panels(api) {
             }),
           {
             choices: [
-              ['burst', 'Burst|Вспышка'],
-              ['ring', 'Ring|Кольцо'],
-              ['spark', 'Spark|Искры'],
-              ['trail', 'Trail|След'],
-              ['pulse', 'Pulse|Импульс'],
-              ['label', 'Label|Текст'],
+              ['burst', 'Burst'],
+              ['ring', 'Ring'],
+              ['spark', 'Spark'],
+              ['trail', 'Trail'],
+              ['pulse', 'Pulse'],
+              ['label', 'Label'],
             ],
           },
         )
         fx.append(
           effect,
           entryControl(
-            'Colour|Цвет',
+            'Colour',
             'ink-' + e.id,
             e.color,
             v =>
@@ -257,21 +253,18 @@ export function panels(api) {
         )
       }
     }
-    const info = group('Player instructions|Подсказки игроку')
+    const info = group('Player instructions')
     info.append(
-      field('Goal|Цель', 'goal', { maxLength: 512 }),
-      field('How to play|Как играть', 'instructions', { maxLength: 1024 }),
+      field('Goal', 'goal', { maxLength: 512 }),
+      field('How to play', 'instructions', { maxLength: 1024 }),
     )
   }
   function inspect() {
     const item = picked()
     const objects = api.list === 'objects'
     if (!item) {
-      const intro = group(
-        'Selection|Выбор',
-        'Select an item in the scene or click a shape.|Выбери объект в списке или нажми на фигуру.',
-      )
-      intro.append(button(tr('Scene|Сцена'), () => api.show('scene'), 'outline', 'list'))
+      const intro = group('Selection', 'Select an item in the scene or click a shape.')
+      intro.append(button('Scene', () => api.show('scene'), 'outline', 'list'))
       return
     }
     const list = api.list
@@ -282,8 +275,8 @@ export function panels(api) {
       })
     const change = (title, key, spec = {}, fallback) =>
       entryControl(title, key, item[key] ?? fallback, v => update(key, v), spec)
-    const info = group(objects ? 'Object|Объект' : 'Drawing layer|Слой')
-    info.append(change('Name|Имя', 'label', { maxLength: 120 }))
+    const info = group(objects ? 'Object' : 'Drawing layer')
+    info.append(change('Name', 'label', { maxLength: 120 }))
     info.append(
       objects
         ? referenceField(item.id, tr)
@@ -294,44 +287,44 @@ export function panels(api) {
       for (const [key, title] of [
         ['x', 'X'],
         ['y', 'Y'],
-        ['width', 'Width|Ширина'],
-        ['height', 'Height|Высота'],
-        ['radius', 'Radius|Радиус'],
-        ['angle', 'Radians|Радианы'],
+        ['width', 'Width'],
+        ['height', 'Height'],
+        ['radius', 'Radius'],
+        ['angle', 'Radians'],
       ]) {
         const label = change(title, key)
         label.classList.remove('row')
         vector.append(label)
       }
-      info.append(vector, change('Tag|Тип', 'tag', { step: 1 }), change('Value|Значение', 'value'))
+      info.append(vector, change('Tag', 'tag', { step: 1 }), change('Value', 'value'))
       const uses = doc.project.graphics.filter(
         g =>
           g.field === 'playObject' &&
           (!g.when || (g.when.read === 'playObject.tag' && g.when.equals === item.tag)),
       )
       if (uses.length) {
-        const related = group('Layers using this object|Связанные слои')
+        const related = group('Layers using this object')
         for (const g of uses)
           related.append(
             button(tr(g.label), () => select('graphics', g.id, true), 'outline', 'art'),
           )
       }
     } else {
-      const look = group('Appearance|Оформление')
+      const look = group('Appearance')
       const kinds = [
-        ['disc', 'Disc|Круг'],
-        ['ring', 'Ring|Кольцо'],
-        ['rect', 'Rectangle|Прямоугольник'],
-        ['line', 'Line|Линия'],
-        ['kite', 'Kite|Ромб'],
-        ['polygon', 'Polygon|Многоугольник'],
-        ['text', 'Text|Текст'],
+        ['disc', 'Disc'],
+        ['ring', 'Ring'],
+        ['rect', 'Rectangle'],
+        ['line', 'Line'],
+        ['kite', 'Kite'],
+        ['polygon', 'Polygon'],
+        ['text', 'Text'],
       ]
-      if (item.points) kinds.push(['path', 'Outline|Контур'])
-      if (doc.project.assets.length) kinds.push(['sprite', 'Sprite|Картинка'])
+      if (item.points) kinds.push(['path', 'Outline'])
+      if (doc.project.assets.length) kinds.push(['sprite', 'Sprite'])
       look.append(
         entryControl(
-          'Shape|Форма',
+          'Shape',
           'kind',
           item.kind,
           v =>
@@ -346,18 +339,18 @@ export function panels(api) {
       )
       if (item.kind === 'sprite')
         look.append(
-          change('Sprite|Картинка', 'asset', {
+          change('Sprite', 'asset', {
             choices: doc.project.assets.map(a => [a.id, a.name]),
           }),
         )
-      if (item.kind === 'text') look.append(change('Text|Текст', 'text', { maxLength: 256 }, ''))
+      if (item.kind === 'text') look.append(change('Text', 'text', { maxLength: 256 }, ''))
       if (item.kind === 'polygon')
-        look.append(change('Sides|Стороны', 'sides', { min: 3, max: 12, step: 1 }, 6))
+        look.append(change('Sides', 'sides', { min: 3, max: 12, step: 1 }, 6))
       if (item.palette) {
         for (const [i, c] of item.palette.entries())
           look.append(
             entryControl(
-              'Colour ' + i + '|Цвет ' + i,
+              'Colour ' + i,
               'palette-' + i,
               c,
               v =>
@@ -367,20 +360,20 @@ export function panels(api) {
               { type: 'color' },
             ),
           )
-      } else look.append(change('Colour|Цвет', 'color', { type: 'color' }))
+      } else look.append(change('Colour', 'color', { type: 'color' }))
       look.append(
-        change('Finish|Материал', 'finish', {
+        change('Finish', 'finish', {
           choices: [
-            ['flat', 'Flat|Плоский'],
-            ['glass', 'Glass|Стекло'],
-            ['enamel', 'Enamel|Эмаль'],
-            ['metal', 'Metal|Металл'],
-            ['stone', 'Stone|Камень'],
-            ['glow', 'Glow|Свет'],
+            ['flat', 'Flat'],
+            ['glass', 'Glass'],
+            ['enamel', 'Enamel'],
+            ['metal', 'Metal'],
+            ['stone', 'Stone'],
+            ['glow', 'Glow'],
           ],
         }),
       )
-      const transform = group('Geometry and bindings|Размеры и привязки')
+      const transform = group('Geometry and bindings')
       const keys = [
         'x',
         'y',
@@ -396,13 +389,13 @@ export function panels(api) {
         const current = item[key]
         const name =
           {
-            radius: 'Radius|Радиус',
-            width: 'Width|Ширина',
-            height: 'Height|Высота',
-            angle: 'Radians|Радианы',
-            alpha: 'Opacity|Непрозрачность',
-            glow: 'Glow|Свечение',
-            shadow: 'Shadow|Тень',
+            radius: 'Radius',
+            width: 'Width',
+            height: 'Height',
+            angle: 'Radians',
+            alpha: 'Opacity',
+            glow: 'Glow',
+            shadow: 'Shadow',
           }[key] ?? key.toUpperCase()
         let value =
           typeof current === 'string'
@@ -427,8 +420,8 @@ export function panels(api) {
         transform.append(options)
         if (typeof current === 'object') {
           for (const [property, limit] of [
-            ['scale', 'Scale|Масштаб'],
-            ['offset', 'Offset|Смещение'],
+            ['scale', 'Scale'],
+            ['offset', 'Offset'],
           ])
             transform.append(
               entryControl(limit, key + '-' + property, current[property], v =>
@@ -438,29 +431,24 @@ export function panels(api) {
         }
       }
       transform.append(
-        node(
-          'small',
-          tr(
-            'Type a number or a state name. A field uses a column such as playObject.x.|Введи число, имя состояния или столбца поля, например playObject.x.',
-          ),
-        ),
+        node('small', 'Type a number or a state name. A field uses a column such as playObject.x.'),
       )
-      const order = group('Drawing order|Порядок отрисовки')
+      const order = group('Drawing order')
       const move = direction =>
         edit(p => {
           const [moved] = p.graphics.splice(index, 1)
           p.graphics.splice(index + direction, 0, moved)
         })
-      const back = button(tr('Backward|Назад'), () => move(-1), 'outline')
-      const front = button(tr('Forward|Вперёд'), () => move(1), 'outline')
+      const back = button('Backward', () => move(-1), 'outline')
+      const front = button('Forward', () => move(1), 'outline')
       back.disabled = index === 0
       front.disabled = index === doc.project.graphics.length - 1
       order.append(row(back, front))
     }
     const ops = group()
-    const copy = button(tr('Duplicate|Копия'), duplicate, 'outline', 'clone')
+    const copy = button('Duplicate', duplicate, 'outline', 'clone')
     copy.id = 'clone'
-    const remove = button(tr('Remove|Убрать'), erase, 'danger', 'delete')
+    const remove = button('Remove', erase, 'danger', 'delete')
     remove.id = 'delete'
     ops.append(row(copy, remove))
   }
@@ -490,29 +478,24 @@ export function panels(api) {
   }
   function inputs() {
     const intro = group(
-      'Actions|Действия',
-      'Press a key in a binding to replace it. Escape cancels. Action order defines the bits in a replay.|Нажми клавишу в поле привязки. Escape отменяет ввод. Порядок действий задаёт биты в записи.',
+      'Actions',
+      'Press a key in a binding to replace it. Escape cancels. Action order defines the bits in a replay.',
     )
     if (!doc.project.actions.length)
-      intro.append(
-        node(
-          'small',
-          tr('This game only uses pointer input.|В игре используется только указатель.'),
-        ),
-      )
+      intro.append(node('small', 'This game only uses pointer input.'))
     for (const [i, a] of doc.project.actions.entries()) {
       const card = group(a.label)
       card.append(node('span', 'ACT_' + a.id + ' · ' + (1 << i), 'binding'))
       const b = button(
-        a.keys.join(' / ') || tr('Choose a key|Выбрать клавишу'),
+        a.keys.join(' / ') || 'Choose a key',
         () => {
           b.focus()
-          b.textContent = tr('Press a key…|Нажми клавишу…')
+          b.textContent = 'Press a key…'
         },
         'outline',
       )
       b.dataset.action = a.id
-      b.onblur = () => (b.textContent = a.keys.join(' / ') || tr('Choose a key|Выбрать клавишу'))
+      b.onblur = () => (b.textContent = a.keys.join(' / ') || 'Choose a key')
       b.onkeydown = e => {
         if (e.key === 'Tab') return
         e.preventDefault()
@@ -522,7 +505,7 @@ export function panels(api) {
           return
         }
         if (doc.project.actions.some((other, j) => i !== j && other.keys.includes(e.code))) {
-          notify(tr('That key belongs to another action.|Эта клавиша уже занята.'), true)
+          notify('That key belongs to another action.', true)
           return
         }
         edit(p => {
@@ -532,7 +515,7 @@ export function panels(api) {
       card.append(
         b,
         entryControl(
-          'Touch|Касание',
+          'Touch',
           'touch-' + a.id,
           a.touch,
           v =>
@@ -541,23 +524,18 @@ export function panels(api) {
             }),
           {
             choices: [
-              ['button', 'Button|Кнопка'],
-              ['left', 'Left|Влево'],
-              ['right', 'Right|Вправо'],
-              ['up', 'Up|Вверх'],
-              ['down', 'Down|Вниз'],
-              ['none', 'Hide|Скрыть'],
+              ['button', 'Button'],
+              ['left', 'Left'],
+              ['right', 'Right'],
+              ['up', 'Up'],
+              ['down', 'Down'],
+              ['none', 'Hide'],
             ],
           },
         ),
       )
     }
-    const add = button(
-      tr('Add an action|Добавить действие'),
-      () => api.addAction(),
-      'outline',
-      'plus',
-    )
+    const add = button('Add an action', () => api.addAction(), 'outline', 'plus')
     add.disabled = doc.project.actions.length >= 10
     intro.append(add)
   }

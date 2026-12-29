@@ -1,9 +1,10 @@
-// Visible browser cadence, not a pure physics microbenchmark. Include the
+// Measure browser animation callbacks, including the
 // input handler, renderer and every frame up to the last flying fragment.
 // No screenshots, clock overrides, forced graphics sync or discarded stalls.
 import { chromium, webkit } from 'playwright-core'
 import { mkdirSync, writeFileSync as write } from 'node:fs'
-import { cpus } from 'node:os'
+import { cpus, arch, platform, release } from 'node:os'
+import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 const args = process.argv.slice(2)
 const root = args.find(s => s.startsWith('http')) || 'http://127.0.0.1:42173/'
@@ -19,14 +20,16 @@ const browser = await engine.launch({
 })
 const rounds = args.includes('--quick') ? 1 : 3
 const failures = []
+const started = new Date().toISOString()
 const summaries = []
 const scenarios =
   engine === webkit
-    ? [[390, 844, 2, 1]]
+    ? [[390, 844, 2, 1], ...(args.includes('--wide') ? [[1440, 900, 1, 1]] : [])]
     : software
       ? [[360, 690, 1, 1], ...(args.includes('--wide') ? [[1440, 900, 1, 1]] : [])]
       : [
           [1440, 900, 1, 1],
+          ...(args.includes('--retina') ? [[1440, 900, 2, 1]] : []),
           [390, 844, 3, 4],
           [320, 568, 2, 6],
         ]
@@ -68,7 +71,11 @@ async function measure([width, height, dpr, slowdown]) {
     await protocol.send('Emulation.setCPUThrottlingRate', { rate: slowdown })
     await protocol.send('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: 4 })
   }
-  await page.goto(root + 'd/islands/index.html?test&lang=ru')
+  const response = await page.goto(root + 'd/islands/index.html?test')
+  assert.ok(response?.ok(), 'Game must be served from a local HTTP server')
+  const pageSha256 = createHash('sha256')
+    .update(await response.body())
+    .digest('hex')
   await page.waitForFunction(() => window.sample)
   await page.locator('#shatter').click()
   await page.waitForFunction(() => !document.getElementById('blast-fire').disabled)
@@ -87,9 +94,17 @@ async function measure([width, height, dpr, slowdown]) {
       quality: scene.blast.level,
       pixels: [device.canvas.width, device.canvas.height],
       backend: device.backend,
+      gameBytes: e.memory.buffer.byteLength,
+      activeStreamCapacity: sample.app.a._seq_paths_data.byteLength,
+      actualDpr: devicePixelRatio,
+      cssPixels: [sample.app.px, sample.app.py],
+      gpuTimer: !!scene.view.display.timer.ext,
     }
   })
   if (software) assert.equal(info.backend, 'raster')
+  assert.equal(info.blocks, 78263)
+  assert.equal(info.actualDpr, dpr)
+  assert.deepEqual(info.cssPixels, [width, height])
   if (aerial) await page.locator('#blast-mode').click()
   console.log(width, height, '×', slowdown, info)
   const rows = await page.evaluate(
@@ -124,6 +139,14 @@ async function measure([width, height, dpr, slowdown]) {
             scene.blast.device.submitted,
             e.moving.value ? e.birthCount.value : 0,
             scene.blast.device.backend === 'raster' ? 1 : 0,
+            scene.blast.device.canvas.width,
+            scene.blast.device.canvas.height,
+            scene.view.display.pressure,
+            e.birthCount.value,
+            e.fallen.value,
+            e.memory.buffer.byteLength,
+            scene.blast.device.backend === 'webgl' ? scene.view.display.gpu : -1,
+            e.blastAge.value,
           ])
           last = t
           wall = now
@@ -154,6 +177,10 @@ async function measure([width, height, dpr, slowdown]) {
     assert.equal(launched, info.blocks)
     assert.ok(launched > 0 && burst.length > 0 && steady.length > 0)
     assert.ok(burst.every(f => f[2] <= 7 && f[6] === f[7]))
+    assert.ok(burst.every(f => f[3] + f[12] === info.blocks && f[1] + f[13] === f[12]))
+    assert.ok([...steady, ...burst].every(f => f[14] === info.gameBytes))
+    assert.ok(burst.every(f => f[9] > 0 && f[10] > 0))
+    assert.equal(burst.at(-1)[13], info.blocks)
     assert.equal(Math.max(...burst.map(f => f[6])), info.blocks)
     assert.equal(burst.at(-1)[1], 0)
     console.log(
@@ -176,7 +203,13 @@ async function measure([width, height, dpr, slowdown]) {
     dpr,
     slowdown,
     ...info,
+    pageSha256,
     rows,
+    resolution: {
+      minimum: Math.min(...explosion.map(f => f[9] * f[10])),
+      maximum: Math.max(...explosion.map(f => f[9] * f[10])),
+      nativeFrames: explosion.filter(f => f[9] === width * dpr && f[10] === height * dpr).length,
+    },
     baseline: stats(rows.flatMap(r => r.steady)),
     explosion: stats(explosion),
     dense: stats(dense),
@@ -201,6 +234,9 @@ try {
   write(
     file,
     JSON.stringify({
+      started,
+      finished: new Date().toISOString(),
+      os: [platform(), release(), arch()].join(' '),
       browser: engine.name(),
       version: browser.version(),
       device: cpus()[0].model,
@@ -217,6 +253,14 @@ try {
         'submitted',
         'launchedWhileActive',
         'softwareRenderer',
+        'renderWidth',
+        'renderHeight',
+        'displayPressure',
+        'launched',
+        'retired',
+        'gameLinearBytes',
+        'lastCompletedGpuMs',
+        'blastAgeSeconds',
       ],
       summaries,
     }) + '\n',

@@ -4,7 +4,7 @@ Open `index.html` directly. Play with A and D or the arrow keys. Use W and S for
 
 ## Make your own version
 
-Open [Studio](https://veyra-lang.github.io/veyra/studio/), choose **Open** and load `scene.json`. Drag a light across the stage. Choose **Play** to try the new route. Change **Rules** to add a reward. Download a new project to keep your changes.
+Open [Studio](https://veyra-lang.github.io/engine/studio/), choose **Open** and load `scene.json`. Drag a light across the stage. Choose **Play** to try the new route. Change **Rules** to add a reward. Download a new project to keep your changes.
 
 If this folder contains `studio-project.json`, open it to keep editing linked components. It records the library, bindings and local edits at export. The playable game and command line builds use `scene.json` and `rules.vey`. Separate changes in those files do not update the linked project.
 
@@ -16,11 +16,11 @@ Each build resolves the referenced IDs against the current scene. You can rename
 
 ## Change a motion path
 
-Choose **Animate** in Studio. Pick the object in the scene, change a key on the graph and press **Apply**. The scene stores key times as integer ticks at 120 Hz. The authored path stays with its parent group. See [animation curves](https://veyra-lang.github.io/veyra/guide/motion.html) to use the generated curves in another program.
+Choose **Animate** in Studio. Pick the object in the scene, change a key on the graph and press **Apply**. The scene stores key times as integer ticks at 120 Hz. The authored path stays with its parent group. See [animation curves](https://veyra-lang.github.io/engine/guide/motion.html) to use the generated curves in another program.
 
 ## Use your own artwork
 
-Choose **Artwork** to manage local PNG or GLB files. Select an object and use **Apply to selection** to change its appearance while preserving its gameplay. **Replace** affects every instance of a file. Use **Export** and **Snapshot** to save the current view as a PNG. See [Use your own artwork](https://veyra-lang.github.io/veyra/guide/assets.html) for the formats and limits.
+Choose **Artwork** to manage local PNG or GLB files. Select an object and use **Apply to selection** to change its appearance while preserving its gameplay. **Replace** affects every instance of a file. Use **Export** and **Snapshot** to save the current view as a PNG. See [Use your own artwork](https://veyra-lang.github.io/engine/guide/assets.html) for the formats and limits.
 
 ### Model clips
 
@@ -67,7 +67,7 @@ npm run build:desktop
 
 The preview compiles the current rules and merges the current layout and artwork. It reuses the player in the original `index.html`. Keep that file. Open `dist/index.html` to play the new game and `dist/stage.json` in Studio to edit it. The desktop command updates `desktop/game.c`, `desktop/game.h`, `desktop/board.c` and `desktop/scene.zlib` from the current inputs. Run `make -C desktop check` again, then `make -C desktop play` on macOS. Neither command changes the expected result in a recording.
 
-If you change the player, input handling, renderer or page layout, rebuild those files too. The full build uses the local compiler in `vendor/veyra`. npm needs registry access or a populated cache for esbuild, Three.js and fflate.
+If you change the player, input handling, renderer or page layout, rebuild those files too. The full build uses the local compiler in `vendor/veyra`. npm needs registry access or a populated cache for esbuild and fflate.
 
 ```sh
 npm install --ignore-scripts
@@ -89,7 +89,7 @@ npm run build
 | `TASK.md` and `AGENTS.md` | A first task based on this export and editing instructions for a coding assistant. |
 | `desktop/` | C11 simulation, headless verifier, Metal resources, macOS player and Makefile |
 | `engine/stage.mjs`, `engine/bridge.mjs`, `engine/mesh/` | Rebuild the desktop bindings, geometry and textures |
-| `vendor/veyra/` and `vendor/platform.mjs` | Local compiler sources and the subset of Three.js and fflate needed for offline checks and desktop builds. See `CREDITS.txt` and `vendor/veyra/LICENSE`. |
+| `vendor/veyra/` and `vendor/platform.mjs` | Local compiler sources and the fflate compression functions needed for offline checks and desktop builds. See `CREDITS.txt` and `vendor/veyra/LICENSE`. |
 | `build.mjs` and `build-support.mjs` | Local compilation, verification, web bundling and desktop source generation |
 
 Change `score += 100` in `rules.vey` and rebuild. The next light will use the new reward. The frame rate can vary, but each simulation step still advances by 1/120 of a second.

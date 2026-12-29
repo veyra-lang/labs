@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; script-src-attr 'none'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; object-src 'none'; form-action 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Five bytes per player · Veyra</title>
+    <style>
+      body { font: 16px/1.5 system-ui,sans-serif; background:#f8f6ef; color:#1b201c; margin:0 }
+      main { padding:clamp(16px,5vw,60px); max-width:1100px; margin:auto }
+    </style>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="browser.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <section class="packet-board" aria-labelledby="packet-title">
+        <h1 id="packet-title">Five bytes per player</h1>
+        <p>
+          Move the player on the map or enter coordinates in centimetres. A Veyra worker packs both
+          coordinates and eight input flags. Try a negative number to see what changes.
+        </p>
+        <form id="encoder" autocomplete="off">
+          <div class="chunk">
+            <svg
+              viewBox="0 0 320 320"
+              id="arena"
+              role="img"
+              aria-label="Player position relative to the centre of a chunk"
+            >
+              <defs>
+                <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                  <path d="M20 0H0V20" stroke="#484e40" stroke-width="1" fill="none" />
+                </pattern>
+              </defs>
+              <rect width="320" height="320" fill="url(#grid)" />
+              <path d="M0 160H320 M160 0V320" stroke="#8a9382" fill="none" stroke-width="1" />
+              <g fill="#e1e4ce" class="axis-labels">
+                <text x="14" y="21" id="extent"></text>
+                <text x="305" y="150" text-anchor="end">+X</text>
+                <text x="170" y="21">+Z</text>
+              </g>
+              <path
+                d=""
+                id="legs"
+                stroke="#ffba7d"
+                stroke-width="2"
+                fill="none"
+                stroke-dasharray="4 4"
+              />
+              <circle cx="160" cy="160" r="3" fill="#f7f3e7" />
+              <g id="player" transform="translate(160 160)">
+                <circle r="13" fill="#fd552c" stroke="#161c16" stroke-width="2" />
+                <path d="M-5 5L0-8L5 5L0 3Z" fill="#fffdf3" />
+              </g>
+            </svg>
+          </div>
+          <div class="control-stack">
+            <div class="packet-fields">
+              <label
+                >X, cm<input name="x" type="number" min="-32768" max="32767" value="-20" required
+              /></label>
+              <label
+                >Z, cm<input name="z" type="number" min="-32768" max="32767" value="513" required
+              /></label>
+              <label
+                >Flags<input name="flags" type="number" min="0" max="255" value="165" required
+              /></label>
+            </div>
+            <div class="packet-options">
+              <label
+                >Players in this batch<select name="players">
+                  <option value="1">1 player</option>
+                  <option value="16">16 players</option>
+                  <option value="256">256 players</option>
+                  <option value="4096">4,096 players</option>
+                </select></label
+              >
+              <button type="submit" class="packet-run" disabled>Encode</button>
+            </div>
+            <div class="packet-wire" aria-label="First player in byte order">
+              <div><span>X</span><strong id="xBytes">– –</strong></div>
+              <div><span>Z</span><strong id="zBytes">– –</strong></div>
+              <div><span>Flags</span><strong id="flagByte">–</strong></div>
+            </div>
+            <output id="payload" aria-live="polite">Starting a local worker…</output>
+            <span id="transport" role="status"></span>
+          </div>
+        </form>
+        <p class="packet-note">
+          Each pair starts with the low byte. The map shows the first player. Larger batches fill
+          the other rows with sample positions. Only the active rows cross the module boundary. The
+          worker runs on this device.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

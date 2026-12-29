@@ -1,0 +1,238 @@
+@font-face {
+  font-family: Manrope;
+  font-weight: 600;
+  src: url(manrope-latin-600-normal.woff2) format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Manrope;
+  font-weight: 800;
+  src: url(manrope-latin-800-normal.woff2) format('woff2');
+  font-display: swap;
+}
+* {
+  box-sizing: border-box;
+}
+:root {
+  background: #f8f6ee;
+  color: #171916;
+  font:
+    600 16px/1.5 Manrope,
+    system-ui,
+    sans-serif;
+}
+body {
+  width: min(1360px, 91.25%);
+  margin: 0 auto;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.25em;
+}
+a:focus-visible {
+  outline: 3px solid #006a9f;
+  outline-offset: 5px;
+}
+.skip {
+  position: absolute;
+  top: -8rem;
+  padding: 0.8rem;
+  background: #fff;
+  z-index: 1;
+}
+.skip:focus {
+  top: 0.2rem;
+}
+header,
+footer,
+.brand,
+nav,
+.intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+header {
+  padding: 1.55rem 0;
+  border-bottom: 1px solid #ccc9bc;
+  flex-wrap: wrap;
+  gap: 1.2rem;
+}
+.brand,
+nav a,
+.entry {
+  text-decoration: none;
+  font-weight: 800;
+}
+.brand {
+  gap: 0.6rem;
+  letter-spacing: 0.15em;
+  font-size: 1.25rem;
+}
+nav {
+  gap: clamp(1rem, 3vw, 2.4rem);
+}
+nav a:hover,
+.entry:hover strong {
+  color: #b63610;
+}
+.intro {
+  margin: clamp(2rem, 4vw, 4.6rem) 0 1.8rem;
+  align-items: baseline;
+  gap: 1rem;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1,
+h2 {
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.063em;
+}
+h1 {
+  font-size: clamp(2.7rem, 6.6vw, 6.5rem);
+}
+h2 {
+  font-size: clamp(2rem, 3.8vw, 3.8rem);
+  margin-bottom: 1.65rem;
+  scroll-margin-top: 1.75rem;
+}
+.intro p,
+.genre {
+  color: #53574e;
+}
+.genre {
+  font:
+    600 0.8rem/1.4 ui-monospace,
+    Menlo,
+    monospace;
+}
+.feature,
+.row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(1rem, 2.3vw, 2rem);
+  row-gap: 2.5rem;
+}
+.feature {
+  grid-template-columns: 2.16fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  row-gap: 1.2rem;
+}
+section + section,
+footer {
+  margin-top: clamp(2.7rem, 6vw, 5.5rem);
+  padding-top: 2rem;
+  border-top: 1px solid #ccc9bc;
+}
+.entry {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.art {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.72rem;
+  aspect-ratio: 16/9;
+  background: #edeadd;
+}
+.art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  padding: 0.85rem 0 0;
+}
+.copy strong {
+  font-size: clamp(1.15rem, 1.8vw, 1.9rem);
+  line-height: 1.18;
+  letter-spacing: -0.04em;
+}
+.feature .entry:first-child {
+  grid-row: span 2;
+}
+.feature .entry:first-child .art {
+  flex: 1;
+}
+.feature .entry:first-child strong {
+  font-size: clamp(1.6rem, 3vw, 2.9rem);
+}
+.feature .entry:not(:first-child) .copy {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+footer {
+  padding-bottom: 3rem;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .art img {
+    transition: transform 0.32s ease;
+  }
+  .entry:hover img {
+    transform: scale(1.035);
+  }
+}
+@media (max-width: 980px) {
+  .row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .feature {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+  .feature .entry:first-child {
+    grid-column: span 2;
+    grid-row: auto;
+  }
+  .feature .entry:first-child .art {
+    flex: auto;
+  }
+}
+@media (max-width: 600px) {
+  header {
+    padding: 1rem 0;
+    gap: 0.8rem;
+  }
+  nav {
+    width: 100%;
+    font-size: 0.92rem;
+  }
+  .intro {
+    flex-direction: column;
+    gap: 0.55rem;
+    margin: 1.9rem 0 1.2rem;
+  }
+  .intro p {
+    font-size: 0.92rem;
+  }
+  .feature,
+  .row {
+    display: flex;
+    flex-direction: column;
+    gap: 1.65rem;
+  }
+  .feature .entry:not(:first-child) .copy {
+    flex-direction: column;
+  }
+  .copy strong {
+    font-size: 1.42rem;
+  }
+  .copy {
+    padding: 0.6rem 0 0;
+  }
+}

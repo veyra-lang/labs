@@ -1,7 +1,7 @@
 // Original compositional sentences. No line repeats within a preset, so
 // the final suffix contains new combinations of familiar words.
 const vocabulary = {
-  en: [
+  tides: [
     ['moon', 'gull', 'wind', 'rain', 'fox', 'light', 'snow', 'tide'],
     ['moves', 'rests', 'turns', 'drifts', 'glows', 'falls', 'sleeps', 'waits'],
     [
@@ -15,18 +15,18 @@ const vocabulary = {
       'by the shore',
     ],
   ],
-  ru: [
-    ['ветер', 'луч', 'дождь', 'дым', 'лист', 'шёпот', 'свет', 'снег'],
-    ['спит', 'летит', 'плывёт', 'дрожит', 'горит', 'растёт', 'молчит', 'бежит'],
+  city: [
+    ['tram', 'train', 'cab', 'van', 'bus', 'bike', 'car', 'scooter'],
+    ['moves', 'waits', 'stops', 'slows', 'turns', 'rolls', 'passes', 'rests'],
     [
-      'над рекой',
-      'под луной',
-      'между сосен',
-      'у воды',
-      'над лесом',
-      'сквозь туман',
-      'вдалеке',
-      'в тишине',
+      'by the river',
+      'under the lights',
+      'at the crossing',
+      'near the park',
+      'on the bridge',
+      'by the shops',
+      'on the hill',
+      'at the corner',
     ],
   ],
 }
@@ -36,13 +36,13 @@ export const context = 16,
   hidden = 48,
   maxVocabulary = 128,
   parameterCount = 11136
-export function preset(locale) {
-  const [subject, verb, place] = vocabulary[locale]
+export function preset(key) {
+  const [subject, verb, place] = vocabulary[key]
   const lines = []
   for (let turn = 0; turn < 8; turn++)
     for (let i = 0; i < 8; i++) {
       const words = [subject[i], verb[(i + turn * 3) % 8], place[(3 * i + turn * 5) % 8]]
-      lines.push((locale === 'en' ? 'the ' : '') + words.join(' ') + '.')
+      lines.push('the ' + words.join(' ') + '.')
     }
   return lines.join('\n') + '\n'
 }

@@ -91,6 +91,12 @@ export const chapters = [
   ],
   ['gpu', 'WebGPU', 'Targets', 'Lower independent rows and matrix operations to WGSL.'],
   [
+    'parallel',
+    'Coordinate a frame',
+    'Targets',
+    'Join kernel passes and compare a single CPU, a worker team and WebGPU with the same input.',
+  ],
+  [
     'voxels',
     'Voxel worlds',
     'Games and models',
@@ -163,6 +169,12 @@ export const chapters = [
     'Call a native function, move a scene to Godot 4.8 and check a recorded ending.',
   ],
   [
+    'ports',
+    'Build for multiple platforms',
+    'Games and models',
+    'Verify a recording, build a desktop player or prepare a project for mobile, Steam or Unreal.',
+  ],
+  [
     'desktop',
     'Ship a desktop game',
     'Games and models',
@@ -223,6 +235,12 @@ export const chapters = [
     'Training, inference, quantisation, SafeTensors and pilot evaluation.',
   ],
   [
+    'ledger',
+    'Ask questions about orders',
+    'Games and models',
+    'Run a local transformer, inspect six choices and compare the results with three reference models.',
+  ],
+  [
     'network',
     'Network records',
     'Integration',
@@ -269,6 +287,12 @@ export const chapters = [
     'Editors and assistants',
     'Development',
     'VS Code, LSP, an offline guide and repeatable checks for generated code.',
+  ],
+  [
+    'memory-study',
+    'Measure working memory',
+    'Evaluation',
+    'Separate payload, capacity, temporary storage and process memory at matched workloads.',
   ],
   [
     'performance',

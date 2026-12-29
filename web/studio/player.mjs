@@ -8,22 +8,16 @@ const data = JSON.parse($('data').textContent)
 const level = readScene(data.scene)
 const bytes = Uint8Array.from(atob(data.wasm), v => v.charCodeAt(0))
 const module = new WebAssembly.Module(bytes)
-const ru = navigator.language.startsWith('ru')
-const tr = (a, b) => (ru ? b : a)
-document.documentElement.lang = ru ? 'ru' : 'en'
 document.title = level.name
 $('name').textContent = level.name
-$('restart').textContent = tr('Restart', 'Заново')
-$('again').textContent = tr('Play again', 'Ещё раз')
-$('end').textContent = tr('Course complete', 'Маршрут пройден')
-$('pad').setAttribute('aria-label', tr('Controls', 'Управление'))
-$('tip').textContent = tr(
+$('restart').textContent = 'Restart'
+$('again').textContent = 'Play again'
+$('end').textContent = 'Course complete'
+$('pad').setAttribute('aria-label', 'Controls')
+$('tip').textContent =
   'Move with ' +
-    (level.mode === '2d' ? 'A and D' : 'W A S D') +
-    '. Space to jump. Collect the lights and enter the gate.',
-  (level.mode === '2d' ? 'A и D' : 'W A S D') +
-    ' для движения, пробел для прыжка. Собери огоньки и войди в ворота.',
-)
+  (level.mode === '2d' ? 'A and D' : 'W A S D') +
+  '. Space to jump. Collect the lights and enter the gate.'
 let vm,
   run = false,
   dirty = true,
@@ -32,14 +26,8 @@ const view = new StageView($('game'), { label: level.name })
 function score() {
   const e = vm.exports
   $('score').textContent = e.waitingForRoom?.value
-    ? tr('Waiting for space at the checkpoint', 'Ждём свободного места для возврата')
-    : tr('Lights ', 'Огоньки ') +
-      e.lights.value +
-      ' / ' +
-      e.required.value +
-      ' · ' +
-      e.score.value +
-      tr(' pts', ' очков')
+    ? 'Waiting for space at the checkpoint'
+    : 'Lights ' + e.lights.value + ' / ' + e.required.value + ' · ' + e.score.value + ' pts'
 }
 function reset() {
   vm = instantiate(module)
@@ -68,11 +56,11 @@ function step() {
       $('finish').hidden = false
       $('result').textContent =
         e.score.value +
-        tr(' points · ', ' очков · ') +
+        ' points · ' +
         (e.tick.value / 120).toFixed(2) +
-        tr(' s · ', ' с · ') +
+        ' s · ' +
         e.falls.value +
-        tr(' falls', ' падений')
+        ' falls'
       $('again').focus({ preventScroll: true })
     }
   } catch (error) {
@@ -87,7 +75,7 @@ function draw() {
   score()
   view.render({ follow: level.shot?.mode !== 'fixed' })
 }
-inputs = bindInputs($('pad'), { active: () => run, side: level.mode === '2d', ru })
+inputs = bindInputs($('pad'), { active: () => run, side: level.mode === '2d' })
 $('restart').onclick = $('again').onclick = reset
 window.addEventListener('keydown', e => {
   if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) reset()

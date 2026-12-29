@@ -62,7 +62,7 @@ export async function frost({ page, el, tap, match, choose, shot, layout }) {
       if (await el('.coach.end').isVisible()) break
       if (await el('#wave').isEnabled()) {
         const btn = await el('#wave').innerText()
-        if (/^(Волна |Wave )\d/.test(btn)) break
+        if (/^(Wave )\d/.test(btn)) break
       }
       await page.waitForTimeout(100)
     }
@@ -70,7 +70,7 @@ export async function frost({ page, el, tap, match, choose, shot, layout }) {
     if (index === 2) await shot('halfway')
   }
   await match('#safeMail', /8\/8/)
-  await match('#mailHint', /доставлена|delivered/)
+  await match('#mailHint', /delivered/)
   await shot('complete')
   assert.ok(bags >= 3)
   await tap('#wave')

@@ -1,49 +1,49 @@
 <main>
 <section class="hero" aria-labelledby="heading">
   <div>
-    <h1 id="heading" data-ru="Три сервиса под нагрузкой">Three services under load</h1>
-    <p data-ru="Сравните двоичный протокол Veyra с JSON. Каждую запись проверим отдельно.">Compare Veyra’s binary protocol with JSON. Every returned record gets checked.</p>
+    <h1 id="heading">Three services under load</h1>
+    <p>Compare Veyra’s binary protocol with JSON. Every returned record gets checked.</p>
   </div>
   <div id="status" role="status"><i></i><span id="phase"></span></div>
 </section>
 <div class="desk">
-  <section class="controls" aria-label="Test settings" data-label-ru="Параметры проверки">
+  <section class="controls" aria-label="Test settings">
     <fieldset id="settings">
-      <label class="wide"><span data-ru="Соединение">Connection</span>
+      <label class="wide"><span>Connection</span>
         <select id="transport">
-          <option value="worker" data-ru="В этой вкладке">In this tab</option>
-          <option value="rtc" data-ru="WebRTC в браузере">WebRTC in browser</option>
+          <option value="worker">In this tab</option>
+          <option value="rtc">WebRTC in browser</option>
           <option value="socket">WebSocket</option>
         </select>
       </label>
-      <label><span data-ru="Записей в запросе">Rows per call</span>
+      <label><span>Rows per call</span>
         <select id="batch"><option>1</option><option>8</option><option>16</option><option selected>64</option><option>256</option><option>1024</option></select>
       </label>
-      <label><span data-ru="Байт в записи">Bytes per row</span>
+      <label><span>Bytes per row</span>
         <select id="width"><option>8</option><option selected>32</option><option>128</option><option>256</option><option>1024</option><option>4096</option></select>
       </label>
-      <label><span data-ru="Одновременно">In flight per service</span>
+      <label><span>In flight per service</span>
         <select id="window"><option>1</option><option>4</option><option selected>8</option><option>16</option></select>
       </label>
-      <label><span data-ru="Объём теста">Test size</span>
-        <select id="volume"><option value="256" data-ru="Малый">Small</option><option value="4096" selected data-ru="Средний">Medium</option><option value="16384" data-ru="Большой">Large</option></select>
+      <label><span>Test size</span>
+        <select id="volume"><option value="256">Small</option><option value="4096" selected>Medium</option><option value="16384">Large</option></select>
       </label>
     </fieldset>
     <div class="run-wrap">
       <span id="volume-hint"></span>
-      <a id="open-results" href="#results" data-ru="Результаты">View results</a>
+      <a id="open-results" href="#results">View results</a>
       <button id="run" type="button"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M5 3.8q0-2 2-1l10 6q2 1.2 0 2.4l-10 6q-2 1-2-1z"/></svg><span id="run-label"></span></button>
     </div>
     <p id="error" role="alert" hidden></p>
   </section>
   <section class="scope" aria-labelledby="scope-label">
     <div class="scope-head">
-      <h2 id="scope-label" data-ru="Входные сигналы">Input signals</h2>
+      <h2 id="scope-label">Input signals</h2>
       <span id="trace-size"></span>
     </div>
     <div id="waves"></div>
     <div class="scope-foot">
-      <span data-ru="Первая запись каждого сервиса">First record of each service</span>
+      <span>First record of each service</span>
       <span id="trace-note"></span>
     </div>
   </section>
@@ -52,39 +52,39 @@
   <div class="result-head">
     <h2 id="result-title"></h2>
     <span id="result-note"></span>
-    <button id="save" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span data-ru="Скачать">Download</span></button>
+    <button id="save" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Download</span></button>
   </div>
   <div class="measurements" id="measurements">
     <div class="titles" aria-hidden="true">
-      <span data-ru="Формат">Format</span>
-      <span data-ru="Записей/с">Records/s</span>
-      <span data-ru="Запросов/с">Calls/s</span>
-      <span data-ru="95% за">95% within</span>
-      <span data-ru="99% за">99% within</span>
-      <span data-ru="Байт за обмен">Bytes per call</span>
+      <span>Format</span>
+      <span>Records/s</span>
+      <span>Calls/s</span>
+      <span>95% within</span>
+      <span>99% within</span>
+      <span>Bytes per call</span>
     </div>
     <div id="metrics"></div>
   </div>
   <div id="empty" hidden></div>
   <div id="summary"></div>
 </section>
-<footer><span id="privacy"></span><a href="https://github.com/veyra-lang/labs/blob/main/manual/relay.md" target="_blank" rel="noopener" data-ru="Методика">Method</a></footer>
+<footer><span id="privacy"></span><a href="https://github.com/veyra-lang/labs/blob/main/manual/relay.md" target="_blank" rel="noopener">Method</a></footer>
 </main>
 
 <dialog id="guide" aria-labelledby="guide-title">
-  <button type="button" class="close" data-close aria-label="Close" data-label-ru="Закрыть">×</button>
-  <h2 id="guide-title" data-ru="Что измеряет тест">What this test measures</h2>
-  <p data-ru="Один запрос передаёт сразу несколько записей. Каждая запись содержит ряд чисел от 0 до 255. Три сервиса работают одновременно. Первый складывает числа, второй находит разницу между максимумом и минимумом, третий считает переходы снизу вверх через отметку 128.">A call carries a batch of records. Each record contains samples from 0 to 255. Three services run at once. They calculate the sum, the distance between the maximum and minimum, and the number of upward crossings at 128.</p>
-  <p data-ru="Сначала каждый сервис обрабатывает несколько пробных запросов. Затем сравниваем два формата с одинаковыми данными и проверяем каждое число. В JSON передаём байты через Base64.">After a warm-up, we time both formats with identical data and verify every number. The JSON envelope carries bytes as Base64.</p>
-  <h3 data-ru="Как читать результаты">Reading the results</h3>
-  <p data-ru="Если 95% ответов пришли за 2 мс, оставшиеся 5% могли занять дольше. Время включает упаковку, передачу и чтение ответа. В размер обмена входят запрос и ответ без служебных данных соединения.">If 95% of calls finish within 2 ms, the remaining 5% may take longer. Each time includes encoding, transfer and decoding. Bytes per call includes both directions, excluding transport overhead.</p>
-  <p data-ru="Число одновременных запросов задаётся для каждого сервиса. Объём теста ограничен 128 МиБ входных данных на сервис в одном формате.">The in-flight limit applies to each service. Each format accepts at most 128 MiB of input per service in a test.</p>
-  <h3 data-ru="Где запустить">Where to run it</h3>
-  <p data-ru="Во вкладке работают три фоновых потока. Для WebRTC браузер соединяет пары узлов на этом устройстве. Браузер может запретить такое соединение.">The tab runs three background workers. For WebRTC the browser connects pairs on this device. Local peer connections can be blocked.</p>
-  <a class="static-only" href="../install/index.html#relay" target="_blank" rel="noopener noreferrer" data-ru="Установить @veyra-lang/relay">Install @veyra-lang/relay</a>
-  <p class="static-only" data-ru="Для WebSocket сначала выполните команду установки по ссылке выше в папке проекта с Node.js 22.18 или новее. В той же папке запустите сервер и откройте напечатанный им адрес RPC.">For WebSocket, use Node.js 22.18 or newer. Run the install command from the link above in your project folder. Start the server in that same folder and open the RPC address it prints.</p>
+  <button type="button" class="close" data-close aria-label="Close">×</button>
+  <h2 id="guide-title">What this test measures</h2>
+  <p>A call carries a batch of records. Each record contains samples from 0 to 255. Three services run at once. They calculate the sum, the distance between the maximum and minimum, and the number of upward crossings at 128.</p>
+  <p>After a warm-up, we time both formats with identical data and verify every number. The JSON envelope carries bytes as Base64.</p>
+  <h3>Reading the results</h3>
+  <p>If 95% of calls finish within 2 ms, the remaining 5% may take longer. Each time includes encoding, transfer and decoding. Bytes per call includes both directions, excluding transport overhead.</p>
+  <p>The in-flight limit applies to each service. Each format accepts at most 128 MiB of input per service in a test.</p>
+  <h3>Where to run it</h3>
+  <p>The tab runs three background workers. For WebRTC the browser connects pairs on this device. Local peer connections can be blocked.</p>
+  <a class="static-only" href="../install/index.html#relay" target="_blank" rel="noopener noreferrer">Install @veyra-lang/relay</a>
+  <p class="static-only">For WebSocket, use Node.js 22.18 or newer. Run the install command from the link above in your project folder. Start the server in that same folder and open the RPC address it prints.</p>
   <code class="static-only">npx --offline veyra-relay serve</code>
-  <p class="server-only" data-ru="В режиме WebSocket запросы получает сервер, с которого открыта эта страница.">WebSocket calls go to the server that provided this page.</p>
-  <p data-ru="Справочные числа получены в пяти локальных прогонах Node.js с тремя отдельными серверами на 127.0.0.1. Они не предсказывают скорость вашей сети.">Reference values are medians from five Node.js runs with three independent servers on 127.0.0.1. Network conditions elsewhere will differ.</p>
-  <a href="https://github.com/veyra-lang/labs/blob/main/manual/relay.md" target="_blank" rel="noopener" data-ru="Схема протокола и исходный код">Protocol and source</a>
+  <p class="server-only">WebSocket calls go to the server that provided this page.</p>
+  <p>Reference values are medians from five Node.js runs with three independent servers on 127.0.0.1. Network conditions elsewhere will differ.</p>
+  <a href="https://github.com/veyra-lang/labs/blob/main/manual/relay.md" target="_blank" rel="noopener">Protocol and source</a>
 </dialog>

@@ -5,6 +5,7 @@ import { resolve, join } from 'node:path'
 import { execFileSync as exec } from 'node:child_process'
 import { strict as assert } from 'node:assert'
 const { buildApplication } = await import('../packages/studio/app/build.mjs')
+const universal = process.argv.includes('--universal')
 if (process.platform !== 'darwin') throw Error('Use macOS to test the Studio application.')
 mkdirSync('.tmp', { recursive: true })
 const test = mkdtempSync(resolve('.tmp/editor-app-'))
@@ -13,12 +14,32 @@ const folder = join(test, 'in a directory with spaces')
 mkdirSync(folder)
 try {
   const target = join(folder, 'Test Studio.app')
-  const binary = buildApplication(target, 'tools/lib')
+  const binary = buildApplication(target, 'tools/lib', { universal })
+  function verifyLocal(path, executable) {
+    exec('/usr/bin/codesign', ['--verify', '--strict', '--all-architectures', path])
+    assert.ok(read(join(path, 'Contents/_CodeSignature/CodeResources')).length)
+    if (!universal) return
+    const tool = (...args) => exec(args[0], args.slice(1), { encoding: 'utf8' }).trim()
+    const file = join(path, 'Contents/MacOS', executable)
+    assert.deepEqual(tool('/usr/bin/lipo', '-archs', file).split(/\s+/).sort(), ['arm64', 'x86_64'])
+    const plist = join(path, 'Contents/Info.plist')
+    assert.equal(
+      tool('/usr/bin/plutil', '-extract', 'LSMinimumSystemVersion', 'raw', plist),
+      '13.0',
+    )
+    for (const arch of ['arm64', 'x86_64'])
+      assert.match(tool('/usr/bin/otool', '-arch', arch, '-l', file), /\bminos 13\.0\b/)
+  }
+  verifyLocal(target, 'Studio')
   assert.throws(() => buildApplication(target), /new .app/)
   console.log('Compiled a test-only Studio host.')
   const store = randomUUID()
   const run = mode =>
-    exec(binary, [mode, store, test], { cwd: folder, timeout: 60000, stdio: 'inherit' })
+    exec(binary, [mode, store, ...(universal ? ['--universal'] : []), test], {
+      cwd: folder,
+      timeout: universal ? 120000 : 60000,
+      stdio: 'inherit',
+    })
   try {
     run('first')
     assert.equal(JSON.parse(read(join(test, 'game.json'))).format, 'veyra.game.1')
@@ -36,7 +57,7 @@ try {
     }
     for (const entry of ['Fruit.app', 'Lights.app']) {
       const path = join(test, entry)
-      exec('/usr/bin/codesign', ['--verify', '--strict', path])
+      verifyLocal(path, 'Game')
       const payload = JSON.parse(
         exec(join(path, 'Contents/MacOS/Game'), ['--verify'], { encoding: 'utf8', timeout: 12000 }),
       )

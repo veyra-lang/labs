@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../packages/engine/render/index.mjs'
 import { shared } from './sky.mjs'
 
 const arcColor = `
@@ -50,9 +50,9 @@ function archGeometry() {
       band(1.04, 1.14, 0.11, 0.11, 3, b - 0.011, b + 0.011, 1)
     }
   }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  geo.setAttribute('kind', new T.Float32BufferAttribute(kind, 1))
+  const geo = new R.Geometry()
+  geo.setAttribute('position', new R.FloatAttribute(pos, 3))
+  geo.setAttribute('kind', new R.FloatAttribute(kind, 1))
   geo.computeVertexNormals()
   return geo
 }
@@ -122,26 +122,26 @@ const fieldFrag =
 
 export function portals(scene, u, arrays) {
   const arch = archGeometry(),
-    plane = new T.PlaneGeometry(3, 3)
+    plane = R.plane(3, 3)
   function gate(lane) {
     const uniforms = { ...u, uLead: { value: 0 }, uWin: { value: 0 }, uLane: { value: lane } }
-    const ring = new T.Mesh(
+    const ring = new R.Mesh(
       arch,
-      new T.ShaderMaterial({
+      new R.Program({
         uniforms,
-        side: T.DoubleSide,
+        side: 'both',
         vertexShader: rimVert,
         fragmentShader: rimFrag,
       }),
     )
-    const field = new T.Mesh(
+    const field = new R.Mesh(
       plane,
-      new T.ShaderMaterial({
+      new R.Program({
         uniforms,
         transparent: true,
-        side: T.DoubleSide,
+        side: 'both',
         depthWrite: false,
-        blending: T.AdditiveBlending,
+        blending: 'add',
         vertexShader: fieldVert,
         fragmentShader: fieldFrag,
       }),
@@ -154,7 +154,7 @@ export function portals(scene, u, arrays) {
     return ring
   }
   const list = Array.from({ length: 7 }, () => gate(0))
-  const at = new T.Vector3()
+  const at = new R.Vec3()
   let partners = null,
     shortcut = null
   return state => {

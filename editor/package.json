@@ -2,7 +2,7 @@
   "name": "veyra",
   "displayName": "Veyra",
   "publisher": "veyra-lang",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Local Veyra diagnostics, navigation, test review, metered execution and offline trace replay.",
   "license": "SEE LICENSE IN LICENSE.txt",
   "engines": {

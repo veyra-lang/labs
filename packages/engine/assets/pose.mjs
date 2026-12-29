@@ -1,8 +1,10 @@
-import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three'
+import { Mat3, Mat4, Quat, Vec3 } from '../render/math.mjs'
 import { fail } from './bounds.mjs'
 
 const sources = new WeakMap()
-const identity = new Matrix4()
+const identity = new Mat4()
+const firstRotation = new Quat(),
+  lastRotation = new Quat()
 function exact(target, track, index) {
   const at = keyOffset(track, index)
   for (let k = 0; k < track.width; k++) target[k] = track.data[at + k]
@@ -30,7 +32,7 @@ function evaluate(track, time, target) {
   const u = (time - times[i]) / duration
   if (method === 'LINEAR') {
     if (path === 'rotation') {
-      Quaternion.slerpFlat(target, 0, data, a, data, b, u)
+      firstRotation.fromArray(data, a).slerp(lastRotation.fromArray(data, b), u).toArray(target)
       return target
     }
     for (let k = 0; k < width; k++) target[k] = data[a + k] * (1 - u) + data[b + k] * u
@@ -55,7 +57,7 @@ function animated(track, time, node, tmp) {
   if (track.path === 'rotation') {
     // A malformed spline can pass through an all-zero quaternion. Keep its
     // rest direction instead of producing NaNs or a random orientation.
-    if (value.lengthSq() < 1e-20) value.fromArray(node.rest.rotation)
+    if (value.dot(value) < 1e-20) value.fromArray(node.rest.rotation)
     value.normalize()
   }
 }
@@ -64,15 +66,15 @@ function makeTransforms(rig) {
   for (const n of rig.nodes) {
     const row = {
       parent: n.parent,
-      world: new Matrix4(),
+      world: new Mat4(),
       rest: n,
-      translation: new Vector3(),
-      rotation: new Quaternion(),
-      scale: new Vector3(),
+      translation: new Vec3(),
+      rotation: new Quat(),
+      scale: new Vec3(),
     }
     nodes[n.index] = row
   }
-  const palettes = rig.skins.map(s => s.joints.map(() => new Matrix4()))
+  const palettes = rig.skins.map(s => s.joints.map(() => new Mat4()))
   const tmp = new Float64Array(4)
   function update(clip, time) {
     for (const n of rig.nodes) {
@@ -146,12 +148,12 @@ function winding(source, order, mirrored) {
     }
 }
 function projector(rig) {
-  const point = new Vector3(),
-    mixed = new Matrix4(),
-    normal = new Matrix3()
+  const point = new Vec3(),
+    mixed = new Mat4(),
+    normal = new Mat3()
   const transform = makeTransforms(rig)
   const parts = rig.parts.map(makePart)
-  const bounds = { min: new Vector3(), max: new Vector3() }
+  const bounds = { min: new Vec3(), max: new Vec3() }
   const side = []
   function sample(clip, time) {
     transform.update(clip, time)
@@ -163,7 +165,7 @@ function projector(rig) {
       // glTF skins map straight from mesh-local to scene space. The mesh
       // node's own transform must not be multiplied in a second time.
       const fixed = palette ? identity : transform.nodes[node].world
-      const mirrored = !palette && fixed.determinant() < 0
+      const mirrored = !palette && fixed.signedVolume() < 0
       const { attrs, order } = parts[i]
       const source = rig.parts[i].attrs
       if (side[i] !== mirrored) {
@@ -179,7 +181,7 @@ function projector(rig) {
         bounds.max.max(point)
         if (attrs.NORMAL) {
           if (palette) normal.getNormalMatrix(matrix)
-          point.fromArray(source.NORMAL, j).applyNormalMatrix(normal)
+          point.fromArray(source.NORMAL, j).applyMatrix3(normal).normalize()
           if (point.lengthSq() === 0) point.set(0, 1, 0)
           point.toArray(attrs.NORMAL, j)
         }
@@ -221,7 +223,7 @@ export function embedRig(model, rig) {
 // or playback schedule, never one per rendered frame.
 export function createPose(model) {
   const rig = sources.get(model)
-  if (!rig) fail('Choose a decoded GLB with animation clips.', 'Выбери модель GLB с анимацией.')
+  if (!rig) fail('Choose a decoded GLB with animation clips.')
   const { parts, bounds, sample } = projector(rig)
   let current = -1,
     at = 0
@@ -232,10 +234,7 @@ export function createPose(model) {
       index >= rig.clips.length ||
       !Number.isFinite(seconds)
     )
-      fail(
-        'Use a valid clip number and time in seconds.',
-        'Нужны номер анимации и время в секундах.',
-      )
+      fail('Use a valid clip number and time in seconds.')
     const clip = rig.clips[index]
     const t = Math.fround(Math.max(0, Math.min(seconds, clip.duration)))
     if (current === index && at === t) return false

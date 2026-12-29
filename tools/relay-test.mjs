@@ -221,8 +221,7 @@ async function testRPC({ context, origin, server, rtc }) {
     assert.equal(entry.services.length, 3)
     assert.ok(entry.p50 <= entry.p95 && entry.p95 <= entry.p99)
   }
-  await page.click('#language')
-  assert.equal(await page.getAttribute('html', 'lang'), 'ru')
+  assert.equal(await page.getAttribute('html', 'lang'), 'en')
   await page.click('#help')
   await page.waitForSelector('#guide[open]')
   await page.keyboard.press('Escape')

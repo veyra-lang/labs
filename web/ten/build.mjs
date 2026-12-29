@@ -1,34 +1,13 @@
 import { fileURLToPath } from 'node:url'
-import { readFileSync as read, writeFileSync as write } from 'node:fs'
 import assert from 'node:assert/strict'
 import { compile, instantiate } from '../../src/index.mjs'
 import { review } from '../../src/review.mjs'
 import { text, bundle } from '../../tools/build.mjs'
+import { protect } from '../../tools/policy.mjs'
 import { code, file, html, page } from '../site/base.mjs'
 import { displaySource } from '../../tools/style.mjs'
 import { topics } from './catalog.mjs'
 
-function cyrillicFonts() {
-  return [
-    ['manrope', 'Manrope', 600],
-    ['manrope', 'Manrope', 800],
-    ['ibm-plex-mono', 'Plex', 500],
-  ]
-    .map(([pkg, name, w]) => {
-      const f =
-        'node_modules/@fontsource/' + pkg + '/files/' + pkg + '-cyrillic-' + w + '-normal.woff2'
-      return (
-        '@font-face{font-family:' +
-        name +
-        ';font-weight:' +
-        w +
-        ';font-display:swap;unicode-range:U+0400-052F;src:url(data:font/woff2;base64,' +
-        read(f).toString('base64') +
-        ') format("woff2")}'
-      )
-    })
-    .join('')
-}
 const source = name => text('examples/ten/' + name + '.vey')
 export const tenSamples = () =>
   topics.map(t => ({
@@ -102,45 +81,30 @@ export async function buildTen() {
   data.tickets.preserved = bytes(binary(guard, 'preserved'))
   file('ten/tickets-wrong.vey', proposal)
   const script = await bundle('web/ten/client.mjs', { __TEN__: JSON.stringify(data) })
-  for (const lang of ['en', 'ru']) {
-    const t = (en, ru) => (lang === 'en' ? en : ru)
-    const l = lang === 'ru'
-    const title = t('Ten programs to try', 'Десять программ на Veyra')
-    const description = t(
-      'Run a complete program, change one condition and check the result. Every example includes its tests.',
-      'Запусти программу, измени одно условие и сравни результат. В каждом примере есть полный код и тесты.',
+  const title = 'Ten programs to try'
+  const description =
+    'Run a complete program, change one condition and check the result. Every example includes its tests.'
+  const list = topics
+    .map(
+      (entry, i) =>
+        `<a href="#${entry.key}" data-link="${entry.key}"><span>${two(i)}</span>${html(entry.en[0])}</a>`,
     )
-    const list = topics
-      .map(
-        (entry, i) =>
-          `<a href="#${entry.key}" data-link="${entry.key}"><span>${two(i)}</span>${html(entry[lang][0])}</a>`,
-      )
-      .join('')
-    const index = topics
-      .map(
-        (entry, i) => `<option value="${entry.key}">${two(i)} · ${html(entry[lang][0])}</option>`,
-      )
-      .join('')
-    const section = (entry, i) => {
-      const { key } = entry
-      const [, q, b, p, limit, a, c, action] = entry[lang]
-      const path = key + '.vey'
-      const codeBlock = name =>
-        code(
-          source(name),
-          name + '.vey',
-          `<a download href="${name}.vey">${t('Save .vey', 'Скачать .vey')}</a>`,
-        )
-          .replace('Veyra source · ', t('Veyra source · ', 'Исходник · '))
-          .replace('>Copy</button>', t('>Copy</button>', '>Копировать</button>'))
-      const target =
-        entry.go +
-        (l && entry.go.startsWith('d/') ? (entry.go.includes('?') ? '&' : '?') + 'lang=ru' : '')
-      const simplified = snippets[key].replaceAll('\n            ', '\n')
-      const before = topics[(i + 9) % 10],
-        after = topics[(i + 1) % 10]
-      return `<article id="${key}" class="ten-program" data-key="${key}" ${i ? 'hidden' : ''}>
-        <div class="ten-start"><p class="ten-context">${two(i)} / 10 · ${i < 7 ? t('Language and compiler', 'Язык и компилятор') : t('Tools and workflow', 'Инструменты разработки')}</p><button class="text-link" type="button" data-entire>${t('Full program', 'Весь код')} · ${path}</button></div>
+    .join('')
+  const index = topics
+    .map((entry, i) => `<option value="${entry.key}">${two(i)} · ${html(entry.en[0])}</option>`)
+    .join('')
+  const section = (entry, i) => {
+    const { key } = entry
+    const [, q, b, p, limit, a, c, action] = entry.en
+    const path = key + '.vey'
+    const codeBlock = name =>
+      code(source(name), name + '.vey', `<a download href="${name}.vey">${'Save .vey'}</a>`)
+    const target = entry.go
+    const simplified = snippets[key].replaceAll('\n            ', '\n')
+    const before = topics[(i + 9) % 10],
+      after = topics[(i + 1) % 10]
+    return `<article id="${key}" class="ten-program" data-key="${key}" ${i ? 'hidden' : ''}>
+        <div class="ten-start"><p class="ten-context">${two(i)} / 10 · ${i < 7 ? 'Language and compiler' : 'Tools and workflow'}</p><button class="text-link" type="button" data-entire>${'Full program'} · ${path}</button></div>
         <h2 tabindex="-1">${html(q)}</h2>
         <p class="ten-lede">${html(b)}</p>
         <pre class="ten-line"><code>${html(simplified)}</code></pre>
@@ -154,43 +118,46 @@ export async function buildTen() {
           <figcaption class="ten-results" aria-live="polite"></figcaption>
         </figure>
         <div class="ten-explain">
-          <div><h3>${t('Check the result', 'Как проверить')}</h3><p>${html(p)}</p></div>
-          <div><h3>${t('What it covers', 'Где граница')}</h3><p>${html(limit)}</p></div>
+          <div><h3>${'Check the result'}</h3><p>${html(p)}</p></div>
+          <div><h3>${'What it covers'}</h3><p>${html(limit)}</p></div>
         </div>
-        <div class="ten-actions"><a class="text-link" href="../${target}">${html(action)}</a><a class="text-link" href="../lab/index.html#ten-${key}">${t('Edit in Playground', 'Изменить код')}</a></div>
-        <h3 class="ten-file" tabindex="-1">${t('Complete program and tests', 'Полный код и тесты')}</h3>
+        <div class="ten-actions"><a class="text-link" href="../${target}">${html(action)}</a><a class="text-link" href="../lab/index.html#ten-${key}">${'Edit in Playground'}</a></div>
+        <h3 class="ten-file" tabindex="-1">${'Complete program and tests'}</h3>
         <pre class="ten-command"><code>veyra run ${path}
 veyra test ${path}</code></pre>
         ${codeBlock(key)}
-        ${key === 'lamps' ? '<h3 class="ten-file">' + t('Browser host for three workers', 'Запуск в трёх фоновых потоках браузера') + '</h3>' + code(hardware, 'JavaScript · ' + t('browser host', 'оболочка браузера')) : ''}
-        ${key === 'tickets' ? '<h3 class="ten-file">' + t('Proposed change with the wrong answer', 'Предложенная правка с неверным ответом') + '</h3>' + codeBlock('tickets-wrong') + '<p>' + t('Compare both files with the npm command.', 'Сопоставить файлы можно командой из npm-пакета.') + '</p><pre class="ten-command"><code>npm exec --package=@veyra-lang/veyra -- veyra review tickets.vey tickets-wrong.vey</code></pre>' : ''}
-        <nav class="ten-turn"><a href="#${before.key}">${t('Previous', 'Назад')} · ${html(before[lang][0])}</a><a href="#${after.key}">${t('Next', 'Далее')} · ${html(after[lang][0])}</a></nav>
+        ${key === 'lamps' ? '<h3 class="ten-file">' + 'Browser host for three workers' + '</h3>' + code(hardware, 'JavaScript · ' + 'browser host') : ''}
+        ${key === 'tickets' ? '<h3 class="ten-file">' + 'Proposed change with the wrong answer' + '</h3>' + codeBlock('tickets-wrong') + '<p>' + 'From a Veyra Labs checkout, compare the two files.' + '</p><pre class="ten-command"><code>node src/cli.mjs review examples/ten/tickets.vey examples/ten/tickets-wrong.vey</code></pre>' : ''}
+        <nav class="ten-turn"><a href="#${before.key}">${'Previous'} · ${html(before.en[0])}</a><a href="#${after.key}">${'Next'} · ${html(after.en[0])}</a></nav>
       </article>`
-    }
-    const body = `<div class="frame ten" lang="${lang}">
-      <div class="ten-intro"><h1>${title}</h1><a id="ten-lang" href="${t('ru.html', 'index.html')}">${t('По-русски', 'English')}</a></div>
+  }
+  const body = `<div class="frame ten">
+      <div class="ten-intro"><h1>${title}</h1></div>
       <p class="ten-summary">${description}</p>
       <div class="ten-layout">
-        <nav aria-label="${t('Choose a program', 'Выберите программу')}" class="ten-nav">${list}</nav>
-        <label class="ten-picker">${t('Program', 'Программа')}<select id="ten-select">${index}</select></label>
+        <nav aria-label="${'Choose a program'}" class="ten-nav">${list}</nav>
+        <label class="ten-picker">${'Program'}<select id="ten-select">${index}</select></label>
         <div class="ten-chapter">${topics.map(section).join('')}</div>
       </div>
     </div>`
-    const path = 'ten/' + t('index.html', 'ru.html')
-    page(path, {
-      title,
-      description,
-      active: 'Guide',
-      body,
-      styles: (l ? cyrillicFonts() : '') + text('web/ten/style.css'),
-      js: script,
-      cls: 'ten-page',
-    })
-    if (l) {
-      const f = 'docs/' + path
-      write(f, read(f, 'utf8').replace('<html lang="en">', '<html lang="ru">'))
-    }
-  }
+  const path = 'ten/index.html'
+  page(path, {
+    title,
+    description,
+    active: 'Guide',
+    body,
+    styles: text('web/ten/style.css'),
+    js: script,
+    cls: 'ten-page',
+  })
+  // Retain bookmarks to the earlier companion page, including its selected demo.
+  file(
+    'ten/ru.html',
+    protect(
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ten programs to try</title><link rel="canonical" href="https://veyra-lang.github.io/veyra/ten/"><meta name="robots" content="noindex"><script src="moved.js" defer></script></head><body><main><a href="./">Open Ten programs to try</a></main></body></html>',
+    ),
+  )
+  file('ten/moved.js', "location.replace('./'+location.search+location.hash)\n")
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await buildTen()

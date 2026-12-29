@@ -1,0 +1,3195 @@
+{
+  "model": "SmolLM2-135M-Instruct",
+  "modelSha": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+  "loadMs": 211.31,
+  "tokenSha": "9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c",
+  "configSha": "8eb740e8bbe4cff95ea7b4588d17a2432deb16e8075bc5828ff7ba9be94d982a",
+  "mlx": "0.33.0",
+  "runs": {
+    "grammar": {
+      "prefix": {
+        "tokens": 438,
+        "ms": 28.04
+      },
+      "answers": [
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.0607
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.9647
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 473,
+          "reused": 438,
+          "generated": 1,
+          "ms": 9.042
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 460,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.7251
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 461,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.0858
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 464,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.7684
+        },
+        {
+          "plan": [
+            1,
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 462,
+          "reused": 438,
+          "generated": 6,
+          "ms": 29.6871
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            0,
+            1
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 6,
+          "ms": 26.0921
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 6,
+          "ms": 27.2184
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 468,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.9025
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 460,
+          "reused": 438,
+          "generated": 6,
+          "ms": 27.27
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 6,
+          "ms": 27.0608
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 470,
+          "reused": 438,
+          "generated": 1,
+          "ms": 8.1591
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "input": 461,
+          "reused": 438,
+          "generated": 6,
+          "ms": 25.8444
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 6,
+          "ms": 26.1104
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 462,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.4288
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 6,
+          "ms": 26.4253
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 6,
+          "ms": 29.0706
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 462,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.6564
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.0683
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.4292
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 460,
+          "reused": 438,
+          "generated": 6,
+          "ms": 26.6485
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 460,
+          "reused": 438,
+          "generated": 6,
+          "ms": 26.27
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 464,
+          "reused": 438,
+          "generated": 6,
+          "ms": 31.612
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 461,
+          "reused": 438,
+          "generated": 6,
+          "ms": 33.457
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 468,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.8828
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.7327
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.6667
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 461,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.9021
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 464,
+          "reused": 438,
+          "generated": 6,
+          "ms": 27.1985
+        },
+        {
+          "plan": [
+            1,
+            1,
+            2,
+            0,
+            0,
+            1
+          ],
+          "input": 469,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.1655
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.081
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 457,
+          "reused": 438,
+          "generated": 6,
+          "ms": 30.7615
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 469,
+          "reused": 438,
+          "generated": 6,
+          "ms": 27.0791
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 458,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.8481
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 459,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.6679
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.0196
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.9061
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 6,
+          "ms": 32.3745
+        },
+        {
+          "plan": [
+            1,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "input": 469,
+          "reused": 438,
+          "generated": 6,
+          "ms": 27.6039
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.6718
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 469,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.4106
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.6397
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 467,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.327
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 461,
+          "reused": 438,
+          "generated": 6,
+          "ms": 37.2221
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 459,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.3133
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 467,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.3772
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 1,
+          "ms": 8.6938
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 460,
+          "reused": 438,
+          "generated": 6,
+          "ms": 41.9342
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.2864
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 470,
+          "reused": 438,
+          "generated": 1,
+          "ms": 8.2729
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 467,
+          "reused": 438,
+          "generated": 1,
+          "ms": 9.7952
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 6,
+          "ms": 31.6743
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 6,
+          "ms": 29.4739
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.8498
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 462,
+          "reused": 438,
+          "generated": 6,
+          "ms": 26.5715
+        },
+        {
+          "plan": [
+            1,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 6,
+          "ms": 26.2413
+        },
+        {
+          "plan": [
+            1,
+            2,
+            0,
+            0,
+            1,
+            0
+          ],
+          "input": 458,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.9651
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 468,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.9938
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 460,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.2778
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 462,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.819
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 462,
+          "reused": 438,
+          "generated": 6,
+          "ms": 27.0956
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 461,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.562
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 462,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.5062
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.8351
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.662
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            0,
+            1
+          ],
+          "input": 462,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.6354
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 459,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.9925
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.2527
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 6,
+          "ms": 29.3648
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 461,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.9254
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 460,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.6762
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 6,
+          "ms": 31.3258
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 458,
+          "reused": 438,
+          "generated": 6,
+          "ms": 27.6888
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 461,
+          "reused": 438,
+          "generated": 6,
+          "ms": 27.6353
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 467,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.3498
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.3772
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 458,
+          "reused": 438,
+          "generated": 1,
+          "ms": 8.3917
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.8833
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.31
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 6,
+          "ms": 25.0286
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 460,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.4046
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 467,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.2602
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.1532
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 6,
+          "ms": 32.2901
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 464,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.9183
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 461,
+          "reused": 438,
+          "generated": 1,
+          "ms": 10.8022
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 460,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.24
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 460,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.2076
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 464,
+          "reused": 438,
+          "generated": 1,
+          "ms": 9.1115
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 1,
+          "ms": 9.02
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 464,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.691
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 460,
+          "reused": 438,
+          "generated": 1,
+          "ms": 9.8551
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 470,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.2224
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 464,
+          "reused": 438,
+          "generated": 1,
+          "ms": 8.406
+        },
+        {
+          "plan": [
+            1,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "input": 462,
+          "reused": 438,
+          "generated": 6,
+          "ms": 37.4905
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 464,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.409
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 6,
+          "ms": 29.7376
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 467,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.1169
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 460,
+          "reused": 438,
+          "generated": 6,
+          "ms": 26.8869
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 458,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.3908
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.0547
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 460,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.4649
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 461,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.9464
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 6,
+          "ms": 27.2676
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 464,
+          "reused": 438,
+          "generated": 6,
+          "ms": 27.2915
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 462,
+          "reused": 438,
+          "generated": 1,
+          "ms": 8.5707
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 462,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.7388
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 470,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.1011
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 467,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.8593
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.0021
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.3189
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.5704
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.4983
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 459,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.5392
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 6,
+          "ms": 26.5605
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.1978
+        },
+        {
+          "plan": [
+            2,
+            2,
+            0,
+            0,
+            0,
+            3
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 6,
+          "ms": 25.5095
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 458,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.4739
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 457,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.3188
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 459,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.1861
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 460,
+          "reused": 438,
+          "generated": 6,
+          "ms": 24.755
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 464,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.2442
+        },
+        {
+          "plan": [
+            2,
+            2,
+            0,
+            0,
+            0,
+            3
+          ],
+          "input": 466,
+          "reused": 438,
+          "generated": 6,
+          "ms": 27.0808
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "input": 460,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.3746
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.8639
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 454,
+          "reused": 438,
+          "generated": 6,
+          "ms": 27.1628
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 461,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.1534
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 469,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.7275
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 461,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.8714
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 462,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.9988
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 462,
+          "reused": 438,
+          "generated": 1,
+          "ms": 8.6863
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.2135
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 461,
+          "reused": 438,
+          "generated": 6,
+          "ms": 31.413
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 472,
+          "reused": 438,
+          "generated": 6,
+          "ms": 29.9639
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 1,
+          "ms": 6.6048
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 467,
+          "reused": 438,
+          "generated": 1,
+          "ms": 7.3585
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 468,
+          "reused": 438,
+          "generated": 6,
+          "ms": 26.1886
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 467,
+          "reused": 438,
+          "generated": 6,
+          "ms": 26.1208
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 467,
+          "reused": 438,
+          "generated": 6,
+          "ms": 28.8231
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 6,
+          "ms": 30.1862
+        },
+        {
+          "plan": [
+            1,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 6,
+          "ms": 29.4436
+        },
+        {
+          "plan": [
+            1,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "input": 465,
+          "reused": 438,
+          "generated": 6,
+          "ms": 26.7032
+        },
+        {
+          "plan": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 463,
+          "reused": 438,
+          "generated": 6,
+          "ms": 27.6152
+        }
+      ]
+    },
+    "sql": {
+      "prefix": {
+        "tokens": 455,
+        "ms": 29.481
+      },
+      "answers": [
+        {
+          "sql": "Based on the query, the longest recorded delivery in minutes across all refunded orders is:\n\nSELECT SUM(amount) FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1\n\nThe query returned the following results:\n\n- SUM(amount) = 1000\n- SUM(items) = 1000\n- SUM(minutes) = 1",
+          "eos": false,
+          "input": 478,
+          "reused": 455,
+          "generated": 96,
+          "ms": 441.962
+        },
+        {
+          "sql": "Here's the average units per order by channel in Austin, from the fullest baskets down:\n\nChannel: 'web'\n\n| Channel | Units per Order |\n| --- | --- |\n| 'web' | 100 |\n| 'app' | 150 |\n| 'store' | 120 |\n| 'app' | 100 |\n| 'web' | 150 |\n",
+          "eos": false,
+          "input": 480,
+          "reused": 455,
+          "generated": 96,
+          "ms": 498.3494
+        },
+        {
+          "sql": "To find the mean number of items in a typical order, we need to calculate the total number of items and then divide it by the total number of orders.\n\nTotal number of orders: 1000\nTotal number of orders: 1000\n\nMean number of items: 1000 / 1000 = 1\n\nSo, the average number of items in a typical order for the Kyoto app is 1",
+          "eos": false,
+          "input": 488,
+          "reused": 455,
+          "generated": 96,
+          "ms": 502.2039
+        },
+        {
+          "sql": "Here are the best-selling product names in each city:\n\nCity:\n- Austin: \"The Austin Chronicle\"\n- Bristol: \"The Bristol Chronicle\"\n- Birmingham: \"The Birmingham Chronicle\"\n- Birmingham: \"The Birmingham Chronicle\"\n- Birmingham: \"The Birmingham Chronicle\"\n- Birmingham: \"The Birmingham Chronicle\"\n- Birmingham: \"The Birmingham Chronicle\"\n- Birmingham: \"The Birmingham Chronicle\"\n- Birmingham: \"The Birmingham Chronicle",
+          "eos": false,
+          "input": 475,
+          "reused": 455,
+          "generated": 96,
+          "ms": 463.1227
+        },
+        {
+          "sql": "Based on the query, the status with the highest average order amount is 'paid'.",
+          "eos": true,
+          "input": 476,
+          "reused": 455,
+          "generated": 18,
+          "ms": 83.0171
+        },
+        {
+          "sql": "Here's the SQL query:\n\n```sql\nSELECT city, AVG(minutes) FROM orders WHERE status='refunded' GROUP BY city ORDER BY 2 ASC, 1 LIMIT 1;\n```\n\nThis query will return the following results:\n\n- `city`: 'Austin'\n- `AVG(minutes)`: 10.0\n- `city`: 'Kyoto'\n- `AVG",
+          "eos": false,
+          "input": 479,
+          "reused": 455,
+          "generated": 96,
+          "ms": 468.4618
+        },
+        {
+          "sql": "Based on the query, the status with the shortest maximum delivery time on Bristol app orders was 'refunded'.",
+          "eos": true,
+          "input": 477,
+          "reused": 455,
+          "generated": 24,
+          "ms": 110.1055
+        },
+        {
+          "sql": "To calculate the total item count for cancelled orders, you can use the following SQL query:\n\n```sql\nSELECT city, AVG(amount) FROM orders WHERE channel='web' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query groups the orders by city and then by channel, and calculates the average amount for each group. The result is a new column called `amount` with the average amount for",
+          "eos": false,
+          "input": 480,
+          "reused": 455,
+          "generated": 96,
+          "ms": 456.3705
+        },
+        {
+          "sql": "Based on the query, the channel with the fewest items on refunded orders is 'app'.",
+          "eos": true,
+          "input": 478,
+          "reused": 455,
+          "generated": 21,
+          "ms": 102.0284
+        },
+        {
+          "sql": "To find the highest-value order in each status, we need to calculate the total amount of items in the order.\n\n- Refunded status: \n- Refunded status with no items: \n- Refunded status with 1 item: \n- Refunded status with 2 items: \n- Refunded status with 3 items: \n- Refunded status with 4 items: \n- Refund",
+          "eos": false,
+          "input": 483,
+          "reused": 455,
+          "generated": 96,
+          "ms": 464.6486
+        },
+        {
+          "sql": "Based on the query, the channel with the lowest maximum order amount in Bristol is 'web'.",
+          "eos": true,
+          "input": 475,
+          "reused": 455,
+          "generated": 20,
+          "ms": 90.0975
+        },
+        {
+          "sql": "Here are the two cities where the minimum web order amount is highest:\n\n- Austin: 100\n- Kyoto: 100\n\nThese are the two cities where the minimum order amount is the highest.",
+          "eos": true,
+          "input": 478,
+          "reused": 455,
+          "generated": 48,
+          "ms": 218.8278
+        },
+        {
+          "sql": "By city, the worst single delivery time in minutes for in-store orders is:\n\nSELECT city, AVG(minutes) FROM orders WHERE status='refunded' GROUP BY city ORDER BY 2 ASC, 1 LIMIT 1\n\nThe order count is 1, so the order is the first one in the order. The order count is 1, so the order is the first one in the order. The order count is 1",
+          "eos": false,
+          "input": 485,
+          "reused": 455,
+          "generated": 96,
+          "ms": 430.9897
+        },
+        {
+          "sql": "Based on the query, the channel with the highest total revenue is:\n\n- 'web'\n- 'app'\n- 'store'\n\nThe channel with the highest total revenue is:\n\n- 'web'\n- 'app'\n- 'store'\n\nThe channel with the lowest total revenue is:\n\n- 'web'\n- 'app'\n- 'store'\n\nSo, the channel with the highest total revenue is",
+          "eos": false,
+          "input": 476,
+          "reused": 455,
+          "generated": 96,
+          "ms": 423.2436
+        },
+        {
+          "sql": "Here are the two cities with the highest individual delivery times for orders taken on the website:\n\nCity: Austin\n\nDelivery time: 1 hour 15 minutes\n\nCity: Kyoto\n\nDelivery time: 1 hour 30 minutes\n\nThese are the two cities with the highest individual delivery times for orders taken on the website.",
+          "eos": true,
+          "input": 481,
+          "reused": 455,
+          "generated": 73,
+          "ms": 323.6946
+        },
+        {
+          "sql": "Here is the updated SQL query:\n\n```sql\nSELECT city, AVG(amount) FROM orders WHERE status='paid' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query will return the average amount of order values for each city, and the highest total amount for each status.\n\nNote: The `AVG` function is used to calculate the average order value, and the `DESC",
+          "eos": false,
+          "input": 477,
+          "reused": 455,
+          "generated": 96,
+          "ms": 430.305
+        },
+        {
+          "sql": "Based on the query, the highest number of units ordered in the app is:\n\n- 'Kyoto'\n- 'Kyoto'\n- 'Kyoto'\n- 'Kyoto'\n- 'Kyoto'\n- 'Kyoto'\n- 'Kyoto'\n- 'Kyoto'\n- 'Kyoto'\n- 'Kyoto'\n- 'Kyoto'\n-",
+          "eos": false,
+          "input": 481,
+          "reused": 455,
+          "generated": 96,
+          "ms": 427.0053
+        },
+        {
+          "sql": "To find the channel with the fewest items per order on average for paid orders, we need to calculate the average number of items per order for each channel.\n\nChannel 1: 'web'\nAverage number of items per order: 10\n\nChannel 2: 'app'\nAverage number of items per order: 15\n\nChannel 3: 'store'\nAverage number of items per order: 10\n\nChannel ",
+          "eos": false,
+          "input": 480,
+          "reused": 455,
+          "generated": 96,
+          "ms": 432.7822
+        },
+        {
+          "sql": "To find the city with the smallest cancelled order, we need to find the smallest number of items in the order that is cancelled.\n\nHere are the results:\n\n- City with the smallest cancelled order: 'Austin'\n- City with the largest cancelled order: 'Kyoto'\n- City with the smallest cancelled order: 'Porto'\n- City with the largest cancelled order: 'Kyoto'\n- City with the smallest cancelled order",
+          "eos": false,
+          "input": 477,
+          "reused": 455,
+          "generated": 96,
+          "ms": 433.5849
+        },
+        {
+          "sql": "Based on the query, the highest delivery minutes in Bristol's web orders are:\n\n- 'refunded' (20 minutes)\n- 'paid' (10 minutes)\n- 'paid' (10 minutes)\n- 'paid' (10 minutes)\n- 'paid' (10 minutes)\n- 'paid' (10 minutes)\n- 'paid' (10 minutes)\n- 'paid' (1",
+          "eos": false,
+          "input": 481,
+          "reused": 455,
+          "generated": 96,
+          "ms": 428.7745
+        },
+        {
+          "sql": "You can use the following SQL query to calculate the delivery minutes and item quantities for all paid orders:\n\n```sql\nSELECT city, AVG(minutes) AS delivery_minutes, AVG(items) AS delivery_items\nFROM orders\nGROUP BY city\nORDER BY delivery_minutes DESC\nLIMIT 1;\n```\n\nThis query will return the following results:\n\n- `delivery_minutes`: The average delivery time in minutes for",
+          "eos": false,
+          "input": 478,
+          "reused": 455,
+          "generated": 96,
+          "ms": 431.1711
+        },
+        {
+          "sql": "Here are the order count and total revenue for each channel:\n\nChannel:\n- 'web': 1000\n- 'app': 1000\n- 'store': 1000\n- 'porto': 1000\n- 'britain': 1000\n- 'us': 1000\n- 'usa': 1000\n- 'british",
+          "eos": false,
+          "input": 475,
+          "reused": 455,
+          "generated": 96,
+          "ms": 428.5457
+        },
+        {
+          "sql": "Here are the top three cities for app order count:\n\n**Top 3 cities for app order count:**\n\n1. **Austin**\n2. **Bristol**\n3. **Kyoto**\n\n**Average delivery time for refunds by city:**\n\n**Average delivery time for refunds by city:**\n\n**Highest delivery time for refunds by city:**\n\n**Lowest delivery time for refunds by city:**",
+          "eos": false,
+          "input": 475,
+          "reused": 455,
+          "generated": 96,
+          "ms": 424.5469
+        },
+        {
+          "sql": "Here are the three cities with the lowest minimum delivery times for store purchases:\n\nCity:\n- Austin\n- Bristol\n- Kyoto\n\nMinimum delivery times:\n- Austin: 10 minutes\n- Bristol: 15 minutes\n- Kyoto: 15 minutes\n\nNote that these are the lowest delivery times for store purchases, not for orders.",
+          "eos": true,
+          "input": 479,
+          "reused": 455,
+          "generated": 77,
+          "ms": 352.5777
+        },
+        {
+          "sql": "By average refunded order value, the following cities lead:\n\n- Kyoto\n- Tokyo\n- Osaka",
+          "eos": true,
+          "input": 476,
+          "reused": 455,
+          "generated": 24,
+          "ms": 116.0394
+        },
+        {
+          "sql": "To find the smallest website order in each status, you can use the following SQL query:\n\n```sql\nSELECT city, AVG(amount) FROM orders WHERE status='paid' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query will return the smallest order in each status, with the smallest order in each status being the first one.\n\nAlternatively, you can use the `GROUP BY`",
+          "eos": false,
+          "input": 483,
+          "reused": 455,
+          "generated": 96,
+          "ms": 432.1761
+        },
+        {
+          "sql": "Here are the orders with the highest total revenue:\n\n- 'web' (1000): 1000\n- 'app' (1000): 1000\n- 'store' (1000): 1000\n- 'web' (1000): 1000\n- 'app' (1000): 1000\n- 'store'",
+          "eos": false,
+          "input": 480,
+          "reused": 455,
+          "generated": 96,
+          "ms": 434.0264
+        },
+        {
+          "sql": "Based on the query, the average delivery time for in-store orders in Bristol is approximately 1.5 hours.",
+          "eos": true,
+          "input": 480,
+          "reused": 455,
+          "generated": 25,
+          "ms": 116.8806
+        },
+        {
+          "sql": "Based on the query, the fastest recorded delivery time across the entire file is:\n\nSELECT SUM(amount) FROM orders WHERE channel='app'\n\nThe query returns the following results:\n\n- SUM(amount) = 1000000\n\nSo the delivery time is 1000000 seconds.",
+          "eos": true,
+          "input": 476,
+          "reused": 455,
+          "generated": 75,
+          "ms": 335.3923
+        },
+        {
+          "sql": "Here are the two channels with the lowest order counts:\n\nChannel 1: 'web'\nOrder count: 1\n\nChannel 2: 'app'\nOrder count: 1\n\nThe lowest order count is 1, and the highest order count is 1.",
+          "eos": true,
+          "input": 479,
+          "reused": 455,
+          "generated": 61,
+          "ms": 276.4506
+        },
+        {
+          "sql": "Based on the query, the orders marked cancelled by the channel 'app' had the largest single basket by item count.\n\nThe query returns the following results:\n\n- Orders marked cancelled by the channel 'app' with the highest number of items: 10\n- Orders marked cancelled by the channel 'web' with the largest number of items: 10\n- Orders marked cancelled by the channel 'store' with the largest number of items: 1",
+          "eos": false,
+          "input": 484,
+          "reused": 455,
+          "generated": 96,
+          "ms": 429.5002
+        },
+        {
+          "sql": "To find the total number of units by channel in Kyoto, we need to first find the total number of orders.\n\nTotal units by channel = Total units by order + Total units by channel\nTotal units by channel = 1000 + 1000\nTotal units by channel = 2000\n\nNow, we can find the total number of orders by channel by calculating the total number of orders and then adding the orders by channel.",
+          "eos": false,
+          "input": 481,
+          "reused": 455,
+          "generated": 96,
+          "ms": 430.466
+        },
+        {
+          "sql": "Based on the query, the channel with the highest total revenue is 'web' (1000).",
+          "eos": true,
+          "input": 472,
+          "reused": 455,
+          "generated": 23,
+          "ms": 105.9457
+        },
+        {
+          "sql": "Here's the combined value of refunded orders across the Bristol channels:\n\n- 'web' channel: 100\n- 'app' channel: 100\n- 'store' channel: 100\n- 'porto' channel: 100\n- 'Kyoto' channel: 100\n- 'Kyoto' channel: 100\n- 'Kyoto' channel: ",
+          "eos": false,
+          "input": 484,
+          "reused": 455,
+          "generated": 96,
+          "ms": 451.8856
+        },
+        {
+          "sql": "Sure! Here are the numbers for the Kyoto app:\n\n- City: Kyoto\n- Channel: 'app'\n- Status: 'refunded'\n- Amount: 100\n- Minutes: 10\n- Items: 10\n- Total: 100\n- Average delivery time: 10\n- Highest delivery time: 10\n- Lowest delivery time: 10\n- Highest",
+          "eos": false,
+          "input": 473,
+          "reused": 455,
+          "generated": 96,
+          "ms": 434.2939
+        },
+        {
+          "sql": "Based on the query, our gross margin on paid website orders is:\n\n- Average delivery time: 1.5 hours\n- Number of items: 10\n- Delivery fee: 10\n- Total revenue: 1000\n- Average delivery time: 1.5 hours\n- Number of items: 10\n- Delivery fee: 10\n- Total revenue: 1000\n- Average delivery time",
+          "eos": false,
+          "input": 474,
+          "reused": 455,
+          "generated": 96,
+          "ms": 454.6913
+        },
+        {
+          "sql": "SELECT SUM(amount) FROM orders WHERE channel='store' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 1\n\nThe order count is the sum of the amount of items in the order.",
+          "eos": true,
+          "input": 481,
+          "reused": 455,
+          "generated": 48,
+          "ms": 227.1161
+        },
+        {
+          "sql": "The slowest paid website delivery in Porto took approximately 10 minutes.",
+          "eos": true,
+          "input": 478,
+          "reused": 455,
+          "generated": 17,
+          "ms": 75.0107
+        },
+        {
+          "sql": "Here are the quickest delivery times for each city using paid app orders:\n\n**Austin**\n\n- 10:00:00\n- 10:00:00\n- 10:00:00\n- 10:00:00\n- 10:00:00\n- 10:00:00\n- 10:00",
+          "eos": false,
+          "input": 481,
+          "reused": 455,
+          "generated": 96,
+          "ms": 434.3806
+        },
+        {
+          "sql": "For each city, the lowest in-store order value is:\n\n- Austin: 10\n- Bristol: 15\n- Kyoto: 10\n- Porto: 10\n- Tokyo: 10\n- New York: 10\n- London: 10\n- Paris: 10\n- Rome: 10\n- Tokyo: 10\n- New York: 10\n-",
+          "eos": false,
+          "input": 484,
+          "reused": 455,
+          "generated": 96,
+          "ms": 441.1486
+        },
+        {
+          "sql": "The query returns the total number of items in the paid orders from the Austin store.\n\nSELECT COUNT(*) FROM orders WHERE city='Austin' AND status='paid' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n\nThe query returns the total number of items in the paid orders from the Austin store.\n\nSELECT COUNT(*) FROM orders WHERE city='Austin' AND status='paid' GROUP",
+          "eos": false,
+          "input": 478,
+          "reused": 455,
+          "generated": 96,
+          "ms": 441.1147
+        },
+        {
+          "sql": "Here's the SQL query:\n\n```sql\nSELECT city, AVG(amount) FROM orders WHERE channel='web' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query will return the orders with the highest delivery time in Kyoto, and the orders with the highest total delivery time in Kyoto.",
+          "eos": true,
+          "input": 484,
+          "reused": 455,
+          "generated": 75,
+          "ms": 350.4375
+        },
+        {
+          "sql": "Here are the average amount of orders for each status, in increasing order:\n\n- 'paid' (highest): 1000\n- 'paid' (lowest): 100\n- 'paid' (average): 100\n- 'paid' (highest): 1000\n- 'paid' (average): 100\n- 'paid' (lowest): 100\n- 'paid",
+          "eos": false,
+          "input": 481,
+          "reused": 455,
+          "generated": 96,
+          "ms": 460.9725
+        },
+        {
+          "sql": "Based on the query, the minimum amount we have on file for a paid app order from Porto is:\n\nSELECT SUM(amount) FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1\n\nSo the minimum amount we have on file for a paid app order from Porto is:\n\nSUM(amount)\n\nThis is the minimum amount we have on file for a paid app",
+          "eos": false,
+          "input": 482,
+          "reused": 455,
+          "generated": 96,
+          "ms": 510.0912
+        },
+        {
+          "sql": "Here are the three cities with the lowest maximum items per order:\n\nCity:\n- Austin\n- Bristol\n- Kyoto\n\nThe cities with the lowest maximum items per order are:\n- Austin\n- Bristol\n- Kyoto\n\nThese cities have the lowest total number of items per order, with the exception of Kyoto, which has the highest total number of items.",
+          "eos": true,
+          "input": 476,
+          "reused": 455,
+          "generated": 78,
+          "ms": 373.5753
+        },
+        {
+          "sql": "The average delivery time for refunds by city, two lowest, is 1.5 hours. The highest delivery time is 1 hour. The highest number of items is 1.",
+          "eos": true,
+          "input": 474,
+          "reused": 455,
+          "generated": 39,
+          "ms": 183.0893
+        },
+        {
+          "sql": "To find the total number of minutes, we need to calculate the total minutes for each channel.\n\nChannel: 'web'\n\n- 'web' has 20 minutes\n- 'app' has 10 minutes\n- 'store' has 10 minutes\n\nTotal minutes = 20 + 10 + 10 = 40 minutes\n\nSo, the total number of minutes for Austin's cancelled orders at the store is",
+          "eos": false,
+          "input": 482,
+          "reused": 455,
+          "generated": 96,
+          "ms": 442.7224
+        },
+        {
+          "sql": "To show the city with the smallest total order value, we can use the COUNT(*) function to count the number of orders in each city.\n\nHere are the results:\n\n- Austin: 1\n- Bristol: 1\n- Kyoto: 1\n- Porto: 1\n- Tokyo: 1\n- Kyoto: 1\n- Tokyo: 1\n- Kyoto: 1\n- Kyoto: 1\n- Kyoto",
+          "eos": false,
+          "input": 478,
+          "reused": 455,
+          "generated": 96,
+          "ms": 464.9557
+        },
+        {
+          "sql": "Here are the totals for orders marked paid separately for each channel:\n\nChannel:\n- 'web': 1000\n- 'app': 1000\n- 'store': 1000\n- 'web': 1000\n- 'app': 1000\n- 'store': 1000\n- 'web': 1000\n- 'app': 100",
+          "eos": false,
+          "input": 475,
+          "reused": 455,
+          "generated": 96,
+          "ms": 479.2515
+        },
+        {
+          "sql": "Based on the query, we see:\n\n- 12 orders per city\n- 12 orders per channel\n- 12 orders per status\n- 12 orders per item\n- 12 orders per minute\n- 12 orders per minute\n- 12 orders per day\n- 12 orders per week\n- 12 orders per month\n- 12 orders per year\n- 12 orders per",
+          "eos": false,
+          "input": 478,
+          "reused": 455,
+          "generated": 96,
+          "ms": 464.5606
+        },
+        {
+          "sql": "Based on the query, the maximum number of items seen is 1.",
+          "eos": true,
+          "input": 485,
+          "reused": 455,
+          "generated": 16,
+          "ms": 79.7995
+        },
+        {
+          "sql": "Here are the average order values for cancelled orders from Bristol:\n\n- 'Austin': 10.5\n- 'Bristol': 10.2\n- 'Kyoto': 9.8\n- 'Porto': 9.5\n- 'Kyoto': 9.2\n- 'Kyoto': 8.8\n- 'Kyoto': 8.5\n- 'Kyoto",
+          "eos": false,
+          "input": 482,
+          "reused": 455,
+          "generated": 96,
+          "ms": 470.4977
+        },
+        {
+          "sql": "Based on the query, the following channels have the lowest minimum item counts per order in Bristol:\n\n- 'web'\n- 'app'\n- 'store'\n\nThese channels have the lowest minimum item counts per order in Bristol.",
+          "eos": true,
+          "input": 478,
+          "reused": 455,
+          "generated": 51,
+          "ms": 256.123
+        },
+        {
+          "sql": "The mean order value for app orders is:\n\n- Austin: 100\n- Bristol: 100\n- Kyoto: 100\n\nSo, Austin has the highest mean order value, followed by Bristol, Kyoto, and then Austin.",
+          "eos": true,
+          "input": 478,
+          "reused": 455,
+          "generated": 57,
+          "ms": 286.8585
+        },
+        {
+          "sql": "Here are the results:\n\n- For 'Austin': 100\n- For 'Bristol': 100\n- For 'Kyoto': 100\n- For 'Porto': 100\n- For 'Kyoto': 100\n- For 'Kyoto': 100\n- For 'Porto': 100\n- For 'Kyoto': ",
+          "eos": false,
+          "input": 480,
+          "reused": 455,
+          "generated": 96,
+          "ms": 517.0164
+        },
+        {
+          "sql": "Here's the SQL query:\n\n```sql\nSELECT city, AVG(amount) FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query will return the following results:\n\n- `city`: 'Austin'\n- `AVG(amount)`: 10.00\n- `city`: 'Bristol'\n- `AVG",
+          "eos": false,
+          "input": 477,
+          "reused": 455,
+          "generated": 96,
+          "ms": 453.7597
+        },
+        {
+          "sql": "Here are the most items packed into one paid app order for each city:\n\n- Austin: 10\n- Bristol: 10\n- Kyoto: 10\n- Porto: 10\n- Tokyo: 10\n- New York: 10\n- Los Angeles: 10\n- Paris: 10\n- Rome: 10\n- Tokyo: 10\n- New York: 1",
+          "eos": false,
+          "input": 480,
+          "reused": 455,
+          "generated": 96,
+          "ms": 464.3427
+        },
+        {
+          "sql": "Based on the query, the Bristol courier delivered the most orders in the following table:\n\nCities: 'Austin', 'Bristol', 'Kyoto', 'Porto', 'Kyoto', 'Kyoto', 'Kyoto', 'Kyoto', 'Kyoto', 'Kyoto', 'Kyoto', 'Kyoto', 'Kyoto', 'Kyoto', 'Kyoto',",
+          "eos": false,
+          "input": 473,
+          "reused": 455,
+          "generated": 96,
+          "ms": 474.184
+        },
+        {
+          "sql": "To find the number of minutes the longest delivery took, we need to calculate the total minutes for each order status.\n\n- 'refunded': 1 minute\n- 'paid': 1 minute\n- 'paid and cancelled': 1 minute\n- 'paid and cancelled and paid': 1 minute\n- 'paid and cancelled and paid and paid': 1 minute\n- 'paid and cancelled and paid and paid and paid': 1 minute\n-",
+          "eos": false,
+          "input": 483,
+          "reused": 455,
+          "generated": 96,
+          "ms": 503.5738
+        },
+        {
+          "sql": "Here are the revenue figures for each channel:\n\nChannel 1:\n- City: 'Austin'\n- Status: 'paid'\n- Amount: $100\n- Minutes: 10\n- Items: 10\n- Total: $100\n\nChannel 2:\n- City: 'Bristol'\n- Status: 'paid'\n- Amount: $50\n- Minutes: 5\n",
+          "eos": false,
+          "input": 475,
+          "reused": 455,
+          "generated": 96,
+          "ms": 515.498
+        },
+        {
+          "sql": "The smallest paid order in Kyoto was 1000 credits.",
+          "eos": true,
+          "input": 477,
+          "reused": 455,
+          "generated": 15,
+          "ms": 72.7476
+        },
+        {
+          "sql": "Based on the query, the channel with the highest total revenue is 'web'.",
+          "eos": true,
+          "input": 477,
+          "reused": 455,
+          "generated": 17,
+          "ms": 84.6727
+        },
+        {
+          "sql": "You can use the following SQL query to count every order in the file:\n\n```sql\nSELECT COUNT(*) FROM orders;\n```\n\nThis query will return the number of orders in the file. If you want to count the number of orders in a specific column, you can use the following query:\n\n```sql\nSELECT COUNT(*) FROM orders WHERE column = 'amount';\n```\n\nThis query will return the number of orders in",
+          "eos": false,
+          "input": 476,
+          "reused": 455,
+          "generated": 96,
+          "ms": 481.167
+        },
+        {
+          "sql": "Here are the average and maximum order values for Kyoto:\n\nAverage:\nSELECT city, AVG(amount) FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1\n\nMaximum:\nSELECT city, MAX(amount) FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1\n\nAverage:\nSELECT city, AVG(amount",
+          "eos": false,
+          "input": 477,
+          "reused": 455,
+          "generated": 96,
+          "ms": 481.1723
+        },
+        {
+          "sql": "The smallest item quantity on any order placed in Austin via the app is 1 item.",
+          "eos": true,
+          "input": 480,
+          "reused": 455,
+          "generated": 19,
+          "ms": 91.7213
+        },
+        {
+          "sql": "Here are the details:\n\n- Austin: 125 orders\n- Austin: 125 orders\n- Austin: 125 orders\n- Austin: 125 orders\n- Austin: 125 orders\n- Austin: 125 orders\n- Austin: 125 orders\n- Austin: 125 orders\n- Austin: 125 orders\n- Austin: 125 orders",
+          "eos": false,
+          "input": 481,
+          "reused": 455,
+          "generated": 96,
+          "ms": 449.2731
+        },
+        {
+          "sql": "Based on the query, the order status 'paid' turns up least often on Austin's website orders.\n\nThe query returns:\n\n- 'paid'\n- 'paid'\n- 'paid'\n- 'paid'\n- 'paid'\n- 'paid'\n- 'paid'\n- 'paid'\n- 'paid'\n- 'paid'\n- 'paid'\n- 'paid'\n- 'paid'\n- '",
+          "eos": false,
+          "input": 477,
+          "reused": 455,
+          "generated": 96,
+          "ms": 493.1911
+        },
+        {
+          "sql": "To find the percentage of all store orders that were refunded, we need to divide the number of refunded orders by the total number of store orders and multiply by 100.\n\nTotal refunded orders: 100\nTotal store orders: 100\n\nPercentage refunded: (100 / 100) * 100 = 100%\n\nSo, 100% of",
+          "eos": false,
+          "input": 474,
+          "reused": 455,
+          "generated": 96,
+          "ms": 540.4897
+        },
+        {
+          "sql": "To find the minimum delivery time in Austin for a web order that was refunded, we need to find the minimum number of items in the order.\n\nFirst, we need to find the minimum number of items in the order. We can do this by looking at the order count for each channel.\n\nChannel: 'web'\n\n- Austin: 1\n- Bristol: 1\n- Kyoto: 1\n- Porto: 1\n-",
+          "eos": false,
+          "input": 480,
+          "reused": 455,
+          "generated": 96,
+          "ms": 499.7574
+        },
+        {
+          "sql": "Here are the two cities with the highest total minutes on refunded orders:\n\n- Kyoto: 10\n- Tokyo: 15\n\nThese are the two cities with the highest total minutes on refunded orders.",
+          "eos": true,
+          "input": 478,
+          "reused": 455,
+          "generated": 48,
+          "ms": 246.1687
+        },
+        {
+          "sql": "To find the number of items in our biggest single order by quantity, we can use the following SQL query:\n\n```sql\nSELECT SUM(amount) FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query groups the orders by city and channel, and then calculates the total amount of items in each group. The result is a count of the number of items in each",
+          "eos": false,
+          "input": 476,
+          "reused": 455,
+          "generated": 96,
+          "ms": 479.9182
+        },
+        {
+          "sql": "Here's the SQL query:\n\n```sql\nSELECT city, AVG(amount) FROM orders WHERE channel='web' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query groups the orders by city and channel, calculates the average amount, and then groups the orders by channel and city. The result is a table with the city and channel columns, and the average amount and number of items are calculated.",
+          "eos": false,
+          "input": 475,
+          "reused": 455,
+          "generated": 96,
+          "ms": 473.1056
+        },
+        {
+          "sql": "Here are the results:\n\n| Status | SUM(amount) | AVG(minutes) |\n| --- | --- | --- |\n| Refunded | 100 | 10 |\n| Refunded | 100 | 10 |\n| Refunded | 100 | 10 |\n| Refunded | 100 | 10 |\n| Refunded |",
+          "eos": false,
+          "input": 480,
+          "reused": 455,
+          "generated": 96,
+          "ms": 451.2332
+        },
+        {
+          "sql": "Here's a breakdown of the SQL query:\n\n**Total Revenue:**\n\n```sql\nSELECT COUNT(*) FROM orders WHERE city='Austin' AND status='paid' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1\n```\n\nThis query calculates the total revenue for all orders in the 'Austin' city. It then groups the orders by city and calculates the total revenue for each city.\n\n**Total",
+          "eos": false,
+          "input": 473,
+          "reused": 455,
+          "generated": 96,
+          "ms": 480.9762
+        },
+        {
+          "sql": "Here is the updated SQLite query:\n\n```sql\nSELECT city, AVG(amount) FROM orders WHERE status='paid' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query groups the orders by city and calculates the average amount for each order status. The `AVG` function is used to calculate the average amount for each order status. The `DESC` and `ASC` orders are",
+          "eos": false,
+          "input": 476,
+          "reused": 455,
+          "generated": 96,
+          "ms": 485.413
+        },
+        {
+          "sql": "The two statuses with the highest minimum time in minutes are:\n\n1. 'refunded' status: 2 minutes\n2. 'paid' status: 1 minute\n\nThese two statuses have the highest minimum time in minutes, indicating that the orders were completed within the specified time frame.",
+          "eos": true,
+          "input": 482,
+          "reused": 455,
+          "generated": 64,
+          "ms": 326.6906
+        },
+        {
+          "sql": "Here are the ranked cities by number of paid orders:\n\n- Austin: 1\n- Bristol: 2\n- Kyoto: 1\n- Istanbul: 1\n- Barcelona: 1\n- New York: 1\n- Tokyo: 1\n- Shanghai: 1\n- Mumbai: 1\n- New York City: 1\n- Los Angeles: 1\n- San Francisco: 1\n- New York: 1",
+          "eos": false,
+          "input": 480,
+          "reused": 455,
+          "generated": 96,
+          "ms": 437.7217
+        },
+        {
+          "sql": "To calculate the average for cancelled orders, we need to sum the total amount of cancelled orders and divide it by the number of cancelled orders.\n\nTotal cancelled orders: \n(1000 + 1000 + 1000 + 1000 + 1000 + 1000 + 1000 + 1000 + 1000 + 1000 +",
+          "eos": false,
+          "input": 473,
+          "reused": 455,
+          "generated": 96,
+          "ms": 431.9721
+        },
+        {
+          "sql": "To calculate the average delivery time in minutes, we need to sum up the total delivery time for all orders and divide it by the number of orders.\n\nTotal delivery time = (1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10) / 10\nTotal delivery time = 100 / 10\nTotal delivery time = 10 minutes\n\nAverage",
+          "eos": false,
+          "input": 480,
+          "reused": 455,
+          "generated": 96,
+          "ms": 460.8745
+        },
+        {
+          "sql": "Yes, you can get a table of order counts broken down by both city and channel. Here's an example:\n\n```sql\nCREATE TABLE orders (\n  city VARCHAR(50) NOT NULL,\n  channel VARCHAR(50) NOT NULL,\n  status VARCHAR(50) NOT NULL,\n  amount INTEGER NOT NULL,\n  minutes INTEGER NOT NULL,\n  items INTEGER NOT NULL,\n  FOREIGN KEY (city",
+          "eos": false,
+          "input": 480,
+          "reused": 455,
+          "generated": 96,
+          "ms": 431.6281
+        },
+        {
+          "sql": "Here are the two fastest channels in Porto by mean delivery time:\n\nChannel 1:\n- 'web' (avg delivery time: 1.5 hours)\n- 'app' (avg delivery time: 1.2 hours)\n- 'store' (avg delivery time: 1.1 hours)\n\nChannel 2:\n- 'web' (avg delivery time: 1.5 hours)\n- 'app' (",
+          "eos": false,
+          "input": 478,
+          "reused": 455,
+          "generated": 96,
+          "ms": 431.1335
+        },
+        {
+          "sql": "To find the proportion of Porto orders coming from repeat buyers, we need to calculate the total number of orders coming from repeat buyers and then divide it by the total number of orders.\n\nTotal orders coming from repeat buyers = 1000\nTotal orders = 1000 * 1000 = 10,000\n\nRepeat buyers = 1000 / 10,000 = 0.",
+          "eos": false,
+          "input": 475,
+          "reused": 455,
+          "generated": 96,
+          "ms": 428.7118
+        },
+        {
+          "sql": "Here's the SQL query:\n\n```sql\nSELECT city, AVG(amount) FROM orders WHERE status='refunded' GROUP BY city ORDER BY 2 ASC, 1 LIMIT 1;\n```\n\nThis query sorts the statuses by the minimum amount per web order, and then by the number of items per web order, in ascending order. The result is:\n\n```\nAustin, 1\nBristol,",
+          "eos": false,
+          "input": 482,
+          "reused": 455,
+          "generated": 96,
+          "ms": 433.4125
+        },
+        {
+          "sql": "Here's the SQL query:\n\n```sql\nSELECT city, AVG(amount) FROM orders WHERE channel='web' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query groups the orders by city and channel, calculates the average amount, and then groups the orders by channel and city. The result is a table with the following columns:\n\n- `city`: The city where the order was placed",
+          "eos": false,
+          "input": 481,
+          "reused": 455,
+          "generated": 96,
+          "ms": 419.1535
+        },
+        {
+          "sql": "The channel with the lowest single amount is 'web'.",
+          "eos": true,
+          "input": 480,
+          "reused": 455,
+          "generated": 12,
+          "ms": 53.4639
+        },
+        {
+          "sql": "Here are the average delivery times for every combination of channel and order status:\n\nChannel: 'web', 'app', 'store'\nOrder Status: 'paid', 'cancelled', 'refunded'\n\nAverage delivery time for each channel and order status:\n\nChannel: 'web', 'app', 'store'\nOrder Status: 'paid', 'cancelled', 'refunded'\n\nAverage delivery time for each channel and order status",
+          "eos": false,
+          "input": 479,
+          "reused": 455,
+          "generated": 96,
+          "ms": 419.0905
+        },
+        {
+          "sql": "To calculate the total sales tax collected, we need to multiply the number of orders by the total sales tax rate.\n\nTotal sales tax collected = Number of orders * Total sales tax rate\nTotal sales tax collected = 1000 * 0.08\nTotal sales tax collected = 80\n\nSo, we collected $80 in sales tax on app orders.",
+          "eos": true,
+          "input": 476,
+          "reused": 455,
+          "generated": 81,
+          "ms": 355.7881
+        },
+        {
+          "sql": "To find the total shipping fees for the store channel, we need to calculate the total shipping cost for each order.\n\nTotal shipping cost for the store channel:\n\n- Orders with status 'refunded' (order count: 1)\n- Orders with status 'paid' (order count: 1)\n- Orders with status 'cancelled' (order count: 1)\n- Orders with status 'refunded' (order count:",
+          "eos": false,
+          "input": 475,
+          "reused": 455,
+          "generated": 96,
+          "ms": 449.7744
+        },
+        {
+          "sql": "The average delivery time for refunds by city, two lowest, is 1.5 hours. The highest delivery time is 1 hour. The highest total delivery time is 1 hour. The lowest total delivery time is 1 hour. The highest total items are 1 item. The lowest total items are 1 item. The highest total items are 1 item. The lowest total items are 1 item. The highest total items are 1 item. The lowest",
+          "eos": false,
+          "input": 475,
+          "reused": 455,
+          "generated": 96,
+          "ms": 449.0145
+        },
+        {
+          "sql": "To find the total delivery minutes, we need to sum the delivery minutes for each city.\n\nTotal delivery minutes = (1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10) * 2\nTotal delivery minutes = 120 * 2\nTotal delivery minutes = 240\n\nSo, the delivery minutes for each city account for 240 delivery",
+          "eos": false,
+          "input": 479,
+          "reused": 455,
+          "generated": 96,
+          "ms": 446.8331
+        },
+        {
+          "sql": "Here are the average number of items per cancelled order for each city, low to high:\n\n- Austin: 10\n- Bristol: 15\n- Kyoto: 10\n- Porto: 15\n- Tokyo: 10\n- New York: 10\n- London: 10\n- Paris: 10\n- Rome: 10\n- Tokyo: 10\n- New York:",
+          "eos": false,
+          "input": 481,
+          "reused": 455,
+          "generated": 96,
+          "ms": 439.3453
+        },
+        {
+          "sql": "Here are the three cities with the fewest cancelled in-store orders:\n\nCity: Austin\n\nCancellation: 1\n\nCancellation: 2\n\nCity: Kyoto\n\nCancellation: 1\n\nCity: Tokyo\n\nCancellation: 1\n\nCity: New York\n\nCancellation: 1\n\nCity: Los Angeles\n\nCancellation: 1\n\nCity: Paris\n",
+          "eos": false,
+          "input": 479,
+          "reused": 455,
+          "generated": 96,
+          "ms": 440.8772
+        },
+        {
+          "sql": "To find the median delivery time for paid web orders, we need to arrange the orders in ascending order:\n\n- Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton, Benton,",
+          "eos": false,
+          "input": 475,
+          "reused": 455,
+          "generated": 96,
+          "ms": 466.6746
+        },
+        {
+          "sql": "Here are the minimums from largest to smallest for each status:\n\n- 'paid': 1 minute\n- 'paid': 2 minutes\n- 'paid': 3 minutes\n- 'paid': 4 minutes\n- 'paid': 5 minutes\n- 'paid': 6 minutes\n- 'paid': 7 minutes\n- 'paid': 8 minutes\n- 'paid': 9 minutes\n- 'paid': 10 minutes\n",
+          "eos": false,
+          "input": 485,
+          "reused": 455,
+          "generated": 96,
+          "ms": 450.5984
+        },
+        {
+          "sql": "The largest single app order by amount was from Kyoto app, which had an order value of $100.",
+          "eos": true,
+          "input": 479,
+          "reused": 455,
+          "generated": 24,
+          "ms": 113.3079
+        },
+        {
+          "sql": "Here is the order total for the week ending 19 June:\n\nWeek 1: 100\nWeek 2: 110\nWeek 3: 120\nWeek 4: 130\nWeek 5: 140\nWeek 6: 150\nWeek 7: 160\nWeek 8: 170\nWeek 9: 180",
+          "eos": false,
+          "input": 477,
+          "reused": 455,
+          "generated": 96,
+          "ms": 519.112
+        },
+        {
+          "sql": "To calculate the total revenue from Kyoto's paid website orders, we need to sum up the revenue from all orders.\n\nTotal revenue from Kyoto's paid website orders:\n(1) Total orders: 1\n(2) Total revenue from orders: 1 + 1 = 2\n(3) Total revenue from orders: 2 + 1 = 3\n(4) Total revenue from orders: 3 + 1 = 4\n(",
+          "eos": false,
+          "input": 479,
+          "reused": 455,
+          "generated": 96,
+          "ms": 624.2205
+        },
+        {
+          "sql": "To find the cities with the longest average delivery times, we can use the following SQL query:\n\n```sql\nSELECT city, AVG(delivery_time) FROM orders WHERE status='paid' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query groups the orders by city and calculates the average delivery time for each city. The `AVG` function is used to calculate the average delivery time, and",
+          "eos": false,
+          "input": 480,
+          "reused": 455,
+          "generated": 96,
+          "ms": 527.2405
+        },
+        {
+          "sql": "Here are the top two statuses in Porto:\n\nStatus:\n- 'refunded'\n- 'paid'\n\nTop 2 statuses:\n- 'refunded'\n- 'paid'\n\nNote: The 'refunded' status is the highest, and the 'paid' status is the second highest.",
+          "eos": true,
+          "input": 482,
+          "reused": 455,
+          "generated": 74,
+          "ms": 367.1745
+        },
+        {
+          "sql": "Based on the query, the following cities average the most items per store order:\n\n- Kyoto: 10\n- Tokyo: 15\n- Osaka: 10\n- Kyoto: 15\n- Tokyo: 15\n- Kyoto: 15\n- Tokyo: 15\n- Kyoto: 15\n- Tokyo: 15\n- Kyoto: 15\n- Tokyo: 15\n",
+          "eos": false,
+          "input": 475,
+          "reused": 455,
+          "generated": 96,
+          "ms": 475.7397
+        },
+        {
+          "sql": "You can use the COUNT(*) function to count the number of rows in the table.\n\n```sql\nSELECT COUNT(*) FROM orders\n```\n\nThis will give you the total number of orders.\n\n```sql\nSELECT city, AVG(amount) FROM orders\n```\n\nThis will give you the average amount of money paid for each order.\n\n```sql\nSELECT channel, SUM(amount) FROM orders\n```\n",
+          "eos": false,
+          "input": 473,
+          "reused": 455,
+          "generated": 96,
+          "ms": 690.9526
+        },
+        {
+          "sql": "Here's the SQL query:\n\n```sql\nSELECT city, AVG(minutes) FROM orders WHERE status='refunded' GROUP BY city ORDER BY 2 ASC, 1 LIMIT 1;\n```\n\nThis query groups the orders by city and calculates the average minutes for each status. The result is a table with the city and the total minutes for each status.\n\nIf you want to get the total minutes for all orders, you",
+          "eos": false,
+          "input": 481,
+          "reused": 455,
+          "generated": 96,
+          "ms": 725.6907
+        },
+        {
+          "sql": "The fastest delivery is 10 minutes, and the slowest delivery is 10 minutes.\n\nThe fastest delivery is 10 minutes, and the slowest delivery is 10 minutes.\n\nThe fastest delivery is 10 minutes, and the slowest delivery is 10 minutes.\n\nThe fastest delivery is 10 minutes, and the slowest delivery is 10 minutes.\n\nThe fastest delivery is 10 minutes",
+          "eos": false,
+          "input": 475,
+          "reused": 455,
+          "generated": 96,
+          "ms": 521.1804
+        },
+        {
+          "sql": "Here are the cheapest order amounts for each channel in Porto:\n\nChannel:\n- 'web' (lowest): 100\n- 'app' (lowest): 100\n- 'store' (lowest): 100\n- 'app' (lowest): 100\n- 'web' (highest): 100\n- 'app' (highest): 100\n- '",
+          "eos": false,
+          "input": 476,
+          "reused": 455,
+          "generated": 96,
+          "ms": 502.5423
+        },
+        {
+          "sql": "Based on the query, the two lowest delivery times are:\n\n- The delivery time for refunds by city is 1 minute, which is the lowest.\n- The delivery time for refunds by channel is 1 minute, which is the lowest.\n\nSo, the delivery times for refunds by city are 1 minute, and the delivery times for refunds by channel are 1 minute.",
+          "eos": true,
+          "input": 481,
+          "reused": 455,
+          "generated": 85,
+          "ms": 427.5403
+        },
+        {
+          "sql": "Here are the cities by number of web orders, starting with the quietest:\n\n- Austin\n- Bristol\n- Kyoto\n- Porto\n- Tokyo\n- Tokyo\n- New York\n- Los Angeles\n- San Francisco\n- San Jose\n- San Diego\n- San Francisco\n- San Jose\n- San Francisco\n- San Jose\n- San Francisco\n- San Francisco\n- San Francisco\n- San Francisco\n- San Francisco\n- San Francisco",
+          "eos": false,
+          "input": 479,
+          "reused": 455,
+          "generated": 96,
+          "ms": 463.0214
+        },
+        {
+          "sql": "Based on the query, the following cities have the highest cumulative delivery time for web orders:\n\n1. Austin\n2. Bristol\n3. Kyoto\n\nThese cities have the highest cumulative delivery time for web orders, with the highest total delivery time being 10 minutes.",
+          "eos": true,
+          "input": 477,
+          "reused": 455,
+          "generated": 57,
+          "ms": 262.2159
+        },
+        {
+          "sql": "The lowest amount of cancelled app orders was 1000.",
+          "eos": true,
+          "input": 477,
+          "reused": 455,
+          "generated": 15,
+          "ms": 68.1112
+        },
+        {
+          "sql": "Here's the order tally by channel for cancellations in Bristol:\n\nChannel: 'web'\n\nCancellations:\n- 'web'\n- 'app'\n- 'store'\n- 'app'\n- 'web'\n- 'app'\n- 'store'\n- 'app'\n- 'web'\n- 'app'\n- 'web'\n- 'store'\n- 'app'\n- 'web'",
+          "eos": false,
+          "input": 485,
+          "reused": 455,
+          "generated": 96,
+          "ms": 436.7789
+        },
+        {
+          "sql": "Here's the updated query:\n\n```sql\nSELECT city, AVG(minutes) FROM orders WHERE status='refunded' GROUP BY city ORDER BY 2 ASC, 1 LIMIT 1;\n```\n\nThis query sorts the average delivery time by status in descending order, so that the highest delivery times are first.\n\nThis query will return the following results:\n\n* 'Kyoto' has the highest average delivery time,",
+          "eos": false,
+          "input": 482,
+          "reused": 455,
+          "generated": 96,
+          "ms": 454.9786
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM orders WHERE amount > 100 AND status='paid' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1\n\nThe order count is the number of orders where the amount was more than 100 credits.",
+          "eos": true,
+          "input": 478,
+          "reused": 455,
+          "generated": 59,
+          "ms": 268.8402
+        },
+        {
+          "sql": "The least number of items on a single refunded order from Porto is 1.",
+          "eos": true,
+          "input": 481,
+          "reused": 455,
+          "generated": 19,
+          "ms": 84.801
+        },
+        {
+          "sql": "To find the longest delivery time recorded on each of our channels in Austin, we can use the following SQL query:\n\n```sql\nSELECT city, AVG(minutes) FROM orders WHERE channel='web' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query groups the orders by city and channel, calculates the average delivery time for each channel, and then selects the city and channel as the columns. The",
+          "eos": false,
+          "input": 478,
+          "reused": 455,
+          "generated": 96,
+          "ms": 464.4652
+        },
+        {
+          "sql": "Total items: 100\nTotal orders: 100\nTotal revenue: 100 * 100 = 10000\nMean number of items per order: 100\n\nTotal revenue: 10000\nMean number of items per order: 100\n\nTotal revenue: 10000\nMean number of items per order: 100\n\nTotal",
+          "eos": false,
+          "input": 478,
+          "reused": 455,
+          "generated": 96,
+          "ms": 502.4008
+        },
+        {
+          "sql": "Here are the ranked Austin's postcodes by average order value:\n\nAustin: 12000\nAustin: 12001\nAustin: 12002\nAustin: 12003\nAustin: 12004\nAustin: 12005\nAustin: 12006\nAustin: 12007\nAust",
+          "eos": false,
+          "input": 474,
+          "reused": 455,
+          "generated": 96,
+          "ms": 473.4578
+        },
+        {
+          "sql": "Rank cities by the value of their largest refunded order, descending.\n\nHere are the results:\n\nRank: 1\nCity: Austin\n\nCity: Austin\n\nCity: Austin\n\nCity: Austin\n\nCity: Austin\n\nCity: Austin\n\nCity: Austin\n\nCity: Austin\n\nCity: Austin\n\nCity: Austin\n\nCity: Austin\n\nCity: Austin\n\nCity: Austin\n\nCity: Austin",
+          "eos": false,
+          "input": 478,
+          "reused": 455,
+          "generated": 96,
+          "ms": 454.1652
+        },
+        {
+          "sql": "To calculate the mean order value at the Porto store, we need to sum up all the orders and divide by the number of orders.\n\nTotal orders: 100\nTotal order value: 100 * 100 = 10000\n\nMean order value: 10000 / 100 = 100\n\nSo, the mean order value at the Porto store is 1",
+          "eos": false,
+          "input": 481,
+          "reused": 455,
+          "generated": 96,
+          "ms": 451.7412
+        },
+        {
+          "sql": "Here's the SQL query:\n\n```sql\nSELECT city, AVG(minutes) FROM orders WHERE channel='web' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query groups the orders by city and channel, and then calculates the average minutes per order. The result is a ranking of the channels by their fastest paid delivery, quickest first, and the highest number of items.\n\nNote that",
+          "eos": false,
+          "input": 481,
+          "reused": 455,
+          "generated": 96,
+          "ms": 447.0776
+        },
+        {
+          "sql": "Based on the query, the customer who placed the most orders in Kyoto is:\n\nSELECT city, AVG(amount) FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 ASC, 1 LIMIT 1\n\nThe customer who placed the most orders in Kyoto is:\n\nSELECT city, AVG(amount) FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 ASC, 1 LIMIT 1\n",
+          "eos": false,
+          "input": 473,
+          "reused": 455,
+          "generated": 96,
+          "ms": 436.4109
+        },
+        {
+          "sql": "The largest one in Austin was the order of 'app' with a total of 1000 items.",
+          "eos": true,
+          "input": 472,
+          "reused": 455,
+          "generated": 24,
+          "ms": 111.8552
+        },
+        {
+          "sql": "Here are the total orders for Austin and Kyoto combined:\n\nAustin:\n- Total orders: 100\n- Total units: 100\n- Total units per order: 10\n- Total units per customer: 10\n- Total units per customer per order: 10\n- Total units per order: 10\n- Total units per customer per order: 10\n\nKyoto:\n-",
+          "eos": false,
+          "input": 474,
+          "reused": 455,
+          "generated": 96,
+          "ms": 478.3415
+        },
+        {
+          "sql": "Based on the query, the store location with the highest customer rating in Bristol is:\n\nSELECT city, AVG(amount) FROM orders WHERE channel='web' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1\n\nThe store location with the highest customer rating in Bristol is:\n\nSELECT city, AVG(amount) FROM orders WHERE channel='web' GROUP BY city ORDER BY 2 DESC, 1",
+          "eos": false,
+          "input": 475,
+          "reused": 455,
+          "generated": 96,
+          "ms": 560.9189
+        },
+        {
+          "sql": "To calculate the average number of minutes per order in each status, we need to sum up the minutes for each status and divide by the number of orders.\n\nFor Austin, the average number of minutes per order is:\n(1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10) / 10 = 100 / 10 = 10 minutes per",
+          "eos": false,
+          "input": 479,
+          "reused": 455,
+          "generated": 96,
+          "ms": 536.3024
+        },
+        {
+          "sql": "Based on the query, the order status with the fewest items in total is 'refunded'.",
+          "eos": true,
+          "input": 481,
+          "reused": 455,
+          "generated": 22,
+          "ms": 121.1679
+        },
+        {
+          "sql": "Based on the query, the following cities had the most orders marked refunded:\n\n- Austin\n- Bristol\n- Kyoto\n\nThese cities are all in the 'Austin' category, which means they had the highest number of orders marked refunded.",
+          "eos": true,
+          "input": 475,
+          "reused": 455,
+          "generated": 54,
+          "ms": 309.3051
+        },
+        {
+          "sql": "Based on the query, the channel with the shortest average delivery time for paid orders in Kyoto is 'app'.",
+          "eos": true,
+          "input": 478,
+          "reused": 455,
+          "generated": 23,
+          "ms": 124.4984
+        },
+        {
+          "sql": "1. Kyoto app orders\n2. Tokyo shopping cart orders\n3. Tokyo shopping cart orders\n\nThese three orders have the highest total revenue, with the highest number of items.",
+          "eos": true,
+          "input": 469,
+          "reused": 455,
+          "generated": 38,
+          "ms": 192.0581
+        },
+        {
+          "sql": "The largest single order amount anywhere in the data is:\n\nSELECT city, AVG(amount) FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1\n\nThis is the largest single order amount in the data.",
+          "eos": true,
+          "input": 476,
+          "reused": 455,
+          "generated": 59,
+          "ms": 289.9411
+        },
+        {
+          "sql": "Here are the minimum number of items in one order for each city:\n\n- Austin: 1\n- Bristol: 1\n- Kyoto: 1\n- Porto: 1\n- Tokyo: 1\n- New York: 1\n- Los Angeles: 1\n- Paris: 1\n- Rome: 1\n- Tokyo: 1\n- New York: 1\n- Los Angeles: 1\n- Paris:",
+          "eos": false,
+          "input": 484,
+          "reused": 455,
+          "generated": 96,
+          "ms": 492.4793
+        },
+        {
+          "sql": "To find the total refunded orders, we need to sum the refunded orders for each card.\n\nTotal refunded orders = Total refunded orders by card\nTotal refunded orders = 100\n\nTotal refunded orders = Total refunded orders by card\nTotal refunded orders = 100\n\nTotal refunded orders = 100\n\nSo, the total refunded orders were 100.",
+          "eos": true,
+          "input": 476,
+          "reused": 455,
+          "generated": 93,
+          "ms": 462.954
+        },
+        {
+          "sql": "To calculate the average number of items in a paid web order, you can use the following SQL query:\n\n```sql\nSELECT AVG(amount) FROM orders WHERE status='paid' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query calculates the average amount of money paid for each order, then groups the results by city and channel. The result is a column called `AVG(amount)`,",
+          "eos": false,
+          "input": 477,
+          "reused": 455,
+          "generated": 96,
+          "ms": 458.7946
+        },
+        {
+          "sql": "Here's the SQL query:\n\n```sql\nSELECT city, AVG(amount) FROM orders WHERE channel='web' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query will return the following results:\n\n- Austin: 1\n- Austin: 1\n- Austin: 1\n- Austin: 1\n- Austin: 1\n- Austin: 1\n- Austin",
+          "eos": false,
+          "input": 477,
+          "reused": 455,
+          "generated": 96,
+          "ms": 455.4765
+        },
+        {
+          "sql": "Here is the updated SQL query:\n\n```sql\nSELECT city, AVG(minutes) FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 ASC, 1 LIMIT 1;\n```\n\nThis query calculates the average delivery time for each city and then sums up the results to get the total delivery time.\n\nNote: The `AVG` function is used to calculate the average delivery time, which is the sum of the",
+          "eos": false,
+          "input": 478,
+          "reused": 455,
+          "generated": 96,
+          "ms": 468.5527
+        },
+        {
+          "sql": "Here's the breakdown of the Porto order count by status:\n\n- 'paid' (1)\n- 'paid' (2)\n- 'paid' (3)\n- 'paid' (4)\n- 'paid' (5)\n- 'paid' (6)\n- 'paid' (7)\n- 'paid' (8)\n- 'paid' (9)\n- 'paid' (10)\n",
+          "eos": false,
+          "input": 476,
+          "reused": 455,
+          "generated": 96,
+          "ms": 475.5053
+        },
+        {
+          "sql": "Here are the two order statuses with the highest minimum quantity of items per order:\n\nOrder Status:\n- 'paid'\n- 'paid' with minimum quantity of 1 item\n- 'paid' with minimum quantity of 1 item and 1 item\n- 'paid' with minimum quantity of 1 item and 2 items\n- 'paid' with minimum quantity of 1 item and 3 items\n- 'paid' with minimum quantity of",
+          "eos": false,
+          "input": 487,
+          "reused": 455,
+          "generated": 96,
+          "ms": 488.2064
+        },
+        {
+          "sql": "To find the total face value of all orders cancelled in Porto, you can use the following SQL query:\n\n```sql\nSELECT city, AVG(amount) FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query will return the total face value of all orders cancelled in Porto.\n\nAlternatively, you can use the `GROUP BY` clause to group",
+          "eos": false,
+          "input": 480,
+          "reused": 455,
+          "generated": 96,
+          "ms": 564.033
+        },
+        {
+          "sql": "To find the most expensive cancelled order, you can use the following SQL query:\n\n```sql\nSELECT city, AVG(amount) FROM orders WHERE channel='web' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1;\n```\n\nThis query groups the orders by city and channel, and then calculates the average amount for each group. The result is a list of cities and their corresponding amounts.\n\nThe result is a",
+          "eos": false,
+          "input": 482,
+          "reused": 455,
+          "generated": 96,
+          "ms": 539.2142
+        },
+        {
+          "sql": "Here are the ranking statuses in Austin by the largest item count on a single order, highest first:\n\n- Austin: 1\n- Austin: 2\n- Austin: 3\n- Austin: 4\n- Austin: 5\n- Austin: 6\n- Austin: 7\n- Austin: 8\n- Austin: 9\n- Austin: 10\n- Austin: 11\n- Austin: 1",
+          "eos": false,
+          "input": 483,
+          "reused": 455,
+          "generated": 96,
+          "ms": 470.9742
+        },
+        {
+          "sql": "Here are the most units on one order in each city:\n\n- Austin: 1\n- Bristol: 1\n- Kyoto: 1\n- Istanbul: 1\n- Tokyo: 1\n- New York: 1\n- Los Angeles: 1\n- Paris: 1\n- Rome: 1\n- Barcelona: 1\n- Amsterdam: 1\n- Berlin: 1\n- Tokyo: 1\n- New",
+          "eos": false,
+          "input": 482,
+          "reused": 455,
+          "generated": 96,
+          "ms": 498.2744
+        },
+        {
+          "sql": "Here are the results:\n\n- 'paid' (1)\n- 'paid' (2)\n- 'paid' (3)\n- 'paid' (4)\n- 'paid' (5)\n- 'paid' (6)\n- 'paid' (7)\n- 'paid' (8)\n- 'paid' (9)\n- 'paid' (10)\n- 'paid' (11)",
+          "eos": false,
+          "input": 482,
+          "reused": 455,
+          "generated": 96,
+          "ms": 503.4406
+        },
+        {
+          "sql": "Based on the query, the channel with the fastest single recorded delivery in Bristol is:\n\nChannel: 'web'\n\nThe query returns:\n\nSUM(amount) = 1000\n\nThe total number of items is 1000.",
+          "eos": true,
+          "input": 478,
+          "reused": 455,
+          "generated": 58,
+          "ms": 292.2457
+        },
+        {
+          "sql": "Here are the total quantities of items on orders for each city:\n\n- Austin: 100\n- Bristol: 100\n- Kyoto: 100\n- Porto: 100\n- Tokyo: 100\n- New York: 100\n- London: 100\n- Paris: 100\n- Rome: 100\n- Amsterdam: 100",
+          "eos": false,
+          "input": 480,
+          "reused": 455,
+          "generated": 96,
+          "ms": 485.7029
+        },
+        {
+          "sql": "Here are the delivery times in minutes for each channel, longest total first:\n\nChannel: 'web'\n\n| Channel | Delivery Time |\n| --- | --- |\n| 'web' | 10 |\n| 'app' | 15 |\n| 'store' | 20 |\n| 'porto' | 15 |\n| 'Kyoto' | 10 |\n| 'Kyoto'",
+          "eos": false,
+          "input": 480,
+          "reused": 455,
+          "generated": 96,
+          "ms": 502.0948
+        },
+        {
+          "sql": "Based on the query, the channel with the biggest single order by number of units is:\n\nChannel: 'app'\n\nThe order count is: 1\n\nThe total number of orders is: 1\n\nThe total number of orders is: 1\n\nThe total number of orders is: 1\n\nThe total number of orders is: 1\n\nThe total number of orders is: 1\n\nThe total number of orders",
+          "eos": false,
+          "input": 478,
+          "reused": 455,
+          "generated": 96,
+          "ms": 492.0657
+        }
+      ]
+    }
+  },
+  "peak": 667030528
+}

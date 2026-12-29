@@ -28,14 +28,19 @@ export async function exchange(item, edit, operation) {
     item.file,
     ...(item.with ?? []).flatMap(path => ['--with', path]),
   ]
-  const child = spawn(process.execPath, [host, ...flags], {
-    cwd: root,
+  return withStdio(item.goal, root, [host, ...flags], edit ? 2 : 9, operation)
+}
+
+// Use the same message accounting and transport for the compiler and playtest studies.
+export async function withStdio(goal, cwd, command, toolCount, operation) {
+  const child = spawn(process.execPath, command, {
+    cwd,
     env: {},
     stdio: ['pipe', 'pipe', 'pipe'],
   })
   const lines = createInterface({ input: child.stdout })
   const frames = []
-  const messages = [item.goal]
+  const messages = [goal]
   let counter = 0
   async function request(method, data = {}) {
     const before = JSON.stringify({
@@ -44,7 +49,7 @@ export async function exchange(item, edit, operation) {
       method,
       params: { ...data, _meta: meta },
     })
-    const next = once(lines, 'line', { signal: AbortSignal.timeout(8000) })
+    const next = once(lines, 'line', { signal: AbortSignal.timeout(18000) })
     child.stdin.write(before + '\n')
     const [after] = await next
     const answer = JSON.parse(after)
@@ -63,7 +68,7 @@ export async function exchange(item, edit, operation) {
   }
   try {
     const catalog = await request('tools/list')
-    assert.equal(catalog.tools.length, edit ? 2 : 9)
+    assert.equal(catalog.tools.length, toolCount)
     const startup = frames.splice(0)
     const result = await operation(call, catalog)
     return { startup, catalog: JSON.stringify(catalog.tools), frames, messages, result }

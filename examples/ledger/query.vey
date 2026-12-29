@@ -1,0 +1,121 @@
+// The model selects six small integers. Only this program reads the rows.
+// Categories are one-based. A zero filter includes every value.
+const MAX_ORDERS = 65536
+const MAX_VALUE = 100000000
+
+buffer city: byte[MAX_ORDERS]
+buffer channel: byte[MAX_ORDERS]
+buffer status: byte[MAX_ORDERS]
+buffer amount: int[MAX_ORDERS]
+buffer minutes: int[MAX_ORDERS]
+buffer items: int[MAX_ORDERS]
+
+buffer counts: int[5]
+buffer totals: double[5]
+buffer ranked: int[5]
+
+fn alphabet(groupBy: int, code: int) -> int {
+    // Channels use web, app, store. Status uses paid, cancelled, refunded.
+    if groupBy == 2 && code == 1 {
+        return 4
+    }
+    if groupBy == 3 && code <= 2 {
+        return 3 - code
+    }
+    return code
+}
+
+fn earlier(a: int, b: int, groupBy: int, ranking: int) -> bool {
+    if ranking == 0 || totals[a] == totals[b] {
+        return alphabet(groupBy, a) < alphabet(groupBy, b)
+    }
+    let ascending = ranking == 2 || ranking >= 6
+    return ascending ? totals[a] < totals[b] : totals[a] > totals[b]
+}
+
+// Return the number of groups. A negative result means invalid input.
+// An empty total has counts[0] == 0. Only count has a numeric value then.
+pub fn query(
+    size: int, metric: int, groupBy: int, byCity: int, byChannel: int,
+    byStatus: int, ranking: int
+) -> int {
+    counts.fill(0)
+    totals.fill(0.0)
+    ranked.fill(0)
+    guard size >= 0 && size <= MAX_ORDERS && metric >= 1 && metric <= 13 else {
+        return -1
+    }
+    guard groupBy >= 0 && groupBy <= 3 && byCity >= 0 && byCity <= 4 else {
+        return -1
+    }
+    guard byChannel >= 0 && byChannel <= 3 && byStatus >= 0 && byStatus <= 3 else {
+        return -1
+    }
+    guard ranking >= 0 && ranking <= 8 && (groupBy != 0 || ranking == 0) else {
+        return -1
+    }
+    let op = metric <= 1 ? 0 : (metric - 2) % 4
+    for i in 0..size {
+        let c = city[i]
+        let h = channel[i]
+        let s = status[i]
+        guard c >= 1 && c <= 4 && h >= 1 && h <= 3 && s >= 1 && s <= 3 else {
+            return -2
+        }
+        guard amount[i] >= 0 && amount[i] <= MAX_VALUE &&
+            minutes[i] >= 0 && minutes[i] <= MAX_VALUE &&
+            items[i] >= 0 && items[i] <= MAX_VALUE else {
+            return -2
+        }
+        if (byCity == 0 || c == byCity) && (byChannel == 0 || h == byChannel) &&
+            (byStatus == 0 || s == byStatus) {
+            let key = groupBy == 0 ? 0 : (groupBy == 1 ? c : (groupBy == 2 ? h : s))
+            let value = metric == 1 ? 1 :
+            (metric < 6 ? amount[i] : (metric < 10 ? minutes[i] : items[i]))
+            let x = double(value)
+            if op < 2 {
+                totals[key] += x
+            } else if counts[key] == 0 ||
+                (op == 2 ? x > totals[key] : x < totals[key]) {
+                totals[key] = x
+            }
+            counts[key] += 1
+        }
+    }
+    var n = 0
+    for k in 0..counts.len {
+        if counts[k] > 0 || (groupBy == 0 && k == 0) {
+            if op == 1 && counts[k] > 0 {
+                totals[k] /= double(counts[k])
+            }
+            var j = n
+            while j > 0 && earlier(k, ranked[j - 1], groupBy, ranking) {
+                ranked[j] = ranked[j - 1]
+                j -= 1
+            }
+            ranked[j] = k
+            n += 1
+        }
+    }
+    return ranking < 3 ? n : min(n, (ranking - 3) % 3 + 1)
+}
+
+test "equal totals use alphabetical order even when category codes differ" {
+    for i in 0..3 {
+        city[i] = 1
+        status[i] = 1
+        channel[i] = i + 1
+        amount[i] = 10
+    }
+    assert query(3, 2, 2, 0, 0, 0, 4) == 2
+    assert ranked[0] == 2 && ranked[1] == 3
+    assert totals[ranked[1]] == double(10)
+}
+
+test "empty count and empty groups" {
+    assert query(0, 1, 0, 0, 0, 0, 0) == 1
+    assert counts[0] == 0
+    assert query(0, 1, 1, 0, 0, 0, 0) == 0
+    assert query(0, 0, 0, 0, 0, 0, 0) == -1
+    assert query(MAX_ORDERS + 1, 1, 0, 0, 0, 0, 0) == -1
+}

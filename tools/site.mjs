@@ -1,7 +1,10 @@
+import { buildCookbook } from '../web/cookbook/build.mjs'
+import { buildScratch } from '../web/scratch/build.mjs'
 import { buildAgentContext } from '../web/agent-context/build.mjs'
 import { buildArcade } from '../web/arcade/build.mjs'
 import { buildPowder } from '../web/powder/build.mjs'
 import { buildTen } from '../web/ten/build.mjs'
+import { buildLedger } from '../web/ledger/build.mjs'
 import { buildInstall } from '../web/site/install.mjs'
 import { buildProjects } from './projects.mjs'
 import { buildExperiments } from '../web/ideas/build.mjs'
@@ -35,6 +38,9 @@ export async function site() {
   await buildTen()
   await buildPowder()
   await buildArcade()
+  await buildLedger()
+  buildScratch()
+  await buildCookbook()
   await buildAgentContext()
   await buildCompilation()
   await buildBuilder()

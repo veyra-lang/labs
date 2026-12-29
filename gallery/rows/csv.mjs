@@ -1,7 +1,7 @@
 import { csvCell } from '../paint.mjs'
 
 // RFC-style double quotes, doubled escapes, CRLF and embedded line breaks.
-export function readCSV(text, limit = 1048576, tr = (_, en) => en) {
+export function readCSV(text, limit = 1048576) {
   const input = text.replace(/^\uFEFF/, '')
   const rows = []
   let quote = false,
@@ -26,8 +26,7 @@ export function readCSV(text, limit = 1048576, tr = (_, en) => en) {
   for (let i = 0; i <= input.length; i++) {
     const c = input[i]
     if (quote) {
-      if (c === undefined)
-        throw Error(tr('В CSV есть незакрытая кавычка.', 'Unclosed quote in CSV.'))
+      if (c === undefined) throw Error('Unclosed quote in CSV.')
       if (c === '"') {
         if (input[i + 1] === '"') {
           s += '"'
@@ -38,52 +37,27 @@ export function readCSV(text, limit = 1048576, tr = (_, en) => en) {
         }
       } else s += c
     } else if (c === delimiter || c === '\n' || c === '\r' || c === undefined) {
-      if (row.length >= 1024)
-        throw Error(tr('В CSV может быть до 1 024 столбцов.', 'Use up to 1,024 columns.'))
+      if (row.length >= 1024) throw Error('Use up to 1,024 columns.')
       row.push(s)
       s = ''
       after = false
       if (c !== delimiter) {
         if (row.length > 1 || row[0].length) {
           if (rows.length && row.length !== rows[0].length)
-            throw Error(
-              tr(
-                'Число полей отличается от заголовка в записи № ',
-                'Wrong field count in record ',
-              ) +
-                (rows.length + 1),
-            )
+            throw Error('Wrong field count in record ' + (rows.length + 1))
           rows.push(row)
         }
-        if (rows.length > limit + 1)
-          throw Error(tr('Слишком много строк. Поместится до ', 'Maximum row count: ') + limit)
+        if (rows.length > limit + 1) throw Error('Maximum row count: ' + limit)
         row = []
         if (c === '\r' && input[i + 1] === '\n') i++
       }
     } else if (c === '"' && !s && !after) quote = true
-    else if (after || c === '"')
-      throw Error(
-        tr(
-          'Проверь кавычки и разделители в CSV.',
-          'Unexpected quote or value after closing quote.',
-        ),
-      )
+    else if (after || c === '"') throw Error('Unexpected quote or value after closing quote.')
     else s += c
   }
   if (!rows.length || rows[0].length < 2)
-    throw Error(
-      tr(
-        'Нужны заголовки и хотя бы два столбца. Раздели их запятой, точкой с запятой или табуляцией.',
-        'Use a header and at least two columns, separated by commas, semicolons or tabs.',
-      ),
-    )
-  if (rows.length < 2)
-    throw Error(
-      tr(
-        'В CSV есть только заголовки. Добавь хотя бы одну строку данных.',
-        'This CSV only has a header. Add at least one row of data.',
-      ),
-    )
+    throw Error('Use a header and at least two columns, separated by commas, semicolons or tabs.')
+  if (rows.length < 2) throw Error('This CSV only has a header. Add at least one row of data.')
   return { header: rows.shift(), rows }
 }
 export const numeric = s =>

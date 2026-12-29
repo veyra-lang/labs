@@ -1,6 +1,7 @@
 // Public package API (including JS wrappers) vs standalone TypeScript in one Node process.
 import { fileURLToPath } from 'node:url'
-import { writeFileSync as write } from 'node:fs'
+import { writeFileSync as write, readFileSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { cpus, arch, platform, release } from 'node:os'
 import assert from 'node:assert/strict'
 import * as tools from '../../packages/tools/index.mjs'
@@ -9,6 +10,32 @@ import { version } from '../../src/index.mjs'
 import diffVariants from '../../packages/tools/gen/diff.mjs'
 import { engine } from '../../packages/tools/runtime.mjs'
 process.chdir(fileURLToPath(new URL('../..', import.meta.url)))
+
+function measuredFiles() {
+  const sources = [
+    'bench/workshop/run.mjs',
+    'bench/workshop/reference.ts',
+    'tools/kernels.mjs',
+    'src/index.mjs',
+    'compiler/veyrac.wasm',
+    'packages/tools/index.mjs',
+    'packages/tools/runtime.mjs',
+    ...readdirSync('packages/tools/kernels')
+      .filter(name => name.endsWith('.vey'))
+      .sort()
+      .flatMap(file => {
+        const tool = file.slice(0, -4)
+        return [
+          'packages/tools/kernels/' + file,
+          'packages/tools/' + tool + '.mjs',
+          'packages/tools/gen/' + tool + '.mjs',
+        ]
+      }),
+  ]
+  return Object.fromEntries(
+    sources.map(file => [file, createHash('sha256').update(readFileSync(file)).digest('hex')]),
+  )
+}
 
 const smoke = process.argv.includes('--quick')
 const rounds = smoke ? 5 : 21,
@@ -25,6 +52,7 @@ const report = {
   goalMs: goal,
   unit: 'microseconds',
   seed: 17935,
+  files: measuredFiles(),
   cases: {},
 }
 let seed = report.seed
@@ -82,6 +110,7 @@ function record(id, operation, baseline, check, bytes, a, b, verify, setup) {
   verify()
   const build = setup ? compare(...setup.map(fn => () => retain(fn()))) : undefined
   if (setup) {
+    verify()
     assert.ok(built)
     built = null
   }
@@ -121,7 +150,7 @@ function record(id, operation, baseline, check, bytes, a, b, verify, setup) {
   record(
     'sheet',
     '64 edits and root reads in a tree of 65,535 cells.',
-    'TypeScript uses the exact parent formula of a balanced sum tree. Veyra accepts arbitrary acyclic formulas and maintains a change list for subscribers.',
+    'TypeScript uses the exact parent formula of a balanced sum tree. Veyra validates acyclic binary formulas, packs eligible trees and collects changed cell IDs when a subscriber is listening.',
     'All intermediate root values and every final cell.',
     a.bytes,
     va,
@@ -386,4 +415,5 @@ function record(id, operation, baseline, check, bytes, a, b, verify, setup) {
 }
 assert.ok(Number.isFinite(sink))
 assert.equal(Object.keys(report.cases).length, 10)
+assert.deepEqual(measuredFiles(), report.files)
 if (!smoke) write('results/workshop.json', JSON.stringify(report, null, 2) + '\n')

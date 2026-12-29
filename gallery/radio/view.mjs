@@ -21,7 +21,7 @@ const ink = '#342f26',
 const colors = [russet, jade, '#545097']
 export default function make(app) {
   document.body.classList.add('radio')
-  const { g, e, a, tr, get, extra, $ } = app
+  const { g, e, a, get, extra, $ } = app
   let drag = false,
     px = 0,
     py = 0,
@@ -33,30 +33,19 @@ export default function make(app) {
     signature = '',
     layout = '',
     mouse = null
-  const files = app.labels(
-    ['Чайка', 'Орион', 'Соль', 'Эльба', 'Астер'],
-    ['Kittiwake', 'Orion', 'Salt', 'Elbe', 'Aster'],
-  )
+  const files = ['Kittiwake', 'Orion', 'Salt', 'Elbe', 'Aster']
   const cases = app.select(
     'case',
     files.map((_, i) => [i, () => '№ ' + (i + 1) + '   ' + files[i]]),
     n => init(+n),
   )
-  app.localize(() => cases.setAttribute('aria-label', tr('Дело', 'Case')))
+  cases.setAttribute('aria-label', 'Case')
+
   extra.innerHTML = '<div id="chartArea" role="img"></div><div id="radioGuide" role="status"></div>'
   const chartArea = $('chartArea'),
     guide = $('radioGuide')
-  const dial = app.range(
-    'dial',
-    () => tr('Частота', 'Frequency'),
-    400,
-    800,
-    486,
-    1,
-    tune,
-    v => v + tr(' кГц', ' kHz'),
-  )
-  const eta = app.range('eta', () => tr('Время', 'Time'), 0, 14, 0, 0.25, predict, minutes)
+  const dial = app.range('dial', 'Frequency', 400, 800, 486, 1, tune, v => v + ' kHz')
+  const eta = app.range('eta', 'Time', 0, 14, 0, 0.25, predict, minutes)
   const minus = app.button('minus', '− 1', () => adjust(-1))
   const plus = app.button('plus', '+ 1', () => adjust(1))
   const fine = document.createElement('span')
@@ -85,14 +74,8 @@ export default function make(app) {
     b.type = 'button'
     b.className = 'wavePeak'
     b.id = 'peak-' + i
-    app.localize(() =>
-      b.setAttribute(
-        'aria-label',
-        tr(['Левый пик', 'Средний пик', 'Правый пик'], ['Left peak', 'Middle peak', 'Right peak'])[
-          i
-        ],
-      ),
-    )
+    b.setAttribute('aria-label', ['Left peak', 'Middle peak', 'Right peak'][i])
+
     b.onclick = () => {
       b.blur()
       tune(a['station.khz'][i])
@@ -143,8 +126,7 @@ export default function make(app) {
   }
   function mark(x, y) {
     if (e.ended()) return
-    if (!e.mark(x, y) && !e.ended())
-      app.say(tr('Промах. Осталось ', 'Miss. Attempts left ') + (3 - get('attempts')), 950)
+    if (!e.mark(x, y) && !e.ended()) app.say('Miss. Attempts left ' + (3 - get('attempts')), 950)
     sync()
   }
   function init(i) {
@@ -192,20 +174,20 @@ export default function make(app) {
     eta.disabled = over
     eta.update(get('forecast'))
     plus.disabled = minus.disabled = over || (!plot && !open)
-    minus.textContent = plot ? tr('−15 с', '−15 s') : '− 1'
-    plus.textContent = plot ? tr('+15 с', '+15 s') : '+ 1'
+    minus.textContent = plot ? '−15 s' : '− 1'
+    plus.textContent = plot ? '+15 s' : '+ 1'
     next.disabled = !over && !(plot || (moving && r === 0 && count === 3))
     next.textContent = get('rescued')
       ? file === 4
-        ? tr('Первое дело', 'First case')
-        : tr('Дальше', 'Next case')
+        ? 'First case'
+        : 'Next case'
       : over
-        ? tr('Сначала', 'Retry')
+        ? 'Retry'
         : plot
-          ? tr('Выслать катер', 'Send cutter')
+          ? 'Send cutter'
           : moving && r === 0
-            ? tr('Сводка II', 'Report II')
-            : tr('Дальше', 'Next case')
+            ? 'Report II'
+            : 'Next case'
     for (const [i, b] of peaks.entries()) {
       const decoded = !!a['station.decoded'][i]
       b.hidden = plot || over
@@ -219,43 +201,29 @@ export default function make(app) {
     guide.classList.toggle('ready', !!(get('rescued') || aligned))
     guide.textContent = get('rescued')
       ? saved === 31
-        ? tr('Все пять судов найдены.', 'All five vessels located.')
+        ? 'All five vessels located.'
         : plot
-          ? tr('Перехват через ', 'Intercept in ') +
-            minutes(get('forecast')) +
-            tr('. Катер вышел.', '. Cutter dispatched.')
-          : tr('Судно найдено. Катер вышел.', 'Vessel located. Cutter dispatched.')
+          ? 'Intercept in ' + minutes(get('forecast')) + '. Cutter dispatched.'
+          : 'Vessel located. Cutter dispatched.'
       : over
-        ? tr('Три промаха. Начни дело заново.', 'Three misses. Retry this case.')
+        ? 'Three misses. Retry this case.'
         : plot
           ? aligned
-            ? tr('Метка на окружности. Высылай катер.', 'Marker on range circle. Send the cutter.')
+            ? 'Marker on range circle. Send the cutter.'
             : get('margin') > 0
-              ? tr(
-                  'Увеличь время, пока круг не дойдёт до метки.',
-                  'Add time until the circle meets the marker.',
-                )
-              : tr(
-                  'Уменьши время до совпадения круга и метки.',
-                  'Reduce time until the circle meets the marker.',
-                )
+              ? 'Add time until the circle meets the marker.'
+              : 'Reduce time until the circle meets the marker.'
           : count === 3
             ? moving
-              ? tr(
-                  'Теперь нужна сводка на шесть минут позже.',
-                  'Get the report from six minutes later.',
-                )
-              : tr(
-                  'Отметь пересечение трёх линий на карте.',
-                  'Mark the intersection of all three lines.',
-                )
+              ? 'Get the report from six minutes later.'
+              : 'Mark the intersection of all three lines.'
             : (moving ? (r === 0 ? 'I   ' : 'II   ') : '') +
               count +
               ' / 3  ·  ' +
               (active >= 0 && !a['station.decoded'][active]
-                ? tr('Не меняй частоту до захвата.', 'Hold this frequency to lock.')
-                : tr('Нажми на пик и дождись буквы.', 'Tap a peak and wait for a letter.'))
-    chartArea.setAttribute('aria-label', tr('Карта. ', 'Chart. ') + guide.textContent)
+                ? 'Hold this frequency to lock.'
+                : 'Tap a peak and wait for a letter.')
+    chartArea.setAttribute('aria-label', 'Chart. ' + guide.textContent)
     if (over) app.c.style.cursor = 'default'
   }
   function screw(q, x, y, r) {
@@ -520,13 +488,8 @@ export default function make(app) {
     rect(g, 39, 348, 209, 71, '#201710', 4, '#aa8a5c', 2)
     glow(g, 140, 383, 95, '#ff912a29')
     mono(g, freq.toFixed(1), 56, 384, 42, amber)
-    mono(g, tr('кГц', 'kHz'), 195, 389, 20, amber)
-    const note =
-      slot < 0
-        ? tr('ПОИСК', 'SCAN')
-        : grip < 1
-          ? tr('ДЕРЖИ', 'HOLD')
-          : 'ABC'[slot] + tr('  ГОТОВО', '  FIX')
+    mono(g, 'kHz', 195, 389, 20, amber)
+    const note = slot < 0 ? 'SCAN' : grip < 1 ? 'HOLD' : 'ABC'[slot] + '  FIX'
     mono(g, note, 43, 451, 16, cream)
     rect(g, 142, 443, 106, 13, '#241b14', 2)
     rect(g, 142, 443, 106 * (slot < 0 ? get('power') : grip), 13, slot < 0 ? amber : '#6efdd1', 2)
@@ -660,18 +623,13 @@ export default function make(app) {
     move(p)
     if (!mouse) return
     if (get('bearings') !== 3 || (get('file') > 0 && get('report') !== 2)) {
-      app.say(tr('Сначала получи все направления.', 'Collect the bearings first.'), 1150)
+      app.say('Collect the bearings first.', 1150)
       return
     }
     mark(mouse[0] / 500, mouse[1] / 500)
   }
   init(0)
   return {
-    language() {
-      signature = ''
-      layout = ''
-      sync()
-    },
     draw,
     press,
     move,

@@ -8,15 +8,15 @@ pub fn cruise(sector: int) -> real {
     }
 }
 
-// Прибавка при ускорении и сила поворота.
+// Acceleration bonus and steering strength.
 pub fn turbo() -> real = 72.0
 
 pub fn turn() -> real = 64.0
 
-// 0 — без помощи, 1 — сильное притяжение к кольцу.
+// Gate assist ranges from 0 for manual control to 1 for a strong pull.
 pub fn assist() -> real = 0.48
 
-// Цвет двигателя от 0 до 1 по цветовому кругу.
+// Engine hue runs from 0 to 1 around the colour wheel.
 pub fn tint(t: real) -> real {
     return 0.53 + 0.035 * sin(t * 1.5)
 }

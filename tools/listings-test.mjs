@@ -34,7 +34,7 @@ try {
     p.on('pageerror', msg => errors.push([id, msg.message]))
     const expected = read('gallery/' + id + '/sim.vey', 'utf8')
     assert.equal(displaySource(expected, id), expected)
-    const goto = root + entry.url + 'index.html?capture=1&lang=ru'
+    const goto = root + entry.url + 'index.html?capture=1'
     await p.goto(goto + (id === 'islands' ? '#fn-station' : ''))
     await p.waitForFunction(() => window.sample)
     await p.evaluate(() => document.fonts.ready)
@@ -44,7 +44,9 @@ try {
     } else await p.click('#code')
     const idea = highlightFor(id, expected)
     assert.equal(await p.locator('#key-lines').textContent(), idea.excerpt)
-    assert.equal(await p.locator('#essence-title').textContent(), idea.title[0])
+    assert.equal(await p.locator('#essence-title').textContent(), idea.title)
+    assert.equal(await p.locator('#essence-why').textContent(), idea.explanation)
+    assert.equal(await p.locator('#essence-try').textContent(), idea.experiment)
     assert.equal(await p.locator('#program').isVisible(), false)
     await p.click('#copy-lines')
     assert.equal(await p.evaluate(() => window.copiedCode), idea.excerpt)

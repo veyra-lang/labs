@@ -31,20 +31,20 @@ export function highlight(s) {
 import { lex } from '../../src/parser.mjs'
 import { references } from '../../src/reference.mjs'
 const controls = new Set(
-  'pub fn kernel flow const state let var buffer field mask net world volume rng big packet tensor chunk each in if else unless guard match for repeat while break continue return test assert list ring text'.split(
+  'pub fn kernel flow const state let var buffer scratch field mask net world volume rng big packet tensor chunk each in if else unless guard match for repeat while break continue return test assert list ring text'.split(
     ' ',
   ),
 )
 const scalar = new Set('int real double bool i32 f32 f64 byte void'.split(' '))
 
 export function veyraCode(source, { overlay = false } = {}) {
-  const help = references(source)
   let tokens
   try {
     tokens = lex(source, '<listing>', true)
   } catch {
     return highlight(source)
   }
+  const help = references(source, { tokens })
   let out = '',
     pos = 0
   for (const [i, t] of tokens.entries()) {

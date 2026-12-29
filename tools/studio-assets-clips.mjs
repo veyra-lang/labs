@@ -29,7 +29,11 @@ const out = resolve('.tmp/studio-clips')
 mkdirSync(out, { recursive: true })
 const sizes = { 320: 568, 390: 844, 568: 320, 844: 390, 1080: 720, 1440: 900 }
 const widths = args.filter(k => Object.hasOwn(sizes, k)).map(Number)
-const langs = args.includes('--ru') ? ['ru'] : args.includes('--en') ? ['en'] : ['ru', 'en']
+const modes = args.includes('--legacy')
+  ? ['legacy']
+  : args.includes('--direct')
+    ? ['direct']
+    : ['direct', 'legacy']
 const axe = read('node_modules/axe-core/axe.min.js', 'utf8')
 const hidden = args.includes('--software')
 const side = args.includes('--side')
@@ -108,17 +112,17 @@ function rebuild(project, desktop, level, html) {
 }
 
 const results = []
-async function run(width, lang) {
+async function run(width, routeMode) {
   const height = sizes[width],
     mobile = width <= 900
-  const tag = engine.name() + '-' + width + '-' + lang + variant
+  const tag = engine.name() + '-' + width + '-' + routeMode + variant
   const path = label => out + '/' + tag + '-' + label
   const page = await browser.newPage({
     viewport: { width, height },
     isMobile: mobile,
     hasTouch: mobile,
     acceptDownloads: true,
-    locale: lang === 'ru' ? 'ru-RU' : 'en-US',
+    locale: routeMode === 'legacy' ? 'de-DE' : 'en-US',
     deviceScaleFactor: 1,
     reducedMotion: 'reduce',
   })
@@ -271,7 +275,7 @@ async function run(width, lang) {
   const archive = bytes => unzipSync(bytes)
   const json = bytes => JSON.parse(strFromU8(bytes))
   try {
-    await page.goto(root + 'studio/index.html#orchard/' + lang)
+    await page.goto(root + 'studio/index.html#orchard' + (routeMode === 'legacy' ? '/zz' : ''))
     await el('#canvas canvas').waitFor()
     await page.evaluate(() => document.fonts.ready)
     if (side) {
@@ -474,7 +478,7 @@ async function run(width, lang) {
     const html = await exportFile('saveGame')
     assert(html.equals(Buffer.from(zip['index.html'])))
     let rebuilt
-    if (args.includes('--rebuild') && width === 1440 && lang === 'en') {
+    if (args.includes('--rebuild') && width === 1440 && routeMode === 'direct') {
       rebuilt = path('rebuilt.html')
       write(rebuilt, rebuild(zip, frozenFiles, level, html))
       result.checks.push(
@@ -521,8 +525,8 @@ async function run(width, lang) {
     )
     if (args.includes('--exchange')) {
       const other = engine === chromium ? 'webkit' : 'chromium'
-      const input = read(out + '/' + other + '-320-' + lang + variant + '-components.json')
-      await page.goto(root + 'studio/start.html#orchard/' + lang)
+      const input = read(out + '/' + other + '-320-' + routeMode + variant + '-components.json')
+      await page.goto(root + 'studio/start.html#orchard' + (routeMode === 'legacy' ? '/zz' : ''))
       await el('#view canvas').waitFor()
       const [picker] = await Promise.all([page.waitForEvent('filechooser'), hit('#open')])
       await picker.setFiles({
@@ -559,7 +563,8 @@ async function run(width, lang) {
   }
 }
 try {
-  for (const w of widths.length ? widths : [320, 1440]) for (const lang of langs) await run(w, lang)
+  for (const w of widths.length ? widths : [320, 1440])
+    for (const routeMode of modes) await run(w, routeMode)
 } finally {
   await browser.close()
 }

@@ -18,11 +18,11 @@ export function integer(value, low, high, name) {
 }
 
 const buttonNames = {
-  left: 'Left|Налево',
-  right: 'Right|Направо',
-  up: 'Forward|Вперёд',
-  down: 'Back|Назад',
-  jump: 'Jump|Прыжок',
+  left: 'Left',
+  right: 'Right',
+  up: 'Forward',
+  down: 'Back',
+  jump: 'Jump',
 }
 const pointer = '@pointer'
 const pointMask = ~1023
@@ -48,7 +48,7 @@ export function indexInputs(project, commands) {
     ? Object.entries(controls).map(([id, mask]) => ({ id, mask, label: buttonNames[id] }))
     : [
         ...project.actions.map(({ id, label }, i) => ({ id, label, mask: 1 << i })),
-        { id: pointer, label: 'Pointer press|Касание', mask: heldMask },
+        { id: pointer, label: 'Pointer press', mask: heldMask },
       ]
   const controlsById = new Map()
   for (const action of options) {

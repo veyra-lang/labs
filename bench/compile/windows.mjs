@@ -102,8 +102,8 @@ export function windowsCases(programs = windowsPrograms()) {
     file: 'stdin.wasm',
     expected: 'invoice.wasm',
   })
-  driver('UTF-16 path and UTF-8 BOM', ['build', 'цена 42.vey', '-o', 'сумма 42.wasm'], {
-    file: 'сумма 42.wasm',
+  driver('UTF-16 path and UTF-8 BOM', ['build', 'πκλμ 42.vey', '-o', 'πκλμν 42.wasm'], {
+    file: 'πκλμν 42.wasm',
     expected: 'invoice.wasm',
   })
   driver('preceding unit', ['build', 'order.vey', '--with', 'rates.vey', '-o', 'order.wasm'], {
@@ -314,7 +314,7 @@ function crossBuild(zig, dir, arch, engine, source, wasm, programs) {
   }
   viewFixtures(engine, put)
   put('invoice.vey', invoice)
-  put('цена 42.vey', '\ufeff' + invoice)
+  put('πκλμ 42.vey', '\ufeff' + invoice)
   put('rates.vey', rates)
   put('order.vey', order)
   put('layout.vey', 'buffer cells:int[1]')

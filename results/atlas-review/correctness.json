@@ -1,0 +1,3346 @@
+{
+  "schema": "veyra.atlas.correctness.v2",
+  "scope": "measured-build",
+  "seed": 2601287331,
+  "generated": {
+    "suite.vey": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
+    "suite.cpp": "157d3a7fccadfbd996f42e267a7ac05104e655bfb9e2227dc4e032462201147b",
+    "suite.rs": "3fda765ec200c16337e4d39ed10fcd21cc670a320c4e4c24217295e6cc186c04",
+    "suite.go": "281742cfe95103696e05433c649c02ec13952bfced7f47a0cc844b59aba0ee28",
+    "suite.ts": "da62bf9190fc4db11f545924f8987eeb050773760e6a8705c89bc79814783d91",
+    "fixtures.json": "d0eac630bd64928ca3a9123043c18caa3d859a11c7e1c540f185eaaccb19fa29",
+    "tasks.json": "221e4f1d664bf7a3b8a741749a0dfc02e82aff385cdcc6b2455de4848e3fee3f"
+  },
+  "inputs": [
+    {
+      "id": "zero",
+      "public": false,
+      "scope": "byte-grid",
+      "cases": 120,
+      "input": "9f1dcbc35c350d6027f98be0f5c8b43b42ca52b7604459c0c42be3aa88913d47",
+      "answers": "a7673b020e418e59d456ed66ab71930cae6796fb2a449713b5e9d68853ac86df",
+      "referenceWrites": 49,
+      "secondaryBitDifferences": 4,
+      "largestAbsoluteDifference": 6.230038707144558e-11
+    },
+    {
+      "id": "full",
+      "public": false,
+      "scope": "byte-grid",
+      "cases": 120,
+      "input": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+      "answers": "4a7189bce5107e15a35ef7b6ca889ddbd8d0ff963d240cea7d1d5df6f22f4fa4",
+      "referenceWrites": 49,
+      "secondaryBitDifferences": 12,
+      "largestAbsoluteDifference": 2.346496330574155e-10
+    },
+    {
+      "id": "independent",
+      "public": false,
+      "scope": "byte-grid",
+      "cases": 120,
+      "input": "cc33da5ce3752205aa539812852fab63afd3edea716a5a9a50c152eef7f8d03f",
+      "answers": "4bb5b5ddd0e519adcb5c36922e991177464531ecb193f30d19d33ed97235237f",
+      "referenceWrites": 49,
+      "secondaryBitDifferences": 25,
+      "largestAbsoluteDifference": 3.725290298461914e-09
+    },
+    {
+      "id": "tied",
+      "public": false,
+      "scope": "byte-grid",
+      "cases": 120,
+      "input": "7e918b8d14c9b3f40236b039e7fac71a2f5f7a1741490c5d818652e61746aaa1",
+      "answers": "5849978a1fd9b239ccded9e18b8309f7e798df2cdb6133c2d27071c3e463ff62",
+      "referenceWrites": 49,
+      "secondaryBitDifferences": 23,
+      "largestAbsoluteDifference": 7.450580596923828e-09
+    },
+    {
+      "id": "runs",
+      "public": false,
+      "scope": "byte-grid",
+      "cases": 120,
+      "input": "44e5f3af38d943b4528b9dc418f77b6f20c60116d4b38b71fd17502f5fb8e11d",
+      "answers": "f61cadf992730d566683d506a6df8a9dd8835bf4d06ae929dd0c3913a0e6dfe9",
+      "referenceWrites": 49,
+      "secondaryBitDifferences": 25,
+      "largestAbsoluteDifference": 1.7881393432617188e-07
+    },
+    {
+      "id": "lattice",
+      "public": false,
+      "scope": "byte-grid",
+      "cases": 120,
+      "input": "60496a1cc00c374c2a94a4a7c88d7a8cc4a7162524d3b352a4a968fba82faf6a",
+      "answers": "3bbb19c8cc8d23178677993a9dd78e2fd18ace0a7ab025247e00b0a411c30fc5",
+      "referenceWrites": 49,
+      "secondaryBitDifferences": 22,
+      "largestAbsoluteDifference": 9.313225746154785e-10
+    },
+    {
+      "id": "text",
+      "public": false,
+      "scope": "byte-grid",
+      "cases": 120,
+      "input": "96ea096af89ed13655e8f4b16fbd4d9b121886a6a929ece70f03618c2751b758",
+      "answers": "75a53522666bcda7d458687bd5f66e4f52d739894c6e3c8cde2a682a3d05bb8f",
+      "referenceWrites": 49,
+      "secondaryBitDifferences": 25,
+      "largestAbsoluteDifference": 1.5916157281026244e-11
+    },
+    {
+      "id": "interruptions",
+      "public": false,
+      "scope": "byte-grid",
+      "cases": 120,
+      "input": "8ff34cf47d8b2b1e0cee19887fa8f3f59b0c84060d26a21c30894b018086a4bb",
+      "answers": "ab5dc792e53fa8e2ec4189204a3ba3e4250458a98b308d6b2fbaae7da15e96ef",
+      "referenceWrites": 49,
+      "secondaryBitDifferences": 22,
+      "largestAbsoluteDifference": 1.1641532182693481e-09
+    },
+    {
+      "id": "public-20261223",
+      "public": true,
+      "scope": "byte-grid",
+      "cases": 120,
+      "input": "66b3684d12379a3a8c76e0d16d7f7ecab3dd34364d369c2a9370e6d792dd1b36",
+      "answers": "0a2d65cd800c374494a7f3e8658fb122b137bd26a0f85c88f8a9d879c4eb0941",
+      "referenceWrites": 49,
+      "secondaryBitDifferences": 19,
+      "largestAbsoluteDifference": 3.725290298461914e-09
+    },
+    {
+      "id": "public-0",
+      "public": true,
+      "scope": "byte-grid",
+      "cases": 120,
+      "input": "fd7e2a4f30d1fe0e7e1e3a2d4ece9299ac6397cc390cb357391f7bfdcacb382f",
+      "answers": "dc6a24aa2dadd240555428ffc7ee2863d828fbda64721c58eab444f3518d7d3e",
+      "referenceWrites": 49,
+      "secondaryBitDifferences": 23,
+      "largestAbsoluteDifference": 2.9802322387695312e-08
+    },
+    {
+      "id": "public--1",
+      "public": true,
+      "scope": "byte-grid",
+      "cases": 120,
+      "input": "32056c2af3a9cf881199c548f58e4aee53542ef9ba476f6cc03dee3927c02797",
+      "answers": "4fff62538a0fc86471a636e3111a2f0610d5205167a3d26eb69b095d64512593",
+      "referenceWrites": 49,
+      "secondaryBitDifferences": 8,
+      "largestAbsoluteDifference": 2.737579052336514e-10
+    },
+    {
+      "id": "public-341098",
+      "public": true,
+      "scope": "byte-grid",
+      "cases": 120,
+      "input": "601686fd6af7a71784d1bebb3a24d2fbe3a88990dfa3eff11ffd64a4d39effd4",
+      "answers": "7c9c8ef2d8bf4e9370707b44a589d707ab0b4f9fb088801421e1ee9f91440ef7",
+      "referenceWrites": 49,
+      "secondaryBitDifferences": 22,
+      "largestAbsoluteDifference": 1.862645149230957e-09
+    },
+    {
+      "id": "fractional",
+      "public": false,
+      "scope": "fractional-stress",
+      "cases": 39,
+      "input": "34ffa36aee0ba2e4ba175236512735a14821a7ce98c6f83fa588e6c1d2940ace",
+      "answers": "9384588164b57462f1753cb8b898e1ab1a7259160235ce156fc7b456f2405e70",
+      "referenceWrites": 8,
+      "secondaryBitDifferences": 0,
+      "largestAbsoluteDifference": 0.0
+    },
+    {
+      "id": "nonzero-runs",
+      "public": false,
+      "scope": "fractional-stress",
+      "cases": 39,
+      "input": "fc3990c9fcfe6829e61937c0c14ffa05a44cbbce40965806068ffb1957517bf1",
+      "answers": "c8ad9730bc7e0ab426bac1a401c8988a2cdfebec8c87e27172b6b260630b3b52",
+      "referenceWrites": 8,
+      "secondaryBitDifferences": 0,
+      "largestAbsoluteDifference": 0.0
+    },
+    {
+      "id": "activation-edges",
+      "public": false,
+      "scope": "fractional-stress",
+      "cases": 39,
+      "input": "c37a429db250908324874d4986bcd78e5a89c49f0c18584ac7a9a1c1f41b49cd",
+      "answers": "56ad81b0ef47312ac9da1adaf9c327b9c2987d4bb21e667ff0c01c084eedf315",
+      "referenceWrites": 8,
+      "secondaryBitDifferences": 0,
+      "largestAbsoluteDifference": 0.0
+    },
+    {
+      "id": "curves",
+      "public": false,
+      "scope": "fractional-stress",
+      "cases": 39,
+      "input": "cb19203d448689cb683706a7361800ab43ed8ac4a8503fc06c79bab59f2e2f71",
+      "answers": "6e81132eac90eb18e6be62123ce9f884e205ccd853a65c1519779fc3720538c6",
+      "referenceWrites": 8,
+      "secondaryBitDifferences": 0,
+      "largestAbsoluteDifference": 0.0
+    }
+  ],
+  "cases": [
+    "total",
+    "span",
+    "sse",
+    "mad",
+    "mode8",
+    "welford",
+    "covariance",
+    "weighted",
+    "rms",
+    "equalpairs",
+    "population",
+    "parity",
+    "gray",
+    "morton",
+    "bitrun",
+    "thresholdbits",
+    "backwards",
+    "hamming",
+    "unique",
+    "transitions",
+    "insertion",
+    "counting",
+    "shellsort",
+    "lowerbound",
+    "merging",
+    "partition",
+    "topk",
+    "nearest",
+    "linearsearch",
+    "knockout",
+    "runs",
+    "unpackruns",
+    "delta",
+    "leadbytes",
+    "nesting",
+    "linebreaks",
+    "uppercase",
+    "crlf",
+    "quoted",
+    "words",
+    "minpath",
+    "editdistance",
+    "lcs",
+    "knapsack",
+    "lis",
+    "bfs",
+    "floyd",
+    "dijkstra",
+    "prim",
+    "chain",
+    "gaussian",
+    "sobel",
+    "crossmedian",
+    "morph",
+    "composite",
+    "dither",
+    "luma",
+    "summedarea",
+    "equalize",
+    "bilinear",
+    "spring",
+    "verlet",
+    "gravity",
+    "pendulum",
+    "impulses",
+    "wavegrid",
+    "heat",
+    "inertia",
+    "rk4",
+    "bounce",
+    "boxes",
+    "disk",
+    "capsule",
+    "area",
+    "arclength",
+    "faces",
+    "stencil",
+    "skyline",
+    "depthbuffer",
+    "polygon",
+    "matvec",
+    "matmul32",
+    "l2norm",
+    "layernorm",
+    "hardsigmoid",
+    "quant",
+    "gradient",
+    "kmeans",
+    "similarities",
+    "linearattention",
+    "window",
+    "fir",
+    "highpass",
+    "autocorr",
+    "matched",
+    "haar",
+    "peaks",
+    "envelope",
+    "saturator",
+    "biquad",
+    "sieve",
+    "cachemiss",
+    "scheduler",
+    "fenwick",
+    "unions",
+    "arena",
+    "probing",
+    "heap",
+    "intervals",
+    "bucket",
+    "lifecells",
+    "sand",
+    "inventory",
+    "reservoir",
+    "traffic",
+    "pid",
+    "bresenham",
+    "tour",
+    "lifespan",
+    "bins"
+  ],
+  "python": "3.12.10",
+  "scripts": {
+    "check_atlas.py": "ff8fc3b546f6ba96a4a41b4d770398e0a63bb8b7330488c9c2a5c97c7306d6f0",
+    "atlas_oracles.py": "ed053270c7399283442b5d8b219a1726a61f913266334a3d5ffd15953a73d9f9",
+    "atlas_fraction.py": "30d6e904d0be1802bdf209186174998cf3511dcc16c0dd7acceca030f6526b6a",
+    "atlas_inputs.py": "054ae3cd48ab07fa546841c09ecac0fca0b965562f208653088e94a200475677",
+    "atlas_check.mjs": "cb8cf2c4101b18228f3bab891c34d664ef3ff62d4ea8588f52621f2d02074f39",
+    "atlas_identity.mjs": "b34e8945f7b9ffa152ff7fbea94df962e8a5728bf3c054ee4b98ec401f0e577b",
+    "atlas_coverage.mjs": "c5c8711078aaaafe84130e295cd522129fae204a14b019e7d3d21a756ff1553e",
+    "atlas_readout.py": "b398c1be2f0152258c23a97427a073b585228dde5dfa5b55509a8c266ce52f5d",
+    "test_atlas.py": "4d46dcfdff71b74471ec00a611988bba88321129064d41779b44a961eb095d52",
+    "verify.py": "1d4840967a3a87597b5c433c30754fded1a995335c90ede791604ca3e5e03de9",
+    "report_contract.py": "7feb9bc608d1fa623a2ae5dc615bd3087706e7bfc38e67b00a22fec456e214f6"
+  },
+  "identity": {
+    "seed": 2601287331,
+    "compiler": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+    "sources": {
+      "original": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
+      "renamed": "656f448ca20ae938ecc775b2af24396b4cb3d34b74108cce9987c3871333bcb8",
+      "permuted": "5152bb5d6d60238bc790bdbd8198c7b8a3a991d0c936e66b501c4cff152e2abc",
+      "padded": "2afd4d141341c72f80dcf0cb5f1894e031665c20715ed815ee5f161910c47bfd"
+    },
+    "wasm": "72495e8080186fd25ae5f2ab5911f0543cd6bc0e56b85c7b3e34320774ec983b",
+    "native": "d44860f9693472214ba86e11e0adaf3544aa2d07d426133e886a6881d03d4712",
+    "wasmBodyCount": 120,
+    "permutedCodeEqual": true,
+    "wasmCodeEqual": true,
+    "nativeTextEqual": true,
+    "labelDifferences": [],
+    "paddedLabelDifferences": [
+      {
+        "id": "intervals",
+        "target": "web"
+      }
+    ],
+    "padding": 79,
+    "scalarLabels": [
+      0,
+      0
+    ],
+    "sourceFiles": 118,
+    "literalHits": [],
+    "records": [
+      {
+        "id": "total",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "span",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "sse",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "mad",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "mode8",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-fill"
+          },
+          {
+            "kind": "checked-indirect"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "grouped-indices"
+          },
+          {
+            "kind": "frequency-runs",
+            "size": 64
+          }
+        ]
+      },
+      {
+        "id": "welford",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "covariance",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ]
+      },
+      {
+        "id": "weighted",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "f64x2-rows"
+          }
+        ]
+      },
+      {
+        "id": "rms",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "f64x2-rows"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "f64x2-rows"
+          }
+        ]
+      },
+      {
+        "id": "equalpairs",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-fill"
+          },
+          {
+            "kind": "checked-indirect"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "grouped-indices"
+          },
+          {
+            "kind": "frequency-runs",
+            "size": 64
+          }
+        ]
+      },
+      {
+        "id": "population",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "popcnt"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "popcnt"
+          }
+        ]
+      },
+      {
+        "id": "parity",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "unsigned-halfword-sum"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "unsigned-halfword-sum"
+          }
+        ]
+      },
+      {
+        "id": "gray",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "checked-byte-fold"
+          }
+        ]
+      },
+      {
+        "id": "morton",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "unsigned-halfword-sum"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "unsigned-halfword-sum"
+          }
+        ]
+      },
+      {
+        "id": "bitrun",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-bit-runs"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-streak"
+          }
+        ]
+      },
+      {
+        "id": "thresholdbits",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-gather"
+          },
+          {
+            "kind": "unroll"
+          },
+          {
+            "kind": "i32x4-taps"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "placed-words"
+          }
+        ]
+      },
+      {
+        "id": "backwards",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "hamming",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "packed-table-digits"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "unique",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-fill"
+          },
+          {
+            "kind": "unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "transitions",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "unsigned-halfword-sum"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "unsigned-halfword-sum"
+          }
+        ]
+      },
+      {
+        "id": "insertion",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "guarded-store"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "counting",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-fill"
+          },
+          {
+            "kind": "integer-series"
+          },
+          {
+            "kind": "checked-indirect"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "integer-series"
+          },
+          {
+            "kind": "grouped-indices"
+          },
+          {
+            "kind": "frequency-runs",
+            "size": 64
+          }
+        ]
+      },
+      {
+        "id": "shellsort",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-copy"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "guarded-store"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "guarded-store"
+          }
+        ]
+      },
+      {
+        "id": "lowerbound",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "forward-stores"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "merging",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "forward-stores"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "partition",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "topk",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-fill"
+          },
+          {
+            "kind": "guarded-store"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "nearest",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "linearsearch",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-scan"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-scan"
+          }
+        ]
+      },
+      {
+        "id": "knockout",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-index-fill"
+          },
+          {
+            "kind": "checked-pairs"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "runs",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-capped-runs"
+          }
+        ]
+      },
+      {
+        "id": "unpackruns",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-dynamic-range"
+          },
+          {
+            "kind": "bounded-run-fill"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "delta",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-history"
+          },
+          {
+            "kind": "i32x4-prefix"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "native-modular-prefix"
+          }
+        ]
+      },
+      {
+        "id": "leadbytes",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-select"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "interval-test"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "native-vector-selection"
+          }
+        ]
+      },
+      {
+        "id": "nesting",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "clipped-counter"
+          }
+        ]
+      },
+      {
+        "id": "linebreaks",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-streak"
+          }
+        ]
+      },
+      {
+        "id": "uppercase",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-select"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "interval-test"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "crlf",
+        "web": [
+          {
+            "kind": "i32x4-pair-sum"
+          }
+        ],
+        "native": [
+          {
+            "kind": "i32x4-pair-sum"
+          }
+        ]
+      },
+      {
+        "id": "quoted",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-select"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-history"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "native-vector-selection"
+          }
+        ]
+      },
+      {
+        "id": "words",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-history"
+          },
+          {
+            "kind": "interval-test"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "native-vector-selection"
+          }
+        ]
+      },
+      {
+        "id": "minpath",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "forward-stores"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "editdistance",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-rows"
+          },
+          {
+            "kind": "unroll"
+          },
+          {
+            "kind": "forward-stores"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "lcs",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-fill"
+          },
+          {
+            "kind": "unroll"
+          },
+          {
+            "kind": "forward-stores"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "knapsack",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-fill"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-descending"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "lis",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-select"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-last"
+          },
+          {
+            "kind": "i32x4-cell-reduction"
+          },
+          {
+            "kind": "i32x4-dynamic-range"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "bfs",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-fill"
+          },
+          {
+            "kind": "grouped-conditions"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "floyd",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-rows"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-row-update"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "native-pivot-update"
+          }
+        ]
+      },
+      {
+        "id": "dijkstra",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-rows"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "argmin"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "prim",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-rows"
+          },
+          {
+            "kind": "i32x4-gather"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "argmin"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "chain",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-gather"
+          },
+          {
+            "kind": "i32x4-last"
+          },
+          {
+            "kind": "i32x4-dynamic-range"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "gaussian",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-division"
+          },
+          {
+            "kind": "i32x4-last"
+          },
+          {
+            "kind": "i32x4-taps"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "sobel",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-last"
+          },
+          {
+            "kind": "i32x4-taps"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "native-affine-neighbours"
+          }
+        ]
+      },
+      {
+        "id": "crossmedian",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "unroll"
+          },
+          {
+            "kind": "scalar-slots"
+          },
+          {
+            "kind": "compare-exchange"
+          },
+          {
+            "kind": "i32x4-last"
+          },
+          {
+            "kind": "i32x4-taps"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "unroll"
+          }
+        ]
+      },
+      {
+        "id": "morph",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "unroll"
+          },
+          {
+            "kind": "i32x4-last"
+          },
+          {
+            "kind": "i32x4-taps"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "unroll"
+          }
+        ]
+      },
+      {
+        "id": "composite",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-division"
+          },
+          {
+            "kind": "vector-unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "checked-byte-fold"
+          }
+        ]
+      },
+      {
+        "id": "dither",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-copy"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "luma",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-gather"
+          },
+          {
+            "kind": "i32x4-last"
+          },
+          {
+            "kind": "i32x4-taps"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "summedarea",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "unroll"
+          },
+          {
+            "kind": "i32x4-last"
+          },
+          {
+            "kind": "i32x4-taps"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "native-affine-neighbours"
+          }
+        ]
+      },
+      {
+        "id": "equalize",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-fill"
+          },
+          {
+            "kind": "i32x4-rows"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-history"
+          },
+          {
+            "kind": "checked-indirect"
+          },
+          {
+            "kind": "i32x4-prefix"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "grouped-indices"
+          },
+          {
+            "kind": "frequency-runs",
+            "size": 64
+          }
+        ]
+      },
+      {
+        "id": "bilinear",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ]
+      },
+      {
+        "id": "spring",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ]
+      },
+      {
+        "id": "verlet",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ]
+      },
+      {
+        "id": "gravity",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          },
+          {
+            "kind": "parallel-trajectories"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          },
+          {
+            "kind": "parallel-trajectories"
+          }
+        ]
+      },
+      {
+        "id": "pendulum",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          },
+          {
+            "kind": "parallel-trajectories"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          },
+          {
+            "kind": "parallel-trajectories"
+          }
+        ]
+      },
+      {
+        "id": "impulses",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "conditional-float-fold"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          },
+          {
+            "kind": "symmetric-bounds"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "conditional-float-fold"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          },
+          {
+            "kind": "symmetric-bounds"
+          }
+        ]
+      },
+      {
+        "id": "wavegrid",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ]
+      },
+      {
+        "id": "heat",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-copy"
+          },
+          {
+            "kind": "forward-neighbour"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "f64x2-rows"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-copy"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "f64x2-rows"
+          }
+        ]
+      },
+      {
+        "id": "inertia",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ]
+      },
+      {
+        "id": "rk4",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          },
+          {
+            "kind": "parallel-trajectories"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          },
+          {
+            "kind": "parallel-trajectories"
+          }
+        ]
+      },
+      {
+        "id": "bounce",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          },
+          {
+            "kind": "parallel-trajectories"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          },
+          {
+            "kind": "parallel-trajectories"
+          }
+        ]
+      },
+      {
+        "id": "boxes",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-select"
+          },
+          {
+            "kind": "vector-unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "disk",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-select"
+          },
+          {
+            "kind": "vector-unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "capsule",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ]
+      },
+      {
+        "id": "area",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "adjacent-sum"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "adjacent-sum"
+          }
+        ]
+      },
+      {
+        "id": "arclength",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "f64x2-rows"
+          }
+        ]
+      },
+      {
+        "id": "faces",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "stencil",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-last"
+          },
+          {
+            "kind": "i32x4-taps"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "native-affine-neighbours"
+          }
+        ]
+      },
+      {
+        "id": "skyline",
+        "web": [
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-select"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-search-rows"
+          }
+        ],
+        "native": [
+          {
+            "kind": "native-vector-selection"
+          }
+        ]
+      },
+      {
+        "id": "depthbuffer",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-rows"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "polygon",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "adjacent-filter"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "matvec",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "parallel-rows"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "parallel-rows"
+          }
+        ]
+      },
+      {
+        "id": "matmul32",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "f64x2-columns"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "f64x2-columns"
+          }
+        ]
+      },
+      {
+        "id": "l2norm",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ]
+      },
+      {
+        "id": "layernorm",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ]
+      },
+      {
+        "id": "hardsigmoid",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "f64x2-rows"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "f64x2-rows"
+          }
+        ]
+      },
+      {
+        "id": "quant",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "packed-float-to-int"
+          },
+          {
+            "kind": "f64x2-rows"
+          }
+        ]
+      },
+      {
+        "id": "gradient",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ]
+      },
+      {
+        "id": "kmeans",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          },
+          {
+            "kind": "parallel-trajectories"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          },
+          {
+            "kind": "parallel-trajectories"
+          }
+        ]
+      },
+      {
+        "id": "similarities",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          },
+          {
+            "kind": "parallel-trajectories"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          },
+          {
+            "kind": "parallel-trajectories"
+          }
+        ]
+      },
+      {
+        "id": "linearattention",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "resident-columns"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          },
+          {
+            "kind": "parallel-trajectories"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ]
+      },
+      {
+        "id": "window",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-history"
+          },
+          {
+            "kind": "i32x4-prefix"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "fir",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-offsets"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-offsets"
+          }
+        ]
+      },
+      {
+        "id": "highpass",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "forward-neighbour"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "autocorr",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-offsets"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-offsets"
+          }
+        ]
+      },
+      {
+        "id": "matched",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-offsets"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "f64x2-offsets"
+          }
+        ]
+      },
+      {
+        "id": "haar",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-copy"
+          },
+          {
+            "kind": "exact-vector-sum"
+          },
+          {
+            "kind": "bounded-float-window"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-copy"
+          },
+          {
+            "kind": "bounded-float-window"
+          },
+          {
+            "kind": "f64x2-rows"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ]
+      },
+      {
+        "id": "peaks",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-select"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-last"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "native-vector-selection"
+          }
+        ]
+      },
+      {
+        "id": "envelope",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "saturator",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ]
+      },
+      {
+        "id": "biquad",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "ordered-blocks"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "sieve",
+        "web": [],
+        "native": []
+      },
+      {
+        "id": "cachemiss",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-fill"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "scheduler",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-rows"
+          },
+          {
+            "kind": "i32x4-select"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-history"
+          },
+          {
+            "kind": "i32x4-prefix"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "fenwick",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-fill"
+          },
+          {
+            "kind": "bit-step"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "unions",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-index-fill"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "arena",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "probing",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-fill"
+          },
+          {
+            "kind": "paired-guard"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "heap",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bounded-descent"
+          }
+        ]
+      },
+      {
+        "id": "intervals",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-fill"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-history"
+          },
+          {
+            "kind": "i32x4-prefix"
+          },
+          {
+            "kind": "paired-indices"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "paired-indices"
+          }
+        ]
+      },
+      {
+        "id": "bucket",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "lifecells",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-select"
+          },
+          {
+            "kind": "unroll"
+          },
+          {
+            "kind": "i32x4-last"
+          },
+          {
+            "kind": "i32x4-taps"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "unroll"
+          },
+          {
+            "kind": "native-affine-neighbours"
+          }
+        ]
+      },
+      {
+        "id": "sand",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "i32x4-rows"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "grouped-conditions"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "inventory",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "reservoir",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "traffic",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-copy"
+          },
+          {
+            "kind": "bulk-fill"
+          },
+          {
+            "kind": "i32x4-rows"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "grouped-conditions"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "pid",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "bresenham",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "tour",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-fill"
+          },
+          {
+            "kind": "argmin"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          }
+        ]
+      },
+      {
+        "id": "lifespan",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "bulk-copy"
+          },
+          {
+            "kind": "i32x4-reduction"
+          },
+          {
+            "kind": "i32x4-rows"
+          },
+          {
+            "kind": "i32x4-select"
+          },
+          {
+            "kind": "vector-unroll"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "native-conditional-write"
+          }
+        ]
+      },
+      {
+        "id": "bins",
+        "web": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-scan"
+          }
+        ],
+        "native": [
+          {
+            "kind": "proved-bounds"
+          },
+          {
+            "kind": "vector-unroll"
+          },
+          {
+            "kind": "i32x4-scan"
+          }
+        ]
+      }
+    ]
+  },
+  "web": {
+    "Veyra": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0,
+      "failures": [],
+      "affected": []
+    },
+    "Previous": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0,
+      "failures": [],
+      "affected": []
+    },
+    "Scalar": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0,
+      "failures": [],
+      "affected": []
+    },
+    "Renamed": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0,
+      "failures": [],
+      "affected": []
+    },
+    "Permuted": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0,
+      "failures": [],
+      "affected": []
+    },
+    "Padded": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 25536,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0,
+      "failures": [],
+      "affected": []
+    },
+    "Rust": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0,
+      "failures": [],
+      "affected": []
+    },
+    "C++": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0,
+      "failures": [],
+      "affected": []
+    },
+    "Go": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0,
+      "failures": [],
+      "affected": []
+    },
+    "TypeScript": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0,
+      "failures": [],
+      "affected": []
+    }
+  },
+  "failures": [],
+  "nativeControlSources": {
+    "Scalar": "140cd5edfb7e8ebaf9b1c2023cb20523a936d4530eaadb068d0fbf59368cca0b",
+    "Renamed": "03a10aea7585ce0fc0a8ebeb964ae4d48b35df63869898dcf08267c89071b473",
+    "Permuted": "ff77a66b39f462249e0f746b0831dd4179c3c78ad7049f42cb3576aebfe61fb0",
+    "Padded": "b210a1e7335504b729811310f70bf6843bdb8fb1d78223dc9934fd816d26ca42"
+  },
+  "nativeFlags": [
+    "-O3",
+    "-ffp-contract=off",
+    "-fno-math-errno",
+    "-fPIC",
+    "-mcpu=native",
+    "-dynamiclib",
+    "-std=c11",
+    "-lm"
+  ],
+  "node": "v25.9.0",
+  "artifacts": {
+    "reports": {
+      "atlas.json": "d4cbe67d62fa6a9d52e6eefb3e6b4f48c0bbc719fa8824dd4c6bc2eef6e6fcf9",
+      "atlas-repeat.json": "3c812e315ed032def84bb542e059dd364af82d08ba9194146e20452e0981f59b",
+      "atlas-ramp.json": "3d1f5a5883dbfefac3bba4144a58001c6160b7803c51ecc030cf63245d7cc5e0",
+      "atlas-flat.json": "6ddc78d10677d53460d3847611807ccebaf53ad2a23a133e6a390b10dc4a8bc6"
+    },
+    "binaries": {
+      "veyra.wasm": "72495e8080186fd25ae5f2ab5911f0543cd6bc0e56b85c7b3e34320774ec983b",
+      "before.wasm": "b052d1e8110ba61e1fdb5ef8f566a0d51e54e63d23334cc6b14feca50b2946a2",
+      "gobench": "e93f7ae028dc9c766b274331eb880aaeb794bb3f9c233386447d271b3288c552",
+      "nativebench": "515dd1316289d5cf4773405e4273a0b399d6abac336b294de0949978d42ed5a3",
+      "data.bin": "cd3178e72715f70d4eca65156c2998ec65c5cbef6316f0d8f52ff08360fecefb",
+      "rust.wasm": "19b2a0476293e4958f8e329b08c1a92546fa7dcafe2d993d15306430d42a4cff",
+      "cpp.wasm": "e2415e304979a04ada9e9059419a68f0842efff74ee64dd7c935b5089e6035e4",
+      "go.wasm": "b1be280d0efc0c3fa2e8afca413074aa174580921bf3439d0765e82ac7ba2b29",
+      "veyra.dylib": "a7b0f4be192ae30ccb914226676a86f3ec96485e9ed32cdd72ea40e1355928ec",
+      "before.dylib": "6c8f199bb5d430746a2b65803d85f8c75bce44aef2e6b98b6232c5d102281235",
+      "rust.dylib": "6a21123da6c8d29db432827d2d156bd3834f40838a0e2d5c3121ac7234841406",
+      "cpp.dylib": "ded6617b7d03b9650a1432e7d03db1b810cc451a9e396e2f1ca600456bf4db3c"
+    }
+  },
+  "native": {
+    "Veyra": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0.0,
+      "affected": [],
+      "failures": []
+    },
+    "Previous": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0.0,
+      "affected": [],
+      "failures": []
+    },
+    "Rust": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0.0,
+      "affected": [],
+      "failures": []
+    },
+    "C++": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0.0,
+      "affected": [],
+      "failures": []
+    },
+    "Scalar": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0.0,
+      "affected": [],
+      "failures": []
+    },
+    "Renamed": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0.0,
+      "affected": [],
+      "failures": []
+    },
+    "Permuted": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 0,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0.0,
+      "affected": [],
+      "failures": []
+    },
+    "Padded": {
+      "calls": 3192,
+      "arrays": 25536,
+      "guardChecks": 25536,
+      "scalarRounding": 0,
+      "scratchRounding": 0,
+      "maxAbsoluteDelta": 0.0,
+      "affected": [],
+      "failures": []
+    }
+  },
+  "nativeGo": {
+    "fixtureOutputs": 1440,
+    "groups": 3,
+    "timingSamples": 0,
+    "scratchInspected": false
+  }
+}

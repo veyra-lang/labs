@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../../packages/engine/render/index.mjs'
 import { buildFloor, buildChalk } from './architecture.mjs'
 import { materials, id, stride } from './materials.mjs'
 import { fallback } from './fallback.mjs'
@@ -114,10 +114,10 @@ const playback = `
   }
 `
 function geometry(data) {
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(data.p, 3))
-  g.setAttribute('uv', new T.Float32BufferAttribute(data.uv, 2))
-  g.setAttribute('layer', new T.Float32BufferAttribute(data.light, 3))
+  const g = new R.Geometry()
+  g.setAttribute('position', new R.FloatAttribute(data.p, 3))
+  g.setAttribute('uv', new R.FloatAttribute(data.uv, 2))
+  g.setAttribute('layer', new R.FloatAttribute(data.light, 3))
   g.setIndex(data.indices)
   return g
 }
@@ -130,23 +130,23 @@ export function camera(app) {
     preserveDrawingBuffer: true,
     powerPreference: 'low-power',
   })
-  const canvas = materials(app.tr)
-  if (!gl) return { ...fallback(app, canvas), language: () => materials(app.tr, canvas) }
-  const renderer = new T.WebGLRenderer({
+  const canvas = materials()
+  if (!gl) return { ...fallback(app, canvas) }
+  const renderer = new R.Renderer({
     canvas: c,
     context: gl,
     alpha: false,
     antialias: false,
     preserveDrawingBuffer: true,
   })
-  const scene = new T.Scene(),
-    lens = new T.PerspectiveCamera(68, 1, 0.038, 33)
+  const scene = new R.Scene(),
+    lens = new R.Perspective(68, 1, 0.038, 33)
   renderer.setClearColor(0x19170f)
-  const atlas = new T.CanvasTexture(canvas)
+  const atlas = new R.Bitmap(canvas)
   atlas.flipY = false
-  atlas.colorSpace = T.NoColorSpace
+  atlas.colorSpace = 'linear'
   atlas.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
-  const target = new T.WebGLRenderTarget(1, 1, { depthBuffer: true })
+  const target = new R.Target(1, 1, { depthBuffer: true })
   const uniforms = {
     atlas: { value: atlas },
     t: { value: 0 },
@@ -156,17 +156,17 @@ export function camera(app) {
     shift: { value: 0 },
     fade: { value: 0 },
   }
-  const mat = new T.ShaderMaterial({
+  const mat = new R.Program({
     vertexShader: architecture,
     fragmentShader: fluorescent,
     uniforms,
-    side: T.DoubleSide,
+    side: 'both',
   })
-  const plate = new T.Scene(),
-    flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  const post = new T.Mesh(
-    new T.PlaneGeometry(2, 2),
-    new T.ShaderMaterial({
+  const plate = new R.Scene(),
+    flat = new R.Orthographic(-1, 1, 1, -1, 0, 1)
+  const post = new R.Mesh(
+    R.plane(2, 2),
+    new R.Program({
       vertexShader: screenVertex,
       fragmentShader: playback,
       uniforms,
@@ -176,8 +176,8 @@ export function camera(app) {
   )
   post.frustumCulled = false
   plate.add(post)
-  const floor = new T.Mesh(new T.BufferGeometry(), mat),
-    chalk = new T.Mesh(new T.BufferGeometry(), mat)
+  const floor = new R.Mesh(new R.Geometry(), mat),
+    chalk = new R.Mesh(new R.Geometry(), mat)
   scene.add(floor, chalk)
   function ink() {
     chalk.geometry.dispose()
@@ -221,9 +221,5 @@ export function camera(app) {
     resize,
     ink,
     rebuild,
-    language() {
-      materials(app.tr, canvas)
-      atlas.needsUpdate = true
-    },
   }
 }

@@ -1,5 +1,6 @@
 // Acceptance checks using visible labels, native pointer gestures and actual downloads only.
 // All inputs are synthetic. Saved results stay local.
+import { pathFor } from './lib/entry-links.mjs'
 import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright-core'
 import { mkdirSync, writeFileSync as write, readFileSync as read } from 'node:fs'
@@ -42,14 +43,14 @@ const browser = await engine.launch({
 async function inspect(id, width, run) {
   const mobile = width < 1000,
     height = heights[width],
-    locale = visual ? (args.includes('--ru') ? 'ru' : 'en') : mobile ? 'ru' : 'en'
+    routeMode = (visual ? args.includes('--legacy') : mobile) ? 'legacy' : 'direct'
   const context = await browser.newContext({
     viewport: { width, height },
     hasTouch: mobile,
     isMobile: mobile,
     acceptDownloads: true,
     permissions: [],
-    locale: locale === 'ru' ? 'ru-RU' : 'en-US',
+    locale: routeMode === 'legacy' ? 'de-DE' : 'en-US',
     deviceScaleFactor: 1,
     ...(id.startsWith('studio-') ? { reducedMotion: 'reduce' } : {}),
   })
@@ -62,7 +63,7 @@ async function inspect(id, width, run) {
     width +
     '-' +
     id +
-    (visual ? '-' + locale : '')
+    (visual ? '-' + routeMode : '')
   const proof = {
     id,
     width,
@@ -137,6 +138,14 @@ async function inspect(id, width, run) {
     for (let i = 0; i < 8; i++) {
       const target = await inspect(sel)
       if (target.hit) return
+      if (mobile && !cdp) {
+        // WebKit can position a control for a native tap. Keep continuous
+        // swipes and drag tests on their separate input path.
+        proof.gestures.push(['scroll-into-view', sel])
+        await loc(sel).scrollIntoViewIfNeeded()
+        await pause(120)
+        continue
+      }
       const { x, y, height: h } = pane ? await loc(pane).boundingBox() : { x: 0, y: 0, height }
       const change = Math.max(-h * 0.68, Math.min(h * 0.68, target.y - y - h * 0.5))
       const [from, to] =
@@ -196,9 +205,7 @@ async function inspect(id, width, run) {
   }
   try {
     const url = projects[id]
-    const response = await page.goto(
-      origin + url + (url.includes('#') ? locale : '?lang=' + locale),
-    )
+    const response = await page.goto(origin + pathFor(url, routeMode))
     assert.equal(response.status(), 200)
     if (url.startsWith('d/')) await loc('body[data-ready=true]').waitFor({ timeout: 14000 })
     await page.evaluate(() => document.fonts.ready)
@@ -227,7 +234,7 @@ async function inspect(id, width, run) {
       id,
       width,
       height,
-      locale,
+      routeMode,
       mobile,
       proof,
       shot,
@@ -340,16 +347,20 @@ const paths = {
     assert.equal(await loc('#editor').inputValue(), code)
     proof.undo = true
   },
-  async loop({ proof, shot, click, download, loc }) {
+  async loop({ proof, shot, click, download, loc, reveal }) {
     assert.match(await loc('#delivered').textContent(), /22 \/ 45/)
+    await reveal('#preview', '#extra')
     await click('#preview')
     await shot('plan')
+    await reveal('#apply', '#extra')
     await click('#apply')
     assert.match(await loc('#delivered').textContent(), /45 \/ 45/)
+    await reveal('#export', '#extra')
     const trace = String(await download('#export'))
     assert.match(trace, /\$timescale 10 ns \$end/)
     assert.equal((trace.match(/\$var wire/g) ?? []).length, 6)
     assert.ok(!trace.split('\n').includes('1d'))
+    await reveal('#save', '#extra')
     const saved = JSON.parse(await download('#save'))
     assert.deepEqual(saved.starts, [1, 7, 16, 27, 31, 44, 51, 57])
     proof.totalShift = saved.starts.reduce(
@@ -357,11 +368,15 @@ const paths = {
       0,
     )
     assert.equal(proof.totalShift, 3)
+    await reveal('#undo', '#extra')
     await click('#undo')
     await loc('#pattern').selectOption('3')
     assert.ok(await loc('#apply').isDisabled())
+    await reveal('#tickets button:nth-child(2)', '#extra')
     await click('#tickets button:nth-child(2)')
+    await reveal('#pin', '#extra')
     await click('#pin')
+    await reveal('#apply', '#extra')
     await click('#apply')
     assert.match(await loc('#delivered').textContent(), /63 \/ 63/)
   },

@@ -454,12 +454,22 @@ export class Stage {
     if (!data || data.format !== 'veyra.replay.1') throw Error('Expected a Veyra replay.')
     const commands = expandInputs(data.commands)
     const game = new Stage(data.scene)
-    for (const input of commands) {
-      if (!game.step(input)) throw Error('A replay continues after its final event.')
+    try {
+      for (const input of commands) {
+        if (!game.step(input)) throw Error('A replay continues after its final event.')
+      }
+      const state = game.state
+      if (
+        !data.state ||
+        Object.keys(data.state).length !== Object.keys(state).length ||
+        Object.entries(state).some(([k, v]) => !Object.hasOwn(data.state, k) || v !== data.state[k])
+      )
+        throw Error('Replay diverged from the recorded state.')
+      return game
+    } catch (error) {
+      game.dispose()
+      throw error
     }
-    if (!data.state || Object.entries(game.state).some(([k, v]) => v !== data.state[k]))
-      throw Error('Replay diverged from the recorded state.')
-    return game
   }
   dispose() {
     this.#loop.dispose()

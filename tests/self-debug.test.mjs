@@ -74,12 +74,12 @@ test('standalone debug, frame capture and uninstrumented calls can share one com
 })
 
 test('breakpoints use lexical scope, typed variables and the original file coordinates', () => {
-  const helper = 'fn увеличить(x:int)->int=x+1\r\n'
+  const helper = 'fn αβγδεζηθι(x:int)->int=x+1\r\n'
   const main = [
     'pub fn main(n:int)->int{',
     '  var sum=0',
     '  for i in 0..n {',
-    '    let local=увеличить(i)',
+    '    let local=αβγδεζηθι(i)',
     '    sum+=local',
     '  }',
     '  return sum',
@@ -87,7 +87,7 @@ test('breakpoints use lexical scope, typed variables and the original file coord
   ].join('\r\n')
   const source = helper + '\n;\n' + main
   const units = [
-    { name: 'a"\\другое.vey', start: 0 },
+    { name: 'a"\\ζικλμν.vey', start: 0 },
     { name: 'b.vey', start: Buffer.byteLength(helper) + 3 },
   ]
   const vm = trace(source, { units })
@@ -99,12 +99,12 @@ test('breakpoints use lexical scope, typed variables and the original file coord
   const event = expectFault(vm, 'main', [4], 'V0000')
   assert.equal(event.line, 4)
   assert.equal(event.column, 5)
-  assert.equal(event.excerpt, '    let local=увеличить(i)')
+  assert.equal(event.excerpt, '    let local=αβγδεζηθι(i)')
   assert.deepEqual(event.locals, { n: 4, sum: 1, i: 1 })
   assert.equal(vm.inspector.history().length, 3)
   vm.inspector.watch({ coverage: true })
   assert.equal(vm.call('main', 4), 10)
-  assert.equal(vm.inspector.coverage().find(x => x.fn === 'увеличить').hits, 4)
+  assert.equal(vm.inspector.coverage().find(x => x.fn === 'αβγδεζηθι').hits, 4)
   vm.inspector.watch({ file: 'b.vey', line: 7 })
   assert.deepEqual(expectFault(vm, 'main', [4], 'V0000').locals, { n: 4, sum: 10 })
   const shadow = trace('pub fn main(x:int){if x>0 {let x=true let y=2.5f64 let z=0.25 assert !x}}')

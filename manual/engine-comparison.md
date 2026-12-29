@@ -17,7 +17,7 @@ The coverage below follows the main areas of the Godot 4.8 feature list. The mid
 
 | Area | What you can do with Veyra | When to use another tool |
 | --- | --- | --- |
-| Platforms | Ship a self-contained HTML game, compile a C11 simulation or [build a Mac application](desktop.md). | A Linux or Windows simulation test covers no window, storefront, mobile packaging or console certification. See Godot console support before promising a port. |
+| Platforms | [Export a game](ports.md) to standalone HTML, C11 source or macOS, Linux and Windows players. Prepare a Steam depot. | Verify the actual GPU and input devices on each OS. Store submission, signing and console certification remain separate. |
 | Editor | Start in a [browser](studio.md), keep an [offline copy](studio-offline.md) or use the [Mac editor](studio-app.md). Undo edits and inspect a saved run. | Godot has a broader editor plugin model and asset pipeline. |
 | Scenes | Group objects and reuse [linked components](prefabs.md). Keep a local edit when the shared component changes. | Stage parent transforms use translation. Use a full scene graph for arbitrary inherited transforms and custom node types. |
 | Rendering | Choose a 2D board, WebGL view, software fallback or Metal stage. [Capture frame timings](desktop.md#profile-a-recorded-game). | Choose the final renderer before judging shadows, antialiasing and colour. Pixel identity is not promised across these paths. |
@@ -31,12 +31,12 @@ The coverage below follows the main areas of the Godot 4.8 feature list. The mid
 | Scripting | Compile the same logic to [WebAssembly](wasm.md) or [native code](native.md). Pass a recording to an automated test. | Use a host for files, system APIs, resource lifetimes and general application orchestration. |
 | Audio | A host can map a simulation event to a sound supplied by the developer. | Studio has no multibus mixer, spatial audio editor or music sequencer. The example games are silent. |
 | Import | Bring in supported PNG, GLB and self-contained glTF assets. [Review the limits](assets.md) before choosing a model. | External image references and full interoperability with DCC applications require a separate pipeline. |
-| Input | Record actions, pointer coordinates and touch controls. Replay the same values later. | Add a platform adapter for device-specific controllers, sensors, hot-plugging or remapping. |
+| Input | Record actions, pointer coordinates and touch controls. [Standard browser gamepads](https://veyra-lang.github.io/engine/guide/gamepad.html) can control the rider or courier, with dead zones and pause on disconnect. | Test physical controllers on each browser. Unusual mappings, sensors and haptics need their own adapter. |
 | Navigation | The [level pilot](tiles.md) searches for a route and plays it with ordinary movement controls. | Use dedicated navigation and avoidance tools for arbitrary surfaces and moving crowds. |
 | Networking | Use [rollback and input prediction](rollback.md), [packet declarations](network.md), a browser host, peer channels or [RPC](relay.md). | The transport alone cannot provide matchmaking, a trusted authority, congestion control for a specific game or worldwide relays. |
 | Localisation | Project labels are editable and support Unicode. | Translation catalogues, plural rules, bidirectional text and accessibility checks remain product responsibilities. |
 | Windows and OS services | The Mac editor has native file panels, menus and a game builder. Browser projects use web APIs. | A general desktop window manager and platform services are outside the simulation runtime. |
-| Mobile | Test responsive browser games with real game controls and a local recording. | Desktop browser emulation gives no evidence about thermal load or input latency on a physical phone. Native mobile exports need another host. |
+| Mobile | Build [Android and iOS projects](ports.md) with a native C11 player or an offline web view. The Studio fixtures run in the iOS Simulator and an Android framework test. | Check thermal load, input latency, signing and store submission on the target hardware. |
 | XR | A host can supply coordinates as input. | Studio has no built-in headset tracking, hand interaction or headset deployment workflow. |
 | Interfaces | Keep menus in semantic HTML or [React](react.md) beside the canvas. | The engine has no general in-game widget designer. Provide focus order, accessible names and nonvisual information in the host. |
 | Animation | Use [motion curves](motion.md) and supported skeletal clips. A replay can seek directly to a pose. | The native stage uses a fixed pose for an imported clip. Advanced animation trees, inverse kinematics and retargeting need a host. |

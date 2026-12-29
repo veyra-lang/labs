@@ -1,0 +1,349 @@
+{
+  "width": 1200,
+  "height": 760,
+  "time": 0.5,
+  "amount": 1,
+  "preset": "honey",
+  "format": "webp",
+  "quality": "cinema",
+  "camera": "Sun Room home camera",
+  "effects": [
+    {
+      "id": "noise",
+      "name": "Procedural noise",
+      "on": {
+        "file": "noise-on.webp",
+        "sha256": "653b0c30d8114ea1c7caa3d6b5a6d91e885fa65d82b457cb54706694da2c98fc",
+        "bytes": 320466
+      },
+      "off": {
+        "file": "noise-off.webp",
+        "sha256": "df198f6a8ac01eab2ae911b5e7e35241bb0c85e40b6d857e0eb657f3c7674344",
+        "bytes": 326346
+      },
+      "changed": 651856,
+      "peak": 159,
+      "total": 15409593,
+      "input": [
+        2299,
+        1456
+      ]
+    },
+    {
+      "id": "normal",
+      "name": "Normal maps",
+      "on": {
+        "file": "normal-on.webp",
+        "sha256": "b61f678ce6b500167f793a4adb0d07f67f69a1795e8549c17062d7509c8769b9",
+        "bytes": 321606
+      },
+      "off": {
+        "file": "normal-off.webp",
+        "sha256": "9d6ce8e54973cb37fbfd7d326507acb69b78bd76b8641583412cf5f102c1119c",
+        "bytes": 320054
+      },
+      "changed": 29703,
+      "peak": 131,
+      "total": 791896,
+      "input": [
+        2299,
+        1456
+      ]
+    },
+    {
+      "id": "roughness",
+      "name": "Roughness maps",
+      "on": {
+        "file": "roughness-on.webp",
+        "sha256": "409f42d5b1db78c1fc9268df85ee6d7dd90c2dec0d07db47221eeee296143927",
+        "bytes": 321024
+      },
+      "off": {
+        "file": "roughness-off.webp",
+        "sha256": "8dec9d18f554e9c0848c618894c3bae6076ec4cd35770472e230daf2e9fbf3b4",
+        "bytes": 314382
+      },
+      "changed": 184801,
+      "peak": 135,
+      "total": 3552662,
+      "input": [
+        2299,
+        1456
+      ]
+    },
+    {
+      "id": "scattering",
+      "name": "Subsurface scattering",
+      "on": {
+        "file": "scattering-on.webp",
+        "sha256": "3f7ed0a8d01450cbeab28a37dc4565ea53cf26a07e28f5b54add94938c7d9c15",
+        "bytes": 320708
+      },
+      "off": {
+        "file": "scattering-off.webp",
+        "sha256": "c1a5bded0f3dcca6ebe05df9290cf27ea755e7a2b00c58163978c27ee15da5af",
+        "bytes": 320160
+      },
+      "changed": 25431,
+      "peak": 179,
+      "total": 2835546,
+      "input": [
+        2299,
+        1456
+      ]
+    },
+    {
+      "id": "environment",
+      "name": "HDRI sky",
+      "on": {
+        "file": "environment-on.webp",
+        "sha256": "3858ab36370862c75646b09a5708e97b9464107e3d3d8a6d24e9e6fba45cbb81",
+        "bytes": 320952
+      },
+      "off": {
+        "file": "environment-off.webp",
+        "sha256": "e9046f85499454fbd7ddfc2af7dbd02bd40aef7b8ca0491ba5424d7ecedc8688",
+        "bytes": 243818
+      },
+      "changed": 888622,
+      "peak": 245,
+      "total": 51205639,
+      "input": [
+        2299,
+        1456
+      ]
+    },
+    {
+      "id": "shadows",
+      "name": "Soft shadows",
+      "on": {
+        "file": "shadows-on.webp",
+        "sha256": "782e01cf4f4a7fa2109fb1e3baeb4808e3d29698873df29de48908eed79ac262",
+        "bytes": 321036
+      },
+      "off": {
+        "file": "shadows-off.webp",
+        "sha256": "074a60deeaaa713f683979630ec147f467b8815877874938bb6d57ef342bf124",
+        "bytes": 321648
+      },
+      "changed": 69872,
+      "peak": 175,
+      "total": 1853165,
+      "input": [
+        2299,
+        1456
+      ]
+    },
+    {
+      "id": "occlusion",
+      "name": "Ambient occlusion",
+      "on": {
+        "file": "occlusion-on.webp",
+        "sha256": "7605dc8e5cddaa164a97e8134feb9e3e407583983f3aa41ef7ec3b109305d9d3",
+        "bytes": 321512
+      },
+      "off": {
+        "file": "occlusion-off.webp",
+        "sha256": "c9d5f3b78d6cc5b78d47fdeea3a59514b048fbf5577ad4693d7d25d23480edf7",
+        "bytes": 314392
+      },
+      "changed": 266132,
+      "peak": 116,
+      "total": 4494072,
+      "input": [
+        2299,
+        1456
+      ]
+    },
+    {
+      "id": "reflection",
+      "name": "Planar reflection",
+      "on": {
+        "file": "reflection-on.webp",
+        "sha256": "ea6ec5ddb72ca05fe5e7692a5f9bf515490f38e2c1690634f1c24e25e6949647",
+        "bytes": 321506
+      },
+      "off": {
+        "file": "reflection-off.webp",
+        "sha256": "1a2830857d58e8645301d5ec8de3e01ef9b1b9eb5d7963cc04f86c39922a129e",
+        "bytes": 316036
+      },
+      "changed": 123946,
+      "peak": 209,
+      "total": 3893056,
+      "input": [
+        2299,
+        1456
+      ]
+    },
+    {
+      "id": "particles",
+      "name": "Particles",
+      "on": {
+        "file": "particles-on.webp",
+        "sha256": "9d2e54e0d03c5fda2ac8ef3c136124574f9a12a172ca076136ac0546a9b28096",
+        "bytes": 319240
+      },
+      "off": {
+        "file": "particles-off.webp",
+        "sha256": "37b551904f719f52f2e313748f83777a00e6d2e9768ec69caa1808678ddedd60",
+        "bytes": 318246
+      },
+      "changed": 40160,
+      "peak": 250,
+      "total": 1129536,
+      "input": [
+        2299,
+        1456
+      ]
+    },
+    {
+      "id": "shafts",
+      "name": "Volumetric light",
+      "on": {
+        "file": "shafts-on.webp",
+        "sha256": "7095032260757b1a2707df510d3d3eb9d40d7054500eefcb5e33e20ea892907c",
+        "bytes": 321566
+      },
+      "off": {
+        "file": "shafts-off.webp",
+        "sha256": "2a182d6c9c9811640b1b8be36d64266ba0694d11e62e10691ae29dd798e4eb3f",
+        "bytes": 314066
+      },
+      "changed": 463471,
+      "peak": 70,
+      "total": 8841581,
+      "input": [
+        2299,
+        1456
+      ]
+    },
+    {
+      "id": "bloom",
+      "name": "Bloom",
+      "on": {
+        "file": "bloom-on.webp",
+        "sha256": "f45ab46481b3f9adc314dce906ad37a418ea65b4a04397d331362c2b7f684d98",
+        "bytes": 319088
+      },
+      "off": {
+        "file": "bloom-off.webp",
+        "sha256": "6747f97501b54963d8270807dc8a03d3133e3577e1a1d61078355b6c4bed41c6",
+        "bytes": 317428
+      },
+      "changed": 121109,
+      "peak": 215,
+      "total": 2553601,
+      "input": [
+        2299,
+        1456
+      ]
+    },
+    {
+      "id": "focus",
+      "name": "Depth of field",
+      "on": {
+        "file": "focus-on.webp",
+        "sha256": "92e5ebc9a192e4e75b4653b3da31e9f4afb02fcf567fc687178bc75b6064cf85",
+        "bytes": 313124
+      },
+      "off": {
+        "file": "focus-off.webp",
+        "sha256": "dc44007635c362bd1bf9a334a0785da69bf4db73a29c02ac090874cd5e533791",
+        "bytes": 359868
+      },
+      "changed": 471352,
+      "peak": 191,
+      "total": 14082579,
+      "input": [
+        2299,
+        1456
+      ]
+    },
+    {
+      "id": "blur",
+      "name": "Motion blur",
+      "on": {
+        "file": "blur-on.webp",
+        "sha256": "9d688a2173ca1e7c91c3d7784737dba87609543a26d048141d1f3123c7e44156",
+        "bytes": 318736
+      },
+      "off": {
+        "file": "blur-off.webp",
+        "sha256": "7a94413c8c96e63fbb821d390201e414ebd641125e8549bc84c2328249fbc26c",
+        "bytes": 316402
+      },
+      "changed": 21300,
+      "peak": 166,
+      "total": 478877,
+      "input": [
+        2299,
+        1456
+      ]
+    },
+    {
+      "id": "grade",
+      "name": "Color grade",
+      "on": {
+        "file": "grade-on.webp",
+        "sha256": "865c9fed81307c56d3675eb0da4e8abd860a17199ec711e6772f785be1a59eec",
+        "bytes": 316100
+      },
+      "off": {
+        "file": "grade-off.webp",
+        "sha256": "937d2d9289b205c6cab7db2d5dcdf9ca92c9989a0e0f88f98e502ae47e7c6670",
+        "bytes": 318216
+      },
+      "changed": 884007,
+      "peak": 64,
+      "total": 14806016,
+      "input": [
+        2299,
+        1456
+      ]
+    },
+    {
+      "id": "vignette",
+      "name": "Vignette",
+      "on": {
+        "file": "vignette-on.webp",
+        "sha256": "95012262440a7779b89bc063e720b527590c762dbd4995fb549f6b5e9a2c1871",
+        "bytes": 311802
+      },
+      "off": {
+        "file": "vignette-off.webp",
+        "sha256": "ec675cfae0e0739aecdacf33a489c931144a40732f02720f845df5c7bb62d7f0",
+        "bytes": 319762
+      },
+      "changed": 570500,
+      "peak": 78,
+      "total": 9558346,
+      "input": [
+        2299,
+        1456
+      ]
+    },
+    {
+      "id": "grain",
+      "name": "Film grain",
+      "on": {
+        "file": "grain-on.webp",
+        "sha256": "810ae1384a7cc0f42ddef5b115d706a8af76577661b4c39678b799aa9f83a771",
+        "bytes": 467132
+      },
+      "off": {
+        "file": "grain-off.webp",
+        "sha256": "7a6896923ec79d27aafa2425088f488d0ac806379abbf873e9eb236ced7b98b5",
+        "bytes": 242432
+      },
+      "changed": 602858,
+      "peak": 28,
+      "total": 6646565,
+      "input": [
+        2299,
+        1456
+      ]
+    }
+  ],
+  "covers": []
+}

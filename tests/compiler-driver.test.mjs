@@ -28,13 +28,13 @@ test(
   async t => {
     const root = mkdtempSync(join(tmpdir(), 'veyra-native-'))
     t.after(() => rmSync(root, { recursive: true, force: true }))
-    const dir = '.target builds 上海'
-    const filename = '-тест 価格'
+    const dir = '.target builds ◇○'
+    const filename = '-αβγδ ①②'
     const at = (...items) => join(root, ...items)
     mkdirSync(at(dir))
     const compiler = at('tools', 'veyrac')
     buildCompiler(at('tools'), { prebuilt: true })
-    const source = 'main файл.vey'
+    const source = 'main ικλμ.vey'
     const save = x => write(at(source), 'pub fn main(units:int=2)->int = ' + x + ' * units')
     save(21)
     const command = (name, cache, program = source) => [
@@ -87,7 +87,7 @@ test(
         const long = 'q'.repeat(249)
         checked(long)
         assert.equal(call(long), 42)
-        const cache = 'кэш 調整'
+        const cache = 'πμσ ＡＢ'
         assert.match(checked(output, cache).stderr, /rebuilt object/)
         const cached = read(at(output))
         assert.match(checked(output, cache).stderr, /reused object/)
@@ -102,7 +102,7 @@ test(
     await t.test(
       'conflicting source, cache and directory paths cannot consume the destination',
       () => {
-        const cache = 'кэш 調整'
+        const cache = 'πμσ ＡＢ'
         const object = join(cache, 'veyrac-object.cache')
         const saved = read(at(object))
         const text = read(at(source))

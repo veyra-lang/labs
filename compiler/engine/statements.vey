@@ -10,6 +10,21 @@ fn checkedExpression(want: int, openWhile: bool = false) -> int {
     nodes = 0
     let q = expression(0)
     checkValue(q, want)
+    if guardDepth != 0 && guardBranches == 1 &&
+        token == filterToken && tok[token].kind == IF {
+        filterCondition(q)
+    } else if guardDepth != 0 && filterCount > 0 && guardBranches == 2 {
+        // A nested test might call a helper and modify a column that
+        // controls the next row. Retain the original ordering in that case.
+        proofBudget = 48
+        if !unconditionalValue(q) {
+            filterIndependent = false
+        }
+    }
+    if sweepDepth != 0 && sweepMode == EXTRA_DESCENT &&
+        tok[token].kind == IF && !descTest(q) {
+        sweepDepth = 0
+    }
     if fpDepth != 0 && trajBranch != 0 && tok[token].kind == IF {
         trajTest(q)
     }
@@ -107,6 +122,10 @@ fn pair(a: int) {
 
 fn assignmentOrCall() {
     let first = cursor
+    if scratchTag(first) {
+        explainAt(SCRATCH_SCOPE, first + 1, SCRATCH_SCOPE)
+        return
+    }
     nodes = 0
     if bufferFill() {
         return
@@ -308,8 +327,19 @@ fn branch(tag: int) -> bool {
     }
     beginMerge(tag)
     beginIf(condition, VOID)
+    if guardDepth != 0 && filterCount > 0 && guardBranches == 1 {
+        filterNesting = nesting
+        filterArm = used
+    }
     labels += 1
     let yes = scopedBlock()
+    if guardDepth != 0 && filterCount > 0 && filterNesting == nesting {
+        if peek() == ELSE || tok[following(cursor)].kind != 125 {
+            filterCount = 0
+        } else {
+            filterEnd = used
+        }
+    }
     if fpDepth != 0 && trajBranch == nesting {
         trajMerge()
     }
@@ -406,6 +436,9 @@ fn loopBody() {
 
 fn loopClose() {
     if nativeCode {
+        if cursorChecks > 0 {
+            finishCursorChecks()
+        }
         append(writeText(output, used, "}\n"))
     }
     else {
@@ -634,7 +667,7 @@ fn statement() -> bool {
         binding(tag == VAR)
     }
     else if eat(RETURN) {
-        returnValue(tok[cursor].newline || peek() == 125 || peek() == 59)
+        returnValue((extent[cursor] & 128) != 0 || peek() == 125 || peek() == 59)
         return true
     } else if eat(IF) || eat(UNLESS) || eat(GUARD) {
         return branch(tag)
@@ -675,6 +708,9 @@ fn statement() -> bool {
 
 fn block() -> bool {
     need(123)
+    if scratchSyntax && failure == 0 {
+        scratchEnter()
+    }
     var leaves = false
     while failure == 0 && !eat(125) {
         if eat(59) {

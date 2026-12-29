@@ -20,11 +20,11 @@ const ivory = '#fff3d4',
   gold = '#ffd483'
 export default async function runes(app) {
   document.body.classList.add('runes')
-  const { a, e, g, get, tr, extra, c, $ } = app,
+  const { a, e, g, get, extra, c, $ } = app,
     image = new Image()
   image.src = bg
   await image.decode()
-  const labels = app.labels(['Гора', 'Прилив', 'Молния'], ['Summit', 'Tide', 'Bolt'])
+  const labels = ['Summit', 'Tide', 'Bolt']
   extra.innerHTML =
     '<div id="spellStatus" aria-live="polite"><strong id="spellTitle"></strong><span id="spellCue"></span><span id="spellCount"></span></div><div id="strokeArea" role="img"></div>'
   const rand = rng(311)
@@ -156,45 +156,43 @@ export default async function runes(app) {
       statusKey = signature
       const heading =
         teaching >= 0
-          ? tr('Новый знак', 'New glyph')
+          ? 'New glyph'
           : status === 1
-            ? tr('Лес проснулся', 'The grove awakens')
+            ? 'The grove awakens'
             : status < 0
-              ? tr('Попробуй снова', 'Try again')
+              ? 'Try again'
               : effect === 1
-                ? tr('Поток', 'Water flows')
+                ? 'Water flows'
                 : effect === 2
-                  ? tr('Свет в корнях', 'Root alight')
+                  ? 'Root alight'
                   : labels[target]
       $('spellTitle').textContent = heading
       $('spellTitle').style.color = effect || status ? ivory : tint
-      const aim = tr(
-        ['Подними гору', 'Пусти воду по склону', 'Направь разряд по воде'],
-        ['Raise a ridge', 'Send water down the slope', 'Conduct lightning through water'],
-      )[target]
+      const aim = ['Raise a ridge', 'Send water down the slope', 'Conduct lightning through water'][
+        target
+      ]
       const cue =
         teaching >= 0
-          ? tr('Нарисуй свой знак для руны ', 'Draw a new glyph for ') + labels[target]
+          ? 'Draw a new glyph for ' + labels[target]
           : status
-            ? tr('Дневник сохраняет знаки и повтор.', 'Open Journal to save your run.')
+            ? 'Open Journal to save your run.'
             : effect === 1
-              ? tr('Вода ищет путь к корням', 'Water is reaching the roots')
+              ? 'Water is reaching the roots'
               : effect === 2
-                ? tr('Разряд прошёл по воде', 'The current followed the water')
+                ? 'The current followed the water'
                 : !get('running')
                   ? dots
-                    ? tr('Отметь вершины и нажми «Применить»', 'Tap points, then choose Cast')
-                    : tr('Повтори знак одной линией', 'Trace the glyph in one stroke')
+                    ? 'Tap points, then choose Cast'
+                    : 'Trace the glyph in one stroke'
                   : aim
       $('spellCue').textContent = cue
-      $('spellCount').textContent = tr('Верно ', 'Matched ') + get('roundNo') + ' / 9'
+      $('spellCount').textContent = 'Matched ' + get('roundNo') + ' / 9'
       $('fieldNotes').classList.toggle('finished', !!status)
       $('strokeArea').setAttribute('aria-label', heading + ' · ' + cue)
       $('strokeArea').setAttribute('aria-busy', String(!!effect && !status))
       $('seal').disabled = !dots || points.length < 2 || !!effect || !!status
       $('teach').disabled = !!effect || !!status
-      $('teach').textContent =
-        teaching >= 0 ? tr('Отмена', 'Cancel') : tr('Свой знак', 'Teach a glyph')
+      $('teach').textContent = teaching >= 0 ? 'Cancel' : 'Teach a glyph'
       $('teach').setAttribute('aria-pressed', String(teaching >= 0))
     }
     const bed = phone
@@ -232,15 +230,7 @@ export default async function runes(app) {
       channel(app, { x: x - r * 0.8, y: y + r * 0.24, width: r * 1.6, height: r * 0.86 }, t)
       const water = get('leftPool') + '  /  ' + get('rightPool')
       mono(g, water, x, y + r * 0.49, Math.max(13 / app.scale, r * 0.14), ivory, 'center')
-      mono(
-        g,
-        tr('слева  справа', 'left   right'),
-        x,
-        y + r * 0.67,
-        Math.max(10 / app.scale, r * 0.092),
-        gold,
-        'center',
-      )
+      mono(g, 'left   right', x, y + r * 0.67, Math.max(10 / app.scale, r * 0.092), gold, 'center')
       g.restore()
     } else if (teaching < 0) {
       const pts = path(target, x, y, r * 0.615)
@@ -266,12 +256,12 @@ export default async function runes(app) {
     if (after > 0 || (!get('running') && get('last') === -1 && flash === -2)) {
       const message =
         flash === -2
-          ? tr('Не узнал. Повтори медленнее.', 'Try a slower stroke.')
+          ? 'Try a slower stroke.'
           : flash === 2
-            ? tr('Запомнил', 'Learned')
+            ? 'Learned'
             : flash < 0
-              ? tr('Потеря света', 'Light lost')
-              : tr('Верно', 'Matched')
+              ? 'Light lost'
+              : 'Matched'
       txt(g, message, x, foot, 15, flash < 0 ? '#ff9576' : ivory, 'center')
     } else {
       for (let j = 0; j < 3; j++) {
@@ -305,11 +295,8 @@ export default async function runes(app) {
     })
     if (!phone) {
       const note = status
-        ? tr('Лучшая серия ', 'Longest chain ') + get('bestStreak') + ' / 9'
-        : tr(
-            'Свой знак можно задать, выбрав малую руну.',
-            'Select a small rune to teach it your own mark.',
-          )
+        ? 'Longest chain ' + get('bestStreak') + ' / 9'
+        : 'Select a small rune to teach it your own mark.'
       txt(g, note, 36, h - 26, 15, ivory)
     }
   }
@@ -378,13 +365,7 @@ export default async function runes(app) {
         flash = 2
       } else {
         flash = -2
-        app.say(
-          tr(
-            'Нужен более отличимый знак. Предыдущий сохранён.',
-            'Draw a more distinct glyph. The old one is safe.',
-          ),
-          2100,
-        )
+        app.say('Draw a more distinct glyph. The old one is safe.', 2100)
       }
     } else {
       book.cast()
@@ -396,57 +377,38 @@ export default async function runes(app) {
       e.begin()
     }
   }
-  app.button(
-    'again',
-    () => tr('Сначала', 'New trial'),
-    () => {
-      book.start()
-      carry = 0
-      teaching = -1
-      cancel()
-      flash = 0
-      pulse = -4
-    },
-  )
-  app.button('restore', () => tr('Сброс знаков', 'Reset glyphs'), reset)
-  app.button(
-    'memory',
-    () => tr('По памяти', 'Memory'),
-    b => {
-      memory = !memory
-      b.classList.toggle('active', memory)
-      b.setAttribute('aria-pressed', String(memory))
-    },
-  )
-  app.button(
-    'teach',
-    () => tr('Свой знак', 'Teach a glyph'),
-    () => {
-      teaching = teaching < 0 ? get('goal') : -1
-      cancel()
-    },
-  )
-  app.button(
-    'dots',
-    () => tr('По точкам', 'Tap points'),
-    b => {
-      dots = !dots
-      b.classList.toggle('active', dots)
-      b.setAttribute('aria-pressed', String(dots))
-      cancel()
-    },
-  )
-  const seal = app.button('seal', () => tr('Применить', 'Cast'), cast, 'action')
+  app.button('again', 'New trial', () => {
+    book.start()
+    carry = 0
+    teaching = -1
+    cancel()
+    flash = 0
+    pulse = -4
+  })
+  app.button('restore', 'Reset glyphs', reset)
+  app.button('memory', 'Memory', b => {
+    memory = !memory
+    b.classList.toggle('active', memory)
+    b.setAttribute('aria-pressed', String(memory))
+  })
+  app.button('teach', 'Teach a glyph', () => {
+    teaching = teaching < 0 ? get('goal') : -1
+    cancel()
+  })
+  app.button('dots', 'Tap points', b => {
+    dots = !dots
+    b.classList.toggle('active', dots)
+    b.setAttribute('aria-pressed', String(dots))
+    cancel()
+  })
+  const seal = app.button('seal', 'Cast', cast, 'action')
   seal.disabled = true
-  app.hint(() => tr('Девять верных знаков за три жизни', 'Match nine signs with three lives'))
+  app.hint('Match nine signs with three lives')
   c.addEventListener('pointercancel', cancel, true)
   c.addEventListener('pointerleave', () => {
     if (!pen) c.style.cursor = 'default'
   })
   return {
-    language() {
-      statusKey = ''
-    },
     draw,
     reset,
     press,

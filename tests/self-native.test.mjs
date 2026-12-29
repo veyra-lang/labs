@@ -13,13 +13,13 @@ const compiler = createCompiler(readFileSync(new URL('../compiler/veyrac.wasm', 
 const hasCC = !spawnSync('cc', ['--version']).error && !spawnSync('ar', ['-V']).error
 const source = `state n=2
 field data[7]{x:real,y:real}
-view "Проверка \\"??/\\"" = bars(data.x)
+view "Αβγδεζηθ \\"??/\\"" = bars(data.x)
 kernel fn move(dx:real){each p in data{p.x+=dx p.y=p.x/2.0}}
-pub fn прибавить(k:int=1)->int{n+=k return n}
-pub fn main()->int{move(0.5) return прибавить(3)}`
+pub fn πρστυφχψω(k:int=1)->int{n+=k return n}
+pub fn main()->int{move(0.5) return πρστυφχψω(3)}`
 
 function temp(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'veyra library тест '))
+  const dir = mkdtempSync(join(tmpdir(), 'veyra library αβγδ '))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   return name => join(dir, name)
 }
@@ -47,7 +47,7 @@ test('the browser native adapter contains the Veyra module and no JavaScript com
   const fromBundle = bundled.compileC(source, { library: true, prefix: 'play_2' })
   const result = compiler.emitLibrary(source, { prefix: 'play_2' })
   assert.deepEqual(fromBundle, { ...result, manifest: compiler.copyManifest() })
-  assert.equal(fromBundle.manifest.views[0].title, 'Проверка "??/"')
+  assert.equal(fromBundle.manifest.views[0].title, 'Αβγδεζηθ "??/"')
   assert.equal(fromBundle.manifest.library.prefix, 'play_2')
   assert.ok(fromBundle.manifest.compute[0].range.cName.startsWith('play_2_call_'))
   assert.match(fromBundle.header, /int play_2_call_u__/u)

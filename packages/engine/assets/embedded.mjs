@@ -3,20 +3,15 @@ import { assetLimits as limits, fail } from './bounds.mjs'
 function damaged() {
   fail(
     'Invalid embedded glTF. Include the geometry and PNG textures as base64 data in the same file.',
-    'Некорректный glTF. Встрой геометрию и текстуры PNG в этот же файл в формате base64.',
   )
 }
 function external() {
   fail(
     'Only embedded glTF is supported. Choose a self-contained .glb or embed each binary buffer and PNG as base64.',
-    'Выбери один файл .glb или .gltf со встроенными данными. Отдельные .bin и внешние изображения не загружаются.',
   )
 }
 function complex() {
-  fail(
-    'Keep the file below 6 MiB and the model description below 512 KiB.',
-    'Размер файла до 6 МиБ. Описание модели без двоичных данных — до 512 КиБ.',
-  )
+  fail('Keep the file below 6 MiB and the model description below 512 KiB.')
 }
 
 export function packGLB(doc, parts) {

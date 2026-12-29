@@ -88,54 +88,46 @@ export function transcript(module, data) {
 }
 
 export function logPanel(app, live) {
-  const { vm, tr } = app
+  const { vm } = app
   const dialog = document.createElement('dialog')
   dialog.id = 'echo-log'
   dialog.setAttribute('aria-labelledby', 'echo-heading')
-  app.markup(
-    dialog,
-    tr => `<div class="log-row"><strong id="echo-heading">${tr('Журнал эха', 'Echo timeline')}</strong>
-    <button id="echo-close">${tr('Закрыть', 'Close')}</button></div>
+  dialog.innerHTML = `<div class="log-row"><strong id="echo-heading">Echo timeline</strong>
+    <button id="echo-close">Close</button></div>
     <div class="log-row">
-      <button id="echo-live">${tr('Текущая сессия', 'Current session')}</button>
-      <button id="echo-order">${tr('По порядку', 'In order')}</button>
-      <button id="echo-reorder">${tr('Перестановка', 'Reorder')}</button>
+      <button id="echo-live">Current session</button>
+      <button id="echo-order">In order</button>
+      <button id="echo-reorder">Reorder</button>
     </div>
     <div class="log-info">
       <strong id="medium"></strong>
-      <small id="echo-legend">${tr(
-        'Зелёный отрезок показывает время ожидания. Оранжевый ответ пришёл после более нового. Серые строки пока без ответа.',
-        'Green spans show wait time. Orange echoes arrived after a newer reply. Grey rows have no reply yet.',
-      )}</small>
+      <small id="echo-legend">Green spans show wait time. Orange echoes arrived after a newer reply. Grey rows have no reply yet.</small>
     </div>
     <div class="log-row">
-      <button id="echo-start">${tr('В начало', 'Rewind')}</button>
-      <button id="echo-next">${tr('Шаг', 'Step')}</button>
-      <label id="echo-seek">${tr('Ответ', 'Echo')} <input id="echo-cursor" type="range" min="0" step="1"></label>
+      <button id="echo-start">Rewind</button>
+      <button id="echo-next">Step</button>
+      <label id="echo-seek">Echo <input id="echo-cursor" type="range" min="0" step="1"></label>
       <output for="echo-cursor" id="echo-index"></output>
     </div>
-    <div class="log-grid" role="region" aria-label="${tr('Время отправки и получения', 'Send and echo time')}" tabindex="0">
-      <table><thead><tr>${tr(
-        ['№', 'Отправка', 'Ответ', 'Время · мс', 'Статус'],
-        ['ID', 'Sent', 'Echo', 'Time · ms', 'Status'],
-      )
+    <div class="log-grid" role="region" aria-label="Send and echo time" tabindex="0">
+      <table><thead><tr>${['ID', 'Sent', 'Echo', 'Time · ms', 'Status']
         .map(field => `<th>${field}</th>`)
         .join('')}</tr></thead><tbody></tbody></table>
     </div>
     <div id="echo-summary" role="status"></div>
     <div class="log-row">
       <input id="echo-file" type="file" accept=".json,application/json" hidden>
-      <button id="echo-import">${tr('Открыть', 'Open')} JSON</button>
+      <button id="echo-import">Open JSON</button>
       <button id="echo-save" class="action">JSON ↓</button>
-      <a id="echo-example" href="../../network/index.html?loss=1">${tr('Потерять команду', 'Lose a command')}</a>
-    </div>`,
-  )
+      <a id="echo-example" href="../../network/index.html?loss=1">Lose a command</a>
+    </div>`
+
   document.body.append(dialog)
   dialog.onkeydown = ev => ev.stopPropagation()
   const $ = s => dialog.querySelector(s)
-  app.localize(() => {
-    $('#echo-example').href = '../../network/index.html?loss=1' + tr('&lang=ru', '')
-  })
+
+  $('#echo-example').href = '../../network/index.html?loss=1'
+
   const input = $('#echo-cursor')
   let data,
     log,
@@ -173,23 +165,16 @@ export function logPanel(app, live) {
       bar.style.width = (100 * (until - entry.ms)) / max + '%'
       timeline.append(bar)
       row.insertCell().append(timeline)
-      row.insertCell().textContent = !visible
-        ? tr('Ждём', 'Pending')
-        : late
-          ? tr('Устарел', 'Stale')
-          : tr('Принят', 'Accepted')
+      row.insertCell().textContent = !visible ? 'Pending' : late ? 'Stale' : 'Accepted'
       fragment.append(row)
     }
     body.replaceChildren(fragment)
     $('#echo-summary').textContent =
-      tr('Принято ', 'Accepted ') +
+      'Accepted ' +
       accepted +
-      '   ·   ' +
-      tr('Устарело ', 'Stale ') +
+      '   ·   Stale ' +
       stale +
-      (index === log.replies.length && index > 0 && !stale
-        ? tr('   ·   Перестановок нет', '   ·   No reordering')
-        : '')
+      (index === log.replies.length && index > 0 && !stale ? '   ·   No reordering' : '')
   }
   function show(next, imported = false) {
     const fresh = transcript(vm.module, next)
@@ -207,25 +192,16 @@ export function logPanel(app, live) {
     const next = data
     const source =
       next.transport === 'Simulation'
-        ? tr('Модель · без сети', 'Simulation · no network')
+        ? 'Simulation · no network'
         : next.transport === 'MessageChannel'
-          ? tr('MessageChannel · только вкладка', 'MessageChannel · local only')
+          ? 'MessageChannel · local only'
           : next.ordered
-            ? tr('WebRTC · по порядку', 'WebRTC · ordered')
-            : tr('WebRTC · без повторов', 'WebRTC · unordered')
+            ? 'WebRTC · ordered'
+            : 'WebRTC · unordered'
     $('#medium').textContent =
-      (loaded ? tr('Из файла · ', 'From file · ') : '') +
-      source +
-      '   ·   ' +
-      tr('Окно ', 'Window ') +
-      log.rows.length
+      (loaded ? 'From file · ' : '') + source + '   ·   Window ' + log.rows.length
   }
-  app.localize(() => {
-    if (dialog.open && log) {
-      medium()
-      paint()
-    }
-  })
+
   function loadLive() {
     const snapshot = live()
     $('#echo-live').disabled = !snapshot.samples.length
@@ -259,10 +235,8 @@ export function logPanel(app, live) {
       if (token === upload) show(data, true)
     } catch {
       if (token === upload)
-        $('#echo-summary').textContent = tr(
-          'Не удалось открыть журнал. Выбери pulse-trace.json до 128 КиБ.',
-          'Could not read the recording. Choose a pulse-trace.json file up to 128 KiB.',
-        )
+        $('#echo-summary').textContent =
+          'Could not read the recording. Choose a pulse-trace.json file up to 128 KiB.'
     }
   }
   return () => {

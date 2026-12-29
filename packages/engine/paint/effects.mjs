@@ -3,7 +3,7 @@ import { random, mix } from './surface.mjs'
 
 // A pure function of recorded time and seed. Scrubbing back to a tick never
 // depends on requestAnimationFrame frequency or hidden particle history.
-export function effect(g, item, language, reduced = false) {
+export function effect(g, item, reduced = false) {
   const { color, dx, dy, age, duration } = item
   const p = clamp(age / duration, 0, 1)
   if (p >= 1) return
@@ -18,7 +18,7 @@ export function effect(g, item, language, reduced = false) {
     g.font = '800 16px system-ui, sans-serif'
     g.textAlign = 'center'
     g.textBaseline = 'middle'
-    const text = caption(item.text ?? item.label, language, item.value)
+    const text = caption(item.text ?? item.label, item.value)
     const y = reduced ? -16 : -16 - 32 * p
     g.strokeStyle = '#082330bb'
     g.lineWidth = 3

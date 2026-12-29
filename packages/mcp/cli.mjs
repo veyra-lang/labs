@@ -46,7 +46,7 @@ function attachment(flags) {
   })
   function project() {
     try {
-      let room = 1048576 - 3 * (records.length - 1)
+      let room = 2097152 - 3 * (records.length - 1)
       const units = records.map(({ location, name }) => {
         if (realpathSync(location) !== location || !lstatSync(location).isFile()) throw Error()
         const fd = openSync(

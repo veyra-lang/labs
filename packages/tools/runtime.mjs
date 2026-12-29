@@ -21,6 +21,13 @@ export function finite(n) {
 }
 export function floats(to, src) {
   if (src.length > to.length) throw RangeError('Input too long')
+  if (src instanceof Float32Array) {
+    to.set(src)
+    for (let i = 0; i < src.length; i++) {
+      if (!Number.isFinite(to[i])) throw TypeError('Expected a finite number')
+    }
+    return
+  }
   for (let i = 0; i < src.length; i++) {
     const n = finite(src[i])
     if (!Number.isFinite(Math.fround(n))) throw RangeError('Value exceeds Float32 range')

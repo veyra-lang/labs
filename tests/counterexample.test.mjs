@@ -96,14 +96,14 @@ test('edge and generated inputs are identical to the program for all 16 slots', 
 test('shrinking keeps the failure site, handles negative limits, Unicode and CRLF, and leaves original checks untouched', () => {
   const input = `pub fn cap(x: int) -> int = x
  test "prior" { assert true }
- test "unicode { }" for значение in samples(20) {
-    if значение > -1 { continue }
-    assert значение != -100
-    assert cap(значение) > -101
+ test "unicode { }" for αβγδεζηθ in samples(20) {
+    if αβγδεζηθ > -1 { continue }
+    assert αβγδεζηθ != -100
+    assert cap(αβγδεζηθ) > -101
  }`.replaceAll('\n', '\r\n')
   const { replay } = failure(input, 1)
   assert.equal(replay.trial, 4)
-  assert.equal(replay.values.значение, -101)
+  assert.equal(replay.values.αβγδεζηθ, -101)
   assert.equal(replay.result.operator, '>')
   const files = [
     { name: 'a.vey', source: 'test "ok" { assert true }' },

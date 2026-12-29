@@ -16,15 +16,15 @@ const dimensions = [
   [390, 844],
   [320, 568],
 ]
-async function check(browser, width, height, lang) {
+async function check(browser, width, height, legacy) {
   const touch = width < 600
-  const tag = browser.browserType().name() + '-' + width + '-' + lang
+  const tag = browser.browserType().name() + '-' + width + (legacy ? '-legacy' : '-direct')
   const page = await browser.newPage({
     viewport: { width, height },
     isMobile: touch,
     hasTouch: touch,
     acceptDownloads: true,
-    locale: lang === 'ru' ? 'ru-RU' : 'en-US',
+    locale: legacy ? 'en-GB' : 'en-US',
     reducedMotion: 'reduce',
   })
   const issues = []
@@ -81,7 +81,7 @@ async function check(browser, width, height, lang) {
     )
   const original = depthScene()
   try {
-    await page.goto(root + 'studio/index.html#orchard/' + lang)
+    await page.goto(root + 'studio/index.html#orchard' + (legacy ? '/en' : ''))
     await page.locator('#canvas canvas').waitFor()
     await open(Buffer.from(JSON.stringify(original)))
     await pick('rail')
@@ -131,7 +131,7 @@ async function check(browser, width, height, lang) {
     const roundTrip = await download()
     write(join(out, tag + '-3d.json'), roundTrip)
     assert.deepEqual(readScene(roundTrip.toString()), expected)
-    await page.goto(root + 'studio/index.html#midnight/' + lang)
+    await page.goto(root + 'studio/index.html#midnight' + (legacy ? '/en' : ''))
     await page.locator('#canvas canvas').waitFor()
     await open(flat)
     await pick('pine')
@@ -154,7 +154,7 @@ for (const engine of process.argv.includes('--narrow') ? [webkit] : [chromium, w
     for (const [w, h] of dimensions.filter(
       ([w]) => w === 320 || !process.argv.includes('--narrow'),
     ))
-      for (const lang of ['ru', 'en']) await check(browser, w, h, lang)
+      for (const legacy of [true, false]) await check(browser, w, h, legacy)
   } finally {
     await browser.close()
   }

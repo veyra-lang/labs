@@ -8,11 +8,15 @@ Build a game, train a model or test a service with [the Veyra programming langua
 
 Veyra is source-available under the [MIT + NO CLAUDE License](LICENSE). Section 2 excludes Anthropic and related parties. Read the terms before using or sharing the code.
 
-[Make a game](https://veyra-lang.github.io/veyra/studio/start.html) · [Learn Veyra](https://veyra-lang.github.io/veyra/guide/) · [Install](https://veyra-lang.github.io/veyra/install/) · [Explore the demos](https://veyra-lang.github.io/veyra/#gallery) · [Check the benchmarks](https://veyra-lang.github.io/veyra/benchmarks/)
+[Make a game](https://veyra-lang.github.io/veyra/studio/start.html) · [Learn Veyra](https://veyra-lang.github.io/veyra/guide/) · [Install](https://veyra-lang.github.io/veyra/install/) · [Explore the demos](https://veyra-lang.github.io/veyra/#gallery) · [Check the benchmarks](https://veyra-lang.github.io/veyra/benchmarks/) · [Open the cookbook](https://veyra-lang.github.io/veyra/cookbook/)
+
+**Export your first game.** Pick Orchard run in [Studio](https://veyra-lang.github.io/engine/studio/start.html#orchard), choose **Open in editor**, then **Export** and **Play offline**. Open the downloaded `index.html` to play without a server.
 
 ## Three things to try
 
 **Turn a missed jump into a test.** Open [Orchard run](https://veyra-lang.github.io/veyra/studio/#orchard/en), choose **Show a run** and take over before the first gap. Pause and rewind. Under **Export**, save a regression test. The browser and the native test can replay the same inputs.
+
+**[Play 40 examples offline](https://github.com/veyra-lang/labs/releases/download/v0.2.1/veyra-collection-0.2.1.zip).** Extract the archive and open `index.html`. Race a wheel of cheese, build an island, guide a flock or query a table. The [larger Ledger model](https://github.com/veyra-lang/labs/releases/download/v0.2.1/veyra-ledger-local-0.2.1.zip) is a separate download for desktops.
 
 **Find an assistant's mistake.** In [the playground](https://veyra-lang.github.io/veyra/lab/#hello), choose **AI review**. Replace the sum of squares with a plain sum and change the expected result to match. The proposal passes its own test. Veyra also runs the original assertion and shows why it failed. Follow the [walkthrough](https://veyra-lang.github.io/veyra/guide/first-project.html) or open a [trace of a failed write](https://veyra-lang.github.io/veyra/lab/#debug/trace) and inspect the last valid value.
 
@@ -32,14 +36,29 @@ Connect an assistant through the [local MCP bridge](https://veyra-lang.github.io
 - [Make a 2D game](https://veyra-lang.github.io/veyra/guide/game-editor.html). Move a reef in Tidepost or design a mirror puzzle in Prism Foundry. Bind layers to Veyra fields and change keyboard and touch controls.
 - [Build a 3D stage](https://veyra-lang.github.io/veyra/guide/studio.html). Import a model, draw a motion path, set a camera and change a rule during play.
 - [Install Studio](https://veyra-lang.github.io/veyra/install/#studio) in a project directory. On macOS, follow the [Mac app guide](https://veyra-lang.github.io/veyra/guide/studio-app.html) and run `node ./node_modules/@veyra-lang/studio/cli.mjs app -o "Veyra Studio.app"` in that directory. Open the app in Finder. Use Command-B to export the game you are editing.
-- [Ship a desktop game](https://veyra-lang.github.io/veyra/guide/desktop.html). Build a native 2D or 3D game on macOS, replay an input file from the browser or connect a renderer through the portable C11 frame interface.
-- [Use Veyra in Godot 4.8](https://veyra-lang.github.io/veyra/guide/godot.html). Call a native function, import a Studio recording or compare [eight tasks in an exported game](https://veyra-lang.github.io/veyra/benchmarks/godot.html).
+- [Choose a platform](https://veyra-lang.github.io/engine/guide/ports.html). Build a desktop player, generate a mobile project or prepare a local Steam depot with the same recording.
+- [Add a controller](https://veyra-lang.github.io/engine/guide/gamepad.html). Keep a quick jump between frames, adjust stick drift and pause when the controller disconnects.
 - [Race another player](https://veyra-lang.github.io/veyra/studio/rollback.html#en). Rewind a late interception and try a different move. Learn how to [handle delayed input](https://veyra-lang.github.io/veyra/guide/rollback.html).
 - [Compare two runs](https://veyra-lang.github.io/veyra/guide/compare.html). Replay the same attempt against an edit, find the first difference and save a test that reproduces it.
 
 The [engine](packages/engine) and [Studio](packages/studio) install separately. A published game can be a single HTML file. The editor also exports the complete source project and a headless replay for a native build.
 
 [Find a slow frame](https://veyra-lang.github.io/veyra/benchmarks/frames.html#tidepost). Choose **Jump to peak** and **Play from here** to take the controls at that tick. A game built on macOS from your own recording supports `--capture take`. Open the resulting images and timings on the same page. They stay on your machine.
+
+## Start from a working scene
+
+[![A wooden bridge over the new canal at Cala Luma](web/covers/canal.jpg)](https://veyra-lang.github.io/veyra/cookbook/)
+
+The [cookbook](https://veyra-lang.github.io/veyra/cookbook/) shows the running village beside the function that changes it. Try a canal, a courtyard or a terrace. Each edit comes with the whole program and a short task for an agent.
+
+| Change | Open | What to check |
+| --- | --- | --- |
+| Make a jump easier | [Replay the landing](https://veyra-lang.github.io/veyra/cookbook/#jump-window) | Which button timings still clear the gap? |
+| Keep a shadow under a ring | [Compare two frames](https://veyra-lang.github.io/veyra/cookbook/#lighting-occlusion) | Is the open floor still bright? |
+| Train on a flight | [Teach the pilot](https://veyra-lang.github.io/veyra/cookbook/#pilot-learning) | Does it fly through the gates in a new wind? |
+| Analyse local orders | [Open Ledger](https://veyra-lang.github.io/veyra/ledger/) | Which rows contributed to the answer? |
+| Cap the particle pool | [Check a failed allocation](https://veyra-lang.github.io/veyra/cookbook/#storage-ceiling) | Did the old particles survive? |
+| Discard an expired request | [Count queued calls](https://veyra-lang.github.io/veyra/cookbook/#queue-time) | Did an old request reach the handler? |
 
 ## Update 65,536 stars
 
@@ -147,7 +166,7 @@ The [install page](https://veyra-lang.github.io/veyra/install/) builds an npm co
 | --- | --- |
 | [@veyra-lang/veyra](src) | Compiler, runtime, native backend, formatter, test coverage, language server, snapshots, weights and voxel helpers |
 | [@veyra-lang/mcp](packages/mcp) | Local [agent tools](https://veyra-lang.github.io/veyra/guide/mcp.html) for syntax, 34 starters, tests, traces, code review and input replay |
-| [@veyra-lang/engine](packages/engine) | Fixed-step simulation, scene graph, replay, physics and a Three.js terrain adapter |
+| [@veyra-lang/engine](packages/engine) | Fixed-step simulation, replay, physics and a WebGL 2 renderer with editable terrain |
 | [@veyra-lang/studio](packages/studio) | Scene editor, playable HTML export and command-line builds |
 | [@veyra-lang/build](packages/build) | Web development server, hot updates and static production builds |
 | [@veyra-lang/shader](packages/shader) | Emit a GLSL function for WebGL 2 from checked Veyra |
@@ -182,7 +201,7 @@ To work from the [source checkout](https://github.com/veyra-lang/labs), install 
 
 Use [the editor and assistant guide](https://veyra-lang.github.io/veyra/guide/assistants.html) for the VS Code package and machine-readable diagnostics. Read the [security notes](https://veyra-lang.github.io/veyra/guide/security.html) before running user-supplied code. This is a preview release. Archive formats, compiler APIs and language syntax may change.
 
-The [separate renderer comparison](https://veyra-lang.github.io/veyra/benchmarks/dom.html) measures nine list updates in Chromium and WebKit. It records both the cost and the number of moved elements. The [memory report](results/memory.json) measures thirteen stress workloads and separates buffer capacity from process memory.
+The [separate renderer comparison](https://veyra-lang.github.io/veyra/benchmarks/dom.html) measures nine list updates in Chromium and WebKit. It records both the cost and the number of moved elements. [Follow a particle burst](https://veyra-lang.github.io/veyra/benchmarks/pools.html) across ten runtimes, then compare how sixteen memory models handle growth, sharing and invalidation. The [memory report](results/memory.json) measures thirteen stress workloads and separates buffer capacity from process memory.
 
 ## Design constraints
 

@@ -35,16 +35,17 @@ async function run(id, width) {
   const height = matrix[width],
     mobile = width <= 900,
     stage = all.indexOf(id) < 3
-  const language = visual ? (args.includes('--ru') ? 'ru' : 'en') : mobile ? 'ru' : 'en'
-  const tag = engine.name() + '-' + id + '-' + width + (visual ? '-' + language : '')
-  const start = 'studio/' + (stage ? 'index' : 'play') + '.html#' + id + '/' + language
+  const routeMode = (visual ? args.includes('--legacy') : mobile) ? 'legacy' : 'direct'
+  const tag = engine.name() + '-' + id + '-' + width + (visual ? '-' + routeMode : '')
+  const start =
+    'studio/' + (stage ? 'index' : 'play') + '.html#' + id + (routeMode === 'legacy' ? '/zz' : '')
   const page = await browser.newPage({
     viewport: { width, height },
     hasTouch: mobile,
     isMobile: mobile,
     acceptDownloads: true,
     permissions: [],
-    locale: language === 'ru' ? 'ru-RU' : 'en-US',
+    locale: routeMode === 'legacy' ? 'de-DE' : 'en-US',
   })
   const result = { id, width, height, engine: engine.name(), checks: [], errors: [] }
   const bad = message => result.errors.push(String(message).slice(0, 440))

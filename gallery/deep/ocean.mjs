@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../../packages/engine/render/index.mjs'
 import { rng } from '../paint.mjs'
 
 const water = `
@@ -128,25 +128,25 @@ function tentacles() {
       if (j < 65) idx.push(n, n + 1, n + 2, n + 1, n + 2, n + 3)
     }
   }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(v, 3))
-  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  geo.setAttribute('spec', new T.Float32BufferAttribute(spec, 4))
+  const geo = new R.Geometry()
+  geo.setAttribute('position', new R.FloatAttribute(v, 3))
+  geo.setAttribute('uv', new R.FloatAttribute(uv, 2))
+  geo.setAttribute('spec', new R.FloatAttribute(spec, 4))
   geo.setIndex(idx)
   return geo
 }
 export function ocean(app) {
   const { c, a, get } = app
-  const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(54, 1, 0.1, 55)
-  const renderer = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: false })
+  const scene = new R.Scene(),
+    camera = new R.Perspective(54, 1, 0.1, 55)
+  const renderer = new R.Renderer({ canvas: c, antialias: true, alpha: false })
   const seconds = { value: 0 },
     light = { value: 1 },
     aspect = { value: 1 },
     azimuth = { value: 0 }
-  const wall = new T.Mesh(
-    new T.PlaneGeometry(2, 2),
-    new T.ShaderMaterial({
+  const wall = new R.Mesh(
+    R.plane(2, 2),
+    new R.Program({
       uniforms: { seconds, light, aspect, azimuth },
       depthTest: false,
       depthWrite: false,
@@ -160,15 +160,15 @@ export function ocean(app) {
   const rand = rng(73001),
     p = []
   for (let i = 0; i < 8300; i++) p.push(rand() * 43 - 21, rand() * 25 - 12, rand() * -25)
-  const dust = new T.BufferGeometry()
-  dust.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+  const dust = new R.Geometry()
+  dust.setAttribute('position', new R.FloatAttribute(p, 3))
   scene.add(
-    new T.Points(
+    new R.Points(
       dust,
-      new T.ShaderMaterial({
+      new R.Program({
         uniforms: { seconds, light },
         transparent: true,
-        blending: T.AdditiveBlending,
+        blending: 'add',
         depthWrite: false,
         vertexShader: `varying float bright; uniform float seconds;
       void main(){
@@ -186,11 +186,11 @@ export function ocean(app) {
       }),
     ),
   )
-  const shell = new T.PlaneGeometry(2, 2, 112, 30),
+  const shell = R.plane(2, 2, 112, 30),
     veils = tentacles()
-  const halo = new T.PlaneGeometry(7.5, 7.5)
+  const halo = R.plane(7.5, 7.5)
   const pods = Array.from({ length: 9 }, (_, i) => {
-    const node = new T.Group(),
+    const node = new R.Group(),
       kind = i % 3
     const uniforms = {
       seconds,
@@ -198,7 +198,7 @@ export function ocean(app) {
       opacity: { value: 1 },
       kind: { value: kind },
       tint: {
-        value: new T.Vector3(
+        value: new R.Vec3(
           ...[
             [0.13, 0.91, 1],
             [1, 0.36, 0.225],
@@ -210,16 +210,15 @@ export function ocean(app) {
     const common = {
       uniforms,
       transparent: true,
-      side: T.DoubleSide,
+      side: 'both',
       depthWrite: false,
-      blending: T.AdditiveBlending,
+      blending: 'add',
     }
     function mesh(geo, vs, fs) {
-      const obj = new T.Mesh(
+      const obj = new R.Mesh(
         geo,
-        new T.ShaderMaterial({ ...common, vertexShader: vs, fragmentShader: fs }),
+        new R.Program({ ...common, vertexShader: vs, fragmentShader: fs }),
       )
-      obj.material.forceSinglePass = true
       obj.frustumCulled = false
       node.add(obj)
     }
@@ -238,14 +237,14 @@ export function ocean(app) {
   })
   // Delayed light packets follow the simulation's predecessor links.
   // Draw only the short luminous train between two active neighbours.
-  const packets = new T.BufferGeometry()
-  const centres = new T.BufferAttribute(new Float32Array(9 * 8 * 3), 3).setUsage(T.DynamicDrawUsage)
+  const packets = new R.Geometry()
+  const centres = new R.Attribute(new Float32Array(9 * 8 * 3), 3).setUsage(R.DynamicDrawUsage)
   packets.setAttribute('position', centres)
-  const motes = new T.Points(
+  const motes = new R.Points(
     packets,
-    new T.ShaderMaterial({
+    new R.Program({
       transparent: true,
-      blending: T.AdditiveBlending,
+      blending: 'add',
       depthWrite: false,
       vertexShader: `void main(){
       vec4 p=modelViewMatrix*vec4(position,1.);

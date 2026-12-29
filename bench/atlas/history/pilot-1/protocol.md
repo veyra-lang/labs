@@ -1,0 +1,11 @@
+# Independent review plan for the Atlas
+
+Recorded before opening the rebuilt measurements or binaries. This is a fixed correctness exercise, separate from the timing protocol.
+
+1. Keep the 120 executable cases, source generator, target binaries, published inputs, target flags and timing order unchanged. Record SHA-256 values before a completed run and verify again afterwards.
+2. Use eight distinct pairs of 4,096-byte inputs. Include all zeros on both sides, all 255 values on both sides, a seeded independent stream, tied pairs, runs crossing vector and raster edges, a nonsymmetric 64 by 64 lattice, text with line and quote boundaries, and a signal whose regular prefixes are interrupted by isolated changes. Floating vectors use byte values divided by 256. Do not remove failures after observing results.
+3. For each task, compare the Python reference with a second implementation, using a distinct construction wherever possible. Document cases where arithmetic order or branch conventions deliberately match. Require exact integers. For finite real values retain the published relative/absolute envelope and report all bit differences, including signed zeros. Check scratch memory, residual entries and immutable inputs separately.
+4. Examine the compiler source for name, location and data dispatch. Change task and buffer names without changing the operations. Compare optimized output and scalar output. Look for special treatment of public array sizes, loop widths, literals, source order or branch distributions. Report these as tested boundaries, without claiming their absence in general.
+5. Check every peer binary that can consume independent inputs. Use recorded digest matches for an exact-build claim and state explicitly when a separate control build is needed. Avoid external services and keep all drivers outside the timed code.
+6. Apply a single decision rule to all 120 tasks. Summarize unfavorable as well as favorable outcomes, changes between the four published input distributions and cases in which the interval crosses one. Use the paired intervals for the exact comparison described. The family of tasks is not a random sample of real applications.
+7. Record the procedure, old-protocol limitations and a complete task-by-task inspection. Publish small reports, with no machine-specific paths or local binaries.

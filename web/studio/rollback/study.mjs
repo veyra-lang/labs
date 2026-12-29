@@ -39,80 +39,48 @@ export function study(api, original) {
       (_, a, b) => a + encoded(api.source) + b,
     )
   const action = value =>
-    tr(
-      [
-        'Keep lane|Лететь прямо',
-        'Switch|Смена круга',
-        'Dash|Рывок',
-        'Switch and dash|Смена круга и рывок',
-      ][value] ?? String(value),
-    )
+    tr(['Keep lane', 'Switch', 'Dash', 'Switch and dash'][value] ?? String(value))
   function showLesson(after) {
     const sample = after ? demo.after : demo.before
     $('corrected').setAttribute('aria-pressed', String(after))
     $('predicted').setAttribute('aria-pressed', String(!after))
     $('lessonScore').textContent = line(sample)
     $('lessonText').textContent =
-      tr(
-        after
-          ? demo.after.values.interception === -1
-            ? 'Your dash avoided the interception. Both games now agree on the score.|Твой рывок помог сохранить искру. Обе игры показывают один счёт.'
-            : 'Player 2 switched lanes and dashed on tick 8. The move arrived at tick 24. Replaying from tick 8 transfers the spark on tick |Игрок 2 сменил круг и ускорился на шаге 8. Команда пришла на шаге 24. При пересчёте искра меняет владельца на шаге '
-          : 'On tick 24 your game still expects player 2 to stay on the outer lane. The first spark looks like yours.|На шаге 24 игра ещё ожидает, что второй мотылёк останется на внешнем круге. Первая искра пока у тебя.',
-      ) +
+      (after
+        ? demo.after.values.interception === -1
+          ? 'Your dash avoided the interception. Both games now agree on the score.'
+          : 'Player 2 switched lanes and dashed on tick 8. The move arrived at tick 24. Replaying from tick 8 transfers the spark on tick '
+        : 'On tick 24 your game still expects player 2 to stay on the outer lane. The first spark looks like yours.') +
       (after && demo.after.values.interception !== -1 ? demo.after.values.interception + '.' : '')
     $('lessonProof').textContent =
       (after
-        ? tr('Replayed ticks |Пересчитано шагов ') +
-          demo.report.replayed +
-          ' · ' +
-          tr('Both checksums |Обе суммы ')
-        : tr('Unconfirmed checksum |Сумма прогноза ')) + idText(sample.hash)
+        ? 'Replayed ticks ' + demo.report.replayed + ' · ' + 'Both checksums '
+        : 'Unconfirmed checksum ') + idText(sample.hash)
     const own = demo.live
     $('realMove').hidden = !api.correction
-    $('realMove').textContent = tr(
-      own
-        ? 'Return to the example|К примеру с перехватом'
-        : 'See a correction from your race|Посмотреть откат в своей игре',
-    )
-    $('lessonSave').textContent = tr(
-      own
-        ? 'Save confirmed inputs|Сохранить подтверждённые ходы'
-        : 'Save test recording|Сохранить проверку',
-    )
+    $('realMove').textContent = own ? 'Return to the example' : 'See a correction from your race'
+    $('lessonSave').textContent = own ? 'Save confirmed inputs' : 'Save test recording'
     $('lessonSave').disabled = own && !api.recording()?.tick
-    $('lessonHeading').textContent = tr(
-      own ? 'Your last correction|Откат в твоей игре' : 'A late interception|Поздний перехват',
-    )
+    $('lessonHeading').textContent = own ? 'Your last correction' : 'A late interception'
     $('counterLabel').hidden = !!own
     $('response').hidden = own || !$('counter').checked
     if (own) {
       const r = demo.report
       $('lessonText').textContent =
-        tr('Player |Игрок ') +
+        'Player ' +
         (r.seat + 1) +
-        tr(', tick |, шаг ') +
+        ', tick ' +
         r.rewind +
         '. ' +
         (after
-          ? tr('Received input |Пришедшая команда — ') +
-            action(r.actual) +
-            tr('. Replayed ticks |. Пересчитано шагов ') +
-            r.replayed
-          : tr('Predicted input |Ожидаемая команда — ') + action(r.previous)) +
+          ? 'Received input ' + action(r.actual) + '. Replayed ticks ' + r.replayed
+          : 'Predicted input ' + action(r.previous)) +
         '.'
       $('lessonProof').textContent =
-        tr('Tick |Шаг ') +
-        sample.tick +
-        ' · ' +
-        tr('Checksum |Контрольная сумма ') +
-        idText(sample.hash)
+        'Tick ' + sample.tick + ' · ' + 'Checksum ' + idText(sample.hash)
     }
     $('studyRing').style.aspectRatio = own ? '1 / 1' : '390 / 320'
-    $('studyRing').setAttribute(
-      'aria-label',
-      tr('Tick |Шаг ') + sample.tick + tr('. Score |. Счёт ') + line(sample),
-    )
+    $('studyRing').setAttribute('aria-label', 'Tick ' + sample.tick + '. Score ' + line(sample))
     scene.draw(sample, {
       lesson: !own,
       seat: own ? demo.seat : 0,
@@ -158,15 +126,15 @@ export function study(api, original) {
     $('cursor').value = String(tick)
     $('cursorText').textContent = tick + ' / ' + view.length
     $('reviewScore').textContent = line(s)
-    $('replayRing').setAttribute('aria-label', tr('Score |Счёт ') + line(s))
-    $('reviewProof').textContent = tr('State checksum |Контрольная сумма ') + idText(s.hash)
+    $('replayRing').setAttribute('aria-label', 'Score ' + line(s))
+    $('reviewProof').textContent = 'State checksum ' + idText(s.hash)
     $('single').disabled = tick === view.length
     $('raceFromHere').disabled = api.online || tick >= record.frames
   }
   function move(on) {
     cancelAnimationFrame(frame)
     playing = on
-    $('playback').textContent = tr(playing ? 'Pause|Пауза' : 'Play|Играть')
+    $('playback').textContent = playing ? 'Pause' : 'Play'
     if (!on) return
     if (view.tick === view.length) seek(0)
     at = performance.now()
@@ -238,35 +206,24 @@ export function study(api, original) {
               change.right,
           )
         note.textContent =
-          tr('First different input on tick |Команды впервые различаются на шаге ') +
+          'First different input on tick ' +
           tick +
           '.\n' +
           inputs
-            .map(
-              i =>
-                tr('Player |Игрок ') +
-                (i.seat + 1) +
-                ' · ' +
-                action(i.left) +
-                ' → ' +
-                action(i.right),
-            )
+            .map(i => 'Player ' + (i.seat + 1) + ' · ' + action(i.left) + ' → ' + action(i.right))
             .join('\n') +
-          tr('\nChanged values |\nИзменилось значений ') +
+          '\nChanged values ' +
           changed +
           '.\n' +
           effects.join('\n')
       } else
         note.textContent =
-          tr(
-            result.identical
-              ? 'Same commands and outcome.|Команды и результат совпадают.'
-              : 'The shorter recording matches through tick |Более короткая запись совпадает до шага ',
-          ) + (result.identical ? '' : result.equalThrough + '.')
+          (result.identical
+            ? 'Same commands and outcome.'
+            : 'The shorter recording matches through tick ') +
+          (result.identical ? '' : result.equalThrough + '.')
     } catch {
-      note.textContent = tr(
-        'Select a verified recording with the same rules and player count.|Выбери проверенный повтор с теми же правилами и числом игроков.',
-      )
+      note.textContent = 'Select a verified recording with the same rules and player count.'
     }
     note.hidden = false
     note.scrollIntoView({ block: 'nearest' })
@@ -286,12 +243,8 @@ export function study(api, original) {
     const current = api.recording()
     $('saveMatch').disabled = !current?.tick
     $('fileStatus').textContent = current?.tick
-      ? tr('Recorded through tick |Записано до шага ') +
-        current.tick +
-        tr('. Predicted input is excluded.|. Прогнозы в файл не входят.')
-      : tr(
-          'Play a round or open a recording made with the same rules.|Начни игру или открой запись партии с теми же правилами.',
-        )
+      ? 'Recorded through tick ' + current.tick + '. Predicted input is excluded.'
+      : 'Play a round or open a recording made with the same rules.'
   }
   $('saveMatch').onclick = () => packet(api.recording())
   $('openMatch').onclick = () => $('recordFile').click()
@@ -306,12 +259,8 @@ export function study(api, original) {
     } catch (error) {
       $('fileError').textContent =
         error.code === 'game'
-          ? tr(
-              'This recording uses different rules. Open the matching game first.|Для этого повтора нужна игра с теми же правилами.',
-            )
-          : tr(
-              'Recording check failed. Choose an unchanged Lantern Circuit JSON file up to 64 kB.|Повтор не прошёл проверку. Выбери неизменённый файл JSON до 64 кБ из этой игры.',
-            )
+          ? 'This recording uses different rules. Open the matching game first.'
+          : 'Recording check failed. Choose an unchanged Lantern Circuit JSON file up to 64 kB.'
     }
   }
   $('standalone').onclick = () => save('lantern.html', page(), 'text/html')
@@ -332,10 +281,8 @@ export function study(api, original) {
     open('rulesEditor')
     $('sourceCode').value = api.source
     $('sourceNote').textContent = api.online
-      ? tr('Leave the room before editing.|Для правки сначала выйди из комнаты.')
-      : tr(
-          'A successful change starts a new practice round. Save your old inputs first.|После успешной проверки начнётся новая тренировка. Сначала сохрани старую запись.',
-        )
+      ? 'Leave the room before editing.'
+      : 'A successful change starts a new practice round. Save your old inputs first.'
     $('sourceError').textContent = ''
     $('applySource').disabled = $('restoreSource').disabled = $('sourceCode').readOnly = api.online
   }
@@ -349,13 +296,9 @@ export function study(api, original) {
     } catch (error) {
       const lines = $('sourceCode').value.split('\n').length
       const end = error.line > lines
-      const at = end
-        ? tr('Check braces near the end. |Проверь скобки в конце файла. ')
-        : error.line
-          ? tr('Line |Строка ') + error.line + '. '
-          : ''
+      const at = end ? 'Check braces near the end. ' : error.line ? 'Line ' + error.line + '. ' : ''
       const detail = error.message.startsWith('Expected a name')
-        ? tr('Expected a name.|Нужно имя.')
+        ? 'Expected a name.'
         : error.message
       const label = $('sourceError')
       label.textContent = at + detail

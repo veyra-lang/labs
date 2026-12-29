@@ -22,7 +22,7 @@ const dark = '#342028',
 const bit = (a, i) => (a[i >> 5] >>> (i & 31)) & 1
 export default function make(app) {
   document.body.classList.add('loom')
-  const { a, e, get, tr, g } = app
+  const { a, e, get, g } = app
   let colors = 0,
     preset = 0,
     mirror = false,
@@ -95,16 +95,10 @@ export default function make(app) {
     })
     undo.disabled = false
   }
-  const choices = (ru, en) => {
-    const labels = app.labels(ru, en)
-    return labels.map((_, i) => [i, () => labels[i]])
-  }
+  const choices = labels => labels.map((label, index) => [index, label])
   const choice = app.select(
     'pattern',
-    choices(
-      ['Ромбы', 'Саржа', 'Рогожка', 'Сатин', 'Полотно', 'Крест'],
-      ['Diamonds', 'Twill', 'Basket', 'Satin', 'Plain', 'Cross'],
-    ),
+    choices(['Diamonds', 'Twill', 'Basket', 'Satin', 'Plain', 'Cross']),
     v => {
       remember()
       preset = +v
@@ -112,97 +106,69 @@ export default function make(app) {
     },
   )
   const custom = new Option('', -1)
-  app.localize(() => {
-    custom.textContent = tr('Свой узор', 'Custom')
-  })
+
+  custom.textContent = 'Custom'
+
   custom.disabled = true
   choice.add(custom)
   const customize = () => {
     preset = -1
     choice.value = '-1'
   }
-  const dye = app.select(
-    'dye',
-    choices(['Марена', 'Индиго', 'Лайм', 'Глина'], ['Madder', 'Indigo', 'Lime', 'Clay']),
-    v => {
-      colors = +v
-      dirty = true
-    },
-  )
-  const symmetry = app.button(
-    'mirror',
-    () => tr('Зеркало', 'Mirror'),
-    b => {
-      mirror = !mirror
-      b.classList.toggle('active', mirror)
-      b.setAttribute('aria-pressed', String(mirror))
-    },
-  )
-  app.localize(() => {
-    choice.setAttribute('aria-label', tr('Узор', 'Pattern'))
+  const dye = app.select('dye', choices(['Madder', 'Indigo', 'Lime', 'Clay']), v => {
+    colors = +v
+    dirty = true
   })
-  app.localize(() => {
-    dye.setAttribute('aria-label', tr('Цвета нитей', 'Thread colours'))
+  const symmetry = app.button('mirror', 'Mirror', b => {
+    mirror = !mirror
+    b.classList.toggle('active', mirror)
+    b.setAttribute('aria-pressed', String(mirror))
   })
+
+  choice.setAttribute('aria-label', 'Pattern')
+
+  dye.setAttribute('aria-label', 'Thread colours')
+
   const zoom = app.select(
     'zoom-grid',
-    choices(
-      ['Вся сетка', 'Верх слева', 'Верх справа', 'Низ слева', 'Низ справа'],
-      ['Full grid', 'Top left', 'Top right', 'Lower left', 'Lower right'],
-    ),
+    choices(['Full grid', 'Top left', 'Top right', 'Lower left', 'Lower right']),
     () => {
       painting = false
       dirty = true
     },
   )
-  app.localize(() => {
-    zoom.setAttribute('aria-label', tr('Увеличить часть узора', 'Zoom into pattern'))
-  })
+
+  zoom.setAttribute('aria-label', 'Zoom into pattern')
+
   // The editing window only changes the mapping from touches to the draft.
   // Mirroring and all exports always operate on all 256 crossings.
   const side = () => (zoom.value === '0' ? 16 : 8)
   const left = () => (Number(zoom.value) > 0 && +zoom.value % 2 === 0 ? 8 : 0)
   const top = () => (+zoom.value > 2 ? 8 : 0)
-  app.button(
-    'invert',
-    () => tr('Инверсия', 'Invert'),
-    () => {
-      remember()
-      e.invert()
-      customize()
-    },
-  )
-  const undo = app.button(
-    'undo',
-    () => tr('Назад', 'Undo'),
-    () => {
-      if (!history.length) return
-      const before = history.pop()
-      preset = before.preset
-      choice.value = preset
-      a.warp.set(before.warp)
-      a.threading.set(before.threading)
-      e.shafts.value = before.shafts
-      e.automatic.value = before.automatic
-      undo.disabled = !history.length
-      e.inspect()
-    },
-  )
-  const limit = app.range(
-    'limit',
-    () => tr('Протяжка', 'Float limit'),
-    2,
-    12,
-    5,
-    1,
-    v => {
-      e.limit.value = v
-      e.inspect()
-    },
-  )
+  app.button('invert', 'Invert', () => {
+    remember()
+    e.invert()
+    customize()
+  })
+  const undo = app.button('undo', 'Undo', () => {
+    if (!history.length) return
+    const before = history.pop()
+    preset = before.preset
+    choice.value = preset
+    a.warp.set(before.warp)
+    a.threading.set(before.threading)
+    e.shafts.value = before.shafts
+    e.automatic.value = before.automatic
+    undo.disabled = !history.length
+    e.inspect()
+  })
+  const limit = app.range('limit', 'Float limit', 2, 12, 5, 1, v => {
+    e.limit.value = v
+    e.inspect()
+  })
   app.button(
     'draft-open',
-    () => tr('План станка', 'Lift plan'),
+    'Lift plan',
     loomPanel(app, { remember, customize, palette: () => palettes[colors] }),
     'action',
   )
@@ -245,7 +211,7 @@ export default function make(app) {
       sh = phone ? h - my - 53 : width
     title(
       g,
-      count === 16 ? tr('Переплетение', 'Drawdown') : tr('Часть 8 × 8', 'Detail 8 × 8'),
+      count === 16 ? 'Drawdown' : 'Detail 8 × 8',
       x,
       y - (phone ? 28 : 51),
       phone ? 21 : 34,
@@ -255,14 +221,14 @@ export default function make(app) {
     const status = get('clashes') ? '   × ' + get('clashes') : ''
     mono(
       g,
-      tr('Рам ', 'Shafts ') + capacity + status,
+      'Shafts ' + capacity + status,
       x + width,
       y - (phone ? 25 : 50),
       phone ? 14 : 15,
       get('clashes') ? '#9c2440' : dark,
       'right',
     )
-    title(g, tr('Образец', 'Cloth'), mx, my - (phone ? 29 : 51), phone ? 22 : 34, dark)
+    title(g, 'Cloth', mx, my - (phone ? 29 : 51), phone ? 22 : 34, dark)
     for (let j = 0; j < 2; j++)
       rect(g, mx + sw - 54 + 28 * j, my - (phone ? 40 : 63), 23, 23, palette[j], 12, '#48302266')
     for (let j = 0; j < count; j++) {
@@ -335,24 +301,18 @@ export default function make(app) {
       )
     }
     const warn = get('full')
-      ? tr('Нить без зацепления', 'Unbound thread')
+      ? 'Unbound thread'
       : get('broken')
-        ? get('broken') + tr(' пересечений в зоне риска', ' flagged crossings')
-        : tr('В пределах лимита', 'Within limit')
-    const report =
-      tr('Макс. протяжка ', 'Longest float ') + get('longest') + (get('full') ? '+' : '')
+        ? get('broken') + ' flagged crossings'
+        : 'Within limit'
+    const report = 'Longest float ' + get('longest') + (get('full') ? '+' : '')
     if (phone) mono(g, report + ' · ' + warn, w / 2, h - 21, 14, dark, 'center')
     else {
       txt(
         g,
-        tr(
-          get('clashes')
-            ? '× Исправь заправку в плане станка.'
-            : 'Рисуй по сетке. Тёмная клетка поднимает нить.',
-          get('clashes')
-            ? '× Open Lift plan to resolve the threading.'
-            : 'Click or drag. A dark square lifts the warp.',
-        ),
+        get('clashes')
+          ? '× Open Lift plan to resolve the threading.'
+          : 'Click or drag. A dark square lifts the warp.',
         x,
         y + width + 50,
         15,
@@ -384,9 +344,6 @@ export default function make(app) {
   }
   reset()
   return {
-    language() {
-      dirty = true
-    },
     draw,
     reset,
     get grid() {

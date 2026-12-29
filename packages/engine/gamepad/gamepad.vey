@@ -1,0 +1,142 @@
+// Input for a standard-mapped controller. A new instance owns one player's
+// history. Axes point right and down. Edge events survive until a fixed step.
+const LT = 64
+const RT = 128
+const UP = 4096
+const DOWN = 8192
+const LEFT = 16384
+const RIGHT = 32768
+const ARROWS = UP | DOWN | LEFT | RIGHT
+
+state leftX = .0
+state leftY = .0
+state rightX = .0
+state rightY = .0
+state leftTrigger = .0
+state rightTrigger = .0
+state down = 0
+state pressed = 0
+state released = 0
+state move = 0
+state pendingPress = 0
+state pendingRelease = 0
+state pendingMove = 0
+state direction = 0
+state muted = 0
+state waitNeutral = false
+
+// Remove a circle of drift. Keeping the original direction avoids diagonal
+// bias. A square stick gate still produces at most unit speed.
+fn scaleStick(x: real, y: real, zone: real) -> real {
+    let radius = sqrt(x * x + y * y)
+    if radius <= zone {
+        return .0
+    }
+    return min(1.0, (radius - zone) / (1.0 - zone)) / radius
+}
+
+fn trigger(raw: real, zone: real) -> real =
+    clamp((raw - zone) / (1.0 - zone), .0, 1.0)
+
+fn button(value: real, previous: int, flag: int) -> int =
+    value >= ((previous & flag) != 0 ? .37 : .56) ? flag : 0
+
+pub fn consume() {
+    pendingPress = 0
+    pendingRelease = 0
+    pendingMove = 0
+}
+
+// Confirming a menu should never also jump. Keep the sticks and analogue
+// triggers responsive while the player releases the confirmation button.
+pub fn consumeButtons() -> bool {
+    muted = muted | down
+    down = 0
+    pressed = 0
+    released = 0
+    move = 0
+    consume()
+    return leftX != .0 || leftY != .0 || rightX != .0 || rightY != .0 ||
+        leftTrigger != .0 || rightTrigger != .0
+}
+
+pub fn reset(requireNeutral: bool) {
+    leftX = .0
+    leftY = .0
+    rightX = .0
+    rightY = .0
+    leftTrigger = .0
+    rightTrigger = .0
+    down = 0
+    pressed = 0
+    released = 0
+    move = 0
+    direction = 0
+    muted = 0
+    waitNeutral = requireNeutral
+    consume()
+}
+
+// A direction is a menu step only on crossing its high threshold. Keep
+// the previous axis until the thumb passes through the lower threshold.
+fn navigation(x: real, y: real, arrows: int) -> int {
+    if arrows != 0 {
+        return arrows
+    }
+    if button(-x, direction, LEFT) != 0 && (direction & LEFT) != 0 {
+        return LEFT
+    }
+    if button(x, direction, RIGHT) != 0 && (direction & RIGHT) != 0 {
+        return RIGHT
+    }
+    if button(-y, direction, UP) != 0 && (direction & UP) != 0 {
+        return UP
+    }
+    if button(y, direction, DOWN) != 0 && (direction & DOWN) != 0 {
+        return DOWN
+    }
+    if abs(x) > abs(y) {
+        return button(abs(x), 0, x < .0 ? LEFT : RIGHT)
+    }
+    return button(abs(y), 0, y < .0 ? UP : DOWN)
+}
+
+pub fn sample(bits: int, x: real, y: real, u: real, v: real,
+    lt: real, rt: real, zone: real, triggerZone: real) -> bool {
+    let dead = clamp(zone, .0, .9)
+    let noise = clamp(triggerZone, .0, .9)
+    let pad = bits & ARROWS
+    let a = pad == 0 ? x : real(int((pad & RIGHT) != 0) - int((pad & LEFT) != 0))
+    let b = pad == 0 ? y : real(int((pad & DOWN) != 0) - int((pad & UP) != 0))
+    let left = scaleStick(a, b, dead)
+    let right = scaleStick(u, v, dead)
+    let l = trigger(lt, noise)
+    let r = trigger(rt, noise)
+    let previous = down | muted
+    let raw = (bits & (65535 ^ LT ^ RT)) | button(l,
+        previous, LT) | button(r, previous, RT)
+    muted = raw & muted
+    let keys = raw ^ muted
+    let active = keys != 0 || left > .0 || right > .0 || l > .0 || r > .0
+    if waitNeutral {
+        waitNeutral = active
+        return false
+    }
+    leftX = left > .0 ? a * left : .0
+    leftY = left > .0 ? b * left : .0
+    rightX = right > .0 ? u * right : .0
+    rightY = right > .0 ? v * right : .0
+    leftTrigger = l
+    rightTrigger = r
+    let change = keys ^ down
+    pressed = change & keys
+    released = change & down
+    down = keys
+    let next = navigation(leftX, leftY, pad)
+    move = (next ^ direction) & next
+    direction = next
+    pendingPress = pendingPress | pressed
+    pendingRelease = pendingRelease | released
+    pendingMove = pendingMove | move
+    return active
+}

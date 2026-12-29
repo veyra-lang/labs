@@ -277,7 +277,7 @@ async function run(width, height) {
     }
   }
   try {
-    await page.goto(root + 'studio/index.html#empty/' + (width === 320 ? 'ru' : 'en'))
+    await page.goto(root + 'studio/index.html#empty' + (width === 320 ? '/zz' : ''))
     await el('#canvas canvas').waitFor()
     await page.evaluate(axe)
     const clean = await take()
@@ -368,7 +368,7 @@ async function run(width, height) {
     )
     await send(target + '[data-art-action=replace]', 'blocked.glb', external)
     await el('#modalError')
-      .filter({ hasText: /External|внешние/i })
+      .filter({ hasText: /External/i })
       .waitFor()
     await shot('rejected')
     await send(target + '[data-art-action=replace]', 'faceted.glb', coast.faceted.bytes)
@@ -409,9 +409,7 @@ async function run(width, height) {
     await click('#projects')
     await send('#load', 'recording.json', Buffer.from(JSON.stringify(replay)))
     await el('#finish').waitFor()
-    await el('#message')
-      .filter({ hasText: /match|совпало/ })
-      .waitFor()
+    await el('#message').filter({ hasText: /match/ }).waitFor()
     await click('#stop')
 
     await nextTemplate()

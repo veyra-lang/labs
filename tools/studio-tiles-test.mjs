@@ -25,9 +25,9 @@ for (const driver of [chromium, webkit]) {
   const browser = await driver.launch({ headless: true })
   try {
     for (const [width, height] of checks) {
-      const lang = width < 390 || width === 844 ? 'ru' : 'en',
+      const legacy = width < 390 || width === 844,
         touch = width < 850
-      const tag = driver.name() + '-' + width + '-' + lang
+      const tag = driver.name() + '-' + width + (legacy ? '-legacy' : '-direct')
       const p = await browser.newPage({
         viewport: { width, height },
         hasTouch: touch,
@@ -61,7 +61,7 @@ for (const driver of [chromium, webkit]) {
         )
       }
       try {
-        await p.goto(base + 'studio/start.html#orchard/' + lang)
+        await p.goto(base + 'studio/start.html#orchard' + (legacy ? '/en' : ''))
         await click(p.locator('#make-map'))
         await waitPass(true)
         await id('preview').locator('canvas').waitFor()

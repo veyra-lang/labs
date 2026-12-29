@@ -1,4 +1,4 @@
-import { $, set, t, number, setup } from '../shared.mjs'
+import { $, set, number, setup } from '../shared.mjs'
 import { traces } from '../../../packages/relay/lib/measure.mjs'
 import { createSignalService } from '../../../packages/relay/lib/service.mjs'
 import { runFormat } from './connection.mjs'
@@ -34,21 +34,21 @@ function readConfig() {
 }
 function label(key) {
   return {
-    binary: t('Binary', 'Двоичный'),
+    binary: 'Binary',
     json: 'JSON',
-    worker: t('Three workers on this device', 'Три фоновых потока на устройстве'),
-    rtc: t('Three local WebRTC links', 'Три локальных соединения WebRTC'),
-    socket: t('WebSocket to this site’s server', 'WebSocket на сервере этой страницы'),
-    ready: t('Ready', 'Готово'),
-    connecting: t('Connecting', 'Соединяемся'),
-    running: t('Checking', 'Проверяем'),
-    verified: t('Verified', 'Проверено'),
-    stopped: t('Stopped', 'Остановлено'),
-    failed: t('Incomplete', 'Не завершено'),
+    worker: 'Three workers on this device',
+    rtc: 'Three local WebRTC links',
+    socket: 'WebSocket to this site’s server',
+    ready: 'Ready',
+    connecting: 'Connecting',
+    running: 'Checking',
+    verified: 'Verified',
+    stopped: 'Stopped',
+    failed: 'Incomplete',
   }[key]
 }
 function serviceName(n) {
-  return [t('Sum', 'Сумма'), t('Amplitude', 'Размах'), t('Rising edges', 'Переходы вверх')][n]
+  return ['Sum', 'Amplitude', 'Rising edges'][n]
 }
 function traceMarkup(samples, i, value) {
   const n = samples.length
@@ -108,9 +108,7 @@ function inspect(index) {
   const active = index !== null
   set(
     'trace-note',
-    active
-      ? t('Sample ', 'Отсчёт ') + number(index + 1) + ' / ' + number(current.width)
-      : t('Inspect a trace', 'Выберите точку'),
+    active ? 'Sample ' + number(index + 1) + ' / ' + number(current.width) : 'Inspect a trace',
   )
   for (let i = 0; i < 3; i++) {
     const marker = $('cursor' + i),
@@ -122,10 +120,10 @@ function inspect(index) {
       marker.style.left = (100 * index) / (current.width - 1) + '%'
     }
     set('result' + i, number(active ? first[index] : value))
-    set('read' + i, active ? t('Sample', 'Отсчёт') : t('Result', 'Результат'))
+    set('read' + i, active ? 'Sample' : 'Result')
     input.setAttribute(
       'aria-valuetext',
-      t('Sample ', 'Отсчёт ') + (Number(input.value) + 1) + ' · ' + first[Number(input.value)],
+      'Sample ' + (Number(input.value) + 1) + ' · ' + first[Number(input.value)],
     )
   }
 }
@@ -135,11 +133,11 @@ function row(item, max) {
     `<div class="cell" ${style}><span class="mobile-label">${title}</span><b>${val}</b></div>`
   return `<article class="result-row ${format}">
     <h3>${label(format)}</h3>
-    ${metric(t('Records/s', 'Записей/с'), number(item.recordsPerSecond), 'style="--share:' + (100 * item.recordsPerSecond) / max + '%"')}
-    ${metric(t('Calls/s', 'Запросов/с'), number(item.callsPerSecond))}
-    ${metric(t('95% within', '95% за'), number(item.p95 / 1000, 3) + t(' ms', ' мс'))}
-    ${metric(t('99% within', '99% за'), number(item.p99 / 1000, 3) + t(' ms', ' мс'))}
-    ${metric(t('Bytes per call', 'Байт за обмен'), number(item.meanBytes))}
+    ${metric('Records/s', number(item.recordsPerSecond), 'style="--share:' + (100 * item.recordsPerSecond) / max + '%"')}
+    ${metric('Calls/s', number(item.callsPerSecond))}
+    ${metric('95% within', number(item.p95 / 1000, 3) + ' ms')}
+    ${metric('99% within', number(item.p99 / 1000, 3) + ' ms')}
+    ${metric('Bytes per call', number(item.meanBytes))}
   </article>`
 }
 function renderResults() {
@@ -153,50 +151,26 @@ function renderResults() {
   $('save').hidden = !measured || phase !== 'verified'
   $('measurements').hidden = !data.length
   $('empty').hidden = !!data.length
-  set(
-    'result-title',
-    baseline.length
-      ? t('Local reference', 'Справочный замер')
-      : t('Your results', 'Ваши результаты'),
-  )
+  set('result-title', baseline.length ? 'Local reference' : 'Your results')
   set(
     'result-note',
-    baseline.length
-      ? t('5 runs · Node.js · loopback', '5 прогонов · Node.js · 127.0.0.1')
-      : measured
-        ? label(current.transport)
-        : '',
+    baseline.length ? '5 runs · Node.js · loopback' : measured ? label(current.transport) : '',
   )
   const max = Math.max(1, ...data.map(r => r.recordsPerSecond))
   $('metrics').innerHTML = data.map(item => row(item, max)).join('')
   set(
     'empty',
     controller
-      ? t(
-          'Running the same workload in two formats…',
-          'Сравниваем два формата на одних и тех же записях…',
-        )
-      : t(
-          'Start a test to see your measured results.',
-          'Запустите тест, чтобы увидеть свои результаты.',
-        ),
+      ? 'Running the same workload in two formats…'
+      : 'Start a test to see your measured results.',
   )
   let summary = ''
   if (measured) {
     const checked = data.reduce((sum, r) => sum + r.verified, 0)
-    summary = t(number(checked) + ' records checked', 'Проверено записей ' + number(checked))
-    if (data.length === 2)
-      summary +=
-        ' · ' +
-        t(
-          number(data[0].calls) + ' calls per format',
-          'запросов на формат ' + number(data[0].calls),
-        )
+    summary = number(checked) + ' records checked'
+    if (data.length === 2) summary += ' · ' + (number(data[0].calls) + ' calls per format')
   } else if (baseline.length) {
-    summary = t(
-      'Run the test to replace these numbers with a measurement on your device.',
-      'Запустите тест, чтобы заменить пример результатами своего устройства.',
-    )
+    summary = 'Run the test to replace these numbers with a measurement on your device.'
   }
   set('summary', summary)
   $('summary').hidden = !summary
@@ -206,63 +180,32 @@ function showState() {
   let text = label(phase)
   if (controller) text = label(format) + ' · ' + (phase === 'running' ? percent + '%' : text)
   set('phase', text)
-  set(
-    'run-label',
-    controller
-      ? t('Stop', 'Остановить')
-      : phase === 'verified'
-        ? t('Run again', 'Повторить')
-        : t('Start test', 'Запустить тест'),
-  )
+  set('run-label', controller ? 'Stop' : phase === 'verified' ? 'Run again' : 'Start test')
   $('settings').disabled = !!controller
   $('run').classList.toggle('running', !!controller)
   const notice =
     error === 'rtc'
-      ? t(
-          'WebRTC could not connect locally. Try the in-tab connection.',
-          'Не удалось соединиться через WebRTC. Выберите запуск в этой вкладке.',
-        )
+      ? 'WebRTC could not connect locally. Try the in-tab connection.'
       : error === 'socket'
-        ? t(
-            'WebSocket is unavailable. Check the server and its address.',
-            'Нет соединения по WebSocket. Проверьте адрес и сервер.',
-          )
+        ? 'WebSocket is unavailable. Check the server and its address.'
         : error
-          ? t(
-              'A call failed or a reply was invalid. The test stopped.',
-              'Вызов не удался или ответ не совпал. Тест остановлен.',
-            )
+          ? 'A call failed or a reply was invalid. The test stopped.'
           : ''
   $('error').hidden = !notice
   set('error', notice)
 }
-function translate() {
+function refreshResults() {
   if (!__RELAY_SERVER__) {
     const option = $('transport').querySelector('[value=socket]')
     option.disabled = true
-    option.textContent = t('WebSocket · requires server', 'WebSocket · нужен сервер')
+    option.textContent = 'WebSocket · requires server'
   }
-  set(
-    'trace-size',
-    t(
-      number(current.width) + ' samples per record',
-      'Отсчётов в записи · ' + number(current.width),
-    ),
-  )
-  set(
-    'volume-hint',
-    t(
-      number(current.calls * 3) + ' calls per format',
-      'Запросов на формат · ' + number(current.calls * 3),
-    ),
-  )
-  set(
-    'privacy',
-    label(current.transport) + ' · ' + t('Generated data only', 'Только тестовые данные'),
-  )
+  set('trace-size', number(current.width) + ' samples per record')
+  set('volume-hint', number(current.calls * 3) + ' calls per format')
+  set('privacy', label(current.transport) + ' · ' + 'Generated data only')
   for (let i = 0; i < 3; i++) {
     set('service' + i, serviceName(i))
-    $('sample' + i).setAttribute('aria-label', serviceName(i) + t(' · sample', ' · отсчёт'))
+    $('sample' + i).setAttribute('aria-label', serviceName(i) + ' · sample')
   }
   inspect(cursor)
   showState()
@@ -275,7 +218,7 @@ function configure() {
   phase = 'ready'
   report = null
   makeWaves()
-  translate()
+  refreshResults()
 }
 for (const id of settings) $(id).onchange = configure
 
@@ -323,7 +266,7 @@ $('run').onclick = async () => {
     if (!signal.aborted) error = phase === 'failed' && percent === 0 ? current.transport : 'invalid'
   } finally {
     controller = null
-    translate()
+    refreshResults()
   }
 }
 $('save').onclick = () => {
@@ -340,4 +283,4 @@ $('save').onclick = () => {
 window.addEventListener('pagehide', () => controller?.abort())
 current = readConfig()
 makeWaves()
-setup(translate)
+setup(refreshResults)

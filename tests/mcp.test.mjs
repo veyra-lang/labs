@@ -73,7 +73,7 @@ test('metadata, argument errors and malformed input are isolated from the next l
   assert.equal(byID(7).result.resultType, 'complete')
 })
 test('streaming framing handles split UTF-8, oversized input and recovery', async () => {
-  const valid = Buffer.from('{"name":"Русский"}\n')
+  const valid = Buffer.from('{"name":"Αβγδεζη"}\n')
   const rows = []
   for await (const data of lines(
     Readable.from([
@@ -84,7 +84,7 @@ test('streaming framing handles split UTF-8, oversized input and recovery', asyn
     ]),
   ))
     rows.push(data?.toString() ?? null)
-  assert.deepEqual(rows, ['{"name":"Русский"}', null, '1', null])
+  assert.deepEqual(rows, ['{"name":"Αβγδεζη"}', null, '1', null])
 })
 test('cancellation stops work, bounds outstanding jobs and never answers notifications', async () => {
   const r = await run(

@@ -5,11 +5,11 @@
     <h1 id="entry-title"></h1>
     <p id="entry-description"></p>
     <div id="hosting" hidden>
-      <button id="mode-tab" data-ru="Во вкладке">In this tab</button>
-      <button id="mode-server" data-ru="На сервере">On the server</button>
+      <button id="mode-tab">In this tab</button>
+      <button id="mode-server">On the server</button>
     </div>
     <form id="enter" novalidate>
-      <label for="alias" data-ru="Ваше имя на встрече">Your name in the room</label>
+      <label for="alias">Your name in the room</label>
       <input id="alias" type="text" required maxlength="32" autocomplete="off" dir="auto" spellcheck="false" aria-describedby="entry-error">
       <p role="alert" id="entry-error" hidden></p>
       <button type="submit" class="primary" id="join"><span id="join-label"></span></button>
@@ -19,16 +19,16 @@
   <figure class="scene">
     <div class="landscape">
       <canvas id="postcard" aria-hidden="true"></canvas>
-      <div class="private-badge"><i data-icon="cameraOff"></i><i data-icon="silent"></i><span data-ru="Камера и звук выключены">Camera and mic off</span></div>
+      <div class="private-badge"><i data-icon="cameraOff"></i><i data-icon="silent"></i><span>Camera and mic off</span></div>
       <div class="art-caption">
         <strong id="art-name"></strong>
         <div class="arrows">
-          <button id="prev" aria-label="Previous landscape" data-label-ru="Предыдущий пейзаж"><i data-icon="left"></i></button>
-          <button id="next" aria-label="Next landscape" data-label-ru="Следующий пейзаж"><i data-icon="right"></i></button>
+          <button id="prev" aria-label="Previous landscape"><i data-icon="left"></i></button>
+          <button id="next" aria-label="Next landscape"><i data-icon="right"></i></button>
         </div>
       </div>
     </div>
-    <figcaption><i data-icon="picture"></i><span data-ru="На встрече можно показать этот пейзаж без доступа к камере.">Share this landscape in the meeting without using a camera.</span></figcaption>
+    <figcaption><i data-icon="picture"></i><span>Share this landscape in the meeting without using a camera.</span></figcaption>
   </figure>
 </section>
 
@@ -37,140 +37,140 @@
   <h1 id="waiting-title"></h1>
   <p id="waiting-text" role="status"></p>
   <div id="reply" hidden>
-    <label for="reply-code" data-ru="Ваш ответ для ведущего">Your reply for the host</label>
+    <label for="reply-code">Your reply for the host</label>
     <textarea id="reply-code" rows="3" readonly></textarea>
-    <button id="copy-reply" class="primary"><i data-icon="copy"></i><span data-ru="Скопировать ответ">Copy reply</span></button>
+    <button id="copy-reply" class="primary"><i data-icon="copy"></i><span>Copy reply</span></button>
   </div>
-  <button id="cancel" class="soft" data-ru="Выйти">Leave</button>
+  <button id="cancel" class="soft">Leave</button>
 </section>
 
-<section id="room" hidden aria-label="Meeting room" data-label-ru="Комната встречи">
+<section id="room" hidden aria-label="Meeting room">
   <div class="room-head">
     <div class="room-info">
-      <h1 id="room-title" data-ru="Встреча">Meeting room</h1>
+      <h1 id="room-title">Meeting room</h1>
       <span class="room-mode" id="room-mode"></span>
     </div>
-    <button id="invite" class="primary" aria-haspopup="dialog"><i data-icon="invite"></i><span data-ru="Пригласить">Invite</span></button>
+    <button id="invite" class="primary" aria-haspopup="dialog"><i data-icon="invite"></i><span>Invite</span></button>
   </div>
   <div id="reconnecting" hidden role="status"></div>
   <div id="knocking" hidden>
     <span id="knock-label"></span>
-    <button id="review" data-ru="Посмотреть">Review</button>
+    <button id="review">Review</button>
   </div>
   <div class="room-body">
     <div id="stage">
       <div id="tiles"></div>
       <div id="retry-media" hidden>
-        <span data-ru="Не удалось передать звук или видео. Чат доступен.">Media could not connect. Chat is still available.</span>
-        <button id="restart"><i data-icon="retry"></i><span data-ru="Повторить">Retry</span></button>
+        <span>Media could not connect. Chat is still available.</span>
+        <button id="restart"><i data-icon="retry"></i><span>Retry</span></button>
       </div>
-      <button id="enable-audio" hidden><i data-icon="audio"></i><span data-ru="Включить звук встречи">Play meeting audio</span></button>
+      <button id="enable-audio" hidden><i data-icon="audio"></i><span>Play meeting audio</span></button>
     </div>
-    <aside id="side" aria-label="Meeting panel" data-label-ru="Панель встречи" hidden>
+    <aside id="side" aria-label="Meeting panel" hidden>
       <div class="tabs">
-        <button id="tab-people"><span data-ru="Участники">People</span><span id="member-count"></span></button>
-        <button id="tab-chat"><span data-ru="Чат">Chat</span><span id="chat-count" hidden></span></button>
-        <button id="close-side" aria-label="Close panel" data-label-ru="Закрыть панель"><i data-icon="close"></i></button>
+        <button id="tab-people"><span>People</span><span id="member-count"></span></button>
+        <button id="tab-chat"><span>Chat</span><span id="chat-count" hidden></span></button>
+        <button id="close-side" aria-label="Close panel"><i data-icon="close"></i></button>
       </div>
       <div id="people-panel">
         <div id="access" hidden>
           <button id="lock"><i id="lock-icon"></i><span id="lock-text"></span></button>
         </div>
         <section id="lobby" hidden aria-labelledby="lobby-title">
-          <h2 id="lobby-title" data-ru="Ждут допуска">Waiting for approval</h2>
+          <h2 id="lobby-title">Waiting for approval</h2>
           <ul id="requests"></ul>
         </section>
-        <h2 data-ru="В комнате">In the room</h2>
+        <h2>In the room</h2>
         <ul id="members"></ul>
       </div>
       <div id="chat-panel" hidden>
-        <div id="chat-log" role="log" aria-label="Chat messages" data-label-ru="Сообщения встречи" aria-live="polite">
+        <div id="chat-log" role="log" aria-label="Chat messages" aria-live="polite">
           <div id="chat-empty"><i data-icon="chat"></i>
-            <p data-ru="Сообщения видны всем участникам встречи.">Everyone in the room can read your messages.</p>
+            <p>Everyone in the room can read your messages.</p>
           </div>
         </div>
         <form id="compose">
-          <label for="text" class="visually-hidden" data-ru="Сообщение">Message</label>
+          <label for="text" class="visually-hidden">Message</label>
           <input id="text" maxlength="500" autocomplete="off" dir="auto">
-          <button id="send" type="submit" aria-label="Send" data-label-ru="Отправить"><i data-icon="send"></i></button>
+          <button id="send" type="submit" aria-label="Send"><i data-icon="send"></i></button>
         </form>
       </div>
     </aside>
   </div>
 
-  <div id="actions" role="group" aria-label="Call controls" data-label-ru="Управление встречей">
+  <div id="actions" role="group" aria-label="Call controls">
     <button id="mic"><i id="mic-icon"></i><span id="mic-text"></span></button>
-    <button id="camera"><i id="camera-icon"></i><span data-ru="Камера">Camera</span></button>
-    <button id="virtual"><i data-icon="picture"></i><span data-ru="Пейзаж">Postcard</span></button>
-    <button id="share"><i data-icon="screen"></i><span data-ru="Экран">Screen</span></button>
-    <button id="hand"><i data-icon="hand"></i><span data-ru="Рука">Hand</span></button>
+    <button id="camera"><i id="camera-icon"></i><span>Camera</span></button>
+    <button id="virtual"><i data-icon="picture"></i><span>Postcard</span></button>
+    <button id="share"><i data-icon="screen"></i><span>Screen</span></button>
+    <button id="hand"><i data-icon="hand"></i><span>Hand</span></button>
     <span class="separator" aria-hidden="true"></span>
-    <button id="people"><i data-icon="people"></i><span data-ru="Люди">People</span></button>
-    <button id="chat"><i data-icon="chat"></i><span data-ru="Чат">Chat</span><b id="unread" hidden></b></button>
-    <button id="leave"><i data-icon="leave"></i><span data-ru="Выйти">Leave</span></button>
+    <button id="people"><i data-icon="people"></i><span>People</span></button>
+    <button id="chat"><i data-icon="chat"></i><span>Chat</span><b id="unread" hidden></b></button>
+    <button id="leave"><i data-icon="leave"></i><span>Leave</span></button>
   </div>
 </section>
 <div id="toast" role="status" hidden></div>
 </main>
 
 <dialog id="paste" aria-labelledby="paste-title">
-  <button class="close" data-close aria-label="Close" data-label-ru="Закрыть">×</button>
-  <h2 id="paste-title" data-ru="Присоединиться">Join a meeting</h2>
-  <label for="invitation" data-ru="Вставьте приглашение ведущего">Paste the host’s invitation</label>
+  <button class="close" data-close aria-label="Close">×</button>
+  <h2 id="paste-title">Join a meeting</h2>
+  <label for="invitation">Paste the host’s invitation</label>
   <textarea id="invitation" rows="3" spellcheck="false"></textarea>
   <p id="paste-error" role="alert" hidden></p>
-  <button id="accept-link" class="primary" data-ru="Продолжить">Continue</button>
+  <button id="accept-link" class="primary">Continue</button>
 </dialog>
 
 <dialog id="invites" aria-labelledby="invite-title">
-  <button class="close" data-close aria-label="Close" data-label-ru="Закрыть">×</button>
-  <h2 id="invite-title" data-ru="Пригласить на встречу">Invite to the meeting</h2>
+  <button class="close" data-close aria-label="Close">×</button>
+  <h2 id="invite-title">Invite to the meeting</h2>
   <div id="quick-link">
     <p id="invite-description"></p>
     <label for="room-link" id="room-link-label"></label>
     <textarea id="room-link" rows="2" readonly></textarea>
     <div class="pair-buttons">
-      <button class="primary" id="copy-link"><i data-icon="copy"></i><span data-ru="Скопировать">Copy link</span></button>
-      <a class="soft" id="open-tab" target="_blank" rel="noopener" data-ru="Открыть вкладку">Open a tab</a>
+      <button class="primary" id="copy-link"><i data-icon="copy"></i><span>Copy link</span></button>
+      <a class="soft" id="open-tab" target="_blank" rel="noopener">Open a tab</a>
     </div>
     <div id="pair-start">
-      <h3 data-ru="Другое устройство">Another device</h3>
-      <p data-ru="Обменяйтесь приглашением и ответом вручную. Без внешнего сервера некоторые сети не смогут установить прямую связь.">Exchange an invitation and reply by hand. Without a relay, some networks block direct connections.</p>
-      <button id="make-invite" class="soft"><i data-icon="link"></i><span data-ru="Создать приглашение">Create invitation</span></button>
+      <h3>Another device</h3>
+      <p>Exchange an invitation and reply by hand. Without a relay, some networks block direct connections.</p>
+      <button id="make-invite" class="soft"><i data-icon="link"></i><span>Create invitation</span></button>
     </div>
   </div>
   <div id="manual" hidden>
-    <p data-ru="Приглашение действует три минуты для одного гостя. Передавайте коды лично. В них есть сведения о сетевом соединении.">This three-minute invitation works for one guest. Share the codes privately. They include connection details.</p>
-    <label for="offer" data-ru="1. Передайте гостю эту ссылку">1. Give this link to your guest</label>
+    <p>This three-minute invitation works for one guest. Share the codes privately. They include connection details.</p>
+    <label for="offer">1. Give this link to your guest</label>
     <textarea id="offer" readonly rows="2"></textarea>
-    <button id="copy-offer" class="soft"><i data-icon="copy"></i><span data-ru="Скопировать приглашение">Copy invitation</span></button>
-    <label for="answer" data-ru="2. Вставьте ответ гостя">2. Paste the guest’s reply</label>
+    <button id="copy-offer" class="soft"><i data-icon="copy"></i><span>Copy invitation</span></button>
+    <label for="answer">2. Paste the guest’s reply</label>
     <textarea id="answer" rows="2" spellcheck="false"></textarea>
-    <button id="pair" class="primary" data-ru="Соединиться">Connect</button>
-    <button class="plain" id="back-pair" data-ru="Отменить приглашение">Cancel invitation</button>
+    <button id="pair" class="primary">Connect</button>
+    <button class="plain" id="back-pair">Cancel invitation</button>
   </div>
   <p id="invite-feedback" role="status" hidden></p>
 </dialog>
 
 <dialog id="confirm" aria-labelledby="confirm-title">
-  <button class="close" data-close aria-label="Close" data-label-ru="Закрыть">×</button>
+  <button class="close" data-close aria-label="Close">×</button>
   <h2 id="confirm-title"></h2>
   <p id="confirm-body"></p>
   <div class="pair-buttons">
-    <button class="soft" data-close data-ru="Отмена">Cancel</button>
+    <button class="soft" data-close>Cancel</button>
     <button class="danger" id="confirm-action"></button>
   </div>
 </dialog>
 
 <dialog id="guide" aria-labelledby="guide-title">
-  <button class="close" data-close aria-label="Close" data-label-ru="Закрыть">×</button>
-  <h2 id="guide-title" data-ru="Как устроена встреча">How meetings work</h2>
-  <p data-ru="Укажите имя и создайте встречу для шести человек, включая ведущего. Новые гости ждут подтверждения. Видимое имя выбирает сам человек.">Enter a name to start a meeting for up to six people, including the host. Guests need approval. Display names are chosen by participants.</p>
-  <h3 data-ru="Сервер во вкладке">Server in a tab</h3>
-  <p data-ru="Программа на Veyra работает в WebAssembly в отдельном потоке ведущего. Она решает, кто войдёт, кто может говорить и кто показывает экран. Ссылка для вкладки работает в том же профиле браузера.">A Veyra program runs as WebAssembly in a worker in the host tab. It controls admission, microphone permissions and screen sharing. A tab link works in the same browser profile.</p>
-  <p data-ru="Для другого устройства откройте приглашение для прямой связи и обменяйтесь ответом. Для входа по одной ссылке нужен свой сервер с HTTPS.">For a different device, use a direct invitation and exchange a reply. To join across devices using a single link, run your own HTTPS server.</p>
-  <h3 data-ru="Звук, камера и экран">Audio, camera and screen</h3>
-  <p data-ru="Камера и микрофон включаются только по нажатию. Кнопка «Пейзаж» передаёт рисунок без доступа к устройствам. WebRTC связывает участников напрямую. Встроенных внешних серверов для связи нет. В некоторых сетях доступны только чат и список участников.">Camera and microphone require a click. Postcard sends a drawing with no device permissions. Media travels directly between peers over WebRTC. No external relay is configured. Some networks only support chat and the roster.</p>
-  <p data-ru="После обрыва сервер ждёт возвращения 30 секунд. Если ведущий заново откроет вкладку, гостям снова понадобится допуск. Участники с прямым приглашением должны обменяться кодами ещё раз.">The server holds a disconnected seat for 30 seconds. Restarting a host tab requires new guest approvals. Direct links need a new code exchange.</p>
-  <a href="https://github.com/veyra-lang/labs/blob/main/manual/relay.md" target="_blank" rel="noopener" data-ru="Запуск собственного сервера">Run your own server</a>
+  <button class="close" data-close aria-label="Close">×</button>
+  <h2 id="guide-title">How meetings work</h2>
+  <p>Enter a name to start a meeting for up to six people, including the host. Guests need approval. Display names are chosen by participants.</p>
+  <h3>Server in a tab</h3>
+  <p>A Veyra program runs as WebAssembly in a worker in the host tab. It controls admission, microphone permissions and screen sharing. A tab link works in the same browser profile.</p>
+  <p>For a different device, use a direct invitation and exchange a reply. To join across devices using a single link, run your own HTTPS server.</p>
+  <h3>Audio, camera and screen</h3>
+  <p>Camera and microphone require a click. Postcard sends a drawing with no device permissions. Media travels directly between peers over WebRTC. No external relay is configured. Some networks only support chat and the roster.</p>
+  <p>The server holds a disconnected seat for 30 seconds. Restarting a host tab requires new guest approvals. Direct links need a new code exchange.</p>
+  <a href="https://github.com/veyra-lang/labs/blob/main/manual/relay.md" target="_blank" rel="noopener">Run your own server</a>
 </dialog>

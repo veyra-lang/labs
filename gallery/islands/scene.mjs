@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../../packages/engine/render/index.mjs'
 import { rng, clamp, tau } from '../paint.mjs'
 import { Boxes, dispose } from './boxes.mjs'
 import { roadStage } from './road-scene.mjs'
@@ -32,7 +32,7 @@ export const colors = [
   'ffa93e',
   '64453b',
 ].map(c => '#' + c)
-const c = h => new T.Color(h)
+const c = h => new R.RGB(h)
 const voxelShader = `
   float random3(vec3 p){
     p=fract(p*vec3(.1031,.1030,.0973));
@@ -96,35 +96,47 @@ const voxelShader = `
     return base*(.86+.25*n+grain);
   }`
 function voxelMat() {
-  const mat = new T.MeshLambertMaterial({ side: T.FrontSide })
-  const palette = colors.map(c)
-  mat.onBeforeCompile = shader => {
-    shader.uniforms.palette = { value: palette }
-    const globals =
-      'varying float vOcclusion;varying vec3 vBlock;varying vec3 vSide;varying float vId;\n'
-    shader.vertexShader =
-      globals +
-      'attribute float blockId;attribute float ao;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nvBlock=position;vSide=normal;vId=blockId;vOcclusion=ao;',
+  // Feed the greedy mesh with one material ID and an occlusion value per
+  // corner. Keep diffuse light, fog and shadow code shared with the engine.
+  const palette = new Float32Array(
+    colors.flatMap(hex => {
+      const { r, g, b } = c(hex)
+      return [r, g, b]
+    }),
+  )
+  return new R.Diffuse({
+    uniforms: { palette: { value: palette } },
+    patch(shader) {
+      shader.vertex = shader.vertex.replace(
+        'void main(){',
+        `
+        in float blockId;
+        in float ao;
+        out float obstruction;
+        flat out int blockMaterial;
+        void main(){
+        obstruction = ao;
+        blockMaterial = int(blockId + .5);`,
       )
-    shader.fragmentShader =
-      globals +
-      'uniform vec3 palette[26];\n' +
-      voxelShader +
-      '\n' +
-      shader.fragmentShader
+      shader.fragment = shader.fragment
         .replace(
-          '#include <color_fragment>',
-          '#include <color_fragment>\n diffuseColor.rgb = vOcclusion*voxelPaint(vBlock,vSide,int(vId+.01));',
+          'in vec3 surfaceNormal;',
+          `
+        in vec3 surfaceNormal;
+        in float obstruction;
+        flat in int blockMaterial;
+        uniform vec3 palette[26];
+        ${voxelShader}`,
         )
         .replace(
-          '#include <emissivemap_fragment>',
-          '#include <emissivemap_fragment>\nif(abs(vId-24.)<.1||abs(vId-14.)<.1)totalEmissiveRadiance+=vec3(1.,.39,.065);if(abs(vId-8.)<.1)totalEmissiveRadiance+=vec3(.013,.18,.13);',
+          '// surface',
+          `
+        albedo = obstruction * voxelPaint(worldPoint, baseNormal, blockMaterial);
+        if (blockMaterial == 24 || blockMaterial == 14) emission += vec3(1.,.39,.065);
+        if (blockMaterial == 8) emission += vec3(.013,.18,.13);`,
         )
-  }
-  return mat
+    },
+  })
 }
 function geometry(world, chunk, packed) {
   const [bx, by, bz] = world.origin(chunk),
@@ -177,26 +189,26 @@ function geometry(world, chunk, packed) {
     if ((axis === 2) === (s === 1)) index.set([k, k + 1, k + 2, k, k + 2, k + 3], 6 * f)
     else index.set([k, k + 2, k + 1, k, k + 3, k + 2], 6 * f)
   }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.BufferAttribute(p, 3))
-  geo.setAttribute('normal', new T.BufferAttribute(norm, 3))
-  geo.setAttribute('blockId', new T.BufferAttribute(id, 1))
-  geo.setAttribute('ao', new T.BufferAttribute(ao, 1))
-  geo.setIndex(new T.BufferAttribute(index, 1))
+  const geo = new R.Geometry()
+  geo.setAttribute('position', new R.Attribute(p, 3))
+  geo.setAttribute('normal', new R.Attribute(norm, 3))
+  geo.setAttribute('blockId', new R.Attribute(id, 1))
+  geo.setAttribute('ao', new R.Attribute(ao, 1))
+  geo.setIndex(new R.Attribute(index, 1))
   geo.computeBoundingSphere()
   return geo
 }
 function atmosphere(scene) {
   const u = {
     light: { value: 1 },
-    sun: { value: new T.Vector3() },
-    mist: { value: new T.Color() },
+    sun: { value: new R.Vec3() },
+    mist: { value: new R.RGB() },
     time: { value: 0 },
   }
-  const sky = new T.Mesh(
-    new T.SphereGeometry(640, 36, 24),
-    new T.ShaderMaterial({
-      side: T.BackSide,
+  const sky = new R.Mesh(
+    R.sphere(640, 36, 24),
+    new R.Program({
+      side: 'back',
       depthWrite: false,
       uniforms: u,
       vertexShader: `varying vec3 ray;void main(){ray=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);gl_Position=p.xyww;}`,
@@ -221,7 +233,7 @@ function atmosphere(scene) {
   sky.frustumCulled = false
   scene.add(sky)
   const rand = rng(18932),
-    clouds = new T.Group(),
+    clouds = new R.Group(),
     cl = new Boxes(),
     under = new Boxes(),
     far = new Boxes()
@@ -289,15 +301,12 @@ function atmosphere(scene) {
   cl.mesh(clouds, true, false)
   under.mesh(scene, true, false)
   far.mesh(scene, true, false)
-  const floor = new T.Mesh(
-    new T.PlaneGeometry(900, 900),
-    new T.MeshLambertMaterial({ color: 0xb8dbdf }),
-  )
+  const floor = new R.Mesh(R.plane(900, 900), new R.Diffuse({ color: 0xb8dbdf }))
   floor.rotation.x = -Math.PI / 2
   floor.position.set(80, -1, 80)
   scene.add(floor)
-  const skyFill = new T.HemisphereLight(0xfff8e6, 0xc0c8e9, 1.78)
-  const sun = new T.DirectionalLight(0xffe6c6, 2.38)
+  const skyFill = new R.Hemisphere(0xfff8e6, 0xc0c8e9, 1.78)
+  const sun = new R.Sun(0xffe6c6, 2.38)
   const shadow = sun.shadow
   sun.castShadow = true
   shadow.mapSize.set(2048, 2048)
@@ -306,14 +315,20 @@ function atmosphere(scene) {
   shadow.bias = -0.00015
   shadow.radius = 2
   scene.add(skyFill, sun, sun.target)
-  const fog = (scene.fog = new T.FogExp2(0xf4dfb2, 0.0097))
+  const fog = (scene.fog = new R.FogExp2(0xf4dfb2, 0.0097))
   const night = c('#304669'),
     day = c('#a5d9ec'),
     gold = c('#ffb776')
   let last = -1,
     tx = -200,
     tz = -200
-  return (time, cycle, px, pz, force, renderer) => {
+  return (time, cycle, px, pz, force, renderer, shadows) => {
+    renderer.shadowMap.enabled = shadows !== 'off'
+    const edgeSize = shadows === 'full' ? 2048 : 1024
+    if (shadow.mapSize.x !== edgeSize) {
+      shadow.mapSize.set(edgeSize, edgeSize)
+      renderer.shadowMap.needsUpdate = true
+    }
     clouds.position.set(80 + Math.sin(time * 0.023) * 12, 0, 80 + Math.sin(time * 0.017) * 9)
     const a = cycle * tau,
       elev = Math.sin(a),
@@ -352,7 +367,7 @@ function turbine(group, x, y, z, parts) {
   }
   pole.add(x, y + 5.88, z + 0.79, 0.57, 0.53, 1.21, '#874524')
   pole.mesh(group)
-  const wheel = new T.Group()
+  const wheel = new R.Group()
   wheel.position.set(x, y + 5.88, z + 1.26)
   group.add(wheel)
   const blade = new Boxes()
@@ -383,7 +398,7 @@ function turbine(group, x, y, z, parts) {
 }
 function props(scene, app, w) {
   const { a, e } = app,
-    group = new T.Group(),
+    group = new R.Group(),
     wheels = [],
     stones = [],
     beams = [],
@@ -418,9 +433,9 @@ function props(scene, app, w) {
           2.6 - 0.61 * k,
           k === 1 ? '#dcab5d' : '#5f5851',
         )
-      const gem = new T.Mesh(
-        new T.OctahedronGeometry(0.71),
-        new T.MeshStandardMaterial({
+      const gem = new R.Mesh(
+        R.octahedron(0.71),
+        new R.Standard({
           color: active ? 0x9ffff2 : 0xb5b3a5,
           flatShading: true,
           emissive: active ? 0x1cf0bd : 0x352411,
@@ -431,20 +446,20 @@ function props(scene, app, w) {
       group.add(gem)
       stones.push(gem)
       if (active) {
-        const beam = new T.Mesh(
-          new T.CylinderGeometry(0.66, 0.27, 60, 8),
-          new T.MeshBasicMaterial({
+        const beam = new R.Mesh(
+          R.cylinder(0.66, 0.27, 60, 8),
+          new R.Flat({
             color: 0x66ffdf,
             transparent: true,
             opacity: 0.3,
             depthWrite: false,
-            blending: T.AdditiveBlending,
+            blending: 'add',
           }),
         )
         beam.position.set(x, y + 32, z)
         group.add(beam)
         beams.push(beam)
-        const light = new T.PointLight(0x50ffc1, 12, 6)
+        const light = new R.PointLight(0x50ffc1, 12, 6)
         light.position.set(x, y + 1.5, z)
         group.add(light)
       }
@@ -511,7 +526,7 @@ function nature(scene, world) {
         )
       }
     }
-  const group = new T.Group()
+  const group = new R.Group()
   scene.add(group)
   flowers.mesh(group, true, false)
   grass.mesh(group, true, false)
@@ -521,7 +536,7 @@ function nature(scene, world) {
   }
 }
 function kite(scene, dx, dz, size, phase) {
-  const group = new T.Group(),
+  const group = new R.Group(),
     hull = new Boxes()
   const color = '#df6a36'
   for (let j = 0; j < 11; j++) {
@@ -545,7 +560,7 @@ function kite(scene, dx, dz, size, phase) {
   }
 }
 function hand(camera) {
-  const group = new T.Group(),
+  const group = new R.Group(),
     tool = new Boxes()
   tool
     .add(0, -0.105, 0, 0.062, 0.66, 0.054, '#8e5531')
@@ -568,22 +583,31 @@ function hand(camera) {
 export function buildScene(app) {
   const { c: canvas, vm, e } = app
   const world = voxelWorld(vm, 'Land')
-  const renderer = new T.WebGLRenderer({
+  const renderer = new R.Renderer({
     canvas,
     antialias: true,
     powerPreference: 'high-performance',
   })
+  const display = new R.DisplayQuality({
+    gl: renderer.getContext(),
+    maxPixels: 6000000,
+    maxSide: 4096,
+  })
+  function fit(limit = 6000000) {
+    display.maxPixels = limit
+    if (display.resize(app.px, app.py, devicePixelRatio))
+      renderer.setSize(display.width, display.height, false)
+  }
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
-  const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(65, 1, 0.045, 700)
+  const scene = new R.Scene(),
+    camera = new R.Perspective(65, 1, 0.045, 700)
   scene.add(camera)
   const tool = hand(camera)
   tool.scale.setScalar(app.phone ? 0.19 : 0.36)
-  const block = new T.Mesh(
-    new T.BoxGeometry(0.115, 0.115, 0.115),
-    new T.MeshLambertMaterial({ depthTest: false, depthWrite: false }),
+  const block = new R.Mesh(
+    R.box(0.115, 0.115, 0.115),
+    new R.Diffuse({ depthTest: false, depthWrite: false }),
   )
   block.renderOrder = 199
   camera.add(block)
@@ -597,9 +621,9 @@ export function buildScene(app) {
   ]
   const mat = voxelMat(),
     meshes = new Map()
-  const outline = new T.LineSegments(
-    new T.EdgesGeometry(new T.BoxGeometry(1.013, 1.013, 1.013)),
-    new T.LineBasicMaterial({ color: 0xfff5aa, depthTest: true }),
+  const outline = new R.LineSegments(
+    R.edges(R.box(1.013, 1.013, 1.013)),
+    new R.LinePaint({ color: 0xfff5aa, depthTest: true }),
   )
   scene.add(outline)
   let revision = -1,
@@ -620,7 +644,7 @@ export function buildScene(app) {
         meshes.delete(id)
       }
       if (!data.length) continue
-      const mesh = new T.Mesh(geometry(world, id, data), mat)
+      const mesh = new R.Mesh(geometry(world, id, data), mat)
       mesh.castShadow = mesh.receiveShadow = true
       scene.add(mesh)
       meshes.set(id, mesh)
@@ -642,6 +666,7 @@ export function buildScene(app) {
     return pending.length
   }
   function draw(t, mode, equipped = 0, first = false) {
+    fit()
     if (revision !== e.revision.value) redraw()
     if (flowerTime > 0 && t >= flowerTime) {
       flowers?.()
@@ -708,7 +733,7 @@ export function buildScene(app) {
       }
     }
     camera.updateProjectionMatrix()
-    weather(t, e.daylight.value, focus?.x ?? x, focus?.z ?? z, false, renderer)
+    weather(t, e.daylight.value, focus?.x ?? x, focus?.z ?? z, false, renderer, display.shadows)
     machines?.tick(t)
     ships.forEach(animate => animate(t))
     renderer.render(scene, camera)
@@ -716,6 +741,8 @@ export function buildScene(app) {
   return {
     world,
     renderer,
+    display,
+    fit,
     scene,
     camera,
     redraw,
@@ -727,8 +754,11 @@ export function buildScene(app) {
     resize() {
       camera.aspect = app.px / app.py
       camera.updateProjectionMatrix()
-      renderer.setPixelRatio(Math.min(app.ratio, Math.sqrt(2950000 / (app.px * app.py))))
-      renderer.setSize(app.px, app.py, false)
+      fit()
+    },
+    dispose() {
+      display.dispose()
+      renderer.dispose()
     },
   }
 }

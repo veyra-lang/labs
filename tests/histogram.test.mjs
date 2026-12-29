@@ -113,7 +113,6 @@ test('out-of-range keys preserve every preceding write through the first failing
 test('aliases, changing increments and a differently indexed observation use the ordinary path', () => {
   const source = header + routine('tally', true, 1)
   for (const code of [
-    source.replace('int[64]', 'int[61]'),
     source.replace('int[64]', 'byte[64]'),
     source.replace('+= 1', '+= i'),
     source.replace('total += bins[letters[i]]', 'total += bins[letters[i + 1]]'),
@@ -127,6 +126,11 @@ test('aliases, changing increments and a differently indexed observation use the
     assert(!planned(load(code)), code)
     assert(!planned(compileC(code, { library: true })), code)
   }
+  const irregular = source.replace('int[64]', 'int[61]')
+  assert(!planned(loadReference(irregular)))
+  assert(!planned(referenceC(irregular, { library: true })))
+  assert(!planned(load(irregular)))
+  assert.equal(planned(compileC(irregular, { library: true }))?.size, 64)
   for (const mode of [{ fuel: 160 }, { optimize: 'size' }, { debug: true }, { simd: false }])
     for (const emit of [loadReference, load]) assert(!planned(emit(source, mode)))
   for (const mode of [{ budget: 160 }, { optimize: 'size' }, { simd: false }])

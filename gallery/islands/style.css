@@ -947,34 +947,11 @@ body.isles {
 .isles .paper .paper-top h2 {
   margin: 0;
 }
-.isles #extra #wind-road #roadLang,
-.isles #extra #islandLang {
-  flex: none;
-  min-height: 34px;
-  width: 40px;
-  color: #184136;
-  border: 1px solid #947f54;
-  background: transparent;
-  font: 700 13px Manrope;
-  padding: 0;
-  text-align: center;
-}
-.isles #extra #wind-road #roadLang:hover,
-.isles #extra #islandLang:hover {
-  background: #ffdb7b;
-}
-.isles #extra .pages #islandLang {
-  color: #fff3cb;
-  background: #25453a;
-  border-color: #b6b790;
-}
-.isles #extra .pages #islandLang:hover,
 .isles #extra .pages #exitBook:hover {
   transform: none;
   color: #fff3cb;
   background: #34594c;
 }
-.isles #extra .pages #islandLang::before,
 .isles #extra .pages #exitBook::before {
   content: none;
 }

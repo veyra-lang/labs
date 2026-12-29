@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as T from 'three'
+import * as R from '../packages/engine/render/index.mjs'
 import { bakeScene, meshLimits, vertexStride } from '../packages/engine/mesh/index.mjs'
 import { geometrySet, makeModel } from '../packages/engine/art.mjs'
 import { colours } from '../packages/engine/appearance.mjs'
@@ -8,7 +8,7 @@ import { ordered, node } from '../packages/engine/scene.mjs'
 import { Stage } from '../packages/engine/runtime.mjs'
 import { sampleScene } from '../packages/engine/templates.mjs'
 import { importAsset, assetBytes } from '../packages/engine/assets/index.mjs'
-import { MeshAssets } from '../packages/engine/assets/webgl.mjs'
+import { MeshAssets } from '../packages/engine/render/glb.mjs'
 import { boat, sprite, readGLB, glb } from '../tools/studio-assets-fixtures.mjs'
 
 const near = (x, y, tol = 1e-5) => assert.ok(Math.abs(x - y) <= tol, x + ' != ' + y)
@@ -20,8 +20,8 @@ function vertex(baked, index) {
   )
   const f = i => v.getFloat32(i, true)
   return {
-    xyz: new T.Vector3(f(0), f(4), f(8)),
-    normal: new T.Vector3(f(12), f(16), f(20)),
+    xyz: new R.Vec3(f(0), f(4), f(8)),
+    normal: new R.Vec3(f(12), f(16), f(20)),
     uv: [f(24), f(28)],
     color: [v.getUint8(32), v.getUint8(33), v.getUint8(34), v.getUint8(35)],
     part: v.getUint32(36, true),
@@ -34,10 +34,10 @@ function audit(baked) {
   assert.equal(vertices.byteLength, vertices.buffer.byteLength)
   assert.equal(vertexStride, 40)
   let cursor = 0
-  const p = new T.Vector3(),
-    a = new T.Vector3(),
-    b = new T.Vector3(),
-    c = new T.Vector3()
+  const p = new R.Vec3(),
+    a = new R.Vec3(),
+    b = new R.Vec3(),
+    c = new R.Vec3()
   const data = new DataView(vertices.buffer)
   for (const [id, part] of parts.entries()) {
     assert.equal(part.first, cursor)
@@ -175,9 +175,9 @@ function materialPose(item, n, controls, id) {
 function portablePose(part, n, controls) {
   const { x, y, z, face, stride, v, time, yaw, home } = controls
   const { node: id, role, origin } = part
-  const pose = new T.Matrix4().makeTranslation(x, y, z)
-  const rotate = (axis, angle) => pose.multiply(new T.Matrix4()['makeRotation' + axis](angle))
-  const move = (x, y, z) => pose.multiply(new T.Matrix4().makeTranslation(x, y, z))
+  const pose = new R.Mat4().makeTranslation(x, y, z)
+  const rotate = (axis, angle) => pose.multiply(new R.Mat4()['makeRotation' + axis](angle))
+  const move = (x, y, z) => pose.multiply(new R.Mat4().makeTranslation(x, y, z))
   if (['body', 'leftFoot', 'rightFoot', 'scarf'].includes(role)) {
     rotate('Y', face)
     move(0, 0.054 * Math.abs(stride) - 0.025, 0)
@@ -207,14 +207,14 @@ function portablePose(part, n, controls) {
   return pose
 }
 
-test('scene meshes: origin-based poses agree with the Three.js hierarchy while running, jumping and landing', () => {
+test('scene meshes: origin-based poses agree with the Veyra hierarchy while running, jumping and landing', () => {
   const level = sampleScene('orchard')
   const game = new Stage(level),
     nodes = game.objects
   const baked = bakeScene(level)
   const registry = geometrySet(),
-    material = new T.MeshStandardMaterial(),
-    light = new T.MeshBasicMaterial()
+    material = new R.Standard(),
+    light = new R.Flat()
   const items = nodes.map((n, id) => makeModel(n, id, registry, material, light))
   let face = 1.13
   try {
@@ -254,7 +254,7 @@ test('scene meshes: origin-based poses agree with the Three.js hierarchy while r
         const attr = parent.geometry.attributes.position
         assert.equal(attr.count, part.count)
         for (const offset of [0, Math.floor(part.count / 2), part.count - 1]) {
-          const expected = new T.Vector3()
+          const expected = new R.Vec3()
             .fromBufferAttribute(attr, offset)
             .applyMatrix4(parent.matrixWorld)
           const actual = vertex(baked, part.first + offset).xyz.applyMatrix4(pose)
@@ -373,14 +373,15 @@ test('scene meshes: GLB fits and rotations match MeshAssets while preserving ind
     const meshes = item.children[0].children
     for (const [id, m] of meshes.entries()) {
       const { index, attributes } = m.geometry
-      const normal = new T.Matrix3().getNormalMatrix(m.matrixWorld)
+      const normal = new R.Mat3().getNormalMatrix(m.matrixWorld)
       for (let k = 0; k < index.count; k++) {
-        const expected = new T.Vector3()
+        const expected = new R.Vec3()
           .fromBufferAttribute(attributes.position, index.getX(k))
           .applyMatrix4(m.matrixWorld)
-        const norm = new T.Vector3()
+        const norm = new R.Vec3()
           .fromBufferAttribute(attributes.normal, index.getX(k))
-          .applyNormalMatrix(normal)
+          .applyMatrix3(normal)
+          .normalize()
         const actual = vertex(baked, parts[id].first + k)
         near(actual.xyz.distanceTo(expected), 0)
         if (norm.lengthSq()) near(actual.normal.distanceTo(norm), 0)

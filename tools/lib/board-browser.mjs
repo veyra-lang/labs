@@ -22,7 +22,7 @@ async function verify(engine, base, folder, names, mobile) {
       p.setDefaultTimeout(7500)
       const input = JSON.parse(read(join(folder, name + '-take.json')))
       const hit = id => (mobile ? p.locator('#' + id).tap() : p.locator('#' + id).click())
-      await p.goto(base + 'studio/play.html#' + name + '/' + (mobile ? 'ru' : 'en'))
+      await p.goto(base + 'studio/play.html#' + name + (mobile ? '/zz' : ''))
       await p.locator('#workspace[data-ready=true]').waitFor()
       // WebKit's synthetic offline switch also prevents File.text() on a local
       // file selection. Refuse all actual network requests and count attempts.
@@ -53,8 +53,8 @@ async function verify(engine, base, folder, names, mobile) {
           await p.screenshot({ path: join(folder, engine.name() + '-' + name + '-issue.png') })
           throw err
         })
-      assert.match(await p.textContent('#outcome'), /You won|Победа/)
-      assert.match(await p.textContent('#message'), /recorded state matches|Состояние совпало/)
+      assert.match(await p.textContent('#outcome'), /You won/)
+      assert.match(await p.textContent('#message'), /recorded state matches/)
       await hit('publish')
       const [file] = await Promise.all([p.waitForEvent('download'), hit('saveRecording')])
       assert.deepEqual(JSON.parse(read(await file.path())), input)

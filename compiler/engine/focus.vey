@@ -23,8 +23,9 @@ state afBudget = 0
 state afFinal = 0
 state afChanged = false
 
+// Positive slots point to a declaration token. The declaration itself
+// uses the same slot to store its negative, one-based declaration ID.
 buffer afBinding: int[TOKEN_LIMIT]
-buffer afIndex: int[TOKEN_LIMIT]
 buffer afSeen: int[AF_MAX_DECLARATIONS]
 
 field afPart[AF_MAX_DECLARATIONS] {
@@ -80,7 +81,7 @@ pub fn agentSet(key: int, n: int) -> int {
 
 fn afNamed(t: int) -> bool {
     let a = tok[t].start
-    if tok[t].end - a != afSizes[1] {
+    if tokenLength(t) != afSizes[1] {
         return false
     }
     for i in 0..afSizes[1] {
@@ -112,7 +113,7 @@ fn afRecord(first: int, after: int) {
         flowTag(word) ? 1 : viewTag(word) ? 3 : 0
     let key = word + 1
     let start = tok[first].start
-    let end = tok[after - 1].end
+    let end = tokenEnd(after - 1)
     if afActive == 2 {
         afVerifyPart(i, first, role, start, end)
         return
@@ -129,13 +130,10 @@ fn afRecord(first: int, after: int) {
     afDeclaration[i].exported = word != first || flowTag(word)
     afDeclaration[i].variable = role == 0 && tok[word].kind != CONST
     afDeclaration[i].fullCost = end - start + 2
-    afDeclaration[i].shortCost = role == 2 ? tok[key].end - start + 5 : 0
+    afDeclaration[i].shortCost = role == 2 ? tokenEnd(key) - start + 5 : 0
     afSeen[i] = -1
     afDeclaration[i].nameMatch = 0
     afDeclaration[i].bodyMatch = 0
-    if role < 2 {
-        afIndex[key] = i + 1
-    }
     if role == 2 {
         afTests += 1
     }
@@ -204,8 +202,8 @@ fn afQueryWords() {
 fn afFindWord(owner: int, t: int, isName: bool) {
     var previous = 0
     var hash = 0
-    for j in tok[t].start..=tok[t].end {
-        let c = j < tok[t].end ? source[j] : 0
+    for j in tok[t].start..=tokenEnd(t) {
+        let c = j < tokenEnd(t) ? source[j] : 0
         let live = afWord(c)
         if (!live || afUpper(c, previous)) && hash != 0 {
             afMention(owner, hash, isName)
@@ -238,7 +236,7 @@ fn afCallSite(i: int, t: int) {
     }
     let key = afPart[i].key
     afPart[i].callSite = t
-    afDeclaration[i].shortCost = hi - lo + tok[key].end - tok[key].start + 9
+    afDeclaration[i].shortCost = hi - lo + tokenLength(key) + 9
     afCallStart[i] = lo
     afCallEnd[i] = hi
 }
@@ -247,6 +245,11 @@ buffer afCallStart: int[AF_MAX_DECLARATIONS]
 buffer afCallEnd: int[AF_MAX_DECLARATIONS]
 
 fn afEdges() -> int {
+    for i in 0..afCount {
+        if afDeclaration[i].role < 2 {
+            afBinding[afPart[i].key] = -1 - i
+        }
+    }
     var amount = 0
     resetTrialLines()
     for i in 0..afCount {
@@ -267,7 +270,7 @@ fn afEdges() -> int {
             if at < 1 || at > sourceTokens {
                 continue
             }
-            let item = afIndex[at] - 1
+            let item = -afBinding[at] - 1
             if item < 0 || item == i || afSeen[item] == i {
                 continue
             }
@@ -393,12 +396,12 @@ fn afPrompt() {
         } else {
             append(writeText(output, used, "// "))
             if afPart[i].callSite > 0 {
-                afWrite(tok[key].start, tok[key].end)
+                afWrite(tok[key].start, tokenEnd(key))
                 append(writeText(output, used, " · "))
                 afWrite(afCallStart[i], afCallEnd[i])
             } else {
                 let b = afDeclaration[i].role == 2 ?
-                    tok[key].end : tok[afPart[i].body].start
+                    tokenEnd(key) : tok[afPart[i].body].start
                 afWrite(start, b, true)
             }
         }
@@ -428,7 +431,7 @@ pub fn agentInfo(slot: int) -> int {
         return tok[afPart[afWitness].key].start
     }
     if slot == 7 && afWitness >= 0 {
-        return tok[afPart[afWitness].key].end
+        return tokenEnd(afPart[afWitness].key)
     }
     if slot == 8 && afWitness >= 0 {
         return afDeclaration[afWitness].caller
@@ -474,10 +477,6 @@ pub fn agentPlan(length: int, primary: int, room: int, mode: int, maximum: int) 
     afWhole = false
     afWitness = -1
     afChanged = false
-    for i in 0..TOKEN_LIMIT {
-        afBinding[i] = 0
-        afIndex[i] = 0
-    }
     tracing(0)
     chooseEntry(0)
     choosePrefix(0)

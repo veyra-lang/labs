@@ -19,40 +19,34 @@ const rate = 24000
 export const limit = 128 * 1024 * 1024
 export const secondsPerWindow = 12
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
-const codeError = tr =>
-  new Error(
-    tr(
-      'Нужен WAV с одним или двумя каналами, 16–96 кГц.',
-      'Use mono or stereo PCM WAV at 16–96 kHz.',
-    ),
-  )
+const codeError = () => new Error('Use mono or stereo PCM WAV at 16–96 kHz.')
 
 // Walk the RIFF directory without decoding the entire file. In particular
 // this never reads a large artwork or metadata chunk just to skip it.
-export async function inspectWav(file, tr) {
-  if (file.size < 44 || file.size > limit) throw codeError(tr)
+export async function inspectWav(file) {
+  if (file.size < 44 || file.size > limit) throw codeError()
   const read = async (start, n) => {
     const bytes = await file.slice(start, start + n).arrayBuffer()
-    if (bytes.byteLength !== n) throw codeError(tr)
+    if (bytes.byteLength !== n) throw codeError()
     return new DataView(bytes)
   }
   const riff = await read(0, 12)
   const end = riff.getUint32(4, true) + 8
   if (end > file.size || riff.getUint32(0) !== 0x52494646 || riff.getUint32(8) !== 0x57415645)
-    throw codeError(tr)
+    throw codeError()
   let info,
     offset = 0,
     count = 0,
     index = 0
   for (let at = 12; at + 8 <= end;) {
-    if (++index > 1024) throw codeError(tr)
+    if (++index > 1024) throw codeError()
     const header = await read(at, 8)
     const tag = header.getUint32(0),
       n = header.getUint32(4, true)
     at += 8
-    if (at + n > end) throw codeError(tr)
+    if (at + n > end) throw codeError()
     if (tag === 0x666d7420) {
-      if (n < 16 || info) throw codeError(tr)
+      if (n < 16 || info) throw codeError()
       const fmt = await read(at, 16)
       const type = fmt.getUint16(0, true),
         channels = fmt.getUint16(2, true)
@@ -68,19 +62,18 @@ export async function inspectWav(file, tr) {
         (type === 3 && bits !== 32) ||
         align !== (bits * channels) / 8
       )
-        throw codeError(tr)
+        throw codeError()
       info = { sr, align, bits, channels, type }
     } else if (tag === 0x64617461) {
-      if (offset) throw codeError(tr)
+      if (offset) throw codeError()
       offset = at
       count = n
     }
     at += n + (n & 1)
   }
-  if (!info || !offset || !count || count % info.align) throw codeError(tr)
+  if (!info || !offset || !count || count % info.align) throw codeError()
   const frames = count / info.align
-  if (frames < info.sr)
-    throw new Error(tr('Выбери запись от одной секунды.', 'Choose at least one second of audio.'))
+  if (frames < info.sr) throw new Error('Choose at least one second of audio.')
   return {
     ...info,
     frames,
@@ -180,8 +173,8 @@ export async function readWindow(recording, start = 0, channel = 'mix') {
   return { ...part, pcm }
 }
 
-export async function decode(bytes, tr) {
-  const recording = await inspectWav(new Blob([bytes]), tr)
+export async function decode(bytes) {
+  const recording = await inspectWav(new Blob([bytes]))
   const { pcm } = await readWindow(recording)
   return { pcm, trimmed: recording.lastStart > 0 }
 }

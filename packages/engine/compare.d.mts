@@ -41,3 +41,34 @@ export function comparisonState(
   side: 'before' | 'after',
   tick: number,
 ): Record<string, number | boolean>
+
+export interface ComparisonFrame {
+  tick: number
+  before: Record<string, number | boolean>
+  after: Record<string, number | boolean>
+}
+
+type Values = [number, number] | [boolean, boolean]
+export interface FieldSummary extends Omit<ComparedField, 'before' | 'after'> {
+  firstValues: Values | null
+  final: Values
+}
+
+export interface RunSummary extends Omit<RunComparison, 'changes' | 'tracks' | 'bytes'> {
+  tracks: FieldSummary[]
+  firstFrame: ComparisonFrame | null
+  finalFrame: ComparisonFrame
+}
+
+export function summarizeRuns<T extends Trial & { readonly state: object }>(
+  commands: ArrayLike<number>,
+  original: () => T,
+  proposed: () => T,
+  options?: { fields?: readonly string[] },
+): RunSummary
+export function summarizeRuns<T extends Trial>(
+  commands: ArrayLike<number>,
+  original: () => T,
+  proposed: () => T,
+  options: { fields?: readonly string[]; observe: (trial: T) => object },
+): RunSummary

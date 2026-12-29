@@ -110,7 +110,7 @@ if (record) {
     link: 'Check a local HTTP packet, exchange in-tab messages and reopen a trace with two late replies.',
     wind: 'Recompute mean and peak changes from 12 exported readings for each shelter.',
     loop: 'Repair an eight-packet queue, verify the exported trace and release a locked packet in a second queue.',
-    rows: 'Import four rows with Cyrillic text, punctuation and a line break. Check safe spreadsheet export.',
+    rows: 'Import four rows with Unicode text, punctuation and a line break. Check safe spreadsheet export.',
     ink: 'Reconstruct both pen routes from SVG. Compare unsigned strokes and measure empty travel.',
     orbit:
       'Remove one core. Recompute the separation of eight selected stars at every exported sample.',
@@ -148,7 +148,7 @@ if (record) {
     'work-graph': 'Add a cycle, select a module and verify two downstream dependencies.',
     'work-vectors':
       'Double the features and independently check ten cosine scores and their order.',
-    'work-text': 'Index three Cyrillic documents. Check two matches and their ranking.',
+    'work-text': 'Index three Unicode documents. Check two matches and their ranking.',
     'work-join': 'Compare eight joined rows with four after deduplication, then undo.',
     'work-diff': 'Reconstruct both text files, including line endings, from the edit script.',
     'work-atlas': 'Check the PNG dimensions and 46 non-overlapping rectangles.',

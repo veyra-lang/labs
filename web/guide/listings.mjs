@@ -17,6 +17,7 @@ const filenames = {
   native: ['total'],
   collections: ['scores', 'pending', 'city'],
   gpu: ['particle', 'product'],
+  parallel: ['flow'],
 }
 const roles = {
   sh: 'Terminal commands',

@@ -1,6 +1,6 @@
 # Verse Lab
 
-[Open Verse Lab](https://veyra-lang.github.io/veyra/d/verse/) to train a tiny character transformer in the browser. The page starts with random weights. It includes a controlled collection of 64 short lines in English or Russian. Each line uses a new combination of a subject, verb and setting. You can also use your own UTF-8 text.
+[Open Verse Lab](https://veyra-lang.github.io/veyra/d/verse/) to train a tiny character transformer in the browser. The page starts with random weights. It includes a controlled collection of 64 short lines. Each line uses a new combination of a subject, verb and setting. You can also use your own UTF-8 text.
 
 ## Run an experiment
 

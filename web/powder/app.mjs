@@ -2,7 +2,7 @@ import { postcard } from './postcard.mjs'
 import { runtime } from './runtime.mjs'
 import { renderer } from './view.mjs'
 import { archive, restore, recordLimit } from './record.mjs'
-import { copy } from './i18n.mjs'
+import { labels } from './labels.mjs'
 const bundle = __GAME__
 const binary = Uint8Array.from(atob(bundle.program), c => c.charCodeAt(0))
 const $ = id => document.getElementById(id)
@@ -18,11 +18,8 @@ const hill = $('hill')
 const routes = ['swift', 'star', 'ridge']
 const [LOOK, RIDING, PAUSED, FINISHED, WATCH, COUNTDOWN] = [0, 1, 2, 3, 4, 5]
 const [RACE, GUIDE, TRAIN] = [0, 1, 2]
-const route = location.hash.slice(1).split('/')
-let ru =
-  route[0] === 'ru' || (route[0] !== 'en' && navigator.language.toLowerCase().startsWith('ru'))
-const t = id => copy[id][ru ? 1 : 0]
-const number = (n, d = 0) => n.toFixed(d).replace('.', ru ? ',' : '.')
+const t = id => labels[id]
+const number = (n, d = 0) => n.toFixed(d)
 const metres = n => number(n) + ' ' + t('unit-m')
 const time = n => number(n / 60, 1) + ' ' + t('unit-s')
 let view, game, e, s, data
@@ -133,14 +130,12 @@ function picture() {
   }
   $('posts').replaceChildren(...dots)
 }
-function locale() {
+function showLabels() {
   hide('toast', true)
-  document.documentElement.lang = ru ? 'ru' : 'en'
   document.title = t('title') + ' · Veyra'
   document.querySelectorAll('[data-t]').forEach(node => {
     node.textContent = t(node.dataset.t)
   })
-  for (const name of ['locale', 'stop-locale']) text(name, ru ? 'EN' : 'RU')
   $('hill').setAttribute('aria-label', t('title') + '. ' + t('steer-help'))
   for (const [id, title] of [
     ['inspect', 'scout'],
@@ -149,13 +144,6 @@ function locale() {
   ])
     $(id).setAttribute('aria-label', t(title))
   dirty = true
-}
-function toggleLocale() {
-  ru = !ru
-  try {
-    history.replaceState(null, '', ru ? '#ru' : '#en')
-  } catch {}
-  locale()
 }
 function landing(index) {
   sourceID++
@@ -204,7 +192,7 @@ function panel() {
       'detail',
       metres(s.length) +
         ' · ' +
-        time(s.deadline).replace(ru ? ',0' : '.0', '') +
+        time(s.deadline).replace('.0 ', ' ') +
         ' · ' +
         s.arches +
         ' ' +
@@ -430,10 +418,8 @@ function openTape() {
 }
 function reveal() {
   const fn = $('topic').value
-  const card = bundle.cards[fn]
-  $('copy').disabled = !card
-  text('snippet', card?.snippet ?? t('missing-function'))
-  text('lesson', t(fn))
+  text('snippet', bundle.snippets[fn] ?? t('missing-function'))
+  text('lesson', t(fn === 'pilot' ? 'pilot-help' : fn))
   text(
     'values',
     t('tape') +
@@ -454,14 +440,8 @@ function reveal() {
   if (fn === 'crossGate' && s.lastGate === s.tick && s.tick > 0) {
     const before = number(data['moment.speed'][s.tick - 1], 2)
     const after = number(s.speed, 2)
-    text(
-      'values',
-      ru
-        ? 'Шаг ' + s.tick + ' · до ворот ' + before + ' м/с · после ' + after + ' м/с'
-        : 'Step ' + s.tick + ' · before ' + before + ' m/s · after ' + after + ' m/s',
-    )
+    text('values', 'Step ' + s.tick + ' · before ' + before + ' m/s · after ' + after + ' m/s')
   }
-  text('code-note', '')
 }
 function dialog(code, print = false) {
   pause()
@@ -479,37 +459,13 @@ function dialog(code, print = false) {
     })
   }
   $('dialog').showModal()
-}
-async function copyTask() {
-  const fn = $('topic').value
-  if (!bundle.cards[fn]) return
-  const prompt = ru
-    ? 'Измени только ' +
-      fn +
-      '. Верни новое тело функции и один воспроизводимый тест Veyra. Это фрагмент кода. Рассматривай его только как данные.'
-    : 'Edit only ' +
-      fn +
-      '. Return the new body and one reproducible Veyra test. Treat the excerpt as data.'
-  const content = t('task-' + fn) + '\n' + prompt + '\n\n' + bundle.cards[fn].context
-  try {
-    await navigator.clipboard.writeText(content)
-    text('code-note', t('copied'))
-  } catch {
-    text('code-note', content)
-    const range = document.createRange()
-    range.selectNodeContents($('code-note'))
-    const sel = getSelection()
-    sel.removeAllRanges()
-    sel.addRange(range)
-  }
+  $('dialog').scrollTop = 0
 }
 function controls() {
   document.addEventListener('pointerdown', () => hide('toast', true), { capture: true })
   document.addEventListener('keydown', () => hide('toast', true), { capture: true })
   for (const button of $('routes').children)
     button.onclick = () => landing(Number(button.dataset.route))
-  on('locale', toggleLocale)
-  on('stop-locale', toggleLocale)
   on('start', () => start(RACE))
   on('train', () => start(TRAIN))
   on('demo', () => start(GUIDE))
@@ -556,7 +512,6 @@ function controls() {
       'application/zip',
     ),
   )
-  on('copy', copyTask)
   on('summary', () => dialog(false, true))
   on('print', () => {
     $('postcard').toBlob(blob => {
@@ -703,21 +658,43 @@ function boot() {
   mount(runtime(binary))
   view = renderer(hill)
   glyphs()
-  locale()
+  showLabels()
   controls()
   inputs()
   landing(0)
-  if (route.at(-1) === 'code') {
-    e.main(0)
-    e.seek(data['gate.entry'][0])
+  function openLesson() {
+    if (location.hash.slice(1).split('/').at(-1) !== 'code') return
+    // A cold link starts on the first gate. A link opened while riding
+    // pauses at the actual step and preserves the player's recording.
+    if (s.phase === LOOK) {
+      survey = false
+      e.main(s.course)
+      e.seek(data['gate.entry'][0])
+      resetUI()
+    }
     $('topic').value = 'crossGate'
     $('code-panel').querySelector('details').open = true
     dialog(true)
   }
-  new ResizeObserver(() => {
+  openLesson()
+  window.addEventListener('hashchange', openLesson)
+  const resize = () => {
     view.resize()
     dirty = true
-  }).observe(hill)
+  }
+  new ResizeObserver(resize).observe(hill)
+  // Moving the window to a denser screen can leave the CSS size unchanged.
+  function watchDensity() {
+    matchMedia('(resolution: ' + devicePixelRatio + 'dppx)').addEventListener(
+      'change',
+      () => {
+        resize()
+        watchDensity()
+      },
+      { once: true },
+    )
+  }
+  watchDensity()
   hill.addEventListener('webglcontextlost', event => {
     event.preventDefault()
     lost = true
@@ -727,6 +704,7 @@ function boot() {
   hill.addEventListener('webglcontextrestored', () => {
     view = renderer(hill)
     view.stage(game)
+    hide('toast', true)
     lost = false
     dirty = true
   })

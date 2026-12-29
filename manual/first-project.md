@@ -11,7 +11,7 @@ Start with [the web editor](https://veyra-lang.github.io/veyra/lab/#hello). You 
 
 To use a coding assistant, describe the change in the first box and choose **Prepare task**. Expand **Review the exact text to share** before copying. The task includes source code, examples relevant to the declarations, storage requirements and test results. Paste it into the assistant of your choice. Put its proposed file in the second box. The diff shows insertions and deletions before you accept. If the answer drops tests, the editor restores them and checks the combined file. An edited goal or proposal cancels the previous approval.
 
-For a larger example, choose **Full project** on a demo and open its `TASK.md`. The folder includes a reference copy of each Veyra module. Run `npm run task` for the first module. On a project with several programs, use `npm run task -- --module 2` for the second. The prompt stays on your machine until you share it. Run `npm run review` after the edit, then follow that project's build steps.
+For a larger example, choose **Full project** on a gallery demo. Open **First change** in `README.md`. Run `npm run review -- --list` to see the Veyra modules. Change one rule, then run `npm run review -- --module 1 --json` to check the first module against the original. Use the module number from the list for other files. Follow the project’s build steps to try your edit.
 
 ## Start a real project
 

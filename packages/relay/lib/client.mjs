@@ -56,7 +56,7 @@ export function createClient(transport, options = {}) {
     let target = vm.nextWake(job.timeout, job.retryAfter, job.retried, job.retries)
     if (vm.due(elapsed, target)) {
       try {
-        send(job.raw)
+        send(job.raw, 0, job.start)
         stats.retried++
       } catch (error) {
         if (error.code !== 'busy') return finish(job, 'closed')
@@ -114,7 +114,7 @@ export function createClient(transport, options = {}) {
       signal?.addEventListener('abort', job.abort, { once: true })
       stats.calls++
       try {
-        send(raw, active)
+        send(raw, active, start)
       } catch (error) {
         finish(job, error.code)
         return

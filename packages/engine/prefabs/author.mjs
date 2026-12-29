@@ -59,13 +59,9 @@ export function describe(project, root, previous, name) {
   const sorted = ordered(level)
   const family = descendants(sorted, root)
   const nodes = sorted.filter(n => family.has(n.id))
-  if (!nodes.length) fail('selection', 'Select a scene object.', 'Выбери объект сцены.')
+  if (!nodes.length) fail('selection', 'Select a scene object.')
   if (nodes.some(o => o.kind === 'player'))
-    fail(
-      'player',
-      'Choose a branch without the player. A scene has one player.',
-      'Выбери группу без героя. В сцене только один герой.',
-    )
+    fail('player', 'Choose a branch without the player. A scene has one player.')
   const original = previous ? templateFor(project, previous.template) : undefined
   const used = new Set([
     ...(original?.nodes ?? []).map(n => n.id),
@@ -137,7 +133,6 @@ export function capture(input, nodeId, name) {
     fail(
       'linked',
       'This part is already linked. Save the copy as a variant to make a separate component.',
-      'Деталь уже связана. Сохрани копию как вариант, чтобы создать отдельный компонент.',
     )
   const { template, instance } = describe(project, nodeId, null, name)
   project.templates.push(template)
@@ -184,9 +179,6 @@ export function reconcile(input, edited) {
         'An event outside this copy still uses ' +
           name +
           '. Change the event or unlink this copy first.',
-        'Деталь «' +
-          name +
-          '» нужна событию вне копии. Сначала измени событие или отвяжи эту копию.',
       )
     }
   }

@@ -106,7 +106,7 @@ This prints `1`. The verified source is `check.source`. Neither method writes it
 
 ## Limits
 
-- Up to 64 UTF-8 files with 1 MiB combined, including separators. The editable file comes last. Limit each patch text and test addition to 65,536 UTF-16 code units in the JavaScript adapter.
+- Up to 64 UTF-8 files with 2 MiB combined, including separators. The editable file comes last. Limit each patch text and test addition to 65,536 UTF-16 code units in the JavaScript adapter.
 - The prompt defaults to 6,000 UTF-8 bytes. `--max-chars` accepts 256 to 65,536 and conservatively counts bytes. The MCP request caps this at 32,768.
 - Declared storage defaults to 16 MiB including list capacities. Use `--max-bytes 67108864` for at most 64 MiB if necessary. The compiler and host require additional memory.
 - Each test has a five-million step budget by default. Check for an unintended loop before trying `--budget 10000000`. Every suite accepts up to 512 tests. The Wasm adapter also bounds total test work and memory allocations. The command-line worker times out after ten seconds, the page after eight and MCP after five.

@@ -1,12 +1,12 @@
-import { Box3, Euler, Matrix4, Vector3 } from 'three'
+import { Box3, Euler, Mat4, Vec3 } from '../render/math.mjs'
 
 // Fit the authored shape once, then rotate without changing its size.
 // Align the turned bounds with the game origin.
 // Platform origins lie at their top face, so their artwork hangs below it.
 export function placement(model, n, depth = true) {
   const sprite = model.kind === 'png'
-  const min = sprite ? new Vector3(-model.width / 2, -model.height / 2, 0) : model.bounds.min
-  const max = sprite ? new Vector3(model.width / 2, model.height / 2, 0) : model.bounds.max
+  const min = sprite ? new Vec3(-model.width / 2, -model.height / 2, 0) : model.bounds.min
+  const max = sprite ? new Vec3(model.width / 2, model.height / 2, 0) : model.bounds.max
   const rad = Math.PI / 180
   const flat = sprite && !depth
   const turn = new Euler(
@@ -14,9 +14,9 @@ export function placement(model, n, depth = true) {
     flat ? 0 : (n.rotationY ?? 0) * rad,
     (n.rotationZ ?? 0) * rad,
   )
-  const matrix = new Matrix4().makeRotationFromEuler(turn)
+  const matrix = new Mat4().makeRotationFromEuler(turn)
   const box = new Box3(min.clone(), max.clone()).applyMatrix4(matrix)
-  const center = box.getCenter(new Vector3())
+  const center = box.getCenter(new Vec3())
   const fit = (extent, target) => (extent > 1e-8 ? target / extent : Infinity)
   const uniform = Math.min(
     fit(model.width, n.width),
@@ -27,7 +27,7 @@ export function placement(model, n, depth = true) {
   const scale = uniform * (n.scale ?? 1)
   const base = n.kind === 'floor' ? box.max.y : box.min.y
   matrix.setPosition(-center.x, -base, -center.z)
-  return matrix.premultiply(new Matrix4().makeScale(scale, scale, scale))
+  return matrix.premultiply(new Mat4().makeScale(scale, scale, scale))
 }
 
 export function instanceKey(n) {

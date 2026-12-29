@@ -24,15 +24,24 @@ const binary = compiler.compile(source, { metadata: true }).bytes
 const file = pathToFileURL(output + '/powder/index.html').href
 await buildPowder(output)
 
-async function open(browser, width, lang) {
+async function open(browser, width, fragment = '', density = 1) {
   const touch = width < 1000
   const height = { 1440: 900, 320: 568, 390: 844, 568: 320, 768: 1024 }[width]
-  const tag = browser.browserType().name() + '-' + width + '-' + lang
+  const tag =
+    browser.browserType().name() +
+    '-' +
+    width +
+    '-' +
+    (fragment.replaceAll('/', '-') || 'home') +
+    '-' +
+    density +
+    'x'
   const page = await browser.newPage({
     viewport: { width, height },
+    locale: 'fr-FR',
     isMobile: touch,
     hasTouch: touch,
-    deviceScaleFactor: 1,
+    deviceScaleFactor: density,
     reducedMotion: 'reduce',
     acceptDownloads: true,
   })
@@ -54,17 +63,19 @@ async function open(browser, width, lang) {
     errors.push('Unexpected request ' + new URL(url).protocol)
     return route.abort()
   })
-  await page.addInitScript(() =>
-    Object.defineProperty(navigator, 'clipboard', {
-      value: {
-        writeText: async value => {
-          window.copied = value
-        },
-      },
-    }),
-  )
-  await page.goto(file + '#' + lang)
-  await page.locator('body[data-state=look]').waitFor()
+  await page.goto(file + (fragment ? '#' + fragment : ''))
+  const code = fragment.split('/').at(-1) === 'code'
+  await page.locator(code ? '#code-panel:visible' : 'body[data-state=look]').waitFor()
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('#hill')
+    return (
+      canvas.width === Math.round(canvas.clientWidth * devicePixelRatio) &&
+      canvas.height === Math.round(canvas.clientHeight * devicePixelRatio)
+    )
+  })
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en')
+  assert.equal(await page.locator('#locale, #stop-locale, #copy, #code-note').count(), 0)
+  assert.doesNotMatch(await page.locator('body').innerText(), /\p{Script=Cyrillic}/u)
   await page.evaluate(() => document.fonts.ready)
   const id = name => page.locator('#' + name)
   const click = name => id(name)[touch ? 'tap' : 'click']()
@@ -80,17 +91,21 @@ async function open(browser, width, lang) {
   const clean = async () => {
     assert.deepEqual(errors, [])
     const clipped = await page.evaluate(() =>
-      [...document.querySelectorAll('button,a')]
+      [...document.querySelectorAll('button,a,dialog,select')]
         .filter(el => el.offsetWidth && el.scrollWidth > el.clientWidth + 3)
         .map(el => el.id),
     )
     assert.deepEqual(clipped, [], tag)
+    assert.doesNotMatch(
+      await page.locator('body').innerText(),
+      /\bundefined\b|\p{Script=Cyrillic}/u,
+    )
   }
-  return { id, click, state, screenshot, download, clean, page, tag, width, height, touch, lang }
+  return { id, click, state, screenshot, download, clean, page, tag, width, height, touch }
 }
 
 async function race(browser, width, route, control) {
-  const ui = await open(browser, width, width === 1440 ? 'en' : 'ru')
+  const ui = await open(browser, width)
   const { page, click, id, state, screenshot, download, clean, tag, height } = ui
   const key = control === 'keys'
   const pointer = control === 'mouse'
@@ -131,7 +146,7 @@ async function race(browser, width, route, control) {
     while (Date.now() - began < 125000) {
       const cue = await id('marker').innerText()
       if (await id('stop').isVisible()) break
-      const direction = /^(?:Left|Влево)/.test(cue) ? -1 : /^(?:Right|Вправо)/.test(cue) ? 1 : 0
+      const direction = /^Left/.test(cue) ? -1 : /^Right/.test(cue) ? 1 : 0
       await steer(direction)
       if (!photo && commands >= 3) {
         await screenshot('turn-' + route + '-' + control)
@@ -172,6 +187,7 @@ async function race(browser, width, route, control) {
     assert.equal(record.state.mode, 0)
     assert.equal(record.state.branched, false)
     assert.equal(outcome, 1)
+    assert.equal(captured, arches)
     await clean()
   } finally {
     await page.close()
@@ -179,7 +195,7 @@ async function race(browser, width, route, control) {
 }
 
 async function inspectPanel(browser, width) {
-  const ui = await open(browser, width, 'ru')
+  const ui = await open(browser, width, width === 1440 ? 'en' : 'ru')
   const { page, click, id, state, screenshot, download, clean, tag, touch } = ui
   const show = async (action, value) =>
     page.waitForFunction(
@@ -201,20 +217,20 @@ async function inspectPanel(browser, width) {
   try {
     await screenshot('home')
     await clean()
-    await click('locale')
-    await page.waitForSelector('html[lang=en]')
-    await screenshot('english')
-    await clean()
-    await click('locale')
     await click('help')
     await page.locator('#help-panel:visible').waitFor()
     await screenshot('help')
     await click('close')
     await click('source')
-    await id('topic').selectOption('crossGate')
-    await click('copy')
-    await page.waitForFunction(() => window.copied?.includes('fn crossGate'))
+    await clean()
+    for (const fn of ['moveBoard', 'pilot', 'takeOver', 'drawLine', 'crossGate']) {
+      await id('topic').selectOption(fn)
+      const snippet = await id('snippet').textContent()
+      assert.ok(snippet.includes('fn ' + fn + '(') && source.includes(snippet))
+      assert.ok((await id('lesson').textContent()).length > 45)
+    }
     await page.locator('summary').click()
+    await clean()
     await screenshot('source')
     assert.equal((await download('rules')).toString(), source)
     if (width === 1440 && host === 'chromium') await verifyProject(await download('project'))
@@ -222,11 +238,12 @@ async function inspectPanel(browser, width) {
     await click('scout')
     await page.locator('#survey:visible').waitFor()
     await id('inspect').press('End')
-    await show('survey-position', '520 м /')
+    await show('survey-position', '520 m /')
     await screenshot('survey')
     await click('survey-train')
     await state('riding')
-    await show('time-name', 'Без заката')
+    await clean()
+    await show('time-name', 'No sunset')
     await page.waitForTimeout(360)
     if (touch) await click('jump')
     else await page.keyboard.press('Space')
@@ -245,14 +262,14 @@ async function inspectPanel(browser, width) {
       'jump survived short frame',
     )
     await id('cursor').press('Home')
-    await show('position', '0,0 с')
+    await show('position', '0.0 s')
     await click('resume')
     await state('riding')
     await page.locator('#compare:visible').waitFor()
     await click('compare')
-    await show('compare', 'Показать')
+    await show('compare', 'Show blue line')
     await click('compare')
-    await show('compare', 'Скрыть')
+    await show('compare', 'Hide blue line')
     await click('view')
     await page.waitForTimeout(180)
     await screenshot('comparison')
@@ -263,7 +280,7 @@ async function inspectPanel(browser, width) {
     await click('menu')
     await state('look')
     await choose('{')
-    await show('toast', 'Выбери запись')
+    await show('toast', 'Choose a Last Light recording.')
     await click('recent')
     await state('paused')
     assert.deepEqual(JSON.parse(await download('save')), fork)
@@ -276,7 +293,7 @@ async function inspectPanel(browser, width) {
     const take = archive(guest, rules)
     await choose(take)
     await state('paused')
-    await show('stop-title', 'Рисунок готов')
+    await show('stop-title', 'Picture complete')
     assert.equal((await download('save')).toString(), take)
     await screenshot('finished')
     await clean()
@@ -286,11 +303,18 @@ async function inspectPanel(browser, width) {
     assert.equal(photo.readUInt32BE(16), 1440)
     assert.equal(photo.readUInt32BE(20), 960)
     assert.ok(photo.length > 40000)
+    await page.waitForFunction(() => {
+      const el = document.getElementById('hill')
+      return (
+        el.width === Math.round(el.clientWidth * devicePixelRatio) &&
+        el.height === Math.round(el.clientHeight * devicePixelRatio)
+      )
+    })
     write(filename + '-print.png', photo)
     await screenshot('postcard')
     await click('close')
     await click('repair')
-    await show('stop-title', 'Просмотр')
+    await show('stop-title', 'Review')
     await click('watch')
     await state('replay')
     await page.waitForTimeout(150)
@@ -303,7 +327,12 @@ async function inspectPanel(browser, width) {
     assert.ok(second.branch > 0 && second.branch === second.guide)
     const restored = restore(binary, JSON.stringify(second), rules)
     assert.equal(restored.state.assisted, true)
-    await click('stop-locale')
+    await click('stop-help')
+    await page.locator('#help-panel:visible').waitFor()
+    await click('close')
+    await click('stop-source')
+    await page.locator('#code-panel:visible').waitFor()
+    await click('close')
     await show('stop-title', 'Pause')
     await screenshot('branch')
     await clean()
@@ -346,6 +375,28 @@ async function verifyProject(contents) {
     assert.match(name, /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/)
     write(root + '/' + name, bytes)
   }
+  assert.ok(files['labels.mjs'])
+  assert.ok(!files['i18n.mjs'])
+  for (const name of [
+    'app.mjs',
+    'screen.html',
+    'labels.mjs',
+    'index.html',
+    'README.md',
+    'TASK.md',
+  ]) {
+    // The full license uses "agent" as a legal term. Keep and verify its
+    // exact text while inspecting the playable portion independently.
+    let text = Buffer.from(files[name]).toString()
+    if (name === 'index.html') {
+      const notices = Buffer.from(files['NOTICES.txt']).toString()
+      assert.ok(text.includes('<script type="text/plain" id="licenses">' + notices + '</script>'))
+      text = text.replace(notices, '').replace(/[A-Za-z0-9+/]{256,}={0,2}/g, '')
+    }
+    const invalid =
+      /\p{Script=Cyrillic}|navigator\.(?:language|clipboard)|:lang\(|\b(?:AI|agent|prompt)\b/iu
+    assert.equal(text.match(invalid)?.[0], undefined, name)
+  }
   const original = read(root + '/last-light.vey', 'utf8')
   assert.equal(original, source)
   const invoke = flags =>
@@ -366,6 +417,79 @@ async function verifyProject(contents) {
   assert.equal(page.status, 0, page.stderr)
   assert.deepEqual(read(root + '/index.html'), Buffer.from(files['index.html']))
   console.log('Offline ZIP rebuilt byte-for-byte, new failing test detected')
+}
+
+// Exercise the shared link, including the two earlier path prefixes.
+// The same link opened mid-ride must keep the actual recorded commands.
+async function links(browser) {
+  for (const [width, fragment, density] of [
+    [1440, 'code', 2],
+    [390, 'ru/code', 3],
+    [320, 'en/code', 2],
+    [568, 'code', 2],
+  ]) {
+    const ui = await open(browser, width, fragment, density)
+    const { page, id, click, state, screenshot, clean, download, tag, touch } = ui
+    try {
+      assert.match(await id('snippet').textContent(), /fn crossGate/)
+      assert.match(await id('values').textContent(), /before .*after/)
+      await clean()
+      await screenshot('gate')
+      await click('close')
+      await state('paused')
+      await click('menu')
+      await state('look')
+      await screenshot('home')
+      await click('train')
+      await state('riding')
+      if (touch && browser.browserType() === chromium) {
+        const client = await page.context().newCDPSession(page)
+        const touchPoints = []
+        for (const key of ['left', 'brake', 'jump']) {
+          const box = await id(key).boundingBox()
+          assert.ok(box.width >= 44 && box.height >= 44)
+          touchPoints.push({
+            x: box.x + box.width / 2,
+            y: box.y + box.height / 2,
+            id: touchPoints.length + 1,
+          })
+          await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints })
+        }
+        await page.locator('#jump.held').waitFor()
+        await screenshot('chord')
+        await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        await client.detach()
+      } else {
+        for (const key of ['ArrowLeft', 'ArrowDown', 'Space']) await page.keyboard.down(key)
+        await page.locator('#jump.held').waitFor()
+        await screenshot('chord')
+        for (const key of ['ArrowLeft', 'ArrowDown', 'Space']) await page.keyboard.up(key)
+      }
+      await page.waitForFunction(() => !document.querySelector('#pads .held'))
+      // The DOM can release between two 60 Hz simulation steps on fast
+      // displays. Wait for recorded time to advance before opening the link.
+      await page.waitForFunction(
+        previous => document.getElementById('clock').innerText !== previous,
+        await id('clock').innerText(),
+      )
+      await page.evaluate(() => {
+        location.hash = location.hash === '#code' ? '#ru/code' : '#code'
+      })
+      await page.locator('#code-panel:visible').waitFor()
+      await click('close')
+      await state('paused')
+      const saved = await download('save')
+      const run = JSON.parse(saved)
+      assert.equal(run.mode, 2)
+      assert.ok(run.commands.includes(1 | 8 | 16), tag)
+      assert.ok(run.commands.at(-1) === 0)
+      restore(binary, saved.toString(), rules)
+      await clean()
+      console.log(tag, 'first gate, native density, simultaneous inputs and active link passed')
+    } finally {
+      await page.close()
+    }
+  }
 }
 
 async function cover(browser) {
@@ -416,7 +540,8 @@ try {
     ]) {
       for (const route of [0, 1, 2]) await race(browser, width, route, control)
     }
-  } else if (args.includes('--cover')) await cover(browser)
+  } else if (args.includes('--links')) await links(browser)
+  else if (args.includes('--cover')) await cover(browser)
   else if (args.includes('--race')) {
     const control = args.includes('--touch') ? 'touch' : args.includes('--mouse') ? 'mouse' : 'keys'
     const routes = args.filter(v => /^[012]$/.test(v)).map(Number)

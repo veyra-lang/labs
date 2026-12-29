@@ -1111,7 +1111,7 @@
       "prior": "ok"
     },
     {
-      "text": "export let s:string=\"я\"; s+=\"б\"",
+      "text": "export let s:string=\"α\"; s+=\"β\"",
       "veyra": "ok",
       "current": "ok",
       "prior": "ok"
@@ -2527,7 +2527,7 @@
       "prior": "ok"
     },
     {
-      "text": "// журнал 🖋\nexport const x: number = false",
+      "text": "// αβγδεζ 🖋\nexport const x: number = false",
       "veyra": 2322,
       "current": 2322,
       "prior": 2322
@@ -2545,7 +2545,7 @@
       "prior": 2322
     },
     {
-      "text": "// журнал 🖋\rexport const x: number = false",
+      "text": "// αβγδεζ 🖋\rexport const x: number = false",
       "veyra": 2322,
       "current": 2322,
       "prior": 2322
@@ -2563,7 +2563,7 @@
       "prior": 2322
     },
     {
-      "text": "// журнал 🖋\r\nexport const x: number = false",
+      "text": "// αβγδεζ 🖋\r\nexport const x: number = false",
       "veyra": 2322,
       "current": 2322,
       "prior": 2322
@@ -2581,7 +2581,7 @@
       "prior": 2322
     },
     {
-      "text": "// журнал 🖋 export const x: number = false",
+      "text": "// αβγδεζ 🖋 export const x: number = false",
       "veyra": 2322,
       "current": 2322,
       "prior": 2322
@@ -2599,7 +2599,7 @@
       "prior": 2322
     },
     {
-      "text": "// журнал 🖋 export const x: number = false",
+      "text": "// αβγδεζ 🖋 export const x: number = false",
       "veyra": 2322,
       "current": 2322,
       "prior": 2322
@@ -2647,7 +2647,7 @@
       "prior": "ok"
     },
     {
-      "text": "﻿// 注释\nexport const scale:number = 1",
+      "text": "﻿// ＩＯ\nexport const scale:number = 1",
       "veyra": "ok",
       "current": "ok",
       "prior": "ok"

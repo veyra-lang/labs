@@ -1,24 +1,23 @@
 import { Shift } from './ledger.mjs'
 import { ticketDesk } from './tickets.mjs'
-import * as T from 'three'
+import * as R from '../../packages/engine/render/index.mjs'
 import { world, carriage, colors, locate, linePath, passengers } from './models.mjs'
 
 export default function make(app) {
-  const { c, e, a, get, tr, $, extra } = app
+  const { c, e, a, get, $, extra } = app
   document.body.classList.add('rail')
-  const renderer = new T.WebGLRenderer({
+  const renderer = new R.Renderer({
     canvas: c,
     antialias: true,
     alpha: false,
     powerPreference: 'low-power',
   })
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFShadowMap
-  const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 180)
-  scene.background = new T.Color('#83bcac')
-  const sky = new T.HemisphereLight('#fff8dc', '#dccac0', 1.64)
-  const sun = new T.DirectionalLight('#fff5da', 2.2)
+  const scene = new R.Scene(),
+    camera = new R.Orthographic(-1, 1, 1, -1, 0.1, 180)
+  scene.background = new R.RGB('#83bcac')
+  const sky = new R.Hemisphere('#fff8dc', '#dccac0', 1.64)
+  const sun = new R.Sun('#fff5da', 2.2)
   sun.position.set(-11, 24, 7)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
@@ -32,15 +31,12 @@ export default function make(app) {
   })
   sun.shadow.bias = -0.0002
   sun.shadow.normalBias = 0.025
-  const ground = new T.Mesh(
-    new T.PlaneGeometry(200, 200),
-    new T.MeshStandardMaterial({ color: '#78afa4' }),
-  )
+  const ground = new R.Mesh(R.plane(200, 200), new R.Standard({ color: '#78afa4' }))
   ground.position.y = -1.52
   ground.rotation.x = -Math.PI * 0.5
   ground.receiveShadow = true
   scene.add(sky, sun, ground, world())
-  const tags = app.labels(['Сосны', 'Липы', 'Маяк'], ['Pine', 'Lime', 'Light'])
+  const tags = ['Pine', 'Lime', 'Light']
   const symbols = ['●', '◆', '▲']
   let memo = ''
   function badge(cls, tag = 'div') {
@@ -55,9 +51,9 @@ export default function make(app) {
     [12.35, 7.7],
   ].map(([x, z], k) => {
     const node = badge('station')
-    app.localize(() => {
-      node.textContent = symbols[k] + ' ' + tags[k]
-    })
+
+    node.textContent = symbols[k] + ' ' + tags[k]
+
     node.style.setProperty('--tone', colors[k])
     return { x, z, node }
   })
@@ -74,29 +70,29 @@ export default function make(app) {
     return { x, z, node }
   })
   const spots = [0, 1, 2, 3].map(i => {
-    const mesh = new T.Mesh(linePath(i), new T.MeshBasicMaterial({ color: '#fff55c' }))
+    const mesh = new R.Mesh(linePath(i), new R.Flat({ color: '#fff55c' }))
     scene.add(mesh)
     return mesh
   })
   const models = colors.map(col => [carriage(col, true), carriage(col)])
   const passenger = passengers()
-  const crowd = new T.InstancedMesh(passenger.geometry, passenger.material, 54)
+  const crowd = new R.Instances(passenger.geometry, passenger.material, 54)
   crowd.frustumCulled = false
   crowd.castShadow = true
   scene.add(crowd)
-  const coats = colors.map(c => new T.Color(c))
+  const coats = colors.map(c => new R.RGB(c))
   const trains = Array.from({ length: 18 }, () => {
     const flag = badge('flag')
     return { flag, parts: [], col: -1 }
   })
-  const steam = new T.InstancedMesh(
-    new T.IcosahedronGeometry(0.2),
-    new T.MeshBasicMaterial({ color: '#fff5dc', opacity: 0.8, transparent: true }),
+  const steam = new R.Instances(
+    R.icosahedron(0.2),
+    new R.Flat({ color: '#fff5dc', opacity: 0.8, transparent: true }),
     100,
   )
   steam.frustumCulled = false
   scene.add(steam)
-  const tmp = new T.Object3D()
+  const tmp = new R.Node()
   let clock = 0,
     carry = 0,
     tempo = 1,
@@ -114,7 +110,7 @@ export default function make(app) {
   status.setAttribute('role', 'status')
   const dispatch = app.button(
     'dispatch',
-    () => tr('Отправить', 'Dispatch'),
+    'Dispatch',
     () => {
       if (get('phase') !== 0) reset()
       log.command(8)
@@ -124,24 +120,21 @@ export default function make(app) {
   )
   const swapA = app.button('routeA', '', () => flip(0))
   const swapB = app.button('routeB', '', () => flip(1))
-  const brake = app.button(
-    'brake',
-    () => tr('Тормоз', 'Brake'),
-    () => {
-      log.command(16)
-      sync()
-    },
-  )
+  const brake = app.button('brake', 'Brake', () => {
+    log.command(16)
+    sync()
+  })
   const difficulty = app.select(
     'shift',
     [
-      [0, () => tr('Утро', 'Morning')],
-      [1, () => tr('Вечер', 'Rush hour')],
-      [2, () => tr('Экспресс', 'Express')],
+      [0, () => 'Morning'],
+      [1, () => 'Rush hour'],
+      [2, () => 'Express'],
     ],
     reset,
   )
-  app.localize(() => difficulty.setAttribute('aria-label', tr('Смена', 'Shift')))
+  difficulty.setAttribute('aria-label', 'Shift')
+
   const speed = app.select(
     'pace',
     [
@@ -152,18 +145,15 @@ export default function make(app) {
     ],
     v => (tempo = Number(v)),
   )
-  app.localize(() => speed.setAttribute('aria-label', tr('Скорость', 'Speed')))
+  speed.setAttribute('aria-label', 'Speed')
+
   const hold = app.button('waitGroup', '', () => {
     log.command(4)
     sync()
   })
   function flip(i) {
     if (get('phase') < 0 || get('phase') > 1) return
-    if (!log.command(1 << i))
-      app.say(
-        tr('Сначала поезд должен освободить стрелку.', 'Wait for the last carriage to clear.'),
-        850,
-      )
+    if (!log.command(1 << i)) app.say('Wait for the last carriage to clear.', 850)
     sync()
   }
   function route(i, n, terminal) {
@@ -177,20 +167,15 @@ export default function make(app) {
     const needs = target < 0 || (i && target === 0) ? -1 : !i && target !== 0 ? 3 : target
     const label = v => (v < 0 ? '—' : v === 3 ? 'B' : symbols[v] + ' ' + tags[v])
     const destination = label(path)
-    const request =
-      needs < 0
-        ? tr('Нет поезда', 'No service')
-        : String(n + 1).padStart(2, '0') + ' · ' + label(needs)
+    const request = needs < 0 ? 'No service' : String(n + 1).padStart(2, '0') + ' · ' + label(needs)
     button.innerHTML =
       '<strong>' + name + ' → ' + destination + '</strong> <small>' + request + '</small>'
     button.classList.toggle('change', needs >= 0 && path !== needs)
     button.classList.toggle('ready', path === needs)
-    const description = tr('Перевести стрелку ', 'Toggle switch ') + name
+    const description = 'Toggle switch ' + name
     button.setAttribute('aria-description', description)
     button.setAttribute('aria-pressed', String(!!state))
-    button.title = locked
-      ? tr('Стрелка занята поездом', 'Train on the points')
-      : description + '. ' + tr('Следующий поезд ', 'Next train ') + request
+    button.title = locked ? 'Train on the points' : description + '. Next train ' + request
     lever.classList.toggle('locked', locked && !terminal)
     lever.setAttribute('aria-pressed', String(!!state))
     lever.textContent =
@@ -229,29 +214,21 @@ export default function make(app) {
     if (tag === memo) return
     memo = tag
     fixed = false
-    $('services').textContent = tr('Поезда ', 'Trains ') + get('delivered') + '/18'
-    $('people').textContent = tr('Дома ', 'Home ') + get('home') + '/' + get('seats')
-    $('fare').textContent = String(get('score')).padStart(4, '0') + ' ' + tr('очк.', 'pt')
+    $('services').textContent = 'Trains ' + get('delivered') + '/18'
+    $('people').textContent = 'Home ' + get('home') + '/' + get('seats')
+    $('fare').textContent = String(get('score')).padStart(4, '0') + ' pt'
     $('chances').textContent = '♥'.repeat(remaining) + '♡'.repeat(get('misses'))
-    $('chances').setAttribute(
-      'aria-label',
-      tr('До конца смены ошибок ', 'Mistakes left ') + remaining,
-    )
+    $('chances').setAttribute('aria-label', 'Mistakes left ' + remaining)
     dispatch.hidden = phase === 1
-    dispatch.textContent = phase === 0 ? tr('Отправить', 'Dispatch') : tr('Ещё смена', 'New shift')
+    dispatch.textContent = phase === 0 ? 'Dispatch' : 'New shift'
     brake.hidden = phase !== 1
     brake.disabled = phase !== 1 || get('rescue') === 0 || get('braking') > 0
-    brake.textContent = tr('Тормоз', 'Brake') + ' ×' + get('rescue')
+    brake.textContent = 'Brake ×' + get('rescue')
     route(0, nextA, terminal)
     route(1, nextB, terminal)
     hold.disabled = terminal
-    hold.textContent = get('waitForAll')
-      ? tr('✓ Ждать всех', '✓ Wait for all')
-      : tr('По графику', 'On time')
-    hold.title = tr(
-      'Ждать пересадку или уходить по расписанию',
-      'Wait for transfers or leave on schedule',
-    )
+    hold.textContent = get('waitForAll') ? '✓ Wait for all' : 'On time'
+    hold.title = 'Wait for transfers or leave on schedule'
     hold.setAttribute('aria-pressed', String(!!get('waitForAll')))
     spots.forEach(
       (s, i) => (s.visible = i < 2 ? i === (get('west') ? 0 : 1) : i === (get('east') ? 3 : 2)),
@@ -259,50 +236,41 @@ export default function make(app) {
     note.hidden = terminal
     status.hidden = !terminal
     if (terminal) {
-      const summary =
-        phase === 2
-          ? tr('Смена завершена', 'Shift complete')
-          : tr('Три ошибки', 'Three wrong turns')
+      const summary = phase === 2 ? 'Shift complete' : 'Three wrong turns'
       const missed = get('lost') + get('waiting')
       const detail =
         phase === 2 && missed
-          ? tr('Не добрались домой ', 'Did not get home ') + missed
+          ? 'Did not get home ' + missed
           : phase === 2
-            ? tr('Все добрались домой', 'Everyone made it home')
-            : tr('Измени маршрут до стрелки.', 'Set the route before the points.')
+            ? 'Everyone made it home'
+            : 'Set the route before the points.'
       status.innerHTML =
         '<b>' +
         summary +
         '</b><span>' +
         detail +
-        '</span><span>' +
-        tr('Пересадки ', 'Connections ') +
+        '</span><span>Connections ' +
         get('connected') +
         ' / ' +
         get('transfers') +
         ' · ' +
         get('score') +
-        ' ' +
-        tr('очков', 'points') +
-        '</span>'
+        ' points</span>'
     } else if (!phase) {
-      caption.textContent = tr(
-        'Сверху на кнопке маршрут, снизу — запрос поезда. Настрой A и отправь первый поезд.',
-        'The top line sets the route. Below it is the next train’s request. Set A, then dispatch.',
-      )
+      caption.textContent =
+        'The top line sets the route. Below it is the next train’s request. Set A, then dispatch.'
     } else {
       const queued = get('queued')
       const waiting = get('waiting')
       const lead =
         get('braking') > 0
-          ? tr('Торможение', 'Slow motion')
+          ? 'Slow motion'
           : get('departureHeld')
-            ? tr('Ждём пересадку', 'Holding for transfer')
+            ? 'Holding for transfer'
             : queued
-              ? tr('В очереди ', 'Queued ') + queued
-              : tr('На платформе ', 'On platform ') + waiting
-      caption.textContent =
-        lead + ' · ' + tr('Пересели ', 'Connected ') + get('connected') + '/' + get('transfers')
+              ? 'Queued ' + queued
+              : 'On platform ' + waiting
+      caption.textContent = lead + ' · Connected ' + get('connected') + '/' + get('transfers')
     }
     const host = terminal ? status : note
     if (desk.button.parentNode !== host) host.append(desk.button)
@@ -357,7 +325,7 @@ export default function make(app) {
     fixed = false
     sync()
   }
-  const projected = new T.Vector3()
+  const projected = new R.Vec3()
   const fixedLabels = [],
     occupied = []
   function place(node, x, y, z, lever) {
@@ -444,8 +412,8 @@ export default function make(app) {
                 tags[a['train.target'][k]] +
                 ' · ' +
                 get('lastGroup') +
-                tr(' чел.', ' riders')
-            : tr('Ошибка маршрута', 'Wrong station'),
+                ' riders'
+            : 'Wrong station',
           850,
         )
       }
@@ -507,10 +475,6 @@ export default function make(app) {
   reset()
   resize()
   return {
-    language() {
-      memo = ''
-      sync()
-    },
     draw,
     update,
     resize,

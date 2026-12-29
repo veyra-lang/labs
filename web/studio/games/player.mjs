@@ -4,15 +4,14 @@ import { createPainter } from '@veyra-lang/engine/paint'
 import { bindControls, startClock, updateMeters, portrait } from './device.mjs'
 
 const $ = id => document.getElementById(id)
-const ru = navigator.language.startsWith('ru')
-const tr = word => String(word).split('|')[+ru] ?? String(word).split('|')[0]
-document.documentElement.lang = ru ? 'ru' : 'en'
+// A saved project can contain a secondary caption. Preserve the source data.
+const tr = word => String(word).split('|', 1)[0]
 let mode = 'ready'
 function failure(error) {
   mode = 'error'
   $('shade').hidden = false
   $('pause').hidden = $('play').hidden = $('restart').hidden = true
-  $('heading').textContent = tr('Stopped|Игра остановлена')
+  $('heading').textContent = 'Stopped'
   $('goal').textContent = String(error)
   $('goal').setAttribute('role', 'alert')
   $('instructions').textContent = ''
@@ -22,12 +21,10 @@ function start() {
   const project = readGame(data.scene)
   const module = new WebAssembly.Module(Uint8Array.from(atob(data.wasm), s => s.charCodeAt(0)))
   const canvas = $('screen')
-  const lang = ru ? 'ru' : 'en'
   const title = tr(project.name)
   document.title = $('name').textContent = title
   canvas.setAttribute('aria-label', title)
   const painter = createPainter(canvas, project, {
-    language: lang,
     reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
   })
   const inputs = bindControls({
@@ -38,8 +35,8 @@ function start() {
     tr,
     enabled: () => mode === 'run',
   })
-  $('pause').textContent = tr('Pause|Пауза')
-  $('restart').textContent = tr('Restart|Сначала')
+  $('pause').textContent = 'Pause'
+  $('restart').textContent = 'Restart'
   let vm,
     dirty = true
   function call(name, ...args) {
@@ -59,22 +56,12 @@ function start() {
     $('pause').hidden = !running
     $('restart').hidden = !paused
     $('heading').textContent =
-      mode === 'won'
-        ? tr('You won|Победа')
-        : mode === 'lost'
-          ? tr('Try again|Ещё попытка')
-          : paused
-            ? tr('Paused|Пауза')
-            : title
+      mode === 'won' ? 'You won' : mode === 'lost' ? 'Try again' : paused ? 'Paused' : title
     $('goal').textContent = tr(project.goal)
     $('instructions').textContent = frame
       ? frame.values.map(v => tr(v.label) + ' ' + v.value.toFixed(v.digits)).join(' · ')
       : tr(project.instructions)
-    $('play').textContent = paused
-      ? tr('Resume|Продолжить')
-      : mode === 'ready'
-        ? tr('Play|Играть')
-        : tr('Play again|Ещё раз')
+    $('play').textContent = paused ? 'Resume' : mode === 'ready' ? 'Play' : 'Play again'
     inputs.clear()
     dirty = true
     if (running) canvas.focus({ preventScroll: true })

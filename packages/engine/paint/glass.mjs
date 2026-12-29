@@ -43,7 +43,7 @@ function graphics() {
   const pivot = { ...shell, width: span(74), radius: 5 }
   const text = (id, words, active, color) =>
     add(id, words, 'text', color, { x: 380, y: 746, width: 620, height: 16, text: words, active })
-  add('base', 'Cast frame|Литая рама', 'rect', '#568083', {
+  add('base', 'Cast frame', 'rect', '#568083', {
     ...plate,
     width: 708,
     height: 708,
@@ -53,7 +53,7 @@ function graphics() {
     finish: 'metal',
     shadow: 9,
   })
-  add('lip', 'Inset|Фаска', 'rect', '#0c2229', {
+  add('lip', 'Inset', 'rect', '#0c2229', {
     ...plate,
     width: 687,
     height: 687,
@@ -61,13 +61,13 @@ function graphics() {
     stroke: '#083036',
     strokeWidth: 3,
   })
-  add('plate', 'Optical plate|Плита', 'rect', '#123535', {
+  add('plate', 'Optical plate', 'rect', '#123535', {
     ...plate,
     width: 671,
     height: 671,
     radius: 14,
   })
-  add('cells', 'Chassis|Панели', 'rect', '#1c4646', {
+  add('cells', 'Chassis', 'rect', '#1c4646', {
     ...tiles,
     width: 91,
     height: 91,
@@ -75,20 +75,20 @@ function graphics() {
     stroke: '#306061',
     strokeWidth: 1,
   })
-  add('bore', 'Mounting hole|Отверстие', 'disc', '#0a2429', {
+  add('bore', 'Mounting hole', 'disc', '#0a2429', {
     ...tiles,
     radius: 5.5,
     stroke: '#4f7a77',
     strokeWidth: 1.2,
   })
-  add('tap', 'Centre|Центр', 'disc', '#436966', { ...tiles, radius: 1.5 })
+  add('tap', 'Centre', 'disc', '#436966', { ...tiles, radius: 1.5 })
   for (const [i, [x, y]] of [
     [32, 32],
     [728, 32],
     [728, 728],
     [32, 728],
   ].entries()) {
-    add('screw' + i, 'Fastener|Винт', 'disc', '#c6d6c6', {
+    add('screw' + i, 'Fastener', 'disc', '#c6d6c6', {
       x,
       y,
       radius: 8.5,
@@ -96,7 +96,7 @@ function graphics() {
       stroke: '#102b2f',
       strokeWidth: 2,
     })
-    add('slot' + i, 'Recess|Шлиц', 'rect', '#293d40', {
+    add('slot' + i, 'Recess', 'rect', '#293d40', {
       x,
       y,
       width: 11,
@@ -105,31 +105,31 @@ function graphics() {
       angle: i * 0.9 + 0.4,
     })
   }
-  add('housing', 'Optical mount|Оправа', 'disc', '#092127', {
+  add('housing', 'Optical mount', 'disc', '#092127', {
     ...lens,
     radius: size(42),
     shadow: 5,
     stroke: '#59877f',
     strokeWidth: 1,
   })
-  add('bezel', 'Chrome rim|Металлический кант', 'disc', '#477276', {
+  add('bezel', 'Chrome rim', 'disc', '#477276', {
     ...lens,
     radius: size(38.5),
     finish: 'metal',
   })
-  add('cavity', 'Cavity|Гнездо', 'disc', '#112e35', {
+  add('cavity', 'Cavity', 'disc', '#112e35', {
     ...lens,
     radius: size(32.5),
     stroke: '#092428',
     strokeWidth: 1.7,
   })
-  add('ray', 'Laser|Луч', 'line', '#f4f8d7', {
+  add('ray', 'Laser', 'line', '#f4f8d7', {
     ...beam,
     width: 'beamWidth',
     finish: 'glow',
     glow: 'haloSize',
   })
-  add('photon', 'Moving pulse|Импульс', 'disc', '#ffffff', {
+  add('photon', 'Moving pulse', 'disc', '#ffffff', {
     field: 'beam',
     active: 'beam.dot',
     x: 'beam.dotX',
@@ -137,7 +137,7 @@ function graphics() {
     radius: 3.9,
     glow: 7,
   })
-  add('prism', 'Splitter|Делитель', 'polygon', '#54e7d4', {
+  add('prism', 'Splitter', 'polygon', '#54e7d4', {
     ...shell,
     active: 'optic.splitter',
     sides: 3,
@@ -148,15 +148,15 @@ function graphics() {
     stroke: '#dcfffa',
     strokeWidth: 1.6,
   })
-  add('clamp', 'Mirror frame|Крепёж', 'rect', '#07181f', { ...pivot, height: rise(17), shadow: 4 })
-  add('mirror', 'Mirror|Зеркало', 'rect', '#9fc6cd', {
+  add('clamp', 'Mirror frame', 'rect', '#07181f', { ...pivot, height: rise(17), shadow: 4 })
+  add('mirror', 'Mirror', 'rect', '#9fc6cd', {
     ...pivot,
     height: rise(12),
     finish: 'metal',
     stroke: '#d6f1e9',
     strokeWidth: 1.2,
   })
-  add('reflector', 'Reflecting edge|Отражающий край', 'rect', '#effffa', {
+  add('reflector', 'Reflecting edge', 'rect', '#effffa', {
     ...pivot,
     width: span(53),
     height: rise(4),
@@ -165,21 +165,21 @@ function graphics() {
   })
   for (const end of ['pin', 'tip']) {
     const centre = { ...shell, x: 'optic.' + end + 'X', y: 'optic.' + end + 'Y' }
-    add(end + 'Cap', 'Hinge|Ось', 'disc', '#ed9957', {
+    add(end + 'Cap', 'Hinge', 'disc', '#ed9957', {
       ...centre,
       radius: 6.7,
       finish: 'metal',
       stroke: '#432313',
       strokeWidth: 1.2,
     })
-    add(end + 'Arm', 'Hinge slot|Прорезь', 'rect', '#6d4325', {
+    add(end + 'Arm', 'Hinge slot', 'rect', '#6d4325', {
       ...centre,
       width: 7,
       height: 2,
       radius: 1,
     })
   }
-  add('lampBody', 'Source|Источник', 'rect', '#37565c', {
+  add('lampBody', 'Source', 'rect', '#37565c', {
     ...emitter,
     width: span(63),
     height: rise(41),
@@ -188,7 +188,7 @@ function graphics() {
     stroke: '#0b252e',
     strokeWidth: 2.5,
   })
-  add('emitter', 'Emitter|Излучатель', 'rect', '#abc8ce', {
+  add('emitter', 'Emitter', 'rect', '#abc8ce', {
     ...emitter,
     ...color,
     width: span(54),
@@ -197,7 +197,7 @@ function graphics() {
     finish: 'enamel',
     glow: 6,
   })
-  add('nozzle', 'Emitter end|Выход луча', 'rect', '#faffee', {
+  add('nozzle', 'Emitter end', 'rect', '#faffee', {
     ...emitter,
     x: 'optic.sideX',
     y: 'optic.sideY',
@@ -206,7 +206,7 @@ function graphics() {
     radius: 3,
     shadow: 2,
   })
-  add('targetBody', 'Receiver|Приёмник', 'polygon', '#63868a', {
+  add('targetBody', 'Receiver', 'polygon', '#63868a', {
     ...socket,
     width: span(63),
     height: rise(63),
@@ -216,19 +216,19 @@ function graphics() {
     stroke: '#051b20',
     strokeWidth: 3,
   })
-  add('targetHue', 'Required light|Нужный свет', 'ring', '#ffffec', {
+  add('targetHue', 'Required light', 'ring', '#ffffec', {
     ...socket,
     ...color,
     radius: size(24),
     strokeWidth: 8,
     glow: 7,
   })
-  add('socket', 'Empty lens|Линза', 'disc', '#071a20', {
+  add('socket', 'Empty lens', 'disc', '#071a20', {
     ...socket,
     radius: size(18),
     finish: 'glass',
   })
-  add('captured', 'Incoming light|Полученный свет', 'disc', '#baf7da', {
+  add('captured', 'Incoming light', 'disc', '#baf7da', {
     ...socket,
     active: 'optic.live',
     radius: size(13),
@@ -237,14 +237,14 @@ function graphics() {
     finish: 'glass',
     glow: 8,
   })
-  add('lit', 'Matched|Совпадение', 'ring', '#effffa', {
+  add('lit', 'Matched', 'ring', '#effffa', {
     ...socket,
     active: 'optic.matches',
     radius: size(35),
     strokeWidth: 3,
     glow: 8,
   })
-  add('check', 'Matched|Совпадение', 'path', '#0d272c', {
+  add('check', 'Matched', 'path', '#0d272c', {
     ...socket,
     active: 'optic.matches',
     width: 26,
@@ -258,10 +258,10 @@ function graphics() {
       x: shifted('optic.x', (i - 1) * 11),
       y: shifted('optic.y', 32),
     }
-    add(key + 'Port', 'Channel|Канал', 'disc', '#091b1f', { ...bead, radius: 5.2 })
-    add(key + 'Bit', 'Component|Составляющая', 'disc', spectrum[1 << i], { ...bead, radius: 3.6 })
+    add(key + 'Port', 'Channel', 'disc', '#091b1f', { ...bead, radius: 5.2 })
+    add(key + 'Bit', 'Component', 'disc', spectrum[1 << i], { ...bead, radius: 3.6 })
   }
-  add('phase', 'Delay|Задержка', 'text', '#ffffff', {
+  add('phase', 'Delay', 'text', '#ffffff', {
     ...lens,
     active: 'optic.delayed',
     text: '{value}',
@@ -271,7 +271,7 @@ function graphics() {
     stroke: '#1d3037',
     strokeWidth: 2,
   })
-  add('active', 'Selected|Выбрано', 'rect', '#f4e3a9', {
+  add('active', 'Selected', 'rect', '#f4e3a9', {
     ...lens,
     active: 'optic.focused',
     width: 87,
@@ -279,64 +279,44 @@ function graphics() {
     radius: 17,
     alpha: 0.13,
   })
-  add('focus', 'Selected|Выбрано', 'ring', '#ffd782', {
+  add('focus', 'Selected', 'ring', '#ffd782', {
     ...lens,
     active: 'optic.focused',
     radius: 43,
     strokeWidth: 2.5,
   })
-  add('collision', 'Occupied|Занято', 'ring', '#ff765c', {
+  add('collision', 'Occupied', 'ring', '#ff765c', {
     ...lens,
     active: 'optic.blocked',
     radius: 30,
     strokeWidth: 8,
   })
-  text(
-    'conflict',
-    'Separate the pieces and keep a source and receiver|Разнесите детали. Нужны источник и приёмник.',
-    'conflict',
-    '#ffc49d',
-  )
-  text(
-    'noRoute',
-    'No confirmed hint for this layout|Для этой схемы подсказки нет',
-    'unverified',
-    '#ffc49d',
-  )
-  text(
-    'untimed',
-    'Layout changed. Match colours only.|Схема изменена. Совместите только цвета.',
-    'untimedHint',
-    '#c2e9df',
-  )
-  text(
-    'timing',
-    'Tap a source to delay its pulse|Коснитесь источника, чтобы задержать импульс',
-    'timedHint',
-    '#c2e9df',
-  )
-  add('ready', 'Synchronized|Готово', 'text', '#ffffff', {
+  text('conflict', 'Separate the pieces and keep a source and receiver', 'conflict', '#ffc49d')
+  text('noRoute', 'No confirmed hint for this layout', 'unverified', '#ffc49d')
+  text('untimed', 'Layout changed. Match colours only.', 'untimedHint', '#c2e9df')
+  text('timing', 'Tap a source to delay its pulse', 'timedHint', '#c2e9df')
+  add('ready', 'Synchronized', 'text', '#ffffff', {
     x: 380,
     y: 14,
     width: 470,
     height: 16,
-    text: 'Test the pulses|Запустите импульсы',
+    text: 'Test the pulses',
     active: 'cooling',
   })
-  add('sending', 'Pulses in flight|Импульсы в пути', 'text', '#ffffff', {
+  add('sending', 'Pulses in flight', 'text', '#ffffff', {
     x: 380,
     y: 14,
     width: 470,
     height: 16,
-    text: 'Pulses in flight|Импульсы в пути',
+    text: 'Pulses in flight',
     active: 'firing',
   })
-  add('late', 'Arrival gap|Разница во времени', 'text', '#ffd89d', {
+  add('late', 'Arrival gap', 'text', '#ffd89d', {
     x: 380,
     y: 14,
     width: 470,
     height: 16,
-    text: 'Arrival gap in beats · {value}|Разница в тактах · {value}',
+    text: 'Arrival gap in beats · {value}',
     value: 'arrivalGap',
     active: 'mismatch',
   })
@@ -350,30 +330,30 @@ function chamberData(index) {
 }
 
 const actions = [
-  { id: 'left', label: 'Previous|Назад', keys: ['ArrowLeft', 'ArrowUp'], touch: 'none' },
-  { id: 'right', label: 'Next|Дальше', keys: ['ArrowRight', 'ArrowDown'], touch: 'none' },
-  { id: 'turn', label: 'Turn|Повернуть', keys: ['Space'], touch: 'none' },
-  { id: 'undo', label: 'Undo|Отменить', keys: ['KeyZ'], touch: 'button' },
-  { id: 'hint', label: 'Hint|Подсказка', keys: ['KeyH'], touch: 'button' },
-  { id: 'fire', label: 'Send|Импульс', keys: ['Enter'], touch: 'button' },
+  { id: 'left', label: 'Previous', keys: ['ArrowLeft', 'ArrowUp'], touch: 'none' },
+  { id: 'right', label: 'Next', keys: ['ArrowRight', 'ArrowDown'], touch: 'none' },
+  { id: 'turn', label: 'Turn', keys: ['Space'], touch: 'none' },
+  { id: 'undo', label: 'Undo', keys: ['KeyZ'], touch: 'button' },
+  { id: 'hint', label: 'Hint', keys: ['KeyH'], touch: 'button' },
+  { id: 'fire', label: 'Send', keys: ['Enter'], touch: 'button' },
 ]
 export function glassProject(chamber = 7) {
   const level = chamberData(chamber)
   const timed = chamber >= 8
   const types = [
     null,
-    ['mirror', 'Mirror', 'Зеркало'],
-    ['splitter', 'Splitter', 'Делитель'],
-    ['lamp', 'Source', 'Источник'],
-    ['target', 'Receiver', 'Приёмник'],
+    ['mirror', 'Mirror'],
+    ['splitter', 'Splitter'],
+    ['lamp', 'Source'],
+    ['target', 'Receiver'],
   ]
   const objects = level.pieces.map(([cell, tag, way, value]) => {
-    const [key, en, ru] = types[tag]
+    const [key, name] = types[tag]
     const angle =
       tag <= 2 ? ((way === 0 ? 1 : -1) * Math.PI) / 4 : tag === 3 ? (way * Math.PI) / 2 : 0
     return {
       id: key + cell,
-      label: en + ' ' + (cell + 1) + '|' + ru + ' ' + (cell + 1),
+      label: name + ' ' + (cell + 1),
       tag,
       ...centre(cell),
       width: 79,
@@ -384,16 +364,14 @@ export function glassProject(chamber = 7) {
     }
   })
   const instructions = timed
-    ? 'Tap mirrors to rotate. Tap sources to set a delay from 0 to 5. Send all pulses to the receiver together.|Касайтесь зеркал для поворота. Задайте источникам задержку от 0 до 5. Импульсы должны прийти одновременно.'
-    : 'Tap a mirror to rotate it. A triangle splits the beam. Match the colour dots below each receiver. Arrow keys select, Space turns.|Коснитесь зеркала, чтобы его повернуть. Треугольник разделяет луч. Приёмник должен получить цвета точек под ним. Стрелками выберите зеркало, пробелом поверните.'
+    ? 'Tap mirrors to rotate. Tap sources to set a delay from 0 to 5. Send all pulses to the receiver together.'
+    : 'Tap a mirror to rotate it. A triangle splits the beam. Match the colour dots below each receiver. Arrow keys select, Space turns.'
   const selected = structuredClone(actions)
   if (!timed) selected.at(-1).touch = 'none'
   return readGame({
     format: 'veyra.game.1',
-    name: 'Prism Foundry|Мастерская призм',
-    goal: timed
-      ? 'Synchronise the pulses|Совместите импульсы'
-      : 'Light every receiver|Зажгите все приёмники',
+    name: 'Prism Foundry',
+    goal: timed ? 'Synchronise the pulses' : 'Light every receiver',
     instructions,
     width: boardSize,
     height: boardSize,
@@ -411,7 +389,7 @@ export function glassProject(chamber = 7) {
     parameters: [
       {
         id: 'beamWidth',
-        label: 'Beam width|Ширина луча',
+        label: 'Beam width',
         type: 'real',
         value: 6,
         min: 2,
@@ -420,7 +398,7 @@ export function glassProject(chamber = 7) {
       },
       {
         id: 'haloSize',
-        label: 'Bloom|Свечение',
+        label: 'Bloom',
         type: 'real',
         value: 12,
         min: 0,
@@ -429,7 +407,7 @@ export function glassProject(chamber = 7) {
       },
       {
         id: 'pulseSpeed',
-        label: 'Pulses per second|Импульсов в секунду',
+        label: 'Pulses per second',
         type: 'real',
         value: 1.5,
         min: 0.25,
@@ -438,7 +416,7 @@ export function glassProject(chamber = 7) {
       },
       {
         id: 'pointsPerLens',
-        label: 'Points per lens|Очков за линзу',
+        label: 'Points per lens',
         type: 'int',
         value: 100,
         min: 20,
@@ -447,19 +425,19 @@ export function glassProject(chamber = 7) {
       },
     ],
     values: [
-      { id: 'locked', label: 'Matched|Готово' },
-      { id: 'required', label: 'Receivers|Приёмники' },
-      { id: 'moves', label: 'Turns|Ходы' },
-      { id: 'turnScore', label: 'Score|Очки' },
-      { id: 'chosenX', label: 'Selection X|Выбор X', hidden: true, axis: 'x', trace: 'cursor' },
-      { id: 'chosenY', label: 'Selection Y|Выбор Y', hidden: true, axis: 'y', trace: 'cursor' },
+      { id: 'locked', label: 'Matched' },
+      { id: 'required', label: 'Receivers' },
+      { id: 'moves', label: 'Turns' },
+      { id: 'turnScore', label: 'Score' },
+      { id: 'chosenX', label: 'Selection X', hidden: true, axis: 'x', trace: 'cursor' },
+      { id: 'chosenY', label: 'Selection Y', hidden: true, axis: 'y', trace: 'cursor' },
     ],
     outcome: { read: 'puzzleStatus', win: 1, lose: 2 },
     graphics: structuredClone(graphics()),
     events: [
       {
         id: 'turn',
-        label: 'Turn|Поворот',
+        label: 'Turn',
         effect: 'ring',
         color: '#fce39c',
         duration: 0.35,
@@ -467,7 +445,7 @@ export function glassProject(chamber = 7) {
       },
       {
         id: 'lock',
-        label: 'Match|Совпадение',
+        label: 'Match',
         effect: 'spark',
         color: '#dbffcf',
         duration: 0.64,
@@ -475,7 +453,7 @@ export function glassProject(chamber = 7) {
       },
       {
         id: 'hint',
-        label: 'Hint|Подсказка',
+        label: 'Hint',
         effect: 'pulse',
         color: '#ffe875',
         duration: 0.9,
@@ -483,7 +461,7 @@ export function glassProject(chamber = 7) {
       },
       {
         id: 'finish',
-        label: 'Clear|Решено',
+        label: 'Clear',
         effect: 'burst',
         color: '#edfbb3',
         duration: 1.5,

@@ -19,14 +19,6 @@
   align-items: center;
   min-height: 34px;
 }
-.net #net-lang {
-  flex-shrink: 0;
-  min-width: 46px;
-  border: 1px solid var(--hair);
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 800;
-}
 .net h1 {
   font-size: clamp(42px, 5vw, 70px);
 }

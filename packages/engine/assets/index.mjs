@@ -24,25 +24,18 @@ const verified = new WeakMap()
 const ids = /^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/
 const recordKeys = new Set(['id', 'name', 'kind', 'bytes', 'data'])
 function title(id, name) {
-  if (typeof id !== 'string' || !ids.test(id))
-    invalid('Invalid asset ID.', 'Неверный идентификатор файла.')
+  if (typeof id !== 'string' || !ids.test(id)) invalid('Invalid asset ID.')
   if (
     typeof name !== 'string' ||
     !name.trim() ||
     name.length > 96 ||
     /[\x00-\x1f\x7f<>/\\]/.test(name)
   )
-    invalid(
-      'Use a filename up to 96 characters, without paths.',
-      'Выбери имя длиной до 96 символов без пути к файлу.',
-    )
+    invalid('Use a filename up to 96 characters, without paths.')
 }
 function checkSize(n) {
   if (!Number.isSafeInteger(n) || n < 8 || n > limits.fileBytes)
-    fail(
-      'Choose a GLB or PNG from 8 bytes to 6 MiB.',
-      'Выбери GLB или PNG размером от 8 байт до 6 МиБ.',
-    )
+    fail('Choose a GLB or PNG from 8 bytes to 6 MiB.')
 }
 function readHeader(source) {
   if (
@@ -51,14 +44,10 @@ function readHeader(source) {
     Array.isArray(source) ||
     Object.keys(source).some(k => !recordKeys.has(k))
   )
-    invalid(
-      'Expected embedded asset data without extra fields or links.',
-      'Нужны встроенные данные без дополнительных полей и ссылок.',
-    )
+    invalid('Expected embedded asset data without extra fields or links.')
   const { id, name, kind, bytes, data } = source
   title(id, name)
-  if (kind !== 'png' && kind !== 'glb')
-    invalid('Only GLB and PNG assets are supported.', 'Поддерживаются только файлы GLB и PNG.')
+  if (kind !== 'png' && kind !== 'glb') invalid('Only GLB and PNG assets are supported.')
   checkSize(bytes)
   return { id, name, kind, bytes, data }
 }
@@ -124,14 +113,10 @@ function readOne(header, input, left) {
 function geometryBudget() {
   fail(
     'Use fewer mesh instances. The scene supports 300,000 stored vertices, 400,000 visible triangles and 1,024 parts.',
-    'Уменьши число копий. Сцена вмещает 300 000 вершин, 400 000 треугольников с учётом копий и 1024 части.',
   )
 }
 function imageBudget() {
-  fail(
-    'Reduce the texture size. The scene limit is 4,194,304 pixels.',
-    'Уменьши разрешение текстур. Лимит сцены — 4 194 304 пикселя.',
-  )
+  fail('Reduce the texture size. The scene limit is 4,194,304 pixels.')
 }
 function budget() {
   return { pixels: limits.pixels, vertices: limits.sceneVertices, geometry: 24 * 1024 * 1024 }
@@ -152,11 +137,7 @@ export function importAsset(input, { id = 'art1', name } = {}) {
     : String.fromCharCode(...bytes.subarray(0, 4)) === 'glTF'
       ? 'glb'
       : null
-  if (!kind)
-    fail(
-      'Choose a PNG sprite or a self-contained glTF 2.0 model (.glb or .gltf).',
-      'Выбери спрайт PNG или модель glTF 2.0 со встроенными данными (.glb или .gltf).',
-    )
+  if (!kind) fail('Choose a PNG sprite or a self-contained glTF 2.0 model (.glb or .gltf).')
   name ??= id + '.' + kind
   title(id, name)
   const model = packet(bytes, kind, budget())
@@ -180,8 +161,7 @@ export function readAssets(input = [], nodes = []) {
     const memo = verified.get(entry)
     packed += memo && memo.data === header.data ? memo.stats.packedBytes : packedLength(header.data)
     if (bytes > limits.sourceBytes || packed > limits.packedBytes) storageError()
-    if (seen.has(header.id))
-      invalid('Each asset needs a unique ID.', 'Каждому файлу нужен свой идентификатор.')
+    if (seen.has(header.id)) invalid('Each asset needs a unique ID.')
     seen.add(header.id)
     records.push(header)
   }
@@ -195,8 +175,7 @@ export function readAssets(input = [], nodes = []) {
   for (const n of nodes) {
     if (n.asset === undefined && n.clip === undefined) continue
     const info = descriptions.get(n.asset)
-    if (!info)
-      invalid('An object refers to a missing asset.', 'Объект ссылается на отсутствующий файл.')
+    if (!info) invalid('An object refers to a missing asset.')
     if (n.clip !== undefined) {
       readClip(n.clip, n.kind, info)
       accountPose(poses, info)
@@ -223,12 +202,10 @@ export function decodeAsset(input) {
 
 export function visualFields(kind, source, identifier) {
   if (source.asset === undefined || source.asset === null) {
-    if (source.clip !== undefined)
-      fail('Choose a GLB before selecting a clip.', 'Для выбора анимации нужна модель GLB.')
+    if (source.clip !== undefined) fail('Choose a GLB before selecting a clip.')
     return {}
   }
-  if (kind === 'group')
-    fail('Apply the asset to an object in the group.', 'Назначь файл одному из объектов в группе.')
+  if (kind === 'group') fail('Apply the asset to an object in the group.')
   const result = { asset: identifier(source.asset) }
   if (source.clip !== undefined) result.clip = readClip(source.clip, kind)
   for (const key of ['rotationX', 'rotationY', 'rotationZ', 'scale']) {
@@ -236,10 +213,7 @@ export function visualFields(kind, source, identifier) {
     if (v === undefined) continue
     const scale = key === 'scale'
     if (!Number.isFinite(v) || (scale ? v < 0.05 || v > 12 : Math.abs(v) > 360))
-      fail(
-        'Use scale 0.05–12 and angles between −360° and 360°.',
-        'Масштаб от 0,05 до 12. Углы от −360° до 360°.',
-      )
+      fail('Use scale 0.05–12 and angles between −360° and 360°.')
     if (v !== (scale ? 1 : 0)) result[key] = v
   }
   return result

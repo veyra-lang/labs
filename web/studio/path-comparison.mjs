@@ -9,8 +9,8 @@ export function pathsFor(report, project, tr) {
     fields.push({ name, x, y, side, first: changes.length ? Math.min(...changes) : null })
   }
   if (project.format === 'veyra.scene.1') {
-    add(tr('Side view|Вид сбоку'), search('playerX'), search('playerY'), true)
-    if (project.mode === '3d') add(tr('Top view|Вид сверху'), search('playerX'), search('playerZ'))
+    add('Side view', search('playerX'), search('playerY'), true)
+    if (project.mode === '3d') add('Top view', search('playerX'), search('playerZ'))
   } else {
     const points = new Map()
     for (const v of project.values) {

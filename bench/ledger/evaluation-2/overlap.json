@@ -1,0 +1,13 @@
+{
+  "small": {
+    "count": 396800,
+    "sha256": "2bae08222b431204bdd32f564d3b78507e80f015190c63dc32d8464a7167ae2f",
+    "normalizedMatches": []
+  },
+  "large": {
+    "count": 38400,
+    "sha256": "a7b28ab1ab5091df15fa1a6cd4632896cd654689898617c0abf4744c7cacb980",
+    "normalizedMatches": []
+  },
+  "workedExamples": []
+}

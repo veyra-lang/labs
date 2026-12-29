@@ -247,17 +247,7 @@ export function board(canvas) {
     g.font = '800 ' + (lesson ? '58' : '76') + 'px system-ui'
     g.fillText(String(lesson ? t : seconds), 0, -10)
     g.font = '700 18px system-ui'
-    g.fillText(
-      lesson
-        ? document.documentElement.lang === 'ru'
-          ? 'ШАГ'
-          : 'TICK'
-        : document.documentElement.lang === 'ru'
-          ? 'СЕК'
-          : 'SEC',
-      0,
-      37,
-    )
+    g.fillText(lesson ? 'TICK' : 'SEC', 0, 37)
     const spots = Array.from({ length: count }, (_, i) => position(s, i))
     // Two moths can share an exact contact point. Separate their wings
     // tangentially during the overlap while the orbit itself stays fixed.

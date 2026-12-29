@@ -1,0 +1,301 @@
+// The guide plots a path over the edited tiles. A cut through the island
+// disconnects the route until a bridge or a strip of ground reconnects it.
+state walking = false
+state visit = 0
+state elapsed = .0
+state playerX = -1.57
+state playerY = .0
+state playerZ = 2.42
+state playerYaw = 2.3
+state playerSpeed = .0
+state vertical = .0
+state grounded = true
+state pose = .0
+state catX = .54
+state catY = .0
+state catZ = 2.42
+state catYaw = 1.5
+state catSpeed = .0
+state catPose = .0
+state greet = 0
+state lit = false
+state Bell = 0
+state mission = 0
+state blocked = false
+state waypoints = 0
+state nextPoint = 0
+state bearingX = .0
+state bearingZ = .0
+
+buffer trail: int[SITE]
+buffer cameFrom: int[SITE]
+buffer pending: int[SITE]
+
+fn wrapped(a: real) -> real = a - floor((a + SUN * .5) / SUN) * SUN
+
+pub fn accessible(x: real, z: real) -> bool {
+    let k = address(x, z)
+    if k < 0 || busy[k] > 0 {
+        return false
+    }
+    if pathAt[k] > 0 {
+        return true
+    }
+    if abs(x - 1.28) < .81 && z >= 4.19 && z <= 8.13 {
+        return true
+    }
+    if ink[k] == CANAL || ground(x, z) < .135 || delta(x, z, TOWER_X, TOWER_Z) < .78 ||
+        delta(x, z, MILL_X, MILL_Z) < 1.07 {
+        return false
+    }
+    if ink[k] >= LIMON && ink[k] <= OLIVE &&
+        delta(x, z, center(k % IX), middle(k / IX)) < .055 {
+        return false
+    }
+    return true
+}
+
+fn clearStep(x: real, z: real) -> bool {
+    return accessible(x, z) && accessible(x + .144, z) && accessible(x - .144, z) &&
+        accessible(x, z + .144) && accessible(x, z - .144)
+}
+
+pub fn nearest(x: real, z: real) -> int {
+    var best = -1
+    var d = 99999.0
+    for i in 0..SITE {
+        let a = center(i % IX)
+        let b = middle(i / IX)
+        let q = delta(x, z, a, b)
+        if q < d && clearStep(a, b) {
+            d = q;
+            best = i
+        }
+    }
+    return best
+}
+
+pub fn planRoute(x: real, z: real, targetX: real, targetZ: real) -> int {
+    let from = nearest(x, z)
+    let to = nearest(targetX, targetZ)
+    waypoints = 0
+    nextPoint = 0
+    if from < 0 || to < 0 {
+        return -1
+    }
+    cameFrom.fill(-1)
+    pending[0] = from
+    cameFrom[from] = from
+    var take = 0
+    var size = 1
+    while take < size {
+        let k = pending[take]
+        take += 1
+        if k == to {
+            break
+        }
+        for n in 0..4 {
+            let a = k % IX + match n { 0 => 1, 1 => -1, _ => 0 }
+            let b = k / IX + match n { 2 => 1, 3 => -1, _ => 0 }
+            let addressId = index(a, b)
+            if addressId < 0 || cameFrom[addressId] >= 0 {
+                continue
+            }
+            let px = center(a)
+            let pz = middle(b)
+            if !clearStep(px, pz) {
+                continue
+            }
+            if abs(surface(px, pz) - surface(center(k % IX), middle(k / IX))) > .78 {
+                continue
+            }
+            cameFrom[addressId] = k
+            pending[size] = addressId
+            size += 1
+        }
+    }
+    if cameFrom[to] < 0 {
+        return -1
+    }
+    var point = to
+    while point != from {
+        trail[waypoints] = point
+        point = cameFrom[point]
+        waypoints += 1
+    }
+    nextPoint = waypoints
+    return waypoints
+}
+
+pub fn startWalk() -> bool {
+    if drawing {
+        cancelEdit()
+    }
+    if !clearStep(playerX, playerZ) {
+        let k = nearest(playerX, playerZ)
+        if k < 0 {
+            return false
+        }
+        playerX = center(k % IX)
+        playerZ = middle(k / IX)
+    }
+    if !clearStep(catX, catZ) {
+        let k = nearest(catX, catZ)
+        if k < 0 {
+            return false
+        }
+        catX = center(k % IX)
+        catZ = middle(k / IX)
+    }
+    walking = true
+    playerY = surface(playerX, playerZ)
+    catY = surface(catX, catZ)
+    playerSpeed = .0
+    vertical = .0
+    grounded = true
+    if mission == 1 {
+        blocked = planRoute(catX, catZ, LIGHT_X, LIGHT_Z) < 0
+    }
+    visit += 1
+    return true
+}
+
+pub fn stopWalk() {
+    walking = false
+}
+
+pub fn restartWalk() {
+    visit = 0;
+    elapsed = .0;
+    walking = false;
+    greet = 0;
+    lit = false;
+    mission = 0;
+    Bell = 0
+    playerX = -.56;
+    playerZ = 3.24;
+    playerYaw = 2.39;
+    playerSpeed = .0;
+    pose = .0
+    catX = .54;
+    catZ = 2.42;
+    catYaw = -1.2;
+    catSpeed = .0;
+    catPose = .0
+    blocked = false;
+    nextPoint = 0;
+    waypoints = 0
+}
+
+pub fn actionNear() -> int {
+    if !walking {
+        return 0
+    }
+    if mission == 1 && delta(playerX, playerZ, LIGHT_X, LIGHT_Z) < 3.15 {
+        return 2
+    }
+    if delta(playerX, playerZ, catX, catZ) < 2.65 && abs(playerY - catY) < 1.1 {
+        return 1
+    }
+    return 0
+}
+
+pub fn interact() -> int {
+    let kind = actionNear()
+    if kind == 1 {
+        catYaw = atan2(playerX - catX, playerZ - catZ)
+        playerYaw = atan2(catX - playerX, catZ - playerZ)
+        greet = 88
+        if !lit {
+            mission = 1
+            blocked = planRoute(catX, catZ, LIGHT_X, LIGHT_Z) < 0
+        }
+    } else if kind == 2 {
+        lit = true
+        Bell = 162
+        mission = 2
+    }
+    return kind
+}
+
+fn followCat() {
+    catSpeed = .0
+    let dist = norm(playerX - catX, playerZ - catZ)
+    if greet > 0 {
+        greet -= 1
+        let x = playerX + .82 * sin(playerYaw) - .15 * cos(playerYaw)
+        let z = playerZ + .82 * cos(playerYaw) + .15 * sin(playerYaw)
+        if clearStep(x, z) {
+            catX = mix(catX, x, .14)
+            catZ = mix(catZ, z, .14)
+            catY = surface(catX, catZ)
+        }
+        return
+    }
+    if mission == 1 && nextPoint > 0 && !blocked && dist < 4.4 {
+        let k = trail[nextPoint - 1]
+        let x = center(k % IX) - catX
+        let z = middle(k / IX) - catZ
+        let d = norm(x, z)
+        if d < .058 {
+            nextPoint -= 1;
+            return
+        }
+        let speed = min(2.38, d * 60.0)
+        catYaw = wrapped(catYaw + wrapped(atan2(x, z) - catYaw) * .21)
+        catX += x * speed / (60.0 * d)
+        catZ += z * speed / (60.0 * d)
+        catY = mix(catY, surface(catX, catZ), .52)
+        catSpeed = speed
+        catPose += .26
+    } else if dist < 5.4 {
+        catYaw = wrapped(catYaw +
+                wrapped(atan2(playerX - catX, playerZ - catZ) - catYaw) * .064)
+    }
+}
+
+pub fn stepWalk(dx: real, dz: real, jump: bool, sprint: bool) {
+    if !walking || !(abs(dx) < 2.1 && abs(dz) < 2.1) {
+        return
+    }
+    elapsed += 1.0 / 60.0
+    let size = norm(dx, dz)
+    let amount = min(1.0, size)
+    let pace = (sprint ? 5.18 : 3.26) * amount
+    let speed = greet > 0 ? .0 : pace
+    let movedX = dx * speed / (60.0 * max(.001, size))
+    let movedZ = dz * speed / (60.0 * max(.001, size))
+    let startX = playerX
+    let startZ = playerZ
+    if clearStep(playerX + movedX, playerZ) &&
+        surface(playerX + movedX, playerZ) <= playerY + .32 {
+        playerX += movedX
+    }
+    if clearStep(playerX, playerZ + movedZ) &&
+        surface(playerX, playerZ + movedZ) <= playerY + .32 {
+        playerZ += movedZ
+    }
+    let floorY = surface(playerX, playerZ)
+    playerSpeed = norm(playerX - startX, playerZ - startZ) * 60.0
+    pose += playerSpeed * .061
+    if jump && grounded && greet == 0 {
+        vertical = 4.78;
+        grounded = false
+    }
+    vertical -= 13.5 / 60.0
+    playerY += vertical / 60.0
+    if playerY < floorY {
+        playerY = floorY;
+        vertical = .0;
+        grounded = true
+    }
+    if playerSpeed > .1 {
+        playerYaw = wrapped(playerYaw + wrapped(atan2(dx, dz) - playerYaw) * .196)
+    }
+    if Bell > 0 {
+        Bell -= 1
+    }
+    followCat()
+    bearingX = mission == 1 && (nextPoint == 0 || blocked) ? LIGHT_X : catX
+    bearingZ = mission == 1 && (nextPoint == 0 || blocked) ? LIGHT_Z : catZ
+}

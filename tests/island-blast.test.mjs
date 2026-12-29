@@ -5,7 +5,7 @@ import { compile, instantiate, voxelWorld } from '../src/index.mjs'
 import { archive, restore, BrushLog } from '../gallery/islands/session.mjs'
 import { submitPaths } from '../gallery/islands/blast-raster.mjs'
 import { colors } from '../gallery/islands/scene.mjs'
-import { PerspectiveCamera } from 'three'
+import { Perspective } from '../packages/engine/render/index.mjs'
 
 const code = name => compile(read('gallery/islands/' + name + '.vey', 'utf8'))
 const simulation = code('sim'),
@@ -185,7 +185,7 @@ test('Skyloam preserves protected devices when a crater is kept and supports und
 })
 
 function camera(vm, w, h, x, y, z, yaw = 0, tilt = 0, fov = 63) {
-  const cam = new PerspectiveCamera(fov, w / h, 0.4, 560)
+  const cam = new Perspective(fov, w / h, 0.4, 560)
   cam.rotation.set(-tilt, yaw, 0, 'YXZ')
   cam.position.set(x, y, z)
   cam.updateMatrixWorld()

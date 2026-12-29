@@ -14,7 +14,7 @@ npm run preview
 npm run build:desktop
 ```
 
-The preview compiles your current rules, modules, artwork and settings. It reuses the player in the original `index.html`. Keep that file. To include edits to the player, renderer or controls, rebuild the entire web page. The full build uses the local Veyra __VERSION__ compiler in `vendor/veyra`. npm needs registry access or a populated cache for esbuild, Three.js and fflate.
+The preview compiles your current rules, modules, artwork and settings. It reuses the player in the original `index.html`. Keep that file. To include edits to the player, renderer or controls, rebuild the entire web page. The full build uses the local Veyra __VERSION__ compiler in `vendor/veyra`. npm needs registry access or a populated cache for esbuild and fflate.
 
 ```sh
 npm install --ignore-scripts
@@ -31,7 +31,7 @@ Open `dist/index.html` to play the new build. Import `dist/game.json` to bring t
 | `assets/` | Editable PNG sprites, if present. Keep the asset IDs in the filenames |
 | `device.mjs`, `player.mjs` and `player.html` | Browser controls, frame clock and page layout |
 | `engine/` | The exact runtime and drawing modules from this edition of Studio |
-| `vendor/veyra/` and `vendor/platform.mjs` | Local compiler sources and a subset of Three.js and fflate for offline use. See `CREDITS.txt` and `vendor/veyra/LICENSE`. |
+| `vendor/veyra/` and `vendor/platform.mjs` | Local compiler sources and the fflate compression functions for offline use. See `CREDITS.txt` and `vendor/veyra/LICENSE`. |
 
 The build replaces the embedded script, modules and sprite data in game.json with the editable files above. `bindings.vey` is a snapshot of the generated constants and helpers. Edit the parameters or controls in game.json to change them.
 
@@ -73,4 +73,4 @@ npx veyra-studio build dist/game.json --recording recording.json --native -o Run
 ./Run.app/Contents/MacOS/Game --verify
 ```
 
-For a portable C11 frame interface, use `npx veyra-studio build dist/game.json --source -o sources`. The [desktop guide](https://veyra-lang.github.io/veyra/guide/desktop.html) walks through an exported project. See [the game runtime guide](https://veyra-lang.github.io/veyra/guide/game-runtime.html) for the input format and storage limits.
+For a portable C11 frame interface, use `npx veyra-studio build dist/game.json --source -o sources`. The [desktop guide](https://veyra-lang.github.io/engine/guide/desktop.html) walks through an exported project. See [the game runtime guide](https://veyra-lang.github.io/engine/guide/game-runtime.html) for the input format and storage limits.

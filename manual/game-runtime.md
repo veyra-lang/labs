@@ -1,6 +1,10 @@
 # Build a game from a Veyra program
 
-The `Game` runtime runs a Veyra program one recorded input at a time. The program can describe a boat, a board, a machine or any other fixed-size simulation. A project describes its controls, score readouts, objects, drawing layers and effects. The renderer gets a frame of numbers and shapes. It needs no knowledge of the rules.
+The `Game` runtime advances a Veyra program one recorded input at a time. The program can describe a boat, a board, a machine or any other fixed-size simulation. A project describes its controls, score readouts, objects, drawing layers and effects. The renderer gets a frame of numbers and shapes. It needs no knowledge of the rules.
+
+## Replay a course without a browser with an agent
+
+> Run Tidepost with its built-in inputs. Save the replay and its Veyra test. Move reef1 to (280, 90), replay the same commands and report the first tick where position, hull or mail changes. Keep both versions.
 
 ## Try a complete game
 
@@ -137,13 +141,13 @@ fn driveMachine(command: int) {
 }
 ```
 
-Without `entry`, use `fn start()` and `fn advance(command: int)`. The engine generates `bindings.vey`, then includes the modules and `rules.vey`. The two entries can call any kernel function in those files. The engine reserves the names `bindings.vey`, `rules.vey` and `recording.vey` for generated or editable content. The [Glass puzzle](https://veyra-lang.github.io/veyra/d/glass/) is an example of a board whose ray simulation can be reused through an adapter.
+Without `entry`, use `fn start()` and `fn advance(command: int)`. The engine generates `bindings.vey`, then includes the modules and `rules.vey`. The two entries can call any kernel function in those files. The engine reserves the names `bindings.vey`, `rules.vey` and `recording.vey` for generated or editable content. The [Glass puzzle](https://veyra-lang.github.io/engine/studio/play.html#prism) is an example of a board whose ray simulation can be reused through an adapter.
 
 ## Choose the data
 
 | Project property | Meaning |
 | --- | --- |
-| `name`, `goal`, `instructions` | Plain labels. Use an English label, a vertical bar and a Russian label for bilingual text. |
+| `name`, `goal`, `instructions` | Plain labels. Use a single caption for each field. Existing saved labels retain their stored data. |
 | `width`, `height`, `hz` | World dimensions and simulation steps per second. The upper left is (0, 0). X increases to the right and Y downwards. |
 | `parameters` | Each `id` becomes a Veyra constant. Supply `type` as `int` or `real`, `min`, `max`, `value` and an optional `step`. Restart after a parameter edit. |
 | `objects` | Placements with an ID, X and Y. Each generates one row of `playObject`. Use a numeric tag to give objects a role in your program. |
@@ -196,7 +200,7 @@ For an offline host, compile `gameSources(project)` with metadata, a 1 MiB memor
 ## Rewind, replace and verify
 
 - `game.seek(tick)` moves inside the range from `game.loop.earliest` to `game.loop.latest`. Seeking preserves later input. The first new step after a seek discards that future and starts a branch.
-- `game.replace(source)` changes the editable rules and keeps compatible state. This begins a new history at the current tick. `game.undoScript()` switches back to the preceding version if it remains available. A failed call restores the last valid tick if the state still fits the old layout. After an existing buffer grows, undo or a failed step returns the entire game to the tick where the edit was applied. `game.loop.undoInfo` describes this in advance. `game.loop.lastRollback` records what happened. Check `game.tick` before drawing the next frame. The Studio editors keep the failing text in Code as an editable draft. Use `game.reset()` to make a recording that starts with the new rules. See [live changes](games.md) for a runnable example.
+- `game.replace(source)` changes the editable rules and keeps compatible state. This begins a new history at the current tick. `game.undoScript()` switches back to the preceding version if it remains available. A failed call restores the last valid tick if the state still fits the old layout. After an existing buffer grows, undo or a failed step returns the entire game to the tick where the edit was applied. `game.loop.undoInfo` describes this in advance. `game.loop.lastRollback` records what happened. Check `game.tick` before drawing the next frame. The Studio editors keep the failing text in Code as an editable draft. Use `game.reset()` to make a recording that starts with the new rules. See [live changes](studio.md#change-a-running-script) for a runnable example.
 - `game.replay()` includes the project, compressed inputs and final observed state. `Game.fromReplay(record)` checks the result on a fresh instance. `expandCommands(record.commands)` returns a new signed integer array. `gameTestSource(project, inputs, state)` generates a standalone test against your saved expectations.
 - `game.project`, `game.state` and `game.frame()` return copies for editing, comparison and rendering. Treat `game.vm` and `game.loop` as live internals. External writes can invalidate a recording.
 

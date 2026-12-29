@@ -114,8 +114,7 @@ export function createPainter(canvas, project, options = {}) {
     dead = false,
     last = null,
     camera = {},
-    rotate = false,
-    language = options.language ?? 'en'
+    rotate = false
   function alive() {
     if (dead) throw Error('This painter is disposed.')
   }
@@ -179,8 +178,8 @@ export function createPainter(canvas, project, options = {}) {
       ctx.clip()
       base.draw(ctx, frame)
       ink.begin(frame, options.reducedMotion)
-      for (const s of frame.graphics) ink.draw(ctx, s, unit, language)
-      for (const e of frame.events ?? []) effect(ctx, e, language, options.reducedMotion)
+      for (const s of frame.graphics) ink.draw(ctx, s, unit)
+      for (const e of frame.events ?? []) effect(ctx, e, options.reducedMotion)
       if (view.grid) grid(ctx, frame.width, frame.height, view.grid, b.scale, project.grid)
       if (view.selected) markSelection(ctx, frame.graphics, view.selected, b.scale)
     } finally {
@@ -193,7 +192,6 @@ export function createPainter(canvas, project, options = {}) {
       throw Error('Use setProject before drawing a different world size.')
     camera = view.camera ?? {}
     rotate = view.rotate === true
-    language = view.language ?? options.language ?? 'en'
     if (manual) box = viewport(project, width, height, dpr, camera, rotate)
     else resize()
     render(g, frame, view, box, dpr)

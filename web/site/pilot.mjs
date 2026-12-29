@@ -18,7 +18,7 @@ function text(id, value) {
 }
 const show = (id, visible) => $(id).toggleAttribute('hidden', !visible)
 
-export function flight(bytes, source, art) {
+export function flight(bytes, art) {
   const vm = instantiate(bytes)
   const { exports: e, arrays: a } = vm
   const screen = $('pilot'),
@@ -68,25 +68,9 @@ export function flight(bytes, source, art) {
     const route = (racing ? '/duel/' : '/') + args.join('/')
     $('open-pilot').href = $('pilot-lab').href = home + route
     $('trace-pilot').href = home + '/trace' + route
-    const call = (racing ? 'duel(' : 'main(') + args.join(', ') + ')'
-    $('ask-pilot').dataset.copy = [
-      'Edit the Veyra flight school below. Keep the existing tests, controls and public entry points.',
-      'This run uses ' + call + '.',
-      completed
-        ? 'First reproduce the recorded result of ' +
-          e.pilotScore.value +
-          ' gates for the pilot and ' +
-          e.replayScore.value +
-          (racing ? ' for the player.' : ' for the same buttons.') +
-          ' Add a test for this run.'
-        : 'First run it and add a test for the observed number of gates passed.',
-      'Add a pilot that can look one gate ahead. Reuse the learned speed predictions. Do not copy the lesson controller or read future wind samples.',
-      'Compare both pilots on winds 1 through 8 at the same learning rate. Report every miss and state exactly which tests ran.',
-      'Return one file. Use veyra test pilot.vey --both when available.',
-      'Language guide: https://veyra-lang.github.io/veyra/llms.txt',
-      '',
-      source,
-    ].join('\n')
+    const host =
+      location.protocol === 'file:' ? 'https://veyra-lang.github.io/veyra/' : location.href
+    $('share-pilot').dataset.copy = new URL(home + route, host).href
   }
   function missing() {
     return e.missing.value === 1
@@ -224,7 +208,7 @@ export function flight(bytes, source, art) {
     show('line-lead', mode !== TRAIN)
     show('pilot-metric', mode === TRAIN || mode === REPORT)
     $('pilot-feedback').setAttribute('aria-live', mode === TRAIN ? 'off' : 'polite')
-    for (const id of ['trace-pilot', 'open-pilot', 'ask-pilot']) show(id, !running)
+    for (const id of ['trace-pilot', 'open-pilot', 'share-pilot']) show(id, !running)
     if (!running && !e.waiting.value) linkInputs()
     if (!holdable()) handsOff()
     if (document.activeElement === document.body && running) sky.focus({ preventScroll: true })

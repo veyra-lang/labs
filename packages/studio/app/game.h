@@ -4,3 +4,4 @@
 
 typedef void (^VSBuildResult)(NSString *problem);
 void VSBuildGame(WKWebView *editor, NSURL *destination, VSBuildResult done);
+void VSBuildUniversalGame(WKWebView *editor, NSURL *destination, VSBuildResult done);

@@ -47,6 +47,7 @@ state tiny = 0
 state solid = 0
 state retired = 0
 state occluded = 0
+state broadView = false
 
 pub fn camera(w: int, h: int, focus: real, x: real, y: real, z: real) -> bool {
     guard w > 0 && w <= MAX_EDGE && h > 0 && h <= MAX_EDGE && w * h <= MAX_SCREEN &&
@@ -77,6 +78,10 @@ pub fn camera(w: int, h: int, focus: real, x: real, y: real, z: real) -> bool {
 }
 
 pub fn begin() {
+    // When most of the submitted records are off screen, sorting costs
+    // more than it saves. Use the complete preceding frame as the hint.
+    // The chosen path always visits every record in the current frame.
+    broadView = visible - tiny > submitted / 2
     submitted = 0
     visible = 0
     retired = 0
@@ -110,13 +115,46 @@ fn mixColor(c: int, d: int, t: real) -> int =
 
 fn shade(c: int) -> int = c - ((c & 0x00f8f8f8) >>> 3)
 
+// Opaque pixels normally keep the first equal-depth fragment. Visit the
+// nearest depth bands first but resolve exact ties in original stream order.
+// BATCH + 1 fits in 17 bits, including zero for terrain and older batches.
+// Two low words per integer and one high bit per pixel avoid a second
+// full-width depth image. Only the active viewport is cleared.
+const BANDS = 64
+const ORDER_FROM = 8192
+
+buffer bandHead: int[BANDS]
+buffer bandNext: int[BATCH]
+buffer ownerPair: int[MAX_SCREEN / 2]
+buffer ownerHigh: int[MAX_SCREEN / 32]
+
+state drawRank = 0
+
+fn earlier(i: int) -> bool {
+    let extra = (ownerHigh[i >> 5] >>> (i & 31)) & 1
+    let low = (ownerPair[i >> 1] >>> ((i & 1) << 4)) & 65535
+    return drawRank < ((extra << 16) | low)
+}
+
+fn remember(i: int) {
+    let bits = (i & 1) << 4
+    let j = i >> 1
+    ownerPair[j] = (ownerPair[j] & ~(65535 << bits)) | ((drawRank & 65535) << bits)
+    let k = i >> 5
+    let bit = 1 << (i & 31)
+    ownerHigh[k] = drawRank > 65535 ? ownerHigh[k] | bit : ownerHigh[k] & ~bit
+}
+
 fn pixels(u: int, v: int, q: real, rgb: int) {
     if u < 0 || u >= wide || v < 0 || v >= high {
         return
     }
     let i = u + v * wide
-    if depth[i] < q {
+    if depth[i] < q || (q == depth[i] && drawRank != 0 && earlier(i)) {
         depth[i] = q
+        if drawRank != 0 {
+            remember(i)
+        }
         picture[i] = rgb
     }
 }
@@ -245,6 +283,15 @@ fn fill(lo: real, hi: real, c: int, detail: int) {
                 if q > depth[i] {
                     picture[i] = grain(x, y, q, detail, c, dim)
                     depth[i] = q
+                }
+                q += dz
+            }
+        } else if drawRank != 0 {
+            for i in (row + start)..(row + stop) {
+                if q > depth[i] || (q == depth[i] && earlier(i)) {
+                    picture[i] = c
+                    depth[i] = q
+                    remember(i)
                 }
                 q += dz
             }
@@ -573,6 +620,9 @@ fn smallBox(x: real, y: real, z: real, r: real, bx: real,
     let ayy = e * ay / m
     let azy = h * az / m
     let lx = real(left) - cx
+    // A rotating unit cube fits in a sphere with radius sqrt(3)/2.
+    // Leave space for rounding in the parallel-ray approximation.
+    let front = 1.0 / (z - .91)
     for row in top..bottom + 1 {
         let ly = real(row) - cy
         var px = axx * lx + axy * ly
@@ -580,16 +630,21 @@ fn smallBox(x: real, y: real, z: real, r: real, bx: real,
         var pz = azx * lx + azy * ly
         let first = row * wide
         for i in first + left..first + right + 1 {
-            let tx = px - ex
-            let ty = py - ey
-            let tz = pz - ez
-            let lo = max(tx, max(ty, tz))
-            let hi = min(px + ex, min(py + ey, pz + ez))
-            if hi >= lo {
-                let q = 1.0 / (z + lo)
-                if q > depth[i] {
-                    picture[i] = lo == tx ? ca : lo == ty ? cd : cg
-                    depth[i] = q
+            if depth[i] < front {
+                let tx = px - ex
+                let ty = py - ey
+                let tz = pz - ez
+                let lo = max(tx, max(ty, tz))
+                let hi = min(px + ex, min(py + ey, pz + ez))
+                if hi >= lo {
+                    let q = 1.0 / (z + lo)
+                    if q > depth[i] || (q == depth[i] && drawRank != 0 && earlier(i)) {
+                        picture[i] = lo == tx ? ca : lo == ty ? cd : cg
+                        depth[i] = q
+                        if drawRank != 0 {
+                            remember(i)
+                        }
+                    }
                 }
             }
             px += axx
@@ -693,16 +748,53 @@ fn covered(x: real, y: real, z: real, r: real) -> bool {
     return true
 }
 
+fn drawDebris(x: real, y: real, z: real, b: int, place: int) {
+    visible += 1
+    if lens < z * 1.5 {
+        // A distant cube projects to one or two pixels along an edge.
+        // Test depth independently for every splat. Never sample the list.
+        let q = 1.0 / z
+        let px = int(floor(middleX + x * lens * q + .5))
+        let uyPixel = int(floor(middleY - y * lens * q + .5))
+        let rgb = paint[(place >>> 24) & 31]
+        if lens > z * 1.12 {
+            pixels(px, uyPixel, q, shade(rgb))
+            pixels(px + 1, uyPixel, q, shade(shade(rgb)))
+            pixels(px, uyPixel - 1, q, rgb)
+        } else {
+            pixels(px, uyPixel, q, rgb)
+        }
+        tiny += 1
+    } else {
+        if z > 2.0 && covered(x, y, z, bucket[b].size * 1.733) {
+            occluded += 1
+            return
+        }
+        shard(x, y, z, b, place)
+        solid += 1
+    }
+}
+
+// Keep only a link for each queued block. The second pass recomputes
+// the centres of visible cubes from the same immutable motion records.
 pub fn flying(n: int) -> bool {
     if n < 0 || n > BATCH {
         return false
     }
     submitted += n
-    var i = 0
-    while i < n * 2 {
-        let place = stream[i]
-        let motion = stream[i + 1]
-        i += 2
+    let ordered = broadView && n >= ORDER_FROM
+    if ordered {
+        for bin in 0..BANDS {
+            bandHead[bin] = -1
+        }
+    }
+    var cursor = 0
+    while cursor < n {
+        // Prepend in reverse order to maintain stable order within each band.
+        let i = ordered ? n - 1 - cursor : cursor
+        cursor += 1
+        let place = stream[2 * i]
+        let motion = stream[2 * i + 1]
         let b = motion >>> 24
         let drag = bucket[b].drag
         let py = real((place >>> 8) & 255) + .5 +
@@ -727,31 +819,48 @@ pub fn flying(n: int) -> bool {
         if abs(y) > limitY * (z + .87) + .87 {
             continue
         }
-        visible += 1
-        if lens < z * 1.5 {
-            // A distant cube projects to one or two pixels along an edge.
-            // Test depth independently for every splat. Never sample the list.
-            let q = 1.0 / z
-            let px = int(floor(middleX + x * lens * q + .5))
-            let py = int(floor(middleY - y * lens * q + .5))
-            let rgb = paint[(place >>> 24) & 31]
-            if lens > z * 1.12 {
-                pixels(px, py, q, shade(rgb))
-                pixels(px + 1, py, q, shade(shade(rgb)))
-                pixels(px, py - 1, q, rgb)
-            } else {
-                pixels(px, py, q, rgb)
-            }
-            tiny += 1
+        if ordered {
+            let bin = clamp(int(z * .125), 0, BANDS - 1)
+            bandNext[i] = bandHead[bin]
+            bandHead[bin] = i
         } else {
-            if z > 2.0 && covered(x, y, z, bucket[b].size * 1.733) {
-                occluded += 1
-                continue
-            }
-            shard(x, y, z, b, place)
-            solid += 1
+            drawDebris(x, y, z, b, place)
         }
     }
+    if !ordered {
+        return true
+    }
+    // A previous batch, terrain and local rubble all precede this batch.
+    // Keep their depths. A zero rank always wins ties against us.
+    for i in 0..(wide * high + 1) / 2 {
+        ownerPair[i] = 0
+    }
+    for i in 0..(wide * high + 31) / 32 {
+        ownerHigh[i] = 0
+    }
+    for bin in 0..BANDS {
+        var item = bandHead[bin]
+        while item >= 0 {
+            drawRank = item + 1
+            let place = stream[2 * item]
+            let motion = stream[2 * item + 1]
+            let b = motion >>> 24
+            let drag = bucket[b].drag
+            let py = real((place >>> 8) & 255) + .5 +
+                (real((motion >>> 8) & 255) * .5 - 64.0 - bucket[b].gravity) * drag
+            let bx = real(place & 255) + .5 +
+                (real(motion & 255) * .5 - 64.0) * drag - eyeX
+            let by = py - eyeY
+            let bz = real((place >>> 16) & 255) + .5 +
+                (real((motion >>> 16) & 255) * .5 - 64.0) * drag - eyeZ
+            let z = fx * bx + fy * by + fz * bz
+            let x = rx * bx + ry * by + rz * bz
+            let y = ux * bx + uy * by + uz * bz
+            drawDebris(x, y, z, b, place)
+            item = bandNext[item]
+        }
+    }
+    drawRank = 0
     return true
 }
 

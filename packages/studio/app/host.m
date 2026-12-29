@@ -5,9 +5,26 @@
 #import <WebKit/WebKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
-static NSString *label(NSString *en, NSString *ru) {
-    return [NSLocale.preferredLanguages.firstObject hasPrefix:@"ru"] ? ru : en;
+// A fresh checkbox keeps the normal single-Mac build as the default on every export.
+static NSButton *universalMacOption(void) {
+    NSButton *option = [NSButton
+        checkboxWithTitle:@"Universal app for Apple silicon and Intel (macOS 13+)"
+                   target:nil
+                   action:NULL];
+    option.state = NSControlStateValueOff;
+    option.toolTip = @"Leave this off to build for this Mac. Both choices sign the app locally.";
+    [option sizeToFit];
+    return option;
 }
+
+static void buildSelectedGame(WKWebView *editor, NSURL *destination, NSButton *option,
+                              VSBuildResult done) {
+    if (option.state == NSControlStateValueOn)
+        VSBuildUniversalGame(editor, destination, done);
+    else
+        VSBuildGame(editor, destination, done);
+}
+
 static NSString *pageName(NSURL *url) {
     if (![url.scheme isEqual:@"vstudio"] || ![url.host isEqual:@"editor"] || url.port || url.user ||
         url.password || url.query)
@@ -113,7 +130,7 @@ static NSURL *address(NSString *file) {
     // external HTML or a project-controlled URL into the editor window.
     if (action.navigationType == WKNavigationTypeLinkActivated && [url.scheme isEqual:@"https"] &&
         [url.host isEqual:@"veyra-lang.github.io"] && !url.port && !url.user && !url.password &&
-        [url.path hasPrefix:@"/veyra/"]) {
+        [url.path hasPrefix:@"/engine/"]) {
 #ifndef VS_QA
         [NSWorkspace.sharedWorkspace openURL:url];
 #endif
@@ -133,8 +150,7 @@ static NSURL *address(NSString *file) {
 }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)web {
     [self load:@"start.html"];
-    [self error:label(@"The editor closed unexpectedly. Reopen a local draft in My projects.",
-                      @"Редактор неожиданно закрылся. Открой черновик в разделе «Мои проекты».")];
+    [self error:@"The editor closed unexpectedly. Reopen a local draft in My projects."];
 }
 - (void)webView:(WKWebView *)web
     runOpenPanelWithParameters:(WKOpenPanelParameters *)opts
@@ -175,8 +191,8 @@ static NSURL *address(NSString *file) {
     NSAlert *alert = NSAlert.new;
     alert.messageText = @"Veyra Studio";
     alert.informativeText = message;
-    [alert addButtonWithTitle:label(@"Continue", @"Продолжить")];
-    [alert addButtonWithTitle:label(@"Cancel", @"Отмена")];
+    [alert addButtonWithTitle:@"Continue"];
+    [alert addButtonWithTitle:@"Cancel"];
     [alert beginSheetModalForWindow:self.window
                   completionHandler:^(NSModalResponse result) {
                     answer(result == NSAlertFirstButtonReturn);
@@ -194,7 +210,7 @@ static NSURL *address(NSString *file) {
     alert.accessoryView = field;
     alert.window.initialFirstResponder = field;
     [alert addButtonWithTitle:@"OK"];
-    [alert addButtonWithTitle:label(@"Cancel", @"Отмена")];
+    [alert addButtonWithTitle:@"Cancel"];
     [alert beginSheetModalForWindow:self.window
                   completionHandler:^(NSModalResponse result) {
                     answer(result == NSAlertFirstButtonReturn ? field.stringValue : nil);
@@ -222,8 +238,7 @@ static NSURL *address(NSString *file) {
         response.expectedContentLength > 128LL * 1024 * 1024) {
         answer(nil);
         if (self.temporary)
-            [self error:label(@"Finish saving the previous file first.",
-                              @"Сначала сохрани предыдущий файл.")];
+            [self error:@"Finish saving the previous file first."];
         return;
     }
     NSURL *dir = [NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES];
@@ -233,8 +248,7 @@ static NSURL *address(NSString *file) {
                                                  attributes:@{NSFilePosixPermissions : @0700}
                                                       error:NULL]) {
         answer(nil);
-        [self error:label(@"Unable to create the temporary export.",
-                          @"Не удалось создать временный файл.")];
+        [self error:@"Unable to create the temporary export."];
         return;
     }
     self.temporary = [folder URLByAppendingPathComponent:@"export"];
@@ -271,7 +285,7 @@ static NSURL *address(NSString *file) {
                                           options:NSDataReadingMappedIfSafe
                                             error:&issue];
     if (!issue && !bytes.length)
-        [self error:label(@"The export was empty.", @"Пустой файл.")];
+        [self error:@"The export was empty."];
     if (bytes.length && url.isFileURL) {
         // The only non-test destination comes from an interactive Save panel.
         if ([bytes writeToURL:url options:NSDataWritingAtomic error:&issue]) {
@@ -314,8 +328,7 @@ static NSURL *address(NSString *file) {
         data = [NSData dataWithContentsOfURL:file options:NSDataReadingMappedIfSafe error:NULL];
     }
     if (!data.length || data.length > 8388608) {
-        [self error:label(@"Choose a Studio file up to 8 MiB.",
-                          @"Выбери файл Studio до 8 МиБ.")];
+        [self error:@"Choose a Studio file up to 8 MiB."];
         return;
     }
     id root = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
@@ -326,18 +339,15 @@ static NSURL *address(NSString *file) {
     BOOL scene = [type isEqual:@"veyra.scene.1"] || [type isEqual:@"veyra.replay.1"] ||
                  [type isEqual:@"veyra.scene-project.1"];
     if (!board && !scene) {
-        [self error:label(@"Choose the game or scene JSON exported from Studio.",
-                          @"Выбери JSON игры или сцены из Studio.")];
+        [self error:@"Choose the game or scene JSON exported from Studio."];
         return;
     }
     NSString *page = board ? @"play.html" : @"index.html";
     BOOL compact = ([type isEqual:@"veyra.replay.1"] && !root[@"scene"]) ||
                    ([type isEqual:@"veyra.game-replay.1"] && !root[@"project"]);
     if (compact && ![pageName(self.web.URL) isEqual:page]) {
-        [self error:label(@"This recording contains inputs only. Open its game first, then open "
-                          @"the recording.",
-                          @"В записи есть только команды. Сначала открой соответствующую игру, "
-                          @"затем эту запись.")];
+        [self error:@"This recording contains inputs only. Open its game first, then open "
+                          @"the recording."];
         return;
     }
     // The current editor can validate its own file without first throwing
@@ -379,9 +389,7 @@ static NSURL *address(NSString *file) {
           completionHandler:^(id reply, NSError *error) {
             if (error || ![reply boolValue])
                 [self
-                    error:label(
-                              @"Could not open this file. Start a project and choose Open a file.",
-                              @"Не удалось открыть файл. Создай проект и выбери «Открыть файл».")];
+                    error:@"Could not open this file. Start a project and choose Open a file."];
           }];
 }
 - (void)webView:(WKWebView *)web didFinishNavigation:(WKNavigation *)nav {
@@ -426,14 +434,14 @@ static NSURL *address(NSString *file) {
     if (self.pending || self.building || self.temporary || !editorPage(self.web.URL))
         return;
     NSSavePanel *panel = NSSavePanel.savePanel;
-    panel.title = label(@"Build Mac game", @"Собрать игру для Mac");
-    panel.message = label(@"Give your game a new name. Building uses Apple’s command line tools. "
-                          @"Only build projects you trust. The app will not open automatically.",
-                          @"Дай игре новое имя. Для сборки нужны инструменты разработчика Apple. "
-                          @"Собирай только проверенные проекты. Игра не запустится автоматически.");
+    panel.title = @"Build Mac game";
+    panel.message = @"Give your game a new name. Building uses Apple’s command line tools. "
+                          @"Only build projects you trust. The app will not open automatically.";
     panel.nameFieldStringValue = @"Game.app";
-    panel.prompt = label(@"Build", @"Собрать");
+    panel.prompt = @"Build";
     panel.allowedContentTypes = @[ UTTypeApplicationBundle ];
+    NSButton *option = universalMacOption();
+    panel.accessoryView = option;
     [panel beginSheetModalForWindow:self.window
                   completionHandler:^(NSModalResponse result) {
                     if (result != NSModalResponseOK)
@@ -446,8 +454,7 @@ static NSURL *address(NSString *file) {
                                                      backing:NSBackingStoreBuffered
                                                        defer:NO];
                     NSTextField *status =
-                        [NSTextField labelWithString:label(@"Compiling the game on this Mac…",
-                                                           @"Сборка игры на этом Mac…")];
+                        [NSTextField labelWithString:@"Compiling the game on this Mac…"];
                     status.frame = NSMakeRect(20, 54, 326, 22);
                     NSProgressIndicator *bar =
                         [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(20, 22, 326, 20)];
@@ -456,7 +463,7 @@ static NSURL *address(NSString *file) {
                     [progress.contentView addSubview:status];
                     [progress.contentView addSubview:bar];
                     [self.window beginSheet:progress completionHandler:nil];
-                    VSBuildGame(self.web, url, ^(NSString *problem) {
+                    buildSelectedGame(self.web, url, option, ^(NSString *problem) {
                       [self.window endSheet:progress];
                       self.building = NO;
                       if (problem)
@@ -533,87 +540,87 @@ static NSURL *address(NSString *file) {
 - (void)makeMenu {
     NSApp.mainMenu = NSMenu.new;
     NSMenu *app = [self submenu:@"Veyra Studio"];
-    [app addItemWithTitle:label(@"About Veyra Studio", @"О программе Veyra Studio")
+    [app addItemWithTitle:@"About Veyra Studio"
                    action:@selector(orderFrontStandardAboutPanel:)
             keyEquivalent:@""];
     [app addItem:NSMenuItem.separatorItem];
-    [app addItemWithTitle:label(@"Hide Veyra Studio", @"Скрыть Veyra Studio")
+    [app addItemWithTitle:@"Hide Veyra Studio"
                    action:@selector(hide:)
             keyEquivalent:@"h"];
-    [app addItemWithTitle:label(@"Quit Veyra Studio", @"Завершить Veyra Studio")
+    [app addItemWithTitle:@"Quit Veyra Studio"
                    action:@selector(terminate:)
             keyEquivalent:@"q"];
-    NSMenu *file = [self submenu:label(@"File", @"Файл")];
-    [self button:file name:label(@"Projects", @"Проекты") key:@"1" value:@"start.html"];
+    NSMenu *file = [self submenu:@"File"];
+    [self button:file name:@"Projects" key:@"1" value:@"start.html"];
     [self button:file
-            name:label(@"New 2D board", @"Новая игра 2D")
+            name:@"New 2D board"
              key:@"2"
            value:@"play.html#empty"];
-    [self button:file name:label(@"New stage", @"Новая сцена") key:@"3" value:@"index.html#empty"];
-    [self button:file name:label(@"Network game", @"Сетевая игра") key:@"4" value:@"rollback.html"];
+    [self button:file name:@"New stage" key:@"3" value:@"index.html#empty"];
+    [self button:file name:@"Network game" key:@"4" value:@"rollback.html"];
     [file addItem:NSMenuItem.separatorItem];
-    [file addItemWithTitle:label(@"Open…", @"Открыть…")
+    [file addItemWithTitle:@"Open…"
                     action:@selector(openDocument:)
              keyEquivalent:@"o"]
         .target = self;
-    [self button:file name:label(@"Save a copy…", @"Сохранить копию…") key:@"s" value:@[ @"save" ]];
-    [file addItemWithTitle:label(@"Build Mac game…", @"Собрать игру для Mac…")
+    [self button:file name:@"Save a copy…" key:@"s" value:@[ @"save" ]];
+    [file addItemWithTitle:@"Build Mac game…"
                     action:@selector(buildGame:)
              keyEquivalent:@"b"]
         .target = self;
     [self button:file
-            name:label(@"Export…", @"Экспорт…")
+            name:@"Export…"
              key:@"e"
            value:@[ @"export", @"publish" ]];
     [file addItem:NSMenuItem.separatorItem];
-    [file addItemWithTitle:label(@"Close", @"Закрыть")
+    [file addItemWithTitle:@"Close"
                     action:@selector(performClose:)
              keyEquivalent:@"w"];
-    NSMenu *edit = [self submenu:label(@"Edit", @"Правка")];
-    [edit addItemWithTitle:label(@"Undo", @"Отменить")
+    NSMenu *edit = [self submenu:@"Edit"];
+    [edit addItemWithTitle:@"Undo"
                     action:NSSelectorFromString(@"undo:")
              keyEquivalent:@"z"];
-    [edit addItemWithTitle:label(@"Redo", @"Повторить")
+    [edit addItemWithTitle:@"Redo"
                     action:NSSelectorFromString(@"redo:")
              keyEquivalent:@"Z"];
     [edit addItem:NSMenuItem.separatorItem];
-    [edit addItemWithTitle:label(@"Cut", @"Вырезать") action:@selector(cut:) keyEquivalent:@"x"];
-    [edit addItemWithTitle:label(@"Copy", @"Скопировать")
+    [edit addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
+    [edit addItemWithTitle:@"Copy"
                     action:@selector(copy:)
              keyEquivalent:@"c"];
-    [edit addItemWithTitle:label(@"Paste", @"Вставить")
+    [edit addItemWithTitle:@"Paste"
                     action:@selector(paste:)
              keyEquivalent:@"v"];
-    [edit addItemWithTitle:label(@"Select All", @"Выделить всё")
+    [edit addItemWithTitle:@"Select All"
                     action:@selector(selectAll:)
              keyEquivalent:@"a"];
-    NSMenu *game = [self submenu:label(@"Game", @"Игра")];
+    NSMenu *game = [self submenu:@"Game"];
     [self button:game
-            name:label(@"Play or pause", @"Играть или приостановить")
+            name:@"Play or pause"
              key:@"p"
            value:@[ @"play" ]];
-    [self button:game name:label(@"One step", @"Один шаг") key:@"." value:@[ @"one", @"step" ]];
+    [self button:game name:@"One step" key:@"." value:@[ @"one", @"step" ]];
     [self button:game
-            name:label(@"Stop and edit", @"К редактированию")
+            name:@"Stop and edit"
              key:@"r"
            value:@[ @"stop" ]];
     [self button:game
-            name:label(@"Undo scene change", @"Отменить правку сцены")
+            name:@"Undo scene change"
              key:@""
            value:@[ @"undo" ]];
     [self button:game
-            name:label(@"Redo scene change", @"Вернуть правку сцены")
+            name:@"Redo scene change"
              key:@""
            value:@[ @"redo" ]];
-    NSMenu *window = [self submenu:label(@"Window", @"Окно")];
+    NSMenu *window = [self submenu:@"Window"];
     NSApp.windowsMenu = window;
-    [window addItemWithTitle:label(@"Minimise", @"Свернуть")
+    [window addItemWithTitle:@"Minimise"
                       action:@selector(performMiniaturize:)
                keyEquivalent:@"m"];
-    [window addItemWithTitle:label(@"Zoom", @"Масштаб")
+    [window addItemWithTitle:@"Zoom"
                       action:@selector(performZoom:)
                keyEquivalent:@""];
-    [window addItemWithTitle:label(@"Toggle Full Screen", @"На весь экран")
+    [window addItemWithTitle:@"Toggle Full Screen"
                       action:@selector(toggleFullScreen:)
                keyEquivalent:@"f"]
         .keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
@@ -674,7 +681,7 @@ static NSURL *address(NSString *file) {
     self.window.ignoresMouseEvents = YES;
     self.window.alphaValue = .01;
     [self.window orderBack:nil];
-    [self load:@"start.html#orchard/en/tick/123"];
+    [self load:@"start.html#orchard/tick/123"];
     [self performSelector:@selector(runChecks) withObject:nil afterDelay:.12];
 #else
     [self.window setFrameAutosaveName:@"VeyraStudioWindow"];

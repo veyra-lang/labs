@@ -33,7 +33,7 @@ export function artwork(api, { show, issue, close, body, modal }) {
     preview(file, canvas)
     const details = el('div')
     const tryIt = button(
-      tr('Try an animated hero|Пример с анимацией'),
+      'Try an animated hero',
       () => {
         const actor = doc.level.nodes.find(n => n.kind === 'player')
         configure(
@@ -61,11 +61,8 @@ export function artwork(api, { show, issue, close, body, modal }) {
     )
     tryIt.id = 'tryTern'
     details.append(
-      el('strong', tr('Harbour tern|Почтовая крачка')),
-      el(
-        'small',
-        tr('Four clips and 14 joints in one GLB.|Четыре движения и 14 суставов в одном GLB.'),
-      ),
+      el('strong', 'Harbour tern'),
+      el('small', 'Four clips and 14 joints in one GLB.'),
       tryIt,
     )
     card.append(canvas, details)
@@ -102,23 +99,21 @@ export function artwork(api, { show, issue, close, body, modal }) {
   async function importFile(file, { replace, attach = false, point } = {}) {
     if (!file || importing) return
     if (api.playing) {
-      api.message(tr('Stop play before importing artwork.|Для импорта останови игру.'))
+      api.message('Stop play before importing artwork.')
       return
     }
     const request = ++revision,
       version = doc.revision
     const inModal = modal.open
-    const busy = el('p', tr('Reading local artwork…|Проверяем файл…'), 'note')
+    const busy = el('p', 'Reading local artwork…', 'note')
     if (inModal) {
       busy.setAttribute('role', 'status')
       body.prepend(busy)
     }
     importing = true
     try {
-      if (!/\.(png|glb|gltf)$/i.test(file.name))
-        throw Error(tr('Choose a PNG, GLB or glTF file.|Выбери файл PNG, GLB или glTF.'))
-      if (file.size > assetLimits.fileBytes)
-        throw Error(tr('Use a file up to 6 MiB.|Выбери файл до 6 МиБ.'))
+      if (!/\.(png|glb|gltf)$/i.test(file.name)) throw Error('Choose a PNG, GLB or glTF file.')
+      if (file.size > assetLimits.fileBytes) throw Error('Use a file up to 6 MiB.')
       const data = await file.arrayBuffer()
       if (
         request !== revision ||
@@ -128,11 +123,7 @@ export function artwork(api, { show, issue, close, body, modal }) {
         return
       const record = importAsset(data, { id: replace ?? 'art1', name: file.name })
       if (!/\.gltf$/i.test(file.name) && !file.name.toLowerCase().endsWith('.' + record.kind))
-        throw Error(
-          tr(
-            'The extension does not match the file contents.|Расширение не совпадает с форматом файла.',
-          ),
-        )
+        throw Error('The extension does not match the file contents.')
       if (replace) {
         api.changeArtwork(() => doc.replaceAsset(replace, record))
         close()
@@ -166,9 +157,7 @@ export function artwork(api, { show, issue, close, body, modal }) {
   }
 
   function picker(attach = false) {
-    const text = attach
-      ? tr('Use PNG, GLB or glTF|Назначить PNG, GLB или glTF')
-      : tr('Import PNG, GLB or glTF|Добавить PNG, GLB или glTF')
+    const text = attach ? 'Use PNG, GLB or glTF' : 'Import PNG, GLB or glTF'
     const pick = button(text, () => browse({ attach }), 'art', 'artPick bordered')
     pick.id = 'importAsset'
     return pick
@@ -178,12 +167,10 @@ export function artwork(api, { show, issue, close, body, modal }) {
     card.querySelector('.assetWarning')?.remove()
     const wrap = el('div', null, 'assetWarning')
     const prompt = total
-      ? tr(
-          'Restore the built-in appearance on these objects and remove the file?|Вернуть объектам исходный вид и убрать файл?',
-        )
-      : tr('Remove this file from the scene?|Убрать этот файл из сцены?')
+      ? 'Restore the built-in appearance on these objects and remove the file?'
+      : 'Remove this file from the scene?'
     const confirm = button(
-      tr('Remove file|Убрать файл'),
+      'Remove file',
       () => {
         try {
           api.changeArtwork(() => doc.removeAsset(file.id))
@@ -196,7 +183,7 @@ export function artwork(api, { show, issue, close, body, modal }) {
       'danger bordered',
     )
     confirm.dataset.artAction = 'confirm'
-    const cancel = button(tr('Cancel|Отмена'), () => wrap.remove())
+    const cancel = button('Cancel', () => wrap.remove())
     const actions = el('div', null, 'row')
     actions.append(confirm, cancel)
     wrap.append(el('p', prompt), actions)
@@ -208,28 +195,22 @@ export function artwork(api, { show, issue, close, body, modal }) {
   function library(attach = false) {
     const target = doc.selection
     attach = !!attach && target.kind !== 'group'
-    show(attach ? 'Change appearance|Изменить вид' : 'Artwork|Файлы сцены')
+    show(attach ? 'Change appearance' : 'Artwork')
     const files = doc.level.assets ?? []
     const sum = files.reduce((total, file) => total + assetInfo(file).packedBytes, 0)
     const head = el('div', null, 'artTop')
     const note = attach
-      ? tr(
-          'Change appearance only. Collision bounds and rules stay in place.|Изменится только внешний вид. Границы столкновений и правила сохранятся.',
-        )
-      : tr(
-          'Import as scenery, or use a file on an existing object.|Добавь декорацию или назначь файл существующему объекту.',
-        )
+      ? 'Change appearance only. Collision bounds and rules stay in place.'
+      : 'Import as scenery, or use a file on an existing object.'
     head.append(picker(attach), el('p', note, 'note'))
     const limits = el(
       'small',
-      tr(
-        'Up to 6 MiB. Embed geometry and PNG textures. Studio packs .gltf into GLB. Sprite edges up to 2,048 px.|Файл до 6 МиБ. Встрой геометрию и текстуры PNG. Studio упакует .gltf в GLB. Сторона спрайта до 2048 пикселей.',
-      ),
+      'Up to 6 MiB. Embed geometry and PNG textures. Studio packs .gltf into GLB. Sprite edges up to 2,048 px.',
     )
     head.append(limits)
     body.append(head)
     const stats = el('div', null, 'artLimits')
-    const label = el('span', tr('Packed into scene|В сцене после сжатия'))
+    const label = el('span', 'Packed into scene')
     const amount = el('span', storage(sum) + ' / 2 MiB')
     const meter = el('meter')
     meter.min = 0
@@ -257,20 +238,15 @@ export function artwork(api, { show, issue, close, body, modal }) {
       const detail = el('div')
       const amount =
         file.kind === 'glb'
-          ? stat.triangles.toLocaleString('en-US') + tr(' triangles| треугольников')
+          ? stat.triangles.toLocaleString('en-US') + ' triangles'
           : stat.width + ' × ' + stat.height + ' px'
       detail.append(
         el('strong', file.name),
         el('small', file.kind.toUpperCase() + ' · ' + amount),
-        el('small', storage(stat.packedBytes) + ' · ' + tr('Used by |Объектов ') + total),
+        el('small', storage(stat.packedBytes) + ' · ' + 'Used by ' + total),
       )
       if (stat.clips.length)
-        detail.append(
-          el(
-            'small',
-            tr('Clips |Клипы ') + stat.clips.length + ' · ' + tr('Joints |Суставы ') + stat.joints,
-          ),
-        )
+        detail.append(el('small', 'Clips ' + stat.clips.length + ' · ' + 'Joints ' + stat.joints))
       const retrieve = button(
         '',
         () =>
@@ -283,7 +259,7 @@ export function artwork(api, { show, issue, close, body, modal }) {
           ),
         'save',
       )
-      retrieve.title = tr('Save original file|Скачать исходный файл')
+      retrieve.title = 'Save original file'
       retrieve.setAttribute('aria-label', retrieve.title + ' ' + file.name)
       retrieve.dataset.artAction = 'download'
       summary.append(canvas, detail, retrieve)
@@ -304,20 +280,12 @@ export function artwork(api, { show, issue, close, body, modal }) {
         b.dataset.artAction = id
         return b
       }
-      const add = task('place', 'Place|На сцену', () => place(file.id), 'bordered')
-      const use = task(
-        'attach',
-        'Apply to selection|На объект',
-        () => place(file.id, true),
-        'bordered',
-      )
+      const add = task('place', 'Place', () => place(file.id), 'bordered')
+      const use = task('attach', 'Apply to selection', () => place(file.id, true), 'bordered')
       use.disabled = target.kind === 'group' || target.asset === file.id
-      use.title =
-        target.kind === 'group'
-          ? tr('Select a child object first.|Выбери объект внутри группы.')
-          : target.name
-      const swap = task('replace', 'Replace|Заменить', () => browse({ replace: file.id }))
-      const drop = task('remove', 'Remove|Убрать', () => removeRow(file, total, info), 'danger')
+      use.title = target.kind === 'group' ? 'Select a child object first.' : target.name
+      const swap = task('replace', 'Replace', () => browse({ replace: file.id }))
+      const drop = task('remove', 'Remove', () => removeRow(file, total, info), 'danger')
       actions.append(...(attach ? [use, add] : [add, use]), swap, drop)
       info.append(summary, actions)
       body.append(info)
@@ -325,13 +293,7 @@ export function artwork(api, { show, issue, close, body, modal }) {
     }
     if (!files.length)
       body.append(
-        el(
-          'p',
-          tr(
-            'The game carries its own copies of these files and works offline.|Копии файлов останутся внутри игры. Она будет работать без сети.',
-          ),
-          'note',
-        ),
+        el('p', 'The game carries its own copies of these files and works offline.', 'note'),
       )
   }
 
@@ -339,10 +301,7 @@ export function artwork(api, { show, issue, close, body, modal }) {
     event.preventDefault()
     const files = event.dataTransfer?.files
     if (files?.length !== 1) {
-      api.message(
-        tr('Drop one local PNG, GLB or glTF.|Перетащи один локальный PNG, GLB или glTF.'),
-        true,
-      )
+      api.message('Drop one local PNG, GLB or glTF.', true)
       return
     }
     const box = $('canvas').getBoundingClientRect()

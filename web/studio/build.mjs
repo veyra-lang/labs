@@ -16,7 +16,7 @@ const text = path => read(path, 'utf8')
 const config = JSON.parse(text('package.json'))
 const studio = 'web/studio/'
 const legal = () =>
-  ['LICENSE', 'node_modules/three/LICENSE', 'node_modules/fflate/LICENSE']
+  ['LICENSE', 'node_modules/fflate/LICENSE', 'compiler/UNICODE-LICENSE.txt']
     .map(path => text(path))
     .join('\n\n')
 const inline = s => s.replaceAll(/<\/script/gi, '<\\/script')

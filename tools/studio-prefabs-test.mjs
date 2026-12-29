@@ -21,7 +21,7 @@ const out = resolve('.tmp/studio-prefabs')
 mkdirSync(out, { recursive: true })
 const sizes = { 320: 568, 390: 844, 568: 320, 844: 390, 1080: 720, 1440: 900 }
 const widths = args.filter(k => Object.hasOwn(sizes, k)).map(Number)
-const langs = args.includes('--ru') ? ['ru'] : args.includes('--en') ? ['en'] : ['ru', 'en']
+const variants = ['legacy', 'direct']
 const engine = args.includes('--webkit') ? webkit : chromium
 // --exchange imports the opposite browser's actual downloaded files from
 // its full 320px run, in a new storage partition, through both file pickers.
@@ -61,24 +61,24 @@ function sample(mode, assembly) {
   }
   return readScene(original)
 }
-async function check(width, lang) {
+async function check(width, variant) {
   const mobile = width <= 900,
     height = sizes[width],
     orchard = args.includes('--orchard'),
-    mode = orchard || lang === 'ru' ? '3d' : '2d'
-  const tag = engine.name() + '-' + width + '-' + lang + (orchard ? '-orchard' : '')
+    mode = orchard || variant === 'legacy' ? '3d' : '2d'
+  const tag = engine.name() + '-' + width + '-' + variant + (orchard ? '-orchard' : '')
   const page = await browser.newPage({
     viewport: { width, height },
     hasTouch: mobile,
     isMobile: mobile,
     acceptDownloads: true,
-    locale: lang === 'ru' ? 'ru-RU' : 'en-US',
+    locale: variant === 'legacy' ? 'en-GB' : 'en-US',
     deviceScaleFactor: 1,
     reducedMotion: 'reduce',
   })
   const record = { tag, mode, checks: [], errors: [], images: [] }
   const transfer = (name, own) =>
-    exchange ? read(out + '/' + otherBrowser + '-320-' + lang + '-' + name) : own
+    exchange ? read(out + '/' + otherBrowser + '-320-' + variant + '-' + name) : own
   const fail = e => record.errors.push(String(e?.message ?? e).slice(0, 600))
   page.on('pageerror', fail)
   page.on('console', message => {
@@ -274,7 +274,7 @@ async function check(width, lang) {
       'changed the third maple tint, preserved the second height and verified undo and redo',
     )
     if (exchange) {
-      await page.goto(root + 'studio/start.html#orchard/' + lang)
+      await page.goto(root + 'studio/start.html#orchard' + (variant === 'legacy' ? '/en' : ''))
       await sel('#view canvas').waitFor()
       await send('#open', 'linked-orchard.json', transfer('orchard-project.json', json(result)))
       await page.waitForURL(/studio\/index\.html#draft\//)
@@ -375,7 +375,7 @@ async function check(width, lang) {
     assert.match(await sel('#finish').innerText(), /382/)
   }
   try {
-    await page.goto(root + 'studio/index.html#orchard/' + lang)
+    await page.goto(root + 'studio/index.html#orchard' + (variant === 'legacy' ? '/en' : ''))
     await sel('#canvas canvas').waitFor()
     await page.evaluate(() => document.fonts.ready)
     if (orchard) return await extendOrchard()
@@ -383,7 +383,7 @@ async function check(width, lang) {
     await pick('arch')
     await open()
     assert.equal(await sel('#pfSource').inputValue(), 'arch')
-    await set('pfName', lang === 'ru' ? 'Ворота с огоньком' : 'A gate and its signal')
+    await set('pfName', variant === 'legacy' ? 'Gate ✧ 17' : 'A gate and its signal')
     await audit('capture')
     await hit('#pfCreate')
     await sel('#pfPlace').waitFor()
@@ -532,7 +532,7 @@ async function check(width, lang) {
     record.checks.push(
       'variant, unlink, binding, reload, draft, plain scene, project archive and self-contained HTML',
     )
-    await page.goto(root + 'studio/start.html#orchard/' + lang)
+    await page.goto(root + 'studio/start.html#orchard' + (variant === 'legacy' ? '/en' : ''))
     await sel('#view canvas').waitFor()
     await send('#open', 'linked-work.json', transfer('working-copy.json', workFile))
     await page.waitForURL(/studio\/index\.html#draft\//)
@@ -598,7 +598,7 @@ async function check(width, lang) {
 }
 try {
   for (const width of widths.length ? widths : [320, 1440])
-    for (const lang of langs) await check(width, lang)
+    for (const variant of variants) await check(width, variant)
 } finally {
   await browser.close()
 }

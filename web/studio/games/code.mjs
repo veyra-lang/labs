@@ -52,11 +52,9 @@ export function scripts(api) {
     review.sync()
     $('format').disabled = editor.readOnly
     $('discard').disabled = editor.readOnly || draft === doc.project.source
-    $('fileNote').textContent = tr(
-      editor.readOnly
-        ? 'Generated or imported module. Edit the file in the source project.|Файл проекта или сгенерированный модуль. Правь его в исходниках.'
-        : 'Apply edits while paused to keep compatible state. F1 explains a word.|На паузе совместимые правки сохраняют состояние. F1 объясняет слово.',
-    )
+    $('fileNote').textContent = editor.readOnly
+      ? 'Generated or imported module. Edit the file in the source project.'
+      : 'Apply edits while paused to keep compatible state. F1 explains a word.'
   }
   function load() {
     const file = files.value
@@ -115,9 +113,7 @@ export function scripts(api) {
   function commit() {
     try {
       api.apply(draft)
-      notify(
-        api.playing ? liveNotice(doc.engine.loop, tr) : tr('Rules applied.|Правила применены.'),
-      )
+      notify(api.playing ? liveNotice(doc.engine.loop, tr) : 'Rules applied.')
       return true
     } catch (error) {
       mark(error)

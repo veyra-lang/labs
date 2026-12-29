@@ -1,5 +1,5 @@
-// ПРЕДЕЛ НЕБА • Состояние, трасса и правила полёта.
-// Все расстояния в метрах. tick вызывается 120 раз за секунду симуляции.
+// Skyline Rush • Flight state, course and rules.
+// Distances are in metres. The simulation runs 120 ticks per second.
 const GATES = 24
 const DT = 1.0 / 120.0
 const WALL = 108.0
@@ -179,7 +179,7 @@ fn wingCross(q: real, oldX: real, oldY: real, hit: bool, cut: bool) {
     aimingCut = false
 }
 
-// Движение автопилота вдоль гладкой линии между центрами колец.
+// Fly a smooth path through the centres of consecutive gates.
 fn target(prev: real, next: real, t: real) -> real = mix(prev, next, smooth(t))
 
 fn autopilot(horizontal: bool) -> real {

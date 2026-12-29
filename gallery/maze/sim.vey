@@ -1,4 +1,4 @@
-// Floor Minus One
+// Backstage
 // One bit per open wall, clockwise from north. Every connection is reciprocal.
 // The visitor's map is a separate, fallible memory of the doors last seen.
 const CAPACITY = 256

@@ -1,19 +1,17 @@
 // Display choices from the same rules that resolve combat. Cancelling the
 // book spends neither a card nor an action and leaves history untouched.
 export function council(app, laws, details, commit) {
-  const { extra, tr, e, get, $ } = app
+  const { extra, e, get, $ } = app
   const book = document.createElement('dialog')
   book.id = 'council'
   book.setAttribute('aria-labelledby', 'lawHeading')
-  app.markup(
-    book,
-    tr => `
-    <div class="lawTop"><h2 id="lawHeading"></h2><button id="leaveBook" aria-label="${tr('Закрыть', 'Close')}">×</button></div>
+  book.innerHTML = `
+    <div class="lawTop"><h2 id="lawHeading"></h2><button id="leaveBook" aria-label="Close">×</button></div>
     <p id="lawIntro"></p>
     <div id="codex"></div>
-    <div id="gifts" hidden><span>${tr('Дар двора', 'Court gift')}</span><button id="gift0"></button><button id="gift1"></button></div>
-  `,
-  )
+    <div id="gifts" hidden><span>Court gift</span><button id="gift0"></button><button id="gift1"></button></div>
+  `
+
   extra.append(book)
   const symbols = [
     'M5 11H27 M16 4V28 M8 22H24',
@@ -32,12 +30,10 @@ export function council(app, laws, details, commit) {
       '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="' +
       path +
       '"/></svg><span><b></b><small></small></span><i></i>'
-    app.localize(() => {
-      b.querySelector('b').textContent = i ? laws[i] : tr('Отменить указ', 'Repeal edict')
-      b.querySelector('small').textContent = i
-        ? details[i]
-        : tr('Постоянные законы останутся в силе.', 'Sealed laws remain binding.')
-    })
+
+    b.querySelector('b').textContent = i ? laws[i] : 'Repeal edict'
+    b.querySelector('small').textContent = i ? details[i] : 'Sealed laws remain binding.'
+
     b.onclick = () => {
       if (phase === 'edict') {
         book.close()
@@ -75,11 +71,11 @@ export function council(app, laws, details, commit) {
         String(phase === 'seal' ? i === chosen && i > 0 : i === get('edict')),
       )
       b.querySelector('i').textContent = sealed
-        ? tr('Навсегда', 'Sealed')
+        ? 'Sealed'
         : phase === 'seal' && chosen === i
-          ? tr('Выбрано', 'Selected')
+          ? 'Selected'
           : i === get('edict')
-            ? tr('Действует', 'In force')
+            ? 'In force'
             : ''
     }
     $('gifts').hidden = phase !== 'seal'
@@ -88,12 +84,8 @@ export function council(app, laws, details, commit) {
       const button = $('gift' + g)
       button.disabled = !chosen
       const amount = chosen ? e.reward(chosen, g) : 0
-      const health = amount
-        ? tr(' и +', ' and +') + amount + tr(' здоровья', ' health')
-        : tr(' без лечения', ' without healing')
-      button.textContent =
-        (g ? tr('+2 урона', '+2 damage') : tr('+5 к пределу', '+5 capacity')) +
-        (chosen ? health : '')
+      const health = amount ? ' and +' + amount + ' health' : ' without healing'
+      button.textContent = (g ? '+2 damage' : '+5 capacity') + (chosen ? health : '')
     }
   }
   function show(next, index = -1) {
@@ -103,25 +95,13 @@ export function council(app, laws, details, commit) {
     chosen = 0
     const [heading, intro] =
       next === 'seal'
-        ? tr(
-            [
-              'Закон для наследника',
-              'Выбери закон до конца партии. Он свяжет обе стороны. Затем возьми дар.',
-            ],
-            [
-              'A law to inherit',
-              'Seal a law for both sides until the end of the campaign. Then choose a gift.',
-            ],
-          )
+        ? [
+            'A law to inherit',
+            'Seal a law for both sides until the end of the campaign. Then choose a gift.',
+          ]
         : next === 'edict'
-          ? tr(
-              ['Издай указ', 'Указ действует на обе стороны до смены закона или конца аудиенции.'],
-              ['Issue an edict', 'It binds both sides until replaced or the audience ends.'],
-            )
-          : tr(
-              ['Законы двора', 'Постоянные законы и текущий указ действуют одновременно.'],
-              ['Laws of the court', 'Sealed laws and the current edict apply together.'],
-            )
+          ? ['Issue an edict', 'It binds both sides until replaced or the audience ends.']
+          : ['Laws of the court', 'Sealed laws and the current edict apply together.']
     $('lawHeading').textContent = heading
     $('lawIntro').textContent = intro
     refresh()

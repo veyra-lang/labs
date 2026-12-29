@@ -1,33 +1,38 @@
 {
-  "when": "2026-12-28T11:08:04.332966+00:00",
+  "when": "2026-12-28T21:58:39.623323+00:00",
   "host": "macOS 26.4.1 arm64, Apple Virtualization, 4096 MiB, 2 virtual CPUs, no network or shared host folders",
-  "inputFilesVerified": 106,
-  "guestRunnerSHA256": "2e813faf50f727202cd081ceeeac1aef943047c7dccf624e980a7e8a184f21c1",
-  "guestTranscriptSHA256": "e786dbc055c548278675621ec2a3819197dda3ba52adba096bbdfefaffc3269a",
+  "inputFilesVerified": 125,
+  "guestRunnerSHA256": "128b1bed72716fb145ab6d0c497761e83a2182d25183b3d2d2eeaa3fe6a775e1",
+  "guestTranscriptSHA256": "4a4f60c1df4b5c3db6b3cb4c91b1df9f41985373f493241da349ed9c1cf1cfe1",
   "guestKernelSHA256": "9704c5270982d8e4fabf85a9aa3a0457c130c582be47ec1b8396e784486a779a",
+  "guestInitramfsSHA256": "bf7d1f15e4b26b1018847bbc2c96b843c1c114668dded80d1d87dd750d276a07",
   "source": {
-    "revision": "639b6b82714a7d09e8e31166227790a2e9ed51fd",
-    "compilerUnit": "07ff442cb57ffe539621ab8ad59a3f430c15cc7f1e46a5a1bd045671e6bcd9f6",
-    "generatedC": "e99b5ccd9d7194050af3bf9390fad1b87e1ab92508398ff9efcc5046eab5c049",
-    "wasm": "aaef4965c36ec64f2890b74abe8611ab34d0006c6a23a0022bea97f2c3374b53",
-    "win32": "32b826e43b8c24cb5b9d037b65a86ca975fde5302ae86435fc4dc15b6236a181",
-    "posix": "b72d5827390a2a2773d6e830a2965748127ca8b8643e30f39794958ecfbe3623",
-    "bootSeed": "7a0a9fcb99d580c48206848dbcd12a04fb51bf3b96ff7886f47735e949b69663",
-    "modules": "22366511aa511bec88a84f53634bf440748a38abc803ca09aa0c853e3e51e2ba"
+    "version": "0.2.1",
+    "revision": "a95a6a63c4b948f8551ff684a6666b68faf1f44c",
+    "labsCompilerUnit": "1feea1948c061c84c534548fc801205af4f0ae115c60b98b045604e785b3613a",
+    "labsLockSHA256": "92124b43eada14e595bc24c34b56f0ec649007b8f7043a710c4f91aed3657bb2",
+    "sourceNote": "The compiler units differ only in one comment naming the Unicode conformance source. Their generated C and WebAssembly match byte for byte.",
+    "compilerUnit": "5129275936bdb3aff98d1fefedb50f46823a60c8bfdb7ebe95200e8e8389a27d",
+    "generatedC": "72eface5934fe7f6aaed084dd423c0bb51adfbbae3fb87e5fee3825245c3d805",
+    "wasm": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+    "win32": "3481662e4699b8f7e9dac79611da7275ae63f795d24d4fb5f14cf6161f045611",
+    "posix": "c0c68d55471a803cc50f1978ff7c4551eea1bc72190cf1a8c9e9017ad4aa879c",
+    "bootSeed": "099d5d8baccdf905b0f5bc22a00470c4b5fcb1048153eb1af7ca41b90c44ff8f",
+    "modules": "58bd1ac80b5c14a2efcae4fd459575eebd5994cb60ac11b4dee49cd61ff3d44a"
   },
   "test": "tools/linux-tests.mjs and tests/host/debug.py",
-  "veyra": "0.2.0",
+  "veyra": "0.2.1",
   "guest": {
-    "version": "Alpine Linux 3.25.1, Linux 7.3.9-0-virt aarch64 Linux",
-    "image": "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/alpine-virt-3.25.1-aarch64.iso",
-    "sha256": "cf1d3e11b10a910f56c09f5c72209f895ad568cc1bf05518958c3d1675bd4ebd"
+    "version": "Linux 7.3.9-0-virt aarch64 Linux",
+    "image": "ARM64 Image",
+    "sha256": "9704c5270982d8e4fabf85a9aa3a0457c130c582be47ec1b8396e784486a779a",
+    "initramfsSHA256": "ffaef9a2cdd0bb32a5605a79e7fdf4135f5b86c298eb0fd85ceb72498620e7c5"
   },
   "emulator": {
     "version": "qemu-x86_64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
-    "sha256": "c73711af02b97cd5e2667e735d9c06890c57165517110ca4e646c95a7083158d",
-    "package": "https://deb.debian.org/debian/pool/main/q/qemu/qemu-user_10.0.13+ds-0+deb13u1_arm64.deb",
     "executableSHA256": "9af86352fd463ad9ec25bdd6a4b891ac6b6a7f3d46a7db3da6f23e2c09094a59"
   },
+  "resources": "Hashes identify the installed kernel, initial RAM disk and emulator used here. The original distribution archives were unavailable.",
   "vectorSuite": {
     "suite": "bench/compile/loop-audit.mjs --quick",
     "casesPerTarget": 1024,
@@ -38,21 +43,21 @@
       "traps": 52,
       "bytes": 4022272,
       "source": "ffe5ff72194c3cfb40d0e60d7f90e80fcf571d5d48073e8c4fec40a1102e442f",
-      "c": "4bea3688a09929a9066a2ffb75d5346eefa16d6cb373eca6ae26addfe5a23da9",
+      "c": "3fbaab8b6018c7170a69e8d0cb7b12c1b151f5d0c9c77a48cd5e97f38e2de426",
       "input": "e02ebed951e1df7abce80fc4524bd4f5101690950b6f9a7c92e99d06eded6142",
       "expected": "e0307be9b9a20163f65733c9b4ee6266b6748e50550626f210acee9235299d0d",
       "binaries": [
         {
           "name": "check-arm64",
           "target": "aarch64-linux-musl",
-          "bytes": 52512,
-          "sha256": "2e5b573143143550202a362475bb265e0b38a3ead0f3606c45b54b07f37b15a4"
+          "bytes": 53624,
+          "sha256": "1d57522e00cfaffde2abd204e44fd47d15a81c88801a6fe46e62c3c8645f76d1"
         },
         {
           "name": "check-x64",
           "target": "x86_64-linux-musl",
-          "bytes": 57688,
-          "sha256": "9ef97596a9f9ff200718c37b9914e1bad91c1cd4a1659d5f51b7df84abe50d56"
+          "bytes": 59656,
+          "sha256": "7d9ca8550554810f04a6d925aafa3d5a5947db49146742f0ee170983c7084932"
         }
       ]
     }
@@ -67,7 +72,7 @@
       "traps": 270,
       "bytes": 5719168,
       "source": "4cfc76ccafc0566f0eda438ed0b32c1d0246015be82c4149bfdd0017d70690f8",
-      "c": "ca528e20865aa9df7fa62ccdbf00bc0d4ff89e1515c4717a0128892590031aca",
+      "c": "9e46ed6a11dea616dddc18920bbba7ad747803b149efd9d040aa1d037e02ecec",
       "input": "f000c402d195c53f1c26191fc0caa7ddfd2243514c1d27bc27675b02e5ef2e6c",
       "expected": "d55deb1ba6370e3467dbe4ba50d7f7f639eac437d6fdb7720653ce15023de806",
       "binaries": [
@@ -75,13 +80,13 @@
           "name": "check-arm64",
           "target": "aarch64-linux-musl",
           "bytes": 75264,
-          "sha256": "06a708fb6bad54a9ea648c0b5c05d17f181fec9992d147c184d05bcfe965790a"
+          "sha256": "c6fea6361fc2f8a4f63c82a9337fa1ab3c709302fbd318ea9afc3502ecc76170"
         },
         {
           "name": "check-x64",
           "target": "x86_64-linux-musl",
           "bytes": 75304,
-          "sha256": "c1271034fae36e4268caee45b3ee3b39a3d308a26fdf4465597b9aa42d1b7b78"
+          "sha256": "b19e1210a5fcd24ed07580183c3d3594c6e127591e2cf0a30beae36468f388ca"
         }
       ]
     }
@@ -104,24 +109,24 @@
           {
             "name": "single",
             "budget": 1,
-            "c": "56281dbac275b55312df62424e8e0d53626498cba179f304fdf2d813cde7a875",
+            "c": "a0034d4455d8e4a3cb74ddb176817fee7936de3efca681e32694630c6e22e38b",
             "binary": {
               "name": "check-arm64",
               "target": "aarch64-linux-musl",
               "bytes": 42320,
-              "sha256": "0b23f446f013b913e093a1224132e87499480b7e298fd4c757c8c7c36312e808"
+              "sha256": "768cada4e7e26469baf36fc3aa0560ccb08df1aa44344a2c76c5596c9394a8dd"
             },
             "checks": 22
           },
           {
             "name": "recursive",
             "budget": 3000000,
-            "c": "be091659faa231a2f28bae84ada81dcc07024368b45dc70f247f38e9a6f695a2",
+            "c": "dbdb95ea6ce2df98e4a9e5e03b5df0e82759060d4aa272bfa168b215e6a22f1b",
             "binary": {
               "name": "check-arm64",
               "target": "aarch64-linux-musl",
               "bytes": 44536,
-              "sha256": "5f529ce2de9cf86e028e96649c924f69f066021b94c6811187bec2507a803394"
+              "sha256": "0ec934407b1e28ba19f3ea4fe6236440065f146e143afc3db6bfbdc82e875625"
             },
             "checks": 2040
           }
@@ -131,20 +136,29 @@
         "suite": "bench/compile/loops.mjs",
         "checks": 66778,
         "guideTests": 56,
-        "c": "d116debe29e1d9e9c40aab430d6cb898dbcb0fa21a9955c39e0d83c70c7da34f",
+        "c": "ed97dc1286f54c3584efa9a072c775f7ace8b5a6dad1760dc58377ecfd3aa5d2",
         "source": "4ada9bda46f3f54c51a6a1e71159a6428689a113126a2924c55ab4d78b7a608c",
         "executable": {
           "name": "loops-linux-arm64",
           "target": "aarch64-linux-musl",
           "bytes": 38688,
-          "sha256": "6b3a88c0a99780d1b40cc974812faf9f7139cff26b0b953b54186d3d9dc3f441"
+          "sha256": "3ec4b889dcdacc6fd08cf14f50eee29a3f2f1ccbb2ece15a89b510aa5b42b949"
         }
       },
-      "compilerSHA256": "40bab699f9aa58c25ed932ce642823b357b8ba8e21e6a787620de6a8e9e2a03a",
+      "compilerSHA256": "0613e0430662b7b77cf3a80a7cee23936faff18339870e2d65f2d6036102e6bb",
       "fixedPoints": [
         "compiler.c",
         "compiler.wasm"
       ],
+      "compilerChecks": {
+        "coreO2": "0613e0430662b7b77cf3a80a7cee23936faff18339870e2d65f2d6036102e6bb",
+        "labsO3": "0613e0430662b7b77cf3a80a7cee23936faff18339870e2d65f2d6036102e6bb",
+        "sameFlagsReproduced": true,
+        "checksPerBuild": {
+          "debugger": 4,
+          "fixedPoints": 2
+        }
+      },
       "debuggerChecks": 4,
       "modulesEqual": [
         "veyrac.wasm",
@@ -154,7 +168,7 @@
       "tests": {
         "views": 10,
         "loopChecks": 66778,
-        "loopSHA256": "6b3a88c0a99780d1b40cc974812faf9f7139cff26b0b953b54186d3d9dc3f441",
+        "loopSHA256": "3ec4b889dcdacc6fd08cf14f50eee29a3f2f1ccbb2ece15a89b510aa5b42b949",
         "listLast": 99999,
         "triangles": 7328,
         "decimalDigits": 2568,
@@ -176,19 +190,68 @@
           },
           "status": 1,
           "runtimeCode": "V3005",
-          "metadataWasm": "9ff6c9f321df3f459c1e8a5c6f42f096e56ba19ed6270d5553a6966d585a11c4",
-          "generatedC": "d405bfd194bb6ce2cdc02aa197e400ba39efb50e059a7e5a7dc2ba58cd2c970c"
+          "metadataWasm": "74cad8d0036062dbb962dff91bd8b6b0b1d61c21771cdf985d7f12a8ed1554ac",
+          "generatedC": "dd8c1f5094fbe0deadf47a5b0e3ded8400f36b1b04b157e2743d43888857edd8"
+        },
+        "population": {
+          "sourceSHA256": "b048bb1ec9ed49eefff435e863daa42ed437e0281ab8f9d0b81e597eb2fe0f62",
+          "optimizedC": "49c4f9eeb6bb7c1e7d423cffd6fc89ee77a00c550a6746a650d956fb82858a82",
+          "wasm": "37535e8fbe148edc5cbadc6a845eea6b977c524a420ba8ab4e89e504d7972913",
+          "answer": 24777,
+          "scanAnswer": 0,
+          "scanSHA256": "f23cce4f724013a462fd1db5ec58baaf7a5eebedc4ccb6fa4e2318a7d8c3264b",
+          "scanC": "7d37283e40edbb32fb5b8b0f9bd971126197d9b26aac9902c0ee1f59c1782363",
+          "scanWasm": "4515c159687089bdb30f65633e93cb8338c1c44b06af164f8dc46236cb3cb800"
+        },
+        "scratch": {
+          "sourceSHA256": "132f898d982807291671edaedebb3c68bf36ea76fa42b91aba3a081631ce1fa1",
+          "footprint": {
+            "payload": 16,
+            "alignment": 0,
+            "scratch": 16448,
+            "pages": 1,
+            "unused": 49072,
+            "globals": 0
+          },
+          "metadataWasm": "ec9d46559db3c515d59107644d7df62cedca214a0f8676ae2bc650c1e39311fc",
+          "generatedC": "64a3b68cb5a4ce8cc6cf7b12c918ac334c132666bb004a4a1cc62736b20fad09",
+          "seeds": {
+            "17": 906011,
+            "18": 894014
+          },
+          "acceptedMaxBytes": 16464,
+          "rejectedMaxBytes": 16463,
+          "limit": {
+            "file": "scratch.vey",
+            "line": 36,
+            "column": 12,
+            "byte": 865,
+            "code": "V8013",
+            "message": "Live scratch storage exceeds the program limit of 16463 bytes. Reduce a buffer size or run these stages sequentially.",
+            "length": 5,
+            "sourceCode": "V8013"
+          },
+          "cycle": {
+            "file": "cycle.vey",
+            "line": 4,
+            "column": 12,
+            "byte": 84,
+            "code": "V2611",
+            "message": "Local buffer a can be entered again before its owner returns. Move it outside the recursive cycle.",
+            "length": 1,
+            "sourceCode": "V2611"
+          }
         },
         "unicode": {
-          "file": "ошибка.vey",
+          "file": "ικλμνξ.vey",
           "line": 2,
           "column": 43,
           "byte": 72,
           "code": "V8006",
-          "message": "Unknown name 𐐀неа.",
+          "message": "Unknown name 𐐀βαγ.",
           "length": 5,
           "sourceCode": "V2102",
-          "hint": "Did you mean 𐐀ена?"
+          "hint": "Did you mean 𐐀αβγ?"
         },
         "limit": {
           "file": "limit.vey",
@@ -206,16 +269,19 @@
           "V3007"
         ],
         "columnAfterSupplementaryUnicode": 23,
-        "releaseMetadataSHA256": "b75d71b26dc0bd528c0bbd21bb542e75bd87e9bad0b11bba238ab78cf260b231",
+        "releaseMetadataSHA256": "2815bd438cda07b851ef4cc74f973a6dfc3c82bb6b5904ef1b17f38965b81734",
         "threadsRequested": 4,
         "rows": 65539,
         "iterations": 23,
         "sum": 3014794,
         "threadedSourceSHA256": "eff8d7573c8d4398367423e93730c998b4fcde5a1c8e0b1a4e4f2bd2c17442e3",
-        "threadedC_SHA256": "19705b4b72ee59eab4f9a9490366bc3b3843c7cc94bb9338da4ef0f4af988a62",
+        "threadedC_SHA256": "6cf6d63be6d8f9c119fb55a5dbe6c09557efcfac13739d3e425bfacc4b3bb3e6",
         "binaries": {
           "threads-arm": "73b9afc892a7387076e9e3f63bc7b7b692b062f87a9332d8157a950b705331d0",
           "fault-arm": "592458f6215fdc8ce9b6ff852ebd056460bae20152748d8f39f2609d49a079cb",
+          "scratch-arm": "141cce783f9df1812a6aa26c1ee5e551f7ae08bfa2fd249ef9dd8d8cc6c0d0bd",
+          "population-arm": "f9af339a16f6ccf518213e860bcde33347e11c578849b5277b71ba80bc1ea723",
+          "ones-arm": "013d01085e904f47af42604c7fdbc44222ae6c8c222509906510db255a0a9b7c",
           "pop-arm": "1aa797cac773e1216df6f4d5daa8402cab1e087ae8375b174bd48a389e3c7cd9"
         }
       },
@@ -375,26 +441,26 @@
         }
       },
       "files": {
-        "veyrac.wasm": "aaef4965c36ec64f2890b74abe8611ab34d0006c6a23a0022bea97f2c3374b53",
-        "veyrac.vey": "07ff442cb57ffe539621ab8ad59a3f430c15cc7f1e46a5a1bd045671e6bcd9f6",
-        "veyrac": "40bab699f9aa58c25ed932ce642823b357b8ba8e21e6a787620de6a8e9e2a03a",
+        "veyrac.wasm": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+        "veyrac.vey": "1feea1948c061c84c534548fc801205af4f0ae115c60b98b045604e785b3613a",
+        "veyrac": "0613e0430662b7b77cf3a80a7cee23936faff18339870e2d65f2d6036102e6bb",
         "suite.vey": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
-        "suite.wasm": "6439472b9e6c9b9562e50f5a6f22d159dd7ccf6867c31268f4925d2089bd0310",
-        "atlas": "b7dc54780232bba7aee34b6c3c543900a7ead95b1837eceabbeb30360a2c0a51",
+        "suite.wasm": "8107e4f809e7e70f44b385aa4f18fdd83cdcf10b264921c1aae18af9df75acff",
+        "atlas": "d3c3563bc0d16de9e4698900a224edfca25c2f4ffd9e3753057c0f85b16c9595",
         "grow": "4e536d38ab8c03d0ea5377912caf85efcaa11e3653340a970ebe5513502cb5cf",
-        "arch": "f2443980af778f69077c573279e348c24b13ba0fac5a9119369a81594c9d161c",
+        "arch": "6b225a9a59d394c471fd18508f7617c19e79c8ead2a530b60f96371fb5c7b108",
         "factorial": "d5268432580cb018c0ee61387037161b30fbc52746efd391e06dc86e1001aae4",
-        "sparks": "dae2042b3c45bb093ffc909b226b5eb41db7d38a3c0428137c38699e3f1a8e9b",
-        "prism1": "cd91cd323efc6ea4b94b5cbe99724f9535dfe1c8ea3659892b23e480bbc1a98c",
-        "prism2": "76d0a75c594f28a646ad6ebea804ac6c7845b80b4eb406f65de827fd7dfd51ca",
-        "prism3": "656f8b7e56897627ce5e8d67d3cf50da79a4a3cb327078d8d5d14b74badf3af0",
-        "prism4": "bcc987bba1476fe5244fa1912aceaef169826c906601a45eb8b5b34f0d2d01ab",
-        "prism5": "c6c024018f1ba8387ec7e63e9ac51f29be9d0712bf7d79287ea17cd1f07e8f08",
-        "prism6": "828780407c8db2b7325ce668af2dbe97c36d266397194685fb4259a9a40c009e",
-        "prism7": "3c6eb4dfd1f227df646778ff2e9359dadb2ec7aeb27988745686f5b122ab9a63",
-        "prism8": "333752eb1b7dd2a6a176422ee31ee0b37592f0c8f8fef7e816b48ccd9df783d7",
-        "prism9": "9e29c3e3477ae563b570ef5505d03db0f711eaaaec99ac9798b5157dace00282",
-        "tidepost": "b3f73b91f9fbb060e37244c50a3e1a08e4a3b00abf66d0c0a7feaa7ec36f20d0",
+        "sparks": "6104184615af6873f610352de787db977bfb5050184bb26271b24304d71e8839",
+        "prism1": "0cef15e046aa63405bb4aae8585062c104ece2ce993234aecff9fbee835fb46c",
+        "prism2": "5798224e86fdef06a22986782132212a52d4eaac3f0761450c1eae3d12624ee2",
+        "prism3": "13c554d3ad35add3bc3beb4aa1a0a9fe0e2078b1bf665ea1fbdbed085536cd17",
+        "prism4": "f3099264e9b7379f0f2719f2ec8bfe3387e498acf5da2d8549a1fc04b22bc6b2",
+        "prism5": "48249d12100198ad32705521572779bc7950a07fe3678c34013d2f08d9948cf8",
+        "prism6": "78c74a2d9da3118918312af67f8d534cc95ec17e2c286319b45637ef7499e764",
+        "prism7": "9b4b99f5f0f6d9566def715f190b825cc247b19c8537f0c0435f35513fe4cb56",
+        "prism8": "c67eb35f533926636c2c303ff4e8a32677199132c2292564c69cf9b12670bc43",
+        "prism9": "049e375117b9fdb34b0ee250443d4985cfeae87ea86a573c54fb0bee33608038",
+        "tidepost": "a5048a747b459424d734be7d5a356a3b32b83f222407215b1c90395349bceef5",
         "run.sh": "a7847635185ed2a88ba701e57b14a4d13927b2c90824de5a884a17fb3a27c17f"
       }
     },
@@ -415,24 +481,24 @@
           {
             "name": "single",
             "budget": 1,
-            "c": "56281dbac275b55312df62424e8e0d53626498cba179f304fdf2d813cde7a875",
+            "c": "a0034d4455d8e4a3cb74ddb176817fee7936de3efca681e32694630c6e22e38b",
             "binary": {
               "name": "check-x64",
               "target": "x86_64-linux-musl",
               "bytes": 33544,
-              "sha256": "5bcfea41b9db95484257989ac9bb53fa13f91c0157da6db4b67753b442df5343"
+              "sha256": "31abfcd35de21edf9ad3f5af70cce9ed5aab78f89c29dc0d0079cdbd8e5c3846"
             },
             "checks": 22
           },
           {
             "name": "recursive",
             "budget": 3000000,
-            "c": "be091659faa231a2f28bae84ada81dcc07024368b45dc70f247f38e9a6f695a2",
+            "c": "dbdb95ea6ce2df98e4a9e5e03b5df0e82759060d4aa272bfa168b215e6a22f1b",
             "binary": {
               "name": "check-x64",
               "target": "x86_64-linux-musl",
               "bytes": 35656,
-              "sha256": "f10915efc1ef6374876756230449869bde60ec08a4da441211f76758117be32f"
+              "sha256": "2e5be00bb1d555cd833a07ef81a3c2fa3fe15c6c7442965eabb09794f887c8ec"
             },
             "checks": 2040
           }
@@ -442,20 +508,29 @@
         "suite": "bench/compile/loops.mjs",
         "checks": 66778,
         "guideTests": 56,
-        "c": "d116debe29e1d9e9c40aab430d6cb898dbcb0fa21a9955c39e0d83c70c7da34f",
+        "c": "ed97dc1286f54c3584efa9a072c775f7ace8b5a6dad1760dc58377ecfd3aa5d2",
         "source": "4ada9bda46f3f54c51a6a1e71159a6428689a113126a2924c55ab4d78b7a608c",
         "executable": {
           "name": "loops-linux-x64",
           "target": "x86_64-linux-musl",
           "bytes": 32520,
-          "sha256": "f2e95fb874bc1b2b6ba8628d54e981c53e640d66a28015eeb2cccfd8af92ee3a"
+          "sha256": "299c27184077dc96243159f1054c8596ffa683733edce19fd5cb3cdbaad4eb2b"
         }
       },
-      "compilerSHA256": "3f2c3384abe44825b40b988e1d0cefd689434734f8248c05afd7c6dd97e437c0",
+      "compilerSHA256": "33ac42de56fff84d2abb9aed3480ac16bd012f1663bb7a3e9cb5ca2dab1be5b2",
       "fixedPoints": [
         "compiler.c",
         "compiler.wasm"
       ],
+      "compilerChecks": {
+        "coreO2": "33ac42de56fff84d2abb9aed3480ac16bd012f1663bb7a3e9cb5ca2dab1be5b2",
+        "labsO3": "33ac42de56fff84d2abb9aed3480ac16bd012f1663bb7a3e9cb5ca2dab1be5b2",
+        "sameFlagsReproduced": true,
+        "checksPerBuild": {
+          "debugger": 4,
+          "fixedPoints": 2
+        }
+      },
       "debuggerChecks": 4,
       "modulesEqual": [
         "veyrac.wasm",
@@ -465,7 +540,7 @@
       "tests": {
         "views": 10,
         "loopChecks": 66778,
-        "loopSHA256": "f2e95fb874bc1b2b6ba8628d54e981c53e640d66a28015eeb2cccfd8af92ee3a",
+        "loopSHA256": "299c27184077dc96243159f1054c8596ffa683733edce19fd5cb3cdbaad4eb2b",
         "listLast": 99999,
         "triangles": 7328,
         "decimalDigits": 2568,
@@ -487,19 +562,68 @@
           },
           "status": 1,
           "runtimeCode": "V3005",
-          "metadataWasm": "9ff6c9f321df3f459c1e8a5c6f42f096e56ba19ed6270d5553a6966d585a11c4",
-          "generatedC": "d405bfd194bb6ce2cdc02aa197e400ba39efb50e059a7e5a7dc2ba58cd2c970c"
+          "metadataWasm": "74cad8d0036062dbb962dff91bd8b6b0b1d61c21771cdf985d7f12a8ed1554ac",
+          "generatedC": "dd8c1f5094fbe0deadf47a5b0e3ded8400f36b1b04b157e2743d43888857edd8"
+        },
+        "population": {
+          "sourceSHA256": "b048bb1ec9ed49eefff435e863daa42ed437e0281ab8f9d0b81e597eb2fe0f62",
+          "optimizedC": "49c4f9eeb6bb7c1e7d423cffd6fc89ee77a00c550a6746a650d956fb82858a82",
+          "wasm": "37535e8fbe148edc5cbadc6a845eea6b977c524a420ba8ab4e89e504d7972913",
+          "answer": 24777,
+          "scanAnswer": 0,
+          "scanSHA256": "f23cce4f724013a462fd1db5ec58baaf7a5eebedc4ccb6fa4e2318a7d8c3264b",
+          "scanC": "7d37283e40edbb32fb5b8b0f9bd971126197d9b26aac9902c0ee1f59c1782363",
+          "scanWasm": "4515c159687089bdb30f65633e93cb8338c1c44b06af164f8dc46236cb3cb800"
+        },
+        "scratch": {
+          "sourceSHA256": "132f898d982807291671edaedebb3c68bf36ea76fa42b91aba3a081631ce1fa1",
+          "footprint": {
+            "payload": 16,
+            "alignment": 0,
+            "scratch": 16448,
+            "pages": 1,
+            "unused": 49072,
+            "globals": 0
+          },
+          "metadataWasm": "ec9d46559db3c515d59107644d7df62cedca214a0f8676ae2bc650c1e39311fc",
+          "generatedC": "64a3b68cb5a4ce8cc6cf7b12c918ac334c132666bb004a4a1cc62736b20fad09",
+          "seeds": {
+            "17": 906011,
+            "18": 894014
+          },
+          "acceptedMaxBytes": 16464,
+          "rejectedMaxBytes": 16463,
+          "limit": {
+            "file": "scratch.vey",
+            "line": 36,
+            "column": 12,
+            "byte": 865,
+            "code": "V8013",
+            "message": "Live scratch storage exceeds the program limit of 16463 bytes. Reduce a buffer size or run these stages sequentially.",
+            "length": 5,
+            "sourceCode": "V8013"
+          },
+          "cycle": {
+            "file": "cycle.vey",
+            "line": 4,
+            "column": 12,
+            "byte": 84,
+            "code": "V2611",
+            "message": "Local buffer a can be entered again before its owner returns. Move it outside the recursive cycle.",
+            "length": 1,
+            "sourceCode": "V2611"
+          }
         },
         "unicode": {
-          "file": "ошибка.vey",
+          "file": "ικλμνξ.vey",
           "line": 2,
           "column": 43,
           "byte": 72,
           "code": "V8006",
-          "message": "Unknown name 𐐀неа.",
+          "message": "Unknown name 𐐀βαγ.",
           "length": 5,
           "sourceCode": "V2102",
-          "hint": "Did you mean 𐐀ена?"
+          "hint": "Did you mean 𐐀αβγ?"
         },
         "limit": {
           "file": "limit.vey",
@@ -517,16 +641,19 @@
           "V3007"
         ],
         "columnAfterSupplementaryUnicode": 23,
-        "releaseMetadataSHA256": "b75d71b26dc0bd528c0bbd21bb542e75bd87e9bad0b11bba238ab78cf260b231",
+        "releaseMetadataSHA256": "2815bd438cda07b851ef4cc74f973a6dfc3c82bb6b5904ef1b17f38965b81734",
         "threadsRequested": 4,
         "rows": 65539,
         "iterations": 23,
         "sum": 3014794,
         "threadedSourceSHA256": "eff8d7573c8d4398367423e93730c998b4fcde5a1c8e0b1a4e4f2bd2c17442e3",
-        "threadedC_SHA256": "19705b4b72ee59eab4f9a9490366bc3b3843c7cc94bb9338da4ef0f4af988a62",
+        "threadedC_SHA256": "6cf6d63be6d8f9c119fb55a5dbe6c09557efcfac13739d3e425bfacc4b3bb3e6",
         "binaries": {
           "threads-x64": "f8a6bc9c602a35aa604ee296ef0635a8698432d6aeb889f15cf792b3d679fef6",
           "fault-x64": "e84ac53ad15eedd0cfe0782d733a46ddc416104f5aa04b44f879418fc9ae18b7",
+          "scratch-x64": "19a17bf21349933bcd32f34abc53f44b07ed9d47e00ed222173c8ccc8ce4b7d1",
+          "population-x64": "12afc5a9ad22c402afd1d735b38f757b8a4f348966437a61b488ab5412e40743",
+          "ones-x64": "d00949030ab4b38b3552e30f43432a741c753765edcba375aa69f4d512148561",
           "pop-x64": "3c7c3b3bb1592a6b2b0adf2e70fde61043490f1dc9d55409b889ff15dce7bb20"
         }
       },
@@ -686,26 +813,26 @@
         }
       },
       "files": {
-        "veyrac.wasm": "aaef4965c36ec64f2890b74abe8611ab34d0006c6a23a0022bea97f2c3374b53",
-        "veyrac.vey": "07ff442cb57ffe539621ab8ad59a3f430c15cc7f1e46a5a1bd045671e6bcd9f6",
-        "veyrac": "3f2c3384abe44825b40b988e1d0cefd689434734f8248c05afd7c6dd97e437c0",
+        "veyrac.wasm": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+        "veyrac.vey": "1feea1948c061c84c534548fc801205af4f0ae115c60b98b045604e785b3613a",
+        "veyrac": "33ac42de56fff84d2abb9aed3480ac16bd012f1663bb7a3e9cb5ca2dab1be5b2",
         "suite.vey": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
-        "suite.wasm": "6439472b9e6c9b9562e50f5a6f22d159dd7ccf6867c31268f4925d2089bd0310",
-        "atlas": "95723165153acec35287738855f0b28cb1fb18c21a5e28e0d9a7e636edd6e706",
+        "suite.wasm": "8107e4f809e7e70f44b385aa4f18fdd83cdcf10b264921c1aae18af9df75acff",
+        "atlas": "56bd38fcba65363723eae29f25c141895f113cb5f43009fd2b12ac3f5773f70b",
         "grow": "fd3683a7adf0916e7ed67624b03368b45cb13e7c85f1fdcc30cd9499096d0f3c",
-        "arch": "769bb847e6b387ff9fa92a902f978bf8ffd196e40bdc433f6044c907ec727db3",
+        "arch": "93050ee464dc23db1b68194e9c1650f388b4823ef2aaa267034028a599e78410",
         "factorial": "f239aaedc13b2a1aa3dc97591cc09d2e4a985c06d1f3d553867f52ccd77aef92",
-        "sparks": "e119d4fe2fea7b2c591b683f547226804d69a3bbd6694477a40251daa478715b",
-        "prism1": "e2456c1c1530b6e14b242a0e7987f0e195e7aa089b4ab5968d1b944d6bad5dc6",
-        "prism2": "d6934a6dafffb7d8ec27c36a74de178298afffbf8501bfad78a8bcfe47844102",
-        "prism3": "69d620f53592f94b8435423f84d836ce774007a6e7b2519f0e64f289b4fe905a",
-        "prism4": "955a9bd5b3fadcae56deb8778eb68367ed7f7313d83019317f166390fdfe203c",
-        "prism5": "016f00c98b10376b3c1efa16a0ebfd72147c659fb455a41cb4f1fc9152923135",
-        "prism6": "a839926edba764a943f93e0070e2ae72e491d65d352c82d20daa0c3f32f5cd7d",
-        "prism7": "825203f7897261bcf4dba945bb555c9fdaf6a88176b66a3605eb5cee20643e74",
-        "prism8": "cee6380510faf3d2da0ae98a582ba42968d30ae45485cf45e85b275f4633c97a",
-        "prism9": "f4125ad3476c397c7dd6ea3cd726c3dd8a5ed2945e083cf5c9de1d35d1c97ded",
-        "tidepost": "7fdb45279a34ee5242f2fc5bdc42bf27873e0c1311c78437d95dea3d5b2dffcf",
+        "sparks": "70b445590caa86a9fb49758997bc1bbb794974e17bb6893f0e98d5c6dd40e1ea",
+        "prism1": "c9cbaed71615b790af6d4060bc9dea7849bb4f3045406cb8f9878cbf4440a02d",
+        "prism2": "491a5b234d9a05a103a94ecff74abafbedf8b29fe86a777ee1302b093bb9f5fc",
+        "prism3": "683e18195bb349e0de5bdc639874aa0a57a069ecc9c328b1985cdc439ff42c4c",
+        "prism4": "21cb362cc0f83a402095a80011897d8d891f2d670bf277f8e3be0dd863492924",
+        "prism5": "090c1729462ce753cc586d13258d16317b0ecfd6579898b048608e3069a0d9e5",
+        "prism6": "91d7f385807503c7b7cc1b2da2e1d82d41e8c2dbda255bb508a2b87e14002c09",
+        "prism7": "8aad9b376aeae6ed30202e3320102b425d2e02cea485b719e52ac5add351a8ee",
+        "prism8": "81ef2aba7fb1f82c51c628c29810cca356865b3476d6426d94133cb5c969aa37",
+        "prism9": "66f866fbb8e8f86b725c111011fb7e449834af8a0ef81f38bb6f96e8729da6df",
+        "tidepost": "ba0462fbdca7eee886d4c774478e987cd33b5b311d401a61252290fcb35aa3b9",
         "run.sh": "a7847635185ed2a88ba701e57b14a4d13927b2c90824de5a884a17fb3a27c17f"
       }
     }
@@ -746,6 +873,8 @@
     "Applications 0",
     "Two fixed points and four debugger checks passed",
     "Rebuild and debugger 0",
+    "Two fixed points and four debugger checks passed",
+    "Optimized debugger 0",
     "10 standalone view checks passed",
     "Charts 0",
     "ok 66778 checks",
@@ -760,6 +889,8 @@
     "recursive 0",
     "Unicode status and hint, memory limit, release Wasm, threaded C, 4 lanes (3014794), V3005/6/7 passed",
     "Nested ((q)).pop() metadata, Wasm, C and V3005 at line 2, column 30 passed",
+    "Optimized scan returned 0 and population returned 24777",
+    "Scratch arena 16448 bytes, total 16464, seeds 906011 and 894014, lower cap and cycle rejected",
     "Diagnostics and pool 0",
     "End aarch64",
     "Begin x86_64",
@@ -792,6 +923,8 @@
     "Applications 0",
     "Two fixed points and four debugger checks passed",
     "Rebuild and debugger 0",
+    "Two fixed points and four debugger checks passed",
+    "Optimized debugger 0",
     "10 standalone view checks passed",
     "Charts 0",
     "ok 66778 checks",
@@ -806,6 +939,8 @@
     "recursive 0",
     "Unicode status and hint, memory limit, release Wasm, threaded C, 4 lanes (3014794), V3005/6/7 passed",
     "Nested ((q)).pop() metadata, Wasm, C and V3005 at line 2, column 30 passed",
+    "Optimized scan returned 0 and population returned 24777",
+    "Scratch arena 16448 bytes, total 16464, seeds 906011 and 894014, lower cap and cycle rejected",
     "Diagnostics and pool 0",
     "End x86_64",
     "Finished"
@@ -816,11 +951,13 @@
       "version": "26.4.1",
       "target": "11.0",
       "sdk": "26.2",
-      "compiler": "Apple clang 17.0.0 (clang-1700.6.3.2)",
-      "compilerSHA256": "41cdd04c699b979ea7f2c97e766bfb2135d5e98b67fa965d6272003d193d1af2",
-      "programs": 53,
+      "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+      "when": "2026-12-28T21:52:45.341786+00:00",
+      "compilerSHA256": "672d98e61c6e8d25528561248a74db5d1f3d886a743432140547f8cdb1c1382d",
+      "programs": 58,
       "multiFileDecoder": true,
-      "nativeTestSuites": 30,
+      "nativeTestSuites": 35,
+      "invalidInputsRejected": 12,
       "fixedPoints": [
         "compiler.c",
         "compiler.wasm"
@@ -833,18 +970,37 @@
       "diagnostics": true,
       "debugger": true,
       "signature": "ad hoc",
-      "exit": 0
+      "exit": 0,
+      "population": {
+        "answer": 24777,
+        "scanAnswer": 0,
+        "generatedC": "49c4f9eeb6bb7c1e7d423cffd6fc89ee77a00c550a6746a650d956fb82858a82"
+      },
+      "scratch": {
+        "payload": 16,
+        "alignment": 0,
+        "scratch": 16448,
+        "pages": 1,
+        "unused": 49072,
+        "globals": 0
+      },
+      "seeds": {
+        "17": 906011,
+        "18": 894014
+      }
     },
     "x86_64": {
       "execution": "Intel binaries under Rosetta on Apple Silicon",
       "version": "26.4.1",
       "target": "11.0",
       "sdk": "26.2",
-      "compiler": "Apple clang 17.0.0 (clang-1700.6.3.2)",
-      "compilerSHA256": "f7bf6ec0dc6ddbfd2ed263c9ca0c875bce391d0aa7e473dfee287c48d265005a",
-      "programs": 53,
+      "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+      "when": "2026-12-28T21:53:39.765471+00:00",
+      "compilerSHA256": "c4a310836f7c5d7941b97d924fdd72a3c55d1ef826c055d4aabc88c2da19317b",
+      "programs": 58,
       "multiFileDecoder": true,
-      "nativeTestSuites": 30,
+      "nativeTestSuites": 35,
+      "invalidInputsRejected": 12,
       "fixedPoints": [
         "compiler.c",
         "compiler.wasm"
@@ -857,7 +1013,25 @@
       "diagnostics": true,
       "debugger": true,
       "signature": "ad hoc",
-      "exit": 0
+      "exit": 0,
+      "population": {
+        "answer": 24777,
+        "scanAnswer": 0,
+        "generatedC": "49c4f9eeb6bb7c1e7d423cffd6fc89ee77a00c550a6746a650d956fb82858a82"
+      },
+      "scratch": {
+        "payload": 16,
+        "alignment": 0,
+        "scratch": 16448,
+        "pages": 1,
+        "unused": 49072,
+        "globals": 0
+      },
+      "seeds": {
+        "17": 906011,
+        "18": 894014
+      }
     }
-  }
+  },
+  "whenLinux": "2026-12-28T21:58:39.623323+00:00"
 }

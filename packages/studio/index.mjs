@@ -5,8 +5,18 @@ import { compile, instantiate } from '@veyra-lang/veyra'
 import { readScene, sceneSources } from '@veyra-lang/engine/scene'
 import { gamePage } from './standalone.mjs'
 
-const markup = id =>
-  gunzipSync(read(new URL('./gen/' + id + '.html.gz', import.meta.url))).toString('utf8')
+function markup(id) {
+  try {
+    return gunzipSync(read(new URL('./gen/' + id + '.html.gz', import.meta.url))).toString('utf8')
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+    throw new Error(
+      'Missing Studio template ' + id +
+        '. In an Engine checkout, run npm run build:studio. For an installed package, reinstall @veyra-lang/studio.',
+      { cause: error },
+    )
+  }
+}
 export const studioPage = () => markup('studio')
 export const startPage = () => markup('start')
 export const rollbackPage = () => markup('rollback')

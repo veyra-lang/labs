@@ -9,7 +9,7 @@ export async function deep({ page, el, tap, match, wait, shot, layout, touch }) 
     await tap('#shoot')
   }
   async function frame(index) {
-    const labels = [/Moon|Луна/, /Coral|Коралл/, /Phantom|Фантом/]
+    const labels = [/Moon/, /Coral/, /Phantom/]
     for (let i = 0; i < 100; i++) {
       const readout = await el('.exposure span').innerText()
       if (labels[index].test(readout) && (await el('.exposure.sharp').count())) return
@@ -53,11 +53,11 @@ export async function deep({ page, el, tap, match, wait, shot, layout, touch }) 
   for (let i = 0; i < 8 && (await el('#sighting').isVisible()); i++) await tap('#sighting')
   await page.waitForTimeout(1400)
   await tap('#strobe')
-  await wait('.exposure span', /Wave ×|Волна ×/)
+  await wait('.exposure span', /Wave ×/)
   await shot('wave')
   await shutter()
   await el('#subject3:enabled').waitFor()
-  await match('.deepGuide', /Expedition complete|Экспедиция завершена/)
+  await match('.deepGuide', /Expedition complete/)
   await check()
   await shot('collected')
   const [file] = await Promise.all([page.waitForEvent('download'), tap('#contactsheet')])

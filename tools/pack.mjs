@@ -25,7 +25,43 @@ mkdir('.tmp', { recursive: true })
 const staging = mkdtempSync(resolve('.tmp/pack-'))
 const reports = [],
   archives = []
-function allowed(name) {
+// The generated projects need these exact source templates. Keep platform
+// scripts and native inputs confined to the Studio package.
+const portResources = new Set([
+  'ports/README.md',
+  ...[
+    'abi-demo.c',
+    'abi-verify.c',
+    'board-render.h',
+    'display.h',
+    'main.c',
+    'png.h',
+    'scene-render.h',
+    'veyra_port.c',
+    'veyra_port.h',
+    'window-linux.h',
+    'window-win.h',
+  ].map(file => 'ports/runtime/' + file),
+  ...[
+    'GameActivity.java',
+    'GameApp.m',
+    'Native.pbxproj',
+    'NativeGame.java',
+    'NativeGameActivity.java',
+    'NativeGameApp.m',
+    'UnrealTest.cpp',
+    'VeyraGame.Build.cs',
+    'VeyraGameComponent.cpp',
+    'VeyraGameComponent.h',
+    'VeyraHost.h',
+    'native-jni.c',
+    'native-simulator.sh',
+    'project.pbxproj',
+    'simulator.sh',
+    'unreal-check.sh',
+  ].map(file => 'ports/templates/' + file),
+])
+function allowed(id, name) {
   return (
     /^[a-zA-Z0-9._/-]+$/.test(name) &&
     !name.split('/').some(k => k.startsWith('.')) &&
@@ -43,7 +79,8 @@ function allowed(name) {
       name === 'gen/game.icns' ||
       name === 'gen/studio.icns' ||
       /^app\/(?:host\.m|game\.[mh])$/.test(name) ||
-      name === 'mesh/README.md' ||
+      (id === 'engine' && /^(?:mesh|character|island|gamepad)\/README\.md$/.test(name)) ||
+      (id === 'studio' && portResources.has(name)) ||
       [readme, 'LICENSE', 'package.json', 'Makefile', 'build-windows.cmd'].includes(name))
   )
 }
@@ -60,6 +97,7 @@ execFileSync(process.execPath, ['compiler/build.mjs', '--check-wasm'])
 execFileSync(process.execPath, ['tools/builder-kernels.mjs', '--check'])
 execFileSync(process.execPath, ['tools/fractal-compiler.mjs', '--check'])
 execFileSync(process.execPath, ['tools/engine-kernels.mjs', '--check'])
+execFileSync(process.execPath, ['tools/gamepad-source.mjs', '--check'])
 execFileSync(process.execPath, ['tools/arena-template.mjs', '--check'])
 execFileSync(process.execPath, ['tools/glass-template.mjs', '--check'])
 execFileSync(process.execPath, ['tools/bridge-source.mjs', '--check'])
@@ -92,7 +130,7 @@ for (const cfg of configs) {
           .forEach(fn => add(name + '/' + fn))
       if (!stat.isFile()) throw Error('Nonregular input ' + name)
     }
-    assert.ok(allowed(name), 'Unexpected path ' + name)
+    assert.ok(allowed(cfg.id, name), 'Unexpected path ' + name)
     const out = join(dir, name)
     mkdir(dirname(out), { recursive: true })
     if (generated) write(out, generated)
@@ -101,6 +139,9 @@ for (const cfg of configs) {
     expected.add(name)
   }
   for (const name of pkg.files) add(name)
+  if (cfg.id === 'studio')
+    for (const name of portResources)
+      assert.ok(expected.has(name), 'Missing platform template ' + name)
   const list = JSON.parse(
     execFileSync(
       cmd,

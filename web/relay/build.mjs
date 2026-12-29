@@ -89,10 +89,10 @@ async function make(id, server, worker) {
 <a class="brand" href="${home}" aria-label="${server ? (id === 'rpc' ? 'Veyra Rooms' : 'Veyra · Signal Lab') : 'Veyra'}"><!--MARK-->VEYRA</a>
 <span class="product">${id === 'rpc' ? 'Signal Lab' : 'Rooms'}</span>
 <div class="tools">
-<button id="help" type="button" aria-haspopup="dialog"><span data-ru="Как работает">How it works</span></button>
-<button id="language" type="button" aria-label="Switch to Russian">RU</button>
+<button id="help" type="button" aria-haspopup="dialog"><span>How it works</span></button>
+
 </div></header>
-${server ? content : content.replace(/<\/dialog>(?![\s\S]*<\/dialog>)/, '<a class="project" href="../projects/relay.zip" download data-ru="Проект целиком">Download project</a></dialog>')}
+${server ? content : content.replace(/<\/dialog>(?![\s\S]*<\/dialog>)/, '<a class="project" href="../projects/relay.zip" download>Download project</a></dialog>')}
 <noscript>Enable JavaScript and WebAssembly to use this page.</noscript>
 <script type="text/plain" id="notices">${inline(notices)}</script>
 <script>${inline(js)}</script></body></html>`

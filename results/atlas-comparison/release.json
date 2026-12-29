@@ -1,0 +1,134 @@
+{
+  "changedFields": [
+    "version"
+  ],
+  "archive": "fc5bb1db05dad5934967ac76dab466b55a3ae214025d08e83b781856cb8035cc",
+  "old": {
+    "sections": [
+      {
+        "code": 1,
+        "name": "standard 1",
+        "digest": "2502f811d854b8511025cc67f1e90159ff5563d106e8119c04ff1f4463169e3c",
+        "bytes": 486
+      },
+      {
+        "code": 3,
+        "name": "standard 3",
+        "digest": "8d56c9b2179ce1e089b969e8e0ce4067c7c146302093464f31f132d076e700cb",
+        "bytes": 126
+      },
+      {
+        "code": 5,
+        "name": "standard 5",
+        "digest": "d92f1af5b5e7cefa92d8f4ea50863404d40ed092d636dbd1322d8c41e69b7cfa",
+        "bytes": 9
+      },
+      {
+        "code": 7,
+        "name": "standard 7",
+        "digest": "7a0caa11f90d63706fe80539e59c36cc66d70a21d5a0fbdea0df89ca723fca81",
+        "bytes": 1105
+      },
+      {
+        "code": 10,
+        "name": "standard 10",
+        "digest": "d03f1e33b6b8841d35fba885626f9e5fe2fa932ecfd1a9c999f1d93536b6b27c",
+        "bytes": 68221
+      },
+      {
+        "code": 0,
+        "name": "veyra",
+        "digest": "10ad11c484f57e6267a024fe05f59be54a793120225db40d90ee9c3969c91641",
+        "bytes": 22142
+      }
+    ],
+    "compiler": "79d452f60aafe0aadaf5fe33e33e41f33eb0eeecf7308b2c806972d2e57e08b4",
+    "source": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
+    "measuredNativeLibrary": "a7b0f4be192ae30ccb914226676a86f3ec96485e9ed32cdd72ea40e1355928ec",
+    "emittedNativeText": "e61d22d9c423789284e39e10e826e93c6f03d053de0a427a84d901ace0e0ce57",
+    "wasm": "2f443028a0c79a1528438843358f729117cf9d2ce1cbea810ab002deb388a772",
+    "version": "0.2.0"
+  },
+  "current": {
+    "sections": [
+      {
+        "code": 1,
+        "name": "standard 1",
+        "digest": "2502f811d854b8511025cc67f1e90159ff5563d106e8119c04ff1f4463169e3c",
+        "bytes": 486
+      },
+      {
+        "code": 3,
+        "name": "standard 3",
+        "digest": "8d56c9b2179ce1e089b969e8e0ce4067c7c146302093464f31f132d076e700cb",
+        "bytes": 126
+      },
+      {
+        "code": 5,
+        "name": "standard 5",
+        "digest": "d92f1af5b5e7cefa92d8f4ea50863404d40ed092d636dbd1322d8c41e69b7cfa",
+        "bytes": 9
+      },
+      {
+        "code": 7,
+        "name": "standard 7",
+        "digest": "7a0caa11f90d63706fe80539e59c36cc66d70a21d5a0fbdea0df89ca723fca81",
+        "bytes": 1105
+      },
+      {
+        "code": 10,
+        "name": "standard 10",
+        "digest": "d03f1e33b6b8841d35fba885626f9e5fe2fa932ecfd1a9c999f1d93536b6b27c",
+        "bytes": 68221
+      },
+      {
+        "code": 0,
+        "name": "veyra",
+        "digest": "1e53c32a54014bda5da302256442181a6994fcd4718090faf2fa54563d40faa9",
+        "bytes": 22142
+      }
+    ],
+    "compiler": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+    "source": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
+    "measuredNativeLibrary": "a7b0f4be192ae30ccb914226676a86f3ec96485e9ed32cdd72ea40e1355928ec",
+    "emittedNativeText": "d44860f9693472214ba86e11e0adaf3544aa2d07d426133e886a6881d03d4712",
+    "wasm": "72495e8080186fd25ae5f2ab5911f0543cd6bc0e56b85c7b3e34320774ec983b",
+    "version": "0.2.1"
+  },
+  "unchangedStandardSections": 5,
+  "changedCustomSections": [
+    "veyra"
+  ],
+  "sourceLineChanges": [
+    {
+      "line": 487,
+      "before": "H t1;{V load[2];memcpy(load,a0+((U)v5+(U)0),32);for(I l=0;l<8;l++)t1[l]=(uint16_t)load[l/4][l%4];};",
+      "after": "H t1={0};{V load[2];memcpy(load,a0+((U)v5+(U)0),32);for(I l=0;l<8;l++)t1[l]=(uint16_t)load[l/4][l%4];};"
+    },
+    {
+      "line": 572,
+      "before": "H t1;{V load[2];memcpy(load,a0+((U)v7+(U)0),32);for(I l=0;l<8;l++)t1[l]=(uint16_t)load[l/4][l%4];};",
+      "after": "H t1={0};{V load[2];memcpy(load,a0+((U)v7+(U)0),32);for(I l=0;l<8;l++)t1[l]=(uint16_t)load[l/4][l%4];};"
+    },
+    {
+      "line": 573,
+      "before": "H t2;{V load[2];memcpy(load,a1+((U)v7+(U)0),32);for(I l=0;l<8;l++)t2[l]=(uint16_t)load[l/4][l%4];};",
+      "after": "H t2={0};{V load[2];memcpy(load,a1+((U)v7+(U)0),32);for(I l=0;l<8;l++)t2[l]=(uint16_t)load[l/4][l%4];};"
+    },
+    {
+      "line": 767,
+      "before": "H t1;{V load[2];memcpy(load,a0+((U)v7+(U)0),32);for(I l=0;l<8;l++)t1[l]=(uint16_t)load[l/4][l%4];};",
+      "after": "H t1={0};{V load[2];memcpy(load,a0+((U)v7+(U)0),32);for(I l=0;l<8;l++)t1[l]=(uint16_t)load[l/4][l%4];};"
+    },
+    {
+      "line": 770,
+      "before": "H t4;{V load[2];memcpy(load,a0+((U)v7+(U)-1),32);for(I l=0;l<8;l++)t4[l]=(uint16_t)load[l/4][l%4];};",
+      "after": "H t4={0};{V load[2];memcpy(load,a0+((U)v7+(U)-1),32);for(I l=0;l<8;l++)t4[l]=(uint16_t)load[l/4][l%4];};"
+    },
+    {
+      "line": 775,
+      "before": "H t9;{V load[2];memcpy(load,a0+((U)v7+(U)0),32);for(I l=0;l<8;l++)t9[l]=(uint16_t)load[l/4][l%4];};",
+      "after": "H t9={0};{V load[2];memcpy(load,a0+((U)v7+(U)0),32);for(I l=0;l<8;l++)t9[l]=(uint16_t)load[l/4][l%4];};"
+    }
+  ]
+}

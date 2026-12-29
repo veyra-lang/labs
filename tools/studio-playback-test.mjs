@@ -101,7 +101,7 @@ async function check(browser, stage, width) {
     await el('#seek').press('ArrowLeft')
     await el('#takeControl').waitFor()
     assert.equal(await tick(), earlier)
-    assert.match(await el('#playbackState').textContent(), /Replay|Повтор/)
+    assert.match(await el('#playbackState').textContent(), /Replay/)
     await p.waitForTimeout(140)
     assert.equal(await tick(), earlier)
     await controls()
@@ -110,15 +110,14 @@ async function check(browser, stage, width) {
   const ended = () => el(finish).waitFor({ timeout: 18000 })
   const matched = () =>
     el('#message')
-      .filter({ hasText: /matches|совпало/ })
+      .filter({ hasText: /matches/ })
       .waitFor()
   try {
     await p.goto(
       root +
         'studio/' +
         (stage ? 'index.html#orchard' : 'play.html#sparks') +
-        '/' +
-        (width === 320 ? 'ru' : 'en'),
+        (width === 320 ? '/zz' : ''),
     )
     await el(stage ? '#canvas canvas' : '#workspace[data-ready=true]').waitFor()
     await p.evaluate(() => document.fonts.ready)
@@ -147,13 +146,13 @@ async function check(browser, stage, width) {
     await back()
     await hit('#takeControl')
     await el('#playbackState')
-      .filter({ hasText: /Your input|Твой ввод/ })
+      .filter({ hasText: /Your input/ })
       .waitFor()
     await controls()
     await shoot('takeover')
     await hit('#takeControl')
     await el('#playbackState')
-      .filter({ hasText: /Replay|Повтор/ })
+      .filter({ hasText: /Replay/ })
       .waitFor()
     await hit('#takeControl')
     await single()

@@ -1,0 +1,33 @@
+{
+  "protocol": "ledger-1",
+  "source": {
+    "adapt.py": "ea1bddf74fd658d759f4ceec89de447c747e3f2938cb18427a2ffc73da0ef928",
+    "baseline.py": "d8269474ec7ab670279a17e6f2edf06a3792386b77fd87b287662fab5df860ef",
+    "forms.py": "d2ccc0127e504dfe861849d6938a10d03eec4954b30cb8b23c687bd4a53b4635",
+    "native.py": "8629f96733f26187ab78685eeb3ab999e2ba26d2fa74a34529b42e20508c47b3",
+    "pack.py": "88b8c9a1b6ee17130ab0392531d207e9f77320fb7405e6fec748427719a14928",
+    "predict.c": "4a4ed258240c3634ae4cd245c947e2b510e0cf1e5447d3795dd8f01178880aa5",
+    "prompts.py": "8a1c0b1e58685f23d59a346efa357b4599b8165a58c9e271d565edc57ffdc553",
+    "questions.py": "6662f1411aaec3b2810672b770ea56b5abe90a647ebe6c56410c9673e9863457",
+    "train.py": "429c9060d119c9b8dff051f9288655399eac0bd15df236a4cea9c38b95ea747d"
+  },
+  "browser": {
+    "ledger.bin": "082ff7a4519588fa913e82ab1cb74b18299d61e765e0bca091bb36f2431be5d0",
+    "ledger.json": "8ea1f17f8391ceddeb1fead78c1202539f85df438ceb375b10da9da2d75a2fed",
+    "shape.vey": "b9ac54d5275343672b690c08588a7ccc7ea513022c4328fc34d303fee05dd55d",
+    "transformer.vey": "8c59183ebc4aeaf2bb9dddc20de12fd427fc0d33497988caa3c7726c259ef628"
+  },
+  "native": {
+    "ledger.bin": "45d1726563312c3394a15efa1faaefb075fa28a7b9243c4954e63899d63505dd",
+    "ledger.json": "fe4e94725b7f5db506e069b067ffbbdeac3bffc5a0b430ace332dadcac470187",
+    "shape.vey": "3703f62dae48289fa17bd26baf3c6567a0583373e749df0c8d4e470f0e7506bf"
+  },
+  "adapter": "587434baa91401399e41639e8d2b7f4a0e4ce67135123d2453cfc12062666c6f",
+  "compiler": "79d452f60aafe0aadaf5fe33e33e41f33eb0eeecf7308b2c806972d2e57e08b4",
+  "questions": "ade57e979261a085a7d0e912b3c726d86efabaee4c19dbd2d03cd968d127b5df",
+  "scoring": [
+    "Primary: exact aggregate result on all three order tables. Require correct explicit abstention on unanswerable questions.",
+    "Secondary: exact plan for constrained output. Report per-question failures, abstentions, supported-only and overall quality separately.",
+    "Natural SQL and six-slot results for every comparator. Keep the first recorded outputs. Use a fixed stable lexical tie break for rankings and ignore row order on unordered results. No repair, training or prompt updates after this lock."
+  ]
+}

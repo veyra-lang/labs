@@ -4,6 +4,10 @@ A component saves an object, all its children and their event rules. You can pla
 
 Components are available in the **2D and 3D scene editor**. Stop play, open **Scene** and choose **Components** below the object list. On a keyboard, press **G** outside a text field. A green stripe in the list marks a linked branch. The thicker stripe marks its root, the object that moves the whole copy.
 
+## Update a row of linked hills with an agent
+
+> Turn Beacon hill into a linked component and place three copies to its right. Make the second maple 5.4 metres tall. Share the third maple’s teal colour across all copies and confirm the taller tree keeps its height.
+
 ## Extend Orchard run
 
 1. Open **Orchard run** in the scene editor. In **Scene**, select **Beacon hill**. On a phone the inspector opens when you select an object. Switch back to **Scene** for the **Components** button.
@@ -95,7 +99,7 @@ One placement can add up to 64 copies. The scene still allows 512 objects in tot
 
 ## Verify the workflow
 
-Run the engine tests from the repository root. Serve the built Studio locally on port 42173 for the browser checks. Each browser writes images, the project and the replay under `.tmp/studio-prefabs/`. Run the Chromium check first so the WebKit check can import the files it downloaded.
+Run the engine tests from the repository root. Build Studio with `node web/studio/build.mjs`. In a separate terminal run `node tools/serve.mjs 42173` for the browser checks. Each browser writes images, the project and the replay under `.tmp/studio-prefabs/`. Run the Chromium check first so the WebKit check can import the files it downloaded.
 
 ```sh
 node --test tests/prefabs*.test.mjs

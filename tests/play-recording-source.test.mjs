@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import '../tools/lib/studio-source.mjs'
 import { load } from '../src/index.mjs'
 import { sampleScene } from '../packages/engine/templates.mjs'
@@ -25,19 +26,20 @@ function run({ source, entry }, expected, ownMain = false) {
     assert.equal(load(source).call(entry), expected)
   }
 }
+const cliPath = fileURLToPath(new URL('../src/cli.mjs', import.meta.url))
 function cli(t, { source, entry }, expected) {
   assert.ok(source.includes('// veyra run playthrough.vey ' + entry + '\n'))
   const folder = mkdtempSync(join(tmpdir(), 'veyra-replay-'))
   t.after(() => rmSync(folder, { recursive: true, force: true }))
   const file = join(folder, 'playthrough.vey')
   writeFileSync(file, source)
-  const value = execFileSync(process.execPath, ['src/cli.mjs', 'run', file, entry], {
+  const value = execFileSync(process.execPath, [cliPath, 'run', file, entry], {
     encoding: 'utf8',
   })
   assert.equal(Number(value), expected)
   const executable = join(folder, process.platform === 'win32' ? 'attempt.exe' : 'attempt')
   execFileSync(process.execPath, [
-    'src/cli.mjs',
+    cliPath,
     'build',
     file,
     '--native',

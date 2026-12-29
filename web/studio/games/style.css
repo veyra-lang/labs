@@ -257,9 +257,6 @@ footer,
 #play {
   min-width: 90px;
 }
-#language {
-  font: 650 12px var(--mono);
-}
 main {
   display: grid;
   grid-template-columns: clamp(214px, 17vw, 310px) minmax(0, 1fr) clamp(294px, 22vw, 375px);
@@ -896,9 +893,6 @@ dialog > .heading {
     gap: 4px;
     min-height: 46px;
   }
-  #language {
-    padding-inline: 4px;
-  }
   .brand-area,
   .bar-right {
     gap: 4px;
@@ -1031,9 +1025,6 @@ dialog > .heading {
   .bar-right,
   .brand-area {
     gap: 2px;
-  }
-  #language {
-    font-size: 11px;
   }
   #projects {
     font-size: 12px;

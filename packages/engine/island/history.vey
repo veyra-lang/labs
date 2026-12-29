@@ -1,0 +1,256 @@
+// A snapshot stores tile strokes and construction dimensions only.
+// Meshes and collision fields are re-derived after a committed transaction.
+pub fn writePlan() {
+    snapshotWords[0] = ISLAND_MAGIC
+    snapshotWords[1] = roundSeed
+    for i in 0..HOMES {
+        let n = 2 + i * HOME_WORDS
+        snapshotWords[n] = int(house[i].used)
+        if !house[i].used {
+            for j in 1..HOME_WORDS {
+                snapshotWords[n + j] = 0
+            }
+            continue
+        }
+        snapshotWords[n + 1] = house[i].u
+        snapshotWords[n + 2] = house[i].v
+        snapshotWords[n + 3] = house[i].w
+        snapshotWords[n + 4] = house[i].d
+        snapshotWords[n + 5] = house[i].wall
+        snapshotWords[n + 6] = house[i].roof
+        snapshotWords[n + 7] = house[i].style
+        snapshotWords[n + 8] = house[i].angle
+    }
+    for i in 0..BRIDGES {
+        let n = 2 + HOMES * HOME_WORDS + i * BRIDGE_WORDS
+        snapshotWords[n] = int(bridge[i].used)
+        if !bridge[i].used {
+            for j in 1..BRIDGE_WORDS {
+                snapshotWords[n + j] = 0
+            }
+            continue
+        }
+        snapshotWords[n + 1] = bridge[i].u
+        snapshotWords[n + 2] = bridge[i].v
+        snapshotWords[n + 3] = bridge[i].a
+        snapshotWords[n + 4] = bridge[i].b
+    }
+    for i in 0..SITE {
+        snapshotPaint[i] = ink[i]
+    }
+}
+
+fn record() {
+    writePlan()
+    let n = cursor % HISTORY
+    for i in 0..WORDS {
+        undoWords[n * WORDS + i] = snapshotWords[i]
+    }
+    for i in 0..SITE {
+        undoPaint[n * SITE + i] = snapshotPaint[i]
+    }
+}
+
+fn decodePlan() -> bool {
+    if snapshotWords[0] != ISLAND_MAGIC {
+        return false
+    }
+    roundSeed = snapshotWords[1]
+    busy.fill(0)
+    pathAt.fill(0)
+    for i in 0..SITE {
+        if snapshotPaint[i] > POT {
+            return false
+        }
+        if snapshotPaint[i] >= LIMON && snapshotPaint[i] <= OLIVE {
+            let x = i % IX
+            let z = i / IX
+            for v in z - 1..z + 1 {
+                for u in x - 1..x + 2 {
+                    let k = index(u, v)
+                    if k >= 0 && k < i && snapshotPaint[k] >= LIMON &&
+                        snapshotPaint[k] <= OLIVE {
+                        return false
+                    }
+                }
+            }
+        }
+        ink[i] = snapshotPaint[i]
+    }
+    for i in 0..HOMES {
+        let n = 2 + i * HOME_WORDS
+        house[i].used = false
+        if snapshotWords[n] == 0 {
+            continue
+        }
+        if snapshotWords[n] != 1 {
+            return false
+        }
+        let u = snapshotWords[n + 1]
+        let v = snapshotWords[n + 2]
+        let w = snapshotWords[n + 3]
+        let d = snapshotWords[n + 4]
+        if !lot(u, v, w, d, -1) {
+            return false
+        }
+        if snapshotWords[n + 5] < 6 || snapshotWords[n + 5] > 24 {
+            return false
+        }
+        if snapshotWords[n + 6] < 2 || snapshotWords[n + 6] > 18 {
+            return false
+        }
+        if snapshotWords[n + 7] < 0 || snapshotWords[n + 7] > 3 {
+            return false
+        }
+        if snapshotWords[n + 8] < 0 || snapshotWords[n + 8] > 3 {
+            return false
+        }
+        storeHome(i, u, v, w, d, snapshotWords[n + 5], snapshotWords[n + 6],
+            snapshotWords[n + 7], snapshotWords[n + 8])
+    }
+    for i in 0..BRIDGES {
+        let n = 2 + HOMES * HOME_WORDS + i * BRIDGE_WORDS
+        bridge[i].used = false
+        if snapshotWords[n] == 0 {
+            continue
+        }
+        if snapshotWords[n] != 1 {
+            return false
+        }
+        let u = snapshotWords[n + 1]
+        let v = snapshotWords[n + 2]
+        let a = snapshotWords[n + 3]
+        let b = snapshotWords[n + 4]
+        if index(u, v) < 0 || index(a, b) < 0 {
+            return false
+        }
+        let length = max(abs(a - u), abs(b - v))
+        if length < 2 || length > 22 {
+            return false
+        }
+        bridge[i].used = true
+        bridge[i].u = u
+        bridge[i].v = v
+        bridge[i].a = a
+        bridge[i].b = b
+    }
+    rebuild()
+    drawing = false
+    changes = 0
+    return true
+}
+
+fn readHistory() {
+    let n = cursor % HISTORY
+    for i in 0..WORDS {
+        snapshotWords[i] = undoWords[n * WORDS + i]
+    }
+    for i in 0..SITE {
+        snapshotPaint[i] = undoPaint[n * SITE + i]
+    }
+    assert decodePlan()
+}
+
+pub fn emptyIsland(seed: int) {
+    roundSeed = seed
+    changes = 0;
+    depth = 0;
+    cursor = 0;
+    tip = 0;
+    drawing = false;
+    selected = -1;
+    problem = 0
+    ink.fill(0)
+    for i in 0..HOMES {
+        house[i].used = false
+    }
+    for i in 0..BRIDGES {
+        bridge[i].used = false
+    }
+    rebuild()
+    record()
+}
+
+pub fn beginEdit() {
+    if drawing {
+        return
+    }
+    drawing = true
+    changes = 0
+    problem = 0
+}
+
+pub fn preview() {
+    if drawing && changes > 0 {
+        rebuild()
+    }
+}
+
+pub fn commit() -> bool {
+    drawing = false
+    if changes == 0 {
+        return false
+    }
+    rebuild()
+    cursor += 1
+    tip = cursor
+    depth = max(depth, cursor - HISTORY + 1)
+    record()
+    changes = 0
+    return true
+}
+
+pub fn cancelEdit() {
+    if drawing && changes > 0 {
+        readHistory()
+    }
+    changes = 0
+    drawing = false
+}
+
+pub fn undo() -> bool {
+    if drawing {
+        cancelEdit()
+    }
+    if cursor <= depth {
+        return false
+    }
+    cursor -= 1
+    readHistory()
+    return true
+}
+
+pub fn redo() -> bool {
+    if drawing {
+        cancelEdit()
+    }
+    if cursor >= tip {
+        return false
+    }
+    cursor += 1
+    readHistory()
+    return true
+}
+
+pub fn loadPlan() -> bool {
+    if !decodePlan() {
+        readHistory()
+        problem = 5
+        return false
+    }
+    selected = -1
+    changes = 1
+    return commit()
+}
+
+pub fn seal() {
+    rebuild()
+    drawing = false
+    changes = 0
+    depth = 0
+    cursor = 0
+    tip = 0
+    problem = 0
+    selected = -1
+    record()
+}

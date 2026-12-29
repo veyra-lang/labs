@@ -1,0 +1,315 @@
+// Kite Post. Positions are metres. Up is Y. A positive forward input at
+// camera yaw zero heads towards negative Z. Fixed steps match Studio.
+const POST_DT = 1.0 / 120.0
+const POST_TAU = 6.28318530718
+const POST_EPS = .00012
+const POST_ITEMS = 512
+const POST_KEYS = 4096
+const GROUP = 0
+const PLAYER = 1
+const FLOOR = 2
+const LIGHT = 3
+const PORTAL = 4
+const HAZARD = 5
+const PAD = 6
+const FLAG = 7
+const SWITCH = 8
+const DOOR = 9
+const TREE = 10
+const GRASS = 11
+const WALL = 12
+const DECOR = 13
+
+field item[POST_ITEMS] {
+    kind: int, parent: int, channel: int, source: int,
+    x: real, y: real, z: real, u: real, v: real, w: real,
+    dx: real, dy: real, dz: real,
+    width: real, height: real, depth: real, gradeX: real, gradeZ: real,
+    axis: int, travel: real, duration: real, phase: real, force: real,
+    keyStart: int, keyCount: int, repeatMode: int,
+    enabled: bool, active: bool,
+}
+field point[POST_KEYS] { tick: int, ease: int, x: real, y: real, z: real }
+
+buffer solid: int[POST_ITEMS]
+buffer trigger: int[POST_ITEMS]
+buffer moving: byte[POST_ITEMS]
+
+state nodeCount = 0
+state solidCount = 0
+state triggerCount = 0
+state keyCount = 0
+state playerId = -1
+state destination = -1
+state tick = 0
+state goalCount = 0
+state collected = 0
+state checkpoint = -1
+state deaths = 0
+state victory = 0
+state fallLimit = -9.0
+state message = 0
+state messageTime = 0
+state messageId = -1
+state layoutRevision = 0
+state capacityHit = false
+
+fn length2(x: real, z: real) -> real = sqrt(x * x + z * z)
+
+fn length3(x: real, y: real, z: real) -> real = sqrt(x * x + y * y + z * z)
+
+fn angleDelta(a: real) -> real = a - POST_TAU * floor(.5 + a / POST_TAU)
+
+fn approach(a: real, b: real, rate: real) -> real =
+    a + clamp(b - a, -rate * POST_DT, rate * POST_DT)
+
+fn damp(a: real, b: real, rate: real) -> real = mix(a, b, min(1.0, rate * POST_DT))
+
+pub fn clearCourse() {
+    nodeCount = 0
+    keyCount = 0
+    capacityHit = false
+    playerId = -1
+    solidCount = 0
+    triggerCount = 0
+    destination = -1
+    goalCount = 0
+    tick = 0
+}
+
+// Studio floors use their upper surface as origin. Other nodes start at
+// the middle of the bottom face. All dimensions below are full extents.
+pub fn place(kind: int, parent: int, x: real, y: real, z: real,
+    width: real, height: real, depth: real) -> int {
+    if nodeCount >= POST_ITEMS {
+        capacityHit = true;
+        return -1
+    }
+    if kind < GROUP || kind > DECOR || parent < -1 || parent >= nodeCount {
+        return -1
+    }
+    if !(width > .0 && height > .0 && depth > .0) {
+        return -1
+    }
+    let i = nodeCount
+    nodeCount += 1
+    item[i].kind = kind
+    item[i].parent = parent
+    item[i].u = x
+    item[i].v = y
+    item[i].w = z
+    item[i].width = width
+    item[i].height = height
+    item[i].depth = depth
+    item[i].axis = 0
+    item[i].channel = 0
+    item[i].force = 12.0
+    item[i].gradeX = .0
+    item[i].gradeZ = .0
+    item[i].travel = .0
+    item[i].duration = 1.0
+    item[i].phase = .0
+    item[i].keyStart = keyCount
+    item[i].keyCount = 0
+    item[i].repeatMode = 0
+    item[i].source = i
+    item[i].enabled = true
+    item[i].active = false
+    if kind == PLAYER {
+        playerId = i
+    }
+    if kind == LIGHT {
+        goalCount += 1
+    }
+    if kind == FLOOR || kind == WALL || kind == DOOR {
+        solid[solidCount] = i
+        solidCount += 1
+    }
+    if kind >= LIGHT && kind <= SWITCH {
+        trigger[triggerCount] = i
+        triggerCount += 1
+    }
+    return i
+}
+
+pub fn shape(i: int, riseX: real, riseZ: real, channel: int, force: real) {
+    if i < 0 || i >= nodeCount {
+        return
+    }
+    if item[i].kind == FLOOR {
+        item[i].gradeX = clamp(riseX / item[i].width, -1.0, 1.0)
+        item[i].gradeZ = clamp(riseZ / item[i].depth, -1.0, 1.0)
+    }
+    item[i].channel = channel
+    item[i].force = clamp(force, .0, 40.0)
+}
+
+pub fn oscillate(i: int, axis: int, travel: real, duration: real, phase: real) {
+    if i < 0 || i >= nodeCount {
+        return
+    }
+    item[i].axis = clamp(axis, 0, 3)
+    item[i].travel = travel
+    item[i].duration = max(.5, duration)
+    item[i].phase = phase
+}
+
+pub fn keyPose(i: int, frame: int, x: real, y: real,
+    z: real, ease: int, mode: int) -> bool {
+    if i < 0 || i >= nodeCount || frame < 0 || frame > 21600 {
+        return false
+    }
+    if keyCount >= POST_KEYS {
+        capacityHit = true;
+        return false
+    }
+    if item[i].keyCount == 0 {
+        if frame != 0 {
+            return false
+        }
+        item[i].keyStart = keyCount
+    } else if item[i].keyStart + item[i].keyCount != keyCount ||
+        frame <= point[keyCount - 1].tick {
+        return false
+    }
+    point[keyCount].tick = frame
+    point[keyCount].x = x
+    point[keyCount].y = y
+    point[keyCount].z = z
+    point[keyCount].ease = ease
+    item[i].keyCount += 1
+    item[i].repeatMode = mode
+    keyCount += 1
+    return true
+}
+
+fn interpolate(t: real, ease: int) -> real {
+    return match ease {
+        1 => smooth(t),
+        2 => t * t * t * (t * (t * 6.0 - 15.0) + 10.0),
+        3 => t * t,
+        4 => 1.0 - (1.0 - t) * (1.0 - t),
+        5 => t >= 1.0 ? 1.0 : .0,
+        _ => t,
+    }
+}
+
+fn applyTrack(i: int) {
+    let a = item[i].keyStart
+    let b = a + item[i].keyCount - 1
+    let end = point[b].tick
+    let mode = item[i].repeatMode
+    var marker = min(end, tick)
+    if mode == 1 {
+        marker = tick % end
+    }
+    if mode == 2 {
+        let local = tick % (2 * end)
+        marker = min(local, 2 * end - local)
+    }
+    var low = a
+    var high = b
+    while low + 1 < high {
+        let mid = (low + high) / 2
+        if point[mid].tick <= marker {
+            low = mid
+        } else {
+            high = mid
+        }
+    }
+    let f = real(marker - point[low].tick) / real(point[high].tick - point[low].tick)
+    let weight = interpolate(f, point[high].ease)
+    item[i].x += mix(point[low].x, point[high].x, weight)
+    item[i].y += mix(point[low].y, point[high].y, weight)
+    item[i].z += mix(point[low].z, point[high].z, weight)
+}
+
+fn transform(i: int) {
+    let px = item[i].x
+    let py = item[i].y
+    let pz = item[i].z
+    item[i].x = item[i].u
+    item[i].y = item[i].v
+    item[i].z = item[i].w
+    let parent = item[i].parent
+    if parent >= 0 {
+        item[i].x += item[parent].x
+        item[i].y += item[parent].y
+        item[i].z += item[parent].z
+    }
+    let axis = item[i].axis
+    if axis != 0 {
+        let phase = real(tick) * POST_DT / item[i].duration + item[i].phase
+        let travel = sin(POST_TAU * phase) * item[i].travel
+        if axis == 1 {
+            item[i].x += travel
+        }
+        if axis == 2 {
+            item[i].y += travel
+        }
+        if axis == 3 {
+            item[i].z += travel
+        }
+    }
+    if item[i].keyCount >= 2 {
+        applyTrack(i)
+    }
+    item[i].dx = item[i].x - px
+    item[i].dy = item[i].y - py
+    item[i].dz = item[i].z - pz
+}
+
+fn updateCourse(first: bool) {
+    for i in 0..nodeCount {
+        if first {
+            let p = item[i].parent
+            let moves = (p >= 0 && moving[p] == 1) ||
+                item[i].axis != 0 || item[i].keyCount >= 2
+            moving[i] = moves ? 1 : 0
+            item[i].active = false
+            item[i].enabled = true
+        }
+        if first || moving[i] == 1 {
+            transform(i)
+        }
+    }
+}
+
+pub fn surfaceY(i: int, x: real, z: real) -> real {
+    if item[i].kind != FLOOR {
+        return item[i].y + item[i].height
+    }
+    let w = item[i].width * .5
+    let d = item[i].depth * .5
+    return item[i].y + item[i].gradeX * clamp(x - item[i].x, -w, w) +
+        item[i].gradeZ * clamp(z - item[i].z, -d, d)
+}
+
+fn underside(i: int, x: real, z: real) -> real = surfaceY(i, x, z) - item[i].height
+
+fn lateral(i: int, x: real, z: real) -> real {
+    let dx = max(.0, abs(x - item[i].x) - item[i].width * .5)
+    let dz = max(.0, abs(z - item[i].z) - item[i].depth * .5)
+    return dx * dx + dz * dz
+}
+
+pub fn floorAt(x: real, z: real, ceiling: real) -> real {
+    var y = -100000.0
+    for k in 0..solidCount {
+        let i = solid[k]
+        if !item[i].enabled || lateral(i, x, z) > POST_EPS {
+            continue
+        }
+        let top = surfaceY(i, x, z)
+        if top <= ceiling {
+            y = max(top, y)
+        }
+    }
+    return y
+}
+
+fn signal(code: int, id: int) {
+    message = code
+    messageId = id
+    messageTime = 138
+}

@@ -1,5 +1,6 @@
 export declare const compilerLimits: Readonly<{
   input: number
+  tokens: number
   output: number
   defaultStorage: number
   maximumStorage: number
@@ -80,6 +81,11 @@ export interface Compiler {
   ): EditPreparation
   readonly workspaceBytes: number
   compile(source: string, options?: CompilerOptions): DirectCompilation
+  /** The returned manifest describes only the exports and storage of this stripped module. */
+  compileDetached(
+    source: string,
+    options?: CompilerOptions,
+  ): DirectCompilation & { manifest: Record<string, unknown> }
   inspect(source: string, options?: CompilerOptions & { native?: boolean }): Record<string, unknown>
   /** Read once immediately after emitC or emitLibrary. Replaces the internal output buffer. */
   copyManifest(): Record<string, unknown>

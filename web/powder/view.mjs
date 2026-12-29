@@ -70,12 +70,24 @@ export function renderer(canvas) {
     gl.bindBuffer(gl.ARRAY_BUFFER, fixed)
     gl.bufferData(gl.ARRAY_BUFFER, game.data.mesh.subarray(0, n * 6), gl.STATIC_DRAW)
   }
+  const [maxWidth, maxHeight] = gl.getParameter(gl.MAX_VIEWPORT_DIMS)
+  const edge = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)
   function resize() {
-    const { clientWidth: w, clientHeight: h } = canvas
-    const scale = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(1760000 / Math.max(1, w * h)))
-    canvas.width = Math.max(1, Math.round(w * scale))
-    canvas.height = Math.max(1, Math.round(h * scale))
-    gl.viewport(0, 0, canvas.width, canvas.height)
+    const w = Math.max(1, canvas.clientWidth)
+    const h = Math.max(1, canvas.clientHeight)
+    // Keep dense phone displays and 4K monitors sharp. Bound multisample
+    // memory on oversized displays and respect both WebGL limits.
+    const scale = Math.min(
+      window.devicePixelRatio || 1,
+      Math.min(maxWidth, edge) / w,
+      Math.min(maxHeight, edge) / h,
+      Math.sqrt(9437184 / (w * h)),
+    )
+    const width = Math.max(1, Math.round(w * scale))
+    const height = Math.max(1, Math.round(h * scale))
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== height) canvas.height = height
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
   }
   function paint(overhead, time) {
     const { state: s, api: e, data } = active

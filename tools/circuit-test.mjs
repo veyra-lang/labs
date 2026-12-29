@@ -1,5 +1,5 @@
 // An independent click-through on the actual gallery page. A downloaded
-// schedule, a language switch and a failed import must preserve the trace.
+// schedule, a viewport change and a failed import must preserve the trace.
 import { strict as assert } from 'node:assert'
 import { mkdirSync, readFileSync as read, writeFileSync as write } from 'node:fs'
 import { join } from 'node:path'
@@ -25,7 +25,7 @@ for (const engine of [chromium, webkit]) {
         viewport: { width: w, height: h },
         isMobile: mobile,
         hasTouch: mobile,
-        locale: mobile ? 'ru-RU' : 'en-US',
+        locale: mobile ? 'de-DE' : 'en-US',
         acceptDownloads: true,
       })
       const get = id => page.locator('#' + id)
@@ -77,7 +77,7 @@ for (const engine of [chromium, webkit]) {
         assert.deepEqual(cut, [], tag + ' ' + name + ' ' + JSON.stringify(cut))
       }
       try {
-        await page.goto(src + 'd/loop/index.html?lang=' + (mobile ? 'ru' : 'en'))
+        await page.goto(src + 'd/loop/index.html' + (mobile ? '?lang=zz' : ''))
         await get('apply').waitFor()
         await inspect('start')
         await expect('22 / 45')
@@ -110,8 +110,10 @@ for (const engine of [chromium, webkit]) {
         write(join(out, tag + '.json'), good)
         assert.match(trace.toString(), /\$timescale 100 ns \$end/)
         assert.doesNotMatch(trace.toString(), /^1d$/m)
-        await press('lang')
-        assert.equal(await page.locator('html').getAttribute('lang'), mobile ? 'en' : 'ru')
+        await page.setViewportSize({ width: w + 20, height: h + 20 })
+        assert.equal(await page.locator('html').getAttribute('lang'), 'en')
+        await inspect('resized')
+        await page.setViewportSize({ width: w, height: h })
         await expect('45 / 45')
         assert.deepEqual(await file('export'), trace)
         await press('undo')
@@ -148,7 +150,7 @@ for (const engine of [chromium, webkit]) {
         await press('apply')
         await expect('57 / 57')
         assert.deepEqual(errors, [])
-        console.log(tag, '4 plans, 6 wires, JSON, VCD, undo, language switch and invalid file')
+        console.log(tag, '4 plans, 6 wires, JSON, VCD, undo, viewport change and invalid file')
       } catch (error) {
         await page.screenshot({ path: join(out, tag + '-error.png') })
         console.log(tag, errors)

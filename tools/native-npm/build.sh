@@ -3,6 +3,8 @@
 # Build the committed tree at HEAD. The checkout can stay read-only.
 # Uses local tools without downloading dependencies or changing the checkout.
 set -eu
+umask 022
+export LC_ALL=C
 if [ "$#" != 3 ]; then
     echo "Usage: sh tools/native-npm/build.sh REPOSITORY NEW_BUILD_DIRECTORY ZIG_EXECUTABLE" >&2
     exit 2
@@ -12,8 +14,26 @@ repo=$(CDPATH= cd -- "$1" && pwd)
 zig=$(CDPATH= cd -- "$(dirname "$3")" && pwd)/$(basename "$3")
 commit=$(git -C "$repo" rev-parse HEAD)
 test "$(git -C "$repo" rev-parse "$commit^{commit}")" = "$commit"
-test "$(uname -s)" = Darwin
+if test "$(uname -s)" != Darwin; then
+    echo "The six-target build needs macOS with the Apple toolchain." >&2
+    exit 2
+fi
+test -x "$zig"
 zigroot=$(dirname "$zig")
+for required in LICENSE lib/libc/musl/COPYRIGHT lib/libc/mingw/COPYING; do
+    if ! test -r "$zigroot/$required"; then
+        echo "Use a complete Zig toolchain. Missing $required." >&2
+        exit 2
+    fi
+done
+python3 "$root/../language.py" --from "$repo"
+node "$root/kit.mjs" --check
+printf 'Zig '
+"$zig" version
+cc --version | head -n 1
+printf 'Mac SDK '
+xcrun --show-sdk-version
+
 mkdir "$2"
 work=$(CDPATH= cd -- "$2" && pwd)
 mkdir "$work/source" "$work/out"
@@ -38,6 +58,7 @@ build_targets() {
     cc -arch "$apple" -mmacosx-version-min=11.0 -O2 -std=c11 -ffp-contract=off -fno-math-errno \
         compiler/driver.c build/veyra.c -lm -Wl,-adhoc_codesign -o "$base/darwin-$platform/veyra"
     codesign --verify --strict "$base/darwin-$platform/veyra"
+    codesign -dv "$base/darwin-$platform/veyra" 2>&1 | grep -q '^Signature=adhoc$'
     "$zig" cc -target "$arch-linux-musl" -static -s -O2 -std=c11 -ffp-contract=off -fno-math-errno \
         compiler/driver.c build/veyra.c -lm -o "$base/linux-$platform/veyra"
     "$zig" cc -target "$arch-windows-gnu" -static -s -std=c11 -O2 -ffp-contract=off -fno-math-errno \

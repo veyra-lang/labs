@@ -7,62 +7,56 @@ import { veyraCode } from '../lab/highlight.mjs'
 import { assetInfo } from '../../packages/engine/assets/index.mjs'
 
 export const labels = {
-  group: 'Group|Группа',
-  player: 'Player|Персонаж',
-  floor: 'Platform|Платформа',
-  light: 'Light|Огонёк',
-  portal: 'Goal|Финиш',
-  hazard: 'Spikes|Шипы',
-  pad: 'Spring|Пружина',
-  flag: 'Checkpoint|Чекпоинт',
-  switch: 'Switch|Кнопка',
-  door: 'Gate|Барьер',
-  tree: 'Tree|Дерево',
-  grass: 'Grass|Куст',
-  wall: 'Wall|Стена',
-  decor: 'Wind vane|Вертушка',
+  group: 'Group',
+  player: 'Player',
+  floor: 'Platform',
+  light: 'Light',
+  portal: 'Goal',
+  hazard: 'Spikes',
+  pad: 'Spring',
+  flag: 'Checkpoint',
+  switch: 'Switch',
+  door: 'Gate',
+  tree: 'Tree',
+  grass: 'Grass',
+  wall: 'Wall',
+  decor: 'Wind vane',
 }
 export const effectNames = {
-  JUMPED: 'Jump|Прыжок',
-  LANDED: 'Landing|Приземление',
-  COLLECTED: 'Light collected|Огонёк собран',
-  RESPAWNED: 'Return to checkpoint|Возврат к чекпоинту',
-  LAUNCHED: 'Spring launch|Пружина',
-  SAVED: 'Checkpoint reached|Новый чекпоинт',
-  OPENED: 'Switch pressed|Кнопка нажата',
-  FINISHED: 'Goal reached|Финиш',
-  LOCKED: 'Lights missing|Не хватает огоньков',
+  JUMPED: 'Jump',
+  LANDED: 'Landing',
+  COLLECTED: 'Light collected',
+  RESPAWNED: 'Return to checkpoint',
+  LAUNCHED: 'Spring launch',
+  SAVED: 'Checkpoint reached',
+  OPENED: 'Switch pressed',
+  FINISHED: 'Goal reached',
+  LOCKED: 'Lights missing',
 }
 export const hints = {
-  group:
-    'Move all children together. They inherit motion from their parent.|Перемещай дочерние объекты вместе. Они двигаются вслед за родителем.',
-  player:
-    'Move with A and D. Hold Space for a longer jump. In 3D, W and S change depth.|A и D для движения. Зажми пробел для длинного прыжка. В 3D клавиши W и S меняют глубину.',
-  floor:
-    'Y marks the top. Add motion to carry the player or a group of objects.|Y задаёт высоту верхней грани. Задай движение, чтобы везти игрока или группу объектов.',
-  light:
-    'The player must collect every light to unlock the goal.|Для победы нужно собрать все огоньки.',
-  portal: 'Reach this arch after collecting all the lights.|Пройди через арку, собрав все огоньки.',
-  hazard:
-    'Touching a spike returns the player to the last checkpoint.|После касания игрок вернётся к последнему чекпоинту.',
-  pad: 'Step on the spring to launch upwards. Force sets the takeoff speed.|Пружина подбрасывает вверх. Сила задаёт скорость отрыва.',
-  flag: 'After a fall, start here with all collected lights.|После падения игрок начнёт здесь с уже собранными огоньками.',
-  switch:
-    'Step on this switch to open all gates on its channel.|Встань на кнопку, чтобы снять все барьеры на её канале.',
-  door: 'Blocks passage until a switch on the same channel is pressed.|Перекрывает путь, пока не нажата кнопка того же канала.',
-  tree: 'Scenery. The player can walk through its branches.|Декорация. Через ветки можно пройти.',
-  grass: 'Scenery. Place it next to a path or a ledge.|Декорация для тропинки или края скалы.',
-  wall: 'Solid on every side. Y marks the bottom of the wall.|Твёрдая со всех сторон. Y задаёт нижнюю грань стены.',
-  decor: 'A spinning marker for a windy ledge.|Вращающийся ориентир на краю скалы.',
+  group: 'Move all children together. They inherit motion from their parent.',
+  player: 'Move with A and D. Hold Space for a longer jump. In 3D, W and S change depth.',
+  floor: 'Y marks the top. Add motion to carry the player or a group of objects.',
+  light: 'The player must collect every light to unlock the goal.',
+  portal: 'Reach this arch after collecting all the lights.',
+  hazard: 'Touching a spike returns the player to the last checkpoint.',
+  pad: 'Step on the spring to launch upwards. Force sets the takeoff speed.',
+  flag: 'After a fall, start here with all collected lights.',
+  switch: 'Step on this switch to open all gates on its channel.',
+  door: 'Blocks passage until a switch on the same channel is pressed.',
+  tree: 'Scenery. The player can walk through its branches.',
+  grass: 'Scenery. Place it next to a path or a ledge.',
+  wall: 'Solid on every side. Y marks the bottom of the wall.',
+  decor: 'A spinning marker for a windy ledge.',
 }
 const actions = {
-  award: 'Add points|Добавить очки',
-  open: 'Open channel|Открыть канал',
-  launch: 'Launch upwards|Подбросить',
-  speed: 'Set speed|Задать скорость',
-  gravity: 'Set gravity|Задать гравитацию',
-  enable: 'Show object|Вернуть объект',
-  disable: 'Hide object|Скрыть объект',
+  award: 'Add points',
+  open: 'Open channel',
+  launch: 'Launch upwards',
+  speed: 'Set speed',
+  gravity: 'Set gravity',
+  enable: 'Show object',
+  disable: 'Hide object',
 }
 const sourceKinds = {
   JUMPED: ['player'],
@@ -120,8 +114,7 @@ export function panels(api) {
       const next = typeof value === 'number' ? input.valueAsNumber : input.value
       if (next === value) return
       try {
-        if (typeof value === 'number' && !Number.isFinite(next))
-          throw Error(tr('Enter a number.|Введи число.'))
+        if (typeof value === 'number' && !Number.isFinite(next)) throw Error('Enter a number.')
         if (onChange(next) === false) input.value = value
       } catch (err) {
         input.value = value
@@ -165,19 +158,19 @@ export function panels(api) {
     const kind = element('div', tr(labels[n.kind]), 'prop-name')
     kind.prepend(icon(art ? (art.kind === 'glb' ? 'model' : 'art') : n.kind))
     kind.style.setProperty('--node', n.color)
-    const rename = handle('name', 'Name|Имя')
+    const rename = handle('name', 'Name')
     const note =
       art && n.kind === 'decor'
-        ? 'Scenery. The player can pass through it.|Декорация. Игрок может проходить сквозь неё.'
+        ? 'Scenery. The player can pass through it.'
         : mobile() && n.kind === 'player'
-          ? 'Use the on-screen pad to move. Hold Jump to clear a longer gap.|Кнопки задают направление. Удерживай прыжок, чтобы пролететь дальше.'
+          ? 'Use the on-screen pad to move. Hold Jump to clear a longer gap.'
           : hints[n.kind]
     if (art && n.kind === 'decor')
-      kind.lastChild.textContent = tr(art.kind === 'glb' ? 'Model|Модель' : 'Sprite|Спрайт')
+      kind.lastChild.textContent = art.kind === 'glb' ? 'Model' : 'Sprite'
     first.append(kind, rename, referenceField(n.id, tr), element('p', tr(note), 'note'))
     if (n.kind !== 'group') {
       const install = button(
-        tr(art ? 'Change artwork|Сменить вид' : 'Use PNG, GLB or glTF|Назначить PNG, GLB или glTF'),
+        art ? 'Change artwork' : 'Use PNG, GLB or glTF',
         () => api.artwork(true),
         'art',
         'bordered',
@@ -186,7 +179,7 @@ export function panels(api) {
       install.disabled = api.playing
       if (art) {
         const actions = element('div', null, 'actions')
-        const detach = button(tr('Restore original|Исходный вид'), api.detachArtwork, 'reset')
+        const detach = button('Restore original', api.detachArtwork, 'reset')
         detach.id = 'detachArt'
         detach.disabled = api.playing
         actions.append(install, detach)
@@ -194,7 +187,7 @@ export function panels(api) {
         const clips = assetInfo(art).clips
         if (clips.length) {
           const edit = button(
-            tr(n.clip ? 'Edit animation|Настроить анимацию' : 'Enable animation|Включить анимацию'),
+            n.clip ? 'Edit animation' : 'Enable animation',
             api.editClip,
             null,
             'bordered',
@@ -203,7 +196,7 @@ export function panels(api) {
           edit.disabled = api.playing
           first.append(edit)
         }
-        const box = section(host, 'Artwork transform|Вид объекта')
+        const box = section(host, 'Artwork transform')
         const change = (key, label, fallback, limits) =>
           field(
             key,
@@ -215,13 +208,13 @@ export function panels(api) {
               }),
             limits,
           )
-        box.append(change('scale', 'Scale|Масштаб', 1, { min: 0.05, max: 12, step: 0.05 }))
+        box.append(change('scale', 'Scale', 1, { min: 0.05, max: 12, step: 0.05 }))
         const angles = element('div', null, 'vector')
         const flat = l.mode === '2d' && art.kind === 'png'
         if (flat) angles.style.gridTemplateColumns = '1fr'
         for (const axis of flat ? ['Z'] : ['X', 'Y', 'Z'])
           angles.append(
-            change('rotation' + axis, flat ? 'Angle °|Поворот °' : axis + ' °', 0, {
+            change('rotation' + axis, flat ? 'Angle °' : axis + ' °', 0, {
               min: -360,
               max: 360,
               step: 5,
@@ -231,16 +224,14 @@ export function panels(api) {
           angles,
           element(
             'p',
-            tr(
-              'Rotation and scale affect only the artwork. Collision bounds stay fixed.|Поворот и масштаб меняют только изображение. Границы столкновений остаются прежними.',
-            ),
+            'Rotation and scale affect only the artwork. Collision bounds stay fixed.',
             'note',
           ),
         )
       } else first.append(install)
     }
     const jump = button(
-      tr('Background and camera|Окружение и камера'),
+      'Background and camera',
       () => {
         const area = $('sceneLook')
         host.scrollTop += area.getBoundingClientRect().top - host.getBoundingClientRect().top
@@ -251,7 +242,7 @@ export function panels(api) {
     jump.id = 'jumpAppearance'
     jump.disabled = api.playing
     first.append(jump)
-    const box = section(host, 'Position in metres|Положение в метрах')
+    const box = section(host, 'Position in metres')
     function vector(fields) {
       const v = element('div', null, 'vector')
       if (l.mode === '2d') v.style.gridTemplateColumns = '1fr 1fr'
@@ -270,52 +261,45 @@ export function panels(api) {
     const parents = doc.objects.filter(o => !exclude.has(o.id) && o.kind !== 'player')
     if (parents.length)
       box.append(
-        field('parent', 'Parent|Родитель', n.parent ?? '', v => api.reparent(v || null), {
-          choices: [['', tr('Scene|Сцена')], ...parents.map(o => [o.id, o.name + ' · ' + o.id])],
+        field('parent', 'Parent', n.parent ?? '', v => api.reparent(v || null), {
+          choices: [['', 'Scene'], ...parents.map(o => [o.id, o.name + ' · ' + o.id])],
         }),
       )
     if (n.kind !== 'player' && n.kind !== 'group') {
-      const dims = section(host, 'Size in metres|Размер в метрах')
+      const dims = section(host, 'Size in metres')
       dims.append(
         vector([
-          ['width', 'Width|Ширина'],
-          ['height', 'Height|Высота'],
-          ['depth', 'Depth|Глубина'],
+          ['width', 'Width'],
+          ['height', 'Height'],
+          ['depth', 'Depth'],
         ]),
       )
     }
     if (!art && n.kind !== 'group' && n.kind !== 'decor')
-      box.append(handle('color', 'Colour|Цвет', { type: 'color' }))
-    if (n.kind === 'pad') box.append(handle('force', 'Force|Сила', { min: 1, max: 40 }))
+      box.append(handle('color', 'Colour', { type: 'color' }))
+    if (n.kind === 'pad') box.append(handle('force', 'Force', { min: 1, max: 40 }))
     if (n.kind === 'door' || n.kind === 'switch')
-      box.append(handle('channel', 'Channel|Канал', { step: 1, min: 0, max: 15 }))
+      box.append(handle('channel', 'Channel', { step: 1, min: 0, max: 15 }))
     if (n.kind !== 'player') {
-      const move = section(host, 'Motion|Движение')
+      const move = section(host, 'Motion')
       const keepZ = l.mode === '2d' && hasDepthMotion(n)
       if (keepZ) {
         move.append(
           element(
             'p',
-            tr(
-              n.track
-                ? 'Depth keys are saved. The game follows the X and Y coordinates.|Ключи по глубине сохранены. Игра учитывает движение по X и Y.'
-                : 'This object moves along Z. Its motion is paused in 2D.|Объект движется по Z. В режиме 2D это движение приостановлено.',
-            ),
+            n.track
+              ? 'Depth keys are saved. The game follows the X and Y coordinates.'
+              : 'This object moves along Z. Its motion is paused in 2D.',
             'note',
           ),
         )
-        const resume = button(
-          tr('Switch to 3D to edit|Изменить в 3D'),
-          () => api.setView('3d'),
-          null,
-          'bordered',
-        )
+        const resume = button('Switch to 3D to edit', () => api.setView('3d'), null, 'bordered')
         resume.id = 'editDepth'
         resume.disabled = api.playing
         move.append(resume)
       } else {
         const path = button(
-          tr(n.track ? 'Edit keyframes|Изменить кадры' : 'Animate with keys|Задать ключевые кадры'),
+          n.track ? 'Edit keyframes' : 'Animate with keys',
           api.animate,
           'curve',
           'bordered',
@@ -328,17 +312,17 @@ export function panels(api) {
             element(
               'p',
               n.track.keys.length +
-                tr(' keys · | кадр. · ') +
+                ' keys · ' +
                 (n.track.keys.at(-1).frame / 120).toFixed(2) +
-                tr(' s| с'),
+                ' s',
               'note',
             ),
           )
         } else
           move.append(
-            handle('axis', 'Axis|Ось', {
+            handle('axis', 'Axis', {
               choices: [
-                ['none', tr('Static|На месте')],
+                ['none', 'Static'],
                 ['x', 'X'],
                 ['y', 'Y'],
                 ...(l.mode === '3d' ? [['z', 'Z']] : []),
@@ -347,20 +331,20 @@ export function panels(api) {
           )
         if (n.axis !== 'none') {
           move.append(
-            handle('travel', 'Range · m|Размах · м', { min: 0, max: 48 }),
-            handle('duration', 'Cycle · s|Цикл · с', { min: 0.5, max: 180 }),
-            handle('phase', 'Phase · 0 to 1|Фаза · 0–1', { min: 0, max: 1, step: 0.05 }),
+            handle('travel', 'Range · m', { min: 0, max: 48 }),
+            handle('duration', 'Cycle · s', { min: 0.5, max: 180 }),
+            handle('phase', 'Phase · 0 to 1', { min: 0, max: 1, step: 0.05 }),
           )
         }
       }
       const row = section(host)
       row.classList.add('actions')
       row.setAttribute('role', 'group')
-      row.setAttribute('aria-label', tr('Object actions|Действия с объектом'))
+      row.setAttribute('aria-label', 'Object actions')
       for (const [text, fn, glyph, cls] of [
-        ['Duplicate|Копия', api.duplicate, 'clone'],
-        ['Keep group|В набор', api.keepGroup, 'save'],
-        ['Delete|Удалить', api.remove, 'delete', 'danger'],
+        ['Duplicate', api.duplicate, 'clone'],
+        ['Keep group', api.keepGroup, 'save'],
+        ['Delete', api.remove, 'delete', 'danger'],
       ]) {
         const b = button(tr(text), fn, glyph, cls)
         b.disabled = api.playing
@@ -368,24 +352,24 @@ export function panels(api) {
         row.append(b)
       }
     }
-    const play = section(host, 'Player physics|Физика игрока')
+    const play = section(host, 'Player physics')
     play.append(
-      global('speed', 'Run · m/s|Бег · м/с', { min: 0.25, max: 36 }),
-      global('jump', 'Jump · m/s|Прыжок · м/с', { min: 1, max: 40 }),
-      global('gravity', 'Gravity · m/s²|Тяжесть · м/с²', { min: 1, max: 80 }),
-      global('fall', 'Reset below|Падение ниже'),
+      global('speed', 'Run · m/s', { min: 0.25, max: 36 }),
+      global('jump', 'Jump · m/s', { min: 1, max: 40 }),
+      global('gravity', 'Gravity · m/s²', { min: 1, max: 80 }),
+      global('fall', 'Reset below'),
     )
-    const scene = section(host, 'Scene|Сцена')
+    const scene = section(host, 'Scene')
     scene.append(
-      global('theme', 'Light|Освещение', {
+      global('theme', 'Light', {
         choices: [
-          ['morning', tr('Morning|Утро')],
-          ['dusk', tr('Sunset|Закат')],
-          ['midnight', tr('Night|Ночь')],
+          ['morning', 'Morning'],
+          ['dusk', 'Sunset'],
+          ['midnight', 'Night'],
         ],
       }),
-      global('camera', 'View width|Поле зрения', { min: 4, max: 160 }),
-      field('mode', 'View|Вид', l.mode, v => api.setView(v), {
+      global('camera', 'View width', { min: 4, max: 160 }),
+      field('mode', 'View', l.mode, v => api.setView(v), {
         choices: [
           ['3d', '3D'],
           ['2d', '2D'],
@@ -395,43 +379,27 @@ export function panels(api) {
     if (l.projection === 'xy') {
       const depth = element(
         'p',
-        tr(
-          '2D keeps depth motion in the project. Switch to 3D to use it again.|Движение по глубине сохранено в проекте. Вернись в 3D, чтобы включить его.',
-        ),
+        '2D keeps depth motion in the project. Switch to 3D to use it again.',
         'note',
       )
       depth.id = 'preserved-depth'
       scene.append(depth)
     }
     appearancePanel(api, host, { section, field, element, button })
-    const health = section(host, 'During play|Во время игры')
+    const health = section(host, 'During play')
     const text = element('p', null, 'note')
     text.id = 'runtime'
     health.append(text)
     if (api.playing)
-      first.append(
-        element(
-          'p',
-          tr(
-            'Stop play to edit objects. Script changes can run live.|Останови игру для правки объектов. Код можно менять на ходу.',
-          ),
-          'note',
-        ),
-      )
+      first.append(element('p', 'Stop play to edit objects. Script changes can run live.', 'note'))
     host.scrollTop = scroll
   }
   function rules() {
     const host = $('rules')
     host.replaceChildren()
-    const list = section(host, 'Event rules|Действия по событиям')
+    const list = section(host, 'Event rules')
     list.append(
-      element(
-        'p',
-        tr(
-          'Rules compile into the game. Your script runs after these actions.|Правила компилируются вместе с игрой. Код выполняется после них.',
-        ),
-        'note',
-      ),
+      element('p', 'Rules compile into the game. Your script runs after these actions.', 'note'),
     )
     const name = id => doc.level.nodes.find(v => v.id === id)?.name
     doc.level.actions.forEach((v, i) => {
@@ -441,7 +409,7 @@ export function panels(api) {
         element('p', tr(actions[v.do]) + ' ' + (v.target ? name(v.target) : v.value)),
       )
       const remove = button(
-        tr('Remove|Убрать'),
+        'Remove',
         () =>
           commit((s, l) => {
             l.actions.splice(i, 1)
@@ -453,21 +421,19 @@ export function panels(api) {
       box.append(remove)
       list.append(box)
     })
-    const form = section(host, 'New rule|Новое правило')
+    const form = section(host, 'New rule')
     const rule = { when: 'COLLECTED', source: '', do: 'award', value: 50 }
     const source = element('div'),
       target = element('div')
     const chooseSource = () => {
       rule.source = ''
       const choices = [
-        ['', tr('Any|Любой')],
+        ['', 'Any'],
         ...doc.level.nodes
           .filter(n => sourceKinds[rule.when].includes(n.kind))
           .map(n => [n.id, n.name]),
       ]
-      source.replaceChildren(
-        field('from', 'Object|Объект', '', v => (rule.source = v), { choices }),
-      )
+      source.replaceChildren(field('from', 'Object', '', v => (rule.source = v), { choices }))
     }
     const chooseTarget = () => {
       const object = rule.do === 'enable' || rule.do === 'disable'
@@ -478,10 +444,10 @@ export function panels(api) {
       rule.value = rule.do === 'award' ? 50 : rule.do === 'open' ? 0 : 12
       target.replaceChildren(
         object
-          ? field('target', 'Target|Цель', rule.target ?? '', v => (rule.target = v), { choices })
+          ? field('target', 'Target', rule.target ?? '', v => (rule.target = v), { choices })
           : field(
               'amount',
-              rule.do === 'open' ? 'Channel|Канал' : 'Value|Значение',
+              rule.do === 'open' ? 'Channel' : 'Value',
               rule.value,
               v => (rule.value = v),
               { step: rule.do === 'award' || rule.do === 'open' ? 1 : 0.25 },
@@ -489,7 +455,7 @@ export function panels(api) {
       )
     }
     const add = button(
-      tr('Add rule|Добавить правило'),
+      'Add rule',
       () =>
         commit((_, level) => {
           level.actions.push({ ...rule, source: rule.source || null })
@@ -502,7 +468,7 @@ export function panels(api) {
     form.append(
       field(
         'when',
-        'When|Когда',
+        'When',
         rule.when,
         v => {
           rule.when = v
@@ -513,7 +479,7 @@ export function panels(api) {
       source,
       field(
         'do',
-        'Then|Тогда',
+        'Then',
         rule.do,
         v => {
           rule.do = v
@@ -526,7 +492,7 @@ export function panels(api) {
     )
     chooseSource()
     chooseTarget()
-    const code = section(host, 'Generated Veyra|Получившийся код')
+    const code = section(host, 'Generated Veyra')
     const pre = element('pre')
     pre.tabIndex = 0
     pre.innerHTML = veyraCode(actionSource(doc.level))
@@ -570,7 +536,7 @@ export function panels(api) {
       }
     }
     draw(null, 0)
-    if (!count) list.append(element('p', tr('No matches|Ничего не найдено'), 'muted'))
+    if (!count) list.append(element('p', 'No matches', 'muted'))
     list.scrollTop = top
     $('count').textContent = count + ' / ' + doc.level.nodes.length
   }

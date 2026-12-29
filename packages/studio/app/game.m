@@ -47,7 +47,7 @@ static NSString *run(NSURL *folder, NSString *tool, NSArray<NSString *> *args) {
     return text.length ? text : @"The Mac build stopped. Check the command line developer tools.";
 }
 
-static NSString *compile(NSURL *dir, NSURL *target, BOOL scene) {
+static NSString *compile(NSURL *dir, NSURL *target, BOOL scene, BOOL universal) {
     NSFileManager *files = NSFileManager.defaultManager;
     NSError *error = nil;
     NSURL *resources = NSBundle.mainBundle.resourceURL;
@@ -68,6 +68,10 @@ static NSString *compile(NSURL *dir, NSURL *target, BOOL scene) {
                                       error:&error])
             return error.localizedDescription;
     NSArray *flags = @[ @"-std=c11", @"-O3", @"-ffp-contract=off", @"-fno-math-errno" ];
+    if (universal)
+        flags = [flags arrayByAddingObjectsFromArray:@[
+            @"-arch", @"arm64", @"-arch", @"x86_64", @"-mmacosx-version-min=13.0"
+        ]];
     NSArray *args = [flags arrayByAddingObjectsFromArray:@[ @"-c", @"game.c", @"board.c" ]];
     NSString *problem = run(dir, @"/usr/bin/cc", args);
     if (problem)
@@ -85,8 +89,15 @@ static NSString *compile(NSURL *dir, NSURL *target, BOOL scene) {
     if (problem)
         return problem;
 
+    if (universal) {
+        problem = run(dir, @"/usr/bin/lipo",
+                      @[ @"Game.app/Contents/MacOS/Game", @"-verify_arch", @"arm64", @"x86_64" ]);
+        if (problem)
+            return [@"The build needs both Apple silicon and Intel code. "
+                stringByAppendingString:problem];
+    }
     NSString *name = target.URLByDeletingPathExtension.lastPathComponent;
-    NSDictionary *manifest = @{
+    NSMutableDictionary *manifest = [@{
         @"CFBundleName" : name,
         @"CFBundleDisplayName" : name,
         @"CFBundleExecutable" : @"Game",
@@ -98,7 +109,9 @@ static NSString *compile(NSURL *dir, NSURL *target, BOOL scene) {
         @"CFBundlePackageType" : @"APPL",
         @"CFBundleIconFile" : @"game.icns",
         @"NSHighResolutionCapable" : @YES
-    };
+    } mutableCopy];
+    if (universal)
+        manifest[@"LSMinimumSystemVersion"] = @"13.0";
     if (![manifest writeToURL:at(contents, @"Info.plist") error:&error])
         return error.localizedDescription;
     for (NSString *asset in @[ @"game.icns", @"LICENSE.txt" ]) {
@@ -119,7 +132,8 @@ static NSString *compile(NSURL *dir, NSURL *target, BOOL scene) {
                   @[ @"--force", @"--sign", @"-", @"--timestamp=none", @"Game.app" ]);
     if (problem)
         return problem;
-    problem = run(dir, @"/usr/bin/codesign", @[ @"--verify", @"--strict", @"Game.app" ]);
+    problem = run(dir, @"/usr/bin/codesign",
+                  @[ @"--verify", @"--strict", @"--all-architectures", @"Game.app" ]);
     if (problem)
         return problem;
     if (![files moveItemAtURL:bundle toURL:target error:&error])
@@ -130,6 +144,7 @@ static NSString *compile(NSURL *dir, NSURL *target, BOOL scene) {
 @interface MacBuild : NSObject
 @property(nonatomic, strong) WKWebView *view;
 @property(nonatomic, strong) NSURL *target;
+@property(nonatomic) BOOL universal;
 @property(nonatomic, strong) NSURL *folder;
 @property(nonatomic, copy) VSBuildResult done;
 @property(nonatomic, copy) NSArray<NSString *> *files;
@@ -153,7 +168,7 @@ static NSString *compile(NSURL *dir, NSURL *target, BOOL scene) {
     if (i == self.files.count) {
         [self close];
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-          NSString *problem = compile(self.folder, self.target, self.files.count == 4);
+          NSString *problem = compile(self.folder, self.target, self.files.count == 4, self.universal);
           dispatch_async(dispatch_get_main_queue(), ^{
             [self finish:problem];
           });
@@ -243,7 +258,7 @@ static NSString *compile(NSURL *dir, NSURL *target, BOOL scene) {
 }
 @end
 
-void VSBuildGame(WKWebView *editor, NSURL *destination, VSBuildResult done) {
+static void buildGame(WKWebView *editor, NSURL *destination, BOOL universal, VSBuildResult done) {
     if (!destination.isFileURL || ![destination.pathExtension isEqual:@"app"] ||
         [NSFileManager.defaultManager fileExistsAtPath:destination.path]) {
         done(@"Choose a new name ending in .app. An existing game will not be overwritten.");
@@ -263,8 +278,17 @@ void VSBuildGame(WKWebView *editor, NSURL *destination, VSBuildResult done) {
     }
     MacBuild *build = MacBuild.new;
     build.target = destination;
+    build.universal = universal;
     build.folder = directory;
     build.view = editor;
     build.done = done;
     [build begin];
+}
+
+void VSBuildGame(WKWebView *editor, NSURL *destination, VSBuildResult done) {
+    buildGame(editor, destination, NO, done);
+}
+
+void VSBuildUniversalGame(WKWebView *editor, NSURL *destination, VSBuildResult done) {
+    buildGame(editor, destination, YES, done);
 }

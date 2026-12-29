@@ -28,7 +28,7 @@ list rates: double[] limit 190000
 text footer[] limit 64
 pub fn first() {
   event.push(19)
-  label.set("Кофе")
+  label.set("Πρτυ")
   rates.push(2.5)
   footer.set("雪")
 }
@@ -36,7 +36,7 @@ pub fn extend(n:int)->bool=event.reserve(n)
 pub fn grow(n:int)->bool=rates.reserve(n)
 pub fn add(n:int){ event.push(n) }
 pub fn doubleText()->bool=label.tryAppend(label)
-pub fn verify()->bool=event[0]==19 && rates.first()==2.5 && footer.equals("雪") && label.startsWith("Кофе")
+pub fn verify()->bool=event[0]==19 && rates.first()==2.5 && footer.equals("雪") && label.startsWith("Πρτυ")
 pub fn bump()->double { event.reserve(99898) return 7.5 }
 pub fn calc()->int {
   rates[0]+=bump()
@@ -73,7 +73,7 @@ test('dynamic storage starts at zero and packs regions without reserving upper b
   assert.ok(vm.call('extend', 50000))
   assert.equal(rates.at(0), 2.5)
   assert.equal(collection(vm, 'event').at(0), 19)
-  assert.equal(collection(vm, 'label').string(), 'Кофе')
+  assert.equal(collection(vm, 'label').string(), 'Πρτυ')
   assert.equal(mem.buffer.byteLength, 4 * 65536)
   assert.ok(vm.call('verify'))
   assert.ok(!vm.call('extend', 100001))
@@ -88,13 +88,13 @@ test('relocation during a compound RHS and self-appending text never use stale a
       assert.equal(vm.call('main'), 111)
       const label = collection(vm, 'label')
       const suffix = collection(vm, 'footer')
-      assert.equal(label.string(), 'Кофе雪')
+      assert.equal(label.string(), 'Πρτυ雪')
       assert.equal(suffix.string(), '雪')
       const count = label.length
       for (let i = 0; i < 13; i++) assert.equal(vm.call('doubleText'), true)
       assert.equal(label.length, count * 8192)
       assert.equal(vm.call('doubleText'), false)
-      assert.equal(label.string(), 'Кофе雪'.repeat(8192))
+      assert.equal(label.string(), 'Πρτυ雪'.repeat(8192))
       assert.equal(collection(vm, 'rates').at(0), 10)
       assert.equal(vm.call('grow', 190000), true)
       assert.equal(suffix.string(), '雪')
@@ -115,7 +115,7 @@ test('collecting a fixed frame does not grow memory, with an explicit signal on 
 })
 test('a refused update preserves bytes, length, capacity and neighbouring allocations', () => {
   const src =
-    'text word[] limit 12 list values: int[] limit 2 pub fn init(){ word.set("Привет") values.push(9) values.push(8) } pub fn textFail(){ word.append("!") } pub fn push(){ values.push(1) } pub fn safe()->bool=word.tryAppendInt(9) || values.tryPush(4)'
+    'text word[] limit 12 list values: int[] limit 2 pub fn init(){ word.set("Αβγδεζ") values.push(9) values.push(8) } pub fn textFail(){ word.append("!") } pub fn push(){ values.push(1) } pub fn safe()->bool=word.tryAppendInt(9) || values.tryPush(4)'
   for (const debug of [false, true]) {
     const vm = load(src, { debug })
     vm.call('init')
@@ -128,9 +128,9 @@ test('a refused update preserves bytes, length, capacity and neighbouring alloca
     assert.equal(collection(vm, 'values').capacity, 2)
     assert.equal(collection(vm, 'values').at(-1), 8)
     const word = collection(vm, 'word')
-    assert.equal(word.string(), 'Привет')
-    assert.throws(() => word.replace('Привет!'))
-    assert.equal(word.string(), 'Привет')
+    assert.equal(word.string(), 'Αβγδεζ')
+    assert.throws(() => word.replace('Αβγδεζ!'))
+    assert.equal(word.string(), 'Αβγδεζ')
   }
   assert.throws(() => compile('ring log: int[]'))
   assert.throws(() => compile('list d: int[] limit 0'))

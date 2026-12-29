@@ -26,13 +26,13 @@ const report = {
 mkdirSync('.tmp/smoke', { recursive: true })
 const shotPath = name => '.tmp/smoke/' + tag + '-' + name + '.png'
 let page
-async function open(w, h, mobile, lang) {
+async function open(w, h, mobile) {
   const p = await browser.newPage({
     viewport: { width: w, height: h },
     hasTouch: mobile,
     isMobile: mobile,
     deviceScaleFactor: 1,
-    locale: lang === 'ru' ? 'ru-RU' : 'en-US',
+    locale: mobile ? 'de-DE' : 'en-US',
   })
   p.on('pageerror', e => {
     errors.push(e.message)
@@ -49,7 +49,9 @@ async function open(w, h, mobile, lang) {
       errors.push('Unexpected request: ' + req.url())
   })
   p.setDefaultTimeout(16000)
-  await p.goto(url + '?capture=1&lang=' + lang)
+  await p.goto(url + '?capture=1' + (mobile ? '&lang=zz' : ''))
+  assert.equal(await p.locator('html').getAttribute('lang'), 'en')
+  assert.equal(await p.locator('#language').count(), 0)
   await p.waitForFunction(() => window.demo && document.getElementById('loading').hidden)
   await p.evaluate(() => document.fonts.ready)
   report.viewports.push([w, h])
@@ -86,7 +88,7 @@ async function assertScreen(name) {
 }
 
 async function desktop() {
-  page = await open(1440, 900, false, 'en')
+  page = await open(1440, 900, false)
   report.device = await page.evaluate(() => {
     const gl = document.querySelector('canvas').getContext('webgl2')
     const ext = gl.getExtension('WEBGL_debug_renderer_info')
@@ -94,9 +96,7 @@ async function desktop() {
   })
   await shot('menu')
   await assertScreen('desktop menu')
-  await click('#language')
-  assert.equal(await page.locator('html').getAttribute('lang'), 'ru')
-  await click('#language')
+  assert.equal((await page.locator('#play').innerText()).trim().toLowerCase(), 'fly')
   await click('#play')
   await page.keyboard.down('KeyD')
   await page.keyboard.down('Space')
@@ -218,7 +218,7 @@ async function desktop() {
   await page.close()
 }
 async function mobile(w, h) {
-  page = await open(w, h, true, 'ru')
+  page = await open(w, h, true)
   await shot('menu' + w)
   await assertScreen('menu' + w)
   await click('#ai')

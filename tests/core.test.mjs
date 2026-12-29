@@ -32,7 +32,7 @@ test('real wasm bytes work without JS glue, optional custom sections round trip'
 test('expressions, constants, precedence, comments, Unicode, units', () => {
   assert.equal(
     run(
-      '/* Вложенный /* да */ */ const база = 0b10_00; pub fn main() -> int = 12 - 2*база + (0xff & 3) # финиш',
+      '/* Αβγδεζηθι /* δε */ */ const πρτυ = 0b10_00; pub fn main() -> int = 12 - 2*πρτυ + (0xff & 3) # κλμνξ',
     ),
     -1,
   )

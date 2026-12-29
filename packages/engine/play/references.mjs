@@ -20,19 +20,13 @@ export function objectRefId(name) {
   throw TypeError('Expected a Studio object reference such as OBJ_first.')
 }
 
-function problem(token, message, ru, code) {
+function problem(token, message, code) {
   const error = token ? new Diagnostic(token, message, code) : new TypeError(message)
-  error.ru = ru
   throw error
 }
 function reserved(name, token) {
   if (!name?.startsWith(prefix)) return
-  problem(
-    token,
-    'Studio reserves OBJ_ for object references. Rename ' + name + '.',
-    'Studio использует OBJ_ для ссылок на объекты. Переименуй ' + name + '.',
-    'G1002',
-  )
+  problem(token, 'Studio reserves OBJ_ for object references. Rename ' + name + '.', 'G1002')
 }
 
 // Resolve names in the syntax tree, not the source text. In particular,
@@ -57,9 +51,6 @@ export function objectBindings(objects, modules, parameters = []) {
           problem(
             current.t,
             'No object matches ' + ref + '. Restore the object or choose a new reference in Code.',
-            'Не найден объект ' +
-              ref +
-              '. Восстанови его или выбери другую ссылку на вкладке «Код».',
             'G1001',
           )
         used.add(ref)
@@ -68,7 +59,6 @@ export function objectBindings(objects, modules, parameters = []) {
         problem(
           current.t,
           'An object reference is an integer. Use ' + current.name + ' without parentheses.',
-          'Ссылка на объект — целое число. Напиши ' + current.name + ' без скобок.',
           'G1003',
         )
       const values = Array.isArray(current) ? current : Object.values(current)

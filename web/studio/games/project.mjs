@@ -27,12 +27,9 @@ export function firstProject(blank = false) {
   }
   return readGame({
     format: 'veyra.game.1',
-    name: blank ? 'Untitled|Без имени' : 'Five sparks|Пять искр',
-    goal: blank
-      ? 'Add an object to the scene.|Добавь объект на сцену.'
-      : 'Light every brass stud.|Зажги все латунные кнопки.',
-    instructions:
-      'Tap a stud to light it. Use the arrow keys to select and Space to light.|Касайся кнопок. Стрелки выбирают кнопку, пробел включает её.',
+    name: blank ? 'Untitled' : 'Five sparks',
+    goal: blank ? 'Add an object to the scene.' : 'Light every brass stud.',
+    instructions: 'Tap a stud to light it. Use the arrow keys to select and Space to light.',
     width: 640,
     height: 380,
     hz: 60,
@@ -41,7 +38,7 @@ export function firstProject(blank = false) {
     parameters: [
       {
         id: 'reach',
-        label: 'Touch radius bonus|Запас для нажатия',
+        label: 'Touch radius bonus',
         value: 8,
         min: 0,
         max: 30,
@@ -50,18 +47,18 @@ export function firstProject(blank = false) {
       },
     ],
     actions: [
-      { id: 'next', label: 'Next|Дальше', keys: ['ArrowRight', 'ArrowDown'], touch: 'none' },
-      { id: 'prev', label: 'Previous|Назад', keys: ['ArrowLeft', 'ArrowUp'], touch: 'none' },
-      { id: 'press', label: 'Light|Включить', keys: ['Space'], touch: 'none' },
+      { id: 'next', label: 'Next', keys: ['ArrowRight', 'ArrowDown'], touch: 'none' },
+      { id: 'prev', label: 'Previous', keys: ['ArrowLeft', 'ArrowUp'], touch: 'none' },
+      { id: 'press', label: 'Light', keys: ['Space'], touch: 'none' },
     ],
     values: [
-      { id: 'lit', label: 'Lights|Огоньки' },
-      { id: 'playObjects', label: 'Goal|Цель' },
+      { id: 'lit', label: 'Lights' },
+      { id: 'playObjects', label: 'Goal' },
     ],
     events: [
       {
         id: 'light',
-        label: 'Lit|Зажжено',
+        label: 'Lit',
         color: '#f87d28',
         effect: 'spark',
         count: 16,
@@ -70,7 +67,7 @@ export function firstProject(blank = false) {
     ],
     objects: coords.map(([x, y], i) => ({
       id: 'lamp' + (i + 1),
-      label: 'Stud ' + (i + 1) + '|Кнопка ' + (i + 1),
+      label: 'Stud ' + (i + 1),
       tag: 1,
       x,
       y,
@@ -82,7 +79,7 @@ export function firstProject(blank = false) {
       {
         ...field,
         id: 'base',
-        label: 'Brass|Латунь',
+        label: 'Brass',
         kind: 'disc',
         color: '#c89a51',
         finish: 'metal',
@@ -93,7 +90,7 @@ export function firstProject(blank = false) {
       {
         ...field,
         id: 'socket',
-        label: 'Socket|Гнездо',
+        label: 'Socket',
         kind: 'disc',
         radius: { read: 'playObject.radius', scale: 0.73 },
         color: '#453a32',
@@ -102,7 +99,7 @@ export function firstProject(blank = false) {
       {
         ...field,
         id: 'lamp',
-        label: 'Light|Огонёк',
+        label: 'Light',
         kind: 'disc',
         radius: { read: 'playObject.radius', scale: 0.62 },
         active: 'playObject.value',
@@ -112,7 +109,7 @@ export function firstProject(blank = false) {
       },
       {
         id: 'focus',
-        label: 'Selection|Выбор',
+        label: 'Selection',
         kind: 'ring',
         active: 'playObjects',
         x: 'cursorX',
@@ -201,34 +198,32 @@ function firstRun() {
 }
 export const templates = {
   tidepost: {
-    name: 'Tidepost|Морская почта',
-    description:
-      'Dodge patrols and deliver mail in one minute.|Обойди патрули и собери почту за минуту.',
+    name: 'Tidepost',
+    description: 'Dodge patrols and deliver mail in one minute.',
     create: arenaProject,
     run: arenaRun,
   },
   prism: {
-    name: 'Prism Foundry|Мастерская призм',
-    description: 'Rotate mirrors to guide three beams.|Соедини три луча с помощью зеркал.',
+    name: 'Prism Foundry',
+    description: 'Rotate mirrors to guide three beams.',
     create: () => glassProject(7),
     run: () => glassRun(7),
   },
   sparks: {
-    name: 'Five sparks|Пять искр',
-    description: 'Edit a short game one rule at a time.|Измени одно правило короткой игры.',
+    name: 'Five sparks',
+    description: 'Edit a short game one rule at a time.',
     create: () => firstProject(),
     run: firstRun,
   },
   empty: {
-    name: 'Empty board|Чистый холст',
-    description:
-      'Place the first object or start in code.|Размести первый объект или начни с кода.',
+    name: 'Empty board',
+    description: 'Place the first object or start in code.',
     create: () => firstProject(true),
   },
 }
 for (const i of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
   templates['prism' + i] = {
-    name: 'Room ' + i + '|Зал ' + i,
+    name: 'Room ' + i,
     create: () => glassProject(i),
     run: () => glassRun(i),
   }

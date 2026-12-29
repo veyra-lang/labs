@@ -79,7 +79,7 @@ test('every starter command uses the same ceiling as the generated build and tas
 test('task review instructions use fixed placeholders and preserve both limits', t => {
   const cwd = fixture(t)
   const original = "changes & notes' ($x).vey",
-    candidate = './-ответ номер 2.vey',
+    candidate = './-αβγδε κλμνξ 2.vey',
     dependency = "shared #1 'base'.vey"
   write(join(cwd, dependency), 'fn triple(x:int)->int=x*3')
   const source = 'pub fn main(n:int=4)->int=triple(n)\ntest "works"{assert main()==12}'

@@ -1,0 +1,265 @@
+fn leafBall(c: int, x: real, y: real, z: real, w: real, h: real, d: real) {
+    piece(BUSH, c, x, y, z, w, h, d, gardenSeed.signed() * 1.5,
+        .0, gardenSeed.signed() * .21)
+}
+
+fn orchard(x: real, y: real, z: real, kind: int, size: real) {
+    let rt = gardenSeed.signed() * .16
+    let r = size
+    origin(x, y - .07, z, gardenSeed.real() * SUN)
+    if kind == PINE {
+        post(BRANCH, .0, .63 * r, .0, .14 * r, r * 1.35)
+        piece(CYPRESS, DARK, .0, 1.56 * r, .0, .924 * r,
+            2.95 * r, .87 * r, .0, .0, rt * .45)
+        piece(CYPRESS, 0x327457, .07 * r, 1.96 * r, .06 * r,
+            .79 * r, 2.59 * r, .73 * r, .0, .0, rt * .45)
+        piece(CYPRESS, 0x569352, -.05 * r, 2.16 * r, .01 * r,
+            .62 * r, 2.69 * r, .63 * r, .0, .0, rt * .45)
+        for k in 0..5 {
+            let a = real(k) * 2.399
+            leafBall(k % 2 == 0 ? 0x417b49 : 0x256450, .22 * cos(a) * r,
+                (.99 + real(k) * .29) * r, .22 * sin(a) * r, .5 * r, .89 * r, .48 * r)
+        }
+        return
+    }
+    let olive = kind == OLIVE
+    let tx = gardenSeed.signed() * .27 * r
+    twig(BRANCH, .0, .0, .0, tx, r * 1.57, .0, .204 * r)
+    twig(0x714634, .0, .026, .0, tx * .67, .85 * r, .0, .27 * r)
+    for k in 0..4 {
+        let a = real(k) * 2.4
+        twig(BRANCH, tx * .5, r * .84, .0, .73 * r * sin(a),
+            1.56 * r, .65 * r * cos(a), .111 * r)
+    }
+    let low = olive ? 0x53785c : 0x3e8444
+    let mid = olive ? 0x83a563 : 0x6daa3e
+    let high = olive ? 0xb3bf71 : 0xacce4c
+    leafBall(low, tx, 1.53 * r, .0, 1.79 * r, 1.3 * r, 1.66 * r)
+    for k in 0..11 {
+        let a = real(k) * 2.4
+        let band = real(k) / 10.0
+        let rad = (.76 - .43 * band) * r
+        let px = sin(a) * rad + tx
+        let pz = cos(a) * rad
+        let py = r * (1.46 + band * .96 + .14 * gardenSeed.signed())
+        let w = (.95 + gardenSeed.real() * .48) * r
+        let dye = rgb(k < 3 ? low : mid, high,
+            sat(band * .92 + gardenSeed.signed() * .22))
+        leafBall(dye, px, py, pz, w, w * (olive ? .67 : .82), w * .94)
+        if !olive {
+            for j in 0..2 {
+                let t = a + real(j) * .81 - .35
+                let fruit = (.145 + .088 * gardenSeed.real()) * r
+                ball(j == 0 ? LEMON : 0xffae24, px + sin(t) * w * .45, py -
+                        .12 * r, pz + cos(t) * w * .45, fruit, fruit * 1.07, fruit)
+            }
+        }
+    }
+    for k in 0..6 {
+        let t = real(k) * 2.39
+        let a = smaller(k) * .27 * r + .18 * r
+        leafBall(k % 2 == 0 ? MOSS : LEAF, a * sin(t),
+            .13, a * cos(t), .44 * r, .37 * r, .38 * r)
+    }
+}
+
+fn smaller(i: int) -> real = real(i % 3) / 2.0
+
+fn blossoms(x: real, y: real, z: real, amount: int, palette: int) {
+    origin(x, y, z, .0)
+    for i in 0..amount {
+        let px = gardenSeed.signed() * .36
+        let pz = gardenSeed.signed() * .36
+        let py = ground(x + px, z + pz) - y
+        let r = .105 + .092 * gardenSeed.real()
+        let c = match (palette + i / 3) % 6 {
+            0 => ROSE,
+            1 => 0xffb534,
+            2 => 0xfff8d4,
+            3 => VIOLET,
+            4 => 0xf26950,
+            _ => 0xff95ae
+        }
+        piece(FOLIAGE, i % 2 == 0 ? LEAF : MOSS, px, py + r * .47, pz,
+            r * 2.35, r * 1.97, r * 2.27, gardenSeed.real() * SUN)
+        piece(PETAL, c, px, py + r * 1.41, pz, r * 1.34, r * .76, r * 1.34,
+            gardenSeed.real() * SUN, .15 * gardenSeed.signed())
+    }
+}
+
+fn plantAt(u: int, v: int, k: int) {
+    let x = center(u)
+    let z = middle(v)
+    let y = ground(x, z)
+    let kind = ink[k]
+    gardenSeed.seed(roundSeed + 451 + 3539 * k)
+    if kind == FLOWERS {
+        blossoms(x, y, z, 6, k % 6)
+    }
+    else if kind == LIMON || kind == OLIVE || kind == PINE {
+        orchard(x, y, z, kind, .72 + .48 * gardenSeed.real())
+    } else if kind == POT {
+        origin(x, y, z, .0)
+        jar(.0, .0, .0, .53, CLAY)
+    }
+}
+
+fn paving(u: int, v: int, k: int) {
+    let x = center(u)
+    let z = middle(v)
+    let y = ground(x, z)
+    gardenSeed.seed(roundSeed + 413 * k)
+    origin(x, y, z, .0)
+    let pale = ink[k] == QUAY
+    let pieces = pale ? 2 : 3
+    for i in 0..pieces {
+        let px = i == 0 ? -.134 : .139
+        let pz = pale ? .0 : (real(i) - 1.0) * .206
+        let h = ground(x + px, z + pz) - y
+        let c = rgb(pale ? 0xd39b73 : 0xc49163,
+            pale ? WHITE : 0xffde9f, gardenSeed.real() * .87 + .08)
+        if pale {
+            piece(BLOCK, c, px, h - .017, pz, .33,
+                .13, .652, gardenSeed.signed() * .035)
+        } else {
+            piece(ROCK, c, px, h + .018, pz, .485,
+                .159, .371, gardenSeed.signed() * .74)
+        }
+    }
+}
+
+pub fn drawBridge(i: int) {
+    if i < 0 || i >= BRIDGES || !bridge[i].used {
+        return
+    }
+    let ax = center(bridge[i].u)
+    let az = middle(bridge[i].v)
+    let dx = center(bridge[i].a) - ax
+    let dz = middle(bridge[i].b) - az
+    let length = norm(dx, dz)
+    let rot = atan2(dx, dz)
+    origin(ax, .0, az, rot)
+    let n = max(3, int(length / .29))
+    for j in 0..=n {
+        let t = real(j) / real(n)
+        let h = arch(i, t)
+        let c = rgb(0x995839, 0xe29d5e, gardenSeed.real() * .87 + .06)
+        let tilt = atan2(arch(i, max(.0, t - .05)) -
+                arch(i, min(1.0, t + .05)), length * .1)
+        piece(BLOCK, c, .0, h - .065, length * t, 1.56,
+            .145, length / real(n) * .944, .0, tilt)
+        for s in 0..2 {
+            let x = s == 0 ? -.632 : .632
+            post(0x694632, x, h + .013, length * t, .047, .021)
+        }
+    }
+    let posts = max(2, int(length / 1.26))
+    for j in 0..=posts {
+        let t = real(j) / real(posts)
+        let h = arch(i, t)
+        for s in 0..2 {
+            let x = s == 0 ? -.716 : .716
+            post(0x805036, x, (h + .46) * .5, length * t, .13, h + 1.01)
+            post(0xf2d6ad, x, h + .536, length * t, .151, .117)
+            if j > 0 {
+                let prev = real(j - 1) / real(posts)
+                let half = (prev + t) * .5
+                twig(0xf3daaa, x, arch(i, prev) + .53, length * prev,
+                    x, arch(i, half) + .39, length * half, .045)
+                twig(0xf3daaa, x, arch(i, half) + .39,
+                    length * half, x, h + .53, length * t, .045)
+            }
+        }
+    }
+}
+
+fn tower() {
+    let x = TOWER_X
+    let z = TOWER_Z
+    let y = ground(x, z)
+    origin(x, y, z, -.75)
+    post(0xb49876, .0, -.59, .0, 2.88, 1.66)
+    post(SUNSTONE, .0, .18, .0, 2.68, .37)
+    piece(TAPER, WHITE, .0, 2.61, .0, 2.12, 4.81, 2.12)
+    piece(TAPER, CLAY, .0, 3.54, .0, 1.7, .71, 1.7)
+    post(RUST, .0, 4.77, .0, 1.79, .16)
+    post(WHITE, .0, 5.02, .0, 2.14, .42)
+    post(NAVY, .0, 5.25, .0, 2.44, .14)
+    post(NAVY, .0, 5.34, .0, 1.65, .18)
+    piece(LANTERN, 0xffcf6b, .0, 5.89, .0, 1.28, 1.12, 1.28)
+    post(NAVY, .0, 6.47, .0, 1.77, .158)
+    piece(DOME, 0xc94b38, .0, 6.51, .0, 1.76, .65, 1.76)
+    post(HONEY, .0, 7.263, .0, .128, .39)
+    ball(HONEY, .0, 7.49, .0, .184, .198, .184)
+    for j in 0..16 {
+        let a = real(j) / 16.0 * SUN
+        let b = real(j + 1) / 16.0 * SUN
+        let px = sin(a) * 1.12
+        let pz = cos(a) * 1.12
+        post(NAVY, px, 5.54, pz, .041, .46)
+        twig(NAVY, px, 5.77, pz, sin(b) * 1.12, 5.77, cos(b) * 1.12, .044)
+        if j % 2 == 0 {
+            post(NAVY, px * .62, 5.87, pz * .62, .066, 1.09)
+        }
+    }
+    block(OCEAN, .0, .86, 1.03, .69, 1.15, .135)
+    ball(OCEAN, .0, 1.42, 1.03, .68, .67, .127)
+    block(SUNSTONE, .0, .265, 1.19, 1.05, .23, .44)
+    lamp(.481, 1.51, .96, .96)
+    for i in 0..3 {
+        origin(x, y, z, real(i) * 2.03)
+        piece(WINDOW, NAVY, .0, 2.46 + .47 * real(i),
+            .923 - .017 * real(i), .28, .55, .084)
+    }
+    beaconY = y + 5.88
+}
+
+fn windmill(x: real, z: real) {
+    let y = ground(x, z)
+    origin(x, y, z, .0)
+    piece(TAPER, PLASTER, .0, 1.9, .0, 2.64, 4.96, 2.64)
+    piece(CYPRESS, CLAY, .0, 4.68, .0, 2.61, 1.69, 2.61)
+    post(BRANCH, .0, 4.17, .0, 2.36, .21)
+    door(.0, 1.23, OCEAN, 1.44, true)
+    for i in 0..4 {
+        origin(x, y, z, real(i) * QUARTER)
+        piece(WINDOW, NAVY, .0, 2.31, 1.13, .37, .57, .067)
+    }
+    windX = x
+    windY = y + 3.68
+    windZ = z + 1.31
+}
+
+fn coastLife() {
+    gardenSeed.seed(roundSeed + 4112)
+    for i in 0..1340 {
+        let x = gardenSeed.signed() * 15.76
+        let z = gardenSeed.signed() * 12.82
+        let d = coast(x, z)
+        let y = ground(x, z)
+        let k = address(x, z)
+        if k < 0 || busy[k] > 0 || pathAt[k] > 0 || ink[k] != LAWN || reserved(x, z) {
+            continue
+        }
+        origin(x, y, z, gardenSeed.real() * SUN)
+        if d < 1.38 && d > -1.20 {
+            let r = .57 + gardenSeed.real() * 1.32
+            let col = rgb(0x9b7663, 0xf5c797, gardenSeed.real())
+            let high = max(.45, y + .37)
+            piece(ROCK, col, .0, -high * .31, .0, r, high * 1.61,
+                r * .89, gardenSeed.real(), .1, .2 * gardenSeed.signed())
+            piece(ROCK, rgb(col, WHITE, .28), .3 * r, -.06, .12, .43 * r, .26, .45 * r)
+        } else if d > 1.17 && y > .32 {
+            if i % 7 == 0 {
+                blossoms(x, y, z, 4, i % 5)
+            }
+            else if i % 3 == 0 {
+                leafBall(i % 2 == 0 ? LEAF : MOSS, .0, .12, .0, .56, .47, .49)
+                leafBall(i % 2 == 0 ? 0x68a449 : 0xb6c54a, .18, .16, .13, .33, .36, .38)
+            } else {
+                piece(FOLIAGE, 0x7ca647, .0, .1, .0,
+                    .38, .32, .4, gardenSeed.real() * SUN)
+            }
+        }
+    }
+}

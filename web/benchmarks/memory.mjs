@@ -63,6 +63,7 @@ export async function buildMemory() {
     <a class="text-link" href="index.html">All benchmarks</a>
     <h1>Where the bytes go</h1>
     <p class="intro">Grow a list, empty it and start again. The grid reads the memory of a WebAssembly program running in this tab.</p>
+    <p><a class="text-link" href="pools.html">See the same particle burst in ten runtimes</a></p>
     <section class="live">
       <div>
         <label for="readings">Requested readings</label>

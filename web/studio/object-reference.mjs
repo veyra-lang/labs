@@ -6,15 +6,13 @@ export function referenceField(id, tr) {
   const row = document.createElement('label')
   row.className = 'row'
   const caption = document.createElement('span')
-  caption.textContent = tr('In code|В коде')
+  caption.textContent = 'In code'
   const field = document.createElement('input')
   field.value = objectRef(id)
   field.id = 'objectRef'
   field.readOnly = true
   field.spellcheck = false
-  field.title = tr(
-    'Select to copy, or insert by name in Code.|Выдели и скопируй или вставь по имени на вкладке «Код».',
-  )
+  field.title = 'Select to copy, or insert by name in Code.'
   field.onfocus = field.onclick = () => field.select()
   row.append(caption, field)
   return row
@@ -26,7 +24,7 @@ export function referencePicker(editor, tr, notify, array) {
   const select = document.createElement('select')
   select.id = 'insertObject'
   editor.closest('.editor').before(select)
-  let current, language
+  let current, previousLabel
   select.onchange = () => {
     const name = select.value
     select.selectedIndex = 0
@@ -34,25 +32,20 @@ export function referencePicker(editor, tr, notify, array) {
     const start = editor.selectionStart
     const end = editor.selectionEnd
     if (editor.value.length + name.length - (end - start) > editor.maxLength) {
-      notify(
-        tr(
-          'The reference does not fit. Shorten rules.vey.|Ссылка не помещается. Сократи rules.vey.',
-        ),
-        true,
-      )
+      notify('The reference does not fit. Shorten rules.vey.', true)
       return
     }
     editor.setRangeText(name, start, end, 'end')
     editor.focus({ preventScroll: true })
     editor.dispatchEvent(new Event('input', { bubbles: true }))
-    notify(tr('Example – |Пример – ') + array + '[' + name + '].x')
+    notify('Example – ' + array + '[' + name + '].x')
   }
   return objects => {
     select.hidden = editor.readOnly || !objects?.length
-    const label = tr('Insert object reference|Вставить ссылку на объект')
-    if (select.hidden || (current === objects && language === label)) return
+    const label = 'Insert object reference'
+    if (select.hidden || (current === objects && previousLabel === label)) return
     current = objects
-    language = label
+    previousLabel = label
     select.setAttribute('aria-label', label)
     const placeholder = new Option(label, '')
     placeholder.disabled = true
@@ -68,22 +61,12 @@ export function referencePicker(editor, tr, notify, array) {
 }
 
 export function codeDiagnostic(error) {
-  const localized = document.documentElement.lang === 'ru' && error?.ru
   if (error?.file === 'rules.vey' && /^G100[123]$/.test(error.code)) {
     // The editor already selects the exact span. A second copy and a row
     // of carets would wrap differently from the source on a narrow phone.
     return (
-      error.file +
-      ':' +
-      error.line +
-      ':' +
-      error.column +
-      '  ' +
-      error.code +
-      '\n' +
-      (localized || error.message)
+      error.file + ':' + error.line + ':' + error.column + '  ' + error.code + '\n' + error.message
     )
   }
-  if (localized) return String(error).replace(error.message, () => error.ru)
   return String(error)
 }

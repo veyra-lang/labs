@@ -1,0 +1,292 @@
+// A flying guide uses a visibility graph. Each nearby wall supplies four
+// detours and an optional point above its roof. A* selects the least costly
+// route. A direct visibility test removes obsolete turns while in flight.
+const POST_WAYPOINTS = 62
+
+field waypoint[POST_WAYPOINTS] {
+    x: real, y: real, z: real, score: real, estimate: real, previous: int, closed: bool,
+}
+
+buffer route: int[POST_WAYPOINTS]
+
+state nodeTotal = 0
+state routeCount = 0
+state routeLeft = 0
+state routeLength = .0
+state routeClipped = false
+state routeFailed = false
+state routeChanges = 0
+state birdX = .0
+state birdY = .0
+state birdZ = .0
+state birdVX = .0
+state birdVY = .0
+state birdVZ = .0
+state birdYaw = .0
+state birdWing = .0
+state beaconX = .0
+state beaconY = .0
+state beaconZ = .0
+state waitForPilot = false
+
+fn waypointAt(x: real, y: real, z: real) {
+    if nodeTotal >= POST_WAYPOINTS {
+        routeClipped = true;
+        return
+    }
+    let k = nodeTotal
+    nodeTotal += 1
+    waypoint[k].x = x
+    waypoint[k].y = y
+    waypoint[k].z = z
+    waypoint[k].score = 1000000.0
+    waypoint[k].previous = -1
+    waypoint[k].estimate = 1000000.0
+    waypoint[k].closed = false
+}
+
+fn cost(a: int, b: int) -> real {
+    let dx = waypoint[a].x - waypoint[b].x
+    let dy = waypoint[a].y - waypoint[b].y
+    let dz = waypoint[a].z - waypoint[b].z
+    return length3(dx, dy, dz) + .76 * abs(dy)
+}
+
+fn clearPath(a: int, b: int) -> bool =
+    visibility(waypoint[a].x, waypoint[a].y, waypoint[a].z,
+    waypoint[b].x, waypoint[b].y, waypoint[b].z, .158) > .9999
+
+pub fn plotRoute(x: real, y: real, z: real, tx: real, ty: real, tz: real) -> int {
+    routeCount = 0
+    routeLeft = 0
+    nodeTotal = 0
+    routeLength = .0
+    routeFailed = false
+    routeClipped = false
+    routeChanges += 1
+    waypointAt(x, y, z)
+    waypointAt(tx, ty, tz)
+    if clearPath(0, 1) {
+        route[0] = 1
+        routeCount = 1
+        routeLeft = 1
+        routeLength = length3(x - tx, y - ty, z - tz)
+        return 1
+    }
+    let reach = length2(x - tx, z - tz) + 5.0
+    for k in 0..solidCount {
+        let i = solid[k]
+        if !item[i].enabled {
+            continue
+        }
+        let cx = item[i].x
+        let cz = item[i].z
+        let w = item[i].width * .5 + .35
+        let d = item[i].depth * .5 + .35
+        if abs(cx - x) > w + reach || abs(cz - z) > d + reach {
+            continue
+        }
+        let top = surfaceY(i, cx, cz)
+        let rise = abs(item[i].gradeX) * w + abs(item[i].gradeZ) * d
+        if top + rise < min(y, ty) - .16 ||
+            top - item[i].height - rise > max(y, ty) + 1.4 {
+            continue
+        }
+        if item[i].kind != FLOOR {
+            let level = max(y, ty)
+            waypointAt(cx - w, level, cz - d)
+            waypointAt(cx + w, level, cz - d)
+            waypointAt(cx + w, level, cz + d)
+            waypointAt(cx - w, level, cz + d)
+        }
+        let over = top + rise + .49
+        if over < max(y, ty) + 3.6 {
+            let ax = clamp(x, cx - w, cx + w)
+            let az = clamp(z, cz - d, cz + d)
+            waypointAt(ax, over, az)
+            let bx = clamp(tx, cx - w, cx + w)
+            let bz = clamp(tz, cz - d, cz + d)
+            if length2(ax - bx, az - bz) > .2 {
+                waypointAt(bx, over, bz)
+            }
+        }
+        if routeClipped {
+            break
+        }
+    }
+    waypoint[0].score = .0
+    waypoint[0].estimate = cost(0, 1)
+    for count in 0..nodeTotal {
+        var current = -1
+        var best = 1000000.0
+        for j in 0..nodeTotal {
+            if !waypoint[j].closed && waypoint[j].estimate < best {
+                current = j
+                best = waypoint[j].estimate
+            }
+        }
+        if current < 0 || current == 1 {
+            break
+        }
+        waypoint[current].closed = true
+        for j in 1..nodeTotal {
+            if waypoint[j].closed {
+                continue
+            }
+            let distance = waypoint[current].score + cost(current, j)
+            if distance >= waypoint[j].score || !clearPath(current, j) {
+                continue
+            }
+            waypoint[j].score = distance
+            waypoint[j].estimate = distance + cost(j, 1)
+            waypoint[j].previous = current
+        }
+    }
+    if waypoint[1].previous < 0 {
+        routeFailed = true
+        return -1
+    }
+    var cursor = 1
+    while cursor > 0 && routeCount < POST_WAYPOINTS {
+        let from = waypoint[cursor].previous
+        route[routeCount] = cursor
+        routeCount += 1
+        let dx = waypoint[cursor].x - waypoint[from].x
+        let dy = waypoint[cursor].y - waypoint[from].y
+        let dz = waypoint[cursor].z - waypoint[from].z
+        routeLength += length3(dx, dy, dz)
+        cursor = from
+    }
+    routeLeft = routeCount
+    return routeCount
+}
+
+fn pickDestination() -> int {
+    var exit = -1
+    var collect = -1
+    var button = -1
+    for k in 0..triggerCount {
+        let i = trigger[k]
+        if !item[i].enabled {
+            continue
+        }
+        if item[i].kind == LIGHT && collect < 0 {
+            collect = i
+        }
+        if item[i].kind == PORTAL && exit < 0 {
+            exit = i
+        }
+        if item[i].kind == SWITCH && !item[i].active && button < 0 {
+            button = i
+        }
+    }
+    let goal = collect >= 0 ? collect : exit
+    if button >= 0 && goal >= 0 {
+        for k in 0..solidCount {
+            let i = solid[k]
+            if item[i].kind != DOOR || !item[i].enabled ||
+                item[button].channel != item[i].channel {
+                continue
+            }
+            if clipBody(i, px, py + .5, pz, item[goal].x - px,
+                item[goal].y - py, item[goal].z - pz, .45) < 1.0 {
+                return button
+            }
+        }
+    }
+    return goal
+}
+
+fn refreshTarget() {
+    destination = pickDestination()
+    if destination < 0 {
+        routeCount = 0;
+        routeLeft = 0;
+        return
+    }
+    beaconX = item[destination].x
+    beaconY = item[destination].y + 1.33
+    beaconZ = item[destination].z
+    plotRoute(birdX, birdY, birdZ, beaconX, beaconY, beaconZ)
+}
+
+fn resetGuide() {
+    birdX = px + .72
+    birdY = py + 1.22
+    birdZ = pz - .75
+    if visibility(px, py + .61 * bodyHeight, pz, birdX, birdY, birdZ, .155) < 1.0 {
+        birdX = px
+        birdZ = pz
+        birdY = py + .65 * bodyHeight
+    }
+    birdVX = .0
+    birdVY = .0
+    birdVZ = .0
+    birdYaw = heading
+    birdWing = .0
+    routeChanges = 0
+    refreshTarget()
+}
+
+fn guide() {
+    if destination < 0 {
+        return
+    }
+    if tick % 60 == 0 {
+        let moved = length3(beaconX - item[destination].x, beaconY -
+                item[destination].y - 1.33, beaconZ - item[destination].z)
+        if moved > .35 || routeFailed {
+            refreshTarget()
+        }
+    }
+    let leash = length3(px - birdX, py + 1.01 - birdY, pz - birdZ)
+    waitForPilot = leash > 4.25
+    if leash > 9.6 {
+        resetGuide();
+        return
+    }
+    birdWing += POST_DT * (16.0 + length3(birdVX, birdVY, birdVZ))
+    if routeLeft <= 0 {
+        return
+    }
+    if routeLeft > 1 && tick % 12 == 0 {
+        let next = route[routeLeft - 2]
+        if visibility(birdX, birdY, birdZ, waypoint[next].x,
+            waypoint[next].y, waypoint[next].z, .195) > .9999 {
+            routeLeft -= 1
+        }
+    }
+    let id = route[routeLeft - 1]
+    let dx = waypoint[id].x - birdX
+    let dy = waypoint[id].y - birdY
+    let dz = waypoint[id].z - birdZ
+    let dist = length3(dx, dy, dz)
+    if dist < .103 {
+        routeLeft -= 1
+        birdVX = .0
+        birdVY = .0
+        birdVZ = .0
+        return
+    }
+    let rate = min(7.7, dist * 6.8) * sat((4.55 - leash) * 1.8) / dist
+    birdVX = damp(birdVX, rate * dx, 14.0)
+    birdVY = damp(birdVY, rate * dy, 14.0)
+    birdVZ = damp(birdVZ, rate * dz, 14.0)
+    let nx = birdX + birdVX * POST_DT
+    let ny = birdY + birdVY * POST_DT
+    let nz = birdZ + birdVZ * POST_DT
+    if visibility(birdX, birdY, birdZ, nx, ny, nz, .126) < 1.0 {
+        birdVX = .0
+        birdVY = .0
+        birdVZ = .0
+        if tick % 23 == 0 {
+            refreshTarget()
+        }
+        return
+    }
+    birdX = nx
+    birdY = ny
+    birdZ = nz
+    let angle = waitForPilot ? atan2(px - birdX, pz - birdZ) : atan2(dx, dz)
+    birdYaw += angleDelta(angle - birdYaw) * .107
+}

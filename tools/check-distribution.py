@@ -13,7 +13,7 @@ import zipfile
 
 root = Path(__file__).resolve().parents[1]
 roots = "bench brand compiler docs editor examples gallery game manual packages results src tests tools web".split()
-top = "Makefile build-windows.cmd language.lock.json .gitignore .gitattributes package.json package-lock.json README.md SECURITY.md LICENSE THIRD_PARTY.md CONTRIBUTING.md".split()
+top = "Makefile build-windows.cmd language.lock.json engine.lock.json RELEASING.md .gitignore .gitattributes package.json package-lock.json README.md SECURITY.md LICENSE THIRD_PARTY.md CONTRIBUTING.md".split()
 paths = [root / name for name in top] + [path for folder in roots for path in (root / folder).rglob("*")
                                          if not set(path.parts) & {"__pycache__", "node_modules", ".tmp"}]
 errors, inspected = [], 0
@@ -47,7 +47,16 @@ def verified_source_template(name, data):
 def inspect(name, data, depth=0):
     global inspected
     inspected += 1
-    if len(data) > 40 * 1024 * 1024 or depth > 3:
+    # The downloadable research bundle adds a transport envelope around
+    # already archived trials. Compare its historical archives with the
+    # reviewed originals, then enforce the same limits on both trees.
+    envelope = "docs/downloads/benchmark-inputs.zip!"
+    bundled = name.startswith(envelope)
+    if bundled and depth == 1 and name.endswith(".zip"):
+        source = root / name[len(envelope):]
+        if not source.resolve().is_relative_to(root / 'bench') or not source.is_file() or source.read_bytes() != data:
+            return issue(name, "Unexpected embedded benchmark archive")
+    if len(data) > 40 * 1024 * 1024 or depth > 3 + int(bundled):
         return issue(name, "Size or nesting requires review")
     if secret.search(data):
         issue(name, "Review suspected credential")

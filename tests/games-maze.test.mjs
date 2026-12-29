@@ -43,7 +43,7 @@ function audit({ a, get }) {
   assert.deepEqual(Array.from(a.distance.slice(0, n * n)), distance)
 }
 
-test('Floor Minus One: every door is reciprocal across all three changes', () => {
+test('Backstage: every door is reciprocal across all three changes', () => {
   for (const width of [8, 16])
     for (const code of [0, 1, 1987, 4444, 9164, 9999]) {
       const vm = floor(code, width),
@@ -78,7 +78,7 @@ test('Floor Minus One: every door is reciprocal across all three changes', () =>
     }
 })
 
-test('Floor Minus One: map memory and marks survive a fold, a wall cannot be walked through', () => {
+test('Backstage: map memory and marks survive a fold, a wall cannot be walked through', () => {
   const { e, a, get } = floor()
   const home = get('here')
   assert.equal(e.mark(), 1)
@@ -110,7 +110,7 @@ test('Floor Minus One: map memory and marks survive a fold, a wall cannot be wal
   assert.equal(get('here'), home)
 })
 
-test('Floor Minus One: finish all 20,000 size and code pairs with a bounded route', () => {
+test('Backstage: finish all 20,000 size and code pairs with a bounded route', () => {
   const { e, get, a } = floor()
   for (const width of [8, 16]) {
     const layouts = new Set()

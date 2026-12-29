@@ -41,11 +41,7 @@ export class Playback {
     if (!this.#following) return live
     const command = this.#commands?.[loop.tick]
     if (command === undefined)
-      throw Error(
-        tr(
-          'This replay has no complete input prefix. Take control to inspect a new step.|Начало записи недоступно. Возьми управление, чтобы разобрать свой следующий шаг.',
-        ),
-      )
+      throw Error('This replay has no complete input prefix. Take control to inspect a new step.')
     return command
   }
   advance(game, live) {
@@ -66,10 +62,7 @@ export class Playback {
     this.#following = false
     if (this.#expected) {
       const difference = replayDifference(this.#expected, game.state, tr)
-      notify(
-        difference ?? tr('The recorded state matches.|Состояние совпало с записью.'),
-        !!difference,
-      )
+      notify(difference ?? 'The recorded state matches.', !!difference)
     }
     return true
   }
@@ -79,19 +72,19 @@ export function replayDifference(expected, actual, tr) {
   // A changed outcome at an earlier tick is a timing mismatch first.
   for (const key of ['tick', ...Object.keys(actual)]) {
     if (expected[key] === actual[key]) continue
-    const value = v => (typeof v === 'boolean' ? (v ? tr('yes|да') : tr('no|нет')) : String(v))
+    const value = v => (typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v))
     return (
-      tr('Replay differs at |Расхождение в поле ') +
+      'Replay differs at ' +
       key +
-      tr('. Expected |. Ожидалось ') +
+      '. Expected ' +
       value(expected[key]) +
-      tr(', got |, получено ') +
+      ', got ' +
       value(actual[key]) +
       '.'
     )
   }
   if (Object.keys(actual).length !== Object.keys(expected).length)
-    return tr('The replay has different fields.|В записи другой набор полей.')
+    return 'The replay has different fields.'
   return null
 }
 
@@ -115,13 +108,11 @@ export function playbackBar({ playback, tr, panel, step, changed }) {
     if (!paused) return
     const follow = playback.following
     take.hidden = tick >= playback.end
-    take.textContent = tr(follow ? 'Take control|Управлять' : 'Follow replay|К повтору')
-    take.title = tr(
-      follow
-        ? 'The next step uses only your input. Without input it will be neutral.|Дальше действуют только твои команды. Если ничего не нажать, герой останется без команды.'
-        : 'Use the recorded inputs again.|Вернуться к записанным командам.',
-    )
-    one.textContent = tr('One tick|Один шаг')
-    state.textContent = tr(follow ? 'Replay · |Повтор · ' : 'Your input · |Твой ввод · ') + tick
+    take.textContent = follow ? 'Take control' : 'Follow replay'
+    take.title = follow
+      ? 'The next step uses only your input. Without input it will be neutral.'
+      : 'Use the recorded inputs again.'
+    one.textContent = 'One tick'
+    state.textContent = (follow ? 'Replay · ' : 'Your input · ') + tick
   }
 }

@@ -1,12 +1,14 @@
 # Build a game in Studio
 
-On macOS you can also [build Studio as an application](studio-app.md) and use Command-B to make a local game.
-
-The [project chooser](https://veyra-lang.github.io/veyra/studio/start.html) has six recordings you can control. **Take control** keeps every input up to the point where you join. Use **Inspect my run** to open that exact attempt in the editor. Choose **Open in editor** for the initial project. An ordinary link to a template does not carry your recording.
+The [project chooser](https://veyra-lang.github.io/engine/studio/start.html) has six recordings you can control. **Take control** keeps every input up to the point where you join. Use **Inspect my run** to open that exact attempt in the editor. Choose **Open in editor** for the initial project. An ordinary link to a template does not carry your recording.
 
 This chapter covers the stage editor. Use [the 2D game editor](game-editor.md) for a board game, an arcade game or another Veyra program with its own controls and graphics. The [runtime API](game-runtime.md) also works without the editor.
 
-Open [Orchard run](https://veyra-lang.github.io/veyra/studio/#orchard/en). Choose **Show a run** below the scene. The robot collects three lights and reaches the gate in 366 simulation ticks. The score is 500. You can take control at any point by moving.
+Open [Orchard run](https://veyra-lang.github.io/engine/studio/index.html#orchard). Choose **Show a run** below the scene. The robot collects three lights and reaches the gate in 366 simulation ticks. The score is 500. You can take control at any point by moving.
+
+## Give the first light a bonus with an agent
+
+> In Orchard run, give only OBJ_first a 37-point bonus. Keep the three original pickups and the respawn penalty. Replay the original inputs and verify a score of 137 at tick 45 and 537 at the gate. Save the edited scene and its regression test.
 
 ## Change the first jump
 
@@ -20,7 +22,7 @@ The recorded solution still works after a lighting, background or camera change.
 
 ## Draw a route without writing code
 
-Choose **Draw a level** in the project menu to [paint a voxel map](tiles.md). The editor can test a route using the same movement and jump inputs as the player. Save the map before changing individual platforms in 3D. A test recording also works in the [timing study](playtesting.md).
+Choose **Draw a level** in the project menu to paint a voxel map. The editor can test a route using the same movement and jump inputs as the player. Save the map before changing individual platforms in 3D. A test recording also works in the [timing study](playtesting.md).
 
 ## Start a level
 
@@ -134,7 +136,7 @@ fn onEvent(event: int, object: int) {
 }
 ```
 
-Choose **Run main()** here to see the score over the first 45 ticks. The download includes the complete stage and a short function that holds Right. In Studio you only need the event handler.
+In **Code**, keep `onStart` and `onStep`. Replace just `onEvent`. **Test edit** checks the rule before you apply it.
 
 Apply the rule and move right. The first light grants 137 points. Stop, remove the decorative Apricot tree and try again. The bonus still works. The engine resolves the light by its saved ID each time it generates `level.vey`. Its current row can change when a parent moves in the tree. Renaming the visible label preserves the ID. A duplicate receives a new one.
 
@@ -160,7 +162,7 @@ Live replacement requires compatible state. Changing a field type or shrinking a
 
 ## Find the tick that changed the result
 
-Click a marker on the timeline to return to a collision, jump or checkpoint. **Trace next tick** copies the current fixed-size state and runs the next input in two isolated debug instances. It never advances the live game. Plot `playerY` or `vy`. Select a different event, pin the comparison, then move to the end of the tick. See [Trace a running program](trace.md).
+Click a marker on the timeline to return to a collision, jump or checkpoint. **Trace next tick** copies the current fixed-size state and runs the next input in two isolated debug instances. It never advances the live game. Plot `playerY` or `vy`. Select a different event, pin the comparison, then move to the end of the tick. See [Trace a running program](https://veyra-lang.github.io/veyra/guide/trace.html).
 
 The controller advances at 120 ticks per second. It gives the player a short grace period after leaving a ledge and buffers a jump pressed shortly before landing. Static arrays hold transforms and contacts. The engine saves a checkpoint every 30 ticks and replays intervening inputs when you drag the timeline. The default history holds up to 3,600 recent ticks, subject to a 2 MiB checkpoint budget. A separate input ring retains 36,000 one-byte commands for a stage. The status shows memory for the recording separately from the module's allocated pages.
 
@@ -172,7 +174,7 @@ These are axis-aligned collision shapes. A rotated prop still needs a suitable w
 
 ## Take a test home
 
-Complete Orchard run. Use **Export** and choose **Make a regression test**. The file contains the controller, object placement, the exact rule functions, the compact sequence of inputs and assertions. You can reproduce the run without Three.js or a browser.
+Complete Orchard run. Use **Export** and choose **Make a regression test**. The file contains the controller, object placement, the exact rule functions, the compact sequence of inputs and assertions. You can reproduce the run in a terminal.
 
 ```sh
 npx veyra test playthrough.vey --both
@@ -211,18 +213,36 @@ Edit `rules.vey` or `scene.json` in the project folder. Add a Veyra test in `rul
 
 Run `npm run preview` to produce `dist/index.html` with the original player and your new game. Open `dist/stage.json` in Studio to continue from the merged scene, artwork and rules. Use `npm run build:desktop` to update the C11 game and Metal geometry. These commands use the bundled compiler and work offline with Node.js 22.18 or newer.
 
-For changes to the player code, run `npm install --ignore-scripts` followed by `npm run build`. The project resolves Veyra from `file:vendor/veyra`. The full web build needs Three.js, fflate and esbuild from npm or a populated cache.
+For changes to the player code, run `npm install --ignore-scripts` followed by `npm run build`. The project resolves Veyra from `file:vendor/veyra`. The project includes Veyra and its rendering modules. A full web rebuild needs esbuild and compression helpers. The preview and simulation checks use the bundled files.
 
 ## Run Studio locally
 
-Install [the matching packages](https://veyra-lang.github.io/veyra/install/#studio) and open the loopback address printed by the command.
+In an engine checkout with Node.js 22.18 or newer, run the following commands. Open the local address printed by the last command.
+
+```sh
+npm ci
+node web/studio/build.mjs
+node --import ./tools/lib/studio-source.mjs packages/studio/cli.mjs --port 0
+```
+
+If the matching Studio, Veyra and engine packages are installed in your project, stop the server with Ctrl-C before building a saved scene.
 
 ```sh
 npx veyra-studio
 npx veyra-studio build scene.json -o game.html
 ```
 
-The server serves the editor at the root and accepts no uploads. The build command writes a new file. Pick a different name if that output already exists.
+The local server opens the project chooser and accepts no uploads. The build command writes a new file. Pick a different name if that output already exists.
+
+On macOS, build a local application from the same checkout with `node --import ./tools/lib/studio-source.mjs packages/studio/cli.mjs app -o "Veyra Studio.app"`. Open it in Finder. Command-O opens a project, Command-S saves a copy and Command-B builds the active game. Use a new destination name.
+
+## Try a network game
+
+Choose **Network game** from the project chooser. In Lantern Circuit, use Space to switch rings and Shift to dash. **See a late move** compares a prediction with the state after a delayed input arrives. Try the counter-dash, then save the short recording. You can practise against the computer without a network.
+
+## Export for another device
+
+Open **Export → Choose platforms**. Select Web and your desktop target. Download the project, unzip it and run `npm run build:ports` followed by `npm run check:ports`. The [platform guide](ports.md) covers desktop tools, mobile projects, Steam staging and Unreal integration. Build outputs use the editable rules in the archive.
 
 ## Use the runtime alone
 
@@ -261,6 +281,8 @@ test "three pickups" {
 }
 ```
 
+In the following host code, `source` is the Veyra text above.
+
 ```js
 import { TickLoop } from '@veyra-lang/engine/runtime'
 
@@ -274,6 +296,6 @@ loop.dispose()
 
 ## Choosing a tool
 
-The shortest path here is from a recorded input to a source-level test. A single simulation drives the preview, exported game and headless test. The browser draws through Canvas 2D or Three.js and WebGL 2. A software view covers a missing WebGL context. It has simpler lighting and no free orbit.
+The shortest path here is from a recorded input to a source-level test. A single simulation drives the preview, exported game and headless test. In the browser, Veyra draws boards with Canvas 2D and stages through its WebGL 2 renderer. A software view covers a missing WebGL context. It has simpler lighting and no free orbit.
 
-The editor focuses on small scenes, a kinematic character and axis-aligned contacts. Use the [terrain adapter](volume.md) for a sculpted landscape and the engine's particle solver for deformable 2D structures. Studio's paths animate object positions. For a Mac with Metal, use [native stage export](desktop.md). The 3D editor does not yet support skeletal rigs.
+The editor focuses on small scenes, a kinematic character and axis-aligned contacts. Use the terrain adapter for a sculpted landscape and the engine's particle solver for deformable 2D structures. Studio's paths animate object positions. For a Mac with Metal, use [native stage export](desktop.md). The browser supports imported skeletal clips. Choose a [held pose](assets.md#choose-a-model-animation) before baking fixed native geometry.

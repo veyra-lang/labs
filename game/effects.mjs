@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../packages/engine/render/index.mjs'
 import { shared, random } from './sky.mjs'
 
 const fireflyVert =
@@ -44,24 +44,23 @@ export function swarm(scene, u) {
     const a = vm.arrays
     const n = a['spark.x'].length
     buf = {
-      position: new T.BufferAttribute(a['spark.x'], 1).setUsage(T.DynamicDrawUsage),
-      py: new T.BufferAttribute(a['spark.y'], 1).setUsage(T.DynamicDrawUsage),
-      pz: new T.BufferAttribute(a['spark.z'], 1).setUsage(T.DynamicDrawUsage),
-      phase: new T.BufferAttribute(a['spark.phase'], 1),
+      position: new R.Attribute(a['spark.x'], 1).setUsage(R.DynamicDrawUsage),
+      py: new R.Attribute(a['spark.y'], 1).setUsage(R.DynamicDrawUsage),
+      pz: new R.Attribute(a['spark.z'], 1).setUsage(R.DynamicDrawUsage),
+      phase: new R.Attribute(a['spark.phase'], 1),
     }
     function cloud(hot) {
-      const geo = new T.BufferGeometry()
+      const geo = new R.Geometry()
       for (const [key, val] of Object.entries(buf)) geo.setAttribute(key, val)
-      // Positions live in three 1-component attributes, so Three cannot infer this bound.
-      geo.boundingSphere = new T.Sphere(new T.Vector3(0, 40, -575), 810)
+      // Compute the bound for positions split across three one-component attributes.
+      geo.boundingSphere = new R.Sphere(new R.Vec3(0, 40, -575), 810)
       if (hot)
         geo.setIndex(
-          new T.BufferAttribute(
-            new Uint32Array(a.lights.buffer, a.lights.byteOffset, n),
-            1,
-          ).setUsage(T.DynamicDrawUsage),
+          new R.Attribute(new Uint32Array(a.lights.buffer, a.lights.byteOffset, n), 1).setUsage(
+            R.DynamicDrawUsage,
+          ),
         )
-      const m = new T.ShaderMaterial({
+      const m = new R.Program({
         uniforms: {
           ...u,
           uHot: { value: +hot },
@@ -69,11 +68,11 @@ export function swarm(scene, u) {
         },
         transparent: true,
         depthWrite: false,
-        blending: T.AdditiveBlending,
+        blending: 'add',
         vertexShader: fireflyVert,
         fragmentShader: fireflyFrag,
       })
-      const points = new T.Points(geo, m)
+      const points = new R.Points(geo, m)
       points.frustumCulled = false
       points.layers.set(1)
       scene.add(points)
@@ -101,20 +100,20 @@ export function swarm(scene, u) {
 // Procedural fragments spawned when crossing a ring. Only the last impact is alive.
 export function sparks(scene, u) {
   const n = 192,
-    geo = new T.BufferGeometry(),
+    geo = new R.Geometry(),
     r = random(177)
   const angles = Float32Array.from({ length: n * 3 }, () => r())
-  geo.setAttribute('position', new T.BufferAttribute(angles, 3))
+  geo.setAttribute('position', new R.Attribute(angles, 3))
   const un = {
     ...u,
     uEvent: { value: 0 },
-    uFrom: { value: new T.Vector3() },
+    uFrom: { value: new R.Vec3() },
     uStart: { value: -4 },
   }
-  const shader = new T.ShaderMaterial({
+  const shader = new R.Program({
     uniforms: un,
     transparent: true,
-    blending: T.AdditiveBlending,
+    blending: 'add',
     depthWrite: false,
     vertexShader:
       shared +
@@ -134,7 +133,7 @@ export function sparks(scene, u) {
       }`,
     fragmentShader: `varying vec3 rgb;varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(rgb,a*(1.-smoothstep(.09,.5,d)));}`,
   })
-  const points = new T.Points(geo, shader)
+  const points = new R.Points(geo, shader)
   points.frustumCulled = false
   points.layers.set(1)
   scene.add(points)
@@ -161,13 +160,13 @@ export function contrails(scene, u, ship) {
   ]
   const lines = paths.map(([x, y, z, rad]) => {
     const count = 26
-    const geo = new T.PlaneGeometry(1, 1, 1, count)
-    const m = new T.ShaderMaterial({
+    const geo = R.plane(1, 1, 1, count)
+    const m = new R.Program({
       uniforms: u,
       transparent: true,
       depthWrite: false,
-      side: T.DoubleSide,
-      blending: T.AdditiveBlending,
+      side: 'both',
+      blending: 'add',
       vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:
         shared +
@@ -175,14 +174,14 @@ export function contrails(scene, u, ship) {
         void main(){gl_FragColor=vec4(uGlow+.31,.45*v.y*v.y*(.67+.55*uBoost));}`,
     })
     m.forceSinglePass = true
-    const mesh = new T.Mesh(geo, m)
+    const mesh = new R.Mesh(geo, m)
     mesh.layers.set(1)
     mesh.frustumCulled = false
     mesh.renderOrder = 5
     scene.add(mesh)
-    const anchor = new T.Vector3(x, y, z),
-      world = new T.Vector3()
-    const samples = Array.from({ length: count + 1 }, () => new T.Vector3())
+    const anchor = new R.Vec3(x, y, z),
+      world = new R.Vec3()
+    const samples = Array.from({ length: count + 1 }, () => new R.Vec3())
     return { geo, anchor, world, samples, rad }
   })
   let last = -1,

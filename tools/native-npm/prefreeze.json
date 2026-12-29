@@ -1,0 +1,164 @@
+{
+  "format": "veyra.native-prefreeze.1",
+  "version": "0.2.0",
+  "revision": "9719c5a742002803937f49ee61bc39dc8b5e0c75",
+  "wasm": "0956d8dd119202c41d941e5c8087fcedb0b84af1ce21a806c3ba640879fd2307",
+  "indexes": {
+    "binaries": "63894d67c3f06f3588d1a95e22f3079730681c09e513c6e5f5cf2ff6a946e1e4",
+    "packages": "b24bffa83c6d4b681c83a6cd2c3874508201f5413efd42478ae8e2265affa6fb",
+    "timings": "91bdb9bdf3ea2455bbb695ce286adbaf02b51c8349361289807a679ee6eae3e1"
+  },
+  "executables": [
+    {
+      "path": "darwin-arm64/veyra",
+      "bytes": 1118952
+    },
+    {
+      "path": "darwin-x64/veyra",
+      "bytes": 1114872
+    },
+    {
+      "path": "linux-arm64/veyra",
+      "bytes": 1123864
+    },
+    {
+      "path": "linux-x64/veyra",
+      "bytes": 1112096
+    },
+    {
+      "path": "win32-arm64/veyra.exe",
+      "bytes": 1047552
+    },
+    {
+      "path": "win32-x64/veyra.exe",
+      "bytes": 1141760
+    }
+  ],
+  "archives": [
+    {
+      "name": "@veyra-lang/cli-darwin-arm64",
+      "bytes": 493123
+    },
+    {
+      "name": "@veyra-lang/cli-darwin-x64",
+      "bytes": 570577
+    },
+    {
+      "name": "@veyra-lang/cli-linux-arm64",
+      "bytes": 527092
+    },
+    {
+      "name": "@veyra-lang/cli-linux-x64",
+      "bytes": 529833
+    },
+    {
+      "name": "@veyra-lang/cli-win32-arm64",
+      "bytes": 485245
+    },
+    {
+      "name": "@veyra-lang/cli-win32-x64",
+      "bytes": 585177
+    },
+    {
+      "name": "@veyra-lang/cli",
+      "bytes": 9529
+    }
+  ],
+  "benchmark": {
+    "host": "darwin 25.4.0 arm64 Apple M3 Pro",
+    "node": "v25.9.0",
+    "npm": "11.21.3",
+    "cases": [
+      {
+        "source": "examples/hello.vey",
+        "kind": "check",
+        "sourceSHA256": "dd295a9b94ae68333ce56fa87cada8b9d25a915bbebd62e308d16a1e9dcfccc8",
+        "candidateMedianMs": 2.672
+      },
+      {
+        "source": "examples/hello.vey",
+        "kind": "wasm",
+        "sourceSHA256": "dd295a9b94ae68333ce56fa87cada8b9d25a915bbebd62e308d16a1e9dcfccc8",
+        "candidateMedianMs": 2.864
+      },
+      {
+        "source": "examples/hello.vey",
+        "kind": "c",
+        "sourceSHA256": "dd295a9b94ae68333ce56fa87cada8b9d25a915bbebd62e308d16a1e9dcfccc8",
+        "candidateMedianMs": 3.099
+      },
+      {
+        "source": "examples/hello.vey",
+        "kind": "native",
+        "sourceSHA256": "dd295a9b94ae68333ce56fa87cada8b9d25a915bbebd62e308d16a1e9dcfccc8",
+        "candidateMedianMs": 69.253
+      },
+      {
+        "source": "examples/hello.vey",
+        "kind": "incremental",
+        "sourceSHA256": "dd295a9b94ae68333ce56fa87cada8b9d25a915bbebd62e308d16a1e9dcfccc8",
+        "candidateMedianMs": 71.38
+      },
+      {
+        "source": "examples/ten/quarry.vey",
+        "kind": "check",
+        "sourceSHA256": "d2344d64ad059b2287906d91a01e3a39af7cea94186745e2925905929d8b74e3",
+        "candidateMedianMs": 2.48
+      },
+      {
+        "source": "examples/ten/quarry.vey",
+        "kind": "wasm",
+        "sourceSHA256": "d2344d64ad059b2287906d91a01e3a39af7cea94186745e2925905929d8b74e3",
+        "candidateMedianMs": 2.936
+      },
+      {
+        "source": "examples/ten/quarry.vey",
+        "kind": "c",
+        "sourceSHA256": "d2344d64ad059b2287906d91a01e3a39af7cea94186745e2925905929d8b74e3",
+        "candidateMedianMs": 2.885
+      },
+      {
+        "source": "examples/ten/quarry.vey",
+        "kind": "native",
+        "sourceSHA256": "d2344d64ad059b2287906d91a01e3a39af7cea94186745e2925905929d8b74e3",
+        "candidateMedianMs": 121.045
+      },
+      {
+        "source": "examples/ten/quarry.vey",
+        "kind": "incremental",
+        "sourceSHA256": "d2344d64ad059b2287906d91a01e3a39af7cea94186745e2925905929d8b74e3",
+        "candidateMedianMs": 74.113
+      },
+      {
+        "source": "examples/scratch.vey",
+        "kind": "check",
+        "sourceSHA256": "0d10b04b766fbbf990bc50a62c161bd245abe250ef1516740217a0ceba6d3694",
+        "candidateMedianMs": 2.472
+      },
+      {
+        "source": "examples/scratch.vey",
+        "kind": "wasm",
+        "sourceSHA256": "0d10b04b766fbbf990bc50a62c161bd245abe250ef1516740217a0ceba6d3694",
+        "candidateMedianMs": 2.847
+      },
+      {
+        "source": "examples/scratch.vey",
+        "kind": "c",
+        "sourceSHA256": "0d10b04b766fbbf990bc50a62c161bd245abe250ef1516740217a0ceba6d3694",
+        "candidateMedianMs": 2.914
+      },
+      {
+        "source": "examples/scratch.vey",
+        "kind": "native",
+        "sourceSHA256": "0d10b04b766fbbf990bc50a62c161bd245abe250ef1516740217a0ceba6d3694",
+        "candidateMedianMs": 71.656
+      },
+      {
+        "source": "examples/scratch.vey",
+        "kind": "incremental",
+        "sourceSHA256": "0d10b04b766fbbf990bc50a62c161bd245abe250ef1516740217a0ceba6d3694",
+        "candidateMedianMs": 75.732
+      }
+    ]
+  }
+}

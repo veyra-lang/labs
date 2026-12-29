@@ -7,17 +7,19 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { version } from '@veyra-lang/veyra'
 import { generateBoard } from './bridge.mjs'
 import { generateStage } from './stage.mjs'
 import { bakeScene } from '@veyra-lang/engine/mesh'
+import { macFlags, macMinimum, macOptions, sealMacBundle } from './macos.mjs'
 
 function generate(input, options) {
   if (typeof input === 'string' && Buffer.byteLength(input) > 7 * 1048576)
@@ -58,13 +60,15 @@ function sources(files, path) {
 }
 
 export function desktopSources(input, out, options = {}) {
+  if (macOptions(options).signLocal)
+    throw Error('Choose a Mac app to use universal builds or local signing.')
   const path = fresh(out)
   const data = generate(input, options)
   mkdirSync(path)
   return { path, files: sources(data, path) }
 }
 
-function plist(path) {
+function plist(path, universal) {
   const name =
     basename(path, '.app')
       .normalize('NFC')
@@ -83,7 +87,7 @@ function plist(path) {
   <key>CFBundleIdentifier</key><string>io.github.veyra-lang.game.${id}</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${version}</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleVersion</key><string>1</string>${universal ? `\n  <key>LSMinimumSystemVersion</key><string>${macMinimum}</string>` : ''}
   <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
@@ -91,6 +95,7 @@ function plist(path) {
 }
 
 export function buildDesktop(input, out, options = {}) {
+  const { universal, signLocal } = macOptions(options)
   if (process.platform !== 'darwin')
     throw Error(
       'For another platform, export the C11 board with --source or use a standalone HTML game. The windowed target uses macOS.',
@@ -98,11 +103,18 @@ export function buildDesktop(input, out, options = {}) {
   const path = fresh(out)
   if (!path.endsWith('.app')) throw Error('Use a new .app directory for the native window.')
   const temp = mkdtempSync(join(tmpdir(), 'veyra-desktop-'))
+  let stage
   try {
     const contents = generate(input, options)
     const metal = Boolean(contents['scene.zlib'])
     sources(contents, temp)
-    const flags = ['-std=c11', options.size ? '-Os' : '-O3', '-ffp-contract=off', '-fno-math-errno']
+    const flags = [
+      ...macFlags(universal),
+      '-std=c11',
+      options.size ? '-Os' : '-O3',
+      '-ffp-contract=off',
+      '-fno-math-errno',
+    ]
     const settings = { cwd: temp, timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] }
     const cc = process.env.CC || 'cc'
     execFileSync(cc, [...flags, '-c', 'game.c', 'board.c'], settings)
@@ -132,14 +144,17 @@ export function buildDesktop(input, out, options = {}) {
       ],
       settings,
     )
-    mkdirSync(path)
-    const root = join(path, 'Contents')
+    // A failed signature or slice check must leave the requested path free.
+    if (signLocal) stage = mkdtempSync(join(dirname(path), '.veyra-game-'))
+    const bundle = stage ? join(stage, 'Game.app') : path
+    mkdirSync(bundle)
+    const root = join(bundle, 'Contents')
     mkdirSync(join(root, 'MacOS'), { recursive: true })
     mkdirSync(join(root, 'Resources'))
     const binary = join(root, 'MacOS', 'Game')
     copyFileSync(join(temp, 'Game'), binary, constants.COPYFILE_EXCL)
     chmodSync(binary, 0o755)
-    writeFileSync(join(root, 'Info.plist'), plist(path), { flag: 'wx' })
+    writeFileSync(join(root, 'Info.plist'), plist(path, universal), { flag: 'wx' })
     const icon = join(root, 'Resources', 'game.icns')
     copyFileSync(new URL('../gen/game.icns', import.meta.url), icon, constants.COPYFILE_EXCL)
     copyFileSync(
@@ -147,15 +162,22 @@ export function buildDesktop(input, out, options = {}) {
       join(root, 'Resources', 'LICENSE.txt'),
       constants.COPYFILE_EXCL,
     )
-    let bytes = statSync(binary).size + statSync(icon).size
+    let bytes = statSync(icon).size
     if (metal)
       for (const name of ['stage.metal', 'scene.zlib']) {
         const file = join(temp, name)
         copyFileSync(file, join(root, 'Resources', name), constants.COPYFILE_EXCL)
         bytes += statSync(file).size
       }
-    return { path, binary, bytes }
+    if (signLocal) {
+      sealMacBundle(bundle, 'Game', universal)
+      fresh(path)
+      renameSync(bundle, path)
+    }
+    const installed = join(path, 'Contents/MacOS/Game')
+    return { path, binary: installed, bytes: bytes + statSync(installed).size }
   } finally {
+    if (stage) rmSync(stage, { recursive: true, force: true })
     rmSync(temp, { recursive: true, force: true })
   }
 }

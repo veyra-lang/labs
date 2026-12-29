@@ -7,7 +7,6 @@
     <div class="top-tools">
       <button id="help" data-t="help"></button>
       <button id="source" data-t="code"></button>
-      <button id="locale"></button>
     </div>
   </div>
   <section id="home" class="sheet">
@@ -94,16 +93,26 @@
     <output id="count" hidden></output>
   </div>
   <section id="pads" hidden>
-    <button id="left" data-key="left"><kbd>A</kbd><span data-t="left"></span></button>
-    <button id="right" data-key="right"><kbd>D</kbd><span data-t="right"></span></button>
-    <button id="brake" data-key="slow"><kbd>S</kbd><span data-t="brake"></span></button>
-    <button id="jump" data-key="jump"><kbd data-t="space"></kbd><span data-t="jump"></span></button>
-    <button id="tuck" data-key="fast"><kbd>W</kbd><span data-t="tuck"></span></button>
+    <button id="left" data-key="left" aria-keyshortcuts="A ArrowLeft">
+      <kbd>A</kbd><span data-t="left"></span>
+    </button>
+    <button id="right" data-key="right" aria-keyshortcuts="D ArrowRight">
+      <kbd>D</kbd><span data-t="right"></span>
+    </button>
+    <button id="brake" data-key="slow" aria-keyshortcuts="S ArrowDown">
+      <kbd>S</kbd><span data-t="brake"></span>
+    </button>
+    <button id="jump" data-key="jump" aria-keyshortcuts="Space">
+      <kbd data-t="space"></kbd><span data-t="jump"></span>
+    </button>
+    <button id="tuck" data-key="fast" aria-keyshortcuts="W ArrowUp">
+      <kbd>W</kbd><span data-t="tuck"></span>
+    </button>
   </section>
   <section id="stop" class="sheet" hidden>
     <header>
-      <span id="stop-label" class="label"></span><button id="stop-locale" class="line"></button
-      ><button id="stop-help" data-t="help" class="line"></button>
+      <span id="stop-label" class="label"></span>
+      <button id="stop-help" data-t="help" class="line"></button>
     </header>
     <h2 id="stop-title"></h2>
     <p id="report"></p>
@@ -132,9 +141,9 @@
   </section>
   <input id="recording" hidden type="file" accept=".json,application/json" />
   <div id="toast" role="status" hidden></div>
-  <section id="failure" hidden></section>
+  <section id="failure" role="alert" hidden></section>
 </main>
-<dialog id="dialog">
+<dialog id="dialog" aria-labelledby="dialog-title">
   <header>
     <h2 id="dialog-title"></h2>
     <button id="close" data-t="close"></button>
@@ -158,7 +167,12 @@
     <button id="help-load" class="line" data-t="open"></button>
   </section>
   <section id="art-panel" hidden>
-    <canvas id="postcard" width="1440" height="960"></canvas>
+    <canvas
+      id="postcard"
+      aria-label="Your descent and gate drawing"
+      width="1440"
+      height="960"
+    ></canvas>
     <p data-t="drawLine"></p>
     <button id="print" class="accent" data-t="photo"></button>
   </section>
@@ -181,7 +195,5 @@
       <button id="rules" data-t="rules"></button
       ><button id="project" class="accent" data-t="project"></button>
     </div>
-    <button id="copy" class="line" data-t="copy"></button>
-    <p id="code-note" role="status"></p>
   </section>
 </dialog>

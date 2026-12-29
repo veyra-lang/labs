@@ -6,7 +6,7 @@ export const studies = {
     'One density field drives the three views, collision queries, tunnels and material brushes. A stroke marks chunks that depend on the edited samples. Each chunk reuses the same extraction buffers. CPU work in the host, graphics memory, lighting and water are separate costs.',
     'Use a height map when the land never folds over itself. The arch here has air, stone and sky in the same column. A volume can cut a tunnel through it and still support a ray query from below. A block-only game can save memory with world and its greedy rectangle builder.',
     'Select Carve, cut a piece from the bridge and compare the chunk count to 108. Change to Low poly. Undo your edit, redo it and export Terrain .glb. The file contains the selected terrain and vertex colours. Inspect it in any glTF viewer.',
-    'The drawing host uses Three.js and WebGL 2. Level of detail is uniform across the grid. A coarse grid can miss a thin overhang. The water, foliage, lighthouse and procedural shader are not part of the terrain export.',
+    'The Veyra renderer draws the island with WebGL 2. Level of detail is uniform across the grid. A coarse grid can miss a thin overhang. The water, foliage, lighthouse and procedural shader are not part of the terrain export.',
   ],
   verse: [
     'backward · from the next symbol to a weight',
@@ -48,7 +48,7 @@ export const studies = {
     'The teacher, the learner and a human pilot all steer the same 120 Hz flight model. Holding the inputs still makes a changed policy easy to compare. Packing the 97 parameters gives a 244-byte inference file.',
     'A hand-written controller is smaller and easier to explain. Learning is useful when the examples already describe the behaviour you want. Keeping the samples in a second module leaves training data out of the racing instance.',
     'Open Pilot, train on the recorded examples and switch between the teacher and the learned policy. Change the course before comparing gate counts.',
-    'The evaluation uses other seeds from the same course generator. It says nothing about flying a different vehicle. The render loop and 3D assets live in JavaScript and Three.js.',
+    'The evaluation uses other seeds from the same course generator. It says nothing about flying a different vehicle. The browser host drives the camera and draws the scene with the Veyra renderer.',
   ],
   islands: [
     'Land.mesh · surface first',

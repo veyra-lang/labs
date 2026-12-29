@@ -178,9 +178,6 @@ header button {
   padding: 7px 12px;
   font-size: 14px;
 }
-#lang {
-  color: var(--gold);
-}
 main {
   display: grid;
   grid-template-columns: minmax(0, 1.52fr) minmax(338px, 1fr);

@@ -14,7 +14,7 @@ export { voxelWorld, decodeFace } from './voxel.mjs'
 export { format } from './format.mjs'
 export { Timeline } from './timeline.mjs'
 export { LiveModule, LiveCallError } from './live.mjs'
-export const version = '0.2.0'
+export const version = '0.2.1'
 import { debuggerFor, RuntimeFault } from './debug.mjs'
 import { compilerInstance } from './compiler-instance.mjs'
 import { emitUnits } from './units.mjs'
@@ -86,17 +86,19 @@ export function analyze(input, opts = {}) {
 
 export function compile(input, opts = {}) {
   const result = generate(input, opts, 'wasm')
-  const manifest =
-    opts.metadata === false
-      ? analyze(input, opts).manifest
-      : readManifest(new WebAssembly.Module(result.bytes))
+  const manifest = result.manifest
+    ? decodeDefaults(result.manifest)
+    : readManifest(new WebAssembly.Module(result.bytes))
   return { ...result, manifest }
 }
 
 export function readManifest(module) {
   const part = WebAssembly.Module.customSections(module, 'veyra')[0]
   if (!part) return null
-  const manifest = JSON.parse(new TextDecoder().decode(part))
+  return decodeDefaults(JSON.parse(new TextDecoder().decode(part)))
+}
+
+function decodeDefaults(manifest) {
   for (const fn of manifest?.functions ?? [])
     for (const param of fn.params ?? []) {
       if (

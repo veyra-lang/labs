@@ -1,14 +1,11 @@
 import { listing } from './source.mjs'
-import { localizeHTML } from './live-text.mjs'
 import { instantiate } from '../src/index.mjs'
 import { icon } from '../game/icons.mjs'
-import { clamp, download } from './paint.mjs'
+import { download } from './paint.mjs'
 
 const $ = id => document.getElementById(id)
 const search = new URLSearchParams(location.search)
 const fixed = search.has('capture')
-let ru = (search.get('lang') || navigator.language).startsWith('ru')
-const tr = (a, b) => (ru ? a : b)
 const el = (tag, host, text, cls = '') => {
   const n = document.createElement(tag)
   n.className = cls
@@ -18,40 +15,23 @@ const el = (tag, host, text, cls = '') => {
 }
 const escape = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const desc = {
-  restart: ['Заново', 'Reset'],
-  study: ['Разбор', 'Why Veyra'],
-  pause: ['Пауза', 'Pause'],
-  full: ['На весь экран', 'Full screen'],
-  code: ['Код', 'Source'],
+  restart: 'Reset',
+  study: 'Why Veyra',
+  pause: 'Pause',
+  full: 'Full screen',
+  code: 'Source',
 }
 function glyph(id, g, withText = false) {
   const btn = $(id),
-    txt = tr(...desc[id])
+    txt = desc[id]
   btn.innerHTML = icon(g) + (withText ? '<span>' + txt + '</span>' : '')
   btn.title = txt
   btn.setAttribute('aria-label', txt)
 }
 
 export async function boot({ meta, source, bytes, create, proof }) {
-  let title
-  // Only permanent controls register here. Short-lived panels can release
-  // their callback or refresh their current contents in scene.language().
-  const translations = new Set()
-  function localize(fn) {
-    fn()
-    translations.add(fn)
-    return () => translations.delete(fn)
-  }
   function bind(node, label) {
-    if (typeof label !== 'function' && !Array.isArray(label)) {
-      if (label != null) node.textContent = label
-    } else {
-      const text = document.createTextNode('')
-      node.append(text)
-      localize(() => {
-        text.data = typeof label === 'function' ? label() : tr(...label)
-      })
-    }
+    if (label != null) node.textContent = typeof label === 'function' ? label() : label
     return node
   }
   const vm = instantiate(bytes),
@@ -77,23 +57,6 @@ export async function boot({ meta, source, bytes, create, proof }) {
     e,
     a,
     vm,
-    tr,
-    get lang() {
-      return ru ? 'ru' : 'en'
-    },
-    localize,
-    labels(russian, english) {
-      const labels = []
-      localize(() => labels.splice(0, labels.length, ...tr(russian, english)))
-      return labels
-    },
-    title(node, russian, english) {
-      return localize(() => {
-        node.title = tr(russian, english)
-        node.setAttribute('aria-label', node.title)
-      })
-    },
-    markup: (node, render) => localizeHTML(app, node, render),
     bar,
     extra: $('extra'),
     keys,
@@ -119,7 +82,7 @@ export async function boot({ meta, source, bytes, create, proof }) {
         out = el('output', l)
       Object.assign(input, { type: 'range', id, min, max, step, value })
       const refresh = () => (out.textContent = format(+input.value))
-      localize(refresh)
+      refresh()
       input.oninput = () => {
         refresh()
         change(+input.value)
@@ -218,12 +181,13 @@ export async function boot({ meta, source, bytes, create, proof }) {
     draw(0)
   }
   function panel(code) {
-    before = mode
-    setMode('drawer')
-    $('heading').textContent = title + '  /  ' + tr(...desc[code ? 'code' : 'study'])
-    $('program').hidden = !code
+    if (mode !== 'drawer') {
+      before = mode
+      setMode('drawer')
+    }
+    $('heading').textContent = meta.name + '  /  ' + desc[code ? 'code' : 'study']
     $('info').hidden = code
-    $('drawer').showModal()
+    if (!$('drawer').open) $('drawer').showModal()
     $('info').scrollTop = 0
     sourceView.open(code)
   }
@@ -247,41 +211,12 @@ export async function boot({ meta, source, bytes, create, proof }) {
     } else last = 0
     requestAnimationFrame(step)
   }
-  $('lang').disabled = true
-  localize(() => {
-    title = tr(meta.ru, meta.name)
-    document.documentElement.lang = app.lang
-    document.querySelector('#brand strong').textContent = title
-    document.title = title + ' · Veyra'
-    $('genre').textContent = tr(meta.genreRu ?? meta.genre, meta.genre)
-    glyph('code', 'code', true)
-    glyph('study', 'info', true)
-    glyph('pause', 'pause')
-    glyph('restart', 'retry')
-    glyph('full', 'full')
-    $('lang').textContent = tr('EN', 'RU')
-    $('lang').title = tr('Перейти на английский', 'Switch to Russian')
-    $('resume').textContent = tr('▶  Продолжить', '▶  Resume')
-    $('dismiss').setAttribute('aria-label', tr('Закрыть', 'Close'))
-    $('openGuide').textContent = tr('Статья (EN) в новой вкладке', 'Case study in new tab')
-    $('saveProject').textContent = tr('Весь проект', 'Full project')
-  })
-  $('lang').onclick = () => {
-    ru = !ru
-    const url = new URL(location.href)
-    url.searchParams.set('lang', app.lang)
-    try {
-      history.replaceState(history.state, '', url.href)
-    } catch {
-      // Some file: players disallow URL changes. The live translation
-      // still works, including the offline source and study panels.
-    }
-    $('message').hidden = true
-    for (const apply of translations) apply()
-    scene.language?.()
-    last = 0
-    paint(0)
-  }
+  $('genre').textContent = meta.genre
+  glyph('code', 'code', true)
+  glyph('study', 'info', true)
+  glyph('pause', 'pause')
+  glyph('restart', 'retry')
+  glyph('full', 'full')
   if (!document.fullscreenEnabled) $('full').hidden = true
   $('full').onclick = async () => {
     try {
@@ -305,25 +240,21 @@ export async function boot({ meta, source, bytes, create, proof }) {
   $('openGuide').rel = 'noopener noreferrer'
   $('saveSource').onclick = () => download(source, meta.id + '.vey', 'text/plain')
   $('saveModule').onclick = () => download(bytes, meta.id + '.wasm', 'application/wasm')
-  const sourceView = listing(source, tr, meta.focus)
-  localize(() => {
-    sourceView.language()
-    $('info').innerHTML =
-      '<p><b>' +
-      escape(tr(meta.hint, meta.pitch)) +
-      '</b></p>' +
-      '<p>' +
-      bytes.length +
-      tr(' байт WebAssembly · ', ' B Wasm · ') +
-      vm.manifest.memory / 65536 +
-      tr(' × 64 КиБ</p>', ' × 64 KiB</p>') +
-      (tr(meta.panelRu, proof) ?? proof ?? [])
-        .map(([title, body]) => '<h3>' + escape(title) + '</h3><p>' + escape(body) + '</p>')
-        .join('')
-  })
+  const sourceView = listing(source, meta.focus)
+  $('info').innerHTML =
+    '<p><b>' +
+    escape(meta.pitch) +
+    '</b></p>' +
+    '<p>' +
+    bytes.length +
+    ' B Wasm · ' +
+    vm.manifest.memory / 65536 +
+    ' × 64 KiB</p>' +
+    (proof ?? [])
+      .map(([title, body]) => '<h3>' + escape(title) + '</h3><p>' + escape(body) + '</p>')
+      .join('')
   resize()
   scene = await create(app)
-  $('lang').disabled = false
   if (!scene.reset) $('restart').hidden = true
   c.oncontextmenu = e => e.preventDefault()
   c.onpointerdown = ev => {
@@ -392,7 +323,6 @@ export async function boot({ meta, source, bytes, create, proof }) {
     }
   function followSource() {
     if (!sourceView.fromHash()) return
-    if ($('drawer').open) $('drawer').close()
     panel(true)
   }
   if (sourceView.fromHash()) panel(true)

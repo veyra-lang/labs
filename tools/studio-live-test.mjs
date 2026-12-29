@@ -23,12 +23,12 @@ const server = createServer((req, res) => {
 await new Promise(r => server.listen(0, '127.0.0.1', r))
 const home = 'http://127.0.0.1:' + server.address().port + '/studio/'
 async function test(browser, driver, mobile, stage) {
-  const tag = [driver.name(), stage ? 'stage' : 'game', mobile ? 'ru' : 'en'].join('-')
+  const tag = [driver.name(), stage ? 'stage' : 'game', mobile ? 'mobile' : 'desktop'].join('-')
   const page = await browser.newPage({
     viewport: mobile ? { width: 320, height: 568 } : { width: 1440, height: 900 },
     isMobile: mobile,
     hasTouch: mobile,
-    locale: mobile ? 'ru-RU' : 'en-US',
+    locale: mobile ? 'de-DE' : 'en-US',
     reducedMotion: 'reduce',
   })
   const issues = []
@@ -43,11 +43,11 @@ async function test(browser, driver, mobile, stage) {
     page.locator(stage ? '#canvas canvas' : '#workspace[data-ready=true]').waitFor()
   const saved = () =>
     page.locator((stage ? '#app' : '#workspace') + '[data-storage=saved]').waitFor()
-  const failure = mobile ? /восстановлены на шаге/i : /returned to tick/i
+  const failure = /returned to tick/i
   const entry = stage ? 'fn onStep() {' : 'fn advance(command: int) {'
   try {
     await page.goto(
-      home + (stage ? 'index.html#orchard/' : 'play.html#sparks/') + (mobile ? 'ru' : 'en'),
+      home + (stage ? 'index.html#orchard' : 'play.html#sparks') + (mobile ? '/zz' : ''),
     )
     await loaded()
     await pane()
@@ -69,7 +69,7 @@ async function test(browser, driver, mobile, stage) {
       .replace(entry, entry + ' marksForTest[1]+=1 assert marksForTest[1]<4')
     await page.fill('#editor', edit)
     await hit('#apply')
-    await message(mobile ? /буфер вырос/i : /buffer grew/i)
+    await message(/buffer grew/i)
     const tick = Number(await page.inputValue('#seek'))
     assert(tick > 0)
     const visibleNotice = async () =>
@@ -93,8 +93,8 @@ async function test(browser, driver, mobile, stage) {
     await hit('#play')
     await message(failure)
     const notice = await page.textContent('#message')
-    assert.match(notice, new RegExp('(?:tick|шаге) ' + tick + '\\.', 'i'))
-    assert.match(notice, /draft|черновик/i)
+    assert.match(notice, new RegExp('tick ' + tick + '\\.', 'i'))
+    assert.match(notice, /draft/i)
     await page.waitForFunction(expected => {
       const range = document.querySelector('#seek')
       return (
@@ -107,7 +107,7 @@ async function test(browser, driver, mobile, stage) {
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1),
       false,
     )
-    assert.doesNotMatch(notice, /unreachable|\.Черновик/i)
+    assert.doesNotMatch(notice, /unreachable|\.Draft/i)
     await visibleNotice()
     await snap('restored')
     await saved()

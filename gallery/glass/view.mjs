@@ -130,54 +130,36 @@ function backdrop(app, x, y, s) {
 }
 export default function make(app) {
   document.body.classList.add('glass')
-  const { g, e, a, tr, get, $, extra } = app
-  const names = app.labels(
-    [
-      'Рассвет',
-      'Перекрёсток',
-      'Пурпур',
-      'Раздвоение',
-      'Белый свет',
-      'Близнецы',
-      'Три окна',
-      'Хор',
-      'Фреска',
-    ],
-    [
-      'Matins',
-      'Crossing',
-      'Magenta',
-      'The fork',
-      'White light',
-      'Twins',
-      'Three panes',
-      'Choir',
-      'Fresco',
-    ],
-  )
+  const { g, e, a, get, $, extra } = app
+  const names = [
+    'Matins',
+    'Crossing',
+    'Magenta',
+    'The fork',
+    'White light',
+    'Twins',
+    'Three panes',
+    'Choir',
+    'Fresco',
+  ]
   const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX']
-  app.markup(
-    extra,
-    tr => `
-    <div id="mirrorGrid" role="group" aria-label="${tr('Поворот зеркал', 'Mirror controls')}"></div>
+  extra.innerHTML = `
+    <div id="mirrorGrid" role="group" aria-label="Mirror controls"></div>
     <p id="paneLesson" hidden></p>
     <div id="timeGuide" hidden><b id="arrivalTitle"></b><span id="arrivalTimes"></span><p id="timeHelp"></p></div>
     <dialog id="fresco" aria-labelledby="frescoTitle">
       <h2 id="frescoTitle"></h2>
       <div id="rosette"></div>
-      <div class="frameActions"><button id="saveGlass">${tr('Сохранить', 'Save')} PNG</button><button id="closeGlass">${tr('Закрыть', 'Close')}</button><button id="newGlass" class="action"></button></div>
+      <div class="frameActions"><button id="saveGlass">Save PNG</button><button id="closeGlass">Close</button><button id="newGlass" class="action"></button></div>
     </dialog>
-  `,
-  )
+  `
+
   const lesson = $('paneLesson')
   const cells = $('mirrorGrid'),
     panel = $('timeGuide'),
     picture = $('fresco')
   const board = []
-  const colorNames = app.labels(
-    ['', 'Красный', 'Зелёный', '', 'Синий'],
-    ['', 'Red', 'Green', '', 'Blue'],
-  )
+  const colorNames = ['', 'Red', 'Green', '', 'Blue']
   let x,
     y,
     s,
@@ -193,32 +175,20 @@ export default function make(app) {
     names.map((_, i) => [i, () => roman[i] + ' · ' + names[i]]),
     v => start(+v),
   )
-  const undo = app.button(
-    'undo',
-    () => tr('Назад', 'Undo'),
-    () => {
-      e.undo()
-      focus = true
-      sync()
-    },
-  )
-  const hint = app.button(
-    'clue',
-    () => tr('Подсказка', 'Hint'),
-    () => {
-      e.hint()
-      focus = true
-      highlight = 2.4
-      sync()
-    },
-  )
-  const fire = app.button(
-    'pulse',
-    () => tr('Пустить свет', 'Send light'),
-    () => {
-      if (e.fire()) sync()
-    },
-  )
+  const undo = app.button('undo', 'Undo', () => {
+    e.undo()
+    focus = true
+    sync()
+  })
+  const hint = app.button('clue', 'Hint', () => {
+    e.hint()
+    focus = true
+    highlight = 2.4
+    sync()
+  })
+  const fire = app.button('pulse', 'Send light', () => {
+    if (e.fire()) sync()
+  })
   const next = app.button(
     'advance',
     '',
@@ -228,16 +198,13 @@ export default function make(app) {
     },
     'action',
   )
-  app.localize(() => level.setAttribute('aria-label', tr('Зал', 'Chamber')))
+  level.setAttribute('aria-label', 'Chamber')
+
   function showPicture() {
     const count = get('cleared').toString(2).split('1').length - 1
-    const canvas = fresco(get('stage'), get('cleared'), get('mastered'), tr)
-    $('frescoTitle').textContent =
-      count === 9
-        ? tr('Все девять залов пройдены', 'All nine chambers complete')
-        : tr('Лучи совпали', 'The pulses met')
-    $('newGlass').textContent =
-      get('stage') === 7 ? tr('Последний зал', 'Final chamber') : tr('Первый зал', 'First chamber')
+    const canvas = fresco(get('stage'), get('cleared'), get('mastered'))
+    $('frescoTitle').textContent = count === 9 ? 'All nine chambers complete' : 'The pulses met'
+    $('newGlass').textContent = get('stage') === 7 ? 'Final chamber' : 'First chamber'
     $('rosette').replaceChildren(canvas)
     $('saveGlass').onclick = () => saveCanvas(canvas, 'prism-abbey-' + count)
     picture.showModal()
@@ -279,12 +246,7 @@ export default function make(app) {
     cells.append(cell)
     board.push(cell)
   }
-  app.hint(() =>
-    tr(
-      'Поверни зеркало мышью или клавишей пробел.',
-      'Click a mirror to turn it. Arrow keys and Space also work.',
-    ),
-  )
+  app.hint('Click a mirror to turn it. Arrow keys and Space also work.')
   function start(n) {
     e.init(n)
     $('message').hidden = true
@@ -305,31 +267,25 @@ export default function make(app) {
     undo.disabled = !get('retained') || active
     undo.title =
       get('moves') > get('retained')
-        ? tr('Доступны последние 256 ходов', 'The most recent 256 turns can be undone')
-        : tr('Отменить ход', 'Undo the last turn')
+        ? 'The most recent 256 turns can be undone'
+        : 'Undo the last turn'
     next.disabled = !won
-    next.textContent = stage === 8 ? tr('Фреска', 'Fresco') : tr('Дальше', 'Next pane')
+    next.textContent = stage === 8 ? 'Fresco' : 'Next pane'
     fire.hidden = !timed || won
     fire.disabled = !get('ready') || active
     fire.classList.toggle('action', !!get('aligned'))
     lesson.textContent = won
-      ? tr('Все окна горят. Открой следующий зал.', 'All panes lit. Open the next chamber.')
+      ? 'All panes lit. Open the next chamber.'
       : stage === 0
-        ? tr(
-            'Коснись зеркала. Направь луч в красное окно.',
-            'Tap a mirror. Aim the beam at the red pane.',
-          )
+        ? 'Tap a mirror. Aim the beam at the red pane.'
         : stage === 1
-          ? tr(
-              'Направь каждый луч в окно того же цвета.',
-              'Match each beam to a pane of its colour.',
-            )
+          ? 'Match each beam to a pane of its colour.'
           : stage === 2 || stage === 4
-            ? tr('Смешай лучи в одном окне.', 'Mix the beams inside one pane.')
-            : tr('Двойное зеркало разделяет свет.', 'A split mirror reflects a copy of the beam.')
+            ? 'Mix the beams inside one pane.'
+            : 'A split mirror reflects a copy of the beam.'
     panel.hidden = !timed
     if (timed) {
-      $('arrivalTitle').textContent = tr('Приход света', 'Arrival beats')
+      $('arrivalTitle').textContent = 'Arrival beats'
       const channels = stage === 7 ? [1, 4] : [1, 2, 4]
       $('arrivalTimes').innerHTML = channels
         .map(
@@ -344,22 +300,16 @@ export default function make(app) {
         )
         .join('')
       $('timeHelp').textContent = won
-        ? tr('Импульсы совпали.', 'The pulses met.')
+        ? 'The pulses met.'
         : active
-          ? tr('Свет идёт через зеркала…', 'The light is travelling…')
+          ? 'The light is travelling…'
           : !get('ready')
-            ? tr('Направь лучи в одно окно.', 'Aim the beams at one pane.')
+            ? 'Aim the beams at one pane.'
             : get('aligned')
-              ? tr('Время совпало. Пусти свет.', 'Times match. Send the light.')
+              ? 'Times match. Send the light.'
               : get('mismatch')
-                ? tr(
-                    'Лучи не совпали. Задержи самый ранний источник.',
-                    'They missed. Delay the earliest source.',
-                  )
-                : tr(
-                    'Нажми на круглый источник. Каждый щелчок задержит его на один шаг.',
-                    'Tap a round source to delay it one beat.',
-                  )
+                ? 'They missed. Delay the earliest source.'
+                : 'Tap a round source to delay it one beat.'
     }
     for (const [i, cell] of board.entries()) {
       const type = a['tile.kind'][i]
@@ -368,15 +318,8 @@ export default function make(app) {
       cell.disabled = active
       if (cell.hidden) continue
       const position = cell.id.slice(5)
-      const name =
-        type === 1
-          ? tr('Зеркало', 'Mirror')
-          : type === 2
-            ? tr('Делитель', 'Splitter')
-            : colorNames[a['tile.target'][i]]
-      const action = source
-        ? tr('Задержка ', 'Delay ') + a['tile.delay'][i]
-        : tr('Повернуть', 'Turn')
+      const name = type === 1 ? 'Mirror' : type === 2 ? 'Splitter' : colorNames[a['tile.target'][i]]
+      const action = source ? 'Delay ' + a['tile.delay'][i] : 'Turn'
       const label = name + ' ' + position + ' · ' + action
       cell.setAttribute('aria-label', label)
       cell.title = label
@@ -386,11 +329,8 @@ export default function make(app) {
       else
         app.say(
           stage === 6
-            ? tr(
-                'Цвета совпали. Дальше нужно согласовать время.',
-                'Colours matched. Next, synchronise the pulses.',
-              )
-            : tr('Окна горят. Открой следующий зал.', 'All panes lit. Open the next chamber.'),
+            ? 'Colours matched. Next, synchronise the pulses.'
+            : 'All panes lit. Open the next chamber.',
         )
     }
     announced = won
@@ -405,14 +345,7 @@ export default function make(app) {
     if (e.turn(i)) {
       turnIndex = i
       turnTime = app.time
-      if (get('moves') === 257)
-        app.say(
-          tr(
-            'Игра продолжается. Можно отменить последние 256 ходов.',
-            'Keep playing. Undo retains the last 256 turns.',
-          ),
-          2750,
-        )
+      if (get('moves') === 257) app.say('Keep playing. Undo retains the last 256 turns.', 2750)
       highlight = 0
       sync()
     }
@@ -446,8 +379,8 @@ export default function make(app) {
       moves = get('moves'),
       par = get('perfect')
     const timed = !!get('timed')
-    const status = get('locked') + ' / ' + get('required') + tr(' окон', ' panes')
-    const line1 = tr('Ходов ', 'Turns ') + moves + '   ·   ' + tr('цель ', 'par ') + par
+    const status = get('locked') + ' / ' + get('required') + ' panes'
+    const line1 = 'Turns ' + moves + '   ·   par ' + par
     lesson.hidden = !phone || timed
     if (phone) {
       if (h - 7 * s > 280 && !timed) rose(g, w / 2, y - 119, 26, 8, gold, t * 0.04)
@@ -487,19 +420,10 @@ export default function make(app) {
       if (!timed) {
         const intro =
           stage < 2
-            ? tr(
-                ['Поверни зеркала.', 'Направь лучи', 'к окнам в тон.'],
-                ['Turn the mirrors.', 'Send each beam', 'to its own colour.'],
-              )
+            ? ['Turn the mirrors.', 'Send each beam', 'to its own colour.']
             : stage === 2 || stage === 4
-              ? tr(
-                  ['Смешивай лучи', 'в одном окне.', 'Цвет должен совпасть.'],
-                  ['Mix the beams', 'inside one pane.', 'Match its colour.'],
-                )
-              : tr(
-                  ['Двойное зеркало', 'пропускает луч', 'и отражает копию.'],
-                  ['A split mirror', 'passes a beam on', 'and reflects a copy.'],
-                )
+              ? ['Mix the beams', 'inside one pane.', 'Match its colour.']
+              : ['A split mirror', 'passes a beam on', 'and reflects a copy.']
         const rx = w - cx
         for (let j = 0; j < 3; j++)
           title(g, intro[j], rx, h / 2 - 130 + 29 * j, Math.min(21, x / 15), white, 'center')
@@ -648,9 +572,6 @@ export default function make(app) {
   }
   start(0)
   return {
-    language() {
-      sync()
-    },
     draw,
     update,
     pause(on) {

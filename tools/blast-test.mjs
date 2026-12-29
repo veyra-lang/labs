@@ -18,7 +18,7 @@ const browser = await engine.launch({
 })
 const failures = []
 mkdirSync('.tmp/blast', { recursive: true })
-async function run(w, h, ru, touch) {
+async function run(w, h, legacyLink, touch) {
   const page = await browser.newPage({
     viewport: { width: w, height: h },
     isMobile: touch,
@@ -36,7 +36,8 @@ async function run(w, h, ru, touch) {
       failures.push(m.text())
     }
   })
-  const label = engine.name() + (software ? '-software-' : '-') + w + (ru ? '-ru' : '-en')
+  const label =
+    engine.name() + (software ? '-software-' : '-') + w + (legacyLink ? '-legacy' : '-direct')
   const shot = id => page.screenshot({ path: '.tmp/blast/' + label + '-' + id + '.png' })
   const press = async id => (touch ? page.tap('#' + id) : page.click('#' + id))
   const hit = async (x = 0.5, y = 0.5) =>
@@ -91,7 +92,7 @@ async function run(w, h, ru, touch) {
     if (trouble.length) failures.push([w, h, key, trouble])
   }
   try {
-    await page.goto(root + 'd/islands/index.html?capture&lang=' + (ru ? 'ru' : 'en'))
+    await page.goto(root + 'd/islands/index.html?capture' + (legacyLink ? '&lang=zz' : ''))
     await page.waitForFunction(() => window.sample)
     await page.evaluate(() => document.fonts.ready)
     await shot('title')

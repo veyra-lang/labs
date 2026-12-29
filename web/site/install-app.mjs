@@ -12,9 +12,7 @@ function update() {
   const dev = byId('dev').checked
   const p = plan(info, selected, { peers, dev })
   byId('peer-option').hidden = !p.extras.length
-  byId('peer-list').textContent = p.extras
-    .map(key => (key === 'three' ? 'Three.js (three)' : key))
-    .join(', ')
+  byId('peer-list').textContent = p.extras.join(', ')
   byId('result').hidden = !selected.length
   byId('empty').hidden = !!selected.length
   byId('count').textContent =

@@ -4,7 +4,7 @@ import { queues, restore, slots, snapshot, valueChanges } from './data.mjs'
 
 export default function make(app) {
   document.body.classList.add('circuit')
-  const { a, e, tr, $, extra, get } = app
+  const { a, e, $, extra, get } = app
   const cases = queues(app)
   let index = 0,
     unit = 10,
@@ -109,27 +109,15 @@ export default function make(app) {
     const problem = j('fault')
     const start = j('start')
     const late = !!(problem & 2)
-    const details = tr(
-      'Перетащи пакет за номер или смести его на один шаг.',
-      'Drag a packet by its number or shift its start by one tick.',
-    )
+    const details = 'Drag a packet by its number or shift its start by one tick.'
     if (get('cost') < 0) {
       const held = Array.from({ length: get('queued') }, (_, i) => i)
         .filter(i => j('locked', i))
         .map(tag)
-      return [
-        tr('Расписание невозможно', 'No legal schedule'),
-        tr('Сними фиксацию. Проверь ', 'Release a pinned packet. Check ') + held.join(', ') + '.',
-      ]
+      return ['No legal schedule', 'Release a pinned packet. Check ' + held.join(', ') + '.']
     }
     if (!get('broken'))
-      return [
-        tr('Все пакеты доставлены', 'All packets delivered'),
-        tr(
-          'Нет конфликтов. Сохрани график для просмотра в GTKWave.',
-          'No conflicts. Save the trace to inspect it in GTKWave.',
-        ),
-      ]
+      return ['All packets delivered', 'No conflicts. Save the trace to inspect it in GTKWave.']
     if (problem & 4) {
       const other = Array.from({ length: get('queued') }, (_, i) => i).find(
         i =>
@@ -139,36 +127,19 @@ export default function make(app) {
       )
       const clash = Math.max(start, j('start', other))
       return [
-        tr('Конфликт на шаге ', 'Collision at tick ') + clash,
-        tr(
-          tag(index) + ' и ' + tag(other) + ' передают одновременно. ' + details,
-          tag(index) + ' and ' + tag(other) + ' are driving the same wire. ' + details,
-        ),
+        'Collision at tick ' + clash,
+        tag(index) + ' and ' + tag(other) + ' are driving the same wire. ' + details,
       ]
     }
     if (problem & 3)
       return [
-        tr('Пакет вне окна', 'Outside the window'),
+        'Outside the window',
         late
-          ? tr('Конец позже шага ', 'Finish by tick ') +
-            j('until') +
-            tr('. Сдвинь пакет влево.', '. Move this packet left.')
-          : tr('Слишком рано. Начни с шага ', 'Too early. Start at or after tick ') +
-            j('ready') +
-            '.',
+          ? 'Finish by tick ' + j('until') + '. Move this packet left.'
+          : 'Too early. Start at or after tick ' + j('ready') + '.',
       ]
-    if (problem & 8)
-      return [
-        tr('Нарушена очередь', 'Queue order broken'),
-        tr('Пакеты должны идти по порядку номеров.', 'Send the packets in numerical order.'),
-      ]
-    return [
-      tag(index) + tr(' доставлен', ' delivered'),
-      tr(
-        'Выбери следующий конфликт или включи подсказку.',
-        'Find the next issue or preview the repair.',
-      ),
-    ]
+    if (problem & 8) return ['Queue order broken', 'Send the packets in numerical order.']
+    return [tag(index) + ' delivered', 'Find the next issue or preview the repair.']
   }
   function update() {
     const n = get('queued'),
@@ -187,16 +158,16 @@ export default function make(app) {
     $('later').disabled = held || end === slots
     $('undo').disabled = !history.length
     $('pin').setAttribute('aria-pressed', String(held))
-    text('pin', held ? tr('Снять', 'Release') : tr('Закрепить', 'Pin'))
-    text('position-title', tag(index) + tr(' · старт ', ' · start ') + start)
+    text('pin', held ? 'Release' : 'Pin')
+    text('position-title', tag(index) + ' · start ' + start)
     $('machine').dataset.state = broken ? (cost < 0 ? 'blocked' : 'edit') : 'solved'
-    const suffix = tr(' Б', ' B')
+    const suffix = ' B'
     text('delivered', get('delivered') + ' / ' + get('total') + suffix)
     text(
       'bus-time',
       tag(index) + '   ' + start * unit + '–' + end * unit + ' ns   ·   ' + size + suffix,
     )
-    text('bus-range', tr('Окно ', 'Window ') + j('ready') + '–' + j('until'))
+    text('bus-range', 'Window ' + j('ready') + '–' + j('until'))
     if ($('tickets').childElementCount !== n) tickets()
     for (const [i, b] of [...$('tickets').children].entries()) {
       const bad = !!j('fault', i),
@@ -206,67 +177,52 @@ export default function make(app) {
       b.setAttribute('aria-pressed', String(i === index))
       const label =
         tag(i) +
-        tr(', старт ', ', starts at ') +
+        ', starts at ' +
         j('start', i) +
-        (bad ? tr(', ошибка', ', issue') : '') +
-        (locked ? tr(', закреплён', ', pinned') : '')
+        (bad ? ', issue' : '') +
+        (locked ? ', pinned' : '')
       b.setAttribute('aria-label', label)
       b.title = label
     }
     const [title, message] = feedback()
     text('bus-problem', title)
     text('bus-help', message)
-    text('fault', tr('Найти сбой', 'Next issue') + (broken ? ' · ' + broken : ''))
+    text('fault', 'Next issue' + (broken ? ' · ' + broken : ''))
     $('fault').disabled = !broken
     text(
       'cost',
       cost < 0
-        ? tr('Закреплённые пакеты мешают друг другу.', 'Some pinned requests cannot fit.')
+        ? 'Some pinned requests cannot fit.'
         : cost === 0
-          ? tr(
-              'Все старты в срок. Линия свободна ' + (slots - get('total')) + ' из 64 шагов.',
-              'Every request fits. The bus is free for ' + (slots - get('total')) + ' of 64 ticks.',
-            )
+          ? 'Every request fits. The bus is free for ' + (slots - get('total')) + ' of 64 ticks.'
           : showPlan
-            ? tr(
-                'Золотые метки — новые позиции. Сдвигов ',
-                'Gold marks show the plan. Total shift · ',
-              ) + cost
-            : tr('Пакетов к переносу · ', 'Move ') +
-              get('moved') +
-              tr('   ·   Сдвиг в шагах · ', ' packets. Total shift in ticks · ') +
-              cost,
+            ? 'Gold marks show the plan. Total shift · ' + cost
+            : 'Move ' + get('moved') + ' packets. Total shift in ticks · ' + cost,
     )
     $('preview').disabled = $('apply').disabled = cost <= 0
     $('preview').setAttribute('aria-pressed', String(showPlan && cost > 0))
-    text('preview', showPlan && cost > 0 ? tr('Скрыть', 'Hide plan') : tr('План', 'Preview'))
+    text('preview', showPlan && cost > 0 ? 'Hide plan' : 'Preview')
     paint(index, showPlan && cost > 0, unit)
   }
-  function language() {
+  function initLabels() {
     const select = $('pattern')
-    select.replaceChildren()
-    tr(
-      ['01   Одна линия', '02   Всплеск', '03   Очередь', '04   Фиксация'],
-      ['01   Shared wire', '02   Double write', '03   Queue order', '04   Deadlock'],
-    ).forEach((value, i) => select.add(new Option(value, String(i))))
-    select.setAttribute('aria-label', tr('Задача', 'Scenario'))
-    $('tickets').setAttribute('aria-label', tr('Пакеты по порядку', 'Packets in queue order'))
-    text('unit-title', tr('Шаг', 'Tick'))
-    text('bus-goal', tr('Два источника. Одна линия.', 'Two writers. One wire.'))
+    const names = ['01   Shared wire', '02   Double write', '03   Queue order', '04   Deadlock']
+    select.replaceChildren(...names.map((label, index) => new Option(label, index)))
+    select.setAttribute('aria-label', 'Scenario')
+    $('tickets').setAttribute('aria-label', 'Packets in queue order')
+    text('unit-title', 'Tick')
+    text('bus-goal', 'Two writers. One wire.')
     text(
       'bus-caption',
-      tr(
-        'Уложи пакеты в 64 шага. Красный отмечает ошибку, золотая черта сверху — окно передачи.',
-        'Fit all packets in 64 ticks. Red marks an error. The gold bracket shows when the selected packet can use the wire.',
-      ),
+      'Fit all packets in 64 ticks. Red marks an error. The gold bracket shows when the selected packet can use the wire.',
     )
-    text('apply', tr('Исправить', 'Apply plan'))
-    text('undo', tr('Отменить', 'Undo'))
-    text('open', tr('Открыть', 'Open'))
-    text('save', tr('Сохранить', 'Save JSON'))
-    text('export', tr('Сигналы VCD', 'Export VCD'))
-    $('earlier').setAttribute('aria-label', tr('−1, на один шаг раньше', '−1, one tick earlier'))
-    $('later').setAttribute('aria-label', tr('+1, на один шаг позже', '+1, one tick later'))
+    text('apply', 'Apply plan')
+    text('undo', 'Undo')
+    text('open', 'Open')
+    text('save', 'Save JSON')
+    text('export', 'Export VCD')
+    $('earlier').setAttribute('aria-label', '−1, one tick earlier')
+    $('later').setAttribute('aria-label', '+1, one tick later')
     update()
   }
   function startCase(which) {
@@ -342,23 +298,17 @@ export default function make(app) {
       remember(prior)
       update()
     } catch {
-      app.say(
-        tr(
-          'Открой расписание Pocket Circuit до 8 КиБ.',
-          'Choose a Pocket Circuit JSON file up to 8 KiB.',
-        ),
-      )
+      app.say('Choose a Pocket Circuit JSON file up to 8 KiB.')
     }
   }
   $('save').onclick = () =>
     download(JSON.stringify(shot(), null, 2) + '\n', 'shared-wire.json', 'application/json')
   $('export').onclick = () => download(valueChanges(a, unit), 'shared-wire.vcd', 'text/plain')
-  language()
+  initLabels()
   return {
     reset() {
       remember(shot())
       startCase(get('scenario'))
     },
-    language,
   }
 }

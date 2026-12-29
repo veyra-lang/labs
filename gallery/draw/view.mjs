@@ -30,7 +30,7 @@ const even = n => Math.round(n / 2) * 2
 const four = n => Math.round(n / 4) * 4
 export default function make(app) {
   document.body.classList.add('draft')
-  const { vm, e, a, g, tr, get } = app
+  const { vm, e, a, g, get } = app
   let drawing = [],
     active = [],
     links = [],
@@ -48,10 +48,7 @@ export default function make(app) {
     overlay = null,
     analysis = null,
     summaryButton = null
-  const labels = app.labels(
-    ['Овал', 'Прямоугольник', 'Ромб', 'Треугольник'],
-    ['Ellipse', 'Rectangle', 'Diamond', 'Triangle'],
-  )
+  const labels = ['Ellipse', 'Rectangle', 'Diamond', 'Triangle']
   function feed(item) {
     item.data.forEach(([x, y], i) => {
       a['pen.x'][i] = x
@@ -155,23 +152,13 @@ export default function make(app) {
     app.c.style.cursor = mode === 'move' ? 'move' : mode === 'wire' ? 'pointer' : 'crosshair'
     dirty = true
   }
-  const edit = app.button(
-    'edit',
-    () => tr('Двигать', 'Move'),
-    () => tool(mode === 'move' ? 'pen' : 'move'),
-  )
-  const wire = app.button(
-    'connect',
-    () => tr('Стрелка', 'Connect'),
-    () => tool(mode === 'wire' ? 'pen' : 'wire'),
-  )
+  const edit = app.button('edit', 'Move', () => tool(mode === 'move' ? 'pen' : 'move'))
+  const wire = app.button('connect', 'Connect', () => tool(mode === 'wire' ? 'pen' : 'wire'))
   const dlg = document.createElement('dialog')
   dlg.id = 'caption'
-  app.markup(
-    dlg,
-    tr => `<form method="dialog"><label>${tr('Подпись блока', 'Block label')} <input id="label" maxlength="28" autocomplete="off"></label>
-    <div><button type="button" id="cancel">${tr('Отмена', 'Cancel')}</button><button id="apply" class="action">${tr('Сохранить', 'Save')}</button></div></form>`,
-  )
+  dlg.innerHTML = `<form method="dialog"><label>Block label <input id="label" maxlength="28" autocomplete="off"></label>
+    <div><button type="button" id="cancel">Cancel</button><button id="apply" class="action">Save</button></div></form>`
+
   document.body.append(dlg)
   const input = dlg.querySelector('input')
   dlg.onkeydown = ev => ev.stopPropagation()
@@ -187,55 +174,39 @@ export default function make(app) {
       dirty = true
     }
   }
-  const editLabel = app.button(
-    'rename',
-    () => tr('Подпись', 'Label'),
-    () => {
-      input.value = drawing[focus].label
-      dlg.showModal()
-      input.select()
-    },
-  )
-  const trace = app.button(
-    'sketch',
-    () => tr('Эскиз', 'Ink'),
-    b => {
-      show = !show
-      b.classList.toggle('active', show)
-      b.setAttribute('aria-pressed', String(show))
-      dirty = true
-    },
-  )
-  const erase = app.button(
-    'erase',
-    () => tr('Удалить', 'Delete'),
-    () => {
-      if (focus < 0) return
-      remember()
-      drawing.splice(focus, 1)
-      links = links
-        .filter(o => o.src !== focus && o.dst !== focus)
-        .map(({ src, dst }) => ({
-          src: src > focus ? src - 1 : src,
-          dst: dst > focus ? dst - 1 : dst,
-        }))
-      from = -1
-      sync()
-      change(drawing.length - 1)
-    },
-  )
-  app.button(
-    'blank',
-    () => tr('Очистить', 'Clear'),
-    () => {
-      if (drawing.length) remember()
-      drawing = []
-      links = []
-      tool('pen')
-      sync()
-      change(-1)
-    },
-  )
+  const editLabel = app.button('rename', 'Label', () => {
+    input.value = drawing[focus].label
+    dlg.showModal()
+    input.select()
+  })
+  const trace = app.button('sketch', 'Ink', b => {
+    show = !show
+    b.classList.toggle('active', show)
+    b.setAttribute('aria-pressed', String(show))
+    dirty = true
+  })
+  const erase = app.button('erase', 'Delete', () => {
+    if (focus < 0) return
+    remember()
+    drawing.splice(focus, 1)
+    links = links
+      .filter(o => o.src !== focus && o.dst !== focus)
+      .map(({ src, dst }) => ({
+        src: src > focus ? src - 1 : src,
+        dst: dst > focus ? dst - 1 : dst,
+      }))
+    from = -1
+    sync()
+    change(drawing.length - 1)
+  })
+  app.button('blank', 'Clear', () => {
+    if (drawing.length) remember()
+    drawing = []
+    links = []
+    tool('pen')
+    sync()
+    change(-1)
+  })
   function restoreSheet(before) {
     upload++
     if (before.model) {
@@ -253,13 +224,9 @@ export default function make(app) {
     change(before.focus)
     undo.disabled = !history.length
   }
-  const undo = app.button(
-    'undo',
-    () => tr('Назад', 'Undo'),
-    () => {
-      if (history.length) restoreSheet(history.pop())
-    },
-  )
+  const undo = app.button('undo', 'Undo', () => {
+    if (history.length) restoreSheet(history.pop())
+  })
   app.button(
     'export',
     'SVG ↓',
@@ -269,29 +236,20 @@ export default function make(app) {
     },
     'action',
   )
-  app.button(
-    'weights',
-    () => tr('Модель ↓', 'Model ↓'),
-    () => download(saveWeights(vm, 'Sketch'), 'shapes.vyn'),
-  )
-  app.upload(
-    'loadModel',
-    () => tr('Модель…', 'Model…'),
-    '.vyn',
-    async f => {
-      const token = ++upload
-      if (f.size > 100000) throw Error('Oversize model')
-      const bytes = new Uint8Array(await f.arrayBuffer())
-      if (token !== upload) return
-      if (bytes[4] !== 32) throw Error(tr('Выбери модель в формате f32', 'Choose an f32 model'))
-      const before = checkpoint(true)
-      loadWeights(vm, 'Sketch', bytes)
-      e.corrections.value = 0
-      remember(before)
-      change(focus)
-      app.say(tr('Модель загружена', 'Model loaded'))
-    },
-  )
+  app.button('weights', 'Model ↓', () => download(saveWeights(vm, 'Sketch'), 'shapes.vyn'))
+  app.upload('loadModel', 'Model…', '.vyn', async f => {
+    const token = ++upload
+    if (f.size > 100000) throw Error('Oversize model')
+    const bytes = new Uint8Array(await f.arrayBuffer())
+    if (token !== upload) return
+    if (bytes[4] !== 32) throw Error('Choose an f32 model')
+    const before = checkpoint(true)
+    loadWeights(vm, 'Sketch', bytes)
+    e.corrections.value = 0
+    remember(before)
+    change(focus)
+    app.say('Model loaded')
+  })
   function appendExit(src) {
     const w = 208,
       h = 96
@@ -302,7 +260,7 @@ export default function make(app) {
       0.5 + 0.5 * Math.cos((i * Math.PI) / 36),
       0.5 + 0.5 * Math.sin((i * Math.PI) / 36),
     ])
-    const item = { x, y, w, h, k: 0, label: tr('Выход', 'End'), data }
+    const item = { x, y, w, h, k: 0, label: 'End', data }
     const dst = drawing.length
     if (!put(dst, item)) return -1
     remember()
@@ -327,7 +285,7 @@ export default function make(app) {
       dirty = true
     },
   })
-  const showPaths = app.button('paths', () => tr('Пути', 'Paths'), paths)
+  const showPaths = app.button('paths', 'Paths', paths)
   const project = projectPanel(app, {
     capture: () => checkpoint(true),
     restore(data) {
@@ -335,7 +293,7 @@ export default function make(app) {
       restoreSheet(data)
     },
   })
-  app.button('sheet-file', () => tr('Проект', 'Project'), project)
+  app.button('sheet-file', 'Project', project)
   function reset() {
     upload++
     e.train(2800)
@@ -353,10 +311,10 @@ export default function make(app) {
     trace.classList.add('active')
     trace.setAttribute('aria-pressed', 'true')
     for (const [k, x, y, w, h, label] of [
-      [0, 76, 108, 264, 156, tr('Идея', 'Idea')],
-      [1, 472, 92, 288, 188, tr('Черновик', 'Draft')],
-      [2, 850, 338, 288, 240, tr('Готово?', 'Ready?')],
-      [3, 216, 456, 328, 252, tr('Правки', 'Revise')],
+      [0, 76, 108, 264, 156, 'Idea'],
+      [1, 472, 92, 288, 188, 'Draft'],
+      [2, 850, 338, 288, 240, 'Ready?'],
+      [3, 216, 456, 328, 252, 'Revise'],
     ]) {
       e.sample(k, 0.08)
       const data = Array.from({ length: 72 }, (_, i) => [a['pen.x'][i], a['pen.y'][i]])
@@ -456,25 +414,19 @@ export default function make(app) {
       }
     }
     if (!drawing.length && !active.length)
-      title(g, tr('Нарисуй фигуру', 'Draw a shape'), WIDTH / 2, HEIGHT / 2, 77, navy, 'center')
+      title(g, 'Draw a shape', WIDTH / 2, HEIGHT / 2, 77, navy, 'center')
     if (active.length) line(g, active, navy, 3 / scale)
     g.restore()
     const l = phone ? u : u + pw + 46,
       y = phone ? v + ph + 14 : v
     if (!phone) {
-      title(g, tr('Чертёжная', 'Shape School'), l, y + 45, 46, navy)
-      if (tr(true, false)) title(g, 'доска', l, y + 88, 45, navy)
+      title(g, 'Shape School', l, y + 45, 46, navy)
     }
     const dy = phone ? y + 12 + spare * 0.11 : y + 146
     const count = get('corrections')
     mono(
       g,
-      tr('Блоки ', 'Blocks ') +
-        drawing.length +
-        tr(' · стрелки ', ' · links ') +
-        links.length +
-        tr(' · правки ', ' · edits ') +
-        count,
+      'Blocks ' + drawing.length + ' · links ' + links.length + ' · edits ' + count,
       l,
       dy,
       phone ? 15 : 13,
@@ -485,7 +437,7 @@ export default function make(app) {
       const row = dy + (phone ? 26 + spare * 0.08 : 53) + i * (phone ? 23 + spare * 0.11 : 48)
       const num = focus < 0 ? 0 : a.guess[i]
       txt(g, labels[i], l, row, 15, palette[i])
-      const offset = tr(153, 101),
+      const offset = 101,
         rw = span - offset - 49
       rect(g, l + offset, row - 4, rw, 8, '#cbd4da', 4)
       if (num > 0.005) rect(g, l + offset, row - 4, rw * num, 8, palette[i], 4)
@@ -493,25 +445,13 @@ export default function make(app) {
     }
     const lines =
       mode === 'wire'
-        ? tr(
-            [
-              from < 0 ? 'Выбери начальный блок.' : 'Теперь выбери конечный блок.',
-              'Повтори пару, чтобы убрать стрелку.',
-            ],
-            [
-              from < 0 ? 'Select the starting block.' : 'Now select the destination.',
-              'Repeat a pair to remove its arrow.',
-            ],
-          )
+        ? [
+            from < 0 ? 'Select the starting block.' : 'Now select the destination.',
+            'Repeat a pair to remove its arrow.',
+          ]
         : mode === 'move'
-          ? tr(
-              ['Перетащи блок или правый нижний угол.', 'Стрелки обойдут остальные блоки.'],
-              ['Drag a block or its lower right handle.', 'Arrows route around the other blocks.'],
-            )
-          : tr(
-              ['Нарисуй фигуру одним жестом.', 'Исправь ответ или добавь стрелку.'],
-              ['Draw in one stroke.', 'Correct the shape or connect two blocks.'],
-            )
+          ? ['Drag a block or its lower right handle.', 'Arrows route around the other blocks.']
+          : ['Draw in one stroke.', 'Correct the shape or connect two blocks.']
     const hintY = dy + (phone ? 121 + spare * 0.48 : 254)
     lines.forEach((s, i) => txt(g, s, l, hintY + i * (phone ? 20 : 26), 15, navy))
     summaryButton = null
@@ -522,16 +462,16 @@ export default function make(app) {
       const blocked = overlay ? !overlay.path.length : summary.stranded > 0
       const label = overlay
         ? overlay.path.length
-          ? tr('Переходов · ', 'Steps · ') + (overlay.path.length - 1)
-          : tr('Пути нет', 'No path')
+          ? 'Steps · ' + (overlay.path.length - 1)
+          : 'No path'
         : blocked
-          ? tr('Без выхода · ', 'No exit · ') + summary.stranded + ' / ' + drawing.length
-          : tr('Выходов · ', 'Ends · ') + summary.exits
+          ? 'No exit · ' + summary.stranded + ' / ' + drawing.length
+          : 'Ends · ' + summary.exits
       rect(g, l, py - 16, span, 34, blocked ? '#f8e8d0' : '#d7efe5', 6)
       txt(g, label, l + 10, py + 1, phone ? 15 : 13, blocked ? '#87421b' : '#165a48')
       txt(
         g,
-        overlay ? tr('Закрыть маршрут', 'Hide route') : tr('Проверить пути', 'Check paths'),
+        overlay ? 'Hide route' : 'Check paths',
         l + span - 10,
         py + 1,
         phone ? 15 : 12,
@@ -572,7 +512,7 @@ export default function make(app) {
       }
       const i = links.findIndex(o => o.src === from && o.dst === id)
       if (i < 0 && links.length >= 192) {
-        app.say(tr('Лимит в 192 стрелки', 'Up to 192 links'))
+        app.say('Up to 192 links')
         return
       }
       remember()
@@ -648,7 +588,7 @@ export default function make(app) {
       return
     }
     if (drawing.length >= 96) {
-      app.say(tr('На листе уже 96 фигур', 'This page holds 96 shapes'))
+      app.say('This page holds 96 shapes')
       return
     }
     const w = four(clamp(width, 32, 1160)),
@@ -672,9 +612,7 @@ export default function make(app) {
     const item = { x, y, w, h, data, label: '' }
     item.k = feed(item)
     if (!put(drawing.length, item)) {
-      app.say(
-        tr('Оставь место между блоками для стрелок.', 'Leave space between blocks for connectors.'),
-      )
+      app.say('Leave space between blocks for connectors.')
       change(focus)
       return
     }
@@ -685,9 +623,6 @@ export default function make(app) {
   }
   reset()
   return {
-    language() {
-      dirty = true
-    },
     draw,
     press,
     move: drag,

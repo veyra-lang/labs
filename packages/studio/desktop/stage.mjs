@@ -24,10 +24,10 @@ const observationNames = [
   'closed',
 ]
 const labels = {
-  score: 'Score|Очки',
-  lights: 'Lights|Огни',
-  required: 'Goal|Цель',
-  falls: 'Falls|Падения',
+  score: 'Score',
+  lights: 'Lights',
+  required: 'Goal',
+  falls: 'Falls',
 }
 
 function packGeometry(art) {
@@ -71,8 +71,8 @@ function metadata(level, nodes, values, details, collect) {
   ]
   const instructions =
     mode === '2d'
-      ? 'A and D move. Hold Space to jump higher.|A и D для движения. Зажми пробел для высокого прыжка.'
-      : 'Move with WASD or arrows. Hold Space to jump higher.|Двигайся на WASD или стрелках. Зажми пробел для высокого прыжка.'
+      ? 'A and D move. Hold Space to jump higher.'
+      : 'Move with WASD or arrows. Hold Space to jump higher.'
   const body = {
     renderer: 'stage',
     name,
@@ -83,7 +83,7 @@ function metadata(level, nodes, values, details, collect) {
     values,
     geometry: details,
     instructions,
-    goal: 'Collect the lights and enter the gate.|Собери огни и войди в ворота.',
+    goal: 'Collect the lights and enter the gate.',
     width: 1280,
     height: 720,
     hz: stepRate,

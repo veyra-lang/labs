@@ -28,7 +28,7 @@ async function inspectTiming(p, hit, stage, mobile, original, at, shot) {
     }
     await ready()
     const title = await p.locator('#ptRecording').textContent()
-    assert.match(title, pinned ? /Pinned run|Закреплённая запись/ : /Current run|Своя попытка/)
+    assert.match(title, pinned ? /Pinned run/ : /Current run/)
     assert(title.includes(String(at)))
     await p.locator('#ptSpacing').selectOption('1')
     await ready()
@@ -65,20 +65,20 @@ async function inspectTiming(p, hit, stage, mobile, original, at, shot) {
 }
 
 async function linkedReplay(p, url, hit, mobile) {
-  const language = mobile ? 'ru' : 'en'
+  const suffix = mobile ? '/en' : ''
   // Disable the preference that normally pauses our test fixture. A link
   // has to pause itself, even with autoplay enabled.
   await p.emulateMedia({ reducedMotion: 'no-preference' })
   const tick = async () => Number(await p.inputValue('#seek'))
   const visit = async (id, n) => {
-    const address = url + '#' + id + '/' + language + '/tick/' + n
+    const address = url + '#' + id + suffix + '/tick/' + n
     await p.goto(address)
     await p.locator('[data-key=' + id + '][aria-pressed=true]').waitFor()
     await p.locator('.preview[data-running=false]').waitFor()
   }
   await visit('orchard', 123)
   assert.equal(await tick(), 123)
-  assert.match(await p.locator('#state').innerText(), /Paused|Пауза/)
+  assert.match(await p.locator('#state').innerText(), /Paused/)
   assert.match(await p.locator('#hint').innerText(), /123/)
   assert.match(p.url(), /\/tick\/123$/)
   await p.waitForTimeout(140)
@@ -114,11 +114,16 @@ async function linkedReplay(p, url, hit, mobile) {
   await visit('tidepost', 7200)
   await p
     .locator('#state')
-    .filter({ hasText: /Completed|Успех/ })
+    .filter({ hasText: /Completed/ })
     .waitFor()
   assert.equal(await tick(), 7200)
-  await hit('#locale')
-  assert.match(p.url(), /\/tick\/7200$/)
+  await p.reload()
+  await p
+    .locator('#state')
+    .filter({ hasText: /Completed/ })
+    .waitFor()
+  assert.equal(await tick(), 7200)
+  assert.match(p.url(), /#tidepost\/tick\/7200$/)
   await hit('#interact')
   await p.locator('#take').waitFor()
   assert.equal(await tick(), 7200)
@@ -173,8 +178,15 @@ for (const browser of [chromium, webkit]) {
         p.screenshot({ path: out + '/' + label + '-' + key + '.png', fullPage: true })
       try {
         const url = home + 'studio/start.html'
-        await p.goto(url + '#orchard/' + (mobile ? 'ru' : 'en'))
+        await p.goto(url + '#orchard' + (mobile ? '/en' : ''))
         await p.locator('#view canvas').waitFor()
+        for (const selector of ['#recent', '#open', '#manual']) {
+          const control = p.locator(selector)
+          if (await control.isVisible()) {
+            const box = await control.boundingBox()
+            assert.ok(box && box.height >= 44, selector + ' should be easy to tap at ' + width)
+          }
+        }
         await p.evaluate(axe)
         const problems = await p.evaluate(async () =>
           (
@@ -189,7 +201,7 @@ for (const browser of [chromium, webkit]) {
           await p.locator('#seek').press('End')
           await p
             .locator('#state')
-            .filter({ hasText: /Completed|Успех/ })
+            .filter({ hasText: /Completed/ })
             .waitFor()
           assert.equal(await p.locator('#status').isVisible(), false)
           assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
@@ -209,15 +221,10 @@ for (const browser of [chromium, webkit]) {
             .filter({ hasText: /\d+\/\d+/ })
             .waitFor()
           const expected = {
-            tidepost: [
-              /Time left|До финиша/,
-              /Mail 0\/8|Письма 0\/8/,
-              /Hull|Корпус/,
-              /Boost 100%|Рывок 100%/,
-            ],
-            sparks: [/Light every stud|Зажги все кнопки/, /0\/5/],
-            prism: [/Match colours|Совмести цвета/, /0\/3/, /Turns 0|Ходы 0/],
-          }[id] ?? [/Reach the gate|Доберись до ворот/, /0\/3/]
+            tidepost: [/Time left/, /Mail 0\/8/, /Hull/, /Boost 100%/],
+            sparks: [/Light every stud/, /0\/5/],
+            prism: [/Match colours/, /0\/3/, /Turns 0/],
+          }[id] ?? [/Reach the gate/, /0\/3/]
           const progress = await mission.innerText()
           for (const word of expected) assert.match(progress, word)
           assert(
@@ -254,8 +261,8 @@ for (const browser of [chromium, webkit]) {
         await hit('#recent')
         await p.locator('#projects[open]').waitFor()
         await hit('#close')
-        await hit('#locale')
-        await hit('#locale')
+        assert.equal(await p.locator('#locale').count(), 0)
+        assert.equal(await p.locator('html').getAttribute('lang'), 'en')
         for (const [id, type] of [
           ['orchard', 'stage'],
           ['tidepost', 'game'],
@@ -311,6 +318,13 @@ for (const browser of [chromium, webkit]) {
           await hit(type === 'stage' ? '.brand' : '.wordmark')
           await p.waitForURL(/studio\/start.html/)
           await p.locator('#view canvas').waitFor()
+          for (const selector of ['#recent', '#open', '#manual']) {
+            const control = p.locator(selector)
+            if (await control.isVisible()) {
+              const box = await control.boundingBox()
+              assert.ok(box && box.height >= 44, selector + ' should be easy to tap at ' + width)
+            }
+          }
         }
         if ([320, 1440].includes(width)) await linkedReplay(p, url, hit, mobile)
         console.log(

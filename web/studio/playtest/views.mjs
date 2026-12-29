@@ -25,10 +25,7 @@ export function preview({ project, tr, renderer, request, error }) {
   let frame = 0,
     startedAt,
     from
-  const scene = [
-    renderer($('ptOriginal'), tr('Original|Исходная')),
-    renderer($('ptVariant'), tr('Variant|Вариант')),
-  ]
+  const scene = [renderer($('ptOriginal'), 'Original'), renderer($('ptVariant'), 'Variant')]
   const chart = $('ptPlot'),
     mode = $('ptView'),
     slider = $('ptSeek')
@@ -39,13 +36,7 @@ export function preview({ project, tr, renderer, request, error }) {
     text('ptValueB', displayed(row.after[cursor]))
     text(
       'ptTime',
-      tr('Tick |Шаг ') +
-        cursor +
-        ' / ' +
-        report.ticks +
-        ' · ' +
-        (cursor / hz).toFixed(2) +
-        tr(' s| с'),
+      'Tick ' + cursor + ' / ' + report.ticks + ' · ' + (cursor / hz).toFixed(2) + ' s',
     )
     if (mode.value === 'field') plot(chart, row, cursor, report.first)
     else paintPath(chart, paths[+mode.value], cursor, project)
@@ -81,7 +72,7 @@ export function preview({ project, tr, renderer, request, error }) {
   function pause() {
     cancelAnimationFrame(frame)
     frame = 0
-    text('ptWatch', tr('Play|Смотреть'))
+    text('ptWatch', 'Play')
     $('ptWatch').setAttribute('aria-pressed', 'false')
   }
   function suspend() {
@@ -117,7 +108,7 @@ export function preview({ project, tr, renderer, request, error }) {
     startedAt = performance.now()
     from = cursor >= report.ticks ? 0 : cursor
     if (from === 0) seek(0)
-    text('ptWatch', tr('Pause|Пауза'))
+    text('ptWatch', 'Pause')
     $('ptWatch').setAttribute('aria-pressed', 'true')
     frame = requestAnimationFrame(advance)
   }
@@ -171,11 +162,7 @@ export function preview({ project, tr, renderer, request, error }) {
       for (const [i, path] of paths.entries())
         mode.add(
           new Option(
-            project.objects
-              ? paths.length === 1
-                ? tr('Path|Траектория')
-                : tr('Path · |Путь · ') + path.name
-              : path.name,
+            project.objects ? (paths.length === 1 ? 'Path' : 'Path · ' + path.name) : path.name,
             String(i),
           ),
         )
@@ -183,12 +170,7 @@ export function preview({ project, tr, renderer, request, error }) {
       mode.hidden = !paths.length
       mode.value = paths.length ? '0' : 'field'
       slider.max = String(report.ticks)
-      text(
-        'ptFirst',
-        report.first === null
-          ? tr('No difference|Без отличий')
-          : tr('First change · |Разница · ') + report.first,
-      )
+      text('ptFirst', report.first === null ? 'No difference' : 'First change · ' + report.first)
       $('ptFirst').disabled = report.first === null
       $('ptBegin').disabled = report.input === null
       let at = report.tracks.find(t => t.key === field.id)?.first ?? report.first ?? report.ticks

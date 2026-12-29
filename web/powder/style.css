@@ -195,12 +195,9 @@ dialog {
 }
 .hero h1 {
   font: 400 clamp(37px, 4.4vw, 63px)/0.98 var(--display);
-  letter-spacing: -0.048em;
+  letter-spacing: -0.025em;
   color: var(--navy);
   text-wrap: balance;
-}
-:lang(ru) .hero h1 {
-  font-size: clamp(30px, 3.55vw, 47px);
 }
 .hero h1:before {
   content: '';
@@ -323,7 +320,7 @@ input[type='range'] {
   touch-action: none;
 }
 #inspect {
-  margin-block: -6px 6px;
+  margin-block: 0 6px;
 }
 #hud {
   position: absolute;
@@ -697,12 +694,18 @@ dialog {
   max-height: 90dvh;
   overflow: auto;
   overscroll-behavior: contain;
+  scroll-padding-top: 76px;
 }
 dialog::backdrop {
   background: #1326419c;
 }
 dialog header {
-  margin-bottom: 13px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 14px 10px;
+  margin-bottom: 6px;
+  background: var(--paper);
 }
 dialog p,
 dd {
@@ -761,14 +764,6 @@ pre {
     monospace;
   color: #a1391e;
   margin-block: 10px;
-}
-#copy {
-  margin-top: 8px;
-}
-#code-note {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  user-select: text;
 }
 @media (max-width: 1020px) and (min-width: 761px) {
   .sheet,
@@ -995,14 +990,10 @@ pre {
     right: var(--pad);
     text-align: left;
   }
-  .hero h1,
-  :lang(ru) .hero h1 {
+  .hero h1 {
     font-size: clamp(35px, 8.6vw, 51px);
     line-height: 1;
-    letter-spacing: -0.043em;
-  }
-  :lang(ru) .hero h1 {
-    font-size: clamp(28px, 6.6vw, 40px);
+    letter-spacing: -0.025em;
   }
   .hero h1:before {
     display: none;
@@ -1201,9 +1192,6 @@ pre {
     padding-inline: 7px;
     font-size: 12px;
   }
-  .hero h1:lang(ru) {
-    font-size: 26px;
-  }
   .hero p {
     font-size: 13px;
     max-width: 92%;
@@ -1290,12 +1278,8 @@ pre {
     max-height: calc(100dvh - 80px);
     width: min(47vw, 350px);
   }
-  .hero h1,
-  .hero h1:lang(ru) {
+  .hero h1 {
     font-size: 26px;
-  }
-  .hero h1:lang(ru) {
-    font-size: 20px;
   }
   .hero h1:before {
     display: none;
@@ -1417,7 +1401,7 @@ pre {
     width: min(60vw, 340px);
   }
 }
-@media (max-height: 360px) and(max-width:570px) {
+@media (max-height: 360px) and (max-width: 570px) {
   .hero h1 {
     font-size: 24px;
   }
@@ -1572,5 +1556,35 @@ pre {
 @media (max-height: 469px) {
   #toast {
     top: var(--safeT);
+  }
+}
+
+dialog#dialog {
+  padding-top: 0;
+}
+@media (max-height: 469px) {
+  dialog header {
+    padding-block: 7px;
+  }
+  dialog {
+    scroll-padding-top: 56px;
+  }
+}
+@media (pointer: coarse) and (hover: none) {
+  #pads kbd {
+    display: none;
+  }
+  #pads span {
+    font-size: 13px;
+  }
+  #pads button {
+    min-height: 52px;
+  }
+  #topic {
+    font-size: 16px;
+  }
+  #inspect,
+  #cursor {
+    min-height: 38px;
   }
 }

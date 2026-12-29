@@ -1,7 +1,8 @@
 // No Node imports, source transformation or eval. A compiler instance owns
 // its reusable arenas. Copy the completed module before the next build.
 export const compilerLimits = Object.freeze({
-  input: 1 << 20,
+  input: 2 << 20,
+  tokens: 393216,
   output: 8 << 20,
   defaultStorage: 256 << 20,
   maximumStorage: 0x7fff0000,
@@ -98,6 +99,8 @@ export function createCompiler(binary) {
   const module = binary instanceof WebAssembly.Module ? binary : new WebAssembly.Module(binary)
   const {
     memory,
+    inputCapacity,
+    outputCapacity,
     compile,
     agentSet,
     agentFile,
@@ -119,15 +122,21 @@ export function createCompiler(binary) {
     headerOffset,
     copyManifest: copyDescription,
   } = new WebAssembly.Instance(module).exports
+  // Old bootstrap modules have a fixed 1 MiB input. A module tells us its
+  // own boundaries so a larger compiler never borrows a smaller one's offset.
+  const sourceBytes = inputCapacity ? inputCapacity() : 1 << 20
+  const emittedBytes = outputCapacity ? outputCapacity() : 8 << 20
   if (
     !(memory instanceof WebAssembly.Memory) ||
     typeof compile !== 'function' ||
     typeof errorOffset !== 'function' ||
-    memory.buffer.byteLength < compilerLimits.input + compilerLimits.output
+    sourceBytes <= 0 ||
+    emittedBytes <= 0 ||
+    memory.buffer.byteLength < sourceBytes + emittedBytes
   )
     throw new TypeError('Expected the veyrac compiler module.')
-  const input = new Uint8Array(memory.buffer, 0, compilerLimits.input)
-  const output = new Uint8Array(memory.buffer, compilerLimits.input, compilerLimits.output)
+  const input = new Uint8Array(memory.buffer, 0, sourceBytes)
+  const output = new Uint8Array(memory.buffer, sourceBytes, emittedBytes)
   const encoder = new TextEncoder()
   // The compiler owns the token boundaries, visible names and suggestions.
   // Read its diagnostic before another request reuses the output arena.
@@ -271,6 +280,14 @@ export function createCompiler(binary) {
     if (n === 0 || n > output.length) throw new Error('Invalid compiler output length.')
     return output.subarray(0, n)
   }
+  function manifest() {
+    if (!copyDescription) throw new TypeError('This compiler cannot return detached metadata.')
+    const n = copyDescription()
+    if (n === -8016) throw Error('Copy metadata immediately after the associated build.')
+    if (n < 0) throw diagnostic(-n, errorOffset(), '<source>')
+    if (n === 0 || n > output.length) throw Error('Invalid metadata length.')
+    return JSON.parse(new TextDecoder().decode(output.subarray(0, n)))
+  }
   return Object.freeze({
     workspaceBytes: memory.buffer.byteLength,
     // The Veyra compiler owns all declaration boundaries, name bindings,
@@ -307,7 +324,7 @@ export function createCompiler(binary) {
           throw TypeError('Use well-formed source within the compiler limit.')
         const { read, written } = encoder.encodeInto(text, input)
         if (read !== text.length)
-          throw RangeError('Keep the combined UTF-8 input at or below 1 MiB.')
+          throw RangeError('Keep the combined UTF-8 input at or below ' + input.length + ' bytes.')
         return written
       }
       agentSet(0, 0)
@@ -322,7 +339,8 @@ export function createCompiler(binary) {
         names.add(item.name)
         if (units.length) size += 3
         const n = fill(item.source)
-        if (size + n > input.length) throw RangeError('Keep the ordered source files within 1 MiB.')
+        if (size + n > input.length)
+          throw RangeError('Keep the ordered source files within ' + input.length + ' bytes.')
         if (agentFile(fill(item.name), n) !== 0)
           throw RangeError('Choose a short, distinct file name.')
         units.push({ name: item.name, start: size })
@@ -407,14 +425,13 @@ export function createCompiler(binary) {
     inspect(source, options = {}) {
       return JSON.parse(new TextDecoder().decode(emit(source, options.native ? 5 : 4, options)))
     },
-    copyManifest() {
-      if (!copyDescription) throw new TypeError('This compiler cannot return native metadata.')
-      const n = copyDescription()
-      if (n === -8016)
-        throw Error('Read native metadata immediately after emitting C or a library.')
-      if (n < 0) throw diagnostic(-n, errorOffset(), '<source>')
-      if (n === 0 || n > output.length) throw Error('Invalid native metadata length.')
-      return JSON.parse(new TextDecoder().decode(output.subarray(0, n)))
+    copyManifest: manifest,
+    compileDetached(source, options = {}) {
+      if (options.tests || options.debug || options.record || options.metadata)
+        throw new TypeError('Use compile with embedded metadata for tests, traces and recording.')
+      const bytes = emit(source, 7, options).slice()
+      if (!WebAssembly.validate(bytes)) throw new Error('Compiler produced invalid WebAssembly.')
+      return { bytes, engine: 'veyrac', manifest: manifest() }
     },
     emitLibrary(source, options = {}) {
       if (!headerOffset) throw new TypeError('This compiler cannot emit a native library.')

@@ -24,14 +24,11 @@ const tape =
   '<svg viewBox="0 0 36 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="1" width="34" height="22" rx="2"/><circle cx="10" cy="12" r="4"/><circle cx="26" cy="12" r="4"/><path d="M7 5H29M12 17H24"/></svg>'
 
 export default async function make(app) {
-  const { a, e, get, tr, $, extra, c, keys } = app
+  const { a, e, get, $, extra, c, keys } = app
   document.body.classList.add('maze')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const labels = app.labels(
-    ['Вперёд', 'Направо', 'Разворот', 'Налево'],
-    ['Forward', 'Right', 'Turn back', 'Left'],
-  )
-  const directions = app.labels(['С', 'В', 'Ю', 'З'], ['N', 'E', 'S', 'W'])
+  const labels = ['Forward', 'Right', 'Turn back', 'Left']
+  const directions = ['N', 'E', 'S', 'W']
   const action = (id, key, label) =>
     '<button type="button" id="' +
     id +
@@ -46,13 +43,11 @@ export default async function make(app) {
     '</span></button>'
   const actions = ['advance', 'rightTurn', 'turnBack', 'leftTurn']
   const movement = [3, 0, 1, 2].map(n => action(actions[n], n, labels[n])).join('')
-  app.markup(
-    extra,
-    tr => `
+  extra.innerHTML = `
     <div id="camcorder">
       <div id="camTop">
-        <button id="vhs" aria-description="${tr('Помехи видеокассеты', 'Tape distortion')}"><i></i><b>REC</b> <time id="filmTime">00:00:00</time></button>
-        <div id="tapes" role="img" aria-label="${tr('Найдено кассет', 'Tapes found')}">
+        <button id="vhs" aria-description="Tape distortion"><i></i><b>REC</b> <time id="filmTime">00:00:00</time></button>
+        <div id="tapes" role="img" aria-label="Tapes found">
           ${[1, 2, 3].map(n => '<i>' + tape + '</i>').join('')}<b id="tally"></b>
         </div>
       </div>
@@ -64,9 +59,9 @@ export default async function make(app) {
         <div id="transport">
           <div id="moveCluster">${movement}</div>
           <div id="toolCluster">
-            ${action('chalk', 'mark', tr('Метка', 'Mark'))}
-            ${action('floorPlan', 'map', tr('План', 'Map'))}
-            ${action('guide', 'guide', tr('Путь', 'Route'))}
+            ${action('chalk', 'mark', 'Mark')}
+            ${action('floorPlan', 'map', 'Map')}
+            ${action('guide', 'guide', 'Route')}
           </div>
         </div>
       </div>
@@ -75,50 +70,50 @@ export default async function make(app) {
     </div>
     <div id="evacuation" hidden>
       <span id="logNumber"></span>
-      <h1>${tr('Лифт поднялся', 'Back upstairs')}</h1>
-      <p>${tr('Все три кассеты у тебя. Этаж остался внизу.', 'All three tapes recovered. The floor is behind you.')}</p>
+      <h1>Back upstairs</h1>
+      <p>All three tapes recovered. The floor is behind you.</p>
       <dl id="reading"></dl>
-      <button id="nextFloor">${tr('Другой этаж', 'Another floor')}</button>
-      <button id="savePlan">${tr('Сохранить план', 'Save floor plan')} ↓</button>
+      <button id="nextFloor">Another floor</button>
+      <button id="savePlan">Save floor plan ↓</button>
     </div>
     <dialog id="notebook" aria-labelledby="planTitle">
       <div class="paperHead">
-        <strong id="planTitle">${tr('Записная книжка', 'Field notebook')}</strong>
-        <button id="closeMap" aria-label="${tr('Закрыть', 'Close')}">${glyph('close')}</button>
+        <strong id="planTitle">Field notebook</strong>
+        <button id="closeMap" aria-label="Close">${glyph('close')}</button>
       </div>
       <div id="paperBody">
         <div id="myMap"></div>
         <div id="mapInstructions">
           <p id="mapProgress"></p>
           <div class="mapActions">
-            <button id="resumeWalk">${tr('Вернуться', 'Keep walking')}</button>
-            <button id="editFloor">${tr('Другой этаж', 'Change floor')}</button>
+            <button id="resumeWalk">Keep walking</button>
+            <button id="editFloor">Change floor</button>
           </div>
-          <details id="planGuide"><summary>${tr('Обозначения и управление', 'Map and controls')}</summary>
-          <p>${tr('Ищи кассеты под лампами. После каждой находки проходы сдвигаются. Красная стрелка на полу укажет, куда ты смотрел, когда оставил метку.', 'Look for tapes under lamps. Each one shifts the corridors. A chalk arrow on the floor remembers which way you faced when you drew it.')}</p>
-          <p>${tr('Касайся центра для шага, краёв для поворота. Кнопка «Путь» подсветит следующий шаг.', 'Tap the centre to walk or either side to turn. Route lights up one step at a time.')}</p>
+          <details id="planGuide"><summary>Map and controls</summary>
+          <p>Look for tapes under lamps. Each one shifts the corridors. A chalk arrow on the floor remembers which way you faced when you drew it.</p>
+          <p>Tap the centre to walk or either side to turn. Route lights up one step at a time.</p>
           </details>
         </div>
       </div>
       <div id="newPlan" hidden>
-        <label>${tr('Код этажа', 'Floor code')}<input id="floorCode" type="text" inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" autocomplete="off"></label>
-        <label>${tr('Размер', 'Size')}<select id="floorSize"><option value="8">${tr('Корпус', 'Wing')} · 8 × 8</option><option value="16">${tr('Комплекс', 'Complex')} · 16 × 16</option></select></label>
-        <p>${tr('Один и тот же код и размер дают один и тот же этаж. Новая запись сотрёт текущие метки.', 'The same size and code give you the same floor. Starting a new tape clears your current marks.')}</p>
-        <button id="enterFloor">${tr('Войти', 'Enter floor')}</button>
+        <label>Floor code<input id="floorCode" type="text" inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" autocomplete="off"></label>
+        <label>Size<select id="floorSize"><option value="8">Wing · 8 × 8</option><option value="16">Complex · 16 × 16</option></select></label>
+        <p>The same size and code give you the same floor. Starting a new tape clears your current marks.</p>
+        <button id="enterFloor">Enter floor</button>
       </div>
     </dialog>
-  `,
-  )
+  `
+
   const menu = $('notebook'),
     cam = $('camcorder'),
     drive = actions.map($)
-  app.localize(() => {
-    for (const [i, button] of drive.entries()) {
-      button.title = labels[i]
-      button.setAttribute('aria-label', labels[i])
-      button.querySelector('span').textContent = labels[i]
-    }
-  })
+
+  for (const [i, button] of drive.entries()) {
+    button.title = labels[i]
+    button.setAttribute('aria-label', labels[i])
+    button.querySelector('span').textContent = labels[i]
+  }
+
   const hud = $('direction'),
     arrows = ['↑', '→', '↶', '←']
   const lens = camera(app)
@@ -166,16 +161,14 @@ export default async function make(app) {
             '  ' +
             labels[h] +
             '   ·   ' +
-            tr(n < 3 ? 'до кассеты ' : 'до лифта ', n < 3 ? 'tape ' : 'lift ') +
+            (n < 3 ? 'tape ' : 'lift ') +
             get('remaining')
-          : tr('Лифт открыт', 'Lift open')
+          : 'Lift open'
     } else if (!e.passage(0)) {
-      text = tr('Стена. Повернись или открой план.', 'A wall. Turn or check your map.')
-    } else if (get('steps') < 2)
-      text = tr('Нажми ↑, чтобы идти к свету.', 'Press ↑ to walk towards the light.')
-    else if (get('steps') < 5)
-      text = tr('Оставь метку перед поворотом.', 'Leave a mark before you turn.')
-    else text = tr('Заблудился? Нажми «Путь».', 'Lost? Switch on Route.')
+      text = 'A wall. Turn or check your map.'
+    } else if (get('steps') < 2) text = 'Press ↑ to walk towards the light.'
+    else if (get('steps') < 5) text = 'Leave a mark before you turn.'
+    else text = 'Lost? Switch on Route.'
     hud.textContent = text
   }
   function sync() {
@@ -186,13 +179,12 @@ export default async function make(app) {
     cam.hidden = !!complete
     $('evacuation').hidden = !complete
     if (complete) {
-      $('logNumber').textContent =
-        tr('ЗАПИСЬ', 'TAPE') + '  ' + pad(code, 4) + '   /   ' + timestamp()
+      $('logNumber').textContent = 'TAPE  ' + pad(code, 4) + '   /   ' + timestamp()
       const stats = [
-        [tr('Шаги', 'Steps'), get('steps')],
-        [tr('Комнаты', 'Rooms'), get('explored') + ' / ' + get('rooms')],
-        [tr('Метки', 'Marks'), get('serial')],
-        [tr('Шаги с подсказкой', 'Guided steps'), assists],
+        ['Steps', get('steps')],
+        ['Rooms', get('explored') + ' / ' + get('rooms')],
+        ['Marks', get('serial')],
+        ['Guided steps', assists],
       ]
       $('reading').innerHTML = stats
         .map(([label, value]) => '<dt>' + label + '</dt><dd>' + value + '</dd>')
@@ -200,20 +192,18 @@ export default async function make(app) {
       return
     }
     $('vhs').setAttribute('aria-pressed', String(vhs))
-    $('vhs').title = vhs
-      ? tr('Убрать помехи', 'Clean image')
-      : tr('Включить помехи', 'Enable tape effect')
+    $('vhs').title = vhs ? 'Clean image' : 'Enable tape effect'
     $('tally').textContent = n + ' / 3'
-    $('tapes').setAttribute('aria-label', tr('Найдено кассет ', 'Tapes found ') + n + ' / 3')
+    $('tapes').setAttribute('aria-label', 'Tapes found ' + n + ' / 3')
     for (const [i, t] of [...$('tapes').querySelectorAll('i')].entries())
       t.classList.toggle('filled', !!(get('taken') & (1 << i)))
     $('objective').textContent =
       n === 3
-        ? tr('Вернись к лифту', 'Return to the lift')
+        ? 'Return to the lift'
         : n
-          ? tr('Найди остальные кассеты', 'Recover the remaining tapes')
-          : tr('Собери три кассеты и вернись к лифту', 'Find three tapes and return to the lift')
-    $('levelNo').textContent = tr('ЭТАЖ −1', 'FLOOR −1') + '  /  ' + pad(code, 4)
+          ? 'Recover the remaining tapes'
+          : 'Find three tapes and return to the lift'
+    $('levelNo').textContent = 'BACKSTAGE  /  ' + pad(code, 4)
     $('compass').textContent =
       directions[get('facing')] +
       '   ' +
@@ -222,10 +212,8 @@ export default async function make(app) {
     $('chalkTag').hidden = !mark || moving
     if (mark)
       $('chalkTag').textContent =
-        tr('МЕТКА ', 'MARK ') + pad(mark) + ' · ' + directions[a['cell.facing'][get('here')]]
-    $('chalk').querySelector('span').textContent = mark
-      ? tr('Стереть', 'Erase')
-      : tr('Метка', 'Mark')
+        'MARK ' + pad(mark) + ' · ' + directions[a['cell.facing'][get('here')]]
+    $('chalk').querySelector('span').textContent = mark ? 'Erase' : 'Mark'
     $('chalk').setAttribute('aria-label', $('chalk').querySelector('span').textContent)
     $('chalk').title = $('chalk').querySelector('span').textContent
     $('chalk').disabled = moving
@@ -268,7 +256,7 @@ export default async function make(app) {
       step = e.step(d)
     if (!step) {
       trouble = 0.24
-      tell(tr('Здесь стена. Повернись.', 'Wall ahead. Turn to find a passage.'), 1)
+      tell('Wall ahead. Turn to find a passage.', 1)
       return
     }
     if (route && d === 0) assists++
@@ -300,9 +288,8 @@ export default async function make(app) {
     if (step === 2) {
       tell(
         get('found') === 3
-          ? tr('Все кассеты у тебя. Найди лифт.', 'All tapes found. Find the lift.')
-          : tr('Коридоры сдвинулись. Изменено проходов — ', 'Floor shifted. Changed passages • ') +
-              get('changed'),
+          ? 'All tapes found. Find the lift.'
+          : 'Floor shifted. Changed passages • ' + get('changed'),
         2.7,
       )
     } else if (step === 3) {
@@ -316,11 +303,7 @@ export default async function make(app) {
     const n = e.mark()
     lens.ink()
     tilt = n && !reduced ? 1.32 : 0
-    tell(
-      n
-        ? tr('Метка ', 'Mark ') + pad(n) + ' · ' + directions[get('facing')]
-        : tr('Метка стёрта', 'Mark erased'),
-    )
+    tell(n ? 'Mark ' + pad(n) + ' · ' + directions[get('facing')] : 'Mark erased')
     sync()
   }
   function guide() {
@@ -333,16 +316,10 @@ export default async function make(app) {
     if (motion || menu.open || paused) return
     $('myMap').replaceChildren(mapPage(app))
     $('mapProgress').textContent =
-      tr('Открыто комнат ', 'Rooms seen ') +
-      get('explored') +
-      ' / ' +
-      get('rooms') +
-      ' · ' +
-      tr('Шагов ', 'Steps ') +
-      get('steps')
+      'Rooms seen ' + get('explored') + ' / ' + get('rooms') + ' · Steps ' + get('steps')
     $('paperBody').hidden = false
     $('newPlan').hidden = true
-    $('planTitle').textContent = tr('Записная книжка', 'Field notebook')
+    $('planTitle').textContent = 'Field notebook'
     $('planGuide').open = innerWidth > 695 || innerHeight > 740
     menu.showModal()
   }
@@ -351,7 +328,7 @@ export default async function make(app) {
     $('newPlan').hidden = false
     $('floorSize').value = size
     $('floorCode').value = pad((code * 173 + 907) % 10000, 4)
-    $('planTitle').textContent = tr('Другая запись', 'Another tape')
+    $('planTitle').textContent = 'Another tape'
     if (!menu.open) menu.showModal()
     $('enterFloor').disabled = false
   }
@@ -376,7 +353,7 @@ export default async function make(app) {
   $('floorCode').oninput = () => {
     $('enterFloor').disabled = !/^[0-9]{1,4}$/.test($('floorCode').value)
   }
-  $('savePlan').onclick = () => saveCanvas(mapPage(app), 'floor-' + pad(code, 4))
+  $('savePlan').onclick = () => saveCanvas(mapPage(app), 'backstage-' + pad(code, 4))
   const codes = {
     ArrowUp: 0,
     KeyW: 0,
@@ -496,12 +473,6 @@ export default async function make(app) {
   }
   reset()
   return {
-    language() {
-      notice = ''
-      expiry = 0
-      lens.language()
-      sync()
-    },
     draw,
     update,
     reset,

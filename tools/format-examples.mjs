@@ -4,6 +4,7 @@ import { compilerSource, units } from '../compiler/source.mjs'
 import { worldLayout } from '../tests/reference/world-layout.mjs'
 import { assemble } from '../packages/engine/physics/layout.mjs'
 import { displaySource } from './style.mjs'
+import { verifyPlaytestSources } from './lib/format-playtests.mjs'
 import { compile, format } from '../src/index.mjs'
 import assert from 'node:assert/strict'
 const changes = new Map()
@@ -33,6 +34,7 @@ let longest = 0,
 // Apply the standard formatter there. Width-based reflow belongs to examples.
 const layout = (text, file) =>
   file.startsWith('compiler/engine/') ? format(text, { file }) : displaySource(text, file)
+const recordings = verifyPlaytestSources(files, read, layout)
 for (const file of files) {
   const before = read(file, 'utf8'),
     after = layout(before, file)
@@ -40,7 +42,8 @@ for (const file of files) {
   longest = Math.max(longest, ...lengths)
   large += lengths.filter(n => n > 88).length
   assert.ok(format(after) === after && layout(after, file) === after, 'Unstable listing ' + file)
-  if (before === after) continue
+  // Recorded units have already passed the assembly, byte and replay checks.
+  if (before === after || recordings.has(file)) continue
   if (
     ![
       'game/',

@@ -9,7 +9,17 @@ import {
   writeFileSync as write,
 } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { hash, integrity, save, scope, targets, verify, version } from './kit.mjs'
+import {
+  hash,
+  integrity,
+  save,
+  scope,
+  targets,
+  verify,
+  version,
+  repository,
+  checksumList,
+} from './kit.mjs'
 import { isolatedNpm } from './npm.mjs'
 
 const args = process.argv.slice(2)
@@ -21,7 +31,6 @@ const scratch = mkdtempSync(join(output, '.work-'))
 const npm = isolatedNpm(join(scratch, 'npm'))
 const packages = []
 const targetsById = {}
-const repository = 'https://github.com/veyra-lang/veyra'
 
 function description(target) {
   if (!target) return 'Install the native Veyra compiler for this computer.'
@@ -43,6 +52,7 @@ function readme(name, target) {
   return [
     '# ' + name,
     description(target) + ' ' + details,
+    'Verify the installed version with `veyra --version`. Expected output is `' + version + '`.',
     'Use one global package at a time. The @veyra-lang/veyra Labs package also provides the veyra command.',
     ...(target
       ? []
@@ -50,19 +60,25 @@ function readme(name, target) {
           'For automatic selection, allow npm to install optional dependencies and run the one-time setup script. It verifies the executable from the matching package and installs it before npm links the command. If setup is skipped, running the command explains how to switch to a direct installation.',
         ]),
     '```sh\n' + install + '\nveyra --version\n```',
+    'To update, repeat the install command with the desired version. To roll back, install the earlier exact version. To remove this package, run `npm uninstall -g ' +
+      name +
+      '`. Uninstall it before switching between direct and automatic installs.',
     'Save this program as main.vey.',
     '```veyra\npub fn main() -> int = 42\n```',
     '```sh\nveyra check main.vey\nveyra build main.vey --strip -o main.wasm\n```',
     'Checking, inspection, and emitting WebAssembly or C need only the installed executable. Running native code also needs a C11 toolchain. On Linux and macOS use `veyra run main.vey` with cc available. On Windows use `veyra run main.vey --cc C:\\llvm\\bin\\clang.exe` with the full path to LLVM-MinGW. Both print 42.',
-    '[Source and build instructions](' +
-      repository +
-      '/tree/' +
-      kit.revision +
-      '/compiler) · [License](' +
-      repository +
-      '/blob/' +
-      kit.revision +
-      '/LICENSE)\n',
+    ...(target ? ['SHA-256 of `' + target.binary + '` is `' + targetsById[target.id] + '`.'] : []),
+    kit.rehearsal
+      ? 'Private upgrade rehearsal at ' + kit.revision + '\n'
+      : '[Source and build instructions](' +
+        repository +
+        '/tree/' +
+        kit.revision +
+        '/compiler) · [License](' +
+        repository +
+        '/blob/' +
+        kit.revision +
+        '/LICENSE)\n',
   ].join('\n\n')
 }
 
@@ -81,7 +97,8 @@ async function pack(target) {
     homepage: 'https://veyra-lang.github.io/veyra/',
     repository: { type: 'git', url: 'git+' + repository + '.git' },
     bugs: { url: repository + '/issues' },
-    publishConfig: { access: 'public' },
+    ...(kit.rehearsal ? { private: true } : { publishConfig: { access: 'public' } }),
+    veyra: { revision: kit.revision, compilerSHA256: kit.wasm },
     files,
   }
   if (target) {
@@ -105,6 +122,9 @@ async function pack(target) {
     copyFileSync(new URL('./select.cjs', import.meta.url), join(folder, 'select.cjs'))
     save(join(folder, 'targets.json'), targetsById)
     Object.assign(pkg, {
+      engines: { node: '>=22.18' },
+      os: [...new Set(targets.map(t => t.os))],
+      cpu: [...new Set(targets.map(t => t.cpu))],
       bin: { veyra: 'veyra.exe' },
       optionalDependencies: Object.fromEntries(targets.map(t => [t.name, version])),
       scripts: { preinstall: 'node select.cjs' },
@@ -147,12 +167,15 @@ try {
   for (const t of targets) await pack(t)
   await pack()
   save(join(output, 'manifest.json'), {
+    format: 'veyra.native-packages.2',
     version,
+    binaryIndex: hash(read(join(input, 'manifest.json'))),
+    ...(kit.rehearsal ? { rehearsal: true } : {}),
     revision: kit.revision,
     wasm: kit.sources['build/veyra.wasm'],
     packages,
   })
-  write(join(output, 'SHA256SUMS'), packages.map(p => p.sha256 + '  ' + p.archive + '\n').join(''))
+  write(join(output, 'SHA256SUMS'), checksumList(packages, 'archive'))
 } finally {
   rmSync(scratch, { recursive: true, force: true })
 }

@@ -61,8 +61,7 @@ async function check(browser, stage, width) {
       root +
         'studio/' +
         (stage ? 'index.html#orchard' : 'play.html#sparks') +
-        '/' +
-        (mobile ? 'ru' : 'en'),
+        (mobile ? '/zz' : ''),
     )
     await el(stage ? '#canvas canvas' : '#workspace[data-ready=true]').waitFor()
     await p.evaluate(() => document.fonts.ready)
@@ -70,11 +69,11 @@ async function check(browser, stage, width) {
     if (stage) {
       // The orchard has no hand-written regression. Author one, then
       // verify that deleting the test does not erase the old expectation.
-      await applyCheck(true, /No source tests|нет тестов/)
+      await applyCheck(true, /No source tests/)
       original +=
         '\ntest "first light" {\n    start()\n    hold(2, 45)\n    assert score == 100\n}\n'
       await write(original)
-      await applyCheck(true, /Passed checks|Пройдено проверок/)
+      await applyCheck(true, /Passed checks/)
       await hit('#apply')
       await el('#apply:disabled').waitFor()
     }
@@ -83,7 +82,7 @@ async function check(browser, stage, width) {
     const missing = original.slice(0, original.lastIndexOf('test "'))
     assert.ok(missing.length > 0 && missing.length < original.length - 5)
     await write(missing)
-    await applyCheck(false, /Original tests missing|не сохранены исходные тесты/)
+    await applyCheck(false, /Original tests missing/)
     await hit('#apply')
     await guard()
     await p.keyboard.press('Escape')
@@ -95,7 +94,7 @@ async function check(browser, stage, width) {
       : original.replace('lit += 1', 'lit += 2')
     assert.notEqual(wrong, original)
     await write(wrong)
-    await applyCheck(false, /Failed original tests|Исходные тесты не пройдены/)
+    await applyCheck(false, /Failed original tests/)
     await shoot('failed')
     for (const key of ['Control', 'Meta']) {
       await el('#editor').focus()
@@ -117,10 +116,7 @@ async function check(browser, stage, width) {
     await shoot('guard')
     await hit('#forceApply')
     await el('#ruleGuard').waitFor({ state: 'hidden' })
-    assert.match(
-      await el('#message').textContent(),
-      /without a passing check|без успешной проверки/,
-    )
+    assert.match(await el('#message').textContent(), /without a passing check/)
     assert.equal((await exportProject(false))[source], wrong)
     if (mobile) await hit('[data-pane=' + (stage ? 'tree' : 'scene') + ']:visible')
     await hit(mobile ? (stage ? '#mUndo' : '#backEdit') : '#undo')
@@ -132,7 +128,7 @@ async function check(browser, stage, width) {
     await hit('#validate')
     const corrected = original + '\n// corrected'
     await write(corrected)
-    await applyCheck(true, /Passed checks|Пройдено проверок/)
+    await applyCheck(true, /Passed checks/)
     await el('#editor').press('Control+Enter')
     await el('#apply:disabled').waitFor()
     assert.equal((await exportProject(false))[source], corrected)

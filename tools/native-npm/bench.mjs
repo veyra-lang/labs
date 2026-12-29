@@ -5,13 +5,21 @@ import { mkdirSync, readFileSync as read } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { arch, cpus, platform, release } from 'node:os'
 import { performance } from 'node:perf_hooks'
-import { hash, json, root, save, version } from './kit.mjs'
+import embedded from '../../src/gen/compiler.mjs'
+import { hash, json, root, save, version, sourceLock } from './kit.mjs'
 
 const args = process.argv.slice(2)
 assert.equal(args.length, 2, 'Usage: node tools/native-npm/bench.mjs INSTALLED_TEST NEW_OUTPUT')
 const [test, dest] = args.map(dir => resolve(dir))
+const lock = sourceLock()
+assert.equal(
+  hash(Buffer.from(embedded, 'base64')),
+  lock.wasmSha256,
+  'Refresh the embedded browser compiler first.',
+)
 const installed = json(join(test, 'installation.json'))
 assert.equal(installed.version, version)
+assert.equal(installed.revision, lock.revision)
 const native = join(test, installed.platform, 'bin/veyra')
 const compilerSHA256 = hash(read(native))
 assert.ok(
@@ -57,6 +65,7 @@ const direct = [native]
 for (const [source, expected] of [
   ['examples/hello.vey', '385'],
   ['examples/ten/quarry.vey', '153'],
+  ['examples/scratch.vey', '906011'],
 ]) {
   const original = hash(read(join(root, source)))
   for (const kind of ['check', 'wasm', 'c', 'native', 'incremental']) {

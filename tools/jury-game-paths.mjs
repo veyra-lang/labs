@@ -1,7 +1,7 @@
 // Adapt the same public journeys programmers run with tools/game-tour.mjs
 // to the release audit. The browser has ordinary user controls and no test API.
 import assert from 'node:assert/strict'
-import { switchLanguages } from './lib/game-tour-language.mjs'
+import { checkLayoutChange } from './lib/game-tour-controls.mjs'
 import { play } from './lib/game-tour-play.mjs'
 import { rail } from './lib/game-tour-rail.mjs'
 import { echo } from './lib/game-tour-echo.mjs'
@@ -124,7 +124,6 @@ async function journey(ui) {
     engine: proof.engine,
     el: loc,
     touch,
-    ru: ui.locale === 'ru',
     type: !mobile ? 'desktop' : width < 375 ? 'small' : width > height ? 'landscape' : 'phone',
     tap,
     at,
@@ -190,14 +189,13 @@ async function skyloam({ page, cdp, mobile, width, proof, loc, shot, click, paus
     } else await page.keyboard.down(button === 'left' ? 'ArrowLeft' : 'ArrowRight')
   }
   const alternate = async label => {
-    if (!process.argv.includes('--switch')) return
-    await switchLanguages(
+    if (!process.argv.includes('--layout')) return
+    await checkLayoutChange(
       {
         page,
         id: 'islands',
         el: loc,
         tap: click,
-        ru: (await loc('html').getAttribute('lang')) === 'ru',
         layout: async () => {
           assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth + 1))
         },
@@ -230,7 +228,7 @@ async function skyloam({ page, cdp, mobile, width, proof, loc, shot, click, paus
     }
     await loc('#take-off:enabled').waitFor({ timeout: 2200 })
     await shot('yard-' + leg)
-    if (leg === 1 && process.argv.includes('--switch')) {
+    if (leg === 1 && process.argv.includes('--layout')) {
       await click('#wind-menu')
       await alternate('yard')
       await click('#road-return')
@@ -241,7 +239,7 @@ async function skyloam({ page, cdp, mobile, width, proof, loc, shot, click, paus
     while (!(await loc('#road-paper').isVisible())) {
       assert(Date.now() < limit, 'Landing did not complete')
       const advice = await loc('#wind-task').textContent()
-      await steer(/left|влево/i.test(advice) ? 'left' : /right|вправо/i.test(advice) ? 'right' : '')
+      await steer(/left/i.test(advice) ? 'left' : /right/i.test(advice) ? 'right' : '')
       if (!inFlight && Date.now() > limit - 30400 && process.argv.includes('--visual')) {
         inFlight = true
         await shot('flight-' + leg)
@@ -252,7 +250,7 @@ async function skyloam({ page, cdp, mobile, width, proof, loc, shot, click, paus
     await shot('arrival-' + leg)
     if (leg === 2) await alternate('arrival')
     const result = await loc('#paper-note').textContent()
-    assert.match(result, /Collected|Собрано/)
+    assert.match(result, /Collected/)
     legs.push(result)
     await click('#road-next')
   }

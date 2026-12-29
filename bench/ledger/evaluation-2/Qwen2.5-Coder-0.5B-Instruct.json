@@ -1,0 +1,3195 @@
+{
+  "model": "Qwen2.5-Coder-0.5B-Instruct",
+  "modelSha": "f9523886352217ded3aeeef552b381af79d568c6d49a4b9e423288cea56b0a44",
+  "loadMs": 927.22,
+  "tokenSha": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+  "configSha": "b1e58593cd31852f7da5c2fc31ddf6135b9c066c0fd9177a4bbe95717083adff",
+  "mlx": "0.33.0",
+  "runs": {
+    "grammar": {
+      "prefix": {
+        "tokens": 426,
+        "ms": 86.457
+      },
+      "answers": [
+        {
+          "plan": [
+            7,
+            1,
+            0,
+            0,
+            3,
+            7
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 6,
+          "ms": 56.9843
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.1413
+        },
+        {
+          "plan": [
+            12,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 459,
+          "reused": 426,
+          "generated": 6,
+          "ms": 67.9792
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 446,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.7565
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 448,
+          "reused": 426,
+          "generated": 6,
+          "ms": 66.9131
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.1126
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 6,
+          "ms": 63.5799
+        },
+        {
+          "plan": [
+            1,
+            2,
+            0,
+            1,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 6,
+          "ms": 68.1019
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 6,
+          "ms": 63.8215
+        },
+        {
+          "plan": [
+            10,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 453,
+          "reused": 426,
+          "generated": 6,
+          "ms": 68.4724
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 447,
+          "reused": 426,
+          "generated": 6,
+          "ms": 80.5907
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 1,
+          "ms": 17.1133
+        },
+        {
+          "plan": [
+            7,
+            1,
+            0,
+            0,
+            3,
+            7
+          ],
+          "input": 456,
+          "reused": 426,
+          "generated": 6,
+          "ms": 62.2808
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 448,
+          "reused": 426,
+          "generated": 6,
+          "ms": 69.7014
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 453,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.4845
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.9225
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 1,
+          "ms": 20.6808
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 6,
+          "ms": 67.8078
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.7457
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 453,
+          "reused": 426,
+          "generated": 6,
+          "ms": 68.6835
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.1676
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 447,
+          "reused": 426,
+          "generated": 6,
+          "ms": 71.141
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 447,
+          "reused": 426,
+          "generated": 1,
+          "ms": 20.4574
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 1,
+          "ms": 17.2413
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 447,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.6128
+        },
+        {
+          "plan": [
+            1,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "input": 455,
+          "reused": 426,
+          "generated": 6,
+          "ms": 71.3313
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.2532
+        },
+        {
+          "plan": [
+            7,
+            1,
+            0,
+            0,
+            3,
+            7
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 6,
+          "ms": 71.0545
+        },
+        {
+          "plan": [
+            7,
+            1,
+            0,
+            0,
+            3,
+            7
+          ],
+          "input": 448,
+          "reused": 426,
+          "generated": 6,
+          "ms": 72.6292
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 6,
+          "ms": 70.4399
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 455,
+          "reused": 426,
+          "generated": 6,
+          "ms": 60.3293
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 453,
+          "reused": 426,
+          "generated": 6,
+          "ms": 59.8549
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 443,
+          "reused": 426,
+          "generated": 6,
+          "ms": 59.62
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 455,
+          "reused": 426,
+          "generated": 6,
+          "ms": 60.4794
+        },
+        {
+          "plan": [
+            10,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 445,
+          "reused": 426,
+          "generated": 6,
+          "ms": 60.8503
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 446,
+          "reused": 426,
+          "generated": 6,
+          "ms": 61.9132
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 6,
+          "ms": 57.7465
+        },
+        {
+          "plan": [
+            7,
+            1,
+            0,
+            0,
+            3,
+            7
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 6,
+          "ms": 58.4222
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.4959
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 455,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.661
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.9822
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 456,
+          "reused": 426,
+          "generated": 6,
+          "ms": 68.6211
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 453,
+          "reused": 426,
+          "generated": 1,
+          "ms": 15.2725
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 453,
+          "reused": 426,
+          "generated": 1,
+          "ms": 17.9355
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 448,
+          "reused": 426,
+          "generated": 1,
+          "ms": 15.5673
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 446,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.4302
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 454,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.8926
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.2211
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 447,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.5448
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 1,
+          "ms": 15.6339
+        },
+        {
+          "plan": [
+            12,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 456,
+          "reused": 426,
+          "generated": 6,
+          "ms": 64.7709
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 454,
+          "reused": 426,
+          "generated": 6,
+          "ms": 66.8061
+        },
+        {
+          "plan": [
+            1,
+            2,
+            0,
+            0,
+            0,
+            3
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 6,
+          "ms": 64.8001
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 6,
+          "ms": 65.634
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 1,
+          "ms": 16.6939
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.8572
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.5033
+        },
+        {
+          "plan": [
+            1,
+            2,
+            0,
+            0,
+            1,
+            0
+          ],
+          "input": 444,
+          "reused": 426,
+          "generated": 6,
+          "ms": 72.84
+        },
+        {
+          "plan": [
+            7,
+            1,
+            0,
+            0,
+            3,
+            7
+          ],
+          "input": 454,
+          "reused": 426,
+          "generated": 6,
+          "ms": 66.9253
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 447,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.4007
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 1,
+          "ms": 16.6671
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 6,
+          "ms": 66.0549
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 448,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.8781
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 1,
+          "ms": 15.6032
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.4295
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.1083
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 1,
+          "ms": 17.5342
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 446,
+          "reused": 426,
+          "generated": 6,
+          "ms": 65.6253
+        },
+        {
+          "plan": [
+            7,
+            1,
+            0,
+            0,
+            3,
+            7
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 6,
+          "ms": 67.8351
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 6,
+          "ms": 71.6454
+        },
+        {
+          "plan": [
+            12,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 448,
+          "reused": 426,
+          "generated": 6,
+          "ms": 63.348
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 446,
+          "reused": 426,
+          "generated": 6,
+          "ms": 60.3613
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 6,
+          "ms": 68.188
+        },
+        {
+          "plan": [
+            1,
+            0,
+            2,
+            0,
+            1,
+            0
+          ],
+          "input": 445,
+          "reused": 426,
+          "generated": 6,
+          "ms": 65.4004
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 448,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.2265
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 453,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.5748
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.0773
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 445,
+          "reused": 426,
+          "generated": 6,
+          "ms": 62.5709
+        },
+        {
+          "plan": [
+            7,
+            1,
+            0,
+            0,
+            3,
+            7
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 6,
+          "ms": 60.861
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.2787
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 448,
+          "reused": 426,
+          "generated": 6,
+          "ms": 63.1026
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 446,
+          "reused": 426,
+          "generated": 6,
+          "ms": 63.9384
+        },
+        {
+          "plan": [
+            10,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 453,
+          "reused": 426,
+          "generated": 6,
+          "ms": 64.5815
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 453,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.3702
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 6,
+          "ms": 61.8859
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 1,
+          "ms": 11.823
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 448,
+          "reused": 426,
+          "generated": 1,
+          "ms": 15.6776
+        },
+        {
+          "plan": [
+            7,
+            1,
+            0,
+            0,
+            3,
+            7
+          ],
+          "input": 447,
+          "reused": 426,
+          "generated": 6,
+          "ms": 60.4823
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 447,
+          "reused": 426,
+          "generated": 6,
+          "ms": 66.7937
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.4132
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 453,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.4957
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.8806
+        },
+        {
+          "plan": [
+            7,
+            1,
+            0,
+            0,
+            3,
+            7
+          ],
+          "input": 447,
+          "reused": 426,
+          "generated": 6,
+          "ms": 65.5653
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 457,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.4456
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.102
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 1,
+          "ms": 15.6118
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 6,
+          "ms": 61.6535
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 1,
+          "ms": 17.347
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.0989
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 447,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.4021
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 445,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.9222
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.7734
+        },
+        {
+          "plan": [
+            7,
+            1,
+            0,
+            0,
+            3,
+            7
+          ],
+          "input": 447,
+          "reused": 426,
+          "generated": 6,
+          "ms": 65.5687
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 447,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.0277
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.9155
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 1,
+          "ms": 17.6898
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.4272
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 6,
+          "ms": 66.628
+        },
+        {
+          "plan": [
+            1,
+            2,
+            0,
+            0,
+            1,
+            0
+          ],
+          "input": 457,
+          "reused": 426,
+          "generated": 6,
+          "ms": 68.2362
+        },
+        {
+          "plan": [
+            7,
+            1,
+            0,
+            0,
+            3,
+            7
+          ],
+          "input": 454,
+          "reused": 426,
+          "generated": 6,
+          "ms": 65.6178
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 6,
+          "ms": 64.2758
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.4062
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 1,
+          "ms": 11.8319
+        },
+        {
+          "plan": [
+            12,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 6,
+          "ms": 61.3838
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 446,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.311
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.4568
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 6,
+          "ms": 61.2777
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 6,
+          "ms": 71.5605
+        },
+        {
+          "plan": [
+            12,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 445,
+          "reused": 426,
+          "generated": 6,
+          "ms": 61.421
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 444,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.0256
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 446,
+          "reused": 426,
+          "generated": 1,
+          "ms": 17.0015
+        },
+        {
+          "plan": [
+            1,
+            2,
+            0,
+            0,
+            0,
+            3
+          ],
+          "input": 447,
+          "reused": 426,
+          "generated": 6,
+          "ms": 61.0392
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 1,
+          "ms": 11.6352
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 1,
+          "ms": 11.4633
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 446,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.2348
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 6,
+          "ms": 64.0508
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 441,
+          "reused": 426,
+          "generated": 1,
+          "ms": 92.7203
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 448,
+          "reused": 426,
+          "generated": 1,
+          "ms": 11.3825
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 455,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.0369
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 447,
+          "reused": 426,
+          "generated": 6,
+          "ms": 59.0549
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.8115
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 449,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.8677
+        },
+        {
+          "plan": [
+            7,
+            1,
+            0,
+            0,
+            3,
+            7
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 6,
+          "ms": 67.0757
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 447,
+          "reused": 426,
+          "generated": 1,
+          "ms": 15.7756
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 457,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.1718
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 451,
+          "reused": 426,
+          "generated": 6,
+          "ms": 87.952
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 454,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.825
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 454,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.674
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 454,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.5824
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 454,
+          "reused": 426,
+          "generated": 1,
+          "ms": 13.7287
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 6,
+          "ms": 66.2242
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 1,
+          "ms": 12.7222
+        },
+        {
+          "plan": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "input": 452,
+          "reused": 426,
+          "generated": 1,
+          "ms": 14.1529
+        },
+        {
+          "plan": [
+            2,
+            0,
+            3,
+            2,
+            0,
+            0
+          ],
+          "input": 450,
+          "reused": 426,
+          "generated": 6,
+          "ms": 65.3928
+        }
+      ]
+    },
+    "sql": {
+      "prefix": {
+        "tokens": 396,
+        "ms": 70.905
+      },
+      "answers": [
+        {
+          "sql": "SELECT MAX(minutes) FROM orders WHERE status='refunded'",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 13,
+          "ms": 184.729
+        },
+        {
+          "sql": "SELECT channel, AVG(items) FROM orders WHERE city='Austin' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 28,
+          "ms": 393.9315
+        },
+        {
+          "sql": "SELECT AVG(items) FROM orders WHERE city='Kyoto' AND status='refunded'",
+          "eos": true,
+          "input": 427,
+          "reused": 396,
+          "generated": 19,
+          "ms": 265.6127
+        },
+        {
+          "sql": "SELECT city, product_name FROM orders GROUP BY city ORDER BY SUM(items) DESC LIMIT 1",
+          "eos": true,
+          "input": 414,
+          "reused": 396,
+          "generated": 20,
+          "ms": 258.1348
+        },
+        {
+          "sql": "SELECT status, AVG(amount) FROM orders WHERE channel='web' GROUP BY status ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 416,
+          "reused": 396,
+          "generated": 28,
+          "ms": 371.1006
+        },
+        {
+          "sql": "SELECT city, AVG(minutes) FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 28,
+          "ms": 374.6361
+        },
+        {
+          "sql": "SELECT status, MIN(minutes) FROM orders WHERE city='Bristol' AND channel='app' GROUP BY status ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 34,
+          "ms": 449.4601
+        },
+        {
+          "sql": "SELECT SUM(items) FROM orders WHERE city='Bristol' AND status='cancelled'",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 18,
+          "ms": 252.0663
+        },
+        {
+          "sql": "SELECT channel, SUM(items) FROM orders WHERE status='refunded' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 2",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 29,
+          "ms": 353.7731
+        },
+        {
+          "sql": "SELECT status, MAX(amount) FROM orders WHERE city='Kyoto' GROUP BY status ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 421,
+          "reused": 396,
+          "generated": 29,
+          "ms": 333.2046
+        },
+        {
+          "sql": "SELECT channel FROM orders WHERE city='Bristol' GROUP BY channel ORDER BY MAX(amount) ASC LIMIT 1",
+          "eos": true,
+          "input": 415,
+          "reused": 396,
+          "generated": 23,
+          "ms": 311.8862
+        },
+        {
+          "sql": "SELECT city FROM orders WHERE channel='web' GROUP BY city ORDER BY avg(amount) DESC LIMIT 2",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 22,
+          "ms": 301.2893
+        },
+        {
+          "sql": "SELECT city, MIN(minutes) FROM orders WHERE channel='store' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 424,
+          "reused": 396,
+          "generated": 28,
+          "ms": 384.2326
+        },
+        {
+          "sql": "SELECT channel, SUM(amount) FROM orders WHERE status='paid' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 2",
+          "eos": true,
+          "input": 416,
+          "reused": 396,
+          "generated": 28,
+          "ms": 369.8064
+        },
+        {
+          "sql": "SELECT city FROM orders WHERE channel='web' GROUP BY city ORDER BY minutes DESC LIMIT 2",
+          "eos": true,
+          "input": 421,
+          "reused": 396,
+          "generated": 20,
+          "ms": 287.4853
+        },
+        {
+          "sql": "SELECT status, SUM(amount) FROM orders WHERE city='Austin' GROUP BY status",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 17,
+          "ms": 252.6398
+        },
+        {
+          "sql": "SELECT city FROM orders WHERE channel='app' GROUP BY city ORDER BY SUM(items) DESC LIMIT 1",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 22,
+          "ms": 327.9957
+        },
+        {
+          "sql": "SELECT channel FROM orders WHERE status='paid' GROUP BY channel ORDER BY AVG(items) ASC LIMIT 1",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 22,
+          "ms": 334.8913
+        },
+        {
+          "sql": "SELECT city FROM orders WHERE status='cancelled' GROUP BY city ORDER BY COUNT(*) DESC LIMIT 1",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 21,
+          "ms": 303.1855
+        },
+        {
+          "sql": "SELECT status FROM orders WHERE city='Bristol' AND channel='web' GROUP BY status ORDER BY SUM(minutes) DESC LIMIT 1",
+          "eos": true,
+          "input": 421,
+          "reused": 396,
+          "generated": 28,
+          "ms": 542.1624
+        },
+        {
+          "sql": "SELECT SUM(minutes) + SUM(items) FROM orders WHERE status='paid'",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 16,
+          "ms": 243.0272
+        },
+        {
+          "sql": "SELECT channel, COUNT(*) AS order_count, SUM(amount) AS total_revenue FROM orders GROUP BY channel",
+          "eos": true,
+          "input": 415,
+          "reused": 396,
+          "generated": 22,
+          "ms": 309.9918
+        },
+        {
+          "sql": "SELECT city FROM orders WHERE channel='app' GROUP BY city ORDER BY count(*) DESC LIMIT 3",
+          "eos": true,
+          "input": 415,
+          "reused": 396,
+          "generated": 21,
+          "ms": 271.6486
+        },
+        {
+          "sql": "SELECT city FROM orders WHERE channel='store' GROUP BY city ORDER BY minutes ASC LIMIT 3",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 20,
+          "ms": 269.4915
+        },
+        {
+          "sql": "SELECT city FROM orders WHERE status='refunded' GROUP BY city ORDER BY AVG(amount) DESC LIMIT 3",
+          "eos": true,
+          "input": 415,
+          "reused": 396,
+          "generated": 23,
+          "ms": 315.2786
+        },
+        {
+          "sql": "SELECT city, status, amount FROM orders WHERE city='Bristol' AND status='paid' ORDER BY amount DESC LIMIT 1",
+          "eos": true,
+          "input": 423,
+          "reused": 396,
+          "generated": 27,
+          "ms": 357.5709
+        },
+        {
+          "sql": "SELECT channel, SUM(amount) FROM orders WHERE status='paid' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 28,
+          "ms": 380.2141
+        },
+        {
+          "sql": "SELECT AVG(minutes) FROM orders WHERE city='Bristol' AND channel='store'",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 18,
+          "ms": 230.4158
+        },
+        {
+          "sql": "SELECT MIN(minutes) FROM orders",
+          "eos": true,
+          "input": 416,
+          "reused": 396,
+          "generated": 7,
+          "ms": 95.3465
+        },
+        {
+          "sql": "SELECT channel, COUNT(*) FROM orders WHERE city='Kyoto' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 2",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 28,
+          "ms": 367.7714
+        },
+        {
+          "sql": "SELECT channel, SUM(items) FROM orders WHERE city='Porto' AND status='cancelled' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 2",
+          "eos": true,
+          "input": 423,
+          "reused": 396,
+          "generated": 34,
+          "ms": 446.1312
+        },
+        {
+          "sql": "SELECT channel, SUM(items) FROM orders WHERE city='Kyoto' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 421,
+          "reused": 396,
+          "generated": 29,
+          "ms": 442.5765
+        },
+        {
+          "sql": "SELECT channel, SUM(amount) FROM orders WHERE city='Porto' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 411,
+          "reused": 396,
+          "generated": 29,
+          "ms": 417.498
+        },
+        {
+          "sql": "SELECT city, SUM(amount) FROM orders WHERE channel IN ('web', 'app', 'store') GROUP BY city ORDER BY 2 DESC, 1",
+          "eos": true,
+          "input": 423,
+          "reused": 396,
+          "generated": 32,
+          "ms": 477.7305
+        },
+        {
+          "sql": "SELECT MAX(items) FROM orders WHERE city='Kyoto' AND channel='app'",
+          "eos": true,
+          "input": 413,
+          "reused": 396,
+          "generated": 18,
+          "ms": 275.3058
+        },
+        {
+          "sql": "SELECT SUM(amount) - SUM(amount * (status = 'paid')) AS gross_margin FROM orders WHERE channel='web'",
+          "eos": true,
+          "input": 414,
+          "reused": 396,
+          "generated": 25,
+          "ms": 382.1609
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM orders WHERE city='Porto' AND status='refunded'",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 18,
+          "ms": 245.2528
+        },
+        {
+          "sql": "SELECT MIN(minutes) FROM orders WHERE channel='web' AND status='paid'",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 17,
+          "ms": 277.8661
+        },
+        {
+          "sql": "SELECT city, MIN(minutes) FROM orders WHERE channel='app' AND status='paid' GROUP BY city",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 22,
+          "ms": 313.8353
+        },
+        {
+          "sql": "SELECT city, MIN(amount) FROM orders GROUP BY city ORDER BY 2 DESC",
+          "eos": true,
+          "input": 423,
+          "reused": 396,
+          "generated": 17,
+          "ms": 222.9584
+        },
+        {
+          "sql": "SELECT SUM(items) FROM orders WHERE city='Austin' AND status='paid'",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 17,
+          "ms": 244.3034
+        },
+        {
+          "sql": "SELECT city, SUM(amount) FROM orders WHERE channel='app' AND status='cancelled' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 424,
+          "reused": 396,
+          "generated": 33,
+          "ms": 486.7372
+        },
+        {
+          "sql": "SELECT status, AVG(amount) FROM orders WHERE city='Kyoto' AND channel='app' GROUP BY status ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 421,
+          "reused": 396,
+          "generated": 34,
+          "ms": 595.3305
+        },
+        {
+          "sql": "SELECT MIN(amount) FROM orders WHERE city='Porto' AND status='paid'",
+          "eos": true,
+          "input": 421,
+          "reused": 396,
+          "generated": 18,
+          "ms": 356.7862
+        },
+        {
+          "sql": "SELECT city FROM orders GROUP BY city ORDER BY COUNT(*) ASC LIMIT 3",
+          "eos": true,
+          "input": 416,
+          "reused": 396,
+          "generated": 16,
+          "ms": 310.0462
+        },
+        {
+          "sql": "SELECT SUM(minutes) FROM orders WHERE channel='app' AND date > '2023-04-01'",
+          "eos": true,
+          "input": 414,
+          "reused": 396,
+          "generated": 27,
+          "ms": 379.0247
+        },
+        {
+          "sql": "SELECT SUM(minutes) FROM orders WHERE city='Austin' AND status='cancelled'",
+          "eos": true,
+          "input": 422,
+          "reused": 396,
+          "generated": 17,
+          "ms": 274.7328
+        },
+        {
+          "sql": "SELECT city FROM orders WHERE channel='web' ORDER BY amount LIMIT 1",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 16,
+          "ms": 260.9472
+        },
+        {
+          "sql": "SELECT channel, COUNT(*) FROM orders WHERE status='paid' GROUP BY channel",
+          "eos": true,
+          "input": 415,
+          "reused": 396,
+          "generated": 16,
+          "ms": 247.7047
+        },
+        {
+          "sql": "SELECT city, AVG(amount) FROM orders GROUP BY city",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 12,
+          "ms": 193.3059
+        },
+        {
+          "sql": "SELECT MAX(items) FROM orders WHERE city='Bristol' AND status='refunded'",
+          "eos": true,
+          "input": 424,
+          "reused": 396,
+          "generated": 19,
+          "ms": 288.2147
+        },
+        {
+          "sql": "SELECT SUM(amount) / COUNT(*) AS average_amount, status FROM orders WHERE city='Bristol' AND status='cancelled' GROUP BY status",
+          "eos": true,
+          "input": 422,
+          "reused": 396,
+          "generated": 29,
+          "ms": 421.0907
+        },
+        {
+          "sql": "SELECT channel, MIN(items) FROM orders WHERE city='Bristol' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 2",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 29,
+          "ms": 459.5435
+        },
+        {
+          "sql": "SELECT city, SUM(amount) FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 2",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 28,
+          "ms": 393.912
+        },
+        {
+          "sql": "SELECT city, status, MIN(amount) FROM orders GROUP BY city, status",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 16,
+          "ms": 200.697
+        },
+        {
+          "sql": "SELECT city, SUM(amount) FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 28,
+          "ms": 351.2497
+        },
+        {
+          "sql": "SELECT city, MAX(items) FROM orders WHERE status='paid' GROUP BY city",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 17,
+          "ms": 210.2112
+        },
+        {
+          "sql": "SELECT city, COUNT(*) FROM orders WHERE city='Bristol' GROUP BY city ORDER BY COUNT(*) DESC LIMIT 1",
+          "eos": true,
+          "input": 412,
+          "reused": 396,
+          "generated": 25,
+          "ms": 303.6028
+        },
+        {
+          "sql": "SELECT status, MAX(minutes) FROM orders WHERE channel='store' GROUP BY status ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 422,
+          "reused": 396,
+          "generated": 28,
+          "ms": 352.7952
+        },
+        {
+          "sql": "SELECT channel, city, SUM(amount) FROM orders GROUP BY channel, city",
+          "eos": true,
+          "input": 415,
+          "reused": 396,
+          "generated": 16,
+          "ms": 191.81
+        },
+        {
+          "sql": "SELECT MIN(amount) FROM orders WHERE city='Kyoto' AND status='paid'",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 18,
+          "ms": 217.3586
+        },
+        {
+          "sql": "SELECT channel FROM orders WHERE city='Austin' AND status='paid' GROUP BY channel ORDER BY COUNT(*) DESC LIMIT 1",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 26,
+          "ms": 328.3095
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM orders",
+          "eos": true,
+          "input": 416,
+          "reused": 396,
+          "generated": 6,
+          "ms": 73.5773
+        },
+        {
+          "sql": "SELECT AVG(amount) FROM orders WHERE city='Kyoto'",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 13,
+          "ms": 156.2345
+        },
+        {
+          "sql": "SELECT MIN(items) FROM orders WHERE city='Austin' AND channel='app'",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 17,
+          "ms": 224.1132
+        },
+        {
+          "sql": "SELECT COUNT(*) AS refunded_orders, SUM(amount) AS total_refund_value FROM orders WHERE city='Austin' AND status='refunded'",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 29,
+          "ms": 376.0869
+        },
+        {
+          "sql": "SELECT status FROM orders WHERE city='Austin' AND status NOT IN ('cancelled', 'refunded') GROUP BY status ORDER BY COUNT(*) ASC LIMIT 1",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 32,
+          "ms": 413.8025
+        },
+        {
+          "sql": "SELECT CAST(SUM(CASE WHEN status='refunded' THEN 1 ELSE 0 END) AS REAL) * 100 / COUNT(*) FROM orders WHERE channel='store'",
+          "eos": true,
+          "input": 414,
+          "reused": 396,
+          "generated": 39,
+          "ms": 495.2017
+        },
+        {
+          "sql": "SELECT MIN(minutes) FROM orders WHERE city='Austin' AND status='refunded' AND channel='web'",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 23,
+          "ms": 288.3831
+        },
+        {
+          "sql": "SELECT city, SUM(minutes) FROM orders WHERE status='refunded' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 2",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 29,
+          "ms": 366.2221
+        },
+        {
+          "sql": "SELECT MAX(items) FROM orders WHERE city='Kyoto'",
+          "eos": true,
+          "input": 416,
+          "reused": 396,
+          "generated": 13,
+          "ms": 167.1585
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM orders WHERE channel='store' AND city='Bristol'",
+          "eos": true,
+          "input": 414,
+          "reused": 396,
+          "generated": 17,
+          "ms": 219.313
+        },
+        {
+          "sql": "SELECT status, AVG(items) FROM orders WHERE city='Bristol' GROUP BY status",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 18,
+          "ms": 228.4497
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM orders WHERE city='Austin' AND status='paid'",
+          "eos": true,
+          "input": 413,
+          "reused": 396,
+          "generated": 16,
+          "ms": 211.978
+        },
+        {
+          "sql": "SELECT status, SUM(items) FROM orders WHERE channel='web' GROUP BY status",
+          "eos": true,
+          "input": 416,
+          "reused": 396,
+          "generated": 17,
+          "ms": 230.4059
+        },
+        {
+          "sql": "SELECT status, MIN(minutes) FROM orders WHERE city='Kyoto' AND channel='app' GROUP BY status ORDER BY 2 DESC, 1 LIMIT 2",
+          "eos": true,
+          "input": 421,
+          "reused": 396,
+          "generated": 34,
+          "ms": 412.9673
+        },
+        {
+          "sql": "SELECT city FROM orders WHERE status='paid' GROUP BY city ORDER BY COUNT(*) DESC",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 18,
+          "ms": 209.6833
+        },
+        {
+          "sql": "SELECT AVG(amount) FROM orders WHERE status='cancelled'",
+          "eos": true,
+          "input": 413,
+          "reused": 396,
+          "generated": 12,
+          "ms": 144.2803
+        },
+        {
+          "sql": "SELECT AVG(minutes) FROM orders WHERE status='refunded' AND channel='web'",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 18,
+          "ms": 215.1205
+        },
+        {
+          "sql": "SELECT city, channel, COUNT(*) FROM orders GROUP BY city, channel",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 15,
+          "ms": 181.9455
+        },
+        {
+          "sql": "SELECT channel, AVG(minutes) FROM orders WHERE city='Porto' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 2",
+          "eos": true,
+          "input": 416,
+          "reused": 396,
+          "generated": 29,
+          "ms": 350.5799
+        },
+        {
+          "sql": "SELECT SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) / COUNT(*) FROM orders WHERE city='Porto'",
+          "eos": true,
+          "input": 414,
+          "reused": 396,
+          "generated": 29,
+          "ms": 364.5224
+        },
+        {
+          "sql": "SELECT status, MIN(items) FROM orders WHERE city='Kyoto' AND channel='web' GROUP BY status ORDER BY 2 ASC, 1 LIMIT 1",
+          "eos": true,
+          "input": 421,
+          "reused": 396,
+          "generated": 34,
+          "ms": 398.0613
+        },
+        {
+          "sql": "SELECT channel, COUNT(*) FROM orders WHERE status='paid' GROUP BY channel ORDER BY 1",
+          "eos": true,
+          "input": 421,
+          "reused": 396,
+          "generated": 20,
+          "ms": 227.0643
+        },
+        {
+          "sql": "SELECT channel, SUM(amount) FROM orders WHERE city='Austin' AND status='refunded' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 34,
+          "ms": 385.0939
+        },
+        {
+          "sql": "SELECT channel, AVG(minutes) FROM orders GROUP BY channel",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 12,
+          "ms": 134.2082
+        },
+        {
+          "sql": "SELECT SUM(amount) FROM orders WHERE channel='app'",
+          "eos": true,
+          "input": 416,
+          "reused": 396,
+          "generated": 12,
+          "ms": 127.8191
+        },
+        {
+          "sql": "SELECT SUM(minutes) FROM orders WHERE channel='store'",
+          "eos": true,
+          "input": 415,
+          "reused": 396,
+          "generated": 12,
+          "ms": 126.1562
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM orders WHERE city='Kyoto' AND channel='app' AND status='cancelled'",
+          "eos": true,
+          "input": 415,
+          "reused": 396,
+          "generated": 22,
+          "ms": 237.8089
+        },
+        {
+          "sql": "SELECT city, SUM(minutes) FROM orders WHERE status='paid' GROUP BY city",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 17,
+          "ms": 196.5382
+        },
+        {
+          "sql": "SELECT city, AVG(items) FROM orders WHERE status='cancelled' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 421,
+          "reused": 396,
+          "generated": 28,
+          "ms": 310.8085
+        },
+        {
+          "sql": "SELECT city FROM orders WHERE status='cancelled' GROUP BY city ORDER BY count(*) ASC LIMIT 3",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 21,
+          "ms": 227.5489
+        },
+        {
+          "sql": "SELECT AVG(minutes) FROM orders WHERE city='Austin' AND status='paid' ORDER BY minutes ASC LIMIT 1",
+          "eos": true,
+          "input": 415,
+          "reused": 396,
+          "generated": 24,
+          "ms": 278.9681
+        },
+        {
+          "sql": "SELECT status, MIN(minutes) FROM orders GROUP BY status ORDER BY 2 DESC, 1",
+          "eos": true,
+          "input": 425,
+          "reused": 396,
+          "generated": 20,
+          "ms": 222.9448
+        },
+        {
+          "sql": "SELECT city FROM orders WHERE channel='app' ORDER BY amount DESC LIMIT 1",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 17,
+          "ms": 185.8298
+        },
+        {
+          "sql": "SELECT SUM(amount) FROM orders WHERE city='Austin' AND channel='web' AND status='paid' AND strftime('%Y-%m', order_date) = '1966-06-19'",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 45,
+          "ms": 512.6337
+        },
+        {
+          "sql": "SELECT SUM(amount) FROM orders WHERE city='Kyoto' AND status='paid'",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 18,
+          "ms": 208.6028
+        },
+        {
+          "sql": "SELECT city, AVG(minutes) FROM orders WHERE status='paid' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 3",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 28,
+          "ms": 326.7076
+        },
+        {
+          "sql": "SELECT status, MAX(amount) FROM orders WHERE city='Porto' GROUP BY status ORDER BY 2 DESC, 1 LIMIT 2",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 29,
+          "ms": 352.2126
+        },
+        {
+          "sql": "SELECT city, AVG(items) FROM orders WHERE channel='store' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 2",
+          "eos": true,
+          "input": 415,
+          "reused": 396,
+          "generated": 28,
+          "ms": 311.296
+        },
+        {
+          "sql": "SELECT SUM(amount) FROM orders",
+          "eos": true,
+          "input": 413,
+          "reused": 396,
+          "generated": 7,
+          "ms": 91.2995
+        },
+        {
+          "sql": "SELECT status, SUM(minutes) FROM orders WHERE city='Porto' GROUP BY status ORDER BY SUM(minutes) ASC LIMIT 1",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 27,
+          "ms": 313.3193
+        },
+        {
+          "sql": "SELECT city, MIN(minutes) AS fastest_delivery, MAX(minutes) AS slowest_delivery FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 415,
+          "reused": 396,
+          "generated": 39,
+          "ms": 458.4159
+        },
+        {
+          "sql": "SELECT channel, MIN(amount) FROM orders WHERE city='Porto' GROUP BY channel",
+          "eos": true,
+          "input": 415,
+          "reused": 396,
+          "generated": 18,
+          "ms": 199.1407
+        },
+        {
+          "sql": "SELECT status, AVG(items) FROM orders WHERE city='Porto' GROUP BY status ORDER BY 2 DESC, 1 LIMIT 2",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 29,
+          "ms": 327.2934
+        },
+        {
+          "sql": "SELECT city FROM orders WHERE channel='web' ORDER BY amount DESC LIMIT 1",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 17,
+          "ms": 191.1443
+        },
+        {
+          "sql": "SELECT city FROM orders WHERE channel='web' GROUP BY city ORDER BY SUM(minutes) DESC LIMIT 3",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 22,
+          "ms": 255.8216
+        },
+        {
+          "sql": "SELECT MIN(amount) FROM orders WHERE status='cancelled'",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 12,
+          "ms": 130.098
+        },
+        {
+          "sql": "SELECT channel, SUM(amount) FROM orders WHERE city='Bristol' AND status='cancelled' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 425,
+          "reused": 396,
+          "generated": 34,
+          "ms": 381.4921
+        },
+        {
+          "sql": "SELECT city, AVG(minutes) FROM orders WHERE channel='app' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 422,
+          "reused": 396,
+          "generated": 28,
+          "ms": 289.2897
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM orders WHERE amount > 100",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 13,
+          "ms": 134.1388
+        },
+        {
+          "sql": "SELECT MIN(items) FROM orders WHERE city='Porto' AND status='refunded'",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 19,
+          "ms": 206.8955
+        },
+        {
+          "sql": "SELECT channel, MAX(minutes) FROM orders WHERE city='Austin' GROUP BY channel",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 17,
+          "ms": 184.4629
+        },
+        {
+          "sql": "SELECT SUM(items) FROM orders",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 7,
+          "ms": 79.3665
+        },
+        {
+          "sql": "SELECT city, AVG(amount) FROM orders WHERE city='Austin' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 414,
+          "reused": 396,
+          "generated": 28,
+          "ms": 321.8476
+        },
+        {
+          "sql": "SELECT city FROM orders ORDER BY SUM(amount) DESC LIMIT 1",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 14,
+          "ms": 150.4091
+        },
+        {
+          "sql": "SELECT AVG(amount) FROM orders WHERE channel='store' AND status='paid'",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 17,
+          "ms": 180.5685
+        },
+        {
+          "sql": "SELECT channel, MIN(minutes) FROM orders WHERE city='Porto' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 29,
+          "ms": 303.9042
+        },
+        {
+          "sql": "SELECT customer FROM orders WHERE city='Kyoto' GROUP BY customer ORDER BY COUNT(*) DESC LIMIT 1",
+          "eos": true,
+          "input": 413,
+          "reused": 396,
+          "generated": 22,
+          "ms": 228.7911
+        },
+        {
+          "sql": "SELECT MAX(items) FROM orders WHERE city='Austin'",
+          "eos": true,
+          "input": 412,
+          "reused": 396,
+          "generated": 12,
+          "ms": 126.854
+        },
+        {
+          "sql": "SELECT SUM(amount) FROM orders WHERE city='Austin' AND status='paid' UNION SELECT SUM(amount) FROM orders WHERE city='Kyoto' AND status='paid'",
+          "eos": true,
+          "input": 414,
+          "reused": 396,
+          "generated": 35,
+          "ms": 365.507
+        },
+        {
+          "sql": "SELECT city, AVG(items) FROM orders WHERE channel='store' AND status='paid' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 415,
+          "reused": 396,
+          "generated": 33,
+          "ms": 351.304
+        },
+        {
+          "sql": "SELECT status, AVG(minutes) FROM orders WHERE city='Austin' GROUP BY status",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 17,
+          "ms": 176.789
+        },
+        {
+          "sql": "SELECT status FROM orders WHERE city='Porto' GROUP BY status ORDER BY SUM(items) ASC LIMIT 1",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 23,
+          "ms": 236.7038
+        },
+        {
+          "sql": "SELECT city FROM orders WHERE status='refunded' GROUP BY city ORDER BY count(*) DESC LIMIT 2",
+          "eos": true,
+          "input": 414,
+          "reused": 396,
+          "generated": 22,
+          "ms": 224.3907
+        },
+        {
+          "sql": "SELECT channel, AVG(minutes) FROM orders WHERE city='Kyoto' AND status='paid' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 34,
+          "ms": 347.5306
+        },
+        {
+          "sql": "SELECT city, SUM(amount) FROM orders GROUP BY city ORDER BY 2 DESC, 1 LIMIT 3",
+          "eos": true,
+          "input": 409,
+          "reused": 396,
+          "generated": 23,
+          "ms": 239.3601
+        },
+        {
+          "sql": "SELECT MAX(amount) FROM orders",
+          "eos": true,
+          "input": 416,
+          "reused": 396,
+          "generated": 7,
+          "ms": 73.6359
+        },
+        {
+          "sql": "SELECT city, MIN(items) FROM orders GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 423,
+          "reused": 396,
+          "generated": 23,
+          "ms": 237.0542
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM orders WHERE status='refunded' AND card='yes'",
+          "eos": true,
+          "input": 415,
+          "reused": 396,
+          "generated": 17,
+          "ms": 174.2672
+        },
+        {
+          "sql": "SELECT AVG(items) FROM orders WHERE city='Austin' AND status='paid'",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 17,
+          "ms": 175.2047
+        },
+        {
+          "sql": "SELECT channel, AVG(amount) FROM orders WHERE city='Austin' GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 417,
+          "reused": 396,
+          "generated": 28,
+          "ms": 283.4573
+        },
+        {
+          "sql": "SELECT SUM(minutes) FROM orders WHERE city='Kyoto' AND channel='app'",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 18,
+          "ms": 214.724
+        },
+        {
+          "sql": "SELECT status, COUNT(*) FROM orders WHERE city='Porto' GROUP BY status",
+          "eos": true,
+          "input": 415,
+          "reused": 396,
+          "generated": 17,
+          "ms": 188.8476
+        },
+        {
+          "sql": "SELECT status, MIN(items) FROM orders WHERE channel='store' GROUP BY status ORDER BY 2 DESC, 1 LIMIT 2",
+          "eos": true,
+          "input": 425,
+          "reused": 396,
+          "generated": 28,
+          "ms": 302.4038
+        },
+        {
+          "sql": "SELECT SUM(amount) FROM orders WHERE city='Porto' AND status='cancelled'",
+          "eos": true,
+          "input": 419,
+          "reused": 396,
+          "generated": 18,
+          "ms": 181.7845
+        },
+        {
+          "sql": "SELECT amount FROM orders WHERE city='Austin' AND status='cancelled' ORDER BY amount DESC LIMIT 1",
+          "eos": true,
+          "input": 422,
+          "reused": 396,
+          "generated": 22,
+          "ms": 274.4571
+        },
+        {
+          "sql": "SELECT status, COUNT(*) FROM orders WHERE city='Austin' GROUP BY status ORDER BY COUNT(*) DESC LIMIT 1",
+          "eos": true,
+          "input": 422,
+          "reused": 396,
+          "generated": 24,
+          "ms": 263.615
+        },
+        {
+          "sql": "SELECT city, SUM(items) FROM orders WHERE channel='web' GROUP BY city ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 422,
+          "reused": 396,
+          "generated": 28,
+          "ms": 317.2755
+        },
+        {
+          "sql": "SELECT status, COUNT(*) FROM orders WHERE channel='app' GROUP BY status ORDER BY COUNT(*) DESC LIMIT 1",
+          "eos": true,
+          "input": 422,
+          "reused": 396,
+          "generated": 24,
+          "ms": 249.3308
+        },
+        {
+          "sql": "SELECT channel FROM orders WHERE city='Bristol' GROUP BY channel ORDER BY SUM(minutes) DESC LIMIT 1",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 23,
+          "ms": 240.7115
+        },
+        {
+          "sql": "SELECT city, SUM(items) FROM orders WHERE status='paid' GROUP BY city ORDER BY SUM(items) DESC",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 23,
+          "ms": 243.8785
+        },
+        {
+          "sql": "SELECT channel, SUM(minutes) FROM orders GROUP BY channel ORDER BY 2 DESC, 1 LIMIT 1",
+          "eos": true,
+          "input": 420,
+          "reused": 396,
+          "generated": 23,
+          "ms": 228.9241
+        },
+        {
+          "sql": "SELECT channel FROM orders WHERE city='Kyoto' GROUP BY channel ORDER BY COUNT(*) DESC LIMIT 1",
+          "eos": true,
+          "input": 418,
+          "reused": 396,
+          "generated": 22,
+          "ms": 229.5132
+        }
+      ]
+    }
+  },
+  "peak": 1545154660
+}

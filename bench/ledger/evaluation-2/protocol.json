@@ -1,0 +1,27 @@
+{
+  "protocol": "ledger-2",
+  "questions": "07badbb776ed6ec39817f31f4a01c12f8fe39ad2ac378c940998885e9e2c278a",
+  "files": {
+    "edition-2/small/ledger.bin": "4f469d1bf90769eb70f9e3a4a8a160d583d46aaa477d630e5201637014bf7946",
+    "edition-2/small/config.json": "dd337c5264d51ca74607d92848da40bcbc1f535afd125c259db04857082ce370",
+    "edition-2/adapter/config.json": "019496b9ea995aa46619daaf2c30c255d9b0e2a8d928d61721898c8b4f656b0a",
+    "edition-2/adapter/best.safetensors": "e0d4c88bfd27483546ae3a15910eb1a7e3e41efa41215d6977e38e6d27333148",
+    "curriculum.py": "457cf16caf628d7fea919cae6cb480d7b17297727079062335e365ab13c02272",
+    "experiment.py": "46eb4f00df68a1b5f27ab40ad36f487cf7eec3211846f658aa15023eb85d7e23",
+    "evaluate.py": "2eb69b8ead1c67f3984e56fdc738e60d06ef2baee703b159c15e16219395263e",
+    "evaluation/protocol.json": "355859bb85df17e96e35bd7efac8f2dbbf0693486df7f794cc32855bbf8aba6b",
+    "edition-2/small/shape.vey": "867b6d08689af952d23c645c250a6907e12d9b33d08d96f3aed73274a1e32dbb",
+    "edition-2/small/ledger.json": "cd916506e52bdb4fa5c218c64ccd58fb4a307cae44cbe549baf2358eb82d3cc4",
+    "edition-2/adapter/shape.vey": "c60a6be2f4ef6fc56027c787cd575f7801312ce4a9606ba57b9a5dac16891609",
+    "edition-2/adapter/ledger.json": "26d21dc96fd30f8633f0c33ce30c75055b9a19f9e4925b28a679c9776c217523"
+  },
+  "checks": [
+    "Whole training corpus versus questions after tokenisation.",
+    "All 144 questions, including unsupported requests, on all three original tables.",
+    "Keep every action in the first inference pass for each model.",
+    "Fixed six choices and natural SQL for each general model, same prompts as in the first run.",
+    "Native and WebAssembly plan agreement for the second pair of models."
+  ],
+  "small": "4f469d1bf90769eb70f9e3a4a8a160d583d46aaa477d630e5201637014bf7946",
+  "large": "1c59662f5d5c2a952e45773d1628bd0e3fe7d5ed2cfc592796f2dbe92d2c3ae5"
+}

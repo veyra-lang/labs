@@ -12,6 +12,8 @@ The [program](https://github.com/veyra-lang/labs/blob/main/examples/pilot.vey) m
 
 Choose **How it learns**. Set the learning rate to zero and repeat the same test. The weights now stay at their initial values. Try the original rate and **Race the pilot** to compete in the same wind. Race input never enters the training set.
 
+**Copy flight link** gives you a link to this flight in the Playground. The link carries the wind, settings and button sequence. Anyone who receives it can replay those inputs.
+
 **Edit code** opens the program with your flight encoded as numeric arguments. **Trace** opens the same run in the debugger. You can also reproduce the demonstration with the installed command.
 
 ```sh
@@ -21,6 +23,14 @@ npx veyra run examples/pilot.vey main 1 2 35 0
 ```
 
 The arguments select the course, test wind, learning rate in thousandths and number of personal recordings. With zero recordings this example uses the sample flight. The gate counts for these calls are 6, 0 and 5.
+
+## Change the pilot with an agent
+
+Use [the complete flight program](https://github.com/veyra-lang/labs/blob/main/examples/pilot.vey) and the numbers after `#pilot/` in a copied flight link.
+
+> Let the pilot look one gate ahead using the speed it learned. Replay my flight, then compare both pilots on winds 1 through 8. Keep the controls and the existing tests.
+
+Count missed gates in each wind. One extra gate on a single course can hide a regression on another.
 
 ## Inspect one weight
 

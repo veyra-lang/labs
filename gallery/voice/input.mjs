@@ -34,7 +34,25 @@ export function source(onEnded) {
   let centerX = 0.5,
     centerY = 0.5,
     zoom = 1
+  // File playback clocks may tick more slowly than the video. Track the
+  // presentation time of decoded frames when the browser supplies it.
+  let frameId, frameTime
+  function stopFrames() {
+    if (frameId != null) element?.cancelVideoFrameCallback?.(frameId)
+    frameId = frameTime = undefined
+  }
+  function followFrames(video) {
+    stopFrames()
+    if (!video.requestVideoFrameCallback) return
+    const next = (_, frame) => {
+      if (video !== element || frameId == null) return
+      frameTime = frame.mediaTime
+      frameId = video.requestVideoFrameCallback(next)
+    }
+    frameId = video.requestVideoFrameCallback(next)
+  }
   function close() {
+    stopFrames()
     controller?.abort()
     if (element) {
       element.pause()
@@ -176,7 +194,8 @@ export function source(onEnded) {
       zoom = clamp(value, 1, 4)
     },
     get time() {
-      return element?.currentTime ?? 0
+      const clock = element?.currentTime ?? 0
+      return Math.abs(clock - frameTime) <= 0.25 ? frameTime : clock
     },
     get duration() {
       return element?.duration ?? 0
@@ -185,10 +204,16 @@ export function source(onEnded) {
       return !!element?.ended
     },
     async play() {
-      if (type === 'file') await element.play()
+      if (type === 'file') {
+        followFrames(element)
+        await element.play()
+      }
     },
     pause() {
-      if (type === 'file') element.pause()
+      if (type === 'file') {
+        stopFrames()
+        element.pause()
+      }
     },
   }
 }

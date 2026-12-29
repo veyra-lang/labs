@@ -12,14 +12,14 @@ In the table, a win requires the entire paired 95% bootstrap interval for that t
 
 | Input | Target | Veyra faster | Unclear | Rust faster | Median ratio |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Random A | WebAssembly | 93 | 12 | 15 | 1.227× |
-| Random A | Native | 45 | 45 | 30 | 1.002× |
-| Random B | WebAssembly | 94 | 11 | 15 | 1.221× |
-| Random B | Native | 44 | 45 | 31 | 1.003× |
-| Ramps | WebAssembly | 93 | 13 | 14 | 1.244× |
-| Ramps | Native | 41 | 44 | 35 | 1.002× |
-| Constant | WebAssembly | 92 | 16 | 12 | 1.284× |
-| Constant | Native | 40 | 53 | 27 | 1.004× |
+| Random A | WebAssembly | 103 | 15 | 2 | 1.351× |
+| Random A | Native | 64 | 55 | 1 | 1.129× |
+| Random B | WebAssembly | 88 | 31 | 1 | 1.321× |
+| Random B | Native | 56 | 64 | 0 | 1.145× |
+| Ramps | WebAssembly | 106 | 13 | 1 | 1.326× |
+| Ramps | Native | 73 | 43 | 4 | 1.137× |
+| Constant | WebAssembly | 106 | 13 | 1 | 1.449× |
+| Constant | Native | 70 | 47 | 3 | 1.132× |
 
 ## Why a task wins or loses
 
@@ -27,6 +27,8 @@ In the table, a win requires the entire paired 95% bootstrap interval for that t
 - [All-pairs shortest paths](https://veyra-lang.github.io/veyra/benchmarks/#web-floyd) updates a matrix. Several destinations can share a pivot. Inspect the instruction counts to see which loads and branches the compiler removed.
 - [Collision impulses](https://veyra-lang.github.io/veyra/benchmarks/#web-impulses) update neighbouring velocities. The next comparison can depend on the result of the previous collision. Processing four pairs at once can change the answer. The scalar path preserves this order.
 - [Sand redistribution](https://veyra-lang.github.io/veyra/benchmarks/#web-sand) has conditional writes to neighbouring cells. Unlike the independent bit counts, two updates can target the same address. Counting loads alone cannot identify the cause of the timing difference.
+
+The native comparison with the previous compiler includes the [call adapter](https://github.com/veyra-lang/labs/blob/main/bench/atlas/native-glue.mjs). Both versions use the same C compiler and flags. The previous build checks a status and reads an output argument. The current build returns a scalar directly. This affects small calls in particular.
 
 [Compare with the earlier build](https://veyra-lang.github.io/veyra/benchmarks/#retest) selects the twelve tasks where the previous compiler trailed Rust by the largest factor on WebAssembly. Both versions perform the same work in the new run. The instruction counter uses separate binaries. It checks the answers and scratch arrays. A count describes the generated program on one input. It cannot establish the exact cost of a CPU instruction.
 

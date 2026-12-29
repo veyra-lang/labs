@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as R from '../packages/engine/render/index.mjs'
 import { random, shared } from './sky.mjs'
 
 const rockVert =
@@ -137,10 +137,10 @@ class Formation {
     this.prism(x + size * 0.038, size * 0.38, z, size * 0.011, size * 0.48, size * 0.01, 2)
   }
   geometry() {
-    const geo = new T.BufferGeometry()
+    const geo = new R.Geometry()
     geo.setIndex(this.tri)
-    geo.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3))
-    geo.setAttribute('kind', new T.Float32BufferAttribute(this.kind, 1))
+    geo.setAttribute('position', new R.FloatAttribute(this.pos, 3))
+    geo.setAttribute('kind', new R.FloatAttribute(this.kind, 1))
     geo.computeVertexNormals()
     return geo
   }
@@ -204,14 +204,14 @@ function mountainGroup(i, material) {
       }
     }
   }
-  return new T.Mesh(g.geometry(), material)
+  return new R.Mesh(g.geometry(), material)
 }
 export function terrain(scene, u) {
-  const material = new T.ShaderMaterial({
+  const material = new R.Program({
     uniforms: u,
     vertexShader: rockVert,
     fragmentShader: rockFrag,
-    side: T.DoubleSide,
+    side: 'both',
   })
   const chunks = Array.from({ length: 5 }, (_, i) => mountainGroup(i, material))
   for (const c of chunks) scene.add(c)

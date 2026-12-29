@@ -1,9 +1,9 @@
-import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import * as R from '../../packages/engine/render/index.mjs'
+import { coloredBatch } from '../colored-batch.mjs'
 import { noise as mountainNoise } from './sea.mjs'
 import { rng, tau } from '../paint.mjs'
 
-const up = new T.Vector3(0, 1, 0)
+const up = new R.Vec3(0, 1, 0)
 const white = 0xefe6ce,
   scarlet = 0xaa341e,
   rock = 0x625446,
@@ -13,44 +13,35 @@ const white = 0xefe6ce,
 class Builder {
   parts = []
   piece(g, color, x, y, z, rot) {
-    const c = new T.Color(color)
-    const rgb = new Float32Array(g.attributes.position.count * 3)
-    for (let i = 0; i < rgb.length; i += 3) c.toArray(rgb, i)
-    g.setAttribute('color', new T.BufferAttribute(rgb, 3))
-    if (rot?.isQuaternion) g.applyQuaternion(rot)
+    if (rot instanceof R.Quat) g.applyMatrix4(new R.Mat4().makeRotationFromQuaternion(rot))
     else if (rot) g.rotateY(rot)
     g.translate(x, y, z)
-    if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i))
-    this.parts.push(g)
+    this.parts.push({ geometry: g, color })
   }
   box(x, y, z, w, h, d, color, angle = 0) {
-    this.piece(new T.BoxGeometry(w, h, d), color, x, y, z, angle)
+    this.piece(R.box(w, h, d), color, x, y, z, angle)
   }
   post(x, y, z, bottom, top, h, color, n = 24) {
-    this.piece(new T.CylinderGeometry(top, bottom, h, n), color, x, y, z)
+    this.piece(R.cylinder(top, bottom, h, n), color, x, y, z)
   }
   beam(a, b, r, color) {
-    const from = new T.Vector3(...a),
-      to = new T.Vector3(...b),
+    const from = new R.Vec3(...a),
+      to = new R.Vec3(...b),
       dir = to.clone().sub(from)
     const mid = from.clone().lerp(to, 0.5)
     this.piece(
-      new T.CylinderGeometry(r, r, dir.length(), 6),
+      R.cylinder(r, r, dir.length(), 6),
       color,
       mid.x,
       mid.y,
       mid.z,
-      new T.Quaternion().setFromUnitVectors(up, dir.normalize()),
+      new R.Quat().setFromUnitVectors(up, dir.normalize()),
     )
   }
   finish() {
-    const geometry = mergeGeometries(this.parts)
-    this.parts.forEach(g => g.dispose())
+    const geometry = coloredBatch(this.parts)
     this.parts.length = 0
-    const mesh = new T.Mesh(
-      geometry,
-      new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
-    )
+    const mesh = new R.Mesh(geometry, new R.Standard({ vertexColors: true, roughness: 0.85 }))
     mesh.castShadow = mesh.receiveShadow = true
     return mesh
   }
@@ -94,8 +85,8 @@ function beacon() {
   }
   s.box(3.55, 1.42, 0.09, 3.11, 2.46, 3.25, white)
   for (const sign of [-1, 1]) {
-    const tilt = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), sign * 0.51)
-    s.piece(new T.BoxGeometry(3.74, 0.22, 2.23), scarlet, 3.55, 3.05, 0.09 + sign * 0.94, tilt)
+    const tilt = new R.Quat().setFromAxisAngle(new R.Vec3(1, 0, 0), sign * 0.51)
+    s.piece(R.box(3.74, 0.22, 2.23), scarlet, 3.55, 3.05, 0.09 + sign * 0.94, tilt)
   }
   s.box(3.35, 1.42, 1.74, 1.25, 1.27, 0.13, iron)
   s.box(3.35, 1.44, 1.83, 0.96, 1.06, 0.08, 0xffd37d)
@@ -135,39 +126,34 @@ export function port(scene, grid, small) {
   const light = beacon(),
     ship = boat()
   scene.add(light, ship)
-  const flare = new T.Mesh(
-    new T.SphereGeometry(1.057, 18, 14),
-    new T.MeshBasicMaterial({ color: new T.Color(4, 2.3, 0.44), toneMapped: false }),
-  )
+  const flare = new R.Mesh(R.sphere(1.057, 18, 14), new R.Flat({ color: new R.RGB(4, 2.3, 0.44) }))
   flare.position.set(30, 40.04, 44)
   scene.add(flare)
-  const ribbon = new T.Mesh(
-    new T.ConeGeometry(4.3, 44, 32, 1, true).translate(0, -22, 0).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({
+  const ribbon = new R.Mesh(
+    R.cone(4.3, 44, 32, 1, true)
+      .translate(0, -22, 0)
+      .rotateX(-Math.PI / 2),
+    new R.Flat({
       color: 0xffe6a3,
       transparent: true,
       opacity: 0.08,
       depthWrite: false,
-      blending: T.AdditiveBlending,
+      blending: 'add',
     }),
   )
   ribbon.position.copy(flare.position)
   scene.add(ribbon)
-  const plants = new T.Group()
+  const plants = new R.Group()
   scene.add(plants)
-  const matrices = new T.Object3D()
-  const needles = new T.ConeGeometry(1, 1, 7),
+  const matrices = new R.Node()
+  const needles = R.cone(1, 1, 7),
     branches = boughs()
-  const pine = new T.InstancedMesh(
+  const pine = new R.Instances(
     needles,
-    new T.MeshStandardMaterial({ roughness: 0.95, flatShading: true, side: T.DoubleSide }),
+    new R.Standard({ roughness: 0.95, flatShading: true, side: 'both' }),
     960,
   )
-  const tuft = new T.InstancedMesh(
-    new T.ConeGeometry(1, 1, 3),
-    new T.MeshLambertMaterial(),
-    small ? 3400 : 7500,
-  )
+  const tuft = new R.Instances(R.cone(1, 1, 3), new R.Diffuse(), small ? 3400 : 7500)
   pine.castShadow = true
   pine.receiveShadow = tuft.receiveShadow = true
   plants.add(pine, tuft)
@@ -179,7 +165,7 @@ export function port(scene, grid, small) {
     const { cells, density } = grid
     let tree = 0,
       grass = 0
-    const color = new T.Color()
+    const color = new R.RGB()
     const { width: w, depth: d, height: h } = grid.spec
     const stride = w * d
     function height(x, z) {
@@ -266,15 +252,15 @@ export function port(scene, grid, small) {
       mesh.computeBoundingSphere()
     }
   }
-  const birds = new T.Group()
+  const birds = new R.Group()
   scene.add(birds)
   for (let i = 0; i < 9; i++) {
-    const flyer = new T.Group()
+    const flyer = new R.Group()
     for (const side of [-1, 1]) {
-      const arm = new T.Group()
-      const wing = new T.Mesh(
-        new T.ConeGeometry(0.15, 0.83, 3),
-        new T.MeshBasicMaterial({ color: i % 3 === 0 ? 0x202f37 : 0xfff9df }),
+      const arm = new R.Group()
+      const wing = new R.Mesh(
+        R.cone(0.15, 0.83, 3),
+        new R.Flat({ color: i % 3 === 0 ? 0x202f37 : 0xfff9df }),
       )
       wing.position.x = side * 0.38
       wing.rotation.z = -side * Math.PI * 0.5
@@ -338,7 +324,7 @@ export function ranges(scene) {
       const gap = 0.34 + 0.72 * Math.min(1, Math.abs(Math.sin(a * 2.7 + 0.05 - i * 0.28)))
       const h = (i === 0 ? 64 : 41) * ridge * gap - 6 - i * 5
       const d = (0.83 + 0.18 * Math.cos(a * 11)) * far
-      const tint = new T.Color(i ? 0x486878 : 0x7d9ba4)
+      const tint = new R.RGB(i ? 0x486878 : 0x7d9ba4)
       for (let j = 0; j < 4; j++) {
         const k = d + 0.73 ** j * 31 + random() * 11
         const height = j === 0 ? h : j === 1 ? h * 0.78 - 2 : j === 2 ? h * 0.47 - 3 : -6
@@ -353,40 +339,33 @@ export function ranges(scene) {
         }
       }
     }
-    const geo = new T.BufferGeometry()
+    const geo = new R.Geometry()
     geo.setIndex(faces)
-    geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    geo.setAttribute('position', new R.FloatAttribute(positions, 3))
+    geo.setAttribute('color', new R.FloatAttribute(colors, 3))
     geo.computeVertexNormals()
-    const m = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
-    m.onBeforeCompile = shader => {
-      shader.vertexShader =
-        'varying vec3 ridgePos;\n' +
-        shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          '#include <begin_vertex>\n ridgePos=position;',
-        )
-      shader.fragmentShader =
-        'varying vec3 ridgePos;\n' +
-        mountainNoise +
-        shader.fragmentShader.replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
-          vec2 uv=vec2(ridgePos.x+ridgePos.z*.54 + ridgePos.y*.33,ridgePos.y);
+    const m = new R.Flat({ vertexColors: true, side: 'both' })
+    m.patch = shader => {
+      shader.fragment = shader.fragment
+        .replace('void main(){', mountainNoise + 'void main(){')
+        .replace(
+          '// surface',
+          `
+          vec2 uv=vec2(worldPoint.x+worldPoint.z*.54 + worldPoint.y*.33,worldPoint.y);
           float strands=valueNoise(uv*vec2(.17,.067))*.53+valueNoise(uv*vec2(.42,.123))*.31+valueNoise(uv*vec2(1.7,.58))*.16;
-          float snow=smoothstep(52.,60.,ridgePos.y+19.*strands+4.*valueNoise(uv*1.63)-8.);
-          diffuseColor.rgb*=.57+.39*strands+.3*smoothstep(.35,.76,strands);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.69,.78,.825),snow*.64);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.64,.69),.59*exp(-abs(ridgePos.y-8.)*.20));
+          float snow=smoothstep(52.,60.,worldPoint.y+19.*strands+4.*valueNoise(uv*1.63)-8.);
+          albedo*=.57+.39*strands+.3*smoothstep(.35,.76,strands);
+          albedo=mix(albedo,vec3(.69,.78,.825),snow*.64);
+          albedo=mix(albedo,vec3(.48,.64,.69),.59*exp(-abs(worldPoint.y-8.)*.20));
         `,
         )
     }
-    scene.add(new T.Mesh(geo, m))
+    scene.add(new R.Mesh(geo, m))
   }
 }
 
 function boughs() {
-  const g = new T.BufferGeometry(),
+  const g = new R.Geometry(),
     v = [],
     colors = []
   const random = rng(970)
@@ -413,8 +392,8 @@ function boughs() {
       triangle(tip, peak, c, light * 0.87)
     }
   }
-  g.setAttribute('position', new T.Float32BufferAttribute(v, 3))
-  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setAttribute('position', new R.FloatAttribute(v, 3))
+  g.setAttribute('color', new R.FloatAttribute(colors, 3))
   g.computeVertexNormals()
   return g
 }

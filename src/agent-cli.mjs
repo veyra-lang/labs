@@ -133,8 +133,8 @@ export async function agentCli(args) {
   const { command, path, target, shared, values } = parse(args)
   const json = !!values['--json']
   const file = basename(path)
-  const source = read(path, 1048576)
-  let room = 1048576 - Buffer.byteLength(source) - 3 * shared.length
+  const source = read(path, 2097152)
+  let room = 2097152 - Buffer.byteLength(source) - 3 * shared.length
   const dependencies = shared.map(path => {
     const unit = read(path, room)
     room -= Buffer.byteLength(unit)
@@ -192,8 +192,8 @@ export async function agentCli(args) {
   const { source: replacement, ...answer } = result
   const destination = values['-o']
   if (
-    read(path, 1048576) !== source ||
-    shared.some((p, i) => read(p, 1048576) !== dependencies[i].source)
+    read(path, 2097152) !== source ||
+    shared.some((p, i) => read(p, 2097152) !== dependencies[i].source)
   )
     throw Error('The project changed during verification. Request fresh context.')
   if (destination) {

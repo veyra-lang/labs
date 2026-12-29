@@ -77,7 +77,7 @@ test('the checker defers syntax and mixed array/scalar unions it cannot represen
 
 test('UTF-16 diagnostics count BOM, comments and all JavaScript line breaks', () => {
   for (const end of ['\n', '\r', '\r\n', '\u2028', '\u2029']) {
-    const source = '\ufeff// вчера 🎯' + end + 'export const м = false'.replace('м', 'm: number')
+    const source = '\ufeff// αβγδε 🎯' + end + 'export const λ = false'.replace('λ', 'm: number')
     const report = checkSource(source, 'invoice.mts')
     assert.equal(report.ok, false)
     const d = report.diagnostic

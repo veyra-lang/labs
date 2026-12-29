@@ -45,14 +45,12 @@ export async function bridge(ui) {
     const used = []
     for (let i = 0; i < 32; i++) {
       const label = await text('#headline')
-      if (/Ready for a trial|Пора испытать/.test(label)) return used
-      const instruction = label.match(
-        /^(Fold|Ribbon|Remove|Балка|Лента|Снять)\s+([A-M]) \+ ([A-M])/,
-      )
+      if (/Ready for a trial/.test(label)) return used
+      const instruction = label.match(/^(Fold|Ribbon|Remove)\s+([A-M]) \+ ([A-M])/)
       assert.ok(instruction, label)
       const [, item, a, b] = instruction
-      if (/Ribbon|Лента/.test(item)) await press('#ribbon', 'Digit2')
-      if (/Fold|Балка/.test(item)) await press('#fold', 'Digit1')
+      if (/Ribbon/.test(item)) await press('#ribbon', 'Digit2')
+      if (/Fold/.test(item)) await press('#fold', 'Digit1')
       await peg(a)
       await peg(b)
       used.push([item, a, b])
@@ -64,11 +62,11 @@ export async function bridge(ui) {
   await station(false)
   await shot('failure')
   await press('#tear', 'KeyT')
-  await match('#headline', /First tear|Первый разрыв/)
+  await match('#headline', /First tear/)
   const tear = await step()
   await shot('tear')
   await press('#bend', 'KeyB')
-  await match('#headline', /First bend|Первый прогиб/)
+  await match('#headline', /First bend/)
   const bend = await step()
   assert.ok(bend > 0 && tear > bend)
   await shot('bend')
@@ -77,7 +75,7 @@ export async function bridge(ui) {
   await press('#revise', 'KeyR')
   await peg('A')
   await peg('B')
-  await match('#advice', /rails|Рельсы/)
+  await match('#advice', /rails/)
   await peg('A')
   if (!keyboard && (!touch || engine === 'chromium')) {
     await stroke(ui, [await mid('#peg-F'), await mid('#peg-B')])
@@ -107,7 +105,7 @@ export async function bridge(ui) {
     levels.push({ members: moves.length, ticks: await step(), paper: await text('#stock') })
     await shot('crossed-' + (site + 1))
   }
-  await match('#headline', /All mail delivered|Вся почта доставлена/)
+  await match('#headline', /All mail delivered/)
   const success = await savePair()
   const end = JSON.parse(success.plan.bytes.toString())
   assert.equal(end.level, 4)
@@ -118,10 +116,10 @@ export async function bridge(ui) {
   assert.equal(fail.replay.tear, tear)
   await tap('#plans')
   await upload(Buffer.from(JSON.stringify({ ...end, members: [] })))
-  await ui.wait('#planError', /failed validation|Не удалось/)
+  await ui.wait('#planError', /failed validation/)
   await upload(failure.plan.bytes)
   await el('#planDialog').waitFor({ state: 'hidden' })
-  await match('#headline', /First bend|Первый прогиб/)
+  await match('#headline', /First bend/)
   assert.equal(await step(), bend)
   await tap('#plans')
   await upload(success.plan.bytes)

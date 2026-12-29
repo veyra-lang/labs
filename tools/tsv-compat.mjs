@@ -52,7 +52,7 @@ for (const text of [
   'export function twice(n:number):number {return n*2} export const x=twice(1,2)',
   'export type T=number; export type T=string',
   'export const x=3 as number',
-  'export let s:string="я"; s+="б"',
+  'export let s:string="α"; s+="β"',
   'export const xs: number[]=[2,4,8]; export let sum=0; for(let i=0;i<xs.length;i++){sum+=xs[i]}',
   'export const a:string="é"; export const b: number=a[0]',
   'export const enabled:boolean=true; export const x:number = enabled ? 2 : 4',
@@ -170,7 +170,7 @@ for (const op of [
   fixture(`export const x: number = Math.${op}(1,2)`)
 }
 for (const newline of ['\n', '\r', '\r\n', '\u2028', '\u2029']) {
-  fixture(`// журнал 🖋${newline}export const x: number = false`)
+  fixture(`// αβγδεζ 🖋${newline}export const x: number = false`)
   fixture(`export let x = 1${newline}x${newline}++x`)
   fixture(`export function f(): number { return${newline}1 }`)
 }
@@ -180,7 +180,7 @@ for (const text of [
   'export function typed(): void {return undefined}',
   'export function maybe(q:boolean):number|undefined {if(q){return 1}return}',
   'export const mass:number = 1_000.0_5e1_0',
-  '\ufeff// 注释\nexport const scale:number = 1',
+  '\ufeff// ＩＯ\nexport const scale:number = 1',
   'export const first:number=1\ntype Alias=number\n+2',
   'export const x:number = Math.min()',
   'export const y:number = Math.max(1,2,3)',

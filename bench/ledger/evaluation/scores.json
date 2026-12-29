@@ -1,0 +1,2847 @@
+{
+  "questions": "ade57e979261a085a7d0e912b3c726d86efabaee4c19dbd2d03cd968d127b5df",
+  "protocol": "355859bb85df17e96e35bd7efac8f2dbbf0693486df7f794cc32855bbf8aba6b",
+  "count": 120,
+  "tables": [
+    185,
+    7,
+    36
+  ],
+  "metrics": {
+    "Ledger/grammar": {
+      "correct": 74,
+      "answerable": 59,
+      "rejected": 15,
+      "exact": 74,
+      "invalid": 0,
+      "medianMs": 3.542,
+      "p95Ms": 4.919,
+      "errors": [
+        {
+          "index": 0,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 1,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 2,
+          "reason": "wrong result"
+        },
+        {
+          "index": 5,
+          "reason": "wrong result"
+        },
+        {
+          "index": 7,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 14,
+          "reason": "wrong result"
+        },
+        {
+          "index": 15,
+          "reason": "wrong result"
+        },
+        {
+          "index": 16,
+          "reason": "wrong result"
+        },
+        {
+          "index": 17,
+          "reason": "wrong result"
+        },
+        {
+          "index": 22,
+          "reason": "wrong result"
+        },
+        {
+          "index": 29,
+          "reason": "wrong result"
+        },
+        {
+          "index": 33,
+          "reason": "wrong result"
+        },
+        {
+          "index": 35,
+          "reason": "wrong result"
+        },
+        {
+          "index": 37,
+          "reason": "wrong result"
+        },
+        {
+          "index": 41,
+          "reason": "wrong result"
+        },
+        {
+          "index": 42,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 43,
+          "reason": "wrong result"
+        },
+        {
+          "index": 44,
+          "reason": "wrong result"
+        },
+        {
+          "index": 51,
+          "reason": "wrong result"
+        },
+        {
+          "index": 53,
+          "reason": "wrong result"
+        },
+        {
+          "index": 54,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 55,
+          "reason": "wrong result"
+        },
+        {
+          "index": 58,
+          "reason": "wrong result"
+        },
+        {
+          "index": 61,
+          "reason": "wrong result"
+        },
+        {
+          "index": 63,
+          "reason": "wrong result"
+        },
+        {
+          "index": 67,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 76,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 79,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 80,
+          "reason": "wrong result"
+        },
+        {
+          "index": 81,
+          "reason": "wrong result"
+        },
+        {
+          "index": 83,
+          "reason": "wrong result"
+        },
+        {
+          "index": 88,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 90,
+          "reason": "wrong result"
+        },
+        {
+          "index": 91,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 93,
+          "reason": "wrong result"
+        },
+        {
+          "index": 98,
+          "reason": "wrong result"
+        },
+        {
+          "index": 99,
+          "reason": "wrong result"
+        },
+        {
+          "index": 103,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 104,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 106,
+          "reason": "wrong result"
+        },
+        {
+          "index": 107,
+          "reason": "wrong result"
+        },
+        {
+          "index": 108,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 109,
+          "reason": "wrong result"
+        },
+        {
+          "index": 113,
+          "reason": "wrong result"
+        },
+        {
+          "index": 116,
+          "reason": "wrong result"
+        },
+        {
+          "index": 117,
+          "reason": "unsupported request answered"
+        }
+      ]
+    },
+    "Qwen3-Ledger/grammar": {
+      "correct": 77,
+      "answerable": 63,
+      "rejected": 14,
+      "exact": 77,
+      "invalid": 0,
+      "medianMs": 181.043,
+      "p95Ms": 270.398,
+      "errors": [
+        {
+          "index": 0,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 1,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 2,
+          "reason": "wrong result"
+        },
+        {
+          "index": 7,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 9,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 14,
+          "reason": "wrong result"
+        },
+        {
+          "index": 16,
+          "reason": "wrong result"
+        },
+        {
+          "index": 17,
+          "reason": "wrong result"
+        },
+        {
+          "index": 32,
+          "reason": "wrong result"
+        },
+        {
+          "index": 37,
+          "reason": "wrong result"
+        },
+        {
+          "index": 43,
+          "reason": "wrong result"
+        },
+        {
+          "index": 44,
+          "reason": "wrong result"
+        },
+        {
+          "index": 46,
+          "reason": "wrong result"
+        },
+        {
+          "index": 51,
+          "reason": "wrong result"
+        },
+        {
+          "index": 54,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 58,
+          "reason": "wrong result"
+        },
+        {
+          "index": 63,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 66,
+          "reason": "wrong result"
+        },
+        {
+          "index": 68,
+          "reason": "wrong result"
+        },
+        {
+          "index": 69,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 70,
+          "reason": "wrong result"
+        },
+        {
+          "index": 73,
+          "reason": "wrong result"
+        },
+        {
+          "index": 75,
+          "reason": "wrong result"
+        },
+        {
+          "index": 76,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 79,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 80,
+          "reason": "wrong result"
+        },
+        {
+          "index": 81,
+          "reason": "wrong result"
+        },
+        {
+          "index": 83,
+          "reason": "wrong result"
+        },
+        {
+          "index": 88,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 90,
+          "reason": "wrong result"
+        },
+        {
+          "index": 91,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 93,
+          "reason": "wrong result"
+        },
+        {
+          "index": 94,
+          "reason": "wrong result"
+        },
+        {
+          "index": 95,
+          "reason": "wrong result"
+        },
+        {
+          "index": 98,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 103,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 104,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 108,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 109,
+          "reason": "wrong result"
+        },
+        {
+          "index": 111,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 113,
+          "reason": "wrong result"
+        },
+        {
+          "index": 116,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 117,
+          "reason": "unsupported request answered"
+        }
+      ]
+    },
+    "Qwen3-0.6B/grammar": {
+      "correct": 23,
+      "answerable": 3,
+      "rejected": 20,
+      "exact": 23,
+      "invalid": 0,
+      "medianMs": 19.551,
+      "p95Ms": 86.349,
+      "errors": [
+        {
+          "index": 1,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 2,
+          "reason": "wrong result"
+        },
+        {
+          "index": 4,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 5,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 6,
+          "reason": "wrong result"
+        },
+        {
+          "index": 7,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 8,
+          "reason": "wrong result"
+        },
+        {
+          "index": 10,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 13,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 14,
+          "reason": "wrong result"
+        },
+        {
+          "index": 15,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 16,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 17,
+          "reason": "wrong result"
+        },
+        {
+          "index": 19,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 20,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 21,
+          "reason": "wrong result"
+        },
+        {
+          "index": 22,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 23,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 25,
+          "reason": "wrong result"
+        },
+        {
+          "index": 26,
+          "reason": "wrong result"
+        },
+        {
+          "index": 27,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 28,
+          "reason": "wrong result"
+        },
+        {
+          "index": 29,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 30,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 31,
+          "reason": "wrong result"
+        },
+        {
+          "index": 32,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 33,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 34,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 35,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 36,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 37,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 38,
+          "reason": "wrong result"
+        },
+        {
+          "index": 39,
+          "reason": "wrong result"
+        },
+        {
+          "index": 40,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 41,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 42,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 43,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 44,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 45,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 46,
+          "reason": "wrong result"
+        },
+        {
+          "index": 47,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 48,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 49,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 51,
+          "reason": "wrong result"
+        },
+        {
+          "index": 52,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 53,
+          "reason": "wrong result"
+        },
+        {
+          "index": 55,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 56,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 58,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 59,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 60,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 61,
+          "reason": "wrong result"
+        },
+        {
+          "index": 62,
+          "reason": "wrong result"
+        },
+        {
+          "index": 63,
+          "reason": "wrong result"
+        },
+        {
+          "index": 64,
+          "reason": "wrong result"
+        },
+        {
+          "index": 65,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 66,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 68,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 70,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 71,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 72,
+          "reason": "wrong result"
+        },
+        {
+          "index": 73,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 75,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 79,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 80,
+          "reason": "wrong result"
+        },
+        {
+          "index": 81,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 82,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 83,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 84,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 85,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 86,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 88,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 90,
+          "reason": "wrong result"
+        },
+        {
+          "index": 92,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 93,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 94,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 95,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 97,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 98,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 99,
+          "reason": "wrong result"
+        },
+        {
+          "index": 100,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 101,
+          "reason": "wrong result"
+        },
+        {
+          "index": 102,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 103,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 105,
+          "reason": "wrong result"
+        },
+        {
+          "index": 106,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 107,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 108,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 109,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 110,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 111,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 112,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 114,
+          "reason": "wrong result"
+        },
+        {
+          "index": 115,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 116,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 118,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 119,
+          "reason": "unnecessary abstention"
+        }
+      ]
+    },
+    "Qwen3-0.6B/sql": {
+      "correct": 38,
+      "answerable": 34,
+      "rejected": 4,
+      "exact": null,
+      "invalid": 11,
+      "medianMs": 287.569,
+      "p95Ms": 440.85,
+      "errors": [
+        {
+          "index": 0,
+          "reason": "invalid output"
+        },
+        {
+          "index": 1,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 2,
+          "reason": "wrong result"
+        },
+        {
+          "index": 3,
+          "reason": "invalid output"
+        },
+        {
+          "index": 4,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 5,
+          "reason": "wrong result"
+        },
+        {
+          "index": 7,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 9,
+          "reason": "invalid output"
+        },
+        {
+          "index": 11,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 12,
+          "reason": "invalid output"
+        },
+        {
+          "index": 13,
+          "reason": "wrong result"
+        },
+        {
+          "index": 14,
+          "reason": "wrong result"
+        },
+        {
+          "index": 15,
+          "reason": "wrong result"
+        },
+        {
+          "index": 16,
+          "reason": "wrong result"
+        },
+        {
+          "index": 17,
+          "reason": "wrong result"
+        },
+        {
+          "index": 19,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 20,
+          "reason": "wrong result"
+        },
+        {
+          "index": 21,
+          "reason": "wrong result"
+        },
+        {
+          "index": 23,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 25,
+          "reason": "wrong result"
+        },
+        {
+          "index": 26,
+          "reason": "wrong result"
+        },
+        {
+          "index": 27,
+          "reason": "wrong result"
+        },
+        {
+          "index": 29,
+          "reason": "wrong result"
+        },
+        {
+          "index": 30,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 31,
+          "reason": "wrong result"
+        },
+        {
+          "index": 32,
+          "reason": "wrong result"
+        },
+        {
+          "index": 33,
+          "reason": "wrong result"
+        },
+        {
+          "index": 34,
+          "reason": "wrong result"
+        },
+        {
+          "index": 35,
+          "reason": "wrong result"
+        },
+        {
+          "index": 36,
+          "reason": "wrong result"
+        },
+        {
+          "index": 37,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 38,
+          "reason": "wrong result"
+        },
+        {
+          "index": 39,
+          "reason": "wrong result"
+        },
+        {
+          "index": 40,
+          "reason": "wrong result"
+        },
+        {
+          "index": 45,
+          "reason": "wrong result"
+        },
+        {
+          "index": 46,
+          "reason": "wrong result"
+        },
+        {
+          "index": 47,
+          "reason": "wrong result"
+        },
+        {
+          "index": 48,
+          "reason": "wrong result"
+        },
+        {
+          "index": 50,
+          "reason": "invalid output"
+        },
+        {
+          "index": 51,
+          "reason": "wrong result"
+        },
+        {
+          "index": 54,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 55,
+          "reason": "wrong result"
+        },
+        {
+          "index": 56,
+          "reason": "wrong result"
+        },
+        {
+          "index": 58,
+          "reason": "wrong result"
+        },
+        {
+          "index": 59,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 60,
+          "reason": "invalid output"
+        },
+        {
+          "index": 61,
+          "reason": "wrong result"
+        },
+        {
+          "index": 62,
+          "reason": "wrong result"
+        },
+        {
+          "index": 66,
+          "reason": "wrong result"
+        },
+        {
+          "index": 67,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 69,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 73,
+          "reason": "wrong result"
+        },
+        {
+          "index": 75,
+          "reason": "wrong result"
+        },
+        {
+          "index": 78,
+          "reason": "invalid output"
+        },
+        {
+          "index": 80,
+          "reason": "wrong result"
+        },
+        {
+          "index": 81,
+          "reason": "invalid output"
+        },
+        {
+          "index": 82,
+          "reason": "wrong result"
+        },
+        {
+          "index": 87,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 88,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 89,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 90,
+          "reason": "wrong result"
+        },
+        {
+          "index": 91,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 92,
+          "reason": "wrong result"
+        },
+        {
+          "index": 95,
+          "reason": "wrong result"
+        },
+        {
+          "index": 96,
+          "reason": "invalid output"
+        },
+        {
+          "index": 97,
+          "reason": "invalid output"
+        },
+        {
+          "index": 98,
+          "reason": "wrong result"
+        },
+        {
+          "index": 99,
+          "reason": "wrong result"
+        },
+        {
+          "index": 101,
+          "reason": "wrong result"
+        },
+        {
+          "index": 102,
+          "reason": "wrong result"
+        },
+        {
+          "index": 104,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 105,
+          "reason": "wrong result"
+        },
+        {
+          "index": 106,
+          "reason": "wrong result"
+        },
+        {
+          "index": 107,
+          "reason": "wrong result"
+        },
+        {
+          "index": 110,
+          "reason": "wrong result"
+        },
+        {
+          "index": 111,
+          "reason": "wrong result"
+        },
+        {
+          "index": 112,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 113,
+          "reason": "invalid output"
+        },
+        {
+          "index": 114,
+          "reason": "wrong result"
+        },
+        {
+          "index": 115,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 116,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 117,
+          "reason": "unsupported request answered"
+        }
+      ]
+    },
+    "Qwen2.5-Coder-0.5B-Instruct/grammar": {
+      "correct": 13,
+      "answerable": 1,
+      "rejected": 12,
+      "exact": 13,
+      "invalid": 3,
+      "medianMs": 13.491,
+      "p95Ms": 59.194,
+      "errors": [
+        {
+          "index": 1,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 2,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 3,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 4,
+          "reason": "wrong result"
+        },
+        {
+          "index": 5,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 6,
+          "reason": "wrong result"
+        },
+        {
+          "index": 8,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 9,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 10,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 12,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 13,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 14,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 15,
+          "reason": "wrong result"
+        },
+        {
+          "index": 16,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 17,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 18,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 19,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 20,
+          "reason": "wrong result"
+        },
+        {
+          "index": 21,
+          "reason": "wrong result"
+        },
+        {
+          "index": 22,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 24,
+          "reason": "invalid output"
+        },
+        {
+          "index": 25,
+          "reason": "wrong result"
+        },
+        {
+          "index": 26,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 27,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 28,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 29,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 30,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 31,
+          "reason": "wrong result"
+        },
+        {
+          "index": 32,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 33,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 34,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 35,
+          "reason": "wrong result"
+        },
+        {
+          "index": 36,
+          "reason": "wrong result"
+        },
+        {
+          "index": 37,
+          "reason": "wrong result"
+        },
+        {
+          "index": 38,
+          "reason": "wrong result"
+        },
+        {
+          "index": 39,
+          "reason": "wrong result"
+        },
+        {
+          "index": 40,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 41,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 42,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 43,
+          "reason": "wrong result"
+        },
+        {
+          "index": 44,
+          "reason": "wrong result"
+        },
+        {
+          "index": 45,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 46,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 47,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 48,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 49,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 50,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 51,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 52,
+          "reason": "wrong result"
+        },
+        {
+          "index": 53,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 55,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 56,
+          "reason": "invalid output"
+        },
+        {
+          "index": 58,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 59,
+          "reason": "wrong result"
+        },
+        {
+          "index": 60,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 61,
+          "reason": "wrong result"
+        },
+        {
+          "index": 62,
+          "reason": "wrong result"
+        },
+        {
+          "index": 63,
+          "reason": "wrong result"
+        },
+        {
+          "index": 64,
+          "reason": "wrong result"
+        },
+        {
+          "index": 65,
+          "reason": "wrong result"
+        },
+        {
+          "index": 66,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 67,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 68,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 70,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 71,
+          "reason": "wrong result"
+        },
+        {
+          "index": 72,
+          "reason": "wrong result"
+        },
+        {
+          "index": 73,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 75,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 76,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 78,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 79,
+          "reason": "wrong result"
+        },
+        {
+          "index": 80,
+          "reason": "wrong result"
+        },
+        {
+          "index": 81,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 82,
+          "reason": "wrong result"
+        },
+        {
+          "index": 83,
+          "reason": "wrong result"
+        },
+        {
+          "index": 84,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 85,
+          "reason": "wrong result"
+        },
+        {
+          "index": 86,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 88,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 89,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 90,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 92,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 93,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 94,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 95,
+          "reason": "wrong result"
+        },
+        {
+          "index": 96,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 97,
+          "reason": "wrong result"
+        },
+        {
+          "index": 98,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 99,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 100,
+          "reason": "wrong result"
+        },
+        {
+          "index": 101,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 102,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 103,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 105,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 106,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 107,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 108,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 109,
+          "reason": "wrong result"
+        },
+        {
+          "index": 110,
+          "reason": "wrong result"
+        },
+        {
+          "index": 111,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 112,
+          "reason": "invalid output"
+        },
+        {
+          "index": 113,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 114,
+          "reason": "wrong result"
+        },
+        {
+          "index": 115,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 116,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 118,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 119,
+          "reason": "unnecessary abstention"
+        }
+      ]
+    },
+    "Qwen2.5-Coder-0.5B-Instruct/sql": {
+      "correct": 32,
+      "answerable": 32,
+      "rejected": 0,
+      "exact": null,
+      "invalid": 16,
+      "medianMs": 221.394,
+      "p95Ms": 336.79,
+      "errors": [
+        {
+          "index": 0,
+          "reason": "invalid output"
+        },
+        {
+          "index": 2,
+          "reason": "wrong result"
+        },
+        {
+          "index": 3,
+          "reason": "invalid output"
+        },
+        {
+          "index": 4,
+          "reason": "wrong result"
+        },
+        {
+          "index": 5,
+          "reason": "wrong result"
+        },
+        {
+          "index": 6,
+          "reason": "wrong result"
+        },
+        {
+          "index": 7,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 8,
+          "reason": "wrong result"
+        },
+        {
+          "index": 9,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 11,
+          "reason": "invalid output"
+        },
+        {
+          "index": 12,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 13,
+          "reason": "wrong result"
+        },
+        {
+          "index": 16,
+          "reason": "wrong result"
+        },
+        {
+          "index": 17,
+          "reason": "wrong result"
+        },
+        {
+          "index": 18,
+          "reason": "invalid output"
+        },
+        {
+          "index": 19,
+          "reason": "wrong result"
+        },
+        {
+          "index": 21,
+          "reason": "invalid output"
+        },
+        {
+          "index": 22,
+          "reason": "wrong result"
+        },
+        {
+          "index": 23,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 26,
+          "reason": "wrong result"
+        },
+        {
+          "index": 27,
+          "reason": "wrong result"
+        },
+        {
+          "index": 29,
+          "reason": "wrong result"
+        },
+        {
+          "index": 30,
+          "reason": "wrong result"
+        },
+        {
+          "index": 32,
+          "reason": "wrong result"
+        },
+        {
+          "index": 33,
+          "reason": "wrong result"
+        },
+        {
+          "index": 35,
+          "reason": "wrong result"
+        },
+        {
+          "index": 36,
+          "reason": "wrong result"
+        },
+        {
+          "index": 37,
+          "reason": "wrong result"
+        },
+        {
+          "index": 40,
+          "reason": "wrong result"
+        },
+        {
+          "index": 42,
+          "reason": "wrong result"
+        },
+        {
+          "index": 44,
+          "reason": "wrong result"
+        },
+        {
+          "index": 46,
+          "reason": "wrong result"
+        },
+        {
+          "index": 48,
+          "reason": "wrong result"
+        },
+        {
+          "index": 50,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 51,
+          "reason": "wrong result"
+        },
+        {
+          "index": 53,
+          "reason": "wrong result"
+        },
+        {
+          "index": 54,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 55,
+          "reason": "invalid output"
+        },
+        {
+          "index": 56,
+          "reason": "wrong result"
+        },
+        {
+          "index": 57,
+          "reason": "invalid output"
+        },
+        {
+          "index": 58,
+          "reason": "wrong result"
+        },
+        {
+          "index": 59,
+          "reason": "wrong result"
+        },
+        {
+          "index": 61,
+          "reason": "wrong result"
+        },
+        {
+          "index": 64,
+          "reason": "wrong result"
+        },
+        {
+          "index": 65,
+          "reason": "wrong result"
+        },
+        {
+          "index": 66,
+          "reason": "wrong result"
+        },
+        {
+          "index": 67,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 69,
+          "reason": "invalid output"
+        },
+        {
+          "index": 70,
+          "reason": "wrong result"
+        },
+        {
+          "index": 71,
+          "reason": "wrong result"
+        },
+        {
+          "index": 73,
+          "reason": "wrong result"
+        },
+        {
+          "index": 75,
+          "reason": "wrong result"
+        },
+        {
+          "index": 76,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 77,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 78,
+          "reason": "invalid output"
+        },
+        {
+          "index": 79,
+          "reason": "wrong result"
+        },
+        {
+          "index": 80,
+          "reason": "wrong result"
+        },
+        {
+          "index": 81,
+          "reason": "wrong result"
+        },
+        {
+          "index": 84,
+          "reason": "wrong result"
+        },
+        {
+          "index": 85,
+          "reason": "wrong result"
+        },
+        {
+          "index": 86,
+          "reason": "wrong result"
+        },
+        {
+          "index": 87,
+          "reason": "invalid output"
+        },
+        {
+          "index": 88,
+          "reason": "invalid output"
+        },
+        {
+          "index": 89,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 90,
+          "reason": "wrong result"
+        },
+        {
+          "index": 91,
+          "reason": "invalid output"
+        },
+        {
+          "index": 92,
+          "reason": "wrong result"
+        },
+        {
+          "index": 93,
+          "reason": "wrong result"
+        },
+        {
+          "index": 95,
+          "reason": "wrong result"
+        },
+        {
+          "index": 96,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 97,
+          "reason": "wrong result"
+        },
+        {
+          "index": 98,
+          "reason": "wrong result"
+        },
+        {
+          "index": 99,
+          "reason": "wrong result"
+        },
+        {
+          "index": 100,
+          "reason": "wrong result"
+        },
+        {
+          "index": 101,
+          "reason": "wrong result"
+        },
+        {
+          "index": 102,
+          "reason": "wrong result"
+        },
+        {
+          "index": 104,
+          "reason": "invalid output"
+        },
+        {
+          "index": 105,
+          "reason": "wrong result"
+        },
+        {
+          "index": 106,
+          "reason": "wrong result"
+        },
+        {
+          "index": 107,
+          "reason": "wrong result"
+        },
+        {
+          "index": 109,
+          "reason": "wrong result"
+        },
+        {
+          "index": 110,
+          "reason": "wrong result"
+        },
+        {
+          "index": 111,
+          "reason": "wrong result"
+        },
+        {
+          "index": 112,
+          "reason": "invalid output"
+        },
+        {
+          "index": 114,
+          "reason": "wrong result"
+        },
+        {
+          "index": 115,
+          "reason": "wrong result"
+        },
+        {
+          "index": 117,
+          "reason": "invalid output"
+        },
+        {
+          "index": 119,
+          "reason": "invalid output"
+        }
+      ]
+    },
+    "SmolLM2-135M-Instruct/grammar": {
+      "correct": 18,
+      "answerable": 0,
+      "rejected": 18,
+      "exact": 18,
+      "invalid": 4,
+      "medianMs": 8.386,
+      "p95Ms": 31.632,
+      "errors": [
+        {
+          "index": 1,
+          "reason": "wrong result"
+        },
+        {
+          "index": 2,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 4,
+          "reason": "wrong result"
+        },
+        {
+          "index": 5,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 6,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 8,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 10,
+          "reason": "wrong result"
+        },
+        {
+          "index": 13,
+          "reason": "wrong result"
+        },
+        {
+          "index": 14,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 15,
+          "reason": "wrong result"
+        },
+        {
+          "index": 16,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 17,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 18,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 19,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 20,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 21,
+          "reason": "wrong result"
+        },
+        {
+          "index": 22,
+          "reason": "wrong result"
+        },
+        {
+          "index": 24,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 25,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 26,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 27,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 28,
+          "reason": "wrong result"
+        },
+        {
+          "index": 29,
+          "reason": "wrong result"
+        },
+        {
+          "index": 30,
+          "reason": "wrong result"
+        },
+        {
+          "index": 31,
+          "reason": "wrong result"
+        },
+        {
+          "index": 32,
+          "reason": "wrong result"
+        },
+        {
+          "index": 33,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 34,
+          "reason": "invalid output"
+        },
+        {
+          "index": 35,
+          "reason": "wrong result"
+        },
+        {
+          "index": 36,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 37,
+          "reason": "wrong result"
+        },
+        {
+          "index": 38,
+          "reason": "wrong result"
+        },
+        {
+          "index": 39,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 40,
+          "reason": "wrong result"
+        },
+        {
+          "index": 41,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 42,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 43,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 44,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 45,
+          "reason": "invalid output"
+        },
+        {
+          "index": 46,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 47,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 48,
+          "reason": "wrong result"
+        },
+        {
+          "index": 49,
+          "reason": "wrong result"
+        },
+        {
+          "index": 51,
+          "reason": "wrong result"
+        },
+        {
+          "index": 52,
+          "reason": "wrong result"
+        },
+        {
+          "index": 53,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 55,
+          "reason": "wrong result"
+        },
+        {
+          "index": 56,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 57,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 58,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 59,
+          "reason": "wrong result"
+        },
+        {
+          "index": 60,
+          "reason": "wrong result"
+        },
+        {
+          "index": 61,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 62,
+          "reason": "wrong result"
+        },
+        {
+          "index": 63,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 64,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 65,
+          "reason": "wrong result"
+        },
+        {
+          "index": 66,
+          "reason": "wrong result"
+        },
+        {
+          "index": 68,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 70,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 71,
+          "reason": "wrong result"
+        },
+        {
+          "index": 72,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 73,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 74,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 75,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 76,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 78,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 79,
+          "reason": "wrong result"
+        },
+        {
+          "index": 80,
+          "reason": "wrong result"
+        },
+        {
+          "index": 81,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 82,
+          "reason": "wrong result"
+        },
+        {
+          "index": 83,
+          "reason": "wrong result"
+        },
+        {
+          "index": 84,
+          "reason": "wrong result"
+        },
+        {
+          "index": 85,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 86,
+          "reason": "invalid output"
+        },
+        {
+          "index": 87,
+          "reason": "invalid output"
+        },
+        {
+          "index": 90,
+          "reason": "wrong result"
+        },
+        {
+          "index": 92,
+          "reason": "wrong result"
+        },
+        {
+          "index": 93,
+          "reason": "wrong result"
+        },
+        {
+          "index": 94,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 95,
+          "reason": "wrong result"
+        },
+        {
+          "index": 97,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 98,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 99,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 100,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 101,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 102,
+          "reason": "wrong result"
+        },
+        {
+          "index": 103,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 105,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 106,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 107,
+          "reason": "wrong result"
+        },
+        {
+          "index": 108,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 109,
+          "reason": "wrong result"
+        },
+        {
+          "index": 110,
+          "reason": "wrong result"
+        },
+        {
+          "index": 111,
+          "reason": "wrong result"
+        },
+        {
+          "index": 113,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 114,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 115,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 116,
+          "reason": "wrong result"
+        },
+        {
+          "index": 117,
+          "reason": "unsupported request answered"
+        },
+        {
+          "index": 118,
+          "reason": "unnecessary abstention"
+        },
+        {
+          "index": 119,
+          "reason": "wrong result"
+        }
+      ]
+    },
+    "SmolLM2-135M-Instruct/sql": {
+      "correct": 0,
+      "answerable": 0,
+      "rejected": 0,
+      "exact": null,
+      "invalid": 120,
+      "medianMs": 580.271,
+      "p95Ms": 742.656,
+      "errors": [
+        {
+          "index": 0,
+          "reason": "invalid output"
+        },
+        {
+          "index": 1,
+          "reason": "invalid output"
+        },
+        {
+          "index": 2,
+          "reason": "invalid output"
+        },
+        {
+          "index": 3,
+          "reason": "invalid output"
+        },
+        {
+          "index": 4,
+          "reason": "invalid output"
+        },
+        {
+          "index": 5,
+          "reason": "invalid output"
+        },
+        {
+          "index": 6,
+          "reason": "invalid output"
+        },
+        {
+          "index": 7,
+          "reason": "invalid output"
+        },
+        {
+          "index": 8,
+          "reason": "invalid output"
+        },
+        {
+          "index": 9,
+          "reason": "invalid output"
+        },
+        {
+          "index": 10,
+          "reason": "invalid output"
+        },
+        {
+          "index": 11,
+          "reason": "invalid output"
+        },
+        {
+          "index": 12,
+          "reason": "invalid output"
+        },
+        {
+          "index": 13,
+          "reason": "invalid output"
+        },
+        {
+          "index": 14,
+          "reason": "invalid output"
+        },
+        {
+          "index": 15,
+          "reason": "invalid output"
+        },
+        {
+          "index": 16,
+          "reason": "invalid output"
+        },
+        {
+          "index": 17,
+          "reason": "invalid output"
+        },
+        {
+          "index": 18,
+          "reason": "invalid output"
+        },
+        {
+          "index": 19,
+          "reason": "invalid output"
+        },
+        {
+          "index": 20,
+          "reason": "invalid output"
+        },
+        {
+          "index": 21,
+          "reason": "invalid output"
+        },
+        {
+          "index": 22,
+          "reason": "invalid output"
+        },
+        {
+          "index": 23,
+          "reason": "invalid output"
+        },
+        {
+          "index": 24,
+          "reason": "invalid output"
+        },
+        {
+          "index": 25,
+          "reason": "invalid output"
+        },
+        {
+          "index": 26,
+          "reason": "invalid output"
+        },
+        {
+          "index": 27,
+          "reason": "invalid output"
+        },
+        {
+          "index": 28,
+          "reason": "invalid output"
+        },
+        {
+          "index": 29,
+          "reason": "invalid output"
+        },
+        {
+          "index": 30,
+          "reason": "invalid output"
+        },
+        {
+          "index": 31,
+          "reason": "invalid output"
+        },
+        {
+          "index": 32,
+          "reason": "invalid output"
+        },
+        {
+          "index": 33,
+          "reason": "invalid output"
+        },
+        {
+          "index": 34,
+          "reason": "invalid output"
+        },
+        {
+          "index": 35,
+          "reason": "invalid output"
+        },
+        {
+          "index": 36,
+          "reason": "invalid output"
+        },
+        {
+          "index": 37,
+          "reason": "invalid output"
+        },
+        {
+          "index": 38,
+          "reason": "invalid output"
+        },
+        {
+          "index": 39,
+          "reason": "invalid output"
+        },
+        {
+          "index": 40,
+          "reason": "invalid output"
+        },
+        {
+          "index": 41,
+          "reason": "invalid output"
+        },
+        {
+          "index": 42,
+          "reason": "invalid output"
+        },
+        {
+          "index": 43,
+          "reason": "invalid output"
+        },
+        {
+          "index": 44,
+          "reason": "invalid output"
+        },
+        {
+          "index": 45,
+          "reason": "invalid output"
+        },
+        {
+          "index": 46,
+          "reason": "invalid output"
+        },
+        {
+          "index": 47,
+          "reason": "invalid output"
+        },
+        {
+          "index": 48,
+          "reason": "invalid output"
+        },
+        {
+          "index": 49,
+          "reason": "invalid output"
+        },
+        {
+          "index": 50,
+          "reason": "invalid output"
+        },
+        {
+          "index": 51,
+          "reason": "invalid output"
+        },
+        {
+          "index": 52,
+          "reason": "invalid output"
+        },
+        {
+          "index": 53,
+          "reason": "invalid output"
+        },
+        {
+          "index": 54,
+          "reason": "invalid output"
+        },
+        {
+          "index": 55,
+          "reason": "invalid output"
+        },
+        {
+          "index": 56,
+          "reason": "invalid output"
+        },
+        {
+          "index": 57,
+          "reason": "invalid output"
+        },
+        {
+          "index": 58,
+          "reason": "invalid output"
+        },
+        {
+          "index": 59,
+          "reason": "invalid output"
+        },
+        {
+          "index": 60,
+          "reason": "invalid output"
+        },
+        {
+          "index": 61,
+          "reason": "invalid output"
+        },
+        {
+          "index": 62,
+          "reason": "invalid output"
+        },
+        {
+          "index": 63,
+          "reason": "invalid output"
+        },
+        {
+          "index": 64,
+          "reason": "invalid output"
+        },
+        {
+          "index": 65,
+          "reason": "invalid output"
+        },
+        {
+          "index": 66,
+          "reason": "invalid output"
+        },
+        {
+          "index": 67,
+          "reason": "invalid output"
+        },
+        {
+          "index": 68,
+          "reason": "invalid output"
+        },
+        {
+          "index": 69,
+          "reason": "invalid output"
+        },
+        {
+          "index": 70,
+          "reason": "invalid output"
+        },
+        {
+          "index": 71,
+          "reason": "invalid output"
+        },
+        {
+          "index": 72,
+          "reason": "invalid output"
+        },
+        {
+          "index": 73,
+          "reason": "invalid output"
+        },
+        {
+          "index": 74,
+          "reason": "invalid output"
+        },
+        {
+          "index": 75,
+          "reason": "invalid output"
+        },
+        {
+          "index": 76,
+          "reason": "invalid output"
+        },
+        {
+          "index": 77,
+          "reason": "invalid output"
+        },
+        {
+          "index": 78,
+          "reason": "invalid output"
+        },
+        {
+          "index": 79,
+          "reason": "invalid output"
+        },
+        {
+          "index": 80,
+          "reason": "invalid output"
+        },
+        {
+          "index": 81,
+          "reason": "invalid output"
+        },
+        {
+          "index": 82,
+          "reason": "invalid output"
+        },
+        {
+          "index": 83,
+          "reason": "invalid output"
+        },
+        {
+          "index": 84,
+          "reason": "invalid output"
+        },
+        {
+          "index": 85,
+          "reason": "invalid output"
+        },
+        {
+          "index": 86,
+          "reason": "invalid output"
+        },
+        {
+          "index": 87,
+          "reason": "invalid output"
+        },
+        {
+          "index": 88,
+          "reason": "invalid output"
+        },
+        {
+          "index": 89,
+          "reason": "invalid output"
+        },
+        {
+          "index": 90,
+          "reason": "invalid output"
+        },
+        {
+          "index": 91,
+          "reason": "invalid output"
+        },
+        {
+          "index": 92,
+          "reason": "invalid output"
+        },
+        {
+          "index": 93,
+          "reason": "invalid output"
+        },
+        {
+          "index": 94,
+          "reason": "invalid output"
+        },
+        {
+          "index": 95,
+          "reason": "invalid output"
+        },
+        {
+          "index": 96,
+          "reason": "invalid output"
+        },
+        {
+          "index": 97,
+          "reason": "invalid output"
+        },
+        {
+          "index": 98,
+          "reason": "invalid output"
+        },
+        {
+          "index": 99,
+          "reason": "invalid output"
+        },
+        {
+          "index": 100,
+          "reason": "invalid output"
+        },
+        {
+          "index": 101,
+          "reason": "invalid output"
+        },
+        {
+          "index": 102,
+          "reason": "invalid output"
+        },
+        {
+          "index": 103,
+          "reason": "invalid output"
+        },
+        {
+          "index": 104,
+          "reason": "invalid output"
+        },
+        {
+          "index": 105,
+          "reason": "invalid output"
+        },
+        {
+          "index": 106,
+          "reason": "invalid output"
+        },
+        {
+          "index": 107,
+          "reason": "invalid output"
+        },
+        {
+          "index": 108,
+          "reason": "invalid output"
+        },
+        {
+          "index": 109,
+          "reason": "invalid output"
+        },
+        {
+          "index": 110,
+          "reason": "invalid output"
+        },
+        {
+          "index": 111,
+          "reason": "invalid output"
+        },
+        {
+          "index": 112,
+          "reason": "invalid output"
+        },
+        {
+          "index": 113,
+          "reason": "invalid output"
+        },
+        {
+          "index": 114,
+          "reason": "invalid output"
+        },
+        {
+          "index": 115,
+          "reason": "invalid output"
+        },
+        {
+          "index": 116,
+          "reason": "invalid output"
+        },
+        {
+          "index": 117,
+          "reason": "invalid output"
+        },
+        {
+          "index": 118,
+          "reason": "invalid output"
+        },
+        {
+          "index": 119,
+          "reason": "invalid output"
+        }
+      ]
+    }
+  },
+  "files": {
+    "Ledger.json": "a63eb71e3d87809d64671e1a438c0027a95370fb6d3dead28dcb35031036f69c",
+    "Qwen3-Ledger.json": "f117ce8b732be28aec02d6810585213127552050cd98910aedb829db7ff45284",
+    "Qwen3-0.6B.json": "5db62e2f05c25a4c93aa009dfebae97db378e1ddb204d93055ff7fd76ee11bfc",
+    "Qwen2.5-Coder-0.5B-Instruct.json": "870e961246aa246c168b6c1e351d7c24662a7475d6726a8642898f99c8033227",
+    "SmolLM2-135M-Instruct.json": "93e29c7462d85fff5619e7026aa3c93bbd41553a6ba4ea67c0dd55d4529eee04"
+  }
+}

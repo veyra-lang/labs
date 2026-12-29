@@ -1,14 +1,9 @@
-import { $, t, set } from '../shared.mjs'
+import { $, set } from '../shared.mjs'
 import { icon } from './icons.mjs'
 
 const mobile = matchMedia('(max-width:760px)')
 const initials = name => Array.from(name.trim())[0]?.toLocaleUpperCase() || '•'
-const micLabel = m =>
-  m.muted
-    ? t('Muted by host', 'Отключён ведущим')
-    : m.media & 1
-      ? t('Mic on', 'Микрофон включён')
-      : t('Mic off', 'Микрофон выключен')
+const micLabel = m => (m.muted ? 'Muted by host' : m.media & 1 ? 'Mic on' : 'Mic off')
 function node(tag, className, text) {
   const element = document.createElement(tag)
   element.className = className
@@ -43,7 +38,7 @@ function tile(key, share) {
     icon('hand') +
     '</div>'
   if (share) {
-    const button = action('expand', 'expand', t('Enlarge', 'Увеличить'), () => {
+    const button = action('expand', 'expand', 'Enlarge', () => {
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
       else if (item.requestFullscreen)
         item.requestFullscreen().catch(() => item.classList.toggle('large'))
@@ -75,7 +70,7 @@ export function createView({ mode, send, devices, mesh, notice, confirm, invite,
   const tiles = new Map()
   const chat = $('chat-log')
   const live = () => me && !state?.paused && !offline
-  const label = p => p.name + (p.id === me?.id ? t(' (you)', ' (вы)') : '')
+  const label = p => p.name + (p.id === me?.id ? ' (you)' : '')
   function openPanel(name, focus = false) {
     side = name
     if (side === 'chat') unread = 0
@@ -91,7 +86,7 @@ export function createView({ mode, send, devices, mesh, notice, confirm, invite,
     set('chat-count', unread)
     const lobby = state?.lobby?.length ?? 0
     $('knocking').hidden = !lobby || side === 'people'
-    set('knock-label', t('Waiting for admission · ', 'Ждут допуска · ') + lobby)
+    set('knock-label', 'Waiting for admission · ' + lobby)
     if (side === 'chat') {
       chat.scrollTop = chat.scrollHeight
       if (focus && !mobile.matches) $('text').focus()
@@ -103,10 +98,7 @@ export function createView({ mode, send, devices, mesh, notice, confirm, invite,
     $('access').hidden = !owner
     $('lock').disabled = !live()
     $('lock-icon').innerHTML = icon(state.locked ? 'lock' : 'unlock')
-    set(
-      'lock-text',
-      state.locked ? t('Unlock room', 'Разрешить вход') : t('Lock room', 'Закрыть вход'),
-    )
+    set('lock-text', state.locked ? 'Unlock room' : 'Lock room')
     $('lock').setAttribute('aria-pressed', String(state.locked))
     $('lobby').hidden = !state.lobby.length
     set('member-count', state.people.length + ' / 6')
@@ -123,13 +115,13 @@ export function createView({ mode, send, devices, mesh, notice, confirm, invite,
         details.append(node('bdi', '', label(person)))
         const hint = person.online
           ? lobby
-            ? t('Waiting', 'В ожидании')
+            ? 'Waiting'
             : person.host
-              ? t('Host', 'Ведущий')
+              ? 'Host'
               : person.hand
-                ? t('Hand raised', 'Поднята рука')
+                ? 'Hand raised'
                 : micLabel(person)
-          : t('Reconnecting', 'Возвращается')
+          : 'Reconnecting'
         details.append(node('small', '', hint))
         li.append(details)
         if (owner && !person.host) {
@@ -138,7 +130,7 @@ export function createView({ mode, send, devices, mesh, notice, confirm, invite,
             const accept = action(
               'check',
               'admit',
-              t('Admit ', 'Впустить ') + person.name,
+              'Admit ' + person.name,
               () => send({ type: 'admit', target }),
               'admit',
             )
@@ -148,9 +140,7 @@ export function createView({ mode, send, devices, mesh, notice, confirm, invite,
             const mute = action(
               person.muted ? 'mic' : 'silent',
               'mute',
-              (person.muted
-                ? t('Allow microphone for ', 'Разрешить микрофон для ')
-                : t('Mute ', 'Отключить микрофон для ')) + person.name,
+              (person.muted ? 'Allow microphone for ' : 'Mute ') + person.name,
               () => send({ type: 'mute', target, value: person.muted ? 0 : 1 }),
               person.muted ? 'silenced' : '',
             )
@@ -160,7 +150,7 @@ export function createView({ mode, send, devices, mesh, notice, confirm, invite,
           const remove = action(
             'close',
             'remove',
-            (lobby ? t('Decline ', 'Отказать ') : t('Remove ', 'Исключить ')) + person.name,
+            (lobby ? 'Decline ' : 'Remove ') + person.name,
             () => {
               if (lobby) send({ type: 'remove', target })
               else confirm('remove', person.name, () => send({ type: 'remove', target }))
@@ -172,10 +162,7 @@ export function createView({ mode, send, devices, mesh, notice, confirm, invite,
         } else {
           const mark = node('i', 'status-icon')
           mark.innerHTML = icon(person.hand ? 'hand' : person.media & 1 ? 'mic' : 'silent')
-          mark.setAttribute(
-            'aria-label',
-            person.hand ? t('Hand raised', 'Поднята рука') : micLabel(person),
-          )
+          mark.setAttribute('aria-label', person.hand ? 'Hand raised' : micLabel(person))
           mark.setAttribute('role', 'img')
           li.append(mark)
         }
@@ -231,17 +218,16 @@ export function createView({ mode, send, devices, mesh, notice, confirm, invite,
       if (!self && active && status === 'failed' && (me.media || person.media)) failed = true
       item.querySelector('strong').textContent = initials(person.name)
       item.querySelector('.tile-content span').textContent = !active
-        ? t('Reconnecting', 'Возвращается')
+        ? 'Reconnecting'
         : person.media & (share ? 4 : 2)
           ? status === 'failed'
-            ? t('Media unavailable', 'Нет видеосвязи')
-            : t('Connecting video', 'Подключаем видео')
-          : t('Camera off', 'Камера выключена')
+            ? 'Media unavailable'
+            : 'Connecting video'
+          : 'Camera off'
       item.querySelector('.tile-label i').innerHTML = icon(
         share ? 'screen' : active && person.media & 1 && !person.muted ? 'mic' : 'silent',
       )
-      item.querySelector('bdi').textContent =
-        label(person) + (share ? t(' · Screen', ' · Экран') : '')
+      item.querySelector('bdi').textContent = label(person) + (share ? ' · Screen' : '')
       item.querySelector('.raised').hidden = !person.hand || share
     }
     const presenter = state.people.find(p => p.media & 4)
@@ -264,43 +250,17 @@ export function createView({ mode, send, devices, mesh, notice, confirm, invite,
       share = enabled && !!(me.media & 4)
     $('mic-icon').innerHTML = icon(mic ? 'mic' : 'silent')
     $('camera-icon').innerHTML = icon(cam ? 'camera' : 'cameraOff')
-    set('mic-text', t('Mic', 'Микрофон'))
+    set('mic-text', 'Mic')
     const controls = [
-      [
-        'mic',
-        mic,
-        me.muted
-          ? t('Muted by host', 'Отключён ведущим')
-          : mic
-            ? t('Turn off microphone', 'Выключить микрофон')
-            : t('Turn on microphone', 'Включить микрофон'),
-      ],
-      [
-        'camera',
-        cam,
-        cam
-          ? t('Stop camera', 'Выключить камеру')
-          : t('Use device camera', 'Включить камеру устройства'),
-      ],
+      ['mic', mic, me.muted ? 'Muted by host' : mic ? 'Turn off microphone' : 'Turn on microphone'],
+      ['camera', cam, cam ? 'Stop camera' : 'Use device camera'],
       [
         'virtual',
         devices.virtual,
-        devices.virtual
-          ? t('Stop sharing the landscape', 'Выключить пейзаж')
-          : t('Share a drawing without a camera', 'Передать рисунок без доступа к камере'),
+        devices.virtual ? 'Stop sharing the landscape' : 'Share a drawing without a camera',
       ],
-      [
-        'share',
-        share,
-        share
-          ? t('Stop screen sharing', 'Остановить показ экрана')
-          : t('Share screen', 'Показать экран'),
-      ],
-      [
-        'hand',
-        me.hand,
-        me.hand ? t('Lower hand', 'Опустить руку') : t('Raise hand', 'Поднять руку'),
-      ],
+      ['share', share, share ? 'Stop screen sharing' : 'Share screen'],
+      ['hand', me.hand, me.hand ? 'Lower hand' : 'Raise hand'],
     ]
     for (const [name, on, description] of controls) {
       const button = $(name)
@@ -323,16 +283,8 @@ export function createView({ mode, send, devices, mesh, notice, confirm, invite,
     set(
       'reconnecting',
       offline
-        ? t(
-            'Reconnecting. Camera and mic are off. ',
-            'Восстанавливаем связь. Камера и микрофон выключены. ',
-          ) +
-            away +
-            t(' s', ' с')
-        : t(
-            'Waiting for the host to reconnect. Capture is paused.',
-            'Ждём возвращения ведущего. Камера и микрофон выключены.',
-          ),
+        ? 'Reconnecting. Camera and mic are off. ' + away + ' s'
+        : 'Waiting for the host to reconnect. Capture is paused.',
     )
   }
   function refresh() {
@@ -340,14 +292,14 @@ export function createView({ mode, send, devices, mesh, notice, confirm, invite,
     set(
       'room-mode',
       mode === 'server'
-        ? t('Veyra server', 'Сервер Veyra')
+        ? 'Veyra server'
         : me.host
-          ? t('Hosted in this tab', 'Сервер в этой вкладке')
+          ? 'Hosted in this tab'
           : mode === 'direct'
-            ? t('Direct invitation', 'Прямое приглашение')
-            : t('Host’s browser', 'Вкладка ведущего'),
+            ? 'Direct invitation'
+            : 'Host’s browser',
     )
-    $('text').placeholder = t('Write a message', 'Введите сообщение')
+    $('text').placeholder = 'Write a message'
     controls()
     roster()
     media()

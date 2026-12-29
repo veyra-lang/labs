@@ -39,7 +39,7 @@ export const id = {
 }
 export const stride = 9
 export const resolution = 256
-export function materials(tr, existing) {
+export function materials(existing) {
   const size = resolution
   const g = existing ? existing.getContext('2d') : surface(size * stride, size * stride)
   const rand = rng(6132)
@@ -65,11 +65,11 @@ export function materials(tr, existing) {
   function exitSign() {
     field('#183f2c')
     rect(g, 4, 8, 248, 240, null, 2, '#e1ffb7', 5)
-    label(tr('ЛИФТ', 'LIFT'), 128, 130, 113, '#eeffc9', 201)
+    label('LIFT', 128, 130, 113, '#eeffc9', 201)
   }
   function posterTitle() {
     rect(g, 0, 0, size, 42, '#ded6a9')
-    label(tr('ПЛАН ЭТАЖА', 'FLOOR PLAN'), 128, 23, 23, '#632f22')
+    label('FLOOR PLAN', 128, 23, 23, '#632f22')
   }
   if (existing) {
     // Update two signs in place. Keep the current floor and all other tiles.

@@ -33,26 +33,26 @@ export function clipEditor(api, { show, issue, close, body, modal }) {
     const info = assetInfo(file)
     const player = hero || (actor ?? doc.selection.kind === 'player')
     const sample = file.name === 'harbour-tern.glb' && info.clips.length === 4
-    const names = ['Lookout|Дозор', 'Run|Бег', 'Glide|Полёт', 'Signal|Сигнал']
-    const seconds = v => v.toFixed(2) + tr(' s| с')
+    const names = ['Lookout', 'Run', 'Glide', 'Signal']
+    const seconds = v => v.toFixed(2) + ' s'
     const choices = info.clips.map(c => [
       c.index,
-      (sample && names[c.index].split('|')[0] === c.name
+      (sample && names[c.index] === c.name
         ? tr(names[c.index])
-        : c.name || tr('Clip |Клип ') + (c.index + 1)) +
+        : c.name || 'Clip ' + (c.index + 1)) +
         ' · ' +
         seconds(c.duration),
     ])
-    const variants = [['', tr('Use default|Основной клип')], ...choices]
+    const variants = [['', 'Use default'], ...choices]
     const clip = settings ?? { index: 0 }
     const preview = el('canvas')
     preview.id = 'clipPreview'
     preview.width = 600
     preview.height = 418
     preview.setAttribute('role', 'img')
-    preview.setAttribute('aria-label', tr('Animated GLB preview|Предпросмотр модели GLB'))
+    preview.setAttribute('aria-label', 'Animated GLB preview')
     const viewer = animationPreview(file, preview)
-    show(hero ? 'Harbour tern|Почтовая крачка' : 'Model animation|Анимация модели')
+    show(hero ? 'Harbour tern' : 'Model animation')
     const host = el('div')
     host.id = 'clipEditor'
     body.append(host)
@@ -66,10 +66,10 @@ export function clipEditor(api, { show, issue, close, body, modal }) {
     const mode = select(
       'clipMode',
       [
-        ['loop', tr('Loop|Повторять')],
-        ['pingpong', tr('Out and back|Туда и обратно')],
-        ['once', tr('Once|Один раз')],
-        ['pose', tr('Hold pose|Одна поза')],
+        ['loop', 'Loop'],
+        ['pingpong', 'Out and back'],
+        ['once', 'Once'],
+        ['pose', 'Hold pose'],
       ],
       clip.mode ?? 'loop',
     )
@@ -87,15 +87,12 @@ export function clipEditor(api, { show, issue, close, body, modal }) {
     const face = el('input')
     Object.assign(face, { id: 'clipFace', type: 'checkbox', checked: clip.face ?? false })
     const rate = el('div', null, 'clipRate')
-    rate.append(field(tr('Playback|Режим'), mode), field(tr('Speed ×|Скорость ×'), speed))
+    rate.append(field('Playback', mode), field('Speed ×', speed))
     const actions = el('div', null, 'clipRoles')
-    actions.append(field(tr('Running|При беге'), move), field(tr('In the air|В воздухе'), air))
+    actions.append(field('Running', move), field('In the air', air))
     const turn = el('label', null, 'clipTurn')
-    turn.append(
-      face,
-      document.createTextNode(tr('Face the direction of travel|Поворачиваться по ходу движения')),
-    )
-    fields.append(field(tr('Default clip|Основной клип'), chosen), rate)
+    turn.append(face, document.createTextNode('Face the direction of travel'))
+    fields.append(field('Default clip', chosen), rate)
     if (player) fields.append(actions, turn)
 
     const tape = el('input')
@@ -107,13 +104,13 @@ export function clipEditor(api, { show, issue, close, body, modal }) {
       value: 0,
       step: 'any',
     })
-    tape.setAttribute('aria-label', tr('Clip time|Время анимации'))
+    tape.setAttribute('aria-label', 'Clip time')
     const time = el('output')
     time.id = 'clipTime'
     time.setAttribute('aria-live', 'off')
     time.htmlFor.add('clipPosition')
     const stageToolbar = el('div', null, 'clipToolbar')
-    const camera = action('clipRotate', tr('Turn|Ракурс'), () => {
+    const camera = action('clipRotate', 'Turn', () => {
       yaw = (yaw + Math.PI / 2) % (Math.PI * 2)
       draw()
     })
@@ -124,14 +121,14 @@ export function clipEditor(api, { show, issue, close, body, modal }) {
     stageToolbar.append(toggle, time, camera)
     const poses = el('div', null, 'clipTabs')
     poses.setAttribute('role', 'group')
-    poses.setAttribute('aria-label', tr('Preview action|Проверить движение'))
+    poses.setAttribute('aria-label', 'Preview action')
     const start = action('clipStart', '', () => {
       if (mode.value === 'pose') return
       offset = cursor = timeNow
       play(false)
       labels()
     })
-    const reset = action('clipZero', tr('Reset|Сначала'), () => {
+    const reset = action('clipZero', 'Reset', () => {
       offset = cursor = timeNow = 0
       play(false)
       draw()
@@ -140,9 +137,7 @@ export function clipEditor(api, { show, issue, close, body, modal }) {
     setStart.append(start, reset)
     const instruction = el(
       'p',
-      tr(
-        'Scrub to a frame, then use Set start. Hold pose keeps a single frame throughout play.|Выбери кадр на шкале и нажми «Задать старт». В режиме «Одна поза» кадр сохранится на всю игру.',
-      ),
+      'Scrub to a frame, then use Set start. Hold pose keeps a single frame throughout play.',
       'note',
     )
     fields.append(setStart, instruction)
@@ -151,14 +146,12 @@ export function clipEditor(api, { show, issue, close, body, modal }) {
       el('strong', file.name),
       el(
         'span',
-        [
-          tr('Clips |Клипы ') + info.clips.length,
-          tr('Joints |Суставы ') + info.joints,
-          tr('Triangles |Треугольники ') + info.triangles,
-        ].join(' · '),
+        ['Clips ' + info.clips.length, 'Joints ' + info.joints, 'Triangles ' + info.triangles].join(
+          ' · ',
+        ),
       ),
     )
-    const download = action('clipDownload', tr('Save GLB|Скачать GLB'), () =>
+    const download = action('clipDownload', 'Save GLB', () =>
       save(assetBytes(file), file.name, 'model/gltf-binary'),
     )
     fields.append(details, download)
@@ -179,9 +172,9 @@ export function clipEditor(api, { show, issue, close, body, modal }) {
           : chosen.value)
     const duration = () => info.clips[selected()].duration
     for (const [role, label] of [
-      ['idle', 'Idle|Покой'],
-      ['run', 'Run|Бег'],
-      ['air', 'Air|Полёт'],
+      ['idle', 'Idle'],
+      ['run', 'Run'],
+      ['air', 'Air'],
     ]) {
       const tab = action(
         'clipTab-' + role,
@@ -202,10 +195,10 @@ export function clipEditor(api, { show, issue, close, body, modal }) {
     if (player) stage.append(poses)
     function labels() {
       time.textContent = timeNow.toFixed(2) + ' / ' + seconds(duration())
-      const startLabel = tr('Set start|Задать старт') + ' · ' + seconds(offset)
+      const startLabel = 'Set start' + ' · ' + seconds(offset)
       if (start.textContent !== startLabel) start.textContent = startLabel
       if (toggle.getAttribute('aria-pressed') !== String(playing)) {
-        toggle.textContent = tr(playing ? 'Pause|Пауза' : 'Play|Играть')
+        toggle.textContent = playing ? 'Pause' : 'Play'
         toggle.setAttribute('aria-pressed', String(playing))
       }
       toggle.disabled = mode.value === 'pose' || duration() === 0
@@ -333,27 +326,18 @@ export function clipEditor(api, { show, issue, close, body, modal }) {
       })
     }
     if (!hero && settings)
-      footer.append(
-        action('clipOff', tr(assign ? 'Use still|Без движения' : 'Disable|Отключить'), () =>
-          finish(null),
-        ),
-      )
+      footer.append(action('clipOff', assign ? 'Use still' : 'Disable', () => finish(null)))
     footer.append(
       action(
         'clipCancel',
-        tr('Cancel|Отмена'),
+        'Cancel',
         () => {
           release?.()
           close()
         },
         '',
       ),
-      action(
-        'clipApply',
-        tr(hero ? 'Use as hero|Сделать героем' : 'Apply|Применить'),
-        saveClip,
-        'primary',
-      ),
+      action('clipApply', hero ? 'Use as hero' : 'Apply', saveClip, 'primary'),
     )
     release = () => {
       if (disposed) return

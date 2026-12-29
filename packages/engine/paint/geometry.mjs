@@ -140,8 +140,8 @@ export function contains(shape, worldX, worldY, sample) {
   return true
 }
 
-export function caption(value, language, number) {
-  const [en, ru] = String(value ?? '').split('|')
-  const template = String(language ?? 'en').startsWith('ru') ? (ru ?? en) : en
+export function caption(value, number) {
+  // Earlier projects can store a second display label after the separator.
+  const template = String(value ?? '').split('|', 1)[0]
   return template.replaceAll('{value}', String(number ?? 0))
 }

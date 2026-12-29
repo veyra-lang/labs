@@ -129,11 +129,6 @@ summary {
   color: var(--ink);
   background: var(--shade);
 }
-#language {
-  font-size: 13px;
-  border: 1px solid var(--line);
-  min-width: 44px;
-}
 dialog {
   background: var(--panel);
   color: var(--ink);

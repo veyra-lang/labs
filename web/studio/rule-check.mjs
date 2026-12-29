@@ -3,53 +3,33 @@
 // decision on that same draft may apply it. A shortcut cannot skip this.
 const $ = id => document.getElementById(id)
 function report(result, tr) {
-  if (result.timeout)
-    return tr(
-      'The check took too long. Try a smaller test.|Проверка заняла слишком много времени. Сократи тест.',
-    )
+  if (result.timeout) return 'The check took too long. Try a smaller test.'
   if (result.error) {
-    const reason = document.documentElement.lang === 'ru' && result.ru ? result.ru : result.error
-    return tr('Could not check the draft. |Не удалось проверить черновик. ') + reason
+    const reason = result.error
+    return 'Could not check the draft. ' + reason
   }
   if (result.ok)
     return result.checks
-      ? tr('Passed checks · |Пройдено проверок · ') +
-          result.checks +
-          tr('. The project starts.|. Проект запускается.')
-      : tr(
-          'The project starts. No source tests were supplied.|Проект запускается. В исходниках нет тестов.',
-        )
+      ? 'Passed checks · ' + result.checks + '. The project starts.'
+      : 'The project starts. No source tests were supplied.'
   if (result.phase === 'complete' && result.missing)
-    return (
-      tr('Original tests missing from this draft · |В черновике не сохранены исходные тесты · ') +
-      result.missing +
-      '\n' +
-      result.firstMissing
-    )
+    return 'Original tests missing from this draft · ' + result.missing + '\n' + result.firstMissing
   const labels = {
-    'original tests': 'Failed original tests|Исходные тесты не пройдены',
-    'candidate tests': 'Failed draft tests|Тесты черновика не пройдены',
-    'public interface': 'Public interface changed|Изменился открытый интерфейс',
-    original: 'Could not compile the original|Исходный код не компилируется',
-    candidate: 'Could not compile the draft|Черновик не компилируется',
+    'original tests': 'Failed original tests',
+    'candidate tests': 'Failed draft tests',
+    'public interface': 'Public interface changed',
+    original: 'Could not compile the original',
+    candidate: 'Could not compile the draft',
   }
   let problem = result.problem
   const assertion = result.assertion
   if (assertion) {
     const { actual, expected, op } = assertion
-    if (op === '==')
-      problem = tr('Expected |Ожидалось ') + expected + tr(', got |, получено ') + actual + '.'
-    else if (op)
-      problem =
-        tr('Condition is false · |Условие не выполнено · ') + actual + ' ' + op + ' ' + expected
-    else problem = tr('Assertion failed.|Условие теста не выполнено.')
+    if (op === '==') problem = 'Expected ' + expected + ', got ' + actual + '.'
+    else if (op) problem = 'Condition is false · ' + actual + ' ' + op + ' ' + expected
+    else problem = 'Assertion failed.'
   }
-  return [
-    tr(labels[result.phase] ?? 'Check failed|Проверка не пройдена'),
-    result.title,
-    problem,
-    ...result.changes,
-  ]
+  return [tr(labels[result.phase] ?? 'Check failed'), result.title, problem, ...result.changes]
     .filter(Boolean)
     .join('\n')
 }
@@ -110,7 +90,7 @@ export function ruleCheck({ tr, read, workerSource, pause, commit, notify }) {
     const job = read()
     pending = job
     sync()
-    display(tr('Checking the project and its tests…|Проверяю проект и его тесты…'))
+    display('Checking the project and its tests…')
     function finish(result) {
       if (pending !== job) return
       stop()
@@ -123,9 +103,8 @@ export function ruleCheck({ tr, read, workerSource, pause, commit, notify }) {
     try {
       job.url = URL.createObjectURL(new Blob([workerSource()], { type: 'text/javascript' }))
       const worker = (job.worker = new Worker(job.url))
-      worker.onmessage = ({ data }) => finish(data.checked ?? { error: data.error, ru: data.ru })
-      worker.onerror = e =>
-        finish({ error: e.message || tr('Worker unavailable.|Не удалось запустить проверку.') })
+      worker.onmessage = ({ data }) => finish(data.checked ?? { error: data.error })
+      worker.onerror = e => finish({ error: e.message || 'Worker unavailable.' })
       job.timer = setTimeout(() => finish({ timeout: true }), 10000)
       worker.postMessage({
         op: 'review',
@@ -144,15 +123,12 @@ export function ruleCheck({ tr, read, workerSource, pause, commit, notify }) {
       return
     }
     pause()
-    $('ruleGuardTitle').textContent = tr(
-      'Apply despite this warning?|Применить код с предупреждением?',
-    )
-    $('ruleGuardBody').textContent = tr(
-      'The current game still uses the previous rules. Applying replaces them with this draft.|В игре действуют прежние правила. При применении черновик заменит их.',
-    )
+    $('ruleGuardTitle').textContent = 'Apply despite this warning?'
+    $('ruleGuardBody').textContent =
+      'The current game still uses the previous rules. Applying replaces them with this draft.'
     $('ruleGuardReason').textContent = report(checked.result, tr)
-    $('keepDraft').textContent = tr('Keep editing|Вернуться к правке')
-    $('forceApply').textContent = tr('Apply anyway|Всё равно применить')
+    $('keepDraft').textContent = 'Keep editing'
+    $('forceApply').textContent = 'Apply anyway'
     guard.showModal()
     $('keepDraft').focus()
   }
@@ -168,12 +144,7 @@ export function ruleCheck({ tr, read, workerSource, pause, commit, notify }) {
     if (!guard.open) return
     guard.close()
     if (!pending && checked && !checked.result.ok && same(checked, read()) && commit())
-      notify(
-        tr(
-          'Applied without a passing check. Undo to restore the previous rules.|Код применён без успешной проверки. Отмена вернёт прежние правила.',
-        ),
-        true,
-      )
+      notify('Applied without a passing check. Undo to restore the previous rules.', true)
   }
   validate.onclick = check
   apply.onclick = request

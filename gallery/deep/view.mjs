@@ -2,14 +2,11 @@ import { ocean } from './ocean.mjs'
 import { clamp, surface, saveCanvas } from '../paint.mjs'
 
 export default function make(app) {
-  const { extra, tr, get, e, c, a, $, keys } = app
+  const { extra, get, e, c, a, $, keys } = app
   document.body.classList.add('deep')
   const water = ocean(app)
-  const title = () => tr('Ниже света', 'Below the Blue')
-  const names = app.labels(
-    ['Луна', 'Коралл', 'Фантом', 'Волна'],
-    ['Moon veil', 'Coral bell', 'Phantom', 'Light wave'],
-  )
+  const title = 'Below the Blue'
+  const names = ['Moon veil', 'Coral bell', 'Phantom', 'Light wave']
   const palette = ['#66effc', '#ff946e', '#cca7ff', '#f9de8d']
   const files = ['moon', 'coral', 'phantom', 'light-wave']
   let photos = [],
@@ -31,47 +28,29 @@ export default function make(app) {
     b.innerHTML = '<i></i><span></span><b>—</b>'
     b.disabled = true
     b.id = 'subject' + i
-    app.localize(() => {
-      b.querySelector('span').textContent = names[i]
-      b.setAttribute('aria-label', names[i] + ' · ' + tr('Сохранить кадр', 'Save shot'))
-      if (photos[i]) b.title = tr('Скачать снимок', 'Download photograph')
-    })
+
+    b.querySelector('span').textContent = names[i]
+    b.setAttribute('aria-label', names[i] + ' · Save shot')
+    if (photos[i]) b.title = 'Download photograph'
+
     b.onclick = () => photos[i] && saveCanvas(photos[i], 'below-' + files[i])
     $('contact').append(b)
     return b
   })
-  app.localize(() => {
-    $('expedition').querySelector('strong').textContent = title()
-  })
+
+  $('expedition').querySelector('strong').textContent = title
+
   const focus = extra.querySelector('.exposure'),
     gauge = focus.querySelector('i')
   const sight = $('sighting')
-  const shutter = app.button('shoot', () => tr('Снять', 'Shutter'), snap, 'action')
+  const shutter = app.button('shoot', 'Shutter', snap, 'action')
   const lamp = app.button('lamp', '', light)
-  const pulse = app.button(
-    'strobe',
-    () => tr('Вспышка', 'Pulse'),
-    (_, ev) => {
-      if (!ev.detail) send(0.1)
-    },
-  )
-  const zoom = app.range(
-    'lens',
-    () => tr('Зум', 'Lens'),
-    1,
-    3,
-    1,
-    0.05,
-    setZoom,
-    v => Number(v).toFixed(2) + '×',
-  )
-  const save = app.button('contactsheet', () => tr('Альбом', 'Save album'), album)
-  app.hint(() =>
-    tr(
-      'Веди для прицеливания. Короткая вспышка запускает волну.',
-      'Drag to frame. A short pulse starts a wave.',
-    ),
-  )
+  const pulse = app.button('strobe', 'Pulse', (_, ev) => {
+    if (!ev.detail) send(0.1)
+  })
+  const zoom = app.range('lens', 'Lens', 1, 3, 1, 0.05, setZoom, v => Number(v).toFixed(2) + '×')
+  const save = app.button('contactsheet', 'Save album', album)
+  app.hint('Drag to frame. A short pulse starts a wave.')
   function target() {
     if (get('lamp')) return !a['album.best'][0] ? 0 : !a['album.best'][1] ? 1 : -1
     return get('dark') > 0.81 && (!a['album.best'][2] || !a['album.best'][3]) ? 2 : -1
@@ -92,11 +71,11 @@ export default function make(app) {
     g.textBaseline = 'middle'
     g.fillStyle = '#f6faf8'
     g.font = '700 42px Title'
-    g.fillText(title(), 48, 80)
+    g.fillText(title, 48, 80)
     g.font = '500 23px Plex'
     g.fillStyle = '#86bac8'
     g.textAlign = 'right'
-    g.fillText('VEYRA  /  ' + tr('ЖУРНАЛ', 'FIELD LOG') + '   ' + get('score') + ' / 300', 1828, 80)
+    g.fillText('VEYRA  /  FIELD LOG   ' + get('score') + ' / 300', 1828, 80)
     g.textAlign = 'left'
     for (let i = 0; i < 4; i++) {
       const x = 48 + i * 450
@@ -109,11 +88,7 @@ export default function make(app) {
       g.font = '500 21px Plex'
       g.fillStyle = '#b8d7e5'
       const value = a['album.best'][i] || '—'
-      g.fillText(
-        i === 3 ? tr('Светящихся медуз ', 'Glowing bells ') + value : value + ' / 100',
-        x,
-        691,
-      )
+      g.fillText(i === 3 ? 'Glowing bells ' + value : value + ' / 100', x, 691)
     }
     saveCanvas(g.canvas, 'below-the-blue')
   }
@@ -141,7 +116,7 @@ export default function make(app) {
     b.disabled = false
     b.firstChild.replaceChildren(chip.canvas)
     b.lastChild.textContent = slot === 3 ? '×' + score : score
-    b.title = tr('Скачать снимок', 'Download photograph')
+    b.title = 'Download photograph'
   }
   let status = () => ''
   function log(read) {
@@ -154,10 +129,10 @@ export default function make(app) {
     if (score < 0) {
       log(() =>
         score === -4
-          ? tr('Подожди, пока медузы вернутся.', 'Wait for the bells to return.')
+          ? 'Wait for the bells to return.'
           : score === -2
-            ? tr('Замри и дождись 55 баллов.', 'Hold still and wait for 55.')
-            : tr('В кадре нет цели.', 'No subject in frame.'),
+            ? 'Hold still and wait for 55.'
+            : 'No subject in frame.',
       )
       sync()
       return
@@ -166,9 +141,9 @@ export default function make(app) {
       event = get('illuminated') >= 2 && !get('lamp')
     if (saved >= 0) record(saved, score)
     if (!reduced) $('flash').animate([{ opacity: 0.16 }, { opacity: 0 }], { duration: 280 })
-    if (saved === 3) log(() => tr('Волна · в кадре ', 'Wave · in frame ') + score)
+    if (saved === 3) log(() => 'Wave · in frame ' + score)
     else if (saved >= 0) log(() => names[saved] + ' · ' + score + ' / 100  (+' + get('gain') + ')')
-    else log(() => tr('Оставил лучший кадр · ', 'Best shot kept · ') + (event ? '×' : '') + score)
+    else log(() => 'Best shot kept · ' + (event ? '×' : '') + score)
     sync()
   }
   function light() {
@@ -186,23 +161,20 @@ export default function make(app) {
     const result = e.strobe(duration)
     log(() =>
       result === -1
-        ? tr('Сначала выключи фонарь.', 'Switch the lamp off first.')
+        ? 'Switch the lamp off first.'
         : result === -2
-          ? tr('Найди Фантома.', 'Find the Phantom.')
+          ? 'Find the Phantom.'
           : result === -3
-            ? tr('Медузы испугались.', 'The bells scattered.')
-            : tr('Ответ на вспышку…', 'Light spreading…'),
+            ? 'The bells scattered.'
+            : 'Light spreading…',
     )
     holdAt = null
     pulse.classList.remove('held')
     reframe()
   }
-  app.localize(() => {
-    pulse.title = tr(
-      'Короткая вспышка запускает волну, долгая распугивает медуз.',
-      'A short pulse starts a wave. A long one scatters the bells.',
-    )
-  })
+
+  pulse.title = 'A short pulse starts a wave. A long one scatters the bells.'
+
   pulse.onpointerdown = ev => {
     if (ev.button !== 0 || holdAt != null) return
     pulse.setPointerCapture(ev.pointerId)
@@ -264,7 +236,7 @@ export default function make(app) {
     if (signature === last) return
     last = signature
     lamp.setAttribute('aria-pressed', String(!!on))
-    lamp.textContent = on ? tr('Свет вкл.', 'Lamp on') : tr('Свет выкл.', 'Lamp off')
+    lamp.textContent = on ? 'Lamp on' : 'Lamp off'
     save.disabled = !found && !a['album.best'][3]
     shutter.disabled = !!get('cooldown') || !!scatter
     pulse.disabled = !!scatter
@@ -272,63 +244,34 @@ export default function make(app) {
     if (turn) sight.textContent = ['', '→', '↑', '←', '↓'][turn] + ' ' + names[kind]
     $('filmMeter').textContent = found + ' / 3  ·  ' + get('score') + ' / 300'
     focus.querySelector('span').textContent = linked
-      ? tr('Волна ×', 'Wave ×') + count
+      ? 'Wave ×' + count
       : (idx < 0 ? '——' : names[a['bell.species'][idx]]) + '   ' + quality
     gauge.style.setProperty('--level', (linked ? 100 : quality) + '%')
     focus.classList.toggle('sharp', linked || quality >= 55)
     hint.classList.toggle('complete', ready)
     hint.textContent = scatter
-      ? tr(
-          'Длинная вспышка распугала медуз. Возвращение через ',
-          'A long pulse startled the bells. They return in ',
-        ) +
-        scatter +
-        tr(' с.', ' s.')
+      ? 'A long pulse startled the bells. They return in ' + scatter + ' s.'
       : ready
-        ? tr(
-            'Экспедиция завершена. Сохрани четыре снимка.',
-            'Expedition complete. Save all four shots.',
-          )
+        ? 'Expedition complete. Save all four shots.'
         : linked
-          ? tr(
-              'Две или больше медуз светятся вместе. Снимай!',
-              'Two or more bells are glowing. Take the shot!',
-            )
+          ? 'Two or more bells are glowing. Take the shot!'
           : !on && !phase
-            ? tr('Дай глазам привыкнуть…', 'Let your eyes adjust…')
+            ? 'Let your eyes adjust…'
             : !on && !a['album.best'][2]
-              ? tr('Сними фиолетового Фантома.', 'Frame the violet Phantom.')
+              ? 'Frame the violet Phantom.'
               : found === 3 && on
-                ? tr('Выключи свет для снимка волны.', 'Turn the lamp off for a wave shot.')
+                ? 'Turn the lamp off for a wave shot.'
                 : found === 3 && wave
-                  ? tr(
-                      'Охвати несколько медуз. Уменьши зум.',
-                      'Fit several bells in the frame. Zoom out.',
-                    )
+                  ? 'Fit several bells in the frame. Zoom out.'
                   : found === 3
-                    ? tr(
-                        'Коротко нажми «Вспышка». Сними две светящиеся медузы вместе.',
-                        'Tap Pulse briefly. Capture two glowing bells together.',
-                      )
+                    ? 'Tap Pulse briefly. Capture two glowing bells together.'
                     : !on
-                      ? tr(
-                          'Включи фонарь для светлых медуз.',
-                          'Turn the lamp on for daylight species.',
-                        )
+                      ? 'Turn the lamp on for daylight species.'
                       : !a['album.best'][0]
-                        ? tr(
-                            'Коснись медузы или веди пальцем. Для снимка нужно 55 баллов.',
-                            'Tap a bell or drag. Each shot needs 55 points.',
-                          )
+                        ? 'Tap a bell or drag. Each shot needs 55 points.'
                         : !a['album.best'][1]
-                          ? tr(
-                              'Повернись к Кораллу по стрелке. Снимай от 55 баллов.',
-                              'Follow the arrow to Coral bell. Shoot at 55 or more.',
-                            )
-                          : tr(
-                              'Выключи фонарь. Фантом светится в темноте.',
-                              'Turn the lamp off to reveal the Phantom.',
-                            )
+                          ? 'Follow the arrow to Coral bell. Shoot at 55 or more.'
+                          : 'Turn the lamp off to reveal the Phantom.'
   }
   function update(dt) {
     if (!drag)
@@ -341,11 +284,6 @@ export default function make(app) {
   }
   reset()
   return {
-    language() {
-      $('photoLog').textContent = status()
-      last = ''
-      sync()
-    },
     draw: water.draw,
     update,
     resize: water.resize,

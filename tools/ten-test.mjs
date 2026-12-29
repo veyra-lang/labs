@@ -14,8 +14,8 @@ const errors = []
 mkdirSync('.tmp/ten', { recursive: true })
 try {
   for (const [width, height, file] of [
-    [1440, 940, 'ru.html'],
-    [320, 655, 'ru.html'],
+    [1440, 940, 'index.html?lang=zz'],
+    [320, 655, 'index.html?lang=zz'],
     [390, 844, 'index.html'],
     [960, 730, 'index.html'],
   ]) {
@@ -33,6 +33,7 @@ try {
       p.screenshot({ path: '.tmp/ten/' + engine.name() + '-' + width + '-' + label + '.png' })
     await p.goto(base + 'ten/' + file)
     await p.evaluate(() => document.fonts.ready)
+    assert.equal(await p.locator('html').getAttribute('lang'), 'en')
     for (const entry of topics) {
       const id = entry.key
       if (touch) await p.selectOption('#ten-select', id)

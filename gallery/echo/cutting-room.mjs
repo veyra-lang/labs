@@ -6,21 +6,21 @@ import source from './sim.vey'
 const palette = ['#31755f', '#496379', '#80526e', '#15617a', '#b13d24']
 const ink = '#201e1a'
 export function cuttingRoom(app, reels, adopt) {
-  const { tr, extra, a, get } = app
+  const { extra, a, get } = app
   let archive = null,
     playing = false,
     at = 0
   const room = recording(app, {
     id: 'filmArchive',
-    title: tr => tr('Монтажная', 'Cutting room'),
+    title: 'Cutting room',
     prefix: 'second-take',
     limit: reelBytes,
-    body: tr => `
-      <label id="takeSelector">${tr('Смотреть дубль', 'Review take')}<select id="takeNumber"></select></label>
+    body: () => `
+      <label id="takeSelector">Review take<select id="takeNumber"></select></label>
       <canvas id="cutPreview" width="960" height="392" aria-hidden="true"></canvas>
       <output id="filmFrame"></output>
-      <input id="filmTime" type="range" min="0" step="1" aria-label="${tr('Кадр', 'Frame')}">
-      <div id="filmMarks"><button id="watchTake"></button><button id="findDiamond">${tr('Захват', 'Pickup')}</button><button id="findRelay">${tr('Передача', 'Handover')}</button><button id="findExit">${tr('Финал', 'End')}</button></div>
+      <input id="filmTime" type="range" min="0" step="1" aria-label="Frame">
+      <div id="filmMarks"><button id="watchTake"></button><button id="findDiamond">Pickup</button><button id="findRelay">Handover</button><button id="findExit">End</button></div>
       <p id="filmNote"></p>`,
     capture: () => reels.capture(),
     proof: data => reelProof(source, data),
@@ -42,13 +42,13 @@ export function cuttingRoom(app, reels, adopt) {
     play = find('#watchTake')
   const door = find('#filmNote')
   const reel = () => archive.shots[+selector.value]
-  const time = t => (t / 60).toFixed(2) + tr(' с', ' s')
+  const time = t => (t / 60).toFixed(2) + ' s'
   const open = document.createElement('button')
   open.id = 'viewReels'
-  app.localize(() => {
-    open.textContent = tr('Плёнка', 'Reels')
-    open.title = tr('Посмотреть, сохранить или открыть дубли', 'Review, save or load takes')
-  })
+
+  open.textContent = 'Reels'
+  open.title = 'Review, save or load takes'
+
   open.onclick = room.show
   extra.append(open)
   function prepare() {
@@ -56,8 +56,7 @@ export function cuttingRoom(app, reels, adopt) {
     selector.replaceChildren()
     const { film } = archive
     for (const [i, strip] of archive.shots.entries()) {
-      const who =
-        i === film.result.courier ? tr('Курьер', 'Courier') : tr('Дубль ', 'Take ') + (i + 1)
+      const who = i === film.result.courier ? 'Courier' : 'Take ' + (i + 1)
       selector.add(new Option(who + '  ·  ' + time(strip.length - 1), i))
     }
     selector.value = String(film.result.take)
@@ -91,29 +90,19 @@ export function cuttingRoom(app, reels, adopt) {
     const sample = frames[index],
       active = +selector.value
     slider.value = String(index)
-    play.textContent = playing ? tr('Пауза', 'Pause') : tr('Смотреть', 'Play')
+    play.textContent = playing ? 'Pause' : 'Play'
     play.setAttribute('aria-pressed', String(playing))
     const courier = archive.film.result.courier
     const owner =
-      sample.owner < 0
-        ? tr('На месте', 'At the vault')
-        : sample.owner === courier
-          ? tr('У курьера', 'With courier')
-          : tr('У героя', 'With actor')
-    find('#filmFrame').textContent =
-      tr('Кадр ', 'Frame ') + index + '  ·  ' + time(index) + '  ·  ' + owner
+      sample.owner < 0 ? 'At the vault' : sample.owner === courier ? 'With courier' : 'With actor'
+    find('#filmFrame').textContent = 'Frame ' + index + '  ·  ' + time(index) + '  ·  ' + owner
     const opened = sample.opened.reduce((n, k) => n + k, 0)
     const exchange = archive.film.result.exchange
     const note =
       exchange >= 0 && archive.film.result.take === active
-        ? tr('Передача на кадре ', 'Handover at frame ') + (exchange + 1) + '. '
-        : tr('Открыто дверей ', 'Doors open ') + opened + '/' + sample.opened.length + '. '
-    door.textContent =
-      note +
-      tr(
-        'Проведи по шкале, чтобы проверить любой момент.',
-        'Drag the timeline to inspect any moment.',
-      )
+        ? 'Handover at frame ' + (exchange + 1) + '. '
+        : 'Doors open ' + opened + '/' + sample.opened.length + '. '
+    door.textContent = note + 'Drag the timeline to inspect any moment.'
 
     rect(g, 0, 0, 960, 392, '#e7d8b8')
     for (let i = 0; i < 960; i += 32)

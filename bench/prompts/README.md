@@ -30,6 +30,8 @@ node bench/prompts/report.mjs
 
 The script checks the exact tiktoken release and the vocabulary checksum before using a temporary local cache. Socket access is blocked in the Python process. Use `--tokens DIR` to choose another folder with the same layout. A normal run compares every count with the report. Only `--record` updates [report.json](report.json) and [trace.json](trace.json). Always inspect changes to the source fixtures and their goals before refreshing the record.
 
+For a second study with real game recordings, see [Playtest](../playtest/README.md). It uses the same tokenizer and separate counts for protocol frames.
+
 ## Cases and comparisons
 
 [cases.mjs](cases.mjs) contains 17 edits across games, drawing, an attention demonstration, training, services and networking. [starter-cases.mjs](starter-cases.mjs) separately exercises all ten working tutorial files. The intentionally broken ticket example is excluded. Cases were chosen by the authors. They are neither random samples of existing software nor a blind model evaluation.

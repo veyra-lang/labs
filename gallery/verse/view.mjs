@@ -22,15 +22,15 @@ const modelBytes = 3145728
 
 export default async function verse(app) {
   layout(app)
-  const { vm, e, a, tr } = app
+  const { vm, e, a } = app
   const $ = name => app.$('vs-' + name)
   const text = (key, value) => {
     if ($(key).textContent !== String(value)) $(key).textContent = value
   }
   const press = (key, value) => $(key).setAttribute('aria-pressed', String(!!value))
-  const number = n => n.toLocaleString(tr('ru', 'en'))
+  const number = n => n.toLocaleString('en')
   const step = () => e.step.value
-  let data = prepare(preset(tr('ru', 'en')))
+  let data = prepare(preset('tides'))
   let digest = await identity(data.text)
   let settings = { alphabet: data.alphabet, seed: 281, rate: 0.003, id: digest, attached: true }
   let history = [],
@@ -52,29 +52,14 @@ export default async function verse(app) {
     temperature = 0.5
   const errorText = key =>
     ({
-      length: tr('Нужно от 96 до 32 768 символов.', 'Use 96 to 32,768 characters.'),
-      alphabet: tr(
-        'В учебной части нужно от 2 до 127 разных знаков.',
-        'The training part needs 2 to 127 different characters.',
-      ),
-      encoding: tr('Выберите текстовый файл в кодировке UTF-8.', 'Choose a plain UTF-8 text file.'),
-      seed: tr(
-        'Введите целое число от 1 до 2 147 483 647.',
-        'Enter an integer from 1 to 2,147,483,647.',
-      ),
-      prompt: tr(
-        'Начните с известных модели знаков.',
-        'Use a prompt containing characters from this model.',
-      ),
-      model: tr(
-        'Этот файл модели не подходит для Verse Lab.',
-        'This model file is incompatible with Verse Lab.',
-      ),
-      full: tr(
-        'Достигнут предел шагов. Сохраните модель и начните заново.',
-        'Step limit reached. Save this model and start a new one.',
-      ),
-    })[key] || tr('Проверьте входные данные.', 'Check your input.')
+      length: 'Use 96 to 32,768 characters.',
+      alphabet: 'The training part needs 2 to 127 different characters.',
+      encoding: 'Choose a plain UTF-8 text file.',
+      seed: 'Enter an integer from 1 to 2,147,483,647.',
+      prompt: 'Use a prompt containing characters from this model.',
+      model: 'This model file is incompatible with Verse Lab.',
+      full: 'Step limit reached. Save this model and start a new one.',
+    })[key] || 'Check your input.'
 
   function sample() {
     generation = generate(vm, settings.alphabet, activePrompt, 78, temperature, sampleSeed)
@@ -84,11 +69,8 @@ export default async function verse(app) {
     generationLabel()
   }
   function generationLabel() {
-    text(
-      'generated-title',
-      lastText ? tr('Продолжение модели', 'Model output') : tr('До обучения', 'Before training'),
-    )
-    text('generation-step', tr('Шаг ', 'Step ') + number(lastText))
+    text('generated-title', lastText ? 'Model output' : 'Before training')
+    text('generation-step', 'Step ' + number(lastText))
   }
   function inspect() {
     if (settings.attached) e.objective(position, 1)
@@ -102,25 +84,20 @@ export default async function verse(app) {
     row = Math.max(0, Math.min(n - 1, row))
     $('row').max = String(n - 1)
     $('row').value = String(row)
-    $('row').setAttribute('aria-valuetext', tr('Позиция ', 'Position ') + (row + 1))
+    $('row').setAttribute('aria-valuetext', 'Position ' + (row + 1))
     const cell = paintMatrix($('map'), vm, {
       alphabet: settings.alphabet,
       head,
       gradient,
       row,
       column,
-      tr,
     })
     const symbols = Array.from(a.tokens.subarray(0, n), token => glyph(settings.alphabet[token]))
     text('position', symbols.join(' '))
     const value = gradient ? cell.value.toExponential(3) : (100 * cell.value).toFixed(1) + '%'
-    const description =
-      tr('Строка ', 'Row ') + (row + 1) + ' · ' + cell.from + ' → ' + cell.to + ' · ' + value
+    const description = 'Row ' + (row + 1) + ' · ' + cell.from + ' → ' + cell.to + ' · ' + value
     text('weight', description)
-    $('map').setAttribute(
-      'aria-label',
-      (gradient ? tr('Градиент. ', 'Gradient. ') : tr('Внимание. ', 'Attention. ')) + description,
-    )
+    $('map').setAttribute('aria-label', (gradient ? 'Gradient. ' : 'Attention. ') + description)
   }
   function score() {
     if (settings.attached) {
@@ -141,24 +118,21 @@ export default async function verse(app) {
       const correct = ((100 * current.hits) / current.heldCount).toFixed(1)
       text(
         'score',
-        tr('Угадано ', 'Correct ') +
+        'Correct ' +
           correct +
           '% · ' +
           current.hits +
           ' / ' +
           current.heldCount +
-          (current.unknown ? tr(' · новых знаков ', ' · unknown ') + current.unknown : ''),
+          (current.unknown ? ' · unknown ' + current.unknown : ''),
       )
-      $('chart').setAttribute(
-        'aria-label',
-        tr('Ошибка на проверке ', 'Held-out loss ') + pretty(current.held),
-      )
+      $('chart').setAttribute('aria-label', 'Held-out loss ' + pretty(current.held))
     } else {
       text('training', '—')
       text('validation', '—')
-      text('score', tr('Только генерация', 'Generation only'))
+      text('score', 'Generation only')
     }
-    paintLoss($('chart'), history, tr)
+    paintLoss($('chart'), history)
   }
   function controls() {
     const available = settings.attached && step() < maxSteps
@@ -168,49 +142,31 @@ export default async function verse(app) {
     $('grad').disabled = !settings.attached
     $('window').hidden = !settings.attached
     const resumable = !running && target > step()
-    const label = running
-      ? tr('Пауза', 'Pause')
-      : resumable
-        ? tr('Продолжить', 'Resume')
-        : tr('Обучить', 'Train')
+    const label = running ? 'Pause' : resumable ? 'Resume' : 'Train'
     $('train').querySelector('i').innerHTML = icon(running ? 'pause' : 'play')
     $('train').querySelector('span').textContent = label
     $('train').setAttribute('aria-pressed', String(running))
-    $('train').title = resumable ? tr('Осталось ', 'Remaining ') + (target - step()) : label
+    $('train').title = resumable ? 'Remaining ' + (target - step()) : label
     $('studio').dataset.training = running ? 'running' : 'idle'
     $('studio').dataset.attached = String(settings.attached)
     press('grad', gradient)
     press('attend', !gradient)
-    text(
-      'title',
-      settings.attached
-        ? tr('Угадай следующий знак', 'Predict the next character')
-        : tr('Загруженная модель', 'Loaded model'),
-    )
+    text('title', settings.attached ? 'Predict the next character' : 'Loaded model')
     text(
       'model',
       number(e.parameters.value) +
-        tr(' весов · ', ' weights · ') +
+        ' weights · ' +
         (settings.alphabet.length - 1) +
-        tr(' знаков · начальное число ', ' characters · seed ') +
+        ' characters · seed ' +
         settings.seed,
     )
     text(
       'note',
       gradient
-        ? tr(
-            'Оранжевый — усиление связи повысит ошибку. Голубой — снизит.',
-            'Increasing a score raises loss in orange cells and lowers it in blue cells.',
-          )
+        ? 'Increasing a score raises loss in orange cells and lowers it in blue cells.'
         : settings.attached
-          ? tr(
-              'Проверочный текст не меняет веса. Меньше ошибка — точнее предсказание.',
-              'Held-out text never updates weights. Lower loss means better predictions.',
-            )
-          : tr(
-              'Откройте исходный текст, чтобы продолжить обучение.',
-              'Reopen the original text to resume training.',
-            ),
+          ? 'Held-out text never updates weights. Lower loss means better predictions.'
+          : 'Reopen the original text to resume training.',
     )
   }
   function progress() {
@@ -227,8 +183,8 @@ export default async function verse(app) {
   }
   function defaultPrompt() {
     if (settings.attached) {
-      if (data.text === preset('en')) return 'the moon '
-      if (data.text === preset('ru')) return 'ветер '
+      if (data.text === preset('tides')) return 'the moon '
+      if (data.text === preset('city')) return 'the tram '
       const leading = data.symbols
         .slice(0, 8)
         .join('')
@@ -312,13 +268,11 @@ export default async function verse(app) {
       const held = example.symbols.slice(example.split)
       text(
         'split',
-        tr('Обучение ', 'Training ') +
+        'Training ' +
           number(example.split) +
-          ' · ' +
-          tr('проверка ', 'held out ') +
+          ' · held out ' +
           number(held.length) +
-          ' · ' +
-          tr('новых знаков ', 'unknown ') +
+          ' · unknown ' +
           number(example.unknown),
       )
       text('held', held.join(''))
@@ -338,21 +292,10 @@ export default async function verse(app) {
     text(
       'warning',
       settings.attached
-        ? tr(
-            'Применение настроек заменит веса новыми случайными значениями.',
-            'Applying settings replaces the current weights with new random values.',
-          )
-        : tr(
-            'Исходный текст вернёт обучение. Другой текст создаст новую модель.',
-            'The original text resumes this model. A different text starts a new model.',
-          ),
+        ? 'Applying settings replaces the current weights with new random values.'
+        : 'The original text resumes this model. A different text starts a new model.',
     )
-    text(
-      'apply',
-      settings.attached
-        ? tr('Начать с нуля', 'Start from scratch')
-        : tr('Подключить текст', 'Attach text'),
-    )
+    text('apply', settings.attached ? 'Start from scratch' : 'Attach text')
     stageText()
     $('editor').showModal()
   }
@@ -421,12 +364,12 @@ export default async function verse(app) {
     controls()
     progress()
   }
-  $('en').onclick = () => {
-    $('text').value = preset('en')
+  $('tides').onclick = () => {
+    $('text').value = preset('tides')
     stageText()
   }
-  $('ru').onclick = () => {
-    $('text').value = preset('ru')
+  $('city').onclick = () => {
+    $('text').value = preset('city')
     stageText()
   }
   $('text').oninput = stageText
@@ -521,42 +464,29 @@ export default async function verse(app) {
 
   app.button(
     'vs-save',
-    () => tr('Сохранить модель', 'Save model'),
+    'Save model',
     () => {
       pause()
       download(JSON.stringify(modelFile()), 'verse-model.json', 'application/json')
-      app.say(
-        tr(
-          'Модель может запомнить фрагменты текста. Делитесь файлом осторожно.',
-          'A model can memorize parts of your text. Share the file with care.',
-        ),
-        4300,
-      )
+      app.say('A model can memorize parts of your text. Share the file with care.', 4300)
     },
     'action',
   )
-  app.upload(
-    'vs-open',
-    () => tr('Открыть модель', 'Load model'),
-    '.json,application/json',
-    async file => {
-      const token = ++request
-      try {
-        if (file.size > modelBytes) throw Error('model')
-        const model = JSON.parse(await file.text())
-        if (token !== request) return
-        importModel(model)
-      } catch {
-        app.say(errorText('model'))
-      }
-    },
+  app.upload('vs-open', 'Load model', '.json,application/json', async file => {
+    const token = ++request
+    try {
+      if (file.size > modelBytes) throw Error('model')
+      const model = JSON.parse(await file.text())
+      if (token !== request) return
+      importModel(model)
+    } catch {
+      app.say(errorText('model'))
+    }
+  })
+  app.button('vs-export', 'Text ↓', () =>
+    download(activePrompt + generation, 'verse-sample.txt', 'text/plain;charset=utf-8'),
   )
-  app.button(
-    'vs-export',
-    () => tr('Текст ↓', 'Text ↓'),
-    () => download(activePrompt + generation, 'verse-sample.txt', 'text/plain;charset=utf-8'),
-  )
-  app.button('vs-help', () => tr('Как работает', 'How it works'), explain)
+  app.button('vs-help', 'How it works', explain)
   function restart() {
     if (!settings.attached) {
       editor()
@@ -582,15 +512,6 @@ export default async function verse(app) {
     if (event.persisted) location.reload()
   })
   return {
-    language() {
-      // Repaint existing measurements without running another training,
-      // evaluation, sampling or gradient step.
-      controls()
-      generationLabel()
-      progress()
-      paintInspection()
-      paintScore()
-    },
     update,
     resize,
     reset: restart,

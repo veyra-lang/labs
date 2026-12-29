@@ -1,0 +1,13 @@
+{
+  "Ledger": {
+    "count": 240000,
+    "sha256": "7b9d6cc0948d3d5eb2abe9a1a46e96e005a9a3193376915b7c03a0152f27ecf2",
+    "normalizedMatches": []
+  },
+  "Qwen3-Ledger": {
+    "count": 32000,
+    "sha256": "29c045707cd44e5f7d3ecc6a199f82494afbad7f806cf845f6e92487de38f2c3",
+    "normalizedMatches": []
+  },
+  "workedExamples": []
+}

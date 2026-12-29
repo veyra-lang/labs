@@ -1,6 +1,6 @@
 // Hardware and touch independently own their buttons. Releasing a touch
 // must not release a physical key or a second finger on the same action.
-export function bindInputs(root, { active, side = false, onChange = () => {}, ru = false }) {
+export function bindInputs(root, { active, side = false, onChange = () => {} }) {
   const down = new Set(),
     contacts = new Map()
   const abort = new AbortController()
@@ -17,11 +17,11 @@ export function bindInputs(root, { active, side = false, onChange = () => {}, ru
     Space: 16,
   }
   const actions = [
-    [1, 'left', ru ? 'Налево' : 'Left'],
-    [2, 'right', ru ? 'Направо' : 'Right'],
-    [4, 'up', ru ? 'Вперёд' : 'Forward'],
-    [8, 'down', ru ? 'Назад' : 'Back'],
-    [16, 'jump', ru ? 'Прыжок' : 'Jump'],
+    [1, 'left', 'Left'],
+    [2, 'right', 'Right'],
+    [4, 'up', 'Forward'],
+    [8, 'down', 'Back'],
+    [16, 'jump', 'Jump'],
   ]
   const buttons = []
   let bits = 0

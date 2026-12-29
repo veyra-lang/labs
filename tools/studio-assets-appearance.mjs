@@ -194,7 +194,7 @@ async function run(width, height) {
     })
   }
   try {
-    await page.goto(root + 'studio/index.html#orchard/' + (width === 320 ? 'ru' : 'en'))
+    await page.goto(root + 'studio/index.html#orchard' + (width === 320 ? '/zz' : ''))
     await el('#canvas canvas').waitFor()
     result.renderer = await el('#path').textContent()
     const gl = result.renderer === 'WebGL 2'

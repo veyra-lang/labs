@@ -1,13 +1,13 @@
 // The terrain is the actual triangle mesh returned by Reef.mesh. The water,
 // projected shadow and seabirds are scenery and never enter a model export.
-import * as T from 'three'
+import * as R from '../../packages/engine/render/index.mjs'
 import { TerrainView } from '../../packages/engine/terrain.mjs'
 
-const chalk = new T.Color(0xf7deaa)
-const ochre = new T.Color(0xb77343)
-const sheared = new T.Color(0x935037)
-const leaf = new T.Color(0x839641)
-const olive = new T.Color(0x395c37)
+const chalk = new R.RGB(0xf7deaa)
+const ochre = new R.RGB(0xb77343)
+const sheared = new R.RGB(0x935037)
+const leaf = new R.RGB(0x839641)
+const olive = new R.RGB(0x395c37)
 function limestone(x, y, z, normal, id, out) {
   const wave = y + 0.9 * Math.sin(x / 4) + 1.2 * Math.sin(z / 3)
   const stripe = 0.5 + 0.5 * Math.sin(wave * 2.8)
@@ -23,10 +23,36 @@ function limestone(x, y, z, normal, id, out) {
   out.multiplyScalar(ambient * (y < 6 ? 0.68 : 1))
 }
 
+// Reuse the renderer’s depth pass. Only the occluded fraction contributes
+// to this overlay, so the water below retains its procedural colour.
+function shadowReceiver() {
+  const film = new R.Diffuse({
+    color: 0x082b36,
+    opacity: 0.31,
+    transparent: true,
+    depthWrite: false,
+  })
+  film.patch = shader => {
+    shader.fragment = shader.fragment.replace(
+      '// lighting',
+      `
+      #ifdef LIGHT_DEPTH
+        rgba.a *= 1. - litAt(baseNormal);
+        radiance = albedo;
+      #else
+        discard;
+      #endif
+    `,
+    )
+    return shader
+  }
+  return film
+}
+
 function makeSea() {
-  const mesh = new T.Mesh(
-    new T.PlaneGeometry(340, 340),
-    new T.ShaderMaterial({
+  const mesh = new R.Mesh(
+    R.plane(340, 340),
+    new R.Program({
       vertexShader: `varying vec3 world;
         void main() {
           vec4 p = modelMatrix * vec4(position, 1.);
@@ -67,10 +93,10 @@ function makeSea() {
 // without WebGL2. Mesh coordinates and ray picking are identical in both paths.
 function flatView(canvas, terrain, camera) {
   const ctx = canvas.getContext('2d')
-  const normal = new T.Vector3(),
-    point = new T.Vector3(),
-    tint = new T.Color()
-  const key = new T.Vector3(-0.7, 0.73, 0.35).normalize()
+  const normal = new R.Vec3(),
+    point = new R.Vec3(),
+    tint = new R.RGB()
+  const key = new R.Vec3(-0.7, 0.73, 0.35).normalize()
   return () => {
     const w = canvas.width,
       h = canvas.height,
@@ -108,11 +134,11 @@ function flatView(canvas, terrain, camera) {
           depth += point.z
           if (s === 0) {
             normal.fromBufferAttribute(a.normal, i)
-            tint.fromBufferAttribute(a.color, i)
+            tint.setRGB(a.color.getX(i), a.color.getY(i), a.color.getZ(i))
             tint.multiplyScalar(0.47 + 0.79 * Math.max(0, normal.dot(key)))
           }
         }
-        if (visible) triangles.push([depth, coords, tint.getStyle()])
+        if (visible) triangles.push([depth, coords, '#' + tint.getHexString()])
       }
     }
     triangles.sort((a, b) => b[0] - a[0])
@@ -132,12 +158,12 @@ function flatView(canvas, terrain, camera) {
 
 export function archView(canvas, reef) {
   const terrain = new TerrainView(reef, { color: limestone })
-  const scene = new T.Scene()
-  const camera = new T.OrthographicCamera(-28, 28, 16, -16, 0.1, 250)
-  const ray = new T.Raycaster()
-  const aim = new T.Vector3(23, 14.15, 16)
+  const scene = new R.Scene()
+  const camera = new R.Orthographic(-28, 28, 16, -16, 0.1, 250)
+  const ray = new R.Raycaster()
+  const aim = new R.Vec3(23, 14.15, 16)
   const sea = makeSea()
-  const sun = new T.DirectionalLight(0xffedc4, 2.65)
+  const sun = new R.Sun(0xffedc4, 2.65)
   sun.target.position.copy(aim)
   sun.position.set(-11, 46, 42)
   sun.castShadow = true
@@ -151,28 +177,18 @@ export function archView(canvas, reef) {
     near: 1,
     far: 115,
   })
-  const shadow = new T.Mesh(
-    new T.PlaneGeometry(175, 175),
-    new T.ShadowMaterial({ opacity: 0.31, color: 0x082b36 }),
-  )
+  const shadow = new R.Mesh(R.plane(175, 175), shadowReceiver())
   shadow.position.set(23, 3.221, 16)
   shadow.rotation.x = -Math.PI / 2
   shadow.receiveShadow = true
-  scene.add(
-    sea,
-    terrain.group,
-    sun,
-    sun.target,
-    shadow,
-    new T.HemisphereLight(0xf7ffff, 0xa0e0ec, 1.47),
-  )
+  scene.add(sea, terrain.group, sun, sun.target, shadow, new R.Hemisphere(0xf7ffff, 0xa0e0ec, 1.47))
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true })
   const renderer = gl
-    ? new T.WebGLRenderer({ canvas, context: gl, alpha: false, antialias: true })
+    ? new R.Renderer({ canvas, context: gl, alpha: false, antialias: true })
     : null
   if (renderer) {
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = T.PCFShadowMap
+    renderer.shadowMap.type = 'pcf'
     renderer.shadowMap.autoUpdate = false
     renderer.shadowMap.needsUpdate = true
   }
@@ -213,7 +229,7 @@ export function archView(canvas, reef) {
   }
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
-  canvas.addEventListener('webglcontextrestored', resize)
+  if (gl) canvas.addEventListener('webglcontextrestored', resize)
   resize()
   return {
     terrain,
@@ -238,6 +254,7 @@ export function archView(canvas, reef) {
     },
     dispose() {
       observer.disconnect()
+      if (gl) canvas.removeEventListener('webglcontextrestored', resize)
       terrain.dispose()
       for (const obj of [sea, shadow]) {
         obj.geometry.dispose()

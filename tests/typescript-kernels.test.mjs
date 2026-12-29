@@ -289,13 +289,13 @@ test('captured or shadowed names, invalid markers and unsupported syntax are exp
 
 test('UTF-16 offsets preserve the BOM, Unicode comments and every JavaScript line terminator', async () => {
   for (const newline of ['\n', '\r', '\r\n', '\u2028', '\u2029']) {
-    const source = kernel('x[i]=2\ny[i]+=x[i]', { prefix: '\ufeff// музыка 🎻\n' }).replaceAll(
+    const source = kernel('x[i]=2\ny[i]+=x[i]', { prefix: '\ufeff// αβγδεζ 🎻\n' }).replaceAll(
       '\n',
       newline,
     )
     const result = transformKernels(source, { strict: true })
     assert.equal(result.kernels.length, 1)
-    assert.ok(result.code.startsWith('\ufeff// музыка 🎻' + newline))
+    assert.ok(result.code.startsWith('\ufeff// αβγδεζ 🎻' + newline))
     const { step } = await execute(result.code, true)
     const x = new Float32Array(4),
       y = x.slice()

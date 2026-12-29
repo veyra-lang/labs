@@ -2,7 +2,9 @@
 
 A local MCP server for Veyra. Choose a project at launch, use an embedded example or supply source text. Requests cannot select filesystem paths, run shell commands or send code to a model.
 
-Install the [matching release](https://veyra-lang.github.io/veyra/install/#mcp) in a Node.js project. Check the bridge before connecting an editor.
+For a source checkout, clone [Veyra Labs](https://github.com/veyra-lang/labs), run `npm ci --ignore-scripts` at the root and run `node packages/mcp/cli.mjs --self-test`. Point your editor at the absolute path to `packages/mcp/cli.mjs` in that checkout.
+
+For the npm package, install the [matching release](https://veyra-lang.github.io/veyra/install/#mcp) in a Node.js project. Check the bridge before connecting an editor.
 
 ```sh
 node node_modules/@veyra-lang/mcp/cli.mjs --self-test

@@ -23,7 +23,7 @@ const rgb = channels => 'rgb(' + Array.from(channels, Math.round).join(',') + ')
 
 export default function make(app) {
   document.body.classList.add('attn')
-  const { e, a, get, tr, g } = app
+  const { e, a, get, g } = app
   let chosen = 6,
     mask = true,
     temp = 1,
@@ -57,8 +57,8 @@ export default function make(app) {
   const masked = app.select(
     'mask',
     [
-      [1, () => tr('Только прошлое', 'Causal')],
-      [0, () => tr('Всё предложение', 'Full context')],
+      [1, () => 'Causal'],
+      [0, () => 'Full context'],
     ],
     v => {
       previous = null
@@ -66,18 +66,16 @@ export default function make(app) {
       run()
     },
   )
-  app.localize(() => {
-    select.setAttribute('aria-label', tr('Позиция запроса', 'Query position'))
-  })
-  app.localize(() => {
-    word.setAttribute('aria-label', tr('Слово в выбранной позиции', 'Selected word'))
-  })
-  app.localize(() => {
-    masked.setAttribute('aria-label', tr('Доступные слова', 'Visible words'))
-  })
+
+  select.setAttribute('aria-label', 'Query position')
+
+  word.setAttribute('aria-label', 'Selected word')
+
+  masked.setAttribute('aria-label', 'Visible words')
+
   const temperature = app.range(
     'temperature',
-    () => tr('Температура', 'Temperature'),
+    'Temperature',
     0.2,
     3,
     1,
@@ -107,13 +105,13 @@ export default function make(app) {
       temperature.update(t)
     },
   })
-  app.button('features', () => tr('Изменить Q K V', 'Edit Q K V'), open, 'action')
+  app.button('features', 'Edit Q K V', open, 'action')
   app.button('save', 'CSV ↓', () => {
     const csv = ['token,' + tokens.map((v, i) => label(i)).join(',')]
     tokens.forEach((v, i) => csv.push(label(i) + ',' + a.weights.slice(8 * i, 8 * i + 8).join(',')))
     download(csv.join('\r\n') + '\r\n', 'attention-weights.csv', 'text/csv')
   })
-  app.hint(() => tr('В редакторе Q K V попробуй 2 и 6.', 'Open Q K V to try 2 and 6.'))
+  app.hint('Open Q K V to try 2 and 6.')
   function pick(i) {
     chosen = clamp(i, 0, 7)
     hover = -1
@@ -163,23 +161,18 @@ export default function make(app) {
     const margin = phone ? 14 : (w - Math.min(w - 108, 1160)) / 2
     const width = w - 2 * margin
     if (!phone) {
-      title(g, tr('Карта внимания', 'Attention Atlas'), margin, 51, 35, white)
+      title(g, 'Attention Atlas', margin, 51, 35, white)
       mono(g, 'softmax(Q · Kᵀ / (2T)) · V', w - margin, 51, 16, rose, 'right')
     }
     txt(
       g,
       phone
         ? isPair
-          ? tr('Сравни исключение и обнуление в Q K V.', 'Compare Mask and Zero in Q K V.')
-          : tr('Выбери строку и замени слово внизу.', 'Pick a row, then replace the word below.')
-        : tr(
-            isPair
-              ? 'Опыт с 2 и 6. Меняй вес и значение в редакторе Q K V.'
-              : 'Одна учебная голова внимания. Признаки заданы вручную.',
-            isPair
-              ? 'Try 2 and 6. Compare Mask key with Zero value in Q K V.'
-              : 'One teaching head with hand-written features.',
-          ),
+          ? 'Compare Mask and Zero in Q K V.'
+          : 'Pick a row, then replace the word below.'
+        : isPair
+          ? 'Try 2 and 6. Compare Mask key with Zero value in Q K V.'
+          : 'One teaching head with hand-written features.',
       margin,
       phone ? 21 : 91,
       phone ? 16 : 15,
@@ -282,9 +275,7 @@ export default function make(app) {
         ' ← ' +
         label(id % 8) +
         '   ' +
-        (e.visible(id >> 3, id % 8)
-          ? (100 * a.weights[id]).toFixed(3) + '%'
-          : tr('Скрыт', 'Masked')),
+        (e.visible(id >> 3, id % 8) ? (100 * a.weights[id]).toFixed(3) + '%' : 'Masked'),
       ox,
       oy,
       phone ? 17 : 19,
@@ -293,9 +284,7 @@ export default function make(app) {
     const yy = oy + (phone ? 24 : 62)
     txt(
       g,
-      (isPair ? tr('Сумма с весами', 'Weighted sum') : tr('Смешанный цвет', 'Weighted colour')) +
-        ' · ' +
-        label(chosen),
+      (isPair ? 'Weighted sum' : 'Weighted colour') + ' · ' + label(chosen),
       ox,
       yy,
       phone ? 16 : 19,
@@ -326,7 +315,7 @@ export default function make(app) {
         x.toFixed(1),
       ).join('  ')
       if (!phone || y + 12 < h) {
-        mono(g, change + '   ' + tr('Было ', 'Was ') + before, ox, y, 14, rose)
+        mono(g, change + '   Was ' + before, ox, y, 14, rose)
         if (!phone || y + 68 < h)
           for (const [i, j] of ids.entries()) {
             const start = (100 * previous.weights[q + j]).toFixed(1),
@@ -348,30 +337,16 @@ export default function make(app) {
       }
     } else if (!phone) {
       const expl = isPair
-        ? tr(
-            [
-              'Открой Q K V и выбери ключ A.',
-              'Исключение меняет веса остальных ключей.',
-              'Обнуление V оставляет веса прежними.',
-            ],
-            [
-              'Open Q K V and choose key A.',
-              'A masked key gives up its share.',
-              'Zeroing V keeps every weight in place.',
-            ],
-          )
-        : tr(
-            [
-              'Выбери строку и замени слово.',
-              'Высокая температура выравнивает веса.',
-              'Цвет — сумма вкладов всех видимых слов.',
-            ],
-            [
-              'Choose a row and replace its token.',
-              'Raise the temperature to flatten the weights.',
-              'The bottom strip is their weighted RGB sum.',
-            ],
-          )
+        ? [
+            'Open Q K V and choose key A.',
+            'A masked key gives up its share.',
+            'Zeroing V keeps every weight in place.',
+          ]
+        : [
+            'Choose a row and replace its token.',
+            'Raise the temperature to flatten the weights.',
+            'The bottom strip is their weighted RGB sum.',
+          ]
       for (let i = 0; i < 3; i++) txt(g, expl[i], ox, yy + 200 + i * 25, 15, dim)
     }
   }
@@ -382,9 +357,6 @@ export default function make(app) {
   }
   reset()
   return {
-    language() {
-      dirty = true
-    },
     draw,
     reset,
     get comparison() {

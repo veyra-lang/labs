@@ -1,26 +1,26 @@
-import * as T from 'three'
+import * as R from '../../packages/engine/render/index.mjs'
 import { densityVolume } from '../../src/index.mjs'
 import { TerrainView } from '../../packages/engine/terrain.mjs'
-import { clamp, download, tau } from '../paint.mjs'
-import { sky, ocean, stoneMaterial } from './sea.mjs'
+import { clamp, download } from '../paint.mjs'
+import { sky, ocean, stoneMaterial, prepareCoast } from './sea.mjs'
 import { port, ranges } from './harbour.mjs'
 
-const hues = [0x88aa88, 0x55595a, 0xb19d83, 0x7d983e, 0xecc78d, 0xc34b2c].map(x => new T.Color(x))
-const sage = new T.Color(0x687d30),
-  light = new T.Color(0xc3b398),
-  black = new T.Color(0x383e42)
-const warm = new T.Color(0xf7ba7a),
-  day = new T.Color(0xffefd7)
-const golden = new T.Color(0xf78949),
-  sunlight = new T.Color(0xffefcd)
-const haze = new T.Color(0xb6d5dc),
-  pink = new T.Color(0xf18f66)
+const hues = [0x88aa88, 0x55595a, 0xb19d83, 0x7d983e, 0xecc78d, 0xc34b2c].map(x => new R.RGB(x))
+const sage = new R.RGB(0x687d30),
+  light = new R.RGB(0xc3b398),
+  black = new R.RGB(0x383e42)
+const warm = new R.RGB(0xf7ba7a),
+  day = new R.RGB(0xffefd7)
+const golden = new R.RGB(0xf78949),
+  sunlight = new R.RGB(0xffefcd)
+const haze = new R.RGB(0xb6d5dc),
+  pink = new R.RGB(0xf18f66)
 const home = [0.21, 0.178, 89]
 const keys = ['orbit', 'cut', 'raise', 'paint']
 const modes = ['block', 'faceted', 'smooth']
 export default function make(app) {
   document.body.classList.add('headlands')
-  const { c, e, tr, get, $, vm } = app
+  const { c, e, get, $, vm } = app
   const touch = matchMedia('(pointer:coarse)').matches
   $('tools').hidden = true
   $('restart').hidden = true
@@ -28,66 +28,58 @@ export default function make(app) {
   const panel = document.createElement('section')
   panel.className = 'coast'
   app.extra.append(panel)
-  app.markup(
-    panel,
-    tr => `
+  panel.innerHTML = `
   <section class="coast-label">
-    <strong>${tr('Северный мыс', 'North Head')}</strong>
-    <div class="coast-modes" role="group" aria-label="${tr('Поверхность', 'Surface')}">
-      ${tr(['Блоки', 'Грани', 'Скала'], ['Blocks', 'Low poly', 'Weathered'])
+    <strong>North Head</strong>
+    <div class="coast-modes" role="group" aria-label="Surface">
+      ${['Blocks', 'Low poly', 'Weathered']
         .map((mode, i) => `<button data-coast-mode="${i}">${mode}</button>`)
         .join('')}
     </div>
     <p id="coast-hint"></p>
   </section>
   <div class="coast-stats" aria-live="polite">
-    <div><b id="coast-tris"></b><span>${tr('треугольников', 'triangles')}</span></div>
-    <div><b id="coast-scan"></b><span>${tr('участков обновлено', 'chunks rebuilt')}</span></div>
-    <div><b id="coast-ms"></b><span>${tr('построение · Wasm', 'mesh · Wasm')}</span></div>
-    <div><b id="coast-mem"></b><span>${tr('буферы графики', 'geometry buffers')}</span></div>
+    <div><b id="coast-tris"></b><span>triangles</span></div>
+    <div><b id="coast-scan"></b><span>chunks rebuilt</span></div>
+    <div><b id="coast-ms"></b><span>mesh · Wasm</span></div>
+    <div><b id="coast-mem"></b><span>geometry buffers</span></div>
   </div>
   <div class="coast-edit">
-    <div id="radius" hidden><label>${tr('Радиус', 'Radius')} <input type="range" min="1" max="9" value="4" id="brush-size"><output>4 m</output></label>
-    <select id="soil" aria-label="${tr('Материал', 'Material')}">
-      ${tr(
-        ['Сланец', 'Известняк', 'Трава', 'Песок', 'Глина'],
-        ['Slate', 'Chalk', 'Turf', 'Sand', 'Clay'],
-      )
+    <div id="radius" hidden><label>Radius <input type="range" min="1" max="9" value="4" id="brush-size"><output>4 m</output></label>
+    <select id="soil" aria-label="Material">
+      ${['Slate', 'Chalk', 'Turf', 'Sand', 'Clay']
         .map((s, i) => `<option value="${i + 1}" ${i === 4 ? 'selected' : ''}>${s}</option>`)
         .join('')}
     </select></div>
-    <div class="coast-tools" role="group" aria-label="${tr('Инструменты', 'Sculpting tools')}">
-      ${tr(['Камера', 'Срез', 'Добавить', 'Красить'], ['Orbit', 'Carve', 'Build', 'Paint'])
+    <div class="coast-tools" role="group" aria-label="Sculpting tools">
+      ${['Orbit', 'Carve', 'Build', 'Paint']
         .map((s, i) => `<button id="coast-${keys[i]}" data-brush="${i}">${s}</button>`)
         .join('')}
-    <button id="coast-undo">${tr('Отмена', 'Undo')}</button>
-    <button id="coast-redo">${tr('Повтор', 'Redo')}</button></div>
+    <button id="coast-undo">Undo</button>
+    <button id="coast-redo">Redo</button></div>
     <div class="coast-nav">
-      <button id="coast-light">${tr('Закат', 'Dusk')}</button>
-      <button id="coast-home">${tr('Вид', 'View')}</button>
-      <button id="coast-zoomout" aria-label="${tr('Отдалить', 'Zoom out')}">−</button>
-      <button id="coast-zoomin" aria-label="${tr('Приблизить', 'Zoom in')}">+</button>
-      <button id="coast-reset">${tr('Сброс', 'Reset')}</button>
-      <button id="coast-glb">${tr('Рельеф .glb', 'Terrain .glb')}</button>
+      <button id="coast-light">Dusk</button>
+      <button id="coast-home">View</button>
+      <button id="coast-zoomout" aria-label="Zoom out">−</button>
+      <button id="coast-zoomin" aria-label="Zoom in">+</button>
+      <button id="coast-reset">Reset</button>
+      <button id="coast-glb">Terrain .glb</button>
     </div>
-  </div>`,
-  )
-  const renderer = new T.WebGLRenderer({
+  </div>`
+
+  const renderer = new R.Renderer({
     canvas: c,
     antialias: true,
     powerPreference: 'high-performance',
   })
-  renderer.toneMapping = T.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.05
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
-  const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(42, 1, 0.1, 640)
-  scene.fog = new T.FogExp2(haze, 0.00345)
+  const scene = new R.Scene(),
+    camera = new R.Perspective(42, 1, 0.1, 640)
+  scene.fog = new R.FogExp2(haze, 0.00345)
   const v = densityVolume(vm, 'Coast')
-  const ambient = new T.HemisphereLight(0xd7e9ff, 0xbca689, 1.53)
-  const sun = new T.DirectionalLight(day, 3.2)
+  const ambient = new R.Hemisphere(0xd7e9ff, 0xbca689, 1.53)
+  const sun = new R.Sun(day, 3.2)
   sun.target.position.set(44, 14, 44)
   sun.castShadow = true
   sun.shadow.mapSize.setScalar(app.phone ? 1024 : 2048)
@@ -103,7 +95,7 @@ export default function make(app) {
   sun.shadow.bias = -0.00015
   sun.shadow.radius = 3
   scene.add(sun, sun.target, ambient)
-  const solar = new T.Vector3(-0.72, 0.69, 0.52).normalize()
+  const solar = new R.Vec3(-0.72, 0.69, 0.52).normalize()
   const skyUniform = sky(scene, solar),
     sea = ocean(scene, solar, v, app.phone)
   const { material, uniforms } = stoneMaterial()
@@ -142,20 +134,20 @@ export default function make(app) {
   scene.add(terrain.group)
   ranges(scene)
   const decor = port(scene, v, app.phone)
-  const marker = new T.Mesh(
-    new T.SphereGeometry(1, 24, 16),
-    new T.MeshBasicMaterial({
+  const marker = new R.Mesh(
+    R.sphere(1, 24, 16),
+    new R.Flat({
       depthWrite: false,
       transparent: true,
       opacity: 0.27,
       color: 0xffe6a3,
     }),
   )
-  const guide = new T.Mesh(
-    new T.RingGeometry(0.985, 1, 48),
-    new T.MeshBasicMaterial({
+  const guide = new R.Mesh(
+    R.ring(0.985, 1, 48),
+    new R.Flat({
       color: 0xffffff,
-      side: T.DoubleSide,
+      side: 'both',
       depthTest: false,
       depthWrite: false,
       transparent: true,
@@ -165,18 +157,21 @@ export default function make(app) {
   guide.renderOrder = 19
   marker.visible = guide.visible = false
   marker.scale.setScalar(radius)
+  // Editing aids belong to the main camera only.
+  camera.layers.enable(1)
+  marker.layers.set(1)
+  guide.layers.set(1)
   scene.add(marker, guide)
-  const pointer = new T.Vector2(),
-    ray = new T.Raycaster()
+  const pointer = new R.Vec2(),
+    ray = new R.Raycaster()
   const styleButtons = [...panel.querySelectorAll('[data-coast-mode]')]
   const brushButtons = [...panel.querySelectorAll('[data-brush]')]
   function readout() {
     const r = terrain.last
-    $('coast-tris').textContent = r.triangles.toLocaleString(tr('ru-RU', 'en-US'))
+    $('coast-tris').textContent = r.triangles.toLocaleString('en-US')
     $('coast-scan').textContent = r.processed + ' / ' + v.spec.chunks
-    $('coast-ms').textContent =
-      (r.extraction < 0.005 ? '< 0.01' : r.extraction.toFixed(2)) + tr(' мс', ' ms')
-    $('coast-mem').textContent = (r.bytes / 1048576).toFixed(2) + tr(' МиБ', ' MiB')
+    $('coast-ms').textContent = (r.extraction < 0.005 ? '< 0.01' : r.extraction.toFixed(2)) + ' ms'
+    $('coast-mem').textContent = (r.bytes / 1048576).toFixed(2) + ' MiB'
   }
   const stats = () => {
     readout()
@@ -195,9 +190,8 @@ export default function make(app) {
     sun.intensity = 3.28 + 0.58 * t
     ambient.intensity = 1.22 - 0.66 * t
     scene.fog.color.copy(haze).lerp(pink, t)
-    scene.fog.density = 0.00277 + t * 0.00105
+    scene.fog.density = 0.00166 + t * 0.00092
     skyUniform.evening.value = t
-    sea.material.uniforms.sunDirection.value.copy(solar)
     sea.material.uniforms.sunColor.value.copy(sunlight).lerp(warm, t)
     renderer.shadowMap.needsUpdate = true
   }
@@ -236,27 +230,16 @@ export default function make(app) {
   function hint() {
     $('coast-hint').textContent =
       tool === 0
-        ? tr(
-            touch
-              ? 'Поверни берег пальцем, масштабируй двумя.'
-              : 'Потяни, чтобы повернуть. Колесо меняет масштаб.',
-            touch ? 'Drag to turn. Pinch to zoom.' : 'Drag to turn. Scroll to zoom.',
-          )
-        : tr(
-            [
-              '',
-              'Вырежи проход в скале.',
-              'Нарасти скалу или остров.',
-              'Коснись скалы, чтобы сменить материал.',
-            ][tool],
-            [
-              '',
-              'Drag through a cliff to cut a passage.',
-              'Build out from the coast or start in the sea.',
-              'Drag over rock to change its material.',
-            ][tool],
-          )
-    $('brush-size').nextElementSibling.textContent = radius + tr(' м', ' m')
+        ? touch
+          ? 'Drag to turn. Pinch to zoom.'
+          : 'Drag to turn. Scroll to zoom.'
+        : [
+            '',
+            'Drag through a cliff to cut a passage.',
+            'Build out from the coast or start in the sea.',
+            'Drag over rock to change its material.',
+          ][tool]
+    $('brush-size').nextElementSibling.textContent = radius + ' m'
   }
   function select(index) {
     tool = index
@@ -295,7 +278,7 @@ export default function make(app) {
     let target = cut?.point
     if (!target && tool === 2 && ray.ray.direction.y < -0.01) {
       const k = (9 - ray.ray.origin.y) / ray.ray.direction.y
-      if (k > 0) target = ray.ray.at(k, new T.Vector3())
+      if (k > 0) target = ray.ray.at(k, new R.Vec3())
     }
     const ok =
       target && target.x >= 1 && target.x <= 94 && target.z >= 1 && target.z <= 94 && target.y <= 46
@@ -311,7 +294,7 @@ export default function make(app) {
   function dab(p, begin) {
     const target = cursor(p)
     if (!target) {
-      if (begin) app.say(tr('Выбери участок суши.', 'Choose a spot on land.'))
+      if (begin) app.say('Choose a spot on land.')
       return
     }
     if (lastDab && target.distanceTo(lastDab) < radius * 0.36) return
@@ -320,17 +303,10 @@ export default function make(app) {
       changed = true
       lastDab = target.clone()
       growAt = performance.now() + 120
-    } else if (count === -2 && begin)
-      app.say(tr('Под маяком нельзя копать.', 'The lighthouse needs its foundation.'))
+    } else if (count === -2 && begin) app.say('The lighthouse needs its foundation.')
     else if (count === -1 && begin)
-      app.say(
-        tr(
-          '256 мазков. Экспортируй рельеф или отмени последние.',
-          '256 strokes used. Export, undo or reset to edit further.',
-        ),
-      )
-    else if (!count && begin)
-      app.say(tr('Поверхность не изменилась.', 'This area already matches the brush.'))
+      app.say('256 strokes used. Export, undo or reset to edit further.')
+    else if (!count && begin) app.say('This area already matches the brush.')
   }
   function press(p) {
     editing.set(p.id, p)
@@ -391,7 +367,7 @@ export default function make(app) {
   function switchLight() {
     $('message').hidden = true
     targetTwilight = 1 - targetTwilight
-    $('coast-light').textContent = targetTwilight ? tr('День', 'Day') : tr('Закат', 'Dusk')
+    $('coast-light').textContent = targetTwilight ? 'Day' : 'Dusk'
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       twilight = targetTwilight
       sunAt(twilight)
@@ -406,12 +382,9 @@ export default function make(app) {
         mode = style,
         n = get('cursor')
       const data = await terrain.glb()
-      if (current !== version)
-        throw Error(
-          tr('Берег изменился. Повтори выгрузку.', 'Coast changed during export. Try again.'),
-        )
+      if (current !== version) throw Error('Coast changed during export. Try again.')
       download(data, 'north-head-' + modes[mode] + '-' + n + '.glb', 'model/gltf-binary')
-      app.say(tr('Рельеф сохранён.', 'Terrain saved.'), 1250)
+      app.say('Terrain saved.', 1250)
     } catch (error) {
       app.say(String(error.message))
     } finally {
@@ -422,7 +395,7 @@ export default function make(app) {
   for (const node of brushButtons) node.onclick = () => select(+node.dataset.brush)
   $('brush-size').oninput = event => {
     radius = +event.target.value
-    event.target.nextElementSibling.textContent = radius + tr(' м', ' m')
+    event.target.nextElementSibling.textContent = radius + ' m'
     marker.scale.setScalar(radius)
     guide.scale.setScalar(radius)
   }
@@ -444,15 +417,12 @@ export default function make(app) {
   $('coast-glb').onclick = save
   c.addEventListener('pointerleave', () => (marker.visible = guide.visible = false))
   c.tabIndex = 0
-  app.localize(() => {
-    c.setAttribute(
-      'aria-label',
-      tr(
-        'Рельеф. Клавиши со стрелками вращают камеру. Enter применяет кисть в центре.',
-        'Terrain. Use arrows to orbit. Enter applies the brush at the centre.',
-      ),
-    )
-  })
+
+  c.setAttribute(
+    'aria-label',
+    'Terrain. Use arrows to orbit. Enter applies the brush at the centre.',
+  )
+
   function key(k, ev) {
     if (ev.target.matches('button')) return
     if (k === 'KeyZ') restore(-1)
@@ -476,6 +446,7 @@ export default function make(app) {
       )
     }
   }
+  prepareCoast(scene)
   sunAt(0)
   shape(2)
   resize()
@@ -491,13 +462,10 @@ export default function make(app) {
     skyUniform.time.value = t
     sea.material.uniforms.time.value = t * 0.355
     decor.tick(t, get('lamp'), twilight)
+    sea.reflect(renderer, camera, skyUniform)
     renderer.render(scene, camera)
   }
   return {
-    language() {
-      readout()
-      hint()
-    },
     resize,
     draw,
     move,

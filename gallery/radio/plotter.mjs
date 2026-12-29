@@ -11,7 +11,7 @@ export const minutes = t =>
   String(Math.floor(t)).padStart(2, '0') + ':' + String(Math.round((t % 1) * 60)).padStart(2, '0')
 
 export function navigatorPanel(app, screw) {
-  const { g, e, a, get, tr } = app
+  const { g, e, a, get } = app
   const eta = get('forecast')
   rect(
     g,
@@ -26,8 +26,8 @@ export function navigatorPanel(app, screw) {
   )
   rect(g, 5, 5, 490, 490, null, 14, '#968365', 1)
   for (const x of [18, 482]) for (const y of [18, 482]) screw(g, x, y, 7)
-  mono(g, tr('ПЕРЕХВАТ', 'INTERCEPT'), 42, 42, 23, paper)
-  mono(g, tr('СВОДКА  II', 'REPORT  II'), 453, 42, 20, paper, 'right')
+  mono(g, 'INTERCEPT', 42, 42, 23, paper)
+  mono(g, 'REPORT  II', 453, 42, 20, paper, 'right')
   rect(g, 30, 69, 440, 217, '#181410', 12, '#8e7c56', 2)
   rect(g, 38, 77, 424, 201, gradient(g, 40, 70, 40, 280, '#0e2426', '#1b4241', '#07191d'), 9)
   const px = t => 61 + t * 27,
@@ -86,9 +86,9 @@ export function navigatorPanel(app, screw) {
   circle(g, x, py(e.radius() + get('margin')), 5, orange)
   mono(g, '+' + minutes(eta), 63, 109, 24, '#ffffeb')
   for (let i = 0; i < 43; i++) rect(g, 44, 80 + i * 4.4, 410, 1, '#03120c36')
-  mono(g, tr('Дальность катера', 'Cutter range'), 34, 311, 17, cyan)
-  mono(g, tr('До цели', 'Target distance'), 465, 311, 17, orange, 'right')
-  const rows = [tr('Время', 'Time'), 'A', 'B', 'C']
+  mono(g, 'Cutter range', 34, 311, 17, cyan)
+  mono(g, 'Target distance', 465, 311, 17, orange, 'right')
+  const rows = ['Time', 'A', 'B', 'C']
   const col = [88, 195, 309, 419]
   for (let j = 0; j < 4; j++) mono(g, rows[j], col[j], 352, 17, paper, 'center')
   for (let which = 0; which < 2; which++) {
@@ -107,16 +107,12 @@ export function navigatorPanel(app, screw) {
       )
   }
   const aligned = get('aligned')
-  const status = aligned
-    ? tr('КУРС СОВПАЛ', 'RANGES MATCH')
-    : get('margin') > 0
-      ? tr('ПРИБАВЬ ВРЕМЯ', 'ADD TIME')
-      : tr('УБАВЬ ВРЕМЯ', 'REDUCE TIME')
+  const status = aligned ? 'RANGES MATCH' : get('margin') > 0 ? 'ADD TIME' : 'REDUCE TIME'
   mono(g, status, 250, 469, 19, aligned ? cyan : paper, 'center')
 }
 
 export function driftChart(app) {
-  const { g, e, a, get, tr } = app
+  const { g, e, a, get } = app
   if (get('report') === 0) return
   g.save()
   g.setLineDash([6, 8])
@@ -191,5 +187,5 @@ export function driftChart(app) {
     )
   }
   rect(g, 153, 444, 194, 36, '#ecdbafeb', 2, ink, 1.4)
-  txt(g, tr('Дрейф ', 'Drift ') + '+' + minutes(get('forecast')), 250, 462, 20, hue, 'center')
+  txt(g, 'Drift +' + minutes(get('forecast')), 250, 462, 20, hue, 'center')
 }

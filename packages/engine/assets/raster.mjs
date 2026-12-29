@@ -1,4 +1,4 @@
-import { Box3, Matrix4, Vector3 } from 'three'
+import { Box3, Mat4, Vec3 } from '../render/math.mjs'
 import { decodeAsset, createPose } from './index.mjs'
 import { clipFrame } from './clips.mjs'
 import { instanceKey, placement, ResourceSet } from './placement.mjs'
@@ -99,7 +99,7 @@ function texel(map, u, v) {
 // the number of depth samples on highly overlapping triangles.
 function modelImage(model, node, cap, work, pose = null, yaw = 0, scratch = {}) {
   const matrix = placement(model, node, true)
-  if (yaw) matrix.premultiply(new Matrix4().makeRotationY(yaw))
+  if (yaw) matrix.premultiply(new Mat4().makeRotationY(yaw))
   // Fitting uses the bind pose. Only the image crop follows the limbs.
   const { parts, bounds } = pose ?? model
   const box = new Box3(bounds.min.clone(), bounds.max.clone()).applyMatrix4(matrix)
@@ -109,7 +109,7 @@ function modelImage(model, node, cap, work, pose = null, yaw = 0, scratch = {}) 
     bottom = -box.min.y + 0.45 * box.max.z
   const extent = Math.max(right - left, bottom - top, 1e-8)
   const projected = (scratch.arrays ??= [])
-  const p = new Vector3()
+  const p = new Vec3()
   let area = 0
   for (const [partIndex, part] of parts.entries()) {
     const xyz = part.attrs.POSITION
@@ -139,9 +139,9 @@ function modelImage(model, node, cap, work, pose = null, yaw = 0, scratch = {}) 
   }
   const pixels = scratch.pixels.subarray(0, w * h * 4).fill(0)
   const zbuffer = scratch.depth.subarray(0, w * h).fill(-Infinity)
-  const normal = new Vector3(),
-    uVector = new Vector3(),
-    vVector = new Vector3()
+  const normal = new Vec3(),
+    uVector = new Vec3(),
+    vVector = new Vec3()
   for (const [j, part] of parts.entries()) {
     const q = projected[j]
     const { order, attrs, paint, colorSize } = part

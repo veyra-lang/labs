@@ -35,47 +35,42 @@ export function wif(a, shafts, palette) {
 }
 
 export function loomPanel(app, { remember, customize, palette }) {
-  const { a, e, get, tr } = app
+  const { a, e, get } = app
   const dialog = document.createElement('dialog')
   dialog.id = 'draft'
   dialog.setAttribute('aria-labelledby', 'draft-title')
-  app.markup(
-    dialog,
-    tr => `<div class="draft-controls">
-    <strong id="draft-title">${tr('Заправка станка', 'Set up the loom')}</strong>
-    <button id="draft-close">${tr('Готово', 'Done')}</button>
+  dialog.innerHTML = `<div class="draft-controls">
+    <strong id="draft-title">Set up the loom</strong>
+    <button id="draft-close">Done</button>
   </div>
   <div class="draft-body">
-    <p>${tr('Каждая рама поднимает сразу все продетые через неё нити основы. Две нити можно поместить на одну раму, если они поднимаются в одних и тех же рядах.', 'A shaft lifts all its warp ends at once. Two ends can share a shaft when every row asks for the same lift.')}</p>
+    <p>A shaft lifts all its warp ends at once. Two ends can share a shaft when every row asks for the same lift.</p>
     <div class="draft-controls">
-      <label>${tr('Рам на станке', 'Loom shafts')} <select id="shafts"></select></label>
-      <button id="optimize">${tr('Подобрать рамы', 'Fit to pattern')}</button>
-      <button id="regroup">${tr('Автозаправка', 'Auto-thread')}</button>
+      <label>Loom shafts <select id="shafts"></select></label>
+      <button id="optimize">Fit to pattern</button>
+      <button id="regroup">Auto-thread</button>
     </div>
     <div id="draft-warning" role="status"></div>
-    <h3>${tr('Основа · слева направо', 'Threading · left to right')}</h3>
+    <h3>Threading · left to right</h3>
     <div id="ends"></div>
-    <h3>${tr('Подъём рам · сверху вниз', 'Lift plan · top to bottom')}</h3>
+    <h3>Lift plan · top to bottom</h3>
     <div class="draft-controls pick-nav">
-      <button id="pick-prev" aria-label="${tr('Предыдущий ряд', 'Previous pick')}">←</button>
+      <button id="pick-prev" aria-label="Previous pick">←</button>
       <b id="pick"></b>
-      <button id="pick-next" aria-label="${tr('Следующий ряд', 'Next pick')}">→</button>
+      <button id="pick-next" aria-label="Next pick">→</button>
       <span id="lift"></span>
     </div>
     <div class="draft-overflow">
       <table id="lift-grid"><thead></thead><tbody></tbody></table>
     </div>
-    <p>${tr(
-      '× означает, что одна рама должна оказаться в двух положениях одновременно. Числа учитывают высоту, заданную большинством нитей. При равенстве рама остаётся внизу.',
-      'An × asks one shaft to be up and down at once. Proposed lifts follow the majority on that shaft, with ties left down.',
-    )}</p>
+    <p>An × asks one shaft to be up and down at once. Proposed lifts follow the majority on that shaft, with ties left down.</p>
     <p id="draft-risk"></p>
   </div>
   <div class="draft-controls">
     <button id="repair"></button>
-    <button id="wif" class="action">${tr('План', 'Lift plan')} ↓ WIF</button>
-  </div>`,
-  )
+    <button id="wif" class="action">Lift plan ↓ WIF</button>
+  </div>`
+
   document.body.append(dialog)
   const $ = s => dialog.querySelector(s)
   dialog.onkeydown = ev => ev.stopPropagation()
@@ -87,9 +82,9 @@ export function loomPanel(app, { remember, customize, palette }) {
     label.textContent = String(i + 1)
     const sel = document.createElement('select')
     sel.id = 'end-' + i
-    app.localize(() => {
-      sel.setAttribute('aria-label', tr('Нить ', 'Warp end ') + (i + 1))
-    })
+
+    sel.setAttribute('aria-label', 'Warp end ' + (i + 1))
+
     sel.onchange = () => {
       remember()
       e.rethread(i, +sel.value)
@@ -102,10 +97,10 @@ export function loomPanel(app, { remember, customize, palette }) {
   const pick = () => {
     const shafts = lifted(a.lifts[row]).join(' · ')
     const conflicting = lifted(a.collisions[row]).join(' · ')
-    $('#pick').textContent = tr('Ряд ', 'Pick ') + (row + 1) + ' / 16'
+    $('#pick').textContent = 'Pick ' + (row + 1) + ' / 16'
     $('#lift').textContent = conflicting
-      ? tr('Конфликт рам ', 'Conflicting shafts ') + conflicting
-      : tr('Подними ', 'Lift ') + (shafts || '—')
+      ? 'Conflicting shafts ' + conflicting
+      : 'Lift ' + (shafts || '—')
     for (const [j, tr] of Array.from($('#lift-grid tbody').rows).entries()) {
       tr.classList.toggle('chosen-pick', j === row)
       tr.querySelector('button').setAttribute('aria-pressed', String(j === row))
@@ -122,44 +117,30 @@ export function loomPanel(app, { remember, customize, palette }) {
     const warn = $('#draft-warning')
     warn.classList.toggle('conflict', !!clashes)
     warn.textContent =
-      tr('Минимум рам ', 'Minimum shafts ') +
+      'Minimum shafts ' +
       need +
-      '   ·   ' +
-      tr('Конфликтов ', 'Conflicts ') +
+      '   ·   Conflicts ' +
       clashes +
       '   ·   ' +
-      (get('automatic') ? tr('Авто', 'Auto') : tr('Ручная заправка', 'Manual'))
+      (get('automatic') ? 'Auto' : 'Manual')
     $('#draft-risk').textContent = get('full')
-      ? tr(
-          'Есть нить без зацепления. Измени узор перед экспортом.',
-          'An unbound thread crosses the entire repeat. Change the pattern before export.',
-        )
-      : tr('Максимальная протяжка ', 'Longest float ') +
-        get('longest') +
-        tr('. Проверь натяжение на пробном образце.', '. Check the tension with a sample.')
+      ? 'An unbound thread crosses the entire repeat. Change the pattern before export.'
+      : 'Longest float ' + get('longest') + '. Check the tension with a sample.'
     $('#wif').disabled = !!(clashes || get('full'))
     $('#repair').hidden = !clashes
-    $('#repair').textContent = tr('Изменить пересечения · ', 'Change crossings · ') + get('edits')
+    $('#repair').textContent = 'Change crossings · ' + get('edits')
   }
   function describeCell(cell) {
     cell.setAttribute(
       'aria-label',
       cell.classList.contains('clash')
-        ? tr('Конфликт', 'Conflict')
+        ? 'Conflict'
         : cell.classList.contains('up')
-          ? tr('Вверх', 'Lift')
-          : tr('Вниз', 'Down'),
+          ? 'Lift'
+          : 'Down',
     )
   }
-  app.localize(() => {
-    if (!dialog.open) return
-    captions()
-    pick()
-    for (const [j, line] of Array.from($('tbody').rows).entries()) {
-      line.querySelector('button').setAttribute('aria-label', tr('Ряд ', 'Pick ') + (j + 1))
-      for (const cell of [...line.cells].slice(1)) describeCell(cell)
-    }
-  })
+
   function render() {
     const n = get('shafts')
     budget.value = n
@@ -184,7 +165,7 @@ export function loomPanel(app, { remember, customize, palette }) {
       const line = body.insertRow()
       const button = document.createElement('button')
       button.textContent = j + 1
-      button.setAttribute('aria-label', tr('Ряд ', 'Pick ') + (j + 1))
+      button.setAttribute('aria-label', 'Pick ' + (j + 1))
       line.insertCell().append(button)
       line.onclick = () => {
         row = j

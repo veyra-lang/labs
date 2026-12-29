@@ -17,7 +17,7 @@ npm run preview
 
 Open dist/index.html. The preview uses the existing player and the edited rules. Keep the original index.html. If recording.json exists, npm test also verifies the saved inputs against their exact rules. Move that recording aside when testing an intentionally different game.
 
-For changes to the renderer or controls, the full rebuild uses esbuild, Three.js and fflate. Install the dependencies from your registry or local cache first.
+For changes to the renderer or controls, the full rebuild uses esbuild and fflate. Install the dependencies from your registry or local cache first.
 
 ```sh
 npm install --ignore-scripts

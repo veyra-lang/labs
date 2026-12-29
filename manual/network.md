@@ -35,6 +35,25 @@ This message occupies twenty bytes. Its first six bytes are `56 59 01 07 14 00` 
 
 Use distinct packet IDs in the range 1 through 255. A packet has 1 to 128 fields. Give a changed layout a new ID. The format does not include field names, a schema registry, authentication or retransmission.
 
+## Send a batch of player positions to a worker
+
+[Move the player](https://veyra-lang.github.io/veyra/network/positions/) on a small map. Set X to −20 cm and Z to 513 cm. Use 165 for the eight input flags. The result is `EC FF 01 02 A5`. The two coordinates use two bytes each with the low byte first. The flags fit in one byte.
+
+The [Veyra encoder](https://github.com/veyra-lang/labs/blob/main/examples/positions/snapshot.vey) accepts up to 4,096 rows. Its host stores each coordinate as a 32-bit integer and checks the signed 16-bit range before sending. The worker refuses to publish a packet if a row is invalid. The host keeps the full 64-bit revision alongside the packet.
+
+| Who produces the positions? | How to pass a frame |
+| --- | --- |
+| The worker that runs the encoder | Fill the module's current `x`, `z` and `flags` views. Read only the returned prefix of `payload`. Reacquire views after storage can move. |
+| A different worker owns shared data | Reserve a slot, write a complete frame and commit it. The encoder reads one generation. Release the slot when the reader has finished. |
+| A browser without shared memory | Transfer a dedicated `ArrayBuffer` and use the new view returned with the reply. The sender's previous view is detached. |
+| A native game server | Use one checked state per worker and fill its columns through `vy_buffer`. See the [complete C host](https://github.com/veyra-lang/labs/blob/main/examples/positions/host.c). |
+
+A JavaScript `SharedArrayBuffer` cannot replace this module’s private linear memory. The shared and transferred variants copy nine bytes into Veyra and five back per player. For 4,096 positions that is 57,344 bytes crossing the module boundary. If the producer can write directly into the Veyra instance, both copies can be avoided.
+
+[Run the example](https://github.com/veyra-lang/labs/tree/main/examples/positions) to compare the two worker paths. When all slots are occupied, `reserve` returns `null`. For movement, keep the newest position for the next available frame. A purchase or saved game needs a separate delivery policy.
+
+> Pack positions for 256 players in one worker. Drop a frame when the queue is full. Verify the last byte, then deliver an older reply and show that the displayed revision does not go backwards.
+
 ## Browser echo
 
 Install `@veyra-lang/net` alongside the compiler. This example creates two actual RTC peers inside one tab. It never needs a signaling service. The browser may still block host-only candidate negotiation.
