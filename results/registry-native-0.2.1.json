@@ -1,0 +1,56 @@
+{
+  "kit": "0.2.1",
+  "revision": "a95a6a63c4b948f8551ff684a6666b68faf1f44c",
+  "verified": "2026-12-29T11:38:10.570Z",
+  "packages": [
+    {
+      "name": "@veyra-lang/cli-darwin-arm64",
+      "version": "0.2.1",
+      "integrity": "sha512-9Pg1Ex75BE3MXYtYrNf1CWCGIABev35lTbhx1aTLHPm93CDAKfBtHLZrzbjRMI6GUoalquhDeKy6K4Wwn1Z6RQ==",
+      "sha256": "c75d4a42940156c748c0f910dbc7f1893fa4aa29a9aa1d7d33bc51b2eb309cc7",
+      "bytes": 508729
+    },
+    {
+      "name": "@veyra-lang/cli-darwin-x64",
+      "version": "0.2.1",
+      "integrity": "sha512-gRtHAee3MT5mipRKy1PxF6IRp9i3ZwXgxQkBuQb6QUNRoCOcWdaSqyPAJcXu3y+WpXW1lfxqBIUevkPmZEU6Bw==",
+      "sha256": "c7a9870d0545924681564b0602680946b398262d75638219d73be918e35ac66c",
+      "bytes": 590691
+    },
+    {
+      "name": "@veyra-lang/cli-linux-arm64",
+      "version": "0.2.1",
+      "integrity": "sha512-zKSdZ/jZhIO16MVkqYygb3vYtiULpdt0DzbVSK9Ypw/Zk3UgrZaS87CxQd8segFHQ2yc4M3tm3c/zz8KQ9fp8A==",
+      "sha256": "b9a302de340c05c8233a57ad02d43b7d3e24a21552af6567e8289c69a7dc6d84",
+      "bytes": 545847
+    },
+    {
+      "name": "@veyra-lang/cli-linux-x64",
+      "version": "0.2.1",
+      "integrity": "sha512-svHAkSSHPlN0SB01VYMOTVSjsdAoVuxYcyg5YGTCCKBdXP2isCP7tmzSQzpxrNPLbbvBNUwqu720WkwLpvdwXA==",
+      "sha256": "3c3ead4c93f08c5212e36d875954030607e9f7b071bc4c25f3ed331f36c81778",
+      "bytes": 546638
+    },
+    {
+      "name": "@veyra-lang/cli-win32-arm64",
+      "version": "0.2.1",
+      "integrity": "sha512-FY2zagvWGpS9SLECBSIeB4+/x2Wz7L7E1cRYMoF5QsQkr2QMfXaCG+hiRyxCVYphhbK3fozG691ssvJ8SSf0JQ==",
+      "sha256": "6255d41f4b07a8fac0f2810b40d94ca2de9f17809d992f3770473be2a41ed2bd",
+      "bytes": 503440
+    },
+    {
+      "name": "@veyra-lang/cli-win32-x64",
+      "version": "0.2.1",
+      "integrity": "sha512-VXDdpCbBNtv/iOpCM/lHx5/Rz4ElPHq9zSaH4RhmEIYjTNZYpRxkt5Y8xbH48kda9KLQMHECZF+TuFOcPhCv7g==",
+      "sha256": "6752b17760916feb86ed2d9e1139db3d924f2c626aa8bb397c5b7637e6324d00",
+      "bytes": 602832
+    },
+    {
+      "name": "@veyra-lang/cli",
+      "version": "0.2.1",
+      "integrity": "sha512-bYXTifE7h2GMaWN3mr3WJ9lRxqUxisMRO26cBXv6HDtscS29rmtZFg+TxEXqMUbR7nBQ2XT1eHyKuVqVGxcMUA==",
+      "sha256": "fdfc92224db0a83a2e2f13c492d9e6d29d8efa8edbc6b568097b7abcee7565db",
+      "bytes": 9521
+    }
+  ]
+}

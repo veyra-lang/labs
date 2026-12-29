@@ -1,0 +1,66 @@
+{
+  "kit": "0.2.1",
+  "verified": "2026-12-29T11:39:23.589Z",
+  "packages": [
+    {
+      "name": "@veyra-lang/veyra",
+      "version": "0.2.1",
+      "integrity": "sha512-/6wX/THvl4etM+GT5oU+bjzdNyw294zdcC57UxyJZdxMbg/eNW6JUYuWpOWIMlVdBFen9jFhtwt5pPiXo/W8rQ=="
+    },
+    {
+      "name": "@veyra-lang/mcp",
+      "version": "0.2.1",
+      "integrity": "sha512-cgY4KUJwhxvkz7/XFsj03qx36Z/HJsNuyCzYyaAAIXdWw/XU9/JfGVm3o3nPVFQD+w7I96g4KAHiSRTsrjpClQ=="
+    },
+    {
+      "name": "@veyra-lang/typescript",
+      "version": "0.2.1",
+      "integrity": "sha512-7UrUWzWqWzg97Xgk7rpjmzVUcQ+h2ZKxrSuTgTx/KZhi9h2+m8pVZYS4nPKP/HnlkIp07PAs4T9UbqJC5fhVmQ=="
+    },
+    {
+      "name": "@veyra-lang/tools",
+      "version": "0.2.1",
+      "integrity": "sha512-4WYsbu28JhFDvgx7r7lENm2vryqMjSKBdeUZarzs/V0dOoBUjfHRUY+17VsPqevNnkIYxYXg1sba+hifBXIESQ=="
+    },
+    {
+      "name": "@veyra-lang/react",
+      "version": "0.2.1",
+      "integrity": "sha512-/1VyAR3yK4rz7M/kLqOJ4HtzM4yVv1Cl+Yd6bXjgQh9nU4u3tEpJUB4ndl4pbW3CtwLYv3BS8TW5x8iQdBqngg=="
+    },
+    {
+      "name": "@veyra-lang/build",
+      "version": "0.2.1",
+      "integrity": "sha512-+N7pQf1R3s6BuJkf8ggfX5vK5hmDduMWm0+lUI/lHKudP7JmN2yXT61snChT0gy63LMx3gg9+D6DJmWyS5+2CA=="
+    },
+    {
+      "name": "@veyra-lang/shader",
+      "version": "0.2.1",
+      "integrity": "sha512-3fixw7h1ZkpPGlfh74QptW1kajUtp46NswEEypYVvujVlbN9m2WP8Hf9uZX5sqk4cfpsei4VQ29eDmm4+bctFA=="
+    },
+    {
+      "name": "@veyra-lang/relay",
+      "version": "0.2.1",
+      "integrity": "sha512-P5Q4i8CRCWn1Csa/j2tvcGUScROSDth7x7owaU/swgBAyPkVAJp6+oTbnZ8yxHjI2q5Nhnmbn5k7yLHtJcCiYQ=="
+    },
+    {
+      "name": "@veyra-lang/studio",
+      "version": "0.2.1",
+      "integrity": "sha512-kJpx22lYTRD6urUakAiTS9lZtsG+Yj4Z9F/A7NZLTdIfJReHOD7KNf5IHbgNvUW9A7Td2J3UHpkz42+S/6Ij5g=="
+    },
+    {
+      "name": "@veyra-lang/engine",
+      "version": "0.2.1",
+      "integrity": "sha512-WzNb3d/gPwv+SMTk/aMfLXHvwN6aKikvoE3OGGqZKtz54NWLeY73x0Cu9zYeOXVCNil0S4oMn8BQjmeOpR/TKA=="
+    },
+    {
+      "name": "@veyra-lang/net",
+      "version": "0.2.1",
+      "integrity": "sha512-eKU7ynLNub8VaKTZ7hUTa3UJ0PYOZDR/AHIQ40+EciafhO06rbn7mxXbNnJ1QQcKSNnwaHH1ypSbDDlcRw+maw=="
+    },
+    {
+      "name": "@veyra-lang/vite",
+      "version": "0.2.1",
+      "integrity": "sha512-cJjesATJg4i0b/DSGmMIvkqYfH2pe4j4qvfYpCPyB1m1q39TgspvqroFFfEK9PjruUj0w3D5B2l+cNf2s8ZSHw=="
+    }
+  ]
+}
