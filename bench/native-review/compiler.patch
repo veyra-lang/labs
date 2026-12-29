@@ -1,0 +1,665 @@
+--- a/compiler/engine/checkedreads.vey
++++ b/compiler/engine/checkedreads.vey
+@@ -62,7 +62,11 @@
+     }
+     proofBudget = 48
+     rememberChecks = unconditionalValue(q)
++    if rememberChecks {
++        guardCellValue(q)
++    }
+     let result = emit(q)
++    cellCapture = 0
+     rememberChecks = false
+     return result
+ }
+@@ -77,3 +81,138 @@
+     proofSpan(0, size - 1)
+     cacheRange(symbol[tree[q].x].home)
+ }
++
++// A checked comparison can offer either operand. A completed store offers
++// its final value. Keep the resolved column, index slot and code offset,
++// never the tree index after the next statement starts.
++const MORE_CELL_REUSE = 1 << 14
++field cellChoice[2] { col: int, slot: int, at: int }
++state cellCount = 0
++state cellCapture = 0
++state cellConsumer = -1
++state cellRegister = -1
++state cellSelected = -1
++state canReuseCell = false
++state cellEmitted = false
++state cellDisabled = false
++state cellFilterEdge = false
++
++fn eligibleCellWindow() -> bool =
++    !nativeCode && !cellDisabled && optimizeLevel >= 2 && scalarProofs() &&
++    !traceActive && !planning && !checkingKernel && !rangeBody &&
++    !scratchPlanning && !testBuild && afActive == 0 && shortDepth == 0
++
++fn openCellWindow(next: int) -> bool {
++    if next >= total {
++        return false
++    }
++    let kind = tok[next].kind
++    if kind != WORD && kind != LET && kind != VAR && kind != RETURN {
++        return false
++    }
++    cellConsumer = next
++    cellCount = 0
++    cellFilterEdge = false
++    return true
++}
++
++fn rememberCell(q: int) {
++    if cellCount < 2 && sweepCell(q) && sweepLocal(tree[q].x) {
++        cellChoice[cellCount].col = tree[q].y
++        cellChoice[cellCount].slot = symbol[tree[tree[q].x].x].home
++        cellChoice[cellCount].at = used
++        cellCount += 1
++    }
++}
++
++fn guardCellValue(q: int) {
++    if peek() == 123 && eligibleCellWindow() &&
++        (tree[tree[q].x].tag == LOAD || tree[tree[q].y].tag == LOAD) &&
++        openCellWindow(following(cursor + 1)) {
++        cellCapture = q
++        // A grouped filter may copy only the arm. It then owes that arm
++        // the actual input lane, independently of the comparison mask.
++        cellFilterEdge = guardDepth != 0 && filterCount > 0 &&
++            filterIndependent && guardBranches == 1
++    }
++}
++
++fn firstCellUse(first: int, left: int, right: int) -> bool {
++    if first != cellConsumer {
++        return false
++    }
++    cellConsumer = -1
++    if cellCount == 0 || !eligibleCellWindow() || vectorDepth != 0 ||
++        sweepDepth != 0 || countDepth != 0 || seriesDepth != 0 || fpDepth != 0 ||
++        lagDepth != 0 || (guardDepth != 0 && pairStage > 0) {
++        return false
++    }
++    // No call, mutable view or conditional operand may intervene.
++    let budget = proofBudget
++    proofBudget = 48
++    let safe = (left == 0 || unconditionalValue(left)) && unconditionalValue(right)
++    proofBudget = budget
++    cellSelected = -1
++    return safe
++}
++
++// Only an actual matching read justifies a local and a tee. Insert the
++// tee in the bounded, already emitted suffix, before the value is consumed.
++// The only intervening saved offsets belong to a branch or filter arm.
++fn commitCell(i: int) -> bool {
++    let at = cellChoice[i].at
++    let width = used - at
++    if width < 0 || width > 512 || used > outputRoom - 2048 ||
++        locals >= LOCAL_LIMIT - 8 || failure != 0 {
++        return false
++    }
++    if cellFilterEdge && (filterCount != 1 || filterTest[0].base >= 0 ||
++            filterTest[0].col != cellChoice[i].col || guardCounter != cellChoice[i].slot) {
++        return false
++    }
++    if cellRegister < 0 {
++        cellRegister = allocate(INT)
++        cellEmitted = true
++    }
++    let n = 1 + sizeOf(cellRegister)
++    for j in 0..width {
++        output[used + n - 1 - j] = output[used - 1 - j]
++    }
++    if mergeRoot != 0 && mergeMark >= at && mergeMark <= used {
++        mergeMark += n
++    }
++    if guardDepth != 0 && filterCount > 0 && filterArm >= at && filterArm <= used {
++        filterArm += n
++    }
++    used = at
++    put(0x22)
++    unsigned(cellRegister)
++    used += width
++    cellSelected = i
++    if cellFilterEdge {
++        filterSaved = cellRegister
++    }
++    recordExtendedOptimization(MORE_CELL_REUSE)
++    return true
++}
++
++fn reuseCellValue(q: int) -> bool {
++    if !canReuseCell || !sweepCell(q) || !sweepLocal(tree[q].x) {
++        return false
++    }
++    let slot = symbol[tree[tree[q].x].x].home
++    for i in 0..cellCount {
++        if cellChoice[i].col == tree[q].y && cellChoice[i].slot == slot &&
++            (cellSelected == i || (cellSelected < 0 && commitCell(i))) {
++            localGet(cellRegister)
++            return true
++        }
++    }
++    return false
++}
++
++fn storedCellValue(q: int) {
++    if eligibleCellWindow() && openCellWindow(following(cursor)) {
++        rememberCell(q)
++    }
++}
+--- a/compiler/engine/dynamic.vey
++++ b/compiler/engine/dynamic.vey
+@@ -10,7 +10,9 @@
+ state vAnchor = -1
+ 
+ fn openDynamic(idx: int, first: int, end: int, dynamicEnd: bool) {
+-    if nativeCode || optimizeLevel < 2 || first < 0 || checkingKernel ||
++    if (nativeCode && (!dynamicEnd || !eventReady() || traceActive ||
++            capturedBound[(idx + 1) & 1].input < 0)) ||
++        optimizeLevel < 2 || first < 0 || checkingKernel ||
+         rangeBody || end - first < 16 {
+         return
+     }
+@@ -41,10 +43,15 @@
+     if op == 61 {
+         action = tree[rhs].tag
+         let prior = tree[rhs].x
+-        if !vectorReduction(action) || !boundaryCell(prior) || tree[prior].y != col {
++        term = tree[rhs].y
++        if nativeCode && (action == MIN || action == MAX) &&
++            boundaryCell(term) && tree[term].y == col {
++            // The native emitter accepts only total, independent terms.
++            // Either operand order of an integer extremum is then safe.
++            term = prior
++        } else if !vectorReduction(action) || !boundaryCell(prior) || tree[prior].y != col {
+             return false
+         }
+-        term = tree[rhs].y
+     }
+     if !vectorReduction(action) {
+         return false
+--- a/compiler/engine/guardloops.vey
++++ b/compiler/engine/guardloops.vey
+@@ -30,6 +30,7 @@
+     tableKey = -1
+     tableTotal = -1
+     filterCount = 0
++    filterSaved = -1
+     filterAlias = -1
+     filterFirst = first
+     pairStage = 0
+@@ -183,6 +184,7 @@
+ state filterArm = 0
+ state filterEnd = 0
+ state filterIndependent = false
++state filterSaved = -1
+ 
+ fn filterAddress(i: int, q: int) -> bool {
+     if keyCursor(q) {
+@@ -284,6 +286,7 @@
+     let finish = used
+     let before = locals
+     let lanes = allocate(VECTOR_LOCAL)
++    let cells = filterIndependent && filterSaved >= 0 ? allocate(VECTOR_LOCAL) : -1
+     let span = (guardEnd - filterFirst) & -4
+     // Compute the original wrapping i32 address, then prove a nonwrapping
+     // span by unsigned comparison. A failed test enters the original loop.
+@@ -319,6 +322,10 @@
+         simdOp(0)
+         put(2)
+         unsigned(column[filterTest[i].col].offset)
++        if cells >= 0 {
++            put(0x22)
++            unsigned(cells)
++        }
+         vectorConstant(filterTest[i].value)
+         simdOp(vectorOpcode(filterTest[i].op))
+         if i != 0 {
+@@ -337,6 +344,14 @@
+             simdOp(27)
+             put(lane)
+             beginIf(0, VOID)
++            if cells >= 0 {
++                // This copy begins after the original test. Restore its
++                // checked integer before the first consumer in each lane.
++                localGet(cells)
++                simdOp(27)
++                put(lane)
++                localSet(filterSaved)
++            }
+         }
+         let low = filterIndependent ? filterArm : guardStart
+         let high = filterIndependent ? filterEnd : guardStop
+--- a/compiler/engine/lower.vey
++++ b/compiler/engine/lower.vey
+@@ -391,7 +391,14 @@
+         return readBit(q)
+     }
+     if tag == LOAD {
+-        return loadCell(y, addressOf(q))
++        if reuseCellValue(q) {
++            return 0
++        }
++        let value = loadCell(y, addressOf(q))
++        if cellCapture != 0 && (q == tree[cellCapture].x || q == tree[cellCapture].y) {
++            rememberCell(q)
++        }
++        return value
+     }
+     if tag == CALL {
+         return emitCall(q)
+--- a/compiler/engine/main.vey
++++ b/compiler/engine/main.vey
+@@ -24,6 +24,20 @@
+ // target 6 writes a stateful C library and header split by headerOffset().
+ // target 7 keeps a detachable manifest for the exact stripped Wasm build.
+ pub fn compile(length: int, target: int, maximum: int) -> int {
++    cellDisabled = false
++    cellEmitted = false
++    let size = compilePass(length, target, maximum)
++    // An extra Wasm local or a changed local encoding must not reduce
++    // source capacity. The original source prefix is immutable. A single
++    // fresh pass can recover a limit failure without any forwarded value.
++    if size == -LIMIT && cellEmitted {
++        cellDisabled = true
++        return compilePass(length, target, maximum)
++    }
++    return size
++}
++
++fn compilePass(length: int, target: int, maximum: int) -> int {
+     resetIssue()
+     resetFaults()
+     failure = 0
+--- a/compiler/engine/nativevectors.vey
++++ b/compiler/engine/nativevectors.vey
+@@ -387,3 +387,180 @@
+     recordOptimization(OPT_POPULATION | OPT_STRIPES)
+     return true
+ }
++
++// Dynamic integer extremum stored at the exclusive bound. Reuse the
++// checked vector plan, but emit ordinary C11. A local reduction lets the
++// target compiler choose its vector width, scalar tail and alignment.
++const EXTRA_BOUNDARY_EXTREMA = 1 << 30
++
++fn cellCLoad(col: int) {
++    put(97)
++    decimal(col)
++    put(91)
++    reg(vExtent)
++    put(93)
++}
++
++fn cellCColumn(col: int) -> bool {
++    if col < 0 || col >= columns || column[col].ty != INT ||
++        column[col].shift != 2 || column[col].flex != 0 || column[col].offset < 0 {
++        return false
++    }
++    if col == vAnchor {
++        return true
++    }
++    let base = double(column[col].offset)
++    let target = double(column[vAnchor].offset)
++    return base + double(column[col].count) * 4.0f64 <= target ||
++        target + double(column[vAnchor].count) * 4.0f64 <= base
++}
++
++// Only total expressions may move out of a guarded statement. Column
++// addresses are checked for the entire proven range. In the output column
++// only an earlier element can be read, never the loop-carried location.
++fn cellCCheck(id: int) -> bool {
++    let op = vTerm[id].op
++    let x = vTerm[id].x
++    let y = vTerm[id].y
++    let z = vTerm[id].z
++    if op == NUM || op == V_INDEX {
++        return true
++    }
++    if op == READ {
++        return x >= 0 && x < vIndex && y == INT
++    }
++    if op == LOAD {
++        return cellCColumn(x) && (x != vAnchor || y <= 0) &&
++            double(vFirst) + double(y) >= 0.0f64 &&
++            double(vEnd) + double(y) <= double(column[x].count)
++    }
++    if op == V_REPEAT {
++        return cellCColumn(x) && x != vAnchor && y >= 0 && y < column[x].count
++    }
++    if op == V_AFFINE {
++        return cellCColumn(x) && x != vAnchor && z == 0 && y > 0 && y < id &&
++            vTerm[y].op == READ && vTerm[y].x == vBound && vEnd < column[x].count
++    }
++    if x <= 0 || x >= id || y <= 0 || y >= id {
++        return false
++    }
++    if op == CHOOSE {
++        return compare(vTerm[x].op) && z > 0 && z < id &&
++            !compare(vTerm[y].op) && !compare(vTerm[z].op)
++    }
++    return !compare(vTerm[x].op) && !compare(vTerm[y].op) && (compare(op) ||
++        op == MIN || op == MAX || op == 43 || op == 45 || op == 42 ||
++        op == 38 || op == 124 || op == 94)
++}
++
++fn cellCValue(id: int) {
++    let op = vTerm[id].op
++    let x = vTerm[id].x
++    let y = vTerm[id].y
++    append(writeText(output, used, "I "))
++    cvName(id)
++    put(61)
++    if op == NUM {
++        decimal(x)
++    } else if op == READ || op == V_INDEX {
++        reg(op == READ ? x : vIndex)
++    } else if op == V_AFFINE {
++        put(97)
++        decimal(x)
++        put(91)
++        cvName(y)
++        put(93)
++    } else if op == LOAD || op == V_REPEAT {
++        put(97)
++        decimal(x)
++        put(91)
++        if op == LOAD {
++            reg(vIndex)
++            put(43)
++        }
++        decimal(y)
++        put(93)
++    } else if op == CHOOSE {
++        cvName(x)
++        put(63)
++        cvName(y)
++        put(58)
++        cvName(vTerm[id].z)
++    } else if compare(op) {
++        cvName(x)
++        eventRelation(op)
++        cvName(y)
++    } else if op == MIN || op == MAX {
++        if op == MIN {
++            append(writeText(output, used, "low("))
++        } else {
++            append(writeText(output, used, "high("))
++        }
++        cvName(x)
++        put(44)
++        cvName(y)
++        put(41)
++    } else {
++        append(writeText(output, used, "(I)((U)"))
++        cvName(x)
++        put(op)
++        append(writeText(output, used, "(U)"))
++        cvName(y)
++        put(41)
++    }
++    put(59)
++    newline()
++}
++
++fn nativeBoundary(start: int) {
++    if !eventReady() || traceActive || vBound < 0 || vBound >= vIndex ||
++        vExtent != vIndex + 1 || vAnchor < 0 || !cellCColumn(vAnchor) ||
++        vFirst < 0 || vEnd >= column[vAnchor].count || vTerms > 48 ||
++        vBulk != 0 || warmEnd >= 0 || forwardSecond >= 0 || rowUpdate ||
++        bestIndex >= 0 || scoreGuards != 0 || activePredicate != 0 ||
++        runPhase != 0 || historyRead != 0 || edgeSlot >= 0 || toggleSlot >= 0 ||
++        vCorrecting || vCorrected || !safeBoundary() || !vectorSafe() || prefixSlot >= 0 {
++        return
++    }
++    let root = vStep[0].root
++    let op = vStep[0].reduce
++    if vStep[0].dest != LOCAL_LIMIT + 8 || vStep[0].exchange ||
++        (op != MIN && op != MAX) || root <= 0 || root > vTerms ||
++        compare(vTerm[root].op) {
++        return
++    }
++    for i in 1..=vTerms {
++        if !cellCCheck(i) {
++            return
++        }
++    }
++    let scalarEnd = used
++    append(writeText(output, used, "if("))
++    reg(vIndex)
++    put(60)
++    reg(vExtent)
++    append(writeText(output, used, "){I fold="))
++    cellCLoad(vAnchor)
++    append(writeText(output, used, ";for(;"))
++    reg(vIndex)
++    put(60)
++    reg(vExtent)
++    append(writeText(output, used, ";++"))
++    reg(vIndex)
++    append(writeText(output, used, "){\n"))
++    for i in 1..=vTerms {
++        cellCValue(i)
++    }
++    if op == MIN {
++        append(writeText(output, used, "fold=low(fold,"))
++    } else {
++        append(writeText(output, used, "fold=high(fold,"))
++    }
++    cvName(root)
++    append(writeText(output, used, ");}\n"))
++    cellCLoad(vAnchor)
++    append(writeText(output, used, "=fold;}\n"))
++    if fpReplace(start, scalarEnd, locals, true) {
++        recordExtraOptimization(EXTRA_BOUNDARY_EXTREMA)
++    }
++}
+--- a/compiler/engine/optimizer.vey
++++ b/compiler/engine/optimizer.vey
+@@ -40,6 +40,12 @@
+     }
+     guardDepth = 0
+     rememberChecks = false
++    cellConsumer = -1
++    cellRegister = -1
++    cellCapture = 0
++    cellCount = 0
++    cellSelected = -1
++    canReuseCell = false
+     vectorDepth = 0
+     countDepth = 0
+     sweepDepth = 0
+@@ -377,7 +383,9 @@
+ }
+ 
+ fn describeExtraOptimization(kind: int) {
+-    if kind == EXTRA_WINDOW {
++    if kind == EXTRA_BOUNDARY_EXTREMA {
++        append(writeText(output, used, "native-boundary-extrema"))
++    } else if kind == EXTRA_WINDOW {
+         append(writeText(output, used, "native-affine-neighbours"))
+     } else if kind == EXTRA_PREFIX {
+         append(writeText(output, used, "native-modular-prefix"))
+@@ -439,6 +447,9 @@
+     }
+     else if kind == MORE_STORE_SELECT {
+         append(writeText(output, used, "conditional-select"))
++    }
++    else if kind == MORE_CELL_REUSE {
++        append(writeText(output, used, "cell-reuse"))
+     }
+     else if kind == MORE_CLIPPED_COUNTER {
+         append(writeText(output, used, "clipped-counter"))
+--- a/compiler/engine/roundedsums.vey
++++ b/compiler/engine/roundedsums.vey
+@@ -69,6 +69,53 @@
+     append(writeText(output, used, ";else "))
+     assign(dest)
+     append(writeText(output, used, "s;\n#endif\n}\n#endif\n"))
++}
++
++// A checked, read-only sum has one observable result. A NaN in any lane
++// reaches the group accumulator and forces scalar replay before commit.
++// On SSE2 a literal operand therefore needs only one comparison per lane.
++// Leave NaNs on the variable side. For equal zeros, pick the literal only
++// when it has the preferred sign (negative for min, positive for max).
++fn fpRoundedBound(i: int) -> bool {
++    let op = fpTerm[i].op
++    if fpSteps != 1 || (op != MIN && op != MAX) {
++        return false
++    }
++    let a = fpTerm[i].x
++    let b = fpTerm[i].y
++    let literal = fpTerm[a].op == NUM ? a : b
++    let source = literal == a ? b : a
++    if fpTerm[literal].op != NUM || fpTerm[literal].value != fpTerm[literal].value {
++        return false
++    }
++    splitDouble(fpTerm[literal].value)
++    let equal = (highBits < 0) == (op == MIN)
++    // The native IEEE builtin already lowers ordinary literals well.
++    // Keep that path unless equal operands may have different zero signs.
++    append(writeText(output, used, "#if defined(__SSE2__)"))
++    if fpTerm[literal].value != 0.0f64 {
++        append(writeText(output, used, " && !(__has_builtin(__builtin_elementwise_minimum) && __has_builtin(__builtin_elementwise_maximum))"))
++    }
++    newline()
++    fpDeclare(i)
++    append(writeText(output, used, ";for(I l=0;l<L;l++)"))
++    fpReg(i)
++    append(writeText(output, used, "[l]="))
++    fpReg(source)
++    append(writeText(output, used, "[l]"))
++    put(op == MIN ? 62 : 60)
++    if equal {
++        put(61)
++    }
++    fpReg(literal)
++    append(writeText(output, used, "[l]?"))
++    fpReg(literal)
++    append(writeText(output, used, "[l]:"))
++    fpReg(source)
++    append(writeText(output, used, "[l];\n#else\n"))
++    fpNativeTerm(i)
++    append(writeText(output, used, "#endif\n"))
++    return true
+ }
+ 
+ fn fpRoundedNative(limit: int) {
+@@ -86,7 +133,11 @@
+     put(44)
+     reg(fpIndex)
+     append(writeText(output, used, "+=2){\n"))
+-    trajNativeRange(1, fpTerms + 1)
++    for i in 1..=fpTerms {
++        if !fpTerm[i].fixed && !fpRoundedBound(i) {
++            fpNativeTerm(i)
++        }
++    }
+     for i in 0..last {
+         let slot = fpStep[i].slot
+         if slot < fpIndex && fpLast(slot) == i {
+--- a/compiler/engine/statements.vey
++++ b/compiler/engine/statements.vey
+@@ -49,7 +49,13 @@
+     if vectorDepth != 0 && want == BOOL {
+         vectorCondition(q)
+     }
+-    return want == BOOL ? guardValue(q) : emit(q)
++    if want == BOOL {
++        return guardValue(q)
++    }
++    canReuseCell = firstCellUse(token, 0, q)
++    let result = emit(q)
++    canReuseCell = false
++    return result
+ }
+ 
+ fn binding(mutable: bool) {
+@@ -75,7 +81,9 @@
+         fpAction(id, 0, 61, q)
+     }
+     optimizerBinding(id, q)
++    canReuseCell = firstCellUse(key - 1, 0, q)
+     let value = emit(q)
++    canReuseCell = false
+     writeLocal(id, value)
+     bind(key, LOCAL, ty, id, mutable)
+ }
+@@ -248,20 +256,24 @@
+     }
+     let merge = mergeRoot > 0 && mergeAssignment(first, q, op, rhs)
+     let cell = tree[q].tag == LOAD
++    canReuseCell = !merge && firstCellUse(first, q, rhs)
+     let idx = cell ? addressOf(q) : 0
+     var prev = 0
+     if op != 61 {
+         if cell {
+-            if !nativeCode {
+-                duplicate(INT)
++            if !reuseCellValue(q) {
++                if !nativeCode {
++                    duplicate(INT)
++                }
++                prev = loadCell(tree[q].y, idx)
+             }
+-            prev = loadCell(tree[q].y, idx)
+         } else {
+             prev = readSymbol(tree[q].x)
+         }
+     }
+     let mark = used
+     var value = emit(rhs)
++    canReuseCell = false
+     if merge {
+         rememberMerge(mark)
+     }
+@@ -277,6 +289,9 @@
+         }
+     }
+     if cell {
++        if !merge {
++            storedCellValue(q)
++        }
+         storeCell(tree[q].y, idx, value)
+     }
+     else {
+@@ -625,6 +640,9 @@
+ }
+ 
+ fn statement() -> bool {
++    if cellConsumer >= 0 && cellConsumer != cursor {
++        cellConsumer = -1
++    }
+     if currentFlow >= 0 {
+         if traceActive {
+             traceStep(cursor, TRACE_CALL)
+--- a/compiler/engine/vector.vey
++++ b/compiler/engine/vector.vey
+@@ -342,7 +342,8 @@
+ 
+ fn vectorExpression(q: int) -> int {
+     let ty = tree[q].ty
+-    if q == 0 || (ty != INT && ty != BOOL) {
++    if q == 0 || (ty != INT && ty != BOOL) ||
++        (nativeCode && vExtent >= 0 && tree[q].action != 0) {
+         return 0
+     }
+     let tag = tree[q].tag
+--- a/compiler/engine/vectoremit.vey
++++ b/compiler/engine/vectoremit.vey
+@@ -562,7 +562,9 @@
+     }
+     let start = optLoop[loopDepth - 1].mark
+     if nativeCode {
+-        if !gridCode(start) {
++        if vExtent >= 0 {
++            nativeBoundary(start)
++        } else if !gridCode(start) {
+             nativeSelection(start)
+         }
+         return

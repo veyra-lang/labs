@@ -1,0 +1,60 @@
+// Separate read-only workloads. They are never appended to the Atlas module.
+buffer x: double[4096]
+buffer y: double[4096]
+
+pub fn glare() -> double {
+    var total = 0.0f64
+    for i in 3..2052 {
+        total += max(0.0, x[i] - y[i])
+    }
+    return total
+}
+
+pub fn charge() -> double {
+    var total = 0.25f64
+    for i in 5..1008 {
+        total += min(abs(y[i] * 1.125), 0.875)
+    }
+    return total
+}
+
+pub fn headroom() -> double {
+    var total = 0.0f64
+    for i in 2..4094 {
+        total += abs(clamp(y[i] - x[i], -0.8125, 0.3125))
+    }
+    return total
+}
+
+pub fn transmittance() -> double {
+    var total = 0.0f64
+    for i in 0..2033 {
+        total += sat((x[i] + y[i]) * 0.625)
+    }
+    return total
+}
+
+pub fn pressure() -> double {
+    var total = 7.0f64
+    for i in 3..4003 {
+        total += max(abs(x[i] * y[i]), 0.125)
+    }
+    return total
+}
+
+pub fn energy() -> double {
+    var total = 0.0f64
+    for i in 2..515 {
+        total += min(x[i] * x[i], 0.625)
+    }
+    return total
+}
+
+// A dynamic bound is deliberately outside this pass.
+pub fn envelope() -> double {
+    var total = 0.0f64
+    for i in 5..4022 {
+        total += min(abs(x[i]), abs(y[i]))
+    }
+    return total
+}

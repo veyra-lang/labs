@@ -1,0 +1,47 @@
+name: Native engineering comparison
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.repository == 'veyra-lang/labs'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Read the reviewed package
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: trial
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Read the pinned 0.2.1 source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: veyra-lang/veyra
+          ref: a95a6a63c4b948f8551ff684a6666b68faf1f44c
+          path: original
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify the two C11 bootstraps and compare native builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          test "$(git -C original rev-parse HEAD)" = a95a6a63c4b948f8551ff684a6666b68faf1f44c
+          compiler=clang-18
+          if ! command -v "$compiler" >/dev/null; then compiler=clang; fi
+          if ! command -v "$compiler" >/dev/null; then compiler=cc; fi
+          python3 -B trial/bench/native-review/run.py \
+            --source original --cc "$compiler" --rust rustc \
+            --work work-native-review --out measurements --measure
+      - name: Keep raw observations and build diagnostics
+        if: always() && hashFiles('measurements/SHA256SUMS') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: measurements/
+          if-no-files-found: error
+          retention-days: 7
