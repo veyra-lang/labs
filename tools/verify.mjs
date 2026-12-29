@@ -133,9 +133,9 @@ if (suite === 'release') {
   node('bench/builder/verify.mjs')
   node('bench/godot/verify.mjs')
   node('bench/compile/impact.mjs', '--check')
-  task('stress')
+  node('--expose-gc', 'tools/stress.mjs', '--check')
   task('test:sanitizers')
-  if (platform() === 'darwin') task('test:leaks')
+  if (platform() === 'darwin') node('tools/native-memory.mjs', '--check')
 }
 if (suite !== 'local') await browsers()
 report.passed = true

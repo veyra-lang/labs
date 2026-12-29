@@ -1,7 +1,7 @@
 // Process counters include the driver, VM, compiled code and allocator caches.
 // Linear-memory bounds are checked separately from garbage-collected storage.
 import { load, compile, instantiate, Timeline, LiveModule } from '../src/index.mjs'
-import { readFileSync as read, writeFileSync as write } from 'node:fs'
+import { readFileSync as read, writeFileSync as write, mkdirSync } from 'node:fs'
 import { cpus, platform, arch } from 'node:os'
 import { setImmediate as yieldLoop } from 'node:timers/promises'
 import assert from 'node:assert/strict'
@@ -328,4 +328,6 @@ await fixed(
   )
 }
 report.processMaxRssKiB = process.resourceUsage().maxRSS
-write('results/memory.json', JSON.stringify(report, null, 2) + '\n')
+const out = process.argv.includes('--check') ? '.tmp' : 'results'
+mkdirSync(out, { recursive: true })
+write(out + '/memory.json', JSON.stringify(report, null, 2) + '\n')

@@ -97,4 +97,6 @@ const result = {
   leakedBytes: Number(m[2]),
 }
 console.log(result)
-write('results/native-memory.json', JSON.stringify(result, null, 2) + '\n')
+const out = process.argv.includes('--check') ? '.tmp' : 'results'
+mkdirSync(out, { recursive: true })
+write(out + '/native-memory.json', JSON.stringify(result, null, 2) + '\n')

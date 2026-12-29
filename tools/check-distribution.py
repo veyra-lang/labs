@@ -14,8 +14,20 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 roots = "bench brand compiler docs editor examples gallery game manual packages results src tests tools web".split()
 top = "Makefile build-windows.cmd language.lock.json engine.lock.json RELEASING.md .gitignore .gitattributes package.json package-lock.json README.md SECURITY.md LICENSE THIRD_PARTY.md CONTRIBUTING.md".split()
-paths = [root / name for name in top] + [path for folder in roots for path in (root / folder).rglob("*")
-                                         if not set(path.parts) & {"__pycache__", "node_modules", ".tmp"}]
+def publishable_files(folder):
+    # A complete checkout may itself live under .tmp or node_modules.
+    # Only skip build directories inside this particular checkout.
+    for path in (root / folder).rglob("*"):
+        if not set(path.relative_to(root).parts) & {"__pycache__", "node_modules", ".tmp"}:
+            yield path
+
+
+paths = [root / name for name in top] + [path for folder in roots for path in publishable_files(folder)]
+required = {"compiler/veyrac.wasm", "src/index.mjs", "docs/index.html",
+            "docs/downloads/benchmark-inputs.zip", "docs/d/maze/index.html", "tools/check-distribution.py"}
+missing = required.difference(path.relative_to(root).as_posix() for path in paths)
+if missing:
+    raise SystemExit("Distribution inputs missed by the scanner: " + ", ".join(sorted(missing)))
 errors, inspected = [], 0
 secret = re.compile(rb"(?i)(?:_authToken\s*=|BEGIN (?:OPENSSH |RSA |EC |DSA )?PRIVATE KEY|npm_[a-z0-9]{34,}|gh[pousr]_[a-z0-9]{30,}|github_pat_[a-zA-Z0-9_]{40,}|(?-i:\b(?:AKIA|ASIA)[A-Z0-9]{16}\b)|sk-(?:proj-)?[a-z0-9_\-]{36,}|xox[baprs]-[a-z0-9\-]{18,})")
 personal = re.compile(rb"(?i)(?:/(?:Users|home)/(?!runner/)[a-z0-9._\-]+/|/(?:private/)?(?:tmp|var/folders)/[a-z0-9._\-]+/|\.(?:corp|intranet)\b)")

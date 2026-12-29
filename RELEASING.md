@@ -22,7 +22,7 @@ npm run build:kit
 npm run verify:release
 ```
 
-Read `.tmp/verify-release.json`. A failed or interrupted run has `passed` set to false. Check the individual command, its output and the source revision before repeating it. Keep performance experiments on an otherwise idle machine. Never discard a slower result just because a repeat is faster.
+Read `.tmp/verify-release.json`. The verification run writes the current process measurements to `.tmp/memory.json` and, on macOS, `.tmp/native-memory.json`. To take a new public snapshot deliberately, run `npm run stress` and on macOS `npm run test:leaks`, then review the changed reports. A failed or interrupted run has `passed` set to false. Check the individual command, its output and the source revision before repeating it. Keep performance experiments on an otherwise idle machine. Never discard a slower result just because a repeat is faster.
 
 The release suite includes executable examples, compiler comparisons, browser playback, offline upgrades, memory and timing verification, the local agent transcripts and sanitizer tests. Run platform-specific checks on their designated hosts. [Engine](https://github.com/veyra-lang/engine/blob/main/RELEASING.md) owns the editor and platform export checks. [Veyra](https://github.com/veyra-lang/veyra/tree/main/releases) owns the native compiler archives.
 
