@@ -1727,7 +1727,7 @@
 +}
 --- /dev/null
 +++ b/compiler/engine/reverse.vey
-@@ -0,0 +1,343 @@
+@@ -0,0 +1,359 @@
 +// A descending write may read the same row or a row at or below it.
 +// Snapshot all values in one group before the first write. This handles
 +// every overlap distance, including zero, without assuming disjointness.
@@ -2028,6 +2028,28 @@
 +    return point
 +}
 +
++// A wider group snapshots four vectors before its first store. Keep a
++// separate single-vector group so short loops and tails still use it.
++fn reverseGroup(wide: bool) {
++    if wide {
++        append(writeText(output, used, "\n#if defined(__AVX512F__)\n{enum{W=4*L};"))
++        append(writeText(output, used, "while(base>=lo+W){base-=W;I staged[W];for(U j=0;j<W;++j){\n"))
++    } else {
++        append(writeText(output, used, "while(base>=lo+L){base-=L;I staged[L];for(U j=0;j<L;++j){\n"))
++    }
++    for i in 1..=downTerms {
++        reverseScalar(i)
++    }
++    append(writeText(output, used, "staged[j]="))
++    cvName(downRoot)
++    append(writeText(output, used, ";}memcpy(a"))
++    decimal(sweepColumn)
++    append(writeText(output, used, "+base,staged,sizeof staged);}"))
++    if wide {
++        append(writeText(output, used, "}\n#endif\n"))
++    }
++}
++
 +fn finishReverse() {
 +    if sweepSteps != 2 || !reverseReady() {
 +        return
@@ -2041,15 +2063,9 @@
 +    reverseTests()
 +    // Form the group address at pointer width. A wrapping 32-bit lane
 +    // expression could force the backend to gather each element.
-+    append(writeText(output, used, "size_t base=(size_t)hi+1;while(base>=lo+L){base-=L;I staged[L];for(U j=0;j<L;++j){\n"))
-+    for i in 1..=downTerms {
-+        reverseScalar(i)
-+    }
-+    append(writeText(output, used, "staged[j]="))
-+    cvName(downRoot)
-+    append(writeText(output, used, ";}memcpy(a"))
-+    decimal(sweepColumn)
-+    append(writeText(output, used, "+base,staged,sizeof staged);}"))
++    append(writeText(output, used, "size_t base=(size_t)hi+1;"))
++    reverseGroup(true)
++    reverseGroup(false)
 +    // The guard covers the suffix too. Keep its scalar operations in
 +    // descending order and carry the exact final cursor out of the block.
 +    // At most L - 1 rows remain. A second vectorized loop would reissue

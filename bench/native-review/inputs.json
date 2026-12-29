@@ -5,8 +5,8 @@
       "veyra.wasm": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21"
     },
     "candidate": {
-      "veyra.c": "71bb966ccf73fab2655066434121a1ee0fea64f0d601d0d6b11736ad0c597953",
-      "veyra.wasm": "1582cc5ae5dfbf9a53659b7b8c75c59a003547622d04d97f602e1b2cd097a7a4"
+      "veyra.c": "409c4f37125a7376ebde994ed49371a9df4e5505a1dc81ddbf87f3251bd6bf28",
+      "veyra.wasm": "24424ade55bed8ff1c79828c8ff07a0e1f6e20c8c9833e9ef31c00c915820cf7"
     },
     "combined": {
       "veyra.c": "16af278cb2de4efd64389277f4f4d2f0b07ce9bb40bfd191b25ce5536ad8ced8",
@@ -177,7 +177,7 @@
     "compiler/engine/optimizer.vey": "ef0055baf2f800cb0a2c6ada52561514f2a2eda47ac62f1f7b2a2bb5aa4ceab0",
     "compiler/engine/order": "e4e9ec2a2e5ec5b907ca018632df1a309593dac9f465f13e9bf889449f99ee80",
     "compiler/engine/records.vey": "baaaed7f2bdaa32449cbb2a1d8d8c72e597928b2b8c57f5e8ac7be40607b5c95",
-    "compiler/engine/reverse.vey": "25787d88e0e95392663cc0ae3321edd71e538868bb2f11c7b5b5e6bbe819818d",
+    "compiler/engine/reverse.vey": "b2045c61807de7f7e3de866aa4eb0bd4074aea965a75b6f80a05c8bfee4bf59c",
     "compiler/engine/roundedsums.vey": "c56de4e94a194c390cf60de49af3df333d7f8576f1fa5784f34b219b114f4127",
     "compiler/engine/scan.vey": "8823485bc97d0b691f9f57eef50a32ffea91096ba9a1cbf7ffb77302b7716164",
     "compiler/engine/scratch.vey": "d7dfa53668ba0596ed6124ce22e4a35a3e9294b6aabd58423069a93f71778fa5",
@@ -193,6 +193,6 @@
     "compiler/engine/vectoremit.vey": "d20db0e5f212c90d7cc4e2f05203e500fbf64a4600695f95bb9a141dac091a0f",
     "compiler/engine/wasm.vey": "e400b309514f8357c7ded2270ed5bb5a35c02635fe88accbe12ee902219bc17c"
   },
-  "compilerPatch": "fb67b80e576df3449a58c4055f82008c3dec7c7ed410f9b6c20d5e217f530861",
+  "compilerPatch": "ca0427ee1176df03b886b7f27bf3db598938f17d147bdb1a7342f8c891fffb39",
   "sourceCommit": "a95a6a63c4b948f8551ff684a6666b68faf1f44c"
 }
