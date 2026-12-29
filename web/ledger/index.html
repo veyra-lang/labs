@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f8f6ee">
-<title>Ledger · Veyra</title>
+<meta name="theme-color" content="#f5f7ff">
+<title>Ledger · Local LLM and Veyra</title>
 <meta name="description" content="Ask a local transformer about an order table. Inspect the filters, correct the interpretation and check the arithmetic in Veyra.">
 <style>/*STYLE*/</style>
 </head>
@@ -13,11 +13,12 @@
   <a class="brand" href="https://veyra-lang.github.io/veyra/"><!-- LOGO -->Veyra</a>
   <a href="https://veyra-lang.github.io/veyra/#gallery">Demos</a>
   <a href="https://github.com/veyra-lang/labs/tree/main/examples/ledger">Source</a>
+  <a id="jump-code" href="#inference">Inference code</a>
   <button class="link" id="about">How it works</button>
 </header>
 <main class="wrap">
   <div class="heading">
-    <div><h1>Ledger</h1><p>Ask a question about your orders. Check how the model read it.</p></div>
+    <div><span class="eyeline">Local inference · Optional Qwen3 LLM</span><h1>Ledger</h1><p>Ask about your orders. See exactly how Veyra calculates the answer.</p></div>
     <div class="model-picker"><span class="dot"></span><button id="model" aria-haspopup="dialog"><span id="model-name">Local model · 7.2M</span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
   </div>
   <form id="ask">
@@ -31,7 +32,7 @@
     <button data-ask="Average delivery time by channel for paid orders">Delivery times</button>
     <button data-ask="How many orders were refunded in Kyoto?">Kyoto refunds</button>
     <button data-ask="Which city has the most items sold?">Most items</button>
-    <button data-ask="Which customer spent the most last month?">Missing data</button>
+    <button data-ask="How many paid orders in Bristol?">Bristol sales</button>
   </nav>
   <div id="status" role="status" aria-live="polite">Loading the local model…</div>
   <div class="columns" id="dashboard">
@@ -52,6 +53,23 @@
       </details>
     </section>
   </div>
+  <section class="inference" id="inference" aria-labelledby="trace-title">
+    <div class="trace-title"><div><p class="trace-label">Veyra · WebAssembly</p><h2 id="trace-title">Inference in Veyra</h2></div>
+      <button id="rerun" class="plain" disabled>Run again</button></div>
+    <div class="trace-grid">
+      <div class="trace-info">
+        <p id="trace-question"></p>
+        <div id="trace-steps" role="group" aria-label="Read the Veyra functions"></div>
+        <p class="walkthrough" id="trace-help"></p>
+        <output id="trace-live"></output>
+      </div>
+      <div class="listing">
+        <div class="listing-head"><a href="https://github.com/veyra-lang/labs/tree/main/examples/ledger" id="source-name">transformer.vey</a><button type="button" class="under" id="copy-code">Copy</button></div>
+        <pre tabindex="0" role="region" aria-label="Selected Veyra function"><code id="trace-code"></code></pre>
+        <div class="listing-actions"><button type="button" id="save-code" class="under">Download .vey</button><a href="https://github.com/veyra-lang/labs/tree/main/examples/ledger">Full source ↗</a></div>
+      </div>
+    </div>
+  </section>
   <section class="orders" aria-labelledby="orders-title">
     <div class="bar">
       <div><h2 id="orders-title">Orders</h2><p id="file-name">Sample data · 384 rows</p></div>
@@ -75,6 +93,7 @@
   <form method="dialog"><button class="close" aria-label="Close dialog">×</button></form>
   <h2 id="info-title"></h2>
   <section id="guide" hidden>
+    <p><a id="guide-code" href="#inference">See the inference code ↓</a></p>
     <p>A small language model reads your question. It picks a calculation, a grouping, up to three filters and a sort order. You can change all six choices.</p>
     <p>Only the question reaches the model. A separate Veyra program calculates the answer from the table. Both run locally. Reloading discards edits.</p>
     <h3>What it can answer</h3>
@@ -96,9 +115,9 @@ Porto,web,refunded,61,24,1</pre>
     <h3>Ledger · 7.2M parameters</h3>
     <p>Ten layers, a 7.3 MB checkpoint and up to 30 words per question.</p>
     <button class="plain" id="small">Use included model</button>
-    <h3>Qwen3 adaptation · 441M parameters</h3>
+    <h3>Qwen3 LLM · 441M retained parameters</h3>
     <p>28 layers and a vocabulary for order questions. Use a desktop with at least 2 GB of free memory.</p>
-    <p><a href="https://github.com/veyra-lang/labs/releases/download/v0.2.1/veyra-ledger-local-0.2.1.zip">Download the local edition ↗</a>. Extract the archive, then choose its 442.7 MB <code>ledger.bin</code> file. The file stays on this device.</p>
+    <p><a href="https://github.com/veyra-lang/labs/releases/download/v0.2.1/veyra-ledger-local-0.2.1.zip">Download the local edition ↗</a>. Extract the archive, then choose its 442.7 MB <code>ledger.bin</code> file. The file stays on this device.</p></p>
     <input id="weights" hidden type="file" accept=".bin,application/octet-stream">
     <button class="btn" id="large">Choose local model</button>
     <p><a href="https://github.com/veyra-lang/labs/tree/main/bench/ledger">Build the checkpoint ↗</a></p>

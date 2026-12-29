@@ -1,4 +1,5 @@
 import { runtime } from './model.mjs'
+import { walkthrough } from './walkthrough.mjs'
 import {
   labels,
   choices,
@@ -51,6 +52,8 @@ let lastQuestion = '',
 const defaults = [1, 0, 0, 0, 0, 0]
 const input = $('question')
 const slots = ['Measure', 'Group by', 'City', 'Channel', 'Status', 'Order']
+const showTrace = walkthrough(__LEDGER_LISTING__, choices, slots, () => $('ask').requestSubmit())
+let pendingQuestion = ''
 const fields = choices.map((list, i) => {
   const label = el('label', slots[i])
   const select = el('select')
@@ -80,6 +83,7 @@ function markBusy(flag) {
   busy = flag
   $('model').disabled = flag
   $('send').disabled = flag
+  $('rerun').disabled = flag || !worker
   $('send').textContent = flag ? 'Reading…' : 'Ask ↵'
   $('dashboard').setAttribute('aria-busy', String(flag))
   for (const control of fields) control.disabled = flag || !plan
@@ -222,24 +226,33 @@ function calculate() {
           'p',
           plan[0]
             ? 'A ranking needs a group. Choose a city, status or channel, or remove the ranking.'
-            : 'The model could not turn this into one supported calculation. Ask about order counts, value, delivery time or items. You can also pick a measure by hand.',
+            : 'Each row has a city, sales channel, status, amount, delivery time and item count. Customer names and dates are missing. Try a question about one of these six columns.',
           'empty',
         ),
       )
+      if (!plan[0]) {
+        const related = el('button', 'Try revenue by city →', 'try-related')
+        related.type = 'button'
+        related.onclick = () => document.querySelector('[data-ask]').click()
+        $('chart').append(related)
+      }
       if (plan[0]) {
         fields[1].disabled = busy
         fields[5].disabled = busy
       }
     }
     $('export-answer').disabled = true
+    if (modelAnswer) showTrace(modelAnswer, key, lastQuestion, rows.length, results)
     return
   }
   results = totals(table, rows.length, plan)
+  if (modelAnswer) showTrace(modelAnswer, key, lastQuestion, rows.length, results)
   renderChart()
   $('export-answer').disabled = busy || !results.length
 }
 function accept(reply) {
   modelAnswer = reply
+  lastQuestion = pendingQuestion
   plan = [...reply.plan]
   $('timing').textContent =
     (key === 'small' ? '7.2M' : '441M') + ' · ' + reply.ms.toFixed(1) + ' ms'
@@ -260,7 +273,7 @@ function submit() {
     display('Enter a question about orders.', 'warning')
     return
   }
-  lastQuestion = text
+  pendingQuestion = text
   for (const button of document.querySelectorAll('[data-ask]')) {
     if (button.dataset.ask === text) button.setAttribute('aria-current', 'true')
     else button.removeAttribute('aria-current')
@@ -331,7 +344,7 @@ function choose(next, file) {
       previous?.terminate()
       worker = fresh
       key = next
-      $('model-name').textContent = key === 'small' ? 'Local model · 7.2M' : 'Qwen3 · 441M'
+      $('model-name').textContent = key === 'small' ? 'Local model · 7.2M' : 'Qwen3 LLM · 441M'
       $('model').dataset.which = key
       markBusy(false)
       if (!input.value.trim()) input.value = input.defaultValue
@@ -462,6 +475,7 @@ function info(key, title) {
 }
 $('model').onclick = () => info('models', 'Choose a model')
 $('about').onclick = () => info('guide', 'How Ledger works')
+$('guide-code').onclick = () => $('info').close()
 $('schema').onclick = () => info('format', 'Your order table')
 $('small').onclick = () => {
   $('info').close()

@@ -69,9 +69,9 @@ export const independentApps = [
   {
     id: 'ledger',
     name: 'Ledger',
-    genre: 'Local language model',
+    genre: 'Local inference · Qwen3 LLM',
     pitch:
-      'Ask a question about an order table. Change the model’s choices and see each number update. Open a CSV to try your own orders.',
+      'Ask about orders, then follow the Veyra code from tokens to totals. Run the built-in 7.2M model or load a Qwen3 LLM on your device.',
     url: 'ledger/',
     read: 'guide/ledger.html',
   },

@@ -65,6 +65,38 @@ try {
     const original = await result()
     console.log(width, original)
     summary.push({ width, original })
+    // The code panel presents the actual compiled source and responses.
+    await $('#jump-code').click()
+    await $('#inference').waitFor({ state: 'visible' })
+    assert.match(await $('#trace-live').textContent(), /Ledger · 7.2M/)
+    for (const id of ['decode', 'advance', 'attend', 'block', 'decide', 'query']) {
+      await $('[data-step="' + id + '"]').click()
+      const code = await $('#trace-code').textContent()
+      assert.ok(code.includes('fn ' + id + '('))
+      const file = id === 'query' ? 'query.vey' : 'transformer.vey'
+      assert.ok(read('examples/ledger/' + file, 'utf8').includes(code))
+      const value = await $('#trace-live').textContent()
+      if (id === 'advance') assert.match(value, /\b\d+\s+\d+/)
+      if (id === 'attend') assert.ok((await $('.trace-bars i').count()) > 5)
+      if (id === 'block') assert.equal(await $('#trace-live .live-row').count(), 10)
+      if (id === 'decide') assert.equal(await $('#trace-live .live-row').count(), 6)
+      if (id === 'query') assert.ok(value.includes('384'))
+      assert.doesNotMatch(value, /NaN|undefined|Infinity/)
+    }
+    await $('[data-step="decode"]').click()
+    await $('#inference').evaluate(node => node.scrollIntoView())
+    await screenshot('code')
+    await $('#rerun').click()
+    await wait()
+    assert.deepEqual(await result(), original)
+    await $('#question').fill('Which customer spent the most last month?')
+    await $('#question').press('Enter')
+    await wait()
+    assert.equal(await $('#outcome').textContent(), 'Outside this table')
+    assert.match(await $('#chart').innerText(), /Customer names and dates/)
+    await $('.try-related').click()
+    await wait()
+    assert.deepEqual(await result(), original)
     if (width === 1440) {
       const picks = []
       for (let index = 0; index < 5; index++) {

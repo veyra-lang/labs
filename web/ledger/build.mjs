@@ -60,6 +60,28 @@ async function script(path, define) {
   })
   return out.outputFiles[0].text
 }
+// The executable and its reader share the actual module sources.
+export function inferenceListing() {
+  const sources = {
+    'transformer.vey': text(project + 'transformer.vey'),
+    'query.vey': text(project + 'query.vey'),
+  }
+  const spans = {}
+  for (const [name, file] of Object.entries(sources)) {
+    for (const entry of file.matchAll(/^(?:pub )?fn (\w+)\([^]*?^\}/gm)) {
+      const number = file.slice(0, entry.index).split('\n').length
+      spans[entry[1]] = { name, number, body: entry[0] }
+    }
+  }
+  for (const fn of ['decode', 'advance', 'block', 'attend', 'decide', 'query']) {
+    if (!spans[fn]) throw Error('Missing Veyra function: ' + fn)
+  }
+  return {
+    spans,
+    sources,
+    shapes: { small: text(root + 'small/shape.vey'), large: text(root + 'adapter/shape.vey') },
+  }
+}
 export async function buildLedger(dest = 'docs') {
   const output = join(dest, 'ledger')
   mkdirSync(output, { recursive: true })
@@ -72,6 +94,7 @@ export async function buildLedger(dest = 'docs') {
   const worker = await script('worker', { __LEDGER_MODELS__: JSON.stringify(models) })
   const main = await script('app', {
     __LEDGER_PROGRAM__: JSON.stringify(program(text(project + 'query.vey'))),
+    __LEDGER_LISTING__: JSON.stringify(inferenceListing()),
     __LEDGER_WORKER__: JSON.stringify(worker),
     __LEDGER_LARGE_SIZE__: String(models.large.info.fileBytes),
   })

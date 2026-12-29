@@ -1,6 +1,6 @@
 // The worker receives a question and weights. Order rows stay in a
 // separate memory on the page. A prediction can only return six choices.
-import { runtime, loadWeights, predict } from './model.mjs'
+import { runtime, loadWeights, predict, tokenize } from './model.mjs'
 
 const models = __LEDGER_MODELS__
 let memory, model, activeKey
@@ -40,6 +40,16 @@ self.onmessage = async ({ data }) => {
       return
     }
     const result = predict(memory, model, question)
+    // Read the same Wasm buffers that produced the answer.
+    const words = tokenize(question)
+    result.words = words.map(word => [
+      word,
+      model.pieces && Object.hasOwn(model.pieces, word) ? model.pieces[word].length : 1,
+    ])
+    result.tokenIds = Array.from(memory.arrays.tokens.subarray(0, result.used))
+    result.attention = Array.from(
+      memory.arrays.focusMap.subarray(0, result.used + (result.plan[0] ? 5 : 0)),
+    )
     postMessage({ id, key, result })
   } catch (error) {
     postMessage({
