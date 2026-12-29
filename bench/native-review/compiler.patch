@@ -1,3 +1,45 @@
+--- a/compiler/engine/c.vey
++++ b/compiler/engine/c.vey
+@@ -127,8 +127,17 @@
+         if j != 0 || libraryBuild {
+             put(44)
+         }
+-        cType(param[routine[id].first + j].ty)
+-        put(32)
++        let ty = param[routine[id].first + j].ty
++        if ty < 0 {
++            spanPointer(ty)
++        } else {
++            cType(ty)
++            put(32)
++        }
++        reg(j)
++    }
++    for j in routine[id].arity..parameterSlots(id) {
++        append(writeText(output, used, ",I "))
+         reg(j)
+     }
+     put(41)
+--- a/compiler/engine/calls.vey
++++ b/compiler/engine/calls.vey
+@@ -103,7 +103,7 @@
+     if libraryBuild {
+         append(writeText(output, used, "ctx"))
+     }
+-    for j in 0..routine[id].arity {
++    for j in 0..parameterSlots(id) {
+         if libraryBuild || j != 0 {
+             put(44)
+         }
+@@ -180,7 +180,7 @@
+ // Accounting units are independent of the platform's stack representation.
+ // Include the private frame's locals, the wrapper arguments and inline data.
+ fn frameCharge(id: int) {
+-    let slots = locals + routine[id].arity
++    let slots = locals + parameterSlots(id)
+     callee[id].cost = clamp(96 + 16 * slots + callBytes, 256, CALL_LIMIT)
+ }
+ 
 --- a/compiler/engine/checkedreads.vey
 +++ b/compiler/engine/checkedreads.vey
 @@ -62,7 +62,11 @@
@@ -151,6 +193,387 @@
 +        rememberCell(q)
 +    }
 +}
+--- a/compiler/engine/curves.vey
++++ b/compiler/engine/curves.vey
+@@ -76,9 +76,20 @@
+     return failAt(TYPE, t)
+ }
+ 
+-fn curveConstant() -> real {
++fn curveConstant(timestamp: bool) -> real {
+     let spot = cursor
+     let q = constantValue(REAL)
++    if hasMeasures[0] && failure == 0 {
++        let u = nodeMeasure[q]
++        if timestamp {
++            requireMeasure(q, MEASURE_TIME)
++            if u == MEASURE_TIME {
++                curveTimeMeasure[curves] = u
++            }
++        } else {
++            curveValueMeasure[curves] = sameMeasure(curveValueMeasure[curves], u, spot)
++        }
++    }
+     let value = real(tree[q].value)
+     if value - value != 0.0 {
+         failAt(NUMBER, spot)
+@@ -94,6 +105,8 @@
+         return
+     }
+     bind(key, CURVE, VOID, curves, false)
++    curveTimeMeasure[curves] = 0
++    curveValueMeasure[curves] = 0
+     let mode = peek() == 123 ? ONCE : curveMode(name())
+     need(123)
+     let first = keys
+@@ -103,9 +116,9 @@
+             return
+         }
+         let at = cursor
+-        let time = curveConstant()
++        let time = curveConstant(true)
+         need(58)
+-        let value = curveConstant()
++        let value = curveConstant(false)
+         let tag = peek() == WORD ? name() : 0
+         let ease = curveEase(tag)
+         if failure != 0 {
+@@ -194,11 +207,13 @@
+     if n == 4 && textAt(source, i, "keys") {
+         return literal(t, INT, double(motion[id].count))
+     }
+-    if n == 8 && textAt(source, i, "duration") {
+-        return literal(t, REAL, double(motion[id].duration))
+-    }
+-    if n == 6 && textAt(source, i, "period") {
+-        return literal(t, REAL, double(motion[id].period))
++    if n == 8 && textAt(source, i, "duration") || n == 6 && textAt(source, i, "period") {
++        let length = n == 8 ? motion[id].duration : motion[id].period
++        let q = literal(t, REAL, double(length))
++        if hasMeasures[0] && curveTimeMeasure[id] != 0 {
++            nodeMeasure[q] = curveTimeMeasure[id]
++        }
++        return q
+     }
+     let speed = n == 8 && textAt(source, i, "velocity")
+     if !speed && !(n == 2 && textAt(source, i, "at")) {
+--- a/compiler/engine/debug.vey
++++ b/compiler/engine/debug.vey
+@@ -43,7 +43,14 @@
+     }
+     for s in traceBase + 1..=symbols {
+         let kind = symbol[s].kind
+-        if kind != LOCAL && kind != ROW {
++        if kind == RECORD_SLOT {
++            if lookup(symbol[s].key) == symbol[s].link {
++                traceVars[traceVisible] = s
++                traceVisible += 1
++            }
++            continue
++        }
++        if kind != LOCAL && kind != ROW && kind != SPAN {
+             continue
+         }
+         let t = symbol[s].key
+@@ -77,11 +84,18 @@
+     else {
+         printName(key)
+     }
++    if symbol[s].kind == RECORD_SLOT {
++        put(46)
++        printName(symbol[s].width)
++    }
++    if symbol[s].kind == SPAN {
++        append(writeText(output, used, ".len"))
++    }
+     if symbol[s].kind == ROW {
+         append(writeText(output, used, ".index"))
+     }
+     append(writeText(output, used, "\","))
+-    jsonType(symbol[s].ty)
++    jsonType(symbol[s].kind == SPAN ? INT : symbol[s].ty)
+     put(93)
+ }
+ 
+@@ -243,7 +257,11 @@
+         traceNumber(traceSampleSlot, INT)
+     }
+     else {
+-        traceNumber(symbol[s].home, symbol[s].ty)
++        if symbol[s].kind == SPAN {
++            traceNumber(symbol[s].width, INT)
++        } else {
++            traceNumber(symbol[s].home, symbol[s].ty)
++        }
+     }
+ }
+ 
+--- a/compiler/engine/declarations.vey
++++ b/compiler/engine/declarations.vey
+@@ -9,7 +9,7 @@
+             let tag = tok[at].kind
+             if tag == 0 || tag == 59 ||
+                 (tag >= FIRST_DECL && tag <= EXTENSION && tok[at - 1].kind != 46) ||
+-                (tag == WORD && (collectionTag(at) != 0 || viewTag(at) || curveTag(at) || flowTag(at))) {
++                (tag == WORD && (collectionTag(at) != 0 || viewTag(at) || curveTag(at) || flowTag(at) || structTag(at))) {
+                 break
+             }
+             at += 1
+@@ -54,7 +54,7 @@
+         }
+         let t = name()
+         need(58)
+-        let ty = scalar(false)
++        let ty = parameterType(exposed, t)
+         param[parameters].key = t
+         param[parameters].ty = ty
+         param[parameters].optional = eat(61)
+@@ -73,6 +73,10 @@
+     }
+     need(41)
+     let result = eat(ARROW) ? scalar(true) : VOID
++    if peek() == 91 && result != VOID {
++        explainAt(TYPE, cursor, SPAN_RETURN)
++        return
++    }
+     bind(key, FN, result, id, false)
+     routine[id].key = key
+     routine[id].reserve = 0
+@@ -99,46 +103,7 @@
+         newBuffer(key)
+         return
+     }
+-    need(91)
+-    let q = constantValue(INT)
+-    let count = int(tree[q].value)
+-    need(93)
+-    if count <= 0 {
+-        failAt(BOUNDS, key)
+-        return
+-    }
+-    let first = columns
+-    let s = bind(key, kind, INT, first, false)
+-    need(123)
+-    while failure == 0 && peek() != 125 {
+-        let prop = name()
+-        let i = tok[prop].start
+-        if tokenEnd(prop) - i == 5 && textAt(source, i, "index") {
+-            failAt(DUPLICATE, prop)
+-            return
+-        }
+-        for j in first..columns {
+-            if same(prop, column[j].key) {
+-                failAt(DUPLICATE, prop)
+-                return
+-            }
+-        }
+-        need(58)
+-        if peek() == WORD && tokenLength(cursor) == 4 &&
+-            textAt(source, tok[cursor].start, "byte") {
+-            explainAt(TYPE, cursor, FIELD_BYTE)
+-            return
+-        }
+-        addColumn(prop, scalar(false), count, false)
+-        if !eat(44) {
+-            break
+-        }
+-    }
+-    if first == columns {
+-        failAt(SYNTAX, key)
+-    }
+-    need(125)
+-    symbol[s].width = columns - first
++    declareField(key)
+ }
+ 
+ fn globalValue(kind: int) {
+@@ -148,6 +113,9 @@
+     let q = constantValue(want)
+     let s = bind(key, kind, tree[q].ty, states, kind == STATE)
+     symbol[s].value = tree[q].value
++    if hasMeasures[0] && kind == CONST && s != 0 {
++        nameMeasure[s] = nodeMeasure[q]
++    }
+     if kind == STATE && failure == 0 {
+         globals[states] = s
+         states += 1
+@@ -305,6 +273,9 @@
+         else if exposed || kernelFunction {
+             fail(SYNTAX)
+         }
++        else if structTag(cursor) {
++            structDeclaration()
++        }
+         else if viewWord(cursor) {
+             viewDeclaration()
+         }
+--- a/compiler/engine/diagnostics.vey
++++ b/compiler/engine/diagnostics.vey
+@@ -36,6 +36,32 @@
+ const FIELD_BYTE = 32
+ const UNSUPPORTED_SCALAR = 33
+ const WIDE_COUNTER = 34
++const SPAN_PUBLIC = 35
++const SPAN_FORMAT = 36
++const SPAN_SOURCE = 37
++const SPAN_ADDRESS = 38
++const SPAN_WRITE = 39
++const SPAN_NEGATIVE = 40
++const SPAN_BOUNDS = 41
++const SPAN_RETURN = 42
++const MEMBER_INDEX = 43
++const MEMBER_DUPLICATE = 44
++const MEMBER_EMPTY = 45
++const STRUCT_RESERVED = 46
++const STRUCT_REQUIRED = 47
++const STRUCT_MEMBER = 48
++const FIELD_LENGTH = 49
++const RECORD_LABEL = 50
++const RECORD_TWICE = 51
++const RECORD_MISSING = 52
++const RECORD_ANONYMOUS = 53
++const RECORD_EXPECTED = 54
++const RECORD_CONTEXT = 55
++const RECORD_ASSIGN = 56
++const SPAN_MUT_TYPE = 57
++const SPAN_ESCALATION = 58
++const SPAN_ALIAS = 59
++const SPAN_BINDING = 60
+ 
+ state issueToken = 0
+ state issueReason = 0
+@@ -238,6 +264,10 @@
+ }
+ 
+ fn describeSuggestion() {
++    if issueReason == MEASURE_ERROR {
++        append(writeText(output, used, "Use compatible units. If you mean the raw seconds or radians, cast with real(x) or double(x)."))
++        return
++    }
+     if issueSuggestion == 0 {
+         return
+     }
+@@ -255,6 +285,14 @@
+ }
+ 
+ fn describeIssue() {
++    if issueReason == MEASURE_ERROR {
++        append(writeText(output, used, "Incompatible units. Expected "))
++        printMeasure(issueExpected)
++        append(writeText(output, used, ", got "))
++        printMeasure(issueActual)
++        put(46)
++        return
++    }
+     if issueReason == NAME_MISSING || issueReason == PARAM_MISSING {
+         if issueReason == NAME_MISSING {
+             append(writeText(output, used, "Unknown name "))
+@@ -268,6 +306,105 @@
+     else if issueReason == KEYWORD_AS_NAME {
+         issueName(issueToken)
+         append(writeText(output, used, " is a keyword. Choose another name."))
++    }
++    else if issueReason == SPAN_PUBLIC {
++        append(writeText(output, used, "Only private functions can take a buffer parameter. Pass the buffer from a public wrapper."))
++    }
++    else if issueReason == SPAN_FORMAT {
++        append(writeText(output, used, "Use an unsized parameter such as values: real[]. Its length comes from the caller."))
++    }
++    else if issueReason == SPAN_SOURCE {
++        append(writeText(output, used, "Pass a fixed "))
++        if issueExpected == SPAN_BYTE {
++            append(writeText(output, used, "byte"))
++        } else {
++            printedType(-issueExpected)
++        }
++        append(writeText(output, used, " buffer or a matching buffer parameter."))
++    }
++    else if issueReason == SPAN_RETURN {
++        append(writeText(output, used, "A buffer cannot leave its call. Return one value and store it at the call site."))
++    }
++    else if issueReason == SPAN_ADDRESS {
++        append(writeText(output, used, "A buffer parameter stays in its call. Read an element or its .len, or pass it to another private function."))
++    }
++    else if issueReason == SPAN_WRITE {
++        append(writeText(output, used, "Buffer parameters are read-only by default. To change elements, use a mut buffer parameter."))
++    }
++    else if issueReason == SPAN_BINDING {
++        append(writeText(output, used, "Cannot replace a buffer parameter or its length. Write an indexed element instead."))
++    }
++    else if issueReason == SPAN_MUT_TYPE {
++        append(writeText(output, used, "Use mut before a buffer type such as mut int[]."))
++    }
++    else if issueReason == SPAN_ESCALATION {
++        append(writeText(output, used, "A read-only buffer cannot supply a mut parameter."))
++    }
++    else if issueReason == SPAN_ALIAS {
++        append(writeText(output, used, "A writable argument must be separate from "))
++        issueName(issueExpected)
++        append(writeText(output, used, ". Use different buffers or provably disjoint ranges."))
++    }
++    else if issueReason == SPAN_BOUNDS {
++        append(writeText(output, used, "A buffer range needs 0 <= start <= end <= length. The end is excluded."))
++    }
++    else if issueReason == SPAN_NEGATIVE {
++        append(writeText(output, used, "A buffer index must be zero or greater."))
++    }
++    else if issueReason == MEMBER_INDEX {
++        append(writeText(output, used, "The row index is already available as .index inside each. Choose a different member name."))
++    }
++    else if issueReason == MEMBER_DUPLICATE {
++        append(writeText(output, used, "Duplicate member "))
++        issueName(issueToken)
++        put(46)
++    }
++    else if issueReason == MEMBER_EMPTY {
++        append(writeText(output, used, "Declare at least one member with a scalar type."))
++    }
++    else if issueReason == STRUCT_RESERVED {
++        append(writeText(output, used, "Choose a struct name distinct from a storage type."))
++    }
++    else if issueReason == STRUCT_REQUIRED {
++        append(writeText(output, used, "Expected a struct type. Declare struct "))
++        issueName(issueToken)
++        append(writeText(output, used, " before the field."))
++    }
++    else if issueReason == STRUCT_MEMBER {
++        issueName(issueExpected)
++        append(writeText(output, used, " has no member "))
++        issueName(issueToken)
++        put(46)
++    }
++    else if issueReason == FIELD_LENGTH {
++        append(writeText(output, used, "A field needs a positive constant row count, as in field swarm: Particle[64]."))
++    }
++    else if issueReason == RECORD_LABEL {
++        append(writeText(output, used, "Name each member in the constructor, as in Point(x: 2, y: 3)."))
++    }
++    else if issueReason == RECORD_TWICE {
++        append(writeText(output, used, "Member supplied twice: "))
++        issueName(issueExpected)
++        put(46)
++    }
++    else if issueReason == RECORD_MISSING {
++        append(writeText(output, used, "Missing a value for member "))
++        issueName(issueExpected)
++        put(46)
++    }
++    else if issueReason == RECORD_ANONYMOUS {
++        append(writeText(output, used, "Read a member or declare a named struct before copying the whole row."))
++    }
++    else if issueReason == RECORD_EXPECTED {
++        append(writeText(output, used, "Expected a value of type "))
++        issueName(issueExpected)
++        put(46)
++    }
++    else if issueReason == RECORD_CONTEXT {
++        append(writeText(output, used, "Use a whole record in a local binding or row assignment. Select a member for a scalar expression."))
++    }
++    else if issueReason == RECORD_ASSIGN {
++        append(writeText(output, used, "Assign a whole record to a mutable variable or a named field row using =."))
+     }
+     else if issueReason == FIELD_BYTE {
+         append(writeText(output, used, "A field column takes int, bool, real or double. Use a separate byte buffer for packed data."))
 --- a/compiler/engine/dynamic.vey
 +++ b/compiler/engine/dynamic.vey
 @@ -10,7 +10,9 @@
@@ -159,7 +582,7 @@
  fn openDynamic(idx: int, first: int, end: int, dynamicEnd: bool) {
 -    if nativeCode || optimizeLevel < 2 || first < 0 || checkingKernel ||
 +    if (nativeCode && (!dynamicEnd || !eventReady() || traceActive ||
-+            capturedBound[(idx + 1) & 1].input < 0)) ||
++                capturedBound[(idx + 1) & 1].input < 0)) ||
 +        optimizeLevel < 2 || first < 0 || checkingKernel ||
          rangeBody || end - first < 16 {
          return
@@ -182,6 +605,106 @@
      }
      if !vectorReduction(action) {
          return false
+--- a/compiler/engine/expressions.vey
++++ b/compiler/engine/expressions.vey
+@@ -42,6 +42,9 @@
+ fn literal(spot: int, hint: int, value: double) -> int {
+     let q = node(NUM, spot, 0, 0, 0, hint)
+     tree[q].value = value
++    if hasMeasures[0] {
++        nodeMeasure[q] = MEASURE_ONE
++    }
+     return q
+ }
+ 
+@@ -144,7 +147,11 @@
+             value = value * 3.141592653589793f64 / 180
+         }
+     }
+-    return literal(t, hint, value)
++    let result = literal(t, hint, value)
++    if i < end && (source[i] == 115 || source[i] == 109 || source[i] == 100) {
++        nodeMeasure[result] = source[i] == 100 ? MEASURE_ANGLE : MEASURE_TIME
++    }
++    return result
+ }
+ 
+ fn rank(op: int) -> int {
+@@ -274,6 +281,9 @@
+         let s = lookup(t)
+         if s == 0 {
+             return missingName(t, true)
++        }
++        if symbol[s].kind == STRUCT && parens && input == 0 {
++            return constructor(t, s)
+         }
+         if symbol[s].kind != FN {
+             return explainAt(TYPE, site, CALL_REQUIRED)
+@@ -313,6 +323,11 @@
+             } else if named {
+                 return fail(ARITY)
+             }
++            if intrinsic == 0 && arg < routine[id].arity &&
++                param[routine[id].first + arg].ty < 0 && peek() == WORD &&
++                sequenceKind(lookup(cursor)) {
++                return explainAt(TYPE, cursor, SPAN_SOURCE, spanElement(param[routine[id].first + arg].ty))
++            }
+             let item = expression(0)
+             if failure != 0 {
+                 return 0
+@@ -398,6 +413,12 @@
+     if (kind == BUFFER || kind == TENSOR) && peek() != 46 && peek() != 91 {
+         return node(STORAGE_REF, t, s, 0, 0, VOID)
+     }
++    if kind == RECORD_LOCAL {
++        return recordReference(t, s)
++    }
++    if kind == SPAN {
++        return spanReference(t, s)
++    }
+     if kind == CURVE {
+         return curveReference(t, s)
+     }
+@@ -424,12 +445,19 @@
+     }
+     let home = symbol[s].home
+     if kind == CONST {
+-        return literal(t, symbol[s].ty, symbol[s].value)
++        let q = literal(t, symbol[s].ty, symbol[s].value)
++        if hasMeasures[0] {
++            nodeMeasure[q] = nameMeasure[s]
++        }
++        return q
+     }
+     if kind == LOCAL || kind == STATE {
+         return node(READ, t, s, 0, 0, symbol[s].ty)
+     }
+     if kind == ROW {
++        if peek() != 46 {
++            return recordRow(t, symbol[s].width, node(READ, t, s, 0, 0, INT))
++        }
+         need(46)
+         let key = name()
+         let i = tok[key].start
+@@ -453,12 +481,18 @@
+     }
+     need(91)
+     let idx = expression(0)
++    if kind == BUFFER && eat(RANGE) {
++        return spanWindow(t, s, idx)
++    }
+     if peek() == 44 {
+         return fail(TYPE)
+     }
+     need(93)
+     var col = home
+     if kind == FIELD {
++        if peek() != 46 {
++            return recordRow(t, s, idx)
++        }
+         need(46)
+         col = member(s, name())
+     }
 --- a/compiler/engine/guardloops.vey
 +++ b/compiler/engine/guardloops.vey
 @@ -30,6 +30,7 @@
@@ -234,11 +757,331 @@
          }
          let low = filterIndependent ? filterArm : guardStart
          let high = filterIndependent ? filterEnd : guardStop
+--- /dev/null
++++ b/compiler/engine/localrecords.vey
+@@ -0,0 +1,264 @@
++// A local record is a group of typed scalar slots. A whole-row read
++// snapshots one checked index. A write stages every component before
++// touching its destination. No address or public record ABI is needed.
++const RECORD_LOCAL = 404
++const RECORD_SLOT = 405
++const RECORD_ROW = 444
++const RECORD_COPY = 445
++const RECORD_FORM = 446
++
++fn aggregate(q: int) -> bool =
++    tree[q].tag == RECORD_ROW || tree[q].tag == RECORD_COPY || tree[q].tag == RECORD_FORM
++
++// All declarations went through fieldLayout. Each member is a name, a
++// colon and one scalar, followed by a comma unless it is the last one.
++fn memberKey(layout: int, n: int) -> int = symbol[layout].home + 1 + 4 * n
++
++fn propertyType(layout: int, n: int) -> int {
++    let saved = cursor
++    cursor = memberKey(layout, n) + 2
++    let ty = scalar(false)
++    cursor = saved
++    return ty
++}
++
++fn memberNumber(layout: int, prop: int) -> int {
++    for i in 0..symbol[layout].width {
++        if same(prop, memberKey(layout, i)) {
++            return i
++        }
++    }
++    return explainAt(UNKNOWN, prop, STRUCT_MEMBER, symbol[layout].key)
++}
++
++fn constructor(t: int, layout: int) -> int {
++    let width = symbol[layout].width
++    if width > ARITY_LIMIT {
++        return failAt(LIMIT, t)
++    }
++    var first = 0
++    var last = 0
++    while failure == 0 && peek() != 41 {
++        if peek() != WORD || tok[cursor + 1].kind != 58 {
++            return explainAt(ARITY, cursor, RECORD_LABEL)
++        }
++        let prop = name()
++        need(58)
++        let slot = memberNumber(layout, prop)
++        let value = expression(0)
++        if failure != 0 {
++            return 0
++        }
++        tree[value].argument = slot
++        if first == 0 {
++            first = value
++        } else {
++            tree[last].next = value
++        }
++        last = value
++        if !eat(44) {
++            break
++        }
++    }
++    need(41)
++    // Nested calls have finished parsing before we reuse the label table.
++    for j in 0..width {
++        ordered[j] = 0
++    }
++    var item = first
++    while item != 0 {
++        let n = tree[item].argument
++        if ordered[n] != 0 {
++            return explainAt(ARITY, tree[item].spot, RECORD_TWICE, memberKey(layout, n))
++        }
++        ordered[n] = item
++        item = tree[item].next
++    }
++    for j in 0..width {
++        if ordered[j] == 0 {
++            return explainAt(ARITY, t, RECORD_MISSING, memberKey(layout, j))
++        }
++    }
++    return node(RECORD_FORM, t, first, 0, layout, VOID)
++}
++
++fn recordReference(t: int, s: int) -> int {
++    let layout = symbol[s].home
++    if !eat(46) {
++        return node(RECORD_COPY, t, s, 0, layout, VOID)
++    }
++    let at = name()
++    let slot = s + 1 + memberNumber(layout, at)
++    if failure != 0 {
++        return 0
++    }
++    return node(READ, at, slot, 0, 0, symbol[slot].ty)
++}
++
++fn recordRow(t: int, owner: int, index: int) -> int {
++    let layout = int(symbol[owner].value)
++    if layout <= 0 {
++        return explainAt(TYPE, t, RECORD_ANONYMOUS)
++    }
++    return node(RECORD_ROW, t, index, owner, layout, VOID)
++}
++
++fn validateRecord(q: int, required: int) {
++    if !aggregate(q) {
++        explainAt(TYPE, tree[q].spot, RECORD_EXPECTED, symbol[required].key)
++        return
++    }
++    let layout = tree[q].z
++    if required != 0 && layout != required {
++        explainAt(TYPE, tree[q].spot, RECORD_EXPECTED, symbol[required].key)
++        return
++    }
++    if tree[q].tag == RECORD_ROW {
++        checkIndex(tree[q].x, column[symbol[tree[q].y].home].count)
++    }
++    if tree[q].tag == RECORD_FORM {
++        var item = tree[q].x
++        while item != 0 && failure == 0 {
++            checkValue(item, propertyType(layout, tree[item].argument))
++            item = tree[item].next
++        }
++    }
++}
++
++fn capturedIndex(q: int) -> int {
++    let col = symbol[tree[q].y].home
++    let idx = checkedIndex(tree[q].x, column[col].count, col)
++    if nativeCode {
++        return idx
++    }
++    let slot = allocate(INT)
++    localSet(slot)
++    return slot
++}
++
++fn stageRecord(q: int) -> int {
++    let layout = tree[q].z
++    let width = symbol[layout].width
++    if locals > LOCAL_LIMIT - width {
++        return failAt(LIMIT, tree[q].spot)
++    }
++    let first = locals
++    for i in 0..width {
++        allocate(propertyType(layout, i))
++    }
++    if checkingTrial || failure != 0 {
++        return first
++    }
++    if tree[q].tag == RECORD_FORM {
++        var item = tree[q].x
++        while item != 0 && failure == 0 {
++            writeLocal(first + tree[item].argument, emit(item))
++            item = tree[item].next
++        }
++    } else if tree[q].tag == RECORD_COPY {
++        for j in 0..width {
++            writeLocal(first + j, readLocal(symbol[tree[q].x + 1 + j].home))
++        }
++    } else {
++        let idx = capturedIndex(q)
++        for j in 0..width {
++            let col = symbol[tree[q].y].home + j
++            if !nativeCode {
++                localGet(idx)
++                wasmAddress(col, true)
++            }
++            writeLocal(first + j, loadCell(col, idx))
++        }
++    }
++    return first
++}
++
++// The scope contains one public spelling followed by private scalar slots.
++// Slots are resolved via the owner, never inserted into the name hash table.
++// Their owner link is used for debugger display and scope exit.
++fn recordBinding(key: int, layout: int, q: int, mutable: bool) {
++    if checkingKernel {
++        failAt(GPU_VALUE, key)
++        return
++    }
++    validateRecord(q, layout)
++    if failure != 0 {
++        return
++    }
++    let owner = tree[q].z
++    let width = symbol[owner].width
++    if symbols + 1 + width >= NAME_LIMIT {
++        failAt(LIMIT, key)
++        return
++    }
++    stopLoopPlans()
++    forgetFlow()
++    let first = stageRecord(q)
++    let id = bind(key, RECORD_LOCAL, VOID, owner, mutable)
++    if failure != 0 {
++        return
++    }
++    symbol[id].width = width
++    for i in 0..width {
++        symbols += 1
++        symbol[symbols].kind = RECORD_SLOT
++        symbol[symbols].key = key
++        symbol[symbols].home = first + i
++        symbol[symbols].link = id
++        symbol[symbols].ty = localType[first + i]
++        symbol[symbols].width = memberKey(owner, i)
++        symbol[symbols].mutable = mutable
++        if hasMeasures[0] {
++            // These private slots bypass bind(). Never inherit a fact
++            // from a previous function, statement or compiler invocation.
++            nameMeasure[symbols] = 0
++            if !mutable && tree[q].tag == RECORD_COPY {
++                nameMeasure[symbols] = nameMeasure[tree[q].x + 1 + i]
++            }
++        }
++    }
++    if hasMeasures[0] && !mutable && tree[q].tag == RECORD_FORM {
++        var item = tree[q].x
++        while item != 0 {
++            nameMeasure[id + 1 + tree[item].argument] = nodeMeasure[item]
++            item = tree[item].next
++        }
++    }
++}
++
++fn recordWrite(q: int, op: int) {
++    if checkingKernel || op != 61 || tree[q].tag == RECORD_FORM ||
++        tree[q].tag == RECORD_COPY && !symbol[tree[q].x].mutable {
++        explainAt(IMMUTABLE, tree[q].spot, RECORD_ASSIGN)
++        return
++    }
++    let rhs = expression(0)
++    if failure != 0 {
++        return
++    }
++    validateRecord(q, 0)
++    validateRecord(rhs, tree[q].z)
++    if failure != 0 || checkingTrial {
++        return
++    }
++    stopLoopPlans()
++    forgetFlow()
++    let row = tree[q].tag == RECORD_ROW
++    let idx = row ? capturedIndex(q) : 0
++    let first = stageRecord(rhs)
++    if failure != 0 {
++        return
++    }
++    for i in 0..symbol[tree[q].z].width {
++        if row {
++            let col = symbol[tree[q].y].home + i
++            if !nativeCode {
++                localGet(idx)
++                wasmAddress(col, true)
++            }
++            storeCell(col, idx, readLocal(first + i))
++        } else {
++            writeLocal(symbol[tree[q].x + 1 + i].home, readLocal(first + i))
++        }
++    }
++}
 --- a/compiler/engine/lower.vey
 +++ b/compiler/engine/lower.vey
-@@ -391,7 +391,14 @@
+@@ -251,10 +251,19 @@
+     let id = tree[q].y
+     let n = routine[id].arity
+     let first = routine[id].first
+-    let reorder = tree[q].z != 0
++    let lengths = parameterSlots(id) > n
++    let reorder = lengths || tree[q].z != 0
+     var item = tree[q].x
+     var count = 0
+     while item != 0 && failure == 0 {
++        if tree[item].tag == SPAN_WINDOW {
++            prepareWindow(item)
++        }
++        if tree[item].tag == STORAGE_REF || tree[item].tag == SPAN_WINDOW {
++            item = tree[item].next
++            count += 1
++            continue
++        }
+         let value = emit(item)
+         if nativeCode {
+             tree[item].temporary = value
+@@ -300,7 +309,9 @@
+                 put(44)
+             }
+             let arg = ordered[j]
+-            if arg != 0 {
++            if param[first + j].ty < 0 {
++                spanPart(arg, false)
++            } else if arg != 0 {
+                 if nativeCode {
+                     reg(tree[arg].temporary)
+                 }
+@@ -316,6 +327,16 @@
+                 }
+             }
+         }
++        if lengths {
++            for j in 0..n {
++                if param[first + j].ty < 0 {
++                    if nativeCode {
++                        put(44)
++                    }
++                    spanPart(ordered[j], true)
++                }
++            }
++        }
+         if nativeCode {
+             append(writeText(output, used, ");"))
+             if site {
+@@ -390,8 +411,18 @@
+     if tag == MASK_BIT {
          return readBit(q)
      }
++    if tag == SPAN_INDEX || tag == SPAN_LENGTH {
++        return spanRead(q)
++    }
      if tag == LOAD {
 -        return loadCell(y, addressOf(q))
 +        if reuseCellValue(q) {
@@ -254,16 +1097,16 @@
          return emitCall(q)
 --- a/compiler/engine/main.vey
 +++ b/compiler/engine/main.vey
-@@ -24,6 +24,20 @@
+@@ -24,7 +24,22 @@
  // target 6 writes a stateful C library and header split by headerOffset().
  // target 7 keeps a detachable manifest for the exact stripped Wasm build.
  pub fn compile(length: int, target: int, maximum: int) -> int {
 +    cellDisabled = false
 +    cellEmitted = false
 +    let size = compilePass(length, target, maximum)
-+    // An extra Wasm local or a changed local encoding must not reduce
-+    // source capacity. The original source prefix is immutable. A single
-+    // fresh pass can recover a limit failure without any forwarded value.
++    // An extra Wasm local, changed encoding or a native cell prefix must
++    // not reduce source capacity. Retry the immutable input once without
++    // either optional cell rewrite if it exhausts a compiler limit.
 +    if size == -LIMIT && cellEmitted {
 +        cellDisabled = true
 +        return compilePass(length, target, maximum)
@@ -273,8 +1116,197 @@
 +
 +fn compilePass(length: int, target: int, maximum: int) -> int {
      resetIssue()
++    hasMeasures[0] = false
      resetFaults()
      failure = 0
+     location = 0
+--- /dev/null
++++ b/compiler/engine/measures.vey
+@@ -0,0 +1,184 @@
++// Optional static facts for the existing seconds, milliseconds and degree
++// literals. No value type, function signature or runtime representation
++// depends on these facts. Zero means unknown. A plain number can take the
++// unit of an additive neighbour and acts as a scale in a product.
++// Module state names are exported. Keep this compiler-only flag in a
++// private cell so the WebAssembly export surface stays exactly the same.
++buffer hasMeasures: bool[1]
++buffer nodeMeasure: byte[TREE_LIMIT]
++buffer nameMeasure: byte[NAME_LIMIT]
++buffer curveTimeMeasure: byte[2048]
++buffer curveValueMeasure: byte[2048]
++
++const MEASURE_ERROR = 2810
++const MEASURE_ONE = 113
++const MEASURE_TIME = MEASURE_ONE + 15
++const MEASURE_ANGLE = MEASURE_ONE + 1
++
++// One byte holds 1 + (time + 7) * 15 + angle + 7. Drop the fact on
++// overflow rather than letting an angle carry into the time exponent.
++fn timePower(u: int) -> int = (u - 1) / 15 - 7
++fn anglePower(u: int) -> int = (u - 1) % 15 - 7
++
++fn measuredProduct(a: int, b: int, divide: bool) -> int {
++    if a == 0 || b == 0 {
++        return 0
++    }
++    let sign = divide ? -1 : 1
++    let time = timePower(a) + sign * timePower(b)
++    let angle = anglePower(a) + sign * anglePower(b)
++    if abs(time) > 7 || abs(angle) > 7 {
++        return 0
++    }
++    return MEASURE_ONE + time * 15 + angle
++}
++
++fn printPower(v: int) {
++    if v != 1 {
++        put(94)
++        if v < 0 {
++            put(45)
++        }
++        decimal(abs(v))
++    }
++}
++
++fn printMeasure(u: int) {
++    if u == MEASURE_ONE {
++        append(writeText(output, used, "a plain number"))
++    } else if u == MEASURE_TIME {
++        append(writeText(output, used, "time (s or ms)"))
++    } else if u == MEASURE_ANGLE {
++        append(writeText(output, used, "angle (deg)"))
++    } else {
++        let t = timePower(u)
++        let a = anglePower(u)
++        if t != 0 {
++            put(115)
++            printPower(t)
++        }
++        if a != 0 {
++            if t != 0 {
++                put(32)
++            }
++            append(writeText(output, used, "rad"))
++            printPower(a)
++        }
++    }
++}
++
++fn sameMeasure(a: int, b: int, t: int) -> int {
++    if a == b {
++        return a
++    }
++    if a == MEASURE_ONE {
++        return b
++    }
++    if b == MEASURE_ONE {
++        return a
++    }
++    if a == 0 || b == 0 {
++        return a + b
++    }
++    return explainAt(TYPE, t, MEASURE_ERROR, a, b)
++}
++
++fn requireMeasure(operand: int, expected: int) {
++    let actual = nodeMeasure[operand]
++    if actual != 0 && actual != MEASURE_ONE && actual != expected {
++        explainAt(TYPE, tree[operand].spot, MEASURE_ERROR, expected, actual)
++    }
++}
++
++// Called after the ordinary scalar checker has validated all children.
++// A node may contain a symbol, a column, a function ID or a token instead
++// of a child index. Only read the operands of an explicitly supported tag.
++fn expressionMeasure(q: int) -> int {
++    let op = tree[q].tag
++    let x = tree[q].x
++    let y = tree[q].y
++    let z = tree[q].z
++    let t = tree[q].spot
++    if op == NUM {
++        return nodeMeasure[q]
++    }
++    if op == READ {
++        return nameMeasure[x]
++    }
++    if op >= CAST_INT && op <= CAST_DOUBLE {
++        return MEASURE_ONE
++    }
++    if op == NEG || op == POS || op == ABS || op >= FLOOR && op <= ROUND || op == FRACT {
++        return nodeMeasure[x]
++    }
++    if op == 43 || op == 45 || op == MIN || op == MAX {
++        return sameMeasure(nodeMeasure[x], nodeMeasure[y], t)
++    }
++    if compare(op) {
++        sameMeasure(nodeMeasure[x], nodeMeasure[y], t)
++        return 0
++    }
++    if op == 42 || op == 47 {
++        return measuredProduct(nodeMeasure[x], nodeMeasure[y], op == 47)
++    }
++    if op == SQR {
++        return measuredProduct(nodeMeasure[x], nodeMeasure[x], false)
++    }
++    if op == SQRT {
++        let u = nodeMeasure[x]
++        if u != 0 && timePower(u) % 2 == 0 && anglePower(u) % 2 == 0 {
++            return MEASURE_ONE + (u - MEASURE_ONE) / 2
++        }
++        return 0
++    }
++    if op == CLAMP || op == MIX {
++        let u = sameMeasure(nodeMeasure[x], nodeMeasure[y], t)
++        if op == CLAMP {
++            return sameMeasure(u, nodeMeasure[z], t)
++        }
++        requireMeasure(z, MEASURE_ONE)
++        return u
++    }
++    if op == SIN || op == COS || op == TAN {
++        requireMeasure(x, MEASURE_ANGLE)
++        return MEASURE_ONE
++    }
++    if op == ATAN2 {
++        let u = sameMeasure(nodeMeasure[x], nodeMeasure[y], t)
++        return u == 0 || u == MEASURE_ONE ? MEASURE_ONE : MEASURE_ANGLE
++    }
++    // Never invent a unit from an unmarked inverse-trig expression. An
++    // unrelated suffixed literal must not change its type or validity.
++    if op == ASIN || op == ACOS || op == ATAN || op == SMOOTH || op == SAT {
++        requireMeasure(x, MEASURE_ONE)
++        return MEASURE_ONE
++    }
++    if op == CALL && routine[y].motion != 0 {
++        requireMeasure(x, MEASURE_TIME)
++        let motionCode = routine[y].motion - 1
++        let u = curveValueMeasure[motionCode / 2]
++        if motionCode % 2 == 0 || u == 0 || u == MEASURE_ONE {
++            return u
++        }
++        return measuredProduct(u, MEASURE_TIME, true)
++    }
++    if op == CHOOSE {
++        return sameMeasure(nodeMeasure[y], nodeMeasure[z], tree[z].spot)
++    }
++    if op == MATCH {
++        var result = 0
++        var arm = y
++        while arm != 0 && failure == 0 {
++            let pattern = tree[arm].x
++            let value = tree[arm].y
++            if pattern != 0 {
++                sameMeasure(nodeMeasure[x], nodeMeasure[pattern], tree[pattern].spot)
++            }
++            result = arm == y ? nodeMeasure[value] :
++            sameMeasure(result, nodeMeasure[value], tree[value].spot)
++            arm = tree[arm].next
++        }
++        return result
++    }
++    return 0
++}
 --- a/compiler/engine/nativevectors.vey
 +++ b/compiler/engine/nativevectors.vey
 @@ -387,3 +387,180 @@
@@ -343,8 +1375,8 @@
 +            !compare(vTerm[y].op) && !compare(vTerm[z].op)
 +    }
 +    return !compare(vTerm[x].op) && !compare(vTerm[y].op) && (compare(op) ||
-+        op == MIN || op == MAX || op == 43 || op == 45 || op == 42 ||
-+        op == 38 || op == 124 || op == 94)
++            op == MIN || op == MAX || op == 43 || op == 45 || op == 42 ||
++            op == 38 || op == 124 || op == 94)
 +}
 +
 +fn cellCValue(id: int) {
@@ -460,12 +1492,29 @@
 +}
 --- a/compiler/engine/optimizer.vey
 +++ b/compiler/engine/optimizer.vey
-@@ -40,6 +40,12 @@
-     }
+@@ -23,7 +23,9 @@
+ fn scalarProofs() -> bool =
+     optimizeLevel > 0 && meterBudget == 0 && !checkingTrial && failure == 0
+ 
+-fn optimizerStart() {
++// Whole-row updates preserve statement order. Close speculative loop
++// plans without resetting short-range expansion or earlier proof reports.
++fn stopLoopPlans() {
+     fpDepth = 0
+     repeatHeader = 0
+     repeatPhase = 0
+@@ -33,13 +35,13 @@
+     clipDepth = 0
+     lagDepth = 0
+     lagFrame = -1
+-    if reportOptimizations {
+-        optKinds[running] = 0
+-        optKindsHigh[running] = 0
+-        optKindsExtra[running] = 0
+-    }
      guardDepth = 0
      rememberChecks = false
 +    cellConsumer = -1
-+    cellRegister = -1
 +    cellCapture = 0
 +    cellCount = 0
 +    cellSelected = -1
@@ -473,7 +1522,25 @@
      vectorDepth = 0
      countDepth = 0
      sweepDepth = 0
-@@ -377,7 +383,9 @@
+@@ -48,6 +50,17 @@
+     shiftNext = -1
+     shiftWhile = -1
+     rangeFactDepth = 0
++    cursorChecks = 0
++}
++
++fn optimizerStart() {
++    stopLoopPlans()
++    cellRegister = -1
++    if reportOptimizations {
++        optKinds[running] = 0
++        optKindsHigh[running] = 0
++        optKindsExtra[running] = 0
++    }
+     shortDepth = 0
+     shortBudget = 1024
+     optFlow = 1
+@@ -377,7 +390,9 @@
  }
  
  fn describeExtraOptimization(kind: int) {
@@ -484,7 +1551,19 @@
          append(writeText(output, used, "native-affine-neighbours"))
      } else if kind == EXTRA_PREFIX {
          append(writeText(output, used, "native-modular-prefix"))
-@@ -439,6 +447,9 @@
+@@ -407,7 +422,10 @@
+ }
+ 
+ fn describeExtendedOptimization(kind: int) {
+-    if kind == MORE_DIRECT_CALL {
++    if kind == MORE_REVERSE {
++        append(writeText(output, used, "native-reverse-groups"))
++    }
++    else if kind == MORE_DIRECT_CALL {
+         append(writeText(output, used, "native-direct-entry"))
+     }
+     else if kind == MORE_GROUPED_KEYS {
+@@ -439,6 +457,9 @@
      }
      else if kind == MORE_STORE_SELECT {
          append(writeText(output, used, "conditional-select"))
@@ -494,6 +1573,441 @@
      }
      else if kind == MORE_CLIPPED_COUNTER {
          append(writeText(output, used, "clipped-counter"))
+--- a/compiler/engine/order
++++ b/compiler/engine/order
+@@ -7,6 +7,7 @@
+ pipes
+ expressions
+ types
++measures
+ optimizer
+ scalarupdates
+ clipped
+@@ -44,6 +45,7 @@
+ extrema
+ facts
+ sweeps
++reverse
+ descent
+ ascending
+ guards
+@@ -69,6 +71,8 @@
+ forward
+ literals
+ fill
++records
++localrecords
+ declarations
+ wasm
+ c
+@@ -115,4 +119,6 @@
+ focus
+ focusdigest
+ focusedits
++spans
++spanwrites
+ main
+--- /dev/null
++++ b/compiler/engine/records.vey
+@@ -0,0 +1,115 @@
++// "struct" is contextual. No value or function loses its old name.
++// A declaration stores a token cursor and member count on an ordinary
++// compile-time symbol. Only field instances allocate storage or host names.
++const STRUCT = 403
++
++fn structTag(t: int) -> bool =
++    t > 0 && t + 2 < total && tok[t].kind == WORD &&
++    tok[t + 1].kind == WORD && tok[t + 2].kind == 123 &&
++    tokenLength(t) == 6 && textAt(source, tok[t].start, "struct")
++
++fn scalarSpelling(t: int) -> bool {
++    let n = tokenLength(t)
++    let p = tok[t].start
++    return n == 3 && (textAt(source, p, "f32") || textAt(source, p, "f64") ||
++            textAt(source, p, "i32")) ||
++        n == 4 && (textAt(source, p, "byte") || textAt(source, p, "void"))
++}
++
++// Both spellings share one layout check. A member always consists of
++// name, colon and scalar type. Between members there is exactly one comma.
++// Comments, whitespace and line breaks do not occupy tokens.
++fn fieldLayout(key: int, count: int, verified: bool) -> int {
++    need(123)
++    let start = cursor
++    var width = 0
++    while failure == 0 && peek() != 125 {
++        let prop = name()
++        if width == COLUMN_LIMIT {
++            return failAt(LIMIT, prop)
++        }
++        if !verified {
++            if tokenLength(prop) == 5 && textAt(source, tok[prop].start, "index") {
++                return explainAt(DUPLICATE, prop, MEMBER_INDEX)
++            }
++            for i in 0..width {
++                if same(prop, start + i * 4) {
++                    return explainAt(DUPLICATE, prop, MEMBER_DUPLICATE)
++                }
++            }
++        }
++        need(58)
++        if peek() == WORD && tokenLength(cursor) == 4 &&
++            textAt(source, tok[cursor].start, "byte") {
++            return explainAt(TYPE, cursor, FIELD_BYTE)
++        }
++        let ty = scalar(false)
++        if count > 0 {
++            addColumn(prop, ty, count, false)
++        }
++        width += 1
++        if !eat(44) {
++            break
++        }
++    }
++    if width == 0 {
++        return explainAt(SYNTAX, key, MEMBER_EMPTY)
++    }
++    need(125)
++    return width
++}
++
++fn structDeclaration() {
++    cursor += 1
++    let key = name()
++    if scalarSpelling(key) {
++        explainAt(DUPLICATE, key, STRUCT_RESERVED)
++        return
++    }
++    let id = bind(key, STRUCT, VOID, cursor, false)
++    let width = fieldLayout(key, 0, false)
++    if failure == 0 {
++        symbol[id].width = width
++    }
++}
++
++fn structName() -> int {
++    let t = name()
++    let s = lookup(t)
++    if symbol[s].kind != STRUCT {
++        return explainAt(s == 0 ? UNKNOWN : TYPE, t, STRUCT_REQUIRED)
++    }
++    return s
++}
++
++fn declareField(key: int) {
++    let layout = eat(58) ? structName() : 0
++    need(91)
++    if peek() == 93 || peek() == RANGE {
++        explainAt(BOUNDS, key, FIELD_LENGTH)
++        return
++    }
++    let q = constantValue(INT)
++    let count = int(tree[q].value)
++    need(93)
++    if count <= 0 {
++        explainAt(BOUNDS, key, FIELD_LENGTH)
++        return
++    }
++    let s = bind(key, FIELD, INT, columns, false)
++    if failure != 0 {
++        return
++    }
++    let next = cursor
++    if layout != 0 {
++        cursor = symbol[layout].home
++    }
++    let width = fieldLayout(key, count, layout != 0)
++    if layout != 0 {
++        cursor = next
++    }
++    if failure == 0 {
++        symbol[s].width = width
++        symbol[s].value = double(layout)
++    }
++}
+--- /dev/null
++++ b/compiler/engine/reverse.vey
+@@ -0,0 +1,280 @@
++// A descending write may read the same row or a row at or below it.
++// Snapshot all values in one group before the first write. This handles
++// every overlap distance, including zero, without assuming disjointness.
++const MORE_REVERSE = 1 << 15
++const DOWN_GAP = 951
++const DOWN_OFFSET = 952
++const DOWN_AT = 953
++const DOWN_INDEX = 954
++
++fn reverseReady() -> bool =
++    nativeCode && optimizeLevel == 2 && !cellDisabled && scalarProofs() &&
++    !checkingKernel && !planning && !traceActive && !testBuild &&
++    !rangeBody && !scratchPlanning && shortDepth == 0 && afActive == 0
++
++// The ordinary planner takes priority. If it has no static interval, the
++// native path can check the endpoints and distances at loop entry instead.
++fn reverseHeader(q: int) {
++    if !reverseReady() || tree[q].folded || tree[q].action != 0 {
++        return
++    }
++    let op = tree[q].tag
++    if op != GE && op != LE && op != 60 && op != 62 {
++        return
++    }
++    let swapped = op == LE || op == 60
++    let at = swapped ? tree[q].y : tree[q].x
++    let bound = swapped ? tree[q].x : tree[q].y
++    if !sweepLocal(at) || !symbol[tree[at].x].mutable ||
++        tree[bound].ty != INT || tree[bound].action != 0 {
++        return
++    }
++    let strict = op == 60 || op == 62
++    downLimit = -1
++    if tree[bound].folded {
++        downLower = int(tree[bound].value)
++        if downLower < -int(strict) || downLower == 2147483647 {
++            return
++        }
++    } else if sweepLocal(bound) && tree[bound].x != tree[at].x {
++        downLimit = symbol[tree[bound].x].home
++    } else {
++        return
++    }
++    sweepDepth = loopDepth + 1
++    sweepSteps = 0
++    sweepPending = false
++    sweepKey = tree[at].x
++    sweepSlot = symbol[sweepKey].home
++    sweepMode = MORE_REVERSE
++    // Terms start at one. Item zero is private to the pending header.
++    downTerm[0].op = int(strict)
++}
++
++fn reverseDisjoint(col: int) -> bool {
++    if column[col].offset < 0 || column[sweepColumn].offset < 0 {
++        return false
++    }
++    let first = double(column[col].offset)
++    let target = double(column[sweepColumn].offset)
++    return first + double(column[col].count) * 4 <= target ||
++        target + double(column[sweepColumn].count) * 4 <= first
++}
++
++fn reverseRead(index: int, col: int) -> int {
++    if column[col].ty != INT || (col != sweepColumn && !reverseDisjoint(col)) {
++        return 0
++    }
++    if bitRead(index, sweepKey) {
++        return downNode(DOWN_CURRENT, col, 0)
++    }
++    if col != sweepColumn && sweepLocal(index) {
++        return downNode(DOWN_FIXED, col, symbol[tree[index].x].home)
++    }
++    if col != sweepColumn && eventLiteral(index) && tree[index].action == 0 {
++        return downNode(DOWN_AT, col, int(tree[index].value))
++    }
++    let op = tree[index].tag
++    if tree[index].action != 0 || (op != 45 && op != 43) {
++        return 0
++    }
++    let swap = op == 43 && bitRead(tree[index].y, sweepKey)
++    let at = swap ? tree[index].y : tree[index].x
++    let gap = swap ? tree[index].x : tree[index].y
++    if !bitRead(at, sweepKey) {
++        return 0
++    }
++    if op == 45 && sweepLocal(gap) && tree[gap].x != sweepKey {
++        downShifted = true
++        return downNode(DOWN_GAP, col, symbol[tree[gap].x].home)
++    }
++    if eventLiteral(gap) && tree[gap].action == 0 {
++        let amount = op == 45 ? int(tree[gap].value) : -int(tree[gap].value)
++        if amount >= 0 && amount <= column[sweepColumn].count - 4 &&
++            (downLimit >= 0 || amount <= downLower + downTerm[0].op) {
++            downShifted = true
++            return downNode(DOWN_OFFSET, col, amount)
++        }
++    }
++    return 0
++}
++
++// Exact integer loads, wrapping arithmetic, bitwise operations and signed
++// extrema only. No call, mutation, condition, division or trap can be
++// moved ahead of another lane. Every array access gets an endpoint guard.
++fn reverseValue(q: int) -> int {
++    if tree[q].ty != INT || tree[q].action != 0 || downTerms == 23 {
++        return 0
++    }
++    if tree[q].folded {
++        return downNode(NUM, int(tree[q].value), 0)
++    }
++    let x = tree[q].x
++    let y = tree[q].y
++    if sweepLocal(q) {
++        return downNode(x == sweepKey ? DOWN_INDEX : READ, symbol[x].home, 0)
++    }
++    if sweepCell(q) {
++        return reverseRead(x, y)
++    }
++    let op = tree[q].tag
++    if !vectorReduction(op) {
++        return 0
++    }
++    let a = reverseValue(x)
++    let b = reverseValue(y)
++    if a == 0 || b == 0 {
++        return 0
++    }
++    return downNode(op, a, b)
++}
++
++fn reverseStore(left: int, op: int, rhs: int) -> bool {
++    if !reverseReady() || !sweepCell(left) || !bitRead(tree[left].x, sweepKey) ||
++        column[tree[left].y].ty != INT || (op != 61 && !vectorReduction(op - UPDATE)) {
++        return false
++    }
++    sweepColumn = tree[left].y
++    // Do not install an unreachable group for a provably short store.
++    if column[sweepColumn].count < 4 || (downLimit < 0 &&
++            downLower + downTerm[0].op > column[sweepColumn].count - 4) {
++        return false
++    }
++    downRoot = reverseValue(rhs)
++    if downRoot == 0 || !downShifted {
++        return false
++    }
++    if op != 61 {
++        let item = downNode(DOWN_CURRENT, sweepColumn, 0)
++        downRoot = downNode(op - UPDATE, item, downRoot)
++    }
++    return downRoot != 0
++}
++
++fn reverseOperand(i: int) {
++    if downTerm[i].op == DOWN_OFFSET || downTerm[i].op == DOWN_AT {
++        decimal(downTerm[i].y)
++    } else {
++        reg(downTerm[i].y)
++    }
++}
++
++fn reverseTests() {
++    append(writeText(output, used, "U lo=(U)"))
++    if downLimit < 0 {
++        decimal(downLower)
++    } else {
++        reg(downLimit)
++    }
++    if downTerm[0].op != 0 {
++        append(writeText(output, used, "+1u"))
++    }
++    append(writeText(output, used, ",hi=(U)"))
++    reg(sweepSlot)
++    append(writeText(output, used, ";if(hi<"))
++    decimal(column[sweepColumn].count)
++    append(writeText(output, used, "u&&lo<=hi"))
++    for i in 1..=downTerms {
++        let op = downTerm[i].op
++        let col = downTerm[i].x
++        if op == DOWN_CURRENT && col != sweepColumn {
++            append(writeText(output, used, "&&hi<"))
++            decimal(column[col].count)
++            put(117)
++        } else if op == DOWN_GAP || op == DOWN_OFFSET {
++            append(writeText(output, used, "&&(U)"))
++            reverseOperand(i)
++            append(writeText(output, used, "<=lo"))
++            if col != sweepColumn {
++                append(writeText(output, used, "&&hi-(U)"))
++                reverseOperand(i)
++                put(60)
++                decimal(column[col].count)
++                put(117)
++            }
++        } else if op == DOWN_FIXED || op == DOWN_AT {
++            append(writeText(output, used, "&&(U)"))
++            reverseOperand(i)
++            put(60)
++            decimal(column[col].count)
++            put(117)
++        }
++    }
++    append(writeText(output, used, "){\n"))
++}
++
++fn reverseScalar(i: int) {
++    let op = downTerm[i].op
++    let x = downTerm[i].x
++    let y = downTerm[i].y
++    append(writeText(output, used, "I "))
++    cvName(i)
++    put(61)
++    if op == NUM {
++        decimal(x)
++    } else if op == READ {
++        reg(x)
++    } else if op == DOWN_INDEX {
++        append(writeText(output, used, "(I)(base+j)"))
++    } else if op == DOWN_CURRENT || op == DOWN_GAP || op == DOWN_OFFSET ||
++        op == DOWN_FIXED || op == DOWN_AT {
++        put(97)
++        decimal(x)
++        put(91)
++        if op == DOWN_FIXED || op == DOWN_AT {
++            reverseOperand(i)
++        } else {
++            append(writeText(output, used, "base+j"))
++            if op != DOWN_CURRENT {
++                append(writeText(output, used, "-(U)"))
++                reverseOperand(i)
++            }
++        }
++        put(93)
++    } else if op == MIN || op == MAX {
++        if op == MIN {
++            append(writeText(output, used, "low("))
++        } else {
++            append(writeText(output, used, "high("))
++        }
++        cvName(x)
++        put(44)
++        cvName(y)
++        put(41)
++    } else {
++        append(writeText(output, used, "(I)((U)"))
++        cvName(x)
++        put(op)
++        append(writeText(output, used, "(U)"))
++        cvName(y)
++        put(41)
++    }
++    put(59)
++}
++
++fn finishReverse() {
++    if sweepSteps != 2 || !reverseReady() {
++        return
++    }
++    let scalarEnd = used
++    append(writeText(output, used, "\n{\n#if defined(__AVX2__)\nenum{L=16};\n"))
++    append(writeText(output, used, "#elif defined(__SSE2__) || defined(__ARM_NEON)\nenum{L=8};\n#else\nenum{L=4};\n#endif\n"))
++    reverseTests()
++    // Form the group address at pointer width. A wrapping 32-bit lane
++    // expression could force the backend to gather each element.
++    append(writeText(output, used, "size_t base=(size_t)hi+1;while(base>=lo+L){base-=L;I staged[L];for(U j=0;j<L;++j){\n"))
++    for i in 1..=downTerms {
++        reverseScalar(i)
++    }
++    append(writeText(output, used, "staged[j]="))
++    cvName(downRoot)
++    append(writeText(output, used, ";}memcpy(a"))
++    decimal(sweepColumn)
++    append(writeText(output, used, "+base,staged,sizeof staged);}"))
++    reg(sweepSlot)
++    append(writeText(output, used, "=(I)base-1;}}\n"))
++    cLoopPrefix(optLoop[loopDepth - 1].mark, scalarEnd, MORE_REVERSE)
++    if used > scalarEnd {
++        cellEmitted = true
++    }
++}
 --- a/compiler/engine/roundedsums.vey
 +++ b/compiler/engine/roundedsums.vey
 @@ -69,6 +69,53 @@
@@ -563,9 +2077,677 @@
      for i in 0..last {
          let slot = fpStep[i].slot
          if slot < fpIndex && fpLast(slot) == i {
+--- a/compiler/engine/scan.vey
++++ b/compiler/engine/scan.vey
+@@ -267,6 +267,9 @@
+         }
+     }
+     if numberLetter(i) {
++        if source[i] == 115 || source[i] == 109 || source[i] == 100 {
++            hasMeasures[0] = true
++        }
+         if i + 3 <= sourceSize && (textAt(source, i, "f32") || textAt(source, i, "f64") || textAt(source, i, "deg")) {
+             i += 3
+         }
+--- a/compiler/engine/scratch.vey
++++ b/compiler/engine/scratch.vey
+@@ -133,10 +133,7 @@
+             let mark = symbols
+             scope = mark
+             let owner = id < functions ? id : FUNCTION_LIMIT - 1 - (id - functions)
+-            for i in 0..routine[owner].arity {
+-                let p = routine[owner].first + i
+-                bind(param[p].key, LOCAL, param[p].ty, i, false)
+-            }
++            bindParameters(owner, false)
+             while failure == 0 && scratchTag(cursor) {
+                 scratchDeclaration()
+                 cursor = scratchHead(cursor)
+--- /dev/null
++++ b/compiler/engine/spans.vey
+@@ -0,0 +1,513 @@
++// A private helper may take a live view. Readers are the default.
++// A negative parameter type means an element of the corresponding scalar
++// type. Packed bytes have their own storage kind and read as zero-extended int.
++// No declaration of a view adds a persistent or scratch column to the program.
++const SPAN = 402
++const SPAN_INDEX = 441
++const SPAN_LENGTH = 442
++const SPAN_WINDOW = 443
++const SPAN_BYTE = -5
++const WRITE_OFFSET = 8
++
++fn spanWritable(ty: int) -> bool = ty < -WRITE_OFFSET
++
++fn spanElement(ty: int) -> int = spanWritable(ty) ? ty + WRITE_OFFSET : ty
++
++fn parameterType(exposed: bool, key: int) -> int {
++    // Contextual in the parameter type only. An existing name mut keeps
++    // working in all other positions.
++    let write = peek() == WORD && tokenLength(cursor) == 3 &&
++        textAt(source, tok[cursor].start, "mut") && tok[cursor + 1].kind == WORD
++    if write {
++        cursor += 1
++    }
++    let packed = peek() == WORD && tokenLength(cursor) == 4 &&
++        textAt(source, tok[cursor].start, "byte") && tok[cursor + 1].kind == 91
++    let ty = packed ? INT : scalar(false)
++    if packed {
++        cursor += 1
++    }
++    if !eat(91) {
++        return write ? explainAt(TYPE, key, SPAN_MUT_TYPE) : ty
++    }
++    if exposed {
++        return explainAt(TYPE, key, SPAN_PUBLIC)
++    }
++    if !eat(93) || peek() == 61 {
++        return explainAt(TYPE, key, SPAN_FORMAT)
++    }
++    return (packed ? SPAN_BYTE : -ty) - (write ? WRITE_OFFSET : 0)
++}
++
++// Keep source argument ordinals unchanged for labels, defaults and pipes.
++// The hidden lengths follow the ordinary parameters in declaration order.
++fn parameterSlots(id: int) -> int {
++    let count = routine[id].arity
++    if routine[id].exposed {
++        return count
++    }
++    var n = count
++    for i in 0..count {
++        n += int(param[routine[id].first + i].ty < 0)
++    }
++    return n
++}
++
++fn needsSpanMemory() -> bool {
++    for p in 0..parameters {
++        if param[p].ty < 0 {
++            return true
++        }
++    }
++    return false
++}
++
++fn spanShift(s: int) -> int {
++    if symbol[s].kind != SPAN {
++        return column[symbol[s].home].shift
++    }
++    let ty = symbol[s].ty
++    return ty == SPAN_BYTE ? 0 : ty == -DOUBLE ? 3 : 2
++}
++
++fn bindParameters(id: int, normalize: bool) {
++    var length = routine[id].arity
++    for i in 0..routine[id].arity {
++        let p = routine[id].first + i
++        let ty = param[p].ty
++        if ty < 0 {
++            let s = bind(param[p].key, SPAN, spanElement(ty), i, spanWritable(ty))
++            if failure != 0 {
++                return
++            }
++            symbol[s].width = length
++            length += 1
++        } else {
++            bind(param[p].key, LOCAL, ty, i, false)
++            if normalize && ty == BOOL {
++                let value = unary(33, BOOL, BOOL, readLocal(i))
++                writeLocal(i, unary(33, BOOL, BOOL, value))
++            }
++        }
++    }
++}
++
++fn spanReference(t: int, s: int) -> int {
++    var item = 0
++    if eat(46) {
++        let prop = name()
++        if tokenLength(prop) != 3 || !textAt(source, tok[prop].start, "len") {
++            return failAt(UNKNOWN, prop)
++        }
++        item = node(SPAN_LENGTH, t, 0, 0, 0, INT)
++    } else if eat(91) {
++        let index = expression(0)
++        if eat(RANGE) {
++            return spanWindow(t, s, index)
++        }
++        need(93)
++        let ty = symbol[s].ty
++        item = node(SPAN_INDEX, t, index, 0, 0, ty == SPAN_BYTE ? INT : -ty)
++    } else {
++        return node(STORAGE_REF, t, s, 0, 0, VOID)
++    }
++    if failure == 0 {
++        // Keep the lexical binding apart from expression dependencies.
++        tree[item].value = double(s)
++        tree[item].action = -1
++    }
++    return item
++}
++
++// A subrange can only be used as an argument. Keep the two endpoint
++// expressions until lowering so nested calls still run in source order.
++fn spanWindow(t: int, s: int, low: int) -> int {
++    let high = expression(0)
++    need(93)
++    let item = node(SPAN_WINDOW, t, low, high, 0, VOID)
++    if failure == 0 {
++        tree[item].value = double(s)
++        tree[item].action = -1
++    }
++    return item
++}
++
++fn spanSource(item: int) -> int =
++    tree[item].tag == SPAN_WINDOW ? int(tree[item].value) : tree[item].x
++
++fn checkWindow(item: int, s: int) {
++    if tree[item].tag != SPAN_WINDOW {
++        return
++    }
++    let low = tree[item].x
++    let high = tree[item].y
++    checkValue(low, INT)
++    checkValue(high, INT)
++    if failure != 0 {
++        return
++    }
++    let fixed = symbol[s].kind == BUFFER
++    let length = fixed ? column[symbol[s].home].count : 2147418112
++    if tree[low].folded && (tree[low].value < 0 ||
++            tree[low].value > double(length)) {
++        explainAt(BOUNDS, tree[low].spot, SPAN_BOUNDS)
++    }
++    if tree[high].folded && (tree[high].value < 0 ||
++            tree[high].value > double(length) || tree[low].folded &&
++            tree[low].value > tree[high].value) {
++        explainAt(BOUNDS, tree[high].spot, SPAN_BOUNDS)
++    }
++}
++
++fn fixedSource(s: int) -> bool =
++    symbol[s].kind == SPAN || symbol[s].kind == BUFFER && symbol[s].width == 1 &&
++    column[symbol[s].home].flex == 0
++
++fn sourceStorage(s: int) -> int {
++    if symbol[s].kind == SPAN {
++        return symbol[s].ty
++    }
++    let col = symbol[s].home
++    return column[col].shift == 0 ? SPAN_BYTE : -column[col].ty
++}
++
++fn spanArgument(item: int, ty: int) {
++    if tree[item].tag == STORAGE_REF || tree[item].tag == SPAN_WINDOW {
++        let s = spanSource(item)
++        if fixedSource(s) && sourceStorage(s) == spanElement(ty) {
++            if spanWritable(ty) && symbol[s].kind == SPAN && !symbol[s].mutable {
++                explainAt(IMMUTABLE, tree[item].spot, SPAN_ESCALATION)
++                return
++            }
++            checkWindow(item, s)
++            return
++        }
++    }
++    explainAt(TYPE, tree[item].spot, SPAN_SOURCE, spanElement(ty))
++}
++
++// A private C parameter uses the actual element type. Aliases may observe
++// writes through other names, so this pointer must never be declared restrict.
++fn spanPointer(kind: int) {
++    let ty = spanElement(kind)
++    if !spanWritable(kind) {
++        append(writeText(output, used, "const "))
++    }
++    if ty == SPAN_BYTE {
++        append(writeText(output, used, "uint8_t"))
++    } else {
++        cType(-ty)
++    }
++    append(writeText(output, used, " *"))
++}
++
++fn spanOrigin(s: int, length: bool) {
++    let col = symbol[s].home
++    if symbol[s].kind == SPAN {
++        let id = length ? symbol[s].width : col
++        if nativeCode {
++            reg(id)
++        } else {
++            localGet(id)
++        }
++    } else if nativeCode {
++        if length {
++            decimal(column[col].count)
++        } else {
++            put(97)
++            decimal(col)
++        }
++    } else {
++        intLiteral(length ? column[col].count : column[col].offset)
++    }
++}
++
++// The lower and upper endpoints are evaluated once, before the next
++// source argument. Check 0 <= low <= high <= length with unsigned compares.
++// Never form a C pointer before the check. The one-past pointer is valid
++// for an empty suffix and cannot be dereferenced by a checked element read.
++fn windowEndpoint(q: int) -> int {
++    let slot = allocate(INT)
++    writeLocal(slot, emit(q))
++    tree[q].temporary = slot
++    return slot
++}
++
++// Window endpoints allow equality. Element reads require a strict upper
++// bound and arrive on the Wasm operand stack. In both cases the trace and
++// the access reuse the same value. Neither reevaluates an index expression.
++fn spanCheck(s: int, t: int, value: int, upper: int, endpoint: bool = true) {
++    if nativeCode {
++        nativeMayTrap = true
++        append(writeText(output, used, "if((U)"))
++        reg(value)
++        put(62)
++        if !endpoint {
++            put(61)
++        }
++        append(writeText(output, used, "(U)"))
++        if upper >= 0 {
++            reg(upper)
++        } else {
++            spanOrigin(s, true)
++        }
++        put(41)
++        if libraryBuild {
++            libraryTrap(1, t)
++        } else {
++            append(writeText(output, used, "stop(1);"))
++        }
++        return
++    }
++    if endpoint {
++        localGet(value)
++    } else {
++        put(0x22)
++        unsigned(value)
++    }
++    if upper >= 0 {
++        localGet(upper)
++    } else {
++        spanOrigin(s, true)
++    }
++    put(endpoint ? 0x4b : 0x4f)
++    put(4)
++    put(0x40)
++    if traceActive {
++        let id = traceSite(t, 3001, -2 - s)
++        traceValues(traceVisible)
++        intLiteral(id)
++        traceNumber(value, INT)
++        if upper >= 0 {
++            traceNumber(upper, INT)
++        } else {
++            spanOrigin(s, true)
++            put(0xb7)
++        }
++        debugHook(2)
++    }
++    put(0)
++    put(0x0b)
++    if !endpoint {
++        localGet(value)
++    }
++}
++
++fn prepareWindow(item: int) {
++    let s = spanSource(item)
++    let x = tree[item].x
++    let y = tree[item].y
++    let low = windowEndpoint(x)
++    let high = windowEndpoint(y)
++    if symbol[s].kind != BUFFER || !tree[y].folded {
++        spanCheck(s, tree[y].spot, high, -1)
++    }
++    if !tree[x].folded || !tree[y].folded && tree[x].value != 0 {
++        spanCheck(s, tree[x].spot, low, high)
++    }
++}
++
++fn spanPart(item: int, length: bool) {
++    let s = spanSource(item)
++    if tree[item].tag != SPAN_WINDOW {
++        spanOrigin(s, length)
++        return
++    }
++    let low = tree[tree[item].x].temporary
++    let high = tree[tree[item].y].temporary
++    if nativeCode {
++        if length {
++            reg(high)
++            put(45)
++        } else {
++            spanOrigin(s, false)
++            put(43)
++        }
++        reg(low)
++    } else if length {
++        localGet(high)
++        localGet(low)
++        put(0x6b)
++    } else {
++        spanOrigin(s, false)
++        localGet(low)
++        let shift = spanShift(s)
++        if shift != 0 {
++            intLiteral(shift)
++            put(0x74)
++        }
++        put(0x6a)
++    }
++}
++
++// Witness the exact immutable index of a half-open range over this parameter.
++// The source binding, not its spelling or the runtime length, identifies it.
++// Never infer that two different inputs have the same size.
++fn spanWitness(at: int, start: int, inclusive: bool) -> int {
++    if !scalarProofs() || inclusive || start != 0 ||
++        cursor != at + 3 || tok[at].kind != WORD || tok[at + 1].kind != 46 ||
++        tokenLength(at + 2) != 3 || !textAt(source, tok[at + 2].start, "len") {
++        return 0
++    }
++    let s = lookup(at)
++    return symbol[s].kind == SPAN ? -s : 0
++}
++
++fn spanRead(q: int) -> int {
++    let s = int(tree[q].value)
++    let length = symbol[s].width
++    if tree[q].tag == SPAN_LENGTH {
++        return readLocal(length)
++    }
++    return spanCell(s, tree[q].ty, spanIndex(q, s))
++}
++
++fn spanIndex(q: int, s: int) -> int {
++    let x = tree[q].x
++    let checked = tree[x].tag == READ && symbol[tree[x].x].kind == LOCAL &&
++        symbol[tree[x].x].width == -s
++    if checked {
++        recordOptimization(OPT_BOUNDS)
++    }
++    let idx = emit(x)
++    if !checked {
++        spanCheck(s, tree[x].spot, nativeCode ? idx : allocate(INT), -1, false)
++    }
++    return idx
++}
++
++fn spanCell(s: int, ty: int, idx: int) -> int {
++    let base = symbol[s].home
++    if symbol[s].kind == BUFFER {
++        if !nativeCode {
++            wasmAddress(base, true)
++        }
++        return loadCell(base, idx)
++    }
++    if nativeCode {
++        let value = allocate(ty)
++        assign(value)
++        if ty == BOOL {
++            append(writeText(output, used, "!!"))
++        }
++        reg(base)
++        put(91)
++        reg(idx)
++        append(writeText(output, used, "];"))
++        return value
++    }
++    spanWasmAddress(s)
++    spanWasmAccess(s, ty, false)
++    return 0
++}
++
++fn spanWasmAddress(s: int) {
++    let shift = spanShift(s)
++    if shift != 0 {
++        intLiteral(shift)
++        put(0x74)
++    }
++    localGet(symbol[s].home)
++    put(0x6a)
++}
++
++fn spanWasmAccess(s: int, ty: int, write: bool) {
++    let shift = spanShift(s)
++    if write {
++        put(shift == 0 ? 0x3a : ty == DOUBLE ? 0x39 : ty == REAL ? 0x38 : 0x36)
++    } else {
++        put(shift == 0 ? 0x2d : ty == DOUBLE ? 0x2b : ty == REAL ? 0x2a : 0x28)
++    }
++    put(shift)
++    put(0)
++    if !write && ty == BOOL {
++        put(0x45)
++        put(0x45)
++    }
++}
++
++// Feed a witnessed half-open span to the ordinary dynamic Wasm vector loop.
++// Only reads from this parameter at the exact induction variable qualify.
++// Any write, call, branch or second source can alias the input and must keep
++// the scalar loop. Only the existing integer and boolean operations apply.
++// vBound holds a dynamic local slot, -1 for no bound, or a lexical span
++// encoded below -1. The ordinary vector prologue always resets it.
++fn vectorSpan() -> int = vBound < -1 ? -1 - vBound : 0
++
++fn openSpanRange(index: int, witness: int) {
++    if witness >= 0 || nativeCode || optimizeLevel < 2 || !scalarProofs() ||
++        checkingKernel || rangeBody {
++        return
++    }
++    let ty = sourceStorage(-witness)
++    if ty != -INT && ty != -BOOL && ty != SPAN_BYTE {
++        return
++    }
++    vectorOpen(index, 0, 2147418112 >> spanShift(-witness))
++    vBound = witness - 1
++    vExtent = index + 1
++    vNegativeEnd = false
++}
++
++fn readSpanGroup() {
++    let s = vectorSpan()
++    let ty = sourceStorage(s)
++    spanOrigin(s, false)
++    localGet(vIndex)
++    if ty != SPAN_BYTE {
++        intLiteral(2)
++        put(0x74)
++    }
++    put(0x6a)
++    if ty == SPAN_BYTE {
++        // Load exactly four bytes before widening the unsigned lanes.
++        simdOp(92)
++        put(0)
++        unsigned(4 * vBlock)
++        simdOp(137)
++        simdOp(169)
++    } else {
++        simdOp(0)
++        put(2)
++        unsigned(16 * vBlock)
++        if ty == -BOOL {
++            vectorConstant(0)
++            simdOp(56)
++        }
++    }
++}
++
++// Both forms bind a fresh immutable scalar at the top of each iteration.
++// Snapshot the extent once. Read each value once, after the loop test, so
++// a later iteration observes any intervening write through the owner.
++fn bufferIteration(s: int, indexKey: int, item: int, idx: int, end: int) {
++    writeLocal(idx, intValue(0))
++    let fixed = symbol[s].kind == BUFFER
++    let size = fixed ? intValue(column[symbol[s].home].count) : readLocal(symbol[s].width)
++    writeLocal(end, size)
++    if indexKey != 0 {
++        let nameId = bind(indexKey, LOCAL, INT, idx, false)
++        if !fixed && failure == 0 {
++            symbol[nameId].width = -s
++        }
++    }
++    loopOpen()
++    openSpanRange(idx, -s)
++    leaveIf(binary(GE, INT, readLocal(idx), readLocal(end)))
++    let kind = sourceStorage(s)
++    let ty = kind == SPAN_BYTE ? INT : -kind
++    var slot = spanCell(s, ty, readLocal(idx))
++    if !nativeCode {
++        slot = allocate(ty)
++        localSet(slot)
++    }
++    bind(item, LOCAL, ty, slot, false)
++    if vectorDepth != 0 {
++        vectorStatement(LET)
++        vLoads += 1
++        vectorAppend(slot, vectorNode(SPAN_INDEX, 0, 0, 0), 0)
++    }
++    loopBody()
++    incrementWord(idx)
++    loopClose()
++}
+--- /dev/null
++++ b/compiler/engine/spanwrites.vey
+@@ -0,0 +1,113 @@
++// Two views of one owner are disjoint if the high endpoint of one
++// cannot exceed the low endpoint of the other. Only folded constants,
++// identical immutable scalar bindings and lengths survive other argument
++// evaluations. In particular two reads of a global are not a witness.
++fn equalEdge(x: int, y: int) -> bool {
++    if tree[x].folded && tree[y].folded {
++        return tree[x].value == tree[y].value
++    }
++    if tree[x].tag == SPAN_LENGTH && tree[y].tag == SPAN_LENGTH {
++        return tree[x].value == tree[y].value
++    }
++    if tree[x].tag == READ && tree[y].tag == READ && tree[x].x == tree[y].x {
++        let s = tree[x].x
++        return symbol[s].kind == LOCAL && !symbol[s].mutable
++    }
++    return false
++}
++
++fn precedingEdge(x: int, y: int) -> bool =
++    tree[x].folded && tree[y].folded && tree[x].value <= tree[y].value || equalEdge(x, y)
++
++fn emptySpan(item: int) -> bool =
++    tree[item].tag == SPAN_WINDOW && equalEdge(tree[item].x, tree[item].y)
++
++fn disjointViews(first: int, second: int) -> bool {
++    let a = spanSource(first)
++    let b = spanSource(second)
++    if emptySpan(first) || emptySpan(second) || sourceStorage(a) != sourceStorage(b) {
++        return true
++    }
++    if a == b {
++        return tree[first].tag == SPAN_WINDOW && tree[second].tag == SPAN_WINDOW &&
++            (precedingEdge(tree[first].y, tree[second].x) ||
++                precedingEdge(tree[second].y, tree[first].x))
++    }
++    let localA = symbol[a].kind == BUFFER
++    let localB = symbol[b].kind == BUFFER
++    if localA && localB {
++        return symbol[a].home != symbol[b].home
++    }
++    if !localA && !localB {
++        // At least one incoming parameter has write permission. All its
++        // callers proved separation. A private entry has no external caller.
++        return true
++    }
++    // A caller can pass a module buffer by another name. Only a temporary
++    // owned by this frame is known to be outside all incoming ranges.
++    let col = localA ? symbol[a].home : symbol[b].home
++    return col >= columns
++}
++
++// Each pair is checked exactly once. Never infer unique ownership of
++// the underlying module name. Its accesses keep ordinary statement order.
++fn viewPairs(first: int, base: int) {
++    var item = first
++    while item != 0 && failure == 0 {
++        let ty = param[base + tree[item].argument].ty
++        if ty < 0 {
++            var other = first
++            while other != item {
++                let prior = param[base + tree[other].argument].ty
++                if prior < 0 && (spanWritable(ty) || spanWritable(prior)) &&
++                    !disjointViews(other, item) {
++                    explainAt(TYPE, tree[item].spot, SPAN_ALIAS, tree[other].spot)
++                    return
++                }
++                other = tree[other].next
++            }
++        }
++        item = tree[item].next
++    }
++}
++
++// Capture and check the index before evaluating the RHS. A compound
++// assignment also reads the original element here, exactly once.
++fn updateView(q: int, op: int, operator: int) {
++    let ty = checkValue(q, INTEGER)
++    let rhs = expression(0)
++    checkValue(rhs, ty)
++    if op != 61 {
++        binaryType(op - UPDATE, ty, tree[q].spot)
++    }
++    if failure != 0 || checkingTrial {
++        return
++    }
++    stopLoopPlans()
++    forgetFlow()
++    let s = int(tree[q].value)
++    let idx = spanIndex(q, s)
++    if !nativeCode {
++        spanWasmAddress(s)
++    }
++    var prev = 0
++    if op != 61 {
++        if nativeCode {
++            prev = spanCell(s, ty, idx)
++        } else {
++            duplicate(INT)
++            spanWasmAccess(s, ty, false)
++        }
++    }
++    let value = updatedValue(op, operator, rhs, ty, prev, emit(rhs))
++    if nativeCode {
++        reg(symbol[s].home)
++        put(91)
++        reg(idx)
++        append(writeText(output, used, "]="))
++        reg(value)
++        put(59)
++    } else {
++        spanWasmAccess(s, ty, true)
++    }
++}
 --- a/compiler/engine/statements.vey
 +++ b/compiler/engine/statements.vey
-@@ -49,7 +49,13 @@
+@@ -39,6 +39,9 @@
+     if openWhile {
+         let parentVector = vectorDepth
+         beginSweep(q, token)
++        if nativeCode && sweepDepth == 0 {
++            reverseHeader(q)
++        }
+         scanPrefix(q)
+         loopOpen()
+         beginBitCount(q, parentVector)
+@@ -49,15 +52,37 @@
      if vectorDepth != 0 && want == BOOL {
          vectorCondition(q)
      }
@@ -580,7 +2762,32 @@
  }
  
  fn binding(mutable: bool) {
-@@ -75,7 +81,9 @@
+     let key = name()
+-    let want = eat(58) ? scalar(false) : INTEGER
++    var layout = 0
++    var want = INTEGER
++    if eat(58) {
++        if peek() == WORD && symbol[lookup(cursor)].kind == STRUCT {
++            layout = structName()
++        } else {
++            want = scalar(false)
++        }
++    }
+     nodes = 0
+     let q = expressionAfterEqual()
++    if failure != 0 {
++        return
++    }
++    if layout != 0 || aggregate(q) && want == INTEGER {
++        recordBinding(key, layout, q, mutable)
++        return
++    }
+     let ty = checkValue(q, want)
++    let measure = hasMeasures[0] && !mutable ? nodeMeasure[q] : 0
+     let id = allocate(ty)
+     if checkingKernel && failure == 0 {
+         shaderBinding(key, q)
+@@ -75,9 +100,14 @@
          fpAction(id, 0, 61, q)
      }
      optimizerBinding(id, q)
@@ -588,9 +2795,36 @@
      let value = emit(q)
 +    canReuseCell = false
      writeLocal(id, value)
-     bind(key, LOCAL, ty, id, mutable)
+-    bind(key, LOCAL, ty, id, mutable)
++    let s = bind(key, LOCAL, ty, id, mutable)
++    if measure != 0 && s != 0 {
++        nameMeasure[s] = measure
++    }
  }
-@@ -248,20 +256,24 @@
+ 
+ fn expressionAfterEqual() -> int {
+@@ -170,6 +200,20 @@
+         return
+     }
+     cursor += 1
++    if aggregate(q) {
++        recordWrite(q, op)
++        return
++    }
++    if tree[q].tag == SPAN_INDEX && symbol[int(tree[q].value)].mutable {
++        updateView(q, op, operator)
++        return
++    }
++    if tree[q].tag == SPAN_INDEX || tree[q].tag == SPAN_LENGTH ||
++        tree[q].tag == STORAGE_REF && symbol[tree[q].x].kind == SPAN {
++        explainAt(IMMUTABLE, tree[q].spot,
++            tree[q].tag == SPAN_INDEX ? SPAN_WRITE : SPAN_BINDING)
++        return
++    }
+     if tree[q].action < 0 {
+         explainAt(IMMUTABLE, tree[q].spot, CANNOT_CHANGE)
+         return
+@@ -248,23 +292,42 @@
      }
      let merge = mergeRoot > 0 && mergeAssignment(first, q, op, rhs)
      let cell = tree[q].tag == LOAD
@@ -618,17 +2852,100 @@
      if merge {
          rememberMerge(mark)
      }
-@@ -277,6 +289,9 @@
-         }
-     }
-     if cell {
++    value = updatedValue(op, operator, rhs, ty, prev, value)
++    if cell {
 +        if !merge {
 +            storedCellValue(q)
 +        }
-         storeCell(tree[q].y, idx, value)
++        storeCell(tree[q].y, idx, value)
++    }
++    else {
++        writeSymbol(tree[q].x, value)
++        optimizerAssignment(q, op, rhs)
++    }
++}
++
++fn updatedValue(op: int, operator: int, rhs: int, ty: int, prev: int, input: int) -> int {
++    var value = input
+     if op != 61 {
+         if traceActive && ty == INT && (op - UPDATE == 47 || op - UPDATE == 37) {
+             traceDivision(operator, op - UPDATE)
+@@ -276,13 +339,7 @@
+             value = binary(op - UPDATE, ty, prev, value)
+         }
      }
-     else {
-@@ -625,6 +640,9 @@
+-    if cell {
+-        storeCell(tree[q].y, idx, value)
+-    }
+-    else {
+-        writeSymbol(tree[q].x, value)
+-        optimizerAssignment(q, op, rhs)
+-    }
++    return value
+ }
+ 
+ fn returnValue(empty: bool) {
+@@ -533,7 +590,7 @@
+             key = name()
+             if tag == FOR && eat(44) {
+                 scope = mark
+-                terrainIteration(key)
++                terrainIteration(key, idx, end)
+                 unwind(mark)
+                 scope = oldScope
+                 nesting -= 1
+@@ -545,9 +602,13 @@
+                 tok[cursor + 1].kind == 46 &&
+                 cursor + 3 <= total && tok[cursor + 3].kind == 123) {
+             let s = dirtyMask(lookup(name()))
+-            if sequenceKind(s) {
++            if sequenceKind(s) || fixedSource(s) && peek() == 123 {
+                 scope = mark
+-                sequenceIteration(symbol[s].home, 0, key)
++                if sequenceKind(s) {
++                    sequenceIteration(symbol[s].home, 0, key)
++                } else {
++                    bufferIteration(s, 0, key, idx, end)
++                }
+                 unwind(mark)
+                 scope = oldScope
+                 nesting -= 1
+@@ -564,6 +625,7 @@
+             nesting -= 1
+             return
+         }
++        var witness = 0
+         var firstValue = 0
+         var endValue = 0
+         if tag == FOR {
+@@ -588,7 +650,11 @@
+             }
+             writeLocal(end, emitLiteral(INT, double(endValue)))
+         } else {
++            let startToken = cursor
+             endValue = rangeBound(end)
++            if tag == FOR && !rangeBody && failure == 0 {
++                witness = spanWitness(startToken, firstValue, inclusive)
++            }
+         }
+         if rangeBody && loopDepth == 0 {
+             guardRange(idx, end)
+@@ -604,10 +670,13 @@
+         }
+         if key != 0 {
+             let s = bind(key, rows == 0 ? LOCAL : ROW, INT, idx, false)
+-            symbol[s].width = rows
++            symbol[s].width = rows == 0 ? witness : rows
+         }
+         loopOpen()
+         optimizerRange(idx, firstValue, endValue, inclusive)
++        if witness != 0 {
++            openSpanRange(idx, witness)
++        }
+         fpOpen(idx, firstValue, endValue, inclusive, tag == EACH)
+         let atEnd = binary(inclusive ? 62 : GE, INT, readLocal(idx), readLocal(end))
+         leaveIf(atEnd)
+@@ -625,6 +694,9 @@
  }
  
  fn statement() -> bool {
@@ -638,9 +2955,217 @@
      if currentFlow >= 0 {
          if traceActive {
              traceStep(cursor, TRACE_CALL)
+@@ -748,7 +820,7 @@
+     optimizerStart()
+     cursor = routine[id].body
+     scope = symbols
+-    locals = routine[id].arity
++    locals = parameterSlots(id)
+     let mark = nativeCode ? 0 : reserve()
+     if nativeCode {
+         cSignature(id, false, true)
+@@ -756,14 +828,7 @@
+     }
+     nativeMayTrap = false
+     let bodyStart = used
+-    for j in 0..routine[id].arity {
+-        let p = routine[id].first + j
+-        bind(param[p].key, LOCAL, param[p].ty, j, false)
+-        if param[p].ty == BOOL {
+-            let value = unary(33, BOOL, BOOL, readLocal(j))
+-            writeLocal(j, unary(33, BOOL, BOOL, value))
+-        }
+-    }
++    bindParameters(id, true)
+     debit()
+     if routine[id].motion != 0 {
+         emitCurve(routine[id].motion)
+--- a/compiler/engine/sweeps.vey
++++ b/compiler/engine/sweeps.vey
+@@ -208,6 +208,23 @@
+         return
+     }
+     if sweepSteps == 1 {
++        if nativeCode && (sweepMode == 0 || sweepMode == MORE_REVERSE) {
++            downTerms = 0
++            downShifted = false
++            if sweepMode == 0 {
++                downTerm[0].op = 0
++            }
++            if reverseStore(left, op, rhs) {
++                sweepMode = MORE_REVERSE
++                return
++            }
++            if sweepMode == MORE_REVERSE {
++                sweepDepth = 0
++                return
++            }
++            downTerms = 0
++            downShifted = false
++        }
+         if !sweepCell(left) || !bitRead(tree[left].x, sweepKey) ||
+             sweepHigh >= column[tree[left].y].count {
+             sweepDepth = 0
+@@ -369,6 +386,10 @@
+         locals > LOCAL_LIMIT - 128 || used > outputRoom - 8192 {
+         return
+     }
++    if sweepMode == MORE_REVERSE {
++        finishReverse()
++        return
++    }
+     if sweepMode == EXTRA_DESCENT {
+         finishDescent()
+         return
+--- a/compiler/engine/symbols.vey
++++ b/compiler/engine/symbols.vey
+@@ -305,7 +305,7 @@
+             size >= 5 && (textAt(source, i, "_seq_") || textAt(source, i, "_rnd_"))) {
+         return true
+     }
+-    if kind == LOCAL || kind == ROW || kind == BIG || kind == CURVE ||
++    if kind == LOCAL || kind == ROW || kind == SPAN || kind == RECORD_LOCAL || kind == BIG || kind == CURVE ||
+         kind >= TEXT && kind <= LIST {
+         return false
+     }
+@@ -371,6 +371,9 @@
+     symbol[symbols].home = home
+     symbol[symbols].mutable = mutable
+     symbol[symbols].width = 0
++    if hasMeasures[0] {
++        nameMeasure[symbols] = 0
++    }
+     return symbols
+ }
+ 
+@@ -378,8 +381,10 @@
+ // touches only the buckets that were actually populated in its last build.
+ fn unwind(mark: int) {
+     while symbols > mark {
+-        let t = symbol[symbols].key
+-        heads[tok[t].hash & (BUCKETS - 1)] = symbol[symbols].link
++        if symbol[symbols].kind != RECORD_SLOT {
++            let t = symbol[symbols].key
++            heads[tok[t].hash & (BUCKETS - 1)] = symbol[symbols].link
++        }
+         symbols -= 1
+     }
+ }
+@@ -403,6 +408,10 @@
+         if same(column[j].key, key) {
+             return j
+         }
++    }
++    if symbol[s].kind == FIELD && symbol[s].value > 0 {
++        let owner = int(symbol[s].value)
++        return explainAt(UNKNOWN, key, STRUCT_MEMBER, symbol[owner].key)
+     }
+     return failAt(UNKNOWN, key)
+ }
+--- a/compiler/engine/terrain.vey
++++ b/compiler/engine/terrain.vey
+@@ -267,12 +267,16 @@
+     return i
+ }
+ 
+-fn terrainIteration(x: int) {
++fn terrainIteration(x: int, idx: int, end: int) {
+     let second = name()
+     let third = eat(44) ? name() : 0
+     need(IN)
+     let worldName = name()
+     let s = lookup(worldName)
++    if third == 0 && fixedSource(s) {
++        bufferIteration(s, x, second, idx, end)
++        return
++    }
+     if third == 0 && sequenceKind(s) {
+         sequenceIteration(symbol[s].home, x, second)
+         return
+--- a/compiler/engine/tracefaults.vey
++++ b/compiler/engine/tracefaults.vey
+@@ -2,7 +2,9 @@
+ // evaluated twice, including expressions which mutate globals or memory.
+ fn traceBuffer(col: int, axis: int) {
+     append(writeText(output, used, ",\"buffer\":\""))
+-    if col < 0 {
++    if col < -1 {
++        printName(symbol[-2 - col].key)
++    } else if col < 0 {
+         append(writeText(output, used, "slice"))
+     }
+     else {
+--- a/compiler/engine/types.vey
++++ b/compiler/engine/types.vey
+@@ -131,6 +131,22 @@
+     if tag == PLANNED {
+         return ty
+     }
++    if aggregate(q) {
++        return explainAt(TYPE, t, RECORD_CONTEXT)
++    }
++    if tag == SPAN_INDEX {
++        checkValue(x, INT)
++        if tree[x].folded && tree[x].value < 0 {
++            return explainAt(BOUNDS, tree[x].spot, SPAN_NEGATIVE)
++        }
++        return ty
++    }
++    if tag == SPAN_LENGTH {
++        return INT
++    }
++    if tag == SPAN_WINDOW || tag == STORAGE_REF && symbol[x].kind == SPAN {
++        return explainAt(TYPE, t, SPAN_ADDRESS)
++    }
+     if tag == BIG_REF || tag == BIG_LITERAL ||
+         tag == STORAGE_REF || tag == TEXT_LITERAL {
+         return failAt(TYPE, t)
+@@ -184,11 +200,20 @@
+         return ty
+     }
+     if tag == CALL {
++        var hasWriter = false
+         var item = x
+         while item != 0 && failure == 0 {
+             let p = routine[y].first + tree[item].argument
+-            checkValue(item, param[p].ty)
++            if param[p].ty < 0 {
++                hasWriter = hasWriter || spanWritable(param[p].ty)
++                spanArgument(item, param[p].ty)
++            } else {
++                checkValue(item, param[p].ty)
++            }
+             item = tree[item].next
++        }
++        if hasWriter && failure == 0 {
++            viewPairs(x, routine[y].first)
+         }
+         return ty
+     }
+@@ -329,6 +354,9 @@
+         return explainAt(TYPE, tree[q].spot, TYPE_MISMATCH, want, ty)
+     }
+     tree[q].ty = ty
++    if hasMeasures[0] && failure == 0 {
++        nodeMeasure[q] = expressionMeasure(q)
++    }
+     return ty
+ }
+ 
 --- a/compiler/engine/vector.vey
 +++ b/compiler/engine/vector.vey
-@@ -342,7 +342,8 @@
+@@ -79,6 +79,10 @@
+ }
+ 
+ fn vectorStatement(tag: int) {
++    if vectorSpan() != 0 && tag != VAR && tag != LET && tag != WORD {
++        vectorDepth = 0
++        return
++    }
+     if forwardSecond >= 0 || runPhase == 3 || rowUpdate || activePredicate != 0 || vCorrected || vAnchor >= 0 || bestIndex >= 0 || edgeSlot >= 0 || vectorDepth != loopDepth ||
+         vPending || vBulk != 0 || vSteps == VECTOR_ACTIONS {
+         vectorDepth = 0
+@@ -342,7 +346,8 @@
  
  fn vectorExpression(q: int) -> int {
      let ty = tree[q].ty
@@ -650,9 +3175,55 @@
          return 0
      }
      let tag = tree[q].tag
+@@ -383,8 +388,15 @@
+         }
+         return vectorNode(V_SLOT, prior, 0, 0)
+     }
++    if tag == SPAN_INDEX {
++        if vectorSpan() == 0 || int(tree[q].value) != vectorSpan() || !vectorCounter(x) {
++            return 0
++        }
++        vLoads += 1
++        return vectorNode(SPAN_INDEX, 0, 0, 0)
++    }
+     if tag == LOAD {
+-        if tree[q].z != 0 || column[y].flex != 0 {
++        if vectorSpan() != 0 || tree[q].z != 0 || column[y].flex != 0 {
+             return 0
+         }
+         if vCorrecting && y == vWrite {
+@@ -515,7 +527,7 @@
+ }
+ 
+ fn vectorAssignment(left: int, op: int, rhs: int) {
+-    if !vPending || tree[left].action != 0 {
++    if !vPending || tree[left].action != 0 || vectorSpan() != 0 && tree[left].tag != READ {
+         vectorDepth = 0
+         return
+     }
 --- a/compiler/engine/vectoremit.vey
 +++ b/compiler/engine/vectoremit.vey
-@@ -562,7 +562,9 @@
+@@ -179,6 +179,10 @@
+     let tag = vTerm[id].op
+     let x = vTerm[id].x
+     let y = vTerm[id].y
++    if tag == SPAN_INDEX {
++        readSpanGroup()
++        return
++    }
+     if tag == V_ACTIVE {
+         localGet(activeMask)
+         return
+@@ -369,7 +373,7 @@
+ fn vectorInputs(id: int, live: int) {
+     let tag = vTerm[id].op
+     let x = vTerm[id].x
+-    if tag == V_ACTIVE || tag == NUM || tag == V_INDEX ||
++    if tag == SPAN_INDEX || tag == V_ACTIVE || tag == NUM || tag == V_INDEX ||
+         tag == READ || tag == LOAD || tag == V_REPEAT {
+         return
+     }
+@@ -562,7 +566,9 @@
      }
      let start = optLoop[loopDepth - 1].mark
      if nativeCode {
@@ -663,3 +3234,40 @@
              nativeSelection(start)
          }
          return
+--- a/compiler/engine/wasm.vey
++++ b/compiler/engine/wasm.vey
+@@ -157,9 +157,13 @@
+         mathTypes()
+         for i in 0..functions {
+             put(0x60)
+-            unsigned(routine[i].arity)
++            let slots = parameterSlots(i)
++            unsigned(slots)
+             for j in 0..routine[i].arity {
+                 put(wasmType(param[routine[i].first + j].ty))
++            }
++            for j in routine[i].arity..slots {
++                put(0x7f)
+             }
+             let result = routine[i].result
+             put(int(result != VOID))
+@@ -180,7 +184,9 @@
+         }
+         patch(fns)
+     }
+-    if storageSize > 0 {
++    // A module may contain an unused private reader and no storage.
++    // Its load instructions still require memory zero to exist.
++    if storageSize > 0 || needsSpanMemory() {
+         let mem = section(5, 1)
+         let pages = (storageSize + 65535) >>> 16
+         put(1)
+@@ -257,7 +263,7 @@
+         put(0)
+     }
+     put(0x0b)
+-    let first = routine[running].arity
++    let first = parameterSlots(running)
+     var groups = 0
+     var prefix = 0
+     var i = first
