@@ -5,8 +5,8 @@
       "veyra.wasm": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21"
     },
     "candidate": {
-      "veyra.c": "409c4f37125a7376ebde994ed49371a9df4e5505a1dc81ddbf87f3251bd6bf28",
-      "veyra.wasm": "24424ade55bed8ff1c79828c8ff07a0e1f6e20c8c9833e9ef31c00c915820cf7"
+      "veyra.c": "82924b1ef513412fb19a959d552427678710ef779ffcbded9c6ec4ba39c22d24",
+      "veyra.wasm": "dbc5df71e42d37d80c199f42f29ab28922c99efec315011fc0f4d83125e9f7a0"
     },
     "combined": {
       "veyra.c": "16af278cb2de4efd64389277f4f4d2f0b07ce9bb40bfd191b25ce5536ad8ced8",
@@ -168,13 +168,14 @@
     "compiler/engine/diagnostics.vey": "0a65750da0b9e2a495322d16958b4192bac0fe9f90191b466669944281e16f11",
     "compiler/engine/dynamic.vey": "71f90e1b26b247beb728c63ab25c3a09b76f2b7118a85f5429495cbeb8b5918c",
     "compiler/engine/expressions.vey": "131dd44aeba7c7a8f82386ec35564199dc9a32fac234f5c1c19ec2c9557496da",
-    "compiler/engine/guardloops.vey": "1a8d26a9c062ba28c86377294e5d8c5b98967d542e78875f0e6838cf7789503c",
+    "compiler/engine/guardloops.vey": "d377bfa6d7f0d1e8db7d146dd0012714926e42528325e5d3acef8abdfbd61bac",
     "compiler/engine/localrecords.vey": "67bf7512d54ef3309afd57c650932741319e4bb97a2f57fc838dd6b82a644d94",
+    "compiler/engine/lookupfold.vey": "ca01c9aa9afb93309148ad363be4f612d375e54e1e17c60f8dde1c479aebdeaa",
     "compiler/engine/lower.vey": "96f0783d846a7ee5d913fe0a20f7f889debe87b6a4b45e599ec524b829633255",
     "compiler/engine/main.vey": "38dba7f69deae5b03c9cc3cafb1708163b74897d82c2a3a617c3bedc4866a19b",
     "compiler/engine/measures.vey": "e0144aec2993d21fca2aceeb7c13b23aff1953d826c08a90dea13c72818b0616",
     "compiler/engine/nativevectors.vey": "95a78703dd07d233b3e8989408c54492c971afee2a4180c7ed5ea7e59f881dc8",
-    "compiler/engine/optimizer.vey": "ef0055baf2f800cb0a2c6ada52561514f2a2eda47ac62f1f7b2a2bb5aa4ceab0",
+    "compiler/engine/optimizer.vey": "d3fcbe5611baf5fed00b9e731304397316983162a0904d4872994c8989eae4cd",
     "compiler/engine/order": "e4e9ec2a2e5ec5b907ca018632df1a309593dac9f465f13e9bf889449f99ee80",
     "compiler/engine/records.vey": "baaaed7f2bdaa32449cbb2a1d8d8c72e597928b2b8c57f5e8ac7be40607b5c95",
     "compiler/engine/reverse.vey": "b2045c61807de7f7e3de866aa4eb0bd4074aea965a75b6f80a05c8bfee4bf59c",
@@ -193,6 +194,6 @@
     "compiler/engine/vectoremit.vey": "d20db0e5f212c90d7cc4e2f05203e500fbf64a4600695f95bb9a141dac091a0f",
     "compiler/engine/wasm.vey": "e400b309514f8357c7ded2270ed5bb5a35c02635fe88accbe12ee902219bc17c"
   },
-  "compilerPatch": "ca0427ee1176df03b886b7f27bf3db598938f17d147bdb1a7342f8c891fffb39",
+  "compilerPatch": "e603a53bf1e2fab9b231b628416b29626aab90887233ff6efa6888b914633e2d",
   "sourceCommit": "a95a6a63c4b948f8551ff684a6666b68faf1f44c"
 }
