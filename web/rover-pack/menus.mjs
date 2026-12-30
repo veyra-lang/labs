@@ -319,6 +319,11 @@ export function menus(host, pack) {
     c.tab = tab
     const node = $('#board')
     if (!node) return
+    for (const n of ui.querySelectorAll('.table .tab')) {
+      const on = n.dataset.act === 'board:' + tab
+      n.classList.toggle('on', on)
+      n.setAttribute('aria-selected', on)
+    }
     if (!hasTable(c)) {
       const none = net.link === 'off' ? 'no connection.' : 'not open yet.'
       node.innerHTML = c.day
@@ -516,13 +521,14 @@ export function menus(host, pack) {
       host.notice('Use letters and numbers, up to 16.')
       return false
     }
-    own.name = text
-    host.credit(0)
-    if (net.can('profiles')) {
-      const got = await net.ask('rename', null, text)
-      if (got && !got.ok) host.notice(got.text ?? 'Choose another name.')
-      else if (got?.name) own.name = got.name
+    // Without an answer the new name stays; pack.net tells the server later.
+    const got = net.can('profiles') ? await net.ask('rename', null, text) : null
+    if (got && !got.ok) {
+      host.notice(got.text ?? 'Choose another name.')
+      return false
     }
+    own.name = got?.name ?? text
+    host.credit(0)
     return true
   }
   acts['name-save'] = async () => {
@@ -543,6 +549,7 @@ export function menus(host, pack) {
   ui.addEventListener('keydown', e => {
     if (e.key !== 'Enter') return
     if (e.target.id === 'new-name') acts['name-save']()
+    else if (e.target.id === 'moved') acts.recover()
     else if (e.target.id === 'ticket') acts.join()
     else if (e.target.id === 'call-sign') e.target.blur()
     else return
@@ -885,7 +892,31 @@ export function menus(host, pack) {
     share: (_, __, race) => void share(race),
     keys: async () => {
       const got = await net.ask('recovery', null)
-      host.notice(got?.code ? `Code for another device: ${got.code}` : 'No connection.', 12000)
+      const box = $('#keys')
+      if (!got?.code) return void host.notice(net.link === 'off' ? 'No connection.' : 'Not now.')
+      if (box) box.innerHTML = page.keys(got.code)
+      $('#moved')?.focus()
+    },
+    recover: async () => {
+      const code = $('#moved').value.trim()
+      if (!code) return
+      const got = await net.ask('recover', { ok: false, text: 'No connection.' }, code)
+      host.notice(got.ok ? 'This device has your online name now.' : (got.text ?? 'Wrong code.'))
+      if (!got.ok || host.screen() !== 'player') return
+      if (net.me?.name) host.profile().name = net.me.name
+      host.credit(0)
+      screens.player()
+    },
+    erase: async () => {
+      const b = $('[data-act=erase]')
+      if (!b.dataset.sure) {
+        b.dataset.sure = 1
+        b.textContent = 'Delete it now?'
+        return
+      }
+      const got = await net.ask('erase', { ok: false })
+      host.notice(got.ok ? 'Online data deleted.' : 'No connection.')
+      if (host.screen() === 'player') screens.player()
     },
   })
   async function share(race) {

@@ -104,7 +104,7 @@ export function pages(host, pack) {
       const mine = me && r.id === me.id
       return `<li class="${mine ? 'mine' : ''}">${button(
         'rival:' + k,
-        `<b>${r.rank}</b><i ${paint(r.skin)}></i><strong>${esc(r.name)}${rover(r.kind)}</strong><small>${first && r.rank > 1 ? '+' + (r.time - first).toFixed(3) : since(r.when, now)}</small><em>${time(r.time)}</em>`,
+        `<b>${r.rank}</b><i ${paint(r.skin)}></i><strong>${esc(r.name)}${rover(r.kind)}</strong><small>${!first ? since(r.when, now) : r.rank > 1 ? '+' + (r.time - first).toFixed(3) : ''}</small><em>${time(r.time)}</em>`,
         'row-line',
         `aria-label="${esc(r.name)}, place ${r.rank}, ${time(r.time)}"`,
       )}</li>`
@@ -362,12 +362,19 @@ export function pages(host, pack) {
           <dl class="stats">${stat('Races', s.races)}${stat('Wins', s.wins)}${stat('Distance', (s.metres / 1000).toFixed(1) + ' km')}${stat('Kefir', `${nutsOf(p)} / ${list.length * 3}`)}</dl>
           <div class="tally">${tally()
             .map(([m, n]) => `<span title="${MEDAL_NAMES[m]}">${medal(m)}<b>${n}</b></span>`)
-            .join('')}</div></section>
+            .join(
+              '',
+            )}</div>${pack.net ? `<div id="keys">${button('keys', 'Other devices')}</div>` : ''}</section>
         <section class="soon"><h2 class="subhead">Achievements ${won()} / ${all().length}</h2>
           <ul>${soon.map(x => `<li>${decal(x.a, { got: false, circuits: list.length })}<div><b>${esc(x.a.name)}</b><p>${esc(x.a.hint)}</p>${x.need > 1 ? bar(x.share) + `<small>${progressText(x, x.a.unit)}</small>` : ''}</div></li>`).join('')}</ul>
-          ${button('achievements', 'All achievements' + icon('arrow'))}</section></div>
-        ${pack.net ? foot(button('keys', 'Move to another device'), '') : ''}`
+          ${button('achievements', 'All achievements' + icon('arrow'))}</section></div>`
     },
+
+    /** Take the online name to another device, or away. */
+    keys: code =>
+      `<p><small>For another device</small><b class="code">${esc(code)}</b></p>
+      <div class="friends-row"><input id="moved" maxlength="19" placeholder="Code" aria-label="Code of another device" autocomplete="off" spellcheck="false">${button('recover', 'Use code')}</div>
+      ${button('erase', 'Delete online data')}`,
 
     achievements(id) {
       const world = pack.facts
