@@ -220,6 +220,7 @@ export function smash(host, pack) {
       stock: stock(host, scene, live.field, quality),
       flecks: flecks(host, scene, quality),
       scene,
+      tones: stage.players.map(p => parseInt(host.paint[p.loadout.skin]?.slice(1) ?? 'ffffff', 16)),
       rovers: (stage.models ?? []).map((model, i) =>
         dents(host, model, {
           quality,
@@ -355,8 +356,9 @@ export function smash(host, pack) {
       high: 0.05,
       ground: car.y,
     }
-    view.flecks.burst('paint', 7 * kick, x, car.y + e.y, z, push)
     view.flecks.burst('metal', 5 * kick, x, car.y + e.y, z, push)
+    push.tone = view.tones[e.rover]
+    view.flecks.burst('paint', 7 * kick, x, car.y + e.y, z, push)
   }
 
   const Q = new host.T.Quat()
