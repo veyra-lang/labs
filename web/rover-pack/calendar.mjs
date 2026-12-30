@@ -22,6 +22,7 @@ const island = [
   ['storm', 'mist', 'night', 'gold'],
   ['aurora', 'night', 'mist'],
   ['night', 'storm', 'gold'],
+  ['aurora', 'night'],
 ]
 /** A light for a circuit, or its own one. */
 export const skyFor = (region, roll) =>
@@ -36,42 +37,73 @@ export const RULES = {
   noturbo: { name: 'No turbo', laps: 1 },
   nobrake: { name: 'No brakes', laps: 1 },
 }
-/** Rovers that everybody gets for a day. Parts as in the garage of the game. */
+/**
+ * Rovers that everybody gets for a day: a kind (kinds.mjs), upgrades as in
+ * upgrades.mjs, and `parts` for the game as it was before those two.
+ */
 export const LOANERS = [
-  { name: 'Stock rover', parts: { tires: 0 } },
-  { name: 'Road rover', parts: { tires: 0, motor: 2, wing: true } },
-  { name: 'Mud rover', parts: { tires: 1, motor: 1 } },
-  { name: 'Ice rover', parts: { tires: 2, motor: 1 } },
-  { name: 'Snow rover', parts: { tires: 3, motor: 1, guard: true } },
+  { name: 'Stock Courier', kind: 'courier', parts: { tires: 0 }, build: { turbine: 1 } },
+  {
+    name: 'Road Pebble',
+    kind: 'pebble',
+    parts: { tires: 0, motor: 2, wing: true },
+    build: { tire: 'slick', engine: 'petrol', stage: 1, turbine: 2, gears: 1, wing: 1 },
+  },
+  {
+    name: 'Mud Burro',
+    kind: 'burro',
+    parts: { tires: 1, motor: 1 },
+    build: { tire: 'mud', engine: 'diesel', stage: 1, turbine: 2, springs: 1 },
+  },
+  {
+    name: 'Ice Goose',
+    kind: 'goose',
+    parts: { tires: 2, motor: 1 },
+    build: { tire: 'spikes', stage: 2, turbine: 2, tank: 1 },
+  },
+  {
+    name: 'Snow Strider',
+    kind: 'strider',
+    parts: { tires: 3, motor: 1, guard: true },
+    build: { tire: 'winter', engine: 'v8', turbine: 2, springs: 1 },
+  },
 ]
-const DECK = 50
+/** What a player drives on such a day: the own colours, nothing else of the own rover. */
+export function loan({ kind, parts, build }, own) {
+  const { damage: _, ...looks } = own
+  const stock = { tires: 0, motor: 0, wing: false, guard: false }
+  return { ...looks, ...stock, ...parts, kind, build: { ...build } }
+}
+/** Rovers of LOANERS that suit an island, the likely one twice. */
+const suits = [
+  [0, 1, 1],
+  [2, 4, 1],
+  [2, 2, 0],
+  [3, 4, 0],
+  [0, 1, 2],
+  [3, 3, 4],
+]
 /**
  * The same for everybody, from the date alone: circuit, light, rover and rule.
  * `loaner` is a place in LOANERS, or -1 for the own rover of the player.
+ * `circuits` is the length of the list of circuits. Page and server must pass the same number.
  */
-export function daily(day) {
-  // Every circuit appears once in fifty days, in a new order each time.
-  const deal = dice(Math.floor(day / DECK) * 104729 + 7)
-  const deck = Array.from({ length: DECK }, (_, k) => k)
-  for (let k = DECK - 1; k > 0; k--) {
+export function daily(day, circuits) {
+  // Every circuit appears once before one returns, in a new order each time.
+  const deal = dice(Math.floor(day / circuits) * 104729 + 7)
+  const deck = Array.from({ length: circuits }, (_, k) => k)
+  for (let k = circuits - 1; k > 0; k--) {
     const j = Math.floor(deal() * (k + 1))
     ;[deck[k], deck[j]] = [deck[j], deck[k]]
   }
-  const track = deck[((day % DECK) + DECK) % DECK]
+  const track = deck[day % circuits]
   const roll = dice(day * 2654435 + 11)
-  const region = Math.floor(track / 10)
+  const region = Math.min(island.length - 1, Math.floor(track / 10))
   const sky = pick(island[region], roll)
   // A rule never comes twice in a row: two days share a short deck.
   const names = Object.keys(RULES)
   const rule = names[(day * 2 + Math.floor(day / names.length)) % names.length]
   // Two days of three everybody drives the same rover, mostly one that suits the road.
-  const suits = [
-    [0, 1, 1],
-    [2, 4, 1],
-    [2, 2, 0],
-    [3, 4, 0],
-    [0, 1, 2],
-  ][region]
-  const loaner = day % 3 === 2 ? -1 : pick(suits, roll)
+  const loaner = day % 3 === 2 ? -1 : pick(suits[region], roll)
   return { day, track, sky, rule, laps: RULES[rule].laps, loaner }
 }

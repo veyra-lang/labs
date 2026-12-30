@@ -18,12 +18,12 @@ export function gates(T, { scene, track }, marks) {
   }
   for (const s of marks) {
     const half = track.sample(s, 0).width - 0.12
-    const n = 14
+    const n = 23
     // A dashed line that leans forward, like the plates of the menus.
     for (let k = 0; k < n; k++) {
       const d0 = -half + (2 * half * k) / n
       const d1 = -half + (2 * half * (k + 1)) / n
-      quad(road(s, d0), road(s, d1), road(s + 0.17, d1), road(s + 0.17, d0), k % 2 ? DARK : PAINT)
+      if (k % 2 === 0) quad(road(s, d0), road(s, d1), road(s + 0.1, d1), road(s + 0.1, d0), PAINT)
     }
     for (const side of [-1, 1]) {
       const [x, y, z] = road(s, side * (half + 0.34), 0)

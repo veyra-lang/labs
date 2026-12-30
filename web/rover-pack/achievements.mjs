@@ -9,7 +9,10 @@ export const nutsOf = p =>
     0,
   )
 
-/** kind: time, race, drive, road. rare: 1 has an edge light, 2 is foil. */
+/**
+ * kind: time, race, drive, road. rare: 1 has an edge light, 2 is foil.
+ * when: only then it can be earned; else nobody sees it.
+ */
 export const ACHIEVEMENTS = [
   {
     id: 'daily',
@@ -131,6 +134,25 @@ export const ACHIEVEMENTS = [
     have: feat('last'),
   },
   {
+    id: 'kinds3',
+    kind: 'race',
+    name: 'Three rovers',
+    hint: 'Win a race with 3 different rovers.',
+    need: 3,
+    have: p => over(p.won, 1),
+    when: w => w.kinds > 1,
+  },
+  {
+    id: 'kinds',
+    kind: 'race',
+    rare: 2,
+    name: 'Every rover',
+    hint: 'Win a race with every rover.',
+    need: w => w.kinds,
+    have: p => over(p.won, 1),
+    when: w => w.kinds > 1,
+  },
+  {
     id: 'photo',
     kind: 'race',
     rare: 1,
@@ -236,8 +258,8 @@ export const ACHIEVEMENTS = [
   {
     id: 'nut30',
     kind: 'road',
-    name: '30 golden nuts',
-    hint: 'Find 30 golden nuts. Every circuit hides 3.',
+    name: '30 kefirs',
+    hint: 'Pick up 30 bottles of kefir. Every circuit has 3.',
     need: 30,
     have: nutsOf,
   },
@@ -245,8 +267,8 @@ export const ACHIEVEMENTS = [
     id: 'nut150',
     kind: 'road',
     rare: 2,
-    name: 'All golden nuts',
-    hint: 'Find every golden nut.',
+    name: 'Every kefir',
+    hint: 'Pick up every bottle of kefir.',
     need: w => w.circuits * 3,
     have: nutsOf,
   },
@@ -261,6 +283,26 @@ export const ACHIEVEMENTS = [
     have: p => p.stats.metres / 1000,
   },
   {
+    id: 'full',
+    kind: 'road',
+    rare: 1,
+    name: 'Fully upgraded',
+    hint: 'Buy every upgrade for one rover.',
+    need: 1,
+    have: (p, w) => w.full,
+    when: w => w.full >= 0,
+  },
+  {
+    id: 'full2',
+    kind: 'road',
+    rare: 2,
+    name: 'Two of them',
+    hint: 'Buy every upgrade for a second rover.',
+    need: 2,
+    have: (p, w) => w.full,
+    when: w => w.full >= 0,
+  },
+  {
     id: 'streak7',
     kind: 'road',
     name: 'Seven days',
@@ -269,6 +311,10 @@ export const ACHIEVEMENTS = [
     have: p => p.days.best,
   },
 ]
+
+/** The achievements that a player can earn, and the ones earned already. */
+export const wall = (p, world) =>
+  ACHIEVEMENTS.filter(a => p.stickers[a.id] || !a.when || a.when(world))
 
 /** Earned in modes that are gone. Only players who have them see them. */
 export const EARLIER = {
@@ -307,10 +353,12 @@ export function progressText({ got, have, need }, unit = '') {
   const n = v => (digits ? v.toFixed(digits) : Math.floor(v).toLocaleString('en-US'))
   return `${n(have)} of ${n(need)}${unit ? ' ' + unit : ''}`
 }
-/** Give out what a race earned. Returns the new ones. */
+/** Experience for an achievement. */
+export const xpOf = a => [100, 150, 250][a.rare ?? 0]
+/** Give out what is earned. Returns the new ones. */
 export function award(p, world, day) {
   const fresh = []
-  for (const a of ACHIEVEMENTS)
+  for (const a of wall(p, world))
     if (!p.stickers[a.id] && a.have(p, world) >= needOf(a, world)) {
       p.stickers[a.id] = day
       fresh.push(a)
@@ -323,7 +371,8 @@ export const earlier = p =>
     .map(([id, name]) => ({ id, name, past: true }))
 /** The three that are closest to done: what to aim for next. */
 export const nearest = (p, world, n = 3) =>
-  ACHIEVEMENTS.map(a => ({ a, ...progress(a, p, world) }))
+  wall(p, world)
+    .map(a => ({ a, ...progress(a, p, world) }))
     .filter(x => !x.got)
     .sort((x, y) => y.share - x.share || x.need - y.need)
     .slice(0, n)
