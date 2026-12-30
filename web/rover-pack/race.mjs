@@ -188,11 +188,18 @@ export function tuned(race, track, options = {}) {
   function bot(i) {
     const tank = state[field(i, 0)] / engine[i].cap
     if (body.speed[i] < 3 || body.stuck[i] > 0.3 || body.tipped[i]) return false
+    const gain = rival < 0 ? 0 : body.progress[i] - body.progress[rival]
+    const least = [0.92, 0.72, 0.5][Math.round(skill)] + (gain > 7 ? 0.3 : gain < -6 ? -0.18 : 0)
+    if (race.pace) {
+      // The drivers of the new circuits know how fast they may be further on.
+      const v = body.speed[i]
+      if (sim.sliding(i)) return false
+      if (state[field(i, 1)]) return tank > 0.03 && race.pace(i, v * 0.45) > v + 0.3
+      return tank > least && race.pace(i, v * 0.4) > v + 1.5 && race.pace(i, v * 1.3) > v + 1
+    }
     const turn = bend(track, body.s[i], sim.solid ? 7 + body.speed[i] * 0.7 : 7)
     if (state[field(i, 1)]) return tank > 0.03 && turn < (sim.solid ? 0.13 : 0.17)
-    const gap = rival < 0 ? 0 : body.progress[i] - body.progress[rival]
-    const start = [0.92, 0.72, 0.5][Math.round(skill)] + (gap > 7 ? 0.3 : gap < -6 ? -0.18 : 0)
-    return tank > start && turn < 0.085
+    return tank > least && turn < 0.085
   }
 
   function pickup(i, tick) {
