@@ -73,7 +73,11 @@ export function live(context, destination, load) {
     act.scene = scene
     if (scene === 'menu') {
       // The end of a race may ring out; everything else fades on the beat.
-      if (act.conductor.mode === 'win' || act.conductor.mode === 'podium' || act.conductor.mode === 'lost')
+      if (
+        act.conductor.mode === 'win' ||
+        act.conductor.mode === 'podium' ||
+        act.conductor.mode === 'lost'
+      )
         return
       const at = old ? edge(t + 0.03) : t
       clear(at)
@@ -132,7 +136,8 @@ export function live(context, destination, load) {
     }
     // Step aside for the three beeps and the green light.
     while (act.ticks >= 0 && go - act.ticks < t + look) {
-      if (go - act.ticks > t - 0.05 && act.ticks <= 3) duck(act.ticks ? 0.5 : 0.7, 0.16, go - act.ticks)
+      if (go - act.ticks > t - 0.05 && act.ticks <= 3)
+        duck(act.ticks ? 0.5 : 0.7, 0.16, go - act.ticks)
       act.ticks--
     }
     if (act.step >= 0 && go < t + look) {
@@ -277,7 +282,8 @@ export function live(context, destination, load) {
         else parts(at, 0.03)
       }
       if (!paused) {
-        const scene = state.scene === 'race' && state.countdown > 0 && !state.running ? 'grid' : state.scene
+        const scene =
+          state.scene === 'race' && state.countdown > 0 && !state.running ? 'grid' : state.scene
         // The first bar is already on its way while the last tenths of the countdown run.
         const ready = act.scene === 'race' && act.conductor.mode === 'road' && state.countdown < 1.5
         if (scene !== act.scene && !(scene === 'grid' && ready)) enter(scene)
@@ -308,7 +314,17 @@ export function live(context, destination, load) {
     },
     /** For tests and the lab. */
     get act() {
-      return act && { song: act.song.id, scene: act.scene, mode: act.conductor.mode, heat: act.heat, bar: act.bar, busy: act.band.busy, look }
+      return (
+        act && {
+          song: act.song.id,
+          scene: act.scene,
+          mode: act.conductor.mode,
+          heat: act.heat,
+          bar: act.bar,
+          busy: act.band.busy,
+          look,
+        }
+      )
     },
     stop() {
       act?.band.stop(0.1)

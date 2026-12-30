@@ -180,8 +180,7 @@ export function section(song, name, turn = 0, up = 0) {
         }
     }
   }
-  for (const n of notes)
-    if (!n.drum && n.m !== undefined && !song.players[n.who].fixed) n.m += up
+  for (const n of notes) if (!n.drum && n.m !== undefined && !song.players[n.who].fixed) n.m += up
   notes.sort((a, b) => a.at - b.at)
   return {
     name,
@@ -190,6 +189,10 @@ export function section(song, name, turn = 0, up = 0) {
         .filter(n => n.at >= b * beats - 1e-6 && n.at < (b + 1) * beats - 1e-6)
         .map(n => ({ ...n, at: n.at - b * beats })),
     ),
-    chords: list.map(c => ({ ...c, root: (c.root + up) % 12, tones: c.tones.map(t => (t + up) % 12) })),
+    chords: list.map(c => ({
+      ...c,
+      root: (c.root + up) % 12,
+      tones: c.tones.map(t => (t + up) % 12),
+    })),
   }
 }

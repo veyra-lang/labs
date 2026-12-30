@@ -18,7 +18,8 @@ export function music(host, pack) {
   let seen = null
   const feel = mood()
   const seconds = () => performance.now() / 1000
-  const volume = () => (host.settings().muted ? 0 : Math.max(0, Math.min(1, pack.profile.music ?? 0.5)))
+  const volume = () =>
+    host.settings().muted ? 0 : Math.max(0, Math.min(1, pack.profile.music ?? 0.5))
 
   /** What the band has to know now. */
   function state() {

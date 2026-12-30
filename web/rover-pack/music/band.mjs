@@ -6,9 +6,25 @@ const db = x => 10 ** (x / 20)
 const hz = m => 440 * 2 ** ((m - 69) / 12)
 // Seconds that a sound may ring by itself. Longer notes end with it.
 const LIFE = {
-  twang: 2.8, mute: 0.4, chop: 0.55, upright: 1.7, pick: 1.7, organ: 2.4, reed: 2.6,
-  kick: 0.42, snare: 0.34, rim: 0.14, hat: 0.2, foot: 0.14, ride: 2.2, crash: 2.4, tom: 0.75,
-  clap: 0.26, tamb: 0.3, shaker: 0.2, bell: 1.4,
+  twang: 2.8,
+  mute: 0.4,
+  chop: 0.55,
+  upright: 1.7,
+  pick: 1.7,
+  organ: 2.4,
+  reed: 2.6,
+  kick: 0.42,
+  snare: 0.34,
+  rim: 0.14,
+  hat: 0.2,
+  foot: 0.14,
+  ride: 2.2,
+  crash: 2.4,
+  tom: 0.75,
+  clap: 0.26,
+  tamb: 0.3,
+  shaker: 0.2,
+  bell: 1.4,
 }
 const steady = new Set(['organ', 'reed', 'fuzz', 'combo'])
 
@@ -22,7 +38,8 @@ export function needs(song) {
     )
     for (let turn = 0; turn < versions; turn++) {
       const s = section(song, name, turn, up)
-      const pace = 60 / (song.bpm * (song.sections[name].pace ?? 1) * (song.sections[name].slow ?? 1))
+      const pace =
+        60 / (song.bpm * (song.sections[name].pace ?? 1) * (song.sections[name].slow ?? 1))
       for (const n of s.bars.flat()) {
         const p = song.players[n.who]
         if (p.voice === 'whistle') continue
@@ -152,7 +169,10 @@ export function band(context, destination, song, sounds, room) {
     const tone = context.createOscillator()
     // A trace of the second and third overtone, no more.
     tone.setPeriodicWave(
-      context.createPeriodicWave(new Float32Array([0, 0, 0, 0]), new Float32Array([0, 1, 0.045, 0.018])),
+      context.createPeriodicWave(
+        new Float32Array([0, 0, 0, 0]),
+        new Float32Array([0, 1, 0.045, 0.018]),
+      ),
     )
     const wind = context.createBufferSource()
     wind.buffer = air
@@ -175,7 +195,14 @@ export function band(context, destination, song, sounds, room) {
     tone.start()
     wind.start()
     shake.start()
-    return { tone, mouth, level, depth, end: 0, stop: () => [tone, wind, shake].forEach(x => x.stop()) }
+    return {
+      tone,
+      mouth,
+      level,
+      depth,
+      end: 0,
+      stop: () => [tone, wind, shake].forEach(x => x.stop()),
+    }
   }
   function blow(p, n, t, len) {
     const w = (p.lips ??= lips(p))
@@ -216,7 +243,10 @@ export function band(context, destination, song, sounds, room) {
       const hard = all.filter(x => (all.some(y => y.v !== x.v) ? x.v > 0.6 === note.v > 0.6 : true))
       pick = hard[++p.turn % hard.length]
     } else {
-      const order = all.toSorted((a, b) => Math.abs(a.m - m) - Math.abs(b.m - m) || Math.abs(a.v - note.v) - Math.abs(b.v - note.v))
+      const order = all.toSorted(
+        (a, b) =>
+          Math.abs(a.m - m) - Math.abs(b.m - m) || Math.abs(a.v - note.v) - Math.abs(b.v - note.v),
+      )
       pick = order[0]
       if (p.last === pick.buffer && order[1] && Math.abs(order[1].m - m) <= 2.5) pick = order[1]
       p.last = pick.buffer

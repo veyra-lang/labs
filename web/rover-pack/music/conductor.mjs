@@ -69,7 +69,12 @@ export function conductor(song, { seed = 1 } = {}) {
   }
   function enter(next) {
     mode = next
-    up = next === 'last' ? (song.lift ?? 2) : next === 'win' || next === 'podium' || next === 'lost' ? up : 0
+    up =
+      next === 'last'
+        ? (song.lift ?? 2)
+        : next === 'win' || next === 'podium' || next === 'lost'
+          ? up
+          : 0
     plan = [...(song.forms[next] ?? [])]
     at = 0
     now = null
@@ -97,7 +102,9 @@ export function conductor(song, { seed = 1 } = {}) {
     before(k) {
       const all = song.forms.grid.flatMap(name => section(song, name).bars)
       const notes = all[all.length + k]
-      return notes ? { name: 'grid', notes: notes.map(n => touch(n)), beats: song.beats, pace: 1 } : null
+      return notes
+        ? { name: 'grid', notes: notes.map(n => touch(n)), beats: song.beats, pace: 1 }
+        : null
     },
     /** The next bar, or null when the song is over. */
     next() {

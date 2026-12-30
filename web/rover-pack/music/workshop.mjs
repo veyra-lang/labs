@@ -8,7 +8,10 @@ function bench(studio) {
     s ??= studio(rate)
     const sounds = list.map(o => s.make(o))
     const echo = s.room(room)
-    self.postMessage({ id, sounds, echo }, [...sounds, ...echo].map(x => x.buffer))
+    self.postMessage(
+      { id, sounds, echo },
+      [...sounds, ...echo].map(x => x.buffer),
+    )
   }
 }
 

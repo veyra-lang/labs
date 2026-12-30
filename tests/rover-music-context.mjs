@@ -42,7 +42,8 @@ class Param {
     let v = this.first
     let from = 0
     let aim = null
-    const run = t => (aim ? aim.v + (v - aim.v) * (aim.k > 0 ? Math.exp(-(t - from) / aim.k) : 0) : v)
+    const run = t =>
+      aim ? aim.v + (v - aim.v) * (aim.k > 0 ? Math.exp(-(t - from) / aim.k) : 0) : v
     for (let i = 0; i < this.events.length; i++) {
       const e = this.events[i]
       if (e.kind === 'line') {
@@ -89,7 +90,7 @@ class Param {
       if (line) out[n - a] = v + ((line.v - v) * (t - from)) / (line.t - from)
       else if (aim) {
         // Fill up to the next event in one go.
-        const end = Math.min(b, i < E.length ? Math.ceil(E[i].t * rate) : b)
+        const end = Math.min(b, Math.max(n + 1, i < E.length ? Math.ceil(E[i].t * rate) : b))
         const q = aim.k > 0 ? Math.exp(-1 / (rate * aim.k)) : 0
         let d = (v - aim.v) * (aim.k > 0 ? Math.exp(-(t - from) / aim.k) : 0)
         for (; n < end; n++, d *= q) out[n - a] = aim.v + d
@@ -246,7 +247,9 @@ class Filter extends Node {
       const c = Math.cos(w)
       const A = 10 ** (g / 40)
       // Low and high pass read Q in decibels.
-      const al = Math.sin(w) / (2 * (this.type === 'lowpass' || this.type === 'highpass' ? 10 ** (q / 20) : q))
+      const al =
+        Math.sin(w) /
+        (2 * (this.type === 'lowpass' || this.type === 'highpass' ? 10 ** (q / 20) : q))
       const r = 2 * Math.sqrt(A) * (Math.sin(w) / 2) * Math.SQRT2
       const p = {
         lowpass: () => [(1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al],
@@ -254,12 +257,20 @@ class Filter extends Node {
         bandpass: () => [al, 0, -al, 1 + al, -2 * c, 1 - al],
         peaking: () => [1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A],
         highshelf: () => [
-          A * (A + 1 + (A - 1) * c + r), -2 * A * (A - 1 + (A + 1) * c), A * (A + 1 + (A - 1) * c - r),
-          A + 1 - (A - 1) * c + r, 2 * (A - 1 - (A + 1) * c), A + 1 - (A - 1) * c - r,
+          A * (A + 1 + (A - 1) * c + r),
+          -2 * A * (A - 1 + (A + 1) * c),
+          A * (A + 1 + (A - 1) * c - r),
+          A + 1 - (A - 1) * c + r,
+          2 * (A - 1 - (A + 1) * c),
+          A + 1 - (A - 1) * c - r,
         ],
         lowshelf: () => [
-          A * (A + 1 - (A - 1) * c + r), 2 * A * (A - 1 - (A + 1) * c), A * (A + 1 - (A - 1) * c - r),
-          A + 1 + (A - 1) * c + r, -2 * (A - 1 + (A + 1) * c), A + 1 + (A - 1) * c - r,
+          A * (A + 1 - (A - 1) * c + r),
+          2 * A * (A - 1 - (A + 1) * c),
+          A * (A + 1 - (A - 1) * c - r),
+          A + 1 + (A - 1) * c + r,
+          -2 * (A - 1 + (A + 1) * c),
+          A + 1 + (A - 1) * c - r,
         ],
       }[this.type]()
       return p.map(v => v / p[3])
@@ -330,7 +341,13 @@ class Shaper extends Node {
 class Compressor extends Node {
   constructor(c) {
     super(c)
-    for (const [k, v] of [['threshold', -24], ['knee', 30], ['ratio', 12], ['attack', 0.003], ['release', 0.25]])
+    for (const [k, v] of [
+      ['threshold', -24],
+      ['knee', 30],
+      ['ratio', 12],
+      ['attack', 0.003],
+      ['release', 0.25],
+    ])
       this[k] = new Param(c, v)
   }
   make() {
@@ -466,7 +483,11 @@ export class TestContext {
     return new Oscillator(this)
   }
   createPeriodicWave(real, imag) {
-    const top = Math.max(...Array.from({ length: 64 }, (_, i) => Math.abs(imag.reduce((s, a, k) => s + a * Math.sin((k * i * Math.PI) / 32), 0))))
+    const top = Math.max(
+      ...Array.from({ length: 64 }, (_, i) =>
+        Math.abs(imag.reduce((s, a, k) => s + a * Math.sin((k * i * Math.PI) / 32), 0)),
+      ),
+    )
     return { imag: Array.from(imag, a => a / top) }
   }
   createBiquadFilter() {

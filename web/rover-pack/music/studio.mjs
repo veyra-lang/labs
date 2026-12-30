@@ -694,7 +694,7 @@ export function studio(rate) {
           0.4 + rnd(),
           0.09 + 0.16 * rnd(),
         ])
-        const late = (rnd() ** 1.7) * (0.035 + 0.02 * (1 - o.v))
+        const late = rnd() ** 1.7 * (0.035 + 0.02 * (1 - o.v))
         mix(out, modes(list, 0.3, touch(0.1, 0.5)), 0.4 + rnd() * 0.6, late)
       }
       return eq(out, 'high', 2400, 0.7)
@@ -712,7 +712,12 @@ export function studio(rate) {
       ]
       const out = blank(o.seconds)
       for (let k = 0; k < 5; k++)
-        mix(out, modes(list, o.seconds, touch(0.16, 0.4)), 0.5 + 0.5 * rnd(), k * 0.021 + rnd() * 0.004)
+        mix(
+          out,
+          modes(list, o.seconds, touch(0.16, 0.4)),
+          0.5 + 0.5 * rnd(),
+          k * 0.021 + rnd() * 0.004,
+        )
       return eq(out, 'high', 900, 0.7)
     },
     // Seeds in a gourd: many small knocks that thin out.
