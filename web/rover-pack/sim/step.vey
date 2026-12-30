@@ -492,6 +492,11 @@ pub fn grid(count: int, rounds: int, rows: int, long: real, level: int, padCount
     return 1
 }
 
+// The line of the built-in driver again, for a road that is narrower now.
+pub fn replan() {
+    plot()
+}
+
 // Work out again what is not part of a saved race.
 pub fn survey() {
     for c in 0..fleet {

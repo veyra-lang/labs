@@ -18,7 +18,7 @@ fn plot() {
                 let x = (4.0 * (lineX(a) + lineX(b)) - lineX(aa) - lineX(bb)) / 6.0
                 let z = (4.0 * (lineZ(a) + lineZ(b)) - lineZ(aa) - lineZ(bb)) / 6.0
                 let d = (x - route[i].x) * route[i].tx + (z - route[i].z) * route[i].tz
-                let most = max(0.0, route[i].width - .72)
+                let most = max(0.0, min(route[i].width, route[i].open) - .72)
                 route[i].line = clamp(route[i].line + .7 * (d - route[i].line), -most, most)
             }
         }

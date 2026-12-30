@@ -344,9 +344,16 @@ export function rover(
   const inputs = players.map((_, i) => row(control, i))
   const none = []
   let edge = null
+  let stamp = null
+  let stamped = NaN
   let touched = null
 
-  function narrow() {
+  function narrow(always) {
+    if (stamp) {
+      const now = stamp(clock.tick[0])
+      if (now === stamped && !always) return
+      stamped = now
+    }
     // edge(s, lap) -> half width that is still there, for a road that shrinks.
     const { open, width } = data.route
     const lead = Math.max(...cars.map(c => (c.out ? 0 : c.lap)))
@@ -395,7 +402,7 @@ export function rover(
         throw Error('Mismatched or damaged race snapshot.')
       for (const p of parts) p.bytes.set(copy.subarray(p.at, p.at + p.bytes.length))
       api.knocks.value = 0
-      if (edge) narrow()
+      if (edge) narrow(true)
       api.survey()
       masts(data, cars)
       touched = null
@@ -426,13 +433,24 @@ export function rover(
       api.retire(i, on ? 1 : 0)
       return race
     },
-    /** fn(s, lap of the leader, tick) -> half width; gone: true = no ground beyond it, else a wall. */
-    edge(fn, { gone = true } = {}) {
+    /**
+     * fn(s, lap of the leader, tick) -> half width; gone: true = no ground beyond it, else a wall.
+     * stamp(tick) -> a number that changes when the road changes: fn is only asked then.
+     */
+    edge(fn, { gone = true, stamp: when = null } = {}) {
       edge = fn
+      stamp = when
       api.beyond.value = fn ? (gone ? 2 : 1) : 0
       if (!fn) data.route.open.set(data.route.width)
-      else narrow()
+      else narrow(true)
       return race
+    },
+    /** Plan the line of the built-in driver again, inside the road that is open now. */
+    replan() {
+      api.replan()
+      const { line, bend } = data.route
+      const n = track.nodes.length
+      return { line: line.slice(0, n), bend: bend.slice(0, n) }
     },
     reset() {
       api.survey()
