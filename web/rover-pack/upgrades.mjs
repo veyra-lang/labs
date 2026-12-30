@@ -1,0 +1,696 @@
+// Everything the garage sells that changes how a rover drives: lines, levels,
+// effects and prices. No browser code here: the game, the tests, the models
+// and a server can all read it.
+//
+// A build is plain data: { tire: 'mud', turbine: 2, motor: 1, ... }. Zero means
+// that the rover does not have the part. `spec` turns a build into the numbers
+// of the simulation, `outfit` writes them into a race. The simulation in
+// rally.wasm reads ten numbers per rover and a grip and a drag for each of the
+// nine kinds of road, and it takes any value for them. The turbo lives in
+// race.mjs, so its numbers are ours. No turbine means no turbo at all.
+//
+// Prices follow what a part gives. `gain` is the time a part saves, in
+// thousandths of a second per lap. A test driver measures it: the same race on
+// the 50 circuits, before and after (see gains() in dyno.mjs).
+//
+//   price = gain x RATE[level], rounded to 5 credits
+//
+// So parts of the same level cost the same for the same gain, and each level
+// asks about twice as much for it as the level before. A race pays 30 to 65
+// credits and a new driver level 120, about 85 a race in all.
+// The first turbine is the one exception. It saves the most time of all, but it
+// opens the turbo, so everybody can buy it after one or two races.
+
+const RATE = [1.2, 2.4, 4.8, 9, 16]
+const FIRST = 120
+const TIRE_RATE = 0.5
+const round = n => Math.max(20, Math.round(n / 5) * 5)
+
+export const ROADS = ['Asphalt', 'Brick', 'Timber', 'Sand', 'Mud', 'Snow', 'Ice', 'Wet', 'Stone']
+
+// The original garage: what a rover weighs and pulls without any part.
+const STOCK = { mass: 27.1, torque: 26.9, free: 8.98, range: 93 }
+// Rolling drag of the roads. Sand, mud and snow give way under a tire.
+const DRAG = [0.022, 0.033, 0.039, 0.159, 0.192, 0.118, 0.016, 0.045, 0.066]
+
+// Roads with bumps, where the springs count: brick, timber, sand, mud, stone.
+const BUMPY = new Set([1, 2, 3, 4, 8])
+
+// grip: one number per road. sink: how much of the drag of sand, mud and snow
+// a tire keeps. old: the part of the original game with the same or the
+// nearest behaviour, for races on a server that knows only those. gain: what it
+// saves against the road tire on the ten circuits that suit it best.
+export const TIRES = [
+  {
+    id: 'road',
+    name: 'Road',
+    old: 0,
+    text: 'Rolls easily on asphalt and brick. Lost on ice.',
+    look: 'Low tread with three straight grooves. The tire a new rover has.',
+    gain: 0,
+    grip: [1.06, 0.94, 0.82, 0.53, 0.42, 0.48, 0.29, 0.72, 0.89],
+    sink: 1,
+    roll: 0,
+    mass: 0,
+  },
+  {
+    id: 'mud',
+    name: 'Mud',
+    old: 1,
+    text: 'Deep lugs dig into clay and throw it out again.',
+    look: 'Tall, open lugs in a V, set far apart. Brown sidewall.',
+    gain: 280,
+    grip: [0.91, 0.86, 0.81, 0.78, 0.87, 0.65, 0.34, 0.68, 0.94],
+    sink: 0.78,
+    roll: 0.019,
+    mass: 0.82,
+  },
+  {
+    id: 'rain',
+    name: 'Rain',
+    old: 0,
+    text: 'Deep channels push the water out. Grips wet planks too.',
+    look: 'Deep curved channels from the middle to the edges, blue ring.',
+    gain: 320,
+    grip: [0.97, 0.95, 0.93, 0.47, 0.44, 0.52, 0.32, 0.97, 0.84],
+    sink: 1,
+    roll: 0.004,
+    mass: 0.2,
+  },
+  {
+    id: 'studs',
+    name: 'Studs',
+    old: 2,
+    text: 'Short metal studs for snow with ice in it.',
+    look: 'Medium blocks with rows of short bright metal studs.',
+    gain: 340,
+    grip: [0.87, 0.83, 0.77, 0.51, 0.58, 0.92, 0.78, 0.64, 0.81],
+    sink: 0.85,
+    roll: 0.016,
+    mass: 0.59,
+  },
+  {
+    id: 'cobble',
+    name: 'Cobble',
+    old: 0,
+    text: 'Soft blocks wrap around brick and stone.',
+    look: 'Wide soft square blocks close together, tan sidewall.',
+    gain: 440,
+    grip: [0.93, 1.1, 0.87, 0.55, 0.5, 0.5, 0.3, 0.76, 1.1],
+    sink: 1,
+    roll: 0.008,
+    mass: 0.35,
+  },
+  {
+    id: 'terrain',
+    name: 'All-terrain',
+    old: 1,
+    text: 'Never the best, never lost. For circuits that mix everything.',
+    look: 'Chunky blocks that also climb over the shoulder, white letters.',
+    gain: 520,
+    grip: [0.97, 0.92, 0.85, 0.71, 0.7, 0.7, 0.44, 0.78, 0.95],
+    sink: 0.84,
+    roll: 0.01,
+    mass: 0.6,
+  },
+  {
+    id: 'tracks',
+    name: 'Tracks',
+    old: 3,
+    text: 'Float over everything soft. Heavy, and slow on a hard road.',
+    look: 'Rubber belts around the three wheels of each side.',
+    gain: 580,
+    grip: [0.85, 0.8, 0.77, 0.95, 1.05, 0.9, 0.47, 0.68, 0.92],
+    sink: 0.5,
+    roll: 0.034,
+    mass: 2.6,
+    free: 0.96,
+    tread: 3,
+  },
+  {
+    id: 'winter',
+    name: 'Winter',
+    old: 2,
+    text: 'Thousands of fine cuts hold snow, slush and a wet road.',
+    look: 'Small blocks full of fine cuts, a white snowflake ring.',
+    gain: 640,
+    grip: [0.95, 0.91, 0.84, 0.5, 0.55, 0.9, 0.58, 0.91, 0.86],
+    sink: 0.88,
+    roll: 0.007,
+    mass: 0.3,
+  },
+  {
+    id: 'slick',
+    name: 'Slick',
+    old: 0,
+    text: 'Bare soft rubber. Nothing holds dry asphalt better, or water worse.',
+    look: 'Perfectly smooth and a little wider, yellow ring on the side.',
+    gain: 760,
+    grip: [1.26, 1.05, 0.84, 0.42, 0.32, 0.36, 0.22, 0.52, 0.93],
+    sink: 1.1,
+    roll: -0.003,
+    mass: -0.2,
+  },
+  {
+    id: 'balloon',
+    name: 'Balloon',
+    old: 3,
+    text: 'Low pressure and a wide belly. Swallows bumps and does not sink.',
+    look: 'Fat and round, bulges out at the sides, almost no tread.',
+    gain: 840,
+    grip: [0.84, 0.85, 0.87, 0.87, 0.8, 0.83, 0.4, 0.66, 0.96],
+    sink: 0.5,
+    roll: 0.018,
+    mass: 1.4,
+    free: 0.97,
+  },
+  {
+    id: 'paddle',
+    name: 'Paddle',
+    old: 3,
+    text: 'Scoops shovel sand backwards. A bumpy ride anywhere else.',
+    look: 'Nine tall scoops across a smooth tire.',
+    gain: 1040,
+    grip: [0.74, 0.71, 0.72, 1.08, 0.78, 0.74, 0.31, 0.55, 0.77],
+    sink: 0.55,
+    roll: 0.026,
+    mass: 1.1,
+  },
+  {
+    id: 'spikes',
+    name: 'Ice spikes',
+    old: 2,
+    text: 'Long steel spikes bite glare ice. They skate on a hard road.',
+    look: 'Thin tire with long steel spikes all around.',
+    gain: 1280,
+    grip: [0.68, 0.66, 0.79, 0.52, 0.62, 0.97, 1.05, 0.52, 0.62],
+    sink: 0.85,
+    roll: 0.024,
+    mass: 0.9,
+  },
+]
+
+// Each line has steps, bought one after the other. Every step is a part you
+// can see on the rover. `look` tells the artist what it is, `at` where it sits.
+// `fx` holds the numbers of the rover with that step (not what it adds).
+// `gain` is what the step saves, in thousandths of a second per lap: see below.
+export const GROUPS = [
+  { id: 'turbo', name: 'Turbo' },
+  { id: 'drive', name: 'Drive' },
+  { id: 'body', name: 'Body' },
+  { id: 'tires', name: 'Tires' },
+]
+export const LINES = [
+  {
+    id: 'turbine',
+    group: 'turbo',
+    name: 'Turbine',
+    text: 'No turbine, no turbo.',
+    at: 'tail',
+    show: ['fast', 'burst'],
+    steps: [
+      {
+        name: 'Single turbine',
+        text: 'Your first turbo: hold the button and it burns.',
+        look: 'One small turbine in the middle of the tail, with a short bell.',
+        gain: 900,
+        fx: { speed: 1.06, pull: 1.05 },
+      },
+      {
+        name: 'Twin turbines',
+        text: 'Two side by side push harder.',
+        look: 'Two small turbines side by side, a fuel pipe to each.',
+        gain: 120,
+        fx: { speed: 1.13, pull: 1.15 },
+      },
+      {
+        name: 'Big bore twins',
+        text: 'Wide bells, a long flame, more speed.',
+        look: 'Two large turbines with wide heat-blued bells. They stick out past the tail.',
+        gain: 120,
+        fx: { speed: 1.2, pull: 1.25 },
+      },
+      {
+        name: 'Quad turbines',
+        text: 'Four in a block, two above two.',
+        look: 'Four turbines in a square frame that fills the whole tail.',
+        gain: 120,
+        fx: { speed: 1.28, pull: 1.38 },
+      },
+      {
+        name: 'Afterburners',
+        text: 'Four big ones and one on each side. Hold on.',
+        look: 'Four large turbines with a ring burner each, and a pod turbine on each side of the body.',
+        gain: 120,
+        fx: { speed: 1.38, pull: 1.55 },
+      },
+    ],
+  },
+  {
+    id: 'tank',
+    group: 'turbo',
+    needs: 'turbine',
+    name: 'Fuel tank',
+    text: 'More fuel, so the turbo burns longer.',
+    at: 'back, on top and at the sides',
+    show: ['burn'],
+    steps: [
+      {
+        name: 'Fuel bottle',
+        text: 'One bottle on the back.',
+        look: 'One bottle lying across the back, held by two straps.',
+        gain: 100,
+        fx: { cap: 1.3 },
+      },
+      {
+        name: 'Twin bottles',
+        text: 'Two bottles and a longer burn.',
+        look: 'Two bottles side by side with braided hoses to the turbines.',
+        gain: 100,
+        fx: { cap: 1.65 },
+      },
+      {
+        name: 'Saddle tanks',
+        text: 'A long tank along each side.',
+        look: 'The two bottles, and a long tank along each side of the body.',
+        gain: 100,
+        fx: { cap: 2.05 },
+      },
+      {
+        name: 'Pressure rack',
+        text: 'Six bottles under pressure.',
+        look: 'A rack of six bottles behind the lid, valves and gauges, and the side tanks.',
+        gain: 100,
+        fx: { cap: 2.5 },
+      },
+    ],
+  },
+  {
+    id: 'intake',
+    group: 'turbo',
+    needs: 'turbine',
+    name: 'Air intake',
+    text: 'Fills the tank again while you drive. Faster is better.',
+    at: 'lid, sides and nose',
+    show: ['refill'],
+    steps: [
+      {
+        name: 'Air scoop',
+        text: 'A scoop on the lid.',
+        look: 'One low scoop on the lid.',
+        gain: 100,
+        fx: { trickle: 0.016 },
+      },
+      {
+        name: 'Side ducts',
+        text: 'Two ducts catch more air.',
+        look: 'The scoop, and a duct with a mesh on each side.',
+        gain: 100,
+        fx: { trickle: 0.032 },
+      },
+      {
+        name: 'Ram air',
+        text: 'Open mouths at the nose.',
+        look: 'Two round intakes at the nose with fat pipes along the body to the tail.',
+        gain: 100,
+        fx: { trickle: 0.05 },
+      },
+      {
+        name: 'Blower',
+        text: 'A belt drives a big blower on the lid.',
+        look: 'A big supercharger through the lid: three butterflies on top, a belt that spins.',
+        gain: 100,
+        fx: { trickle: 0.072 },
+      },
+    ],
+  },
+  {
+    id: 'motor',
+    group: 'drive',
+    name: 'Motor',
+    text: 'Pulls away harder, out of a corner and up a hill.',
+    at: 'belly, front half',
+    show: ['pull'],
+    steps: [
+      {
+        name: 'Hot coils',
+        text: 'New copper in the old motor.',
+        look: 'Copper coils show through slots in both sides of the body.',
+        gain: 120,
+        fx: { torque: 1.08, mass: 0.2 },
+      },
+      {
+        name: 'Finned motor',
+        text: 'Cooling fins let it work harder.',
+        look: 'A finned motor case comes out of the front, black fins.',
+        gain: 120,
+        fx: { torque: 1.17, mass: 0.4 },
+      },
+      {
+        name: 'Twin motors',
+        text: 'A second motor for the rear wheels.',
+        look: 'A finned motor at the front and one at the back, orange cables between them.',
+        gain: 120,
+        fx: { torque: 1.27, mass: 0.7 },
+      },
+      {
+        name: 'Water cooling',
+        text: 'Two radiators keep it cool.',
+        look: 'Both motors, a radiator with a fan on each side, silver pipes.',
+        gain: 120,
+        fx: { torque: 1.38, mass: 1 },
+      },
+      {
+        name: 'Race motor',
+        text: 'Open coils that glow at full power.',
+        look: 'One big open motor with glowing copper rings, radiators and thick cables.',
+        gain: 120,
+        fx: { torque: 1.5, mass: 1.3 },
+      },
+    ],
+  },
+  {
+    id: 'gears',
+    group: 'drive',
+    name: 'Gears',
+    text: 'A higher top speed.',
+    at: 'the six wheel hubs',
+    show: ['top'],
+    steps: [
+      {
+        name: 'Long gears',
+        text: 'New gears in the hubs.',
+        look: 'Small machined hub caps on all six wheels.',
+        gain: 200,
+        fx: { free: 1.045 },
+      },
+      {
+        name: 'Hub drives',
+        text: 'A gearbox in every wheel.',
+        look: 'A round gearbox with bolts sticks out of every wheel.',
+        gain: 200,
+        fx: { free: 1.095 },
+      },
+      {
+        name: 'Drive shafts',
+        text: 'Open shafts to every wheel.',
+        look: 'The hub gearboxes, and shafts from the body to every wheel that spin with it.',
+        gain: 200,
+        fx: { free: 1.15 },
+      },
+      {
+        name: 'Race gearbox',
+        text: 'The longest gears there are.',
+        look: 'Large gold planetary hubs with open gear teeth, and the shafts.',
+        gain: 200,
+        fx: { free: 1.21 },
+      },
+    ],
+  },
+  {
+    id: 'battery',
+    group: 'drive',
+    name: 'Battery',
+    text: 'Full power until the last lap.',
+    at: 'low on both sides',
+    show: ['power'],
+    steps: [
+      {
+        name: 'Second pack',
+        text: 'One more pack on the side.',
+        look: 'One battery box on the left side with an orange plug.',
+        gain: 80,
+        fx: { range: 1.25, mass: 0.2 },
+      },
+      {
+        name: 'Side packs',
+        text: 'A pack on each side.',
+        look: 'One battery box on each side.',
+        gain: 80,
+        fx: { range: 1.55, mass: 0.4 },
+      },
+      {
+        name: 'Cooled packs',
+        text: 'Cool cells hold their power.',
+        look: 'Two longer boxes with cooling ribs and a row of small lights.',
+        gain: 80,
+        fx: { range: 1.95, mass: 0.6 },
+      },
+      {
+        name: 'Power bank',
+        text: 'Enough for the longest race.',
+        look: 'Stacked boxes along both sides, thick cables, lights that show the charge.',
+        gain: 80,
+        fx: { range: 2.5, mass: 0.8 },
+      },
+    ],
+  },
+  {
+    id: 'springs',
+    group: 'body',
+    name: 'Suspension',
+    text: 'All six wheels stay down on planks, stone, sand and mud.',
+    at: 'the legs, between body and wheels',
+    show: ['bumps'],
+    steps: [
+      {
+        name: 'Firm springs',
+        text: 'No more wobble.',
+        look: 'A thin coil spring on every leg.',
+        gain: 100,
+        fx: { springs: 0.6, rough: 1.025 },
+      },
+      {
+        name: 'Coilovers',
+        text: 'A damper inside every spring.',
+        look: 'A thick yellow coilover on every leg.',
+        gain: 100,
+        fx: { springs: 0.7, rough: 1.05 },
+      },
+      {
+        name: 'Long arms',
+        text: 'More travel for every wheel.',
+        look: 'Tube arms in a triangle to every wheel, coilovers with a bottle beside them.',
+        gain: 100,
+        fx: { springs: 0.8, rough: 1.075 },
+      },
+      {
+        name: 'Desert suspension',
+        text: 'Two coilovers a wheel. Drives over anything.',
+        look: 'Two coilovers and long tube arms at every wheel. The body stands a little higher.',
+        gain: 100,
+        fx: { springs: 0.9, rough: 1.1 },
+      },
+    ],
+  },
+  {
+    id: 'wing',
+    group: 'body',
+    name: 'Wing',
+    text: 'Pushes the rover down: more grip in fast corners.',
+    at: 'above the tail, later the nose too',
+    show: ['corner'],
+    steps: [
+      {
+        name: 'Lip',
+        text: 'A small edge on the tail.',
+        look: 'A low spoiler lip along the back edge of the lid.',
+        gain: 80,
+        fx: { press: 0.03, wing: 0.5 },
+      },
+      {
+        name: 'Wing',
+        text: 'A real wing on two legs.',
+        look: 'A wing on two legs above the tail, as wide as the body.',
+        gain: 80,
+        fx: { press: 0.065, wing: 1.1 },
+      },
+      {
+        name: 'Double wing',
+        text: 'Two blades and end plates.',
+        look: 'A wing with two blades and tall end plates, wider than the body.',
+        gain: 80,
+        fx: { press: 0.1, wing: 1.8 },
+      },
+      {
+        name: 'Race wing',
+        text: 'Huge at the back, and small wings at the nose.',
+        look: 'A huge wing on swan necks, as wide as the wheels, a small wing on each side of the nose.',
+        gain: 80,
+        fx: { press: 0.14, wing: 2.6 },
+      },
+    ],
+  },
+  {
+    id: 'kit',
+    group: 'body',
+    name: 'Body kit',
+    text: 'Smooth and low: less air in the way, and walls hurt less.',
+    at: 'all around the body',
+    show: ['top', 'knock'],
+    steps: [
+      {
+        name: 'Bumpers',
+        text: 'Steel at both ends.',
+        look: 'A tube bumper at the front and at the back.',
+        gain: 90,
+        fx: { air: -0.6, plate: 0.6 },
+      },
+      {
+        name: 'Side skirts',
+        text: 'Skirts guide the air past the wheels.',
+        look: 'The bumpers, and a sharp skirt along each side.',
+        gain: 90,
+        fx: { air: -1.2, plate: 1.2 },
+      },
+      {
+        name: 'Wide arches',
+        text: 'Arches over all six wheels.',
+        look: 'Bolted wide arches over all six wheels, a splitter under the nose, skirts, bumpers.',
+        gain: 90,
+        fx: { air: -1.9, plate: 1.8 },
+      },
+      {
+        name: 'Full armour',
+        text: 'Plates from the nose to the tail.',
+        look: 'Angular plates over the whole body, a diffuser at the back, arches, splitter.',
+        gain: 90,
+        fx: { air: -2.6, plate: 2.5 },
+      },
+    ],
+  },
+  {
+    id: 'frame',
+    group: 'body',
+    name: 'Light frame',
+    text: 'Less weight to pull, to stop and to turn.',
+    at: 'the body itself and a cage above it',
+    show: ['mass'],
+    steps: [
+      {
+        name: 'Drilled frame',
+        text: 'Holes where steel is not needed.',
+        look: 'Rows of round holes along both edges of the body.',
+        gain: 60,
+        fx: { mass: -1.1 },
+      },
+      {
+        name: 'Alloy frame',
+        text: 'Aluminium in place of steel.',
+        look: 'Raw aluminium edges and corners with bolts.',
+        gain: 60,
+        fx: { mass: -2.2 },
+      },
+      {
+        name: 'Carbon panels',
+        text: 'The lid and the sides in carbon.',
+        look: 'A carbon lid and carbon side panels with yellow edges.',
+        gain: 60,
+        fx: { mass: -3.4 },
+      },
+      {
+        name: 'Tube cage',
+        text: 'An open cage and nothing more.',
+        look: 'A cage of thin tubes over the lid, carbon panels, the parts show through.',
+        gain: 60,
+        fx: { mass: -4.8 },
+      },
+    ],
+  },
+]
+for (const t of TIRES) t.price = t.gain ? round(t.gain * TIRE_RATE) : 0
+for (const l of LINES)
+  l.steps.forEach((step, k) => {
+    step.level = k + 1
+    step.price = l.id === 'turbine' && !k ? FIRST : round(step.gain * RATE[k])
+  })
+
+export const line = id => LINES.find(l => l.id === id)
+export const tire = id => TIRES.find(t => t.id === id) ?? TIRES[0]
+
+/** A rover as it leaves the shop. */
+export const plain = () => ({
+  tire: 'road',
+  ...Object.fromEntries(LINES.map(l => [l.id, 0])),
+})
+/** A rover with the last step of every line. */
+export const full = (tire = 'road') => ({
+  tire,
+  ...Object.fromEntries(LINES.map(l => [l.id, l.steps.length])),
+})
+
+const whole = (n, most) => (Number.isInteger(n) && n >= 0 && n <= most ? n : 0)
+/** Keep only what a build may hold. */
+export function tidy(build) {
+  const out = plain()
+  if (!build || typeof build !== 'object') return out
+  if (TIRES.some(t => t.id === build.tire)) out.tire = build.tire
+  for (const l of LINES) out[l.id] = whole(build[l.id], l.steps.length)
+  // Fuel and air are for a turbine.
+  if (!out.turbine) for (const l of LINES) if (l.needs) out[l.id] = 0
+  return out
+}
+/** A build as one short word, for keys and for the wire. */
+export const code = build => {
+  const b = tidy(build)
+  return b.tire + '.' + LINES.map(l => b[l.id]).join('')
+}
+export function decode(text) {
+  const [id, levels] = String(text ?? '').split('.')
+  return tidy({
+    tire: id,
+    ...Object.fromEntries(LINES.map((l, k) => [l.id, Number(levels?.[k] ?? 0)])),
+  })
+}
+
+/** The numbers of the simulation for a build. */
+export function spec(build) {
+  const b = tidy(build)
+  const t = tire(b.tire)
+  let rough = 1
+  const at = {
+    mass: STOCK.mass + t.mass,
+    torque: STOCK.torque,
+    free: STOCK.free * (t.free ?? 1),
+    range: STOCK.range,
+    springs: 0.5,
+    bias: 0.5,
+    drag: t.roll,
+    wing: 0,
+    plate: 0,
+    tread: t.tread ?? t.old,
+    press: 0,
+    grip: t.grip,
+    road: DRAG.map((d, k) => d * (k >= 3 && k <= 5 ? t.sink : 1)),
+    turbo: { on: b.turbine > 0, cap: 1, speed: 1, pull: 1, trickle: 0 },
+  }
+  for (const l of LINES) {
+    const fx = b[l.id] ? l.steps[b[l.id] - 1].fx : {}
+    for (const [key, v] of Object.entries(fx))
+      if (key === 'mass' || key === 'plate' || key === 'wing' || key === 'press') at[key] += v
+      else if (key === 'air') at.wing += v
+      else if (key === 'torque' || key === 'free' || key === 'range') at[key] *= v
+      else if (key === 'springs') at.springs = v
+      else if (key === 'rough') rough = v
+      else at.turbo[key] = v
+  }
+  at.grip = at.grip.map((g, k) => (BUMPY.has(k) ? g * rough : g))
+  return at
+}
+
+const KIT = ['mass', 'torque', 'free', 'range', 'springs', 'bias', 'drag', 'wing', 'plate', 'tread']
+/** Write the builds of a grid into a race. A rover without one stays as it is. */
+export function outfit(race, builds) {
+  const { kit, rubber } = race.data
+  return builds.map((build, i) => {
+    if (!build || i >= race.cars.length) return null
+    const s = spec(build)
+    if (kit.mass) for (const key of KIT) kit[key][i] = s[key]
+    if (rubber)
+      for (let k = 0; k < 9; k++) {
+        rubber.grip[i * 9 + k] = s.grip[k]
+        rubber.drag[i * 9 + k] = s.road[k]
+      }
+    return s
+  })
+}
