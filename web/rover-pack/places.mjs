@@ -10,8 +10,28 @@ import * as parts from './places/parts.mjs'
 import * as smash from './places/smash.mjs'
 import * as tracks from './places/tracks.mjs'
 import * as physics from './places/physics.mjs'
+import * as light from './places/light.mjs'
+import * as perf from './places/perf.mjs'
+import * as sound from './places/sound.mjs'
+import * as weather from './places/weather.mjs'
 
-const areas = [core, garage, ground, world, online, menus, paint, parts, smash, tracks, physics]
+const areas = [
+  core,
+  garage,
+  ground,
+  world,
+  online,
+  menus,
+  paint,
+  parts,
+  smash,
+  tracks,
+  physics,
+  light,
+  perf,
+  sound,
+  weather,
+]
 export const places = areas.flatMap(a => a.places)
 export const skies = core.skies
 export const extras = areas.map(a => a.host ?? '').join('')

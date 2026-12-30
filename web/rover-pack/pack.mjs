@@ -24,6 +24,7 @@ import { radio } from './radio.mjs'
 import { director, INTRO } from './director.mjs'
 import { ride } from './ride.mjs'
 import { beacon } from './beacon.mjs'
+import { lookBack } from './behind.mjs'
 import { lower } from './hull.mjs'
 import { hud as display } from './hud.mjs'
 import { screens } from './screens.mjs'
@@ -37,6 +38,10 @@ import { parts } from './parts.mjs'
 import { smash } from './smash.mjs'
 import { tracks } from './tracks.mjs'
 import { physics } from './physics.mjs'
+import { light } from './light.mjs'
+import { perf } from './perf.mjs'
+import { sound } from './sound.mjs'
+import { weather } from './weather.mjs'
 
 const NAMES = {
   championship: 'Championship',
@@ -216,6 +221,7 @@ export function create(host) {
   pack.lower = lower
   pack.steady = ride()
   pack.blink = beacon()
+  Object.assign(pack, lookBack())
   pack.wrap = (race, track, p, alive, skill) => {
     if (!p) return race
     const items = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
@@ -390,8 +396,8 @@ export function create(host) {
       const a = race.local?.actual
       const push = cars[me].boost > 0 ? 1 : 0
       pack.push =
-        (pack.push ?? 0) + (push - (pack.push ?? 0)) * (1 - Math.exp(-dt * (push ? 7 : 3)))
-      shotFov = host.settings().reduced ? 0 : pack.push * (cam ? 5 : 9)
+        (pack.push ?? 0) + (push - (pack.push ?? 0)) * (1 - Math.exp(-dt * (push ? 13 : 2.6)))
+      shotFov = host.settings().reduced ? 0 : pack.push * (cam ? 6 : 12)
       void a
     }
   }
@@ -819,7 +825,22 @@ export function create(host) {
     }
   }
   pack.setDuel = value => (duel = value)
-  for (const area of [garage, ground, world, online, menus, paint, parts, smash, tracks, physics])
+  for (const area of [
+    garage,
+    ground,
+    world,
+    online,
+    menus,
+    paint,
+    parts,
+    smash,
+    tracks,
+    physics,
+    light,
+    perf,
+    sound,
+    weather,
+  ])
     area(host, pack)
   return pack
 }

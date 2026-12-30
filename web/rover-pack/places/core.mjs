@@ -35,13 +35,13 @@ export const places = [
   [
     'turbo key',
     '["KeyR","recover"]]',
-    '["KeyR","recover"],["ShiftLeft","turbo"],["ShiftRight","turbo"],["KeyE","turbo"]]',
+    '["KeyR","recover"],["ShiftLeft","turbo"],["ShiftRight","turbo"],["KeyE","turbo"],["KeyB","look"],["KeyQ","look"]]',
   ],
   ['turbo on a controller', 'recover:e(3)>.5,', 'recover:e(3)>.5,turbo:e(5)>.5||e(4)>.5,'],
   [
     'turbo in the driver input',
     'r.recover=l("recover")||!!x?.recover,',
-    'r.recover=l("recover")||!!x?.recover,r.turbo=l("turbo")||!!x?.turbo,',
+    'r.recover=l("recover")||!!x?.recover,r.turbo=l("turbo")||!!x?.turbo,RP.behind=l("look")||!!x?.look,',
   ],
   [
     'skip the opening flight',
@@ -119,7 +119,11 @@ export const places = [
     'Gi("reduced","Reduced motion",i.reduced)',
     'Gi("reduced","Reduced motion",i.reduced)+RP.rows("graphics")',
   ],
-  ['controls', '["Recover","R \\xB7 Y"]', '["Turbo","Shift \\xB7 RB"],["Recover","R \\xB7 Y"]'],
+  [
+    'controls',
+    '["Recover","R \\xB7 Y"]',
+    '["Turbo","Shift \\xB7 RB"],["Look back","B \\xB7 R3"],["Recover","R \\xB7 Y"]',
+  ],
   ['home', 'Er(Gg(we),"home")', 'RP.mood(null),Er(RP.home(Gg(we)),"home")'],
   ['race menu', 'Tr(Wg(we),"events",Co(we.track))', 'RP.open("events")'],
   [
@@ -215,11 +219,32 @@ export const places = [
     '.78+.22*(o.brake||0))}else s[r].w=0',
     '(.78+.22*(o.brake||0))*RP.blink(o))}else s[r].w=0',
   ],
+  ['look back: the right stick', 'camera:e(2)>.5}', 'camera:e(2)>.5,look:e(11)>.5}'],
+  [
+    'look back: hold the camera button',
+    'let x=p.target.closest("[data-hold]");',
+    'let x=p.target.closest("[data-hold]")||RP.press(p,s,e);',
+  ],
+  [
+    'look back: let go',
+    'function h(){i.clear(),s.clear(),',
+    'function h(){RP.behind=false,i.clear(),s.clear(),',
+  ],
+  [
+    'look back: the view',
+    'function M(b,S,v,w,A,T,R){let E=',
+    'function M(b,S,v,w,A,T,R){v=RP.view(v);let E=',
+  ],
+  [
+    'look back: the camera in front of the rover',
+    'else if(v===4){',
+    'else if(v===5){let Y=(L?2.9:2.24)+q*.24;n.position.copy(s).addScaledVector(t,Y);let De=Km(n.position,S,b.s,.227);n.position.y=Math.max(De.y+.3,o+(L?1.055:.928)+SR.grade*Y*.8+W);e.copy(s).addScaledVector(t,-3.4);e.y=o+(L?.34:.27)-SR.grade*3.4*.8}else if(v===4){',
+  ],
   ['steady camera: its state', 'function jm(n){let e=new F,', 'function jm(n){let SR,e=new F,'],
   [
     'steady camera: height',
     'o=C?b.y:ci(o,d,-Math.expm1(-N*21))+(b.y-d)*Jm(N*21)',
-    'SR=RP.steady(C,b,S,N,v,T),o=SR.y',
+    'SR=RP.steady(C&&!RP.turned(v),b,S,N,v,T),o=SR.y',
   ],
   [
     'steady camera: one soft dip after a hard hit',
@@ -232,7 +257,7 @@ export const places = [
     'n.position.y=Math.max(le.y+.3,o+(L?1.055:.928)+q*.383-SR.grade*Y*.8+W)',
   ],
   ['steady camera: road ahead', 'rt(Le.y-J.y,-.68,.7)*.74', 'rt(SR.ahead,-.68,.7)*.74'],
-  ['steady camera: narrow screens', 'E<1.47&&_(b)', 'E<1.47&&_(SR.body)'],
+  ['steady camera: narrow screens', 'v===0&&E<1.47&&_(b)', '(v===0||v===5)&&E<1.47&&_(SR.body)'],
   ['steady camera: the roof view', 'e.y+=.35+J.grade*3.1', 'e.y+=.35+SR.grade*3.1'],
   ['steady camera: roll', 'rt(b.roll*.085,-.021,.021)', 'rt(SR.roll*.085,-.021,.021)'],
 ]
