@@ -274,9 +274,11 @@ function petrol(f, stage, own) {
       }
     }),
   )
-  const { lid, hull } = f.places
+  const { lid, hull, mast } = f.places
   const back = (hull.z1 - f.zc) / f.k
-  const edge = Math.min(0.176, (lid.w - 0.02) / f.k)
+  // Beside a mast behind the lid the pipes keep their distance.
+  const wall = mast.r && mast.z > lid.z1 ? mast.r / f.k + 0.025 : 0
+  const edge = Math.max(wall, Math.min(0.176, (lid.w - 0.02) / f.k))
   const fall = z => (f.places.onLid(f.zc + z * f.k).y - f.places.onLid(f.zc).y) / f.k
   const fat = stage >= 3 ? 0.0165 : stage >= 2 ? 0.0135 : 0.0115
   f.both(s =>
