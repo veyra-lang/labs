@@ -501,7 +501,7 @@ export function goods(T, W, { root, items, dark, quality, roll }) {
   const list = items.map((item, k) => ({
     ...item,
     k,
-    size: 0, // how much of it is there, 0 to 1
+    size: 1, // how much of it is there, 0 to 1
     fly: 0, // seconds since a rover took it
     rover: 0,
     face: item.at.yaw + Math.PI + (roll() - 0.5) * 0.9,
