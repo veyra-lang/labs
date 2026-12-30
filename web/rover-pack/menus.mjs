@@ -356,7 +356,16 @@ export function menus(host, pack) {
     const here = list[host.profile().track]?.region ?? 0
     host.menu(page.circuits(region ?? here, todayCard()), 'circuits', shotOf(host.profile().track))
     tellTime()
+    outline()
     measure()
+  }
+  /** The shape of every circuit on its tile, one per frame. */
+  function outline() {
+    const node = $('.tile .line:empty')
+    if (!node || host.screen() !== 'circuits') return
+    const { d } = host.spots(host.circuit(+node.parentNode.dataset.track))
+    node.innerHTML = `<svg viewBox="0 0 256 256" aria-hidden="true"><polygon points="${d}"/></svg>`
+    requestAnimationFrame(outline)
   }
   const tabsOf = c =>
     !hasTable(c)

@@ -57,7 +57,7 @@ export function pages(host, pack) {
     return `<ol class="ladder">${MEDALS.map(m => {
       const has = reference && best && best <= at[m]
       const extra = has
-        ? ''
+        ? '<i></i>'
         : m === next && best
           ? `<em>${signed(at[m] - best)}</em>`
           : `<small>${pay[worth(m)] - had} CR</small>`
@@ -215,7 +215,7 @@ export function pages(host, pack) {
         <div class="tiles">${here
           .map(
             c =>
-              `<button class="tile" data-act="track:${c.id}" ${c === first ? 'data-first' : ''} data-track="${c.id}"><img src="${host.asset(host.shot(c.id))}" alt="" decoding="async"><b><small>${two(c.id + 1)}</small>${esc(c.name)}</b><span>${medal(byWorth(p.tops[c.id]))}<em>${p.laps[c.id] ? time(p.laps[c.id]) : 'No lap'}</em></span></button>`,
+              `<button class="tile" data-act="track:${c.id}" ${c === first ? 'data-first' : ''} data-track="${c.id}"><img src="${host.asset(host.shot(c.id))}" alt="" decoding="async"><i class="line"></i><b><small>${two(c.id + 1)}</small>${esc(c.name)}</b><span>${medal(byWorth(p.tops[c.id]))}<em>${p.laps[c.id] ? time(p.laps[c.id]) : 'No lap'}</em></span></button>`,
           )
           .join('')}</div></div>`
     },
@@ -237,7 +237,7 @@ export function pages(host, pack) {
           <p class="facts">${fact}</p>
           <div class="course-map">${host.map(track)}</div>
           ${day ? '' : `<p class="nuts-had" aria-label="Golden nuts: ${[0, 1, 2].filter(k => (nuts >> k) & 1).length} of 3">${[0, 1, 2].map(k => `<i class="${(nuts >> k) & 1 ? 'had' : ''}">${icon('settings')}</i>`).join('')}</p>`}</section>
-        <section class="target"><h2 class="subhead">Your best</h2><strong class="big-time">${best ? time(best) : '—'}</strong><div id="ladder">${ladder(course.reference, best, day)}</div>${day ? days(day, streak) : ''}</section>
+        <section class="target"><h2 class="subhead">Your best</h2><strong class="big-time ${best ? '' : 'none'}">${best ? time(best) : 'No lap'}</strong><div id="ladder">${ladder(course.reference, best, day)}</div>${day ? days(day, streak) : ''}</section>
         <section class="table"><div class="tabs" role="tablist">${tabs.map(([id, name]) => `<button role="tab" aria-selected="${id === tab}" class="tab ${id === tab ? 'on' : ''}" data-act="board:${id}">${name}</button>`).join('')}</div><div id="board" class="scroll"></div></section></div>
         ${foot(
           day
