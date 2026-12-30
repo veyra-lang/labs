@@ -1034,13 +1034,17 @@ export function desk(host, pack, { shelf, drives }) {
     const box = d.el.root.getBoundingClientRect()
     const start = { x: e.clientX, y: e.clientY }
     const { type } = card.dataset
+    const mouse = e.pointerType === 'mouse'
     taken = null
     const move = m => {
       if (m.pointerId !== e.pointerId) return
       const p = { x: m.clientX - box.left, y: m.clientY - box.top }
       if (!taken) {
+        // A finger that goes sideways scrolls the row, until it leaves the tray.
         const up = start.y - m.clientY
-        if (up < 14 || Math.abs(m.clientX - start.x) > up * 1.6) return
+        const over = Math.abs(m.clientX - start.x)
+        const out = p.y < d.el.tray.getBoundingClientRect().top - box.top
+        if (mouse ? Math.hypot(up, over) < 6 : !out && (up < 14 || over > up * 1.6)) return
         taken = card
         d.carry = card.querySelector('canvas')
         d.drag = preview(to => {
