@@ -20,7 +20,7 @@ import {
 import { SHAPES, clearLike, visible } from '../web/rover-pack/paint/cut.mjs'
 import { fromLink } from '../web/rover-pack/paint/maker.mjs'
 import { NAMES } from '../web/rover-pack/paint/names.mjs'
-import { fromRoom } from '../web/rover-pack/paint/room.mjs'
+import { fromRoom, plan } from '../web/rover-pack/paint/room.mjs'
 import {
   NEXT,
   SIDES,
@@ -162,11 +162,11 @@ test('decals of the first version find their place', () => {
   assert.equal(fromDecal({}, '#d', 4, 3)[0].side, 'left')
   assert.equal(fromRoom({ side: 'left', x: 0.5, y: 0.5, scale: 0.65, rotation: 0 }, {}), null)
   assert.equal(
-    fromRoom({ side: 'both', x: 0.5, y: 0.5, scale: 2.037, rotation: 0 }, {}).middle,
+    fromRoom({ side: 'both', x: 0.5, y: 0.5, scale: 3.3745, rotation: 0 }, {}).middle,
     'left',
   )
   assert.equal(
-    fromRoom({ side: 'right', x: 0.5, y: 0.5, scale: 2.0375, rotation: 0 }, {}).middle,
+    fromRoom({ side: 'right', x: 0.5, y: 0.5, scale: 3.3746, rotation: 0 }, {}).middle,
     'right',
   )
 })
@@ -305,6 +305,25 @@ test('the shell of another kind gets its places on the sheet', () => {
   })
   // What is not paint is left alone.
   assert.deepEqual(mesh.uv.slice(30, 36), Array(6).fill(0.5))
+})
+
+test("the picture for today's server holds five sides, and old pages see one", () => {
+  for (const middle of ['left', 'right']) {
+    const cells = Object.entries(plan(middle))
+    assert.equal(cells.length, 5)
+    const overlap = (a, b) =>
+      a.x < b.x + b.w - 1e-9 &&
+      b.x < a.x + a.w - 1e-9 &&
+      a.y < b.y + b.h - 1e-9 &&
+      b.y < a.y + a.h - 1e-9
+    // What the old page draws on the side of the rover.
+    const panel = { x: -0.243, y: -0.1555, w: 0.486, h: 0.311 }
+    cells.forEach(([side, a], i) => {
+      assert.ok(Math.max(-a.x, -a.y, a.x + a.w, a.y + a.h) <= 0.82 + 1e-9, side)
+      for (const [, b] of cells.slice(i + 1)) assert.ok(!overlap(a, b), side)
+      assert.equal(overlap(a, panel), side === middle, side)
+    })
+  }
 })
 
 test('cutting out takes only what hangs together', () => {
