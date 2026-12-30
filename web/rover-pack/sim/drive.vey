@@ -65,12 +65,14 @@ fn think(c: int) {
         // Hold the nose inside the bend. More steering, a bigger angle.
         let aim = slide * (.30 + .30 * abs(steer))
         yaw = clamp(body[c].sway + 5.0 * (aim - angle), -3.4, 3.4)
-        rear = .86
+        // The tail breaks out quickly and then holds.
+        rear = .86 - .30 * sat(1.0 - 1.5 * angle / aim) * sat(steer * slide * 2.0)
     } else if v > 2.0 {
         // Tires that lost their hold find it again.
         let over_ = angle - clamp(angle, -.16, .16)
         yaw -= over_ * 4.2 * sat((v - 2.0) * .5)
     }
+    rear *= 1.0 - .7 * sat(body[c].tail * 9.0)
     wish[c].yaw = yaw
     wish[c].rear = rear
     // The knock of a wall or a rover turns the rover before the driver does.
@@ -146,7 +148,7 @@ fn weather(c: int) {
         // unless something threw it over.
         let w = spinning(c)
         let a = right(c)
-        let calm = 1.0 - sat((size(w) - 3.2) * .5)
+        let calm = 1.0 - sat((size(w) - 4.2) * .5)
         if calm > 0.0 && body[c].upright > .35 {
             let flat = sqrt(v.x * v.x + v.z * v.z) + .8
             let nose = clamp(v.y / flat, -.6, .5) * .55

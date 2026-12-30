@@ -58,6 +58,9 @@ fn touch(a: int, b: int, what: int, r: V3, n: V3, depth: real, rub: real, bounce
     var o = V3(x: 0.0, y: 0.0, z: 0.0)
     if b >= 0 {
         o = sub(add(centre(a), r), centre(b))
+        // 2: touched behind its middle, where a push turns it most.
+        frame[a].shoved = max(frame[a].shoved, inner(r, back(a)) > .1 ? 2 : 1)
+        frame[b].shoved = max(frame[b].shoved, inner(o, back(b)) > .1 ? 2 : 1)
         w = sub(w, moving(b, o))
     }
     contact[i].ox = o.x
@@ -144,6 +147,28 @@ fn solve() {
     }
 }
 
+// A rover that is pushed at a corner turns, and its tail lets go for a moment.
+// But no hit spins anybody round: the turning speed that one can add has a limit.
+const SHOVE = 1.6
+fn shove(c: int) {
+    let u = over(c)
+    let now = inner(spinning(c), u)
+    let more_ = now - frame[c].spin
+    let size_ = abs(more_)
+    let fresh = frame[c].shoved > 1 && body[c].tail <= 0.0 && size_ > .3
+    if size_ > SHOVE || fresh {
+        let rest = max(0.0, size_ - SHOVE)
+        let most = min(size_, SHOVE) + rest * 1.4 / (rest + 1.4)
+        let cut = sign(more_) * (fresh ? max(most, 3.0 * size_ / (size_ + .5)) : most) - more_
+        body[c].wx += u.x * cut
+        body[c].wy += u.y * cut
+        body[c].wz += u.z * cut
+    }
+    if size_ > .35 {
+        body[c].tail = max(body[c].tail, min(.22, .08 + size_ * .06))
+    }
+}
+
 // Remember the strongest knock of a rover with each thing.
 fn note(c: int, other: int, what: int, at: V3, n: V3, speed: real, slide: real, power: real) {
     var i = 0
@@ -211,7 +236,9 @@ fn strike(c: int, what: int, speed: real, hard: real, n: V3) {
     }
     if what > 1 {
         body[c].bump = max(body[c].bump, sat((hard * save - .4) * .2))
-        if hard > .8 {
+        if what == 3 && hard > .4 {
+            body[c].daze = max(body[c].daze, min(.17, .05 + hard * .05))
+        } else if hard > .8 {
             body[c].daze = max(body[c].daze, min(.42, hard * .13))
         }
     }

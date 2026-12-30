@@ -28,6 +28,7 @@ fn put(c: int, s: real, d: real) {
     body[c].steer = 0.0
     body[c].drift = 0.0
     body[c].daze = 0.0
+    body[c].tail = 0.0
     body[c].down = 0.0
     body[c].stuck = 0.0
     body[c].off = 0.0
@@ -429,6 +430,7 @@ fn finish(c: int) {
         }
     }
     body[c].daze = max(0.0, body[c].daze - TICK)
+    body[c].tail = max(0.0, body[c].tail - TICK)
 
     // What hangs on it.
     let dv = scale(sub(v, old), 120.0)
@@ -545,6 +547,7 @@ pub fn main() -> int {
     repeat PARTS {
         touches = 0
         for c in 0..fleet {
+            frame[c].shoved = 0
             weather(c)
             if body[c].hop <= 0.0 {
                 roll(c)
@@ -558,9 +561,15 @@ pub fn main() -> int {
         meet()
         for c in 0..fleet {
             push(c)
+            frame[c].spin = inner(spinning(c), over(c))
         }
         if touches > 0 {
             solve()
+            for c in 0..fleet {
+                if frame[c].shoved != 0 {
+                    shove(c)
+                }
+            }
             listen()
         }
         for c in 0..fleet {

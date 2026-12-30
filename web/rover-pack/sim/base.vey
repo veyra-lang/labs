@@ -49,6 +49,7 @@ field body[CARS] {
     angle: real, // of a slide: from the way it looks to the way it goes
     drift: real, // 1 while the driver holds a slide
     daze: real, // seconds until the motors steer again after a knock
+    tail: real, // seconds until the rear wheels hold again after another rover turned it
     down: real, // seconds on its side or roof
     hop: real, // seconds left of the jump back onto the wheels
     held: int, // the recover button on the last tick
@@ -150,7 +151,8 @@ field axes[CARS] {
     top: real // the highest ground under it
 }
 field frame[CARS] {
-    vx: real, vy: real, vz: real, pitch: real, roll: real, hit: real, side: real
+    vx: real, vy: real, vz: real, pitch: real, roll: real, hit: real, side: real,
+    spin: real, shoved: int // turning speed before the hits, touched by a rover
 }
 
 state fleet = 0
