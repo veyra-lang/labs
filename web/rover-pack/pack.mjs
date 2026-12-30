@@ -30,7 +30,8 @@ import { hud as display } from './hud.mjs'
 import { screens } from './screens.mjs'
 import { garage } from './garage.mjs'
 import { ground } from './ground.mjs'
-import { world } from './world.mjs'
+import { world, SCOUT } from './world.mjs'
+import { WINTER, winter } from './winter.mjs'
 import { online } from './online.mjs'
 import { menus } from './menus.mjs'
 import { paint } from './paint.mjs'
@@ -42,6 +43,14 @@ import { light } from './light.mjs'
 import { perf } from './perf.mjs'
 import { sound } from './sound.mjs'
 import { weather } from './weather.mjs'
+import { editor } from './editor.mjs'
+import { music as songs } from './music.mjs'
+import { drama } from './drama.mjs'
+import { types } from './types.mjs'
+import { survival } from './survival.mjs'
+
+// The game reads these before it makes the pack: circuit 51 is one of its circuits.
+export { WINTER, winter, SCOUT }
 
 const NAMES = {
   championship: 'Championship',
@@ -114,7 +123,12 @@ export function create(host) {
     const track = host.circuit(id)
     const kit = {
       ...host.kit(),
-      tires: track.region === 3 ? 2 : track.region === 1 || track.region === 2 ? 1 : 0,
+      tires:
+        track.region === 3 || track.region === 5
+          ? 2
+          : track.region === 1 || track.region === 2
+            ? 1
+            : 0,
     }
     const race = tuned(
       host.sim(host.wasm(), track, { players: [kit], laps: 1, skill: 2, seed: 7 }),
@@ -268,11 +282,9 @@ export function create(host) {
     } else if (event.kind === 'cell') {
       music?.cue('cell', (react.run = now - (react.at ?? -9) < 1 ? (react.run || 0) + 1 : 0))
       react.at = now
-      if (car) fx?.took('cell', car)
     } else if (event.kind === 'nut') {
       music?.cue('nut')
-      if (car) fx?.took('nut', car)
-      display2?.call('Golden nut', 'gold', now)
+      display2?.call('Kefir', 'gold', now)
     } else if (event.kind === 'pass') {
       music?.cue('pass')
       if (event.place === 1) display2?.call('Into the lead', 'good', now)
@@ -368,7 +380,7 @@ export function create(host) {
     const items = race?.plan
       ? layout(stage.track, { cells: !!race.plan.items?.cells, nuts: !!race.plan.items?.nuts })
       : []
-    fx = scenery(host.T, {
+    fx = scenery(host.T, host.W, {
       ...stage,
       items,
       me: stage.me,
@@ -398,20 +410,22 @@ export function create(host) {
       cameras.intro(camera, cars, me, clamp(1 - (race.countdown - 3) / intro))
     else if (cam === 5) cameras.tv(camera, cars, me, time, reset)
     else if (cam === 6) cameras.photo(camera, cars, me, photo)
-    else if (cam === 0 || cam === 1) {
+    else if (cam === 7) {
+      const now = pack.drama.frame()
+      if (now) cameras.line(camera, cars, me, now.rival, now.t)
+    } else if (cam === 0 || cam === 1) {
       const a = race.local?.actual
       const push = cars[me].boost > 0 ? 1 : 0
       pack.push =
-        (pack.push ?? 0) + (push - (pack.push ?? 0)) * (1 - Math.exp(-dt * (push ? 7 : 3)))
-      shotFov = host.settings().reduced ? 0 : pack.push * (cam ? 5 : 9)
+        (pack.push ?? 0) + (push - (pack.push ?? 0)) * (1 - Math.exp(-dt * (push ? 13 : 2.6)))
+      shotFov = host.settings().reduced ? 0 : pack.push * (cam ? 6 : 12)
       void a
     }
   }
   pack.effects = (cars, me, time, dt) => {
     const race = host.race()
     const actual = race?.results ? null : race?.local?.actual
-    const had = k => !!((profile.nuts[race?.track.id] || 0) & (1 << k))
-    flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready, had }) || 0 : 0
+    flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready }) || 0 : 0
     if (flash > 0.7 && wasFlash <= 0.7) music?.cue('thunder')
     wasFlash = flash
     if (finish && !finish.done) {
@@ -610,7 +624,8 @@ export function create(host) {
     stickers: () => host.garage(pages.stickers(), 'driver', 'garage'),
     style: () => host.garage(pages.style(), 'driver', 'garage'),
   }
-  const shotOf = id => 'assets/scout/' + String(id).padStart(2, '0') + '.jpg'
+  const shotOf = id =>
+    id === WINTER.id ? SCOUT : 'assets/scout/' + String(id).padStart(2, '0') + '.jpg'
   pack.pages = pages
   pack.home = base => {
     morning(profile, today(host.now()))
@@ -846,6 +861,11 @@ export function create(host) {
     perf,
     sound,
     weather,
+    editor,
+    songs,
+    drama,
+    types,
+    survival,
   ])
     area(host, pack)
   return pack

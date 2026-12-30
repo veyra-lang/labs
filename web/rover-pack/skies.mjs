@@ -6,9 +6,18 @@ export const PALETTES = {
   storm: [0x20293a, 0x5d6c80, 0xaebfd6, 0x7f93b4, 0x2f3338, 0.8, 1.25, 0.026, 0.6],
   mist: [0x9fb4c9, 0xf3dfcb, 0xffe2bd, 0xdce6f2, 0x8d887c, 1.7, 1.7, 0.05, 0.3],
   aurora: [0x050a20, 0x12344a, 0xa6d6ff, 0x4f8fae, 0x1d2a3c, 0.55, 0.95, 0.014, 0.7],
+  // The evening before the New Year: deep blue above, the last rose at the edge.
+  fair: [0x0c1c56, 0x6a6fae, 0xb9ccff, 0x9fb2ea, 0x5b5474, 0.92, 1.2, 0.0125, 0.5],
 }
 /** The game asks how a sky behaves: which built-in light it is closest to. */
-export const KIN = { gold: 'dusk', night: 'blue', storm: 'rain', mist: 'dawn', aurora: 'blue' }
+export const KIN = {
+  gold: 'dusk',
+  night: 'blue',
+  storm: 'rain',
+  mist: 'dawn',
+  aurora: 'blue',
+  fair: 'blue',
+}
 
 // Grading after the race is drawn: exposure, contrast, saturation, tint,
 // bloom, shafts of light, vignette.
@@ -67,8 +76,17 @@ export const GRADES = {
     shafts: 0.05,
     vignette: 0.34,
   },
+  fair: {
+    exposure: 1.1,
+    contrast: 1.06,
+    saturation: 1.12,
+    tint: [0.99, 1, 1.03],
+    bloom: 0.85,
+    shafts: 0.05,
+    vignette: 0.26,
+  },
 }
-export const DARK = new Set(['night', 'aurora', 'storm'])
+export const DARK = new Set(['night', 'aurora', 'storm', 'fair'])
 
 /** Brightness of the lightning at a moment of the race, from 0 to 1. */
 export function lightning(time) {

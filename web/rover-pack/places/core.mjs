@@ -48,7 +48,11 @@ export const places = [
     'if(!e()||p.metaKey',
     'if(e()&&!p.repeat&&(p.code==="Enter"||p.code==="Space")&&t("skip"),!e()||p.metaKey',
   ],
-  ['weather', 'T=h==="dusk"||h==="blue"', 'T=h==="dusk"||h==="blue"||h==="night"||h==="aurora"'],
+  [
+    'weather',
+    'T=h==="dusk"||h==="blue"',
+    'T=h==="dusk"||h==="blue"||h==="night"||h==="aurora"||h==="fair"',
+  ],
   ['the pack', 'ic,Mt="",', 'ic,RP,Mt="",'],
   [
     'the plan of a race',

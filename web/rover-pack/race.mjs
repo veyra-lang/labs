@@ -14,16 +14,21 @@ export const TURBO = {
   drift: 0.34, // per second of a real slide
   air: 0.6, // per second with six wheels off the ground
   pass: 0.12, // for each rover overtaken
-  cell: 0.22, // for a power cell
+  cell: 0.22, // for a bag of food
+  nut: 0.5, // for a bottle of kefir
   launch: 0.3, // for throttle on the green light
   drain: 0.36, // per second while it burns
   arm: 0.14, // the smallest charge that starts a burn
   hold: 0.05, // seconds of boost written every tick
   speed: 1.28, // top speed while it burns
-  pull: 1.2, // torque while it burns
+  pull: 2.2, // torque while it burns
+  kick: 9, // m/s² on top of that at the moment it lights
+  lit: 14, // ticks the kick lasts
 }
 
-const CELL_BACK = 6 * HZ
+// Bags stand in arcs of four. Three bottles of kefir per circuit stand near the
+// edge. In the data a bag is a 'cell' and a kefir is a 'nut': the names are older.
+const BACK = { cell: 6 * HZ, nut: 14 * HZ }
 const NUTS = 3
 const wrap = (a, b, length) => {
   const d = a - b
@@ -41,8 +46,10 @@ export function dice(seed) {
   }
 }
 
-/** Power cells in short arcs and three golden nuts per circuit. */
+/** Bags in short arcs and three bottles of kefir per circuit. */
 export function layout(track, { cells = true, nuts = true } = {}) {
+  // A circuit may say itself where they stand.
+  if (track.goods) return track.goods.filter(i => (i.kind === 'nut' ? nuts : cells))
   const items = []
   const roll = dice(track.id * 7919 + 17)
   const busy = [
@@ -111,7 +118,7 @@ export function tuned(race, track, options = {}) {
   const total = track.length
   // 0 tank, 1 burning, 2 out at tick, 3 place on the last tick, 4 last bump
   const FIELD = 5
-  const HEAD = 5 // over, parcel, knocks, air ticks of the player, nuts found
+  const HEAD = 5 // over, parcel, knocks, air ticks of the player, one bit for each kefir found
   const state = new Float32Array(HEAD + n * FIELD + items.length)
   const cars = HEAD
   const taken = HEAD + n * FIELD
@@ -122,6 +129,7 @@ export function tuned(race, track, options = {}) {
   let listen = null
   const halt = { steer: 0, throttle: 0, brake: 1, recover: false }
   const inputs = Array(n).fill(null)
+  const down = new Uint8Array(n)
   const say = (kind, data) => listen && events.push({ kind, ...data })
   const field = (i, k) => cars + i * FIELD + k
 
@@ -148,17 +156,12 @@ export function tuned(race, track, options = {}) {
     for (let k = 0; k < items.length; k++) {
       const item = items[k]
       if (Math.abs(d - item.d) > 0.46 || Math.abs(wrap(s, item.s, total)) > 0.42) continue
-      if (item.kind === 'nut') {
-        if (i !== me || state[taken + k] >= 0) continue
-        state[taken + k] = tick
-        state[4]++
-        say('nut', { index: item.index })
-      } else {
-        if (tick - state[taken + k] < CELL_BACK) continue
-        state[taken + k] = tick
-        give(i, TURBO.cell)
-        if (i === me) say('cell', {})
-      }
+      if (tick - state[taken + k] < BACK[item.kind]) continue
+      state[taken + k] = tick
+      give(i, TURBO[item.kind])
+      if (i !== me) continue
+      if (item.kind === 'nut') state[4] |= 1 << item.index
+      say(item.kind, { index: item.index })
     }
   }
 
@@ -237,6 +240,23 @@ export function tuned(race, track, options = {}) {
     }
   }
 
+  // Along the way the rover moves, so it needs no trigonometry and is exact everywhere.
+  function kick(i) {
+    const { vx, vz } = body
+    const v = Math.sqrt(vx[i] * vx[i] + vz[i] * vz[i])
+    if (v < 0.5) return
+    const more = (TURBO.kick * DT) / v
+    vx[i] += vx[i] * more
+    vz[i] += vz[i] * more
+  }
+
+  // A wall touched under turbo pushes the rover aside; it does not throw it over.
+  function upright(i, was) {
+    if (was || !body.tipped[i] || !state[field(i, 1)]) return
+    body.tipped[i] = 0
+    body.rollRate[i] = Math.max(-4, Math.min(4, body.rollRate[i]))
+  }
+
   function step(list = race.inputs) {
     const tick = race.tick
     for (let i = 0; i < n; i++) {
@@ -256,7 +276,8 @@ export function tuned(race, track, options = {}) {
       const can = state[burn] ? state[tank] > 0 : state[tank] >= TURBO.arm
       if (want && can && !body.tipped[i]) {
         if (!state[burn] && i === me) say('turbo', {})
-        state[burn] = 1
+        state[burn]++
+        if (state[burn] <= TURBO.lit) kick(i)
         state[tank] = Math.max(0, state[tank] - TURBO.drain * DT)
         if (body.boost[i] < TURBO.hold) body.boost[i] = TURBO.hold
       } else state[burn] = 0
@@ -264,7 +285,9 @@ export function tuned(race, track, options = {}) {
       kit.torque[i] = torque[i] * (state[burn] ? TURBO.pull : 1)
     }
     sky?.lay(tick)
+    for (let i = 0; i < n; i++) down[i] = body.tipped[i]
     const result = race.step(inputs)
+    if (turbo) for (let i = 0; i < n; i++) upright(i, down[i])
     charge(race.tick)
     referee(race.tick)
     if (listen && events.length) for (const e of events.splice(0)) listen(e)
@@ -309,16 +332,15 @@ export function tuned(race, track, options = {}) {
       return state[2]
     },
     get nuts() {
-      return state[4]
+      return this.found().length
     },
     tank: i => state[field(i, 0)],
     burning: i => state[field(i, 1)] > 0,
     outAt: i => state[field(i, 2)] / HZ,
-    ready: k => race.tick - state[taken + k] >= CELL_BACK || state[taken + k] < 0,
+    ready: k => race.tick - state[taken + k] >= BACK[items[k].kind],
+    /** Which bottles of kefir the player took. */
     found: () =>
-      items.flatMap((item, k) =>
-        item.kind === 'nut' && state[taken + k] >= 0 ? [item.index] : [],
-      ),
+      items.flatMap(i => (i.kind === 'nut' && state[4] & (1 << i.index) ? [i.index] : [])),
     /** Hear what happened to the player on the live race. */
     hear(fn) {
       listen = fn
