@@ -705,13 +705,13 @@ export function dents(
     if (name === 'lidar') {
       const m = places.mast
       if (!m?.r) return null
+      // Everything that stands on the foot of the mast, a head wider than the foot as well.
       const r = m.r + 0.016
       inside = b =>
         b.min[1] > m.y - 0.05 &&
-        b.min[0] > -r &&
-        b.max[0] < r &&
-        b.min[2] > m.z - r &&
-        b.max[2] < m.z + r
+        Math.abs(b.min[0] + b.max[0]) / 2 < r &&
+        Math.abs((b.min[2] + b.max[2]) / 2 - m.z) < r &&
+        Math.max(b.max[0] - b.min[0], b.max[2] - b.min[2]) < 0.5
     } else if (name === 'bumper') {
       if (places.id !== 'courier') return null
       inside = b => b.min[2] > 0.366 && b.min[1] > 0.155 && b.max[1] < 0.335
