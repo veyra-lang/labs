@@ -33,10 +33,10 @@ function until(s, speed) {
   }
   return t
 }
-/** The steepest hill that it still climbs at a walk, in percent. */
+/** The steepest hill that it still climbs at a walk, in degrees. */
 function climb(s) {
   const pull = Math.min(((6 * s.torque * s.curve[0]) / s.mass) * 1, s.grip[8] * G)
-  return Math.tan(Math.asin(clamp((pull - s.road[8] * G) / G, 0, 0.9))) * 100
+  return (Math.asin(clamp((pull - s.road[8] * G) / G, 0, 0.9)) * 180) / Math.PI
 }
 
 const SOFT = [3, 4, 5, 6]
@@ -47,12 +47,12 @@ const mean = (list, of) => list.reduce((a, k) => a + of(k), 0) / list.length
 export const FIGURES = {
   top: { name: 'Top speed', unit: 'km/h', low: 24, high: 44, digits: 1 },
   start: { name: '0 to 20 km/h', unit: 's', low: 2, high: 0.8, digits: 2, less: true },
-  climb: { name: 'Climbs', unit: '%', low: 30, high: 110, digits: 0 },
+  climb: { name: 'Climbs', unit: '°', low: 15, high: 62, digits: 0 },
   loose: { name: 'Grip on loose ground', unit: 'g', low: 0.2, high: 1.05, digits: 2 },
   bumps: { name: 'Grip on bumps', unit: 'g', low: 0.6, high: 1.2, digits: 2 },
   corner: { name: 'Grip at 30 km/h', unit: 'g', low: 0.8, high: 1.6, digits: 2 },
   mass: { name: 'Weight', unit: 'kg', low: 36, high: 19, digits: 1, less: true },
-  range: { name: 'Battery', unit: 's', low: 60, high: 285, digits: 0 },
+  range: { name: 'Full power for', unit: 's', low: 40, high: 480, digits: 0 },
   armour: { name: 'Speed kept in a hit', unit: '%', low: 0, high: 30, digits: 0 },
   peak: { name: 'Turbo speed', unit: 'km/h', low: 24, high: 66, digits: 0 },
   kick: { name: 'Turbo push', unit: 'g', low: 0, high: 2.1, digits: 2 },
@@ -87,15 +87,14 @@ export function figures(build, turbo = { drain: 0.36, kick: 2.4 }) {
 export function bar(key, before, after) {
   const { low, high, less, digits, unit, name } = FIGURES[key]
   const part = v => clamp((v - low) / (high - low), 0.02, 1)
-  const step = 0.5 * 10 ** -digits
-  const same = Math.abs(after - before) < step
+  const [a, b] = [before, after].map(v => v.toFixed(digits))
   return {
     name,
     unit,
     was: part(before),
     is: part(after),
-    before: before.toFixed(digits),
-    after: after.toFixed(digits),
-    change: same ? 0 : after > before !== !!less ? 1 : -1,
+    before: a,
+    after: b,
+    change: a === b ? 0 : after > before !== !!less ? 1 : -1,
   }
 }
