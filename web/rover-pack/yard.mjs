@@ -836,9 +836,11 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
     let hard = 0
     // Which points can be inside? The corners, and the middle for long things.
     const many = f.type === 'ball' ? 0 : points(f, scale, m[2], m[5], m[8])
+    // The hull is higher than the middle of low things: a cone goes over, it does not slide.
+    const lever = f.type === 'ball' ? 0 : Math.max(0, Math.min(tall * 0.8, 0.2 - ly))
     for (let k = -1; k < many; k++) {
       const rx = k < 0 ? 0 : spots[k * 3]
-      const ry = k < 0 ? 0 : spots[k * 3 + 1]
+      const ry = k < 0 ? lever : spots[k * 3 + 1]
       const rz = k < 0 ? 0 : spots[k * 3 + 2]
       const extra =
         k < 0 ? (f.type === 'ball' ? f.half[0] * scale : Math.min(...f.half) * scale) : 0.004
