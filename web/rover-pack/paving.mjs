@@ -70,7 +70,7 @@ const SNOW_PARS =
     // A wheel presses the snow to a floor. What it moves aside stands on top.
     float gone=clamp(-v/84.,0.,1.);
     // Thin snow sticks to the tire: only the gaps of the tread leave some.
-    float thin=smoothstep(.026,.012,f);
+    float thin=smoothstep(.036,.016,f);
     float floorAt=min(f,mix(.0075,-.001,thin)+t.g*(1.-t.b)*mix(.005,.0045,thin));
     gone=mix(gone,min(1.,gone*1.5),thin);
     // Many wheels crush the rims to a packed line.
