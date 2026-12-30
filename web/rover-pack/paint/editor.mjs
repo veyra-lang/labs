@@ -19,6 +19,8 @@ const BIGGEST = 20 << 20 // bytes of a file
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 const pen = d =>
   `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`
+// The camera of the garage on its first page: distance, height, aim, angle, x, y, lens.
+const REST = [3.15, 0.55, 0.42, 0.662, 0.658, 0.5, 23.8]
 export const ICONS = {
   undo: pen('M3 9h11a6 6 0 0 1 0 12H9M9 3 3 9l6 6'),
   redo: pen('M21 9H10a6 6 0 0 0 0 12h5M15 3l6 6-6 6'),
@@ -113,7 +115,7 @@ export function editor(host, pack, store) {
     }
     if (!art) current = ''
     const stop = new AbortController()
-    at.show('editor', PAGE)
+    at.show('paint', PAGE)
     at.hold({ destroy: close })
     const root = host.ui.querySelector('.ps')
     const $ = q => root.querySelector(q)
@@ -146,11 +148,17 @@ export function editor(host, pack, store) {
       const r = $('.ps-free').getBoundingClientRect()
       return { x: r.left, y: r.top, w: Math.max(80, r.width), h: Math.max(80, r.height) }
     })
-    pack.paint3d.camera = (cam, w, h) => !closed && eye.place(cam, w, h)
+    pack.paint3d.camera = (cam, w, h, turned) => {
+      if (closed) return false
+      // The garage has its own camera moves. Let them end here, or it draws all the time.
+      pack.pit?.shot?.('paint', h > w, w / h, REST)
+      pack.pit?.grab?.()
+      eye.turned(turned)
+      return eye.place(cam, w, h)
+    }
     const dress = () => {
       stage.pit(kit(), { design: { items, bare }, pics }, 'paint', null)
       eye.fresh()
-      eye.restart()
       layers = null
       paint = true
     }
@@ -920,6 +928,7 @@ ${mine
       if (closed) return
       close()
       if (back) back()
+      else if (pack.screens?.[from]) pack.open(from)
       else at.shelf()
     }
     function ask(text, choices) {
@@ -1089,6 +1098,9 @@ ${mine
         at.cue(name === 'back' || name === 'no' ? 'back' : 'click')
       Promise.resolve(run[name](rest.join(':'))).catch(error => say(error.message))
     })
+    // The game has its own keys for menus; here they would move the focus or leave the shop.
+    on(window, 'keydown', e => e.stopPropagation(), { capture: true })
+    if (root.contains(document.activeElement)) area.focus({ preventScroll: true })
     on(
       window,
       'keydown',

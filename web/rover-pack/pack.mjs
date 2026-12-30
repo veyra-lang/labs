@@ -304,7 +304,7 @@ export function create(host) {
   pack.effects = (cars, me, time, dt) => {
     const race = host.race()
     const actual = race?.results ? null : race?.local?.actual
-    flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready }) || 0 : 0
+    flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready, left: pack.veil?.left }) || 0 : 0
     if (flash > 0.7 && wasFlash <= 0.7 && !pack.weather.race) music?.cue('thunder')
     wasFlash = flash
     if (finish && !finish.done) {

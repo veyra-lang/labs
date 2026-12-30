@@ -113,7 +113,7 @@ export function pages(host, pack) {
       const mine = me && r.id === me.id
       return `<li class="${mine ? 'mine' : ''}">${button(
         'rival:' + k,
-        `<b>${r.rank}</b><i ${paint(r.skin)}></i><strong>${esc(r.name)}${rover(r.kind)}</strong><small>${!first ? since(r.when, now) : r.rank > 1 ? '+' + (r.time - first).toFixed(3) : ''}</small><em>${time(r.time)}</em>`,
+        `<b>${r.rank}</b><i ${paint(r.skin)}></i><strong>${esc(r.name)}${rover(r.kind)}</strong><small ${first ? '' : 'class="ago"'}>${!first ? since(r.when, now) : r.rank > 1 ? '+' + (r.time - first).toFixed(3) : ''}</small><em>${time(r.time)}</em>`,
         'row-line',
         `aria-label="${esc(r.name)}, place ${r.rank}, ${time(r.time)}"`,
       )}</li>`
@@ -294,6 +294,20 @@ export function pages(host, pack) {
         )}`
     },
 
+    /** The next race against bots, and the tires for it. */
+    next({ track, laps, rule, sky, tires, tire }) {
+      const words = [
+        plural(laps, 'lap'),
+        ...(RACES[rule] ? [RACES[rule].name] : []),
+        ...(sky ? [sky] : []),
+      ]
+      return `<section class="up-next"><h2 class="subhead">Next</h2><b>${esc(track.name)}</b><p>${esc(words.join(' · '))}</p>${
+        tires.length > 1
+          ? `<div role="group" aria-label="Tires">${tires.map(t => button('tire:' + t.id, esc(t.name), 'tab' + (t.id === tire ? ' on' : ''), `aria-pressed="${t.id === tire}"`)).join('')}</div>`
+          : ''
+      }</section>`
+    },
+
     /** The end of a lap in Time attack. */
     lap(race, course) {
       const { run, settled, reward, splits = [], chase, plan } = race
@@ -329,7 +343,7 @@ export function pages(host, pack) {
     },
 
     /** The end of a race with others. */
-    race(race, { reactions }) {
+    race(race, { reactions, next }) {
       const { run, settled, reward, results, players, me } = race
       const mine = results.find(r => r.index === me)
       const first = results.find(r => r.finished)
@@ -350,7 +364,7 @@ export function pages(host, pack) {
         ${course ? `<p id="rank" class="rank-line">${race.rank ?? ''}</p>` : ''}
         <p id="rating" class="rank-line">${rating ? page.rating(rating) : ''}</p>
         <div class="gains">${run ? levelLine(settled) : ''}${reward?.credits ? `<span class="prize">+${reward.credits} CR</span>` : ''}</div>
-        ${fresh(settled?.stickers)}</div>
+        ${fresh(settled?.stickers)}</div>${next ? page.next(next) : ''}
         ${foot(button('leave', course ? 'Challenge' : 'Leave') + button('replay', 'Replay') + (first && results.filter(r => r.finished).length > 1 ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch ? '' : course ? main('restart', icon('rematch') + 'Again') : main(race.net ? 'rematch' : 'next-race', 'Next race'))}`
     },
     rating: ({ before, after }) =>

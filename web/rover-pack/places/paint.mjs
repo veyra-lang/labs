@@ -91,7 +91,7 @@ export const places = [
   [
     'paint: the camera of the editor',
     'function Y(){let Te=E/L,',
-    'function Y(){if(RP.paint3d.camera?.(i,E,L)){q=!1;return}let Te=E/L,',
+    'function Y(){if(RP.paint3d.camera?.(i,E,L,b)){q=!1;return}let Te=E/L,',
   ],
   [
     'paint: what others get to see',

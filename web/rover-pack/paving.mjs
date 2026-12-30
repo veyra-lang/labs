@@ -1,7 +1,7 @@
 // The shader of the road: hard paving, a soft layer of sand, mud or snow over it,
 // ice, water, and the tracks of wheels in all of them. The pictures of the soft
 // ground come from tools/rover-soil.py.
-import { SNOW_COMMON } from './snow.mjs'
+import { POST, SNOW_COMMON } from './snow.mjs'
 import { DEEP, HALF, snowy } from './snowfield.mjs'
 import { LEVEL, UNIT } from './treads.mjs'
 
@@ -70,7 +70,7 @@ const SNOW_PARS =
     // A wheel presses the snow to a floor. What it moves aside stands on top.
     float gone=clamp(-v/84.,0.,1.);
     // Thin snow sticks to the tire: only the gaps of the tread leave some.
-    float thin=smoothstep(.026,.012,f);
+    float thin=smoothstep(.036,.016,f);
     float floorAt=min(f,mix(.0075,-.001,thin)+t.g*(1.-t.b)*mix(.005,.0045,thin));
     gone=mix(gone,min(1.,gone*1.5),thin);
     // Many wheels crush the rims to a packed line.
@@ -94,7 +94,7 @@ const SNOW_PARS =
       l.x+=l.y*((r.z-.5)*.3+(mod(id.y,2.)-.5)*.25);
       float wide=.034+.013*smoothstep(-.03,.07,l.y);
       vec2 e=abs(vec2(l.x/wide,l.y/.130));
-      float sole=1.-smoothstep(.65,1.15,dot(e*e*e,vec2(1.)));
+      float sole=1.-smoothstep(.35,1.35,dot(e*e*e,vec2(1.)));
       most=max(most,sole*smoothstep(.002,.012,abs(l.y+.042)));
     }
     return most;
@@ -248,7 +248,7 @@ const MAP = `
   // In towns the snow is thin: steps and wheels have opened it in many places.
   float town=smoothstep(.030,.014,snowDeep)*(.4+.6*snowTown);
   vec3 steps=texture2D(rallyNoise,ground*1.37).rgb;
-  if(snowTown*town>.01&&pixel<.03) thick-=town*.015*shoes(ground)*(1.-smoothstep(.012,.03,pixel));
+  if(hardKind!=6.&&snowTown*town>.01&&pixel<.03) thick-=town*.015*shoes(ground)*(1.-smoothstep(.012,.03,pixel));
   thick-=town*(.0125*(weather.g-.36)+.017*(steps.r-.42)+.011*(grain.b-.45));
   layer=smoothstep(.0012,mix(.0062,.0085,town),thick+(grain.g-.5)*.006)*(1.-worn);
   beside=max(beside,town);
@@ -303,7 +303,8 @@ const MAP = `
     hardLiquid=smoothstep(.70,.81,soak+rain*.34+.13*(1.-smoothstep(.04,.74,edge)));
     if(hardKind==7.){ hardFilm=1.; hardLiquid=.40+.60*smoothstep(.26,.64,soak); }
     if(world&&hardKind!=6.) blockRelief.xy=turned*blockRelief.xy;
-    if(hardKind==0.||hardKind==7.) blockColor*=.64;
+    // Dry asphalt is grey, wet asphalt nearly black.
+    if(hardKind==0.||hardKind==7.) blockColor*=mix(.90,.66,min(1.,hardFilm*1.6));
     if(hardKind==6.){
       // Clear ice over dark water: cracks lie deep, frost and scratches on top.
       vec3 look=normalize(vSite-cameraPosition);
@@ -340,9 +341,12 @@ const MAP = `
         blockColor*=1.-.7*gap;
       }
       // Rubber, water and dirt that wheels leave behind. Rubber sits on the tops of the stones.
-      float rubber=min(1.,worked*(.86+.5*(grain.g-.5)));
-      blockColor=mix(blockColor,vec3(.012,.0115,.012),rubber*.93);
-      hardFilm*=1.-.3*rubber;
+      // On a wet road the wheels push the water aside: their line does not shine.
+      float rubber=(1.-(1.-worked)*(1.-worked))*(.90+.4*(grain.g-.5));
+      rubber=clamp(rubber+.35*rubber*(1.-rubber)*(1.-smoothstep(-.1,.25,joints)),0.,1.);
+      blockColor=mix(blockColor,vec3(.012,.0115,.012),rubber*.94);
+      hardFilm*=1.-.8*rubber;
+      hardLiquid*=1.-.6*rubber;
       blockRelief.xy*=1.-.35*rubber;
       float smear=smoothstep(.12,.62,carried+(grain.r-.5)*.34);
       blockColor=mix(blockColor,soilTint*(.62+.6*grain.b),smear*.86);
@@ -407,13 +411,13 @@ const MAP = `
 #ifdef SNOWY
       vec3 small=textureGrad(soilA,ground.yx*1.31,gx.yx*1.31,gy.yx*1.31).rgb;
       float nearBy=1.-smoothstep(.006,.03,length(gx)+length(gy));
-      pack=max(smoothstep(.12,.85,worked)*pressed0,farTrack.r*(1.-fine)*.8);
+      pack=max(smoothstep(.04,.62,worked)*pressed0,farTrack.r*(1.-fine)*.9);
       float crumbs=snowState.w*fine;
       soil.b=mix(soil.b,small.b,.4*nearBy+.35*crumbs);
       // In the thaw the ruts fill with grey slush and water.
       float slush=clamp(snowThaw*(.30+1.15*pack)+(weather.r-.5)*.5*snowThaw-.12,0.,1.)*(1.-.5*crumbs);
       softLiquid=smoothstep(.42,.72,snowThaw*pack+(weather.g-.5)*.4+(.5-soil.b)*.3-.05)*pack;
-      blockColor=snowTone(soil.b,pack*(1.-.6*crumbs),slush);
+      blockColor=snowTone(soil.b,pack*(1.-.8*crumbs),slush)*(1.+.07*crumbs);
       blockColor=mix(blockColor,vec3(.075,.085,.09),softLiquid*.75);
       // Dirt of the tires in old ruts.
       blockColor*=1.-.16*pack*smoothstep(.3,.8,track.a+(grain.b-.5)*.4);
@@ -529,13 +533,27 @@ const LIGHT = `
   }
 #endif
   float line=exp(-edge*8.)+.23*exp(-edge*3.);
+#ifdef SNOWY
+  line*=1.-snowPart;
+#endif
   outgoingLight+=vec3(.36,.091,.022)*line*aspect.z*(.6+sheen);
   if(streetLights>.0) {
     float offset=vMeters.x>0.?4.76:2.2;
     float along=mod(vMeters.y-offset+2.91,5.82)-2.91;
     float reach=along*along+(edge+.36)*(edge+.36);
     float pool=1./(1.+reach*.49);
-    outgoingLight+=streetLights*pool*pool*vec3(.53,.20,.045)*(.91+.15*weather.b);
+    vec3 warm=pool*pool*vec3(.53,.20,.045)*(.91+.15*weather.b);
+#ifdef SNOWY
+    if(snowPart>.004){
+      // The lamps of this side and of the other one. Ruts turn their walls to them.
+      float side=sign(here.x+.0001),along2=mod(vMeters.y-(here.x>0.?2.2:4.76)+2.91,5.82)-2.91;
+      float across=edge+${POST},across2=2.*abs(here.x)+across;
+      vec3 one=lampOn(across,along)*lampSide(acrossRoad*side*across-alongRoad*along);
+      vec3 two=lampOn(across2,along2)*lampSide(-acrossRoad*side*across2-alongRoad*along2);
+      warm=mix(warm,(one+two*smoothstep(0.,1.,edge))*diffuseColor.rgb*(1.-.4*snowState.z),snowPart);
+    }
+#endif
+    outgoingLight+=streetLights*warm;
   }
   if(sheen>.02 && eye.y>.025) {
     vec2 sight=normalize(eye.xz+vec2(.0001));

@@ -182,7 +182,7 @@ export function closing(host, { scene, camera, track, quality }, plan) {
       clock.value.y = time
       // Lamps run while something is going to move or moves, and glow after it.
       clock.value.z = ALL
-      clock.value.w = k ? 0.32 : 0
+      clock.value.w = k ? 0.32 : 0.06
       return heard
     },
     /** A rover ran into the barriers here. */

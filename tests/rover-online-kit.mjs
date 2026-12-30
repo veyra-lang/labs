@@ -371,7 +371,9 @@ export function lap({
 export function follow(car, track) {
   const ahead = 1.5 + Math.max(0, car.speed) * 0.4
   const s = car.s + ahead
-  const p = track.sample(s, track.shapes ? guide(track, s, 0) : 0)
+  // A bridge beside the middle needs the right place some metres before it.
+  const d = track.shapes ? guide(track, s, guide(track, s + 7, 0)) : 0
+  const p = track.sample(s, d)
   let want = Math.atan2(p.x - car.x, car.z - p.z) - car.yaw
   want = Math.atan2(Math.sin(want), Math.cos(want))
   return {

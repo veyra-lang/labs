@@ -296,8 +296,9 @@ export function feel(surface, row, road, out = {}) {
     grip *= 1 + 0.12 * wet
     drag -= 0.35 * wet
   } else if (surface === 4) {
-    grip *= 1 - 0.16 * wet
-    drag += 0.22 * wet
+    // Mud is hard to climb already: no rover may get stuck because it rains.
+    grip *= 1 - 0.04 * wet
+    drag += 0.05 * wet
   } else if (surface === 5) {
     grip *= (1 - 0.1 * wet) * (1 - 0.06 * snow)
     drag += 0.25 * snow + 0.15 * wet
@@ -400,7 +401,7 @@ export function weatherOf(
       now[0] = clamp(now[0] + STEP * (rain * 0.24 * (1.12 - now[0]) - 0.03 * calm))
       now[1] = clamp(now[1] + STEP * (rain * now[0] * 0.15 * (1.05 - now[1]) - 0.017 * calm))
       now[2] = clamp(now[2] + STEP * (now[0] > 0 ? 0.085 * calm - rain * 0.3 : -0.1))
-      now[3] = clamp(now[3] + STEP * (snow * 0.05 * (1.05 - now[3]) - 0.05 * rain))
+      now[3] = clamp(now[3] + STEP * (snow * 0.085 * (1.05 - now[3]) - 0.05 * rain))
       now[4] = clamp(now[4] + STEP * (dust * 0.075 * (1.05 - now[4]) - 0.012 * (1 - dust)))
       now[5] += STEP * snow
     }
