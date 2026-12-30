@@ -1068,7 +1068,7 @@ function wires(k) {
 
 /** Two branches side by side: one under snow, one green. The tip is at row 0. */
 function needles(W) {
-  const size = 256
+  const size = 512
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
   const pen = canvas.getContext('2d', { willReadFrequently: true })
@@ -1085,58 +1085,59 @@ function needles(W) {
   for (let half = 0; half < 2; half++) {
     const x = size * (0.25 + half * 0.5)
     const wide = size * 0.225
-    line(x, size, x, 10, 5, '#4a3524')
+    line(x, size, x, 14, 8, '#3d2c1e')
     // Side twigs, long at the root and short at the tip.
-    for (let q = 0; q < 26; q++) {
-      const t = q / 25
-      const y = size - 6 - t * (size - 22)
-      const long = wide * (0.98 - 0.78 * t) * (0.86 + roll() * 0.2)
+    for (let q = 0; q < 24; q++) {
+      const t = q / 23
+      const y = size - 10 - t * (size - 40)
+      const long = wide * (0.98 - 0.76 * t) * (0.8 + roll() * 0.26)
       for (const side of [-1, 1]) {
         const tx = x + side * long
-        const ty = y - long * (0.5 + roll() * 0.16)
-        line(x, y, tx, ty, 2.4, '#4b3a28')
-        const many = Math.ceil(long / 2.3)
+        const ty = y - long * (0.42 + roll() * 0.24)
+        line(x, y, tx, ty, 3, '#43321f')
+        const many = Math.ceil(long / 1.9)
+        const along = Math.atan2(ty - y, tx - x)
         for (let k = 0; k <= many; k++) {
           const u = k / many
           const px = x + (tx - x) * u
           const py = y + (ty - y) * u
-          const needle = 8 + roll() * 6
+          const long2 = (13 + roll() * 8) * (1 - 0.35 * u)
           for (const up of [-1, 1]) {
-            const a = Math.atan2(ty - y, tx - x) + up * (0.65 + roll() * 0.5)
-            const green = 74 + roll() * 62
-            line(
-              px,
-              py,
-              px + Math.cos(a) * needle,
-              py + Math.sin(a) * needle,
-              1.7,
-              `rgb(${(green * 0.42) | 0},${green | 0},${(green * 0.62) | 0})`,
-            )
+            const a = along + up * (0.55 + roll() * 0.55)
+            // Fresh green at the ends of the twigs, dark near the wood.
+            const g = 44 + 46 * u + roll() * 34
+            const ink = `rgb(${(g * 0.46) | 0},${g | 0},${(g * 0.66) | 0})`
+            line(px, py, px + Math.cos(a) * long2, py + Math.sin(a) * long2, 1.5, ink)
           }
         }
       }
     }
     if (half) continue
-    // Snow lies on the middle of the twigs and leaves the ends of the needles free.
-    for (let q = 0; q < 190; q++) {
-      const t = roll()
-      const y = size - 8 - t * (size - 26)
-      const side = roll() * 2 - 1
-      const long = side * wide * (0.86 - 0.74 * t)
-      const r = 3 + roll() * 6.5 * (1 - 0.4 * t)
-      const v = 226 + roll() * 28
-      pen.fillStyle = `rgb(${(v * 0.95) | 0},${(v * 0.98) | 0},${v | 0})`
-      pen.beginPath()
-      pen.ellipse(
-        x + long,
-        y - Math.abs(long) * 0.56,
-        r * 1.25,
-        r * 0.8,
-        Math.sign(side) * -0.5,
-        0,
-        7,
-      )
-      pen.fill()
+    // Snow lies in pads on the twigs and leaves the ends of the needles free.
+    for (let q = 0; q < 24; q++) {
+      const t = q / 23
+      const y = size - 14 - t * (size - 48)
+      for (const side of [-1, 1]) {
+        const long = wide * (0.8 - 0.62 * t)
+        for (let k = 0; k < 9; k++) {
+          if (roll() < 0.3) continue
+          const u = (k + roll()) / 9
+          const r = (5 + roll() * 8) * (1 - 0.45 * u) * (1 - 0.3 * t)
+          const v = 214 + roll() * 40
+          pen.fillStyle = `rgb(${(v * 0.93) | 0},${(v * 0.97) | 0},${v | 0})`
+          pen.beginPath()
+          pen.ellipse(
+            x + side * long * u,
+            y - long * u * 0.5,
+            r * 1.5,
+            r * 0.72,
+            side * -0.45,
+            0,
+            7,
+          )
+          pen.fill()
+        }
+      }
     }
   }
   const { data } = pen.getImageData(0, 0, size, size)
@@ -1144,9 +1145,9 @@ function needles(W) {
   for (let q = 0; q < data.length; q += 4)
     if (data[q + 3] < 20) {
       const snowy = (q / 4) % size < size / 2
-      data[q] = snowy ? 120 : 40
-      data[q + 1] = snowy ? 150 : 96
-      data[q + 2] = snowy ? 150 : 60
+      data[q] = snowy ? 96 : 34
+      data[q + 1] = snowy ? 118 : 72
+      data[q + 2] = snowy ? 122 : 48
     }
   const map = new W.Data(new Uint8Array(data.buffer), size, size)
   map.magFilter = 1006

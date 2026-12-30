@@ -118,7 +118,12 @@ export function create(host) {
     const track = host.circuit(id)
     const kit = {
       ...host.kit(),
-      tires: track.region === 3 || track.region === 5 ? 2 : track.region === 1 || track.region === 2 ? 1 : 0,
+      tires:
+        track.region === 3 || track.region === 5
+          ? 2
+          : track.region === 1 || track.region === 2
+            ? 1
+            : 0,
     }
     const race = tuned(
       host.sim(host.wasm(), track, { players: [kit], laps: 1, skill: 2, seed: 7 }),
@@ -266,11 +271,9 @@ export function create(host) {
     } else if (event.kind === 'cell') {
       music?.cue('cell', (react.run = now - (react.at ?? -9) < 1 ? (react.run || 0) + 1 : 0))
       react.at = now
-      if (car) fx?.took('cell', car)
     } else if (event.kind === 'nut') {
       music?.cue('nut')
-      if (car) fx?.took('nut', car)
-      display2?.call('Golden nut', 'gold', now)
+      display2?.call('Kefir', 'gold', now)
     } else if (event.kind === 'pass') {
       music?.cue('pass')
       if (event.place === 1) display2?.call('Into the lead', 'good', now)
@@ -366,7 +369,7 @@ export function create(host) {
     const items = race?.plan
       ? layout(stage.track, { cells: !!race.plan.items?.cells, nuts: !!race.plan.items?.nuts })
       : []
-    fx = scenery(host.T, {
+    fx = scenery(host.T, host.W, {
       ...stage,
       items,
       me: stage.me,
@@ -408,8 +411,7 @@ export function create(host) {
   pack.effects = (cars, me, time, dt) => {
     const race = host.race()
     const actual = race?.results ? null : race?.local?.actual
-    const had = k => !!((profile.nuts[race?.track.id] || 0) & (1 << k))
-    flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready, had }) || 0 : 0
+    flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready }) || 0 : 0
     if (flash > 0.7 && wasFlash <= 0.7) music?.cue('thunder')
     wasFlash = flash
     if (finish && !finish.done) {

@@ -64,6 +64,27 @@ const POINTS = [
 const STEP = 0.215
 
 /**
+ * Goods to pick up: mark, metres after it, metres right of the centre line and
+ * how d changes from one bag to the next. A row has four bags. They pay for the
+ * slower or braver line: the planks on the lake, the jump, the outside of a bend.
+ */
+const BAGS = [
+  ['start', 11, -1.1, 0.25],
+  ['lake', 14, 1.6, -0.35],
+  ['lake', 50, 'planks', 0],
+  ['climb', 9, 0.9, -0.3],
+  ['run', 12.4, -1.15, 0],
+  ['wood', 8, -0.7, 0.35],
+  ['town', 31, 0.5, -0.25],
+]
+/** Kefir: mark, metres after it, side, metres from the edge. */
+const KEFIR = [
+  ['lake', 78, 1, 0.75],
+  ['top', 1.5, -1, 0.55],
+  ['town', 18.5, 1, 0.42],
+]
+
+/**
  * Things that break, for smash.mjs: kind, mark of the road, metres after it,
  * side, metres from the edge of the road (minus is outside), turn and scale.
  * All of them stand where only a rover that runs wide meets them.
@@ -292,12 +313,25 @@ export function winter() {
   }
 
   const boosts = []
+  const goods = [
+    ...BAGS.flatMap(([mark, after, d, step]) =>
+      [0, 1, 2, 3].map(k => {
+        const s = around(marks[mark] + after + k * 1.35, length)
+        const lane = (planks.inner + planks.outer) / 2 - sample(s).width
+        return { kind: 'cell', s, d: d === 'planks' ? lane : d + step * k }
+      }),
+    ),
+    ...KEFIR.map(([mark, after, side, inset], index) => {
+      const s = around(marks[mark] + after, length)
+      return { kind: 'nut', index, s, d: side * (sample(s).width - inset) }
+    }),
+  ]
   const props = THINGS.map(([kind, mark, after, side, inset, turn, scale]) => {
     const s = around(marks[mark] + after, length)
     return { kind, s, d: side * (sample(s).width - inset), turn, scale }
   })
   // The list above is all: no cones and barriers of a building site here.
   const autoProps = false
-  made = { ...WINTER, ...line, features, boosts, marks, planks, props, autoProps, sample }
+  made = { ...WINTER, ...line, features, boosts, marks, planks, goods, props, autoProps, sample }
   return made
 }

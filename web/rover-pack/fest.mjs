@@ -39,6 +39,20 @@ const ROPE_F = `varying vec3 c; void main(){ gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
+const SPRIG_V = `${HANG}
+attribute vec3 tint; varying vec2 st; varying float c;
+void main(){
+  vec3 a,b; vec3 p=wire(a,b); vec3 d=normalize(a); float r=tint.x;
+  vec3 o=cos(r)*b+sin(r)*vec3(0.,1.,0.); vec3 w=cross(d,o); vec3 f=normalize(o*.8+d*.75*tint.z);
+  p+=f*position.y*hang.w+w*position.x*hang.w*.62; st=vec2(uv.x*.5+tint.y,1.-uv.y); c=.5+.35*o.y+.35*uv.y;
+  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+}`
+const SPRIG_F = `
+uniform sampler2D map; varying vec2 st; varying float c;
+void main(){ vec4 t=texture2D(map,st); if(t.a<.36) discard; gl_FragColor=vec4(t.rgb*c*.75,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`
 const STAR_V = `${HANG}
 attribute vec3 tint; attribute float facet; varying vec3 c;
 void main(){
@@ -114,6 +128,7 @@ export function fest(T, W, n, fair) {
   // ---- garlands and bulbs ----
   const bulbs = []
   const stars = []
+  const sprigs = []
   const ropes = []
   const add = (list, a, b, hang, tint, beat = roll()) => list.push({ a, b, hang, tint, beat })
   fair.wires.forEach((w, q) => {
@@ -126,6 +141,13 @@ export function fest(T, W, n, fair) {
       const t = k / count
       add(bulbs, w.a, w.b, [t, w.sag + (w.kind === 2 ? 0.05 : 0.03), phase, 0.04], WARM)
     }
+    if (w.kind === 2)
+      for (let k = 0, many = Math.round(long * (quality ? 24 : 11)); k < many; k++) {
+        const way = k % 2 ? 1 : -1
+        const size = 0.17 + roll() * 0.09
+        const look = [roll() * TAU, k % 3 ? 0.5 : 0, way]
+        add(sprigs, w.a, w.b, [(k + 0.5) / many, w.sag, phase, size], look)
+      }
     if (w.kind === 1)
       for (let k = 1; k < 6; k += 2)
         add(
@@ -164,6 +186,18 @@ export function fest(T, W, n, fair) {
       stars.length,
       shared(stars),
     )
+  if (sprigs.length) {
+    const one = new T.Plane(1, 1)
+    const at = one.attributes.position.array
+    for (let k = 1; k < at.length; k += 3) at[k] += 0.5
+    const map = { value: n.materials.fir.map }
+    crowd(
+      one,
+      shader(SPRIG_V, SPRIG_F, { seconds, map }, { side: 2 }),
+      sprigs.length,
+      shared(sprigs),
+    )
+  }
   rope(T, ropes, root, shader(ROPE_V, ROPE_F, { seconds }, { side: 2 }), roll, quality)
 
   // ---- glass balls on the tree ----
@@ -323,13 +357,13 @@ function rope(T, wires, root, material, roll, quality) {
     for (let k = 0; k <= parts; k++)
       for (let q = 0; q < sides; q++) {
         const a = (q / sides) * TAU + k * 0.4
-        const r = thick ? 0.075 * (0.8 + roll() * 0.7) : 0.011
+        const r = thick ? 0.035 : 0.011
         list.position.push(Math.cos(a) * r, Math.sin(a) * r, 0)
         list.from.push(w.a.x, w.a.y, w.a.z)
         list.to.push(w.b.x, w.b.y, w.b.z)
         list.hang.push(k / parts, w.sag, w.phase, 0)
         const v = 0.75 + roll() * 0.5
-        list.tint.push(...(thick ? [0.045 * v, 0.17 * v, 0.075 * v] : [0.02, 0.02, 0.03]))
+        list.tint.push(...(thick ? [0.02 * v, 0.05 * v, 0.03 * v] : [0.02, 0.02, 0.03]))
         if (k < parts) {
           const p = first + k * sides
           const next = (q + 1) % sides
