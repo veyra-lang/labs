@@ -153,6 +153,8 @@ export const games = {
     tone: '#ffb748',
     line: 'Find a lost ship by its signal.',
     campaign,
+    daily: 'Daily storm',
+    rush: 'Storm watch',
     glyph: 'M4 9h16v11H4zM6 9l10-6M8 14.500a2 2 0 1 0 .01 0M14 13h3M14 16h3',
   },
   loop: {
@@ -232,6 +234,8 @@ export const tasks = [
   moment('sound', 'fivesongs', 'Record five good songs in a row on a dive', { to: '?rush=1' }),
   moment('deep', 'abyss', 'Fill eighteen orders in the Night descent', { to: '?rush=1' }),
   moment('deep', 'watcher', 'Photograph the Watcher', { to: '?rush=1' }),
+  moment('radio', 'fivehours', 'Keep the Storm watch for five hours', { to: '?rush=1' }),
+  moment('radio', 'twohundred', 'Bring 200 people home in one storm', { to: '?rush=1' }),
   moment('runes', 'sixwaves', 'Hold six waves of the Spirit night', { to: '?rush=1' }),
   moment('runes', 'king', 'Send the Drowned King home', { to: '?rush=1' }),
   moment('runes', 'pair', 'Win two duels', { event: 'won', times: 2 }),

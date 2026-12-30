@@ -15,6 +15,8 @@ import { scribes, vigil } from '../gallery/runes/scribe.mjs'
 import { dailyNight, dailyWaves, nightMarks } from '../gallery/runes/vigils.mjs'
 import { dive, divers } from '../gallery/deep/diver.mjs'
 import { dailyMarks, dailyRoll, descentMarks } from '../gallery/deep/rolls.mjs'
+import { keep, keepers } from '../gallery/radio/keeper.mjs'
+import { dailyHours, dailyStorm, stormMarks } from '../gallery/radio/nights.mjs'
 
 const programs = new Map()
 function open(id) {
@@ -363,4 +365,73 @@ test('Below the Blue: the Watcher strikes at a lamp and passes a dark diver', ()
     [calm, spent] = meet(false)
   assert.deepEqual([hit, calm], [2, 3])
   assert.ok(lost > spent + 13 && lost < spent + 15)
+})
+
+test('Dead Air: a newcomer keeps the first hours and every storm ends', () => {
+  const vm = open('radio')
+  const crew = Object.fromEntries(
+    Object.keys(keepers).map(name => [
+      name,
+      Array.from({ length: 12 }, (_, i) => {
+        vm.e.stormStart(i * 7919 + 3, 1)
+        return keep(vm, keepers[name], { seed: i + 1 }).hours
+      }),
+    ]),
+  )
+  assert.ok(crew.newcomer.every(n => n >= 1))
+  assert.ok(middle(crew.newcomer) < middle(crew.regular))
+  assert.ok(middle(crew.regular) < middle(crew.skilled))
+  assert.ok(crew.newcomer.every(n => medalFor(n, stormMarks) < 3))
+  assert.ok(crew.skilled.every(n => n < 25))
+  for (let day = firstDay; day < firstDay + 4; day++) {
+    const marks = dailyStorm(vm, dailySeed('radio', day))
+    assert.ok(marks[0] > 0 && marks[0] < marks[1] && marks[1] < marks[2])
+  }
+  assert.equal(dailyHours, 4)
+})
+test('Dead Air: an echo never crosses, an early boat may see a flare', () => {
+  const { e, a, get } = open('radio')
+  const run = n => {
+    for (let i = 0; i < n; i++) e.stormStep()
+  }
+  e.stormStart(9, 1)
+  run(60)
+  // An echo held to the end is worth points and costs no ship.
+  a['wreck.kind'][0] = 3
+  e.dialTo(a['wreck.khz'][0])
+  run(420)
+  assert.equal(get('echoes'), 1)
+  assert.equal(get('losses'), 0)
+  const cross = (i, j) => {
+    const p = [i, j].map(n => {
+      const an = a['wreck.a' + n][0]
+      return [
+        Math.cos(an),
+        Math.sin(an),
+        Math.cos(an) * a['station.x'][n] + Math.sin(an) * a['station.y'][n],
+      ]
+    })
+    const det = p[0][0] * p[1][1] - p[0][1] * p[1][0]
+    return [
+      (p[0][2] * p[1][1] - p[1][2] * p[0][1]) / det,
+      (p[0][0] * p[1][2] - p[1][0] * p[0][2]) / det,
+    ]
+  }
+  assert.ok(Math.hypot(cross(0, 1)[0] - cross(1, 2)[0], cross(0, 1)[1] - cross(1, 2)[1]) > 0.1)
+  // A true fix is where the ship is. A boat a little off still finds it.
+  e.stormStart(9, 1)
+  run(60)
+  e.dialTo(a['wreck.khz'][0])
+  while (a['wreck.lines'][0] < 3) run(1)
+  assert.ok(Math.hypot(cross(0, 1)[0] - a['wreck.x'][0], cross(0, 1)[1] - a['wreck.y'][0]) < 0.001)
+  // The boat comes from the port, so the miss lies across its course.
+  const out = [a['wreck.x'][0] - e.portX(), a['wreck.y'][0] - e.portY()],
+    off = 0.07 / Math.hypot(...out)
+  assert.equal(e.launch(a['wreck.x'][0] - out[1] * off, a['wreck.y'][0] + out[0] * off), 0)
+  const seen = new Set()
+  for (let i = 0; i < 1500 && !get('souls'); i++) {
+    run(1)
+    for (let k = 0; k < 24; k++) seen.add(a['news.what'][k])
+  }
+  assert.ok(seen.has(8) && get('souls') > 0)
 })

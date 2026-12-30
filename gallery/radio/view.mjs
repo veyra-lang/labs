@@ -1,7 +1,10 @@
 import { enterCampaign } from '../campaign-map.mjs'
 import { coastGuard } from './pilot.mjs'
+import { calm } from '../juice.mjs'
 import { orders } from './orders.mjs'
 import { driftChart, navigatorPanel, minutes } from './plotter.mjs'
+import { beam, dusk, lamplight, strikes, swell, windowLight } from './room.mjs'
+import { storm } from './storm.mjs'
 import {
   circle,
   gradient,
@@ -22,9 +25,105 @@ const ink = '#342f26',
   jade = '#2b6259',
   russet = '#aa3b21'
 const colors = [russet, jade, '#545097']
+// The empty chart, 502 units wide.
+function chartPaper(ratio) {
+  const p = surface(Math.ceil(502 * ratio), Math.ceil(502 * ratio)),
+    r = rng(937)
+  p.scale(ratio, ratio)
+  rect(p, 0, 0, 502, 502, gradient(p, 0, 0, 500, 500, '#e1c590', '#f4e3ba', '#d1b785'))
+  for (let i = 0; i < 20000; i++)
+    rect(p, r() * 502, r() * 502, r() * 2, 1.3, i % 2 ? '#72491812' : '#fff9e414')
+  for (let i = 0; i < 16; i++) {
+    const tag = i % 2 ? '#775f452b' : '#705b3e50'
+    line(
+      p,
+      [
+        [i * 31.25, 0],
+        [i * 31.25, 500],
+      ],
+      tag,
+      0.75,
+    )
+    line(
+      p,
+      [
+        [0, i * 31.25],
+        [500, i * 31.25],
+      ],
+      tag,
+      0.75,
+    )
+  }
+  for (const [x, y, w, h] of [
+    [15, 112, 112, 123],
+    [450, 441, 116, 94],
+    [283, 14, 100, 75],
+    [90, 460, 80, 74],
+    [464, 80, 47, 45],
+    [104, 375, 18, 19],
+    [122, 356, 9, 11],
+    [338, 155, 15, 12],
+  ]) {
+    const offset = r() * tau
+    for (let j = 3; j >= 0; j--) {
+      const ring = Array.from({ length: 140 }, (_, i) => {
+        const a = (i / 140) * tau,
+          k =
+            0.85 +
+            0.12 * Math.sin(a * 4 + offset) +
+            0.09 * Math.sin(a * 9 + offset) +
+            0.044 * Math.cos(a * 21) +
+            0.026 * r()
+        return [x + Math.cos(a) * (w * k + j * 9), y + Math.sin(a) * (h * k + j * 9)]
+      })
+      shape(p, ring, j === 0 ? '#adac76' : null, j === 0 ? '#706239' : '#3e69594b', j ? 1 : 1.75)
+    }
+  }
+  for (let i = 0; i < 58; i++)
+    mono(p, String(14 + Math.floor(82 * r())), r() * 468 + 14, r() * 449 + 10, 9, '#694f3380')
+  p.save()
+  p.translate(179, 284)
+  p.rotate(-0.43)
+  mono(p, 'F A L L O W   S O U N D', 0, 0, 15, '#89503180')
+  p.restore()
+  for (let i = 0; i < 64; i++) {
+    const r = 28 + (i % 8 === 0 ? 9 : i % 4 === 0 ? 4 : 0)
+    const u = Math.sin((i * tau) / 64),
+      v = -Math.cos((i * tau) / 64)
+    line(
+      p,
+      [
+        [432 + u * 26, 226 + v * 26],
+        [432 + u * r, 226 + v * r],
+      ],
+      ink,
+      0.94,
+    )
+  }
+  circle(p, 432, 226, 28, null, ink)
+  shape(
+    p,
+    [
+      [432, 199],
+      [426, 233],
+      [432, 226],
+      [438, 233],
+    ],
+    ink,
+  )
+  mono(p, 'N', 432, 180, 13, ink, 'center')
+  rect(p, 12, 12, 476, 476, null, 0, '#705a3da0', 1.8)
+  for (let j = 0; j < 20; j++) {
+    rect(p, 12 + j * 23.8, 12, 23.8, 4, j % 2 ? '#473721a0' : '#f3e5b3')
+    rect(p, 12, 12 + j * 23.8, 4, 23.8, j % 2 ? '#473721a0' : '#f3e5b3')
+  }
+  return p.canvas
+}
 export default function make(app) {
   document.body.classList.add('radio')
   if (enterCampaign(app)) return coastGuard(app)
+  const watching = storm(app, chartPaper)
+  if (watching) return watching
   const { g, e, a, get, extra, $ } = app
   let drag = false,
     px = 0,
@@ -313,108 +412,17 @@ export default function make(app) {
       r * 0.36,
     )
   }
-  function chartBackground() {
-    const ratio = app.ratio * scale
-    const p = surface(Math.ceil(502 * ratio), Math.ceil(502 * ratio)),
-      r = rng(937)
-    p.scale(ratio, ratio)
-    rect(p, 0, 0, 502, 502, gradient(p, 0, 0, 500, 500, '#e1c590', '#f4e3ba', '#d1b785'))
-    for (let i = 0; i < 20000; i++)
-      rect(p, r() * 502, r() * 502, r() * 2, 1.3, i % 2 ? '#72491812' : '#fff9e414')
-    for (let i = 0; i < 16; i++) {
-      const tag = i % 2 ? '#775f452b' : '#705b3e50'
-      line(
-        p,
-        [
-          [i * 31.25, 0],
-          [i * 31.25, 500],
-        ],
-        tag,
-        0.75,
-      )
-      line(
-        p,
-        [
-          [0, i * 31.25],
-          [500, i * 31.25],
-        ],
-        tag,
-        0.75,
-      )
-    }
-    for (const [x, y, w, h] of [
-      [15, 112, 112, 123],
-      [450, 441, 116, 94],
-      [283, 14, 100, 75],
-      [90, 460, 80, 74],
-      [464, 80, 47, 45],
-      [104, 375, 18, 19],
-      [122, 356, 9, 11],
-      [338, 155, 15, 12],
-    ]) {
-      const offset = r() * tau
-      for (let j = 3; j >= 0; j--) {
-        const ring = Array.from({ length: 140 }, (_, i) => {
-          const a = (i / 140) * tau,
-            k =
-              0.85 +
-              0.12 * Math.sin(a * 4 + offset) +
-              0.09 * Math.sin(a * 9 + offset) +
-              0.044 * Math.cos(a * 21) +
-              0.026 * r()
-          return [x + Math.cos(a) * (w * k + j * 9), y + Math.sin(a) * (h * k + j * 9)]
-        })
-        shape(p, ring, j === 0 ? '#adac76' : null, j === 0 ? '#706239' : '#3e69594b', j ? 1 : 1.75)
-      }
-    }
-    for (let i = 0; i < 58; i++)
-      mono(p, String(14 + Math.floor(82 * r())), r() * 468 + 14, r() * 449 + 10, 9, '#694f3380')
-    p.save()
-    p.translate(179, 284)
-    p.rotate(-0.43)
-    mono(p, 'F A L L O W   S O U N D', 0, 0, 15, '#89503180')
-    p.restore()
-    for (let i = 0; i < 64; i++) {
-      const r = 28 + (i % 8 === 0 ? 9 : i % 4 === 0 ? 4 : 0)
-      const u = Math.sin((i * tau) / 64),
-        v = -Math.cos((i * tau) / 64)
-      line(
-        p,
-        [
-          [432 + u * 26, 226 + v * 26],
-          [432 + u * r, 226 + v * r],
-        ],
-        ink,
-        0.94,
-      )
-    }
-    circle(p, 432, 226, 28, null, ink)
-    shape(
-      p,
-      [
-        [432, 199],
-        [426, 233],
-        [432, 226],
-        [438, 233],
-      ],
-      ink,
-    )
-    mono(p, 'N', 432, 180, 13, ink, 'center')
-    rect(p, 12, 12, 476, 476, null, 0, '#705a3da0', 1.8)
-    for (let j = 0; j < 20; j++) {
-      rect(p, 12 + j * 23.8, 12, 23.8, 4, j % 2 ? '#473721a0' : '#f3e5b3')
-      rect(p, 12, 12 + j * 23.8, 4, 23.8, j % 2 ? '#473721a0' : '#f3e5b3')
-    }
-    return p.canvas
-  }
-  function chart() {
-    if (!bg) bg = chartBackground()
+  function chart(t) {
+    if (!bg) bg = chartPaper(app.ratio * scale)
     rect(g, -9, -9, 518, 518, '#281e15', 5)
     g.drawImage(bg, 0, 0, 500, 500)
     g.save()
     g.beginPath()
     g.rect(0, 0, 500, 500)
     g.clip()
+    dusk(g, 0, 0, 500)
+    swell(g, 500, t, e.wet)
+    for (let j = 0; j < 3; j++) beam(g, a['station.x'][j] * 500, a['station.y'][j] * 500, 190, t, j)
     for (let j = 0; j < 3; j++) {
       const x = a['station.x'][j] * 500,
         y = a['station.y'][j] * 500,
@@ -538,8 +546,7 @@ export default function make(app) {
     line(g, spec, amber, 1.95)
     g.shadowBlur = 0
     watch.update()
-    for (let i = 0; i < files.length; i++)
-      mono(g, i + 4 + '00', 56 + 97 * i, 289, 12, '#ffc980', 'center')
+    for (let i = 0; i < 5; i++) mono(g, i + 4 + '00', 56 + 97 * i, 289, 12, '#ffc980', 'center')
     const px = 50 + freq - 400
     line(
       g,
@@ -662,9 +669,12 @@ export default function make(app) {
     g.restore()
     g.save()
     g.translate(phone ? 0 : 570, chartY)
-    chart()
+    chart(t)
     g.restore()
     g.restore()
+    // Rain and lightning outside light the desk through the window.
+    windowLight(g, w, h, t, calm() ? 0 : strikes(t))
+    lamplight(g, w, h, t, w * (phone ? 0.5 : 0.62), h * 0.42, Math.hypot(w, h) * 0.66)
   }
   function to(p) {
     return [(p.x - px) / scale, (p.y - py) / scale]
