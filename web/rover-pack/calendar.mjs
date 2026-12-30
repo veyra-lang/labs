@@ -68,11 +68,20 @@ export const LOANERS = [
     build: { tire: 'winter', engine: 'v8', turbine: 2, springs: 1 },
   },
 ]
+const STOCK = {
+  tires: 0,
+  motor: 0,
+  battery: 0,
+  wing: false,
+  guard: false,
+  gear: 0.5,
+  springs: 0.5,
+  bias: 0.5,
+}
 /** What a player drives on such a day: the own colours, nothing else of the own rover. */
 export function loan({ kind, parts, build }, own) {
   const { damage: _, ...looks } = own
-  const stock = { tires: 0, motor: 0, wing: false, guard: false }
-  return { ...looks, ...stock, ...parts, kind, build: { ...build } }
+  return { ...looks, ...STOCK, ...parts, kind, build: { ...build } }
 }
 /** Rovers of LOANERS that suit an island, the likely one twice. */
 const suits = [

@@ -267,7 +267,8 @@ export function menus(host, pack) {
   }
   const hasTable = c => net.can(c.day ? 'daily' : 'boards')
   async function submit(race, c) {
-    if (!hasTable(c)) return
+    // Without a table the lap is still handed over: pack.net keeps it and sends it later.
+    if (!pack.net?.submit) return
     const { actual, inputs } = race.local
     const { run } = race
     const answer = await net.ask(
@@ -283,7 +284,7 @@ export function menus(host, pack) {
         ...(c.day ? { daily: c.day } : {}),
       },
     )
-    if (race.run !== run) return
+    if (race.run !== run || !hasTable(c)) return
     race.rank = answer.ok
       ? `${c.day ? 'Today' : 'World'} <b>${answer.rank}</b>`
       : answer.text

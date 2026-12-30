@@ -153,7 +153,16 @@ test('a lap remembers which rover drove it', () => {
 })
 
 test('a rover for a day has nothing of the own one but its colours', () => {
-  const own = { skin: 3, motor: 3, wing: true, kind: 'pip', build: { turbine: 5 }, damage: {} }
+  const own = {
+    skin: 3,
+    motor: 3,
+    battery: 2,
+    gear: 0.9,
+    wing: true,
+    kind: 'pip',
+    build: { turbine: 5 },
+    damage: {},
+  }
   for (const l of LOANERS) {
     const got = loan(l, own)
     assert.equal(got.skin, 3)
@@ -161,6 +170,8 @@ test('a rover for a day has nothing of the own one but its colours', () => {
     assert.deepEqual(got.build, l.build)
     assert.equal(got.motor, l.parts.motor ?? 0)
     assert.equal(got.wing, l.parts.wing ?? false)
+    assert.equal(got.battery, 0)
+    assert.equal(got.gear, 0.5)
     assert.ok(!('damage' in got))
     assert.ok(got.build.turbine > 0, 'a day with endless turbo needs a turbine')
   }
