@@ -125,7 +125,9 @@ export function parts(host, pack) {
   }
   function skyOf(root, quality) {
     const scene = top(root)
-    if (scene === root) return null
+    return scene === root ? null : skyIn(scene, quality)
+  }
+  function skyIn(scene, quality) {
     let made = skies.get(scene)
     if (!made) {
       made = air(T, Data, scene, { room: quality ? 260 : 130 })
@@ -346,6 +348,8 @@ export function parts(host, pack) {
   }
 
   pack.parts = {
+    /** Before the first picture of a circuit: smoke and sparks belong to it, so their shader is built there. */
+    ready: (scene, quality) => void skyIn(scene, quality),
     get kits() {
       return kits
     },
