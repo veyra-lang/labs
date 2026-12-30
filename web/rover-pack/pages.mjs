@@ -12,7 +12,7 @@ import {
   signed,
   worth,
 } from './attack.mjs'
-import { RULES } from './calendar.mjs'
+import { ruleOf } from './calendar.mjs'
 import { bottleIcon, decal, medalArt } from './decals.mjs'
 import { DAILY_PAY, MEDAL_PAY, levelOf, nutsOf } from './driver.mjs'
 import { esc } from './hud.mjs'
@@ -79,6 +79,15 @@ export function pages(host, pack) {
       return `<li class="${has ? 'has' : ''} ${m === next ? 'next' : ''}">${medal(has ? m : 'none')}<b>${MEDAL_NAMES[m]}</b>${extra}<span>${reference ? time(at[m]) : '—'}</span></li>`
     }).join('')}</ol>`
   }
+  /** Medals of a race with rivals: for a place. */
+  const steps = day =>
+    `<ol class="ladder">${['gold', 'silver', 'bronze']
+      .map((m, k) => {
+        const got = p.dailyMedal[day] || 0
+        const has = got >= worth(m)
+        return `<li class="${has ? 'has' : ''} ${got === worth(m) - 1 ? 'next' : ''}">${medal(has ? m : 'none')}<b>${MEDAL_NAMES[m]}</b>${has ? '<i></i>' : `<small>${DAILY_PAY[worth(m)] - DAILY_PAY[got]} CR</small>`}<span>${nth(k + 1)}</span></li>`
+      })
+      .join('')}</ol>`
   /** The last seven days of the challenge: a medal, a finish or an empty place. */
   const days = (day, streak) =>
     `<div class="days"><ol aria-label="Last seven days">${Array.from({ length: 7 }, (_, k) => {
@@ -88,7 +97,7 @@ export function pages(host, pack) {
         weekday: 'short',
         timeZone: 'UTC',
       })
-      return `<li class="${d === day ? 'now' : ''} ${p.dailyBest[d] ? 'done' : ''}" aria-label="${name}: ${won ? MEDAL_NAMES[won] : p.dailyBest[d] ? 'finished' : 'not driven'}">${medal(won ?? 'none')}<small>${d === day ? 'Today' : name}</small></li>`
+      return `<li class="${d === day ? 'now' : ''} ${p.dailyBest[d] || won ? 'done' : ''}" aria-label="${name}: ${won ? MEDAL_NAMES[won] : p.dailyBest[d] ? 'finished' : 'not driven'}">${medal(won ?? 'none')}<small>${d === day ? 'Today' : name}</small></li>`
     }).join('')}</ol>${streak > 1 ? `<b>${streak} days in a row</b>` : ''}</div>`
   const ghostPick = (now, many) =>
     `<div class="ghost-pick" role="group" aria-label="Ghost">${button('ghost:-1', icon('back'), 'step', `aria-label="Previous ghost" ${many ? '' : 'disabled'}`)}
@@ -238,8 +247,8 @@ export function pages(host, pack) {
         <div class="tally" aria-label="Medals">${tally()
           .map(([m, n]) => `<span title="${MEDAL_NAMES[m]}">${medal(m)}<b>${n}</b></span>`)
           .join('')}</div></div>
-        <button class="today" data-act="daily"><img src="${host.asset(host.shot(day.id))}" alt="" decoding="async"><span class="what"><small>Daily challenge</small><b>${esc(day.name)}</b><span>${[RULES[today.rule].name, today.rover].map(esc).join(' · ')}</span></span>
-          <span class="state">${today.best ? medal(byWorth(today.medal)) + `<em>${time(today.best)}</em>` : '<em>New</em>'}<small>${today.streak > 1 ? `${today.streak} days in a row` : ''}</small></span>
+        <button class="today" data-act="daily"><img src="${host.asset(host.shot(day.id))}" alt="" decoding="async"><span class="what"><small>Daily challenge</small><b>${esc(day.name)}</b><span>${[ruleOf(today.rule).name, today.rover].map(esc).join(' · ')}</span></span>
+          <span class="state">${today.best ? medal(byWorth(today.medal)) + `<em>${time(today.best)}</em>` : today.medal ? medal(byWorth(today.medal)) : `<em>${today.done ? 'Done' : 'New'}</em>`}<small>${today.streak > 1 ? `${today.streak} days in a row` : ''}</small></span>
           <span class="until"><small>Next in</small><b data-next-day></b></span>${icon('arrow')}</button>
         <div class="tabs" role="tablist">${tabs.join('')}</div>
         <div class="tiles">${here
@@ -263,11 +272,11 @@ export function pages(host, pack) {
       const near = by => (track.id + by + list.length) % list.length
       return `${top('circuits', day ? 'Time attack' : islands[track.region])}<div class="course-page ${day ? 'of-day' : ''}">
         <section class="lead">${day ? '<p class="kicker">Daily challenge</p>' : ''}<h1 class="title">${esc(c.name)}</h1>
-          ${day ? `<p class="terms"><b>${RULES[course.rule].name}</b><b>${esc(course.rover)}</b></p>` : ''}
+          ${day ? `<p class="terms"><b>${ruleOf(course.rule).name}</b><b>${esc(course.rover)}</b></p>` : ''}
           <p class="facts">${fact}</p>
           <div class="course-map">${host.map(track)}</div>
           ${day ? '' : `<p class="nuts-had" aria-label="Kefir: ${[0, 1, 2].filter(k => (nuts >> k) & 1).length} of 3">${[0, 1, 2].map(k => `<i class="${(nuts >> k) & 1 ? 'had' : ''}">${bottleIcon}</i>`).join('')}</p>`}</section>
-        <section class="target"><h2 class="subhead">Your best</h2><strong class="big-time ${best ? '' : 'none'}">${best ? time(best) : 'No lap'}</strong><div id="ladder">${ladder(course.reference, best, day)}</div>${day ? days(day, streak) : ''}</section>
+        <section class="target"><h2 class="subhead">${course.field ? 'Your best win' : 'Your best'}</h2><strong class="big-time ${best ? '' : 'none'}">${best ? time(best) : course.field ? 'No win' : 'No lap'}</strong><div id="ladder">${course.field ? steps(day) : ladder(course.reference, best, day)}</div>${day ? days(day, streak) : ''}</section>
         <section class="table"><div class="tabs" role="tablist">${tabs.map(([id, name]) => `<button role="tab" aria-selected="${id === tab}" class="tab ${id === tab ? 'on' : ''}" data-act="board:${id}">${name}</button>`).join('')}</div><div id="board" class="scroll"></div></section></div>
         ${foot(
           day
@@ -280,7 +289,8 @@ export function pages(host, pack) {
                   'tab',
                   'aria-label="Garage"',
                 ),
-          `<div id="ghost">${ghostPick(ghost, ghosts > 1)}</div>` + main('start', 'Start'),
+          (course.field ? '' : `<div id="ghost">${ghostPick(ghost, ghosts > 1)}</div>`) +
+            main('start', 'Start'),
         )}`
     },
 
@@ -335,8 +345,11 @@ export function pages(host, pack) {
       const mine = results.find(r => r.index === me)
       const first = results.find(r => r.finished)
       const rating = race.rating
-      return `<div class="outcome field"><p class="kicker">${esc(race.track.name)}</p>
-        <h1 class="place">${race.watch ? 'Finish' : mine?.finished ? nth(mine.place) : 'Time up'}</h1>
+      const course = race.plan?.course
+      const won = settled?.entry?.medal
+      return `<div class="outcome field"><p class="kicker">${course ? 'Daily challenge · ' : ''}${esc(race.track.name)}</p>
+        <h1 class="place">${race.watch ? 'Finish' : mine?.finished || mine?.out ? nth(mine.place) : 'Time up'}</h1>
+        ${won ? `<p class="stamp medal-won">${medal(won)}${MEDAL_NAMES[won]} medal</p>` : ''}
         <ol class="finish">${results
           .map(r => {
             const who = players[r.index]
@@ -345,10 +358,11 @@ export function pages(host, pack) {
           .join('')}</ol>
         ${mine?.bestLap && race.laps > 1 ? `<p class="quiet">Best lap ${time(mine.bestLap)}</p>` : ''}
         ${race.close ? `<p class="rank-line close-one">${esc(race.close.title)}${race.close.credits ? ` <b>+${race.close.credits} CR</b>` : ''}</p>` : ''}
+        ${course ? `<p id="rank" class="rank-line">${race.rank ?? ''}</p>` : ''}
         <p id="rating" class="rank-line">${rating ? page.rating(rating) : ''}</p>
         <div class="gains">${run ? levelLine(settled) : ''}${reward?.credits ? `<span class="prize">+${reward.credits} CR</span>` : ''}</div>
         ${fresh(settled?.stickers)}</div>
-        ${foot(button('leave', 'Leave') + button('replay', 'Replay') + (first && results.filter(r => r.finished).length > 1 ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch ? '' : main(race.net ? 'rematch' : 'next-race', 'Next race'))}`
+        ${foot(button('leave', course ? 'Challenge' : 'Leave') + button('replay', 'Replay') + (first && results.filter(r => r.finished).length > 1 ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch ? '' : course ? main('restart', icon('rematch') + 'Again') : main(race.net ? 'rematch' : 'next-race', 'Next race'))}`
     },
     rating: ({ before, after }) =>
       `Rating <b>${after}</b> <em class="${after < before ? 'behind' : 'ahead'}">${after < before ? '−' : '+'}${Math.abs(after - before)}</em>`,

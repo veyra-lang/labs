@@ -12,7 +12,18 @@ import {
   splitsOf,
   worth,
 } from './attack.mjs'
-import { LOANERS, SKIES, loan, daily, left, pick, skyFor, today } from './calendar.mjs'
+import {
+  CLOSING,
+  LOANERS,
+  RACES,
+  SKIES,
+  loan,
+  daily,
+  left,
+  pick,
+  skyFor,
+  today,
+} from './calendar.mjs'
 import { shine } from './decals.mjs'
 import { streakNow, turnTo } from './driver.mjs'
 import { moment } from './drama.mjs'
@@ -78,6 +89,7 @@ export function menus(host, pack) {
       day: d.day,
       laps: d.laps,
       rule: d.rule,
+      field: RACES[d.rule]?.field ?? 0, // rovers in a race with rivals
       sky: d.sky,
       rover: loaner?.name ?? 'Your rover',
       loadout: loaner ? loan(loaner, host.kit()) : null,
@@ -85,7 +97,7 @@ export function menus(host, pack) {
   }
   const bestOf = c => ms((c.day ? profile.dailyBest[c.day] : profile.laps[c.id]) || 0)
   function reference(c) {
-    if (c.reference) return c.reference
+    if (c.reference || c.field) return c.reference
     c.lap = pack.author(
       c.day ? { track: c.id, laps: c.laps, loadout: c.loadout ?? undefined, rule: c.rule } : c.id,
     )
@@ -162,7 +174,22 @@ export function menus(host, pack) {
     display: clock,
   })
   pack.plans.trial = () => planOf(circuit(at && !at.day ? at.id : host.profile().track))
-  pack.plans.daily = () => planOf(challenge())
+  const raceOf = c => ({
+    course: c,
+    track: c.id,
+    count: c.field,
+    laps: c.laps,
+    skill: 1.2,
+    seed: c.day,
+    turbo: true,
+    rule: c.rule,
+    sky: c.sky,
+    items: ITEMS,
+  })
+  pack.plans.daily = () => {
+    const c = challenge()
+    return c.field ? raceOf(c) : planOf(c)
+  }
   /** The game asks for the ghost when the stage stands. */
   pack.ghost = async race => {
     const c = race.plan.course
@@ -239,10 +266,17 @@ export function menus(host, pack) {
       const step = run.place === 1 ? 0.25 : run.place <= 3 ? 0.05 : -0.2
       profile.rivals = Math.max(0, Math.min(2, profile.rivals + step))
     }
-    if (!race.plan?.marks) return
-    const c = race.plan.course
+    run.out = race.results.find(r => r.index === race.me)?.out ?? 0
+    const c = race.plan?.course
+    if (!c) return
     const { chase } = race
     run.day = c.day
+    if (c.field) {
+      run.medal = [null, 'gold', 'silver', 'bronze'][run.place] ?? null
+      const before = bestOf(c)
+      if (run.finished && (!before || ms(run.finished) < before)) later(() => submit(race, c))
+      return
+    }
     run.medal = medal(run.finished, race.plan.reference)
     if (!run.finished) return
     const gaps = race.splits.map((t, k) => ms(t - (chase?.splits?.[k] ?? NaN)))
@@ -341,7 +375,7 @@ export function menus(host, pack) {
     ghostBox(c)
   }
   const ghostBox = c => {
-    const node = $('#ghost')
+    const node = !c.field && $('#ghost')
     if (node && at === c) node.innerHTML = page.ghostPick(picked(c), choices(c).length > 1)
   }
 
@@ -351,7 +385,7 @@ export function menus(host, pack) {
       page.home({
         link: net.link,
         people: net.people,
-        open: !profile.dailyBest[dayNow()],
+        open: profile.days.last !== dayNow(),
         editor: pack.editor?.open ? built().length : null,
       }),
       'home',
@@ -364,6 +398,7 @@ export function menus(host, pack) {
       ...d,
       rover: LOANERS[d.loaner]?.name ?? 'Your rover',
       best: profile.dailyBest[d.day] || 0,
+      done: profile.days.last === d.day,
       medal: profile.dailyMedal[d.day] || 0,
       streak: streakNow(profile, d.day),
     }
@@ -429,7 +464,7 @@ export function menus(host, pack) {
       reference(c)
       if (!c.day) settleOld(c.id, c.reference)
       const node = $('#ladder')
-      if (node) node.innerHTML = page.ladder(c.reference, bestOf(c), c.day)
+      if (node && !c.field) node.innerHTML = page.ladder(c.reference, bestOf(c), c.day)
       ghostBox(c)
     }, 60)
   }
@@ -578,19 +613,22 @@ export function menus(host, pack) {
   let last = []
   function bots() {
     seeking = null
-    const free = list.filter(c => !last.includes(c.id))
-    const next = pick(free, Math.random)
+    // One race of four has the survival rule, on a circuit that suits it.
+    const hard = Math.random() < 0.25 && list.some(c => CLOSING[c.id])
+    const free = list.filter(c => !last.includes(c.id) && (!hard || CLOSING[c.id]))
+    const next = pick(free.length ? free : list.filter(c => !hard || CLOSING[c.id]), Math.random)
     last = [...last, next.id].slice(-Math.min(12, list.length - 1))
     pack.plans.bots = () => ({
       track: next.id,
       count: 6,
-      laps: Math.max(2, next.laps),
+      laps: hard ? CLOSING[next.id] : Math.max(2, next.laps),
+      rule: hard ? 'survival' : null,
       skill: Math.round(profile.rivals),
       seed: 1 + Math.floor(Math.random() * 1e9),
       turbo: true,
       items: ITEMS,
       sky: skyFor(next.region, Math.random),
-      note: 'Bots, no connection',
+      note: (hard ? RACES.survival.name + ' · ' : '') + 'Bots, no connection',
     })
     later(() => host.start('bots'), 0)
   }
