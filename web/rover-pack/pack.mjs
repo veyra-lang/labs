@@ -245,22 +245,6 @@ export function create(host) {
     }
     return false
   }
-  pack.mood = race => {
-    if (!music) return
-    if (!race || race.results) return music.mood(0, race?.track.region ?? 0)
-    const car = race.race.cars[race.me]
-    if (!car || race.countdown > 0.2) return music.mood(1, race.track.region)
-    const a = race.local?.actual
-    const last = race.laps > 1 && car.lap >= race.laps - 1
-    const close =
-      race.players.length > 1 &&
-      race.race.cars.some((c, i) => i !== race.me && Math.abs(c.progress - car.progress) < 4)
-    music.mood(
-      last || a?.burning?.(race.me) ? 3 : close || car.speed > 7.5 ? 2 : 1,
-      race.track.region,
-    )
-  }
-
   // ---- the stage ----
   pack.mount = stage => {
     fx?.dispose()
@@ -529,7 +513,6 @@ export function create(host) {
     music = radio(context, context.destination, () => ({
       muted: host.settings().muted,
       effects: host.settings().effects,
-      music: profile.music,
     }))
     music.apply()
   }
@@ -544,7 +527,6 @@ export function create(host) {
       profile.music = Number(input.value) / 100
       const out = document.getElementById('value-pack-music')
       if (out) out.textContent = input.value
-      music?.apply()
     } else profile[key.slice(5)] = input.checked
     save()
     return true
