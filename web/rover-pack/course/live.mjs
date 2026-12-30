@@ -80,6 +80,7 @@ export function live(race, track, options = {}) {
   const map = atlas(track)
   const state = new Float32Array(n * FIELDS)
   const inputs = Array(n).fill(null)
+  const put = new Int32Array(n)
   const drive =
     options.pilots === false
       ? null
@@ -88,7 +89,8 @@ export function live(race, track, options = {}) {
           falls,
           memo: (i, k, v) =>
             v === undefined ? state[i * FIELDS + 4 + k] : (state[i * FIELDS + 4 + k] = v),
-          help: i => place(i, body.s[i], guide(track, body.s[i], body.d[i])),
+          help: i =>
+            race.aid ? race.aid(i) : place(i, body.s[i], guide(track, body.s[i], body.d[i])),
         })
   const rows = track.shapes.filter(l => l.moving)
   const shown = rows.map(() => '')
@@ -306,9 +308,16 @@ export function live(race, track, options = {}) {
           // The first place on the way there where nobody stands.
           let s = l.s - (l.sit ?? 4)
           let d = 0
-          for (let tries = 0; tries < 6; tries++, s -= 1.4) {
+          let on = -1.4
+          // The third time in a row it is carried over, and stands behind it.
+          if (state[at + 2] > 2) {
+            s = l.s + l.length + 1
+            on = 1.4
+            state[at + 2] = 0
+          }
+          for (let tries = 0; tries < 6; tries++, s += on) {
             const w = widthAt(around(s, track.length))
-            d = l.back ? l.back(w) : 0
+            d = l.back && on < 0 ? l.back(w) : guide(track, s, 0)
             const taken = body.s.subarray(0, n).some((o, j) => {
               return (
                 j !== i &&
@@ -341,7 +350,15 @@ export function live(race, track, options = {}) {
         }
       solid.count[0] = count
     }
+    for (let i = 0; i < n; i++) put[i] = body.falls?.[i] ?? 0
     const result = race.step(inputs)
+    // The simulation put a rover back: it knows the road, but not what stands on it.
+    if (race.aid)
+      for (let i = 0; i < n; i++) {
+        if (body.falls[i] === put[i]) continue
+        const d = guide(track, body.s[i], body.d[i])
+        if (Math.abs(d - body.d[i]) > 0.2) race.place(i, body.s[i], d)
+      }
     if (!solid)
       for (let i = 0; i < n; i++) {
         if (body.finished[i]) continue
