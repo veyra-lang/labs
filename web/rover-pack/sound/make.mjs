@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// Compile motors.vey and write files/motors.wasm and files/motors.js.
+// Compile motors.vey and write files/motors.wasm, files/motors.js and files/things.js.
 //
 //   node web/rover-pack/sound/make.mjs --veyra=<path of the Veyra compiler>
 //
 // motors.js is the code that runs on the audio thread of the browser: worklet.js
-// with the addresses and constants of the program in front. Both files are in
-// the repository, so only a change to motors.vey or worklet.js needs this.
+// with the addresses and constants of the program in front. things.js
+// is things.mjs for a worker. The files are in the repository, so only a change to
+// motors.vey, worklet.js or things.mjs needs this.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
@@ -53,5 +54,19 @@ await write(
 const AT = ${JSON.stringify(at)}
 const MAP = ${JSON.stringify(map)}
 ${fs.readFileSync(path.join(here, 'worklet.js'), 'utf8')}`,
+)
+await write(
+  path.join(files, 'things.js'),
+  `// Written by sound/make.mjs from sound/things.mjs. Do not edit.
+${fs.readFileSync(path.join(here, 'things.mjs'), 'utf8')}
+// As a worker it makes everything once, sends it and is done.
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+  for (const [name, version] of ORDER) {
+    const { data, rate } = thing(name, version)
+    postMessage({ name, version, data, rate }, [data.buffer])
+  }
+  postMessage(null)
+}
+`,
 )
 console.log(`motors.wasm ${fs.statSync(wasm).size} bytes, memory ${sheet.memory >> 10} KB`)

@@ -91,7 +91,7 @@ export function clock(host, race, pack) {
         const gap = other ? own - other : null
         race.gaps.push(gap ?? NaN)
         show(gap, own, now)
-        pack.cue((gap !== null && side(gap)) || 'cell')
+        pack.cue((gap !== null && side(gap)) || 'split')
       }
       if (!split.hidden && now > until) split.hidden = true
       // The best medal that this lap can still reach.

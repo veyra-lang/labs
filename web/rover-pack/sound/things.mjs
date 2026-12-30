@@ -681,6 +681,11 @@ const THINGS = {
 }
 
 export const NAMES = Object.keys(THINGS)
+// What the first minute needs comes first.
+const FIRST = ['lamp', 'start', 'bolt', 'stock', 'bag', 'grip', 'clock', 'jar', 'kefir']
+export const ORDER = [...FIRST, ...NAMES.filter(n => !FIRST.includes(n))].flatMap(name =>
+  Array.from({ length: THINGS[name][2] }, (_, version) => [name, version]),
+)
 export const versions = name => THINGS[name][2]
 
 /** One version of a sound: { data, rate }. Its loudest point is what the table says. */

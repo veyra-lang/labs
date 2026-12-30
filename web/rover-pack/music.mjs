@@ -57,7 +57,10 @@ export function music(host, pack) {
       if (stage?.context === context) return
       stage?.stop()
       const load = workshop(context.sampleRate, SONGS)
-      stage = Object.assign(live(context, context.destination, load), { context })
+      stage = Object.assign(
+        live(context, pack.sound?.master?.(context) ?? context.destination, load),
+        { context },
+      )
       clearInterval(timer)
       timer = setInterval(look, EVERY)
     },
