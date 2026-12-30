@@ -38,7 +38,7 @@ RP=RoverPack.create({${extras}
   profile:()=>we,settings:()=>fi,race:()=>ye,screen:()=>Mt,stage:()=>Zt,
   menu:(html,name,shot)=>Tr(html,name,shot),garage:(html,name,view)=>Er(html,name,view),
   leaveRace:()=>{ye=null,At.pause(),ic?.clear(),Un=we.track},
-  start:mode=>ud(mode),credit:n=>{we.credits+=n,Xi()},redraw:()=>Vh(0,!0)${lab ? ',now:()=>globalThis.roverNow??Date.now()' : ''}
+  start:(mode,kit)=>ud(mode,kit),credit:n=>{we.credits+=n,Xi()},redraw:()=>Vh(0,!0)${lab ? ',now:()=>globalThis.roverNow??Date.now()' : ''}
 });`
 
 const tools = `
