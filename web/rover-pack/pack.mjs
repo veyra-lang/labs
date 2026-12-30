@@ -89,7 +89,7 @@ export function create(host) {
 
   /**
    * A clean lap of a bot with turbo: its time is the author medal, its line is a ghost.
-   * `what` is a circuit or { track, laps, loadout, rule } for the challenge of the day.
+   * `what` is a circuit or { track, laps, loadout, rule, sky } for the challenge of the day.
    */
   pack.author = what => {
     const {
@@ -97,8 +97,9 @@ export function create(host) {
       laps = 1,
       loadout,
       rule = null,
+      sky = null,
     } = typeof what === 'object' ? what : { track: what }
-    const key = JSON.stringify([id, laps, loadout, rule])
+    const key = JSON.stringify([id, laps, loadout, rule, sky])
     if (references.has(key)) return references.get(key)
     const track = host.circuit(id)
     const kit = loadout ?? {
@@ -117,7 +118,7 @@ export function create(host) {
         skill: 2,
         items: layout(track, { nuts: false }),
         rule,
-        weather: pack.weather?.trial?.(track),
+        weather: pack.weather?.trial?.(track, sky),
       },
     )
     const line = []
