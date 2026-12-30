@@ -72,7 +72,7 @@ export function tools({ Build, ink, lens, bolt }) {
   function wall(b, rows, colour, o = {}) {
     let { n, flat } = o
     const { bow = [0, 0, 0], arches = [], reach = 0.5, caps = 0 } = o
-    n ??= [2, 4, 6, 8][b.detail]
+    n ??= [4, 5, 6, 8][b.detail]
     flat ??= bow.some(Boolean) ? [2, 4, 6, 8][b.detail] : 1
     const cuts = arches.length ? cutsOf(arches, [6, 10, 16, 20][b.detail]) : []
     const cols = []
@@ -141,6 +141,9 @@ export function tools({ Build, ink, lens, bolt }) {
           h += dy / l
           v -= out / l
         }
+        // A soft crown runs into its flat top without an edge.
+        const soft = caps & 2 && i === rings.length - 1 && v > 2.5 * Math.hypot(hx * h, hz * h)
+        if (soft) h = 0
         b.vertex(x, y, z, hx * h, v, hz * h, colour, rows[i][6] ?? 1)
       })
       if (i) b.band(from + (i - 1) * size, from + i * size, size)

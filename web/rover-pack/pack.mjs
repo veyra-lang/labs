@@ -312,6 +312,13 @@ export function create(host) {
       if (finish.party) fx?.confetti(cars[me].x, cars[me].y, cars[me].z)
     }
   }
+  /** Beside the results nothing lies between the camera and the rover: no goods, no broken things. */
+  const tidyUp = scene => {
+    const loose = scene.children.filter(o => o.userData.loose)
+    const all = [...(fx?.goods ?? []), ...loose].filter(o => o.visible)
+    for (const o of all) o.visible = false
+    return all
+  }
   let finisher = null
   /** Draw the frame: directly on small devices, else through the finishing pass. */
   pack.paint = (renderer, scene, camera, ghost, info) => {
@@ -325,12 +332,13 @@ export function create(host) {
     const aside = info.cam === 4 && host.screen() === 'award' && camera.aspect > 1
     const full = 1000 * camera.aspect
     if (aside) camera.setViewOffset(full, 1000, -0.17 * full, 0, full, 1000)
+    const away = host.screen() === 'award' ? tidyUp(scene) : null
     const draw = () => {
       renderer.render(scene, camera)
       ghost()
     }
     if (info.quality > 0 && profile.glow && info.sunDir) {
-      finisher ??= post(host.T, renderer)
+      finisher ??= post(host.T, renderer, host.light3d.Depth)
       const look = GRADES[race?.track.sky] ?? GRADES.default
       const car = info.cars[info.me]
       const reduced = host.settings().reduced
@@ -342,6 +350,7 @@ export function create(host) {
         time: info.time,
       })
     } else draw()
+    if (away) for (const o of away) o.visible = true
     if (aside) camera.clearViewOffset()
     if (shotFov) {
       camera.fov = fov

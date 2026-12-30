@@ -722,10 +722,9 @@ export function menus(host, pack) {
   pack.lobby = state => {
     const room = net.room(state)
     if (room && seeking) seeking.met = true
-    const talk = net.can('turbo') || !!pack.net?.react
     if (host.screen() === 'lobby' && room && patch(room)) return
     host.menu(
-      page.lobby(room, { reactions: talk && !!room, circuits: net.circuits }),
+      page.lobby(room, { reactions: net.can('reactions') && !!room, circuits: net.circuits }),
       'lobby',
       shotOf(room?.track ?? 40),
     )
@@ -875,6 +874,12 @@ export function menus(host, pack) {
   // ---- reactions, results of a room ----
   acts.react = k => void pack.net?.react?.(+k)
   pack.menus.hear = event => {
+    // Nobody came and the server did not start: race bots instead of waiting on.
+    if (event?.type === 'late') {
+      if (seeking?.kind === 'queue') return bots()
+      host.notice('This race did not start.')
+      return screens.online()
+    }
     if (event?.type === 'react') {
       const race = host.race()
       const who =
@@ -909,13 +914,27 @@ export function menus(host, pack) {
   pack.net?.on?.(pack.menus.hear)
 
   // ---- results ----
-  pack.result = race =>
+  /** A list of results that is longer than the screen fades out where it goes on. */
+  function edge() {
+    const node = $('.outcome')
+    if (!node) return
+    const mark = () =>
+      node.classList.toggle('more', node.scrollHeight - node.scrollTop - node.clientHeight > 3)
+    node.onscroll = mark
+    mark()
+  }
+  addEventListener('resize', () => later(edge))
+  pack.result = race => {
+    later(edge)
+    return outcome(race)
+  }
+  const outcome = race =>
     race.mode === 'test'
       ? null
       : race.plan?.marks
         ? page.lap(race, race.plan.course)
         : page.race(race, {
-            reactions: !!race.net && !!pack.net?.react,
+            reactions: !!race.net && net.can('reactions'),
             next: race.mode === 'bots' && !race.watch ? ahead() : null,
           })
 
