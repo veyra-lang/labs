@@ -3,6 +3,7 @@
 //
 // build(plan) works in Node and in a browser, needs no clock and no random numbers, and
 // gives the same bits everywhere.
+import { goods } from './goods.mjs'
 import { complete } from './kinds.mjs'
 import { centre } from './line.mjs'
 import { around, clamp, cos, curve, far, mix, sin, smooth, soften, stairs, turn } from './math.mjs'
@@ -200,6 +201,7 @@ export function build(plan) {
   const boosts = (plan.boosts ?? [])
     .slice(0, 4)
     .map(([s, d]) => ({ s, d, width: 0.98, length: 1.52 }))
+  let lying = null
   return {
     id: plan.id ?? 1000,
     region: plan.region ?? 0,
@@ -231,6 +233,10 @@ export function build(plan) {
     solids,
     pools,
     block,
+    /** Bags and nuts, laid out when somebody asks. */
+    get goods() {
+      return (lying ??= goods(this))
+    },
     grid: { heights, codes, across, columns: WIDE },
     sample,
   }
