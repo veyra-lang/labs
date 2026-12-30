@@ -244,32 +244,32 @@ export const ENGINES = [
     text: 'Loves to rev. Sleepy at the start, fastest on an open road.',
     pipes: 2,
     curve: [0.86, 1.2],
-    hold: [1, 1, 1, 0.95, 0.94, 0.88, 0.86, 0.94, 1],
+    hold: [1.01, 1.01, 1, 0.97, 0.95, 0.95, 0.94, 0.97, 1.01],
     tops: [0.3, 0.52, 0.76, 1],
     steps: [
       {
         name: 'Petrol four',
         text: 'Four small cylinders that scream.',
         look: 'A small four in line on the lid, a pipe along each side to the tail.',
-        fx: { torque: 1, free: 1.055, range: 5, mass: 1.1 },
+        fx: { torque: 1, free: 1.06, range: 5, mass: 0.9 },
       },
       {
         name: 'Twin carburettors',
         text: 'More air, more fuel, more noise.',
         look: 'Two open brass trumpets stand on the engine.',
-        fx: { torque: 1.07, free: 1.072, range: 5, mass: 1.15 },
+        fx: { torque: 1.08, free: 1.078, range: 5, mass: 0.9 },
       },
       {
         name: 'Race cam',
         text: 'It coughs at idle and flies at the top.',
         look: 'A red valve cover, four polished headers that join into one pipe on each side.',
-        fx: { torque: 1.14, free: 1.098, range: 5, mass: 1.15 },
+        fx: { torque: 1.17, free: 1.1, range: 5, mass: 0.9 },
       },
       {
         name: 'Straight pipes',
         text: 'Nothing between you and the engine.',
         look: 'Four trumpets, fat open pipes that turn up at the tail and spit small flames.',
-        fx: { torque: 1.23, free: 1.125, range: 5, mass: 1.2 },
+        fx: { torque: 1.27, free: 1.13, range: 5, mass: 0.9 },
       },
     ],
   },
@@ -279,33 +279,33 @@ export const ENGINES = [
     text: 'Pulls like a tractor uphill, in sand and in mud. Not fast on a straight.',
     pipes: 1,
     curve: [1.3, 0.85],
-    hold: [1, 1, 1.01, 1.07, 1.09, 0.95, 0.9, 0.98, 1.02],
+    hold: [1, 1, 1.03, 1.12, 1.16, 0.97, 0.94, 0.99, 1.04],
     tops: [0.4, 0.7, 1],
     steps: [
       {
         name: 'Diesel',
         text: 'Heavy, calm and strong.',
         look: 'A square cast block, one tall pipe with a flap on the right side.',
-        fx: { torque: 1.15, free: 0.99, range: 5, mass: 1.8 },
+        fx: { torque: 1.17, free: 1, range: 5, mass: 1.5 },
       },
       {
         name: 'Big pump',
         text: 'More fuel, blacker smoke.',
         look: 'A big pump with six thin steel lines on the block. A thicker pipe.',
-        fx: { torque: 1.26, free: 1, range: 5, mass: 1.9 },
+        fx: { torque: 1.28, free: 1.012, range: 5, mass: 1.6 },
       },
       {
         name: 'Turbo diesel',
         text: 'A whistle, and then the hill is gone.',
         look: 'A snail-shaped charger beside the block, a cooler in the nose.',
-        fx: { torque: 1.39, free: 1.012, range: 5, mass: 2.1 },
+        fx: { torque: 1.41, free: 1.027, range: 5, mass: 1.7 },
       },
       {
         name: 'Twin stacks',
         text: 'Two chargers and two chimneys.',
         look: 'Two chargers and two tall chrome stacks behind the lid.',
         pipes: 2,
-        fx: { torque: 1.54, free: 1.028, range: 5, mass: 2.3 },
+        fx: { torque: 1.56, free: 1.045, range: 5, mass: 1.8 },
       },
     ],
   },
@@ -314,34 +314,34 @@ export const ENGINES = [
     name: 'V8',
     text: 'The most power of all. Heavy, and it spins the wheels wherever grip is low.',
     pipes: 4,
-    curve: [1.08, 1.15],
-    hold: [1.03, 1.02, 1, 0.9, 0.88, 0.82, 0.78, 0.88, 1],
+    curve: [1.02, 1.16],
+    hold: [1.05, 1.04, 1.02, 0.94, 0.91, 0.9, 0.87, 0.93, 1.03],
     tops: [0.42, 0.72, 1],
     steps: [
       {
         name: 'V8',
         text: 'Eight cylinders, one deep voice.',
         look: 'A big V8 through the lid, a round air filter, two short pipes on each side.',
-        fx: { torque: 1.14, free: 1.045, range: 5, mass: 2.4 },
+        fx: { torque: 1.18, free: 1.06, range: 5, mass: 1.7 },
       },
       {
         name: 'Headers',
         text: 'Every cylinder gets its own pipe.',
         look: 'Four curved headers on each side that join into two side pipes.',
-        fx: { torque: 1.22, free: 1.08, range: 5, mass: 2.4 },
+        fx: { torque: 1.27, free: 1.09, range: 5, mass: 1.7 },
       },
       {
         name: 'Big block',
         text: 'More of everything, weight too.',
         look: 'A taller block with chrome covers and a scoop with two flaps.',
-        fx: { torque: 1.31, free: 1.12, range: 5, mass: 2.3 },
+        fx: { torque: 1.37, free: 1.13, range: 5, mass: 1.6 },
       },
       {
         name: 'Race V8',
         text: 'It shakes the whole rover when it idles.',
         look: 'Eight open trumpets, eight short pipes that point up and spit fire.',
         pipes: 8,
-        fx: { torque: 1.37, free: 1.19, range: 5, mass: 1.9 },
+        fx: { torque: 1.48, free: 1.185, range: 5, mass: 1.3 },
       },
     ],
   },
@@ -402,7 +402,7 @@ export const LINES = [
     group: 'turbo',
     needs: 'turbine',
     name: 'Fuel tank',
-    text: 'More fuel, so the turbo burns longer.',
+    text: 'More fuel under more pressure: the turbo burns longer and wastes less.',
     at: 'back, on top and at the sides',
     show: ['burn'],
     steps: [
@@ -410,25 +410,25 @@ export const LINES = [
         name: 'Fuel bottle',
         text: 'One bottle on the back.',
         look: 'One bottle lying across the back, held by two straps.',
-        fx: { cap: 1.3 },
+        fx: { cap: 1.3, lean: 0.95 },
       },
       {
         name: 'Twin bottles',
         text: 'Two bottles and a longer burn.',
         look: 'Two bottles side by side with braided hoses to the turbines.',
-        fx: { cap: 1.65 },
+        fx: { cap: 1.65, lean: 0.9 },
       },
       {
         name: 'Saddle tanks',
         text: 'A long tank along each side.',
         look: 'The two bottles, and a long tank along each side of the body.',
-        fx: { cap: 2.05 },
+        fx: { cap: 2.05, lean: 0.85 },
       },
       {
         name: 'Pressure rack',
         text: 'Six bottles under pressure.',
         look: 'A rack of six bottles behind the lid, valves and gauges, and the side tanks.',
-        fx: { cap: 2.5 },
+        fx: { cap: 2.5, lean: 0.8 },
       },
     ],
   },
@@ -587,19 +587,19 @@ export const LINES = [
         name: 'Side skirts',
         text: 'Skirts guide the air past the wheels.',
         look: 'The bumpers, and a sharp skirt along each side.',
-        fx: { air: -2.6, plate: 1.1 },
+        fx: { air: -2.6, plate: 1 },
       },
       {
         name: 'Wide arches',
         text: 'Arches over all six wheels.',
         look: 'Bolted wide arches over all six wheels, a splitter under the nose, skirts, bumpers.',
-        fx: { air: -3.6, plate: 1.7 },
+        fx: { air: -3.6, plate: 1.5 },
       },
       {
         name: 'Full armour',
         text: 'Plates from the nose to the tail.',
         look: 'Angular plates over the whole body, a diffuser at the back, arches, splitter.',
-        fx: { air: -4.6, plate: 2.3 },
+        fx: { air: -4.6, plate: 2 },
       },
     ],
   },
@@ -715,6 +715,7 @@ export function spec(build) {
   const t = tire(b.tire)
   const e = engine(b.engine)
   let rough = 1
+  let lean = 1
   const at = {
     mass: STOCK.mass + t.mass,
     torque: STOCK.torque,
@@ -741,7 +742,9 @@ export function spec(build) {
       else if (key === 'torque' || key === 'free' || key === 'range') at[key] *= v
       else if (key === 'springs') at.springs = v
       else if (key === 'rough') rough = v
+      else if (key === 'lean') lean = v
       else at.turbo[key] = v
+  at.turbo.thirst *= lean
   at.grip = at.grip.map((g, k) => g * e.hold[k] * (BUMPY.has(k) ? rough : 1))
   return at
 }
