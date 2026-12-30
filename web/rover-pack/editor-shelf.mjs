@@ -22,8 +22,9 @@ export function shelf(store = globalThis.localStorage) {
     } catch {
       failed = true
     }
-    for (const r of Array.isArray(raw?.list) ? raw.list.slice(0, MOST_KEPT) : [])
+    for (const r of Array.isArray(raw?.list) ? raw.list : [])
       try {
+        if (list.length >= MOST_KEPT) break
         const { sketch, best } = decode(r.code)
         list.push({
           key: String(r.key),
@@ -76,8 +77,8 @@ export function shelf(store = globalThis.localStorage) {
     get list() {
       return read()
     },
-    get failed() {
-      return failed
+    get full() {
+      return read().length >= MOST_KEPT
     },
     find: key => read().find(r => r.key === key) ?? null,
     /** The same circuit from a link is one entry. */
@@ -110,9 +111,9 @@ export function shelf(store = globalThis.localStorage) {
       record.when = Date.now()
       const all = read()
       const at = all.indexOf(record)
+      if (at < 0 && all.length >= MOST_KEPT) return false
       if (at >= 0) all.splice(at, 1)
       all.unshift(record)
-      all.length = Math.min(all.length, MOST_KEPT)
       return write()
     },
     /** A finished lap from the start line. */
