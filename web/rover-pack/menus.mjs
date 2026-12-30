@@ -99,7 +99,9 @@ export function menus(host, pack) {
   function reference(c) {
     if (c.reference || c.field) return c.reference
     c.lap = pack.author(
-      c.day ? { track: c.id, laps: c.laps, loadout: c.loadout ?? undefined, rule: c.rule } : c.id,
+      c.day
+        ? { track: c.id, laps: c.laps, loadout: c.loadout ?? undefined, rule: c.rule, sky: c.sky }
+        : c.id,
     )
     return (c.reference = ms(c.lap.time))
   }
@@ -478,7 +480,7 @@ export function menus(host, pack) {
     const mode = c.day ? 'daily' : 'trial'
     const words = [
       () => pack.light?.card?.(c.id, { mode, sky: c.sky }) ?? (c.sky && SKIES[c.sky].name),
-      () => pack.weather?.next?.(c.id, mode, c.laps)?.text,
+      () => pack.weather?.next?.(c.id, mode, c.laps, c.sky)?.text,
     ]
     return words.flatMap(say => {
       try {
