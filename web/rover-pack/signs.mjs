@@ -35,17 +35,25 @@ export function bends(track) {
         s: Math.min(b.from + reach, (b.from + b.to) / 2 + 1.5),
         from: b.from,
         way: b.way,
+        width: b.width,
         side: -b.way,
         arrows: r < 4 ? 3 : r < 5.1 ? 2 : 1,
       }
     })
 }
 
+/** Where the boards stand, for reserve(): [x, z, room]. */
+export const boardSpots = (track, list) =>
+  list.map(b => {
+    const p = track.sample(b.s, b.side * (b.width + 0.62))
+    return [p.x, p.z, 0.75]
+  })
+
 /** Build the boards with the tools of the game. */
-export function signs(n, W) {
+export function signs(n, W, list = bends(n.track)) {
   const { track } = n
   const design = BOARDS[track.region] ?? BOARDS[0]
-  for (const b of bends(track)) {
+  for (const b of list) {
     if (n.covered(b.s)) continue
     const p = n.edge(b.s, b.side, 0.62)
     // It looks at the driver who comes, not at the road beside it.
