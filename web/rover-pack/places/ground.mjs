@@ -47,6 +47,33 @@ export const places = [
     'diffuseColor.rgb *= 0.66 + 0.53*grain.a+tooth*0.4;',
     'diffuseColor.rgb *= 1.05 + 0.4*grain.a+tooth*0.3;',
   ],
+  // The crust over the wheels is packed snow: flat, with a smooth outer side.
+  [
+    'snow on the rover: a smooth crust',
+    'M=.85+.07*Math.sin(d*.52+o)+.13*l()',
+    'M=.84+.13*Math.sin(d*.37+o)+.03*l()',
+  ],
+  [
+    'snow on the rover: no lumps in the crust',
+    'T=(M+.23*l()+A)*_,R=(.045+.008*g)*T,E=a*(m+R*v),L=w*(.03+.01*g)*(T+l()*.13),C=(l()-.5)*.009;',
+    'T=(M+.04*l()+A*.45)*_,R=(.031+.008*g)*T,E=a*(m+R*Math.pow(v,.6)),L=w*(.027+.01*g)*(T+l()*.02),C=(l()-.5)*.003;',
+  ],
+  ['snow on the rover: even crust', '(.73+.27*w)*(.82+l()*.27)', '(.76+.24*w)*(.93+l()*.09)'],
+  [
+    'snow on the rover: flat lumps',
+    'M(N*ot,Ue,De,Ne*(.78+ce.lateral*.58),Ne*(.63+ce.lift*1.23),Ne*1.32,ce.phase,uh)',
+    'M(N*(ot-(ae&&e?.016*W:0)),Ue,De,Ne*(ae?.42+ce.lateral*.3:.78+ce.lateral*.58),Ne*(ae?.8+ce.lift*.7:.63+ce.lift*1.23),Ne*(ae?2.1:1.32),ae?ce.phase*.06:ce.phase,uh)',
+  ],
+  [
+    'snow on the rover: pressed into the tread',
+    'z*1.36,z*Le,z*1.44*Le,Y,uh',
+    'z*1.7,z*(re?.6:1)*Le,z*1.75*Le,Y,uh',
+  ],
+  [
+    'snow on the rover: round lumps',
+    'u=1+.21*h;t.setXYZ(o,a*u,c*u,l*u),Qn.fromBufferAttribute(i,o).multiplyScalar(.61).addScaledVector(Tf.set(a,c,l),.39)',
+    'u=1+.21*h;t.setXYZ(o,a*u,c*u,l*u),Qn.fromBufferAttribute(i,o).multiplyScalar(.15).addScaledVector(Tf.set(a,c,l),.85)',
+  ],
   ['spray from the wheels', 'p=Ym(r,C,i),', 'p=RP.spray(r,C,i),'],
 ]
 
