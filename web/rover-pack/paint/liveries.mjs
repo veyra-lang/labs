@@ -78,9 +78,11 @@ export function fitNumber({ free, face }, x, h, length = 2) {
   const half = (wide * size) / 2
   return { x: Math.min(hi - half, Math.max(lo + half, inner + over * half)), h: size }
 }
-function sideNumber(c, s, n, x, y, h, fill, turn) {
+/** `ground`: an edge in this colour when the number had to leave its place in the drawing. */
+function sideNumber(c, s, n, x, y, h, fill, turn, ground) {
   const at = fitNumber(s.shell, x, h, n.length)
-  digits(c, n, at.x, y, at.h, fill, { slant: 0.2 * turn, turn })
+  const edge = at.x === x ? undefined : ground
+  digits(c, n, at.x, y, at.h, fill, { slant: 0.2 * turn, turn, edge, line: 34 })
 }
 
 // The number on the dark cover below the wall.
@@ -248,7 +250,7 @@ const draw = [
         for (let j = 0; j < 4; j++)
           if ((i + j) % 2 === 0)
             poly(c, white, ...at(i, j), ...at(i + 1, j), ...at(i + 1, j + 1), ...at(i, j + 1))
-      sideNumber(c, s, n, -52, -388, 128, white, turn)
+      sideNumber(c, s, n, -52, -388, 128, white, turn, blue)
       for (let i = 0; i < 24; i++)
         for (let j = 0; j < 2; j++)
           if ((i + j) % 2)
