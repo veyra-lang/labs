@@ -99,6 +99,21 @@ export function shape(build, detail, mounts = COURIER, accent = null) {
   return made
 }
 
+/** Two shapes in one, the second for the shadow. */
+function twin(a, b) {
+  const out = { ...a }
+  for (const key of Object.keys(SIZE)) {
+    out[key] = new Float32Array(a[key].length + b[key].length)
+    out[key].set(a[key])
+    out[key].set(b[key], a[key].length)
+  }
+  const n = a.position.length / 3
+  const all = n + b.position.length / 3
+  out.index = new (all > 65535 ? Uint32Array : Uint16Array)(a.index.length + b.index.length)
+  out.index.set(a.index)
+  for (let k = 0; k < b.index.length; k++) out.index[a.index.length + k] = b.index[k] + n
+  return out
+}
 /** Turns packed points into a geometry. Every rover gets its own index. */
 export function geometry(T, made) {
   const g = new T.Geometry()
@@ -173,6 +188,9 @@ export function kit3d(
     get parts() {
       return list
     },
+    get away() {
+      return near > 0
+    },
   }
 
   function clear() {
@@ -182,8 +200,16 @@ export function kit3d(
     }
     meshes = []
   }
-  function mesh(data, side) {
-    const m = new T.Mesh(geometry(T, data), material)
+  // dark: a simple shape that throws the shadow in place of the fine one.
+  function mesh(data, side, dark = null) {
+    const g = geometry(T, dark ? twin(data, dark) : data)
+    const m = new T.Mesh(g, material)
+    if (dark) {
+      const [fine, rough] = [data.index.length, dark.index.length]
+      g.setDrawRange(0, fine)
+      m.onBeforeShadow = () => g.setDrawRange(fine, rough)
+      m.onAfterShadow = () => g.setDrawRange(0, fine)
+    }
     m.name = side === 'lid' ? 'Kit on the lid' : 'Kit'
     m.castShadow = shadows
     m.receiveShadow = true
@@ -193,13 +219,16 @@ export function kit3d(
     clear()
     plate?.(plateMoves(wearing) ? places(mounts).lid.z1 - 0.026 : null, places(mounts))
     made = levels.map(level => shape(wearing, level, mounts, accent))
+    const rough = shadows && levels[0] > 0 ? shape(wearing, 0, mounts, accent) : null
     made.forEach((m, level) => {
       for (const side of ['body', 'lid']) {
         if (!m[side].index.length) continue
-        const one = mesh(m[side], side)
+        const dark = level ? null : rough?.[side]
+        const one = mesh(m[side], side, dark)
         one.visible = level === near
+        one.castShadow = shadows && !level
         ;(side === 'lid' ? lid : body).add(one)
-        meshes.push({ side, level, mesh: one })
+        meshes.push({ side, level, mesh: one, dark })
       }
     })
     list = ['body', 'lid'].flatMap(side =>
@@ -223,15 +252,19 @@ export function kit3d(
   }
   // Takes a part out of the mesh, or puts it back.
   function paint(name, gone) {
-    for (const { side, level, mesh: m } of meshes) {
+    for (const { side, level, mesh: m, dark } of meshes) {
       const data = made[level][side]
-      for (const p of data.parts) {
-        if (p.name !== name) continue
-        const { index } = m.geometry
-        if (gone) index.array.fill(p.first, p.start, p.end)
-        else index.array.set(data.index.subarray(p.start, p.end), p.start)
-        index.needsUpdate = true
+      const { index } = m.geometry
+      const change = (from, at, base) => {
+        for (const p of from.parts) {
+          if (p.name !== name) continue
+          for (let k = p.start; k < p.end; k++)
+            index.array[at + k] = (gone ? p.first : from.index[k]) + base
+          index.needsUpdate = true
+        }
       }
+      change(data, 0, 0)
+      if (dark) change(dark, data.index.length, data.position.length / 3)
     }
   }
   /** A copy of parts in their place, with its own origin. */

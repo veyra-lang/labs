@@ -128,7 +128,7 @@ export function parts(host, pack) {
         body.add(child)
     root.add(body)
     const mounts = places(loadout)
-    const levels = hero ? [Math.max(1, quality + 1)] : [1, 0]
+    const levels = hero ? [quality + 1] : quality ? [1, 0] : [0]
     const kit = kit3d(T, {
       build: buildOf(loadout),
       body,
@@ -228,7 +228,7 @@ export function parts(host, pack) {
       }
       const camera = host.stage()?.camera
       const far = camera ? camera.position.distanceTo(root.position) : 0
-      if (!hero) kit.level(far > 9 ? 1 : 0)
+      if (!hero) kit.level(far > (kit.away ? 8.5 : 9.5) ? 1 : 0)
       const trail = hero ? trailOf() : null
       if (trail !== kit.trail) fire.colour((kit.trail = trail))
       pipes.step(dt, time, car, {

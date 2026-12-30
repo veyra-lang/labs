@@ -131,7 +131,14 @@ export class Forge {
   }
   /** Sides of something round. */
   seg(n) {
-    return Math.max(this.detail ? 5 : 4, Math.round(n * [0.28, 0.44, 0.6, 1.1][this.detail]))
+    return Math.max(this.detail ? 5 : 4, Math.round(n * [0.22, 0.42, 0.6, 1.1][this.detail]))
+  }
+  /** Too small to see from as far away as this model is made for. */
+  tiny(size, wide = 1) {
+    if (this.detail > 1) return false
+    const { m } = this
+    const k = Math.hypot(m[0], m[1], m[2])
+    return size * k * wide < (this.detail ? 0.0075 : 0.024)
   }
   at(x, y, z, rx, ry, rz, make) {
     const old = this.m
@@ -311,6 +318,7 @@ export class Forge {
   }
   /** A flat disc that looks along +y. */
   disc(y, r, s, sides = 14) {
+    if (this.tiny(r * 2)) return
     const n = this.seg(sides)
     const at = this.count
     for (let k = 0; k < n; k++) {
@@ -321,6 +329,7 @@ export class Forge {
   }
   /** A cylinder around the y axis with small bevels. */
   drum(y, r, h, s, sides = 16, bevel = 0) {
+    if (this.tiny(Math.max(r * 2, h))) return
     const a = y - h / 2
     const b = y + h / 2
     const e = this.detail > 1 ? Math.min(bevel, h / 2, r) : 0
@@ -343,6 +352,7 @@ export class Forge {
   }
   /** A flat ring around the y axis, open in the middle. */
   hoop(y, r, h, thick, s, sides = 24) {
+    if (this.tiny(h, this.detail ? 2.5 : 1.2)) return
     const [a, b, in2] = [y - h / 2, y + h / 2, r - thick]
     const e = Math.min(h, thick) * 0.25
     if (this.detail < 3) {
@@ -377,6 +387,8 @@ export class Forge {
   }
   /** A pipe along points. r: one radius, or a function of 0..1, or [start, end]. */
   tube(points, r, s, sides = 8, caps = true) {
+    if (typeof r === 'number' && this.tiny(r, this.detail ? 2.4 : 4.4)) return
+    if (!this.detail) caps = false
     const n = Math.max(
       this.detail > 1 ? 4 : 3,
       Math.round(sides * [0.4, 0.55, 0.7, 1.1][this.detail]),
@@ -447,7 +459,7 @@ export class Forge {
   /** A bent pipe through a few points. */
   hose(points, r, s, sides = 8, steps = 5) {
     this.tube(
-      curve(points, Math.max(2, Math.round(steps * [0.3, 0.5, 0.75, 1.2][this.detail]))),
+      curve(points, Math.max(2, Math.round(steps * [0.2, 0.42, 0.75, 1.2][this.detail]))),
       r,
       s,
       sides,
@@ -468,6 +480,7 @@ export class Forge {
   }
   /** A box with bevels. */
   box(x, y, z, w, h, d, s, bevel = 0) {
+    if (this.tiny(Math.max(w, h, d))) return
     const e = this.detail > 1 ? Math.min(bevel, w / 2.01, h / 2.01, d / 2.01) : 0
     const half = [w / 2, h / 2, d / 2]
     const c = [x, y, z]

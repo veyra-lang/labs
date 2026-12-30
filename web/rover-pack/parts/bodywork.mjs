@@ -7,8 +7,7 @@ const PLASTIC = stuff('#1b1d20', 0.6, 0.05)
 
 // ---- wings ----
 /** The section of a wing, `chord` long: points [z, y], nose at z = 0. */
-function section(chord, camber = 0.1, thick = 0.13) {
-  const n = 7
+function section(chord, camber, thick, n) {
   const line = t => -camber * 4 * t * (1 - t) * chord
   const half = t =>
     thick *
@@ -33,7 +32,8 @@ function blade(
   s,
   { camber = 0.12, thick = 0.12, edge = null, sweep = 0 } = {},
 ) {
-  const p = section(chord, camber, thick)
+  const m = f.detail ? 7 : 3
+  const p = section(chord, camber, thick, m)
   const n = p.length
   const cells = f.detail > 1 ? 6 : 2
   f.at(0, 0, 0, -attack, 0, 0, () => {
@@ -56,7 +56,7 @@ function blade(
     }
     if (edge) {
       // A small upright strip along the back edge.
-      const [z, y] = p[7]
+      const [z, y] = p[m]
       f.box(0, y + 0.005, z - 0.001 + sweep * 0.5, width, 0.012, 0.003, edge)
     }
   })
@@ -88,7 +88,7 @@ export function wings(body, lid, build, accent) {
   if (!n) return
   const own = { line: 'wing', where: 'top' }
   const f = lid
-  const { lid: l, roof, hull, wheel } = f.places
+  const { lid: l, roof, hull, wheel, mast } = f.places
   if (n === 1) {
     f.part('lip', { ...own, title: 'Spoiler lip', mass: 0.4, breaks: 5 }, () =>
       f.onLid(
@@ -118,10 +118,12 @@ export function wings(body, lid, build, accent) {
     )
     return
   }
-  const zBack = l.z1 - 0.03
   const width = n === 2 ? hull.w * 2 : n === 3 ? hull.w * 2 + 0.09 : (wheel.x + wheel.w) * 2 + 0.05
   const chord = [0, 0, 0.082, 0.095, 0.118][n] * roof
   const h = [0, 0, 0.112, 0.128, 0.148][n] * roof
+  // Some kinds have something tall behind the lid: the wing stays in front of it.
+  const wall = mast.r && mast.z > l.z1 ? mast.z - mast.r - 0.012 : 9
+  const zBack = Math.min(l.z1 - 0.03, wall - chord * (n > 2 ? 1.04 : 0.72))
   f.part('wing', { ...own, title: 'Wing', mass: [0, 0, 1.1, 1.6, 2.2][n], breaks: 4.5 }, () => {
     const p = f.places.onLid(zBack)
     f.at(0, p.y, p.z, 0, 0, 0, () => {
@@ -203,9 +205,10 @@ export function wings(body, lid, build, accent) {
       s < 0 ? 'canard-left' : 'canard-right',
       { ...own, title: 'Nose wing', mass: 0.3, breaks: 4, where: 'front' },
       () => {
+        const low = Math.max(hull.y0 + 0.1, body.places.arch.y + 0.045)
         for (const [y, w, c] of [
-          [hull.y0 + 0.1, 0.082, 0.085],
-          [hull.y0 + 0.165, 0.062, 0.066],
+          [low, 0.082, 0.085],
+          [low + 0.065, 0.062, 0.066],
         ])
           body.at(s * (hull.w - 0.012), y, hull.z0 + 0.03, 0.28, 0, s * 0.12, () => {
             const o = [
@@ -228,27 +231,29 @@ export function bodykit(f, build, accent) {
   const n = build.kit
   if (!n) return
   const own = { line: 'kit' }
-  const { hull, nose, rear, wheel, axles, arch, number, floor, lamps } = f.places
+  const { hull, nose, rear, wheel, axles, arch, number, floor, lamps, front, inner } = f.places
   const tube = n >= 4 ? BLACK : STEEL
   // Bull bar: two rails and four posts. It stays below the lamps.
   f.part(
     'bumper-front',
     { ...own, where: 'front', title: 'Bull bar', mass: 1.6, breaks: 7 },
     () => {
-      const z = nose.z - 0.034
+      const z = Math.min(nose.z - 0.034, front - 0.026)
+      // The ends go to the body, or stop in front of the wheels.
+      const end = Math.min(nose.z + 0.01, front - 0.012)
       const low = nose.y0 - 0.012
       const high = Math.min(nose.y1 + 0.004, (lamps ? lamps[1] - lamps[3] : 0.33) - 0.012)
       const w = Math.min(hull.w - 0.02, nose.w + 0.02)
       const rail = (y, r, k) =>
         f.hose(
           [
-            [-w * k, y, z + 0.052],
-            [-w * k * 0.98, y, z + 0.02],
+            [-w * k * 0.93, y, end],
+            [-w * k * 0.91, y, z + 0.008],
             [-w * k * 0.8, y, z],
             [0, y, z - 0.006],
             [w * k * 0.8, y, z],
-            [w * k * 0.98, y, z + 0.02],
-            [w * k, y, z + 0.052],
+            [w * k * 0.91, y, z + 0.008],
+            [w * k * 0.93, y, end],
           ],
           r,
           tube,
@@ -287,7 +292,7 @@ export function bodykit(f, build, accent) {
     () => {
       const y = Math.max(floor + 0.035, rear.y0 - 0.032)
       const z = rear.z + 0.03
-      const w = Math.min(rear.w + 0.02, wheel.x - wheel.w - 0.008)
+      const w = Math.min(rear.w + 0.02, inner - 0.012)
       f.hose(
         [
           [-w, y + 0.012, z - 0.05],
@@ -334,19 +339,22 @@ export function bodykit(f, build, accent) {
     f.part('splitter', { ...own, where: 'front', title: 'Splitter', mass: 0.7, breaks: 5 }, () => {
       const y = Math.max(0.062, floor - 0.022)
       const w = wheel.x + wheel.w - 0.012
-      const z = hull.z0
+      const z = Math.min(hull.z0, front)
+      const mid = inner / w - 0.02
       f.at(0, y, 0, BACK, 0, 0, () => {
         // x and z: a wide blade with cut corners.
         f.plate(
           [
-            [-w, z + 0.022],
-            [-w * 0.94, z - 0.03],
+            [-w * (mid + 0.02), z - 0.005],
+            [-w, z - 0.007],
+            [-w * 0.94, z - 0.036],
             [-w * 0.55, z - 0.068],
             [w * 0.55, z - 0.068],
-            [w * 0.94, z - 0.03],
-            [w, z + 0.022],
-            [w * 0.7, z + 0.05],
-            [-w * 0.7, z + 0.05],
+            [w * 0.94, z - 0.036],
+            [w, z - 0.007],
+            [w * (mid + 0.02), z - 0.005],
+            [w * mid, hull.z0 + 0.05],
+            [-w * mid, hull.z0 + 0.05],
           ],
           0.007,
           CARBON,
@@ -355,10 +363,10 @@ export function bodykit(f, build, accent) {
         )
       })
       f.both(q => {
-        f.box(q * w * 0.96, y + 0.016, z - 0.002, 0.004, 0.036, 0.05, CARBON, 0.001)
+        f.box(q * w * 0.965, y + 0.016, z - 0.026, 0.004, 0.036, 0.036, CARBON, 0.001)
         f.rod(
           [q * w * 0.5, y, z - 0.05],
-          [q * w * 0.46, nose.y0 + 0.01, z + 0.006],
+          [q * w * 0.46, nose.y0 + 0.01, nose.z + 0.006],
           0.0028,
           STEEL,
           6,
@@ -373,7 +381,7 @@ export function bodykit(f, build, accent) {
       'armour-nose-' + side(s),
       { ...own, where: 'front', title: 'Nose plate', mass: 0.8, breaks: 6 },
       () => {
-        const y0 = hull.y0 + 0.07
+        const y0 = Math.max(hull.y0 + 0.07, arch.y + 0.004)
         const y1 = hull.y1 + 0.01
         const mid = y0 + (y1 - y0) * 0.55
         const z = hull.z0
