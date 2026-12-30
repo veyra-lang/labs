@@ -38,6 +38,11 @@ const soft = (v, most) => {
   const k = v / most
   return v / Math.sqrt(1 + k * k)
 }
+/** Keep the energy of a swing below that of a swing as wide as `most`. */
+const hold = (at, speed, most, pull) => {
+  const wild = Math.hypot(at[0], at[1], speed[0] / pull, speed[1] / pull) / most
+  if (wild > 1) for (const list of [at, speed]) for (let k = 0; k < 2; k++) list[k] /= wild
+}
 // How the mast bends from its foot (0) to the top (1).
 const LEAN = [0, 0.0859, 0.3125, 0.6328, 1]
 const BOW = [0, 0.55, 1, 0.75, 0]
@@ -104,6 +109,11 @@ export function whip() {
         ;[bow[0], bowSpeed[0]] = swing(bow[0], bowSpeed[0] + kx * 0.7, 0, BEND, dt)
         ;[bow[1], bowSpeed[1]] = swing(bow[1], bowSpeed[1] + kz * 0.7, 0, BEND, dt)
         ;[twist, twistSpeed] = swing(twist, twistSpeed + kt, 0, TWIST, dt)
+        // Nothing keeps more swing than the mast can show, so it always calms down soon.
+        hold(at, speed, MOST * 1.3, SWING.pull)
+        hold(bow, bowSpeed, 0.08, BEND.pull)
+        const wild = Math.hypot(twist, twistSpeed / TWIST.pull) / (TURN * 1.3)
+        if (wild > 1) ((twist /= wild), (twistSpeed /= wild))
         last = { x: px, y: py, z: pz, yaw, vx, vz, vyaw, fresh: false }
       }
 

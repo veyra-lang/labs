@@ -98,6 +98,12 @@ export const count = g =>
       Object.values(g.lines).reduce((a, b) => a + b, 0)
     : 0
 
+/** Every line at its last step, and one engine too. */
+export const complete = g =>
+  !!g &&
+  LINES.every(l => g.lines[l.id] === l.steps.length) &&
+  ENGINES.some(e => g.engines[e.id] === e.steps.length - 1)
+
 /**
  * All rovers of a player: { kind, fleet: { kind: garage } }. raw: the save, or
  * nothing for somebody who comes from the game without upgrades: `first` is then

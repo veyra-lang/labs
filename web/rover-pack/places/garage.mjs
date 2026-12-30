@@ -5,7 +5,7 @@ export const places = [
   [
     'garage: what the rivals wear',
     'let h=Lg(wd,sn,{players:c,',
-    'RP.grid(c,sn,o,s);let h=Lg(wd,sn,{players:c,',
+    'RP.grid(c,sn,o,s,PL);let h=Lg(wd,sn,{players:c,',
   ],
   [
     'garage: turn by hand',
@@ -41,7 +41,7 @@ export const places = [
   [
     'pennant: the flag turns on its mast',
     'a.position.copy(p),a.quaternion.setFromUnitVectors(LM,d),l.needsUpdate=',
-    'a.position.copy(p),a.quaternion.setFromUnitVectors(LM,d),b.mastTwist&&a.rotateY(b.mastTwist),l.needsUpdate=',
+    'a.position.copy(p),a.quaternion.setFromUnitVectors(LM,d),b.mastTwist&&a.rotateY(-b.mastTwist),l.needsUpdate=',
   ],
 ]
 

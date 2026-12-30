@@ -1,6 +1,6 @@
 // The garage: upgrades, looks, kinds of rovers, repair, the pennant.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
-import { adopt, empty, known, nearest, rovers } from './shop.mjs'
+import { adopt, complete, empty, known, nearest, rovers } from './shop.mjs'
 import { rivals } from './rivals.mjs'
 import { DEFAULT, rivalKinds } from './kinds.mjs'
 import { outfit } from './upgrades.mjs'
@@ -72,8 +72,11 @@ export function garage(host, pack) {
         )
       : undefined
   /** Dress the rivals before a race starts. */
-  pack.grid = (players, track, skill, seed) => {
+  pack.grid = (players, track, skill, seed, plan) => {
     const mine = players[0].loadout
+    // A turbo that never ends needs a turbine: a rover without one borrows the first.
+    if (plan?.rule === 'endless' && mine.build && !mine.build.turbine)
+      mine.build = { ...mine.build, turbine: 1 }
     const bots = players.filter(p => p.bot)
     if (!bots.length) return
     const wear = rivals(bots.length, skill, seed, mine.build, track)
@@ -104,6 +107,8 @@ export function garage(host, pack) {
       return all.fleet[all.kind]
     },
     half: key => known(all, key),
+    /** How many rovers have every upgrade. */
+    full: () => Object.values(all.fleet).filter(complete).length,
     of: kind => all.fleet[kind] ?? null,
   }
   bench(host, pack)

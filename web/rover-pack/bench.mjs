@@ -529,6 +529,7 @@ export function bench(host, pack) {
       host.jingle('fit')
     }
     keep()
+    if (bought) pack.menus?.award?.()
     const id = last.line[last.group]
     const show = ENGINES.some(e => e.id === id) ? 'engine' : id
     preview(show, true)
