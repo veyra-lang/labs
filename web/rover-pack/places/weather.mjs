@@ -1,6 +1,30 @@
 // Places in the game for weather: rain, fog, storms that come and go during a race: [name, before, after].
 // The seed and the laps for the weather, and its voices, are handed over in core.mjs.
 export const places = [
+  // Rain wets the rovers from above, snow stays on what looks up.
+  [
+    'weather on a rover: numbers',
+    'incident:{value:i}',
+    'incident:{value:i},skySkin:RP.weather.skin',
+  ],
+  [
+    'weather on a rover: names',
+    'uniform vec4 incident',
+    'uniform vec2 skySkin;uniform vec4 incident',
+  ],
+  [
+    'weather on a rover: water and snow',
+    'if(max(max(soil.r,soil.g),soil.b)>0.001) {',
+    `if(skySkin.x+skySkin.y>0.003) {
+    float skyUp = dot(normalize(vNormal),viewMatrix[1].xyz);
+    if(wheel || drive) soil.b = max(soil.b,0.5*skySkin.x);
+    else {
+      soil.b = max(soil.b,skySkin.x*(0.62+0.38*smoothstep(-0.2,0.8,skyUp)));
+      soil.g = max(soil.g,skySkin.y*smoothstep(0.35,0.92,skyUp));
+    }
+  }
+  if(max(max(soil.r,soil.g),soil.b)>0.001) {`,
+  ],
   // Fog that lies in hollows: a layer over a floor, thinner with height, added
   // to the even fog of three.js. Its two numbers travel in fogNear and fogFar,
   // which exponential fog does not use.

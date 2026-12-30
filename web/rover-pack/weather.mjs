@@ -158,6 +158,8 @@ export function weather(host, pack) {
   const api = (pack.weather = {
     now,
     KINDS,
+    /** Water and snow on the rovers, read by their shader. */
+    skin: { value: new host.T.V2(0, 0) },
     get race() {
       return race
     },
@@ -168,6 +170,8 @@ export function weather(host, pack) {
     },
     /** The weather of a time attack, the same for everybody and every day. */
     trial: track => make(track, 'trial', 1, 0),
+    /** The mean grip of a tire over a whole race in that weather. */
+    worth: worthOf,
     /** Tires of a list, the best for a weather first: [{ tire, worth }]. */
     tires: (w, list) =>
       list.map(tire => ({ tire, worth: worthOf(w, tire) })).sort((a, b) => b.worth - a.worth),
@@ -181,21 +185,33 @@ export function weather(host, pack) {
   })
 
   // ---- the race ----
+  /**
+   * The weather of a planned race: made once and kept in the plan. Whoever needs
+   * it before the race exists (tires of the rivals) may ask first.
+   */
+  api.of = (plan, track, laps = plan.laps ?? track.laps, seed = 1) => {
+    const given = plan.weather
+    if (given === undefined)
+      plan.weather = make(
+        track,
+        plan.mode,
+        laps,
+        plan.weatherSeed ?? (CONSTANT.has(plan.mode) ? 0 : seedNow()),
+      )
+    else if (given && !given.road)
+      // { kind, seed, mode } from a challenge or a test.
+      plan.weather = weatherOf(track, { seed, laps, ...given })
+    return plan.weather
+  }
   const wrap = pack.wrap
   pack.wrap = (sim, track, plan, alive, skill, seed = 1, laps = 1) => {
     if (plan) {
-      const given = plan.weather
-      if (given === undefined) {
-        const next = plan.weatherSeed ?? (CONSTANT.has(plan.mode) ? 0 : seedNow())
-        plan.weather = make(track, plan.mode, laps, next)
-        if (alive && !CONSTANT.has(plan.mode)) {
-          // The race after this one gets other weather.
-          profile.weather = (Math.imul(next, 48271) % 1e6) + 1e6
-          pack.save?.()
-        }
-      } else if (given && !given.road)
-        // { kind, seed, mode } from a challenge or a test.
-        plan.weather = weatherOf(track, { seed, laps, ...given })
+      const w = api.of(plan, track, laps, seed)
+      if (alive && w && !CONSTANT.has(plan.mode) && w.seed === profile.weather) {
+        // The race after this one gets other weather.
+        profile.weather = (Math.imul(w.seed, 48271) % 1e6) + 1e6
+        pack.save?.()
+      }
     }
     return wrap(sim, track, plan, alive, skill, seed, laps)
   }
@@ -296,6 +312,7 @@ export function weather(host, pack) {
     sky = air = null
     site = map = null
     race = null
+    api.skin.value.set(0, 0)
     Object.assign(now, still())
     unmount()
   }
@@ -316,6 +333,8 @@ export function weather(host, pack) {
     const car = cars[me]
     now.inside = w.open(car.s, car.d) < 0.5
     const { snow, sand } = now
+    // Lids get wet with the first drops and dry in the wind of driving.
+    api.skin.value.set(clamp(now.wet * 1.7 - 0.25), 0.62 * snow * (0.4 + 0.6 * now.snowfall))
     uniforms.skyLay.value.set(now.wet, now.pool, w.levels(time)[2], snow)
     const more = uniforms.skyMore.value
     more.x = sand
