@@ -19,7 +19,12 @@ export function director(T, track) {
     const bend = Math.sin(next.yaw - at.yaw)
     const side = bend > 0.02 ? -1 : bend < -0.02 ? 1 : posts.length % 2 ? 1 : -1
     const p = track.sample(s, side * (at.width - 0.2))
-    posts.push({ s, x: p.x, y: p.y + (posts.length % 3 === 1 ? 2.4 : 0.55 + (posts.length % 2) * 0.5), z: p.z })
+    posts.push({
+      s,
+      x: p.x,
+      y: p.y + (posts.length % 3 === 1 ? 2.4 : 0.55 + (posts.length % 2) * 0.5),
+      z: p.z,
+    })
   }
   const place = (camera, x, y, z, a, b, c, fov) => {
     camera.position.set(x, y, z)
@@ -45,12 +50,30 @@ export function director(T, track) {
         const s = mix(30, 9, k)
         const at = track.sample(s, mix(-0.6, 0.5, k) * track.sample(s).width * 0.5)
         const to = track.sample(Math.max(0, s - 9))
-        place(camera, at.x, at.y + mix(3.1, 1.15, k), at.z, to.x, to.y + 0.35, to.z, 52 * wide(camera))
+        place(
+          camera,
+          at.x,
+          at.y + mix(3.1, 1.15, k),
+          at.z,
+          to.x,
+          to.y + 0.35,
+          to.z,
+          52 * wide(camera),
+        )
       } else if (t < 0.86) {
         const k = smooth((t - 0.5) / 0.36)
         const a = car.yaw + mix(2.5, 3.9, k)
         const r = mix(1.75, 1.3, k) * (camera.aspect < 0.87 ? 1.35 : 1)
-        place(camera, car.x - Math.sin(a) * r, car.y + mix(0.32, 0.62, k), car.z + Math.cos(a) * r, car.x, car.y + 0.36, car.z, 44 * wide(camera))
+        place(
+          camera,
+          car.x - Math.sin(a) * r,
+          car.y + mix(0.32, 0.62, k),
+          car.z + Math.cos(a) * r,
+          car.x,
+          car.y + 0.36,
+          car.z,
+          44 * wide(camera),
+        )
       } else {
         const k = smooth((t - 0.86) / 0.14)
         const a = car.yaw + mix(3.9, Math.PI * 2, k)
@@ -74,7 +97,16 @@ export function director(T, track) {
       }
       const d = Math.hypot(car.x - post.x, car.z - post.z, car.y - post.y)
       const fov = clamp((Math.atan(1.15 / Math.max(0.6, d)) * 360) / Math.PI, 13, 66) * wide(camera)
-      place(camera, post.x, post.y + Math.sin(time * 1.3) * 0.01, post.z, car.x, car.y + 0.32, car.z, fov)
+      place(
+        camera,
+        post.x,
+        post.y + Math.sin(time * 1.3) * 0.01,
+        post.z,
+        car.x,
+        car.y + 0.32,
+        car.z,
+        fov,
+      )
     },
     /** Photo: an orbit the player turns by hand. */
     photo(camera, cars, me, p) {
@@ -83,7 +115,16 @@ export function director(T, track) {
       const r = p.distance * wide(camera)
       const y = Math.max(0.12, Math.sin(p.pitch) * r)
       const f = Math.cos(p.pitch) * r
-      place(camera, car.x - Math.sin(a) * f, car.y + 0.28 + y, car.z + Math.cos(a) * f, car.x, car.y + 0.34 + p.lift, car.z, p.fov)
+      place(
+        camera,
+        car.x - Math.sin(a) * f,
+        car.y + 0.28 + y,
+        car.z + Math.cos(a) * f,
+        car.x,
+        car.y + 0.34 + p.lift,
+        car.z,
+        p.fov,
+      )
       if (p.tilt) camera.rotateZ(p.tilt)
       camera.updateMatrixWorld()
     },

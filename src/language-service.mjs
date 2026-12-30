@@ -6,7 +6,7 @@ import { lex, parseTokens } from './parser.mjs'
 import { format } from './format.mjs'
 import { guide } from './guide.mjs'
 const keywords =
-  'fn pub kernel flow state rng big curve view const list ring text buffer tensor field mask packet world volume net if else unless match true false let var repeat each for in while break continue return guard test assert int real double bool byte void i32 f32 f64 chunk limit linear relu sigmoid'.split(
+  'fn pub kernel flow state rng big curve view const list ring text buffer tensor field mask packet world volume net if else unless match true false let var repeat each for in while break continue return guard test assert int real double bool byte void i32 f32 f64 chunk limit linear relu sigmoid struct enum module import mut'.split(
     ' ',
   )
 const builtins =
@@ -22,6 +22,9 @@ const kind = {
   scratch: 18,
   mask: 18,
   field: 23,
+  struct: 23,
+  enum: 10,
+  module: 2,
   tensor: 18,
   packet: 23,
   net: 5,
@@ -100,8 +103,9 @@ function tokenIndex(tokens, position) {
 // equally named variable in another file.
 function memberPositions(defs) {
   const members = new Set()
-  for (const d of defs) {
+  for (const d of defs.flatMap(d => (d.kind === 'module' ? [d, ...d.defs] : [d]))) {
     for (const f of d.fields ?? []) members.add(f.id?.pos)
+    for (const c of d.cases ?? []) for (const { id } of [c, ...c.fields]) members.add(id.pos)
     for (const color of d.palette ?? []) members.add(color.pos)
     for (const layer of d.layers ?? []) members.add(layer.act.pos)
     if (d.kind === 'view') members.add(d.mode.pos)
@@ -174,11 +178,16 @@ export function projectInfo(units) {
         doc.tokens = lex(doc.source, doc.name)
         const defs = parseTokens(doc.tokens)
         doc.definitions = defs
-        doc.symbols = defs.map(symbol)
+        const flat = defs.flatMap(d => (d.kind === 'module' ? [d, ...d.defs] : [d]))
+        doc.symbols = flat.filter(d => d.kind !== 'import').map(symbol)
         doc.members = memberPositions(defs)
         for (const d of defs) {
           declarations.push(d)
-          if (d.test === undefined && d.kind !== 'view' && !globals.has(d.id.text))
+          if (
+            d.test === undefined &&
+            !['view', 'import'].includes(d.kind) &&
+            !globals.has(d.id.text)
+          )
             globals.set(d.id.text, d)
         }
       } catch (error) {

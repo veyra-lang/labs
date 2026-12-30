@@ -1,5 +1,20 @@
 // Menus of the pack, in the game's own visual language.
-import { SKIES, TIERS, POINTS, PARCELS, PEOPLE, MEDALS, medals, cup, weekly, knockout, orders, daily, left, week } from './calendar.mjs'
+import {
+  SKIES,
+  TIERS,
+  POINTS,
+  PARCELS,
+  PEOPLE,
+  MEDALS,
+  medals,
+  cup,
+  weekly,
+  knockout,
+  orders,
+  daily,
+  left,
+  week,
+} from './calendar.mjs'
 import { STICKERS, TRAILS, GLOWS, HORNS, goalText, levelOf, nutsOf, unlocked } from './driver.mjs'
 
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
@@ -15,7 +30,7 @@ const sum = lines => {
   const out = new Map()
   for (const l of lines) {
     const old = out.get(l.name)
-    if (old) old.xp += l.xp, old.n++
+    if (old) ((old.xp += l.xp), old.n++)
     else out.set(l.name, { ...l, n: 1 })
   }
   return [...out.values()].map(l => (l.n > 1 ? { ...l, name: l.name + ' × ' + l.n } : l))
@@ -25,12 +40,15 @@ export function screens(host, pack) {
   const { h, icon, time } = host
   const me = () => pack.profile
   const track = id => host.list[id]
-  const shot = id => `style="--shot:url('${host.asset('assets/scout/' + String(id).padStart(2, '0') + '.jpg')}')"`
+  const shot = id =>
+    `style="--shot:url('${host.asset('assets/scout/' + String(id).padStart(2, '0') + '.jpg')}')"`
   const where = id => `${esc(track(id).name)}`
   const sky = id => (id ? `<span class="sky ${id}">${SKIES[id].name}</span>` : '')
   const disc = m => `<span class="disc" data-medal="${m ?? 'none'}"></span>`
-  const bar = (have, need) => `<span class="bar" style="--fill:${Math.min(1, have / need).toFixed(3)}"><i></i></span>`
-  const head = (title, note = '') => `<h1 class="title">${title}</h1>${note ? `<p class="note">${note}</p>` : ''}`
+  const bar = (have, need) =>
+    `<span class="bar" style="--fill:${Math.min(1, have / need).toFixed(3)}"><i></i></span>`
+  const head = (title, note = '') =>
+    `<h1 class="title">${title}</h1>${note ? `<p class="note">${note}</p>` : ''}`
   const top = (to = 'events', label = 'Race') => h.Xn(host.profile(), to, label)
 
   const card = (act, kind, title, text, id, foot = '', extra = '') =>
@@ -87,7 +105,11 @@ export function screens(host, pack) {
         <p class="note">${SKIES[d.sky].text} Everyone gets this circuit today.</p></div>
         <div class="track-diagram">${host.map(host.circuit(d.track))}</div>
         <div class="medal-row">${MEDALS.map(m => `<div class="${p.daily.medal && MEDALS.indexOf(m) >= MEDALS.indexOf(p.daily.medal) ? 'got' : ''}">${disc(m)}<span>${m}</span><b>${time(at[m])}</b></div>`).join('')}</div>` +
-        h.ti(h.jt('from-track', 'Garage', 'garage', 'tab') + (p.daily.best ? h.jt('share-daily', 'Challenge a friend', 'online', 'tab') : ''), h.jt('go:daily', p.daily.tries ? 'Again' : 'Start', 'race'))
+        h.ti(
+          h.jt('from-track', 'Garage', 'garage', 'tab') +
+            (p.daily.best ? h.jt('share-daily', 'Challenge a friend', 'online', 'tab') : ''),
+          h.jt('go:daily', p.daily.tries ? 'Again' : 'Start', 'race'),
+        )
       )
     },
 
@@ -122,8 +144,12 @@ export function screens(host, pack) {
     cup(c, run) {
       const at = run?.race ?? 0
       const table = run
-        ? pack.cupTable(run)
-            .map((row, k) => `<div class="finish-row ${row.me ? 'mine' : ''}"><b>${k + 1}</b><span style="--paint:${host.paint[row.skin]}">${host.plates[row.skin]}</span><strong>${esc(row.name)}</strong><em>${row.points}</em></div>`)
+        ? pack
+            .cupTable(run)
+            .map(
+              (row, k) =>
+                `<div class="finish-row ${row.me ? 'mine' : ''}"><b>${k + 1}</b><span style="--paint:${host.paint[row.skin]}">${host.plates[row.skin]}</span><strong>${esc(row.name)}</strong><em>${row.points}</em></div>`,
+            )
             .join('')
         : `<p class="note">${POINTS.join(', ')} points for the six places. The fastest lap is worth one more.</p>`
       const over = run && run.race >= c.races.length
@@ -132,7 +158,12 @@ export function screens(host, pack) {
         `<div class="cup-page"><div>${head(c.name, run ? '' : `${c.region < 0 ? 'All islands' : TIERS[c.tier]} · ${c.races.length} races · Prize ${num(c.prize)} CR`)}
         <ol class="legs">${c.races.map((r, k) => `<li class="${k < at ? 'done' : k === at ? 'on' : ''}" ${shot(r.track)}><b>${k + 1}</b><span>${where(r.track)}</span>${sky(r.sky)}</li>`).join('')}</ol></div>
         <div class="results">${table}</div></div>` +
-        h.ti(run && !over ? h.Dn('cup-drop', 'Give up') : h.jt('from-track', 'Garage', 'garage', 'tab'), over ? h.qn('cups', 'Cups') : h.jt('go:cup', run ? `Race ${at + 1}` : 'Start', 'race'))
+        h.ti(
+          run && !over
+            ? h.Dn('cup-drop', 'Give up')
+            : h.jt('from-track', 'Garage', 'garage', 'tab'),
+          over ? h.qn('cups', 'Cups') : h.jt('go:cup', run ? `Race ${at + 1}` : 'Start', 'race'),
+        )
       )
     },
 
@@ -142,7 +173,10 @@ export function screens(host, pack) {
         top() +
         `<div class="cup-list scroll">${head('Knockout', 'Six rovers. After twenty seconds the last one is out, then another every ten. Last one rolling wins.')}
         <div class="shots">${knockout(p.daily.day)
-          .map((k, r) => `<button class="card" data-act="knock-go:${r}" ${shot(k.track)}><b>${where(k.track)}</b><span>${host.islands[r]} · ${SKIES[k.sky].name}</span><em>${p.knock.done[r] ? 'Won today' : ''}</em>${p.knock.done[r] ? disc('gold') : ''}</button>`)
+          .map(
+            (k, r) =>
+              `<button class="card" data-act="knock-go:${r}" ${shot(k.track)}><b>${where(k.track)}</b><span>${host.islands[r]} · ${SKIES[k.sky].name}</span><em>${p.knock.done[r] ? 'Won today' : ''}</em>${p.knock.done[r] ? disc('gold') : ''}</button>`,
+          )
           .join('')}</div></div>`
       )
     },
@@ -184,8 +218,12 @@ export function screens(host, pack) {
       const p = me()
       const l = levelOf(p.xp)
       const s = p.stats
-      const rivals = Object.entries(p.rivals).sort((a, b) => b[1].won + b[1].lost - a[1].won - a[1].lost).slice(0, 6)
-      const next = [...TRAILS, ...GLOWS, ...HORNS].filter(x => x.level > l.level).sort((a, b) => a.level - b.level)[0]
+      const rivals = Object.entries(p.rivals)
+        .sort((a, b) => b[1].won + b[1].lost - a[1].won - a[1].lost)
+        .slice(0, 6)
+      const next = [...TRAILS, ...GLOWS, ...HORNS]
+        .filter(x => x.level > l.level)
+        .sort((a, b) => a.level - b.level)[0]
       return (
         top('home', 'Back') +
         `<div class="driver scroll"><section><div class="subhead">Level ${l.level}</div><h1 class="title">${l.rank}</h1>${bar(l.rest, l.need)}
@@ -205,7 +243,10 @@ export function screens(host, pack) {
           .map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`)
           .join('')}</div>
         ${rivals.length ? `<h2 class="subhead">Rivals</h2><div class="rivals">${rivals.map(([name, r]) => `<div><b>${esc(name)}</b><span class="versus" style="--fill:${(r.won / Math.max(1, r.won + r.lost)).toFixed(3)}"><i></i></span><em>${r.won} : ${r.lost}</em></div>`).join('')}</div>` : ''}</section></div>` +
-        h.ti(h.Dn('stickers', `Stickers ${Object.keys(p.stickers).length} / ${STICKERS.length}`), h.qn('events', 'Race'))
+        h.ti(
+          h.Dn('stickers', `Stickers ${Object.keys(p.stickers).length} / ${STICKERS.length}`),
+          h.qn('events', 'Race'),
+        )
       )
     },
 
@@ -223,7 +264,7 @@ export function screens(host, pack) {
         `<h2 class="subhead">${title}</h2><div class="swatches">${list
           .map(x => {
             const open = unlocked(p, x)
-            return `<button data-act="wear:${kind}:${x.id}" class="${p.looks[kind] === x.id ? 'on' : ''} ${open ? '' : 'shut'}" ${open ? '' : 'aria-disabled="true"'}>${art(x)}<b>${x.name}</b><small>${open ? '' : x.from ?? 'Level ' + x.level}</small></button>`
+            return `<button data-act="wear:${kind}:${x.id}" class="${p.looks[kind] === x.id ? 'on' : ''} ${open ? '' : 'shut'}" ${open ? '' : 'aria-disabled="true"'}>${art(x)}<b>${x.name}</b><small>${open ? '' : (x.from ?? 'Level ' + x.level)}</small></button>`
           })
           .join('')}</div>`
       return (
@@ -250,23 +291,44 @@ export function screens(host, pack) {
         title = run.medal ? run.medal[0].toUpperCase() + run.medal.slice(1) : 'So close'
         const at = medals(plan.reference)
         const better = MEDALS[(run.medal ? MEDALS.indexOf(run.medal) : MEDALS.length) - 1]
-        lines = [`${time(run.finished)}${race.improved ? ' · Best' : ''}`, better ? `${(run.finished - at[better]).toFixed(2)} s to ${better}` : 'Nobody can ask for more']
+        lines = [
+          `${time(run.finished)}${race.improved ? ' · Best' : ''}`,
+          better
+            ? `${(run.finished - at[better]).toFixed(2)} s to ${better}`
+            : 'Nobody can ask for more',
+        ]
       } else if (run.mode === 'duel') {
         title = run.won ? 'Duel won' : 'Beaten'
         lines = [time(run.finished), `${esc(plan.duel.name)} ${time(plan.duel.time)}`]
       } else if (run.mode === 'express') {
         title = run.stars ? 'Delivered' : 'Broken'
-        lines = [`${esc(plan.parcel.name)} · ${Math.round(run.parcel * 100)}%`, run.stars ? `${time(run.finished)} of ${time(plan.limit)}` : 'It did not survive the trip']
+        lines = [
+          `${esc(plan.parcel.name)} · ${Math.round(run.parcel * 100)}%`,
+          run.stars
+            ? `${time(run.finished)} of ${time(plan.limit)}`
+            : 'It did not survive the trip',
+        ]
       } else if (run.mode === 'knockout') {
         title = run.place === 1 ? 'Last one rolling' : 'Out · ' + place(run.place)
         lines = [`${run.seconds.toFixed(1)} s on the road`]
       } else {
-        lines = [run.finished ? time(run.finished) + (race.reward.improved ? ' · Best' : '') : esc(race.track.name)]
+        lines = [
+          run.finished
+            ? time(run.finished) + (race.reward.improved ? ' · Best' : '')
+            : esc(race.track.name),
+        ]
         if (run.bestLap) lines.push('Lap best ' + time(run.bestLap))
       }
       const medalMark = run.medal ? disc(run.medal) : ''
-      const starRow = run.mode === 'express' ? `<div class="big-stars">${[1, 2, 3, 4, 5].map(k => `<i class="${k <= run.stars ? 'on' : ''}">${icon('star')}</i>`).join('')}</div>` : race.reward.stars ? h.Ih(race.reward.stars) : ''
-      const note = run.note ? `<blockquote><b>${esc(run.noteFrom)}</b>${esc(run.note)}</blockquote>` : ''
+      const starRow =
+        run.mode === 'express'
+          ? `<div class="big-stars">${[1, 2, 3, 4, 5].map(k => `<i class="${k <= run.stars ? 'on' : ''}">${icon('star')}</i>`).join('')}</div>`
+          : race.reward.stars
+            ? h.Ih(race.reward.stars)
+            : ''
+      const note = run.note
+        ? `<blockquote><b>${esc(run.noteFrom)}</b>${esc(run.note)}</blockquote>`
+        : ''
       const buttons =
         run.mode === 'cup'
           ? h.qn('cup-table', 'Table')
@@ -276,18 +338,33 @@ export function screens(host, pack) {
               ? h.qn('next', 'Next')
               : h.qn('restart', 'Again', 'rematch')
       const again = ['express', 'championship'].includes(run.mode) ? h.Dn('restart', 'Retry') : ''
-      const share = (run.mode === 'daily' || run.mode === 'duel') && race.link ? h.jt('share', 'Challenge a friend', 'online', 'tab') : ''
+      const share =
+        (run.mode === 'daily' || run.mode === 'duel') && race.link
+          ? h.jt('share', 'Challenge a friend', 'online', 'tab')
+          : ''
       return (
         `<div class="award pack ${solo ? 'solo' : ''}"><div class="kicker">${race.modeName}${plan.sky ? ' · ' + SKIES[plan.sky].name : ''}</div>
         <h1 class="${title.length > 8 ? 'long' : ''}">${medalMark}${title}</h1>${starRow}
         ${lines.map(l => `<p>${l}</p>`).join('')}
         ${race.reward.credits ? `<p class="prize">+${num(race.reward.credits)} CR</p>` : ''}${note}</div>
         <div class="earned scroll"><div class="style-grade" data-grade="${run.grade}"><b>${run.grade}</b><div><small>Style</small><strong>${num(run.score)}</strong><small>Best chain ${num(run.chain)}</small></div></div>
-        <ul>${sum(got.lines).slice(0, 9).map((l, k) => `<li style="--k:${k}"><span>${esc(l.name)}</span><b>+${l.xp}</b></li>`).join('')}</ul>
+        <ul>${sum(got.lines)
+          .slice(0, 9)
+          .map((l, k) => `<li style="--k:${k}"><span>${esc(l.name)}</span><b>+${l.xp}</b></li>`)
+          .join('')}</ul>
         <div class="level"><strong>${got.after.level}</strong><div>${got.after.level > got.before.level ? `<b>Level up${got.gifts.length ? ' · ' + got.gifts.join(', ') : ''}</b>` : `<b>${got.after.rank}</b>`}${bar(got.after.rest, got.after.need)}</div><em>+${num(got.gained)} XP</em></div>
         ${got.goals.map(g => `<div class="toast goal">${icon('check')}${esc(g)}</div>`).join('')}
-        ${got.stickers.slice(0, 4).map(s => `<div class="toast sticker" style="--hue:${(STICKERS.indexOf(s) * 47) % 360}">${icon(s.icon)}<span><small>New sticker</small>${s.name}</span></div>`).join('')}</div>` +
-        h.ti((cupRun || solo ? '' : h.Dn('standings', 'Results')) + h.Dn('replay', 'Replay') + share, again + buttons) +
+        ${got.stickers
+          .slice(0, 4)
+          .map(
+            s =>
+              `<div class="toast sticker" style="--hue:${(STICKERS.indexOf(s) * 47) % 360}">${icon(s.icon)}<span><small>New sticker</small>${s.name}</span></div>`,
+          )
+          .join('')}</div>` +
+        h.ti(
+          (cupRun || solo ? '' : h.Dn('standings', 'Results')) + h.Dn('replay', 'Replay') + share,
+          again + buttons,
+        ) +
         `<div class="exit-top">${h.jt('leave', 'Leave', 'back', 'tab')}</div>`
       )
     },

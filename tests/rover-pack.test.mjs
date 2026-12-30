@@ -3,8 +3,30 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { TURBO, HZ, layout, ranking, tuned } from '../web/rover-pack/race.mjs'
 import { flow } from '../web/rover-pack/flow.mjs'
-import { MEDALS, PEOPLE, cup, daily, knockout, medal, medals, orders, receipt, weekly } from '../web/rover-pack/calendar.mjs'
-import { GLOWS, HORNS, STICKERS, TRAILS, blank, goalsFor, levelOf, morning, revive, settle } from '../web/rover-pack/driver.mjs'
+import {
+  MEDALS,
+  PEOPLE,
+  cup,
+  daily,
+  knockout,
+  medal,
+  medals,
+  orders,
+  receipt,
+  weekly,
+} from '../web/rover-pack/calendar.mjs'
+import {
+  GLOWS,
+  HORNS,
+  STICKERS,
+  TRAILS,
+  blank,
+  goalsFor,
+  levelOf,
+  morning,
+  revive,
+  settle,
+} from '../web/rover-pack/driver.mjs'
 import { decode, encode, line } from '../web/rover-pack/duel.mjs'
 import { places, skies } from '../web/rover-pack/places.mjs'
 
@@ -20,13 +42,43 @@ const track = {
   sample(s, d = 0) {
     const a = (s / LENGTH) * Math.PI * 2
     const r = LENGTH / Math.PI / 2 + d
-    return { x: Math.sin(a) * r, y: 0, z: -Math.cos(a) * r, yaw: a + Math.PI / 2, s, bank: 0, grade: 0, width: 2.4, surface: 0, curve: 0.02 }
+    return {
+      x: Math.sin(a) * r,
+      y: 0,
+      z: -Math.cos(a) * r,
+      yaw: a + Math.PI / 2,
+      s,
+      bank: 0,
+      grade: 0,
+      width: 2.4,
+      surface: 0,
+      curve: 0.02,
+    }
   },
 }
 
 function road(speeds) {
   const n = speeds.length
-  const names = ['x', 'y', 'z', 'vx', 'vz', 'yaw', 'yawRate', 'speed', 'slip', 's', 'd', 'progress', 'boost', 'stuck', 'tipped', 'finished', 'place', 'bump']
+  const names = [
+    'x',
+    'y',
+    'z',
+    'vx',
+    'vz',
+    'yaw',
+    'yawRate',
+    'speed',
+    'slip',
+    's',
+    'd',
+    'progress',
+    'boost',
+    'stuck',
+    'tipped',
+    'finished',
+    'place',
+    'bump',
+  ]
   const store = new Float32Array(names.length * n + n * 6 + n * 2 + 1)
   const body = Object.fromEntries(names.map((name, k) => [name, store.subarray(k * n, k * n + n)]))
   let at = names.length * n
@@ -38,7 +90,10 @@ function road(speeds) {
   kit.torque.fill(10)
   body.place.forEach((_, i) => (body.place[i] = i + 1))
   body.progress.forEach((_, i) => (body.progress[i] = -i * 0.8))
-  const cars = Array.from({ length: n }, (_, i) => new Proxy({}, { get: (_, key) => (key === 'wheels' ? [] : body[key]?.[i]) }))
+  const cars = Array.from(
+    { length: n },
+    (_, i) => new Proxy({}, { get: (_, key) => (key === 'wheels' ? [] : body[key]?.[i]) }),
+  )
   const race = {
     cars,
     inputs: [],
@@ -105,7 +160,11 @@ test('turbo burns the charge, raises the speed and ends when the tank is empty',
 })
 
 test('a snapshot repeats turbo, pickups and rules exactly', () => {
-  const make = () => tuned(road([7, 7.4, 6.8, 7.1]), track, { items: layout(track), rules: { kind: 'knockout', first: 9, every: 4 } })
+  const make = () =>
+    tuned(road([7, 7.4, 6.8, 7.1]), track, {
+      items: layout(track),
+      rules: { kind: 'knockout', first: 9, every: 4 },
+    })
   const a = make()
   drive(a, 5)
   const middle = a.save()
@@ -116,15 +175,27 @@ test('a snapshot repeats turbo, pickups and rules exactly', () => {
 })
 
 test('knockout drops the last rover and ranks by the time of leaving', () => {
-  const race = tuned(road([7.5, 6, 7, 6.5]), track, { turbo: false, rules: { kind: 'knockout', first: 5, every: 3 } })
+  const race = tuned(road([7.5, 6, 7, 6.5]), track, {
+    turbo: false,
+    rules: { kind: 'knockout', first: 5, every: 3 },
+  })
   const out = []
   race.hear(e => e.kind === 'out' && out.push(e.index))
   drive(race, 60)
   assert.deepEqual(out, [1, 3, 2])
   assert.ok(race.over)
-  const results = ranking(race, race.cars.map((c, index) => ({ index, place: 9, progress: c.progress })))
-  assert.deepEqual(results.map(r => r.index), [0, 2, 3, 1])
-  assert.deepEqual(results.map(r => r.place), [1, 2, 3, 4])
+  const results = ranking(
+    race,
+    race.cars.map((c, index) => ({ index, place: 9, progress: c.progress })),
+  )
+  assert.deepEqual(
+    results.map(r => r.index),
+    [0, 2, 3, 1],
+  )
+  assert.deepEqual(
+    results.map(r => r.place),
+    [1, 2, 3, 4],
+  )
 })
 
 test('a knock harms the parcel once and a lost parcel ends the race', () => {
@@ -176,7 +247,12 @@ test('the calendar gives everyone the same day and no circuit twice in fifty day
       assert.equal(new Set(c.races.map(r => r.track)).size, 4)
       assert.ok(c.races.every(r => Math.floor(r.track / 10) === region))
     }
-  assert.deepEqual(weekly(2900).races.map(r => Math.floor(r.track / 10)).sort(), [0, 1, 2, 3, 4])
+  assert.deepEqual(
+    weekly(2900)
+      .races.map(r => Math.floor(r.track / 10))
+      .sort(),
+    [0, 1, 2, 3, 4],
+  )
   assert.equal(knockout(20451).length, 5)
   const list = orders(20451, 0)
   assert.equal(new Set(list.map(o => o.who)).size, 3)
@@ -184,7 +260,10 @@ test('the calendar gives everyone the same day and no circuit twice in fifty day
 
 test('medals and delivery bills follow the time', () => {
   const at = medals(30)
-  assert.deepEqual(MEDALS.map(m => at[m]), MEDALS.map(m => at[m]).sort((a, b) => a - b))
+  assert.deepEqual(
+    MEDALS.map(m => at[m]),
+    MEDALS.map(m => at[m]).sort((a, b) => a - b),
+  )
   assert.equal(medal(at.gold - 0.01, 30), 'gold')
   assert.equal(medal(at.bronze + 0.01, 30), null)
   const [order] = orders(20451, 0)
@@ -197,8 +276,34 @@ test('medals and delivery bills follow the time', () => {
 })
 
 test('a profile survives damage and one missed day keeps the row', () => {
-  for (const text of ['', '{', '[]', 'null', '{"xp":-5,"days":7,"stickers":[1],"looks":{"trail":"<b>"}}']) assert.equal(revive(text).looks.trail, blank().looks.trail)
-  const run = { mode: 'quick', track: 3, region: 0, laps: 2, place: 1, field: 6, finished: 50, seconds: 50, metres: 400, score: 3000, chain: 900, grade: 'A', count: {}, air: 0, nuts: [1], margin: 1, beaten: ['Kit'], lostTo: [] }
+  for (const text of [
+    '',
+    '{',
+    '[]',
+    'null',
+    '{"xp":-5,"days":7,"stickers":[1],"looks":{"trail":"<b>"}}',
+  ])
+    assert.equal(revive(text).looks.trail, blank().looks.trail)
+  const run = {
+    mode: 'quick',
+    track: 3,
+    region: 0,
+    laps: 2,
+    place: 1,
+    field: 6,
+    finished: 50,
+    seconds: 50,
+    metres: 400,
+    score: 3000,
+    chain: 900,
+    grade: 'A',
+    count: {},
+    air: 0,
+    nuts: [1],
+    margin: 1,
+    beaten: ['Kit'],
+    lostTo: [],
+  }
   const p = morning(blank(), 20450)
   const first = settle(p, { ...run }, 20450)
   assert.ok(first.gained > 0 && p.nuts[3] === 2 && p.stats.wins === 1)
@@ -209,14 +314,19 @@ test('a profile survives damage and one missed day keeps the row', () => {
   assert.equal(p.days.streak, 1)
   assert.deepEqual(revive(JSON.stringify(p)), p)
   assert.ok(levelOf(1e6).level > levelOf(1e4).level)
-  for (let day = 0; day < 60; day++) assert.equal(new Set(goalsFor(20450 + day, 5).map(g => g.id)).size, 3)
+  for (let day = 0; day < 60; day++)
+    assert.equal(new Set(goalsFor(20450 + day, 5).map(g => g.id)).size, 3)
   assert.equal(new Set(STICKERS.map(s => s.id)).size, STICKERS.length)
   assert.ok(TRAILS.length + GLOWS.length + HORNS.length > 18)
   assert.ok(PEOPLE.every(p => p.notes.length === 4))
 })
 
 test('a duel link carries a lap and rejects damage', () => {
-  const path = Array.from({ length: 150 }, (_, k) => ({ s: (k * 1.4) % LENGTH, d: Math.sin(k / 9), yaw: track.sample((k * 1.4) % LENGTH).yaw }))
+  const path = Array.from({ length: 150 }, (_, k) => ({
+    s: (k * 1.4) % LENGTH,
+    d: Math.sin(k / 9),
+    yaw: track.sample((k * 1.4) % LENGTH).yaw,
+  }))
   const text = encode({ track, sky: 'night', time: 29.875, name: 'Zoë <b>', skin: 3, path })
   assert.ok(text.length < 1200)
   const back = decode(text, () => track)
@@ -236,5 +346,6 @@ test('every place in the published game is found once', t => {
   if (!site) return t.skip('set VEYRA_SITE to a checkout of the published site')
   const html = readFileSync(site + '/rover/index.html', 'utf8')
   for (const [name, before] of places) assert.equal(html.split(before).length - 1, 1, name)
-  for (const [pattern, , name] of skies) assert.equal(html.match(new RegExp(pattern, 'g'))?.length, 1, name)
+  for (const [pattern, , name] of skies)
+    assert.equal(html.match(new RegExp(pattern, 'g'))?.length, 1, name)
 })

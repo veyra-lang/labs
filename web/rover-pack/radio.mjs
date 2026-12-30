@@ -4,11 +4,101 @@ const note = n => 440 * 2 ** ((n - 69) / 12)
 
 // Bass and arpeggio are steps of a bar. '.' rests, digits pick a chord tone.
 export const SONGS = [
-  { name: 'Quay Lights', bpm: 122, root: 45, swing: 0.06, chords: [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5, 9]], bass: '0..00.0.0..01.2.', arp: '0.2.1.3.2.1.3.2.', kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...xx', lead: [12, -1, 10, -1, 7, -1, -1, 10, 12, -1, 15, -1, 14, -1, 10, -1], wave: 'sawtooth' },
-  { name: 'Dune Buggy', bpm: 104, root: 43, swing: 0.16, chords: [[0, 4, 7, 9], [5, 9, 12, 16], [2, 5, 9, 12], [7, 11, 14, 17]], bass: '0.0..0.10..0.1.2', arp: '3..2..1.3..2..0.', kick: 'x..x..x...x.....', snare: '....x.......x..x', hat: 'x.x.x.x.x.x.x.x.', lead: [7, -1, -1, 9, 12, -1, 9, -1, 7, -1, 4, -1, -1, 2, 4, -1], wave: 'square' },
-  { name: 'Moss Runner', bpm: 128, root: 38, swing: 0.03, chords: [[0, 3, 7, 14], [-2, 2, 5, 12], [-4, 0, 3, 10], [-5, -1, 2, 7]], bass: '0.00.00.0.00.0.1', arp: '0123210301232103', kick: 'x..x....x.x.....', snare: '....x..x.x..x...', hat: 'x.xxx.xxx.xxx.xx', lead: [15, -1, -1, -1, 14, -1, 10, -1, 12, -1, -1, 7, -1, -1, 10, -1], wave: 'sawtooth' },
-  { name: 'Blue Hour', bpm: 112, root: 40, swing: 0, chords: [[0, 7, 10, 15], [-4, 3, 8, 12], [3, 10, 15, 19], [-2, 5, 10, 14]], bass: '0.....0.0...0.1.', arp: '3.1.2.0.3.2.1.0.', kick: 'x.......x.....x.', snare: '........x.......', hat: '..x...x...x.x.x.', lead: [19, -1, -1, 17, -1, -1, 15, -1, -1, 14, -1, -1, 10, -1, 12, -1], wave: 'triangle' },
-  { name: 'Port Ember', bpm: 132, root: 41, swing: 0.02, chords: [[0, 3, 7, 12], [0, 3, 8, 12], [-2, 3, 7, 10], [-4, 1, 5, 8]], bass: '0000.0000.000.01', arp: '0.3.0.2.0.3.1.2.', kick: 'x...x...x...x.x.', snare: '....x.......x...', hat: 'xxx.xxx.xxx.xxxx', lead: [12, 12, -1, 15, -1, 12, -1, 10, 12, -1, -1, 7, 8, -1, 7, -1], wave: 'sawtooth' },
+  {
+    name: 'Quay Lights',
+    bpm: 122,
+    root: 45,
+    swing: 0.06,
+    chords: [
+      [0, 3, 7, 10],
+      [-4, 0, 3, 7],
+      [3, 7, 10, 14],
+      [-2, 2, 5, 9],
+    ],
+    bass: '0..00.0.0..01.2.',
+    arp: '0.2.1.3.2.1.3.2.',
+    kick: 'x...x...x...x...',
+    snare: '....x.......x...',
+    hat: '..x...x...x...xx',
+    lead: [12, -1, 10, -1, 7, -1, -1, 10, 12, -1, 15, -1, 14, -1, 10, -1],
+    wave: 'sawtooth',
+  },
+  {
+    name: 'Dune Buggy',
+    bpm: 104,
+    root: 43,
+    swing: 0.16,
+    chords: [
+      [0, 4, 7, 9],
+      [5, 9, 12, 16],
+      [2, 5, 9, 12],
+      [7, 11, 14, 17],
+    ],
+    bass: '0.0..0.10..0.1.2',
+    arp: '3..2..1.3..2..0.',
+    kick: 'x..x..x...x.....',
+    snare: '....x.......x..x',
+    hat: 'x.x.x.x.x.x.x.x.',
+    lead: [7, -1, -1, 9, 12, -1, 9, -1, 7, -1, 4, -1, -1, 2, 4, -1],
+    wave: 'square',
+  },
+  {
+    name: 'Moss Runner',
+    bpm: 128,
+    root: 38,
+    swing: 0.03,
+    chords: [
+      [0, 3, 7, 14],
+      [-2, 2, 5, 12],
+      [-4, 0, 3, 10],
+      [-5, -1, 2, 7],
+    ],
+    bass: '0.00.00.0.00.0.1',
+    arp: '0123210301232103',
+    kick: 'x..x....x.x.....',
+    snare: '....x..x.x..x...',
+    hat: 'x.xxx.xxx.xxx.xx',
+    lead: [15, -1, -1, -1, 14, -1, 10, -1, 12, -1, -1, 7, -1, -1, 10, -1],
+    wave: 'sawtooth',
+  },
+  {
+    name: 'Blue Hour',
+    bpm: 112,
+    root: 40,
+    swing: 0,
+    chords: [
+      [0, 7, 10, 15],
+      [-4, 3, 8, 12],
+      [3, 10, 15, 19],
+      [-2, 5, 10, 14],
+    ],
+    bass: '0.....0.0...0.1.',
+    arp: '3.1.2.0.3.2.1.0.',
+    kick: 'x.......x.....x.',
+    snare: '........x.......',
+    hat: '..x...x...x.x.x.',
+    lead: [19, -1, -1, 17, -1, -1, 15, -1, -1, 14, -1, -1, 10, -1, 12, -1],
+    wave: 'triangle',
+  },
+  {
+    name: 'Port Ember',
+    bpm: 132,
+    root: 41,
+    swing: 0.02,
+    chords: [
+      [0, 3, 7, 12],
+      [0, 3, 8, 12],
+      [-2, 3, 7, 10],
+      [-4, 1, 5, 8],
+    ],
+    bass: '0000.0000.000.01',
+    arp: '0.3.0.2.0.3.1.2.',
+    kick: 'x...x...x...x.x.',
+    snare: '....x.......x...',
+    hat: 'xxx.xxx.xxx.xxxx',
+    lead: [12, 12, -1, 15, -1, 12, -1, 10, 12, -1, -1, 7, 8, -1, 7, -1],
+    wave: 'sawtooth',
+  },
 ]
 
 export function radio(context, destination, settings) {
@@ -105,7 +195,21 @@ export function radio(context, destination, settings) {
     const tone2 = i => song.root + chord[i % 4]
     if (q === 0 && (bar % 2 === 0 || level < 2))
       for (const c of chord.slice(0, 3))
-        for (const side of [-7, 6]) voice(music, t, 'sawtooth', note(song.root + 12 + c), note(song.root + 12 + c), 0, 0.022, 0.2, len * 13, 0.7, 620 + level * 260, side)
+        for (const side of [-7, 6])
+          voice(
+            music,
+            t,
+            'sawtooth',
+            note(song.root + 12 + c),
+            note(song.root + 12 + c),
+            0,
+            0.022,
+            0.2,
+            len * 13,
+            0.7,
+            620 + level * 260,
+            side,
+          )
     const a = song.arp[q]
     if (a !== '.') {
       const f = note(tone2(+a) + 24)
@@ -118,7 +222,8 @@ export function radio(context, destination, settings) {
       hiss(music, t, 'bandpass', 1900, 0.7, 0.24, 0.14)
       voice(music, t, 'triangle', 220, 150, 0.06, 0.13, 0.002, 0.01, 0.08)
     }
-    if (song.hat[q] === 'x' && (level > 1 || q % 4 === 2)) hiss(music, t, 'highpass', 8200, 0.8, q % 4 === 2 ? 0.085 : 0.045, 0.045)
+    if (song.hat[q] === 'x' && (level > 1 || q % 4 === 2))
+      hiss(music, t, 'highpass', 8200, 0.8, q % 4 === 2 ? 0.085 : 0.045, 0.045)
     const b = song.bass[q]
     if (b !== '.') {
       const f = note(tone2(+b) - 12)
@@ -129,7 +234,8 @@ export function radio(context, destination, settings) {
       const m = song.lead[(q + (bar % 2) * 3) % 16]
       if (m >= 0) {
         const f = note(song.root + 24 + m)
-        for (const side of [-5, 5]) voice(music, t, 'sawtooth', f, f, 0, 0.034, 0.01, len * 0.9, 0.16, 2600, side)
+        for (const side of [-5, 5])
+          voice(music, t, 'sawtooth', f, f, 0, 0.034, 0.01, len * 0.9, 0.16, 2600, side)
         voice(echo, t, 'sawtooth', f, f, 0, 0.02, 0.01, len, 0.12, 1800)
       }
     }
@@ -162,20 +268,62 @@ export function radio(context, destination, settings) {
     },
     launch: t => {
       cues.turbo(t)
-      ;[0, 7, 12].forEach((n, k) => voice(sfx, t + k * 0.05, 'square', note(69 + n), note(69 + n), 0, 0.07, 0.003, 0.05, 0.2, 2400))
+      ;[0, 7, 12].forEach((n, k) =>
+        voice(
+          sfx,
+          t + k * 0.05,
+          'square',
+          note(69 + n),
+          note(69 + n),
+          0,
+          0.07,
+          0.003,
+          0.05,
+          0.2,
+          2400,
+        ),
+      )
     },
     cell: (t, n = 0) => {
       const f = note(76 + [0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, n)])
       voice(sfx, t, 'triangle', f, f * 1.5, 0.05, 0.2, 0.002, 0.03, 0.12)
     },
-    nut: t => [0, 4, 7, 12, 16].forEach((n, k) => voice(sfx, t + k * 0.055, 'triangle', note(81 + n), note(81 + n), 0, 0.18, 0.002, 0.04, 0.45)),
+    nut: t =>
+      [0, 4, 7, 12, 16].forEach((n, k) =>
+        voice(
+          sfx,
+          t + k * 0.055,
+          'triangle',
+          note(81 + n),
+          note(81 + n),
+          0,
+          0.18,
+          0.002,
+          0.04,
+          0.45,
+        ),
+      ),
     bank: (t, n = 1) => {
-      for (let k = 0; k < Math.min(5, n + 1); k++) voice(sfx, t + k * 0.045, 'square', note(72 + [0, 4, 7, 12, 16][k]), note(72 + [0, 4, 7, 12, 16][k]), 0, 0.06, 0.002, 0.03, 0.16, 3200)
+      for (let k = 0; k < Math.min(5, n + 1); k++)
+        voice(
+          sfx,
+          t + k * 0.045,
+          'square',
+          note(72 + [0, 4, 7, 12, 16][k]),
+          note(72 + [0, 4, 7, 12, 16][k]),
+          0,
+          0.06,
+          0.002,
+          0.03,
+          0.16,
+          3200,
+        )
     },
     lost: t => voice(sfx, t, 'square', 330, 120, 0.22, 0.09, 0.002, 0.1, 0.18, 1200),
     pass: t => hiss(sfx, t, 'bandpass', 900, 2, 0.25, 0.24, 2600, 0.02),
     out: t => {
-      for (const k of [0, 0.17]) voice(sfx, t + k, 'square', 740, 560, 0.1, 0.12, 0.003, 0.08, 0.08, 2600)
+      for (const k of [0, 0.17])
+        voice(sfx, t + k, 'square', 740, 560, 0.1, 0.12, 0.003, 0.08, 0.08, 2600)
       voice(sfx, t + 0.34, 'sine', 180, 42, 0.3, 0.5, 0.003, 0.1, 0.4)
     },
     warn: t => voice(sfx, t, 'square', 980, 980, 0, 0.05, 0.002, 0.04, 0.05, 3000),
@@ -183,15 +331,54 @@ export function radio(context, destination, settings) {
       voice(sfx, t, 'sine', 210, 70, 0.1, 0.35, 0.002, 0.02, 0.16)
       hiss(sfx, t, 'highpass', 2400, 0.7, 0.13, 0.12)
     },
-    level: t => [0, 4, 7, 12, 7, 12, 16, 19].forEach((n, k) => voice(sfx, t + k * 0.075, 'square', note(69 + n), note(69 + n), 0, 0.075, 0.003, 0.06, 0.25, 3600)),
-    sticker: t => [0, 7, 14].forEach((n, k) => voice(sfx, t + k * 0.06, 'triangle', note(79 + n), note(79 + n), 0, 0.16, 0.002, 0.05, 0.3)),
+    level: t =>
+      [0, 4, 7, 12, 7, 12, 16, 19].forEach((n, k) =>
+        voice(
+          sfx,
+          t + k * 0.075,
+          'square',
+          note(69 + n),
+          note(69 + n),
+          0,
+          0.075,
+          0.003,
+          0.06,
+          0.25,
+          3600,
+        ),
+      ),
+    sticker: t =>
+      [0, 7, 14].forEach((n, k) =>
+        voice(sfx, t + k * 0.06, 'triangle', note(79 + n), note(79 + n), 0, 0.16, 0.002, 0.05, 0.3),
+      ),
     thunder: t => {
       hiss(sfx, t + 0.35, 'lowpass', 460, 0.4, 0.75, 2.6, 60, 0.05)
       hiss(sfx, t + 0.5, 'lowpass', 160, 0.4, 0.9, 3.4, 40, 0.2)
     },
-    duck: t => [0, 0.16].forEach(k => voice(sfx, t + k, 'sawtooth', 520, 330, 0.09, 0.22, 0.004, 0.05, 0.06, 900)),
-    ship: t => [0, 5].forEach(n => voice(sfx, t, 'sawtooth', note(41 + n), note(40.8 + n), 0.6, 0.26, 0.08, 0.6, 0.4, 480)),
-    tune: t => [0, 4, 7, 4, 12].forEach((n, k) => voice(sfx, t + k * 0.09, 'square', note(72 + n), note(72 + n), 0, 0.1, 0.003, 0.05, 0.07, 2600)),
+    duck: t =>
+      [0, 0.16].forEach(k =>
+        voice(sfx, t + k, 'sawtooth', 520, 330, 0.09, 0.22, 0.004, 0.05, 0.06, 900),
+      ),
+    ship: t =>
+      [0, 5].forEach(n =>
+        voice(sfx, t, 'sawtooth', note(41 + n), note(40.8 + n), 0.6, 0.26, 0.08, 0.6, 0.4, 480),
+      ),
+    tune: t =>
+      [0, 4, 7, 4, 12].forEach((n, k) =>
+        voice(
+          sfx,
+          t + k * 0.09,
+          'square',
+          note(72 + n),
+          note(72 + n),
+          0,
+          0.1,
+          0.003,
+          0.05,
+          0.07,
+          2600,
+        ),
+      ),
     laser: t => voice(sfx, t, 'sawtooth', 2400, 130, 0.28, 0.16, 0.002, 0.14, 0.14, 3400),
   }
   return {

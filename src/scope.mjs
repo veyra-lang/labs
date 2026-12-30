@@ -20,6 +20,10 @@ export function sourceScopes(defs, { references, tests = false } = {}) {
   let checkLocals = !!references
   for (const d of defs) {
     if (d.test !== undefined || d.kind === 'view') continue
+    if (d.kind === 'import') {
+      for (const { id } of d.names) if (!globals.has(id.text)) globals.set(id.text, d)
+      continue
+    }
     const name = d.id.text
     if (name.startsWith('_wide_')) fail(d.id, 'This prefix is reserved for decimal arithmetic.')
     if (name.startsWith('_rnd_')) fail(d.id, 'This prefix is reserved for random streams.')
@@ -74,13 +78,31 @@ export function sourceScopes(defs, { references, tests = false } = {}) {
       for (const item of x.args) expression(item.x)
       return
     }
+    if (x.kind === 'match') {
+      expression(x.key)
+      for (const arm of x.arms)
+        if (arm.body) body(arm.body, () => payloads(arm.pat))
+        else {
+          scopes.push(new Map())
+          payloads(arm.pat)
+          expression(arm.value)
+          scopes.pop()
+        }
+      return
+    }
     for (const k of Object.keys(x))
       if (k !== 't' && k !== 'file' && k !== 'id' && k !== 'label') expression(x[k])
+  }
+  // Mood.Leap(rise, _) gives the first payload a name and skips the second.
+  function payloads(pattern) {
+    if (pattern?.kind !== 'call') return expression(pattern)
+    for (const { x } of pattern.args) if (x.kind === 'id' && x.t.text !== '_') bind(x.t, 'let')
   }
   function body(list, setup) {
     scopes.push(new Map())
     if (setup) setup()
     for (const s of list) {
+      if (s.kind === 'match') expression(s)
       for (const key of ['a', 'b', 'x', 'y', 'test', 'start', 'end']) if (s[key]) expression(s[key])
       if (s.kind === 'let' || s.kind === 'var') bind(s.id, s.kind, s.ty)
       if (s.kind === 'scratch') {
@@ -106,7 +128,7 @@ export function sourceScopes(defs, { references, tests = false } = {}) {
     }
     scopes.pop()
   }
-  for (const d of defs) {
+  for (const d of defs.flatMap(d => (d.kind === 'module' ? d.defs : [d]))) {
     if (d.kind !== 'fn' || (d.test !== undefined && !tests)) continue
     body(d.body, () => {
       for (const p of d.params) bind(p.id, 'parameter', p.ty)

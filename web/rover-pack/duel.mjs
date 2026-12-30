@@ -32,7 +32,11 @@ function sum(bytes) {
 }
 
 const skies = ['', 'gold', 'night', 'storm', 'mist', 'aurora']
-const clean = name => String(name ?? '').replace(/[^\p{L}\p{M}\p{N}_. '’-]/gu, '').trim().slice(0, 16)
+const clean = name =>
+  String(name ?? '')
+    .replace(/[^\p{L}\p{M}\p{N}_. '’-]/gu, '')
+    .trim()
+    .slice(0, 16)
 
 /** path: [{ s, d, yaw }] sampled every tick / 24. */
 export function encode({ track, sky = null, time, name, skin = 0, path }) {
@@ -62,10 +66,12 @@ export function encode({ track, sky = null, time, name, skin = 0, path }) {
 }
 
 export function decode(text, load) {
-  if (typeof text !== 'string' || text.length < 20 || text.length > 6000) throw Error('This link is damaged.')
+  if (typeof text !== 'string' || text.length < 20 || text.length > 6000)
+    throw Error('This link is damaged.')
   const all = unpack(text)
   const view = new DataView(all.buffer)
-  if (view.getUint16(all.length - 2, true) !== sum(all.subarray(0, -2))) throw Error('This link is damaged.')
+  if (view.getUint16(all.length - 2, true) !== sum(all.subarray(0, -2)))
+    throw Error('This link is damaged.')
   if (all[0] !== VERSION) throw Error('This link comes from a newer version of the game.')
   if (all[1] > 49) throw Error('This link is damaged.')
   const track = load(all[1])

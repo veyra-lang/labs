@@ -53,7 +53,7 @@ export const independentApps = [
     game: true,
     genre: 'Balance and racing',
     pitch:
-      'Roll through 40 courses, jump between moving piers and spend the coins you collect on 40 outfits and 40 sculpted wheels.',
+      'Roll through 50 islands, take a Night Shift, jump between moving piers and spend the coins you collect on 40 outfits and 40 sculpted wheels.',
     url: 'https://veyra-lang.github.io/engine/wheel/',
     launch: 'https://veyra-lang.github.io/engine/wheel/',
     read: 'https://veyra-lang.github.io/engine/guide/wheel.html',
@@ -289,7 +289,11 @@ export async function landing(guides = []) {
     description:
       'A high-performance, AI-native programming language for browser games and real-time apps. Build block worlds, low-poly scenery and smooth terrain. Train an autopilot. Compile the same logic to WebAssembly or native code.',
     styles:
-      text('web/site/home.css') + '\n' + text('web/site/stage.css') + text('web/site/pilot.css') + text('web/runs/style.css'),
+      text('web/site/home.css') +
+      '\n' +
+      text('web/site/stage.css') +
+      text('web/site/pilot.css') +
+      text('web/runs/style.css'),
     js,
   })
 }

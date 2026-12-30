@@ -1,33 +1,21 @@
 // Builds the same programs with Veyra, Rust and Clang and times them in Node,
 // next to a JavaScript version.
-//   node bench/heldout/run.mjs --veyra=../veyra/build/veyra [--rounds=60] [--out=results/heldout.json]
+//   node bench/heldout/run.mjs --veyra=../veyra/build/veyra [--set=first] [--rounds=60] [--out=results/heldout.json]
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { cpus, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { suite } from './suite.mjs'
 
 const option = (name, value) =>
   process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? value
 const veyra = option('veyra', 'veyra')
 const rounds = Number(option('rounds', 60))
 const out = option('out')
-const here = import.meta.dirname
-const names = [
-  'Spread light',
-  'Blur a picture',
-  'Touching discs',
-  'Rays and boxes',
-  'Relax a rope',
-  'Game of Life',
-  'Value noise',
-  'Terrain normals',
-  'Shortest way',
-  'Blend two bones',
-  'Pack runs',
-  'Checksum',
-]
+// --set=first runs the earlier programs.
+const here = join(import.meta.dirname, option('set', '.'))
+const { names, suite } = await import(pathToFileURL(join(here, 'suite.mjs')))
 const folder = mkdtempSync(join(tmpdir(), 'heldout-'))
 const version = (command, ...args) =>
   execFileSync(command, args, { encoding: 'utf8' }).split('\n')[0]
@@ -150,7 +138,7 @@ if (out)
     out,
     JSON.stringify(
       {
-        note: 'Median microseconds of one call. Written after the compiler was frozen.',
+        note: 'Median microseconds of one call. Read bench/heldout/README.md for what each set shows.',
         date: new Date().toISOString().slice(0, 10),
         machine: { cpu: cpus()[0].model, node: process.version },
         compilers: {

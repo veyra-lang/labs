@@ -23,7 +23,9 @@ const lab = process.argv.includes('--lab')
 const out = path.resolve(flag('out') ?? path.join(root, 'docs/rover'))
 const from = flag('from') ?? process.env.VEYRA_SITE
 if (!from || !fs.existsSync(path.join(from, 'rover/index.html'))) {
-  console.error('Pass --from=<folder with rover/index.html>: a checkout of the gh-pages branch of veyra-lang/veyra.')
+  console.error(
+    'Pass --from=<folder with rover/index.html>: a checkout of the gh-pages branch of veyra-lang/veyra.',
+  )
   process.exit(1)
 }
 
@@ -55,22 +57,38 @@ async function main() {
     charset: 'utf8',
   })
   const code = bundle.outputFiles[0].text.replaceAll('</script', '<\\/script')
-  const css = (await build({ entryPoints: [path.join(here, 'pack.css')], minify: true, write: false })).outputFiles[0].text
+  const css = (
+    await build({ entryPoints: [path.join(here, 'pack.css')], minify: true, write: false })
+  ).outputFiles[0].text
   let html = fs.readFileSync(path.join(from, 'rover/index.html'), 'utf8')
   const count = (s, a) => s.split(a).length - 1
   const swap = (name, a, b) => {
-    if (count(html, a) !== 1) throw Error(`The game changed: "${name}" occurs ${count(html, a)} times.`)
+    if (count(html, a) !== 1)
+      throw Error(`The game changed: "${name}" occurs ${count(html, a)} times.`)
     html = html.replace(a, () => b)
   }
   for (const [name, a, b] of places) swap(name, a, b)
   for (const [pattern, to, name] of skies) {
-    if ((html.match(new RegExp(pattern, 'g')) || []).length !== 1) throw Error(`The game changed: cannot find "${name}".`)
+    if ((html.match(new RegExp(pattern, 'g')) || []).length !== 1)
+      throw Error(`The game changed: cannot find "${name}".`)
     html = html.replace(pattern, to)
   }
-  swap('start of the pack', 'Zt=Qm(yr,fi)', '(()=>{' + host + (lab ? tools : '') + '})(),Zt=Qm(yr,fi)')
+  swap(
+    'start of the pack',
+    'Zt=Qm(yr,fi)',
+    '(()=>{' + host + (lab ? tools : '') + '})(),Zt=Qm(yr,fi)',
+  )
   if (lab) {
-    swap('a clock for tests', 'if(ye&&!ye.results&&(Mt==="race"||ye.net))uS(n,e)', 'if(globalThis.rally?.hold);else if(ye&&!ye.results&&(Mt==="race"||ye.net))uS(n,e)')
-    swap('a bot for tests', 'let w=c.cars[0].finished?_:Ga(v(c.cars[0]))', 'let w=c.cars[0].finished?_:globalThis.rally?.bot?globalThis.rally.bot(c,Ga):Ga(v(c.cars[0]))')
+    swap(
+      'a clock for tests',
+      'if(ye&&!ye.results&&(Mt==="race"||ye.net))uS(n,e)',
+      'if(globalThis.rally?.hold);else if(ye&&!ye.results&&(Mt==="race"||ye.net))uS(n,e)',
+    )
+    swap(
+      'a bot for tests',
+      'let w=c.cars[0].finished?_:Ga(v(c.cars[0]))',
+      'let w=c.cars[0].finished?_:globalThis.rally?.bot?globalThis.rally.bot(c,Ga):Ga(v(c.cars[0]))',
+    )
   }
   swap('style', '</style></head>', css + '</style></head>')
   const open = '<script>(()=>{'
@@ -82,7 +100,11 @@ async function main() {
   html = html.replace(/'sha256-[^']+'/, `'sha256-${hash}'`)
   fs.mkdirSync(out, { recursive: true })
   fs.writeFileSync(path.join(out, 'index.html'), html)
-  for (const name of ['assets', 'rally.wasm']) if (!fs.existsSync(path.join(out, name))) fs.cpSync(path.join(from, 'rover', name), path.join(out, name), { recursive: true })
-  console.log(`rover-pack: ${places.length + skies.length + 1} places, ${(code.length / 1024).toFixed(0)} KB of code, ${(html.length / 1024).toFixed(0)} KB page -> ${out}`)
+  for (const name of ['assets', 'rally.wasm'])
+    if (!fs.existsSync(path.join(out, name)))
+      fs.cpSync(path.join(from, 'rover', name), path.join(out, name), { recursive: true })
+  console.log(
+    `rover-pack: ${places.length + skies.length + 1} places, ${(code.length / 1024).toFixed(0)} KB of code, ${(html.length / 1024).toFixed(0)} KB page -> ${out}`,
+  )
 }
 await main()

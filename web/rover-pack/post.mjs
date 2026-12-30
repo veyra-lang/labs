@@ -73,11 +73,29 @@ const LINEAR = 1006
 
 export function post(T, renderer) {
   const triangle = new T.Geometry()
-  triangle.setAttribute('position', new T.Attribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
+  triangle.setAttribute(
+    'position',
+    new T.Attribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
+  )
   const make = (fragmentShader, uniforms, blend) =>
-    new T.Shader({ vertexShader: FULL, fragmentShader, uniforms, depthTest: false, depthWrite: false, ...(blend ? { transparent: true, blending: 2 } : {}) })
-  const down = make(DOWN, { map: { value: null }, texel: { value: new T.V2() }, first: { value: 0 } })
-  const up = make(UP, { map: { value: null }, texel: { value: new T.V2() }, gain: { value: 1 } }, true)
+    new T.Shader({
+      vertexShader: FULL,
+      fragmentShader,
+      uniforms,
+      depthTest: false,
+      depthWrite: false,
+      ...(blend ? { transparent: true, blending: 2 } : {}),
+    })
+  const down = make(DOWN, {
+    map: { value: null },
+    texel: { value: new T.V2() },
+    first: { value: 0 },
+  })
+  const up = make(
+    UP,
+    { map: { value: null }, texel: { value: new T.V2() }, gain: { value: 1 } },
+    true,
+  )
   const final = make(FINAL, {
     map: { value: null },
     glow: { value: null },
@@ -94,7 +112,14 @@ export function post(T, renderer) {
   const scene = new T.Scene()
   scene.add(quad)
   const eye = new T.Camera(50, 1, 0.1, 10)
-  const target = (w, h, options) => new T.Target(w, h, { type: HALF, minFilter: LINEAR, magFilter: LINEAR, depthBuffer: false, ...options })
+  const target = (w, h, options) =>
+    new T.Target(w, h, {
+      type: HALF,
+      minFilter: LINEAR,
+      magFilter: LINEAR,
+      depthBuffer: false,
+      ...options,
+    })
   let main
   let chain = []
   let size = ''
@@ -155,7 +180,8 @@ export function post(T, renderer) {
       u.bloom.value = look.bloom * 0.34
       u.aspect.value = canvas.width / canvas.height
       sunAt.copy(sunDir).multiplyScalar(1e3).add(camera.position).project(camera)
-      const ahead = sunAt.z < 1 ? Math.max(0, 1 - Math.max(0, Math.hypot(sunAt.x, sunAt.y) - 0.8) / 0.9) : 0
+      const ahead =
+        sunAt.z < 1 ? Math.max(0, 1 - Math.max(0, Math.hypot(sunAt.x, sunAt.y) - 0.8) / 0.9) : 0
       u.sun.value.set(sunAt.x * 0.5 + 0.5, sunAt.y * 0.5 + 0.5, 0, look.shafts * ahead)
       u.rush.value.set(motion.blur, motion.lines, motion.flash, motion.time % 97)
       pass(final, null)

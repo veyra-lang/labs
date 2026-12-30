@@ -1,286 +1,289 @@
+export const names = [
+  'Sort with a heap',
+  'Steer a flock',
+  'Filter a sound',
+  'Julia set',
+  'Move points',
+  'Count islands',
+  'Compare texts',
+  'Hash table',
+  'Draw triangles',
+  'Pull a cloth',
+  'Count words',
+  'March rays',
+]
+
 // The programs of suite.vey in JavaScript with typed arrays, as a browser
 // game would hold them. Intermediate values are doubles, so real results differ
-// in the last digits. Rounding every step with Math.fround makes it slower.
+// in the last digits.
 export function suite() {
   const ints = () => new Int32Array(16384)
   const reals = () => new Float32Array(16384)
   const [a, b, c, d] = [ints(), ints(), ints(), ints()]
   const [x, y, z, w] = [reals(), reals(), reals(), reals()]
   const t = new Uint8Array(16384)
-  const u = new Uint8Array(32768)
-  function corner(px, py) {
-    let h = (Math.imul(px, 374761393) + Math.imul(py, 668265263)) | 0
-    h = Math.imul(h ^ (h >>> 13), 1274126177)
-    return ((h ^ (h >>> 16)) & 65535) * 0.0000152587890625
+  function sift(start, size) {
+    const value = b[start]
+    let at = start
+    while (at * 2 + 1 < size) {
+      let child = at * 2 + 1
+      if (child + 1 < size && b[child + 1] > b[child]) child++
+      if (b[child] <= value) break
+      b[at] = b[child]
+      at = child
+    }
+    b[at] = value
+  }
+  function find(i) {
+    let at = i
+    while (c[at] !== at) {
+      c[at] = c[c[at]]
+      at = c[at]
+    }
+    return at
+  }
+  function join(i, j) {
+    const p = find(i)
+    const q = find(j)
+    if (p !== q) c[Math.max(p, q)] = Math.min(p, q)
+  }
+  function probe(key) {
+    let slot = (Math.imul(key, 0x9e3779b1) >>> 18) & 16383
+    while (b[slot] !== -1 && b[slot] !== key) slot = (slot + 1) & 16383
+    return slot
+  }
+  function tie(i, j) {
+    const dx = z[j] - z[i]
+    const dy = w[j] - w[i]
+    const far = Math.sqrt(dx * dx + dy * dy) + 0.0001
+    const pull = ((far - 1) / far) * 0.5
+    z[i] += dx * pull
+    w[i] += dy * pull
+    z[j] -= dx * pull
+    w[j] -= dy * pull
   }
   return {
     arrays: { a, x, y, t },
     task0() {
-      let tail = 0
-      b.fill(0)
-      for (let i = 0; i < 24; i++) {
-        const at = a[i] & 16383
-        b[at] = 24
-        c[tail++] = at
+      for (let i = 0; i < 4096; i++) b[i] = a[i]
+      for (let i = 2047; i >= 0; i--) sift(i, 4096)
+      for (let last = 4095; last > 0; last--) {
+        const top = b[0]
+        b[0] = b[last]
+        b[last] = top
+        sift(0, last)
       }
-      let head = 0
-      while (head < tail) {
-        const at = c[head++ & 16383]
-        const light = b[at] - 1
-        if (light <= 0) continue
-        const column = at & 127
-        if (column > 0 && (a[at - 1] & 7) !== 0 && b[at - 1] < light) {
-          b[at - 1] = light
-          c[tail++ & 16383] = at - 1
-        }
-        if (column < 127 && (a[at + 1] & 7) !== 0 && b[at + 1] < light) {
-          b[at + 1] = light
-          c[tail++ & 16383] = at + 1
-        }
-        if (at >= 128 && (a[at - 128] & 7) !== 0 && b[at - 128] < light) {
-          b[at - 128] = light
-          c[tail++ & 16383] = at - 128
-        }
-        if (at < 16256 && (a[at + 128] & 7) !== 0 && b[at + 128] < light) {
-          b[at + 128] = light
-          c[tail++ & 16383] = at + 128
-        }
-      }
-      let sum = 0
-      for (let i = 0; i < 16384; i++) sum += b[i]
-      return sum
+      return b[0] ^ (b[1000] * 3) ^ b[4095]
     },
     task1() {
-      for (let row = 0; row < 128; row++)
-        for (let column = 2; column < 126; column++) {
-          const i = row * 128 + column
-          z[i] =
-            x[i - 2] * 0.0625 + x[i - 1] * 0.25 + x[i] * 0.375 + x[i + 1] * 0.25 + x[i + 2] * 0.0625
+      for (let i = 0; i < 256; i++) {
+        const px = x[i]
+        const py = y[i]
+        let ax = 0
+        let ay = 0
+        let seen = 0
+        for (let j = 0; j < 256; j++) {
+          const dx = x[j] - px
+          const dy = y[j] - py
+          if (dx * dx + dy * dy < 64) {
+            ax += dx
+            ay += dy
+            seen++
+          }
         }
-      for (let row = 2; row < 126; row++)
-        for (let column = 2; column < 126; column++) {
-          const i = row * 128 + column
-          w[i] =
-            z[i - 256] * 0.0625 +
-            z[i - 128] * 0.25 +
-            z[i] * 0.375 +
-            z[i + 128] * 0.25 +
-            z[i + 256] * 0.0625
-        }
-      return w[4200] + w[9000]
+        z[i] = ax / seen
+        w[i] = ay / seen
+      }
+      return z[7] + w[200]
     },
     task2() {
-      b.fill(-1, 0, 1024)
-      for (let i = 0; i < 2048; i++) {
-        const cell = (y[i] & 31) * 32 + (x[i] & 31)
-        c[i] = b[cell]
-        b[cell] = i
+      let p = 0
+      let q = 0
+      let r = 0
+      let s = 0
+      for (let i = 0; i < 16384; i++) {
+        const sample = x[i]
+        const first = sample * 0.0675 + p
+        p = sample * 0.1349 + first * 1.143 + q
+        q = sample * 0.0675 - first * 0.4128
+        const second = first * 0.0675 + r
+        r = first * 0.1349 + second * 1.143 + s
+        s = first * 0.0675 - second * 0.4128
+        w[i] = second
       }
-      const near = 0.16
-      let hits = 0
-      for (let i = 0; i < 2048; i++) {
-        const column = x[i] & 31
-        const row = y[i] & 31
-        for (let r = Math.max(row - 1, 0); r < Math.min(row + 2, 32); r++)
-          for (let q = Math.max(column - 1, 0); q < Math.min(column + 2, 32); q++)
-            for (let j = b[r * 32 + q]; j > i; j = c[j]) {
-              const dx = x[i] - x[j]
-              const dy = y[i] - y[j]
-              if (dx * dx + dy * dy < near) hits++
-            }
-      }
-      return hits
+      return w[5000] + w[16383]
     },
     task3() {
-      const edge = 0.8
-      const middle = 15.9
-      let total = 0
-      for (let ray = 0; ray < 64; ray++) {
-        const ox = x[ray]
-        const oy = y[ray]
-        const ix = 1 / (x[ray + 64] - middle)
-        const iy = 1 / (y[ray + 64] - middle)
-        let best = 1000
-        for (let i = 0; i < 256; i++) {
-          const left = (x[i + 512] - ox) * ix
-          const right = (x[i + 512] + edge - ox) * ix
-          const top = (y[i + 512] - oy) * iy
-          const bottom = (y[i + 512] + edge - oy) * iy
-          const enter = Math.max(Math.min(left, right), Math.min(top, bottom))
-          const leave = Math.min(Math.max(left, right), Math.max(top, bottom))
-          if (enter <= leave && leave >= 0 && enter < best) best = enter
-        }
-        total = total + best
-      }
-      return total
-    },
-    task4() {
-      const [tenth, small, smaller, tiny] = [0.1, 0.01, 0.02, 0.0001]
-      for (let i = 0; i < 1024; i++) {
-        z[i] = i * tenth + x[i] * small
-        w[i] = y[i] * smaller
-      }
-      for (let k = 0; k < 8; k++)
-        for (let i = 0; i < 1023; i++) {
-          const dx = z[i + 1] - z[i]
-          const dy = w[i + 1] - w[i]
-          const length = Math.sqrt(dx * dx + dy * dy) + tiny
-          const pull = ((length - tenth) / length) * 0.5
-          z[i] = z[i] + dx * pull
-          w[i] = w[i] + dy * pull
-          z[i + 1] = z[i + 1] - dx * pull
-          w[i + 1] = w[i + 1] - dy * pull
-        }
-      return z[512] + w[700]
-    },
-    task5() {
-      for (let i = 0; i < 16384; i++) b[i] = (a[i] >> 3) & 1
-      let alive = 0
-      for (let row = 1; row < 127; row++)
-        for (let column = 1; column < 127; column++) {
-          const i = row * 128 + column
-          const n =
-            b[i - 129] +
-            b[i - 128] +
-            b[i - 127] +
-            b[i - 1] +
-            b[i + 1] +
-            b[i + 127] +
-            b[i + 128] +
-            b[i + 129]
-          c[i] = n === 3 || (n === 2 && b[i] === 1) ? 1 : 0
-          alive += c[i]
-        }
-      return alive
-    },
-    task6() {
       let sum = 0
-      for (let row = 0; row < 64; row++)
-        for (let column = 0; column < 64; column++) {
-          let size = 0.125
-          let weight = 0.5
-          let value = 0
-          for (let k = 0; k < 2; k++) {
-            const px = column * size
-            const py = row * size
-            const gx = px | 0
-            const gy = py | 0
-            const fx = px - gx
-            const fy = py - gy
-            const sx = fx * fx * (3 - 2 * fx)
-            const sy = fy * fy * (3 - 2 * fy)
-            const top = corner(gx, gy) * (1 - sx) + corner(gx + 1, gy) * sx
-            const low = corner(gx, gy + 1) * (1 - sx) + corner(gx + 1, gy + 1) * sx
-            value = value + (top * (1 - sy) + low * sy) * weight
-            size *= 2
-            weight *= 0.5
+      for (let row = 0; row < 96; row++)
+        for (let column = 0; column < 96; column++) {
+          let u = (column - 48) * 0.03125
+          let v = (row - 48) * 0.03125
+          let n = 0
+          while (n < 48 && u * u + v * v < 4) {
+            const next = u * u - v * v - 0.745
+            v = 2 * u * v + 0.113
+            u = next
+            n++
           }
-          z[row * 64 + column] = value
-          sum = sum + value
+          sum += n
         }
       return sum
     },
-    task7() {
-      for (let row = 1; row < 127; row++)
-        for (let column = 1; column < 127; column++) {
-          const i = row * 128 + column
-          const dx = x[i - 1] - x[i + 1]
-          const dy = x[i - 128] - x[i + 128]
-          const scale = 1 / Math.sqrt(dx * dx + dy * dy + 4)
-          z[i] = dx * scale
-          w[i] = dy * scale
-        }
-      return z[5000] + w[7000]
-    },
-    task8() {
-      b.fill(1 << 28, 0, 4096)
-      b[0] = c[0] = d[0] = 0
-      let size = 1
-      while (size > 0) {
-        const cost = c[0]
-        const at = d[0]
-        size--
-        const lastCost = c[size]
-        const lastAt = d[size]
-        let hole = 0
-        while (hole * 2 + 1 < size) {
-          let child = hole * 2 + 1
-          if (child + 1 < size && c[child + 1] < c[child]) child++
-          if (c[child] >= lastCost) break
-          c[hole] = c[child]
-          d[hole] = d[child]
-          hole = child
-        }
-        c[hole] = lastCost
-        d[hole] = lastAt
-        if (cost > b[at]) continue
-        for (let side = 0; side < 4; side++) {
-          const column = (at & 63) + (side === 0 ? 1 : side === 1 ? -1 : 0)
-          const row = (at >> 6) + (side === 2 ? 1 : side === 3 ? -1 : 0)
-          if (column < 0 || column > 63 || row < 0 || row > 63) continue
-          const next = row * 64 + column
-          const reach = cost + 1 + (a[next] & 15)
-          if (reach < b[next]) {
-            b[next] = reach
-            let k = size++
-            while (k > 0 && c[(k - 1) >> 1] > reach) {
-              c[k] = c[(k - 1) >> 1]
-              d[k] = d[(k - 1) >> 1]
-              k = (k - 1) >> 1
-            }
-            c[k] = reach
-            d[k] = next
-          }
-        }
-      }
-      return b[4095]
-    },
-    task9() {
-      const [c0, s0, c1, s1] = [0.96, 0.28, 0.6, 0.8]
+    task4() {
+      const [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9] = x.subarray(8200, 8210).map(v => v * 0.1)
       for (let i = 0; i < 4096; i++) {
         const px = x[i]
         const py = y[i]
-        const k = x[i + 4096] * 0.03125
-        const ax = px * c0 - py * s0 + 1.5
-        const ay = px * s0 + py * c0 - 0.5
-        const bx = px * c1 - py * s1 - 2
-        const by = px * s1 + py * c1 + 1
-        z[i] = ax + (bx - ax) * k
-        w[i] = ay + (by - ay) * k
+        const pz = x[i + 4096]
+        const scale = 1 / (px * m8 + py * m9 + pz + 1)
+        z[i] = (px * m0 + py * m1 + pz * m2 + m3) * scale
+        w[i] = (px * m4 + py * m5 + pz * m6 + m7) * scale
       }
-      return z[77] + w[3000]
+      return z[77] + w[4000]
+    },
+    task5() {
+      for (let i = 0; i < 16384; i++) c[i] = i
+      for (let i = 0; i < 16384; i++)
+        if (a[i] & 1) {
+          if ((i & 127) > 0 && a[i - 1] & 1) join(i, i - 1)
+          if (i >= 128 && a[i - 128] & 1) join(i, i - 128)
+        }
+      let islands = 0
+      for (let i = 0; i < 16384; i++) if (a[i] & 1 && c[i] === i) islands++
+      return islands
+    },
+    task6() {
+      for (let j = 0; j < 257; j++) d[j] = j
+      for (let i = 1; i < 257; i++) {
+        let corner = d[0]
+        d[0] = i
+        const letter = t[i - 1]
+        for (let j = 1; j < 257; j++) {
+          const above = d[j]
+          const change = letter === t[511 + j] ? 0 : 1
+          d[j] = Math.min(above + 1, d[j - 1] + 1, corner + change)
+          corner = above
+        }
+      }
+      return d[256]
+    },
+    task7() {
+      b.fill(-1)
+      for (let i = 0; i < 8192; i++) {
+        const key = a[i]
+        const slot = probe(key)
+        b[slot] = key
+        d[slot] = i
+      }
+      let sum = 0
+      for (let i = 4096; i < 12288; i++) {
+        const key = a[i]
+        const slot = probe(key)
+        if (b[slot] === key) sum += d[slot]
+      }
+      return sum
+    },
+    task8() {
+      z.fill(1000)
+      d.fill(0)
+      for (let i = 0; i < 64; i++) {
+        const ax = x[i] * 4
+        const ay = y[i] * 4
+        const bx = ax + x[i + 64] - 16
+        const by = ay + y[i + 64] - 16
+        const cx = ax + x[i + 128] - 16
+        const cy = ay + y[i + 128] - 16
+        const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+        if (area * area <= 1) continue
+        const turn = 1 / area
+        const left = Math.max(Math.trunc(Math.min(ax, bx, cx)), 0)
+        const right = Math.min(Math.trunc(Math.max(ax, bx, cx)) + 1, 128)
+        const top = Math.max(Math.trunc(Math.min(ay, by, cy)), 0)
+        const bottom = Math.min(Math.trunc(Math.max(ay, by, cy)) + 1, 128)
+        for (let row = top; row < bottom; row++)
+          for (let column = left; column < right; column++) {
+            const px = column + 0.5
+            const py = row + 0.5
+            const u = ((cx - bx) * (py - by) - (cy - by) * (px - bx)) * turn
+            const v = ((ax - cx) * (py - cy) - (ay - cy) * (px - cx)) * turn
+            const s = 1 - u - v
+            if (u >= 0 && v >= 0 && s >= 0) {
+              const depth = u * x[i + 192] + v * x[i + 256] + s * x[i + 320]
+              const at = row * 128 + column
+              if (depth < z[at]) {
+                z[at] = depth
+                d[at] = i + 1
+              }
+            }
+          }
+      }
+      let sum = 0
+      for (let i = 0; i < 16384; i++) sum += d[i]
+      return sum
+    },
+    task9() {
+      for (let i = 0; i < 2048; i++) {
+        z[i] = (i & 63) + x[i] * 0.02
+        w[i] = (i >> 6) + y[i] * 0.02
+      }
+      for (let pass = 0; pass < 4; pass++) {
+        for (let row = 0; row < 32; row++)
+          for (let column = 0; column < 63; column++) tie(row * 64 + column, row * 64 + column + 1)
+        for (let row = 0; row < 31; row++)
+          for (let column = 0; column < 64; column++) tie(row * 64 + column, row * 64 + column + 64)
+      }
+      return z[1000] + w[2000]
     },
     task10() {
-      let out = 0
-      let i = 0
-      while (i < 16384) {
-        const v = t[i]
-        let n = 1
-        while (n < 255 && i + n < 16384 && t[i + n] === v) n++
-        u[out] = n
-        u[out + 1] = v
-        out += 2
-        i += n
+      d.fill(0, 0, 1024)
+      let hash = 5381
+      let length = 0
+      let words = 0
+      for (let i = 0; i < 16384; i++) {
+        const letter = t[i]
+        if (letter < 4) {
+          if (length > 0) {
+            d[hash & 1023]++
+            words++
+          }
+          hash = 5381
+          length = 0
+        } else {
+          hash = Math.imul(hash, 33) ^ letter
+          length++
+        }
       }
-      let at = 0
-      let sum = 0
-      for (let k = 0; k < out >> 1; k++) {
-        const n = u[k * 2]
-        const v = u[k * 2 + 1]
-        for (let j = 0; j < n; j++) sum = (Math.imul(sum, 31) + v) | 0
-        at += n
-      }
-      return sum ^ at ^ out
+      let most = 0
+      for (let i = 0; i < 1024; i++) most = Math.max(most, d[i])
+      return words * 1000 + most
     },
     task11() {
-      for (let i = 0; i < 256; i++) {
-        let v = i
-        for (let k = 0; k < 8; k++) v = (v >>> 1) ^ (-306674912 & -(v & 1))
-        d[i] = v
-      }
-      let crc = -1
-      for (let i = 0; i < 16384; i++) crc = d[(crc ^ t[i]) & 255] ^ (crc >>> 8)
-      return crc ^ -1
+      let total = 0
+      for (let row = 0; row < 32; row++)
+        for (let column = 0; column < 64; column++) {
+          const u = (column - 32) * 0.03125
+          const v = (16 - row) * 0.03125
+          const k = 1 / Math.sqrt(u * u + v * v + 1)
+          let far = 0
+          for (let s = 0; s < 32; s++) {
+            const px = u * k * far
+            const py = v * k * far + 1
+            const pz = k * far
+            let near = py
+            for (let ball = 0; ball < 6; ball++) {
+              const dx = px - x[ball] * 0.25 + 4
+              const dy = py - 1
+              const dz = pz - y[ball] * 0.25 - 3
+              const gap = Math.sqrt(dx * dx + dy * dy + dz * dz) - 0.8
+              if (gap < near) near = gap
+            }
+            if (near < 0.001 || far > 20) break
+            far += near
+          }
+          total += far
+        }
+      return total
     },
   }
 }

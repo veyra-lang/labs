@@ -97,8 +97,7 @@ export function flow(track, { me = 0, names = [] } = {}) {
     bump = car.bump
     if (car.tipped) drop()
 
-    const sliding =
-      grip > 2 && speed > 3.4 && car.slip > 0.34 && Math.abs(car.yawRate) > 0.62
+    const sliding = grip > 2 && speed > 3.4 && car.slip > 0.34 && Math.abs(car.yawRate) > 0.62
     if (sliding) {
       slide += speed * dt * 11
       slideTime += dt
@@ -181,7 +180,14 @@ export function flow(track, { me = 0, names = [] } = {}) {
       hits = 0
     }
 
-    self.live = sliding && slideTime > 0.3 ? 'Drift' : fly > 0.2 ? 'Air' : pulled && draft > 0.5 ? 'Slipstream' : null
+    self.live =
+      sliding && slideTime > 0.3
+        ? 'Drift'
+        : fly > 0.2
+          ? 'Air'
+          : pulled && draft > 0.5
+            ? 'Slipstream'
+            : null
     self.running = slide + (fly > 0.2 ? 60 + fly * 300 : 0) + (draft > 0.5 ? draft * 70 : 0)
     if (self.pending) {
       self.timer -= dt

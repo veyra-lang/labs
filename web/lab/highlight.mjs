@@ -31,7 +31,7 @@ export function highlight(s) {
 import { lex } from '../../src/parser.mjs'
 import { references } from '../../src/reference.mjs'
 const controls = new Set(
-  'pub fn kernel flow const state let var buffer scratch field mask net world volume rng big packet tensor chunk each in if else unless guard match for repeat while break continue return test assert list ring text'.split(
+  'pub fn kernel flow const state let var buffer scratch field mask net world volume rng big packet tensor chunk each in if else unless guard match for repeat while break continue return test assert list ring text struct enum module import mut'.split(
     ' ',
   ),
 )

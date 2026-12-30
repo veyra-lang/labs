@@ -79,7 +79,8 @@ export function hud(host, race, flow, extras) {
     el.panel.innerHTML = `<div class="knock"><small>Next out</small><b></b><div class="dots">${race.players.map((_, i) => `<i data-dot="${i}"></i>`).join('')}</div></div>`
   else if (plan.rules?.kind === 'express')
     el.panel.innerHTML = `<div class="parcel"><span>${icon('garage')}${esc(plan.parcel.name)}</span><div class="care"><i></i></div><b></b></div>`
-  else if (plan.reference) el.panel.innerHTML = `<div class="medal-line"><span class="disc"></span><b></b></div>`
+  else if (plan.reference)
+    el.panel.innerHTML = `<div class="medal-line"><span class="disc"></span><b></b></div>`
   const panel = {
     main: el.panel.querySelector('b'),
     care: el.panel.querySelector('.care i'),
@@ -134,7 +135,11 @@ export function hud(host, race, flow, extras) {
         if (p.quiet) continue
         const node = document.createElement('div')
         node.className = p.bank ? 'bank' : p.lost ? 'lost' : ''
-        node.innerHTML = p.bank ? `<b>+${points(p.points)}</b>${p.times > 1 ? `<i>×${p.times}</i>` : ''}` : p.lost ? esc(p.name) : `${esc(p.name)} <b>${points(p.points)}</b>`
+        node.innerHTML = p.bank
+          ? `<b>+${points(p.points)}</b>${p.times > 1 ? `<i>×${p.times}</i>` : ''}`
+          : p.lost
+            ? esc(p.name)
+            : `${esc(p.name)} <b>${points(p.points)}</b>`
         el.pops.append(node)
         node.addEventListener('animationend', () => node.remove())
         while (el.pops.children.length > 4) el.pops.firstChild.remove()
@@ -151,14 +156,18 @@ export function hud(host, race, flow, extras) {
           }
           const ahead = near.filter(x => x.d > 0).sort((a, b) => a.d - b.d)[0]
           const behind = near.filter(x => x.d <= 0).sort((a, b) => b.d - a.d)[0]
-          const line = (x, sign) => (x && x.t < 20 ? `<div><i style="--paint:${host.paint[race.players[x.i].loadout.skin]}"></i>${esc(race.players[x.i].name)} <b>${sign}${x.t.toFixed(1)}</b></div>` : '<div></div>')
+          const line = (x, sign) =>
+            x && x.t < 20
+              ? `<div><i style="--paint:${host.paint[race.players[x.i].loadout.skin]}"></i>${esc(race.players[x.i].name)} <b>${sign}${x.t.toFixed(1)}</b></div>`
+              : '<div></div>'
           const html = line(ahead, '+') + line(behind, '−')
           if (memo.get('gaps') !== html) {
             memo.set('gaps', html)
             el.gaps.innerHTML = html
           }
         }
-        for (const [k, node] of el.nuts.entries()) node.className = extras.had(k) ? 'had' : actual.found?.().includes(k) ? 'found' : ''
+        for (const [k, node] of el.nuts.entries())
+          node.className = extras.had(k) ? 'had' : actual.found?.().includes(k) ? 'found' : ''
       }
 
       // Names stand over the rovers ahead.
@@ -169,14 +178,23 @@ export function hud(host, race, flow, extras) {
         const other = race.race.cars[+node.dataset.tag]
         const d = Math.hypot(other.x - camera.position.x, other.z - camera.position.z)
         point.set(other.x, other.y + 1.24, other.z).project(camera)
-        const on = race.cam < 2 && countdown < 0 && d < 15 && d > 1.2 && point.z < 1 && Math.abs(point.x) < 0.94 && Math.abs(point.y) < 0.8
+        const on =
+          race.cam < 2 &&
+          countdown < 0 &&
+          d < 15 &&
+          d > 1.2 &&
+          point.z < 1 &&
+          Math.abs(point.x) < 0.94 &&
+          Math.abs(point.y) < 0.8
         if (on !== node.classList.contains('on')) node.classList.toggle('on', on)
-        if (on) node.style.transform = `translate(${((point.x * 0.5 + 0.5) * w).toFixed(1)}px,${((0.5 - point.y * 0.5) * h).toFixed(1)}px) translate(-50%,-100%) scale(${Math.min(1, 5.4 / d + 0.35).toFixed(3)})`
+        if (on)
+          node.style.transform = `translate(${((point.x * 0.5 + 0.5) * w).toFixed(1)}px,${((0.5 - point.y * 0.5) * h).toFixed(1)}px) translate(-50%,-100%) scale(${Math.min(1, 5.4 / d + 0.35).toFixed(3)})`
       }
 
       const rules = plan.rules
       if (rules?.kind === 'knockout') {
-        const next = now < rules.first ? rules.first - now : rules.every - ((now - rules.first) % rules.every)
+        const next =
+          now < rules.first ? rules.first - now : rules.every - ((now - rules.first) % rules.every)
         text(panel.main, actual.ended ? '—' : next.toFixed(1))
         const alive = race.players.filter((_, i) => !actual.outAt(i)).length
         const danger = car.place === alive && next < 6
@@ -186,7 +204,8 @@ export function hud(host, race, flow, extras) {
           memo.set('warn', Math.ceil(next))
           extras.cue('warn')
         }
-        for (const [i, d] of panel.dots.entries()) d.className = actual.outAt(i) ? 'gone' : i === me ? 'me' : ''
+        for (const [i, d] of panel.dots.entries())
+          d.className = actual.outAt(i) ? 'gone' : i === me ? 'me' : ''
       } else if (rules?.kind === 'express') {
         css(panel.care, '--fill', actual.parcel.toFixed(3))
         panel.box.classList.toggle('hurt', actual.parcel < 0.6)

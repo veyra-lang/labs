@@ -189,7 +189,7 @@ export async function opening({ command, info, demos }) {
 
   <section class="act" data-look="hot" id="fast"><div class="panel split">
     <div class="copy"><h2>${headline}</h2>
-      <p>Twelve programs from games and tools, chosen after tuning and never used for it. The same algorithms in every language, all of them running in V8, the engine inside Chrome.</p>
+      <p>Twelve programs from games and tools that the compiler was never tuned for. The same algorithms in every language, all of them running in V8, the engine inside Chrome.</p>
       <ul class="tasks">${rows.map(t => `<li class="${t.lead < 0.98 ? 'behind' : ''}"><span>${t.name}</span><b>${ratio(t.lead)}</b></li>`).join('')}</ul>
       <p class="fine">The list shows speed against Rust. Below 1.00× Veyra is slower. <a href="${repo}/tree/main/bench/heldout">Programs and raw runs</a> <a href="benchmarks/index.html">120 more tasks</a></p></div>
     <div class="bars">${speed.map(([name, v]) => `<div class="bar"><span>${name}</span><b>${ratio(v)}</b><i data-grain="box" style="--w:${((v / most) * 100).toFixed(1)}%"></i></div>`).join('')}</div>
@@ -231,7 +231,7 @@ Base ${base} · ${context.prompt.length} characters
     --replacement try2.txt --tests home.vey</i>
 {"ok":true,"checks":{"added":${accepted.checks.added},"distinguished":${accepted.checks.distinguished}}}
 <b>This page now runs the new version. Sweep the mark.</b></span></code></pre><button class="btn" id="fix">Try again</button></div>
-      <p><a href="guide/assistants.html">Work with an agent</a> <a href="agent-context/index.html">See what it reads</a></p></div>
+      <p><a href="guide/assistants.html">Work with an agent</a> <a href="guide/agent-context.html">See what it reads</a></p></div>
   </div></section>
 
   <section class="act" data-look="paper" id="played"><div class="panel">

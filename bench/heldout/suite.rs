@@ -12,7 +12,6 @@ static mut Y: Reals = [0.0; 16384];
 static mut Z: Reals = [0.0; 16384];
 static mut W: Reals = [0.0; 16384];
 static mut T: [u8; 16384] = [0; 16384];
-static mut U: [u8; 32768] = [0; 32768];
 macro_rules! g {
     ($n:ident) => {
         unsafe { &mut *core::ptr::addr_of_mut!($n) }
@@ -29,336 +28,326 @@ pub extern "C" fn place(i: i32) -> *mut u8 {
     }
 }
 
+fn sift(b: &mut [i32], start: usize) {
+    let size = b.len();
+    let value = b[start];
+    let mut at = start;
+    while at * 2 + 1 < size {
+        let mut child = at * 2 + 1;
+        if child + 1 < size && b[child + 1] > b[child] {
+            child += 1;
+        }
+        if b[child] <= value {
+            break;
+        }
+        b[at] = b[child];
+        at = child;
+    }
+    b[at] = value;
+}
+
 #[no_mangle]
 pub extern "C" fn task0() -> i32 {
-    let (a, b, c) = (g!(A), g!(B), g!(C));
-    let mut tail = 0usize;
-    b.fill(0);
-    for i in 0..24 {
-        let at = (a[i] & 16383) as usize;
-        b[at] = 24;
-        c[tail] = at as i32;
-        tail += 1;
+    let (a, b) = (g!(A), g!(B));
+    b[..4096].copy_from_slice(&a[..4096]);
+    for i in (0..2048).rev() {
+        sift(&mut b[..4096], i);
     }
-    let mut head = 0usize;
-    while head < tail {
-        let at = c[head & 16383] as usize;
-        head += 1;
-        let light = b[at] - 1;
-        if light > 0 {
-            let column = at & 127;
-            let mut visit = |next: usize| {
-                if (a[next] & 7) != 0 && b[next] < light {
-                    b[next] = light;
-                    c[tail & 16383] = next as i32;
-                    tail += 1;
-                }
-            };
-            if column > 0 {
-                visit(at - 1);
-            }
-            if column < 127 {
-                visit(at + 1);
-            }
-            if at >= 128 {
-                visit(at - 128);
-            }
-            if at < 16256 {
-                visit(at + 128);
-            }
-        }
+    for last in (1..4096).rev() {
+        b.swap(0, last);
+        sift(&mut b[..last], 0);
     }
-    b.iter().sum()
+    b[0] ^ (b[1000] * 3) ^ b[4095]
 }
 
 #[no_mangle]
 pub extern "C" fn task1() -> f32 {
-    let (x, z, w) = (g!(X), g!(Z), g!(W));
-    for row in 0..128 {
-        for column in 2..126 {
-            let i = row * 128 + column;
-            z[i] = x[i - 2] * 0.0625 + x[i - 1] * 0.25 + x[i] * 0.375 + x[i + 1] * 0.25 + x[i + 2] * 0.0625;
-        }
-    }
-    for row in 2..126 {
-        for column in 2..126 {
-            let i = row * 128 + column;
-            w[i] = z[i - 256] * 0.0625 + z[i - 128] * 0.25 + z[i] * 0.375 + z[i + 128] * 0.25 + z[i + 256] * 0.0625;
-        }
-    }
-    w[4200] + w[9000]
-}
-
-#[no_mangle]
-pub extern "C" fn task2() -> i32 {
-    let (b, c, x, y) = (g!(B), g!(C), g!(X), g!(Y));
-    b[..1024].fill(-1);
-    for i in 0..2048 {
-        let cell = ((y[i] as i32 & 31) * 32 + (x[i] as i32 & 31)) as usize;
-        c[i] = b[cell];
-        b[cell] = i as i32;
-    }
-    let mut hits = 0;
-    for i in 0..2048usize {
-        let column = x[i] as i32 & 31;
-        let row = y[i] as i32 & 31;
-        for r in (row - 1).max(0)..(row + 2).min(32) {
-            for q in (column - 1).max(0)..(column + 2).min(32) {
-                let mut j = b[(r * 32 + q) as usize];
-                while j > i as i32 {
-                    let dx = x[i] - x[j as usize];
-                    let dy = y[i] - y[j as usize];
-                    if dx * dx + dy * dy < 0.16 {
-                        hits += 1;
-                    }
-                    j = c[j as usize];
-                }
-            }
-        }
-    }
-    hits
-}
-
-// WebAssembly has these as single instructions.
-#[inline(always)]
-fn lower(p: f32, q: f32) -> f32 {
-    if q < p { q } else { p }
-}
-#[inline(always)]
-fn upper(p: f32, q: f32) -> f32 {
-    if p < q { q } else { p }
-}
-
-#[no_mangle]
-pub extern "C" fn task3() -> f32 {
-    let (x, y) = (g!(X), g!(Y));
-    let mut total = 0.0;
-    for ray in 0..64 {
-        let (ox, oy) = (x[ray], y[ray]);
-        let ix = 1.0 / (x[ray + 64] - 15.9);
-        let iy = 1.0 / (y[ray + 64] - 15.9);
-        let mut best = 1000.0;
-        for i in 0..256 {
-            let left = (x[i + 512] - ox) * ix;
-            let right = (x[i + 512] + 0.8 - ox) * ix;
-            let top = (y[i + 512] - oy) * iy;
-            let bottom = (y[i + 512] + 0.8 - oy) * iy;
-            let enter = upper(lower(left, right), lower(top, bottom));
-            let leave = lower(upper(left, right), upper(top, bottom));
-            if enter <= leave && leave >= 0.0 && enter < best {
-                best = enter;
-            }
-        }
-        total += best;
-    }
-    total
-}
-
-#[no_mangle]
-pub extern "C" fn task4() -> f32 {
     let (x, y, z, w) = (g!(X), g!(Y), g!(Z), g!(W));
-    for i in 0..1024 {
-        z[i] = i as f32 * 0.1 + x[i] * 0.01;
-        w[i] = y[i] * 0.02;
-    }
-    for _ in 0..8 {
-        for i in 0..1023 {
-            let dx = z[i + 1] - z[i];
-            let dy = w[i + 1] - w[i];
-            let length = (dx * dx + dy * dy).sqrt() + 0.0001;
-            let pull = (length - 0.1) / length * 0.5;
-            z[i] += dx * pull;
-            w[i] += dy * pull;
-            z[i + 1] -= dx * pull;
-            w[i + 1] -= dy * pull;
-        }
-    }
-    z[512] + w[700]
-}
-
-#[no_mangle]
-pub extern "C" fn task5() -> i32 {
-    let (a, b, c) = (g!(A), g!(B), g!(C));
-    for i in 0..16384 {
-        b[i] = (a[i] >> 3) & 1;
-    }
-    let mut alive = 0;
-    for row in 1..127 {
-        for column in 1..127 {
-            let i = row * 128 + column;
-            let n = b[i - 129] + b[i - 128] + b[i - 127] + b[i - 1] + b[i + 1] + b[i + 127] + b[i + 128] + b[i + 129];
-            c[i] = (n == 3 || (n == 2 && b[i] == 1)) as i32;
-            alive += c[i];
-        }
-    }
-    alive
-}
-
-fn corner(px: i32, py: i32) -> f32 {
-    let mut h = px.wrapping_mul(374761393).wrapping_add(py.wrapping_mul(668265263));
-    h = (h ^ ((h as u32) >> 13) as i32).wrapping_mul(1274126177);
-    ((h ^ ((h as u32) >> 16) as i32) & 65535) as f32 * 0.000_015_258_789
-}
-
-#[no_mangle]
-pub extern "C" fn task6() -> f32 {
-    let z = g!(Z);
-    let mut sum = 0.0;
-    for row in 0..64usize {
-        for column in 0..64usize {
-            let (mut size, mut weight, mut value) = (0.125f32, 0.5f32, 0.0f32);
-            for _ in 0..2 {
-                let px = column as f32 * size;
-                let py = row as f32 * size;
-                let (gx, gy) = (px as i32, py as i32);
-                let fx = px - gx as f32;
-                let fy = py - gy as f32;
-                let sx = fx * fx * (3.0 - 2.0 * fx);
-                let sy = fy * fy * (3.0 - 2.0 * fy);
-                let top = corner(gx, gy) * (1.0 - sx) + corner(gx + 1, gy) * sx;
-                let low = corner(gx, gy + 1) * (1.0 - sx) + corner(gx + 1, gy + 1) * sx;
-                value += (top * (1.0 - sy) + low * sy) * weight;
-                size *= 2.0;
-                weight *= 0.5;
+    for i in 0..256 {
+        let (px, py) = (x[i], y[i]);
+        let (mut ax, mut ay, mut seen) = (0.0f32, 0.0f32, 0);
+        for j in 0..256 {
+            let dx = x[j] - px;
+            let dy = y[j] - py;
+            if dx * dx + dy * dy < 64.0 {
+                ax += dx;
+                ay += dy;
+                seen += 1;
             }
-            z[row * 64 + column] = value;
-            sum += value;
+        }
+        z[i] = ax / seen as f32;
+        w[i] = ay / seen as f32;
+    }
+    z[7] + w[200]
+}
+
+#[no_mangle]
+pub extern "C" fn task2() -> f32 {
+    let (x, w) = (g!(X), g!(W));
+    let (mut p, mut q, mut r, mut s) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    for (out, &sample) in w.iter_mut().zip(x.iter()) {
+        let first = sample * 0.0675 + p;
+        p = sample * 0.1349 + first * 1.143 + q;
+        q = sample * 0.0675 - first * 0.4128;
+        let second = first * 0.0675 + r;
+        r = first * 0.1349 + second * 1.143 + s;
+        s = first * 0.0675 - second * 0.4128;
+        *out = second;
+    }
+    w[5000] + w[16383]
+}
+
+#[no_mangle]
+pub extern "C" fn task3() -> i32 {
+    let mut sum = 0;
+    for row in 0..96 {
+        for column in 0..96 {
+            let mut u = (column - 48) as f32 * 0.03125;
+            let mut v = (row - 48) as f32 * 0.03125;
+            let mut n = 0;
+            while n < 48 && u * u + v * v < 4.0 {
+                let next = u * u - v * v - 0.745;
+                v = 2.0 * u * v + 0.113;
+                u = next;
+                n += 1;
+            }
+            sum += n;
         }
     }
     sum
 }
 
 #[no_mangle]
-pub extern "C" fn task7() -> f32 {
-    let (x, z, w) = (g!(X), g!(Z), g!(W));
-    for row in 1..127 {
-        for column in 1..127 {
-            let i = row * 128 + column;
-            let dx = x[i - 1] - x[i + 1];
-            let dy = x[i - 128] - x[i + 128];
-            let scale = 1.0 / (dx * dx + dy * dy + 4.0).sqrt();
-            z[i] = dx * scale;
-            w[i] = dy * scale;
+pub extern "C" fn task4() -> f32 {
+    let (x, y, z, w) = (g!(X), g!(Y), g!(Z), g!(W));
+    let m: [f32; 10] = core::array::from_fn(|k| x[8200 + k] * 0.1);
+    for i in 0..4096 {
+        let (px, py, pz) = (x[i], y[i], x[i + 4096]);
+        let scale = 1.0 / (px * m[8] + py * m[9] + pz + 1.0);
+        z[i] = (px * m[0] + py * m[1] + pz * m[2] + m[3]) * scale;
+        w[i] = (px * m[4] + py * m[5] + pz * m[6] + m[7]) * scale;
+    }
+    z[77] + w[4000]
+}
+
+fn find(c: &mut Ints, i: usize) -> usize {
+    let mut at = i;
+    while c[at] != at as i32 {
+        c[at] = c[c[at] as usize];
+        at = c[at] as usize;
+    }
+    at
+}
+
+fn join(c: &mut Ints, i: usize, j: usize) {
+    let p = find(c, i);
+    let q = find(c, j);
+    if p != q {
+        c[p.max(q)] = p.min(q) as i32;
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn task5() -> i32 {
+    let (a, c) = (g!(A), g!(C));
+    for i in 0..16384 {
+        c[i] = i as i32;
+    }
+    for i in 0..16384 {
+        if (a[i] & 1) != 0 {
+            if (i & 127) > 0 && (a[i - 1] & 1) != 0 {
+                join(c, i, i - 1);
+            }
+            if i >= 128 && (a[i - 128] & 1) != 0 {
+                join(c, i, i - 128);
+            }
         }
     }
-    z[5000] + w[7000]
+    let mut islands = 0;
+    for i in 0..16384 {
+        if (a[i] & 1) != 0 && c[i] == i as i32 {
+            islands += 1;
+        }
+    }
+    islands
+}
+
+#[no_mangle]
+pub extern "C" fn task6() -> i32 {
+    let (d, t) = (g!(D), g!(T));
+    for j in 0..257 {
+        d[j] = j as i32;
+    }
+    for i in 1..257 {
+        let mut corner = d[0];
+        d[0] = i as i32;
+        let letter = t[i - 1];
+        for j in 1..257 {
+            let above = d[j];
+            let change = if letter == t[511 + j] { 0 } else { 1 };
+            d[j] = (above + 1).min(d[j - 1] + 1).min(corner + change);
+            corner = above;
+        }
+    }
+    d[256]
+}
+
+fn probe(b: &Ints, key: i32) -> usize {
+    let mut slot = ((key as u32).wrapping_mul(0x9e3779b1) >> 18) as usize & 16383;
+    while b[slot] != -1 && b[slot] != key {
+        slot = (slot + 1) & 16383;
+    }
+    slot
+}
+
+#[no_mangle]
+pub extern "C" fn task7() -> i32 {
+    let (a, b, d) = (g!(A), g!(B), g!(D));
+    b.fill(-1);
+    for i in 0..8192 {
+        let key = a[i];
+        let slot = probe(b, key);
+        b[slot] = key;
+        d[slot] = i as i32;
+    }
+    let mut sum = 0i32;
+    for i in 4096..12288 {
+        let key = a[i];
+        let slot = probe(b, key);
+        if b[slot] == key {
+            sum = sum.wrapping_add(d[slot]);
+        }
+    }
+    sum
 }
 
 #[no_mangle]
 pub extern "C" fn task8() -> i32 {
-    let (a, b, c, d) = (g!(A), g!(B), g!(C), g!(D));
-    b[..4096].fill(1 << 28);
-    b[0] = 0;
-    c[0] = 0;
-    d[0] = 0;
-    let mut size = 1usize;
-    while size > 0 {
-        let cost = c[0];
-        let at = d[0];
-        size -= 1;
-        let (last_cost, last_at) = (c[size], d[size]);
-        let mut hole = 0;
-        while hole * 2 + 1 < size {
-            let mut child = hole * 2 + 1;
-            if child + 1 < size && c[child + 1] < c[child] {
-                child += 1;
-            }
-            if c[child] >= last_cost {
-                break;
-            }
-            c[hole] = c[child];
-            d[hole] = d[child];
-            hole = child;
-        }
-        c[hole] = last_cost;
-        d[hole] = last_at;
-        if cost > b[at as usize] {
-            continue;
-        }
-        for side in 0..4 {
-            let column = (at & 63) + (side == 0) as i32 - (side == 1) as i32;
-            let row = (at >> 6) + (side == 2) as i32 - (side == 3) as i32;
-            if !(0..=63).contains(&column) || !(0..=63).contains(&row) {
-                continue;
-            }
-            let next = row * 64 + column;
-            let reach = cost + 1 + (a[next as usize] & 15);
-            if reach < b[next as usize] {
-                b[next as usize] = reach;
-                let mut k = size;
-                size += 1;
-                while k > 0 && c[(k - 1) >> 1] > reach {
-                    c[k] = c[(k - 1) >> 1];
-                    d[k] = d[(k - 1) >> 1];
-                    k = (k - 1) >> 1;
+    let (d, x, y, z) = (g!(D), g!(X), g!(Y), g!(Z));
+    z.fill(1000.0);
+    d.fill(0);
+    for i in 0..64 {
+        let (ax, ay) = (x[i] * 4.0, y[i] * 4.0);
+        let (bx, by) = (ax + x[i + 64] - 16.0, ay + y[i + 64] - 16.0);
+        let (cx, cy) = (ax + x[i + 128] - 16.0, ay + y[i + 128] - 16.0);
+        let area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        if area * area > 1.0 {
+            let turn = 1.0 / area;
+            let left = (ax.min(bx).min(cx) as i32).max(0) as usize;
+            let right = (ax.max(bx).max(cx) as i32 + 1).min(128).max(0) as usize;
+            let top = (ay.min(by).min(cy) as i32).max(0) as usize;
+            let bottom = (ay.max(by).max(cy) as i32 + 1).min(128).max(0) as usize;
+            for row in top..bottom {
+                for column in left..right {
+                    let px = column as i32 as f32 + 0.5;
+                    let py = row as i32 as f32 + 0.5;
+                    let u = ((cx - bx) * (py - by) - (cy - by) * (px - bx)) * turn;
+                    let v = ((ax - cx) * (py - cy) - (ay - cy) * (px - cx)) * turn;
+                    let s = 1.0 - u - v;
+                    if u >= 0.0 && v >= 0.0 && s >= 0.0 {
+                        let depth = u * x[i + 192] + v * x[i + 256] + s * x[i + 320];
+                        let at = row * 128 + column;
+                        if depth < z[at] {
+                            z[at] = depth;
+                            d[at] = i as i32 + 1;
+                        }
+                    }
                 }
-                c[k] = reach;
-                d[k] = next;
             }
         }
     }
-    b[4095]
+    d.iter().sum()
+}
+
+fn tie(z: &mut Reals, w: &mut Reals, i: usize, j: usize) {
+    let dx = z[j] - z[i];
+    let dy = w[j] - w[i];
+    let far = (dx * dx + dy * dy).sqrt() + 0.0001;
+    let pull = (far - 1.0) / far * 0.5;
+    z[i] += dx * pull;
+    w[i] += dy * pull;
+    z[j] -= dx * pull;
+    w[j] -= dy * pull;
 }
 
 #[no_mangle]
 pub extern "C" fn task9() -> f32 {
     let (x, y, z, w) = (g!(X), g!(Y), g!(Z), g!(W));
-    let (c0, s0, c1, s1) = (0.96f32, 0.28f32, 0.6f32, 0.8f32);
-    for i in 0..4096 {
-        let (px, py) = (x[i], y[i]);
-        let k = x[i + 4096] * 0.03125;
-        let ax = px * c0 - py * s0 + 1.5;
-        let ay = px * s0 + py * c0 - 0.5;
-        let bx = px * c1 - py * s1 - 2.0;
-        let by = px * s1 + py * c1 + 1.0;
-        z[i] = ax + (bx - ax) * k;
-        w[i] = ay + (by - ay) * k;
+    for i in 0..2048 {
+        z[i] = (i & 63) as i32 as f32 + x[i] * 0.02;
+        w[i] = (i >> 6) as i32 as f32 + y[i] * 0.02;
     }
-    z[77] + w[3000]
+    for _ in 0..4 {
+        for row in 0..32 {
+            for column in 0..63 {
+                tie(z, w, row * 64 + column, row * 64 + column + 1);
+            }
+        }
+        for row in 0..31 {
+            for column in 0..64 {
+                tie(z, w, row * 64 + column, row * 64 + column + 64);
+            }
+        }
+    }
+    z[1000] + w[2000]
 }
 
 #[no_mangle]
 pub extern "C" fn task10() -> i32 {
-    let (t, u) = (g!(T), g!(U));
-    let mut out = 0usize;
-    let mut i = 0usize;
-    while i < 16384 {
-        let v = t[i];
-        let mut n = 1usize;
-        while n < 255 && i + n < 16384 && t[i + n] == v {
-            n += 1;
+    let (d, t) = (g!(D), g!(T));
+    d[..1024].fill(0);
+    let (mut hash, mut length, mut words) = (5381i32, 0, 0);
+    for &letter in t.iter() {
+        if letter < 4 {
+            if length > 0 {
+                d[(hash & 1023) as usize] += 1;
+                words += 1;
+            }
+            hash = 5381;
+            length = 0;
+        } else {
+            hash = hash.wrapping_mul(33) ^ letter as i32;
+            length += 1;
         }
-        u[out] = n as u8;
-        u[out + 1] = v;
-        out += 2;
-        i += n;
     }
-    let mut at = 0i32;
-    let mut sum = 0i32;
-    for k in 0..out >> 1 {
-        let n = u[k * 2] as i32;
-        let v = u[k * 2 + 1] as i32;
-        for _ in 0..n {
-            sum = sum.wrapping_mul(31).wrapping_add(v);
-        }
-        at += n;
+    let mut most = 0;
+    for i in 0..1024 {
+        most = most.max(d[i]);
     }
-    sum ^ at ^ out as i32
+    words * 1000 + most
 }
 
 #[no_mangle]
-pub extern "C" fn task11() -> i32 {
-    let (d, t) = (g!(D), g!(T));
-    for i in 0..256 {
-        let mut v = i as u32;
-        for _ in 0..8 {
-            v = (v >> 1) ^ (0xEDB8_8320 & (v & 1).wrapping_neg());
+pub extern "C" fn task11() -> f32 {
+    let (x, y) = (g!(X), g!(Y));
+    let mut total = 0.0f32;
+    for row in 0..32 {
+        for column in 0..64 {
+            let u = (column - 32) as f32 * 0.03125;
+            let v = (16 - row) as f32 * 0.03125;
+            let k = 1.0 / (u * u + v * v + 1.0).sqrt();
+            let mut far = 0.0f32;
+            for _ in 0..32 {
+                let px = u * k * far;
+                let py = v * k * far + 1.0;
+                let pz = k * far;
+                let mut near = py;
+                for ball in 0..6 {
+                    let dx = px - x[ball] * 0.25 + 4.0;
+                    let dy = py - 1.0;
+                    let dz = pz - y[ball] * 0.25 - 3.0;
+                    let gap = (dx * dx + dy * dy + dz * dz).sqrt() - 0.8;
+                    if gap < near {
+                        near = gap;
+                    }
+                }
+                if near < 0.001 || far > 20.0 {
+                    break;
+                }
+                far += near;
+            }
+            total += far;
         }
-        d[i] = v as i32;
     }
-    let mut crc = -1i32;
-    for i in 0..16384 {
-        crc = d[((crc ^ t[i] as i32) & 255) as usize] ^ ((crc as u32) >> 8) as i32;
-    }
-    crc ^ -1
+    total
 }

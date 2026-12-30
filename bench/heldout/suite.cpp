@@ -3,248 +3,261 @@
 using byte = unsigned char;
 static int a[16384], b[16384], c[16384], d[16384];
 static float x[16384], y[16384], z[16384], w[16384];
-static byte t[16384], u[32768];
+static byte t[16384];
 template <class N> static inline N lower(N p, N q) { return q < p ? q : p; }
 template <class N> static inline N upper(N p, N q) { return p < q ? q : p; }
+static inline float root(float v) { return __builtin_sqrtf(v); }
 
 TASK void *place(int i) { return i == 0 ? (void *)a : i == 1 ? (void *)x : i == 2 ? (void *)y : (void *)t; }
 
+static void sift(int start, int size) {
+    int value = b[start], at = start;
+    while (at * 2 + 1 < size) {
+        int child = at * 2 + 1;
+        if (child + 1 < size && b[child + 1] > b[child]) child++;
+        if (b[child] <= value) break;
+        b[at] = b[child];
+        at = child;
+    }
+    b[at] = value;
+}
+
 TASK int task0() {
-    int tail = 0;
-    for (int i = 0; i < 16384; i++) b[i] = 0;
-    for (int i = 0; i < 24; i++) {
-        int at = a[i] & 16383;
-        b[at] = 24;
-        c[tail++] = at;
+    for (int i = 0; i < 4096; i++) b[i] = a[i];
+    for (int i = 2047; i >= 0; i--) sift(i, 4096);
+    for (int last = 4095; last > 0; last--) {
+        int top = b[0];
+        b[0] = b[last];
+        b[last] = top;
+        sift(0, last);
     }
-    int head = 0;
-    while (head < tail) {
-        int at = c[head++ & 16383];
-        int light = b[at] - 1;
-        if (light > 0) {
-            int column = at & 127;
-            auto visit = [&](int next) {
-                if ((a[next] & 7) != 0 && b[next] < light) {
-                    b[next] = light;
-                    c[tail++ & 16383] = next;
-                }
-            };
-            if (column > 0) visit(at - 1);
-            if (column < 127) visit(at + 1);
-            if (at >= 128) visit(at - 128);
-            if (at < 16256) visit(at + 128);
-        }
-    }
-    int sum = 0;
-    for (int i = 0; i < 16384; i++) sum += b[i];
-    return sum;
+    return b[0] ^ (b[1000] * 3) ^ b[4095];
 }
 
 TASK float task1() {
-    for (int row = 0; row < 128; row++)
-        for (int column = 2; column < 126; column++) {
-            int i = row * 128 + column;
-            z[i] = x[i - 2] * 0.0625f + x[i - 1] * 0.25f + x[i] * 0.375f + x[i + 1] * 0.25f + x[i + 2] * 0.0625f;
-        }
-    for (int row = 2; row < 126; row++)
-        for (int column = 2; column < 126; column++) {
-            int i = row * 128 + column;
-            w[i] = z[i - 256] * 0.0625f + z[i - 128] * 0.25f + z[i] * 0.375f + z[i + 128] * 0.25f + z[i + 256] * 0.0625f;
-        }
-    return w[4200] + w[9000];
-}
-
-TASK int task2() {
-    for (int i = 0; i < 1024; i++) b[i] = -1;
-    for (int i = 0; i < 2048; i++) {
-        int cell = ((int)y[i] & 31) * 32 + ((int)x[i] & 31);
-        c[i] = b[cell];
-        b[cell] = i;
-    }
-    int hits = 0;
-    for (int i = 0; i < 2048; i++) {
-        int column = (int)x[i] & 31, row = (int)y[i] & 31;
-        for (int r = upper(row - 1, 0); r < lower(row + 2, 32); r++)
-            for (int q = upper(column - 1, 0); q < lower(column + 2, 32); q++)
-                for (int j = b[r * 32 + q]; j > i; j = c[j]) {
-                    float dx = x[i] - x[j], dy = y[i] - y[j];
-                    if (dx * dx + dy * dy < 0.16f) hits++;
-                }
-    }
-    return hits;
-}
-
-TASK float task3() {
-    float total = 0;
-    for (int ray = 0; ray < 64; ray++) {
-        float ox = x[ray], oy = y[ray];
-        float ix = 1.0f / (x[ray + 64] - 15.9f), iy = 1.0f / (y[ray + 64] - 15.9f);
-        float best = 1000;
-        for (int i = 0; i < 256; i++) {
-            float left = (x[i + 512] - ox) * ix, right = (x[i + 512] + 0.8f - ox) * ix;
-            float top = (y[i + 512] - oy) * iy, bottom = (y[i + 512] + 0.8f - oy) * iy;
-            float enter = upper(lower(left, right), lower(top, bottom));
-            float leave = lower(upper(left, right), upper(top, bottom));
-            if (enter <= leave && leave >= 0 && enter < best) best = enter;
-        }
-        total += best;
-    }
-    return total;
-}
-
-TASK float task4() {
-    for (int i = 0; i < 1024; i++) {
-        z[i] = (float)i * 0.1f + x[i] * 0.01f;
-        w[i] = y[i] * 0.02f;
-    }
-    for (int k = 0; k < 8; k++)
-        for (int i = 0; i < 1023; i++) {
-            float dx = z[i + 1] - z[i], dy = w[i + 1] - w[i];
-            float length = __builtin_sqrtf(dx * dx + dy * dy) + 0.0001f;
-            float pull = (length - 0.1f) / length * 0.5f;
-            z[i] += dx * pull;
-            w[i] += dy * pull;
-            z[i + 1] -= dx * pull;
-            w[i + 1] -= dy * pull;
-        }
-    return z[512] + w[700];
-}
-
-TASK int task5() {
-    for (int i = 0; i < 16384; i++) b[i] = (a[i] >> 3) & 1;
-    int alive = 0;
-    for (int row = 1; row < 127; row++)
-        for (int column = 1; column < 127; column++) {
-            int i = row * 128 + column;
-            int n = b[i - 129] + b[i - 128] + b[i - 127] + b[i - 1] + b[i + 1] + b[i + 127] + b[i + 128] + b[i + 129];
-            c[i] = n == 3 || (n == 2 && b[i] == 1);
-            alive += c[i];
-        }
-    return alive;
-}
-
-static float corner(int px, int py) {
-    unsigned h = (unsigned)px * 374761393u + (unsigned)py * 668265263u;
-    h = (h ^ (h >> 13)) * 1274126177u;
-    return (float)((h ^ (h >> 16)) & 65535) * 0.0000152587890625f;
-}
-
-TASK float task6() {
-    float sum = 0;
-    for (int row = 0; row < 64; row++)
-        for (int column = 0; column < 64; column++) {
-            float size = 0.125f, weight = 0.5f, value = 0;
-            for (int k = 0; k < 2; k++) {
-                float px = (float)column * size, py = (float)row * size;
-                int gx = (int)px, gy = (int)py;
-                float fx = px - (float)gx, fy = py - (float)gy;
-                float sx = fx * fx * (3.0f - 2.0f * fx), sy = fy * fy * (3.0f - 2.0f * fy);
-                float top = corner(gx, gy) * (1.0f - sx) + corner(gx + 1, gy) * sx;
-                float low = corner(gx, gy + 1) * (1.0f - sx) + corner(gx + 1, gy + 1) * sx;
-                value += (top * (1.0f - sy) + low * sy) * weight;
-                size *= 2.0f;
-                weight *= 0.5f;
+    for (int i = 0; i < 256; i++) {
+        float px = x[i], py = y[i], ax = 0, ay = 0;
+        int seen = 0;
+        for (int j = 0; j < 256; j++) {
+            float dx = x[j] - px, dy = y[j] - py;
+            if (dx * dx + dy * dy < 64.0f) {
+                ax += dx;
+                ay += dy;
+                seen++;
             }
-            z[row * 64 + column] = value;
-            sum += value;
+        }
+        z[i] = ax / (float)seen;
+        w[i] = ay / (float)seen;
+    }
+    return z[7] + w[200];
+}
+
+TASK float task2() {
+    float p = 0, q = 0, r = 0, s = 0;
+    for (int i = 0; i < 16384; i++) {
+        float sample = x[i];
+        float first = sample * 0.0675f + p;
+        p = sample * 0.1349f + first * 1.143f + q;
+        q = sample * 0.0675f - first * 0.4128f;
+        float second = first * 0.0675f + r;
+        r = first * 0.1349f + second * 1.143f + s;
+        s = first * 0.0675f - second * 0.4128f;
+        w[i] = second;
+    }
+    return w[5000] + w[16383];
+}
+
+TASK int task3() {
+    int sum = 0;
+    for (int row = 0; row < 96; row++)
+        for (int column = 0; column < 96; column++) {
+            float u = (float)(column - 48) * 0.03125f, v = (float)(row - 48) * 0.03125f;
+            int n = 0;
+            while (n < 48 && u * u + v * v < 4.0f) {
+                float next = u * u - v * v - 0.745f;
+                v = 2.0f * u * v + 0.113f;
+                u = next;
+                n++;
+            }
+            sum += n;
         }
     return sum;
 }
 
-TASK float task7() {
-    for (int row = 1; row < 127; row++)
-        for (int column = 1; column < 127; column++) {
-            int i = row * 128 + column;
-            float dx = x[i - 1] - x[i + 1], dy = x[i - 128] - x[i + 128];
-            float scale = 1.0f / __builtin_sqrtf(dx * dx + dy * dy + 4.0f);
-            z[i] = dx * scale;
-            w[i] = dy * scale;
+TASK float task4() {
+    float m[10];
+    for (int k = 0; k < 10; k++) m[k] = x[8200 + k] * 0.1f;
+    for (int i = 0; i < 4096; i++) {
+        float px = x[i], py = y[i], pz = x[i + 4096];
+        float scale = 1.0f / (px * m[8] + py * m[9] + pz + 1.0f);
+        z[i] = (px * m[0] + py * m[1] + pz * m[2] + m[3]) * scale;
+        w[i] = (px * m[4] + py * m[5] + pz * m[6] + m[7]) * scale;
+    }
+    return z[77] + w[4000];
+}
+
+static int find(int at) {
+    while (c[at] != at) {
+        c[at] = c[c[at]];
+        at = c[at];
+    }
+    return at;
+}
+
+static void join(int i, int j) {
+    int p = find(i), q = find(j);
+    if (p != q) c[upper(p, q)] = lower(p, q);
+}
+
+TASK int task5() {
+    for (int i = 0; i < 16384; i++) c[i] = i;
+    for (int i = 0; i < 16384; i++)
+        if (a[i] & 1) {
+            if ((i & 127) > 0 && (a[i - 1] & 1)) join(i, i - 1);
+            if (i >= 128 && (a[i - 128] & 1)) join(i, i - 128);
         }
-    return z[5000] + w[7000];
+    int islands = 0;
+    for (int i = 0; i < 16384; i++)
+        if ((a[i] & 1) && c[i] == i) islands++;
+    return islands;
+}
+
+TASK int task6() {
+    for (int j = 0; j < 257; j++) d[j] = j;
+    for (int i = 1; i < 257; i++) {
+        int corner = d[0];
+        d[0] = i;
+        byte letter = t[i - 1];
+        for (int j = 1; j < 257; j++) {
+            int above = d[j], change = letter == t[511 + j] ? 0 : 1;
+            d[j] = lower(lower(above + 1, d[j - 1] + 1), corner + change);
+            corner = above;
+        }
+    }
+    return d[256];
+}
+
+static int probe(int key) {
+    int slot = (int)(((unsigned)key * 0x9e3779b1u) >> 18) & 16383;
+    while (b[slot] != -1 && b[slot] != key) slot = (slot + 1) & 16383;
+    return slot;
+}
+
+TASK int task7() {
+    for (int i = 0; i < 16384; i++) b[i] = -1;
+    for (int i = 0; i < 8192; i++) {
+        int key = a[i], slot = probe(key);
+        b[slot] = key;
+        d[slot] = i;
+    }
+    int sum = 0;
+    for (int i = 4096; i < 12288; i++) {
+        int key = a[i], slot = probe(key);
+        if (b[slot] == key) sum += d[slot];
+    }
+    return sum;
 }
 
 TASK int task8() {
-    for (int i = 0; i < 4096; i++) b[i] = 1 << 28;
-    b[0] = c[0] = d[0] = 0;
-    int size = 1;
-    while (size > 0) {
-        int cost = c[0], at = d[0];
-        size--;
-        int lastCost = c[size], lastAt = d[size], hole = 0;
-        while (hole * 2 + 1 < size) {
-            int child = hole * 2 + 1;
-            if (child + 1 < size && c[child + 1] < c[child]) child++;
-            if (c[child] >= lastCost) break;
-            c[hole] = c[child];
-            d[hole] = d[child];
-            hole = child;
-        }
-        c[hole] = lastCost;
-        d[hole] = lastAt;
-        if (cost > b[at]) continue;
-        for (int side = 0; side < 4; side++) {
-            int column = (at & 63) + (side == 0) - (side == 1);
-            int row = (at >> 6) + (side == 2) - (side == 3);
-            if (column < 0 || column > 63 || row < 0 || row > 63) continue;
-            int next = row * 64 + column;
-            int reach = cost + 1 + (a[next] & 15);
-            if (reach < b[next]) {
-                b[next] = reach;
-                int k = size++;
-                while (k > 0 && c[(k - 1) >> 1] > reach) {
-                    c[k] = c[(k - 1) >> 1];
-                    d[k] = d[(k - 1) >> 1];
-                    k = (k - 1) >> 1;
+    for (int i = 0; i < 16384; i++) {
+        z[i] = 1000.0f;
+        d[i] = 0;
+    }
+    for (int i = 0; i < 64; i++) {
+        float ax = x[i] * 4.0f, ay = y[i] * 4.0f;
+        float bx = ax + x[i + 64] - 16.0f, by = ay + y[i + 64] - 16.0f;
+        float cx = ax + x[i + 128] - 16.0f, cy = ay + y[i + 128] - 16.0f;
+        float area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        if (area * area > 1.0f) {
+            float turn = 1.0f / area;
+            int left = upper((int)lower(lower(ax, bx), cx), 0), right = lower((int)upper(upper(ax, bx), cx) + 1, 128);
+            int top = upper((int)lower(lower(ay, by), cy), 0), bottom = lower((int)upper(upper(ay, by), cy) + 1, 128);
+            for (int row = top; row < bottom; row++)
+                for (int column = left; column < right; column++) {
+                    float px = (float)column + 0.5f, py = (float)row + 0.5f;
+                    float u = ((cx - bx) * (py - by) - (cy - by) * (px - bx)) * turn;
+                    float v = ((ax - cx) * (py - cy) - (ay - cy) * (px - cx)) * turn;
+                    float s = 1.0f - u - v;
+                    if (u >= 0 && v >= 0 && s >= 0) {
+                        float depth = u * x[i + 192] + v * x[i + 256] + s * x[i + 320];
+                        int at = row * 128 + column;
+                        if (depth < z[at]) {
+                            z[at] = depth;
+                            d[at] = i + 1;
+                        }
+                    }
                 }
-                c[k] = reach;
-                d[k] = next;
-            }
         }
     }
-    return b[4095];
+    int sum = 0;
+    for (int i = 0; i < 16384; i++) sum += d[i];
+    return sum;
+}
+
+static inline void tie(int i, int j) {
+    float dx = z[j] - z[i], dy = w[j] - w[i];
+    float far = root(dx * dx + dy * dy) + 0.0001f;
+    float pull = (far - 1.0f) / far * 0.5f;
+    z[i] += dx * pull;
+    w[i] += dy * pull;
+    z[j] -= dx * pull;
+    w[j] -= dy * pull;
 }
 
 TASK float task9() {
-    const float c0 = 0.96f, s0 = 0.28f, c1 = 0.6f, s1 = 0.8f;
-    for (int i = 0; i < 4096; i++) {
-        float px = x[i], py = y[i], k = x[i + 4096] * 0.03125f;
-        float ax = px * c0 - py * s0 + 1.5f, ay = px * s0 + py * c0 - 0.5f;
-        float bx = px * c1 - py * s1 - 2.0f, by = px * s1 + py * c1 + 1.0f;
-        z[i] = ax + (bx - ax) * k;
-        w[i] = ay + (by - ay) * k;
+    for (int i = 0; i < 2048; i++) {
+        z[i] = (float)(i & 63) + x[i] * 0.02f;
+        w[i] = (float)(i >> 6) + y[i] * 0.02f;
     }
-    return z[77] + w[3000];
+    for (int pass = 0; pass < 4; pass++) {
+        for (int row = 0; row < 32; row++)
+            for (int column = 0; column < 63; column++) tie(row * 64 + column, row * 64 + column + 1);
+        for (int row = 0; row < 31; row++)
+            for (int column = 0; column < 64; column++) tie(row * 64 + column, row * 64 + column + 64);
+    }
+    return z[1000] + w[2000];
 }
 
 TASK int task10() {
-    int out = 0, i = 0;
-    while (i < 16384) {
-        byte v = t[i];
-        int n = 1;
-        while (n < 255 && i + n < 16384 && t[i + n] == v) n++;
-        u[out] = (byte)n;
-        u[out + 1] = v;
-        out += 2;
-        i += n;
+    for (int i = 0; i < 1024; i++) d[i] = 0;
+    unsigned hash = 5381;
+    int length = 0, words = 0;
+    for (int i = 0; i < 16384; i++) {
+        byte letter = t[i];
+        if (letter < 4) {
+            if (length > 0) {
+                d[hash & 1023]++;
+                words++;
+            }
+            hash = 5381;
+            length = 0;
+        } else {
+            hash = (hash * 33) ^ letter;
+            length++;
+        }
     }
-    int at = 0;
-    unsigned sum = 0;
-    for (int k = 0; k < out >> 1; k++) {
-        int n = u[k * 2];
-        unsigned v = u[k * 2 + 1];
-        for (int j = 0; j < n; j++) sum = sum * 31 + v;
-        at += n;
-    }
-    return (int)sum ^ at ^ out;
+    int most = 0;
+    for (int i = 0; i < 1024; i++) most = upper(most, d[i]);
+    return words * 1000 + most;
 }
 
-TASK int task11() {
-    for (int i = 0; i < 256; i++) {
-        unsigned v = (unsigned)i;
-        for (int k = 0; k < 8; k++) v = (v >> 1) ^ (0xEDB88320u & -(v & 1));
-        d[i] = (int)v;
-    }
-    unsigned crc = ~0u;
-    for (int i = 0; i < 16384; i++) crc = (unsigned)d[(crc ^ t[i]) & 255] ^ (crc >> 8);
-    return (int)~crc;
+TASK float task11() {
+    float total = 0;
+    for (int row = 0; row < 32; row++)
+        for (int column = 0; column < 64; column++) {
+            float u = (float)(column - 32) * 0.03125f, v = (float)(16 - row) * 0.03125f;
+            float k = 1.0f / root(u * u + v * v + 1.0f), far = 0;
+            for (int s = 0; s < 32; s++) {
+                float px = u * k * far, py = v * k * far + 1.0f, pz = k * far, near = py;
+                for (int ball = 0; ball < 6; ball++) {
+                    float dx = px - x[ball] * 0.25f + 4.0f, dy = py - 1.0f, dz = pz - y[ball] * 0.25f - 3.0f;
+                    float gap = root(dx * dx + dy * dy + dz * dz) - 0.8f;
+                    if (gap < near) near = gap;
+                }
+                if (near < 0.001f || far > 20.0f) break;
+                far += near;
+            }
+            total += far;
+        }
+    return total;
 }

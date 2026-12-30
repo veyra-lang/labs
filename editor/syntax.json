@@ -52,7 +52,7 @@
     },
     {
       "name": "keyword.control.veyra",
-      "match": "\\b(?:curve|scratch)(?=\\s+[\\p{L}_])"
+      "match": "\\b(?:curve|scratch|struct|enum|module|import)(?=\\s+[\\p{L}_])"
     },
     {
       "name": "storage.modifier.veyra",
@@ -60,7 +60,7 @@
     },
     {
       "name": "keyword.control.veyra",
-      "match": "\\b(samples(?=\\s*\\()|seed(?=\\s*:)|chunk(?=\\s+\\d)|limit(?=\\s+\\d))"
+      "match": "\\b(samples(?=\\s*\\()|seed(?=\\s*:)|chunk(?=\\s+\\d)|limit(?=\\s+\\d)|flow(?=\\s+[\\p{L}_])|mut(?=\\s+[\\p{L}_][\\w]*\\s*\\[)|as(?=\\s+[\\p{L}_]))"
     },
     {
       "name": "keyword.control.veyra",
@@ -72,7 +72,7 @@
     },
     {
       "name": "keyword.operator.veyra",
-      "match": ">>>=|>>>|<<=|>>=|\\.\\.=|=>|->|\\.\\.|\\|>|\\|\\||&&|==|!=|>=|<=|<<|>>|[+*/%^&|=-]=?|[!<>?~]"
+      "match": "[+*-]%=?|>>>=|>>>|<<=|>>=|\\.\\.=|=>|->|\\.\\.|\\|>|\\|\\||&&|==|!=|>=|<=|<<|>>|[+*/%^&|=-]=?|[!<>?~]"
     }
   ],
   "repository": {

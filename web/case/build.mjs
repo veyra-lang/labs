@@ -1,12 +1,13 @@
 import { page, html, code, number, size, repo, file } from '../site/base.mjs'
 import { text } from '../../tools/build.mjs'
 import { verifyDemoEvidence } from '../../tools/demo-evidence.mjs'
-import { highlightFor } from '../../gallery/highlights.mjs'
+import { focusFile, highlightFor } from '../../gallery/highlights.mjs'
 import { veyraCode } from '../lab/highlight.mjs'
 import { catalog } from '../../gallery/catalog.mjs'
 import { describeTrial, timeLabel } from '../../gallery/measure.mjs'
 import { notes } from '../../gallery/notes.mjs'
 import { studies } from '../../gallery/studies.mjs'
+import { readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const styles = `.case{padding:42px 0 75px}.trail{display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:12px;margin-bottom:37px}.case .top{display:grid;grid-template-columns:42% 56%;gap:2%;align-items:center;margin-bottom:52px}.case .top img{width:100%;height:auto;border-radius:4px}.case .top h1{font-size:clamp(48px,5vw,81px)}.case .intro{max-width:38ch}.case .top .row{margin-top:22px;gap:23px}
@@ -63,8 +64,15 @@ export function buildCases(projects = JSON.parse(text('docs/projects/list.json')
       ['With optimisations', s.optimized, trial.close ? '#51675b' : '#1f6855'],
       ['Without optimisations', s.scalar, '#807f75'],
     ]
-    const entryFile = meta.id === 'play' ? 'game/policy.vey' : 'gallery/' + meta.id + '/sim.vey'
-    const focus = highlightFor(meta.id, text(entryFile))
+    const folder = meta.id === 'play' ? 'game' : 'gallery/' + meta.id
+    const main = folder + (meta.id === 'play' ? '/policy.vey' : '/sim.vey')
+    const others = readdirSync(folder)
+      .map(name => folder + '/' + name)
+      .filter(path => path.endsWith('.vey') && path !== main)
+    const inMain = highlightFor(meta.id, text(main), false)
+    const { path: entryFile, focus } = inMain
+      ? { path: main, focus: inMain }
+      : focusFile(meta.id, others, text)
     const start = focus.start + 1
     const end = start + focus.count - 1
     const excerpt = `<section class="focus"><h2>${html(focus.title)}</h2><p>${html(focus.explanation)}</p>

@@ -1,0 +1,347 @@
+// Twelve small programs from games and tools. The compiler was frozen before
+// they were written. Rust and C++ hold the same algorithms.
+buffer a: int[16384]
+buffer b: int[16384]
+buffer c: int[16384]
+buffer d: int[16384]
+buffer x: real[16384]
+buffer y: real[16384]
+buffer z: real[16384]
+buffer w: real[16384]
+buffer t: byte[16384]
+buffer u: byte[32768]
+
+// Light spreads from 24 lamps over a 128 by 128 map of walls.
+pub fn task0() -> int {
+    var tail = 0
+    for i in 0..16384 {
+        b[i] = 0
+    }
+    for i in 0..24 {
+        let at = a[i] & 16383
+        b[at] = 24
+        c[tail] = at
+        tail += 1
+    }
+    var head = 0
+    while head < tail {
+        let at = c[head & 16383]
+        head += 1
+        let light = b[at] - 1
+        if light > 0 {
+            let column = at & 127
+            if column > 0 && (a[at - 1] & 7) != 0 && b[at - 1] < light {
+                b[at - 1] = light
+                c[tail & 16383] = at - 1
+                tail += 1
+            }
+            if column < 127 && (a[at + 1] & 7) != 0 && b[at + 1] < light {
+                b[at + 1] = light
+                c[tail & 16383] = at + 1
+                tail += 1
+            }
+            if at >= 128 && (a[at - 128] & 7) != 0 && b[at - 128] < light {
+                b[at - 128] = light
+                c[tail & 16383] = at - 128
+                tail += 1
+            }
+            if at < 16256 && (a[at + 128] & 7) != 0 && b[at + 128] < light {
+                b[at + 128] = light
+                c[tail & 16383] = at + 128
+                tail += 1
+            }
+        }
+    }
+    var sum = 0
+    for i in 0..16384 {
+        sum += b[i]
+    }
+    return sum
+}
+
+// Blur a 128 by 128 picture along its rows, then along its columns.
+pub fn task1() -> real {
+    for row in 0..128 {
+        for column in 2..126 {
+            let i = row * 128 + column
+            z[i] = x[i - 2] * 0.0625 + x[i - 1] * 0.25 +
+                x[i] * 0.375 + x[i + 1] * 0.25 + x[i + 2] * 0.0625
+        }
+    }
+    for row in 2..126 {
+        for column in 2..126 {
+            let i = row * 128 + column
+            w[i] = z[i - 256] * 0.0625 + z[i - 128] * 0.25 +
+                z[i] * 0.375 + z[i + 128] * 0.25 + z[i + 256] * 0.0625
+        }
+    }
+    return w[4200] + w[9000]
+}
+
+// Count touching discs with a grid of linked cells.
+pub fn task2() -> int {
+    for i in 0..1024 {
+        b[i] = -1
+    }
+    for i in 0..2048 {
+        let cell = (int(y[i]) & 31) * 32 + (int(x[i]) & 31)
+        c[i] = b[cell]
+        b[cell] = i
+    }
+    var hits = 0
+    for i in 0..2048 {
+        let column = int(x[i]) & 31
+        let row = int(y[i]) & 31
+        for r in max(row - 1, 0)..min(row + 2, 32) {
+            for q in max(column - 1, 0)..min(column + 2, 32) {
+                var j = b[r * 32 + q]
+                while j > i {
+                    let dx = x[i] - x[j]
+                    let dy = y[i] - y[j]
+                    if dx * dx + dy * dy < 0.16 {
+                        hits += 1
+                    }
+                    j = c[j]
+                }
+            }
+        }
+    }
+    return hits
+}
+
+// Send 64 rays through 256 boxes and keep the nearest entry.
+pub fn task3() -> real {
+    var total = 0.0
+    for ray in 0..64 {
+        let ox = x[ray]
+        let oy = y[ray]
+        let ix = 1.0 / (x[ray + 64] - 15.9)
+        let iy = 1.0 / (y[ray + 64] - 15.9)
+        var best = 1000.0
+        for i in 0..256 {
+            let left = (x[i + 512] - ox) * ix
+            let right = (x[i + 512] + 0.8 - ox) * ix
+            let top = (y[i + 512] - oy) * iy
+            let bottom = (y[i + 512] + 0.8 - oy) * iy
+            let enter = max(min(left, right), min(top, bottom))
+            let leave = min(max(left, right), max(top, bottom))
+            if enter <= leave && leave >= 0.0 && enter < best {
+                best = enter
+            }
+        }
+        total += best
+    }
+    return total
+}
+
+// Relax a rope of 1,024 knots eight times.
+pub fn task4() -> real {
+    for i in 0..1024 {
+        z[i] = real(i) * 0.1 + x[i] * 0.01
+        w[i] = y[i] * 0.02
+    }
+    repeat 8 {
+        for i in 0..1023 {
+            let dx = z[i + 1] - z[i]
+            let dy = w[i + 1] - w[i]
+            let length = sqrt(dx * dx + dy * dy) + 0.0001
+            let pull = (length - 0.1) / length * 0.5
+            z[i] += dx * pull
+            w[i] += dy * pull
+            z[i + 1] -= dx * pull
+            w[i + 1] -= dy * pull
+        }
+    }
+    return z[512] + w[700]
+}
+
+// One generation of Life on 128 by 128 cells.
+pub fn task5() -> int {
+    for i in 0..16384 {
+        b[i] = (a[i] >> 3) & 1
+    }
+    var alive = 0
+    for row in 1..127 {
+        for column in 1..127 {
+            let i = row * 128 + column
+            let n = b[i - 129] + b[i - 128] + b[i - 127] + b[i - 1] +
+                b[i + 1] + b[i + 127] + b[i + 128] + b[i + 129]
+            c[i] = int(n == 3 || (n == 2 && b[i] == 1))
+            alive += c[i]
+        }
+    }
+    return alive
+}
+
+fn corner(px: int, py: int) -> real {
+    var h = px * 374761393 + py * 668265263
+    h = (h ^ (h >>> 13)) * 1274126177
+    return real((h ^ (h >>> 16)) & 65535) * 0.0000152587890625
+}
+
+// Two octaves of value noise for a 64 by 64 tile.
+pub fn task6() -> real {
+    var sum = 0.0
+    for row in 0..64 {
+        for column in 0..64 {
+            var size = 0.125
+            var weight = 0.5
+            var value = 0.0
+            repeat 2 {
+                let px = real(column) * size
+                let py = real(row) * size
+                let gx = int(px)
+                let gy = int(py)
+                let fx = px - real(gx)
+                let fy = py - real(gy)
+                let sx = fx * fx * (3.0 - 2.0 * fx)
+                let sy = fy * fy * (3.0 - 2.0 * fy)
+                let top = corner(gx, gy) * (1.0 - sx) + corner(gx + 1, gy) * sx
+                let low = corner(gx, gy + 1) * (1.0 - sx) + corner(gx + 1, gy + 1) * sx
+                value += (top * (1.0 - sy) + low * sy) * weight
+                size *= 2.0
+                weight *= 0.5
+            }
+            z[row * 64 + column] = value
+            sum += value
+        }
+    }
+    return sum
+}
+
+// Normals of a 128 by 128 height map.
+pub fn task7() -> real {
+    for row in 1..127 {
+        for column in 1..127 {
+            let i = row * 128 + column
+            let dx = x[i - 1] - x[i + 1]
+            let dy = x[i - 128] - x[i + 128]
+            let scale = 1.0 / sqrt(dx * dx + dy * dy + 4.0)
+            z[i] = dx * scale
+            w[i] = dy * scale
+        }
+    }
+    return z[5000] + w[7000]
+}
+
+// Shortest way over a 64 by 64 map with a binary heap.
+pub fn task8() -> int {
+    for i in 0..4096 {
+        b[i] = 1 << 28
+    }
+    b[0] = 0
+    c[0] = 0
+    d[0] = 0
+    var size = 1
+    while size > 0 {
+        let cost = c[0]
+        let at = d[0]
+        size -= 1
+        let lastCost = c[size]
+        let lastAt = d[size]
+        var hole = 0
+        while hole * 2 + 1 < size {
+            var child = hole * 2 + 1
+            if child + 1 < size && c[child + 1] < c[child] {
+                child += 1
+            }
+            if c[child] >= lastCost {
+                break
+            }
+            c[hole] = c[child]
+            d[hole] = d[child]
+            hole = child
+        }
+        c[hole] = lastCost
+        d[hole] = lastAt
+        if cost > b[at] {
+            continue
+        }
+        for side in 0..4 {
+            let column = (at & 63) + int(side == 0) - int(side == 1)
+            let row = (at >> 6) + int(side == 2) - int(side == 3)
+            if column < 0 || column > 63 || row < 0 || row > 63 {
+                continue
+            }
+            let next = row * 64 + column
+            let reach = cost + 1 + (a[next] & 15)
+            if reach < b[next] {
+                b[next] = reach
+                var k = size
+                size += 1
+                while k > 0 && c[(k - 1) >> 1] > reach {
+                    c[k] = c[(k - 1) >> 1]
+                    d[k] = d[(k - 1) >> 1]
+                    k = (k - 1) >> 1
+                }
+                c[k] = reach
+                d[k] = next
+            }
+        }
+    }
+    return b[4095]
+}
+
+// Blend 4,096 points between two bones.
+pub fn task9() -> real {
+    let c0 = 0.96
+    let s0 = 0.28
+    let c1 = 0.6
+    let s1 = 0.8
+    for i in 0..4096 {
+        let px = x[i]
+        let py = y[i]
+        let k = x[i + 4096] * 0.03125
+        let ax = px * c0 - py * s0 + 1.5
+        let ay = px * s0 + py * c0 - 0.5
+        let bx = px * c1 - py * s1 - 2.0
+        let by = px * s1 + py * c1 + 1.0
+        z[i] = ax + (bx - ax) * k
+        w[i] = ay + (by - ay) * k
+    }
+    return z[77] + w[3000]
+}
+
+// Pack 16,384 bytes as runs and unpack them again.
+pub fn task10() -> int {
+    var out = 0
+    var i = 0
+    while i < 16384 {
+        let v = t[i]
+        var n = 1
+        while n < 255 && i + n < 16384 && t[i + n] == v {
+            n += 1
+        }
+        u[out] = n
+        u[out + 1] = v
+        out += 2
+        i += n
+    }
+    var at = 0
+    var sum = 0
+    for k in 0..out >> 1 {
+        let n = u[k * 2]
+        let v = u[k * 2 + 1]
+        for j in 0..n {
+            sum = sum * 31 + v
+        }
+        at += n
+    }
+    return sum ^ at ^ out
+}
+
+// The CRC-32 of 16,384 bytes with a table of 256 words.
+pub fn task11() -> int {
+    for i in 0..256 {
+        var v = i
+        repeat 8 {
+            v = (v >>> 1) ^ (-306674912 & -(v & 1))
+        }
+        d[i] = v
+    }
+    var crc = -1
+    for i in 0..16384 {
+        crc = d[(crc ^ t[i]) & 255] ^ (crc >>> 8)
+    }
+    return crc ^ -1
+}

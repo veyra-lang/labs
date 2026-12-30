@@ -1,5 +1,5 @@
-// Twelve small programs from games and tools. The compiler was frozen before
-// they were written. Rust and C++ hold the same algorithms.
+// Twelve more programs from games and tools. The compiler was frozen before
+// they were run. Rust and C++ hold the same algorithms.
 buffer a: int[16384]
 buffer b: int[16384]
 buffer c: int[16384]
@@ -9,306 +9,355 @@ buffer y: real[16384]
 buffer z: real[16384]
 buffer w: real[16384]
 buffer t: byte[16384]
-buffer u: byte[32768]
 
-// Light spreads from 24 lamps over a 128 by 128 map of walls.
+fn sift(start: int, size: int) {
+    let value = b[start]
+    var at = start
+    while at * 2 + 1 < size {
+        var child = at * 2 + 1
+        if child + 1 < size && b[child + 1] > b[child] {
+            child += 1
+        }
+        if b[child] <= value {
+            break
+        }
+        b[at] = b[child]
+        at = child
+    }
+    b[at] = value
+}
+
+// Sort 4,096 numbers with a heap.
 pub fn task0() -> int {
-    var tail = 0
-    for i in 0..16384 { b[i] = 0 }
-    for i in 0..24 {
-        let at = a[i] & 16383
-        b[at] = 24
-        c[tail] = at
-        tail += 1
+    for i in 0..4096 {
+        b[i] = a[i]
     }
-    var head = 0
-    while head < tail {
-        let at = c[head & 16383]
-        head += 1
-        let light = b[at] - 1
-        if light > 0 {
-            let column = at & 127
-            if column > 0 && (a[at - 1] & 7) != 0 && b[at - 1] < light {
-                b[at - 1] = light
-                c[tail & 16383] = at - 1
-                tail += 1
-            }
-            if column < 127 && (a[at + 1] & 7) != 0 && b[at + 1] < light {
-                b[at + 1] = light
-                c[tail & 16383] = at + 1
-                tail += 1
-            }
-            if at >= 128 && (a[at - 128] & 7) != 0 && b[at - 128] < light {
-                b[at - 128] = light
-                c[tail & 16383] = at - 128
-                tail += 1
-            }
-            if at < 16256 && (a[at + 128] & 7) != 0 && b[at + 128] < light {
-                b[at + 128] = light
-                c[tail & 16383] = at + 128
-                tail += 1
-            }
-        }
+    var i = 2047
+    while i >= 0 {
+        sift(i, 4096)
+        i -= 1
     }
-    var sum = 0
-    for i in 0..16384 { sum += b[i] }
-    return sum
+    var last = 4095
+    while last > 0 {
+        let top = b[0]
+        b[0] = b[last]
+        b[last] = top
+        sift(0, last)
+        last -= 1
+    }
+    return b[0] ^ (b[1000] * 3) ^ b[4095]
 }
 
-// Blur a 128 by 128 picture along its rows, then along its columns.
+// Steer 256 birds towards the neighbours they can see.
 pub fn task1() -> real {
-    for row in 0..128 {
-        for column in 2..126 {
-            let i = row * 128 + column
-            z[i] = x[i - 2] * 0.0625 + x[i - 1] * 0.25 + x[i] * 0.375 + x[i + 1] * 0.25 + x[i + 2] * 0.0625
-        }
-    }
-    for row in 2..126 {
-        for column in 2..126 {
-            let i = row * 128 + column
-            w[i] = z[i - 256] * 0.0625 + z[i - 128] * 0.25 + z[i] * 0.375 + z[i + 128] * 0.25 + z[i + 256] * 0.0625
-        }
-    }
-    return w[4200] + w[9000]
-}
-
-// Count touching discs with a grid of linked cells.
-pub fn task2() -> int {
-    for i in 0..1024 { b[i] = -1 }
-    for i in 0..2048 {
-        let cell = (int(y[i]) & 31) * 32 + (int(x[i]) & 31)
-        c[i] = b[cell]
-        b[cell] = i
-    }
-    var hits = 0
-    for i in 0..2048 {
-        let column = int(x[i]) & 31
-        let row = int(y[i]) & 31
-        for r in max(row - 1, 0)..min(row + 2, 32) {
-            for q in max(column - 1, 0)..min(column + 2, 32) {
-                var j = b[r * 32 + q]
-                while j > i {
-                    let dx = x[i] - x[j]
-                    let dy = y[i] - y[j]
-                    if dx * dx + dy * dy < 0.16 { hits += 1 }
-                    j = c[j]
-                }
+    for i in 0..256 {
+        let px = x[i]
+        let py = y[i]
+        var ax = 0.0
+        var ay = 0.0
+        var seen = 0
+        for j in 0..256 {
+            let dx = x[j] - px
+            let dy = y[j] - py
+            if dx * dx + dy * dy < 64.0 {
+                ax += dx
+                ay += dy
+                seen += 1
             }
         }
+        z[i] = ax / real(seen)
+        w[i] = ay / real(seen)
     }
-    return hits
+    return z[7] + w[200]
 }
 
-// Send 64 rays through 256 boxes and keep the nearest entry.
-pub fn task3() -> real {
-    var total = 0.0
-    for ray in 0..64 {
-        let ox = x[ray]
-        let oy = y[ray]
-        let ix = 1.0 / (x[ray + 64] - 15.9)
-        let iy = 1.0 / (y[ray + 64] - 15.9)
-        var best = 1000.0
-        for i in 0..256 {
-            let left = (x[i + 512] - ox) * ix
-            let right = (x[i + 512] + 0.8 - ox) * ix
-            let top = (y[i + 512] - oy) * iy
-            let bottom = (y[i + 512] + 0.8 - oy) * iy
-            let enter = max(min(left, right), min(top, bottom))
-            let leave = min(max(left, right), max(top, bottom))
-            if enter <= leave && leave >= 0.0 && enter < best { best = enter }
-        }
-        total += best
+// Pass 16,384 samples through two filters.
+pub fn task2() -> real {
+    var p = 0.0
+    var q = 0.0
+    var r = 0.0
+    var s = 0.0
+    for i in 0..16384 {
+        let sample = x[i]
+        let first = sample * 0.0675 + p
+        p = sample * 0.1349 + first * 1.143 + q
+        q = sample * 0.0675 - first * 0.4128
+        let second = first * 0.0675 + r
+        r = first * 0.1349 + second * 1.143 + s
+        s = first * 0.0675 - second * 0.4128
+        w[i] = second
     }
-    return total
+    return w[5000] + w[16383]
 }
 
-// Relax a rope of 1,024 knots eight times.
-pub fn task4() -> real {
-    for i in 0..1024 {
-        z[i] = real(i) * 0.1 + x[i] * 0.01
-        w[i] = y[i] * 0.02
-    }
-    repeat 8 {
-        for i in 0..1023 {
-            let dx = z[i + 1] - z[i]
-            let dy = w[i + 1] - w[i]
-            let length = sqrt(dx * dx + dy * dy) + 0.0001
-            let pull = (length - 0.1) / length * 0.5
-            z[i] += dx * pull
-            w[i] += dy * pull
-            z[i + 1] -= dx * pull
-            w[i + 1] -= dy * pull
-        }
-    }
-    return z[512] + w[700]
-}
-
-// One generation of Life on 128 by 128 cells.
-pub fn task5() -> int {
-    for i in 0..16384 { b[i] = (a[i] >> 3) & 1 }
-    var alive = 0
-    for row in 1..127 {
-        for column in 1..127 {
-            let i = row * 128 + column
-            let n = b[i - 129] + b[i - 128] + b[i - 127] + b[i - 1] + b[i + 1] + b[i + 127] + b[i + 128] + b[i + 129]
-            c[i] = int(n == 3 || (n == 2 && b[i] == 1))
-            alive += c[i]
-        }
-    }
-    return alive
-}
-
-fn corner(px: int, py: int) -> real {
-    var h = px * 374761393 + py * 668265263
-    h = (h ^ (h >>> 13)) * 1274126177
-    return real((h ^ (h >>> 16)) & 65535) * 0.0000152587890625
-}
-
-// Two octaves of value noise for a 64 by 64 tile.
-pub fn task6() -> real {
-    var sum = 0.0
-    for row in 0..64 {
-        for column in 0..64 {
-            var size = 0.125
-            var weight = 0.5
-            var value = 0.0
-            repeat 2 {
-                let px = real(column) * size
-                let py = real(row) * size
-                let gx = int(px)
-                let gy = int(py)
-                let fx = px - real(gx)
-                let fy = py - real(gy)
-                let sx = fx * fx * (3.0 - 2.0 * fx)
-                let sy = fy * fy * (3.0 - 2.0 * fy)
-                let top = corner(gx, gy) * (1.0 - sx) + corner(gx + 1, gy) * sx
-                let low = corner(gx, gy + 1) * (1.0 - sx) + corner(gx + 1, gy + 1) * sx
-                value += (top * (1.0 - sy) + low * sy) * weight
-                size *= 2.0
-                weight *= 0.5
+// Draw a 96 by 96 Julia set.
+pub fn task3() -> int {
+    var sum = 0
+    for row in 0..96 {
+        for column in 0..96 {
+            var u = real(column - 48) * 0.03125
+            var v = real(row - 48) * 0.03125
+            var n = 0
+            while n < 48 && u * u + v * v < 4.0 {
+                let next = u * u - v * v - 0.745
+                v = 2.0 * u * v + 0.113
+                u = next
+                n += 1
             }
-            z[row * 64 + column] = value
-            sum += value
+            sum += n
         }
     }
     return sum
 }
 
-// Normals of a 128 by 128 height map.
-pub fn task7() -> real {
-    for row in 1..127 {
-        for column in 1..127 {
-            let i = row * 128 + column
-            let dx = x[i - 1] - x[i + 1]
-            let dy = x[i - 128] - x[i + 128]
-            let scale = 1.0 / sqrt(dx * dx + dy * dy + 4.0)
-            z[i] = dx * scale
-            w[i] = dy * scale
-        }
-    }
-    return z[5000] + w[7000]
-}
-
-// Shortest way over a 64 by 64 map with a binary heap.
-pub fn task8() -> int {
-    for i in 0..4096 { b[i] = 1 << 28 }
-    b[0] = 0
-    c[0] = 0
-    d[0] = 0
-    var size = 1
-    while size > 0 {
-        let cost = c[0]
-        let at = d[0]
-        size -= 1
-        let lastCost = c[size]
-        let lastAt = d[size]
-        var hole = 0
-        while hole * 2 + 1 < size {
-            var child = hole * 2 + 1
-            if child + 1 < size && c[child + 1] < c[child] { child += 1 }
-            if c[child] >= lastCost { break }
-            c[hole] = c[child]
-            d[hole] = d[child]
-            hole = child
-        }
-        c[hole] = lastCost
-        d[hole] = lastAt
-        if cost > b[at] { continue }
-        for side in 0..4 {
-            let column = (at & 63) + int(side == 0) - int(side == 1)
-            let row = (at >> 6) + int(side == 2) - int(side == 3)
-            if column < 0 || column > 63 || row < 0 || row > 63 { continue }
-            let next = row * 64 + column
-            let reach = cost + 1 + (a[next] & 15)
-            if reach < b[next] {
-                b[next] = reach
-                var k = size
-                size += 1
-                while k > 0 && c[(k - 1) >> 1] > reach {
-                    c[k] = c[(k - 1) >> 1]
-                    d[k] = d[(k - 1) >> 1]
-                    k = (k - 1) >> 1
-                }
-                c[k] = reach
-                d[k] = next
-            }
-        }
-    }
-    return b[4095]
-}
-
-// Blend 4,096 points between two bones.
-pub fn task9() -> real {
-    let c0 = 0.96
-    let s0 = 0.28
-    let c1 = 0.6
-    let s1 = 0.8
+// Move 4,096 points to the screen.
+pub fn task4() -> real {
+    let m0 = x[8200] * 0.1
+    let m1 = x[8201] * 0.1
+    let m2 = x[8202] * 0.1
+    let m3 = x[8203] * 0.1
+    let m4 = x[8204] * 0.1
+    let m5 = x[8205] * 0.1
+    let m6 = x[8206] * 0.1
+    let m7 = x[8207] * 0.1
+    let m8 = x[8208] * 0.1
+    let m9 = x[8209] * 0.1
     for i in 0..4096 {
         let px = x[i]
         let py = y[i]
-        let k = x[i + 4096] * 0.03125
-        let ax = px * c0 - py * s0 + 1.5
-        let ay = px * s0 + py * c0 - 0.5
-        let bx = px * c1 - py * s1 - 2.0
-        let by = px * s1 + py * c1 + 1.0
-        z[i] = ax + (bx - ax) * k
-        w[i] = ay + (by - ay) * k
+        let pz = x[i + 4096]
+        let scale = 1.0 / (px * m8 + py * m9 + pz + 1.0)
+        z[i] = (px * m0 + py * m1 + pz * m2 + m3) * scale
+        w[i] = (px * m4 + py * m5 + pz * m6 + m7) * scale
     }
-    return z[77] + w[3000]
+    return z[77] + w[4000]
 }
 
-// Pack 16,384 bytes as runs and unpack them again.
-pub fn task10() -> int {
-    var out = 0
-    var i = 0
-    while i < 16384 {
-        let v = t[i]
-        var n = 1
-        while n < 255 && i + n < 16384 && t[i + n] == v { n += 1 }
-        u[out] = n
-        u[out + 1] = v
-        out += 2
-        i += n
+fn find(i: int) -> int {
+    var at = i
+    while c[at] != at {
+        c[at] = c[c[at]]
+        at = c[at]
     }
-    var at = 0
+    return at
+}
+
+fn join(i: int, j: int) {
+    let p = find(i)
+    let q = find(j)
+    if p != q {
+        c[max(p, q)] = min(p, q)
+    }
+}
+
+// Count the islands on a 128 by 128 map.
+pub fn task5() -> int {
+    for i in 0..16384 {
+        c[i] = i
+    }
+    for i in 0..16384 {
+        if (a[i] & 1) != 0 {
+            if (i & 127) > 0 && (a[i - 1] & 1) != 0 {
+                join(i, i - 1)
+            }
+            if i >= 128 && (a[i - 128] & 1) != 0 {
+                join(i, i - 128)
+            }
+        }
+    }
+    var islands = 0
+    for i in 0..16384 {
+        if (a[i] & 1) != 0 && c[i] == i {
+            islands += 1
+        }
+    }
+    return islands
+}
+
+// Compare two texts of 256 letters.
+pub fn task6() -> int {
+    for j in 0..257 {
+        d[j] = j
+    }
+    for i in 1..257 {
+        var corner = d[0]
+        d[0] = i
+        let letter = t[i - 1]
+        for j in 1..257 {
+            let above = d[j]
+            let change = letter == t[511 + j] ? 0 : 1
+            d[j] = min(min(above + 1, d[j - 1] + 1), corner + change)
+            corner = above
+        }
+    }
+    return d[256]
+}
+
+// Fill a hash table with 8,192 keys, then look up as many.
+pub fn task7() -> int {
+    for i in 0..16384 {
+        b[i] = -1
+    }
+    for i in 0..8192 {
+        let key = a[i]
+        var slot = ((key * 0x9e3779b1) >>> 18) & 16383
+        while b[slot] != -1 && b[slot] != key {
+            slot = (slot + 1) & 16383
+        }
+        b[slot] = key
+        d[slot] = i
+    }
     var sum = 0
-    for k in 0..out >> 1 {
-        let n = u[k * 2]
-        let v = u[k * 2 + 1]
-        for j in 0..n { sum = sum * 31 + v }
-        at += n
+    for i in 4096..12288 {
+        let key = a[i]
+        var slot = ((key * 0x9e3779b1) >>> 18) & 16383
+        while b[slot] != -1 && b[slot] != key {
+            slot = (slot + 1) & 16383
+        }
+        if b[slot] == key {
+            sum += d[slot]
+        }
     }
-    return sum ^ at ^ out
+    return sum
 }
 
-// The CRC-32 of 16,384 bytes with a table of 256 words.
-pub fn task11() -> int {
-    for i in 0..256 {
-        var v = i
-        repeat 8 { v = (v >>> 1) ^ (-306674912 & -(v & 1)) }
-        d[i] = v
+// Draw 64 triangles into a 128 by 128 depth buffer.
+pub fn task8() -> int {
+    for i in 0..16384 {
+        z[i] = 1000.0
+        d[i] = 0
     }
-    var crc = -1
-    for i in 0..16384 { crc = d[(crc ^ t[i]) & 255] ^ (crc >>> 8) }
-    return crc ^ -1
+    for i in 0..64 {
+        let ax = x[i] * 4.0
+        let ay = y[i] * 4.0
+        let bx = ax + x[i + 64] - 16.0
+        let by = ay + y[i + 64] - 16.0
+        let cx = ax + x[i + 128] - 16.0
+        let cy = ay + y[i + 128] - 16.0
+        let area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+        if area * area > 1.0 {
+            let turn = 1.0 / area
+            let left = max(int(min(min(ax, bx), cx)), 0)
+            let right = min(int(max(max(ax, bx), cx)) + 1, 128)
+            let top = max(int(min(min(ay, by), cy)), 0)
+            let bottom = min(int(max(max(ay, by), cy)) + 1, 128)
+            for row in top..bottom {
+                for column in left..right {
+                    let px = real(column) + 0.5
+                    let py = real(row) + 0.5
+                    let u = ((cx - bx) * (py - by) - (cy - by) * (px - bx)) * turn
+                    let v = ((ax - cx) * (py - cy) - (ay - cy) * (px - cx)) * turn
+                    let s = 1.0 - u - v
+                    if u >= 0.0 && v >= 0.0 && s >= 0.0 {
+                        let depth = u * x[i + 192] + v * x[i + 256] + s * x[i + 320]
+                        let at = row * 128 + column
+                        if depth < z[at] {
+                            z[at] = depth
+                            d[at] = i + 1
+                        }
+                    }
+                }
+            }
+        }
+    }
+    var sum = 0
+    for i in 0..16384 {
+        sum += d[i]
+    }
+    return sum
+}
+
+fn tie(i: int, j: int) {
+    let dx = z[j] - z[i]
+    let dy = w[j] - w[i]
+    let far = sqrt(dx * dx + dy * dy) + 0.0001
+    let pull = (far - 1.0) / far * 0.5
+    z[i] += dx * pull
+    w[i] += dy * pull
+    z[j] -= dx * pull
+    w[j] -= dy * pull
+}
+
+// Pull a cloth of 64 by 32 knots into shape.
+pub fn task9() -> real {
+    for i in 0..2048 {
+        z[i] = real(i & 63) + x[i] * 0.02
+        w[i] = real(i >> 6) + y[i] * 0.02
+    }
+    repeat 4 {
+        for row in 0..32 {
+            for column in 0..63 {
+                tie(row * 64 + column, row * 64 + column + 1)
+            }
+        }
+        for row in 0..31 {
+            for column in 0..64 {
+                tie(row * 64 + column, row * 64 + column + 64)
+            }
+        }
+    }
+    return z[1000] + w[2000]
+}
+
+// Count the words of a text and find the most common one.
+pub fn task10() -> int {
+    for i in 0..1024 {
+        d[i] = 0
+    }
+    var hash = 5381
+    var length = 0
+    var words = 0
+    for i in 0..16384 {
+        let letter = t[i]
+        if letter < 4 {
+            if length > 0 {
+                d[hash & 1023] += 1
+                words += 1
+            }
+            hash = 5381
+            length = 0
+        } else {
+            hash = (hash * 33) ^ letter
+            length += 1
+        }
+    }
+    var most = 0
+    for i in 0..1024 {
+        most = max(most, d[i])
+    }
+    return words * 1000 + most
+}
+
+// March 2,048 rays through a scene of balls.
+pub fn task11() -> real {
+    var total = 0.0
+    for row in 0..32 {
+        for column in 0..64 {
+            let u = real(column - 32) * 0.03125
+            let v = real(16 - row) * 0.03125
+            let k = 1.0 / sqrt(u * u + v * v + 1.0)
+            var far = 0.0
+            for s in 0..32 {
+                let px = u * k * far
+                let py = v * k * far + 1.0
+                let pz = k * far
+                var near = py
+                for ball in 0..6 {
+                    let dx = px - x[ball] * 0.25 + 4.0
+                    let dy = py - 1.0
+                    let dz = pz - y[ball] * 0.25 - 3.0
+                    let gap = sqrt(dx * dx + dy * dy + dz * dz) - 0.8
+                    if gap < near {
+                        near = gap
+                    }
+                }
+                if near < 0.001 || far > 20.0 {
+                    break
+                }
+                far += near
+            }
+            total += far
+        }
+    }
+    return total
 }

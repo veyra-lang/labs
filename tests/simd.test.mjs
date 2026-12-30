@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { load, supportsSIMD } from '../src/index.mjs'
+import { compile, instantiate, load, supportsSIMD } from '../src/index.mjs'
 import { pair } from './reference/pair.mjs'
 const modes = [false, ...(supportsSIMD() ? [true] : [])]
 test('randomized masks, lane boundaries, tail padding, in-place update and sparse loops', () => {
@@ -77,12 +77,8 @@ test('SIMD and scalar execute the same sequence of f32 operations including tail
     for (const r of runs) assert.deepEqual(r, runs[0])
   }
 })
-test('never widen a loop with cross-row or inter-iteration dependencies', () => {
-  const {
-    current: vm,
-    reference,
-    compare,
-  } = pair(`field t[64] { x:real }
+test('loops with cross-row or inter-iteration dependencies keep every bit', () => {
+  const { reference, compare } = pair(`field t[64] { x:real }
     pub fn main() -> real {
       var n=0.0
       each a in t { a.x=n n+=1.0 }
@@ -95,8 +91,35 @@ test('never widen a loop with cross-row or inter-iteration dependencies', () => 
     reference.manifest.optimizations.map(x => x.kind),
     ['scalar', 'scalar', 'scalar'],
   )
-  assert.deepEqual(
-    vm.manifest.optimizations.map(x => x.kind),
-    ['proved-bounds'],
-  )
+  // Mixed lanes may split a loop, as long as the order of dependent work stays.
+  const loops = [
+    'each a in t { a.x = n  n += 0.1 }',
+    'each a in t { a.x += t[0].x }',
+    'each a in t { a.x = a.x * 0.5 + t[3].x }',
+    'each a in t { if a.x > 0.5 { n += a.x * 0.1 } else { n = n * 0.999 } }',
+    'for i in 1..64 { t[i].x = t[i - 1].x * 0.7 + t[i].x }',
+    'for i in 0..61 { t[i + 3].x = t[i].x * 0.7 + t[i + 3].x }',
+    'for i in 0..63 { t[i].x = t[i + 1].x * 0.7 + t[i].x }',
+    'each a in t { t[5].x = a.x + 0.1  a.x += 0.3 }',
+    'each a in t { a.y = t[7].y + a.x  n += a.y }',
+    'each a in t { n = max(n, a.x)  a.y = n }',
+    'each a in t { a.x = n * a.y  n = a.x + 0.3 }',
+  ]
+  for (const first of loops)
+    for (const second of loops) {
+      const source = `field t[64] { x: real, y: real }
+        pub fn main(s: real) -> real {
+          var n = s
+          for i in 0..64 { t[i].x = sin(real(i) * 0.37) + s  t[i].y = cos(real(i) * 0.11) * s }
+          ${first}
+          ${second}
+          return n
+        }`
+      const [fast, plain] = [true, false].map(optimize => {
+        const vm = instantiate(compile(source, { optimize }))
+        const result = [0.7, -1.3, 2.5].map(s => vm.exports.main(s))
+        return [result, Buffer.from(vm.exports.memory.buffer.slice(0, 65536)).toString('base64')]
+      })
+      assert.deepEqual(fast, plain, first + ' then ' + second)
+    }
 })

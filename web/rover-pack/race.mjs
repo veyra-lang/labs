@@ -50,8 +50,7 @@ export function layout(track, { cells = true, nuts = true } = {}) {
       .filter(f => f.type === 'fork' || f.type === 'steps')
       .map(f => ({ s: f.s, r: f.length / 2 + 1.5 })),
   ]
-  const free = (s, room) =>
-    busy.every(b => Math.abs(wrap(s, b.s, track.length)) > b.r + room)
+  const free = (s, room) => busy.every(b => Math.abs(wrap(s, b.s, track.length)) > b.r + room)
   if (cells) {
     const groups = Math.max(3, Math.round(track.length / 38))
     for (let g = 0; g < groups; g++) {
@@ -86,10 +85,7 @@ function bend(track, s, reach) {
   let most = 0
   for (let k = 0; k <= 4; k++) {
     const at = Math.floor(((s + (reach * k) / 4) % track.length) / track.step)
-    most = Math.max(
-      most,
-      Math.abs(track.nodes[at % track.nodes.length].curve || 0),
-    )
+    most = Math.max(most, Math.abs(track.nodes[at % track.nodes.length].curve || 0))
   }
   return most
 }
@@ -231,7 +227,8 @@ export function tuned(race, track, options = {}) {
           say('knock', { harm })
         }
       }
-      if (body.tipped[me] && state[1] > 0) state[1] = Math.max(0, state[1] - 0.12 * DT * (rules.fragile ?? 1))
+      if (body.tipped[me] && state[1] > 0)
+        state[1] = Math.max(0, state[1] - 0.12 * DT * (rules.fragile ?? 1))
       if (state[1] <= 0) state[0] = tick
     }
   }
@@ -313,7 +310,9 @@ export function tuned(race, track, options = {}) {
     outAt: i => state[field(i, 2)] / HZ,
     ready: k => race.tick - state[taken + k] >= CELL_BACK || state[taken + k] < 0,
     found: () =>
-      items.flatMap((item, k) => (item.kind === 'nut' && state[taken + k] >= 0 ? [item.index] : [])),
+      items.flatMap((item, k) =>
+        item.kind === 'nut' && state[taken + k] >= 0 ? [item.index] : [],
+      ),
     /** Hear what happened to the player on the live race. */
     hear(fn) {
       listen = fn

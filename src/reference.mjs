@@ -121,6 +121,37 @@ add(
   'storage',
 )
 add(
+  'struct',
+  'Name a record. Use it as a value, or as the row type of a field.',
+  'A value takes one scalar slot per member and no heap memory. A field of records still stores one column per member.',
+  'Rust · struct Ball { height: f32, speed: f32 }',
+  'storage',
+)
+add(
+  'enum',
+  'List the cases of a value and the data that belongs to each. A match has to handle every case.',
+  'The value holds a case number and one scalar per payload name. No memory is allocated.',
+  'Rust · enum Move { Idle, Walk { speed: f32 } }',
+)
+add(
+  'module',
+  'Keep helpers private and share only the names marked pub.',
+  'Names are resolved while compiling. A module adds no wrapper or host import to the program.',
+  'Rust · mod market { pub fn cost() {} }',
+)
+add(
+  'import',
+  'Use a shared name from a module. Write as to give it a local name.',
+  'The call goes straight to the original function.',
+  'TypeScript · import { cost as cloth } from "./market"',
+)
+add(
+  'mut',
+  'Let a function write into the buffer that it receives.',
+  'The call passes a position and a length. Two writable views in one call must not overlap.',
+  'Rust · fn fill(dst: &mut [i32])',
+)
+add(
   'mask',
   'Store a fixed set of yes-or-no flags.',
   'Each 32-bit word holds 32 flags. Whole-mask operations act on words or SIMD vectors. Iteration skips unset bits.',
@@ -1531,8 +1562,17 @@ export function references(source, project = {}) {
         frames.set(def.mode.pos, { key: 'view.' + def.mode.text, context: def.title })
         continue
       }
+      if (def.kind === 'module' || def.kind === 'import') {
+        frames.set(def.t.pos, { key: def.kind, context: def.id.text })
+        continue
+      }
       const name = def.id.text
       definitions.set(name, def)
+      if (def.kind === 'struct' || def.kind === 'enum') {
+        frames.set(def.t.pos, { key: def.kind, context: name })
+        decls.set(name, name)
+        continue
+      }
       for (const field of def.fields ?? [])
         frames.set(field.id.pos, {
           key: def.kind === 'packet' ? 'packet.field' : 'field.column',
@@ -1625,6 +1665,8 @@ export function references(source, project = {}) {
       continue
     }
     if (!token && word === 'view' && !definition(word)) continue
+    if (['struct', 'enum', 'module', 'import'].includes(word)) continue
+    if (word === 'mut' && prev !== ':') continue
     if (!token && word === 'curve' && definition(next)?.kind !== 'curve' && !definition(word))
       continue
     if (t.kind === 'num') {

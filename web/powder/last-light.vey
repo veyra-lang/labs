@@ -1432,13 +1432,15 @@ fn tinted(value: int, rate: real) -> int {
 // The low byte retains the shade of its position in the tree.
 fn pine(cx: real, d: real, high: real, close: bool) {
     let outside = !setting && !close && abs(cx - centre(d)) > 23.5
-    let h = backdropHeight(cx, d) + (setting && camera[35] > 2.5 ? .381 : outside ? -1.968 : .0)
+    let h = backdropHeight(cx, d) + (setting &&
+            camera[35] > 2.5 ? .381 : outside ? -1.968 : .0)
     let seed = forest.real()
     let hue = forest.real()
     let bend = min(.063, high * .005) * forest.signed()
     let radius = high * (.191 + .107 * seed)
     let a = forest.real() * 6.2831853
-    let larch = (district() == 2 && hue < .653) || (district() == 0 && (setting && camera[35] < 2.5 || hue < .228 && !setting))
+    let larch = (district() == 2 && hue < .653) || (district() == 0 &&
+            (setting && camera[35] < 2.5 || hue < .228 && !setting))
     let layer = larch ? 30 : 29
     color(larch ? 0x6d3826 : 0x573822, SPRUCE)
     if close {
@@ -1448,9 +1450,11 @@ fn pine(cx: real, d: real, high: real, close: bool) {
             cx, h + high * .94, d)
     }
     color(larch ? 0x7d391d : 0x17394a, SPRUCE)
-    cone(cx + bend, h + high * .246, d, radius * .566, high * .789, 5, a, .129, bend * 1.7)
+    cone(cx + bend, h + high * .246, d, radius * .566,
+        high * .789, 5, a, .129, bend * 1.7)
     color(larch ? 0xf0af42 : 0xe7f5ff, POWDER)
-    cone(cx + bend * 3.0, h + high * .887, d, radius * .106, high * .123, 6, a, .138, .026)
+    cone(cx + bend * 3.0, h + high * .887, d,
+        radius * .106, high * .123, 6, a, .138, .026)
     let tiers = close ? 7 : 4
     for j in 0..tiers {
         let f = real(j) / real(tiers)
@@ -1465,7 +1469,8 @@ fn pine(cx: real, d: real, high: real, close: bool) {
             let cosT = cos(theta)
             let r = width * (1.0 - .122 * cos(4.0 * theta) - .138 * sin(7.0 * theta))
             let flank = width * (close ? .699 : .884)
-            let tipY = layerH - high * (.271 - .069 * f + .048 * sinT + .043 * cos(3.0 * theta))
+            let tipY = layerH - high * (.271 - .069 * f +
+                    .048 * sinT + .043 * cos(3.0 * theta))
             let tipX = ox + cosT * r
             let tipZ = d + sinT * r
             let dx = sinT * flank
@@ -1515,6 +1520,7 @@ fn boulder(cx: real, d: real, r: real) {
 // Four topographic ridgelines. Neighbouring samples converge toward
 // the valley floor. Steepness and height drive the exposed granite.
 const CRESTS = 244
+
 field summit[CRESTS + 1] { bearing: real, cap: real, fold: real }
 field crag[(CRESTS + 1) * 5] { x: real, y: real, z: real, tone: int }
 
@@ -1541,7 +1547,8 @@ fn mountains() {
             let canyon = sat(abs(axis) * 1.82)
             let crest = .112 * tooth(.869 * angle + .269 + .163 * f + bias)
             let cut = tooth(2.718 * angle + .141 + .432 * f + bias * .4) * .067
-            let grain = tooth(6.39 * angle + .173 * f) * .034 + snowflake(key + i * 19) * .024
+            let grain = tooth(6.39 * angle + .173 * f) * .034 +
+                snowflake(key + i * 19) * .024
             let steep = a == 1 ? 1.16 : a == 3 ? 1.026 : 1.0
             let shoulder = .082 * sin(4.076 * angle + 2.39 * f + .311)
             let shelf = -.059 - f * .069
@@ -1613,7 +1620,8 @@ fn signalPost(k: int, side: real, d: real) {
         for j in -1..=1 {
             let tx = cx + side * .529 * real(j)
             let tz = d + real(j)
-            pinnacle(tx, surface(tx, tz), tz, .635, h * (j == 0 ? 1.91 : 1.231), .114 * side)
+            pinnacle(tx, surface(tx, tz), tz, .635,
+                h * (j == 0 ? 1.91 : 1.231), .114 * side)
         }
         return
     }
@@ -1639,7 +1647,8 @@ fn signalPost(k: int, side: real, d: real) {
         stripe(cx, top - 1.08, cx + side * 1.15, top - .098, d - .05, .084)
         lantern(cx + side * 1.576, top - .871, d, .561)
         color(0xff5424, CANVAS)
-        tri(cx, top + .986, d, cx - side * 1.56, top + .623, d + .078, cx, top + .126, d)
+        tri(cx, top + .986, d, cx - side * 1.56,
+            top + .623, d + .078, cx, top + .126, d)
         color(KNOT, TIMBER)
         cuboid(cx, top + .57, d, .148, 1.4, .151)
     } else {
@@ -1785,14 +1794,16 @@ fn forestStrip(from: real) {
         let n = area == 1 ? 6 : area == 2 ? 8 : 10
         for j in 0..n {
             let near = j < 3
-            let d = from + (near ? real(j) * 8.0 + 2.0 + forest.real() * 4.0 : forest.real() * 24.0)
+            let d = from + (near ? real(j) * 8.0 + 2.0 +
+                    forest.real() * 4.0 : forest.real() * 24.0)
             let px = centre(d) + side * (near ? 14.5 + forest.real() * 3.2 :
                 20.0 + forest.real() * 16.0)
             let high = (near ? 4.3 : 3.5) + forest.real() * (area == 1 ? 4.7 : 8.58)
             var clear = false
             for k in 0..9 {
                 let t = d - station(k)
-                if side == stationSide(k) && t > -11.0 && t < 8.0 && abs(px - centre(d)) < 26.0 {
+                if side == stationSide(k) && t > -11.0 &&
+                    t < 8.0 && abs(px - centre(d)) < 26.0 {
                     clear = true
                 }
             }
@@ -1830,6 +1841,7 @@ const KNOT = 0x392937
 const MILK = 0xe7f4ff
 
 buffer village: int[65]
+
 state firstHouse = 0
 state lastHouse = 0
 
@@ -1908,9 +1920,12 @@ fn slopingRoof(tx: real, ty: real, d: real, width: real,
         quad(outer, ty, a, tx, crest, a, tx, crest + .253, a, outer, ty + .253, a)
         quad(outer, ty, b, tx, crest, b, tx, crest + .253, b, outer, ty + .253, b)
         color(0xe4efff, POWDER)
-        quad(outer, ty + .253, a, tx, crest + .253, a, tx, crest + .573, a, outer, ty + .491, a)
-        quad(outer, ty + .253, b, tx, crest + .253, b, tx, crest + .573, b, outer, ty + .491, b)
-        quad(outer, ty + .491, a, tx, crest + .573, a, tx, crest + .573, b, outer, ty + .491, b)
+        quad(outer, ty + .253, a, tx, crest + .253, a,
+            tx, crest + .573, a, outer, ty + .491, a)
+        quad(outer, ty + .253, b, tx, crest + .253, b,
+            tx, crest + .573, b, outer, ty + .491, b)
+        quad(outer, ty + .491, a, tx, crest + .573, a,
+            tx, crest + .573, b, outer, ty + .491, b)
         quad(outer, ty, a, outer, ty + .491, a, outer, ty + .491, b, outer, ty, b)
         for k in 0..5 {
             let frac = real(k) * .19 + .127
@@ -2020,7 +2035,7 @@ fn backdropHeight(px: real, d: real) -> real {
     let room = camera[35] > 2.5
     let depth = max(.0, dz - 4.0)
     let shelf = room && dz < 6.0 ? stageGround - .063 :
-        stageGround + dx * .365 - dz * .292 -
+    stageGround + dx * .365 - dz * .292 -
         .271 * depth * sat((6.0 - dx) * .19) +
         .315 * sin(dx * .69 + dz * .344)
     return mix(surface(px, d), shelf, weight)
@@ -2030,7 +2045,7 @@ fn balconySegment(d: real, room: bool) {
     for k in 0..12 {
         let a = d + real(k) * 2.0
         let b = a + 2.0
-            var px = sectionX(-13, a)
+        var px = sectionX(-13, a)
         var bx = sectionX(-13, b)
         var h0 = backdropHeight(px, a)
         var h1 = backdropHeight(bx, b)
@@ -2090,7 +2105,8 @@ fn letterBox(px: real, d: real) {
         tri(px, top - .011, d - .316, x1, y1, d - .316, x2, y2, d - .316)
         color(MILK, POWDER)
         quad(x1, y1, d - .361, x2, y2, d - .361, x2, y2, d + .344, x1, y1, d + .344)
-        quad(x1, y1 - .047, d - .361, x2, y2 - .047, d - .361, x2, y2, d - .361, x1, y1, d - .361)
+        quad(x1, y1 - .047, d - .361, x2, y2 - .047, d -
+                .361, x2, y2, d - .361, x1, y1, d - .361)
     }
 }
 
@@ -2375,14 +2391,16 @@ fn mill(tx: real, d: real, style: int) {
         stripe(tx + .27 * u, t + .27 * v, tx + l * u, t + l * v, face - .17, .119)
         let width = j % 2 == 0 ? 1.094 : 1.145
         color(j % 2 == 0 ? 0xffcb80 : 0xe94928, 27)
-        quad(tx + 1.31 * u, t + 1.31 * v, face - .157, tx + l * u, t + l * v, face - .157,
+        quad(tx + 1.31 * u, t + 1.31 * v, face -
+                .157, tx + l * u, t + l * v, face - .157,
             tx + l * u - width * v, t + l * v + width * u, face - .157,
             tx + 1.31 * u - .586 * v, t + 1.31 * v + .586 * u, face - .157)
         color(0x6a342b, 27)
         for k in 0..5 {
             let at = mix(1.31, l, real(k) * .25)
             let span = mix(.586, width, real(k) * .25)
-            stripe(tx + u * at, t + v * at, tx + u * at - span * v, t + v * at + span * u,
+            stripe(tx + u * at, t + v * at, tx +
+                    u * at - span * v, t + v * at + span * u,
                 face - .24, .047)
         }
     }
@@ -2461,7 +2479,8 @@ fn observatory(tx: real, d: real, style: int) {
         let b = a + .224399475
         let from = s + .614 + 4.476 * sin(a)
         color(i == 2 ? 0xd7e9f1 : 0x6a88ae, PAINTED)
-        upright(tx, from, d, 4.476 * (sin(b) - sin(a)), 4.476 * cos(a), 4.476 * cos(b), 18)
+        upright(tx, from, d, 4.476 * (sin(b) - sin(a)),
+            4.476 * cos(a), 4.476 * cos(b), 18)
     }
     for i in 0..2 {
         let side = i == 0 ? -1.0 : 1.0
@@ -2770,7 +2789,8 @@ fn bankDetail(i: int, d: real) {
             lantern(px, py + 1.602, d, .376)
             if (i + n) % 3 == 2 {
                 color(0xf83421, CANVAS)
-                tri(px, py + 2.848, d, px + side * 1.741, py + 2.561, d, px, py + 2.149, d)
+                tri(px, py + 2.848, d, px + side * 1.741,
+                    py + 2.561, d, px, py + 2.149, d)
                 color(OAK, TIMBER)
                 upright(px, py + 1.907, d, 1.053, .049, .045, 6)
             }
@@ -2926,7 +2946,8 @@ fn snowMound(px: real, d: real, r: real, h: real) {
         let ez = mix(d, bz, .537)
         let ay = mix(base, backdropHeight(ax, az), .58) + h * .737
         let by = mix(base, backdropHeight(bx, bz), .58) + h * .737
-        quad(ax, backdropHeight(ax, az) - .085, az, bx, backdropHeight(bx, bz) - .085, bz,
+        quad(ax, backdropHeight(ax, az) - .085, az,
+            bx, backdropHeight(bx, bz) - .085, bz,
             ex, by, ez, cx, ay, cz)
         tri(px, base + h, d, cx, ay, cz, ex, by, ez)
     }
@@ -2955,7 +2976,8 @@ fn arch(mid: real, d: real, span: real, finish: bool, ice: bool = false) {
         if ice {
             diamond(px, foot + 1.394, d, 1.156)
         } else {
-            color(finish || low || bellGate ? 0x914522 : 0xe43916, finish || low || bellGate ? TIMBER : TILE)
+            color(finish || low || bellGate ? 0x914522 : 0xe43916, finish ||
+                    low || bellGate ? TIMBER : TILE)
             upright(px, foot - .117, d, high + .159, .256, .227, 8)
             color(0xffbf32, GOLD)
             upright(px, level - .337, d, .181, .263, .263, 8)
@@ -3176,7 +3198,9 @@ state modelling = false
 state nib = .0
 
 pub fn dress(look: int) -> bool {
-    if look < 0 || look >= 8 { return false }
+    if look < 0 || look >= 8 {
+        return false
+    }
     outfit = look
     return true
 }
@@ -3289,12 +3313,15 @@ fn spanRig(ax: real, ay: real, az: real, bx: real, by: real, bz: real) -> real {
 }
 
 fn rigU(a: real, b: real, c: real) -> real = rigX + xx * a + yx * b + zx * c
+
 fn rigV(a: real, b: real, c: real) -> real = rigY + xy * a + yy * b + zy * c
+
 fn rigW(a: real, b: real, c: real) -> real = rigZ + xz * a + yz * b + zz * c
 
 // Cache two adjacent rings. Every repeated corner reuses its transformed
 // position and smooth normal. The mesh remains six floats per vertex.
 field bobbin[64] { x: real, y: real, z: real, normal: real, uv: real, shade: int }
+
 state loops = 0
 state lastRing = -1
 state singleEnd = false
@@ -3344,7 +3371,8 @@ fn spindle(i: int, a: real, b: real, c: real, nx: real, ny: real, nz: real) {
 // cloth or hair material. The integer layer and six-float stride are fixed.
 fn thread(i: int, u: real, v: real) {
     if !twin {
-        bobbin[i].uv = real((int(.5 + 255.0 * sat(u)) << 8) | int(.5 + 255.0 * sat(v))) / 262144.0
+        bobbin[i].uv = real((int(.5 + 255.0 * sat(u)) << 8) | int(.5 +
+                    255.0 * sat(v))) / 262144.0
     }
 }
 
@@ -3364,7 +3392,8 @@ fn knot(i: int) {
         let duo = (((paint & 0xff00ff) * k) >>> 8) & 0xff00ff
         mesh[at + 3] = real(duo | ((((paint & 0xff00) * k) >>> 8) & 0xff00))
     }
-    mesh[at + 4] = real(fabric) + (fabric == FIBRE || fabric == QUILT ? bobbin[i].uv : .0)
+    mesh[at + 4] = real(fabric) + (fabric == FIBRE ||
+            fabric == QUILT ? bobbin[i].uv : .0)
     mesh[at + 5] = bobbin[i].normal
     points += 1
 }
@@ -3382,7 +3411,9 @@ fn face(a: int, b: int, c: int, d: int) {
 
 fn loom(sides: int) {
     loops = min(31, max(4, sides))
-    if twin { loops = max(4, (loops + 1) / 2) }
+    if twin {
+        loops = max(4, (loops + 1) / 2)
+    }
     turnSin = sin(6.283185307 / real(loops))
     turnCos = cos(6.283185307 / real(loops))
     lastRing = -1
@@ -3459,13 +3490,13 @@ fn patch(a: real, b: real, c: real, wide: real, high: real,
         let v = dv * cs + du * sn
         let z0 = c - curve * u * u
         spindle(i, a + u, b + v, z0, signX * .25 + 2.0 * curve * u, signY * .25, .92)
-        spindle(i+8, a + u, b + v, z0 - bevel * 1.35,
+        spindle(i + 8, a + u, b + v, z0 - bevel * 1.35,
             signX * .83 + 2.0 * curve * u, signY * .83, .14)
     }
     for i in 0..8 {
         let j = (i + 1) & 7
         stitch(16, i, j)
-        face(i, j, j+8, i+8)
+        face(i, j, j + 8, i + 8)
     }
 }
 
@@ -3533,7 +3564,7 @@ fn boardBasis() {
 
 fn hillAt(u: real, w: real) -> real =
     surface(originX + boardCos * u + boardSin * w,
-        originZ + boardCos * w - boardSin * u)
+    originZ + boardCos * w - boardSin * u)
 
 // Rendered snow is linear inside each half of a piste quad. A continuous
 // terrain sample can differ visibly at a steep transition. Evaluate the
@@ -3548,7 +3579,9 @@ fn pisteHeight(u: real, w: real) -> real {
     let origin = mix(centre(a), centre(b), along)
     let step = sectionX(1, a) - centre(a)
     let i = int(floor((px - origin) / step))
-    if i < -9 || i > 8 { return surface(px, d) }
+    if i < -9 || i > 8 {
+        return surface(px, d)
+    }
     let left = sectionX(i, a)
     let right = sectionX(i + 1, b)
     let cross = sat((px - mix(left, sectionX(i, b), along)) / step)
@@ -3617,32 +3650,32 @@ fn snowboard() {
         let high = h + .045
         let dip = (q < .0 ? 1.0 : -1.0) * max(.0, abs(q) - .657) * 3.10
         spindle(v, -lip, high, q, -.15, 1.0, dip)
-        spindle(v+1, lip, high, q, .15, 1.0, dip)
-        spindle(v+2, lip, h, q, .0, -1.0, -dip)
-        spindle(v+3, -lip, h, q, .0, -1.0, -dip)
-        spindle(v+4, -lip, high, q, -1.0, .0, .0)
-        spindle(v+5, lip, high, q, 1.0, .0, .0)
-        spindle(v+6, lip, h, q, 1.0, .0, .0)
-        spindle(v+7, -lip, h, q, -1.0, .0, .0)
-        spindle(v+8, -.90 * lip, high + .002, q, .0, 1.0, dip)
-        spindle(v+9, .90 * lip, high + .002, q, .0, 1.0, dip)
+        spindle(v + 1, lip, high, q, .15, 1.0, dip)
+        spindle(v + 2, lip, h, q, .0, -1.0, -dip)
+        spindle(v + 3, -lip, h, q, .0, -1.0, -dip)
+        spindle(v + 4, -lip, high, q, -1.0, .0, .0)
+        spindle(v + 5, lip, high, q, 1.0, .0, .0)
+        spindle(v + 6, lip, h, q, 1.0, .0, .0)
+        spindle(v + 7, -lip, h, q, -1.0, .0, .0)
+        spindle(v + 8, -.90 * lip, high + .002, q, .0, 1.0, dip)
+        spindle(v + 9, .90 * lip, high + .002, q, .0, 1.0, dip)
         if i > 0 {
             let a = 12 - v
             let end = i == 1 || i == 16
             gear(end ? IVORY : 0x133858, SKI)
-            face(a+8, a+9, v+9, v+8)
+            face(a + 8, a + 9, v + 9, v + 8)
             gear(0xf4ddbd, SKI)
-            face(a, a+8, v+8, v)
-            face(a+9, a+1, v+1, v+9)
+            face(a, a + 8, v + 8, v)
+            face(a + 9, a + 1, v + 1, v + 9)
             gear(0xcbc7c0, STEEL)
-            face(a+4, a+7, v+7, v+4)
-            face(a+5, a+6, v+6, v+5)
+            face(a + 4, a + 7, v + 7, v + 4)
+            face(a + 5, a + 6, v + 6, v + 5)
             gear(end ? IVORY : 0x143964, LEATHER)
-            face(a+2, a+3, v+3, v+2)
+            face(a + 2, a + 3, v + 3, v + 2)
         }
         if i == 0 || i == 16 {
             gear(IVORY, SKI)
-            face(v, v+1, v+2, v+3)
+            face(v, v + 1, v + 2, v + 3)
         }
     }
     if !twin {
@@ -3700,7 +3733,9 @@ fn binding(i: int, sign: real) {
     gear(0x3e3138, LEATHER)
     band(-.033, .269, .0, .115, .121, .57)
     band(-.043, .291, .0, .0, .0, 1.0)
-    if twin { return }
+    if twin {
+        return
+    }
     // A leather toe strap and a higher ratchet strap follow the boot.
     let cx = .035
     let height = .163
@@ -3716,14 +3751,14 @@ fn binding(i: int, sign: real) {
         let v = (k & 1) * 4
         let rise = .024
         spindle(v, cx + x0 * extent, y0 - width, z0 * depth, x0, -.42, z0)
-        spindle(v+1, cx + x0 * (extent - rise), y0 + width, z0 * depth, x0, .41, z0)
-        spindle(v+2, cx + x0 * (extent - rise) * 1.01, y0 + width * .74,
+        spindle(v + 1, cx + x0 * (extent - rise), y0 + width, z0 * depth, x0, .41, z0)
+        spindle(v + 2, cx + x0 * (extent - rise) * 1.01, y0 + width * .74,
             z0 * depth * 1.01, x0, .18, z0)
         if k > 0 {
             gear(0xdac199, LEATHER)
-            face(4-v, 6-v, v+2, v)
+            face(4 - v, 6 - v, v + 2, v)
             gear(0x745144, LEATHER)
-            face(6-v, 5-v, v+1, v+2)
+            face(6 - v, 5 - v, v + 1, v + 2)
         }
     }
     let x0 = .108
@@ -3898,8 +3933,10 @@ fn clothLine(x0: real, y0: real, x1: real, y1: real, width: real,
         let x = mix(x0, x1, t)
         let y = mix(y0, y1, t)
         clothPoint(v, x - dy * inv, y + dx * inv, lift, sign)
-        clothPoint(v+1, x + dy * inv, y - dx * inv, lift, sign)
-        if i > 0 { face(2-v, 3-v, v+1, v) }
+        clothPoint(v + 1, x + dy * inv, y - dx * inv, lift, sign)
+        if i > 0 {
+            face(2 - v, 3 - v, v + 1, v)
+        }
     }
 }
 
@@ -3913,8 +3950,10 @@ fn risingSun() {
         let top = .237 + sin(t) * .145
         let v = (j & 1) * 2
         clothPoint(v, u, .234, .012, -1.0)
-        clothPoint(v+1, u, top, .012, -1.0)
-        if j > 0 { face(2-v, 3-v, v+1, v) }
+        clothPoint(v + 1, u, top, .012, -1.0)
+        if j > 0 {
+            face(2 - v, 3 - v, v + 1, v)
+        }
     }
     clothLine(-.167, .203, .167, .203, .013, .013, 10, -1.0)
     clothLine(-.142, .164, .142, .164, .011, .013, 10, -1.0)
@@ -3993,7 +4032,8 @@ fn jacket() {
         band(.0, u, .0, jacketWidth(u) + .014, jacketDepth(u) + .009, -.49)
         threadShade = 1.0
         if nearPose {
-            band(.0, u + .026, .0, jacketWidth(u + .026) + .019, jacketDepth(u + .026) + .014, .0)
+            band(.0, u + .026, .0, jacketWidth(u + .026) +
+                    .019, jacketDepth(u + .026) + .014, .0)
         }
         band(.0, v, .0, jacketWidth(v) + .014, jacketDepth(v) + .008, .29)
         threadShade = .762
@@ -4008,17 +4048,27 @@ fn jacket() {
     band(.0, .478, .0, .271, .208, .44)
     band(.0, .515, .0, .213, .166, .87)
     band(.0, .529, .0, .0, .0, 1.0)
-    if twin { return }
-    if outfit != 3 && outfit != 5 { risingSun() }
-    if !nearPose { return }
+    if twin {
+        return
+    }
+    if outfit != 3 && outfit != 5 {
+        risingSun()
+    }
+    if !nearPose {
+        return
+    }
     gear(threadTone)
     for i in 0..2 {
         let sign = real(i * 2 - 1)
         clothLine(sign * .084, -.021, sign * .08, .447, .003, .009)
         clothLine(sign * .086, -.021, sign * .08, .447, .0025, .01, 8, -1.0)
     }
-    if outfit != 3 && outfit != 5 && outfit != 7 { zipTape() }
-    if outfit == 0 || outfit == 4 || outfit == 6 { courierStraps() }
+    if outfit != 3 && outfit != 5 && outfit != 7 {
+        zipTape()
+    }
+    if outfit == 0 || outfit == 4 || outfit == 6 {
+        courierStraps()
+    }
     if outfit == 0 || outfit == 6 {
         fieldPocket(-1.0)
         fieldPocket(1.0)
@@ -4158,6 +4208,7 @@ fn threadCorner(i: int, centre: real, side: real, along: real, radius: real) {
     let w = sin(a)
     spindle(i, radius * u, along, radius * w, u, .0, w)
 }
+
 fn embroidered(centre: real, width: real, height: real, radius: real) {
     let count = 14
     for i in 0..=count {
@@ -4166,8 +4217,10 @@ fn embroidered(centre: real, width: real, height: real, radius: real) {
         let t = .138 + .025 * cos(q * 12.566 + 1.11)
         let j = 2 * (i % 2)
         threadCorner(j, centre, u, t - height, radius)
-        threadCorner(j+1, centre, u, t + height, radius)
-        if i > 0 { face(2-j, 3-j, j+1, j) }
+        threadCorner(j + 1, centre, u, t + height, radius)
+        if i > 0 {
+            face(2 - j, 3 - j, j + 1, j)
+        }
     }
 }
 
@@ -4188,7 +4241,9 @@ fn sleeveInsignia(cuff: bool) {
             }
         }
     }
-    if cuff { return }
+    if cuff {
+        return
+    }
     if outfit == 0 || outfit == 4 || outfit == 5 {
         let r = .139
         let summit = outfit == 4
@@ -4247,7 +4302,9 @@ fn mitten(sign: real, stamp: bool) {
     let n = nearPose ? 16 : 8
     gear(0x242033, LEATHER)
     roundel(.0, .039, .0, .116, .132, .087, n, nearPose ? 8 : 4)
-    if twin { return }
+    if twin {
+        return
+    }
     gear(0x342634, LEATHER)
     roundel(-.102 * sign, .015, .027, .046, .075, .051,
         nearPose ? 12 : 6, nearPose ? 5 : 3)
@@ -4299,7 +4356,8 @@ fn nearArm(sign: real) {
     let u = poleX - dx * project
     let v = poleY - dy * project
     let w = poleZ - dz * project
-    let reach = sqrt(max(.0, .086 - .25 * q) / max(.0001, square(u) + square(v) + square(w)))
+    let reach = sqrt(max(.0, .086 - .25 * q) / max(.0001,
+            square(u) + square(v) + square(w)))
     let ex = ax + .5 * dx + reach * u
     let ey = ay + .5 * dy + reach * v
     let ez = .5 * dz + reach * w
@@ -4318,7 +4376,9 @@ fn nearArm(sign: real) {
     sleeveInsignia(true)
     orient(h, j, k, chestYaw + gloveYaw, gloveRoll + chestRoll, .02)
     mitten(sign, pads)
-    if modelling { handheld(sign) }
+    if modelling {
+        handheld(sign)
+    }
 }
 
 // The forward hand catches the toe edge through a two-bone solve. At the
@@ -4360,7 +4420,7 @@ fn sleevePair(sign: real, edge: real, tuck: real, air: real, buckle: real) {
         }
         let p = clamp(ay - rootY, -.674, .674)
         let r = sqrt(max(.0, square(2.0 * length) - square(p)) /
-            max(.00001, square(ax - rootX) + square(az - rootZ)))
+                max(.00001, square(ax - rootX) + square(az - rootZ)))
         ax = mix(rootX, ax, min(1.0, r))
         az = mix(rootZ, az, min(1.0, r))
         ay = rootY + p
@@ -4377,7 +4437,7 @@ fn sleevePair(sign: real, edge: real, tuck: real, air: real, buckle: real) {
     let v = poleY - dy * near
     let w = poleZ - dz * near
     let reach = sqrt(max(.0, square(length) - .25 * distance) /
-        max(.0001, square(u) + square(v) + square(w)))
+            max(.0001, square(u) + square(v) + square(w)))
     let ex = rootX + .5 * dx + reach * u
     let ey = rootY + .5 * dy + reach * v
     let ez = rootZ + .5 * dz + reach * w
@@ -4450,7 +4510,9 @@ fn pandaEar(sign: real, flick: real) {
     band(x0 + out * .83, .323, -.036, .091, .065, .38)
     band(x0 + out, .384, -.041, .055, .042, 1.18)
     band(x0 + out * 1.06, .397, -.043, .0, .0, 1.0)
-    if twin { return }
+    if twin {
+        return
+    }
     gear(0x3e1a15, FIBRE)
     loom(n)
     band(x0, .169, .035, .0, .0, -1.0)
@@ -4471,7 +4533,7 @@ fn pandaEar(sign: real, flick: real) {
             let length = .012 + .009 * snowflake(k * 127 + 21)
             gear(k % 3 == 0 ? 0xfff0ce : 0xe7bd92, FIBRE)
             whisker(tu, tv, .013, tu + sign * u * length, tv +
-                v * length, -.003, .008, sign)
+                    v * length, -.003, .008, sign)
         }
     }
 }
@@ -4482,7 +4544,9 @@ fn forehead(a: real, b: real) -> real =
 fn sideMark(sign: real) {
     // Layer pale tapering guard hairs over the darker undercoat.
     gear(0xd56525, FIBRE)
-    if nearPose { roundel(sign * .182, -.105, .135, .139, .104, .084, 14, 6) }
+    if nearPose {
+        roundel(sign * .182, -.105, .135, .139, .104, .084, 14, 6)
+    }
     gear(0xffddbe, FIBRE)
     if nearPose {
         roundel(sign * .224, -.09, .151, .097, .066, .068, 16, 8)
@@ -4566,18 +4630,19 @@ fn smileArc(radio: bool) {
         let mid = mix(lip, jaw, .40)
         let j = (k & 1) * 4
         spindle(j, mouthX, lip, muzzleDepth(mouthX, lip) + .007, q, .09, 1.0)
-        spindle(j+1, mouthX, mid, muzzleDepth(mouthX, mid) + .008, q, .0, 1.0)
-        spindle(j+2, mouthX, jaw, muzzleDepth(mouthX, jaw) + .009, q, -.16, 1.0)
+        spindle(j + 1, mouthX, mid, muzzleDepth(mouthX, mid) + .008, q, .0, 1.0)
+        spindle(j + 2, mouthX, jaw, muzzleDepth(mouthX, jaw) + .009, q, -.16, 1.0)
         if k > 0 {
             gear(0x361521, LEATHER)
-            face(4-j, j, j+1, 5-j)
-            face(5-j, j+1, j+2, 6-j)
+            face(4 - j, j, j + 1, 5 - j)
+            face(5 - j, j + 1, j + 2, 6 - j)
         }
     }
     if !radio {
         gear(0xe67971, FLEECE)
         let y0 = -.099 - h
-        roundel(.004, y0, muzzleDepth(.0, y0) + .008, .041, .013, .012, nearPose ? 13 : 7, nearPose ? 5 : 3)
+        roundel(.004, y0, muzzleDepth(.0, y0) + .008, .041,
+            .013, .012, nearPose ? 13 : 7, nearPose ? 5 : 3)
         gear(IVORY, PLUSH)
         for i in 0..2 {
             let sign = real(i * 2 - 1)
@@ -4593,11 +4658,15 @@ fn smileArc(radio: bool) {
 fn pandaFace(open: real, blink: real) {
     gear(0xc14a17, FIBRE)
     roundel(.0, .0, .0, .337, .279, .281, nearPose ? 26 : 13, nearPose ? 14 : 7)
-    if twin { return }
+    if twin {
+        return
+    }
     for i in 0..2 {
         let sign = real(i * 2 - 1)
         sideMark(sign)
-        if open > .0 { eyePatch(sign, blink) }
+        if open > .0 {
+            eyePatch(sign, blink)
+        }
     }
     gear(0xffe6c6, FIBRE)
     roundel(.0, -.114, .241, .150, .123, .092, nearPose ? 22 : 10, nearPose ? 11 : 5)
@@ -4634,7 +4703,7 @@ fn shellRow(h: real, r: real, depth: real, cut: real, up: real) {
     for i in 0..=loops {
         let arc = w < .0 ? 1.0 : sat((abs(u) - .167) / .829)
         let y0 = h - cut * (1.0 - sqrt(max(.0, 1.0 - arc * arc)))
-        spindle(v+i, r * u, y0, depth * w - .009, u, up, w)
+        spindle(v + i, r * u, y0, depth * w - .009, u, up, w)
         let nextX = u * turnCos - w * turnSin
         w = u * turnSin + w * turnCos
         u = nextX
@@ -4642,9 +4711,9 @@ fn shellRow(h: real, r: real, depth: real, cut: real, up: real) {
     if lastRing >= 0 {
         for j in 0..loops {
             if r == .0 {
-                stitch(lastRing+j, lastRing+j+1, v)
+                stitch(lastRing + j, lastRing + j + 1, v)
             } else {
-                face(lastRing+j, lastRing+j+1, v+j+1, v+j)
+                face(lastRing + j, lastRing + j + 1, v + j + 1, v + j)
             }
         }
     }
@@ -4684,8 +4753,9 @@ fn visorRing(h: real, lift: real, radius: real, depth: real, rim: real) {
         let bridge = v < .0 ? .085 * square(sat(1.0 - abs(t) * 2.68)) : .0
         let outer = .111 * t * t * radius
         let y0 = h + (.108 * rise + bridge) * radius - lift * outer
-        let z0 = depth - .119 * t * t * radius - lift * (.04 * rise + .023 * max(.0, rise)) * radius
-        spindle(base+i, t * .336 * radius, y0, z0, t * (.88 + rim) * radius,
+        let z0 = depth - .119 * t * t * radius -
+            lift * (.04 * rise + .023 * max(.0, rise)) * radius
+        spindle(base + i, t * .336 * radius, y0, z0, t * (.88 + rim) * radius,
             rise * (.35 + rim) * radius + lift * .155, 1.0)
         let nextX = u * turnCos - v * turnSin
         v = u * turnSin + v * turnCos
@@ -4695,9 +4765,9 @@ fn visorRing(h: real, lift: real, radius: real, depth: real, rim: real) {
         for j in 0..loops {
             let k = j + 1 == loops ? 0 : j + 1
             if radius == .0 {
-                stitch(lastRing+j, lastRing+k, base)
+                stitch(lastRing + j, lastRing + k, base)
             } else {
-                face(lastRing+j, lastRing+k, base+k, base+j)
+                face(lastRing + j, lastRing + k, base + k, base + j)
             }
         }
     }
@@ -4719,15 +4789,15 @@ fn goggles(pushed: real) {
         let w = cos(a)
         let b = strap + .016 * w
         spindle(v, wide * u, b - .054, back * w, u, -.27, w)
-        spindle(v+1, wide * u, b + .054, back * w, u, .27, w)
-        spindle(v+2, (wide - .013) * u, b + .066, (back - .013) * w, u, .67, w)
-        spindle(v+3, (wide - .013) * u, b - .066, (back - .013) * w, u, -.67, w)
+        spindle(v + 1, wide * u, b + .054, back * w, u, .27, w)
+        spindle(v + 2, (wide - .013) * u, b + .066, (back - .013) * w, u, .67, w)
+        spindle(v + 3, (wide - .013) * u, b - .066, (back - .013) * w, u, -.67, w)
         if j > 0 {
             gear(0x222033, LEATHER)
-            face(4-v, 5-v, v+1, v)
+            face(4 - v, 5 - v, v + 1, v)
             gear(0x100d17, LEATHER)
-            face(5-v, 6-v, v+2, v+1)
-            face(7-v, 4-v, v, v+3)
+            face(5 - v, 6 - v, v + 2, v + 1)
+            face(7 - v, 4 - v, v, v + 3)
         }
     }
     loom(n)
@@ -4775,17 +4845,18 @@ fn frostFeather(side: real, order: int) {
         let v = .807 - .09 * q
         let k = i % 2 * 4
         spindle(k, side * (a + u * r), b - v * r, c, .588 * side, -.65, .71)
-        spindle(k+1, side * (a + u * r * .652), b - v * r * .652, c + .012,
+        spindle(k + 1, side * (a + u * r * .652), b - v * r * .652, c + .012,
             .216 * side, -.19, .94)
-        spindle(k+2, side * (a - u * r * .85), b + v * r, c + .012,
+        spindle(k + 2, side * (a - u * r * .85), b + v * r, c + .012,
             .244 * side, .39, .87)
-        spindle(k+3, side * (a - u * r * 1.16), b + v * r * 1.474, c, .193 * side, .67, .81)
+        spindle(k + 3, side * (a - u * r * 1.16), b +
+                v * r * 1.474, c, .193 * side, .67, .81)
         if i > 0 {
             gear(0xd78819, BRASS)
-            face(4-k, 5-k, k+1, k)
-            face(6-k, 7-k, k+3, k+2)
+            face(4 - k, 5 - k, k + 1, k)
+            face(6 - k, 7 - k, k + 3, k + 2)
             gear(i == count ? 0xf1a42b : 0xffffe7, SHELL)
-            face(5-k, 6-k, k+2, k+1)
+            face(5 - k, 6 - k, k + 2, k + 1)
         }
     }
 }
@@ -4799,26 +4870,31 @@ fn headphones(side: real) {
         let n = nearPose ? 32 : 12
         for j in 0..n {
             let a = 6.2831853 * real(j) / real(n)
-            let b = 6.2831853 * real(j+1) / real(n)
+            let b = 6.2831853 * real(j + 1) / real(n)
             let h = cos(a)
             let v = cos(b)
             let f = sin(a)
             let g = sin(b)
             // The circular fruit slices face outwards by about fifty degrees.
             spindle(0, .382 * side, .0, .196, side * .76, .0, .64)
-            spindle(1, (.382 + .062 * h) * side, .103 * f, .196 - .077 * h, side * .76, .0, .64)
-            spindle(2, (.382 + .062 * v) * side, .103 * g, .196 - .077 * v, side * .76, .0, .64)
-            spindle(3, (.382 + .068 * v) * side, .114 * g, .195 - .085 * v, side * .76, .0, .64)
-            spindle(4, (.382 + .068 * h) * side, .114 * f, .195 - .085 * h, side * .76, .0, .64)
+            spindle(1, (.382 + .062 * h) * side, .103 * f,
+                .196 - .077 * h, side * .76, .0, .64)
+            spindle(2, (.382 + .062 * v) * side, .103 * g,
+                .196 - .077 * v, side * .76, .0, .64)
+            spindle(3, (.382 + .068 * v) * side, .114 * g,
+                .195 - .085 * v, side * .76, .0, .64)
+            spindle(4, (.382 + .068 * h) * side, .114 * f,
+                .195 - .085 * h, side * .76, .0, .64)
             gear((j / 4) % 2 == 0 ? 0xe57514 : 0xff9513, SHELL)
             stitch(0, 1, 2)
             gear(0xffdf8f, PIPING)
             face(1, 2, 3, 4)
             if j % (n / 8) == 0 {
                 spindle(5, .38 * side, .0, .203, side, .0, 1.0)
-                spindle(6, (.382 + .062 * h) * side, .103 * f, .203 - .077 * h, side, .0, 1.0)
+                spindle(6, (.382 + .062 * h) * side,
+                    .103 * f, .203 - .077 * h, side, .0, 1.0)
                 spindle(7, (.382 + .062 * h - .007 * f) * side, .103 * f +
-                    .012 * h, .203 - .077 * h + .009 * f, side, .0, 1.0)
+                        .012 * h, .203 - .077 * h + .009 * f, side, .0, 1.0)
                 stitch(5, 6, 7)
             }
         }
@@ -4826,7 +4902,9 @@ fn headphones(side: real) {
         roundel(side * .383, .0, .204, .012, .012, .012, 6, 3)
     } else {
         if nearPose {
-            for j in 0..4 { frostFeather(side, j) }
+            for j in 0..4 {
+                frostFeather(side, j)
+            }
             gear(0xe08838, BRASS)
             roundel(side * .38, -.033, .193, .029, .066, .017, 8, 4)
             gear(0xffedb5, PIPING)
@@ -4898,9 +4976,12 @@ fn expeditionKit() {
             let t = .448799 * real(k)
             let v = (k & 1) * 2
             spindle(v, dx + .06 * cos(t), .015 + .108 * sin(t), .186, .0, sin(t), 1.0)
-            spindle(v+1, dx + .045 * cos(t), .015 + .088 * sin(t), .187, .0, sin(t), 1.0)
+            spindle(v + 1, dx + .045 * cos(t), .015 +
+                    .088 * sin(t), .187, .0, sin(t), 1.0)
             gear(0xf79d18, BRASS)
-            if k > 0 { face(2-v, 3-v, v+1, v) }
+            if k > 0 {
+                face(2 - v, 3 - v, v + 1, v)
+            }
         }
     }
     gear(0x654534, LEATHER)
@@ -4920,7 +5001,9 @@ fn expeditionKit() {
 }
 
 fn jacketTrim() {
-    if !nearPose { return }
+    if !nearPose {
+        return
+    }
     if outfit == 1 {
         courierStraps()
         for i in 0..2 {
@@ -5005,16 +5088,18 @@ fn jacketTrim() {
                 let z0 = .313 - .155 * q * q
                 let n = k % 2 * 4
                 spindle(n, sign * a, high, z0, sign * q, .67, .61)
-                spindle(n+1, sign * (a + .019), low, z0 + .015, sign * q, .22, .89)
-                spindle(n+2, sign * (a + .02), low - .015, z0 + .011, sign * q, -.37, .88)
-                spindle(n+3, sign * (a + .017), low - .029, z0 - .057, sign * q, -.65, .44)
+                spindle(n + 1, sign * (a + .019), low, z0 + .015, sign * q, .22, .89)
+                spindle(n + 2, sign * (a + .02), low -
+                        .015, z0 + .011, sign * q, -.37, .88)
+                spindle(n + 3, sign * (a + .017), low -
+                        .029, z0 - .057, sign * q, -.65, .44)
                 if k > 0 {
                     gear(0x261d39, COAT)
-                    face(4-n, 5-n, n+1, n)
+                    face(4 - n, 5 - n, n + 1, n)
                     gear(0xffbd30, BRASS)
-                    face(5-n, 6-n, n+2, n+1)
+                    face(5 - n, 6 - n, n + 2, n + 1)
                     gear(0xf6a42c, COAT)
-                    face(6-n, 7-n, n+3, n+2)
+                    face(6 - n, 7 - n, n + 3, n + 2)
                 }
             }
         }
@@ -5062,7 +5147,9 @@ fn crown() {
 }
 
 fn helmetTrim() {
-    if twin { return }
+    if twin {
+        return
+    }
     if outfit == 7 {
         crown()
     } else if outfit == 2 {
@@ -5109,9 +5196,11 @@ fn helmetTrim() {
                 for m in 0..2 {
                     let u = x0 + real(2 * m - 1) * .026
                     let d = origin + side * depth * sqrt(1.0 - square(u / width))
-                    spindle(v+m, u, h, d, 2.8 * u, real(j) / 5.0, d * 3.8)
+                    spindle(v + m, u, h, d, 2.8 * u, real(j) / 5.0, d * 3.8)
                 }
-                if k > 0 { face(2-v, 3-v, v+1, v) }
+                if k > 0 {
+                    face(2 - v, 3 - v, v + 1, v)
+                }
             }
         }
     }
@@ -5134,8 +5223,10 @@ fn courierBag(camping: bool) {
                 let h = .007 + t * .456
                 let v = (k & 1) * 2
                 spindle(v, x0 - .023, h, z0, x0, .0, 1.0)
-                spindle(v+1, x0 + .023, h, z0, x0, .0, 1.0)
-                if k > 0 { face(2-v, 3-v, v+1, v) }
+                spindle(v + 1, x0 + .023, h, z0, x0, .0, 1.0)
+                if k > 0 {
+                    face(2 - v, 3 - v, v + 1, v)
+                }
             }
         }
     }
@@ -5172,7 +5263,9 @@ fn courierBag(camping: bool) {
 }
 
 fn outfitTrim() {
-    if twin { return }
+    if twin {
+        return
+    }
     jacketSpace()
     jacketTrim()
     if outfit == 3 || outfit == 5 {
@@ -5235,9 +5328,15 @@ fn plumeFrame(t: real, edge: real, air: real, bend: real) -> real {
 
 fn plumeShade(t: real, fine: bool) -> int {
     let band = int((t + .03) * 5.89)
-    if t >= .837 { return fine ? 0xd4672b : 0xba481d }
-    if band % 2 == 0 { return fine ? 0x8c3216 : 0x642114 }
-    if band == 5 { return fine ? 0xe87533 : 0xc6531b }
+    if t >= .837 {
+        return fine ? 0xd4672b : 0xba481d
+    }
+    if band % 2 == 0 {
+        return fine ? 0x8c3216 : 0x642114
+    }
+    if band == 5 {
+        return fine ? 0xe87533 : 0xc6531b
+    }
     return fine ? 0xf49b53 : 0xdc6e2b
 }
 
@@ -5251,7 +5350,9 @@ fn tailPlume(edge: real, air: real, bend: real) {
         band(.0, .0, .0, scale, scale * .96,
             t > .746 ? 1.41 * (t - .746) / .254 : -.097, .0, t)
     }
-    if twin { return }
+    if twin {
+        return
+    }
     // A soft edge is geometric. Dark roots overlap the next stripe.
     let rows = nearPose ? 45 : 6
     let columns = nearPose ? 47 : 8
@@ -5300,25 +5401,27 @@ fn collar() {
         let hem = .485 - .038 * overlap + .049 * cs * sn
         let dip = .018 * sin(3.0 * a + riderTime * .16)
         spindle(j, .26 * cs, hem - .061, .261 * sn, cs, -.95, sn)
-        spindle(j+1, .317 * cs, hem - .038, .289 * sn, cs, -.47, sn)
-        spindle(j+2, .336 * cs, hem + .002 + dip, .301 * sn, cs, .06, sn)
-        spindle(j+3, .329 * cs, hem + .016 + dip, .29 * sn, cs, .39, sn)
-        spindle(j+4, .344 * cs, hem + .056, .307 * sn, cs, -.13, sn)
-        spindle(j+5, .325 * cs, hem + .09, .29 * sn, cs, .61, sn)
-        spindle(j+6, .209 * cs, hem + .109, .182 * sn, cs, 1.0, sn)
+        spindle(j + 1, .317 * cs, hem - .038, .289 * sn, cs, -.47, sn)
+        spindle(j + 2, .336 * cs, hem + .002 + dip, .301 * sn, cs, .06, sn)
+        spindle(j + 3, .329 * cs, hem + .016 + dip, .29 * sn, cs, .39, sn)
+        spindle(j + 4, .344 * cs, hem + .056, .307 * sn, cs, -.13, sn)
+        spindle(j + 5, .325 * cs, hem + .09, .29 * sn, cs, .61, sn)
+        spindle(j + 6, .209 * cs, hem + .109, .182 * sn, cs, 1.0, sn)
         if i > 0 {
             for k in 1..7 {
                 let edge = fluffy && (outfit == 2 || outfit == 5 || outfit == 7 ||
-                    k >= 4 && abs(cs) > .349)
+                        k >= 4 && abs(cs) > .349)
                 let low = k == 1 || k == 3
                 let h = edge ? (low ? 0xb18a66 : IVORY) :
                 low ? coat ? coatShade : outfit == 6 ? 0x1c897e : 0xbc501e : stripe
                 gear(h, edge ? FIBRE : FLEECE)
-                face(7-j+k, 8-j+k, j+k, j+k-1)
+                face(7 - j + k, 8 - j + k, j + k, j + k - 1)
             }
         }
     }
-    if !nearPose || !fluffy { return }
+    if !nearPose || !fluffy {
+        return
+    }
     // Alternate long and short rows of curled shearling. The strands
     // are attached to the local neck frame, including as the head tips.
     for i in 0..23 {
@@ -5340,13 +5443,15 @@ fn silkRibbon(a: real, b: real, c: real, edge: real, air: real, second: bool) {
     let n = nearPose ? 24 : 12
     let scale = second ? .853 : .899
     let bias = second ? -.106 : .0
-    let accent = outfit == 6 ? 0x65d5bf : outfit == 2 ? IVORY : outfit == 4 ? coatTone : 0xf98b13
+    let accent = outfit == 6 ? 0x65d5bf : outfit == 2 ?
+        IVORY : outfit == 4 ? coatTone : 0xf98b13
     for i in 0..=n {
         let q = real(i) / real(n)
         let f = sin(6.34 * q - 2.74 * riderTime + bias * 16.0 - .18)
         let g = sin(6.921 * q - 2.74 * riderTime + .95 + bias * 13.0)
         let sway = q * (.105 * f + .043 * g)
-        let u = q * (nearPose ? -.116 + .067 * f : -.665 + .174 * edge + .083 * g) * scale
+        let u = q * (nearPose ? -.116 + .067 * f : -.665 +
+                .174 * edge + .083 * g) * scale
         let v = sway + q * (air * .095 + bias) + (second ? -.011 : .035) +
             (nearPose ? .107 * sin(3.2 * q) : .0)
         let w = q * (nearPose ? .849 : -.764) * scale
@@ -5361,12 +5466,13 @@ fn silkRibbon(a: real, b: real, c: real, edge: real, air: real, second: bool) {
             let z0 = nearPose ? w - p * .03 - hem * (.047 * p - .018 * p * p) :
             w + p * width * .86
             threadShade = .94 - .11 * abs(p) + .16 * f
-            spindle(j+k, u + s, v + p * width, z0, .77, .87 * p - 5.2 * curl, .11)
+            spindle(j + k, u + s, v + p * width, z0, .77, .87 * p - 5.2 * curl, .11)
             threadShade = 1.0
             if i > 0 && k > 0 {
-                gear(k == 4 ? (outfit == 6 ? 0xbaf3db : 0xffde81) : k == 1 && outfit != 2 && outfit != 6 ?
-                    0xe47914 : accent, FLEECE)
-                face(4-j+k, 5-j+k, j+k, j+k-1)
+                gear(k == 4 ? (outfit == 6 ? 0xbaf3db : 0xffde81) : k == 1 &&
+                        outfit != 2 && outfit != 6 ?
+                        0xe47914 : accent, FLEECE)
+                face(4 - j + k, 5 - j + k, j + k, j + k - 1)
             }
         }
         if i == n && outfit == 2 {
@@ -5401,7 +5507,9 @@ fn athlete(px: real, py: real, d: real, angle: real, edge: real, low: real, land
     brakeDrag = .0
     if !copy && tick > 0 {
         for j in max(0, tick - 9)..tick {
-            if (buttons[j] & BRAKE) != 0 { brakeDrag += .111111 }
+            if (buttons[j] & BRAKE) != 0 {
+                brakeDrag += .111111
+            }
         }
     }
     let previous = max(0, tick - 1)
@@ -5433,7 +5541,8 @@ fn athlete(px: real, py: real, d: real, angle: real, edge: real, low: real, land
     }
     chestYaw = nearPose ? (finish ? 1.32 : twistStop + .083 * sin(riderTime)) :
     .537 - .19 * edge + .388 * air + .08 * brakeDrag
-    chestPitch = nearPose ? (outfit == 6 ? .297 : .026) : .16 + .81 * bend + .123 * pressure +
+    chestPitch = nearPose ? (outfit == 6 ? .297 : .026) : .16 +
+        .81 * bend + .123 * pressure +
         .083 * nib - .19 * brakeDrag
     let resting = match outfit {
         0 => .015, 1 => .083, 2 => -.035, 3 => .054, 4 => .067,
@@ -5476,9 +5585,11 @@ fn athlete(px: real, py: real, d: real, angle: real, edge: real, low: real, land
     let headZ = neckZ + (nearPose ? .011 : .08 + .078 * bend)
     collar()
     if !nearPose || outfit <= 2 || outfit == 6 {
-        silkRibbon(neckX - .13, neckY, neckZ + (nearPose ? .062 : -.11), edge, air, false)
+        silkRibbon(neckX - .13, neckY, neckZ +
+                (nearPose ? .062 : -.11), edge, air, false)
         if outfit == 6 || outfit == 2 {
-            silkRibbon(neckX - .11, neckY, neckZ + (nearPose ? .071 : -.13), edge, air, true)
+            silkRibbon(neckX - .11, neckY, neckZ +
+                    (nearPose ? .071 : -.13), edge, air, true)
         }
     }
     let lift = preview ? 1.0 : finish ? 1.0 :
@@ -5487,12 +5598,14 @@ fn athlete(px: real, py: real, d: real, angle: real, edge: real, low: real, land
         0 => .117, 1 => .213, 2 => -.013, 3 => .126,
         4 => -.531, 5 => .348, 6 => .412, _ => -.126
     }
-    let glance = nearPose ? facing + (finish ? .05 : lookSide) + sin(riderTime * 1.27) * .061 :
+    let glance = nearPose ? facing + (finish ? .05 : lookSide) +
+        sin(riderTime * 1.27) * .061 :
     .125 + edge * .348 + 1.071 * nib
     let blink = podium ? .0 : sat((.9997 - cos(riderTime * 2.31 + 1.0)) * 55.0)
     let flick = .017 * sin(riderTime * 5.2)
     orient(headX, headY, headZ, glance,
-        nearPose ? .041 * cos(.74 * riderTime) + (finish ? -.168 : resting * 1.23 + (outfit == 0 ? .144 : .0)) :
+        nearPose ? .041 * cos(.74 * riderTime) +
+            (finish ? -.168 : resting * 1.23 + (outfit == 0 ? .144 : .0)) :
         edge * .318 + flick - .124 * air,
         nearPose ? -.136 + .034 * cos(2.12 * riderTime) :
         .013 - .08 * bend + buckle * .143 + .025 * cos(riderTime * 2.12))
@@ -5542,6 +5655,7 @@ fn finishFlakes() {
 // Frozen droplets, powder, lantern glow and chimney smoke. No independent
 // clock or particle simulation. Sampling the same frame restores the cloud.
 field lights[1536] { x: real, y: real, z: real, radius: real, ink: int, kind: int }
+
 state lamps = 0
 state baseLamps = 0
 state streetLamps = 0
@@ -5645,7 +5759,8 @@ fn blowback() {
         for k in 0..n {
             let hash = i * 271 + k * 7789 + 12
             let flank = k < 2 ? real(2 * k - 1) : action
-            let shift = (.16 + age * (2.34 + pressure * 6.622) * snowflake(hash)) * flank
+            let shift = (.16 +
+                    age * (2.34 + pressure * 6.622) * snowflake(hash)) * flank
             let tail = .038 + .42 * snowflake(hash + 1) + age * (.71 + pace * .421)
             let py = moment[i].y + .287 + age * (3.794 + pressure * 6.249) *
                 snowflake(hash + 2) - age * age * 5.117
@@ -5671,7 +5786,8 @@ fn blowback() {
             let r = .69 + .492 * snowflake(j * 697) + age * 3.13
             let px = moment[lastGate].x + sin(angle) * r
             let py = moment[lastGate].y + 1.15 + cos(angle) * r - age * age * 1.63
-            gleam(px, py, moment[lastGate].z + age * 7.0, .138 * (1.0 - age), 0xffbc47, 5)
+            gleam(px, py, moment[lastGate].z +
+                    age * 7.0, .138 * (1.0 - age), 0xffbc47, 5)
         }
     }
 }
@@ -5690,7 +5806,8 @@ pub fn atmosphere() -> int {
             let offset = .416 + 1.25 * snowflake(n)
             let p = x + side * offset
             let py = y + .086 + .29 * snowflake(n + 11) + (offset - .714) * .495
-            gleam(p, py, z + .302 * snowflake(n + 3), .048 * snowflake(n + 20), 0xfff9f4, 3)
+            gleam(p, py, z + .302 * snowflake(n + 3),
+                .048 * snowflake(n + 20), 0xfff9f4, 3)
         }
     }
     return points
@@ -5756,6 +5873,7 @@ fn tracks() {
 // Projection columns, light direction and the shadow projection share the
 // same slope basis. The camera controls never enter a recording.
 buffer camera: real[36]
+
 state displayMode = 0
 state displayFocus = .0
 
@@ -5895,7 +6013,8 @@ fn renderStep(aspect: real, overhead: bool, idle: real, fraction: real) -> int {
                 verticalScreen)
             let focus = won ? mix(.74, .5, verticalScreen) :
             displayFocus > .0 ? displayFocus : mix(.701, .5, verticalScreen)
-            let roll = clamp(.72 * (surface(x + .5, z) - surface(x - .5, z)), -.116, .114)
+            let roll = clamp(.72 * (surface(x + .5, z) -
+                        surface(x - .5, z)), -.116, .114)
             look(x - sin(phi) * radius, y + h, z - cos(phi) * radius,
                 phi, atan2(h - aim, radius), roll, aspect, zoom)
             camera[14] = -46.0
@@ -5922,7 +6041,8 @@ fn renderStep(aspect: real, overhead: bool, idle: real, fraction: real) -> int {
             let oy = surface(rx, rz) + 2.588 + .611 * verticalScreen + .691 * rHeight
             let oz = rz - cos(head) * back
             let zoom = 2.068 - .396 * verticalScreen - .098 * flow
-            look(ox, oy, oz, head, .235 + .036 * verticalScreen + .025 * flow, -rLean * .046, aspect, zoom)
+            look(ox, oy, oz, head, .235 + .036 * verticalScreen +
+                    .025 * flow, -rLean * .046, aspect, zoom)
             camera[24] = -.164 * (1.0 - verticalScreen)
         }
         if !won && !preview {

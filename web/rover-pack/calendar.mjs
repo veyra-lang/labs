@@ -69,7 +69,10 @@ export function cup(region, tier) {
   for (let k = 0; k < 4; k++) {
     const at = Math.floor(roll() * pool.length)
     const [track] = pool.splice(at, 1)
-    races.push({ track, sky: k === 2 ? 'gold' : k === 3 ? (region === 3 ? 'aurora' : 'night') : null })
+    races.push({
+      track,
+      sky: k === 2 ? 'gold' : k === 3 ? (region === 3 ? 'aurora' : 'night') : null,
+    })
   }
   return {
     id: region + '-' + tier,
@@ -93,7 +96,17 @@ export function weekly(at) {
       const track = region * 10 + Math.floor(roll() * 10)
       return { track, sky: roll() < 0.75 ? skyFor(track, roll) : null }
     })
-  return { id: 'week-' + at, name: 'Weekly Tour', island: 'All islands', region: -1, tier: 1, skill: 1, races, prize: 600, week: at }
+  return {
+    id: 'week-' + at,
+    name: 'Weekly Tour',
+    island: 'All islands',
+    region: -1,
+    tier: 1,
+    skill: 1,
+    races,
+    prize: 600,
+    week: at,
+  }
 }
 
 export function knockout(day) {
@@ -106,22 +119,95 @@ export function knockout(day) {
 
 // Parcels: how easily they break and how much of the bot's time they allow.
 export const PARCELS = [
-  { id: 'cake', name: 'Birthday cake', ask: 'It has to stay a cake, not a pudding.', fragile: 1.7, time: 1.32, pay: 90 },
-  { id: 'eggs', name: 'Six fresh eggs', ask: 'All six, please. I will count.', fragile: 2, time: 1.36, pay: 95 },
-  { id: 'soup', name: 'Hot noodle soup', ask: 'Good soup, but only while it is hot.', fragile: 1.2, time: 1.16, pay: 85 },
-  { id: 'records', name: 'Old records', ask: 'They survived forty years. One more trip.', fragile: 1.2, time: 1.25, pay: 70 },
-  { id: 'hedgehog', name: 'A sleeping hedgehog', ask: 'Drive softly. He had a long night.', fragile: 1.5, time: 1.3, pay: 100 },
-  { id: 'lamp', name: 'Grandma’s lamp', ask: 'It never liked me, but do be careful.', fragile: 1.6, time: 1.28, pay: 90 },
-  { id: 'tickets', name: 'Concert tickets', ask: 'The doors close soon!', fragile: 0.35, time: 1.08, pay: 80 },
-  { id: 'painting', name: 'A wet painting', ask: 'Still wet. Do not touch the sky.', fragile: 1.1, time: 1.2, pay: 80 },
-  { id: 'fern', name: 'A rare fern', ask: 'There are nine of these in the world.', fragile: 1.1, time: 1.24, pay: 75 },
-  { id: 'keys', name: 'Forgotten keys', ask: 'I am standing outside. In my socks.', fragile: 0.25, time: 1.06, pay: 75 },
+  {
+    id: 'cake',
+    name: 'Birthday cake',
+    ask: 'It has to stay a cake, not a pudding.',
+    fragile: 1.7,
+    time: 1.32,
+    pay: 90,
+  },
+  {
+    id: 'eggs',
+    name: 'Six fresh eggs',
+    ask: 'All six, please. I will count.',
+    fragile: 2,
+    time: 1.36,
+    pay: 95,
+  },
+  {
+    id: 'soup',
+    name: 'Hot noodle soup',
+    ask: 'Good soup, but only while it is hot.',
+    fragile: 1.2,
+    time: 1.16,
+    pay: 85,
+  },
+  {
+    id: 'records',
+    name: 'Old records',
+    ask: 'They survived forty years. One more trip.',
+    fragile: 1.2,
+    time: 1.25,
+    pay: 70,
+  },
+  {
+    id: 'hedgehog',
+    name: 'A sleeping hedgehog',
+    ask: 'Drive softly. He had a long night.',
+    fragile: 1.5,
+    time: 1.3,
+    pay: 100,
+  },
+  {
+    id: 'lamp',
+    name: 'Grandma’s lamp',
+    ask: 'It never liked me, but do be careful.',
+    fragile: 1.6,
+    time: 1.28,
+    pay: 90,
+  },
+  {
+    id: 'tickets',
+    name: 'Concert tickets',
+    ask: 'The doors close soon!',
+    fragile: 0.35,
+    time: 1.08,
+    pay: 80,
+  },
+  {
+    id: 'painting',
+    name: 'A wet painting',
+    ask: 'Still wet. Do not touch the sky.',
+    fragile: 1.1,
+    time: 1.2,
+    pay: 80,
+  },
+  {
+    id: 'fern',
+    name: 'A rare fern',
+    ask: 'There are nine of these in the world.',
+    fragile: 1.1,
+    time: 1.24,
+    pay: 75,
+  },
+  {
+    id: 'keys',
+    name: 'Forgotten keys',
+    ask: 'I am standing outside. In my socks.',
+    fragile: 0.25,
+    time: 1.06,
+    pay: 75,
+  },
 ]
 
 // Regulars. Each good delivery opens the next note of their story.
 export const PEOPLE = [
   {
-    id: 'mara', name: 'Mara', job: 'Baker', island: 0,
+    id: 'mara',
+    name: 'Mara',
+    job: 'Baker',
+    island: 0,
     notes: [
       'The door is blue. Mind the cat.',
       'You again! The cat has a name now. It is Seven, after your plate.',
@@ -130,7 +216,10 @@ export const PEOPLE = [
     ],
   },
   {
-    id: 'osei', name: 'Osei', job: 'Lighthouse keeper', island: 0,
+    id: 'osei',
+    name: 'Osei',
+    job: 'Lighthouse keeper',
+    island: 0,
     notes: [
       'Follow the light. It is hard to miss.',
       'I turned the lamp for you tonight. Did you see it?',
@@ -139,7 +228,10 @@ export const PEOPLE = [
     ],
   },
   {
-    id: 'pilar', name: 'Pilar', job: 'Surf teacher', island: 1,
+    id: 'pilar',
+    name: 'Pilar',
+    job: 'Surf teacher',
+    island: 1,
     notes: [
       'Third hut on the beach. Bring sand out, not in.',
       'You drift better than my students.',
@@ -148,7 +240,10 @@ export const PEOPLE = [
     ],
   },
   {
-    id: 'dov', name: 'Dov', job: 'Quarry geologist', island: 1,
+    id: 'dov',
+    name: 'Dov',
+    job: 'Quarry geologist',
+    island: 1,
     notes: [
       'Careful at the edge. The view is old and so is the fence.',
       'I found a shell up here. The sea was here once. Imagine that race.',
@@ -157,7 +252,10 @@ export const PEOPLE = [
     ],
   },
   {
-    id: 'ines', name: 'Ines', job: 'Botanist', island: 2,
+    id: 'ines',
+    name: 'Ines',
+    job: 'Botanist',
+    island: 2,
     notes: [
       'Greenhouse two. If you hear frogs you went too far.',
       'The fern you brought has a new leaf. It looks at the door.',
@@ -166,7 +264,10 @@ export const PEOPLE = [
     ],
   },
   {
-    id: 'tuomas', name: 'Tuomas', job: 'Sauna owner', island: 3,
+    id: 'tuomas',
+    name: 'Tuomas',
+    job: 'Sauna owner',
+    island: 3,
     notes: [
       'Smoke means I am home.',
       'You steam when you stop. We have that in common.',
@@ -175,7 +276,10 @@ export const PEOPLE = [
     ],
   },
   {
-    id: 'yuki', name: 'Yuki', job: 'Night painter', island: 3,
+    id: 'yuki',
+    name: 'Yuki',
+    job: 'Night painter',
+    island: 3,
     notes: [
       'Leave it by the window. I sleep all day.',
       'I painted your tracks in the snow. You drive like handwriting.',
@@ -184,7 +288,10 @@ export const PEOPLE = [
     ],
   },
   {
-    id: 'bao', name: 'Bao', job: 'Crane operator', island: 4,
+    id: 'bao',
+    name: 'Bao',
+    job: 'Crane operator',
+    island: 4,
     notes: [
       'Look for the tallest crane. I wave.',
       'From up here you look like a beetle in a hurry.',
@@ -202,7 +309,13 @@ export function orders(day, slot = 0) {
     const who = people.splice(Math.floor(roll() * people.length), 1)[0]
     const what = parcels.splice(Math.floor(roll() * parcels.length), 1)[0]
     const track = who.island * 10 + Math.floor(roll() * 10)
-    return { id: day + '-' + slot + '-' + k, who: who.id, parcel: what.id, track, sky: roll() < 0.6 ? skyFor(track, roll) : null }
+    return {
+      id: day + '-' + slot + '-' + k,
+      who: who.id,
+      parcel: what.id,
+      track,
+      sky: roll() < 0.6 ? skyFor(track, roll) : null,
+    }
   })
 }
 
@@ -213,5 +326,9 @@ export function receipt(order, { parcel, time, limit, delivered }) {
   const care = parcel >= 0.97 ? 2 : parcel >= 0.75 ? 1 : 0
   const pace = time <= limit * 0.92 ? 2 : time <= limit ? 1 : 0
   const stars = 1 + care + pace
-  return { stars, pay: Math.round(kind.pay * (0.5 + 0.5 * parcel)), tip: Math.round(kind.pay * 0.12 * (stars - 1) * (stars - 1)) }
+  return {
+    stars,
+    pay: Math.round(kind.pay * (0.5 + 0.5 * parcel)),
+    tip: Math.round(kind.pay * 0.12 * (stars - 1) * (stars - 1)),
+  }
 }
