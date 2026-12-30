@@ -109,7 +109,9 @@ export function light(host, pack) {
     ground(m.road, standing, w)
     calmer(m.structure, w)
     lamps(m.light, w)
-    for (const name in m) if (m[name].isMeshLambertMaterial && name !== 'distant') near(m[name], w)
+    // One material can stand under two names.
+    for (const one of new Set(Object.values(m)))
+      if (one.isMeshLambertMaterial && one !== m.distant) near(one, w)
     // Leaves and grass: the share of a pixel that a leaf covers, instead of yes or no.
     if (n.quality > 0)
       for (const name of ['foliage', 'groves']) if (m[name]) m[name].alphaToCoverage = true

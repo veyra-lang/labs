@@ -34,7 +34,9 @@ vec3 headlights(vec3 at,vec3 n,vec3 eye,float sharp,out vec3 shine){
     float down=1./(1.+v*v*5.);
     float reach=mix(.085,.03,bar);
     float fade=1.-far/620.;
-    float light=power*(wide.x+wide.y)*cut*down*fade*fade/(1.+far*reach);
+    // Close to the rover the road is not brighter than two metres ahead.
+    float close=.35+.65*smoothstep(0.,1.9,z);
+    float light=power*(wide.x+wide.y)*cut*down*close*fade*fade/(1.+far*reach);
     vec3 l=-d*inversesqrt(max(far,1e-4));
     float facing=dot(n,l);
     vec3 tone=mix(vec3(1.,.90,.74),vec3(.86,.94,1.),bar);

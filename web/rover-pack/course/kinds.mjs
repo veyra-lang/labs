@@ -38,7 +38,7 @@ export const KINDS = {
   gap: {
     label: 'Gap jump',
     group: 'Air',
-    text: 'A hole with water behind a ramp. The lane at the side is slow and safe.',
+    text: 'A hole behind a ramp. Fly over it, take the lane beside it, or climb out over planks.',
     length: [6, 22, 0.5, 11],
     params: {
       height: [0.3, 1.8, 0.05, 0.8],

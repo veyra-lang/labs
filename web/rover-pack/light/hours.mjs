@@ -36,6 +36,15 @@ export function hours(host, pack, n, shared) {
     sea.material.fragmentShader = sea.material.fragmentShader
       .replace('void main(){', 'uniform vec3 beamGlow;\n  void main(){')
       .replace('sea+=vec3(1.7,.94,.46)*sun;', 'sea+=beamGlow*2.5*sun;')
+      // Foam is as bright as the light of the hour, and shallow water is not all foam.
+      .replace(
+        'vec3 sea=mix(',
+        `float lit=min(1.,.05+1.5*dot(sky,vec3(.3333)));
+        foam*=1.-.8*smoothstep(.56,.72,depth);
+        vec3 sea=mix(`,
+      )
+      .replace('vec3(.69,.78,.8),foam', 'vec3(.69,.78,.8)*lit,foam')
+      .replace('vec3(.74,.82,.87)*', 'vec3(.74,.82,.87)*lit*')
   }
   if (bulbs) {
     bulbs.material.uniforms.lampsOn = shared.lampsOn
@@ -121,7 +130,7 @@ export function hours(host, pack, n, shared) {
    */
   function share() {
     const now = meanOf()
-    const want = 0.4 + 0.2 * step(0.05, 0.6, now)
+    const want = 0.42 + (style.snow ? 0.26 : 0.42) * step(0.05, 0.6, now)
     // The picture may be a few seconds old. Its light follows the sky of this moment.
     return Math.max(0.3, Math.min(3.4, want / now)) * Math.max(0.5, Math.min(2, now / taken.mean))
   }

@@ -1,6 +1,8 @@
 // Things beside the road that break: what they are, what they weigh, what they
 // are made of and where they stand. Plain data and plain arithmetic, so that a
 // race server can read it too.
+import { marked } from './course/bends.mjs'
+import { prepare } from './course/pilot.mjs'
 import { dice, layout } from './race.mjs'
 
 const Q = Math.SQRT1_2
@@ -385,7 +387,52 @@ const apart = (a, b, length) => {
 /** The things of a circuit: its own list and, if it does not forbid them, the usual ones. */
 export function yardOf(track) {
   const own = track.props ?? []
-  return tidyProps(track.autoProps === false ? own : [...own, ...autoProps(track)], track)
+  const all = track.autoProps === false ? own : [...own, ...autoProps(track)]
+  return tidyProps([...all, ...arrows(track, all)], track)
+}
+
+/**
+ * Small arrows on the outer edge of the bends that need a brake, two at a bend. They
+ * break like everything else. None stands where a driver goes, in an element of the
+ * road or behind a jump.
+ */
+export function arrows(track, all = []) {
+  // On the circuit of a player stands only what the player put there.
+  if (!track.shapes || track.id > 50) return []
+  const list = []
+  const ways = prepare(track)
+  const [foot] = KINDS.sign.foot
+  for (const b of marked(track)) {
+    const kind = b.way > 0 ? 'sign' : 'signLeft'
+    let put = 0
+    for (let s = b.s - 1; s < b.to + 1 && put < 2; s += 0.5) {
+      const at = track.sample(s)
+      // It looks at those who come, half along the edge.
+      const d = -b.way * (at.width - foot * 0.92 - 0.05)
+      const busy =
+        track.shapes.some(l => {
+          const q = s - l.s - Math.round((s - l.s - l.length / 2) / track.length) * track.length
+          return q > -1.5 && q < l.length + (l.flights?.length || l.air?.length ? 9 : 1)
+        }) ||
+        (track.boosts ?? []).some(o => apart(o.s, s, track.length) < 2) ||
+        [...all, ...list].some(p => {
+          const o = Array.isArray(p) ? { s: p[1], d: p[2] } : p
+          return apart(o.s, s, track.length) < 1.9 && Math.abs(o.d - d) < 1.1
+        }) ||
+        track.goods?.some?.(o => apart(o.s, s, track.length) < 1.2 && Math.abs(o.d - d) < 1) ||
+        ways.some(w =>
+          [-1, 0, 1].some(k => {
+            const r = Math.floor((((s + k) % track.length) + track.length) / w.step) % w.count
+            return Math.abs(w.d[r] - d) < foot + 0.7
+          }),
+        )
+      if (busy) continue
+      list.push(prop(kind, s, d, b.way * 0.35))
+      put++
+      s += 1.6
+    }
+  }
+  return list
 }
 
 /**

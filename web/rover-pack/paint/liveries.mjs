@@ -60,7 +60,6 @@ export function plain(ctx, s, colour) {
   cover(ctx, s)
 }
 
-const SLANT = { slant: 0.12 }
 // The number on the dark cover below the wall.
 const COVER = [
   '#edff00',
@@ -75,19 +74,24 @@ const COVER = [
 const WALL = [0, 1, 3] // liveries that leave room for it on the wall of the first body
 
 /**
- * Where the number stands at the back: { wall, x, y, h, colour }, or null. A turbine
+ * Where the number stands at the back: { wall, x, y, h, colour, edge }, or null. A turbine
  * hides the middle, so the number moves beside it; two and more leave no room.
- * Other bodies have their brake strip lower on the wall: there the cover is the place.
+ * The first body has cameras on its cover: beside a turbine only the wall is free there.
+ * Other bodies have their brake strip lower on the wall: there the cover is the place,
+ * and its upper part, for on some of them the shell ends early or carries a vent.
  */
 export function rearNumber({ shell }, n, jets = 0) {
   if (jets > 1) return null
-  const wall = shell === SIX && WALL.includes(n)
+  const free = WALL.includes(n)
+  const first = shell === SIX
+  const wall = first && (free || jets > 0)
   return {
     wall,
-    x: jets ? -128 : 0,
-    y: wall ? (n ? -382 : -381) : -240,
-    h: jets ? 84 : wall ? (n ? 98 : 96) : 92,
-    colour: wall ? INK : COVER[n],
+    x: jets ? (first ? -132 : -120) : 0,
+    y: wall ? (n ? -382 : -381) : first ? -240 : -266,
+    h: jets ? (first ? 80 : 74) : wall ? (n ? 98 : 96) : first ? 92 : 78,
+    colour: !wall ? COVER[n] : free ? INK : n === 2 ? '#ffffff' : '#fff2d6',
+    edge: wall && !free ? INK : undefined,
   }
 }
 /** The sides of the wall that carry stripes: the number beside a turbine needs the left one. */
@@ -723,5 +727,12 @@ export function livery(ctx, board, n, text, jets = 0) {
   draw[which](ctx, board, text, jets)
   cover(ctx, board)
   const rear = rearNumber(board, which, jets)
-  if (rear) back(ctx, board, c => digits(c, text, rear.x, rear.y, rear.h, rear.colour, SLANT))
+  if (rear)
+    back(ctx, board, c =>
+      digits(c, text, rear.x, rear.y, rear.h, rear.colour, {
+        slant: 0.12,
+        edge: rear.edge,
+        line: 22,
+      }),
+    )
 }
