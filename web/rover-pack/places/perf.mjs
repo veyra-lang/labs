@@ -27,9 +27,15 @@ export const places = [
     'C=e.quality<0?RP.perf.auto(Math.min(E,L)<510?0:1,_):e.quality',
   ],
   [
+    // Behind the finishing pass a second set of all shaders was built and never used.
+    'speed: only the shaders that this level draws with',
+    'let it=[t.compileAsync(r,i)],gt;',
+    'let it=RP.perf.direct(C)?[t.compileAsync(r,i)]:[],gt;',
+  ],
+  [
     'speed: everything is on the graphics card before the race',
     'u===at&&(G=!0)}',
-    'u===at&&(G=!0,RP.perf.prepare(t,r,i))}',
+    'u===at&&(G=!0,RP.perf.prepare(t,r,i,C))}',
   ],
 
   // ---- the renderer ----

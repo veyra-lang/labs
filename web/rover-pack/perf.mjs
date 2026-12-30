@@ -84,6 +84,7 @@ export function perf(host, pack) {
     worked,
     variant,
     prepare,
+    direct,
     warm,
     ear,
   }
@@ -199,6 +200,8 @@ export function perf(host, pack) {
   }
 
   // ---- everything is ready before the race ----
+  /** Does this level draw to the canvas without the finishing pass? */
+  const direct = quality => quality === 0 || !pack.profile.glow
   /** While the player looks at the menu, bring the pictures that every circuit uses. */
   const ahead = []
   setTimeout(() => {
@@ -221,10 +224,12 @@ export function perf(host, pack) {
    * textures are then on the graphics card, and no first sight of a bend or a
    * first flame holds up a frame of the race.
    */
-  function prepare(renderer, scene, camera) {
+  function prepare(renderer, scene, camera, quality) {
     ahead.length = 0
     const was = []
     scene.traverse(o => {
+      // Another number of lights would ask for other shaders.
+      if (o.isLight) return
       const drawn = o.isMesh || o.isPoints || o.isLine || o.isSprite
       if (o.visible && (!drawn || (!o.frustumCulled && o.count !== 0))) return
       was.push(o, o.visible, o.frustumCulled, o.count)
@@ -234,15 +239,21 @@ export function perf(host, pack) {
         if (o.count === 0) o.count = 1
       }
     })
+    const target = new host.T.Target(8, 8)
     const gl = renderer.getContext()
     try {
-      renderer.setScissorTest(true)
-      renderer.setScissor(0, 0, 8, 8)
+      // On the lowest level the picture goes straight to the canvas: a corner of it will do.
+      if (direct(quality)) {
+        renderer.setScissorTest(true)
+        renderer.setScissor(0, 0, 8, 8)
+      } else renderer.setRenderTarget(target)
       renderer.render(scene, camera)
       // Wait for the card here and not in the first bend.
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
     } finally {
       renderer.setScissorTest(false)
+      renderer.setRenderTarget(null)
+      target.dispose()
       for (let i = 0; i < was.length; i += 4) {
         const o = was[i]
         o.visible = was[i + 1]
