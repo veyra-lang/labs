@@ -136,6 +136,9 @@ export function tuned(race, track, options = {}) {
   for (let k = 0; k < items.length; k++) state[taken + k] = -1e6
   // Every turbine starts with half a tank.
   for (let i = 0; i < n; i++) if (specs[i]) state[i * FIELD] = engine[i].on ? engine[i].cap / 2 : 0
+  // Things on the road, dents and lost parts: see wreck.mjs.
+  const harm =
+    options.props?.length || options.damage ? options.wreck?.(race, track, options) : null
   const events = []
   let listen = null
   const inputs = Array(n).fill(null)
@@ -300,28 +303,40 @@ export function tuned(race, track, options = {}) {
     for (let i = 0; i < n; i++) down[i] = body.tipped[i]
     const result = race.step(inputs)
     if (turbo) for (let i = 0; i < n; i++) upright(i, down[i])
+    harm?.step(race.tick)
     charge(race.tick)
     if (listen && events.length) for (const e of events.splice(0)) listen(e)
     return result
   }
 
   const extra = state.byteLength
+  const more = harm ? harm.state.byteLength : 0
   return {
     cars: race.cars,
+    data: race.data,
+    base: race,
     inputs: race.inputs,
     items,
+    harm,
     step,
     save() {
       const base = race.save()
-      const all = new Uint8Array(base.length + extra)
+      const all = new Uint8Array(base.length + extra + more)
       all.set(base)
       all.set(new Uint8Array(state.buffer), base.length)
+      if (harm) all.set(new Uint8Array(harm.state.buffer), base.length + extra)
       return all
     },
     load(bytes) {
-      const cut = bytes.length - extra
+      const cut = bytes.length - extra - more
       race.load(bytes.slice(0, cut))
-      new Uint8Array(state.buffer).set(bytes.subarray(cut))
+      new Uint8Array(state.buffer).set(bytes.subarray(cut, cut + extra))
+      if (harm) {
+        new Uint8Array(harm.state.buffer).set(bytes.subarray(cut + extra))
+        harm.touched()
+        harm.struck()
+        harm.events()
+      }
       return this
     },
     get tick() {

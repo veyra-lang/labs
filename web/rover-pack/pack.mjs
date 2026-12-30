@@ -154,6 +154,7 @@ export function create(host) {
       rule: p.rule,
       weather: p.weather,
       specs,
+      ...pack.harm?.(track, p),
     })
     if (!alive) return all
     const count = moves()

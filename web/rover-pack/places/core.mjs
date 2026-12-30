@@ -130,7 +130,7 @@ export const places = [
   [
     'build the stage',
     'p=Ym(r,C,i),await at.ready',
-    'p=Ym(r,C,i),RP.mount({scene:r,camera:i,track:g,quality:C,players:de,me:$e,sunDir:at.sunDir,hemi:a}),await at.ready',
+    'p=Ym(r,C,i),RP.mount({scene:r,camera:i,track:g,quality:C,players:de,me:$e,models:d,sunDir:at.sunDir,hemi:a}),await at.ready',
   ],
   ['clear the stage', 'function ce(){ae=null,', 'function ce(){RP.unmount(),ae=null,'],
   [
