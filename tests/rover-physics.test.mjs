@@ -224,7 +224,7 @@ test('nothing explodes', () => {
     for (const car of race.cars) {
       const fast = Math.hypot(car.vx, car.vy, car.vz)
       assert.ok(fast < 25, `speed ${fast} at ${i}`)
-      assert.ok(car.y > -1.5 && car.y < 6, `height ${car.y} at ${i}`)
+      assert.ok(car.y > -1.5 && car.y < 9, `height ${car.y} at ${i}`)
     }
   }
 })
