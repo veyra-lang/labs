@@ -1,6 +1,6 @@
 // Surfaces, tracks of wheels, spray, confetti.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
-import { MUDS, SOILS, paving } from './paving.mjs'
+import { earth, paving } from './paving.mjs'
 import { confetti } from './paper.mjs'
 import { prints } from './prints.mjs'
 import { RAISE, bank, winter } from './snow.mjs'
@@ -58,6 +58,32 @@ export function ground(host, pack) {
     roadUniforms.snowFresh = { value: 0 }
     roadUniforms.snowSheet = roadUniforms.soilA
   }
+  /** The game has drawn furrows in the height of snow and mud. Only rovers make ruts here. */
+  const furrow = (track, s, d) =>
+    0.016 * Math.cos((d + 0.141 * Math.sin(0.52 * s + track.id)) * 13.37)
+  const furrows = new WeakMap()
+  function furrowed(track) {
+    if (!furrows.has(track)) {
+      let yes = 0
+      let no = 0
+      for (let k = 0; k < track.nodes.length; k += 7) {
+        const { s } = track.nodes[k]
+        const mid = -0.141 * Math.sin(0.52 * s + track.id)
+        const y = [-0.235, 0, 0.235].map(d => track.sample(s, mid + d))
+        if (!y.every(p => p.surface === 4 || p.surface === 5)) continue
+        if ((y[0].y + y[2].y) / 2 - y[1].y > 0.018) yes++
+        else no++
+      }
+      furrows.set(track, yes > no)
+    }
+    return furrows.get(track)
+  }
+  /** A point of the road as it is drawn. */
+  pack.lay = (track, s, d) => {
+    const at = track.sample(s, d)
+    if ((at.surface === 4 || at.surface === 5) && furrowed(track)) at.y += furrow(track, s, d)
+    return at
+  }
   pack.bank = (stage, grid, side, land, colour) =>
     bank(T, stage, grid, side, land, colour, snowOf(stage.track))
   /** The parts of the two big shaders: the road, and everything that is built. */
@@ -88,8 +114,8 @@ export function ground(host, pack) {
     for (const node of track.nodes)
       for (const d of [-0.8, -0.4, 0, 0.4, 0.8])
         on.add(track.sample(node.s, d * node.width).surface)
-    const mud = MUDS[track.region] ?? MUDS[0]
-    roadUniforms.soilTint = { value: new T.V3(...(SOILS[track.region] ?? SOILS[0])) }
+    const { soil: soft, mud } = earth(track)
+    roadUniforms.soilTint = { value: new T.V3(...soft) }
     roadUniforms.mudDry = { value: new T.V3(...mud.slice(0, 3)) }
     roadUniforms.mudWet = { value: new T.V3(...mud.slice(3)) }
     const load = (slot, name) => {
@@ -140,10 +166,32 @@ export function ground(host, pack) {
     stage.recordTreads = (cars, time) => {
       const now = host.race()
       // The results show the last moment of the race. The rivals drive on in the book.
+      weather(made.log, stage)
       const still = now?.results && host.screen() !== 'replay'
       made.update(cars, me, still ? now.race.tick : time * 120)
     }
   }
+  // ---- snow that falls during the race ----
+  let known = null
+  /** Fresh snow lies on the road and fills the tracks. The weather tells how much fell. */
+  function weather(log, stage) {
+    const sky = pack.weather?.race ?? null
+    if (sky !== known || (sky && !log.snowfall)) {
+      known = sky
+      const list = [] // metres at every second
+      log.snowfall = sky?.levels
+        ? tick => {
+            const s = Math.max(0, tick / 120)
+            const k = Math.floor(s)
+            while (list.length < k + 2) list.push(sky.levels(list.length)[5] * 0.0275)
+            return list[k] + (list[k + 1] - list[k]) * (s - k)
+          }
+        : null
+    }
+    const { snowFresh } = stage.roadUniforms
+    if (snowFresh) snowFresh.value = 0.025 * (pack.weather?.now?.snow ?? 0)
+  }
+
   // ---- what the wheels throw up ----
   const tint = (c, k) => [c.r * k, c.g * k, c.b * k]
   let glow = null // sky and sun of the stage
@@ -180,17 +228,11 @@ export function ground(host, pack) {
   pack.spray = (scene, quality, camera) => {
     const { track, maps: all, sun, hemi } = site
     const { sunDir } = site.style
-    const soft = SOILS[track.region] ?? SOILS[0]
-    const mud = MUDS[track.region] ?? MUDS[0]
+    const { soil: soft, mud } = earth(track)
     const water = [0.3, 0.36, 0.4]
     const half = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
     const paints = {
-      ground:
-        track.region === 3
-          ? [0.9, 0.94, 1]
-          : track.region === 1
-            ? [0.66, 0.48, 0.29]
-            : mud.slice(3).map(v => v * 1.5),
+      sand: [0.66, 0.48, 0.29],
       mud: mud.slice(3).map(v => v * 1.4),
       snow: [0.9, 0.94, 1],
       water,

@@ -2,7 +2,7 @@
 // ice, water, and the tracks of wheels in all of them. The pictures of the soft
 // ground come from tools/rover-soil.py.
 import { SNOW_COMMON } from './snow.mjs'
-import { DEEP, HALF } from './snowfield.mjs'
+import { DEEP, HALF, snowy } from './snowfield.mjs'
 import { LEVEL, UNIT } from './treads.mjs'
 
 const PARS = `
@@ -524,7 +524,7 @@ const LIGHT = `
 `
 
 /** Colour of what the wheels carry onto hard road, by island. */
-export const SOILS = [
+const SOILS = [
   [0.16, 0.1, 0.06],
   [0.52, 0.38, 0.22],
   [0.15, 0.085, 0.045],
@@ -533,13 +533,23 @@ export const SOILS = [
 ]
 
 /** Mud of an island, dry and wet. */
-export const MUDS = [
-  [0.3, 0.21, 0.14, 0.12, 0.075, 0.045],
-  [0.5, 0.31, 0.17, 0.2, 0.1, 0.05],
-  [0.3, 0.2, 0.125, 0.105, 0.064, 0.036],
-  [0.27, 0.22, 0.18, 0.11, 0.085, 0.065],
-  [0.27, 0.21, 0.16, 0.1, 0.075, 0.055],
+const MUDS = [
+  [0.215, 0.13, 0.075, 0.083, 0.046, 0.025],
+  [0.33, 0.175, 0.09, 0.13, 0.06, 0.03],
+  [0.2, 0.122, 0.07, 0.078, 0.044, 0.024],
+  [0.2, 0.15, 0.11, 0.08, 0.058, 0.042],
+  [0.19, 0.135, 0.092, 0.075, 0.05, 0.034],
 ]
+/** Places with a ground of their own. Wet lime is pale. */
+const OWN = {
+  'Lime Quarry': { soil: [0.5, 0.45, 0.36], mud: [0.42, 0.365, 0.28, 0.215, 0.18, 0.13] },
+}
+
+/** Colours of the loose ground of a circuit. */
+export function earth(track) {
+  const k = SOILS[track.region] ? track.region : snowy(track) ? 3 : 0
+  return OWN[track.name] ?? { soil: SOILS[k], mud: MUDS[k] }
+}
 
 /** The pieces of the road shader for one stage. */
 export function paving(quality, winter = false) {

@@ -19,6 +19,11 @@ export const places = [
     ',RD.normal??rb).replace("#include <opaque_fragment>",RD.light',
   ],
   [
+    'no drawn furrows',
+    'm=e.sample(x,g);r.vertex(m,n.covered(x)',
+    'm=RP.lay(e,x,g);r.vertex(m,n.covered(x)',
+  ],
+  [
     'snow banks beside the road',
     'let R=new Vi;R.grid(4,e.nodes.length,',
     'let R=new Vi;if(!RP.bank(n,R,T,p,ze))R.grid(4,e.nodes.length,',

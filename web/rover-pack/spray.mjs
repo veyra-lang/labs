@@ -49,7 +49,7 @@ export function fall(y, vy, k, floor, slope = 0) {
 
 /**
  * Pieces per second and what they are, for a wheel on a surface. Each entry is
- * [kind, how many, smallest, largest, colour]. Colours: ground, water, dirty
+ * [kind, how many, smallest, largest, colour]. Colours: sand, mud, snow, water, dirty
  * water, smoke, dust.
  */
 export function mix(surface, d, { mud = 0, snow = 0, rubber = 0, depth = 0, deep = 0.04 }) {
@@ -57,31 +57,32 @@ export function mix(surface, d, { mud = 0, snow = 0, rubber = 0, depth = 0, deep
   const v = Math.abs(d.along) + Math.abs(d.across)
   const w = d.work
   if (surface === SAND) {
-    out.push([CLOD, 26 * w, 0.0025, 0.0065, 'ground'])
+    out.push([CLOD, 26 * w, 0.0025, 0.0065, 'sand'])
     out.push([PUFF, 1.1 * w + 2.6 * d.slide, 0.05, 0.15, 'dust'])
   } else if (surface === MUD) {
     const dry = clamp(1 - depth / 5)
-    out.push([CLOD, 15 * w * (0.35 + 0.65 * dry), 0.004, 0.015, 'ground'])
+    out.push([CLOD, 15 * w * (0.35 + 0.65 * dry), 0.004, 0.015, 'mud'])
     out.push([DROP, 9 * w, 0.003, 0.007, 'dirty'])
     if (depth > 0) out.push([DROP, clamp(depth / 9) * v * v * 2.4, 0.004, 0.01, 'dirty'])
   } else if (surface === SNOW) {
     // The deeper the snow, the more of it a wheel has to move away.
     const more = 0.35 + 16 * deep
-    out.push([CLOD, 15 * w * more, 0.003, 0.009 + 0.07 * deep, 'ground'])
+    out.push([CLOD, 15 * w * more, 0.003, 0.009 + 0.07 * deep, 'snow'])
     out.push([
       PUFF,
       (0.9 * w + 3 * d.slide + (v * Math.max(0, deep - 0.03)) / 0.02) * more,
       0.05,
       0.13 + deep,
-      'ground',
+      'snow',
     ])
   } else if (surface === ICE) {
     // Only a sliding tire scrapes ice.
-    out.push([CLOD, 24 * d.slide, 0.0015, 0.0045, 'ground'])
-    out.push([PUFF, 2.2 * Math.max(0, d.slide - 0.6), 0.03, 0.08, 'ground'])
+    out.push([CLOD, 24 * d.slide, 0.0015, 0.0045, 'snow'])
+    out.push([PUFF, 2.2 * Math.max(0, d.slide - 0.6), 0.03, 0.08, 'snow'])
   } else if (surface === WET) {
     out.push([DROP, 1.5 * v * v * (0.3 + 0.7 * clamp(w / 2)), 0.0025, 0.0065, 'water'])
-    if (v > 3) out.push([PUFF, (v - 3) * 1.7, 0.05, 0.12, 'mist'])
+    // The tread tears the water into mist, a fan that grows with speed.
+    if (v > 1) out.push([PUFF, (v - 1) * 2.1, 0.035, 0.11, 'mist'])
   }
   if (surface < SAND || surface > ICE) {
     // A dirty tire cleans itself on hard road, faster at speed.
@@ -319,7 +320,7 @@ export function spray(
         : name === 'water'
           ? 0.55
           : 0.92
-    put(x, y, z, vx, up, vz, kind, s, paints[name] ?? paints.ground, strength, floor, slope, late)
+    put(x, y, z, vx, up, vz, kind, s, paints[name], strength, floor, slope, late)
   }
 
   function send() {
