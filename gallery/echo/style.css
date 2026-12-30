@@ -377,3 +377,94 @@
     min-height: 32px;
   }
 }
+.shoot #extra #viewReels,
+.shoot #tools :is(#scene, .hint) {
+  display: none;
+}
+#stock {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 190px;
+  color: var(--paper);
+  pointer-events: none;
+}
+#stock small {
+  font: 500 12px Plex;
+  color: #bfae8c;
+}
+#stock b {
+  font: 700 27px/1 Plex;
+  font-variant-numeric: tabular-nums;
+}
+#stock i {
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #ffffff1f;
+}
+#stock s {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transform-origin: left;
+}
+#stock.low b {
+  color: #ff7a52;
+}
+#stock.low s {
+  background: #ff7a52;
+}
+#stock em {
+  position: absolute;
+  left: 100%;
+  top: 16px;
+  margin-left: 10px;
+  opacity: 0;
+  color: #a6efc8;
+  font: 700 18px Plex;
+  white-space: nowrap;
+}
+#stock em.go {
+  animation: stockGain 1.8s both;
+}
+@keyframes stockGain {
+  0% {
+    opacity: 0;
+    translate: 0 14px;
+  }
+  15%,
+  70% {
+    opacity: 1;
+    translate: 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -12px;
+  }
+}
+@media (max-width: 750px) {
+  .shoot #tools #cut,
+  .shoot #tools #waypoint {
+    grid-column: span 3;
+  }
+  .shoot #tools :is(#wait, #undo) {
+    grid-column: span 3;
+  }
+  #stock {
+    top: 5px;
+    left: 54%;
+    min-width: 96px;
+  }
+  #stock b {
+    font-size: 19px;
+  }
+  #stock small {
+    font-size: 11px;
+  }
+}

@@ -4,6 +4,8 @@ import { bellOrder, festivalBook, permit } from './festival.mjs'
 import { footprint, lantern, markers, padMark, watchman, nightFloor } from './watch.mjs'
 import { Reels, watchState } from './reels.mjs'
 import { cuttingRoom } from './cutting-room.mjs'
+import { nightShoot } from './shoot.mjs'
+import { projector } from './projector.mjs'
 import {
   circle,
   ellipse,
@@ -85,6 +87,9 @@ export default function make(app) {
     clock = 0,
     signature = ''
   const reels = new Reels(app.vm)
+  const shoot = nightShoot(app),
+    room = projector(app)
+  let printed = false
   const targets = []
   const hold = new Timeline(app.vm, { steps: 1 })
   let saved = null
@@ -157,7 +162,8 @@ export default function make(app) {
     texture.fillRect(rand() * 880, rand() * 480, 1 + rand() * 2.2, rand() * 1.7)
   }
   function reset() {
-    if (read('booking')) reels.premiere(read('booking'))
+    if (shoot) shoot.start()
+    else if (read('booking')) reels.premiere(read('booking'))
     else reels.reset(scene)
     refresh()
   }
@@ -194,6 +200,14 @@ export default function make(app) {
     sync()
   }
   function cut() {
+    if (shoot && read('won')) {
+      shoot.next()
+      return
+    }
+    if (shoot && (shoot.over || read('failed'))) {
+      if (!shoot.over) undo()
+      return
+    }
     if (read('booking') && (read('won') || read('failed'))) {
       $('restart').click()
       return
@@ -247,6 +261,10 @@ export default function make(app) {
       Math.hypot(a['actor.x'][n] - a['plate.x'][n], a['actor.y'][n] - a['plate.y'][n]) < 31
     const won = read('won'),
       failed = read('failed')
+    if (won && shoot && !printed) {
+      printed = true
+      shoot.printed()
+    }
     const meeting = read('meeting'),
       departing = read('departing')
     const late = departing >= 0 && tick > departing + 15
@@ -258,6 +276,8 @@ export default function make(app) {
     const armed = read('armed')
     const running = read('recording')
     const key = [
+      shoot?.over,
+      shoot?.heading,
       roll,
       need,
       e.canSplice(),
@@ -398,7 +418,7 @@ export default function make(app) {
     if (roll) {
       cutText = 'Cut'
       if (won || failed) {
-        cutText = 'Retry'
+        cutText = shoot ? (won ? 'Next scene' : 'Undo take') : 'Retry'
         if (read('badCue')) {
           cue = 'Wrong footstep'
           description = 'The brass order was ' + bellOrder(a.stepsList[roll - 1]) + '.'
@@ -417,6 +437,13 @@ export default function make(app) {
         description = 'Your previous takes hold the doors. Take the gem.'
       }
     }
+    if (shoot && !tick && !n && !won && !failed) description = shoot.heading + '. ' + description
+    if (shoot?.over && !won) {
+      cue = 'No film left'
+      description = 'The camera has stopped.'
+    }
+    if (shoot && won)
+      description = shoot.over ? 'The rushes are in the can.' : 'The next set is being built.'
     if (!won && !failed && relay) {
       cutText = 'Retake'
       if (late && !handed) {
@@ -481,14 +508,27 @@ export default function make(app) {
         +(keys.has('KeyS') || keys.has('ArrowDown')) - +(keys.has('KeyW') || keys.has('ArrowUp'))
       if (app.phone) [dx, dy] = [-dy, dx]
       if (dx || dy || read('moving')) clock += 0.21
+      if (shoot?.over || shoot?.between) continue
+      const before = read('tick'),
+        reel = read('take')
       reels.step(dx, dy)
+      if (shoot && (read('tick') !== before || read('take') !== reel)) shoot.frame()
     }
+    shoot?.tick(dt)
     sync()
+  }
+  if (shoot) {
+    document.body.classList.add('shoot')
+    shoot.open = () => {
+      shoot.cast()
+      reels.takes = [[]]
+      printed = false
+      refresh()
+    }
   }
   reset()
   function draw(t) {
     const { w, h, phone } = app
-    rect(g, 0, 0, w, h, '#171714')
     const n = read('take'),
       k = read('tick'),
       gate = read('gates')
@@ -513,16 +553,25 @@ export default function make(app) {
       phone !== panel.phone
     ) {
       panel = { x0, y0, scale, phone, stretch, zoom }
+      const k = app.scale
+      room.place((x, y) => [
+        (x0 + (phone ? y * stretch : x) * scale) * k,
+        (y0 + (phone ? 960 - x : y * stretch) * scale) * k,
+      ])
       place()
     }
+    const box = { x: x0, y: y0, w: ww, h: hh }
+    room.room(g, t, box, w, h)
+    g.save()
+    g.translate(room.shake.x, room.shake.y)
     const roll = read('booking')
     const night = !!e.night()
     const guard = night ? watchState(read) : null
     const main = 'SECOND TAKE'
-    const top = y0 - head * 0.66
+    const top = y0 - head * 0.58
     const strip = y0 - Math.max(15, head * 0.215)
     const headingSize = phone ? (app.px < 355 ? 22 : 25) : 51
-    title(g, main, phone ? 20 : x0, top, Math.min(headingSize, head * 0.57), white)
+    title(g, main, phone ? 20 : x0, top, Math.min(headingSize, head * 0.5), white)
     const right = phone ? w - 23 : x0 + ww
     mono(
       g,
@@ -630,7 +679,9 @@ export default function make(app) {
         '#42362115',
       )
     }
+    if (!night) room.tint(g, height, gate)
     g.drawImage(texture.canvas, 0, 0, 960, height)
+    if (!night) room.floor(g, t, height, stretch)
     if (roll)
       rect(
         g,
@@ -644,6 +695,7 @@ export default function make(app) {
       )
     if (night) {
       nightFloor(g, scene, height, a['plate.open'][0])
+      room.floor(g, t, height, stretch)
       lantern(g, e, guard, a['plate.wall'][0], stretch)
       const gx = e.patrolPost()
       circle(g, gx, 196 * stretch, 31 * zoom, null, '#ffe9a1a1', 2.4)
@@ -884,6 +936,8 @@ export default function make(app) {
       g.restore()
     }
     g.restore()
+    room.print(g, t, box, phone)
+    g.restore()
   }
   const player = {
     draw,
@@ -901,7 +955,7 @@ export default function make(app) {
       if (code === 'KeyZ') back.click()
       if (code === 'KeyQ') wait.click()
       if (code === 'KeyE') go.click()
-      if (code === 'KeyF') review.show()
+      if (code === 'KeyF' && !shoot) review.show()
     },
     press(p) {
       if (!panel) return
@@ -928,7 +982,8 @@ export default function make(app) {
     },
   }
 
-  player.result = () => (read('won') ? ['won'] : read('failed') ? ['lost'] : null)
+  player.result = () => (shoot ? null : read('won') ? ['won'] : read('failed') ? ['lost'] : null)
+  if (shoot) return player
   return campaign(
     app,
     player,

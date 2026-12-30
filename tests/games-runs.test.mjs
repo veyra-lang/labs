@@ -7,6 +7,15 @@ import { gallerySource } from '../tools/lib/gallery-source.mjs'
 import { dailySeed, firstDay } from '../gallery/passport.mjs'
 import { medalFor } from '../gallery/run.mjs'
 import { rankFor, reward, vespersMarks, windowSeed, clock } from '../gallery/glass/vespers.mjs'
+import { rehearse } from '../gallery/echo/director.mjs'
+import {
+  dailyScenes,
+  openingFilm,
+  sceneHard,
+  sceneSeed,
+  shootMarks,
+  stockFor,
+} from '../gallery/echo/shoot.mjs'
 import { dailyGrades, haulMarks, lineMarks, riverSeed } from '../gallery/bridge/haul.mjs'
 import { shiftMarks, dailyMarks as floorMarks, dailyFloors } from '../gallery/maze/shift.mjs'
 import { position, dailyCount } from '../gallery/chess/rush.mjs'
@@ -23,7 +32,7 @@ const programs = new Map()
 function open(id) {
   if (!programs.has(id)) programs.set(id, compile(gallerySource(id).source))
   const { exports: e, arrays: a } = instantiate(programs.get(id))
-  return { e, a, get: name => e[name].value }
+  return { e, a, exports: e, arrays: a, get: name => e[name].value }
 }
 
 test('Prism Abbey: a daily window is solvable in exactly the advertised turns', () => {
@@ -298,4 +307,43 @@ test('Paper Bridge: a lost train and a replay leave the run intact', () => {
   assert.equal(a['p2Point.x'][a.axle[0]], x)
   assert.equal(e.haulSettle(), 1)
   assert.equal(get('haulRoll'), roll - get('charterCost'))
+})
+test('Second Take: the director finishes every campaign job and every drawn scene', () => {
+  const vm = open('echo')
+  for (let n = 1; n <= 50; n++) {
+    let stars = 0
+    const film = rehearse(
+      vm,
+      () => vm.e.premiere(n),
+      () => (stars = vm.e.printScore()),
+    )
+    assert.ok(film > 0, 'job ' + n)
+    assert.equal(stars, 3, 'three stars are possible on job ' + n)
+  }
+  for (let day = 20817; day < 20847; day++)
+    dailyScenes.forEach((hard, i) => {
+      const seed = sceneSeed(dailySeed('echo', day), i)
+      assert.ok(rehearse(vm, () => vm.e.castScene(seed, hard)) > 0, `day ${day} scene ${i}`)
+    })
+})
+test('Second Take: slower hands run out of film sooner', () => {
+  const vm = open('echo')
+  // A player who needs so many times the film of the rehearsal.
+  const shoot = (seed, pace) => {
+    let film = openingFilm
+    for (let i = 0; i < 60; i++) {
+      const par = rehearse(vm, () => vm.e.castScene(sceneSeed(seed, i), sceneHard(i)))
+      film += stockFor(par, i) - par * pace
+      if (film < 0) return i
+    }
+    return 60
+  }
+  const middle = pace =>
+    Array.from({ length: 15 }, (_, i) => shoot((i + 1) * 7717, pace)).sort((a, b) => a - b)[7]
+  const slow = middle(1.75),
+    fair = middle(1.4),
+    quick = middle(1.2)
+  assert.ok(slow >= shootMarks[0] && slow < shootMarks[1], 'slow ' + slow)
+  assert.ok(fair >= shootMarks[1], 'fair ' + fair)
+  assert.ok(quick >= shootMarks[2] && quick < 40, 'quick ' + quick)
 })

@@ -20,6 +20,8 @@ export const games = {
     tone: '#ffc959',
     line: 'Rob a bank with your past selves.',
     campaign,
+    daily: 'Daily rushes',
+    rush: 'Night shoot',
     glyph:
       'M4 8h16v12H4zM4 8l2.500-4 4 .5L8 8M10.500 4.500 15 5l-2.500 3M15 5l5 .5V8M10 12l4.500 2-4.500 2.500z',
   },
@@ -195,6 +197,7 @@ export const tasks = [
   moment('chess', 'eight', 'Solve eight in a row in Mate rush', { to: '?rush=1' }),
   moment('maze', 'thirdfloor', 'Clear floor 3 of the Night shift', { to: '?rush=1' }),
   moment('bridge', 'sixrivers', 'Cross six rivers on one Mail run', { to: '?rush=1' }),
+  moment('echo', 'fourscenes', 'Print four scenes on one Night shoot', { to: '?rush=1' }),
   moment('runes', 'pair', 'Win two duels', { event: 'won', times: 2 }),
   moment('silk', 'chain', 'Make 12 releases on cue in a row', { to: '?rush=1' }),
 ]
