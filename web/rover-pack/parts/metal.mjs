@@ -45,7 +45,7 @@ export const glowing = (m, k, kind = 'heat') => lit(m, LIGHT[kind](k))
 
 /** A bell around the y axis from y = 0 to `long`: outside, lip and inside. */
 export function bell(f, { throat, lip, long, sides = 24, from = 0, bulge = 0.5, wall = 0.0035 }) {
-  const n = [3, 5, 7, 9][f.detail]
+  const n = [2, 4, 5, 9][f.detail]
   const size = t => throat + (lip - throat) * Math.pow(t, bulge)
   const rows = []
   for (let k = 0; k <= n; k++) {

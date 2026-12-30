@@ -6,6 +6,18 @@ import { air } from './air.mjs'
 import { blaze } from './blaze.mjs'
 import { TRAILS } from './driver.mjs'
 
+// The second colour of each livery, for the edges of wings and plates.
+const ACCENT = [
+  '#d9f000',
+  '#f2ede0',
+  '#f4f6fa',
+  '#16181b',
+  '#f5ae48',
+  '#ff9a3d',
+  '#0c4a3c',
+  '#ff9921',
+]
+
 const LINES = ['stage', 'turbine', 'tank', 'intake', 'gears', 'springs', 'wing', 'kit', 'frame']
 const TIRES = ['road', 'mud', 'studs', 'tracks']
 
@@ -30,8 +42,8 @@ export function parts(host, pack) {
 
   /** The four numbers that the material of a rover reads. */
   pack.rig = () => ({
-    rig: { value: new T.V4() },
-    glow: { value: new T.V4() },
+    rig: { value: new T.V4(0, 0, 0, 0) },
+    glow: { value: new T.V4(0, 0, 0, 0) },
     flare: { value: new T.V4(1, 0.5, 0.15, 0) },
     nest: { value: new T.V4(0.34, 0.5, 0.1, 0.4) },
   })
@@ -82,6 +94,7 @@ export function parts(host, pack) {
       material,
       mounts,
       levels,
+      accent: ACCENT[loadout.skin % 8] ?? ACCENT[0],
       shadows: hero || quality > 0,
     })
     const state = { spin: 0, heat: 0, burn: 0, turns: 0, fans: 0, crank: 0, squat: 0, rate: 0 }

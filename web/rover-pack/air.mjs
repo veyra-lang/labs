@@ -75,9 +75,10 @@ void main() {
       gl_FragColor = vec4((skyLight*0.5+sunLight*0.25)*a*(0.5+0.4*wave),a*(0.6-0.3*wave));
     } else if(kind>0.5) {
       float cool = 1.0-k;
-      vec3 c = paint.rgb*(0.4+2.6*d*cool)*cool;
-      c = mix(c,vec3(max(c.r,max(c.g,c.b))),0.4*d*cool*cool);
-      gl_FragColor = vec4(c*a*2.4,a*0.6*cool);
+      a *= d*(1.0-0.6*r);
+      vec3 c = paint.rgb*(0.5+1.6*d*cool)*cool;
+      c = mix(c,c.r*vec3(1.0,0.62,0.28),0.4*d*cool);
+      gl_FragColor = vec4(c*a*2.6,a*0.5*cool);
     } else {
       a *= smoothstep(0.0,0.09,k)*(1.0-k)*(1.0-0.35*k);
       // A round, lumpy ball that the sun lights from one side.

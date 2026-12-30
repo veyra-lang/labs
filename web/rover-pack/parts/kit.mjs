@@ -1,20 +1,29 @@
 // The kit of one rover: builds the models of a build into one mesh (and one
 // more for what sits on the lid), moves it, and takes single parts off.
-import { Forge } from './forge.mjs'
 import { COURIER, places } from './mounts.mjs'
 import { turbines } from './turbo.mjs'
-import { engines } from './engines.mjs'
+import { engines, plateMoves } from './engines.mjs'
+import { intakes, tanks } from './air3d.mjs'
+import { bodykit, frames, wings } from './bodywork.mjs'
+import { LIME } from './metal.mjs'
+import { Forge, stuff } from './forge.mjs'
 
 const clip = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const ease = (dt, rate) => 1 - Math.exp(-dt * rate)
 
 /** The models of a build, without any browser code. */
-export function models(build, detail, mounts = COURIER) {
+export function models(build, detail, mounts = COURIER, accent = null) {
   const p = places(mounts)
   const body = new Forge(detail, p)
   const lid = new Forge(detail, p)
   if (build.turbine) turbines(body, build.turbine)
-  engines(body, lid, build)
+  const paint = accent ? stuff(accent, 0.36, 0.05) : LIME
+  const top = engines(body, lid, build)
+  tanks(body, lid, build)
+  intakes(body, lid, build, top)
+  wings(body, lid, build, paint)
+  bodykit(body, build, paint)
+  frames(body, lid, build, { rack: build.tank >= 4 && build.turbine > 0 })
   for (const f of [body, lid]) for (const hole of [...f.nozzles, ...f.pipes]) hole.lid = f === lid
   return {
     body,
@@ -38,12 +47,12 @@ function pack(forge) {
   }
 }
 const SIZE = { position: 3, normal: 3, color: 3, finish: 4, uv: 2 }
-export function shape(build, detail, mounts = COURIER) {
-  const key = detail + mounts.id + JSON.stringify(build)
+export function shape(build, detail, mounts = COURIER, accent = null) {
+  const key = detail + mounts.id + accent + JSON.stringify(build)
   let made = shelf.get(key)
   if (made) shelf.delete(key)
   else {
-    const m = models(build, detail, mounts)
+    const m = models(build, detail, mounts, accent)
     made = { body: pack(m.body), lid: pack(m.lid), nozzles: m.nozzles, pipes: m.pipes }
   }
   shelf.set(key, made)
@@ -78,7 +87,7 @@ export function bounds(made, part) {
  */
 export function kit3d(
   T,
-  { build, body, lid, material, mounts = COURIER, levels = [2], shadows = true },
+  { build, body, lid, material, mounts = COURIER, accent = null, levels = [2], shadows = true },
 ) {
   let wearing = null
   let made = []
@@ -114,7 +123,7 @@ export function kit3d(
   }
   function assemble() {
     clear()
-    made = levels.map(level => shape(wearing, level, mounts))
+    made = levels.map(level => shape(wearing, level, mounts, accent))
     made.forEach((m, level) => {
       for (const side of ['body', 'lid']) {
         if (!m[side].index.length) continue

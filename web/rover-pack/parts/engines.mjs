@@ -737,7 +737,7 @@ function v8(f, stage, own, blown) {
   )
 }
 /** A scoop with two flaps, its mouth looks to the front. */
-export function scoopTop(f, w, h, d, s = BLACK) {
+export function scoopTop(f, w, h, d, s = BLACK, flaps = 2) {
   f.box(0, 0.006, 0, w * 1.1, 0.012, d * 0.9, ALLOY, 0.003)
   // Sides as one curved plate, open in front.
   const side = [
@@ -761,12 +761,13 @@ export function scoopTop(f, w, h, d, s = BLACK) {
     f.face(q, s)
     f.face(q.map(v => [v[0], v[1] - 0.004, v[2]]).reverse(), SOOT)
   }
-  f.both(k => {
-    f.at(k * w * 0.27, h * 0.62, -d * 0.44, BACK, 0, 0, () => {
-      f.drum(0, w * 0.22, 0.004, ALLOY, 14)
-      f.hoop(0, w * 0.26, 0.012, 0.004, CHROME, 16)
+  for (let k = 0; k < flaps; k++) {
+    const r = (w * 0.5) / flaps
+    f.at((k - (flaps - 1) / 2) * r * 2.15, h * 0.62, -d * 0.44, BACK, 0, 0, () => {
+      f.drum(0, r * 0.86, 0.004, ALLOY, 14)
+      f.hoop(0, r * 1.03, 0.012, 0.004, CHROME, 16)
     })
-  })
+  }
   f.rod([-w * 0.56, h * 0.62, -d * 0.45], [w * 0.56, h * 0.62, -d * 0.45], 0.0022, STEEL, 6)
   f.box(0, h * 0.62, -d * 0.4, w * 1.1, h * 1.0, 0.002, SOOT)
 }
@@ -932,19 +933,44 @@ function electric(body, lid, stage) {
 export const plateMoves = b =>
   b.engine !== 'electric' || b.stage >= 3 || (b.turbine > 0 && b.intake >= 4)
 
+/** The top of the engine, where a blower stands, or null: then it stands on the lid. */
+function topOf(lid, build) {
+  const h =
+    build.engine === 'v8'
+      ? 0.058 + (build.stage >= 2 ? 0.012 : 0)
+      : build.engine === 'petrol'
+        ? 0.084
+        : build.engine === 'diesel'
+          ? 0.108
+          : build.stage >= 3
+            ? 0.112
+            : build.stage === 2
+              ? 0.06
+              : 0
+  if (!h) return null
+  const { roof, lid: l } = lid.places
+  const at = lid.places.onLid(l.z0 + (l.z1 - l.z0) * 0.55)
+  return { y: at.y + h * roof, z: at.z, k: roof * 0.92 }
+}
+
 /** The engine of a build. `lid` collects what stands on the lid. */
 export function engines(body, lid, build) {
   const own = { line: 'engine', where: 'top' }
-  if (build.engine === 'electric') return electric(body, lid, build.stage)
+  const top = topOf(lid, build)
+  if (build.engine === 'electric') {
+    electric(body, lid, build.stage)
+    return top
+  }
   const { roof, lid: l } = lid.places
   // The middle of the engine, and its size.
   lid.zc = l.z0 + (l.z1 - l.z0) * 0.55
   lid.k = roof
   const { y, z } = lid.places.onLid(lid.zc)
   const make = { petrol, diesel, v8 }[build.engine]
-  if (!make) return
+  if (!make) return null
   lid.grown(0, y, z, roof, () =>
     make(lid, build.stage, own, build.turbine > 0 && build.intake >= 4),
   )
   if (build.engine === 'diesel' && build.stage >= 2) cooler(body, own)
+  return top
 }
