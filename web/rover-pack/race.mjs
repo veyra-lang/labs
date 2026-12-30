@@ -4,9 +4,11 @@
 // each tick and writes one input of the simulation: how long a boost still
 // lasts. Everything it remembers sits in one Float32Array that travels with
 // the race snapshot, so a replay from any point repeats the race exactly.
+import { gate } from './jet.mjs'
 import { tach } from './upgrades.mjs'
 import { underfoot } from './forecast.mjs'
 import { cos, sin } from './course/math.mjs' // the same in every browser
+import { underwheel } from './film.mjs'
 
 export const HZ = 120
 const DT = 1 / HZ
@@ -121,12 +123,18 @@ function bend(track, s, reach) {
 export function tuned(race, track, options = {}) {
   const { skill = 1, me = 0, items = [], rule = null } = options
   const turbo = options.turbo !== false && rule !== 'noturbo'
-  const { body, wheel, kit, rubber } = race.data
+  const { body, kit, rubber } = race.data
   // What the garage of each rover changes: see upgrades.mjs.
   const specs = race.cars.map((_, i) => options.specs?.[i] ?? null)
   const engine = specs.map(s => ({ ...STOCK, ...s?.turbo }))
-  // Rain, snow and wind: see forecast.mjs.
-  const sky = options.weather && !options.weather.idle ? underfoot(options.weather, race) : null
+  const sim = gate(
+    race,
+    specs.map(s => s?.turbo),
+  )
+  // Rain, snow and wind: see forecast.mjs. The new simulation feels them at each wheel.
+  const under = sim.solid ? underwheel : underfoot
+  const sky = options.weather && !options.weather.idle ? under(options.weather, race) : null
+  const grips = sky?.hold ?? rubber?.grip
   const free = Float32Array.from(kit.free)
   const torque = Float32Array.from(kit.torque)
   const n = race.cars.length
@@ -180,8 +188,8 @@ export function tuned(race, track, options = {}) {
   function bot(i) {
     const tank = state[field(i, 0)] / engine[i].cap
     if (body.speed[i] < 3 || body.stuck[i] > 0.3 || body.tipped[i]) return false
-    const turn = bend(track, body.s[i], 7)
-    if (state[field(i, 1)]) return tank > 0.03 && turn < 0.17
+    const turn = bend(track, body.s[i], sim.solid ? 7 + body.speed[i] * 0.7 : 7)
+    if (state[field(i, 1)]) return tank > 0.03 && turn < (sim.solid ? 0.13 : 0.17)
     const gap = rival < 0 ? 0 : body.progress[i] - body.progress[rival]
     const start = [0.92, 0.72, 0.5][Math.round(skill)] + (gap > 7 ? 0.3 : gap < -6 ? -0.18 : 0)
     return tank > start && turn < 0.085
@@ -204,18 +212,15 @@ export function tuned(race, track, options = {}) {
 
   function charge(tick) {
     for (let i = 0; i < n; i++) {
-      if (body.finished[i]) continue
+      if (body.finished[i] || body.out?.[i]) continue
       const speed = body.speed[i]
-      let grip = 0
-      for (let w = 0; w < 6; w++) if (wheel.load[i * 6 + w] > 0.04) grip++
+      const grip = sim.touching(i)
       if (turbo) {
         const { trickle } = engine[i]
         if (trickle && !state[field(i, 1)]) give(i, trickle * Math.min(1.5, speed / 8) * DT)
         if (!grip && speed > 2.5) give(i, TURBO.air * DT)
-        if (grip > 2 && speed > 3.4 && body.slip[i] > 0.34 && Math.abs(body.yawRate[i]) > 0.62)
-          give(i, TURBO.drift * DT)
-        const fx = sin(body.yaw[i])
-        const fz = -cos(body.yaw[i])
+        if (grip > 2 && speed > 3.4 && sim.sliding(i)) give(i, TURBO.drift * DT)
+        const [fx, fz] = sim.ahead(i)
         for (let j = 0; j < n; j++) {
           if (j === i || speed < 4) continue
           const dx = body.x[j] - body.x[i]
@@ -267,9 +272,9 @@ export function tuned(race, track, options = {}) {
       if (press) {
         // The spoiler: grip grows with the square of the speed.
         const more = 1 + press * Math.min(1.6, (body.speed[i] / 10) ** 2)
-        for (let k = 0; k < 9; k++) rubber.grip[i * 9 + k] = specs[i].grip[k] * more
+        for (let k = 0; k < 9; k++) grips[i * 9 + k] = specs[i].grip[k] * more
       }
-      if (!turbo || body.finished[i]) continue
+      if (!turbo || body.finished[i] || body.out?.[i]) continue
       const tank = field(i, 0)
       const burn = field(i, 1)
       if (rule === 'endless') state[tank] = engine[i].cap
@@ -283,12 +288,17 @@ export function tuned(race, track, options = {}) {
       const can = state[burn] ? state[tank] > 0 : state[tank] >= TURBO.arm
       if (want && can && !body.tipped[i]) {
         if (!state[burn] && i === me) say('turbo', {})
-        const more = specs[i] ? 1 + KICK * Math.max(0, 1 - state[burn] / KICK_TICKS) : 1
         state[burn]++
-        if (!specs[i] && state[burn] <= TURBO.lit) kick(i)
+        // The first moment of a burn hits harder and drinks more for it.
+        const more = sim.solid
+          ? sim.hit(i, state[burn])
+          : specs[i]
+            ? 1 + KICK * Math.max(0, 1 - (state[burn] - 1) / KICK_TICKS)
+            : 1
         state[tank] = Math.max(0, state[tank] - TURBO.drain * engine[i].thirst * more * DT)
         if (body.boost[i] < TURBO.hold) body.boost[i] = TURBO.hold
-        if (specs[i]) {
+        if (sim.solid) sim.blow(i, state[burn])
+        else if (specs[i]) {
           // A turbine is a jet: it pushes the body, not the wheels.
           const { thrust, peak } = engine[i]
           const room = Math.max(0, Math.min(1, (peak - body.speed[i]) / 2))
@@ -296,18 +306,20 @@ export function tuned(race, track, options = {}) {
           body.vz[i] -= cos(body.yaw[i]) * thrust * more * room * DT
           kit.free[i] = Math.max(free[i], peak / 1.35)
         } else {
+          if (state[burn] <= TURBO.lit) kick(i)
           kit.free[i] = free[i] * TURBO.speed
           kit.torque[i] = torque[i] * TURBO.pull
         }
       } else {
         state[burn] = 0
-        kit.free[i] = free[i]
+        if (sim.solid) sim.blow(i, 0)
+        else kit.free[i] = free[i]
       }
     }
     sky?.lay(tick)
     for (let i = 0; i < n; i++) down[i] = body.tipped[i]
     const result = race.step(inputs)
-    if (turbo) for (let i = 0; i < n; i++) upright(i, down[i])
+    if (turbo && !sim.solid) for (let i = 0; i < n; i++) upright(i, down[i])
     harm?.step(race.tick)
     charge(race.tick)
     if (listen && events.length) for (const e of events.splice(0)) listen(e)
@@ -321,6 +333,14 @@ export function tuned(race, track, options = {}) {
     data: race.data,
     base: race,
     inputs: race.inputs,
+    get contacts() {
+      return race.contacts ?? []
+    },
+    /** The survival rule, when the race has it: see survival/rule.mjs. */
+    survival: race.survival ?? null,
+    get over() {
+      return !!race.over
+    },
     items,
     harm,
     weather: options.weather ?? null,
@@ -360,6 +380,8 @@ export function tuned(race, track, options = {}) {
       return m
     },
     burning: i => state[field(i, 1)] > 0,
+    /** Put turbo into a tank: test drives, tutorials, benches. */
+    fill: give,
     ready: k => race.tick - state[taken + k] >= BACK[items[k].kind],
     /** Which bottles of kefir the player took. */
     found: () =>

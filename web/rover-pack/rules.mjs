@@ -17,8 +17,10 @@ import { FLIERS, fitOf, sparesOf } from './damage.mjs'
 import { weatherOf } from './forecast.mjs'
 import { chassis, kindOf, mounts, rivalKinds } from './kinds.mjs'
 import { yardOf } from './props.mjs'
+import { layout } from './race.mjs'
 import { author, rivals } from './rivals.mjs'
 import { nearest } from './shop.mjs'
+import { survival } from './survival/rule.mjs'
 import { outfit, tidy } from './upgrades.mjs'
 import { tidy as marks, wreck } from './wreck.mjs'
 
@@ -90,5 +92,11 @@ LAYERS.push((race, track, desc) => ({ weather: weather(track, desc) }))
 
 // ---- things that move on a circuit ----
 ROADS.push((race, track) => (track.shapes ? live(race, track, { pilots: false }) : race))
+
+// ---- survival: the road closes in and the last rover of each lap is out ----
+WRAPS.survival = survival
+LAYERS.push(({ survival: rule }, track, desc) =>
+  rule ? { items: rule.goods(layout(track, desc.items ?? {})) } : {},
+)
 
 export { FIELDS, LAYERS, PLAYERS, RIVALS, ROADS, SAME, WRAPS }

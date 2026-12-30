@@ -104,7 +104,7 @@ export function create(host) {
     if (references.has(key)) return references.get(key)
     const track = host.circuit(id)
     const kit = loadout ?? { ...host.kit(), build: author(track) }
-    const base = host.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 })
+    const base = pack.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 })
     const race = tuned(base, track, {
       skill: 2,
       items: layout(track, { nuts: false }),
@@ -120,7 +120,8 @@ export function create(host) {
         line.push([car.x, car.y, car.z, car.yaw, car.pitch, car.roll, car.progress])
     }
     const lap = { time: car.finished || 60 * laps, line }
-    references.set(key, lap)
+    // Before the new simulation is here the old one answers, once.
+    if (pack.physics.ready) references.set(key, lap)
     return lap
   }
   pack.reference = what => pack.author(what).time
@@ -144,10 +145,12 @@ export function create(host) {
   pack.steady = ride()
   pack.blink = beacon()
   Object.assign(pack, lookBack())
-  pack.wrap = (race, track, p, alive, skill, players) => {
+  pack.wrap = (race, track, p, alive, skill, players, seed, laps) => {
     if (!p) return race
+    race = pack.ruled?.(race, track, p, laps) ?? race
     const specs = pack.outfit?.(race, players)
-    const items = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
+    const goods = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
+    const items = race.survival?.goods?.(goods) ?? goods
     const all = tuned(race, track, {
       skill,
       turbo: p.turbo,
@@ -245,9 +248,10 @@ export function create(host) {
     fx?.dispose()
     cameras = director(host.T, stage.track)
     const race = live
-    const items = race?.plan
-      ? layout(stage.track, { cells: !!race.plan.items?.cells, nuts: !!race.plan.items?.nuts })
-      : []
+    const items = !race?.plan
+      ? []
+      : (race.local?.actual?.items ??
+        layout(stage.track, { cells: !!race.plan.items?.cells, nuts: !!race.plan.items?.nuts }))
     fx = scenery(host.T, host.W, {
       ...stage,
       items,
