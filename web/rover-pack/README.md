@@ -25,6 +25,9 @@ last one that holds it: the page after it already has the pack inside.
 - **Daily challenge.** One circuit, one rover and one rule a day, from the date
   alone. Every circuit appears once before one returns. One missed day a week does
   not end the row of days.
+- **Survival.** A rule for races against rovers, on some Saturdays of the daily
+  challenge, in one of four races with bots and in private rooms. The road closes in
+  with every lap of the leader and the last rover of each lap is out, until one is left.
 - **Tables.** Fastest laps per circuit and per day, when the server has them. Else the
   pages show the own laps and say so.
 - **Turbo.** Slipstream, slides, jumps, overtakes, bags of food and kefir fill a tank.
@@ -43,6 +46,10 @@ last one that holds it: the page after it already has the pack inside.
   next. A wet road has less grip, collects water in hollows and dries on the racing
   line first. Circuit, seed and race clock decide everything, so a replay and a
   server see the same drops. Every lap of a time attack finds the same road.
+- **Motors.** Every engine of the garage has its own sound, computed on the audio thread:
+  cylinders in their firing order, pipes, muffler, intake, block. Revs follow the wheels,
+  gears and jumps. The electric motor and the turbines are made the same way.
+- **Effects.** Bags, bottles, bells and horns are worked out from how such things ring.
 - **Sound.** One song per island, made in the browser. It follows the race.
 - **Replay.** Television cameras and a photo mode.
 - **Ride.** The camera follows hills and ignores bumps.
@@ -74,6 +81,7 @@ last one that holds it: the page after it already has the pack inside.
 | `hud.mjs`, `screens.mjs`, `pack.css`   | Display and menus                                                                                                                |
 | `props.mjs`, `yard.mjs`                | Things on the road that break: where they stand, how they fall (small rigid bodies, the same on every computer)                  |
 | `stock.mjs`, `wares.mjs`, `flecks.mjs` | How they look: one mesh for all, their models, splinters and leaves                                                              |
+| `blots.mjs`                            | The dark place under things that stand or lie on the road                                                                        |
 | `wreck.mjs`, `damage.mjs`              | Damage of a rover: the shared rules, and dents, scratches and lost parts on the model                                            |
 | `smash.mjs`, `bangs.mjs`, `sketch.mjs` | Glue for all this, sounds of materials, the small picture in the race display                                                    |
 | `parts.mjs`, `parts/`                  | Models of every upgrade, tire, wheel and leg, and what a rover wears. `parts/mounts.mjs` says where they sit.                    |
@@ -105,6 +113,64 @@ last one that holds it: the page after it already has the pack inside.
 | `styles/`                              | Styles, one file per area                                                                                                        |
 | `files/`                               | New pictures and models. The build copies them to `pack/` beside the page.                                                       |
 | `build.mjs`                            | Applies the places, adds the code and renews the CSP hash                                                                        |
+| File                                    | Job                                                                                                                           |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `race.mjs`                              | Turbo, pickups and the rules of the daily challenge. Its state travels with the race snapshot, so replays repeat exactly.     |
+| `moves.mjs`                             | Counts drifts, jumps, overtakes and crashes of the player                                                                     |
+| `attack.mjs`                            | Medals, split times, own laps, the choice of a ghost. Only numbers                                                            |
+| `calendar.mjs`                          | Days and the daily challenge. A server reads the same file                                                                    |
+| `achievements.mjs`, `decals.mjs`        | What achievements ask for, and how they and the medals are drawn                                                              |
+| `driver.mjs`                            | Profile, levels, rewards, looks                                                                                               |
+| `duel.mjs`                              | Laps as links                                                                                                                 |
+| `menus.mjs`                             | Glue of the menus: which page stands, tables, ghosts, restart, rooms                                                          |
+| `pages.mjs`                             | The pages as HTML. They only show what they are given                                                                         |
+| `rooms.mjs`                             | One shape for the old and the new server                                                                                      |
+| `splits.mjs`, `gates.mjs`               | The display of Time attack and the marks on the road                                                                          |
+| `focus.mjs`                             | Arrow keys and controllers in menus                                                                                           |
+| `upgrades.mjs`                          | All parts, engines and tires: names, effects, prices. `spec(build)` gives the numbers of the simulation. A server can read it |
+| `shop.mjs`                              | Buying, equipping, one garage per rover, old saves, the nearest parts of the old game                                         |
+| `figures.mjs`, `gains.mjs`              | The bars of the garage, and what each part saves, written by `measure.mjs`                                                    |
+| `measure.mjs`, `dyno.mjs`, `lab.mjs`    | `node web/rover-pack/measure.mjs --site=site` drives every part in the simulation and writes `gains.mjs` again                |
+| `rivals.mjs`                            | What bots wear                                                                                                                |
+| `garage.mjs`, `bench.mjs`, `repair.mjs` | The garage of the player, its screens, what is broken                                                                         |
+| `pit.mjs`, `whip.mjs`, `treads.mjs`     | Camera and light of the garage, the pennant, small drawings of tires                                                          |
+| `skies.mjs`, `post.mjs`, `scenery.mjs`  | Light, finishing pass, effects                                                                                                |
+| `sound.mjs`                             | Motors in the race: which rover sounds from where, the desk where all sound meets, the limiter                                |
+| `sound/motors.vey`, `sound/worklet.js`  | The motors themselves, for the audio thread. `sound/make.mjs` turns them into `files/motors.wasm` and `files/motors.js`       |
+| `sound/engines.mjs`, `sound/crank.mjs`  | What each engine is made of, and what its crank does between two frames                                                       |
+| `sound/rack.mjs`, `sound/preview.mjs`   | Voices of the rovers near the ear, and the short run of an engine in the garage                                               |
+| `sound/things.mjs`, `sound/cues.mjs`    | Short sounds of real things, and which event plays which. `sound/make.mjs` writes `files/things.js` for a worker              |
+| `sound/studio.mjs`                      | The motors without a browser, for tests and measuring                                                                         |
+| `radio.mjs`                             | The volume of the effects                                                                                                     |
+| `director.mjs`                          | Opening flight, television and photo cameras                                                                                  |
+| `hud.mjs`, `screens.mjs`, `pack.css`    | Race display and looks of the rover                                                                                           |
+| `survival.mjs`, `survival/`             | The survival rule: how a road closes, the rule, the barriers, the display. `survival/pick.mjs` writes its list of circuits    |
+| `ride.mjs`, `hull.mjs`                  | The steady camera and the lower back of the rover                                                                             |
+| `version.mjs`                           | The version that players see in the menu                                                                                      |
+| `pack.mjs`                              | Glue. `create(host)` returns the hooks that the game calls.                                                                   |
+| `places.mjs`, `places/`                 | Every place in the game that changes, by name, one file per area                                                              |
+| `styles/`                               | Styles, one file per area                                                                                                     |
+| `files/`                                | New pictures and models. The build copies them to `pack/` beside the page.                                                    |
+| `build.mjs`                             | Applies the places, adds the code and renews the CSP hash                                                                     |
+| File                                   | Job                                                                                                             |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `race.mjs`                             | Turbo, pickups, knockout and parcel rules. Its state travels with the race snapshot, so replays repeat exactly. |
+| `flow.mjs`                             | Style chain and grades                                                                                          |
+| `calendar.mjs`                         | Daily circuit, medals, cups, tour, orders                                                                       |
+| `driver.mjs`                           | Profile, levels, goals, stickers, unlocks                                                                       |
+| `duel.mjs`                             | Laps as links                                                                                                   |
+| `skies.mjs`, `post.mjs`, `scenery.mjs` | Light, finishing pass, effects                                                                                  |
+| `radio.mjs`                            | Cues                                                                                                            |
+| `music.mjs`, `music/`                  | The songs and the band that follows the race, see below                                                         |
+| `director.mjs`                         | Opening flight, television and photo cameras                                                                    |
+| `hud.mjs`, `screens.mjs`, `pack.css`   | Display and menus                                                                                               |
+| `ride.mjs`, `hull.mjs`                 | The steady camera and the lower back of the rover                                                               |
+| `version.mjs`                          | The version that players see in the menu                                                                        |
+| `pack.mjs`                             | Glue. `create(host)` returns the hooks that the game calls.                                                     |
+| `places.mjs`, `places/`                | Every place in the game that changes, by name, one file per area                                                |
+| `styles/`                              | Styles, one file per area                                                                                       |
+| `files/`                               | New pictures and models. The build copies them to `pack/` beside the page.                                      |
+| `build.mjs`                            | Applies the places, adds the code and renews the CSP hash                                                       |
 
 If the published game changes, the build stops and names the place it cannot
 find. To move the pack into the sources of the game, make the changes listed in
@@ -114,8 +180,27 @@ find. To move the pack into the sources of the game, make the changes listed in
 
 ```sh
 node --test tests/rover-pack.test.mjs tests/rover-menus.test.mjs
+node --test tests/rover-survival*.test.mjs   # LONG=1 drives every circuit of the rule
 node --test tests/rover-pack.test.mjs
 node --test tests/rover-weather.test.mjs
 node --test tests/rover-pack.test.mjs tests/rover-paint.test.mjs
 VEYRA_SITE=site node --test tests/rover-pack.test.mjs   # also checks every place
 ```
+
+## Music
+
+Every island has one song, the New Year circuit has its own. No recordings: `music/studio.mjs`
+computes every string, drum and pipe once per song in a worker, `music/band.mjs` plays the results
+with native audio nodes at exact times.
+
+- `music/songs/*.mjs` hold notes, rhythms and the order of the sections. The writing is explained
+  at the top of `music/score.mjs`. A bar that does not add up throws.
+- `music/conductor.mjs` walks through the form (grid, road, last lap, win, podium, lost, calm) and
+  gives every note a human place in time.
+- `music/mood.mjs` reads the race: speed, a rival within a second, air, crash, last lap, result.
+- `music/live.mjs` turns that into music on the next beat or bar and never cuts a sound.
+- `pack.music.duck(depth, seconds)` makes room for something that must be heard.
+
+A new song: copy a file in `music/songs`, add it to `music/songs/index.mjs` in the order of the
+regions and run `node --test tests/rover-music.test.mjs`. The tests ask for three minutes without a
+passage of eight bars that returns note for note, and for long notes that rest on their chords.

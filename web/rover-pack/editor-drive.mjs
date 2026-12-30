@@ -10,7 +10,7 @@ import { author } from './rivals.mjs'
 import { esc } from './hud.mjs'
 import { medalArt } from './decals.mjs'
 
-const ITEMS = { cells: true, nuts: false }
+const ITEMS = { cells: true, nuts: true }
 const MODE = 'build'
 
 export function drives(host, pack, shelf) {
@@ -206,7 +206,7 @@ export function drives(host, pack, shelf) {
   function test(track, tell) {
     const mine = ++job
     const kit = { ...host.kit(), build: author(track) }
-    const base = host.sim(host.wasm(), track, { players: [kit], laps: 1, skill: 2, seed: 7 })
+    const base = pack.sim(host.wasm(), track, { players: [kit], laps: 1, skill: 2, seed: 7 })
     // The same rules as for the player, but the rover drives itself.
     const race = pack.wrap(base, track, { ...rules(track), bot: true }, false, 2, [kit], 7, 1)
     const water = inner

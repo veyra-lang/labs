@@ -23,13 +23,14 @@ const optional = file =>
 const course = await optional('../rover-pack/course/build.mjs') // circuits from plans
 const eye = await optional('../rover-pack/course/check.mjs') // what is wrong with a plan
 const body = await optional('../rover-pack/sim/rover.mjs') // the new simulation
+const show = await optional('../rover-pack/physics.mjs') // poses between two ticks
 const last = await optional('../rover-pack/survival/list.mjs') // circuits for the last rover
 
 let shared = null
 /** Everything a server needs of the game, once per thread. */
 export function world() {
   if (shared) return shared
-  const sim = current({ course })
+  const sim = current({ course, between: show?.between })
   const now = load(body ? '../rover-pack/files/rover.wasm' : './game/rally.wasm')
   const old = classic()
   const then = load('./classic/rally.wasm')

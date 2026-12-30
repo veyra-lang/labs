@@ -10,6 +10,8 @@ import { FIGURES, bar, figures } from '../web/rover-pack/figures.mjs'
 import { GAINS } from '../web/rover-pack/gains.mjs'
 import { rivals, steps, suited } from '../web/rover-pack/rivals.mjs'
 import { wounds } from '../web/rover-pack/repair.mjs'
+import { rover } from '../web/rover-pack/sim/rover.mjs'
+import { yard } from '../web/rover-pack/dyno.mjs'
 import { swing, whip } from '../web/rover-pack/whip.mjs'
 import { TURBO, tuned } from '../web/rover-pack/race.mjs'
 
@@ -352,21 +354,20 @@ test('one swing is exact at any step', () => {
 // ---- the simulation of the game, if there is a copy of the site ----
 const site = process.env.VEYRA_SITE
 const here = site && fs.existsSync(path.join(site, 'rover/rally.wasm'))
-test('the numbers on the screen are true in the simulation', { skip: !here }, async () => {
-  const { lab } = await import('../web/rover-pack/lab.mjs')
-  const { yard } = await import('../web/rover-pack/dyno.mjs')
-  const { sim, module } = lab(site)
-  const road = yard(0, { straight: 100, radius: 12, rough: 0 })
+const own = new URL('../web/rover-pack/files/rover.wasm', import.meta.url)
+const binary = new WebAssembly.Module(fs.readFileSync(own))
+test('the numbers on the screen are true in the simulation', () => {
+  const road = yard(0, { straight: 120, radius: 10, rough: 0 })
   const flat = (build, turbo = false) => {
-    const race = sim(module, road, { players: [{}], laps: 9, skill: 2, seed: 7 })
+    const race = rover(binary, road, { players: [{}], laps: 9, skill: 2, seed: 7 })
     const all = tuned(race, road, { skill: 2, specs: U.outfit(race, [build]) })
     const [car] = race.cars
     let top = 0
     let start = 0
     let burn = 0
-    for (let k = 0; k < 900 && !(car.s > 96 && car.s < 130); k++) {
-      // Light it at five metres a second and keep it on.
-      const on = turbo && car.speed > 5
+    for (let k = 0; k < 1500 && !(car.s > 116 && car.s < 150); k++) {
+      // Light it at nine metres a second and keep it on.
+      const on = turbo && (burn > 0 || car.speed > 9)
       all.step([{ steer: 0, throttle: 1, brake: 0, turbo: on, recover: false }])
       if (all.burning(0)) burn++
       if (!start && car.speed > 20 / 3.6) start = k / 120
@@ -395,6 +396,10 @@ test('the numbers on the screen are true in the simulation', { skip: !here }, as
   const hot = flat(jet, true)
   assert.ok(hot.top > flat(P).top + 8, 'the turbo is much faster than the motor')
   assert.ok(hot.top < figures(jet).peak + 1.5, `${hot.top} ${figures(jet).peak}`)
+  assert.ok(
+    Math.abs(hot.burn * 2 + 0.21 - figures(jet).burn) < 0.1,
+    `${hot.burn} ${figures(jet).burn}`,
+  )
   // No turbine, no turbo.
   assert.equal(flat(P, true).burn, 0)
   assert.equal(figures(P).burn, 0)

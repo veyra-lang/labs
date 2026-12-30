@@ -2,9 +2,12 @@
 // Circuits, parts and the glue around rally.wasm, exactly as players run them.
 /* eslint-disable */
 const rt = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+import { entry } from '../../rover-pack/tracks.mjs'
 import { WINTER } from '../../rover-pack/winter.mjs'
 import { winter } from '../../rover-pack/winter.mjs'
-const RoverPack = { WINTER, winter }
+import { known } from '../../rover-pack/tracks.mjs'
+import { circuit } from '../../rover-pack/tracks.mjs'
+const RoverPack = { entry, WINTER, winter, known, circuit }
 export function game(RP = {}) {
   var Wn = (n, e, t) => Math.max(e, Math.min(t, n)),
     Oa = (n, e = 0) => (Number.isFinite(n) ? Wn(n, 0, 1) : e),
@@ -282,7 +285,7 @@ export function game(RP = {}) {
       c = i === 0,
       l = 1.53 + Math.min(10, a) * 0.38,
       h = n.sample(e.s),
-      u = n.sample(e.s + l),
+      u = n.sample(e.s + l, RP.lead(n, e.s + l, e.d)),
       f = e.vx * Math.cos(e.yaw) + e.vz * Math.sin(e.yaw),
       d = Math.atan2(u.x - e.x, e.z - u.z) - e.yaw,
       p = Math.atan2(Math.sin(d), Math.cos(d)),
@@ -310,8 +313,11 @@ export function game(RP = {}) {
     let E = m * (0.2 + 0.8 * M),
       L = Wn((a - R + 0.19) * 0.891, 0, 1) * E
     return (
-      (w.throttle = r.throttle * (1 - 0.98 * L)),
-      (w.brake = Math.max(r.brake || 0, 0.253 * Wn((a - R - 0.58) * 0.79, 0, 1) * E * _)),
+      (w.throttle = r.throttle * (1 - (e.hop === void 0 ? 0.98 : 0.25) * L)),
+      (w.brake =
+        e.hop !== void 0
+          ? r.brake
+          : Math.max(r.brake || 0, 0.253 * Wn((a - R - 0.58) * 0.79, 0, 1) * E * _)),
       w
     )
   }
@@ -586,7 +592,14 @@ export function game(RP = {}) {
       .map((n, e) => {
         let [t, i] = n,
           s = n[9]
-        return { id: e, region: Math.floor(e / 10), name: t, theme: i, laps: s, par: S3[e] }
+        return RoverPack.entry(e, {
+          id: e,
+          region: Math.floor(e / 10),
+          name: t,
+          theme: i,
+          laps: s,
+          par: S3[e],
+        })
       })
       .concat(RoverPack.WINTER)
   function w3(n, e, t) {
@@ -624,7 +637,8 @@ export function game(RP = {}) {
     )
   }
   function T3(n, e) {
-    let t = b3(e, n.id),
+    let RUTS = T3.old ? 0.016 : 0,
+      t = b3(e, n.id),
       { nodes: i, length: s, step: r } = t,
       o = w3(e, t, n),
       { id: a, region: c } = n,
@@ -717,7 +731,7 @@ export function game(RP = {}) {
         b === 5 || b === 4)
       ) {
         let T = M + 0.141 * Math.sin(0.52 * w + a)
-        S += 0.037 * Math.min(1, Math.abs(T) * 0.4) - 0.016 * Math.cos(T * 13.37)
+        S += 0.037 * Math.min(1, Math.abs(T) * 0.4) - RUTS * Math.cos(T * 13.37)
       }
       return { y: S, surface: b }
     }
@@ -766,6 +780,7 @@ export function game(RP = {}) {
   function So(n) {
     if (n === RoverPack.WINTER.id) return RoverPack.winter()
     if (!Number.isInteger(n) || !hi[n]) throw RangeError('Choose a circuit from 0 to 49.')
+    if (!T3.old && RoverPack.known(n)) return RoverPack.circuit(n)
     return T3(hi[n], _g[n])
   }
   var fs = ['07', '22', '31', '68', '12', '54', '16', '93'],
@@ -940,6 +955,7 @@ export function game(RP = {}) {
       'contactY',
       'bank',
       'grade',
+      'turn',
     ]
   function D3(n) {
     return {
@@ -954,7 +970,7 @@ export function game(RP = {}) {
   }
   function Fs(n, e) {
     for (let t in e) t !== 'wheels' && t !== 'mast' && t !== 'cargo' && (n[t] = e[t])
-    for (let t = 0; t < 6; t++) Object.assign(n.wheels[t], e.wheels[t])
+    for (let t = 0; t < e.wheels.length; t++) Object.assign((n.wheels[t] ??= {}), e.wheels[t])
     for (let t = 0; t < 5; t++) Object.assign(n.mast[t], e.mast[t])
     n.cargo = e.cargo ? Object.assign(n.cargo ?? {}, e.cargo) : null
   }
@@ -964,7 +980,8 @@ export function game(RP = {}) {
     n.yaw = qf(e.yaw, t.yaw, i)
     let r = t.s - e.s
     n.s = (s + e.s + (r - Math.round(r / s) * s) * i) % s
-    for (let o = 0; o < 6; o++) {
+    RP.between(n, e, t, i)
+    for (let o = 0; o < e.wheels.length; o++) {
       let a = e.wheels[o],
         c = t.wheels[o],
         l = n.wheels[o]
@@ -1027,5 +1044,29 @@ export function game(RP = {}) {
       seek: y,
     }
   }
-  return { Ns, So, hi, Sh, Us, wh, vg, Ga, Wa, pr, ps, Fs, Xf, Ig, Rg }
+  return {
+    Ns,
+    So,
+    hi,
+    Sh,
+    Us,
+    wh,
+    vg,
+    Ga,
+    Wa,
+    pr,
+    ps,
+    Fs,
+    Xf,
+    Ig,
+    Rg,
+    classic: id => {
+      T3.old = true
+      try {
+        return So(id)
+      } finally {
+        T3.old = false
+      }
+    },
+  }
 }

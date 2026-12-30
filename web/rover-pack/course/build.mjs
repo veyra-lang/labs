@@ -3,6 +3,7 @@
 //
 // build(plan) works in Node and in a browser, needs no clock and no random numbers, and
 // gives the same bits everywhere.
+import { goods } from './goods.mjs'
 import { complete } from './kinds.mjs'
 import { centre } from './line.mjs'
 import { around, clamp, cos, curve, far, mix, sin, smooth, soften, stairs, turn } from './math.mjs'
@@ -162,6 +163,10 @@ export function build(plan) {
   function block(b, l, item, d) {
     const s = around(l.s + b.q, length)
     const a = at(s)
+    // A wall follows the edge of a road that gets wider, without a step between its pieces.
+    let lean = 0
+    if (typeof b.d === 'function' && b.along > 0.2)
+      lean = (b.d(at(around(s + 0.5, length)).width) - b.d(at(around(s - 0.5, length)).width)) / 1
     d ??= typeof b.d === 'function' ? b.d(a.width) : b.d
     const p = sample(s, 0)
     const base = a.floor + a.slope * d
@@ -171,7 +176,7 @@ export function build(plan) {
       d,
       x: p.x + cos(p.yaw) * d,
       z: p.z + sin(p.yaw) * d,
-      yaw: p.yaw,
+      yaw: p.yaw + lean,
       hx: b.across,
       hz: b.along,
       y0: base + b.low,
@@ -196,6 +201,7 @@ export function build(plan) {
   const boosts = (plan.boosts ?? [])
     .slice(0, 4)
     .map(([s, d]) => ({ s, d, width: 0.98, length: 1.52 }))
+  let lying = null
   return {
     id: plan.id ?? 1000,
     region: plan.region ?? 0,
@@ -227,6 +233,10 @@ export function build(plan) {
     solids,
     pools,
     block,
+    /** Bags and nuts, laid out when somebody asks. */
+    get goods() {
+      return (lying ??= goods(this))
+    },
     grid: { heights, codes, across, columns: WIDE },
     sample,
   }

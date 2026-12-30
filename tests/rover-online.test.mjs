@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { CLASSIC, RULES, classic, loadout } from '../web/rover-pack/arena.mjs'
+import { CLASSIC, RULES, classic, loadout, trial } from '../web/rover-pack/arena.mjs'
 import { LOANERS, daily, loan } from '../web/rover-pack/calendar.mjs'
 import { network, wireRun } from '../web/rover-pack/net.mjs'
 import {
@@ -23,6 +23,10 @@ import {
   unpack,
 } from '../web/rover-pack/wire.mjs'
 import { GRID, LONG } from '../web/rover-server/hall.mjs'
+import { plan as builtIn } from '../web/rover-pack/course/plans.mjs'
+import { harm, things, weather } from '../web/rover-pack/rules.mjs'
+import { suited } from '../web/rover-pack/rivals.mjs'
+import { full } from '../web/rover-pack/upgrades.mjs'
 import { check } from '../web/rover-server/names.mjs'
 import { still } from '../web/rover-server/picture.mjs'
 import { evening, follow, game, lap } from './rover-online-kit.mjs'
@@ -281,12 +285,201 @@ test('the challenge of the day has its own table, rover and rule', async () => {
   const day = Math.floor(e.date() / 864e5)
   const d = daily(day, game.list.length)
   const parts = d.loaner < 0 ? {} : loan(LOANERS[d.loaner], {})
-  const run = lap({ track: d.track, laps: d.laps, rule: d.rule, loadout: parts })
+  const { track, laps, rule, sky } = d
+  const run = lap({ track, laps, rule, sky, mode: 'daily', loadout: parts })
   assert.equal((await a.wait(a.net.submit({ ...run, daily: day }))).ok, true)
   assert.equal((await a.wait(a.net.submit({ ...run, daily: day - 1 }))).why, 'day')
   assert.equal((await a.wait(a.net.submit({ ...run, daily: day + 1 }))).why, 'day')
   assert.equal((await a.wait(a.net.board({ daily: day }))).total, 1)
   assert.equal((await a.wait(a.net.board({ track: d.track }))).total, 0)
+})
+
+const TUNED = {
+  skin: 3,
+  kind: 'pebble',
+  build: { tire: 'mud', engine: 'diesel', stage: 2, turbine: 3, tank: 1, springs: 2 },
+  damage: { v: 1, hits: [[10, 40, -50, 10, 60, 0]], lost: ['lid'], bent: [0, 20, 0, 0] },
+}
+
+test('upgrades, kinds, damage, things on the road and weather are the same for everybody', async () => {
+  const e = evening({ seed: 4 })
+  const a = e.person({ name: 'Ana', loadout: TUNED, delay: 120 })
+  const b = e.person({ name: 'Bob', delay: 60 })
+  await e.run(1)
+  const { code } = await a.wait(a.net.host({ track: 13, laps: 1, fill: true }))
+  await b.wait(b.net.join({ kind: 'code', code }))
+  b.room.ready(true)
+  await e.run(1)
+  a.room.start()
+  await e.until(() => a.log.starts.length && b.log.starts.length, 30)
+  const [mine, theirs] = [a.log.starts[0], b.log.starts[0]]
+  const seen = theirs.desc.players[mine.me]
+  assert.equal(seen.kind, 'pebble')
+  assert.equal(seen.build.engine, 'diesel')
+  assert.deepEqual(seen.damage, TUNED.damage)
+  const bots = mine.desc.players.slice(2)
+  assert.ok(
+    bots.every(p => p.build && p.kind),
+    'bots have upgrades and bodies of their own',
+  )
+  assert.equal(new Set(bots.map(p => p.kind)).size, bots.length)
+  const { actual, hits } = mine.local
+  assert.equal(actual.harm.props.length, things(mine.track).length)
+  assert.equal(actual.weather, weather(mine.track, mine.desc))
+  assert.equal(mine.plan.weather, actual.weather)
+  assert.ok(actual.harm.lost(mine.me).includes('lid'))
+  const met = { events: 0, struck: 0 }
+  await e.until(() => {
+    const { events, struck } = hits()
+    met.events += events.length
+    met.struck += struck.splice(0).length
+    return a.log.ends.length && b.log.ends.length
+  }, 300)
+  assert.ok(met.events > 0, 'hits arrive for the picture')
+  assert.deepEqual(a.log.ends[0].results, b.log.ends[0].results)
+  for (const p of [a, b]) assert.equal(p.room.metrics.corrections, 0)
+  assert.deepEqual(e.failures, [])
+})
+
+test('survival in a private room: the road closes in, one is left', async () => {
+  const e = evening({ seed: 9 })
+  const a = e.person({ name: 'Ana', delay: 90 })
+  const b = e.person({ name: 'Bob' })
+  await e.run(1)
+  assert.equal(a.net.state.features.survival, true)
+  const track = Number(Object.keys(game.survival)[0])
+  const { code } = await a.wait(a.net.host({ track, rule: 'survival', laps: 1, fill: true }))
+  assert.equal(a.net.room.rule, 'survival')
+  assert.equal(a.net.room.laps, game.survival[track], 'the circuit says how many laps')
+  await b.wait(b.net.join({ kind: 'code', code }))
+  b.room.ready(true)
+  await e.run(1)
+  a.room.start()
+  await e.until(() => a.log.starts.length, 30)
+  const { plan, local } = a.log.starts[0]
+  assert.equal(plan.rule, 'survival')
+  await e.until(() => a.log.ends.length && b.log.ends.length, 600)
+  assert.ok(local.actual.survival.step > 0, 'the barriers rolled')
+  const { results } = a.log.ends[0]
+  assert.deepEqual(results, b.log.ends[0].results)
+  assert.deepEqual(
+    results.map(r => r.place),
+    [1, 2, 3, 4, 5, 6],
+  )
+  assert.ok(results.at(-1).out > 0, 'the last one was out first')
+  for (const p of [a, b]) assert.equal(p.room.metrics.corrections, 0)
+  assert.deepEqual(e.failures, [])
+})
+
+test('a lap counts only with the upgrades it was driven with', async () => {
+  const e = evening()
+  const a = e.person({ name: 'Ana' })
+  await e.run(1)
+  const run = lap({ track: 20, loadout: TUNED })
+  const no = async loadout =>
+    assert.equal((await a.wait(a.net.submit({ ...run, loadout }))).why, 'time')
+  await no({ ...TUNED, build: { ...TUNED.build, tire: 'slick' } })
+  await no({})
+  assert.equal((await a.wait(a.net.submit(run))).ok, true)
+  const { rows } = await a.wait(a.net.board({ track: 20 }))
+  assert.equal(rows[0].kind, 'pebble')
+  // Page and server take the damage and the things from one function.
+  const road = game.track({ track: 20 })
+  assert.equal(harm(road, [TUNED], true).props, things(road))
+})
+
+test('the bots of a race that counts are the same on the page and here', () => {
+  const race = { track: 33, own: loadout(TUNED), skill: 1.2, seed: 20000, count: 6 }
+  assert.deepEqual(game.grid(race).slice(1), game.grid({ ...race, own: loadout({}) }).slice(1))
+  const run = { ...race, loadout: race.own, laps: 1, rule: undefined, mode: 'daily' }
+  const drive = who => {
+    const inputs = new Uint32Array(300 * 120).fill(pack({ steer: 0, throttle: 0, brake: 0 }))
+    return game.drive({ ...run, loadout: who, inputs })
+  }
+  assert.equal(drive(race.own), null, 'who stands still wins nothing')
+})
+
+test('circuit 51 is the same on the server', () => {
+  assert.equal(game.list.length, 51)
+  assert.equal(game.list[50].name, 'Frost Fair')
+  assert.ok(game.track({ track: 50 }).length > 200)
+})
+
+test('circuits of players: driven once by their author, then by everybody', async () => {
+  const e = evening()
+  const a = e.person({ name: 'Ana' })
+  const b = e.person({ name: 'Bob' })
+  await e.run(1)
+  assert.equal(a.net.state.features.circuits, true)
+  const plan = { ...builtIn(0), id: 1000, name: 'Ana Loop', weather: 'rain' }
+  const run = lap({ track: 1000, plan })
+  // Advice does not stop anybody, a real fault does.
+  const advice = game.check(plan).filter(p => !p.stop)
+  const got = await a.wait(a.net.publish({ plan, run }))
+  assert.equal(got.ok, true, JSON.stringify([got, advice]))
+  const items = Array.from({ length: 60 }, (_, k) => ({ type: 'crest', s: k, length: 1 }))
+  const bad = await a.wait(a.net.publish({ plan: { ...plan, items }, run }))
+  assert.equal(bad.why, 'plan')
+  assert.ok(bad.problems.every(p => p.text && p.stop))
+  const other = { ...plan, weather: 'snow' }
+  assert.equal((await a.wait(a.net.publish({ plan: other, run }))).why, 'time')
+  const list = await b.wait(b.net.circuits({ sort: 'new' }))
+  assert.equal(list.rows[0].name, 'Ana Loop')
+  const { id } = got
+  const full = await b.wait(b.net.circuit(id))
+  assert.equal(full.plan.weather, 'rain')
+  assert.equal((await b.wait(b.net.like(id))).why, 'drive')
+  const mine = lap({ track: id, plan: full.plan, loadout: TUNED })
+  assert.equal((await b.wait(b.net.submit(mine))).ok, true)
+  assert.deepEqual(await b.wait(b.net.like(id)), { ok: true, likes: 1 })
+  assert.equal((await b.wait(b.net.board({ track: id }))).total, 2)
+  // And a race on it, with friends.
+  const { code } = await b.wait(b.net.host({ track: id, laps: 1, fill: true }))
+  await a.wait(a.net.join({ kind: 'code', code }))
+  a.room.ready(true)
+  await e.run(1)
+  b.room.start()
+  await e.until(() => a.log.ends.length && b.log.ends.length, 400)
+  assert.equal(a.log.starts[0].track.length, game.track({ track: id, plan }).length)
+  assert.deepEqual(a.log.ends[0].results, b.log.ends[0].results)
+  for (const p of [a, b]) assert.equal(p.room.metrics.corrections, 0)
+  assert.equal((await b.wait(b.net.flag(id))).ok, true)
+  assert.equal((await never(b.wait(b.net.unpublish(id)))).why, 'gone')
+  assert.equal((await a.wait(a.net.unpublish(id))).ok, true)
+  assert.deepEqual(e.failures, [])
+})
+
+test('a Saturday: a race against bots, and the server drives all six again', async () => {
+  // The next Saturday on which everybody brings the own rover.
+  let day = Math.floor(evening().date() / 864e5)
+  const today = () => daily(day, game.list.length)
+  while (today().rule !== 'survival' || today().loaner >= 0) day++
+  const { track, laps, rule, sky } = today()
+  const e = evening({ from: day * 864e5 + 36e5 })
+  const a = e.person({ name: 'Ana' })
+  await e.run(1)
+  const road = game.track({ track })
+  const own = loadout({ build: full(suited(road)[0], 'v8') })
+  const about = { track, laps, rule, sky, mode: 'daily', loadout: own, seed: day, skill: 1.2 }
+  const players = game.grid({ track, own, seed: day, skill: 1.2, count: 6 })
+  const race = game.race({ ...trial(about), players })
+  const [car] = race.cars
+  const inputs = []
+  const list = players.map(() => null)
+  while (!car.finished && !car.out && race.tick < 300 * 120) {
+    const input = follow(car, road)
+    const word = pack({ ...input, turbo: Math.abs(input.steer) < 0.25 && race.tank(0) > 0.2 })
+    inputs.push(word)
+    list[0] = unpack(word)
+    race.step(list)
+  }
+  const run = { track, laps, loadout: own, inputs: Uint32Array.from(inputs), daily: day }
+  const time = car.finished || 60
+  const got = await a.wait(a.net.submit({ ...run, time }), 60)
+  // Only a win has a time.
+  if (car.finished) assert.deepEqual([got.ok, got.rank], [true, 1])
+  else assert.equal(got.why, 'time')
+  assert.deepEqual(e.failures, [])
 })
 
 test('players: friends, another device, a new name, and gone without a trace', async () => {
@@ -472,4 +665,20 @@ test('the package of the server needs one dependency, and its file names are the
   const own = JSON.parse(readFileSync(path.join(root, 'web/rover-server/package.json'), 'utf8'))
   assert.deepEqual(Object.keys(own.dependencies), ['ws'])
   void follow
+})
+
+test("a race on today's server finds the circuits of version 1.0, bit by bit", async () => {
+  const { game: first } = await import('../web/rover-server/classic/sim.mjs')
+  const then = first()
+  for (let id = 0; id < 50; id++) {
+    const [a, b] = [then.So(id), game.sim.classic(id)]
+    assert.equal(b.length, a.length)
+    assert.deepEqual(b.boosts, a.boosts)
+    for (let s = 0; s < a.length; s += 3.7)
+      for (const d of [-2, 0, 0.4]) {
+        const [p, q] = [a.sample(s, d), b.sample(s, d)]
+        for (const key of ['x', 'y', 'z', 'surface', 'width'])
+          assert.equal(q[key], p[key], `circuit ${id}, ${s} m, ${key}`)
+      }
+  }
 })

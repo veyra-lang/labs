@@ -56,6 +56,8 @@ export function blank() {
     xp: 0,
     days: { last: 0, streak: 0, best: 0, spare: 0 },
     laps: {}, // best lap of every circuit, in seconds
+    roads: {}, // the version of each circuit that these laps belong to: see tracks.mjs
+    past: {}, // best laps and races on older versions: 'circuit@version'
     times: {}, // the five best laps of every circuit
     by: {}, // the kinds of rovers that drove them, in the same order
     won: {}, // races won with every kind of rover

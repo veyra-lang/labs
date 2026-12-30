@@ -1,0 +1,161 @@
+/* The survival rule: who is left, who is last, when the road closes. */
+.survival {
+  position: absolute;
+  left: 50%;
+  top: var(--top-gap);
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.34em;
+  font-size: min(2.05vw, 3.7vh);
+  line-height: 1;
+  white-space: nowrap;
+}
+.pack-hud.waiting ~ .survival {
+  opacity: 0;
+}
+.survival .left {
+  display: flex;
+  gap: 0.24em;
+  padding: 0.3em 0.75em;
+  background: #100c0ad4;
+  transform: skewX(-19deg);
+}
+.survival .left i {
+  width: 0.62em;
+  height: 0.74em;
+  background: var(--paint);
+  transition:
+    transform 0.35s cubic-bezier(0.3, 0, 0.6, 1),
+    opacity 0.35s;
+}
+.survival .left .own {
+  box-shadow: 0 0.16em 0 -0.02em var(--acid);
+}
+.survival .left .out {
+  transform: translateY(0.1em) scaleY(0.16);
+  opacity: 0.45;
+}
+.survival.two .left {
+  background: #3a2403e6;
+}
+.survival .who:empty,
+.survival-out[hidden] {
+  display: none;
+}
+.survival.mine .who {
+  padding: 0.16em 0.6em 0.2em;
+  background: #d0230f;
+  animation: last-now 0.9s ease-in-out infinite alternate;
+}
+@keyframes last-now {
+  to {
+    background: #7d1408;
+  }
+}
+.survival .road {
+  display: none;
+  align-items: center;
+  gap: 0.42em;
+  font-size: 0.86em;
+  color: #ffc35a;
+}
+.survival .road.near {
+  display: flex;
+}
+.survival .road i {
+  width: 0.62em;
+  height: 0.62em;
+  border-radius: 50%;
+  background: #ffa012;
+}
+.survival .road.now i {
+  animation: lamp-now 0.66s linear infinite;
+}
+@keyframes lamp-now {
+  40%,
+  90% {
+    opacity: 0.16;
+  }
+}
+.survival .road em {
+  font-style: normal;
+}
+.tags .last {
+  background: #d0230f;
+  border-color: #fff;
+}
+/* The own rover is out. */
+.survival-out {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  line-height: 0.92;
+  animation: call 0.32s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.survival-out b {
+  font-size: min(11vw, 19vh);
+  letter-spacing: -0.04em;
+}
+.survival-out span {
+  font-size: min(3.6vw, 6.4vh);
+  text-transform: none;
+}
+.is-out .call,
+.is-out #event,
+.is-out #recover,
+.is-out .pedals,
+.is-out .shortcuts,
+.is-out .tank,
+.is-out .gaps,
+.is-out .dial {
+  visibility: hidden;
+}
+.is-out.watching .call {
+  visibility: visible;
+}
+.survival-watch {
+  pointer-events: auto;
+}
+.survival-watch span {
+  min-width: 4.4em;
+  text-align: center;
+}
+.survival-watch .go {
+  margin-left: 0.4em;
+  padding: 0.16em 0.7em 0.22em;
+  background: var(--acid);
+  color: #141714;
+  text-shadow: none;
+}
+.hurry .survival-watch {
+  opacity: 0.4;
+  pointer-events: none;
+}
+@media (max-aspect-ratio: 91/100) {
+  .survival {
+    top: calc(var(--top-gap) + 15.5vw);
+    font-size: 4.1vw;
+  }
+  .survival-watch {
+    font-size: 4.4vw;
+    bottom: max(8vh, env(safe-area-inset-bottom));
+  }
+  .survival-out {
+    top: 26%;
+  }
+  .survival-out b {
+    font-size: 23vw;
+  }
+  .survival-out span {
+    font-size: 7vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .survival.mine .who {
+    animation: none;
+  }
+}

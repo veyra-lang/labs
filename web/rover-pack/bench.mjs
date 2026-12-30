@@ -3,7 +3,7 @@
 import { GLOWS, HORNS, TRAILS, levelOf, unlocked } from './driver.mjs'
 import { FIGURES, bar, figures } from './figures.mjs'
 import { GAINS } from './gains.mjs'
-import { KINDS, mounts } from './kinds.mjs'
+import { KINDS, livery, mounts } from './kinds.mjs'
 import { mend, wounds } from './repair.mjs'
 import { buy, count, equip, item, next, offer, shelf } from './shop.mjs'
 import { tread } from './tire-art.mjs'
@@ -45,6 +45,7 @@ export function bench(host, pack) {
   let run = null // a preview of an engine or a turbine
   let tapped = false // the last click came from a finger or a mouse
   let tried = {} // looks that are only tried on
+  const designs = new Map() // what other rovers wear, by the id of the design
 
   // ---- pieces ----
   const button = (act, html, cls = 'tab', more = '') =>
@@ -214,14 +215,28 @@ export function bench(host, pack) {
           : ''
     return `<h1 class="title">${esc(o.it.name)}</h1><p class="note">${esc(o.it.text)}</p>${note}<div class="figures">${bars(o.it)}</div>${action(o)}`
   }
-  function draw(whole = false) {
+  /** Keep the focus on a button while the page draws it anew. */
+  function hold(work) {
+    const act = ui.contains(document.activeElement) ? document.activeElement.dataset.act : null
+    work()
+    if (act && !ui.contains(document.activeElement))
+      $(`[data-act="${CSS.escape(act)}"]`)?.focus({ preventScroll: true })
+  }
+  /** The chosen tab is also where a controller starts. */
+  function mark(act) {
+    for (const t of all('.bench-tab')) {
+      t.setAttribute('aria-selected', String(t.dataset.act === act))
+      t.toggleAttribute('data-first', t.dataset.act === act)
+    }
+  }
+  const draw = whole => hold(() => drawParts(whole))
+  function drawParts(whole = false) {
     const { group } = last
     const id = last.line[group]
     if (whole) {
       $('.bench-lines').innerHTML = group === 'tires' ? '' : linesOf(group).map(lineHtml).join('')
       $('.bench').dataset.group = group
-      for (const t of all('.bench-tab'))
-        t.setAttribute('aria-selected', String(t.dataset.act === 'bench:' + group))
+      mark('bench:' + group)
       $('.bench-steps').innerHTML = shelf(id).map(chip).join('')
     } else {
       for (const n of all('.gear')) n.setAttribute('aria-pressed', String(n.dataset.key === at))
@@ -328,13 +343,13 @@ export function bench(host, pack) {
       `data-key="${x.id}" aria-pressed="${at === x.id}"`,
     )
   }
-  function drawLooks(whole = false) {
+  const drawLooks = whole => hold(() => drawStyle(whole))
+  function drawStyle(whole = false) {
     const kind = last.look
     const x = lookOf(kind)
     at = x.id
     if (whole) {
-      for (const t of all('.bench-tab'))
-        t.setAttribute('aria-selected', String(t.dataset.act === 'look:' + kind))
+      mark('look:' + kind)
       $('.bench-steps').innerHTML = LOOKS[kind].list.map(i => lookChip(kind, i)).join('')
     } else
       for (const n of all('.gear')) n.setAttribute('aria-pressed', String(n.dataset.key === at))
@@ -397,6 +412,7 @@ export function bench(host, pack) {
     undress()
     page = 'rover'
     at = pack.garage.kind
+    pack.paint3d?.list?.().then(list => list.forEach(d => designs.set(d.id, d.art)))
     host.garage(
       top() +
         `<section class="bench" data-page="rover"><div class="bench-info" aria-live="polite"></div><div class="bench-steps">${KINDS.map(
@@ -414,11 +430,13 @@ export function bench(host, pack) {
     drawKind()
     begin()
   }
-  function drawKind() {
+  const drawKind = () => hold(drawRover)
+  function drawRover() {
     const k = KINDS.find(x => x.id === at)
     for (const n of all('.gear')) {
       const mine = n.dataset.key === pack.garage.kind
       n.setAttribute('aria-pressed', String(n.dataset.key === at))
+      n.toggleAttribute('data-first', n.dataset.key === at)
       n.classList.toggle('worn', mine)
       n.lastElementChild.innerHTML =
         (mine ? icon('check') : '') + plural(count(pack.garage.of(n.dataset.key)))
@@ -438,20 +456,20 @@ export function bench(host, pack) {
   /** Build the rover of another kind in the garage. */
   function body(kind) {
     const p = host.profile()
+    const mine = kind === pack.garage.kind
     const g = pack.garage.of(kind)
-    const { damage, ...kit } = p.kit
-    void damage
+    const { damage: _, ...kit } = p.kit
     host.stage().pit(
       {
         ...kit,
         kind,
-        skin: g?.skin ?? kit.skin,
+        skin: mine ? kit.skin : (g?.skin ?? livery(kind)),
         build: g?.build ?? plain(),
         ...(g?.damage ? { damage: g.damage } : {}),
       },
-      host.art(),
+      mine ? host.art() : (designs.get(g?.art) ?? null),
       'rover',
-      p.wear,
+      mine ? p.wear : (g?.wear ?? null),
     )
   }
 
@@ -544,13 +562,8 @@ export function bench(host, pack) {
     const id = last.line[last.group]
     const show = ENGINES.some(e => e.id === id) ? 'engine' : id
     preview(show, true)
-    const focus = document.activeElement?.dataset?.act
     draw(true)
-    const box = $('.bench-info')
-    box.classList.toggle('bought', bought)
-    ui.querySelector(focus ? `[data-act="${CSS.escape(focus)}"]` : null)?.focus?.({
-      preventScroll: true,
-    })
+    $('.bench-info').classList.toggle('bought', bought)
   }
   /** The balance runs down to its new number. */
   function runDown(from, to) {
@@ -663,7 +676,8 @@ export function bench(host, pack) {
     },
     'kind-wear'() {
       if (at === pack.garage.kind) return
-      pack.garage.drive(at)
+      const kind = at
+      pack.garage.drive(kind).then(() => page === 'rover' && at === kind && body(kind))
       host.jingle('fit')
       pack.pit.flash()
       drawKind()

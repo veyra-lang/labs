@@ -109,6 +109,15 @@ export const complete = g =>
  * nothing for somebody who comes from the game without upgrades: `first` is then
  * the garage of the default rover.
  */
+const share = v => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0)
+/** The dirt of a rover as the game keeps it, or null when it is clean or broken. */
+function dirt(raw) {
+  if (!Array.isArray(raw?.wheels) || raw.wheels.length !== 6) return null
+  const wheels = raw.wheels.map(w =>
+    Object.fromEntries(['mud', 'snow', 'wet', 'archMud', 'archSnow'].map(k => [k, share(w?.[k])])),
+  )
+  return { lid: share(raw.lid), wheels }
+}
 export function rovers(raw, usual, first) {
   if (!raw || typeof raw !== 'object' || !raw.fleet || typeof raw.fleet !== 'object')
     return { v: 2, kind: usual, fleet: { [usual]: first ?? empty() } }
@@ -118,6 +127,9 @@ export function rovers(raw, usual, first) {
     fleet[kind] = open(g)
     if (Number.isInteger(g?.skin) && g.skin >= 0 && g.skin < 8) fleet[kind].skin = g.skin
     if (g?.damage && typeof g.damage === 'object') fleet[kind].damage = g.damage
+    if (typeof g?.art === 'string' && g.art) fleet[kind].art = g.art.slice(0, 80)
+    const wear = dirt(g?.wear)
+    if (wear) fleet[kind].wear = wear
   }
   fleet[usual] ??= empty()
   const kind = typeof raw.kind === 'string' && Object.hasOwn(fleet, raw.kind) ? raw.kind : usual

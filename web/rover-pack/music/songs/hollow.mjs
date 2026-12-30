@@ -14,7 +14,16 @@ export const hollow = {
   room: { kind: 'barn', seconds: 0.75, size: 1.5, bright: 5200 },
   // mix: mando=-7 banjo=-8.5 roll=-11.5 chuck=-13.5 folk=-12 harp=-13 bass=-7 boot=-10 slap=-16 spoon=-21 brush=-20 snare=-15 crash=-22
   players: {
-    mando: { voice: 'mandolin', gain: -8.5, pan: 0.2, room: 0.16, part: 'lead', late: 2, loose: 5 },
+    mando: {
+      voice: 'mandolin',
+      touch: [0.5, 0.85],
+      gain: -8.5,
+      pan: 0.2,
+      room: 0.16,
+      part: 'lead',
+      late: 2,
+      loose: 5,
+    },
     banjo: { voice: 'banjo', gain: -10, pan: -0.15, room: 0.14, part: 'lead', loose: 4 },
     roll: { voice: 'banjo', gain: -11.5, pan: -0.32, room: 0.12, part: 'comp', loose: 4 },
     chuck: {

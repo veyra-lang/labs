@@ -223,7 +223,13 @@ export function section(song, name, turn = 0, up = 0) {
         }
     }
   }
-  for (const n of notes) if (!n.drum && n.m !== undefined && !song.players[n.who].fixed) n.m += up
+  for (const n of notes) {
+    if (n.drum || n.m === undefined) continue
+    const p = song.players[n.who]
+    // Steps between the keys of a piano, for those who can play them.
+    if (p.frets) n.m += song.frets[((n.m % 12) + 12) % 12] ?? 0
+    if (!p.fixed) n.m += up
+  }
   notes.sort((a, b) => a.at - b.at)
   return {
     name,

@@ -35,7 +35,7 @@ void main(){
   if(rush.x>.002){
     // Speed: the edge of the view stretches away from the road ahead.
     // The road ahead and the rover stay sharp: it starts at two thirds of the half width.
-    float pull=rush.x*smoothstep(.3,1.,far)*.042;
+    float pull=rush.x*smoothstep(.3,1.,far)*.032;
     vec3 s=vec3(0.); float n=grain(gl_FragCoord.xy+rush.w)*.9;
     for(int i=0;i<7;i++){
       float k=(float(i)+n)/7.;

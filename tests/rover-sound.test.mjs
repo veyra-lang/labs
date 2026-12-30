@@ -141,6 +141,28 @@ test('the diesel knocks: hard, high bursts at idle that a V8 does not have', () 
   assert.ok(diesel.crest > 4, `${diesel.crest}`)
 })
 
+test('a closed throttle crackles, more with every step of the garage', () => {
+  // Peaks of 5 ms that stand twice over the usual one around them.
+  const cracks = (stage, A_OVER) => {
+    const x = steady(
+      { engine: 'petrol', stage },
+      { rpm: 8000, load: 0, air: 0.06, seconds: 6, A_OVER },
+    )
+    const parts = []
+    for (let i = 0; i + 240 <= x.length; i += 240) parts.push(peak(x.subarray(i, i + 240)))
+    const usual = parts.toSorted((a, b) => a - b)[parts.length >> 1]
+    return {
+      count: parts.filter((p, i) => p > usual * 2 && p >= (parts[i - 1] ?? 0)).length,
+      top: peak(x),
+    }
+  }
+  const closed = cracks(3, 1)
+  assert.ok(closed.count > 20, `${closed.count}`)
+  assert.ok(closed.count > cracks(0, 1).count * 1.5)
+  assert.ok(closed.top < 0.7, `${closed.top}`)
+  assert.ok(cracks(3, 0).count < 3)
+})
+
 test('no two turns of an engine are the same, and none is a loop', () => {
   for (const [id, rpm] of [
     ['petrol', 3000],
@@ -166,6 +188,33 @@ test('no two turns of an engine are the same, and none is a loop', () => {
     }
     assert.ok(best < 0.97, `${id}: ${best}`)
   }
+})
+
+test('a rover that comes sounds higher than one that leaves', () => {
+  const s = studio(RATE)
+  s.fit(0, { engine: 'petrol', stage: 0 })
+  const rpm = 6000
+  const v = 9
+  const x = s.take(0, 4, t => {
+    const a = s.aims
+    a[AT.A_REV] = rpm / 60
+    a[AT.A_AIR] = a[AT.A_LOAD] = a[AT.A_ON] = a[AT.A_GAIN] = 1
+    a[AT.A_FAR] = Math.hypot((t - 2) * v, 1.5)
+    a[AT.A_GROUND] = 0
+  })
+  const best = part => {
+    let top = 0
+    let at = 0
+    for (let f = 185; f <= 215; f += 0.5) {
+      const p = tone(part, f)
+      if (p > top) [top, at] = [p, f]
+    }
+    return at
+  }
+  const near = best(x.subarray(0.3 * RATE, 1.3 * RATE))
+  const away = best(x.subarray(2.7 * RATE, 3.7 * RATE))
+  assert.ok(Math.abs(near - 200 * (343 / (343 - v))) < 1.6, `${near}`)
+  assert.ok(Math.abs(away - 200 * (343 / (343 + v))) < 1.6, `${away}`)
 })
 
 test('a turbine whines, burns by its level and falls silent', () => {

@@ -27,7 +27,7 @@ import { menus } from './menus.mjs'
 import { paint } from './paint.mjs'
 import { parts } from './parts.mjs'
 import { smash } from './smash.mjs'
-import { tracks } from './tracks.mjs'
+import { circuit, entry, known, tracks } from './tracks.mjs'
 import { physics } from './physics.mjs'
 import { light } from './light.mjs'
 import { perf } from './perf.mjs'
@@ -41,6 +41,8 @@ import { survival } from './survival.mjs'
 
 // The game reads these before it makes the pack: circuit 51 is one of its circuits.
 export { WINTER, winter, SCOUT }
+// And where the roads of the other fifty come from.
+export { circuit, entry, known }
 
 const BOTH = { cells: true, nuts: true }
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -105,7 +107,8 @@ export function create(host) {
     const track = host.circuit(id)
     // Always the same rover, whatever the player drives and however broken it is.
     const kit = loadout ?? loan({ kind: FIRST_KIND, build: author(track) }, host.kit())
-    const base = host.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 })
+    const bare = pack.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 })
+    const base = pack.road(bare, track, { skill: 2, seed: 7 })
     const race = tuned(base, track, {
       skill: 2,
       items: layout(track, { nuts: false }),
@@ -121,7 +124,8 @@ export function create(host) {
         line.push([car.x, car.y, car.z, car.yaw, car.pitch, car.roll, car.progress])
     }
     const lap = { time: car.finished || 60 * laps, line }
-    references.set(key, lap)
+    // Before the new simulation is here the old one answers, once.
+    if (pack.physics.ready) references.set(key, lap)
     return lap
   }
   pack.reference = what => pack.author(what).time
@@ -145,10 +149,12 @@ export function create(host) {
   pack.steady = ride()
   pack.blink = beacon()
   Object.assign(pack, lookBack())
-  pack.wrap = (race, track, p, alive, skill, players) => {
+  pack.wrap = (race, track, p, alive, skill, players, seed, laps) => {
     if (!p) return race
+    race = pack.ruled?.(race, track, p, laps) ?? race
     const specs = pack.outfit?.(race, players)
-    const items = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
+    const goods = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
+    const items = race.survival?.goods?.(goods) ?? goods
     const all = tuned(race, track, {
       skill,
       turbo: p.turbo,
@@ -210,6 +216,8 @@ export function create(host) {
     intro = race.countdown > 3.05 ? INTRO : 0
     return null
   }
+  /** One short word in the middle of the picture. */
+  pack.call = (...word) => display2?.call(...word)
   pack.hud = (race, base) => {
     display2 = race.plan ? (race.plan.display ?? display)(host, race, pack) : null
     return (state, countdown, net, quiet) => {
@@ -246,9 +254,10 @@ export function create(host) {
     fx?.dispose()
     cameras = director(host.T, stage.track)
     const race = live
-    const items = race?.plan
-      ? layout(stage.track, { cells: !!race.plan.items?.cells, nuts: !!race.plan.items?.nuts })
-      : []
+    const items = !race?.plan
+      ? []
+      : (race.local?.actual?.items ??
+        layout(stage.track, { cells: !!race.plan.items?.cells, nuts: !!race.plan.items?.nuts }))
     fx = scenery(host.T, host.W, {
       ...stage,
       items,

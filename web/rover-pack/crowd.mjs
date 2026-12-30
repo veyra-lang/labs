@@ -21,6 +21,8 @@ export function places(track) {
     if (list.length < 3 && list.every(p => around(p.s, s, track.length) > 22))
       list.push({ s, side, reach })
   }
+  // The people on the lake watch from the ice.
+  if (track.marks?.lake) add(track.marks.lake + 46, 0, 5)
   const hard = [...bends(track)].sort((a, b) => b.arrows - a.arrows)
   for (const b of hard.slice(0, 1)) add(b.s, b.side, 5)
   for (const f of track.features ?? []) if (f.type === 'jump') add(f.s + 5, 0, 5)
@@ -360,18 +362,21 @@ const PERSON = `
 attribute vec4 place; attribute vec4 look; attribute vec3 coat; attribute vec3 legs; attribute vec3 hat; attribute vec3 extra; attribute vec3 skin;
 uniform float seconds; uniform vec4 who;
 varying vec3 vCloth;
-mat2 spin(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
+mat2 spin(float a){ float c=cos(a),s=sin(a); return mat2(c,s,-s,c); }
 vec3 person(inout vec3 n){
   vec3 p=position; float zone=floor(uv.x*8.+.5); float arm=uv.y;
   vec2 to=who.xy-place.xz; float far=length(to);
   float near=smoothstep(17.,7.,far)*step(0.,who.w);
-  float glad=max(look.w,near*who.z)*look.y;
+  // look.w: how wide the circle of a skater is, 0 for all others.
+  bool skate=look.w>0.;
+  float glad=skate?0.:near*who.z*look.y;
   float t=seconds*(5.2+look.x)+look.x*40.;
   // One arm goes up and waves; the liveliest people use both.
   if(arm>.3){
     bool right=arm>.8; float side=right?1.:-1.;
     float up=(right?glad:glad*smoothstep(.75,.95,look.y))*2.55+.05*sin(seconds*.9+look.x*30.);
     up+=glad*.3*sin(t*1.7+side);
+    if(skate) up+=.62+.2*sin(seconds*1.7+look.x*9.+side);
     vec3 pivot=vec3(side*.19,1.38,0.); p-=pivot; mat2 r=spin(side*up);
     p.xy=r*p.xy; n.xy=r*n.xy; p+=pivot;
   }
@@ -379,7 +384,21 @@ vec3 person(inout vec3 n){
   // A slow shift of weight, small jumps when the rovers pass.
   float lean=.022*sin(seconds*.8+look.x*50.);
   p.x+=lean*p.y; p.y+=glad*.1*abs(sin(t))*smoothstep(.0,.2,glad);
+  if(skate){
+    // Long strokes, the body bent forward and into the circle.
+    float stroke=sin(seconds*2.7+look.x*20.);
+    if(p.y<.86) p.z-=sign(p.x)*stroke*.3*(.86-p.y);
+    p.z+=.14*p.y; p.x+=.15*p.y;
+  }
   p*=tall;
+  if(skate){
+    float turn=place.w+seconds*(1.5+look.y)/look.w;
+    float round_=look.w+.3*sin(turn*2.+look.x*6.);
+    mat2 r=spin(-turn-1.5708);
+    p.xz=r*p.xz; n.xz=r*n.xz;
+    vCloth=zone<.5?skin:zone<1.5?coat:zone<2.5?legs:zone<3.5?hat:zone<4.5?vec3(.02,.018,.02):extra;
+    return p+place.xyz+round_*vec3(sin(turn),0.,cos(turn));
+  }
   // The body turns to the rover, not more than a neck and hips allow.
   float yaw=place.w; float want=atan(to.x,to.y);
   float d=mod(want-yaw+${(Math.PI * 3).toFixed(5)},${TAU.toFixed(5)})-${Math.PI.toFixed(5)};
@@ -512,6 +531,12 @@ export function crowd(T, W, n, { dark = false } = {}) {
     }
   }
 
+  // Skaters go round and round on a cleared piece of ice.
+  const rink = n.rink
+  if (rink)
+    for (let q = 0; q < [6, 9, 12][quality]; q++)
+      people.push({ p: rink.p, face: q * 2.4, skate: rink.r * (0.38 + 0.5 * roll()) })
+
   const who = { value: [0, 0, 0, -1] }
   const uniforms = { seconds: n.clock, who }
   if (people.length) {
@@ -523,11 +548,11 @@ export function crowd(T, W, n, { dark = false } = {}) {
     )
     const list = { place: [], look: [], coat: [], legs: [], hat: [], extra: [], skin: [] }
     const small = new T.Matrix()
-    people.forEach(({ p, face }, k) => {
+    people.forEach(({ p, face, skate = 0 }, k) => {
       m.setMatrixAt(k, small)
       const child = roll() < 0.16
       list.place.push(p.x, p.y, p.z, face)
-      list.look.push(roll(), 0.45 + roll() * 0.55, child ? 0.66 : 0.92 + roll() * 0.12, 0)
+      list.look.push(roll(), 0.45 + roll() * 0.55, child ? 0.66 : 0.92 + roll() * 0.12, skate)
       list.coat.push(...rgb(pick(palette[0])))
       list.hat.push(...rgb(pick(palette[1])))
       list.legs.push(...rgb(pick(palette[2])))
@@ -557,10 +582,11 @@ export function crowd(T, W, n, { dark = false } = {}) {
       }),
       people.length,
     )
-    people.forEach(({ p }, k) => {
+    // A skater has none: it would stay behind.
+    people.forEach(({ p, skate }, k) => {
       const e = small.elements
       e.fill(0)
-      e[0] = e[10] = 0.62
+      e[0] = e[10] = skate ? 0.001 : 0.62
       e[5] = 1
       e[12] = p.x
       e[13] = p.y + (winter ? 0.09 : 0.045)
