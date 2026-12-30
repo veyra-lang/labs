@@ -40,8 +40,8 @@ export const tub = (b, m, t) => {
       ),
     )
   for (const s of [-1, 1]) {
-    side(s, -0.152, 0.118, 0.236, 0.549)
-    side(s, 0.13, 0.246, 0.262, 0.549)
+    side(s, -0.044, 0.246, 0.262, 0.549)
+    side(s, -0.166, -0.056, 0.236, 0.549)
   }
   const round = [2, 4, 6, 8][b.detail]
   t.back(b, 0, 0.395, 0.281, 0, () =>
@@ -53,7 +53,7 @@ export const tub = (b, m, t) => {
   b.region = 0
   // Two small leaves on the side, a mark of its own.
   for (const s of [-1, 1])
-    t.flank(b, s, 0.2025, 0.294, 0.058, () => {
+    t.flank(b, s, 0.2025, 0.294, -0.112, () => {
       b.box(-s * 0.0085, 0.0005, -0.003, 0.0125, 0.003, 0.038, 0.006, INK.stone, 0.001)
       b.box(s * 0.0085, 0.0005, 0.004, 0.0125, 0.003, 0.038, 0.006, INK.lime, 0.001)
     })
