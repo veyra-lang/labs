@@ -19,7 +19,7 @@ export function copyOf(canvas) {
  */
 export function clearLike({ data, width, height }, seeds, reach) {
   const gone = new Uint8Array(width * height)
-  const most = (reach * 330) ** 2
+  const most = (reach * 442) ** 2 // 442 lies between black and white
   let count = 0
   for (const [sx, sy] of seeds) {
     const [x0, y0] = [Math.floor(sx), Math.floor(sy)]
