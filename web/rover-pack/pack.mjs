@@ -4,6 +4,7 @@ import { tuned, layout, HZ } from './race.mjs'
 import { moves } from './moves.mjs'
 import { PALETTES, KIN, GRADES } from './skies.mjs'
 import { today } from './calendar.mjs'
+import { FIRST_KIND } from './attack.mjs'
 import { KEY, revive, settle, TRAILS, GLOWS, HORNS, unlocked } from './driver.mjs'
 import { SAMPLE } from './duel.mjs'
 import { post } from './post.mjs'
@@ -179,7 +180,7 @@ export function create(host) {
     } else if (event.kind === 'nut') {
       music?.cue('nut')
       if (car) fx?.took('nut', car)
-      display2?.call('Golden nut', 'gold', now)
+      display2?.call('Kefir', 'gold', now)
     } else if (event.kind === 'pass') {
       music?.cue('pass')
       if (event.place === 1) display2?.call('Into the lead', 'good', now)
@@ -312,7 +313,7 @@ export function create(host) {
     // Beside the results the rover stands in the middle of the free space.
     const aside = info.cam === 4 && host.screen() === 'award' && camera.aspect > 1
     const full = 1000 * camera.aspect
-    if (aside) camera.setViewOffset(full, 1000, 0.13 * full, 0, full, 1000)
+    if (aside) camera.setViewOffset(full, 1000, -0.17 * full, 0, full, 1000)
     const draw = () => {
       renderer.render(scene, camera)
       ghost()
@@ -350,7 +351,17 @@ export function create(host) {
       return host.list.length
     },
     region: id => host.list[id]?.region ?? 0,
+    /** How many kinds of rovers there are, and how many of them have every upgrade. */
+    get kinds() {
+      return pack.types?.KINDS?.length ?? 1
+    },
+    get full() {
+      return pack.garage?.full?.()
+    },
   }
+  /** The kind of a rover, and its name for a player: empty while there is only one kind. */
+  pack.kindOf = loadout => pack.types?.kindOf?.(loadout) ?? FIRST_KIND
+  pack.kindName = id => pack.types?.KINDS?.find(k => k.id === id)?.name ?? ''
   pack.reward = (race, car, base) => {
     if (race.mode === 'test' || race.watch) return base()
     const actual = race.local?.actual

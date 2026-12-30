@@ -79,6 +79,7 @@
   background: var(--acid);
   color: var(--ink);
   font: var(--font);
+  text-shadow: none;
   clip-path: polygon(0.34em 0, 100% 0, calc(100% - 0.34em) 100%, 0 100%);
 }
 .tally {
@@ -109,7 +110,6 @@
     [data-screen='workshop'],
     [data-screen='player'],
     [data-screen='achievements'],
-    [data-screen='name'],
     [data-screen='lobby'],
     [data-screen='online']
   )
@@ -118,6 +118,9 @@
 }
 :is([data-screen='circuits'], [data-screen='circuit'], [data-screen='workshop']) #view {
   visibility: hidden;
+}
+:is([data-screen='circuit'], [data-screen='player']) #shade {
+  background: linear-gradient(100deg, #080a09f5 0%, #080a09eb 50%, #080a09d9 100%);
 }
 [data-screen='online'] #shade {
   background: linear-gradient(95deg, #080a09f0 0%, #080a0999 38%, #080a0930 75%);
@@ -173,7 +176,7 @@
   min-height: 14.2vh;
   padding: 1.6vh 4.4vh 1.8vh 4.6vh;
   text-align: left;
-  background: #0b0e0ce6;
+  background: #171b17f2;
   color: var(--paper);
   clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
   transition: background 0.14s;
@@ -201,7 +204,7 @@
   color: var(--ink);
 }
 .door:not(.acid):is(:hover, :focus-visible) {
-  background: #1d211c;
+  background: #262b25;
   color: var(--acid);
 }
 .door.acid:is(:hover, :focus-visible) {
@@ -222,7 +225,7 @@
 .side:hover {
   color: var(--acid);
 }
-[data-screen='home'] #shade {
+:is([data-screen='home'], [data-screen='name']) #shade {
   background: linear-gradient(90deg, #0505059e, #05050530 45%, transparent 62%);
 }
 
@@ -239,6 +242,7 @@
   width: 100%;
   font: var(--font);
   font-size: clamp(26px, 6vh, 64px);
+  padding: 0.22em 0.3em 0.28em;
   text-transform: none;
 }
 .first-name > div {
@@ -252,7 +256,8 @@
   position: absolute;
   left: var(--x);
   top: 15%;
-  width: min(50vw, 88vh);
+  width: max(min(50vw, 88vh), 440px);
+  padding-right: 8px;
   max-height: calc(85% - var(--foot));
   display: grid;
   gap: 2.4vh;
@@ -442,6 +447,7 @@
   inset: calc(var(--y) + 7vh) var(--x) 0;
   padding: 0 0.4vw calc(var(--foot) + 2vh) 0;
   display: grid;
+  grid-auto-rows: max-content;
   align-content: start;
   gap: 2vh;
 }
@@ -534,8 +540,9 @@
   grid-template-rows: 1fr auto auto;
   aspect-ratio: 16 / 11.4;
   padding: 0;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
   text-align: left;
-  justify-items: stretch;
   background: #0b0e0c;
   clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
 }
@@ -556,6 +563,27 @@
 }
 .tile:is(:hover, :focus-visible) img {
   transform: scale(1.05);
+}
+/* The shape of the circuit in the corner of its picture. */
+.tile .line {
+  position: absolute;
+  z-index: 1;
+  top: 7%;
+  right: 5%;
+  height: 42%;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 1px 3px #000c);
+}
+.line svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.line polygon {
+  fill: none;
+  stroke: var(--acid);
+  stroke-width: 11;
+  stroke-linejoin: round;
 }
 .tile b,
 .tile > span {
@@ -661,7 +689,7 @@
   color: #fff4;
 }
 .nuts-had .had {
-  color: #ffc23a;
+  color: var(--paper);
 }
 .big-time {
   margin: 0.6vh 0 1.8vh;
@@ -669,6 +697,9 @@
   font-size: min(5vw, 8.8vh);
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
+}
+.big-time.none {
+  color: #fff6;
 }
 .ladder {
   list-style: none;
@@ -1379,6 +1410,9 @@ dl.stats dd {
     sans-serif;
   text-transform: none;
 }
+.attack .race-top {
+  justify-content: flex-end;
+}
 .aim {
   position: absolute;
   left: var(--edge-gap);
@@ -1500,7 +1534,6 @@ dl.stats dd {
       [data-screen='circuit'],
       [data-screen='workshop'],
       [data-screen='player'],
-      [data-screen='name'],
       [data-screen='lobby'],
       [data-screen='online']
     )
@@ -1894,6 +1927,14 @@ dl.stats dd {
 
 /* ---- phone on its side ---- */
 @media (min-aspect-ratio: 91/100) and (max-height: 610px) {
+  header.top {
+    height: 34px;
+  }
+  .footer .action,
+  .first-name .action {
+    min-height: 44px;
+    font-size: 20px;
+  }
   .door {
     min-height: 17vh;
   }
@@ -1961,6 +2002,33 @@ dl.stats dd {
   }
   .again-now {
     font-size: 22px;
+  }
+}
+/* The rover of a lap. */
+.kind {
+  margin-left: 0.7em;
+  color: #fffdf29c;
+  font: 500 12px/1 var(--body);
+  letter-spacing: 0;
+}
+/* Room for a finger. */
+@media (pointer: coarse) {
+  :is(
+      [data-screen='home'],
+      [data-screen='name'],
+      [data-screen='online'],
+      [data-screen='lobby'],
+      [data-screen='circuits'],
+      [data-screen='circuit'],
+      [data-screen='workshop'],
+      [data-screen='player'],
+      [data-screen='achievements'],
+      [data-screen='award']
+    )
+    #ui
+    :is(.tab, .square, .action, .top button, .side) {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,8 +1,8 @@
 // Everything the pack remembers about a player: level, laps, medals, days,
 // achievements and looks. Plain data in one storage key.
 import { today, week } from './calendar.mjs'
-import { award, nutsOf } from './achievements.mjs'
-import { MEDALS, enter, worth } from './attack.mjs'
+import { award, nutsOf, xpOf } from './achievements.mjs'
+import { FIRST_KIND, MEDALS, drivenBy, enter, insert, ms, worth } from './attack.mjs'
 
 export const KEY = 'rover-rally-pack-1'
 
@@ -56,6 +56,8 @@ export function blank() {
     days: { last: 0, streak: 0, best: 0, spare: 0 },
     laps: {}, // best lap of every circuit, in seconds
     times: {}, // the five best laps of every circuit
+    by: {}, // the kinds of rovers that drove them, in the same order
+    won: {}, // races won with every kind of rover
     runs: {}, // finished laps of every circuit
     tops: {}, // best medal of every circuit: 1 bronze to 4 author
     feats: {}, // counters for achievements
@@ -65,6 +67,7 @@ export function blank() {
     looks: { trail: 'none', glow: 'none', horn: 'stock' },
     today: { day: 0, tries: 0, medal: 0 }, // the challenge of the day
     tries: [], // its five best times
+    triedBy: [], // and the rovers
     dailyBest: {}, // best time of every day that was driven
     dailyMedal: {}, // and the medal: 1 bronze to 4 author
     chase: '', // the ghost that the player likes to race
@@ -121,7 +124,12 @@ export function revive(text) {
     for (const [k, v] of Object.entries(e.times).slice(0, 400))
       if (/^\d{1,3}$/.test(k) && Array.isArray(v))
         p.times[k] = v.filter(t => num(t, 3600) && t > 0).slice(0, 5)
+  const kinds = v => v.slice(0, 5).map(k => (/^[a-z]{2,16}$/.test(k) ? k : FIRST_KIND))
+  p.by = {}
+  if (plain(e.by))
+    for (const k of Object.keys(p.times)) if (Array.isArray(e.by[k])) p.by[k] = kinds(e.by[k])
   if (Array.isArray(e.tries)) p.tries = e.tries.filter(t => num(t, 3600) && t > 0).slice(0, 5)
+  if (Array.isArray(e.triedBy)) p.triedBy = kinds(e.triedBy)
   for (const [list, key] of [
     [TRAILS, 'trail'],
     [GLOWS, 'glow'],
@@ -164,6 +172,7 @@ export function turnTo(p, day) {
   if (p.today.day !== day) {
     p.today = { day, tries: 0, medal: 0 }
     p.tries = []
+    p.triedBy = []
   }
   return p.today
 }
@@ -173,12 +182,14 @@ export function streakNow(p, day) {
   const gap = day - d.last
   return gap <= 1 || (gap === 2 && d.spare !== week(day)) ? d.streak : 0
 }
-function enterDay(p, day, time, now) {
+function enterDay(p, day, lap, now, kind) {
+  const time = ms(lap)
   const t = turnTo(p, day)
   t.tries++
   const before = p.dailyBest[day] || 0
   const had = p.dailyMedal[day] || 0
-  p.tries = [...p.tries, time].sort((a, b) => a - b).slice(0, 5)
+  p.triedBy = drivenBy(p.tries, p.triedBy)
+  insert(p.tries, p.triedBy, time, kind)
   const best = !before || time < before
   if (best) p.dailyBest[day] = time
   if (now > had) p.dailyMedal[day] = t.medal = now
@@ -190,8 +201,9 @@ function enterDay(p, day, time, now) {
 /**
  * Count one finished run. `run` has: mode ('trial', 'daily', 'bots' or 'online'), track,
  * place, field, laps, finished, metres, count, nuts, medal, chase, margin,
- * comeback and players (other people in the race).
- * `world` has: circuits (how many there are) and region(track).
+ * comeback, players (other people in the race) and kind (the rover).
+ * `world` has: circuits (how many there are), region(track), kinds (how many
+ * rovers there are) and full (how many of them have every upgrade).
  * Returns what to show: xp lines, level change, own best, achievements.
  */
 export function settle(p, run, world, day = today()) {
@@ -216,7 +228,7 @@ export function settle(p, run, world, day = today()) {
   let entry = null
   if (run.mode === 'daily' && run.finished) {
     const now = worth(run.medal)
-    const { had, ...rest } = enterDay(p, run.day, run.finished, now)
+    const { had, ...rest } = enterDay(p, run.day, run.finished, now, run.kind)
     entry = rest
     if (rest.first) {
       pay('Daily challenge', 75)
@@ -228,7 +240,7 @@ export function settle(p, run, world, day = today()) {
       entry.medal = run.medal
     }
   } else if (alone && run.finished) {
-    entry = enter(p, run.track, run.finished)
+    entry = enter(p, run.track, run.finished, run.kind)
     if (entry.best && entry.before) {
       more('faster')
       pay('New best lap', 60)
@@ -243,14 +255,17 @@ export function settle(p, run, world, day = today()) {
       entry.had = MEDALS[MEDALS.length - had] ?? null
     }
     const { chase } = run
-    if (chase && run.finished < chase.time) {
+    if (chase && ms(run.finished) < chase.time) {
       if (chase.id === 'friend') more('friend')
       if (chase.gaps.length && chase.gaps.every(g => g < 0)) more('green')
     }
   } else if (!alone) {
     s.races++
     const won = run.place === 1 && run.field > 1 && !!run.finished
-    if (won) s.wins++
+    if (won) {
+      s.wins++
+      p.won[run.kind ?? FIRST_KIND] = (p.won[run.kind ?? FIRST_KIND] || 0) + 1
+    }
     if (run.finished) pay('Place ' + run.place, PLACE_XP[run.place - 1] ?? 20)
     if (run.finished && run.place <= 3 && run.field > 3) more('podium')
     feats.row = won ? (feats.row || 0) + 1 : 0
@@ -266,11 +281,11 @@ export function settle(p, run, world, day = today()) {
   if (found !== had) {
     const n = (found ^ had).toString(2).replaceAll('0', '').length
     p.nuts[run.track] = found
-    pay(n > 1 ? `${n} golden nuts` : 'Golden nut', n * 80)
+    pay(n > 1 ? `${n} bottles of kefir` : 'Kefir', n * 80)
   }
 
   const stickers = award(p, world, day)
-  for (const item of stickers) pay(item.name, item.rare > 1 ? 250 : item.rare ? 150 : 100)
+  for (const item of stickers) pay(item.name, xpOf(item))
   const gained = lines.reduce((n, l) => n + l.xp, 0)
   p.xp += gained
   const after = levelOf(p.xp)

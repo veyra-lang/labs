@@ -22,8 +22,12 @@ export function rooms(host, pack) {
     },
     /** 'on', 'connecting', 'off', or 'unknown' before the first try. */
     get link() {
-      if (navigator.onLine === false) return 'off'
+      if (navigator.onLine === false || (!net() && host.offline())) return 'off'
       return net()?.state?.link ?? 'unknown'
+    },
+    /** How many circuits the server knows. The one of today knows the first fifty. */
+    get circuits() {
+      return can('winter') ? host.list.length : 50
     },
     get people() {
       return net()?.state?.online ?? 0

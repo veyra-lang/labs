@@ -1,7 +1,7 @@
 // Places in the game for home, Time attack, tables, achievements: [name, before, after].
 export const places = [
   ['home', 'Er(Gg(we),"home")', 'RP.mood(null),RP.home()'],
-  ['online menu', 'Tr(i1(we,Mr,Ai,M1),n==="hub"?"online":"network-form",Co(40))', 'RP.online(Mr)'],
+  ['online menu', 'Tr(i1(we,Mr,Ai,M1),n==="hub"?"online":"network-form",Co(40))', 'RP.lounge(Mr)'],
   ['waiting room', 'Tr(td(u),"lobby",Co(u.track??40))', 'RP.lobby(u)'],
   ['connecting', 'Tr(td(r.state),"lobby",Co(40))', 'RP.lobby(r.state)'],
   [
@@ -44,7 +44,7 @@ export const places = [
 
 // More parts of the game for the pack, as text of an object: 'name:part,'.
 export const host =
-  'wordmark:Ph,surfaces:Gf,shot:Co,store:Ha,spot:n=>Og(n).point,net:()=>Nt,custom:()=>!!qi,' +
+  'wordmark:Ph,surfaces:Gf,shot:Co,store:Ha,spot:n=>Og(n).point,spots:Og,net:()=>Nt,offline:()=>!!M1,custom:()=>!!qi,' +
   // Put a circuit up for the next race.
   'aim:n=>{Un=we.track=n;we.island=Math.min(Hf.length-1,Math.floor(n/10));sn=So(n);Xi()},' +
   // The same race again on the stage that stands: no loading.
