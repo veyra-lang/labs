@@ -213,7 +213,10 @@ export function smash(host, pack) {
     mount(stage)
     clear()
     const { track, scene, camera, quality } = stage
-    if (live?.track !== track) live = { field: yard(track, propsOf(track)), track, alone: true }
+    // The race is made before its stage. An online race of the old kind has none of its own.
+    const own = host.race()?.local?.actual?.yard
+    if (!own || live?.field !== own)
+      live = { field: yard(track, propsOf(track)), track, alone: true }
     view = {
       track,
       camera,
@@ -245,7 +248,6 @@ export function smash(host, pack) {
     unmount()
     clear()
     view = api.view = null
-    live = past = null
   }
   const resetStage = pack.resetStage
   pack.resetStage = () => {
