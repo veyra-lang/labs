@@ -18,6 +18,7 @@ import {
   unpack,
 } from '../web/rover-pack/paint/art.mjs'
 import { SHAPES, clearLike, visible } from '../web/rover-pack/paint/cut.mjs'
+import { rearNumber } from '../web/rover-pack/paint/liveries.mjs'
 import { fromLink } from '../web/rover-pack/paint/maker.mjs'
 import { NAMES } from '../web/rover-pack/paint/names.mjs'
 import { fromRoom, plan } from '../web/rover-pack/paint/room.mjs'
@@ -391,6 +392,23 @@ test('the shop shows the side it names, however the garage left the rover', () =
   settle()
   assert.ok(off('lid') > 0.9999)
   assert.equal(eye.step(1 / 60), false) // and then nothing is drawn for nothing
+})
+
+test('the number at the back stays clear of the turbines', () => {
+  const other = { ...SIX }
+  for (const shell of [SIX, other])
+    for (let n = 0; n < 8; n++) {
+      const plain = rearNumber({ shell }, n)
+      assert.equal(plain.x, 0)
+      const one = rearNumber({ shell }, n, 1)
+      const half = (one.h * 1.26) / 2 // two digits
+      assert.ok(one.x + half <= -70, 'beside the turbine')
+      assert.ok(one.x - half >= -190, 'on the wall')
+      assert.equal(rearNumber({ shell }, n, 2), null)
+      // The cover of the first body has cameras where the number would stand.
+      assert.equal(one.wall, shell === SIX)
+      assert.ok(one.wall ? one.y + one.h / 2 < -316 : one.y - one.h / 2 > -316)
+    }
 })
 
 test('a sticker link holds one small picture and nothing else', () => {
