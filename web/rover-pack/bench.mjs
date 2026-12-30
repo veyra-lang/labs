@@ -151,7 +151,7 @@ export function bench(host, pack) {
 
   // ---- Upgrades ----
   const paceBar = (road, before, after) => {
-    const part = v => Math.max(0.03, Math.min(1, (v - 12) / 13))
+    const part = v => Math.max(0.03, Math.min(1, (v - 8) / 20))
     const change = Math.abs(after - before) < 0.25 ? 0 : after > before ? 1 : -1
     return {
       name: ROADS[road],
@@ -387,8 +387,10 @@ export function bench(host, pack) {
     const note =
       kind === 'trail' && !own().build.turbine
         ? 'It shows while the turbo burns. This rover has no turbine yet.'
-        : kind === 'horn' && !matchMedia('(pointer: coarse)').matches
-          ? 'Press H in a race.'
+        : kind === 'horn'
+          ? matchMedia('(pointer: coarse)').matches
+            ? 'In a race the horn is beside the camera button.'
+            : 'Press H in a race.'
           : ''
     $('.bench-info').innerHTML =
       `<h1 class="title">${x.name}</h1>${note ? `<p class="note">${note}</p>` : ''}${
