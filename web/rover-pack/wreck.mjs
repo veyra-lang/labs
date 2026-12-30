@@ -31,11 +31,11 @@ const ALL_LOSS = 0.65 // a rover is heavier than its weight says: it keeps pushi
 /** Speed of a hit in m/s that takes a part off, and how much it feels a hit from there. */
 //        limit front rear left right roof wheels
 const OWN = {
-  lid: [5.6, 0.55, 1, 0.75, 0.75, 1.5, 0.5],
-  pennant: [4.3, 0.7, 0.8, 1.1, 0.8, 2, 0.6],
-  lidar: [6.6, 1, 0.3, 0.55, 0.55, 1.9, 0.35],
-  plate: [3.7, 0.5, 0.6, 0.55, 0.55, 2, 0.4],
-  bumper: [5.4, 0, 1.1, 0.4, 0.4, 0.2, 0.3],
+  lid: [7, 0.55, 1, 0.75, 0.75, 1.5, 0.5],
+  pennant: [4.6, 0.75, 0.75, 0.8, 0.65, 1.6, 0.4],
+  lidar: [8, 1, 0.3, 0.55, 0.55, 2.6, 0.35],
+  plate: [6, 0.5, 0.6, 0.55, 0.55, 2, 0.4],
+  bumper: [6.4, 0, 1.1, 0.4, 0.4, 0.2, 0.3],
 }
 export const PIECES = Object.keys(OWN)
 const PRICE = { lid: 25, pennant: 10, lidar: 45, plate: 5, bumper: 30 }
@@ -161,6 +161,7 @@ export function wreck(race, track, options = {}) {
   const events = []
   const struck = []
   const spin = new Float64Array(2)
+  const felt = new Float64Array(PARTS)
   const right = new Float64Array(3)
   const up = new Float64Array(3)
   const back = new Float64Array(3)
@@ -363,7 +364,8 @@ export function wreck(race, track, options = {}) {
     state[r + HARD] = p
     version++
     const wheels = ny > 0.6 && y < 0.2
-    if (!wheels) mark(i, x, y, z, nx, ny, nz, clamp((p - 0.6) * 13, 3, 100), 0)
+    const deep = (p - 0.6) * 13
+    if (!wheels) mark(i, x, y, z, nx, ny, nz, clamp(deep < 55 ? deep : 30 + deep * 0.45, 3, 100), 0)
     // How much of it comes from which side.
     const front = nz > 0 ? nz : 0
     const rear = nz < 0 ? -nz : 0
@@ -372,22 +374,40 @@ export function wreck(race, track, options = {}) {
     const roof = ny < 0 ? -ny : 0
     const below = ny > 0 ? ny : 0
     const table = limits[i]
+    // One crash takes the part that it hits hardest, a very hard one two. What else
+    // was hit hard hangs loose and goes with the next one.
+    let first = -1
+    let second = -1
     for (let k = 0; k < names[i].length; k++) {
       const o = r + HEAD + k
+      felt[k] = 0
       if (state[o] >= 1) continue
       const t = table[k]
       const share =
         (front * t[1] + rear * t[2] + left * t[3] + rightly * t[4] + roof * t[5] + below * t[6]) /
         t[0]
       const harm = p * share
-      if (harm < 0.35) continue
+      if (harm < 0.45) continue
       // Weaker hits loosen it a little. It leans before it goes.
-      state[o] += harm >= 1 ? 1 : harm * harm * harm * 0.42
-      if (state[o] >= 1) lose(i, k, nx, ny, nz, p, from)
+      state[o] = Math.min(
+        harm < 1 && state[o] < 0.9 ? 0.9 : 1,
+        state[o] + harm * harm * harm * 0.28,
+      )
+      if (state[o] < 1 && harm < 1) continue
+      felt[k] = harm
+      if (first < 0 || harm > felt[first]) {
+        second = first
+        first = k
+      } else if (second < 0 || harm > felt[second]) second = k
+    }
+    for (let k = 0; k < names[i].length; k++) {
+      if (!felt[k]) continue
+      if (k === first || (k === second && felt[k] >= 1.5)) lose(i, k, nx, ny, nz, p, from)
+      else state[r + HEAD + k] = Math.max(state[r + HEAD + k], 0.8)
     }
     // Wheels out of line: a blow low on a front corner, or a bad landing.
     if (p > 2.4) {
-      const hard = Math.min(0.4, (p - 2.4) * 0.06)
+      const hard = Math.min(0.25, (p - 2.4) * 0.045)
       if (y < 0.34 && z < -0.12 && (front > 0.3 || left > 0.3 || rightly > 0.3)) {
         const side = x < 0 ? 0 : 1
         const middle = Math.abs(x) < 0.09

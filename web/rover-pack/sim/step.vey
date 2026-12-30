@@ -53,11 +53,26 @@ fn put(c: int, s: real, d: real) {
     show(c)
 }
 
+// Stuck on its wheels in the same place again: then it needs a run-up. Every
+// time it stands a little further behind. The first time costs no way.
+fn runup(c: int) -> real {
+    let s = body[c].s
+    let same = body[c].tries > 0 && abs(apart(s - body[c].mired)) < 6.0
+    body[c].tries = same ? min(body[c].tries + 1, 5) : 1
+    if !same {
+        body[c].mired = s
+    }
+    return real(body[c].tries - 1) * 4.0
+}
+
 // Put a rover back, with the way it goes back counted.
-pub fn place(c: int, s: real, d: real) {
+pub fn place(c: int, to: real, d: real) {
     if c < 0 || c >= fleet {
         return
     }
+    // Somebody wants it to stand where it stands already.
+    let here = abs(apart(to - body[c].s)) < .5 && body[c].tipped == 0 && body[c].off <= 0.0
+    let s = here ? around(to - runup(c)) : to
     body[c].progress += apart(s - body[c].s)
     // The road may be narrower than whoever asks knows.
     look(s)
@@ -95,6 +110,14 @@ fn margin() -> real = max(0.0, (beyond == 0 ? wide : min(open, wide)) - .72)
 
 // Jump up, turn in the air and come down on the wheels.
 fn leap(c: int) {
+    if body[c].tipped == 0 && body[c].off <= 0.0 {
+        let back_ = runup(c)
+        if back_ > 0.0 {
+            let far = around(body[c].s - back_)
+            place(c, far, 0.0)
+            return
+        }
+    }
     let s = body[c].s
     var d = 0.0
     var far = s
@@ -159,6 +182,8 @@ fn leap(c: int) {
     body[c].vz = ez / HOP
     body[c].vy = ey / HOP + .5 * G * HOP
     body[c].hop = HOP
+    // Nobody can push it off its way from the very first moment.
+    body[c].ghost = .25
 }
 
 // May this rover ask for help now?
@@ -335,6 +360,10 @@ fn help(c: int, ground_: real) {
     body[c].held = control[c].recover
     if body[c].hop > 0.0 {
         body[c].hop = max(0.0, body[c].hop - TICK)
+        // Something slowed it down and the ground is here already.
+        if body[c].hop < .2 && body[c].vy < 0.0 && body[c].y < ground_ - .01 {
+            body[c].hop = 0.0
+        }
         body[c].recovery = sat(1.0 - body[c].hop / HOP)
         body[c].ghost = .25
         if body[c].hop == 0.0 {

@@ -5,6 +5,7 @@
 // game, the name and rover of the player, and a place to keep the secret.
 import { build } from './course/build.mjs'
 import { arena } from './arena.mjs'
+import { link } from './link.mjs'
 import { network } from './net.mjs'
 
 const SECRET = 'rover-rally-key'
@@ -57,6 +58,9 @@ export function online(host, pack) {
     build,
   })
 
+  // A fault in here ends the connection, never the game. The console says why.
+  link.log = network.log = error => console.warn('Online:', error)
+
   let paint = null
   const net = network({
     url: host.server,
@@ -83,7 +87,7 @@ export function online(host, pack) {
     quit: () => host.quit(),
     // Without the new simulation only the old races are possible.
     modern: () => pack.physics?.ready !== false,
-    offline: () => host.offline || navigator.onLine === false,
+    offline: () => host.offline() || navigator.onLine === false,
   })
   pack.arena = field
   pack.net = net
@@ -96,7 +100,7 @@ export function online(host, pack) {
       .catch(() => (paint = null))
   net.on(event => event.type === 'link' && net.state.link === 'on' && redraw())
 
-  if (host.offline) return
+  if (host.offline()) return // opened as a file
   // First the game, then the network.
   setTimeout(async () => {
     await pack.fuel?.()

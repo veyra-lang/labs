@@ -118,7 +118,7 @@ export function blaze(T, Data, kit, { steps, say }) {
                   kind: KIND.fire,
                   life: 0.13 + Math.random() * 0.1,
                   from: n.r * 2,
-                  to: n.r * 5,
+                  to: n.r * 4.2,
                   colour: k ? colours.body : HOT,
                   alpha: 0.8,
                   carry: 0.9,
@@ -162,14 +162,14 @@ export function blaze(T, Data, kit, { steps, say }) {
               0.15,
               {
                 kind: KIND.fire,
-                life: 0.16,
+                life: 0.12,
                 from: n.r * 1.6,
-                to: n.r * 5.5,
+                to: n.r * 4.6,
                 colour: colours.body,
                 alpha: 0.9,
                 carry: 0.95,
               },
-              n.r * 1.5,
+              n.r * 0.6,
             )
             if (near) for (let k = 0; k < 3; k++) spark(air, car, n)
           }

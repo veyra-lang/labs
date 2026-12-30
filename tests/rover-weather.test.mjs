@@ -339,3 +339,8 @@ test('timed laps have fixed weather, a plan may bring its own or none', () => {
   assert.equal(run({ mode: 'online', weather: null }), null)
   assert.equal(pack.profile.weather, 41, 'none of them used up the next weather')
 })
+
+test('rain makes mud hardly worse, so that nobody gets stuck on a climb', () => {
+  const { grip, drag, more } = feel(4, RAIN, { wet: 1, pool: 1, snow: 1, sand: 1 })
+  assert.ok(grip >= RAIN[4] * 0.95 && drag <= 1.06 && more === 0)
+})

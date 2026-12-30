@@ -17,7 +17,7 @@ export function human(song, seed) {
   const rnd = chance(seed)
   const bell = () => (rnd() + rnd() + rnd() - 1.5) / 0.5 // about -3..3, most near 0
   const drift = {}
-  return (note, grid = 0.25) => {
+  return note => {
     const p = song.players[note.who]
     const d = (drift[note.who] ??= { t: 0, v: 0 })
     // Slow wandering plus a small error on each stroke.
@@ -32,7 +32,6 @@ export function human(song, seed) {
     if (Math.abs(beat - 0.5) < 0.01) at += swing - 0.5
     else if (Math.abs(beat - 0.25) < 0.01) at += swing * small - 0.25
     else if (Math.abs(beat - 0.75) < 0.01) at += swing + (1 - swing) * small - 0.75
-    void grid
     const strong = Math.abs(beat) < 0.01 ? 0.03 : Math.abs(beat - 0.5) < 0.01 ? -0.02 : -0.05
     return {
       ...note,

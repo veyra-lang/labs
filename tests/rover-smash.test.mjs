@@ -4,7 +4,7 @@ import test from 'node:test'
 import { KINDS, autoProps, prop, tidyProps } from '../web/rover-pack/props.mjs'
 import { ASLEEP, EVERY, GONE, yard } from '../web/rover-pack/yard.mjs'
 import { PIECES, price, tidy, wreck } from '../web/rover-pack/wreck.mjs'
-import { FLIERS } from '../web/rover-pack/damage.mjs'
+import { FLIERS, dents } from '../web/rover-pack/damage.mjs'
 import { strike } from '../web/rover-pack/bangs.mjs'
 import { winter } from '../web/rover-pack/winter.mjs'
 import { tuned } from '../web/rover-pack/race.mjs'
@@ -263,5 +263,101 @@ test('the parts that fly are known to the rules, and every sound is clean', () =
     for (const v of a) top = Math.max(top, Math.abs(v))
     assert.ok(top > 0.5 && top <= 1, name)
     assert.ok(Math.abs(a[a.length - 1]) < 0.01, `${name} ends without a click`)
+  }
+})
+
+/** Just enough of the drawing library for the hull of a rover: a closed box of twelve triangles. */
+function hull() {
+  class Attribute {
+    constructor(array, itemSize) {
+      Object.assign(this, { array, itemSize, count: array.length / itemSize })
+    }
+    getComponent(i, c) {
+      return this.array[i * this.itemSize + c]
+    }
+    clearUpdateRanges() {}
+    addUpdateRange() {}
+  }
+  class Geometry {
+    attributes = {}
+    userData = {}
+    drawRange = { start: 0, count: Infinity }
+    setAttribute(name, a) {
+      this.attributes[name] = a
+    }
+    setIndex(a) {
+      this.index = a
+    }
+    setDrawRange(start, count) {
+      this.drawRange = { start, count }
+    }
+    dispose() {}
+  }
+  class V3 {}
+  const g = new Geometry()
+  const at = []
+  const out = []
+  for (let k = 0; k < 8; k++) {
+    const p = [k & 1 ? 0.25 : -0.25, k & 2 ? 0.55 : 0.18, k & 4 ? 0.4 : -0.4]
+    at.push(...p)
+    out.push(...[p[0], p[1] - 0.36, p[2]].map(v => Math.sign(v) / Math.sqrt(3)))
+  }
+  g.setAttribute('position', new Attribute(new Float32Array(at), 3))
+  g.setAttribute('normal', new Attribute(new Float32Array(out), 3))
+  const faces = ['0264', '1573', '0451', '2376', '0132', '4675']
+  g.setIndex(
+    new Attribute(
+      new Uint16Array(
+        faces
+          .flatMap(f => [...f].map(Number))
+          .flatMap((v, i, a) =>
+            i % 4 ? [] : [a[i], a[i + 1], a[i + 2], a[i], a[i + 2], a[i + 3]],
+          ),
+      ),
+      1,
+    ),
+  )
+  const mesh = { geometry: g }
+  const root = { getObjectByName: name => (name.startsWith('Chassis') ? mesh : null) }
+  const T = { Attribute, Geometry, V3, Quat: V3 }
+  return { mesh, dents: more => dents({ T }, { root, update() {} }, { ready: true, ...more }) }
+}
+
+test('a dent cuts the hull finer where it is, without gaps and within its room', () => {
+  for (const [quality, hero, limit] of [
+    [0, false, 900],
+    [1, true, 8000],
+  ]) {
+    const { mesh, dents } = hull()
+    const wear = dents({ quality, hero })
+    const hits = []
+    for (let k = 0; k < 14; k++) {
+      hits.push([
+        k % 2 ? 25 : -25,
+        20 + k * 2,
+        k * 6 - 40,
+        k % 2 ? 90 : 270,
+        20 + k * 5,
+        k % 3 ? 0 : 1,
+      ])
+      wear.wear({ v: 1, hits, lost: [], bent: [0, 0, 0, 0] })
+      const g = mesh.geometry
+      const used = g.drawRange.count
+      assert.ok(used / 3 <= 12 + limit)
+      const edges = new Map()
+      const index = g.index.array
+      for (let i = 0; i < used; i += 3)
+        for (let q = 0; q < 3; q++) {
+          const key = index[i + q] + '-' + index[i + ((q + 1) % 3)]
+          assert.ok(!edges.has(key), 'an edge used twice')
+          edges.set(key, 1)
+        }
+      for (const key of edges.keys())
+        assert.ok(edges.has(key.split('-').reverse().join('-')), 'a gap')
+      const { position, hurt } = g.attributes
+      assert.ok([...position.array].every(v => Math.abs(v) < 0.6))
+      assert.ok([...hurt.array].every(v => v >= 0 && v <= 1))
+    }
+    assert.ok(mesh.geometry.drawRange.count > 3 * 100)
   }
 })

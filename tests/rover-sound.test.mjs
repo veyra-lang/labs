@@ -141,6 +141,28 @@ test('the diesel knocks: hard, high bursts at idle that a V8 does not have', () 
   assert.ok(diesel.crest > 4, `${diesel.crest}`)
 })
 
+test('a closed throttle crackles, more with every step of the garage', () => {
+  // Peaks of 5 ms that stand twice over the usual one around them.
+  const cracks = (stage, A_OVER) => {
+    const x = steady(
+      { engine: 'petrol', stage },
+      { rpm: 8000, load: 0, air: 0.06, seconds: 6, A_OVER },
+    )
+    const parts = []
+    for (let i = 0; i + 240 <= x.length; i += 240) parts.push(peak(x.subarray(i, i + 240)))
+    const usual = parts.toSorted((a, b) => a - b)[parts.length >> 1]
+    return {
+      count: parts.filter((p, i) => p > usual * 2 && p >= (parts[i - 1] ?? 0)).length,
+      top: peak(x),
+    }
+  }
+  const closed = cracks(3, 1)
+  assert.ok(closed.count > 20, `${closed.count}`)
+  assert.ok(closed.count > cracks(0, 1).count * 1.5)
+  assert.ok(closed.top < 0.7, `${closed.top}`)
+  assert.ok(cracks(3, 0).count < 3)
+})
+
 test('no two turns of an engine are the same, and none is a loop', () => {
   for (const [id, rpm] of [
     ['petrol', 3000],
@@ -422,7 +444,13 @@ test('every event plays things that exist, and the motors step back for a horn',
   const back = []
   onRoom(context, (...all) => back.push(all))
   play(context, node(), 'horn') // nothing is made yet: silent, but no error
-  await new Promise(go => setTimeout(go, 1100))
+  // The sounds are made in the background. On a busy machine that takes a while.
+  for (let i = 0; i < 200 && !started.length; i++) {
+    await new Promise(go => setTimeout(go, 100))
+    context.currentTime++
+    play(context, node(), 'horn')
+  }
+  context.currentTime++
   started.length = 0
   assert.equal(play(context, node(), 'horn'), true)
   assert.equal(started.length, 1)

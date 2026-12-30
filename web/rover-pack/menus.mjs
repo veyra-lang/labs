@@ -152,6 +152,7 @@ export function menus(host, pack) {
     return c.lines.get(ghost.ghost)
   }
   async function chaseOf(c) {
+    if (c.field) return null
     reference(c)
     const ghost = picked(c)
     if (!ghost?.time) return null
@@ -191,6 +192,14 @@ export function menus(host, pack) {
   pack.plans.daily = () => {
     const c = challenge()
     return c.field ? raceOf(c) : planOf(c)
+  }
+  // A race of the day has the same bots for everybody: the server drives it again.
+  const dress = pack.grid
+  pack.grid = (players, track, skill, seed, plan) => {
+    if (!plan?.course?.field || !pack.arena?.grid) return dress?.(players, track, skill, seed, plan)
+    const own = players[0].loadout
+    const all = pack.arena.grid({ track: track.id, own, skill, seed, count: players.length })
+    for (const [k, p] of players.entries()) if (p.bot) p.loadout = all[k]
   }
   /** The game asks for the ghost when the stage stands. */
   pack.ghost = async race => {
@@ -276,7 +285,8 @@ export function menus(host, pack) {
     if (c.field) {
       run.medal = [null, 'gold', 'silver', 'bronze'][run.place] ?? null
       const before = bestOf(c)
-      if (run.finished && (!before || ms(run.finished) < before)) later(() => submit(race, c))
+      if (run.place === 1 && run.finished && (!before || ms(run.finished) < before))
+        later(() => submit(race, c))
       return
     }
     run.medal = medal(run.finished, race.plan.reference)

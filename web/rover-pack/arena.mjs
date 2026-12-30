@@ -13,8 +13,9 @@
 // An area adds what it knows about to the lists below, in rules.mjs.
 import { HZ, layout, tuned } from './race.mjs'
 import { BOT, REST, unpack } from './wire.mjs'
+import { circuit, known } from './course/index.mjs'
 
-export const RULES = 1
+export const RULES = 2 // 2: the fifty circuits have new roads
 export const CLASSIC = 'classic' // the race of the server that runs since version 1.0
 
 /** name -> { tidy(value) -> clean value or undefined, old?(value, loadout) } */
@@ -147,7 +148,7 @@ export function arena({ sim, wasm, old = null, build = null }) {
     const key = desc.plan ? JSON.stringify(desc.plan) : desc.track
     let road = roads.get(key)
     if (road) roads.delete(key)
-    else if (!desc.plan) road = sim.So(desc.track)
+    else if (!desc.plan) road = known(desc.track) ? circuit(desc.track) : sim.So(desc.track)
     else if (build) road = build(desc.plan)
     else throw Error('This version cannot build circuits of players.')
     if (roads.size > 11) roads.delete(roads.keys().next().value)

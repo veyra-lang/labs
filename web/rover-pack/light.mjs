@@ -16,13 +16,16 @@ export function light(host, pack) {
 
   /** The darkness under a rover. On a circuit the shader of the road makes it. */
   pack.contact = root =>
-    inGarage() ? plate(host.T, root, standing) : { update() {}, dispose() {} }
+    inGarage()
+      ? plate(host.T, root, standing, shapeOf(root.userData?.kind))
+      : { update() {}, dispose() {} }
 
   /** The scenery is complete: `n` holds its meshes, materials and textures. */
   pack.lit = n => {
     track = n.track
     const road = n.root.getObjectByName('Rally course')
     height = road ? surface(track, road) : null
+    api.count = 0
     ground(n.materials.road, standing)
     calmer(n.materials.structure)
     lamps(n.materials.light)
@@ -56,21 +59,24 @@ export function light(host, pack) {
   function shareOf(style) {
     const of = hex => luma(new host.T.Color(hex))
     const sky = 0.73 * of(style.horizon) + 0.54 * of(style.zenith)
-    return Math.max(
-      0.45,
-      Math.min(3.4, (style.late ? 0.5 : 0.85) / (sky * (style.late ? 0.72 : 1.04))),
-    )
+    const want = style.late ? 0.34 : 0.5
+    return Math.max(0.3, Math.min(3.4, want / (sky * (style.late ? 0.72 : 1.04))))
   }
+  /** The boxes of a kind of rover that darken the ground (area `types`). */
+  const shapeOf = kind => pack.types?.SHADES?.[kind || 'courier'] ?? COURIER
+  const kindOf = loadout => (loadout && pack.types?.kindOf?.(loadout)) || 'courier'
   /** The material of a rover. */
   pack.skin = material => skin(material)
   /** The picture that wet roads mirror. */
   pack.pool = quality => pool(host.T, quality)
-  pack.widen = (matrix, camera) => widen(matrix, camera.fov, 10)
+  // The turbo opens the view by up to 12 degrees after the mirror is drawn (pack.paint).
+  pack.widen = (matrix, camera) => widen(matrix, camera.fov, 2 + 12 * (pack.push ?? 0))
   /** Before the rovers of a frame are placed. */
   pack.stand = (cars, me, cam) => {
     if (api.count !== cars.length) {
       api.count = cars.length
-      standing.shapesOf(cars.map(() => COURIER))
+      const players = host.race()?.players ?? []
+      standing.shapesOf(cars.map((_, i) => shapeOf(kindOf(players[i]?.loadout))))
     }
     standing.place(cars, cam === 4 ? me : -1, track, height)
   }
