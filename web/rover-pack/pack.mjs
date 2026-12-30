@@ -330,7 +330,7 @@ export function create(host) {
       ghost()
     }
     if (info.quality > 0 && profile.glow && info.sunDir) {
-      finisher ??= post(host.T, renderer)
+      finisher ??= post(host.T, renderer, host.light3d.Depth)
       const look = GRADES[race?.track.sky] ?? GRADES.default
       const car = info.cars[info.me]
       const reduced = host.settings().reduced
