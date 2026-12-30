@@ -190,13 +190,16 @@ varying vec3 n;
 varying vec3 eye;
 varying vec3 one;
 varying vec3 two;
+varying float foil;
 void main(){
   float s=sin(place.w),c=cos(place.w),a=sin(sheet.x),b=cos(sheet.x);
   vec3 up=vec3(-s*a,b,c*a),side=vec3(-s*b,-a,c*b),axis=vec3(c,0.,s);
-  // Paper is never quite flat.
+  // Paper is never quite flat. A bend above one means foil.
+  foil=step(1.,sheet.w);
+  float bend=sheet.w-foil;
   float x=position.x*2.;
-  vec3 p=place.xyz+side*position.x*2.*sheet.y+axis*position.y*2.*sheet.z+up*(x*x-.5)*sheet.w*sheet.y;
-  n=normalize(up-side*x*sheet.w*1.6);
+  vec3 p=place.xyz+side*position.x*2.*sheet.y+axis*position.y*2.*sheet.z+up*(x*x-.5)*bend*sheet.y;
+  n=normalize(up-side*x*bend*1.6);
   vec4 q=viewMatrix*vec4(p,1.);
   eye=cameraPosition-p;
   one=front; two=back;
@@ -210,6 +213,7 @@ varying vec3 n;
 varying vec3 eye;
 varying vec3 one;
 varying vec3 two;
+varying float foil;
 void main(){
   vec3 m=normalize(n),e=normalize(eye);
   bool top=dot(m,e)>0.;
@@ -217,8 +221,11 @@ void main(){
   vec3 c=top?one:two;
   float lit=dot(m,sun);
   vec3 light=skyLight*(.62+.38*m.y)+sunLight*(max(0.,lit)+.3*max(0.,-lit));
-  float shine=pow(max(0.,dot(m,normalize(e+sun))),36.);
-  gl_FragColor=vec4(c*light+sunLight*shine*.55,1.);
+  float shine=pow(max(0.,dot(m,normalize(e+sun))),mix(30.,60.,foil));
+  // Foil mirrors the sky and flashes when it faces the sun.
+  float up=smoothstep(-.2,.6,reflect(-e,m).y);
+  light=mix(light,skyLight*(.35+1.5*up),foil*.7);
+  gl_FragColor=vec4(c*light+sunLight*shine*mix(.45,3.2,foil)*mix(vec3(1.),c+.2,foil),1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
@@ -283,7 +290,8 @@ function tube(T, rgb) {
 
 /** Cannons and paper of one stage. `puff` draws the gas of a shot. */
 export function confetti(T, stage, { sky, light, rgb, puff, height }) {
-  const { track, root, quality, sunDir } = stage
+  const { track, root, quality } = stage
+  const { sunDir } = stage.style
   const count = SHEETS[quality] ?? SHEETS[1]
   const o = track.sample(0)
   const right = [Math.cos(o.yaw), Math.sin(o.yaw)]
@@ -347,11 +355,11 @@ export function confetti(T, stage, { sky, light, rgb, puff, height }) {
     tubes.forEach((t, k) => {
       const [x, y, z] = t.aim
       const f = Math.hypot(x, z)
-      const e = matrix.elements
-      // Columns: side, along the tube, the third side.
-      e.set([z / f, 0, -x / f, 0, x, y, z, 0, -(x * y) / f, f, -(z * y) / f, 0], 0)
       const back = t.kick * 0.07
-      e.set([t.from[0] - x * back, t.from[1] - y * back, t.from[2] - z * back, 1], 12)
+      // Columns: side, along the tube, the third side, the place.
+      const e = [z / f, 0, -x / f, 0, x, y, z, 0, -(x * y) / f, f, -(z * y) / f, 0]
+      e.push(t.from[0] - x * back, t.from[1] - y * back, t.from[2] - z * back, 1)
+      for (let n = 0; n < 16; n++) matrix.elements[n] = e[n]
       guns.setMatrixAt(k, matrix)
     })
     guns.instanceMatrix.needsUpdate = true
@@ -388,8 +396,10 @@ export function confetti(T, stage, { sky, light, rgb, puff, height }) {
     const pair = PAPERS[Math.floor(pick() * PAPERS.length)]
     front.setXYZ(k, ...rgb(pair[0]))
     back.setXYZ(k, ...rgb(pair[1]))
-    const w = 0.0095 + 0.005 * pick()
-    sheet.setXYZW(k, 0, 0, w * (1.5 + 0.9 * pick()), 0.12 + 0.5 * pick())
+    // Strips of 1 to 2 cm, two to four times as long. Every fourth is foil.
+    const w = 0.0052 + 0.0042 * pick()
+    const foil = pick() < 0.25 ? 1 : 0
+    sheet.setXYZW(k, 0, 0, w * (1.9 + 1.9 * pick()), 0.12 + 0.55 * pick() + foil)
     sheet.array[k * 4 + 1] = 0
     corner[k] = w
   }
@@ -428,12 +438,13 @@ export function confetti(T, stage, { sky, light, rgb, puff, height }) {
     paper.visible = true
     calm = 0
   }
-  let wake = null
+  const wake = Array.from({ length: 6 }, () => ({ x: 0, y: 0, z: 0, vx: 0, vz: 0, v: 0 }))
+  let near = 0 // rovers that stir the air at the line
   const wind = (x, y, z, out) => {
     out[0] = 0.16
     out[2] = 0.09
-    if (!wake) return
-    for (const c of wake) {
+    for (let k = 0; k < near; k++) {
+      const c = wake[k]
       const dx = x - c.x
       const dz = z - c.z
       const r = (dx * dx + dz * dz) / 0.3 + ((y - c.y - 0.15) * (y - c.y - 0.15)) / 0.12
@@ -445,13 +456,19 @@ export function confetti(T, stage, { sky, light, rgb, puff, height }) {
     }
   }
   function advance(cars, dt) {
-    wake = []
+    near = 0
     for (const c of cars) {
       const v = Math.hypot(c.vx || 0, c.vz || 0)
-      if (v > 0.8 && Math.hypot(c.x - o.x, c.z - o.z) < 14)
-        wake.push({ x: c.x, y: c.y, z: c.z, vx: c.vx, vz: c.vz, v })
+      if (v < 0.8 || near > 5 || Math.hypot(c.x - o.x, c.z - o.z) > 14) continue
+      const w = wake[near++]
+      w.x = c.x
+      w.y = c.y
+      w.z = c.z
+      w.vx = c.vx
+      w.vz = c.vz
+      w.v = v
     }
-    if (!sheets.flying && !wake.length && !queue.length) return
+    if (!sheets.flying && !near && !queue.length) return
     for (let left = dt; left > 1e-5; left -= 1 / 60) {
       const h = Math.min(left, 1 / 60)
       for (const shot of queue) {
@@ -490,8 +507,9 @@ export function confetti(T, stage, { sky, light, rgb, puff, height }) {
     /** Every frame. `time` is the time of the race in seconds. */
     update(cars, me, time, dt) {
       let late = 0
-      cars.forEach((car, i) => {
-        if (!car.finished || crossed.has(i)) return
+      for (let i = 0; i < cars.length; i++) {
+        const car = cars[i]
+        if (!car.finished || crossed.has(i)) continue
         crossed.add(i)
         const order = 1 + cars.filter(c => c.finished && c.finished < car.finished).length
         random = dice(Math.round(car.finished * 120) * 31 + i + 1)
@@ -500,7 +518,8 @@ export function confetti(T, stage, { sky, light, rgb, puff, height }) {
         const ago = clamp(time - car.finished, 0, 6)
         for (const shot of shots) queue.push({ ...shot, at: shot.at + 1e-4 })
         if (shots.length && ago > 0.25) late = Math.max(late, ago)
-      })
+      }
+      if (!paper.visible && !queue.length) return
       const busy = queue.length || sheets.flying
       if (late) advance([], late)
       else if (dt > 0) advance(cars, Math.min(dt, 0.1))

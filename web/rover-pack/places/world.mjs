@@ -45,8 +45,72 @@ export const places = [
     'n.style.snow&&n.track.theme!=="fair"&&Wb(n)',
   ],
   ['the fair', 'Gm(l),qm(l)', 'Gm(l),RP.world.decorate(l),qm(l)'],
+  // Every island: free places first, then its own gate and boards, then all that moves.
+  ['places that stay free', 'Tm(l),bm(l)', 'Tm(l),bm(l),RP.world.begin(l)'],
+  ['the gate and the boards', 'function bb(n){', 'function bb(n){return RP.world.signs(n);'],
+  ['no sail over the gate', 'r<5;r++)Rm(n,-7.2', 'r<5;r++)r>1&&Rm(n,-7.2'],
+  ['no glass over the gate', 'If(n,-9,24,!0)', 'If(n,2.6,12.4,!0)'],
+  [
+    'lamps on wires swing',
+    'function wi(n,e,t,i=.47,s=[16756040],r=.29){',
+    'function wi(n,e,t,i=.47,s=[16756040],r=.29){return RP.world.wire(e,t,i,s,r);',
+  ],
+  // The foot of a lamp looked out of the bank of snow as a dark dash.
+  [
+    'lamps behind the bank of snow',
+    '{let s=n.edge(e,t,.51),r=n.batch("structure",s),o=n.batch("light",s),a=3420984',
+    '{let s=n.edge(e,t,n.style.snow?.68:.51),r=n.batch("structure",s),o=n.batch("light",s),a=3420984',
+  ],
+  ['flags wave', 'function xh(n,e,t,i){', 'function xh(n,e,t,i){return RP.world.flag(e,t,i);'],
+  [
+    'boats on the waves',
+    'function Nf(n,e,t,i,s=0){',
+    'function Nf(n,e,t,i,s=0){n=RP.world.boat(e,t);',
+  ],
+  [
+    'cable cars travel',
+    'for(let f of[-2.32,2.32]){let d=f>0?.76:-.76;',
+    'for(let f of[-2.32,2.32]){let d=f>0?.76:-.76;s=RP.world.gondola(i,f);',
+  ],
+  [
+    'the crane carries its load',
+    'let d=c(-.54,4.11,0);d.yaw',
+    'let z=RP.world.crane(s);n=z.stage;r=o=z.out;let d=c(-.54,4.11,0);d.yaw',
+  ],
+  // More kinds of buildings, and a second row.
+  [
+    'houses of the snow town',
+    'function Hb(n,e,t){',
+    'function Hb(n,e,t){if(RP.world.house(e,t))return;',
+  ],
+  [
+    'buildings of the quays',
+    'function Sb(n,e,t,i,s=!1){',
+    'function Sb(n,e,t,i,s=!1){if(RP.world.pavilion(e,t))return;',
+  ],
+  [
+    'stalls and bars of the market',
+    'Nb(n,r,s[(e.id+o)%s.length])',
+    'RP.world.stall(r,o,s[(e.id+o)%s.length])||Nb(n,r,s[(e.id+o)%s.length])',
+  ],
+  [
+    'no maples on the coast and in the port',
+    'if(c==="market")continue;',
+    'if(c==="market"||RP.world.tree(b))continue;',
+  ],
+  [
+    'islets have the trees of their island',
+    'E=c?4:t.forest?3:o()<.72?0:1;',
+    'E=c?4:t.forest?3:e.region===4?o()<.5?3:0:e.region===1||o()<.72?0:1;',
+  ],
+  ['a second row', 'l.finishLights(),l.commit()', 'RP.world.behind(),l.finishLights(),l.commit()'],
+  [
+    'all that moves',
+    'l.commit(),l.finishLayout()',
+    'l.commit(),RP.world.finish(l),l.finishLayout()',
+  ],
 ]
 
 // More parts of the game for the pack, as text of an object: 'name:part,'.
 export const host =
-  'W:{Standard:Zn,Lambert:_i,Basic:Ni,Data:zn,ls,wi,lamp:_o,chalet:Vb,rock:hr,tree:Pf,ring:ur,vec:It,off:Et,up:Ee,turn:tt,tone:ze,dice:Wt},'
+  'W:{Standard:Zn,Lambert:_i,Basic:Ni,Data:zn,ls,wi,lamp:_o,chalet:Vb,rock:hr,tree:Pf,ring:ur,vec:It,off:Et,up:Ee,turn:tt,tone:ze,dice:Wt,box:km,bush:On,cliff:Eb},'

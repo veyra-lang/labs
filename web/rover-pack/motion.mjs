@@ -22,14 +22,12 @@ export function motion(T, W, n) {
   const bulbs = []
   const flags = []
   const colour = new T.Color()
-  let builder = null
   const root = new T.Group()
   root.name = 'Moving things'
 
   /** An empty mesh that turns and slides around `pivot`. */
   function part(kind, pivot, data) {
-    builder ??= n.batch('structure', pivot).constructor
-    const out = new builder()
+    const out = new (n.batch('structure', pivot).constructor)()
     loose.push({ kind, pivot: { x: pivot.x, y: pivot.y, z: pivot.z }, out, ...data })
     return out
   }
@@ -41,7 +39,6 @@ export function motion(T, W, n) {
   }
 
   const self = {
-    only,
     boat(s, out) {
       const p = n.edge(s, -1, out)
       p.y = n.seaLevel + 0.18
@@ -52,8 +49,11 @@ export function motion(T, W, n) {
       const reach = at.width + 0.9
       return part('gondola', pivot, { yaw: at.yaw, u, reach, way: Math.sign(u) })
     },
-    load(at, u) {
-      return part('crane', W.turn(at, u, 7.65, 0), { yaw: at.yaw, phase: at.s, before: 0 })
+    /** The load of a crane at `at`: the stage and the mesh for its parts. */
+    crane(at) {
+      const more = { yaw: at.yaw, phase: at.s ?? 0, before: 0, swing: 0 }
+      const out = part('crane', W.turn(at, -0.54, 7.65, 0), more)
+      return { stage: only(out), out }
     },
     /** A string of lamps. It replaces the still one of the game. */
     wire(a, b, sag, colours, step) {
@@ -243,7 +243,7 @@ const MOVES = {
     // The load hangs behind the trolley and swings out.
     const speed = dt > 0 ? (move - x.before) / Math.max(dt, 1 / 120) : 0
     if (dt > 0) x.before = move
-    x.swing = (x.swing ?? 0) + (clamp(speed, -1, 1) * 0.09 - (x.swing ?? 0)) * clamp(dt * 1.4)
+    x.swing += (-clamp(speed, -1, 1) * 0.09 - x.swing) * clamp(dt * 1.4)
     const a = x.swing + 0.012 * Math.sin((time * TAU) / 3.1)
     mesh.position.x = pivot.x + Math.cos(yaw) * move
     mesh.position.z = pivot.z + Math.sin(yaw) * move

@@ -205,7 +205,7 @@ export function weather(host, pack) {
     return plan.weather
   }
   const wrap = pack.wrap
-  pack.wrap = (sim, track, plan, alive, skill, seed = 1, laps = 1) => {
+  pack.wrap = (sim, track, plan, alive, skill, players, seed = 1, laps = 1) => {
     if (plan) {
       const w = api.of(plan, track, laps, seed)
       if (alive && w && !CONSTANT.has(plan.mode) && w.seed === profile.weather) {
@@ -214,7 +214,7 @@ export function weather(host, pack) {
         pack.save?.()
       }
     }
-    return wrap(sim, track, plan, alive, skill, seed, laps)
+    return wrap(sim, track, plan, alive, skill, players, seed, laps)
   }
 
   // ---- the stage ----

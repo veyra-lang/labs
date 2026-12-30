@@ -85,23 +85,25 @@ def lumps(seed, count, lowest, size=(0.25, 0.55), warp=None):
     return bend(ball, *warp) if warp else ball
 
 
-def save(folder, name, red, green, blue, quality):
+def save(folder, name, red, green, blue, quality, size=N):
     rgb = np.stack([red, green, blue], -1)
     picture = Image.fromarray(np.uint8(np.clip(rgb, 0, 1) * 255 + 0.5), "RGB")
+    if size < N:
+        picture = picture.resize((size, size), Image.BOX)
     path = os.path.join(folder, name + ".webp")
     picture.save(path, quality=quality, method=6)
     print(name, os.path.getsize(path) // 1024, "KB")
 
 
-def relief(folder, name, height, metres, quality=82):
+def relief(folder, name, height, metres, quality=82, size=N):
     """height in metres on a square of `metres`."""
     step = metres / N
     dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / (2 * step)
     dy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) / (2 * step)
-    size = np.sqrt(1 + dx * dx + dy * dy)
+    long = np.sqrt(1 + dx * dx + dy * dy)
     low, high = np.percentile(height, 0.5), np.percentile(height, 99.5)
     print(name, "height", round((high - low) * 1000, 1), "mm, slope", round(float(np.hypot(dx, dy).mean()), 3))
-    save(folder, name, 0.5 - 0.5 * dx / size, 0.5 - 0.5 * dy / size, (height - low) / (high - low), quality)
+    save(folder, name, 0.5 - 0.5 * dx / long, 0.5 - 0.5 * dy / long, (height - low) / (high - low), quality, size)
 
 
 def mud(folder):
@@ -114,7 +116,7 @@ def mud(folder):
     small = lumps(7, 96, 0.45, (0.2, 0.55)) * 0.0045
     where = smooth(-0.7, 0.9, cloud(8, 1.5, 1, 24))
     fine = cloud(9, 0.75, 60, 420) * 0.00045
-    relief(folder, "mud", base + ridges * (0.4 + 0.6 * where) + (big + mid) * where + small * (0.3 + 0.7 * where) + fine, 2.2)
+    relief(folder, "mud", base + ridges * (0.4 + 0.6 * where) + (big + mid) * where + small * (0.3 + 0.7 * where) + fine, 2.2, 66)
 
 
 def snow(folder):
@@ -125,7 +127,7 @@ def snow(folder):
     tiny = lumps(26, 150, 0.55, (0.15, 0.5)) * 0.0024
     where = smooth(-0.2, 1.4, cloud(27, 1.5, 1, 20))
     fine = cloud(28, 0.55, 80, 500) * 0.0003
-    relief(folder, "snow", base + drift + crumbs * where + tiny * (0.25 + 0.75 * where) + fine, 2.4)
+    relief(folder, "snow", base + drift + crumbs * where + tiny * (0.25 + 0.75 * where) + fine, 2.4, 86, 512)
 
 
 def sand(folder):
@@ -139,7 +141,7 @@ def sand(folder):
     base = cloud(44, 1.9, 1, 40) * 0.004
     pebbles = lumps(45, 74, 0.93, (0.15, 0.42)) * 0.014
     fine = cloud(46, 0.4, 100, 512) * 0.00026
-    relief(folder, "sand", base + ripple * where * 0.0075 + pebbles + fine, 2.2)
+    relief(folder, "sand", base + ripple * where * 0.0075 + pebbles + fine, 2.2, 86, 512)
 
 
 def ice(folder):

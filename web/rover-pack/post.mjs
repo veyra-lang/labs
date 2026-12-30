@@ -2,7 +2,7 @@
 const FULL = `varying vec2 at; void main(){ at=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`
 const DOWN = `
 varying vec2 at; uniform sampler2D map; uniform vec2 texel; uniform float first;
-vec3 tap(vec2 o){ return min(texture2D(map,at+o*texel).rgb,vec3(24.)); }
+vec3 tap(vec2 o){ vec3 c=texture2D(map,at+o*texel).rgb; return dot(c,vec3(1.))<1e4?clamp(c,vec3(0.),vec3(24.)):vec3(0.); }
 float weight(vec3 c){ return 1./(1.+max(c.r,max(c.g,c.b))*first); }
 void main(){
   vec3 a=tap(vec2(-1.,-1.)),b=tap(vec2(1.,-1.)),c=tap(vec2(-1.,1.)),d=tap(vec2(1.,1.)),e=tap(vec2(0.));
@@ -31,16 +31,18 @@ void main(){
   vec2 out2=at-vec2(.5,.46);
   float far=dot(out2*vec2(aspect,1.),out2*vec2(aspect,1.));
   vec3 c=texture2D(map,at).rgb;
+  if(!(dot(c,vec3(1.))<1e4)) c=vec3(0.);
   if(rush.x>.002){
     // Speed: the edge of the view stretches away from the road ahead.
-    float pull=rush.x*smoothstep(.05,.6,far)*.05;
+    // The road ahead and the rover stay sharp: it starts at two thirds of the half width.
+    float pull=rush.x*smoothstep(.3,1.,far)*.032;
     vec3 s=vec3(0.); float n=grain(gl_FragCoord.xy+rush.w)*.9;
     for(int i=0;i<7;i++){
       float k=(float(i)+n)/7.;
       vec2 p=at-out2*pull*k;
       s+=vec3(texture2D(map,p-out2*pull*.12).r,texture2D(map,p).g,texture2D(map,p+out2*pull*.12).b);
     }
-    c=mix(c,s/7.,smoothstep(.002,.05,rush.x));
+    c=mix(c,s/7.,smoothstep(.002,.05,rush.x)*smoothstep(.28,.36,far));
   }
   vec3 g=texture2D(glow,at).rgb;
   c+=g*bloom;
