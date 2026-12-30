@@ -1496,6 +1496,26 @@ dl.stats dd {
     sans-serif;
   text-transform: none;
 }
+/* How to start a slide: once, before a bend of the first race. */
+.teach {
+  position: absolute;
+  left: 50%;
+  top: 33%;
+  transform: translateX(-50%);
+  padding: 0.35em 0.7em 0.4em;
+  background: #0b0c0be0;
+  white-space: nowrap;
+  font:
+    700 clamp(15px, 2.7vh, 30px) / 1.25 Barlow,
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.teach :is(kbd, b) {
+  color: var(--acid);
+  font: inherit;
+  font-weight: 800;
+}
 .attack .race-top {
   justify-content: flex-end;
 }

@@ -16,6 +16,7 @@ import { beacon } from './beacon.mjs'
 import { lookBack } from './behind.mjs'
 import { lower } from './hull.mjs'
 import { hud as display } from './hud.mjs'
+import { teacher } from './teach.mjs'
 import { screens } from './screens.mjs'
 import { garage } from './garage.mjs'
 import { author } from './rivals.mjs'
@@ -218,11 +219,14 @@ export function create(host) {
   }
   /** One short word in the middle of the picture. */
   pack.call = (...word) => display2?.call(...word)
+  const teach = teacher(host, pack)
   pack.hud = (race, base) => {
     display2 = race.plan ? (race.plan.display ?? display)(host, race, pack) : null
+    const hint = display2 && teach(race)
     return (state, countdown, net, quiet) => {
       base(state, countdown, net, quiet)
       display2?.update(countdown)
+      hint?.()
     }
   }
   /** Adds turbo to the input of a frame and judges the start. */
