@@ -144,9 +144,17 @@ export const KINDS = {
   narrow: {
     label: 'Narrow bridge',
     group: 'Ground',
-    text: 'Beside the bridge is deep water.',
+    text: 'Beside the bridge is deep water. A lane at the side can lead around it.',
     length: [5, 40, 0.5, 12],
-    params: { bridge: [1.1, 5, 0.1, 2], d, depth: [0.8, 3, 0.1, 1.6], ground: ground(2) },
+    params: {
+      bridge: [1.1, 5, 0.1, 2],
+      d,
+      depth: [0.8, 3, 0.1, 1.6],
+      ground: ground(2),
+      lane: [0, 3, 0.1, 0],
+      side,
+      by: ground(3),
+    },
     needs: {},
   },
   // ---- the shape of the road

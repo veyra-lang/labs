@@ -16,10 +16,9 @@ const STEEP = 0.72 // slope across the road that a rover cannot hold
 const PACE = [1, 0.98, 0.95, 0.66, 0.6, 0.64, 0.6, 0.9, 0.97]
 /** Numbers that follow the simulation. physics: change them here when the grip changes. */
 export const FEEL = {
-  corner: 6.2, // m/s2 across at grip 1
-  brake: 5.2, // m/s2
-  pull: 4.4, // m/s2 at low speed
-  top: 8.7, // m/s
+  corner: 6.7, // m/s2 across at grip 1
+  brake: 7, // m/s2 at grip 1
+  top: 1.15, // top speed for each m/s of kit.free
 }
 
 const hash = (a, b, c) => {
@@ -28,6 +27,7 @@ const hash = (a, b, c) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
+const end = (v, w) => (typeof v === 'function' ? v(w) : v)
 /** What is closed and what is slow across the road at q metres of an element. */
 function across(l, q, w, bold) {
   const shut = []
@@ -44,7 +44,7 @@ function across(l, q, w, bold) {
     } else if (b.water !== undefined) {
       slow.push(b.side > 0 ? [-99, w - b.lane, b.water] : [-w + b.lane, 99, b.water])
     } else if (b.belt !== undefined) slow.push([b.a, b.b, -0.02 * b.belt])
-    else shut.push([b.a, b.b])
+    else shut.push([end(b.a, w), end(b.b, w)])
   }
   for (const a of l.air ?? []) {
     if (!a.lane) continue
@@ -160,6 +160,14 @@ function way(track, bold) {
   }
   for (let r = 0; r < count; r++) {
     if (lo[r] > hi[r]) lo[r] = hi[r] = (lo[r] + hi[r]) / 2
+    // On a plank or in a lane: along the middle, not from edge to edge.
+    const half = (hi[r] - lo[r]) / 2
+    if (half < 0.8 && rows[r].shut.length) {
+      const mid = (hi[r] + lo[r]) / 2
+      const keep = Math.max(0.04, 2 * half - 0.8)
+      lo[r] = mid - Math.min(half, keep)
+      hi[r] = mid + Math.min(half, keep)
+    }
     d[r] = clamp(d[r], lo[r], hi[r])
   }
   // Bend it as little as possible inside that space.
@@ -234,8 +242,8 @@ function speeds(track, w, kit, feel) {
   for (let r = 0; r < w.count; r++) {
     const grip = kit.grip[w.ground[r]] ?? 0.8
     const side = feel.corner * grip + G * 0.75 * clamp(w.lean[r], -0.5, 0.8)
-    v[r] = Math.min(kit.free * 1.02, Math.sqrt(Math.max(1.4, side) / (0.008 + w.bend[r])))
-    slowdown[r] = Math.max(1.2, feel.brake * grip * 0.85 + G * w.slope[r])
+    v[r] = Math.min(kit.free * feel.top, Math.sqrt(Math.max(1.4, side) / (0.008 + w.bend[r])))
+    slowdown[r] = Math.max(1.2, feel.brake * grip * 0.8 + G * w.slope[r])
   }
   for (const l of track.shapes) {
     // Nothing slows a rover in the air.
@@ -303,6 +311,20 @@ export function pilots(track, race, options = {}) {
       )
     }
     if (closed(mode, body.d[i]) && !closed(1 - mode, body.d[i])) mode = 1 - mode
+    // Too late to get across to it, or too slow for the jump: take the way that is near.
+    if (ways[0] !== ways[1])
+      for (const [l] of risky) {
+        const gap = wrap(l.s - s)
+        if (gap < 0 || gap > 14) continue
+        const off = ways.map(a =>
+          Math.abs(a.d[Math.floor(around(l.s, track.length) / a.step) % a.count] - body.d[i]),
+        )
+        const reach = 0.5 + 0.28 * gap
+        const run = Math.sqrt(speed * speed + 2 * 2.6 * Math.max(0, gap + 1))
+        if (off[mode] > reach && off[1 - mode] < off[mode]) mode = 1 - mode
+        else if (mode === 1 && run < 5.6 && off[0] < reach) mode = 0
+        break
+      }
     const w = ways[mode]
     const plan = plans[i][mode]
     const row = m => Math.floor(around(s + m, track.length) / w.step) % w.count
@@ -311,18 +333,26 @@ export function pilots(track, race, options = {}) {
     let d = w.d[r]
     let lo = w.lo[r]
     let hi = w.hi[r]
-    for (const m of [0.5, 0.75]) {
-      lo = Math.max(lo, w.lo[row(ahead * m)])
-      hi = Math.min(hi, w.hi[row(ahead * m)])
+    // Everything between the rear wheels and that place counts, not the place alone.
+    for (let m = -0.4; m < ahead; m += w.step) {
+      const k = row(m)
+      if (w.lo[k] > hi || w.hi[k] < lo) continue
+      lo = Math.max(lo, w.lo[k])
+      hi = Math.min(hi, w.hi[k])
     }
     // Every driver has a line of their own, a hand beside the best one.
     const wobble =
       (hash(i, seed, 3) - 0.5) * [0.7, 0.4, 0.22][skill] +
       [0.22, 0.1, 0.03][skill] * sin(time * (0.5 + 0.3 * hash(i, 5, seed)) + i * 2)
-    d += wobble
+    d += hi - lo < 1.5 ? wobble * 0.25 : wobble
     let limit = plan[row(speed * 0.06)] * talent * (1 - 0.03 * hash(i, 9, seed))
 
-    // Rovers in the way.
+    // Rovers in the way. On a plank nobody goes beside anybody, and who is not in line slows.
+    const plank = hi - lo < 1.5
+    if (plank) {
+      const off = Math.max(lo - body.d[i], body.d[i] - hi)
+      if (off > -0.1) limit = Math.min(limit, 6.5 - 6 * clamp(off + 0.1, 0, 0.7))
+    }
     let push = 0
     for (let j = 0; j < n; j++) {
       if (j === i || body.finished[j]) continue
@@ -335,13 +365,13 @@ export function pilots(track, race, options = {}) {
       const left = body.d[j] - lo
       const way = Math.abs(beside) > 0.12 ? -Math.sign(beside) : right > left ? 1 : -1
       const room = way > 0 ? right : left
-      if (gap > 0.6 && room < 0.62) {
+      if ((gap > 0.6 && room < 0.62) || (plank && gap > 0.2)) {
         limit = Math.min(limit, Math.max(1, body.speed[j] + (gap - 1) * 1.4))
         continue
       }
       push += way * (0.82 - Math.abs(beside)) * (gap > 0.6 ? 1 : 0.6)
     }
-    d = clamp(d + clamp(push, -0.9, 0.9), lo, Math.max(lo, hi))
+    d = clamp(d + (plank ? 0 : clamp(push, -0.9, 0.9)), lo, Math.max(lo, hi))
 
     // Moving things: find the free side at the time of arrival, or arrive later.
     for (const l of waits) {
@@ -430,10 +460,14 @@ export function pilots(track, race, options = {}) {
     if (Math.abs(aim) > 1.25 && speed < 2)
       return { steer: Math.sign(aim), throttle: 0.55, brake: 0, recover: false }
     const over = speed - limit
+    let brake = over > 0.35 ? clamp((over - 0.2) * 0.7) : 0
+    // A tap on the brake with the wheels turned starts a slide: brake softly there.
+    const turned = Math.max(Math.abs(steer), Math.abs(body.steer?.[i] ?? 0))
+    if (speed > 4.4 && turned > 0.25 && !(body.brake?.[i] > 0.25)) brake = Math.min(brake, 0.24)
     return {
       steer,
       throttle: over > 0.1 ? 0 : clamp(0.35 + (limit - speed) * 1.6),
-      brake: over > 0.35 ? clamp((over - 0.2) * 0.7) : 0,
+      brake,
       recover: !!body.tipped[i],
     }
   }

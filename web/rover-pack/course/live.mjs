@@ -303,9 +303,23 @@ export function live(race, track, options = {}) {
         if (state[at] > FALL) {
           const item = state[at + 1] - 1
           const l = track.shapes[item]
-          const s = l.s - (l.sit ?? 4)
-          const w = widthAt(around(s, track.length))
-          place(i, s, l.back ? l.back(w) : 0)
+          // The first place on the way there where nobody stands.
+          let s = l.s - (l.sit ?? 4)
+          let d = 0
+          for (let tries = 0; tries < 6; tries++, s -= 1.4) {
+            const w = widthAt(around(s, track.length))
+            d = l.back ? l.back(w) : 0
+            const taken = body.s.subarray(0, n).some((o, j) => {
+              return (
+                j !== i &&
+                !(state[j * FIELDS] > 0) &&
+                Math.abs(wrap(o - s)) < 1.3 &&
+                Math.abs(body.d[j] - d) < 0.9
+              )
+            })
+            if (!taken) break
+          }
+          place(i, s, d)
           input = { ...REST, recover: true }
           state[at] = 0
         }
