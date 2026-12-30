@@ -22,15 +22,21 @@ export function steps(build) {
   return n
 }
 
-/** The tires that suit a circuit, the best first: grip and drag over its roads. */
-export function suited(track) {
+/**
+ * The tires that suit a circuit, the best first: grip and drag over its roads.
+ * hold(tire) gives the mean grip when the weather changes the roads.
+ */
+export function suited(track, hold = null) {
   const share = Array(9).fill(0)
   for (const n of track.nodes) share[n.surf ?? n.surface] += 1 / track.nodes.length
   const score = t =>
-    share.reduce((sum, part, k) => {
-      const deep = k >= 3 && k <= 5 ? 0.14 * t.sink : 0
-      return sum + part * (Math.min(1.15, t.grip[k]) - deep * 2 - t.roll * 3)
-    }, 0)
+    share.reduce(
+      (sum, part, k) => {
+        const deep = k >= 3 && k <= 5 ? 0.14 * t.sink : 0
+        return sum + part * ((hold ? 0 : Math.min(1.15, t.grip[k])) - deep * 2 - t.roll * 3)
+      },
+      hold ? Math.min(1.15, hold(t)) : 0,
+    )
   return TIRES.map(t => ({ id: t.id, score: score(t) }))
     .sort((a, b) => b.score - a.score)
     .map(t => t.id)
@@ -38,12 +44,12 @@ export function suited(track) {
 
 /**
  * The builds of `count` rivals. skill: 0, 1 or 2. mine: the build of the player,
- * so that the field grows with the garage. track: for tires that suit it.
+ * so that the field grows with the garage. track, hold: for tires that suit it.
  */
-export function rivals(count, skill = 1, seed = 1, mine = plain(), track = null) {
+export function rivals(count, skill = 1, seed = 1, mine = plain(), track = null, hold = null) {
   const roll = dice(Math.imul(seed | 0, 48271) + 77)
   const have = steps(mine)
-  const good = track ? suited(track) : ['road']
+  const good = track ? suited(track, hold) : ['road']
   const first = Math.floor(roll() * MINDS.length)
   return Array.from({ length: count }, (_, i) => {
     const mind = MINDS[(first + i) % MINDS.length]
