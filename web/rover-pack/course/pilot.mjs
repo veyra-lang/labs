@@ -294,7 +294,15 @@ export function pilots(track, race, options = {}) {
     const speed = body.speed[i]
     const time = race.tick * DT
     const lap = Math.floor((body.progress[i] + 8) / track.length)
-    const mode = choose(i, s, lap)
+    let mode = choose(i, s, lap)
+    // On the wrong side of a rail the other way is the only one.
+    const closed = (m, d) => {
+      const a = ways[m]
+      return a.rows[Math.floor(around(s + 0.4, track.length) / a.step) % a.count].shut.some(
+        ([x, y]) => d > x && d < y,
+      )
+    }
+    if (closed(mode, body.d[i]) && !closed(1 - mode, body.d[i])) mode = 1 - mode
     const w = ways[mode]
     const plan = plans[i][mode]
     const row = m => Math.floor(around(s + m, track.length) / w.step) % w.count
@@ -372,6 +380,14 @@ export function pilots(track, race, options = {}) {
       }
       if (v !== undefined && gap < 9) d = mix(v, d, clamp((gap - 5) / 4))
     }
+
+    // With a wall between here and there, keep to this side of it.
+    const mine = body.d[i]
+    if (w.rows[row(0.4)].shut.some(([a, b]) => (mine <= b && d >= b) || (mine >= a && d <= a)))
+      for (const m of [0.4, ahead])
+        for (const [a, b] of w.rows[row(m)].shut)
+          if (mine >= (Math.max(a, -9) + Math.min(b, 9)) / 2) d = Math.max(d, b + ROOM)
+          else d = Math.min(d, a - ROOM)
 
     // Beside a raised lane nobody gets up its side: stay below until it ends.
     if ((w.busy[r] || w.busy[row(0.5)]) && Math.abs(d - body.d[i]) > 0.25) {
