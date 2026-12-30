@@ -39,8 +39,8 @@ function across(l, q, w, bold, early = 0) {
   const shut = []
   const slow = []
   for (const b of l.bars ?? []) {
-    if (q < b.from - (b.wall === undefined && b.belt === undefined ? early : 0) || q > b.to)
-      continue
+    const sooner = b.wall !== undefined || b.belt !== undefined ? 0 : b.bridge ? early && 9 : early
+    if (q < b.from - sooner || q > b.to) continue
     if (b.wall !== undefined) {
       if (b.reach !== undefined) shut.push(b.wall > 0 ? [w - b.reach, 99] : [-99, -w + b.reach])
       // The open lane lies on the other side of the rough one.
@@ -374,7 +374,9 @@ export function pilots(track, race, options = {}) {
           Math.max(0, run * run + 2 * force(run) * up - 1.6 * G * hole.rise * (up / hole.lip)),
         )
         const reach = 0.5 + 0.28 * Math.max(0, gap)
-        const fast = run > hole.least + 0.2
+        // Choose early: far away only a sure jump counts, near the hole the lane they are in.
+        const sure = gap > 9 ? 0.6 : off[0] < off[1] ? 9 : -0.2
+        const fast = run > hole.least + sure
         if (gap < 0) {
           brave = mode * hole.least
           break
@@ -510,8 +512,10 @@ export function pilots(track, race, options = {}) {
 
     // With a wall between here and there, keep to this side of it.
     const mine = body.d[i]
-    if (w.rows[row(0.4)].real.some(([a, b]) => (mine <= b && d >= b) || (mine >= a && d <= a)))
-      for (const m of [0.4, ahead])
+    const near = speed < 3 ? [0.4, 0.9, 1.4] : [0.4]
+    const between = ([a, b]) => (mine <= b && d >= b) || (mine >= a && d <= a)
+    if (near.some(m => w.rows[row(m)].real.some(between)))
+      for (const m of [...near, ahead])
         for (const [a, b] of w.rows[row(m)].real)
           if (mine >= (Math.max(a, -9) + Math.min(b, 9)) / 2) d = Math.max(d, b + ROOM)
           else d = Math.min(d, a - ROOM)
@@ -539,6 +543,9 @@ export function pilots(track, race, options = {}) {
       -1,
       1,
     )
+    // Who was turned round by a knock turns back slowly, not in a wide circle.
+    const lost = clamp((Math.abs(aim) - 0.4) / 0.6)
+    if (lost > 0) limit = Math.min(limit, mix(8.5, 2.4, lost))
     // Wheels that dig into soft ground pull best when they point straight ahead.
     const under = speed < 1.6 ? track.sample(s, mine).surface : 0
     const soft = under > 2 && under < 7
@@ -561,7 +568,7 @@ export function pilots(track, race, options = {}) {
       return { steer: soft ? 0 : -steer, throttle: 0, brake: 1, recover: false }
     }
     if (Math.abs(aim) > 1.25 && speed < 2)
-      return { steer: Math.sign(aim), throttle: 0.55, brake: 0, recover: false }
+      return { steer: Math.sign(aim), throttle: 0.8, brake: 0, recover: false }
     const over = speed - limit
     let brake = over > 0.35 ? clamp((over - 0.2) * 0.7) : 0
     // A tap on the brake with the wheels turned starts a slide: brake softly there.

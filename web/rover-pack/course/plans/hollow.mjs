@@ -679,7 +679,7 @@ hollow[8] = {
     ['bowl', '3<-1', 20, { height: 1.8, side: -1 }],
     ['logs', '4>+4', 9, { count: 4, height: 0.1 }],
     ['camber', '5<', 16, { slope: 0.12, side: 1 }],
-    ['blocks', 20, 26, { count: 3, reach: 3, first: -1 }],
+    ['blocks', 20, 26, { count: 3, reach: 2.7, first: -1 }],
     ['rhythm', 54, 20, { count: 4, height: 0.45 }],
   ],
   boosts: [

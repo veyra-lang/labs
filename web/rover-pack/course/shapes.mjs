@@ -54,8 +54,10 @@ const shapes = {
     const hill = (at.floor(e.s + lip) - at.floor(e.s + lip - 2)) / 2
     const least = needed(e.hole, e.height - low, slope, hill)
     const wall = Math.min(0.55, e.hole * 0.2)
+    // The lane is flat as far as the rail, so that no wheel beside it meets the ramp.
+    const flat = e.lane && e.lane + 0.17
     const f = (q, d, w, o) => {
-      const safe = edge(d, w, e.lane, e.side)
+      const safe = edge(d, w, flat, e.side)
       let y
       if (q < lip) {
         const u = q / lip
