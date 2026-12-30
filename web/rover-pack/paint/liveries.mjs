@@ -100,7 +100,7 @@ const draw = [
           const x = 108 + i * 34
           poly(c, INK, m * x, -330, m * (x + 18), -330, m * (x + 58), -440, m * (x + 40), -440)
         }
-      digits(c, n, 0, -381, 96, INK, { slant: 0.12 })
+      if (s.shell === SIX) digits(c, n, 0, -381, 96, INK, { slant: 0.12 })
     })
     top(ctx, s, c => {
       poly(c, ACID, 84, -400, 150, -400, 150, 200, 190, 400, 110, 400, 84, 260)
@@ -143,7 +143,7 @@ const draw = [
       digits(c, n, 236, -379, 118, INK, { slant: 0.2 * turn, turn })
     })
     back(ctx, s, c => {
-      digits(c, n, 0, -382, 98, INK, { slant: 0.12 })
+      if (s.shell === SIX) digits(c, n, 0, -382, 98, INK, { slant: 0.12 })
       for (const m of [-1, 1])
         for (let i = 0; i < 3; i++) {
           const x = 100 + i * 30
@@ -248,6 +248,7 @@ const draw = [
       digits(c, n, 238, -368, 190, INK, { slant: 0.2 * turn, turn })
     })
     back(ctx, s, c => {
+      if (s.shell !== SIX) return
       halo(c, 0, -384, 98, 1.5, acid)
       digits(c, n, 0, -382, 98, INK, { slant: 0.12 })
     })
@@ -693,8 +694,17 @@ export function livery(ctx, board, n, text) {
   ;(draw[n] ?? draw[0])(ctx, board, text)
   cover(ctx, board)
   back(ctx, board, c => {
-    // Where the wall has no room, the number stands on the dark cover.
-    const colour = { 2: '#ffffff', 4: '#fff2d6', 5: '#ffb84c', 6: '#ff942f', 7: '#ff9921' }[n]
+    // Where the wall has no room, the number stands on the dark cover. On other
+    // bodies it always does: their brake strip lies lower on the wall.
+    const more = board.shell === SIX ? {} : { 0: ACID, 1: '#ffffff', 3: ACID }
+    const colour = {
+      2: '#ffffff',
+      4: '#fff2d6',
+      5: '#ffb84c',
+      6: '#ff942f',
+      7: '#ff9921',
+      ...more,
+    }[n]
     if (colour) digits(c, text, 0, -240, 92, colour, { slant: 0.12 })
   })
 }
