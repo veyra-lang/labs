@@ -41,6 +41,7 @@ export const places = [
     'm=RP.lay(e,x,g);r.vertex(m,',
     'm=RP.lay(e,x,g),SK=RP.tracks.sunk(e,x);SK&&(m.y-=SK);r.vertex(m,',
   ],
+  ['steep land: the picture is not pulled down', 'l,C*.22,N*.22)', 'l,(C+V*.7)*.22,(N+V*.7)*.22)'],
   [
     'the elements of the road',
     'l.finishLights(),l.commit()',

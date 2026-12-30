@@ -5,7 +5,7 @@ import { COURIER, places } from '../web/rover-pack/parts/mounts.mjs'
 import { plateMoves } from '../web/rover-pack/parts/engines.mjs'
 import * as types from '../web/rover-pack/types.mjs'
 import { parts } from '../web/rover-pack/parts.mjs'
-import { Data, T } from './rover-parts-scene.mjs'
+import { Data, Paint, T } from './rover-parts-scene.mjs'
 
 const TIRES = 'road mud rain studs cobble terrain tracks winter slick balloon paddle spikes'.split(
   ' ',
@@ -237,7 +237,8 @@ function stand(build, { kind, hero = true, quality = 1, looks } = {}) {
   }
   root.add(lid, wheels.wheels, wheels.struts)
   scene.add(root)
-  const material = { userData: { rig: pack.rig() } }
+  const material = new Paint()
+  material.userData.rig = pack.rig()
   const kit = pack.fit({ root, lid, wheels, loadout, hero, quality, material, belts: null })
   const car = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0, vx: 0, vy: 0, vz: 0, boost: 0 }
   car.wheels = Array.from({ length: 6 }, () => ({ load: 1, surface: 0 }))

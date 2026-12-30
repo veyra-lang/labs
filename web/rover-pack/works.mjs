@@ -112,6 +112,15 @@ export function works(T, W, n) {
     const shore = theme === 'pier' || theme === 'market' ? 1 : theme === 'dock' ? 6.5 : 3 + rough
     if (coast) y = mix(y, sea - 1.15, smooth((distance - shore) / 4.6))
     else y = Math.max(y, cut ? y : sea + 0.12)
+    // Under a road that leans or curves up, and in a hole, the land keeps below all of it:
+    // the net of the land is about a metre wide, the strip beside the road hides the rest.
+    if (distance < 1.5) {
+      const d = side * (a.width + distance)
+      const lane = v => Math.max(-a.width, Math.min(a.width, v))
+      for (const s of [a.s - 1.1, a.s, a.s + 1.1])
+        for (const o of [0, 0.7, 1.4, 2.1])
+          y = Math.min(y, track.sample(s, lane(d - side * o)).y - 0.34)
+    }
     const out = Math.hypot(x - n.center.x, z - n.center.z)
     if (distance > 7) {
       const rim = smooth((out - n.radius * 0.9) / (n.radius * 0.1 + 14))
@@ -234,6 +243,22 @@ export function works(T, W, n) {
         16,
         r * 0.5,
         8,
+      )
+    },
+    /** The tip of a rail or an island. */
+    nose(b, out) {
+      const c = middle(b)
+      const [w, high] = [b.hx * 2, b.y1 - b.y0]
+      out.box(c, w, high, w, b.yaw, ORANGE)
+      for (const y of [0.1, 0.34])
+        out.box(vec(c.x, b.y1 - y, c.z), w + 0.02, 0.11, w + 0.02, b.yaw, WHITE)
+      n.batch('light', c).box(
+        vec(c.x, b.y1 + 0.05, c.z),
+        w * 0.6,
+        0.09,
+        w * 0.6,
+        b.yaw,
+        tone(0xffb060, 2.4),
       )
     },
     '': () => {},

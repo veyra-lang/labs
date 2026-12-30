@@ -241,8 +241,8 @@ test('times count only when the server drives the same lap', async () => {
   const a = e.person({ name: 'Ana' })
   const b = e.person({ name: 'Bob' })
   await e.run(1)
-  const run = lap({ track: 3 })
-  const slow = lap({ track: 3, hold: 0.8 })
+  const run = lap({ track: 5 })
+  const slow = lap({ track: 5, hold: 0.8 })
   assert.deepEqual(await b.wait(b.net.submit(slow)), {
     ok: true,
     rank: 1,
@@ -259,7 +259,7 @@ test('times count only when the server drives the same lap', async () => {
   await no({ inputs: run.inputs.map(() => BOT) }, 'time')
   await no({ loadout: { motor: 2 } }, 'time')
   await no({ track: 77 }, 'track')
-  const table = await b.wait(b.net.board({ track: 3, kind: 'lap', span: 'week' }))
+  const table = await b.wait(b.net.board({ track: 5, kind: 'lap', span: 'week' }))
   assert.deepEqual(
     table.rows.map(r => [r.rank, r.name, r.mine]),
     [

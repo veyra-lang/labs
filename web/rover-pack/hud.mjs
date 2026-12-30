@@ -152,6 +152,7 @@ export function hud(host, race, pack) {
           countdown < 0 &&
           d < 15 &&
           d > 1.2 &&
+          !(pack.veil?.left(+node.dataset.tag) < 0.5) &&
           point.z < 1 &&
           Math.abs(point.x) < 0.94 &&
           Math.abs(point.y) < 0.8

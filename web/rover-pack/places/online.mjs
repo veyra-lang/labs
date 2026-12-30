@@ -20,5 +20,5 @@ export const places = [
 // More parts of the game for the pack, as text of an object: 'name:part,'.
 // classic(id) is a circuit as today's server drives it, with grooves in its snow.
 export const host =
-  'server:eS,offline:M1,copies:{ps,Fs,Xf},quit:()=>ec(),' +
+  'server:eS,copies:{ps,Fs,Xf},quit:()=>ec(),' +
   'classic:id=>{T3.old=!0;try{return So(id)}finally{T3.old=!1}},'
