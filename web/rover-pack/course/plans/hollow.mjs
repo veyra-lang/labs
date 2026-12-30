@@ -271,9 +271,9 @@ hollow[3] = {
   items: [
     ['ford', '1>+8', 11, { depth: 0.35, bridge: 0 }],
     ['logs', '3>+3', 9, { count: 5, height: 0.12 }],
-    ['narrow', '5>+6', 10, { bridge: 2.2, d: -0.8, lane: 1.4, side: 1, by: 4 }],
+    ['narrow', '5>+9', 10, { bridge: 2.2, d: -0.8, lane: 1.4, side: 1, by: 4 }],
     ['gap', '7>+6', 11, { height: 0.6, hole: 3, lane: 1.4, side: -1, by: 4 }],
-    ['ford', '9>+3', 10, { depth: 0.45, bridge: 1.4, d: 1.2, ground: 2 }],
+    ['ford', '9>+5', 11, { depth: 0.45, bridge: 1.4, d: 1.2, ground: 2 }],
     ['table', '11>+10', 12, { height: 0.9, top: 4 }],
   ],
   boosts: [['12>+2', 0]],
@@ -675,14 +675,17 @@ hollow[8] = {
   ],
   items: [
     ['crest', '2<-6', 14, { height: 0.5 }],
-    ['gap', '2>+5', 18, { height: 1.1, hole: 6.4, depth: 2, lane: 1.6, side: 1, by: 4 }],
+    ['gap', '2>+8', 18, { height: 1.3, hole: 6, depth: 2, lane: 1.6, side: 1, by: 4 }],
     ['bowl', '3<-1', 20, { height: 1.8, side: -1 }],
     ['logs', '4>+4', 9, { count: 4, height: 0.1 }],
     ['camber', '5<', 16, { slope: 0.12, side: 1 }],
     ['blocks', 20, 26, { count: 3, reach: 3, first: -1 }],
     ['rhythm', 54, 20, { count: 4, height: 0.45 }],
   ],
-  boosts: [['6>+3', 0]],
+  boosts: [
+    ['2>', -1],
+    ['6>+3', 0],
+  ],
   props: [
     ['tree', '1', 3, { count: 3, gap: 1.8 }],
     ['fence', '2', -3, { count: 4, gap: 1.5, turn: 1.57 }],
@@ -693,7 +696,7 @@ hollow[8] = {
   ],
   places: [
     ['1>+26', 'The climb'],
-    ['2>+12', 'The leap'],
+    ['2>+17', 'The leap'],
     ['4>+8', 'The timber yard'],
   ],
 }
