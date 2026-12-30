@@ -3,6 +3,7 @@
 //
 // The graphics card moves everything. A drop belongs to a box around the
 // camera that wraps, so it stays in the world while one drives past it.
+import { tube } from './pipe.mjs'
 import { dice } from './race.mjs'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -333,10 +334,12 @@ export function roofsOf(track) {
   for (const f of track.features ?? []) {
     if (f.type !== 'tunnel') continue
     const n = Math.max(1, Math.round(f.length / 3))
+    const high = track.theme === 'glass' ? 2.9 : tube(track, f).top + 0.4
     for (let k = 0; k < n; k++) {
       const a = track.sample(f.s - f.length / 2 + (k * f.length) / n)
       const b = track.sample(f.s - f.length / 2 + ((k + 1) * f.length) / n)
-      out.push({ line: [a.x, a.z, b.x, b.z], y: (a.y + b.y) / 2, width: a.width })
+      const y = (a.y + b.y) / 2
+      out.push({ line: [a.x, a.z, b.x, b.z], y, width: a.width, high })
     }
   }
   return out
@@ -585,9 +588,9 @@ export function rainfall(T, { scene, camera, track, quality, clouds }) {
     let n = 0
     let top = -99
     while (n < ROOFS && n < roofs.length && roofs[n].away < 1600) {
-      const { line, y } = roofs[n]
+      const { line, y, high } = roofs[n]
       roofLines[n++].set(line[0], line[1], line[2], line[3])
-      top = Math.max(top, y + 2.6)
+      top = Math.max(top, y + high)
     }
     shared.roofSize.value.set(n ? roofs[0].width + 0.25 : 0, top, n, 0)
   }

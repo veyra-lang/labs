@@ -2,6 +2,7 @@
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { earth, paving } from './paving.mjs'
 import { confetti } from './paper.mjs'
+import { pipe } from './pipe.mjs'
 import { prints } from './prints.mjs'
 import { RAISE, bank, winter } from './snow.mjs'
 import { bedOf, snowField, snowy, thawOf } from './snowfield.mjs'
@@ -13,6 +14,7 @@ const CLOUDS = 256
 
 export function ground(host, pack) {
   const T = { ...host.T, Data: host.Data }
+  pipe(host, pack)
   let book = null // the tracks of the race that is simulated here
   let maps = null
   let me = 0
@@ -108,7 +110,7 @@ export function ground(host, pack) {
     return winter(stage.quality)
   }
   pack.shaderKind = (stage, road) =>
-    `${stage.quality}${(road ? snowOf(stage.track) : stage.style.snow) ? '-snow' : ''}`
+    `${stage.quality}${(road ? snowOf(stage.track) : stage.style.snow) ? '-snow' : ''}${road ? '-' + pack.pipeKind(stage.track) : ''}`
   /** Load the pictures of the soft ground that a circuit has. */
   function soil(stage) {
     const { track, roadUniforms, maps: all, pending, quality } = stage
@@ -314,7 +316,7 @@ export function ground(host, pack) {
     effects(cars, index, time, dt)
     paper?.update(cars, index, time, dt)
   }
-  pack.paving = stage => paving(stage.quality, !!snowOf(stage.track))
+  pack.paving = stage => paving(stage.quality, !!snowOf(stage.track), pack.pipeKind(stage.track))
   const eye = pack.eye
   pack.eye = (camera, cars, index, ...rest) => {
     me = index
