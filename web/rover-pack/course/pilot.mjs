@@ -381,8 +381,6 @@ export function pilots(track, race, options = {}) {
         // Choose early: far away only a sure jump counts, near the hole the lane they are in.
         const sure = gap > 9 ? 0.6 : off[0] < off[1] ? 9 : -0.2
         const fast = run > hole.least + sure
-        if (globalThis.DBG && race.tick % 20 === 0)
-          globalThis.DBG(i, l, gap, run, hole.least, sure, off, mode, speed)
         if (gap < 0) {
           brave = mode * hole.least
           break
@@ -451,6 +449,27 @@ export function pilots(track, race, options = {}) {
     const pace = skill > 1.6 ? 99 : kit.free[i] * FEEL.top * (own + 0.04)
     limit = Math.min(wait, narrow * talent, brave ? Math.max(limit, brave + 1) : limit)
 
+    // The best way is out of reach behind a hole or a rail: this side of it then, a bridge
+    // instead of its lane.
+    const mine = body.d[i]
+    const between = ([a, b]) => (mine <= b && d >= b) || (mine >= a && d <= a)
+    for (let m = 1; m <= 5; m += 0.5) {
+      const k = row(m)
+      const shut = w.rows[k].real
+      if (Math.abs(w.d[k] - mine) < 1 + 0.6 * m || !shut.some(between)) continue
+      let from = 0.3 - w.rows[k].w
+      let to = -from
+      for (const [a, b] of shut)
+        if (beside(mine, w.d[k], a, b)) from = Math.max(from, b + ROOM)
+        else to = Math.min(to, a - ROOM)
+      if (to < from - 0.1) continue
+      lo = from
+      hi = Math.max(from, to)
+      d = hi - lo < 1.5 ? (lo + hi) / 2 : clamp(d, lo, hi)
+      limit = Math.min(limit, 4.2)
+      break
+    }
+
     // Rovers in the way. On a plank nobody goes beside anybody, and who is not in line slows.
     const here = w.rows[r]
     const thin = hi - lo < 1.5 && w.room[r] < 1.5
@@ -518,9 +537,7 @@ export function pilots(track, race, options = {}) {
     }
 
     // With a wall between here and there, keep to this side of it.
-    const mine = body.d[i]
     const near = speed < 3 ? [0.4, 0.9, 1.4] : [0.4]
-    const between = ([a, b]) => (mine <= b && d >= b) || (mine >= a && d <= a)
     if (near.some(m => w.rows[row(m)].real.some(between)))
       for (const m of [...near, ahead])
         for (const [a, b] of w.rows[row(m)].real)
@@ -554,7 +571,11 @@ export function pilots(track, race, options = {}) {
 
     const p = track.sample(s + ahead, clamp(d, -w.rows[r].w + 0.3, w.rows[r].w - 0.3))
     const drift = body.vx[i] * cos(body.yaw[i]) + body.vz[i] * sin(body.yaw[i])
-    const aim = turn(atan2(p.x - body.x[i], body.z[i] - p.z) - body.yaw[i])
+    // Never straight across the road: who comes off a wall goes along it as well.
+    const along = track.sample(s, mine).yaw
+    const way = clamp(turn(atan2(p.x - body.x[i], body.z[i] - p.z) - along), -0.95, 0.95)
+    const aim = turn(along + way - body.yaw[i])
+    const tilt = turn(body.yaw[i] - along)
     let steer = clamp(
       ((aim * FEEL.turn - 0.141 * drift - 0.11 * body.yawRate[i]) * (1 + 0.012 * speed * speed)) /
         1.97,
@@ -562,14 +583,15 @@ export function pilots(track, race, options = {}) {
       1,
     )
     // Who was turned round by a knock turns back slowly, not in a wide circle.
-    const lost = clamp((Math.abs(aim) - 0.4) / 0.6)
+    const lost = clamp((Math.max(Math.abs(aim), Math.abs(tilt) - 0.4) - 0.4) / 0.6)
     if (lost > 0) limit = Math.min(limit, mix(8.5, 2.4, lost))
     // Wheels that dig into soft ground pull best when they point straight ahead.
     const under = speed < 1.6 ? track.sample(s, mine).surface : 0
     const soft = under > 2 && under < 7
     if (soft && Math.abs(aim) < 1.2) steer *= 0.25 + 0.45 * speed
     // Against a wall: back off, then try again. After three tries somebody helps.
-    if (body.stuck[i] > (soft ? 1.7 : 0.6) && !memo(i, 0)) {
+    const patience = soft ? 1.7 : Math.abs(aim) > 0.6 ? 1.3 : 0.6
+    if (body.stuck[i] > patience && !memo(i, 0)) {
       const same = Math.abs(wrap(s - memo(i, 2))) < 3
       memo(i, 1, same ? memo(i, 1) + 1 : 1)
       memo(i, 2, s)
@@ -582,17 +604,23 @@ export function pilots(track, race, options = {}) {
       }
     }
     if (memo(i, 0)) {
-      memo(i, 0, memo(i, 0) - 1)
-      return { steer: soft ? 0 : -steer, throttle: 0, brake: 1, recover: false }
+      // Far enough, and the way looks free: go.
+      const clear = Math.abs(tilt) < 0.7 && Math.abs(wrap(s - memo(i, 2))) > 0.7
+      memo(i, 0, clear ? 0 : memo(i, 0) - 1)
+      const back = Math.abs(tilt) > 1.05 ? Math.sign(tilt) : -steer
+      return { steer: soft ? 0 : back, throttle: 0, brake: 1, recover: false }
     }
-    // Turned round: on the spot, and backwards where a wall is right in front.
-    if (Math.abs(aim) > 1.25 && speed < 2) {
-      const front = mine + sin(turn(body.yaw[i] - p.yaw)) * (speed < -0.4 ? 1.5 : 1)
-      const wall = Math.abs(front) > w.rows[row(0)].w - 0.3 && front * mine > 0
-      // Not for ever: something may stand behind as well.
-      if (wall && around(time * 0.42 + i * 0.3, 1) < 0.6)
-        return { steer: -Math.sign(aim), throttle: 0, brake: 1, recover: false }
-      return { steer: Math.sign(aim), throttle: 0.8, brake: 0, recover: false }
+    // Turned round: on the spot. With the nose at a wall, back off first; after that try it
+    // forwards again, because something may stand behind as well.
+    memo(i, 3, Math.max(0, memo(i, 3) - 1))
+    if (Math.abs(tilt) > 1.05 && speed < 2) {
+      const nose = (mine + 0.9 * sin(tilt)) * Math.sign(sin(tilt))
+      if (nose > w.rows[row(0)].w - 0.15 && !memo(i, 3)) {
+        memo(i, 0, 80)
+        memo(i, 3, 100)
+        return { steer: Math.sign(tilt), throttle: 0, brake: 1, recover: false }
+      }
+      return { steer: -Math.sign(tilt), throttle: 0.8, brake: 0, recover: false }
     }
     const over = speed - limit
     let brake = over > 0.35 ? clamp((over - 0.2) * 0.7) : 0

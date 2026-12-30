@@ -114,8 +114,9 @@ garden[1] = {
     ['split', '2>+1', 15, { width: 1.8, d: 0.35, leftHill: 0.7 }],
     ['ledge', '4<-20', 10, { height: 0.5 }],
     ['camber', '5<', 12, { slope: 0.12, side: -1 }],
+    ['washboard', '6>+4', 16, { height: 0.06, lane: 1.3, side: -1 }],
   ],
-  boosts: [['6>+4', 0]],
+  boosts: [['6>+9', -2.8]],
   props: [
     ['planter', '1', 2.9, { count: 3, gap: 1.4 }],
     ['bush', '3>+1', -2.4, { count: 2, gap: 1.2 }],
@@ -633,9 +634,9 @@ garden[8] = {
     ['9', 0],
   ],
   items: [
-    ['steps', '1>+2', 9, { count: 9, lane: 1.4, side: -1 }],
-    ['steps', '3>+2', 9, { count: 9, lane: 1.4, side: 1 }],
-    ['steps', '5>+2', 9, { count: 8, lane: 1.4, side: -1 }],
+    ['steps', '1>+2', 9, { count: 11, lane: 1.4, side: -1 }],
+    ['steps', '3>+2', 9, { count: 10, lane: 1.4, side: 1 }],
+    ['steps', '5>+2', 9, { count: 10, lane: 1.4, side: -1 }],
     ['ledge', '7>+2', 9, { height: 0.35 }],
     ['ledge', '8>+3', 11, { height: 0.5 }],
     ['ledge', '8>+15', 11, { height: 0.6 }],

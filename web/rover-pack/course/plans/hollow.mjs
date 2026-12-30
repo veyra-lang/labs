@@ -294,6 +294,7 @@ hollow[3] = {
     ['gap', '7>+8', 11, { height: 0.6, hole: 3, lane: 1.4, side: -1, by: 4 }],
     ['ford', '9>+5', 11, { depth: 0.45, bridge: 1.7, d: 1.2, ground: 2 }],
     ['table', '11>+10', 12, { height: 0.9, top: 4 }],
+    ['rhythm', 15, 20, { count: 4, height: 0.4, lane: 1.3, side: 1 }],
   ],
   boosts: [['12>+2', 0]],
   props: [
@@ -374,7 +375,8 @@ hollow[4] = {
     ['ledge', 60, 12, { height: 0.6 }],
     ['bowl', '1<', 34, { height: 1.4, side: 1 }],
     ['ledge', '2>+12', 13, { height: 0.6 }],
-    ['steps', '4>+4', 14, { count: 7, lane: 1.4, side: 1 }],
+    ['ford', '2>+41', 13, { depth: 0.3, bridge: 1.8, d: -1, ground: 8 }],
+    ['steps', '4>+4', 14, { count: 8, lane: 1.4, side: 1 }],
     ['camber', '7<', 13, { slope: 0.1, side: 1 }],
   ],
   boosts: [['2>+28', 0]],
@@ -716,6 +718,7 @@ hollow[8] = {
     ['6<', 7],
   ],
   items: [
+    ['split', '1>+16', 30, { width: 1.2, d: 1, left: 3, right: 2 }],
     ['crest', '2<-6', 14, { height: 0.5 }],
     ['gap', '2>+11', 14, { height: 1.3, hole: 6, depth: 2, lane: 1.6, side: 1, by: 4 }],
     ['bowl', '3<-1', 20, { height: 1.8, side: -1 }],

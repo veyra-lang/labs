@@ -789,7 +789,7 @@ port[9] = {
     ['10<', 0],
   ],
   items: [
-    ['steps', '1>+12', 12, { count: 12, lane: 1.4, side: -1 }],
+    ['steps', '1>+12', 12, { count: 15, lane: 1.4, side: -1 }],
     ['bowl', '2<-1', 24, { height: 1.4, side: -1 }],
     ['camber', '3<', 14, { slope: 0.1, side: 1 }],
     ['bowl', '4<-1', 24, { height: 1.4, side: -1 }],
