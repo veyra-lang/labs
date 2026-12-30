@@ -403,8 +403,8 @@ export function create(host) {
       const a = race.local?.actual
       const push = cars[me].boost > 0 ? 1 : 0
       pack.push =
-        (pack.push ?? 0) + (push - (pack.push ?? 0)) * (1 - Math.exp(-dt * (push ? 7 : 3)))
-      shotFov = host.settings().reduced ? 0 : pack.push * (cam ? 5 : 9)
+        (pack.push ?? 0) + (push - (pack.push ?? 0)) * (1 - Math.exp(-dt * (push ? 13 : 2.6)))
+      shotFov = host.settings().reduced ? 0 : pack.push * (cam ? 6 : 12)
       void a
     }
   }
