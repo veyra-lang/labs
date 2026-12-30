@@ -38,6 +38,10 @@ last one that holds it: the page after it already has the pack inside.
 - **Player.** Levels, 35 achievements drawn as race decals, trails, underglow, horns.
 - **Light.** Golden hour, night, storm, mist and northern lights on top of the ten
   skies of the game, with bloom, light shafts and speed blur.
+- **Motors.** Every engine of the garage has its own sound, computed on the audio thread:
+  cylinders in their firing order, pipes, muffler, intake, block. Revs follow the wheels,
+  gears and jumps. The electric motor and the turbines are made the same way.
+- **Effects.** Bags, bottles, bells and horns are worked out from how such things ring.
 - **Sound.** One song per island, made in the browser. It follows the race.
 - **Replay.** Television cameras and a photo mode.
 - **Ride.** The camera follows hills and ignores bumps.
@@ -67,7 +71,13 @@ last one that holds it: the page after it already has the pack inside.
 | `garage.mjs`, `bench.mjs`, `repair.mjs` | The garage of the player, its screens, what is broken                                                                         |
 | `pit.mjs`, `whip.mjs`, `treads.mjs`     | Camera and light of the garage, the pennant, small drawings of tires                                                          |
 | `skies.mjs`, `post.mjs`, `scenery.mjs`  | Light, finishing pass, effects                                                                                                |
-| `radio.mjs`                             | Music and cues                                                                                                                |
+| `sound.mjs`                             | Motors in the race: which rover sounds from where, the desk where all sound meets, the limiter                                |
+| `sound/motors.vey`, `sound/worklet.js`  | The motors themselves, for the audio thread. `sound/make.mjs` turns them into `files/motors.wasm` and `files/motors.js`       |
+| `sound/engines.mjs`, `sound/crank.mjs`  | What each engine is made of, and what its crank does between two frames                                                       |
+| `sound/rack.mjs`, `sound/preview.mjs`   | Voices of the rovers near the ear, and the short run of an engine in the garage                                               |
+| `sound/things.mjs`, `sound/cues.mjs`    | Short sounds of real things, and which event plays which. `sound/make.mjs` writes `files/things.js` for a worker              |
+| `sound/studio.mjs`                      | The motors without a browser, for tests and measuring                                                                         |
+| `radio.mjs`                             | The volume of the effects                                                                                                     |
 | `director.mjs`                          | Opening flight, television and photo cameras                                                                                  |
 | `hud.mjs`, `screens.mjs`, `pack.css`    | Race display and looks of the rover                                                                                           |
 | `ride.mjs`, `hull.mjs`                  | The steady camera and the lower back of the rover                                                                             |
