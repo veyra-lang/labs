@@ -37,6 +37,7 @@ import { parts } from './parts.mjs'
 import { smash } from './smash.mjs'
 import { tracks } from './tracks.mjs'
 import { physics } from './physics.mjs'
+import { light } from './light.mjs'
 
 const NAMES = {
   championship: 'Championship',
@@ -819,7 +820,19 @@ export function create(host) {
     }
   }
   pack.setDuel = value => (duel = value)
-  for (const area of [garage, ground, world, online, menus, paint, parts, smash, tracks, physics])
+  for (const area of [
+    garage,
+    ground,
+    world,
+    online,
+    menus,
+    paint,
+    parts,
+    smash,
+    tracks,
+    physics,
+    light,
+  ])
     area(host, pack)
   return pack
 }
