@@ -112,6 +112,15 @@ export function works(T, W, n) {
     const shore = theme === 'pier' || theme === 'market' ? 1 : theme === 'dock' ? 6.5 : 3 + rough
     if (coast) y = mix(y, sea - 1.15, smooth((distance - shore) / 4.6))
     else y = Math.max(y, cut ? y : sea + 0.12)
+    // Under a road that leans or curves up, and in a hole, the land keeps below all of it:
+    // the net of the land is about a metre wide, the strip beside the road hides the rest.
+    if (distance < 1.5) {
+      const d = side * (a.width + distance)
+      const lane = v => Math.max(-a.width, Math.min(a.width, v))
+      for (const s of [a.s - 1.1, a.s, a.s + 1.1])
+        for (const o of [0, 0.7, 1.4, 2.1])
+          y = Math.min(y, track.sample(s, lane(d - side * o)).y - 0.34)
+    }
     const out = Math.hypot(x - n.center.x, z - n.center.z)
     if (distance > 7) {
       const rim = smooth((out - n.radius * 0.9) / (n.radius * 0.1 + 14))
