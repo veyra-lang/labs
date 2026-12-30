@@ -25,7 +25,7 @@ export function knee(hip, foot, long, to) {
 }
 export const LINK = 0.2
 
-/** game: { Build, ink, lens, bolt, tire(detail, loadout) } */
+/** game: { Build, ink, lens, bolt, tire(detail, loadout) -> { mesh, fits } } */
 export function models(game) {
   const t = tools(game)
   const build = (detail, id, part) => {
@@ -48,20 +48,28 @@ export function models(game) {
     /** A wheel in metres, its axis along y, the outer side up. */
     wheel(detail, id, loadout) {
       const { r, w } = MOUNTS[id].wheel
-      const tire = game.tire(detail, loadout)
-      tire.scale(r / 0.103, w / 0.037, r / 0.103)
-      if (!has(id, 'rim')) return tire
+      const { mesh, fits } = game.tire(detail, loadout)
+      if (!fits) mesh.scale(r / 0.103, w / 0.037, r / 0.103)
+      if (!has(id, 'rim')) return mesh
       const b = new game.Build(detail)
       const copy = (list, name) => {
-        for (const v of tire.attributes[name].array) list.push(v)
+        for (const v of mesh.attributes[name].array) list.push(v)
       }
       copy(b.points, 'position')
       copy(b.normals, 'normal')
       copy(b.colours, 'color')
       copy(b.finishes, 'finish')
       copy(b.uv, 'uv')
-      for (const i of tire.index.array) b.indices.push(i)
-      tire.dispose()
+      for (const i of mesh.index.array) b.indices.push(i)
+      mesh.dispose()
+      b.region = 4
+      BODIES[id].rim(b, MOUNTS[id], t)
+      return b.geometry()
+    },
+    /** The rim of a kind alone, or null. */
+    rim(detail, id) {
+      if (!has(id, 'rim')) return null
+      const b = new game.Build(detail)
       b.region = 4
       BODIES[id].rim(b, MOUNTS[id], t)
       return b.geometry()
