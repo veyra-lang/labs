@@ -15,7 +15,7 @@ import { ride } from './ride.mjs'
 import { beacon } from './beacon.mjs'
 import { lookBack } from './behind.mjs'
 import { lower } from './hull.mjs'
-import { hud as display } from './hud.mjs'
+import { hooter, hud as display } from './hud.mjs'
 import { teacher } from './teach.mjs'
 import { screens } from './screens.mjs'
 import { garage } from './garage.mjs'
@@ -223,6 +223,7 @@ export function create(host) {
   pack.hud = (race, base) => {
     display2 = race.plan ? (race.plan.display ?? display)(host, race, pack) : null
     const hint = display2 && teach(race)
+    hooter(host, pack)
     return (state, countdown, net, quiet) => {
       base(state, countdown, net, quiet)
       display2?.update(countdown)

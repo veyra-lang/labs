@@ -560,7 +560,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(transparent 34%, #070907e8 82%);
+  background: linear-gradient(transparent 22%, #070907e8 76%);
 }
 .tile:is(:hover, :focus-visible) img {
   transform: scale(1.05);
@@ -1786,6 +1786,13 @@ dl.stats dd {
     grid-template-columns: 1fr 1fr;
     gap: 1.4vh 2.4vw;
   }
+  .tile {
+    aspect-ratio: 16 / 12.4;
+  }
+  .tile .line {
+    top: 5%;
+    height: 34%;
+  }
   .tile b {
     font-size: clamp(16px, 4.4vw, 28px);
     padding-inline: 3vw 2vw;
@@ -2139,9 +2146,18 @@ dl.stats dd {
     inset: calc(var(--y) + 9vh) var(--x) calc(var(--foot) + 15vh);
     gap: 3vw;
   }
+  .course-page .tabs {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
   .course-page .tabs .tab {
-    font-size: 14px;
-    padding-inline: 0.42em;
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+    font-size: 13px;
+    margin-inline: 0;
+    padding-inline: 0.3em;
+    white-space: nowrap;
   }
   .ladder li {
     padding: 0.4em 0;
@@ -2170,7 +2186,7 @@ dl.stats dd {
     grid-template-columns: 1.9em auto minmax(0, 1fr) auto;
   }
   .player-card .stand {
-    height: 22vh;
+    height: 15vh;
   }
   .player-card .buttons {
     flex-wrap: nowrap;

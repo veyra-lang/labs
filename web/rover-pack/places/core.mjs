@@ -114,7 +114,7 @@ export const places = [
   [
     'controls',
     '["Recover","R \\xB7 Y"]',
-    '["Slide","Steer, then tap the brake"],["Turbo","Shift \\xB7 RB"],["Look back","B \\xB7 R3"],["Recover, restart in Time attack","R \\xB7 Y"]',
+    '["Slide","Steer, then tap the brake"],["Turbo","Shift \\xB7 RB"],["Look back","B \\xB7 R3"],["Horn","H \\xB7 D-pad up"],["Recover, restart in Time attack","R \\xB7 Y"]',
   ],
   [
     'music in the sound object',
