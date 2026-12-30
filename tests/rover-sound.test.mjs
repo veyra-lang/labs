@@ -466,3 +466,34 @@ test('places in the game are written once each', () => {
   assert.equal(new Set(names).size, names.length)
   for (const [name, before, after] of places) assert.notEqual(before, after, name)
 })
+
+test('the sound of the pack opens the effects of the game and gives them the desk', async t => {
+  const had = globalThis.location
+  t.after(() => (had ? (globalThis.location = had) : delete globalThis.location))
+  globalThis.location = { href: 'https://example.test/rover/' }
+  const { sound } = await import('../web/rover-pack/sound.mjs')
+  // A context that answers everything: each node has every value and connects to anything.
+  const value = () => ({ value: 0, setTargetAtTime() {}, cancelScheduledValues() {} })
+  const any = () =>
+    new Proxy(
+      { connect: to => to, disconnect() {} },
+      { get: (o, k) => (k in o ? o[k] : (o[k] = value())), set: (o, k, v) => ((o[k] = v), true) },
+    )
+  const context = { currentTime: 0, sampleRate: 48000, state: 'running', destination: any() }
+  for (const name of ['Gain', 'DynamicsCompressor', 'WaveShaper', 'BiquadFilter'])
+    context[`create${name}`] = any
+  const opened = []
+  const pack = {
+    sound: c => opened.push([c, pack.sound.master(c)]),
+    effects: () => {},
+    input: () => {},
+    begin: () => {},
+  }
+  sound({ race: () => null, settings: () => ({ muted: false, effects: 0.8 }) }, pack)
+  pack.sound(context)
+  assert.equal(opened.length, 1)
+  assert.equal(opened[0][0], context)
+  assert.equal(opened[0][1], pack.sound.master(context), 'one desk for everybody')
+  for (const name of ['master', 'game', 'room', 'motor', 'send', 'cue', 'ride', 'tach', 'preview'])
+    assert.equal(typeof pack.sound[name], 'function', name)
+})
