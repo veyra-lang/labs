@@ -60,11 +60,16 @@ export function asks({ store, races, world, clock = Date.now, daily = calendar.d
   }
   const listed = p => ({ tag: p.tag, name: p.name, skin: p.skin })
 
-  /** The challenge of a day as a run: circuit, laps, rule and the given rover. */
-  function challenge(day) {
+  /** The challenge of a day as a run. On most days everybody drives the same rover. */
+  function challenge(day, own) {
     const d = daily(day, world.list.length)
-    const lent = d.loaner >= 0 ? calendar.LOANERS?.[d.loaner] : null
-    return { track: d.track, laps: d.laps ?? 1, rule: d.rule ?? null, parts: lent?.parts ?? null }
+    const lent = d.loaner >= 0 ? calendar.LOANERS[d.loaner] : null
+    return {
+      track: d.track,
+      laps: d.laps,
+      rule: d.rule,
+      loadout: lent ? tidy(calendar.loan(lent, own)) : own,
+    }
   }
 
   function takeRun(raw) {
@@ -106,10 +111,9 @@ export function asks({ store, races, world, clock = Date.now, daily = calendar.d
         const today = dayOf(clock())
         const { daily: day } = m.run
         if (day !== today && !(day === today - 1 && clock() % 864e5 < LATE)) say('day')
-        const { track, laps, rule, parts } = challenge(day)
-        const run = { track, laps, rule, loadout: parts ? tidy(parts) : loadout, inputs }
+        const run = { ...challenge(day, loadout), inputs }
         const result = await drive(run, time)
-        const kept = { ...run, player: player.id, kind: 'daily', track: day, real: track }
+        const kept = { ...run, player: player.id, kind: 'daily', track: day, real: run.track }
         const { rank, before, best } = store.record({ ...kept, time: result.time })
         return { ok: true, rank, before, best }
       }

@@ -34,7 +34,7 @@ CREATE INDEX run_player ON runs(player);
 CREATE TABLE best(
   track INTEGER NOT NULL, kind TEXT NOT NULL, rules INTEGER NOT NULL, span TEXT NOT NULL,
   player INTEGER NOT NULL REFERENCES players ON DELETE CASCADE, time REAL NOT NULL, made INTEGER NOT NULL,
-  run INTEGER, PRIMARY KEY(track, kind, rules, span, player)) WITHOUT ROWID;
+  run INTEGER, rover TEXT, PRIMARY KEY(track, kind, rules, span, player)) WITHOUT ROWID;
 CREATE INDEX best_time ON best(track, kind, rules, span, time, made, player);
 CREATE INDEX best_player ON best(player);
 CREATE INDEX best_run ON best(run);
@@ -192,7 +192,7 @@ export function store(file, { now = Date.now, rules }) {
       if (old?.id === p.id) return byId(p.id)
       if (old) {
         for (const b of all('SELECT * FROM best WHERE player = ?', old.id))
-          put(b.track, b.kind, b.rules, b.span, p.id, b.time, b.made, b.run)
+          put(b.track, b.kind, b.rules, b.span, p.id, b.time, b.made, b.run, b.rover)
         run('UPDATE runs SET player = ? WHERE player = ?', p.id, old.id)
         run('UPDATE circuits SET player = ? WHERE player = ?', p.id, old.id)
         for (const d of all('SELECT * FROM drives WHERE player = ?', old.id))
@@ -240,10 +240,12 @@ export function store(file, { now = Date.now, rules }) {
     if (track > 999) run('UPDATE circuits SET drives = drives + ? WHERE id = ?', count, track)
   }
   /** Keep a time if it is the best of this player here. Returns true when it is. */
-  const put = (track, kind, rule, span, player, time, made, id) =>
+  const put = (track, kind, rule, span, player, time, made, id, rover = null) =>
     run(
-      `INSERT INTO best(track, kind, rules, span, player, time, made, run) VALUES(?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT DO UPDATE SET time = excluded.time, made = excluded.made, run = excluded.run
+      `INSERT INTO best(track, kind, rules, span, player, time, made, run, rover)
+       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT DO UPDATE SET time = excluded.time, made = excluded.made, run = excluded.run,
+       rover = excluded.rover
        WHERE excluded.time < time`,
       track,
       kind,
@@ -253,6 +255,7 @@ export function store(file, { now = Date.now, rules }) {
       time,
       made,
       id,
+      rover,
     ).changes > 0
   // Inputs that no table needs any more.
   const sweep = () =>
@@ -316,7 +319,9 @@ export function store(file, { now = Date.now, rules }) {
         ).lastInsertRowid,
       )
       const spans = kind === 'daily' ? ['a'] : spansOf(at)
-      const kept = spans.map(span => put(track, kind, rules, span, player, time, at, id))
+      const kept = spans.map(span =>
+        put(track, kind, rules, span, player, time, at, id, loadout.kind),
+      )
       if (kept.some(Boolean))
         run(
           `DELETE FROM runs WHERE player = ? AND track = ? AND NOT EXISTS
@@ -334,7 +339,8 @@ export function store(file, { now = Date.now, rules }) {
     })
   }
 
-  const ROW = `b.player AS id, p.tag, p.name, p.skin, b.time, b.made AS "when", b.run AS ghost`
+  const ROW = `b.player AS id, p.tag, p.name, p.skin, b.time, b.made AS "when", b.run AS ghost,
+    b.rover AS kind`
   function board({
     track,
     kind,
@@ -385,8 +391,8 @@ export function store(file, { now = Date.now, rules }) {
       id,
     ) ?? null
 
-  /** The end of an online race. rows: [{ player, place, time, bestLap }], people only. */
-  function finished({ track, laps, whole, rows }) {
+  /** The end of an online race. rows: [{ player, place, time, rover }], people only. */
+  function finished({ track, whole, rows }) {
     return together(() => {
       const at = now()
       // Somebody may have erased their player during the race.
@@ -408,8 +414,7 @@ export function store(file, { now = Date.now, rules }) {
         )
         if (whole && p.time)
           for (const span of spansOf(at))
-            put(track, 'race', rules, span, p.player, p.time, at, null)
-        void laps
+            put(track, 'race', rules, span, p.player, p.time, at, null, p.rover)
         return { player: p.player, before: Math.round(p.rating), after: Math.round(after[k]) }
       })
     })
@@ -419,12 +424,12 @@ export function store(file, { now = Date.now, rules }) {
     const p = byId(id)
     if (!p) return null
     const records = all(
-      `SELECT track, time FROM best WHERE player = ? AND kind = 'lap' AND rules = ? AND span = 'a'
+      `SELECT track, time, rover AS kind FROM best WHERE player = ? AND kind = 'lap' AND rules = ? AND span = 'a'
        ORDER BY track LIMIT 200`,
       id,
       rules,
     )
-      .map(r => ({ track: r.track, rank: rankOf(r.track, 'lap', 'a', id), time: r.time }))
+      .map(r => ({ track: r.track, rank: rankOf(r.track, 'lap', 'a', id), ...r }))
       .sort((a, b) => a.rank - b.rank || a.track - b.track)
     return {
       tag: p.tag,

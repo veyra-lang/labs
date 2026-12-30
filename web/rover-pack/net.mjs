@@ -151,15 +151,19 @@ export function network({
   // ---- a room for the page: the shape of the old client ----
   function client(options) {
     const mine = options
-    owner = mine
     const it = connect()
+    owner = mine
     if (!it) {
       timers.setTimeout(() => {
         if (owner === mine && !pending) mine.onError?.(OFFLINE)
       }, 0)
     } else {
       it.dress({ ...driver(), ...options.player }, !!options.shareDecal)
-      if (!it.live) it.reconnect()
+      // After a break the next try may be a minute away. Try now, but only when
+      // the page has got its client.
+      timers.setTimeout(() => {
+        if (owner === mine && it === main && it.state.status === 'closed') it.reconnect()
+      }, 0)
     }
     const pass = name =>
       function (...args) {
@@ -291,9 +295,8 @@ export function network({
     get room() {
       const s = owner ? main?.state : null
       if (!s?.code) return null
-      const status = { lobby: 'waiting', loading: main.countdown ? 'racing' : 'loading' }
       return {
-        status: status[s.status] ?? s.status,
+        status: s.status === 'lobby' ? 'waiting' : s.status,
         code: s.code,
         private: s.private,
         isHost: s.isHost,

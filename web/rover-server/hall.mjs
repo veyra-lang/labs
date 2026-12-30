@@ -346,7 +346,12 @@ export function hall({
     const field = list(room)
     const { settings } = room
     // Who still looks at the results has not come back to the lobby yet.
-    const status = room.status === 'lobby' && seat && !seat.back ? 'over' : room.status
+    const status =
+      room.status === 'lobby' && seat && !seat.back
+        ? 'over'
+        : room.status === 'racing' && !room.goAt
+          ? 'loading'
+          : room.status
     return {
       op: 'state',
       status,
@@ -694,8 +699,10 @@ export function hall({
     room.race.welcome({ seat: k, to: c.id, from, resume: m.op === 'loaded' })
     if (m.op === 'sync') return
     if (seat) seat.loaded = true
-    if (room.goAt) schedule(room, c)
-    else ripe(room)
+    if (room.goAt) {
+      schedule(room, c)
+      say(c, show(room, c, seat))
+    } else ripe(room)
   }
   function ripe(room) {
     const people = room.field.filter(s => s.line)
@@ -704,6 +711,7 @@ export function hall({
     room.goAt = now() + COUNT
     room.race.go(room.goAt)
     for (const c of [...people.map(s => s.line), ...room.watchers]) schedule(room, c)
+    tell(room) // now it counts down
   }
   const schedule = (room, c) =>
     say(c, {
@@ -736,6 +744,7 @@ export function hall({
           // Who left the race has lost it, whatever the bot did afterwards.
           place: field[r.player].left ? 9 : r.place,
           time: helped.has(r.player) ? 0 : r.time,
+          rover: field[r.player].loadout.kind,
         })),
       })
       for (const a of after) {
@@ -755,6 +764,7 @@ export function hall({
     }
     room.seats = room.seats.filter(s => !s.left)
     if (!room.seats.some(s => s.line)) close(room)
+    else tell(room)
   }
 
   // ---- time ----

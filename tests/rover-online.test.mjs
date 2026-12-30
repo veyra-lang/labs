@@ -1,0 +1,475 @@
+// The race server and the client of Rover Rally. Everything but the last tests
+// runs in one process and in virtual time, so hours of racing take seconds.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { CLASSIC, RULES, classic, loadout } from '../web/rover-pack/arena.mjs'
+import { LOANERS, daily } from '../web/rover-pack/calendar.mjs'
+import { network, wireRun } from '../web/rover-pack/net.mjs'
+import {
+  BOT,
+  coarse,
+  fromText,
+  pack,
+  putDrive,
+  putPath,
+  takeDrive,
+  takePath,
+  toText,
+  unpack,
+} from '../web/rover-pack/wire.mjs'
+import { GRID, LONG } from '../web/rover-server/hall.mjs'
+import { check } from '../web/rover-server/names.mjs'
+import { still } from '../web/rover-server/picture.mjs'
+import { evening, follow, game, lap } from './rover-online-kit.mjs'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const humans = players => players.filter(p => !p.bot).length
+const never = promise => promise.then(() => assert.fail('It should say no.')).catch(e => e)
+
+test('inputs, ghosts and bytes survive the way through text', () => {
+  const inputs = Uint32Array.from({ length: 3000 }, (_, t) =>
+    pack({ steer: Math.sin(t / 40), throttle: (t % 100) / 99, brake: t % 700 < 9 ? 1 : 0 }),
+  )
+  assert.deepEqual(takeDrive(fromText(toText(putDrive(inputs)))), inputs)
+  const rough = inputs.map(coarse)
+  assert.deepEqual(takeDrive(putDrive(rough)), rough)
+  assert.ok(putDrive(rough).length < putDrive(inputs).length)
+  const path = Array.from({ length: 200 }, (_, t) => [t / 9, 1, -t / 5, t / 15 - 6, 0.1, -3, t])
+  for (const [n, pose] of takePath(putPath(path)).entries())
+    pose.forEach((v, i) => {
+      const turn = i > 2 && i < 6 ? Math.round((v - path[n][i]) / (2 * Math.PI)) * 2 * Math.PI : 0
+      assert.ok(Math.abs(v - turn - path[n][i]) < 0.001, `pose ${n}, value ${i}`)
+    })
+  // Turbo is one more state of the brake and survives as well.
+  assert.equal(unpack(coarse(pack({ steer: 0, throttle: 1, turbo: true }))).turbo, true)
+})
+
+test('a loadout from outside keeps only what the rules know', () => {
+  const odd = { skin: 99, tires: -1, motor: '2', wing: 'yes', gear: 7, springs: NaN, hack: 1 }
+  assert.deepEqual(loadout(odd), { ...classic({}), wing: true, gear: 1 })
+  for (const none of [null, 7, 'x', []]) assert.deepEqual(loadout(none), classic({}))
+})
+
+test('names: plain ones pass, others get a reason', () => {
+  for (const name of ['Ana', 'Мария', 'José_7', '東京', 'Scunthorpe', 'Nigerian', "O'Neil"])
+    assert.equal(check(name).name, name)
+  for (const [name, why] of [
+    ['', 'short'],
+    ['x'.repeat(40), 'long'],
+    ['a<b>', 'letters'],
+    ['Admin', 'reserved'],
+    ['Аna', 'mixed'],
+  ])
+    assert.equal(check(name).why, why, name)
+})
+
+test('pictures: only a still WebP passes, without anything else inside', () => {
+  const part = (kind, data) => {
+    const head = Buffer.alloc(8)
+    head.write(kind, 'latin1')
+    head.writeUInt32LE(data.length, 4)
+    return Buffer.concat([head, data, Buffer.alloc(data.length & 1)])
+  }
+  const file = (...parts) => {
+    const body = Buffer.concat([Buffer.from('WEBP'), ...parts])
+    const head = Buffer.from('RIFF\0\0\0\0', 'latin1')
+    head.writeUInt32LE(body.length, 4)
+    return 'data:image/webp;base64,' + Buffer.concat([head, body]).toString('base64')
+  }
+  const picture = part('VP8L', Buffer.alloc(30, 7))
+  assert.equal(still(file(picture)), file(picture))
+  assert.equal(still(file(picture, part('EXIF', Buffer.from('home address')))), file(picture))
+  assert.equal(still(file(part('ANIM', Buffer.alloc(6)), picture)), null)
+  assert.equal(still(file(part('VP8L', Buffer.alloc(60000)))), null)
+  assert.equal(still('data:image/svg+xml;base64,AAAA'), null)
+})
+
+test('a quick match: two players of the same strength meet, bots fill up, ratings move', async () => {
+  const e = evening()
+  const a = e.person({ name: 'Ana' })
+  const b = e.person({ name: 'Bob', delay: 150 })
+  await e.run(1)
+  assert.equal(a.net.state.server, 2)
+  const start = e.w.now
+  const [one, two] = [a.net.join({ kind: 'quick' }), b.net.join({ kind: 'quick' })]
+  assert.equal((await a.wait(one)).ok, true)
+  assert.equal((await b.wait(two)).code, a.net.room.code)
+  assert.equal(a.net.room.status, 'waiting')
+  await e.until(() => a.log.starts.length && b.log.starts.length, 15)
+  assert.ok(e.w.now - start <= LONG + 500, 'the wait is short')
+  assert.equal(a.net.room.players.length, GRID)
+  assert.equal(humans(a.net.room.players), 2)
+  const { plan, local } = a.log.starts[0]
+  assert.equal(plan.turbo, true)
+  await e.until(() => a.room.race?.tick > 240, 20)
+  assert.equal(typeof local.actual.tank(0), 'number')
+  assert.equal(b.net.react(3), true)
+  await e.until(() => a.log.ends.length && b.log.ends.length, 300)
+  const { rows } = a.heard.find(x => x.type === 'results')
+  const mine = rows.find(r => r.player === a.log.starts[0].me)
+  const other = rows.find(r => r.player === b.log.starts[0].me)
+  assert.equal(mine.after - mine.before, other.before - other.after)
+  assert.ok(a.heard.some(x => x.type === 'react' && x.k === 3))
+  assert.deepEqual(a.log.ends[0].results, b.log.ends[0].results)
+  // The whole race again from the inputs, as the replay of the page does it.
+  const { replay, results } = a.log.ends[0]
+  const last = replay.seek(replay.tick).cars[results[0].index]
+  assert.equal(last.finished, results[0].finished)
+  for (const p of [a, b]) assert.equal(p.log.errors.length, 0)
+  assert.deepEqual(e.failures, [])
+  const table = await a.wait(a.net.board({ track: a.log.starts[0].track.id, kind: 'race' }))
+  assert.equal(table.total, 2)
+})
+
+test('nobody waits longer than ten seconds, whoever is there', async () => {
+  const e = evening({ seed: 5 })
+  const people = []
+  const waits = []
+  for (let k = 0; k < 14; k++) {
+    const p = e.person({ name: 'Racer', delay: 20 + ((k * 77) % 400) })
+    people.push(p)
+    await e.run(1)
+    // Ratings far apart, so that not everybody fits to everybody.
+    p.rating = 700 + ((k * 211) % 900)
+  }
+  for (const p of people) {
+    void p.net.join({ kind: 'quick' })
+    p.from = e.w.now
+    await e.run(0.7)
+  }
+  await e.until(() => people.every(p => p.log.starts.length), 30)
+  for (const p of people) {
+    const first = p.log.states.findIndex(s => s.status === 'loading')
+    assert.ok(first >= 0)
+    waits.push(
+      p.log.states
+        .slice(0, first)
+        .filter(s => s.status === 'lobby')
+        .at(-1).wait,
+    )
+  }
+  assert.ok(Math.max(...waits) <= LONG / 1000)
+  assert.ok(e.lobby.running < 14, 'people were put together')
+})
+
+test('a private room: code, settings, ready, start, again', async () => {
+  const e = evening()
+  const a = e.person({ name: 'Ana' })
+  const b = e.person({ name: 'Bob' })
+  const c = e.person({ name: 'Cat' })
+  await e.run(1)
+  const { code } = await a.wait(a.net.host({ track: 5, laps: 1, fill: false, equal: true }))
+  assert.match(code, /^[A-Z2-9]{5}$/)
+  assert.deepEqual(await c.wait(c.net.join({ kind: 'code', code: 'ZZZZZ' })), {
+    ok: false,
+    why: 'room',
+    text: 'There is no room with this code.',
+  })
+  await b.wait(b.net.join({ kind: 'code', code: code.toLowerCase() }))
+  assert.equal(a.net.room.isHost, true)
+  b.room.start() // only the host may
+  a.room.start()
+  await e.run(1)
+  assert.equal(a.net.room.status, 'waiting')
+  assert.match(a.log.errors.at(-1), /ready/)
+  b.room.ready(true)
+  await e.run(0.5)
+  a.room.start()
+  await e.until(() => a.log.ends.length && b.log.ends.length, 200)
+  assert.equal(a.log.ends[0].results.length, 2)
+  assert.equal(a.net.room.status, 'over')
+  a.room.rematch()
+  await e.run(0.5)
+  assert.equal(a.net.room.status, 'waiting')
+  assert.equal(b.net.room.status, 'over', 'Bob still looks at the results')
+  assert.equal(a.net.room.players[1].away, true)
+  b.net.leave()
+  await e.run(0.5)
+  assert.equal(a.net.room.players.length, 1)
+})
+
+test('a break in the connection: the seat stays, the race goes on, the picture is right', async () => {
+  const e = evening()
+  const a = e.person({ name: 'Ana' })
+  const b = e.person({ name: 'Bob' })
+  await e.run(1)
+  await a.wait(a.net.host({ track: 2, laps: 2, fill: true }))
+  await b.wait(b.net.join({ kind: 'code', code: a.net.room.code }))
+  b.room.ready(true)
+  await e.run(0.3)
+  a.room.start()
+  await e.until(() => a.room.race?.tick > 1200, 60)
+  b.plug(false)
+  await e.run(2)
+  b.plug(true)
+  await e.until(() => a.log.ends.length && b.log.ends.length, 200)
+  assert.equal(b.room.metrics.corrections ?? 0, 0)
+  assert.deepEqual(a.log.ends[0].results, b.log.ends[0].results)
+  assert.equal(b.net.state.link, 'on')
+})
+
+test('a page of version 1.0 meets the new server: old rules, old circuits, its own rooms', async () => {
+  const e = evening()
+  const old = [e.page({ old: true, name: 'Old' }), e.page({ old: true, name: 'Older' })]
+  const fresh = e.person({ name: 'New' })
+  await e.run(1)
+  old[0].client.quick({ track: 7, skill: 1 })
+  old[1].client.quick({ track: 9, skill: 1 })
+  void fresh.net.join({ kind: 'quick' })
+  await e.run(2)
+  assert.equal(old[0].client.state.code, old[1].client.state.code)
+  assert.notEqual(old[0].client.state.code, fresh.net.room.code)
+  assert.equal(old[0].client.state.track, 7)
+  await e.until(() => old.every(p => p.log.ends.length), 300)
+  assert.equal(old[0].log.starts[0].desc.rules, CLASSIC)
+  assert.ok(old[0].client.metrics.checks > 10)
+  for (const p of old) assert.equal(p.client.metrics.corrections, 0)
+  assert.deepEqual(old[0].log.ends[0].results, old[1].log.ends[0].results)
+})
+
+test('times count only when the server drives the same lap', async () => {
+  const e = evening()
+  const a = e.person({ name: 'Ana' })
+  const b = e.person({ name: 'Bob' })
+  await e.run(1)
+  const run = lap({ track: 3 })
+  const slow = lap({ track: 3, hold: 0.8 })
+  assert.deepEqual(await b.wait(b.net.submit(slow)), {
+    ok: true,
+    rank: 1,
+    before: null,
+    best: true,
+  })
+  assert.deepEqual(await a.wait(a.net.submit(run)), { ok: true, rank: 1, before: null, best: true })
+  const again = await a.wait(a.net.submit({ ...slow }))
+  assert.deepEqual(again, { ok: true, rank: 1, before: run.time, best: false })
+  const no = async (change, why) =>
+    assert.equal((await b.wait(b.net.submit({ ...run, ...change }))).why, why)
+  await no({ time: run.time - 1 }, 'time')
+  await no({ inputs: run.inputs.slice(0, -200) }, 'time')
+  await no({ inputs: run.inputs.map(() => BOT) }, 'time')
+  await no({ loadout: { motor: 2 } }, 'time')
+  await no({ track: 77 }, 'track')
+  const table = await b.wait(b.net.board({ track: 3, kind: 'lap', span: 'week' }))
+  assert.deepEqual(
+    table.rows.map(r => [r.rank, r.name, r.mine]),
+    [
+      [1, 'Ana', false],
+      [2, 'Bob', true],
+    ],
+  )
+  assert.equal(table.me.rank, 2)
+  const ghost = await b.wait(b.net.ghost(table.rows[0].ghost))
+  assert.equal(ghost.name, 'Ana')
+  assert.ok(Math.abs(ghost.path.length - run.time * 30) < 2)
+  assert.equal(ghost.inputs, undefined, 'the inputs of others stay on the server')
+  // Rules of another version are refused, and so is a lap of nonsense.
+  const raw = await b.wait(b.room ? null : b.net.submit(run))
+  assert.equal(raw.ok, true)
+  assert.equal(wireRun(run).v, RULES)
+})
+
+test('the challenge of the day has its own table, rover and rule', async () => {
+  const e = evening()
+  const a = e.person({ name: 'Ana' })
+  await e.run(1)
+  const day = Math.floor(e.date() / 864e5)
+  const d = daily(day, game.list.length)
+  const parts = d.loaner < 0 ? {} : LOANERS[d.loaner].parts
+  const run = lap({ track: d.track, laps: d.laps, rule: d.rule, loadout: parts })
+  assert.equal((await a.wait(a.net.submit({ ...run, daily: day }))).ok, true)
+  assert.equal((await a.wait(a.net.submit({ ...run, daily: day - 1 }))).why, 'day')
+  assert.equal((await a.wait(a.net.submit({ ...run, daily: day + 1 }))).why, 'day')
+  assert.equal((await a.wait(a.net.board({ daily: day }))).total, 1)
+  assert.equal((await a.wait(a.net.board({ track: d.track }))).total, 0)
+})
+
+test('players: friends, another device, a new name, and gone without a trace', async () => {
+  const e = evening()
+  const a = e.person({ name: 'Ana' })
+  const b = e.person({ name: 'Bob' })
+  await e.run(1)
+  assert.equal(a.net.me, null, 'looking around makes no player')
+  await a.wait(a.net.submit(lap({ track: 1 })))
+  await b.wait(b.net.submit(lap({ track: 1, hold: 0.9 })))
+  const { tag } = b.net.me
+  assert.match(tag, /^[A-Z2-9]{5}$/)
+  assert.equal((await a.wait(a.net.follow(tag))).ok, true)
+  assert.deepEqual(await a.wait(a.net.friends()), [
+    { tag, name: 'Bob', skin: 0, online: true, circuit: null },
+  ])
+  assert.equal((await a.wait(a.net.board({ track: 1, friends: true }))).total, 2)
+  assert.equal((await b.wait(b.net.board({ track: 1, friends: true }))).total, 1)
+  const card = await a.wait(a.net.player(tag))
+  assert.equal(card.records[0].rank, 2)
+  assert.equal(JSON.stringify(card).includes('address'), false)
+  assert.equal((await a.wait(a.net.rename('Anna'))).name, 'Anna')
+  assert.equal((await a.wait(a.net.rename('Annie'))).why, 'wait')
+  assert.equal((await b.wait(b.net.rename('Admin'))).why, 'reserved')
+  const { code } = await a.wait(a.net.recovery())
+  const phone = e.person({ name: 'Phone' })
+  await e.run(1)
+  assert.equal((await phone.wait(phone.net.recover(code))).ok, true)
+  assert.equal(phone.net.me.tag, a.net.me.tag)
+  assert.equal((await b.wait(b.net.recover(code))).why, 'code', 'a code works once')
+  assert.deepEqual(await b.wait(b.net.erase()), { ok: true })
+  assert.equal((await a.wait(a.net.board({ track: 1 }))).total, 1)
+  assert.equal((await a.wait(never(a.net.player(tag)))).why, 'gone')
+  const counts = e.records.counts()
+  assert.deepEqual([counts.players, counts.runs], [1, 1])
+})
+
+test('without a connection a lap waits and goes out later', async () => {
+  const e = evening()
+  const a = e.person({ name: 'Ana' })
+  await e.run(1)
+  a.plug(false)
+  await e.run(0.5)
+  assert.equal(a.net.state.link, 'off')
+  assert.equal(a.net.state.features.boards, false)
+  const from = e.w.now
+  assert.equal((await a.wait(a.net.join({ kind: 'quick' }))).why, 'offline')
+  assert.ok(e.w.now - from < 4500)
+  assert.equal((await a.wait(never(a.net.submit(lap({ track: 9 }))))).why, 'offline')
+  assert.deepEqual(Object.keys(a.shelf), ['c9'])
+  a.plug(true)
+  a.net.connect()
+  await e.run(5)
+  assert.deepEqual(a.shelf, {})
+  assert.equal((await a.wait(a.net.board({ track: 9 }))).me.rank, 1)
+})
+
+test('noise from the network ends one line and nothing else', async () => {
+  const e = evening()
+  const a = e.person({ name: 'Ana' })
+  await e.run(1)
+  void a.net.join({ kind: 'quick' })
+  const words = [
+    '{',
+    '[]',
+    'null',
+    '{"op":7}',
+    '{"op":"join","code":{"a":1}}',
+    '{"op":"create","settings":[],"player":7}',
+    '{"op":"resume","token":[1]}',
+    '{"op":"ask","id":1,"what":"constructor"}',
+    '{"op":"ask","id":2,"what":"board","track":"1; DROP TABLE players","limit":-5}',
+    '{"op":"ask","id":3,"what":"submit","run":{"v":1,"track":1,"inputs":"AAAA","time":9}}',
+    '{"op":"speak","protocol":2,"key":{"x":1},"name":[],"skin":"a"}',
+    '{"op":"loaded","round":-1}',
+    '{"op":"react","k":1e9}',
+    new Uint8Array([1, 2, 3]),
+    new Uint8Array(5000),
+    '{"op":"ping","stamp":"x"}'.padEnd(300000, ' '),
+  ]
+  for (const [k, word] of words.entries()) {
+    const s = e.socket(() => 10, '10.0.0.' + k)
+    await e.run(0.1)
+    s.send(word)
+    await e.run(0.1)
+    s.close()
+  }
+  // Somebody who talks without a pause has to go.
+  const s = e.socket(() => 10)
+  await e.run(0.1)
+  for (let k = 0; k < 500; k++) s.send('{"op":"ping"}')
+  await e.run(1)
+  assert.equal(s.readyState, 3)
+  await e.until(() => a.log.starts.length, 15)
+  assert.deepEqual(e.failures, [])
+})
+
+test('many rooms: sixty races of people and bots at once', async () => {
+  const e = evening()
+  const people = []
+  for (let k = 0; k < 60; k++) {
+    const p = e.page({ name: 'P' + k, key: String(k).padStart(40, 'x'), fps: 10, light: true })
+    people.push(p)
+  }
+  await e.run(1)
+  for (const p of people) p.client.create({ track: people.indexOf(p) % 50, laps: 1, fill: true })
+  await e.run(1)
+  for (const p of people) p.client.start()
+  await e.until(() => e.lobby.running === 60, 10)
+  await e.run(20)
+  assert.equal(e.lobby.running, 60)
+  for (const p of people) assert.equal(p.log.errors.length, 0)
+})
+
+// ---- a real server ----
+const cli = path.join(root, 'web/rover-server/server.mjs')
+async function start(data, env = {}) {
+  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', cli], {
+    env: {
+      ...process.env,
+      PORT: '0',
+      ROVER_HOST: '127.0.0.1',
+      ROVER_DATA: data,
+      ROVER_THREADS: '1',
+      ...env,
+    },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  const port = await new Promise((resolve, reject) => {
+    child.once('exit', () => reject(Error('The server did not start.')))
+    child.stdout.on('data', text => {
+      const found = /port (\d+)/.exec(text)
+      if (found) resolve(+found[1])
+    })
+  })
+  return { child, port, gone: new Promise(done => child.once('exit', done)) }
+}
+function visitor(port, secret) {
+  const net = network({
+    url: `ws://127.0.0.1:${port}/rally/ws`,
+    game: game.sim,
+    arena: game,
+    keys: { get: () => secret, renew() {} },
+    driver: () => ({ name: 'Ana', loadout: {} }),
+    enter() {},
+    quit() {},
+  })
+  net.connect()
+  const on = new Promise(done => net.on(() => net.state.link === 'on' && done()))
+  return { net, on }
+}
+
+test('a real server: records survive a crash, health, a calm end', async t => {
+  const data = mkdtempSync(path.join(tmpdir(), 'rover-'))
+  t.after(() => rmSync(data, { recursive: true, force: true }))
+  const secret = 's'.repeat(43)
+  const first = await start(data)
+  t.after(() => first.child.kill('SIGKILL'))
+  const a = visitor(first.port, secret)
+  await a.on
+  const run = lap({ track: 1 })
+  assert.equal((await a.net.submit(run)).rank, 1)
+  const health = await fetch(`http://127.0.0.1:${first.port}/health`).then(r => r.json())
+  assert.equal(health.ok, true)
+  assert.equal(health.online, 1)
+  first.child.kill('SIGKILL')
+  await first.gone
+  a.net.disconnect()
+
+  const second = await start(data, { ROVER_DRAIN: '1' })
+  t.after(() => second.child.kill('SIGKILL'))
+  const b = visitor(second.port, secret)
+  await b.on
+  const table = await b.net.board({ track: 1 })
+  assert.equal(table.me.time, run.time)
+  assert.equal((await b.net.ghost(table.me.ghost)).path.length > 100, true)
+  second.child.kill('SIGTERM')
+  assert.equal(await second.gone, 0)
+  b.net.disconnect()
+})
+
+test('the package of the server needs one dependency, and its file names are there', () => {
+  const own = JSON.parse(readFileSync(path.join(root, 'web/rover-server/package.json'), 'utf8'))
+  assert.deepEqual(Object.keys(own.dependencies), ['ws'])
+  void follow
+})

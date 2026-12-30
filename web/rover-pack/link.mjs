@@ -437,6 +437,7 @@ export function link({
     if (!r || r.ended || r.id !== message.round) return
     r.ended = true
     r.play.settle(LIMIT)
+    state = { ...state, status: 'over' }
     if (message.rows) onEvent({ type: 'results', rows: message.rows })
     onEnd({
       results: message.results,
@@ -536,6 +537,7 @@ export function link({
         if (race.protocol === 2) race.clock.go(m.at)
         else race.clock.go(now() + m.delay - Math.min(250, rtt * 0.5))
         race.start = true
+        if (state.status === 'loading') show({ ...state, status: 'racing' })
         break
       case 'end':
         end(m)
