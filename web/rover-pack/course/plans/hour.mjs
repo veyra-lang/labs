@@ -347,8 +347,8 @@ hour[3] = {
     ['9<-6', 5],
   ],
   items: [
-    ['steps', '1>+4', 16, { count: 15, lane: 1.4, side: 1 }],
-    ['steps', '1>+31', 14, { count: 8, lane: 1.4, side: -1 }],
+    ['steps', '1>+4', 16, { count: 18, lane: 1.4, side: 1 }],
+    ['steps', '1>+31', 14, { count: 11, lane: 1.4, side: -1 }],
     ['halfpipe', '3>+3', 78, { height: 1.2 }],
     ['camber', '9<', 14, { slope: 0.12, side: 1 }],
     ['rhythm', 22, 18, { count: 4, height: 0.45 }],
@@ -593,6 +593,7 @@ hour[7] = {
     ['ledge', '1>+12', 14, { height: 0.6 }],
     ['ledge', '1>+28', 14, { height: 0.7 }],
     ['bowl', '2<', 40, { height: 1.8, side: 1 }],
+    ['patch', '2>+15', 28, { ground: 6, d: -1.2, width: 5.6 }],
     ['narrow', '4>+12', 16, { bridge: 2.2, d: 0.3, depth: 2, lane: 1.4, side: -1, by: 6 }],
     ['wind', '4>+8', 30, { force: 2.5, period: 6, side: 1 }],
     ['camber', '5<-2', 16, { slope: 0.12, side: -1 }],

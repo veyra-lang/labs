@@ -60,6 +60,31 @@ export function plain(ctx, s, colour) {
   cover(ctx, s)
 }
 
+/**
+ * Where a number `h` high at `x` fits on the flat part of the side. Bodies with round
+ * corners say with `free` where that is. First it gets smaller, to 80 % at most, and
+ * keeps its inner edge; then it moves inwards.
+ */
+export function fitNumber({ free, face }, x, h, length = 2) {
+  if (!free) return { x, h }
+  const [z0, z1] = face.left
+  const [lo, hi] = free.map(z => ((z - z0) / (z1 - z0)) * 758 - 379)
+  const wide = (length * 66 - 6) / 100 + 0.2 // with the slant
+  const over = x + (wide * h) / 2 > hi ? 1 : x - (wide * h) / 2 < lo ? -1 : 0
+  if (!over) return { x, h }
+  const inner = x - (over * wide * h) / 2
+  const room = over > 0 ? hi - inner : inner - lo
+  const size = Math.min(h, (hi - lo) / wide, Math.max(h * 0.8, room / wide))
+  const half = (wide * size) / 2
+  return { x: Math.min(hi - half, Math.max(lo + half, inner + over * half)), h: size }
+}
+/** `ground`: an edge in this colour when the number had to leave its place in the drawing. */
+function sideNumber(c, s, n, x, y, h, fill, turn, ground) {
+  const at = fitNumber(s.shell, x, h, n.length)
+  const edge = at.x === x ? undefined : ground
+  digits(c, n, at.x, y, at.h, fill, { slant: 0.2 * turn, turn, edge, line: 34 })
+}
+
 // The number on the dark cover below the wall.
 const COVER = [
   '#edff00',
@@ -129,7 +154,7 @@ const draw = [
       }
       // The same bars, quiet, on the black nose.
       poly(c, ACID, -640, -224, SEAM, -224, SEAM, -212, -640, -212)
-      digits(c, n, 226, -356, 178, INK, { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, 226, -356, 178, INK, turn)
     })
     back(ctx, s, c => {
       for (const m of flanks(s, jets))
@@ -176,7 +201,7 @@ const draw = [
         -640,
         -488,
       )
-      digits(c, n, 236, -379, 118, INK, { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, 236, -379, 118, INK, turn)
     })
     back(ctx, s, c => {
       for (const m of flanks(s, jets))
@@ -225,7 +250,7 @@ const draw = [
         for (let j = 0; j < 4; j++)
           if ((i + j) % 2 === 0)
             poly(c, white, ...at(i, j), ...at(i + 1, j), ...at(i + 1, j + 1), ...at(i, j + 1))
-      digits(c, n, -52, -388, 128, white, { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, -52, -388, 128, white, turn, blue)
       for (let i = 0; i < 24; i++)
         for (let j = 0; j < 2; j++)
           if ((i + j) % 2)
@@ -280,7 +305,7 @@ const draw = [
     contours(ctx, s)
     belt(ctx, s, (c, turn) => {
       halo(c, 238, -372, 205, 1.25, acid)
-      digits(c, n, 238, -368, 190, INK, { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, 238, -368, 190, INK, turn)
     })
     const rear = rearNumber(s, 3, jets)
     if (rear?.wall) back(ctx, s, c => halo(c, rear.x, rear.y - 2, rear.h, 1.5, acid))
@@ -300,7 +325,7 @@ const draw = [
       }
       poly(c, '#0c111a', 700, -600, 330, -600, 300, -330, 470, -300, 700, -420)
       poly(c, rust, -640, -224, -180, -224, SEAM, -212, SEAM, -200, -640, -212)
-      digits(c, n, 268, -366, 132, cream, { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, 268, -366, 132, cream, turn)
     })
     back(ctx, s, c => {
       poly(c, teal, -300, -600, 300, -600, 300, -100, -300, -100)
@@ -369,7 +394,7 @@ const draw = [
       }
       poly(c, '#ff9a3c', -640, -226, SEAM, -226, SEAM, -219, -640, -219)
       poly(c, '#ff4f4f', -640, -212, SEAM, -212, SEAM, -207, -640, -207)
-      digits(c, n, 272, -412, 132, '#fff1de', { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, 272, -412, 132, '#fff1de', turn)
     })
     back(ctx, s, c => {
       poly(c, plum, -300, -600, 300, -600, 300, -100, -300, -100)
@@ -470,7 +495,7 @@ const draw = [
         ],
         dark,
       )
-      digits(c, n, 224, -398, 146, dark, { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, 224, -398, 146, dark, turn)
       for (let i = 0; i < 9; i++) pine(c, '#0e5a48', -590 + i * 50, -204, 46 + (i % 3) * 16)
       poly(c, '#0e5a48', -640, -206, SEAM, -206, SEAM, -196, -640, -196)
     })
@@ -558,7 +583,7 @@ const draw = [
           -54 + i * 84,
           -196,
         )
-      digits(c, n, 256, -424, 138, cream, { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, 256, -424, 138, cream, turn)
       poly(c, fire, -640, -224, SEAM, -224, SEAM, -215, -640, -215)
     })
     back(ctx, s, c => {

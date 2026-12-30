@@ -347,7 +347,7 @@ SIX.seams = (() => {
  * Any other body, from its painted box: { x, y: [bottom, top], z: [nose, tail] }
  * in metres. Slopes are fine. `round` is the usual radius of its edges.
  */
-export function boxShell(name, { x, y, z, round = 0.05, dark = [] }) {
+export function boxShell(name, { x, y, z, round = 0.05, dark = [], free = null }) {
   const [y0, y1, z0, z1] = [y[0], y[1], z[0], z[1]]
   const face = {
     left: [z0, z1, y0, y1],
@@ -406,6 +406,7 @@ export function boxShell(name, { x, y, z, round = 0.05, dark = [] }) {
     name,
     span,
     face,
+    free,
     dark,
     ...layout(span),
     partOf: (f, i) => ({ 1: 'tub', 2: 'lid', 3: 'plate' })[f[i + 3]] ?? null,

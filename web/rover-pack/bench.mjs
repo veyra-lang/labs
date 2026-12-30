@@ -387,7 +387,7 @@ export function bench(host, pack) {
     const note =
       kind === 'trail' && !own().build.turbine
         ? 'It shows while the turbo burns. This rover has no turbine yet.'
-        : kind === 'horn'
+        : kind === 'horn' && !matchMedia('(pointer: coarse)').matches
           ? 'Press H in a race.'
           : ''
     $('.bench-info').innerHTML =
@@ -621,7 +621,9 @@ export function bench(host, pack) {
       const low = page === 'upgrades' && last.group === 'body'
       return page === 'upgrades'
         ? { x: wide > 1.92 ? 0.455 : rows || low ? 0.48 : 0.47, y: rows ? 0.39 : 0.42, zoom: 0.88 }
-        : { x: 0.46, y: rows ? 0.4 : 0.42, zoom: 1 }
+        : page === 'repair'
+          ? { x: 0.44, y: 0.44, zoom: 0.88 }
+          : { x: 0.46, y: rows ? 0.4 : 0.42, zoom: 1 }
     })
     pack.pit.ticker(() => {
       if (!run) return false
@@ -727,6 +729,7 @@ export function bench(host, pack) {
     e => e.target.matches?.('.bench-lines, .bench-steps') && edges(e.target),
     { capture: true, passive: true },
   )
+  addEventListener('resize', () => page && all('.bench-lines, .bench-steps').forEach(edges))
   ui.addEventListener('click', e => (tapped = e.detail > 0), true)
   // With arrow keys or a controller the selection follows the focus.
   ui.addEventListener('focusin', e => {

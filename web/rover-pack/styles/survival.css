@@ -193,3 +193,7 @@
     animation: none;
   }
 }
+.share:has(:disabled) {
+  opacity: 0.45;
+  cursor: default;
+}

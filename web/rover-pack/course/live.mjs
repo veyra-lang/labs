@@ -17,8 +17,9 @@ const HZ = 120
 const DT = 1 / HZ
 const FALL = 84 // ticks in the water before a rover is put back
 // fallen since (ticks), element, number of falls, water at the wheels; of the driver: ticks
-// of backing off that are left, number of tries at one place, the place
-const FIELDS = 7
+// of backing off that are left, number of tries at one place, the place, ticks until it may
+// back off from a wall again
+const FIELDS = 8
 const SOLIDS = 48
 const ROUND = 0.27 // a rover is two circles ...
 const HALF = 0.13 // ... this far before and behind its middle
@@ -389,6 +390,8 @@ export function live(race, track, options = {}) {
     place,
     /** 0 dry, 1 deep in the water, for sound and spray. */
     wet: i => state[i * FIELDS + 3],
+    /** For a test: metres per second along the careful and the bold way. */
+    plan: i => drive?.plan(i),
     fallen: i => state[i * FIELDS] > 0,
     falls: i => state[i * FIELDS + 2],
     get tick() {

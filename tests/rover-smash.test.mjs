@@ -1,7 +1,7 @@
 // Things that break and the damage of rovers: web/rover-pack/yard.mjs, wreck.mjs, props.mjs.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { KINDS, autoProps, prop, tidyProps } from '../web/rover-pack/props.mjs'
+import { KINDS, autoProps, prop, tidyProps, yardOf } from '../web/rover-pack/props.mjs'
 import { ASLEEP, EVERY, GONE, yard } from '../web/rover-pack/yard.mjs'
 import { PIECES, price, tidy, wreck } from '../web/rover-pack/wreck.mjs'
 import { FLIERS, dents } from '../web/rover-pack/damage.mjs'
@@ -9,6 +9,8 @@ import { strike } from '../web/rover-pack/bangs.mjs'
 import { winter } from '../web/rover-pack/winter.mjs'
 import { tuned } from '../web/rover-pack/race.mjs'
 import { withYard } from '../web/rover-pack/smash.mjs'
+import { circuit } from '../web/rover-pack/course/index.mjs'
+import { prepare } from '../web/rover-pack/course/pilot.mjs'
 
 const LENGTH = 240
 const ring = {
@@ -186,6 +188,28 @@ test('automatic things stand at the edge, leave the middle free and are the same
   }
   const track = winter()
   assert.ok(tidyProps(track.props, track).length > 10)
+})
+
+test('every circuit of the game has about thirty things or more, and all ways round stay free', () => {
+  for (let id = 0; id < 50; id += 3) {
+    const track = circuit(id)
+    const list = yardOf(track)
+    assert.ok(list.length >= 27 && list.length <= 60, `circuit ${id}: ${list.length} things`)
+    assert.deepEqual(yardOf(track), list)
+    // What the notes of the circuit name is still there.
+    const same = p => q => q.s === p.s && q.d === p.d
+    const own = tidyProps(track.props, track)
+    for (const p of own) assert.ok(list.some(same(p)))
+    const added = list.filter(p => !own.some(same(p)))
+    for (const p of added)
+      for (const way of prepare(track)) {
+        const d = way.d[Math.floor(p.s / way.step) % way.count]
+        assert.ok(Math.abs(p.d - d) > 0.4, `circuit ${id}: ${p.kind} at ${p.s.toFixed(1)}`)
+      }
+  }
+  // A circuit that somebody made keeps exactly what was put there.
+  const mine = { ...circuit(3), plan: { ...circuit(3).plan, fill: undefined }, autoProps: false }
+  assert.equal(yardOf(mine).length, tidyProps(mine.props, mine).length)
 })
 
 test('damage: a hard hit from the front dents the nose and takes off what is loose', () => {

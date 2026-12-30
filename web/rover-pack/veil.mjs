@@ -73,9 +73,36 @@ const POINTS = [3, 1]
 const METRES = [1.35, 1.7]
 const SECONDS = 0.2
 
+// The camera after the finish stands in front of the rover and beside it, 1 right or -1 left.
+const STAND = { ahead: 1.81, beside: 1.09, up: 0.58 }
+const ROVER = { w: 0.3, h: 0.7, l: 0.47 }
+/** The side from which no other rover hides `car`; `usual` if it is free, or if both are equally bad. */
+export function freeSide(car, others, usual) {
+  const s = Math.sin(car.yaw)
+  const c = Math.cos(car.yaw)
+  const look = side => {
+    const eye = {
+      x: car.x + s * STAND.ahead + c * STAND.beside * side,
+      y: car.y + STAND.up,
+      z: car.z - c * STAND.ahead + s * STAND.beside * side,
+    }
+    let free = 9
+    for (const o of others) {
+      const far = gap(eye, o, ROVER)
+      if (far > 4) continue
+      // In the way: the farther from the camera, the smaller it is on the picture.
+      if (far < 0.5 || hidden(eye, car, o, ROVER)) free = Math.min(free, far)
+    }
+    return free
+  }
+  return look(usual) >= look(-usual) ? usual : -usual
+}
+
 export function veil(host, pack) {
   const { T } = host
   const left = []
+  let field = []
+  let side = 0
   let eye = null
   let car = null
   let mine = -1
@@ -87,8 +114,20 @@ export function veil(host, pack) {
       cam === 0 && cars[me] && race && !race.results && !race.watch && !(race.countdown > 3.02)
     eye = on ? camera.position : null
     car = cars[me]
+    field = cars
     mine = me
     return out
+  }
+
+  /** Decided once when the view begins, then kept: the camera does not jump. */
+  pack.side = (rover, begins, usual) => {
+    if (begins || !side)
+      side = freeSide(
+        rover,
+        field.filter((_, i) => i !== mine),
+        usual,
+      )
+    return side
   }
 
   pack.veil = {
