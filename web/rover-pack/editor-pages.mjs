@@ -142,6 +142,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
       : '<p class="quiet">Nobody has published a circuit yet.</p>'
     maps()
   }
+  const drivesOf = n => ((n = Number(n) || 0) === 1 ? '1 drive' : n + ' drives')
   const rowsOf = rows =>
     rows
       .map(r =>
@@ -149,7 +150,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
           'world:' + Number(r.id),
           'w' + Number(r.id),
           nameOf(r.name),
-          `<em>${esc(nameOf(r.by?.name, 16))}</em>${r.best?.time > 0 ? time(+r.best.time) : ''}<small>${Number(r.drives) || 0} drives</small>`,
+          `<em>${esc(nameOf(r.by?.name, 16))}</em>${r.best?.time > 0 ? time(+r.best.time) : ''}<small>${drivesOf(r.drives)}</small>`,
         ),
       )
       .join('')
@@ -457,9 +458,11 @@ export function pages(host, pack, { shelf, drives, desk }) {
       { ok: false, text: 'No answer. Try again later.' },
       { plan, run },
     )
-    if (node.isConnected) node.disabled = !!got.ok
+    if (node.isConnected) node.disabled = false
     if (got.ok) {
       shelf.published(record, Number(got.id))
+      node.dataset.act = 'share-undo'
+      node.textContent = 'Take it back'
       say('Published. Everybody can drive it.')
     } else say(got.problems?.[0]?.text ?? got.text ?? 'It did not work.')
   }
