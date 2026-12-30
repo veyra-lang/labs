@@ -344,10 +344,11 @@ const shapes = {
       high: 0.6 + Math.max(e.leftHill, e.rightHill) * 0.5,
       island: true,
     })
+    solids.push(nose(1.05, () => e.d, (e.width / 2) * taper(1) * 0.78, solids[0].high))
     return {
       f,
       solids,
-      bars: [{ from: 0.4, to: e.length - 0.4, a: e.d - e.width / 2, b: e.d + e.width / 2 }],
+      bars: [{ from: 0.2, to: e.length - 0.4, a: e.d - e.width / 2, b: e.d + e.width / 2 }],
       marks: [{ kind: 'nose', q: 1, d: e.d, wide: e.width }],
     }
   },
@@ -358,23 +359,30 @@ const shapes = {
       q: (k + 0.5) * pitch,
       side: k % 2 ? -e.first : e.first,
     }))
+    // They stand at an angle: who hits one is led to its free end.
+    const slant = 0.55
+    const half = (e.reach + 0.4) / 2 / cos(slant)
+    const tip = half * cos(slant) + 0.4 * sin(slant)
     return {
       f: null,
       solids: list.map(b => ({
         q: b.q,
-        d: w => b.side * (w + 0.4 - (e.reach + 0.4) / 2),
-        across: (e.reach + 0.4) / 2,
-        along: 0.45,
+        d: w => b.side * (w - e.reach + tip),
+        across: half,
+        along: 0.4,
+        turn: b.side * slant,
         low: -0.4,
         high: 0.75,
         look: 'block',
       })),
-      bars: list.map(b => ({
-        from: b.q - 0.75,
-        to: b.q + 0.75,
-        wall: b.side,
-        reach: e.reach,
-      })),
+      bars: list.flatMap(b =>
+        [-0.66, 0, 0.66].map(t => ({
+          from: b.q + (t - 0.33) * half * sin(slant) - 0.6,
+          to: b.q + (t + 0.33) * half * sin(slant) + 0.6,
+          wall: b.side,
+          reach: e.reach - (0.67 - t) * half * cos(slant),
+        })),
+      ),
     }
   },
 
@@ -390,8 +398,9 @@ const shapes = {
       solids: list.map(p => ({
         q: p.q,
         d: () => p.d,
-        across: half,
-        along: half,
+        across: half * 0.84,
+        along: half * 0.84,
+        turn: TAU / 8,
         low: -0.4,
         high: 1.2,
         look: 'post',
@@ -654,8 +663,21 @@ function chain(c) {
     }
   })
 }
-const rail = (from, to, at, half, high) =>
-  chain({ from, to, at, half, low: -0.5, high, look: 'rail' })
+/** A post that stands on its edge: who runs into it slides off to one side. */
+const nose = (q, d, half, high) => ({
+  q,
+  d,
+  across: half,
+  along: half,
+  turn: TAU / 8,
+  low: -0.5,
+  high,
+  look: 'nose',
+})
+const rail = (from, to, at, half, high) => [
+  nose(from, at, 0.15, high + 0.08),
+  ...chain({ from, to, at, half, low: -0.5, high, look: 'rail' }),
+]
 /** Drivers prefer the calm lane when the rest costs more. */
 const aside = (e, cost) => ({ from: 0, to: e.length, wall: -e.side, open: e.lane, cost })
 

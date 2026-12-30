@@ -236,6 +236,22 @@ export function works(T, W, n) {
         8,
       )
     },
+    /** The tip of a rail or an island. */
+    nose(b, out) {
+      const c = middle(b)
+      const [w, high] = [b.hx * 2, b.y1 - b.y0]
+      out.box(c, w, high, w, b.yaw, ORANGE)
+      for (const y of [0.1, 0.34])
+        out.box(vec(c.x, b.y1 - y, c.z), w + 0.02, 0.11, w + 0.02, b.yaw, WHITE)
+      n.batch('light', c).box(
+        vec(c.x, b.y1 + 0.05, c.z),
+        w * 0.6,
+        0.09,
+        w * 0.6,
+        b.yaw,
+        tone(0xffb060, 2.4),
+      )
+    },
     '': () => {},
   }
 

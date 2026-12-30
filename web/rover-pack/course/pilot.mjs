@@ -23,7 +23,8 @@ export const FEEL = {
   top: 1.15, // top speed for each m/s of kit.free
 }
 
-const EARLY = 3.6 // metres before a lane where drivers are in line with it
+const EARLY = 4.4 // metres before an obstacle where drivers are in line with it
+const SOON = 14 // the same for a way that is closed to one side for long: choose early
 
 const hash = (a, b, c) => {
   let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 7, 668265263) ^ Math.imul(c + 13, 2147483647)
@@ -56,7 +57,7 @@ function across(l, q, w, bold, early = 0) {
     if (!a.lane) continue
     const cut = a.side * (w - a.lane)
     // From the rail on there is no way between the lane and the ramp.
-    if (q > 0.6 - early && q < a.far + 1.3) {
+    if (q > 0.6 - (early && SOON) && q < a.far + 1.3) {
       if (bold) shut.push(a.side > 0 ? [cut - 0.1, 99] : [-99, cut + 0.1])
       else shut.push(a.side > 0 ? [-99, cut] : [cut, 99])
     }
@@ -78,7 +79,7 @@ function way(track, bold) {
     const slow = []
     const real = [] // closed here, not only soon
     for (const l of track.shapes) {
-      const q = around(s - l.s + EARLY, track.length) - EARLY
+      const q = around(s - l.s + SOON, track.length) - SOON
       if (q > l.length + step) continue
       const at = q > -step ? clamp(q, 0, l.length) : q
       const a = across(l, at, w, bold, EARLY)
@@ -547,7 +548,8 @@ export function pilots(track, race, options = {}) {
       const same = Math.abs(wrap(s - memo(i, 2))) < 3
       memo(i, 1, same ? memo(i, 1) + 1 : 1)
       memo(i, 2, s)
-      memo(i, 0, 80)
+      // Every try backs off further, to have room for the turn.
+      memo(i, 0, 40 + 45 * memo(i, 1))
       if (memo(i, 1) > 3) {
         memo(i, 0, 0)
         memo(i, 1, 0)

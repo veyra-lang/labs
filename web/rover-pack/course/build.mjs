@@ -184,13 +184,19 @@ export function build(plan) {
       d,
       x: p.x + cos(p.yaw) * d,
       z: p.z + sin(p.yaw) * d,
-      yaw: p.yaw + lean,
+      yaw: p.yaw + lean + (b.turn ?? 0),
       hx: b.across,
       hz: b.along,
       y0: base + b.low,
       y1: base + b.high,
       look: b.look ?? (b.island ? 'island' : b.hidden ? '' : 'block'),
     }
+  }
+  // The middle of an element, where a moving one stands: the simulation and the page use it.
+  for (const [no, l] of shapes.entries()) {
+    l.no = no
+    l.frame = sample(l.s + l.length / 2)
+    l.base = at(l.frame.s)
   }
   const solids = shapes.flatMap((l, item) => (l.solids ?? []).map(b => block(b, l, item)))
 
