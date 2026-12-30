@@ -44,6 +44,9 @@ void main() {
     v.xy += q;
     // Fade out just above the ground: no hard line where smoke meets the road.
     high = p.y+(vec4(q,0.0,0.0)*viewMatrix).y-drift.y;
+    // A cloud right in front of the camera would only cost time and hide the road.
+    paint.a *= smoothstep(0.25,0.85,-v.z);
+    if(paint.a<0.002) { gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
   }
   gl_Position = projectionMatrix*v;
 }`
