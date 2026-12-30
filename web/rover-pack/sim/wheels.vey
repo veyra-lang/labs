@@ -12,6 +12,8 @@ const FREE = 1.16
 
 fn damper(v: real, c: real, bend: real) -> real = c * v / (1.0 + abs(v) / bend)
 
+const ROLL = 1.15 // half the track over the height of the centre of mass
+
 // Forces of all wheels of a rover on this part of a tick.
 fn roll(c: int) {
     let m = 1.0 / axes[c].im
@@ -45,6 +47,10 @@ fn roll(c: int) {
     let full = FULL * shape[c].travel
     let s0 = body[c].s
     look(s0)
+    // A tall kind would fall over in every fast corner. Its springs are built so
+    // that a corner pushes higher up. A hit or a bad landing can still roll it.
+    let low = shape[c].spanX / ROLL
+    let rise = .75 * max(0.0, shape[c].heavy - low)
     let top = -1000.0
     var best = top
     var touching = 0
@@ -181,7 +187,8 @@ fn roll(c: int) {
             pull = fx
             let drag = load * (rubber[c * 9 + on].drag * DEEP[on] + kit[c].drag) *
                 clamp(vf * 3.5, -1.0, 1.0)
-            press(c, r, add(scale(n, load), add(scale(f, fx - drag), scale(q, fy))))
+            press(c, r, add(scale(n, load), scale(f, fx - drag)))
+            press(c, more(r, u, rise), scale(q, fy))
             let show = sat((abs(slip) + .8 * abs(vs)) / (1.3 + .25 * abs(vf)))
             wheel[k].slip = show
             sliding += show
