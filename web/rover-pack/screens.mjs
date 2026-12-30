@@ -240,7 +240,7 @@ export function screens(host, pack) {
           ['In the air', s.air.toFixed(1) + ' s'],
           ['Overtakes', num(s.pass)],
           ['Best chain', num(s.chain)],
-          ['Golden nuts', nutsOf(p) + ' / 150'],
+          ['Kefir', nutsOf(p) + ' / ' + host.list.length * 3],
         ]
           .map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`)
           .join('')}</div>

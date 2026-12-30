@@ -1,1 +1,4 @@
 /* The winter circuit and the things to pick up. */
+.roll-nav[hidden] {
+  display: none;
+}
