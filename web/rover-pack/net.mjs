@@ -138,7 +138,7 @@ export function network({
           void laps
           const actual = u.play.ahead
           if (actual.weather) plan.weather = actual.weather
-          u = { ...u, plan: { ...plan, mode: 'online' }, local: { actual } }
+          u = { ...u, plan: { ...plan, mode: 'online' }, local: { actual, hits: u.play.hits } }
         }
         // The page keeps circuits. This one may still have the sky of another race.
         u.track.sky = u.desc.sky ?? null

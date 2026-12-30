@@ -62,19 +62,28 @@ export function loadout(raw) {
   return out
 }
 
-/** Equal parts for everybody in a room; looks stay. An area may put its parts into SAME. */
+/**
+ * Equal parts for everybody in a room; looks stay. An area may put its parts into
+ * SAME: a value, or a function that knows the circuit.
+ */
 export const SAME = {}
 const LOOKS = ['skin', 'kind', 'type', 'paint']
-export const equal = from =>
+export const equal = (from, track) =>
   loadout({
-    ...SAME,
+    ...Object.fromEntries(
+      Object.entries(SAME).map(([k, v]) => [k, typeof v === 'function' ? v(track) : v]),
+    ),
     ...Object.fromEntries(LOOKS.filter(k => from[k] !== undefined).map(k => [k, from[k]])),
   })
 
 // Rivals of the game, as in its own races. An area may dress them further.
 const NAMES = ['Juno', 'Kit', 'Ollie', 'Sol', 'Max', 'Lia', 'Bex']
-export const RIVALS = [] // functions (loadout, { region, skill, k, seed }) -> loadout
-export function rival({ region, skill, k, seed = 0, old = false }) {
+// Functions (loadout, about) -> loadout. `about` is what rival() got:
+//   k      1 for the first bot, 2 for the next ...
+//   track  the circuit
+//   mine   the loadout of the player whom they should match; missing = good parts
+export const RIVALS = []
+export function rival({ region, skill, k, seed = 0, old = false, track, mine }) {
   const tires = region === 3 || region === 5 ? 2 : region === 1 || region === 2 ? 1 : 0
   const skin = (seed + k) % 8
   let parts = classic({
@@ -84,14 +93,18 @@ export function rival({ region, skill, k, seed = 0, old = false }) {
     motor: skill === 2 && k % 2 ? 2 : 0,
     guard: skin === 2,
   })
-  if (!old) for (const dress of RIVALS) parts = dress(parts, { region, skill, k, seed })
+  if (!old)
+    for (const dress of RIVALS) parts = dress(parts, { region, skill, k, seed, track, mine })
   return { name: NAMES[(seed + k) % NAMES.length], loadout: parts }
 }
 
 /** The rovers of a race against bots that the server can drive again: the own one first. */
-export const grid = ({ own, region, skill, seed, count }) => [
+export const grid = ({ own, track, skill, seed, count }) => [
   own,
-  ...Array.from({ length: count - 1 }, (_, k) => rival({ region, skill, k: k + 1, seed }).loadout),
+  ...Array.from(
+    { length: count - 1 },
+    (_, k) => rival({ region: track.region, skill, k: k + 1, seed, track }).loadout,
+  ),
 ]
 
 /** The description of a lap or a run against the clock: one rover, standing start. */
@@ -127,17 +140,19 @@ export const trial = ({
  * build    makes a circuit from the plan of a player, when the editor is there
  */
 export function arena({ sim, wasm, old = null, build = null }) {
-  const plans = new Map()
+  // The last circuits stay: things, weather and maps hang on the same object.
+  const roads = new Map()
   function track(desc) {
     if (desc.rules === CLASSIC) return (old ?? sim).So(desc.track)
-    if (!desc.plan) return sim.So(desc.track)
-    if (!build) throw Error('This version cannot build circuits of players.')
-    const key = JSON.stringify(desc.plan)
-    if (!plans.has(key)) {
-      if (plans.size > 7) plans.delete(plans.keys().next().value)
-      plans.set(key, build(desc.plan))
-    }
-    return plans.get(key)
+    const key = desc.plan ? JSON.stringify(desc.plan) : desc.track
+    let road = roads.get(key)
+    if (road) roads.delete(key)
+    else if (!desc.plan) road = sim.So(desc.track)
+    else if (build) road = build(desc.plan)
+    else throw Error('This version cannot build circuits of players.')
+    if (roads.size > 11) roads.delete(roads.keys().next().value)
+    roads.set(key, road)
+    return road
   }
 
   /** `me`: whose moves are heard. It changes nothing in the race itself. */
@@ -172,9 +187,8 @@ export function arena({ sim, wasm, old = null, build = null }) {
   function* driving(run, { path = false } = {}) {
     const desc = trial(run)
     const { skill, seed } = desc
-    const { region } = track(desc)
     if (run.count > 1)
-      desc.players = grid({ own: run.loadout, region, skill, seed, count: run.count })
+      desc.players = grid({ own: run.loadout, track: track(desc), skill, seed, count: run.count })
     const it = race(desc)
     const [car] = it.cars
     const line = []
@@ -187,6 +201,8 @@ export function arena({ sim, wasm, old = null, build = null }) {
       if (word === BOT) return null
       list[0] = unpack(word, input)
       it.step(list)
+      it.harm?.events() // Nobody listens.
+      it.harm?.struck()
       if (path && it.tick % 4 === 0)
         line.push([car.x, car.y, car.z, car.yaw, car.pitch, car.roll, car.progress])
       if (it.tick % HZ === 0) yield it.tick
@@ -204,6 +220,8 @@ export function arena({ sim, wasm, old = null, build = null }) {
     track,
     race,
     driving,
+    /** The loadouts of a race against bots that counts: { track, own, skill, seed, count }. */
+    grid: about => grid({ ...about, track: track(about) }),
     /** { time, bestLap, ticks, path } or null when the run does not finish. */
     drive: (run, options) => finish(driving(run, options)),
   }
