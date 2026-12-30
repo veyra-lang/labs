@@ -103,7 +103,7 @@ garden[1] = {
     ['4<-6', 0],
   ],
   items: [
-    ['split', '2>+1', 15, { width: 1.8, leftHill: 0.7 }],
+    ['split', '2>+1', 15, { width: 1.8, d: 0.35, leftHill: 0.7 }],
     ['ledge', '4<-20', 10, { height: 0.5 }],
     ['camber', '5<', 12, { slope: 0.12, side: -1 }],
   ],
