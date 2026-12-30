@@ -103,6 +103,45 @@ const fluorescent = `
     if(chase>.5)colour=mix(colour,vec3(.044,.075,.104),haze*.62);
     gl_FragColor=vec4(colour,1.);
   }`
+// A tall figure that never comes into focus. It is only light and noise.
+const figure = `
+  varying vec2 uv0;
+  varying float far;
+  void main(){
+    uv0=uv;
+    vec4 eye=modelViewMatrix*vec4(position,1.);
+    far=-eye.z;
+    gl_Position=projectionMatrix*eye;
+  }`
+const shade = `
+  uniform float t,near;
+  varying vec2 uv0;
+  varying float far;
+  float hash(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
+  float bar(vec2 p,vec2 a,vec2 b,float r){
+    vec2 d=b-a;float k=clamp(dot(p-a,d)/dot(d,d),0.,1.);
+    return length(p-a-d*k)-r;
+  }
+  void main(){
+    vec2 p=(uv0-vec2(.5,0.))*vec2(1.,2.3);
+    float row=floor(uv0.y*90.);
+    p.x+=(hash(vec2(row,floor(t*14.)))-.5)*(.02+.05*near);
+    float sway=.02*sin(t*1.3);
+    float d=length((p-vec2(sway,2.03))*vec2(1.25,1.))-.125;
+    d=min(d,bar(p,vec2(sway,1.86),vec2(0.,1.02),.115-.03*p.y*.4));
+    d=min(d,bar(p,vec2(-.13,1.72),vec2(-.2-.02*sin(t),.82),.035));
+    d=min(d,bar(p,vec2(.13,1.72),vec2(.2+.02*sin(t*1.2),.78),.035));
+    d=min(d,bar(p,vec2(-.055,1.05),vec2(-.08,.03),.05));
+    d=min(d,bar(p,vec2(.055,1.05),vec2(.08,.03),.05));
+    float body=1.-smoothstep(-.012,.02,d);
+    float eyes=smoothstep(.028,.012,length((p-vec2(sway-.045,2.05))*vec2(1.,1.4)))
+      +smoothstep(.028,.012,length((p-vec2(sway+.045,2.05))*vec2(1.,1.4)));
+    float halo=(1.-smoothstep(0.,.2,d))*.4;
+    float alpha=max(body,halo);
+    if(alpha<.02)discard;
+    vec3 c=vec3(.012,.012,.02)+eyes*vec3(1.,.93,.74)*(1.1+.3*sin(t*9.));
+    gl_FragColor=vec4(c,max(alpha,eyes));
+  }`
 const screenVertex = `
   varying vec2 uv0;
   void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}
@@ -110,7 +149,7 @@ const screenVertex = `
 const playback = `
   varying vec2 uv0;
   uniform sampler2D footage;
-  uniform float t,noise,shift,fade;
+  uniform float t,noise,shift,fade,gloom,fright;
   float grain(vec2 p){
     vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
     q+=dot(q,q.yzx+33.33);
@@ -138,6 +177,10 @@ const playback = `
     colour+=noise*(scan+grit*.092+roll*.025)+shift*(damage*.22+grit*.2);
     colour=clamp((colour-.32)*(1.+.098*noise)+.32,0.,1.);
     colour*=1.-dist*(.56+.43*noise);
+    // A weak battery closes the picture and lets the light stutter.
+    float stutter=1.-gloom*(.22+.4*step(.86,grain(vec2(tick,7.))));
+    colour*=stutter*mix(1.,1.-smoothstep(.02,.24,dist),gloom*.82);
+    colour=mix(colour,vec3(.62,.05,.03)*(.4+dist*3.),fright*.5);
     colour=mix(colour,vec3(.94,1.,.9),fade);
     gl_FragColor=vec4(colour,1.);
   }
@@ -189,6 +232,9 @@ export function camera(app) {
     noise: { value: 1 },
     shift: { value: 0 },
     fade: { value: 0 },
+    gloom: { value: 0 },
+    fright: { value: 0 },
+    near: { value: 0 },
   }
   const mat = new R.Program({
     vertexShader: architecture,
@@ -214,6 +260,20 @@ export function camera(app) {
     chalk = new R.Mesh(new R.Geometry(), mat)
   const erase = new R.Mesh(new R.Geometry(), mat)
   scene.add(floor, chalk, erase)
+  const shape = R.plane(1.05, 2.42)
+  const ghost = new R.Mesh(
+    shape,
+    new R.Program({
+      vertexShader: figure,
+      fragmentShader: shade,
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      side: 'both',
+    }),
+  )
+  ghost.visible = false
+  scene.add(ghost)
   function signal() {
     erase.geometry.dispose()
     const data = buildErase(app)
@@ -273,6 +333,15 @@ export function camera(app) {
     uniforms.noise.value = view.vhs ? 1 : 0
     uniforms.shift.value = view.shift
     uniforms.fade.value = view.fade
+    uniforms.gloom.value = view.gloom ?? 0
+    uniforms.fright.value = view.fright ?? 0
+    const at = view.ghost
+    ghost.visible = !!at
+    if (at) {
+      ghost.position.set(at.x, 1.21, at.z)
+      ghost.rotation.set(0, Math.atan2(view.x - at.x, view.z - at.z), 0)
+      uniforms.near.value = at.near
+    }
     renderer.setRenderTarget(target)
     renderer.render(scene, lens)
     renderer.setRenderTarget(null)

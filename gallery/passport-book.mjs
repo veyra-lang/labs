@@ -96,6 +96,8 @@ export const games = {
     tone: '#fff1a7',
     line: 'Find three tapes and the lift.',
     campaign,
+    daily: 'Daily floors',
+    rush: 'Night shift',
     glyph: 'M3 3h18v18H3zM8 3v9h5M13 8v8H8M17 8v13M17 12h4',
   },
   deep: {
@@ -189,6 +191,7 @@ export const tasks = [
   moment('bridge', 'three', 'Earn three stars on a site', { event: 'won', stars: 3, to: campaign }),
   moment('frost', 'tenwaves', 'Hold ten waves of the Long winter', { to: '?rush=1' }),
   moment('chess', 'eight', 'Solve eight in a row in Mate rush', { to: '?rush=1' }),
+  moment('maze', 'thirdfloor', 'Clear floor 3 of the Night shift', { to: '?rush=1' }),
   moment('runes', 'pair', 'Win two duels', { event: 'won', times: 2 }),
   moment('silk', 'chain', 'Make 12 releases on cue in a row', { to: '?rush=1' }),
 ]

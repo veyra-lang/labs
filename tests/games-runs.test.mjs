@@ -7,6 +7,7 @@ import { gallerySource } from '../tools/lib/gallery-source.mjs'
 import { dailySeed, firstDay } from '../gallery/passport.mjs'
 import { medalFor } from '../gallery/run.mjs'
 import { rankFor, reward, vespersMarks, windowSeed, clock } from '../gallery/glass/vespers.mjs'
+import { shiftMarks, dailyMarks as floorMarks, dailyFloors } from '../gallery/maze/shift.mjs'
 import { position, dailyCount } from '../gallery/chess/rush.mjs'
 import { dailyHours, dailyMarks, expressMarks } from '../gallery/rail/night.mjs'
 import {
@@ -188,4 +189,65 @@ test('Chess: every rush position is legal and has exactly one mating move', () =
         }
       }
   assert.ok(seen.size > 270, 'positions repeat: ' + seen.size)
+})
+
+// Walks by the signal meter alone: turns back when the signal grows weaker.
+function listener(e, get, seed, floors, think = 0) {
+  e.shiftOpen(seed)
+  let state = seed,
+    dark = false
+  const act = turn => {
+    const time = (turn === 0 ? 0.285 : 0.3) + think
+    e.shiftStep(turn)
+    if (think) for (let k = 0; k < 6; k++) if (e.shiftTick(time / 6, 1) & 1) dark = true
+  }
+  while (get('shiftFloor') <= floors && !dark) {
+    let tried = new Set(),
+      stage = 0
+    while (!get('won') && !dark) {
+      if (stage !== get('found')) {
+        stage = get('found')
+        tried = new Set()
+      }
+      const was = get('remaining'),
+        door = turn => get('here') * 4 + ((get('facing') + turn) & 3)
+      const open = [0, 3, 1, 2].filter(turn => e.passage(turn)),
+        fresh = open.filter(turn => !tried.has(door(turn)))
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+      if (state & 0x10000) fresh.sort((x, y) => (x === 0 ? 0 : y - x))
+      const turn = fresh.length ? fresh[0] : open[0]
+      tried.add(door(turn))
+      if (turn) act(turn)
+      act(0)
+      if (stage === get('found') && !get('won') && get('remaining') > was) {
+        act(2)
+        act(0)
+      }
+    }
+    if (get('shiftFloor') === floors) break
+    if (!dark) e.shiftNext()
+  }
+  return get(think ? 'shiftTapes' : 'shiftSteps')
+}
+test('Backstage: the signal meter alone earns medals on the daily floors and the night shift', () => {
+  const { e, get } = open('maze')
+  let gold = 0
+  for (let day = 20817; day < 20831; day++) {
+    const seed = dailySeed('maze', day),
+      marks = floorMarks(e.shiftWalk(seed, dailyFloors)),
+      steps = listener(e, get, seed, dailyFloors)
+    assert.ok(steps <= marks[1], `day ${day}: ${steps} steps, silver ${marks[1]}`)
+    if (steps <= marks[2]) gold++
+  }
+  assert.ok(gold >= 1 && gold <= 10, 'gold on ' + gold + ' of 14 days')
+  const quick = [],
+    slow = []
+  for (let seed = 1; seed <= 12; seed++) {
+    quick.push(listener(e, get, seed * 991, 60, 0.15))
+    slow.push(listener(e, get, seed * 991, 60, 0.5))
+  }
+  const middle = list => list.sort((x, y) => x - y)[6]
+  assert.ok(middle(slow) >= shiftMarks[0], 'slow ' + slow)
+  assert.ok(middle(quick) >= shiftMarks[1], 'quick ' + quick)
+  assert.ok(quick.at(-1) >= shiftMarks[2], 'best ' + quick.at(-1))
 })

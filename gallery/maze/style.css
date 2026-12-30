@@ -1166,3 +1166,135 @@
 .maze #cutTitle {
   padding-bottom: 2px;
 }
+.nightShift #flipTape,
+.nightShift #tapes {
+  visibility: hidden;
+}
+#shiftHud {
+  position: absolute;
+  top: clamp(56px, 7.4vh, 74px);
+  right: clamp(16px, 4.2vw, 80px);
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+  color: #fff3c6;
+  font: 500 15px Plex;
+  text-shadow: 0 1px 3px #000a;
+}
+#battery {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 21px;
+}
+#battery svg {
+  width: 52px;
+  height: 25px;
+}
+#battery.low {
+  color: #ff7a5c;
+  animation: lowBattery 0.7s steps(2) infinite;
+}
+@keyframes lowBattery {
+  50% {
+    opacity: 0.45;
+  }
+}
+#signalMeter {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+#signalMeter span {
+  margin-right: 7px;
+}
+#signalMeter i {
+  width: 6px;
+  height: 6px;
+  background: #fff3c638;
+}
+#signalMeter i.on {
+  background: #ffe28a;
+  box-shadow: 0 0 7px #ffd35a99;
+}
+#signalMeter i:nth-of-type(2) {
+  height: 8px;
+}
+#signalMeter i:nth-of-type(3) {
+  height: 10px;
+}
+#signalMeter i:nth-of-type(4) {
+  height: 12px;
+}
+#signalMeter i:nth-of-type(5) {
+  height: 14px;
+}
+#signalMeter i:nth-of-type(6) {
+  height: 16px;
+}
+#signalMeter i:nth-of-type(7) {
+  height: 18px;
+}
+#signalMeter i:nth-of-type(8) {
+  height: 20px;
+}
+#shiftFlash {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  opacity: 0;
+  color: #fff6d2;
+  font: 700 clamp(22px, 3.2vw, 44px) Plex;
+  text-align: center;
+  text-shadow:
+    2px 0 #ff5a4a66,
+    -2px 0 #4ad0ff66;
+  transform: translateX(-50%);
+  pointer-events: none;
+  width: 100%;
+  padding: 0.5em 5vw;
+  background: linear-gradient(90deg, #0000, #0d0b06d9 22%, #0d0b06d9 78%, #0000);
+}
+#shiftFlash.go {
+  animation: shiftFlash 2s both;
+}
+#shiftFlash[data-tone='bad'] {
+  color: #ff9a84;
+}
+#shiftFlash[data-tone='good'] {
+  color: #d9ffcf;
+}
+@keyframes shiftFlash {
+  0% {
+    opacity: 0;
+    letter-spacing: 0.3em;
+  }
+  12%,
+  70% {
+    opacity: 1;
+    letter-spacing: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #battery.low {
+    animation: none;
+  }
+}
+@media (max-width: 695px) {
+  #shiftHud {
+    top: 22px;
+    right: 16px;
+    grid-auto-flow: column;
+    align-items: center;
+    gap: 14px;
+  }
+  #signalMeter span {
+    display: none;
+  }
+  #battery svg {
+    width: 42px;
+  }
+}

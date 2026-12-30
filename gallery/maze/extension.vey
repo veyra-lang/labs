@@ -1,0 +1,154 @@
+// The night shift. Floors follow one another, the lamp has a battery and
+// something else walks the corridors. The floors, the tapes and the shifting
+// walls are those of the first game. A seed picks which floors come next.
+state shiftSeed = 1
+state shiftFloor = 0
+state shiftTapes = 0
+state shiftSteps = 0
+state shiftBest = 0
+state battery = .0
+state watcher = -1
+state watcherFrom = -1
+state watcherWait = .0
+state watcherPace = 1.0
+state caughtBy = 0
+state shiftGain = 0
+
+pub fn shiftCode(seed: int, floor: int) -> int {
+    let mixed = (seed ^ floor * 7919) * 48271 + floor * 193
+    return ((mixed ^ (mixed >>> 13)) & 0x7fffffff) % 10000
+}
+
+pub fn shiftOpen(seed: int) {
+    shiftSeed = max(1, seed)
+    shiftFloor = 0
+    shiftTapes, shiftSteps = 0, 0
+    battery = 90.0
+    caughtBy = 0
+    shiftNext()
+}
+
+pub fn tapeGain() -> int = max(7, 21 - shiftFloor)
+
+pub fn liftGain() -> int = max(10, 34 - 2 * shiftFloor)
+
+fn farRoom() -> int {
+    var best = here
+    for i in 0..rooms {
+        if distance[i] > distance[best] {
+            best = i
+        }
+    }
+    return best
+}
+
+pub fn shiftNext() {
+    shiftFloor += 1
+    start(shiftCode(shiftSeed, shiftFloor), 8)
+    watcher, watcherFrom = -1, -1
+    // The first floor is quiet. From the second one you are not alone.
+    if shiftFloor > 1 {
+        watcher = farRoom()
+        watcherFrom = watcher
+    }
+    watcherPace = max(.85, 2.3 - .12 * real(shiftFloor))
+    watcherWait = watcherPace + 3.0
+}
+
+// The same step as always, with the battery and the shift counted in.
+pub fn shiftStep(action: int) -> int {
+    let had = found
+    let moved = step(action)
+    shiftGain = 0
+    if moved > 0 && action == 0 {
+        shiftSteps += 1
+    }
+    if found > had {
+        shiftTapes += 1
+        shiftGain = tapeGain()
+        battery = min(99.0, battery + real(shiftGain))
+    }
+    if won {
+        shiftGain = liftGain()
+        battery = min(99.0, battery + real(shiftGain))
+    }
+    return moved
+}
+
+pub fn watcherNear() -> int = watcher < 0 || distance[watcher] < 0 ? 99 : distance[watcher]
+
+// 1 the lamp went out, 2 the watcher reached you, 4 it took a step.
+pub fn shiftTick(dt: real, drain: real) -> int {
+    if won || battery <= .0 {
+        return 0
+    }
+    var news = 0
+    battery = max(.0, battery - dt * drain)
+    if battery <= .0 {
+        return 1
+    }
+    if watcher < 0 {
+        return 0
+    }
+    if watcher == here {
+        caughtBy += 1
+        battery = max(1.0, battery - 20.0)
+        watcher = farRoom()
+        watcherFrom = watcher
+        watcherWait = watcherPace + 4.0
+        return 2
+    }
+    watcherWait -= dt
+    if watcherWait <= .0 {
+        watcherWait = watcherPace
+        watcherFrom = watcher
+        for d in 0..4 {
+            if available(watcher, d) && distance[neighbour(watcher, d)] < distance[watcher] {
+                watcher = neighbour(watcher, d)
+                break
+            }
+        }
+        news = 4
+    }
+    return news
+}
+
+// The shortest guided walk of several floors, tape after nearest tape.
+pub fn shiftWalk(seed: int, floors: int) -> int {
+    shiftOpen(seed)
+    repeat floors {
+        repeat 4000 {
+            if won {
+                break
+            }
+            shiftStep(hint())
+        }
+        if !won {
+            return -1
+        }
+        shiftNext()
+    }
+    return shiftSteps
+}
+
+test "a guided walk brings all tapes of three floors to the lift" {
+    let walk = shiftWalk(77, 3)
+    assert walk > 60 && walk < 300
+    assert shiftTapes == 9 && shiftFloor == 4
+    assert watcher >= 0 && watcherNear() > 4
+}
+
+test "the watcher walks to a player who stands still and takes battery" {
+    shiftOpen(9)
+    shiftNext()
+    let far = watcherNear()
+    var met = 0
+    repeat 6000 {
+        let news = shiftTick(1.0 / 60.0, .1)
+        if news == 2 {
+            met += 1
+            break
+        }
+    }
+    assert far > 6 && met == 1 && battery > .0 && watcherNear() > 4
+}

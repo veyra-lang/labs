@@ -82,6 +82,7 @@ test('passport: tasks pay once and all three add a sweep', () => {
     for (let i = 0; i < (t.times ?? 1); i++)
       paid += apply(page, firstDay, t.game, t.event, {
         id: t.feat,
+        stars: t.stars,
         mode: t.mode ?? 'any',
         medal: t.medal,
       }).tasks.length

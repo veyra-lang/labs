@@ -4,6 +4,8 @@ import { camera } from './camera.mjs'
 import { centre } from './architecture.mjs'
 import { mapPage } from './notebook.mjs'
 import { panel, editDesk, roomCode, personalBest } from './deck.mjs'
+import { nightShift } from './shift.mjs'
+import { tones } from '../tones.mjs'
 import { pad, saveCanvas } from '../paint.mjs'
 
 const quarter = Math.PI / 2
@@ -134,6 +136,11 @@ export default async function make(app) {
   const hud = $('direction'),
     arrows = ['↑', '→', '↓', '←']
   const lens = camera(app)
+  const shift = nightShift(app)
+  const hum = tones.bed('ballast', { wave: 'sawtooth', pitch: 100, hz: 240, q: 1.2 }),
+    hiss = tones.bed('tapehiss', { type: 'highpass', hz: 3200, rate: 0.9 })
+  if (shift) document.body.classList.add('nightShift')
+  let stalk = null
   let code = 1987,
     size = 8,
     vhs = !reduced,
@@ -169,7 +176,13 @@ export default async function make(app) {
     join,
   )
   const blocked = () =>
-    paused || menu.open || editing.desk.open || get('cutting') || get('won') || get('failed')
+    paused ||
+    shift?.over ||
+    menu.open ||
+    editing.desk.open ||
+    get('cutting') ||
+    get('won') ||
+    get('failed')
   const escape = () => get('budget') > 0
   const locate = () => (seeking && e.masterHint() >= 0 ? e.masterHint() : e.hint())
   const position = (i, face) => {
@@ -199,6 +212,7 @@ export default async function make(app) {
       text = e.canRewind() ? 'Cut off. Rewind to the last fork.' : 'The tape ran out.'
     else if (escape() && e.atRisk(0))
       text = e.canRewind() ? 'No exit that way. Turn or rewind.' : 'No exit that way. Turn back.'
+    else if (shift?.warning) text = shift.warning
     else if (notice && expiry > 0) text = notice
     else if (route) {
       const h = locate()
@@ -333,6 +347,11 @@ export default async function make(app) {
     cam.hidden = !!complete
     $('evacuation').hidden = !complete
     dirty = true
+    if (complete && shift) {
+      cam.hidden = false
+      $('evacuation').hidden = true
+      return
+    }
     if (complete) {
       if (assignment) $('evacuation').hidden = true
       else receipt()
@@ -351,6 +370,9 @@ export default async function make(app) {
         : n
           ? 'Recover the remaining tapes'
           : 'Find three tapes and return to the lift'
+    if (shift) {
+      $('objective').textContent = shift.goal
+    }
     if (assignment) {
       const wanted = e.wanted(),
         booth = get('inkRoom')
@@ -402,6 +424,11 @@ export default async function make(app) {
       e.caseFile(assignment)
       code = get('floorCode')
       size = get('size')
+    } else if (shift) {
+      shift.open()
+      code = get('floorCode')
+      size = 8
+      side = false
     } else if (side) e.deadAir(code, size)
     else e.start(code, size)
     seeking = false
@@ -419,6 +446,7 @@ export default async function make(app) {
     tilt = 0
     trouble = 0
     route = assignment > 0 && assignment <= 10
+    stalk = null
     assists = 0
     repeat = 0
     pose = current()
@@ -432,13 +460,15 @@ export default async function make(app) {
       return
     }
     const from = current(),
-      step = e.step(d)
+      step = shift ? shift.step(d, route) : e.step(d)
     if (!step) {
+      tones.note(95, { dur: 0.12, gain: 0.2, to: 60, wet: 0.2 })
       trouble = 0.24
       tell('Wall ahead. Turn to find a passage.', 1)
       return
     }
     if (route && d === 0) assists++
+    footfall(d, step)
     recording = true
     tilt = 0
     notice = ''
@@ -461,6 +491,37 @@ export default async function make(app) {
     repeat = 0.36
     sync()
   }
+  // Carpet under a shoe, a tape in its case and the bell of the lift.
+  function footfall(d, step) {
+    const left = get('steps') % 2 ? 0.25 : -0.25
+    if (d === 0) {
+      tones.noise({ dur: 0.1, gain: 0.12, from: 300, to: 120, q: 0.7, pan: left, wet: 0.7 })
+      tones.note(74, { dur: 0.09, gain: 0.14, to: 48, pan: left, wet: 0.5 })
+    } else
+      tones.noise({ dur: 0.16, gain: 0.05, from: 700, to: 1200, q: 0.6, pan: d === 1 ? 0.5 : -0.5 })
+    if (step === 2) {
+      tones.note(1900, { type: 'square', dur: 0.03, gain: 0.06 })
+      tones.note(1300, { type: 'square', dur: 0.05, gain: 0.07, after: 0.08 })
+      tones.noise({ dur: 0.9, gain: 0.12, attack: 0.2, from: 200, to: 90, after: 0.12, wet: 0.9 })
+      if (!shift) tones.play('coin')
+    }
+    if (step === 3) tones.note(880, { dur: 1.2, gain: 0.16, wet: 1 })
+  }
+  // The watcher glides between rooms. The picture never shows it jump.
+  function haunt(dt) {
+    const room = get('watcher')
+    if (room < 0) {
+      stalk = null
+      return
+    }
+    const [x, z] = centre(room, get('size'))
+    if (!stalk || Math.hypot(stalk.x - x, stalk.z - z) > 9) stalk = { x, z, near: 0 }
+    const reach = Math.hypot(x - stalk.x, z - stalk.z),
+      go = Math.min(1, (dt * 4.2) / Math.max(0.01, reach))
+    stalk.x += (x - stalk.x) * go
+    stalk.z += (z - stalk.z) * go
+    stalk.near = shift.dread
+  }
   function finishMove() {
     const { step, d } = motion
     motion = null
@@ -480,6 +541,13 @@ export default async function make(app) {
     } else if (step === 3) {
       pose.yaw = Math.PI
       lens.rebuild(true)
+      if (shift?.lift()) {
+        code = get('floorCode')
+        route = false
+        stalk = null
+        pose = current()
+        lens.rebuild()
+      }
     } else if (escape() && d === 0) {
       if (step !== 5) lens.signal()
       if (step === 5) tell('Back ' + get('rewound') + ' steps. Choose a new way.', 2)
@@ -549,6 +617,7 @@ export default async function make(app) {
   }
   function mark() {
     if (motion || blocked()) return
+    tones.noise({ dur: 0.22, gain: 0.1, from: 2600, to: 1700, q: 1.4 })
     const booth = assignment && get('here') === get('inkRoom')
     const n = e.mark()
     lens.ink()
@@ -672,6 +741,22 @@ export default async function make(app) {
     if (k === 'KeyV') $('vhs').click()
   }
   function update(dt) {
+    const still = paused || menu.open || editing.desk.open
+    hum.set(still ? 0 : 0.012 + 0.004 * Math.sin(time * 1.7))
+    hiss.set(still ? 0 : (vhs ? 0.006 : 0.002) + 0.05 * (shift?.dread ?? 0) ** 2)
+    if (shift && !still && !motion?.path) {
+      const news = get('won') ? 0 : shift.tick(dt, route)
+      haunt(dt)
+      if (news) {
+        dirty = true
+        direction()
+      }
+      if (news & 2) {
+        route = false
+        stalk = null
+        sync()
+      }
+    }
     if (
       paused ||
       menu.open ||
@@ -754,7 +839,7 @@ export default async function make(app) {
     const u = motion ? Math.min(1, motion.age / motion.duration) : 0
     const arc = reduced ? 0 : Math.sin(u * Math.PI)
     const dip = tilt ? Math.sin((tilt / 1.32) * Math.PI) ** 0.72 : 0
-    const shift = motion?.step === 2 ? arc : motion?.step === 5 ? arc * 0.61 : 0
+    const tear = vhs ? (motion?.step === 2 ? arc : motion?.step === 5 ? arc * 0.61 : 0) : 0
     const t = reduced ? 0 : now
     lens.draw({
       ...pose,
@@ -768,8 +853,12 @@ export default async function make(app) {
         Math.sin(t * 1.49) * 0.0036 +
         arc * (motion?.d === 1 ? -0.024 : motion?.d === 3 ? 0.024 : 0.008),
       time: t,
-      shift: vhs ? shift : 0,
+      shift:
+        vhs || shift ? tear + (shift?.dread ?? 0) ** 3 * 0.24 + (shift?.startled ?? 0) * 0.7 : 0,
       fade: motion?.step === 3 ? arc * 0.37 : motion?.path?.length > 7 ? 0.86 * arc : 0,
+      gloom: shift?.dark ?? 0,
+      fright: shift?.startled ?? 0,
+      ghost: stalk,
       vhs,
     })
   }
@@ -807,7 +896,8 @@ export default async function make(app) {
     draw,
     update,
     reset,
-    result: () => (get('won') && !motion ? ['won'] : get('failed') ? ['lost'] : null),
+    result: () =>
+      shift ? null : get('won') && !motion ? ['won'] : get('failed') ? ['lost'] : null,
     key,
     pause,
     resize() {
@@ -821,6 +911,7 @@ export default async function make(app) {
     release,
   }
 
+  if (shift) return scene
   return campaign(
     app,
     scene,
