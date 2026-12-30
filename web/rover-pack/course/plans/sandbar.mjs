@@ -251,7 +251,7 @@ sandbar[2] = {
     ['camber', '1<', 18, { slope: 0.12, side: 1 }],
     ['gap', '2>+11', 12, { height: 0.75, hole: 3.7, lane: 1.6, side: 1, by: 3 }],
     ['pillar', '3>+6', 16, { count: 3, d: 1.2, width: 0.6 }],
-    ['narrow', '5<-9', 9, { bridge: 2.2, d: 1, lane: 1.4, side: -1, by: 3 }],
+    ['narrow', '5<-9', 9, { bridge: 2.2, d: 0, lane: 1.4, side: -1, by: 3 }],
   ],
   boosts: [
     ['2>+3', 0],

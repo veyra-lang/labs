@@ -53,8 +53,8 @@ port[3] = {
   ],
   items: [
     ['table', 12, 14, { height: 0.8, top: 5 }],
-    ['split', '2>+2', 27, { width: 4, d: 0.6, left: 0, right: 1, leftHill: 1.1 }],
-    ['split', '5>+3', 44, { width: 4.4, d: 0.4, left: 2, right: 0, leftHill: 1.9 }],
+    ['split', '2>+2', 27, { width: 2.2, d: 1.5, left: 0, right: 1, leftHill: 1.1 }],
+    ['split', '5>+3', 44, { width: 2.2, d: 1.5, left: 2, right: 0, leftHill: 1.9 }],
     ['blocks', '3>+7', 14, { count: 2, reach: 2, first: 1 }],
     ['camber', '4<', 11, { slope: 0.1, side: 1 }],
   ],
