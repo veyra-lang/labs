@@ -5,7 +5,7 @@ export const sandbar = {
   id: 'sandbar',
   name: 'Wet Sand',
   bpm: 166,
-  trim: -3.7,
+  trim: -3.6,
   beats: 4,
   lift: 2,
   land: ['tomC', 'crash'],
