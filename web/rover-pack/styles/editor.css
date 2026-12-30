@@ -582,6 +582,7 @@
 }
 .shelf-card {
   display: grid;
+  grid-template-columns: 100%;
   justify-items: start;
   align-content: start;
   gap: 5px;
