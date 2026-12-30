@@ -10,6 +10,7 @@ const GRIP = .69
 const PULL = 1.13
 const FREE = 1.16
 const SQUASH = 2.4
+const CRAWL = .85 // grip of a tire at rest, on any ground
 
 fn damper(v: real, c: real, bend: real) -> real = c * v / (1.0 + abs(v) / bend)
 
@@ -178,7 +179,9 @@ fn roll(c: int) {
             var fy = -firm * (145.0 * y + 2.7 * vs)
             let speed = sqrt(slip * slip + vs * vs)
             let much = sat((speed / (way + 1.0) - .12) * 2.0)
-            let limit = rubber[c * 9 + on].grip * film[k].hold * GRIP * axes[c].bite * (1.0 - wheel[k].worn) * load *
+            // Whoever hardly moves finds something to hold on to: no tire is stuck for good.
+            let hold = max(rubber[c * 9 + on].grip * film[k].hold, CRAWL * (1.0 - sat((abs(vf) + abs(vs)) * .26)))
+            let limit = hold * GRIP * axes[c].bite * (1.0 - wheel[k].worn) * load *
                 (z > .05 ? wish[c].rear : 1.0) *
                 clamp(1.05 - .05 * load / still, .8, 1.06) * (1.0 - SLIDE[on] * much) *
                 // A tire on its edge holds less, so a rover on two wheels comes down again.
