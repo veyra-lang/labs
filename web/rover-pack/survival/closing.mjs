@@ -147,7 +147,7 @@ export function closing(host, { scene, camera, track, quality }, plan) {
      * `rule` is race.survival, `tick` what the picture shows, `time` runs on in a
      * break, `car` the rover on the screen. Answers with what one hears of it.
      */
-    update(rule, tick, time, car) {
+    update(rule, tick, time, car, dt) {
       const k = rule.stepAt(tick)
       choose(set(k))
       const since = k ? tick - rule.closedAt(k) : -1
@@ -176,7 +176,8 @@ export function closing(host, { scene, camera, track, quality }, plan) {
       }
       puffs.update(tick, busy)
       was = since
-      const { clock } = uniforms
+      const { clock, knock } = uniforms
+      knock.value.z += dt
       clock.value.x = since
       clock.value.y = time
       // Lamps run while something is going to move or moves, and glow after it.
@@ -184,8 +185,10 @@ export function closing(host, { scene, camera, track, quality }, plan) {
       clock.value.w = k ? 0.32 : 0
       return heard
     },
+    /** A rover ran into the barriers here. */
     hit(x, z, power) {
-      uniforms.knock.value.set(x, z, 0, power)
+      const { value } = uniforms.knock
+      if (value.w * Math.exp(-value.z * 5) < power) value.set(x, z, 0, power)
     },
     dispose() {
       puffs.dispose()
