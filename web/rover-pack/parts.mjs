@@ -214,7 +214,11 @@ export function parts(host, pack) {
       shoe(next)
       holes()
     }
-    kit.look = line => ({ ...(LOOK[line] ?? LOOK.all) })
+    // Lower kinds of rovers want a lower camera; near the road nothing changes.
+    kit.look = line => {
+      const at = LOOK[line] ?? LOOK.all
+      return { ...at, y: at.y > 0.3 ? (at.y * mounts.lid.y) / 0.609 : at.y }
+    }
     kit.hide = (name, on = true) => {
       hide(name, on)
       holes()

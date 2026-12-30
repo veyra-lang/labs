@@ -2,9 +2,12 @@
 // Circuits, parts and the glue around rally.wasm, exactly as players run them.
 /* eslint-disable */
 const rt = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+import { entry } from '../../rover-pack/tracks.mjs'
 import { WINTER } from '../../rover-pack/winter.mjs'
 import { winter } from '../../rover-pack/winter.mjs'
-const RoverPack = { WINTER, winter }
+import { known } from '../../rover-pack/tracks.mjs'
+import { circuit } from '../../rover-pack/tracks.mjs'
+const RoverPack = { entry, WINTER, winter, known, circuit }
 export function game(RP = {}) {
   var Wn = (n, e, t) => Math.max(e, Math.min(t, n)),
     Oa = (n, e = 0) => (Number.isFinite(n) ? Wn(n, 0, 1) : e),
@@ -282,7 +285,7 @@ export function game(RP = {}) {
       c = i === 0,
       l = 1.53 + Math.min(10, a) * 0.38,
       h = n.sample(e.s),
-      u = n.sample(e.s + l),
+      u = n.sample(e.s + l, RP.lead(n, e.s + l, e.d)),
       f = e.vx * Math.cos(e.yaw) + e.vz * Math.sin(e.yaw),
       d = Math.atan2(u.x - e.x, e.z - u.z) - e.yaw,
       p = Math.atan2(Math.sin(d), Math.cos(d)),
@@ -589,7 +592,14 @@ export function game(RP = {}) {
       .map((n, e) => {
         let [t, i] = n,
           s = n[9]
-        return { id: e, region: Math.floor(e / 10), name: t, theme: i, laps: s, par: S3[e] }
+        return RoverPack.entry(e, {
+          id: e,
+          region: Math.floor(e / 10),
+          name: t,
+          theme: i,
+          laps: s,
+          par: S3[e],
+        })
       })
       .concat(RoverPack.WINTER)
   function w3(n, e, t) {
@@ -770,6 +780,7 @@ export function game(RP = {}) {
   function So(n) {
     if (n === RoverPack.WINTER.id) return RoverPack.winter()
     if (!Number.isInteger(n) || !hi[n]) throw RangeError('Choose a circuit from 0 to 49.')
+    if (!T3.old && RoverPack.known(n)) return RoverPack.circuit(n)
     return T3(hi[n], _g[n])
   }
   var fs = ['07', '22', '31', '68', '12', '54', '16', '93'],

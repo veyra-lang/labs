@@ -3,7 +3,9 @@
 //
 // net.mjs is the whole network without a page. Here it gets the parts of the
 // game, the name and rover of the player, and a place to keep the secret.
+import { build } from './course/build.mjs'
 import { arena } from './arena.mjs'
+import { link } from './link.mjs'
 import { network } from './net.mjs'
 
 const SECRET = 'rover-rally-key'
@@ -53,8 +55,11 @@ export function online(host, pack) {
       So: id => (pack.classic ?? host.classic)(id),
       wasm: host.wasm,
     },
-    build: plan => pack.buildCircuit(plan),
+    build,
   })
+
+  // A fault in here ends the connection, never the game. The console says why.
+  link.log = network.log = error => console.warn('Online:', error)
 
   let paint = null
   const net = network({

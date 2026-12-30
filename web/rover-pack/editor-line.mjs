@@ -27,6 +27,9 @@ export const LIMITS = {
   flat: 6.5, // metres before and after the start line that stay level
 }
 
+// The two sides of one hairpin may be closer: so many widths of the road along the lap.
+const HAIRPIN = 2.5
+
 const { abs, sqrt, min, max, floor, ceil, round } = Math
 export const clamp = (v, a, b) => max(a, min(b, v))
 export const mod = (a, n) => ((a % n) + n) % n
@@ -214,10 +217,11 @@ function settle(line, wide) {
     const bow = (k * step) ** 2 / (2 * L.radius * 1.06)
     const half = Float64Array.from(now.u, wide)
     const most2 = 2 * half.reduce((a, b) => max(a, b), 0)
-    const beside = max(8, ceil((most2 + 3) / step))
+    const beside = ceil((most2 * HAIRPIN) / step)
     const reach = most2 + L.gap + 0.12
     let moved = 0
-    for (let turn = 0; turn < 70; turn++) {
+    let stuck = false
+    for (let turn = 0; turn < 70 && !stuck; turn++) {
       let most = 0
       for (let i = 0; i < n; i++) {
         const a = (i + n - k) % n
@@ -262,9 +266,11 @@ function settle(line, wide) {
       }
       moved = max(moved, most)
       if (most < 0.004) break
+      // What is still far off by now never fits: a softer line has to.
+      if (turn === 11) stuck = most > 0.1
     }
     now = even(now, line.span)
-    if (moved < 0.02) break
+    if (moved < 0.02 || stuck) break
   }
   return now
 }
@@ -343,7 +349,7 @@ function touching(line, cross, wide) {
   const { x, z, count: n, step } = line
   const half = Float64Array.from(line.u, wide)
   const most = 2 * half.reduce((a, b) => max(a, b), 0)
-  const beside = max(8, ceil((most + 3) / step))
+  const beside = ceil((most * HAIRPIN) / step)
   const { near, found } = squares(x, z, most + LIMITS.gap)
   for (let i = 0; i < n; i++)
     for (let m = near(x[i], z[i]); m--;) {
@@ -441,26 +447,47 @@ export function road(points, { start = 0, over = 0, wide: given = LIMITS.half } 
     const [low, high] = (over >> k) & 1 ? [c.b, c.a] : [c.a, c.b]
     return { low: low * step, high: high * step, x: c.x, z: c.z, sine: c.sine, k }
   })
-  const height = s => y[round(s / step) % count]
-  for (let turn = 0; turn < 3 && bridges.length && !wrong.length; turn++) {
+  /**
+   * How much a bridge is too low, and how far from its middle: a rover fits below, and
+   * beside it there is room for a wall.
+   */
+  const missing = b => {
+    const [low, high] = [round(b.low / step), round(b.high / step)]
+    const reach = round(16 / step)
+    let most = L.clear + 0.06 - (y[high % count] - y[low % count])
+    let deck = wide(line.u[low % count]) / b.sine + 0.9
+    for (let p = -reach; p <= reach; p++) {
+      const i = mod(high + p, count)
+      const half = wide(line.u[i])
+      for (let q = -reach; q <= reach; q++) {
+        const j = mod(low + q, count)
+        const far = sqrt((x[i] - x[j]) ** 2 + (z[i] - z[j]) ** 2) - half - wide(line.u[j])
+        if (far > L.gap + 0.1) continue
+        const more = (far < 0.95 ? 1.8 : 1.02) - (y[i] - y[j])
+        most = max(most, more)
+        if (more > 0.01) deck = max(deck, abs(p) * step + 0.5)
+      }
+    }
+    return { most, deck }
+  }
+  for (let turn = 0; turn < 5 && bridges.length && !wrong.length; turn++) {
     const next = Float64Array.from(y)
     let short = 0
     for (const b of bridges) {
-      const lift = L.clear + 0.06 - (height(b.high) - height(b.low))
-      if (lift <= 0.005) continue
+      const { most, deck } = missing(b)
+      if (most <= 0.005) continue
+      const lift = most + 0.02
       short = max(short, lift)
-      const deck = wide(line.u[round(b.low / step) % count]) / b.sine + 0.9
       const ramp = 1.75 * (lift / L.slope) + 1
       for (let i = 0; i < count; i++) {
         const d = apart(i * step, b.high, line.length)
         if (d < deck + ramp) next[i] = max(next[i], y[i] + lift * ease(1 - (d - deck) / ramp))
       }
     }
-    if (short < 0.02) break
+    if (!short) break
     y = gentle(level(next), step, L.slope, 3)
   }
-  for (const b of bridges)
-    if (height(b.high) - height(b.low) < L.clear - 0.08) say('low', b.high / step)
+  if (!wrong.length) for (const b of bridges) if (missing(b).most > 0.05) say('low', b.high / step)
   let steep = 0
   for (let i = 0; i < count; i++) steep = max(steep, abs(y[(i + 1) % count] - y[i]) / step)
   if (steep > L.slope * 1.12) say('steep')

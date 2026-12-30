@@ -9,6 +9,7 @@ buffer DEEP: real[] = [1.0, 1.0, 1.0, 1.05, 1.05, 1.1, 1.0, 1.1, 1.0]
 const GRIP = .69
 const PULL = 1.13
 const FREE = 1.16
+const SQUASH = 2.4
 
 fn damper(v: real, c: real, bend: real) -> real = c * v / (1.0 + abs(v) / bend)
 
@@ -107,14 +108,17 @@ fn roll(c: int) {
             let need = -gap / un
             // How fast this spring can push its wheel down against the damper.
             let force = max(0.0, base + spring * travel)
-            let quick = force >= extend * .42 ? 3.0 :
-                min(3.0, force / (extend - force / .42 + .001))
+            // Deep in its travel the damper holds back harder: a landing squashes
+            // the springs and does not throw the rover up again.
+            let bend = .42 + SQUASH * sat(travel / .05)
+            let quick = force >= extend * bend ? 3.0 :
+                min(3.0, force / (extend - force / bend + .001))
             let next = clamp(max(need, travel - quick * H), droop, full)
             let rate = (next - travel) / H
             if need > droop && next <= need + .0005 {
                 let v = clamp(rate, -3.0, 6.0)
                 var push = base + spring * next +
-                    (v > 0.0 ? damper(v, squeeze, 1.1) : damper(v, extend, .42)) * soft
+                    (v > 0.0 ? damper(v, squeeze, 1.1) : damper(v, extend, bend)) * soft
                 if next > bump {
                     push += (next - bump) * 15000.0 + max(0.0, v) * 60.0
                 }

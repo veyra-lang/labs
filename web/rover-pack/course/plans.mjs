@@ -8,9 +8,14 @@ import { port } from './plans/port.mjs'
 import { sandbar } from './plans/sandbar.mjs'
 
 export const islands = [garden, sandbar, hollow, hour, port]
-export const known = id => !!islands[Math.floor(id / 10)]?.[id % 10]
+/** The notes of a circuit as they stand in plans/, without any work. */
+export const note = id => islands[Math.floor(id / 10)]?.[id % 10]
+export const known = id => !!note(id)
+const kept = new Map()
 export function plan(id) {
-  const note = islands[Math.floor(id / 10)]?.[id % 10]
-  if (!note) throw RangeError(`There is no circuit ${id}.`)
-  return compose({ id, region: Math.floor(id / 10), ...note })
+  if (kept.has(id)) return kept.get(id)
+  if (!known(id)) throw RangeError(`There is no circuit ${id}.`)
+  const made = compose({ id, region: Math.floor(id / 10), ...note(id) })
+  kept.set(id, made)
+  return made
 }

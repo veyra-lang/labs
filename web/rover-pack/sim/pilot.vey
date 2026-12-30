@@ -56,7 +56,8 @@ fn drive(c: int) {
     let here = min(int(s * inverse), nodes - 1)
     let room = max(.1, min(min(route[i].open, route[i].width), route[here].width) - .62)
     // Something goes a little wrong now and then: a wide exit, a late brake.
-    let turn_ = race[0].tick / 480
+    // Every race has its own luck: `lane` comes from its seed.
+    let turn_ = race[0].tick / 480 + int(kit[c].lane * 60000.0)
     let slip_ = chance(turn_ + c * 977, c + 31) < .16 - .05 * clever ? 1.0 : 0.0
     var t = route[i].line * (.80 + .15 * clever) + kit[c].lane * .30 + slip_ * (chance(turn_, c) - .5) * 1.6
     // A beginner does not dare to drive as fast as the rover can.
