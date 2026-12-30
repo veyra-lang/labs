@@ -249,6 +249,7 @@ export function game(RP = {}) {
     let _ = t.map((b, S) => bh(c.control, S)),
       M = {
         cars: d,
+        data: c,
         inputs: _,
         step: y,
         save: g,
@@ -852,7 +853,7 @@ export function game(RP = {}) {
       ? ((1023 +
           Math.round(Math.max(-1, Math.min(1, Number.isFinite(n.steer) ? n.steer : 0)) * 1023)) |
           (Ag(n.throttle) << 11) |
-          (Ag(n.brake) << 21) |
+          ((n.turbo && !(n.brake > 0.03) ? 1 : Ag(n.brake) === 1 ? 0 : Ag(n.brake)) << 21) |
           (n.recover ? 2147483648 : 0)) >>>
           0
       : 1023
@@ -862,7 +863,8 @@ export function game(RP = {}) {
       ? null
       : ((e.steer = ((n & 2047) - 1023) / 1023),
         (e.throttle = ((n >>> 11) & 1023) / 1023),
-        (e.brake = ((n >>> 21) & 1023) / 1023),
+        (e.turbo = ((n >>> 21) & 1023) === 1),
+        (e.brake = e.turbo ? 0 : ((n >>> 21) & 1023) / 1023),
         (e.recover = !!(n >>> 31)),
         e)
   }

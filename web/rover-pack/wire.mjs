@@ -194,6 +194,12 @@ export function stream(first = REST) {
     get last() {
       return words[words.length - 1]
     },
+    /** Become the same as another stream. */
+    copy(other) {
+      ticks.splice(0, Infinity, ...other.ticks)
+      words.splice(0, Infinity, ...other.words)
+      look = 0
+    },
     /** Forget changes from a tick on. */
     cut(tick) {
       while (ticks.length > 1 && ticks[ticks.length - 1] >= tick) {

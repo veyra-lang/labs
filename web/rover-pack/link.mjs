@@ -20,6 +20,7 @@ import {
   unpack,
   writer,
 } from './wire.mjs'
+import { CLASSIC, RULES, classic, loadout as tidy } from './arena.mjs'
 import { play } from './play.mjs'
 import { clock1, clock2 } from './clock.mjs'
 
@@ -50,14 +51,29 @@ export const idle = (status = 'online', message = '') => ({
 const only = (from, keys) =>
   Object.fromEntries(keys.filter(k => from?.[k] !== undefined).map(k => [k, from[k]]))
 
+/** An answer that says no: `why` is a word for the code, the text is for people. */
+export class No extends Error {
+  constructor(why, text) {
+    super(text)
+    this.why = why
+    this.text = text
+  }
+}
+
+/**
+ * game      { ps, Fs, Xf } of the page: copies of rovers for the screen
+ * arena     builds races: see arena.mjs
+ * hold      stay connected without a room, and come back whenever it is possible
+ */
 export function link({
   url,
   game,
+  arena,
   player = {},
   shareDecal = false,
   decal = v => v,
   key = null,
-  rules = race => race,
+  hold = false,
   onState = nothing,
   onStart = nothing,
   onEnd = nothing,
@@ -82,11 +98,13 @@ export function link({
   let retry
   let patience
   let live = false
+  let wanted = false // asked for a room
+  let leaving = 0 // rooms left, but the server has not said so yet
   let serial = 0
   let server = { protocol: 0, features: {}, online: null }
   let asked = 0
   const answers = new Map()
-  const wall = clock2(tune)
+  let wall = clock2(tune)
   const quiet = tune.quiet ?? 48
 
   function show(next) {
@@ -103,7 +121,7 @@ export function link({
 
   function ask(message) {
     if (closed) return
-    if (message.player?.decal && !message.player.decal.src) {
+    if (message.share && player.decal && !decal(player.decal.src)) {
       onError('Use a still WebP decal up to 48 KiB. You can also race without sharing it.')
       return
     }
@@ -112,30 +130,34 @@ export function link({
       else onError('Wait for the connection to return.')
       return
     }
-    if (!say(message)) onError('Connection busy. Try again in a moment.')
+    const { share, ...plain } = message
+    if (share !== undefined) plain.player = who(share)
+    if (['quick', 'create', 'join', 'watch'].includes(message.op)) wanted = true
+    if (!say(plain)) onError('Connection busy. Try again in a moment.')
   }
 
   // ---- questions of protocol 2: records, profiles, friends ----
   function question(what, body = {}, limit = 8000) {
     return new Promise((resolve, reject) => {
-      if (closed || server.protocol < 2) return reject(Error('This server keeps no records.'))
+      if (closed || !live) return reject(new No('offline', 'No connection.'))
+      if (server.protocol < 2) return reject(new No('old', 'This server keeps no records.'))
       const id = ++asked
       const timer = timers.setTimeout(() => {
         answers.delete(id)
-        reject(Error('The server did not answer.'))
+        reject(new No('offline', 'The server did not answer.'))
       }, limit)
       answers.set(id, { resolve, reject, timer })
       if (!say({ op: 'ask', id, what, ...body })) {
         answers.delete(id)
         timers.clearTimeout(timer)
-        reject(Error('No connection.'))
+        reject(new No('offline', 'No connection.'))
       }
     })
   }
-  function drop(reason) {
+  function drop(text) {
     for (const a of answers.values()) {
       timers.clearTimeout(a.timer)
-      a.reject(Error(reason))
+      a.reject(new No('offline', text))
     }
     answers.clear()
   }
@@ -156,6 +178,7 @@ export function link({
   function begin(message) {
     if (race?.id === message.round) {
       lobby(message)
+      race.talk = false
       if (race.loaded) loaded(race)
       return
     }
@@ -168,12 +191,11 @@ export function link({
           players: r.players,
           me: r.me,
           race: r.play.view,
-          laps: message.laps,
+          laps: r.laps,
           seed: message.seed,
           skill: message.skill,
           watch: r.me < 0,
-          turbo: r.turbo,
-          items: r.items,
+          desc: r.desc,
           play: r.play,
         }),
       )
@@ -194,23 +216,18 @@ export function link({
   }
 
   function createRace(m) {
-    const track = game.So(m.track)
-    const options = {
-      players: m.players.map(p => p.loadout),
-      skill: m.skill,
-      laps: m.laps,
-      seed: m.seed,
-    }
     const protocol = m.wire === 2 ? 2 : 1
-    const count = options.players.length
-    let items = null
-    const make = () => {
-      const bare = game.Ns(game.wasm(), track, options)
-      if (!m.turbo) return bare
-      const full = rules(bare, track, m)
-      items = full.items
-      return full
-    }
+    const players = m.players.map(p => p.loadout)
+    const { track: road, laps, seed, skill } = m
+    // The first server has one kind of race and says nothing about it.
+    const desc =
+      protocol === 2
+        ? { ...m.desc, players }
+        : { rules: CLASSIC, mode: 'race', track: road, laps, seed, skill, players }
+    if (protocol === 2 && desc.rules !== RULES) throw Error('Another version of the rules.')
+    const track = arena.track(desc)
+    const count = players.length
+    const make = () => arena.race(desc, { me: m.me })
     const field = play({
       make,
       copy: game,
@@ -229,10 +246,9 @@ export function link({
       me: m.me,
       players: m.players,
       track,
-      options,
+      desc,
+      laps,
       protocol,
-      turbo: !!m.turbo,
-      items,
       make,
       play: field,
       clock: protocol === 2 ? wall.race() : clock1({ spectator: m.me < 0 }),
@@ -244,7 +260,7 @@ export function link({
       sentAt: -1e9,
       sentWord: -1,
       sent: 0,
-      wasSent: REST,
+      talk: false, // the server knows how far the own inputs are
       frame: 0,
       received: 0,
       history: protocol === 1 ? new Uint32Array(count * 1800) : null,
@@ -373,17 +389,17 @@ export function link({
         s.words[0] = REST
         for (const [tick, word] of changes) s.set(tick, word)
         s.end = span
-        if (j === r.me) {
+        if (j === r.me && !r.talk) {
+          // After a break the own inputs go on from what the server has.
           r.sent = span
-          r.wasSent = s.last === BOT ? REST : s.last
-          if (r.ready) field.mine.end = 0
+          field.mine.copy(s)
         }
       }
       const tick = src.int()
       if (tick) field.load(src.rest().slice())
       else if (r.ready) resync(r)
       if (field.sure.tick !== tick) throw Error('Another race.')
-      r.ready = true
+      r.ready = r.talk = true
     }
   }
 
@@ -401,6 +417,7 @@ export function link({
       }
       return
     }
+    if (!r.talk) return
     const to = field.ahead.tick
     const news = field.mine.ticks[field.mine.ticks.length - 1] >= r.sent
     if (to <= r.sent || time - r.sentAt < (news ? 15 : quiet)) return
@@ -408,14 +425,12 @@ export function link({
       .clear()
       .byte(6)
       .byte(r.id & 255)
-    putSpan(r.out, own(r), r.sent, to)
+    putSpan(r.out, field.mine, r.sent, to)
     if (send(r.out.done())) {
       r.sent = to
-      r.wasSent = field.mine.last
       r.sentAt = time
     }
   }
-  const own = r => r.play.mine
 
   function end(message) {
     const r = race
@@ -442,7 +457,9 @@ export function link({
     ping()
     if (m.upto >= 2) {
       // The new server: say who we are, then go on when it has answered.
-      say({ op: 'speak', protocol: 2, key })
+      wall = clock2(tune)
+      const { name, loadout } = player
+      say({ op: 'speak', protocol: 2, key, rules: RULES, name, skin: loadout?.skin ?? 0 })
       return
     }
     enter()
@@ -463,20 +480,30 @@ export function link({
   }
   function receive(data) {
     heard = now()
-    if (typeof data !== 'string') return binary(new Uint8Array(data))
+    if (typeof data !== 'string') return leaving || binary(new Uint8Array(data))
     const m = JSON.parse(data)
+    // Words about a room that was left a moment ago.
+    if (leaving && m.op === 'online' && m.left) return void leaving--
+    if (leaving && ['state', 'begin', 'schedule', 'end', 'session', 'online'].includes(m.op)) return
     switch (m.op) {
       case 'hello':
         hello(m)
         break
       case 'ready':
-        server = { protocol: 2, features: m.features ?? {}, online: m.online ?? null, me: m.me }
+        server = {
+          protocol: 2,
+          features: m.features ?? {},
+          online: m.online ?? null,
+          me: m.me ?? null,
+          rules: m.rules,
+        }
         for (let k = 1; k < 5; k++) timers.setTimeout(ping, k * 120)
         enter()
         break
       case 'online':
         race = null
         token = ''
+        wanted = false
         show(idle('online', m.message))
         if (m.message) onError(m.message)
         break
@@ -520,10 +547,12 @@ export function link({
         if (!a) break
         answers.delete(m.id)
         timers.clearTimeout(a.timer)
-        a.resolve(m)
+        if (m.why && m.ok !== false) a.reject(new No(m.why, m.text))
+        else a.resolve(m.body ?? m)
         break
       }
       case 'event':
+        if (m.event.type === 'me') server.me = m.event.me
         onEvent(m.event)
         break
     }
@@ -535,16 +564,28 @@ export function link({
     if (closed) return
     const was = live
     live = false
+    leaving = 0
+    if (race) race.talk = false
     drop('The connection was lost.')
-    if (!(token && tries < 9)) {
-      show({ ...state, status: 'closed', message: 'Unable to connect. Try again.' })
-      onError(state.message)
-      return
-    }
-    void was
-    show({ ...state, status: 'reconnecting', message: 'Restoring your grid position\u2026' })
+    if (was) onEvent({ type: 'link' })
     timers.clearTimeout(retry)
-    retry = timers.setTimeout(connect, Math.min(2900, 180 * 2 ** tries++))
+    if (token && tries < 9)
+      show({ ...state, status: 'reconnecting', message: 'Restoring your grid position\u2026' })
+    else {
+      const message = 'Unable to connect. Try again.'
+      token = ''
+      wanted = false
+      race = null
+      if (state.status !== 'closed') {
+        show({ ...(hold ? idle() : state), status: 'closed', message })
+        if (waiting || !hold || was) onError(message)
+      }
+      waiting = null
+      if (!hold) return
+    }
+    // A server that starts again must not meet everybody in the same moment.
+    const pause = Math.min(token ? 2900 : 60000, 180 * 2 ** tries++)
+    retry = timers.setTimeout(connect, pause * (token ? 1 : 0.7 + 0.6 * Math.random()))
   }
   function connect() {
     if (closed) return
@@ -596,9 +637,12 @@ export function link({
   function leave() {
     waiting = null
     race = null
+    const seated = !!token || wanted
     token = ''
-    if (live) say({ op: 'leave' })
-    else reconnect()
+    wanted = false
+    if (!hold) return void (live ? say({ op: 'leave' }) : reconnect())
+    if (live && seated && say({ op: 'leave' })) leaving++
+    state = idle(live ? 'online' : 'connecting')
   }
   function close() {
     if (closed) return
@@ -625,9 +669,14 @@ export function link({
     show({ ...state, status: token ? 'reconnecting' : 'connecting' })
     connect()
   }
+  let calm = 0
   const beat = timers.setInterval(() => {
     if (!live || closed) return
-    if (now() - heard > 7600) {
+    // Without a room a word every 20 seconds is enough.
+    const busy = !!(race || token || waiting)
+    if (!busy && ++calm < 14) return
+    calm = 0
+    if (now() - heard > (busy ? 7600 : 45000)) {
       socket.close()
       return
     }
@@ -638,7 +687,12 @@ export function link({
   beat.unref?.()
 
   const who = share => {
-    const p = { name: player.name ?? 'Driver', loadout: { ...player.loadout } }
+    const mine = server.protocol === 2 ? tidy : classic
+    const p = { name: player.name ?? 'Driver', loadout: mine(player.loadout) }
+    if (server.protocol === 2) {
+      p.level = player.level
+      if (player.paint) p.paint = player.paint
+    }
     if (share && player.decal) {
       p.shareDecal = true
       p.decal = only(player.decal, ['x', 'y', 'scale', 'rotation', 'side'])
@@ -678,17 +732,22 @@ export function link({
       }
     },
     quick: (settings = {}) =>
-      ask({ op: 'quick', settings: only(settings, SETTINGS), player: who(false) }),
+      ask({ op: 'quick', settings: only(settings, SETTINGS), share: false }),
     create: (settings = {}) =>
-      ask({ op: 'create', settings: only(settings, SETTINGS), player: who(shareDecal) }),
+      ask({ op: 'create', settings: only(settings, SETTINGS), share: shareDecal }),
     join: (code, { watch = false } = {}) =>
-      ask(watch ? { op: 'watch', code } : { op: 'join', code, player: who(shareDecal) }),
+      ask(watch ? { op: 'watch', code } : { op: 'join', code, share: shareDecal }),
     watch: code => ask({ op: 'watch', code }),
     configure: settings => ask({ op: 'configure', settings: only(settings, SETTINGS) }),
     ready: (value = true) => ask({ op: 'ready', value }),
     start: () => ask({ op: 'start' }),
     rematch: () => ask({ op: 'rematch' }),
     react: k => live && server.protocol === 2 && say({ op: 'react', k }),
+    /** Who drives from now on. */
+    dress(next, share = false) {
+      player = next
+      shareDecal = share
+    },
     question,
     leave,
     close,

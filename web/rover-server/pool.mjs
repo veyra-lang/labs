@@ -6,7 +6,8 @@ const FILE = new URL('./racer.mjs', import.meta.url)
 
 /**
  * The same shape as `inline` below:
- *   open({ desc, seats, round, wire }, on) -> { go, take, welcome, close }
+ *   open({ desc, seats, round, wire }, on)
+ *     -> { go(at), take(seat, data), welcome({ seat, to, from, resume }), close() }
  *   check(run) -> Promise<{ time, bestLap, ticks } | null>
  * on = { all(data), one(to, data), bad(seat), over(results, tick), lost() }
  */
@@ -90,7 +91,7 @@ export async function pool({ threads = Math.max(1, os.availableParallelism() - 1
       return {
         go: at => post({ op: 'go', at }),
         take: (seat, data) => post({ op: 'take', seat, data }),
-        welcome: (seat, to, from) => post({ op: 'welcome', seat, to, from }),
+        welcome: how => post({ op: 'welcome', ...how }),
         close() {
           post({ op: 'close' })
           end(id)
@@ -145,7 +146,7 @@ export function inline(racer, options = {}) {
       return {
         go: at => host.hear({ op: 'go', id, at }),
         take: (seat, data) => host.hear({ op: 'take', id, seat, data }),
-        welcome: (seat, to, from) => host.hear({ op: 'welcome', id, seat, to, from }),
+        welcome: how => host.hear({ op: 'welcome', id, ...how }),
         close() {
           races.delete(id)
           host.hear({ op: 'close', id })

@@ -72,7 +72,8 @@ export function racer({ post, now = clock, world: game = world() }) {
       }
       case 'welcome':
         if (!race) return
-        if (m.seat >= 0) race.resume?.(m.seat)
+        // A page that comes back counts its inputs from what is known here.
+        if (m.resume && m.seat >= 0) race.resume?.(m.seat)
         for (const data of race.welcome(m.from ?? 0)) post({ op: 'one', id: m.id, to: m.to, data })
         return
       case 'close':

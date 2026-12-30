@@ -32,7 +32,7 @@ const TAIL = 1.2 * HZ // the race runs on after the last player has finished
 const PATIENCE = 45 * HZ // for the others after the first player has finished
 
 /** When a race is over and who came where. Shared by both ways. */
-function judge(sim, humans, names) {
+function judge(sim, humans, names, helped) {
   let end = 0
   return {
     /** Call after every tick. True when the race is over. */
@@ -59,6 +59,8 @@ function judge(sim, humans, names) {
           bestLap: c.bestLap,
           progress: c.progress,
           dnf: !c.finished,
+          // A bot drove for this person for a while: no time for the tables.
+          helped: helped(index),
         }))
         .sort((a, b) => a.place - b.place),
   }
@@ -75,10 +77,12 @@ export function frames({ sim, seats, round, send }) {
   let frame = 0
   let start = Infinity
   const humans = seats.flatMap((s, i) => (s.bot ? [] : [i]))
+  const helped = new Set()
   const court = judge(
     sim,
     humans,
     seats.map(s => s.name),
+    i => helped.has(i),
   )
   let over = false
   return {
@@ -113,7 +117,11 @@ export function frames({ sim, seats, round, send }) {
     },
     step(now) {
       while (!over && now >= start + ((frame + 1) * FRAME * 1000) / HZ) {
-        for (const i of humans) if (now - seen[i] > QUIET && !sim.cars[i].finished) words[i] = BOT
+        for (const i of humans)
+          if (now - seen[i] > QUIET && !sim.cars[i].finished) {
+            words[i] = BOT
+            helped.add(i)
+          }
         if ((frame + 1) * n > log.length) {
           const next = new Uint32Array(log.length * 2)
           next.set(log)
@@ -145,12 +153,13 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
       line.set(0, BOT)
       line.end = Infinity
     }
-    return { line, bot: !!s.bot, claim: 0, sent: 0, word: REST, seen: 0 }
+    return { line, bot: !!s.bot, claim: 0, sent: 0, word: REST, seen: 0, helped: false }
   })
   const court = judge(
     sim,
     humans,
     seats.map(s => s.name),
+    i => !seats[i].bot && lines[i].helped,
   )
   let start = Infinity
   let next = 0
@@ -169,6 +178,32 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
       over = court.step()
       if (sim.tick % 240 === 0) check = [sim.tick, checkOf(sim.save())]
     }
+  }
+
+  // Everything the others do not know yet, in one packet.
+  function share() {
+    let mask = 0
+    out
+      .clear()
+      .byte(7)
+      .byte(round & 255)
+      .byte(0)
+    for (const i of humans) {
+      const s = lines[i]
+      if (s.sent === s.line.end) continue
+      mask |= 1 << i
+      putSpan(out, s.line, s.sent, s.line.end)
+      s.sent = s.line.end
+    }
+    if (check) {
+      mask |= 64
+      out.int(check[0]).word(check[1])
+      check = null
+    }
+    if (!mask) return
+    const data = out.done()
+    data[2] = mask
+    send(data)
   }
 
   return {
@@ -217,6 +252,8 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
     },
     /** All inputs so far and, when the race already runs, its state. */
     welcome() {
+      // The next packet goes on from here for everybody.
+      share()
       const data = writer(8192)
         .byte(8)
         .byte(round & 255)
@@ -241,34 +278,16 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
       if (!(at >= 0) || over) return
       for (const i of humans) {
         const s = lines[i]
-        if (now - s.seen > QUIET && s.line.last !== BOT) s.line.set(s.line.end, BOT)
+        if (now - s.seen > QUIET && s.line.last !== BOT) {
+          s.line.set(s.line.end, BOT)
+          if (!sim.cars[i].finished) s.helped = true
+        }
         if (s.line.end < at - wait) s.line.end = at - wait
       }
       drive(at)
       if (now < next && !over) return
       next = Math.max(next + rate, now + rate / 2)
-      let mask = 0
-      out
-        .clear()
-        .byte(7)
-        .byte(round & 255)
-        .byte(0)
-      for (const i of humans) {
-        const s = lines[i]
-        if (s.sent === s.line.end) continue
-        mask |= 1 << i
-        putSpan(out, s.line, s.sent, s.line.end)
-        s.sent = s.line.end
-      }
-      if (check) {
-        mask |= 64
-        out.int(check[0]).word(check[1])
-        check = null
-      }
-      if (!mask) return
-      const data = out.done()
-      data[2] = mask
-      send(data)
+      share()
     },
   }
 }

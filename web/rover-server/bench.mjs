@@ -13,13 +13,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { link } from '../rover-pack/link.mjs'
-import { layout, tuned } from '../rover-pack/race.mjs'
+import { CLASSIC, RULES } from '../rover-pack/arena.mjs'
 import { frames, streams } from './races.mjs'
-import { game } from './game/sim.mjs'
+import { world as rules } from './racer.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const wasm = new WebAssembly.Module(fs.readFileSync(path.join(here, 'game/rally.wasm')))
-const sim = { ...game(), wasm: () => wasm }
+const wasm = new WebAssembly.Module(fs.readFileSync(path.join(here, 'classic/rally.wasm')))
+const arena = rules()
+const { sim } = arena
 
 export function dice(seed) {
   let a = seed >>> 0
@@ -191,26 +192,27 @@ export async function measure(options = {}) {
     connected: true,
   }))
   const round = 77
-  const setup = {
-    players: seats.map(s => s.loadout),
+  const desc = {
+    rules: o.wire === 1 ? CLASSIC : RULES,
+    mode: 'race',
+    track: o.track,
     laps: 3,
     seed: 5,
     skill: 1,
+    turbo: o.turbo,
+    items: { cells: o.turbo },
   }
-  const rules = (race, t, m) =>
-    tuned(race, t, { skill: m.skill, rival: -1, items: layout(t, { nuts: false }) })
-  let arena = sim.Ns(wasm, track, setup)
-  if (o.turbo) arena = rules(arena, track, setup)
+  const real = arena.race({ ...desc, players: seats.map(s => s.loadout) })
   const truth = []
-  const bare = arena.step
+  const bare = real.step
   const race = {
-    ...arena,
+    ...real,
     get tick() {
-      return arena.tick
+      return real.tick
     },
     step(list) {
       const r = bare(list)
-      truth[arena.tick] = arena.cars.map(c => [c.x, c.z, c.yaw])
+      truth[real.tick] = real.cars.map(c => [c.x, c.z, c.yaw])
       return r
     },
   }
@@ -286,7 +288,7 @@ export async function measure(options = {}) {
         text(message('begin'))
       } else if (m.op === 'resume') text(message('begin'))
       else if (m.op === 'loaded' || m.op === 'sync') {
-        drive.resume?.(i)
+        if (m.op === 'loaded') drive.resume?.(i)
         for (const part of drive.welcome(m.from)) peer.down.send(part)
         peer.ready = true
         loaded.add(i)
@@ -302,10 +304,12 @@ export async function measure(options = {}) {
       me: i,
       host: 0,
       wire: o.wire,
-      turbo: o.turbo,
       players: seats.map(s => ({ ...s })),
       track: o.track,
-      ...setup,
+      laps: desc.laps,
+      seed: desc.seed,
+      skill: desc.skill,
+      desc,
     })
     let page
     const common = {
@@ -320,7 +324,7 @@ export async function measure(options = {}) {
       page = link({
         ...common,
         game: sim,
-        rules,
+        arena,
         socket,
         timers: w.timers,
         now: () => w.now,
@@ -501,7 +505,7 @@ export async function measure(options = {}) {
     views: list.map(c => c.track),
     truth,
     drive,
-    tick: arena.tick,
+    tick: real.tick,
   }
 }
 
