@@ -52,7 +52,11 @@ export function fall(y, vy, k, floor, slope = 0) {
  * [kind, how many, smallest, largest, colour]. Colours: sand, mud, snow, water, dirty
  * water, smoke, dust.
  */
-export function mix(surface, d, { mud = 0, snow = 0, rubber = 0, depth = 0, deep = 0.04 }) {
+export function mix(
+  surface,
+  d,
+  { mud = 0, snow = 0, rubber = 0, depth = 0, deep = 0.04, bank = 0 },
+) {
   const out = []
   const v = Math.abs(d.along) + Math.abs(d.across)
   const w = d.work
@@ -83,6 +87,11 @@ export function mix(surface, d, { mud = 0, snow = 0, rubber = 0, depth = 0, deep
     out.push([DROP, 1.5 * v * v * (0.3 + 0.7 * clamp(w / 2)), 0.0025, 0.0065, 'water'])
     // The tread tears the water into mist, a fan that grows with speed.
     if (v > 1) out.push([PUFF, (v - 1) * 2.1, 0.035, 0.11, 'mist'])
+  }
+  if (bank > 0) {
+    // The wheel tears the snow bank open: lumps and a cloud.
+    out.push([CLOD, 34 * bank * v, 0.006, 0.034, 'snow'])
+    out.push([PUFF, 7 * bank * v, 0.08, 0.2, 'snow'])
   }
   if (surface < SAND || surface > ICE) {
     // A dirty tire cleans itself on hard road, faster at speed.
@@ -190,7 +199,7 @@ export function spray(
   scene,
   quality,
   camera,
-  { cloud, sun, sky, light, paints, wet, deep, splash },
+  { cloud, sun, sky, light, paints, wet, deep, bank, splash },
 ) {
   const size = POOL[quality]
   const share = SHARE[quality]
@@ -423,6 +432,7 @@ export function spray(
             rubber,
             depth,
             deep: snow,
+            bank: bank && speed > 0.8 ? bank(car, w) : 0,
           })
           // Into a puddle: the faster, the larger the crown of water.
           if (depth > 0.6 && under[n] <= 0 && speed > 0.8) {

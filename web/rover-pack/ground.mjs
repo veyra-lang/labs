@@ -245,23 +245,36 @@ export function ground(host, pack) {
       sky: tint(hemi.color, hemi.intensity * 0.42),
       light: tint(sun.color, sun.intensity * 0.3),
     }
+    const field = snowOf(track)
+    let road = null
+    let seen = null
+    const spot = { s: 0, d: 0 }
+    /** The place of a wheel on the road. */
+    const put = (car, w) => {
+      if (car !== seen || w === 0) road = track.sample(car.s)
+      seen = car
+      const turn = car.yaw - road.yaw
+      const x = hubRight(car.wheels[w], w)
+      const z = hubAhead(car.wheels[w], w)
+      spot.s = car.s + z * Math.cos(turn) - x * Math.sin(turn)
+      spot.d = car.d + x * Math.cos(turn) + z * Math.sin(turn)
+    }
     dust = spray(T, scene, quality, camera, {
       cloud: all.noise,
       sun: sunDir,
       ...glow,
       paints,
       wet: puddle,
-      deep(car, w) {
-        const field = snowOf(track)
-        if (!field) return 0.04
-        const turn = car.yaw - track.sample(car.s).yaw
-        const x = hubRight(car.wheels[w], w)
-        const z = hubAhead(car.wheels[w], w)
-        return field.at(
-          car.s + z * Math.cos(turn) - x * Math.sin(turn),
-          car.d + x * Math.cos(turn) + z * Math.sin(turn),
-        )
-      },
+      deep: field && ((car, w) => (put(car, w), field.at(spot.s, spot.d))),
+      // How far a wheel is in the snow bank beside the road, 0 to 1.
+      bank:
+        site.style.snow &&
+        ((car, w) => {
+          put(car, w)
+          const inside = (Math.abs(spot.d) - road.width + 0.17) / 0.17
+          if (inside <= 0 || site.verge(spot.s, Math.sign(spot.d)) !== 'snow') return 0
+          return Math.min(1, inside)
+        }),
     })
     return dust
   }
