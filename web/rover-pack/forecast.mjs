@@ -458,7 +458,7 @@ export function weatherOf(track, { seed = 1, laps = track.laps ?? 1, mode = 'rac
     return feel(surface, rowOf(tire), road(s, d, t, spot), felt).grip
   }
 
-  const open = track.theme === 'pier' || track.theme === 'beach' || track.theme === 'cliff'
+  const bare = track.theme === 'pier' || track.theme === 'beach' || track.theme === 'cliff'
   /** Wind in metres per second. It turns a little and comes in gusts. */
   function wind(t, out = [0, 0]) {
     const gale =
@@ -478,8 +478,11 @@ export function weatherOf(track, { seed = 1, laps = track.laps ?? 1, mode = 'rac
    */
   function exposure(s, d = 0) {
     const { surface } = track.sample(s, d)
-    return look(s, d)[3] * (surface === 2 ? 1 : open ? 0.55 : 0.22)
+    return look(s, d)[3] * (surface === 2 ? 1 : bare ? 0.55 : 0.22)
   }
+
+  /** 1 under the open sky, 0 under a roof. */
+  const open = (s, d = 0) => look(s, d)[3]
 
   // ---- lightning ----
   const bolts = []
@@ -562,6 +565,8 @@ export function weatherOf(track, { seed = 1, laps = track.laps ?? 1, mode = 'rac
     grip,
     wind,
     exposure,
+    open,
+    way,
     bolts,
     turns,
     forecast,
@@ -572,6 +577,7 @@ export function weatherOf(track, { seed = 1, laps = track.laps ?? 1, mode = 'rac
     rain: rainAt,
     snowfall: snowAt,
     dust: dustAt,
+    fogs: t => sum(['fog'], t),
     fog: t => sum(['fog'], t) + 0.16 * rainAt(t) + 0.24 * snowAt(t) * snowAt(t),
     /** Clouds come before the rain and leave after it. */
     cover: t =>

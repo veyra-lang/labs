@@ -124,7 +124,7 @@ export function ground(host, pack) {
     return -high + 10 * (site?.roadUniforms.aspect?.value.x ?? 0)
   }
   pack.spray = (scene, quality, camera) => {
-    const { track, maps: all, sunDir, sun, hemi } = site
+    const { track, maps: all, sun, hemi } = site
     const soft = SOILS[track.region] ?? SOILS[0]
     const mud = MUDS[track.region] ?? MUDS[0]
     const water = [0.3, 0.36, 0.4]
@@ -147,7 +147,7 @@ export function ground(host, pack) {
     const tint = (c, k) => [c.r * k, c.g * k, c.b * k]
     return spray(T, scene, quality, camera, {
       cloud: all.noise,
-      sun: sunDir,
+      sun: site.style.sunDir,
       sky: tint(hemi.color, hemi.intensity * 0.42),
       light: tint(sun.color, sun.intensity * 0.3),
       paints,
