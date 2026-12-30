@@ -352,8 +352,8 @@ export function studio(rate) {
           ring: 7 * (110 / f) ** 0.4,
           ringHigh: 1.1,
           high: 3500,
-          at: Math.min(0.4, 0.1 * bend1),
-          ear: Math.min(0.45, 0.075 * bend1),
+          at: Math.min(0.4, 0.125 * bend1),
+          ear: Math.min(0.45, 0.13 * bend1),
           soft: 2200 + 5200 * o.v,
           width: 0.00025,
           scrape: 0.25,
@@ -363,10 +363,11 @@ export function studio(rate) {
       )
       scale(x, (0.5 + 0.9 * o.v) / peak(x))
       eq(x, 'high', 95, 0.7)
-      eq(x, 'peak', 420, 0.8, -4)
+      eq(x, 'peak', 480, 0.9, -2)
       bend(x, v => Math.tanh(1.5 * v + 0.12) - 0.1194)
-      eq(x, 'peak', 2600, 0.9, 5)
-      eq(x, 'low', 5200, 0.8)
+      eq(x, 'floor', 420, 0.7, 3)
+      eq(x, 'peak', 2700, 0.8, 4)
+      eq(x, 'low', 5600, 0.8)
       return eq(x, 'low', 6800, 0.6)
     },
     // The same guitar with the heel of the hand on the bridge.
@@ -409,8 +410,8 @@ export function studio(rate) {
       )
       eq(x, 'high', 210, 0.7)
       eq(x, 'peak', 1100, 0.8, 3)
-      eq(x, 'peak', 3200, 1, 3)
-      return eq(x, 'low', 6200, 0.7)
+      eq(x, 'peak', 3400, 0.8, 5)
+      return eq(x, 'low', 7400, 0.7)
     },
     // Double bass, two fingers. Gut-like strings, a big box.
     upright(o) {

@@ -98,7 +98,7 @@ export function band(context, destination, song, sounds, room) {
   fog.frequency.value = 17000
   fog.Q.value = 0.5
   fog.connect(head)
-  const sum = gain(1, fog)
+  const sum = gain(1, song.plain ? out : fog)
   let echo = null
   if (room) {
     echo = context.createConvolver()
@@ -187,7 +187,7 @@ export function band(context, destination, song, sounds, room) {
     w.tone.frequency.setTargetAtTime(f, t, legato && !n.from ? 0.011 : 0.019)
     if (n.fall) w.tone.frequency.setTargetAtTime(f * 0.7, t + len * 0.6, len * 0.3)
     w.mouth.frequency.setTargetAtTime(f, t, 0.01)
-    const v = p.level * n.v * 1.05
+    const v = p.level * n.v * 0.16 // a sine is this much louder than the sounds of the studio
     if (legato) {
       w.level.gain.setTargetAtTime(v * 0.45, t - 0.004, 0.007)
       w.level.gain.setTargetAtTime(v, t + 0.018, 0.02)

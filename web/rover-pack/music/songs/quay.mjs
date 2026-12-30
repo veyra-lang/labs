@@ -11,26 +11,26 @@ export const quay = {
   room: { kind: 'spring', seconds: 1.5 },
   // gain: loudness of its strongest stroke in dB, late and loose in milliseconds.
   players: {
-    whistle: { voice: 'whistle', gain: -10, pan: 0.08, room: 0.16, part: 'lead', late: 8, loose: 9 },
-    twang: { voice: 'twang', gain: -9, pan: -0.22, room: 0.3, part: 'lead', late: 3, loose: 6 },
-    reed: { voice: 'reed', gain: -12, pan: 0.18, room: 0.42, part: 'lead', late: 10, loose: 8 },
-    organ: { voice: 'organ', gain: -15, pan: 0.34, room: 0.12, part: 'lead', late: 2, loose: 5 },
-    bubble: { voice: 'organ', gain: -21, pan: 0.42, room: 0.05, part: 'spark', loose: 4 },
-    chop: { voice: 'chop', gain: -14, pan: -0.4, room: 0.12, part: 'comp', late: 2, loose: 4 },
-    bass: { voice: 'upright', gain: -9, pan: 0, room: 0.02, part: 'bass', late: 5, loose: 5 },
-    kick: { voice: 'kick', drum: 1, gain: -10, pan: 0, room: 0.03, part: 'beat', loose: 3 },
-    rim: { voice: 'rim', drum: 1, gain: -14, pan: 0.1, room: 0.2, part: 'beat', loose: 3 },
-    snare: { voice: 'snare', drum: 1, gain: -12, pan: 0.06, room: 0.1, part: 'beat', loose: 4 },
-    hat: { voice: 'hat', drum: 1, gain: -21, pan: 0.26, room: 0.02, part: 'top', late: -2, loose: 4 },
-    foot: { voice: 'foot', drum: 1, gain: -22, pan: 0.26, room: 0.02, part: 'top', loose: 4 },
-    ride: { voice: 'ride', drum: 1, gain: -20, pan: -0.3, room: 0.03, part: 'top', loose: 4 },
-    crash: { voice: 'crash', drum: 1, gain: -15, pan: -0.25, room: 0.05, part: 'beat', loose: 3 },
-    tomA: { voice: 'tom', m: 57, drum: 1, gain: -13, pan: 0.25, room: 0.14, part: 'beat', loose: 5 },
-    tomB: { voice: 'tom', m: 50, drum: 1, gain: -12, pan: -0.05, room: 0.14, part: 'beat', loose: 5 },
-    tomC: { voice: 'tom', m: 43, drum: 1, gain: -11, pan: -0.32, room: 0.1, part: 'beat', loose: 5 },
-    tamb: { voice: 'tamb', drum: 1, gain: -21, pan: 0.5, room: 0.08, part: 'spark', loose: 6 },
-    clap: { voice: 'clap', drum: 1, gain: -17, pan: -0.5, room: 0.16, part: 'spark', loose: 9 },
-    bell: { voice: 'bell', m: 86, drum: 1, gain: -20, pan: 0.55, room: 0.2, part: 'comp', loose: 7 },
+    whistle: { voice: 'whistle', gain: -13.5, pan: 0.08, room: 0.16, part: 'lead', late: 8, loose: 9 },
+    twang: { voice: 'twang', gain: -10, pan: -0.22, room: 0.3, part: 'lead', late: 3, loose: 6 },
+    reed: { voice: 'reed', gain: -15, pan: 0.18, room: 0.42, part: 'lead', late: 10, loose: 8 },
+    organ: { voice: 'organ', gain: -11.5, pan: 0.34, room: 0.12, part: 'lead', late: 2, loose: 5 },
+    bubble: { voice: 'organ', gain: -15, pan: 0.42, room: 0.05, part: 'spark', loose: 4 },
+    chop: { voice: 'chop', gain: -12.5, pan: -0.4, room: 0.12, part: 'comp', late: 2, loose: 4 },
+    bass: { voice: 'upright', gain: -7, pan: 0, room: 0.02, part: 'bass', late: 5, loose: 5 },
+    kick: { voice: 'kick', drum: 1, gain: -9, pan: 0, room: 0.03, part: 'beat', loose: 3 },
+    rim: { voice: 'rim', drum: 1, gain: -10.5, pan: 0.1, room: 0.2, part: 'beat', loose: 3 },
+    snare: { voice: 'snare', drum: 1, gain: -8, pan: 0.06, room: 0.1, part: 'beat', loose: 4 },
+    hat: { voice: 'hat', drum: 1, gain: -12, pan: 0.26, room: 0.02, part: 'top', late: -2, loose: 4 },
+    foot: { voice: 'foot', drum: 1, gain: -12, pan: 0.26, room: 0.02, part: 'top', loose: 4 },
+    ride: { voice: 'ride', drum: 1, gain: -15, pan: -0.3, room: 0.03, part: 'top', loose: 4 },
+    crash: { voice: 'crash', drum: 1, gain: -9.5, pan: -0.25, room: 0.05, part: 'beat', loose: 3 },
+    tomA: { voice: 'tom', m: 57, drum: 1, gain: -12, pan: 0.25, room: 0.14, part: 'beat', loose: 5 },
+    tomB: { voice: 'tom', m: 50, drum: 1, gain: -13.5, pan: -0.05, room: 0.14, part: 'beat', loose: 5 },
+    tomC: { voice: 'tom', m: 43, drum: 1, gain: -13, pan: -0.32, room: 0.1, part: 'beat', loose: 5 },
+    tamb: { voice: 'tamb', drum: 1, gain: -10.5, pan: 0.5, room: 0.08, part: 'spark', loose: 6 },
+    clap: { voice: 'clap', drum: 1, gain: -14, pan: -0.5, room: 0.16, part: 'spark', loose: 9 },
+    bell: { voice: 'bell', m: 86, drum: 1, gain: -16, pan: 0.55, room: 0.2, part: 'comp', loose: 7 },
   },
   drums: {
     one: { kick: '....8.......8...', rim: '....8.......7...', hat: '3.6.3.7.3.6.3.7.|3.6.3.7.3.6.3.72' },
@@ -129,7 +129,7 @@ export const quay = {
           `>g4:3 a4 g4 e4 g4:2 | g4 bb4 g4 e4 ~c#4:4 | >d4:3 e4 d4 b3 d4:2 | d4 e4 d4 b3 ~g#3:4 |
            c4 b3 c4 d4 e4:2 a4:2 | f#4 g4 f#4 e4 d4 c4 a3:2 | b3 c4 d4 b3 /g3:4 | _ d4 b3 g3 a3 b3 d4 f4 |
            >e4+g4:2 g4+c5:3 a4 e4+g4:2 | e4+g4:2 g4+bb4:3 g4 c#4+e4:2 | >g4+b4:5 a4 d4+g4:2 | g#4:3 b4 ~g#4+e5:4 |
-           a4 b4 a4 g4 e4:2 c#4:2 | d4 f#4 a4 c5 a4:2 f#4:2 | g4 b4 g4 d4 e4:2 c4:2 | d4:2 b3 a3 g3:4`,
+           a4 b4 a4 g4 e4:2 c#4:2 | d4 f#4 a4 c5 a4:2 f#4:2 | g4 b4 g4 d4 e4:2 c4:2 | d4:2 c4 a3 f#3:4`,
         ],
         whistle: [
           `_:8 | _:8 | _:8 | _:8 | _:8 | _:8 | _:8 | _:8 |
@@ -234,7 +234,7 @@ export const quay = {
       },
     },
     win: {
-      chords: 'C C#dim | G/D E7 | A7 D7 | G C | G | G69',
+      chords: 'C C#dim | G/D E7 | A7 D7 | G C | D7 G | G69',
       slow: 0.86,
       parts: {
         whistle: `g5:2 e5:2 g5:2 bb5:2 | b5:2 d6:2 b5:2 g#5:2 | a5 b5 c#6 a5 f#5 d5 e5 f#5 | >g5:2 d5 d5 e5:2 d5:2 |
