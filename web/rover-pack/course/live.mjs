@@ -208,7 +208,7 @@ export function live(race, track, options = {}) {
     for (const p of map.pools[cell]) {
       const q = around(body.s[i] - p.s, track.length)
       if (q > p.length || !p.inside(body.d[i], widthAt(body.s[i]))) continue
-      if (p.deep) {
+      if (p.deep && !p.shallow) {
         const road = track.nodes[Math.floor(body.s[i] / track.step) % track.nodes.length]
         if (!state[at] && body.y[i] < road.floor + road.slope * body.d[i] - 0.3) {
           state[at + 2] = state[at + 1] === p.item + 1 ? state[at + 2] + 1 : 1
@@ -297,11 +297,13 @@ export function live(race, track, options = {}) {
           const item = state[at + 1] - 1
           const l = track.shapes[item]
           // The first place on the way there where nobody stands.
-          let s = l.s - (l.sit ?? 4)
+          // Who fell in twice goes on behind the thing.
+          const over = state[at + 2] > 1
+          let s = over ? l.s + l.length + 1 : l.s - (l.sit ?? 4)
           let d = 0
-          for (let tries = 0; tries < 6; tries++, s -= 1.4) {
+          for (let tries = 0; tries < 6; tries++, s += over ? 1.4 : -1.4) {
             const w = widthAt(around(s, track.length))
-            d = l.back ? l.back(w) : 0
+            d = l.back && !over ? l.back(w) : 0
             const taken = body.s.subarray(0, n).some((o, j) => {
               return (
                 j !== i &&

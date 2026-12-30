@@ -559,7 +559,7 @@ hour[7] = {
     ['ledge', '1>+12', 14, { height: 0.6 }],
     ['ledge', '1>+28', 14, { height: 0.7 }],
     ['bowl', '2<', 40, { height: 1.8, side: 1 }],
-    ['narrow', '4>+12', 16, { bridge: 2.2, d: -0.4, depth: 2, lane: 1.4, side: -1, by: 6 }],
+    ['narrow', '4>+12', 16, { bridge: 2.2, d: 0.3, depth: 2, lane: 1.4, side: -1, by: 6 }],
     ['wind', '4>+8', 30, { force: 2.5, period: 6, side: 1 }],
     ['camber', '5<-2', 16, { slope: 0.12, side: -1 }],
     ['gap', '5>+15', 11.5, { height: 0.95, hole: 4.4, depth: 2, lane: 1.5, side: 1, by: 6 }],

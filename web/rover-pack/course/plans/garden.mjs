@@ -238,8 +238,8 @@ garden[3] = {
     ['6<', 8],
   ],
   items: [
-    ['narrow', 14, 17, { bridge: 2.2, d: -1.4, lane: 1.8, side: 1, by: 7 }],
-    ['narrow', '2>+4', 12, { bridge: 2, d: 1.2, lane: 1.7, side: -1, by: 7 }],
+    ['narrow', 14, 17, { bridge: 2.2, d: -0.5, lane: 1.8, side: 1, by: 7 }],
+    ['narrow', '2>+4', 12, { bridge: 2, d: 0.4, lane: 1.7, side: -1, by: 7 }],
     ['gap', '5>+5', 10, { height: 0.55, hole: 3, lane: 1.6, side: -1, by: 7 }],
   ],
   boosts: [['6>+2', 0]],
