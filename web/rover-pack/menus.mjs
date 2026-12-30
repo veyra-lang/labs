@@ -96,13 +96,20 @@ export function menus(host, pack) {
   const choices = c => {
     const all = ghostsFor({
       best: bestOf(c),
+      kind: (c.day ? profile.triedBy : profile.by[c.id])?.[0],
       author: c.reference || undefined,
       friend: c.friend,
       me: net.me,
       rows: c.rows,
     })
     if (c.rival)
-      all.unshift({ id: 'rival', name: c.rival.name, time: c.rival.time, ghost: c.rival.ghost })
+      all.unshift({
+        id: 'rival',
+        name: c.rival.name,
+        time: c.rival.time,
+        ghost: c.rival.ghost,
+        kind: c.rival.kind,
+      })
     return all
   }
   const picked = c => chosen(choices(c), c.want ?? (c.friend ? 'friend' : profile.chase))

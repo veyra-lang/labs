@@ -129,16 +129,16 @@ export const GHOSTS = ['best', 'next', 'record', 'friend', 'author', 'none']
  * What a player can chase here. `rows` are the rows of the table around the
  * player and at its top; rows without a ghost cannot be chased.
  */
-export function ghostsFor({ best, author, friend, me, rows = [] }) {
+export function ghostsFor({ best, kind, author, friend, me, rows = [] }) {
   const list = []
-  if (best) list.push({ id: 'best', name: 'Your best', time: best })
+  if (best) list.push({ id: 'best', name: 'Your best', time: best, kind })
   const others = rows.filter(r => r.ghost && r.id !== me?.id)
   const next = others.filter(r => (best ? r.time < best : false)).sort((a, b) => b.time - a.time)[0]
   const top = [...others].sort((a, b) => a.time - b.time)[0]
   if (next && next !== top)
-    list.push({ id: 'next', name: next.name, time: next.time, ghost: next.ghost })
+    list.push({ id: 'next', name: next.name, time: next.time, ghost: next.ghost, kind: next.kind })
   if (top && (!best || top.time < best))
-    list.push({ id: 'record', name: top.name, time: top.time, ghost: top.ghost })
+    list.push({ id: 'record', name: top.name, time: top.time, ghost: top.ghost, kind: top.kind })
   if (friend) list.push({ id: 'friend', name: friend.name, time: friend.time })
   if (author) list.push({ id: 'author', name: 'Author', time: author })
   list.push({ id: 'none', name: 'No ghost', time: 0 })
