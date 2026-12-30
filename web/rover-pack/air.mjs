@@ -140,6 +140,19 @@ export function air(T, Data, scene, { room = 220 } = {}) {
   mesh.renderOrder = 7
   scene.add(mesh)
 
+  // Only what is new goes to the graphics card.
+  const all = Object.values(fields)
+  function whole(f) {
+    f.clearUpdateRanges()
+    f.addUpdateRange(0, f.array.length)
+  }
+  function touch(k) {
+    for (const f of all) {
+      if (f.updateRanges.length > 60) whole(f)
+      else f.addUpdateRange(k * f.itemSize, f.itemSize)
+      f.needsUpdate = true
+    }
+  }
   let next = 0
   let clock = 0
   let until = 0
@@ -199,7 +212,7 @@ export function air(T, Data, scene, { room = 220 } = {}) {
       fields.more.setXYZW(k, o.from, o.to ?? o.from, o.kind, Math.random())
       fields.drift.setXYZ(k, o.rise ?? 0, o.ground ?? -1e3, o.drag ?? 2.4)
       until = Math.max(until, born + o.life)
-      for (const f of Object.values(fields)) f.needsUpdate = true
+      touch(k)
     },
     /** The light of the flame of rover i on the road. */
     road(i, p, along, wide, long, colour, strength) {
@@ -208,13 +221,13 @@ export function air(T, Data, scene, { room = 220 } = {}) {
       fields.speed.setXYZW(i, along[0], along[1], along[2], 1)
       fields.colour.setXYZW(i, colour[0], colour[1], colour[2], strength)
       fields.more.setXYZW(i, wide, long, KIND.road, i / FIRST)
-      fields.origin.needsUpdate = fields.speed.needsUpdate = true
-      fields.colour.needsUpdate = fields.more.needsUpdate = true
+      touch(i)
       if (strength > 0.001) roads = 3
     },
     /** Another race: nothing hangs in the air. */
     clear() {
       fields.origin.array.fill(-1e4)
+      for (const f of all) whole(f)
       fields.origin.needsUpdate = true
       for (let k = 0; k < FIRST; k++) fields.colour.setXYZW(k, 0, 0, 0, 0)
       fields.colour.needsUpdate = true

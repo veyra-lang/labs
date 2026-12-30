@@ -5,6 +5,8 @@ import { turbines } from './turbo.mjs'
 import { engines, plateMoves } from './engines.mjs'
 import { intakes, tanks } from './air3d.mjs'
 import { bodykit, frames, wings } from './bodywork.mjs'
+import { leg } from './legs.mjs'
+import { wheel } from './tires.mjs'
 import { LIME } from './metal.mjs'
 import { Forge, stuff } from './forge.mjs'
 
@@ -46,6 +48,43 @@ function pack(forge) {
     parts: forge.parts,
   }
 }
+
+/** One wheel, or one leg, for the instances of the game. `add`: the rim of another kind. */
+export function running(what, detail, build, mounts = COURIER, accent = null, add = null) {
+  const key = [what, detail, mounts.id, accent, build.tire, build.gears, build.springs].join()
+  let made = shelf.get(key)
+  if (made) shelf.delete(key)
+  else {
+    const own = mounts.id === 'courier'
+    if (what === 'leg') made = pack(leg(detail, build, own ? null : mounts))
+    else {
+      const f = wheel(detail, build, {
+        rim: !add,
+        accent: accent ? stuff(accent, 0.36, 0.05) : null,
+      })
+      const [r, w] = [mounts.wheel.r / 0.103, mounts.wheel.w / 0.037]
+      if (!own) for (let k = 0; k < f.p.length; k++) f.p[k] *= k % 3 === 1 ? w : r
+      made = pack(f)
+      if (add) made = join(made, add)
+    }
+  }
+  shelf.set(key, made)
+  if (shelf.size > 24) shelf.delete(shelf.keys().next().value)
+  return made
+}
+/** Adds the points of a finished geometry with the same attributes. */
+function join(a, g) {
+  const out = {}
+  const n = a.position.length / 3
+  for (const key of Object.keys(SIZE)) {
+    const b = g.attributes[key].array
+    out[key] = new Float32Array(a[key].length + b.length)
+    out[key].set(a[key])
+    out[key].set(b, a[key].length)
+  }
+  const index = [...a.index, ...Array.from(g.index.array, i => i + n)]
+  return { ...a, ...out, index: new Uint16Array(index) }
+}
 const SIZE = { position: 3, normal: 3, color: 3, finish: 4, uv: 2 }
 export function shape(build, detail, mounts = COURIER, accent = null) {
   const key = detail + mounts.id + accent + JSON.stringify(build)
@@ -56,7 +95,7 @@ export function shape(build, detail, mounts = COURIER, accent = null) {
     made = { body: pack(m.body), lid: pack(m.lid), nozzles: m.nozzles, pipes: m.pipes }
   }
   shelf.set(key, made)
-  if (shelf.size > 16) shelf.delete(shelf.keys().next().value)
+  if (shelf.size > 24) shelf.delete(shelf.keys().next().value)
   return made
 }
 
@@ -82,6 +121,34 @@ export function bounds(made, part) {
 }
 
 /**
+ * The number plate on the lid can stand at its back edge, so that a big engine
+ * has room. Gives a function: a depth, or null for its own place.
+ */
+function badge(lid) {
+  let geometry = null
+  lid.traverse(o => {
+    if (o.geometry?.userData.badgeStart !== undefined) geometry ??= o.geometry
+  })
+  if (!geometry?.index) return null
+  const { array } = geometry.index
+  const points = new Set(array.subarray(geometry.userData.badgeStart))
+  if (!points.size) return null
+  const place = geometry.attributes.position
+  const own = new Map([...points].map(k => [k, [place.getY(k), place.getZ(k)]]))
+  const depths = [...own.values()].map(p => p[1])
+  const middle = (Math.min(...depths) + Math.max(...depths)) / 2
+  let now = null
+  return (z, p) => {
+    if (z === now) return
+    now = z
+    const [a, b] = z === null ? [null, null] : [p.onLid(middle), p.onLid(z)]
+    const [dy, dz] = a ? [b.y - a.y, b.z - a.z] : [0, 0]
+    for (const [k, [y, at]] of own) place.setXYZ(k, place.getX(k), y + dy, at + dz)
+    place.needsUpdate = true
+  }
+}
+
+/**
  * Puts a build on a rover. `body` and `lid` are the objects that carry it.
  * levels: one detail, or two for a rover that can be near or far.
  */
@@ -89,6 +156,7 @@ export function kit3d(
   T,
   { build, body, lid, material, mounts = COURIER, accent = null, levels = [2], shadows = true },
 ) {
+  const plate = badge(lid)
   let wearing = null
   let made = []
   let meshes = [] // { side, level, mesh }
@@ -123,6 +191,7 @@ export function kit3d(
   }
   function assemble() {
     clear()
+    plate?.(plateMoves(wearing) ? places(mounts).lid.z1 - 0.026 : null, places(mounts))
     made = levels.map(level => shape(wearing, level, mounts, accent))
     made.forEach((m, level) => {
       for (const side of ['body', 'lid']) {

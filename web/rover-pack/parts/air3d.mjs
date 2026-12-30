@@ -8,21 +8,18 @@ import {
   CHROME,
   DARK,
   GOLD,
-  IRON,
   RED,
   RUBBER,
   SOOT,
   STEEL,
   WHITE,
-  glowing,
 } from './metal.mjs'
 import { stuff } from './forge.mjs'
-import { trumpet, scoopTop } from './engines.mjs'
+import { scoopTop } from './engines.mjs'
 
 const BACK = Math.PI / 2
 const BLUE = stuff('#1457c8', 0.3, 0.45)
 const BOTTLE = stuff('#c9ced2', 0.24, 0.75)
-const HEAT = stuff('#ffffff', 0.5)
 
 /** A gas bottle along +y from 0 to `h`, its valve at the top. */
 function bottle(f, r, h, s = BLUE, band = WHITE) {
@@ -172,14 +169,13 @@ function rack(f, s) {
 }
 // A long tank along the side, over the wheels and under the number.
 function saddle(f, s, hull) {
-  const { arch, wheel, number } = f.places
+  const { arch, number } = f.places
   const r = 0.0275
   const y = Math.max(arch.y + r * 0.5, Math.min(number.y0 + 0.004, arch.y + r + 0.01))
   const x = s * (hull.w + r * 0.9)
   const z0 = hull.z0 + (hull.z1 - hull.z0) * 0.26
   const z1 = hull.z1 - 0.045
   const long = z1 - z0
-  void wheel
   f.at(x, y, z0, BACK, 0, 0, () => {
     f.lathe(
       [
@@ -216,7 +212,6 @@ function saddle(f, s, hull) {
     7,
     5,
   )
-  void HEAT
 }
 
 const air = { line: 'intake', where: 'top' }
@@ -302,8 +297,7 @@ function scoop(f) {
 }
 // A flared box on the side of the nose with a mesh in its mouth.
 function duct(f, s, hull) {
-  const { arch, number, axles, mast } = f.places
-  void mast
+  const { arch, number, axles } = f.places
   const y0 = Math.max(arch.y + 0.03, hull.y0 + 0.1)
   const y1 = Math.max(y0 + 0.1, Math.min(number.y1 - 0.02, hull.y1 - 0.06))
   const h = y1 - y0
@@ -451,7 +445,4 @@ function blower(f, tall) {
     f.box(0, 0.004, 0, 0.085, 0.01, 0.13, ALLOY, 0.002)
     f.at(0, 0.004, 0, 0, 0, 0, () => scoopTop(f, 0.09, 0.05 * tall, 0.12, RED, 3))
   })
-  void trumpet
-  void glowing
-  void IRON
 }

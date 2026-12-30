@@ -626,8 +626,7 @@ export function frames(body, lid, build, { rack = false } = {}) {
   if (!n) return
   const own = { line: 'frame', where: 'top' }
   const f = lid
-  const { lid: l, roof, hull, mast } = f.places
-  void hull
+  const { lid: l, roof, mast } = f.places
   const z0 = Math.max(l.z0 + 0.012, mast.r ? mast.z + mast.r + 0.016 : l.z0)
   const z1 = l.z1 - 0.014
   const long = z1 - z0
@@ -795,6 +794,5 @@ export function frames(body, lid, build, { rack = false } = {}) {
           f.box(...p, 0.026, 0.006, 0.026, STEEL, 0.002)
         }
       })
-      void CHROME
     })
 }

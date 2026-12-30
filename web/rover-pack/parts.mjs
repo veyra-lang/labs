@@ -1,9 +1,10 @@
 // The parts one can see on the rover: turbines, engines, kit, fire.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
-import { clip, ease, kit3d } from './parts/kit.mjs'
+import { clip, ease, geometry, kit3d, running } from './parts/kit.mjs'
 import { COURIER } from './parts/mounts.mjs'
 import { air } from './air.mjs'
 import { blaze } from './blaze.mjs'
+import { exhaust } from './exhaust.mjs'
 import { TRAILS } from './driver.mjs'
 
 // The second colour of each livery, for the edges of wings and plates.
@@ -33,6 +34,7 @@ export function parts(host, pack) {
   const { T } = host
   const { Data } = host.parts3d
   let kits = []
+  let frame = 0
   const byRoot = new WeakMap()
   const skies = new Map() // scene -> its particles
   const ears = new Set()
@@ -48,16 +50,56 @@ export function parts(host, pack) {
     nest: { value: new T.V4(0.34, 0.5, 0.1, 0.4) },
   })
   pack.belted = loadout => buildOf(loadout).tire === 'tracks'
-  pack.tire = () => null
-  pack.leg = () => null
-  pack.hold = (m, _legs, travel, z) => {
-    m.elements[5] = Math.max(0.32, 1 - travel / 0.133)
-    m.setPosition(0, 0.238, z)
-  }
   const places = loadout => pack.types?.mounts?.(loadout) ?? COURIER
+  const accentOf = loadout => ACCENT[loadout.skin % 8] ?? ACCENT[0]
+  pack.tire = (detail, loadout) => {
+    const rim = pack.types?.rim?.(detail, loadout) ?? null
+    return geometry(
+      T,
+      running('wheel', detail, buildOf(loadout), places(loadout), accentOf(loadout), rim),
+    )
+  }
+  pack.leg = (detail, loadout) => {
+    const build = buildOf(loadout)
+    const m = places(loadout)
+    if (m.ownLegs || !build.springs) return pack.types?.leg?.(detail, loadout) ?? null
+    const g = geometry(T, running('leg', detail, build, m))
+    g.userData.hold = m.leg.y
+    return g
+  }
+  // The game presses a leg together when its wheel rises.
+  pack.hold = (m, legs, travel, z) => {
+    const y = legs.geometry.userData.hold ?? 0.238
+    m.elements[5] = Math.max(0.32, 1 - travel / 0.133)
+    m.setPosition(0, y, z)
+  }
   // The colour of the flame: what the player tries on, or what they wear.
   const trailOf = () =>
     (pack.trail?.() ?? TRAILS.find(x => x.id === pack.profile?.looks?.trail))?.colors ?? null
+
+  // Revs and load of a rover: from the race, or guessed from its speed.
+  const own = { revs: 0, load: 0, overrun: 0 }
+  const TOPS = [0.3, 0.52, 0.76, 1.04]
+  function tach(index, car) {
+    const t = pack.sound?.tach?.(index)
+    if (t?.on) return t
+    const now = host.race()
+    const m = (now?.race ?? now)?.motor?.(index)
+    own.overrun = 0
+    if (m) {
+      own.revs = m.revs
+      own.load = m.throttle ?? 0
+      return own
+    }
+    const v = Math.abs(car.speed || 0) / 9
+    const gear = Math.max(
+      0,
+      TOPS.findIndex(top => v <= top),
+    )
+    own.load = clip(Math.abs(car.drive ?? car.throttle ?? 0))
+    own.revs = Math.max(0.14 + 0.2 * own.load * (v < 0.03 ? 1 : 0), clip(v / TOPS[gear]))
+    return own
+  }
 
   const top = o => {
     while (o.parent) o = o.parent
@@ -94,19 +136,23 @@ export function parts(host, pack) {
       material,
       mounts,
       levels,
-      accent: ACCENT[loadout.skin % 8] ?? ACCENT[0],
+      accent: accentOf(loadout),
       shadows: hero || quality > 0,
     })
-    const state = { spin: 0, heat: 0, burn: 0, turns: 0, fans: 0, crank: 0, squat: 0, rate: 0 }
+    const state = { spin: 0, heat: 0, burn: 0, turns: 0, fans: 0, squat: 0, rate: 0 }
     Object.assign(kit, { root, body, lid, hero, material, mounts, state })
+    kit.seat = 0
+    const tell = (kind, power) => say({ kind, power, rover: kit.seat })
+    const pipes = exhaust(T, kit, { say: tell, tach })
     const fire = blaze(T, Data, kit, {
       steps: quality > 1 ? 18 : quality ? 14 : 9,
-      say: (kind, power) => say({ kind, power, rover: kits.indexOf(kit) }),
+      say: tell,
     })
     body.add(fire.mesh)
     kit.fire = fire
     const holes = () => {
       fire.nozzles()
+      pipes.pipes()
       const u = material.userData.rig
       if (!u) return
       const n = kit.nozzles
@@ -128,12 +174,19 @@ export function parts(host, pack) {
     }
     kit.trail = undefined
     let last = null
-    let rev = 0
+    let home = null
+    let rev = null
     let test = false
-    kit.rev = v => (rev = v)
+    kit.rev = v => (rev = v || null)
     kit.burn = on => (test = on)
     Object.defineProperty(kit, 'live', {
-      get: () => kit.flying || rev > 0 || test || state.spin > 0.02 || fire.state.off < 2,
+      get: () =>
+        kit.flying ||
+        rev !== null ||
+        test ||
+        state.spin > 0.02 ||
+        fire.state.off < 2 ||
+        pipes.state.revs > 0.16,
     })
     kit.update = (car, time) => {
       const s = state
@@ -143,10 +196,11 @@ export function parts(host, pack) {
       const on = (test || car.boost > 0) && kit.nozzles.length ? 1 : 0
       // Blades: idle while driving, spool up with the turbo, coast down slowly.
       const idle = kit.nozzles.length ? 0.1 + 0.16 * clip(Math.abs(car.speed || 0) / 8) : 0
-      const want = Math.max(on, rev, idle)
+      const want = Math.max(on, rev ?? 0, idle)
       s.spin += (want - s.spin) * ease(dt, want > s.spin ? 9 : 1.1)
       s.turns = (s.turns + dt * s.spin * 95) % 6283.1853
-      s.fans = (s.fans + dt * (14 + 30 * Math.max(rev, clip(Math.abs(car.drive || 0))))) % 6283.1853
+      s.fans =
+        (s.fans + dt * (14 + 30 * Math.max(rev ?? 0, clip(Math.abs(car.drive || 0))))) % 6283.1853
       s.heat += (on - s.heat) * ease(dt, on ? 3.2 : 0.55)
       s.burn = on
       // The kick of the turbo: down on the rear wheels, then slowly level again.
@@ -156,12 +210,15 @@ export function parts(host, pack) {
         s.rate += ((on - s.squat) * (on ? 420 : 90) - s.rate * (on ? 26 : 19)) * h
         s.squat += s.rate * h
       }
-      const lean = 0.034 * s.squat
-      body.rotation.x = lean
-      body.position.y = -0.12 * lean
-
-      const index = kits.indexOf(kit)
       const sky = skyOf(root, quality)
+      if (sky && sky !== home) {
+        // Which rover of its scene this is: the same number as in the race.
+        home = sky
+        const scene = top(root)
+        kit.seat = kits.filter(k => top(k.root) === scene).indexOf(kit)
+      }
+      const index = kit.seat
+      kit.seen = ++frame
       const wind = pack.weather?.now?.wind
       if (sky && sky.time !== time) {
         const gone = sky.time === null ? 0 : time - sky.time
@@ -174,7 +231,21 @@ export function parts(host, pack) {
       if (!hero) kit.level(far > 9 ? 1 : 0)
       const trail = hero ? trailOf() : null
       if (trail !== kit.trail) fire.colour((kit.trail = trail))
-      if (on || fire.state.on || fire.state.off < 2) body.updateWorldMatrix(true, false)
+      pipes.step(dt, time, car, {
+        air: dt && root.visible ? sky : null,
+        near: far < 12,
+        index,
+        rev,
+        wake: clip(Math.abs(car.speed || 0) / 9),
+      })
+      const lean = 0.034 * s.squat
+      body.rotation.x = lean
+      body.rotation.z = pipes.state.roll
+      body.position.y = -0.12 * lean + (kit.build.springs > 3 ? 0.01 : 0)
+      if (on || fire.state.on || fire.state.off < 2 || kit.pipes.length) {
+        body.updateWorldMatrix(true, false)
+        lid.updateWorldMatrix(false, false)
+      }
       const flare = fire.step(dt, time, car, on, {
         air: dt && root.visible ? sky : null,
         near: far < 14,
@@ -185,8 +256,9 @@ export function parts(host, pack) {
       })
       const u = material.userData.rig
       if (!u) return
-      u.rig.value.set(s.turns, s.fans, s.crank, 0)
-      u.glow.value.set(s.heat, 0, 0, time % 600)
+      const e = pipes.state
+      u.rig.value.set(s.turns, s.fans, e.crank, e.shake)
+      u.glow.value.set(s.heat, e.coil, e.pipe, time % 600)
       const c = fire.colours
       u.flare.value.set(...c.body.map((v, k) => v + c.root[k] * 0.2), flare)
     }
@@ -216,7 +288,9 @@ export function parts(host, pack) {
       return () => ears.delete(ear)
     },
     turbine(i) {
-      const s = kits[i]?.state
+      let kit = null
+      for (const k of kits) if (k.seat === i && k.seen > (kit?.seen ?? 0)) kit = k
+      const s = kit?.state
       return { spin: s?.spin ?? 0, heat: s?.heat ?? 0, burn: s?.burn ?? 0 }
     },
     say,
