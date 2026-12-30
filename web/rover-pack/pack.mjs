@@ -257,6 +257,7 @@ export function create(host) {
         glow: GLOWS.find(x => x.id === profile.looks.glow),
       },
       sky: stage.track.sky,
+      weather: pack.weather.race && pack.weather.now,
       sunDir: stage.sunDir,
     })
     stage.fx = fx
@@ -294,7 +295,7 @@ export function create(host) {
     const race = host.race()
     const actual = race?.results ? null : race?.local?.actual
     flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready }) || 0 : 0
-    if (flash > 0.7 && wasFlash <= 0.7) music?.cue('thunder')
+    if (flash > 0.7 && wasFlash <= 0.7 && !pack.weather.race) music?.cue('thunder')
     wasFlash = flash
     if (finish && !finish.done) {
       finish.done = true
