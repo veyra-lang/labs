@@ -1,0 +1,369 @@
+// Live wire: the same wire while the clock runs. Packets queue at both
+// writers and each one burns out if it waits too long. One press puts the
+// front packet on the wire. A press before the wire is free is a collision.
+const LINE = 8
+const HAZE = 12
+const LOG = 16
+const PARTS = 8
+
+// kind 0 is data, 1 is urgent and 2 is a fake that must never be sent.
+field item[LINE * 2] { size: int, kind: int, left: int, full: int, born: int }
+field haze[HAZE] { from: int, until: int }
+// what: 1 sent, 2 linked, 3 collision, 4 noise, 5 fake, 6 burnt out,
+// 7 fake gone, 8 shift done, 9 shielded, 10 dry press.
+field note[LOG] { what: int, lane: int, size: int, value: int, kind: int }
+
+buffer stall: int[3]
+buffer owned: int[PARTS]
+
+rng feed = xorshift32(1)
+
+state clock = 0
+state byteSteps = 14
+state edge = 0
+state fuses = 3
+state points = 0
+state links = 0
+state bestLink = 0
+state sent = 0
+state quota = 10
+state shift = 0
+state phase = 0
+state queueA = 0
+state queueB = 0
+state arrival = 0
+state gap = 40
+state hazeNext = 0
+state hazeAt = 0
+state guards = 0
+state notes = 0
+state shifts = 0
+state base = 1
+
+fn pull(n: int) -> int = (feed.next() >>> 1) % n
+
+// Every shift and every offer has its own seed, so two players of one day see
+// the same packets however long they take.
+fn reseed(salt: int) {
+    feed.seed(max(1, (base ^ (shift * 104729 + salt)) & 1073741823))
+}
+
+fn tell(what: int, lane: int, size: int, value: int) {
+    let k = notes % LOG
+    note[k].what = what
+    note[k].lane = lane
+    note[k].size = size
+    note[k].value = value
+    note[k].kind = 0
+    notes += 1
+}
+
+pub fn snap() -> int = 6 + owned[1] * 3
+
+pub fn waiting(lane: int) -> int = lane == 0 ? queueA : queueB
+
+fn setWaiting(lane: int, n: int) {
+    if lane == 0 {
+        queueA = n
+    } else {
+        queueB = n
+    }
+}
+
+fn shiftUp(lane: int, from: int) {
+    let n = waiting(lane)
+    for i in from..n - 1 {
+        let to = lane * LINE + i
+        item[to].size = item[to + 1].size
+        item[to].kind = item[to + 1].kind
+        item[to].left = item[to + 1].left
+        item[to].full = item[to + 1].full
+        item[to].born = item[to + 1].born
+    }
+    setWaiting(lane, n - 1)
+}
+
+// The first step from which this packet passes the wire untouched.
+pub fn opening(size: int, born: int) -> int {
+    var at = max(edge, born)
+    repeat HAZE {
+        for i in 0..HAZE {
+            if haze[i].until > at && haze[i].from < at + size * byteSteps {
+                at = haze[i].until
+            }
+        }
+    }
+    return at
+}
+
+pub fn frontOpening(lane: int) -> int {
+    guard waiting(lane) > 0 else {
+        return -1
+    }
+    let k = lane * LINE
+    return opening(item[k].size, item[k].born)
+}
+
+fn blow(amount: int) {
+    fuses = max(0, fuses - amount)
+    links = 0
+    if fuses == 0 {
+        phase = 2
+    }
+}
+
+fn arrive() {
+    let side = pull(2)
+    let first = queueA > queueB + 1 ? 1 : queueB > queueA + 1 ? 0 : side
+    let lane = waiting(first) < LINE - 1 ? first : 1 - first
+    let n = waiting(lane)
+    var size = 2 + pull(shift < 4 ? 4 : 6)
+    let roll = pull(20)
+    guard n < LINE - 1 else {
+        return
+    }
+    let k = lane * LINE + n
+    let kind = shift >= 5 && roll > 17 ? 2 : shift >= 3 && roll < 3 ? 1 : 0
+    if owned[2] > 0 && size > 2 {
+        size -= 1
+    }
+    let bytes = kind == 2 ? 9 : kind == 1 ? 20 : 36 - min(12, shift)
+    item[k].size = size
+    item[k].kind = kind
+    item[k].full = bytes * byteSteps * (owned[4] > 0 && kind != 2 ? 5 : 4) / 4
+    item[k].left = item[k].full
+    item[k].born = clock
+    setWaiting(lane, n + 1)
+}
+
+// Every fifth shift is a storm. The offered load passes 100% late on, so no
+// run is endless.
+fn openShift(n: int) {
+    shift = n
+    reseed(0)
+    phase = 0
+    sent = 0
+    quota = min(26, 8 + 2 * n)
+    byteSteps = max(6, 15 - n)
+    queueA = 0
+    queueB = 0
+    edge = clock
+    links = 0
+    guards = owned[3]
+    let load = min(124, 48 + 5 * n)
+    gap = byteSteps * (n < 4 ? 350 : 430) / load
+    arrival = clock + 30
+    hazeNext = 0
+    hazeAt = clock + 12 * byteSteps
+    for i in 0..HAZE {
+        haze[i].from = 0
+        haze[i].until = 0
+    }
+    arrive()
+}
+
+pub fn liveStart(seed: int, first: int) {
+    base = max(1, seed)
+    for i in 0..PARTS {
+        owned[i] = 0
+    }
+    clock = 0
+    fuses = 3
+    points = 0
+    bestLink = 0
+    notes = 0
+    shifts = 0
+    openShift(max(1, first))
+}
+
+fn forecast() {
+    guard shift > 1 && clock + 60 * byteSteps > hazeAt else {
+        return
+    }
+    let storm = shift % 5 == 0
+    let k = hazeNext % HAZE
+    haze[k].from = hazeAt
+    haze[k].until = hazeAt + (2 + pull(storm ? 2 : 3)) * byteSteps
+    hazeAt = haze[k].until + (storm ? 9 + pull(5) : 15 + pull(14)) *
+        byteSteps
+    hazeNext += 1
+}
+
+// 1 sent, 2 linked, 0 nothing to send, below 0 a mistake.
+pub fn livePress(lane: int) -> int {
+    guard phase == 0 && lane >= 0 && lane < 2 else {
+        return 0
+    }
+    if waiting(lane) == 0 {
+        tell(10, lane, 0, 0)
+        return 0
+    }
+    let k = lane * LINE
+    let size = item[k].size
+    let kind = item[k].kind
+    let best = opening(size, item[k].born)
+    shiftUp(lane, 0)
+    if kind == 2 {
+        edge = max(edge, clock) + 3 * byteSteps
+        tell(5, lane, size, 0)
+        blow(1)
+        return -3
+    }
+    if edge - clock > snap() {
+        edge = clock + 3 * byteSteps
+        tell(3, lane, size, 0)
+        blow(1)
+        return -1
+    }
+    let start = max(clock, edge)
+    let stop = start + size * byteSteps
+    var hit = false
+    for i in 0..HAZE {
+        // The width of a snap is forgiven at both ends.
+        if haze[i].until - snap() > start && haze[i].from + snap() < stop {
+            hit = true
+        }
+    }
+    edge = stop
+    if hit {
+        if guards > 0 {
+            guards -= 1
+            tell(9, lane, size, 0)
+        } else {
+            tell(4, lane, size, 0)
+            blow(1)
+            return -2
+        }
+    }
+    let linked = clock - best <= snap()
+    links = linked ? links + 1 : 0
+    bestLink = max(bestLink, links)
+    let bonus = min(10, links) * (owned[5] > 0 ? 8 : 4)
+    let worth = (size * 10 + bonus) * (kind == 1 ? 2 : 1)
+    points += worth
+    sent += 1
+    tell(linked ? 2 : 1, lane, size, worth)
+    note[(notes - 1) % LOG].kind = kind
+    if sent >= quota {
+        phase = 1
+        shifts += 1
+        points += 50 * shift
+        tell(8, lane, shift, 50 * shift)
+        offerParts()
+    }
+    return linked ? 2 : 1
+}
+
+pub fn liveStep() -> int {
+    guard phase == 0 else {
+        return phase
+    }
+    clock += 1
+    forecast()
+    for lane in 0..2 {
+        for back in 0..LINE {
+            let i = LINE - 1 - back
+            if phase == 0 && i < waiting(lane) {
+                let k = lane * LINE + i
+                item[k].left -= 1
+                if item[k].left <= 0 {
+                    let fake = item[k].kind == 2
+                    tell(fake ? 7 : 6, lane, item[k].size, 0)
+                    shiftUp(lane, i)
+                    if fake {
+                        points += 30
+                    } else {
+                        blow(1)
+                    }
+                }
+            }
+        }
+    }
+    if clock >= arrival {
+        arrive()
+        arrival = clock + gap * (80 + pull(41)) / 100
+    }
+    return phase
+}
+
+// 0 fuse, 1 wide gate, 2 compressor, 3 filter, 4 cool queue, 5 gold
+// contacts, 6 sorter, 7 spare minute.
+pub fn partFits(kind: int) -> bool = match kind {
+    0 => fuses < 5,
+    1 => owned[1] < 2,
+    3 => owned[3] < 3,
+    7 => true,
+    _ => owned[kind] == 0
+}
+
+fn offerParts() {
+    reseed(51)
+    var k = pull(PARTS)
+    for i in 0..3 {
+        repeat PARTS {
+            if !partFits(k) || (i > 0 && stall[0] == k) ||
+                (i > 1 && stall[1] == k) {
+                k = (k + 1) % PARTS
+            }
+        }
+        stall[i] = k
+        k = (k + 1 + pull(PARTS - 1)) % PARTS
+    }
+}
+
+pub fn takePart(slot: int) -> bool {
+    guard phase == 1 && slot >= 0 && slot < 3 else {
+        return false
+    }
+    let kind = stall[slot]
+    if kind == 0 {
+        fuses += 1
+    } else if kind == 7 {
+        points += 200
+    } else {
+        owned[kind] += 1
+    }
+    openShift(shift + 1)
+    return true
+}
+
+// The sorter swaps the front two packets of a writer.
+pub fn swapFront(lane: int) -> bool {
+    guard phase == 0 && owned[6] > 0 && waiting(lane) > 1 else {
+        return false
+    }
+    let k = lane * LINE
+    let size = item[k].size
+    let kind = item[k].kind
+    let left = item[k].left
+    let full = item[k].full
+    let born = item[k].born
+    item[k].size = item[k + 1].size
+    item[k].kind = item[k + 1].kind
+    item[k].left = item[k + 1].left
+    item[k].full = item[k + 1].full
+    item[k].born = item[k + 1].born
+    item[k + 1].size = size
+    item[k + 1].kind = kind
+    item[k + 1].left = left
+    item[k + 1].full = full
+    item[k + 1].born = born
+    return true
+}
+
+test "a press on a busy wire burns a fuse and a clean press links" {
+    liveStart(5, 1)
+    repeat 90 {
+        liveStep()
+    }
+    let lane = queueA > 0 ? 0 : 1
+    assert livePress(lane) >= 1
+    assert edge > clock
+    let busy = queueA > 0 ? 0 : 1
+    let before = fuses
+    item[busy * LINE].size = 3
+    item[busy * LINE].kind = 0
+    setWaiting(busy, max(1, waiting(busy)))
+    assert livePress(busy) == -1
+    assert fuses == before - 1
+}

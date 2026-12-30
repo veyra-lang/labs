@@ -14,7 +14,7 @@
   background: repeating-linear-gradient(45deg, #161715 0 2px, #171916 2px 6px);
 }
 .circuit #canvas {
-  display: none;
+  pointer-events: none;
 }
 .circuit #extra {
   display: grid;
@@ -39,10 +39,10 @@
     inset 0 1px 0 #ffffff31,
     inset 0 -3px 4px #181916,
     0 6px 0 #141513,
-    0 18px 35px #0f100f87;
+    0 26px 60px #020807d9;
   background:
     repeating-linear-gradient(2deg, #090b0908 0 1px, transparent 1px 3px),
-    linear-gradient(#45483f, #2b2e28);
+    linear-gradient(#3d4a42f2, #202c28f7);
   font:
     500 14px/1.45 Manrope,
     sans-serif;
@@ -501,4 +501,41 @@
   #cost {
     min-height: 1.6em;
   }
+}
+/* Live wire takes the whole area and draws everything itself. */
+.circuit.inRun #canvas {
+  pointer-events: auto;
+  touch-action: none;
+}
+.circuit.inRun #extra {
+  display: none;
+}
+.circuit.inRun #area {
+  background: #04100f;
+}
+.circuit #partSheet {
+  --offer-line: #6fdca9;
+  --offer-page: #0c2723;
+  --offer-card: #123c33;
+  --offer-lit: #1d5a49;
+  --offer-title: Title;
+}
+#liveCall {
+  color: #0a211a;
+  background: linear-gradient(#a6ffd6, #5fdca4);
+  border-color: #0c3527;
+  text-decoration: none;
+  font:
+    750 14px/1.25 Manrope,
+    sans-serif;
+  min-height: 42px;
+  padding: 11px 16px;
+  border-radius: 5px;
+  box-shadow:
+    inset 0 1px 0 #ffffff90,
+    0 0 22px #6dffbd55;
+  white-space: nowrap;
+}
+#liveCall:hover {
+  background: #c8ffe6;
 }

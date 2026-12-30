@@ -1,0 +1,118 @@
+// The second set of run modes. Bots of three skill levels play each one: a
+// newcomer gets through the opening, a skilled one does not finish everything,
+// and the same seed gives the same run.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { compile, instantiate } from '../src/index.mjs'
+import { gallerySource } from '../tools/lib/gallery-source.mjs'
+import { dailySeed, firstDay } from '../gallery/passport.mjs'
+import { medalFor } from '../gallery/run.mjs'
+import { operate, operators } from '../gallery/loop/operator.mjs'
+import { dailyFirst, dailyShifts, liveDay, liveMarks } from '../gallery/loop/shifts.mjs'
+
+const programs = new Map()
+function open(id) {
+  if (!programs.has(id)) programs.set(id, compile(gallerySource(id).source))
+  const vm = instantiate(programs.get(id)),
+    { exports: e, arrays: a } = vm
+  return { ...vm, e, a, get: name => e[name].value }
+}
+const middle = list => list.toSorted((x, y) => x - y)[list.length >> 1]
+
+test('Pocket Circuit: a newcomer passes the opening, a skilled operator meets the end', () => {
+  const vm = open('loop')
+  const play = (skill, i) => {
+    vm.e.liveStart(i * 7919 + 3, 1)
+    return operate(vm, operators[skill], { seed: i + 1 })
+  }
+  const crew = Object.fromEntries(
+    Object.keys(operators).map(name => [name, Array.from({ length: 30 }, (_, i) => play(name, i))]),
+  )
+  const shifts = name => crew[name].map(r => r.shifts)
+  assert.ok(
+    shifts('newcomer').every(n => n >= 1),
+    'nobody fails the first shift',
+  )
+  assert.ok(shifts('newcomer').filter(n => n >= 2).length >= 26)
+  assert.ok(middle(shifts('newcomer')) < middle(shifts('regular')) + 1)
+  assert.ok(middle(shifts('regular')) < middle(shifts('skilled')))
+  assert.ok(
+    crew.skilled.every(r => r.fuses === 0 && r.shifts < 30),
+    'the wire always wins',
+  )
+  const medals = name => shifts(name).map(n => medalFor(n, liveMarks))
+  assert.ok(medals('newcomer').every(m => m < 3))
+  assert.ok(middle(medals('skilled')) >= 2)
+  assert.ok(medals('skilled').some(m => m === 3) && medals('skilled').some(m => m < 3))
+  assert.deepEqual(play('regular', 4), play('regular', 4))
+})
+test('Pocket Circuit: a daily circuit has the same packets however fast it is played', () => {
+  const vm = open('loop'),
+    twin = open('loop')
+  for (let day = firstDay; day < firstDay + 8; day++) {
+    const seed = dailySeed('loop', day),
+      marks = liveDay(vm, seed)
+    assert.ok(marks[0] > 0 && marks[0] < marks[1] && marks[1] < marks[2])
+    assert.deepEqual(liveDay(vm, seed), marks)
+    const noise = [vm, twin].map((v, slow) => {
+      v.e.liveStart(seed, dailyFirst)
+      operate(v, operators[slow ? 'regular' : 'skilled'], {
+        seed: day,
+        until: () => v.get('hazeNext') >= 4,
+      })
+      return [...v.a['haze.from'].slice(0, 4), ...v.a['haze.until'].slice(0, 4)]
+    })
+    assert.deepEqual(noise[0], noise[1])
+  }
+  assert.ok(dailyShifts > 2)
+})
+test('Pocket Circuit: fakes, filters, the sorter and the early press follow the rules', () => {
+  const { e, a, get } = open('loop')
+  const put = (lane, i, size, kind) => {
+    const k = lane * 8 + i
+    a['item.size'][k] = size
+    a['item.kind'][k] = kind
+    a['item.left'][k] = a['item.full'][k] = 900
+    a['item.born'][k] = get('clock')
+  }
+  const queue = (x, y) => {
+    e.queueA.value = x
+    e.queueB.value = y
+  }
+  e.liveStart(9, 1)
+  put(0, 0, 3, 2)
+  queue(1, 0)
+  assert.equal(e.livePress(0), -3, 'a fake burns a fuse')
+  assert.equal(get('fuses'), 2)
+  e.liveStart(9, 1)
+  put(0, 0, 4, 0)
+  put(1, 0, 2, 1)
+  queue(1, 1)
+  assert.equal(e.livePress(0), 2)
+  const first = get('points')
+  while (get('edge') - get('clock') > e.snap()) e.liveStep()
+  assert.equal(e.livePress(1), 2, 'a slightly early press snaps to the end of the wire')
+  assert.equal(get('links'), 2)
+  assert.equal(get('points') - first, (20 + 8) * 2, 'urgent packets pay double')
+  // Noise that covers the whole wire takes the filter first and then a fuse.
+  a['haze.from'][0] = get('clock')
+  a['haze.until'][0] = get('clock') + 4000
+  a.owned[3] = 1
+  e.guards.value = 1
+  while (get('edge') > get('clock')) e.liveStep()
+  put(0, 0, 2, 0)
+  queue(1, 0)
+  assert.ok(e.livePress(0) > 0)
+  assert.equal(get('guards'), 0)
+  while (get('edge') > get('clock')) e.liveStep()
+  put(0, 0, 2, 0)
+  queue(1, 0)
+  assert.equal(e.livePress(0), -2)
+  put(1, 0, 2, 0)
+  put(1, 1, 5, 1)
+  queue(0, 2)
+  assert.ok(!e.swapFront(1), 'the sorter has to be fitted first')
+  a.owned[6] = 1
+  assert.ok(e.swapFront(1))
+  assert.deepEqual([...a['item.size'].slice(8, 10)], [5, 2])
+})

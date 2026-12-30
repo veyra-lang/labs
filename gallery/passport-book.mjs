@@ -151,6 +151,15 @@ export const games = {
     campaign,
     glyph: 'M4 9h16v11H4zM6 9l10-6M8 14.500a2 2 0 1 0 .01 0M14 13h3M14 16h3',
   },
+  loop: {
+    name: 'Pocket Circuit',
+    url: 'd/loop/',
+    tone: '#81f3bd',
+    line: 'Two queues share one wire.',
+    daily: 'Daily circuit',
+    rush: 'Live wire',
+    glyph: 'M7 7h10v10H7zM10 7V3M14 7V3M10 21v-4M14 21v-4M7 10H3M7 14H3M21 10h-4M21 14h-4',
+  },
 }
 
 // group 0 asks for a finished run, 1 for a level and 2 for one good moment.
@@ -204,6 +213,8 @@ export const tasks = [
   moment('echo', 'fourscenes', 'Print four scenes on one Night shoot', { to: '?rush=1' }),
   moment('cards', 'fiverulers', 'Dethrone five rulers in one Long reign', { to: '?rush=1' }),
   moment('play', 'thirdleg', 'Reach leg 3 of the Endless sky', { to: '?rush=1' }),
+  moment('loop', 'fiveshifts', 'Hold the Live wire for five shifts', { to: '?rush=1' }),
+  moment('loop', 'twelvelinks', 'Link 12 packets in a row on the Live wire', { to: '?rush=1' }),
   moment('runes', 'pair', 'Win two duels', { event: 'won', times: 2 }),
   moment('silk', 'chain', 'Make 12 releases on cue in a row', { to: '?rush=1' }),
 ]
