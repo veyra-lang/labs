@@ -311,9 +311,7 @@ export function treadLog(track, { limit = 400000 } = {}) {
 
   /** How much of stroke i fresh snow has covered at a tick, 0 to SOFT. */
   function fresh(i, tick) {
-    return log.snowfall
-      ? SOFT * clamp((log.snowfall(tick) - log.snowfall(log.tick[i])) / HIDE)
-      : 0
+    return log.snowfall ? SOFT * clamp((log.snowfall(tick) - log.snowfall(log.tick[i])) / HIDE) : 0
   }
 
   /** How many strokes were drawn at a tick. */
