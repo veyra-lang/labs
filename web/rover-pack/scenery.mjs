@@ -115,7 +115,7 @@ void main(){ float r=length(st); float a=pow(max(0.,1.-r),2.6); gl_FragColor=vec
   #include <colorspace_fragment>
 }`
 
-// Flat light on the road: underglow and headlights.
+// Flat light on the road: underglow, headlights and brake lights.
 const POOL_V = `
 attribute vec3 colour; attribute vec2 shape; varying vec2 st; varying vec3 c; varying vec2 sh;
 void main(){ st=position.xy*2.; c=colour; sh=shape; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position.x,.0,position.y,1.); }`
@@ -141,7 +141,10 @@ void main(){
 }`
 const FLAME_F = `
 varying float t; varying vec3 c;
-void main(){ float a=pow(1.-t,1.25)*(.82+.18*cos(t*34.)); vec3 core=mix(c*3.1,vec3(3.,2.7,2.1),smoothstep(.34,0.,t)); gl_FragColor=vec4(core*a,a);
+void main(){
+  // A thin blue root, then the colour of the fire, with the bands of a fast jet.
+  float band=.72+.28*cos(t*30.); float a=pow(1.-t,1.7)*band*.8;
+  vec3 core=mix(c*1.7,vec3(.5,.85,1.9),smoothstep(.3,.02,t)); gl_FragColor=vec4(core*a,a*.55);
   #include <colorspace_fragment>
 }`
 
@@ -311,7 +314,7 @@ export function scenery(
           Math.sin((k * TAU) / N) * r,
           z,
         ])
-      const rows = [ring(0, 0.034), ring(-0.25, 0.046), ring(-0.6, 0.026), ring(-1, 0.002)]
+      const rows = [ring(0, 0.021), ring(-0.18, 0.03), ring(-0.5, 0.019), ring(-1, 0.001)]
       for (let k = 0; k < 3; k++)
         for (let q = 0; q < N; q++)
           faces.push(
@@ -338,7 +341,7 @@ export function scenery(
       {},
       { side: 2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 },
     ),
-    n * 2,
+    n * 3,
     { colour: 3, shape: 2 },
   )
   pools.renderOrder = 3
@@ -377,6 +380,8 @@ export function scenery(
   trailMesh.renderOrder = 4
   root.add(trailMesh)
   const paths = Array.from({ length: ribbons }, () => [])
+  // Only a trail that the player chose is drawn. Nobody else leaves light on the road.
+  const ribbon = players.map((p, i) => i === me && !!looks?.trail?.colors)
 
   // ---- sparks and paper ----
   const now = { value: 0 }
@@ -634,19 +639,17 @@ export function scenery(
           const k = i * 2 + side
           const at = onCar(car, side ? 0.13 : -0.13, 0.27, -0.41)
           const s = power[i]
-          basis(car, 1.75 * s, 1.75 * s, -1, at)
+          basis(car, 1.5 * s, 1.5 * s, -1, at)
           flames.setMatrixAt(k, matrix)
-          fire.fire.setXYZW(k, k, 0.95 * s, 0, 0)
+          fire.fire.setXYZW(k, k, 0.62 * s, 0, 0)
           fire.colour.setXYZ(k, ...(i === me && looks?.trail?.colors ? a : [1, 0.42, 0.08]))
 
-          // A ribbon follows each rear wheel while it slides or burns.
+          // A short ribbon follows each rear wheel while the turbo burns.
           const path = paths[k]
           const wheel = car.wheels?.[4 + side]
           const p = onCar(car, side ? 0.235 : -0.235, 0.02, -0.3)
           const y = (wheel?.contactY ?? car.y) + 0.018
-          const slide =
-            car.slip > 0.34 && Math.abs(car.yawRate) > 0.62 && Math.abs(car.speed) > 3.2 ? 1 : 0
-          const want = Math.max(power[i], slide * 0.6) * ((wheel?.load ?? 1) > 0.02 ? 1 : 0.35)
+          const want = ribbon[i] ? power[i] * ((wheel?.load ?? 1) > 0.02 ? 1 : 0.35) : 0
           const head = path[0]
           const gap = head ? Math.hypot(p.x - head.x, p.z - head.z) : 9
           if (gap > 2.5) path.length = 0
@@ -670,10 +673,10 @@ export function scenery(
               trailColour.array[v * 4 + 3] = trailColour.array[v * 4 + 7] = 0
               continue
             }
-            const age = clamp((clock - node.t) / 0.95)
-            const w = (i === me ? 0.062 : 0.045) * (1 - age * 0.55)
+            const age = clamp((clock - node.t) / 0.42)
+            const w = 0.03 * (1 - age * 0.7)
             const m = clamp(q / 22)
-            const alpha = q >= path.length ? 0 : node.w * (1 - age) ** 1.5 * (i === me ? 1.15 : 0.6)
+            const alpha = q >= path.length ? 0 : node.w * (1 - age) ** 2 * 0.7
             for (const s2 of [0, 1]) {
               const o = (v + s2) * 3
               trailAt.array[o] = node.x + node.nx * (s2 ? w : -w)
@@ -708,6 +711,14 @@ export function scenery(
         pool.shape.setXY(i * 2 + 1, 1, 0)
         const beam = dark ? (i === me ? 0.62 : 0.34) : 0
         pool.colour.setXYZ(i * 2 + 1, beam, beam * 0.9, beam * 0.68)
+        // The brake light falls on the road behind.
+        const behind = onCar(car, 0, 0.02, -0.8)
+        behind.y = car.y + 0.014 - 0.8 * Math.sin(car.pitch || 0)
+        basis(car, 1.9, 1, 1.3, behind)
+        pools.setMatrixAt(n * 2 + i, matrix)
+        pool.shape.setXY(n * 2 + i, 0, 0)
+        const stop = clamp(car.brake || 0) * (dark ? 0.6 : 0.28)
+        pool.colour.setXYZ(n * 2 + i, stop, stop * 0.03, stop * 0.01)
       }
       flames.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = true
       fire.fire.needsUpdate =
