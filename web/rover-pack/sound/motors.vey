@@ -1,0 +1,873 @@
+// The motors of the rovers, made sample by sample.
+//
+// A burning engine is a row of cylinders on one crank. Each stroke is drawn
+// anew: how much it burned, how late it was. When its exhaust valve opens, a
+// pulse of gas runs down a pipe, meets the pulses of its neighbours where the
+// pipes join, goes through the muffler and leaves at the tail. Part of it comes
+// back at every joint. Nothing here is a recording or a loop.
+//
+// An electric rover has a motor in each of its six wheels. Every one turns at
+// the speed of its own wheel, so they drift apart in a corner.
+//
+// The host writes `spec` (what the engine is) and `aim` (what it does now) and
+// calls render for 128 samples. make.mjs reads the names of the constants with
+// P_ and A_ for it.
+
+const V = 8
+const CYL = 8
+const QUANTUM = 128
+const TAU = 6.2831853
+
+// ---- what an engine is ----
+const SPEC = 64
+const P_KIND = 0 // 0 nothing, 1 electric, 2 burns fuel
+const P_CYL = 1
+const P_BANKS = 2
+const P_OPENS = 3 // where the exhaust valve opens, part of the cycle
+const P_SOFT = 4 // seconds: how fast the pressure falls after the valve opened
+const P_EDGE = 5 // seconds: how fast it rises at low load
+const P_SHARP = 6 // seconds: and at full load
+const P_PUSH = 7 // the piston pushing the rest out
+const P_ROUGH = 8 // how much the strokes differ at idle
+const P_EVEN = 9 // and under load
+const P_LATE = 10 // how much their timing differs
+const P_SKIP = 11 // chance of a missed stroke at idle
+const P_JOIN = 12 // width of the pipe behind the joint, 1 = one header
+const P_BOX = 13 // width of the muffler, 1 = none
+const P_PACK = 14 // what the muffler swallows, 0..1
+const P_MOUTH = 15 // how much of a wave turns back at the open end
+const P_STEEP = 16 // loud waves grow steep on their way, in samples
+const P_HISS = 17 // gas noise
+const P_ASIDE = 18 // how loud the second bank is
+const P_EXHAUST = 19
+const P_INTAKE = 20
+const P_BLOCK = 21
+const P_TICK = 22 // valves
+const P_KNOCK = 23 // diesel fuel that lights all at once
+const P_WHINE = 24 // gears of the timing drive
+const P_WHINE_AT = 25
+const P_CHARGER = 26 // exhaust turbo: how loud
+const P_CHARGER_AT = 27 // its highest tone
+const P_BLOWER = 28 // belt driven blower
+const P_POPS = 29 // fuel that burns in the pipe when the throttle closes
+const P_LEVEL = 30
+const P_BASS = 31 // how much of the lowest octaves stays
+const P_LOPE = 32 // slow swing of the revs at idle
+const P_HARD = 33 // how early the output saturates
+const P_COLLECT = 34 // lengths of pipes, in samples
+const P_MUFFLER = 35
+const P_TAIL = 36
+const P_THROAT = 37
+const P_JET = 38 // size of the turbines: 0 none
+const P_JET_TONE = 39 // their tone at full speed
+const P_TOP = 40 // highest revs a second
+const P_COILS = 41 // electric: loudness of the coils
+const P_TEETH = 42 // electric: loudness of the gears
+const P_TWIN = 43 // the second pipe is a little longer
+const P_THIN = 44 // hertz: below this the open end gives off less and less
+const P_QUIET = 45 // how much louder the quiet moments are than in life
+
+// ---- what it does now ----
+const AIM = 24
+const A_REV = 0 // turns a second
+const A_AIR = 1 // throttle
+const A_LOAD = 2 // how hard it works
+const A_CUT = 3 // no spark: gear change, limiter
+const A_OVER = 4 // throttle closed at high revs
+const A_ON = 5 // fuel and spark
+const A_GAIN = 6
+const A_FAR = 7 // metres to the ear
+const A_GROUND = 8 // seconds: how much later the echo of the road comes
+const A_SPIN = 9 // turbines
+const A_BURN = 10
+const A_LITE = 11 // 1 = the cheap version
+const A_CRANK = 12 // the starter turns
+const A_WHEEL = 13 // six wheels, turns a second
+
+const HEAD = 256
+const PIPE = 512
+const AIRWAY = 16384
+
+buffer spec: real[V * SPEC]
+buffer aim: real[V * AIM]
+buffer now: real[V * AIM]
+buffer mid: real[V * AIM]
+buffer out: real[V * QUANTUM]
+
+field cyl[V * CYL] {
+    fire: real, bank: int, length: int,
+    stage: int, edge: real, heat: real, slow: real, fast: real,
+}
+
+buffer headF: real[V * CYL * HEAD]
+buffer headB: real[V * CYL * HEAD]
+buffer joinF: real[V * 2 * PIPE]
+buffer joinB: real[V * 2 * PIPE]
+buffer boxF: real[V * 2 * PIPE]
+buffer boxB: real[V * 2 * PIPE]
+buffer tailF: real[V * 2 * PIPE]
+buffer tailB: real[V * 2 * PIPE]
+buffer throatF: real[V * PIPE]
+buffer throatB: real[V * PIPE]
+buffer airway: real[V * AIRWAY]
+
+// Six ways the block rings: y = b x + c y1 - d y2.
+const MODES = 6
+field mode[V * MODES] { b: real, c: real, d: real, y1: real, y2: real }
+
+field bank[V * 2] {
+    pack: real, mouth: real, wind: real, pop: real, crack: real, popNoise: real,
+}
+
+field voice[V] {
+    at: int, phase: real, wander: real, sway: real, swayTo: real,
+    hiss: real, throat: real, tick: real, knock: real, burst: real,
+    whine: real, whistle: real, lobes: real, spool: real, flutter: real, wasAir: real,
+    dc: real, dcOut: real, low: real, dark: real, distance: real, pops: real,
+    jetTone: real, jetTone2: real, jetLow: real, jetMid: real, jetHigh: real, jetSway: real,
+    jetSpin: real, jetBurn: real, jetPuff: real, jetVent: real, jetWas: real, jetVentLow: real, rumble: real,
+    level: real, whip: real, buzz: real,
+}
+buffer wheelPhase: real[V * 6]
+
+// Two waves for the electric motor, one under load and one that coasts.
+const WAVE = 2048
+buffer pull: real[WAVE + 1]
+buffer coast: real[WAVE + 1]
+
+state rate = 48000.0
+state seed = 12345
+
+fn white() -> real {
+    seed = seed *% 1664525 +% 1013904223
+    return real(seed) * 4.6566129e-10
+}
+
+fn chance() -> real = abs(white())
+
+// A sine for x in turns. Good to about 0.001, far below the noise of an engine.
+fn turn(x: real) -> real {
+    let t = x - floor(x)
+    let u = t < 0.5 ? t : t - 0.5
+    let y = 16.0 * u * (0.5 - u)
+    let s = y * (0.775 + 0.225 * y)
+    return t < 0.5 ? s : -s
+}
+
+fn fade(seconds: real) -> real = exp(-1.0 / max(0.5, seconds * rate))
+
+pub fn begin(hz: real) {
+    rate = hz
+    for i in 0..WAVE + 1 {
+        let a = TAU * real(i) / real(WAVE)
+        // Orders of one turn of the motor: its own beat, the coils, the gears
+        // and the gears again an octave up, each with the wobble of its shaft.
+        pull[i] = 0.10 * sin(a) + 0.16 * sin(2.0 * a + 0.4) + 0.62 * sin(4.0 * a)
+            + 0.34 * sin(8.0 * a + 1.1) + 0.10 * sin(7.0 * a + 0.2) + 0.09 * sin(9.0 * a + 2.0)
+            + 0.24 * sin(12.0 * a + 0.7) + 0.11 * sin(24.0 * a + 2.2)
+            + 0.05 * sin(23.0 * a + 0.9) + 0.05 * sin(25.0 * a + 1.7) + 0.035 * sin(36.0 * a + 0.3)
+        coast[i] = 0.12 * sin(a) + 0.10 * sin(2.0 * a + 1.4) + 0.22 * sin(4.0 * a + 0.5)
+            + 0.36 * sin(8.0 * a) + 0.16 * sin(7.0 * a + 1.0) + 0.14 * sin(9.0 * a + 0.3)
+            + 0.05 * sin(12.0 * a + 2.0) + 0.05 * sin(16.0 * a + 0.8)
+    }
+}
+
+/// One way in which the block or the body rings.
+pub fn ring(v: int, k: int, hertz: real, seconds: real, gain: real) {
+    let i = v * MODES + k
+    let r = fade(seconds)
+    let w = TAU * hertz / rate
+    mode[i].c = 2.0 * r * cos(w)
+    mode[i].d = r * r
+    mode[i].b = hertz > 0.0 && hertz < rate * 0.45 ? gain * (1.0 - r * r) * 0.5 : 0.0
+}
+
+/// Where cylinder k fires (part of the cycle), its bank and the length of its pipe.
+pub fn seat(v: int, k: int, fire: real, side: int, metres: real) {
+    let i = v * CYL + k
+    cyl[i].fire = fire
+    cyl[i].bank = clamp(side, 0, 1)
+    cyl[i].length = clamp(int(metres * rate / 520.0), STRETCH + 1, HEAD - 2)
+}
+
+/// Silence: every pipe is empty and the crank stands still.
+pub fn clear(v: int) {
+    let kind = spec[v * SPEC + P_KIND]
+    headF.fill(0.0, v * CYL * HEAD, (v + 1) * CYL * HEAD)
+    headB.fill(0.0, v * CYL * HEAD, (v + 1) * CYL * HEAD)
+    joinF.fill(0.0, v * 2 * PIPE, (v + 1) * 2 * PIPE)
+    joinB.fill(0.0, v * 2 * PIPE, (v + 1) * 2 * PIPE)
+    boxF.fill(0.0, v * 2 * PIPE, (v + 1) * 2 * PIPE)
+    boxB.fill(0.0, v * 2 * PIPE, (v + 1) * 2 * PIPE)
+    tailF.fill(0.0, v * 2 * PIPE, (v + 1) * 2 * PIPE)
+    tailB.fill(0.0, v * 2 * PIPE, (v + 1) * 2 * PIPE)
+    throatF.fill(0.0, v * PIPE, (v + 1) * PIPE)
+    throatB.fill(0.0, v * PIPE, (v + 1) * PIPE)
+    airway.fill(0.0, v * AIRWAY, (v + 1) * AIRWAY)
+    for k in 0..CYL {
+        let i = v * CYL + k
+        cyl[i].stage = 3
+        cyl[i].edge = 1.0
+        cyl[i].heat = 0.1
+        cyl[i].slow = 0.0
+        cyl[i].fast = 0.0
+    }
+    for k in 0..MODES {
+        mode[v * MODES + k].y1 = 0.0
+        mode[v * MODES + k].y2 = 0.0
+    }
+    for k in 0..2 {
+        let i = v * 2 + k
+        bank[i].pack = 0.0
+        bank[i].mouth = 0.0
+        bank[i].wind = 0.0
+        bank[i].pop = 0.0
+        bank[i].crack = 0.0
+        bank[i].popNoise = 0.0
+    }
+    for k in 0..AIM {
+        now[v * AIM + k] = aim[v * AIM + k]
+        mid[v * AIM + k] = aim[v * AIM + k]
+    }
+    now[v * AIM + A_GAIN] = 0.0
+    mid[v * AIM + A_GAIN] = 0.0
+    voice[v].phase = chance()
+    voice[v].distance = aim[v * AIM + A_FAR]
+    voice[v].whip = aim[v * AIM + A_FAR]
+    voice[v].spool = 0.0
+    voice[v].flutter = 0.0
+    voice[v].jetSpin = 0.0
+    voice[v].jetBurn = 0.0
+    voice[v].jetPuff = 0.0
+    voice[v].jetVent = 0.0
+    voice[v].jetWas = 0.0
+    voice[v].dc = 0.0
+    voice[v].dcOut = 0.0
+    voice[v].low = 0.0
+    voice[v].dark = 0.0
+    voice[v].knock = 0.0
+    voice[v].tick = 0.0
+    voice[v].burst = 0.0
+    voice[v].level = 0.0
+    if kind < 0.5 {
+        out.fill(0.0, v * QUANTUM, (v + 1) * QUANTUM)
+    }
+}
+
+/// Fuel that lights in the pipe: a bang at the tail.
+pub fn bang(v: int, power: real) {
+    let i = v * 2 + int(chance() * 1.99)
+    bank[i].pop += power
+    bank[i].crack += power
+    bank[i].popNoise += power
+}
+
+buffer was: real[V * AIM]
+
+const STRETCH = 16
+buffer raw: real[STRETCH]
+buffer soft16: real[STRETCH]
+buffer draw: real[STRETCH]
+buffer loud: real[STRETCH]
+buffer joints: real[STRETCH]
+buffer sums: real[2 * STRETCH]
+
+// Two soft steps towards the aim. The host speaks 60 times a second; the ear
+// must not hear that.
+fn glide(v: int) {
+    let soft = 1.0 - exp(-real(QUANTUM) / (0.009 * rate))
+    for k in 0..AIM {
+        let i = v * AIM + k
+        was[i] = now[i]
+        mid[i] += (aim[i] - mid[i]) * soft + 1.0e-18
+        now[i] += (mid[i] - now[i]) * soft
+    }
+}
+
+fn burning(v: int) {
+    let s = v * SPEC
+    let a = v * AIM
+    let lite = aim[a + A_LITE] > 0.5
+    let count = clamp(int(spec[s + P_CYL]), 1, CYL)
+    let banks = clamp(int(spec[s + P_BANKS]), 1, 2)
+    let share = real(count) / real(banks)
+    let top = spec[s + P_TOP]
+    let step = 1.0 / real(QUANTUM)
+
+    // What changes slowly is worked out once in 128 samples.
+    let revs = now[a + A_REV]
+    let high = sat(revs / top)
+    let load = sat(now[a + A_LOAD])
+    let air = sat(now[a + A_AIR])
+    let on = sat(now[a + A_ON])
+    let over = sat(now[a + A_OVER])
+    let spark = on > 0.4 && aim[a + A_CUT] < 0.5
+    let idle = sat(1.0 - high * 3.4) * sat(1.0 - load * 1.6)
+    let calm = sat(load * 1.3 + high * 0.6)
+    let rough = mix(spec[s + P_ROUGH], spec[s + P_EVEN], calm)
+    let late = spec[s + P_LATE] * (0.35 + 0.65 * idle)
+    let miss = spec[s + P_SKIP] * idle
+    let power = 0.17 + 0.83 * air
+    let slow = fade(spec[s + P_SOFT] * (1.2 - 0.5 * load))
+    let fast = fade(mix(spec[s + P_EDGE], spec[s + P_SHARP], sat(0.8 * load + 0.35 * high)))
+    let opens = spec[s + P_OPENS]
+    let push = spec[s + P_PUSH] * high
+    let gas = spec[s + P_HISS] * (0.45 + 0.55 * load)
+
+    voice[v].wander += (white() - voice[v].wander) * 0.03
+    if chance() < 0.012 {
+        voice[v].swayTo = white()
+    }
+    voice[v].sway += (voice[v].swayTo - voice[v].sway) * 0.02
+    let drift = 1.0 + 0.035 * voice[v].wander * (0.3 + idle) + spec[s + P_LOPE] * idle * voice[v].sway
+
+    var rev = was[a + A_REV]
+    let dRev = (revs - rev) * step
+    var gain = was[a + A_GAIN]
+    let dGain = (now[a + A_GAIN] - gain) * step
+    let toCycle = 0.5 * drift / rate
+
+    // Pipes behind the joint.
+    let yJoin = spec[s + P_JOIN]
+    let yBox = yJoin * spec[s + P_BOX]
+    let bend1 = (yJoin - yBox) / (yJoin + yBox)
+    let bend2 = -bend1
+    let packed = 1.0 - spec[s + P_PACK]
+    let keep = 1.0 - 0.45 * spec[s + P_PACK]
+    let mouth = spec[s + P_MOUTH]
+    let steep = spec[s + P_STEEP]
+    let wide = 2.0 / (share + yJoin)
+    // A steep wave comes up to 2.4 x steep samples early.
+    let nJoin = max(STRETCH + 2 + int(2.4 * steep), int(spec[s + P_COLLECT]))
+    let nBox = max(STRETCH + 1, int(spec[s + P_MUFFLER]))
+    let nTail = max(STRETCH + 1, int(spec[s + P_TAIL]))
+    let nThroat = max(STRETCH + 1, int(spec[s + P_THROAT]))
+    let twin = int(spec[s + P_TWIN])
+    let aside = spec[s + P_ASIDE]
+    let loudEx = spec[s + P_EXHAUST]
+    let loudIn = spec[s + P_INTAKE]
+    let loudBlock = spec[s + P_BLOCK]
+    let ticks = spec[s + P_TICK] * (0.25 + 0.75 * high)
+    // Diesel knocks hardest cold and at idle, and when fuel comes suddenly.
+    let knocks = spec[s + P_KNOCK] * (0.75 + 0.45 * load - 0.35 * high) * on
+    let pops = spec[s + P_POPS] * over
+    let popSlow = fade(0.0028)
+    let popFast = fade(0.00012)
+    let popGas = fade(0.0055)
+    let rest = fade(0.00035)
+    let restKnock = fade(0.0007)
+    let whine = spec[s + P_WHINE] * (0.3 + 0.7 * load) * high
+    let whineAt = spec[s + P_WHINE_AT] / rate
+    let blower = spec[s + P_BLOWER] * high * (0.35 + 0.65 * load)
+    let starter = now[a + A_CRANK]
+    let loudCharger = spec[s + P_CHARGER]
+    var spool = voice[v].spool
+    let want = sat(high * 1.15) * (0.18 + 0.82 * load)
+    spool += (want - spool) * (want > spool ? 0.0055 : 0.0026)
+    // The throttle closes while the charger still turns: it chokes and flutters.
+    if voice[v].wasAir - air > 0.05 && spool > 0.35 && loudCharger > 0.0 {
+        voice[v].flutter = max(voice[v].flutter, spool)
+    }
+    voice[v].wasAir += (air - voice[v].wasAir) * 0.05
+    voice[v].flutter *= 0.9905
+    voice[v].spool = spool
+    let flutter = voice[v].flutter
+    let whistleAt = spec[s + P_CHARGER_AT] * (0.16 + 0.84 * spool) * (1.0 + 0.012 * voice[v].wander) / rate
+    let whistleLoud = loudCharger * spool * spool
+    let bass = spec[s + P_BASS] - 1.0
+    let hard = spec[s + P_HARD]
+    let thin = 1.0 - exp(-TAU * spec[s + P_THIN] / rate)
+    let level = spec[s + P_LEVEL]
+    let lift = mix(spec[s + P_QUIET], 1.0, sat(0.72 * load + 0.42 * high))
+    let lowCut = 1.0 - exp(-TAU * 22.0 / rate)
+    let lowEnd = 1.0 - exp(-TAU * 120.0 / rate)
+    let darkness = 1.0 - exp(-TAU * (5200.0 + 5200.0 * load) / rate)
+
+    // Every pipe is longer than a short stretch of samples, so each part can
+    // work through the stretch alone before the next one needs its result.
+    let first = voice[v].at
+    var phase = voice[v].phase
+    var hiss = voice[v].hiss
+    var throat = voice[v].throat
+    var tick = voice[v].tick
+    var knock = voice[v].knock
+    var low = voice[v].low
+    var dc = voice[v].dc
+    var dark = voice[v].dark
+    var whinePhase = voice[v].whine
+    var whistle = voice[v].whistle
+    var lobes = voice[v].lobes
+    var buzz = voice[v].buzz
+
+    for part in 0..QUANTUM / STRETCH {
+        let at = first + part * STRETCH
+        rev += dRev * real(STRETCH)
+        let turned = rev * toCycle
+        for n in 0..STRETCH {
+            let noise = white()
+            hiss += (noise - hiss) * 0.42
+            raw[n] = noise
+            soft16[n] = hiss
+            draw[n] = 0.0
+            loud[n] = 0.0
+            sums[n] = 0.0
+            sums[n + STRETCH] = 0.0
+        }
+
+        for k in 0..count {
+            let c = v * CYL + k
+            let base = c * HEAD
+            let long = cyl[c].length
+            let side = cyl[c].bank * STRETCH
+            var u = fract(phase - cyl[c].fire + 1.0)
+            var edge = cyl[c].edge
+            var heat = cyl[c].heat
+            var tail = cyl[c].slow
+            var rise = cyl[c].fast
+            for n in 0..STRETCH {
+                u += turned
+                if u >= edge {
+                    let stage = cyl[c].stage
+                    if stage == 0 {
+                        // The valve opens between two samples: take the part that is due.
+                        let late1 = sat((u - edge) / max(turned, 0.0000001))
+                        tail += heat * (1.0 - (1.0 - slow) * late1)
+                        rise += heat * (1.0 - (1.0 - fast) * late1)
+                        edge = 0.54
+                        cyl[c].stage = 1
+                    } else if stage < 3 {
+                        tick += ticks * (0.4 + 1.2 * chance())
+                        edge = stage == 1 ? 0.81 : 1.0
+                        cyl[c].stage = stage + 1
+                    } else {
+                        // This cylinder fires now: draw its stroke.
+                        u -= 1.0
+                        heat = power * (1.0 + rough * (white() + white()))
+                        if !spark || chance() < miss {
+                            heat = 0.10 + 0.05 * chance()
+                            if pops > 0.0 && chance() < pops * (0.35 + 1.3 * abs(voice[v].sway)) {
+                                let b = v * 2 + cyl[c].bank
+                                let hit = 0.35 + 0.9 * sqr(chance())
+                                bank[b].pop += hit
+                                bank[b].crack += hit
+                                bank[b].popNoise += hit
+                            }
+                        } else {
+                            knock += knocks * (0.5 + 1.0 * chance())
+                        }
+                        heat = max(0.05, heat)
+                        edge = opens + late * white()
+                        cyl[c].stage = 0
+                    }
+                }
+                // A number that fades to nothing makes every later step slow: stop above it.
+                tail = tail * slow + 1.0e-20
+                rise = rise * fast + 1.0e-20
+                let x = (u - 0.23) * 3.448
+                let open = max(0.0, 4.0 * x * (1.0 - x))
+                let z = (u - 0.50) * 3.333
+                draw[n] += max(0.0, z * (1.0 - z))
+                let flow = (tail - rise + push * open * (0.3 + heat)) * (1.0 + gas * soft16[n])
+                if lite {
+                    sums[side + n] += flow
+                } else {
+                    // Down the header, and what the joint sent back.
+                    let i = at + n
+                    let near = base + ((i - long) & (HEAD - 1))
+                    let back = 0.72 * headB[near] + 0.24 * headB[base + ((i - long - 1) & (HEAD - 1))]
+                    sums[side + n] += headF[near]
+                    headF[base + (i & (HEAD - 1))] = flow + (0.86 - 0.5 * open) * back + 1.0e-15
+                }
+            }
+            cyl[c].edge = edge
+            cyl[c].heat = heat
+            cyl[c].slow = tail
+            cyl[c].fast = rise
+        }
+        phase = fract(phase + turned * real(STRETCH))
+
+        // From the joint through the muffler to the tail, one or two of them.
+        for b in 0..banks {
+            let i = v * 2 + b
+            let base = i * PIPE
+            let side = b * STRETCH
+            let lJoin = nJoin + b * twin
+            let lTail = nTail + b * twin
+            let voiceOf = loudEx * (b == 0 ? 1.0 : aside)
+            var pack = bank[i].pack
+            var lip = bank[i].mouth
+            var wind = bank[i].wind
+            var pop1 = bank[i].pop
+            var pop2 = bank[i].crack
+            var pop3 = bank[i].popNoise
+            for n in 0..STRETCH {
+                let here = (at + n) & (PIPE - 1)
+                pop1 = pop1 * popSlow + 1.0e-20
+                pop2 = pop2 * popFast + 1.0e-20
+                pop3 = pop3 * popGas + 1.0e-20
+                let sum = sums[side + n] + 2.6 * (pop1 - pop2) + 1.5 * pop3 * soft16[n] + 1.0e-15
+                let jb = joinB[base + ((at + n - lJoin) & (PIPE - 1))]
+                let joint = lite ? 1.35 * sum * wide + 0.8 * jb : wide * (sum + yJoin * jb)
+                joints[n] = joint
+                joinF[base + here] = lite ? joint : joint - jb
+                // A loud wave runs a little faster at its crest and grows steep.
+                let ahead = steep * clamp(joinF[base + ((at + n - lJoin) & (PIPE - 1))], -0.8, 2.4)
+                let whole = floor(ahead)
+                let j = at + n - lJoin + int(whole)
+                let j0 = joinF[base + (j & (PIPE - 1))]
+                let j1 = joinF[base + ((j + 1) & (PIPE - 1))]
+                let run = j0 + (j1 - j0) * (ahead - whole)
+
+                let fromBox = boxB[base + ((at + n - nBox) & (PIPE - 1))] * keep
+                boxF[base + here] = (1.0 + bend1) * run - bend1 * fromBox
+                joinB[base + here] = 0.97 * (bend1 * run + (1.0 - bend1) * fromBox)
+                pack += (boxF[base + ((at + n - nBox) & (PIPE - 1))] - pack) * packed
+                let fromTail = tailB[base + ((at + n - lTail) & (PIPE - 1))]
+                boxB[base + here] = bend2 * pack + (1.0 - bend2) * fromTail
+                tailF[base + here] = (1.0 + bend2) * pack - bend2 * fromTail
+                let end = tailF[base + ((at + n - lTail) & (PIPE - 1))]
+                lip += (end - lip) * 0.36
+                let turnBack = mouth * lip
+                tailB[base + here] = -turnBack
+                // What the ear gets is how fast the flow at the open end changes.
+                let flow = end + turnBack
+                wind += (flow - wind) * thin
+                loud[n] += voiceOf * (flow - wind)
+            }
+            bank[i].pack = pack
+            bank[i].mouth = lip
+            bank[i].wind = wind
+            bank[i].pop = pop1
+            bank[i].crack = pop2
+            bank[i].popNoise = pop3
+            if !lite {
+                for k in 0..count {
+                    let c = v * CYL + k
+                    if cyl[c].bank == b {
+                        let base2 = c * HEAD
+                        let long = cyl[c].length
+                        for n in 0..STRETCH {
+                            let i2 = at + n
+                            headB[base2 + (i2 & (HEAD - 1))] = joints[n] - headF[base2 + ((i2 - long) & (HEAD - 1))]
+                        }
+                    }
+                }
+            }
+        }
+
+        if !lite {
+            // The engine breathes in: the throat rings like a bottle. Valves,
+            // fuel and pistons knock on the block.
+            let suckAt = (0.25 + 0.75 * air) * (0.3 + high)
+            let lipAt = loudIn * (0.2 + 0.8 * air)
+            for n in 0..STRETCH {
+                let here = v * PIPE + ((at + n) & (PIPE - 1))
+                let there = v * PIPE + ((at + n - nThroat) & (PIPE - 1))
+                let suck = draw[n] * suckAt * (1.0 + 0.9 * soft16[n])
+                throatF[here] = 0.78 * throatB[there] - suck + 1.0e-15
+                let lip = throatF[there]
+                throat += (lip - throat) * 0.3
+                throatB[here] = -0.86 * throat
+                tick = tick * rest + 1.0e-20
+                knock = knock * restKnock + 1.0e-20
+                let hit = (tick + knock) * raw[n] + 1.0e-15
+                raw[n] = hit
+                loud[n] += lipAt * (lip - 0.86 * throat) + 0.12 * loudBlock * hit
+            }
+            for m in 0..MODES {
+                let i = v * MODES + m
+                let b = mode[i].b
+                let c = mode[i].c
+                let d = mode[i].d
+                var y1 = mode[i].y1
+                var y2 = mode[i].y2
+                for n in 0..STRETCH {
+                    let r = b * raw[n] + c * y1 - d * y2
+                    y2 = y1
+                    y1 = r
+                    loud[n] += loudBlock * r
+                }
+                mode[i].y1 = y1
+                mode[i].y2 = y2
+            }
+            if whine > 0.0 {
+                for n in 0..STRETCH {
+                    whinePhase = fract(whinePhase + rev * whineAt)
+                    loud[n] += whine * (turn(whinePhase) + 0.4 * turn(2.0 * whinePhase + 0.2))
+                }
+            }
+            if blower > 0.0 {
+                let pace = rev * 11.4 / rate
+                for n in 0..STRETCH {
+                    lobes = fract(lobes + pace)
+                    loud[n] += blower * (turn(lobes) + 0.55 * turn(2.0 * lobes + 0.3) + 0.25 * turn(3.0 * lobes) + 0.35 * soft16[n])
+                }
+            }
+            if loudCharger > 0.0 {
+                let pace = (17.0 + 16.0 * flutter) / rate
+                let choke = loudCharger * 9.0 * flutter
+                for n in 0..STRETCH {
+                    whistle = fract(whistle + whistleAt)
+                    let thin2 = white() - soft16[n]
+                    buzz = fract(buzz + pace)
+                    loud[n] += whistleLoud * (turn(whistle) + 0.3 * turn(2.0 * whistle + 0.1) + 0.9 * thin2 * spool)
+                        + choke * max(0.0, turn(buzz)) * thin2
+                }
+            }
+        }
+        if starter > 0.01 {
+            for n in 0..STRETCH {
+                buzz = fract(buzz + rev * 131.0 / rate)
+                let squeeze = 0.62 + 0.38 * turn((phase + turned * real(n)) * real(count))
+                loud[n] += 0.11 * starter * squeeze
+                    * (turn(buzz) + 0.5 * turn(2.0 * buzz) + 0.3 * turn(3.0 * buzz + 0.2) + 0.5 * soft16[n])
+            }
+        }
+
+        for n in 0..STRETCH {
+            gain += dGain
+            var y = loud[n]
+            dc += (y - dc) * lowCut
+            y -= dc
+            low += (y - low) * lowEnd
+            y += bass * low
+            dark += (y - dark) * darkness
+            let x = clamp(dark * hard * lift, -3.0, 3.0)
+            out[v * QUANTUM + part * STRETCH + n] = level * gain * x * (27.0 + x * x) / (27.0 + 9.0 * x * x)
+        }
+    }
+    voice[v].at = (first + QUANTUM) & 0x3fffffff
+    voice[v].phase = phase
+    voice[v].hiss = hiss
+    voice[v].throat = throat
+    voice[v].tick = tick
+    voice[v].knock = knock
+    voice[v].low = low
+    voice[v].dc = dc
+    voice[v].dark = dark
+    voice[v].whine = whinePhase
+    voice[v].whistle = whistle
+    voice[v].lobes = lobes
+    voice[v].buzz = buzz
+}
+
+// Six motors, six wheels. How hard they pull changes the wave, not only its size.
+fn electric(v: int) {
+    let s = v * SPEC
+    let a = v * AIM
+    let lite = aim[a + A_LITE] > 0.5
+    let load = sat(now[a + A_LOAD])
+    let coils = spec[s + P_COILS]
+    let teeth = spec[s + P_TEETH]
+    let level = spec[s + P_LEVEL]
+    var fast = 0.0
+    for k in 0..6 {
+        fast += now[a + A_WHEEL + k]
+    }
+    let pace = sat(fast / 6.0 / spec[s + P_TOP])
+    let pulls = coils * load * (0.42 + 0.58 * pace)
+    let rolls = teeth * sqrt(pace) * (0.55 + 0.45 * pace)
+    let rush = spec[s + P_HISS] * pace * (0.4 + 0.6 * load)
+    var gain = was[a + A_GAIN]
+    let dGain = (now[a + A_GAIN] - gain) / real(QUANTUM)
+    let darkness = 1.0 - exp(-TAU * (3800.0 + 5200.0 * pace) / rate)
+    let bass = spec[s + P_BASS] - 1.0
+    let lowEnd = 1.0 - exp(-TAU * 120.0 / rate)
+    let lowCut = 1.0 - exp(-TAU * 30.0 / rate)
+    voice[v].wander += (white() - voice[v].wander) * 0.05
+    var hiss = voice[v].hiss
+    var dark = voice[v].dark
+    var low = voice[v].low
+    var dc = voice[v].dc
+    let motors = lite ? 2 : 6
+    let part = 1.0 / sqrt(real(motors))
+    out.fill(0.0, v * QUANTUM, (v + 1) * QUANTUM)
+    for k in 0..motors {
+        // The motors are not quite the same, and gears make each one flutter a little.
+        let own = spec[s + P_WHINE_AT] * (1.0 + 0.004 * real(k) + 0.004 * voice[v].wander)
+        var p = wheelPhase[v * 6 + k]
+        var w = was[a + A_WHEEL + k]
+        let dw = (now[a + A_WHEEL + k] - w) / real(QUANTUM)
+        for n in 0..QUANTUM {
+            w += dw
+            p = fract(p + w * own / rate)
+            let x = p * real(WAVE)
+            let i = int(x)
+            let f = x - real(i)
+            let one = pull[i] + (pull[i + 1] - pull[i]) * f
+            let two = coast[i] + (coast[i + 1] - coast[i]) * f
+            out[v * QUANTUM + n] += part * (pulls * one + rolls * two)
+        }
+        wheelPhase[v * 6 + k] = p
+    }
+    for n in 0..QUANTUM {
+        gain += dGain
+        let noise = white()
+        hiss += (noise - hiss) * 0.3
+        // The whisper at the end keeps the numbers out of the slow range near zero.
+        let dry = out[v * QUANTUM + n] + (rush + 1.0e-7) * hiss
+        var y = 0.5 * dry
+        if !lite {
+            for m in 0..MODES {
+                let i = v * MODES + m
+                let r = mode[i].b * dry + mode[i].c * mode[i].y1 - mode[i].d * mode[i].y2 + 1.0e-20
+                mode[i].y2 = mode[i].y1
+                mode[i].y1 = r
+                y += r
+            }
+        } else {
+            y *= 1.6
+        }
+        dc += (y - dc) * lowCut
+        y -= dc
+        low += (y - low) * lowEnd
+        y += bass * low
+        dark += (y - dark) * darkness
+        let x = clamp(dark, -3.0, 3.0)
+        out[v * QUANTUM + n] = level * gain * x * (27.0 + x * x) / (27.0 + 9.0 * x * x)
+    }
+    voice[v].at = (voice[v].at + QUANTUM) & 0x3fffffff
+    voice[v].hiss = hiss
+    voice[v].dark = dark
+    voice[v].low = low
+    voice[v].dc = dc
+}
+
+// The turbines at the tail: a thin whine that climbs, and a torn, rough roar
+// while they burn. When they stop, the pressure leaves in a short gasp.
+fn jet(v: int) {
+    let s = v * SPEC
+    let a = v * AIM
+    let size = spec[s + P_JET]
+    let spin = sat(now[a + A_SPIN])
+    let fire = sat(now[a + A_BURN])
+    guard spin > 0.01 || fire > 0.01 || voice[v].jetVent > 0.004 || voice[v].jetPuff > 0.004 else {
+        voice[v].jetWas = 0.0
+        return
+    }
+    if fire > 0.35 && voice[v].jetWas <= 0.35 {
+        voice[v].jetPuff = 1.0
+        voice[v].rumble = 0.0
+    }
+    if fire < 0.6 && voice[v].jetWas >= 0.6 {
+        voice[v].jetVent = 0.5 + 0.5 * spin
+    }
+    voice[v].jetWas = fire
+    voice[v].jetSway += (white() - voice[v].jetSway) * 0.05
+    let tone = spec[s + P_JET_TONE] * (0.12 + 0.88 * spin) * (1.0 + 0.004 * voice[v].jetSway) / rate
+    let thin = 0.045 * spin * spin * (1.0 - 0.45 * fire)
+    let breath = 0.05 * spin * spin
+    let roar = 0.62 * size * fire
+    // Wide nozzles roar deeper.
+    let kLow = 1.0 - exp(-TAU * (190.0 / (0.6 + 0.5 * size)) / rate)
+    let kMid = 1.0 - exp(-TAU * (1250.0 / (0.6 + 0.5 * size)) / rate)
+    let kHigh = 1.0 - exp(-TAU * 5200.0 / rate)
+    let puffFade = fade(0.075)
+    let ventFade = fade(0.16)
+    let sway = 1.0 + 0.55 * voice[v].jetSway
+    var gain = was[a + A_GAIN]
+    let dGain = (now[a + A_GAIN] - gain) / real(QUANTUM)
+    var p = voice[v].jetTone
+    var q = voice[v].jetTone2
+    var low = voice[v].jetLow
+    var mid2 = voice[v].jetMid
+    var high = voice[v].jetHigh
+    var puff = voice[v].jetPuff
+    var vent = voice[v].jetVent
+    var thump = voice[v].rumble
+    var gasp = voice[v].jetVentLow
+    for n in 0..QUANTUM {
+        gain += dGain
+        let noise = white()
+        low += (noise - low) * kLow
+        mid2 += (noise - mid2) * kMid
+        high += (noise - high) * kHigh
+        p = fract(p + tone)
+        q = fract(q + tone * 1.0273)
+        // Hot gas tears the air: its pressure peaks are higher than its dips.
+        let torn = (3.4 * low + 1.25 * mid2 + 0.14 * high) * sway
+        let rough = torn + 0.9 * torn * abs(torn) * (torn > 0.0 ? 1.0 : 0.35)
+        var y = roar * rough + thin * (turn(p) + 0.8 * turn(q) + 0.25 * turn(2.0 * p)) + breath * (high - mid2)
+        puff = puff * puffFade + 1.0e-20
+        thump = min(4.0, thump + (30.0 + 58.0 * puff) / rate)
+        y += size * puff * (0.8 * turn(thump) + 2.2 * low + 0.5 * mid2)
+        vent = vent * ventFade + 1.0e-20
+        gasp = fract(gasp + (13.0 + 24.0 * vent) / rate)
+        y += 0.55 * size * vent * (0.45 + 0.55 * turn(gasp)) * (high - 0.8 * mid2)
+        let x = clamp(y, -3.0, 3.0)
+        out[v * QUANTUM + n] += gain * x * (27.0 + x * x) / (27.0 + 9.0 * x * x)
+    }
+    voice[v].jetTone = p
+    voice[v].jetTone2 = q
+    voice[v].jetLow = low
+    voice[v].jetMid = mid2
+    voice[v].jetHigh = high
+    voice[v].jetPuff = puff
+    voice[v].jetVent = vent
+    voice[v].rumble = thump
+    voice[v].jetVentLow = gasp
+}
+
+// Through the air to the ear. The way is a delay, so the pitch of a rover that
+// passes bends by itself, with everything in its sound. A second, later way
+// goes over the road.
+fn travel(v: int) {
+    let a = v * AIM
+    let start = voice[v].at - QUANTUM
+    let base = v * AIRWAY
+    let far = clamp(aim[a + A_FAR], 0.0, 90.0)
+    let from = voice[v].distance
+    let leap = abs(far - from) > 7.0
+    var to = far
+    if !leap {
+        voice[v].whip += (far - voice[v].whip) * 0.05
+        to = from + (voice[v].whip - from) * 0.05
+    } else {
+        voice[v].whip = far
+    }
+    voice[v].distance = to
+    let ground = now[a + A_GROUND]
+    let metre = rate / 343.0
+    for n in 0..QUANTUM {
+        airway[base + ((start + n) & (AIRWAY - 1))] = out[v * QUANTUM + n]
+    }
+    let step = 1.0 / real(QUANTUM)
+    let bounce = ground * rate
+    for n in 0..QUANTUM {
+        let mixed = real(n + 1) * step
+        let way = leap ? from : from + (to - from) * mixed
+        var y = air(base, start + n, way * metre, bounce)
+        if leap {
+            y += (air(base, start + n, to * metre, bounce) - y) * mixed
+        }
+        out[v * QUANTUM + n] = y
+    }
+}
+
+fn air(base: int, here: int, delay: real, bounce: real) -> real {
+    let d = max(1.0, delay)
+    let whole = int(d)
+    let f = d - real(whole)
+    let i = here - whole
+    let y = airway[base + (i & (AIRWAY - 1))] * (1.0 - f) + airway[base + ((i - 1) & (AIRWAY - 1))] * f
+    return y + 0.34 * airway[base + ((i - int(bounce)) & (AIRWAY - 1))]
+}
+
+/// 128 samples of voice v into out[v * 128 ..].
+pub fn render(v: int) -> real {
+    let kind = spec[v * SPEC + P_KIND]
+    glide(v)
+    if kind > 1.5 {
+        burning(v)
+    } else if kind > 0.5 {
+        electric(v)
+    } else {
+        out.fill(0.0, v * QUANTUM, (v + 1) * QUANTUM)
+        return 0.0
+    }
+    if spec[v * SPEC + P_JET] > 0.0 {
+        jet(v)
+    }
+    travel(v)
+    return voice[v].spool
+}
