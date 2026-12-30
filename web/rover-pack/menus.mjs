@@ -909,7 +909,21 @@ export function menus(host, pack) {
   pack.net?.on?.(pack.menus.hear)
 
   // ---- results ----
-  pack.result = race =>
+  /** A list of results that is longer than the screen fades out where it goes on. */
+  function edge() {
+    const node = $('.outcome')
+    if (!node) return
+    const mark = () =>
+      node.classList.toggle('more', node.scrollHeight - node.scrollTop - node.clientHeight > 3)
+    node.onscroll = mark
+    mark()
+  }
+  addEventListener('resize', () => later(edge))
+  pack.result = race => {
+    later(edge)
+    return outcome(race)
+  }
+  const outcome = race =>
     race.mode === 'test'
       ? null
       : race.plan?.marks

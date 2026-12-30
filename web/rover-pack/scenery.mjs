@@ -426,6 +426,7 @@ export function scenery(
 
   return {
     root,
+    goods: shelf?.meshes ?? [],
     burst,
     confetti,
     update(cars, time, dt, state) {
