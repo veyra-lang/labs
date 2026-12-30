@@ -13,27 +13,42 @@ export function music(host, pack) {
   let stage = null
   let timer = 0
   let frame = { race: null, at: 0 }
-  let region = null
+  let region = null // the island whose song plays
+  let chosen = null // the circuit that the menu showed last
   let since = 0
   let seen = null
   const feel = mood()
+  const studio = workshop(SONGS)
   const seconds = () => performance.now() / 1000
   const volume = () =>
     host.settings().muted ? 0 : Math.max(0, Math.min(1, pack.profile.music ?? 0.5))
 
+  /** The island of the race, or the last one until somebody chooses another in the menu. */
+  function island(race, now) {
+    const track = host.profile().track ?? 0
+    if (race?.track) {
+      region = race.track.region ?? 0
+      chosen = track
+    } else if (region === null) {
+      region = Math.floor(track / 10)
+      chosen = track
+    } else if (track === chosen) since = now
+    else if (now - since > STAY) {
+      region = Math.floor(track / 10)
+      chosen = track
+    }
+    return region
+  }
   /** What the band has to know now. */
   function state() {
     const now = seconds()
     const race = host.race()
     const screen = host.screen()
-    if (!volume() || document.hidden) return { song: songOf(region ?? 0), scene: 'off' }
-    const wanted = race?.track.region ?? Math.floor((host.profile().track ?? 0) / 10)
-    if (region === null || race) region = wanted
-    else if (wanted === region) since = now
-    else if (now - since > STAY) region = wanted
-    const base = { song: songOf(region), scene: 'menu', countdown: 0 }
-    if (!race || race.watch || screen === 'award' || screen === 'standings') return base
+    const song = songOf(island(race, now))
+    if (!volume() || document.hidden) return { song, scene: 'off' }
+    const base = { song, scene: 'menu', countdown: 0 }
     if (screen === 'loading') return { ...base, scene: 'wait' }
+    if (!race || race.watch || screen === 'award' || screen === 'standings') return base
     if (screen === 'pause' || screen === 'settings') return { ...base, scene: 'pause' }
     if (screen !== 'race') return base
     if (seen !== race) {
@@ -51,14 +66,22 @@ export function music(host, pack) {
     stage.tick(state(), seconds())
   }
 
+  // The browser is silent until the first touch. The quiet song is ready by then.
+  const early = setInterval(() => {
+    if (!globalThis.document?.getElementById('progress')?.hidden || !volume()) return
+    clearInterval(early)
+    studio.prepare(songOf(island(host.race(), seconds())))
+  }, 700)
+  early.unref?.()
+
   pack.music = {
     /** The game made or resumed its audio context. */
     wake(context) {
       if (stage?.context === context) return
       stage?.stop()
-      const load = workshop(context.sampleRate, SONGS)
+      clearInterval(early)
       stage = Object.assign(
-        live(context, pack.sound?.master?.(context) ?? context.destination, load),
+        live(context, pack.sound?.master?.(context) ?? context.destination, studio.load),
         { context },
       )
       clearInterval(timer)

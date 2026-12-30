@@ -225,6 +225,9 @@ export function snowField(track, { cols = 72 } = {}) {
           0.045 * soft(0.78, 1, side + 0.12 * (wave[i] - 0.5))
         h += (Math.max(0.002, thin * (taste.depth ?? 1)) - h) * streets
       }
+      // The bank beside the road slides over the edge: here a hand wide, there half a metre.
+      const slid = 0.06 + 0.5 * soft(0.35, 0.85, tongues(s * 1.7 + 9, d > 0 ? 3 : 8))
+      h += 0.055 * soft(slid, -0.05, width[r] - Math.abs(d)) * (1 - 0.35 * thaw)
       if (line < 0.5) h = Math.min(h, 0.006 + 0.02 * soft(0.25, 0.5, line))
       const wanted = taste.at?.(s, d, h, { width: width[r], curve: bend[r] })
       h = wanted ?? (h > 0.07 ? 0.07 + (MOST - 0.07) * Math.tanh((h - 0.07) / (MOST - 0.07)) : h)
@@ -281,6 +284,8 @@ export function snowField(track, { cols = 72 } = {}) {
     cols,
     rows,
     thaw,
+    /** 1 when some part of the circuit runs through a town. */
+    town: track.nodes.some(node => town(node.s) > 0.5) ? 1 : 0,
     /** Metres of snow at a place. */
     at(s, d) {
       const y = (s / track.length) * rows - 0.5

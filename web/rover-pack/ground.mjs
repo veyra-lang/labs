@@ -55,6 +55,7 @@ export function ground(host, pack) {
     roadUniforms.snowLength = { value: track.length }
     roadUniforms.snowBed = { value: bedOf(track) }
     roadUniforms.snowThaw = { value: field.thaw }
+    roadUniforms.snowTown = { value: field.town }
     roadUniforms.snowFresh = { value: 0 }
     roadUniforms.snowSheet = roadUniforms.soilA
   }
@@ -102,6 +103,7 @@ export function ground(host, pack) {
     if (!stage.style.snow) return { pars: '', more: '', light: '' }
     shader.uniforms.snowSheet = stage.roadUniforms.soilA
     shader.uniforms.solar = stage.roadUniforms.solar
+    shader.uniforms.streetLights = stage.roadUniforms.streetLights
     shader.uniforms.snowThaw = { value: thawOf(stage.track) }
     return winter(stage.quality)
   }

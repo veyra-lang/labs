@@ -595,7 +595,7 @@ function nails(m, x, y, z, r = 0.0045) {
 }
 function foliage(m, r, high, many, seed) {
   const roll = dice(seed)
-  m.ball(r * 0.8, LEAF, 0x2c4a1d, { flat: high / r, lump: 0.05, look: [0.95, 0] })
+  m.ball(r * 0.64, LEAF, 0x2c4a1d, { flat: high / r, lump: 0.11, look: [0.95, 0] })
   many = Math.round(many * (m.fine ? 1.9 : 0.62))
   for (let k = 0; k < many; k++) {
     const y = 1 - (2 * (k + 0.5)) / many
@@ -603,14 +603,14 @@ function foliage(m, r, high, many, seed) {
     const a = k * 2.39996 + roll() * 0.5
     const s = Math.sqrt(1 - y * y)
     const n = [Math.sin(a) * s, y, Math.cos(a) * s]
-    const lift = 0.7 + roll() * 0.2
+    const lift = 0.64 + roll() * 0.28
     const dir = [
-      n[0] * 0.6 + (roll() - 0.5) * 1.5,
-      n[1] * 0.6 + 0.25 + (roll() - 0.5) * 1.1,
-      n[2] * 0.6 + (roll() - 0.5) * 1.5,
+      n[0] * 0.45 + (roll() - 0.5) * 1.8,
+      n[1] * 0.45 + 0.3 + (roll() - 0.5) * 1.3,
+      n[2] * 0.45 + (roll() - 0.5) * 1.8,
     ]
     const at = [n[0] * r * lift, n[1] * high * lift, n[2] * r * lift]
-    const size = (0.048 + roll() * 0.032) * (m.fine ? 1 : 1.7)
+    const size = (0.056 + roll() * 0.036) * (m.fine ? 1 : 1.65)
     const green = GREENS[Math.floor(roll() * GREENS.length)]
     m.leaf(at, dir, size, green, 0.62 + 0.42 * clamp((y + 1) / 1.6))
   }

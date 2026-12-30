@@ -35,7 +35,10 @@ export const LOOKS = [
   { a: 0xc40f2a, b: 0xfbf8f2, frame: 0x2d6b4a, lamp: 0xffd27a, slope: 1, wide: 0.1, snow: 1 },
 ]
 
-/** Corners of the mesh. `level` 0 for phones: only what the driver sees. */
+// Parts of the simple mesh for far barriers have this added to their number.
+const AFAR = 8
+
+/** Corners of the mesh. `level` 1 is whole, 0 only what the driver of a phone sees, -1 far away. */
 function corners(level) {
   const position = []
   const normal = []
@@ -98,6 +101,37 @@ function corners(level) {
   }
 
   const on = ([x, y]) => [x, y, 1]
+  if (level < 0) {
+    // Two boards, a lamp and the light on the road. One mesh of these is the whole circuit.
+    box([-HALF, 0.215, 0], [HALF, 0.465, 0.028], BOARD + AFAR, 'xXyY', on)
+    box([-HALF, 0.095, 0], [HALF, 0.165, 0.024], BOARD + AFAR, 'xXyYZ', on)
+    const r = 0.066
+    const at = [-0.43, 0.583, 0.05]
+    // Eight sides: it looks round from everywhere.
+    for (const y of [-1, 1])
+      for (let k = 0; k < 4; k++) {
+        const p = [k, k + 1].map(q => [
+          Math.cos((q * Math.PI) / 2) * r,
+          Math.sin((q * Math.PI) / 2) * r,
+        ])
+        const list = [
+          [at[0], at[1] + y * r, at[2]],
+          [at[0] + p[0][0], at[1], at[2] + p[0][1]],
+          [at[0] + p[1][0], at[1], at[2] + p[1][1]],
+        ]
+        if (y > 0) list.reverse()
+        const o = position.length / 3
+        for (const q of list) {
+          position.push(...q)
+          normal.push(0, y, 0)
+          bit.push(LENS + AFAR, 0, 0, 0)
+        }
+        index.push(o, o + 1, o + 2)
+      }
+    // prettier-ignore
+    quad([[HALF, 0.014, 0], [-HALF, 0.014, 0], [-HALF, 0.014, -1], [HALF, 0.014, -1]], [0, 1, 0], LINE + AFAR)
+    return { position, normal, bit, index }
+  }
   // The two boards. The upper one carries the big stripes.
   box([-HALF, 0.215, 0], [HALF, 0.465, 0.028], BOARD, level ? '' : 'yZ', on)
   box([-HALF, 0.095, 0], [HALF, 0.165, 0.024], BOARD, level ? '' : 'yYZ', on)
@@ -148,16 +182,19 @@ const POSE = `
   attribute vec4 bit;
   attribute vec4 go;
   attribute vec4 mood;
+  attribute float there;
   uniform vec4 clock;
   uniform vec4 knock;
   varying vec4 vBit;
   varying vec3 vOwn;
   varying vec4 vLamp;
+  float part;
   float rolled;
   float lean;
   float open;
   vec2 turned(vec2 v,float a) { float s=sin(a),c=cos(a); return vec2(c*v.x+s*v.y,c*v.y-s*v.x); }
   void drive() {
+    part=bit.x>7.5?bit.x-8.0:bit.x;
     float u=clamp((clock.x-go.w)/${MOVE.toFixed(1)},0.0,1.0);
     rolled=mood.w>0.5?u*u*(3.0-2.0*u):1.0;
     float busy=mood.w*step(0.0001,u)*step(u,0.9999);
@@ -170,20 +207,20 @@ const POSE = `
 `
 const NORMAL = `
   drive();
-  if(bit.x>1.5 && bit.x<2.5) {
+  if(part>1.5 && part<2.5) {
     float way=dot(go.xyz,vec3(instanceMatrix[2]))*rolled;
     objectNormal.zy=turned(objectNormal.zy,way/${WHEEL});
   }
-  objectNormal.xz=turned(objectNormal.xz,mood.x*(bit.x>4.5?1.0:rolled));
+  objectNormal.xz=turned(objectNormal.xz,mood.x*(part>4.5?1.0:rolled));
 `
 const VERTEX = `
-  vBit=bit;
+  vBit=vec4(part,bit.yzw);
   vOwn=position;
   {
     vec3 across=vec3(instanceMatrix[0]),up=vec3(instanceMatrix[1]),out_=vec3(instanceMatrix[2]);
     vec3 way=vec3(dot(go.xyz,across),dot(go.xyz,up),dot(go.xyz,out_));
-    bool line=bit.x>4.5;
-    if(bit.x>1.5 && bit.x<2.5) {
+    bool line=part>4.5;
+    if(part>1.5 && part<2.5) {
       vec2 hub=vec2(bit.y,bit.z);
       transformed.zy=hub+turned(transformed.zy-hub,way.z*rolled/${WHEEL});
     }
@@ -197,19 +234,21 @@ const VERTEX = `
       if(transformed.z>0.03) transformed.z=0.03+(transformed.z-0.03)*mix(0.12,1.0,open);
       float shake=0.0;
       vec3 here=(instanceMatrix*vec4(way*rolled,1.0)).xyz;
-      float near=1.0-smoothstep(0.35,1.5,distance(here.xz,knock.xy));
-      shake=near*knock.w*exp(-knock.z*5.0)*sin(knock.z*38.0);
+      float close=1.0-smoothstep(0.35,1.5,distance(here.xz,knock.xy));
+      shake=close*knock.w*exp(-knock.z*5.0)*sin(knock.z*38.0);
       float a=lean-shake*0.16;
       transformed.zy=turned(transformed.zy,-a);
     }
     float k=line?1.0:rolled;
     transformed.xz=turned(transformed.xz,mood.x*k);
     transformed+=way*k;
+    // Near the camera another mesh draws this one with all its parts.
+    if(bit.x>7.5 && there>0.5) transformed=vec3(0.0,-90.0,0.0);
     // A row of lights that runs the way one drives.
     float beat=fract(clock.y*1.5-mood.y);
     float flash=exp(-beat*5.0);
     float soon=step(0.0,clock.x)*step(clock.x,clock.z);
-    vLamp=vec4(mix(clock.w,flash,soon),soon,flash,mood.y);
+    vLamp=vec4(mix(clock.w,0.14+0.86*flash,soon),soon,flash,mood.y);
   }
 `
 
@@ -292,8 +331,8 @@ export function paint(T, Kind, look, { level = 1, night = 0 } = {}) {
     diffuseColor.rgb=vec3(0.02);
   } else if(bitOf==${LENS}) {
     vec2 r=(vOwn.xy-vec2(-0.43,0.583))/0.051;
-    float rings=0.8+0.2*sin(length(r)*22.0);
-    diffuseColor.rgb=amber*0.42*rings;
+    float rings=0.93+0.07*sin(length(r)*22.0);
+    diffuseColor.rgb=amber*0.7*rings;
     rough=0.18;
     shine=amber*(0.05+vLamp.x*3.4)*(1.15-0.75*min(1.0,dot(r,r)))*rings+vec3(1.0,0.86,0.6)*vLamp.x*vLamp.x*1.5*exp(-dot(r,r)*7.0);
   } else {
@@ -315,7 +354,7 @@ export function paint(T, Kind, look, { level = 1, night = 0 } = {}) {
     if (look.snow) {
       shader.vertexShader = shader.vertexShader
         .replace('varying vec4 vBit;', 'varying vec4 vBit;\n  varying float vNormalUp;')
-        .replace('vBit=bit;', 'vBit=bit;\n  vNormalUp=normal.y;')
+        .replace('vOwn=position;', 'vOwn=position;\n  vNormalUp=normal.y;')
       shader.fragmentShader = shader.fragmentShader.replace(
         'varying vec4 vBit;',
         'varying vec4 vBit;\n  varying float vNormalUp;',

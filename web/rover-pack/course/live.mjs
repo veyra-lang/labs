@@ -44,13 +44,6 @@ function atlas(track) {
   for (const b of track.solids) put(solids, b.s - 1.3 - b.hz, b.s + 1.3 + b.hz, b)
   for (const l of track.shapes) if (l.clock) put(shapes, l.s - 4, l.s + l.length + 2, l)
   for (const p of track.pools) put(pools, p.s - 0.6, p.s + p.length + 0.6, p)
-  // The middle of each moving thing stands still along the road: its frame is kept.
-  for (const [item, l] of track.shapes.entries())
-    if (l.clock) {
-      l.item = item
-      l.frame = track.sample(l.s + l.length / 2)
-      l.base = track.nodes[Math.floor(l.frame.s / track.step) % track.nodes.length]
-    }
   return Object.defineProperty(track, 'atlas', { value: { solids, shapes, pools, cells } }).atlas
 }
 
@@ -61,7 +54,7 @@ export function boxed(track, l, b) {
   const c = cos(p.yaw)
   const z = sin(p.yaw)
   return {
-    item: l.item,
+    item: l.no,
     x: p.x + c * b.d,
     z: p.z + z * b.d,
     yaw: p.yaw,

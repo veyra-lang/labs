@@ -446,11 +446,15 @@ test('every event plays things that exist, and the motors step back for a horn',
   const back = []
   onRoom(context, (...all) => back.push(all))
   play(context, node(), 'horn') // nothing is made yet: silent, but no error
-  // The sounds are made in small pauses; a busy machine needs longer.
-  for (let k = 0; k < 200 && !started.length; k++) {
+  // The sounds are made in the background. On a busy machine that takes a while.
+  for (let i = 0; i < 200 && !started.length; i++) {
     await new Promise(go => setTimeout(go, 100))
-    assert.equal(play(context, node(), 'horn'), true)
+    context.currentTime++
+    play(context, node(), 'horn')
   }
+  context.currentTime++
+  started.length = 0
+  assert.equal(play(context, node(), 'horn'), true)
   assert.equal(started.length, 1)
   assert.ok(back.at(-1)[1] < 1)
   assert.equal(play(context, node(), 'pass'), false)

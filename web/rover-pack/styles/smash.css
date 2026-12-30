@@ -1,18 +1,27 @@
 /* Things that break, fall and fly. */
 
-/* The small rover in the race display: what is bent, what is gone. */
-.sketch {
+/* The small rover beside the speed: what is bent, what is gone. It is part of the
+   speed, so it goes where the speed goes, and is as high as its digits. */
+.dial > .sketch {
   position: absolute;
-  right: calc(var(--x, 2vw) + 9.4em);
-  bottom: calc(var(--foot, 3vh) + 1.3em);
-  width: 2.2em;
-  font-size: clamp(14px, 2.2vh, 30px);
+  display: block;
+  left: 0;
+  bottom: 0.33em;
+  width: 0.52em;
+  font-size: min(7.7vw, 13.2vh);
   opacity: 0;
   transition: opacity 0.4s;
-  filter: drop-shadow(0 1px 3px #000b);
   pointer-events: none;
 }
-.sketch.on {
+/* An upright phone has no room over the bar. */
+@media (max-aspect-ratio: 91/100) {
+  .dial > .sketch {
+    left: auto;
+    right: calc(100% + 0.16em);
+    font-size: 12vw;
+  }
+}
+.dial > .sketch.on {
   opacity: 0.86;
 }
 .sketch svg {

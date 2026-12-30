@@ -91,6 +91,9 @@ export class Group {
     }
     return this
   }
+  remove(o) {
+    if (o.parent === this) o.removeFromParent()
+  }
   removeFromParent() {
     const list = this.parent?.children
     if (list) list.splice(list.indexOf(this), 1)
@@ -178,6 +181,21 @@ class Shader {
     Object.assign(this, o)
   }
   dispose() {}
+}
+/** The material of a rover. */
+export class Paint {
+  userData = {}
+  onBeforeCompile() {}
+  customProgramCacheKey() {
+    return 'paint'
+  }
+  clone() {
+    if (Object.keys(this.userData).length) throw Error('This copies pictures as text')
+    return new Paint()
+  }
+  dispose() {
+    this.gone = true
+  }
 }
 class Data {
   constructor(data, width, height) {

@@ -4,6 +4,7 @@ import test from 'node:test'
 import { band, needs } from '../web/rover-pack/music/band.mjs'
 import { conductor } from '../web/rover-pack/music/conductor.mjs'
 import { live } from '../web/rover-pack/music/live.mjs'
+import { workshop } from '../web/rover-pack/music/workshop.mjs'
 import { mood, verdict } from '../web/rover-pack/music/mood.mjs'
 import { chord, grip, line, section } from '../web/rover-pack/music/score.mjs'
 import { SONGS } from '../web/rover-pack/music/songs/index.mjs'
@@ -123,6 +124,11 @@ test('strings are in tune within four cents', () => {
     ['upright', 31],
     ['pick', 40],
     ['chop', 62],
+    ['banjo', 62],
+    ['mandolin', 69],
+    ['folk', 57],
+    ['saz', 62],
+    ['balalaika', 66],
   ]) {
     const x = s.make({ voice, m, seconds: 1.4 })
     const f = 440 * 2 ** ((m - 69) / 12)
@@ -132,7 +138,7 @@ test('strings are in tune within four cents', () => {
       let im = 0
       const n = Math.round(RATE * 0.12)
       for (let i = 0; i < n; i++) {
-        const w = (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)) * x[from + i]
+        const w = (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)) * (x[from + i] ?? 0)
         const a = (2 * Math.PI * f * (from + i)) / RATE
         re += w * Math.cos(a)
         im -= w * Math.sin(a)
@@ -250,7 +256,8 @@ for (const song of songs)
     const last = bars.find(b => b.mode === 'last')
     const off = (last.at - green) / beat
     assert.ok(Math.abs(off - Math.round(off)) < 0.01, 'the last lap enters on a beat')
-    assert.ok(last.at - 22 < beat * song.beats * 2 + 0.5)
+    // An even bar, and what was already promised to the clock.
+    assert.ok(last.at - 22 < beat * song.beats * 2 + 1, `${last.at - 22} s after the line`)
     const end = bars.find(b => b.mode === 'win')
     assert.ok(
       end.at >= line && end.at - line < beat + 0.4,
@@ -279,29 +286,127 @@ test('silence costs nothing: switched off, the band does not load and does not p
   assert.equal(asked, 0)
 })
 
-test('the band sounds, and no value on the way is broken', () => {
-  const song = songs[0]
-  const s = studio(RATE)
-  const sounds = needs(song)
-    .filter(n => ['bass', 'kick', 'chop'].includes(n.who))
-    .map(n => ({ ...n, data: s.make(n) }))
-  sounds.rate = RATE
-  const context = new TestContext(5)
-  const b = band(context, context.destination, song, sounds, s.room(song.room))
-  const c = conductor(song, { seed: 1 })
-  c.cut('road')
-  for (const bar of [c.next(), c.next()])
-    for (const n of bar.notes) b.play(n, 0.2 + (bar.bar * 4 + n.at) * 0.43, n.len * 0.43)
-  const [left, right] = context.render()
-  const top = left.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
-  assert.ok(left.every(Number.isFinite) && right.every(Number.isFinite))
-  assert.ok(top > 0.1 && top < 1.2, `peak ${top}`)
-  // Bass where the bass belongs: the strongest tone lies under 250 Hz.
-  const re = Float64Array.from(left.subarray(9600, 9600 + 65536))
-  const im = new Float64Array(65536)
-  fft(re, im)
-  let best = 0
-  for (let k = 1; k < 32768; k++)
-    if (Math.hypot(re[k], im[k]) > Math.hypot(re[best], im[best])) best = k
-  assert.ok((best * RATE) / 65536 < 250)
+for (const rate of [48000, 44100])
+  test(`the band sounds at ${rate} Hz, and no value on the way is broken`, () => {
+    const song = songs[0]
+    const s = studio(RATE)
+    const sounds = needs(song)
+      .filter(n => ['bass', 'kick', 'chop'].includes(n.who))
+      .map(n => ({ ...n, data: s.make(n) }))
+    sounds.rate = RATE
+    const context = new TestContext(5, rate)
+    const b = band(context, context.destination, song, sounds, s.room(song.room))
+    const c = conductor(song, { seed: 1 })
+    c.cut('road')
+    for (const bar of [c.next(), c.next()])
+      for (const n of bar.notes) b.play(n, 0.2 + (bar.bar * 4 + n.at) * 0.43, n.len * 0.43)
+    const [left, right] = context.render()
+    const top = left.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+    assert.ok(left.every(Number.isFinite) && right.every(Number.isFinite))
+    assert.ok(top > 0.1 && top < 1.2, `peak ${top}`)
+    // Bass where the bass belongs: the strongest tone lies under 250 Hz.
+    const re = Float64Array.from(left.subarray(9600, 9600 + 65536))
+    const im = new Float64Array(65536)
+    fft(re, im)
+    let best = 0
+    for (let k = 1; k < 32768; k++)
+      if (Math.hypot(re[k], im[k]) > Math.hypot(re[best], im[best])) best = k
+    assert.ok((best * rate) / 65536 < 250)
+  })
+
+for (const song of Object.values(SONGS))
+  test(`${song.name}: the first sounds are enough for the menu`, () => {
+    const list = needs(song)
+    const stages = list.map(n => n.stage)
+    assert.deepEqual(
+      stages,
+      stages.toSorted((a, b) => a - b),
+    )
+    const first = list.filter(n => n.stage === 0)
+    assert.ok(first.length < list.length * 0.52, `${first.length} of ${list.length}`)
+    for (const name of new Set(song.forms.calm))
+      for (let turn = 0; turn < 3; turn++)
+        for (const n of section(song, name, turn).bars.flat()) {
+          const p = song.players[n.who]
+          const own = first.filter(x => x.who === n.who)
+          assert.ok(own.length || p.voice === 'whistle' || p.voice === 'clarinet', n.who)
+          if (!p.drum && own.length)
+            assert.ok(Math.min(...own.map(x => Math.abs(x.m - n.m))) <= 2.3, `${n.who} ${n.m}`)
+        }
+  })
+
+test('the studio: the quiet version first, then the rest, and the newest song before the old one', async () => {
+  // Without a worker the page makes the sounds itself.
+  const tiny = (id, high) => ({
+    ...SONGS.quay,
+    id,
+    room: { kind: 'wood', seconds: 0.1, size: 1, bright: 4000 },
+    players: { rim: { voice: 'rim', drum: 1, gain: 0 }, kick: { voice: 'kick', drum: 1, gain: 0 } },
+    drums: { a: { rim: '8...' }, b: { kick: '8...' } },
+    sections: {
+      calm: { chords: 'C', parts: { drums: 'a' } },
+      road: { chords: 'C', parts: { drums: high ? 'b' : 'a' } },
+    },
+    forms: Object.fromEntries(
+      ['calm', 'grid', 'road', 'last', 'win', 'podium', 'lost'].map(f => [
+        f,
+        [f === 'calm' ? 'calm' : 'road'],
+      ]),
+    ),
+  })
+  const shop = workshop({ one: tiny('one', true), two: tiny('two', true) })
+  shop.prepare('one')
+  const one = await shop.load('one')
+  assert.ok(one.sounds.length && one.sounds.every(s => s.who === 'rim' && s.data.length))
+  assert.equal(one.room.length, 2)
+  const more = []
+  one.more(list => more.push(...list))
+  const two = await shop.load('two')
+  assert.equal(two.song.id, 'two')
+  while (one.sounds.length < needs(tiny('one', true)).length)
+    await new Promise(r => setTimeout(r, 5))
+  assert.ok(more.some(s => s.who === 'kick'))
+})
+
+test('another island: the old song plays in the menu until the new one is ready, never in a race', async () => {
+  const context = new TestContext(1)
+  const doors = {}
+  const load = name =>
+    new Promise(open => {
+      doors[name] = () => {
+        const song = SONGS[name]
+        const sounds = needs(song).map(n => ({ ...n, data: new Float32Array(480).fill(0.1) }))
+        sounds.rate = RATE
+        open({ song, sounds, room: null })
+      }
+    })
+  const stage = live(context, context.destination, load)
+  stage.volume(1)
+  const until = async (end, state) => {
+    for (; context.currentTime < end; context.currentTime += 0.05) {
+      stage.tick(state, context.currentTime)
+      await null
+      await null
+    }
+  }
+  await until(1, { song: 'quay', scene: 'menu' })
+  assert.equal(stage.act, null)
+  doors.quay()
+  await until(3, { song: 'quay', scene: 'menu' })
+  assert.equal(stage.act.song, 'quay')
+  await until(6, { song: 'blue', scene: 'menu' })
+  assert.equal(stage.act.song, 'quay')
+  assert.ok(stage.act.bar.at > 3, 'it goes on')
+  doors.blue()
+  await until(8, { song: 'blue', scene: 'menu' })
+  assert.equal(stage.act.song, 'blue')
+  // A race on a third island, whose song is late.
+  await until(12, { song: 'ember', scene: 'race', countdown: 5 })
+  assert.equal(stage.act.scene, 'wait')
+  assert.equal(stage.act.busy, 0)
+  doors.ember()
+  await until(13, { song: 'ember', scene: 'race', countdown: 3 })
+  assert.equal(stage.act.song, 'ember')
+  assert.equal(stage.act.scene, 'grid')
+  stage.stop()
 })

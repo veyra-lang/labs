@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { CLASSIC, RULES, classic, loadout } from '../web/rover-pack/arena.mjs'
+import { CLASSIC, RULES, classic, loadout, trial } from '../web/rover-pack/arena.mjs'
 import { LOANERS, daily, loan } from '../web/rover-pack/calendar.mjs'
 import { network, wireRun } from '../web/rover-pack/net.mjs'
 import {
@@ -25,6 +25,8 @@ import {
 import { GRID, LONG } from '../web/rover-server/hall.mjs'
 import { plan as builtIn } from '../web/rover-pack/course/plans.mjs'
 import { harm, things, weather } from '../web/rover-pack/rules.mjs'
+import { suited } from '../web/rover-pack/rivals.mjs'
+import { full } from '../web/rover-pack/upgrades.mjs'
 import { check } from '../web/rover-server/names.mjs'
 import { still } from '../web/rover-server/picture.mjs'
 import { evening, follow, game, lap } from './rover-online-kit.mjs'
@@ -239,8 +241,8 @@ test('times count only when the server drives the same lap', async () => {
   const a = e.person({ name: 'Ana' })
   const b = e.person({ name: 'Bob' })
   await e.run(1)
-  const run = lap({ track: 3 })
-  const slow = lap({ track: 3, hold: 0.8 })
+  const run = lap({ track: 2 })
+  const slow = lap({ track: 2, hold: 0.8 })
   assert.deepEqual(await b.wait(b.net.submit(slow)), {
     ok: true,
     rank: 1,
@@ -257,7 +259,7 @@ test('times count only when the server drives the same lap', async () => {
   await no({ inputs: run.inputs.map(() => BOT) }, 'time')
   await no({ loadout: { motor: 2 } }, 'time')
   await no({ track: 77 }, 'track')
-  const table = await b.wait(b.net.board({ track: 3, kind: 'lap', span: 'week' }))
+  const table = await b.wait(b.net.board({ track: 2, kind: 'lap', span: 'week' }))
   assert.deepEqual(
     table.rows.map(r => [r.rank, r.name, r.mine]),
     [
@@ -335,6 +337,36 @@ test('upgrades, kinds, damage, things on the road and weather are the same for e
   }, 300)
   assert.ok(met.events > 0, 'hits arrive for the picture')
   assert.deepEqual(a.log.ends[0].results, b.log.ends[0].results)
+  for (const p of [a, b]) assert.equal(p.room.metrics.corrections, 0)
+  assert.deepEqual(e.failures, [])
+})
+
+test('survival in a private room: the road closes in, one is left', async () => {
+  const e = evening({ seed: 9 })
+  const a = e.person({ name: 'Ana', delay: 90 })
+  const b = e.person({ name: 'Bob' })
+  await e.run(1)
+  assert.equal(a.net.state.features.survival, true)
+  const track = Number(Object.keys(game.survival)[0])
+  const { code } = await a.wait(a.net.host({ track, rule: 'survival', laps: 1, fill: true }))
+  assert.equal(a.net.room.rule, 'survival')
+  assert.equal(a.net.room.laps, game.survival[track], 'the circuit says how many laps')
+  await b.wait(b.net.join({ kind: 'code', code }))
+  b.room.ready(true)
+  await e.run(1)
+  a.room.start()
+  await e.until(() => a.log.starts.length, 30)
+  const { plan, local } = a.log.starts[0]
+  assert.equal(plan.rule, 'survival')
+  await e.until(() => a.log.ends.length && b.log.ends.length, 600)
+  assert.ok(local.actual.survival.step > 0, 'the barriers rolled')
+  const { results } = a.log.ends[0]
+  assert.deepEqual(results, b.log.ends[0].results)
+  assert.deepEqual(
+    results.map(r => r.place),
+    [1, 2, 3, 4, 5, 6],
+  )
+  assert.ok(results.at(-1).out > 0, 'the last one was out first')
   for (const p of [a, b]) assert.equal(p.room.metrics.corrections, 0)
   assert.deepEqual(e.failures, [])
 })
@@ -417,22 +449,55 @@ test('circuits of players: driven once by their author, then by everybody', asyn
   assert.deepEqual(e.failures, [])
 })
 
+test('a Saturday: a race against bots, and the server drives all six again', async () => {
+  // The next Saturday on which everybody brings the own rover.
+  let day = Math.floor(evening().date() / 864e5)
+  const today = () => daily(day, game.list.length)
+  while (today().rule !== 'survival' || today().loaner >= 0) day++
+  const { track, laps, rule, sky } = today()
+  const e = evening({ from: day * 864e5 + 36e5 })
+  const a = e.person({ name: 'Ana' })
+  await e.run(1)
+  const road = game.track({ track })
+  const own = loadout({ build: full(suited(road)[0], 'v8') })
+  const about = { track, laps, rule, sky, mode: 'daily', loadout: own, seed: day, skill: 1.2 }
+  const players = game.grid({ track, own, seed: day, skill: 1.2, count: 6 })
+  const race = game.race({ ...trial(about), players })
+  const [car] = race.cars
+  const inputs = []
+  const list = players.map(() => null)
+  while (!car.finished && !car.out && race.tick < 300 * 120) {
+    const input = follow(car, road)
+    const word = pack({ ...input, turbo: Math.abs(input.steer) < 0.25 && race.tank(0) > 0.2 })
+    inputs.push(word)
+    list[0] = unpack(word)
+    race.step(list)
+  }
+  const run = { track, laps, loadout: own, inputs: Uint32Array.from(inputs), daily: day }
+  const time = car.finished || 60
+  const got = await a.wait(a.net.submit({ ...run, time }), 60)
+  // Only a win has a time.
+  if (car.finished) assert.deepEqual([got.ok, got.rank], [true, 1])
+  else assert.equal(got.why, 'time')
+  assert.deepEqual(e.failures, [])
+})
+
 test('players: friends, another device, a new name, and gone without a trace', async () => {
   const e = evening()
   const a = e.person({ name: 'Ana' })
   const b = e.person({ name: 'Bob' })
   await e.run(1)
   assert.equal(a.net.me, null, 'looking around makes no player')
-  await a.wait(a.net.submit(lap({ track: 1 })))
-  await b.wait(b.net.submit(lap({ track: 1, hold: 0.9 })))
+  await a.wait(a.net.submit(lap({ track: 0 })))
+  await b.wait(b.net.submit(lap({ track: 0, hold: 0.9 })))
   const { tag } = b.net.me
   assert.match(tag, /^[A-Z2-9]{5}$/)
   assert.equal((await a.wait(a.net.follow(tag))).ok, true)
   assert.deepEqual(await a.wait(a.net.friends()), [
     { tag, name: 'Bob', skin: 0, online: true, circuit: null },
   ])
-  assert.equal((await a.wait(a.net.board({ track: 1, friends: true }))).total, 2)
-  assert.equal((await b.wait(b.net.board({ track: 1, friends: true }))).total, 1)
+  assert.equal((await a.wait(a.net.board({ track: 0, friends: true }))).total, 2)
+  assert.equal((await b.wait(b.net.board({ track: 0, friends: true }))).total, 1)
   const card = await a.wait(a.net.player(tag))
   assert.equal(card.records[0].rank, 2)
   assert.equal(JSON.stringify(card).includes('address'), false)
@@ -446,7 +511,7 @@ test('players: friends, another device, a new name, and gone without a trace', a
   assert.equal(phone.net.me.tag, a.net.me.tag)
   assert.equal((await b.wait(b.net.recover(code))).why, 'code', 'a code works once')
   assert.deepEqual(await b.wait(b.net.erase()), { ok: true })
-  assert.equal((await a.wait(a.net.board({ track: 1 }))).total, 1)
+  assert.equal((await a.wait(a.net.board({ track: 0 }))).total, 1)
   assert.equal((await a.wait(never(a.net.player(tag)))).why, 'gone')
   const counts = e.records.counts()
   assert.deepEqual([counts.players, counts.runs], [1, 1])
