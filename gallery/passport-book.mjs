@@ -109,6 +109,8 @@ export const games = {
     tone: '#ff7a5e',
     line: 'Swing across a painted valley.',
     campaign,
+    daily: 'Daily road',
+    rush: 'Long road',
     glyph: 'M4 4h7M7 4c0 8 3 13 11 13M18 17a2 2 0 1 0 .01 0M15 20l-3 2M20 21l1 1',
   },
   runes: {
@@ -182,7 +184,7 @@ export const tasks = [
   moment('echo', 'three', 'Earn three stars on a job', { event: 'won', stars: 3, to: campaign }),
   moment('bridge', 'three', 'Earn three stars on a site', { event: 'won', stars: 3, to: campaign }),
   moment('runes', 'pair', 'Win two duels', { event: 'won', times: 2 }),
-  moment('silk', 'pair', 'Reach the far ledge twice', { event: 'won', times: 2 }),
+  moment('silk', 'chain', 'Make 12 releases on cue in a row', { to: '?rush=1' }),
 ]
 
 // facts holds the whole page after the event. count shows how far a stamp is.

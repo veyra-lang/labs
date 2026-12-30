@@ -50,13 +50,6 @@ const titles = [
   'A final ascent',
   'The five knots',
 ]
-export const scenery = [
-  ['#e9c097', '#f6e2b9', '#d5d9bb'],
-  ['#80bbb3', '#ddf1d8', '#dcc79a'],
-  ['#e78a53', '#ffe1b7', '#cdbb9c'],
-  ['#8197b6', '#d7e8f4', '#fff0d6'],
-  ['#696c99', '#deabbb', '#eebc85'],
-]
 function pattern(a, index) {
   let line = ''
   for (let i = 1; i < 10; i++)

@@ -8,6 +8,7 @@ import { dailySeed, firstDay } from '../gallery/passport.mjs'
 import { medalFor } from '../gallery/run.mjs'
 import { rankFor, reward, vespersMarks, windowSeed, clock } from '../gallery/glass/vespers.mjs'
 import { dailyHours, dailyMarks, expressMarks } from '../gallery/rail/night.mjs'
+import { dailyValleys, dailyMarks as roadDay, roadMarks, helpFor } from '../gallery/silk/road.mjs'
 
 const programs = new Map()
 function open(id) {
@@ -96,4 +97,33 @@ test('Last Train Home: the daily gold allows a mistake and a slow hand keeps bro
     e.nightTake(0)
   }
   assert.ok(get('nightHome') >= expressMarks[2], 'gold is within reach of a calm player')
+})
+test('Red Thread: every valley has a lantern line that three different hands can cross', () => {
+  const { e, a, get } = open('silk')
+  for (let seed = 1; seed <= 12; seed++) {
+    e.openRoad(seed * 7717)
+    for (let valley = 1; valley <= 12; valley++) {
+      e.nextValley()
+      assert.ok(get('roadTry') < 60)
+      assert.ok(get('roadLamps') >= 10 && get('roadLamps') <= 28)
+      assert.ok([...a['lamp.x']].slice(0, get('roadLamps')).every(x => x > 0 && x < 3600))
+    }
+    const best = e.roadRun(seed * 7717, 5, 0)
+    assert.equal(get('roadCrossed'), 5)
+    assert.equal(get('roadThreads'), 3)
+    assert.equal(e.roadRun(seed * 7717, 5, 0), best)
+  }
+})
+test('Red Thread: a hand that reacts late still earns the daily gold on most days', () => {
+  const { e } = open('silk')
+  const medals = [0, 0, 0, 0]
+  for (let day = firstDay; day < firstDay + 14; day++) {
+    const seed = dailySeed('silk', day)
+    const marks = roadDay(e.roadRun(seed, dailyValleys, 0))
+    assert.ok(marks[0] < marks[1] && marks[1] < marks[2])
+    medals[medalFor(e.roadRun(seed, dailyValleys, 2), marks)]++
+  }
+  assert.ok(medals[3] >= 7, String(medals))
+  assert.ok(roadMarks[0] < roadMarks[1] && roadMarks[1] < roadMarks[2])
+  assert.ok(helpFor(1) < helpFor(6) && helpFor(30) === 1)
 })

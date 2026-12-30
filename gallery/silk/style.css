@@ -205,3 +205,44 @@ body.thread {
     padding: 0 9px;
   }
 }
+.thread.longRoad #tools {
+  display: flex;
+  justify-content: center;
+}
+.thread.longRoad #tools #swing {
+  min-width: min(62vw, 240px);
+  min-height: 46px;
+}
+.longRoad #extra #silkSignal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.longRoad #silkSignal b {
+  color: #a42e1e;
+}
+.spools {
+  display: inline-flex;
+  gap: 5px;
+}
+.spools i {
+  width: 13px;
+  height: 15px;
+  border: 2px solid #1c2726;
+  border-width: 3px 0;
+  border-radius: 2px;
+  background: repeating-linear-gradient(#c43220 0 2px, #8f2415 2px 3px);
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+.spools i.cut {
+  opacity: 0.28;
+  transform: scale(0.8);
+  background: none;
+}
+.thread .runLink:not(.on) {
+  color: #883422;
+  border-color: #88342255;
+  background: #8834220d;
+}

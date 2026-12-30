@@ -1,6 +1,10 @@
 import { campaign } from '../fable-campaign.mjs'
-import { weaveBook, stretchMask, scenery } from './weave.mjs'
+import { weaveBook, stretchMask } from './weave.mjs'
 import { records, gusts, fork, rescue, ribbon } from './forks.mjs'
+import { longRoad, helpFor } from './road.mjs'
+import * as world from './ink.mjs'
+import { Sparks, Floats, Shake, chase } from '../juice.mjs'
+import { tones, pitch } from '../tones.mjs'
 import { Timeline } from '../../src/index.mjs'
 import {
   rect,
@@ -88,7 +92,7 @@ function mountains(w, h, idx) {
       pine(g, x, y, 0.048 + rand() * 0.12, rand() * 0.5 - 0.25, shade + '86', rand)
     }
   }
-  return g.canvas
+  return world.seamless(g.canvas, 180)
 }
 function runner(g, x, y, angle, time, flying) {
   g.save()
@@ -173,7 +177,17 @@ export default function make(app) {
   document.body.classList.add('thread')
   const { e, a, g, get } = app,
     history = new Timeline(app.vm, { steps: 480 })
-  const layers = [0, 1, 2].map(i => mountains(1430, 790, i))
+  const trip = longRoad(app)
+  const layers = [0, 1, 2].map(i => mountains(1610, 790, i))
+  const trees = [0, 1, 2, 3, 4, 5].map(i => world.treeSprite(pine, 1302 + i * 77, ink))
+  const sparks = new Sparks(260, 19),
+    floats = new Floats('700 1px Title,Manrope,sans-serif'),
+    shake = new Shake(13),
+    breeze = tones.bed('breeze', { hz: 420, q: 0.8, rate: 0.7 })
+  let cameraZoom = 1,
+    heard = null,
+    after = 0,
+    good = ''
   const tex = surface(730, 610),
     rand = rng(741)
   for (let i = 0; i < 49000; i++) {
@@ -205,6 +219,7 @@ export default function make(app) {
     },
   )
   scene.setAttribute('aria-label', 'Course')
+  scene.hidden = !!trip
 
   const journal = records()
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -228,11 +243,11 @@ export default function make(app) {
         return
       }
       if (get('phase') === -1 || get('phase') === 2) {
-        reset()
+        if (!trip) reset()
         return
       }
-      if (get('attached') >= 0) e.release()
-      else e.grab()
+      if (get('attached') >= 0) letGo()
+      else hook()
       sync()
     },
     'action',
@@ -245,6 +260,11 @@ export default function make(app) {
   const rewindButton = app.button('reverse', 'Rewind', (_, ev) => {
     if (!ev.detail) rewindBy(75)
   })
+  if (trip) {
+    assist.hidden = slow.hidden = rewindButton.hidden = true
+    document.body.classList.add('longRoad')
+    trip.retry = () => reset()
+  }
   const signal = document.createElement('div')
   signal.id = 'silkSignal'
   signal.setAttribute('role', 'status')
@@ -275,24 +295,29 @@ export default function make(app) {
       e.forkAhead(),
       get('netFlash') > 0,
       get('ribbonFlash') > 0,
+      trip && [get('roadThreads'), get('roadChain'), get('roadLit'), trip.over],
     ].join()
     if (key === signature) return
     signature = key
     const action = auto
       ? 'Play'
-      : end
-        ? 'Again'
-        : cue === 0 || cue === 3
-          ? 'Hook'
-          : cue === 2
-            ? 'Release'
-            : cue === 1
-              ? 'Hold'
-              : cue === 4
-                ? 'Landing'
-                : 'Glide'
+      : trip && end
+        ? cue < 0
+          ? 'Fall'
+          : 'Across'
+        : end
+          ? 'Again'
+          : cue === 0 || cue === 3
+            ? 'Hook'
+            : cue === 2
+              ? 'Release'
+              : cue === 1
+                ? 'Hold'
+                : cue === 4
+                  ? 'Landing'
+                  : 'Glide'
     if (swing.textContent !== action) swing.textContent = action
-    swing.disabled = !auto && !end && ![0, 2, 3].includes(cue)
+    swing.disabled = !auto && (trip || !end) && ![0, 2, 3].includes(cue)
     swing.setAttribute('aria-pressed', String(get('attached') >= 0))
     swing.classList.toggle('release', cue === 2)
     assist.textContent = auto ? 'Take control' : 'Watch rhythm'
@@ -310,7 +335,8 @@ export default function make(app) {
       road.setAttribute('aria-pressed', String(!!get('highRoad')))
       road.textContent = road.disabled ? 'Path set' : get('highRoad') ? '↑ High path' : '↓ Low path'
       if (cue === 5 && !finished) {
-        if (!weaving && !auto && !rewindSteps) journal.finish(get('ribbons'), get('elapsed'))
+        if (!trip && !weaving && !auto && !rewindSteps)
+          journal.finish(get('ribbons'), get('elapsed'))
         finished = true
       }
     }
@@ -331,11 +357,80 @@ export default function make(app) {
             : get('wrapped')
               ? 'Pivot shifted'
               : 'Pivots ' + get('wraps') + ' / 4'
+    if (trip) {
+      signal.innerHTML =
+        '<span class="spools" role="img" aria-label="' +
+        get('roadThreads') +
+        ' threads left">' +
+        [0, 1, 2]
+          .map(i => '<i class="' + (i < get('roadThreads') ? '' : 'cut') + '"></i>')
+          .join('') +
+        '</span><span>Lamps ' +
+        get('roadLit') +
+        ' / ' +
+        get('roadLamps') +
+        '</span><b>×' +
+        e.roadRate() +
+        '</b>'
+      return
+    }
     const status = weaving ? stretchMask(e, a, get) : text
     if (signal.textContent !== status) signal.textContent = status
   }
+  const root = () => [57, 59, 62, 55, 52, 64, 60][((trip?.valley ?? weaving) || 0) % 7]
+  function hook() {
+    if (!e.grab()) return
+    const i = get('attached')
+    if (i < 0) return
+    const x = get('anchorX'),
+      y = get('anchorY')
+    sparks.burst(x, y, {
+      n: 9,
+      speed: 90,
+      life: 0.5,
+      size: 3.4,
+      colors: [vermilion, '#e0764f', ink],
+      gravity: 260,
+    })
+    // A plucked string: one bright partial and one that dies at once.
+    const hz = pitch(get('catches') - 1, root() - 12)
+    tones.note(hz, { type: 'triangle', dur: 0.62, gain: 0.26, wet: 0.7 })
+    tones.note(hz * 3.01, { dur: 0.13, gain: 0.09, wet: 0.5 })
+  }
+  function letGo() {
+    if (get('attached') < 0) return
+    const x = get('x'),
+      y = get('y'),
+      timed = !!get('timing')
+    if (trip) e.roadRelease()
+    else e.release()
+    if (!timed) {
+      tones.note(170, { type: 'triangle', dur: 0.16, gain: 0.12, to: 110 })
+      return
+    }
+    const chain = trip ? get('roadChain') : get('catches')
+    tones.noise({ dur: 0.3, gain: 0.13, attack: 0.05, from: 500, to: 2600, q: 0.7 })
+    tones.chain(chain + 4, { root: root(), gain: 0.13, dur: 0.4 })
+    sparks.burst(x - 6, y, {
+      n: 15,
+      speed: 210,
+      spread: 1.1,
+      angle: Math.PI - 0.3,
+      life: 0.55,
+      size: 3,
+      colors: [vermilion, ink, '#a4773e'],
+      kind: 'streak',
+    })
+    if (trip && chain > 2 && chain % 3 === 0)
+      floats.add(x + 20, y - 62, 'Lamps ×' + e.roadRate(), '#ffd98a', 30, 1.3)
+    if (get('launch') && heard && !heard.launch) shake.add(0.25)
+  }
   function reset(demo = false) {
-    if (weaving) e.loomRun(weaving)
+    heard = null
+    sparks.clear()
+    floats.clear()
+    if (trip) trip.open()
+    else if (weaving) e.loomRun(weaving)
     else e.reset(difficulty)
     finished = false
     auto = demo === true
@@ -376,10 +471,14 @@ export default function make(app) {
       return
     }
     if (activePointer != null && p?.id !== activePointer) return
-    if (get('phase') === -1 || get('phase') === 2) reset()
+    if (get('phase') === -1 || get('phase') === 2) {
+      if (trip) return
+      reset()
+    }
+    if (trip?.moving) return
     activePointer = p?.id ?? null
     pressed = true
-    e.grab()
+    hook()
     sync()
   }
   function up(p) {
@@ -387,25 +486,165 @@ export default function make(app) {
     if (!pressed) return
     activePointer = null
     pressed = false
-    if (!auto) e.release()
+    if (!auto) letGo()
     sync()
   }
+  // Compare two moments and answer with ink and sound.
+  function listen(dt) {
+    const now = {
+      phase: get('phase'),
+      wrapped: get('wrapped'),
+      net: get('netFlash') > 0,
+      ribbon: get('ribbons'),
+      launch: get('launch'),
+      attached: get('attached'),
+    }
+    const x = get('x'),
+      y = get('y'),
+      speed = Math.hypot(get('vx'), get('vy'))
+    breeze.set(now.phase === 1 ? Math.min(0.2, 0.02 + speed / 3400) : 0.012, 260 + speed * 1.5)
+    if (heard) {
+      if (now.wrapped && !heard.wrapped) {
+        tones.note(940, { type: 'triangle', dur: 0.07, gain: 0.2, to: 620 })
+        sparks.burst(get('anchorX'), get('anchorY'), {
+          n: 8,
+          speed: 130,
+          life: 0.4,
+          colors: ['#b49362', vermilion],
+        })
+      }
+      if (now.ribbon > heard.ribbon) tones.play('coin')
+      if (now.net && !heard.net) {
+        tones.note(150, { dur: 0.4, gain: 0.34, to: 330, wet: 0.5 })
+        shake.add(0.4)
+        sparks.burst(x, 455, {
+          n: 16,
+          speed: 190,
+          life: 0.7,
+          colors: ['#08645c', '#5aa79a'],
+          gravity: 420,
+        })
+      }
+      if (now.phase === 2 && heard.phase === 1) {
+        shake.add(0.35)
+        tones.note(120, { dur: 0.2, gain: 0.3, to: 60 })
+        sparks.burst(x, e.ledge(), {
+          n: 26,
+          speed: 230,
+          spread: 2.7,
+          life: 1.1,
+          size: 5,
+          colors: [vermilion, '#e0a04a', '#fff3d0'],
+          kind: 'paper',
+          gravity: 300,
+        })
+      }
+      if (now.phase === -1 && heard.phase === 1) {
+        shake.add(0.7)
+        const wall = get('wallHit')
+        sparks.burst(x, Math.min(y, 560), {
+          n: 34,
+          speed: 300,
+          spread: wall ? 2.4 : 1.9,
+          angle: wall ? Math.PI : -Math.PI / 2,
+          life: 0.9,
+          size: 6,
+          colors: [ink, '#33413d', vermilion],
+          gravity: 700,
+        })
+      }
+    }
+    heard = now
+    sparks.step(dt)
+    floats.step(dt)
+    shake.step(dt, app.time)
+    cameraZoom = chase(
+      cameraZoom,
+      now.phase === 1 ? 1.035 - Math.min(0.085, speed / 5200) : 1.05,
+      2.2,
+      dt,
+    )
+    if (now.phase === 1 && speed > 300 && !auto)
+      sparks.burst(x - 12, y - 4, {
+        n: 1,
+        speed: 24,
+        angle: Math.PI,
+        life: 0.5,
+        size: 2.4,
+        colors: [vermilion, '#7a463488'],
+        gravity: 40,
+      })
+  }
+  function arrive(news) {
+    const x = get('x'),
+      y = get('y')
+    if (news & 1) {
+      const lit = get('roadLit')
+      tones.chain(lit, { root: root() + 12, gain: 0.17 })
+      const i = get('lampFlash')
+      const [u, v] = i < 0 ? [x, y] : trip.lamp(i)
+      sparks.burst(u, v, {
+        n: 16,
+        speed: 170,
+        life: 0.75,
+        size: 3.4,
+        colors: ['#ffce5c', '#ff8a3a', '#e8502a'],
+      })
+      floats.add(u, v - 30, '+' + 10 * e.roadRate(), '#ffe09a', 24)
+    }
+    if (news & 4) {
+      const whole = get('roadLit') === get('roadLamps')
+      good = get('roadBack')
+        ? 'Every lamp. A thread is back.'
+        : whole
+          ? 'Every lamp lit. +100'
+          : 'Valley ' + trip.valley + ' crossed.'
+      tones.play(whole ? 'level' : 'win')
+      after = 1.15
+      trip.end(true)
+    }
+    if (news & 8) {
+      tones.play('hurt')
+      good = get('roadThreads') > 0 ? 'The thread holds. Try again.' : 'The last thread.'
+      after = 0.85
+      trip.end(false)
+    }
+  }
   function update(dt) {
+    listen(dt)
+    if (trip) {
+      after = Math.max(0, after - dt)
+      if (trip.tick(dt, after)) {
+        carry = 0
+        pressed = false
+        activePointer = null
+        finished = false
+        heard = null
+        sparks.clear()
+        floats.clear()
+        good = ''
+        sync()
+      }
+    }
     if (!auto && (rewind || app.keys.has('KeyR'))) {
       if (dt > 0) rewindBy(Math.max(1, Math.round(dt * 240)))
       return
     }
     const cue = e.cue()
-    const factor = !auto && slower && (cue === 2 || cue === 3) ? 0.26 : 1
+    const lit = cue === 2 || cue === 3
+    const factor = !lit || auto ? 1 : trip ? helpFor(trip.valley) : slower ? 0.26 : 1
     carry += dt * 120 * factor
     while (carry >= 1) {
       carry--
       if (auto) {
-        if (get('phase') === 0) e.grab()
-        if (e.cue() === 2 && get('x') - get('anchorX') > 78) e.release()
-        if (e.cue() === 3) e.grab()
-      } else if (pressed && get('attached') < 0 && e.cue() === 3) e.grab()
-      if (get('phase') === 1) {
+        if (get('phase') === 0) hook()
+        if (e.cue() === 2 && get('x') - get('anchorX') > 78) letGo()
+        if (e.cue() === 3) hook()
+      } else if (pressed && get('attached') < 0 && e.cue() === 3) hook()
+      if (trip) {
+        const news = e.roadStep()
+        if (news) arrive(news)
+      } else if (get('phase') === 1) {
         history.save()
         e.step()
       }
@@ -423,47 +662,31 @@ export default function make(app) {
     const s = phone ? Math.min(h / 760, w / 670) : Math.min(h / 671, w / 1140)
     const sc = w / s,
       horizon = phone ? h * (winds && h < 730 ? 0.264 : 0.34) : h * 0.13
-    rect(g, 0, 0, w, h, gradient(g, 0, 0, 0, h, '#f3e7c9', '#efe2c3', '#f9f0d7'))
-    if (winds) {
-      rect(
-        g,
-        0,
-        0,
-        w,
-        h,
-        gradient(g, 0, 0, 0, h, ...scenery[Math.floor(Math.max(0, weaving - 1) / 10)]),
-      )
-      gusts(g, clock, w, h)
-    }
+    const look = world.skyFor(get('course'), weaving, trip?.valley ?? 0)
+    const far = x + 3600 * Math.max(0, (trip?.valley ?? 1) - 1)
+    const time = reduced ? 0 : t
     const sun = phone ? w * 0.68 : w * 0.72
-    circle(g, sun, h * 0.286, phone ? 68 : 97, '#c7462b')
+    world.backdrop(g, w, h, look, sun, phone ? 68 : 97, time)
     g.save()
     for (let j = 0; j < 3; j++) {
       const len = Math.max(1300, w),
-        offset = (x * (0.065 + j * 0.11)) % len
-      g.globalAlpha = [0.53, 0.61, 0.8][j]
+        offset = (far * (0.065 + j * 0.11)) % len
+      g.globalAlpha = (look.deep ?? [0.6, 0.76, 0.95])[j]
       const dy = h * 0.1 + j * h * 0.143
-      for (let k = -1; k <= 1; k++) g.drawImage(layers[j], -offset + k * len, dy, len, h * 0.87)
+      for (let k = 0; k <= 1; k++) g.drawImage(layers[j], -offset + k * len, dy, len, h * 0.87)
+      g.globalAlpha = 1
+      if (j === 0) world.cranes(g, w, h, time, ink)
+      world.mist(g, w, h, far, time, look.mist, j)
     }
     g.restore()
-    for (let j = 0; j < 8; j++) {
-      const xx = sun - 119 + j * 23 + Math.sin(t * 0.3 + j) * 12,
-        yy = h * 0.24 + Math.sin(j * 0.88 + t * 0.5) * 14
-      line(
-        g,
-        [
-          [xx - 7, yy - 3 - Math.cos(t * 3 + j) * 3],
-          [xx, yy],
-          [xx + 6, yy - 4 - Math.cos(t * 3 + j) * 2],
-        ],
-        '#47463b',
-        1.4,
-      )
-    }
+    if (look.wash) rect(g, 0, 0, w, h, look.wash)
+    if (look.snow) world.snowfall(g, w, h, time)
+    if (winds) gusts(g, clock, w, h)
     g.save()
-    g.translate(w * 0.285 - x * s, horizon)
+    g.translate(w * 0.285, horizon + 330 * s)
+    g.scale(cameraZoom, cameraZoom)
+    g.translate(-x * s + shake.x, -330 * s + shake.y)
     g.scale(s, s)
-    const random = rng(1302)
     for (let j = -1; j < 12; j++) {
       const left = j === -1 ? -83 : j === 11 ? 3720 : a['branch.x'][j]
       const grip = j === -1 ? 305 + e.foot() : j === 11 ? e.ledge() : a['branch.y'][j]
@@ -486,7 +709,7 @@ export default function make(app) {
           ],
           ink,
         )
-        pine(g, j < 0 ? -145 : 4010, top, 1.8, side * -0.5, ink, random)
+        trees[0](g, j < 0 ? -145 : 4010, top, 1.8, side * -0.18 + Math.sin(time * 0.9) * 0.01)
         if (j === 11) {
           line(
             g,
@@ -523,8 +746,9 @@ export default function make(app) {
         ink,
         10,
       )
-      pine(g, ax, top - 53, 0.86, 0.27 * side, ink, random)
-      pine(g, left + 41 * side, top - 16, 0.46, -side * 0.41, ink, random)
+      const bend = Math.sin(time * 1.1 + j) * 0.022 + (b === j ? 0.03 * side : 0)
+      trees[j % 6](g, ax, top - 53, 0.86, 0.27 * side + bend)
+      trees[(j + 3) % 6](g, left + 41 * side, top - 16, 0.46, -side * 0.41 + bend * 2)
       line(
         g,
         [
@@ -617,6 +841,25 @@ export default function make(app) {
         line(g, route, vermilion, 3.5)
       }
     }
+    if (trip)
+      for (let i = 0; i < trip.lamps.all; i++) {
+        const [u, v, on] = trip.lamp(i)
+        if (u < x - 0.4 * sc - 60 || u > x + sc) continue
+        if (on) world.ember(g, u, v)
+        else world.lantern(g, u, v, time, i, look.night)
+      }
+    // Before the first catch the page shows what a hold does.
+    if (state === 0 && !auto) {
+      const to = [a['branch.x'][0], a['branch.y'][0]],
+        k = (time * 0.75) % 1
+      g.save()
+      g.setLineDash([3, 11])
+      g.lineCap = 'round'
+      line(g, [[x, y], to], vermilion + 'a0', 3)
+      g.restore()
+      circle(g, x + (to[0] - x) * k, y + (to[1] - y) * k, 5, vermilion)
+      circle(g, to[0], to[1], 20 + 26 * k, null, vermilion, 2.4 * (1 - k))
+    }
     if (winds) {
       rescue(g, get, x)
       if (!reduced) ribbon(g, x, y, get('ribbonFlash'))
@@ -627,24 +870,38 @@ export default function make(app) {
         a['silk.x'][k],
         a['silk.y'][k] + Math.sin(0.36 * k + t * 4) * Math.min(5, k),
       ])
-      line(g, pts, vermilion, 6.1 - j * 0.22)
+      const rate = trip ? e.roadRate() - 1 : 0
+      line(
+        g,
+        pts,
+        rate > 1 ? ['#c43220', '#d9502a', '#e8842f', '#f2b648'][rate - 1] : vermilion,
+        6.1 + rate - j * 0.22,
+      )
     }
-    runner(g, x, y, clamp(get('vy') * 0.00085, -0.37, 0.48), t, state === 1)
+    sparks.draw(g)
+    if (state !== -1 || get('wallHit') || y < 590)
+      runner(g, x, y, clamp(get('vy') * 0.00085, -0.37, 0.48), t, state === 1)
     for (let j = 0; j < 41; j++) {
       const dx =
         ((((j * 713 + 3000 - t * 32 - x * 0.33) % (sc + 250)) + (sc + 250)) % (sc + 250)) -
         0.285 * sc
       const dy = ((j * 361 + t * 20) % 660) - 90
-      ellipse(g, dx, dy, 5, 1.6, j % 4 === 0 ? '#b3281da3' : '#7a463444', j + t * 1.44)
+      ellipse(g, x + dx, dy, 5, 1.6, j % 4 === 0 ? '#b3281da3' : '#7a463444', j + t * 1.44)
     }
+    floats.draw(g)
     g.restore()
+    if (!phone) world.bamboo(g, w, h, x, time, ink)
     rect(g, 0, 0, w, h, grain)
     rect(g, 0, 0, w, 118, gradient(g, 0, 0, 0, 118, paper, [0.63, paper + 'fa'], paper + '00'))
     const m = phone ? 18 : 48
     const caption = (size, min) => (weaving ? Math.max(size, min / app.scale) : size)
     title(
       g,
-      weaving ? 'Red Thread · ' + weaving : 'Red Thread',
+      weaving
+        ? 'Red Thread · ' + weaving
+        : trip
+          ? 'Valley ' + trip.valley + (trip.daily ? ' / 4' : '')
+          : 'Red Thread',
       m,
       phone ? 54 : 51,
       caption(phone ? 34 : 54, 16),
@@ -652,7 +909,7 @@ export default function make(app) {
     )
     mono(
       g,
-      Math.floor(clamp(x, 0, e.finish()) / 10) + ' / 360 m',
+      trip ? get('roadPoints') + ' pt' : Math.floor(clamp(x, 0, e.finish()) / 10) + ' / 360 m',
       w - m,
       49,
       caption(phone ? 13 : 18, 11),
@@ -670,60 +927,73 @@ export default function make(app) {
     )
     const cue = e.cue()
     const label =
-      state === 2
-        ? winds
-          ? 'Across the forks'
-          : 'Branches ' + get('catches') + ' / 11'
-        : state < 0
-          ? get('wallHit')
-            ? 'Too low'
-            : 'Try again'
-          : state === 0
-            ? 'Catch the pine'
-            : cue === 2
-              ? 'Release!'
-              : b >= 0
-                ? 'Hold…'
-                : cue === 3
-                  ? 'Hook now!'
-                  : cue === 4
-                    ? 'To the ledge'
-                    : 'Glide…'
-    const tip = weaving
-      ? get('fault') >= 0
-        ? 'A fork was missed. Rewind and switch paths.'
-        : e.forkAhead() >= 0
-          ? 'Set the next fork ' +
-            (e.highGrip(e.forkAhead()) ? 'high ↑' : 'low ↓') +
-            ' before you hook it.'
-          : 'Release from the last spring spar.'
-      : winds && get('netFlash') > 0 && state === 1
-        ? 'Net used. Catch the next pine.'
-        : winds && state === 0
-          ? journal.label()
-          : winds && state === 2
-            ? get('ribbons') +
-              ' / 3 ribbons · ' +
-              get('elapsed').toFixed(2) +
-              ' s' +
-              (auto ? ' · Demo' : rewindSteps ? ' · Rewind used' : '')
-            : winds && state === 1 && b >= 0 && a['branch.fork'][b]
-              ? a['branch.high'][b]
-                ? 'Release on cue for a ribbon.'
-                : 'A silk net will catch your next fall.'
-              : state === 2
-                ? get('elapsed').toFixed(2) + ' s · Tap to restart'
-                : state < 0
-                  ? 'Rewind and release on the upswing'
-                  : auto
-                    ? 'Watch the rhythm. Tap to play.'
-                    : state === 0
-                      ? 'Hold the scene or use the button'
-                      : get('wrapped')
-                        ? 'The scarf wraps the peg. The arc is shorter.'
-                        : cue === 4
-                          ? 'Land on top of the ledge.'
-                          : 'Let go on the upswing to gain height'
+      trip && good
+        ? state === 2
+          ? 'Across!'
+          : 'Fallen'
+        : state === 2
+          ? winds
+            ? 'Across the forks'
+            : 'Branches ' + get('catches') + ' / 11'
+          : state < 0
+            ? get('wallHit')
+              ? 'Too low'
+              : 'Try again'
+            : state === 0
+              ? 'Catch the pine'
+              : cue === 2
+                ? 'Release!'
+                : b >= 0
+                  ? 'Hold…'
+                  : cue === 3
+                    ? 'Hook now!'
+                    : cue === 4
+                      ? 'To the ledge'
+                      : 'Glide…'
+    const tip = trip
+      ? good ||
+        (state === 0
+          ? trip.valley === 1
+            ? 'Hold to swing. Let go on the upswing. Follow the lanterns.'
+            : 'Hold when you are ready.'
+          : e.forkAhead() >= 0
+            ? 'Fork ahead: ' + (get('highRoad') ? 'high ↑ ribbon' : 'low ↓ net')
+            : 'Follow the lanterns')
+      : weaving
+        ? get('fault') >= 0
+          ? 'A fork was missed. Rewind and switch paths.'
+          : e.forkAhead() >= 0
+            ? 'Set the next fork ' +
+              (e.highGrip(e.forkAhead()) ? 'high ↑' : 'low ↓') +
+              ' before you hook it.'
+            : 'Release from the last spring spar.'
+        : winds && get('netFlash') > 0 && state === 1
+          ? 'Net used. Catch the next pine.'
+          : winds && state === 0
+            ? journal.label()
+            : winds && state === 2
+              ? get('ribbons') +
+                ' / 3 ribbons · ' +
+                get('elapsed').toFixed(2) +
+                ' s' +
+                (auto ? ' · Demo' : rewindSteps ? ' · Rewind used' : '')
+              : winds && state === 1 && b >= 0 && a['branch.fork'][b]
+                ? a['branch.high'][b]
+                  ? 'Release on cue for a ribbon.'
+                  : 'A silk net will catch your next fall.'
+                : state === 2
+                  ? get('elapsed').toFixed(2) + ' s · Tap to restart'
+                  : state < 0
+                    ? 'Rewind and release on the upswing'
+                    : auto
+                      ? 'Watch the rhythm. Tap to play.'
+                      : state === 0
+                        ? 'Hold the scene or use the button'
+                        : get('wrapped')
+                          ? 'The scarf wraps the peg. The arc is shorter.'
+                          : cue === 4
+                            ? 'Land on top of the ledge.'
+                            : 'Let go on the upswing to gain height'
     rect(g, 0, h - 140, w, 140, gradient(g, 0, h - 140, 0, h, '#f3e8cd00', paper, paper))
     title(
       g,
@@ -735,13 +1005,14 @@ export default function make(app) {
       'center',
     )
     txt(g, tip, w / 2, h - 25, caption(phone ? 14 : 15, 11), '#655446', 'center')
+    if (trip) world.wipe(g, w, h, trip.wipe, ink)
   }
   const player = {
     draw,
     update,
     reset,
     result: () =>
-      auto ? null : get('phase') === 2 ? ['won'] : get('phase') === -1 ? ['lost'] : null,
+      auto || trip ? null : get('phase') === 2 ? ['won'] : get('phase') === -1 ? ['lost'] : null,
     press: down,
     release: up,
     key(k) {
@@ -762,6 +1033,7 @@ export default function make(app) {
     },
   }
 
+  if (trip) return player
   return campaign(
     app,
     player,
