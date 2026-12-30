@@ -1,0 +1,271 @@
+// The kit of one rover: builds the models of a build into one mesh (and one
+// more for what sits on the lid), moves it, and takes single parts off.
+import { Forge } from './forge.mjs'
+import { COURIER, places } from './mounts.mjs'
+import { turbines } from './turbo.mjs'
+
+const clip = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+const ease = (dt, rate) => 1 - Math.exp(-dt * rate)
+
+/** The models of a build, without any browser code. */
+export function models(build, detail, mounts = COURIER) {
+  const p = places(mounts)
+  const body = new Forge(detail, p)
+  const lid = new Forge(detail, p)
+  if (build.turbine) turbines(body, build.turbine)
+  for (const f of [body, lid]) for (const hole of [...f.nozzles, ...f.pipes]) hole.lid = f === lid
+  return {
+    body,
+    lid,
+    nozzles: [...body.nozzles, ...lid.nozzles],
+    pipes: [...body.pipes, ...lid.pipes],
+  }
+}
+
+// The last few builds, ready for a graphics card. Rivals of one kind share them.
+const shelf = new Map()
+function pack(forge) {
+  return {
+    position: new Float32Array(forge.p),
+    normal: new Float32Array(forge.n),
+    color: new Float32Array(forge.c),
+    finish: new Float32Array(forge.f),
+    uv: new Float32Array(forge.uv),
+    index: forge.count > 65535 ? new Uint32Array(forge.i) : new Uint16Array(forge.i),
+    parts: forge.parts,
+  }
+}
+const SIZE = { position: 3, normal: 3, color: 3, finish: 4, uv: 2 }
+export function shape(build, detail, mounts = COURIER) {
+  const key = detail + mounts.id + JSON.stringify(build)
+  let made = shelf.get(key)
+  if (made) shelf.delete(key)
+  else {
+    const m = models(build, detail, mounts)
+    made = { body: pack(m.body), lid: pack(m.lid), nozzles: m.nozzles, pipes: m.pipes }
+  }
+  shelf.set(key, made)
+  if (shelf.size > 16) shelf.delete(shelf.keys().next().value)
+  return made
+}
+
+/** Turns packed points into a geometry. Every rover gets its own index. */
+export function geometry(T, made) {
+  const g = new T.Geometry()
+  for (const [name, size] of Object.entries(SIZE))
+    g.setAttribute(name, new T.Attribute(made[name], size))
+  g.setIndex(new T.Attribute(made.index.slice(), 1))
+  g.computeBoundingSphere()
+  return g
+}
+
+export function bounds(made, part) {
+  const min = [9, 9, 9]
+  const max = [-9, -9, -9]
+  for (let v = part.first * 3; v < part.last * 3; v++) {
+    const a = v % 3
+    min[a] = Math.min(min[a], made.position[v])
+    max[a] = Math.max(max[a], made.position[v])
+  }
+  return { min, max }
+}
+
+/**
+ * Puts a build on a rover. `body` and `lid` are the objects that carry it.
+ * levels: one detail, or two for a rover that can be near or far.
+ */
+export function kit3d(
+  T,
+  { build, body, lid, material, mounts = COURIER, levels = [2], shadows = true },
+) {
+  let wearing = null
+  let made = []
+  let meshes = [] // { side, level, mesh }
+  let list = []
+  let flying = null
+  let near = 0
+  const lost = new Set()
+  const kit = {
+    nozzles: [],
+    pipes: [],
+    get build() {
+      return wearing
+    },
+    get parts() {
+      return list
+    },
+  }
+
+  function clear() {
+    for (const m of meshes) {
+      m.mesh.removeFromParent()
+      m.mesh.geometry.dispose()
+    }
+    meshes = []
+  }
+  function mesh(data, side) {
+    const m = new T.Mesh(geometry(T, data), material)
+    m.name = side === 'lid' ? 'Kit on the lid' : 'Kit'
+    m.castShadow = shadows
+    m.receiveShadow = true
+    return m
+  }
+  function assemble() {
+    clear()
+    made = levels.map(level => shape(wearing, level, mounts))
+    made.forEach((m, level) => {
+      for (const side of ['body', 'lid']) {
+        if (!m[side].index.length) continue
+        const one = mesh(m[side], side)
+        one.visible = level === near
+        ;(side === 'lid' ? lid : body).add(one)
+        meshes.push({ side, level, mesh: one })
+      }
+    })
+    list = ['body', 'lid'].flatMap(side =>
+      made[0][side].parts.map(p => ({
+        name: p.name,
+        line: p.line,
+        title: p.title,
+        mass: p.mass,
+        breaks: p.breaks,
+        where: p.where,
+        lid: side === 'lid',
+        get lost() {
+          return lost.has(p.name)
+        },
+        ...bounds(made[0][side], p),
+      })),
+    )
+    kit.nozzles = made[0].nozzles
+    kit.pipes = made[0].pipes
+    for (const name of [...lost]) paint(name, true)
+  }
+  // Takes a part out of the mesh, or puts it back.
+  function paint(name, gone) {
+    for (const { side, level, mesh: m } of meshes) {
+      const data = made[level][side]
+      for (const p of data.parts) {
+        if (p.name !== name) continue
+        const { index } = m.geometry
+        if (gone) index.array.fill(p.first, p.start, p.end)
+        else index.array.set(data.index.subarray(p.start, p.end), p.start)
+        index.needsUpdate = true
+      }
+    }
+  }
+  /** A copy of parts in their place, with its own origin. */
+  function copy(names) {
+    const set = new Set(names)
+    const out = []
+    for (const side of ['body', 'lid']) {
+      const data = made[near][side]
+      const parts = data.parts.filter(p => set.has(p.name))
+      if (!parts.length) continue
+      const from = Math.min(...parts.map(p => p.first))
+      const to = Math.max(...parts.map(p => p.last))
+      const index = parts.flatMap(p => [...data.index.subarray(p.start, p.end)].map(i => i - from))
+      const cut = { index: new Uint16Array(index) }
+      for (const [key, size] of Object.entries(SIZE))
+        cut[key] = data[key].slice(from * size, to * size)
+      const b = parts
+        .map(p => bounds(data, p))
+        .reduce((a, c) => ({
+          min: a.min.map((v, k) => Math.min(v, c.min[k])),
+          max: a.max.map((v, k) => Math.max(v, c.max[k])),
+        }))
+      out.push({ side, cut, ...b, middle: b.min.map((v, k) => (v + b.max[k]) / 2) })
+    }
+    return out
+  }
+
+  kit.wear = (next, { show } = {}) => {
+    const before = new Set(list.map(p => p.name + p.title))
+    wearing = next
+    lost.clear()
+    land()
+    assemble()
+    if (!show) return
+    const fresh = list.filter(p => p.line === show)
+    const some = fresh.filter(p => !before.has(p.name + p.title))
+    const names = (some.length ? some : fresh).map(p => p.name)
+    if (!names.length) return
+    const pieces = copy(names).map(c => {
+      const m = mesh(c.cut, c.side)
+      ;(c.side === 'lid' ? lid : body).add(m)
+      return { m, push: [0, 0, 0], ...c }
+    })
+    for (const name of names) paint(name, true)
+    for (const p of pieces) {
+      const [x, y, z] = [p.middle[0], p.middle[1] - 0.3, p.middle[2]]
+      const l = Math.hypot(x, y, z) || 1
+      // Things on both sides come from behind or from above, not from one side.
+      p.push = [x / l, Math.max(0.12, y / l), z / l].map(v => v * 0.16)
+    }
+    flying = { t: 0, names, pieces }
+  }
+  function land() {
+    if (!flying) return
+    for (const p of flying.pieces) {
+      p.m.removeFromParent()
+      p.m.geometry.dispose()
+    }
+    for (const name of flying.names) if (!lost.has(name)) paint(name, false)
+    flying = null
+  }
+  kit.hide = (name, on = true) => {
+    if (on === lost.has(name)) return
+    if (on) lost.add(name)
+    else lost.delete(name)
+    paint(name, on)
+  }
+  kit.mend = () => {
+    for (const name of [...lost]) kit.hide(name, false)
+  }
+  /** A copy of a part in its place, ready to fly. Its origin is its middle. */
+  kit.piece = name => {
+    const [c] = copy([name])
+    if (!c) return null
+    const p = c.cut.position
+    // Things that turn keep the point they turn around.
+    for (let k = 0; k < p.length; k++) p[k] -= c.middle[k % 3]
+    for (let k = 3; k < c.cut.finish.length; k += 4) if (c.cut.finish[k] < -0.5) c.cut.finish[k] = 8
+    const m = mesh(c.cut, c.side)
+    const on = c.side === 'lid' ? lid : body
+    on.updateWorldMatrix(true, false)
+    m.matrix.copy(on.matrixWorld)
+    m.matrix.decompose(m.position, m.quaternion, m.scale)
+    m.position.set(...c.middle).applyMatrix4(on.matrixWorld)
+    return m
+  }
+  /** 0 near, 1 far. */
+  kit.level = k => {
+    k = clip(k, 0, levels.length - 1)
+    if (k === near) return
+    near = k
+    for (const m of meshes) m.mesh.visible = m.level === near
+  }
+  kit.fly = dt => {
+    if (!flying) return false
+    flying.t += dt
+    const t = clip(flying.t / 0.42)
+    // In quickly, a little too far, and it locks.
+    const s = 1.9
+    const q = 1 - t
+    const out = q * q * ((s + 1) * q - s)
+    for (const p of flying.pieces) {
+      p.m.position.set(...p.push.map(v => v * out))
+      p.m.visible = true
+    }
+    if (t >= 1) land()
+    return true
+  }
+  kit.dispose = () => {
+    land()
+    clear()
+  }
+  Object.defineProperty(kit, 'flying', { get: () => !!flying })
+  kit.wear(build)
+  return kit
+}
+export { clip, ease }
