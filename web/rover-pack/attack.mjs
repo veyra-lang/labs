@@ -17,10 +17,10 @@ export function medal(time, reference) {
 export const worth = m => (m ? MEDALS.length - MEDALS.indexOf(m) : 0)
 export const byWorth = n => MEDALS[MEDALS.length - n] ?? null
 
-/** Where split times are taken: every 45 metres or so, never at the finish. */
-export function splitsOf(track) {
+/** Where split times are taken: every 45 metres or so and at every line but the last. */
+export function splitsOf(track, laps = 1) {
   const n = Math.max(3, Math.min(6, Math.round(track.length / 46)))
-  return Array.from({ length: n - 1 }, (_, k) => (track.length * (k + 1)) / n)
+  return Array.from({ length: n * laps - 1 }, (_, k) => (track.length * (k + 1)) / n)
 }
 
 /** Times at which a rover passes the marks. Feed it the progress of every tick. */

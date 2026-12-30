@@ -77,31 +77,46 @@ export function create(host) {
   let orbit = 0
   const references = new Map()
 
-  /** A clean lap of a bot with turbo: its time is the author medal, its line is a ghost. */
-  pack.author = id => {
-    if (references.has(id)) return references.get(id)
+  /**
+   * A clean lap of a bot with turbo: its time is the author medal, its line is a ghost.
+   * `what` is a circuit or { track, laps, loadout, rule } for the challenge of the day.
+   */
+  pack.author = what => {
+    const {
+      track: id,
+      laps = 1,
+      loadout,
+      rule = null,
+    } = typeof what === 'object' ? what : { track: what }
+    const key = JSON.stringify([id, laps, loadout, rule])
+    if (references.has(key)) return references.get(key)
     const track = host.circuit(id)
-    const kit = {
+    const kit = loadout ?? {
       ...host.kit(),
-      tires: track.region === 3 ? 2 : track.region === 1 || track.region === 2 ? 1 : 0,
+      tires:
+        track.region === 3 || track.region === 5
+          ? 2
+          : track.region === 1 || track.region === 2
+            ? 1
+            : 0,
     }
     const race = tuned(
-      host.sim(host.wasm(), track, { players: [kit], laps: 1, skill: 2, seed: 7 }),
+      host.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 }),
       track,
-      { skill: 2, items: layout(track, { nuts: false }) },
+      { skill: 2, items: layout(track, { nuts: false }), rule },
     )
     const line = []
     const [car] = race.cars
-    while (!car.finished && race.tick < 120 * HZ) {
+    while (!car.finished && race.tick < 180 * HZ) {
       race.step([null])
       if (race.tick % 4 === 0)
         line.push([car.x, car.y, car.z, car.yaw, car.pitch, car.roll, car.progress])
     }
-    const lap = { time: car.finished || 60, line }
-    references.set(id, lap)
+    const lap = { time: car.finished || 60 * laps, line }
+    references.set(key, lap)
     return lap
   }
-  pack.reference = id => pack.author(id).time
+  pack.reference = what => pack.author(what).time
 
   /** The rules, light and rivals of the next race. */
   pack.plan = mode => {
@@ -125,7 +140,7 @@ export function create(host) {
   pack.wrap = (race, track, p, alive, skill) => {
     if (!p) return race
     const items = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
-    const all = tuned(race, track, { skill, turbo: p.turbo, items })
+    const all = tuned(race, track, { skill, turbo: p.turbo, items, rule: p.rule })
     if (!alive) return all
     const count = moves()
     const trace = []
@@ -358,7 +373,7 @@ export function create(host) {
         result.place === 1 && second?.finished && car.finished ? second.finished - car.finished : 0,
       comeback: race.laps > 1 && race.players.length > 3 && lastOnFinalLap(race),
     }
-    if (mode === 'trial') run.players = 0
+    if (mode === 'trial' || mode === 'daily') run.players = 0
     else if (mode === 'bots') reward.credits = [70, 55, 45, 35, 30, 25][run.place - 1] ?? 20
     pack.finish?.(race, run, reward)
     race.run = run
@@ -368,7 +383,7 @@ export function create(host) {
     reward.credits += extra
     if (race.settled.after.level > race.settled.before.level) music?.cue('level')
     else if (race.settled.stickers.length) music?.cue('sticker')
-    finish = { party: mode !== 'trial' && run.place === 1 && run.field > 1 }
+    finish = { party: run.place === 1 && run.field > 1 }
     save()
     return reward
   }

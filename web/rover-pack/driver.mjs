@@ -63,6 +63,10 @@ export function blank() {
     stickers: {}, // achievements by id, with the day
     tours: 0,
     looks: { trail: 'none', glow: 'none', horn: 'stock' },
+    today: { day: 0, tries: 0, medal: 0 }, // the challenge of the day
+    tries: [], // its five best times
+    dailyBest: {}, // best time of every day that was driven
+    dailyMedal: {}, // and the medal: 1 bronze to 4 author
     chase: '', // the ghost that the player likes to race
     rivals: 0.6, // how good the bots are, 0 to 2: follows the results
     music: 0.55,
@@ -117,6 +121,7 @@ export function revive(text) {
     for (const [k, v] of Object.entries(e.times).slice(0, 400))
       if (/^\d{1,3}$/.test(k) && Array.isArray(v))
         p.times[k] = v.filter(t => num(t, 3600) && t > 0).slice(0, 5)
+  if (Array.isArray(e.tries)) p.tries = e.tries.filter(t => num(t, 3600) && t > 0).slice(0, 5)
   for (const [list, key] of [
     [TRAILS, 'trail'],
     [GLOWS, 'glow'],
@@ -129,7 +134,7 @@ export function revive(text) {
 export const unlocked = (p, item) =>
   item.from ? p.tours > 0 || !!p.stickers.all : levelOf(p.xp).level >= item.level
 
-/** One missed day in a week does not end a streak. */
+/** A day of the daily challenge. One missed day in a week does not end a streak. */
 export function attend(p, day = today()) {
   const d = p.days
   if (d.last === day) return false
@@ -147,9 +152,43 @@ export function attend(p, day = today()) {
 /** Experience for a medal. A better one pays the difference. */
 const MEDAL_XP = [0, 60, 100, 160, 240]
 const PLACE_XP = [150, 110, 80, 55, 40, 30]
+/** Credits for a medal, on a circuit and in the challenge of the day. */
+export const MEDAL_PAY = [0, 40, 60, 90, 120]
+export const DAILY_PAY = [0, 60, 100, 150, 200]
+/** Credits for the first finish of the day: more for every day in a row, up to a week. */
+export const streakPay = streak => 10 * Math.min(7, streak)
+const YEAR = 370
+
+/** Turn to the challenge of a day. Yesterday's tries go, its best time stays. */
+export function turnTo(p, day) {
+  if (p.today.day !== day) {
+    p.today = { day, tries: 0, medal: 0 }
+    p.tries = []
+  }
+  return p.today
+}
+/** How long the row is now: a row that can still go on, or 0. */
+export function streakNow(p, day) {
+  const d = p.days
+  const gap = day - d.last
+  return gap <= 1 || (gap === 2 && d.spare !== week(day)) ? d.streak : 0
+}
+function enterDay(p, day, time, now) {
+  const t = turnTo(p, day)
+  t.tries++
+  const before = p.dailyBest[day] || 0
+  const had = p.dailyMedal[day] || 0
+  p.tries = [...p.tries, time].sort((a, b) => a - b).slice(0, 5)
+  const best = !before || time < before
+  if (best) p.dailyBest[day] = time
+  if (now > had) p.dailyMedal[day] = t.medal = now
+  for (const book of [p.dailyBest, p.dailyMedal])
+    for (const old of Object.keys(book).slice(0, -YEAR)) delete book[old]
+  return { best, before, had, first: attend(p, day) }
+}
 
 /**
- * Count one finished run. `run` has: mode ('trial', 'bots' or 'online'), track,
+ * Count one finished run. `run` has: mode ('trial', 'daily', 'bots' or 'online'), track,
  * place, field, laps, finished, metres, count, nuts, medal, chase, margin,
  * comeback and players (other people in the race).
  * `world` has: circuits (how many there are) and region(track).
@@ -162,8 +201,8 @@ export function settle(p, run, world, day = today()) {
   const { feats, stats: s } = p
   const more = (key, n = 1) => (feats[key] = (feats[key] || 0) + n)
   const most = (key, n) => (feats[key] = Math.max(feats[key] || 0, Math.round(n * 100) / 100))
-  const alone = run.mode === 'trial'
-  if (attend(p, day)) pay('First race today', 75)
+  const alone = run.mode === 'trial' || run.mode === 'daily'
+  let credits = 0
 
   for (const key of ['drift', 'air', 'draft', 'pass', 'cell', 'launch'])
     s[key] = Math.round((s[key] + (run.count[key] || 0)) * 100) / 100
@@ -175,7 +214,20 @@ export function settle(p, run, world, day = today()) {
   }
 
   let entry = null
-  if (alone && run.finished) {
+  if (run.mode === 'daily' && run.finished) {
+    const now = worth(run.medal)
+    const { had, ...rest } = enterDay(p, run.day, run.finished, now)
+    entry = rest
+    if (rest.first) {
+      pay('Daily challenge', 75)
+      credits += entry.pay = streakPay(p.days.streak)
+    }
+    if (now > had) {
+      pay(run.medal[0].toUpperCase() + run.medal.slice(1) + ' medal', MEDAL_XP[now] - MEDAL_XP[had])
+      credits += DAILY_PAY[now] - DAILY_PAY[had]
+      entry.medal = run.medal
+    }
+  } else if (alone && run.finished) {
     entry = enter(p, run.track, run.finished)
     if (entry.best && entry.before) {
       more('faster')
@@ -186,6 +238,7 @@ export function settle(p, run, world, day = today()) {
     if (now > had) {
       p.tops[run.track] = now
       pay(run.medal[0].toUpperCase() + run.medal.slice(1) + ' medal', MEDAL_XP[now] - MEDAL_XP[had])
+      credits += MEDAL_PAY[now] - MEDAL_PAY[had]
       entry.medal = run.medal
       entry.had = MEDALS[MEDALS.length - had] ?? null
     }
@@ -238,7 +291,7 @@ export function settle(p, run, world, day = today()) {
     entry,
     stickers,
     gifts,
-    credits: (after.level - before.level) * 120,
+    credits: credits + (after.level - before.level) * 120,
   }
 }
 

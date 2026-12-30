@@ -92,7 +92,8 @@ function bend(track, s, reach) {
 
 /** Add turbo and pickups to a race. */
 export function tuned(race, track, options = {}) {
-  const { skill = 1, me = 0, turbo = true, items = [] } = options
+  const { skill = 1, me = 0, items = [], rule = null } = options
+  const turbo = options.turbo !== false && rule !== 'noturbo'
   const { body, wheel, kit } = race.data
   const free = Float32Array.from(kit.free)
   const torque = Float32Array.from(kit.torque)
@@ -183,11 +184,14 @@ export function tuned(race, track, options = {}) {
   function step(list = race.inputs) {
     const tick = race.tick
     for (let i = 0; i < n; i++) {
-      const input = list?.[i] ?? null
+      let input = list?.[i] ?? null
+      // Challenge of the day: without brakes there is no reverse either.
+      if (rule === 'nobrake' && input?.brake) input = { ...input, brake: 0 }
       inputs[i] = input
       if (!turbo || body.finished[i]) continue
       const tank = field(i, 0)
       const burn = field(i, 1)
+      if (rule === 'endless') state[tank] = 1
       if (tick === 0 && input?.turbo) {
         give(i, TURBO.launch)
         body.boost[i] = 0.7

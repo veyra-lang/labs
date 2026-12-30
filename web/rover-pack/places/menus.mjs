@@ -7,8 +7,9 @@ export const places = [
   [
     'the ghost of Time attack',
     'if(e.mode==="trial"){let r=await Ha("ghost-"+t.id);',
-    'if(e.mode==="trial"){let r=await RP.ghost(e);',
+    'if(e.plan?.marks){let r=await RP.ghost(e);',
   ],
+  ['the line of a timed lap', 'o==="trial"&&c.tick%4===0', 'PL?.marks&&c.tick%4===0'],
   [
     'the driven line at the end',
     'function P1({results:n,race:e,replay:t,me:i,line:s}){if(ye.results)return;',

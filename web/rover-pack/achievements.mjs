@@ -264,7 +264,7 @@ export const ACHIEVEMENTS = [
     id: 'streak7',
     kind: 'road',
     name: 'Seven days',
-    hint: 'Race on 7 days in a row. You may miss one day.',
+    hint: 'Finish the daily challenge 7 days in a row. You may miss one day.',
     need: 7,
     have: p => p.days.best,
   },

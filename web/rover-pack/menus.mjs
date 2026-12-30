@@ -2,14 +2,15 @@
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { ACHIEVEMENTS, earlier } from './achievements.mjs'
 import { align, chosen, ghostsFor, inherit, medal, splitsFrom, splitsOf, worth } from './attack.mjs'
-import { pick } from './calendar.mjs'
+import { LOANERS, SKIES, daily, left, pick, skyFor, today } from './calendar.mjs'
 import { shine } from './decals.mjs'
+import { streakNow, turnTo } from './driver.mjs'
 import { decode, encode, line } from './duel.mjs'
 import { focus } from './focus.mjs'
 import { gates } from './gates.mjs'
+import { esc } from './hud.mjs'
 import { pages, REACTIONS } from './pages.mjs'
 import { rooms } from './rooms.mjs'
-import { skyFor } from './calendar.mjs'
 import { clock, timed } from './splits.mjs'
 
 const NAME = /^[\p{L}\p{M}\p{N}_. '’-]{1,16}$/u
@@ -28,36 +29,65 @@ export function menus(host, pack) {
   pack.sharing = () => sharing
   pack.menus = { page, net }
 
-  // ---- Time attack: one circuit ----
-  // What is known about the circuit on the screen: ghosts, table, reference.
+  // ---- Time attack: a course is a circuit, or the challenge of the day ----
+  // What is known about the course on the screen: ghosts, table, reference.
   let at = null
-  function circuit(id) {
-    if (at?.id === id) return at
-    const track = host.circuit(id)
-    const friend = pack.friend?.track === id ? pack.friend : null
+  const open = (key, more) => {
+    if (at?.key === key) return at
+    const track = host.circuit(more.id)
     at = {
-      id,
+      key,
+      day: 0, // the day of a challenge
+      laps: 1,
+      rule: null,
+      sky: null,
+      loadout: null, // a rover that everybody gets, else the own one
+      ...more,
       track,
-      marks: splitsOf(track),
+      marks: splitsOf(track, more.laps),
       reference: 0,
       best: undefined, // the line of the own best lap: undefined until read
       rows: [], // rows of other players that have a ghost
       lines: new Map(), // ghosts from the server by id
       rival: null, // a row that the player picked from the table
-      friend,
+      friend: !more.day && pack.friend?.track === more.id ? pack.friend : null,
       tab: null,
+      want: null, // the ghost that the player picked here
     }
-    const { sample } = track
-    void sample
     return at
   }
-  const reference = c => (c.reference ||= pack.reference(c.id))
+  const circuit = id => open('c' + id, { id })
+  const dayNow = () => today(now())
+  function challenge() {
+    const d = daily(dayNow())
+    turnTo(profile, d.day)
+    const loaner = LOANERS[d.loaner]
+    return open('d' + d.day, {
+      id: d.track,
+      day: d.day,
+      laps: d.laps,
+      rule: d.rule,
+      sky: d.sky,
+      rover: loaner?.name ?? 'Your rover',
+      loadout: loaner ? { ...host.kit(), ...loaner.parts } : null,
+    })
+  }
+  const bestOf = c => (c.day ? profile.dailyBest[c.day] : profile.laps[c.id]) || 0
+  function reference(c) {
+    if (c.reference) return c.reference
+    c.lap = pack.author(
+      c.day
+        ? { track: c.id, laps: c.laps, loadout: c.loadout ?? undefined, rule: c.rule }
+        : c.id,
+    )
+    return (c.reference = c.lap.time)
+  }
   /** Where the grid stands: a drawn lap must start there. */
   const gridOf = c =>
     (c.grid ??= host.sim(host.wasm(), c.track, { players: [host.kit()], laps: 1 }).cars[0].progress)
   const choices = c => {
     const all = ghostsFor({
-      best: profile.laps[c.id],
+      best: bestOf(c),
       author: c.reference || undefined,
       friend: c.friend,
       me: net.me,
@@ -67,18 +97,17 @@ export function menus(host, pack) {
       all.unshift({ id: 'rival', name: c.rival.name, time: c.rival.time, ghost: c.rival.ghost })
     return all
   }
-  const wanted = c =>
-    c.rival
-      ? all => all[0]
-      : all => chosen(all, c.friend && !c.want ? 'friend' : (c.want ?? profile.chase))
-  const picked = c => {
-    const all = choices(c)
-    return c.want ? (all.find(g => g.id === c.want) ?? chosen(all, c.want)) : wanted(c)(all)
-  }
+  const picked = c => chosen(choices(c), c.want ?? (c.friend ? 'friend' : profile.chase))
   /** The line of a ghost: 30 poses a second. */
   async function lineOf(c, ghost) {
-    if (ghost.id === 'best') return (c.best ??= (await host.store('ghost-' + c.id)) ?? null)
-    if (ghost.id === 'author') return pack.author(c.id).line
+    if (ghost.id === 'best') {
+      if (c.best === undefined) {
+        const kept = await host.store(c.day ? 'ghost-daily' : 'ghost-' + c.id)
+        c.best = (c.day ? (kept?.day === c.day ? kept.line : null) : kept) ?? null
+      }
+      return c.best
+    }
+    if (ghost.id === 'author') return c.lap.line
     const shape = path =>
       Array.isArray(path?.[0])
         ? path
@@ -100,25 +129,27 @@ export function menus(host, pack) {
     return { ...ghost, line: poses, splits: poses ? splitsFrom(poses, c.marks) : [] }
   }
 
-  pack.plans.trial = () => {
-    const c = circuit(at?.id ?? host.profile().track)
-    return {
-      track: c.id,
-      count: 1,
-      laps: 1,
-      skill: 2,
-      seed: 7,
-      turbo: true,
-      items: ITEMS,
-      flight: !profile.runs[c.id],
-      reference: reference(c),
-      marks: c.marks,
-      display: clock,
-    }
-  }
+  const planOf = c => ({
+    course: c,
+    track: c.id,
+    count: 1,
+    laps: c.laps,
+    skill: 2,
+    seed: 7,
+    turbo: true,
+    rule: c.rule,
+    sky: c.sky,
+    items: ITEMS,
+    flight: !c.day && !profile.runs[c.id],
+    reference: reference(c),
+    marks: c.marks,
+    display: clock,
+  })
+  pack.plans.trial = () => planOf(circuit(at && !at.day ? at.id : host.profile().track))
+  pack.plans.daily = () => planOf(challenge())
   /** The game asks for the ghost when the stage stands. */
   pack.ghost = async race => {
-    const c = circuit(race.track.id)
+    const c = race.plan.course
     race.chase = await chaseOf(c)
     c.shown = race.chase?.line
     return race.chase?.line
@@ -126,7 +157,7 @@ export function menus(host, pack) {
   const begin = pack.begin
   pack.begin = race => {
     const out = begin(race)
-    if (race.mode === 'trial') timed(race, race.plan.marks)
+    if (race.plan?.marks) timed(race, race.plan.marks)
     return out
   }
   /** The same lap again, at once: no loading, no menu. */
@@ -135,8 +166,8 @@ export function menus(host, pack) {
     if (!race?.local || race.net || race.mode === 'test') return false
     if (!['race', 'pause', 'award'].includes(host.screen())) return false
     pack.leaveReplay()
-    if (race.mode === 'trial') {
-      const c = circuit(race.track.id)
+    if (race.plan?.marks) {
+      const c = race.plan.course
       if (race.next !== undefined) race.chase = race.next
       race.next = undefined
       if (race.chase?.line !== c.shown) host.stage().setGhost(race.chase?.line)
@@ -161,7 +192,7 @@ export function menus(host, pack) {
         return
       }
       const race = host.race()
-      if (race?.mode !== 'trial' || !['KeyR', 'Backspace', 'Delete'].includes(e.code)) return
+      if (!race?.plan?.marks || !['KeyR', 'Backspace', 'Delete'].includes(e.code)) return
       if (!['race', 'pause', 'award'].includes(host.screen())) return
       e.preventDefault()
       e.stopImmediatePropagation()
@@ -172,7 +203,7 @@ export function menus(host, pack) {
   const input = pack.input
   let asked = false
   pack.input = (race, state) => {
-    if (race.mode === 'trial') {
+    if (race.plan?.marks) {
       // Y on a controller restarts. Nothing else puts the rover back on the road here.
       if (state.recover && !asked) queueMicrotask(pack.restart)
       asked = state.recover
@@ -187,29 +218,37 @@ export function menus(host, pack) {
       const step = run.place === 1 ? 0.25 : run.place <= 3 ? 0.05 : -0.2
       profile.rivals = Math.max(0, Math.min(2, profile.rivals + step))
     }
-    if (race.mode !== 'trial') return
-    const c = circuit(race.track.id)
+    if (!race.plan?.marks) return
+    const c = race.plan.course
     const { chase } = race
+    run.day = c.day
     run.medal = medal(run.finished, race.plan.reference)
     if (!run.finished) return
     const gaps = race.splits.map((t, k) => t - (chase?.splits?.[k] ?? NaN))
     run.chase = chase?.time ? { id: chase.id, time: chase.time, gaps } : null
-    const before = profile.laps[c.id]
-    if (!before || run.finished < before) c.best = race.line
-    race.link = encode({
-      track: race.track,
-      time: run.finished,
-      name: host.profile().name,
-      skin: race.players[0].loadout.skin,
-      path: race.local.actual.trace,
-    })
+    const before = bestOf(c)
+    const better = !before || run.finished < before
+    if (better) {
+      c.best = race.line
+      if (c.day) host.store('ghost-daily', { day: c.day, line: race.line })
+    }
+    // A challenge has its own rules, so its lap is no link to the circuit.
+    if (!c.day)
+      race.link = encode({
+        track: race.track,
+        time: run.finished,
+        name: host.profile().name,
+        skin: race.players[0].loadout.skin,
+        path: race.local.actual.trace,
+      })
     later(async () => {
       race.next = await chaseOf(c)
-      await submit(race, c, !before || run.finished < before)
+      if (better) await submit(race, c)
     })
   }
-  async function submit(race, c, better) {
-    if (!better || !net.can('boards')) return
+  const hasTable = c => net.can(c.day ? 'daily' : 'boards')
+  async function submit(race, c) {
+    if (!hasTable(c)) return
     const { actual, inputs } = race.local
     const { run } = race
     const answer = await net.ask(
@@ -217,20 +256,23 @@ export function menus(host, pack) {
       { ok: false },
       {
         track: c.id,
-        laps: 1,
+        laps: c.laps,
         loadout: race.players[0].loadout,
         inputs: inputs.slice(0, actual.tick),
         time: run.finished,
         bestLap: run.bestLap,
+        ...(c.day ? { daily: c.day } : {}),
       },
     )
     if (race.run !== run) return
     race.rank = answer.ok
-      ? `World <b>${answer.rank}</b>${answer.before && answer.before > answer.rank ? ` <em class="ahead">▲ ${answer.before - answer.rank}</em>` : ''}`
-      : ''
+      ? `${c.day ? 'Today' : 'World'} <b>${answer.rank}</b>`
+      : answer.text
+        ? `<small>${esc(answer.text)}</small>`
+        : ''
     const node = $('#rank')
     if (node) node.innerHTML = race.rank
-    await table(c, 'around')
+    await table(c, c.day ? 'all' : 'around')
     race.next = await chaseOf(c)
   }
 
@@ -244,13 +286,9 @@ export function menus(host, pack) {
   ]
   async function table(c, tab) {
     const [, , query] = TABS.find(t => t[0] === tab)
-    const got = await net.ask('board', null, {
-      track: c.id,
-      kind: 'lap',
-      limit: 10,
-      offset: 0,
-      ...query,
-    })
+    const { span, ...only } = query
+    const where = c.day ? { daily: c.day } : { track: c.id, kind: 'lap', span }
+    const got = await net.ask('board', null, { ...where, ...only, limit: 10, offset: 0 })
     if (got)
       for (const r of got.rows)
         if (r.ghost && !c.rows.some(x => x.ghost === r.ghost)) c.rows.push(r)
@@ -261,11 +299,11 @@ export function menus(host, pack) {
     c.tab = tab
     const node = $('#board')
     if (!node) return
-    if (!net.can('boards')) {
-      node.innerHTML = page.own(
-        c.id,
-        net.link === 'off' ? 'World table: no connection.' : 'There is no world table yet.',
-      )
+    if (!hasTable(c)) {
+      const none = net.link === 'off' ? 'no connection.' : 'not open yet.'
+      node.innerHTML = c.day
+        ? page.own(profile.tries, 'Table of the day: ' + none)
+        : page.own(profile.times[c.id] ?? [], 'World table: ' + none)
       return
     }
     node.innerHTML = page.board({ busy: true })
@@ -281,46 +319,115 @@ export function menus(host, pack) {
   }
 
   // ---- pages ----
-  pack.home = () => host.garage(page.home(net), 'home')
+  pack.home = () =>
+    host.garage(
+      page.home({
+        link: net.link,
+        people: net.people,
+        open: !profile.dailyBest[dayNow()],
+        editor: pack.editor?.open ? built().length : null,
+      }),
+      'home',
+    )
   screens.home = pack.home
+  /** The challenge of today in a few words. */
+  const todayCard = () => {
+    const d = daily(dayNow())
+    return {
+      ...d,
+      rover: LOANERS[d.loaner]?.name ?? 'Your rover',
+      best: profile.dailyBest[d.day] || 0,
+      medal: profile.dailyMedal[d.day] || 0,
+      streak: streakNow(profile, d.day),
+    }
+  }
+  /** Circuits that the player built, from the circuit editor. */
+  const built = () => {
+    try {
+      return pack.editor?.list?.() ?? []
+    } catch {
+      return []
+    }
+  }
+  screens.workshop = () => {
+    if (!built().length) return pack.editor.open()
+    host.menu(page.workshop(built()), 'workshop', shotOf(host.profile().track))
+  }
   screens.circuits = region => {
     inheritOld()
     const here = list[host.profile().track]?.region ?? 0
-    host.menu(page.circuits(region ?? here), 'circuits', shotOf(host.profile().track))
+    host.menu(
+      page.circuits(region ?? here, todayCard()),
+      'circuits',
+      shotOf(host.profile().track),
+    )
+    tellTime()
     measure()
   }
-  screens.track = id => {
-    const c = circuit(id)
+  const tabsOf = c =>
+    !hasTable(c)
+      ? [['own', c.day ? 'Your tries' : 'Your laps']]
+      : TABS.filter(
+          ([t]) =>
+            (t !== 'friends' || net.can('friends')) && !(c.day && ['day', 'week'].includes(t)),
+        ).map(([t, name]) => [t, c.day && t === 'all' ? 'Today' : name])
+  function show(c) {
     inheritOld()
-    host.aim(id)
-    const boards = net.can('boards')
-    const tabs = boards
-      ? TABS.filter(([t]) => t !== 'friends' || net.can('friends')).map(([t, name]) => [t, name])
-      : [['own', 'Your laps']]
+    const tabs = tabsOf(c)
+    const tab = (tabs.find(t => t[0] === c.tab) ?? tabs.find(t => t[0] === 'all') ?? tabs[0])[0]
     host.menu(
       page.circuit({
-        track: c.track,
-        reference: c.reference,
+        course: c,
+        best: bestOf(c),
         tabs,
-        tab: boards ? (c.tab ?? 'all') : 'own',
-        table: '',
+        tab,
         ghost: c.reference ? picked(c) : null,
         ghosts: choices(c).length,
+        air: airOf(c),
+        streak: c.day ? streakNow(profile, c.day) : 0,
       }),
       'circuit',
-      shotOf(id),
+      shotOf(c.id),
     )
-    fill(c, c.tab && c.tab !== 'own' && boards ? c.tab : boards ? 'all' : 'own')
+    tellTime()
+    fill(c, tab)
     // The author lap takes a moment to drive, so the page stands first.
     later(() => {
-      if (at !== c) return
+      if (at !== c || host.screen() !== 'circuit') return
       reference(c)
-      settleOld(id, c.reference)
+      if (!c.day) settleOld(c.id, c.reference)
       const node = $('#ladder')
-      if (node) node.innerHTML = page.ladder(c.reference, profile.laps[id])
+      if (node) node.innerHTML = page.ladder(c.reference, bestOf(c), c.day)
       ghostBox(c)
     }, 60)
   }
+  screens.track = id => {
+    host.aim(id)
+    show(circuit(id))
+  }
+  screens.daily = () => show(challenge())
+  /**
+   * Light and weather of a course in a few words. The areas that make them may
+   * have `card(track, { mode, sky })` that returns a text.
+   */
+  function airOf(c) {
+    const say = area => {
+      try {
+        return pack[area]?.card?.(c.id, { mode: c.day ? 'daily' : 'trial', sky: c.sky })
+      } catch {
+        return null
+      }
+    }
+    const lines = [say('light'), say('weather')].map(x => x?.text ?? x).filter(Boolean)
+    return !lines.length && c.sky ? [SKIES[c.sky].name] : lines
+  }
+  /** Hours and minutes until the next challenge. */
+  function tellTime() {
+    const min = Math.ceil(left(now()) / 6e4)
+    const text = [Math.floor(min / 60), min % 60].map(n => String(n).padStart(2, '0')).join(':')
+    for (const node of ui.querySelectorAll('[data-next-day]')) node.textContent = text
+  }
+  setInterval(tellTime, 5000)
   /** Best laps from before Time attack count from now on. */
   let known = false
   function inheritOld() {
@@ -503,6 +610,7 @@ export function menus(host, pack) {
   acts['next-race'] = () => bots()
   pack.exits.bots = () => screens.online()
   pack.exits.trial = () => screens.track(host.profile().track)
+  pack.exits.daily = () => screens.daily()
   pack.lobby = state => {
     const room = net.room(state)
     if (room && seeking) seeking.met = true
@@ -681,8 +789,8 @@ export function menus(host, pack) {
   pack.result = race =>
     race.mode === 'test'
       ? null
-      : race.mode === 'trial'
-        ? page.lap(race)
+      : race.plan?.marks
+        ? page.lap(race, race.plan.course)
         : page.race(race, { reactions: !!race.net && !!pack.net?.react })
 
   // ---- commands ----
@@ -690,10 +798,14 @@ export function menus(host, pack) {
     circuits: () => void pack.open('circuits'),
     events: () => void pack.open('circuits'),
     map: () => void pack.open('circuits'),
-    returnRace: () => (at ? pack.open('track', at.id) : pack.home()) && undefined,
+    returnRace: () => void (at ? show(at) : pack.home()),
     island: k => void screens.circuits(+k),
     track: id => void screens.track(+id),
-    select: () => void screens.track(host.profile().track),
+    select: () => void (at ? show(at) : screens.track(host.profile().track)),
+    daily: () => void pack.open('daily'),
+    workshop: () => void pack.open('workshop'),
+    build: () => void pack.editor.open(),
+    built: id => void pack.editor.drive(id),
     player: () => void screens.player(),
     achievements: () => void screens.achievements(),
     board: tab => void fill(at, tab),
@@ -714,7 +826,9 @@ export function menus(host, pack) {
     },
     start: () => {
       if (host.screen() !== 'circuit') return false
-      host.start('trial')
+      // Midnight may have passed while the page stood.
+      const c = at.day ? challenge() : at
+      host.start(c.day ? 'daily' : 'trial', c.loadout ?? undefined)
     },
     decal: id => {
       decalNow = id
