@@ -118,8 +118,9 @@ export function network({
         tell(event)
       },
       onState(state) {
-        if (state.status === 'closed') turn('off')
-        if (pending) {
+        // Without `main` this line was closed here, to make room for the next one.
+        if (state.status === 'closed' && main) turn('off')
+        if (pending && main) {
           if (state.code) settle({ ok: true, code: state.code })
           else if (state.status === 'closed') return fail('offline', OFFLINE)
           else if (state.message && state.status === 'online') return fail('room', state.message)
@@ -174,8 +175,13 @@ export function network({
   }
   function shut() {
     const old = main
+    if (!old) return
+    // The first server wants no line without a room. It is still there, though:
+    // only a line that was broken means that there is no connection.
+    const there = old.live
     main = null
-    old?.close()
+    old.close()
+    if (!there) turn('off')
   }
 
   // ---- a room for the page: the shape of the old client ----
