@@ -1312,8 +1312,8 @@ function lamplight({ n, W, fair }) {
   n.maps.lamps = map
   n.fairLight = W.vec(0, 0, 0)
   const shared = {
-    lampMap: { value: map },
-    lampBox: { value: { x: box.x, y: box.z, z: 1 / box.w, w: 1 / box.h } },
+    fairMap: { value: map },
+    fairBox: { value: { x: box.x, y: box.z, z: 1 / box.w, w: 1 / box.h } },
     burstLight: { value: n.fairLight },
   }
   for (const key of ['structure', 'road', 'groves', 'foliage', 'fir'])
@@ -1321,9 +1321,9 @@ function lamplight({ n, W, fair }) {
 }
 
 const LAMPS = `
-uniform sampler2D lampMap; uniform vec4 lampBox; uniform vec3 burstLight;
-vec3 lampLight(vec3 site, vec3 up){
-  vec3 l=texture2D(lampMap,(site.xz-lampBox.xy)*lampBox.zw).rgb;
+uniform sampler2D fairMap; uniform vec4 fairBox; uniform vec3 burstLight;
+vec3 fairLamps(vec3 site, vec3 up){
+  vec3 l=texture2D(fairMap,(site.xz-fairBox.xy)*fairBox.zw).rgb;
   float h=max(0.,site.y-l.g*10.);
   float fall=(.58+.42*up.y)/(1.+h*h*.11);
   return (l.r*l.r*vec3(2.9,1.34,.42)+l.b*l.b*vec3(.5,1.15,2.2))*fall+burstLight*(.25+.75*max(0.,up.y));
@@ -1368,7 +1368,7 @@ function lit(material, key, shared) {
       .replace('void main() {', LAMPS + '\nvoid main() {')
       .replace(
         '#include <opaque_fragment>',
-        `outgoingLight+=diffuseColor.rgb*lampLight(vSite,transformDirectionByInverseViewMatrix(normal,viewMatrix));
+        `outgoingLight+=diffuseColor.rgb*fairLamps(vSite,transformDirectionByInverseViewMatrix(normal,viewMatrix));
         #include <opaque_fragment>`,
       )
   }

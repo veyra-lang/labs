@@ -481,7 +481,8 @@ export function pages(host, pack, { shelf, drives, desk }) {
   // ---- commands ----
   let doomed = null
   Object.assign(pack.acts, {
-    workshop: () => void pack.open('workshop'),
+    // From the menu an empty shelf opens the editor. The arrow of a page leads to the list.
+    workshop: () => void (host.screen() === 'home' ? pack.open('workshop') : home()),
     build: () => void pack.editor.open(null),
     built: key => {
       const record = shelf.find(key)

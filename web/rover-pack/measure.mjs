@@ -1,22 +1,27 @@
 // What does each part of the garage save? Measures it with the simulation of the
 // game and writes gains.mjs, where the prices come from.
 //
-//   node web/rover-pack/measure.mjs [--every=3] [--dry] [--old --site=<folder of the published game>]
+//   node web/rover-pack/measure.mjs [--every=3] [--only=turbine,v8] [--dry] [--old --site=<folder>]
 //
-// --every=3 takes every third circuit (a minute or two), --every=1 all of them.
+// --every=3 takes every third circuit (two minutes), --every=1 all of them.
+// --only=... measures only these: lines and engines by their id, homes (what
+// tires and engines save where they are at home), feel (the bars of the
+// screen) and paces (tires on every road). The other numbers stay.
 // --old measures the simulation and the circuits that the game had before the
-// pack, --dry writes nothing.
+// pack: --site is a folder with that game. --dry writes nothing.
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { circuit } from './course/index.mjs'
 import { feel, gains, homes, paces } from './dyno.mjs'
+import { GAINS } from './gains.mjs'
 import { rover } from './sim/rover.mjs'
 
 const option = (name, usual) =>
   process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? usual
 const every = Number(option('every', 3))
-const only = option('only', '')
+const only = option('only', '').split(',').filter(Boolean)
+const want = id => !only.length || only.includes(id)
 const here = path.dirname(fileURLToPath(import.meta.url))
 const ids = Array.from({ length: 50 }, (_, id) => id).filter(
   id => id % every === (every > 1 ? 1 : 0),
@@ -38,18 +43,20 @@ async function subject() {
   return { run: (track, options) => rover(binary, track, options), tracks: ids.map(circuit) }
 }
 const { run, tracks } = await subject()
-const show = o =>
-  Object.entries(o).forEach(([k, v]) => console.log(k.padEnd(9), [v].flat().join(' ')))
+const tell = (k, v) => console.log(k.padEnd(9), [v].flat().join(' '))
+/** One part of the numbers: measured now, or as it was. */
+const part = (id, measure) => {
+  if (!want(id)) return GAINS[id]
+  const found = measure()
+  Object.entries(found).forEach(([k, v]) => tell(k, v))
+  return found
+}
 
-const sums = only ? {} : feel(run)
-show(sums)
-const steps = gains(run, tracks, only ? id => only.split(',').includes(id) : undefined)
-show(steps)
-const at = only ? {} : homes(run, tracks)
-show(at)
-const speed = only && only !== 'paces' ? {} : paces(run)
-show(speed)
-if (!only && !process.argv.includes('--dry')) {
+const sums = part('feel', () => feel(run))
+const speed = part('paces', () => paces(run))
+const at = part('homes', () => homes(run, tracks))
+const steps = { ...GAINS.steps, ...gains(run, tracks, want, tell) }
+if (!process.argv.includes('--dry')) {
   const file = path.join(here, 'gains.mjs')
   const lines = o =>
     Object.entries(o)
