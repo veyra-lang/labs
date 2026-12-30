@@ -14,7 +14,16 @@ export const frost = {
   room: { kind: 'square', seconds: 1.3, size: 2.4, bright: 6800 },
   // mix: bal=-7 second=-11 chop=-14 acc=-9.5 squeeze=-14.5 cel=-12 bass=-8 kick=-11.5 snare=-14.5 jingle=-18.5 hoof=-19 clip=-21 tamb=-22 clap=-18 crash=-20 tower=-15 tomA=-19 tomC=-18
   players: {
-    bal: { voice: 'balalaika', grid: 4, gain: -8.5, pan: 0.12, room: 0.18, part: 'lead', loose: 5 },
+    bal: {
+      voice: 'balalaika',
+      touch: [0.5, 0.85],
+      grid: 4,
+      gain: -8.5,
+      pan: 0.12,
+      room: 0.18,
+      part: 'lead',
+      loose: 5,
+    },
     second: {
       voice: 'balalaika',
       grid: 4,

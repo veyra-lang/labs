@@ -15,6 +15,7 @@ export const ember = {
   players: {
     saz: {
       voice: 'saz',
+      touch: [0.5, 0.85],
       frets: 1,
       grid: 4,
       gain: -12.5,
@@ -26,6 +27,7 @@ export const ember = {
     },
     clean: {
       voice: 'saz',
+      touch: [0.5, 0.85],
       frets: 1,
       grid: 4,
       gain: -11,

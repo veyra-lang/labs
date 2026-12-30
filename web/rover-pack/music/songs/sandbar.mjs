@@ -12,7 +12,16 @@ export const sandbar = {
   room: { kind: 'spring', seconds: 1.9 },
   // mix: twang=-7 deep=-9 strum=-13 bass=-8 kick=-9.5 snare=-11.5 ride=-20 crash=-18 tomA=-15 tomB=-13.5 tomC=-11.5 combo=-15 stab=-14 chug=-15 shaker=-22 clap=-19 rim=-20
   players: {
-    twang: { voice: 'twang', gain: -11, pan: 0.05, room: 0.55, part: 'lead', late: 2, loose: 5 },
+    twang: {
+      voice: 'twang',
+      touch: [0.5, 0.85],
+      gain: -11,
+      pan: 0.05,
+      room: 0.55,
+      part: 'lead',
+      late: 2,
+      loose: 5,
+    },
     deep: { voice: 'twang', gain: -8, pan: -0.3, room: 0.5, part: 'comp', late: 4, loose: 6 },
     strum: {
       voice: 'twang',
