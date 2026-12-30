@@ -295,6 +295,8 @@ function speeds(track, w, kit, feel) {
   return v
 }
 
+/** On which side of something between a and b to pass: true is right. */
+const beside = (mine, plan, a, b) => (mine > a && mine < b ? plan : mine) >= (a + b) / 2
 const row0 = (w, s) => Math.floor(s / w.step) % w.count
 
 /** Drivers for the rovers of a race. options.skill 0 to 2, options.bold -1 none, 1 always. */
@@ -517,8 +519,19 @@ export function pilots(track, race, options = {}) {
     if (near.some(m => w.rows[row(m)].real.some(between)))
       for (const m of [...near, ahead])
         for (const [a, b] of w.rows[row(m)].real)
-          if (mine >= (Math.max(a, -9) + Math.min(b, 9)) / 2) d = Math.max(d, b + ROOM)
+          if (beside(mine, w.d[row(m)], a, b)) d = Math.max(d, b + ROOM)
           else d = Math.min(d, a - ROOM)
+    // Coming out of a bend too wide, with something solid ahead: turn in harder, and slow
+    // down when that is not enough.
+    if (speed > 3)
+      out: for (let m = 0.9; m < 7; m += w.step)
+        for (const [a, b] of w.rows[row(m)].real) {
+          if (mine < a - ROOM + 0.05 || mine > b + ROOM - 0.05) continue
+          const off = beside(mine, w.d[row(m)], a, b) ? b + ROOM - mine : mine - a + ROOM
+          limit = Math.min(limit, Math.max(1.6, (1.6 * m) / Math.sqrt(off)))
+          d += clamp(d - mine, -0.7, 0.7)
+          break out
+        }
 
     // Beside a raised lane nobody gets up its side: stay below until it ends.
     if ((w.busy[r] || w.busy[row(0.5)]) && Math.abs(d - body.d[i]) > 0.25) {
@@ -556,7 +569,7 @@ export function pilots(track, race, options = {}) {
       memo(i, 1, same ? memo(i, 1) + 1 : 1)
       memo(i, 2, s)
       // Every try backs off further, to have room for the turn.
-      memo(i, 0, 40 + 45 * memo(i, 1))
+      memo(i, 0, 55 + 45 * memo(i, 1))
       if (memo(i, 1) > 3) {
         memo(i, 0, 0)
         memo(i, 1, 0)
