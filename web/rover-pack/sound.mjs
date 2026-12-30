@@ -120,11 +120,14 @@ export function sound(host, pack) {
         const x = car.x - ear.x
         const y = car.y + 0.23 - ear.y
         const z = car.z - ear.z
-        const flat = Math.hypot(x, z)
-        w.far = Math.hypot(flat, y)
+        const flat = Math.sqrt(x * x + z * z)
+        w.far = Math.sqrt(flat * flat + y * y)
         // The second way to the ear goes over the road.
         const tall = clamp(ear.y - car.y, 0.4, 6)
-        w.ground = (Math.hypot(flat, tall + 0.3) - Math.hypot(flat, tall - 0.3)) / 343
+        w.ground =
+          (Math.sqrt(flat * flat + (tall + 0.3) ** 2) -
+            Math.sqrt(flat * flat + (tall - 0.3) ** 2)) /
+          343
         if (slot < 0 && rack.ready && !gone) slot = rack.take(r, r.build, to, r.crank.at, w)
         if (slot >= 0) {
           r.slot = slot

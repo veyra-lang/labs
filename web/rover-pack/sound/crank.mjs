@@ -31,16 +31,19 @@ export function crank(build) {
     starter: 0,
     wheels: new Float32Array(6),
   }
-  let shift = 0
-  let blip = 0
-  let limit = 0
-  let air = 0
-  let over = 0
+  // Fields of one object, so that a frame makes no new numbers for the browser to sweep up.
+  const m = {
+    shift: 0, // seconds left of a gear change upwards
+    blip: 0, // and downwards
+    limit: 0,
+    air: 0,
+    over: 0,
+    key: -1, // seconds until the starter lets go, < 0: it runs or is off
+    wait: 0,
+    flare: 0,
+    lazy: 0,
+  }
   let fresh = true
-  let key = -1 // seconds until the starter lets go, < 0: it runs or is off
-  let wait = 0
-  let flare = 0
-  let lazy = 0
 
   /**
    * car: a rover of the race. motor: { gear, top } from the race, if it knows.
@@ -67,12 +70,12 @@ export function crank(build) {
     const brake = clamp(car.brake || 0)
     const waiting = free !== undefined
     const want = waiting ? clamp(free) : brake > 0.06 ? 0 : pull
-    air += (want - air) * near(dt, want > air ? 0.045 : 0.06)
+    m.air += (want - m.air) * near(dt, want > m.air ? 0.045 : 0.06)
 
     if (e.electric) {
       const force = waiting ? 0 : Math.max(pull, brake * 0.55)
       at.load += (force * (0.35 + 0.65 * grip) - at.load) * near(dt, 0.05)
-      at.throttle = air
+      at.throttle = m.air
       at.revs = clamp(x)
       at.rpm = at.revs * e.top
       at.gear = 0
@@ -80,22 +83,22 @@ export function crank(build) {
       return at
     }
 
-    if (wait > 0) {
-      wait -= dt
+    if (m.wait > 0) {
+      m.wait -= dt
       at.rpm = 0
       at.revs = at.load = at.throttle = 0
       return at
     }
-    if (key > 0) {
+    if (m.key > 0) {
       // The starter drags it through the first strokes, then it catches.
-      key -= dt
-      at.starter = key > 0 ? 1 : 0
-      at.on = key <= 0
+      m.key -= dt
+      at.starter = m.key > 0 ? 1 : 0
+      at.on = m.key <= 0
       at.rpm += (e.idle * 0.3 - at.rpm) * near(dt, 0.05)
       at.revs = at.rpm / e.top
       at.throttle = 0.25
       at.load = 0
-      if (key <= 0) flare = 0.32
+      if (m.key <= 0) m.flare = 0.32
       return at
     }
     if (!at.on) {
@@ -108,42 +111,42 @@ export function crank(build) {
 
     const gear = waiting ? 0 : (motor?.gear ?? gearFor(e.tops, speed / top, at.gear))
     if (gear !== at.gear && !fresh) {
-      if (gear > at.gear) shift = e.shift
-      else blip = e.shift * 1.2
+      if (gear > at.gear) m.shift = e.shift
+      else m.blip = e.shift * 1.2
     }
     at.gear = Math.min(gear, last)
     // The last gear is long. On a steady road with little throttle the driver
     // lets the revs sink, so that a long straight does not howl.
     const inLast = at.gear === last
-    const calm = inLast && air < 0.45 && grip > 0.5 && !waiting ? 1 : 0
-    lazy += (calm - lazy) * near(dt, calm ? 1.1 : 0.16)
-    let wheels = e.top * (x / e.tops[at.gear]) * (inLast ? 0.8 - 0.13 * lazy : 0.96)
+    const calm = inLast && m.air < 0.45 && grip > 0.5 && !waiting ? 1 : 0
+    m.lazy += (calm - m.lazy) * near(dt, calm ? 1.1 : 0.16)
+    let wheels = e.top * (x / e.tops[at.gear]) * (inLast ? 0.8 - 0.13 * m.lazy : 0.96)
     // On the ground the last gear never reaches the limiter.
     const knee = 0.88 * e.top
     if (inLast && grip > 0.3 && wheels > knee)
       wheels = knee + 0.09 * e.top * (1 - Math.exp((knee - wheels) / (0.09 * e.top)))
-    const held = e.idle + e.launch * air * (e.top - e.idle)
+    const held = e.idle + e.launch * m.air * (e.top - e.idle)
     const loose = waiting || (wheels < held && at.gear === 0)
     let target = waiting
-      ? e.idle + (e.top * 1.06 - e.idle) * air ** 1.5
+      ? e.idle + (e.top * 1.06 - e.idle) * m.air ** 1.5
       : Math.max(e.idle, wheels, loose ? held : 0)
     let tau = waiting ? (target > at.rpm ? e.up : e.down) : loose ? 0.12 : 0.04
-    if (shift > 0) {
-      shift -= dt
+    if (m.shift > 0) {
+      m.shift -= dt
       tau = e.shift / 2.4
     }
-    if (blip > 0) {
-      blip -= dt
+    if (m.blip > 0) {
+      m.blip -= dt
       tau = e.shift / 2
     }
-    if (at.rpm > e.top * 0.992 && target > e.top * 0.98) limit = 0.05
-    if (limit > 0) {
-      limit -= dt
+    if (at.rpm > e.top * 0.992 && target > e.top * 0.98) m.limit = 0.05
+    if (m.limit > 0) {
+      m.limit -= dt
       target = e.top * 0.9
       tau = 0.16
     } else target = Math.min(target, e.top * 1.03)
-    if (flare > 0) {
-      flare -= dt
+    if (m.flare > 0) {
+      m.flare -= dt
       target = Math.max(target, e.idle + 0.2 * (e.top - e.idle))
       tau = 0.1
     }
@@ -152,15 +155,15 @@ export function crank(build) {
     at.rpm += (target - at.rpm) * near(dt, tau)
     at.rpm = clamp(at.rpm, e.idle * 0.3, e.top * 1.01)
     at.revs = at.rpm / e.top
-    at.cut = shift > 0 || limit > 0 ? 1 : 0
-    const open = shift > 0 ? 0 : blip > 0 ? Math.max(air, 0.55) : air
+    at.cut = m.shift > 0 || m.limit > 0 ? 1 : 0
+    const open = m.shift > 0 ? 0 : m.blip > 0 ? Math.max(m.air, 0.55) : m.air
     // A closed throttle still lets a little air by.
     at.throttle = clamp(0.06 + 0.94 * open ** 0.75)
-    const works = waiting ? 0.3 * air : air * (0.4 + 0.6 * grip) * (loose ? 0.75 : 1)
+    const works = waiting ? 0.3 * m.air : m.air * (0.4 + 0.6 * grip) * (loose ? 0.75 : 1)
     at.load += ((at.cut ? 0 : works) - at.load) * near(dt, 0.04)
-    const closed = air < 0.07 && at.revs > 0.34 && !waiting ? 1 : 0
-    over += (Math.max(closed, limit > 0 ? 0.5 : 0) - over) * near(dt, closed ? 0.05 : 0.09)
-    at.overrun = over
+    const closed = m.air < 0.07 && at.revs > 0.34 && !waiting ? 1 : 0
+    m.over += (Math.max(closed, m.limit > 0 ? 0.5 : 0) - m.over) * near(dt, closed ? 0.05 : 0.09)
+    at.overrun = m.over
     return at
   }
   return {
@@ -170,8 +173,8 @@ export function crank(build) {
     /** Turn the key, after some seconds. */
     start(after = 0) {
       if (e.electric) return
-      wait = after
-      key = e.id === 'diesel' ? 0.85 : 0.62
+      m.wait = after
+      m.key = e.id === 'diesel' ? 0.85 : 0.62
       at.on = false
       at.rpm = 0
       fresh = false
