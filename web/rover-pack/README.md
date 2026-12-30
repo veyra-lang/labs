@@ -25,6 +25,10 @@ last one that holds it: the page after it already has the pack inside.
 - **Daily challenge.** One circuit, one rover and one rule a day, from the date
   alone. Every circuit appears once before one returns. One missed day a week does
   not end the row of days.
+- **My circuits.** An editor: draw the road with a finger or drag its points, put jumps
+  and other elements on it, paint its surface, lift it in a side view, and drive it at
+  once from any place. The whole circuit fits in a link of 150 to 300 letters. The lap
+  of its author makes the medals.
 - **Survival.** A rule for races against rovers, on some Saturdays of the daily
   challenge, in one of four races with bots and in private rooms. The road closes in
   with every lap of the leader and the last rover of each lap is out, until one is left.
@@ -192,6 +196,25 @@ the editor and the tests.
 - After a change: `node web/rover-pack/course/time.mjs` writes new target times,
   `node web/rover-pack/survival/pick.mjs` the list of the survival rule, and
   `node --test tests/rover-tracks.test.mjs` proves the rest (`LONG=1` races on all fifty).
+
+## The editor
+
+A circuit of a player starts as a sketch: points of a closed curve, elements and paint at
+places of that curve. `planOf` in `editor-sketch.mjs` turns it into the same kind of note as
+those in `course/plans/`, and the builder above makes the road. There is no second builder.
+
+- `editor-line.mjs` is the curve: from a stroke of a finger to a smooth road that touches
+  itself nowhere, bridges where it crosses itself, height.
+- `editor-sketch.mjs` holds limits and defaults of a sketch, `editor-edits.mjs` every change
+  of one (a new sketch, or the reason why not), `editor-shapes.mjs` and `editor-starts.mjs`
+  what a new circuit begins with. No browser code.
+- `editor-link.mjs` packs a sketch into a link. Links come from strangers: the decoder checks
+  every number and gives up instead of guessing. Old formats must open for ever.
+- `editor-map.mjs` draws the island from above, `editor-desk.mjs` is the page where one
+  builds, `editor-pages.mjs` the other pages, `editor-drive.mjs` the race and the bot that
+  tries a circuit, `editor-shelf.mjs` the saved circuits.
+- `node --test tests/rover-editor.test.mjs` changes a circuit 200 times at random, then
+  builds, checks, packs and unpacks every step and lets the bot drive.
 
 ## Tests
 
