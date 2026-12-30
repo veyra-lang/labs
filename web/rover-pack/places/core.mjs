@@ -27,12 +27,6 @@ export const places = [
     'R=RP.wrap(Ns(n,e,a),e,PL,!1,r),E=Array(t.length).fill(null)',
   ],
   [
-    'a race that ends by its rules',
-    'c.tick>=y+Math.min(190,t.length===1?52:190))){m=!0;break}',
-    'c.tick>=y+Math.min(190,t.length===1?52:190))||RP.over(c)){m=!0;break}',
-  ],
-  ['results', 'let v=N3(c.cars,t)', 'let v=RP.rank(c,N3(c.cars,t))'],
-  [
     'turbo key',
     '["KeyR","recover"]]',
     '["KeyR","recover"],["ShiftLeft","turbo"],["ShiftRight","turbo"],["KeyE","turbo"]]',
@@ -61,11 +55,6 @@ export const places = [
     ',l=["Juno","Kit","Ollie","Sol","Max","Lia","Bex"];PL&&PL.count&&(i=PL.count,s=PL.seed,r=PL.laps,o=PL.skill);for(let u=1;u<i;u++)',
   ],
   [
-    'names of the rivals',
-    'name:l[(sn.id+u-1)%l.length]',
-    'name:PL&&PL.names?PL.names[u-1]:l[(sn.id+u-1)%l.length]',
-  ],
-  [
     'hand over the plan',
     'laps:r,skill:o,seed:s,mode:n});ye={local:h,',
     'laps:r,skill:o,seed:s,mode:n,plan:PL});ye={plan:PL,local:h,',
@@ -74,9 +63,8 @@ export const places = [
   [
     'before the stage is built',
     'if(await Af(),Wi===n&&(await Zt.start(t,i,s),',
-    'let GL=RP.begin(e);if(await Af(),Wi===n&&(await Zt.start(t,i,s),',
+    'RP.begin(e);if(await Af(),Wi===n&&(await Zt.start(t,i,s),',
   ],
-  ['ghosts', 'r&&Wi===n&&Zt.setGhost(r)}', 'r&&Wi===n&&Zt.setGhost(r)}else GL&&Zt.setGhost(GL);'],
   ['race display', 'fd=Bg(Tn,ye,fi.touch),', 'fd=RP.hud(ye,Bg(Tn,ye,fi.touch)),'],
   ['driver input', 's=i&&!t.watch?ic.read(e):', 's=i&&!t.watch?RP.input(t,ic.read(e)):'],
   [
@@ -120,8 +108,6 @@ export const places = [
     'Gi("reduced","Reduced motion",i.reduced)+RP.rows("graphics")',
   ],
   ['controls', '["Recover","R \\xB7 Y"]', '["Turbo","Shift \\xB7 RB"],["Recover","R \\xB7 Y"]'],
-  ['home', 'Er(Gg(we),"home")', 'RP.mood(null),Er(RP.home(Gg(we)),"home")'],
-  ['race menu', 'Tr(Wg(we),"events",Co(we.track))', 'RP.open("events")'],
   [
     'garage menu',
     'Yt("tune","Tuning","tune"),',
@@ -132,11 +118,7 @@ export const places = [
     'e.configure(l),e.setRace(a,c)',
     'e.configure(l),e.setRace(a,c),RP.sound(n)',
   ],
-  [
-    'after the first menu',
-    'vd.get("campaign")==="1"&&_d("championship"),',
-    'vd.get("campaign")==="1"&&_d("championship"),RP.boot(),',
-  ],
+  ['after the first menu', 'vd.get("campaign")==="1"&&_d("championship"),', 'RP.boot(),'],
   [
     'leave the replay',
     'function Ci(n,e){let t=xd;',
