@@ -19,12 +19,12 @@ export const places = [
   [
     'the live race',
     'c=Ns(n,e,a),l=ps(c),h=ps(c),u=new Uint32Array($f)',
-    'c=RP.wrap(Ns(n,e,a),e,PL,!0,r),l=ps(c),h=ps(c),u=new Uint32Array($f)',
+    'c=RP.wrap(Ns(n,e,a),e,PL,!0,r,a.players),l=ps(c),h=ps(c),u=new Uint32Array($f)',
   ],
   [
     'the replayed race',
     'R=Ns(n,e,a),E=Array(t.length).fill(null)',
-    'R=RP.wrap(Ns(n,e,a),e,PL,!1,r),E=Array(t.length).fill(null)',
+    'R=RP.wrap(Ns(n,e,a),e,PL,!1,r,a.players),E=Array(t.length).fill(null)',
   ],
   [
     'a race that ends by its rules',

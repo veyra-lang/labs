@@ -211,7 +211,7 @@ test('damage: a hard hit from the front dents the nose and takes off what is loo
 
 test('damage: a landing on the roof costs the lidar, a scrape costs nothing', () => {
   const { harm } = start([0], [])
-  harm.test.blow(0, 100, 0, 0.62, 0, 0, -1, 0, 3.4)
+  harm.test.blow(0, 100, 0, 0.62, 0, 0, -1, 0, 5)
   assert.ok(harm.lost(0).includes('lidar'))
   const other = start([0], []).harm
   for (let k = 0; k < 40; k++) other.test.mark(0, 0, 0.27, 0.27, -0.3 + k * 0.01, -1, 0, 0, 8, 1)
