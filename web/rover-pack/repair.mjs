@@ -40,8 +40,9 @@ const BENT = [
 ]
 
 /**
- * { list: [{ id, name, text, view }], credits }. A repair costs 5 to 20 credits:
- * always less than the last place in a race brings, so nobody is ever stuck.
+ * { list: [{ id, name, text, view, slow }], credits }. What slows the rover comes
+ * first, what only looks bad last. A repair costs 5 to 20 credits: always less
+ * than the last place in a race brings, so nobody is ever stuck.
  */
 export function wounds(damage) {
   const list = []
@@ -52,13 +53,19 @@ export function wounds(damage) {
     const known = LOST[id]
     if (known) {
       const [name, text, view, weight] = known
-      list.push({ id, name, text, view })
+      list.push({ id, name, text, view, slow: id === 'lid' })
       harm += weight
       continue
     }
     const l = LINES.find(l => id.startsWith(l.id))
     if (!l || list.some(x => x.id === l.id)) continue
-    list.push({ id: l.id, name: l.name, text: 'A piece is gone. It still works.', view: null })
+    list.push({
+      id: l.id,
+      name: l.name,
+      text: 'A piece is gone. It still works.',
+      view: null,
+      slow: false,
+    })
     harm += 1.5
   }
   const bent = Array.isArray(damage.bent) ? damage.bent : []
@@ -69,8 +76,14 @@ export function wounds(damage) {
     // Two wheels bent the same way hold each other: the stronger one pulls.
     const even = kind === 'toe' && Math.abs(left - right) < 10
     const weaker = kind === 'toe' && v < Math.max(left, right)
-    const text = even || weaker ? 'Bent. The other side holds against it.' : words
-    list.push({ id: kind + k, name, text, view: { see, far: 2.1, high: 0.35, aim: 0.25 } })
+    const held = even || weaker
+    list.push({
+      id: kind + k,
+      name,
+      text: held ? 'Bent. The other side holds against it.' : words,
+      view: { see, far: 2.1, high: 0.35, aim: 0.25 },
+      slow: !held,
+    })
     harm += clamp(v / 100) * 4
   })
   const hits = (Array.isArray(damage.hits) ? damage.hits : []).filter(Array.isArray)
@@ -83,6 +96,7 @@ export function wounds(damage) {
       name: 'Nose',
       text: 'Pushed in. A little less top speed.',
       view: { see: -18, far: 2.3, high: 0.55, aim: 0.38 },
+      slow: true,
     })
   else other.push(...nose)
   if (other.length) {
@@ -93,10 +107,12 @@ export function wounds(damage) {
       name: other.length > 1 ? 'Dents and scratches' : 'A scratch',
       text: 'Only looks.',
       view: { see: Number.isFinite(see) ? see : -40, far: 2.4, high: 0.6, aim: 0.38 },
+      slow: false,
     })
   }
   harm += force(hits)
   if (!list.length) return { list, credits: 0 }
+  list.sort((a, b) => b.slow - a.slow)
   return { list, credits: 5 * Math.round(clamp(1 + harm / 3, 1, 4)) }
 }
 

@@ -4,6 +4,7 @@
 // row. Here every island gets three more, a changing rhythm with gaps, and one
 // building that stands only once on a circuit.
 import { house as gabled } from './fair.mjs'
+import { around, dress } from './walls.mjs'
 import { smoke } from './fest.mjs'
 import { words } from './startgate.mjs'
 
@@ -36,6 +37,19 @@ export function quarters(T, W, n) {
   let single = false // the one special building stands
   const pick = list => list[Math.floor(roll() * list.length)]
   const glow = power => W.tone(WARM, power * (dark ? 1 : 0.62))
+
+  /** Windows, pipes and doors on the walls that do not face the road. */
+  const rest = (r, w, h, deep, o = {}) =>
+    around(r, {
+      w,
+      h,
+      deep,
+      roll,
+      warm: glow(1.25),
+      snow: region === 3 || region === 5,
+      fine: n.quality > 0,
+      ...o,
+    })
 
   /** A sign with the next name. `at` gives points: (along, up, out). */
   function sign(r, x, y, z, high, paper, side = r.side) {
@@ -132,6 +146,7 @@ export function quarters(T, W, n) {
         16,
       )
     chimney(r, -2.2, 3.4, 2.1, 1.1, true)
+    rest(r, w, 3, 3.4, { wood: true })
     return true
   }
   /** A narrow stone house with a bay window, higher than its neighbours. */
@@ -178,6 +193,7 @@ export function quarters(T, W, n) {
     pane(r, 0.75, 1.35, 1.6, 1.3, true, 0x5c4a3c)
     sign(r, 0.2, 2.86, -0.14, 0.38, pick([0x24486f, 0x7a2f28, 0x28503f]))
     chimney(r, 1.2, h + 0.7, 2.6, 1.6, true)
+    rest(r, w, h - 0.2, 3.3)
     return true
   }
   /** A small chapel with a bell. It stands once. */
@@ -357,6 +373,7 @@ export function quarters(T, W, n) {
     for (let q = 0; q < 4; q++) W.bush(n, r.at(2.8 + roll() * 0.3, 3.12, 0.4 + q * 0.8), 0.8, 3)
     n.rand = rand
     sign(r, -0.6, 2.78, -0.42, 0.4, pick([0x24486f, 0x2f6b4f, 0xc9581f]))
+    rest(r, w, 2.95, 3.6, { frame: 0x4a5258 })
     return true
   }
 
@@ -481,6 +498,7 @@ export function quarters(T, W, n) {
         )
     sign(r, 0, 2.5, -0.32, 0.4, 0x5a3d26)
     chimney(r, 1.7, 3.2, 2.9, 1.6, false)
+    rest(r, w + 0.35, 2.7, 3.97, { front: 0.9, frame: 0xe9dcc0, lit: 0.6, wood: true })
     return true
   }
   /** An open shelter with a map and benches. */
@@ -539,6 +557,7 @@ export function quarters(T, W, n) {
     r.rod(0, h + 0.65, -1.2, 0, 3.4, -1.2, 0.015, IRON, 10)
     r.box(0, 3, -1.2, 0.75, 0.7, 0.75, 0xb98a55, 19)
     sign(r, 0, 3.05 + (rows - 1) * 0.02, -0.12, 0.5, 0xf1efe9)
+    rest(r, w, h - 0.25, 4, { frame: 0x3d3a38, lit: 0.25 })
     return true
   }
   /** Two round tanks with a stair and a pipe. */
@@ -606,6 +625,8 @@ export function quarters(T, W, n) {
     })
 
   const self = {
+    /** The brick house of the game: its back and its ends. */
+    backs: (r, h) => rest(r, 7.1, h - 0.1, 3.17, { front: 0.05, wood: roll() < 0.5 }),
     /** A house of the snow town. Returns true when it stands or the place stays empty. */
     house(s, side) {
       const which = turn++ % 8
@@ -866,6 +887,7 @@ function behind(T, W, n, roll, chimneys) {
         const deep = 4.5
         const yaw = p.yaw + (roll() - 0.5) * 0.5
         const wall = [0x7f8fa0, 0x9c8f7c, 0x8a6f64, 0x77848a][Math.floor(roll() * 4)]
+        const warm = W.tone(WARM, n.style.late ? 1.25 : 0.8)
         out.box(W.up(p, h / 2 - 1), deep, h + 2, w, yaw, wall, 9)
         const at = (x, y, z) => W.turn(p, x, y, z, yaw)
         for (const q of [-1, 1]) {
@@ -877,17 +899,9 @@ function behind(T, W, n, roll, chimneys) {
           out.quad(a[0], a[1], b[0], b[1], SNOW, 5, 3, 2)
           const z = (q * w) / 2
           out.tri(at(-deep / 2, h - 0.05, z), at(0, h + 2, z), at(deep / 2, h - 0.05, z), wall, 9)
-          for (let e = 0; e < 3; e++)
-            if (roll() < 0.55)
-              lit.box(
-                at((q * deep) / 2 + q * 0.02, h * 0.62, (e - 1) * w * 0.29),
-                0.04,
-                1,
-                0.8,
-                yaw,
-                W.tone(WARM, n.style.late ? 0.95 : 0.5),
-                16,
-              )
+          const o = { high: h - 0.3, roll, warm, snow: true, fine: n.quality > 1, lit: 0.45 }
+          dress(out, (a, y, far) => at(q * (deep / 2 + far), y, a), { wide: w, door: q > 0, ...o })
+          dress(out, (a, y, far) => at(a, y, q * (w / 2 + far)), { wide: deep, ...o })
         }
         out.box(at(0.7, h + 1.9, w * 0.22), 0.55, 1.7, 0.55, yaw, 0x8d5546, 1)
         out.box(at(0.7, h + 2.8, w * 0.22), 0.66, 0.14, 0.66, yaw, SNOW, 5)

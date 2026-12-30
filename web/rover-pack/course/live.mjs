@@ -208,7 +208,7 @@ export function live(race, track, options = {}) {
     for (const p of map.pools[cell]) {
       const q = around(body.s[i] - p.s, track.length)
       if (q > p.length || !p.inside(body.d[i], widthAt(body.s[i]))) continue
-      if (p.deep) {
+      if (p.deep && !p.shallow) {
         const road = track.nodes[Math.floor(body.s[i] / track.step) % track.nodes.length]
         if (!state[at] && body.y[i] < road.floor + road.slope * body.d[i] - 0.3) {
           state[at + 2] = state[at + 1] === p.item + 1 ? state[at + 2] + 1 : 1
@@ -261,7 +261,14 @@ export function live(race, track, options = {}) {
   /** Put the rover i on the road at s, d: at rest and straight. */
   function place(i, s, d) {
     s = around(s, track.length)
-    if (race.place) return race.place(i, s, d)
+    if (race.place) {
+      const done = race.place(i, s, d)
+      // Whoever is put forward has passed the marks of the lap that lie between.
+      const lap = track.length * body.lap[i]
+      while (body.next[i] < 16 && body.progress[i] > lap + (track.length * body.next[i]) / 16)
+        body.next[i]++
+      return done
+    }
     const p = track.sample(s, d)
     body.progress[i] += wrap(s - body.s[i])
     body.s[i] = s
@@ -297,11 +304,13 @@ export function live(race, track, options = {}) {
           const item = state[at + 1] - 1
           const l = track.shapes[item]
           // The first place on the way there where nobody stands.
-          let s = l.s - (l.sit ?? 4)
+          // Who fell in twice goes on behind the thing.
+          const over = state[at + 2] > 1
+          let s = over ? Math.min(l.s + l.length + 1, track.length - 9) : l.s - (l.sit ?? 4)
           let d = 0
-          for (let tries = 0; tries < 6; tries++, s -= 1.4) {
+          for (let tries = 0; tries < 6; tries++, s += over ? 1.4 : -1.4) {
             const w = widthAt(around(s, track.length))
-            d = l.back ? l.back(w) : 0
+            d = l.back && !over ? l.back(w) : 0
             const taken = body.s.subarray(0, n).some((o, j) => {
               return (
                 j !== i &&

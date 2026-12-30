@@ -40,8 +40,8 @@ const COMMON = `
   }
   /** The warm light under a street lamp: soft, without an end that can be seen. */
   vec3 lampOn(float across,float along){
-    float pool=1./(1.+.24*(across*across+along*along));
-    return vec3(.52,.265,.095)*pool*pool;
+    float pool=1./(1.+.33*(across*across+along*along));
+    return vec3(.50,.295,.115)*pool*pool;
   }
   /** How much a slope looks at the lamp, 1 for flat snow. */
   float lampSide(vec3 way){

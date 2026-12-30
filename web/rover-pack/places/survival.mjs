@@ -11,11 +11,6 @@ export const places = [
     '&&!c.cars.every(k=>k.finished||k.out);',
   ],
   ['survival: results', 'let v=N3(c.cars,t)', 'let v=RP.rank(c,N3(c.cars,t))'],
-  [
-    'survival: results at once',
-    't.local.drive(Math.min(e,-t.countdown),r)',
-    'RP.hurry(t,q=>t.local.drive(q,r),Math.min(e,-t.countdown))',
-  ],
   ['survival: whose results', 'ye.me=Math.max(0,i)', 'ye.me=RP.self(ye,Math.max(0,i))'],
 ]
 

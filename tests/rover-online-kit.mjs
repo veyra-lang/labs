@@ -1,5 +1,6 @@
 // A whole online evening in one process and in virtual time: the lobby, the
 // races, the file with the records, and pages with the real client code.
+import { guide } from '../web/rover-pack/course/pilot.mjs'
 import { RULES, loadout as tidy, trial } from '../web/rover-pack/arena.mjs'
 import { link } from '../web/rover-pack/link.mjs'
 import { network } from '../web/rover-pack/net.mjs'
@@ -22,7 +23,45 @@ const FEATURES = {
   daily: true,
 }
 
-export function evening({ file = ':memory:', seed = 1, from = MORNING, look = {} } = {}) {
+/** What a page may say to the server of version 1.0: exactly what its own page says. */
+const SPOKEN = {
+  ping: ['stamp'],
+  loaded: ['round', 'from'],
+  sync: ['round', 'from'],
+  resume: ['token'],
+  leave: [],
+  quick: ['settings', 'player'],
+  create: ['settings', 'player'],
+  watch: ['code'],
+  join: ['code', 'player'],
+  configure: ['settings'],
+  ready: ['value'],
+  start: [],
+  rematch: [],
+}
+const ROOM = ['track', 'laps', 'skill', 'fill', 'equal']
+const FACE = ['name', 'loadout', 'shareDecal', 'decal']
+const PARTS = ['skin', 'tires', 'wing', 'guard', 'motor', 'battery', 'gear', 'springs', 'bias']
+function spoken(text) {
+  const { op, ...more } = JSON.parse(text)
+  const only = (value, names, what) => {
+    for (const key of Object.keys(value ?? {}))
+      if (!names?.includes(key)) throw Error(`The first server does not know ${what} ${key}.`)
+  }
+  only(more, SPOKEN[op], op)
+  only(more.settings, ROOM, op)
+  only(more.player, FACE, op)
+  only(more.player?.loadout, PARTS, 'part')
+}
+
+/** `first`: the server of version 1.0 until somebody calls upgrade(). */
+export function evening({
+  file = ':memory:',
+  seed = 1,
+  from = MORNING,
+  look = {},
+  first = false,
+} = {}) {
   const w = clockwork()
   const date = () => from + w.now
   const here = { ...game, ...look }
@@ -31,15 +70,19 @@ export function evening({ file = ':memory:', seed = 1, from = MORNING, look = {}
   const questions = asks({ store: records, races, world: here, clock: date })
   const failures = []
   questions.log = error => failures.push(error)
-  const lobby = hall({
-    races,
-    world: here,
-    store: records,
-    asks: questions,
-    now: () => w.now,
-    random: dice(seed),
-    features: { ...FEATURES, circuits: !!here.build, survival: !!here.survival },
-  })
+  const open = protocol =>
+    hall({
+      protocol,
+      races,
+      world: here,
+      store: records,
+      asks: questions,
+      now: () => w.now,
+      random: dice(seed),
+      features: { ...FEATURES, circuits: !!here.build, survival: !!here.survival },
+    })
+  let lobby = open(first ? 1 : 2)
+  let asleep = false
   questions.attach(lobby)
   const every = (ms, work) => {
     const again = () => {
@@ -49,7 +92,7 @@ export function evening({ file = ':memory:', seed = 1, from = MORNING, look = {}
     w.at(w.now, again)
   }
   every(8, () => races.step())
-  every(250, () => lobby.step())
+  every(250, () => asleep || lobby.step())
 
   /** One direction of a connection: a delay, and the order is kept. */
   const pipe = (delay, deliver) => {
@@ -74,7 +117,15 @@ export function evening({ file = ':memory:', seed = 1, from = MORNING, look = {}
       if (s.readyState !== 1) return
       s.onmessage({ data: typeof data === 'string' ? edit(data) : data.buffer })
     })
-    s.send = pipe(delay, data => s.readyState === 1 && line.message(data))
+    s.send = pipe(delay, data => {
+      if (s.readyState !== 1) return
+      try {
+        if (first && typeof data === 'string') spoken(data)
+      } catch (error) {
+        failures.push(error)
+      }
+      line.message(data)
+    })
     w.at(w.now + delay(), () => {
       if (s.readyState) return
       s.readyState = 1
@@ -252,7 +303,18 @@ export function evening({ file = ':memory:', seed = 1, from = MORNING, look = {}
   return {
     person,
     w,
-    lobby,
+    get lobby() {
+      return lobby
+    },
+    /** The new server takes the place of the first one, at the same address. */
+    upgrade() {
+      lobby.cutAll()
+      first = false
+      lobby = open(2)
+      questions.attach(lobby)
+    },
+    /** The server starts no races any more, and says nothing about it. */
+    sleep: () => (asleep = true),
     records,
     races,
     failures,
@@ -305,10 +367,13 @@ export function lap({
   }
 }
 
-/** Steer along the middle of the road. */
+/** Steer along the middle of the road, and round what stands there. */
 export function follow(car, track) {
   const ahead = 1.5 + Math.max(0, car.speed) * 0.4
-  const p = track.sample(car.s + ahead, 0)
+  const s = car.s + ahead
+  // A bridge beside the middle needs the right place some metres before it.
+  const d = track.shapes ? guide(track, s, guide(track, s + 7, 0)) : 0
+  const p = track.sample(s, d)
   let want = Math.atan2(p.x - car.x, car.z - p.z) - car.yaw
   want = Math.atan2(Math.sin(want), Math.cos(want))
   return {

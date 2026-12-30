@@ -53,6 +53,7 @@ export function world(host, pack) {
     },
     /** Buildings that take the place of the ones of the game. True: nothing else goes there. */
     house: (s, side) => town.house(s, side),
+    backs: (frame, high) => town.backs(frame, high),
     pavilion: (s, side) => town.pavilion(s, side),
     stall: (s, count, colour) => town.stall(s, count) || (town.named(s, 1, colour), false),
     tree: p => town.tree(p),

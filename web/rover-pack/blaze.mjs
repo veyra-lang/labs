@@ -5,10 +5,9 @@ import { KIND } from './air.mjs'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const ease = (dt, rate) => 1 - Math.exp(-dt * rate)
-const HOT = [1, 0.36, 0.06]
 
 // Flame lengths in metres, and how strong it is, per turbine level.
-const REACH = [0, 0.6, 0.68, 0.95, 0.82, 1.12]
+const REACH = [0, 0.6, 0.68, 0.92, 0.8, 1]
 const FORCE = [0, 0.8, 0.85, 1, 1, 1.15]
 
 // What the blast tears off the road: colour, how much, how high.
@@ -107,25 +106,24 @@ export function blaze(T, Data, kit, { steps, say }) {
         say('ignite', FORCE[level])
         if (puff)
           for (const n of live) {
-            // The pop: a short ball of burning fuel and a few sparks.
-            for (let k = 0; k < 2; k++)
-              shoot(
-                air,
-                car,
-                n,
-                1.5 + k * 1.6,
-                0.16,
-                {
-                  kind: KIND.fire,
-                  life: 0.13 + Math.random() * 0.1,
-                  from: n.r * 2,
-                  to: n.r * 4.2,
-                  colour: k ? colours.body : HOT,
-                  alpha: 0.8,
-                  carry: 0.9,
-                },
-                n.r * 2,
-              )
+            // The pop: a short puff of burning fuel and a few sparks.
+            shoot(
+              air,
+              car,
+              n,
+              2.4,
+              0.16,
+              {
+                kind: KIND.fire,
+                life: 0.13 + Math.random() * 0.1,
+                from: n.r * 2.6,
+                to: n.r * 5.2,
+                colour: colours.body,
+                alpha: 0.6,
+                carry: 0.9,
+              },
+              n.r * 2,
+            )
             shoot(air, car, n, 1.6, 0.25, {
               kind: KIND.smoke,
               life: 0.7,
