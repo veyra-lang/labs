@@ -388,13 +388,10 @@ const apart = (a, b, length) => {
 /** The things of a circuit: its own list and, if it does not forbid them, the usual ones. */
 export function yardOf(track) {
   const own = track.props ?? []
-  // The circuits of the game get groups between the things of their notes and the arrows.
-  if (track.plan?.fill) {
-    const list = tidyProps([...own, ...arrows(track, own)], track)
-    return tidyProps([...list, ...fill(track, list)], track)
-  }
   const all = track.autoProps === false ? own : [...own, ...autoProps(track)]
-  return tidyProps([...all, ...arrows(track, all)], track)
+  const list = tidyProps([...all, ...arrows(track, all)], track)
+  // The circuits of the game get groups between the things of their notes.
+  return track.plan?.fill ? tidyProps([...list, ...fill(track, list)], track) : list
 }
 
 /**
