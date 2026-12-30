@@ -1,7 +1,9 @@
 // A whole online evening in one process and in virtual time: the lobby, the
 // races, the file with the records, and pages with the real client code.
-import { RULES } from '../web/rover-pack/arena.mjs'
+import { RULES, trial } from '../web/rover-pack/arena.mjs'
 import { link } from '../web/rover-pack/link.mjs'
+import { network } from '../web/rover-pack/net.mjs'
+import { pack, unpack } from '../web/rover-pack/wire.mjs'
 import { dice, world as clockwork } from '../web/rover-server/bench.mjs'
 import { asks } from '../web/rover-server/asks.mjs'
 import { hall } from '../web/rover-server/hall.mjs'
@@ -139,7 +141,116 @@ export function evening({ file = ':memory:', seed = 1, from = MORNING, look = {}
     return { client, log, sockets, cut: () => sockets.at(-1).close() }
   }
 
+  /**
+   * A page with `pack.net`. The screens are missing, what they do with the
+   * connection is here: see `bd` in the published game.
+   */
+  let faces = 0
+  function person({ name = 'Ana', delay = 40, loadout = {}, drive = follow, address } = {}) {
+    const face = ++faces
+    const heard = []
+    const log = { errors: [], ends: [], starts: [], states: [] }
+    let secret = 0
+    let shelf = {}
+    let room = null
+    let race = null
+    let down = false
+    const sockets = []
+    const quit = () => {
+      const old = room
+      room = race = null
+      old?.close()
+    }
+    const net = network({
+      url: 'ws://evening',
+      game: game.sim,
+      arena: here,
+      keys: {
+        get: () => String(face * 1000 + secret).padStart(40, 'k'),
+        renew: () => secret++,
+      },
+      shelf: { read: () => structuredClone(shelf), write: v => (shelf = structuredClone(v)) },
+      driver: () => ({ name, loadout }),
+      timers: w.timers,
+      now: () => w.now,
+      tune: { timer: () => 0 },
+      quit,
+      enter(kind, o) {
+        quit()
+        const mine = net.client({
+          player: { name, loadout },
+          onState: s => {
+            if (mine !== room) return
+            log.states.push(s)
+            if (s.status === 'closed') quit()
+          },
+          onError: e => mine === room && log.errors.push(e),
+          onStart(u) {
+            if (mine !== room) return
+            race = u
+            log.starts.push(u)
+          },
+          onEnd(e) {
+            if (mine !== room) return
+            log.ends.push(e)
+            race = null
+          },
+        })
+        room = mine
+        if (kind === 'host') mine.create(o)
+        else if (kind === 'queue') mine.quick(o)
+        else mine.join(o.code, { watch: o.watch })
+      },
+      socket() {
+        const s = socket(typeof delay === 'function' ? delay : () => delay, address)
+        if (down) s.close()
+        sockets.push(s)
+        return s
+      },
+    })
+    net.on(e => heard.push(e))
+    every(1000 / 30, () => {
+      if (!race || !room?.race) return
+      const { tick, cars } = room.race
+      room.advance(1 / 30, drive(cars[Math.max(0, race.me)], race.track, tick))
+    })
+    net.connect()
+    return {
+      net,
+      log,
+      heard,
+      get room() {
+        return room
+      },
+      get shelf() {
+        return shelf
+      },
+      /** Pull the plug, and put it back. */
+      plug(value) {
+        down = !value
+        if (down) sockets.at(-1)?.close()
+      },
+      /** Wait for an answer while the virtual time goes on. */
+      async wait(promise, seconds = 30) {
+        let done = false
+        const both = promise.then(
+          v => ((done = true), v),
+          e => ((done = true), Promise.reject(e)),
+        )
+        both.catch(() => {})
+        const end = w.now + seconds * 1000
+        while (!done && w.now < end) {
+          await w.run(w.now + 20)
+          await new Promise(setImmediate)
+        }
+        if (!done) throw Error('No answer in ' + seconds + ' s.')
+        return both
+      },
+    }
+  }
+
   return {
+    person,
     w,
     lobby,
     records,
@@ -157,6 +268,37 @@ export function evening({ file = ':memory:', seed = 1, from = MORNING, look = {}
         await w.run(w.now + 100)
       }
     },
+  }
+}
+
+/** A driven lap, as Time attack hands it in. `hold` drives slower. */
+export function lap({
+  track = 0,
+  plan,
+  laps = 1,
+  rule,
+  loadout = {},
+  hold = 1,
+  seconds = 200,
+} = {}) {
+  const race = game.race(trial({ track, plan, laps, loadout, rule }))
+  const road = game.track({ track, plan })
+  const inputs = []
+  const [car] = race.cars
+  while (!car.finished) {
+    if (race.tick > seconds * 120) throw Error('The lap has no end.')
+    const input = follow(car, road)
+    const word = pack({ ...input, throttle: input.throttle * hold })
+    inputs.push(word)
+    race.step([unpack(word)])
+  }
+  return {
+    track,
+    laps,
+    loadout,
+    inputs: Uint32Array.from(inputs),
+    time: car.finished,
+    bestLap: car.bestLap,
   }
 }
 
