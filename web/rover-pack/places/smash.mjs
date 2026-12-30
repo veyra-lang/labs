@@ -18,7 +18,7 @@ const BARE = `  float unbroken = 1.0;
     primer = max(primer,smoothstep(0.42,0.47,edge));
     metal = max(metal,smoothstep(0.54,0.6,edge));
     if(region>2 || vFinish.z!=0.0) { primer = 0.0; metal *= 0.6; }
-    diffuseColor.rgb *= 1.0-0.34*rub-0.3*vHurt.x*(1.0-0.4*chips);
+    diffuseColor.rgb *= 1.0-0.34*rub-0.2*vHurt.x*(1.0-0.6*chips);
     layerRoughness = mix(layerRoughness,0.72,rub*0.8);
     diffuseColor.rgb = mix(diffuseColor.rgb,vec3(0.36,0.37,0.365)*(0.75+0.5*thin),primer*0.94);
     diffuseColor.rgb = mix(diffuseColor.rgb,vec3(0.6,0.61,0.63)*(0.55+0.7*thin),metal);
@@ -66,6 +66,11 @@ export const places = [
     'damage: paint that is gone',
     '  float snow = 0.0, dirt = 0.0;\n',
     BARE + '  float snow = 0.0, dirt = 0.0;\n',
+  ],
+  [
+    'damage: crumpled metal has flat faces',
+    '    vec3 dpdx = dFdx(pos), dpdy = dFdy(pos);\n',
+    '    vec3 dpdx = dFdx(pos), dpdy = dFdy(pos);\n    if(vHurt.x > 0.02) {\n      vec3 facet = normalize(cross(dpdx,dpdy));\n      n = normalize(mix(n,dot(facet,n)<0.0 ? -facet : facet,min(0.6,vHurt.x)));\n    }\n',
   ],
   [
     'damage: a cracked lamp',
