@@ -1,9 +1,10 @@
 // The pages of the menus as HTML: home, online, circuits, one circuit, results,
 // player, achievements. They only show what they are given.
 import { ACHIEVEMENTS, earlier, nearest, progress, progressText } from './achievements.mjs'
-import { MEDALS, MEDAL_NAMES, byWorth, medals, signed } from './attack.mjs'
+import { MEDALS, MEDAL_NAMES, byWorth, medals, signed, worth } from './attack.mjs'
+import { RULES } from './calendar.mjs'
 import { decal, medalArt } from './decals.mjs'
-import { levelOf, nutsOf } from './driver.mjs'
+import { DAILY_PAY, MEDAL_PAY, levelOf, nutsOf } from './driver.mjs'
 import { esc } from './hud.mjs'
 import { since } from './rooms.mjs'
 import { VERSION } from './version.mjs'
@@ -47,16 +48,33 @@ export function pages(host, pack) {
   }
 
   // ---- pieces that change while a page stands ----
-  const ladder = (reference, best) => {
+  const ladder = (reference, best, day) => {
     const at = reference ? medals(reference) : {}
+    const pay = day ? DAILY_PAY : MEDAL_PAY
+    const had = pay[(day ? p.dailyMedal[day] : 0) || 0]
     // The next medal to win is the easiest one that is still open.
     const next = reference && [...MEDALS].reverse().find(m => !best || best > at[m])
     return `<ol class="ladder">${MEDALS.map(m => {
       const has = reference && best && best <= at[m]
-      const gap = m === next && best ? `<em>${signed(at[m] - best)}</em>` : ''
-      return `<li class="${has ? 'has' : ''} ${m === next ? 'next' : ''}">${medal(has ? m : 'none')}<b>${MEDAL_NAMES[m]}</b>${gap}<span>${reference ? time(at[m]) : '—'}</span></li>`
+      const extra = has
+        ? ''
+        : m === next && best
+          ? `<em>${signed(at[m] - best)}</em>`
+          : `<small>${pay[worth(m)] - had} CR</small>`
+      return `<li class="${has ? 'has' : ''} ${m === next ? 'next' : ''}">${medal(has ? m : 'none')}<b>${MEDAL_NAMES[m]}</b>${extra}<span>${reference ? time(at[m]) : '—'}</span></li>`
     }).join('')}</ol>`
   }
+  /** The last seven days of the challenge: a medal, a finish or an empty place. */
+  const days = (day, streak) =>
+    `<div class="days"><ol aria-label="Last seven days">${Array.from({ length: 7 }, (_, k) => {
+      const d = day - 6 + k
+      const won = byWorth(p.dailyMedal[d])
+      const name = new Date(d * 864e5).toLocaleDateString('en-GB', {
+        weekday: 'short',
+        timeZone: 'UTC',
+      })
+      return `<li class="${d === day ? 'now' : ''} ${p.dailyBest[d] ? 'done' : ''}" aria-label="${name}: ${won ? MEDAL_NAMES[won] : p.dailyBest[d] ? 'finished' : 'not driven'}">${medal(won ?? 'none')}<small>${d === day ? 'Today' : name}</small></li>`
+    }).join('')}</ol>${streak > 1 ? `<b>${streak} days in a row</b>` : ''}</div>`
   const ghostPick = (now, many) =>
     `<div class="ghost-pick" role="group" aria-label="Ghost">${button('ghost:-1', icon('back'), 'step', `aria-label="Previous ghost" ${many ? '' : 'disabled'}`)}
     <span><small>Ghost</small><b>${esc(now?.name ?? '…')}</b><em>${now?.time ? time(now.time) : ''}</em></span>
@@ -79,12 +97,10 @@ export function pages(host, pack) {
     const inside = me && rows.some(r => r.id === me.id)
     return `<ol class="board">${rows.map(row).join('')}${me && !inside ? '<li class="gap"></li>' + row(me, 'me') : ''}</ol>${total > rows.length ? `<p class="quiet">${plural(total, 'player')}</p>` : ''}`
   }
-  const own = (id, line) => {
-    const laps = p.times[id] ?? []
-    return laps.length
+  const own = (laps, line) =>
+    laps.length
       ? `<ol class="board own">${laps.map((t, k) => `<li class="${k ? '' : 'mine'}"><div class="row-line"><b>${k + 1}</b><strong>${k ? '+' + (t - laps[0]).toFixed(3) : 'Your best'}</strong><em>${time(t)}</em></div></li>`).join('')}</ol><p class="quiet">${line}</p>`
       : `<p class="quiet">No laps yet.</p><p class="quiet">${line}</p>`
-  }
 
   const slot = (r, k, me) =>
     r
@@ -109,7 +125,7 @@ export function pages(host, pack) {
       : ''
 
   const page = {
-    home({ link, people }) {
+    home({ link, people, open, editor }) {
       const { level, rest, need } = levelOf(p.xp)
       const medalled = Object.keys(p.tops).length
       return `<header class="top"><button class="me" data-act="player" aria-label="Player: ${esc(host.profile().name)}, level ${level}, ${won()} of ${ACHIEVEMENTS.length} achievements"><b class="lvl">${level}</b><span><strong>${esc(host.profile().name)}</strong>${bar(rest / need)}</span><span class="count">${icon('star')}${won()} / ${ACHIEVEMENTS.length}</span></button>
@@ -117,8 +133,8 @@ export function pages(host, pack) {
       <h1 class="wordmark">${host.wordmark}</h1>
       <nav class="doors">
         <button class="door acid" data-act="online" data-first><b>Online</b><small>${link === 'off' ? 'Bots, no connection' : people > 1 ? plural(people, 'player') + ' online' : 'Race up to 5 rivals'}</small>${icon('arrow')}</button>
-        <button class="door" data-act="circuits"><b>Time attack</b><small>${medalled} / ${list.length} medals</small>${icon('arrow')}</button>
-        <div>${button('garage', icon('garage') + 'Garage', 'side')}${button('settings', icon('settings') + 'Settings', 'side')}</div>
+        <button class="door" data-act="circuits"><b>Time attack</b><small>${open ? 'New daily challenge' : `${medalled} / ${list.length} medals`}</small>${icon('arrow')}</button>
+        <div>${button('garage', icon('garage') + 'Garage', 'side')}${editor === null ? '' : button('workshop', icon('slope') + 'My circuits', 'side')}${button('settings', icon('settings') + 'Settings', 'side')}</div>
       </nav><small class="edition">Version ${VERSION}</small>`
     },
 
@@ -176,7 +192,7 @@ export function pages(host, pack) {
     reactions: () =>
       `<div class="reactions" role="group" aria-label="Quick messages">${REACTIONS.map(([id, text]) => button('react:' + id, text, 'say')).join('')}</div>`,
 
-    circuits(region) {
+    circuits(region, today) {
       const tabs = islands.map((name, k) => {
         const all = list.filter(c => c.region === k)
         const has = all.filter(c => p.tops[c.id]).length
@@ -187,12 +203,16 @@ export function pages(host, pack) {
       const now = host.profile().track
       const here = list.filter(c => c.region === region)
       const first = here.find(c => c.id === now) ?? here[0]
-      return `${top('home', 'Back')}<div class="circuits"><div class="head"><h1 class="title">Time attack</h1>
+      const day = list[today.track]
+      return `${top('home', 'Back')}<div class="circuits scroll"><div class="head"><h1 class="title">Time attack</h1>
         <div class="tally" aria-label="Medals">${tally()
           .map(([m, n]) => `<span title="${MEDAL_NAMES[m]}">${medal(m)}<b>${n}</b></span>`)
           .join('')}</div></div>
+        <button class="today" data-act="daily"><img src="${host.asset(host.shot(day.id))}" alt="" decoding="async"><span class="what"><small>Daily challenge</small><b>${esc(day.name)}</b><span>${[RULES[today.rule].name, today.rover].map(esc).join(' · ')}</span></span>
+          <span class="state">${today.best ? medal(byWorth(today.medal)) + `<em>${time(today.best)}</em>` : '<em>New</em>'}<small>${today.streak > 1 ? `${today.streak} days in a row` : ''}</small></span>
+          <span class="until"><small>Next in</small><b data-next-day></b></span>${icon('arrow')}</button>
         <div class="tabs" role="tablist">${tabs.join('')}</div>
-        <div class="tiles scroll">${here
+        <div class="tiles">${here
           .map(
             c =>
               `<button class="tile" data-act="track:${c.id}" ${c === first ? 'data-first' : ''} data-track="${c.id}"><img src="${host.asset(host.shot(c.id))}" alt="" decoding="async"><b><small>${two(c.id + 1)}</small>${esc(c.name)}</b><span>${medal(byWorth(p.tops[c.id]))}<em>${p.laps[c.id] ? time(p.laps[c.id]) : 'No lap'}</em></span></button>`,
@@ -200,23 +220,54 @@ export function pages(host, pack) {
           .join('')}</div></div>`
     },
 
-    circuit({ track, reference, tabs, tab, table, ghost, ghosts }) {
+    /** One circuit, or the challenge of the day on one. */
+    circuit({ course, best, tabs, tab, ghost, ghosts, air, streak }) {
+      const { track, day } = course
       const c = list[track.id]
-      const best = p.laps[track.id]
       const nuts = p.nuts[track.id] || 0
-      return `${top('circuits', islands[track.region])}<div class="course-page">
-        <section class="lead"><h1 class="title">${esc(c.name)}</h1>
-          <p class="facts">${Math.round(track.length)} m · ${surfaces(track).join(' · ')}</p>
+      const fact = [
+        `${Math.round(track.length)} m`,
+        ...surfaces(track),
+        ...air.map(a => esc(a)),
+      ].join(' · ')
+      const near = by => (track.id + by + list.length) % list.length
+      return `${top('circuits', day ? 'Time attack' : islands[track.region])}<div class="course-page ${day ? 'of-day' : ''}">
+        <section class="lead">${day ? '<p class="kicker">Daily challenge</p>' : ''}<h1 class="title">${esc(c.name)}</h1>
+          ${day ? `<p class="terms"><b>${RULES[course.rule].name}</b><b>${esc(course.rover)}</b></p>` : ''}
+          <p class="facts">${fact}</p>
           <div class="course-map">${host.map(track)}</div>
-          <p class="nuts" aria-label="Golden nuts found">${[0, 1, 2].map(k => `<i class="${(nuts >> k) & 1 ? 'had' : ''}">${icon('settings')}</i>`).join('')}</p></section>
-        <section class="target"><h2 class="subhead">Your best</h2><strong class="big-time">${best ? time(best) : '—'}</strong><div id="ladder">${ladder(reference, best)}</div></section>
-        <section class="table"><div class="tabs" role="tablist">${tabs.map(([id, name]) => `<button role="tab" aria-selected="${id === tab}" class="tab ${id === tab ? 'on' : ''}" data-act="board:${id}">${name}</button>`).join('')}</div><div id="board" class="scroll">${table}</div></section></div>
-        ${foot(button('track:' + ((track.id + list.length - 1) % list.length), icon('back'), 'square', 'aria-label="Previous circuit"') + button('track:' + ((track.id + 1) % list.length), icon('arrow'), 'square', 'aria-label="Next circuit"') + button('from-track', icon('garage') + '<span class="wide">Garage</span>', 'tab', 'aria-label="Garage"'), `<div id="ghost">${ghostPick(ghost, ghosts > 1)}</div>` + main('start', 'Start'))}`
+          ${day ? '' : `<p class="nuts-had" aria-label="Golden nuts: ${[0, 1, 2].filter(k => (nuts >> k) & 1).length} of 3">${[0, 1, 2].map(k => `<i class="${(nuts >> k) & 1 ? 'had' : ''}">${icon('settings')}</i>`).join('')}</p>`}</section>
+        <section class="target"><h2 class="subhead">Your best</h2><strong class="big-time">${best ? time(best) : '—'}</strong><div id="ladder">${ladder(course.reference, best, day)}</div>${day ? days(day, streak) : ''}</section>
+        <section class="table"><div class="tabs" role="tablist">${tabs.map(([id, name]) => `<button role="tab" aria-selected="${id === tab}" class="tab ${id === tab ? 'on' : ''}" data-act="board:${id}">${name}</button>`).join('')}</div><div id="board" class="scroll"></div></section></div>
+        ${foot(
+          day
+            ? '<p class="until">Next in <b data-next-day></b></p>'
+            : button('track:' + near(-1), icon('back'), 'square', 'aria-label="Previous circuit"') +
+                button('track:' + near(1), icon('arrow'), 'square', 'aria-label="Next circuit"') +
+                button(
+                  'from-track',
+                  icon('garage') + '<span class="wide">Garage</span>',
+                  'tab',
+                  'aria-label="Garage"',
+                ),
+          `<div id="ghost">${ghostPick(ghost, ghosts > 1)}</div>` + main('start', 'Start'),
+        )}`
+    },
+
+    /** Circuits that the player built. */
+    workshop(built) {
+      return `${top('home', 'Back')}<div class="circuits scroll"><div class="head"><h1 class="title">My circuits</h1>${button('build', icon('plus') + 'New circuit', 'action')}</div>
+        <div class="tiles">${built
+          .map(
+            (c, k) =>
+              `<button class="tile drawn" data-act="built:${esc(c.id)}" ${k ? '' : 'data-first'}><i class="course-map">${c.map ?? ''}</i><b>${esc(c.name)}</b><span>${medal(c.medal)}<em>${c.time ? time(c.time) : 'No lap'}</em></span></button>`,
+          )
+          .join('')}</div></div>`
     },
 
     /** The end of a lap in Time attack. */
-    lap(race) {
-      const { run, settled, reward, gaps = [], splits = [], chase, plan } = race
+    lap(race, course) {
+      const { run, settled, reward, splits = [], chase, plan } = race
       const t = run.finished
       const entry = settled?.entry
       const reference = plan.reference
@@ -234,8 +285,7 @@ export function pages(host, pack) {
             return `<li class="${gap === null ? '' : gap < 0 ? 'ahead' : 'behind'}"><small>${k + 1}</small><b>${own.toFixed(2)}</b>${gap === null ? '' : `<em>${signed(gap, 2)}</em>`}</li>`
           })
         : []
-      void gaps
-      return `<div class="outcome lap"><p class="kicker">${esc(race.track.name)}</p>
+      return `<div class="outcome lap"><p class="kicker">${course.day ? 'Daily challenge · ' : ''}${esc(race.track.name)}</p>
         <h1 class="lap-time">${t ? time(t) : 'No time'}</h1>
         ${against === null || !t ? '' : `<p class="delta ${against < 0 ? 'ahead' : 'behind'}">${signed(against)}<small>${esc(chase?.time ? chase.name : 'Your best')}</small></p>`}
         ${entry?.best && !entry.medal ? '<p class="stamp">New best</p>' : ''}
@@ -244,8 +294,9 @@ export function pages(host, pack) {
         ${next && t ? `<p class="next-medal">${medal(next)}<span>${MEDAL_NAMES[next]}</span><b>${time(at[next])}</b><em>${signed(at[next] - best)}</em></p>` : ''}
         <p id="rank" class="rank-line">${race.rank ?? ''}</p>
         <div class="gains">${levelLine(settled)}${reward?.credits ? `<span class="prize">+${reward.credits} CR</span>` : ''}</div>
+        ${entry?.pay && p.days.streak > 1 ? `<p class="rank-line">${p.days.streak} days in a row <b>+${entry.pay} CR</b></p>` : ''}
         ${fresh(settled?.stickers)}</div>
-        ${foot(button('leave', 'Circuit') + button('replay', 'Replay') + (race.link ? button('share', 'Send lap') : ''), main('restart', icon('rematch') + 'Again', '').replace(icon('arrow'), '<kbd>R</kbd>'))}`
+        ${foot(button('leave', course.day ? 'Challenge' : 'Circuit') + button('replay', 'Replay') + (race.link ? button('share', 'Send lap') : ''), main('restart', icon('rematch') + 'Again', '').replace(icon('arrow'), '<kbd>R</kbd>'))}`
     },
 
     /** The end of a race with others. */

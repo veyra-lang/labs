@@ -59,7 +59,7 @@ export function menus(host, pack) {
   const circuit = id => open('c' + id, { id })
   const dayNow = () => today(now())
   function challenge() {
-    const d = daily(dayNow())
+    const d = daily(dayNow(), list.length)
     turnTo(profile, d.day)
     const loaner = LOANERS[d.loaner]
     return open('d' + d.day, {
@@ -76,9 +76,7 @@ export function menus(host, pack) {
   function reference(c) {
     if (c.reference) return c.reference
     c.lap = pack.author(
-      c.day
-        ? { track: c.id, laps: c.laps, loadout: c.loadout ?? undefined, rule: c.rule }
-        : c.id,
+      c.day ? { track: c.id, laps: c.laps, loadout: c.loadout ?? undefined, rule: c.rule } : c.id,
     )
     return (c.reference = c.lap.time)
   }
@@ -332,7 +330,7 @@ export function menus(host, pack) {
   screens.home = pack.home
   /** The challenge of today in a few words. */
   const todayCard = () => {
-    const d = daily(dayNow())
+    const d = daily(dayNow(), list.length)
     return {
       ...d,
       rover: LOANERS[d.loaner]?.name ?? 'Your rover',
@@ -356,11 +354,7 @@ export function menus(host, pack) {
   screens.circuits = region => {
     inheritOld()
     const here = list[host.profile().track]?.region ?? 0
-    host.menu(
-      page.circuits(region ?? here, todayCard()),
-      'circuits',
-      shotOf(host.profile().track),
-    )
+    host.menu(page.circuits(region ?? here, todayCard()), 'circuits', shotOf(host.profile().track))
     tellTime()
     measure()
   }
@@ -406,20 +400,21 @@ export function menus(host, pack) {
     show(circuit(id))
   }
   screens.daily = () => show(challenge())
-  /**
-   * Light and weather of a course in a few words. The areas that make them may
-   * have `card(track, { mode, sky })` that returns a text.
-   */
+  /** Light and weather of a course in a few words, from the areas that make them. */
   function airOf(c) {
-    const say = area => {
+    const mode = c.day ? 'daily' : 'trial'
+    const words = [
+      () => pack.light?.card?.(c.id, { mode, sky: c.sky }) ?? (c.sky && SKIES[c.sky].name),
+      () => pack.weather?.next?.(c.id, mode, c.laps)?.text,
+    ]
+    return words.flatMap(say => {
       try {
-        return pack[area]?.card?.(c.id, { mode: c.day ? 'daily' : 'trial', sky: c.sky })
+        const text = say()
+        return typeof text === 'string' && text ? [text] : []
       } catch {
-        return null
+        return []
       }
-    }
-    const lines = [say('light'), say('weather')].map(x => x?.text ?? x).filter(Boolean)
-    return !lines.length && c.sky ? [SKIES[c.sky].name] : lines
+    })
   }
   /** Hours and minutes until the next challenge. */
   function tellTime() {
