@@ -106,23 +106,24 @@ export function blaze(T, Data, kit, { steps, say }) {
         say('ignite', FORCE[level])
         if (puff)
           for (const n of live) {
-            // The pop: a short puff of burning fuel and a few sparks.
+            // The pop itself is the first moment of the jet, wide and torn. Around
+            // it a thin veil of fuel that burns late, further back.
             shoot(
               air,
               car,
               n,
-              2.4,
-              0.16,
+              3.4,
+              0.12,
               {
                 kind: KIND.fire,
-                life: 0.13 + Math.random() * 0.1,
-                from: n.r * 2.6,
-                to: n.r * 5.2,
+                life: 0.12 + Math.random() * 0.08,
+                from: n.r * 4,
+                to: n.r * 8,
                 colour: colours.body,
-                alpha: 0.6,
-                carry: 0.9,
+                alpha: live.length > 2 ? 0.2 : 0.3,
+                carry: 0.8,
               },
-              n.r * 2,
+              n.r * (4 + 3 * Math.random()),
             )
             shoot(air, car, n, 1.6, 0.25, {
               kind: KIND.smoke,
@@ -134,7 +135,7 @@ export function blaze(T, Data, kit, { steps, say }) {
               rise: 0.4,
               late: 0.03,
             })
-            for (let k = 0; k < (near ? 5 : 1); k++) spark(air, car, n)
+            for (let k = 0; k < (near ? 4 : 1); k++) spark(air, car, n, 0.35)
           }
       } else if (!on && s.on) {
         s.on = false
@@ -170,7 +171,7 @@ export function blaze(T, Data, kit, { steps, say }) {
               },
               n.r * 0.6,
             )
-            if (near) for (let k = 0; k < 3; k++) spark(air, car, n)
+            if (near) for (let k = 0; k < 3; k++) spark(air, car, n, 0.2)
           }
       }
 
@@ -293,17 +294,26 @@ export function blaze(T, Data, kit, { steps, say }) {
     },
   }
 
-  function spark(air, car, n) {
-    shoot(air, car, n, 3 + Math.random() * 4, 0.16, {
-      kind: KIND.spark,
-      life: 0.25 + Math.random() * 0.4,
-      from: 0.0045,
-      colour: [1, 0.55, 0.16],
-      alpha: 1,
-      drag: 1.4,
-      ground: car.y || 0,
-      carry: 0.75,
-    })
+  /** back: they start anywhere on the first metres of the jet, never as a star. */
+  function spark(air, car, n, back = 0.06) {
+    shoot(
+      air,
+      car,
+      n,
+      3.5 + Math.random() * 4.5,
+      0.13,
+      {
+        kind: KIND.spark,
+        life: 0.25 + Math.random() * 0.4,
+        from: 0.0038,
+        colour: [1, 0.55, 0.16],
+        alpha: 1,
+        drag: 1.4,
+        ground: car.y || 0,
+        carry: 0.6,
+      },
+      Math.random() * back,
+    )
   }
 
   // The jet hits the road some way behind the rover and throws up what lies there.

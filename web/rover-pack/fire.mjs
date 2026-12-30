@@ -3,7 +3,7 @@
 // from the side and from above, and no surface shows an edge.
 //
 // Lengths in the shader are in radii of the nozzle: z = 0 is its mouth.
-const PLAIN = lit({ root: [0.1, 0.26, 1.5], body: [1, 0.24, 0.018], tip: [0.85, 0.07, 0.006] })
+const PLAIN = lit({ root: [0.13, 0.3, 1.2], body: [1, 0.24, 0.018], tip: [0.85, 0.07, 0.006] })
 const linear = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
 const rgb = hex => {
   const n = parseInt(hex.slice(1), 16)
@@ -103,7 +103,9 @@ void main() {
     float fade = exp(-u*4.2)*(1.0-0.75*torn);
     float cone = (0.46-0.5*u)*lean.w*(1.0-0.72*abs(cell));
     float core = u<0.8 ? exp(-1.5*r*r/(cone*cone+0.004))*fade : 0.0;
-    float knot = exp(-cell*cell*30.0-r*r/(0.075*lean.w*lean.w))*fade;
+    // Two cones, tip to tip with the next ones: that is what a shock diamond is.
+    float facet = abs(cell)*4.6+r/(0.3*lean.w);
+    float knot = exp(-facet*facet*0.9)*fade;
 
     // Blue, then nearly white where both burn, then the body, then the dark tip.
     // One fades while the other rises, over half of the length: no border, no pink between.
