@@ -1,0 +1,1331 @@
+// Last Train Home • the district railway
+// Each train reserves a physical edge for a half-open interval and the
+// platform at every arrival instant. Opposing directions use the same lock.
+// A timetable is editable until departure. It is never a recorded win.
+const HOME_MAX = 7
+const HOME_CHOICES = 32
+const HOME_LEGS = 8
+const HOME_HZ = 60
+const HOME_PI = 3.141592654
+
+field homeNode[14] { x: real, z: real }
+field homeRail[25] { a: int, b: int, open: bool, slow: bool, bend: real }
+field homeTask[HOME_MAX] {
+    origin: int, goal: int, release: int, due: int, link: int, walk: int,
+    load: int, group: int, choice: int, wait: int, total: int, depart: int,
+    arrival: int, warning: int, partner: int, rail: int, at: int,
+    hintRoute: int, hintHold: int
+}
+field homeRoute[HOME_MAX * HOME_CHOICES] {
+    routeMask: int,
+    siding: int,
+    duration: int,
+    count: int
+}
+field homeLeg[HOME_MAX * HOME_CHOICES * HOME_LEGS] {
+    a: int, b: int, edge: int, start: int, end: int
+}
+field homeClosure[4] { edge: int, start: int, end: int }
+field homeCar[HOME_MAX * 3] { x: real, z: real, yaw: real, shown: bool }
+
+buffer homeCursor: int[HOME_MAX]
+buffer homeSaved: int[HOME_MAX]
+
+state homeId = 0
+state homeArea = 0
+state homeCount = 0
+state homeRungs = 0
+state homeLoops = 0
+state homeSlow = -1
+state homeMaxWait = 0
+state homeWorks = 0
+state homeNotice = 0
+state homeRevised = false
+state homeStage = 0
+state homeTick = 0
+state homeFinish = 0
+state homeConflict = -1
+state homeIssue = 0
+state homeTrack = -1
+state homeTime = 0
+state homeOther = -1
+state homePassengers = 0
+state homeArrived = 0
+state homeCrossings = 0
+state homeWaiting = 0
+state homeConnected = 0
+state homeAtX = .0
+state homeAtZ = .0
+state homeYaw = .0
+
+fn homeMap(rungs: int, loops: int, slow: int, holds: int, alert: int) {
+    homeRungs = rungs
+    homeLoops = loops
+    homeSlow = slow
+    homeMaxWait = holds
+    homeNotice = alert
+    for i in 0..14 {
+        let c = real(i / 2)
+        let curve = .89 * sin(.317 * real(homeId) + c * 1.152)
+        let spread = 3.063 + .419 * cos(.812 * real(homeId) - c)
+        homeNode[i].x = (c - 3.0) * 4.397
+        homeNode[i].z = curve + (i % 2 == 0 ? -spread : spread)
+    }
+    for i in 0..25 {
+        let vertical = i >= 12 && i < 17
+        let spur = i >= 17
+        let origin = vertical ? (i - 11) * 2 : spur ? i - 15 : i
+        let side = origin % 2 == 0 ? -1.0 : 1.0
+        homeRail[i].a = origin
+        homeRail[i].b = origin + (vertical ? 1 : 2)
+        homeRail[i].open = i < 12 || (vertical ? (rungs & (1 << (i - 12))) != 0 :
+            (loops & (1 << (i - 17))) != 0)
+        homeRail[i].slow = slow == i
+        homeRail[i].bend = vertical ? .0 : spur ? 2.419 * side :
+        (.146 + .227 * sin(real(homeId + i) * 1.941)) * side
+    }
+}
+
+fn homeService(origin: int, goal: int, first: int, due: int, link: int, walk: int) {
+    let i = homeCount
+    homeTask[i].origin = origin
+    homeTask[i].goal = goal
+    homeTask[i].release = first
+    homeTask[i].due = due
+    homeTask[i].link = link
+    homeTask[i].walk = walk
+    homeTask[i].load = 8 + (i * 13 + homeId) % 8
+    homeTask[i].group = link >= 0 ? 2 + (3 * i + homeId) % 5 : 0
+    homeTask[i].choice = 0
+    homeTask[i].wait = 0
+    homeTask[i].total = 0
+    homePassengers += homeTask[i].load
+    homeCrossings += homeTask[i].group
+    homeCount += 1
+}
+
+fn homeWork(edge: int, start: int, end: int) {
+    homeClosure[homeWorks].edge = edge
+    homeClosure[homeWorks].start = start
+    homeClosure[homeWorks].end = end
+    homeWorks += 1
+}
+
+fn homeStretch(k: int, a: int, b: int, edge: int, duration: int) {
+    let j = k * HOME_LEGS + homeRoute[k].count
+    homeLeg[j].a = a
+    homeLeg[j].b = b
+    homeLeg[j].edge = edge
+    homeLeg[j].start = homeRoute[k].duration
+    homeRoute[k].duration += duration
+    homeLeg[j].end = homeRoute[k].duration
+    homeRoute[k].count += 1
+}
+
+fn homeBuild(i: int, routeMask: int, loop: int) {
+    if homeTask[i].total >= HOME_CHOICES {
+        return
+    }
+    let k = i * HOME_CHOICES + homeTask[i].total
+    homeRoute[k].count = 0
+    homeRoute[k].duration = 0
+    homeRoute[k].routeMask = routeMask
+    homeRoute[k].siding = loop
+    let westbound = homeTask[i].origin >= 2
+    let sign = westbound ? -1 : 1
+    var c = westbound ? 6 : 0
+    var lane = homeTask[i].origin & 1
+    var used = loop < 0
+    for j in 0..6 {
+        if j != 0 && (routeMask & (1 << (c - 1))) != 0 {
+            homeStretch(k, c * 2 + lane, c * 2 + 1 - lane, 11 + c, 1)
+            lane = 1 - lane
+        }
+        let edge = min(c, c + sign) * 2 + lane
+        if edge == loop {
+            used = true
+        }
+        homeStretch(k, c * 2 + lane, (c + sign) * 2 + lane,
+            edge == loop ? edge + 15 : edge, edge == loop || edge == homeSlow ? 2 : 1)
+        c += sign
+    }
+    if used && lane == (homeTask[i].goal & 1) {
+        homeTask[i].total += 1
+    }
+}
+
+// List the elementary routes: a direct train, a crossover or an out-and-back
+// detour, optionally taking one passing loop on the way.
+fn homePaths(i: int) {
+    for routeMask in 0..32 {
+        if (routeMask & homeRungs) != routeMask {
+            continue
+        }
+        var turns = 0
+        for bit in 0..5 {
+            turns += (routeMask >> bit) & 1
+        }
+        if turns > 2 || (turns & 1) != ((homeTask[i].origin ^ homeTask[i].goal) & 1) {
+            continue
+        }
+        homeBuild(i, routeMask, -1)
+        for side in 0..8 {
+            let loop = homeTask[i].origin >= 2 ? 9 - side : side + 2
+            if (homeLoops & (1 << (loop - 2))) != 0 {
+                homeBuild(i, routeMask, loop)
+            }
+        }
+    }
+}
+
+pub fn homeSelected(i: int) -> int {
+    if i < 0 || i >= homeCount {
+        return -1
+    }
+    return i * HOME_CHOICES + homeTask[i].choice
+}
+
+pub fn homePublished() -> int =
+    homeWorks - (homeNotice > 0 && !homeRevised ? 1 : 0)
+
+fn homeSchedule(i: int) {
+    let k = homeSelected(i)
+    homeTask[i].depart = homeTask[i].release + homeTask[i].wait
+    homeTask[i].arrival = homeTask[i].depart + homeRoute[k].duration
+}
+
+fn homeWarning(i: int, reason: int, at: int, rail: int, other: int) {
+    if at < homeTask[i].at {
+        homeTask[i].warning = reason
+        homeTask[i].at = at
+        homeTask[i].rail = rail
+        homeTask[i].partner = other
+    }
+}
+
+fn homeCheck(i: int) -> bool {
+    let path = homeSelected(i)
+    let begin = homeTask[i].depart
+    homeTask[i].at = 9999
+    homeTask[i].rail = -1
+    homeTask[i].warning = 0
+    homeTask[i].partner = -1
+    if homeTask[i].arrival > homeTask[i].due {
+        homeWarning(i, 1, homeTask[i].due, -1, -1)
+    }
+    let link = homeTask[i].link
+    if link >= 0 && begin < homeTask[link].arrival + homeTask[i].walk {
+        homeWarning(i, 2, begin, -1, link)
+    }
+    let published = homePublished()
+    let last = homeRoute[path].count
+    for m in 0..last {
+        let u = path * HOME_LEGS + m
+        let start = begin + homeLeg[u].start
+        let end = begin + homeLeg[u].end
+        let edge = homeLeg[u].edge
+        for w in 0..published {
+            if edge == homeClosure[w].edge &&
+                end > homeClosure[w].start && start < homeClosure[w].end {
+                homeWarning(i, 3, max(start, homeClosure[w].start), edge, -1)
+            }
+        }
+        for j in 0..i {
+            let other = homeSelected(j)
+            let first = homeTask[j].depart
+            if homeTask[j].arrival < start || first > end {
+                continue
+            }
+            for n in 0..homeRoute[other].count {
+                let v = other * HOME_LEGS + n
+                let t = first + homeLeg[v].start
+                let f = first + homeLeg[v].end
+                if end < t || f < start {
+                    continue
+                }
+                if edge == homeLeg[v].edge && end > t && start < f {
+                    homeWarning(i, 4, max(start, t), edge, j)
+                }
+                if (start == t && homeLeg[u].a == homeLeg[v].a) ||
+                    (start == f && homeLeg[u].a == homeLeg[v].b) {
+                    homeWarning(i, 5, start, edge, j)
+                }
+                if (end == t && homeLeg[u].b == homeLeg[v].a) ||
+                    (end == f && homeLeg[u].b == homeLeg[v].b) {
+                    homeWarning(i, 5, end, edge, j)
+                }
+            }
+        }
+    }
+    return homeTask[i].warning == 0
+}
+
+pub fn homeForecast() -> int {
+    homeConflict = -1
+    homeIssue = 0
+    homeTime = 9999
+    homeOther = -1
+    homeTrack = -1
+    homeFinish = 0
+    for i in 0..homeCount {
+        homeSchedule(i)
+        homeFinish = max(homeFinish, homeTask[i].arrival)
+        if !homeCheck(i) && homeTask[i].at < homeTime {
+            homeIssue = homeTask[i].warning
+            homeConflict = i
+            homeTime = homeTask[i].at
+            homeTrack = homeTask[i].rail
+            homeOther = homeTask[i].partner
+        }
+    }
+    return homeConflict
+}
+
+pub fn homeOpen(id: int) -> bool {
+    if id < 1 || id > 50 {
+        return false
+    }
+    homeId = id
+    homeArea = (id - 1) / 10
+    homeCount = 0
+    homeWorks = 0
+    homePassengers = 0
+    homeArrived = 0
+    homeWaiting = 0
+    homeConnected = 0
+    homeCrossings = 0
+    homeRevised = false
+    homeStage = 0
+    homeTick = 0
+    homeChart(id)
+    homeMeasure()
+    for i in 0..homeCount {
+        homePaths(i)
+    }
+    homeForecast()
+    return true
+}
+
+pub fn homeCanEdit(i: int) -> bool {
+    return i >= 0 && i < homeCount && (homeStage == 0 ||
+            (homeStage == 3 && homeTask[i].depart * HOME_HZ >= homeTick))
+}
+
+pub fn homePlan(i: int, route: int, wait: int) -> bool {
+    if !homeCanEdit(i) || route < 0 || route >= homeTask[i].total ||
+        wait < 0 || wait > homeMaxWait || (homeStage == 3 &&
+            (homeTask[i].release + wait) * HOME_HZ < homeTick) {
+        return false
+    }
+    homeTask[i].choice = route
+    homeTask[i].wait = wait
+    homeForecast()
+    return true
+}
+
+// A row in the comparison table is a counterfactual, never an edit.
+// Classify conflicts caused by this service on either side of a transfer.
+pub fn homeAssess(i: int, route: int, wait: int) -> int {
+    if !homeCanEdit(i) {
+        return -1
+    }
+    let old = homeTask[i].choice
+    let hold = homeTask[i].wait
+    if !homePlan(i, route, wait) {
+        return -1
+    }
+    var problem = homeTask[i].warning
+    for j in i + 1..homeCount {
+        if homeTask[j].partner == i && problem == 0 {
+            problem = homeTask[j].warning
+        }
+    }
+    if problem == 0 && homeConflict >= 0 {
+        problem = 6
+    }
+    homePlan(i, old, hold)
+    return problem
+}
+
+pub fn homeRewind() {
+    homeStage = 0
+    homeTick = 0
+    homeArrived = 0
+    homeWaiting = 0
+    homeConnected = 0
+    homeForecast()
+}
+
+// Reusable dispatch assistant for a player who asks for a hint. Search is
+// bounded. Only candidates whose prefix satisfies every lock are extended.
+pub fn homeSuggest() -> int {
+    if homeStage != 0 && homeStage != 3 {
+        return -2
+    }
+    for i in 0..homeCount {
+        homeSaved[i] = homeTask[i].choice * 4 + homeTask[i].wait
+        homeCursor[i] = 0
+    }
+    var j = 0
+    var budget = 120000
+    var answer = -2
+    while budget > 0 && j >= 0 && j < homeCount {
+        budget -= 1
+        let lock = homeStage == 3 &&
+            (homeSaved[j] % 4 + homeTask[j].release) * HOME_HZ < homeTick
+        let width = homeMaxWait + 1
+        let option = homeCursor[j]
+        if option >= (lock ? 1 : homeTask[j].total * width) {
+            homeCursor[j] = 0
+            j -= 1
+            continue
+        }
+        homeCursor[j] += 1
+        let route = lock ? homeSaved[j] / 4 : option / width
+        let wait = lock ? homeSaved[j] % 4 : option % width
+        if !lock && homeStage == 3 &&
+            (homeTask[j].release + wait) * HOME_HZ < homeTick {
+            continue
+        }
+        homeTask[j].choice = route
+        homeTask[j].wait = wait
+        homeSchedule(j)
+        if homeCheck(j) {
+            j += 1
+        }
+    }
+    if j == homeCount {
+        answer = -1
+    }
+    for i in 0..homeCount {
+        homeTask[i].hintRoute = homeTask[i].choice
+        homeTask[i].hintHold = homeTask[i].wait
+        if answer == -1 && homeTask[i].choice * 4 + homeTask[i].wait != homeSaved[i] {
+            answer = i
+        }
+        homeTask[i].choice = homeSaved[i] / 4
+        homeTask[i].wait = homeSaved[i] % 4
+    }
+    homeForecast()
+    return answer
+}
+
+pub fn homePreview(tick: int) -> bool {
+    if homeStage != 0 || tick < 0 || tick > homeFinish * HOME_HZ {
+        return false
+    }
+    homeTick = tick
+    return true
+}
+
+pub fn homeDepart() -> bool {
+    if homeId == 0 || (homeStage != 0 && homeStage != 3) {
+        return false
+    }
+    if homeStage == 0 {
+        homeTick = 0
+    }
+    homeForecast()
+    homeStage = 1
+    return true
+}
+
+fn homeCounters() {
+    homeArrived = 0
+    homeWaiting = 0
+    homeConnected = 0
+    for i in 0..homeCount {
+        if homeTick >= homeTask[i].arrival * HOME_HZ {
+            homeArrived += homeTask[i].load
+        }
+        let link = homeTask[i].link
+        if link >= 0 && homeTick >= homeTask[link].arrival * HOME_HZ {
+            let group = homeTask[i].group
+            if homeTick < homeTask[i].depart * HOME_HZ {
+                homeWaiting += group
+            } else {
+                homeConnected += group
+            }
+            if homeTick < homeTask[i].arrival * HOME_HZ {
+                homeArrived -= group
+            }
+        }
+    }
+}
+
+pub fn homeStep(ticks: int) -> int {
+    if homeStage != 1 || ticks < 1 {
+        return homeStage
+    }
+    let next = min(homeTick + min(ticks, 3600), homeFinish * HOME_HZ)
+    let issue = homeTime * HOME_HZ
+    let report = homeNotice * HOME_HZ
+    if homeNotice > 0 && !homeRevised && next >= report && issue >= report {
+        homeTick = report
+        homeStage = 3
+        homeRevised = true
+        homeForecast()
+    } else if homeConflict >= 0 && next >= issue {
+        // A red signal stops the clock before the trains can share a block.
+        homeTick = max(homeTick, max(0, issue - 1))
+        homeStage = -1
+    } else {
+        homeTick = next
+    }
+    homeCounters()
+    if homeStage == 1 && homeTick >= homeFinish * HOME_HZ &&
+        homeArrived == homePassengers && homeConnected == homeCrossings {
+        homeStage = 2
+    }
+    return homeStage
+}
+
+// A single centre line drives both the physical rails and the locomotive.
+pub fn homePoint(edge: int, fraction: real) -> bool {
+    if edge < 0 || edge >= 25 || !homeRail[edge].open {
+        return false
+    }
+    let a = homeRail[edge].a
+    let b = homeRail[edge].b
+    let f = clamp(fraction, .0, 1.0)
+    let h = homeRail[edge].bend
+    let rise = sin(HOME_PI * f)
+    let dx = homeNode[b].x - homeNode[a].x
+    let dz = homeNode[b].z - homeNode[a].z
+    homeAtX = homeNode[a].x + f * dx
+    homeAtZ = homeNode[a].z + f * dz + rise * h
+    homeYaw = atan2(-dz - cos(HOME_PI * f) * h * HOME_PI, dx)
+    return true
+}
+
+// Distances, not ticks, separate the couplers. A slow section doubles
+// occupancy time, but the locomotive and coaches keep their physical length.
+buffer homeRuler: real[25 * 17]
+
+fn homeMeasure() {
+    for k in 0..25 {
+        if homeRail[k].open {
+            homePoint(k, .0)
+            var length = .0
+            homeRuler[k * 17] = .0
+            for j in 1..17 {
+                let x = homeAtX
+                let z = homeAtZ
+                homePoint(k, real(j) / 16.0)
+                let dx = x - homeAtX
+                let dz = z - homeAtZ
+                length += sqrt(dx * dx + dz * dz)
+                homeRuler[k * 17 + j] = length
+            }
+        }
+    }
+}
+
+fn homePosition(plan: int, distance: real) {
+    var left = max(distance, .0)
+    for n in 0..homeRoute[plan].count {
+        let leg = plan * HOME_LEGS + n
+        let edge = homeLeg[leg].edge
+        let base = edge * 17
+        let length = homeRuler[base + 16]
+        if left <= length || n == homeRoute[plan].count - 1 {
+            let at = homeRail[edge].a == homeLeg[leg].a ? left : length - left
+            var k = 1
+            while k < 16 && homeRuler[base + k] < at {
+                k += 1
+            }
+            let offset = homeRuler[base + k - 1]
+            let f = (at - offset) / (homeRuler[base + k] - offset)
+            homePoint(edge, (real(k - 1) + f) / 16.0)
+            return
+        }
+        left -= length
+    }
+}
+
+pub fn homeRender() {
+    for i in 0..homeCount {
+        let plan = homeSelected(i)
+        let time = real(homeTick) / 60.0 - real(homeTask[i].depart)
+        var head = .0
+        var span = .0
+        for n in 0..homeRoute[plan].count {
+            let leg = plan * HOME_LEGS + n
+            let a = homeLeg[leg].start
+            let b = homeLeg[leg].end
+            let length = homeRuler[homeLeg[leg].edge * 17 + 16]
+            span += length
+            head += length * clamp((time - real(a)) / real(b - a), .0, 1.0)
+        }
+        head += 4.397 * max(.0, time - real(homeRoute[plan].duration))
+        for part in 0..3 {
+            let j = i * 3 + part
+            let at = head - real(part) * 1.189
+            homeCar[j].shown = time >= .0 && at >= .0 && at <= span && homeStage != 2
+            if !homeCar[j].shown {
+                continue
+            }
+            // The coach straddles the joint, so use a chord between its
+            // bogies instead of switching heading in a single frame.
+            homePosition(plan, at - .411)
+            let x = homeAtX
+            let z = homeAtZ
+            homePosition(plan, at + .411)
+            homeCar[j].yaw = atan2(z - homeAtZ, homeAtX - x)
+            homeCar[j].x = (homeAtX + x) * .5
+            homeCar[j].z = (homeAtZ + z) * .5
+        }
+    }
+}
+
+fn homeChart(id: int) {
+    if id == 1 {
+        homeMap(17, 0, -1, 0, 0)
+        homeService(0, 2, 0, 6, -1, 0)
+        homeService(2, 0, 0, 8, -1, 0)
+        return
+    }
+    if id == 2 {
+        homeMap(9, 0, -1, 1, 0)
+        homeService(1, 3, 0, 9, -1, 0)
+        homeService(1, 3, 0, 6, -1, 0)
+        return
+    }
+    if id == 3 {
+        homeMap(10, 0, -1, 1, 0)
+        homeService(3, 0, 0, 9, -1, 0)
+        homeService(0, 3, 0, 7, -1, 0)
+        return
+    }
+    if id == 4 {
+        homeMap(20, 0, -1, 1, 0)
+        homeService(1, 3, 0, 8, -1, 0)
+        homeService(1, 3, 0, 6, -1, 0)
+        homeService(3, 0, 1, 11, -1, 0)
+        return
+    }
+    if id == 5 {
+        homeMap(3, 0, -1, 1, 0)
+        homeService(3, 0, 0, 9, -1, 0)
+        homeService(3, 1, 1, 10, -1, 0)
+        homeService(1, 3, 2, 10, -1, 0)
+        return
+    }
+    if id == 6 {
+        homeMap(18, 0, -1, 1, 0)
+        homeService(1, 3, 0, 9, -1, 0)
+        homeService(1, 3, 0, 6, -1, 0)
+        homeService(2, 1, 2, 10, -1, 0)
+        return
+    }
+    if id == 7 {
+        homeMap(5, 0, -1, 1, 0)
+        homeService(0, 2, 0, 8, -1, 0)
+        homeService(2, 0, 1, 8, -1, 0)
+        homeService(0, 2, 2, 10, -1, 0)
+        return
+    }
+    if id == 8 {
+        homeMap(12, 0, 2, 1, 0)
+        homeService(0, 2, 0, 9, -1, 0)
+        homeService(2, 1, 2, 11, -1, 0)
+        homeService(2, 0, 2, 10, -1, 0)
+        return
+    }
+    if id == 9 {
+        homeMap(24, 0, -1, 1, 0)
+        homeService(2, 1, 0, 9, -1, 0)
+        homeService(2, 0, 0, 9, -1, 0)
+        homeService(2, 0, 4, 11, -1, 0)
+        homeService(3, 1, 2, 8, -1, 0)
+        return
+    }
+    if id == 10 {
+        homeMap(6, 0, 2, 1, 0)
+        homeService(3, 0, 0, 8, -1, 0)
+        homeService(2, 1, 1, 9, -1, 0)
+        homeService(0, 3, 0, 9, -1, 0)
+        homeService(3, 1, 1, 8, -1, 0)
+        return
+    }
+    if id == 11 {
+        homeMap(21, 8, -1, 2, 0)
+        homeService(1, 3, 0, 7, -1, 0)
+        homeService(1, 2, 2, 9, -1, 0)
+        homeService(1, 2, 1, 8, -1, 0)
+        homeService(3, 1, 9, 17, -1, 0)
+        homeWork(5, 2, 6)
+        homeWork(7, 11, 13)
+        return
+    }
+    if id == 12 {
+        homeMap(13, 32, -1, 2, 0)
+        homeService(3, 1, 0, 7, -1, 0)
+        homeService(2, 0, 0, 8, -1, 0)
+        homeService(0, 3, 5, 14, -1, 0)
+        homeService(1, 2, 4, 14, -1, 0)
+        homeWork(7, 2, 6)
+        return
+    }
+    if id == 13 {
+        homeMap(25, 1, -1, 2, 0)
+        homeService(2, 0, 0, 7, -1, 0)
+        homeService(2, 1, 0, 8, -1, 0)
+        homeService(2, 0, 8, 14, -1, 0)
+        homeService(0, 3, 0, 7, -1, 0)
+        return
+    }
+    if id == 14 {
+        homeMap(7, 128, 2, 2, 0)
+        homeService(0, 2, 0, 9, -1, 0)
+        homeService(0, 3, 1, 8, -1, 0)
+        homeService(1, 2, 1, 9, -1, 0)
+        homeService(0, 3, 11, 18, -1, 0)
+        homeWork(8, 7, 9)
+        return
+    }
+    if id == 15 {
+        homeMap(19, 16, -1, 2, 0)
+        homeService(2, 0, 0, 7, -1, 0)
+        homeService(0, 3, 1, 10, -1, 0)
+        homeService(3, 0, 4, 12, -1, 0)
+        homeService(0, 3, 11, 19, -1, 0)
+        homeWork(6, 2, 6)
+        homeWork(9, 6, 8)
+        return
+    }
+    if id == 16 {
+        homeMap(28, 2, -1, 2, 0)
+        homeService(1, 3, 0, 7, -1, 0)
+        homeService(1, 3, 0, 9, -1, 0)
+        homeService(0, 3, 1, 8, -1, 0)
+        homeService(3, 1, 8, 16, 0, 1)
+        homeWork(3, 1, 5)
+        return
+    }
+    if id == 17 {
+        homeMap(22, 64, 5, 2, 0)
+        homeService(3, 1, 0, 7, -1, 0)
+        homeService(0, 3, 0, 7, -1, 0)
+        homeService(1, 2, 8, 16, -1, 0)
+        homeService(3, 0, 10, 18, -1, 0)
+        homeService(1, 3, 10, 17, 0, 1)
+        homeWork(9, 11, 13)
+        return
+    }
+    if id == 18 {
+        homeMap(14, 4, -1, 2, 0)
+        homeService(0, 2, 0, 8, -1, 0)
+        homeService(0, 2, 0, 9, -1, 0)
+        homeService(1, 2, 6, 13, -1, 0)
+        homeService(1, 2, 11, 20, -1, 0)
+        homeService(2, 1, 7, 17, 0, 1)
+        return
+    }
+    if id == 19 {
+        homeMap(26, 16, -1, 2, 0)
+        homeService(2, 0, 0, 7, -1, 0)
+        homeService(1, 2, 2, 11, -1, 0)
+        homeService(1, 3, 4, 11, -1, 0)
+        homeService(3, 0, 1, 10, -1, 0)
+        homeService(0, 2, 7, 15, 0, 1)
+        homeWork(6, 2, 6)
+        homeWork(4, 5, 7)
+        return
+    }
+    if id == 20 {
+        homeMap(11, 32, 2, 2, 0)
+        homeService(0, 3, 0, 9, -1, 0)
+        homeService(2, 0, 1, 9, -1, 0)
+        homeService(1, 3, 0, 9, -1, 0)
+        homeService(1, 2, 0, 10, -1, 0)
+        homeService(3, 0, 7, 15, 0, 1)
+        homeWork(2, 5, 8)
+        return
+    }
+    if id == 21 {
+        homeMap(21, 129, -1, 2, 0)
+        homeService(0, 2, 0, 7, -1, 0)
+        homeService(0, 3, 1, 8, -1, 0)
+        homeService(2, 1, 6, 15, -1, 0)
+        homeService(0, 2, 8, 14, -1, 0)
+        homeService(2, 0, 10, 18, 0, 1)
+        homeWork(2, 1, 5)
+        return
+    }
+    if id == 22 {
+        homeMap(25, 36, -1, 2, 0)
+        homeService(2, 1, 0, 9, -1, 0)
+        homeService(2, 0, 0, 6, -1, 0)
+        homeService(0, 3, 3, 10, -1, 0)
+        homeService(3, 1, 9, 17, -1, 0)
+        homeService(1, 2, 10, 20, 0, 2)
+        return
+    }
+    if id == 23 {
+        homeMap(22, 18, -1, 2, 0)
+        homeService(0, 3, 0, 8, -1, 0)
+        homeService(2, 0, 2, 9, -1, 0)
+        homeService(3, 1, 5, 12, -1, 0)
+        homeService(0, 3, 1, 10, -1, 0)
+        homeService(3, 1, 8, 17, 0, 1)
+        homeWork(5, 4, 6)
+        return
+    }
+    if id == 24 {
+        homeMap(11, 66, -1, 2, 0)
+        homeService(1, 3, 0, 7, -1, 0)
+        homeService(1, 2, 0, 10, -1, 0)
+        homeService(0, 3, 8, 15, -1, 0)
+        homeService(2, 1, 1, 9, -1, 0)
+        homeService(3, 1, 6, 15, 0, 1)
+        homeWork(3, 1, 5)
+        homeWork(2, 2, 4)
+        return
+    }
+    if id == 25 {
+        homeMap(14, 33, 2, 2, 0)
+        homeService(0, 2, 0, 8, -1, 0)
+        homeService(0, 3, 0, 8, -1, 0)
+        homeService(1, 2, 8, 15, -1, 0)
+        homeService(2, 0, 10, 18, 0, 1)
+        homeService(3, 1, 10, 17, 1, 1)
+        return
+    }
+    if id == 26 {
+        homeMap(19, 72, -1, 2, 0)
+        homeService(1, 3, 0, 7, -1, 0)
+        homeService(2, 1, 1, 8, -1, 0)
+        homeService(1, 3, 5, 14, -1, 0)
+        homeService(3, 1, 7, 14, 0, 1)
+        homeService(1, 3, 11, 19, 1, 2)
+        homeWork(5, 2, 6)
+        return
+    }
+    if id == 27 {
+        homeMap(13, 24, -1, 2, 0)
+        homeService(2, 0, 0, 8, -1, 0)
+        homeService(2, 0, 2, 10, -1, 0)
+        homeService(1, 2, 2, 10, -1, 0)
+        homeService(0, 2, 1, 9, -1, 0)
+        homeService(0, 2, 8, 15, 0, 2)
+        homeService(0, 2, 12, 20, 1, 1)
+        homeWork(6, 15, 17)
+        return
+    }
+    if id == 28 {
+        homeMap(26, 132, -1, 2, 0)
+        homeService(0, 2, 0, 7, -1, 0)
+        homeService(3, 0, 0, 8, -1, 0)
+        homeService(0, 3, 6, 15, -1, 0)
+        homeService(0, 3, 7, 16, -1, 0)
+        homeService(2, 1, 7, 17, 0, 2)
+        homeService(0, 2, 11, 18, 1, 2)
+        homeWork(4, 2, 6)
+        return
+    }
+    if id == 29 {
+        homeMap(28, 65, -1, 2, 0)
+        homeService(1, 2, 0, 8, -1, 0)
+        homeService(1, 3, 0, 9, -1, 0)
+        homeService(2, 1, 2, 9, -1, 0)
+        homeService(0, 2, 11, 17, -1, 0)
+        homeService(2, 0, 7, 15, 0, 1)
+        homeService(3, 1, 9, 18, 1, 2)
+        homeWork(9, 4, 6)
+        return
+    }
+    if id == 30 {
+        homeMap(7, 130, -1, 2, 0)
+        homeService(1, 3, 0, 7, -1, 0)
+        homeService(0, 2, 0, 6, -1, 0)
+        homeService(1, 3, 6, 15, -1, 0)
+        homeService(3, 0, 8, 16, -1, 0)
+        homeService(3, 0, 9, 17, 0, 1)
+        homeService(2, 1, 7, 15, 1, 1)
+        homeWork(3, 1, 5)
+        homeWork(5, 11, 13)
+        return
+    }
+    if id == 31 {
+        homeMap(23, 36, 3, 3, 0)
+        homeService(0, 2, 0, 7, -1, 0)
+        homeService(0, 3, 1, 11, -1, 0)
+        homeService(0, 2, 2, 9, -1, 0)
+        homeService(2, 1, 9, 18, -1, 0)
+        homeService(2, 1, 11, 21, 0, 2)
+        homeService(3, 1, 10, 17, 1, 2)
+        homeWork(4, 2, 7)
+        homeWork(12, 14, 16)
+        return
+    }
+    if id == 32 {
+        homeMap(15, 18, 3, 3, 0)
+        homeService(2, 0, 0, 8, -1, 0)
+        homeService(2, 0, 0, 7, -1, 0)
+        homeService(2, 0, 4, 11, -1, 0)
+        homeService(1, 2, 2, 10, -1, 0)
+        homeService(0, 3, 8, 16, 0, 2)
+        homeService(0, 3, 9, 19, 1, 2)
+        homeWork(3, 11, 14)
+        return
+    }
+    if id == 33 {
+        homeMap(29, 129, 2, 3, 0)
+        homeService(3, 1, 0, 7, -1, 0)
+        homeService(2, 1, 1, 11, -1, 0)
+        homeService(2, 1, 5, 15, -1, 0)
+        homeService(3, 1, 9, 15, -1, 0)
+        homeService(1, 2, 9, 18, 0, 1)
+        homeService(1, 2, 11, 19, 1, 2)
+        homeWork(9, 1, 6)
+        homeWork(8, 2, 4)
+        return
+    }
+    if id == 34 {
+        homeMap(30, 24, 9, 3, 2)
+        homeService(2, 0, 0, 9, -1, 0)
+        homeService(3, 0, 2, 11, -1, 0)
+        homeService(1, 2, 0, 9, -1, 0)
+        homeService(3, 1, 2, 9, -1, 0)
+        homeService(0, 2, 9, 17, 0, 3)
+        homeService(0, 3, 13, 22, 1, 2)
+        homeWork(2, 14, 16)
+        return
+    }
+    if id == 35 {
+        homeMap(27, 96, 2, 3, 0)
+        homeService(3, 1, 0, 7, -1, 0)
+        homeService(1, 2, 1, 9, -1, 0)
+        homeService(2, 0, 5, 13, -1, 0)
+        homeService(3, 0, 6, 15, -1, 0)
+        homeService(1, 3, 7, 16, 0, 1)
+        homeService(2, 0, 8, 17, 1, 1)
+        homeWork(7, 2, 7)
+        homeWork(2, 12, 15)
+        return
+    }
+    if id == 36 {
+        homeMap(23, 33, 8, 3, 2)
+        homeService(1, 2, 0, 10, -1, 0)
+        homeService(1, 3, 0, 6, -1, 0)
+        homeService(1, 3, 6, 15, -1, 0)
+        homeService(2, 1, 9, 19, -1, 0)
+        homeService(2, 0, 10, 18, 0, 3)
+        homeService(3, 1, 8, 17, 1, 3)
+        homeWork(9, 9, 11)
+        return
+    }
+    if id == 37 {
+        homeMap(15, 65, 3, 3, 0)
+        homeService(2, 0, 0, 7, -1, 0)
+        homeService(0, 3, 0, 8, -1, 0)
+        homeService(0, 3, 0, 7, -1, 0)
+        homeService(2, 0, 10, 18, -1, 0)
+        homeService(0, 2, 7, 15, 0, 2)
+        homeService(3, 0, 9, 18, 1, 2)
+        homeWork(8, 1, 6)
+        homeWork(3, 2, 5)
+        return
+    }
+    if id == 38 {
+        homeMap(29, 132, 8, 3, 0)
+        homeService(2, 1, 0, 8, -1, 0)
+        homeService(2, 1, 0, 10, -1, 0)
+        homeService(1, 2, 3, 11, -1, 0)
+        homeService(3, 1, 6, 12, -1, 0)
+        homeService(1, 3, 9, 17, 0, 2)
+        homeService(1, 2, 12, 22, 1, 2)
+        homeWork(12, 13, 15)
+        return
+    }
+    if id == 39 {
+        homeMap(30, 66, 7, 3, 2)
+        homeService(2, 0, 0, 7, -1, 0)
+        homeService(1, 3, 1, 8, -1, 0)
+        homeService(3, 0, 4, 14, -1, 0)
+        homeService(0, 2, 10, 19, -1, 0)
+        homeService(0, 2, 10, 18, 0, 3)
+        homeService(3, 1, 10, 18, 1, 1)
+        homeService(0, 3, 14, 23, 2, 3)
+        homeWork(8, 1, 6)
+        homeWork(7, 18, 21)
+        return
+    }
+    if id == 40 {
+        homeMap(27, 17, 3, 3, 2)
+        homeService(0, 2, 0, 7, -1, 0)
+        homeService(3, 1, 0, 8, -1, 0)
+        homeService(2, 0, 8, 14, -1, 0)
+        homeService(0, 2, 11, 19, -1, 0)
+        homeService(2, 1, 11, 21, 0, 3)
+        homeService(1, 3, 11, 18, 1, 3)
+        homeService(0, 2, 16, 24, 2, 3)
+        homeWork(2, 1, 6)
+        homeWork(8, 20, 22)
+        return
+    }
+    if id == 41 {
+        homeMap(31, 130, 3, 3, 0)
+        homeService(1, 3, 0, 7, -1, 0)
+        homeService(2, 1, 2, 11, -1, 0)
+        homeService(0, 2, 8, 14, -1, 0)
+        homeService(3, 1, 11, 18, -1, 0)
+        homeService(3, 1, 9, 17, 0, 2)
+        homeService(1, 2, 13, 21, 1, 2)
+        homeService(2, 0, 17, 24, 2, 1)
+        homeWork(3, 1, 6)
+        homeWork(8, 3, 5)
+        return
+    }
+    if id == 42 {
+        homeMap(31, 20, 6, 3, 2)
+        homeService(3, 1, 0, 8, -1, 0)
+        homeService(3, 1, 0, 8, -1, 0)
+        homeService(3, 1, 1, 8, -1, 0)
+        homeService(0, 3, 9, 17, -1, 0)
+        homeService(1, 2, 8, 16, 0, 1)
+        homeService(1, 3, 8, 16, 1, 3)
+        homeService(1, 2, 10, 19, 2, 1)
+        homeWork(8, 16, 18)
+        homeWork(12, 11, 13)
+        return
+    }
+    if id == 43 {
+        homeMap(31, 65, 9, 3, 0)
+        homeService(2, 0, 0, 7, -1, 0)
+        homeService(1, 2, 2, 9, -1, 0)
+        homeService(3, 0, 6, 14, -1, 0)
+        homeService(0, 2, 7, 14, -1, 0)
+        homeService(0, 2, 9, 16, 0, 1)
+        homeService(2, 0, 11, 20, 1, 1)
+        homeService(0, 2, 14, 21, 2, 1)
+        homeWork(8, 1, 6)
+        homeWork(12, 12, 14)
+        return
+    }
+    if id == 44 {
+        homeMap(31, 33, 7, 3, 2)
+        homeService(1, 2, 0, 9, -1, 0)
+        homeService(1, 3, 0, 8, -1, 0)
+        homeService(2, 0, 1, 8, -1, 0)
+        homeService(0, 3, 4, 13, -1, 0)
+        homeService(2, 1, 9, 19, 0, 3)
+        homeService(3, 1, 10, 19, 1, 2)
+        homeService(0, 3, 9, 17, 2, 2)
+        homeWork(9, 15, 17)
+        return
+    }
+    if id == 45 {
+        homeMap(31, 72, 3, 3, 0)
+        homeService(2, 0, 0, 7, -1, 0)
+        homeService(2, 1, 0, 10, -1, 0)
+        homeService(2, 1, 2, 12, -1, 0)
+        homeService(0, 3, 0, 9, -1, 0)
+        homeService(0, 2, 7, 16, 0, 2)
+        homeService(1, 2, 12, 21, 1, 2)
+        homeService(1, 3, 10, 19, 2, 2)
+        homeWork(8, 1, 6)
+        homeWork(6, 10, 12)
+        homeWork(2, 8, 10)
+        return
+    }
+    if id == 46 {
+        homeMap(31, 129, 3, 3, 2)
+        homeService(0, 2, 0, 7, -1, 0)
+        homeService(1, 3, 2, 10, -1, 0)
+        homeService(2, 0, 7, 15, -1, 0)
+        homeService(1, 2, 6, 16, -1, 0)
+        homeService(2, 1, 12, 20, 0, 3)
+        homeService(3, 0, 10, 20, 1, 3)
+        homeService(0, 3, 18, 27, 2, 2)
+        homeWork(2, 1, 6)
+        homeWork(9, 24, 26)
+        return
+    }
+    if id == 47 {
+        homeMap(31, 144, 5, 3, 2)
+        homeService(2, 0, 0, 7, -1, 0)
+        homeService(2, 0, 0, 9, -1, 0)
+        homeService(3, 0, 2, 10, -1, 0)
+        homeService(1, 2, 4, 11, -1, 0)
+        homeService(0, 3, 11, 20, 0, 2)
+        homeService(0, 2, 9, 17, 1, 2)
+        homeService(0, 2, 12, 21, 2, 2)
+        homeWork(2, 13, 15)
+        return
+    }
+    if id == 48 {
+        homeMap(31, 18, 3, 3, 2)
+        homeService(2, 0, 0, 7, -1, 0)
+        homeService(1, 3, 0, 9, -1, 0)
+        homeService(3, 0, 6, 16, -1, 0)
+        homeService(3, 0, 9, 19, -1, 0)
+        homeService(0, 2, 7, 14, 0, 1)
+        homeService(3, 0, 10, 18, 1, 3)
+        homeService(0, 3, 17, 25, 2, 2)
+        homeWork(6, 2, 7)
+        homeWork(12, 18, 20)
+        homeWork(9, 23, 25)
+        return
+    }
+    if id == 49 {
+        homeMap(31, 40, 4, 3, 2)
+        homeService(3, 1, 0, 7, -1, 0)
+        homeService(1, 2, 0, 7, -1, 0)
+        homeService(0, 3, 3, 11, -1, 0)
+        homeService(0, 3, 10, 18, -1, 0)
+        homeService(1, 3, 11, 18, 0, 3)
+        homeService(2, 0, 8, 17, 1, 2)
+        homeService(3, 0, 11, 19, 2, 1)
+        homeWork(7, 2, 7)
+        homeWork(9, 12, 14)
+        return
+    }
+    if id == 50 {
+        homeMap(31, 132, 2, 3, 2)
+        homeService(3, 1, 0, 7, -1, 0)
+        homeService(3, 0, 0, 10, -1, 0)
+        homeService(1, 3, 8, 16, -1, 0)
+        homeService(1, 2, 4, 13, -1, 0)
+        homeService(1, 3, 11, 18, 0, 3)
+        homeService(0, 3, 9, 19, 1, 1)
+        homeService(3, 0, 19, 27, 2, 2)
+        homeWork(9, 1, 6)
+        homeWork(7, 21, 23)
+        return
+    }
+}
+
+// The night express. Each hour is a short seeded timetable on the same track
+// and points as the day shift. Departures are spaced so the points are free
+// for a known moment between two trains. An hour can always be cleared.
+rng nightClock = xorshift32(1)
+rng nightOffer = xorshift32(1)
+
+field nightTrain[RUNS] { mail: bool, fast: bool }
+
+buffer nightPerk: int[6]
+buffer nightChoice: int[3]
+
+state nightSeed = 1
+state nightHour = 0
+state nightTwist = 0
+state nightHome = 0
+state nightBonus = 0
+state nightSeen = -1
+state nightCombo = 0
+state nightKeep = false
+state nightCorrect = false
+state nightSlack = 0.0
+
+// 0 clear, 1 fog hides the signs, 2 mail trains, 3 fast trains, 4 pairs
+fn twistFor(hour: int) -> int {
+    if hour <= 1 {
+        return 0
+    }
+    return 1 + (nightSeed / 7 + hour * 3 + hour / 5) % 4
+}
+
+// The seconds a dispatcher has between a tail and the next engine.
+pub fn nightReact(hour: int) -> real {
+    let base = max(.62, 1.75 - .11 * real(hour))
+    return base + .16 * real(nightPerk[5])
+}
+
+pub fn openNight(seed: int) {
+    nightSeed = max(1, seed)
+    nightHour = 0
+    nightHome = 0
+    nightCombo = 0
+    for i in 0..6 {
+        nightPerk[i] = 0
+    }
+    misses, score = 0, 0
+}
+
+pub fn nextHour() {
+    nightHour += 1
+    let keptMisses = misses
+    let keptScore = score
+    let keptStreak = nightCombo
+    init(0)
+    misses = keptMisses
+    score = keptScore
+    streak = keptStreak
+    rescue = min(4, 1 + nightPerk[0])
+    nightSeen = -1
+    nightKeep = nightPerk[4] > 0
+    nightTwist = twistFor(nightHour)
+    nightClock.seed((nightSeed ^ nightHour * 7919) | 1)
+    let count = min(RUNS, 6 + nightHour)
+    let react = nightReact(nightHour)
+    nightSlack = react
+    let pace = min(1.35, .085 * real(nightHour))
+    seats = 0
+    transfers = 0
+    moved = RUNS - count
+    var clearA = 0.0
+    var clearB = 0.0
+    var leave = 0.0
+    var prior = -1
+    each t in train {
+        let i = t.index
+        nightTrain[i].mail = false
+        nightTrain[i].fast = false
+        t.riders = 0
+        t.s = 0.0
+        t.active = false
+        if i >= count {
+            t.done = true
+            t.delay = 9999.0
+            continue
+        }
+        t.target = nightClock.next() >>> 1
+        t.target = t.target % 3
+        // Three trains in a row to one town ask nothing of the dispatcher.
+        if i > 1 && t.target == prior && train[i - 2].target == prior {
+            t.target = (t.target + 1) % 3
+        }
+        prior = t.target
+        let roll = (nightClock.next() >>> 1) % 100
+        nightTrain[i].mail = roll < (nightTwist == 2 ? 45 : 9)
+        nightTrain[i].fast = roll >= 100 - (nightTwist == 3 ? 45 : 0)
+        t.speed = 1.62 + pace + real(roll % 10) * .018
+        if nightTrain[i].fast {
+            t.speed *= 1.28
+        }
+        // The stop on the platform delays every train by the same time.
+        let toA = 9.0 / t.speed + .5
+        let toB = 18.0 / t.speed + .5
+        // A fast train can catch the one ahead, so its hour is spaced wider.
+        let tight = nightTwist == 4 && i % 2 == 1 ? react * .75 :
+        nightTwist == 3 ? react * 1.3 : react
+        leave = max(leave, clearA + tight - toA)
+        if t.target != 0 {
+            leave = max(leave, clearB + tight - toB)
+        }
+        t.delay = max(0.0, leave)
+        clearA = t.delay + toA + TAIL / t.speed
+        if t.target != 0 {
+            clearB = t.delay + toB + TAIL / t.speed
+        }
+        // A tail also has to leave the portal.
+        leave = t.delay + 4.3 / t.speed + (nightTwist == 4 && i % 2 == 1 ? .9 : .2)
+        repeat 4 + (nightClock.next() >>> 1) % 4 + 3 * nightPerk[3] {
+            if seats < RUNS * 14 && t.riders < 14 {
+                sell(i, t.target)
+            }
+        }
+    }
+    train[0].active = true
+    train[0].s = 3.2
+    train[0].delay = 0.0
+    timetable()
+}
+
+pub fn nightTick(dt: real) {
+    let before = misses
+    let combo = streak
+    tick(dt)
+    if last == nightSeen || last < 0 {
+        nightCombo = streak
+        return
+    }
+    nightSeen = last
+    nightCorrect = misses == before
+    nightBonus = 0
+    if nightCorrect {
+        nightHome += 1
+        if nightTrain[last].mail {
+            nightBonus = award
+            score += award
+        }
+    } else if nightKeep {
+        nightKeep = false
+        streak = combo
+    }
+    nightCombo = streak
+}
+
+// Three different offers for the break after an hour. A repair is offered
+// only when a mistake was made.
+pub fn nightBreak() {
+    nightOffer.seed((nightSeed ^ nightHour * 104729) | 1)
+    var n = 0
+    repeat 80 {
+        if n < 3 {
+            let k = (nightOffer.next() >>> 1) % 6
+            let full = k == 0 && nightPerk[0] >= 3 || k == 2 && nightPerk[2] > 0 ||
+                k == 4 && nightPerk[4] > 0 || k == 3 && nightPerk[3] >= 3 ||
+                k == 5 && nightPerk[5] >= 4 || k == 1 && misses == 0
+            var used = false
+            for j in 0..n {
+                if nightChoice[j] == k {
+                    used = true
+                }
+            }
+            if !full && !used {
+                nightChoice[n] = k
+                n += 1
+            }
+        }
+    }
+}
+
+pub fn nightTake(slot: int) -> bool {
+    guard phase == 2 && slot >= 0 && slot < 3 else {
+        return false
+    }
+    let k = nightChoice[slot]
+    if k == 1 {
+        misses = max(0, misses - 1)
+    }
+    nightPerk[k] += 1
+    return true
+}
+
+// A dispatcher who sets the right route after a delay. The delay is what a
+// person needs to see a freed switch. The view uses the score as a yardstick.
+state handA = 0.0
+state handB = 0.0
+
+pub fn nightPilot(delay: real) {
+    let a = nextTrain(0)
+    let b = nextTrain(1)
+    handA = busyA ? delay : handA - 1.0 / 60.0
+    handB = busyB ? delay : handB - 1.0 / 60.0
+    if a >= 0 && handA <= 0.0 && west != (train[a].target == 0) {
+        flip(0)
+    }
+    if b >= 0 && handB <= 0.0 && train[b].target != 0 &&
+        east != (train[b].target == 2) {
+        flip(1)
+    }
+}
+
+pub fn nightRun(seed: int, hours: int, delay: real) -> int {
+    openNight(seed)
+    for h in 0..hours {
+        nextHour()
+        handA, handB = 0.0, 0.0
+        start()
+        repeat 18000 {
+            if phase != 1 {
+                break
+            }
+            nightPilot(delay)
+            nightTick(1.0 / 60.0)
+        }
+        if phase != 2 {
+            return -1
+        }
+    }
+    return score
+}
+
+test "a steady dispatcher clears the first night hours without a mistake" {
+    let points = nightRun(7717, 3, .3)
+    assert points > 0
+    assert misses == 0 && nightHome == 7 + 8 + 9
+}

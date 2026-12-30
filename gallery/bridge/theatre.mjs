@@ -1,6 +1,7 @@
 import { circle, clamp, glow, line, mix, rect, shape, tau } from '../paint.mjs'
 import { valley } from './valley.mjs'
 import { train } from './train.mjs'
+import { breeze } from './breeze.mjs'
 
 const ink = '#1c3440',
   paper = '#fff6d8',
@@ -179,16 +180,21 @@ export function theatre(app) {
     pan = 0
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
-  function resize() {
+  function resize(close = false) {
     const { px: w, py: h, ratio } = app
-    const level = get('level'),
+    const level = get('valley'),
+      twin = !!get('paired'),
       spans = get('spans'),
       nodes = get('nodes'),
       cars = get('cars')
-    const unit = Math.min(w / (spans + (cars === 2 ? 3.73 : 3.34)), h / 5.45)
+    const unit = close
+      ? Math.min(w / (spans + 1.31), Math.max(1, h - 112) / 3.52)
+      : twin
+        ? Math.min(w / (spans + (cars === 2 ? 5.8 : 3.85)), h / 6.55)
+        : Math.min(w / (spans + (cars === 2 ? 3.73 : 3.34)), h / 5.45)
     const left = (w - spans * unit) * 0.5
-    const maxPan = Math.max(0, (cars === 2 ? 2.71 : 1.75) * unit - left)
-    const y = h * (w < h ? 0.535 : 0.51)
+    const maxPan = twin || close ? 0 : Math.max(0, (cars === 2 ? 2.71 : 1.75) * unit - left)
+    const y = h * (twin ? 0.555 : w < h ? 0.535 : 0.51)
     const water = Math.min(h * 0.88, Math.max(y + 1.62 * unit, h * 0.674))
     layout = { w, h, ratio, unit, left, y, water, maxPan, spans, cars, level, nodes }
     world = valley(app, layout)
@@ -232,7 +238,8 @@ export function theatre(app) {
   function braces(running) {
     const u = layout.unit
     for (let i = 0; i < get('beams'); i++) {
-      const [a0, b0] = pair(i)
+      const [a0, end] = pair(i)
+      const b0 = running ? end : at(a0, end, wind.grow(i, app.time))
       const k = a['beam.joint'][i]
       const stress = running ? a['p2Link.stress'][k] : 0
       const cut = running && !a['p2Link.active'][k]
@@ -242,15 +249,16 @@ export function theatre(app) {
       } else flatSpan(g, a0, b0, u, stress, cut, false)
     }
   }
-  function rails(running) {
+  function rails(running, far = false) {
     const { unit: u, spans } = layout
-    flatSpan(g, pos(-7, 0), pos(0, 0), u, 0, false, true)
-    flatSpan(g, pos(spans, 0), pos(spans + 7, 0), u, 0, false, true)
+    const bank = get('paired') ? Math.ceil(layout.w / u) : 7
+    flatSpan(g, pos(-bank, 0), pos(0, 0), u, 0, false, true)
+    flatSpan(g, pos(spans, 0), pos(spans + bank, 0), u, 0, false, true)
     for (let i = 0; i < spans; i++) {
       const stress = running ? a['p2Link.stress'][i] : 0
       flatSpan(g, dot(i), dot(i + 1), u, stress, running && !a['p2Link.active'][i], true)
     }
-    if (running) {
+    if (running && !far) {
       for (let i = 0; i < get('nodes'); i++) {
         if (!a['peg.connected'][i] && !a['peg.fixed'][i]) continue
         const fixed = !!a['peg.fixed'][i]
@@ -259,6 +267,76 @@ export function theatre(app) {
         circle(g, ...point(i), radius * 0.35, ink)
       }
     }
+  }
+  // The two tracks sit side by side. A fixed oblique projection offsets
+  // the far lane. Both sets of wheels follow the same deflecting deck.
+  function farLane(running, t) {
+    const { w, unit: u, spans, level } = layout
+    const dx = -0.1 * u,
+      dy = -0.985 * u
+    const sent = !!get('sent')
+    g.save()
+    // Stiff approaches carry the rear track over the waiting platforms.
+    for (const side of [-1, 1]) {
+      const [edge, y] = pos(side < 0 ? 0 : spans, 0)
+      for (let d = 0; d < w * 0.5 + u; d += 2.25 * u) {
+        const x = edge + side * d
+        const base = x + dx
+        rect(g, base - 0.043 * u, y + dy, 0.086 * u, -dy, '#6a4d3e', 0, ink, 0.015 * u)
+        for (const slope of [-1, 1])
+          line(
+            g,
+            [
+              [base, y + dy * 0.48],
+              [base + slope * u * 0.42, y + dy],
+            ],
+            '#69493a',
+            u * 0.057,
+          )
+        rect(g, base - 0.12 * u, y + dy, 0.24 * u, u * 0.14, '#dcac6e', 0, ink, 0.02 * u)
+      }
+    }
+    for (let k = 0; k <= spans; k++) {
+      const [x, y] = dot(k)
+      line(
+        g,
+        [
+          [x, y],
+          [x + dx, y + dy],
+        ],
+        '#162e3996',
+        Math.max(1.7, u * 0.052),
+      )
+      line(
+        g,
+        [
+          [x, y],
+          [x + dx, y + dy],
+        ],
+        '#e4b66e',
+        Math.max(0.7, u * 0.018),
+      )
+    }
+    g.translate(dx, dy)
+    rails(running, true)
+    const points = Array.from({ length: 2 * get('returnCars') }, (_, i) => {
+      const [x, y] = sent ? point(a.returnAxle[i]) : pos(spans + 0.48 + i * 0.63, 0.2)
+      return [w - x, y]
+    })
+    const rotation = sent ? (spans + 0.48 - a['p2Point.x'][a.returnAxle[0]]) / 0.155 : 0
+    g.save()
+    g.translate(w, 0)
+    g.scale(-1, 1)
+    train(g, points, u, rotation, level, t, sent && !get('blueClear'), !!get('failure'), true)
+    g.restore()
+    const [post, lineY] = pos(spans + 0.18, 0)
+    const top = lineY - 0.8 * u
+    rect(g, post - 0.034 * u, top, 0.068 * u, 0.8 * u, ink)
+    rect(g, post - 0.115 * u, top - 0.12 * u, 0.23 * u, 0.33 * u, ink, 0.07 * u)
+    const light = sent ? '#91f7ad' : '#ff623f'
+    glow(g, post, top + 0.036 * u, u * 0.26, light + 'bb')
+    circle(g, post, top + 0.035 * u, Math.max(2.4, 0.076 * u), light)
+    g.restore()
   }
   function indication(from, to, kind, bad, clock) {
     if (!to) return
@@ -300,6 +378,13 @@ export function theatre(app) {
       g.restore()
     }
   }
+  const wind = breeze(app, {
+    get layout() {
+      return layout
+    },
+    pair,
+    point,
+  })
   function draw(clock, state) {
     if (!layout) return
     const { w, h, ratio, unit: u, level, maxPan, spans, cars } = layout
@@ -309,19 +394,24 @@ export function theatre(app) {
       ? clamp((a['p2Point.x'][a.axle[0]] + 0.48) / (spans + 0.81 + (cars * 2 - 1) * 0.63))
       : 0
     pan = maxPan * (1 - progress * 2)
+    // The valley keeps its own time. The trains follow the recording.
     const t = running ? tick / 120 : still ? 0 : clock
+    const breath = still ? 0 : clock
+    wind.frame(clock, state)
     g.save()
     g.setTransform(ratio, 0, 0, ratio, 0, 0)
-    world.paint(g, pan, t)
+    g.translate(wind.shake.x, wind.shake.y)
+    world.paint(g, pan, breath)
     g.lineJoin = 'round'
     g.lineCap = 'round'
     braces(running)
+    if (get('paired')) farLane(running, t)
     rails(running)
     const wheels = Array.from({ length: cars * 2 }, (_, i) =>
       running ? point(a.axle[i]) : pos(-0.48 - i * 0.63, 0.2),
     )
     const spin = running ? (a['p2Point.x'][a.axle[0]] + 0.48) / 0.155 : 0
-    train(g, wheels, u, spin, level, t, running, !!get('failure'))
+    train(g, wheels, u, spin, level, t, running && !get('redClear'), !!get('failure'))
     if (!running) highlight(state, clock)
     let focus
     if (running) {
@@ -361,7 +451,7 @@ export function theatre(app) {
       }
     }
     if (!still && get('status') === 3 && clock - state.wonAt < 2.5) mission(clock - state.wonAt)
-    world.finish(g)
+    world.finish(g, breath)
     g.restore()
   }
   return {
@@ -370,6 +460,9 @@ export function theatre(app) {
     nearest,
     member,
     draw,
+    get quiet() {
+      return still && wind.quiet
+    },
     get layout() {
       return layout
     },

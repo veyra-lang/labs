@@ -1,5 +1,6 @@
 // Distances, cooldowns and health advance in fixed 1/60 s ticks.
 field stop[9] { x: real, y: real, start: real }
+field river[3] { x: real, y: real, start: real }
 field post[10] {
     x: real,
     y: real,
@@ -21,7 +22,8 @@ field thief[36] {
     burn: int,
     speed: real,
     parcels: int,
-    hidden: bool
+    hidden: bool,
+    skater: bool
 }
 // Eight letters can be in the depot, on a raider, in a dropped bag,
 // or beyond the map. A bag slot is needed only for a non-empty bag.
@@ -42,6 +44,70 @@ state loose = 0
 state lost = 0
 state rescued = 0
 state planned = 1
+
+// In River Run the river freezes for part of each wave. A carrier commits
+// to the escape route at the cabin and keeps that route during the thaw.
+state winter = false
+state season = 0
+state crossings = 0
+state intercepted = 0
+state sled = -1
+state rides = 0
+state reserve = 1
+state origin = -1
+state destination = -1
+state travel = 0
+
+pub fn forecast() -> int = min(6, phase == 0 ? wave + 1 : wave)
+
+pub fn freezeAt() -> int {
+    let n = forecast()
+    return (n == 1 ? 5 : n == 2 ? 8 : n == 3 ? 7 : n == 4 ? 10 : n == 5 ? 5 : 9) * 60
+}
+
+pub fn thawAt() -> int = freezeAt() + (forecast() % 2 == 0 ? 11 : 9) * 60
+
+pub fn frozen() -> bool = winter && season >= freezeAt() && season < thawAt()
+
+pub fn weather() -> int {
+    if !winter || season >= thawAt() {
+        return 0
+    }
+    return frozen() ? -(thawAt() - season + 59) / 60 : (freezeAt() - season + 59) / 60
+}
+
+pub fn onRiver() -> int {
+    var total = 0
+    each t in thief {
+        if t.skater {
+            total += t.parcels
+        }
+    }
+    return total
+}
+
+// After thaw a runner may finish crossing the ice ahead of it. Runners
+// arriving later at the cabin must take the road instead.
+pub fn iceLeft() -> real {
+    if frozen() {
+        return river[2].start
+    }
+    var edge = 0.0
+    each t in thief {
+        if t.skater && t.parcels > 0 {
+            edge = max(edge, t.d)
+        }
+    }
+    return edge
+}
+
+pub fn route(icy: bool) -> bool {
+    if wave != 0 || phase != 0 || sled >= 0 {
+        return false
+    }
+    winter = icy
+    return true
+}
 
 fn bend(i: int, x: real, y: real) {
     stop[i].x = x
@@ -67,6 +133,15 @@ pub fn init() {
     bend(6, 9, 2)
     bend(7, 13, 2)
     bend(8, 13, 6)
+    river[0].x = 7
+    river[0].y = 0
+    river[0].start = 0
+    river[1].x = 7
+    river[1].y = 6
+    river[1].start = 6
+    river[2].x = stop[8].x
+    river[2].y = stop[8].y
+    river[2].start = 12
     slot(0, 3, 3)
     slot(1, 6, 3)
     slot(2, 4, 6)
@@ -87,6 +162,7 @@ pub fn init() {
         t.life = 0
         t.parcels = 0
         t.hidden = false
+        t.skater = false
     }
     each b in bag {
         b.count = 0
@@ -104,6 +180,12 @@ pub fn init() {
     waiting = 0
     active = 0
     elapsed = 0
+    winter = false
+    season = 0
+    crossings, intercepted = 0, 0
+    sled, rides = -1, 0
+    origin, destination = -1, -1
+    reserve, travel = 1, 0
 }
 
 pub fn choose(k: int) {
@@ -122,14 +204,69 @@ pub fn reach(kind: int, level: int = 1) -> real =
     2.49 + .22 * real(level) + (kind == 1 ? .25 : 0.0)
 
 pub fn radius(k: int) -> real {
+    if sled >= 0 && post[k].kind == 0 {
+        return reach(post[sled].kind, post[sled].level)
+    }
     if post[k].kind == 0 {
         return reach(planned)
     }
     return reach(post[k].kind, post[k].level)
 }
 
+// While previewing a relocation the entire simulation is held, including
+// cooldowns. No resource changes hands until an empty plot is confirmed.
+pub fn canHaul() -> bool {
+    if !winter || sled >= 0 || reserve == 0 || phase < 0 ||
+        phase > 1 || post[selected].kind == 0 {
+        return false
+    }
+    each p in post {
+        if p.kind == 0 {
+            return true
+        }
+    }
+    return false
+}
+
+pub fn hail() -> bool {
+    guard canHaul() else {
+        return false
+    }
+    sled = selected
+    return true
+}
+
+pub fn cancel() {
+    if sled >= 0 {
+        selected = sled
+        sled = -1
+    }
+}
+
+pub fn relocate() -> bool {
+    guard sled >= 0 && sled != selected && post[selected].kind == 0 else {
+        return false
+    }
+    origin = sled
+    destination = selected
+    post[destination].kind = post[origin].kind
+    post[destination].level = post[origin].level
+    post[destination].flash = 0
+    // A move cannot reset a weapon to fire faster than its normal cadence.
+    travel = phase == 1 ? 45 : 0
+    post[destination].wait = max(post[origin].wait, travel)
+    post[origin].kind = 0
+    post[origin].level = 0
+    post[origin].wait = 0
+    post[origin].flash = 0
+    sled = -1
+    rides += 1
+    reserve -= 1
+    return true
+}
+
 pub fn build(kind: int) -> bool {
-    guard kind > 0 && kind <= 3 && post[selected].kind == 0 &&
+    guard sled < 0 && kind > 0 && kind <= 3 && post[selected].kind == 0 &&
         phase >= 0 && phase <= 1 else {
         return false
     }
@@ -146,7 +283,8 @@ pub fn build(kind: int) -> bool {
 
 pub fn upgrade() -> bool {
     let l = post[selected].level
-    guard l > 0 && l < 3 && coins >= cost() && phase >= 0 && phase <= 1 else {
+    guard sled < 0 && l > 0 && l < 3 && coins >= cost() && phase >= 0 && phase <= 1 &&
+        (travel == 0 || destination != selected) else {
         return false
     }
     coins -= cost()
@@ -164,7 +302,8 @@ pub fn refund() -> int {
 }
 
 pub fn sell() {
-    if post[selected].kind == 0 || phase < 0 || phase > 1 {
+    if sled >= 0 || post[selected].kind == 0 || phase < 0 || phase > 1 ||
+        travel > 0 && destination == selected {
         return
     }
     coins += refund()
@@ -174,7 +313,7 @@ pub fn sell() {
 }
 
 pub fn start() {
-    if phase != 0 {
+    if phase != 0 || sled >= 0 {
         return
     }
     phase = 1
@@ -196,9 +335,11 @@ fn spawn() {
         t.enemy = kind
         t.d = 0.0
         t.parcels = 0
-        // Every other wave, a snow fox uses the side gate. It cannot
-        // be targeted before it takes its bag and joins the return lane.
-        t.hidden = waiting == 3 && wave % 2 == 1
+        // A snow fox slips past the gates until it leaves the cabin.
+        // On the river map extra couriers arrive in the later waves.
+        t.skater = false
+        t.hidden = winter ? waiting == 3 || wave >= 3 && waiting == 6 ||
+            wave >= 5 && waiting == 9 : waiting == 3 && wave % 2 == 1
         if t.hidden {
             t.d = stop[7].start
             t.enemy = 1
@@ -219,11 +360,14 @@ fn finishWave() {
     if waiting + active != 0 {
         return
     }
+    travel = 0
     if loose > 0 {
         phase = 3
         return
     }
     phase = wave == 6 ? 2 : 0
+    reserve = 1
+    season = 0
     coins += 28
     each p in post {
         p.flash = 0
@@ -231,7 +375,7 @@ fn finishWave() {
 }
 
 pub fn recover(i: int) -> bool {
-    if phase != 1 && phase != 3 || i < 0 || i >= 8 || bag[i].count == 0 {
+    if sled >= 0 || phase != 1 && phase != 3 || i < 0 || i >= 8 || bag[i].count == 0 {
         return false
     }
     letters += bag[i].count
@@ -266,6 +410,9 @@ fn hurt(j: int, power: int) {
     thief[j].burn = 5
     if thief[j].life <= 0 {
         if thief[j].parcels > 0 {
+            if thief[j].skater {
+                intercepted += thief[j].parcels
+            }
             dropBag(j)
         }
         active -= 1
@@ -275,10 +422,14 @@ fn hurt(j: int, power: int) {
 }
 
 pub fn tick() {
-    guard phase == 1 else {
+    guard phase == 1 && sled < 0 else {
         return
     }
     elapsed += 1
+    if winter {
+        season += 1
+        travel = max(0, travel - 1)
+    }
     until -= 1
     if until <= 0 && waiting > 0 {
         spawn()
@@ -314,6 +465,18 @@ pub fn tick() {
             }
             letters -= t.parcels
             stolen += t.parcels
+            if frozen() {
+                crossings += t.parcels
+                t.skater = true
+                t.d = river[2].start
+            }
+        }
+        if t.skater {
+            let leg = t.d < river[1].start ? 0 : 1
+            let f = (t.d - river[leg].start) / (river[leg + 1].start - river[leg].start)
+            t.x = mix(river[leg].x, river[leg + 1].x, f)
+            t.y = mix(river[leg].y, river[leg + 1].y, f)
+            continue
         }
         var k = 1
         while k < 8 && t.d >= stop[k].start {
@@ -392,4 +555,45 @@ test "sell returns three quarters, no duplicate sale" {
     sell()
     sell()
     assert coins == 115
+}
+
+test "a sled previews a tower without duplicating, selling or firing it" {
+    init()
+    assert build(3)
+    assert !hail()
+    assert route(true)
+    assert upgrade()
+    let left = coins
+    start()
+    assert !route(false)
+    assert hail()
+    tick()
+    assert elapsed == 0
+    sell()
+    assert post[0].kind == 3 && !upgrade()
+    choose(7)
+    assert radius(7) == radius(0)
+    assert !build(1)
+    assert relocate() && !relocate()
+    assert post[0].kind == 0 && post[7].kind == 3 && post[7].level == 2
+    assert post[7].wait == 45 && coins == left
+    assert !hail()
+}
+
+test "the shortcut starts at the same cabin, with no jump on thaw" {
+    init()
+    assert route(true)
+    start()
+    season = thawAt() - 2
+    waiting = 0
+    active = 1
+    thief[0].life = 20
+    thief[0].d = stop[8].start
+    thief[0].speed = 2.0
+    tick()
+    assert thief[0].skater && thief[0].parcels == 1
+    assert thief[0].x == stop[8].x && thief[0].y == stop[8].y
+    tick()
+    assert !frozen() && thief[0].skater
+    assert thief[0].x < stop[8].x && thief[0].y == stop[8].y
 }

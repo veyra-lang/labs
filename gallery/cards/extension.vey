@@ -1,0 +1,139 @@
+// The Long reign: rulers come one after another and your wounds stay. Each
+// fallen ruler leaves one gift. The deal, the laws and the cards keep the
+// rules of the court above.
+rng heirs = xorshift32(1)
+
+state reign = 0
+state rise = 0
+
+buffer gifts: int[3]
+
+fn heir(n: int) -> int = (heirs.next() >>> 1) % n
+
+fn sealedLaws() -> int =
+    int(inherited(1)) + int(inherited(2)) + int(inherited(3))
+
+fn nextRuler() {
+    trial = 1 + heir(1000)
+    act = reign % 3
+    begin()
+    rise = reign + reign * reign / 24
+    maxFoe += reign * 3 + reign * reign / 4
+    foe = maxFoe
+    if intent == 0 {
+        power += rise
+    }
+    actions()
+}
+
+pub fn reignOpen(number: int) {
+    campaign(1)
+    heirs.seed(max(1, number))
+    // No ruler is the last one.
+    finalDuel = 9
+    reign = 0
+    nextRuler()
+}
+
+// 0 health, 1 capacity, 2 damage, 3 to 10 customs, 11 to 13 oaths, 14 pardon.
+// One custom holds at a time. The third law can never be sealed, or the
+// royal ward would have no key.
+pub fn giftFits(kind: int) -> bool = match kind {
+    0 => hp + 6 <= cap,
+    1 => true,
+    2 => true,
+    11 => !inherited(1) && sealedLaws() < 2,
+    12 => !inherited(2) && sealedLaws() < 2,
+    13 => !inherited(3) && sealedLaws() < 2,
+    14 => sealedLaws() > 0,
+    _ => customOf(kind) > 0 && house != customOf(kind)
+}
+
+pub fn customOf(kind: int) -> int = match kind {
+    3 => 1,
+    4 => 2,
+    5 => 3,
+    6 => 4,
+    7 => 5,
+    8 => 6,
+    9 => 8,
+    10 => 10,
+    _ => 0
+}
+
+pub fn reignOffer() {
+    // One plain gift, one custom, one risk.
+    let a = heir(3)
+    gifts[0] = giftFits(a) ? a : 1
+    var b = 3 + heir(8)
+    if !giftFits(b) {
+        b = b == 10 ? 3 : b + 1
+    }
+    gifts[1] = b
+    var c = 11 + heir(4)
+    repeat 4 {
+        if !giftFits(c) {
+            c = c == 14 ? 11 : c + 1
+        }
+    }
+    gifts[2] = c
+}
+
+pub fn reignTake(slot: int) -> bool {
+    guard outcome == 1 && slot >= 0 && slot < 3 else {
+        return false
+    }
+    let kind = gifts[slot]
+    if kind == 0 {
+        hp = min(cap, hp + 16)
+    } else if kind == 1 {
+        cap += 6
+        hp = min(cap, hp + 8)
+    } else if kind == 2 {
+        extra += 1
+    } else if kind <= 10 {
+        house = customOf(kind)
+    } else if kind == 13 {
+        charter |= 8
+        cap += 8
+        hp = min(cap, hp + 8)
+    } else if kind <= 12 {
+        charter |= 1 << (kind - 10)
+        extra += 2
+    } else {
+        charter = 0
+        hp = min(cap, hp + 6)
+    }
+    reign += 1
+    nextRuler()
+    return true
+}
+
+pub fn reignEnd() {
+    finish()
+    if outcome == 0 && intent == 0 {
+        power += rise
+        actions()
+    }
+}
+
+// The daily court is one numbered challenge under one custom of the house.
+pub fn dailyCourt(number: int, custom: int) {
+    campaign(clamp(number, 1, 1000))
+    house = custom
+    begin()
+}
+
+test "a reign keeps wounds and always offers three lawful gifts" {
+    reignOpen(9)
+    assert reign == 0 && trial > 0 && foe == maxFoe
+    hp = 9
+    foe = 0
+    outcome = 1
+    reignOffer()
+    for i in 0..3 {
+        assert giftFits(gifts[i])
+    }
+    assert reignTake(1)
+    assert reign == 1 && act == 1 && hp == 9 && outcome == 0
+}

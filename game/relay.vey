@@ -1,0 +1,65 @@
+// Separate from the rolling game state. Rewinding never copies the path.
+// One start sample and up to 9,600 fixed 120 Hz inputs fit in 154 KiB.
+const CAPACITY = 9601
+
+field path[CAPACITY] { phase: real, x: real, y: real, roll: real }
+
+buffer made: int[24]
+
+state pathSize = 0
+state wx = .0
+state wy = .0
+state bank = .0
+state wingTime = .0
+state success = false
+
+pub fn append(progress: real, px: real, py: real, angle: real) -> bool {
+    guard pathSize < CAPACITY && progress >= .0 && progress <= 24.0 &&
+        (pathSize == 0 || progress >= path[pathSize - 1].phase) else {
+        return false
+    }
+    path[pathSize].x = px
+    path[pathSize].y = py
+    path[pathSize].roll = angle
+    path[pathSize].phase = progress
+    pathSize += 1
+    return true
+}
+
+pub fn locate(progress: real, gate: int) -> bool {
+    guard pathSize >= 2 && progress >= .0 && progress <= 24.0 &&
+        gate >= 0 && gate < 24 else {
+        return false
+    }
+    var low = 0
+    var high = pathSize - 1
+    while low + 1 < high {
+        let middle = (low + high) / 2
+        if path[middle].phase < progress {
+            low = middle
+        } else {
+            high = middle
+        }
+    }
+    let step = max(.0000001, path[high].phase - path[low].phase)
+    let t = sat((progress - path[low].phase) / step)
+    wx = mix(path[low].x, path[high].x, t)
+    wy = mix(path[low].y, path[high].y, t)
+    bank = mix(path[low].roll, path[high].roll, t)
+    wingTime = (real(low) + t) / 120.0
+    success = made[gate] > 0
+    return true
+}
+
+test "seeking either side of a gate keeps the same original result" {
+    assert !locate(.5, 0)
+    assert append(.0, 24.0, 33.0, .0)
+    assert append(1.0, 40.0, 51.0, .5)
+    assert append(2.0, 22.0, 22.0, .1)
+    assert !append(1.8, .0, .0, .0)
+    made[0] = 1
+    assert locate(.5, 0) && success && wx == 32.0 && wy == 42.0
+    assert locate(1.5, 1) && !success && wx == 31.0
+    assert locate(.5, 0) && success && bank == .25
+    assert !locate(-.1, 0) && !locate(.5, 24)
+}

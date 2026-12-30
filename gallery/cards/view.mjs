@@ -1,7 +1,11 @@
+import { campaign } from '../fable-campaign.mjs'
+import { royalBook, writStatus, colours, fronts } from './writs.mjs'
 import { council } from './council.mjs'
 import atlas from './woodcut.png'
 import { Campaign } from './record.mjs'
 import { challenges } from './challenges.mjs'
+import { longReign } from './reign.mjs'
+import { hall } from './hall.mjs'
 import {
   rect,
   circle,
@@ -20,7 +24,7 @@ const cream = '#f7e5b7',
   ink = '#1a1611',
   gold = '#d6ab5a',
   moss = '#304633'
-const fronts = ['Steel', 'Oak', 'Grail', 'Longbow', 'Borrow time', 'Edict']
+
 export default async function cards(app) {
   document.body.classList.add('crown')
   const { g, e, a, get, extra } = app
@@ -40,7 +44,9 @@ export default async function cards(app) {
       rand() < 0.5 ? '#815a2217' : '#0603022b',
     )
   const pattern = g.createPattern(back.canvas, 'repeat')
-  const game = new Campaign(app.vm)
+  const reign = longReign(app)
+  const game = reign ?? new Campaign(app.vm)
+  const room = hall(app)
   const history = game.history
   const cardNames = fronts
   const opponents = ['The Magistrate', 'The Stag Knight', 'The Old King']
@@ -73,13 +79,16 @@ export default async function cards(app) {
     'Health is full.',
     'The opponent is already stunned.',
     'Audience over.',
+    'The opening strike ignores your guard. Appeal or attack instead.',
   ]
   let cards = [],
     buttons = [],
     hover = -1,
     moment = -4
+  let writ = 0
   const book = council(app, laws, detail, commit)
-  const contest = challenges(app, game, cardNames, laws, refresh)
+  const contest = challenges(app, game, cardNames, laws, refresh, commit)
+  const status = () => (reign ? reign.status() : writ ? writStatus(app) : contest.update())
   const controls = new Map()
   const staging = new Set()
   function control(id, label, x, y, width, height, cb, available = true, index = -1) {
@@ -120,22 +129,36 @@ export default async function cards(app) {
   }
   function refresh() {
     book.close()
-    contest.update()
+    status()
     hover = -1
     moment = -4
+    room.fresh()
   }
   function reset() {
-    game.start(get('trial'))
+    if (reign) reign.start()
+    else if (writ) {
+      game.start()
+      e.summons(writ)
+    } else game.start(get('trial'), !!get('rivalry'))
     refresh()
   }
   function commit(...choice) {
+    const [kind, i] = choice
+    room.mark()
+    const id = kind === 'play' || kind === 'edict' ? a.hand[i] : -1,
+      box = cards.find(c => c.i === i)
     game.act(...choice)
-    contest.update()
+    if (kind === 'seal') room.fresh()
+    else room.act(kind, id, box)
+    status()
     hover = -1
     moment = app.time
   }
   function undo() {
-    if (game.undo()) refresh()
+    if (!game.undo()) return
+    status()
+    hover = -1
+    moment = -4
   }
   function choose(i) {
     const reason = e.reason(i)
@@ -149,9 +172,16 @@ export default async function cards(app) {
   function finish() {
     if (!get('outcome')) commit('finish')
   }
+  if (reign) {
+    reign.refresh = refresh
+    reign.retry = reset
+    reign.start()
+  }
   refresh()
   function bar(x, y, width, value, total) {
     rect(g, x, y, width, 8, '#080806', 0, '#846943')
+    const pale = Math.min(total, Math.max(value, room.shown.foe))
+    rect(g, x + 1, y + 1, ((width - 2) * pale) / total, 6, '#f4c99a')
     rect(g, x + 1, y + 1, ((width - 2) * value) / total, 6, rust)
     for (let i = 5; i < total; i += 5) rect(g, x + (width * i) / total, y, 1, 8, '#1d110a95')
   }
@@ -211,19 +241,38 @@ export default async function cards(app) {
       damage + ' + skip foe',
       'Choose law',
     ]
+    const due = live && (e.petition() & (1 << id)) !== 0
     if (!get('outcome')) {
       const label =
-        cardNames[id] + ' · ' + price + ' · ' + (ok ? details[id] : reasons[e.reason(i)])
+        (due ? 'Required · ' : '') +
+        cardNames[id] +
+        ' · ' +
+        price +
+        ' · ' +
+        (ok ? details[id] : reasons[e.reason(i)])
       control('hand-' + i, label, x, y, w, h, () => choose(i), ok, i)
     }
     const raise = hover === i && ok && !mobile ? 10 : 0
     y -= raise
     cards.push({ x, y, w, h, i })
     g.save()
+    const [slideX, slideY, seen] = room.deal(i, app.w)
+    if (seen <= 0) {
+      g.restore()
+      return
+    }
+    y += slideY + (ok ? room.lift(i) : 0)
+    x += slideX
     if (!live) g.globalAlpha = 0.21
     else if (!ok) g.globalAlpha = 0.71
     const paper = id === 5 ? '#e7bf73' : '#eddeb9'
+    if (ok) {
+      g.shadowColor = raise ? '#ffc86a' : '#000c'
+      g.shadowBlur = raise ? 26 : 14
+      g.shadowOffsetY = raise ? 4 : 7
+    }
     rect(g, x, y, w, h, paper, 4, raise ? whiteInk : ink, 2)
+    g.shadowColor = '#0000'
     rect(g, x + 5, y + 5, w - 10, h - 10, null, 1, '#766140', 1.25)
     const base = mobile ? 52 : legible(68, 45)
     const imageH = h - base - 12
@@ -251,6 +300,12 @@ export default async function cards(app) {
       '#432612',
       true,
     )
+    if (due) {
+      const cx = x + w - inset,
+        cy = y + inset
+      circle(g, cx, cy, token, '#63261b', '#eed099', 2)
+      txt(g, '★', cx, cy, mobile ? 17 : legible(21, 14), cream, 'center')
+    }
     if (!ok && live)
       line(
         g,
@@ -271,23 +326,56 @@ export default async function cards(app) {
     const m = phone ? 17 : compact ? Math.max((w - 1500) / 2, 17) : Math.max((w - 1180) / 2, 44),
       width = w - m * 2
     rect(g, 0, 0, w, h, pattern)
+    if (writ) rect(g, 0, 0, w, h, colours[Math.floor((writ - 1) / 10)])
+    room.room(g, t, w, h)
+    g.save()
+    g.translate(...room.offset())
     const n = get('act'),
       law = get('edict'),
       mood = get('intent'),
-      out = get('outcome')
+      out = reign && !reign.panel ? 0 : get('outcome')
     const sealed = laws.filter((_, i) => e.inherited(i)).join(' · ')
     const rule = n === 2 && !law ? 'Royal ward limits hits to 3 until a new edict.' : detail[law]
     const top = phone || compact ? 19 : 31
     const space = phone ? Math.min(177, h * 0.218) : Math.min(258, h * 0.345)
     const side = space
-    art(6 + n, m, top, side, side)
-    rect(g, m - 1, top - 1, side + 2, side + 2, null, 0, gold, 1)
-    rect(g, m + 5, top + 5, side - 10, side - 10, null, 0, '#efd59877', 1)
+    room.ruler(g, m, top, side, (px, py, size) => art(6 + n, px, py, size, size))
+    if (get('precedent') && !out) {
+      // A broken seal signals that the appeal succeeded.
+      const k = get('precedent')
+      const paid = get('appealed')
+      g.save()
+      g.translate(m + side * 0.79, top + side * 0.79)
+      g.rotate(-0.16)
+      const radius = side * 0.144
+      circle(g, 0, 0, radius, paid ? moss : '#7c2419', gold, 2)
+      circle(g, 0, 0, radius * 0.81, null, '#f3d288ba', 1)
+      if (paid)
+        line(
+          g,
+          [
+            [-radius * 0.43, 0],
+            [-radius * 0.12, radius * 0.29],
+            [radius * 0.44, -radius * 0.34],
+          ],
+          cream,
+          2.4,
+        )
+      else title(g, ['', 'I', 'II', 'III'][k], 0, 0, radius, cream, 'center')
+      g.restore()
+    }
     const x = m + side + (phone ? 14 : compact ? 24 : 39)
     const lx = m + width * (compact ? 0.58 : 0.67)
     mono(
       g,
-      'AUDIENCE   ' + ['I', 'II', 'III'][n] + '   /   III',
+      reign
+        ? reign.heading
+        : writ
+          ? 'AUDIENCE   ' +
+            (n - get('firstDuel') + 1) +
+            ' / ' +
+            (get('finalDuel') - get('firstDuel') + 1)
+          : 'AUDIENCE   ' + ['I', 'II', 'III'][n] + '   /   III',
       x,
       top + space * 0.12,
       phone ? 13 : legible(14, 10.5),
@@ -307,7 +395,9 @@ export default async function cards(app) {
     const intent = ['Attack', 'Guard', 'Heal'][mood]
     const incoming = e.incoming()
     const preview = get('skipped')
-      ? 'Stunned'
+      ? get('appealed')
+        ? 'Appeal upheld'
+        : 'Stunned'
       : incoming
         ? intent + ' ' + incoming
         : mood === 0
@@ -320,6 +410,7 @@ export default async function cards(app) {
               ? 'No healing allowed'
               : 'Health full'
     txt(g, 'Next · ' + preview, x, top + space * 0.855, phone ? 15 : legible(18, 12), '#ffb18b')
+    room.spots.law = phone ? [w / 2, top + space + 22] : [lx + 90, top + space * 0.4]
     if (!phone) {
       line(
         g,
@@ -361,14 +452,16 @@ export default async function cards(app) {
         )
     }
     const mid = top + space + (phone ? (sealed ? 61 : 45) : 29)
-    line(
-      g,
-      [
-        [m, mid],
-        [w - m, mid],
-      ],
-      '#85683e',
-    )
+    room.health(g, m, mid, width)
+    room.spots.me = [m + 90, mid + 20]
+    if (law)
+      room.seal(
+        g,
+        phone ? w - m - 30 : lx + Math.min(230, width * 0.27),
+        phone ? top + space + 20 : top + space * 0.38,
+        phone ? 20 : 34,
+        ['', 'I', 'II', 'III'][law],
+      )
     const unit = phone ? 15 : legible(19, 12)
     txt(
       g,
@@ -378,7 +471,7 @@ export default async function cards(app) {
       unit,
       cream,
     )
-    txt(g, 'Actions ' + get('points') + '/3', w - m, mid + 28, unit, gold, 'right')
+    txt(g, 'Actions ' + get('points') + '/' + e.allowance(), w - m, mid + 28, unit, gold, 'right')
     cards = []
     buttons = []
     const cy = mid + 56
@@ -421,6 +514,8 @@ export default async function cards(app) {
       mono(g, 'SPACE', lx, cy + 78, 14, gold)
       txt(g, 'End turn', lx, cy + 102, 13, '#c7af84')
     }
+    room.above(g, w, h, art)
+    g.restore()
     if (out) {
       staging.clear()
       g.fillStyle = '#100c09ed'
@@ -581,10 +676,14 @@ export default async function cards(app) {
     for (const [id, b] of controls) if (!staging.has(id)) b.hidden = true
     if (moment + 0.31 > t)
       rect(g, 0, 0, w, h, 'rgba(249,183,73,' + Math.max(0, (moment + 0.31 - t) * 0.24) + ')')
+    room.air.frame(1 / 60)
   }
-  return {
+  const player = {
     draw,
     reset,
+    update: dt => reign?.tick(dt),
+    result: () =>
+      reign ? null : get('outcome') === 2 ? ['won'] : get('outcome') < 0 ? ['lost'] : null,
 
     move(p) {
       hover = cards.findIndex(b => within(p, b.x, b.y, b.w, b.h))
@@ -603,7 +702,26 @@ export default async function cards(app) {
     key(k) {
       if (/^Digit[1-4]$/.test(k)) choose(+k.slice(-1) - 1)
       if (k === 'Space') finish()
+      if (k === 'KeyA' && !reign && e.canAppeal()) commit('appeal')
       if (k === 'KeyZ' && get('outcome') !== 2) undo()
     },
   }
+
+  if (reign) return player
+  return campaign(
+    app,
+    player,
+    royalBook(app, {
+      start(n) {
+        writ = n
+        reset()
+      },
+      outcome: () => e.crownResult(),
+      leave() {
+        writ = 0
+        game.start()
+        refresh()
+      },
+    }),
+  )
 }

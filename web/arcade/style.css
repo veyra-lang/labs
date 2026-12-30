@@ -1639,3 +1639,353 @@ body[data-panel='heroes'] .hero-tabs {
     padding: 8px;
   }
 }
+
+/* Last Call uses the existing pair controls and the top objective slot. */
+.panelBody .option.encore {
+  width: 100%;
+  min-height: 0;
+  background: linear-gradient(110deg, #792e5b, #55377e);
+}
+.option.encore b {
+  color: #ffe67c;
+}
+.option.encore small {
+  color: #fff3ed;
+}
+.encoreGo {
+  width: 100%;
+}
+.boss #goal {
+  overflow: hidden;
+  color: #fff1d2;
+  padding-bottom: 0.53em;
+}
+.boss #goal.operate {
+  color: #8dffff;
+}
+.boss #goal.vulnerable {
+  color: #ffe86c;
+}
+.boss #goal::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: var(--remaining, 0%);
+  height: 3px;
+  background: currentColor;
+}
+.boss #guide {
+  width: max-content;
+  white-space: nowrap;
+  pointer-events: none;
+  font-family: Display, sans-serif;
+  color: #211638;
+  border: 3px solid #211638;
+  box-shadow: 0 3px #2013388a;
+}
+.boss #guide.overhead {
+  background: #f6afff;
+}
+.boss #guide.incoming {
+  background: #351c33;
+  color: #ffbe72;
+}
+.boss #guide.underfoot {
+  background: #ffa455;
+}
+.boss .touchButton.use {
+  background: #52f7ff;
+}
+@media (max-aspect-ratio: 94/100) {
+  .boss #leftscore,
+  .boss #rightscore {
+    font-size: 10px;
+  }
+  .boss .scoreline .clock {
+    font-size: 14px;
+  }
+  .boss.mobile #guide {
+    bottom: auto;
+    top: calc(3% + 84px);
+  }
+  .boss .touchButton.use {
+    left: 40%;
+    bottom: 36%;
+  }
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  .boss .touchButton.use {
+    bottom: 21%;
+    left: 36%;
+  }
+  .boss #guide {
+    bottom: 7%;
+    font-size: 12px;
+  }
+}
+
+.sourceKit {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  color: #f8efd4;
+  font-weight: 800;
+  text-underline-offset: 0.2em;
+}
+.sourceKit:focus-visible {
+  outline: 2px solid #68f5e4;
+}
+
+/* Counter Run */
+.main-col .minor {
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.37em;
+}
+.minor .rushEntry {
+  padding: 0.54em 0.69em;
+  color: var(--ink);
+  text-shadow: none;
+  background: var(--gold);
+  font:
+    400 max(12px, calc(15 * var(--u)))/1.13 Display,
+    sans-serif;
+  box-shadow:
+    inset 0 3px #fff68d,
+    inset 0 -4px #f3983a;
+  clip-path: var(--cut);
+}
+.orderPanel .panel {
+  width: min(96vw, 555px);
+}
+.tickets {
+  display: grid;
+  gap: 12px;
+}
+.order-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: clamp(14px, 3.8vw, 22px);
+}
+.order-head strong {
+  color: var(--gold);
+}
+.order-step {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  align-items: center;
+  gap: 9px;
+  line-height: 1.32;
+  font-size: clamp(13px, 3vw, 16px);
+}
+.order-step b {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid #7366a2;
+}
+.activeStep b {
+  color: #15112f;
+  background: var(--gold);
+  border-color: #f8bc4e;
+}
+.pastStep {
+  color: var(--aqua);
+}
+.order-head span {
+  white-space: nowrap;
+  font-size: clamp(12px, 2.7vw, 15px);
+  color: var(--aqua);
+}
+.ticket-tabs,
+.ticket-numbers {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.ticket-tabs button,
+.ticket-numbers button {
+  color: #d5c9fa;
+  background: #423966;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 3px 1px;
+  min-width: 0;
+  min-height: 38px;
+  font:
+    400 clamp(10px, 2.7vw, 15px) Display,
+    sans-serif;
+}
+.ticket-numbers button {
+  min-height: 48px;
+  font-size: 18px;
+  color: #f4f3fe;
+  box-shadow: inset 0 -4px #15102a66;
+}
+.ticket-numbers button.later {
+  background: #2a2449;
+  color: #bbacd4;
+}
+.ticket-tabs button[aria-pressed='true'],
+.ticket-numbers button[aria-pressed='true'] {
+  background: var(--gold);
+  color: var(--ink);
+}
+.ticket-numbers button small {
+  font:
+    800 12px/1.1 Body,
+    sans-serif;
+  color: var(--gold);
+}
+.ticket-numbers button[aria-pressed='true'] small {
+  color: var(--ink);
+}
+.tickets button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+.ticket-detail {
+  padding: 12px;
+  background: #191634;
+  border-left: 4px solid var(--aqua);
+}
+.ticketLine {
+  display: block;
+  width: 100%;
+  margin: 1px auto 6px;
+}
+.ticketLine text {
+  font:
+    400 12px Display,
+    sans-serif;
+  fill: #fff3dc;
+  text-anchor: middle;
+}
+.tickets p {
+  margin: 6px 0 0;
+  font-size: clamp(13px, 3vw, 16px);
+  line-height: 1.42;
+  color: #ebe2fd;
+}
+.tickets p.ticketTip {
+  color: #bfb9e6;
+  font-size: 13px;
+  margin-top: 1px;
+}
+.shift .scoreline > :is(#leftscore, #rightscore) {
+  font:
+    400 clamp(17px, 2vw, 25px)/1 Display,
+    sans-serif;
+}
+.shift #goal {
+  font-size: clamp(13px, 1.3vw, 20px);
+}
+.shift #guide {
+  background: #17112edb;
+}
+.shift .radar small {
+  font-size: clamp(10px, 0.85vw, 14px);
+}
+@media (max-width: 730px), (max-height: 500px) {
+  .tickets {
+    gap: 7px;
+  }
+  .ticket-detail {
+    padding: 9px;
+  }
+  .ticket-tabs,
+  .ticket-numbers {
+    gap: 4px;
+  }
+  .ticket-numbers button {
+    font-size: 15px;
+    min-height: 42px;
+  }
+  .ticket-tabs button {
+    min-height: 34px;
+  }
+  .ticket-numbers button small {
+    font-size: 10px;
+  }
+  .tickets .btn {
+    font-size: 16px;
+    min-height: 43px;
+    height: 7vh;
+  }
+  .shift .scoreline > :is(#leftscore, #rightscore) {
+    font-size: 13px;
+  }
+  .shift #goal {
+    font-size: 12px;
+  }
+  .main-col .minor {
+    font-size: max(11px, calc(14 * var(--u)));
+  }
+}
+@media (max-aspect-ratio: 94/100) {
+  .shift.mobile #guide {
+    bottom: auto;
+    top: calc(3% + 82px);
+    max-width: 76vw;
+  }
+  .shift.mobile .touchButton.use {
+    left: 42%;
+    bottom: 29%;
+    background: var(--aqua);
+  }
+  .shift #goal {
+    max-width: 72vw;
+    text-align: center;
+    white-space: normal;
+  }
+  .minor .rushEntry {
+    min-height: 36px;
+  }
+}
+@media (max-width: 355px) {
+  .shift #goal {
+    max-width: 55vw;
+  }
+  .shift.mobile #guide {
+    top: calc(3% + 94px);
+  }
+  .shift .scoreline > :is(#leftscore, #rightscore) {
+    font-size: 11px;
+    padding: 0.2em 0.33em;
+  }
+}
+@media (max-height: 450px) and (orientation: landscape) {
+  .tickets {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .tickets > .order-head,
+  .ticket-numbers,
+  .ticket-tabs {
+    grid-column: 1/-1;
+  }
+  .ticket-detail,
+  .tickets .ticketTip {
+    grid-column: 1/-1;
+  }
+  .minor .rushEntry {
+    font-size: 10px;
+    padding: 0.63em;
+  }
+  .main-col .minor {
+    font-size: 10px;
+    gap: 4px;
+  }
+  .main-col .minor button {
+    white-space: normal;
+  }
+  .shift .scoreline > :is(#leftscore, #rightscore) {
+    font-size: 13px;
+  }
+}

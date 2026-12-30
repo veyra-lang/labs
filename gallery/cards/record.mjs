@@ -4,6 +4,8 @@ import { agrees, check, entries, integer, parse, regression } from '../recording
 // A share contains only a game number, named choices and a result.
 // Recompute the result before offering to compare or resume another run.
 const format = 'veyra.court.1'
+const rivals = 'veyra.court.rivals.1'
+const details = ['remembered', 'precedent', 'firstStrike', 'appeals', 'appealed']
 export const courtBytes = 96 * 1024
 export const courtLimit = 4096
 const observations = [
@@ -37,6 +39,10 @@ function command(vm, input) {
   const { exports: e, arrays: a } = vm
   entries(input, 3)
   const [kind, index, value] = input
+  if (kind === 'appeal') {
+    check(input.length === 1 && e.canAppeal())
+    return () => check(e.appeal())
+  }
   if (kind === 'finish') {
     check(input.length === 1 && !e.outcome.value)
     return () => e.finish()
@@ -66,9 +72,11 @@ export class Campaign {
     this.history = new Timeline(vm, { steps: 48 })
     this.start()
   }
-  start(number = 0) {
+  start(number = 0, rivalry = false) {
     integer(number, 0, 1000)
-    if (number) check(this.e.challenge(number))
+    check(!rivalry || number === 0)
+    if (rivalry) this.e.rivalCourt()
+    else if (number) check(this.e.challenge(number))
     else this.e.reset()
     this.history.clear()
     this.commands = []
@@ -90,12 +98,13 @@ export class Campaign {
   result() {
     const { arrays: a } = this.vm
     const values = Object.fromEntries(observations.map(key => [key, this.e[key].value]))
+    if (this.e.rivalry.value) for (const key of details) values[key] = this.e[key].value
     return { ...values, hand: Array.from(a.hand), dealt: a.dealt[0], legal: a.legal[0] }
   }
   capture() {
     check(!this.overflow)
     return {
-      format,
+      format: this.e.rivalry.value ? rivals : format,
       trial: this.e.trial.value,
       commands: this.commands.map(a => a.slice()),
       result: this.result(),
@@ -103,17 +112,20 @@ export class Campaign {
   }
   restore(text) {
     const verified = readCampaign(this.vm, text)
-    this.start(verified.trial)
+    this.start(verified.trial, verified.format === rivals)
     for (const move of verified.commands) this.act(...move)
   }
 }
 
 export function readCampaign(vm, text) {
-  const record = parse(text, format, ['trial', 'commands', 'result'], courtBytes)
+  check(typeof text === 'string' && text.length <= courtBytes)
+  const kind = JSON.parse(text)?.format
+  check(kind === format || kind === rivals)
+  const record = parse(text, kind, ['trial', 'commands', 'result'], courtBytes)
   integer(record.trial, 0, 1000)
   entries(record.commands, courtLimit)
   const copy = new Campaign(instantiate(vm.module))
-  copy.start(record.trial)
+  copy.start(record.trial, record.format === rivals)
   for (const move of record.commands) {
     entries(move, 3)
     copy.act(...move)
@@ -123,11 +135,15 @@ export function readCampaign(vm, text) {
   return verified
 }
 
+export function isRival(run) {
+  return Object.hasOwn(run.result, 'precedent')
+}
+
 // The left campaign is the current player. Only two actual victories on
 // the same deal earn a comparison. The first different command explains
 // where a decision changed even when the scores ultimately tie.
 export function compareCampaigns(left, right) {
-  if (left.trial !== right.trial) return null
+  if (left.trial !== right.trial || isRival(left) !== isRival(right)) return null
   let first = 0
   const stop = Math.min(left.commands.length, right.commands.length)
   while (first < stop) {
@@ -149,17 +165,26 @@ function literal(value) {
 }
 export function courtProgram(source, record) {
   const { trial, commands, result } = record
-  const lines = [trial ? 'challenge(' + trial + ')' : 'reset()']
+  const rivalGame = record.format === rivals
+  const lines = [rivalGame ? 'rivalCourt()' : trial ? 'challenge(' + trial + ')' : 'reset()']
   for (const [kind, i, value] of commands) {
     if (kind === 'play') lines.push('enact(' + i + ', 0)')
     if (kind === 'edict') lines.push('enact(' + i + ', ' + value + ')')
     if (kind === 'finish') lines.push('finish()')
+    if (kind === 'appeal') lines.push('assert appeal()')
     if (kind === 'seal') lines.push('seal(' + i + ', ' + value + ')')
   }
   const assertions = ['trial == ' + trial]
   for (const name of observations) {
     const reading = streams.has(name) ? name + '.state' : name === 'skipped' ? 'int(skipped)' : name
     assertions.push(reading + ' == ' + literal(result[name]))
+  }
+  if (rivalGame) {
+    assertions.push('rivalry')
+    for (const key of details) {
+      const name = key === 'appealed' ? 'int(appealed)' : key
+      assertions.push(name + ' == ' + integer(result[key], 0, 65535))
+    }
   }
   for (const [i, id] of result.hand.entries()) {
     assertions.push('hand[' + i + '] == ' + id)

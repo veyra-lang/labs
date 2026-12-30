@@ -22,6 +22,7 @@ import { notes } from '../gallery/notes.mjs'
 import { studies } from '../gallery/studies.mjs'
 import { cases, workload } from './lib/demo-work.mjs'
 import { edit, readme } from './kit/readme.mjs'
+import { galleryPaths } from './lib/gallery-source.mjs'
 import { protect } from './policy.mjs'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const text = path => read(join(root, path), 'utf8')
@@ -198,7 +199,8 @@ async function project(meta) {
     info.inputs = [
       flight
         ? ['profile', 'flight', 'bridge', 'bot'].map(k => 'game/' + k + '.vey')
-        : [dir + '/sim.vey'],
+        : // The extension is appended by the build, so no import leads to it.
+          galleryPaths(id),
     ]
     for (const path of info.inputs[0]) include(path)
     const inputs = info.inputs[0].map(path => ({ name: path, source: text(path) }))
@@ -213,6 +215,7 @@ async function project(meta) {
       for (const path of [
         'game/index.html',
         'game/ui.css',
+        'gallery/passport.css',
         'game/main.mjs',
         'game/work.mjs',
         'bench/kernels.rs',
@@ -234,6 +237,7 @@ async function project(meta) {
         'tools/gallery-entry.mjs',
         'gallery/shell.mjs',
         'gallery/shell.css',
+        'gallery/passport.css',
         'gallery/shell.html',
         dir + '/view.mjs',
       ])
@@ -256,6 +260,8 @@ async function project(meta) {
         list('tools/bridge-source.mjs', 'Combine the simulation with the game')
       }
       list(dir + '/sim.vey', id === 'bridge' ? 'Combined Veyra program' : key)
+      if (files[dir + '/extension.vey'])
+        list(dir + '/extension.vey', 'Campaign, daily and endless rules')
       list(dir + '/view.mjs', 'Rendering, input and events')
       if (existsSync(dir + '/style.css'))
         list(dir + '/style.css', 'Appearance and responsive layout')

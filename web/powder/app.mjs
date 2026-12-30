@@ -1,3 +1,9 @@
+import { mountStationArt, stampRow } from './postal-art.mjs'
+import { almanac, tasks, snowLog, planDescent, ranges } from './almanac.mjs'
+import { mountSignals, actionIcons, dispatchNotes, journeySave } from './journey.mjs'
+import { journeyTotal, missedSign, mountWardrobe, ownsSuit } from './journey.mjs'
+import { riderSuits, snowIcon } from './journey.mjs'
+import { snowAudio } from './snow-audio.mjs'
 import { postcard } from './postcard.mjs'
 import { runtime } from './runtime.mjs'
 import { renderer } from './view.mjs'
@@ -15,7 +21,7 @@ const hide = (id, value) => {
 }
 const on = (id, fn) => $(id).addEventListener('click', fn)
 const hill = $('hill')
-const routes = ['swift', 'star', 'ridge']
+const routes = ['swift', 'star', 'ridge', 'fox']
 const [LOOK, RIDING, PAUSED, FINISHED, WATCH, COUNTDOWN] = [0, 1, 2, 3, 4, 5]
 const [RACE, GUIDE, TRAIN] = [0, 1, 2]
 const t = id => labels[id]
@@ -35,7 +41,242 @@ let lastTime = 0,
   lastTape = null,
   noticeTimer
 let sourceID = 0
-const best = [0, 0, 0]
+const notebook = snowLog()
+let choosing = false
+let classics = false
+let flyover = false
+let steady = false
+let guideTurns = true
+let lastClassic = 0
+let soundStarted = false
+let award = -1
+let wardrobe, soundVm
+const journey = journeySave(notebook)
+const audio = snowAudio()
+const best = journey.records
+const swatches = matchMedia(
+  '(max-aspect-ratio: 4/5), (max-width: 520px) and (orientation: portrait)',
+)
+
+function paintSound() {
+  const button = $('sound-setting')
+  button.textContent = journey.sound ? 'Sound on' : 'Sound off'
+  button.setAttribute('aria-pressed', String(journey.sound))
+  $('navigation-setting').setAttribute('aria-pressed', String(guideTurns))
+  $('motion-setting').setAttribute('aria-pressed', String(steady || reduced.matches))
+  $('motion-setting').disabled = reduced.matches
+  $('motion-setting').textContent = steady || reduced.matches ? 'Still camera' : 'Moving camera'
+  $('navigation-setting').textContent = guideTurns ? 'Turn guide on' : 'Turn guide off'
+  document.body.dataset.guide = String(guideTurns)
+  document.body.dataset.motion = String(!steady && !reduced.matches)
+  const b = $('sound')
+  b.innerHTML = snowIcon(journey.sound ? 'sound' : 'mute')
+  b.setAttribute('aria-pressed', String(journey.sound))
+  b.title = journey.sound ? 'Mute sound' : 'Enable sound'
+}
+function playSound() {
+  audio.enable(journey.sound)
+  soundStarted = true
+}
+function toggleSound() {
+  journey.switchSound()
+  // Changing a preference at the lodge must not spin up the wind loops.
+  if (active()) playSound()
+  else {
+    soundStarted = false
+    audio.enable(false)
+  }
+  paintSound()
+  if (!journey.saved) message('Sound setting kept for this session.')
+  if (active()) focus()
+}
+function tryOn(index) {
+  e.dress(index)
+  dirty = true
+}
+function changeClothes() {
+  if (s.phase !== LOOK || survey || choosing || flyover) return
+  choosing = true
+  hide('closet', false)
+  wardrobe.open()
+}
+function leaveCloset(index, wear) {
+  choosing = false
+  tryOn(index)
+  hide('closet', true)
+  hide('home-top', false)
+  $('locker').focus({ preventScroll: true })
+  if (wear && !journey.saved) message('Outfit kept for this session.')
+}
+function setHome(classic) {
+  classics = classic
+  document.body.dataset.classic = String(classic)
+  hide('trail-pass', classic)
+  hide('classic-panel', !classic)
+}
+function homeCard() {
+  setHome(classics)
+  const id = notebook.newest(),
+    route = almanac[id - 1],
+    stats = journeyTotal(notebook)
+  text('trail-name', route.name)
+  text('trail-counter', String(id).padStart(2, '0') + ' / 50')
+  $('trail-name').dataset.long = String(route.name.length > 15)
+  $('campaign').title = 'Signal Trail map · ' + stats.done + ' of 50 delivered'
+  $('continue-trail').setAttribute('aria-label', 'Ride ' + route.name)
+  $('continue-trail').title =
+    'Ride ' + route.name + ' · ' + ranges[route.range] + ' · ' + route.stops.length + ' gates'
+  hide('closet', !choosing)
+  $('locker').title = 'Sola · ' + riderSuits[journey.suit][0]
+}
+function checkedDelivery() {
+  const before = journeyTotal(notebook)
+  if (notebook.visit(game)) {
+    const after = journeyTotal(notebook)
+    award = riderSuits.findIndex((s, i) => !ownsSuit(i, before) && ownsSuit(i, after))
+  }
+}
+function awardLabel() {
+  const name = riderSuits[award][0]
+  const equipped = journey.suit === award
+  $('claim-suit').disabled = equipped
+  text('claim-suit', equipped ? name + ' equipped' : 'Wear ' + name)
+}
+function offer(outcome, rank, won, kind) {
+  const eligible = won && !loaded && rank > 0
+  hide('claim-suit', !eligible || award < 0)
+  if (eligible && award >= 0) awardLabel()
+  const praise =
+    award >= 0
+      ? 'New outfit'
+      : rank === 1
+        ? 'Try a clean run for a second star.'
+        : rank === 2
+          ? 'Centre 75% of the gates for a third star.'
+          : s.expedition === 50
+            ? 'Sola’s final letter arrived.'
+            : 'All three stars.'
+  text(
+    'outcome-text',
+    outcome === 5
+      ? missedSign[kind]
+      : outcome === 2
+        ? 'Tuck in the sun, then release before a turn.'
+        : eligible
+          ? praise
+          : '',
+  )
+  hide('outcome-note', !$('outcome-text').textContent)
+}
+function changeIcon(node, id) {
+  if (node.dataset.activeIcon === id) return
+  node.dataset.activeIcon = id
+  node.innerHTML = snowIcon(id)
+}
+function direct(sign, urgent) {
+  const track = $('sign-window')
+  const target = sign > 0 && s.next < s.arches
+  if (track.hidden === target) track.hidden = !target
+  if (target) {
+    const gap = data['gate.z'][s.next] - s.z
+    const fraction = Math.max(0, Math.min(1, 1 - gap / 28))
+    track.firstElementChild.style.transform = 'scaleX(' + fraction.toFixed(3) + ')'
+  }
+  $('stats').dataset.operation = String(sign)
+  $('stats').dataset.straight = String(!s.advice && !s.approach && !s.danger)
+  const direction =
+    s.next >= s.arches ? 'flag' : s.advice < 0 ? 'left' : s.advice > 0 ? 'right' : 'north'
+  changeIcon($('bearing'), direction)
+  const icon = s.expedition
+    ? actionIcons[sign]
+    : s.danger === 1
+      ? 'jump'
+      : s.traction === 2
+        ? 'ice'
+        : ''
+  if (icon) changeIcon($('manoeuvre'), icon)
+  $('manoeuvre').hidden = !icon
+  const cue =
+    urgent && ![1, 8, 9].includes(sign)
+      ? sign === 4 || sign === 10
+        ? 'jump'
+        : sign === 5 || sign === 11
+          ? 'brake'
+          : sign === 2
+            ? 'tuck'
+            : sign === 6
+              ? 'left'
+              : sign === 7
+                ? 'right'
+                : 'release'
+      : ''
+  if ($('stage').dataset.signal !== cue) $('stage').dataset.signal = cue
+}
+function openSettings() {
+  mountStationArt()
+  on('flight', () => {
+    e.inspectHill(0)
+    flyover = true
+    dirty = true
+  })
+  on('exit-flight', () => {
+    flyover = false
+    dirty = true
+  })
+  on('ride-flight', () => {
+    flyover = false
+    if (classics) start(RACE)
+    else descend(notebook.newest())
+  })
+  on('save-photo', () => dialog(false, true))
+  on('sound-setting', toggleSound)
+  on('navigation-setting', () => {
+    guideTurns = !guideTurns
+    paintSound()
+  })
+  on('motion-setting', () => {
+    steady = !steady
+    paintSound()
+    dirty = true
+  })
+  on('help-source', () => {
+    $('dialog').close()
+    $('source').click()
+  })
+  document
+    .querySelectorAll('[data-icon]')
+    .forEach(icon => (icon.innerHTML = snowIcon(icon.dataset.icon)))
+  wardrobe = mountWardrobe(notebook, journey, tryOn, leaveCloset)
+  paintSound()
+  on('sound', toggleSound)
+  on('locker', changeClothes)
+  on('claim-suit', () => {
+    if (award >= 0 && journey.wear(award)) {
+      awardLabel()
+      tryOn(award)
+      if (!journey.saved) message('Outfit kept for this session.')
+    }
+  })
+  on('continue-trail', () => descend(notebook.newest()))
+  on('classic', () => {
+    landing(lastClassic, true)
+    $('routes').children[s.course].focus({ preventScroll: true })
+  })
+  on('campaign-home', () => {
+    landing(0, false)
+    $('continue-trail').focus({ preventScroll: true })
+  })
+  const wake = () => {
+    if (active() && !soundStarted) playSound()
+  }
+  document.addEventListener('keydown', wake, { capture: true })
+  document.addEventListener('pointerdown', wake, { capture: true })
+  window.addEventListener('pagehide', event => {
+    if (event.persisted) audio.pause()
+    else audio.destroy()
+  })
+}
+let signals
 const held = new Set(),
   pads = new Map()
 let drag
@@ -89,6 +330,9 @@ function mount(next) {
   e = game.api
   s = game.state
   data = game.data
+  soundVm = { e, s, a: data }
+  award = -1
+  tryOn(journey.suit)
 }
 function linePath(svg, points, cls) {
   const p = document.createElementNS('http://www.w3.org/2000/svg', 'path')
@@ -97,7 +341,7 @@ function linePath(svg, points, cls) {
   svg.append(p)
 }
 function glyphs() {
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < routes.length; i++) {
     e.explore(i)
     const svg = $('routes').querySelector('[data-route="' + i + '"] svg')
     const points = []
@@ -106,7 +350,7 @@ function glyphs() {
   }
 }
 function picture() {
-  const tag = [s.course, s.next, s.design].join('/')
+  const tag = [s.course, s.next, s.design, s.forkCode].join('/')
   if (tag === artwork) return
   artwork = tag
   for (const id of ['image', 'final-picture']) {
@@ -118,7 +362,8 @@ function picture() {
         const k = 13 * i + j
         points.push(data['ink.u'][k].toFixed(2) + ' ' + data['ink.v'][k].toFixed(2))
       }
-      linePath(svg, points, s.design & (1 << i) ? 'drawn' : i < s.next ? 'miss' : 'empty')
+      const shade = e.lane(Math.floor(i / 4)) === 2 ? 'drawn glacial' : 'drawn'
+      linePath(svg, points, s.design & (1 << i) ? shade : i < s.next ? 'miss' : 'empty')
     }
   }
   const dots = []
@@ -126,6 +371,7 @@ function picture() {
     const node = document.createElement('i')
     node.style.left = (100 * data['gate.z'][i]) / s.length + '%'
     node.className = s.design & (1 << i) ? 'drawn' : i < s.next ? 'miss' : 'empty'
+    if (e.lane(Math.floor(i / 4)) === 2) node.classList.add('glacial')
     dots.push(node)
   }
   $('posts').replaceChildren(...dots)
@@ -145,33 +391,107 @@ function showLabels() {
     $(id).setAttribute('aria-label', t(title))
   dirty = true
 }
-function landing(index) {
+function landing(index, classic = true) {
+  setHome(classic)
+  audio.pause()
+  award = -1
+  choosing = false
   sourceID++
   if (s.tip > 0) lastTape = archive(game, bundle.rules)
-  e.explore(index)
+  flyover = false
+  if (classic) {
+    lastClassic = index
+    e.explore(index)
+  } else if (!planDescent(game, notebook.newest()) || !e.previewTrail())
+    throw Error('Missing opening trail')
+  tryOn(journey.suit)
   view.stage(game)
   survey = loaded = above = false
   $('inspect').value = '0'
   resetUI()
 }
+function descend(id) {
+  if (id > notebook.newest()) return signals.list()
+  sourceID++
+  if (s.tip > 0) lastTape = archive(game, bundle.rules)
+  if (!planDescent(game, id)) throw Error('Missing signal trail')
+  award = -1
+  tryOn(journey.suit)
+  view.stage(game)
+  loaded = survey = above = false
+  e.depart(RACE, false)
+  if (navigator.userActivation?.isActive) playSound()
+  resetUI()
+  focus()
+}
 function start(kind, compare = false) {
+  if (s.expedition > notebook.newest()) return signals.list()
   sourceID++
   if (s.tip > 0) lastTape = archive(game, bundle.rules)
   e.depart(kind, compare)
+  award = -1
+  playSound()
   loaded = survey = false
   resetUI()
   focus()
+}
+const splitTime = ticks => number(ticks / 60, 2) + ' s'
+const gapLabel = ticks => (ticks > 0 ? '+' : ticks < 0 ? '−' : '') + splitTime(Math.abs(ticks))
+function splitReport() {
+  const active = s.course === 3 && e.sectorTicks(0) > 0
+  hide('fork-card', !active)
+  if (!active) return
+  text('fork-caption', t('fork-try'))
+  for (const button of $('fork-times').children) {
+    const k = Number(button.dataset.fork)
+    const span = e.sectorTicks(k)
+    const surface = e.lane(k) === 2 ? 'ice' : 'snow'
+    const delta = data['sector.previous'][k] ? gapLabel(e.splitDelta(k)) : ''
+    button.disabled = !span
+    button.dataset.path = span ? surface : ''
+    const previous = data['sector.previous'][k]
+    const trail = data['sector.trail'][k]
+    button.title =
+      (span ? 'Revisit fork ' + (k + 1) : 'Ride this sector first') +
+      (previous
+        ? ' · Last line ' + t(trail === 2 ? 'ice' : 'snow') + ' ' + splitTime(previous)
+        : '')
+    button.querySelector('b').textContent = String(k + 1) + (span ? ' · ' + t(surface) : '')
+    button.querySelector('span').textContent = span ? splitTime(span) : '—'
+    button.querySelector('small').textContent = span
+      ? delta || (e.cleanFork(k) ? 'Clean' : 'Retry')
+      : ''
+  }
+}
+function forkNames() {
+  return s.iceSide > 0 ? '← Snow · Ice →' : '← Ice · Snow →'
 }
 function panel() {
   const paused = s.phase === PAUSED || s.phase === FINISHED
   const home = s.phase === LOOK
   const ride = driving()
   const watching = s.phase === WATCH
-  hide('home-top', !home)
-  hide('home', !home || survey)
+  hide('home-top', !home || choosing || flyover)
+  hide('home', !home || survey || choosing || flyover)
+  hide('flyover', !home || !flyover)
+  document.body.dataset.special = choosing
+    ? 'wardrobe'
+    : survey
+      ? 'survey'
+      : flyover
+        ? 'flight'
+        : ''
+  document.body.dataset.expedition = String(Boolean(s.expedition))
+  hide('closet', !home || !choosing)
+  hide('locker', survey)
+  if (home || paused) audio.pause()
   hide('survey', !home || !survey)
   hide('hud', home)
   hide('stop', !paused)
+  const delivered = s.expedition > 0 && s.phase === FINISHED && s.outcome === 1 && s.tip === s.tick
+  document.body.dataset.delivered = String(delivered)
+  hide('sent', !delivered)
+  if (delivered) stampRow($('sent').querySelector('.rank-stamps'), e.trailRank())
   hide('pads', !ride)
   hide('undo', !active() || !s.tip)
   hide('pause', paused)
@@ -183,9 +503,18 @@ function panel() {
   hide('count', s.phase !== COUNTDOWN)
   if (!bundle.project) hide('project', true)
   document.body.dataset.view = home ? 'look' : paused ? 'stopped' : 'play'
+  document.body.dataset.course = routes[s.course]
+  hide('fork-help', s.course !== 3)
+  hide('lookouts', s.course !== 3)
   document.body.dataset.mode = s.mode === GUIDE ? 'pilot' : s.mode === TRAIN ? 'practice' : 'race'
   document.body.dataset.state = ['look', 'riding', 'paused', 'finished', 'replay', 'count'][s.phase]
   if (home) {
+    homeCard()
+    text(
+      'route-help',
+      s.expedition ? dispatchNotes[s.expedition - 1] : t(s.course === 3 ? 'fox-goal' : 'goal'),
+    )
+    text('survey-help', t(s.course === 3 ? 'fox-note' : 'survey-help'))
     for (const button of $('routes').children)
       button.setAttribute('aria-pressed', String(Number(button.dataset.route) === s.course))
     text(
@@ -194,9 +523,7 @@ function panel() {
         ' · ' +
         time(s.deadline).replace('.0 ', ' ') +
         ' · ' +
-        s.arches +
-        ' ' +
-        t('gates'),
+        (s.course === 3 ? t('fox-short') : s.arches + ' ' + t('gates')),
     )
     hide('recent', !lastTape)
     text(
@@ -204,7 +531,7 @@ function panel() {
       lastTape ? '' : best[s.course] ? t('best') + ' ' + time(best[s.course]) : t('drag'),
     )
     text('survey-position', metres(s.subject) + ' / ' + metres(s.length))
-    text('survey-next', t('gate') + ' · ' + metres(s.aimMetres))
+    text('survey-next', s.approach ? forkNames() : t('gate') + ' · ' + metres(s.aimMetres))
     return
   }
   if (paused) {
@@ -213,8 +540,10 @@ function panel() {
     const inspect = s.tick < s.tip
     const won = s.outcome === 1
     const hot = s.mode === GUIDE
-    const clean = won && !s.assisted && !s.branched && !loaded
-    if (clean && (!best[s.course] || s.tick < best[s.course])) best[s.course] = s.tick
+    const clean = !s.expedition && won && !s.assisted && !s.branched && !loaded
+    if (clean && atEnd && s.mode === RACE) journey.saveTime(s.course, s.tick)
+    if (atEnd && s.phase === FINISHED && s.mode === RACE && !loaded) tell(won)
+    hide('outcome-note', true)
     const title = atEnd
       ? s.outcome === 2
         ? 'dark'
@@ -241,7 +570,8 @@ function panel() {
                 ? 'loaded'
                 : 'human'
     text('stop-label', t(role) + ' · ' + t(routes[s.course]))
-    text('stop-title', t(title))
+    text('stop-title', t(e.twoTone() ? 'fork-earned' : title))
+    splitReport()
     const detail =
       s.outcome === 2 || s.outcome === 3
         ? metres(Math.max(0, s.length - s.z)) + ' ' + t('failed')
@@ -264,18 +594,83 @@ function panel() {
     $('watch').hidden = !s.tip
     hide('save', !s.tip)
     hide('repair', !s.tip)
-    text('restart', t(atEnd && won && s.course < 2 ? 'next' : s.mode === TRAIN ? 'start' : 'again'))
+    text(
+      'restart',
+      t(
+        atEnd && won && s.course < routes.length - 1
+          ? 'next'
+          : s.mode === TRAIN
+            ? 'start'
+            : 'again',
+      ),
+    )
+    text('menu', s.expedition ? 'Trail book' : t('routes'))
+    text('repair', t('fix'))
+    if (s.expedition) {
+      const trail = almanac[s.expedition - 1]
+      const locked = s.expedition > notebook.newest()
+      if (atEnd && won && !loaded) checkedDelivery()
+      if (atEnd) offer(s.outcome, e.trailRank(), won, data['sign.kind'][s.next - 1] ?? 0)
+      const score = notebook.pages[s.expedition - 1]
+      const special = atEnd && s.outcome === 5
+      text('stop-label', s.expedition + ' / 50 · ' + trail.name)
+      text(
+        'stop-title',
+        special
+          ? 'Signal missed'
+          : atEnd && won
+            ? s.expedition === 50
+              ? 'Last letter delivered'
+              : 'Trail drawn'
+            : t(title),
+      )
+      const missed = tasks[data['sign.kind'][s.next - 1]]
+      text(
+        'report',
+        special
+          ? 'Gate ' + s.next + ' · ' + missed
+          : time(s.tick) + ' · ' + s.captured + ' / ' + s.arches + ' gates',
+      )
+      if (atEnd && won)
+        text(
+          'drawing',
+          loaded
+            ? 'Recording'
+            : '★'.repeat(e.trailRank()) +
+                ' · ' +
+                (notebook.saved ? 'Best ' + time(score.best) : 'Session only'),
+        )
+      text(
+        'resume',
+        locked
+          ? 'Open trails'
+          : atEnd && won
+            ? s.expedition < 50
+              ? 'Next trail'
+              : 'All trails'
+            : atEnd
+              ? 'Retry gate'
+              : t(inspect ? 'here' : 'continue'),
+      )
+      text('restart', t('again'))
+      if (e.trailCheckpoint() > 0) text('repair', 'From gate ' + (s.next - (s.missed ? 1 : 0)))
+    }
     if (s.phase !== lastPhase) $('stop').scrollTop = 0
   }
 }
 function hud() {
   if (s.phase === LOOK) return
   picture()
-  text('found', s.captured + '/' + s.arches)
-  text('route-name', t(routes[s.course]))
+  text('found', s.captured + ' / ' + s.arches)
+  text('route-name', s.expedition ? 'Trail ' + s.expedition + ' / 50' : t(routes[s.course]))
   text('clock', time(s.mode === TRAIN ? s.tick : Math.max(0, s.deadline - s.tick)))
   text('time-name', t(s.mode === TRAIN ? 'practice' : 'dusk'))
-  text('view', t(above ? 'chase' : 'top'))
+  const switchView = t(above ? 'chase' : 'top')
+  if ($('view').title !== switchView) {
+    $('view').title = switchView
+    $('view').setAttribute('aria-label', switchView)
+    $('view').setAttribute('aria-pressed', String(above))
+  }
   $('horizon').hidden = s.mode === TRAIN
   $('day').style.width = s.lightRemaining * 100 + '%'
   $('progress').style.width = Math.min(100, (s.z / s.length) * 100) + '%'
@@ -298,6 +693,8 @@ function hud() {
   if (s.phase === COUNTDOWN)
     text('count', s.countdown > 50 ? '2' : s.countdown > 10 ? '1' : t('ride'))
   text('velocity', number(s.paceDelta))
+  $('speed').dataset.band = Math.min(4, Math.max(1, Math.ceil(s.paceDelta / 22)))
+  $('daylight').dataset.late = String(s.mode !== TRAIN && s.deadline - s.tick < 600)
   text('remaining', metres(Math.max(0, s.length - s.z)))
   text('light', t(s.height > 0.0 ? 'off' : s.glare > 0.5 ? 'sun' : 'shade'))
   $('incline').style.left = (0.5 + 0.45 * s.lean) * 100 + '%'
@@ -339,19 +736,73 @@ function hud() {
               : 'shadeSlow'
   text('condition', t(event))
   $('condition').dataset.danger = String(['impact', 'rock', 'danger', 'lost'].includes(event))
+  if (s.course === 3 && s.impact === 0 && !s.danger) {
+    const k = s.splitFlash
+    if (s.approach) {
+      if (s.pickLane) text('marker', forkNames())
+      text('condition', s.pickLane ? t('pick-line') : forkNames())
+    } else if (k >= 0) {
+      const gap = data['sector.previous'][k]
+        ? gapLabel(e.splitDelta(k))
+        : splitTime(e.sectorTicks(k))
+      text('condition', t('on-merge') + ' ' + (k + 1) + ' · ' + gap)
+    } else if (s.traction && event !== 'lost') {
+      text('condition', t(s.traction === 2 ? 'ice-glide' : 'snow-grip'))
+    }
+  }
+  if (s.expedition) {
+    const op = e.currentSign()
+    const urgent = e.signalWindow()
+    direct(op, urgent)
+    text(
+      'role',
+      s.phase === WATCH
+        ? t('record')
+        : 'Signal ' + Math.min(s.next + 1, s.arches) + ' / ' + s.arches,
+    )
+    if (s.next < s.arches) {
+      text('condition', tasks[op] + (urgent && ![1, 8, 9].includes(op) ? ' · NOW' : ''))
+      $('condition').dataset.danger = String(urgent)
+    }
+  } else direct(0, false)
   hide('undo', !s.tip)
+}
+// One finished run reaches the passport once, however often the menu redraws.
+let told = -1
+function tell(won) {
+  const key = s.course * 1e6 + s.tick + s.expedition * 1e8
+  if (told === key) return
+  told = key
+  const arches = s.captured / Math.max(1, s.arches)
+  globalThis.veyraPassport?.report(won ? 'won' : 'lost', {
+    mode: s.expedition ? 'trail' : 'slope',
+    ...(s.expedition ? { level: s.expedition, stars: Math.max(1, e.trailRank?.() ?? 1) } : {}),
+  })
+  if (won && arches === 1) globalThis.veyraPassport?.report('feat', { id: 'arches' })
 }
 function move(fn) {
   if (!fn()) return
+  if (active()) playSound()
   resetUI()
   focus()
 }
 function pause() {
   if (!active()) return
   e.pause()
+  audio.pause()
   resetUI()
 }
+function retryGate() {
+  const at = e.trailCheckpoint()
+  if (!at) return start(RACE)
+  if (e.seek(at)) move(() => e.takeOver())
+}
 function resume() {
+  if (s.expedition && s.tick === s.tip && s.outcome !== 0) {
+    if (s.expedition > notebook.newest()) return signals.list()
+    if (s.outcome === 1) return s.expedition >= 50 ? signals.list(50) : descend(s.expedition + 1)
+    return retryGate()
+  }
   if (s.tick === s.tip && s.outcome !== 0) return start(RACE, true)
   if (s.tick < s.tip) return move(() => e.takeOver())
   move(() => e.resume())
@@ -452,7 +903,7 @@ function dialog(code, print = false) {
   if (code) reveal()
   if (print) {
     postcard($('postcard'), view, above, game, {
-      name: t(routes[s.course]),
+      name: s.expedition ? almanac[s.expedition - 1].name : t(routes[s.course]),
       title: t('title'),
       score: time(s.tick) + '    /    ' + s.captured + ' ' + t('gates') + '    /    ' + metres(s.z),
       role: $('stop-label').textContent.split(' · ')[0] + ' · ' + $('stop-title').textContent,
@@ -471,8 +922,16 @@ function controls() {
   on('demo', () => start(GUIDE))
   on('scout', () => {
     survey = true
-    inspectChange()
+    if (s.course === 3) scout(0)
+    else inspectChange()
   })
+  function scout(index) {
+    if (!e.scoutFork(index)) return
+    $('inspect').value = Math.round((s.subject / s.length) * 1000)
+    dirty = true
+  }
+  for (const button of $('lookouts').children)
+    button.onclick = () => scout(Number(button.dataset.look))
   on('leave-survey', () => {
     survey = false
     $('inspect').value = 0
@@ -491,16 +950,31 @@ function controls() {
     dirty = true
   }
   on('resume', resume)
+  for (const button of $('fork-times').children) {
+    button.onclick = () => {
+      if (!e.revisit(Number(button.dataset.fork))) return
+      dirty = true
+      $('resume').focus()
+    }
+  }
   on('watch', watch)
   on('repair', () => {
+    if (s.expedition && e.trailCheckpoint() > 0) return retryGate()
     if (e.seek(e.rewindPoint())) dirty = true
   })
   on('restart', () => {
-    if (s.tick === s.tip && s.outcome === 1 && s.course < 2) return landing(s.course + 1)
+    if (s.expedition) return start(RACE)
+    if (s.tick === s.tip && s.outcome === 1 && s.course < routes.length - 1)
+      return landing(s.course + 1)
     start(RACE)
   })
-  on('menu', () => landing(s.course))
-  for (const id of ['source', 'stop-source']) on(id, () => dialog(true))
+  on('menu', () => (s.expedition ? signals.list(s.expedition) : landing(s.course)))
+  for (const id of ['source', 'stop-source'])
+    on(id, () => {
+      if (s.course === 3 && $('topic').value === 'moveBoard') $('topic').value = 'foxGrip'
+      if (s.course !== 3 && $('topic').value === 'foxGrip') $('topic').value = 'moveBoard'
+      dialog(true)
+    })
   for (const id of ['help', 'stop-help']) on(id, () => dialog(false))
   on('close', () => $('dialog').close())
   $('topic').onchange = reveal
@@ -515,7 +989,14 @@ function controls() {
   on('summary', () => dialog(false, true))
   on('print', () => {
     $('postcard').toBlob(blob => {
-      if (blob) save('last-light-' + routes[s.course] + '.png', blob, 'image/png')
+      if (blob)
+        save(
+          'last-light-' +
+            (s.expedition ? 'trail-' + String(s.expedition).padStart(2, '0') : routes[s.course]) +
+            '.png',
+          blob,
+          'image/png',
+        )
     })
   })
   on('open', openTape)
@@ -535,7 +1016,9 @@ function controls() {
   on('save', () => {
     if (!s.tip) return
     save(
-      'last-light-' + routes[s.course] + '.json',
+      'last-light-' +
+        (s.expedition ? 'trail-' + String(s.expedition).padStart(2, '0') : routes[s.course]) +
+        '.json',
       archive(game, bundle.rules),
       'application/json',
     )
@@ -583,19 +1066,45 @@ function inputs() {
         if (drag?.id === event.pointerId) drag = undefined
       }
   window.addEventListener('keydown', event => {
-    if ($('dialog').open || event.metaKey || event.ctrlKey || event.altKey || event.isComposing)
+    if (
+      $('signal-book').open ||
+      $('journal').open ||
+      $('route-plan').open ||
+      $('dialog').open ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.isComposing
+    )
       return
     const code = event.code
+    if (code === 'KeyV' && !event.repeat) {
+      toggleSound()
+      return
+    }
+    if (choosing) return wardrobe.keys(event)
+    if (flyover) {
+      if (code === 'Escape') $('exit-flight').click()
+      else if (code === 'Enter' && event.target === document.body) $('ride-flight').click()
+      return
+    }
+    if (!survey && s.phase === LOOK && !event.repeat) {
+      if (code === 'KeyO') return changeClothes()
+      if (code === 'KeyJ') return $('logbook').click()
+      if (code === 'KeyM') return signals.list()
+    }
     if (code === 'Escape' || code === 'KeyP') {
       if (event.repeat) return
       if (active()) pause()
       else if (s.phase === PAUSED) move(() => e.resume())
       else if (survey) $('leave-survey').click()
+      else if (s.phase === LOOK && classics) $('campaign-home').click()
       return
     }
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)
       return
-    if (s.phase === LOOK && event.target === document.body && code === 'Enter') return start(RACE)
+    if (s.phase === LOOK && event.target === document.body && code === 'Enter')
+      return survey || classics ? start(RACE) : descend(notebook.newest())
     if (s.phase === LOOK) return
     if (code === 'KeyC' && !event.repeat) return camera()
     if (code === 'KeyG' && !event.repeat) return compare()
@@ -635,16 +1144,31 @@ function frame(now) {
   lastTime = now
   const step = s.tick
   const count = s.countdown
-  if (active()) update(dt)
-  const pan = s.phase === LOOK && !survey && !reduced.matches
+  if (active()) {
+    update(dt)
+    if (!active()) audio.pause()
+  }
+  const pan =
+    s.phase === LOOK &&
+    !survey &&
+    !steady &&
+    !reduced.matches &&
+    !$('signal-book').open &&
+    !$('journal').open &&
+    !$('dialog').open
   if (
     dirty ||
+    s.phase === RIDING ||
+    s.phase === WATCH ||
     lastPhase !== s.phase ||
     s.tick !== step ||
     count !== s.countdown ||
-    (pan && now - lastPaint > 60)
+    (pan && now - lastPaint >= 32)
   ) {
+    if (s.phase === LOOK && dirty)
+      e.previewStyle(choosing ? 1 : flyover ? 2 : 0, swatches.matches ? 0.5 : 0.7)
     view.paint(above, pan ? now / 1000 : 0)
+    if (active()) audio.frame(soundVm, dt)
     if (dirty || lastPhase !== s.phase) panel()
     hud()
     lastPhase = s.phase
@@ -659,15 +1183,28 @@ function boot() {
   view = renderer(hill)
   glyphs()
   showLabels()
+  openSettings()
   controls()
   inputs()
-  landing(0)
+  signals = mountSignals(notebook, descend, classic => landing(0, classic))
+  const params = new URLSearchParams(location.search)
+  if (params.get('campaign') === '1') descend(notebook.newest())
+  else {
+    const slope = routes.indexOf(params.get('slope'))
+    landing(Math.max(0, slope), slope >= 0)
+  }
   function openLesson() {
     if (location.hash.slice(1).split('/').at(-1) !== 'code') return
     // A cold link starts on the first gate. A link opened while riding
     // pauses at the actual step and preserves the player's recording.
     if (s.phase === LOOK) {
-      survey = false
+      if (choosing) leaveCloset(journey.suit, false)
+      for (const id of ['signal-book', 'journal', 'route-plan']) if ($(id).open) $(id).close()
+      survey = flyover = false
+      if (s.expedition) {
+        e.explore(lastClassic)
+        view.stage(game)
+      }
       e.main(s.course)
       e.seek(data['gate.entry'][0])
       resetUI()
@@ -677,6 +1214,10 @@ function boot() {
     dialog(true)
   }
   openLesson()
+  reduced.addEventListener('change', () => {
+    paintSound()
+    dirty = true
+  })
   window.addEventListener('hashchange', openLesson)
   const resize = () => {
     view.resize()

@@ -1,6 +1,10 @@
+import { enterCampaign } from '../campaign-map.mjs'
+import { runMode } from '../run.mjs'
+import { brassCases } from './casework.mjs'
 import { download } from '../paint.mjs'
 import { engraving } from './engraving.mjs'
 import { coach } from './coach.mjs'
+import { example, exercise, lessonTitle, notebook, position } from './notebook.mjs'
 import { decode, indexOf, notation, readPosition, scoreSheet, square } from './notation.mjs'
 
 const icons = {
@@ -18,7 +22,13 @@ const icon = k =>
   '"/></svg>'
 
 export default function make(app) {
-  const { vm, e, a, get, $, extra } = app
+  if (runMode() || enterCampaign(app)) return brassCases(app)
+  const { $, extra } = app
+  let { vm, e, a } = app
+  const get = name => e[name].value
+  const book = notebook(() => window.localStorage)
+  let lesson = null
+  let newest = null
   const { piece, basics, studies, why } = coach()
   const art = engraving(app)
   const colours = ['White', 'Black']
@@ -54,7 +64,7 @@ export default function make(app) {
     <div id="desk">
       <div id="slab"><div id="chessBoard" role="group" aria-label="Chessboard"></div></div>
       <div id="chessTitle">
-        <h1>The Brass File</h1>
+        <h1>Chess</h1>
         <div><i></i><b></b><i></i></div>
       </div>
       <div id="players">
@@ -66,8 +76,20 @@ export default function make(app) {
         ${btn('continueGame', '')}
       </div>
       <div id="paper">
-        <div class="scoreTitle"><b id="scoreLabel"></b> <span id="ply"></span></div>
+        <div class="scoreTitle"><b id="scoreLabel"></b><span id="ply"></span>
+          <button type="button" id="caseFile">Missed mates</button>
+        </div>
+        <div id="lessonPanel" hidden>
+          <div><b id="lessonTitle"></b><small id="lessonTries"></small></div>
+          <span id="lessonWhy"></span>
+          <button type="button" id="openBook">Puzzles</button>
+        </div>
         <div id="score" aria-label="Move history"></div>
+      </div>
+      <div id="lessonActions" hidden>
+        ${btn('lessonMiss', 'My move')}
+        ${btn('lessonRetry', 'Retry', 'undo')}
+        ${btn('lessonHint', 'Hint 1/3', 'hint')}
       </div>
       <div id="chessActions">
         ${btn('previous', 'Previous move', 'back', false)}
@@ -122,9 +144,10 @@ export default function make(app) {
     drag: null,
     hint: null,
   }
-  const human = () => mode === 0 || get('side') === (mode === 1 ? 1 : -1)
+  const human = () => !!lesson || mode === 0 || get('side') === (mode === 1 ? 1 : -1)
   const reviewing = () => get('ply') < get('last')
-  const playing = () => !get('result') && human() && !paused && !menu.open
+  const playing = () =>
+    !get('result') && human() && !paused && !menu.open && (!lesson || get('lessonPhase') === 0)
   const victory = () => [1, 8].includes(get('result'))
   const outcome = () =>
     !get('result') ? '*' : !victory() ? '1/2-1/2' : get('side') === 1 ? '0-1' : '1-0'
@@ -142,7 +165,284 @@ export default function make(app) {
     if (!human()) return 'Thinking…'
     return get('checked') >= 0 ? 'Check · ' + round(get('side')) : round(get('side'))
   }
+  function useMachine(next) {
+    vm = next
+    e = vm.exports
+    a = vm.arrays
+    view.board = a.board
+    view.focus = -1
+    view.net = null
+    view.mark = -1
+    art.stop()
+    lastHistory = ''
+  }
+  function enterLesson(card) {
+    let next
+    try {
+      next = exercise(app.vm.module, card)
+    } catch {
+      $('lessonNote').textContent = 'This position could not be verified. Choose another puzzle.'
+      return
+    }
+    if (card === newest?.card) newest = null
+    const originalFlip = lesson ? lesson.flip : view.flip
+    useMachine(next)
+    lesson = { card, flip: originalFlip, label: '', replay: false }
+    view.flip = get('lessonSide') < 0
+    promotion = null
+    menu.close()
+    refresh()
+  }
+  function leaveLesson() {
+    if (!lesson) return
+    if (menu.open) menu.close()
+    promotion = null
+    view.flip = lesson.flip
+    lesson = null
+    useMachine(app.vm)
+    refresh()
+  }
+  function retryLesson() {
+    if (!lesson) return
+    if (menu.open) menu.close()
+    e.retryLesson()
+    promotion = null
+    lesson.label = ''
+    lesson.replay = false
+    art.stop()
+    refresh()
+  }
+  function replayMiss() {
+    if (!lesson || !e.showMiss()) return
+    const m = decode(get('lessonMiss'))
+    lesson.replay = true
+    lesson.label = square(m.from) + '–' + square(m.to)
+    art.move(m)
+    refresh()
+  }
+  function playReply() {
+    if (!lesson || get('lessonReply') < 0) return
+    const m = decode(get('lessonReply'))
+    const text = notation(vm, m.from, m.to, m.promote)
+    if (!e.showReply()) return
+    lesson.label = text
+    art.move(m)
+    refresh()
+  }
+  function lessonHint() {
+    if (!lesson || get('lessonPhase') !== 0) return
+    const target = e.lessonClue()
+    if (target < 0) return
+    const level = get('lessonHints')
+    const answer = decode(get('lessonAnswer'))
+    clear()
+    if (level === 3) view.hint = answer
+    else view.mark = target
+    lessonGuide()
+    updateSquares()
+  }
+  function lessonGuide() {
+    const phase = get('lessonPhase')
+    if (phase === 3) {
+      message(
+        'Mate! ' +
+          get('lessonBlocked') +
+          ' exits blocked, ' +
+          get('lessonCovered') +
+          ' covered. Tap a marked square.',
+        'success',
+      )
+    } else if (phase === 2) {
+      const cause = [
+        '',
+        'is a legal reply.',
+        'blocks the check.',
+        'moves the king away.',
+        'takes the checker.',
+      ]
+      message(
+        lesson.label + ' ' + cause[get('lessonReplyKind')] + ' Find a move that leaves no reply.',
+      )
+    } else if (phase === 1) {
+      const lead = (lesson.replay ? 'Original ' : '') + lesson.label + '. '
+      const replies = get('legalCount')
+      message(
+        lead +
+          (get('result')
+            ? outcomes[get('result')] + '. Try for mate.'
+            : (get('checked') < 0 ? 'No check. ' : 'Check. ') +
+              replies +
+              (replies === 1 ? ' legal reply.' : ' legal replies.')),
+        'warning',
+      )
+    } else {
+      const hints = get('lessonHints')
+      const m = decode(get('lessonAnswer'))
+      const text = [
+        'Give checkmate in one move. Play your choice on the board.',
+        'Study the marked king. Which of its exits are blocked?',
+        'Try the ' + piece[Math.abs(a.board[m.from])].toLowerCase() + ' on ' + square(m.from) + '.',
+        square(m.from) +
+          ' → ' +
+          square(m.to) +
+          (m.promote ? ' · Promote to ' + piece[m.promote] : '') +
+          '. Play it to see why it works.',
+      ]
+      message(text[hints])
+    }
+  }
+  function syncLesson() {
+    const phase = get('lessonPhase')
+    const done = phase === 3
+    $('turn').textContent = [
+      colour(get('lessonSide')) + ' to mate',
+      'A way out',
+      'Defence',
+      'Checkmate',
+    ][phase]
+    $('turn').dataset.side = get('lessonSide') === 1 ? 'white' : 'black'
+    $('pairing').textContent = lesson.card.preview
+      ? 'Practice example'
+      : 'Your puzzle · ' + lessonTitle(lesson.card)
+    const action = $('continueGame')
+    action.hidden = phase === 0 || done
+    const reply = phase === 1 && get('lessonReply') >= 0
+    action.textContent = done ? 'Back' : reply ? 'Play reply' : 'Retry'
+    action.onclick = done ? leaveLesson : reply ? playReply : retryLesson
+    $('lessonHint').disabled = phase !== 0
+    $('lessonRetry').disabled = false
+    $('lessonHint').textContent = 'Hint ' + Math.min(get('lessonHints') + 1, 3) + '/3'
+    $('lessonMiss').textContent = lesson.card.preview ? 'Play miss' : 'My move'
+    $('lessonTitle').textContent = done
+      ? get('lessonClean')
+        ? 'First try'
+        : 'Solved'
+      : phase === 0
+        ? 'Mate in one'
+        : phase === 1
+          ? 'Try another line'
+          : 'Escape shown'
+    $('lessonTries').textContent = 'Tries ' + get('lessonTries') + ' · Hints ' + get('lessonHints')
+    $('lessonWhy').textContent = [
+      'Your game is on hold. Look for checks, then rule out every escape.',
+      reply
+        ? 'The gold arrow gives one legal reply. Play it to see what the defence can do.'
+        : 'A draw ends the game. Keep the king in check to win.',
+      'This move left a way out. Try another check or protect your attacking piece.',
+      'Gold marks a controlled square. Blue marks a piece blocking its own king.',
+    ][phase]
+    view.net = done ? a.lessonNet : null
+    const m = get('ply') ? decode(a['logbook.move'][get('ply')]) : null
+    view.last = m ? [m.from, m.to] : []
+    view.check = get('checked') >= 0 ? get(get('side') === 1 ? 'whiteKing' : 'blackKing') : -1
+    if (reply) view.hint = decode(get('lessonReply'))
+    updateSquares()
+  }
+  function explainExit(index) {
+    const guard = a.lessonNet[index]
+    if (!guard) return
+    view.hint = null
+    if (guard < 0) {
+      message(
+        'The king’s own ' +
+          piece[Math.abs(a.board[index])].toLowerCase() +
+          ' blocks ' +
+          square(index) +
+          '.',
+      )
+    } else {
+      const source = guard - 1
+      view.hint = { from: source, to: index }
+      message(
+        piece[Math.abs(a.board[source])] +
+          ' on ' +
+          square(source) +
+          ' covers ' +
+          square(index) +
+          '.',
+      )
+    }
+    art.invalidate()
+  }
+  function showBook() {
+    show(
+      'Second chances',
+      '<p id="lessonNote"></p><div id="puzzleList"></div>' +
+        (book.cards.length ? btn('clearBook', 'Forget saved puzzles') : '') +
+        '<p class="privacy"></p>',
+    )
+    $('lessonNote').textContent = book.cards.length
+      ? 'Return to a missed mate. Find any winning move, or see exactly how the king escapes.'
+      : 'Miss a mate in one in a full game and it becomes a puzzle here. Try this example first.'
+    panel.querySelector('.privacy').textContent = book.temporary
+      ? 'Storage is unavailable. New positions stay in this tab.'
+      : 'Only the last 12 missed positions and your moves are saved in this browser.'
+    const cardButton = (card, index) => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.id = card.preview ? 'exampleMate' : 'puzzle' + index
+      button.className = 'puzzleCard'
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 192
+      canvas.setAttribute('aria-hidden', 'true')
+      const g = canvas.getContext('2d')
+      for (let i = 0; i < 64; i++) {
+        g.fillStyle = ((i >> 3) + i) % 2 ? '#327567' : '#f1dab0'
+        g.fillRect((i % 8) * 24, (i >> 3) * 24, 24, 24)
+      }
+      card.fen
+        .split(' ')[0]
+        .split('/')
+        .forEach((row, y) => {
+          let x = 0
+          for (const token of row) {
+            if (/^[1-8]$/.test(token)) x += +token
+            else {
+              const n =
+                ' PNBRQK'.indexOf(token.toUpperCase()) * (token === token.toLowerCase() ? -1 : 1)
+              if (art.icons.has(n)) g.drawImage(art.icons.get(n), x * 24, y * 24, 24, 24)
+              x++
+            }
+          }
+        })
+      const label = document.createElement('span')
+      const title = document.createElement('strong')
+      title.textContent = card.preview ? 'An opening trap' : lessonTitle(card)
+      const line = document.createElement('small')
+      line.textContent = card.preview
+        ? 'Example · White to play'
+        : card.clean
+          ? 'Solved on the first try'
+          : card.solved
+            ? 'Solved · Play again'
+            : 'Mate in one · Try now'
+      label.append(title, line)
+      button.append(canvas, label)
+      button.onclick = () => enterLesson(card)
+      $('puzzleList').append(button)
+    }
+    book.cards.forEach(cardButton)
+    cardButton(example)
+    if ($('clearBook'))
+      $('clearBook').onclick = () => {
+        show(
+          'Forget saved puzzles?',
+          '<p>The current game stays open.</p>' +
+            btn('confirmForget', 'Forget puzzles') +
+            btn('keepPuzzles', 'Keep puzzles'),
+        )
+        $('keepPuzzles').onclick = showBook
+        $('confirmForget').onclick = () => {
+          book.clear()
+          newest = null
+          sync()
+          showBook()
+        }
+      }
+  }
+
   function guide() {
+    if (lesson) return lessonGuide()
     const done = get('result'),
       turn = get('side')
     if (done) {
@@ -183,10 +483,13 @@ export default function make(app) {
           '. Move your king, block the line or capture the attacker.',
         'warning',
       )
+    } else if (newest && (mode || turn === newest.side)) {
+      message('A mate in one slipped by. Try it without changing your game.')
     } else if (!get('ply')) message(studies[0].intro)
     else message('Last move  ' + turns[get('ply') - 1] + '. Select a piece to see its legal moves.')
   }
   function history() {
+    if (lesson) return
     const n = get('ply'),
       end = get('last'),
       signature = [n, end, revision, desk.dataset.layout].join()
@@ -255,6 +558,21 @@ export default function make(app) {
     }
   }
   function sync() {
+    desk.classList.toggle('practising', !!lesson)
+    $('chessActions').hidden = !!lesson
+    $('lessonActions').hidden = !lesson
+    $('lessonPanel').hidden = !lesson
+    $('score').hidden = !!lesson
+    $('gameMenu').querySelector('span').textContent = lesson ? 'Back' : 'Game'
+    $('gameMenu').title = lesson ? 'Back to game' : 'Game'
+    $('gameMenu').setAttribute('aria-label', $('gameMenu').title)
+    $('caseFile').textContent = book.cards.length
+      ? 'My puzzles · ' + book.cards.length
+      : 'Missed mates'
+    if (lesson) {
+      syncLesson()
+      return
+    }
     const side = get('side'),
       done = get('result')
     const data = turns[get('ply') - 1]
@@ -282,6 +600,9 @@ export default function make(app) {
     } else if (reviewing()) {
       action.textContent = 'Latest'
       action.onclick = () => seek(get('last'))
+    } else if (newest && !study && human() && (mode || get('side') === newest.side)) {
+      action.textContent = 'Try mate'
+      action.onclick = () => enterLesson(newest.card)
     } else action.hidden = true
     $('previous').disabled = get('ply') === 0
     $('next').disabled = !reviewing()
@@ -294,6 +615,7 @@ export default function make(app) {
     updateSquares()
   }
   function updateSquares() {
+    const inspect = lesson && get('lessonPhase') === 3
     const on = playing()
     board.classList.toggle('locked', !on)
     const n =
@@ -313,18 +635,22 @@ export default function make(app) {
         'aria-label',
         square(i) +
           (p ? ' · ' + colour(Math.sign(p)) + ' · ' + piece[Math.abs(p)] : '') +
-          (accessible ? ' · legal target' : ''),
+          (accessible ? ' · legal target' : '') +
+          (inspect && a.lessonNet[i] ? (a.lessonNet[i] < 0 ? ' · blocked' : ' · protected') : ''),
       )
       cell.setAttribute('aria-pressed', String(i === view.selected))
-      cell.style.cursor = on
-        ? eligible
-          ? 'grab'
-          : accessible
-            ? 'pointer'
-            : view.selected >= 0
-              ? 'help'
-              : 'default'
-        : 'default'
+      cell.style.cursor =
+        inspect && a.lessonNet[i]
+          ? 'help'
+          : on
+            ? eligible
+              ? 'grab'
+              : accessible
+                ? 'pointer'
+                : view.selected >= 0
+                  ? 'help'
+                  : 'default'
+            : 'default'
       cell.style.gridColumn = String(view.flip ? 8 - (i % 8) : (i % 8) + 1)
       cell.style.gridRow = String(view.flip ? 1 + Math.floor(i / 8) : 8 - Math.floor(i / 8))
     }
@@ -337,6 +663,7 @@ export default function make(app) {
     view.tiles.clear()
     view.attempt = null
     view.hint = null
+    view.mark = -1
     view.over = -1
     board.classList.remove('carrying')
     art.invalidate()
@@ -354,15 +681,19 @@ export default function make(app) {
     $('hint').disabled = true
   }
   function seek(index) {
+    if (lesson) return
     if (!e.seek(index)) return
     art.stop()
     refresh()
   }
   function undo() {
+    if (lesson) return retryLesson()
     const back = mode && human() && get('ply') > 1 ? 2 : 1
     seek(Math.max(0, get('ply') - back))
   }
   function reset() {
+    if (lesson) return retryLesson()
+    newest = null
     if (menu.open) menu.close()
     promotion = null
     if (study) readPosition(vm, studies[study].fen)
@@ -397,6 +728,7 @@ export default function make(app) {
   function select(index) {
     view.attempt = null
     view.hint = null
+    view.mark = -1
     view.selected = index
     view.tiles.clear()
     for (let i = 0; i < get('legalCount'); i++) {
@@ -421,11 +753,25 @@ export default function make(app) {
   }
   function commit(from, to, promote = 0) {
     const name = notation(vm, from, to, promote)
-    const result = e.play(from, to, promote)
+    const missed = !lesson && !study && human() && e.missedMate(from, to, promote) >= 0
+    const saved = missed ? { fen: position(vm), side: get('side') } : null
+    const result = lesson ? e.lessonMove(from, to, promote) : e.play(from, to, promote)
     if (result) {
       reject(from, to, result)
       return
     }
+    if (lesson) {
+      lesson.label = name + (get('lessonPhase') === 3 ? '#' : get('checked') >= 0 ? '+' : '')
+      lesson.replay = false
+      if (get('lessonPhase') === 3) book.complete(lesson.card, get('lessonClean'))
+      art.move({ from, to })
+      refresh()
+      return
+    }
+    if (saved) {
+      const card = book.add(saved.fen, code({ from, to, promote }))
+      newest = card ? { card, side: saved.side } : null
+    } else if (newest && get('side') !== newest.side) newest = null
     const n = get('ply') - 1
     turns.length = n
     runs.length = n
@@ -447,7 +793,9 @@ export default function make(app) {
     } else commit(from, to)
   }
   function choose(i) {
+    if (lesson && get('lessonPhase') === 3 && !paused && !menu.open) return explainExit(i)
     if (!playing()) return
+    if (lesson && view.selected < 0 && view.hint?.to === i) return attempt(view.hint.from, i)
     search = null
     const own = get('side') * a.board[i] > 0
     if (view.selected === i) {
@@ -475,7 +823,7 @@ export default function make(app) {
     $('hint').disabled = !playing()
   }
   function tick(dt) {
-    if (paused || menu.open || get('result')) return
+    if (lesson || paused || menu.open || get('result')) return
     if (!search && !human() && !reviewing()) {
       if (get('claimable')) {
         e.finish(get('claimable'))
@@ -546,6 +894,7 @@ export default function make(app) {
       <label id="seatLabel">Seat<select id="seat">${options(opponents)}</select></label>
       <label id="levelLabel">Opponent<select id="level">${options(levels)}</select></label>
       <p id="menuHint"></p>
+      ${btn('menuBook', 'Missed mates' + (book.cards.length ? ' · ' + book.cards.length : ''))}
       ${btn('startChess', 'Start new game')}
       <div class="menuFoot">
         ${get('ply') ? btn('savePgn', 'Save game .pgn') : ''}
@@ -556,6 +905,7 @@ export default function make(app) {
     const position = $('chessPosition'),
       seat = $('seat'),
       level = $('level')
+    $('menuBook').onclick = showBook
     position.value = next
     seat.value = mode
     level.value = strength - 1
@@ -581,7 +931,7 @@ export default function make(app) {
       $('savePgn').onclick = () =>
         download(
           scoreSheet(turns.slice(0, get('ply')), outcome(), studies[study].fen),
-          'brass-file.pgn',
+          'chess.pgn',
           'application/x-chess-pgn',
         )
     function confirm(kind) {
@@ -601,7 +951,11 @@ export default function make(app) {
     if ($('resign')) $('resign').onclick = () => confirm(8)
     if ($('agree')) $('agree').onclick = () => confirm(9)
   }
-  $('gameMenu').onclick = () => showGame()
+  $('gameMenu').onclick = () => (lesson ? leaveLesson() : showGame())
+  $('caseFile').onclick = $('openBook').onclick = showBook
+  $('lessonRetry').onclick = retryLesson
+  $('lessonMiss').onclick = replayMiss
+  $('lessonHint').onclick = lessonHint
   $('closeOptions').onclick = () => menu.close()
   menu.addEventListener('close', () => {
     promotion = null
@@ -633,6 +987,10 @@ export default function make(app) {
     art.invalidate()
   }
   board.onpointerdown = ev => {
+    if (lesson && get('lessonPhase') === 3 && !paused && !menu.open) {
+      explainExit(point(ev).index)
+      return
+    }
     if (!playing() || press || ev.button !== 0) return
     const p = point(ev)
     if (p.index < 0) return
@@ -697,6 +1055,12 @@ export default function make(app) {
         ev.stopImmediatePropagation()
         return
       }
+      if (ev.code === 'Escape' && lesson && view.selected < 0 && !paused) {
+        ev.preventDefault()
+        ev.stopImmediatePropagation()
+        leaveLesson()
+        return
+      }
       if (ev.code === 'Escape' && view.selected >= 0 && !paused) {
         ev.preventDefault()
         ev.stopImmediatePropagation()
@@ -725,8 +1089,9 @@ export default function make(app) {
       cells[n].focus({ preventScroll: true })
     }
     if (k === 'Space' && ev.target.closest('#chessBoard')) choose(view.focus)
-    if (k === 'KeyZ') $('undo').click()
-    if (k === 'KeyH') $('hint').click()
+    if (k === 'KeyP') showBook()
+    if (k === 'KeyZ') lesson ? retryLesson() : $('undo').click()
+    if (k === 'KeyH') lesson ? lessonHint() : $('hint').click()
     if (k === 'KeyF') $('flip').click()
   }
   function resize() {
@@ -749,7 +1114,7 @@ export default function make(app) {
     desk.style.setProperty('--side', side + 'px')
     desk.style.setProperty('--space', spacing + 'px')
     const stageHeight = portrait
-      ? Math.min(h - 2 * margin, size + (h < 550 ? 180 : h < 710 ? 216 : 350))
+      ? Math.min(h - 2 * margin, size + (h < 550 ? 200 : h < 710 ? 236 : 350))
       : Math.min(h - 2 * margin, Math.max(size, 410))
     desk.style.height = stageHeight + 'px'
     const bounds = board.getBoundingClientRect(),
@@ -770,5 +1135,21 @@ export default function make(app) {
   }
   reset()
   resize()
-  return { update: tick, draw: () => art.paint(view), reset, resize, pause, key }
+  return {
+    update: tick,
+    draw(t) {
+      art.paint(view)
+      art.light(t, view)
+    },
+    reset,
+    resize,
+    pause,
+    key,
+    // Only a game against the computer counts.
+    result() {
+      if (!get('result') || lesson || study || mode === 0) return null
+      const seat = mode === 1 ? 1 : -1
+      return victory() && get('side') !== seat ? ['won', { mode: 'game' }] : ['lost']
+    },
+  }
 }

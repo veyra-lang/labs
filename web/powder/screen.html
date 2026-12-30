@@ -1,20 +1,62 @@
 <main id="stage">
   <canvas id="hill" tabindex="0" role="application" aria-label="Last Light"></canvas>
   <div id="home-top">
-    <a id="brand" href="../index.html" aria-label="Veyra" rel="noopener noreferrer" target="_blank"
-      ><!--MARK-->VEYRA</a
-    >
-    <div class="top-tools">
-      <button id="help" data-t="help"></button>
-      <button id="source" data-t="code"></button>
-    </div>
+    <button
+      id="help"
+      class="tile"
+      data-picture="gear"
+      aria-label="Controls and settings"
+      title="Controls and settings"
+    ></button>
+    <button
+      id="locker"
+      class="tile"
+      data-picture="coat"
+      aria-label="Outfits"
+      title="Outfits"
+    ></button>
+    <button
+      id="flight"
+      class="tile"
+      data-picture="goggles"
+      aria-label="View the slope"
+      title="View the slope"
+    ></button>
+    <button
+      id="logbook"
+      class="tile"
+      data-picture="hat"
+      aria-label="Sola’s delivery log"
+      title="Sola’s delivery log"
+    ></button>
   </div>
-  <section id="home" class="sheet">
-    <div class="hero">
-      <h1 data-t="title"></h1>
-      <p data-t="goal"></p>
+  <button
+    id="sound"
+    class="tile"
+    aria-label="Sound"
+    aria-pressed="true"
+    title="Mute sound"
+  ></button>
+  <section id="home">
+    <h1 aria-label="Last Light" data-picture="logo"></h1>
+    <div id="trail-pass" class="stationery punched">
+      <i class="frank" data-picture="peaks"></i>
+      <div id="trail-counter">01 / 50</div>
+      <h2 id="trail-name"></h2>
+      <div class="delivery">
+        <button id="continue-trail" class="leather"><span>Ride</span></button>
+        <button id="campaign" aria-label="Signal Trail map">
+          <i data-picture="map"></i><span>Map</span>
+        </button>
+      </div>
+      <button id="classic">Classic slopes</button>
+      <i class="tape"></i>
     </div>
-    <div class="choice">
+    <div class="classics" id="classic-panel" hidden>
+      <div class="meta">
+        <h3>Classic slopes</h3>
+        <span id="best"></span>
+      </div>
       <div id="routes" role="group">
         <button data-route="0">
           <svg viewBox="0 0 100 64" aria-hidden="true"></svg><span data-t="swift"></span>
@@ -25,19 +67,79 @@
         <button data-route="2">
           <svg viewBox="0 0 100 64" aria-hidden="true"></svg><span data-t="ridge"></span>
         </button>
+        <button data-route="3" aria-label="Fox Pass · two trails">
+          <svg viewBox="0 0 100 64" aria-hidden="true"></svg><span data-t="fox"></span>
+        </button>
       </div>
       <div class="meta">
         <span id="detail"></span><button id="scout" data-t="scout" class="line"></button>
       </div>
-      <button id="start" data-t="start" class="accent"></button>
       <div class="other-start">
-        <button id="train" data-t="train"></button><button id="demo" data-t="demo"></button>
+        <button id="start" data-t="start"></button><button id="train" data-t="train"></button
+        ><button id="demo" data-t="demo"></button>
       </div>
-      <div class="open-row">
-        <button id="open" class="line" data-t="open"></button
-        ><button id="recent" class="line" data-t="recent" hidden></button><span id="best"></span>
+      <div class="archive-tools">
+        <button
+          id="open"
+          class="line"
+          data-icon="import"
+          aria-label="Open recording"
+          title="Open recording"
+        ></button
+        ><button
+          id="recent"
+          class="line"
+          data-icon="recent"
+          aria-label="Last run"
+          title="Last run"
+        ></button
+        ><button
+          id="source"
+          class="line"
+          data-icon="code"
+          aria-label="Veyra code"
+          title="Veyra code"
+        ></button>
       </div>
+      <button id="campaign-home" class="line"><i data-icon="back"></i>Signal Trail</button>
     </div>
+  </section>
+  <section id="closet" hidden aria-labelledby="outfit-name">
+    <button
+      id="leave-closet"
+      class="tile"
+      data-icon="back"
+      aria-label="Back to slopes"
+      title="Back to slopes"
+    ></button>
+    <header>
+      <i data-picture="peaks"></i>
+      <h2>Outfits</h2>
+      <i data-picture="peaks"></i>
+    </header>
+    <div id="collection" class="stationery punched">
+      <div id="looks" role="group" aria-label="Sola’s outfits"></div>
+      <div class="selection">
+        <button id="prev-suit" data-icon="back" aria-label="Previous outfit"></button>
+        <div class="selection-name">
+          <i class="leaves"></i>
+          <h2 id="outfit-name" aria-live="polite"></h2>
+          <i class="leaves"></i>
+        </div>
+        <button id="next-suit" data-icon="arrow" aria-label="Next outfit"></button>
+      </div>
+      <span id="outfit-detail" class="reader"></span>
+      <div class="outfit-unlock">
+        <b id="goal-caption"></b><span id="goal-progress"></span>
+        <meter min="0" max="1" value="0" id="suit-track" aria-labelledby="goal-caption"></meter>
+      </div>
+      <button id="wear-suit" class="leather"><span>Wear</span></button>
+      <i class="tape"></i>
+    </div>
+  </section>
+  <section id="flyover" hidden>
+    <button class="tile" id="exit-flight" data-icon="back" aria-label="Back to slopes"></button>
+    <button class="leather" id="ride-flight"><span>Ride</span></button>
   </section>
   <section id="survey" class="sheet" hidden>
     <div class="survey-title">
@@ -45,7 +147,12 @@
     </div>
     <div class="meta"><span id="survey-position"></span><span id="survey-next"></span></div>
     <input id="inspect" type="range" min="0" max="1000" value="0" />
-    <p data-t="survey-help"></p>
+    <div id="lookouts" role="group" aria-label="Scout a fork" hidden>
+      <button data-look="0">Pines</button>
+      <button data-look="1">Glacier</button>
+      <button data-look="2">Lanterns</button>
+    </div>
+    <p id="survey-help" data-t="survey-help"></p>
     <div class="buttons">
       <button id="survey-train" data-t="train"></button
       ><button id="survey-start" class="accent" data-t="start"></button>
@@ -54,6 +161,7 @@
   <div id="hud" hidden>
     <div id="skyline">
       <section id="symbol" class="glass">
+        <i data-picture="flags"></i>
         <svg id="image" viewBox="0 0 100 64" aria-hidden="true"></svg>
         <div><b id="found"></b><span id="route-name"></span></div>
       </section>
@@ -62,8 +170,14 @@
         <i id="horizon"><em id="day"></em></i>
       </section>
       <div class="options">
-        <button id="view" class="glass"></button>
-        <button id="pause" class="glass" data-t="pause"></button>
+        <button id="view" class="round" data-icon="view" aria-label="Camera"></button>
+        <button
+          id="pause"
+          class="round"
+          data-icon="pause"
+          aria-label="Pause"
+          title="Pause"
+        ></button>
       </div>
     </div>
     <div id="advance-track">
@@ -74,14 +188,22 @@
       <div id="style">
         <span id="role"></span><button id="handover" hidden data-t="take"></button>
       </div>
-      <p id="marker"></p>
-      <p id="condition"></p>
+      <div class="cue">
+        <i id="bearing"></i>
+        <p id="marker"></p>
+      </div>
+      <div id="instruction">
+        <i id="manoeuvre"></i>
+        <p id="condition"></p>
+      </div>
+      <div id="sign-window" aria-hidden="true" hidden><div></div></div>
     </div>
     <div id="rival" hidden>
       <button id="compare"></button>
       <span id="delta"></span>
     </div>
     <div id="speed" class="glass">
+      <div class="velocity-bar"><i></i><i></i><i></i><i></i></div>
       <b id="velocity"></b><span id="speed-unit" data-t="kmh"></span><small id="remaining"></small>
     </div>
     <div id="line-info" class="glass">
@@ -94,28 +216,54 @@
   </div>
   <section id="pads" hidden>
     <button id="left" data-key="left" aria-keyshortcuts="A ArrowLeft">
-      <kbd>A</kbd><span data-t="left"></span>
+      <i data-icon="left"></i><kbd>A</kbd><span data-t="left"></span>
     </button>
     <button id="right" data-key="right" aria-keyshortcuts="D ArrowRight">
-      <kbd>D</kbd><span data-t="right"></span>
+      <i data-icon="right"></i><kbd>D</kbd><span data-t="right"></span>
     </button>
     <button id="brake" data-key="slow" aria-keyshortcuts="S ArrowDown">
-      <kbd>S</kbd><span data-t="brake"></span>
+      <i data-icon="brake"></i><kbd>S</kbd><span data-t="brake"></span>
     </button>
     <button id="jump" data-key="jump" aria-keyshortcuts="Space">
-      <kbd data-t="space"></kbd><span data-t="jump"></span>
+      <i data-icon="jump"></i><kbd data-t="space"></kbd><span data-t="jump"></span>
     </button>
     <button id="tuck" data-key="fast" aria-keyshortcuts="W ArrowUp">
-      <kbd>W</kbd><span data-t="tuck"></span>
+      <i data-icon="down"></i><kbd>W</kbd><span data-t="tuck"></span>
     </button>
   </section>
   <section id="stop" class="sheet" hidden>
+    <div id="sent" hidden>
+      <div class="stationery punched">
+        <div class="tape high"></div>
+        <i class="frank" data-picture="peaks"></i><i class="cancellation"></i>
+        <button
+          id="save-photo"
+          data-picture="place"
+          title="Open postcard"
+          aria-label="Open postcard"
+        ></button>
+        <div class="seals" data-picture="sealed"></div>
+        <div id="delivery-label" data-picture="delivered" aria-label="Delivered"></div>
+        <i class="tape"></i>
+      </div>
+    </div>
     <header>
       <span id="stop-label" class="label"></span>
       <button id="stop-help" data-t="help" class="line"></button>
     </header>
     <h2 id="stop-title"></h2>
     <p id="report"></p>
+    <div id="outcome-note" hidden>
+      <span id="outcome-text"></span><button id="claim-suit" hidden></button>
+    </div>
+    <div id="fork-card" hidden>
+      <p id="fork-caption"></p>
+      <div id="fork-times" role="group" aria-label="Revisit a fork">
+        <button data-fork="0"><b></b><span></span><small></small></button>
+        <button data-fork="1"><b></b><span></span><small></small></button>
+        <button data-fork="2"><b></b><span></span><small></small></button>
+      </div>
+    </div>
     <button class="ending" id="summary">
       <svg id="final-picture" viewBox="0 0 100 64" aria-hidden="true"></svg
       ><span id="drawing"></span><span class="print-action" data-t="postcard"></span>
@@ -149,7 +297,14 @@
     <button id="close" data-t="close"></button>
   </header>
   <section id="help-panel">
+    <div class="preferences">
+      <button id="sound-setting" aria-pressed="true">Sound on</button>
+      <button id="navigation-setting" aria-pressed="false">Turn guide</button>
+      <button id="motion-setting" aria-pressed="false">Still camera</button>
+    </div>
+    <p id="route-help"></p>
     <p data-t="train-help"></p>
+    <p data-t="fork-help" id="fork-help" hidden></p>
     <dl>
       <dt>A / D</dt>
       <dd data-t="steer-help"></dd>
@@ -164,7 +319,23 @@
     </dl>
     <p data-t="touch-help"></p>
     <p data-t="record-help"></p>
-    <button id="help-load" class="line" data-t="open"></button>
+    <p>
+      At the lodge, press M for the map, O for outfits or J for your journal. On the map, use the
+      arrow keys to follow the numbered trails. Page Up and Page Down switch ranges. Press V to mute
+      or unmute sound.
+    </p>
+    <div class="more-tools">
+      <button id="help-load" class="line" data-t="open"></button>
+      <button id="help-source" class="line" data-t="code"></button>
+      <a
+        id="brand"
+        href="../index.html"
+        aria-label="Veyra"
+        rel="noopener noreferrer"
+        target="_blank"
+        ><!--MARK-->Veyra</a
+      >
+    </div>
   </section>
   <section id="art-panel" hidden>
     <canvas
@@ -183,6 +354,7 @@
       <option value="crossGate" data-t="gate-title"></option>
       <option value="pilot" data-t="pilot-title"></option>
       <option value="takeOver" data-t="branch-title"></option>
+      <option value="foxGrip" data-t="fox-grip-title"></option>
       <option value="drawLine" data-t="draw-title"></option>
     </select>
     <p id="lesson"></p>
@@ -196,4 +368,98 @@
       ><button id="project" class="accent" data-t="project"></button>
     </div>
   </section>
+</dialog>
+<dialog id="signal-book" aria-label="Signal Trail map">
+  <div class="terrain">
+    <canvas id="range-art" aria-hidden="true"></canvas>
+    <svg id="rail" viewBox="0 0 600 470" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div id="signal-trails" role="group" aria-label="Trail number"></div>
+    <button id="trail-caption" aria-haspopup="dialog"></button>
+    <div class="map-caption">
+      <button
+        id="previous-range"
+        class="tile"
+        aria-label="Previous range"
+        data-icon="back"
+      ></button>
+      <div class="range-crest">
+        <svg viewBox="0 0 340 119" class="ridge-badge" aria-hidden="true">
+          <path
+            d="M7 86L19 42Q22 26 43 25L250 13Q290 10 324 32Q336 38 335 59L329 85Q328 97 310 98L94 111Q33 115 7 94Z"
+            fill="#912610"
+            stroke="#572637"
+            stroke-width="5"
+          />
+          <path
+            d="M14 85L25 44Q27 33 46 32L250 20Q288 17 320 38Q329 45 329 56L323 82Q322 90 307 91L96 104Q41 108 14 90Z"
+            fill="none"
+            stroke="#ffc05e"
+            stroke-width="2.6"
+            stroke-dasharray="9 5"
+          />
+          <path
+            d="M88 43 165 1l41 22 17-11 38 27-38-18 10 12-29-8-12-5 5 10-35-16 9 10-30-1-8 9 3-10Z"
+            fill="#fff5da"
+          />
+          <path
+            d="m22 86 13-21H28l10-17h-5l10-16 9 16h-5l12 16h-8l13 17-18-5v17h-6V77Zm39-11 11-17h-6l8-12h-4l8-13 7 13h-4l9 12h-6l9 15-12-3v11h-5V70Z"
+            fill="#ffedc5"
+          />
+        </svg>
+        <b id="signal-range"></b>
+      </div>
+      <button id="next-range" class="tile" aria-label="Next range" data-icon="arrow"></button>
+    </div>
+  </div>
+  <section class="waybill stationery punched">
+    <div class="frank" data-picture="peaks"></div>
+    <h2 id="signal-label"></h2>
+    <div class="rating" data-picture="stars"></div>
+    <div class="seals" data-picture="sealed"></div>
+    <button id="signal-gates" aria-haspopup="dialog">
+      <canvas id="signal-card" aria-hidden="true"></canvas>
+      <i data-picture="place"></i>
+      <span id="signal-title"></span>
+    </button>
+    <div class="map-operations">
+      <button id="signal-go" class="leather"><span>Ride</span></button>
+      <button id="map-home"><i data-icon="back"></i>Back</button>
+    </div>
+    <button id="leave-signals" class="line">Classic slopes</button>
+    <i class="tape"></i>
+  </section>
+</dialog>
+<dialog id="route-plan" aria-labelledby="plan-name">
+  <header>
+    <h2 id="plan-name"></h2>
+    <button id="close-plan" data-icon="close" class="close-x" aria-label="Close gate plan"></button>
+  </header>
+  <p id="signal-order"></p>
+  <p id="signal-best"></p>
+  <svg
+    id="signal-line"
+    viewBox="0 0 330 68"
+    role="img"
+    aria-label="Trail bends and action gates"
+  ></svg>
+  <ol id="gate-order"></ol>
+  <p>
+    Left and right describe the gate position. Follow the arrow on the slope for the turn from your
+    current line.
+  </p>
+  <button id="back-to-map" class="accent">Back to map</button>
+</dialog>
+<dialog id="journal" aria-label="Sola’s delivery log">
+  <header>
+    <h2>Delivery log</h2>
+    <button id="close-log" data-icon="close" class="close-x" aria-label="Close log"></button>
+  </header>
+  <p><b id="map-stamps"></b><span id="home-stars"></span></p>
+  <div id="chapters"></div>
+  <strong id="suit-collection"></strong>
+  <p id="next-supply"></p>
+  <p id="stamp-requirements">
+    Deliver all the letters on a trail to earn one star. Earn two without a collision or a retry. To
+    earn three, also pass through the centre of at least 75% of the arches.
+  </p>
 </dialog>

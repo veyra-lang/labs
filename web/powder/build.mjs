@@ -4,6 +4,7 @@ import { zipSync, strToU8 } from 'fflate'
 import { createCompiler } from '@veyra-lang/veyra/compiler'
 import { fonts, text } from '../../tools/build.mjs'
 import { protect } from '../../tools/policy.mjs'
+import { withPassport } from '../../tools/passport-script.mjs'
 import { names, compileGame, gamePage } from './kit.mjs'
 
 export async function buildPowder(out = 'docs') {
@@ -44,11 +45,13 @@ export async function buildPowder(out = 'docs') {
   )
   items['veyrac.wasm'] = new Uint8Array(binary)
   const archive = zipSync(items, { level: 6, mtime: new Date(2020, 0, 1) })
-  const final = gamePage(
+  // The site adds the player passport. The downloaded project has no other games.
+  const plain = gamePage(
     files,
     { ...program, project: Buffer.from(archive).toString('base64') },
-    protect,
+    page => page,
   )
+  const final = protect(await withPassport(plain, 'powder'))
   mkdirSync(join(out, 'powder'), { recursive: true })
   write(join(out, 'powder', 'index.html'), final)
   console.log(

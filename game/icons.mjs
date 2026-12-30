@@ -5,6 +5,7 @@ const d = {
   full: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
   exit: 'M9 3v6H3m12-6v6h6M3 15h6v6m12-6h-6v6',
   pilot: 'M2 12 12 3l10 9M6 17l6-5 6 5M9 21l3-2.5 3 2.5',
+  relay: 'M1 15 7 3l4 12-4-3-6 3ZM13 21l4-12 6 12-6-3-4 3Z',
   play: 'M6 3.5 20 12 6 20.5Z',
   pause: 'M7 4h3v16H7zM14 4h3v16h-3z',
   retry: 'M3 4v6h6M3.3 10a9 9 0 1 1 2.32 8.29',

@@ -1,5 +1,5 @@
 import { recording } from '../recording.mjs'
-import { compareCampaigns, courtBytes, courtProgram, readCampaign } from './record.mjs'
+import { compareCampaigns, isRival, courtBytes, courtProgram, readCampaign } from './record.mjs'
 import source from './sim.vey'
 
 const code = n => String(n).padStart(4, '0')
@@ -17,6 +17,10 @@ function panel() {
     <div class="writActions">
       <button id="today" type="button"></button>
       <button id="classic" type="button">Play classic</button>
+    </div>
+    <div class="rivalryCard">
+      <button id="newRivalCourt" type="button">Play Rival court</button>
+      <p>Your rivals turn past decrees against you. Appeal an opening strike or keep all three actions and take the risk.</p>
     </div>
     <p class="smallPrint">Starting over replaces this run. Classic keeps the original fixed deal.</p>
     <section id="yourRecord">
@@ -36,15 +40,22 @@ function panel() {
     </section>`
 }
 
-export function challenges(app, game, cardNames, laws, refresh) {
+export function challenges(app, game, cardNames, laws, refresh, commit) {
   const { get, bar, $ } = app
   let rival = null
   const tag = n => (n ? 'Challenge ' + code(n) : 'Classic')
   const score = data => 'Turns ' + data.turns + ' · Health ' + data.hp
   const line = document.createElement('div')
   line.id = 'courtLine'
+  line.setAttribute('role', 'status')
   line.innerHTML = '<strong></strong><small></small>'
   bar.append(line)
+  const duel = app.button('rivalCourt', 'Rival court', () => start(0, true))
+  duel.title = 'Face opponents who remember your decrees'
+  const appeal = app.button('appeal', 'Appeal · 1', () => {
+    if (app.e.canAppeal()) commit('appeal')
+  })
+  appeal.title = 'Spend one action to cancel the opening attack. Sealed laws stay in force.'
   const open = app.button('challenges', 'Challenges', () => desk.show())
   const desk = recording(app, {
     id: 'courtDesk',
@@ -72,12 +83,15 @@ export function challenges(app, game, cardNames, laws, refresh) {
         : result.outcome === -1
           ? 'Exile'
           : 'Audience ' + (result.act + 1)
-    return tag(trial) + ' · ' + status + ' · ' + score(result)
+    return (
+      (isRival({ result }) ? 'Rival court' : tag(trial)) + ' · ' + status + ' · ' + score(result)
+    )
   }
   function move(choice) {
     const [kind, i, value] = choice
     if (kind === 'seal') return laws[i] + ' · ' + gift(value)
     if (kind === 'finish') return 'End turn'
+    if (kind === 'appeal') return 'Appeal'
     if (kind === 'edict') return 'Decree · ' + laws[value]
     return cardNames[value]
   }
@@ -123,7 +137,11 @@ export function challenges(app, game, cardNames, laws, refresh) {
     desk.find('[data-save]').disabled = desk.find('[data-proof]').disabled = !!game.overflow
     if (!rival) return
     $('courtOther').textContent = summary(rival)
-    $('playRival').textContent = rival.trial ? 'Play ' + code(rival.trial) : 'Play classic'
+    $('playRival').textContent = isRival(rival)
+      ? 'Play Rival court'
+      : rival.trial
+        ? 'Play ' + code(rival.trial)
+        : 'Play classic'
     const match = compareCampaigns(current, rival)
     $('courtWinner').textContent = match
       ? verdict(match)
@@ -137,9 +155,24 @@ export function challenges(app, game, cardNames, laws, refresh) {
   }
   function update() {
     const n = get('trial')
-    line.firstChild.textContent = tag(n)
+    const rivals = !!get('rivalry')
+    const law = get('precedent')
+    const opening = rivals && law && !get('outcome')
+    duel.hidden = rivals || !!n || game.commands.length > 0
+    appeal.hidden = !opening
+    appeal.disabled = !app.e.canAppeal()
+    appeal.textContent = get('appealed') ? 'Appealed' : 'Appeal · 1'
+    line.classList.toggle('threat', !!opening && !get('skipped'))
+    line.firstChild.textContent = opening ? laws[law] : rivals ? 'Rival court' : tag(n)
     const note = line.lastChild
-    const paired = rival && rival.trial === n && rival.result.outcome === 2
+    const paired =
+      rival && rival.trial === n && rival.result.outcome === 2 && isRival(rival) === rivals
+    if (opening) {
+      note.textContent = get('skipped')
+        ? 'Attack cancelled'
+        : ['', 'Wounds add damage', 'Pierces guard', 'Their hit +2 per strike'][law]
+      return
+    }
     if (game.overflow) note.textContent = 'Recording full'
     else if (get('outcome') === 2) {
       note.textContent = paired
@@ -148,13 +181,16 @@ export function challenges(app, game, cardNames, laws, refresh) {
           )
         : score(game.result())
     } else if (paired) note.textContent = 'Goal · ' + score(rival.result)
+    else if (rivals)
+      note.textContent =
+        get('act') === 0 ? 'Your decrees will be remembered' : 'Turn ' + get('roundNo')
     else
       note.textContent = n
         ? 'Turn ' + (get('turns') + (get('outcome') === 0 ? 1 : 0))
         : 'Defeat three opponents'
   }
-  function start(n) {
-    game.start(n)
+  function start(n, rivals = false) {
+    game.start(n, rivals)
     desk.dialog.close()
     refresh()
   }
@@ -177,7 +213,8 @@ export function challenges(app, game, cardNames, laws, refresh) {
     number.select()
   }
   $('classic').onclick = () => start(0)
-  $('playRival').onclick = () => start(rival.trial)
+  $('newRivalCourt').onclick = () => start(0, true)
+  $('playRival').onclick = () => start(rival.trial, isRival(rival))
   $('resumeRival').onclick = () => {
     game.restore(JSON.stringify(rival))
     rival = null

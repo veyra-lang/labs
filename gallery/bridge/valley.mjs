@@ -180,8 +180,8 @@ function cloud(g, x, y, w, tint) {
   g.restore()
 }
 
-function sky(g, l, r) {
-  const { w, h, y, level, palette: p, water } = l
+function heaven(g, l, r) {
+  const { w, h, y, level, palette: p } = l
   const twilight = level === 4
   rect(g, 0, 0, w, h, gradient(g, 0, 0, 0, y, ...p.sky))
   const sunX = w * (level === 1 ? 0.32 : level === 4 ? 0.65 : 0.68)
@@ -223,33 +223,19 @@ function sky(g, l, r) {
         '#b7834325',
       )
   }
-  cloud(g, -w * 0.06, y * 0.44, w * 0.38, p.cloud)
-  cloud(g, w * 0.63, y * 0.56, w * 0.26, p.cloud)
-  cloud(g, w * 0.39, y * 0.32, w * 0.13, p.cloud)
+  return { x: sunX, y: sunY, r: sun }
+}
+
+// Mountains, forests and the river. The sky behind them stays clear.
+function land(g, l, r, disc) {
+  const { w, h, y, level, palette: p, water } = l
+  const sunX = disc.x,
+    sun = disc.r
   const total = w > 720 ? 7 : 4
   for (let i = 0; i <= total; i++) {
     const x = ((i + r() * 0.3) * w) / total
     const top = (0.3 + r() * 0.32) * y
     mountain(g, x, top, (w / total) * (1.15 + 0.37 * r()), water - top, p.peak, r)
-  }
-  if (level !== 4) {
-    for (let i = 0; i < 5; i++) {
-      const d = (0.5 + r() * 0.55) * Math.max(3, Math.min(w, h) * 0.012)
-      const x = w * (0.3 + r() * 0.25),
-        t = y * (0.34 + r() * 0.14)
-      line(
-        g,
-        [
-          [x - d, t],
-          [x - d * 0.4, t + d * 0.15],
-          [x, t + d * 0.42],
-          [x + d * 0.33, t - d * 0.15],
-          [x + d, t - d * 0.4],
-        ],
-        '#374e55ac',
-        Math.max(1, d * 0.14),
-      )
-    }
   }
   for (let n = 0; n < 3; n++) {
     const step = Math.max(6, w * 0.012)
@@ -407,8 +393,15 @@ function windmill(g, x, y, size) {
     brick,
   )
   rect(g, -9, -24, 14, 24, '#684033')
+  g.restore()
+}
+
+function sails(g, x, y, size, turn) {
+  g.save()
+  g.translate(x, y)
+  g.scale(size / 100, size / 100)
   g.translate(0, -64)
-  g.rotate(-0.8)
+  g.rotate(turn)
   for (let i = 0; i < 4; i++) {
     rect(g, -1, -57, 2, 57, dark)
     rect(g, 1, -57, 10, 37, paper, 0, '#614836', 1)
@@ -583,15 +576,6 @@ function shore(g, side, l, r) {
     if (level === 1) tower(g, x, y, 0.91 * u, false)
     else cottage(g, x, y, 0.82 * u, level === 4)
     rect(g, x - 0.62 * u, y - 0.74 * u, 0.031 * u, 0.8 * u, dark)
-    shape(
-      g,
-      [
-        [x - 0.59 * u, y - 0.74 * u],
-        [x - 0.28 * u, y - 0.645 * u],
-        [x - 0.59 * u, y - 0.57 * u],
-      ],
-      '#f85d34',
-    )
   } else if (level === 0) windmill(g, -1.54 * u, y - u * 0.06, u * 1.24)
   else {
     for (let i = 0; i < 3; i++)
@@ -745,45 +729,282 @@ function texture(seed) {
   return p.canvas
 }
 
+// Small paper things that never stop: birds, sails, a flag, a boat, weather.
+function bird(g, x, y, d, beat) {
+  const lift = d * (0.15 + 0.5 * beat)
+  line(
+    g,
+    [
+      [x - d, y - lift],
+      [x - d * 0.42, y - lift * 0.35],
+      [x, y + d * 0.2],
+      [x + d * 0.42, y - lift * 0.35],
+      [x + d, y - lift],
+    ],
+    '#374e55c8',
+    Math.max(1, d * 0.16),
+  )
+}
+
+function boat(g, x, y, u, tilt) {
+  g.save()
+  g.translate(x, y)
+  g.rotate(tilt)
+  g.scale(u / 100, u / 100)
+  shape(
+    g,
+    [
+      [-34, -13],
+      [34, -13],
+      [21, 5],
+      [-21, 5],
+    ],
+    paper,
+  )
+  shape(
+    g,
+    [
+      [-34, -13],
+      [0, -13],
+      [-6, 5],
+      [-21, 5],
+    ],
+    '#e2c793',
+  )
+  shape(
+    g,
+    [
+      [-17, -13],
+      [0, -43],
+      [0, -13],
+    ],
+    '#f3dfae',
+  )
+  shape(
+    g,
+    [
+      [17, -13],
+      [0, -43],
+      [0, -13],
+    ],
+    paper,
+  )
+  g.restore()
+}
+
+const weather = [
+  { n: 18, colors: ['#fff6d8', '#ffe28a'], fall: 0.012, drift: 0.03, size: 2.2 },
+  { n: 46, colors: ['#ffffff', '#e6f4ff'], fall: 0.055, drift: 0.018, size: 2.6 },
+  { n: 26, colors: ['#e2703a', '#f3b04a', '#b8472a'], fall: 0.05, drift: 0.05, size: 4.6 },
+  { n: 26, colors: ['#ffd9e4', '#fff0f4', '#f3aec6'], fall: 0.042, drift: 0.045, size: 4 },
+  { n: 22, colors: ['#fff3a0', '#ffd76a'], fall: -0.008, drift: 0.012, size: 2 },
+]
+
 // Pre-render cut-paper layers at display resolution. Only the near banks
 // follow the carriage. The distant folds stay in the background.
 export function valley(app, layout) {
   const l = { ...layout, palette: seasons[layout.level] }
-  const { w, h, unit: u, level, ratio, water } = l
+  const { w, h, unit: u, level, ratio, water, y: deck, spans } = l
   const r = rng(731 + 1927 * level)
-  const skyLayer = surface(Math.ceil(w * ratio), Math.ceil(h * ratio))
-  skyLayer.scale(ratio, ratio)
-  sky(skyLayer, l, r)
+  const layer = (width = w, height = h) => {
+    const p = surface(Math.ceil(width * ratio), Math.ceil(height * ratio))
+    p.scale(ratio, ratio)
+    return p
+  }
+  const back = layer(),
+    front = layer()
+  const disc = heaven(back, l, r)
+  land(front, l, r, disc)
   const margin = Math.ceil(l.maxPan) + 3
-  const banks = surface(Math.ceil((w + margin * 2) * ratio), Math.ceil(h * ratio))
-  banks.scale(ratio, ratio)
+  const banks = layer(w + margin * 2)
   banks.translate(l.left + margin, 0)
   shore(banks, -1, l, r)
   shore(banks, 1, l, r)
   supports(banks, l, app.a)
   const grain = app.g.createPattern(texture(1296), 'repeat')
+  const clouds = [
+    [0.38, 0.44, -0.06, 0.0026],
+    [0.26, 0.56, 0.63, 0.0042],
+    [0.13, 0.32, 0.39, 0.0062],
+    [0.17, 0.25, 0.93, 0.005],
+  ].map(([size, height, x, speed]) => {
+    const width = w * size,
+      p = layer(width * 1.04, width * 0.4)
+    cloud(p, 0, width * 0.36, width, l.palette.cloud)
+    return {
+      image: p.canvas,
+      w: width * 1.04,
+      h: width * 0.4,
+      y: deck * height - width * 0.36,
+      x,
+      speed,
+    }
+  })
+  const air = weather[level]
+  const wrap = (v, size) => ((v % size) + size) % size
 
   function paint(g, pan, t) {
-    g.drawImage(skyLayer.canvas, 0, 0, w, h)
-    if (water < h) {
-      for (let i = 0; i < 21; i++) {
-        const x = w * (0.5 + 0.25 * Math.sin(i * 31.7 + t * 0.2))
-        const y = water + u * (0.18 + ((i * 4.953) % 1.3)) + u * 0.022 * Math.sin(t * 1.2 + i)
+    g.drawImage(back.canvas, 0, 0, w, h)
+    // Long rays turn behind the sun.
+    g.save()
+    g.translate(disc.x, disc.y)
+    g.rotate(t * 0.018)
+    g.fillStyle = level === 4 ? '#fff4c50b' : '#fff7cc1f'
+    for (let i = 0; i < 12; i++) {
+      g.rotate(Math.PI / 6)
+      g.beginPath()
+      g.moveTo(disc.r * 1.12, -disc.r * 0.05)
+      g.lineTo(disc.r * 5.4, -disc.r * 0.52)
+      g.lineTo(disc.r * 5.4, disc.r * 0.52)
+      g.lineTo(disc.r * 1.12, disc.r * 0.05)
+      g.fill()
+    }
+    g.restore()
+    for (const c of clouds) {
+      const x = wrap(c.x * w + t * c.speed * w + c.w, w + c.w * 1.1) - c.w
+      g.drawImage(c.image, x, c.y + Math.sin(t * 0.3 + c.x * 9) * 1.5, c.w, c.h)
+    }
+    if (level === 4) {
+      const cycle = t % 11
+      if (cycle < 0.8) {
+        const k = cycle / 0.8,
+          x = w * (0.2 + 0.34 * k),
+          top = deck * (0.1 + 0.18 * k)
+        g.globalAlpha = Math.sin(k * Math.PI)
         line(
           g,
           [
-            [x - u * 0.12, y],
-            [x - u * 0.015, y - u * 0.021],
-            [x + u * 0.15, y],
+            [x - w * 0.07, top - deck * 0.038],
+            [x, top],
           ],
-          '#fdf7cd78',
+          '#fffbe0',
+          2,
+        )
+        g.globalAlpha = 1
+      }
+    } else if (level !== 1) {
+      const x = wrap(w * 0.24 + t * w * 0.0045, w * 1.2) - w * 0.1
+      balloon(g, x, deck * 0.42 + 6 * Math.sin(t * 0.5), Math.min(w, h) * 0.13)
+    }
+    g.drawImage(front.canvas, 0, 0, w, h)
+    if (level !== 4)
+      for (let i = 0; i < 6; i++) {
+        const d = (0.7 + 0.12 * (i % 3)) * Math.max(3, Math.min(w, h) * 0.012)
+        const x = wrap(w * (0.3 + i * 0.027 + (i % 2) * 0.02) + t * w * 0.017, w * 1.25) - w * 0.1
+        const glide = Math.sin(t * 0.8 + i * 0.4) > 0.55
+        bird(
+          g,
+          x,
+          deck * (0.3 + 0.03 * Math.abs(i - 2.5)) + 5 * Math.sin(t * 0.7 + i),
+          d,
+          glide ? 0.8 : 0.5 + 0.5 * Math.sin(t * 9 + i * 1.7),
+        )
+      }
+    if (water < h) {
+      const depth = h - water
+      for (let i = 0; i < 34; i++) {
+        const near = (i * 0.6180339) % 1
+        const x = wrap(w * ((i * 0.317) % 1) + t * u * (0.05 + near * 0.13), w + u) - u * 0.5
+        const y = water + depth * (0.06 + 0.9 * near) + u * 0.02 * Math.sin(t * 1.4 + i)
+        const size = u * (0.07 + 0.13 * near)
+        line(
+          g,
+          [
+            [x - size, y],
+            [x - size * 0.1, y - size * 0.17],
+            [x + size * 1.2, y],
+          ],
+          '#fdf7cd66',
           Math.max(1, u * 0.012),
         )
       }
+      for (let i = 0; i < 16; i++) {
+        const k = Math.max(0, Math.sin(t * (1.1 + (i % 5) * 0.22) + i * 2.1))
+        rect(
+          g,
+          disc.x + disc.r * 0.9 * Math.sin(i * 7.7) - disc.r * 0.2 * k,
+          water + depth * (0.04 + 0.055 * i),
+          disc.r * 0.4 * k,
+          1.6,
+          '#fff0b0b0',
+        )
+      }
+      // A paper boat follows the current past the piers.
+      const x = wrap(t * u * 0.16 + w * 0.42, w + u * 2) - u
+      const y = water + u * 0.13 + u * 0.02 * Math.sin(t * 1.7)
+      ellipse(g, x, y + u * 0.05, u * 0.36, u * 0.035, '#0f2b3a3d')
+      boat(g, x, y, u * 0.6, 0.07 * Math.sin(t * 1.3))
     }
     g.drawImage(banks.canvas, pan - margin, 0, w + margin * 2, h)
+    const left = l.left + pan
+    if (level === 0) sails(g, left - 1.54 * u, deck - u * 0.06, u * 1.24, t * 0.55 - 0.8)
+    const pole = left + u * (spans + 0.17),
+      wave = k => Math.sin(t * 5.2 - k * 3.4) * 0.045 * u * k
+    shape(
+      g,
+      [
+        [pole, deck - 0.74 * u],
+        [pole + 0.12 * u, deck - 0.715 * u + wave(0.4)],
+        [pole + 0.33 * u, deck - 0.65 * u + wave(1)],
+        [pole + 0.12 * u, deck - 0.6 * u + wave(0.4)],
+        [pole, deck - 0.565 * u],
+      ],
+      '#f85d34',
+    )
+    if (level !== 1) {
+      const x = left + (spans + 0.76) * u - 0.205 * u,
+        y = deck - 0.8 * u
+      for (let i = 0; i < 4; i++) {
+        const k = (i / 4 + t * 0.16) % 1
+        g.globalAlpha = 0.5 * (1 - k)
+        circle(
+          g,
+          x + u * (0.3 * k + 0.04 * Math.sin(t + i * 2)),
+          y - k * u * 0.62,
+          u * (0.035 + 0.09 * k),
+          '#fff8e6',
+        )
+      }
+      g.globalAlpha = 1
+    }
   }
-  function finish(g) {
+  function finish(g, t = 0) {
+    for (let i = 0; i < air.n; i++) {
+      const pace = 0.7 + ((i * 0.37) % 1) * 0.7
+      const x =
+          wrap(
+            ((i * 0.618) % 1) * w + t * air.drift * w * pace + 14 * Math.sin(t * 0.9 + i),
+            w + 20,
+          ) - 10,
+        y = wrap(((i * 0.371) % 1) * h + t * air.fall * h * pace, h + 20) - 10,
+        size = air.size * (0.7 + ((i * 0.53) % 1) * 0.7)
+      g.fillStyle = air.colors[i % air.colors.length]
+      if (level === 4) {
+        g.globalAlpha = 0.15 + 0.75 * Math.max(0, Math.sin(t * 1.6 * pace + i * 2.3))
+        circle(g, x, y, size * 2.6, '#ffe07026')
+        circle(g, x, y, size * 0.8, air.colors[i % 2])
+      } else if (level < 2) {
+        g.globalAlpha = 0.75
+        g.beginPath()
+        g.arc(x, y, size * 0.8, 0, 7)
+        g.fill()
+      } else {
+        const turn = t * 1.7 * pace + i,
+          flat = 0.25 + 0.75 * Math.abs(Math.sin(turn * 1.3))
+        g.globalAlpha = 0.9
+        g.save()
+        g.translate(x, y)
+        g.rotate(turn)
+        g.scale(1, flat)
+        g.beginPath()
+        g.moveTo(-size * 1.5, 0)
+        g.quadraticCurveTo(0, -size * 1.2, size * 1.5, 0)
+        g.quadraticCurveTo(0, size * 1.2, -size * 1.5, 0)
+        g.fill()
+        g.restore()
+      }
+    }
+    g.globalAlpha = 1
     rect(g, 0, 0, w, h, grain)
   }
   return { paint, finish }

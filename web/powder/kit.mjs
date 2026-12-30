@@ -30,10 +30,10 @@ export function compileGame(compiler, files, verify = true) {
     console.log(info.tests.length + ' Last Light tests passed')
   }
   const result = compiler.compile(source, { metadata: true, maxBytes: 16 << 20 })
-  // Only the five source ranges shown in the code viewer go into the page.
+  // Only the selected source ranges shown in the code viewer go into the page.
   const snippets = {}
   const lines = source.split(/\r\n?|\n/)
-  for (const target of ['moveBoard', 'crossGate', 'pilot', 'takeOver', 'drawLine']) {
+  for (const target of ['moveBoard', 'crossGate', 'pilot', 'takeOver', 'foxGrip', 'drawLine']) {
     const found = compiler.prepareEdit([{ name: 'last-light.vey', source }], {
       mode: 1,
       target,
@@ -52,10 +52,16 @@ export function compileGame(compiler, files, verify = true) {
 export const modules = [
   'labels.mjs',
   'runtime.mjs',
+  'almanac.mjs',
   'record.mjs',
   'shaders.mjs',
   'view.mjs',
   'postcard.mjs',
+  'snow-takes.mjs',
+  'snow-audio.mjs',
+  'postal-art.mjs',
+  'ridge-map.mjs',
+  'journey.mjs',
   'app.mjs',
 ]
 export const names = ['screen.html', 'style.css', 'last-light.vey', ...modules]

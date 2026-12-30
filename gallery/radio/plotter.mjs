@@ -1,3 +1,4 @@
+import { routeMap } from './course.mjs'
 import { circle, gradient, line, mono, rect, shape, txt } from '../paint.mjs'
 
 const ink = '#36291b',
@@ -7,12 +8,15 @@ const ink = '#36291b',
   rust = '#98391e'
 const degrees = angle =>
   String(Math.round((angle * 180) / Math.PI + 360) % 360).padStart(3, '0') + '°'
-export const minutes = t =>
-  String(Math.floor(t)).padStart(2, '0') + ':' + String(Math.round((t % 1) * 60)).padStart(2, '0')
+export const minutes = t => {
+  const ticks = Math.round(t * 60)
+  return String(Math.floor(ticks / 60)).padStart(2, '0') + ':' + String(ticks % 60).padStart(2, '0')
+}
 
 export function navigatorPanel(app, screw) {
   const { g, e, a, get } = app
-  const eta = get('forecast')
+  const corrected = get('report') === 4
+  const eta = get('sailing') ? get('sailed') : get('forecast')
   rect(
     g,
     0,
@@ -27,11 +31,25 @@ export function navigatorPanel(app, screw) {
   rect(g, 5, 5, 490, 490, null, 14, '#968365', 1)
   for (const x of [18, 482]) for (const y of [18, 482]) screw(g, x, y, 7)
   mono(g, 'INTERCEPT', 42, 42, 23, paper)
-  mono(g, 'REPORT  II', 453, 42, 20, paper, 'right')
+  mono(g, corrected ? 'REPORT  III' : 'REPORT  II', 453, 42, 20, paper, 'right')
   rect(g, 30, 69, 440, 217, '#181410', 12, '#8e7c56', 2)
   rect(g, 38, 77, 424, 201, gradient(g, 40, 70, 40, 280, '#0e2426', '#1b4241', '#07191d'), 9)
   const px = t => 61 + t * 27,
-    py = d => 249 - d * 161
+    py = d => 249 - d * (e.pace() > 0.07 ? 131 : 161)
+  if (corrected) {
+    const limit = px(e.reachLimit())
+    rect(g, limit, 84, 439 - limit, 165, '#bc40275e')
+    line(
+      g,
+      [
+        [limit, 85],
+        [limit, 249],
+      ],
+      '#ffac8c',
+      1.8,
+    )
+    mono(g, 'LIMIT', limit + 7, 228, 14, '#ffb896')
+  }
   for (let i = 0; i < 8; i++) {
     const x = px(i * 2)
     line(
@@ -58,9 +76,7 @@ export function navigatorPanel(app, screw) {
   const path = []
   for (let j = 0; j <= 56; j++) {
     const t = j / 4
-    const x = a['fix.x'][1] + t * get('vx') - e.portX()
-    const y = a['fix.y'][1] + t * get('vy') - e.portY()
-    path.push([px(t), py(Math.hypot(x, y))])
+    path.push([px(t), py(e.distanceAt(t))])
   }
   line(g, path, orange, 3)
   line(
@@ -82,8 +98,8 @@ export function navigatorPanel(app, screw) {
     '#fffcd9',
     2,
   )
-  circle(g, x, py(e.radius()), 5, cyan)
-  circle(g, x, py(e.radius() + get('margin')), 5, orange)
+  circle(g, x, py(e.rangeAt(eta)), 5, cyan)
+  circle(g, x, py(e.distanceAt(eta)), 5, orange)
   mono(g, '+' + minutes(eta), 63, 109, 24, '#ffffeb')
   for (let i = 0; i < 43; i++) rect(g, 44, 80 + i * 4.4, 410, 1, '#03120c36')
   mono(g, 'Cutter range', 34, 311, 17, cyan)
@@ -91,14 +107,22 @@ export function navigatorPanel(app, screw) {
   const rows = ['Time', 'A', 'B', 'C']
   const col = [88, 195, 309, 419]
   for (let j = 0; j < 4; j++) mono(g, rows[j], col[j], 352, 17, paper, 'center')
-  for (let which = 0; which < 2; which++) {
-    const y = 390 + which * 39
+  for (let which = 0; which < (corrected ? 3 : 2); which++) {
+    const y = corrected ? 379 + which * 31 : 390 + which * 39
     rect(g, 35, y - 16, 430, 33, which ? '#30251d' : '#3e3022')
-    mono(g, which ? '06:00' : '00:00', col[0], y, 18, paper, 'center')
+    mono(g, ['00:00', '06:00', '09:00'][which], col[0], y, 18, paper, 'center')
     for (let i = 0; i < 3; i++)
       mono(
         g,
-        degrees(a[which ? 'station.azimuth' : 'station.previous'][i]),
+        degrees(
+          a[
+            which === 1 && corrected
+              ? 'station.middle'
+              : which
+                ? 'station.azimuth'
+                : 'station.previous'
+          ][i],
+        ),
         col[i + 1],
         y,
         20,
@@ -107,13 +131,28 @@ export function navigatorPanel(app, screw) {
       )
   }
   const aligned = get('aligned')
-  const status = aligned ? 'RANGES MATCH' : get('margin') > 0 ? 'ADD TIME' : 'REDUCE TIME'
+  const status = corrected
+    ? 'FUEL ' +
+      e.demand(eta).toFixed(2) +
+      ' / ' +
+      get('fuel').toFixed(2) +
+      ' · FOG ' +
+      minutes(e.closeIn())
+    : aligned
+      ? 'RANGES MATCH'
+      : get('margin') > 0
+        ? 'ADD TIME'
+        : 'REDUCE TIME'
   mono(g, status, 250, 469, 19, aligned ? cyan : paper, 'center')
 }
 
 export function driftChart(app) {
   const { g, e, a, get } = app
   if (get('report') === 0) return
+  if (get('turning') && get('report') >= 2) {
+    routeMap(app)
+    return
+  }
   g.save()
   g.setLineDash([6, 8])
   for (let i = 0; i < 3; i++) {

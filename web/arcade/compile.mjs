@@ -7,6 +7,8 @@ export const sources = [
   'terrain',
   'maps',
   'move',
+  'bottler',
+  'counter',
   'battle',
   'pilot',
   'modes',

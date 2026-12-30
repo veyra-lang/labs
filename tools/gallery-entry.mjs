@@ -1,3 +1,5 @@
+import { games } from '../gallery/passport-book.mjs'
+import { gallerySource } from './lib/gallery-source.mjs'
 import { highlightFor } from '../gallery/highlights.mjs'
 import { protect } from './policy.mjs'
 import { withBrand } from './brand.mjs'
@@ -23,7 +25,7 @@ export function family(f, font, w) {
 }
 export async function buildEntry(meta, study, strict = true) {
   const base = 'gallery/' + meta.id,
-    src = text(base + '/sim.vey')
+    src = gallerySource(meta.id).source
   const artifact = compilerInstance().compile(src, { file: meta.id + '.vey', metadata: true })
   meta = {
     ...meta,
@@ -73,6 +75,7 @@ export async function buildEntry(meta, study, strict = true) {
   const css =
     fonts +
     text('gallery/shell.css') +
+    (Object.hasOwn(games, meta.id) ? text('gallery/passport.css') : '') +
     text('web/site/term-help.css') +
     (existsSync(base + '/style.css') ? text(base + '/style.css') : '')
   const licenses = [...new Set(['manrope', 'ibm-plex-mono', meta.face])].map(

@@ -2,6 +2,7 @@ import { instantiate } from '../../src/index.mjs'
 import { agrees, check, entries, integer, parse, real, regression, scalar } from '../recording.mjs'
 
 const format = 'veyra.runes.1'
+const guardFormat = 'veyra.runes.guardian.1'
 export const bookBytes = 512 * 1024
 const dt = 1 / 120
 const count = array => array.reduce((n, k) => n + Number(k !== 0), 0)
@@ -50,10 +51,11 @@ export class Journal {
     this.e.reset()
     this.start(false)
   }
-  start(refresh = true) {
+  start(refresh = true, guardian = !!this.get('guardian')) {
     if (refresh) {
       this.e.train()
-      this.e.start()
+      if (guardian) this.e.guardTrial()
+      else this.e.start()
     }
     this.templates = base(this.vm)
     this.frames = 0
@@ -120,8 +122,12 @@ export class Journal {
       'ridge',
     ])
       result[key] = this.get(key)
+    const guard = this.get('guardian')
+    if (guard)
+      for (const key of ['slope', 'targetBank', 'pour', 'turns', 'misdirected'])
+        result[key] = this.get(key)
     return {
-      format,
+      format: guard ? guardFormat : format,
       hz: 120,
       frames: this.frames,
       templates: this.templates.slice(),
@@ -134,9 +140,12 @@ export class Journal {
 }
 
 function validated(text) {
+  check(typeof text === 'string' && text.length <= bookBytes)
+  const kind = JSON.parse(text)?.format
+  check(kind === format || kind === guardFormat)
   const data = parse(
     text,
-    format,
+    kind,
     ['hz', 'frames', 'templates', 'strokes', 'recognized', 'flows', 'result'],
     bookBytes,
   )
@@ -182,6 +191,7 @@ function validated(text) {
 }
 function run(book, file) {
   learned(book.vm, file.templates)
+  if (file.format === guardFormat) book.e.guardTrial()
   book.start(false)
   function reach(tick) {
     while (book.frames < tick) check(book.step())
@@ -209,7 +219,8 @@ export function restoreJournal(book, text) {
 export function glyphProof(source, file) {
   const record = validated(JSON.stringify(file))
   const commands = record.templates.map((value, i) => 'runes[' + i + '] = ' + real(value))
-  commands.push('train()', 'start()')
+  const guarded = record.format === guardFormat
+  commands.push('train()', guarded ? 'guardTrial()' : 'start()')
   let tick = 0
   function reach(target) {
     if (target > tick) commands.push('repeat ' + (target - tick) + ' { step(1.0 / 120.0) }')
@@ -243,6 +254,11 @@ export function glyphProof(source, file) {
     'rightPool == ' + integer(record.result.right, 0, 48),
   )
   assertions.push('ridge == ' + !!integer(record.result.ridge, 0, 1))
+  if (guarded) {
+    assertions.push('guardian')
+    for (const key of ['slope', 'targetBank', 'pour', 'turns', 'misdirected'])
+      assertions.push(key + ' == ' + integer(record.result[key], -1, 12))
+  }
   return regression(source, {
     name: 'playRitual',
     title: 'recorded glyphs and flowing water',

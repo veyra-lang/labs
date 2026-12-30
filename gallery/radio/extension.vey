@@ -1,0 +1,982 @@
+// Dead Air • Rescue fleet
+// One step takes one watch minute. Gas, drift and tidal gates are exact.
+// The receiver, strength trace and least-squares fixes are shared with
+// Classic. A changed course requires a new live fix before sailing on.
+const CHART_CELLS = 81
+const SEA_LIMIT = 16
+
+buffer sea: int[CHART_CELLS]
+
+field voyage[SEA_LIMIT + 1] { cell: int, spent: int, kit: bool }
+field searchWake[324] { cost: int, action: int }
+
+state watchId = 0
+state watchPhase = 0
+state watchDock = 0
+state watchStart = 0
+state watchDX = 0
+state watchDY = 0
+state watchTurn = 0
+state watchNewX = 0
+state watchNewY = 0
+state watchStride = 0
+state watchKit = -1
+state watchEnd = 0
+state watchFuel = 0
+state watchMinute = 0
+state watchPlan = 0
+state watchMarked = false
+state watchFix = -1
+state watchPrevious = -1
+state watchEpoch = 0
+state watchCorrected = false
+state watchError = 0
+state watchSearch = false
+state watchTravel = .0
+
+fn soundings(row: int, data: int) {
+    for k in 0..9 {
+        sea[row * 9 + k] = (data >> (k * 3)) & 7
+    }
+}
+
+fn distress(dock: int, start: int, dx: int, dy: int, stride: int, turn: int,
+    nx: int, ny: int, capacity: int, deadline: int, kit: int) {
+    watchDock = dock
+    watchStart = start
+    watchDX = dx
+    watchDY = dy
+    watchStride = stride
+    watchTurn = turn
+    watchNewX = nx
+    watchNewY = ny
+    watchFuel = capacity
+    watchEnd = deadline
+    watchKit = kit
+}
+
+fn seaPoint(x: int, y: int) -> int = x < 0 || y < 0 || x >= 9 || y >= 9 ? -1 : x + 9 * y
+
+fn watchPoint(cell: int, dx: int, dy: int, t: int) -> int =
+    seaPoint(cell % 9 + t * dx, cell / 9 + t * dy)
+
+fn watchShip(t: int) -> int {
+    if watchTurn > 0 && t >= watchTurn {
+        let pivot = watchPoint(watchStart, watchDX,
+            watchDY, (watchTurn - 1) / watchStride)
+        return watchPoint(pivot, watchNewX, watchNewY,
+            1 + (t - watchTurn) / watchStride)
+    }
+    return watchPoint(watchStart, watchDX, watchDY, t / watchStride)
+}
+
+fn watchBearing(k: int, cell: int) -> real =
+    atan2((real(cell % 9) + .5) / 9.0 - station[k].x,
+    station[k].y - (real(cell / 9) + .5) / 9.0)
+
+fn radioBulletin(update: bool) {
+    let now = update ? watchShip(watchTurn) : watchStart
+    let before = update ? watchShip(watchTurn -
+            1) : watchPoint(now, -watchDX, -watchDY, 1)
+    watchPhase = 0
+    watchMarked = false
+    watchSearch = false
+    watchError = 0
+    active = -1
+    khz = 400.0
+    bearings = update ? 2 : 0
+    each s in station {
+        s.previous = watchBearing(s.index, before)
+        s.azimuth = watchBearing(s.index, now)
+        s.khz = 435.0 + real(118 * s.index +
+                ((37 * watchId + 19 * s.index + (update ? 33 : 0)) % 78))
+        s.decoded = update && s.index != 2
+        s.lock = s.decoded ? 1.0 : .0
+    }
+    step(.0)
+}
+
+pub fn radioOpen(n: int) -> bool {
+    if n < 1 || n > 50 {
+        return false
+    }
+    init(0)
+    watchId = n
+    watchMinute = 0
+    watchPlan = 0
+    watchTravel = .0
+    watchCorrected = false
+    watchFix = -1
+    watchPrevious = -1
+    watchEpoch = 0
+    pilotBook(n)
+    voyage[0].cell = watchDock
+    voyage[0].spent = 0
+    voyage[0].kit = watchKit < 0
+    station[0].x = -.022
+    station[0].y = real(2 + (n * 3) % 6) / 9.0
+    station[1].x = 1.022
+    station[1].y = real(1 + (n * 5) % 7) / 9.0
+    station[2].x = real(2 + n % 6) / 9.0
+    station[2].y = -.022
+    radioBulletin(false)
+    return true
+}
+
+pub fn radioTune(index: int) -> bool {
+    if watchPhase != 0 || index < 0 || index > 2 || station[index].decoded {
+        return false
+    }
+    watchSearch = false
+    tune(station[index].khz)
+    return true
+}
+
+pub fn radioSelect(freq: int) -> bool {
+    if watchPhase != 0 || freq < 400 || freq > 800 {
+        return false
+    }
+    watchSearch = false
+    tune(real(freq))
+    return true
+}
+
+pub fn radioScan() -> bool {
+    if watchPhase != 0 {
+        return false
+    }
+    watchSearch = true
+    return true
+}
+
+fn radioDecoded(epoch: int) -> int {
+    if !locate(epoch) {
+        return -1
+    }
+    return seaPoint(int(floor(9.0 * fix[epoch].x)), int(floor(9.0 * fix[epoch].y)))
+}
+
+fn rescuedAt(minute: int, cell: int, carrying: bool) -> bool =
+    carrying && minute >= watchTurn && watchShip(minute) == cell
+
+fn arrive() {
+    if rescuedAt(watchMinute, voyage[watchMinute].cell, voyage[watchMinute].kit) {
+        watchPlan = watchMinute
+        watchPhase = 4
+    } else if watchMinute >= watchEnd {
+        watchPhase = -1
+    }
+}
+
+pub fn radioMark(cell: int) -> bool {
+    if watchPhase != 1 || cell < 0 || cell >= CHART_CELLS {
+        return false
+    }
+    let current = radioDecoded(1)
+    let old = radioDecoded(0)
+    if current < 0 || old < 0 || current != cell {
+        watchError = 7
+        return false
+    }
+    watchFix = current
+    watchPrevious = old
+    watchMarked = true
+    watchEpoch = watchMinute
+    watchPhase = 2
+    watchError = 0
+    arrive()
+    return true
+}
+
+// The dotted line only uses reports the player has already decoded.
+pub fn watchPlot(minute: int) -> int {
+    if !watchMarked || minute < watchEpoch || minute > watchEnd {
+        return -1
+    }
+    return watchPoint(watchFix, watchFix % 9 - watchPrevious % 9,
+        watchFix / 9 - watchPrevious / 9, (minute - watchEpoch) / watchStride)
+}
+
+pub fn tideOpen(k: int, minute: int) -> bool {
+    if k < 0 || k >= CHART_CELLS || minute < 0 || minute > watchEnd {
+        return false
+    }
+    return sea[k] != 1 && (sea[k] < 3 || (minute + sea[k]) % 3 == 0)
+}
+
+fn seaCost(from: int, to: int) -> int = from == to ? 0 : sea[to] == 2 ? 2 : 1
+
+fn seaRule(from: int, to: int, time: int, used: int) -> int {
+    if to < 0 || to >= CHART_CELLS ||
+        abs(from % 9 - to % 9) + abs(from / 9 - to / 9) > 1 {
+        return 1
+    }
+    if time > watchEnd || (!watchCorrected && watchTurn > 0 && time > watchTurn) {
+        return 5
+    }
+    if sea[to] == 1 {
+        return 2
+    }
+    if !tideOpen(to, time) {
+        return 3
+    }
+    if used + seaCost(from, to) > watchFuel {
+        return 4
+    }
+    return 0
+}
+
+pub fn radioCourse(cell: int) -> bool {
+    if watchPhase != 2 {
+        return false
+    }
+    let prev = voyage[watchPlan].cell
+    let used = voyage[watchPlan].spent
+    watchError = seaRule(prev, cell, watchPlan + 1, used)
+    if watchError != 0 {
+        return false
+    }
+    let cargo = voyage[watchPlan].kit || cell == watchKit
+    watchPlan += 1
+    voyage[watchPlan].cell = cell
+    voyage[watchPlan].spent = used + seaCost(prev, cell)
+    voyage[watchPlan].kit = cargo
+    return true
+}
+
+pub fn radioBack() -> bool {
+    if watchPhase != 2 || watchPlan <= watchMinute {
+        return false
+    }
+    watchPlan -= 1
+    watchError = 0
+    return true
+}
+
+pub fn radioReturn() -> bool {
+    if !watchMarked || (watchPhase != 2 && watchPhase != -1) {
+        return false
+    }
+    watchMinute = 0
+    watchPlan = 0
+    watchPhase = 2
+    watchTravel = .0
+    watchError = 0
+    if watchCorrected {
+        watchCorrected = false
+        radioBulletin(false)
+    }
+    return true
+}
+
+pub fn radioGo() -> bool {
+    if watchPhase != 2 || watchPlan <= watchMinute {
+        return false
+    }
+    watchPhase = 3
+    watchTravel = .0
+    watchError = 0
+    return true
+}
+
+pub fn radioAdvance(dt: real) -> int {
+    if watchId == 0 || dt <= .0 || !(dt >= .0) {
+        return watchPhase
+    }
+    if watchPhase == 0 {
+        if watchSearch {
+            each s in station {
+                if !s.decoded {
+                    tune(s.khz)
+                    break
+                }
+            }
+        }
+        step(min(2.0, dt))
+        if bearings == 3 {
+            watchPhase = 1
+            watchSearch = false
+        }
+    } else if watchPhase == 3 {
+        watchTravel += min(dt, 20.0) * 2.5
+        while watchTravel >= 1.0 && watchPhase == 3 {
+            watchTravel -= 1.0
+            watchMinute += 1
+            if !watchCorrected && watchTurn == watchMinute {
+                watchCorrected = true
+                radioBulletin(true)
+                break
+            }
+            arrive()
+            if watchMinute == watchPlan && watchPhase == 3 {
+                watchPhase = 2
+            }
+        }
+        if watchPhase != 3 {
+            watchTravel = .0
+        }
+    }
+    return watchPhase
+}
+
+// A bounded time-expanded search keeps the cheapest crossing for each
+// minute, water cell and supply state. It never advances the player's clock.
+pub fn radioGuide() -> int {
+    if watchPhase == 1 {
+        return radioDecoded(1)
+    }
+    if watchPhase != 2 {
+        return -1
+    }
+    let start = voyage[watchPlan].cell
+    let cargo = voyage[watchPlan].kit
+    if (!watchCorrected && watchTurn > 0 && watchPlan == watchTurn) ||
+        rescuedAt(watchPlan, start, cargo) {
+        return -2
+    }
+    for i in 0..162 {
+        searchWake[i].cost = 1000
+    }
+    let k = start + (cargo ? 81 : 0)
+    searchWake[k].cost = voyage[watchPlan].spent
+    searchWake[k].action = -1
+    var prev = 0
+    for t in watchPlan + 1..=watchEnd {
+        let next = 162 - prev
+        for i in 0..162 {
+            searchWake[next + i].cost = 1000
+        }
+        for i in 0..162 {
+            let at = prev + i
+            let cost = searchWake[at].cost
+            if cost > watchFuel {
+                continue
+            }
+            let p = i % 81
+            for j in 0..5 {
+                let x = p % 9 + (j == 0 ? 1 : j == 1 ? -1 : 0)
+                let y = p / 9 + (j == 2 ? 1 : j == 3 ? -1 : 0)
+                let to = seaPoint(x, y)
+                if !tideOpen(to, t) {
+                    continue
+                }
+                let paid = cost + seaCost(p, to)
+                let kit = i >= 81 || to == watchKit
+                let dest = next + to + (kit ? 81 : 0)
+                if paid <= watchFuel && paid < searchWake[dest].cost {
+                    searchWake[dest].cost = paid
+                    searchWake[dest].action = t == watchPlan +
+                        1 ? to : searchWake[at].action
+                    if rescuedAt(t, to, kit) {
+                        return searchWake[dest].action
+                    }
+                }
+            }
+        }
+        prev = next
+    }
+    return -1
+}
+
+fn pilotBook(n: int) {
+    if n == 1 {
+        distress(57, 21, 0, 0, 3, 0, 0, 0, 6, 8, -1)
+        soundings(0, 0)
+        soundings(1, 262144)
+        soundings(2, 19169280)
+        soundings(3, 19136512)
+        soundings(4, 2359360)
+        soundings(5, 2359368)
+        soundings(6, 8)
+        soundings(7, 0)
+        soundings(8, 0)
+    }
+    if n == 2 {
+        distress(60, 13, 0, 0, 4, 0, 0, 0, 11, 10, -1)
+        soundings(0, 576)
+        soundings(1, 64)
+        soundings(2, 294912)
+        soundings(3, 36864)
+        soundings(4, 0)
+        soundings(5, 4608)
+        soundings(6, 37376)
+        soundings(7, 37376)
+        soundings(8, 32768)
+    }
+    if n == 3 {
+        distress(21, 56, 0, 0, 3, 0, 0, 0, 9, 10, -1)
+        soundings(0, 72)
+        soundings(1, 299080)
+        soundings(2, 32776)
+        soundings(3, 2359808)
+        soundings(4, 2097728)
+        soundings(5, 2097216)
+        soundings(6, 0)
+        soundings(7, 0)
+        soundings(8, 0)
+    }
+    if n == 4 {
+        distress(56, 33, 0, 0, 5, 0, 0, 0, 11, 10, -1)
+        soundings(0, 64)
+        soundings(1, 64)
+        soundings(2, 0)
+        soundings(3, 0)
+        soundings(4, 262153)
+        soundings(5, 19137097)
+        soundings(6, 262656)
+        soundings(7, 262144)
+        soundings(8, 0)
+    }
+    if n == 5 {
+        distress(5, 17, 0, 0, 4, 0, 0, 0, 6, 8, -1)
+        soundings(0, 16777216)
+        soundings(1, 4672)
+        soundings(2, 4680)
+        soundings(3, 584)
+        soundings(4, 512)
+        soundings(5, 1)
+        soundings(6, 1)
+        soundings(7, 1)
+        soundings(8, 9)
+    }
+    if n == 6 {
+        distress(45, 31, 0, 0, 4, 0, 0, 0, 8, 10, -1)
+        soundings(0, 0)
+        soundings(1, 0)
+        soundings(2, 32768)
+        soundings(3, 294976)
+        soundings(4, 299080)
+        soundings(5, 0)
+        soundings(6, 1)
+        soundings(7, 295489)
+        soundings(8, 295488)
+    }
+    if n == 7 {
+        distress(68, 5, 0, 0, 3, 0, 0, 0, 11, 10, -1)
+        soundings(0, 262144)
+        soundings(1, 262144)
+        soundings(2, 295424)
+        soundings(3, 576)
+        soundings(4, 0)
+        soundings(5, 2392064)
+        soundings(6, 2097152)
+        soundings(7, 19136513)
+        soundings(8, 36865)
+    }
+    if n == 8 {
+        distress(68, 2, 0, 0, 4, 0, 0, 0, 12, 10, -1)
+        soundings(0, 2392064)
+        soundings(1, 294921)
+        soundings(2, 2134016)
+        soundings(3, 18874368)
+        soundings(4, 2097152)
+        soundings(5, 2097152)
+        soundings(6, 0)
+        soundings(7, 72)
+        soundings(8, 73)
+    }
+    if n == 9 {
+        distress(23, 61, 0, 0, 3, 0, 0, 0, 8, 8, -1)
+        soundings(0, 18874368)
+        soundings(1, 2359296)
+        soundings(2, 0)
+        soundings(3, 73)
+        soundings(4, 585)
+        soundings(5, 64)
+        soundings(6, 16777216)
+        soundings(7, 16777216)
+        soundings(8, 18874368)
+    }
+    if n == 10 {
+        distress(37, 41, 0, 0, 4, 0, 0, 0, 8, 8, -1)
+        soundings(0, 576)
+        soundings(1, 64)
+        soundings(2, 262145)
+        soundings(3, 299585)
+        soundings(4, 266241)
+        soundings(5, 262145)
+        soundings(6, 1)
+        soundings(7, 0)
+        soundings(8, 0)
+    }
+    if n == 11 {
+        distress(23, 10, -1, 0, 5, 0, -1, 0, 7, 9, -1)
+        soundings(0, 16777216)
+        soundings(1, 16777216)
+        soundings(2, 18874432)
+        soundings(3, 2359296)
+        soundings(4, 2097152)
+        soundings(5, 512)
+        soundings(6, 35918400)
+        soundings(7, 2097154)
+        soundings(8, 2396160)
+    }
+    if n == 12 {
+        distress(54, 21, 1, 0, 4, 0, 1, 0, 11, 10, -1)
+        soundings(0, 4198976)
+        soundings(1, 576)
+        soundings(2, 1)
+        soundings(3, 9)
+        soundings(4, 32896)
+        soundings(5, 37440)
+        soundings(6, 4680)
+        soundings(7, 294977)
+        soundings(8, 32770)
+    }
+    if n == 13 {
+        distress(14, 49, 0, -1, 4, 0, 0, -1, 5, 7, -1)
+        soundings(0, 18874370)
+        soundings(1, 2101824)
+        soundings(2, 2097224)
+        soundings(3, 35913737)
+        soundings(4, 294921)
+        soundings(5, 0)
+        soundings(6, 33554433)
+        soundings(7, 294913)
+        soundings(8, 1)
+    }
+    if n == 14 {
+        distress(78, 47, 1, 0, 3, 0, 1, 0, 7, 9, -1)
+        soundings(0, 0)
+        soundings(1, 18874368)
+        soundings(2, 18874440)
+        soundings(3, 2359369)
+        soundings(4, 262730)
+        soundings(5, 262144)
+        soundings(6, 65608)
+        soundings(7, 4608)
+        soundings(8, 8192)
+    }
+    if n == 15 {
+        distress(3, 19, -1, 0, 3, 0, -1, 0, 6, 5, -1)
+        soundings(0, 33554496)
+        soundings(1, 64)
+        soundings(2, 2392064)
+        soundings(3, 2129920)
+        soundings(4, 32768)
+        soundings(5, 73)
+        soundings(6, 19136521)
+        soundings(7, 18874377)
+        soundings(8, 16)
+    }
+    if n == 16 {
+        distress(64, 12, -1, 0, 3, 0, -1, 0, 10, 10, -1)
+        soundings(0, 4617)
+        soundings(1, 18874368)
+        soundings(2, 19399240)
+        soundings(3, 2097152)
+        soundings(4, 576)
+        soundings(5, 584)
+        soundings(6, 2)
+        soundings(7, 2)
+        soundings(8, 33554432)
+    }
+    if n == 17 {
+        distress(52, 75, 1, 0, 3, 0, 1, 0, 6, 7, -1)
+        soundings(0, 262144)
+        soundings(1, 19144704)
+        soundings(2, 36873)
+        soundings(3, 4096)
+        soundings(4, 0)
+        soundings(5, 295425)
+        soundings(6, 577)
+        soundings(7, 33554432)
+        soundings(8, 0)
+    }
+    if n == 18 {
+        distress(70, 35, 0, -1, 4, 0, 0, -1, 7, 7, -1)
+        soundings(0, 299008)
+        soundings(1, 528898)
+        soundings(2, 521)
+        soundings(3, 72)
+        soundings(4, 584)
+        soundings(5, 521)
+        soundings(6, 514)
+        soundings(7, 294912)
+        soundings(8, 294912)
+    }
+    if n == 19 {
+        distress(20, 74, 1, 0, 4, 0, 1, 0, 13, 10, -1)
+        soundings(0, 521)
+        soundings(1, 73)
+        soundings(2, 0)
+        soundings(3, 2359312)
+        soundings(4, 2396738)
+        soundings(5, 33554448)
+        soundings(6, 0)
+        soundings(7, 524296)
+        soundings(8, 1)
+    }
+    if n == 20 {
+        distress(6, 48, 1, 0, 5, 0, 1, 0, 8, 8, -1)
+        soundings(0, 4680)
+        soundings(1, 528968)
+        soundings(2, 9)
+        soundings(3, 2097737)
+        soundings(4, 18874944)
+        soundings(5, 0)
+        soundings(6, 33555017)
+        soundings(7, 0)
+        soundings(8, 0)
+    }
+    if n == 21 {
+        distress(45, 51, 0, 1, 5, 0, 0, 1, 7, 10, -1)
+        soundings(0, 35952128)
+        soundings(1, 2097152)
+        soundings(2, 593)
+        soundings(3, 299584)
+        soundings(4, 576)
+        soundings(5, 16777792)
+        soundings(6, 16778752)
+        soundings(7, 0)
+        soundings(8, 33554432)
+    }
+    if n == 22 {
+        distress(21, 68, 0, 1, 5, 0, 0, 1, 9, 9, -1)
+        soundings(0, 65537)
+        soundings(1, 16777217)
+        soundings(2, 16891904)
+        soundings(3, 16781376)
+        soundings(4, 18944584)
+        soundings(5, 19399241)
+        soundings(6, 2105856)
+        soundings(7, 20480)
+        soundings(8, 24)
+    }
+    if n == 23 {
+        distress(64, 60, 0, 1, 5, 0, 0, 1, 5, 8, -1)
+        soundings(0, 267264)
+        soundings(1, 299520)
+        soundings(2, 1052673)
+        soundings(3, 19174473)
+        soundings(4, 303104)
+        soundings(5, 16777216)
+        soundings(6, 18874368)
+        soundings(7, 18893312)
+        soundings(8, 16777219)
+    }
+    if n == 24 {
+        distress(72, 52, 0, -1, 4, 0, 0, -1, 13, 13, -1)
+        soundings(0, 584)
+        soundings(1, 8768)
+        soundings(2, 512)
+        soundings(3, 0)
+        soundings(4, 163840)
+        soundings(5, 17043456)
+        soundings(6, 17044036)
+        soundings(7, 11309640)
+        soundings(8, 34078720)
+    }
+    if n == 25 {
+        distress(6, 29, 0, -1, 3, 0, 0, -1, 5, 7, -1)
+        soundings(0, 2561)
+        soundings(1, 38409)
+        soundings(2, 266241)
+        soundings(3, 262144)
+        soundings(4, 17039360)
+        soundings(5, 19177472)
+        soundings(6, 295504)
+        soundings(7, 32834)
+        soundings(8, 0)
+    }
+    if n == 26 {
+        distress(64, 12, 1, 0, 5, 0, 1, 0, 11, 12, -1)
+        soundings(0, 4608)
+        soundings(1, 0)
+        soundings(2, 2412560)
+        soundings(3, 2394368)
+        soundings(4, 16777792)
+        soundings(5, 16777792)
+        soundings(6, 18911776)
+        soundings(7, 18907136)
+        soundings(8, 37748736)
+    }
+    if n == 27 {
+        distress(11, 78, -1, 0, 4, 0, -1, 0, 9, 10, -1)
+        soundings(0, 2)
+        soundings(1, 18907160)
+        soundings(2, 4489280)
+        soundings(3, 64)
+        soundings(4, 18874433)
+        soundings(5, 33353)
+        soundings(6, 32768)
+        soundings(7, 307200)
+        soundings(8, 9)
+    }
+    if n == 28 {
+        distress(25, 69, -1, 0, 3, 0, -1, 0, 10, 12, -1)
+        soundings(0, 10523648)
+        soundings(1, 4194306)
+        soundings(2, 1545)
+        soundings(3, 768)
+        soundings(4, 33559040)
+        soundings(5, 19173408)
+        soundings(6, 19169280)
+        soundings(7, 16777216)
+        soundings(8, 33554432)
+    }
+    if n == 29 {
+        distress(62, 38, 1, 0, 5, 0, 1, 0, 7, 10, -1)
+        soundings(0, 65536)
+        soundings(1, 2392064)
+        soundings(2, 2396176)
+        soundings(3, 19136521)
+        soundings(4, 38797312)
+        soundings(5, 50627072)
+        soundings(6, 2392064)
+        soundings(7, 294921)
+        soundings(8, 72)
+    }
+    if n == 30 {
+        distress(62, 15, 0, 1, 4, 0, 0, 1, 7, 8, -1)
+        soundings(0, 2)
+        soundings(1, 32768)
+        soundings(2, 16777232)
+        soundings(3, 18874368)
+        soundings(4, 18874368)
+        soundings(5, 19137608)
+        soundings(6, 98368)
+        soundings(7, 129)
+        soundings(8, 106505)
+    }
+    if n == 31 {
+        distress(69, 26, 0, 1, 5, 4, -1, 0, 6, 7, -1)
+        soundings(0, 0)
+        soundings(1, 1048594)
+        soundings(2, 32)
+        soundings(3, 8390665)
+        soundings(4, 2097281)
+        soundings(5, 3150857)
+        soundings(6, 2167369)
+        soundings(7, 4169)
+        soundings(8, 2363976)
+    }
+    if n == 32 {
+        distress(5, 48, 0, -1, 4, 3, -1, 0, 10, 10, -1)
+        soundings(0, 4617)
+        soundings(1, 8202)
+        soundings(2, 147466)
+        soundings(3, 65545)
+        soundings(4, 2396488)
+        soundings(5, 2363392)
+        soundings(6, 266240)
+        soundings(7, 4672)
+        soundings(8, 19153448)
+    }
+    if n == 33 {
+        distress(27, 8, 0, -1, 3, 3, -1, 0, 8, 10, -1)
+        soundings(0, 8)
+        soundings(1, 163848)
+        soundings(2, 2392072)
+        soundings(3, 19136512)
+        soundings(4, 33555025)
+        soundings(5, 2097225)
+        soundings(6, 18874432)
+        soundings(7, 19136584)
+        soundings(8, 19144768)
+    }
+    if n == 34 {
+        distress(67, 25, 1, 0, 4, 4, 0, -1, 11, 11, -1)
+        soundings(0, 33591880)
+        soundings(1, 4168)
+        soundings(2, 16842752)
+        soundings(3, 2097472)
+        soundings(4, 19046472)
+        soundings(5, 19566656)
+        soundings(6, 50597890)
+        soundings(7, 262720)
+        soundings(8, 329289)
+    }
+    if n == 35 {
+        distress(37, 78, -1, 0, 5, 5, 0, -1, 8, 10, -1)
+        soundings(0, 17047552)
+        soundings(1, 17072128)
+        soundings(2, 19181568)
+        soundings(3, 8683546)
+        soundings(4, 294912)
+        soundings(5, 25460736)
+        soundings(6, 18917376)
+        soundings(7, 19005440)
+        soundings(8, 0)
+    }
+    if n == 36 {
+        distress(7, 49, -1, 0, 4, 4, 0, -1, 9, 11, -1)
+        soundings(0, 16814080)
+        soundings(1, 23101636)
+        soundings(2, 32768)
+        soundings(3, 294921)
+        soundings(4, 65544)
+        soundings(5, 263240)
+        soundings(6, 2424840)
+        soundings(7, 19169280)
+        soundings(8, 263297)
+    }
+    if n == 37 {
+        distress(26, 3, -1, 0, 4, 5, 0, 1, 9, 9, -1)
+        soundings(0, 32768)
+        soundings(1, 4608)
+        soundings(2, 2370056)
+        soundings(3, 80389)
+        soundings(4, 19141187)
+        soundings(5, 2396674)
+        soundings(6, 33296)
+        soundings(7, 37568)
+        soundings(8, 0)
+    }
+    if n == 38 {
+        distress(8, 63, 0, -1, 4, 4, 1, 0, 13, 13, -1)
+        soundings(0, 37376)
+        soundings(1, 69468688)
+        soundings(2, 41545)
+        soundings(3, 84180992)
+        soundings(4, 37748736)
+        soundings(5, 38912)
+        soundings(6, 69632)
+        soundings(7, 102400)
+        soundings(8, 2359872)
+    }
+    if n == 39 {
+        distress(70, 56, 1, 0, 3, 3, 0, -1, 10, 11, -1)
+        soundings(0, 430656)
+        soundings(1, 17074176)
+        soundings(2, 16847360)
+        soundings(3, 16777216)
+        soundings(4, 262656)
+        soundings(5, 2396688)
+        soundings(6, 16822272)
+        soundings(7, 16843328)
+        soundings(8, 50336320)
+    }
+    if n == 40 {
+        distress(34, 55, -1, 0, 3, 3, 0, -1, 8, 9, -1)
+        soundings(0, 72)
+        soundings(1, 6299664)
+        soundings(2, 98304)
+        soundings(3, 262976)
+        soundings(4, 4461120)
+        soundings(5, 33821184)
+        soundings(6, 4096)
+        soundings(7, 4296777)
+        soundings(8, 19403337)
+    }
+    if n == 41 {
+        distress(19, 43, 0, -1, 3, 4, -1, 0, 10, 11, 0)
+        soundings(0, 8352)
+        soundings(1, 129)
+        soundings(2, 301829)
+        soundings(3, 8)
+        soundings(4, 4616)
+        soundings(5, 17039368)
+        soundings(6, 33554504)
+        soundings(7, 35652096)
+        soundings(8, 2167368)
+    }
+    if n == 42 {
+        distress(78, 31, -1, 0, 3, 5, 0, -1, 14, 13, 16)
+        soundings(0, 4718665)
+        soundings(1, 64)
+        soundings(2, 11010116)
+        soundings(3, 0)
+        soundings(4, 25727576)
+        soundings(5, 18911817)
+        soundings(6, 18874440)
+        soundings(7, 16781328)
+        soundings(8, 16781888)
+    }
+    if n == 43 {
+        distress(74, 14, 1, 0, 3, 4, 0, 1, 8, 11, 67)
+        soundings(0, 19173392)
+        soundings(1, 18874392)
+        soundings(2, 2195456)
+        soundings(3, 128)
+        soundings(4, 18874368)
+        soundings(5, 18989056)
+        soundings(6, 33587216)
+        soundings(7, 295112)
+        soundings(8, 8712)
+    }
+    if n == 44 {
+        distress(61, 19, 0, -1, 3, 5, 1, 0, 10, 11, 4)
+        soundings(0, 17596992)
+        soundings(1, 33554432)
+        soundings(2, 20481)
+        soundings(3, 33686081)
+        soundings(4, 184848)
+        soundings(5, 6296064)
+        soundings(6, 4672)
+        soundings(7, 33792)
+        soundings(8, 19177472)
+    }
+    if n == 45 {
+        distress(21, 78, 0, 1, 4, 4, -1, 0, 12, 12, 72)
+        soundings(0, 2360320)
+        soundings(1, 1088)
+        soundings(2, 73)
+        soundings(3, 2104001)
+        soundings(4, 2396202)
+        soundings(5, 33621001)
+        soundings(6, 18876672)
+        soundings(7, 576)
+        soundings(8, 10485760)
+    }
+    if n == 46 {
+        distress(55, 14, 0, 1, 3, 3, -1, 0, 13, 12, 74)
+        soundings(0, 18879049)
+        soundings(1, 0)
+        soundings(2, 33554536)
+        soundings(3, 34079296)
+        soundings(4, 4227104)
+        soundings(5, 16809984)
+        soundings(6, 25465088)
+        soundings(7, 4461264)
+        soundings(8, 2396672)
+    }
+    if n == 47 {
+        distress(76, 26, 0, 1, 4, 3, -1, 0, 11, 13, 13)
+        soundings(0, 2375680)
+        soundings(1, 262720)
+        soundings(2, 576)
+        soundings(3, 16789576)
+        soundings(4, 84430857)
+        soundings(5, 137)
+        soundings(6, 544769)
+        soundings(7, 40960)
+        soundings(8, 4489216)
+    }
+    if n == 48 {
+        distress(34, 54, 0, 1, 4, 4, 1, 0, 9, 12, 39)
+        soundings(0, 18879040)
+        soundings(1, 19173952)
+        soundings(2, 19137088)
+        soundings(3, 17039404)
+        soundings(4, 262464)
+        soundings(5, 100352)
+        soundings(6, 524288)
+        soundings(7, 65611)
+        soundings(8, 1097)
+    }
+    if n == 49 {
+        distress(77, 2, -1, 0, 3, 3, 0, 1, 9, 11, 41)
+        soundings(0, 2396171)
+        soundings(1, 35684353)
+        soundings(2, 9)
+        soundings(3, 10752)
+        soundings(4, 19142144)
+        soundings(5, 19304448)
+        soundings(6, 16777280)
+        soundings(7, 168040)
+        soundings(8, 528960)
+    }
+    if n == 50 {
+        distress(65, 7, 0, -1, 4, 3, -1, 0, 14, 16, 33)
+        soundings(0, 128)
+        soundings(1, 16968)
+        soundings(2, 6291970)
+        soundings(3, 18887168)
+        soundings(4, 18940480)
+        soundings(5, 2097728)
+        soundings(6, 35520)
+        soundings(7, 37376)
+        soundings(8, 295504)
+    }
+}

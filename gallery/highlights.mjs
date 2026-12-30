@@ -2,81 +2,81 @@
 // offline project and case study all show the same lines as the .vey download.
 const selections = {
   play: [
-    'Pilot.input[0] = error',
-    10,
-    'Fly with a smaller model',
-    'Four numbers describe the approach to a gate. The same network controls both axes. predict8 reads weights packed into bytes.',
-    'Compare both pilots on the same course.',
+    'pub fn legPosition(',
+    8,
+    'Keep two flights together',
+    'A gate number plus the fraction of the open leg gives both pilots a shared position along the course. The lead can replay at the new pilot’s pace.',
+    'Open Wing relay and slow down between two gates.',
   ],
   islands: [
-    'Land.fill(x - 7, 35, z - 2',
-    4,
-    'Build a station in four moves',
-    'Clear the space, lay a brick base, draw a strip and place the beacon. A world supports a whole volume, a line and a single block in the same coordinate system.',
-    'Replace Land.brick with Land.basalt to rebuild every station on dark rock.',
+    'let n = min(95, int(streamProgress))',
+    8,
+    'Ride the path you planted',
+    'The skiff samples neighbouring points along the stream. Steering moves it across the path. Slip and sideways drift lower its flight.',
+    'Open Cloud Orchard, raise one bed and check the curve in Scout.',
   ],
   rail: [
-    'if elapsed < ticket[j].ready',
-    9,
-    'Catch a connecting train',
-    'Every passenger has an arrival time. The ticket and train fields link each passenger to a train and update both counts as they board.',
-    'Add two seconds to ticket[j].ready. How many passengers miss the connection?',
+    'pub fn reroute(',
+    11,
+    'Move a whole passenger group',
+    'The two connections form a pair. Flip the low bit to change stations. Subtract the group from one seat count and add it to the other.',
+    'Open Sky lifts and switch one row. Which cable car fills first?',
   ],
   echo: [
-    'for j in 0..take {',
-    5,
-    'Play beside your past self',
-    'Each take stores one path. One shared frame number puts every previous version of the player back in the right place.',
-    'Offset one double by 12 pixels on the x axis and check if it can still reach the switch.',
+    'if take > 0 && footsteps[tick]',
+    9,
+    'Let an old footstep draw the guard away',
+    'A brass plate records a crossing. On the next take the guard heads to the position in that frame of film.',
+    'Try IV · Footsteps. Move the first crossing later and watch the guard.',
   ],
   runes: [
-    'for j in 0..3 {\n            Spell.target',
-    4,
-    'Teach the spellbook a gesture',
-    'The stroke coordinates are already in the network. The matching rune gets a target of one, the other two get zero. One call to train updates the weights and returns the loss.',
-    'Halve the first argument of train and compare the loss on the same stroke.',
+    'pub fn reverseCue(',
+    7,
+    'Draw a wave towards the other bank',
+    'Compare the ends of the learned stroke with the slope. A wave can still count as Tide when you draw it backwards.',
+    'Choose Guardian and start the next stroke at the gold dot.',
   ],
   deep: [
-    'if held >= .68',
-    9,
-    'Hold the flash too long',
-    'At 0.68 seconds the flash scares the whole school. One each loop turns off the glow on every animal.',
-    'Raise the threshold to .9 and try the same exposure.',
+    'pub fn callSchool(',
+    8,
+    'Call the school back together',
+    'A call lasts 108 updates. The guard stops a second call from consuming another chance while the first one is active.',
+    'Use Guide school and call the group before a tide.',
   ],
   silk: [
-    'let radial = max(0.0, a * vx + b * vy)',
-    5,
-    'Keep the swing moving',
-    'A taut thread pulls the runner back to the circle. Remove only the outward velocity and the runner keeps moving along the arc.',
-    'Set radial to 0.0 and watch how the next release changes.',
+    'pub fn path(',
+    8,
+    'Choose the next branch',
+    'A fork must still be ahead. The runner sets the high or low route and the moving branches update together.',
+    'Take the low branch in Wind forks. Miss the next grip and watch the net.',
   ],
   glass: [
-    'let edge = 4 * k + dir',
-    8,
-    'Stop a beam from looping forever',
-    'Three bits remember the colours that have crossed this edge. Only new colours join the queue, so the same beam cannot bounce forever.',
-    'Make a loop, then inject a second colour and follow the new light.',
+    'fn changeEcho(',
+    9,
+    'Delay part of a beam',
+    'A dial has six positions. Add five to step back one beat. A mirror flips direction instead. Both edits recompute the arrival times.',
+    'Enter Echo rooms. Turn the first dial backwards, then forwards.',
   ],
   frost: [
-    'pub fn upgrade()',
-    9,
-    'Upgrade a post only if you can pay',
-    'The guard checks level, coins and game phase before the first write. A rejected purchase leaves both the post and the wallet unchanged.',
-    'Try to upgrade with one coin too few. Check the balance afterwards.',
+    'origin = sled',
+    5,
+    'Move an upgraded tower',
+    'An occupied plot blocks the sled. A free plot receives the tower type and its current level. The travel and firing clocks continue below.',
+    'Choose River run and move a tower just before the ice opens.',
   ],
   cards: [
-    'if intent == 0 {\n        return min(hp',
-    7,
-    'Preview the next attack',
-    'Read the active law, armour and attack power. The preview caps damage at the remaining health and leaves the match untouched.',
-    'Increase the attack bonus from 3 to 5. Which card would you keep now?',
+    'pub fn appeal(',
+    11,
+    'Stop one reply',
+    'The appeal spends one action and marks this reply as skipped. The earlier law stays in force.',
+    'Try Rival court. Compare the next hit before and after the appeal.',
   ],
   radio: [
-    'for i in 0..3 {\n            let df = (x + 400.0 - station[i].khz)',
-    4,
-    'Find a signal in the noise',
-    'Each station adds a peak around its frequency. As the dial moves away from the centre, the station contributes less to the reading.',
-    'Change 4.2 to 2.1 to make the station harder to tune.',
+    'pub fn viable(',
+    3,
+    'Can the cutter make it?',
+    'One check combines three conditions. The cutter must cover the distance, beat the fog and have fuel for the planned crossing.',
+    'Change the last leg to Full. Check the fuel before departure.',
   ],
   link: [
     'packet Pulse[37]',
@@ -177,18 +177,18 @@ const selections = {
     'Cut a tunnel across a boundary and check the number of rebuilt chunks.',
   ],
   chess: [
-    'var total = 0.0f64\n    for i in 0..n {\n        let move',
-    8,
-    'Explore every legal reply',
-    'For every legal move, push changes the board, recursion counts continuations and pop restores the position. The whole search reuses one board.',
-    'From the opening position perft(2) counts 400 paths. Try perft(3) for 8,902.',
+    'fn givesMate(',
+    6,
+    'Try a move without changing the game',
+    'Play the candidate, then test for a checked king with no legal reply. Restoring the position lets the next candidate start on the same board.',
+    'Open Missed mates and check the escape squares after a different move.',
   ],
   maze: [
-    'let turn = (shape >>',
-    4,
-    'Fold a different floor at every scale',
-    'The fold function splits each floor into quarters and calls itself on each one. The tape count rotates selected rooms on the next level.',
-    'Replace twist with 0 in the last line. Compare the map before and after finding a tape.',
+    'rewound = used - forkAt',
+    9,
+    'Rewind to a safe fork',
+    'Return the playhead, room and facing to the branch. A master picked up after that frame goes back on its stand.',
+    'Choose Side B. Take the gold master and immediately rewind.',
   ],
   coral: [
     'let steps = min(MAX_STEPS, budget)',
@@ -219,11 +219,11 @@ const selections = {
     'Halve the learning rate. Compare error on the held-out text after 100 steps.',
   ],
   bridge: [
-    'for i in 0..beams {\n        let rope',
+    'pub fn schedule(',
     7,
-    'Build a bridge that can break',
-    'A rope can pull. A bar can also push. Give each joint a strain limit and it will survive a short jolt but break under sustained load.',
-    'Lower the delay from three steps to one and run the same train.',
+    'Choose when blue leaves',
+    'Only a paired plan accepts a departure. Zero sends both trains together. A value of −1 leaves the signal in your hands.',
+    'Choose Twin and compare two departures on the same bridge.',
   ],
 }
 
@@ -249,4 +249,16 @@ export function highlightFor(id, source, strict = true) {
   if (lines.length !== count || !excerpt.trim() || count > 12)
     throw Error('Invalid source focus for ' + id)
   return { start, count, title, explanation, experiment, excerpt, fn }
+}
+
+// A case page links to the authoring file, so its line numbers must be
+// local to that file even when the game joins several units for display.
+export function focusFile(id, paths, read) {
+  const matches = []
+  for (const path of paths) {
+    const focus = highlightFor(id, read(path), false)
+    if (focus) matches.push({ path, focus })
+  }
+  if (matches.length !== 1) throw Error('Expected one source file for ' + id)
+  return matches[0]
 }

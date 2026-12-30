@@ -1,6 +1,7 @@
 import * as R from '../packages/engine/render/index.mjs'
 import { uniforms, sky, sea } from './sky.mjs'
 import { terrain } from './terrain.mjs'
+import { expressHarbour } from './express-harbour.mjs'
 import { portals } from './portals.mjs'
 import { ship } from './ship.mjs'
 import { swarm, sparks, contrails } from './effects.mjs'
@@ -26,7 +27,8 @@ export function world(canvas, arrays, { quality = 'auto' } = {}) {
     ridge = terrain(scene, u),
     hoops = portals(scene, u, arrays),
     craft = ship(scene, u)
-  let partner = null
+  let partner = null,
+    depot = null
   const flock = swarm(scene, u),
     burst = sparks(scene, u),
     lines = contrails(scene, u, craft.group)
@@ -76,9 +78,12 @@ export function world(canvas, arrays, { quality = 'auto' } = {}) {
     tint.setHSL(s.tint, 1, 0.545)
     u.uGlow.value.set(tint.r, tint.g, tint.b)
     ridge(s.distance)
+    if (s.post && !depot) depot = expressHarbour(scene, arrays)
+    depot?.draw(s)
     const aim = hoops(s)
-    craft.update(s)
-    if (s.paired) {
+    craft.group.visible = !s.sending
+    if (!s.sending) craft.update(s)
+    if (s.paired || s.sending) {
       if (!partner) {
         const hues = { ...u, uGlow: { value: new R.Vec3(1, 0.17, 0.72) } }
         partner = ship(scene, hues)
@@ -94,7 +99,11 @@ export function world(canvas, arrays, { quality = 'auto' } = {}) {
         paint.needsUpdate = true
       }
       partner.group.visible = true
-      partner.update({ ...s, x: s.partnerX, y: s.partnerY, vy: s.partnerVy, roll: s.partnerRoll })
+      partner.update(
+        s.sending
+          ? s
+          : { ...s, x: s.partnerX, y: s.partnerY, vy: s.partnerVy, roll: s.partnerRoll },
+      )
     } else if (partner) partner.group.visible = false
     flock(motes, changed)
     burst(s)
@@ -102,7 +111,9 @@ export function world(canvas, arrays, { quality = 'auto' } = {}) {
     const aspect = camera.aspect,
       vertical = aspect < 1.02
     const scale = vertical ? Math.max(1, 1.01 / aspect) : 1
-    const lift = vertical ? 1.12 : 0
+    // Keep the wings clear of both launch rows on narrow portrait screens.
+    // Blend out with the existing camera transition to flying height.
+    const lift = vertical ? 1.12 - 1.88 * idle : 0
     const dist = mix(17.9, 19.5, idle) * scale
     const yaw = vertical ? 0 : -0.205 * idle * Math.min(1.3, aspect / 1.6)
     const lean = vertical ? 0 : -1.85
@@ -169,6 +180,7 @@ export function world(canvas, arrays, { quality = 'auto' } = {}) {
   }
   resize()
   function dispose() {
+    depot?.dispose()
     display.dispose()
     renderer.dispose()
   }

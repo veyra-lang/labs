@@ -36,7 +36,338 @@ state exchange = -1
 fn near(index: int, x: real, y: real, r: real) -> bool =
     sqr(actor[index].x - x) + sqr(actor[index].y - y) < sqr(r)
 
+// In the night acts the first strip records footsteps on two brass
+// plates. Only an earlier strip can be heard. Standing still is silent.
+const POST_X = 408.0
+const POST_Y = 196.0
+const WATCH = 192.0
+const SPREAD = .426
+const ALARM = 17
+const PATROL = 2.64
+
+field brass[2] { x: real, y: real }
+
+buffer footsteps: byte[FRAMES]
+
+state watchX = POST_X
+state watchY = POST_Y
+state faceX = -1.0
+state faceY = .0
+state noiseX = .0
+state noiseY = .0
+state noteAt = -1
+state lastBell = -1
+state stepCount = 0
+state onBrass = -1
+state heard = 0
+state startled = 0
+state pursuit = 0
+state suspicion = 0
+state seenActor = -1
+state alarmAt = -1
+state sealedAway = false
+
+// Each call sheet sets an act, wall count, jobs with a ticket,
+// signed bell order, four lanes and a floor plan. One bit per take.
+// Bit 5 means punch the ticket on the way out with the diamond.
+buffer castList = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6]
+buffer doorList = [1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+buffer passList = [0, 1, 2, 0, 1, 2, 4, 3, 5, 10, 0, 2, 4, 0, 2, 5, 9, 0, 5, 18, 0, 0,
+    2, 2, 0, 0, 2, 2, 2, 2, 0, 0, 2, 2, 34, 34, 2,
+    2, 34, 34, 0, 0, 2, 2, 4, 4, 6, 6, 6, 6]
+buffer stepsList = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, -1,
+    1, -1, 2, -2, 2, -2, 3, -3, 3, -3, 3, -3, 3, -3, 4,
+    -4, 4, -4, 5, -5, 5, -5, 5, -5, 5, -5, 6, -6]
+buffer lanes = [1555, 3351, 6558, 2855, 5721, 8638, 3383, 7377, 2754, 8637, 5254, 4734,
+    6727, 3677, 7353, 2668, 8434, 3643, 5376, 7347, 5634, 3526, 6632, 4578, 7482, 3758,
+    4467, 6553, 5586, 2722, 4657, 6323, 5767, 3645, 7538, 5312, 4864, 6553, 5647,
+    4563, 5337, 6543, 5587, 5484, 5667, 4724, 6487, 5513, 4847, 6393]
+buffer rooms = [0, 1, 0, 1, 3, 0, 2, 1, 6, 1, 0, 1, 0, 2, 1, 0, 3, 5, 2, 1, 0, 1, 2, 0,
+    1, 2, 3, 0, 1, 2, 0, 1, 2, 3, 1, 0, 2, 1, 3, 0, 0, 1, 2, 0, 1, 2, 3, 0, 1, 2]
+
+state booking = 0
+state punched = false
+state badCue = false
+state permitX = .0
+state permitY = .0
+
+buffer cutAt: int[ACTORS]
+
+pub fn housePass() -> bool =
+    booking != 0 && (passList[booking - 1] & (1 << take)) != 0
+
+pub fn backPass() -> bool =
+    booking != 0 && (passList[booking - 1] & 32) != 0
+
+pub fn needPass() -> bool =
+    housePass() && !punched && (!backPass() || owner == take)
+
+pub fn nextBell() -> int =
+    booking > 0 ? (int(stepsList[booking - 1] < 0) + stepCount) % 2 : 0
+
+pub fn stripCount() -> int = gates + 1 + int(handoff())
+
+pub fn takeLimit() -> int =
+    stage == 1 ? 390 : stage == 4 ? 348 : stage == 5 ? 576 : 687
+
+pub fn crewLimit() -> int =
+    night() ? (stage == 6 ? 612 : stage == 5 ? 372 : 299) :
+gates == 3 ? 450 : gates == 2 ? 300 : 240
+
+pub fn crewTime() -> int {
+    var high = 0
+    for i in 0..gates {
+        high = max(high, cutAt[i])
+    }
+    return high
+}
+
+pub fn printScore() -> int {
+    if booking == 0 {
+        return 0
+    }
+    if failed {
+        return -1
+    }
+    if !won {
+        return 0
+    }
+    return 1 + int(tick <= takeLimit()) + int(crewTime() <= crewLimit())
+}
+
+// A ticket belongs to the live actor. A recorded shadow can never
+// pick up the next actor's pass even if the two routes cross.
+fn ticket() {
+    punched = false
+    permitX, permitY = .0, .0
+    if booking == 0 {
+        return
+    }
+    for i in take..ACTORS {
+        cutAt[i] = 0
+    }
+    if !housePass() {
+        return
+    }
+    if !night() && take < gates {
+        let span = WIDTH / real(gates + 1)
+        permitX = span * (real(take) + .36)
+        permitY = plate[take].y < 196.0 ? 307.0 : 85.0
+        return
+    }
+    let wall = plate[gates - 1].wall
+    if handoff() {
+        permitX = wall + (night() ? 141.0 : 56.0)
+        permitY = filmingCourier() ? (meetY +
+                plate[gates - 1].gap) * .5 : (lootY + plate[gates - 1].gap) * .5
+        return
+    }
+    permitX = wall + (WIDTH - wall) * .42
+    permitY = lootY > 196.0 ? 87.0 : 305.0
+}
+
+pub fn canSplice() -> bool {
+    if booking == 0 {
+        return true
+    }
+    if housePass() && !punched {
+        return false
+    }
+    if night() && take == 0 {
+        return stepCount >= suggested()
+    }
+    if take < gates {
+        return near(take, plate[take].x, plate[take].y, 32.0)
+    }
+    return filmingCourier() && returned
+}
+
+fn lane(digit: int) -> real = 196.0 + real(digit - 5) * 29.0
+
+pub fn premiere(n: int) -> bool {
+    if n < 1 || n > 50 {
+        return false
+    }
+    let row = n - 1
+    init(castList[row])
+    booking = n
+    gates = doorList[row]
+    let route = lanes[row]
+    let span = WIDTH / real(gates + 1)
+    var scale = 1000
+    for i in 0..gates {
+        plate[i].wall = span * real(i + 1)
+        plate[i].gap = lane(route / scale % 10)
+        plate[i].x = span * (.58 + real(i))
+        plate[i].y = (rooms[row] & (1 << i)) != 0 ? 308.0 : 84.0
+        scale /= 10
+    }
+    lootY = lane(route % 10)
+    if handoff() {
+        meetX = stage == 3 ? 824.0 : 745.0
+        meetY = lootY < 196.0 ? 249.0 : 143.0
+    }
+    if night() {
+        brass[0].x = 132.0 + real(rooms[row]) * 7.0
+        brass[1].x = 162.0 - real(rooms[row]) * 7.0
+        brass[0].y = 48.0 + real(route / 100 % 10) * 3.0
+        brass[1].y = 344.0 - real(route / 10 % 10) * 3.0
+    }
+    rewind()
+    return true
+}
+
+pub fn sightReach() -> real = WATCH
+
+pub fn sightSpread() -> real = SPREAD
+
+pub fn alarmFrames() -> int = ALARM
+
+pub fn patrolPost() -> real = POST_X
+
+pub fn night() -> bool = stage >= 4
+
+pub fn handoff() -> bool = stage == 2 || stage == 3 || stage == 6
+
+pub fn suggested() -> int =
+    booking > 0 ? abs(stepsList[booking - 1]) : stage == 4 ? 1 : stage == 5 ? 3 : 5
+
+pub fn audible() -> int = stage == 4 && booking == 0 ? 1 : 2
+
+fn windBack() {
+    watchX, watchY = POST_X, POST_Y
+    faceX, faceY = -1.0, .0
+    noiseX, noiseY = .0, .0
+    noteAt, lastBell = -1, -1
+    heard, onBrass = 0, -1
+    startled, pursuit = 0, 0
+    suspicion, seenActor = 0, -1
+    alarmAt = -1
+    sealedAway = false
+    if take == 0 {
+        stepCount = 0
+        for i in 0..FRAMES {
+            footsteps[i] = 0
+        }
+    }
+}
+
+fn listen() {
+    if take > 0 && footsteps[tick] != 0 {
+        lastBell = footsteps[tick] - 1
+        noteAt = tick
+        heard += 1
+        noiseX = film[tick].x
+        noiseY = film[tick].y
+        pursuit = 1
+        startled = 0
+    }
+    if pursuit == 2 {
+        startled -= 1
+        if startled <= 0 {
+            pursuit = 3
+        }
+    }
+    if pursuit == 1 || pursuit == 3 {
+        let home = pursuit == 3
+        let dx = (home ? POST_X : noiseX) - watchX
+        let dy = (home ? POST_Y : noiseY) - watchY
+        let distance = sqrt(sqr(dx) + sqr(dy))
+        if distance > .001 {
+            faceX, faceY = dx / distance, dy / distance
+        }
+        let stride = min(distance, PATROL)
+        watchX += faceX * stride
+        watchY += faceY * stride
+        if distance <= PATROL {
+            if home {
+                pursuit = 0
+                faceX, faceY = -1.0, .0
+            } else {
+                pursuit = 2
+                startled = 180
+            }
+        }
+    }
+    // A spring-loaded shutter drops when the guard retakes the post.
+    let away = sqr(watchX - POST_X) + sqr(watchY - POST_Y) > sqr(63.0)
+    let crossing = abs(actor[take].x - plate[0].wall) < 19.0
+    plate[0].open = away || (plate[0].open && crossing)
+}
+
+fn recordStep() {
+    var pad = -1
+    for i in 0..audible() {
+        if near(0, brass[i].x, brass[i].y, 27.0) {
+            pad = i
+        }
+    }
+    if pad >= 0 && pad != onBrass {
+        if booking > 0 {
+            if stepCount >= suggested() {
+                return
+            }
+            if pad != nextBell() {
+                badCue = true
+                failed = true
+                recording, moving = false, false
+                return
+            }
+        }
+        footsteps[tick] = pad + 1
+        noteAt = tick
+        stepCount += 1
+        lastBell = pad
+        noiseX, noiseY = actor[0].x, actor[0].y
+    }
+    onBrass = pad
+}
+
+// The vault wall blocks the view. A narrow orange cone builds suspicion
+// for several frames so a brush with its edge can be survived.
+pub fn visibleAt(x: real, y: real) -> bool {
+    guard night() && x < plate[0].wall else {
+        return false
+    }
+    let dx = x - watchX
+    let dy = y - watchY
+    let along = dx * faceX + dy * faceY
+    let across = abs(dx * faceY - dy * faceX)
+    return along >= .0 && along <= WATCH && across <= along * SPREAD
+}
+
+fn observe() {
+    let who = exchange >= 0 ? courier : take
+    if visibleAt(actor[who].x, actor[who].y) {
+        seenActor = who
+        suspicion = min(ALARM, suspicion + 1)
+    } else {
+        suspicion = max(0, suspicion - 2)
+        if suspicion == 0 {
+            seenActor = -1
+        }
+    }
+    if (stage == 5 || filmingCourier()) && pursuit == 0 &&
+        heard == stepCount && !plate[0].open && actor[take].x >= plate[0].wall + 19.0 {
+        sealedAway = true
+        failed = true
+        moving, recording = false, false
+    }
+    if suspicion == ALARM {
+        alarmAt = tick
+        failed = true
+        moving, recording = false, false
+    }
+}
+
 fn rewind() {
+    badCue = false
+    ticket()
+    if night() {
+        windBack()
+    }
     tick = 0
     recording = false
     moving = false
@@ -59,11 +390,12 @@ fn rewind() {
 }
 
 pub fn init(scene: int = 1) {
-    stage = clamp(scene, 1, 3)
+    booking = 0
+    stage = clamp(scene, 1, 6)
     take = 0
     won = false
     failed = false
-    gates = stage == 3 ? 3 : 2
+    gates = night() ? 1 : stage == 3 ? 3 : 2
     lootY = stage == 1 ? 196.0 : stage == 2 ? 88.0 : 302.0
     meetX = stage == 2 ? 739.0 : 799.0
     meetY = stage == 2 ? 209.0 : 177.0
@@ -73,6 +405,15 @@ pub fn init(scene: int = 1) {
         plate[i].y = i % 2 == 0 ? 79.0 : 313.0
         plate[i].wall = span * real(i + 1)
         plate[i].gap = stage == 1 ? 196.0 : i % 2 == 0 ? 271.0 : 119.0
+    }
+    if night() {
+        plate[0].gap = POST_Y
+        brass[0].x = 142.0
+        brass[0].y = 55.0
+        brass[1].x = 142.0
+        brass[1].y = 337.0
+        lootY = stage == 4 ? 143.0 : stage == 5 ? 266.0 : 302.0
+        meetX, meetY = 747.0, 129.0
     }
     rewind()
 }
@@ -99,13 +440,24 @@ pub fn waitHere() {
     moving = false
 }
 
-pub fn filmingCourier() -> bool = stage > 1 && take == gates
+pub fn filmingCourier() -> bool = handoff() && take == gates
 
 pub fn cut() {
     guard !won && tick > 0 && !failed else {
         return
     }
-    if stage > 1 && take >= gates && !returned {
+    if booking > 0 {
+        if !canSplice() {
+            if tick == FRAMES {
+                failed = true
+                moving, recording = false, false
+            }
+            return
+        }
+        cutAt[take] = tick
+    }
+    if (handoff() && take >= gates && !returned) ||
+        (stage == 4 || stage == 5) && take >= 1 {
         if tick == FRAMES {
             failed = true
             recording = false
@@ -158,6 +510,10 @@ fn replay() {
         let frame = j * FRAMES + tick
         actor[j].x = film[frame].x
         actor[j].y = film[frame].y
+    }
+    if night() {
+        listen()
+        return
     }
     for i in 0..gates {
         var down = false
@@ -212,7 +568,7 @@ fn relay() {
             meeting = tick
             // Hold the rendezvous until 6.67 seconds at the earliest.
             // A late arrival still gets a real waiting window.
-            departing = max(400, tick + 110)
+            departing = max(booking > 0 && !night() ? 425 : 400, tick + 110)
             moving = false
         }
         if departing >= 0 && tick > departing && near(take, EXIT_X, EXIT_Y, 27.0) {
@@ -259,13 +615,38 @@ pub fn step(dx: real, dy: real) {
     let idx = take * FRAMES + tick
     film[idx].x = actor[take].x
     film[idx].y = actor[take].y
-    if stage == 1 {
-        if near(take, lootX, lootY, 34.0) {
-            owner = take
-            won = true
+    if needPass() && near(take, permitX, permitY, 30.0) {
+        punched = true
+    }
+    if night() {
+        if take == 0 {
+            recordStep()
         }
-    } else {
-        relay()
+        observe()
+        if failed {
+            tick += 1
+            return
+        }
+    }
+    if !needPass() {
+        if stage == 4 || stage == 5 {
+            if owner < 0 && near(take, lootX, lootY, 31.0) {
+                owner = take
+                if stage == 4 {
+                    won = true
+                }
+            }
+            if owner == take && near(take, EXIT_X, EXIT_Y, 27.0) {
+                won = true
+            }
+        } else if stage == 1 {
+            if near(take, lootX, lootY, 34.0) {
+                owner = take
+                won = true
+            }
+        } else {
+            relay()
+        }
     }
     tick += 1
     if won {
@@ -289,4 +670,33 @@ test "a waiting accomplice can watch the first ghost arrive" {
         step(0.0, 0.0)
     }
     assert tick == 72 && plate[0].open && actor[1].x == EXIT_X
+}
+
+test "a remembered footstep draws the guard away on the same frame" {
+    init(4)
+    walk(brass[0].x, brass[0].y)
+    repeat 65 {
+        step(.0, .0)
+    }
+    assert stepCount == 1 && heard == 0 && !plate[0].open
+    let at = noteAt
+    cut()
+    waitHere()
+    repeat at {
+        step(.0, .0)
+    }
+    assert heard == 0
+    step(.0, .0)
+    assert heard == 1 && noteAt == at && watchX < POST_X
+}
+
+test "the beam catches an undisguised run before the shutter" {
+    init(4)
+    walk(lootX, lootY)
+    repeat 120 {
+        step(.0, .0)
+    }
+    assert failed && alarmAt >= 0 && owner < 0 && !won
+    undo()
+    assert suspicion == 0 && !failed && tick == 0
 }

@@ -26,6 +26,113 @@ state confidence = 0.0
 state loss = 0.0
 state edits = 0
 state feedback = 0
+// In the guardian trial a spell also turns the ridge. A tide traced
+// backwards is still water, but falls on the opposite bank.
+state guardian = false
+state slope = -1
+state pour = 0
+state targetBank = 0
+state reverseStroke = false
+state misdirected = 0
+state turns = 0
+
+// Signed spillways. A negative mark sends the first shower west.
+// Each row has up to three roots. A root only lights when a real,
+// unbroken web of wet cells reaches the required pools.
+buffer spillways = [1, 0, 0, -1, 0, 0, 2, 0, 0, -2, 0, 0, 1, 1, 0, -1, 1, 0, 1, -1, 0,
+    -1, -1, 0, 2, -1, 0, -2, 2, 0, 3, 0, 0, -3, 0, 0, 1, 3, 0, -1, 3, 0, 3, 2, 0, -3,
+    -2, 0, 2, -3, 0, -2, 3, 0, 3, -3, 0, -3, 3, 0, 4, 0, 0, -4, 0, 0, 4, -1, 0, -4, 2,
+    0, 5, 0, 0, -5, 0, 0, 2, 5, 0, -5, 3, 0, 4, -5, 0, -5, 4, 0, 6, 0, 0, -6, 1, 0, 3,
+    6, 0, 6, -4, 0, 2, 3, 4, -3, 4, -1, 5, 1, -2, -4, -3, 3, 6, 2, -3, -6, 4, 5, 7, -3,
+    0, -7, 4, 0, 8, -2, 0, -8, 6, 0, 1, -7, 4, 7, 2, -5,
+    -6, 4, 8, 6, -8, -7, -7, 8, 7, 8, -7, 8]
+
+state passage = 0
+state roots = 3
+state signs = 9
+state tier = 0
+state mark = 0
+state peaks = 0
+state showers = 0
+state origin = 0
+state basin = 0
+
+pub fn rootLength(code: int) -> int = match abs(code) {
+    1 => 3,
+    2 => 3,
+    3 => 4,
+    4 => 4,
+    5 => 5,
+    6 => 5,
+    7 => 6,
+    8 => 7,
+    _ => 0
+}
+
+pub fn chooseBank() -> bool =
+    passage > 0 && goal == 1 && showers == 0 && tier == 7
+
+// The double crest changes the spillway before the next shower.
+// The shifting basin allows either starting direction.
+fn tideMark() {
+    if mark == 0 {
+        tier = abs(spillways[(passage - 1) * 3 + ritual])
+        origin = spillways[(passage - 1) * 3 + ritual] < 0 ? -1 : 1
+        peaks, showers = 0, 0
+        basin = 0
+    }
+    let crest = mark == 0 ||
+        mark == 1 && (tier == 4 || tier == 6 || tier == 8) ||
+        mark == 2 && tier == 5 || mark == 3 && (tier == 7 || tier == 8)
+    goal = crest ? 0 : mark == rootLength(tier) - 1 ? 2 : 1
+    let opening = basin == 0 ? origin : basin
+    slope = showers == 1 ? -opening : opening
+}
+
+pub fn strokeBackward() -> bool {
+    if goal == 1 {
+        return reverseCue()
+    }
+    if goal == 0 {
+        return tier >= 4 && (origin < 0) != (peaks == 1)
+    }
+    return tier == 2 || tier == 4 || tier == 6 || tier == 8
+}
+
+pub fn orient() -> bool = goal != 0 || tier >= 4
+
+// A custom retraced line can be identical in both directions. In that
+// case use the position of the unnormalised stroke to select a bank.
+pub fn placeTide() -> bool {
+    if !guardian || goal != 1 {
+        return false
+    }
+    var difference = .0
+    for j in 0..M {
+        let p = 40 + j * 2
+        let q = 78 - j * 2
+        difference += sqr(runes[p] - runes[q]) + sqr(runes[p + 1] - runes[q + 1])
+    }
+    return difference < .38
+}
+
+fn placedBank() -> int {
+    var low = path[0].x
+    var high = low
+    for i in 1..points {
+        low = min(low, path[i].x)
+        high = max(high, path[i].x)
+    }
+    return low + high > .08 ? 1 : low + high < -.08 ? -1 : 0
+}
+
+pub fn reverseCue() -> bool {
+    if !guardian || goal != 1 {
+        return false
+    }
+    let natural = runes[78] >= runes[40] ? 1 : -1
+    return natural != slope
+}
 
 pub fn begin() {
     points = 0
@@ -180,6 +287,7 @@ pub fn custom(id: int) -> bool {
 }
 
 pub fn recognize() -> int {
+    reverseStroke = false
     if !normalizeStroke() {
         return -1
     }
@@ -201,6 +309,7 @@ pub fn recognize() -> int {
     if confidence < .62 || min(f, b) > 10.0 {
         return -1
     }
+    reverseStroke = b < f
     return best
 }
 
@@ -221,7 +330,20 @@ state lit = 0
 state streak = 0
 state bestStreak = 0
 
-pub fn heightAt(x: real) -> real = ridge ? max(0.0, .55 - abs(x) * .78) : 0.0
+pub fn heightAt(x: real) -> real {
+    if !ridge {
+        return .0
+    }
+    if !guardian {
+        return max(.0, .55 - abs(x) * .78)
+    }
+    // The crag and the gentle bank share a summit and the same two
+    // endpoints. Every segment is downhill, even after a reversal.
+    let f = sat(abs(x) / .77)
+    let rise = passage > 0 && peaks > 1 ? .714 : .55
+    let bend = x * real(slope) >= .0 ? -.119 : .119
+    return (rise + bend * 4.0 * f) * (1.0 - f) |> max(.0)
+}
 
 fn dry() {
     ridge = false
@@ -238,9 +360,20 @@ fn dry() {
 fn flow() {
     effect = 1
     age = 0.0
+    if guardian && passage == 0 {
+        leftPool, rightPool = 0, 0
+        each s in stream {
+            s.wet = false
+            s.powered = false
+        }
+    }
     each p in rain {
         // First the right root, then the left, then both at once.
-        let right = ritual == 0 || ritual == 2 && p.index % 2 == 0
+        let ordinary = ritual == 0 || ritual == 2 && p.index % 2 == 0
+        // At the last fork one drop in three feeds the far root.
+        let fork = passage == 0 ? ritual >= 2 : tier == 4 || tier == 6 || tier == 8
+        let primary = !fork || p.index % 3 != 0
+        let right = guardian ? primary == (pour > 0) : ordinary
         p.x = (right ? 1.0 : -1.0) * (.018 + seed.real() * .094)
         p.y = .81 + seed.real() * .25 + real(p.index) * .009
         p.vx = 0.0;
@@ -272,7 +405,8 @@ fn rainfall(dt: real) {
         }
         let from = p.vy == 0.0 ? int(abs(p.x) * real(BANK) / .77) : 0
         p.vy = 0.0
-        p.vx += sign * 2.95 * dt
+        let grade = guardian ? (heightAt(p.x) - heightAt(p.x + sign * .007)) / .007 : .0
+        p.vx += sign * (guardian ? 1.64 + 2.71 * grade : 2.95) * dt
         p.x += p.vx * dt
         p.y = heightAt(p.x)
         let to = min(BANK, int(abs(p.x) * real(BANK) / .77))
@@ -302,6 +436,17 @@ fn joined(direction: int) -> bool {
 pub fn conductive() -> bool {
     let left = leftPool > 0 && joined(-1)
     let right = rightPool > 0 && joined(1)
+    if passage > 0 {
+        if showers < 1 || leftPool + rightPool != showers * DROPS {
+            return false
+        }
+        let both = tier >= 3
+        return both ? left && right : targetBank > 0 ? right : left
+    }
+    if guardian {
+        let main = targetBank > 0 ? right && rightPool >= 32 : left && leftPool >= 32
+        return main && (ritual < 2 || left && right)
+    }
     return ritual == 0 ? right : ritual == 1 ? left : left && right
 }
 
@@ -316,6 +461,16 @@ fn illuminate() {
 }
 
 pub fn start() {
+    passage, mark = 0, 0
+    peaks, showers = 0, 0
+    tier, basin = 0, 0
+    origin = 0
+    roots, signs = 3, 9
+    guardian = false
+    slope = -1
+    turns, misdirected = 0, 0
+    targetBank, pour = 0, 0
+    reverseStroke = false
     dry()
     effect, age = 0, 0.0
     ritual, lit = 0, 0
@@ -330,6 +485,11 @@ pub fn start() {
     seconds = limit
     feedback = 0
     points = 0
+}
+
+pub fn guardTrial() {
+    start()
+    guardian = true
 }
 
 pub fn reset() {
@@ -357,6 +517,96 @@ pub fn reset() {
     edits = 0
     ritual = 0
     start()
+}
+
+pub fn watershed(n: int) -> bool {
+    if n < 1 || n > 50 {
+        return false
+    }
+    reset()
+    guardian = true
+    passage = n
+    roots, signs = 0, 0
+    for i in 0..3 {
+        let v = spillways[(n - 1) * 3 + i]
+        if v != 0 {
+            roots += 1
+            signs += rootLength(v)
+        }
+    }
+    tideMark()
+    limit = 9.0 - real((n - 1) / 10) * .83
+    seconds = limit
+    return true
+}
+
+pub fn stormScore() -> int {
+    if passage == 0 || result == 0 || result == 1 && age < .67 {
+        return 0
+    }
+    return result < 0 ? -1 : hearts
+}
+
+fn slip(reason: int) {
+    hearts -= 1
+    feedback = reason
+    seconds = limit
+    streak = 0
+    if hearts == 0 {
+        result = -1
+        running = false
+    }
+}
+
+fn spill() -> int {
+    turns += 1
+    running = true
+    if last != goal {
+        slip(-1)
+        return last
+    }
+    if orient() && !chooseBank() && reverseStroke != strokeBackward() {
+        misdirected += 1
+        slip(last == 1 ? -4 : -6)
+        return last
+    }
+    if last == 2 && !conductive() {
+        slip(-1)
+        return last
+    }
+    if last == 0 {
+        ridge = true
+        peaks += 1
+    }
+    if last == 1 {
+        pour = reverseStroke ? -1 : 1
+        if showers == 0 {
+            basin = pour
+        }
+        targetBank = pour
+        showers += 1
+        flow()
+    }
+    roundNo += 1
+    streak += 1
+    bestStreak = max(streak, bestStreak)
+    feedback = 1
+    mark += 1
+    if last == 2 {
+        illuminate()
+        mark = 0
+        if ritual == roots {
+            result = 1
+            running = false
+            return last
+        }
+    }
+    if last != 1 {
+        tideMark()
+    }
+    limit = max(4.1, 9.0 - real((passage - 1) / 10) * .83 - real(roundNo) * .07)
+    seconds = limit
+    return last
 }
 
 fn advance(ok: bool) {
@@ -403,11 +653,36 @@ pub fn cast() -> int {
         feedback = -2
         return -1
     }
+    if passage > 0 {
+        return spill()
+    }
+    let placed = last == 1 && placeTide()
+    if placed && placedBank() == 0 {
+        last = -1
+        feedback = -5
+        return -1
+    }
     running = true
-    if last == 1 && !ridge {
+    var missed = false
+    if guardian {
+        if last == 1 && goal == 1 {
+            targetBank = slope
+            missed = placed ? placedBank() != slope : reverseStroke != reverseCue()
+            pour = missed ? -targetBank : targetBank
+            if missed {
+                misdirected += 1
+            }
+        }
+        turns += 1
+        slope = -slope
+    }
+    if last == 1 && (!ridge || missed) {
         flow()
     }
-    advance(last == goal && (last != 2 || conductive()))
+    advance(!missed && last == goal && (last != 2 || conductive()))
+    if missed {
+        feedback = -4
+    }
     return last
 }
 
@@ -429,6 +704,9 @@ pub fn step(dt: real) {
         }
         if effect == 1 && age >= 1.32 {
             effect = 0
+            if passage > 0 {
+                tideMark()
+            }
         }
         if effect == 2 && age >= .84 && result == 0 {
             effect = 0
@@ -442,7 +720,11 @@ pub fn step(dt: real) {
     seconds -= dt
     if seconds <= 0.0 {
         points = 0
-        advance(false)
+        if passage > 0 {
+            slip(-1)
+        } else {
+            advance(false)
+        }
     }
 }
 
@@ -470,4 +752,26 @@ test "identical glyphs cannot replace two spells" {
     assert !custom(1)
     assert edits == 1
     assert distinct()
+}
+
+test "the guardian tips the ridge and only the marked bank conducts" {
+    reset()
+    guardTrial()
+    ridge = true
+    slope = 1
+    assert heightAt(.4) < heightAt(-.4)
+    targetBank = 1
+    pour = -1
+    flow()
+    step(1.5)
+    assert leftPool == 48 && !conductive()
+    slope = -1
+    assert heightAt(.4) > heightAt(-.4)
+    pour = 1
+    ritual = 2
+    flow()
+    step(1.5)
+    assert leftPool == 16 && rightPool == 32 && conductive()
+    stream[5].wet = false
+    assert !conductive()
 }

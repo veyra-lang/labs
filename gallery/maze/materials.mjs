@@ -36,6 +36,13 @@ export const id = {
   switch: 71,
   damaged: 72,
   exitOpen: 73,
+  splice: 74,
+  master: 75,
+  gold: 76,
+  static: 77,
+  leader: 78,
+  ember: 79,
+  track: 80,
 }
 export const stride = 9
 export const resolution = 256
@@ -576,5 +583,104 @@ export function materials(existing) {
     }
   })
   tile(id.exitOpen, () => field('#f9ffdc'))
+  // Seven unused atlas slots carry all of Side B, including the moving
+  // dropout. Reuse the same texture on the ray caster.
+  tile(id.splice, () => {
+    field('#153834')
+    for (let i = 0; i < 8; i++) {
+      const x = i * 32
+      rect(g, x + 3, 8, 19, 31, '#70f6b9')
+      rect(g, x + 3, 217, 19, 31, '#70f6b9')
+    }
+    for (let i = -1; i < 6; i++)
+      line(
+        g,
+        [
+          [i * 54, 192],
+          [i * 54 + 42, 64],
+        ],
+        '#59d79f',
+        21,
+      )
+    wear(0.36)
+  })
+  tile(id.master, () => {
+    field('#e49c2b')
+    rect(g, 7, 9, 242, 238, '#36261e', 14, '#ffec92', 6)
+    rect(g, 19, 29, 218, 162, '#ffe68a', 13)
+    for (const x of [18, 238]) for (const y of [19, 234]) circle(g, x, y, 5, '#a79c76')
+    label('MASTER', 128, 61, 42, '#171510')
+    rect(g, 29, 95, 198, 79, '#433329', 22)
+    for (const x of [73, 183]) {
+      circle(g, x, 134, 31, '#180f0d', '#d5aa45', 3)
+      circle(g, x, 134, 18, '#fff6b8')
+      for (let n = 0; n < 6; n++)
+        circle(
+          g,
+          x + Math.cos((n * Math.PI) / 3) * 14,
+          134 + Math.sin((n * Math.PI) / 3) * 14,
+          4.7,
+          '#47342a',
+        )
+    }
+    label('DO NOT ERASE', 128, 217, 22, '#ffda79')
+  })
+  tile(id.gold, () => field('#ffbf43'))
+  tile(id.ember, () => field('#e74739'))
+  tile(id.static, () => {
+    field('#130e11')
+    for (let i = 0; i < 2000; i++) {
+      const y = rand() * 256
+      rect(
+        g,
+        rand() * 256,
+        y,
+        rand() * 79 + 1,
+        rand() * 1.7 + 0.3,
+        rand() > 0.42 ? '#63272f6b' : '#120e17cc',
+      )
+    }
+    // A receding frame inside each frame, as if the hall were losing
+    // alignment with the camcorder.
+    for (let k = 0; k < 8; k++) {
+      const d = (1 - Math.pow(0.71, k)) * 127
+      rect(
+        g,
+        d,
+        d,
+        256 - 2 * d,
+        256 - 2 * d,
+        '#150c1444',
+        0,
+        k < 4 ? '#b63c3788' : '#8c252c66',
+        1.8,
+      )
+    }
+    rect(g, 63, 88, 130, 38, '#201017', 2, '#df5f51', 1.9)
+    label('ERASED', 128, 108, 24, '#fc8c68', 116)
+    for (let n = 0; n < 19; n++) rect(g, 0, rand() * 256, 256, rand() * 1.1, '#e3493c45')
+  })
+  tile(id.leader, () => {
+    field('#221717')
+    for (let n = -2; n < 10; n++)
+      line(
+        g,
+        [
+          [n * 33, 256],
+          [n * 33 + 48, 0],
+        ],
+        '#cc4831',
+        14,
+      )
+    wear(0.6)
+  })
+  tile(id.track, () => {
+    field('#33141a')
+    for (let i = 0; i < 8; i++) {
+      const z = 4 + i * 32
+      for (const x of [7, 211]) rect(g, x, z, 38, 12, '#dc644a')
+    }
+    rect(g, 109, 0, 38, 256, '#af3028')
+  })
   return g.canvas
 }

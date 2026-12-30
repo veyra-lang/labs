@@ -1,0 +1,76 @@
+// Endless sky: one course after another on the same shield. Every leg is a
+// little faster and its gates are a little smaller. Flight, gates, shield and
+// energy keep the rules of flight.vey.
+state leg = 0
+state passed = 0
+
+fn tighten() {
+    let k = max(0.3, 1.0 - 0.1 * real(leg))
+    each r in ring {
+        r.radius *= k
+    }
+}
+
+// `first` skips ahead: the daily flight starts on a later leg.
+pub fn marathonOpen(key: int, first: int) {
+    course(key)
+    leg, passed = clamp(first, 0, 12), 0
+    tighten()
+}
+
+// The ship keeps its place in the air. Only the road ahead is new.
+pub fn marathonLeg(key: int) -> bool {
+    guard outcome == 1 else {
+        return false
+    }
+    let px = x
+    let py = y
+    let pvx = vx
+    let pvy = vy
+    let bank = roll
+    let pace = speed
+    let time = clock
+    let charge = energy
+    let burn = boost
+    let hull = shield
+    let score = points
+    let chain = streak
+    let best = bestStreak
+    let through = hits
+    let exact = clean
+    course(key)
+    x, y = px, py
+    vx, vy = pvx, pvy
+    roll, speed = bank, pace
+    clock = time
+    energy, boost = charge, burn
+    shield = hull
+    points = score
+    streak, bestStreak = chain, best
+    hits, clean = through, exact
+    leg += 1
+    passed += GATES
+    tighten()
+    return true
+}
+
+pub fn marathonGates() -> int = passed + gate
+
+pub fn marathonFly(ax: real, ay: real, held: bool) {
+    let pace = min(1.8, 1.0 + 0.13 * real(leg))
+    let base = match stage { 0 => 114.0, 1 => 132.0, _ => 149.0 }
+    tick(ax, ay, held, false, base * pace, 72.0, 64.0, 0.48)
+}
+
+test "a new leg keeps the shield, the score and the speed" {
+    marathonOpen(5, 0)
+    assert !marathonLeg(6)
+    points, shield = 900, 2
+    streak = 7
+    speed = 120.0
+    outcome = 1
+    assert marathonLeg(6)
+    assert leg == 1 && passed == 24 && points == 900 && shield == 2
+    assert streak == 7 && speed == 120.0 && gate == 0 && outcome == 0
+    assert ring[3].radius < 20.0
+}

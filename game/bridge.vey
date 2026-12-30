@@ -15,3 +15,62 @@ pub fn flyPair(ax: real, ay: real, held: bool,
     aimingCut = shortcut && cutOpen()
     fly(ax, ay, held, false)
 }
+
+// The same quantized input is consumed live and after import. A lane file
+// has no way to supply a pilot, an engine profile or a world-space pose.
+pub fn sendStep(word: int) -> bool {
+    guard sending && outcome == 0 && validWing(word) else {
+        return false
+    }
+    let sx = real((word & 255) - 127) / 127.0
+    let sy = real(((word >> 8) & 255) - 127) / 127.0
+    fly(sx, sy, (word & 65536) != 0, false)
+    wingReceipt = (wingReceipt * 65599) ^ word ^ (gate << 17) ^ points
+    return true
+}
+
+// Marks come from a completed, independently replayed lead. The follower's
+// keyboard, pointer or touch is still responsible for the other half.
+pub fn followStep(ax: real, ay: real, power: bool, shortcut: bool, wx: real,
+    wy: real, bank: real, through: bool) -> bool {
+    guard receiving && outcome == 0 else {
+        return false
+    }
+    partnerVx = (wx - partnerX) / DT
+    partnerVy = (wy - partnerY) / DT
+    partnerX, partnerY = wx, wy
+    partnerRoll = bank
+    recordedHit = through
+    aimingCut = shortcut && cutOpen()
+    fly(ax, ay, power, false)
+    return true
+}
+
+test "a wing file carries bounded controls and cannot advance after failure" {
+    assert !sendWing(-1) && !sendWing(65536)
+    assert sendWing(101) && sending && !paired
+    assert !sendStep(-1) && !sendStep(255) && !sendStep(65280)
+    assert clock == .0
+    assert sendStep(wingWord(.0, .0, true)) && boost > .0
+    repeat 1600 {
+        if outcome != 0 {
+            break
+        }
+        assert sendStep(wingWord(-1.0, -1.0, false))
+    }
+    assert outcome == -1 && !sendStep(0)
+}
+
+test "a joint hit needs both pilots and a fresh solo race clears the relay" {
+    assert receiveWing(101)
+    repeat 300 {
+        if gate > 0 {
+            break
+        }
+        assert followStep(.0, .0, false, false, 24.0, 33.0, .0, false)
+    }
+    assert hits == 1 && jointHits == 0 && partnerHits == 0 && charge == 0
+    course(0)
+    assert !receiving && !sending && !paired && wingReceipt == 0
+    assert !followStep(.0, .0, false, false, 24.0, 33.0, .0, true)
+}

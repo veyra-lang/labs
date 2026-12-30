@@ -1,3 +1,6 @@
+import { campaign } from '../fable-campaign.mjs'
+import { currentBook } from './currents.mjs'
+import { migration } from './migration.mjs'
 import { ocean } from './ocean.mjs'
 import { clamp, surface, saveCanvas } from '../paint.mjs'
 
@@ -50,6 +53,7 @@ export default function make(app) {
   })
   const zoom = app.range('lens', 'Lens', 1, 3, 1, 0.05, setZoom, v => Number(v).toFixed(2) + '×')
   const save = app.button('contactsheet', 'Save album', album)
+  const voyage = migration(app, water)
   app.hint('Drag to frame. A short pulse starts a wave.')
   function target() {
     if (get('lamp')) return !a['album.best'][0] ? 0 : !a['album.best'][1] ? 1 : -1
@@ -190,6 +194,7 @@ export default function make(app) {
   }
   pulse.oncontextmenu = ev => ev.preventDefault()
   function reset() {
+    if (voyage.active()) voyage.exit()
     e.init()
     photos = []
     drag = null
@@ -274,6 +279,7 @@ export default function make(app) {
                           : 'Turn the lamp off to reveal the Phantom.'
   }
   function update(dt) {
+    if (voyage.active()) return voyage.update(dt)
     if (!drag)
       e.aim(
         (keys.has('ArrowRight') - keys.has('ArrowLeft')) * dt * 0.55,
@@ -283,15 +289,17 @@ export default function make(app) {
     sync()
   }
   reset()
-  return {
+  const player = {
     draw: water.draw,
     update,
     resize: water.resize,
     reset,
     press(p) {
+      if (voyage.active()) return voyage.press(p)
       drag = { ...p, startX: p.x, startY: p.y }
     },
     release(p) {
+      if (voyage.active()) return voyage.release(p)
       if (!drag || drag.id !== p.id) return
       if (Math.hypot(p.x - drag.startX, p.y - drag.startY) * app.scale < 6) {
         const scale = 2 / app.h / water.focal
@@ -300,11 +308,13 @@ export default function make(app) {
       drag = null
     },
     move(p) {
+      if (voyage.active()) return voyage.move(p)
       if (!drag || p.id !== drag.id) return
       e.aim(((drag.x - p.x) * 2) / app.h / water.focal, ((p.y - drag.y) * 2) / app.h / water.focal)
       drag = { ...drag, x: p.x, y: p.y }
     },
     pause(on) {
+      voyage.pause()
       extra.inert = on
       app.bar.inert = on
       drag = null
@@ -312,9 +322,11 @@ export default function make(app) {
       pulse.classList.remove('held')
     },
     wheel(p, dy) {
+      if (voyage.active()) return
       setZoom(get('zoom') * Math.exp(-dy * 0.0011))
     },
     key(k) {
+      if (voyage.active()) return voyage.key(k)
       if (k === 'Space') snap()
       if (k === 'KeyL') light()
       if (k === 'KeyF') send(0.1)
@@ -322,4 +334,15 @@ export default function make(app) {
       if (k === 'Minus') setZoom(get('zoom') - 0.2)
     },
   }
+
+  player.result = () => (get('complete') ? ['won'] : null)
+  return campaign(
+    app,
+    player,
+    currentBook(app, {
+      start: n => voyage.crossing(n),
+      leave: () => voyage.exit(),
+      outcome: () => e.rescueMedal(),
+    }),
+  )
 }

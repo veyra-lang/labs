@@ -52,6 +52,14 @@ state wingInputX = 0.0
 state wingInputY = 0.0
 state aimingCut = false
 
+// Relay flights share only input. The first pilot steers the right lane.
+// The return flight replays that lane at the same progress through each
+// leg, even when the second pilot accelerates or takes a shorter route.
+state sending = false
+state receiving = false
+state wingReceipt = 0
+state recordedHit = false
+
 pub fn reset() {
     x, y = 0.0, 33.0
     vx, vy = 0.0, 0.0
@@ -75,6 +83,9 @@ pub fn reset() {
     metresSaved = 0
     wingInputX, wingInputY = 0.0, 0.0
     aimingCut = false
+    sending, receiving = false, false
+    wingReceipt = 0
+    recordedHit = false
     var z = 158.0
     each r in ring {
         let i = r.index
@@ -142,6 +153,60 @@ pub fn formation() {
 pub fn cutOpen() -> bool =
     paired && gate < GATES - 1 && gate % 4 == 3 && charge >= 2
 
+pub fn sendWing(key: int) -> bool {
+    guard key >= 0 && key <= 65535 else {
+        return false
+    }
+    course(key)
+    formation()
+    sending = true
+    paired = false
+    x = partnerX
+    wingReceipt = 6133 + key
+    each r in ring {
+        r.x = r.partnerX
+        r.y = r.partnerY
+    }
+    return true
+}
+
+pub fn receiveWing(key: int) -> bool {
+    guard key >= 0 && key <= 65535 else {
+        return false
+    }
+    course(key)
+    formation()
+    receiving = true
+    return true
+}
+
+pub fn legPosition() -> real {
+    if gate >= GATES {
+        return real(GATES)
+    }
+    let start = gate == 0 ? 0.0 : ring[gate - 1].depth
+    let progress = sat((distance - start) / max(.001, ring[gate].depth - start))
+    return real(gate) + progress
+}
+
+pub fn wingWord(ax: real, ay: real, power: bool) -> int {
+    let u = 127 + int(round(127.0 * clamp(ax, -1.0, 1.0)))
+    let v = 127 + int(round(127.0 * clamp(ay, -1.0, 1.0)))
+    return u | (v << 8) | (int(power) << 16)
+}
+
+pub fn validWing(word: int) -> bool =
+    word >= 0 && word < 131072 && (word & 255) < 255 && ((word >> 8) & 255) < 255
+
+// The practice partner uses the marker controls. It never writes a position.
+pub fn practiceWord() -> int {
+    if !sending || gate >= GATES {
+        return -1
+    }
+    return wingWord(pointAxis(ring[gate].x - x, vx, false),
+        pointAxis(ring[gate].y - y, vy, true), false)
+}
+
 // The player picks one destination at a time. This damped steering input
 // expires at that gate. It cannot infer or select a future target.
 pub fn pointAxis(delta: real, velocity: real, vertical: bool) -> real {
@@ -152,7 +217,9 @@ pub fn pointAxis(delta: real, velocity: real, vertical: bool) -> real {
 fn wingCross(q: real, oldX: real, oldY: real, hit: bool, cut: bool) {
     let ex = mix(oldX, partnerX, q) - ring[gate].partnerX
     let ey = mix(oldY, partnerY, q) - ring[gate].partnerY
-    let through = sqr(ex) + sqr(ey) <= sqr(ring[gate].radius)
+    // The original crossing, including its fractional tick, was checked
+    // during import. A time-stretched visual sample never rescored a miss.
+    let through = receiving ? recordedHit : sqr(ex) + sqr(ey) <= sqr(ring[gate].radius)
     ring[gate].partnerResult = through ? 1 : -1
     if through {
         partnerHits += 1
@@ -269,7 +336,7 @@ pub fn tick(steerX: real, steerY: real, thrust: bool, pilot: bool,
     y = y + vy * DT |> clamp(6.5, 75.0)
     let oldWingX = partnerX
     let oldWingY = partnerY
-    if paired {
+    if paired && !receiving {
         let control = 64.0 * (1.0 + .12 * boost)
         partnerVx = mix(partnerVx, wingInputX * control, DT * 9.0)
         partnerVy = mix(partnerVy, wingInputY * control * .78, DT * 9.0)

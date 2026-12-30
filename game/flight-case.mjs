@@ -20,7 +20,7 @@ export const flightCase = {
   design:
     'You, the teacher and the trained network steer the same ship. Veyra advances it 120 times a second and checks where each ship crossed the gate plane. Hit two of three gates together to unlock a golden shortcut. Each shortcut saves 90 metres.',
   experiment:
-    'Open the flight settings, choose Comet, press Apply and return here to compare the distance. Then open the pilot tab and train a wingman for the paired race. Fly through a gold gate. Rewind and choose the regular gate instead.',
+    'Try Comet in Flight model and compare the distance below. Restore the original profile before opening Wing relay. Take the turquoise lane with a practice partner or load a friend’s recording. Try the midpoint example in Playground to see how the two paths stay together.',
   trial: [
     'How far did the ship fly?',
     'Fly course 101 for 240 ticks with identical controls. The ship travels {n} metres.',
@@ -28,7 +28,7 @@ export const flightCase = {
   alternative:
     'The menu autopilot follows a preset curve. The teacher responds to the location of the gate and the velocity of the ship. A network learns from the teacher’s examples. Its 97 parameters fit in a 244-byte file for another race.',
   limit:
-    'Training and evaluation share a course generator. Both ships travel at the same forward speed but steer independently in two directions. Veyra renders the reflective sea, the ships and the particles with WebGL 2.',
+    'Training and evaluation share a course generator. Wing relay accepts the original flight profile and up to 9,600 input ticks. Replay checks results, but cannot identify who flew the course.',
 }
 
 // Match whole literals in the original profile once. A boost of 72.0 must

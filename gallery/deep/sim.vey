@@ -39,6 +39,7 @@ state complete = false
 mask reached[9]
 
 pub fn init() {
+    endMigration()
     time = 0.0
     lamp = true
     dark = 0.0
@@ -307,4 +308,393 @@ test "an improved photo adds only the difference to the expedition" {
     step(.6, 1.5, 2.0)
     quality = .74
     assert shoot() == 74 && gain == 5 && score == 74
+}
+
+// In migration the camera stays still. All distances are fractions of the
+// smaller half of the frame, so the passage is circular on every screen.
+// A miss separates a swimmer. Returning on the next tide saves it.
+const SWIM = 1.0 / 120.0
+const PASSAGES = 9
+
+field school[9] { x: real, y: real, vx: real, vy: real, warned: bool, lost: bool }
+
+buffer inletX = [-.48, .46, .06, .55, -.46, -.02, -.56, .51, .0]
+buffer inletY = [.24, -.25, .34, -.22, .21, -.33, -.18, .24, .0]
+
+state migration = 0
+state migrationTime = .0
+state habitat = 0
+state passed = 0
+state tideTicks = 0
+state tideSpan = 0
+state beaconX = .0
+state beaconY = .0
+state lureX = .0
+state lureY = .0
+state reach = .0
+state signalTime = 0
+state calls = 0
+state schoolSize = 9
+state sheltered = 0
+state strays = 0
+state safePasses = 0
+state tideScore = 0
+state rescued = 0
+state currentX = .0
+state currentY = .0
+
+buffer channels = [465, 285, 175, 915, 2435, 8675, 1375, 7915, 46925, 28375, 14625,
+    97645, 28465, 19375, 79135, 413825, 872935, 278915, 912475, 268495, 476295, 912635,
+    147835, 934275, 173925, 7461925, 6287135, 3972815, 9146735, 1476295, 8417295,
+    6217385, 2486795, 1397645, 9846315, 81347925, 34716985, 78492635, 19274685,
+    91847235, 36924815, 81394725, 93728165, 14682935, 68172945,
+    412976835, 743691285, 219837465, 987412365, 139764285]
+buffer channelCount = [3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6,
+    6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 8, 8,
+    8, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9]
+buffer songs = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 8,
+    16, 32, 18, 34, 36, 68, 72, 0, 1, 2, 8, 16, 33, 66, 136, 68,
+    144, 9, 132, 34, 72, 129, 146, 273, 164, 292, 274]
+buffer haven = [6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8,
+    8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 9, 9]
+buffer castaways = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2]
+buffer gateTime = [332, 328, 324, 320, 316, 312, 332, 328, 324, 320, 304, 300, 320,
+    316, 312, 308, 304, 300, 320, 316, 300, 296, 292, 288, 308, 304, 300, 296, 292,
+    288, 296, 292, 288, 284, 280, 276, 296, 292, 288, 284,
+    268, 264, 284, 280, 276, 272, 268, 264, 284, 280]
+buffer channelWidth = [413, 410, 407, 404, 413, 410, 407, 404, 413, 410, 399, 396, 405,
+    402, 399, 396, 405, 402, 399, 396, 397, 394, 391, 388, 397, 394, 391, 388, 397,
+    394, 383, 380, 389, 386, 383, 380, 389, 386, 383, 380,
+    381, 378, 375, 372, 381, 378, 375, 372, 381, 378]
+// Species on watch, lamps beside the channel and a timed call can
+// change the outcome even if every bell reaches the last ring.
+state crossing = 0
+state watchBells = 0
+state callsMade = 0
+state echoCount = 0
+state missedCall = false
+state litPass = false
+state eddyX = .0
+state eddyY = .0
+state eddyRadius = .0
+
+pub fn gateTotal() -> int = crossing == 0 ? PASSAGES : channelCount[crossing - 1]
+
+pub fn quota() -> int = crossing == 0 ? 6 : haven[crossing - 1]
+
+pub fn echoGate() -> bool =
+    crossing > 0 && passed < gateTotal() && (songs[crossing - 1] & (1 << passed)) != 0
+
+pub fn callWindow() -> bool = echoGate() && tideTicks <= 108
+
+pub fn channelCell(k: int) -> int {
+    if crossing == 0 || k < 0 || k >= gateTotal() {
+        return -1
+    }
+    var word = channels[crossing - 1]
+    repeat gateTotal() - k - 1 {
+        word /= 10
+    }
+    return word % 10 - 1
+}
+
+fn currents(fraction: real) {
+    let i = crossing - 1
+    let sea = i / 10
+    let cell = channelCell(passed)
+    let column = real(cell % 3 - 1)
+    let row = real(1 - cell / 3)
+    let part = real(passed) * 1.57 + real(i % 5) * .81
+    let cycle = fraction * 3.1 + part
+    let width = .44 + real(i % 3) * .039
+    let height = .245 + real((i / 3) % 3) * .034
+    let swing = sea == 0 ? .0 : .029 + real(sea) * .014
+    beaconX = column * width + swing * sin(cycle)
+    beaconY = row * height + swing * .74 * cos(cycle)
+    currentX = (.33 + real(sea) * .39) * cos(cycle * 1.14)
+    currentY = (.19 + real(sea) * .17) * sin(cycle * 1.41)
+    if sea == 1 || sea == 3 {
+        currentX *= sin(3.9 * fraction + part) * 1.58
+    }
+    if sea == 4 {
+        // A circulating thermal plume is wider than its visible core.
+        eddyX = beaconX + cos(part + fraction * 1.43) * .374
+        eddyY = beaconY + sin(part + fraction * 1.43) * .374
+        eddyRadius = .161 + .031 * cos(cycle)
+    }
+}
+
+pub fn sail(number: int) -> bool {
+    if number < 1 || number > 50 {
+        return false
+    }
+    startMigration()
+    crossing = number
+    watchBells = castaways[number - 1]
+    strays = watchBells
+    for i in 0..watchBells {
+        school[i].warned = true
+    }
+    calls = 2 + popcnt(songs[number - 1])
+    nextTide()
+    return true
+}
+
+pub fn rescueMedal() -> int {
+    if crossing == 0 || migration == 1 || migration == 2 {
+        return 0
+    }
+    if migration != 3 || sheltered < quota() || missedCall || rescued < watchBells {
+        return -1
+    }
+    let score = gateTotal() * 9
+    return 1 + int(tideScore >= score - 2) +
+        int(callsMade == popcnt(songs[crossing - 1]))
+}
+
+fn tide() {
+    let fraction = 1.0 - real(tideTicks) / real(tideSpan)
+    if crossing > 0 {
+        currents(fraction)
+        return
+    }
+    let stage = real(habitat)
+    let cycle = real(passed) * 1.77 + fraction * (2.1 + stage)
+    beaconX = inletX[passed] + .061 * stage * sin(cycle)
+    beaconY = inletY[passed] + .046 * stage * cos(cycle)
+    currentX = (.34 + 1.17 * stage) * cos(cycle * 1.35)
+    currentY = .51 * stage * sin(cycle * 1.14)
+}
+
+fn nextTide() {
+    habitat = passed / 3
+    tideSpan = 330 - 42 * habitat
+    tideTicks = tideSpan
+    reach = .366 - real(habitat) * .029
+    if crossing > 0 {
+        let i = crossing - 1
+        habitat = (i / 10 + passed / 3) % 3
+        tideSpan = gateTime[i] + ((passed + i) % 3) * 12
+        tideTicks = tideSpan
+        reach = real(channelWidth[i]) * .001
+        litPass = false
+    }
+    tide()
+}
+
+pub fn startMigration() {
+    crossing = 0
+    watchBells = 0
+    callsMade = 0
+    echoCount = 0
+    missedCall = false
+    eddyRadius = .0
+    eddyX = .0
+    eddyY = .0
+    migration = 1
+    migrationTime = .0
+    lureX, lureY = .0, .0
+    signalTime, calls = 0, 2
+    schoolSize = 9
+    passed = 0
+    sheltered, strays = 0, 0
+    safePasses, tideScore = 0, 0
+    rescued = 0
+    each p in school {
+        let angle = real(p.index) * 2.4
+        let radius = .084 * sqrt(real(p.index) + .62)
+        p.x = radius * cos(angle)
+        p.y = radius * sin(angle)
+        p.vx = .0
+        p.vy = .0
+        p.warned = false
+        p.lost = false
+    }
+    nextTide()
+}
+
+pub fn endMigration() {
+    crossing = 0
+    migration = 0
+}
+
+pub fn guide(x: real, y: real) -> bool {
+    if migration < 1 || migration > 2 || !(abs(x) <= 100.0 && abs(y) <= 100.0) {
+        return false
+    }
+    lureX, lureY = clamp(x, -.83, .83), clamp(y, -.65, .65)
+    migration = 2
+    return true
+}
+
+pub fn callSchool() -> bool {
+    guard migration == 2 && signalTime == 0 && calls > 0 else {
+        return false
+    }
+    if crossing > 0 && !echoGate() && calls <= popcnt(songs[crossing - 1]) - echoCount {
+        return false
+    }
+    if echoGate() && !callWindow() {
+        return false
+    }
+    if callWindow() {
+        litPass = true
+        echoCount += 1
+    }
+    callsMade += 1
+    signalTime = 108
+    calls -= 1
+    return true
+}
+
+fn through(x: real, y: real) -> bool = sqr(x - beaconX) + sqr(y - beaconY) <= sqr(reach)
+
+// The tide scores the same circle drawn on screen. An orange bell has
+// exactly one more passage to rejoin. A call changes velocity, never position.
+fn settleTide() {
+    each p in school {
+        if p.lost {
+            continue
+        }
+        let safe = through(p.x, p.y)
+        if p.warned {
+            if safe {
+                rescued += 1
+            } else {
+                p.lost = true
+                schoolSize -= 1
+            }
+        }
+        p.warned = !safe && !p.lost
+    }
+    strays = schoolSize - sheltered
+    tideScore += sheltered
+    if sheltered == 9 {
+        safePasses += 1
+    }
+    if echoGate() && !litPass {
+        missedCall = true
+    }
+    passed += 1
+    if missedCall || schoolSize < quota() ||
+        (passed == gateTotal() && sheltered < quota()) {
+        migration = -1
+    } else if passed == gateTotal() {
+        migration = 3
+        signalTime = 0
+    } else {
+        if crossing == 0 && passed % 3 == 0 {
+            calls = min(3, calls + 1)
+        }
+        nextTide()
+    }
+}
+
+pub fn swim() {
+    guard migration == 2 else {
+        return
+    }
+    migrationTime += SWIM
+    tideTicks -= 1
+    tide()
+    sheltered = 0
+    let gather = real(signalTime) / 108.0
+    let pull = smooth(gather * 2.4)
+    each p in school {
+        if p.lost {
+            continue
+        }
+        let i = real(p.index)
+        let angle = 2.4 * i + migrationTime * .37 + .31 * sin(migrationTime * 1.1 + i)
+        let spread = .084 * sqrt(i + .62) * (1.0 - pull * .34)
+        let drag = 7.8 + 5.3 * pull
+        let spring = 22.0 - 1.76 * sin(i * 3.1) + pull * 49.0
+        let dx = lureX + spread * cos(angle) - p.x
+        let dy = lureY + spread * sin(angle) * .82 - p.y
+        let drift = (1.0 - pull) * (.93 + .25 * cos(i * 1.7))
+        if eddyRadius > .0 {
+            let rx = p.x - eddyX
+            let ry = p.y - eddyY
+            let wake = sat(1.0 - sqrt(rx * rx + ry * ry) / (eddyRadius * 1.43))
+            p.vx += SWIM * (rx - ry) * wake * 14.0
+            p.vy += SWIM * (rx + ry) * wake * 14.0
+        }
+        p.vx += SWIM * (spring * dx + drift * currentX - drag * p.vx)
+        p.vy += SWIM * (spring * dy + drift * currentY - drag * p.vy)
+    }
+    // A close pair shares one equal and opposite impulse. Apply all
+    // impulses before integration so a swimmer never pushes a stale pose.
+    for i in 0..school.len {
+        if school[i].lost {
+            continue
+        }
+        for j in (i + 1)..school.len {
+            if school[j].lost {
+                continue
+            }
+            let dx = school[i].x - school[j].x
+            let dy = school[i].y - school[j].y
+            let distance = sqrt(sqr(dx) + sqr(dy))
+            let overlap = .156 - .033 * pull - distance
+            if overlap <= .0 {
+                continue
+            }
+            let force = SWIM * 42.0 * overlap / max(.001, distance)
+            school[i].vx += force * dx
+            school[i].vy += force * dy
+            school[j].vx -= force * dx
+            school[j].vy -= force * dy
+        }
+    }
+    each p in school {
+        if p.lost {
+            continue
+        }
+        p.x += SWIM * p.vx
+        p.y += SWIM * p.vy
+        if through(p.x, p.y) {
+            sheltered += 1
+        }
+    }
+    signalTime = max(0, signalTime - 1)
+    if tideTicks == 0 {
+        settleTide()
+        if migration == 2 {
+            sheltered = 0
+            each p in school {
+                if !p.lost && through(p.x, p.y) {
+                    sheltered += 1
+                }
+            }
+        }
+    }
+}
+
+test "a drift can return all nine swimmers without spending a call" {
+    startMigration()
+    repeat 2700 {
+        guide(beaconX, beaconY)
+        swim()
+    }
+    assert migration == 3 && passed == 9 && schoolSize == 9
+}
+
+// The field card brings the swimmers that actually made it home into
+// a wide formation. The final gate and scores retain their true readings.
+pub fn homeSlot(i: int) -> int {
+    guard i >= 0 && i < school.len && migration == 3 else {
+        return -1
+    }
+    var n = 0
+    for k in 0..=i {
+        if school[k].lost || !through(school[k].x, school[k].y) {
+            if k == i {
+                return -1
+            }
+        } else {
+            n += 1
+        }
+    }
+    return n - 1
 }

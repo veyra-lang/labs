@@ -5,7 +5,7 @@ import { id, resolution as tile, stride } from './materials.mjs'
 // A smaller ray caster keeps the same generated doors and controls usable
 // on machines without WebGL 2. Follow grid boundaries until a closed wall.
 export function fallback(app, atlas) {
-  const { c, a, get } = app
+  const { c, a, get, e } = app
   const g = c.getContext('2d', { alpha: false })
   c.dataset.renderer = 'canvas'
   let depth
@@ -19,6 +19,7 @@ export function fallback(app, atlas) {
       h = c.height,
       n = get('size'),
       eye = view.height
+    const chase = get('budget') > 0
     const focal =
       h / (2 * Math.tan((Math.min(96, Math.max(63, 74 / Math.pow(w / h, 0.27))) * Math.PI) / 360))
     const horizon = h * 0.5 + Math.tan(view.pitch) * focal
@@ -45,11 +46,14 @@ export function fallback(app, atlas) {
         const d = across ? (dx > 0 ? 1 : 3) : dz > 0 ? 2 : 0
         distance = across ? hitX : hitZ
         const room = row * n + col
-        if (!(a['cell.links'][room] & (1 << d))) {
+        const wall = !(a['cell.links'][room] & (1 << d))
+        const dropout = !wall && chase && e.burned(room + (across ? sx : sz * n))
+        if (wall || dropout) {
           offset = across ? z + distance * dz : x + distance * dx
           offset -= Math.floor(offset)
           if (d === 2 || d === 3) offset = 1 - offset
-          if (room === get('home') && d === 2) {
+          if (dropout) kind = id.static
+          else if (room === get('home') && d === 2) {
             kind = id.door
           } else if (a['cell.note'][room]) kind = id.marker
           break
@@ -80,8 +84,11 @@ export function fallback(app, atlas) {
       g.fillStyle = '#322811'
       g.fillRect(i, bottom - (bottom - top) * 0.05, 1, (bottom - top) * 0.05)
     }
-    for (const room of a.reels) {
-      const tape = a['cell.tape'][room]
+    if (chase) rect(g, 0, 0, w, h, '#00477436')
+    for (let i = 0; i < (chase ? 4 : 3); i++) {
+      const room = i === 3 ? get('gold') : a.reels[i]
+      const tape =
+        i === 3 ? (get('goldAt') < 0 && room >= 0 && !e.burned(room) ? 4 : 0) : a['cell.tape'][room]
       if (!tape) continue
       const [rx, rz] = centre(room, n)
       const dist = (rx - view.x) * si - (rz - view.z) * co
@@ -89,7 +96,7 @@ export function fallback(app, atlas) {
       const px = Math.floor(w / 2 + (((rx - view.x) * co + (rz - view.z) * si) * focal) / dist)
       if (px < 0 || px >= w || depth[px] < dist) continue
       const s = focal / dist,
-        k = id.cassette + tape - 1
+        k = tape === 4 ? id.master : id.cassette + tape - 1
       rect(g, px - s * 0.05, horizon + s * 0.21, s * 0.1, s * 1.3, '#51311d')
       rect(g, px - s * 0.37, horizon + s * 0.34, s * 0.74, s * 0.07, '#ffec93')
       g.drawImage(
@@ -111,5 +118,5 @@ export function fallback(app, atlas) {
       }
   }
   resize()
-  return { draw, resize, ink() {}, rebuild() {} }
+  return { draw, resize, ink() {}, signal() {}, rebuild() {} }
 }

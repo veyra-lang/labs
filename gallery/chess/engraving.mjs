@@ -1,3 +1,4 @@
+import { candle } from './candle.mjs'
 import { circle, ellipse, gradient, line, rect, rng, shape, surface } from '../paint.mjs'
 
 // Hand-drawn profiles share a turned foot. The bevel and the enamel are
@@ -271,10 +272,13 @@ export function engraving(app) {
   }
   const felt = g.createPattern(cloth.canvas, 'repeat')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const flame = candle(app)
   let dirty = true,
-    animation = null
+    animation = null,
+    place = null
   function move(motion) {
     animation = reduced ? null : { ...motion, start: app.time }
+    if (place) flame.play(motion, place.at, place.u)
     dirty = true
   }
   function paint(state) {
@@ -321,6 +325,7 @@ export function engraving(app) {
         g.fillText(String(i + 1), x + size + border * 0.5, cy)
       }
     }
+    place = { at: p, u }
     function square(s, fill, stroke = '', weight = 2) {
       if (s == null || s < 0) return
       const [cx, cy] = p(s)
@@ -341,6 +346,14 @@ export function engraving(app) {
     if (hint) {
       square(hint.from, '#ffb1446b', '#ffdf8a', 3)
       square(hint.to, '#ffb1446b', '#ffdf8a', 3)
+    }
+    if (state.mark >= 0) square(state.mark, '#fbc44b66', '#ffe8a3', 4)
+    if (state.net) {
+      for (let i = 0; i < 64; i++) {
+        const owner = state.net[i]
+        if (owner > 0) square(i, '#daa53250', '#ffce67', Math.max(2, u / 24))
+        if (owner < 0) square(i, '#65d4e051', '#78e1ed', Math.max(2, u / 24))
+      }
     }
     square(selected, '#f3b530a9', '#fff1ac', 3)
     square(over, '#fafae431', '#f8eabdcc', 2)
@@ -363,7 +376,7 @@ export function engraving(app) {
       )
       g.drawImage(icons.get(token), cx - w * 0.5, cy - w * 0.5, w, w)
     }
-    const units = app.a.board
+    const units = state.board || app.a.board
     for (let s = 0; s < 64; s++) {
       if (!units[s] || drag?.from === s || animation?.to === s) continue
       piece(units[s], ...p(s))
@@ -413,6 +426,47 @@ export function engraving(app) {
       )
       g.restore()
     }
+    if (state.net) {
+      for (let i = 0; i < 64; i++) {
+        const tag = state.net[i]
+        if (!tag) continue
+        const [cx, cy] = p(i)
+        const xx = cx + 0.31 * u,
+          yy = cy - 0.32 * u,
+          r = u * 0.105
+        circle(g, xx, yy, r * 1.24, '#132f2b', tag < 0 ? '#78e1ed' : '#ffe08d', 1)
+        if (tag < 0) {
+          line(
+            g,
+            [
+              [xx - r * 0.55, yy],
+              [xx + r * 0.55, yy],
+            ],
+            '#78e1ed',
+            Math.max(1.7, r * 0.35),
+          )
+        } else {
+          line(
+            g,
+            [
+              [xx - r * 0.56, yy - r * 0.56],
+              [xx + r * 0.56, yy + r * 0.56],
+            ],
+            '#ffe08d',
+            Math.max(1.6, r * 0.35),
+          )
+          line(
+            g,
+            [
+              [xx - r * 0.56, yy + r * 0.56],
+              [xx + r * 0.56, yy - r * 0.56],
+            ],
+            '#ffe08d',
+            Math.max(1.6, r * 0.35),
+          )
+        }
+      }
+    }
     if (hint) arrow(hint.from, hint.to, '#d78919eb')
     if (attempt?.danger >= 0 && attempt?.exposed >= 0)
       arrow(attempt.danger, attempt.exposed, '#c1311eea')
@@ -422,10 +476,13 @@ export function engraving(app) {
     paint,
     move,
     icons,
+    light: (t, state) => flame.draw(t, state),
+    burst: (...o) => flame.air.sparks.burst(...o),
     invalidate() {
       dirty = true
     },
     stop() {
+      flame.learn()
       animation = null
       dirty = true
     },

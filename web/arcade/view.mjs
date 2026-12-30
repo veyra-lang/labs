@@ -21,6 +21,8 @@ import {
 } from './blocks.mjs'
 import { character, blaster } from './cast.mjs'
 import { town, lighting } from './town.mjs'
+import { pressRoom } from './bottler.mjs'
+import { shiftStreet } from './order-art.mjs'
 const tau = 2 * Math.PI
 const vec = new R.Vec3(),
   screenPoint = new R.Vec3(),
@@ -116,7 +118,7 @@ function shots() {
     }
     parts.push(p)
   }
-  function update(vm, dt) {
+  function update(vm, dt, o = vm.a.fizz) {
     let count = 0
     function put(c) {
       matrix.updateMatrix()
@@ -124,7 +126,6 @@ function shots() {
       debris.setColorAt(count, color.set(c))
       count++
     }
-    const o = vm.a.fizz
     for (let i = 0; i < o.age.length; i++)
       if (o.age[i] > 0) {
         matrix.position.set(o.x[i], o.y[i], o.z[i])
@@ -219,6 +220,7 @@ export function renderer(canvas, vm, arena) {
   disc(pedestal, 0, 0.018, 0, 0.63, 0.36, 0.48)
   let scene,
     terrain,
+    press,
     sky,
     sun,
     model,
@@ -237,6 +239,8 @@ export function renderer(canvas, vm, arena) {
     fade = 0,
     frame = 0,
     lastPose = -1
+  let shadowAt = -Infinity
+  let poses = vm.a.player
   let sensitivity = 0,
     vizH = 0
   const random = generator(79)
@@ -328,10 +332,13 @@ export function renderer(canvas, vm, arena) {
     sun = light.sun
     terrain = await town(vm, arena)
     scene.add(terrain, fx.root)
+    press = vm.s.orderId ? shiftStreet(scene, vm) : vm.e.bottler() ? pressRoom(scene, vm) : null
     fx.reset()
     createMarkers()
     qualityControl.reset()
     loaded = id
+    shadowAt = -Infinity
+    poses = vm.a.player
     lastPose = -1
     shake = kick = zoom = 0
   }
@@ -346,9 +353,9 @@ export function renderer(canvas, vm, arena) {
     v.mount.rotation.y = -0.31
     if (dance) v.body.rotation.z = Math.sin(t * 9) * 0.11
   }
-  function cast(t, dt, playerID, reduced) {
+  function cast(t, dt, playerID, reduced, network) {
     const { a, s } = vm,
-      p = a.player
+      p = poses
     for (let i = 0; i < s.population; i++) {
       let actor = figures[i]
       if (i === playerID || !p.alive[i]) {
@@ -375,7 +382,7 @@ export function renderer(canvas, vm, arena) {
       actor.visible = true
       actor.scale.set(0.073, 0.073 * offset, 0.073)
       vec.set(p.x[i], p.y[i], p.z[i])
-      if (actor.position.distanceToSquared(vec) > 3.3) actor.position.copy(vec)
+      if (network || actor.position.distanceToSquared(vec) > 3.3) actor.position.copy(vec)
       else actor.position.lerp(vec, 1 - Math.exp(-dt * 32))
       actor.rotation.y = Math.PI - p.yaw[i]
       v.legs[0].rotation.x = stride * 0.54
@@ -449,11 +456,12 @@ export function renderer(canvas, vm, arena) {
     }
     if (kind === 5 && who === me) kick = 0.7
     if (kind === 6) fx.puff(x, y - 0.63, z, cyan, small ? 3 : 12, 3)
-    if (kind === 8 || kind === 9) fx.puff(x, y, z, yellow, small ? 6 : 23, 3)
+    if (kind === 8 || (kind === 9 && !vm.e.bottler())) fx.puff(x, y, z, yellow, small ? 6 : 23, 3)
   }
   function lobby(t, skin, gun, spin, reduced, clear = false) {
     const u = reduced ? 0 : t
-    const [x, y, z, tx, ty, tz] = vista[loaded]
+    const [x, y, z, tx, ty, tz] = press ? [3.2, 3.8, 11, 0, 4.2, -6.8] : vista[loaded]
+    if (press) press(u * 60, reduced, true)
     view.fov = 65
     view.updateProjectionMatrix()
     const drift = loaded >= 4 ? 0.42 : 3
@@ -494,9 +502,10 @@ export function renderer(canvas, vm, arena) {
     gl.clearDepth()
     gl.render(dressing, overlay)
   }
-  function play(t, dt, me, input, reduced) {
+  function play(t, dt, me, input, reduced, motion) {
+    poses = motion?.player ?? vm.a.player
     const { s, a, e } = vm,
-      p = a.player
+      p = poses
     const gun = p.gun[me],
       alive = p.alive[me]
     const aiming = p.aim[me] && alive
@@ -505,7 +514,7 @@ export function renderer(canvas, vm, arena) {
     const vibration = reduced ? 0 : shake
     shake *= Math.exp(-dt * 12)
     kick *= Math.exp(-dt * 16)
-    const eyes = e.eye(me)
+    const eyes = e.eye(me) + (p.y[me] - a.player.y[me])
     if (lastPose !== p.sport[me]) {
       vizH = eyes
       lastPose = p.sport[me]
@@ -523,8 +532,9 @@ export function renderer(canvas, vm, arena) {
     view.updateProjectionMatrix()
     view.updateMatrixWorld()
     sky.position.copy(view.position)
-    cast(t, dt, me, reduced)
-    fx.update(vm, dt)
+    cast(t, dt, me, reduced, !!motion)
+    if (press) press(s.clock, reduced)
+    fx.update(vm, dt, motion?.fizz)
     gl.clear()
     gl.render(scene, view)
     if (!alive || (gun === 2 && zoom > 0.85)) return
@@ -576,11 +586,25 @@ export function renderer(canvas, vm, arena) {
     const t = now / 1000,
       dt = Math.min(0.09, Math.max(0.001, t - prevTime))
     prevTime = t
+    // The light and the arena do not rotate with the camera. Refresh
+    // animated casters at most once per simulation tick in a room.
+    const reuse = !!options.motion && loaded < 4 && sun?.castShadow
+    gl.shadowMap.autoUpdate = !reuse
+    if (
+      reuse &&
+      (now - shadowAt >= 1000 / 60 - 0.75 ||
+        now < shadowAt ||
+        lastPose !== vm.a.player.sport[options.me])
+    ) {
+      shadowAt = now
+      gl.shadowMap.needsUpdate = true
+    }
+    if (!reuse) shadowAt = -Infinity
     qualityControl.begin(now, !document.hidden && !options.clear)
     try {
       if (options.me == null)
         lobby(t, options.skin, options.gun, options.spin ?? 0, options.reduced, options.clear)
-      else play(t, dt, options.me, options.input, options.reduced)
+      else play(t, dt, options.me, options.input, options.reduced, options.motion)
       frame++
     } finally {
       qualityControl.end()
@@ -609,6 +633,9 @@ export function renderer(canvas, vm, arena) {
     },
     get dimensions() {
       return [width, height]
+    },
+    get poses() {
+      return poses
     },
     get camera() {
       return view

@@ -26,17 +26,19 @@
         <button id="ai" class="glass small on-menu"><i data-icon="brain"></i><span>Neural pilot</span></button>
         <button id="benchmark" class="glass small on-menu"><i data-icon="bench"></i><span>Benchmarks</span></button>
         <div class="sep on-menu"></div>
+        <span id="passHost" class="on-menu"></span>
         <button class="round glass" id="fullscreen" aria-label="Full screen"><i data-icon="full"></i></button>
         <button class="round glass on-play" id="pause" aria-label="Pause"><i data-icon="pause"></i></button>
       </div>
     </header>
     <section class="intro on-menu">
-      <div class="kicker"><b></b><span>3 sectors</span><u></u><span>6.9 km</span></div>
+      <button id="openMail" class="kicker" aria-label="Sky Express campaign"><i data-icon="play"></i> Sky Express <span id="postBadge"></span></button>
       <h1><span>Skyline</span><br><span>Rush</span><span class="slashes"><b></b><b></b><b></b></span></h1>
-      <p>Tap each gate marker or drag to steer through 24 gates. Train a wingman for the paired course.</p>
+      <p id="raceNote">Tap a marker or drag to steer. Fly through 24 gates solo or with a friend.</p>
       <div class="launch">
         <button id="play" class="cut primary"><i data-icon="play"></i><span>Fly</span></button>
         <button id="pair" class="cut secondary"><i data-icon="brain"></i><span>Fly pair</span></button>
+        <button id="relay" class="cut secondary"><i data-icon="relay"></i><span>Wing relay</span></button>
         <button id="demo" class="cut secondary"><i data-icon="pilot"></i><span>Autopilot</span></button>
       </div>
       <div id="record" hidden></div>
@@ -57,6 +59,8 @@
       <button id="target" type="button"><span></span><b></b></button>
       <div id="wingLine" hidden></div>
       <button id="shortcut" hidden></button>
+      <span id="postOrder" role="status" hidden></span>
+      <button id="postBlue" hidden aria-keyshortcuts="G">G · Aim</button>
       <div id="routeHelp" hidden></div>
       <div id="readout"><div><strong id="speed">0</strong><small>km/h</small></div>
         <div class="meter"><i data-icon="flash"></i><div id="battery"><b></b></div></div>
@@ -80,13 +84,57 @@
         <small id="modalSub"></small><h2 id="modalHeading"></h2>
         <div id="summary"></div>
         <div class="actionStack">
+          <button class="primary cut" id="passWing" hidden><i data-icon="play"></i><span>Fly together</span></button>
+          <button class="secondary cut" id="saveWing" hidden><i data-icon="download"></i><span>Save wing</span></button>
+          <button id="postContinue" class="primary cut" hidden></button>
+          <button id="postDock" class="primary cut" hidden></button>
           <button class="primary cut" id="resume"><i data-icon="play"></i><span>Resume</span></button>
           <button class="secondary cut" id="retry"><i data-icon="retry"></i><span>Restart</span></button>
           <button class="secondary cut" id="replay"><i data-icon="play"></i><span>Watch replay</span></button>
           <button class="secondary cut" id="photo"><i data-icon="camera"></i><span>Photo mode</span></button>
           <button class="secondary cut" id="openTune"><i data-icon="gear"></i><span>Settings</span></button>
+          <button id="postSelect" class="secondary cut" hidden>Route book</button>
           <button class="flat" id="menu"><i data-icon="home"></i><span>Main menu</span></button>
         </div>
+      </section>
+      <section class="dialog" id="mailDesk" role="dialog" aria-labelledby="postTitle" aria-modal="true" hidden>
+        <button id="closeMail" class="round glass close" aria-label="Exit route book"><i data-icon="close"></i></button>
+        <small id="manifestNo"></small>
+        <h2 id="postTitle"></h2>
+        <div id="postPlot"></div>
+        <div class="mailLedger"><b id="postDistance"></b><b id="portRank"></b></div>
+        <p id="postJob"></p>
+        <div class="mailChoice"><button id="postPrev" aria-label="Previous district">‹</button><b id="portName"></b><button id="postNext" aria-label="Next district">›</button></div>
+        <div id="mailBag" role="group" aria-label="Flights"></div>
+        <p class="postHint">Tap a ring or use G for blue, B for gold. Hold Space to boost. Earn a star for delivery, a second without rewinding, and a third for every shortcut and 75% centre hits.</p>
+        <button id="flyMail" class="primary cut">Launch</button>
+      </section>
+      <section class="dialog" id="wingRoom" role="dialog" aria-labelledby="wingTitle" aria-modal="true" hidden>
+        <button class="round glass close" id="closeWing" aria-label="Close wing relay"><i data-icon="close"></i></button>
+        <small>Two pilots · One device or two</small>
+        <h2 id="wingTitle">Wing relay</h2>
+        <p>Fly the pink gates. Pass the controls or send a flight file so a friend can fly alongside you.</p>
+        <div class="wingLead">
+          <label for="wingCourse">Course</label>
+          <select id="wingCourse">
+            <option value="0">Main line</option>
+            <option value="101">Crosswinds</option>
+            <option value="222">High tide</option>
+          </select>
+          <button class="primary cut" id="recordWing"><i data-icon="play"></i><span>Fly first</span></button>
+        </div>
+        <div id="wingInvite">
+          <strong id="wingName">Have a wing file?</strong>
+          <div id="wingTrace" hidden></div>
+          <p id="wingHint">Take the turquoise lane. Clear two pairs in three gates to open a gold shortcut.</p>
+          <button class="primary cut" id="joinWing" hidden><i data-icon="play"></i><span>Fly together</span></button>
+          <div class="wingLoad">
+            <button class="secondary cut" id="openWing">Open file</button>
+            <input id="wingFile" type="file" accept=".wing,.json,application/json" hidden>
+            <button class="secondary cut" id="tryWing">Try a sample</button>
+          </div>
+        </div>
+        <p id="wingFeedback" role="status">Only controls and results travel in the file. Nothing is uploaded.</p>
       </section>
       <section class="dialog" id="options" role="dialog" aria-labelledby="optHeading" aria-modal="true" hidden>
         <button class="round glass close" id="closeSettings" aria-label="Close"><i data-icon="close"></i></button>

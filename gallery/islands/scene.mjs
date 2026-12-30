@@ -665,7 +665,7 @@ export function buildScene(app) {
     if (pending.length) renderer.shadowMap.needsUpdate = true
     return pending.length
   }
-  function draw(t, mode, equipped = 0, first = false) {
+  function draw(t, mode, equipped = 0, first = false, channel) {
     fit()
     if (revision !== e.revision.value) redraw()
     if (flowerTime > 0 && t >= flowerTime) {
@@ -693,7 +693,7 @@ export function buildScene(app) {
     if (!voyage) roads.hide()
     let focus
     if (voyage) {
-      focus = roads.draw(t)
+      focus = (channel ?? roads).draw(t)
     } else if (mode === 'title') {
       const theta = 0.22 + 0.14 * Math.sin(t * 0.092)
       const r = app.phone ? 40 : 32

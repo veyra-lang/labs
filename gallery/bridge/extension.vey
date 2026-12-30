@@ -1,0 +1,1093 @@
+// Paper Bridge • The engineer's field book
+// Every site runs the real P2 deck and wheel contacts. The optional
+// pencil hints offer one example. The load test accepts any safe design.
+state contract = 0
+
+fn siteSpec(deck: int, sheets: int, length: real,
+    coaches: int, red: real, velocity: real) {
+    spans = deck
+    paper = sheets
+    reach = length
+    cars = coaches
+    wheelMass = red
+    speed = velocity
+    for i in 0..=spans {
+        node(real(i), .0, i == 0 || i == spans)
+    }
+}
+
+fn returnService(coaches: int, blue: real, velocity: real, deadline: int) {
+    paired = true
+    signalAt = 0
+    returnCars = coaches
+    returnMass = blue
+    returnSpeed = velocity
+    window = deadline
+}
+
+pub fn commission(n: int) -> bool {
+    if n < 1 || n > 50 {
+        return false
+    }
+    init(0)
+    contract = n
+    valley = (n - 1) / 10
+    level = valley
+    nodes = 0
+    suggestions = 0
+    survey(n)
+    if paired {
+        level += 5
+    }
+    return true
+}
+
+// Project all physical members in a canonical order. Reversing the
+// drawing gesture or adding the same pieces in a different order must
+// never change which joint gets constrained first.
+fn orderStrips() {
+    for i in 0..beams {
+        let start = min(beam[i].a, beam[i].b)
+        let end = max(beam[i].a, beam[i].b)
+        let material = beam[i].kind
+        var j = i
+        while j > 0 && beam[j - 1].a * 16 + beam[j - 1].b > start * 16 + end {
+            beam[j].a = beam[j - 1].a
+            beam[j].b = beam[j - 1].b
+            beam[j].kind = beam[j - 1].kind
+            j -= 1
+        }
+        beam[j].a = start
+        beam[j].b = end
+        beam[j].kind = material
+    }
+}
+
+pub fn loadTest() -> bool {
+    if contract == 0 || status != 0 {
+        return false
+    }
+    orderStrips()
+    return launch()
+}
+
+pub fn serviceTicks(ticks: int) -> int {
+    if ticks <= 0 || contract == 0 || status != 1 {
+        return status
+    }
+    repeat min(MAX_TICKS, ticks) {
+        if step() != 1 {
+            break
+        }
+    }
+    return status
+}
+
+// A paper railway must remain intact for its next train. A torn brace
+// fails inspection even if a carriage coasts to the far bank.
+pub fn certified() -> bool {
+    return contract > 0 && status == 3 && firstBreak == 0 && !p2Overflow
+}
+
+// Test one departure with the player's own construction in a second
+// instance. Only the time is returned to the planning desk.
+pub fn dispatchTrial(at: int) -> bool {
+    if !paired || !schedule(at) || !loadTest() {
+        return false
+    }
+    serviceTicks(MAX_TICKS)
+    return certified()
+}
+
+fn survey(n: int) {
+    if n == 1 {
+        siteSpec(3, 4, 1.259, 1, 0.72, 1.46)
+        node(1.5, -1.09, true)
+        suggest(1, 4, FOLD)
+        suggest(2, 4, FOLD)
+    }
+    if n == 2 {
+        siteSpec(4, 6, 1.259, 1, 0.72, 1.52)
+        node(1, -1.09, true)
+        node(2.5, -1.09, true)
+        suggest(1, 5, FOLD)
+        suggest(2, 6, FOLD)
+        suggest(3, 6, FOLD)
+    }
+    if n == 3 {
+        siteSpec(4, 8, 1.259, 1, 0.72, 1.58)
+        node(1.5, -1.09, true)
+        node(2.5, -1.09, true)
+        suggest(1, 5, FOLD)
+        suggest(2, 5, FOLD)
+        suggest(2, 6, FOLD)
+        suggest(3, 6, FOLD)
+    }
+    if n == 4 {
+        siteSpec(5, 8, 1.259, 1, 0.72, 1.40)
+        node(1.5, -1.09, true)
+        node(3.5, -1.09, true)
+        suggest(1, 6, FOLD)
+        suggest(2, 6, FOLD)
+        suggest(3, 7, FOLD)
+        suggest(4, 7, FOLD)
+    }
+    if n == 5 {
+        siteSpec(5, 8, 1.539, 1, 0.72, 1.46)
+        node(2, -1.09, true)
+        node(4, -1.09, true)
+        suggest(1, 6, FOLD)
+        suggest(2, 6, FOLD)
+        suggest(3, 6, FOLD)
+        suggest(4, 7, FOLD)
+    }
+    if n == 6 {
+        siteSpec(5, 8, 1.259, 2, 0.72, 1.52)
+        node(1, -1.09, true)
+        node(2.5, -1.09, true)
+        node(4, -1.09, true)
+        suggest(1, 6, FOLD)
+        suggest(2, 7, FOLD)
+        suggest(3, 7, FOLD)
+        suggest(4, 8, FOLD)
+    }
+    if n == 7 {
+        siteSpec(6, 10, 1.539, 2, 0.72, 1.58)
+        node(1.5, -1.09, true)
+        node(4, -1.09, true)
+        suggest(1, 7, FOLD)
+        suggest(2, 7, FOLD)
+        suggest(3, 8, FOLD)
+        suggest(4, 8, FOLD)
+        suggest(5, 8, FOLD)
+    }
+    if n == 8 {
+        siteSpec(6, 10, 1.539, 2, 0.72, 1.40)
+        node(1, -1.09, true)
+        node(3, -1.09, true)
+        node(5, -1.09, true)
+        suggest(1, 7, FOLD)
+        suggest(2, 8, FOLD)
+        suggest(3, 8, FOLD)
+        suggest(4, 8, FOLD)
+        suggest(5, 9, FOLD)
+    }
+    if n == 9 {
+        siteSpec(6, 10, 1.259, 2, 0.72, 1.46)
+        node(1.5, -1.09, true)
+        node(3.5, -1.09, true)
+        node(5, -1.09, true)
+        suggest(1, 7, FOLD)
+        suggest(2, 7, FOLD)
+        suggest(3, 8, FOLD)
+        suggest(4, 8, FOLD)
+        suggest(5, 9, FOLD)
+    }
+    if n == 10 {
+        siteSpec(7, 12, 1.539, 2, 0.72, 1.52)
+        node(2, -1.09, true)
+        node(5, -1.09, true)
+        suggest(1, 8, FOLD)
+        suggest(2, 8, FOLD)
+        suggest(3, 8, FOLD)
+        suggest(4, 9, FOLD)
+        suggest(5, 9, FOLD)
+        suggest(6, 9, FOLD)
+    }
+    if n == 11 {
+        siteSpec(3, 2, 1.54, 1, 0.72, 1.58)
+        node(1, 1.48, true)
+        node(2, 1.48, true)
+        suggest(1, 4, RIBBON)
+        suggest(2, 5, RIBBON)
+    }
+    if n == 12 {
+        siteSpec(4, 3, 1.846, 1, 0.72, 1.40)
+        node(2, 1.48, true)
+        suggest(1, 5, RIBBON)
+        suggest(2, 5, RIBBON)
+        suggest(3, 5, RIBBON)
+    }
+    if n == 13 {
+        siteSpec(4, 3, 1.835, 1, 0.72, 1.46)
+        node(1, 1.48, true)
+        node(2.98, 1.48, true)
+        suggest(1, 5, RIBBON)
+        suggest(2, 6, RIBBON)
+        suggest(3, 6, RIBBON)
+    }
+    if n == 14 {
+        siteSpec(5, 4, 1.835, 2, 0.72, 1.52)
+        node(1.02, 1.48, true)
+        node(3.98, 1.48, true)
+        suggest(1, 6, RIBBON)
+        suggest(2, 6, RIBBON)
+        suggest(3, 7, RIBBON)
+        suggest(4, 7, RIBBON)
+    }
+    if n == 15 {
+        siteSpec(5, 4, 1.622, 2, 0.72, 1.58)
+        node(1, 1.48, true)
+        node(2.5, 1.48, true)
+        node(4, 1.48, true)
+        suggest(1, 6, RIBBON)
+        suggest(2, 7, RIBBON)
+        suggest(3, 7, RIBBON)
+        suggest(4, 8, RIBBON)
+    }
+    if n == 16 {
+        siteSpec(6, 5, 1.846, 1, 0.72, 1.40)
+        node(1, 1.48, true)
+        node(3, 1.48, true)
+        node(5, 1.48, true)
+        suggest(1, 7, RIBBON)
+        suggest(2, 8, RIBBON)
+        suggest(3, 8, RIBBON)
+        suggest(4, 8, RIBBON)
+        suggest(5, 9, RIBBON)
+    }
+    if n == 17 {
+        siteSpec(6, 5, 2.153, 2, 0.72, 1.46)
+        node(1.02, 1.48, true)
+        node(4.48, 1.48, true)
+        suggest(1, 7, RIBBON)
+        suggest(2, 7, RIBBON)
+        suggest(3, 8, RIBBON)
+        suggest(4, 8, RIBBON)
+        suggest(5, 8, RIBBON)
+    }
+    if n == 18 {
+        siteSpec(6, 5, 1.835, 2, 0.72, 1.52)
+        node(1.02, 1.48, true)
+        node(3, 1.48, true)
+        node(4, 1.48, true)
+        node(5, 1.48, true)
+        suggest(1, 7, RIBBON)
+        suggest(2, 7, RIBBON)
+        suggest(3, 8, RIBBON)
+        suggest(4, 9, RIBBON)
+        suggest(5, 10, RIBBON)
+    }
+    if n == 19 {
+        siteSpec(7, 6, 1.835, 2, 0.72, 1.58)
+        node(1.02, 1.48, true)
+        node(3.5, 1.48, true)
+        node(5.98, 1.48, true)
+        suggest(1, 8, RIBBON)
+        suggest(2, 8, RIBBON)
+        suggest(3, 9, RIBBON)
+        suggest(4, 9, RIBBON)
+        suggest(5, 10, RIBBON)
+        suggest(6, 10, RIBBON)
+    }
+    if n == 20 {
+        siteSpec(7, 6, 2.153, 2, 0.72, 1.40)
+        node(1.52, 1.48, true)
+        node(5.48, 1.48, true)
+        suggest(1, 8, RIBBON)
+        suggest(2, 8, RIBBON)
+        suggest(3, 8, RIBBON)
+        suggest(4, 9, RIBBON)
+        suggest(5, 9, RIBBON)
+        suggest(6, 9, RIBBON)
+    }
+    if n == 21 {
+        siteSpec(4, 4, 1.835, 1, 0.82, 1.46)
+        node(1, -1.09, true)
+        node(2.98, 1.48, true)
+        suggest(1, 5, FOLD)
+        suggest(2, 6, RIBBON)
+        suggest(3, 6, RIBBON)
+    }
+    if n == 22 {
+        siteSpec(4, 4, 1.54, 1, 0.82, 1.52)
+        node(1, 1.48, true)
+        node(2, -1.09, true)
+        node(3, 1.48, true)
+        suggest(1, 5, RIBBON)
+        suggest(2, 6, FOLD)
+        suggest(3, 7, RIBBON)
+    }
+    if n == 23 {
+        siteSpec(5, 6, 1.835, 1, 0.82, 1.58)
+        node(1.5, -1.09, true)
+        node(3.98, 1.48, true)
+        suggest(1, 6, FOLD)
+        suggest(2, 6, FOLD)
+        suggest(3, 7, RIBBON)
+        suggest(4, 7, RIBBON)
+    }
+    if n == 24 {
+        siteSpec(5, 6, 1.54, 2, 0.82, 1.40)
+        node(1, 1.48, true)
+        node(2.5, -1.09, true)
+        node(4, 1.48, true)
+        suggest(1, 6, RIBBON)
+        suggest(2, 7, FOLD)
+        suggest(3, 7, FOLD)
+        suggest(4, 8, RIBBON)
+    }
+    if n == 25 {
+        siteSpec(6, 7, 1.846, 2, 0.82, 1.46)
+        node(1, -1.09, true)
+        node(3, 1.48, true)
+        node(5, -1.09, true)
+        suggest(1, 7, FOLD)
+        suggest(2, 8, RIBBON)
+        suggest(3, 8, RIBBON)
+        suggest(4, 8, RIBBON)
+        suggest(5, 9, FOLD)
+    }
+    if n == 26 {
+        siteSpec(4, 5, 1.54, 1, 0.82, 1.52)
+        returnService(1, 2.5, 1.51, 420)
+        node(1.5, -1.09, true)
+        node(3, 1.48, true)
+        suggest(1, 5, FOLD)
+        suggest(2, 5, FOLD)
+        suggest(3, 6, RIBBON)
+    }
+    if n == 27 {
+        siteSpec(5, 6, 1.622, 1, 0.82, 1.58)
+        returnService(1, 2.5, 1.56, 420)
+        node(1, -1.09, true)
+        node(2.5, 1.48, true)
+        node(4, -1.09, true)
+        suggest(1, 6, FOLD)
+        suggest(2, 7, RIBBON)
+        suggest(3, 7, RIBBON)
+        suggest(4, 8, FOLD)
+    }
+    if n == 28 {
+        siteSpec(5, 5, 1.835, 2, 0.82, 1.40)
+        returnService(2, 2.5, 1.41, 360)
+        node(1.02, 1.48, true)
+        node(3, -1.09, true)
+        node(4, 1.48, true)
+        suggest(1, 6, RIBBON)
+        suggest(2, 6, RIBBON)
+        suggest(3, 7, FOLD)
+        suggest(4, 8, RIBBON)
+    }
+    if n == 29 {
+        siteSpec(6, 6, 1.835, 2, 0.82, 1.46)
+        returnService(2, 2.5, 1.46, 300)
+        node(1.02, 1.48, true)
+        node(3, -1.09, true)
+        node(4.98, 1.48, true)
+        suggest(1, 7, RIBBON)
+        suggest(2, 7, RIBBON)
+        suggest(3, 8, FOLD)
+        suggest(4, 9, RIBBON)
+        suggest(5, 9, RIBBON)
+    }
+    if n == 30 {
+        siteSpec(7, 9, 2.153, 2, 0.82, 1.52)
+        returnService(2, 1.75, 1.51, 240)
+        node(1.5, -1.09, true)
+        node(4.48, 1.48, true)
+        node(6, -1.09, true)
+        suggest(1, 8, FOLD)
+        suggest(2, 8, FOLD)
+        suggest(3, 9, RIBBON)
+        suggest(4, 9, RIBBON)
+        suggest(5, 9, RIBBON)
+        suggest(6, 10, FOLD)
+    }
+    if n == 31 {
+        siteSpec(3, 14, 1.072, 1, 0.82, 1.58)
+        node(0.5, -0.88, false)
+        node(1.5, -0.88, false)
+        node(2.5, -0.88, false)
+        suggest(0, 4, FOLD)
+        suggest(1, 4, FOLD)
+        suggest(1, 5, FOLD)
+        suggest(2, 5, FOLD)
+        suggest(2, 6, FOLD)
+        suggest(3, 6, FOLD)
+        suggest(4, 5, RIBBON)
+        suggest(5, 6, RIBBON)
+    }
+    if n == 32 {
+        siteSpec(4, 19, 1.072, 1, 0.82, 1.40)
+        node(0.5, -0.88, false)
+        node(1.5, -0.88, false)
+        node(2.5, -0.88, false)
+        node(3.5, -0.88, false)
+        suggest(0, 5, FOLD)
+        suggest(1, 5, FOLD)
+        suggest(1, 6, FOLD)
+        suggest(2, 6, FOLD)
+        suggest(2, 7, FOLD)
+        suggest(3, 7, FOLD)
+        suggest(3, 8, FOLD)
+        suggest(4, 8, FOLD)
+        suggest(5, 6, RIBBON)
+        suggest(6, 7, RIBBON)
+        suggest(7, 8, RIBBON)
+    }
+    if n == 33 {
+        siteSpec(4, 15, 1.54, 1, 0.82, 1.46)
+        node(0.5, -0.88, false)
+        node(1.5, -0.88, false)
+        node(2.5, -0.88, false)
+        node(3, 1.48, true)
+        suggest(0, 5, FOLD)
+        suggest(1, 5, FOLD)
+        suggest(1, 6, FOLD)
+        suggest(2, 6, FOLD)
+        suggest(2, 7, FOLD)
+        suggest(3, 7, FOLD)
+        suggest(3, 8, RIBBON)
+        suggest(5, 6, RIBBON)
+        suggest(6, 7, RIBBON)
+    }
+    if n == 34 {
+        siteSpec(5, 16, 1.54, 1, 0.82, 1.52)
+        node(1.5, -0.88, false)
+        node(2.5, -0.88, false)
+        node(3.5, -0.88, false)
+        node(1, 1.48, true)
+        node(4, 1.48, true)
+        suggest(1, 6, FOLD)
+        suggest(1, 9, RIBBON)
+        suggest(2, 6, FOLD)
+        suggest(2, 7, FOLD)
+        suggest(3, 7, FOLD)
+        suggest(3, 8, FOLD)
+        suggest(4, 8, FOLD)
+        suggest(4, 10, RIBBON)
+        suggest(6, 7, RIBBON)
+        suggest(7, 8, RIBBON)
+    }
+    if n == 35 {
+        siteSpec(5, 24, 1.072, 2, 0.82, 1.58)
+        node(0.5, -0.88, false)
+        node(1.5, -0.88, false)
+        node(2.5, -0.88, false)
+        node(3.5, -0.88, false)
+        node(4.5, -0.88, false)
+        suggest(0, 6, FOLD)
+        suggest(1, 6, FOLD)
+        suggest(1, 7, FOLD)
+        suggest(2, 7, FOLD)
+        suggest(2, 8, FOLD)
+        suggest(3, 8, FOLD)
+        suggest(3, 9, FOLD)
+        suggest(4, 9, FOLD)
+        suggest(4, 10, FOLD)
+        suggest(5, 10, FOLD)
+        suggest(6, 7, RIBBON)
+        suggest(7, 8, RIBBON)
+        suggest(8, 9, RIBBON)
+        suggest(9, 10, RIBBON)
+    }
+    if n == 36 {
+        siteSpec(5, 17, 1.54, 2, 0.82, 1.40)
+        node(0.5, -0.88, false)
+        node(1.5, -0.88, false)
+        node(2.5, -0.88, false)
+        node(3, 1.48, true)
+        node(4, -1.09, true)
+        suggest(0, 6, FOLD)
+        suggest(1, 6, FOLD)
+        suggest(1, 7, FOLD)
+        suggest(2, 7, FOLD)
+        suggest(2, 8, FOLD)
+        suggest(3, 8, FOLD)
+        suggest(3, 9, RIBBON)
+        suggest(4, 10, FOLD)
+        suggest(6, 7, RIBBON)
+        suggest(7, 8, RIBBON)
+    }
+    if n == 37 {
+        siteSpec(6, 21, 1.835, 2, 0.82, 1.46)
+        node(0.5, -0.88, false)
+        node(1.5, -0.88, false)
+        node(2.5, -0.88, false)
+        node(3.5, -0.88, false)
+        node(4.98, 1.48, true)
+        suggest(0, 7, FOLD)
+        suggest(1, 7, FOLD)
+        suggest(1, 8, FOLD)
+        suggest(2, 8, FOLD)
+        suggest(2, 9, FOLD)
+        suggest(3, 9, FOLD)
+        suggest(3, 10, FOLD)
+        suggest(4, 10, FOLD)
+        suggest(4, 11, RIBBON)
+        suggest(5, 11, RIBBON)
+        suggest(7, 8, RIBBON)
+        suggest(8, 9, RIBBON)
+        suggest(9, 10, RIBBON)
+    }
+    if n == 38 {
+        siteSpec(6, 21, 1.54, 2, 0.82, 1.52)
+        node(1.5, -0.88, false)
+        node(2.5, -0.88, false)
+        node(3.5, -0.88, false)
+        node(4.5, -0.88, false)
+        node(1, 1.48, true)
+        node(5, 1.48, true)
+        suggest(1, 7, FOLD)
+        suggest(1, 11, RIBBON)
+        suggest(2, 7, FOLD)
+        suggest(2, 8, FOLD)
+        suggest(3, 8, FOLD)
+        suggest(3, 9, FOLD)
+        suggest(4, 9, FOLD)
+        suggest(4, 10, FOLD)
+        suggest(5, 10, FOLD)
+        suggest(5, 12, RIBBON)
+        suggest(7, 8, RIBBON)
+        suggest(8, 9, RIBBON)
+        suggest(9, 10, RIBBON)
+    }
+    if n == 39 {
+        siteSpec(6, 29, 1.072, 2, 0.82, 1.58)
+        node(0.5, -0.88, false)
+        node(1.5, -0.88, false)
+        node(2.5, -0.88, false)
+        node(3.5, -0.88, false)
+        node(4.5, -0.88, false)
+        node(5.5, -0.88, false)
+        suggest(0, 7, FOLD)
+        suggest(1, 7, FOLD)
+        suggest(1, 8, FOLD)
+        suggest(2, 8, FOLD)
+        suggest(2, 9, FOLD)
+        suggest(3, 9, FOLD)
+        suggest(3, 10, FOLD)
+        suggest(4, 10, FOLD)
+        suggest(4, 11, FOLD)
+        suggest(5, 11, FOLD)
+        suggest(5, 12, FOLD)
+        suggest(6, 12, FOLD)
+        suggest(7, 8, RIBBON)
+        suggest(8, 9, RIBBON)
+        suggest(9, 10, RIBBON)
+        suggest(10, 11, RIBBON)
+        suggest(11, 12, RIBBON)
+    }
+    if n == 40 {
+        siteSpec(7, 18, 1.835, 2, 0.82, 1.40)
+        node(2.5, -0.88, false)
+        node(3.5, -0.88, false)
+        node(4.5, -0.88, false)
+        node(1.02, 1.48, true)
+        node(5.98, 1.48, true)
+        suggest(1, 11, RIBBON)
+        suggest(2, 8, FOLD)
+        suggest(2, 11, RIBBON)
+        suggest(3, 8, FOLD)
+        suggest(3, 9, FOLD)
+        suggest(4, 9, FOLD)
+        suggest(4, 10, FOLD)
+        suggest(5, 10, FOLD)
+        suggest(5, 12, RIBBON)
+        suggest(6, 12, RIBBON)
+        suggest(8, 9, RIBBON)
+        suggest(9, 10, RIBBON)
+    }
+    if n == 41 {
+        siteSpec(5, 5, 2.153, 2, 0.82, 1.46)
+        returnService(2, 2.25, 1.46, 360)
+        node(1, -1.09, true)
+        node(3.48, 1.48, true)
+        suggest(1, 6, FOLD)
+        suggest(2, 7, RIBBON)
+        suggest(3, 7, RIBBON)
+        suggest(4, 7, RIBBON)
+    }
+    if n == 42 {
+        siteSpec(6, 7, 1.835, 2, 0.82, 1.52)
+        returnService(2, 2.5, 1.51, 300)
+        node(1, 1.48, true)
+        node(2.5, -1.09, true)
+        node(4.98, 1.48, true)
+        suggest(1, 7, RIBBON)
+        suggest(2, 8, FOLD)
+        suggest(3, 8, FOLD)
+        suggest(4, 9, RIBBON)
+        suggest(5, 9, RIBBON)
+    }
+    if n == 43 {
+        siteSpec(6, 8, 1.835, 2, 0.82, 1.58)
+        returnService(2, 2.25, 1.56, 360)
+        node(1.5, -1.09, true)
+        node(3.98, 1.48, true)
+        node(5, -1.09, true)
+        suggest(1, 7, FOLD)
+        suggest(2, 7, FOLD)
+        suggest(3, 8, RIBBON)
+        suggest(4, 8, RIBBON)
+        suggest(5, 9, FOLD)
+    }
+    if n == 44 {
+        siteSpec(6, 9, 1.54, 2, 0.82, 1.40)
+        returnService(2, 2, 1.41, 240)
+        node(1, -1.09, true)
+        node(2, 1.48, true)
+        node(3.5, -1.09, true)
+        node(5, -1.09, true)
+        suggest(1, 7, FOLD)
+        suggest(2, 8, RIBBON)
+        suggest(3, 9, FOLD)
+        suggest(4, 9, FOLD)
+        suggest(5, 10, FOLD)
+    }
+    if n == 45 {
+        siteSpec(7, 8, 1.835, 2, 0.82, 1.46)
+        returnService(2, 2, 1.46, 180)
+        node(1.02, 1.48, true)
+        node(3.5, -1.09, true)
+        node(5.98, 1.48, true)
+        suggest(1, 8, RIBBON)
+        suggest(2, 8, RIBBON)
+        suggest(3, 9, FOLD)
+        suggest(4, 9, FOLD)
+        suggest(5, 10, RIBBON)
+        suggest(6, 10, RIBBON)
+    }
+    if n == 46 {
+        siteSpec(5, 14, 1.54, 2, 0.82, 1.52)
+        returnService(2, 2.5, 1.51, 420)
+        node(0.5, -0.88, false)
+        node(1.5, -0.88, false)
+        node(2, 1.48, true)
+        node(3.5, -1.09, true)
+        suggest(0, 6, FOLD)
+        suggest(1, 6, FOLD)
+        suggest(1, 7, FOLD)
+        suggest(2, 7, FOLD)
+        suggest(2, 8, RIBBON)
+        suggest(3, 9, FOLD)
+        suggest(4, 9, FOLD)
+        suggest(6, 7, RIBBON)
+    }
+    if n == 47 {
+        siteSpec(6, 18, 1.54, 2, 0.82, 1.58)
+        returnService(2, 2.25, 1.56, 360)
+        node(1.5, -0.88, false)
+        node(2.5, -0.88, false)
+        node(3.5, -0.88, false)
+        node(1, 1.48, true)
+        node(4, 1.48, true)
+        node(5, -1.09, true)
+        suggest(1, 7, FOLD)
+        suggest(1, 10, RIBBON)
+        suggest(2, 7, FOLD)
+        suggest(2, 8, FOLD)
+        suggest(3, 8, FOLD)
+        suggest(3, 9, FOLD)
+        suggest(4, 9, FOLD)
+        suggest(4, 11, RIBBON)
+        suggest(5, 12, FOLD)
+        suggest(7, 8, RIBBON)
+        suggest(8, 9, RIBBON)
+    }
+    if n == 48 {
+        siteSpec(6, 18, 1.835, 2, 0.82, 1.40)
+        returnService(2, 2, 1.41, 240)
+        node(3.5, -0.88, false)
+        node(4.5, -0.88, false)
+        node(5.5, -0.88, false)
+        node(2.02, 1.48, true)
+        node(1, -1.09, true)
+        suggest(1, 11, FOLD)
+        suggest(2, 10, RIBBON)
+        suggest(3, 7, FOLD)
+        suggest(3, 10, RIBBON)
+        suggest(4, 7, FOLD)
+        suggest(4, 8, FOLD)
+        suggest(5, 8, FOLD)
+        suggest(5, 9, FOLD)
+        suggest(6, 9, FOLD)
+        suggest(7, 8, RIBBON)
+        suggest(8, 9, RIBBON)
+    }
+    if n == 49 {
+        siteSpec(7, 22, 1.835, 2, 0.82, 1.46)
+        returnService(2, 1.75, 1.46, 180)
+        node(1.5, -0.88, false)
+        node(2.5, -0.88, false)
+        node(3.5, -0.88, false)
+        node(4.5, -0.88, false)
+        node(1, 1.48, true)
+        node(5.98, 1.48, true)
+        suggest(1, 8, FOLD)
+        suggest(1, 12, RIBBON)
+        suggest(2, 8, FOLD)
+        suggest(2, 9, FOLD)
+        suggest(3, 9, FOLD)
+        suggest(3, 10, FOLD)
+        suggest(4, 10, FOLD)
+        suggest(4, 11, FOLD)
+        suggest(5, 11, FOLD)
+        suggest(5, 13, RIBBON)
+        suggest(6, 13, RIBBON)
+        suggest(8, 9, RIBBON)
+        suggest(9, 10, RIBBON)
+        suggest(10, 11, RIBBON)
+    }
+    if n == 50 {
+        siteSpec(7, 36, 1.622, 2, 1.65, 1.32)
+        returnService(2, 2.1, 1.51, 300)
+        node(0.5, -0.88, false)
+        node(1.5, -0.88, false)
+        node(2.5, -0.88, false)
+        node(3.5, -0.88, false)
+        node(4.5, -0.88, false)
+        node(5.5, -0.88, false)
+        node(6.5, -0.88, false)
+        node(3.5, 1.48, true)
+        suggest(0, 8, FOLD)
+        suggest(1, 8, FOLD)
+        suggest(1, 9, FOLD)
+        suggest(2, 9, FOLD)
+        suggest(2, 10, FOLD)
+        suggest(3, 10, FOLD)
+        suggest(3, 11, FOLD)
+        suggest(3, 15, RIBBON)
+        suggest(4, 11, FOLD)
+        suggest(4, 12, FOLD)
+        suggest(4, 15, RIBBON)
+        suggest(5, 12, FOLD)
+        suggest(5, 13, FOLD)
+        suggest(6, 13, FOLD)
+        suggest(6, 14, FOLD)
+        suggest(7, 14, FOLD)
+        suggest(8, 9, RIBBON)
+        suggest(9, 10, RIBBON)
+        suggest(10, 11, RIBBON)
+        suggest(11, 12, RIBBON)
+        suggest(12, 13, RIBBON)
+        suggest(13, 14, RIBBON)
+    }
+}
+
+// Drawn rivers. A seed places piers, masts and hanging frames. The real
+// load test accepts a river before the player ever sees it.
+rng land = xorshift32(1)
+
+state river = 0
+state grade = 0
+state charterCost = 0
+
+buffer choice: int[32]
+buffer perk: int[6]
+
+fn roll(n: int) -> int = (land.next() >>> 1) % n
+
+fn span2(i: int, j: int) -> real =
+    sqr(peg[i].x - peg[j].x) + sqr(peg[i].y - peg[j].y)
+
+// Letters must stay apart, or a finger cannot choose between two points.
+fn roomFor(x: real, y: real) -> bool {
+    for i in (spans + 1)..nodes {
+        if sqr(peg[i].x - x) + sqr(peg[i].y - y) < .64 {
+            return false
+        }
+    }
+    return true
+}
+
+fn drawRiver(seed: int, hard: int) {
+    init(0)
+    land.seed(max(1, seed))
+    contract = 51
+    river = seed
+    grade = hard
+    nodes, suggestions = 0, 0
+    valley = roll(5)
+    level = valley
+    let length = clamp(3 + (hard + 1) / 2 + roll(2) - (hard > 6 ? 1 : 0), 4, 7)
+    let load = .72 + .02 * real(min(10, hard)) + .06 * real(roll(3))
+    siteSpec(length, 99, .0, hard < 3 ? 1 : 2, load, 1.40 + .04 * real(roll(5)))
+    var at = 1
+    var framed = false
+    while at < spans && nodes < 14 {
+        let left = spans - at
+        let want = roll(10)
+        if hard > 3 && !framed && want < 4 && nodes < 12 {
+            // A frame hangs in the air and rests on its two neighbours.
+            let n = min(left, 1 + roll(2))
+            let row = nodes
+            for i in 0..=n {
+                node(real(at + i) - .5, -.88, false)
+                suggest(at + i - 1, row + i, FOLD)
+                suggest(at + i, row + i, FOLD)
+            }
+            for i in 0..n {
+                suggest(row + i, row + i + 1, RIBBON)
+            }
+            at += n
+            framed = true
+            continue
+        }
+        framed = false
+        let n = min(left, 1 + roll(hard < 3 ? 2 : 3))
+        let centre = real(at) + real(n - 1) * .5 + .12 * real(roll(3) - 1)
+        var mast = roll(2) == 0
+        if !roomFor(centre, mast ? 1.48 : -1.09) {
+            mast = !mast
+        }
+        node(centre, mast ? 1.48 : -1.09, true)
+        for i in 0..n {
+            suggest(at + i, nodes - 1, mast ? RIBBON : FOLD)
+        }
+        // A second anchor across the deck may turn out to be cheaper.
+        let spare = centre + .5 * real(roll(3) - 1)
+        let height = mast ? -1.09 : 1.48
+        if hard > 1 && roll(3) > 0 && nodes < 15 && roomFor(spare, height) {
+            node(spare, height, true)
+        }
+        at += n
+    }
+    reach = 1.56
+    for i in 0..suggestions {
+        reach = max(reach, sqrt(span2(sketch[i].a, sketch[i].b)) + .012)
+    }
+    paper = 0
+    for i in 0..suggestions {
+        paper += cost(sketch[i].kind)
+    }
+    charterCost = paper
+    paper += 2
+}
+
+// The shortest distance between two free letters off the rail.
+pub fn crowding() -> real {
+    var least = 9.0
+    for i in (spans + 1)..nodes {
+        for j in (i + 1)..nodes {
+            least = min(least, sqrt(span2(i, j)))
+        }
+    }
+    return least
+}
+
+fn ribbonTo(k: int) -> int {
+    let joint = min(sketch[k].a, sketch[k].b)
+    if joint > spans || sketch[k].kind != FOLD {
+        return -1
+    }
+    for i in (spans + 1)..nodes {
+        if peg[i].fixed && peg[i].y > .0 && span2(joint, i) <= sqr(reach) {
+            return i
+        }
+    }
+    return -1
+}
+
+// choice 0 leaves a strip out, 1 keeps it and 2 hangs its joint on a mast.
+fn trialPlan() -> bool {
+    edit()
+    beams, spent = 0, 0
+    for k in 0..suggestions {
+        if choice[k] == 1 {
+            add(sketch[k].a, sketch[k].b, sketch[k].kind)
+        }
+        if choice[k] == 2 {
+            add(min(sketch[k].a, sketch[k].b), ribbonTo(k), RIBBON)
+        }
+    }
+    loadTest()
+    serviceTicks(MAX_TICKS)
+    return certified()
+}
+
+// Opens a river. A drawing that cannot carry its own example is drawn again.
+pub fn charter(seed: int, hard: int) -> int {
+    var tries = 0
+    repeat 24 {
+        drawRiver(seed + tries * 7919, hard)
+        for k in 0..suggestions {
+            choice[k] = 1
+        }
+        tries += 1
+        if crowding() > .7 && trialPlan() {
+            break
+        }
+    }
+    let good = certified()
+    let found = river
+    drawRiver(found, hard)
+    return good && crowding() > .7 ? tries : 0
+}
+
+// A thrifty engineer takes strips away one by one and trades folds for
+// ribbons. The result is a design that holds, not a proof of the minimum.
+pub fn thrift(seed: int, hard: int) -> int {
+    if charter(seed, hard) == 0 {
+        return -1
+    }
+    for k in 0..suggestions {
+        choice[k] = 1
+    }
+    for k in 0..suggestions {
+        choice[k] = 0
+        if trialPlan() {
+            continue
+        }
+        choice[k] = 1
+        if ribbonTo(k) >= 0 {
+            choice[k] = 2
+            if !trialPlan() {
+                choice[k] = 1
+            }
+        }
+    }
+    trialPlan()
+    let least = spent
+    let found = river
+    drawRiver(found, hard)
+    return least
+}
+
+// The mail run. One roll of paper serves every river. Three trains may
+// fall. A river brings less new paper the further the line goes.
+state haulSeed = 1
+state haulRiver = 0
+state haulRoll = 0
+state haulTrains = 3
+state haulDone = 0
+state haulGift = 0
+
+buffer haulOffer: int[3]
+
+pub fn haulBonus(n: int) -> int = 2 - n / 2
+
+fn haulFit() {
+    reach += .22 * real(perk[4])
+    repeat perk[3] {
+        wheelMass *= .88
+    }
+    paper = haulRoll
+}
+
+pub fn haulNext() {
+    haulRiver += 1
+    charter((haulSeed ^ haulRiver * 7919) & 0x3fffffff, min(10, 1 + haulRiver * 2 / 3))
+    haulGift = max(0, charterCost + haulBonus(haulRiver))
+    haulRoll += haulGift
+    haulFit()
+}
+
+pub fn haulOpen(seed: int) {
+    haulSeed = max(1, seed)
+    haulRiver, haulDone = 0, 0
+    haulRoll = 5
+    haulTrains = 3
+    for i in 0..6 {
+        perk[i] = 0
+    }
+    haulNext()
+}
+
+// The same river on an empty sheet. Free rivers keep their own paper.
+pub fn riverAgain(hauling: bool) {
+    let found = river
+    drawRiver(found, grade)
+    if hauling {
+        haulFit()
+    }
+}
+
+// A hint costs one sheet of the roll.
+pub fn haulHint() {
+    haulRoll = max(0, haulRoll - 1)
+    paper = haulRoll
+}
+
+fn temper() {
+    let rail = 1.0 + .22 * real(perk[1])
+    let strip = 1.0 + .3 * real(perk[2])
+    for i in 0..spans {
+        p2Limit(i, .016 * rail, .045 * rail, 2)
+    }
+    for i in 0..beams {
+        let rope = beam[i].kind == RIBBON
+        p2Limit(beam[i].joint, (rope ? .026 : .028) * strip, .019 * strip, 3)
+    }
+}
+
+pub fn haulTest() -> bool {
+    if !loadTest() {
+        return false
+    }
+    temper()
+    return true
+}
+
+pub fn haulSeek(tick: int) -> bool {
+    if status == 0 || tick < 0 || tick > recorded {
+        return false
+    }
+    if tick < p2Tick {
+        build()
+        temper()
+    }
+    while p2Tick < tick && status == 1 {
+        step()
+    }
+    return p2Tick == tick
+}
+
+// 1 the river is crossed and its paper stays there, 2 a train is lost.
+pub fn haulSettle() -> int {
+    if certified() {
+        haulRoll -= spent
+        haulDone += 1
+        if haulDone % 3 == 0 {
+            land.seed((haulSeed ^ haulDone * 104729) | 1)
+            for i in 0..3 {
+                var k = roll(6)
+                while i > 0 && k == haulOffer[0] || i > 1 && k == haulOffer[1] {
+                    k = (k + 1) % 6
+                }
+                haulOffer[i] = k
+            }
+        }
+        return 1
+    }
+    haulTrains -= 1
+    return 2
+}
+
+pub fn haulTake(slot: int) {
+    let k = haulOffer[clamp(slot, 0, 2)]
+    perk[k] += 1
+    if k == 0 {
+        haulRoll += 6
+    }
+    if k == 5 {
+        haulTrains += 1
+    }
+}
+
+// Two builders for the tests. Care 0 copies the example of each river and
+// care 1 builds the thrifty design. Both take only paper as a gift.
+pub fn haulRun(seed: int, care: int) -> int {
+    haulOpen(seed)
+    repeat 60 {
+        let need = care == 0 ? charterCost : thrift(river, grade)
+        if need < 0 || need > haulRoll {
+            break
+        }
+        haulRoll -= need
+        haulDone += 1
+        if haulDone % 3 == 0 {
+            haulRoll += 3
+        }
+        haulNext()
+    }
+    return haulDone
+}
+
+test "a drawn river carries its own example and a thrifty one is no dearer" {
+    assert charter(77, 3) > 0 && suggestions > 0
+    let example = charterCost
+    let found = river
+    assert thrift(77, 3) <= example && river == found
+}

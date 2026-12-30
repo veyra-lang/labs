@@ -1,0 +1,2848 @@
+// Winter Post • The Northern Dispatch
+// Each contract deals a fixed set of crews. The six classic waves keep
+// their original economy. Both modes use the same weapon and carrier ticks.
+field dispatchCrew[3] { kind: int, stars: int, pad: int }
+field dispatchRun[32] { at: int, role: int }
+
+state delivery = 0
+state watch = 0
+state nights = 0
+state squall = 0
+state postCount = 0
+state convoy = 0
+state crewChoice = 0
+state attack = 0
+state pressure = 0
+state stormTime = 0
+state handover = false
+state dusk = false
+state bridgeX = -1
+state bridgeY = -1
+state brief = 0
+state earlyGate = 0
+state delivered = 0
+
+fn stream(x: int, y: int, x2: int, y2: int) {
+    river[0].x = real(x)
+    river[0].y = real(y)
+    river[0].start = .0
+    river[1].x = real(x)
+    river[1].y = stop[8].y
+    river[1].start = abs(river[0].y - river[1].y)
+    river[2].x = stop[8].x
+    river[2].y = stop[8].y
+    river[2].start = river[1].start + abs(river[2].x - river[1].x)
+    bridgeX = x2
+    bridgeY = y2
+}
+
+fn equip(kind: int, stars: int) {
+    dispatchCrew[postCount].kind = kind
+    dispatchCrew[postCount].stars = stars
+    dispatchCrew[postCount].pad = -1
+    postCount += 1
+}
+
+fn patrol(role: int, count: int, gap: int) {
+    repeat count {
+        dispatchRun[convoy].role = role
+        dispatchRun[convoy].at = attack
+        convoy += 1
+        attack += gap
+    }
+}
+
+fn forecastRoute(frost: int, alert: int, power: int, road: int, tactic: int) {
+    pressure = power
+    stormTime = alert
+    winter = frost > 0
+    squall = frost
+    earlyGate = road
+    brief = tactic
+}
+
+fn restock() {
+    init()
+    dispatchRoad(delivery)
+    postCount = 0
+    convoy = 0
+    attack = 0
+    crewChoice = 0
+    handover = false
+    dusk = false
+    dispatchOrder(delivery, watch)
+    planned = dispatchCrew[0].kind
+    season = freezeAt() - squall
+    selected = 0
+}
+
+pub fn dispatchOpen(n: int) -> bool {
+    if n < 1 || n > 50 {
+        return false
+    }
+    delivery = n
+    watch = 1
+    nights = n <= 10 ? 1 : n <= 30 ? 2 : 3
+    delivered = 0
+    restock()
+    return true
+}
+
+pub fn dispatchReset() {
+    if delivery > 0 {
+        restock()
+    }
+}
+
+pub fn dispatchNext() -> bool {
+    if phase != 2 || watch >= nights {
+        return false
+    }
+    delivered += letters
+    watch += 1
+    restock()
+    return true
+}
+
+pub fn dispatchChoose(i: int) -> bool {
+    if i < 0 || i >= postCount || (phase != 0 && !handover) {
+        return false
+    }
+    crewChoice = i
+    planned = dispatchCrew[i].kind
+    if dispatchCrew[i].pad >= 0 {
+        selected = dispatchCrew[i].pad
+    }
+    return true
+}
+
+pub fn dispatchAllowed(i: int) -> bool {
+    if i < 0 || i >= 10 {
+        return false
+    }
+    if stormTime > 0 {
+        if handover {
+            return post[i].x >= 8.0
+        }
+        return !dusk && post[i].x < 8.0
+    }
+    return true
+}
+
+fn postCrew(i: int, pad: int) {
+    dispatchCrew[i].pad = pad
+    if pad >= 0 {
+        post[pad].kind = dispatchCrew[i].kind
+        post[pad].level = dispatchCrew[i].stars
+        post[pad].wait = 0
+        post[pad].flash = 0
+    }
+}
+
+pub fn dispatchPlace(pad: int) -> bool {
+    if delivery < 1 || !dispatchAllowed(pad) || (phase != 0 && !handover) {
+        return false
+    }
+    let old = dispatchCrew[crewChoice].pad
+    if handover {
+        if old < 0 || reserve == 0 || post[pad].kind != 0 {
+            return false
+        }
+        choose(old)
+        if !hail() {
+            return false
+        }
+        choose(pad)
+        if !relocate() {
+            cancel()
+            return false
+        }
+        dispatchCrew[crewChoice].pad = pad
+        handover = false
+        return true
+    }
+    if old == pad {
+        return false
+    }
+    if old >= 0 {
+        post[old].kind = 0
+        post[old].level = 0
+    }
+    for i in 0..postCount {
+        if dispatchCrew[i].pad == pad {
+            postCrew(i, old)
+        }
+    }
+    postCrew(crewChoice, pad)
+    selected = pad
+    for i in 0..postCount {
+        if dispatchCrew[i].pad < 0 {
+            dispatchChoose(i)
+            break
+        }
+    }
+    return true
+}
+
+pub fn dispatchEquipped() -> bool {
+    if delivery < 1 {
+        return false
+    }
+    for i in 0..postCount {
+        if dispatchCrew[i].pad < 0 {
+            return false
+        }
+    }
+    return true
+}
+
+pub fn dispatchStart() -> bool {
+    if phase != 0 || !dispatchEquipped() {
+        return false
+    }
+    start()
+    waiting = convoy
+    return true
+}
+
+fn burglar(role: int) {
+    each t in thief {
+        if t.life > 0 {
+            continue
+        }
+        let brute = role == 3
+        let rush = role == 1 || role == 4 || role == 5
+        t.life = brute ? pressure * 3 : role == 2 ? pressure * 2 :
+        role == 1 || role == 4 ? pressure * 2 / 3 : pressure
+        t.initial = t.life
+        t.speed = brute ? 1.46 : rush ? 3.11 : role == 2 ? 1.87 : 2.43
+        t.hidden = role == 4
+        t.skater = false
+        t.d = t.hidden ? stop[7].start : role == 5 ? stop[earlyGate].start : .0
+        t.burn = 0
+        t.ice = 0
+        t.parcels = 0
+        t.enemy = rush ? 1 : role
+        waiting -= 1
+        active += 1
+        return
+    }
+}
+
+fn dispatchSettled() {
+    if lost > 0 {
+        phase = -1
+    } else if phase == 0 && wave > 0 && letters == 8 {
+        phase = 2
+    }
+}
+
+pub fn dispatchRecover(i: int) -> bool {
+    if delivery < 1 || !recover(i) {
+        return false
+    }
+    dispatchSettled()
+    return true
+}
+
+pub fn dispatchAdvance(ticks: int) -> int {
+    if delivery < 1 || phase != 1 || handover || ticks <= 0 {
+        return phase
+    }
+    repeat min(ticks, 7200) {
+        if stormTime > 0 && !dusk && elapsed >= stormTime {
+            dusk = true
+            handover = true
+            crewChoice = 0
+            selected = dispatchCrew[0].pad
+            return phase
+        }
+        if dusk {
+            each p in post {
+                if p.x < 8.0 {
+                    p.wait = max(p.wait, 2)
+                }
+            }
+        }
+        let next = convoy - waiting
+        if waiting > 0 && dispatchRun[next].at <= elapsed {
+            burglar(dispatchRun[next].role)
+        }
+        // The printed schedule owns the spawn clock. Combat, ice,
+        // targeting and the eight-letter invariant all run in tick().
+        until = 2
+        tick()
+        dispatchSettled()
+        if phase != 1 {
+            break
+        }
+    }
+    return phase
+}
+
+fn dispatchRoad(n: int) {
+    if n == 1 {
+        bend(0, -1, 7)
+        bend(1, 4, 7)
+        bend(2, 4, 5)
+        bend(3, 9, 5)
+        bend(4, 9, 3)
+        bend(5, 5, 3)
+        bend(6, 5, 1)
+        bend(7, 12, 1)
+        bend(8, 12, 6)
+        stream(8, 9, -1, -1)
+        slot(0, 8, 2)
+        slot(1, 4, 8)
+        slot(2, 7, 6)
+        slot(3, 1, 6)
+        slot(4, 10, 2)
+        slot(5, 11, 4)
+        slot(6, 7, 4)
+        slot(7, 13, 4)
+        slot(8, 3, 3)
+        slot(9, 9, 8)
+    }
+    if n == 2 {
+        bend(0, -1, 1)
+        bend(1, 6, 1)
+        bend(2, 6, 3)
+        bend(3, 3, 3)
+        bend(4, 3, 6)
+        bend(5, 8, 6)
+        bend(6, 8, 8)
+        bend(7, 12, 8)
+        bend(8, 12, 2)
+        stream(7, 9, 7, 6)
+        slot(0, 1, 2)
+        slot(1, 5, 2)
+        slot(2, 1, 5)
+        slot(3, 5, 7)
+        slot(4, 3, 2)
+        slot(5, 9, 6)
+        slot(6, 8, 1)
+        slot(7, 8, 4)
+        slot(8, 13, 6)
+        slot(9, 14, 2)
+    }
+    if n == 3 {
+        bend(0, -1, 1)
+        bend(1, 6, 1)
+        bend(2, 6, 5)
+        bend(3, 3, 5)
+        bend(4, 3, 8)
+        bend(5, 9, 8)
+        bend(6, 9, 3)
+        bend(7, 14, 3)
+        bend(8, 14, 7)
+        stream(8, 0, 9, 7)
+        slot(0, 7, 6)
+        slot(1, 10, 8)
+        slot(2, 9, 2)
+        slot(3, 10, 6)
+        slot(4, 13, 4)
+        slot(5, 4, 6)
+        slot(6, 10, 4)
+        slot(7, 4, 2)
+        slot(8, 4, 4)
+        slot(9, 2, 5)
+    }
+    if n == 4 {
+        bend(0, -1, 8)
+        bend(1, 2, 8)
+        bend(2, 2, 1)
+        bend(3, 5, 1)
+        bend(4, 5, 5)
+        bend(5, 7, 5)
+        bend(6, 7, 2)
+        bend(7, 12, 2)
+        bend(8, 12, 7)
+        stream(6, 0, 6, 5)
+        slot(0, 6, 8)
+        slot(1, 4, 2)
+        slot(2, 3, 4)
+        slot(3, 9, 6)
+        slot(4, 1, 6)
+        slot(5, 9, 8)
+        slot(6, 4, 6)
+        slot(7, 0, 2)
+        slot(8, 14, 5)
+        slot(9, 10, 3)
+    }
+    if n == 5 {
+        bend(0, -1, 2)
+        bend(1, 2, 2)
+        bend(2, 2, 6)
+        bend(3, 4, 6)
+        bend(4, 4, 1)
+        bend(5, 8, 1)
+        bend(6, 8, 4)
+        bend(7, 12, 4)
+        bend(8, 12, 8)
+        stream(7, 0, 7, 1)
+        slot(0, 9, 3)
+        slot(1, 0, 3)
+        slot(2, 11, 6)
+        slot(3, 8, 6)
+        slot(4, 2, 1)
+        slot(5, 3, 4)
+        slot(6, 13, 4)
+        slot(7, 4, 7)
+        slot(8, 5, 3)
+        slot(9, 0, 1)
+    }
+    if n == 6 {
+        bend(0, -1, 5)
+        bend(1, 3, 5)
+        bend(2, 3, 2)
+        bend(3, 5, 2)
+        bend(4, 5, 8)
+        bend(5, 8, 8)
+        bend(6, 8, 3)
+        bend(7, 13, 3)
+        bend(8, 13, 1)
+        stream(10, 9, 10, 3)
+        slot(0, 11, 7)
+        slot(1, 4, 6)
+        slot(2, 4, 4)
+        slot(3, 11, 2)
+        slot(4, 12, 5)
+        slot(5, 6, 7)
+        slot(6, 2, 7)
+        slot(7, 1, 4)
+        slot(8, 7, 3)
+        slot(9, 7, 5)
+    }
+    if n == 7 {
+        bend(0, -1, 4)
+        bend(1, 2, 4)
+        bend(2, 2, 1)
+        bend(3, 6, 1)
+        bend(4, 6, 6)
+        bend(5, 10, 6)
+        bend(6, 10, 2)
+        bend(7, 14, 2)
+        bend(8, 14, 5)
+        stream(11, 9, -1, -1)
+        slot(0, 12, 3)
+        slot(1, 14, 7)
+        slot(2, 12, 8)
+        slot(3, 5, 6)
+        slot(4, 5, 2)
+        slot(5, 13, 1)
+        slot(6, 5, 4)
+        slot(7, 1, 5)
+        slot(8, 3, 3)
+        slot(9, 9, 8)
+    }
+    if n == 8 {
+        bend(0, -1, 3)
+        bend(1, 4, 3)
+        bend(2, 4, 7)
+        bend(3, 7, 7)
+        bend(4, 7, 4)
+        bend(5, 10, 4)
+        bend(6, 10, 1)
+        bend(7, 14, 1)
+        bend(8, 14, 6)
+        stream(11, 9, -1, -1)
+        slot(0, 1, 4)
+        slot(1, 12, 5)
+        slot(2, 13, 3)
+        slot(3, 2, 1)
+        slot(4, 3, 5)
+        slot(5, 8, 5)
+        slot(6, 4, 8)
+        slot(7, 10, 8)
+        slot(8, 5, 2)
+        slot(9, 14, 8)
+    }
+    if n == 9 {
+        bend(0, -1, 4)
+        bend(1, 2, 4)
+        bend(2, 2, 8)
+        bend(3, 5, 8)
+        bend(4, 5, 1)
+        bend(5, 8, 1)
+        bend(6, 8, 3)
+        bend(7, 12, 3)
+        bend(8, 12, 6)
+        stream(7, 0, 7, 1)
+        slot(0, 11, 8)
+        slot(1, 3, 7)
+        slot(2, 1, 2)
+        slot(3, 8, 7)
+        slot(4, 8, 5)
+        slot(5, 3, 2)
+        slot(6, 10, 4)
+        slot(7, 14, 5)
+        slot(8, 6, 2)
+        slot(9, 6, 7)
+    }
+    if n == 10 {
+        bend(0, -1, 7)
+        bend(1, 4, 7)
+        bend(2, 4, 1)
+        bend(3, 10, 1)
+        bend(4, 10, 4)
+        bend(5, 8, 4)
+        bend(6, 8, 8)
+        bend(7, 13, 8)
+        bend(8, 13, 6)
+        stream(10, 9, 10, 8)
+        slot(0, 8, 3)
+        slot(1, 2, 6)
+        slot(2, 6, 4)
+        slot(3, 13, 4)
+        slot(4, 11, 2)
+        slot(5, 9, 5)
+        slot(6, 6, 6)
+        slot(7, 6, 2)
+        slot(8, 9, 7)
+        slot(9, 14, 8)
+    }
+    if n == 11 {
+        bend(0, -1, 4)
+        bend(1, 2, 4)
+        bend(2, 2, 7)
+        bend(3, 6, 7)
+        bend(4, 6, 5)
+        bend(5, 8, 5)
+        bend(6, 8, 1)
+        bend(7, 14, 1)
+        bend(8, 14, 6)
+        stream(9, 9, -1, -1)
+        slot(0, 8, 8)
+        slot(1, 12, 5)
+        slot(2, 11, 7)
+        slot(3, 9, 3)
+        slot(4, 6, 8)
+        slot(5, 7, 4)
+        slot(6, 1, 6)
+        slot(7, 4, 5)
+        slot(8, 0, 2)
+        slot(9, 12, 3)
+    }
+    if n == 12 {
+        bend(0, -1, 8)
+        bend(1, 7, 8)
+        bend(2, 7, 5)
+        bend(3, 5, 5)
+        bend(4, 5, 2)
+        bend(5, 9, 2)
+        bend(6, 9, 4)
+        bend(7, 13, 4)
+        bend(8, 13, 1)
+        stream(10, 9, 10, 4)
+        slot(0, 4, 3)
+        slot(1, 5, 7)
+        slot(2, 11, 3)
+        slot(3, 4, 5)
+        slot(4, 9, 1)
+        slot(5, 8, 5)
+        slot(6, 12, 8)
+        slot(7, 3, 7)
+        slot(8, 14, 4)
+        slot(9, 11, 6)
+    }
+    if n == 13 {
+        bend(0, -1, 1)
+        bend(1, 4, 1)
+        bend(2, 4, 3)
+        bend(3, 6, 3)
+        bend(4, 6, 5)
+        bend(5, 2, 5)
+        bend(6, 2, 7)
+        bend(7, 13, 7)
+        bend(8, 13, 4)
+        stream(8, 9, 8, 7)
+        slot(0, 1, 5)
+        slot(1, 3, 4)
+        slot(2, 1, 7)
+        slot(3, 0, 2)
+        slot(4, 7, 6)
+        slot(5, 7, 8)
+        slot(6, 10, 5)
+        slot(7, 7, 4)
+        slot(8, 12, 2)
+        slot(9, 11, 8)
+    }
+    if n == 14 {
+        bend(0, -1, 8)
+        bend(1, 2, 8)
+        bend(2, 2, 5)
+        bend(3, 6, 5)
+        bend(4, 6, 2)
+        bend(5, 8, 2)
+        bend(6, 8, 7)
+        bend(7, 14, 7)
+        bend(8, 14, 1)
+        stream(9, 9, 9, 7)
+        slot(0, 6, 1)
+        slot(1, 3, 6)
+        slot(2, 10, 6)
+        slot(3, 3, 4)
+        slot(4, 10, 3)
+        slot(5, 0, 7)
+        slot(6, 5, 6)
+        slot(7, 7, 7)
+        slot(8, 1, 5)
+        slot(9, 12, 3)
+    }
+    if n == 15 {
+        bend(0, -1, 3)
+        bend(1, 2, 3)
+        bend(2, 2, 8)
+        bend(3, 5, 8)
+        bend(4, 5, 1)
+        bend(5, 7, 1)
+        bend(6, 7, 4)
+        bend(7, 14, 4)
+        bend(8, 14, 7)
+        stream(11, 0, 11, 4)
+        slot(0, 12, 6)
+        slot(1, 14, 3)
+        slot(2, 0, 1)
+        slot(3, 1, 6)
+        slot(4, 6, 4)
+        slot(5, 12, 1)
+        slot(6, 9, 1)
+        slot(7, 4, 6)
+        slot(8, 6, 8)
+        slot(9, 12, 8)
+    }
+    if n == 16 {
+        bend(0, -1, 5)
+        bend(1, 3, 5)
+        bend(2, 3, 8)
+        bend(3, 5, 8)
+        bend(4, 5, 2)
+        bend(5, 7, 2)
+        bend(6, 7, 6)
+        bend(7, 12, 6)
+        bend(8, 12, 3)
+        stream(8, 0, -1, -1)
+        slot(0, 8, 7)
+        slot(1, 9, 4)
+        slot(2, 4, 6)
+        slot(3, 1, 6)
+        slot(4, 1, 4)
+        slot(5, 11, 1)
+        slot(6, 6, 3)
+        slot(7, 7, 1)
+        slot(8, 6, 6)
+        slot(9, 12, 7)
+    }
+    if n == 17 {
+        bend(0, -1, 8)
+        bend(1, 6, 8)
+        bend(2, 6, 5)
+        bend(3, 3, 5)
+        bend(4, 3, 2)
+        bend(5, 10, 2)
+        bend(6, 10, 4)
+        bend(7, 12, 4)
+        bend(8, 12, 7)
+        stream(7, 0, 7, 2)
+        slot(0, 11, 5)
+        slot(1, 2, 3)
+        slot(2, 9, 3)
+        slot(3, 2, 6)
+        slot(4, 12, 3)
+        slot(5, 5, 6)
+        slot(6, 5, 3)
+        slot(7, 14, 5)
+        slot(8, 0, 7)
+        slot(9, 9, 8)
+    }
+    if n == 18 {
+        bend(0, -1, 4)
+        bend(1, 2, 4)
+        bend(2, 2, 2)
+        bend(3, 4, 2)
+        bend(4, 4, 5)
+        bend(5, 7, 5)
+        bend(6, 7, 3)
+        bend(7, 13, 3)
+        bend(8, 13, 7)
+        stream(8, 0, 8, 3)
+        slot(0, 6, 1)
+        slot(1, 3, 1)
+        slot(2, 4, 6)
+        slot(3, 9, 4)
+        slot(4, 0, 5)
+        slot(5, 5, 3)
+        slot(6, 10, 8)
+        slot(7, 10, 1)
+        slot(8, 14, 5)
+        slot(9, 3, 4)
+    }
+    if n == 19 {
+        bend(0, -1, 5)
+        bend(1, 4, 5)
+        bend(2, 4, 8)
+        bend(3, 6, 8)
+        bend(4, 6, 4)
+        bend(5, 9, 4)
+        bend(6, 9, 1)
+        bend(7, 14, 1)
+        bend(8, 14, 7)
+        stream(8, 0, 8, 4)
+        slot(0, 11, 8)
+        slot(1, 10, 5)
+        slot(2, 0, 3)
+        slot(3, 10, 2)
+        slot(4, 13, 3)
+        slot(5, 13, 5)
+        slot(6, 7, 6)
+        slot(7, 6, 2)
+        slot(8, 8, 8)
+        slot(9, 2, 6)
+    }
+    if n == 20 {
+        bend(0, -1, 2)
+        bend(1, 2, 2)
+        bend(2, 2, 7)
+        bend(3, 7, 7)
+        bend(4, 7, 5)
+        bend(5, 10, 5)
+        bend(6, 10, 3)
+        bend(7, 14, 3)
+        bend(8, 14, 6)
+        stream(11, 0, 11, 3)
+        slot(0, 0, 3)
+        slot(1, 6, 8)
+        slot(2, 10, 6)
+        slot(3, 13, 4)
+        slot(4, 1, 7)
+        slot(5, 10, 1)
+        slot(6, 1, 1)
+        slot(7, 12, 8)
+        slot(8, 4, 3)
+        slot(9, 8, 3)
+    }
+    if n == 21 {
+        bend(0, -1, 2)
+        bend(1, 3, 2)
+        bend(2, 3, 8)
+        bend(3, 5, 8)
+        bend(4, 5, 5)
+        bend(5, 8, 5)
+        bend(6, 8, 1)
+        bend(7, 12, 1)
+        bend(8, 12, 7)
+        stream(6, 0, 6, 5)
+        slot(0, 13, 5)
+        slot(1, 0, 3)
+        slot(2, 5, 2)
+        slot(3, 4, 6)
+        slot(4, 13, 2)
+        slot(5, 2, 6)
+        slot(6, 7, 3)
+        slot(7, 8, 6)
+        slot(8, 9, 2)
+        slot(9, 10, 6)
+    }
+    if n == 22 {
+        bend(0, -1, 7)
+        bend(1, 5, 7)
+        bend(2, 5, 2)
+        bend(3, 7, 2)
+        bend(4, 7, 8)
+        bend(5, 10, 8)
+        bend(6, 10, 6)
+        bend(7, 12, 6)
+        bend(8, 12, 4)
+        stream(9, 0, -1, -1)
+        slot(0, 11, 7)
+        slot(1, 3, 8)
+        slot(2, 0, 6)
+        slot(3, 4, 6)
+        slot(4, 7, 1)
+        slot(5, 12, 2)
+        slot(6, 2, 5)
+        slot(7, 10, 2)
+        slot(8, 6, 7)
+        slot(9, 8, 6)
+    }
+    if n == 23 {
+        bend(0, -1, 1)
+        bend(1, 5, 1)
+        bend(2, 5, 6)
+        bend(3, 2, 6)
+        bend(4, 2, 8)
+        bend(5, 11, 8)
+        bend(6, 11, 5)
+        bend(7, 13, 5)
+        bend(8, 13, 2)
+        stream(10, 9, 10, 8)
+        slot(0, 4, 5)
+        slot(1, 2, 3)
+        slot(2, 9, 4)
+        slot(3, 1, 8)
+        slot(4, 13, 7)
+        slot(5, 12, 4)
+        slot(6, 6, 5)
+        slot(7, 9, 6)
+        slot(8, 0, 2)
+        slot(9, 10, 1)
+    }
+    if n == 24 {
+        bend(0, -1, 2)
+        bend(1, 5, 2)
+        bend(2, 5, 6)
+        bend(3, 2, 6)
+        bend(4, 2, 8)
+        bend(5, 9, 8)
+        bend(6, 9, 5)
+        bend(7, 12, 5)
+        bend(8, 12, 3)
+        stream(7, 9, 7, 8)
+        slot(0, 11, 6)
+        slot(1, 12, 1)
+        slot(2, 8, 7)
+        slot(3, 9, 4)
+        slot(4, 6, 3)
+        slot(5, 14, 5)
+        slot(6, 1, 8)
+        slot(7, 5, 1)
+        slot(8, 1, 4)
+        slot(9, 5, 7)
+    }
+    if n == 25 {
+        bend(0, -1, 7)
+        bend(1, 2, 7)
+        bend(2, 2, 5)
+        bend(3, 4, 5)
+        bend(4, 4, 8)
+        bend(5, 7, 8)
+        bend(6, 7, 1)
+        bend(7, 12, 1)
+        bend(8, 12, 4)
+        stream(8, 9, -1, -1)
+        slot(0, 13, 2)
+        slot(1, 6, 3)
+        slot(2, 5, 5)
+        slot(3, 0, 5)
+        slot(4, 9, 6)
+        slot(5, 0, 8)
+        slot(6, 11, 6)
+        slot(7, 9, 8)
+        slot(8, 3, 8)
+        slot(9, 10, 2)
+    }
+    if n == 26 {
+        bend(0, -1, 6)
+        bend(1, 2, 6)
+        bend(2, 2, 1)
+        bend(3, 4, 1)
+        bend(4, 4, 4)
+        bend(5, 10, 4)
+        bend(6, 10, 8)
+        bend(7, 14, 8)
+        bend(8, 14, 5)
+        stream(11, 9, 11, 8)
+        slot(0, 13, 3)
+        slot(1, 9, 7)
+        slot(2, 2, 7)
+        slot(3, 9, 5)
+        slot(4, 0, 4)
+        slot(5, 9, 2)
+        slot(6, 5, 5)
+        slot(7, 0, 8)
+        slot(8, 5, 3)
+        slot(9, 12, 7)
+    }
+    if n == 27 {
+        bend(0, -1, 8)
+        bend(1, 4, 8)
+        bend(2, 4, 5)
+        bend(3, 8, 5)
+        bend(4, 8, 3)
+        bend(5, 10, 3)
+        bend(6, 10, 7)
+        bend(7, 12, 7)
+        bend(8, 12, 1)
+        stream(6, 9, 6, 5)
+        slot(0, 9, 2)
+        slot(1, 7, 6)
+        slot(2, 14, 1)
+        slot(3, 9, 6)
+        slot(4, 4, 3)
+        slot(5, 12, 8)
+        slot(6, 2, 6)
+        slot(7, 5, 1)
+        slot(8, 14, 4)
+        slot(9, 7, 3)
+    }
+    if n == 28 {
+        bend(0, -1, 7)
+        bend(1, 3, 7)
+        bend(2, 3, 1)
+        bend(3, 8, 1)
+        bend(4, 8, 5)
+        bend(5, 10, 5)
+        bend(6, 10, 3)
+        bend(7, 12, 3)
+        bend(8, 12, 6)
+        stream(7, 9, -1, -1)
+        slot(0, 5, 6)
+        slot(1, 6, 8)
+        slot(2, 6, 3)
+        slot(3, 1, 5)
+        slot(4, 14, 6)
+        slot(5, 1, 8)
+        slot(6, 9, 7)
+        slot(7, 13, 4)
+        slot(8, 4, 2)
+        slot(9, 12, 2)
+    }
+    if n == 29 {
+        bend(0, -1, 3)
+        bend(1, 3, 3)
+        bend(2, 3, 1)
+        bend(3, 5, 1)
+        bend(4, 5, 8)
+        bend(5, 7, 8)
+        bend(6, 7, 4)
+        bend(7, 14, 4)
+        bend(8, 14, 2)
+        stream(11, 9, 11, 4)
+        slot(0, 6, 7)
+        slot(1, 6, 5)
+        slot(2, 10, 8)
+        slot(3, 3, 4)
+        slot(4, 1, 1)
+        slot(5, 11, 1)
+        slot(6, 12, 6)
+        slot(7, 10, 5)
+        slot(8, 1, 4)
+        slot(9, 6, 1)
+    }
+    if n == 30 {
+        bend(0, -1, 6)
+        bend(1, 6, 6)
+        bend(2, 6, 3)
+        bend(3, 8, 3)
+        bend(4, 8, 1)
+        bend(5, 11, 1)
+        bend(6, 11, 4)
+        bend(7, 14, 4)
+        bend(8, 14, 8)
+        stream(9, 0, 9, 1)
+        slot(0, 13, 5)
+        slot(1, 6, 1)
+        slot(2, 7, 4)
+        slot(3, 3, 4)
+        slot(4, 10, 7)
+        slot(5, 7, 7)
+        slot(6, 5, 3)
+        slot(7, 12, 7)
+        slot(8, 10, 4)
+        slot(9, 0, 8)
+    }
+    if n == 31 {
+        bend(0, -1, 8)
+        bend(1, 4, 8)
+        bend(2, 4, 4)
+        bend(3, 6, 4)
+        bend(4, 6, 7)
+        bend(5, 9, 7)
+        bend(6, 9, 2)
+        bend(7, 14, 2)
+        bend(8, 14, 5)
+        stream(11, 0, 11, 2)
+        slot(0, 7, 4)
+        slot(1, 11, 6)
+        slot(2, 12, 1)
+        slot(3, 5, 6)
+        slot(4, 8, 2)
+        slot(5, 2, 5)
+        slot(6, 5, 3)
+        slot(7, 8, 6)
+        slot(8, 1, 7)
+        slot(9, 10, 3)
+    }
+    if n == 32 {
+        bend(0, -1, 2)
+        bend(1, 2, 2)
+        bend(2, 2, 8)
+        bend(3, 4, 8)
+        bend(4, 4, 1)
+        bend(5, 8, 1)
+        bend(6, 8, 5)
+        bend(7, 12, 5)
+        bend(8, 12, 3)
+        stream(6, 9, 8, 3)
+        slot(0, 1, 3)
+        slot(1, 9, 1)
+        slot(2, 10, 4)
+        slot(3, 3, 7)
+        slot(4, 7, 2)
+        slot(5, 14, 5)
+        slot(6, 0, 7)
+        slot(7, 1, 1)
+        slot(8, 7, 7)
+        slot(9, 12, 1)
+    }
+    if n == 33 {
+        bend(0, -1, 6)
+        bend(1, 3, 6)
+        bend(2, 3, 8)
+        bend(3, 6, 8)
+        bend(4, 6, 1)
+        bend(5, 10, 1)
+        bend(6, 10, 4)
+        bend(7, 13, 4)
+        bend(8, 13, 7)
+        stream(8, 0, 8, 1)
+        slot(0, 10, 8)
+        slot(1, 7, 2)
+        slot(2, 5, 3)
+        slot(3, 9, 2)
+        slot(4, 11, 6)
+        slot(5, 7, 8)
+        slot(6, 2, 7)
+        slot(7, 4, 5)
+        slot(8, 7, 6)
+        slot(9, 0, 4)
+    }
+    if n == 34 {
+        bend(0, -1, 4)
+        bend(1, 2, 4)
+        bend(2, 2, 8)
+        bend(3, 4, 8)
+        bend(4, 4, 6)
+        bend(5, 10, 6)
+        bend(6, 10, 1)
+        bend(7, 14, 1)
+        bend(8, 14, 7)
+        stream(7, 0, 7, 6)
+        slot(0, 13, 5)
+        slot(1, 5, 4)
+        slot(2, 5, 2)
+        slot(3, 7, 8)
+        slot(4, 9, 8)
+        slot(5, 9, 3)
+        slot(6, 3, 4)
+        slot(7, 1, 6)
+        slot(8, 13, 2)
+        slot(9, 9, 5)
+    }
+    if n == 35 {
+        bend(0, -1, 6)
+        bend(1, 4, 6)
+        bend(2, 4, 8)
+        bend(3, 7, 8)
+        bend(4, 7, 1)
+        bend(5, 11, 1)
+        bend(6, 11, 7)
+        bend(7, 14, 7)
+        bend(8, 14, 3)
+        stream(9, 9, 11, 3)
+        slot(0, 5, 2)
+        slot(1, 2, 5)
+        slot(2, 6, 7)
+        slot(3, 13, 1)
+        slot(4, 13, 6)
+        slot(5, 10, 4)
+        slot(6, 8, 8)
+        slot(7, 0, 7)
+        slot(8, 12, 4)
+        slot(9, 0, 5)
+    }
+    if n == 36 {
+        bend(0, -1, 5)
+        bend(1, 2, 5)
+        bend(2, 2, 1)
+        bend(3, 5, 1)
+        bend(4, 5, 4)
+        bend(5, 10, 4)
+        bend(6, 10, 2)
+        bend(7, 12, 2)
+        bend(8, 12, 8)
+        stream(6, 0, 6, 4)
+        slot(0, 7, 1)
+        slot(1, 5, 6)
+        slot(2, 13, 2)
+        slot(3, 13, 6)
+        slot(4, 10, 1)
+        slot(5, 9, 6)
+        slot(6, 3, 3)
+        slot(7, 0, 6)
+        slot(8, 3, 6)
+        slot(9, 14, 4)
+    }
+    if n == 37 {
+        bend(0, -1, 3)
+        bend(1, 5, 3)
+        bend(2, 5, 8)
+        bend(3, 7, 8)
+        bend(4, 7, 6)
+        bend(5, 11, 6)
+        bend(6, 11, 2)
+        bend(7, 14, 2)
+        bend(8, 14, 7)
+        stream(8, 0, 8, 6)
+        slot(0, 12, 4)
+        slot(1, 8, 8)
+        slot(2, 1, 1)
+        slot(3, 7, 3)
+        slot(4, 4, 5)
+        slot(5, 10, 3)
+        slot(6, 12, 6)
+        slot(7, 2, 5)
+        slot(8, 6, 7)
+        slot(9, 12, 8)
+    }
+    if n == 38 {
+        bend(0, -1, 1)
+        bend(1, 2, 1)
+        bend(2, 2, 4)
+        bend(3, 7, 4)
+        bend(4, 7, 6)
+        bend(5, 9, 6)
+        bend(6, 9, 3)
+        bend(7, 13, 3)
+        bend(8, 13, 7)
+        stream(8, 0, 8, 6)
+        slot(0, 12, 4)
+        slot(1, 10, 4)
+        slot(2, 4, 6)
+        slot(3, 5, 3)
+        slot(4, 9, 2)
+        slot(5, 3, 1)
+        slot(6, 12, 2)
+        slot(7, 11, 6)
+        slot(8, 6, 6)
+        slot(9, 7, 3)
+    }
+    if n == 39 {
+        bend(0, -1, 7)
+        bend(1, 2, 7)
+        bend(2, 2, 2)
+        bend(3, 9, 2)
+        bend(4, 9, 6)
+        bend(5, 11, 6)
+        bend(6, 11, 1)
+        bend(7, 13, 1)
+        bend(8, 13, 8)
+        stream(8, 0, 8, 2)
+        slot(0, 10, 7)
+        slot(1, 1, 2)
+        slot(2, 3, 6)
+        slot(3, 7, 1)
+        slot(4, 6, 7)
+        slot(5, 14, 4)
+        slot(6, 10, 3)
+        slot(7, 12, 2)
+        slot(8, 6, 3)
+        slot(9, 4, 4)
+    }
+    if n == 40 {
+        bend(0, -1, 3)
+        bend(1, 2, 3)
+        bend(2, 2, 7)
+        bend(3, 7, 7)
+        bend(4, 7, 2)
+        bend(5, 10, 2)
+        bend(6, 10, 8)
+        bend(7, 13, 8)
+        bend(8, 13, 1)
+        stream(8, 9, 8, 2)
+        slot(0, 5, 4)
+        slot(1, 9, 3)
+        slot(2, 12, 3)
+        slot(3, 0, 5)
+        slot(4, 9, 6)
+        slot(5, 9, 8)
+        slot(6, 6, 2)
+        slot(7, 6, 8)
+        slot(8, 6, 6)
+        slot(9, 3, 6)
+    }
+    if n == 41 {
+        bend(0, -1, 3)
+        bend(1, 2, 3)
+        bend(2, 2, 5)
+        bend(3, 5, 5)
+        bend(4, 5, 7)
+        bend(5, 10, 7)
+        bend(6, 10, 1)
+        bend(7, 13, 1)
+        bend(8, 13, 4)
+        stream(9, 0, 10, 4)
+        slot(0, 8, 4)
+        slot(1, 1, 5)
+        slot(2, 14, 1)
+        slot(3, 11, 5)
+        slot(4, 11, 3)
+        slot(5, 10, 8)
+        slot(6, 8, 6)
+        slot(7, 1, 1)
+        slot(8, 3, 7)
+        slot(9, 8, 2)
+    }
+    if n == 42 {
+        bend(0, -1, 3)
+        bend(1, 2, 3)
+        bend(2, 2, 1)
+        bend(3, 10, 1)
+        bend(4, 10, 4)
+        bend(5, 8, 4)
+        bend(6, 8, 7)
+        bend(7, 12, 7)
+        bend(8, 12, 2)
+        stream(6, 9, 10, 2)
+        slot(0, 14, 3)
+        slot(1, 11, 5)
+        slot(2, 14, 5)
+        slot(3, 5, 6)
+        slot(4, 9, 3)
+        slot(5, 1, 1)
+        slot(6, 5, 2)
+        slot(7, 7, 3)
+        slot(8, 0, 5)
+        slot(9, 7, 5)
+    }
+    if n == 43 {
+        bend(0, -1, 7)
+        bend(1, 4, 7)
+        bend(2, 4, 3)
+        bend(3, 8, 3)
+        bend(4, 8, 6)
+        bend(5, 11, 6)
+        bend(6, 11, 8)
+        bend(7, 13, 8)
+        bend(8, 13, 5)
+        stream(10, 0, -1, -1)
+        slot(0, 14, 7)
+        slot(1, 10, 7)
+        slot(2, 5, 1)
+        slot(3, 2, 5)
+        slot(4, 7, 2)
+        slot(5, 12, 2)
+        slot(6, 5, 6)
+        slot(7, 7, 6)
+        slot(8, 11, 4)
+        slot(9, 0, 8)
+    }
+    if n == 44 {
+        bend(0, -1, 2)
+        bend(1, 5, 2)
+        bend(2, 5, 7)
+        bend(3, 7, 7)
+        bend(4, 7, 3)
+        bend(5, 10, 3)
+        bend(6, 10, 1)
+        bend(7, 14, 1)
+        bend(8, 14, 6)
+        stream(11, 9, -1, -1)
+        slot(0, 12, 8)
+        slot(1, 6, 6)
+        slot(2, 5, 1)
+        slot(3, 14, 8)
+        slot(4, 12, 4)
+        slot(5, 11, 2)
+        slot(6, 8, 2)
+        slot(7, 8, 7)
+        slot(8, 3, 4)
+        slot(9, 8, 5)
+    }
+    if n == 45 {
+        bend(0, -1, 3)
+        bend(1, 4, 3)
+        bend(2, 4, 7)
+        bend(3, 6, 7)
+        bend(4, 6, 5)
+        bend(5, 10, 5)
+        bend(6, 10, 8)
+        bend(7, 14, 8)
+        bend(8, 14, 4)
+        stream(11, 9, 11, 8)
+        slot(0, 1, 1)
+        slot(1, 0, 4)
+        slot(2, 12, 2)
+        slot(3, 10, 3)
+        slot(4, 8, 6)
+        slot(5, 12, 7)
+        slot(6, 12, 5)
+        slot(7, 9, 8)
+        slot(8, 6, 8)
+        slot(9, 3, 2)
+    }
+    if n == 46 {
+        bend(0, -1, 7)
+        bend(1, 2, 7)
+        bend(2, 2, 4)
+        bend(3, 5, 4)
+        bend(4, 5, 6)
+        bend(5, 9, 6)
+        bend(6, 9, 8)
+        bend(7, 13, 8)
+        bend(8, 13, 5)
+        stream(6, 0, -1, -1)
+        slot(0, 14, 7)
+        slot(1, 4, 5)
+        slot(2, 7, 4)
+        slot(3, 0, 5)
+        slot(4, 11, 7)
+        slot(5, 11, 4)
+        slot(6, 9, 4)
+        slot(7, 4, 1)
+        slot(8, 4, 8)
+        slot(9, 7, 7)
+    }
+    if n == 47 {
+        bend(0, -1, 3)
+        bend(1, 2, 3)
+        bend(2, 2, 7)
+        bend(3, 5, 7)
+        bend(4, 5, 1)
+        bend(5, 7, 1)
+        bend(6, 7, 8)
+        bend(7, 14, 8)
+        bend(8, 14, 6)
+        stream(10, 0, -1, -1)
+        slot(0, 3, 5)
+        slot(1, 0, 2)
+        slot(2, 10, 7)
+        slot(3, 12, 4)
+        slot(4, 11, 2)
+        slot(5, 8, 7)
+        slot(6, 8, 1)
+        slot(7, 3, 1)
+        slot(8, 4, 3)
+        slot(9, 12, 7)
+    }
+    if n == 48 {
+        bend(0, -1, 8)
+        bend(1, 8, 8)
+        bend(2, 8, 4)
+        bend(3, 6, 4)
+        bend(4, 6, 2)
+        bend(5, 11, 2)
+        bend(6, 11, 7)
+        bend(7, 14, 7)
+        bend(8, 14, 5)
+        stream(9, 9, 11, 5)
+        slot(0, 0, 6)
+        slot(1, 12, 6)
+        slot(2, 7, 6)
+        slot(3, 14, 3)
+        slot(4, 7, 3)
+        slot(5, 9, 3)
+        slot(6, 4, 7)
+        slot(7, 2, 6)
+        slot(8, 11, 1)
+        slot(9, 12, 8)
+    }
+    if n == 49 {
+        bend(0, -1, 8)
+        bend(1, 4, 8)
+        bend(2, 4, 2)
+        bend(3, 7, 2)
+        bend(4, 7, 5)
+        bend(5, 9, 5)
+        bend(6, 9, 1)
+        bend(7, 14, 1)
+        bend(8, 14, 3)
+        stream(8, 0, 9, 3)
+        slot(0, 3, 7)
+        slot(1, 10, 2)
+        slot(2, 5, 4)
+        slot(3, 10, 4)
+        slot(4, 3, 4)
+        slot(5, 12, 4)
+        slot(6, 7, 1)
+        slot(7, 0, 7)
+        slot(8, 5, 6)
+        slot(9, 12, 2)
+    }
+    if n == 50 {
+        bend(0, -1, 7)
+        bend(1, 4, 7)
+        bend(2, 4, 5)
+        bend(3, 8, 5)
+        bend(4, 8, 3)
+        bend(5, 5, 3)
+        bend(6, 5, 1)
+        bend(7, 14, 1)
+        bend(8, 14, 6)
+        stream(11, 0, 11, 1)
+        slot(0, 12, 3)
+        slot(1, 5, 4)
+        slot(2, 10, 3)
+        slot(3, 4, 1)
+        slot(4, 3, 5)
+        slot(5, 7, 2)
+        slot(6, 10, 6)
+        slot(7, 12, 5)
+        slot(8, 1, 6)
+        slot(9, 3, 3)
+    }
+}
+
+fn dispatchOrder(n: int, shift: int) {
+    if n == 1 && shift == 1 {
+        forecastRoute(0, 0, 80, 4, 0)
+        equip(1, 1)
+        patrol(0, 4, 54)
+        patrol(1, 1, 56)
+    }
+    if n == 2 && shift == 1 {
+        forecastRoute(0, 0, 89, 5, 1)
+        equip(1, 1)
+        equip(1, 1)
+        patrol(0, 4, 32)
+        patrol(1, 3, 47)
+    }
+    if n == 3 && shift == 1 {
+        forecastRoute(0, 0, 80, 2, 2)
+        equip(1, 2)
+        patrol(2, 3, 62)
+        patrol(0, 4, 49)
+        patrol(2, 2, 63)
+    }
+    if n == 4 && shift == 1 {
+        forecastRoute(0, 0, 79, 3, 1)
+        equip(1, 1)
+        equip(2, 1)
+        patrol(1, 4, 50)
+        patrol(2, 2, 59)
+        patrol(1, 3, 45)
+    }
+    if n == 5 && shift == 1 {
+        forecastRoute(0, 0, 62, 4, 4)
+        equip(3, 1)
+        patrol(0, 4, 13)
+        patrol(1, 5, 16)
+    }
+    if n == 6 && shift == 1 {
+        forecastRoute(0, 0, 123, 5, 0)
+        equip(1, 1)
+        equip(3, 1)
+        patrol(0, 3, 51)
+        patrol(1, 3, 50)
+        patrol(0, 3, 50)
+    }
+    if n == 7 && shift == 1 {
+        forecastRoute(0, 0, 151, 2, 3)
+        equip(1, 2)
+        equip(2, 1)
+        patrol(1, 4, 52)
+        patrol(1, 4, 48)
+        patrol(3, 1, 63)
+    }
+    if n == 8 && shift == 1 {
+        forecastRoute(0, 0, 66, 3, 2)
+        equip(2, 1)
+        equip(3, 1)
+        patrol(2, 3, 63)
+        patrol(0, 4, 54)
+        patrol(2, 2, 63)
+    }
+    if n == 9 && shift == 1 {
+        forecastRoute(60, 0, 123, 4, 1)
+        equip(1, 2)
+        equip(3, 1)
+        patrol(1, 4, 56)
+        patrol(2, 2, 66)
+        patrol(1, 3, 53)
+    }
+    if n == 10 && shift == 1 {
+        forecastRoute(300, 0, 132, 5, 4)
+        equip(2, 1)
+        equip(1, 1)
+        equip(3, 1)
+        patrol(0, 5, 54)
+        patrol(2, 3, 68)
+        patrol(1, 3, 51)
+    }
+    if n == 11 && shift == 1 {
+        forecastRoute(360, 0, 112, 2, 2)
+        equip(2, 1)
+        equip(3, 1)
+        equip(1, 1)
+        patrol(2, 3, 55)
+        patrol(0, 4, 45)
+        patrol(2, 2, 57)
+    }
+    if n == 11 && shift == 2 {
+        forecastRoute(600, 660, 86, 3, 8)
+        equip(1, 3)
+        equip(2, 1)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 2, 64)
+        patrol(5, 3, 38)
+    }
+    if n == 12 && shift == 1 {
+        forecastRoute(360, 0, 75, 3, 2)
+        equip(1, 1)
+        equip(3, 1)
+        patrol(2, 3, 60)
+        patrol(0, 4, 46)
+        patrol(2, 2, 62)
+    }
+    if n == 12 && shift == 2 {
+        forecastRoute(180, 0, 88, 4, 7)
+        equip(2, 1)
+        equip(3, 1)
+        equip(1, 1)
+        patrol(2, 2, 57)
+        patrol(5, 4, 42)
+        patrol(3, 1, 58)
+    }
+    if n == 13 && shift == 1 {
+        forecastRoute(120, 0, 108, 4, 1)
+        equip(1, 1)
+        equip(2, 2)
+        patrol(1, 4, 48)
+        patrol(2, 2, 61)
+        patrol(1, 3, 46)
+    }
+    if n == 13 && shift == 2 {
+        forecastRoute(60, 0, 45, 5, 12)
+        equip(1, 1)
+        equip(3, 1)
+        patrol(1, 3, 41)
+        patrol(5, 2, 42)
+        patrol(4, 3, 43)
+    }
+    if n == 14 && shift == 1 {
+        forecastRoute(60, 0, 132, 5, 5)
+        equip(1, 2)
+        equip(2, 1)
+        equip(1, 1)
+        patrol(0, 3, 45)
+        patrol(5, 3, 42)
+        patrol(2, 2, 57)
+    }
+    if n == 14 && shift == 2 {
+        forecastRoute(360, 0, 95, 2, 8)
+        equip(1, 1)
+        equip(2, 2)
+        patrol(4, 1, 50)
+        patrol(2, 3, 58)
+        patrol(4, 1, 44)
+    }
+    if n == 15 && shift == 1 {
+        forecastRoute(360, 0, 67, 2, 2)
+        equip(3, 1)
+        equip(2, 1)
+        patrol(2, 3, 63)
+        patrol(0, 4, 42)
+        patrol(2, 2, 59)
+    }
+    if n == 15 && shift == 2 {
+        forecastRoute(600, 660, 126, 3, 9)
+        equip(1, 3)
+        equip(2, 1)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 2, 64)
+        patrol(0, 3, 38)
+    }
+    if n == 16 && shift == 1 {
+        forecastRoute(120, 0, 120, 3, 7)
+        equip(1, 2)
+        equip(3, 1)
+        patrol(2, 2, 66)
+        patrol(5, 4, 50)
+        patrol(3, 1, 66)
+    }
+    if n == 16 && shift == 2 {
+        forecastRoute(300, 0, 45, 4, 10)
+        equip(3, 1)
+        equip(2, 1)
+        patrol(4, 2, 44)
+        patrol(5, 3, 44)
+        patrol(2, 3, 59)
+    }
+    if n == 17 && shift == 1 {
+        forecastRoute(60, 0, 59, 4, 2)
+        equip(1, 1)
+        equip(2, 1)
+        patrol(2, 3, 53)
+        patrol(0, 4, 43)
+        patrol(2, 2, 59)
+    }
+    if n == 17 && shift == 2 {
+        forecastRoute(300, 0, 70, 5, 7)
+        equip(1, 2)
+        equip(3, 1)
+        patrol(2, 2, 53)
+        patrol(5, 4, 38)
+        patrol(3, 1, 59)
+    }
+    if n == 18 && shift == 1 {
+        forecastRoute(300, 0, 64, 5, 7)
+        equip(1, 1)
+        equip(1, 1)
+        patrol(2, 2, 64)
+        patrol(5, 4, 51)
+        patrol(3, 1, 66)
+    }
+    if n == 18 && shift == 2 {
+        forecastRoute(120, 0, 37, 2, 12)
+        equip(1, 1)
+        equip(2, 1)
+        patrol(1, 3, 43)
+        patrol(5, 2, 45)
+        patrol(4, 3, 43)
+    }
+    if n == 19 && shift == 1 {
+        forecastRoute(240, 0, 114, 2, 5)
+        equip(2, 1)
+        equip(3, 1)
+        equip(1, 1)
+        patrol(0, 3, 53)
+        patrol(5, 3, 54)
+        patrol(2, 2, 65)
+    }
+    if n == 19 && shift == 2 {
+        forecastRoute(240, 0, 51, 3, 9)
+        equip(1, 1)
+        equip(1, 1)
+        patrol(3, 1, 57)
+        patrol(1, 5, 37)
+        patrol(5, 3, 36)
+    }
+    if n == 20 && shift == 1 {
+        forecastRoute(180, 0, 67, 3, 8)
+        equip(1, 1)
+        equip(3, 1)
+        patrol(4, 1, 50)
+        patrol(2, 3, 64)
+        patrol(4, 1, 46)
+    }
+    if n == 20 && shift == 2 {
+        forecastRoute(420, 480, 149, 4, 12)
+        equip(1, 3)
+        equip(2, 1)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 1, 64)
+        patrol(0, 3, 38)
+    }
+    if n == 21 && shift == 1 {
+        forecastRoute(120, 0, 88, 4, 11)
+        equip(1, 1)
+        equip(3, 1)
+        equip(3, 1)
+        patrol(0, 4, 41)
+        patrol(3, 2, 59)
+        patrol(4, 2, 40)
+    }
+    if n == 21 && shift == 2 {
+        forecastRoute(120, 0, 70, 5, 15)
+        equip(1, 2)
+        equip(3, 1)
+        patrol(5, 3, 38)
+        patrol(4, 3, 32)
+        patrol(0, 4, 33)
+    }
+    if n == 22 && shift == 1 {
+        forecastRoute(360, 0, 159, 5, 5)
+        equip(1, 2)
+        equip(2, 1)
+        equip(3, 2)
+        patrol(0, 3, 39)
+        patrol(5, 3, 39)
+        patrol(2, 2, 50)
+    }
+    if n == 22 && shift == 2 {
+        forecastRoute(240, 0, 64, 2, 13)
+        equip(1, 1)
+        equip(3, 1)
+        equip(3, 1)
+        patrol(0, 3, 41)
+        patrol(4, 1, 41)
+        patrol(2, 3, 54)
+        patrol(5, 4, 39)
+    }
+    if n == 23 && shift == 1 {
+        forecastRoute(180, 0, 100, 2, 8)
+        equip(2, 1)
+        equip(3, 1)
+        equip(1, 1)
+        patrol(4, 1, 38)
+        patrol(2, 3, 52)
+        patrol(4, 1, 40)
+    }
+    if n == 23 && shift == 2 {
+        forecastRoute(600, 660, 71, 3, 6)
+        equip(3, 2)
+        equip(1, 2)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 2, 64)
+        patrol(1, 4, 38)
+    }
+    if n == 24 && shift == 1 {
+        forecastRoute(60, 0, 216, 3, 0)
+        equip(2, 2)
+        equip(1, 2)
+        equip(3, 1)
+        patrol(0, 3, 37)
+        patrol(1, 3, 37)
+        patrol(0, 3, 38)
+    }
+    if n == 24 && shift == 2 {
+        forecastRoute(120, 0, 124, 4, 6)
+        equip(2, 1)
+        equip(3, 1)
+        equip(1, 1)
+        patrol(1, 4, 36)
+        patrol(4, 1, 35)
+        patrol(1, 3, 36)
+    }
+    if n == 25 && shift == 1 {
+        forecastRoute(300, 0, 70, 4, 10)
+        equip(1, 1)
+        equip(2, 2)
+        patrol(4, 2, 35)
+        patrol(5, 3, 35)
+        patrol(2, 3, 51)
+    }
+    if n == 25 && shift == 2 {
+        forecastRoute(300, 0, 132, 5, 10)
+        equip(2, 2)
+        equip(1, 2)
+        equip(3, 1)
+        patrol(4, 2, 34)
+        patrol(5, 3, 36)
+        patrol(2, 3, 52)
+    }
+    if n == 26 && shift == 1 {
+        forecastRoute(300, 0, 153, 5, 0)
+        equip(1, 2)
+        equip(2, 1)
+        equip(1, 1)
+        patrol(0, 3, 46)
+        patrol(1, 4, 48)
+        patrol(0, 3, 48)
+    }
+    if n == 26 && shift == 2 {
+        forecastRoute(540, 600, 115, 2, 7)
+        equip(3, 2)
+        equip(1, 2)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 1, 64)
+        patrol(1, 4, 38)
+    }
+    if n == 27 && shift == 1 {
+        forecastRoute(240, 0, 90, 2, 11)
+        equip(1, 1)
+        equip(3, 1)
+        equip(2, 1)
+        patrol(0, 4, 34)
+        patrol(3, 2, 52)
+        patrol(4, 2, 36)
+    }
+    if n == 27 && shift == 2 {
+        forecastRoute(360, 0, 116, 3, 10)
+        equip(1, 2)
+        equip(2, 1)
+        equip(1, 1)
+        patrol(4, 2, 30)
+        patrol(5, 4, 34)
+        patrol(2, 3, 46)
+    }
+    if n == 28 && shift == 1 {
+        forecastRoute(180, 0, 117, 3, 3)
+        equip(1, 2)
+        equip(3, 1)
+        patrol(1, 5, 37)
+        patrol(1, 5, 40)
+        patrol(3, 1, 51)
+    }
+    if n == 28 && shift == 2 {
+        forecastRoute(240, 0, 104, 4, 6)
+        equip(1, 1)
+        equip(3, 1)
+        equip(2, 1)
+        patrol(1, 5, 45)
+        patrol(4, 1, 44)
+        patrol(1, 4, 38)
+    }
+    if n == 29 && shift == 1 {
+        forecastRoute(360, 0, 121, 4, 1)
+        equip(1, 1)
+        equip(3, 1)
+        equip(3, 1)
+        patrol(1, 5, 44)
+        patrol(2, 2, 60)
+        patrol(1, 4, 43)
+    }
+    if n == 29 && shift == 2 {
+        forecastRoute(120, 0, 120, 5, 14)
+        equip(1, 2)
+        equip(3, 1)
+        patrol(3, 1, 52)
+        patrol(4, 2, 45)
+        patrol(1, 4, 39)
+        patrol(3, 1, 59)
+    }
+    if n == 30 && shift == 1 {
+        forecastRoute(60, 0, 193, 5, 4)
+        equip(1, 2)
+        equip(2, 1)
+        equip(3, 2)
+        patrol(0, 5, 37)
+        patrol(2, 3, 50)
+        patrol(1, 4, 39)
+    }
+    if n == 30 && shift == 2 {
+        forecastRoute(540, 600, 71, 2, 13)
+        equip(3, 2)
+        equip(1, 2)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 1, 64)
+        patrol(5, 4, 38)
+    }
+    if n == 31 && shift == 1 {
+        forecastRoute(360, 0, 129, 2, 2)
+        equip(1, 1)
+        equip(3, 1)
+        equip(2, 1)
+        patrol(2, 3, 45)
+        patrol(0, 4, 29)
+        patrol(2, 2, 42)
+    }
+    if n == 31 && shift == 2 {
+        forecastRoute(360, 0, 169, 3, 17)
+        equip(2, 3)
+        equip(1, 3)
+        equip(3, 2)
+        patrol(0, 5, 34)
+        patrol(5, 4, 39)
+        patrol(2, 3, 52)
+        patrol(4, 2, 34)
+    }
+    if n == 31 && shift == 3 {
+        forecastRoute(60, 0, 120, 4, 19)
+        equip(1, 2)
+        equip(3, 2)
+        equip(2, 1)
+        patrol(0, 3, 25)
+        patrol(4, 2, 24)
+        patrol(2, 2, 40)
+        patrol(4, 2, 29)
+        patrol(3, 1, 39)
+    }
+    if n == 32 && shift == 1 {
+        forecastRoute(240, 0, 195, 3, 11)
+        equip(1, 3)
+        equip(2, 2)
+        equip(3, 1)
+        patrol(0, 4, 32)
+        patrol(3, 2, 49)
+        patrol(4, 2, 37)
+    }
+    if n == 32 && shift == 2 {
+        forecastRoute(120, 0, 128, 4, 6)
+        equip(1, 1)
+        equip(3, 1)
+        equip(2, 1)
+        patrol(1, 5, 30)
+        patrol(4, 1, 33)
+        patrol(1, 4, 33)
+    }
+    if n == 32 && shift == 3 {
+        forecastRoute(420, 480, 79, 5, 6)
+        equip(1, 3)
+        equip(2, 2)
+        equip(3, 1)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 1, 64)
+        patrol(5, 5, 38)
+    }
+    if n == 33 && shift == 1 {
+        forecastRoute(120, 0, 134, 4, 8)
+        equip(1, 1)
+        equip(3, 1)
+        equip(3, 1)
+        patrol(4, 1, 28)
+        patrol(2, 3, 42)
+        patrol(4, 1, 31)
+    }
+    if n == 33 && shift == 2 {
+        forecastRoute(120, 0, 254, 5, 16)
+        equip(1, 3)
+        equip(2, 2)
+        equip(3, 1)
+        patrol(4, 1, 36)
+        patrol(2, 3, 50)
+        patrol(3, 1, 45)
+        patrol(4, 1, 30)
+    }
+    if n == 33 && shift == 3 {
+        forecastRoute(240, 0, 149, 2, 11)
+        equip(1, 1)
+        equip(3, 1)
+        equip(2, 1)
+        patrol(0, 4, 18)
+        patrol(3, 2, 37)
+        patrol(4, 2, 25)
+    }
+    if n == 34 && shift == 1 {
+        forecastRoute(300, 0, 234, 5, 14)
+        equip(1, 2)
+        equip(2, 1)
+        equip(3, 2)
+        patrol(3, 1, 45)
+        patrol(4, 2, 37)
+        patrol(1, 4, 33)
+        patrol(3, 1, 51)
+    }
+    if n == 34 && shift == 2 {
+        forecastRoute(120, 0, 88, 2, 19)
+        equip(1, 1)
+        equip(3, 1)
+        equip(3, 1)
+        patrol(0, 3, 32)
+        patrol(4, 2, 31)
+        patrol(2, 2, 44)
+        patrol(4, 2, 33)
+        patrol(3, 1, 50)
+    }
+    if n == 34 && shift == 3 {
+        forecastRoute(540, 600, 130, 3, 14)
+        equip(1, 3)
+        equip(2, 2)
+        equip(3, 1)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 1, 64)
+        patrol(5, 5, 38)
+    }
+    if n == 35 && shift == 1 {
+        forecastRoute(360, 0, 226, 2, 0)
+        equip(2, 2)
+        equip(3, 2)
+        equip(1, 2)
+        patrol(0, 3, 33)
+        patrol(1, 4, 30)
+        patrol(0, 3, 30)
+    }
+    if n == 35 && shift == 2 {
+        forecastRoute(120, 0, 128, 3, 12)
+        equip(1, 2)
+        equip(2, 1)
+        equip(3, 2)
+        patrol(1, 4, 23)
+        patrol(5, 3, 27)
+        patrol(4, 3, 24)
+    }
+    if n == 35 && shift == 3 {
+        forecastRoute(360, 0, 152, 4, 16)
+        equip(1, 1)
+        equip(3, 1)
+        equip(3, 1)
+        patrol(4, 1, 27)
+        patrol(2, 3, 39)
+        patrol(3, 1, 45)
+        patrol(4, 1, 24)
+    }
+    if n == 36 && shift == 1 {
+        forecastRoute(120, 0, 210, 3, 3)
+        equip(2, 2)
+        equip(1, 2)
+        equip(3, 1)
+        patrol(1, 5, 36)
+        patrol(1, 5, 32)
+        patrol(3, 1, 49)
+    }
+    if n == 36 && shift == 2 {
+        forecastRoute(360, 0, 185, 4, 6)
+        equip(2, 2)
+        equip(3, 2)
+        equip(1, 2)
+        patrol(1, 5, 26)
+        patrol(4, 1, 25)
+        patrol(1, 4, 26)
+    }
+    if n == 36 && shift == 3 {
+        forecastRoute(300, 0, 177, 5, 6)
+        equip(1, 2)
+        equip(2, 1)
+        equip(3, 2)
+        patrol(1, 5, 25)
+        patrol(4, 1, 29)
+        patrol(1, 4, 28)
+    }
+    if n == 37 && shift == 1 {
+        forecastRoute(60, 0, 279, 4, 0)
+        equip(1, 2)
+        equip(3, 2)
+        equip(2, 1)
+        patrol(0, 3, 34)
+        patrol(1, 4, 35)
+        patrol(0, 3, 33)
+    }
+    if n == 37 && shift == 2 {
+        forecastRoute(60, 0, 214, 5, 8)
+        equip(2, 2)
+        equip(1, 2)
+        equip(3, 1)
+        patrol(4, 1, 29)
+        patrol(2, 3, 39)
+        patrol(4, 1, 26)
+    }
+    if n == 37 && shift == 3 {
+        forecastRoute(480, 540, 157, 2, 19)
+        equip(1, 3)
+        equip(2, 2)
+        equip(3, 1)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 2, 64)
+        patrol(1, 5, 38)
+    }
+    if n == 38 && shift == 1 {
+        forecastRoute(360, 0, 327, 5, 3)
+        equip(2, 3)
+        equip(1, 3)
+        equip(3, 2)
+        patrol(1, 5, 36)
+        patrol(1, 5, 38)
+        patrol(3, 1, 52)
+    }
+    if n == 38 && shift == 2 {
+        forecastRoute(120, 0, 170, 2, 14)
+        equip(1, 2)
+        equip(3, 2)
+        equip(2, 1)
+        patrol(3, 1, 45)
+        patrol(4, 2, 29)
+        patrol(1, 4, 34)
+        patrol(3, 1, 45)
+    }
+    if n == 38 && shift == 3 {
+        forecastRoute(120, 0, 169, 3, 11)
+        equip(2, 2)
+        equip(1, 2)
+        equip(3, 1)
+        patrol(0, 4, 24)
+        patrol(3, 2, 35)
+        patrol(4, 2, 23)
+    }
+    if n == 39 && shift == 1 {
+        forecastRoute(180, 0, 72, 2, 15)
+        equip(1, 1)
+        equip(3, 1)
+        equip(2, 1)
+        patrol(5, 4, 36)
+        patrol(4, 3, 31)
+        patrol(0, 4, 36)
+    }
+    if n == 39 && shift == 2 {
+        forecastRoute(120, 0, 275, 3, 7)
+        equip(2, 3)
+        equip(1, 3)
+        equip(3, 2)
+        patrol(2, 2, 47)
+        patrol(5, 5, 27)
+        patrol(3, 1, 46)
+    }
+    if n == 39 && shift == 3 {
+        forecastRoute(240, 0, 88, 4, 17)
+        equip(1, 2)
+        equip(3, 2)
+        equip(2, 1)
+        patrol(0, 5, 23)
+        patrol(5, 4, 26)
+        patrol(2, 3, 43)
+        patrol(4, 2, 29)
+    }
+    if n == 40 && shift == 1 {
+        forecastRoute(300, 0, 260, 3, 2)
+        equip(1, 3)
+        equip(2, 2)
+        equip(3, 1)
+        patrol(2, 3, 53)
+        patrol(0, 4, 36)
+        patrol(2, 2, 52)
+    }
+    if n == 40 && shift == 2 {
+        forecastRoute(300, 0, 206, 4, 14)
+        equip(1, 1)
+        equip(3, 1)
+        equip(2, 1)
+        patrol(3, 1, 43)
+        patrol(4, 2, 23)
+        patrol(1, 4, 26)
+        patrol(3, 1, 44)
+    }
+    if n == 40 && shift == 3 {
+        forecastRoute(420, 480, 159, 5, 7)
+        equip(1, 3)
+        equip(2, 2)
+        equip(3, 1)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 1, 64)
+        patrol(0, 5, 38)
+    }
+    if n == 41 && shift == 1 {
+        forecastRoute(240, 0, 232, 4, 8)
+        equip(1, 2)
+        equip(3, 2)
+        equip(2, 1)
+        patrol(4, 1, 34)
+        patrol(2, 3, 50)
+        patrol(4, 1, 32)
+    }
+    if n == 41 && shift == 2 {
+        forecastRoute(240, 0, 230, 5, 19)
+        equip(2, 2)
+        equip(1, 1)
+        equip(1, 3)
+        patrol(0, 3, 17)
+        patrol(4, 2, 16)
+        patrol(2, 2, 32)
+        patrol(4, 2, 22)
+        patrol(3, 1, 30)
+    }
+    if n == 41 && shift == 3 {
+        forecastRoute(480, 540, 165, 2, 11)
+        equip(3, 2)
+        equip(1, 3)
+        equip(2, 2)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 2, 64)
+        patrol(1, 6, 38)
+    }
+    if n == 42 && shift == 1 {
+        forecastRoute(120, 0, 379, 5, 4)
+        equip(2, 3)
+        equip(1, 3)
+        equip(3, 2)
+        patrol(0, 5, 22)
+        patrol(2, 3, 39)
+        patrol(1, 4, 24)
+    }
+    if n == 42 && shift == 2 {
+        forecastRoute(300, 0, 161, 2, 18)
+        equip(1, 2)
+        equip(3, 2)
+        equip(2, 1)
+        patrol(2, 2, 36)
+        patrol(5, 5, 22)
+        patrol(4, 2, 24)
+        patrol(3, 1, 37)
+    }
+    if n == 42 && shift == 3 {
+        forecastRoute(120, 0, 234, 3, 11)
+        equip(2, 2)
+        equip(1, 1)
+        equip(1, 3)
+        patrol(0, 4, 28)
+        patrol(3, 2, 40)
+        patrol(4, 2, 22)
+    }
+    if n == 43 && shift == 1 {
+        forecastRoute(360, 0, 116, 2, 15)
+        equip(1, 1)
+        equip(3, 2)
+        equip(3, 3)
+        patrol(5, 4, 35)
+        patrol(4, 3, 35)
+        patrol(0, 4, 30)
+    }
+    if n == 43 && shift == 2 {
+        forecastRoute(60, 0, 173, 3, 19)
+        equip(2, 3)
+        equip(1, 3)
+        equip(3, 2)
+        patrol(0, 3, 20)
+        patrol(4, 2, 21)
+        patrol(2, 2, 39)
+        patrol(4, 2, 22)
+        patrol(3, 1, 37)
+    }
+    if n == 43 && shift == 3 {
+        forecastRoute(600, 660, 149, 4, 12)
+        equip(3, 2)
+        equip(1, 3)
+        equip(2, 2)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 2, 64)
+        patrol(0, 6, 38)
+    }
+    if n == 44 && shift == 1 {
+        forecastRoute(180, 0, 112, 3, 18)
+        equip(1, 3)
+        equip(2, 2)
+        equip(3, 1)
+        patrol(2, 2, 37)
+        patrol(5, 5, 27)
+        patrol(4, 2, 26)
+        patrol(3, 1, 37)
+    }
+    if n == 44 && shift == 2 {
+        forecastRoute(120, 0, 161, 4, 16)
+        equip(1, 1)
+        equip(3, 2)
+        equip(3, 3)
+        patrol(4, 1, 18)
+        patrol(2, 3, 38)
+        patrol(3, 1, 39)
+        patrol(4, 1, 24)
+    }
+    if n == 44 && shift == 3 {
+        forecastRoute(60, 0, 120, 5, 10)
+        equip(2, 3)
+        equip(1, 3)
+        equip(3, 2)
+        patrol(4, 2, 23)
+        patrol(5, 4, 28)
+        patrol(2, 3, 40)
+    }
+    if n == 45 && shift == 1 {
+        forecastRoute(360, 0, 267, 4, 14)
+        equip(3, 3)
+        equip(2, 2)
+        equip(1, 1)
+        patrol(3, 1, 44)
+        patrol(4, 2, 34)
+        patrol(1, 4, 35)
+        patrol(3, 1, 44)
+    }
+    if n == 45 && shift == 2 {
+        forecastRoute(300, 0, 210, 5, 6)
+        equip(1, 3)
+        equip(2, 2)
+        equip(3, 1)
+        patrol(1, 5, 29)
+        patrol(4, 1, 28)
+        patrol(1, 4, 28)
+    }
+    if n == 45 && shift == 3 {
+        forecastRoute(480, 540, 161, 2, 12)
+        equip(3, 2)
+        equip(1, 3)
+        equip(2, 2)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 2, 64)
+        patrol(1, 6, 38)
+    }
+    if n == 46 && shift == 1 {
+        forecastRoute(240, 0, 218, 5, 2)
+        equip(1, 2)
+        equip(2, 3)
+        equip(3, 2)
+        patrol(2, 3, 44)
+        patrol(0, 4, 29)
+        patrol(2, 2, 41)
+    }
+    if n == 46 && shift == 2 {
+        forecastRoute(240, 0, 242, 2, 6)
+        equip(3, 3)
+        equip(2, 2)
+        equip(1, 1)
+        patrol(1, 5, 23)
+        patrol(4, 1, 20)
+        patrol(1, 4, 24)
+    }
+    if n == 46 && shift == 3 {
+        forecastRoute(540, 600, 118, 3, 12)
+        equip(3, 2)
+        equip(1, 3)
+        equip(2, 2)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 1, 64)
+        patrol(0, 6, 38)
+    }
+    if n == 47 && shift == 1 {
+        forecastRoute(180, 0, 185, 2, 10)
+        equip(2, 2)
+        equip(3, 2)
+        equip(1, 2)
+        patrol(4, 2, 30)
+        patrol(5, 4, 33)
+        patrol(2, 3, 46)
+    }
+    if n == 47 && shift == 2 {
+        forecastRoute(60, 0, 212, 3, 13)
+        equip(1, 2)
+        equip(2, 3)
+        equip(3, 2)
+        patrol(0, 3, 25)
+        patrol(4, 1, 21)
+        patrol(2, 3, 36)
+        patrol(5, 5, 19)
+    }
+    if n == 47 && shift == 3 {
+        forecastRoute(180, 0, 189, 4, 16)
+        equip(3, 3)
+        equip(2, 2)
+        equip(1, 1)
+        patrol(4, 1, 18)
+        patrol(2, 3, 37)
+        patrol(3, 1, 34)
+        patrol(4, 1, 19)
+    }
+    if n == 48 && shift == 1 {
+        forecastRoute(180, 0, 153, 3, 9)
+        equip(2, 2)
+        equip(1, 1)
+        equip(1, 3)
+        patrol(3, 1, 43)
+        patrol(1, 6, 32)
+        patrol(5, 4, 26)
+    }
+    if n == 48 && shift == 2 {
+        forecastRoute(360, 0, 139, 4, 7)
+        equip(2, 2)
+        equip(3, 2)
+        equip(1, 2)
+        patrol(2, 2, 43)
+        patrol(5, 5, 25)
+        patrol(3, 1, 43)
+    }
+    if n == 48 && shift == 3 {
+        forecastRoute(420, 480, 104, 5, 13)
+        equip(3, 2)
+        equip(1, 3)
+        equip(2, 2)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 1, 64)
+        patrol(5, 6, 38)
+    }
+    if n == 49 && shift == 1 {
+        forecastRoute(180, 0, 242, 4, 16)
+        equip(1, 2)
+        equip(3, 2)
+        equip(2, 1)
+        patrol(4, 1, 24)
+        patrol(2, 3, 37)
+        patrol(3, 1, 41)
+        patrol(4, 1, 26)
+    }
+    if n == 49 && shift == 2 {
+        forecastRoute(300, 0, 309, 5, 16)
+        equip(2, 2)
+        equip(1, 1)
+        equip(1, 3)
+        patrol(4, 1, 25)
+        patrol(2, 3, 38)
+        patrol(3, 1, 33)
+        patrol(4, 1, 26)
+    }
+    if n == 49 && shift == 3 {
+        forecastRoute(480, 540, 189, 2, 7)
+        equip(3, 2)
+        equip(1, 3)
+        equip(2, 2)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 2, 64)
+        patrol(0, 6, 38)
+    }
+    if n == 50 && shift == 1 {
+        forecastRoute(120, 0, 501, 5, 1)
+        equip(2, 3)
+        equip(1, 3)
+        equip(3, 2)
+        patrol(1, 5, 23)
+        patrol(2, 2, 41)
+        patrol(1, 4, 26)
+    }
+    if n == 50 && shift == 2 {
+        forecastRoute(60, 0, 193, 2, 13)
+        equip(1, 2)
+        equip(3, 2)
+        equip(2, 1)
+        patrol(0, 3, 20)
+        patrol(4, 1, 20)
+        patrol(2, 3, 31)
+        patrol(5, 5, 17)
+    }
+    if n == 50 && shift == 3 {
+        forecastRoute(540, 600, 197, 3, 9)
+        equip(3, 2)
+        equip(1, 3)
+        equip(2, 2)
+        patrol(0, 3, 32)
+        patrol(1, 3, 28)
+        attack = stormTime + 18
+        patrol(4, 1, 64)
+        patrol(1, 6, 38)
+    }
+}
+
+// A scout is a separate VM. It runs the very same deployments, weather
+// changes, weapons, returns and mail recovery as the player's watch.
+buffer scoutPad: int[3]
+
+state scoutCrew = -1
+state scoutTo = -1
+
+pub fn dispatchTrials(fixed: bool) -> int {
+    let shifts = stormTime > 0 ? postCount * 10 : 1
+    let layouts = fixed ? 1 : postCount == 1 ? 10 : postCount == 2 ? 100 : 1000
+    return layouts * shifts
+}
+
+pub fn dispatchTry(rank: int, a: int, b: int, c: int) -> bool {
+    let fixed = a >= 0
+    let limit = dispatchTrials(fixed)
+    if delivery < 1 || rank < 0 || rank >= limit {
+        return false
+    }
+    restock()
+    var code = (rank * 2377 + 37) % limit
+    for i in 0..postCount {
+        let p = fixed ? (i == 0 ? a : i == 1 ? b : c) : code % 10
+        if !fixed {
+            code /= 10
+        }
+        if !dispatchAllowed(p) || post[p].kind != 0 {
+            return false
+        }
+        scoutPad[i] = p
+        dispatchChoose(i)
+        dispatchPlace(p)
+    }
+    scoutCrew = -1
+    scoutTo = -1
+    if stormTime > 0 {
+        scoutTo = code % 10
+        scoutCrew = code / 10
+        if post[scoutTo].x < 8.0 {
+            return false
+        }
+    }
+    if !dispatchStart() {
+        return false
+    }
+    dispatchAdvance(7200)
+    if handover {
+        if !dispatchChoose(scoutCrew) || !dispatchPlace(scoutTo) {
+            return false
+        }
+        dispatchAdvance(7200)
+    }
+    if phase == 3 {
+        for j in 0..8 {
+            dispatchRecover(j)
+        }
+    }
+    return phase == 2
+}
+
+pub fn dispatchReach() -> real {
+    return reach(dispatchCrew[crewChoice].kind, dispatchCrew[crewChoice].stars)
+}
+
+// The long winter. Waves have no end and a seed decides the road, every
+// raider and the relics on offer. Weapons and carriers use the same ticks as
+// the six classic waves. Only the raiders and the prizes are new.
+const RELICS = 8
+
+rng winterDraw = xorshift32(1)
+rng winterGift = xorshift32(1)
+
+buffer relic: int[RELICS]
+buffer relicOffer: int[3]
+buffer raiderNext: int[40]
+
+field raider[36] { bear: bool }
+
+state winterLong = false
+state winterSeed = 1
+state winterRoad = 1
+state winterTwist = 0
+state winterPoints = 0
+state winterGap = 0
+state winterUntil = 0
+state winterCount = 0
+state winterDealt = 0
+state winterHome = 0
+state winterRolls = 0
+state winterBuilt = 0
+
+fn draw(n: int) -> int = (winterDraw.next() >>> 1) % n
+
+pub fn openWinter(seed: int) {
+    init()
+    winterLong = true
+    winterSeed = max(1, seed)
+    winterDraw.seed(winterSeed * 48271 | 1)
+    repeat 5 {
+        winterDraw.next()
+    }
+    winterRoad = 1 + draw(50)
+    dispatchRoad(winterRoad)
+    winter = false
+    bridgeX, bridgeY = -1, -1
+    winterPoints, winterHome = 0, 0
+    winterBuilt = 0
+    each r in raider {
+        r.bear = false
+    }
+    for i in 0..RELICS {
+        relic[i] = 0
+    }
+    winterDeal()
+}
+
+// 0 wolves, 1 foxes, 2 bears, 3 a chief, 4 snow foxes, 5 ice bears.
+fn twistOf(n: int) -> int {
+    if n % 5 == 0 {
+        return 3
+    }
+    if n < 3 {
+        return n - 1
+    }
+    return draw(n > 6 ? 6 : 5) == 3 ? 0 : (winterDraw.next() >>> 1) % (n > 6 ? 6 : 5)
+}
+
+fn winterDeal() {
+    let n = wave + 1
+    winterDraw.seed((winterSeed ^ n * 7919) | 1)
+    repeat 3 {
+        winterDraw.next()
+    }
+    winterTwist = twistOf(n)
+    if winterTwist == 3 && n % 5 != 0 {
+        winterTwist = 0
+    }
+    winterCount = min(30, 7 + 2 * n + (winterTwist == 1 ? 3 : 0) -
+            (winterTwist == 2 ? 2 : 0))
+    for i in 0..winterCount {
+        let roll = draw(100)
+        var kind = roll < 46 ? 0 : roll < 74 ? 1 : 2
+        if n == 1 {
+            kind = roll < 80 ? 0 : 1
+        }
+        if winterTwist == 1 && roll < 70 {
+            kind = 1
+        }
+        if winterTwist == 2 && roll < 55 {
+            kind = 2
+        }
+        if winterTwist == 4 && i % 5 == 3 {
+            kind = 4
+        }
+        if winterTwist == 5 && i % 3 == 1 {
+            kind = 5
+        }
+        if winterTwist == 3 && i == winterCount - 1 {
+            kind = 3
+        }
+        raiderNext[i] = kind
+    }
+    winterDealt = 0
+    winterGap = max(17, 50 - 3 * n)
+}
+
+// The number of raiders in one wave, for the medals of a daily run.
+pub fn winterMuster(n: int) -> int {
+    let now = wave
+    wave = n - 1
+    winterDeal()
+    let count = winterCount
+    wave = now
+    winterDeal()
+    return count
+}
+
+pub fn winterLife(n: int) -> int = 16 + n * 9 + n * n * 5 + n * n * n / 6
+
+fn winterSpawn() {
+    each t in thief {
+        if t.life >= 1 {
+            continue
+        }
+        let kind = raiderNext[winterDealt]
+        let strength = winterLife(wave)
+        t.life = kind == 3 ? strength * 7 : kind == 5 ? strength *
+            5 / 2 : kind == 2 ? strength * 2 :
+        kind == 1 || kind == 4 ? strength * 2 / 3 : strength
+        t.enemy = kind == 5 ? 2 : kind == 4 ? 1 : kind
+        if relic[7] > 0 && winterDealt % 5 == 0 {
+            t.life = max(1, t.life / (1 + relic[7]))
+        }
+        t.d = .0
+        t.parcels = 0
+        t.skater = false
+        t.hidden = kind == 4
+        if t.hidden {
+            t.d = stop[7].start
+        }
+        t.ice = 0
+        t.burn = 0
+        t.initial = t.life
+        t.speed = ((kind == 3 ? .79 : kind == 2 ||
+                    kind == 5 ? .95 : kind == 1 || kind == 4 ? 2.3 :
+                1.5) + .05 * real(min(wave, 14))) * (
+            relic[0] == 0 ? 1.0 : relic[0] == 1 ? .91 : .84)
+        raider[t.index].bear = kind == 5
+        winterDealt += 1
+        waiting -= 1
+        active += 1
+        winterUntil = winterGap
+        break
+    }
+}
+
+pub fn winterStart() -> bool {
+    if phase != 0 || !winterLong {
+        return false
+    }
+    phase = 1
+    wave += 1
+    waiting = winterCount
+    until = 1000000
+    winterUntil = 0
+    return true
+}
+
+fn winterSettle() {
+    if phase == 1 || phase == 3 || phase == -1 {
+        return
+    }
+    // Every letter at home pays again after every wave.
+    phase = 0
+    winterHome = letters
+    winterPoints += 25 * letters
+    coins += 4 + 2 * min(wave, 12) + 14 * relic[4]
+    winterRolls = 0
+    winterDeal()
+}
+
+fn hasten(kind: int, times: int) {
+    if times > 0 && elapsed % 4 == 0 {
+        each p in post {
+            if p.kind == kind && p.wait > 0 {
+                p.wait = max(0, p.wait - min(3, times))
+            }
+        }
+    }
+}
+
+pub fn winterTick() {
+    if phase != 1 {
+        return
+    }
+    winterUntil -= 1
+    if waiting > 0 && winterUntil <= 0 {
+        winterSpawn()
+    }
+    each t in thief {
+        if raider[t.index].bear {
+            t.ice = 0
+        }
+    }
+    hasten(1, relic[1])
+    hasten(2, relic[2])
+    hasten(3, relic[3])
+    let before = caught
+    tick()
+    winterPoints += 10 * (caught - before)
+    winterSettle()
+}
+
+pub fn winterRecover(i: int) -> bool {
+    let ok = recover(i)
+    if ok {
+        winterSettle()
+    }
+    return ok
+}
+
+pub fn winterBuild(kind: int) -> bool {
+    let ok = build(kind)
+    if ok {
+        winterBuilt += 1
+        coins += 12 * relic[5]
+    }
+    return ok
+}
+
+// Three different relics. A lost letter can be found only if one is lost.
+pub fn winterOffer() {
+    winterGift.seed((winterSeed ^ wave * 104729) + winterRolls * 31 | 1)
+    repeat 3 {
+        winterGift.next()
+    }
+    var count = 0
+    repeat 200 {
+        if count == 3 {
+            break
+        }
+        let k = (winterGift.next() >>> 1) % RELICS
+        if k == 6 && lost == 0 || k == 0 && relic[0] > 1 || k == 7 && relic[7] > 2 {
+            continue
+        }
+        var free = true
+        for i in 0..count {
+            if relicOffer[i] == k {
+                free = false
+            }
+        }
+        if free {
+            relicOffer[count] = k
+            count += 1
+        }
+    }
+    winterRolls += 1
+}
+
+pub fn winterReroll() -> bool {
+    if coins < 30 {
+        return false
+    }
+    coins -= 30
+    winterOffer()
+    return true
+}
+
+pub fn winterTake(slot: int) -> bool {
+    if slot < 0 || slot > 2 || phase != 0 {
+        return false
+    }
+    let k = relicOffer[slot]
+    if k == 6 {
+        if lost == 0 {
+            return false
+        }
+        lost -= 1
+        letters += 1
+    }
+    relic[k] += 1
+    return true
+}
+
+// How much of the road a tower on this plot can reach.
+fn cover(i: int, reachNow: real) -> int {
+    var total = 0
+    for leg in 1..9 {
+        let long = stop[leg].start - stop[leg - 1].start
+        var at = .0
+        while at < long {
+            let u = mix(stop[leg - 1].x, stop[leg].x, at / long)
+            let v = mix(stop[leg - 1].y, stop[leg].y, at / long)
+            if sqr(u - post[i].x) + sqr(v - post[i].y) < sqr(reachNow) {
+                total += 1
+            }
+            at += .5
+        }
+    }
+    return total
+}
+
+// A plain player: fill the plots that see the most road, then upgrade them.
+// care 0 buys archers only and never upgrades, 1 is steady play.
+pub fn winterShop(care: int) {
+    repeat 24 {
+        var best = -1
+        var worth = 0
+        var built = 0
+        each p in post {
+            if p.kind > 0 {
+                built += 1
+                continue
+            }
+            let c = cover(p.index, 2.8)
+            if c > worth {
+                worth = c
+                best = p.index
+            }
+        }
+        let kind = care == 0 ? 1 : built % 4 == 1 ? 2 : built % 4 == 3 ? 3 : 1
+        var step = -1
+        if care > 0 {
+            var top = 0
+            each p in post {
+                if p.kind > 0 && p.level < 3 {
+                    let c = cover(p.index, 2.8) * 10 / p.level
+                    if c > top {
+                        top = c
+                        step = p.index
+                    }
+                }
+            }
+        }
+        if built < 4 || step < 0 || built < 10 && winterRolls % 2 == 1 && best >= 0 {
+            if best < 0 || coins < price(kind) {
+                return
+            }
+            selected = best
+            winterBuild(kind)
+        } else {
+            selected = step
+            if !upgrade() {
+                return
+            }
+        }
+    }
+}
+
+pub fn winterRun(seed: int, waves: int, care: int) -> int {
+    openWinter(seed)
+    repeat waves {
+        if wave > 0 {
+            winterOffer()
+            winterTake(care == 0 ? 0 : relicOffer[0] == 5 ? 1 : 0)
+        }
+        winterShop(care)
+        winterStart()
+        repeat 40000 {
+            if phase == 3 || phase == 1 && loose > 0 && elapsed % 90 == 0 {
+                for i in 0..8 {
+                    if bag[i].count > 0 {
+                        winterRecover(i)
+                    }
+                }
+            }
+            if phase != 1 {
+                break
+            }
+            if elapsed % 60 == 0 {
+                winterShop(care)
+            }
+            winterTick()
+        }
+        if phase < 0 {
+            break
+        }
+    }
+    let result = winterPoints
+    return result
+}
+
+test "a steady player gets through the first long winter waves" {
+    let points = winterRun(2026, 5, 1)
+    assert phase == 0 && wave == 5 && letters > 0
+    assert points > 0 && letters + lost + stolen + loose == 8
+    assert winterRun(2026, 5, 1) == points
+}

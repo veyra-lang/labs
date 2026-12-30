@@ -1,5 +1,11 @@
-import { Reels } from './reels.mjs'
+import { campaign } from '../fable-campaign.mjs'
+import { Timeline } from '../../src/timeline.mjs'
+import { bellOrder, festivalBook, permit } from './festival.mjs'
+import { footprint, lantern, markers, padMark, watchman, nightFloor } from './watch.mjs'
+import { Reels, watchState } from './reels.mjs'
 import { cuttingRoom } from './cutting-room.mjs'
+import { nightShoot } from './shoot.mjs'
+import { projector } from './projector.mjs'
 import {
   circle,
   ellipse,
@@ -81,7 +87,13 @@ export default function make(app) {
     clock = 0,
     signature = ''
   const reels = new Reels(app.vm)
+  const shoot = nightShoot(app),
+    room = projector(app)
+  let printed = false
   const targets = []
+  const hold = new Timeline(app.vm, { steps: 1 })
+  let saved = null
+
   function spot(id, label, x, y, radius) {
     const button = document.createElement('button')
     button.className = 'spot'
@@ -128,13 +140,31 @@ export default function make(app) {
     () => 196,
     36,
   )
+  for (let i = 0; i < 2; i++)
+    spot(
+      'brass' + i,
+      () => (i ? 'Brass B' : 'Brass A'),
+      () => a['brass.x'][i],
+      () => a['brass.y'][i],
+      35,
+    )
+  spot(
+    'ticket',
+    () => 'Punch the red ticket',
+    () => read('permitX'),
+    () => read('permitY'),
+    34,
+  )
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const texture = surface(880, 480)
   for (let i = 0; i < 42000; i++) {
     texture.fillStyle = rand() < 0.52 ? '#fff5d416' : '#18150a19'
     texture.fillRect(rand() * 880, rand() * 480, 1 + rand() * 2.2, rand() * 1.7)
   }
   function reset() {
-    reels.reset(scene)
+    if (shoot) shoot.start()
+    else if (read('booking')) reels.premiere(read('booking'))
+    else reels.reset(scene)
     refresh()
   }
   function refresh() {
@@ -152,6 +182,9 @@ export default function make(app) {
       [1, () => 'Act I · The till'],
       [2, () => 'Act II · Records'],
       [3, () => 'Act III · The vault'],
+      [4, () => 'IV · Footsteps'],
+      [5, () => 'V · Double back'],
+      [6, () => 'VI · Night shift'],
     ],
     v => {
       scene = +v
@@ -167,12 +200,25 @@ export default function make(app) {
     sync()
   }
   function cut() {
+    if (shoot && read('won')) {
+      shoot.next()
+      return
+    }
+    if (shoot && (shoot.over || read('failed'))) {
+      if (!shoot.over) undo()
+      return
+    }
+    if (read('booking') && (read('won') || read('failed'))) {
+      $('restart').click()
+      return
+    }
     if (read('won')) {
-      scene = (scene % 3) + 1
+      scene = scene >= 4 ? (scene === 6 ? 1 : scene + 1) : (scene % 3) + 1
       scenes.value = scene
       reset()
     } else if (read('failed')) reset()
-    else if (read('courier') >= 0) undo()
+    else if (read('booking') && read('take') === e.stripCount() - 1) undo()
+    else if (read('courier') >= 0 || (scene >= 4 && scene <= 5 && read('take') > 0)) undo()
     else {
       reels.cut()
       frame = 0
@@ -200,15 +246,25 @@ export default function make(app) {
     }
   }
   function sync() {
+    const roll = read('booking'),
+      need = e.needPass()
     const n = read('take'),
       gates = read('gates'),
       tick = read('tick'),
       owner = read('owner')
+    const night = !!e.night(),
+      steps = read('stepCount'),
+      heard = read('heard')
     const arrived =
+      !night &&
       n < gates &&
       Math.hypot(a['actor.x'][n] - a['plate.x'][n], a['actor.y'][n] - a['plate.y'][n]) < 31
     const won = read('won'),
       failed = read('failed')
+    if (won && shoot && !printed) {
+      printed = true
+      shoot.printed()
+    }
     const meeting = read('meeting'),
       departing = read('departing')
     const late = departing >= 0 && tick > departing + 15
@@ -220,6 +276,12 @@ export default function make(app) {
     const armed = read('armed')
     const running = read('recording')
     const key = [
+      shoot?.over,
+      shoot?.heading,
+      roll,
+      need,
+      e.canSplice(),
+      read('badCue'),
       scene,
       n,
       arrived,
@@ -236,9 +298,15 @@ export default function make(app) {
       armed,
       running,
       tick > 0,
+      steps,
+      heard,
+      read('pursuit'),
+      !!read('suspicion'),
+      !!a['plate.open'][0],
     ].join()
     if (signature === key) return
     signature = key
+    if (roll && panel) place()
     let cue,
       description,
       target = '',
@@ -250,11 +318,59 @@ export default function make(app) {
         scene === 1
           ? 'The archive needs a courier from a past take.'
           : 'The courier carried the only diamond out.'
-      cutText = scene === 3 ? 'First act' : 'Next act'
+      cutText = scene === 3 || scene === 6 ? 'First act' : 'Next act'
+      if (night)
+        description =
+          scene === 4
+            ? 'The recorded steps opened the shutter.'
+            : scene === 5
+              ? 'You came home before the night watch.'
+              : 'Your courier slipped past the beam.'
     } else if (failed) {
       cue = 'Out of film'
       description = 'Undo this take or restart the act.'
       cutText = 'New run'
+      if (night) {
+        cue =
+          read('alarmAt') >= 0
+            ? 'Caught in the beam'
+            : read('sealedAway')
+              ? 'The shutter closed'
+              : 'Out of film'
+        description = n
+          ? 'Undo to try again. Undo twice to change the earlier take.'
+          : 'A replay can move the guard. Record your steps on brass.'
+      }
+    } else if (night && n === 0) {
+      const needed = e.suggested()
+      if (steps >= needed) {
+        cue = 'Footsteps ready. Cut the take.'
+        description = 'When you move, the guard will hear your recorded footsteps.'
+      } else {
+        const pad = roll ? e.nextBell() : read('lastBell') === 0 && e.audible() > 1 ? 1 : 0
+        target = 'brass' + pad
+        label = pad ? 'Step B' : 'Step A'
+        cue = steps ? 'Recorded ' + steps + '/' + needed + ' · ' + label : 'Record the footsteps'
+        description =
+          scene === 4
+            ? 'Step on A. The guard hears only the replay.'
+            : scene === 5
+              ? 'Walk A · B · A to hold the shutter for your return.'
+              : 'Walk A · B · A · B · A to cover the courier’s return.'
+      }
+    } else if (night && scene <= 5) {
+      const carry = owner === n
+      cue = carry
+        ? 'Take the gem home'
+        : heard
+          ? 'The guard heard the tape'
+          : 'Move with the recording'
+      description = carry
+        ? 'Choose Exit now, before the shutter closes.'
+        : 'Go for the gem while the guard checks the brass.'
+      target = carry ? 'exit' : 'diamond'
+      label = carry ? 'Exit' : 'Gem'
+      cutText = 'Retake'
     } else if (n < gates) {
       cue = arrived ? 'Plate held. Cut this take.' : 'Stand on plate ' + (n + 1)
       description = arrived
@@ -299,6 +415,35 @@ export default function make(app) {
       target = 'meeting'
       label = 'Pass gem'
     }
+    if (roll) {
+      cutText = 'Cut'
+      if (won || failed) {
+        cutText = shoot ? (won ? 'Next scene' : 'Undo take') : 'Retry'
+        if (read('badCue')) {
+          cue = 'Wrong footstep'
+          description = 'The brass order was ' + bellOrder(a.stepsList[roll - 1]) + '.'
+        }
+      } else if (need) {
+        target = 'ticket'
+        label = 'Ticket'
+        cue = 'Punch the red ticket'
+        description = e.backPass()
+          ? 'The exit needs your stamped return ticket.'
+          : 'Walk over the red ticket before your next stop.'
+      } else if (night && n === 0 && steps < e.suggested()) {
+        cue = (steps ? 'Next · ' : 'First · ') + label
+        description = 'Record ' + bellOrder(a.stepsList[roll - 1]) + '. Then cut.'
+      } else if (!night && n >= gates && !role && !relay) {
+        description = 'Your previous takes hold the doors. Take the gem.'
+      }
+    }
+    if (shoot && !tick && !n && !won && !failed) description = shoot.heading + '. ' + description
+    if (shoot?.over && !won) {
+      cue = 'No film left'
+      description = 'The camera has stopped.'
+    }
+    if (shoot && won)
+      description = shoot.over ? 'The rushes are in the can.' : 'The next set is being built.'
     if (!won && !failed && relay) {
       cutText = 'Retake'
       if (late && !handed) {
@@ -306,21 +451,44 @@ export default function make(app) {
         description = 'Retake and hand over the gem sooner.'
       }
     }
+    if (night && !won && !failed && read('suspicion')) {
+      cue = 'Step out of the beam!'
+      description = 'Move across the cone before the red circle fills.'
+    }
     $('viewReels').textContent = won || failed ? 'Review' : 'Reels'
     $('viewReels').classList.toggle('ready', !!won)
     $('cue').textContent = cue
     $('filmText').textContent = description
     cutBtn.textContent = cutText
-    cutBtn.disabled = !won && !failed && (!tick || (role && !returning) || handed)
+    cutBtn.disabled =
+      !won && !failed && (!tick || (role && !returning) || handed || (night && !n && !steps))
+    if (roll && !won && !failed) {
+      if (n === e.stripCount() - 1) {
+        cutText = 'Retake'
+        cutBtn.disabled = !tick || handed
+      } else cutBtn.disabled = !tick || !e.canSplice()
+      cutBtn.textContent = cutText
+    }
     go.dataset.target = target
-    go.textContent = label || 'Meet'
-    go.disabled = !target || !!won || !!failed || !!arrived || !!armed
+    go.textContent = label || (night ? 'Ready' : 'Meet')
+    go.disabled = !target || !!won || !!failed || (!need && !!arrived) || !!armed
     back.disabled = !!won || (!tick && !n)
     wait.disabled = !!won || !!failed || handed || !!returning
     wait.setAttribute('aria-pressed', String(!!running && !moving))
     c.style.cursor = won || failed || handed ? 'default' : 'crosshair'
     for (const [i, { button }] of targets.entries()) {
-      button.hidden = i < 3 ? i >= gates : i === 3 ? owner >= 0 : scene === 1
+      button.hidden =
+        i === 8
+          ? !need
+          : i < 3
+            ? night || i >= gates
+            : i === 3
+              ? owner >= 0
+              : i === 4
+                ? !e.handoff()
+                : i === 5
+                  ? scene === 1 || scene === 4 || (night && !n)
+                  : !night || n !== 0 || i - 6 >= e.audible()
       button.disabled = !!won || !!failed || handed
       button.classList.toggle('expected', button.id === target)
     }
@@ -340,14 +508,27 @@ export default function make(app) {
         +(keys.has('KeyS') || keys.has('ArrowDown')) - +(keys.has('KeyW') || keys.has('ArrowUp'))
       if (app.phone) [dx, dy] = [-dy, dx]
       if (dx || dy || read('moving')) clock += 0.21
+      if (shoot?.over || shoot?.between) continue
+      const before = read('tick'),
+        reel = read('take')
       reels.step(dx, dy)
+      if (shoot && (read('tick') !== before || read('take') !== reel)) shoot.frame()
     }
+    shoot?.tick(dt)
     sync()
+  }
+  if (shoot) {
+    document.body.classList.add('shoot')
+    shoot.open = () => {
+      shoot.cast()
+      reels.takes = [[]]
+      printed = false
+      refresh()
+    }
   }
   reset()
   function draw(t) {
     const { w, h, phone } = app
-    rect(g, 0, 0, w, h, '#171714')
     const n = read('take'),
       k = read('tick'),
       gate = read('gates')
@@ -372,17 +553,32 @@ export default function make(app) {
       phone !== panel.phone
     ) {
       panel = { x0, y0, scale, phone, stretch, zoom }
+      const k = app.scale
+      room.place((x, y) => [
+        (x0 + (phone ? y * stretch : x) * scale) * k,
+        (y0 + (phone ? 960 - x : y * stretch) * scale) * k,
+      ])
       place()
     }
+    const box = { x: x0, y: y0, w: ww, h: hh }
+    room.room(g, t, box, w, h)
+    g.save()
+    g.translate(room.shake.x, room.shake.y)
+    const roll = read('booking')
+    const night = !!e.night()
+    const guard = night ? watchState(read) : null
     const main = 'SECOND TAKE'
-    const top = y0 - head * 0.66
+    const top = y0 - head * 0.58
     const strip = y0 - Math.max(15, head * 0.215)
     const headingSize = phone ? (app.px < 355 ? 22 : 25) : 51
-    title(g, main, phone ? 20 : x0, top, Math.min(headingSize, head * 0.57), white)
+    title(g, main, phone ? 20 : x0, top, Math.min(headingSize, head * 0.5), white)
     const right = phone ? w - 23 : x0 + ww
     mono(
       g,
-      'TAKE ' + pad(n + 1) + ' / 05',
+      'TAKE ' +
+        pad(n + 1) +
+        ' / ' +
+        (read('booking') ? pad(e.stripCount()) : night ? (scene === 6 ? '03' : '02') : '05'),
       right,
       top - head * 0.16,
       phone ? 11 : 15,
@@ -400,6 +596,11 @@ export default function make(app) {
     )
     rect(g, x0, strip, ww, 3, '#554e3e')
     rect(g, x0, strip, ww * (1 - k / 720), 3, gold)
+    if (roll && (n < gate || n === e.stripCount() - 1)) {
+      const bookmark = x0 + ww * (1 - (n < gate ? e.crewLimit() : e.takeLimit()) / 720)
+      rect(g, bookmark - 1.6, strip - 7, 3.2, 17, '#91eac8')
+    }
+    if (night) markers(g, a, n ? 720 : k, x0, strip - 5, ww)
     if (read('meeting') >= 0) {
       const from = x0 + ww * (1 - read('departing') / 720)
       const to = x0 + ww * (1 - read('meeting') / 720)
@@ -478,26 +679,52 @@ export default function make(app) {
         '#42362115',
       )
     }
+    if (!night) room.tint(g, height, gate)
     g.drawImage(texture.canvas, 0, 0, 960, height)
+    if (!night) room.floor(g, t, height, stretch)
+    if (roll)
+      rect(
+        g,
+        0,
+        0,
+        960,
+        height,
+        ['#ec9a5316', '#377c8d41', '#4279721b', '#55105831', '#6740233a'][
+          Math.floor((roll - 1) / 10)
+        ],
+      )
+    if (night) {
+      nightFloor(g, scene, height, a['plate.open'][0])
+      room.floor(g, t, height, stretch)
+      lantern(g, e, guard, a['plate.wall'][0], stretch)
+      const gx = e.patrolPost()
+      circle(g, gx, 196 * stretch, 31 * zoom, null, '#ffe9a1a1', 2.4)
+      circle(g, gx, 196 * stretch, 26 * zoom, null, '#192e3791', 2)
+      for (let j = 0; j < e.audible(); j++) {
+        padMark(g, a['brass.x'][j], a['brass.y'][j] * stretch, j, guard.lastBell === j, zoom, phone)
+      }
+    }
     for (let i = 0; i < gate; i++) {
       const x = a['plate.x'][i],
         y = a['plate.y'][i] * stretch,
         bar = a['plate.wall'][i],
         gap = a['plate.gap'][i] * stretch,
         open = a['plate.open'][i]
-      g.setLineDash([6, 6])
-      line(
-        g,
-        [
-          [x, y],
-          [bar - 36, y],
-          [bar - 36, gap],
-          [bar, gap],
-        ],
-        '#514629',
-        2.4,
-      )
-      g.setLineDash([])
+      if (!night) {
+        g.setLineDash([6, 6])
+        line(
+          g,
+          [
+            [x, y],
+            [bar - 36, y],
+            [bar - 36, gap],
+            [bar, gap],
+          ],
+          '#514629',
+          2.4,
+        )
+        g.setLineDash([])
+      }
       for (const [a0, b0] of [
         [0, gap - 69 * stretch],
         [gap + 69 * stretch, height],
@@ -520,18 +747,22 @@ export default function make(app) {
           rect(g, bar - 8, y, 15, 4, ink)
         rect(g, bar - 2, gap - 70 * stretch, 4, 140 * stretch, ink)
         rect(g, bar - 14, gap - 14, 28, 28, ink, 3, gold, 2)
-        boardNumber(String(i + 1), bar, gap, 15, gold)
+        if (night) {
+          circle(g, bar, gap - 3, 6, null, gold, 2)
+          rect(g, bar - 8, gap - 2, 16, 10, gold, 2)
+        } else boardNumber(String(i + 1), bar, gap, 15, gold)
       } else {
         for (let y of [gap - 66 * stretch, gap + 66 * stretch])
           rect(g, bar - 14, y - 4, 28, 8, gold, 1, ink, 2)
       }
+      if (night) continue
       circle(g, x, y, 35 * zoom, open ? '#eee8cd' : ink, '#4d412d', 2)
       circle(g, x, y, 29 * zoom, open ? '#849075' : gold, ink, 2)
       boardNumber(String(i + 1), x, y, 21 * zoom, ink)
       if (!open && i === n) circle(g, x, y, 40 * zoom + Math.sin(t * 5) * 3, null, '#a47128', 2)
     }
     const owner = read('owner')
-    if (scene > 1) {
+    if (e.handoff()) {
       const x = read('meetX'),
         y = read('meetY') * stretch
       const at = read('meeting') >= 0 && k >= read('meeting') && k <= read('departing')
@@ -562,6 +793,9 @@ export default function make(app) {
         2.4,
       )
       g.restore()
+    }
+    if (roll) permit(g, app, stretch, zoom, phone, reduced ? 0 : t)
+    if (e.handoff() || scene === 5) {
       rect(g, 12, 196 * stretch - 40 * zoom, 82, 80 * zoom, '#b3c58f', 3, ink, 3)
       boardNumber('OUT', 53, 196 * stretch, 20 * zoom, ink)
     }
@@ -629,6 +863,25 @@ export default function make(app) {
       line(g, points, '#34445b9c', 2.3)
       g.setLineDash([])
     }
+    if (night) {
+      const frames = n ? 720 : k
+      for (let f = 7; f < frames; f += 7) {
+        const dx = a['film.x'][f] - a['film.x'][f - 7]
+        const dy = (a['film.y'][f] - a['film.y'][f - 7]) * stretch
+        if (Math.hypot(dx, dy) < 8) continue
+        const shift = f % 2 ? 7 : -7
+        const angle = Math.atan2(dy, dx)
+        footprint(
+          g,
+          a['film.x'][f] + shift * Math.sin(angle),
+          a['film.y'][f] * stretch - shift * Math.cos(angle),
+          angle + Math.PI * 0.5,
+          zoom * 0.85,
+          f < k ? '#143f45' : '#39475e73',
+        )
+      }
+      watchman(g, e, guard, k, stretch, zoom, reduced)
+    }
     if (read('moving'))
       circle(g, read('targetX'), read('targetY') * stretch, 13 * zoom, null, '#a63426', 3)
     for (let j = 0; j <= n; j++) {
@@ -638,7 +891,18 @@ export default function make(app) {
       if (phone) g.rotate(Math.PI / 2)
       const ghost = j !== n
       if (ghost) g.globalAlpha = 0.72
-      burglar(g, 0, 0, ghost ? '#a2cde1' : white, ghost ? k * 0.22 : clock, ghost)
+      let phase = ghost ? k * 0.22 : clock
+      if (night) {
+        const index = j * 720 + k - 1
+        if (
+          reduced ||
+          k < 2 ||
+          (a['film.x'][index] === a['film.x'][index - 1] &&
+            a['film.y'][index] === a['film.y'][index - 1])
+        )
+          phase = 0
+      }
+      burglar(g, 0, 0, ghost ? '#a2cde1' : white, phase, ghost)
       if (!ghost)
         shape(
           g,
@@ -660,7 +924,7 @@ export default function make(app) {
     }
     if (read('won') || read('failed')) {
       const passed = read('won')
-      const stamp = passed ? 'PRINT IT' : 'CUT'
+      const stamp = passed ? 'PRINT IT' : night && guard.alarmAt >= 0 ? 'SEEN' : 'CUT'
       g.save()
       g.translate(480, height / 2)
       g.scale(zoom, zoom)
@@ -672,8 +936,10 @@ export default function make(app) {
       g.restore()
     }
     g.restore()
+    room.print(g, t, box, phone)
+    g.restore()
   }
-  return {
+  const player = {
     draw,
     update,
     reset,
@@ -689,7 +955,7 @@ export default function make(app) {
       if (code === 'KeyZ') back.click()
       if (code === 'KeyQ') wait.click()
       if (code === 'KeyE') go.click()
-      if (code === 'KeyF') review.show()
+      if (code === 'KeyF' && !shoot) review.show()
     },
     press(p) {
       if (!panel) return
@@ -715,4 +981,28 @@ export default function make(app) {
           : 'default'
     },
   }
+
+  player.result = () => (shoot ? null : read('won') ? ['won'] : read('failed') ? ['lost'] : null)
+  if (shoot) return player
+  return campaign(
+    app,
+    player,
+    festivalBook(app, {
+      start(n) {
+        if (!saved) {
+          hold.save()
+          saved = reels.takes
+        }
+        reels.premiere(n)
+        refresh()
+      },
+      leave() {
+        hold.rewind()
+        reels.takes = saved
+        saved = null
+        refresh()
+      },
+      outcome: () => (review.active() ? 0 : e.printScore()),
+    }),
+  )
 }

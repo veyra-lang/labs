@@ -32,7 +32,7 @@ export function postcard(canvas, view, above, game, labels) {
   for (let i = 0; i < s.arches; i++) {
     const drawn = s.design & (1 << i)
     g.setLineDash(drawn ? [] : [7, 13])
-    g.strokeStyle = drawn ? hot : '#b5b4ab'
+    g.strokeStyle = drawn ? (game.api.lane(Math.floor(i / 4)) === 2 ? '#056b96' : hot) : '#b5b4ab'
     g.lineWidth = drawn ? 11 : 5
     g.beginPath()
     for (let j = 0; j <= 12; j++) {

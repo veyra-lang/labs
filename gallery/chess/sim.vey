@@ -1,4 +1,4 @@
-// The Brass File
+// Chess
 // a1 = 0, h8 = 63. White pieces are positive, black pieces negative.
 // A move contains a six-bit start, six-bit finish and optional promotion.
 const PAWN = 1
@@ -928,4 +928,199 @@ test "only the next move can capture en passant" {
     assert seek(4) && board[35] == -PAWN
     assert play(8, 16) == 0 && play(40, 32) == 0
     assert explain(36, 43) == 7
+}
+
+// A missed finish belongs to the exact position before a player's move.
+// This scan only explores checking moves. Its stack slots and reply list
+// are separate from the legal moves and the real game's score sheet.
+fn givesMate(m: int) -> bool {
+    push(m, 1)
+    let mate = attacker(royal(side), -side) >= 0 && generate(2, true) == 0
+    pop(m, 1)
+    return mate
+}
+
+pub fn missedMate(s: int, t: int, promo: int = 0) -> int {
+    guard result == 0 && s >= 0 && s < 64 && t >= 0 && t < 64 &&
+        (promo == 0 || (promo >= KNIGHT && promo <= QUEEN)) else {
+        return -1
+    }
+    let chosen = encode(s, t, promo)
+    var valid = false
+    for i in 0..legalCount {
+        if moves[i] == chosen {
+            valid = true
+            break
+        }
+    }
+    if !valid || givesMate(chosen) {
+        return -1
+    }
+    for i in 0..legalCount {
+        let move = moves[i]
+        if move != chosen && givesMate(move) {
+            return move
+        }
+    }
+    return -1
+}
+
+// Exercises run in a second instance. Exploring a variation never changes
+// the game being played. The original mistake is also a replayable move.
+state lessonPhase = -1
+state lessonSide = 1
+state lessonAnswer = -1
+state lessonMiss = -1
+state lessonTries = 0
+state lessonHints = 0
+state lessonReply = -1
+state lessonReplyKind = 0
+state lessonBlocked = 0
+state lessonCovered = 0
+state lessonClean = false
+state lessonViewed = false
+
+buffer lessonNet: int[64]
+
+pub fn openLesson(s: int, t: int, promo: int) -> bool {
+    guard ply == 0 && last == 0 && result == 0 else {
+        return false
+    }
+    let solution = missedMate(s, t, promo)
+    guard solution >= 0 else {
+        return false
+    }
+    lessonPhase = 0
+    lessonSide = side
+    lessonAnswer = solution
+    lessonMiss = encode(s, t, promo)
+    lessonTries = 0
+    lessonHints = 0
+    lessonReply = -1
+    lessonReplyKind = 0
+    lessonClean = false
+    lessonViewed = false
+    return true
+}
+
+pub fn retryLesson() -> bool {
+    guard lessonPhase >= 0 && seek(0) else {
+        return false
+    }
+    last = 0
+    lessonPhase = 0
+    lessonHints = 0
+    lessonReply = -1
+    lessonReplyKind = 0
+    return true
+}
+
+pub fn lessonClue() -> int {
+    if lessonPhase != 0 {
+        return -1
+    }
+    lessonHints = min(3, lessonHints + 1)
+    lessonViewed = true
+    if lessonHints == 1 {
+        return royal(-side)
+    }
+    if lessonHints == 2 {
+        return source(lessonAnswer)
+    }
+    return endSquare(lessonAnswer)
+}
+
+// -1 is an occupied escape square. A positive entry is one plus the
+// attacker's index after moving the king, so an uncovered ray counts.
+fn mapNet() {
+    lessonBlocked = 0
+    lessonCovered = 0
+    for i in 0..64 {
+        lessonNet[i] = 0
+    }
+    let owner = side
+    let king = royal(owner)
+    for d in 0..8 {
+        let t = next[king * 16 + d]
+        if t < 0 {
+            continue
+        }
+        if board[t] * owner > 0 {
+            lessonBlocked += 1
+            lessonNet[t] = -1
+        } else {
+            let m = encode(king, t, 0)
+            push(m, 3)
+            let defender = attacker(t, -owner)
+            pop(m, 3)
+            if defender >= 0 {
+                lessonNet[t] = defender + 1
+                lessonCovered += 1
+            }
+        }
+    }
+}
+
+fn exploreMove(s: int, t: int, promo: int, replay: bool) -> int {
+    guard lessonPhase == 0 else {
+        return 16
+    }
+    let code = play(s, t, promo)
+    if code != 0 {
+        return code
+    }
+    if replay {
+        lessonViewed = true
+    } else {
+        lessonTries += 1
+    }
+    if result == 1 {
+        lessonClean = lessonTries == 1 && lessonHints == 0 && !lessonViewed
+        lessonPhase = 3
+        mapNet()
+        return 0
+    }
+    lessonPhase = 1
+    if result != 0 {
+        return 0
+    }
+    // Prefer a concrete refutation. Take the checker, move the king,
+    // interpose or demonstrate one legal answer to a non-checking move.
+    var best = 0
+    for i in 0..legalCount {
+        let m = moves[i]
+        let rank = endSquare(m) == checked || ep >= 0 &&
+            abs(board[source(m)]) == PAWN &&
+            endSquare(m) == ep && checked == ep - 8 * side ? 4 :
+        abs(board[source(m)]) == KING ? 3 : checked >= 0 ? 2 : 1
+        if rank > best {
+            lessonReply = m
+            lessonReplyKind = rank
+            best = rank
+        }
+    }
+    return 0
+}
+
+pub fn lessonMove(s: int, t: int, promo: int =
+        0) -> int = exploreMove(s, t, promo, false)
+
+pub fn showMiss() -> bool {
+    guard retryLesson() else {
+        return false
+    }
+    return exploreMove(source(lessonMiss), endSquare(lessonMiss),
+        replacement(lessonMiss), true) == 0
+}
+
+pub fn showReply() -> bool {
+    guard lessonPhase == 1 && lessonReply >= 0 else {
+        return false
+    }
+    let m = lessonReply
+    if play(source(m), endSquare(m), replacement(m)) != 0 {
+        return false
+    }
+    lessonPhase = 2
+    return true
 }

@@ -1,5 +1,5 @@
 import * as R from '../../packages/engine/render/index.mjs'
-import { buildFloor, buildChalk } from './architecture.mjs'
+import { buildFloor, buildChalk, buildErase, centre } from './architecture.mjs'
 import { materials, id, stride } from './materials.mjs'
 import { fallback } from './fallback.mjs'
 
@@ -17,7 +17,8 @@ const architecture = `
   }`
 const fluorescent = `
   uniform sampler2D atlas;
-  uniform float t,phase;
+  uniform float t,phase,chase,pressure,studio;
+  uniform vec3 amber,red;
   varying vec2 uv0;
   varying vec3 point,finish;
   float bitAt(float code,float bit) {return mod(floor(code / bit),2.);}
@@ -40,6 +41,12 @@ const fluorescent = `
     if(phase>.5)roomTint=vec3(.79,1.,.975);
     if(phase>1.5)roomTint=vec3(1.05,.848,.765);
     if(phase>2.5)roomTint=vec3(.83,.916,1.08);
+    if(studio>.5) roomTint*=vec3(1.,.92,.8);
+    if(studio>1.5)roomTint*=vec3(.74,1.08,1.11);
+    if(studio>2.5)roomTint*=vec3(1.34,.83,1.2);
+    if(studio>3.5)roomTint=vec3(.79,.81,1.15);
+    if(studio>4.5)roomTint=vec3(1.02,.68,.59);
+    if(chase>.5) roomTint=vec3(.62,.85,.96);
     vec3 light=roomTint*(.81+.19*exposure);
     vec3 base=paint.rgb;
     if(material==${id.wall}.||material==${id.damaged}.){
@@ -70,9 +77,70 @@ const fluorescent = `
       if(material==${id.paint}.||material==${id.steel}.)exposure*=1.-.09*pow(edge,6.);
     }
     vec3 colour=base*exposure*light;
+    if(material==${id.static}.){
+      float y=floor(uv0.y*158.);
+      float tear=fract(sin(y*8.940+floor(t*8.))*728.281);
+      float band=1.-smoothstep(.0,.07,abs(uv0.y-fract(t*.103)));
+      colour=base*vec3(1.,.79,.67)+vec3(.08,.02,.03)*(band+.48*tear);
+    }else if(material==${id.ember}.||material==${id.gold}.||material==${id.splice}.){
+      colour=base*(1.41+.12*sin(t*2.7));
+    }else if(chase>.5){
+      float corridor=1.-smoothstep(.12,1.92,length(point.xz-cameraPosition.xz));
+      colour*=mix(.65,.94,reach);
+      colour+=vec3(.049,.112,.12)*pool*.49;
+      colour+=vec3(.22,.038,.019)*pressure*(1.-height*.6)*(.62+.38*corridor);
+    }
+    if(chase>.5){
+      vec3 a=point-amber;
+      vec3 r=point-red;
+      float gold=1.-smoothstep(.4,5.1,length(a));
+      float burnt=1.-smoothstep(.6,5.6,length(r));
+      colour+=vec3(.39,.178,.028)*gold*gold*(.72+.54*base.r);
+      colour+=vec3(.31,.019,.011)*burnt*burnt*(.86+.25*base.r);
+    }
     float haze=smoothstep(3.,22.,distanceToEye);
     colour=mix(colour,vec3(.18,.16,.09)*roomTint,haze*.72);
+    if(chase>.5)colour=mix(colour,vec3(.044,.075,.104),haze*.62);
     gl_FragColor=vec4(colour,1.);
+  }`
+// A tall figure that never comes into focus. It is only light and noise.
+const figure = `
+  varying vec2 uv0;
+  varying float far;
+  void main(){
+    uv0=uv;
+    vec4 eye=modelViewMatrix*vec4(position,1.);
+    far=-eye.z;
+    gl_Position=projectionMatrix*eye;
+  }`
+const shade = `
+  uniform float t,near;
+  varying vec2 uv0;
+  varying float far;
+  float hash(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
+  float bar(vec2 p,vec2 a,vec2 b,float r){
+    vec2 d=b-a;float k=clamp(dot(p-a,d)/dot(d,d),0.,1.);
+    return length(p-a-d*k)-r;
+  }
+  void main(){
+    vec2 p=(uv0-vec2(.5,0.))*vec2(1.,2.3);
+    float row=floor(uv0.y*90.);
+    p.x+=(hash(vec2(row,floor(t*14.)))-.5)*(.02+.05*near);
+    float sway=.02*sin(t*1.3);
+    float d=length((p-vec2(sway,2.03))*vec2(1.25,1.))-.125;
+    d=min(d,bar(p,vec2(sway,1.86),vec2(0.,1.02),.115-.03*p.y*.4));
+    d=min(d,bar(p,vec2(-.13,1.72),vec2(-.2-.02*sin(t),.82),.035));
+    d=min(d,bar(p,vec2(.13,1.72),vec2(.2+.02*sin(t*1.2),.78),.035));
+    d=min(d,bar(p,vec2(-.055,1.05),vec2(-.08,.03),.05));
+    d=min(d,bar(p,vec2(.055,1.05),vec2(.08,.03),.05));
+    float body=1.-smoothstep(-.012,.02,d);
+    float eyes=smoothstep(.028,.012,length((p-vec2(sway-.045,2.05))*vec2(1.,1.4)))
+      +smoothstep(.028,.012,length((p-vec2(sway+.045,2.05))*vec2(1.,1.4)));
+    float halo=(1.-smoothstep(0.,.2,d))*.4;
+    float alpha=max(body,halo);
+    if(alpha<.02)discard;
+    vec3 c=vec3(.012,.012,.02)+eyes*vec3(1.,.93,.74)*(1.1+.3*sin(t*9.));
+    gl_FragColor=vec4(c,max(alpha,eyes));
   }`
 const screenVertex = `
   varying vec2 uv0;
@@ -81,7 +149,7 @@ const screenVertex = `
 const playback = `
   varying vec2 uv0;
   uniform sampler2D footage;
-  uniform float t,noise,shift,fade;
+  uniform float t,noise,shift,fade,gloom,fright;
   float grain(vec2 p){
     vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
     q+=dot(q,q.yzx+33.33);
@@ -109,6 +177,10 @@ const playback = `
     colour+=noise*(scan+grit*.092+roll*.025)+shift*(damage*.22+grit*.2);
     colour=clamp((colour-.32)*(1.+.098*noise)+.32,0.,1.);
     colour*=1.-dist*(.56+.43*noise);
+    // A weak battery closes the picture and lets the light stutter.
+    float stutter=1.-gloom*(.22+.4*step(.86,grain(vec2(tick,7.))));
+    colour*=stutter*mix(1.,1.-smoothstep(.02,.24,dist),gloom*.82);
+    colour=mix(colour,vec3(.62,.05,.03)*(.4+dist*3.),fright*.5);
     colour=mix(colour,vec3(.94,1.,.9),fade);
     gl_FragColor=vec4(colour,1.);
   }
@@ -151,10 +223,18 @@ export function camera(app) {
     atlas: { value: atlas },
     t: { value: 0 },
     phase: { value: 0 },
+    studio: { value: 0 },
+    chase: { value: 0 },
+    pressure: { value: 0 },
+    amber: { value: new R.Vec3() },
+    red: { value: new R.Vec3() },
     footage: { value: target.texture },
     noise: { value: 1 },
     shift: { value: 0 },
     fade: { value: 0 },
+    gloom: { value: 0 },
+    fright: { value: 0 },
+    near: { value: 0 },
   }
   const mat = new R.Program({
     vertexShader: architecture,
@@ -178,17 +258,60 @@ export function camera(app) {
   plate.add(post)
   const floor = new R.Mesh(new R.Geometry(), mat),
     chalk = new R.Mesh(new R.Geometry(), mat)
-  scene.add(floor, chalk)
+  const erase = new R.Mesh(new R.Geometry(), mat)
+  scene.add(floor, chalk, erase)
+  const shape = R.plane(1.05, 2.42)
+  const ghost = new R.Mesh(
+    shape,
+    new R.Program({
+      vertexShader: figure,
+      fragmentShader: shade,
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      side: 'both',
+    }),
+  )
+  ghost.visible = false
+  scene.add(ghost)
+  function signal() {
+    erase.geometry.dispose()
+    const data = buildErase(app)
+    function spill(uniform, room) {
+      if (room < 0) uniform.value.set(0, -100, 0)
+      else {
+        const [x, z] = centre(room, get('size'))
+        uniform.value.set(x, 1.35, z)
+      }
+    }
+    const gold = get('gold')
+    spill(uniforms.amber, gold >= 0 && get('goldAt') < 0 && !app.e.burned(gold) ? gold : -1)
+    spill(uniforms.red, get('head') < 0 ? -1 : app.a['frames.room'][get('head')])
+    erase.visible = data.indices.length > 0
+    erase.geometry = geometry(data)
+    uniforms.chase.value = get('budget') > 0 ? 1 : 0
+    uniforms.pressure.value =
+      get('budget') > 0
+        ? Math.min(
+            1,
+            0.17 +
+              (0.63 * get('used')) / get('budget') +
+              (get('budget') - get('used') < 5 ? 0.19 : 0),
+          )
+        : 0
+  }
   function ink() {
     chalk.geometry.dispose()
-    chalk.visible = get('marks') > 0
+    chalk.visible = get('marks') > 0 || get('inkRoom') >= 0
     chalk.geometry = geometry(buildChalk(app))
   }
   function rebuild(open = false) {
     floor.geometry.dispose()
     floor.geometry = geometry(buildFloor(app, open))
     uniforms.phase.value = get('found')
+    uniforms.studio.value = Math.ceil(get('archive') / 10)
     ink()
+    signal()
   }
   function resize() {
     const w = app.px,
@@ -210,6 +333,15 @@ export function camera(app) {
     uniforms.noise.value = view.vhs ? 1 : 0
     uniforms.shift.value = view.shift
     uniforms.fade.value = view.fade
+    uniforms.gloom.value = view.gloom ?? 0
+    uniforms.fright.value = view.fright ?? 0
+    const at = view.ghost
+    ghost.visible = !!at
+    if (at) {
+      ghost.position.set(at.x, 1.21, at.z)
+      ghost.rotation.set(0, Math.atan2(view.x - at.x, view.z - at.z), 0)
+      uniforms.near.value = at.near
+    }
     renderer.setRenderTarget(target)
     renderer.render(scene, lens)
     renderer.setRenderTarget(null)
@@ -220,6 +352,7 @@ export function camera(app) {
     draw,
     resize,
     ink,
+    signal,
     rebuild,
   }
 }

@@ -624,7 +624,7 @@ export async function town(vm, arena) {
     } else if (kind === 5)
       h.block(x, roof - 0.092, z, sx + 0.025, 0.112, sz + 0.025, i % 2 ? 0xdd932f : 0x34304c)
   }
-  if (id === 0 || id === 2) {
+  if ((id === 0 || id === 2) && !vm.e.bottler()) {
     for (const side of [-1, 1]) {
       for (let j = 0; j < 16; j++)
         h.block(side * 20, 0.011, -22 + j * 2.9, 0.13, 0.022, 1.42, id === 2 ? 0x35bbd4 : 0xffb94d)
@@ -646,20 +646,37 @@ export async function town(vm, arena) {
     }
   }
   for (const side of [-1, 1]) {
-    const tag = ['FIZZ RIOT', 'LIME BAY', 'HOT POP', 'WAFFLE'][id]
+    if (vm.e.bottler() && side < 0) continue
+    const cash = vm.s.orderId && Math.sign(a.booth.z[5]) === side
+    const tag = vm.s.orderId
+      ? cash
+        ? 'CASH OUT'
+        : 'COUNTER RUN'
+      : vm.e.bottler()
+        ? 'LAST CALL'
+        : ['FIZZ RIOT', 'LIME BAY', 'HOT POP', 'WAFFLE'][id]
     display(
       root,
       tag,
-      0,
-      id === 1 ? 3.5 : 5.52,
-      side * 22.87,
+      cash ? a.booth.x[5] : 0,
+      cash ? 7.34 : id === 1 ? 3.5 : 5.52,
+      side * (vm.e.bottler() ? 14.87 : 22.87),
       10,
       2.53,
       side > 0 ? Math.PI : 0,
       id === 2 ? '#ff8fa9' : '#ffe66e',
       14,
     )
-    for (const j of [-1, 1]) h.block(4 * j, 2.64, side * 23.12, 0.22, 5.7, 0.32, dark)
+    for (const j of [-1, 1])
+      h.block(
+        4 * j + (cash ? a.booth.x[5] : 0),
+        cash ? 3.5 : 2.64,
+        side * (vm.e.bottler() ? 15.12 : 23.12),
+        0.22,
+        cash ? 7.6 : 5.7,
+        0.32,
+        dark,
+      )
   }
   props(vm, root, h, hot)
   horizon(id, h, hot, root)

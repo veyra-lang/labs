@@ -20,6 +20,7 @@ export function controls(canvas, c, action) {
   let fire = 0,
     touchBits = 0,
     look = null,
+    mouse = null,
     stick = null,
     relX = 0,
     relY = 0,
@@ -28,7 +29,7 @@ export function controls(canvas, c, action) {
   const active = () => c.phase === 'play' && !c.panel
   const pulse = bit => latch.set(bit, performance.now() + 65)
   const turn = (dx, dy, mult = 1) => {
-    const k = c.o.sensitivity * 0.000022 * mult * (input.keys & 16 ? 0.46 : 1)
+    const k = c.o.sensitivity * 0.000022 * mult * ((fire | touchBits) & 16 ? 0.46 : 1)
     input.yaw = (input.yaw + dx * k) % tau
     input.pitch = clamp(input.pitch - dy * k, -1.44, 1.44)
   }
@@ -47,7 +48,7 @@ export function controls(canvas, c, action) {
     holds.clear()
     latch.clear()
     fire = touchBits = 0
-    look = stick = null
+    look = stick = mouse = null
     relX = relY = 0
     input.keys = 0
     input.forward = 0
@@ -104,6 +105,7 @@ export function controls(canvas, c, action) {
     if (active()) e.preventDefault()
   })
   document.addEventListener('pointerlockchange', () => {
+    mouse = null
     if (!document.pointerLockElement && active() && !c.o.touch) action('pause')
   })
   window.addEventListener('blur', () => {
@@ -157,6 +159,7 @@ export function controls(canvas, c, action) {
       } else if (!look) look = { id: e.pointerId, x: e.clientX, y: e.clientY }
       return
     }
+    if (e.pointerType === 'mouse') mouse = { id: e.pointerId, x: e.clientX, y: e.clientY }
     if (e.button === 0) {
       fire |= 1
       pulse(1)
@@ -179,15 +182,29 @@ export function controls(canvas, c, action) {
       turn(e.clientX - look.x, e.clientY - look.y, 2.4)
       look.x = e.clientX
       look.y = e.clientY
-    } else if (
-      !c.o.touch &&
-      e.pointerType === 'mouse' &&
-      (document.pointerLockElement === canvas || e.buttons)
-    )
-      turn(e.movementX, e.movementY)
+    } else if (mouse?.id === e.pointerId && e.buttons && document.pointerLockElement !== canvas) {
+      // Visible drags use CSS coordinates. WebKit can report zero relative motion.
+      turn(e.clientX - mouse.x, e.clientY - mouse.y)
+      mouse.x = e.clientX
+      mouse.y = e.clientY
+    }
   }
   document.addEventListener('pointermove', drag)
+  // Under lock the cursor stays fixed. Consume just one stream of relative deltas.
+  document.addEventListener('mousemove', e => {
+    if (active() && !c.o.touch && document.pointerLockElement === canvas)
+      turn(e.movementX, e.movementY)
+  })
+  // Only the first button down and last button up generate pointerdown/up.
+  function buttons(e) {
+    if (!active() || c.o.touch || (!mouse && document.pointerLockElement !== canvas)) return
+    if (e.buttons & 1 && !(fire & 1)) pulse(1)
+    fire = (e.buttons & 1) | (e.buttons & 2 ? 16 : 0)
+  }
+  document.addEventListener('mousedown', buttons)
+  document.addEventListener('mouseup', buttons)
   function releaseButton(e) {
+    if (mouse?.id === e.pointerId) mouse = null
     if (e.pointerType === 'mouse' && !c.o.touch)
       fire = (e.buttons & 1 ? 1 : 0) | (e.buttons & 2 ? 16 : 0)
     if (holds.has(e.pointerId)) {

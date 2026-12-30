@@ -1,0 +1,303 @@
+// Last Call is a separate, optional encore to the five-wave match. It shares
+// the two seats, guns, clock, command queue and network counters with Waves.
+// scoreA counts broken seals, scoreB is the pressure left in this seal.
+// carrier owns the tap, charge measures its travel, fuse times the aperture.
+// active 0 sealed, 1 open, 2 swapping roles, 3 defeated.
+const BREAKS = 3
+const CORE_Z = -5.3
+const CORE_Y = 2.35
+const CORE_RADIUS = 1.18
+const RELEASE_TICKS = 75
+
+buffer washed: int[2]
+
+pub fn bottler() -> bool = mode == WAVES && wave == 6
+// Freeze the displayed time at the last hit while the pressure releases.
+pub fn sealTime() -> int =
+    bottler() && active == 3 ? clock - (RELEASE_TICKS - vent) : clock
+
+pub fn releasePose() -> real =
+    active == 3 ? sat(1.0 - real(vent) / real(RELEASE_TICKS)) : .0
+
+pub fn capZ() -> real = CORE_Z
+
+pub fn capY() -> real = CORE_Y
+
+pub fn capRadius() -> real = CORE_RADIUS
+
+pub fn capX() -> real {
+    let side = scoreA == 1 ? 1.0 : scoreA >= 2 ? -1.0 : .0
+    return side * (.8 + .54 * sin(real(sealTime()) * .029))
+}
+
+pub fn capMax() -> int = 288 + min(scoreA, 2) * 96 + difficulty * 64
+
+pub fn tapTime() -> int = 63 + difficulty * 9
+
+pub fn openTime() -> int = 390 - difficulty * 54
+
+pub fn padSite() -> int = 2 + min(scoreA, 2)
+
+pub fn atTap(i: int) -> bool =
+    bottler() && i >= 0 && i < 2 && i == carrier && player[i].alive &&
+    nearSite(i, padSite(), 1.72)
+
+pub fn venting() -> bool = atTap(carrier) && held(carrier, USE) && !held(carrier, FIRE)
+
+// A wave telegraphs its height, then sweeps the entire court. The warning,
+// the mesh and contact all use this clock in solo and in remote rooms.
+pub fn sweepHigh() -> bool = scoreA == 1 || (scoreA == 2 && vent % 2 == 1)
+
+pub fn sweepStart() -> int = 90 - difficulty * 13
+
+pub fn sweepRate() -> real = .128 + real(scoreA) * .015 + real(difficulty) * .022
+
+pub fn sweepZ() -> real = -4.7 + real(nextWave - sweepStart()) * sweepRate()
+
+pub fn sweepETA(i: int) -> int = int((player[i].z - sweepZ()) / sweepRate())
+
+// At 60 ticks per second a jump stays above the orange front for a little
+// over half a second. Show its color early and call for the jump later.
+pub fn sweepCue(i: int) -> int {
+    if !bottler() || active == 3 || i < 0 || i > 1 || !player[i].alive {
+        return 0
+    }
+    let eta = sweepETA(i)
+    if eta > 62 || eta < -3 {
+        return 0
+    }
+    if sweepHigh() {
+        return player[i].low ? 0 : 3
+    }
+    return eta > 26 ? 1 : player[i].y > .45 ? 0 : 2
+}
+
+fn bottleRoom() {
+    area = 0
+    beginTown(32, 32)
+    // The press sits behind a structural wall. The exposed cap protrudes
+    // from it, so a ray to the cap must still beat the first world hit.
+    box(-16, .0, -16, 32, 3.8, 1, 1)
+    box(-15, .0, -8, 30, 2.6, 2, 5)
+    box(-15, .0, -6, 30, .65, 1, 2, 3)
+    box(-16, .0, 15, 32, 4.2, 1, 1)
+    for k in 0..2 {
+        let side = k == 0 ? -1 : 1
+        let x = k == 0 ? -16 : 15
+        box(x, .0, -15, 1, 5.2, 30, 1, k)
+        let edgeX = k == 0 ? -15 : 12
+        box(edgeX, .0, -4, 3, 5.2, 6, 2, k)
+        box(edgeX, .0, 8, 3, 5.2, 7, 2, k)
+        box(edgeX, 4.8, 2, 3, .4, 6, 5)
+        crate(k == 0 ? -11 : 9, 6, 1.78, k)
+        crate(k == 0 ? -10 : 8, 12, 1.32, 1 - k)
+        pickup(real(side) * 8.0, .0, 2.0, k)
+        pickup(real(side) * 6.0, .0, 11.6, 1 - k)
+        prop(1, real(side) * 13.5, 5.2, -1.0, .0, 1.2, k)
+        prop(9, real(side) * 13.5, 5.2, 10.0, .0, 1.1, k)
+        setSite(k, real(side) * 2.45, .0, 11.0)
+        addSpawn(real(side) * 2.45, .0, 11.0, 0)
+    }
+    setSite(2, -3.2, .0, 4.8)
+    setSite(3, 3.2, .0, 4.8)
+    setSite(4, .0, .0, 1.4)
+    setSite(5, .0, .0, -3.5)
+    compressTown()
+}
+
+fn faceBottle(i: int) {
+    player[i].x = site[i].x
+    player[i].y = .0
+    player[i].z = site[i].z
+    player[i].yaw = atan2(capX() - player[i].x, player[i].z - CORE_Z)
+    player[i].pitch = atan2(CORE_Y - eye(i), player[i].z - CORE_Z)
+    controls[i].yaw = player[i].yaw
+    controls[i].pitch = player[i].pitch
+    player[i].protection = 30
+}
+
+pub fn beginBottler(level: int, seconds: int, seed: int) -> bool {
+    guard begin(0, WAVES, level, 5, seconds, seed) else {
+        return false
+    }
+    bottleRoom()
+    survey()
+    population = 2
+    wave = 6
+    goal = BREAKS
+    carrier = 1
+    scoreB = capMax()
+    nextWave = 0
+    for i in 0..ACTORS {
+        player[i].alive = false
+        if i < 2 {
+            washed[i] = -1
+            restore(i)
+        }
+    }
+    return true
+}
+
+fn pressHit(i: int, gun: int) -> bool {
+    if active != 1 || i == carrier || !player[i].alive || scoreB <= 0 {
+        return false
+    }
+    let pressure = gun == 6 ? 61 : points(gun)
+    let damage = min(pressure, scoreB)
+    player[i].tagged = 11
+    player[i].damage += damage
+    scoreB -= damage
+    return true
+}
+
+// Clip a projectile or a hitscan ray at the same circular valve face.
+// Returns a negative distance for a miss or an intervening world surface.
+fn capCast(x: real, y: real, z: real, dx: real, dy: real, dz: real, t: real) -> real {
+    if dz >= -.00001 || z <= CORE_Z {
+        return -1.0
+    }
+    let range = (CORE_Z - z) / dz
+    if range > t || sqr(x + dx * range - capX()) +
+        sqr(y + dy * range - CORE_Y) > sqr(CORE_RADIUS) {
+        return -1.0
+    }
+    return range
+}
+
+fn sodaSplash(i: int) {
+    if washed[i] == vent || !player[i].alive || player[i].protection > 0 {
+        return
+    }
+    let touching = abs(player[i].z - sweepZ()) <= .34
+    let feet = player[i].y
+    let middle = sweepHigh() ? 1.19 : .28
+    if !touching || feet > middle + .17 || feet + height(i) < middle - .17 {
+        return
+    }
+    washed[i] = vent
+    let amount = 30 + difficulty * 11 + scoreA * 3
+    let guardPts = min(player[i].shield, amount)
+    player[i].shield -= guardPts
+    player[i].hp -= amount - guardPts
+    player[i].hurt = 27
+    player[i].hitAge = 0
+    player[i].vz += 5.0
+    sign(2, i, i, amount)
+    if player[i].hp <= 0 {
+        defeat(i, i, CAN)
+    }
+}
+
+fn pressRules() {
+    if active == 3 {
+        vent -= 1
+        if vent <= 0 {
+            result = 0
+        }
+        return
+    }
+    if scoreB == 0 {
+        announce(4, 1 - carrier, -1, CAN, capX(), CORE_Y, CORE_Z, .0, .0, .0)
+        scoreA += 1
+        active = scoreA == BREAKS ? 3 : 2
+        vent += 1
+        fuse = 0
+        charge = 0
+        if active == 3 {
+            vent = RELEASE_TICKS
+            return
+        }
+        nextWave = -42
+        carrier = 1 - carrier
+        scoreB = capMax()
+        for i in 0..2 {
+            player[i].shield = min(50, player[i].shield + 12)
+        }
+    }
+    if active == 2 && nextWave >= 28 {
+        active = 0
+    }
+    nextWave += 1
+    if sweepZ() > 15.6 {
+        nextWave = 0
+        vent += 1
+    }
+    if nextWave >= sweepStart() {
+        sodaSplash(0)
+        sodaSplash(1)
+    }
+    if !player[0].alive && !player[1].alive {
+        result = 1
+        return
+    }
+    if active == 1 {
+        // After the valve opens, staying on the pad and working the gear
+        // keeps it open for twice as long. Both jobs matter during a reload.
+        if !venting() || clock % 2 == 0 {
+            fuse -= 1
+        }
+        if fuse == 0 {
+            active = 0
+            charge = 0
+        }
+    }
+    else if active == 0 {
+        if venting() {
+            charge += 1
+            if charge >= tapTime() {
+                active = 1
+                fuse = openTime()
+                player[carrier].bonus += 1
+                sign(9, carrier, carrier, 1)
+            }
+        } else {
+            charge = max(0, charge - 2)
+        }
+    }
+}
+
+// A bot uses the same strafe, aim, jump, crouch, reload and use keys as a
+// second player. Two bots can practise. One bot cannot win an idle match.
+fn bottlerPilot(i: int) {
+    let tap = i == carrier
+    let goalX = tap ? site[padSite()].x : 1.7
+    let goalZ = tap ? site[padSite()].z : 8.1
+    var tx = goalX - player[i].x
+    var tz = goalZ - player[i].z
+    // A disconnected guest may have left the second seat behind a crate.
+    // Rejoin the clear central aisle via the same navigation as the arena.
+    if abs(player[i].x) > 7.5 {
+        if clock >= bot[i].nextPath || bot[i].goalX != goalX {
+            destination(i, goalX, .0, goalZ)
+            route(i)
+        }
+        tx = bot[i].nx - player[i].x
+        tz = bot[i].nz - player[i].z
+    }
+    let d = flat(tx, tz)
+    let toward = atan2(capX() - player[i].x, player[i].z - CORE_Z)
+    let yaw = wrap(player[i].yaw + clamp(wrap(toward - player[i].yaw), -.12, .12))
+    let far = flat(capX() - player[i].x, player[i].z - CORE_Z)
+    let pitch = atan2(CORE_Y - eye(i), far)
+    let gain = d < .33 ? .0 : 1.0 / max(.8, d)
+    controls[i].yaw = yaw
+    controls[i].pitch = pitch
+    controls[i].forward = (tx * sin(yaw) - tz * cos(yaw)) * gain
+    controls[i].side = (tx * cos(yaw) + tz * sin(yaw)) * gain
+    controls[i].requested = PULSE
+    var keys = 0
+    if tap && atTap(i) && active <= 1 {
+        keys |= USE
+    }
+    if !tap && active == 1 && abs(wrap(toward - yaw)) < .04 && abs(player[i].x) < 7.5 {
+        keys |= FIRE
+    }
+    if active != 1 && player[i].ammo < capacity(player[i].gun) {
+        keys |= RELOAD
+    }
+    let left = sweepETA(i)
+    if left > -5 && left < 21 {
+        keys |= sweepHigh() ? CROUCH : JUMP
+    }
+    controls[i].keys = keys
+}

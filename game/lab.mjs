@@ -62,6 +62,13 @@ export function laboratory(sim, notify, deploy) {
     ['route', 'Cheapest route', path],
     ['wave', 'Wave energy', wave],
     [
+      'wing',
+      'Wing relay · midpoint',
+      '// Move from x = 24 to x = 40. Try 0.25 instead of 0.5.\n' +
+        'pub fn main() -> real {\n    assert append(.0, 24.0, 33.0, .0)\n    assert append(1.0, 40.0, 51.0, .5)\n    assert locate(.5, 0)\n    return wx\n}\n\n' +
+        codes.relay,
+    ],
+    [
       'track',
       'Full race simulation',
       codes.flight +

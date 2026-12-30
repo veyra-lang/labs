@@ -581,3 +581,720 @@
     display: none;
   }
 }
+
+/* Side B lives on the transport, with one control to turn the cassette over. */
+.maze #flipTape,
+.maze #masterGuide {
+  pointer-events: auto;
+  font:
+    500 14px Plex,
+    monospace;
+  color: #fff1b5;
+  background: #151914dc;
+  border: 1px solid #e6deae9e;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 3px;
+  box-shadow: 0 2px 6px #15120730;
+}
+.maze #flipTape::before {
+  content: '◂◂';
+  margin-right: 7px;
+  letter-spacing: -0.13em;
+  color: #e67a59;
+}
+.maze #flipTape:hover,
+.maze #masterGuide:hover {
+  background: #362a20;
+  color: #fff4ab;
+}
+.maze #camcorder.sideB #channel {
+  background: #f6cb86;
+  color: #2d1f13;
+  text-shadow: none;
+}
+.maze #transport button.risk {
+  color: #ffb19b;
+  border-color: #cf6553;
+  background: repeating-linear-gradient(-40deg, #3a1c17f2 0 7px, #4c251df2 7px 10px);
+}
+.maze #transport button.risk svg {
+  color: #ff997a;
+}
+.maze #toolCluster #retrack {
+  color: #b5ffe2;
+  border-color: #80cdb8;
+}
+.maze #toolCluster #retrack:disabled {
+  opacity: 0.68;
+}
+.maze #stripHud {
+  position: absolute;
+  top: calc(var(--edge) + 52px);
+  inset-inline: var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.maze #filmGauge {
+  width: min(243px, 56vw);
+  padding: 7px 9px 8px;
+  border-left: 3px solid #70d7b3;
+  background: #0b1417d6;
+  color: #caf6e7;
+}
+.maze #filmGauge.low {
+  color: #ffad90;
+  border-left-color: #ed6541;
+}
+.maze #counts {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.maze #counts b {
+  font-weight: 500;
+}
+.maze #liftRange {
+  color: #fff3db;
+}
+.maze #oxideBar {
+  height: 6px;
+  margin-top: 8px;
+  position: relative;
+  background: #b54c3b;
+}
+.maze #oxideBar i {
+  display: block;
+  height: 100%;
+  margin-left: auto;
+  background: #98e9d2;
+}
+.maze #oxideBar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 9px, #171e1d 9px 11px);
+}
+.maze #masterGuide {
+  min-height: 44px;
+  background: #282116ea;
+  color: #f8cc6f;
+  border-color: #ddb266;
+}
+.maze #masterGuide[aria-pressed='true'] {
+  color: #2f251c;
+  background: #ffd476;
+}
+.maze #masterGuide:disabled {
+  opacity: 0.84;
+}
+.maze .returning #chalkTag {
+  top: calc(var(--edge) + 112px);
+}
+.maze #evacuation #continueSide {
+  background: #364b3e;
+  color: #ffeebc;
+  border-color: #364b3e;
+}
+.maze #evacuation #continueSide:hover {
+  background: #576a58;
+}
+.maze #evacuation.lost #wrapTitle {
+  color: #8e291c;
+}
+.maze #evacuation.lost #continueSide {
+  background: #8c3828;
+}
+.maze #evacuation button {
+  margin: 2px 0;
+}
+.maze #spliceDeck {
+  width: min(450px, 94vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  overflow: auto;
+  touch-action: pan-y;
+  color: #302513;
+  background: #efe5cc;
+  border: 3px solid #201e17;
+  border-radius: 9px;
+  box-shadow: 0 26px 90px #070608b5;
+  padding: 11px;
+  text-shadow: none;
+}
+.maze #spliceDeck::backdrop {
+  background: #0b0c0ab5;
+  backdrop-filter: blur(3px);
+}
+.maze .tapeSleeve {
+  position: relative;
+  border-radius: 6px;
+  border: 2px solid #080b0c;
+  box-shadow: inset 0 2px #4e5143;
+  background: repeating-linear-gradient(#30342d 0 2px, #2a3029 2px 4px);
+  padding: 10px 24px 12px;
+}
+.maze .tapeStock {
+  color: #241d17;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px 17px;
+  background: linear-gradient(
+    to top,
+    #9f402b 0 5px,
+    #de7443 5px 9px,
+    #e6ab55 9px 13px,
+    #e6d9b8 13px
+  );
+  border-radius: 5px 5px 0 0;
+  font:
+    500 12px Plex,
+    monospace;
+  letter-spacing: 0.055em;
+}
+.maze .tapeStock b {
+  font:
+    800 21px/1.26 Manrope,
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.maze .oxide {
+  background: #a79879;
+  border: 4px solid #e5d7b5;
+  border-top: 0;
+  border-radius: 0 0 4px 4px;
+  padding: 8px 11%;
+}
+.maze .window {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px;
+  border: 2px solid #5a5042;
+  border-radius: 40px;
+  background:
+    radial-gradient(circle at 22% 50%, #3e2e24 0 33%, transparent 34%),
+    radial-gradient(circle at 79% 50%, #422d1d 0 37%, transparent 38%), #141914;
+  box-shadow: inset 0 2px 8px #16120d;
+}
+.maze .hub {
+  width: 36px;
+  aspect-ratio: 1;
+  border: 3px solid #88775b;
+  background:
+    radial-gradient(#141919 0 34%, transparent 36% 58%, #eee5be 60%),
+    repeating-conic-gradient(#f2e7c2 0 29deg, #232620 30deg 60deg);
+  border-radius: 50%;
+}
+.maze .strip {
+  width: 36%;
+  height: 13px;
+  border: 2px solid #201e18;
+  background: repeating-linear-gradient(90deg, #c8ac83 0 2px, #876a46 2px 5px);
+}
+.maze .screw {
+  position: absolute;
+  display: block;
+  bottom: 14px;
+  left: 8px;
+  background: linear-gradient(45deg, #c5b88f 0 42%, #353222 43% 56%, #c5b88f 57%);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #151818;
+}
+.maze .screw:last-child {
+  left: auto;
+  right: 8px;
+}
+.maze .editor {
+  padding: 18px 6px 6px;
+}
+.maze .editor h2 {
+  color: #26251d;
+  font:
+    800 24px/1.18 Manrope,
+    sans-serif;
+  letter-spacing: -0.038em;
+  margin: 0;
+  text-wrap: balance;
+}
+.maze .editor p {
+  font:
+    600 14px/1.49 Manrope,
+    sans-serif;
+  margin: 9px 0 15px;
+}
+.maze #cutOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.maze #cutOptions button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  border: 1px solid #584732;
+  color: #372b17;
+  background: #f7ecd5;
+  text-align: left;
+  white-space: normal;
+  padding: 11px 12px;
+  min-height: 75px;
+  font:
+    700 15px/1.36 Manrope,
+    sans-serif;
+  border-radius: 3px;
+  box-shadow: 0 3px #8e785b;
+}
+.maze #cutOptions button small {
+  font:
+    600 12px/1.41 Manrope,
+    sans-serif;
+  margin-top: 4px;
+}
+.maze #cutOptions #cutA {
+  background: #274438;
+  color: #f3f5d7;
+  border-color: #213125;
+  box-shadow: 0 3px #15251c;
+}
+.maze #cutOptions button:hover {
+  filter: brightness(0.93);
+}
+.maze #cutOptions #cutA:hover {
+  background: #35604e;
+}
+.maze #cutOptions button:focus-visible {
+  outline: 2px solid #b53312;
+  outline-offset: 3px;
+}
+.maze #camcorder button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+@media (max-width: 825px) {
+  .maze #transport button {
+    min-width: 66px;
+  }
+}
+@media (max-width: 695px) {
+  .maze #flipTape {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  .maze #flipTape::before {
+    display: none;
+  }
+  .maze #stripHud {
+    top: 56px;
+    gap: 6px;
+  }
+  .maze #masterGuide {
+    padding: 0 7px;
+    min-height: 38px;
+    font-size: 12px;
+  }
+  .maze #filmGauge {
+    width: min(54vw, 215px);
+    padding: 6px 7px;
+  }
+  .maze #counts {
+    font-size: 12px;
+  }
+  .maze #oxideBar {
+    margin-top: 5px;
+  }
+  .maze .returning #chalkTag {
+    top: 104px;
+  }
+  .maze #transport button {
+    min-width: 0;
+  }
+  .maze .returning #toolCluster #retrack {
+    flex: 1.6;
+  }
+  .maze .returning #toolCluster button {
+    flex: 1;
+    gap: 3px;
+    font-size: 11px;
+  }
+  .maze #evacuation {
+    width: min(408px, 94vw);
+    padding: 14px 18px;
+  }
+  .maze #evacuation h1 {
+    margin-top: 12px;
+  }
+  .maze #reading {
+    margin: 10px 0;
+    padding: 9px 0;
+    gap: 4px;
+  }
+}
+@media (max-width: 390px) {
+  .maze #vhs time {
+    display: none;
+  }
+  .maze #cutOptions {
+    grid-template-columns: 1fr;
+  }
+  .maze #cutOptions button {
+    min-height: 0;
+    padding: 8px 11px;
+  }
+  .maze #cutOptions button small {
+    margin-top: 1px;
+  }
+  .maze .editor {
+    padding: 11px 2px 4px;
+  }
+  .maze .editor h2 {
+    font-size: 21px;
+  }
+  .maze .editor p {
+    font-size: 13px;
+    margin: 6px 0 10px;
+  }
+  .maze .tapeSleeve {
+    padding: 7px 20px;
+  }
+  .maze .tapeStock {
+    font-size: 11px;
+    padding-inline: 9px;
+  }
+  .maze .hub {
+    width: 26px;
+  }
+}
+@media (max-height: 460px) {
+  .maze #extra > #camcorder {
+    --edge: 9px;
+  }
+  .maze #navigation {
+    width: max-content;
+    max-width: 98%;
+    bottom: 8px;
+  }
+  .maze #transport {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .maze #moveCluster,
+  .maze #toolCluster {
+    width: auto;
+    gap: 4px;
+  }
+  .maze #transport button,
+  .maze #toolCluster button,
+  .maze .returning #toolCluster button {
+    flex: none;
+    flex-direction: column;
+    width: auto;
+    min-width: 55px;
+    min-height: 43px;
+    gap: 2px;
+    padding: 3px 4px;
+    font-size: 10px;
+  }
+  .maze #transport button svg {
+    width: 18px;
+    height: 18px;
+  }
+  .maze #stripHud,
+  .maze #objective {
+    top: 47px;
+    font-size: 12px;
+  }
+  .maze .returning #chalkTag {
+    top: 95px;
+    left: var(--edge);
+    right: auto;
+    font-size: 12px;
+  }
+  .maze #filmGauge {
+    padding: 5px 8px;
+  }
+  .maze #counts {
+    font-size: 12px;
+  }
+  .maze #direction {
+    margin: 0 0 4px;
+    padding: 3px 7px;
+    font-size: 12px;
+  }
+  .maze #spliceDeck {
+    width: min(640px, 96vw);
+    padding: 9px;
+  }
+  .maze #spliceDeck[open] {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    gap: 12px;
+    align-items: center;
+  }
+  .maze #spliceDeck .editor {
+    padding: 3px;
+  }
+  .maze #spliceDeck .editor h2 {
+    font-size: 20px;
+  }
+  .maze #spliceDeck .editor p {
+    margin: 6px 0 9px;
+    font-size: 12px;
+  }
+  .maze #spliceDeck .tapeSleeve {
+    padding: 7px;
+  }
+  .maze #spliceDeck .tapeStock {
+    flex-direction: column;
+  }
+  .maze #spliceDeck .tapeStock b {
+    font-size: 18px;
+  }
+  .maze #spliceDeck .screw {
+    display: none;
+  }
+  .maze #spliceDeck .oxide {
+    padding: 5px;
+  }
+  .maze #spliceDeck .hub {
+    width: 23px;
+  }
+  .maze #cutOptions button {
+    padding: 7px;
+    font-size: 13px;
+    min-height: 54px;
+  }
+  .maze #cutOptions button small {
+    font-size: 11px;
+  }
+  .maze #evacuation {
+    width: min(490px, 95vw);
+    padding: 10px 14px;
+  }
+  .maze #evacuation h1 {
+    font-size: 20px;
+    margin: 6px 0;
+  }
+  .maze #evacuation p {
+    font-size: 12px;
+    margin: 0;
+  }
+  .maze #reading {
+    font-size: 12px;
+    grid-template-columns: 1fr auto 1fr auto;
+    gap: 4px 9px;
+    padding: 5px 0;
+    margin: 6px 0;
+  }
+  .maze #evacuation button {
+    width: auto;
+    min-height: 32px;
+    font-size: 12px;
+    padding-inline: 9px;
+  }
+}
+@media (max-height: 460px) and (max-width: 700px) {
+  .maze #deckCode,
+  .maze #compass {
+    bottom: 71px;
+    top: auto;
+    font-size: 11px;
+  }
+  .maze #deckCode span {
+    display: none;
+  }
+  .maze #chalkTag {
+    top: 74px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .maze #spliceDeck[open] .hub {
+    animation: wind-reel 5s linear infinite;
+  }
+}
+@keyframes wind-reel {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.maze #cutTitle {
+  line-height: 1.32;
+}
+.maze #transport #moveCluster button.suggested,
+.maze #transport #moveCluster button.suggested:hover {
+  color: #1e200f;
+  background-color: #ffdd7d;
+  text-shadow: none;
+  border-color: #fff1b7;
+}
+.maze #oxideBar::after {
+  background: linear-gradient(to right, #141917 0 1px, transparent 1px) 0 center / var(--beat) 100%;
+}
+.maze #camcorder.returning #channel {
+  border-color: #ff9e74;
+  background: #471e14;
+  color: #ffbe8e;
+  font-size: 12px;
+  padding: 3px 6px;
+}
+.maze #camcorder.returning #levelNo {
+  color: #ffb5a2;
+}
+@media (max-height: 460px) {
+  .maze #evacuation #reading {
+    column-gap: 13px;
+  }
+  .maze #reading dd {
+    padding-right: 7px;
+  }
+}
+
+/* The selected turn must remain readable on the first frame of a cut.
+   The shared shell fades backgrounds independently of text colour. */
+.maze #transport button,
+.maze #masterGuide {
+  transition: none;
+}
+.maze #cutTitle {
+  padding-bottom: 2px;
+}
+.nightShift #flipTape,
+.nightShift #tapes {
+  visibility: hidden;
+}
+#shiftHud {
+  position: absolute;
+  top: clamp(56px, 7.4vh, 74px);
+  right: clamp(16px, 4.2vw, 80px);
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+  color: #fff3c6;
+  font: 500 15px Plex;
+  text-shadow: 0 1px 3px #000a;
+}
+#battery {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 21px;
+}
+#battery svg {
+  width: 52px;
+  height: 25px;
+}
+#battery.low {
+  color: #ff7a5c;
+  animation: lowBattery 0.7s steps(2) infinite;
+}
+@keyframes lowBattery {
+  50% {
+    opacity: 0.45;
+  }
+}
+#signalMeter {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+#signalMeter span {
+  margin-right: 7px;
+}
+#signalMeter i {
+  width: 6px;
+  height: 6px;
+  background: #fff3c638;
+}
+#signalMeter i.on {
+  background: #ffe28a;
+  box-shadow: 0 0 7px #ffd35a99;
+}
+#signalMeter i:nth-of-type(2) {
+  height: 8px;
+}
+#signalMeter i:nth-of-type(3) {
+  height: 10px;
+}
+#signalMeter i:nth-of-type(4) {
+  height: 12px;
+}
+#signalMeter i:nth-of-type(5) {
+  height: 14px;
+}
+#signalMeter i:nth-of-type(6) {
+  height: 16px;
+}
+#signalMeter i:nth-of-type(7) {
+  height: 18px;
+}
+#signalMeter i:nth-of-type(8) {
+  height: 20px;
+}
+#shiftFlash {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  opacity: 0;
+  color: #fff6d2;
+  font: 700 clamp(22px, 3.2vw, 44px) Plex;
+  text-align: center;
+  text-shadow:
+    2px 0 #ff5a4a66,
+    -2px 0 #4ad0ff66;
+  transform: translateX(-50%);
+  pointer-events: none;
+  width: 100%;
+  padding: 0.5em 5vw;
+  background: linear-gradient(90deg, #0000, #0d0b06d9 22%, #0d0b06d9 78%, #0000);
+}
+#shiftFlash.go {
+  animation: shiftFlash 2s both;
+}
+#shiftFlash[data-tone='bad'] {
+  color: #ff9a84;
+}
+#shiftFlash[data-tone='good'] {
+  color: #d9ffcf;
+}
+@keyframes shiftFlash {
+  0% {
+    opacity: 0;
+    letter-spacing: 0.3em;
+  }
+  12%,
+  70% {
+    opacity: 1;
+    letter-spacing: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #battery.low {
+    animation: none;
+  }
+}
+@media (max-width: 695px) {
+  #shiftHud {
+    top: 22px;
+    right: 16px;
+    grid-auto-flow: column;
+    align-items: center;
+    gap: 14px;
+  }
+  #signalMeter span {
+    display: none;
+  }
+  #battery svg {
+    width: 42px;
+  }
+}

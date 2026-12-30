@@ -505,3 +505,793 @@
     font-size: 12px;
   }
 }
+
+/* The notebook shares the board and controls with the game. */
+.chess .scoreTitle {
+  align-items: center;
+  gap: 7px;
+}
+.chess #desk #caseFile {
+  margin-left: auto;
+  padding: 6px 9px;
+  min-height: 34px;
+  font: 800 12px Manrope;
+  color: var(--gold);
+  border-color: #e9c07655;
+  background: #fae3aa0c;
+}
+.chess #desk.practising .scoreTitle {
+  display: none;
+}
+.chess #lessonActions {
+  grid-area: controls;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.chess #desk #lessonActions button {
+  min-height: 44px;
+  padding: 0 4px;
+  font: 800 13px Manrope;
+  gap: 6px;
+}
+.chess #desk #lessonHint {
+  color: #172f28;
+  background: var(--gold);
+}
+.chess #desk #lessonHint:disabled {
+  opacity: 0.65;
+}
+.chess #lessonPanel {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid #e8c18356;
+  background: linear-gradient(110deg, #ffe8ad0d, #011d1a26);
+  border-radius: 6px;
+  color: var(--mist);
+  min-height: 0;
+  overflow: auto;
+}
+.chess #lessonPanel b {
+  display: block;
+  margin-bottom: 5px;
+  font: 700 24px/1.26 Title;
+  color: var(--gold);
+}
+.chess #lessonTries {
+  font:
+    500 12px Plex,
+    monospace;
+}
+.chess #lessonWhy {
+  color: #e0eee2;
+  font-size: 14px;
+}
+.chess #desk #openBook {
+  color: var(--gold);
+}
+.chess #chessGuide[data-kind='success'] {
+  color: #b6f6cf;
+}
+.chess #chessOptions #puzzleList {
+  display: grid;
+  gap: 8px;
+}
+.chess #chessOptions .puzzleCard {
+  display: flex;
+  padding: 9px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  min-height: 92px;
+  color: var(--ivory);
+  text-align: left;
+}
+.chess #chessOptions .puzzleCard:after {
+  margin-left: auto;
+  margin-right: 5px;
+  content: '›';
+  color: var(--gold);
+  font-size: 22px;
+}
+.chess #chessOptions .puzzleCard canvas {
+  width: 76px;
+  height: 76px;
+  border-radius: 2px;
+  border: 1px solid var(--gold);
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px #0005;
+}
+.chess #chessOptions .puzzleCard strong {
+  display: block;
+  font: 700 17px/1.4 Title;
+}
+.chess #chessOptions .puzzleCard small {
+  display: block;
+  margin-top: 5px;
+  color: var(--gold);
+  font: 600 12px/1.4 Manrope;
+}
+.chess #chessOptions button#clearBook {
+  border: 0;
+  color: var(--mist);
+}
+.chess #chessOptions .privacy {
+  text-align: center;
+  font: 600 12px/1.5 Manrope;
+  color: var(--mist);
+}
+.chess #chessOptions #menuBook {
+  color: var(--gold);
+}
+.chess #desk[data-layout='portrait'] #lessonPanel,
+.chess #desk.tight #lessonPanel {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 0;
+  gap: 6px;
+  background: transparent;
+  border: none;
+}
+.chess #desk[data-layout='portrait'] #lessonPanel b,
+.chess #desk.tight #lessonPanel b {
+  font-size: 16px;
+  line-height: 1;
+  margin-bottom: 2px;
+}
+.chess #desk[data-layout='portrait'] #lessonWhy,
+.chess #desk.tight #lessonWhy {
+  display: none;
+}
+.chess #desk.practising #players {
+  gap: 4px;
+}
+.chess #desk.practising #pairing {
+  font-size: 11px;
+}
+.chess #desk.tight #lessonTries {
+  display: none;
+}
+.chess #desk.tight #lessonActions button {
+  font-size: 11px;
+  min-height: 36px;
+}
+@media (max-width: 1010px) {
+  .chess #desk #lessonActions svg {
+    display: none;
+  }
+  .chess #desk #lessonActions button {
+    font-size: 12px;
+  }
+  .chess #desk #caseFile {
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+}
+@media (max-height: 610px) {
+  .chess #desk[data-layout='wide'] #lessonWhy {
+    display: none;
+  }
+  .chess #desk #lessonPanel {
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    gap: 4px;
+  }
+}
+.chess #desk.tight #openBook {
+  min-height: 34px;
+  font-size: 12px;
+}
+.chess #desk #chessGuide button {
+  flex-shrink: 0;
+}
+@media (max-height: 690px) {
+  .chess #desk[data-layout='portrait'] #lessonPanel b {
+    display: none;
+  }
+  .chess #desk[data-layout='portrait'] #lessonTries {
+    display: block;
+  }
+  .chess #desk[data-layout='portrait'] #openBook {
+    min-height: 32px;
+  }
+  .chess #desk[data-layout='portrait'] #lessonPanel {
+    padding: 0;
+  }
+}
+/* The campaign entrance stays visible beside the game title. */
+#brand:has(#changeMode) {
+  gap: 10px;
+  min-width: 0;
+}
+#changeMode {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 32px;
+  padding: 4px 11px;
+  background: var(--pass, #ffe6a5);
+  color: var(--pass-ink, #243327);
+  border-radius: 8px;
+  font: 800 12px Manrope;
+}
+@media (max-width: 620px) {
+  #brand:has(#changeMode) {
+    display: grid;
+    gap: 0;
+    line-height: 1;
+  }
+  #brand:has(#changeMode) strong {
+    font: 800 9px Manrope;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  #changeMode {
+    font-size: 10px;
+    min-height: 24px;
+    padding: 2px 6px;
+  }
+}
+@media (max-width: 380px) {
+  #brand:has(#changeMode) strong {
+    display: none;
+  }
+  #changeMode {
+    min-height: 32px;
+  }
+}
+#atlasBook {
+  max-width: min(94vw, 690px);
+  width: 100%;
+  max-height: 91dvh;
+  padding: 0;
+  border: 1px solid var(--map-edge);
+  border-radius: 22px;
+  background: var(--map-paper);
+  color: var(--map-ink);
+  box-shadow: 0 20px 70px #0006;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#atlasBook::backdrop {
+  background: #09131991;
+  backdrop-filter: blur(4px);
+}
+#atlasBook header,
+#atlasBook footer {
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 21px;
+  background: var(--map-ink);
+  color: var(--map-paper);
+}
+#atlasBook header small {
+  font:
+    500 11px Plex,
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 1.75px;
+}
+#atlasBook h2 {
+  margin: 0;
+  font:
+    700 clamp(22px, 4vw, 32px)/1.1 Title,
+    serif;
+}
+#atlasBook button {
+  min-height: 39px;
+  border: 1px solid var(--map-edge);
+  background: var(--map-paper);
+  color: var(--map-ink);
+  font: 800 13px Manrope;
+  padding: 5px 12px;
+  white-space: normal;
+  border-radius: 10px;
+}
+#atlasBook button:hover,
+#atlasBook button:focus-visible {
+  outline: 2px solid var(--map-edge);
+  outline-offset: 1px;
+}
+#atlasBook #atlasClose {
+  font-size: 22px;
+  min-width: 41px;
+  border-radius: 50%;
+}
+#atlasRegions {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  padding: 17px 18px 0;
+}
+#atlasBook #atlasRegions button {
+  font: 600 12px Plex;
+  padding: 5px 2px;
+}
+#atlasBook [aria-pressed='true'],
+#atlasBook [data-rank='next'],
+#atlasBook #atlasReturn {
+  color: var(--pass-ink);
+  background: var(--pass);
+}
+#atlasLevels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 16px 18px 18px;
+  gap: 8px;
+}
+#atlasBook #atlasLevels button {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  text-align: left;
+  gap: 8px;
+  min-height: 53px;
+}
+#atlasLevels b {
+  font:
+    700 19px Title,
+    serif;
+}
+#atlasLevels small {
+  font: 700 10px Manrope;
+  opacity: 0.8;
+}
+#atlasBook [aria-current] {
+  box-shadow: inset 0 0 0 2px var(--map-edge);
+}
+#atlasBook [data-rank='done'] small {
+  font-size: 17px;
+}
+#atlasBook footer small {
+  font-size: 11px;
+  max-width: 340px;
+}
+#atlasReturn {
+  flex: none;
+}
+@media (max-width: 570px) {
+  #atlasBook header,
+  #atlasBook footer {
+    padding: 10px 14px;
+  }
+  #atlasRegions {
+    padding: 10px 10px 0;
+    gap: 4px;
+  }
+  #atlasBook #atlasRegions button {
+    font-size: 10px;
+    min-height: 32px;
+  }
+  #atlasLevels {
+    grid-template-columns: 1fr;
+    gap: 5px;
+    padding: 10px;
+  }
+  #atlasBook #atlasLevels button {
+    min-height: 42px;
+  }
+  #atlasBook footer small {
+    font-size: 10px;
+  }
+}
+.dossier {
+  --pass: #ffda8b;
+  --pass-ink: #192d29;
+  --map-paper: #12332e;
+  --map-ink: #ffebbe;
+  --map-edge: #9f854e;
+}
+.dossier #atlasBook {
+  border-radius: 8px;
+}
+.dossier #atlasBook #atlasLevels button {
+  border-radius: 3px;
+  border-width: 1px 1px 1px 4px;
+}
+.dossier #desk {
+  display: grid;
+  grid-template-areas: 'board map' 'board side' 'board note' 'board trail' 'board actions';
+  grid-template-columns: var(--extent) var(--side);
+  grid-template-rows: auto auto auto auto auto;
+  height: var(--extent);
+  row-gap: clamp(7px, 2vh, 18px);
+  align-content: center;
+}
+#caseMap,
+#caseRule,
+#caseNote,
+#caseActions,
+#caseTrail {
+  width: 100%;
+  min-width: 0;
+}
+.dossier #caseMap {
+  grid-area: map;
+  border: none;
+  border-top: 1px solid var(--wire);
+  border-bottom: 1px solid var(--wire);
+  padding: 14px 0;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 7px;
+  line-height: 1;
+  border-radius: 1px;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+.dossier #caseMap:hover {
+  background: #ffdf8210;
+}
+#caseMap small,
+#caseTrail,
+#caseNote strong {
+  font: 500 12px Plex;
+  color: var(--gold);
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+#caseMap b {
+  font: 700 clamp(24px, 2.4vw, 36px)/1.07 Title;
+  letter-spacing: -0.04em;
+  color: var(--ivory);
+  text-wrap: balance;
+}
+#caseRule {
+  grid-area: side;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 14px Manrope;
+}
+#caseRule i {
+  display: block;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1px solid #e8c87e;
+  background: #0e161a;
+  box-shadow: 0 2px 6px #0006;
+}
+#caseRule i[data-white='true'] {
+  background: #ffefd6;
+}
+#caseAim {
+  margin-left: auto;
+  color: var(--gold);
+}
+#caseNote {
+  grid-area: note;
+  display: flex;
+  flex-direction: column;
+  background: #113530;
+  border: 1px solid #d6bd7e52;
+  border-radius: 5px;
+  padding: 17px;
+  gap: 7px;
+  min-height: 121px;
+  justify-content: center;
+  box-shadow: 0 5px 14px #0002;
+}
+#caseNote[data-mode='2'] {
+  background: #552822;
+}
+#caseNote[data-mode='3'] {
+  background: #e8c888;
+  color: #192f26;
+}
+#caseNote[data-mode='3'] strong {
+  color: #592511;
+}
+#caseNote p {
+  font: 650 clamp(14px, 1.15vw, 16px)/1.43 Manrope;
+  margin: 0;
+  text-wrap: pretty;
+}
+#caseTrail {
+  grid-area: trail;
+  font: 500 13px/1.5 Plex;
+  letter-spacing: 0.25px;
+  text-transform: none;
+  text-align: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--wire);
+  color: var(--mist);
+}
+#caseActions {
+  grid-area: actions;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+#caseActions button {
+  font: 800 13px Manrope;
+  min-height: 44px;
+  padding: 0 5px;
+  border: 1px solid var(--wire);
+  border-radius: 4px;
+  transition: none;
+}
+#caseActions #caseGo {
+  grid-column: span 2;
+  background: var(--gold);
+  color: var(--pass-ink);
+}
+#caseActions #caseHint {
+  color: var(--gold);
+}
+#chooseCrown {
+  background: #16322e;
+  color: #ffe2ae;
+  border: 1px solid #b5a06e;
+  border-radius: 12px;
+  padding: 18px;
+  width: min(94vw, 410px);
+}
+#chooseCrown::backdrop {
+  background: #071311a8;
+  backdrop-filter: blur(2px);
+}
+#chooseCrown header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: auto;
+  background: none;
+  padding: 0 0 15px;
+}
+#chooseCrown header b {
+  font: 700 20px Title;
+}
+#chooseCrown > div {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+#chooseCrown > div button {
+  font: 700 12px Manrope;
+  min-width: 0;
+  padding: 4px 3px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+#chooseCrown canvas {
+  width: 100%;
+  height: auto;
+}
+.dossier #desk.stackFiles {
+  width: min(94%, 487px);
+  height: auto;
+  grid-template-columns: 100%;
+  grid-template-areas: 'map' 'side' 'board' 'note' 'trail' 'actions';
+  grid-template-rows: 56px 27px var(--extent) 85px 27px 43px;
+  row-gap: 8px;
+  justify-items: center;
+}
+.stackFiles #caseMap {
+  padding: 0;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  height: 56px;
+}
+.stackFiles #caseMap b {
+  font-size: clamp(18px, 5.1vw, 25px);
+}
+.stackFiles #caseMap small {
+  font-size: 11px;
+}
+.stackFiles #caseNote {
+  min-height: 0;
+  height: 100%;
+  padding: 5px 11px;
+  text-align: center;
+  gap: 3px;
+}
+.stackFiles #caseNote p {
+  font-size: 13px;
+  line-height: 1.34;
+}
+.stackFiles #caseNote strong {
+  font-size: 11px;
+}
+.stackFiles #caseTrail {
+  padding: 3px 0;
+  line-height: 1.12;
+}
+.stackFiles #caseActions {
+  grid-template-columns: 1fr 0.75fr 0.65fr 1.15fr 1.38fr;
+  gap: 4px;
+}
+.stackFiles #caseActions #caseGo {
+  grid-column: auto;
+}
+.stackFiles #caseActions button {
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 11px;
+  min-height: 41px;
+}
+.dossier #desk.closeFiles.stackFiles {
+  grid-template-areas: 'map' 'side' 'board' 'note' 'actions';
+  grid-template-rows: 43px 19px var(--extent) 69px 39px;
+  row-gap: 5px;
+}
+.closeFiles.stackFiles #caseMap {
+  height: 43px;
+}
+.closeFiles.stackFiles #caseMap b {
+  font-size: 16px;
+}
+.closeFiles.stackFiles #caseTrail {
+  display: none;
+}
+.closeFiles.stackFiles #caseNote p {
+  font-size: 11px;
+}
+.closeFiles.stackFiles #caseActions button {
+  font-size: 10px;
+  min-height: 37px;
+}
+.dossier #desk.closeFiles:not(.stackFiles) {
+  row-gap: 6px;
+}
+.closeFiles:not(.stackFiles) #caseMap {
+  padding: 4px 0;
+  gap: 4px;
+}
+.closeFiles:not(.stackFiles) #caseMap b {
+  font-size: 19px;
+}
+.closeFiles:not(.stackFiles) #caseNote {
+  min-height: 69px;
+  padding: 7px 9px;
+  gap: 4px;
+}
+.closeFiles:not(.stackFiles) #caseNote p {
+  font-size: 11px;
+  line-height: 1.25;
+}
+.closeFiles:not(.stackFiles) #caseNote strong {
+  font-size: 10px;
+}
+.closeFiles:not(.stackFiles) #caseTrail {
+  font-size: 11px;
+  padding: 1px 0;
+}
+.closeFiles:not(.stackFiles) #caseActions {
+  gap: 4px;
+}
+.closeFiles:not(.stackFiles) #caseActions button {
+  min-height: 34px;
+  font-size: 11px;
+}
+.dossier #desk #caseMap {
+  padding: 10px 0 15px;
+  border-left: none;
+  border-right: none;
+}
+.dossier #desk.stackFiles #caseMap {
+  padding: 0 0 4px;
+  justify-content: center;
+}
+.dossier #desk.closeFiles:not(.stackFiles) #caseMap {
+  padding: 4px 0 9px;
+}
+.dossier #desk #caseActions button {
+  min-width: 0;
+  padding: 0 4px;
+}
+.dossier #desk.closeFiles #caseActions button {
+  min-height: 34px;
+  padding: 0 2px;
+}
+.rushing #caseMap {
+  pointer-events: none;
+}
+.rushing #caseMap b {
+  font-size: clamp(30px, 4vw, 54px);
+  font-variant-numeric: tabular-nums;
+}
+.rushing #caseNote strong {
+  letter-spacing: 0.3px;
+  text-transform: none;
+}
+.rushing #caseTrail {
+  display: grid;
+  gap: 12px;
+  border: 0;
+}
+#rushClock {
+  position: relative;
+  height: 30px;
+  border: 1px solid var(--wire);
+  border-radius: 4px;
+  overflow: hidden;
+}
+#rushClock i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #8a6a3e, #f9d99b);
+  transform-origin: left;
+}
+#rushClock b {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: #fff8e6;
+  font: 700 15px Plex;
+  text-shadow: 0 1px 4px #000c;
+}
+#rushClock.late i {
+  background: #d0522f;
+}
+#rushMarks {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+#rushMarks i {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid #d6bd7e80;
+  border-radius: 50%;
+}
+#rushMarks .now {
+  border-color: #ffe0a0;
+  box-shadow: 0 0 0 3px #ffe0a02e;
+}
+#rushMarks .yes {
+  background: #e8c888;
+}
+#rushMarks .no {
+  border-color: #ff8a66;
+  background: #6d2c20;
+}
+#rushMarks .no::before,
+#rushMarks .no::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 9.2px;
+  height: 2.4px;
+  background: #ffc0a8;
+  transform: rotate(45deg);
+}
+#rushMarks .no::after {
+  transform: rotate(-45deg);
+}
+.rushing #caseActions > :not(#caseFlip) {
+  display: none;
+}
+.rushing #caseActions #caseFlip {
+  grid-column: 1 / -1;
+}
+.dossier #desk.rushing.stackFiles {
+  grid-template-rows: 56px 27px var(--extent) 76px 66px 41px;
+}
+.rushing.stackFiles #caseTrail {
+  gap: 7px;
+}
+.rushing.stackFiles #rushMarks i {
+  width: 20px;
+  height: 20px;
+}
+.rushing.stackFiles #rushMarks .no::before,
+.rushing.stackFiles #rushMarks .no::after {
+  top: 7.4px;
+}

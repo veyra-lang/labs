@@ -1,4 +1,6 @@
 import { LiveModule, load, Timeline } from '../src/index.mjs'
+import { isWing } from './relay.mjs'
+import { deliveries, layPost } from './express.mjs'
 
 const cap = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
 function verify(vm) {
@@ -75,6 +77,8 @@ export class Flight {
       { name: 'flight.vey', source: this.sources.flight },
       { name: 'bridge.vey', source: this.sources.bridge },
     ]
+    if (this.sources.express) files.push({ name: 'express.vey', source: this.sources.express })
+    if (this.sources.marathon) files.push({ name: 'marathon.vey', source: this.sources.marathon })
     if (this.sources.bot) files.push({ name: 'bot.vey', source: this.sources.bot })
     return files
   }
@@ -86,11 +90,14 @@ export class Flight {
     this.recordable = false
   }
   replace(profile) {
+    if (this.post) throw Error('Finish the delivery before editing the profile.')
+    if (this.relay) throw Error('Finish the relay before editing the flight profile.')
     if (profile.length > 12288) throw RangeError('Maximum profile length is 12 KiB')
     this.live.replace(this.program(profile))
     this.bind()
   }
   undo() {
+    if (this.relay || this.post) return false
     const ok = this.live.undo()
     this.bind()
     return ok
@@ -124,11 +131,46 @@ export class Flight {
       }
     }
   }
-  reset(course = 0, paired = false) {
+  reset(course = 0, paired = false, wing = null, post = 0) {
+    if (
+      !Number.isInteger(post) ||
+      post < 0 ||
+      post > deliveries.length ||
+      (post && (!this.sources.express || paired || wing || course))
+    )
+      throw RangeError('Choose a Sky Express flight between 1 and 50.')
+    this.post = post ? deliveries[post - 1] : null
+    this.postRestarts = 0
+    this.checkpoints = []
+    if (
+      wing !== null &&
+      (this.profile !== this.sources.profile ||
+        !Number.isInteger(course) ||
+        course < 0 ||
+        course > 65535 ||
+        (wing !== 'send' && (!isWing(wing) || wing.course !== course)))
+    )
+      throw Error('Use the original flight profile and a verified wing for this course.')
     this.course = course
-    this.safe('course', course)
-    if (paired) this.safe('formation')
-    this.stride = paired ? 6 : 4
+    this.relay = wing
+    this.endless = false
+    if (this.post)
+      layPost(
+        {
+          exports: {
+            postRoute: (...args) => this.safe('postRoute', ...args),
+            postRing: (...args) => this.safe('postRing', ...args),
+            postReady: () => this.safe('postReady'),
+          },
+        },
+        this.post,
+      )
+    else if (wing !== null) this.safe(wing === 'send' ? 'sendWing' : 'receiveWing', course)
+    else {
+      this.safe('course', course)
+      if (paired) this.safe('formation')
+    }
+    this.stride = wing === 'send' ? 1 : wing ? 4 : paired ? 6 : 4
     this.steps = 0
     this.accumulator = 0
     this.tape = []
@@ -140,16 +182,56 @@ export class Flight {
     this.idle = 1
     this.state = this.read()
   }
+  // Legs follow one another without a tape. Rewind stays off in a run.
+  marathon(key, first = 0) {
+    this.reset()
+    this.safe('marathonOpen', key, first)
+    this.endless = true
+    this.recordable = false
+    this.state = this.read()
+  }
+  nextLeg(key) {
+    if (!this.endless || !this.safe('marathonLeg', key)) return false
+    this.history.clear()
+    this.zone = 0
+    this.state = this.read()
+    return true
+  }
   replay() {
     if (this.profile !== this.sources.profile || !this.recordable || !this.tape.length) return false
-    const recorded = this.tape
-    this.reset(this.course, !!this.f.paired.value)
+    const recorded = this.tape,
+      restarts = this.postRestarts
+    this.reset(this.course, !!this.f.paired.value, this.relay, this.post?.id)
+    this.postRestarts = restarts
     this.playback = recorded
     this.tape = recorded
     return true
   }
+  dockIfReady() {
+    const at = this.f.postReadyAt.value
+    if (!at || at === this.checkpoints.at(-1)?.at) return
+    const frame = new Timeline(this.live.vm, { steps: 1 })
+    frame.save()
+    this.checkpoints.push({ at, step: this.steps, frame, zone: this.zone })
+  }
+  retryDock() {
+    const c = this.checkpoints.at(-1)
+    if (!this.post || !c || this.playback) return false
+    c.frame.rewind()
+    c.frame.save()
+    this.history.clear()
+    this.steps = c.step
+    this.accumulator = 0
+    this.tape.length = c.step * this.stride
+    this.zone = c.zone
+    this.postRestarts++
+    this.state = this.read()
+    return true
+  }
   read() {
     const f = this.f
+    const post = this.post
+    const i = post ? Math.min(post.stops.length - 1, f.gate.value) : 0
     return {
       x: f.x.value,
       y: f.y.value,
@@ -177,6 +259,8 @@ export class Flight {
       multiplier: f.multiplier(),
       remaining: f.nextDistance(),
       paired: !!f.paired.value,
+      sending: !!f.sending.value,
+      receiving: !!f.receiving.value,
       partnerX: f.partnerX.value,
       partnerY: f.partnerY.value,
       partnerVy: f.partnerVy.value,
@@ -186,11 +270,17 @@ export class Flight {
       charge: f.charge.value,
       shortcuts: f.shortcuts.value,
       saved: f.metresSaved.value,
-      cut: !!f.cutOpen(),
+      cut: post ? !!this.arrays['post.fork'][i] : !!f.cutOpen(),
+      post,
+      parcel: post ? f.parcel.value : 0,
+      goal: post ? f.postLane() : 0,
+      kind: post ? post.stops[i].kind : 0,
       aimingCut: !!f.aimingCut.value,
-      finish: f.finish(),
+      finish: post ? this.arrays['ring.depth'][post.stops.length - 1] : f.finish(),
       tint: this.tint ?? 0.53,
-      zone: this.zone,
+      zone: post
+        ? Math.min(2, [0, 0.36, 1.8, 0.85, 1.33][post.port] + this.zone * 0.13)
+        : this.zone,
       idle: this.idle,
       time: this.time,
     }
@@ -199,20 +289,31 @@ export class Flight {
     const p = input.destination,
       f = this.f
     if (!p || p.gate !== f.gate.value) return [Math.fround(x), Math.fround(y)]
+    const tx = this.post ? this.arrays[p.cut ? 'ring.cutX' : 'ring.x'][p.gate] : p.x
+    const ty = this.post ? this.arrays[p.cut ? 'ring.cutY' : 'ring.y'][p.gate] : p.y
     return [
-      f.pointAxis(p.x - f.x.value, f.vx.value, false),
-      f.pointAxis(p.y - f.y.value, f.vy.value, true),
+      f.pointAxis(tx - f.x.value, f.vx.value, false),
+      f.pointAxis(ty - f.y.value, f.vy.value, true),
     ]
+  }
+  relayStep(x, y, boost, cut) {
+    const wing = this.relay.at(this.f.legPosition(), this.f.gate.value)
+    if (!this.safe('followStep', x, y, boost, cut, wing.x, wing.y, wing.bank, wing.hit))
+      throw Error('Wing playback stopped.')
   }
   advance(elapsed, input) {
     const dt = cap(elapsed, 0, 0.1)
     this.time += dt
     if (input && !this.f.outcome.value) {
       this.idle = Math.max(0, this.idle - dt * 1.6)
-      if (input.rewind && !this.playback) {
+      if (input.rewind && !this.playback && !this.endless) {
         const back = this.history.rewind(Math.max(1, Math.round(dt * 240)))
         this.tape.length = Math.max(0, this.tape.length - back * this.stride)
         this.steps -= back
+        if (this.post && back > 0) {
+          this.postRestarts++
+          while (this.checkpoints.at(-1)?.step > this.steps) this.checkpoints.pop()
+        }
         this.accumulator = 0
         this.zone = Math.min(this.zone, this.f.stage.value)
       } else this.accumulator += dt
@@ -223,7 +324,10 @@ export class Flight {
           if (this.cursor >= this.playback.length) throw Error('Replay exhausted')
           const i = this.cursor,
             a = this.playback
-          if (this.stride === 6)
+          if (this.post) this.safe('postStep', a[i], a[i + 1], a[i + 2], a[i + 3])
+          else if (this.relay === 'send') this.safe('sendStep', a[i])
+          else if (this.relay) this.relayStep(a[i], a[i + 1], a[i + 2], a[i + 3])
+          else if (this.stride === 6)
             this.safe('flyPair', a[i], a[i + 1], a[i + 2], a[i + 4], a[i + 5], a[i + 3])
           else if (a[i + 3] === 3) this.safe('teacherTick', a[i + 2])
           else if (a[i + 3] === 2) this.safe('botTick', a[i], a[i + 1], a[i + 2])
@@ -232,7 +336,29 @@ export class Flight {
         } else {
           this.history.save()
           let args
-          if (this.stride === 6) {
+          if (this.post) {
+            const [sx, sy] = this.steering(input, ax, ay)
+            args = [
+              sx,
+              sy,
+              +!!input.boost,
+              +(input.destination?.gate === this.f.gate.value && !!input.destination?.cut),
+            ]
+            this.safe('postStep', ...args)
+          } else if (this.relay) {
+            const [sx, sy] = this.steering(input, ax, ay)
+            if (this.relay === 'send') {
+              const word = this.f.wingWord(sx, sy, !!input.boost)
+              args = [word]
+              if (!this.safe('sendStep', word)) throw Error('Invalid wing input.')
+            } else {
+              const cut = +(
+                input.destination?.gate === this.f.gate.value && !!input.destination?.cut
+              )
+              args = [sx, sy, +!!input.boost, cut]
+              this.relayStep(...args)
+            }
+          } else if (this.stride === 6) {
             const [dx, dy] = input.partner.steer(this.f, this.arrays, true)
             if (!Number.isFinite(dx) || !Number.isFinite(dy)) throw Error('Invalid partner output')
             const [sx, sy] = this.steering(input, ax, ay)
@@ -252,7 +378,8 @@ export class Flight {
           } else {
             const [sx, sy] = this.steering(input, ax, ay)
             args = [sx, sy, +!!input.boost, +!!input.auto]
-            this.safe('fly', ...args)
+            if (this.endless) this.safe('marathonFly', sx, sy, args[2])
+            else this.safe('fly', ...args)
           }
           if (this.recordable) {
             if (this.tape.length >= 120 * 180 * this.stride) this.recordable = false
@@ -260,6 +387,7 @@ export class Flight {
           }
         }
         this.steps++
+        if (this.post && !this.playback) this.dockIfReady()
         this.accumulator -= 1 / 120
       }
       this.zone = Math.min(this.f.stage.value, this.zone + dt * 0.43)

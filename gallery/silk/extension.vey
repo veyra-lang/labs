@@ -1,0 +1,303 @@
+// The long road joins seeded valleys into one run. A layout is used only when
+// a precise hand and two clumsy ones can all cross it. The lanterns hang on
+// the path of the precise hand, so a line of lamps is always a real way over.
+const LAMPS = 28
+const REACH = 46.0
+
+field lamp[LAMPS] { x: real, y: real, lit: bool }
+
+rng roadDraw = xorshift32(1)
+rng roadHand = xorshift32(1)
+
+buffer roadHigh: int[11]
+
+state roadSeed = 1
+state roadValley = 0
+state roadTry = 0
+state roadThreads = 3
+state roadPoints = 0
+state roadChain = 0
+state roadLongest = 0
+state roadLit = 0
+state roadLamps = 0
+state roadWhole = 0
+state roadLeft = 0
+state roadCrossed = 0
+state roadClean = true
+state roadNets = 0
+state roadWind = 0.0
+state roadBack = false
+state lampFlash = -1
+
+fn part(n: int) -> int = (roadDraw.next() >>> 1) % n
+
+fn roadLayout() {
+    let level = min(12, roadValley)
+    reset(2)
+    roadNets = 0
+    roadDraw.seed(((roadSeed ^ roadValley * 7919) + roadTry * 104729) | 1)
+    repeat 3 {
+        roadDraw.next()
+    }
+    weaveWind = min(.62, .05 * real(level) + .012 * real(part(6)))
+    roadWind = level < 3 ? 0.0 : (part(2) == 0 ? -1.0 : 1.0) * (7.0 + 2.2 * real(level))
+    let share = 22 + level * 3
+    let tilt = real(part(628)) * .01
+    each b in branch {
+        let j = b.index
+        b.fork = j > 0 && j < 10 && part(100) < share
+        b.peg = j == 10 || (j > 0 && part(100) < 34)
+        roadHigh[j] = part(100) < 52 ? 1 : 0
+        if j > 0 && j < 10 {
+            let p = real(j)
+            b.rail += sin(p * 1.7 + tilt) * (7.0 + 1.6 * real(level)) +
+                real(part(17)) - 8.0
+            b.lift += cos(p * 1.37 + tilt) * (9.0 + 2.2 * real(level))
+            if b.peg {
+                b.drop = 70.0 + real(part(44))
+            }
+        }
+    }
+    sway()
+}
+
+fn roadMove() {
+    if attached < 0 && roadWind != 0.0 && phase == 1 {
+        vx += roadWind * DT
+    }
+    step()
+}
+
+// error 0 is the precise hand. A larger number releases early or late and
+// catches after a delay, like a person who reacts to the cue.
+fn roadCross(error: int, hang: bool) -> bool {
+    roadLayout()
+    roadHand.seed((roadSeed ^ roadValley * 31) + error * 977 | 1)
+    var aim = 78.0
+    var late = 0
+    var glide = 0
+    var held = -1
+    var low = false
+    if hang {
+        roadLamps = 0
+        each l in lamp {
+            l.lit = false
+            l.x = -999.0
+            l.y = -999.0
+        }
+    }
+    repeat 5400 {
+        if phase == 2 || phase == -1 {
+            break
+        }
+        let ahead = forkAhead()
+        if ahead >= 0 && highRoad != (roadHigh[ahead] == 1) {
+            path(roadHigh[ahead] == 1)
+        }
+        let sign = cue()
+        if attached >= 0 {
+            if attached != held {
+                held = attached
+                low = false
+                aim = 78.0 + real(error) * real((roadHand.next() >>> 1) % 24) -
+                    6.0 * real(error)
+            }
+            if hang && !low && x >= anchorX - 4.0 && roadLamps < LAMPS && last > 0 {
+                low = true
+                lamp[roadLamps].x = x
+                lamp[roadLamps].y = y
+                roadLamps += 1
+            }
+            if sign == 2 && x -
+                anchorX > min(aim, branch[attached].high ? 118.0 : 150.0) {
+                release()
+                late = error * ((roadHand.next() >>> 1) % 9)
+                glide = 0
+            }
+        } else if phase == 0 || sign == 3 {
+            if late > 0 && phase == 1 {
+                late -= 1
+            } else {
+                grab()
+            }
+        }
+        if attached < 0 && phase == 1 {
+            glide += 1
+            if hang && glide == 26 && roadLamps < LAMPS {
+                lamp[roadLamps].x = x
+                lamp[roadLamps].y = y
+                roadLamps += 1
+            }
+        }
+        roadMove()
+    }
+    return phase == 2
+}
+
+fn roadBuild() {
+    roadTry = 0
+    while roadTry < 60 {
+        if roadCross(0, true) && recoveries == 0 &&
+            roadCross(1, false) && roadCross(2, false) {
+            break
+        }
+        roadTry += 1
+    }
+    if roadTry == 60 {
+        // The third course is a known valley and it always has an answer.
+        reset(2)
+    }
+}
+
+pub fn openRoad(seed: int) {
+    roadSeed = max(1, seed)
+    roadValley = 0
+    roadThreads = 3
+    roadPoints, roadChain = 0, 0
+    roadLongest, roadCrossed = 0, 0
+    roadWhole = 0
+}
+
+pub fn nextValley() {
+    roadValley += 1
+    roadBuild()
+    roadLayout()
+    roadLit = 0
+    lampFlash = -1
+    roadClean = true
+    roadBack = false
+}
+
+// The chain counts releases on the cue. It multiplies every lantern.
+pub fn roadRate() -> int = 1 + min(4, roadChain / 3)
+
+pub fn roadRelease() -> bool {
+    if attached < 0 {
+        return false
+    }
+    let good = timing
+    release()
+    if good {
+        roadChain += 1
+        roadLongest = max(roadLongest, roadChain)
+        roadPoints += 20
+    } else {
+        roadChain = 0
+    }
+    return good
+}
+
+// Bit 1 marks a lantern, 2 a net, 4 a crossing and 8 a fall.
+pub fn roadStep() -> int {
+    if phase != 1 {
+        return 0
+    }
+    var news = 0
+    roadMove()
+    each l in lamp {
+        if l.index >= roadLamps {
+            break
+        }
+        if !l.lit && sqr(l.x - x) + sqr(l.y - y) < REACH * REACH {
+            l.lit = true
+            lampFlash = l.index
+            roadLit += 1
+            roadPoints += 10 * roadRate()
+            news |= 1
+        }
+    }
+    if recoveries > roadNets {
+        roadNets = recoveries
+        roadChain = 0
+        roadClean = false
+        news |= 2
+    }
+    if phase == 2 {
+        roadCrossed += 1
+        roadPoints += 100 + (roadClean ? 50 : 0)
+        if roadLit == roadLamps {
+            roadPoints += 100
+            roadWhole += 1
+            // Every lantern without a fall gives back one lost thread.
+            if roadThreads < 3 && roadClean {
+                roadThreads += 1
+                roadBack = true
+            }
+        }
+        news |= 4
+    } else if phase == -1 {
+        roadThreads -= 1
+        roadChain = 0
+        news |= 8
+    }
+    return news
+}
+
+// The same valley again. Lanterns already lit stay lit and pay once.
+pub fn roadAgain() -> bool {
+    if roadThreads <= 0 {
+        return false
+    }
+    roadLayout()
+    roadClean = false
+    lampFlash = -1
+    return true
+}
+
+pub fn roadRun(seed: int, valleys: int, error: int) -> int {
+    openRoad(seed)
+    repeat valleys {
+        nextValley()
+        roadHand.seed(seed + error | 1)
+        repeat 4 {
+            var aim = 78.0
+            var held = -1
+            var late = 0
+            repeat 5400 {
+                if phase == 2 || phase == -1 {
+                    break
+                }
+                let ahead = forkAhead()
+                if ahead >= 0 {
+                    path(roadHigh[ahead] == 1)
+                }
+                let sign = cue()
+                if attached >= 0 {
+                    if attached != held {
+                        held = attached
+                        aim = 78.0 + real(error * ((roadHand.next() >>> 1) % 24) -
+                                6 * error)
+                    }
+                    if sign == 2 &&
+                        x - anchorX > min(aim, branch[attached].high ? 118.0 : 150.0) {
+                        roadRelease()
+                        late = error * ((roadHand.next() >>> 1) % 9)
+                    }
+                } else if phase == 0 || sign == 3 {
+                    if late > 0 && phase == 1 {
+                        late -= 1
+                    } else {
+                        grab()
+                    }
+                }
+                roadStep()
+            }
+            if phase == 2 || !roadAgain() {
+                break
+            }
+        }
+        if roadThreads <= 0 {
+            break
+        }
+    }
+    return roadPoints
+}
+
+test "a lantern line is a real way across the valley" {
+    openRoad(4242)
+    nextValley()
+    assert roadTry < 60 && roadLamps > 12
+    let points = roadRun(4242, 2, 0)
+    assert roadCrossed == 2 && roadThreads == 3
+    assert roadLit == roadLamps && points > 1000
+}

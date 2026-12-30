@@ -1,0 +1,238 @@
+// Sky Express. The same 120 Hz flight solver drives every delivery.
+// A missed operation stops at the actual crossing, not at a button press.
+// Columns, elevations and operations are read from the authored chart.
+field post[GATES] {
+    homeX: real, homeY: real, kind: int, dock: bool, fork: bool, lane: int
+}
+
+state parcel = 0
+state drops = 0
+state postId = 0
+state postSize = 0
+state postCount = 0
+state postError = 0
+state postReadyAt = 0
+state postChoice = 0
+state powerTicks = 0
+state quietTicks = 0
+state bonusLanes = 0
+state drafts = 0
+state declared = 0
+state signalLane = 0
+
+pub fn postRoute(id: int, size: int) -> bool {
+    guard id >= 1 && id <= 50 && size >= 4 && size <= GATES else {
+        return false
+    }
+    reset()
+    postSize = size
+    postId = id
+    postCount, postError = 0, 0
+    parcel, declared = 0, 0
+    drops, postReadyAt = 0, 0
+    powerTicks, quietTicks = 0, 0
+    bonusLanes, drafts = 0, 0
+    signalLane, postChoice = 0, 0
+    return true
+}
+
+pub fn postRing(i: int, kind: int, col: int, row: int, dock: bool) -> bool {
+    guard i == postCount && i >= 0 && i < postSize else {
+        return false
+    }
+    guard kind >= 0 && kind <= 16 && col >= -3 &&
+        col <= 3 && row >= 1 && row <= 5 else {
+        return false
+    }
+    if dock && (i == 0 || i + 1 == postSize) {
+        return false
+    }
+    let fork = (kind >= 7 && kind <= 10) || kind == 12 || kind == 13 || kind == 15
+    if fork && abs(col) > 2 {
+        return false
+    }
+    if kind == 7 || kind == 8 || kind == 9 {
+        if declared != 0 {
+            return false
+        }
+        declared = 1
+    }
+    if kind == 10 || kind == 11 || kind == 12 {
+        if declared == 0 {
+            return false
+        }
+        if kind == 12 {
+            declared = 0
+        }
+    }
+    let h = 8.0 + real(row) * 11.0
+    let x0 = real(col) * 23.0
+    let centre = x0 - (fork ? 21.0 : .0)
+    let before = max(i - 1, 0)
+    let previous = i == 0 ? 0.0 : post[before].homeX
+    let prevY = i == 0 ? 33.0 : post[before].homeY
+    let span = max(abs(centre - previous), abs(x0 - previous)) +
+        (fork ? 21.0 : .0) + (i > 0 && post[before].fork ? 21.0 : .0)
+    let turn = .849 * span + .937 * abs(h - prevY)
+    let stretch = i == 0 ? 243.0 : 187.0 + real((i * 3) % 4) * 9.0
+    let old = i == 0 ? .0 : ring[before].depth
+    let base = 17.25 - .81 * real((postId - 1) / 10)
+    ring[i].depth = old + stretch + turn
+    ring[i].x = centre
+    ring[i].y = h
+    ring[i].radius = kind == 1 ? base * .538 : base
+    ring[i].cutRadius = kind == 13 ? base * .698 : base
+    ring[i].cutX = x0 + 21.0
+    ring[i].cutY = h
+    post[i].homeX = centre
+    post[i].homeY = h
+    post[i].kind = kind
+    post[i].dock = dock
+    post[i].fork = fork
+    post[i].lane = 0
+    postCount += 1
+    return true
+}
+
+pub fn postReady() -> bool = postCount == postSize && postId > 0 && declared == 0
+
+pub fn postLane() -> int {
+    if gate >= postSize {
+        return 0
+    }
+    let kind = post[gate].kind
+    if kind == 7 {
+        return 1
+    }
+    if kind == 8 {
+        return 2
+    }
+    if kind == 10 || kind == 12 {
+        return parcel
+    }
+    if kind == 15 && signalLane > 0 {
+        return 3 - signalLane
+    }
+    return 0
+}
+
+fn postFailure(number: int, i: int) {
+    postError = number
+    outcome = -1
+    ring[i].result = -1
+    lastEvent, lastAward = -1, 0
+}
+
+pub fn postStep(ax: real, ay: real, thrust: bool, gold: bool) {
+    guard postReady() && outcome == 0 && gate < postSize else {
+        return
+    }
+    let i = gate
+    let kind = post[i].kind
+    let phase = clock * 1.94 + real(i) * 1.382
+    if kind == 4 {
+        ring[i].x = post[i].homeX + sin(phase) * (postId <= 5 ? 10.0 : 14.0)
+    }
+    if kind == 16 {
+        ring[i].y = clamp(post[i].homeY + sin(phase) * 10.0, 12.0, 69.0)
+    }
+    let wantsGold = gold && post[i].fork
+    aimingCut = wantsGold
+    let goal = postLane()
+    let width = ring[i].radius
+    let px = ring[i].x
+    let fork = post[i].fork
+    // A manual pilot is free to cross either lane. Select the nearer
+    // aperture for collision only in the final tick of a fork.
+    let near = abs(ring[i].cutX - x) < abs(px - x)
+    let other = fork && (nextDistance() < 2.2 ? near : wantsGold)
+    if other {
+        ring[i].x = ring[i].cutX
+        ring[i].radius = ring[i].cutRadius
+    }
+    let hot = thrust && energy > .004 && !locked
+    powerTicks = hot ? min(120, powerTicks + 1) : 0
+    quietTicks = !thrust ? min(120, quietTicks + 1) : 0
+    let chargeLeft = energy
+    let current = kind == 5 ? .47 : kind == 6 ? -.47 : .0
+    let speedHere = 91.0 + real((postId - 1) / 10) * 6.0
+    tick(clamp(ax + current, -1.0, 1.0), clamp(ay, -1.0, 1.0), thrust,
+        false, speedHere, 42.0, 89.0, .6)
+    ring[i].x = px
+    ring[i].radius = width
+    if gate == i {
+        return
+    }
+
+    let lane = other ? 2 : 1
+    post[i].lane = lane
+    postChoice = lane
+    if ring[i].result < 1 {
+        postFailure(1, i);
+        return
+    }
+    if kind == 2 && powerTicks < 30 {
+        postFailure(2, i);
+        return
+    }
+    if kind == 3 && quietTicks < 72 {
+        postFailure(3, i);
+        return
+    }
+    if kind == 14 && chargeLeft < .65 {
+        postFailure(4, i);
+        return
+    }
+    if goal != 0 && goal != lane {
+        postFailure(4 + goal, i);
+        return
+    }
+    if kind == 7 || kind == 8 || kind == 9 {
+        parcel = lane
+    }
+    if kind == 11 {
+        parcel = 3 - parcel
+    }
+    if kind == 12 {
+        parcel = 0
+        drops += 1
+        points += 600
+    }
+    if fork {
+        signalLane = lane
+    }
+    if kind == 13 && other {
+        for j in i + 1..postSize {
+            ring[j].depth -= 43.0
+        }
+        bonusLanes += 1
+        points += 420
+    }
+    if kind == 4 || kind == 16 || kind == 5 || kind == 6 {
+        drafts += 1
+    }
+    if post[i].dock {
+        postReadyAt = gate
+    }
+    stage = min(2, gate * 3 / postSize)
+    aimingCut = false
+    if gate >= postSize {
+        outcome = 1
+    }
+}
+
+pub fn postRank(retries: int) -> int {
+    if outcome != 1 || gate != postSize || parcel != 0 || !postReady() {
+        return 0
+    }
+    if retries > 0 {
+        return 1
+    }
+    var missed = false
+    for i in 0..postSize {
+        if post[i].kind == 13 && post[i].lane == 1 {
+            missed = true
+        }
+    }
+    return clean * 4 >= postSize * 3 && !missed ? 3 : 2
+}

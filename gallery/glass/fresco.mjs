@@ -12,8 +12,8 @@ import {
   title,
 } from '../paint.mjs'
 
-// A rosette of nine leaded panels. Each completed chamber lights one
-// medallion, so the exported image records the route through the abbey.
+// Nine medallions surround six smaller gems. Each new chime chamber lights
+// one gem, so the exported image records both parts of the journey.
 export function fresco(stage, cleared, mastered) {
   const g = surface(1120, 1300),
     rand = rng(3911)
@@ -165,6 +165,16 @@ export function fresco(stage, cleared, mastered) {
   }
   circle(g, 0, 0, 32, '#fff8c4', lead, 4)
   glow(g, 0, 0, 183, '#fff4b15d')
+  if (stage >= 9 || cleared >> 9) {
+    for (let i = 9; i < 15; i++) {
+      const col = cleared & (1 << i) ? panes[i - 9] : '#384563'
+      g.rotate(tau / 6)
+      circle(g, 0, -104, 35, lead)
+      circle(g, 0, -104, 29, col, gold, 3)
+      if (stage === i) glow(g, 0, -104, 61, '#fff8cfe1')
+      diamond(0, -104, 14, 21, mastered & (1 << i) ? '#fff6b8' : col)
+    }
+  }
   g.restore()
   for (let i = 0; i < 32000; i++)
     rect(
@@ -178,6 +188,9 @@ export function fresco(stage, cleared, mastered) {
   rect(g, 47, 1071, 1026, 173, '#141327f5', 14, gold, 2)
   title(g, 'Prism Abbey', 560, 1128, 54, '#ffe7b0', 'center')
   const count = active.filter(Boolean).length
-  mono(g, 'MEDALLIONS  ' + count + ' / 9', 560, 1200, 43, '#c1d9fa', 'center')
+  const gems = (cleared >> 9).toString(2).split('1').length - 1
+  const line2 =
+    'MEDALLIONS  ' + count + ' / 9' + (stage >= 9 || gems ? '    GEMS  ' + gems + ' / 6' : '')
+  mono(g, line2, 560, 1200, 43, '#c1d9fa', 'center')
   return g.canvas
 }

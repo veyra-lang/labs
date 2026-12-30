@@ -1,0 +1,852 @@
+/* The passport is the same object in every game. It borrows the accent. */
+#passport {
+  --share: 0;
+  position: relative;
+  flex: none;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: none;
+}
+/* The ring fills as the next level comes closer. */
+#passport::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--a, #ffd173) calc(var(--share) * 360deg), #8f9bb06b 0);
+  mask: radial-gradient(farthest-side, #0000 calc(100% - 4px), #000 calc(100% - 3px));
+}
+#passport b {
+  font:
+    800 13px/1 Manrope,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#passport.open::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff6a4d;
+}
+#passport.bump {
+  animation: passBump 0.5s;
+}
+@keyframes passBump {
+  35% {
+    transform: scale(1.24);
+  }
+}
+.runLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: #ffd98a;
+  border: 1px solid #ffd98a55;
+  background: #ffd98a14;
+  font:
+    800 12px/1 Manrope,
+    sans-serif;
+  text-decoration: none;
+}
+.runLink svg {
+  width: 16px;
+  height: 16px;
+}
+.runLink.on {
+  color: #1a1608;
+  background: #ffd98a;
+}
+@media (max-width: 1200px) {
+  .inRun #genre {
+    display: none;
+  }
+}
+@media (max-width: 970px) {
+  .runLink {
+    padding: 0 9px;
+  }
+  .runLink span {
+    display: none;
+  }
+}
+@media (max-width: 700px), (max-height: 490px) {
+  /* Full screen moves into the passport on a phone. */
+  header nav > #full {
+    display: none;
+  }
+  .runLink {
+    min-height: 32px;
+    padding: 0 8px;
+  }
+  /* The passport lists every mode, so a narrow header keeps only the daily. */
+  #rushRun:not(.on) {
+    display: none;
+  }
+  #passport {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    min-height: 32px;
+  }
+}
+#passSlip {
+  position: fixed;
+  z-index: 60;
+  top: 66px;
+  right: 14px;
+  display: grid;
+  max-width: min(320px, 82vw);
+  padding: 9px 15px 10px;
+  border-radius: 10px;
+  color: #eaf0fa;
+  background: #0e1626f2;
+  border: 1px solid #ffffff2b;
+  box-shadow: 0 10px 34px #0006;
+  font:
+    600 13px/1.35 Manrope,
+    sans-serif;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-12px);
+  transition:
+    opacity 0.28s,
+    transform 0.28s;
+}
+#passSlip.in {
+  opacity: 1;
+  transform: none;
+}
+#passSlip b {
+  font-weight: 800;
+}
+#passSlip.gold {
+  border-color: #ffd173aa;
+}
+#passSlip.gold b {
+  color: #ffd98a;
+}
+#passSheet,
+#runCard {
+  box-sizing: border-box;
+  margin: auto;
+  color: #eaf0fa;
+  background: #0d1524;
+  border: 1px solid #ffffff2e;
+  border-radius: 18px;
+  box-shadow: 0 24px 90px #000a;
+  font:
+    600 14px/1.45 Manrope,
+    sans-serif;
+  text-align: left;
+  letter-spacing: 0;
+  touch-action: pan-y;
+  user-select: none;
+}
+#passSheet::backdrop,
+#runCard::backdrop {
+  background: #050a14b8;
+  backdrop-filter: blur(5px);
+}
+#passSheet {
+  width: min(620px, 95vw);
+  max-width: 95vw;
+  height: min(720px, 93dvh);
+  max-height: 93dvh;
+  padding: 0;
+}
+#passSheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+#passSheet :is(button, a) {
+  font:
+    800 13px/1.2 Manrope,
+    sans-serif;
+  color: inherit;
+  text-decoration: none;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#passSheet button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #ffffff26;
+  border-radius: 9px;
+  background: #ffffff0d;
+  box-shadow: none;
+}
+#passSheet :focus-visible,
+#runCard :focus-visible {
+  outline: 2px solid #ffd98a;
+  outline-offset: 2px;
+}
+#passSheet h3,
+#passSheet p,
+#passSheet ul,
+#passSheet ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.passTop {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px 14px;
+}
+.passLevel {
+  --share: 0;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, #0d1524 82%, #0000 84%),
+    conic-gradient(#ffd173 calc(var(--share) * 360deg), #ffffff1f 0);
+}
+.passLevel b {
+  font:
+    800 25px/1 Manrope,
+    sans-serif;
+}
+.passWho {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.passRank {
+  font:
+    800 19px/1.2 Manrope,
+    sans-serif;
+}
+.passXp {
+  color: #a9b7cb;
+  font-size: 12px;
+}
+.passBar {
+  height: 6px;
+  margin-top: 3px;
+  border-radius: 4px;
+  background: #ffffff1c;
+  overflow: hidden;
+}
+.passBar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #ff9d5c, #ffd173);
+}
+.passStreak {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: center;
+  column-gap: 4px;
+  color: #ffb067;
+}
+.passStreak svg {
+  width: 23px;
+  height: 23px;
+}
+.passStreak b {
+  font:
+    800 23px/1 Manrope,
+    sans-serif;
+}
+.passStreak small {
+  grid-column: 1 / -1;
+  color: #a9b7cb;
+  font-size: 11px;
+}
+#passSheet .passClose {
+  flex: none;
+  align-self: start;
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+}
+.passTabs {
+  display: flex;
+  gap: 6px;
+  padding: 0 20px 12px;
+  border-bottom: 1px solid #ffffff1c;
+}
+#passSheet .passTabs button {
+  flex: 1;
+}
+#passSheet .passTabs button[aria-pressed='true'] {
+  color: #17130a;
+  background: #ffd98a;
+  border-color: #ffd98a;
+}
+.passBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff40 #0000;
+}
+.passHere {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--tone) 17%, #131d2f);
+  border: 1px solid color-mix(in srgb, var(--tone) 38%, #0000);
+}
+.passHere > svg {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  color: var(--tone);
+}
+#passSheet .passHere h3 {
+  font:
+    800 16px/1.2 Manrope,
+    sans-serif;
+  margin-bottom: 9px;
+}
+.passModes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+#passSheet .passModes a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: #ffffff14;
+  border: 1px solid #ffffff24;
+}
+.passModes i {
+  font:
+    600 11px/1 Manrope,
+    sans-serif;
+  color: #ffd98a;
+}
+#passSheet .passHead {
+  font:
+    800 13px/1.2 Manrope,
+    sans-serif;
+  color: #a9b7cb;
+  margin-bottom: 9px;
+}
+.passTasks {
+  display: grid;
+  gap: 8px;
+}
+#passSheet .passTasks a,
+#passSheet .passNext {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 60px;
+  padding: 8px 15px;
+  border-radius: 12px;
+  background: #ffffff0b;
+  border: 1px solid #ffffff1c;
+}
+.passTasks svg,
+.passNext svg,
+.passGames a > svg {
+  flex: none;
+  width: 25px;
+  height: 25px;
+  color: var(--tone);
+}
+.passTasks span,
+.passNext span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.passTasks b {
+  font-size: 14px;
+}
+.passTasks small,
+.passNext small {
+  font:
+    600 13px/1.35 Manrope,
+    sans-serif;
+  color: #c2cede;
+}
+.passTasks em {
+  flex: none;
+  font:
+    800 12px/1 Manrope,
+    sans-serif;
+  color: #ffd98a;
+}
+#passSheet .passTasks .done a {
+  opacity: 0.62;
+}
+.passTasks .done em {
+  color: #8fe3a6;
+}
+#passSheet .passNote {
+  margin: 12px 0;
+  color: #a9b7cb;
+  font-size: 13px;
+}
+.passGames {
+  display: grid;
+  gap: 4px;
+}
+.passGames li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 10px;
+}
+#passSheet .passGames a:first-child {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 48px;
+  padding: 4px 10px;
+  border-radius: 10px;
+}
+.passGames span {
+  display: grid;
+  gap: 1px;
+}
+.passGames small {
+  font:
+    600 12px/1.3 Manrope,
+    sans-serif;
+  color: #a9b7cb;
+}
+#passSheet .passDay {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: #ffd98a;
+  border: 1px solid #ffd98a4d;
+}
+.passDay svg {
+  width: 18px;
+  height: 18px;
+}
+.passDay.m1 {
+  background: #d08a55;
+}
+.passDay.m2 {
+  background: #cfd9e6;
+}
+.passDay.m3 {
+  background: #ffce54;
+}
+#passSheet .passDay:is(.m1, .m2, .m3) {
+  color: #17130a;
+}
+.passBadges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 7px;
+}
+.passBadges li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 7px 12px;
+  border-radius: 11px;
+  border: 1px dashed #ffffff2b;
+  color: #a9b7cb;
+}
+.passBadges svg {
+  flex: none;
+  width: 25px;
+  height: 25px;
+  opacity: 0.55;
+}
+.passBadges span {
+  flex: 1;
+  display: grid;
+}
+.passBadges b {
+  font:
+    800 13px/1.3 Manrope,
+    sans-serif;
+}
+.passBadges small {
+  font:
+    600 12px/1.3 Manrope,
+    sans-serif;
+}
+.passBadges em {
+  font:
+    800 11px/1 Manrope,
+    sans-serif;
+}
+.passBadges .has {
+  color: #ffeccb;
+  border: 1px solid #ffd17380;
+  background: #ffd17315;
+}
+.passBadges .has svg {
+  opacity: 1;
+  color: #ffd173;
+}
+.passFoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border-top: 1px solid #ffffff1c;
+}
+.passKept {
+  margin-left: auto;
+  color: #a9b7cb;
+  font:
+    600 12px/1.3 Manrope,
+    sans-serif;
+  text-align: right;
+}
+.coin {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #78828f;
+}
+.passModes .coin {
+  width: auto;
+  height: auto;
+  padding: 4px 7px;
+  border-radius: 9px;
+  color: #17130a;
+}
+.coin.m1 {
+  background: #d08a55;
+}
+.coin.m2 {
+  background: #cfd9e6;
+}
+.coin.m3 {
+  background: #ffce54;
+}
+#runCard {
+  width: min(400px, 94vw);
+  max-width: 94vw;
+  max-height: 94dvh;
+  overflow-y: auto;
+  padding: 24px 24px 20px;
+  text-align: center;
+}
+#runCard[open] {
+  animation: runIn 0.42s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes runIn {
+  from {
+    transform: translateY(40px) scale(0.92);
+    opacity: 0;
+  }
+}
+.passMedal {
+  width: 104px;
+  height: 114px;
+}
+#runCard[open] .passMedal {
+  animation: medalIn 0.7s 0.12s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+}
+@keyframes medalIn {
+  from {
+    transform: scale(2.1) rotate(-24deg);
+    opacity: 0;
+  }
+}
+#runCard #runLabel {
+  display: block;
+  margin-top: 6px;
+  color: #a9b7cb;
+  font:
+    600 13px/1.3 Manrope,
+    sans-serif;
+}
+#runCard h2 {
+  margin: 2px 0;
+  color: #fff;
+  font:
+    800 29px/1.15 Manrope,
+    sans-serif;
+}
+#runCard p {
+  margin: 0;
+  color: #dfe7f2;
+}
+#runCard #runScore {
+  font-size: 17px;
+}
+#runCard ol {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 15px 0;
+  padding: 0;
+  list-style: none;
+}
+#runCard li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 20px;
+  border: 1px solid #ffffff26;
+  color: #a9b7cb;
+  font:
+    800 13px/1 Manrope,
+    sans-serif;
+}
+#runCard li .coin {
+  opacity: 0.45;
+}
+#runCard li.got {
+  color: #fff;
+  border-color: #ffffff66;
+}
+#runCard li.got .coin {
+  opacity: 1;
+}
+#runCard #runNote {
+  min-height: 1.4em;
+  color: #a9b7cb;
+  font-size: 13px;
+}
+.runRow {
+  display: flex;
+  gap: 8px;
+  margin-top: 13px;
+}
+#runCard :is(button, a) {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  border: 1px solid #ffffff2b;
+  color: #eaf0fa;
+  background: #ffffff0f;
+  box-shadow: none;
+  font:
+    800 13px/1.2 Manrope,
+    sans-serif;
+  text-decoration: none;
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: normal;
+}
+#runCard #runAgain {
+  color: #17130a;
+  background: #ffd98a;
+  border-color: #ffd98a;
+}
+#runCard .quiet :is(button, a) {
+  min-height: 34px;
+  border-color: #0000;
+  background: none;
+  color: #a9b7cb;
+}
+@media (max-width: 460px) {
+  #passSheet {
+    width: 100vw;
+    max-width: 100vw;
+    height: 94dvh;
+    margin-bottom: 0;
+    border-radius: 18px 18px 0 0;
+  }
+  .passTop {
+    padding: 14px 14px 12px;
+    gap: 11px;
+  }
+  .passTabs {
+    padding: 0 14px 11px;
+  }
+  .passBody {
+    padding: 14px;
+  }
+  .passFoot {
+    padding: 10px 14px;
+  }
+  .passLevel {
+    width: 52px;
+    height: 52px;
+  }
+  #passSlip {
+    top: 54px;
+  }
+}
+@media (max-height: 520px) {
+  .passMedal {
+    width: 60px;
+    height: 66px;
+  }
+  #runCard {
+    padding: 12px 20px;
+  }
+  #runCard ol {
+    margin: 8px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #passport.bump,
+  #runCard[open],
+  #runCard[open] .passMedal {
+    animation: none;
+  }
+  #passSlip {
+    transition: none;
+  }
+}
+/* Pages with their own shell keep the stamp below their corner buttons. */
+#passDock {
+  position: fixed;
+  z-index: 40;
+  top: calc(max(14px, env(safe-area-inset-top)) + 58px);
+  right: max(18px, env(safe-area-inset-right));
+  padding: 5px;
+  border-radius: 50%;
+  color: #fff;
+  background: #0d1524d9;
+  border: 2px solid #ffffff3d;
+}
+#passDock[hidden],
+body[data-state]:not([data-state='look']) #passDock {
+  display: none;
+}
+
+.offerSheet {
+  --offer-line: var(--a, #ffe980);
+  width: min(660px, 94vw);
+  box-sizing: border-box;
+  padding: 24px;
+  border: 2px solid var(--offer-line);
+  border-radius: 18px;
+  color: #fff6d8;
+  background: var(--offer-page, #10243d);
+  text-align: center;
+  font:
+    600 15px/1.4 Manrope,
+    sans-serif;
+}
+.offerSheet::backdrop {
+  background: #06101dbd;
+  backdrop-filter: blur(4px);
+}
+.offerSheet small {
+  color: var(--offer-line);
+  font:
+    800 14px Manrope,
+    sans-serif;
+}
+.offerSheet h2 {
+  margin: 4px 0 18px;
+  font:
+    700 27px/1.2 var(--offer-title, Title),
+    Manrope,
+    sans-serif;
+}
+.offerSheet .offers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.offerSheet .offer {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 7px;
+  min-height: 168px;
+  padding: 18px 12px;
+  border: 1px solid color-mix(in srgb, var(--offer-line) 35%, transparent);
+  border-radius: 13px;
+  color: inherit;
+  background: var(--offer-card, #1a3556);
+  white-space: normal;
+  font:
+    600 14px/1.35 Manrope,
+    sans-serif;
+}
+.offerSheet .offer:is(:hover, :focus-visible) {
+  border-color: var(--offer-line);
+  background: var(--offer-lit, #244872);
+  outline: none;
+}
+.offerSheet .offer svg {
+  width: 40px;
+  height: 40px;
+  color: var(--offer-line);
+}
+.offerSheet .offer b {
+  font:
+    800 16px/1.2 Manrope,
+    sans-serif;
+}
+.offerSheet .offerExtra {
+  min-height: 40px;
+  margin-top: 14px;
+  padding: 0 18px;
+  border: 1px solid color-mix(in srgb, var(--offer-line) 35%, transparent);
+  border-radius: 10px;
+  color: inherit;
+  background: none;
+  font:
+    800 14px Manrope,
+    sans-serif;
+}
+.offerSheet .offerExtra:disabled {
+  opacity: 0.45;
+}
+@media (max-width: 560px) {
+  .offerSheet {
+    padding: 18px 14px;
+  }
+  .offerSheet .offers {
+    grid-template-columns: 1fr;
+  }
+  .offerSheet .offer {
+    min-height: 0;
+    grid-template-columns: 40px 1fr;
+    justify-items: start;
+    text-align: left;
+    padding: 12px 14px;
+    column-gap: 14px;
+    row-gap: 1px;
+  }
+  .offerSheet .offer svg {
+    grid-row: 1 / 3;
+  }
+}
