@@ -128,9 +128,10 @@ function wave(a, out) {
  * worn    saved damage per rover
  * sound   the run starts mechanically whole (time attack): old dents only show
  * parts   per rover: [{ name, breaks, where }] parts of the garage that can come off
+ * bare    per rover: names of PIECES that this kind of rover does not have
  */
 export function wreck(race, track, options = {}) {
-  const { props = [], damage = false, worn = [], sound = false, parts = [] } = options
+  const { props = [], damage = false, worn = [], sound = false, parts = [], bare = [] } = options
   const { body, wheel } = race.data
   const n = race.cars.length
   const per = race.per ?? 6
@@ -140,8 +141,9 @@ export function wreck(race, track, options = {}) {
   const names = race.cars.map((_, i) =>
     [...PIECES, ...(parts[i] ?? []).map(p => p.name)].slice(0, PARTS),
   )
+  const never = [Infinity, 0, 0, 0, 0, 0, 0]
   const limits = race.cars.map((_, i) => [
-    ...PIECES.map(k => OWN[k]),
+    ...PIECES.map(k => (bare[i]?.includes(k) ? never : OWN[k])),
     ...(parts[i] ?? []).map(p => {
       const from = side => (!p.where || p.where.includes(side) ? 1 : 0.35)
       return [
@@ -550,6 +552,7 @@ export function wreck(race, track, options = {}) {
     feel,
     wear,
     names: i => names[i],
+    bare: i => bare[i] ?? [],
     /** Changes with every new mark. Call touched() after the state was loaded. */
     get version() {
       return version

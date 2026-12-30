@@ -74,6 +74,7 @@ export function sketch(root) {
       parts.forEach((p, k) => {
         const v = harm.stress(me, k)
         p.dataset.harm = v >= 1 ? 'gone' : v > 0.3 ? 2 : 0
+        p.toggleAttribute('hidden', harm.bare(me).includes(PIECES[k]))
         all += v >= 1 ? 4 : v > 0.3 ? 1 : 0
       })
       wheels.forEach((w, k) => {

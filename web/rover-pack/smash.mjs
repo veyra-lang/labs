@@ -9,7 +9,7 @@ import { EVERY, yard } from './yard.mjs'
 import { stock } from './stock.mjs'
 import { flecks } from './flecks.mjs'
 import { tidy, wreck } from './wreck.mjs'
-import { FLIERS, dents } from './damage.mjs'
+import { FLIERS, dents, fitOf } from './damage.mjs'
 import { bangs } from './bangs.mjs'
 import { sketch } from './sketch.mjs'
 
@@ -27,7 +27,7 @@ export function propsOf(track) {
 }
 
 /** Let a race carry its yard: the same steps, the same snapshots. */
-export function withYard(race, field) {
+export function withYard(race, field, fits = []) {
   const { step, save, load } = race
   race.yard = field
   race.notes = []
@@ -37,7 +37,11 @@ export function withYard(race, field) {
     if (harm)
       for (const e of harm.events()) {
         const form = e.kind === 'part' ? FLIERS.findIndex(f => f.name === e.part) : -1
-        if (form >= 0) field.shed(race.cars[e.rover], e.rover, form, [e.nx, e.ny, e.nz], e.speed)
+        if (form >= 0) {
+          const at = fits[e.rover] ? fits[e.rover][form] : undefined
+          if (at !== null)
+            field.shed(race.cars[e.rover], e.rover, form, [e.nx, e.ny, e.nz], e.speed, at)
+        }
         if (race.notes.length < 40) race.notes.push(e)
       }
     if (race.tick % EVERY === 0) field.step(race.cars, race.tick, harm?.struck())
@@ -152,7 +156,7 @@ export function smash(host, pack) {
   pack.smash = api
   /** The garage built a rover. */
   pack.bench = (model, loadout, quality) => {
-    bench = dents(host, model, { quality, hero: true })
+    bench = dents(host, model, { quality, hero: true, mounts: bodyOf(loadout) })
     bench.wear(loadout.damage ?? bare)
   }
   const reward = pack.reward
@@ -170,6 +174,8 @@ export function smash(host, pack) {
   let own = 0
 
   // The rules of a race need the things and the damage. The replay gets the same.
+  let grid = null // the loadouts of a race
+  const bodyOf = loadout => pack.types?.mounts?.(loadout) ?? null
   pack.harm = (track, plan) =>
     (plan.harm ??= {
       wreck,
@@ -177,12 +183,17 @@ export function smash(host, pack) {
       damage: true,
       worn: [kept()],
       sound: ALONE.includes(plan.mode),
+      bare: (grid ?? []).map(l =>
+        fitOf(bodyOf(l)).flatMap((at, k) => (at ? [] : [FLIERS[k].name])),
+      ),
     })
 
   const wrap = pack.wrap
-  pack.wrap = (race, track, p, alive, skill) => {
+  pack.wrap = (race, track, p, alive, skill, players) => {
+    grid = players ?? null
     const field = yard(track, propsOf(track), { parts: FLIERS })
-    const all = withYard(wrap(race, track, p, alive, skill), field)
+    const fits = grid?.map(l => fitOf(bodyOf(l)))
+    const all = withYard(wrap(race, track, p, alive, skill, players), field, fits)
     if (alive) {
       live = { field, track, race: all }
       past = null
@@ -209,7 +220,11 @@ export function smash(host, pack) {
       flecks: flecks(host, scene, quality),
       scene,
       rovers: (stage.models ?? []).map((model, i) =>
-        dents(host, model, { quality, hero: i === stage.me }),
+        dents(host, model, {
+          quality,
+          hero: i === stage.me,
+          mounts: bodyOf(stage.players[i]?.loadout),
+        }),
       ),
       seen: [],
     }
@@ -364,11 +379,17 @@ export function smash(host, pack) {
       const mesh = rover?.release(flier.name, scene)
       if (!mesh) continue
       out.add(id)
-      const foot = flier.name === 'pennant' ? [-0.25, 0.51, -0.076] : [0, 0, 0]
       Q.set(b[o + 3], b[o + 4], b[o + 5], b[o + 6])
       mesh.matrix.compose(spot.set(b[o], b[o + 1], b[o + 2]), Q, one)
       mesh.matrix.multiply(
-        shift.makeTranslation(foot[0] - flier.at[0], foot[1] - flier.at[1], foot[2] - flier.at[2]),
+        // The mast is a mesh with its foot at the origin, the others are cut from the hull.
+        flier.name === 'pennant'
+          ? shift.makeTranslation(0, -0.26, 0)
+          : shift.makeTranslation(
+              -rover.fit[id % 64][0],
+              -rover.fit[id % 64][1],
+              -rover.fit[id % 64][2],
+            ),
       )
       mesh.matrixWorldNeedsUpdate = true
     }

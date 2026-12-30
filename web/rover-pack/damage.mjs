@@ -8,8 +8,8 @@ import { PIECES, tidy } from './wreck.mjs'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const COURIER = {
+  id: 'courier',
   mast: { y: 0.611, z: -0.248, r: 0.086 },
-  bumper: true,
   pennant: [-0.25, 0.51, -0.076],
 }
 
@@ -54,6 +54,20 @@ export const FLIERS = [
     at: [0, 0.244, 0.385],
   },
 ]
+
+/**
+ * Which of these parts a kind of rover has, and where their middle is. Plain
+ * numbers for the shared race. `m` = mounts(loadout) of kinds.mjs or nothing.
+ */
+export function fitOf(m) {
+  if (!m || m.id === 'courier') return FLIERS.map(f => f.at)
+  return FLIERS.map(f => {
+    if (f.name === 'pennant') return [m.pennant[0], m.pennant[1] + 0.26, m.pennant[2]]
+    if (f.name === 'lidar') return m.mast.r ? [0, m.mast.y + 0.05, m.mast.z] : null
+    if (f.name === 'plate') return [0, m.lid.y + 0.033, (m.lid.z0 + m.lid.z1) / 2]
+    return null
+  })
+}
 
 // ---- a fixed noise in three directions ----
 const hash = (x, y, z) => {
@@ -430,6 +444,7 @@ export function dents(host, model, { quality = 1, hero = false, mounts = null } 
   const fine = quality < 1 ? (hero ? 0.05 : 0.08) : hero ? 0.028 : 0.045
   const skins = [body, lid].filter(Boolean).map(m => shell(T, m, fine))
   const places = mounts ?? COURIER
+  const foot = mast?.position.clone()
   const pieces = {} // name -> { mesh, home, pivot }
   const away = new Set()
   let seen = ''
@@ -457,7 +472,7 @@ export function dents(host, model, { quality = 1, hero = false, mounts = null } 
         b.min[2] > m.z - r &&
         b.max[2] < m.z + r
     } else if (name === 'bumper') {
-      if (!places.bumper) return null
+      if (places.id !== 'courier') return null
       inside = b => b.min[2] > 0.366 && b.min[1] > 0.155 && b.max[1] < 0.335
     } else return null
     const index = g.index.array
@@ -609,6 +624,7 @@ export function dents(host, model, { quality = 1, hero = false, mounts = null } 
   return {
     model,
     pieces,
+    fit: fitOf(places),
     /**
      * Show these marks. `how(k)` is how close part k of PIECES is to coming
      * off, 1 or more = gone. Costs nothing while nothing changes.
@@ -677,7 +693,7 @@ export function dents(host, model, { quality = 1, hero = false, mounts = null } 
       if (p.home) {
         p.home.add(p.mesh)
         p.mesh.position.set(0, 0, 0)
-        if (name === 'pennant') p.mesh.position.set(...(places.pennant ?? COURIER.pennant))
+        if (name === 'pennant') p.mesh.position.copy(foot)
         p.mesh.quaternion.set(0, 0, 0, 1)
       } else p.mesh.removeFromParent()
       if (name === 'plate') lid?.geometry.setDrawRange(0, Infinity)

@@ -387,12 +387,11 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
   const loosePose = { m: new Float64Array(9) }
   /**
    * A part of a rover comes off. `form` counts the list `parts`, `n` is the way
-   * the rover was pushed, in its own frame, `speed` how hard.
+   * the rover was pushed, in its own frame, `speed` how hard, `at` where it sits.
    */
-  function shed(car, rover, form, n, speed) {
-    if (!parts[form]) return -1
+  function shed(car, rover, form, n, speed, at = parts[form]?.at) {
+    if (!at) return -1
     const { m } = pose(car, loosePose)
-    const at = parts[form].at
     const turn = (a, b, c) => [
       m[0] * a + m[1] * b + m[2] * c,
       m[3] * a + m[4] * b + m[5] * c,
