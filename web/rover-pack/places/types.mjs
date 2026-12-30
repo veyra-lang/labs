@@ -45,6 +45,16 @@ export const places = [
     'r=dh({loadout:t,quality:0,hero:!1});r.root.name="Best lap"',
     'r=dh({loadout:RP.types.ghost(t),quality:0,hero:!1});r.root.name="Best lap"',
   ],
+  [
+    'types: the camera on the roof',
+    'n.position.copy(s).addScaledVector(t,-.36),n.position.y+=(L?.828:.795)+W',
+    'n.position.copy(s).addScaledVector(t,-RP.types.seat(R)[0]),n.position.y+=(L?.033:0)+RP.types.seat(R)[1]+W',
+  ],
+  [
+    'types: light of the pennant on the road',
+    'let a=-.25+(o.mastX||0)*.8564516129032259,c=-.076+(o.mastZ||0)*(.531/.62),l=.595+',
+    'let KP=RP.types.foot(r),a=KP[0]+(o.mastX||0)*.8564516129032259,c=KP[2]+(o.mastZ||0)*(.531/.62),l=KP[1]+',
+  ],
   // ---- dirt ----
   [
     'types: dirt on other wheels',
@@ -68,6 +78,11 @@ export const places = [
     'types: what the material knows about the kind',
     'incident:{value:i},',
     'incident:{value:i},...(a.userData.kind??=RP.types.look()),',
+  ],
+  [
+    'types: a head turns on its neck',
+    '  vTire = vec4(0.0);\n',
+    '  vTire = vec4(0.0);\n  if(finish.w > 17.5 && finish.w < 19.5) {\n    if(kindBody.w != 0.0) {\n      float turned = kindLook.x*0.42;\n      vec2 arm = transformed.xz-vec2(0.0,kindBody.w);\n      transformed.xz = vec2(0.0,kindBody.w)+vec2(arm.x*cos(turned)-arm.y*sin(turned),arm.x*sin(turned)+arm.y*cos(turned));\n    }\n    if(finish.w < 18.5) vFinish.w = 8.0;\n  }\n',
   ],
   [
     'types: a tire is flat where it stands',

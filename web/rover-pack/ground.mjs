@@ -103,6 +103,7 @@ export function ground(host, pack) {
     if (!stage.style.snow) return { pars: '', more: '', light: '' }
     shader.uniforms.snowSheet = stage.roadUniforms.soilA
     shader.uniforms.solar = stage.roadUniforms.solar
+    shader.uniforms.streetLights = stage.roadUniforms.streetLights
     shader.uniforms.snowThaw = { value: thawOf(stage.track) }
     return winter(stage.quality)
   }
@@ -238,7 +239,7 @@ export function ground(host, pack) {
       snow: [0.9, 0.94, 1],
       water,
       mist: [0.7, 0.76, 0.8],
-      dirty: half(water, mud.slice(3), 0.7),
+      dirty: half(water, mud.slice(3), 0.93),
       dust: half(soft, [1, 1, 1], 0.12),
       smoke: [0.62, 0.62, 0.63],
     }

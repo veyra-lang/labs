@@ -1016,15 +1016,6 @@ function moving({ ctx, track, time }) {
 
 // ---- pictures ----
 
-/** A small picture of a circuit. */
-export function thumb(canvas, sketch, road, w, h, ratio = 1, room = [8, 8, 8, 8]) {
-  const info = survey(sketch, road)
-  canvas.width = Math.round(w * ratio)
-  canvas.height = Math.round(h * ratio)
-  drawMap(canvas.getContext('2d'), w, h, frame(info, w, h, room), info, { ratio })
-  return canvas
-}
-
 /** One element on a short straight road, for the buttons of the palette. */
 export function sampleOf(canvas, item, w, h, ratio, more = {}) {
   const ends = 2.5

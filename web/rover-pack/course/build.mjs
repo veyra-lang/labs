@@ -102,20 +102,28 @@ export function build(plan) {
           if (here[i] !== -1) layers[i].f(Math.max(0, here[i]), d, a.width, o, a)
       const rough = ROUGH[o.g]
       if (rough) {
+        // Soft ground has long waves only: a rover that stands must be able to drive off.
         o.y +=
-          rough *
-          (sin(7.23 * a.s + 1.3 * d) * 0.51 +
-            sin(16.78 * a.s - 4 * d) * 0.35 +
-            cos(5.5 * a.s + 5.721 * d) * 0.48)
+          o.g < 3 || o.g > 6
+            ? rough *
+              (sin(7.23 * a.s + 1.3 * d) * 0.51 +
+                sin(16.78 * a.s - 4 * d) * 0.35 +
+                cos(5.5 * a.s + 5.721 * d) * 0.48)
+            : rough *
+              (sin(2.4 * a.s + 1.3 * d) * 0.72 +
+                sin(6.1 * a.s - 4 * d) * 0.2 +
+                cos(1.3 * a.s + 5.721 * d) * 0.5)
         if (o.g === 4 || o.g === 5) {
           const rut = d + 0.141 * sin(0.52 * a.s + n)
-          o.y += 0.037 * Math.min(1, Math.abs(rut) * 0.4) - 0.016 * cos(rut * 13.37)
+          o.y += 0.037 * Math.min(1, Math.abs(rut) * 0.4) - 0.008 * cos(rut * 13.37)
         }
       }
       heights[k * WIDE + c] = o.y
       codes[k * WIDE + c] = o.g
     }
   }
+
+  firm(heights, codes, n, across, step)
 
   const column = (a, d) => clamp((d / a.width + 1) * 0.5 * across, 0, across)
   const level = (k, d) => {
@@ -176,13 +184,19 @@ export function build(plan) {
       d,
       x: p.x + cos(p.yaw) * d,
       z: p.z + sin(p.yaw) * d,
-      yaw: p.yaw + lean,
+      yaw: p.yaw + lean + (b.turn ?? 0),
       hx: b.across,
       hz: b.along,
       y0: base + b.low,
       y1: base + b.high,
       look: b.look ?? (b.island ? 'island' : b.hidden ? '' : 'block'),
     }
+  }
+  // The middle of an element, where a moving one stands: the simulation and the page use it.
+  for (const [no, l] of shapes.entries()) {
+    l.no = no
+    l.frame = sample(l.s + l.length / 2)
+    l.base = at(l.frame.s)
   }
   const solids = shapes.flatMap((l, item) => (l.solids ?? []).map(b => block(b, l, item)))
 
@@ -240,6 +254,44 @@ export function build(plan) {
     grid: { heights, codes, across, columns: WIDE },
     sample,
   }
+}
+
+// The steepest climb that road tires can start on, and what a steeper one is laid with.
+const HOLD = { 3: [0.17, 2], 4: [0.085, 2], 5: [0.17, 8], 6: [0.13, 8] }
+
+/** Climbs on soft ground get planks or stone, so that no rover is ever trapped below one. */
+function firm(heights, codes, n, across, step) {
+  const reach = Math.max(1, Math.round(2.2 / step))
+  const grow = Math.round(1.4 / step)
+  const at = (k, c) => (around(k, n) * WIDE + c) | 0
+  const steep = new Uint8Array(n * WIDE)
+  for (let k = 0; k < n; k++) {
+    let soft = 0
+    let many = 0
+    for (let c = 0; c <= across; c++) {
+      const rule = HOLD[codes[at(k, c)]]
+      if (!rule) continue
+      soft++
+      if (heights[at(k + reach, c)] - heights[at(k, c)] < rule[0] * reach * step) continue
+      steep[at(k, c)] = 1
+      many++
+    }
+    // Planks lie across the whole road when a good part of it needs them.
+    if (many > soft * 0.3) for (let c = 0; c <= across; c++) steep[at(k, c)] = 1
+  }
+  const was = codes.slice()
+  const start = k => k * step < 13 || (n - k) * step < 9
+  for (let k = 0; k < n; k++)
+    for (let c = 0; c <= across; c++) {
+      if (!HOLD[was[at(k, c)]]) continue
+      // Nobody starts in the mud.
+      if (was[at(k, c)] === 4 && start(k)) codes[at(k, c)] = 2
+      for (let o = -grow; o <= reach; o++)
+        if (steep[at(k - o, c)]) {
+          codes[at(k, c)] = HOLD[was[at(k, c)]][1]
+          break
+        }
+    }
 }
 
 /** Mark the nodes that have another stretch of the road under them: node.over = metres. */

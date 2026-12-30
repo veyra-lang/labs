@@ -489,11 +489,18 @@ export function store(file, { now = Date.now, rules }) {
       c.id,
       rules,
     )
+    const own = one(
+      "SELECT time FROM best WHERE track = ? AND kind = 'lap' AND rules = ? AND span = 'a' AND player = ?",
+      c.id,
+      rules,
+      c.player,
+    )
     const { player: owner, tag, author, ...rest } = c
     return {
       ...rest,
       by: { tag, name: author },
       best: top ? { ...top } : null,
+      author: own?.time ?? 0, // the medals come from it
       mine: owner === player,
     }
   }

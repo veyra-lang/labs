@@ -148,7 +148,7 @@ void main(){
     vec2 dir=(viewMatrix*vec4(v,0.)).xy;
     float l=length(dir);
     dir=l>.01?dir/l:vec2(0.,1.);
-    at=vec2(at.x*size,at.y*size*(1.2+min(4.5,l*.62)));
+    at=vec2(at.x*size*.7,at.y*size*(1.4+min(7.,l*1.1)));
     at=vec2(at.x*dir.y+at.y*dir.x,at.y*dir.y-at.x*dir.x);
   } else {
     float turn=look.z*6.283+(kind==1.?(look.z-.5)*30.*t:(look.z-.5)*1.2*t);
@@ -181,7 +181,9 @@ void main(){
   if(way.x<.5){
     a=smoothstep(1.,.35,r)*tone.a*(1.-way.z*way.z*.5);
     float high=smoothstep(.55,.0,length(st-vec2(.12,.25)));
-    c=c*(skyLight*.8+sunLight*.35)+(skyLight*.5+sunLight*.5)*high*.55;
+    // Clear water mirrors the sky. Muddy drops are as dark as the wet ground.
+    float clear=smoothstep(.85,.6,tone.a);
+    c=c*(skyLight*.7+sunLight*.18)*(.75+.25*clear)+(skyLight*.5+sunLight*.5)*high*mix(.012,.42,clear);
   } else if(way.x<1.5){
     // A lump with a broken outline.
     float ang=atan(st.y,st.x);

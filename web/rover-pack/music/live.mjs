@@ -15,7 +15,10 @@ const HEAT = {
 const PARTS = Object.keys(HEAT)
 const OPEN = 17000
 
-/** load(name) promises { song, sounds, room }. */
+/**
+ * load(name) promises { song, sounds, room, more }: enough for the menu. What is missing comes
+ * later: more(fn) calls fn with every new list of sounds and returns a function that ends it.
+ */
 export function live(context, destination, load) {
   const level = context.createGain()
   level.gain.value = 0
@@ -29,7 +32,7 @@ export function live(context, destination, load) {
   let gap = 0
   let volume = 0
 
-  function begin({ song, sounds, room }, scene) {
+  function begin({ song, sounds, room, more }, late) {
     const c = conductor(song, { seed: 1 + Math.floor(Math.random() * 1e6) })
     act = {
       song,
@@ -48,8 +51,18 @@ export function live(context, destination, load) {
       dead: false,
       last: false,
       silent: 0,
+      first: late,
     }
-    enter(scene)
+    const own = act.band
+    act.leave = more?.(list => own.add(list))
+  }
+  /** This band leaves on its beat. */
+  function drop() {
+    if (!act) return false
+    act.leave?.()
+    act.band.stop(0.5)
+    act = null
+    return true
   }
 
   /** The first half beat after `t`. */
@@ -85,7 +98,7 @@ export function live(context, destination, load) {
       act.heat = 2
       parts(at + 0.4, 0.05)
       act.band.fog(OPEN, at, 0.1)
-      act.next = at + (old ? 0.9 : 0.15)
+      act.next = at + (old ? 0.9 : act.first)
       act.dead = false
     } else if (scene === 'wait') {
       // The page is about to be busy with a circuit: ring out now, not break off later.
@@ -245,22 +258,25 @@ export function live(context, destination, load) {
       wall = clock
       look = Math.min(2.5, Math.max(state.scene === 'menu' ? 0.7 : 0.32, gap * 1.6 + 0.12))
       const off = state.scene === 'off'
-      if (act && state.song !== act.song.id && !off) {
-        // Another island: this band leaves on its beat.
-        act.band.stop(0.5)
-        act = null
-      }
-      if (!act) {
-        if (off || coming === state.song) return
+      const other = act && state.song !== act.song.id
+      if (!other && coming && act) coming = null
+      if ((other || !act) && !off && coming !== state.song) {
         coming = state.song
         load(state.song).then(
           got => {
-            if (coming !== state.song) return
+            if (coming !== got.song.id) return
             coming = null
-            begin(got, null)
+            // Another island: the old band plays until the new one is ready.
+            begin(got, drop() ? 0.7 : 0.1)
           },
           () => {},
         )
+      }
+      if (!act) return
+      if (other && !off && state.scene !== 'menu') {
+        // Never the song of one island on the road of another.
+        if (act.scene !== 'wait') enter('wait')
+        act.band.sweep()
         return
       }
       if (off !== !!act.off) {
@@ -327,6 +343,7 @@ export function live(context, destination, load) {
       )
     },
     stop() {
+      act?.leave?.()
       act?.band.stop(0.1)
       act = null
       coming = null

@@ -25,6 +25,10 @@ last one that holds it: the page after it already has the pack inside.
 - **Daily challenge.** One circuit, one rover and one rule a day, from the date
   alone. Every circuit appears once before one returns. One missed day a week does
   not end the row of days.
+- **My circuits.** An editor: draw the road with a finger or drag its points, put jumps
+  and other elements on it, paint its surface, lift it in a side view, and drive it at
+  once from any place. The whole circuit fits in a link of 150 to 300 letters. The lap
+  of its author makes the medals.
 - **Survival.** A rule for races against rovers, on some Saturdays of the daily
   challenge, in one of four races with bots and in private rooms. The road closes in
   with every lap of the leader and the last rover of each lap is out, until one is left.
@@ -67,6 +71,7 @@ last one that holds it: the page after it already has the pack inside.
 | `driver.mjs`                            | Profile, levels, goals, stickers, unlocks                                                                                        |
 | `duel.mjs`                              | Laps as links                                                                                                                    |
 | `skies.mjs`, `post.mjs`, `scenery.mjs`  | Light, finishing pass, effects                                                                                                   |
+| `light.mjs`, `light/`                   | How rovers stand on the ground, time of day, headlights, mirror of wet roads, soft shadows, corners                              |
 | `ground.mjs`                            | Tracks, snow, mud, spray and confetti: joins the files of the next lines to the game                                             |
 | `treads.mjs`, `prints.mjs`              | What every wheel presses into the road, and the two maps that show it                                                            |
 | `paving.mjs`                            | The shader of the road                                                                                                           |
@@ -87,6 +92,7 @@ last one that holds it: the page after it already has the pack inside.
 | `parts.mjs`, `parts/`                   | Models of every upgrade, tire, wheel and leg, and what a rover wears. `parts/mounts.mjs` says where they sit.                    |
 | `blaze.mjs`, `fire.mjs`, `air.mjs`      | Turbines at work: the jet, smoke, sparks and the light on the road                                                               |
 | `exhaust.mjs`                           | Engines at work: shaking, hot pipes, gas and pops                                                                                |
+| `veil.mjs`                              | A rival between the chase camera and your rover dissolves into points                                                            |
 | `ride.mjs`, `hull.mjs`                  | The steady camera and the lower back of the rover                                                                                |
 | `version.mjs`                           | The version that players see in the menu                                                                                         |
 | `pack.mjs`                              | Glue. `create(host)` returns the hooks that the game calls.                                                                      |
@@ -175,6 +181,56 @@ last one that holds it: the page after it already has the pack inside.
 If the published game changes, the build stops and names the place it cannot
 find. To move the pack into the sources of the game, make the changes listed in
 `places.mjs` by hand and pass the real modules to `create`.
+
+## Circuits
+
+A circuit is a note of plain data in `course/plans/`, one file per island: corners, height,
+width, ground and a list of elements. The same builder makes them for the page, the server,
+the editor and the tests.
+
+- `course/kinds.mjs` is the vocabulary: every element with its numbers and what it needs.
+- `course/build.mjs` makes the road, `course/shapes.mjs` the form of each element, and
+  `course/check.mjs` says what cannot be driven.
+- `course/live.mjs` wraps a race: walls inside the road, things that move by the race clock,
+  water, falls. `course/pilot.mjs` drives rovers without a player.
+- `works.mjs` draws all of it. `tracks.mjs` joins it to the game and keeps best times with the
+  version of the road they were driven on.
+- After a change: `node web/rover-pack/course/time.mjs` writes new target times,
+  `node web/rover-pack/survival/pick.mjs` the list of the survival rule, and
+  `node --test tests/rover-tracks.test.mjs` proves the rest (`LONG=1` races on all fifty).
+
+## The editor
+
+A circuit of a player starts as a sketch: points of a closed curve, elements and paint at
+places of that curve. `planOf` in `editor-sketch.mjs` turns it into the same kind of note as
+those in `course/plans/`, and the builder above makes the road. There is no second builder.
+
+- `editor-line.mjs` is the curve: from a stroke of a finger to a smooth road that touches
+  itself nowhere, bridges where it crosses itself, height.
+- `editor-sketch.mjs` holds limits and defaults of a sketch, `editor-edits.mjs` every change
+  of one (a new sketch, or the reason why not), `editor-shapes.mjs` and `editor-starts.mjs`
+  what a new circuit begins with. No browser code.
+- `editor-link.mjs` packs a sketch into a link. Links come from strangers: the decoder checks
+  every number and gives up instead of guessing. Old formats must open for ever.
+- `editor-map.mjs` draws the island from above, `editor-desk.mjs` is the page where one
+  builds, `editor-pages.mjs` the other pages, `editor-drive.mjs` the race and the bot that
+  tries a circuit, `editor-shelf.mjs` the saved circuits.
+- `node --test tests/rover-editor.test.mjs` changes a circuit 200 times at random, then
+  builds, checks, packs and unpacks every step and lets the bot drive.
+## Kinds of rovers
+
+`loadout.kind` says which rover a player drives; missing or unknown is the rover of the game.
+
+- `kinds.mjs` holds the numbers: where wheels, lid, lamps, plate, pennant and exhaust are, the
+  painted box, and mass, height of the mass, turning and springs for the simulation.
+- `kinds/<kind>.mjs` draws one body with the tools in `kinds/tools.mjs`: `tub`, `lid`, `rim`, `leg`.
+  `kinds/faces.mjs` is the shader of the eyes, `kinds/belt.mjs` the line of a track.
+- `types.mjs` builds them in the game. Bots and rivals get theirs from `rivalKinds`, by the seed
+  of the race.
+
+A new kind: numbers in `kinds.mjs`, a file in `kinds/`, its name in `kinds/models.mjs`. The tests in
+`tests/rover-types.test.mjs` say what is missing or out of place. It has to be as fast as the others
+over many circuits: change its mass and the height of its mass, not its power.
 
 ## Tests
 

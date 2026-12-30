@@ -5,10 +5,9 @@ import { KIND } from './air.mjs'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const ease = (dt, rate) => 1 - Math.exp(-dt * rate)
-const HOT = [1, 0.36, 0.06]
 
 // Flame lengths in metres, and how strong it is, per turbine level.
-const REACH = [0, 0.6, 0.68, 0.95, 0.82, 1.12]
+const REACH = [0, 0.6, 0.68, 0.92, 0.8, 1]
 const FORCE = [0, 0.8, 0.85, 1, 1, 1.15]
 
 // What the blast tears off the road: colour, how much, how high.
@@ -95,8 +94,9 @@ export function blaze(T, Data, kit, { steps, say }) {
      * on: the turbo burns. air: the particles of the scene, or null.
      * near: 0 far away, 1 near. Returns the light of the flame, 0..1.
      */
-    step(dt, time, car, on, { air, near, wind, eye, level, index, much }) {
+    step(dt, time, car, on, { air, near, wind, eye, level, index, much, left = 1 }) {
       on = on && live.length > 0
+      const puff = left > 0.3 ? air : null
       const speed = Math.abs(car.speed || 0)
       if (on && !s.on) {
         s.on = true
@@ -104,27 +104,26 @@ export function blaze(T, Data, kit, { steps, say }) {
         s.due = -1
         s.soot = 0
         say('ignite', FORCE[level])
-        if (air)
+        if (puff)
           for (const n of live) {
-            // The pop: a short ball of burning fuel and a few sparks.
-            for (let k = 0; k < 2; k++)
-              shoot(
-                air,
-                car,
-                n,
-                1.5 + k * 1.6,
-                0.16,
-                {
-                  kind: KIND.fire,
-                  life: 0.13 + Math.random() * 0.1,
-                  from: n.r * 2,
-                  to: n.r * 5,
-                  colour: k ? colours.body : HOT,
-                  alpha: 0.8,
-                  carry: 0.9,
-                },
-                n.r * 2,
-              )
+            // The pop: a short puff of burning fuel and a few sparks.
+            shoot(
+              air,
+              car,
+              n,
+              2.4,
+              0.16,
+              {
+                kind: KIND.fire,
+                life: 0.13 + Math.random() * 0.1,
+                from: n.r * 2.6,
+                to: n.r * 5.2,
+                colour: colours.body,
+                alpha: 0.6,
+                carry: 0.9,
+              },
+              n.r * 2,
+            )
             shoot(air, car, n, 1.6, 0.25, {
               kind: KIND.smoke,
               life: 0.7,
@@ -152,7 +151,7 @@ export function blaze(T, Data, kit, { steps, say }) {
         s.due = -1
         s.bang = 0
         say('backfire', FORCE[level])
-        if (air)
+        if (puff)
           for (const n of live) {
             shoot(
               air,
@@ -162,14 +161,14 @@ export function blaze(T, Data, kit, { steps, say }) {
               0.15,
               {
                 kind: KIND.fire,
-                life: 0.16,
+                life: 0.12,
                 from: n.r * 1.6,
-                to: n.r * 5.5,
+                to: n.r * 4.6,
                 colour: colours.body,
                 alpha: 0.9,
                 carry: 0.95,
               },
-              n.r * 1.5,
+              n.r * 0.6,
             )
             if (near) for (let k = 0; k < 3; k++) spark(air, car, n)
           }
@@ -221,7 +220,7 @@ export function blaze(T, Data, kit, { steps, say }) {
         start = t * 3
         light = 1.1 * (1 - t)
       }
-      light *= FORCE[level]
+      light *= FORCE[level] * left
       jet.set(long, torn, start, light, s.lean[0], s.lean[1], time, wide)
       if (eye && light > 0 && live.length) {
         // Is the camera inside the flame?

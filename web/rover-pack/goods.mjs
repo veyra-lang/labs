@@ -10,7 +10,7 @@ const mix = (a, b, t) => a + (b - a) * t
 const smooth = v => ((v = clamp(v)), v * v * (3 - 2 * v))
 
 const BLUE = 0x1f74ee
-const FLIGHT = 0.46 // seconds from the road into the box
+const FLIGHT = 0.25 // seconds from the road into the box
 
 // ---- shapes ----
 
@@ -653,22 +653,29 @@ export function goods(T, W, { root, items, camera, dark, quality, roll }) {
     return matrix.compose(at.set(x, y, z), turn, size.set(wide, tall, wide))
   }
 
-  /** From the road in an arc into the box: stretched in the air, flat as it lands. */
+  /**
+   * A jump from the road onto the lid, where it vanishes. It keeps its place
+   * beside the moving rover, and it never looks larger than when it was taken.
+   */
   function flight(item, car) {
     const t = item.fly / FLIGHT
-    const go = smooth(t)
+    const go = 1 - (1 - t) * (1 - t)
     const pull = Math.sin(Math.PI * t)
-    const land = smooth((t - 0.86) / 0.14)
-    const s = mix(1, 0.62, smooth(t * 1.2)) * (1 - land * 0.55)
+    const x = car.x + item.from[0] * (1 - go)
+    const y = car.y + mix(item.from[1], 0.6, go) + 0.16 * pull
+    const z = car.z + item.from[2] * (1 - go)
+    const p = camera.position
+    const far = Math.hypot(p.x - x, p.y - y, p.z - z)
+    const s = (1 - smooth(t)) * Math.min(1, far / item.near) + 0.02
     return put(
-      mix(item.at.x, car.x, go),
-      mix(item.at.y, car.y + 0.5, go) + 0.62 * Math.sin(Math.PI * Math.min(1, t * 1.12)),
-      mix(item.at.z, car.z, go),
-      item.face + t * 5.2,
-      0.35 * pull,
-      -0.5 * pull,
-      s * (1 - 0.2 * pull + land * 0.5),
-      s * (1 + 0.24 * pull - land * 0.55),
+      x,
+      y,
+      z,
+      item.face + t * 2.4,
+      0.3 * pull,
+      -0.4 * pull,
+      s * (1 - 0.15 * pull),
+      s * (1 + 0.12 * pull),
     )
   }
 
@@ -727,10 +734,15 @@ export function goods(T, W, { root, items, camera, dark, quality, roll }) {
       best = far
       item.rover = k
       item.fly = 1e-6
+      const { x, y, z } = item.at
+      item.from = [x - cars[k].x, y - cars[k].y, z - cars[k].z]
+      const p = camera.position
+      item.near = Math.max(0.6, Math.hypot(p.x - x, p.y - y, p.z - z))
     }
   }
 
   return {
+    meshes: [...kinds.map(k => k.mesh), shades, drops],
     /** `ready(k)` tells whether item k is on the road. */
     update(cars, time, dt, ready) {
       let shaded = 0

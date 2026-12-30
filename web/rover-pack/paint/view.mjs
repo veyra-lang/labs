@@ -87,6 +87,7 @@ export function view(host, stage, shell, free) {
     },
     /** Moves on by `dt` seconds. True when the picture changes. */
     step(dt) {
+      dt = clamp(dt, 0, 0.1) // a step back in time would throw the camera far away
       if (Math.abs(speed) > 0.5) {
         goal.turn += speed * dt
         speed *= Math.exp(-dt * 4.5)
@@ -115,9 +116,10 @@ export function view(host, stage, shell, free) {
       }
       return change
     },
-    /** After stage.pit() with a new name the stage starts at 0 again. */
-    restart() {
-      applied = 0
+    /** How far the stage says that the rover is turned: the garage may leave it at any angle. */
+    turned(angle) {
+      if (Math.abs(angle - applied) < 1e-6) return
+      applied = angle
       moved = true
     },
     touch: () => (moved = true),
@@ -158,7 +160,8 @@ export function view(host, stage, shell, free) {
       goal.turn += ((((turn - goal.turn + 180) % 360) + 360) % 360) - 180
       goal.high = high
       goal.x = goal.y = 0
-      goal.zoom = Math.min(goal.zoom, 1.15)
+      // Seen from above the rover is small: come closer.
+      goal.zoom = side === 'lid' ? 1.3 : 1
     },
     /** The surface that faces the viewer most. */
     facing() {
