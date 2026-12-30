@@ -94,7 +94,7 @@ export function editor(host, pack, store) {
   const at = host.paint3d
   let running = false
 
-  return async function open({ id, back } = {}) {
+  return async function open({ id, back, gift } = {}) {
     if (running) return
     running = true
     const we = host.profile()
@@ -1145,6 +1145,31 @@ ${mine
     }
     refresh()
     shelf()
+    if (gift) {
+      ask('Somebody gave you a sticker', [
+        ['take', 'Keep it'],
+        ['stay', 'No, thanks'],
+      ])
+      const image = await at.load(gift).catch(() => null)
+      if (closed) return
+      if (!image) {
+        hush()
+        say('This sticker link is broken.')
+        return
+      }
+      image.alt = ''
+      image.className = 'ps-gift'
+      $('.ps-ask p')?.after(image)
+      run.take = async () => {
+        hush()
+        const record = await store.add(image, { sticker: true, name: 'A gift' })
+        mine = await store.all()
+        tab = 'own'
+        add('#' + record.key, null, { size: 0.45 })
+        shelf()
+        commit()
+      }
+    }
     pack.paint3d.shop = {
       eye,
       state,

@@ -10,8 +10,9 @@ import {
   tidy,
 } from './paint/art.mjs'
 import { closet, shrink } from './paint/closet.mjs'
-import { onPanel, useDigits } from './paint/draw.mjs'
+import { useDigits } from './paint/draw.mjs'
 import { editor } from './paint/editor.mjs'
+import { fromLink } from './paint/maker.mjs'
 import { forRoom, fromRoom } from './paint/room.mjs'
 import { SIX, shellOf, wrap } from './paint/shell.mjs'
 import { WIDTH, base, makeSheet } from './paint/sheet.mjs'
@@ -156,6 +157,16 @@ export function paint(host, pack) {
     }
     return null
   }
-  void onPanel
   paint3d.open = editor(host, pack, store)
+
+  // A link with a sticker in it: '#sticker=…'. It opens the paint shop, which asks first.
+  const boot = pack.boot
+  pack.boot = () => {
+    boot?.()
+    if (!location.hash.includes('sticker=')) return
+    const src = fromLink(location.hash)
+    history.replaceState(null, '', location.pathname + location.search)
+    if (src) paint3d.open({ gift: src })
+    else host.notice('This sticker link is broken.', 4500)
+  }
 }

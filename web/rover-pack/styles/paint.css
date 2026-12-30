@@ -477,6 +477,12 @@
   font-size: clamp(16px, 2.2vh, 24px);
   min-height: 44px;
 }
+.ps-gift {
+  width: 100%;
+  height: min(34vh, 240px);
+  object-fit: contain;
+  margin-bottom: 10px;
+}
 .ps-say {
   position: absolute;
   left: 50%;
@@ -493,6 +499,165 @@
 }
 .ps-say.on {
   opacity: 1;
+}
+
+/* Make your own sticker. */
+.pm {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: auto;
+  background: #0b0c0bf5;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(320px, 32vw, 480px);
+  grid-template-areas: 'top top' 'mat side';
+  gap: 2vh 2.4vw;
+  padding: max(env(safe-area-inset-top), 2.6vh) max(env(safe-area-inset-right), 2.4vw)
+    max(env(safe-area-inset-bottom), 2.4vh) max(env(safe-area-inset-left), 2.4vw);
+}
+.pm[hidden] {
+  display: none;
+}
+.pm-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 1.4vw;
+}
+.pm-top h2 {
+  font: var(--font);
+  font-size: clamp(20px, 3.5vh, 44px);
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+}
+.pm-mat {
+  grid-area: mat;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.pm-board {
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+  touch-action: none;
+  cursor: crosshair;
+  outline-offset: 3px;
+  background: repeating-conic-gradient(#4b4f4a 0 25%, #575c56 0 50%) 0 0 / 36px 36px;
+}
+.pm-side {
+  grid-area: side;
+  min-height: 0;
+  overflow: hidden auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 2px;
+}
+.pm-tools {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.pm-tools button {
+  flex-direction: column;
+  gap: 7px;
+  min-height: 68px;
+  background: #fffdf20f;
+  font-size: 24px;
+}
+.pm-tools span {
+  font:
+    700 14px/1 Barlow,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.pm-tools button:hover {
+  color: var(--acid);
+}
+.pm-tools button[aria-pressed='true'] {
+  background: var(--acid);
+  color: var(--ink);
+}
+.pm-more {
+  display: grid;
+  gap: 12px;
+}
+.pm-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pm-pick {
+  font:
+    700 16px/1 Barlow,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  background: #fffdf217;
+}
+.pm-pick:hover {
+  color: var(--acid);
+}
+.pm-pick[aria-pressed='true'] {
+  background: #fffdf2;
+  color: var(--ink);
+}
+.pm-shapes {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+.pm-shapes button {
+  aspect-ratio: 1;
+  min-width: 0;
+  background: #fffdf20f;
+}
+.pm-shapes svg {
+  width: 58%;
+}
+.pm-shapes button:hover {
+  color: var(--acid);
+  background: #fffdf224;
+}
+.pm-range {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.pm-range span {
+  width: 64px;
+}
+.pm-range input {
+  flex: 1;
+  width: 0;
+  height: 44px;
+}
+.pm-words {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: #fffdf2;
+  color: var(--ink);
+  font:
+    italic 800 28px/1 Sprint,
+    sans-serif;
+  pointer-events: auto;
+  user-select: text;
+}
+.pm .ps-colours {
+  flex-wrap: wrap;
+}
+.pm .ps-colours[hidden] {
+  display: none;
+}
+.pm-edges {
+  margin-top: auto;
 }
 
 /* Phone, upright: the rover above, the shelf or the tools below. */
@@ -599,6 +764,44 @@
     min-width: 200px;
     align-self: center;
   }
+
+  .pm {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    grid-template-areas: 'top' 'mat' 'side';
+    gap: 10px;
+    padding: max(env(safe-area-inset-top), 10px) 14px max(env(safe-area-inset-bottom), 10px);
+  }
+  .pm-top h2 {
+    display: none;
+  }
+  .pm-side {
+    max-height: 46vh;
+    gap: 10px;
+  }
+  .pm-tools {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+  }
+  .pm-tools button {
+    min-height: 56px;
+    font-size: 21px;
+  }
+  .pm-tools span {
+    font-size: 12px;
+  }
+  .pm-more {
+    min-height: 116px;
+    align-content: start;
+    gap: 8px;
+  }
+  .pm-pick {
+    font-size: 15px;
+    min-height: 42px;
+    padding-inline: 11px;
+  }
+  .pm .ps-colours {
+    flex-wrap: nowrap;
+  }
 }
 
 /* Phone, on its side. */
@@ -670,5 +873,48 @@
   .ps-any {
     width: 26px;
     height: 26px;
+  }
+  .pm {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 52vw);
+    gap: 6px 16px;
+    padding-block: 8px;
+  }
+  .pm-top h2 {
+    display: none;
+  }
+  .pm-side {
+    gap: 8px;
+  }
+  .pm-tools {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+  }
+  .pm-tools button {
+    min-height: 50px;
+    font-size: 19px;
+    gap: 5px;
+  }
+  .pm-tools span {
+    font-size: 12px;
+  }
+  .pm-more {
+    gap: 6px;
+  }
+  .pm-pick {
+    font-size: 14px;
+    min-height: 40px;
+    padding-inline: 10px;
+  }
+  .pm-shapes {
+    grid-template-columns: repeat(14, 1fr);
+    gap: 3px;
+  }
+  .pm-shapes button {
+    min-height: 40px;
+    aspect-ratio: auto;
+  }
+  .pm-words {
+    min-height: 42px;
+    font-size: 22px;
   }
 }
