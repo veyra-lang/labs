@@ -158,7 +158,7 @@ export function survival(host, pack) {
     const { now, road, at, stage } = view
     const alone = !host.race() || host.race().cam === 4
     const tick = tickOf(cars)
-    const heard = road.update(now, tick, time, cars[me])
+    const heard = road.update(now, tick, time, cars[me], dt)
     view.drones.update(at, time)
     listen(heard, cars[me], at, dt)
     // Who has flown away is not drawn at all.
@@ -168,6 +168,12 @@ export function survival(host, pack) {
         stage.models[i].root.visible = false
     }
   }
+
+  // Barriers shake when a rover runs into them.
+  pack.smash?.on(e => {
+    const car = view && e.kind === 'blow' && e.with === 'wall' && host.race()?.race.cars[e.rover]
+    if (car) view.road.hit(car.x, car.z, Math.min(1.6, e.speed / 4))
+  })
 
   // ---- sound ----
   let sounds = null
