@@ -51,6 +51,8 @@ export function renderer(canvas) {
     sky = program(skyVertex, skyPixel, true)
   const depth = program(depthVertex, depthPixel),
     air = program(mistVertex, mistPixel)
+  const lamps = gl.getUniformLocation(objects.program, 'lamps[0]')
+  const lampCount = gl.getUniformLocation(objects.program, 'lampCount')
   const movingLight = gl.getUniformLocation(depth.program, 'movingLight')
   const horizon = gl.createBuffer(),
     fixed = gl.createBuffer(),
@@ -272,9 +274,9 @@ export function renderer(canvas) {
     if (canvas.height !== height) canvas.height = height
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
   }
-  function paint(overhead, time) {
+  function paint(overhead, time, still = false) {
     const { state: s, api: e, data } = active
-    const live = e.present(canvas.width / canvas.height, overhead, time)
+    const live = e.nightPresent(canvas.width / canvas.height, overhead, time, still)
     if (live < 0) throw Error('Moving geometry exceeds its vertex budget.')
     if (live > 0) {
       gl.bindBuffer(gl.ARRAY_BUFFER, moving)
@@ -295,6 +297,8 @@ export function renderer(canvas) {
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
     gl.clear(gl.DEPTH_BUFFER_BIT)
     apply(objects)
+    gl.uniform1f(lampCount, e.gatherPools())
+    gl.uniform4fv(lamps, data.pool)
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_2D, rider.texture)
     gl.activeTexture(gl.TEXTURE0)
@@ -314,7 +318,7 @@ export function renderer(canvas) {
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.depthFunc(gl.LESS)
-    const glints = e.atmosphere()
+    const glints = e.nightAir()
     if (glints > 0) {
       apply(air)
       gl.enableVertexAttribArray(1)

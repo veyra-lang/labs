@@ -104,6 +104,14 @@
       <button id="campaign-home" class="line"><i data-icon="back"></i>Signal Trail</button>
     </div>
   </section>
+  <div id="night-stamps">
+    <button id="night-rush" class="stamp" aria-label="Night mail">
+      <span class="art"></span><b>Night mail</b><small id="night-best"></small>
+    </button>
+    <button id="night-daily" class="stamp" aria-label="Daily post">
+      <span class="art"></span><b>Daily post</b>
+    </button>
+  </div>
   <section id="closet" hidden aria-labelledby="outfit-name">
     <button
       id="leave-closet"
@@ -214,6 +222,31 @@
     <button class="glass" id="undo" data-t="undo"></button>
     <output id="count" hidden></output>
   </div>
+  <div id="night-frost" aria-hidden="true"></div>
+  <div id="night-hud">
+    <div id="night-ticket">
+      <span class="leg">Leg <b id="night-leg"></b></span>
+      <strong id="night-postage">0</strong>
+      <span id="night-chain"><b id="night-rate">×1</b><i id="night-pips"></i></span>
+      <span class="bag"
+        ><svg viewBox="0 0 24 18" aria-hidden="true">
+          <path d="M2 2h20v14H2Zm1 1 9 7 9-7" /></svg
+        ><b id="night-bag" aria-label="Letters left"></b
+      ></span>
+    </div>
+    <div id="night-lead" role="img" aria-label="Lead on the avalanche">
+      <i class="snow"></i><i class="rider"></i><b id="night-metres"></b>
+    </div>
+    <div id="night-ring" hidden><i></i><i></i><b id="night-cue"></b></div>
+    <p id="night-banner" hidden></p>
+    <p id="night-tip" hidden>
+      <span class="keys"
+        >Steer with <kbd>A</kbd> <kbd>D</kbd>. Throw with <kbd>E</kbd> when the ring turns
+        gold.</span
+      ><span class="touch">Drag to steer. Tap Mail when the ring turns gold.</span>
+    </p>
+  </div>
+  <section id="night-card" class="stationery" hidden aria-live="polite"></section>
   <section id="pads" hidden>
     <button id="left" data-key="left" aria-keyshortcuts="A ArrowLeft">
       <i data-icon="left"></i><kbd>A</kbd><span data-t="left"></span>
@@ -229,6 +262,9 @@
     </button>
     <button id="tuck" data-key="fast" aria-keyshortcuts="W ArrowUp">
       <i data-icon="down"></i><kbd>W</kbd><span data-t="tuck"></span>
+    </button>
+    <button id="mail" data-key="mail" aria-keyshortcuts="E">
+      <i data-icon="stamp"></i><kbd>E</kbd><span data-t="mail"></span>
     </button>
   </section>
   <section id="stop" class="sheet" hidden>

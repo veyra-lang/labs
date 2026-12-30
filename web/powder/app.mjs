@@ -8,6 +8,7 @@ import { postcard } from './postcard.mjs'
 import { runtime } from './runtime.mjs'
 import { renderer } from './view.mjs'
 import { archive, restore, recordLimit } from './record.mjs'
+import { mountNight } from './night.mjs'
 import { labels } from './labels.mjs'
 const bundle = __GAME__
 const binary = Uint8Array.from(atob(bundle.program), c => c.charCodeAt(0))
@@ -276,7 +277,7 @@ function openSettings() {
     else audio.destroy()
   })
 }
-let signals
+let signals, night
 const held = new Set(),
   pads = new Map()
 let drag
@@ -467,6 +468,7 @@ function forkNames() {
   return s.iceSide > 0 ? '← Snow · Ice →' : '← Ice · Snow →'
 }
 function panel() {
+  if (night.on()) return nightPanel()
   const paused = s.phase === PAUSED || s.phase === FINISHED
   const home = s.phase === LOOK
   const ride = driving()
@@ -658,8 +660,36 @@ function panel() {
     if (s.phase !== lastPhase) $('stop').scrollTop = 0
   }
 }
+// Night mail has its own cards. The slope, the pads and the dial stay.
+function nightPanel() {
+  const riding = driving()
+  for (const id of ['home-top', 'home', 'flyover', 'closet', 'survey', 'stop', 'undo', 'rival'])
+    hide(id, true)
+  hide('hud', false)
+  hide('pads', !riding)
+  hide('pause', !riding)
+  hide('stats', !riding)
+  hide('speed', !riding)
+  hide('count', true)
+  document.body.dataset.view = 'play'
+  document.body.dataset.mode = 'race'
+  document.body.dataset.special = ''
+  document.body.dataset.expedition = 'true'
+  document.body.dataset.delivered = 'false'
+  document.body.dataset.state = riding ? 'riding' : 'paused'
+  if (!riding) flush()
+}
 function hud() {
   if (s.phase === LOOK) return
+  if (night.on()) {
+    text('velocity', number(s.paceDelta))
+    $('speed').dataset.band = Math.min(4, Math.max(1, Math.ceil(s.paceDelta / 22)))
+    direct(e.currentSign(), e.signalWindow())
+    text('marker', '')
+    text('condition', tasks[e.currentSign()])
+    $('condition').dataset.danger = String(e.signalWindow())
+    return
+  }
   picture()
   text('found', s.captured + ' / ' + s.arches)
   text('route-name', s.expedition ? 'Trail ' + s.expedition + ' / 50' : t(routes[s.course]))
@@ -788,6 +818,7 @@ function move(fn) {
 }
 function pause() {
   if (!active()) return
+  if (night.on() && s.nightPhase !== 0) return
   e.pause()
   audio.pause()
   resetUI()
@@ -1037,6 +1068,7 @@ function inputs() {
       el.setPointerCapture(event.pointerId)
       pads.set(event.pointerId, el.dataset.key)
       if (el.dataset.key === 'jump') e.hop()
+      if (el.dataset.key === 'mail') night.toss()
       focus()
     }
     el.onpointerup =
@@ -1082,12 +1114,14 @@ function inputs() {
       toggleSound()
       return
     }
+    if (night.on() && night.key(code, event.repeat)) return event.preventDefault()
     if (choosing) return wardrobe.keys(event)
     if (flyover) {
       if (code === 'Escape') $('exit-flight').click()
       else if (code === 'Enter' && event.target === document.body) $('ride-flight').click()
       return
     }
+    if (night.on() && s.nightPhase !== 0) return
     if (!survey && s.phase === LOOK && !event.repeat) {
       if (code === 'KeyO') return changeClothes()
       if (code === 'KeyJ') return $('logbook').click()
@@ -1132,6 +1166,7 @@ function update(dt) {
   const axis = drag ? drag.axis : Number(actions.has('right')) - Number(actions.has('left'))
   for (const element of $('pads').children)
     element.classList.toggle('held', actions.has(element.dataset.key))
+  if (night.on()) return e.nightRide(dt, axis, actions.has('slow'), actions.has('jump'))
   e.advance(dt, axis, !!drag || actions.has('fast'), actions.has('slow'), actions.has('jump'))
 }
 function frame(now) {
@@ -1161,16 +1196,18 @@ function frame(now) {
     s.phase === RIDING ||
     s.phase === WATCH ||
     lastPhase !== s.phase ||
+    night.on() ||
     s.tick !== step ||
     count !== s.countdown ||
     (pan && now - lastPaint >= 32)
   ) {
     if (s.phase === LOOK && dirty)
       e.previewStyle(choosing ? 1 : flyover ? 2 : 0, swatches.matches ? 0.5 : 0.7)
-    view.paint(above, pan ? now / 1000 : 0)
+    view.paint(above, pan || night.on() ? now / 1000 : 0, steady || reduced.matches)
     if (active()) audio.frame(soundVm, dt)
     if (dirty || lastPhase !== s.phase) panel()
     hud()
+    night.hud(dt)
     lastPhase = s.phase
     lastPaint = now
     dirty = false
@@ -1187,8 +1224,35 @@ function boot() {
   controls()
   inputs()
   signals = mountSignals(notebook, descend, classic => landing(0, classic))
+  night = mountNight({
+    vm: () => game && { e, s, data },
+    stage() {
+      if (s.expedition && above) above = false
+      tryOn(journey.suit)
+      view.stage(game)
+      loaded = survey = choosing = flyover = false
+      if (navigator.userActivation?.isActive) playSound()
+      resetUI()
+      focus()
+    },
+    wake() {
+      playSound()
+      resetUI()
+      focus()
+    },
+    quiet: () => audio.pause(),
+    home: () => landing(0, false),
+    sound: audio.cue,
+    rumble: audio.rumble,
+  })
   const params = new URLSearchParams(location.search)
+  const wanted = name => (params.has(name) ? Number(params.get(name)) : undefined)
   if (params.get('campaign') === '1') descend(notebook.newest())
+  else if (params.get('rush') === '1' || params.get('daily') === '1')
+    night.begin(params.get('daily') === '1' ? 'daily' : 'rush', {
+      day: wanted('day'),
+      seed: wanted('seed'),
+    })
   else {
     const slope = routes.indexOf(params.get('slope'))
     landing(Math.max(0, slope), slope >= 0)

@@ -7,6 +7,9 @@ import { runtime } from '../web/powder/runtime.mjs'
 import { archive, restore, recordLimit } from '../web/powder/record.mjs'
 import { compileGame, names } from '../web/powder/kit.mjs'
 import { labels } from '../web/powder/labels.mjs'
+import { couriers, carryMail } from '../web/powder/couriers.mjs'
+import { dailyLegs, dailyMarks, judgeNight } from '../web/powder/rounds.mjs'
+import { nightKits, nightMarks, planNight } from '../web/powder/rounds.mjs'
 
 const source = read('web/powder/last-light.vey', 'utf8')
 const identity = createHash('sha256').update(source).digest('hex')
@@ -15,6 +18,11 @@ const binary = new WebAssembly.Module(
   compiler.compile(source, { metadata: true, maxBytes: 16 << 20 }).bytes,
 )
 const fresh = () => runtime(binary)
+// The page compiles both rule files into one module.
+const night = read('web/powder/night-mail.vey', 'utf8')
+const whole = new WebAssembly.Module(
+  compiler.compile(source + '\n' + night, { metadata: true, maxBytes: 16 << 20 }).bytes,
+)
 
 test('the offline viewer embeds source excerpts and every control has one label', () => {
   const files = Object.fromEntries(names.map(name => [name, read('web/powder/' + name, 'utf8')]))
@@ -36,7 +44,7 @@ test('the offline viewer embeds source excerpts and every control has one label'
 
 test('Last Light tests run in independent scalar and optimized WebAssembly instances', () => {
   for (const optimize of [false, true]) {
-    const bytes = compiler.compile(source, {
+    const bytes = compiler.compile(source + '\n' + night, {
       metadata: true,
       tests: true,
       budget: 10000000,
@@ -48,7 +56,7 @@ test('Last Light tests run in independent scalar and optimized WebAssembly insta
     const info = JSON.parse(
       new TextDecoder().decode(WebAssembly.Module.customSections(mod, 'veyra')[0]),
     )
-    assert.ok(info.tests.length >= 5)
+    assert.ok(info.tests.length >= 13)
     for (const entry of info.tests) {
       const e = new WebAssembly.Instance(mod, { math: Math }).exports
       assert.doesNotThrow(() => e[entry.name](), entry.title)
@@ -270,4 +278,90 @@ test('the practice exercise keeps races unchanged and a new test distinguishes i
   assert.equal(reply.checks.distinguished, 1)
   assert.equal(reply.checks.original, 7)
   assert.equal(read('web/powder/last-light.vey', 'utf8'), source)
+})
+
+test('Night mail leaves the trails and their recordings as they were', () => {
+  const old = fresh(),
+    now = runtime(whole)
+  for (const route of [0, 1, 2]) {
+    // A night in between must not leak into the next trail.
+    now.api.nightStart(88 + route, 2)
+    carryMail(now, couriers.regular, { seed: 5, until: 2 })
+    now.api.nightStop()
+    old.api.main(route)
+    now.api.main(route)
+    const raw = archive(old, identity)
+    assert.equal(archive(now, identity), raw)
+    assert.equal(archive(restore(whole, raw, identity), identity), raw)
+    assert.equal(now.api.gatherPools() >= 0, true)
+  }
+})
+
+test('a newcomer clears the first legs of Night mail and nobody clears them all', () => {
+  const game = runtime(whole)
+  const middle = list => list.toSorted((a, b) => a - b)[list.length >> 1]
+  const legs = Object.fromEntries(
+    Object.entries(couriers).map(([name, skill]) => [
+      name,
+      Array.from({ length: 16 }, (_, i) => {
+        assert.ok(game.api.nightStart(500 + i * 7919, 1))
+        const run = carryMail(game, skill, { seed: i + 1 })
+        assert.equal(game.state.nightPhase, 2)
+        assert.ok([game.state.x, game.state.z, game.state.front60].every(Number.isFinite))
+        return run.cleared
+      }),
+    ]),
+  )
+  assert.ok(legs.newcomer.every(n => n >= 2))
+  assert.ok(middle(legs.newcomer) >= nightMarks[0])
+  assert.ok(middle(legs.newcomer) < middle(legs.regular))
+  assert.ok(middle(legs.regular) < middle(legs.skilled))
+  assert.ok(legs.skilled.every(n => n < 40))
+})
+
+test('a daily post has fixed boxes and marks that a good round can reach', () => {
+  const game = runtime(whole)
+  const gold = []
+  for (let day = 20817; day < 20825; day++) {
+    const plan = { kind: 'daily', seed: planNight('daily', { day }).seed }
+    const marks = dailyMarks(game.api, plan.seed)
+    assert.ok(marks[0] > 0 && marks[0] < marks[1] && marks[1] < marks[2])
+    assert.equal(game.state.nightLeg, 0)
+    const seen = ['newcomer', 'skilled'].map(name => {
+      game.api.nightStart(plan.seed, 1)
+      const boxes = Array.from(game.data['post.z'].slice(0, game.state.boxes))
+      carryMail(game, couriers[name], { seed: 9, until: dailyLegs })
+      if (name === 'skilled') gold.push(judgeNight(plan, game.state, marks).medal)
+      return boxes
+    })
+    assert.deepEqual(seen[0], seen[1])
+  }
+  assert.ok(gold.filter(medal => medal === 3).length >= 5)
+  assert.equal(nightKits.length, game.data.kit.length)
+})
+
+test('every frame of a night has finite geometry, lamps and soft snow', () => {
+  const game = runtime(whole)
+  const { api: e, state: s, data: d } = game
+  for (const leg of [1, 4, 9]) {
+    assert.ok(e.nightStart(31 * leg, leg))
+    assert.ok(e.bake() > 100000 && e.furnish() > 0)
+    for (let i = 0; i < 700 && s.nightPhase === 0; i++) {
+      if (s.phase === 5) e.nightRide(1 / 60, 0, false, false)
+      else {
+        e.nightStep(e.pilot())
+        if (s.cueReady) e.nightToss()
+      }
+      if (i % 35) continue
+      const n = e.nightPresent(i % 70 ? 1.6 : 0.5, false, i / 60, false)
+      assert.ok(n > 500 && n < 60000)
+      assert.ok(d.mesh.subarray(0, n * 6).every(Number.isFinite))
+      assert.ok(d.camera.every(Number.isFinite))
+      const lamps = e.gatherPools()
+      assert.ok(lamps >= 1 && lamps <= 8)
+      const air = e.nightAir()
+      assert.ok(air > 300 && d.mesh.subarray(0, air * 6).every(Number.isFinite))
+      assert.equal(s.exhausted, false)
+    }
+  }
 })

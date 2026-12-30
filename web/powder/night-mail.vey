@@ -1,0 +1,1091 @@
+// Night mail. The rider, the slope and the gates are the ones in
+// last-light.vey. This file adds what happens after dark: mailboxes beside
+// the piste, letters in the air and an avalanche that comes down behind.
+// It joins the same module and never changes a recorded trail.
+
+const BOXES = 40
+const LETTERS = 6
+const NEWS = 32
+const KITS = 9
+
+const PLAIN = 0
+const GILDED = 1
+const OWL = 2
+
+const THERMOS = 0
+const SCARF = 1
+const GOLD_INK = 2
+const WAX = 3
+const LOUD_BELL = 4
+const AIR_STAMP = 5
+const WINGS = 6
+const SATCHEL = 7
+const FENCE = 8
+
+const DELIVERED = 1
+const ASTRAY = 2
+const PASSED = 3
+const GATE_CLEAR = 4
+const TUMBLE = 5
+const DUG_OUT = 6
+const BURIED = 7
+const LEG_DONE = 8
+const THROWN = 9
+const HELD_BACK = 10
+
+field post[BOXES] { x: real, y: real, z: real, side: int, kind: int, got: int, at: int }
+field letter[LETTERS] {
+    x0: real, y0: real, z0: real, x1: real, y1: real, z1: real,
+    from: int, span: int, box: int, air: bool, sharp: bool, live: bool,
+}
+field notice[NEWS] { kind: int, x: real, y: real, z: real, worth: int, at: int }
+
+buffer kit: int[KITS]
+buffer choice: int[3]
+
+state nightLeg = 0
+state nightPhase = 0
+state nightBase = 0
+state nightDice = 0
+state clock60 = 0
+state boxes = 0
+state bag = 0
+state chain = 0
+state topChain = 0
+state postage = 0
+state delivered = 0
+state legDelivered = 0
+state airborne = 0
+state gateRow = 0
+state front60 = .0
+state frontPace = .0
+state holding = 0
+state spareLives = 0
+state notices = 0
+state throwWait = 0
+state legTicks = 0
+state legHits = 0
+
+state cueBox = -1
+state cueError = .0
+state cueReady = false
+state markX = .0
+state markY = .0
+state markDepth = .0
+
+fn pull(n: int) -> int {
+    nightDice = nightDice * 1664525 + 1013904223
+    return (nightDice >>> 8) % n
+}
+
+fn chance() -> real = real(pull(4096)) / 4096.0
+
+fn tellNight(kind: int, px: real, py: real, d: real, worth: int) {
+    let i = notices % NEWS
+    notice[i].kind = kind
+    notice[i].x = px
+    notice[i].y = py
+    notice[i].z = d
+    notice[i].worth = worth
+    notice[i].at = clock60
+    notices += 1
+}
+
+// A leg depends on the night and its number only, never on how the last
+// one went. Two riders on the same night meet the same boxes.
+fn nightRow(leg: int, before: int) -> int {
+    let reach = leg == 1 ? 2 : leg < 4 ? 3 : 4
+    let row = before + pull(2 * reach + 1) - reach
+    return clamp(row == before ? (before > 0 ? before - 1 : before + 1) : row, -3, 3)
+}
+
+fn nightSign(leg: int, i: int) -> int {
+    if leg == 1 || i == 0 {
+        return 0
+    }
+    let roll = pull(12 + max(0, 5 - leg) * 3)
+    return match roll {
+        0 => 4,
+        1 => 4,
+        2 => 1,
+        3 => 6,
+        4 => 7,
+        5 => 8,
+        6 => 9,
+        7 => 10,
+        _ => 0
+    }
+}
+
+fn addBox(lane: real, d: real, kind: int) {
+    guard boxes < BOXES else {
+        return
+    }
+    let px = centre(d) + lane
+    post[boxes].x = px
+    post[boxes].z = d
+    post[boxes].y = surface(px, d) + (kind == OWL ? 3.45 : 1.02)
+    post[boxes].side = lane < .0 ? -1 : 1
+    post[boxes].kind = kind
+    post[boxes].got = 0
+    post[boxes].at = -999
+    boxes += 1
+}
+
+fn layLeg(leg: int) -> bool {
+    nightDice = nightBase ^ (leg * 7368787)
+    repeat 3 {
+        chance()
+    }
+    let place = leg == 1 ? 0 : (leg + (nightBase & 7)) % 5
+    let n = min(GATES, 6 + leg)
+    guard surveyTrail(place * 10 + 1 + pull(10), n, TRAIN) else {
+        return false
+    }
+    var row = 0
+    for i in 0..n {
+        row = nightRow(leg, row)
+        guard surveyArch(i, row, pull(3) - 1, nightSign(leg, i)) else {
+            return false
+        }
+    }
+    boxes = 0
+    let gilded = leg == 1 ? .0 : .17 + .02 * real(min(leg, 8))
+    let owls = leg < 3 ? .0 : .14 + .02 * real(min(leg, 8))
+    for i in 1..n {
+        let a = gate[i - 1].z
+        let b = gate[i].z
+        // Trees stand in the middle of a stretch. Boxes keep clear of them.
+        let early = chance() < .5
+        let u = early ? .15 + .13 * chance() : .70 + .13 * chance()
+        let side = pull(2) == 0 ? -1.0 : 1.0
+        let fate = chance()
+        let kind = fate < gilded ? GILDED : fate < gilded + owls ? OWL : PLAIN
+        let lane = kind == OWL ? 4.0 + 3.0 * chance() : 10.3 + 1.1 * chance()
+        addBox(side * lane, mix(a, b, u), kind)
+        if leg > 1 && chance() < min(.72, .16 + .08 * real(leg)) {
+            let v = early ? .70 + .13 * chance() : .15 + .13 * chance()
+            addBox(-side * (10.3 + 1.1 * chance()), mix(a, b, v), PLAIN)
+        }
+    }
+    return sealTrail()
+}
+
+fn openLeg(leg: int) -> bool {
+    guard layLeg(leg) else {
+        return false
+    }
+    nightLeg = leg
+    nightPhase = 0
+    bag = boxes + 3 + 5 * kit[SATCHEL]
+    legDelivered = 0
+    legTicks = 0
+    legHits = 0
+    gateRow = 0
+    holding = 0
+    throwWait = 0
+    // Sola pushes off as soon as the slope lets go above.
+    speed = 9.0
+    front60 = -58.0 - 7.0 * real(leg)
+    frontPace = 16.9 + 1.44 * real(leg) + .22 * real(leg * leg)
+    for i in 0..LETTERS {
+        letter[i].live = false
+    }
+    cueBox = -1
+    cueReady = false
+    phase = COUNTDOWN
+    countdown = 132
+    return true
+}
+
+pub fn nightStart(seed: int, leg: int) -> bool {
+    guard leg >= 1 && leg <= 90 else {
+        return false
+    }
+    for i in 0..KITS {
+        kit[i] = 0
+    }
+    nightBase = seed
+    clock60 = 0
+    chain = 0
+    topChain = 0
+    postage = 0
+    delivered = 0
+    airborne = 0
+    spareLives = 0
+    notices = 0
+    buriedAge = .0
+    return openLeg(leg)
+}
+
+// Leaves nothing behind that could be taken for a recorded trail.
+pub fn nightStop() {
+    nightLeg = 0
+    nightPhase = 0
+    otherLast = 0
+    tick = 0
+    tip = 0
+    outcome = 0
+}
+
+pub fn rate() -> int = 1 + min(chain, 12) / 3
+
+pub fn boxWorth(kind: int) -> int =
+    kind == OWL ? 40 : kind == GILDED ? 30 * (1 + kit[GOLD_INK]) : 10
+
+// A letter leaves with the speed of the board. It takes longer to reach a
+// box on the far side, so the throw comes earlier.
+fn flightTime(k: int) -> real = .27 + .017 * abs(post[k].x - x)
+
+fn throwError(k: int) -> real = post[k].z - (z + cos(turn) * speed * flightTime(k))
+
+pub fn throwWindow(kind: int) -> real =
+    (kind == GILDED ? 2.2 : kind == OWL ? 3.4 : 3.3) * (1.0 + .3 * real(kit[SCARF]))
+
+fn aimLetter() {
+    cueBox = -1
+    cueReady = false
+    var nearest = 60.0
+    for k in 0..boxes {
+        if post[k].got != 0 || post[k].z < z - 3.0 || post[k].z > z + 62.0 {
+            continue
+        }
+        let error = throwError(k)
+        // A box behind its last chance gives way to the next one.
+        let cost = error < -throwWindow(post[k].kind) ? 30.0 - error : error
+        if abs(cost) < nearest {
+            nearest = abs(cost)
+            cueBox = k
+            cueError = error
+        }
+    }
+    if cueBox >= 0 {
+        let kind = post[cueBox].kind
+        cueReady = abs(cueError) <= throwWindow(kind) && (kind != OWL || height > .2)
+    }
+}
+
+pub fn nightToss() -> bool {
+    guard nightLeg > 0 && nightPhase == 0 && phase == RIDING && bag > 0 &&
+        throwWait == 0 else {
+        return false
+    }
+    var slot = -1
+    for i in 0..LETTERS {
+        if !letter[i].live {
+            slot = i
+        }
+    }
+    guard slot >= 0 else {
+        return false
+    }
+    aimLetter()
+    bag -= 1
+    throwWait = 14
+    let k = cueBox
+    let near = k >= 0 && abs(cueError) < 14.0
+    let time = near ? flightTime(k) : .5
+    let side = near ? real(post[k].side) : lean < .0 ? -1.0 : 1.0
+    letter[slot].x0 = x
+    letter[slot].y0 = y + 1.2
+    letter[slot].z0 = z
+    letter[slot].from = clock60
+    letter[slot].span = max(1, int(round(time * 60.0)))
+    letter[slot].air = height > .2
+    letter[slot].live = true
+    letter[slot].box = cueReady ? k : -1
+    letter[slot].sharp = cueReady && abs(cueError) < .36 * throwWindow(post[k].kind)
+    if cueReady {
+        letter[slot].x1 = post[k].x
+        letter[slot].y1 = post[k].y
+        letter[slot].z1 = post[k].z
+        // The box is spoken for while the letter is on its way.
+        post[k].got = 2
+    } else {
+        let px = near ? post[k].x + side * .6 : x + side * 9.0
+        let d = z + cos(turn) * speed * time
+        letter[slot].x1 = px
+        letter[slot].y1 = surface(px, d) + .1
+        letter[slot].z1 = d
+    }
+    tellNight(THROWN, x, y + 1.2, z, slot)
+    return true
+}
+
+fn endChain() {
+    chain = 0
+}
+
+fn holdSnow(ticks: int) {
+    holding = min(130, holding + ticks)
+}
+
+fn arriveLetters() {
+    for i in 0..LETTERS {
+        if !letter[i].live || clock60 - letter[i].from < letter[i].span {
+            continue
+        }
+        letter[i].live = false
+        let k = letter[i].box
+        if k < 0 {
+            endChain()
+            tellNight(ASTRAY, letter[i].x1, letter[i].y1, letter[i].z1, 0)
+            continue
+        }
+        post[k].got = 1
+        post[k].at = clock60
+        let kind = post[k].kind
+        chain += 1
+        topChain = max(topChain, chain)
+        delivered += 1
+        legDelivered += 1
+        var worth = boxWorth(kind) * rate()
+        if letter[i].air {
+            worth *= 2 + kit[AIR_STAMP]
+            airborne += 1
+        }
+        if letter[i].sharp {
+            worth += worth / 2
+        }
+        postage += worth
+        holdSnow((kind == GILDED ? 50 : kind == OWL ? 50 : 24) +
+                (letter[i].sharp ? 18 : 0) + 10 * kit[LOUD_BELL])
+        tellNight(DELIVERED, post[k].x, post[k].y, post[k].z,
+            worth * 4 + (letter[i].air ? 1 : 0) + (letter[i].sharp ? 2 : 0))
+    }
+}
+
+fn passBoxes() {
+    for k in 0..boxes {
+        if post[k].got == 0 && post[k].z < z - 2.0 {
+            post[k].got = 3
+            if post[k].kind == PLAIN {
+                endChain()
+                tellNight(PASSED, post[k].x, post[k].y, post[k].z, 0)
+            }
+        }
+    }
+}
+
+fn moveSnow() {
+    if holding > 0 {
+        holding -= 1
+        return
+    }
+    // It never drops out of sight. A long lead only buys a moment.
+    let lead = z - front60
+    let start = sat(real(legTicks) / 330.0)
+    front60 += (frontPace * start + .07 * max(.0, lead - 58.0)) * DT
+}
+
+pub fn lead() -> real = z - front60
+
+pub fn nightStep(word: int) -> bool {
+    guard nightLeg > 0 && nightPhase == 0 && phase == RIDING else {
+        return false
+    }
+    let gates = captured
+    let done = next
+    let falls = hits
+    if height <= .0 {
+        if (word & BRAKE) == 0 {
+            speed += .82 * DT * real(kit[WAX])
+        }
+    } else {
+        vertical += 2.3 * DT * real(kit[WINGS])
+    }
+    guard step(word) else {
+        return false
+    }
+    clock60 += 1
+    legTicks += 1
+    throwWait = max(0, throwWait - 1)
+    if next > done {
+        if captured > gates {
+            gateRow += 1
+            postage += 2 * rate()
+            tellNight(GATE_CLEAR, x, y + 1.0, z, gateRow)
+            if kit[FENCE] > 0 && gateRow % 3 == 0 {
+                holdSnow(75 * kit[FENCE])
+                tellNight(HELD_BACK, x, y, front60, 0)
+            }
+        } else {
+            gateRow = 0
+        }
+    }
+    if hits > falls {
+        legHits += 1
+        gateRow = 0
+        endChain()
+        tellNight(TUMBLE, x, y + .6, z, 0)
+    }
+    arriveLetters()
+    passBoxes()
+    moveSnow()
+    aimLetter()
+    if outcome != 0 {
+        closeLeg()
+    } else if lead() < 1.4 {
+        if spareLives > 0 {
+            spareLives -= 1
+            front60 = z - 46.0
+            speed = max(speed, 13.0)
+            impact = 0
+            tellNight(DUG_OUT, x, y, z, 0)
+        } else {
+            nightPhase = 2
+            phase = PAUSED
+            tellNight(BURIED, x, y, z, 0)
+        }
+    }
+    return true
+}
+
+pub fn leftovers() -> int = bag * (3 + 2 * kit[SATCHEL])
+
+pub fn fullRound() -> bool {
+    for k in 0..boxes {
+        if post[k].got != 1 {
+            return false
+        }
+    }
+    return true
+}
+
+fn closeLeg() {
+    // Letters still in the air reach their boxes.
+    for i in 0..LETTERS {
+        if letter[i].live {
+            letter[i].from = clock60 - letter[i].span
+        }
+    }
+    arriveLetters()
+    postage += leftovers() + (fullRound() ? 60 : 0)
+    nightPhase = 1
+    nightDice = nightBase ^ (nightLeg * 9151391 + 77)
+    repeat 2 {
+        chance()
+    }
+    for i in 0..3 {
+        var pick = pull(KITS)
+        var taken = true
+        while taken {
+            // Two of a kind is all the satchel holds.
+            taken = kit[pick] >= 2 && nightLeg < 14
+            for j in 0..i {
+                if choice[j] == pick {
+                    taken = true
+                }
+            }
+            if taken {
+                pick = (pick + 1) % KITS
+            }
+        }
+        choice[i] = pick
+    }
+    tellNight(LEG_DONE, x, y, z, fullRound() ? 1 : 0)
+}
+
+pub fn takeKit(slot: int) -> bool {
+    guard nightLeg > 0 && nightPhase == 1 && slot >= 0 && slot < 3 else {
+        return false
+    }
+    let pick = choice[slot]
+    kit[pick] += 1
+    if pick == THERMOS {
+        spareLives += 1
+    }
+    return openLeg(nightLeg + 1)
+}
+
+// The browser hands over elapsed time and held keys, as on any other trail.
+pub fn nightRide(seconds: real, axis: real, slow: bool, jump: bool) {
+    guard nightLeg > 0 && nightPhase == 0 else {
+        return
+    }
+    if phase != COUNTDOWN && phase != RIDING {
+        return
+    }
+    elapsedPart += clamp(seconds, .0, .10)
+    while elapsedPart >= DT && nightPhase == 0 {
+        elapsedPart -= DT
+        if phase == COUNTDOWN {
+            countdown -= 1
+            clock60 += 1
+            if countdown <= 0 {
+                phase = RIDING
+            }
+        } else {
+            let word = keys(axis, true, slow, jump) | (jumpQueued ? JUMP : 0)
+            jumpQueued = false
+            if !nightStep(word) {
+                break
+            }
+        }
+    }
+}
+
+// What the letters of a night are worth without a chain. Daily marks are
+// shares of this, so a rich night asks for more.
+pub fn nightPar(seed: int, legs: int) -> int {
+    nightBase = seed
+    var total = 0
+    for leg in 1..=legs {
+        if !layLeg(leg) {
+            return -1
+        }
+        for k in 0..boxes {
+            total += boxWorth(post[k].kind)
+        }
+    }
+    nightStop()
+    return total
+}
+
+// The night on screen. Everything below reads the state above and writes
+// triangles, soft puffs and lamps. None of it feeds back into a ride.
+
+const PUFF = 6
+const POOLS = 8
+
+buffer pool: real[POOLS * 8]
+
+state pools = 0
+state buriedAge = .0
+state nightLook = .0
+
+fn cube(px: real, py: real, d: real, wide: real,
+    high: real, deep: real, ink: int, kind: int) {
+    color(ink, kind)
+    cuboid(px, py, d, wide, high, deep)
+}
+
+fn postTint(kind: int) -> int =
+    kind == GILDED ? 0xffb52e : kind == OWL ? 0x9f8cff : 0x4fe3ff
+
+fn drawPost(k: int) {
+    let px = post[k].x
+    let d = post[k].z
+    let done = post[k].got == 1
+    let late = post[k].got == 3
+    let ground = surface(px, d)
+    let gold = post[k].kind == GILDED
+    // A box jumps when the letter lands.
+    let since = real(clock60 - post[k].at) * DT
+    let hop = done && since < .6 ? .34 * sin(since * 10.4) * (1.0 - since / .6) : .0
+    let base = ground + .74 + hop
+    snowMound(px, d, .82, .34)
+    color(0x5a3022, TIMBER)
+    upright(px, ground - .3, d, 1.12 + hop, .11, .1, 8)
+    let body = gold ? 0xd98a16 : 0xb42a1d
+    let face = gold ? 0xffc23c : 0xdc4326
+    cube(px, base + .42, d, .82, .84, .92, body, PAINTED)
+    cube(px, base + .4, d - .49, .78, .72, .07, face, PAINTED)
+    color(done ? 0x9bffc4 : late ? 0x4b3b4e : 0xffe6a6, late ? TIMBER : EMBER)
+    front(px, base + .42, d - .54, .27, .19)
+    color(0x722725, TIMBER)
+    stripe(px - .26, base + .6, px, base + .37, d - .55, .016)
+    stripe(px + .26, base + .6, px, base + .37, d - .55, .016)
+    let top = base + .84
+    for j in 0..8 {
+        let a = real(j) * .39269908
+        let b = a + .39269908
+        let x1 = px + .43 * cos(a)
+        let x2 = px + .43 * cos(b)
+        let y1 = top + .26 * sin(a)
+        let y2 = top + .26 * sin(b)
+        color(face, PAINTED)
+        tri(px, top - .02, d - .5, x1, y1, d - .5, x2, y2, d - .5)
+        color(MILK, POWDER)
+        quad(x1, y1, d - .6, x2, y2, d - .6, x2, y2, d + .56, x1, y1, d + .56)
+        quad(x1, y1 - .08, d - .6, x2, y2 - .08, d - .6, x2, y2, d - .6, x1, y1, d - .6)
+    }
+    // The flag goes up with the letter inside.
+    let side = px < centre(d) ? 1.0 : -1.0
+    let lift = done ? sat(since * 5.0) : .0
+    cube(px + side * .46, base + .5 + .3 * lift, d - .1,
+        .06, .1 + .55 * lift, .1, 0xffd87a, GOLD)
+    if lift > .0 {
+        cube(px + side * .46, base + .5 + .62 * lift,
+            d - .3, .06, .24, .42, 0x54ffa6, NEON)
+    }
+    if !late {
+        color(done ? 0x54ffa6 : postTint(post[k].kind), NEON)
+        cone(px, top + .38, d, .2, .36, 6, real(clock60) * .03, .0, .0)
+        cone(px, top + .38, d, .2, -.2, 6, real(clock60) * .03, .0, .0)
+    }
+}
+
+fn drawOwl(k: int) {
+    let bob = .16 * sin(real(clock60) * .07 + real(k))
+    let done = post[k].got == 1
+    let since = real(clock60 - post[k].at) * DT
+    let rise = done ? since * since * 5.0 : .0
+    let px = post[k].x + (done ? since * 3.0 * real(post[k].side) : .0)
+    let py = post[k].y + bob + rise - .5
+    let d = post[k].z + (done ? since * 9.0 : .0)
+    if done && since > 1.8 {
+        return
+    }
+    let dim = post[k].got == 3
+    let feather = dim ? 0x57506f : 0xd9d2f2
+    color(feather, PAINTED)
+    upright(px, py - .42, d, .38, .16, .42, 8)
+    upright(px, py - .04, d, .34, .42, .4, 8)
+    upright(px, py + .3, d, .3, .4, .3, 8)
+    color(0x8a7cb8, PAINTED)
+    upright(px, py + .6, d, .13, .3, .08, 8)
+    cone(px - .22, py + .56, d, .11, .34, 5, .0, .0, -.05)
+    cone(px + .22, py + .56, d, .11, .34, 5, .0, .0, .05)
+    color(0xfff3cf, SUN)
+    sealFace(px - .17, py + .36, d - .39, .17, 10)
+    sealFace(px + .17, py + .36, d - .39, .17, 10)
+    color(0x2a1938, PAINTED)
+    sealFace(px - .16, py + .36, d - .42, .09, 8)
+    sealFace(px + .16, py + .36, d - .42, .09, 8)
+    color(0xffb52e, GOLD)
+    tri(px - .06, py + .27, d - .42, px + .06, py + .27, d - .42, px, py + .13, d - .5)
+    let flap = sin(real(clock60) * .24 + real(k) * 2.0)
+    for j in 0..2 {
+        let s = j == 0 ? -1.0 : 1.0
+        let mx = px + s * 1.0
+        let my = py + .22 + .42 * flap
+        let ex = px + s * 1.85
+        let ey = py + .12 + .95 * flap
+        color(feather, PAINTED)
+        quad(px + s * .3, py + .24, d - .26, mx, my, d - .34,
+            mx, my, d + .34, px + s * .3, py + .1, d + .26)
+        color(0x8a7cb8, PAINTED)
+        quad(mx, my, d - .34, ex, ey, d - .1, ex, ey, d + .3, mx, my, d + .34)
+    }
+    if !dim && !done {
+        cube(px, py - .74, d, .44, .3, .1, 0xffedd0, SUN)
+        color(0xb9270d, PAINTED)
+        front(px, py - .73, d - .06, .06, .06)
+    }
+}
+
+fn drawPosts() {
+    for k in 0..boxes {
+        if post[k].z < camera[2] - 34.0 || post[k].z > camera[2] + 128.0 {
+            continue
+        }
+        if post[k].kind == OWL {
+            drawOwl(k)
+        } else {
+            drawPost(k)
+        }
+    }
+}
+
+fn along(i: int) -> real =
+    sat((real(clock60 - letter[i].from) +
+            (phase == RIDING ? sat(elapsedPart * 60.0) : .0)) /
+        real(letter[i].span))
+
+fn letterAt(i: int, t: real) {
+    markX = mix(letter[i].x0, letter[i].x1, t)
+    markY = mix(letter[i].y0, letter[i].y1, t) +
+        5.2 * t * (1.0 - t) * (letter[i].air ? .7 : 1.0)
+    markDepth = mix(letter[i].z0, letter[i].z1, t)
+}
+
+fn drawLetters() {
+    for i in 0..LETTERS {
+        if !letter[i].live {
+            continue
+        }
+        letterAt(i, along(i))
+        let a = real(clock60) * .31 + real(i)
+        let w = .36 * cos(a)
+        let q = .36 * sin(a)
+        let h = .235
+        color(0xfff4dc, SUN)
+        quad(markX - w, markY - h, markDepth - q,
+            markX + w, markY - h * .6, markDepth + q,
+            markX + w, markY + h, markDepth + q,
+            markX - w, markY + h * .7, markDepth - q)
+        color(0xb9270d, SUN)
+        let s = .26
+        quad(markX - w * s, markY - h * s, markDepth - q * s - .02,
+            markX + w * s, markY - h * s, markDepth + q * s - .02,
+            markX + w * s, markY + h * s, markDepth + q * s - .02,
+            markX - w * s, markY + h * s, markDepth - q * s - .02)
+    }
+}
+
+fn eased(t: real) -> real = t * t * (3.0 - 2.0 * t)
+
+// The leg opens on Sola's face with the snow coming down behind, then the
+// camera swings round to the slope.
+fn openingShot(aspect: real, still: bool) {
+    let turned = still ? .0 : eased(sat((real(countdown) - 26.0) / 46.0))
+    if turned <= .0 {
+        return
+    }
+    let tall = sat((1.12 - aspect) * 3.49)
+    let back = 4.13 + 1.6 * tall + .5 * turned
+    let head = -.313 + .199 * tall + 3.32 * turned
+    let ox = x - sin(head) * back
+    let oz = z - cos(head) * back
+    let oy = mix(surface(x, z) + 2.588, surface(ox, oz) + 1.5, turned)
+    look(ox, oy, oz, head, mix(.235, -.13, turned), .05 * turned, aspect,
+        mix(2.068 - .396 * tall, 1.7 - .2 * tall, turned))
+    camera[24] = -.164 * (1.0 - tall) * (1.0 - turned)
+    firstPoint = offsets[0]
+    stopPoint = offsets[clamp(int((oz + 262.0) / real(CHUNK)) + 1, 0, sections)]
+    firstHouse = village[0]
+    lastHouse = village[clamp(int((oz + 262.0) / real(CHUNK)) + 1, 0, sections)]
+}
+
+fn snowFront() -> real {
+    if nightPhase == 2 {
+        return front60 + buriedAge * 15.0
+    }
+    if phase == COUNTDOWN {
+        // The opening shot looks up the slope, so bring the slide into it.
+        return z - 17.0 - .17 * real(countdown)
+    }
+    return front60
+}
+
+fn moonlight(still: bool) {
+    // Dusk on the first leg, full night from the third.
+    let dark = nightLeg == 1 ? .82 : nightLeg == 2 ? .91 : 1.0
+    camera[15] = max(camera[15], dark)
+    if camera[35] < .5 {
+        camera[16] = -.34
+        camera[17] = .205
+        camera[14] = shadow
+        let close = nightPhase == 0 ? sat((17.0 - lead()) / 17.0) : .0
+        let force = still ? .0 : .085 * close + .003 * real(impact)
+        let t = real(clock60)
+        camera[0] += force * sin(t * 1.93)
+        camera[1] += force * sin(t * 2.71 + 1.0)
+    }
+}
+
+pub fn nightPresent(aspect: real, overhead: bool, idle: real, still: bool) -> int {
+    let n = present(aspect, overhead, idle)
+    if nightLeg == 0 || n < 0 {
+        return n
+    }
+    if phase == COUNTDOWN && !overhead {
+        openingShot(aspect, still)
+    }
+    nightLook = idle
+    moonlight(still)
+    if camera[35] < .5 {
+        drawPosts()
+        drawLetters()
+    }
+    return exhausted ? -1 : points
+}
+
+fn puff(px: real, d: real, rise: real, r: real, n: int) {
+    gleam(px, surface(px, d) + rise, d, r, (n * 7919 + 4211) & 0xffffff, PUFF)
+}
+
+// The slide fills the slope and sends two arms ahead along the banks. The
+// closer it is, the further the arms reach past the board.
+fn slide() {
+    let from = snowFront()
+    let facing = camera[11] > .0
+    let roll = real(clock60) * DT + nightLook * .4
+    let rows = 12
+    for row in 0..rows {
+        let j = facing ? rows - 1 - row : row
+        // Rows run from well behind the front to the tips of the arms.
+        let reach = -26.0 + 7.2 * real(j)
+        let arm = sat(reach / 26.0)
+        for i in 0..11 {
+            let n = j * 37 + i * 211
+            let u = real(i) / 10.0 * 2.0 - 1.0
+            let side = u < .0 ? -1.0 : 1.0
+            let clear = arm * 10.8
+            let lane = side * (clear + abs(u) * (24.0 - clear * .5)) +
+                1.6 * snowflake(n)
+            let surge = 2.4 * sin(roll * 2.1 + real(n)) + 5.0 * snowflake(n + 5)
+            let d = from + reach + surge - arm * 6.0 * (1.0 - abs(u))
+            let r = (2.3 + 2.9 * snowflake(n + 9)) * (1.0 -
+                    .4 * arm) * (facing ? 1.0 : 1.35)
+            let tumble = roll * (1.4 + snowflake(n + 3)) + snowflake(n + 1)
+            let lift = (tumble - floor(tumble)) * (4.4 - 2.9 * arm) +
+                (j < 4 ? real(4 - j) * 1.15 : .0)
+            puff(centre(d) + lane, d, r * .36 + lift, r, n)
+        }
+    }
+    let lead = nightPhase == 2 ? .0 : lead()
+    if phase == RIDING && lead < 30.0 || nightPhase == 2 {
+        // Loose snow overtakes the rider before the slide does.
+        let near = sat((30.0 - lead) / 26.0)
+        for i in 0..int(90.0 * near) {
+            let n = i * 97
+            let t = roll * (.9 + snowflake(n)) + snowflake(n + 1)
+            let u = t - floor(t)
+            let px = centre(z) + (snowflake(n + 2) - .5) * 25.0
+            let d = z - 5.0 + u * 30.0
+            gleam(px, surface(px, d) + .3 + 3.2 * snowflake(n + 4) * (1.0 - u * .6), d,
+                (.05 + .12 * snowflake(n + 6)) * (1.0 - u), 0xe6f4ff, 3)
+        }
+    }
+}
+
+fn lampGlow() {
+    for k in 0..boxes {
+        let gap = post[k].z - camera[2]
+        if gap < -8.0 || gap > 118.0 || post[k].got == 3 {
+            continue
+        }
+        let done = post[k].got == 1
+        let ink = done ? 0x4dffa0 : postTint(post[k].kind)
+        let since = real(clock60 - post[k].at) * DT
+        let py = post[k].y
+        if post[k].kind == OWL {
+            if !done {
+                gleam(post[k].x, py - .3, post[k].z - .3, 1.9, ink, 0)
+            }
+        } else {
+            gleam(post[k].x, py + 1.18, post[k].z - .3, 1.5, ink, 0)
+            if !done {
+                // A thin column shows a box over the next rise.
+                for j in 0..7 {
+                    gleam(post[k].x, py + 2.0 + real(j) * 1.15, post[k].z,
+                        1.05 - .1 * real(j), ink, 0)
+                }
+            }
+        }
+        if done && since < .9 {
+            let u = since / .9
+            for j in 0..26 {
+                let a = snowflake(j * 61 + k) * 6.2831853
+                let r = (1.0 + 2.6 * snowflake(j * 17 + 3)) * u
+                gleam(post[k].x + cos(a) * r, py +
+                        .6 + sin(a) * r + 1.6 * u - 2.6 * u * u,
+                    post[k].z - .4, .17 * (1.0 - u), j % 3 == 0 ? 0xffffff : ink, 5)
+            }
+        }
+    }
+    for i in 0..LETTERS {
+        if letter[i].live {
+            let t = along(i)
+            for j in 0..9 {
+                let u = t - .045 * real(j)
+                if u > .0 {
+                    letterAt(i, u)
+                    gleam(markX, markY, markDepth, .19 * (1.0 - .1 * real(j)),
+                        letter[i].sharp ? 0xffd24a : 0xaef4ff, 5)
+                }
+            }
+            letterAt(i, t)
+            gleam(markX, markY, markDepth, .95, 0xffdf9a, 0)
+        }
+    }
+}
+
+pub fn nightAir() -> int {
+    let kept = atmosphere()
+    if nightLeg == 0 || camera[35] > .5 {
+        return kept
+    }
+    slide()
+    lampGlow()
+    return points
+}
+
+fn addPool(px: real, py: real, d: real, power: real, ink: int) {
+    guard pools < POOLS else {
+        return
+    }
+    let i = pools * 8
+    pool[i] = px
+    pool[i + 1] = py
+    pool[i + 2] = d
+    pool[i + 3] = power
+    pool[i + 4] = real((ink >> 16) & 255) / 255.0
+    pool[i + 5] = real((ink >> 8) & 255) / 255.0
+    pool[i + 6] = real(ink & 255) / 255.0
+    pool[i + 7] = .0
+    pools += 1
+}
+
+// Lamps near the rider colour the snow once the sun is low. This runs on
+// every trail and only changes the picture.
+pub fn gatherPools() -> int {
+    pools = 0
+    let late = camera[19] > 3.5 ? 1.0 : sat((camera[15] - .4) / .5)
+    if camera[35] > .5 || late <= .02 {
+        return 0
+    }
+    if nightLeg > 0 {
+        addPool(camera[20] + sin(turn) * 2.6, camera[21] + 1.7 + height,
+            camera[22] + cos(turn) * 2.6, 1.0 * late, 0xffc98a)
+        var k = 0
+        while k < boxes && pools < 6 {
+            let gap = post[k].z - z
+            if gap > -7.0 && gap < 74.0 && post[k].got != 3 {
+                let since = real(clock60 - post[k].at) * DT
+                let flash = post[k].got == 1 &&
+                    since < .5 ? 2.4 * (1.0 - since * 2.0) : .0
+                addPool(post[k].x + (post[k].x < centre(post[k].z) ? .7 : -.7),
+                    post[k].y + (post[k].kind == OWL ? -1.0 : .7), post[k].z - 1.0,
+                    (1.5 + flash) * late,
+                    post[k].got == 1 ? 0x4dffa0 : postTint(post[k].kind))
+            }
+            k += 1
+        }
+    }
+    var i = 0
+    while i < streetLamps && pools < POOLS {
+        let gap = lights[i].z - z
+        if lights[i].kind == 0 && lights[i].radius > .55 && gap > -6.0 && gap < 60.0 &&
+            abs(lights[i].x - centre(lights[i].z)) < 17.0 {
+            var fresh = true
+            for j in 0..pools {
+                if abs(pool[j * 8] - lights[i].x) +
+                    abs(pool[j * 8 + 2] - lights[i].z) < 5.0 {
+                    fresh = false
+                }
+            }
+            if fresh {
+                addPool(lights[i].x, lights[i].y,
+                    lights[i].z, .85 * late, lights[i].ink)
+            }
+        }
+        i += 1
+    }
+    return pools
+}
+
+fn project(px: real, py: real, d: real) {
+    let a = px - camera[0]
+    let b = py - camera[1]
+    let c = d - camera[2]
+    let q = a * camera[9] + b * camera[10] + c * camera[11]
+    markDepth = q
+    let w = max(.1, q)
+    markX = (a * camera[3] + b * camera[4] +
+            c * camera[5]) * camera[12] / w + camera[24]
+    markY = (a * camera[6] + b * camera[7] +
+            c * camera[8]) * camera[13] / w + camera[25]
+}
+
+// Where the page puts its ring, in clip space.
+pub fn markBox(k: int) -> bool {
+    guard k >= 0 && k < boxes else {
+        return false
+    }
+    project(post[k].x, post[k].y + .3, post[k].z)
+    return markDepth > 1.0
+}
+
+pub fn markNotice(i: int) -> bool {
+    guard i >= 0 && i < NEWS else {
+        return false
+    }
+    project(notice[i].x, notice[i].y + 1.0, notice[i].z)
+    return markDepth > 1.0
+}
+
+pub fn nightSettle(seconds: real) {
+    if nightPhase == 2 {
+        buriedAge = min(3.0, buriedAge + clamp(seconds, .0, .1))
+        clock60 += 1
+    }
+}
+
+test "a leg is the same for everyone, however the last one went" {
+    assert nightStart(9001, 3)
+    let far = post[4].z
+    let near = post[1].x
+    let kinds = post[2].kind * 9 + post[5].kind
+    kit[WAX] = 2
+    chain = 9
+    nightPhase = 1
+    assert openLeg(3)
+    assert post[4].z == far && post[1].x == near
+    assert post[2].kind * 9 + post[5].kind == kinds
+    assert boxes >= arches - 1 && bag == boxes + 3
+    assert !nightStart(9001, 0)
+}
+
+test "the ring turns gold in time for a letter to land" {
+    assert nightStart(77, 1)
+    phase = RIDING
+    var thrown = false
+    while !thrown && nightPhase == 0 {
+        assert nightStep(pilot())
+        if cueReady {
+            assert nightToss()
+            thrown = true
+        }
+    }
+    assert thrown && bag == boxes + 2 && !nightToss()
+    repeat 90 {
+        nightStep(pilot())
+    }
+    assert delivered == 1 && chain >= 1 && postage >= 10
+}
+
+test "a letter thrown at nothing is lost and ends the chain" {
+    assert nightStart(77, 1)
+    phase = RIDING
+    nightStep(4)
+    chain = 5
+    cueReady = false
+    assert abs(throwError(0)) > throwWindow(PLAIN)
+    assert nightToss()
+    repeat 60 {
+        nightStep(pilot())
+    }
+    assert delivered == 0 && chain == 0 && bag == boxes + 2
+}
+
+test "an owl takes a letter only from the air, and air mail pays twice" {
+    assert nightStart(77, 1)
+    phase = RIDING
+    post[0].kind = OWL
+    post[0].z = z + speed * flightTime(0)
+    aimLetter()
+    assert cueBox == 0 && !cueReady
+    height = .6
+    aimLetter()
+    assert cueReady && nightToss() && letter[LETTERS - 1].air
+    clock60 += letter[LETTERS - 1].span
+    arriveLetters()
+    // Forty, twice for the jump and half more for a clean throw.
+    assert postage == 120 && airborne == 1 && holding > 0
+}
+
+test "snow waits while it is held and buries a rider without a thermos" {
+    assert nightStart(77, 1)
+    phase = RIDING
+    holding = 3
+    let before = front60
+    moveSnow()
+    assert front60 == before && holding == 2
+    front60 = z - 1.0
+    holding = 0
+    spareLives = 1
+    nightStep(4)
+    assert nightPhase == 0 && spareLives == 0 && lead() > 30.0
+    front60 = z - 1.0
+    nightStep(4)
+    assert nightPhase == 2 && !nightStep(4) && !takeKit(0)
+}
+
+test "each finished leg offers three different kits and opens a longer one" {
+    assert nightStart(4242, 1)
+    phase = RIDING
+    while nightPhase == 0 {
+        nightStep(pilot())
+        front60 = z - 50.0
+    }
+    assert nightPhase == 1 && !nightToss()
+    assert choice[0] != choice[1] && choice[1] != choice[2] && choice[0] != choice[2]
+    let old = arches
+    assert !takeKit(3) && takeKit(1) && nightLeg == 2 && kit[choice[1]] == 1
+    assert arches == old + 1 && phase == COUNTDOWN
+    nightStop()
+    assert tip == 0 && nightLeg == 0
+}

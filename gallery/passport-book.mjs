@@ -76,6 +76,8 @@ export const games = {
     tone: '#ff9a62',
     line: 'Carve down before the sun sets.',
     glyph: 'M2 19 9 7l4 6 3-4 6 10M4 21.500c4 1 12 1 16-1M17 4a2 2 0 1 0 .01 0',
+    daily: 'Daily post',
+    rush: 'Night mail',
   },
   chess: {
     name: 'Chess',
@@ -240,6 +242,8 @@ export const tasks = [
   moment('radio', 'twohundred', 'Bring 200 people home in one storm', { to: '?rush=1' }),
   moment('arcade', 'fullglow', 'End a wave After dark with every sign lit', { to: '?rush=1' }),
   moment('arcade', 'sixwaves', 'Clear wave 6 After dark', { to: '?rush=1' }),
+  moment('powder', 'fullround', 'Reach every box on a leg of Night mail', { to: '?rush=1' }),
+  moment('powder', 'airmail', 'Throw five letters from the air in one night', { to: '?rush=1' }),
   moment('runes', 'sixwaves', 'Hold six waves of the Spirit night', { to: '?rush=1' }),
   moment('runes', 'king', 'Send the Drowned King home', { to: '?rush=1' }),
   moment('runes', 'pair', 'Win two duels', { event: 'won', times: 2 }),

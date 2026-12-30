@@ -45,6 +45,7 @@ export const labels = {
   right: 'Right',
   brake: 'Brake',
   jump: 'Jump',
+  mail: 'Mail',
   tuck: 'Tuck',
   space: 'Space',
   straight: 'Straight',

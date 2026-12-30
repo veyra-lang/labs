@@ -24,6 +24,16 @@ Select **Fox**, or open **index.html?slope=fox**. The 900-metre descent has thre
 
 Each section colors four strokes of the postcard. Clear all twelve gates, use snow and ice, and avoid collisions, the pilot and rewinds in a single race to earn the two-tone fox.
 
+## Ride the Night mail
+
+Choose the blue stamp, or open **index.html?rush=1**. The slope lets go behind Sola and the snow follows her down. The board tucks by itself. Steer with A and D, jump with Space and throw a letter with E, F, W or the Up arrow. A ring closes around the next mailbox and turns gold when a letter thrown now would land.
+
+Every delivery holds the snow back and adds to the chain, which multiplies the postage up to five times. A lost letter, a missed box or a fall ends the chain. Golden boxes have a smaller window. Owls take letters only from the air, and any letter thrown from a jump pays twice. After each leg, take one of three kits. The night ends when the snow catches up.
+
+**Daily post** is four legs with the same boxes for everyone on that day.
+
+**night-mail.vey** holds these rules and draws the boxes, the letters and the avalanche. It joins **last-light.vey** in one module, and a test checks that the recordings of the trails stay the same. **night.mjs** and **night.css** are the page. **rounds.mjs** sets the medals, measured with the three test riders in **couriers.mjs**.
+
 ## Work on the game
 
 Use Node.js 22.12 or later in this folder. The compiler and its WebAssembly module are included. No package installation is required.

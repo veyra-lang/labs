@@ -192,6 +192,8 @@ uniform sampler2D hills;
 uniform sampler2D needles;
 uniform sampler2D board;
 uniform vec2 penumbra;
+uniform vec4 lamps[16];
+uniform float lampCount;
 vec3 normalOf(vec3 point){
  vec3 n=dot(vSmooth,vSmooth)>.2?unit(vSmooth):unit(cross(dFdx(point),dFdy(point)));
  return dot(n,eye()-vPos)<0.?-n:n;
@@ -394,6 +396,20 @@ vec3 slope(vec3 n,vec3 view,float lit,float depth,float layer){
  }
  return mix(base,mix(base*.548,shadeTone*.718,.616),castAlpha*.918);
 }
+// Coloured pools under lanterns and mailboxes. Nothing to do by day.
+vec3 lampLight(vec3 base,vec3 n){
+ vec3 sum=vec3(0.);
+ for(int i=0;i<8;i++){
+  if(float(i)>=lampCount)break;
+  vec4 at=lamps[i*2];
+  vec3 to=at.xyz-vPos;
+  float far=dot(to,to);
+  if(far>190.)continue;
+  float facing=clamp(dot(n,to*inversesqrt(max(far,.0001)))*.62+.38,0.,1.);
+  sum+=lamps[i*2+1].rgb*at.w*facing*(1./(1.+.21*far)-.0244);
+ }
+ return base+sum*(base*1.35+.11);
+}
 void main(){
  float layer=floor(vState.x+.5);
  vec3 ray=unit(vPos-eye());
@@ -578,6 +594,7 @@ void main(){
    float reflectance=1./(1.+.416*dot(pos-vec3(-2.51,1.39,2.28),pos-vec3(-2.51,1.39,2.28)));
    base+=vec3(.179,.138,.26)*reflectance;
  }
+ if(lampCount>.5&&layer!=18.&&layer!=25.)base=lampLight(base,n);
  float horizon=smoothstep(42.,205.,depth);
  float distanceFog=1.-exp(-.009*max(depth-10.,0.));
  vec3 haze=mix(shadeColour(),mistColour(),.245+.522*pow(glow,11.));
@@ -663,6 +680,20 @@ void main(){
    float star=1.-smoothstep(.012,.153,min(bars.x,bars.y));
    mass=centre*(star*.75+smoothstep(.71,.99,centre));
    colour+=.08;
+ }
+ // A tumbling cloud of snow, shaded as a ball and torn at the rim.
+ if(kind==6.){
+   vec2 at=vUV*1.35+vColour.xy*41.;
+   float folds=noise(at)*.62+noise(at*2.3+vColour.z*9.)*.38;
+   vec3 bulge=vec3(vUV*.86+vec2(folds-.5,noise(at.yx*1.7)-.5)*.9,sqrt(centre)+.22);
+   float top=clamp(dot(unit(bulge),vec3(-.33,.86,.39))*.58+.46,0.,1.);
+   vec3 deep=mix(shadeColour()*.86,vec3(.3,.42,.66),night()*.8);
+   vec3 crest=mix(vec3(.97,.985,1.),keyColour(),.35)*mix(1.,.93,night());
+   colour=mix(deep,crest,clamp(top*top*1.1+(folds-.5)*.42,0.,1.));
+   colour=mix(colour,mistColour(),clamp(depth*.0042,0.,.55));
+   mass=smoothstep(0.,.62,centre-.46*(1.-folds)*r)*.93*smoothstep(1.6,5.,depth);
+   gl_FragColor=vec4(colour*mass,mass);
+   return;
  }
  mass*=smoothstep(.6,1.58,depth);
  gl_FragColor=vec4(colour*mass,mass);
