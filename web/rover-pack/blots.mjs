@@ -82,7 +82,7 @@ export function blots(host, scene, yard) {
         const on = b < field.count && bodies[o + 17] === ASLEEP ? 1 : 0
         if (shown[i] === on) continue
         if (on) {
-          const r = field.forms[bodies[o + 14]].reach * bodies[o + 18] * 1.9
+          const r = field.forms[bodies[o + 15]].reach * bodies[o + 18] * 1.9
           const g = field.find(bodies[o + 13], bodies[o], bodies[o + 2])
           // Flat on the slope, no turn: small things need no more.
           p.set(bodies[o], g.y + 0.006, bodies[o + 2])
