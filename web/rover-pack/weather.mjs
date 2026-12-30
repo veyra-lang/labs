@@ -51,7 +51,7 @@ export function still() {
     flash: 0,
     flashAt: [0, 0.4, -0.9],
     bolt: null,
-    front: null,
+    front: { kind: 'rain', way: [1, 0], away: 0, high: 1, power: 0 },
     thunder: 0,
     thunderNear: 0,
     inside: false,
@@ -62,24 +62,25 @@ export function still() {
 export function moment(w, t, now, low = 0) {
   now.t = t
   if (!w) return now
-  const has = kind => w.fronts.some(f => f.kind === kind)
-  const storm = has('storm')
-  const blizzard = has('blizzard')
+  const { kinds, bolts, fronts } = w
+  const storm = kinds.has('storm')
+  const blizzard = kinds.has('blizzard')
   now.rain = w.rain(t)
   now.snowfall = w.snowfall(t)
   now.dust = w.dust(t)
-  const mist = w.fogs(t)
+  const mist = w.fog(t)
   now.fogbank = mist
   now.cover = w.cover(t)
-  const heavy = storm ? 1 : has('dust') ? 0.5 : has('rain') ? 0.45 : 0.2
+  const heavy = storm ? 1 : kinds.has('dust') ? 0.5 : kinds.has('rain') ? 0.45 : 0.2
   now.gloom = heavy * ease(now.cover * 1.1)
-  now.sun = clamp(1 - now.cover * (has('fog') && !now.rain ? 0.8 : 0.95)) * (1 - 0.8 * now.dust)
-  const [film, pool, , snow, sand, fallen] = w.levels(t)
-  now.wet = film
-  now.pool = pool
-  now.snow = snow
-  now.sand = sand
-  now.fallen = fallen
+  now.sun = clamp(1 - now.cover * (kinds.has('fog') && !now.rain ? 0.8 : 0.95))
+  now.sun *= 1 - 0.8 * now.dust
+  const levels = w.levels(t)
+  now.wet = levels[0]
+  now.pool = levels[1]
+  now.snow = levels[3]
+  now.sand = levels[4]
+  now.fallen = levels[5]
   now.fog.density =
     0.012 * now.rain * (storm ? 1.7 : 1) +
     (blizzard ? 0.05 : 0.016) * now.snowfall +
@@ -88,21 +89,21 @@ export function moment(w, t, now, low = 0) {
   now.fog.floor = low + 0.15
   now.fog.bank = 0.16 * mist + 0.012 * now.rain * now.wet
   w.wind(t, now.wind)
-  now.gale = clamp((Math.hypot(...now.wind) - 2.5) / 14)
+  now.gale = clamp((Math.hypot(now.wind[0], now.wind[1]) - 2.5) / 14)
 
   // Lightning, and the thunder that comes after it.
   now.flash = 0
   now.bolt = null
   let heard = 0
-  for (const b of w.bolts) {
+  for (let k = 0; k < bolts.length; k++) {
+    const b = bolts[k]
     const x = t - b.t
-    if (x >= 0 && x < 0.8) {
+    if (x < 0) break
+    if (x < 0.8) {
       const power = 0.5 + 0.5 * b.near
-      now.flash = Math.max(
-        now.flash,
-        power * Math.exp(-x * 13),
-        b.twice && x > 0.17 ? power * 0.8 * Math.exp(-(x - 0.17) * 8) : 0,
-      )
+      now.flash = power * Math.exp(-x * 13)
+      if (b.twice && x > 0.17)
+        now.flash = Math.max(now.flash, power * 0.8 * Math.exp(-(x - 0.17) * 8))
       const l = Math.hypot(b.x, b.z) || 1
       now.flashAt[0] = (b.x / l) * 0.88
       now.flashAt[1] = 0.47
@@ -117,22 +118,23 @@ export function moment(w, t, now, low = 0) {
   now.thunder = heard
 
   // The front of a storm can be seen long before it arrives.
-  now.front = null
-  for (const f of w.fronts) {
-    if (!['dust', 'blizzard', 'storm', 'rain', 'snow'].includes(f.kind) || f.from <= 0) continue
+  const { front } = now
+  front.power = 0
+  for (let k = 0; k < fronts.length; k++) {
+    const f = fronts[k]
+    const dense = DENSE[f.kind]
     const left = f.from + 2 - t
-    if (left > 24 || left < -7) continue
-    const dense = { dust: 1, blizzard: 0.85, storm: 0.6, rain: 0.42, snow: 0.45 }[f.kind]
-    now.front = {
-      kind: f.kind,
-      way: w.way,
-      away: 12 + left * 7.2,
-      high: f.kind === 'dust' ? 1 : 2,
-      power: dense * ease((24 - left) / 9) * ease((left + 7) / 5),
-    }
+    if (!dense || f.from <= 0 || left > 24 || left < -7) continue
+    front.kind = f.kind
+    front.way = w.way
+    front.away = 12 + left * 7.2
+    front.high = f.kind === 'dust' ? 1 : 2
+    front.power = dense * ease((24 - left) / 9) * ease((left + 7) / 5)
   }
   return now
 }
+/** How solid the front of a storm looks from far away. */
+const DENSE = { dust: 1, blizzard: 0.85, storm: 0.6, rain: 0.42, snow: 0.45 }
 
 export function weather(host, pack) {
   const { profile } = pack
@@ -235,21 +237,27 @@ export function weather(host, pack) {
   pack.spray = (...given) => {
     const made = spray(...given)
     const update = made.update
-    const road = {}
+    const road = { wet: 0, pool: 0, snow: 0, sand: 0 }
+    const changed = []
+    const was = []
     made.update = (cars, me, dt) => {
       if (!race || now.wet + now.snow + now.sand < 0.02) return update(cars, me, dt)
-      const back = []
-      for (const car of cars)
-        for (const wheel of car.wheels ?? []) {
+      let n = 0
+      for (let i = 0; i < cars.length; i++) {
+        const car = cars[i]
+        race.road(car.s, car.d, now.t, road)
+        const on = road.snow > 0.4 ? 5 : road.sand > 0.4 ? 3 : road.wet > 0.35 ? 7 : -1
+        if (on < 0) continue
+        for (let w = 0; w < car.wheels.length; w++) {
+          const wheel = car.wheels[w]
           if (wheel.surface > 2 && wheel.surface !== 8) continue
-          race.road(car.s, car.d, now.t, road)
-          const on = road.snow > 0.4 ? 5 : road.sand > 0.4 ? 3 : road.wet > 0.35 ? 7 : -1
-          if (on < 0) continue
-          back.push(wheel, wheel.surface)
+          changed[n] = wheel
+          was[n++] = wheel.surface
           wheel.surface = on
         }
+      }
       update(cars, me, dt)
-      for (let k = 0; k < back.length; k += 2) back[k].surface = back[k + 1]
+      for (let k = 0; k < n; k++) changed[k].surface = was[k]
     }
     return made
   }
@@ -294,11 +302,12 @@ export function weather(host, pack) {
 
   const drift = [0, 0]
   const light = {
-    drop: [0, 0, 0],
-    dust: [0, 0, 0],
-    fog: [0, 0, 0],
-    ground: [0, 0, 0],
+    drop: new host.T.V3(),
+    dust: new host.T.V3(),
+    fog: new host.T.V3(),
+    ground: new host.T.V3(),
   }
+  const look = { calm: false, inside: false }
   const tell = (cars, me, time, dt) => {
     const w = race
     if (!w || !site) return
@@ -306,12 +315,13 @@ export function weather(host, pack) {
     calmClock += dt
     const car = cars[me]
     now.inside = w.open(car.s, car.d) < 0.5
-    const [film, pool, lane, snow, sand] = w.levels(time)
-    uniforms.skyLay.value.set(film, pool, lane, snow)
+    const { snow, sand } = now
+    uniforms.skyLay.value.set(now.wet, now.pool, w.levels(time)[2], snow)
     const more = uniforms.skyMore.value
     more.x = sand
     more.z = now.rain
-    const [x, z] = now.wind
+    const x = now.wind[0]
+    const z = now.wind[1]
     const speed = Math.hypot(x, z) || 1
     drift[0] += x * 0.62 * dt
     drift[1] += z * 0.62 * dt
@@ -338,15 +348,18 @@ export function weather(host, pack) {
     sky?.apply(now, dt, calm)
     const { r, g, b } = scene.fog.color
     const f = 1 + 2.2 * now.flash
-    const fog = [r, g, b]
     const luma = 0.3 * r + 0.55 * g + 0.15 * b
-    for (let q = 0; q < 3; q++) {
-      light.fog[q] = fog[q] * f
-      light.drop[q] = mix(fog[q], [0.86, 0.94, 1][q] * luma, 0.5) * 1.55 * f + 0.05
-      light.dust[q] = [1.5, 1.02, 0.62][q] * luma * 0.95 * f
-      light.ground[q] = fog[q] * 0.22
-    }
-    air?.update(now, light, cars, me, dt, { calm, inside: now.inside })
+    light.fog.set(r * f, g * f, b * f)
+    light.ground.set(r * 0.22, g * 0.22, b * 0.22)
+    light.dust.set(1.42 * luma * f, 0.97 * luma * f, 0.59 * luma * f)
+    light.drop.set(
+      (r + 0.86 * luma) * 0.78 * f + 0.05,
+      (g + 0.94 * luma) * 0.78 * f + 0.05,
+      (b + luma) * 0.78 * f + 0.05,
+    )
+    look.calm = calm
+    look.inside = now.inside
+    air?.update(now, light, cars, me, dt, look)
     const { muted, world: volume = 0.5 } = host.settings()
     const quiet = host.screen() === 'race' ? 1 : host.screen() === 'replay' ? 0.7 : 0.35
     sounds?.update(now, muted || !dt ? 0 : volume * quiet)

@@ -7,10 +7,53 @@ import { dice } from './race.mjs'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const ROOFS = 6
+/**
+ * Drops, flakes, grains. Speeds in m/s, sizes in metres. `open` is how long a
+ * piece draws its streak (seconds), `box` the space around the camera, `drift`
+ * how much of the wind it takes. The sheets are for the distance.
+ */
+const PIECES = [
+  {
+    fall: 8.4,
+    drift: 0.5,
+    box: 12,
+    wide: 0.0034,
+    long: 0.9,
+    open: 1 / 26,
+    power: 0.8,
+    sheet: 0.62,
+    sheetLong: 2.1,
+    sheetPower: 0.4,
+  },
+  {
+    fall: 1.15,
+    drift: 0.85,
+    box: 10.5,
+    wide: 0.012,
+    long: 0.32,
+    open: 1 / 60,
+    power: 0.95,
+    sheet: 0.9,
+    sheetLong: 1.5,
+    sheetPower: 0.34,
+  },
+  {
+    fall: 0.35,
+    drift: 1.15,
+    box: 11,
+    wide: 0.0042,
+    long: 0.5,
+    open: 1 / 40,
+    power: 0.62,
+    sheet: 0.7,
+    sheetLong: 3.4,
+    sheetPower: 0.15,
+  },
+]
 
 /** Pieces near, veils further away, clouds near the ground, splashes. */
 const MANY = [
-  { near: 480, far: 110, puffs: 16, hits: 50, lens: 9 },
+  { near: 480, far: 110, puffs: 14, hits: 50, lens: 0 },
   { near: 1700, far: 340, puffs: 34, hits: 130, lens: 15 },
   { near: 2600, far: 480, puffs: 44, hits: 190, lens: 20 },
 ]
@@ -529,46 +572,97 @@ export function rainfall(T, { scene, camera, track, quality, clouds }) {
   let started = false
   let nextHit = 0
   let owed = 0
-  const shifts = { near: [0, 0, 0], far: [0, 0, 0], puffs: [0, 0, 0] }
-  const speed = [0, 0, 0]
 
-  /** Put the nearest roofs into the shader. */
+  /** Put the nearest roofs into the shader. The list changes slowly. */
+  const shelterAt = new T.V3(1e9, 0, 0)
   function shelter(eye) {
-    const list = roofs
-      .map(r => {
-        const x = (r.line[0] + r.line[2]) / 2 - eye.x
-        const z = (r.line[1] + r.line[3]) / 2 - eye.z
-        return [x * x + z * z, r]
-      })
-      .filter(q => q[0] < 1600)
-      .sort((a, b) => a[0] - b[0])
-      .slice(0, ROOFS)
+    if (shelterAt.distanceToSquared(eye) < 4) return
+    shelterAt.copy(eye)
+    for (const r of roofs)
+      r.away =
+        ((r.line[0] + r.line[2]) / 2 - eye.x) ** 2 + ((r.line[1] + r.line[3]) / 2 - eye.z) ** 2
+    roofs.sort((a, b) => a.away - b.away)
+    let n = 0
     let top = -99
-    list.forEach(([, r], k) => {
-      roofLines[k].set(...r.line)
-      top = Math.max(top, r.y + 2.6)
-    })
-    shared.roofSize.value.set(list[0] ? list[0][1].width + 0.25 : 0, top, list.length, 0)
+    while (n < ROOFS && n < roofs.length && roofs[n].away < 1600) {
+      const { line, y } = roofs[n]
+      roofLines[n++].set(line[0], line[1], line[2], line[3])
+      top = Math.max(top, y + 2.6)
+    }
+    shared.roofSize.value.set(n ? roofs[0].width + 0.25 : 0, top, n, 0)
   }
-  const covered = p => {
+  function covered(x, y, z) {
     const r = shared.roofSize.value
-    if (p.y > r.y) return false
+    if (y > r.y) return false
     for (let k = 0; k < r.z; k++) {
       const l = roofLines[k]
       const bx = l.z - l.x
       const bz = l.w - l.y
-      const t = clamp(((p.x - l.x) * bx + (p.z - l.y) * bz) / (bx * bx + bz * bz))
-      if (Math.hypot(p.x - l.x - bx * t, p.z - l.y - bz * t) < r.x) return true
+      const t = clamp(((x - l.x) * bx + (z - l.y) * bz) / (bx * bx + bz * bz))
+      if (Math.hypot(x - l.x - bx * t, z - l.y - bz * t) < r.x) return true
     }
     return false
+  }
+  near.material.uniforms.haze.value.set(0.3, 1, 4, 5.8)
+  far.material.uniforms.haze.value.set(4, 8, 14, 20)
+  far.material.uniforms.box.value.set(40, 15, 40)
+
+  /** The road and the lids answer the rain. */
+  function splash(now, light, cars, car, dt, inside) {
+    const u = hits.material.uniforms
+    u.tone.value.copy(light.drop)
+    u.power.value = 0.62
+    hits.geometry.instanceCount = many.hits
+    const { born, look } = hits.geometry.attributes
+    const wet = now.rain * smooth(0.02, 0.3, now.wet + now.rain * 0.3)
+    owed = Math.min(30, owed + (dt * many.hits * wet) / 0.2)
+    const first = nextHit
+    let fresh = 0
+    while (owed >= 1) {
+      owed--
+      let x
+      let y
+      let z
+      let size = 0.022 + 0.03 * random()
+      if (random() < 0.16) {
+        const c = cars[Math.floor(random() * cars.length)] ?? car
+        const a = (random() - 0.5) * 0.4
+        const b = (random() - 0.5) * 0.62
+        const cy = Math.cos(c.yaw)
+        const sy = Math.sin(c.yaw)
+        x = c.x + cy * a - sy * b
+        z = c.z + sy * a + cy * b
+        y = c.y + 0.585
+        size *= 0.6
+      } else {
+        const s = car.s + (inside ? 0 : -1.5) + random() ** 1.4 * 9
+        const at = track.sample(s, (random() * 2 - 1) * track.sample(s, 0).width)
+        x = at.x
+        y = at.y
+        z = at.z
+      }
+      if (roofs.length && covered(x, y, z)) continue
+      const k = nextHit
+      nextHit = (nextHit + 1) % many.hits
+      born.setXYZW(k, x, y, z, shared.beat.value + random() * dt)
+      look.setXYZW(k, size, random(), 0.13 + 0.09 * random(), 0)
+      fresh++
+    }
+    if (!fresh) return
+    for (const a of [born, look]) {
+      a.clearUpdateRanges()
+      const part = Math.min(fresh, many.hits - first)
+      a.addUpdateRange(first * 4, part * 4)
+      if (fresh > part) a.addUpdateRange(0, (fresh - part) * 4)
+      a.needsUpdate = true
+    }
   }
 
   return {
     root,
-    covered,
     /**
-     * `now` is pack.weather.now, `light` { near, sky, ground } are colours of the scene in
-     * linear light, `car` the rover of the player.
+     * `now` is pack.weather.now, `light` { drop, dust, fog, ground } are colours of the
+     * scene in linear light, `me` the rover of the player.
      */
     update(now, light, cars, me, dt, { calm, inside }) {
       const eye = camera.position
@@ -586,51 +680,33 @@ export function rainfall(T, { scene, camera, track, quality, clouds }) {
       const car = cars[me]
       if (roofs.length) shelter(eye)
       shared.ground.value = car.y
-      const [wx, wz] = now.wind
+      const wx = now.wind[0]
+      const wz = now.wind[1]
 
       // One kind of piece at a time: the strongest.
       const kind =
         now.rain >= Math.max(now.snowfall, now.dust) ? 0 : now.snowfall >= now.dust ? 1 : 2
-      const much = [now.rain, now.snowfall, now.dust][kind]
-      const on = much > 0.01
-      near.visible = far.visible = on
-      if (on) {
-        const gale = now.gale
-        const set = [
-          // width, longest, exposure, kind; fall; share of the wind; power near and far
-          { form: [0.0034, 0.9, 1 / 26, 0], fall: 8.4, drift: 0.5, power: [0.8, 0.4] },
-          { form: [0.012, 0.32, 1 / 60, 1], fall: 1.15, drift: 0.85, power: [0.95, 0.34] },
-          { form: [0.0042, 0.5, 1 / 40, 2], fall: 0.35, drift: 1.15, power: [0.62, 0.15] },
-        ][kind]
-        speed[0] = wx * set.drift
-        speed[1] = -set.fall
-        speed[2] = wz * set.drift
-        for (const [mesh, shift, size, haze] of [
-          [near, shifts.near, kind ? [11, 6, 11] : [12, 8, 12], [0.3, 1, 4, 5.8]],
-          [far, shifts.far, [40, 15, 40], [4, 8, 14, 20]],
-        ]) {
-          const u = mesh.material.uniforms
-          for (let q = 0; q < 3; q++) shift[q] += speed[q] * dt
-          u.shift.value.set(...shift)
-          u.box.value.set(...size)
-          u.speed.value.set(...speed)
-          u.ride.value.copy(ride)
-          u.haze.value.set(...haze)
-        }
+      const much = kind === 0 ? now.rain : kind === 1 ? now.snowfall : now.dust
+      near.visible = far.visible = much > 0.01
+      if (near.visible) {
+        const p = PIECES[kind]
         const u = near.material.uniforms
-        u.form.value.set(...set.form)
-        u.power.value = set.power[0] * (0.6 + 0.4 * much)
         const v = far.material.uniforms
-        v.form.value.set(
-          ...(kind === 0 ? [0.62, 2.1, 1, 0] : kind === 1 ? [0.9, 1.5, 1, 1] : [0.7, 3.4, 1, 2]),
-        )
-        v.power.value = set.power[1] * (0.45 + 0.75 * much + 0.4 * gale)
+        u.speed.value.set(wx * p.drift, -p.fall, wz * p.drift)
+        u.shift.value.addScaledVector(u.speed.value, dt)
+        u.ride.value.copy(ride)
+        u.box.value.set(p.box, p.box * 0.62, p.box)
+        u.form.value.set(p.wide, p.long, p.open, kind)
+        u.power.value = p.power * (0.6 + 0.4 * much)
+        v.speed.value.copy(u.speed.value)
+        v.shift.value.copy(u.shift.value)
+        v.ride.value.copy(ride)
+        v.form.value.set(p.sheet, p.sheetLong, 1, kind)
+        v.power.value = p.sheetPower * (0.45 + 0.75 * much + 0.4 * now.gale)
         const tone = kind === 2 ? light.dust : light.drop
-        u.tone.value.set(...tone)
-        v.tone.value.set(...tone)
-        near.geometry.instanceCount = Math.round(
-          many.near * clamp(0.12 + much * (kind === 1 ? 1.05 : 1)),
-        )
+        u.tone.value.copy(tone)
+        v.tone.value.copy(tone)
+        near.geometry.instanceCount = Math.round(many.near * clamp(0.12 + much))
         far.geometry.instanceCount = Math.round(many.far * clamp((much - 0.1) * 1.3))
       }
 
@@ -639,85 +715,44 @@ export function rainfall(T, { scene, camera, track, quality, clouds }) {
       puffs.visible = low > 0.03
       if (puffs.visible) {
         const u = puffs.material.uniforms
-        const p = shifts.puffs
         const drift = now.fogbank > 0.05 && now.dust < 0.05 ? 0.3 : 0.75
-        p[0] += wx * drift * dt
-        p[2] += wz * drift * dt
-        u.shift.value.set(...p)
+        u.shift.value.x += wx * drift * dt
+        u.shift.value.z += wz * drift * dt
         u.size.value = now.dust > 0.05 ? 2.5 : now.fogbank > 0.05 ? 2.1 : 1.3
         u.power.value = Math.min(0.42, low * 0.4)
-        u.tone.value.set(...(now.dust > 0.05 ? light.dust : light.fog))
+        u.tone.value.copy(now.dust > 0.05 ? light.dust : light.fog)
         puffs.geometry.instanceCount = many.puffs
       }
 
-      // Splashes on the road ahead and on the roofs of the rovers.
-      const wet = now.rain * smooth(0.02, 0.3, now.wet + now.rain * 0.3)
       hits.visible = now.rain > 0.02
-      if (hits.visible && dt > 0) {
-        hits.geometry.instanceCount = many.hits
-        const u = hits.material.uniforms
-        u.tone.value.set(...light.drop)
-        u.power.value = 0.62
-        const { born, look } = hits.geometry.attributes
-        owed = Math.min(40, owed + (dt * many.hits * wet) / 0.2)
-        let fresh = 0
-        while (owed >= 1) {
-          owed--
-          const k = nextHit
-          nextHit = (nextHit + 1) % many.hits
-          let x
-          let y
-          let z
-          let size = 0.022 + 0.03 * random()
-          if (random() < 0.16) {
-            const c = cars[Math.floor(random() * cars.length)] ?? car
-            const a = (random() - 0.5) * 0.4
-            const b = (random() - 0.5) * 0.62
-            x = c.x + Math.cos(c.yaw) * a - Math.sin(c.yaw) * b
-            z = c.z + Math.sin(c.yaw) * a + Math.cos(c.yaw) * b
-            y = c.y + 0.585
-            size *= 0.6
-          } else {
-            const s = car.s + (inside ? 0 : -1.5) + random() ** 1.4 * 9
-            const q = track.nodes[0] && track.sample(s, 0)
-            const at = track.sample(s, (random() * 2 - 1) * q.width)
-            x = at.x
-            y = at.y
-            z = at.z
-          }
-          if (roofs.length && covered({ x, y, z })) continue
-          born.setXYZW(k, x, y, z, shared.beat.value + random() * dt)
-          look.setXYZW(k, size, random(), 0.13 + 0.09 * random(), 0)
-          fresh++
-        }
-        if (fresh) born.needsUpdate = look.needsUpdate = true
-      }
+      if (hits.visible && dt > 0) splash(now, light, cars, car, dt, inside)
 
-      const glass = calm ? 0 : now.rain * (inside ? 0 : 1)
       const u = lens.material.uniforms
-      u.amount.value += clamp(glass * 0.95 - u.amount.value, -dt * 0.5, dt * 0.16)
+      const glass = calm || inside || !many.lens ? 0 : now.rain * 0.95
+      u.amount.value += clamp(glass - u.amount.value, -dt * 0.5, dt * 0.16)
       lens.visible = u.amount.value > 0.02
       if (lens.visible) {
         lens.geometry.instanceCount = many.lens
         u.aspect.value = camera.aspect
-        u.above.value.set(...light.fog)
-        u.below.value.set(...light.ground)
+        u.above.value.copy(light.fog)
+        u.below.value.copy(light.ground)
       }
 
       // The front of the storm comes from where the wind comes from.
       const f = now.front
-      wall.visible = !!f && f.power > 0.01
+      wall.visible = f.power > 0.01
       if (wall.visible) {
-        const [x, z] = f.way
+        const x = f.way[0]
+        const z = f.way[1]
         wall.position.set(centre[0] - x * f.away, car.y, centre[1] - z * f.away)
         wall.rotation.set(0, Math.atan2(x, z), 0)
         wall.scale.set(1, f.high, 1)
         const w = wall.material.uniforms
+        const dusty = f.kind === 'dust'
         w.power.value = f.power
-        w.streaks.value = f.kind === 'dust' ? 0 : 1
-        const c = f.kind === 'dust' ? light.dust : light.fog
-        w.tone.value.set(...c)
-        w.deep.value.set(...c.map(q => q * (f.kind === 'dust' ? 0.52 : 0.72)))
+        w.streaks.value = dusty ? 0 : 1
+        w.tone.value.copy(dusty ? light.dust : light.fog)
+        w.deep.value.copy(w.tone.value).multiplyScalar(dusty ? 0.52 : 0.72)
       }
 
       const b = now.bolt
@@ -729,6 +764,7 @@ export function rainfall(T, { scene, camera, track, quality, clouds }) {
     },
     reset() {
       started = false
+      shelterAt.set(1e9, 0, 0)
       hits.geometry.attributes.born.array.fill(-1e4)
       hits.geometry.attributes.born.needsUpdate = true
     },

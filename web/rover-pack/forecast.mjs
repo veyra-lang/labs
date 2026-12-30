@@ -346,17 +346,28 @@ export function weatherOf(track, { seed = 1, laps = track.laps ?? 1, mode = 'rac
     const i = Math.floor(x)
     return mix(gusts[i & 255], gusts[(i + 1) & 255], ease(x - i))
   }
-  const sum = (kinds, t, lead, tail) => {
-    let most = 0
-    for (const f of list)
-      if (kinds.includes(f.kind)) most = Math.max(most, strength(f, t, lead, tail))
-    return most
-  }
   const WET = ['rain', 'storm']
   const WHITE = ['snow', 'blizzard']
-  const rainAt = t => sum(WET, t)
-  const snowAt = t => sum(WHITE, t)
-  const dustAt = t => sum(['dust'], t)
+  // The fronts of each kind are sorted out once: the strongest one counts.
+  const only = kinds => list.filter(f => kinds.includes(f.kind))
+  const some = {
+    wet: only(WET),
+    white: only(WHITE),
+    dust: only(['dust']),
+    fog: only(['fog']),
+    wind: only(['wind']),
+    cloud: only(['cloud']),
+    wild: only(['dust', 'blizzard']),
+  }
+  const stormy = list.some(f => f.kind === 'storm')
+  const sum = (from, t, lead, tail) => {
+    let most = 0
+    for (let k = 0; k < from.length; k++) most = Math.max(most, strength(from[k], t, lead, tail))
+    return most
+  }
+  const rainAt = t => sum(some.wet, t)
+  const snowAt = t => sum(some.white, t)
+  const dustAt = t => sum(some.dust, t)
 
   // The road, a quarter of a second at a time.
   const from = -BEFORE
@@ -432,15 +443,23 @@ export function weatherOf(track, { seed = 1, laps = track.laps ?? 1, mode = 'rac
    * The same five lines stand in the shader of the road (wetroad.mjs).
    */
   function road(s, d, t, out = {}) {
-    const [film, pool, lane, snow, sand] = levelsOf(t)
+    const now = levelsOf(t)
+    const film = now[0]
+    const snow = now[3]
+    const sand = now[4]
     if (!film && !snow && !sand) {
       out.wet = out.pool = out.snow = out.sand = 0
       return out
     }
-    const [low, slow, line, sky] = look(s, d)
+    const here = look(s, d)
+    const low = here[0]
+    const slow = here[1]
+    const line = here[2]
+    const sky = here[3]
+    const lane = now[2]
     const patch = 0.6 * slow + 0.4 * (1 - low)
     out.wet = clamp((film * sky - 0.75 * lane * line) * 1.7 - 0.7 * patch)
-    out.pool = clamp((low - 1 + 0.2 * pool * sky) * 14) * (1 - 0.6 * lane * line)
+    out.pool = clamp((low - 1 + 0.2 * now[1] * sky) * 14) * (1 - 0.6 * lane * line)
     out.snow = clamp(snow * sky * 1.8 - 0.8 * patch) * (1 - 0.45 * line)
     out.sand = clamp(sand * sky * 1.5 - 0.9 * slow) * (1 - 0.6 * line)
     return out
@@ -462,9 +481,9 @@ export function weatherOf(track, { seed = 1, laps = track.laps ?? 1, mode = 'rac
   /** Wind in metres per second. It turns a little and comes in gusts. */
   function wind(t, out = [0, 0]) {
     const gale =
-      6.5 * sum(['wind'], t, 4) +
-      5 * sum(WET, t, 9) * (list.some(f => f.kind === 'storm') ? 1.7 : 1) +
-      13 * sum(['dust', 'blizzard'], t, 5) +
+      6.5 * sum(some.wind, t, 4) +
+      5 * sum(some.wet, t, 9) * (stormy ? 1.7 : 1) +
+      13 * sum(some.wild, t, 5) +
       2 * snowAt(t)
     const speed = (breeze + gale) * (0.55 + 0.7 * wave(t, 2.3) + 0.25 * wave(t + 40, 0.7))
     const turn = (wave(t + 90, 9) - 0.5) * 0.7
@@ -555,6 +574,8 @@ export function weatherOf(track, { seed = 1, laps = track.laps ?? 1, mode = 'rac
     laps,
     mode,
     fronts: list,
+    /** All kinds that come in this race. */
+    kinds: new Set(list.map(f => f.kind)),
     duration,
     map,
     step,
@@ -577,17 +598,16 @@ export function weatherOf(track, { seed = 1, laps = track.laps ?? 1, mode = 'rac
     rain: rainAt,
     snowfall: snowAt,
     dust: dustAt,
-    fogs: t => sum(['fog'], t),
-    fog: t => sum(['fog'], t) + 0.16 * rainAt(t) + 0.24 * snowAt(t) * snowAt(t),
+    fog: t => sum(some.fog, t),
     /** Clouds come before the rain and leave after it. */
     cover: t =>
       clamp(
         Math.max(
-          sum(['cloud'], t) * 0.9,
-          sum(WET, t, 11, 5) * 1.25,
-          sum(WHITE, t, 9, 5) * 1.05,
-          sum(['fog'], t) * 0.55,
-          sum(['dust'], t, 5) * 0.8,
+          sum(some.cloud, t) * 0.9,
+          sum(some.wet, t, 11, 5) * 1.25,
+          sum(some.white, t, 9, 5) * 1.05,
+          sum(some.fog, t) * 0.55,
+          sum(some.dust, t, 5) * 0.8,
         ),
       ),
     /** The sign before the weather turns, or null: { kind, text, in }. */
@@ -627,14 +647,14 @@ const WIND = 0.034 // m/s² of push for each m/s of wind across the rover
  * grip during the race (a spoiler, an engine) writes there.
  */
 export function underfoot(weather, race) {
-  const { body, rubber } = race.data
+  const { body, rubber, outer } = race.data
   const n = race.cars.length
   const hold = Float32Array.from(rubber.grip)
   const drag = Float32Array.from(rubber.drag)
   const road = {}
   const felt = {}
   const air = [0, 0]
-  const rows = Array.from({ length: n }, () => new Array(9).fill(0))
+  const row = new Float64Array(9)
   return {
     hold,
     lay(tick) {
@@ -644,18 +664,23 @@ export function underfoot(weather, race) {
         const s = body.s[i]
         const d = body.d[i]
         weather.road(s, d, t, road)
-        const row = rows[i]
         for (let c = 0; c < 9; c++) row[c] = hold[i * 9 + c]
         for (let c = 0; c < 9; c++) {
           feel(c, row, road, felt)
           rubber.grip[i * 9 + c] = felt.grip
           rubber.drag[i * 9 + c] = drag[i * 9 + c] * felt.drag + felt.more
         }
-        if (tick > 0 && !body.finished[i]) {
-          // Only the wind above a breeze pushes, and only on the open road.
-          const push = WIND * weather.exposure(s, d) * (1 / HZ)
-          body.vx[i] += (air[0] - clamp(air[0], -4, 4)) * push
-          body.vz[i] += (air[1] - clamp(air[1], -4, 4)) * push
+        // Only the wind above a breeze pushes, and only on the open road.
+        const push = tick > 0 && !body.finished[i] ? WIND * weather.exposure(s, d) : 0
+        const px = (air[0] - clamp(air[0], -4, 4)) * push
+        const pz = (air[1] - clamp(air[1], -4, 4)) * push
+        if (outer) {
+          // The simulation in sim/ has a place for forces from outside.
+          outer.ax[i] = px
+          outer.az[i] = pz
+        } else if (push) {
+          body.vx[i] += px / HZ
+          body.vz[i] += pz / HZ
         }
       }
     },

@@ -38,22 +38,24 @@ const CEILING = {
   ],
 }
 
+const NAMES = ['storm', 'rain', 'snow', 'fog', 'dust']
+const LAYERS = ['zenith', 'horizon', 'above', 'below']
+const shares = new Float64Array(5)
 /** The mean colour of a moment. `now` is pack.weather.now. */
 export function ceilingOf(now, out = {}) {
-  const parts = [
-    ['storm', now.rain * now.gloom * 1.4],
-    ['rain', now.rain * (1.1 - now.gloom) + now.cover * 0.12 + 0.001],
-    ['snow', now.snowfall * 1.4],
-    ['fog', now.fogbank * 0.9],
-    ['dust', now.dust * 3],
-  ]
+  shares[0] = now.rain * now.gloom * 1.4
+  shares[1] = now.rain * (1.1 - now.gloom) + now.cover * 0.12 + 0.001
+  shares[2] = now.snowfall * 1.4
+  shares[3] = now.fogbank * 0.9
+  shares[4] = now.dust * 3
   let sum = 0
-  for (const p of parts) sum += p[1] = Math.max(0, p[1])
-  for (const [k, name] of ['zenith', 'horizon', 'above', 'below'].entries()) {
-    const c = (out[name] ??= [0, 0, 0])
-    c.fill(0)
-    for (const [kind, share] of parts)
-      for (let q = 0; q < 3; q++) c[q] += (CEILING[kind][k][q] * share) / sum
+  for (let p = 0; p < 5; p++) sum += shares[p]
+  for (let k = 0; k < 4; k++) {
+    const c = (out[LAYERS[k]] ??= [0, 0, 0])
+    for (let q = 0; q < 3; q++) {
+      c[q] = 0
+      for (let p = 0; p < 5; p++) c[q] += (CEILING[NAMES[p]][k][q] * shares[p]) / sum
+    }
   }
   return out
 }
@@ -114,7 +116,10 @@ export function overcast(T, { scene, site, sun, hemi }) {
       sky+=skyFlash*vec3(.62,.74,1.)*(.10+1.7*pow(near,10.)*(.35+billow))*smoothstep(-.02,.2,ray.y);
     }`,
   )
-  const set = (value, c) => (value.isVector3 ? value.set(...c) : value.setRGB(c[0], c[1], c[2]))
+  const set = (value, c, k = 1) =>
+    value.isVector3
+      ? value.set(c[0] * k, c[1] * k, c[2] * k)
+      : value.setRGB(c[0] * k, c[1] * k, c[2] * k)
   const tone = {}
   const out = [0, 0, 0]
   const blend = (value, a, b, k, power = 1) => {
@@ -133,25 +138,21 @@ export function overcast(T, { scene, site, sun, hemi }) {
       sky.cover.value = mix(was.cover, 0.46, k)
       blend(sky.zenith.value, was.zenith, tone.zenith, k, night)
       blend(sky.horizon.value, was.horizon, tone.horizon, k * 0.94, night)
-      const flare = now.sun ** 2
-      set(
-        sky.flare.value,
-        was.flare.map(v => v * flare),
-      )
+      set(sky.flare.value, was.flare, now.sun ** 2)
       // Fog takes the colour of the sky at the horizon.
       const fog = now.fog.color
       for (let q = 0; q < 3; q++) fog[q] = mix(was.fog[q], tone.horizon[q] * 0.8 * night, k)
-      scene.fog.color.setRGB(...fog)
-      scene.background.setRGB(...fog)
+      set(scene.fog.color, fog)
+      set(scene.background, fog)
       scene.fog.density += now.fog.density
       scene.fog.floor = now.fog.floor
       scene.fog.bank = now.fog.bank
       const f = now.flash * (calm ? 0.35 : 1)
       flash.value = f
-      flashAt.value.set(...now.flashAt)
+      set(flashAt.value, now.flashAt)
       // During a flash the bolt is the sun of the scene: it throws the shadows.
       if (f > 0.02 && now.sun < 0.5) {
-        site.style.sunDir.set(...now.flashAt)
+        set(site.style.sunDir, now.flashAt)
         sun.color.setRGB(0.66, 0.79, 1)
         sun.intensity = was.sun * now.sun + f * 5.5
       } else {
