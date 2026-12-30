@@ -230,9 +230,6 @@
   height: 7.6vh;
   align-self: center;
 }
-[data-group='tires'] .gear small .icon {
-  display: none;
-}
 [data-group='tires'] .gear b {
   align-self: end;
 }
@@ -271,6 +268,19 @@
   --back: #2a2e28;
   color: var(--paper);
   font-size: clamp(17px, 3.4vh, 48px);
+}
+.bench-info .action.is-short span {
+  display: grid;
+  justify-items: center;
+  gap: 0.25em;
+}
+.bench-info .action.is-short small {
+  font:
+    700 clamp(12px, 1.9vh, 24px) / 1.1 Barlow,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #d5d8c9;
 }
 .bench-info .action.shake {
   animation: no 0.3s;
@@ -471,9 +481,27 @@
   text-transform: none;
   letter-spacing: 0;
 }
+.wound.slows span {
+  color: #ff9a80;
+}
+.wound[aria-pressed='true'] span {
+  color: inherit;
+}
 .wound[aria-pressed='true'] {
   background: var(--acid);
   color: var(--ink);
+}
+
+/* A row that slides on a phone fades where more follows. */
+.bench :is(.bench-lines, .bench-steps) {
+  --from: 0px;
+  --to: 0px;
+}
+.bench [data-before] {
+  --from: 44px;
+}
+.bench [data-after] {
+  --to: 56px;
 }
 
 /* ---- a phone, upright: the rover above, everything else below it ---- */
@@ -513,6 +541,9 @@
     width: auto;
     flex: none;
   }
+  [data-page='upgrades'] {
+    top: 43.5%;
+  }
   .bench .bench-for {
     position: fixed;
     top: calc(var(--y) + 38px);
@@ -537,6 +568,13 @@
     overflow-x: auto;
     scrollbar-width: none;
     pointer-events: auto;
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      #000 var(--from),
+      #000 calc(100% - var(--to)),
+      transparent
+    );
   }
   .bench .bench-lines {
     order: 2;
@@ -550,25 +588,26 @@
   }
   .bench-line {
     --cut: 9px;
-    flex: 1 0 auto;
+    /* Three lines fit. Of more than three the next one shows by a third. */
+    flex: 1 0 calc((100vw - var(--x)) / 3.36 - 5px);
     min-height: 46px;
-    padding: 5px 15px 7px;
+    padding: 5px 8px 7px 13px;
     margin: 0;
-    font-size: 18px;
+    font-size: 17px;
     gap: 6px;
+  }
+  .pips {
+    gap: 3px;
   }
   .bench .gear {
     --cut: 10px;
-    flex: 0 0 124px;
+    flex: 0 0 calc((100vw - var(--x)) / 2.36 - 5px);
     min-height: 60px;
     padding: 8px 13px 7px 14px;
     font-size: 16px;
   }
   .bench .gear small {
     font-size: 13px;
-  }
-  [data-group='tires'] .gear {
-    flex-basis: 132px;
   }
   [data-group='tires'] .gear .tread {
     height: 46px;
@@ -613,6 +652,9 @@
   .figures {
     gap: 5px;
   }
+  .figures h3 {
+    font-size: 13px;
+  }
   .figure {
     grid-template-columns: 9.6em 1fr 8.4em;
     align-items: center;
@@ -635,7 +677,7 @@
     grid-column: 1 / -1;
   }
   [data-group='tires'] .figure {
-    grid-template-columns: 3.7em 1fr 1.4em;
+    grid-template-columns: 3.7em 1fr 2.1em;
     gap: 6px;
   }
   [data-group='tires'] .figure s {
@@ -693,6 +735,13 @@
     overflow-x: auto;
     scrollbar-width: none;
     pointer-events: auto;
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      #000 var(--from),
+      #000 calc(100% - var(--to)),
+      transparent
+    );
   }
   .bench .gear {
     --cut: 8px;
