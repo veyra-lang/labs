@@ -26,7 +26,8 @@ import { clock1, clock2 } from './clock.mjs'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const nothing = () => {}
-const SETTINGS = ['track', 'laps', 'skill', 'fill', 'equal', 'rule']
+const FIRST = ['track', 'laps', 'skill', 'fill', 'equal'] // what the first server knows of a room
+const SETTINGS = [...FIRST, 'rule']
 
 export const idle = (status = 'online', message = '') => ({
   status,
@@ -134,6 +135,7 @@ export function link({
     }
     const { share, ...plain } = message
     if (share !== undefined) plain.player = who(share)
+    if (plain.settings && server.protocol === 1) plain.settings = only(plain.settings, FIRST)
     if (['quick', 'create', 'join', 'watch'].includes(message.op)) wanted = true
     if (!say(plain)) onError('Connection busy. Try again in a moment.')
   }
@@ -606,7 +608,15 @@ export function link({
       lost()
       return
     }
-    patience = timers.setTimeout(() => mine === serial && !live && s.close(), 5000)
+    let due = now() + 5000
+    const enough = () => {
+      if (mine !== serial || live) return
+      // A page that was busy itself (loading, drawing) first reads what has arrived.
+      if (now() - due < 400) return s.close()
+      due = now() + 1500
+      patience = timers.setTimeout(enough, 1500)
+    }
+    patience = timers.setTimeout(enough, 5000)
     s.onmessage = e => {
       if (mine !== serial || closed) return
       try {

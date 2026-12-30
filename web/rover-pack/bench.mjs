@@ -5,7 +5,7 @@ import { FIGURES, bar, figures } from './figures.mjs'
 import { GAINS } from './gains.mjs'
 import { KINDS, livery, mounts } from './kinds.mjs'
 import { mend, wounds } from './repair.mjs'
-import { buy, count, equip, item, next, offer, shelf } from './shop.mjs'
+import { buy, count, equip, item, next, offer, payday, shelf } from './shop.mjs'
 import { tread } from './tire-art.mjs'
 import { ENGINES, GROUPS, LINES, ROADS, line, plain } from './upgrades.mjs'
 
@@ -29,6 +29,21 @@ const LOOKS = {
   glow: { name: 'Underglow', list: GLOWS },
   horn: { name: 'Horn', list: HORNS },
 }
+
+const SWAP =
+  '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" d="M3 8h17l-4.5-4.5M21 16H4l4.5 4.5"/></svg>'
+// What a horn sounds like, as bars: loud = high.
+const WAVES = {
+  stock: '99990999900000',
+  duck: '37950379500000',
+  ship: '24688888888642',
+  tune: '30507090705090',
+  laser: '98765432198765',
+}
+const sound = id =>
+  `<svg viewBox="0 0 56 20" aria-hidden="true"><path fill="currentColor" d="${[...(WAVES[id] ?? '')]
+    .map((c, k) => `M${k * 4} ${10 - c}h2.6v${c * 2}h-2.6z`)
+    .join('')}"/></svg>`
 
 export function bench(host, pack) {
   const { h, icon, ui } = host
@@ -107,7 +122,7 @@ export function bench(host, pack) {
     `<b>${esc(KINDS.find(k => k.id === kind)?.name)}</b> · ${plural(count(pack.garage.of(kind)))}`
   /** Every rover has its own parts, so each page of the shop says whose they are. */
   const whose = () =>
-    `<div class="bench-for"><span>Upgrades for</span>${button('rover', `${esc(kindName())}${icon('garage')}`, 'bench-kind', `aria-label="${esc(kindName())}. Change the rover"`)}</div>`
+    `<div class="bench-for"><span>Upgrades for</span>${button('rover', `${esc(kindName())}${SWAP}`, 'bench-kind', `aria-label="${esc(kindName())}. Change the rover"`)}</div>`
 
   // ---- the first page ----
   pack.garage.hub = back => {
@@ -143,8 +158,8 @@ export function bench(host, pack) {
       unit: 'km/h',
       was: part(before),
       is: part(after),
-      before: before.toFixed(0),
-      after: after.toFixed(0),
+      before: before.toFixed(1),
+      after: after.toFixed(1),
       change,
     }
   }
@@ -176,14 +191,18 @@ export function bench(host, pack) {
     if (act === 'buy') return button('bench-do', `Buy · ${num(it.price)}`, 'action')
     if (act === 'first')
       return button('bench-pick:' + it.first, `First: ${esc(o.first.name)}`, 'action is-first')
-    return button('bench-do', `Not enough: ${num(o.short)} more`, 'action is-short')
+    return button(
+      'bench-do',
+      `<span>Not enough: ${num(o.short)} more<small>${payday(host.profile().awards)}</small></span>`,
+      'action is-short',
+    )
   }
   function chip(key) {
     const o = offer(own(), key, credits(), half)
     const { it } = o
     const state = it.worn ? 'worn' : it.owned ? 'owned' : o.act
     const foot = it.worn
-      ? icon('check') + 'Equipped'
+      ? icon('check') + (it.group === 'tires' ? '' : 'Equipped')
       : it.owned
         ? 'Owned'
         : (o.act === 'first' ? icon('lock') : '') +
@@ -242,9 +261,19 @@ export function bench(host, pack) {
       for (const n of all('.gear')) n.setAttribute('aria-pressed', String(n.dataset.key === at))
     }
     $('.bench-info').innerHTML = info()
-    const chosen = $('.gear[aria-pressed=true]')
-    chosen?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    center()
     $('#funds').textContent = num(credits()) + ' CR'
+  }
+  /** On a phone the rows slide: show what is chosen, and fade where more follows. */
+  function center() {
+    for (const n of all('.bench-line[aria-pressed=true], .gear[aria-pressed=true]'))
+      n.scrollIntoView({ block: 'nearest', inline: 'center' })
+    all('.bench-lines, .bench-steps').forEach(edges)
+  }
+  function edges(row) {
+    const right = row.scrollWidth - row.clientWidth - row.scrollLeft
+    row.toggleAttribute('data-before', row.scrollLeft > 4)
+    row.toggleAttribute('data-after', right > 4)
   }
   /** Put the selected thing on the rover, only to look at it. */
   function preview(show, bought = false) {
@@ -329,7 +358,7 @@ export function bench(host, pack) {
     it.from ? it.from + '.' : `Level ${it.level}. You are at ${levelOf(pack.profile.xp).level}.`
   const swatch = (kind, x) =>
     kind === 'horn'
-      ? `<i class="swatch horn">${icon('audio')}</i>`
+      ? `<i class="swatch horn">${sound(x.id)}</i>`
       : `<i class="swatch ${kind}" style="--a:${(kind === 'glow' ? x.color : x.colors?.[0]) ?? '#565b52'};--b:${(kind === 'glow' ? x.color : x.colors?.at(-1)) ?? '#2a2e29'}"></i>`
   const lookOf = kind =>
     LOOKS[kind].list.find(x => x.id === (tried[kind] ?? pack.profile.looks[kind]))
@@ -338,7 +367,7 @@ export function bench(host, pack) {
     const open = unlocked(pack.profile, x)
     return button(
       `look-pick:${kind}:${x.id}`,
-      `${swatch(kind, x)}<b>${x.name}</b><small>${worn ? icon('check') + 'Equipped' : open ? '' : icon('lock') + (x.from ? 'Prize' : 'Level ' + x.level)}</small>`,
+      `${swatch(kind, x)}<b>${x.name}</b><small>${worn ? icon('check') : open ? '' : x.from ? 'Prize' : 'Level ' + x.level}</small>`,
       'gear ' + (worn ? 'worn' : open ? 'owned' : 'first'),
       `data-key="${x.id}" aria-pressed="${at === x.id}"`,
     )
@@ -371,7 +400,7 @@ export function bench(host, pack) {
             )
           : `<p class="locked">${icon('lock')}${missing(x)}</p>`
       }`
-    $('.gear[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    center()
   }
   /** Trail and light under the rover, as they are now or tried on. */
   function light(kind) {
@@ -415,7 +444,7 @@ export function bench(host, pack) {
     pack.paint3d?.list?.().then(list => list.forEach(d => designs.set(d.id, d.art)))
     host.garage(
       top() +
-        `<section class="bench" data-page="rover"><div class="bench-info" aria-live="polite"></div><div class="bench-steps">${KINDS.map(
+        `<section class="bench" data-page="rover" style="--row:${Math.ceil(KINDS.length / 2)}"><div class="bench-info" aria-live="polite"></div><div class="bench-steps">${KINDS.map(
           k =>
             button(
               'kind-pick:' + k.id,
@@ -451,7 +480,7 @@ export function bench(host, pack) {
         mine ? icon('check') + 'Your rover' : 'Choose',
         'action' + (mine ? ' is-worn' : ''),
       )}`
-    $('.gear[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    center()
   }
   /** Build the rover of another kind in the garage. */
   function body(kind) {
@@ -487,7 +516,7 @@ export function bench(host, pack) {
             ? `<ol class="wounds">${w.list
                 .map(
                   x =>
-                    `<li>${button('wound:' + x.id, `<b>${x.name}</b><span>${x.text}</span>`, 'wound', `aria-pressed="${x.id === at}"`)}</li>`,
+                    `<li>${button('wound:' + x.id, `<b>${x.name}</b><span>${x.text}</span>`, 'wound' + (x.slow ? ' slows' : ''), `aria-pressed="${x.id === at}"`)}</li>`,
                 )
                 .join('')}</ol>`
             : `<p class="note">${wash ? 'Only dirt. Nothing is broken.' : 'Nothing is broken.'}</p>`
@@ -583,11 +612,15 @@ export function bench(host, pack) {
   function begin() {
     pack.pit.frame(({ tall, wide }) => {
       if (tall)
-        return page === 'repair' ? { x: 0.5, y: 0.3, zoom: 1 } : { x: 0.5, y: 0.27, zoom: 1 }
+        return page === 'upgrades'
+          ? { x: 0.5, y: 0.29, zoom: 0.82 }
+          : { x: 0.5, y: page === 'repair' ? 0.23 : 0.26, zoom: 0.86 }
       // Tires and kinds of rovers stand in two rows, so the rover stands higher.
-      const rows = page === 'rover' || (page === 'upgrades' && last.group === 'tires')
+      const rows =
+        innerHeight > 520 && (page === 'rover' || (page === 'upgrades' && last.group === 'tires'))
+      const low = page === 'upgrades' && last.group === 'body'
       return page === 'upgrades'
-        ? { x: wide > 1.92 ? 0.455 : 0.47, y: rows ? 0.37 : 0.41, zoom: 0.88 }
+        ? { x: wide > 1.92 ? 0.455 : rows || low ? 0.48 : 0.47, y: rows ? 0.39 : 0.42, zoom: 0.88 }
         : { x: 0.46, y: rows ? 0.4 : 0.42, zoom: 1 }
     })
     pack.pit.ticker(() => {
@@ -690,12 +723,21 @@ export function bench(host, pack) {
     },
     fix,
   })
+  ui.addEventListener(
+    'scroll',
+    e => e.target.matches?.('.bench-lines, .bench-steps') && edges(e.target),
+    { capture: true, passive: true },
+  )
   ui.addEventListener('click', e => (tapped = e.detail > 0), true)
   // With arrow keys or a controller the selection follows the focus.
   ui.addEventListener('focusin', e => {
     const { act = '', key } = e.target.dataset ?? {}
     if (!page || !act || e.target.getAttribute('aria-pressed') !== 'false') return
     if (!e.target.matches(':focus-visible')) return
+    // From another row the focus goes to the step that is selected, not to the nearest.
+    const row = e.target.closest('.bench-steps')
+    if (row && e.relatedTarget && !row.contains(e.relatedTarget))
+      return row.querySelector('[aria-pressed=true]')?.focus()
     if (key !== undefined || /^(bench-line|wound):/.test(act))
       pack.act(act.split(':')[0], act.split(':')[1], act)
   })

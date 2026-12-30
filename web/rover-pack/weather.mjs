@@ -422,6 +422,7 @@ export function weather(host, pack) {
         sign.lastChild.textContent = next ? next.text : w.text
       }
       sign.classList.toggle('soon', !!next?.on)
+      sign.classList.toggle('early', !next)
     }
   }
 }

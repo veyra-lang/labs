@@ -1,5 +1,7 @@
 // The scenery of Frost Fair: everything that does not move. It is built with
 // the tools of the game, so it has the same light, textures and culling.
+import { around } from './walls.mjs'
+
 const TAU = Math.PI * 2
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const smooth = (a, b, v) => ((v = clamp((v - a) / (b - a))), v * v * (3 - 2 * v))
@@ -275,6 +277,18 @@ export function house(k, s, side, o = {}) {
         [0xffb04a],
         0.3,
       )
+  // One sees the back and the ends from other parts of the lap.
+  around(r, {
+    w,
+    h: h - 0.1,
+    deep,
+    roll,
+    warm: W.tone(WARM, 1.3),
+    frame: trim,
+    snow: true,
+    wood: roll() < 0.4,
+    fine: n.quality > 0,
+  })
   fair.pools.push({ s, side, out: out - 0.1, reach: 2.6, power: 0.55 })
   k.fronts.push({ s, side, out, half: w / 2, h })
   return r
@@ -474,7 +488,7 @@ function town(k) {
 
 function lantern(k, s, side, h = 2.35) {
   const { n, W, fair } = k
-  const p = n.edge(s, side, 0.51)
+  const p = n.edge(s, side, 0.68)
   W.lamp(n, s, side, h)
   n.batch('structure', p).rod(W.up(p, h + 0.45), W.up(p, h + 0.56), 0.19, SNOWY, 5, 0.09, 8)
   fair.pools.push({ s, side, out: 0.55, reach: 3.1, power: 1 })
@@ -783,17 +797,96 @@ function lake(k) {
       n.batch('detail', p).rod(p, W.up(p, h), 0.014, 0x6b4a32, 11, 0.008, 5)
       firTree(k, W.up(p, 0.08), h, { rows: 4, wide: 0.3, low: 0.1, per: 5, snow: 0.6 })
     }
+  for (let s = m.lake + 7, q = 0; s < m.shore - 2; s += 3.1, q++) candle(k, s, q % 2 ? 1 : -1)
   gate(k, m.lake - 3.4)
+  rink(k, 70, 41, 5)
   // Huts of fishermen with a light inside, and a jetty.
   for (const [x, north, yaw, paint] of [
     [61, 28, 0.5, 0xb3483a],
-    [70, 34, -0.7, 0x3f6d8e],
+    [61.5, 35.5, -0.2, 0x3f6d8e],
     [44, 53, 2.4, 0xd29a3e],
   ])
     hut(k, x, north, yaw, paint)
-  statue(k, 75.5, 38, -0.9)
+  statue(k, 79.5, 35, -0.9)
   jetty(k, 60, 13.5)
   void track
+}
+
+/** A candle in a small tower of ice blocks. */
+function candle(k, s, side) {
+  const { n, W, roll, fair } = k
+  const p = n.edge(s, side, 0.62, -0.04)
+  const glass = n.batch('ice', p)
+  for (let y = 0; y < 3; y++)
+    for (let q = 0; q < 5; q++) {
+      const a = p.yaw + ((q + (y % 2) * 0.5) / 5) * TAU
+      const r = 0.17 - y * 0.018
+      const at = W.off(p, Math.sin(a) * r, 0.07 + y * 0.135, Math.cos(a) * r)
+      glass.box(at, 0.17, 0.125, 0.08, -a, W.tone(0xffffff, 0.7 + roll() * 0.6), 25)
+    }
+  n.batch('light', p).rod(W.up(p, 0.02), W.up(p, 0.3), 0.05, W.tone(WARM, 2.6), 16, 0.03, 6)
+  n.spark(W.up(p, 0.24), 0xffb45c, 0.62, 0.3)
+  fair.pools.push({ at: p, r: 1.1, power: 0.75 })
+}
+
+/** Clean ice for skaters, with a bank of snow and lamps on wires around it. */
+function rink(k, x, north, r) {
+  const { n, W, roll, fair } = k
+  const c = W.vec(x, LAKE.level, -north)
+  if (!n.clear(c, r + 1.2)) return
+  // The highest ground under the ice, so that no snow comes through it.
+  let level = LAKE.level
+  for (let q = 0; q < 24; q++) {
+    const a = (q / 24) * TAU
+    const far = r * (q % 2 ? 1 : 0.5)
+    level = Math.max(level, n.height(c.x + Math.sin(a) * far, c.z + Math.cos(a) * far))
+  }
+  c.y = level + 0.03
+  const ice = n.batch('ice', c)
+  ice.grid(28, 4, (u, v) => {
+    const a = u * TAU
+    const p = W.off(c, Math.sin(a) * v * r, 0, Math.cos(a) * v * r)
+    ice.vertex(p, W.tone(0xffffff, 0.8), 6, p.x * 0.17, p.z * 0.17)
+  })
+  // The bank: what the shovels pushed aside.
+  const bank = n.batch('structure', c)
+  const rows = [
+    [-0.12, 0],
+    [0.1, 0.2],
+    [0.36, 0.3],
+    [0.7, 0.2],
+    [1.05, -0.12],
+  ]
+  const wave = Array.from({ length: 40 }, () => 0.75 + roll() * 0.5)
+  bank.grid(40, 4, (u, v) => {
+    const a = u * TAU
+    const [out, up] = rows[Math.round(v * 4)]
+    const p = W.off(c, 0, up * wave[Math.round(u * 40) % 40], 0)
+    p.x += Math.sin(a) * (r + out)
+    p.z += Math.cos(a) * (r + out)
+    bank.vertex(p, SNOWY, 5, a * r, out)
+  })
+  const poles = 7
+  const top = []
+  for (let q = 0; q < poles; q++) {
+    const a = ((q + 0.3) / poles) * TAU
+    const foot = W.off(c, Math.sin(a) * (r + 0.45), -0.3, Math.cos(a) * (r + 0.45))
+    const p = W.up(foot, 2.9)
+    bank.rod(foot, p, 0.05, 0x6b4a32, 11, 0.038, 7)
+    bank.rod(p, W.up(p, 0.08), 0.065, SNOWY, 5, 0.02, 7)
+    fair.pools.push({
+      at: W.off(c, Math.sin(a) * r * 0.75, 0, Math.cos(a) * r * 0.75),
+      r: 2.6,
+      power: 0.8,
+    })
+    top.push(p)
+  }
+  top.forEach((a, q) => {
+    const b = top[(q + 1) % poles]
+    fair.wires.push({ a, b, s: q, sag: 0.45, kind: q % 3 })
+  })
+  const p = W.vec(c.x, c.y, c.z)
+  n.rink = { p, r }
 }
 
 /** Two towers of ice blocks with light inside and a beam of fir between them. */
@@ -1044,6 +1137,8 @@ function wires(k) {
   const end = track.length
   const list = [end - 16, end - 9.5, end - 3.4, 5.2, 11.4, 17.8, 25.5, 33, 41]
   for (let s = m.town - 4; s < end - 20; s += 7.2) list.push(s)
+  // Four over the ice, close together where the people stand.
+  for (const q of [30, 40, 47, 54]) list.push(m.lake + q)
   list.push(m.climb + 8, m.top - 6, m.landing + 5, m.landing + 14)
   /** The end of a wire: a hook on a house or a pole with a snow cap. */
   const hook = (s, side) => {

@@ -64,7 +64,9 @@ field body[CARS] {
     pull: real, // damage: steering that the rover adds by itself
     sway: real, // how fast the way it goes turns, in rad/s
     ghost: real, // no contacts with other rovers for these seconds
-    falls: int // how often it was put back on the road
+    falls: int, // how often it was put back on the road
+    mired: real, // where it could not go on
+    tries: int // how often in a row that was there
 }
 
 // Eight rows a rover, front left first, then front right. `hub` says how many count. `travel` is how far

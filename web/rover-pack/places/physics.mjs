@@ -48,9 +48,30 @@ export const places = [
     'w.throttle=r.throttle*(1-(e.hop===void 0?.98:.25)*L),w.brake=e.hop!==void 0?r.brake:Math.max(',
   ],
   [
+    'the screen shows when the assist acts',
+    'r=l=>vg(t.track,l,s,fi.assist);',
+    'r=l=>RP.aid(s,vg(t.track,l,s,fi.assist));',
+  ],
+  [
     'when the button to get up shows',
     'x.recover.hidden=!!o||N<2||!C.tipped&&C.stuck<1.6&&!C.recovery',
     'x.recover.hidden=!!o||N<2||!RP.rescue(C)',
+  ],
+  // A tap can be shorter than one picture: a press counts for three readings.
+  [
+    'a short press of the key',
+    'if(x){p.preventDefault(),i.add(x),u();return}',
+    'if(x){p.preventDefault(),i.add(x),x==="recover"&&(r.tap=3),u();return}',
+  ],
+  [
+    'a short tap on the button',
+    's.set(p.pointerId,x.dataset.hold),u())',
+    's.set(p.pointerId,x.dataset.hold),x.dataset.hold==="recover"&&(r.tap=3),u())',
+  ],
+  [
+    'a short press is read',
+    'r.recover=l("recover")||!!x?.recover,',
+    'r.recover=l("recover")||!!x?.recover||r.tap>0,r.tap>0&&r.tap--,',
   ],
   [
     'what the button to get up says',

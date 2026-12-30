@@ -45,6 +45,23 @@ export const places = [
     'n.style.snow&&n.track.theme!=="fair"&&Wb(n)',
   ],
   ['the fair', 'Gm(l),qm(l)', 'Gm(l),RP.world.decorate(l),qm(l)'],
+  // The spots of rain on glass were pieces of a cloud picture with hard edges.
+  // Now they are few small round drops that fade out far away.
+  [
+    'rain on glass: small round drops',
+    'float seed=texture2D(rallyNoise,vMeters*vec2(.83,.61)).b;',
+    'vec2 cell=vMeters*vec2(17.,13.);vec2 dice=fract(sin(vec2(dot(floor(cell),vec2(12.99,78.23)),dot(floor(cell),vec2(39.35,11.14))))*43758.5);float drop=.07+.1*dice.y*dice.y;',
+  ],
+  [
+    'rain on glass: soft and rare',
+    'float beads=smoothstep(.842,.97,seed)*rain;',
+    'float beads=.32*rain*step(.66,dice.x)*smoothstep(drop,drop*.3,length((fract(cell)-.25-.5*dice)*vec2(1.,.8)))*smoothstep(.4,.12,fwidth(cell.y));',
+  ],
+  [
+    'the back of the brick house',
+    'wi(n,o(-3.42,3.28,-.533),o(3.42,3.28,-.533),.17)}',
+    'wi(n,o(-3.42,3.28,-.533),o(3.42,3.28,-.533),.17),RP.world.backs(i,h)}',
+  ],
   // Every island: free places first, then its own gate and boards, then all that moves.
   ['places that stay free', 'Tm(l),bm(l)', 'Tm(l),bm(l),RP.world.begin(l)'],
   ['the gate and the boards', 'function bb(n){', 'function bb(n){return RP.world.signs(n);'],
@@ -54,6 +71,12 @@ export const places = [
     'lamps on wires swing',
     'function wi(n,e,t,i=.47,s=[16756040],r=.29){',
     'function wi(n,e,t,i=.47,s=[16756040],r=.29){return RP.world.wire(e,t,i,s,r);',
+  ],
+  // The foot of a lamp looked out of the bank of snow as a dark dash.
+  [
+    'lamps behind the bank of snow',
+    '{let s=n.edge(e,t,.51),r=n.batch("structure",s),o=n.batch("light",s),a=3420984',
+    '{let s=n.edge(e,t,n.style.snow?.68:.51),r=n.batch("structure",s),o=n.batch("light",s),a=3420984',
   ],
   ['flags wave', 'function xh(n,e,t,i){', 'function xh(n,e,t,i){return RP.world.flag(e,t,i);'],
   [

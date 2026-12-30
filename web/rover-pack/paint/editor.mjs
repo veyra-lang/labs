@@ -15,9 +15,12 @@ const COLOURS =
   )
 /** Whether a colour cannot be seen on the black shelf. */
 const dark = c => !!c && [1, 3, 5].every(i => parseInt(c.slice(i, i + 2), 16) < 70)
+const BIGGEST = 20 << 20 // bytes of a file
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 const pen = d =>
   `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`
+// The camera of the garage on its first page: distance, height, aim, angle, x, y, lens.
+const REST = [3.15, 0.55, 0.42, 0.662, 0.658, 0.5, 23.8]
 export const ICONS = {
   undo: pen('M3 9h11a6 6 0 0 1 0 12H9M9 3 3 9l6 6'),
   redo: pen('M21 9H10a6 6 0 0 0 0 12h5M15 3l6 6-6 6'),
@@ -82,7 +85,7 @@ const PAGE = `<section class="ps" aria-label="Paint and stickers">
     ${button('up', 'Forward', 'up')}
     ${button('down', 'Backward', 'down')}
     ${button('fill', 'Fill side', 'fill')}
-    ${button('wrap', 'Round edges', 'wrap')}
+    ${button('wrap', 'Over edges', 'wrap')}
     ${button('delete', 'Remove', 'bin')}
     ${button('done', 'Done', 'tick')}
   </div>
@@ -112,7 +115,7 @@ export function editor(host, pack, store) {
     }
     if (!art) current = ''
     const stop = new AbortController()
-    at.show('editor', PAGE)
+    at.show('paint', PAGE)
     at.hold({ destroy: close })
     const root = host.ui.querySelector('.ps')
     const $ = q => root.querySelector(q)
@@ -131,7 +134,10 @@ export function editor(host, pack, store) {
     let past = []
     let future = []
     let paint = true // the sheet is out of date
-    let layers = null // canvases below and above the chosen item
+    // What lies below and above the chosen item. The canvases are kept: they are large.
+    const under = document.createElement('canvas')
+    const over = document.createElement('canvas')
+    let layers = null // { of, top }: for which sheet they are drawn, and whether `over` is used
     let closed = false
     let busy = false
     const state = () => JSON.stringify({ items, bare })
@@ -142,11 +148,17 @@ export function editor(host, pack, store) {
       const r = $('.ps-free').getBoundingClientRect()
       return { x: r.left, y: r.top, w: Math.max(80, r.width), h: Math.max(80, r.height) }
     })
-    pack.paint3d.camera = (cam, w, h) => !closed && eye.place(cam, w, h)
+    pack.paint3d.camera = (cam, w, h, turned) => {
+      if (closed) return false
+      // The garage has its own camera moves. Let them end here, or it draws all the time.
+      pack.pit?.shot?.('paint', h > w, w / h, REST)
+      pack.pit?.grab?.()
+      eye.turned(turned)
+      return eye.place(cam, w, h)
+    }
     const dress = () => {
       stage.pit(kit(), { design: { items, bare }, pics }, 'paint', null)
       eye.fresh()
-      eye.restart()
       layers = null
       paint = true
     }
@@ -161,26 +173,24 @@ export function editor(host, pack, store) {
       if (!sheet) return
       const { canvas, board, look } = sheet
       const ctx = canvas.getContext('2d', { alpha: false })
-      if (!layers || layers.of !== canvas) {
-        const under = layers?.under ?? document.createElement('canvas')
+      if (layers?.of !== canvas) {
         base(under, canvas.width, look)
         const pencil = under.getContext('2d', { alpha: false })
         const last = sel < 0 ? items.length : sel
         for (const item of items.slice(0, last)) drawItem(pencil, board, item, pics)
-        let over = null
-        if (sel >= 0 && sel < items.length - 1) {
-          over = document.createElement('canvas')
-          over.width = canvas.width
+        const top = sel >= 0 && sel < items.length - 1
+        if (top) {
+          over.width = canvas.width // clears it as well
           over.height = canvas.height
-          const top = over.getContext('2d')
-          for (const item of items.slice(sel + 1)) drawItem(top, board, item, pics)
+          const ink = over.getContext('2d')
+          for (const item of items.slice(sel + 1)) drawItem(ink, board, item, pics)
         }
-        layers = { of: canvas, under, over }
+        layers = { of: canvas, top }
       }
-      ctx.drawImage(layers.under, 0, 0)
+      ctx.drawImage(under, 0, 0)
       if (sel >= 0) {
         drawItem(ctx, board, items[sel], pics)
-        if (layers.over) ctx.drawImage(layers.over, 0, 0)
+        if (layers.top) ctx.drawImage(over, 0, 0)
         drawItem(ctx, board, items[sel], pics, true)
       }
       sheet.map.needsUpdate = true
@@ -190,7 +200,8 @@ export function editor(host, pack, store) {
     function frame(time) {
       if (closed) return
       ticking = requestAnimationFrame(frame)
-      const dt = Math.min(0.06, (time - last) / 1000)
+      // The first picture can carry a time from before the page was opened.
+      const dt = clamp((time - last) / 1000, 0, 0.06)
       last = time
       const turned = eye.step(dt)
       if (paint) {
@@ -387,7 +398,7 @@ ${mine
   )
   .join(
     '',
-  )}</div>${mine.length ? '' : '<p class="note">Your own stickers and pictures appear here. They stay on this device.</p>'}`
+  )}</div>${mine.length ? '' : '<p class="note">Your own stickers and pictures appear here. They stay on this device. A picture may have 20 MB; the game keeps it with 1024 pixels.</p>'}`
         for (const b of tray.querySelectorAll('[data-take]')) picture(b, { id: b.dataset.take })
       } else if (tab === 'layers') {
         tray.innerHTML =
@@ -545,9 +556,15 @@ ${mine
     }
     function begin(e) {
       if (fingers.size === 2) {
+        const held = drag?.i >= 0 && drag.i === sel
         if (drag?.moving) commit()
         const t = twist()
-        const item = items[sel]
+        // Two fingers take the sticker when one of them, or the middle, is on it. Else they zoom.
+        const on = [...fingers.values(), t].some(f => {
+          const to = items[sel] && eye.under(f.x, f.y)
+          return to && covers(items[sel], shell(), pics, to.side, to.u, to.v)
+        })
+        const item = held || on ? items[sel] : null
         if (item) remember()
         drag = { kind: 'pinch', t, size: item?.size, turn: item?.turn, zoom: eye.goal.zoom, item }
         if (item) {
@@ -802,7 +819,14 @@ ${mine
     async function photos(files) {
       let done = null
       for (const file of files.slice(0, 8)) {
-        if (!/^image\//.test(file.type)) continue
+        if (!/^image\//.test(file.type)) {
+          say('Choose a picture: PNG, JPEG, WebP or SVG.')
+          continue
+        }
+        if (file.size > BIGGEST) {
+          say(`${file.name.slice(0, 30)} is too large. A picture may have ${BIGGEST >> 20} MB.`)
+          continue
+        }
         const url = URL.createObjectURL(file)
         try {
           const image = new Image()
@@ -905,6 +929,7 @@ ${mine
       if (closed) return
       close()
       if (back) back()
+      else if (pack.screens?.[from]) pack.open(from)
       else at.shelf()
     }
     function ask(text, choices) {
@@ -952,20 +977,28 @@ ${mine
       },
     })
 
+    /** Goes on with `next`; with unsaved changes it asks before. */
+    let onward = leave
+    function guard(next) {
+      if (state() === saved) return next()
+      onward = next
+      ask('Keep your changes?', [
+        ['yes', 'Save'],
+        ['no', 'Do not save'],
+        ['stay', 'Stay here'],
+      ])
+    }
     const run = {
-      async back() {
-        if (state() === saved) return leave()
-        ask('Keep your changes?', [
-          ['yes', 'Save'],
-          ['no', 'Do not save'],
-          ['stay', 'Stay here'],
-        ])
-      },
+      back: () => guard(leave),
       async yes() {
-        if (await save()) leave()
-        else hush()
+        hush()
+        if (await save()) onward()
       },
-      no: leave,
+      no() {
+        hush()
+        saved = state()
+        onward()
+      },
       stay: hush,
       async save() {
         if (await save()) {
@@ -1009,7 +1042,7 @@ ${mine
       more(key) {
         const p = mine.find(m => m.key === key)
         ask(p?.name || (p?.sticker ? 'Your sticker' : 'Your picture'), [
-          ['change:' + key, 'Change it'],
+          ['change:' + key, 'Edit a copy'],
           ['share:' + key, 'Share'],
           ['drop:' + key, 'Delete'],
           ['stay', 'Close'],
@@ -1029,16 +1062,20 @@ ${mine
         mine = await store.all()
         shelf()
       },
-      fresh: () => load(''),
-      async design(id) {
-        await load(id)
-      },
-      async forget(id) {
+      fresh: () => guard(() => load('')),
+      design: id => guard(() => load(id)),
+      forget: id =>
+        ask('Delete this design?', [
+          ['gone:' + id, 'Delete'],
+          ['stay', 'Keep it'],
+        ]),
+      async gone(id) {
+        hush()
+        const worn = at.worn()?.id === id
         await store.forget(id)
-        if (we.selected === '' && at.worn()?.id === id) await pack.paint3d.wear(null)
-        if (current === id) current = ''
-        saved = id === current ? '' : saved
-        shelf()
+        if (worn) await pack.paint3d.wear(null)
+        if (current === id) await load('')
+        else shelf()
       },
     }
     on(root, 'click', e => {
@@ -1062,6 +1099,9 @@ ${mine
         at.cue(name === 'back' || name === 'no' ? 'back' : 'click')
       Promise.resolve(run[name](rest.join(':'))).catch(error => say(error.message))
     })
+    // The game has its own keys for menus; here they would move the focus or leave the shop.
+    on(window, 'keydown', e => e.stopPropagation(), { capture: true })
+    if (root.contains(document.activeElement)) area.focus({ preventScroll: true })
     on(
       window,
       'keydown',
@@ -1143,6 +1183,7 @@ ${mine
       stop.abort()
       look.disconnect()
       pack.paint3d.camera = null
+      under.width = under.height = over.width = over.height = 0
     }
     refresh()
     shelf()

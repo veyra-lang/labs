@@ -72,7 +72,7 @@ export function tools({ Build, ink, lens, bolt }) {
   function wall(b, rows, colour, o = {}) {
     let { n, flat } = o
     const { bow = [0, 0, 0], arches = [], reach = 0.5, caps = 0 } = o
-    n ??= [2, 4, 6, 8][b.detail]
+    n ??= [4, 5, 6, 8][b.detail]
     flat ??= bow.some(Boolean) ? [2, 4, 6, 8][b.detail] : 1
     const cuts = arches.length ? cutsOf(arches, [6, 10, 16, 20][b.detail]) : []
     const cols = []
@@ -141,6 +141,9 @@ export function tools({ Build, ink, lens, bolt }) {
           h += dy / l
           v -= out / l
         }
+        // A soft crown runs into its flat top without an edge.
+        const soft = caps & 2 && i === rings.length - 1 && v > 2.5 * Math.hypot(hx * h, hz * h)
+        if (soft) h = 0
         b.vertex(x, y, z, hx * h, v, hz * h, colour, rows[i][6] ?? 1)
       })
       if (i) b.band(from + (i - 1) * size, from + i * size, size)
@@ -466,43 +469,12 @@ export function tools({ Build, ink, lens, bolt }) {
       for (let k = 0; k < 3; k++) n[i + k] = v[k] / l
     }
   }
-  /**
-   * A thin patch on a side wall between four corners [z, y]: front low, back low,
-   * back high, front high. `x(z, y)` is the outside of the wall.
-   */
-  function patch(b, side, corners, x, colour, out = 0.0015) {
-    const n = [2, 4, 6, 8][b.detail]
-    const [p, q, r, s] = corners
-    const from = b.count
-    const mix = (a, c, t) => a.map((v, i) => v + (c[i] - v) * t)
-    for (let i = 0; i <= n; i++)
-      for (let k = 0; k <= n; k++) {
-        const [z, y] = mix(mix(p, q, k / n), mix(s, r, k / n), i / n)
-        const e = 0.004
-        const [dz, dy] = [
-          (x(z + e, y) - x(z - e, y)) / (2 * e),
-          (x(z, y + e) - x(z, y - e)) / (2 * e),
-        ]
-        const l = Math.hypot(1, dz, dy)
-        b.vertex(side * (x(z, y) + out), y, z, side / l, -dy / l, -dz / l, colour)
-      }
-    for (let i = 0; i < n; i++)
-      for (let k = 0; k < n; k++) {
-        const a = from + i * (n + 1) + k
-        const c = a + n + 1
-        if (side > 0) b.quad(a, c, c + 1, a + 1)
-        else b.quad(a, a + 1, c + 1, c)
-      }
-  }
-  /** The outside of a wall between the rings of wall() over z and y, for patch(). */
-  const skinOf = (rows, bow) => {
-    const sides = rows.map(r => sideOf(r, bow))
-    return (z, y) => {
-      let i = 0
-      while (i < rows.length - 2 && rows[i + 1][0] < y) i++
-      const t = clamp((y - rows[i][0]) / (rows[i + 1][0] - rows[i][0]))
-      return sides[i](z) * (1 - t) + sides[i + 1](z) * t
-    }
+  /** A frame on the round corner at the back of a wall: y outwards, z down the wall. */
+  function corner(b, side, [, wide, , back, , round], y, lean, make) {
+    const out = round * Math.SQRT1_2 - round
+    b.at(side * (wide + out), y, back + out, Math.PI / 2 + lean, 0, 0, () =>
+      b.at(0, 0, 0, 0, 0, (-side * Math.PI) / 4, make),
+    )
   }
   /** A plain black wheel cover with a round hub. */
   function cap(b, m) {
@@ -573,8 +545,7 @@ export function tools({ Build, ink, lens, bolt }) {
     crown,
     cap,
     swell,
-    patch,
-    skinOf,
+    corner,
     trail,
   }
 }

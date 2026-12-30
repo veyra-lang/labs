@@ -141,6 +141,28 @@ test('the diesel knocks: hard, high bursts at idle that a V8 does not have', () 
   assert.ok(diesel.crest > 4, `${diesel.crest}`)
 })
 
+test('a closed throttle crackles, more with every step of the garage', () => {
+  // Peaks of 5 ms that stand twice over the usual one around them.
+  const cracks = (stage, A_OVER) => {
+    const x = steady(
+      { engine: 'petrol', stage },
+      { rpm: 8000, load: 0, air: 0.06, seconds: 6, A_OVER },
+    )
+    const parts = []
+    for (let i = 0; i + 240 <= x.length; i += 240) parts.push(peak(x.subarray(i, i + 240)))
+    const usual = parts.toSorted((a, b) => a - b)[parts.length >> 1]
+    return {
+      count: parts.filter((p, i) => p > usual * 2 && p >= (parts[i - 1] ?? 0)).length,
+      top: peak(x),
+    }
+  }
+  const closed = cracks(3, 1)
+  assert.ok(closed.count > 20, `${closed.count}`)
+  assert.ok(closed.count > cracks(0, 1).count * 1.5)
+  assert.ok(closed.top < 0.7, `${closed.top}`)
+  assert.ok(cracks(3, 0).count < 3)
+})
+
 test('no two turns of an engine are the same, and none is a loop', () => {
   for (const [id, rpm] of [
     ['petrol', 3000],
@@ -273,8 +295,10 @@ test('a closed throttle gives overrun, a key gives a starter', () => {
   const c = crank({ engine: 'petrol', stage: 2 })
   run(c, 2, rolling(8, 1), { top: 9 })
   assert.ok(c.at.overrun < 0.05)
-  run(c, 0.4, rolling(8, 0), { top: 9 })
-  assert.ok(c.at.overrun > 0.8)
+  run(c, 0.3, rolling(8, 0), { top: 9 })
+  assert.ok(c.at.overrun > 0.7, `${c.at.overrun}`)
+  run(c, 2, rolling(8, 0), { top: 9 })
+  assert.ok(c.at.overrun < 0.25, 'it does not crackle for ever')
   c.start(0.1)
   run(c, 0.3, still, { top: 9 }, 0)
   assert.equal(c.at.starter, 1)
@@ -422,7 +446,13 @@ test('every event plays things that exist, and the motors step back for a horn',
   const back = []
   onRoom(context, (...all) => back.push(all))
   play(context, node(), 'horn') // nothing is made yet: silent, but no error
-  await new Promise(go => setTimeout(go, 1100))
+  // The sounds are made in the background. On a busy machine that takes a while.
+  for (let i = 0; i < 200 && !started.length; i++) {
+    await new Promise(go => setTimeout(go, 100))
+    context.currentTime++
+    play(context, node(), 'horn')
+  }
+  context.currentTime++
   started.length = 0
   assert.equal(play(context, node(), 'horn'), true)
   assert.equal(started.length, 1)
@@ -435,4 +465,35 @@ test('places in the game are written once each', () => {
   const names = places.map(p => p[0])
   assert.equal(new Set(names).size, names.length)
   for (const [name, before, after] of places) assert.notEqual(before, after, name)
+})
+
+test('the sound of the pack opens the effects of the game and gives them the desk', async t => {
+  const had = globalThis.location
+  t.after(() => (had ? (globalThis.location = had) : delete globalThis.location))
+  globalThis.location = { href: 'https://example.test/rover/' }
+  const { sound } = await import('../web/rover-pack/sound.mjs')
+  // A context that answers everything: each node has every value and connects to anything.
+  const value = () => ({ value: 0, setTargetAtTime() {}, cancelScheduledValues() {} })
+  const any = () =>
+    new Proxy(
+      { connect: to => to, disconnect() {} },
+      { get: (o, k) => (k in o ? o[k] : (o[k] = value())), set: (o, k, v) => ((o[k] = v), true) },
+    )
+  const context = { currentTime: 0, sampleRate: 48000, state: 'running', destination: any() }
+  for (const name of ['Gain', 'DynamicsCompressor', 'WaveShaper', 'BiquadFilter'])
+    context[`create${name}`] = any
+  const opened = []
+  const pack = {
+    sound: c => opened.push([c, pack.sound.master(c)]),
+    effects: () => {},
+    input: () => {},
+    begin: () => {},
+  }
+  sound({ race: () => null, settings: () => ({ muted: false, effects: 0.8 }) }, pack)
+  pack.sound(context)
+  assert.equal(opened.length, 1)
+  assert.equal(opened[0][0], context)
+  assert.equal(opened[0][1], pack.sound.master(context), 'one desk for everybody')
+  for (const name of ['master', 'game', 'room', 'motor', 'send', 'cue', 'ride', 'tach', 'preview'])
+    assert.equal(typeof pack.sound[name], 'function', name)
 })

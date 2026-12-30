@@ -42,17 +42,41 @@ export function paint(host, pack) {
   }
 
   let pit = null // the sheet of the rover in the garage
+  // The number at the back makes room for turbines. In the garage parts change without a new rover.
+  const jetsOf = build => Math.min(2, build?.turbine | 0)
+  let latest = null // the sheet of the rover that is being built
+  let fit = null
+  function listen() {
+    if (fit || !pack.fit) return
+    fit = pack.fit
+    pack.fit = rover => {
+      const sheet = latest
+      latest = null
+      const kit = fit(rover)
+      const wear = kit?.wear
+      if (!sheet || !wear) return kit
+      kit.wear = (build, how) => {
+        wear(build, how)
+        const jets = jetsOf(build)
+        if (jets !== sheet.look.jets && sheet.canvas.width) sheet.draw({ ...sheet.look, jets })
+      }
+      return kit
+    }
+  }
   const lookOf = art => ({ design: art?.design, pics: art?.pics, room: art?.room })
   /** The paint of one rover. The game makes it with the rover. */
-  pack.sheet = ({ skin, plate, kind, hero, quality, art }) => {
+  pack.sheet = ({ skin, plate, kind, build, hero, quality, art }) => {
+    listen()
     const use = !hero ? 'rival' : host.race() || host.screen() === 'loading' ? 'hero' : 'pit'
     const sheet = makeSheet(at, WIDTH[use][Math.min(2, Math.max(0, quality))], {
       skin,
       text: plate ?? NUMBERS[skin] ?? NUMBERS[0],
       shell: shellOf(kind),
+      jets: jetsOf(build),
       ...lookOf(art),
     })
     if (use === 'pit') pit = sheet
+    latest = use === 'pit' ? sheet : null
     let worn = art
     return {
       map: sheet.map,

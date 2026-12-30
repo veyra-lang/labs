@@ -51,34 +51,13 @@ export const tub = (b, m, t) => {
     INK.glass,
     { bow: [0.012, 0.001, 0.0032] },
   )
-  // At the back of each side a red panel with the same slant.
-  const x = t.skinOf(SIDE, O.bow)
-  for (const s of [-1, 1]) {
-    t.patch(
-      b,
-      s,
-      [
-        [0.214, 0.262],
-        [0.306, 0.262],
-        [0.306, 0.372],
-        [0.252, 0.372],
-      ],
-      x,
-      INK.flag,
+  // A slim red panel with the same slant on each corner at the back, behind the number.
+  for (const s of [-1, 1])
+    t.corner(b, s, [0, 0.2165, 0, 0.347, 0, 0.078], 0.318, 0.05, () =>
+      b.at(0, 0, 0, 0, s * 0.1, 0, () =>
+        b.box(0, 0, 0, 0.024, 0.008, 0.104, 0.005, INK.flag, 0.002),
+      ),
     )
-    t.patch(
-      b,
-      s,
-      [
-        [0.194, 0.262],
-        [0.208, 0.262],
-        [0.246, 0.372],
-        [0.232, 0.372],
-      ],
-      x,
-      INK.black,
-    )
-  }
   // The deck behind the lid carries the tower.
   b.region = 1
   const cut = r => [r[0], r[1], SPLIT, r[3], 0.006, r[5], r[6]]

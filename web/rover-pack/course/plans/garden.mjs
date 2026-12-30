@@ -103,7 +103,7 @@ garden[1] = {
     ['4<-6', 0],
   ],
   items: [
-    ['split', '2>+1', 15, { width: 1.8, leftHill: 0.7 }],
+    ['split', '2>+1', 15, { width: 1.8, d: 0.35, leftHill: 0.7 }],
     ['ledge', '4<-20', 10, { height: 0.5 }],
     ['camber', '5<', 12, { slope: 0.12, side: -1 }],
   ],
@@ -166,7 +166,7 @@ garden[2] = {
     ['7<', 0],
   ],
   items: [
-    ['blocks', 14, 30, { count: 3, reach: 3.7, first: 1 }],
+    ['blocks', 27, 30, { count: 3, reach: 3, first: 1 }],
     ['tunnel', '3>', 18, {}],
     ['camber', '5', 9, { slope: 0.1, side: 1 }],
     ['pillar', '7>+4', 9, { count: 2, d: 0.7 }],
@@ -238,8 +238,8 @@ garden[3] = {
     ['6<', 8],
   ],
   items: [
-    ['narrow', 14, 17, { bridge: 2.2, d: -1.4, lane: 1.8, side: 1, by: 7 }],
-    ['narrow', '2>+4', 12, { bridge: 2, d: 1.2, lane: 1.7, side: -1, by: 7 }],
+    ['narrow', 14, 17, { bridge: 2.2, d: -0.5, lane: 1.8, side: 1, by: 7 }],
+    ['narrow', '2>+4', 12, { bridge: 2, d: 0.4, lane: 1.7, side: -1, by: 7 }],
     ['gap', '5>+5', 10, { height: 0.55, hole: 3, lane: 1.6, side: -1, by: 7 }],
   ],
   boosts: [['6>+2', 0]],
@@ -605,9 +605,9 @@ garden[8] = {
     ['9', 0],
   ],
   items: [
-    ['steps', '1>+2', 9, { count: 7, lane: 1.4, side: -1 }],
-    ['steps', '3>+2', 9, { count: 7, lane: 1.4, side: 1 }],
-    ['steps', '5>+2', 9, { count: 5, lane: 1.4, side: -1 }],
+    ['steps', '1>+2', 9, { count: 9, lane: 1.4, side: -1 }],
+    ['steps', '3>+2', 9, { count: 9, lane: 1.4, side: 1 }],
+    ['steps', '5>+2', 9, { count: 8, lane: 1.4, side: -1 }],
     ['ledge', '7>+2', 9, { height: 0.35 }],
     ['ledge', '8>+3', 11, { height: 0.5 }],
     ['ledge', '8>+15', 11, { height: 0.6 }],

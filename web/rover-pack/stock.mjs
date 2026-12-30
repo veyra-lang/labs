@@ -175,6 +175,7 @@ export function stock(host, scene, start, quality) {
   const stuff = materials(kit, picture, level ? 1024 : 512)
   const mesh = new T.Mesh(geometry, stuff.paint)
   mesh.name = 'Loose things'
+  mesh.userData.loose = true
   mesh.customDepthMaterial = stuff.depth
   mesh.frustumCulled = false // the list of triangles is the culling
   mesh.matrixAutoUpdate = false

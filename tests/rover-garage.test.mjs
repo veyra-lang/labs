@@ -10,9 +10,14 @@ import { FIGURES, bar, figures } from '../web/rover-pack/figures.mjs'
 import { GAINS } from '../web/rover-pack/gains.mjs'
 import { rivals, steps, suited } from '../web/rover-pack/rivals.mjs'
 import { wounds } from '../web/rover-pack/repair.mjs'
+import { rover } from '../web/rover-pack/sim/rover.mjs'
+import { JET } from '../web/rover-pack/jet.mjs'
+import { PROBES, truth, yard } from '../web/rover-pack/dyno.mjs'
 import { swing, whip } from '../web/rover-pack/whip.mjs'
-import { TURBO, tuned } from '../web/rover-pack/race.mjs'
+import { tuned } from '../web/rover-pack/race.mjs'
 
+const site = process.env.VEYRA_SITE
+const here = site && fs.existsSync(path.join(site, 'rover/rally.wasm'))
 const every = [
   ...U.TIRES.slice(1).map(t => 'tires:' + t.id),
   ...U.ENGINES.flatMap(e => shop.shelf(e.id)).filter(k => k !== 'engine:electric:0'),
@@ -247,6 +252,22 @@ test('a repair always costs less than the last place brings', () => {
   assert.ok(wreck.credits <= 20, 'the last place in a race brings 25')
   assert.ok(wreck.list.every(x => x.name && x.text))
   assert.equal(new Set(wreck.list.map(x => x.id)).size, wreck.list.length)
+  // What slows the rover stands first.
+  const order = wounds({ hits: [], lost: ['pennant', 'lid'], bent: [60, 0, 0, 0] }).list
+  assert.deepEqual(
+    order.map(x => x.id),
+    ['lid', 'toe0', 'pennant'],
+  )
+})
+
+test('the button "Not enough" names what a race really pays', { skip: !here }, () => {
+  assert.equal(shop.payday({}), 'The next podium pays 105')
+  assert.equal(shop.payday({ 0: 3, 1: 1 }), 'The next podium pays 105')
+  assert.match(shop.payday(Object.fromEntries(Array.from({ length: 50 }, (_, k) => [k, 1]))), /65/)
+  // The rule stands in the game itself. A podium: s = 2 stars, a = 0 before.
+  const page = fs.readFileSync(path.join(site, 'rover/index.html'), 'utf8')
+  assert.ok(page.includes('25+10*s+Math.max(0,s-a)*30'))
+  assert.match(page, /\.place===1\?65:30/)
 })
 
 // ---- the pennant ----
@@ -350,63 +371,67 @@ test('one swing is exact at any step', () => {
 })
 
 // ---- the simulation of the game, if there is a copy of the site ----
-const site = process.env.VEYRA_SITE
-const here = site && fs.existsSync(path.join(site, 'rover/rally.wasm'))
-test('the numbers on the screen are true in the simulation', { skip: !here }, async () => {
-  const { lab } = await import('../web/rover-pack/lab.mjs')
-  const { yard } = await import('../web/rover-pack/dyno.mjs')
-  const { sim, module } = lab(site)
-  const road = yard(0, { straight: 100, radius: 12, rough: 0 })
-  const flat = (build, turbo = false) => {
-    const race = sim(module, road, { players: [{}], laps: 9, skill: 2, seed: 7 })
+const own = new URL('../web/rover-pack/files/rover.wasm', import.meta.url)
+const binary = new WebAssembly.Module(fs.readFileSync(own))
+// Did the simulation change? Then this command writes the numbers again:
+//   node web/rover-pack/measure.mjs --site=<folder of the published game>
+test('the numbers on the screen are true in the simulation', () => {
+  const sim = (track, options) => rover(binary, track, options)
+  for (const b of [
+    ...PROBES,
+    { ...U.plain(), wing: 4 },
+    { ...U.plain(), tire: 'slick', stage: 3 },
+  ]) {
+    const real = truth(sim, b)
+    const shown = figures(b)
+    for (const [key, most] of [
+      ['top', 0.8],
+      ['start', 0.12],
+      ['climb', 0.35],
+    ])
+      assert.ok(
+        Math.abs(real[key] - shown[key]) < most,
+        `${U.code(b)}: ${key} is ${real[key].toFixed(2)}, the bar says ${shown[key].toFixed(2)}`,
+      )
+  }
+})
+
+test('the turbo burns as long and as fast as the screen says', () => {
+  const road = yard(0, { straight: 120, radius: 10, rough: 0 })
+  const burn = build => {
+    const race = rover(binary, road, { players: [{}], laps: 9, skill: 2, seed: 7 })
     const all = tuned(race, road, { skill: 2, specs: U.outfit(race, [build]) })
     const [car] = race.cars
+    let ticks = 0
     let top = 0
-    let start = 0
-    let burn = 0
-    for (let k = 0; k < 900 && !(car.s > 96 && car.s < 130); k++) {
-      // Light it at five metres a second and keep it on.
-      const on = turbo && car.speed > 5
-      all.step([{ steer: 0, throttle: 1, brake: 0, turbo: on, recover: false }])
-      if (all.burning(0)) burn++
-      if (!start && car.speed > 20 / 3.6) start = k / 120
+    while (race.tick < 1200) {
+      const turbo = ticks > 0 || car.speed > 9
+      all.step([{ steer: 0, throttle: 1, brake: 0, turbo, recover: false }])
       top = Math.max(top, car.speed * 3.6)
+      if (all.burning(0)) ticks++
+      else if (ticks) break
     }
-    return { top, start, burn: burn / 120 }
+    return { top, seconds: ticks / 120 }
   }
-  const P = U.plain()
-  for (const b of [
-    P,
-    { ...P, gears: 4 },
-    { ...P, engine: 'petrol', stage: 3 },
-    { ...P, engine: 'diesel' },
-    { ...P, wing: 4 },
-  ]) {
-    const real = flat(b)
+  for (const b of [{ turbine: 2 }, { turbine: 5, tank: 4 }].map(b => ({ ...U.plain(), ...b }))) {
+    const real = burn(b)
     const shown = figures(b)
-    assert.ok(Math.abs(real.top - shown.top) < 0.8, `${U.code(b)}: ${real.top} ${shown.top}`)
-    assert.ok(
-      Math.abs(real.start - shown.start) < 0.16,
-      `${U.code(b)}: ${real.start} ${shown.start}`,
-    )
+    const first = (JET.kick * JET.fade) / 240
+    // Half a tank at the start, so half of the time on the screen.
+    assert.ok(Math.abs((real.seconds + first) * 2 - first - shown.burn) < 0.1, `${real.seconds}`)
+    assert.ok(real.top > figures(U.plain()).top + 5 && real.top < shown.peak + 1.5, `${real.top}`)
   }
-  // Half a tank at the start, so half of the time on the screen.
-  const jet = { ...P, turbine: 2 }
-  const hot = flat(jet, true)
-  assert.ok(hot.top > flat(P).top + 8, 'the turbo is much faster than the motor')
-  assert.ok(hot.top < figures(jet).peak + 1.5, `${hot.top} ${figures(jet).peak}`)
   // No turbine, no turbo.
-  assert.equal(flat(P, true).burn, 0)
-  assert.equal(figures(P).burn, 0)
-  assert.ok(TURBO.drain > 0)
+  assert.equal(burn(U.plain()).seconds, 0)
+  assert.equal(figures(U.plain()).burn, 0)
 })
 
 test('a race with builds repeats exactly', { skip: !here }, async () => {
   const { lab } = await import('../web/rover-pack/lab.mjs')
-  const { sim, circuit, module } = lab(site)
+  const { circuit } = lab(site)
   const track = circuit(8)
   const run = cut => {
-    const race = sim(module, track, { players: [{}, {}, {}], laps: 1, skill: 2, seed: 7 })
+    const race = rover(binary, track, { players: [{}, {}, {}], laps: 1, skill: 2, seed: 7 })
     const builds = [U.full('mud', 'v8'), { ...U.plain(), turbine: 2, wing: 3 }, U.plain()]
     const all = tuned(race, track, { skill: 2, specs: U.outfit(race, builds) })
     let kept = null
