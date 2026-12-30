@@ -1,7 +1,7 @@
 {
   "name": "@veyra-lang/veyra",
   "description": "Veyra is a high-performance programming language for games, simulations and data processing. Build native apps and WebAssembly modules, and run compute kernels on WebGPU.",
-  "version": "0.2.1",
+  "version": "0.4.0",
   "type": "module",
   "private": true,
   "exports": {

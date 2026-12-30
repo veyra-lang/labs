@@ -33,7 +33,7 @@ export { voxelWorld, decodeFace } from '../../src/voxel.mjs'
 export { format } from '../../src/format.mjs'
 export { Timeline } from '../../src/timeline.mjs'
 export { LiveModule, LiveCallError } from '../../src/live.mjs'
-export const version = '0.2.1'
+export const version = '0.4.0'
 const typeView = { int: Int32Array, bool: Int32Array, real: Float32Array, double: Float64Array }
 const simdTest = Uint8Array.of(
   0,

@@ -3,10 +3,12 @@ unicode
 scan
 symbols
 diagnostics
+modules
 decimal
 pipes
 expressions
 types
+measures
 optimizer
 scalarupdates
 clipped
@@ -33,6 +35,7 @@ shortranges
 bitloops
 bitwalk
 history
+previous
 prefixes
 active
 warmup
@@ -44,6 +47,7 @@ pairs
 extrema
 facts
 sweeps
+reverse
 descent
 ascending
 guards
@@ -69,8 +73,15 @@ corrections
 forward
 literals
 fill
+records
+localrecords
+enums
 declarations
 wasm
+bytecode
+shortcuts
+valueranges
+polish
 c
 math
 random
@@ -95,6 +106,7 @@ curves
 views
 packets
 lower
+overflow
 meter
 calls
 scratch
@@ -102,6 +114,7 @@ search
 statements
 entry
 abi
+atomic
 direct
 library
 librarysites
@@ -115,4 +128,6 @@ focusplan
 focus
 focusdigest
 focusedits
+spans
+spanwrites
 main

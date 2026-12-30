@@ -179,8 +179,16 @@ fn vectorValue(id: int) {
     let tag = vTerm[id].op
     let x = vTerm[id].x
     let y = vTerm[id].y
+    if tag == SPAN_INDEX {
+        readSpanGroup()
+        return
+    }
     if tag == V_ACTIVE {
         localGet(activeMask)
+        return
+    }
+    if tag == V_PREVIOUS {
+        previousValue(x)
         return
     }
     if tag == V_COLUMN_SCAN {
@@ -369,8 +377,8 @@ fn vectorResult(i: int) {
 fn vectorInputs(id: int, live: int) {
     let tag = vTerm[id].op
     let x = vTerm[id].x
-    if tag == V_ACTIVE || tag == NUM || tag == V_INDEX ||
-        tag == READ || tag == LOAD || tag == V_REPEAT {
+    if tag == SPAN_INDEX || tag == V_ACTIVE || tag == NUM || tag == V_INDEX ||
+        tag == READ || tag == LOAD || tag == V_REPEAT || tag == V_PREVIOUS {
         return
     }
     if tag == V_SLOT {
@@ -476,6 +484,7 @@ fn vectorPass(tail: int) {
                 }
             }
         }
+        advancePrevious()
     }
 }
 
@@ -562,7 +571,9 @@ fn vectorFinish() {
     }
     let start = optLoop[loopDepth - 1].mark
     if nativeCode {
-        if !gridCode(start) {
+        if vExtent >= 0 {
+            nativeBoundary(start)
+        } else if !gridCode(start) {
             nativeSelection(start)
         }
         return
@@ -644,7 +655,7 @@ fn vectorFinish() {
             }
             // The carry crosses groups in source order. More copies give
             // little extra parallelism on a serial dependency.
-            if historyRead != 0 {
+            if historyRead != 0 && previousCount == 0 {
                 vBlocks = min(vBlocks, 2)
             }
             if vGathers == 0 && vWrite < 0 && historyRead == 0 &&
