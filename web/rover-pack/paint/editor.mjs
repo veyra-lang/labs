@@ -113,7 +113,7 @@ export function editor(host, pack, store) {
     }
     if (!art) current = ''
     const stop = new AbortController()
-    at.show('editor', PAGE)
+    at.show('paint', PAGE)
     at.hold({ destroy: close })
     const root = host.ui.querySelector('.ps')
     const $ = q => root.querySelector(q)
@@ -920,6 +920,7 @@ ${mine
       if (closed) return
       close()
       if (back) back()
+      else if (pack.screens?.[from]) pack.open(from)
       else at.shelf()
     }
     function ask(text, choices) {
@@ -1089,6 +1090,9 @@ ${mine
         at.cue(name === 'back' || name === 'no' ? 'back' : 'click')
       Promise.resolve(run[name](rest.join(':'))).catch(error => say(error.message))
     })
+    // The game has its own keys for menus; here they would move the focus or leave the shop.
+    on(window, 'keydown', e => e.stopPropagation(), { capture: true })
+    if (root.contains(document.activeElement)) area.focus({ preventScroll: true })
     on(
       window,
       'keydown',
