@@ -17,6 +17,8 @@ import {
   toText,
   unpack,
 } from '../web/rover-pack/paint/art.mjs'
+import { SHAPES, clearLike, visible } from '../web/rover-pack/paint/cut.mjs'
+import { fromLink } from '../web/rover-pack/paint/maker.mjs'
 import { NAMES } from '../web/rover-pack/paint/names.mjs'
 import { fromRoom } from '../web/rover-pack/paint/room.mjs'
 import {
@@ -303,6 +305,54 @@ test('the shell of another kind gets its places on the sheet', () => {
   })
   // What is not paint is left alone.
   assert.deepEqual(mesh.uv.slice(30, 36), Array(6).fill(0.5))
+})
+
+test('cutting out takes only what hangs together', () => {
+  // A white field with a red square, and a white spot inside the square.
+  const [w, h] = [20, 20]
+  const picture = () => {
+    const data = new Uint8ClampedArray(w * h * 4).fill(255)
+    for (let y = 5; y < 15; y++)
+      for (let x = 5; x < 15; x++) {
+        const hole = x > 8 && x < 11 && y > 8 && y < 11
+        data.set(hole ? [255, 255, 255, 255] : [220, 20, 30, 255], (y * w + x) * 4)
+      }
+    return { data, width: w, height: h }
+  }
+  const alpha = (p, x, y) => p.data[(y * w + x) * 4 + 3]
+  const a = picture()
+  assert.equal(clearLike(a, [[1, 1]], 0.18), 300)
+  assert.equal(alpha(a, 0, 19), 0)
+  assert.equal(alpha(a, 9, 9), 255) // the spot inside stays
+  assert.equal(alpha(a, 7, 7), 255)
+  assert.ok(alpha(a, 5, 10) < 255 && alpha(a, 5, 10) > 0) // a soft edge
+  assert.deepEqual(visible(a), [5, 5, 10, 10])
+  assert.equal(clearLike(a, [[1, 1]], 0.18), 0) // nothing left there
+  assert.equal(clearLike(picture(), [[-4, 90]], 0.18), 0)
+  const all = picture()
+  clearLike(all, [[1, 1]], 1)
+  assert.equal(visible(all), null)
+})
+
+test('a sticker link holds one small picture and nothing else', () => {
+  const src = stillWebp(webp(40, 40)).src
+  const text = src
+    .slice(src.indexOf(',') + 1)
+    .replace(/=+$/, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+  assert.equal(fromLink('https://x.test/rover/#sticker=' + text), src)
+  assert.equal(fromLink('sticker=' + text), src)
+  for (const bad of [
+    '',
+    '#sticker=',
+    '#sticker=abcd',
+    '#sticker=' + 'A'.repeat(7000),
+    '#duel=' + text,
+  ])
+    assert.equal(fromLink(bad), null)
+  for (const [name, d] of Object.values(SHAPES))
+    assert.ok(name && /^M[-\d. MLHVCQAZ]+$/.test(d), name)
 })
 
 const site = process.env.VEYRA_SITE
