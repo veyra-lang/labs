@@ -17,7 +17,7 @@ last one that holds it: the page after it already has the pack inside.
 
 ## What it adds
 
-- **Turbo.** Slipstream, slides, jumps, overtakes and power cells fill a tank.
+- **Turbo.** Slipstream, slides, jumps, overtakes, bags of food and kefir fill a tank.
   Shift, RB or the orange pedal burns it. Rivals use it too. Throttle on the
   green light gives a perfect start. Time trials and online races stay as they were.
 - **Style.** Moves join a chain with a multiplier. A crash loses the chain. Every
@@ -30,7 +30,7 @@ last one that holds it: the page after it already has the pack inside.
 - **Express.** Eight regulars send parcels that break. Good deliveries open their
   letters.
 - **Duels.** A lap fits in a link of about 700 characters. No server is involved.
-- **Driver.** Levels, three goals a day, 36 stickers, 150 golden nuts, trails,
+- **Driver.** Levels, three goals a day, 36 stickers, 150 bottles of kefir, trails,
   underglow and horns. One missed day a week does not break the row of days.
 - **Light.** Golden hour, night, storm, mist and northern lights on top of the ten
   skies of the game, with bloom, light shafts and speed blur.
