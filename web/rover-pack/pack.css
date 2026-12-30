@@ -1576,3 +1576,15 @@
     bottom: 34vh;
   }
 }
+
+/* The version of the game, under the name of the rover. */
+.edition {
+  position: absolute;
+  right: var(--x);
+  bottom: max(6px, env(safe-area-inset-bottom));
+  font-size: 12px;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  opacity: 0.72;
+  text-shadow: 0 1px 4px #000a;
+}

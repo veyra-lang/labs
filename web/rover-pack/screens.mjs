@@ -1,4 +1,5 @@
 // Menus of the pack, in the game's own visual language.
+import { VERSION } from './version.mjs'
 import {
   SKIES,
   TIERS,
@@ -67,7 +68,8 @@ export function screens(host, pack) {
         <button class="tile" data-act="dash" ${shot(d.track)}><small>Daily Dash · ${clock(left(host.now()))} left</small><b>${where(d.track)}</b>${p.daily.medal ? disc(p.daily.medal) : ''}</button>
         <button class="tile goals" data-act="driver"><small>Goals today</small><b>${done} / 3</b>${p.goals.list.map(g => `<i class="${g.have >= g.need ? 'on' : ''}"></i>`).join('')}</button>
         ${p.days.streak > 1 ? `<button class="tile days" data-act="driver"><small>In a row</small><b>${p.days.streak} days</b></button>` : ''}
-        </div>`
+        </div>
+        <small class="edition">Version ${VERSION}</small>`
       )
     },
 

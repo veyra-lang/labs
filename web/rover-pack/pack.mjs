@@ -22,8 +22,15 @@ import { post } from './post.mjs'
 import { scenery } from './scenery.mjs'
 import { radio } from './radio.mjs'
 import { director, INTRO } from './director.mjs'
+import { ride } from './ride.mjs'
+import { lower } from './hull.mjs'
 import { hud as display } from './hud.mjs'
 import { screens } from './screens.mjs'
+import { garage } from './garage.mjs'
+import { ground } from './ground.mjs'
+import { world } from './world.mjs'
+import { online } from './online.mjs'
+import { menus } from './menus.mjs'
 
 const NAMES = {
   championship: 'Championship',
@@ -200,6 +207,8 @@ export function create(host) {
   pack.palettes = PALETTES
 
   /** Wrap a simulation. Live races also feed the style score. */
+  pack.lower = lower
+  pack.steady = ride()
   pack.wrap = (race, track, p, alive, skill) => {
     if (!p) return race
     const items = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
@@ -804,5 +813,6 @@ export function create(host) {
     }
   }
   pack.setDuel = value => (duel = value)
+  for (const area of [garage, ground, world, online, menus]) area(host, pack)
   return pack
 }

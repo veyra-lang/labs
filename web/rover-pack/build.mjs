@@ -14,7 +14,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
-import { places, skies } from './places.mjs'
+import { extras, places, skies } from './places.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '../..')
@@ -30,7 +30,7 @@ if (!from || !fs.existsSync(path.join(from, 'rover/index.html'))) {
 }
 
 const host = `
-RP=RoverPack.create({
+RP=RoverPack.create({${extras}
   T:{Mesh:lt,Instanced:an,Geometry:Vt,Attribute:vn,InstancedAttribute:Ys,Shader:Xt,Target:rn,Scene:Di,Camera:xn,Group:xi,Plane:yi,Sphere:ia,Color:Ie,Matrix:Ye,Quat:qt,Light:ha,V2:Xe,V3:F,V4:st},
   ui:Tn,canvas:yr,list:hi,islands:Hf,plates:fs,paint:Eh,icon:_t,time:li,map:Kf,asset:Hi,
   h:{jt,qn,Dn,Yt,ks,Xn,vr,ti,ui,gr,Gi,xr,Ih},
@@ -57,9 +57,11 @@ async function main() {
     charset: 'utf8',
   })
   const code = bundle.outputFiles[0].text.replaceAll('</script', '<\\/script')
-  const css = (
-    await build({ entryPoints: [path.join(here, 'pack.css')], minify: true, write: false })
-  ).outputFiles[0].text
+  const sheets = ['pack.css', ...fs.readdirSync(path.join(here, 'styles')).map(f => 'styles/' + f)]
+  let css = ''
+  for (const sheet of sheets)
+    css += (await build({ entryPoints: [path.join(here, sheet)], minify: true, write: false }))
+      .outputFiles[0].text
   let html = fs.readFileSync(path.join(from, 'rover/index.html'), 'utf8')
   const count = (s, a) => s.split(a).length - 1
   const swap = (name, a, b) => {
@@ -103,6 +105,9 @@ async function main() {
   for (const name of ['assets', 'rally.wasm'])
     if (!fs.existsSync(path.join(out, name)))
       fs.cpSync(path.join(from, 'rover', name), path.join(out, name), { recursive: true })
+  // New pictures and models of the pack: files/x becomes pack/x beside the page.
+  fs.rmSync(path.join(out, 'pack'), { recursive: true, force: true })
+  fs.cpSync(path.join(here, 'files'), path.join(out, 'pack'), { recursive: true })
   console.log(
     `rover-pack: ${places.length + skies.length + 1} places, ${(code.length / 1024).toFixed(0)} KB of code, ${(html.length / 1024).toFixed(0)} KB page -> ${out}`,
   )
