@@ -25,7 +25,7 @@ const flat = (y, z) => [y, z]
 //   cargo   the parcel inside
 //   neck    (a head that turns) the depth of the axis it turns around
 //   track   (a kind on belts) the wheels that the belt runs around
-//   view    how much farther back and higher the camera stands
+//   seat    where the camera on the roof is: [depth, height]
 const make = m => ({
   floor: m.hull.y0 - 0.06,
   leg: { y: m.hull.y0 + 0.05 },
@@ -35,7 +35,7 @@ const make = m => ({
     y0: m.hull.y0 + (m.hull.y1 - m.hull.y0) * 0.24,
     y1: m.hull.y0 + (m.hull.y1 - m.hull.y0) * 0.86,
   },
-  view: { back: 1, up: 0 },
+  seat: [0.36, 0.795],
   hinge: [m.hull.y1 + 0.006, m.hull.z0 + 0.03],
   cargo: {
     z: (m.hull.z0 + m.hull.z1) / 2,
@@ -93,6 +93,7 @@ const BODIES = {
     axles: [-0.25, 0, 0.25],
     wheel: wheel(0.234, 0.092),
     mast: { y: 0.468, z: 0.215, r: 0.085 },
+    seat: [0.1, 0.63],
     brake: { y0: 0.398, y1: 0.424, w: 0.14 },
     number: { z0: -0.08, z1: 0.16, y0: 0.255, y1: 0.37 },
     pennant: [0, 0.655, 0.19],
@@ -110,6 +111,7 @@ const BODIES = {
     axles: [-0.248, 0, 0.248],
     wheel: wheel(0.236, 0.095),
     mast: { y: 0.63, z: 0.175, r: 0.07 },
+    seat: [0.075, 0.7],
     brake: { y0: 0.42, y1: 0.446, w: 0.13 },
     number: { z0: -0.08, z1: 0.16, y0: 0.265, y1: 0.39 },
     pennant: [-0.2415, 0.4, 0.07],
@@ -179,7 +181,7 @@ const BODIES = {
     hinge: [0.58, -0.305],
     cargo: { z: -0.1, w: 0.25, l: 0.31, y0: 0.33, y1: 0.55 },
     shell: { x: 0.2125, y: [0.266, 0.6], z: [-0.33, 0.322] },
-    view: { back: 1.02, up: 0.06 },
+    seat: [0.085, 0.76],
   },
   cupid: {
     hull: { w: 0.2205, y0: 0.177, y1: 0.51, z0: -0.348, z1: 0.328 },

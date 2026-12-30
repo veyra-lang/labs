@@ -184,6 +184,8 @@ export function types(host, pack) {
   const belted = pack.belted ?? (loadout => loadout.tires === 3)
   pack.belted = loadout => !!MOUNTS[kindOf(loadout)].track || belted(loadout)
 
+  const kindAt = i => kindOf(host.race()?.players?.[i]?.loadout)
+
   let born = 0
   /** The last step of building a rover: everything that hangs on places of the body. */
   function dress({ root, material }) {
@@ -255,6 +257,13 @@ export function types(host, pack) {
     ghost(loadout) {
       const chase = host.race()?.chase
       return chase ? { ...loadout, kind: kindOf(chase) } : loadout
+    },
+    /** Where the camera on the roof of rover `i` is: [depth, height]. */
+    seat: i => MOUNTS[kindAt(i)].seat,
+    /** Where the pennant of rover `i` begins: its lamp shines on the road. */
+    foot(i) {
+      const [x, y, z] = MOUNTS[kindAt(i)].pennant
+      return [x, y + 0.085, z]
     },
     get now() {
       return now

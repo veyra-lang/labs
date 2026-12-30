@@ -288,6 +288,16 @@ test('a belt lies around its wheels and touches the road', () => {
   }
 })
 
+test('the camera on the roof is above the lid and never inside a mast', () => {
+  for (const id of ids) {
+    const { seat, lid, mast } = MOUNTS[id]
+    const [z, y] = seat
+    const [top] = lid.bend(lid.y, Math.min(z, lid.z1))
+    assert.ok(y > top + 0.09, id + ': above the lid')
+    if (mast.r && mast.z > 0) assert.ok(z < mast.z - mast.r, id + ': in front of the mast')
+  }
+})
+
 test('rovers far away cost much less', () => {
   for (const id of ids.slice(1)) {
     const size = detail => make.tub(detail, id).indices.length
