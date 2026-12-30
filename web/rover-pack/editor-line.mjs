@@ -672,6 +672,16 @@ export function fromStroke(stroke, options = {}) {
   return null
 }
 
+/** Points for a line that is a road already, close to it: for copies of built circuits. */
+export function trace(line, wide) {
+  const row = spread(line, 1, true)
+  for (const turns of [0, 2, 5, 12, 30, 80]) {
+    const made = startOf(thin(soften(row, turns, true), true, 9).map(tidy), { wide })
+    if (made) return made
+  }
+  return null
+}
+
 /** Put the start line on the longest calm part. Null if the road does not work at all. */
 export function startOf(points, options = {}) {
   const trial = road(points, options)

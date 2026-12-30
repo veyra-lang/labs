@@ -10,7 +10,6 @@ import { stamp } from './course/build.mjs'
 import {
   LIMITS,
   clamp,
-  fromStroke,
   metresOf,
   mod,
   nearest,
@@ -20,8 +19,8 @@ import {
   road,
   startOf,
   tidy,
+  trace,
 } from './editor-line.mjs'
-import { plan as original } from './course/plans.mjs'
 
 /** Where a circuit stands. The order is part of the links: only add at the end. */
 export const PLACES = [
@@ -263,7 +262,8 @@ export const nameOf = (text, most = MOST.name) =>
     .join('')
     .trim()
 
-const near = (list, v) => list.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a))[0]
+const near = (list, v) =>
+  list.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a))[0]
 const byPlace = (a, b) => a[0] - b[0]
 
 /** A tidy copy of anything that looks like a sketch. Throws when it is not one. */
@@ -274,7 +274,11 @@ export function clean(raw) {
   const number = (v, least, most, or) => (Number.isFinite(v) ? clamp(v, least, most) : or)
   const list = (v, most) => (Array.isArray(v) ? v.slice(0, most) : [])
   const points = raw.points.map(p =>
-    tidy({ x: number(p?.x, -999, 999, 0), z: number(p?.z, -999, 999, 0), h: number(p?.h, 0, 99, 0) }),
+    tidy({
+      x: number(p?.x, -999, 999, 0),
+      z: number(p?.z, -999, 999, 0),
+      h: number(p?.h, 0, 99, 0),
+    }),
   )
   const n = points.length
   const at = u => notch(number(u, -1e4, 1e4, 0), n)
@@ -564,14 +568,11 @@ export function paint(knots, line, from, run, value) {
   return slim.length ? slim : [[out[0][0], out[0][1]]]
 }
 /** Knots by metres of the lap instead of by points: the lap may begin between two points. */
-export const sorted = (knots, line) =>
-  knots.map(([u, v]) => [metresOf(line, u), v]).sort(byPlace)
+export const sorted = (knots, line) => knots.map(([u, v]) => [metresOf(line, u), v]).sort(byPlace)
 
 /** A circuit of the game as a sketch, to take apart and learn from. */
-export function copyOf(id, circuit) {
-  const plan = original(id)
-  const track = circuit ?? null
-  const nodes = track.nodes
+export function copyOf(track) {
+  const { nodes, plan } = track
   const every = Math.max(1, Math.round(1 / track.step))
   const row = nodes.filter((_, k) => k % every === 0)
   const stroke = row.map(p => ({ x: p.x, z: p.z }))
@@ -583,7 +584,7 @@ export function copyOf(id, circuit) {
     p.x -= mx
     p.z -= mz
   }
-  const made = fromStroke(stroke, { exact: true, wide: 2 })
+  const made = trace(stroke, 2)
   if (!made) throw Error('This circuit cannot be copied.')
   const { points } = made
   const line = made.road
@@ -605,8 +606,8 @@ export function copyOf(id, circuit) {
     width.push([place(s), track.sample(s, 0).width])
   }
   const theme = PLACES.findIndex(p => p.theme === track.theme)
-  return clean({
-    name: plan.name,
+  const copy = clean({
+    name: track.name,
     place: Math.max(0, theme),
     laps: plan.laps,
     points,
@@ -616,6 +617,8 @@ export function copyOf(id, circuit) {
     items: track.items.map(a => ({ ...a, u: place(a.s) })),
     boosts: track.boosts.map(b => [place(b.s), b.d]),
   })
+  // A bridge right behind the start line: begin on a calmer piece of road.
+  return roadOf(copy).wrong.length ? { ...copy, start: made.start } : copy
 }
 function nearestNode(nodes, x, z, way) {
   let best = 0
