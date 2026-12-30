@@ -18,7 +18,7 @@ export const LIMITS = {
   gap: 1.55, // between the edges of two parts of the road
   half: 3, // half of the usual width
   min: 70, // metres of a lap
-  max: 500,
+  max: 520,
   size: 80, // coordinates stay between -size and size
   top: 6, // the highest point
   fewest: 4,
