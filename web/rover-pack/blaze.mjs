@@ -91,7 +91,7 @@ export function blaze(T, Data, kit, { steps, say }) {
      * on: the turbo burns. air: the particles of the scene, or null.
      * near: 0 far away, 1 near. Returns the light of the flame, 0..1.
      */
-    step(dt, time, car, on, { air, near, wind, eye, level, index }) {
+    step(dt, time, car, on, { air, near, wind, eye, level, index, much }) {
       on = on && live.length > 0
       const speed = Math.abs(car.speed || 0)
       if (on && !s.on) {
@@ -235,7 +235,7 @@ export function blaze(T, Data, kit, { steps, say }) {
 
       if (!air) return s.glow
       if (on && live.length) {
-        s.owed += dt * (near ? 9 + 5 * live.length : 4)
+        s.owed += dt * much * (near ? 9 + 5 * live.length : 4)
         while (s.owed > 1) {
           s.owed--
           const n = live[(Math.random() * live.length) | 0]
@@ -260,10 +260,10 @@ export function blaze(T, Data, kit, { steps, say }) {
               long * n.r * 0.75,
             )
         }
-        blast(dt, air, car, near)
+        blast(dt * much, air, car, near)
       } else if (s.soot > 0 && live.length) {
         s.soot -= dt
-        s.owed += dt * (near ? 26 : 8) * clamp(s.soot + 0.2)
+        s.owed += dt * much * (near ? 26 : 8) * clamp(s.soot + 0.2)
         while (s.owed > 1) {
           s.owed--
           const n = live[(Math.random() * live.length) | 0]

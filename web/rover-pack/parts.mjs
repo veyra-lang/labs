@@ -129,6 +129,7 @@ export function parts(host, pack) {
       made = air(T, Data, scene, { room: quality ? 260 : 130 })
       made.time = null
       skies.set(scene, made)
+      pack.perf?.warm?.(made.mesh)
     }
     return made
   }
@@ -228,6 +229,7 @@ export function parts(host, pack) {
       index: 0,
       rev: null,
       wake: 0,
+      much: 1, // how many particles this machine can carry, 0.5..1
       wind: null,
       eye: null,
       level: 0,
@@ -291,6 +293,7 @@ export function parts(host, pack) {
       now.air = dt && root.visible && !pack.perf?.hidden ? sky : null
       now.near = far < 12
       now.index = kit.seat
+      now.much = pack.perf?.level ?? 1
       now.rev = rev
       now.wake = clip(Math.abs(car.speed || 0) / 9)
       now.wind = wind
