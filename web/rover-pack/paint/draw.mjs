@@ -75,6 +75,7 @@ export function disc(ctx, fill, x, y, r) {
 }
 
 let glyphs = []
+export const digitPath = d => glyphs[d]
 export const useDigits = list => (glyphs = list.map(d => new Path2D(d)))
 /** Racing digits, `h` high, with the middle at [x, y]. `turn` -1 undoes a mirror. */
 export function digits(ctx, text, x, y, h, fill, { slant = 0.18, turn = 1, edge, line = 0 } = {}) {
