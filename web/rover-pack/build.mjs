@@ -4,7 +4,8 @@
 //   node web/rover-pack/build.mjs --from=<checkout of the site> --out=<folder>
 //
 // The site is the gh-pages branch of veyra-lang/veyra; VEYRA_SITE can name it
-// instead of --from. --lab adds hooks for tests and films. Every change to the
+// instead of --from. --lab adds hooks for tests and films, --server=ws://...
+// takes another race server than address.mjs. Every change to the
 // game is one entry in `places`: a piece of its code that must occur exactly
 // once, and what stands there afterwards. If the game changes, the build
 // stops and names the place. README.md lists the same places by name, for
@@ -14,12 +15,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
+import { SERVER } from './address.mjs'
 import { extras, places, skies } from './places.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '../..')
 const flag = name => process.argv.find(a => a.startsWith('--' + name + '='))?.slice(name.length + 3)
 const lab = process.argv.includes('--lab')
+const server = flag('server') ?? SERVER
 const out = path.resolve(flag('out') ?? path.join(root, 'docs/rover'))
 const from = flag('from') ?? process.env.VEYRA_SITE
 if (!from || !fs.existsSync(path.join(from, 'rover/index.html'))) {
@@ -69,7 +72,7 @@ async function main() {
       throw Error(`The game changed: "${name}" occurs ${count(html, a)} times.`)
     html = html.replace(a, () => b)
   }
-  for (const [name, a, b] of places) swap(name, a, b)
+  for (const [name, a, b] of places) swap(name, a, b.replaceAll(SERVER, server))
   for (const [pattern, to, name] of skies) {
     if ((html.match(new RegExp(pattern, 'g')) || []).length !== 1)
       throw Error(`The game changed: cannot find "${name}".`)

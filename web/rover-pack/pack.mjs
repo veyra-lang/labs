@@ -171,7 +171,7 @@ export function create(host) {
   }
   function react(event) {
     const now = live?.race.tick / HZ || 0
-    const car = live?.race.cars[0]
+    const car = live?.race.cars[live.me]
     if (event.kind === 'turbo') music?.cue('turbo')
     else if (event.kind === 'launch') {
       music?.cue('launch')
@@ -192,7 +192,9 @@ export function create(host) {
 
   // ---- the running race ----
   pack.begin = race => {
-    live = race.net ? null : race
+    // Races of the first server have no plan: no turbo, nothing to pick up.
+    live = race.net && !race.plan ? null : race
+    if (race.net) race.play?.hear(react)
     pressed = null
     finish = null
     intro = race.countdown > 3.05 ? INTRO : 0
@@ -207,7 +209,7 @@ export function create(host) {
   }
   /** Adds turbo to the input of a frame and judges the start. */
   pack.input = (race, input) => {
-    if (!race.plan || race.net) {
+    if (!race.plan) {
       input.turbo = false
       return input
     }
@@ -249,7 +251,7 @@ export function create(host) {
   pack.mount = stage => {
     fx?.dispose()
     cameras = director(host.T, stage.track)
-    const race = host.race()?.net ? null : live
+    const race = live
     const items = race?.plan
       ? layout(stage.track, { cells: !!race.plan.items?.cells, nuts: !!race.plan.items?.nuts })
       : []
