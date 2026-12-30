@@ -283,7 +283,8 @@ function tube(T, rgb) {
 
 /** Cannons and paper of one stage. `puff` draws the gas of a shot. */
 export function confetti(T, stage, { sky, light, rgb, puff, height }) {
-  const { track, root, quality, sunDir } = stage
+  const { track, root, quality } = stage
+  const { sunDir } = stage.style
   const count = SHEETS[quality] ?? SHEETS[1]
   const o = track.sample(0)
   const right = [Math.cos(o.yaw), Math.sin(o.yaw)]

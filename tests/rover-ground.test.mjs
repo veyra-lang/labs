@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { snowField, snowy } from '../web/rover-pack/snowfield.mjs'
 import { SOIL, TIRE, farMap, nearMap, tread, treadLog } from '../web/rover-pack/treads.mjs'
 
 // A flat ring road with one surface for each quarter.
@@ -7,6 +8,7 @@ const LENGTH = 160
 const ring = (surfaces = [5, 4, 6, 0]) => ({
   id: 3,
   length: LENGTH,
+  nodes: Array.from({ length: 800 }, (_, i) => ({ s: i * 0.2, width: 3.5 })),
   sample(s, d = 0) {
     const at = ((s % LENGTH) + LENGTH) % LENGTH
     return {
@@ -239,4 +241,39 @@ test('every tire has its own print', () => {
   })
   assert.ok(prints[0] !== prints[1] && prints[1] !== prints[3] && prints[0] !== prints[3])
   for (const p of prints) assert.ok(p.includes('1') && p.includes('0'))
+})
+
+test('snow lies thin where one drives, deep at the sides, with round edges beside paving', () => {
+  const track = ring([5, 0])
+  const field = snowField(track)
+  const mean = d => {
+    let sum = 0
+    for (let s = 10; s < 70; s += 0.5) sum += field.at(s, d)
+    return sum / 120
+  }
+  assert.ok(mean(0) > 0.015 && mean(0) < 0.05)
+  assert.ok(mean(3) > mean(0) * 1.6)
+  assert.equal(field.at(120, 0), 0, 'no snow on asphalt')
+  const edge = [80.1, 79.97, 79.9, 79.6].map(s => {
+    let sum = 0
+    for (let d = -3; d < 3; d += 0.1) sum += field.at(s, d)
+    return sum / 60
+  })
+  assert.ok(edge[0] < 0.004)
+  assert.ok(edge[1] < edge[2] && edge[2] < edge[3], 'it rises over some centimetres')
+  let most = 0
+  for (let s = 0; s < 80; s += 0.3)
+    for (let d = -3.4; d < 3.4; d += 0.3) most = Math.max(most, field.at(s, d))
+  assert.ok(most < 0.13, 'a wheel is 21 cm high')
+  assert.deepEqual(snowField(track).data, field.data, 'the same for everybody')
+  assert.equal(snowy(ring([0, 4])), false)
+})
+
+test('a circuit can say how deep its snow is, and turbo pads stay free', () => {
+  const track = { ...ring([5]), snow: { at: (s, d) => (d > 0 ? 0.1 : 0.02) } }
+  track.boosts = [{ s: 40, d: 1, length: 1.6, width: 1 }]
+  const field = snowField(track)
+  assert.ok(Math.abs(field.at(20, 2) - 0.1) < 0.002)
+  assert.ok(Math.abs(field.at(20, -2) - 0.02) < 0.002)
+  assert.equal(field.at(40, 1), 0)
 })

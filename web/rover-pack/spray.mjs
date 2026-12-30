@@ -4,14 +4,14 @@
 // wheel, with its speed, its drag and the moment it lands. Its speed comes from
 // the tread of the tire: a wheel that rolls lifts material, a wheel that spins
 // throws it back, a wheel that slides ploughs it to the side.
-import { burnt } from './treads.mjs'
+import { WHEELS, burnt, hubAhead, hubRight } from './treads.mjs'
 
 const [SAND, MUD, SNOW, ICE, WET] = [3, 4, 5, 6, 7]
 const DROP = 0
 const CLOD = 1
 const PUFF = 2
-const RADIUS = 0.105
 const G = 9.81
+const round = wheel => wheel.radius ?? 0.105
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 
 /** Numbers of pieces and their share, by quality. */
@@ -49,31 +49,40 @@ export function fall(y, vy, k, floor, slope = 0) {
 
 /**
  * Pieces per second and what they are, for a wheel on a surface. Each entry is
- * [kind, how many, smallest, largest, colour]. Colours: ground, water, dirty
+ * [kind, how many, smallest, largest, colour]. Colours: sand, mud, snow, water, dirty
  * water, smoke, dust.
  */
-export function mix(surface, d, { mud = 0, snow = 0, rubber = 0, depth = 0 }) {
+export function mix(surface, d, { mud = 0, snow = 0, rubber = 0, depth = 0, deep = 0.04 }) {
   const out = []
   const v = Math.abs(d.along) + Math.abs(d.across)
   const w = d.work
   if (surface === SAND) {
-    out.push([CLOD, 26 * w, 0.0025, 0.0065, 'ground'])
+    out.push([CLOD, 26 * w, 0.0025, 0.0065, 'sand'])
     out.push([PUFF, 1.1 * w + 2.6 * d.slide, 0.05, 0.15, 'dust'])
   } else if (surface === MUD) {
     const dry = clamp(1 - depth / 5)
-    out.push([CLOD, 15 * w * (0.35 + 0.65 * dry), 0.004, 0.015, 'ground'])
+    out.push([CLOD, 15 * w * (0.35 + 0.65 * dry), 0.004, 0.015, 'mud'])
     out.push([DROP, 9 * w, 0.003, 0.007, 'dirty'])
     if (depth > 0) out.push([DROP, clamp(depth / 9) * v * v * 2.4, 0.004, 0.01, 'dirty'])
   } else if (surface === SNOW) {
-    out.push([CLOD, 17 * w, 0.003, 0.011, 'ground'])
-    out.push([PUFF, 1.5 * w + 3 * d.slide, 0.05, 0.17, 'ground'])
+    // The deeper the snow, the more of it a wheel has to move away.
+    const more = 0.35 + 16 * deep
+    out.push([CLOD, 15 * w * more, 0.003, 0.009 + 0.07 * deep, 'snow'])
+    out.push([
+      PUFF,
+      (0.9 * w + 3 * d.slide + (v * Math.max(0, deep - 0.03)) / 0.02) * more,
+      0.05,
+      0.13 + deep,
+      'snow',
+    ])
   } else if (surface === ICE) {
     // Only a sliding tire scrapes ice.
-    out.push([CLOD, 24 * d.slide, 0.0015, 0.0045, 'ground'])
-    out.push([PUFF, 2.2 * Math.max(0, d.slide - 0.6), 0.03, 0.08, 'ground'])
+    out.push([CLOD, 24 * d.slide, 0.0015, 0.0045, 'snow'])
+    out.push([PUFF, 2.2 * Math.max(0, d.slide - 0.6), 0.03, 0.08, 'snow'])
   } else if (surface === WET) {
     out.push([DROP, 1.5 * v * v * (0.3 + 0.7 * clamp(w / 2)), 0.0025, 0.0065, 'water'])
-    if (v > 3) out.push([PUFF, (v - 3) * 1.7, 0.05, 0.12, 'mist'])
+    // The tread tears the water into mist, a fan that grows with speed.
+    if (v > 1) out.push([PUFF, (v - 1) * 2.1, 0.035, 0.11, 'mist'])
   }
   if (surface < SAND || surface > ICE) {
     // A dirty tire cleans itself on hard road, faster at speed.
@@ -176,7 +185,13 @@ void main(){
  * `wet(x, z)` tells the depth of a puddle in millimetres, `splash` is called
  * when a wheel runs into one.
  */
-export function spray(T, scene, quality, camera, { cloud, sun, sky, light, paints, wet, splash }) {
+export function spray(
+  T,
+  scene,
+  quality,
+  camera,
+  { cloud, sun, sky, light, paints, wet, deep, splash },
+) {
   const size = POOL[quality]
   const share = SHARE[quality]
   const shape = new T.Geometry()
@@ -218,9 +233,9 @@ export function spray(T, scene, quality, camera, { cloud, sun, sky, light, paint
   let next = 0
   let fresh = 0
   let seed = 17032
-  const debt = new Float32Array(36 * 4)
-  const air = new Float32Array(36)
-  const under = new Float32Array(36)
+  const debt = new Float32Array(6 * WHEELS * 4)
+  const air = new Float32Array(6 * WHEELS)
+  const under = new Float32Array(6 * WHEELS)
   const random = () => {
     seed = (Math.imul(1664525, seed) + 1013904223) | 0
     return (seed >>> 0) / 4294967296
@@ -253,7 +268,9 @@ export function spray(T, scene, quality, camera, { cloud, sun, sky, light, paint
   /** One piece from the tread of wheel w. `kick` adds a push to all sides. */
   function piece(car, wheel, w, d, entry, late, kick = 0, wading = false) {
     const [kind, , small, large, name] = entry
-    const side = w % 2 ? 1 : -1
+    const radius = round(wheel)
+    const hub = hubRight(wheel, w)
+    const side = Math.sign(hub) || 1
     const cy = Math.cos(car.yaw)
     const sy = Math.sin(car.yaw)
     // The tire lets go somewhere on its way up behind the contact.
@@ -261,7 +278,7 @@ export function spray(T, scene, quality, camera, { cloud, sun, sky, light, paint
     const roll = d.along + d.spin
     const hold = 0.4 + 0.5 * random()
     // Under the body there is no room to fly high.
-    const room = w < 4 ? 0.45 : 1
+    const room = w < car.wheels.length - 2 ? 0.45 : 1
     let forward = d.along - roll * Math.cos(free) * (0.55 + 0.45 * hold)
     let up = Math.abs(roll) * Math.sin(free) * hold * room
     let right = (random() - 0.5) * (0.3 + 0.16 * Math.abs(roll)) + side * 0.05 * Math.abs(roll)
@@ -279,11 +296,11 @@ export function spray(T, scene, quality, camera, { cloud, sun, sky, light, paint
       right += Math.sin(a) * kick
       up += kick * (0.4 + 0.9 * random())
     }
-    const back = RADIUS * Math.sin(free)
-    const px = 0.235 * side + (random() - 0.5) * 0.07
-    const pz = (Math.floor(w / 2) - 1) * 0.286 + back
+    const back = radius * Math.sin(free)
+    const px = hub + (random() - 0.5) * 0.07
+    const pz = back - hubAhead(wheel, w)
     const floor = wheel.contactY ?? car.y
-    const y = floor + 0.012 + RADIUS * (1 - Math.cos(free)) * room
+    const y = floor + 0.012 + radius * (1 - Math.cos(free)) * room
     if (kind === PUFF) {
       forward = d.along * 0.22 + forward * 0.25
       right *= 0.4
@@ -305,7 +322,7 @@ export function spray(T, scene, quality, camera, { cloud, sun, sky, light, paint
         : name === 'water'
           ? 0.55
           : 0.92
-    put(x, y, z, vx, up, vz, kind, s, paints[name] ?? paints.ground, strength, floor, slope, late)
+    put(x, y, z, vx, up, vz, kind, s, paints[name], strength, floor, slope, late)
   }
 
   function send() {
@@ -341,6 +358,16 @@ export function spray(T, scene, quality, camera, { cloud, sun, sky, light, paint
   return {
     mesh,
     reset,
+    /** The gas of a shot, from a point along a direction. */
+    gas(from, aim) {
+      for (let k = 0; k < 9; k++) {
+        const v = 1.2 + 5 * random()
+        const side = () => (random() - 0.5) * 0.9
+        const [vx, vy, vz] = aim.map(a => a * v + side())
+        put(...from, vx, vy, vz, PUFF, 0.05 + 0.05 * random(), paints.smoke, 0.26, -1e3, 0, 0)
+      }
+      send()
+    },
     get count() {
       let n = 0
       for (let k = 0; k < size; k++) if (now.value - born[k * 4 + 3] < fling[k * 4 + 3]) n++
@@ -368,30 +395,34 @@ export function spray(T, scene, quality, camera, { cloud, sun, sky, light, paint
                 (car.vx * Math.sin(car.yaw) - car.vz * Math.cos(car.yaw)) / speed,
               )
             : 0
-        for (let w = 0; w < 6; w++) {
+        for (let w = 0; w < car.wheels.length && w < WHEELS; w++) {
           const wheel = car.wheels[w]
-          const n = i * 6 + w
+          const n = i * WHEELS + w
           if (wheel.load < 0.04) {
             air[n] += dt
             continue
           }
-          const roll = Number.isFinite(wheel.omega) ? wheel.omega * RADIUS : speed * Math.cos(skew)
-          const d = dig(speed, roll, skew, Math.min(1.6, wheel.load))
+          const roll = Number.isFinite(wheel.omega)
+            ? wheel.omega * round(wheel)
+            : speed * Math.cos(skew)
+          const d = dig(speed, roll, skew - (wheel.turn || 0), Math.min(1.6, wheel.load))
           const cy = Math.cos(car.yaw)
           const sy = Math.sin(car.yaw)
-          const side = w % 2 ? 0.235 : -0.235
-          const pz = (Math.floor(w / 2) - 1) * 0.286
+          const side = hubRight(wheel, w)
+          const pz = -hubAhead(wheel, w)
           const x = car.x + side * cy - pz * sy
           const z = car.z + side * sy + pz * cy
           const depth = wheel.surface === MUD && wet ? wet(x, z) : 0
           const hit = air[n] > 0.07 ? Math.min(1.6, air[n] * 5) : 0
           air[n] = 0
-          const rubber = burnt(speed, roll, skew, wheel.load, wheel.surface)
+          const snow = wheel.surface === SNOW && deep ? deep(car, w) : 0.04
+          const rubber = burnt(speed, roll, skew - (wheel.turn || 0), wheel.load, wheel.surface)
           const entries = mix(wheel.surface, d, {
             mud: wheel.mud || 0,
             snow: wheel.snow || 0,
             rubber,
             depth,
+            deep: snow,
           })
           // Into a puddle: the faster, the larger the crown of water.
           if (depth > 0.6 && under[n] <= 0 && speed > 0.8) {

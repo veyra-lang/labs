@@ -66,6 +66,14 @@ export function burnt(speed, roll, skew, load, surface = 0) {
   return clamp((slide - 0.35) / 1.5) * clamp(0.35 + load * 0.65, 0, 1.35) * grip
 }
 
+/**
+ * Where wheel w sits on its rover, metres right of the middle and ahead of it.
+ * Kinds of rovers have 4 to 8 wheels, the simulation tells their hubs.
+ */
+export const hubRight = (wheel, w) => wheel?.hub?.[0] ?? (w % 2 ? 0.235 : -0.235)
+export const hubAhead = (wheel, w) => (wheel?.hub ? -wheel.hub[1] : (1 - (w >> 1)) * 0.286)
+export const WHEELS = 8 // the most that one rover has
+
 const grown = (from, size) => {
   const to = new from.constructor(size)
   to.set(from)
@@ -172,15 +180,16 @@ export function treadLog(track, { limit = 400000 } = {}) {
     for (let c = 0; c < cars.length; c++) {
       const car = cars[c]
       const speed = Math.abs(car.speed)
-      if (!(speed > 0.03) && log.pens[c * 6]?.on) continue
+      if (!(speed > 0.03) && log.pens[c * WHEELS]?.on) continue
       const road = track.sample(car.s)
       const turn = car.yaw - road.yaw
       const cos = Math.cos(turn)
       const sin = Math.sin(turn)
       const kind = car.tires || 0
       const bend = Math.abs(car.yawRate || 0) / Math.max(1, speed)
-      for (let w = 0; w < 6; w++) {
-        const k = c * 6 + w
+      const many = car.wheels?.length ?? 6
+      for (let w = 0; w < many; w++) {
+        const k = c * WHEELS + w
         const pen = (log.pens[k] ??= { on: false, s: 0, d: 0, phase: 0, dirt: 0, wet: 0 })
         const wheel = car.wheels?.[w]
         const load = wheel?.load ?? 1
@@ -188,8 +197,8 @@ export function treadLog(track, { limit = 400000 } = {}) {
           pen.on = false
           continue
         }
-        const x = w % 2 ? 0.235 : -0.235
-        const z = (1 - (w >> 1)) * 0.286
+        const x = hubRight(wheel, w)
+        const z = hubAhead(wheel, w)
         const d = car.d + x * cos + z * sin
         const s = car.s + (z * cos - x * sin) / Math.max(0.34, 1 - d * (road.curve || 0))
         const surface = wheel?.surface ?? car.surface ?? 0
@@ -200,11 +209,17 @@ export function treadLog(track, { limit = 400000 } = {}) {
           if (run > 1.6) pen.on = false
           else {
             if (run < 0.05) continue
-            const heading = (cos * ds + sin * dd) / run
-            const across = (cos * dd - sin * ds) / run
+            // Front wheels point where they steer.
+            const steer = wheel?.turn || 0
+            const ahead = steer ? Math.cos(turn + steer) : cos
+            const right = steer ? Math.sin(turn + steer) : sin
+            const heading = (ahead * ds + right * dd) / run
+            const across = (ahead * dd - right * ds) / run
             // Rolling backwards prints the same line, so only the angle of the line counts.
             const skew = Math.atan2(heading < 0 ? -across : across, Math.abs(heading))
-            const roll = Number.isFinite(wheel?.omega) ? Math.abs(wheel.omega) * 0.105 : speed
+            const roll = Number.isFinite(wheel?.omega)
+              ? Math.abs(wheel.omega) * (wheel.radius ?? 0.105)
+              : speed
             const gap = Math.abs(roll - speed)
             const slip = clamp(Math.max(wheel?.slip ?? 0, gap / Math.max(1.5, speed) - 0.12))
             const soft = surface >= SAND && surface <= SNOW
@@ -234,7 +249,8 @@ export function treadLog(track, { limit = 400000 } = {}) {
                 wet,
                 rubber,
                 under:
-                  w < 4 &&
+                  w < many - 2 &&
+                  Math.abs(hubRight(car.wheels?.[w + 2], w) - x) < 0.01 &&
                   rubber < 0.02 &&
                   slip < 0.3 &&
                   Math.abs(0.57 * skew) + 0.16 * bend < 0.011,
