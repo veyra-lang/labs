@@ -241,8 +241,8 @@ test('times count only when the server drives the same lap', async () => {
   const a = e.person({ name: 'Ana' })
   const b = e.person({ name: 'Bob' })
   await e.run(1)
-  const run = lap({ track: 5 })
-  const slow = lap({ track: 5, hold: 0.8 })
+  const run = lap({ track: 2 })
+  const slow = lap({ track: 2, hold: 0.8 })
   assert.deepEqual(await b.wait(b.net.submit(slow)), {
     ok: true,
     rank: 1,
@@ -259,7 +259,7 @@ test('times count only when the server drives the same lap', async () => {
   await no({ inputs: run.inputs.map(() => BOT) }, 'time')
   await no({ loadout: { motor: 2 } }, 'time')
   await no({ track: 77 }, 'track')
-  const table = await b.wait(b.net.board({ track: 5, kind: 'lap', span: 'week' }))
+  const table = await b.wait(b.net.board({ track: 2, kind: 'lap', span: 'week' }))
   assert.deepEqual(
     table.rows.map(r => [r.rank, r.name, r.mine]),
     [
@@ -488,16 +488,16 @@ test('players: friends, another device, a new name, and gone without a trace', a
   const b = e.person({ name: 'Bob' })
   await e.run(1)
   assert.equal(a.net.me, null, 'looking around makes no player')
-  await a.wait(a.net.submit(lap({ track: 1 })))
-  await b.wait(b.net.submit(lap({ track: 1, hold: 0.9 })))
+  await a.wait(a.net.submit(lap({ track: 0 })))
+  await b.wait(b.net.submit(lap({ track: 0, hold: 0.9 })))
   const { tag } = b.net.me
   assert.match(tag, /^[A-Z2-9]{5}$/)
   assert.equal((await a.wait(a.net.follow(tag))).ok, true)
   assert.deepEqual(await a.wait(a.net.friends()), [
     { tag, name: 'Bob', skin: 0, online: true, circuit: null },
   ])
-  assert.equal((await a.wait(a.net.board({ track: 1, friends: true }))).total, 2)
-  assert.equal((await b.wait(b.net.board({ track: 1, friends: true }))).total, 1)
+  assert.equal((await a.wait(a.net.board({ track: 0, friends: true }))).total, 2)
+  assert.equal((await b.wait(b.net.board({ track: 0, friends: true }))).total, 1)
   const card = await a.wait(a.net.player(tag))
   assert.equal(card.records[0].rank, 2)
   assert.equal(JSON.stringify(card).includes('address'), false)
@@ -511,7 +511,7 @@ test('players: friends, another device, a new name, and gone without a trace', a
   assert.equal(phone.net.me.tag, a.net.me.tag)
   assert.equal((await b.wait(b.net.recover(code))).why, 'code', 'a code works once')
   assert.deepEqual(await b.wait(b.net.erase()), { ok: true })
-  assert.equal((await a.wait(a.net.board({ track: 1 }))).total, 1)
+  assert.equal((await a.wait(a.net.board({ track: 0 }))).total, 1)
   assert.equal((await a.wait(never(a.net.player(tag)))).why, 'gone')
   const counts = e.records.counts()
   assert.deepEqual([counts.players, counts.runs], [1, 1])

@@ -14,7 +14,7 @@ import { RULES } from '../rover-pack/arena.mjs'
 import { asks } from './asks.mjs'
 import { hall } from './hall.mjs'
 import { pool } from './pool.mjs'
-import { clock, world } from './racer.mjs'
+import { clock, warmer, world } from './racer.mjs'
 import { store } from './store.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -152,7 +152,11 @@ export async function serve(options = {}) {
     })
   })
 
+  // The roads for the bots of a room, while nobody races yet.
+  const warm = warmer(game, { races: false })
+  const idle = setInterval(() => lobby.running || warm() || clearInterval(idle), 120)
   const timers = [
+    idle,
     setInterval(() => lobby.step(), 250),
     // Lines whose other end is gone without a word.
     setInterval(() => {
