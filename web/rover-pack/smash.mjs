@@ -62,6 +62,7 @@ export function withYard(race, field, fits = []) {
 const MORE = {
   lantern: 'glass',
   sign: 'metal',
+  signLeft: 'metal',
   planter: 'soil',
   fruit: 'card',
   snowman: 'wood',
@@ -94,6 +95,7 @@ const SPILL = {
   sandbags: [['sand', 60, 1.2]],
   barrier: [['plastic', 9, 1.2]],
   sign: [['metal', 7, 1.2]],
+  signLeft: [['metal', 7, 1.2]],
   lantern: [['glass', 18, 1.5]],
   tree: [
     ['green', 30, 1.6],
@@ -169,12 +171,12 @@ export function smash(host, pack) {
   let grid = null // the loadouts of a race
   const bodyOf = loadout => pack.types?.mounts?.(loadout) ?? null
   pack.harm = (track, plan) =>
-    (plan.harm ??= harm(track, grid ?? [host.profile().kit], ALONE.includes(plan.mode)))
+    (plan.harm ??= harm(track, grid ?? [host.profile().kit], ALONE.includes(plan.mode), plan.rule))
 
   const wrap = pack.wrap
   pack.wrap = (race, track, p, alive, skill, players, ...rest) => {
     grid = players ?? null
-    const field = yard(track, things(track), { parts: FLIERS })
+    const field = yard(track, things(track, p?.rule), { parts: FLIERS })
     const fits = grid?.map(l => fitOf(bodyOf(l)))
     const all = withYard(wrap(race, track, p, alive, skill, players, ...rest), field, fits)
     if (alive) {
@@ -199,7 +201,11 @@ export function smash(host, pack) {
     // The race is made before its stage. An online race of the old kind has none of its own.
     const own = host.race()?.local?.actual?.yard
     if (!own || live?.field !== own)
-      live = { field: yard(track, things(track), { parts: FLIERS }), track, alone: true }
+      live = {
+        field: yard(track, things(track, host.race()?.plan?.rule), { parts: FLIERS }),
+        track,
+        alone: true,
+      }
     view = {
       track,
       camera,
@@ -306,6 +312,8 @@ export function smash(host, pack) {
     place.mass = mass
     place.late = late
     bang.play(what, speed, place)
+    // Motors and road step back for a moment, so that a hard hit is heard.
+    if (speed > 3 && place.far < 5) pack.sound.room?.(0.7, 0.15)
   }
   const CRISP = { wood: 'snap', card: 'card' }
   /** A hit of the yard. */

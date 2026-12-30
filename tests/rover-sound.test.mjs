@@ -168,6 +168,33 @@ test('no two turns of an engine are the same, and none is a loop', () => {
   }
 })
 
+test('a rover that comes sounds higher than one that leaves', () => {
+  const s = studio(RATE)
+  s.fit(0, { engine: 'petrol', stage: 0 })
+  const rpm = 6000
+  const v = 9
+  const x = s.take(0, 4, t => {
+    const a = s.aims
+    a[AT.A_REV] = rpm / 60
+    a[AT.A_AIR] = a[AT.A_LOAD] = a[AT.A_ON] = a[AT.A_GAIN] = 1
+    a[AT.A_FAR] = Math.hypot((t - 2) * v, 1.5)
+    a[AT.A_GROUND] = 0
+  })
+  const best = part => {
+    let top = 0
+    let at = 0
+    for (let f = 185; f <= 215; f += 0.5) {
+      const p = tone(part, f)
+      if (p > top) [top, at] = [p, f]
+    }
+    return at
+  }
+  const near = best(x.subarray(0.3 * RATE, 1.3 * RATE))
+  const away = best(x.subarray(2.7 * RATE, 3.7 * RATE))
+  assert.ok(Math.abs(near - 200 * (343 / (343 - v))) < 1.6, `${near}`)
+  assert.ok(Math.abs(away - 200 * (343 / (343 + v))) < 1.6, `${away}`)
+})
+
 test('a turbine whines, burns by its level and falls silent', () => {
   const burn = level =>
     steady(

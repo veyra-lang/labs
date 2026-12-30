@@ -21,6 +21,13 @@ const LIFE = {
   glock: 1.6,
   wood: 0.12,
   brush: 0.4,
+  saz: 1.6,
+  balalaika: 0.7,
+  darbuka: 0.5,
+  pipe: 1.1,
+  zill: 0.8,
+  tower: 2.6,
+  jingle: 0.42,
   reed: 2.6,
   kick: 0.42,
   snare: 0.34,
@@ -69,8 +76,8 @@ export function needs(song) {
     )
     for (let turn = 0; turn < versions; turn++) {
       const s = section(song, name, turn, up)
-      const pace =
-        60 / (song.bpm * (song.sections[name].pace ?? 1) * (song.sections[name].slow ?? 1))
+      const slowest = Math.min(...[song.sections[name].pace ?? 1].flat())
+      const pace = 60 / (song.bpm * slowest * (song.sections[name].slow ?? 1))
       for (const n of s.bars.flat()) {
         const p = song.players[n.who]
         if (WINDS[p.voice]) continue

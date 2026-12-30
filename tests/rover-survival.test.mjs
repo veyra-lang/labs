@@ -116,8 +116,10 @@ test('one rover leaves with every lap, the last one, and one is left', () => {
           assert.equal(rule.closedAt(step), race.tick)
         }
         if (rule.left < left) {
-          for (let i = 0; i < 6; i++) {
-            if (rule.outAt(i) !== race.tick || outs.includes(i)) continue
+          // Two may go at once, when the leader is far ahead of both.
+          const go = [0, 1, 2, 3, 4, 5].filter(i => rule.outAt(i) === race.tick)
+          for (const i of go.sort((a, b) => rule.placeOf(b) - rule.placeOf(a))) {
+            if (outs.includes(i)) continue
             const others = cars.flatMap((_, k) => (k !== i && !outs.includes(k) ? [k] : []))
             for (const k of others)
               if (rule.outAt(k) !== race.tick)

@@ -532,7 +532,7 @@ fn burning(v: int) {
                 boxB[base + here] = bend2 * pack + (1.0 - bend2) * fromTail
                 tailF[base + here] = (1.0 + bend2) * pack - bend2 * fromTail
                 let end = tailF[base + ((at + n - lTail) & (PIPE - 1))]
-                lip += (end - lip) * 0.36
+                lip += (end - lip) * 0.28
                 let turnBack = mouth * lip
                 tailB[base + here] = -turnBack
                 // What the ear gets is how fast the flow at the open end changes.
@@ -623,10 +623,12 @@ fn burning(v: int) {
         }
         if starter > 0.01 {
             for n in 0..STRETCH {
-                buzz = fract(buzz + rev * 131.0 / rate)
-                let squeeze = 0.62 + 0.38 * turn((phase + turned * real(n)) * real(count))
-                loud[n] += 0.11 * starter * squeeze
-                    * (turn(buzz) + 0.5 * turn(2.0 * buzz) + 0.3 * turn(3.0 * buzz + 0.2) + 0.5 * soft16[n])
+                // Every piston that squeezes its air holds the crank back: the tone
+                // sinks and swells with it, and the teeth are never quite even.
+                let ease = turn((phase + turned * real(n)) * real(count))
+                buzz = fract(buzz + rev * (108.0 + 21.0 * ease + 5.0 * soft16[n]) / rate)
+                let teeth = turn(buzz) + 0.7 * turn(2.0 * buzz + 0.1) + 0.5 * turn(3.0 * buzz + 0.2)
+                loud[n] += 0.034 * starter * (1.0 - 0.72 * ease) * (teeth * (0.7 + 0.8 * abs(soft16[n])) + 1.5 * soft16[n])
             }
         }
 

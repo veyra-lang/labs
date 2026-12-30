@@ -1,9 +1,10 @@
 // What does each part of the garage save? Measures it with the simulation of the
 // game and writes gains.mjs, where the prices come from.
 //
-//   node web/rover-pack/measure.mjs --site=<folder of the published game> [--every=3] [--dry]
+//   node web/rover-pack/measure.mjs --site=<folder of the published game> [--every=3] [--old] [--dry]
 //
 // --every=3 takes every third circuit (a minute or two), --every=1 all of them.
+// --old measures the simulation of the published game, --dry writes nothing.
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -17,7 +18,15 @@ if (!site) throw Error('Say where the game is: --site=<folder>')
 const every = Number(option('every', 3))
 const only = option('only', '')
 const { sim, circuit, module, list } = lab(site)
-const run = (track, options) => sim(module, track, options)
+const here = path.dirname(fileURLToPath(import.meta.url))
+// The simulation of the pack, if it is there, else the one of the published game.
+const own = path.join(here, 'files/rover.wasm')
+const fresh = !process.argv.includes('--old') && fs.existsSync(own)
+const rover = fresh && (await import('./sim/rover.mjs')).rover
+const binary = fresh && new WebAssembly.Module(fs.readFileSync(own))
+const run = (track, options) =>
+  rover ? rover(binary, track, options) : sim(module, track, options)
+console.log(rover ? 'simulation: rover.wasm' : 'simulation: rally.wasm')
 const tracks = list.filter(c => c.id % every === (every > 1 ? 1 : 0)).map(c => circuit(c.id))
 const show = o =>
   Object.entries(o).forEach(([k, v]) => console.log(k.padEnd(9), [v].flat().join(' ')))
@@ -29,7 +38,7 @@ show(at)
 const speed = only && only !== 'paces' ? {} : paces(run)
 show(speed)
 if (!only && !process.argv.includes('--dry')) {
-  const file = path.join(path.dirname(fileURLToPath(import.meta.url)), 'gains.mjs')
+  const file = path.join(here, 'gains.mjs')
   const lines = o =>
     Object.entries(o)
       .map(([k, v]) => `    ${k}: ${Array.isArray(v) ? `[${v.join(', ')}]` : v},\n`)
