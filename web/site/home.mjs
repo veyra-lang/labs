@@ -1,6 +1,7 @@
 import { flight } from './pilot.mjs'
 import { paperArt } from './pilot-draw.mjs'
 import { island } from './island.mjs'
+import { stage } from './stage.mjs'
 const $ = id => document.getElementById(id)
 const all = key => [...document.querySelectorAll(key)]
 const samples = __LISTINGS__
@@ -164,6 +165,27 @@ function links() {
 }
 addEventListener('hashchange', links)
 links()
+// ---- the opening screens ----
+const field = stage(bytes(__GRAINS_WASM__), __GRAINS__)
+function pick(key, value) {
+  for (const el of all('[data-' + key + ']')) el.hidden = el.dataset[key] !== value
+  field?.refresh()
+}
+for (const b of all('[data-pick]'))
+  b.onclick = () => {
+    for (const o of all('[data-pick]')) o.setAttribute('aria-pressed', String(o === b))
+    pick('target', b.dataset.pick)
+  }
+$('fix').onclick = () => {
+  const done = $('fix').dataset.done !== '1'
+  $('fix').dataset.done = done ? '1' : '0'
+  $('fix').textContent = done ? 'Undo' : 'Try again'
+  for (const el of all('[data-after]')) el.hidden = !done
+  field?.swap(done ? $('grain-code').dataset.next : __GRAINS__)
+  pick('step', done ? '1' : '0')
+}
+globalThis.veyraStage = field
+
 let paper
 try {
   paper = paperArt(bytes(__PILOT_ART__))

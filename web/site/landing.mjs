@@ -10,6 +10,7 @@ import { compile, instantiate } from '../../src/index.mjs'
 import { copyFileSync as copy, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { flightPanel } from './pilot-panel.mjs'
+import { grains, opening } from './opening.mjs'
 const icon = d =>
   `<svg aria-hidden="true" viewBox="0 0 46 36" fill="none" stroke="currentColor" stroke-width="2">${d}</svg>`
 const cards = [
@@ -55,6 +56,16 @@ export const independentApps = [
     url: 'https://veyra-lang.github.io/engine/wheel/',
     launch: 'https://veyra-lang.github.io/engine/wheel/',
     read: 'https://veyra-lang.github.io/engine/guide/wheel.html',
+  },
+  {
+    id: 'rover',
+    name: 'Rover Rally',
+    game: true,
+    genre: 'Racing',
+    pitch:
+      'Take six wheels over wet asphalt, sand and ice. Fill the turbo in the slipstream, win a cup or send a friend your lap as a link.',
+    url: 'rover/',
+    read: 'https://github.com/veyra-lang/labs/tree/main/web/rover-pack',
   },
   {
     id: 'murmuration',
@@ -138,6 +149,7 @@ const data = s => Buffer.from(compile(s, { simd: false }).bytes).toString('base6
 export async function landing(guides = []) {
   const demos = catalog.concat(independentApps).sort((a, b) => {
     const order = [
+      'rover',
       'wheel',
       'leonida-drive',
       'ledger',
@@ -213,18 +225,19 @@ export async function landing(guides = []) {
     __TERRAIN__: JSON.stringify(Buffer.from(terrain.bytes).toString('base64')),
     __GUIDES__: JSON.stringify(guides),
     __PILOT__: JSON.stringify(data(pilot)),
+    __GRAINS__: JSON.stringify(grains()),
+    __GRAINS_WASM__: JSON.stringify(Buffer.from(compile(grains()).bytes).toString('base64')),
     __PILOT_ART__: JSON.stringify(data(art)),
     __LISTINGS__: JSON.stringify(examples),
     __EXTENSIONS__: JSON.stringify(extensions),
   })
   const info = installationInfo()
   const command = plan(info, ['veyra']).command
-  const main = `<div class="frame"><section class="hero" id="teach"><div class="hero-text" id="home-text">
-  <div id="home-intro"><h1>Veyra</h1>
-  <p class="stretch">A high-performance, <span class="hero-word">AI-native</span> language for games and real-time apps.</p>
-  <p class="sub">Fly a glider through six gates. Train a pilot on your own flight, then see how it handles a new wind.</p>
-  <div class="row"><button id="launch-pilot" class="btn" aria-controls="pilot" aria-expanded="false" hidden>Fly &amp; train</button><a class="btn secondary" href="https://veyra-lang.github.io/engine/">Make a game</a><a class="text-link" href="lab/index.html">Playground</a></div>
-  <div class="install">${info.registry ? '<button data-copy="' + html(command) + '" title="' + html(command) + '">Copy npm command <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="7" y="7" width="11" height="11" rx="1"/><path d="M13 5V2H2v11h3"/></svg></button>' : '<a class="compiler-link" href="https://github.com/veyra-lang/veyra/releases/tag/v' + info.kit + '">Native builds ↗</a>'}<a href="install/index.html">Packages · ${info.kit}</a></div>
+  const main = `${await opening({ command, info, demos })}
+  <div class="frame"><section class="hero" id="teach"><div class="hero-text" id="home-text">
+  <div id="home-intro"><h2>Fly it. Then teach it.</h2>
+  <p class="sub">Take a glider through six gates. Then train a pilot on your own flight and see how it handles a wind it has never met.</p>
+  <div class="row"><button id="launch-pilot" class="btn" aria-controls="pilot" aria-expanded="false" hidden>Fly &amp; train</button><a class="text-link" href="assets/pilot.vey">Read the program</a></div>
   </div>
   </div>
   <figure id="home-island"><div class="island"><canvas id="land" role="img" aria-label="A red windmill on a chain of floating islands"></canvas><canvas id="wind" tabindex="0" role="application" aria-label="Island editor. Use the arrows to select a tile, Enter to edit, A and D to turn, Z to undo." aria-describedby="land-hint"></canvas><img id="static-isle" hidden alt="A windmill on a floating island" src="assets/island.png"></div>
@@ -270,7 +283,7 @@ export async function landing(guides = []) {
     description:
       'A high-performance, AI-native programming language for browser games and real-time apps. Build block worlds, low-poly scenery and smooth terrain. Train an autopilot. Compile the same logic to WebAssembly or native code.',
     styles:
-      text('web/site/home.css') + '\n' + text('web/site/pilot.css') + text('web/runs/style.css'),
+      text('web/site/home.css') + '\n' + text('web/site/stage.css') + text('web/site/pilot.css') + text('web/runs/style.css'),
     js,
   })
 }
