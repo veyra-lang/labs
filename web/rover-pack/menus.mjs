@@ -687,10 +687,9 @@ export function menus(host, pack) {
   pack.lobby = state => {
     const room = net.room(state)
     if (room && seeking) seeking.met = true
-    const talk = net.can('turbo') || !!pack.net?.react
     if (host.screen() === 'lobby' && room && patch(room)) return
     host.menu(
-      page.lobby(room, { reactions: talk && !!room, circuits: net.circuits }),
+      page.lobby(room, { reactions: net.can('reactions') && !!room, circuits: net.circuits }),
       'lobby',
       shotOf(room?.track ?? 40),
     )
@@ -840,6 +839,12 @@ export function menus(host, pack) {
   // ---- reactions, results of a room ----
   acts.react = k => void pack.net?.react?.(+k)
   pack.menus.hear = event => {
+    // Nobody came and the server did not start: race bots instead of waiting on.
+    if (event?.type === 'late') {
+      if (seeking?.kind === 'queue') return bots()
+      host.notice('This race did not start.')
+      return screens.online()
+    }
     if (event?.type === 'react') {
       const race = host.race()
       const who =
@@ -879,7 +884,7 @@ export function menus(host, pack) {
       ? null
       : race.plan?.marks
         ? page.lap(race, race.plan.course)
-        : page.race(race, { reactions: !!race.net && !!pack.net?.react })
+        : page.race(race, { reactions: !!race.net && net.can('reactions') })
 
   // ---- commands ----
   Object.assign(acts, {
