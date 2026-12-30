@@ -45,6 +45,7 @@ export function blaze(T, Data, kit, { steps, say }) {
     glow: 0,
   }
   let live = []
+  let dark = false // no light of the fire on the road now
   let colours = palette(null)
   const at = new T.V3()
   const to = new T.V3()
@@ -338,7 +339,6 @@ export function blaze(T, Data, kit, { steps, say }) {
     [0, 0, 0],
     [0, 0, 1],
   ]
-  let dark = false
   function glowOnRoad(air, car, index, long, light) {
     if (light < 0.01 || !live.length) {
       // Once is enough: then this place stays dark.
