@@ -172,10 +172,12 @@ test('kept shader settings are used again only when nothing changed', () => {
 })
 
 test('the first picture shows everything once and leaves the scene as it was', () => {
+  const geometry = count => ({ drawRange: { start: 0, count } })
   const things = [
-    { isMesh: true, visible: false, frustumCulled: true, count: 0 },
-    { isMesh: true, visible: true, frustumCulled: true },
-    { isMesh: true, visible: true, frustumCulled: false, count: 5 },
+    { isMesh: true, isInstancedMesh: true, visible: false, frustumCulled: true, count: 0 },
+    { isMesh: true, visible: true, frustumCulled: true, geometry: geometry(Infinity) },
+    { isMesh: true, visible: true, frustumCulled: true, geometry: geometry(0) },
+    { isMesh: true, isInstancedMesh: true, visible: true, frustumCulled: false, count: 5 },
     { visible: false, frustumCulled: true },
     { isLight: true, visible: false },
   ]
@@ -196,9 +198,11 @@ test('the first picture shows everything once and leaves the scene as it was', (
   })
   const scene = { traverse: f => things.forEach(f) }
   prepare({ Target: target }, renderer(false), scene, {}, false)
-  assert.ok(seen.slice(0, 4).every(o => o.visible))
-  assert.ok(seen.slice(0, 3).every(o => !o.frustumCulled && o.count !== 0))
-  assert.equal(seen[4].visible, false, 'lights keep their number')
+  assert.ok(seen.slice(0, 5).every(o => o.visible))
+  assert.ok(seen.slice(0, 4).every(o => !o.frustumCulled && (o.count ?? 1) === 1))
+  assert.equal(seen[1].geometry.drawRange.count, 3)
+  assert.equal(seen[2].geometry.drawRange.count, 0)
+  assert.equal(seen[5].visible, false, 'lights keep their number')
   assert.deepEqual(things, before)
   assert.throws(() => prepare({ Target: target }, renderer(true), scene, {}, true))
   assert.deepEqual(things, before, 'also after a fault')
