@@ -148,7 +148,8 @@ field axes[CARS] {
     im: real, ix: real, iy: real, iz: real, // one over mass and inertia
     fx: real, fy: real, fz: real, // force
     mx: real, my: real, mz: real, // moment
-    top: real // the highest ground under it
+    top: real, // the highest ground under it
+    bite: real // grip by weight
 }
 field frame[CARS] {
     vx: real, vy: real, vz: real, pitch: real, roll: real, hit: real, side: real,
@@ -291,6 +292,8 @@ fn stand(c: int) {
 
 fn weigh(c: int) {
     let m = max(12.0, kit[c].mass + shape[c].mass)
+    // Rubber holds a light rover better than a heavy one.
+    axes[c].bite = clamp(1.0 + .2 * (27.1 / m - 1.0), .88, 1.1)
     let w = shape[c].wide * shape[c].wide
     let l = shape[c].long * shape[c].long
     let h = sqr(shape[c].high - shape[c].low) * .25

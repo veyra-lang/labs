@@ -12,8 +12,12 @@ fn hold(c: int) -> real {
     for w in 0..count {
         sum += rubber[c * 9 + wheel[c * SPOKES + w].surface].grip
     }
-    return sum * GRIP / real(count)
+    return sum * GRIP * axes[c].bite / real(count)
 }
+
+// How hard the air presses a fast rover down. A body kit counts as less than no
+// wing: it saves drag and presses nothing.
+fn down(c: int) -> real = .12 + .13 * clamp(kit[c].wing, 0.0, 1.0) + .03 * max(0.0, kit[c].wing - 1.0)
 
 fn think(c: int) {
     let b = back(c)
@@ -42,7 +46,7 @@ fn think(c: int) {
 
     // ---- turning
     let mu = hold(c)
-    let press = 1.0 + (.12 + .13 * kit[c].wing) * v * v * axes[c].im / G
+    let press = 1.0 + down(c) * v * v * axes[c].im / G
     var yaw = steer * shape[c].agile * LOCK / (1.0 + .012 * v * v)
     let most = 1.08 * mu * press * G / max(quick, 1.4)
     yaw = clamp(yaw, -most, most) * (astern || v < -.5 ? -1.0 : 1.0)
@@ -126,13 +130,13 @@ fn weather(c: int) {
     let b = back(c)
     let u = over(c)
     let quick = size(v)
-    let drag = (AIR + .022 * kit[c].wing) * quick + (body[c].tow + outer[c].drag) * m
+    let drag = max(.05, AIR + .022 * kit[c].wing) * quick + (body[c].tow + outer[c].drag) * m
     axes[c].fx = outer[c].ax * m - drag * v.x
     axes[c].fy = -G * m - .4 * drag * v.y
     axes[c].fz = outer[c].az * m - drag * v.z
     let ahead_ = -inner(v, b)
     // The air presses a fast rover down.
-    let press = (.12 + .13 * kit[c].wing) * ahead_ * ahead_ * sat(body[c].upright)
+    let press = down(c) * ahead_ * ahead_ * sat(body[c].upright)
     axes[c].fx -= u.x * press
     axes[c].fy -= u.y * press
     axes[c].fz -= u.z * press

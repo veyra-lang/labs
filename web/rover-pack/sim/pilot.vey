@@ -110,11 +110,11 @@ fn drive(c: int) {
     // How fast the road ahead lets it go: off the gas early, on the brakes late.
     let brave = .70 + .28 * clever + .04 * style + slip_ * .12
     var most = cap
-    let press = 1.0 + (.12 + .13 * kit[c].wing) * v * v * axes[c].im / G
+    let press = 1.0 + down(c) * v * v * axes[c].im / G
     for k in 0..16 {
         let far = real(k) * (1.0 + v * .07)
         let j = min(int(around(s + far) * inverse), nodes - 1)
-        let grip = rubber[c * 9 + route[j].rough].grip * GRIP
+        let grip = rubber[c * 9 + route[j].rough].grip * GRIP * axes[c].bite
         let bend = abs(route[j].bend) * .85 + abs(route[j].curve) * .15
         let fast = grip * G * press * brave / (.012 + bend)
         cap = min(cap, sqrt(fast + 2.0 * far * 2.6))

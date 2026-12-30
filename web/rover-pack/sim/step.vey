@@ -537,6 +537,8 @@ pub fn main() -> int {
     race[0].tick += 1
     knocks = 0
     for c in 0..fleet {
+        // The garage may change the weight after the start.
+        weigh(c)
         frame[c].vx = body[c].vx
         frame[c].vy = body[c].vy
         frame[c].vz = body[c].vz
