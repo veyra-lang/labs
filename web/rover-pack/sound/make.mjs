@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { format, resolveConfig } from 'prettier'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const files = path.join(here, '../files')
@@ -21,7 +22,9 @@ const source = path.join(here, 'motors.vey')
 /** The constants that the host needs, read from the source. */
 export function constants(text) {
   const at = {}
-  for (const [, name, value] of text.matchAll(/^const (V|CYL|MODES|SPEC|AIM|QUANTUM|[PA]_\w+) = (\d+)/gm))
+  for (const [, name, value] of text.matchAll(
+    /^const (V|CYL|MODES|SPEC|AIM|QUANTUM|[PA]_\w+) = (\d+)/gm,
+  ))
     at[name] = +value
   return at
 }
@@ -34,13 +37,21 @@ const sheet = JSON.parse(execFileSync(veyra, ['inspect', source], { maxBuffer: 1
 const offset = name => sheet.arrays.find(a => a.name === name).offset
 const at = constants(text)
 const map = { spec: offset('spec'), aim: offset('aim'), out: offset('out') }
-fs.writeFileSync(
+const write = async (file, code) =>
+  fs.writeFileSync(file, await format(code, { ...(await resolveConfig(file)), filepath: file }))
+await write(
   path.join(here, 'layout.mjs'),
-  `// Written by make.mjs from motors.vey. Do not edit.\nexport const AT = ${JSON.stringify(at)}\nexport const MAP = ${JSON.stringify(map)}\nexport const SOURCE = '${createHash('sha256').update(text).digest('hex')}'\n`,
+  `// Written by make.mjs from motors.vey. Do not edit.
+export const AT = ${JSON.stringify(at)}
+export const MAP = ${JSON.stringify(map)}
+export const SOURCE = '${createHash('sha256').update(text).digest('hex')}'
+`,
 )
-const code = fs.readFileSync(path.join(here, 'worklet.js'), 'utf8')
-fs.writeFileSync(
+await write(
   path.join(files, 'motors.js'),
-  `// Written by sound/make.mjs from sound/worklet.js. Do not edit.\nconst AT = ${JSON.stringify(at)}\nconst MAP = ${JSON.stringify(map)}\n${code}`,
+  `// Written by sound/make.mjs from sound/worklet.js. Do not edit.
+const AT = ${JSON.stringify(at)}
+const MAP = ${JSON.stringify(map)}
+${fs.readFileSync(path.join(here, 'worklet.js'), 'utf8')}`,
 )
 console.log(`motors.wasm ${fs.statSync(wasm).size} bytes, memory ${sheet.memory >> 10} KB`)

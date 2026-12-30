@@ -794,7 +794,7 @@ export function create(host) {
   // ---- sound and settings ----
   pack.sound = context => {
     music?.stop()
-    music = radio(context, context.destination, () => ({
+    music = radio(context, pack.sound.master?.(context) ?? context.destination, () => ({
       muted: host.settings().muted,
       effects: host.settings().effects,
       music: profile.music,

@@ -37,6 +37,9 @@ export function crank(build) {
   let air = 0
   let over = 0
   let fresh = true
+  let key = -1 // seconds until the starter lets go, < 0: it runs or is off
+  let wait = 0
+  let flare = 0
 
   /**
    * car: a rover of the race. motor: { gear, top } from the race, if it knows.
@@ -76,6 +79,32 @@ export function crank(build) {
       return at
     }
 
+    if (wait > 0) {
+      wait -= dt
+      at.rpm = 0
+      at.revs = at.load = at.throttle = 0
+      return at
+    }
+    if (key > 0) {
+      // The starter drags it through the first strokes, then it catches.
+      key -= dt
+      at.starter = key > 0 ? 1 : 0
+      at.on = key <= 0
+      at.rpm += (e.idle * 0.3 - at.rpm) * near(dt, 0.05)
+      at.revs = at.rpm / e.top
+      at.throttle = 0.25
+      at.load = 0
+      if (key <= 0) flare = 0.32
+      return at
+    }
+    if (!at.on) {
+      // Without fuel it runs down and rocks to a stop.
+      at.rpm *= Math.exp(-dt / 0.3)
+      at.revs = at.rpm / e.top
+      at.load = at.throttle = at.overrun = 0
+      return at
+    }
+
     const gear = waiting ? 0 : (motor?.gear ?? gearFor(e.tops, speed / top, at.gear))
     if (gear !== at.gear && !fresh) {
       if (gear > at.gear) shift = e.shift
@@ -86,7 +115,9 @@ export function crank(build) {
     const wheels = e.top * (x / e.tops[at.gear]) * (at.gear === last ? 0.88 : 0.97)
     const held = e.idle + e.launch * air * (e.top - e.idle)
     const loose = waiting || (wheels < held && at.gear === 0)
-    let target = waiting ? e.idle + (e.top * 1.06 - e.idle) * air ** 1.5 : Math.max(e.idle, wheels, loose ? held : 0)
+    let target = waiting
+      ? e.idle + (e.top * 1.06 - e.idle) * air ** 1.5
+      : Math.max(e.idle, wheels, loose ? held : 0)
     let tau = waiting ? (target > at.rpm ? e.up : e.down) : loose ? 0.12 : 0.04
     if (shift > 0) {
       shift -= dt
@@ -102,10 +133,15 @@ export function crank(build) {
       target = e.top * 0.9
       tau = 0.16
     } else target = Math.min(target, e.top * 1.03)
+    if (flare > 0) {
+      flare -= dt
+      target = Math.max(target, e.idle + 0.2 * (e.top - e.idle))
+      tau = 0.1
+    }
     if (fresh) at.rpm = clamp(target, e.idle, e.top)
     fresh = false
     at.rpm += (target - at.rpm) * near(dt, tau)
-    at.rpm = clamp(at.rpm, e.idle * 0.9, e.top * 1.01)
+    at.rpm = clamp(at.rpm, e.idle * 0.3, e.top * 1.01)
     at.revs = at.rpm / e.top
     at.cut = shift > 0 || limit > 0 ? 1 : 0
     const open = shift > 0 ? 0 : blip > 0 ? Math.max(air, 0.55) : air
@@ -118,11 +154,33 @@ export function crank(build) {
     at.overrun = over
     return at
   }
-  return { at, step, engine: e }
+  return {
+    at,
+    step,
+    engine: e,
+    /** Turn the key, after some seconds. */
+    start(after = 0) {
+      if (e.electric) return
+      wait = after
+      key = e.id === 'diesel' ? 0.85 : 0.62
+      at.on = false
+      at.rpm = 0
+      fresh = false
+    },
+    stop() {
+      if (!e.electric) at.on = false
+    },
+  }
 }
 
 /** Write a crank into the block of numbers of its voice. */
-export function aim(out, v, AT, at, { gain = 1, far = 2, ground = 0.0007, spin = 0, burn = 0, lite = 0 } = {}) {
+export function aim(
+  out,
+  v,
+  AT,
+  at,
+  { gain = 1, far = 2, ground = 0.0007, spin = 0, burn = 0, lite = 0 } = {},
+) {
   const i = v * AT.AIM
   out[i + AT.A_REV] = at.rpm / 60
   out[i + AT.A_AIR] = at.throttle
