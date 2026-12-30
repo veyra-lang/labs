@@ -83,7 +83,12 @@ export function curve(points, steps) {
   const out = []
   const n = points.length - 1
   for (let k = 0; k < n; k++) {
-    const [a, b, c, d] = [points[Math.max(0, k - 1)], points[k], points[k + 1], points[Math.min(n, k + 2)]]
+    const [a, b, c, d] = [
+      points[Math.max(0, k - 1)],
+      points[k],
+      points[k + 1],
+      points[Math.min(n, k + 2)],
+    ]
     for (let q = 0; q < steps; q++) {
       const t = q / steps
       out.push(
@@ -104,8 +109,9 @@ export function curve(points, steps) {
 
 export class Forge {
   /** detail: 0 far away, 1 a rival, 2 and 3 the player and the garage. */
-  constructor(detail) {
+  constructor(detail, places = null) {
     this.detail = detail
+    this.places = places
     this.p = []
     this.n = []
     this.c = []
@@ -117,6 +123,8 @@ export class Forge {
     this.centre = null
     this.warp = null
     this.parts = []
+    this.nozzles = []
+    this.pipes = []
   }
   get count() {
     return this.p.length / 3
@@ -131,6 +139,47 @@ export class Forge {
     make()
     this.m = old
   }
+  /** The same, and everything in it is `k` times as big. */
+  grown(x, y, z, k, make) {
+    const old = this.m
+    this.m = times(old, [k, 0, 0, 0, k, 0, 0, 0, k, x, y, z])
+    make()
+    this.m = old
+  }
+  /** On the lid at depth z, square to it. y is the height above the lid. */
+  onLid(z, make, k = 1) {
+    const p = this.places.onLid(z)
+    this.at(0, p.y, p.z, p.lean, 0, 0, () => this.grown(0, 0, 0, k, make))
+  }
+  /** Things that follow the bend of the lid. */
+  bent(make) {
+    this.warp = (x, y, z) => [x, ...this.places.bend(y, z)]
+    make()
+    this.warp = null
+  }
+  /** A point of the current frame in the frame of the rover. */
+  point(x, y, z) {
+    const { m } = this
+    return [0, 1, 2].map(r => m[r] * x + m[3 + r] * y + m[6 + r] * z + m[9 + r])
+  }
+  /** Where a flame comes out, straight backwards. */
+  mouth(x, y, z, r, power = 1) {
+    const at = this.point(x, y, z)
+    this.nozzles.push({
+      x: at[0],
+      y: at[1],
+      z: at[2],
+      r: r * Math.hypot(...this.m.slice(0, 3)),
+      power,
+    })
+  }
+  /** Where exhaust gas comes out, in the direction d. */
+  outlet(x, y, z, d, r) {
+    const at = this.point(x, y, z)
+    const to = this.point(x + d[0], y + d[1], z + d[2])
+    const n = unit(sub(to, at))
+    this.pipes.push({ x: at[0], y: at[1], z: at[2], dx: n[0], dy: n[1], dz: n[2], r })
+  }
   /** The same thing left (-1) and right (1). */
   both(make) {
     make(-1)
@@ -140,7 +189,10 @@ export class Forge {
   part(name, info, make) {
     const from = this.i.length
     const first = this.count
+    const holes = [this.nozzles.length, this.pipes.length]
     make()
+    // A hole goes with its part.
+    for (const h of [...this.nozzles.slice(holes[0]), ...this.pipes.slice(holes[1])]) h.part = name
     if (this.i.length > from)
       this.parts.push({ name, ...info, start: from, end: this.i.length, first, last: this.count })
   }
@@ -279,6 +331,24 @@ export class Forge {
       { sharp: !e },
     )
   }
+  /** A flat ring around the y axis, open in the middle. */
+  hoop(y, r, h, thick, s, sides = 24) {
+    const [a, b, in2] = [y - h / 2, y + h / 2, r - thick]
+    const e = Math.min(h, thick) * 0.25
+    this.lathe(
+      [
+        [a, in2],
+        [a, r - e],
+        [a + e, r],
+        [b - e, r],
+        [b, r - e],
+        [b, in2],
+      ],
+      s,
+      sides,
+      { open: true, sharp: this.detail > 1 },
+    )
+  }
   /** A round pipe from a to b. */
   rod(a, b, r, s, sides = 8, r2 = r, caps = true) {
     this.tube([a, b], [r, r2], s, sides, caps)
@@ -287,7 +357,11 @@ export class Forge {
   tube(points, r, s, sides = 8, caps = true) {
     const n = Math.max(4, Math.round(sides * [0.6, 0.75, 1, 1.25][this.detail]))
     const last = points.length - 1
-    const size = Array.isArray(r) ? t => r[0] + (r[1] - r[0]) * t : typeof r === 'function' ? r : () => r
+    const size = Array.isArray(r)
+      ? t => r[0] + (r[1] - r[0]) * t
+      : typeof r === 'function'
+        ? r
+        : () => r
     const look = typeof s === 'function' ? s : () => s
     let u = null
     let before = -1
@@ -347,7 +421,12 @@ export class Forge {
   }
   /** A bent pipe through a few points. */
   hose(points, r, s, sides = 8, steps = 5) {
-    this.tube(curve(points, Math.max(2, Math.round(steps * [0.4, 0.7, 1, 1.3][this.detail]))), r, s, sides)
+    this.tube(
+      curve(points, Math.max(2, Math.round(steps * [0.4, 0.7, 1, 1.3][this.detail]))),
+      r,
+      s,
+      sides,
+    )
   }
   /** A coil spring around the y axis. */
   coil(y0, y1, r, wire, turns, s, sides = 6) {
@@ -401,7 +480,10 @@ export class Forge {
     }
     const strip = (a, b, q, r, want) => {
       const n = cross(sub(b, a), sub(q, a))
-      this.face(n[0] * want[0] + n[1] * want[1] + n[2] * want[2] > 0 ? [a, b, q, r] : [r, q, b, a], s)
+      this.face(
+        n[0] * want[0] + n[1] * want[1] + n[2] * want[2] > 0 ? [a, b, q, r] : [r, q, b, a],
+        s,
+      )
     }
     for (const [a, b] of [
       [0, 1],
@@ -489,7 +571,11 @@ export class Forge {
     let guard = 400
     while (left.length > 2 && guard--)
       for (let k = 0; k < left.length; k++) {
-        const [a, b, c] = [left[(k + left.length - 1) % left.length], left[k], left[(k + 1) % left.length]]
+        const [a, b, c] = [
+          left[(k + left.length - 1) % left.length],
+          left[k],
+          left[(k + 1) % left.length],
+        ]
         if (turn(a, b, c) <= 1e-12) {
           if (guard < 200) {
             left.splice(k, 1)
@@ -497,7 +583,17 @@ export class Forge {
           }
           continue
         }
-        if (left.some(q => q !== a && q !== b && q !== c && turn(a, b, q) >= 0 && turn(b, c, q) >= 0 && turn(c, a, q) >= 0))
+        if (
+          left.some(
+            q =>
+              q !== a &&
+              q !== b &&
+              q !== c &&
+              turn(a, b, q) >= 0 &&
+              turn(b, c, q) >= 0 &&
+              turn(c, a, q) >= 0,
+          )
+        )
           continue
         if (dir > 0) this.tri(at + a, at + b, at + c)
         else this.tri(at + a, at + c, at + b)
@@ -551,11 +647,7 @@ export class Forge {
           [-c2 / 2, -h2 / 2, b],
         ]
         this.face(q, s)
-        this.face(
-          q.map(v => [v[0], v[1] - thick, v[2]]).reverse(),
-          s,
-          0.8,
-        )
+        this.face(q.map(v => [v[0], v[1] - thick, v[2]]).reverse(), s, 0.8)
       })
   }
 }

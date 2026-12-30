@@ -44,10 +44,18 @@ export function parts(host, pack) {
     body.name = 'Body'
     const stay = new Set([wheels.wheels, wheels.struts])
     for (const child of [...root.children])
-      if (!stay.has(child) && !/Contact|Packed|Frozen|linked|rollers/.test(child.name)) body.add(child)
+      if (!stay.has(child) && !/Contact|Packed|Frozen|linked|rollers/.test(child.name))
+        body.add(child)
     root.add(body)
     const levels = hero ? [Math.max(1, quality + 1)] : [1, 0]
-    const kit = kit3d(T, { build: buildOf(loadout), body, lid, material, levels, shadows: hero || quality > 0 })
+    const kit = kit3d(T, {
+      build: buildOf(loadout),
+      body,
+      lid,
+      material,
+      levels,
+      shadows: hero || quality > 0,
+    })
     Object.assign(kit, {
       root,
       body,
@@ -64,7 +72,9 @@ export function parts(host, pack) {
     let test = false
     kit.rev = v => (rev = v)
     kit.burn = on => (test = on)
-    Object.defineProperty(kit, 'live', { get: () => kit.flying || rev > 0 || test || kit.state.spin > 0.02 })
+    Object.defineProperty(kit, 'live', {
+      get: () => kit.flying || rev > 0 || test || kit.state.spin > 0.02,
+    })
     kit.update = (car, time) => {
       const s = kit.state
       const dt = last === null || time < last ? 0 : Math.min(0.1, time - last)

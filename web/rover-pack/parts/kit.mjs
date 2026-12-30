@@ -1,22 +1,25 @@
 // The kit of one rover: builds the models of a build into one mesh (and one
 // more for what sits on the lid), moves it, and takes single parts off.
 import { Forge } from './forge.mjs'
-import { bend } from '../hull.mjs'
+import { COURIER, places } from './mounts.mjs'
 import { turbines } from './turbo.mjs'
 
 const clip = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const ease = (dt, rate) => 1 - Math.exp(-dt * rate)
 
 /** The models of a build, without any browser code. */
-export function models(build, detail) {
-  const body = new Forge(detail)
-  const lid = new Forge(detail)
-  // The lid falls towards the back, and so does everything that lies on it.
-  lid.warp = (x, y, z) => [x, ...bend(y, z)]
-  body.nozzles = []
-  body.pipes = []
+export function models(build, detail, mounts = COURIER) {
+  const p = places(mounts)
+  const body = new Forge(detail, p)
+  const lid = new Forge(detail, p)
   if (build.turbine) turbines(body, build.turbine)
-  return { body, lid, nozzles: body.nozzles, pipes: body.pipes }
+  for (const f of [body, lid]) for (const hole of [...f.nozzles, ...f.pipes]) hole.lid = f === lid
+  return {
+    body,
+    lid,
+    nozzles: [...body.nozzles, ...lid.nozzles],
+    pipes: [...body.pipes, ...lid.pipes],
+  }
 }
 
 // The last few builds, ready for a graphics card. Rivals of one kind share them.
@@ -33,12 +36,12 @@ function pack(forge) {
   }
 }
 const SIZE = { position: 3, normal: 3, color: 3, finish: 4, uv: 2 }
-export function shape(build, detail) {
-  const key = detail + JSON.stringify(build)
+export function shape(build, detail, mounts = COURIER) {
+  const key = detail + mounts.id + JSON.stringify(build)
   let made = shelf.get(key)
   if (made) shelf.delete(key)
   else {
-    const m = models(build, detail)
+    const m = models(build, detail, mounts)
     made = { body: pack(m.body), lid: pack(m.lid), nozzles: m.nozzles, pipes: m.pipes }
   }
   shelf.set(key, made)
@@ -71,7 +74,10 @@ export function bounds(made, part) {
  * Puts a build on a rover. `body` and `lid` are the objects that carry it.
  * levels: one detail, or two for a rover that can be near or far.
  */
-export function kit3d(T, { build, body, lid, material, levels = [2], shadows = true }) {
+export function kit3d(
+  T,
+  { build, body, lid, material, mounts = COURIER, levels = [2], shadows = true },
+) {
   let wearing = null
   let made = []
   let meshes = [] // { side, level, mesh }
@@ -106,7 +112,7 @@ export function kit3d(T, { build, body, lid, material, levels = [2], shadows = t
   }
   function assemble() {
     clear()
-    made = levels.map(level => shape(wearing, level))
+    made = levels.map(level => shape(wearing, level, mounts))
     made.forEach((m, level) => {
       for (const side of ['body', 'lid']) {
         if (!m[side].index.length) continue

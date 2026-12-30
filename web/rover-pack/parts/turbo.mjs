@@ -1,9 +1,22 @@
 // Turbines, fuel and air: what makes the fire.
-import { ALLOY, BLACK, BRAID, CAST, CHROME, DARK, GOLD, IRON, SOOT, STEEL, bell, glowing, temper } from './metal.mjs'
+import {
+  ALLOY,
+  BLACK,
+  BRAID,
+  CAST,
+  CHROME,
+  DARK,
+  GOLD,
+  IRON,
+  SOOT,
+  STEEL,
+  bell,
+  glowing,
+  temper,
+} from './metal.mjs'
 import { stuff } from './forge.mjs'
 
 const BACK = Math.PI / 2
-const TAIL = 0.386
 
 // The wheel that spins behind the flame.
 function wheel(f, y, r, n, s = STEEL) {
@@ -99,8 +112,13 @@ function snail(f, side, r) {
 }
 
 /** One turbine on the tail. Its mouth goes to `f.nozzles`. */
-function turbine(f, x, y, { r, long, lip, throat = r * 0.62, reach, kind = 'can', ring, power = 1 }) {
-  f.at(x, y, TAIL, BACK, 0, 0, () => {
+function turbine(
+  f,
+  x,
+  y,
+  { r, long, lip, throat = r * 0.62, reach, kind = 'can', ring, power = 1 },
+) {
+  f.at(x, y, 0, BACK, 0, 0, () => {
     if (kind === 'snail') snail(f, x > 0.001 ? -1 : 1, r)
     else can(f, r, long)
     const bellLong = reach - long * 0.9
@@ -121,25 +139,28 @@ function turbine(f, x, y, { r, long, lip, throat = r * 0.62, reach, kind = 'can'
     // Two hoops hold the big bells.
     if (ring)
       for (const t of [0.35, 0.72])
-        f.drum(
+        f.hoop(
           long * 0.9 + bellLong * t,
-          throat + (lip - throat) * Math.sqrt(t) + 0.0062,
+          throat + (lip - throat) * Math.sqrt(t) + 0.0066,
           0.0055,
+          0.005,
           STEEL,
-          24,
-          0.001,
         )
   })
-  f.nozzles.push({ x, y, z: TAIL + reach, r: lip * 0.92, power })
+  f.mouth(x, y, reach, lip * 0.92, power)
 }
 
 /** A jet engine on a short arm beside the body. */
 function pod(f, side) {
-  const x = side * 0.302
-  const [y, z] = [0.352, 0.236]
+  const { hull, back, middle } = f.places
+  f.grown(side * hull.w, middle + 0.017, hull.z1 - 0.122, back, () => podAt(f, side))
+}
+function podAt(f, side) {
+  const x = side * 0.067
+  const [y, z] = [0, 0]
   const r = 0.047
   const shell = stuff('#2b2e33', 0.34, 0.25)
-  f.at(side * 0.246, y, z + 0.1, 0, 0, 0, () => {
+  f.at(side * 0.011, y, z + 0.1, 0, 0, 0, () => {
     f.box(0, 0.004, 0, 0.044, 0.016, 0.1, DARK, 0.004)
     f.box(side * -0.012, 0, 0, 0.008, 0.05, 0.13, IRON, 0.003)
   })
@@ -202,7 +223,7 @@ function pod(f, side) {
     )
     wheel(f, 0.17, r * 0.64, 7)
   })
-  f.nozzles.push({ x, y, z: z + 0.24, r: r * 0.86, power: 0.75 })
+  f.mouth(x, y, z + 0.24, r * 0.86, 0.75)
 }
 
 /** Fuel line with braid from the body to a turbine. */
@@ -219,17 +240,30 @@ function cradle(f, w, y0, y1, z, r) {
     [-w, y1, z],
   ]
   for (let k = 0; k < 4; k++) f.rod(c[k], c[(k + 1) % 4], r, STEEL, 8)
-  for (const [x, y] of c) f.rod([x, y, z], [x, y, TAIL - 0.01], r * 0.9, STEEL, 8)
+  for (const [x, y] of c) f.rod([x, y, z], [x, y, -0.006], r * 0.9, STEEL, 8)
 }
 
+const own = { line: 'turbine', where: 'back' }
 export function turbines(f, level) {
-  const own = { line: 'turbine', where: 'back' }
-  const one = (name, title, mass, make) => {
-    const from = f.nozzles.length
-    f.part(name, { ...own, title, mass, breaks: 5.2 }, make)
-    for (const q of f.nozzles.slice(from)) q.part = name
-  }
-  const fuel = (s, points) => line(f, points.map(([x, y, z]) => [s * x, y, TAIL + z]))
+  const { back, middle, rear } = f.places
+  // The models are drawn for a plate whose middle is 0.335 m high.
+  f.grown(0, middle - 0.335 * back, rear.z - 0.003, back, () => tail(f, level))
+  if (level < 5) return
+  f.both(s =>
+    f.part(
+      s < 0 ? 'pod-left' : 'pod-right',
+      { ...own, title: 'Pod turbine', mass: 1.7, breaks: 5.2, where: s < 0 ? 'left' : 'right' },
+      () => pod(f, s),
+    ),
+  )
+}
+function tail(f, level) {
+  const one = (name, title, mass, make) => f.part(name, { ...own, title, mass, breaks: 5.2 }, make)
+  const fuel = (s, points) =>
+    line(
+      f,
+      points.map(([x, y, z]) => [s * x, y, z]),
+    )
   if (level === 1)
     one('turbine-1', 'Turbine', 1.1, () => {
       turbine(f, 0, 0.352, {
@@ -295,12 +329,12 @@ export function turbines(f, level) {
   const [dx, dy, mid] = big ? [0.077, 0.0715, 0.32] : [0.073, 0.068, 0.322]
   const w = big ? 0.158 : 0.147
   f.part('turbine-frame', { ...own, title: 'Turbine frame', mass: 1.2, breaks: 7 }, () => {
-    const z = TAIL + 0.05
+    const z = 0.05
     const [a, b] = [mid - dy * 2.02, mid + dy * 2]
     cradle(f, w, a, b, z, big ? 0.0082 : 0.007)
     f.rod([0, a, z], [0, b, z], 0.005, STEEL, 6)
     f.rod([-w, mid, z], [w, mid, z], 0.005, STEEL, 6)
-    f.box(0, mid, TAIL + 0.003, w * 1.9, dy * 3.7, 0.008, DARK, 0.002)
+    f.box(0, mid, 0.003, w * 1.9, dy * 3.7, 0.008, DARK, 0.002)
     // The fuel cross in the middle feeds all four.
     f.at(0, mid, z + 0.006, BACK, 0, 0, () => {
       f.drum(0, 0.017, 0.022, GOLD, 12, 0.002)
@@ -335,5 +369,4 @@ export function turbines(f, level) {
         }),
       ),
     )
-  if (big) f.both(s => one(s < 0 ? 'pod-left' : 'pod-right', 'Pod turbine', 1.7, () => pod(f, s)))
 }
