@@ -286,32 +286,33 @@ test('silence costs nothing: switched off, the band does not load and does not p
   assert.equal(asked, 0)
 })
 
-test('the band sounds, and no value on the way is broken', () => {
-  const song = songs[0]
-  const s = studio(RATE)
-  const sounds = needs(song)
-    .filter(n => ['bass', 'kick', 'chop'].includes(n.who))
-    .map(n => ({ ...n, data: s.make(n) }))
-  sounds.rate = RATE
-  const context = new TestContext(5)
-  const b = band(context, context.destination, song, sounds, s.room(song.room))
-  const c = conductor(song, { seed: 1 })
-  c.cut('road')
-  for (const bar of [c.next(), c.next()])
-    for (const n of bar.notes) b.play(n, 0.2 + (bar.bar * 4 + n.at) * 0.43, n.len * 0.43)
-  const [left, right] = context.render()
-  const top = left.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
-  assert.ok(left.every(Number.isFinite) && right.every(Number.isFinite))
-  assert.ok(top > 0.1 && top < 1.2, `peak ${top}`)
-  // Bass where the bass belongs: the strongest tone lies under 250 Hz.
-  const re = Float64Array.from(left.subarray(9600, 9600 + 65536))
-  const im = new Float64Array(65536)
-  fft(re, im)
-  let best = 0
-  for (let k = 1; k < 32768; k++)
-    if (Math.hypot(re[k], im[k]) > Math.hypot(re[best], im[best])) best = k
-  assert.ok((best * RATE) / 65536 < 250)
-})
+for (const rate of [48000, 44100])
+  test(`the band sounds at ${rate} Hz, and no value on the way is broken`, () => {
+    const song = songs[0]
+    const s = studio(RATE)
+    const sounds = needs(song)
+      .filter(n => ['bass', 'kick', 'chop'].includes(n.who))
+      .map(n => ({ ...n, data: s.make(n) }))
+    sounds.rate = RATE
+    const context = new TestContext(5, rate)
+    const b = band(context, context.destination, song, sounds, s.room(song.room))
+    const c = conductor(song, { seed: 1 })
+    c.cut('road')
+    for (const bar of [c.next(), c.next()])
+      for (const n of bar.notes) b.play(n, 0.2 + (bar.bar * 4 + n.at) * 0.43, n.len * 0.43)
+    const [left, right] = context.render()
+    const top = left.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+    assert.ok(left.every(Number.isFinite) && right.every(Number.isFinite))
+    assert.ok(top > 0.1 && top < 1.2, `peak ${top}`)
+    // Bass where the bass belongs: the strongest tone lies under 250 Hz.
+    const re = Float64Array.from(left.subarray(9600, 9600 + 65536))
+    const im = new Float64Array(65536)
+    fft(re, im)
+    let best = 0
+    for (let k = 1; k < 32768; k++)
+      if (Math.hypot(re[k], im[k]) > Math.hypot(re[best], im[best])) best = k
+    assert.ok((best * rate) / 65536 < 250)
+  })
 
 for (const song of Object.values(SONGS))
   test(`${song.name}: the first sounds are enough for the menu`, () => {

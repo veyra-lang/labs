@@ -143,6 +143,17 @@ export function needs(song) {
   return list.sort((a, b) => a.stage - b.stage)
 }
 
+/** The same echo with fewer or more samples: `step` old ones for each new one. */
+function refit(x, step) {
+  const out = new Float32Array(Math.floor((x.length - 1) / step))
+  for (let i = 0; i < out.length; i++) {
+    const at = i * step
+    const k = Math.floor(at)
+    out[i] = (x[k] + (x[k + 1] - x[k]) * (at - k)) * step
+  }
+  return out
+}
+
 /**
  * The instruments of a song on an audio context.
  * sounds: what the studio made for needs(song), as { ...need, data }, room: two sides of the echo.
@@ -182,8 +193,11 @@ export function band(context, destination, song, sounds, room) {
   if (room) {
     echo = context.createConvolver()
     echo.normalize = false
-    const b = context.createBuffer(2, room[0].length, rate)
-    room.forEach((x, k) => b.copyToChannel(x, k))
+    // An echo has to come at the rate of the context, unlike every other sound.
+    const own = context.sampleRate
+    const sides = room.map(x => (own === rate ? x : refit(x, rate / own)))
+    const b = context.createBuffer(2, sides[0].length, own)
+    sides.forEach((x, k) => b.copyToChannel(x, k))
     echo.buffer = b
     echo.connect(sum)
   }
