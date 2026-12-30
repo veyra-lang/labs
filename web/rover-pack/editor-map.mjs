@@ -169,7 +169,7 @@ export function frame(info, w, h, room = [12, 12, 12, 12]) {
  */
 export function drawMap(ctx, w, h, view, info, more = {}) {
   const { sketch, road, half, nx, nz, ground } = info
-  const { count, x, z, y, length } = road
+  const { count, x, z, y } = road
   const { ratio = 1, track = null, time = 0 } = more
   const place = PLACES[sketch.place]
   const look = REGIONS[place.region]
@@ -350,7 +350,7 @@ export function drawMap(ctx, w, h, view, info, more = {}) {
   start()
   const things = { ctx, info, at, px, k, track, time, road }
   for (const item of sketch.items) if (!over(item)) glyph(things, item)
-  extras(things, look)
+  extras(things)
   // Bridges once more, above the road below them.
   for (const b of road.bridges) {
     const reach = (half[Math.round(b.low / road.step) % count] + 2.2) / Math.max(0.5, b.sine)
@@ -387,7 +387,6 @@ export function drawMap(ctx, w, h, view, info, more = {}) {
       }
     chevron({ ctx, at }, 1.6, 0, 1.5, PAPER, 0.28)
   }
-  void length
 
   // ---- the light of the hour ----
   const hour = TIMES[sketch.time]?.id
@@ -761,9 +760,8 @@ function glyph(t, item) {
 }
 
 /** Things to break and turbo pads. */
-function extras(t, look) {
+function extras(t) {
   const { ctx, at, info, road } = t
-  void look
   for (const [u, d] of info.sketch.boosts) pad(t, metresOf(road, u), d)
   for (const [kind, u, d] of info.sketch.props) {
     const s = metresOf(road, u)

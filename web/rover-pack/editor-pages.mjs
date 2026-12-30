@@ -6,7 +6,7 @@ import { MEDALS, MEDAL_NAMES, medals } from './attack.mjs'
 import { build } from './course/build.mjs'
 import { medalArt } from './decals.mjs'
 import { esc } from './hud.mjs'
-import { rooms, since } from './rooms.mjs'
+import { rooms } from './rooms.mjs'
 import { drawMap, frame, survey } from './editor-map.mjs'
 import { pen, shareIcon } from './editor-drive.mjs'
 import { PLACES, SKIES, TIMES, clean, copyOf, nameOf, roadOf } from './editor-sketch.mjs'
@@ -93,8 +93,8 @@ export function pages(host, pack, { shelf, drives, desk }) {
       const line = best ? time(best) : r.mine ? 'Not finished yet' : 'Not driven yet'
       return card('built:' + r.key, r.key, r.sketch.name, by + line)
     })
-    return `<div class="shelf-grid"><button class="shelf-card fresh" data-act="build" data-first><i>${icon('plus') && pen}</i><b>New circuit</b></button>
-      <button class="shelf-card fresh" data-act="shelf-copy"><i>${icon('track') && copyIcon}</i><b>Copy one of the game</b></button>${cards.join('')}</div>`
+    return `<div class="shelf-grid"><button class="shelf-card fresh" data-act="build" data-first><i>${pen}</i><b>New circuit</b></button>
+      <button class="shelf-card fresh" data-act="shelf-copy"><i>${copyIcon}</i><b>Copy one of the game</b></button>${cards.join('')}</div>`
   }
   /** The circuits of the game, to open as a copy. */
   function originals() {
@@ -482,7 +482,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
       share(record, { drive: null })
     },
   })
-  return { home, circuit, share, back, since }
+  return { home, circuit, share, back }
 }
 const copyIcon =
   '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" d="M9 9h11v11H9zM15 9V4H4v11h5"/></svg>'
