@@ -1,5 +1,7 @@
 import { demolition } from './demolition.mjs'
 import { cloudOrchard } from './orchard.mjs'
+import { skyfall } from './skyfall.mjs'
+import { runMode } from '../run.mjs'
 import { windRoads } from './wind-roads.mjs'
 import { voyageKey } from './voyage-log.mjs'
 import { buildScene, colors } from './scene.mjs'
@@ -223,6 +225,7 @@ export default function make(app) {
       <h1>Skyloam</h1>
       <p>Bend the wind around the cliffs. Ride it to three islands and bring their gardens back to life.</p>
       <div class="chap-line"></div>
+      <button id="fallingIsles">Falling isles</button>
       <button id="seedAtlas">Seed Atlas · 50 flights</button>
       <button id="windRoad">Wind Roads</button>
       <button id="cloudOrchard">Cloud Orchard</button>
@@ -283,7 +286,7 @@ export default function make(app) {
     inputOff()
     $('chapter').hidden = mode !== 'title'
     $('hud-isle').hidden = mode !== 'live'
-    $('journal').hidden = ['live', 'title', 'voyage', 'blast', 'orchard'].includes(mode)
+    $('journal').hidden = ['live', 'title', 'voyage', 'blast', 'orchard', 'fall'].includes(mode)
     $('buildBlast').hidden = mode !== 'live' || !get('creative')
     if (mode !== 'live' && document.pointerLockElement === c) document.exitPointerLock()
     if (mode === 'live') {
@@ -999,13 +1002,32 @@ export default function make(app) {
       runtime[name] = fn
     }
   }
+  function fallIsles(kind) {
+    if (mode !== 'title') return
+    const original = {}
+    storage = ''
+    change('fall')
+    view.roads.hide()
+    const flight = skyfall(app, view, kind, () => {
+      Object.assign(runtime, original)
+      e.init(seed, false)
+      view.redraw(true)
+      title()
+    })
+    for (const [name, fn] of Object.entries(flight)) {
+      original[name] = runtime[name]
+      runtime[name] = fn
+    }
+  }
+  $('fallingIsles').onclick = () => fallIsles('rush')
   $('cloudOrchard').onclick = () => visitGarden(false)
   $('seedAtlas').onclick = () => visitGarden(true)
   e.init(seed, false)
   view.redraw(true)
   title()
   const link = new URLSearchParams(location.search)
-  if (link.has('blast')) $('shatter').click()
+  if (runMode()) fallIsles(runMode())
+  else if (link.has('blast')) $('shatter').click()
   else if (link.get('campaign') === '1') $('seedAtlas').click()
   else if (link.get('garden') === '1') {
     const n = Number(link.get('seed'))

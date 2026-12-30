@@ -3,7 +3,7 @@
 import { snowTakes } from './snow-takes.mjs'
 
 export function snowAudio() {
-  let context, bus, air, base, ring, windGain, edgeGain, ringGain, tone, side
+  let context, bus, air, base, ring, windGain, edgeGain, ringGain, tone, side, deepGain
   let enabled = false,
     sounding = false,
     done = false
@@ -109,6 +109,9 @@ export function snowAudio() {
       .connect(tone)
       .connect(edgeGain)
     base.connect(ring).connect(ringGain)
+    // Snow on the move, felt more than heard.
+    deepGain = volume(bus)
+    air.connect(filter('lowpass', 96, 0.8)).connect(deepGain)
     return true
   }
   function pause() {
@@ -123,6 +126,7 @@ export function snowAudio() {
     set(edgeGain.gain, 0, now, 0.01)
     set(ringGain.gain, 0, now, 0.01)
     set(windGain.gain, 0, now, 0.01)
+    set(deepGain.gain, 0, now, 0.01)
     stopVoices()
     clearTimeout(running)
     running = setTimeout(() => {
@@ -225,6 +229,13 @@ export function snowAudio() {
     lastGrip = grip
     lastPressure = pressure
   }
+  function cue(key, gain, rate) {
+    if (enabled && sounding && !done) play(key, gain, rate, context.currentTime)
+  }
+  function rumble(level) {
+    if (enabled && sounding && !done)
+      set(deepGain.gain, level * level * 2.4, context.currentTime, 0.12)
+  }
   function destroy() {
     if (done) return
     pause()
@@ -237,5 +248,5 @@ export function snowAudio() {
     }
     clips.clear()
   }
-  return { enable, frame, pause, destroy }
+  return { enable, frame, pause, cue, rumble, destroy }
 }

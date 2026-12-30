@@ -530,3 +530,29 @@
     gap: 3px;
   }
 }
+.deep.inRun .scope,
+.deep.inRun #expedition,
+.deep.inRun #contact {
+  display: none;
+}
+.deep #visor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.deep #gearSheet {
+  --offer-line: #8defff;
+  --offer-page: #04202f;
+  --offer-card: #0a3347;
+  --offer-lit: #124e66;
+}
+/* Campaign and the two run buttons share one row with less air between them. */
+@media (max-width: 1015px) {
+  .deep header nav {
+    gap: 4px;
+  }
+  .deep header .runLink {
+    padding: 0 8px;
+  }
+}

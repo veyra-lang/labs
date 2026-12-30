@@ -2,6 +2,8 @@ import { modes, maps, cast, weapons, teamNames, encore } from './i18n.mjs'
 import { ico } from './icons.mjs'
 import { kitchenNote } from './order-menu.mjs'
 import { counters } from './orders.mjs'
+import { guestNames } from './dusk.mjs'
+import { signTints } from './gloom.mjs'
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b))
 const color = ['#49ecff', '#ff8154']
 const pad = n => String(n).padStart(2, '0')
@@ -19,6 +21,7 @@ export function hud(root, c) {
     p = a.player
   const boss = !!e.bottler()
   const task = c.session
+  const night = c.night
   const bit = (n, icoName, text, cls = '') =>
     '<button aria-label="' +
     text +
@@ -44,11 +47,21 @@ export function hud(root, c) {
     : ''
   root.innerHTML =
     '<div class="hud' +
-    (boss ? ' boss' : task ? ' shift' : '') +
+    (boss ? ' boss' : task ? ' shift' : night ? ' night' : '') +
     (c.o.touch ? ' mobile' : '') +
     '"><div id="vignette"></div><div id="scope"></div><div id="markers"></div>' +
     '<div class="scoreline"><div id="leftscore"></div><div class="clock"><b id="timer"></b><small>' +
-    (task ? (task.watch ? 'Replay' : 'Run') : boss ? encore.title : modes[s.mode].title) +
+    (task
+      ? task.watch
+        ? 'Replay'
+        : 'Run'
+      : night
+        ? night.mode === 'daily'
+          ? 'Daily night'
+          : 'After dark'
+        : boss
+          ? encore.title
+          : modes[s.mode].title) +
     '</small></div><div id="rightscore"></div></div>' +
     '<div class="radar"><canvas id="radar" width="220" height="172"></canvas><small>' +
     (task ? task.card.name : boss ? encore.arena : maps[s.area].title) +
@@ -62,7 +75,7 @@ export function hud(root, c) {
     '" data-act="pause">' +
     ico('pause') +
     '</button></div>' +
-    '<div id="goal"></div><div id="feed"></div><div id="reticle"><i></i><i></i><i></i><i></i></div><div id="confirmed">×</div><div id="scorepop"></div><div id="dead"></div>' +
+    '<div id="goal"></div><div id="feed"></div><div id="reticle"><i></i><i></i><i></i><i></i></div><div id="confirmed">×</div><div id="scorepop"></div><div id="dead"></div><div id="coins"></div>' +
     '<div class="health"><div class="life">' +
     ico('heart') +
     '<b id="hp"></b><div class="hpbar"><span id="hpbar"></span></div></div><div class="life guard">' +
@@ -95,6 +108,7 @@ export function hud(root, c) {
     scoreUntil = 0,
     scoreText = '',
     oldRadar = 0,
+    frame = 0,
     last = 0
   const playerName = i => (i === me ? 'You' : cast[p.skin[i]].title)
   function event(i) {
@@ -103,6 +117,10 @@ export function hud(root, c) {
       from = ev.from[i],
       to = ev.to[i]
     if (boss && kind === 3) return
+    if (night && kind >= 20) {
+      nightEvent(i, kind)
+      return
+    }
     if (kind === 3) {
       feed.unshift({
         label: playerName(to) + '  ›  ' + playerName(from),
@@ -137,6 +155,52 @@ export function hud(root, c) {
             : 'Go!'
     }
   }
+  const rise = []
+  function nightEvent(i, kind) {
+    const ev = a.event
+    if (kind === 20) {
+      const el = document.createElement('b')
+      el.textContent = '+' + ev.value[i]
+      el.className = 'k' + ev.to[i]
+      ids.coins.append(el)
+      rise.push({ el, x: ev.x[i], y: ev.y[i] + 0.5, z: ev.z[i], left: 1 })
+      if (rise.length > 14) rise.shift().el.remove()
+      const chain = p.chain[0]
+      if (chain > 1 || ev.to[i] > 2) {
+        scoreUntil = s.clock + 90
+        scoreText = ev.to[i] > 2 ? guestNames[ev.to[i]] + ' popped!' : 'Chain ×' + chain
+        blink('scorepop')
+      }
+    }
+    const word =
+      kind === 21
+        ? 'Sign lit · coins ×' + (s.glowing + 1)
+        : kind === 22
+          ? 'A sign went dark'
+          : kind === 27
+            ? 'Spare bottle!'
+            : ''
+    if (word) {
+      flashUntil = s.clock + 110
+      flashText = word
+    }
+  }
+  function raise(dt) {
+    for (let j = rise.length - 1; j >= 0; j--) {
+      const f = rise[j]
+      f.left -= dt * 1.1
+      const q = view.project(f.x, f.y + (1 - f.left) * 1.1, f.z)
+      if (f.left <= 0) {
+        f.el.remove()
+        rise.splice(j, 1)
+        continue
+      }
+      f.el.style.opacity = q ? Math.min(1, f.left * 2.4) : 0
+      if (q)
+        f.el.style.transform =
+          'translate(' + q[0] * width + 'px,' + q[1] * height + 'px) translate(-50%,-50%)'
+    }
+  }
   const terrain = document.createElement('canvas')
   terrain.width = s.nx
   terrain.height = s.nz
@@ -163,6 +227,16 @@ export function hud(root, c) {
     for (let i = 0; i < s.population; i++) {
       if (i === me || !p.alive[i]) continue
       const friend = mates && p.team[i] === p.team[me]
+      if (night) {
+        const kind = a.guest.kind[i]
+        dot(
+          p.x[i],
+          p.z[i],
+          kind === 4 ? 14 : 8,
+          ['#ff7a5c', '#c98aff', '#7fe58f', '#ffd83d', '#ff5a3c'][kind],
+        )
+        continue
+      }
       if (friend || s.clock - p.lastShot[i] < 40)
         dot(p.x[i], p.z[i], 7, friend ? color[p.team[i]] : '#ff644e')
     }
@@ -176,6 +250,22 @@ export function hud(root, c) {
             : s.mode === 7
               ? [5]
               : []
+    if (night)
+      for (let k = 0; k < 3; k++) {
+        const x = (a.site.x[k + 2] - s.minX) * sx,
+          z = (a.site.z[k + 2] - s.minZ) * sz
+        ctx.strokeStyle = '#' + signTints[k].toString(16).padStart(6, '0')
+        ctx.lineWidth = 4
+        ctx.globalAlpha = a.neon.lit[k] ? 1 : 0.45
+        ctx.beginPath()
+        ctx.arc(x, z, 11, -Math.PI / 2, -Math.PI / 2 + (a.neon.gas[k] / 3600) * Math.PI * 2 + 0.01)
+        ctx.stroke()
+        if (a.neon.lit[k]) {
+          ctx.fillStyle = ctx.strokeStyle
+          ctx.fillRect(x - 4, z - 4, 8, 8)
+        }
+        ctx.globalAlpha = 1
+      }
     for (const n of marks) dot(a.site.x[n], a.site.z[n], 10, n < 2 ? color[n] : '#ffdf4a')
     if (task)
       for (let k = 5; k >= e.orderStep(); k--)
@@ -211,7 +301,7 @@ export function hud(root, c) {
     pose = p,
     width = 0,
     height = 0
-  function marker(x, y, z, label, tint, edge = true) {
+  function marker(x, y, z, label, tint, edge = true, far = true) {
     const point = view.project(x, y, z)
     const d = Math.hypot(x - pose.x[me], z - pose.z[me])
     if (!point && !edge) return
@@ -244,7 +334,7 @@ export function hud(root, c) {
     }
     if (slot.tint !== tint) el.style.color = slot.tint = tint
     set(el, 'className', edge ? 'objective' : 'friend')
-    set(el, 'textContent', label + (edge ? ' ' + Math.ceil(d) + 'm' : ''))
+    set(el, 'textContent', label + (edge && far ? ' ' + Math.ceil(d) + 'm' : ''))
   }
   function updateMarkers() {
     count = 0
@@ -287,6 +377,29 @@ export function hud(root, c) {
       else if (!s.active) label(3, 'CAN', '#ffdf40')
     }
     if (s.mode === 7) label(5, 'FOUNTAIN', '#ffdf40')
+    if (night && !s.nightPhase) {
+      for (let k = 0; k < 3; k++) {
+        const gas = a.neon.gas[k] / 3600,
+          lit = a.neon.lit[k]
+        if (e.atSign(k) || (lit && gas > 0.34 && !a.neon.bitten[k])) continue
+        marker(
+          a.site.x[k + 2],
+          a.site.y[k + 2] + 4.9,
+          a.site.z[k + 2],
+          a.neon.bitten[k] ? 'BITTEN' : lit ? 'LOW' : 'LIGHT',
+          a.neon.bitten[k] ? '#ff7a5c' : '#' + signTints[k].toString(16).padStart(6, '0'),
+        )
+      }
+      for (let j = 1; j < 12; j++) {
+        if (!p.alive[j]) continue
+        const close = Math.hypot(p.x[j] - p.x[0], p.z[j] - p.z[0])
+        const danger = a.guest.kind[j] === 2 ? close < 20 : close < 4
+        if (!a.guest.fuse[j] || !danger) continue
+        const q = view.project(p.x[j], p.y[j] + 1, p.z[j])
+        if (!q || q[0] < 0.02 || q[0] > 0.98)
+          marker(p.x[j], p.y[j] + 1, p.z[j], '!', '#ff5a3c', true, false)
+      }
+    }
     if (task) {
       const n = e.orderTarget()
       if (n > 0 && !e.orderUse() && e.orderJob() !== 10) {
@@ -318,7 +431,7 @@ export function hud(root, c) {
           marker(e.capX(), e.capY(), e.capZ(), 'VALVE', '#ffe460')
       }
     }
-    for (let j = 0; j < s.population; j++) {
+    for (let j = 0; j < (night ? 0 : s.population); j++) {
       if (j === me || !p.alive[j]) continue
       const friend = mates && p.team[j] === p.team[me]
       const echo = p.cheers[j] > 0
@@ -334,12 +447,38 @@ export function hud(root, c) {
     }
     for (let i = count; i < pool.length; i++) if (!pool[i].el.hidden) pool[i].el.hidden = true
   }
+  // One short line, only while it helps.
+  function nightTip() {
+    if (s.nightPhase) return ''
+    for (let k = 0; k < 3; k++)
+      if (e.atSign(k))
+        return a.neon.lit[k] ? '' : 'Filling… ' + Math.floor(a.neon.gas[k] / 36) + '%'
+    if (s.night === 1 && s.clock < 300)
+      return 'Stand by a sign to light it. Each lit sign multiplies coins.'
+    for (let j = 1; j < 12; j++) {
+      if (!p.alive[j] || c.met?.[a.guest.kind[j]] > 420) continue
+      const kind = a.guest.kind[j]
+      if (Math.hypot(p.x[j] - p.x[0], p.z[j] - p.z[0]) > 24 || !e.inView(j)) continue
+      c.met ??= [0, 0, 0, 0, 0]
+      c.met[kind]++
+      return [
+        'Fizzler · it bursts. Pop it in a crowd.',
+        'Chomper · eats signs. Shoot its back or throw a can.',
+        'Corker · step aside when it leans.',
+        'Golden can · pop it to light every sign.',
+        'Keg · jump over the wave.',
+      ][kind]
+    }
+    return ''
+  }
   function update(now) {
     // The local handoff and a room snapshot can change vent ownership in a
     // single frame. Expose that touch control immediately, even at 120 Hz.
     if (boss && gear) set(gear, 'hidden', !(s.active <= 1 && e.atTap(me)))
     // World labels follow the current camera even between score and radar updates.
     updateMarkers()
+    if (night) raise(Math.min(0.1, (now - frame) / 1000))
+    frame = now
     if (now - last < 25) return
     last = now
     if (now - oldRadar > 100) {
@@ -352,6 +491,9 @@ export function hud(root, c) {
     } else if (boss) {
       text('leftscore', s.scoreA + '/3')
       text('rightscore', Math.ceil((100 * s.scoreB) / e.capMax()) + '%')
+    } else if (night) {
+      text('leftscore', s.takings)
+      text('rightscore', '×' + (1 + s.glowing))
     } else if (mates) {
       text('leftscore', s.scoreA)
       text('rightscore', s.scoreB)
@@ -359,7 +501,7 @@ export function hud(root, c) {
       text('leftscore', p.score[me])
       text('rightscore', s.goal)
     }
-    text('timer', time(s.duration - (boss ? e.sealTime() : s.clock)))
+    text('timer', night ? 'Wave ' + s.night : time(s.duration - (boss ? e.sealTime() : s.clock)))
     text('latency', c.ping ? Math.round(c.ping) + ' ms' : '')
     text('hp', p.hp[me])
     text('shield', p.shield[me])
@@ -393,7 +535,7 @@ export function hud(root, c) {
       (scoped ? 0.48 : p.aim[me] ? 0.72 : 1 + p.flashed[me] * 0.074) +
       ')'
     text('scorepop', scoreUntil > s.clock ? scoreText : '')
-    const gone = !p.alive[me] && s.result === -2
+    const gone = !p.alive[me] && s.result === -2 && !night
     text('dead', gone ? 'Back in ' + seconds(p.respawn[me]) + '…' : '')
     let goal = 'First to ' + s.goal
     if (s.mode === 5)
@@ -456,6 +598,16 @@ export function hud(root, c) {
       goal = kitchenNote(vm, c.o.touch)
       using = !!e.orderUse()
     }
+    if (night) {
+      let left = s.coming
+      for (let j = 1; j < 12; j++) left += +(p.alive[j] && a.guest.kind[j] !== 3)
+      goal = s.nightPhase
+        ? 'Street is quiet'
+        : left +
+          (left === 1 ? ' guest left' : ' guests left') +
+          (night.mode === 'daily' ? ' · ' + s.night + '/' + night.waves : '') +
+          (s.spares ? ' · ' + '♥'.repeat(s.spares) : '')
+    }
     text('goal', goal)
     if (c.o.touch) {
       if (!boss) gear.hidden = !using
@@ -478,13 +630,15 @@ export function hud(root, c) {
           ? pressTip
           : flashUntil > s.clock
             ? flashText
-            : s.clock < 270
-              ? modes[s.mode].hint
-              : p.protection[me]
-                ? 'Shielded'
-                : s.mode === 7 && using
-                  ? 'Release fire to use'
-                  : '',
+            : night
+              ? nightTip()
+              : s.clock < 270
+                ? modes[s.mode].hint
+                : p.protection[me]
+                  ? 'Shielded'
+                  : s.mode === 7 && using
+                    ? 'Release fire to use'
+                    : '',
     )
     const nextFeed = feed
       .filter(f => s.clock - f.tick < 220)

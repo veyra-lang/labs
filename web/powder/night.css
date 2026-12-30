@@ -1,0 +1,701 @@
+/* Night mail. Blue paper, a gold ring and a gauge for the snow behind. */
+#night-stamps {
+  position: absolute;
+  right: calc(26 * var(--u));
+  bottom: max(var(--safeB), calc(24 * var(--u)));
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  gap: calc(9 * var(--u));
+  filter: drop-shadow(0 3px 2px #54192038) drop-shadow(0 6px 8px #28112657);
+}
+#home[hidden] ~ #night-stamps,
+body[data-classic='true'] #night-stamps,
+body:not([data-view='look']) #night-stamps {
+  display: none;
+}
+.stamp {
+  --hole: max(2px, calc(2.7 * var(--u)));
+  --pitch: max(9px, calc(11 * var(--u)));
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  width: calc(80 * var(--u));
+  height: calc(104 * var(--u));
+  padding: calc(6 * var(--u));
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--grain), #fff1d2;
+  color: var(--ink);
+  rotate: 3deg;
+  transition: rotate 0.18s ease;
+  mask:
+    radial-gradient(circle var(--hole) at 50% 0, transparent 95%, #000) top left/var(--pitch) 100%,
+    radial-gradient(circle var(--hole) at 50% 100%, transparent 95%, #000) bottom left/var(--pitch)
+      100%,
+    radial-gradient(circle var(--hole) at 0 50%, transparent 95%, #000) left top/100% var(--pitch),
+    radial-gradient(circle var(--hole) at 100% 50%, transparent 95%, #000) right top/100%
+      var(--pitch);
+  mask-composite: intersect;
+}
+.stamp:hover {
+  rotate: 0deg;
+}
+.stamp .art {
+  display: block;
+  min-height: 0;
+  overflow: hidden;
+}
+.stamp .art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.stamp b {
+  font:
+    800 calc(11.4 * var(--u)) / 1.1 Manrope,
+    sans-serif;
+  letter-spacing: -0.04em;
+  -webkit-text-stroke: 0.035em;
+  transform: skewX(-12deg);
+  padding-top: 0.34em;
+  white-space: nowrap;
+}
+.stamp small {
+  font-weight: 800;
+  font-size: calc(8.5 * var(--u));
+  line-height: 1.1;
+  color: #a5351d;
+}
+#night-daily {
+  width: calc(62 * var(--u));
+  height: calc(78 * var(--u));
+  padding: calc(5 * var(--u));
+  rotate: -4deg;
+}
+#night-daily b {
+  font-size: calc(9.5 * var(--u));
+}
+#night-daily .art {
+  filter: hue-rotate(118deg) saturate(1.15);
+}
+
+#night-hud,
+#night-frost {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+}
+body[data-night='true'] :is(#night-hud, #night-frost) {
+  display: block;
+}
+body[data-night='true'] :is(#symbol, #undo, #daylight, #sent, #tuck) {
+  display: none;
+}
+body[data-night='true'] #stats[data-operation='0'] #instruction,
+#night-lead[hidden] {
+  display: none;
+}
+#mail {
+  display: none !important;
+}
+body[data-night='true'] #mail {
+  display: grid !important;
+  background: var(--grain), #ffdb81;
+}
+#night-frost {
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 62% 66% at 50% 46%, transparent 58%, #dcedff9c 88%, #f4faff),
+    linear-gradient(0deg, #e6f3ff66, transparent 34%);
+}
+#night-ticket {
+  position: absolute;
+  left: max(var(--edge), calc(24 * var(--u)));
+  top: max(var(--safeT), calc(21 * var(--u)));
+  display: flex;
+  align-items: center;
+  gap: 0.62em;
+  height: max(42px, calc(52 * var(--u)));
+  padding: 0 0.85em;
+  font-size: max(15px, calc(19 * var(--u)));
+  color: var(--ink);
+  border: 2px solid #fff1df;
+  border-radius: 0.72em;
+  transform: skewX(-13deg);
+  background: var(--grain), linear-gradient(165deg, #fff1ce, #ffe5ba);
+  box-shadow:
+    0 2px 3px #813a2933,
+    0 4px 9px #28132470;
+}
+#night-ticket > *,
+#night-ticket b {
+  font-weight: 800;
+  line-height: 1;
+}
+#night-ticket .leg {
+  font-size: 0.86em;
+  color: #7a3f3c;
+}
+#night-ticket .leg b {
+  color: var(--ink);
+  font-size: 1.24em;
+}
+#night-postage {
+  font-size: 1.7em;
+  letter-spacing: -0.04em;
+  -webkit-text-stroke: 0.04em;
+  min-width: 1.4em;
+  text-align: center;
+}
+#night-chain {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 2.1em;
+  height: 1.7em;
+  padding: 0 0.42em 0.18em;
+  border-radius: 0.45em;
+  background: #35192e;
+  color: #ffe9b8;
+  overflow: hidden;
+}
+#night-chain[data-rate='3'],
+#night-chain[data-rate='4'] {
+  background: #c43a14;
+}
+#night-chain[data-rate='5'] {
+  background: linear-gradient(120deg, #7f46dd, #1fae9d);
+  color: #fff;
+}
+#night-pips {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 0.24em;
+  background: linear-gradient(90deg, #ffc551 calc(100% * var(--fill, 0)), #ffffff30 0);
+}
+#night-ticket .bag {
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+}
+#night-ticket .bag svg {
+  width: 1.45em;
+  fill: #fffaf0;
+  stroke: var(--ink);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+#night-ticket .bag[data-low='true'] b {
+  color: #c8260a;
+}
+
+/* The gauge reads left to right: the snow, the gap, the rider. */
+#night-lead {
+  --lead: 1;
+  position: absolute;
+  left: 50%;
+  top: max(var(--safeT), calc(25 * var(--u)));
+  translate: -50%;
+  width: min(34vw, calc(300 * var(--u)));
+  height: max(20px, calc(24 * var(--u)));
+  border-radius: 99px;
+  border: 2px solid #fff1cf;
+  background: #24142fd9;
+  box-shadow: 0 4px 9px #28132470;
+}
+#night-lead .snow {
+  position: absolute;
+  inset: 2px;
+  width: calc((1 - var(--lead)) * (100% - 1.9em) + 0.5em);
+  border-radius: 99px;
+  background:
+    radial-gradient(circle at 100% 50%, #fff 0.36em, transparent 0.4em),
+    linear-gradient(90deg, #7fa9d8, #eaf6ff);
+  transition: background-color 0.2s;
+}
+#night-lead .rider {
+  position: absolute;
+  right: 3px;
+  top: 50%;
+  width: 0.95em;
+  height: 0.95em;
+  translate: 0 -50%;
+  border-radius: 50%;
+  border: 2px solid #fff1cf;
+  background: #e5451c;
+}
+#night-metres {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 4px);
+  translate: -50%;
+  font-size: max(13px, calc(15 * var(--u)));
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 3px #180b25;
+  white-space: nowrap;
+}
+#night-lead[data-state='near'] {
+  border-color: #ffb23e;
+}
+#night-lead[data-state='close'] {
+  border-color: #ff5a2c;
+  background: #6a1420e0;
+}
+#night-lead[data-state='held'] .snow {
+  background: linear-gradient(90deg, #3bbf96, #c8ffe6);
+}
+
+#night-ring,
+.night-float {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+#night-ring {
+  --tone: #7fefff;
+}
+#night-ring[data-kind='gold'] {
+  --tone: #ffc551;
+}
+#night-ring[data-kind='owl'] {
+  --tone: #c3b2ff;
+}
+#night-ring i {
+  position: absolute;
+  width: 58px;
+  height: 58px;
+  left: -29px;
+  top: -29px;
+  border-radius: 50%;
+  border: 3px solid var(--tone);
+  box-shadow: 0 0 0 1.5px #160c2466;
+}
+#night-ring i:first-child {
+  --wide: calc(58px * var(--gap, 2));
+  width: var(--wide);
+  height: var(--wide);
+  left: calc(var(--wide) / -2);
+  top: calc(var(--wide) / -2);
+  opacity: 0.75;
+}
+#night-ring i + i {
+  border-style: dashed;
+  border-width: 2px;
+}
+#night-ring[data-state='now'] i {
+  border: 5px solid #ffd44d;
+  scale: 1.06;
+  opacity: 1;
+  background: #ffd44d2b;
+}
+#night-ring[data-empty='true'] i {
+  opacity: 0.25;
+}
+#night-cue {
+  position: absolute;
+  top: 36px;
+  translate: -50%;
+  font-size: max(15px, calc(18 * var(--u)));
+  font-weight: 800;
+  white-space: nowrap;
+  color: var(--ink);
+  background: #ffd44d;
+  padding: 0.14em 0.6em;
+  border-radius: 0.5em;
+}
+#night-cue:empty {
+  display: none;
+}
+#night-ring:not([data-state='now']) #night-cue {
+  background: #351a31ee;
+  color: #fff1cf;
+}
+.night-float > * {
+  display: block;
+  width: max-content;
+  translate: -50%;
+  text-align: center;
+  line-height: 1.05;
+}
+.night-float b {
+  font: 400 max(27px, calc(36 * var(--u))) / 1 var(--display);
+  color: #fff;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.16em var(--ink);
+  animation: night-rise 1.25s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.night-float span {
+  margin-top: 3px;
+  font-size: max(13px, calc(15 * var(--u)));
+  font-weight: 800;
+  color: var(--ink);
+  background: #ffd44d;
+  border-radius: 0.4em;
+  padding: 0.12em 0.55em;
+  animation: night-rise 1.25s ease both;
+}
+.night-float.sharp b {
+  color: #ffd44d;
+}
+.night-float.air b {
+  color: #a5f6ff;
+}
+.night-float.lost b {
+  font-size: max(18px, calc(22 * var(--u)));
+  color: #ffb7a4;
+}
+@keyframes night-rise {
+  0% {
+    scale: 0.4;
+    opacity: 0;
+  }
+  14% {
+    scale: 1.12;
+    opacity: 1;
+  }
+  30% {
+    scale: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-46px);
+    opacity: 0;
+  }
+}
+#night-banner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 19%;
+  text-align: center;
+  font: 400 clamp(29px, 5.2vw, 76px) / 1.05 var(--display);
+  color: #fff1cf;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.14em var(--ink);
+  rotate: -3deg;
+}
+#night-tip {
+  position: absolute;
+  left: 42%;
+  bottom: 15%;
+  translate: -50%;
+  width: max-content;
+  max-width: 88vw;
+  padding: 0.5em 1em;
+  text-align: center;
+  font-weight: 800;
+  font-size: max(15px, calc(17 * var(--u)));
+  color: #fff3d4;
+  background: #351a31ee;
+  border: 1.5px solid var(--cream);
+  border-radius: 0.7em;
+}
+#night-tip kbd {
+  font: inherit;
+  color: #ffd44d;
+}
+#night-tip .touch {
+  display: none;
+}
+
+#night-card {
+  position: absolute;
+  left: 50%;
+  bottom: max(var(--safeB), 5%);
+  translate: -50%;
+  z-index: 4;
+  width: min(94vw, calc(620 * var(--u)));
+  min-width: min(94vw, 470px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: calc(16px + 9 * var(--u)) calc(16px + 14 * var(--u));
+  text-align: center;
+  border-radius: 20px;
+  box-shadow:
+    0 3px 2px #54192038,
+    0 14px 40px #12082299;
+}
+#night-card:before {
+  inset: 9px;
+  border-radius: 13px;
+}
+#night-card:after {
+  display: none;
+}
+#night-card > * {
+  position: relative;
+}
+#night-card h2 {
+  margin: 0;
+  font: 400 clamp(23px, calc(30 * var(--u)), 46px) / 1.1 var(--display);
+}
+#night-card p {
+  margin: 6px 0 0;
+  font-weight: 700;
+  color: #6c3a40;
+}
+#night-card .row {
+  display: grid;
+  grid-template-columns: 1fr 1.7fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+#night-card .row button {
+  min-height: 52px;
+  font-size: 21px;
+}
+#night-card .plain {
+  background: #35192e;
+  color: #ffeccb;
+  border: 0;
+  border-radius: 14px;
+  font-weight: 800;
+}
+.kits {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+.kit {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  padding: 14px 10px 12px;
+  color: #fff3da;
+  border: 2px solid #35192e;
+  border-radius: 15px;
+  background: var(--grain), linear-gradient(160deg, #35538f, #1d2150 75%);
+  box-shadow: 0 4px 0 #35192e;
+}
+.kit i {
+  width: 54px;
+  height: 54px;
+  padding: 9px;
+  color: #35192e;
+  background: var(--grain), #ffd77c;
+  border-radius: 50%;
+  border: 2px solid #fff1cf;
+}
+.kit:is([data-kit='bell'], [data-kit='fence'], [data-kit='thermos']) i {
+  background: var(--grain), #9cf2d3;
+}
+.kit:is([data-kit='stamp'], [data-kit='wings'], [data-kit='scarf']) i {
+  background: var(--grain), #cdbcff;
+}
+.kit svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.kit b {
+  font-weight: 800;
+  font-size: 18px;
+  line-height: 1.1;
+}
+.kit small {
+  font-size: 14px;
+  line-height: 1.25;
+  color: #dbe4ff;
+}
+.kit em {
+  align-self: end;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 13px;
+  color: #ffd77c;
+}
+.kit kbd {
+  position: absolute;
+  left: 9px;
+  top: 8px;
+  font: 400 14px var(--display);
+  color: #ffd77c;
+}
+.seals {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  margin: 12px 0 4px;
+}
+.seal {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-weight: 800;
+}
+.seal svg {
+  width: 52px;
+  height: 52px;
+  padding: 10px;
+  border-radius: 50%;
+  color: #cfa984;
+  border: 2px dashed #cfa984;
+}
+.seal small {
+  font-size: 14px;
+  color: #7c4a47;
+}
+.seal.got svg {
+  color: #fff6df;
+  border: 2px solid #35192e;
+  background: radial-gradient(circle at 34% 28%, #e79a5c, #a4501f);
+}
+.seal.m2.got svg {
+  background: radial-gradient(circle at 34% 28%, #eef4fa, #7f91ab);
+}
+.seal.m3.got svg {
+  background: radial-gradient(circle at 34% 28%, #ffe47c, #e08a06);
+}
+#night-card dl {
+  display: flex;
+  justify-content: center;
+  gap: clamp(14px, 4vw, 34px);
+  margin: 8px 0 0;
+}
+#night-card dl div {
+  display: grid;
+}
+#night-card dt {
+  order: 2;
+  font-size: 14px;
+  color: #7c4a47;
+}
+#night-card dd {
+  margin: 0;
+  font: 400 25px/1 var(--display);
+}
+
+@media (pointer: coarse), (hover: none) {
+  #night-tip .touch {
+    display: inline;
+  }
+  #night-tip .keys,
+  .kit kbd {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 4/5), (max-width: 520px) and (orientation: portrait) {
+  #night-stamps {
+    right: auto;
+    left: var(--edge);
+    bottom: auto;
+    top: calc(var(--safeT) + 2px);
+    flex-direction: column;
+    align-items: start;
+    gap: 10px;
+  }
+  .stamp {
+    width: 88px;
+    height: 112px;
+    padding: 7px;
+    rotate: -3deg;
+  }
+  .stamp b {
+    font-size: 13px;
+  }
+  .stamp small {
+    font-size: 10px;
+  }
+  #night-daily {
+    width: 70px;
+    height: 88px;
+    padding: 6px;
+    rotate: 3deg;
+  }
+  #night-daily b {
+    font-size: 10.5px;
+  }
+  #night-ticket {
+    left: var(--edge);
+    font-size: 14px;
+    gap: 0.5em;
+    padding: 0 0.7em;
+  }
+  #night-lead {
+    top: calc(var(--safeT) + 54px);
+    left: var(--edge);
+    translate: 0;
+    width: 50vw;
+  }
+  #night-metres {
+    left: calc(100% + 8px);
+    top: 0;
+    translate: 0;
+  }
+  body[data-night='true'] #stats {
+    top: calc(var(--safeT) + 84px);
+  }
+  #night-tip {
+    left: 50%;
+    bottom: 176px;
+  }
+  #night-card {
+    min-width: 0;
+    width: min(94vw, 460px);
+  }
+  .kits {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .kit {
+    grid-template-columns: 50px 1fr auto;
+    justify-items: start;
+    text-align: left;
+    gap: 1px 12px;
+    padding: 10px 12px;
+  }
+  .kit i {
+    grid-row: span 2;
+    width: 50px;
+    height: 50px;
+  }
+  .kit small {
+    grid-column: 2;
+  }
+  .kit em {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  #night-stamps {
+    right: var(--edge);
+    bottom: var(--safeB);
+    flex-direction: row;
+  }
+  .stamp {
+    width: 92px;
+    height: 116px;
+  }
+  #night-card {
+    bottom: 8px;
+    padding: 12px 18px;
+  }
+  .kit i {
+    width: 40px;
+    height: 40px;
+  }
+  .kit small {
+    font-size: 12.5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .night-float > * {
+    animation: none;
+  }
+  .stamp {
+    transition: none;
+  }
+}

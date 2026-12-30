@@ -153,13 +153,15 @@ export function openTones(store = () => globalThis.localStorage) {
         source.start()
         bed.set(wanted, hz)
       },
-      set(level, tone = hz) {
+      // step bends an oscillator to a new pitch.
+      set(level, tone = hz, step = 0) {
         wanted = level
         hz = tone
         if (!amp) return
         const t = context.currentTime
         amp.gain.setTargetAtTime(muted ? 0 : level, t, 0.12)
         filter.frequency.setTargetAtTime(tone, t, 0.12)
+        if (step && o.wave) source.frequency.setTargetAtTime(step, t, 0.03)
       },
     }
     beds.set(id, bed)

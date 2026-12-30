@@ -1,5 +1,6 @@
 import { campaign } from '../fable-campaign.mjs'
 import { currentBook } from './currents.mjs'
+import { descent } from './descent.mjs'
 import { migration } from './migration.mjs'
 import { ocean } from './ocean.mjs'
 import { clamp, surface, saveCanvas } from '../paint.mjs'
@@ -8,6 +9,8 @@ export default function make(app) {
   const { extra, get, e, c, a, $, keys } = app
   document.body.classList.add('deep')
   const water = ocean(app)
+  const night = descent(app, water)
+  if (night) return night
   const title = 'Below the Blue'
   const names = ['Moon veil', 'Coral bell', 'Phantom', 'Light wave']
   const palette = ['#66effc', '#ff946e', '#cca7ff', '#f9de8d']

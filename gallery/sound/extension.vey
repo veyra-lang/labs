@@ -1,0 +1,289 @@
+// The listening dive. Songs drift past one hydrophone. You hold one band on
+// the song while it passes. Ship engines and storms waste the tape.
+// Pitch runs from 0 to 1000, time in steps of 1/60 s.
+const CALLS = 12
+const HUMS = 6
+const LEDGER = 16
+const KINDS = 8
+const REACH = 110
+
+// stage 0 waiting, 1 passing, 2 finished.
+field call[CALLS] {
+    kind: int, from: int, span: int, base: int, turn: int, size: int,
+    got: int, sharp: int, mark: int, stage: int
+}
+field hum[HUMS] { pitch: int, half: int, from: int, until: int }
+// what: 1 finished song, 2 leg done, 3 tape out. mark 0 lost, 3 spotless.
+field ledger[LEDGER] { what: int, kind: int, mark: int, value: int }
+
+buffer waters: int[3]
+
+rng tide = xorshift32(1)
+
+state moment = 0
+state band = 500.0
+state aim = 500
+state tape = 0
+state reel = 2700
+state score = 0
+state run = 0
+state bestRun = 0
+state leg = 0
+state sea = 0
+state songs = 0
+state heard = 0
+state legSongs = 6
+state mood = 0
+state entries = 0
+state static = 0.0
+state ground = 1
+state legs = 0
+state spotless = 0
+
+fn toss(n: int) -> int = (tide.next() >>> 1) % n
+
+fn tideSeed(salt: int) {
+    tide.seed(max(1, (ground ^ (leg * 92821 + salt * 7919)) & 1073741823))
+}
+
+fn enter(what: int, kind: int, mark: int, value: int) {
+    let k = entries % LEDGER
+    ledger[k].what = what
+    ledger[k].kind = kind
+    ledger[k].mark = mark
+    ledger[k].value = value
+    entries += 1
+}
+
+pub fn spanOf(kind: int) -> int = match kind {
+    0 => 330,
+    1 => 200,
+    2 => 300,
+    3 => 130,
+    4 => 210,
+    5 => 230,
+    6 => 260,
+    _ => 420
+}
+
+// The pitch of a song u of the way through. Every kind bends in its own way.
+pub fn songAt(i: int, u: real) -> real {
+    let base = real(call[i].base)
+    let size = real(call[i].size)
+    let turn = real(call[i].turn) / 100.0
+    let part = u * 4.0 - floor(u * 4.0)
+    let offset = match call[i].kind {
+        0 => size * (.5 - u) * .9 + 14.0 * sin(u * 40.0),
+        1 => size * (.5 - (u * 2.0 - floor(u * 2.0))) * .8,
+        2 => size * (.8 * sin(tau * 1.4 * u + turn) + .3 * sin(tau * 3.1 *
+                    u)),
+        3 => size * (1.3 * u * u - .4 + .12 * sin(tau * 5.0 * u)),
+        4 => size * .55 * sin(tau * 3.6 * u + turn),
+        5 => size * (floor(u * 4.0) * .33 - .5) + 40.0 * part,
+        6 => size * (.7 * sin(tau * u + turn) - .4 * part),
+        _ => size * (.35 * sin(tau * .9 * u + turn) + .08 *
+                sin(tau * 6.0 * u))
+    }
+    return clamp(base + offset, 60.0, 940.0)
+}
+
+// Waters: 0 shelf, 1 trench, 2 strait, 3 ice, 4 storm belt.
+fn singer(where: int) -> int {
+    let roll = toss(10)
+    // The lonely song comes once in a while in deep water.
+    if leg > 2 && (where == 1 || where == 3) && roll == 9 {
+        return 7
+    }
+    return match where {
+        0 => roll < 4 ? 2 : roll < 7 ? 3 : 1,
+        1 => roll < 5 ? 0 : roll < 8 ? 6 : 2,
+        2 => roll < 5 ? 3 : roll < 7 ? 5 : 1,
+        3 => roll < 5 ? 4 : roll < 8 ? 5 : 0,
+        _ => roll < 4 ? 2 : roll < 7 ? 6 : 3
+    }
+}
+
+pub fn quiet(where: int) -> int = match where { 0 => 1, 1 => 0, 2 => 3,
+    3 => 1, _ => 2 }
+
+fn openLeg(where: int) {
+    sea = where
+    tideSeed(where)
+    mood = 0
+    heard = 0
+    songs = min(CALLS, 5 + leg / 2)
+    legSongs = songs
+    let bend = 90 + min(260, leg * 24)
+    var at = moment + 170
+    for i in 0..CALLS {
+        call[i].stage = 2
+    }
+    for i in 0..songs {
+        let kind = singer(where)
+        call[i].kind = kind
+        call[i].from = at
+        call[i].span = spanOf(kind) * (112 - min(48, leg * 5)) / 100
+        call[i].size = bend + toss(60)
+        call[i].turn = toss(628)
+        call[i].got = 0
+        call[i].sharp = 0
+        call[i].mark = 0
+        call[i].stage = 0
+        let low = match kind { 0 => 220, 1 => 300, 2 => 470, 3 => 600,
+            4 => 720, 5 => 560, 6 => 400, _ => 520 }
+        call[i].base = low + toss(121) - 60
+        // Late legs let two animals sing at once.
+        let gap = 70 - min(56, leg * 7)
+        let duet = leg > 4 && i % 3 == 1
+        at += duet ? call[i].span / 2 : call[i].span + gap + toss(40)
+    }
+    let ships = min(HUMS, quiet(where) + leg / 3)
+    for i in 0..HUMS {
+        hum[i].until = 0
+        hum[i].from = 0
+        if i < ships {
+            hum[i].pitch = 140 + toss(720)
+            hum[i].half = 22 + toss(12 + min(24, leg * 3))
+            hum[i].from = moment + 260 + toss(max(1, at - moment - 300))
+            hum[i].until = hum[i].from + 160 + toss(220)
+        }
+    }
+}
+
+pub fn diveStart(seed: int) {
+    ground = max(1, seed)
+    moment = 0
+    band = 500.0
+    aim = 500
+    tape = reel
+    score = 0
+    run = 0
+    bestRun = 0
+    leg = 0
+    legs = 0
+    spotless = 0
+    entries = 0
+    static = 0.0
+    openLeg(0)
+}
+
+pub fn halfBand(focus: bool) -> real = focus ? 26.0 : 74.0
+
+// One step. target is the wanted pitch. Focus narrows the band: it hears less
+// engine and pays three times as much.
+pub fn listenStep(target: int, focus: bool) -> int {
+    guard mood == 0 else {
+        return mood
+    }
+    moment += 1
+    aim = clamp(target, 40, 960)
+    let way = real(aim) - band
+    band += clamp(way * .22, -17.0, 17.0)
+    let half = halfBand(focus)
+    var loud = 0.0
+    for i in 0..HUMS {
+        if moment >= hum[i].from && moment < hum[i].until {
+            let near = real(hum[i].half) + half - abs(band - real(hum[i].pitch))
+            if near > 0.0 {
+                loud = max(loud, min(1.0, near / 40.0))
+            }
+        }
+    }
+    static += (loud - static) * .2
+    tape -= 1 + min(3, leg / 6) + int(static * 5.0)
+    for i in 0..songs {
+        if call[i].stage < 2 && moment >= call[i].from {
+            call[i].stage = 1
+            let u = real(moment - call[i].from) / real(call[i].span)
+            if u >= 1.0 {
+                finishSong(i)
+            } else if abs(band - songAt(i, u)) <= half {
+                call[i].got += 1
+                if focus {
+                    call[i].sharp += 1
+                }
+            }
+        }
+    }
+    if tape <= 0 && mood == 0 {
+        tape = 0
+        mood = 2
+        enter(3, 0, 0, 0)
+    }
+    return mood
+}
+
+fn finishSong(i: int) {
+    let part = call[i].got * 100 / call[i].span
+    let mark = part >= 82 ? 3 : part >= 55 ? 2 : part >= 28 ? 1 : 0
+    call[i].mark = mark
+    call[i].stage = 2
+    heard += 1
+    run = mark >= 2 ? run + 1 : 0
+    bestRun = max(bestRun, run)
+    spotless += int(mark == 3)
+    let pay = (call[i].got + 2 * call[i].sharp) * (10 + min(10, run)) /
+        20 * (call[i].kind == 7 ? 3 : 1) + mark * 20
+    score += mark > 0 ? pay : 0
+    // A good recording is worth new tape.
+    tape = min(reel, tape + (mark == 3 ? 330 : mark == 2 ? 140 : mark * 40))
+    enter(1, call[i].kind, mark, mark > 0 ? pay : 0)
+    if heard == songs {
+        mood = 1
+        legs += 1
+        score += 100
+        enter(2, legs, 0, 100)
+        offerWaters()
+    }
+}
+
+fn offerWaters() {
+    tideSeed(77)
+    let skip = sea
+    var k = toss(5)
+    for i in 0..3 {
+        if k == skip {
+            k = (k + 1) % 5
+        }
+        waters[i] = k
+        k = (k + 1) % 5
+    }
+}
+
+pub fn diveTo(slot: int) -> bool {
+    guard mood == 1 && slot >= 0 && slot < 3 else {
+        return false
+    }
+    leg += 1
+    tape = min(reel, tape + 300)
+    openLeg(waters[slot])
+    return true
+}
+
+// Seconds of tape in the ground hum at this pitch, for a wary listener.
+pub fn engineAt(pitch: int, half: int) -> bool {
+    for i in 0..HUMS {
+        if moment >= hum[i].from && moment < hum[i].until &&
+            abs(pitch - hum[i].pitch) < hum[i].half + half {
+            return true
+        }
+    }
+    return false
+}
+
+test "a song that is followed fills the tape and a silent band loses it" {
+    diveStart(3)
+    repeat 700 {
+        var target = 500
+        for i in 0..songs {
+            if call[i].stage == 1 {
+                target = int(songAt(i, real(moment + 1 - call[i].from) /
+                            real(call[i].span)))
+            }
+        }
+        listenStep(target, false)
+    }
+    assert heard > 0
+    assert ledger[0].mark == 3
+    assert run >= 1
+}

@@ -1,3 +1,4 @@
+import { calm } from '../juice.mjs'
 import { slots, bit } from './data.mjs'
 
 const mint = '#81f3bd',
@@ -15,7 +16,8 @@ export function scope(app, callbacks) {
     drag,
     selected = 0,
     hint = false,
-    unit = 10
+    unit = 10,
+    beam = -1
   const jobs = key => a['job.' + key]
   const ticket = i => String.fromCharCode(65 + jobs('lane')[i]) + (i + 1)
   const pixel = value => Math.round(value) + 0.5
@@ -39,7 +41,10 @@ export function scope(app, callbacks) {
       canvas.height = ph
     }
     c.setTransform(pw / w, 0, 0, ph / h, 0, 0)
-    c.fillStyle = '#0a1817'
+    const glass = c.createRadialGradient(w * 0.5, h * 0.42, 20, w * 0.5, h * 0.5, w * 0.62)
+    glass.addColorStop(0, '#0f2f29')
+    glass.addColorStop(1, '#061110')
+    c.fillStyle = glass
     c.fillRect(0, 0, w, h)
     const tight = w < 575
     const top = tight ? 26 : 44
@@ -105,8 +110,25 @@ export function scope(app, callbacks) {
         height = banner * 0.5
       const edge = x(from) + 1,
         wl = Math.max(2, span * dt - 2)
-      c.fillStyle = front ? colour : row === 0 ? '#183d32' : '#1c3547'
+      // The sweep lights a packet and the light fades behind it.
+      const past = beam < 0 ? 9 : (beam - from - span / 2 + slots) % slots
+      const lit = Math.max(0, 1 - past / 14)
+      c.save()
+      if (front || lit > 0) {
+        c.shadowColor = jobs('fault')[i] ? burnt : colour
+        c.shadowBlur = front ? 16 : 22 * lit
+      }
+      const body = c.createLinearGradient(0, y, 0, y + height)
+      body.addColorStop(0, front ? '#eafff3' : row === 0 ? '#2c7a5f' : '#2f6591')
+      body.addColorStop(front ? 0.25 : 1, front ? colour : row === 0 ? '#143a2f' : '#173149')
+      c.fillStyle = body
       c.fillRect(edge, y, wl, height)
+      if (lit > 0 && !front) {
+        c.globalAlpha = lit * 0.55
+        c.fillStyle = colour
+        c.fillRect(edge, y, wl, height)
+      }
+      c.restore()
       c.lineWidth = front ? 2 : 1
       c.strokeStyle = front ? '#fff9d8' : colour
       c.strokeRect(edge, y, wl, height)
@@ -156,7 +178,29 @@ export function scope(app, callbacks) {
         prior = val
       }
       c.lineTo(right, y(0))
+      c.save()
+      c.shadowColor = ink
+      c.shadowBlur = 9
       c.stroke()
+      c.restore()
+    }
+    if (beam >= 0) {
+      const px = x(beam)
+      const trail = c.createLinearGradient(px - dt * 7, 0, px, 0)
+      trail.addColorStop(0, '#baffdd00')
+      trail.addColorStop(1, '#baffdd40')
+      c.fillStyle = trail
+      c.fillRect(Math.max(left, px - dt * 7), top, px - Math.max(left, px - dt * 7), h - top - foot)
+      line(px, top, px, h - foot, '#e8fff4', 1.5)
+      // A clash throws light while the sweep crosses it.
+      if (bit(a, 3, Math.min(slots - 1, Math.floor(beam)))) {
+        const spot = c.createRadialGradient(px, ypos(2), 2, px, ypos(2), banner * 1.5)
+        spot.addColorStop(0, '#ffd9b8')
+        spot.addColorStop(0.2, '#ff6a45b0')
+        spot.addColorStop(1, '#ff6a4500')
+        c.fillStyle = spot
+        c.fillRect(px - banner * 1.5, ypos(0), banner * 3, banner * 3.4)
+      }
     }
     const m = selectedStart
     c.setLineDash([3, 3])
@@ -217,7 +261,7 @@ export function scope(app, callbacks) {
     canvas.addEventListener(type, finish)
   const observer = new ResizeObserver(paint)
   observer.observe(canvas)
-  return (index, preview, tick) => {
+  function show(index, preview, tick) {
     selected = index
     hint = preview
     unit = tick
@@ -227,4 +271,13 @@ export function scope(app, callbacks) {
     )
     paint()
   }
+  let drawn = 0
+  // 16 ticks a second, painted about 30 times a second.
+  show.sweep = t => {
+    if (calm() || Math.abs(t - drawn) < 1 / 32) return
+    drawn = t
+    beam = (t * 16) % slots
+    paint()
+  }
+  return show
 }

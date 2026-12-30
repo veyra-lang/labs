@@ -7,8 +7,11 @@ import { createHash } from 'node:crypto'
 
 export function compileGame(compiler, files, verify = true) {
   const source = files['last-light.vey']
+  // Night mail joins the same module. Recordings carry the digest of the
+  // rules they were made with, and those stay in last-light.vey.
+  const whole = source + '\n' + files['night-mail.vey']
   if (verify) {
-    const cases = compiler.compile(source, {
+    const cases = compiler.compile(whole, {
       tests: true,
       budget: 10000000,
       maxBytes: 16 << 20,
@@ -29,7 +32,7 @@ export function compileGame(compiler, files, verify = true) {
     }
     console.log(info.tests.length + ' Last Light tests passed')
   }
-  const result = compiler.compile(source, { metadata: true, maxBytes: 16 << 20 })
+  const result = compiler.compile(whole, { metadata: true, maxBytes: 16 << 20 })
   // Only the selected source ranges shown in the code viewer go into the page.
   const snippets = {}
   const lines = source.split(/\r\n?|\n/)
@@ -62,9 +65,19 @@ export const modules = [
   'postal-art.mjs',
   'ridge-map.mjs',
   'journey.mjs',
+  'rounds.mjs',
+  'night.mjs',
   'app.mjs',
 ]
-export const names = ['screen.html', 'style.css', 'last-light.vey', ...modules]
+export const names = [
+  'screen.html',
+  'style.css',
+  'night.css',
+  'last-light.vey',
+  'night-mail.vey',
+  'couriers.mjs',
+  ...modules,
+]
 
 // The local modules use named exports and import only earlier modules.
 // Flatten their fixed order into a single strict script for file://.
@@ -91,6 +104,7 @@ export function gamePage(files, program, protect) {
       '"><style>' +
       files['fonts.css'] +
       files['style.css'] +
+      files['night.css'] +
       '</style></head>' +
       '<body>' +
       files['screen.html'].replace('<!--MARK-->', () => files['mark.svg']) +

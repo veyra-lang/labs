@@ -10,6 +10,7 @@ const readme = `# Fizz Riot
 Open **docs/arcade/index.html** to play. All six arenas and the Last Call bonus are included.
 Pick Last Call in the mode menu. Stand on the blue grate and hold E without firing.
 Your partner can hit the gold valve while the vent is open. Swap roles after each seal.
+After dark is a run for one player. Stand by a neon sign to light it, and pop fizzlers in a crowd.
 
 ## Edit the game
 
@@ -29,7 +30,8 @@ The optional local room host serves this page and accepts room connections.
 
 ## Files
 
-- web/arcade/compile.mjs lists the ten source units in compiler order.
+- web/arcade/compile.mjs lists the source units in compiler order.
+- web/arcade/night.vey holds the rules of After dark. web/arcade/gloom.mjs draws its street.
 - web/arcade/bottler.vey defines the boss and the vent. web/arcade/bottler.mjs draws the machine.
 - web/arcade/app.mjs reads controls. web/arcade/server.mjs hosts local rooms.
 - packages/engine/render/ contains the Veyra renderer and its input kernels.

@@ -1,0 +1,378 @@
+// The spirit night. Lost spirits walk out of the trees towards the guardian.
+// Each one carries a row of signs. A sign you draw strikes the nearest three
+// that show it first. A closed ring is the guardian's roar.
+const HOST = 16
+const TOLD = 24
+const CHARMS = 8
+
+// chain keeps two bits for each sign, the front one lowest. way runs from 0
+// at the trees to 1000 at the guardian.
+field spirit[HOST] {
+    kind: int, chain: int, left: int, full: int, way: real, pace: real,
+    lane: int, alive: bool, stun: int
+}
+// what: 1 struck, 2 dispelled, 3 missed, 4 bitten, 5 roar, 6 wave done, 7 over.
+field told[TOLD] { what: int, who: int, sign: int, value: int }
+
+buffer vale: real[40]
+buffer charm: int[CHARMS]
+buffer tray: int[3]
+buffer struck: bool[HOST]
+
+rng moon = xorshift32(1)
+
+state nightNo = 1
+state nightAge = 0
+state wave = 0
+state waves = 0
+state phase = 0
+state life = 4
+state fame = 0
+state toCome = 0
+state nextIn = 0
+state breath = 0
+state combo = 0
+state bestHit = 0
+state tales = 0
+state sent = 0
+
+fn deal(n: int) -> int = (moon.next() >>> 1) % n
+
+fn tell(what: int, who: int, sign: int, value: int) {
+    let k = tales % TOLD
+    told[k].what = what
+    told[k].who = who
+    told[k].sign = sign
+    told[k].value = value
+    tales += 1
+}
+
+pub fn breathFull() -> int = charm[4] > 0 ? 7 : 10
+
+fn signKinds() -> int = wave < 3 ? 3 : 4
+
+fn spawn() {
+    var slot = -1
+    for i in 0..HOST {
+        if !spirit[i].alive && slot < 0 {
+            slot = i
+        }
+    }
+    guard slot >= 0 else {
+        return
+    }
+    let boss = wave % 5 == 0 && toCome == 1
+    let roll = deal(10)
+    let kind = boss ? 4 : wave > 1 && roll < 2 ? 1 : wave > 3 && roll > 7 ? 2
+    : wave > 5 && roll == 7 ? 3 : 0
+    var left = match kind {
+        0 => 1 + deal(min(7, 1 + wave / 2)),
+        1 => 1,
+        2 => 4 + deal(3) + min(4, wave / 4),
+        3 => 2 + deal(2),
+        _ => min(14, 5 + wave / 2)
+    }
+    if charm[5] > 0 && left > 1 {
+        left -= 1
+    }
+    var chain = 0
+    var prior = -1
+    for i in 0..left {
+        var sign = deal(signKinds())
+        // A long row never asks for three of the same.
+        if sign == prior && kind != 0 {
+            sign = (sign + 1) % signKinds()
+        }
+        prior = sign
+        chain |= sign << (2 * i)
+    }
+    let seconds = match kind { 0 => 11.5, 1 => 6.5, 2 => 15.0, 3 => 10.5, _ => 24.0 }
+    let rush = 1.0 + .1 * real(min(40, wave - 1))
+    spirit[slot].kind = kind
+    spirit[slot].chain = chain
+    spirit[slot].left = left
+    spirit[slot].full = left
+    spirit[slot].way = 0.0
+    spirit[slot].pace = 1000.0 / 60.0 / seconds * rush * (charm[1] > 0 ? .84 : 1.0)
+    spirit[slot].lane = kind == 4 ? 1 : (sent + deal(2)) % 4
+    spirit[slot].stun = 0
+    spirit[slot].alive = true
+    sent += 1
+    toCome -= 1
+}
+
+fn openWave(n: int) {
+    wave = n
+    phase = 0
+    moon.seed(max(1, (nightNo ^ (n * 86028157 + 5)) & 1073741823))
+    toCome = min(44, 3 + 2 * n)
+    nextIn = 50
+    sent = 0
+    for i in 0..HOST {
+        spirit[i].alive = false
+    }
+}
+
+pub fn nightStart(number: int, first: int) {
+    reset()
+    begin()
+    plot(-1.0, -.62)
+    plot(0.0, .8)
+    plot(1.0, -.62)
+    normalizeStroke()
+    for i in 0..40 {
+        vale[i] = line[i]
+    }
+    begin()
+    nightNo = max(1, number)
+    for i in 0..CHARMS {
+        charm[i] = 0
+    }
+    life = 4
+    fame = 0
+    breath = 0
+    combo = 0
+    bestHit = 0
+    tales = 0
+    waves = 0
+    nightAge = 0
+    openWave(max(1, first))
+}
+
+fn away(sign: int) -> real {
+    var f = 0.0
+    var b = 0.0
+    for j in 0..M {
+        for k in 0..2 {
+            let s = line[j * 2 + k]
+            let p = sign < 3 ? runes[sign * 40 + j * 2 + k] : vale[j * 2 + k]
+            let q = sign < 3 ? runes[sign * 40 + (19 - j) * 2 + k] : vale[(19 -
+                        j) * 2 + k]
+            f += sqr(s - p)
+            b += sqr(s - q)
+        }
+    }
+    return min(f, b)
+}
+
+// 0 to 3 are Summit, Tide, Bolt and Vale. 4 is a ring. -1 is no sign.
+pub fn readSign() -> int {
+    guard normalizeStroke() else {
+        return -1
+    }
+    // A ring closes and keeps one distance from its middle.
+    let gap = sqrt(sqr(line[0] - line[38]) + sqr(line[1] - line[39]))
+    var mean = 0.0
+    for j in 0..M {
+        mean += sqrt(sqr(line[2 * j]) + sqr(line[2 * j + 1])) / real(M)
+    }
+    var uneven = 0.0
+    for j in 0..M {
+        uneven += abs(sqrt(sqr(line[2 * j]) + sqr(line[2 * j + 1])) - mean) / real(M)
+    }
+    if gap < .75 && mean > .72 && uneven < .17 {
+        return 4
+    }
+    var best = -1
+    var least = 13.0
+    var second = 99.0
+    for sign in 0..4 {
+        let d = away(sign)
+        if d < least {
+            second = least
+            least = d
+            best = sign
+        } else if d < second {
+            second = d
+        }
+    }
+    return best
+}
+
+fn dispel(i: int) {
+    spirit[i].alive = false
+    let pay = match spirit[i].kind { 0 => 20, 1 => 30, 2 => 60, 3 => 40, _ => 300 }
+    fame += pay
+    breath = min(breathFull(), breath + 1)
+    tell(2, i, spirit[i].kind, pay)
+}
+
+fn peel(i: int) {
+    spirit[i].chain >>= 2
+    spirit[i].left -= 1
+    if spirit[i].left <= 0 {
+        dispel(i)
+    }
+}
+
+// A veiled spirit shows nothing before it has come a third of the way.
+pub fn shows(i: int) -> int = spirit[i].kind == 3 && spirit[i].way < 330.0 ? -1 :
+spirit[i].chain & 3
+
+// Strikes the spirits that shows this sign. Answers how many were hit.
+pub fn strike(sign: int) -> int {
+    guard phase == 0 && sign >= 0 && sign < 5 else {
+        return 0
+    }
+    if sign == 4 {
+        guard breath >= breathFull() else {
+            tell(3, -1, 4, 0)
+            return 0
+        }
+        breath = 0
+        var shaken = 0
+        for i in 0..HOST {
+            if spirit[i].alive {
+                shaken += 1
+                spirit[i].way = max(0.0, spirit[i].way - 260.0)
+                spirit[i].stun = 70
+                if spirit[i].kind != 4 {
+                    peel(i)
+                }
+            }
+        }
+        tell(5, -1, 4, shaken)
+        return shaken
+    }
+    // A sign reaches the nearest spirits that show it, three at most.
+    var hits = 0
+    for i in 0..HOST {
+        struck[i] = false
+    }
+    repeat charm[2] > 0 ? 5 : 3 {
+        var near = -1
+        for i in 0..HOST {
+            if spirit[i].alive && !struck[i] && shows(i) == sign &&
+                (near < 0 || spirit[i].way > spirit[near].way) {
+                near = i
+            }
+        }
+        if near >= 0 {
+            struck[near] = true
+            hits += 1
+        }
+    }
+    if hits == 0 {
+        combo = 0
+        tell(3, -1, sign, 0)
+        return 0
+    }
+    combo += 1
+    bestHit = max(bestHit, hits)
+    let pay = hits * hits * 10 + min(10, combo) * 2
+    fame += pay
+    tell(1, -1, sign, pay)
+    for i in 0..HOST {
+        if struck[i] {
+            spirit[i].way = max(0.0, spirit[i].way -
+                    (spirit[i].kind == 4 ? 40.0 : 12.0))
+            tell(1, i, sign, 0)
+            peel(i)
+            // The echo charm takes a second sign of the same kind.
+            if charm[3] > 0 && spirit[i].alive && spirit[i].left > 0 &&
+                (spirit[i].chain & 3) == sign {
+                peel(i)
+            }
+        }
+    }
+    return hits
+}
+
+pub fn nightStep() -> int {
+    guard phase == 0 else {
+        return phase
+    }
+    nightAge += 1
+    nextIn -= 1
+    var walking = 0
+    for i in 0..HOST {
+        if phase == 0 && spirit[i].alive {
+            walking += 1
+            if spirit[i].stun > 0 {
+                spirit[i].stun -= 1
+            } else {
+                spirit[i].way += spirit[i].pace
+            }
+            if spirit[i].way >= 1000.0 {
+                spirit[i].alive = false
+                life = max(0, life - (spirit[i].kind == 4 ? 2 : 1))
+                combo = 0
+                tell(4, i, spirit[i].kind, 0)
+                if life == 0 {
+                    phase = 2
+                    tell(7, -1, 0, 0)
+                }
+            }
+        }
+    }
+    if phase == 0 && toCome > 0 && (nextIn <= 0 || (walking == 0 && nextIn < 140)) {
+        spawn()
+        nextIn = max(12, 146 - 15 * wave) + deal(34)
+    } else if phase == 0 && toCome == 0 && walking == 0 {
+        phase = 1
+        waves += 1
+        let pay = 40 * wave + 10 * life
+        fame += pay
+        tell(6, -1, wave, pay)
+        offerCharms()
+    }
+    return phase
+}
+
+// 0 a heart, 1 slow mist, 2 wide hand, 3 echo, 4 deep breath, 5 lantern,
+// 6 fame, 7 full breath.
+pub fn charmFits(kind: int) -> bool = match kind {
+    0 => life < 6,
+    6 => true,
+    7 => breath < breathFull(),
+    _ => charm[kind] == 0
+}
+
+fn offerCharms() {
+    moon.seed(max(1, (nightNo ^ (wave * 49979687 + 11)) & 1073741823))
+    var k = deal(CHARMS)
+    for i in 0..3 {
+        repeat CHARMS {
+            if !charmFits(k) || (i > 0 && tray[0] == k) || (i > 1 && tray[1] == k) {
+                k = (k + 1) % CHARMS
+            }
+        }
+        tray[i] = k
+        k = (k + 1 + deal(CHARMS - 1)) % CHARMS
+    }
+}
+
+pub fn takeCharm(slot: int) -> bool {
+    guard phase == 1 && slot >= 0 && slot < 3 else {
+        return false
+    }
+    let kind = tray[slot]
+    if kind == 0 {
+        life += 1
+    } else if kind == 6 {
+        fame += 150
+    } else if kind == 7 {
+        breath = breathFull()
+    } else {
+        charm[kind] = 1
+    }
+    openWave(wave + 1)
+    return true
+}
+
+test "one sign strikes the near spirits that show it" {
+    nightStart(7, 1)
+    for i in 0..3 {
+        spirit[i].alive = true
+        spirit[i].kind = 0
+        spirit[i].left = 2
+        spirit[i].chain = i == 2 ? 1 : 4
+        spirit[i].way = 100.0
+        spirit[i].pace = 1.0
+    }
+    assert strike(0) == 2
+    assert spirit[0].left == 1 && spirit[2].left == 2
+    assert strike(1) == 3
+    assert !spirit[0].alive && !spirit[1].alive && spirit[2].alive
+    assert strike(3) == 0 && combo == 0
+}

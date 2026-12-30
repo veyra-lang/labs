@@ -1,9 +1,14 @@
 import { download } from '../paint.mjs'
+import { calm } from '../juice.mjs'
+import { currents, paintBoard, route } from './board.mjs'
 import { scope } from './scope.mjs'
+import { liveWire } from './live.mjs'
 import { queues, restore, slots, snapshot, valueChanges } from './data.mjs'
 
 export default function make(app) {
   document.body.classList.add('circuit')
+  const live = liveWire(app)
+  if (live) return live
   const { a, e, $, extra, get } = app
   const cases = queues(app)
   let index = 0,
@@ -17,6 +22,7 @@ export default function make(app) {
       <select id="pattern"></select>
       <div class="bus-title"><strong id="bus-goal"></strong><small id="bus-caption"></small></div>
       <output id="delivered"></output>
+      <a id="liveCall" href="?rush=1">Live wire</a>
     </div>
     <div id="instrument">
       <div id="glass">
@@ -305,7 +311,29 @@ export default function make(app) {
     download(JSON.stringify(shot(), null, 2) + '\n', 'shared-wire.json', 'application/json')
   $('export').onclick = () => download(valueChanges(a, unit), 'shared-wire.vcd', 'text/plain')
   initLabels()
+  let bench = null,
+    lines = []
+  function back() {
+    const { w, h, ratio, scale } = app
+    bench = document.createElement('canvas')
+    bench.width = Math.max(1, Math.round(w * ratio * scale))
+    bench.height = Math.max(1, Math.round(h * ratio * scale))
+    const b = bench.getContext('2d')
+    b.setTransform(ratio * scale, 0, 0, ratio * scale, 0, 0)
+    lines = route(w, h, 41, 46)
+    paintBoard(b, w, h, lines, { seed: 41, parts: 9 })
+  }
   return {
+    // The board works behind the instrument and the scope keeps sweeping.
+    draw(t) {
+      if (!bench) back()
+      app.g.drawImage(bench, 0, 0, app.w, app.h)
+      currents(app.g, lines, calm() ? 0 : t, get('broken') ? 0.35 : 1)
+      paint.sweep(t)
+    },
+    resize() {
+      bench = null
+    },
     reset() {
       remember(shot())
       startCase(get('scenario'))

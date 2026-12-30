@@ -980,3 +980,524 @@ fn pilotBook(n: int) {
         soundings(8, 295504)
     }
 }
+
+// The storm watch. Several ships call at once. Hold a carrier and each second
+// brings a bearing. Two lines are a guess, three are a fix. Boats need time and
+// so do the ships.
+const CALLS = 8
+const NEWS = 24
+const BOATS = 4
+
+// state: 0 none, 1 calling, 2 a boat is alongside, 3 gone.
+// kind: 0 trawler, 1 ferry, 2 yacht with a weak set, 3 an echo.
+field wreck[CALLS] {
+    x: real, y: real, vx: real, vy: real, khz: real, stage: int, kind: int,
+    crew: int, left: int, full: int, heard: int, lines: int,
+    a0: real, a1: real, a2: real, sureness: real, age: int
+}
+// stage: 0 in port, 1 on the way, 2 follows a flare, 3 alongside, 4 returning.
+field boat[BOATS] {
+    x: real, y: real, tx: real, ty: real, stage: int, target: int, hold: int,
+    full: bool
+}
+// what: 1 new call, 2 bearing, 3 fix, 4 echo found out, 5 boat sent,
+// 6 rescue, 7 nothing there, 8 flare seen, 9 ship lost, 10 hour over,
+// 11 watch over, 12 lightning, 13 boat in port.
+field news[NEWS] { what: int, who: int, value: int, x: real, y: real }
+
+rng gale = xorshift32(1)
+
+buffer aid = [0, 0, 0, 0, 0, 0, 0, 0]
+buffer shelf = [0, 0, 0]
+
+state stormNo = 1
+state hour = 1
+state hours = 0
+state phase = 0
+state toCall = 0
+state nextCall = 0
+state fleet = 2
+state souls = 0
+state fame = 0
+state losses = 0
+state newsCount = 0
+state crackle = 0
+state nextFlash = 0
+state tuned = -1
+state echoes = 0
+state stormAge = 0
+
+fn toss(n: int) -> int = (gale.next() >>> 1) % n
+
+fn report2(what: int, who: int, value: int, x: real, y: real) {
+    let k = newsCount % NEWS
+    news[k].what = what
+    news[k].who = who
+    news[k].value = value
+    news[k].x = x
+    news[k].y = y
+    newsCount += 1
+}
+
+fn dry(x: real, y: real, cx: real, cy: real, w: real, h: real) -> bool =
+    sqr((x - cx) / w) + sqr((y - cy) / h) < 1.3
+
+// Open water, away from the painted coast and the edge of the chart.
+pub fn wet(x: real, y: real) -> bool {
+    if x < .09 || x > .91 || y < .09 || y > .91 {
+        return false
+    }
+    return !dry(x, y, .03, .224, .27, .27) && !dry(x, y, .9, .882, .27, .23) &&
+        !dry(x, y, .566, .028, .23, .19) && !dry(x, y, .18, .92, .2, .19) &&
+        !dry(x, y, .928, .16, .14, .13) && !dry(x, y, .208, .75, .08, .08) &&
+        !dry(x, y, .676, .31, .06, .06) &&
+        sqr(x - HARBOUR_X) + sqr(y - HARBOUR_Y) > .03
+}
+
+fn startHour() {
+    gale.seed(max(1, (stormNo ^ (hour * 7368787 + 19)) & 1073741823))
+    phase = 0
+    toCall = min(16, 2 + hour + hour / 2)
+    nextCall = 50
+    crackle = 0
+    nextFlash = 300 + toss(300)
+    tuned = -1
+    for i in 0..CALLS {
+        wreck[i].stage = 0
+    }
+}
+
+pub fn stormStart(number: int, first: int) {
+    init(0)
+    stormNo = max(1, number)
+    hour = clamp(first, 1, 30)
+    hours, stormAge = 0, 0
+    fleet = 2
+    souls, fame = 0, 0
+    losses, echoes = 0, 0
+    newsCount = 0
+    khz = 600.0
+    for i in 0..8 {
+        aid[i] = 0
+    }
+    each b in boat {
+        b.x = HARBOUR_X
+        b.y = HARBOUR_Y
+        b.tx = HARBOUR_X
+        b.ty = HARBOUR_Y
+        b.stage = 0
+        b.target = -1
+        b.hold = 0
+        b.full = false
+    }
+    startHour()
+}
+
+fn towards(i: int, x: real, y: real) -> real =
+    atan2(x - station[i].x, station[i].y - y)
+
+// Lines follow the ship while somebody listens. Before the third one they are
+// a few degrees off.
+fn aimLines(k: int) {
+    let doubt = wreck[k].lines >= 3 ? .0 : wreck[k].sureness
+    let far = wreck[k].kind == 3 ? .34 : .0
+    wreck[k].a0 = towards(0, wreck[k].x, wreck[k].y) + doubt
+    wreck[k].a1 = towards(1, wreck[k].x, wreck[k].y) - doubt * .8
+    wreck[k].a2 = towards(2, wreck[k].x, wreck[k].y) + far
+}
+
+fn openCall() -> bool {
+    var k = -1
+    for i in 0..CALLS {
+        if k < 0 && wreck[i].stage == 0 {
+            k = i
+        }
+    }
+    if k < 0 {
+        return false
+    }
+    // Draw the same numbers for every call, so a daily storm never forks.
+    let roll = toss(100)
+    let turn = real(toss(628)) * .01
+    let place = toss(1000)
+    let pitch = toss(1000)
+    let lean = real(toss(200) - 100) * .00036
+    let more = toss(10)
+    var x = .5
+    var y = .5
+    var found = false
+    for i in 0..60 {
+        let n = (place + i * 137) % 1000
+        let tx = .1 + .8 * real(n % 40) / 39.0
+        let ty = .1 + .8 * real(n / 40) / 24.0
+        if !found && wet(tx, ty) {
+            var free = true
+            each w in wreck {
+                if w.stage == 1 && sqr(w.x - tx) + sqr(w.y - ty) < .012 {
+                    free = false
+                }
+            }
+            if free {
+                x, y = tx, ty
+                found = true
+            }
+        }
+    }
+    var f = 420.0 + real(pitch) * .36
+    repeat 14 {
+        each w in wreck {
+            if w.stage == 1 && abs(w.khz - f) < 26.0 {
+                f = f + 27.0
+                if f > 785.0 {
+                    f = 415.0
+                }
+            }
+        }
+    }
+    let kind = hour < 2 ? 0 : hour < 3 ? (roll < 35 ? 1 : 0) : roll < 44 ?
+        0 : roll < 66 ? 1 : roll < 85 ? 2 : 3
+    wreck[k].x = x
+    wreck[k].y = y
+    let push = min(.0052, .0011 + .0004 * real(hour)) / (1.0 + real(aid[5])) / 60.0
+    wreck[k].vx = cos(turn) * push
+    wreck[k].vy = sin(turn) * push
+    wreck[k].khz = round(f)
+    wreck[k].kind = kind
+    wreck[k].crew = match kind {
+        0 => 5 + more / 2,
+        1 => 24 + more * 2,
+        2 => 2 + more / 5,
+        _ => 0
+    }
+    let base = match kind { 0 => 32, 1 => 28, 2 => 33, _ => 24 }
+    let seconds = max(12, base - hour * 5 / 4)
+    wreck[k].full = seconds * 60 * (20 + 3 * aid[4]) / 20
+    wreck[k].left = wreck[k].full
+    wreck[k].heard = 0
+    wreck[k].lines = 0
+    wreck[k].age = 0
+    wreck[k].sureness = lean < .0 ? lean - .022 : lean + .022
+    wreck[k].stage = 1
+    report2(1, k, kind, x, y)
+    return true
+}
+
+pub fn earWidth() -> real = 3.0 + 1.6 * real(aid[2])
+
+pub fn heardFor(lines: int) -> int = match lines { 0 => 36, 1 => 92, _ => 170 }
+
+fn listen() {
+    tuned = -1
+    var near = earWidth() + .01
+    for i in 0..CALLS {
+        if wreck[i].stage == 1 && abs(wreck[i].khz - khz) < near {
+            near = abs(wreck[i].khz - khz)
+            tuned = i
+        }
+    }
+    if tuned < 0 || crackle > 0 {
+        return
+    }
+    let k = tuned
+    wreck[k].age = 0
+    // A weak set gives two steps of every three.
+    if wreck[k].kind == 2 && stormAge % 3 == 0 {
+        return
+    }
+    wreck[k].heard += 1 + int(aid[2] > 0 && stormAge % 3 < aid[2])
+    if wreck[k].lines < 3 && wreck[k].heard >= heardFor(wreck[k].lines) {
+        wreck[k].lines += 1
+        report2(wreck[k].lines == 3 ? 3 : 2, k, wreck[k].lines, wreck[k].x, wreck[k].y)
+    }
+    aimLines(k)
+    // The third line of an echo misses the crossing.
+    if wreck[k].kind == 3 && wreck[k].lines == 3 && wreck[k].heard >= 200 {
+        wreck[k].stage = 0
+        echoes += 1
+        fame += 40
+        report2(4, k, 40, wreck[k].x, wreck[k].y)
+        tuned = -1
+    }
+}
+
+pub fn boatPace() -> real = (.066 + .01 * real(aid[1])) / 60.0
+
+pub fn flareRange() -> real = .10 + .045 * real(aid[3])
+
+pub fn freeBoats() -> int {
+    var n = 0
+    for i in 0..fleet {
+        if boat[i].stage == 0 || (boat[i].stage == 4 && !boat[i].full) {
+            n += 1
+        }
+    }
+    return n
+}
+
+pub fn launch(x: real, y: real) -> int {
+    guard phase == 0 && x >= .0 && x <= 1.0 && y >= .0 && y <= 1.0 else {
+        return -1
+    }
+    var best = -1
+    var near = 9.0
+    for i in 0..fleet {
+        let d = sqr(boat[i].x - x) + sqr(boat[i].y - y)
+        if (boat[i].stage == 0 || (boat[i].stage == 4 && !boat[i].full)) && d < near {
+            near = d
+            best = i
+        }
+    }
+    if best < 0 {
+        return -1
+    }
+    boat[best].tx = x
+    boat[best].ty = y
+    boat[best].stage = 1
+    boat[best].target = -1
+    report2(5, best, 0, x, y)
+    return best
+}
+
+fn sail(i: int, pace2: real) -> bool {
+    let dx = boat[i].tx - boat[i].x
+    let dy = boat[i].ty - boat[i].y
+    let d = sqrt(dx * dx + dy * dy)
+    if d <= pace2 {
+        boat[i].x = boat[i].tx
+        boat[i].y = boat[i].ty
+        return true
+    }
+    boat[i].x += dx / d * pace2
+    boat[i].y += dy / d * pace2
+    return false
+}
+
+fn nearestCall(x: real, y: real, reach2: real) -> int {
+    var best = -1
+    var near = reach2 * reach2
+    for i in 0..CALLS {
+        let d = sqr(wreck[i].x - x) + sqr(wreck[i].y - y)
+        if wreck[i].stage == 1 && wreck[i].kind != 3 && d < near {
+            near = d
+            best = i
+        }
+    }
+    return best
+}
+
+fn goHome(i: int) {
+    boat[i].stage = 4
+    boat[i].target = -1
+    boat[i].tx = HARBOUR_X
+    boat[i].ty = HARBOUR_Y
+}
+
+fn moveBoat(i: int) {
+    let stage = boat[i].stage
+    if stage == 1 || stage == 2 {
+        if stage == 2 {
+            let k = boat[i].target
+            if wreck[k].stage != 1 {
+                goHome(i)
+                return
+            }
+            boat[i].tx = wreck[k].x
+            boat[i].ty = wreck[k].y
+        }
+        let there = sail(i, boatPace() * (stage == 2 ? .8 : 1.0))
+        let close = nearestCall(boat[i].x, boat[i].y, .034)
+        if close >= 0 {
+            boat[i].stage = 3
+            boat[i].target = close
+            boat[i].hold = 60
+            wreck[close].stage = 2
+            return
+        }
+        if there {
+            let seen = nearestCall(boat[i].x, boat[i].y, flareRange())
+            if seen >= 0 {
+                boat[i].stage = 2
+                boat[i].target = seen
+                report2(8, i, seen, boat[i].x, boat[i].y)
+            } else {
+                report2(7, i, 0, boat[i].x, boat[i].y)
+                goHome(i)
+            }
+        }
+    } else if stage == 3 {
+        boat[i].hold -= 1
+        if boat[i].hold <= 0 {
+            let k = boat[i].target
+            let pay = wreck[k].crew * 10 + 50 + wreck[k].left / 12
+            souls += wreck[k].crew
+            fame += pay
+            wreck[k].stage = 0
+            report2(6, k, pay, wreck[k].x, wreck[k].y)
+            boat[i].full = true
+            goHome(i)
+        }
+    } else if stage == 4 && sail(i, boatPace() * 1.25) {
+        boat[i].stage = 0
+        boat[i].full = false
+        report2(13, i, 0, HARBOUR_X, HARBOUR_Y)
+    }
+}
+
+fn aidFits(k: int) -> bool = match k {
+    0 => fleet < BOATS,
+    1 => aid[1] < 4,
+    2 => aid[2] < 2,
+    3 => aid[3] < 2,
+    4 => aid[4] < 3,
+    5 => aid[5] < 2,
+    _ => losses > 0
+}
+
+fn stock() {
+    gale.seed(max(1, (stormNo ^ (hour * 1299709 + 5)) & 1073741823))
+    for i in 0..3 {
+        var k = toss(7)
+        repeat 14 {
+            if !aidFits(k) || (i > 0 && shelf[0] == k) || (i > 1 && shelf[1] == k) {
+                k = (k + 1) % 7
+            }
+        }
+        // Nothing left to repair: the town sends its thanks instead.
+        shelf[i] = aidFits(k) ? k : 7
+    }
+}
+
+pub fn takeAid(slot: int) -> bool {
+    guard phase == 1 && slot >= 0 && slot < 3 else {
+        return false
+    }
+    let k = shelf[slot]
+    aid[k] += 1
+    if k == 0 {
+        boat[fleet].x = HARBOUR_X
+        boat[fleet].y = HARBOUR_Y
+        boat[fleet].stage = 0
+        boat[fleet].full = false
+        fleet += 1
+    }
+    if k == 6 {
+        losses -= 1
+    }
+    if k == 7 {
+        fame += 200
+    }
+    hour += 1
+    startHour()
+    return true
+}
+
+pub fn dialTo(freq: real) {
+    khz = clamp(freq, 400.0, 800.0)
+}
+
+pub fn stormStep() -> int {
+    guard phase == 0 else {
+        return phase
+    }
+    stormAge += 1
+    if crackle > 0 {
+        crackle -= 1
+    }
+    nextFlash -= 1
+    if nextFlash <= 0 {
+        crackle = 34 + min(50, hour * 5)
+        nextFlash = max(210, 620 - hour * 30) + toss(260)
+        report2(12, 0, crackle, real(toss(100)) * .01, .0)
+    }
+    nextCall -= 1
+    if toCall > 0 && nextCall <= 0 && openCall() {
+        toCall -= 1
+        nextCall = max(110, 440 - hour * 30)
+    }
+    listen()
+    var calling = 0
+    each w in wreck {
+        if w.stage != 1 && w.stage != 2 {
+            continue
+        }
+        calling += 1
+        w.age += 1
+        if w.stage == 2 {
+            continue
+        }
+        let nx = w.x + w.vx
+        let ny = w.y + w.vy
+        if wet(nx, ny) {
+            w.x = nx
+            w.y = ny
+        } else {
+            w.vx = -w.vx
+            w.vy = -w.vy
+        }
+        w.left -= 1
+        if w.left <= 0 {
+            w.stage = 0
+            calling -= 1
+            // An echo fades and nobody is lost.
+            if w.kind != 3 {
+                losses += 1
+                report2(9, w.index, w.crew, w.x, w.y)
+            }
+        }
+    }
+    for i in 0..fleet {
+        moveBoat(i)
+    }
+    if losses >= 3 {
+        phase = 2
+        report2(11, 0, 0, .0, .0)
+    } else if toCall == 0 && calling == 0 {
+        let pay = 100 + hour * 25
+        fame += pay
+        hours += 1
+        stock()
+        phase = 1
+        report2(10, 0, pay, .0, .0)
+        // Boats rest between two hours.
+        each b in boat {
+            b.x = HARBOUR_X
+            b.y = HARBOUR_Y
+            b.stage = 0
+            b.target = -1
+            b.full = false
+        }
+    }
+    return phase
+}
+
+test "holding a carrier brings three bearings and a boat brings the crew" {
+    stormStart(9, 1)
+    repeat 60 {
+        stormStep()
+    }
+    assert wreck[0].stage == 1
+    dialTo(wreck[0].khz)
+    repeat 400 {
+        stormStep()
+    }
+    assert wreck[0].lines == 3
+    assert launch(wreck[0].x, wreck[0].y) == 0
+    assert freeBoats() == 1
+    repeat 1200 {
+        stormStep()
+    }
+    assert souls > 0 && fame > 0
+}
+
+test "a wrong place costs the trip and not the ship" {
+    stormStart(9, 1)
+    repeat 60 {
+        stormStep()
+    }
+    let far = wreck[0].x > .5 ? .2 : .8
+    launch(far, .5)
+    repeat 700 {
+        stormStep()
+    }
+    assert souls == 0 && losses == 0 && freeBoats() == 2
+}

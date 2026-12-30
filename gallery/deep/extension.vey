@@ -1,0 +1,347 @@
+// The night descent. A desk on the surface asks for one photograph at a time.
+// Air runs out, every filled order sends more, and a light that burns too long
+// brings the Watcher.
+const MEMO = 12
+
+// what: 1 order filled, 2 wrong picture, 3 Watcher near, 4 Watcher struck,
+// 5 Watcher photographed, 6 golden bell, 7 air gone, 8 Watcher left.
+field memo[MEMO] { what: int, value: int, extra: int }
+
+rng abyss = xorshift32(1)
+
+// Gear: 0 big tank, 1 red filter, 2 steady grip, 3 rebreather, 4 cage, 5 wide film.
+buffer gear = [0, 0, 0, 0, 0, 0]
+buffer kit = [0, 0, 0]
+
+state descent = 0
+state rung = 0
+state air = 0.0
+state airFull = 60.0
+state fame = 0
+state chain = 0
+state bestChain = 0
+state memos = 0
+state orderKind = 0
+state orderSpecies = 0
+state orderNeed = 0
+state orderAge = 0.0
+state alarm = 0.0
+state watcher = 0
+state watcherAge = 0.0
+state watcherFrom = 0.0
+state watcherSide = 1
+state watcherShot = false
+state golden = -1
+state goldenLeft = 0.0
+state descentNo = 1
+state current = 1.0
+state slim = 1.0
+state framed = 0
+state watched = 0
+state goldens = 0
+state portraits = 0
+
+fn dip(n: int) -> int = (abyss.next() >>> 1) % n
+
+fn openKit() {
+    abyss.seed(max(1, (descentNo ^ (rung * 1299709 + 77)) & 1073741823))
+    for i in 0..3 {
+        var k = dip(6)
+        // Three different pieces. The cage is only carried once.
+        repeat 12 {
+            if (i > 0 && kit[0] == k) || (i > 1 && kit[1] == k) ||
+                (k == 4 && gear[4] > 0) ||
+                gear[k] > 2 {
+                k = (k + 1) % 6
+            }
+        }
+        kit[i] = k
+    }
+    descent = 3
+}
+
+fn write(what: int, value: int, extra: int) {
+    let k = memos % MEMO
+    memo[k].what = what
+    memo[k].value = value
+    memo[k].extra = extra
+    memos += 1
+}
+
+// 0 portrait, 1 pair of one species, 2 a wave in the dark, 3 a close-up,
+// 4 a crowd.
+fn nextOrder() {
+    abyss.seed(max(1, (descentNo ^ (rung * 7368787 + 31)) & 1073741823))
+    let roll = dip(10)
+    var kind = rung < 2 ? 0 : roll < 3 ? 0 : roll < 5 ? 3 : roll < 7 ? 1 : roll <
+    9 ? 4 : 2
+    // Two waves in a row would leave nothing to look for.
+    if kind == 2 && (orderKind == 2 || rung < 4) {
+        kind = 4
+    }
+    let species = (orderSpecies + 1 + dip(2)) % 3
+    orderKind = kind
+    orderSpecies = rung == 0 ? 0 : kind == 1 || kind == 3 ? species : species
+    orderNeed = match kind {
+        0 => 55 + min(27, rung * 2) - gear[2] * 6,
+        1 => 2,
+        2 => 2 + min(1, rung / 12),
+        3 => 56 + min(18, rung),
+        _ => max(2, (slim < 1.0 ? 3 : 3 + min(1, rung / 8)) - gear[5])
+    }
+    orderAge = 0.0
+    // Once in a while a golden bell joins the shoal.
+    if golden < 0 && rung > 1 && dip(5) == 0 {
+        golden = 3 + dip(6)
+        goldenLeft = 22.0
+    }
+}
+
+pub fn descend(number: int) {
+    init()
+    descent = 1
+    descentNo = max(1, number)
+    rung = 0
+    airFull = 60.0
+    air = airFull
+    for i in 0..6 {
+        gear[i] = 0
+    }
+    fame = 0
+    chain = 0
+    bestChain = 0
+    memos = 0
+    alarm = 0.0
+    watcher = 0
+    watcherAge = 0.0
+    watcherShot = false
+    golden = -1
+    goldenLeft = 0.0
+    watched = 0
+    goldens = 0
+    portraits = 0
+    current = 1.0
+    abyss.seed(descentNo)
+    // Each descent finds the shoal in another place.
+    time = real(dip(600)) * .1
+    orderKind = 0
+    orderSpecies = 2
+    nextOrder()
+}
+
+pub fn inFrame(i: int) -> bool =
+    bell[i].seen && abs(bell[i].u) < .88 && abs(bell[i].v) < .84
+
+pub fn framedOf(kind: int) -> int {
+    var n = 0
+    for i in 0..9 {
+        if inFrame(i) && (kind < 0 || bell[i].species == kind) {
+            n += 1
+        }
+    }
+    return n
+}
+
+// Two of a kind count only near the middle and large enough to know.
+fn pairOf(kind: int) -> int {
+    var n = 0
+    for i in 0..9 {
+        if bell[i].seen && bell[i].species == kind && abs(bell[i].u) < .74 &&
+            abs(bell[i].v) < .72 && bell[i].size > .15 * slim {
+            n += 1
+        }
+    }
+    return n
+}
+
+// The best size and place of one animal of this kind, from 0 to 100.
+pub fn closeness(kind: int) -> int {
+    var best = 0
+    for i in 0..9 {
+        if inFrame(i) && bell[i].species == kind {
+            let centre = sat(1.0 - sqrt(sqr(bell[i].u) + sqr(bell[i].v)) * 1.1)
+            best = max(best, int(
+                    100.0 * sat(bell[i].size * (slim < 1.0 ? 1.65 : 1.15)) * (.4 +
+                            .6 * centre)))
+        }
+    }
+    return best
+}
+
+fn portrait(kind: int) -> int {
+    var best = 0
+    for i in 0..9 {
+        if inFrame(i) && bell[i].species == kind {
+            let p = i
+            let frame = sat(1.0 - sqrt(sqr(bell[p].u) + sqr(bell[p].v)) * .9)
+            let scale = sat(1.0 - abs(bell[p].size - .41) * 1.9)
+            let value = (frame * .5 + scale * .33 + (.5 + .5 * bell[p].pulse) *
+                    .17) * sat(1.0 - blur)
+            best = max(best, int(round(value * 100.0)))
+        }
+    }
+    return best
+}
+
+// What the order would say about this frame now.
+pub fn reading() -> int = match orderKind {
+    0 => portrait(orderSpecies),
+    1 => pairOf(orderSpecies),
+    2 => lamp ? 0 : illuminated,
+    3 => closeness(orderSpecies),
+    _ => framedOf(-1)
+}
+
+pub fn watcherAngle() -> real =
+    watcherFrom + real(watcherSide) * (watcherAge - 2.6) * .52
+
+pub fn watcherInFrame() -> bool =
+    watcher > 0 && watcherAge > .7 && abs(watcherAngle() - yaw) * zoom < .5
+
+pub fn descentStep(dt: real, aspect: real, focal: real) -> int {
+    guard descent == 1 else {
+        return descent
+    }
+    blur = max(.0, blur - dt * .5 * real(gear[2]))
+    current = 1.0 + min(1.1, real(rung) * .06)
+    // A tall screen holds less, so its pairs may be smaller.
+    slim = aspect < 1.0 ? .56 : 1.0
+    step(dt, aspect, focal)
+    // The current carries the shoal. It does not change breath or light.
+    time += dt * (current - 1.0)
+    orderAge += dt
+    air -= dt * (1.2 + real(rung) * .12) * (1.0 - .1 * real(gear[3]))
+    framed = framedOf(-1)
+    if golden >= 0 {
+        goldenLeft -= dt
+        if goldenLeft <= 0.0 {
+            golden = -1
+        }
+    }
+    if watcher == 0 {
+        alarm = sat(alarm + dt * (lamp ? (.036 + min(.05, real(rung) * .003)) /
+                    (1.0 + .6 * real(gear[1])) : -.085))
+        if alarm >= 1.0 {
+            watcher = 1
+            watcherAge = 0.0
+            watcherShot = false
+            watcherSide = dip(2) == 0 ? 1 : -1
+            watcherFrom = clamp(yaw, -.9, .9)
+            write(3, 0, watcherSide)
+        }
+    } else {
+        watcherAge += dt
+        // It strikes at a light. A dark diver is only passed by.
+        if watcher == 1 && watcherAge > 2.6 {
+            if lamp {
+                watcher = 2
+                // The cage takes the first blow.
+                if gear[4] > 0 {
+                    gear[4] = 0
+                } else {
+                    air -= 14.0
+                }
+                chain = 0
+                strobe(1.0)
+                lamp = false
+                write(4, 14, 0)
+            } else {
+                watcher = 3
+            }
+        }
+        if watcherAge > 6.4 {
+            write(8, 0, 0)
+            watcher = 0
+            alarm = 0.0
+        }
+    }
+    if air <= 0.0 {
+        air = 0.0
+        descent = 2
+        write(7, 0, 0)
+    }
+    return descent
+}
+
+// 0 not ready, 1 filled, 2 the Watcher, 3 a golden bell, -1 wrong picture.
+pub fn takePicture() -> int {
+    guard descent == 1 && cooldown <= 0.0 && scattering <= 0.0 else {
+        return 0
+    }
+    cooldown = .55
+    shots += 1
+    if watcherInFrame() && !watcherShot && watcher != 2 {
+        watcherShot = true
+        watched += 1
+        air = min(airFull, air + 10.0)
+        fame += 250
+        write(5, 250, 0)
+        return 2
+    }
+    if golden >= 0 && inFrame(golden) && abs(bell[golden].u) < .5 &&
+        abs(bell[golden].v) < .5 {
+        golden = -1
+        goldens += 1
+        air = min(airFull, air + 12.0)
+        fame += 150
+        write(6, 150, 0)
+        return 3
+    }
+    let value = reading()
+    if value < orderNeed {
+        air -= 2.5
+        chain = 0
+        write(2, value, orderNeed)
+        return -1
+    }
+    // A better picture than asked and a quick answer both pay.
+    let over = orderKind == 0 || orderKind == 3 ? value - orderNeed :
+    (value - orderNeed) * 15
+    let quick = max(0, 100 - int(orderAge * 14.0))
+    chain += 1
+    bestChain = max(bestChain, chain)
+    let pay = 50 + over * 2 + quick + min(8, chain) * 10
+    fame += pay
+    rung += 1
+    portraits += 1
+    // A quick answer saves breath too.
+    let calm = clamp(8.0 - orderAge, .0, 6.0)
+    air = min(airFull, air + max(2.0, 9.0 - real(rung) * .3) + calm)
+    write(1, pay, value)
+    nextOrder()
+    if rung % 6 == 0 {
+        openKit()
+    }
+    return 1
+}
+
+pub fn takeGear(slot: int) -> bool {
+    guard descent == 3 && slot >= 0 && slot < 3 else {
+        return false
+    }
+    let k = kit[slot]
+    gear[k] += 1
+    if k == 0 {
+        airFull += 20.0
+        air += 20.0
+    }
+    nextOrder()
+    descent = 1
+    return true
+}
+
+test "a filled order goes deeper and a wrong picture costs air" {
+    descend(12)
+    descentStep(.01, 1.6, 2.0)
+    let before = air
+    orderNeed = 101
+    assert takePicture() == -1
+    assert air < before && rung == 0
+    cooldown = .0
+    orderNeed = 1
+    yaw = atan2(bell[0].x, -bell[0].z)
+    pitch = atan2(bell[0].y, 6.5)
+    descentStep(.01, 1.6, 2.0)
+    assert takePicture() == 1
+    assert rung == 1 && chain == 1
+}

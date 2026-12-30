@@ -54,6 +54,14 @@ pub fn settle(i: int) -> int {
         return 0
     }
     receipts = 1
+    if mode == NIGHT {
+        reward = 20 + min(230, night * 16 + takings / 60)
+        progress[0] += reward
+        progress[3] += player[i].pops
+        progress[5] += player[i].sweet
+        progress[7] = max(progress[7], topRelay)
+        return reward
+    }
     if bottler() {
         // Bonus records never replace the five-wave score. A player must
         // have worked a tap or struck the valve to earn the local reward.

@@ -921,3 +921,16 @@
   letter-spacing: 0;
   white-space: nowrap;
 }
+.radio.inRun #tools,
+.radio.inRun #extra {
+  display: none;
+}
+.radio.inRun #canvas {
+  touch-action: none;
+}
+.radio #aidSheet {
+  --offer-line: #ffc96f;
+  --offer-page: #2a1d14;
+  --offer-card: #3d2b1e;
+  --offer-lit: #5a3f29;
+}
