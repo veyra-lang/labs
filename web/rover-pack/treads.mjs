@@ -107,7 +107,7 @@ export function treadLog(track, { limit = 400000 } = {}) {
     wet: new Uint8Array(2048),
     /** Rubber that the tire leaves on hard road. */
     rubber: new Uint8Array(2048),
-    /** 1: the rear wheel rolls over this stroke, so a repaint may leave it out. */
+    /** 1: a wheel behind should roll over this stroke. 2: it did, so a repaint may leave it out. */
     under: new Uint8Array(2048),
     longest: 0.1,
     pens: [],
@@ -190,7 +190,7 @@ export function treadLog(track, { limit = 400000 } = {}) {
       const many = car.wheels?.length ?? 6
       for (let w = 0; w < many; w++) {
         const k = c * WHEELS + w
-        const pen = (log.pens[k] ??= { on: false, s: 0, d: 0, phase: 0, dirt: 0, wet: 0 })
+        const pen = (log.pens[k] ??= pencil())
         const wheel = car.wheels?.[w]
         const load = wheel?.load ?? 1
         if (load < 0.036) {
@@ -232,8 +232,8 @@ export function treadLog(track, { limit = 400000 } = {}) {
             const dirt = soft ? 0 : pen.dirt
             const wet = surface === WET ? 0 : pen.wet
             // A clean tire that rolls over hard road leaves nothing.
-            if (soft || surface === ICE || rubber > 0.02 || dirt > 0.03 || wet > 0.03)
-              add({
+            if (soft || surface === ICE || rubber > 0.02 || dirt > 0.03 || wet > 0.03) {
+              const i = add({
                 tick,
                 s0: pen.s,
                 s1: pen.s + ds,
@@ -255,14 +255,50 @@ export function treadLog(track, { limit = 400000 } = {}) {
                   slip < 0.3 &&
                   Math.abs(0.57 * skew) + 0.16 * bend < 0.011,
               })
+              pen.run += run
+              if (w >= many - 2) covered(pen, i, ds)
+              else if (i >= 0 && log.under[i]) {
+                const rear = (log.pens[c * WHEELS + many - 2 + (w % 2)] ??= pencil())
+                if (rear.wait.push(i) > 40) rear.wait.shift()
+              }
+            } else pen.run = 0
             pen.phase = mod(pen.phase + run * (1 + slip), LOOP)
           }
         }
+        if (!pen.on) pen.run = 0
         pen.on = true
         pen.s = mod(s, length)
         pen.d = d
       }
     }
+  }
+
+  const pencil = () => ({
+    on: false,
+    s: 0,
+    d: 0,
+    phase: 0,
+    dirt: 0,
+    wet: 0,
+    run: 0, // metres without a gap
+    wait: [], // strokes of the wheels ahead that this one may roll over
+  })
+
+  /** Stroke i of a rear wheel hides what the wheels ahead of it drew in the same line. */
+  function covered(pen, i, ds) {
+    const { wait } = pen
+    if (ds <= 0) wait.length = 0
+    let keep = 0
+    for (const k of wait) {
+      const past = mod(log.s1[i] - log.s1[k] + length / 2, length) - length / 2
+      if (past < 0) wait[keep++] = k
+      else {
+        const d = log.d1[i] - ((log.d1[i] - log.d0[i]) * past) / ds
+        const whole = past + log.s1[k] - log.s0[k] <= pen.run
+        if (whole && Math.abs(d - log.d1[k]) < 0.012) log.under[k] = 2
+      }
+    }
+    wait.length = keep
   }
 
   /** How much of stroke i fresh snow has covered at a tick, 0 to 1. */
@@ -293,7 +329,7 @@ export function treadLog(track, { limit = 400000 } = {}) {
     let n = 0
     for (let k = lo; k <= hi; k++)
       for (let i = first[mod(k, bins)]; i >= 0 && i < end; i = log.next[i]) {
-        if (log.under[i] && log.tick[i] < fresh) continue
+        if (log.under[i] === 2 && log.tick[i] < fresh) continue
         if (n === list.length) list = grown(list, n * 2)
         list[n++] = i
       }

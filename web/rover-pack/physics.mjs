@@ -8,6 +8,8 @@
 import { rover } from './sim/rover.mjs'
 import { chassis } from './kinds.mjs'
 
+const WHEEL =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.4 10.5h17.2M12 13.5V21"/><circle cx="12" cy="12" r="1.6"/></svg>'
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a))
 
 /** Between two ways to stand, along the shortest turn. Writes yaw, pitch, roll. */
@@ -71,6 +73,32 @@ export function physics(host, pack) {
     // A kind of rover is a chassis: see kinds.mjs.
     const players = options.players.map(p => ({ ...p, chassis: p?.chassis ?? chassis(p) }))
     return rover(binary, track, { ...options, players })
+  }
+  // The assist turns the wheel a little and lets go of the gas. A small wheel beside
+  // the speed says so while it acts.
+  let aided = -1
+  pack.aid = (want, got) => {
+    if (Math.abs(got.steer - want.steer) > 0.07 || want.throttle - got.throttle > 0.07)
+      aided = performance.now()
+    return got
+  }
+  const hud = pack.hud
+  pack.hud = (race, base) => {
+    const update = hud(race, base)
+    const dial = host.ui.querySelector('.hud .dial > div')
+    if (!dial || race.watch) return update
+    const mark = document.createElement('i')
+    mark.className = 'aid'
+    mark.title = 'Assist'
+    mark.innerHTML = WHEEL
+    dial.append(mark)
+    let on = false
+    aided = -1
+    return (...all) => {
+      update(...all)
+      const now = aided > 0 && performance.now() - aided < 350
+      if (now !== on) mark.classList.toggle('on', (on = now))
+    }
   }
   pack.between = between
   pack.rescue = rescue

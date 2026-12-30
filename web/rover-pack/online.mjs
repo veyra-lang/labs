@@ -3,6 +3,7 @@
 //
 // net.mjs is the whole network without a page. Here it gets the parts of the
 // game, the name and rover of the player, and a place to keep the secret.
+import { build } from './course/build.mjs'
 import { arena } from './arena.mjs'
 import { network } from './net.mjs'
 
@@ -53,7 +54,7 @@ export function online(host, pack) {
       So: id => (pack.classic ?? host.classic)(id),
       wasm: host.wasm,
     },
-    build: plan => pack.buildCircuit(plan),
+    build,
   })
 
   let paint = null

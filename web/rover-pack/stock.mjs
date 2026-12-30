@@ -13,7 +13,7 @@ const TEXELS = 3 // for one slot
 const STRIDE = TEXELS * 4
 //                phone  laptop  best
 const REACH = [38, 60, 85] // metres
-const FACES = [13000, 34000, 60000] // triangles in the picture
+const FACES = [11000, 32000, 60000] // triangles in the picture
 const SHADE = [3000, 12000, 20000] // triangles in the shadow
 const SHADE_REACH = [7, 11, 16]
 
