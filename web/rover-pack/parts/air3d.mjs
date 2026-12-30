@@ -209,8 +209,11 @@ function saddle(f, s, hull) {
         [0, 0],
         [0.004, r * 0.55],
         [0.012, r * 0.86],
-        [0.027, 0.0005],
         [0.026, r],
+        [long - 0.026, r],
+        [long - 0.012, r * 0.86],
+        [long - 0.004, r * 0.55],
+        [long, 0],
       ],
       BOTTLE,
       22,
@@ -364,19 +367,21 @@ function duct(f, s, hull) {
 function ram(f, s) {
   const { hull, rear, back } = f.places
   const r = 0.0275
-  const x = s * (hull.w + r * 0.55)
+  const x = s * (hull.w + r * 0.72)
+  // The mouth stands off the body, so that all of it is open.
+  const out = s * (hull.w + r * 1.3)
   const y = hull.y1 + 0.016
   const z = hull.z0 + 0.03
   const lead = t => (t < 0.08 ? CHROME : t > 0.9 ? RUBBER : ALLOY)
   const tail = f.places.tail(y)
-  f.at(x, y, z, BACK, 0, 0, () => {
+  f.at(out, y, z, BACK, 0, 0, () => {
     f.lathe(
       [
         [0.03, r * 0.95],
-        [-0.012, r * 1.4],
-        [-0.018, r * 1.55],
-        [-0.016, r * 1.6],
-        [-0.012, r * 1.52],
+        [-0.012, r * 1.3],
+        [-0.018, r * 1.44],
+        [-0.016, r * 1.49],
+        [-0.012, r * 1.42],
         [0.02, r * 1.16],
         [0.05, r],
       ],
@@ -402,7 +407,8 @@ function ram(f, s) {
   })
   f.hose(
     [
-      [x, y, z + 0.04],
+      [out, y, z + 0.04],
+      [out, y, z + 0.06],
       [x, y, z + 0.2],
       [x, y - 0.002, hull.z1 - 0.2],
       [x, y - 0.012, tail - 0.06],
@@ -415,7 +421,7 @@ function ram(f, s) {
     14,
     6,
   )
-  for (const t of [0.18, 0.42, 0.66])
+  for (const t of [0.3, 0.5, 0.7])
     f.at(x, y, z + (tail - z) * t, BACK, 0, 0, () => f.hoop(0, r * 1.09, 0.01, 0.003, BLACK, 18))
 }
 // The big one: a ribbed case, three butterflies in a scoop, and a belt that runs.

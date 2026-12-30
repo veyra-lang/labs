@@ -217,7 +217,7 @@ export function blaze(T, Data, kit, { steps, say }) {
         light = 1.1 * (1 - t)
       }
       light *= FORCE[level]
-      jet.set({ long, wide, torn, start, light, x: s.lean[0], y: s.lean[1], time })
+      jet.set(long, torn, start, light, s.lean[0], s.lean[1], time, wide)
       if (eye && light > 0) {
         // Is the camera inside the flame?
         at.copy(eye)
@@ -333,25 +333,28 @@ export function blaze(T, Data, kit, { steps, say }) {
     }
   }
 
+  const ALONG = { lid: false }
+  const [spot, along] = [
+    [0, 0, 0],
+    [0, 0, 1],
+  ]
+  let dark = false
   function glowOnRoad(air, car, index, long, light) {
-    if (light < 0.01 || !live.length)
-      return air.road(index, [0, -99, 0], [0, 0, 1], 1, 1, [0, 0, 0], 0)
+    if (light < 0.01 || !live.length) {
+      // Once is enough: then this place stays dark.
+      if (!dark) air.road(index, spot, along, 1, 1, colours.road, 0)
+      dark = true
+      return
+    }
+    dark = false
     const n = live[0]
-    const reach = Math.max(0.25, long * n.r)
-    const a = heading({ lid: false }, 0, 0, 1)
-    const along = [a.x, a.y, a.z]
-    const p = place({ x: 0, y: 0, z: n.z, lid: false })
-    const span = reach * 1.35 + 0.8
+    heading(ALONG, 0, 0, 1).toArray(along)
+    at.set(0, 0, n.z).applyMatrix4(kit.body.matrixWorld)
+    const span = Math.max(0.25, long * n.r) * 1.35 + 0.8
     const mid = span / 2 - 0.02
-    const c = colours.body.map((v, k) => v * 0.8 + colours.root[k] * 0.05)
-    air.road(
-      index,
-      [p[0] + along[0] * mid, (car.y || 0) + 0.018 + along[1] * (mid + n.z), p[2] + along[2] * mid],
-      along,
-      1.7,
-      span,
-      c,
-      0.34 * light,
-    )
+    spot[0] = at.x + along[0] * mid
+    spot[1] = (car.y || 0) + 0.018 + along[1] * (mid + n.z)
+    spot[2] = at.z + along[2] * mid
+    air.road(index, spot, along, 1.7, span, colours.road, 0.34 * light)
   }
 }
