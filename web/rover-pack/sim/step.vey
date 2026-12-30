@@ -346,7 +346,7 @@ fn help(c: int, ground_: real) {
         return
     }
     body[c].recovery = 0.0
-    if body[c].gy < ground_ - 7.0 || body[c].off > 3.0 {
+    if body[c].gy < ground_ - 7.0 || body[c].off > (beyond == 2 ? 1.6 : 3.0) {
         place(c, body[c].safeS, body[c].safeD)
         return
     }

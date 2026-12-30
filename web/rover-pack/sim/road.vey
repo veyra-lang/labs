@@ -73,7 +73,7 @@ fn land(s: real, d: real) {
     if beyond == 2 {
         // The ground past the edge is gone.
         if abs(d) > mix(route[i].open, route[j].open, f) {
-            height -= 6.0
+            height -= 30.0
         }
     }
 }
