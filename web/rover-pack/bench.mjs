@@ -598,9 +598,12 @@ export function bench(host, pack) {
   function begin() {
     pack.pit.frame(({ tall, wide }) => {
       if (tall)
-        return page === 'repair' ? { x: 0.5, y: 0.3, zoom: 1 } : { x: 0.5, y: 0.27, zoom: 1 }
+        return page === 'upgrades'
+          ? { x: 0.5, y: 0.28, zoom: 0.78 }
+          : { x: 0.5, y: 0.26, zoom: 0.86 }
       // Tires and kinds of rovers stand in two rows, so the rover stands higher.
-      const rows = page === 'rover' || (page === 'upgrades' && last.group === 'tires')
+      const rows =
+        innerHeight > 520 && (page === 'rover' || (page === 'upgrades' && last.group === 'tires'))
       const low = page === 'upgrades' && last.group === 'body'
       return page === 'upgrades'
         ? { x: wide > 1.92 ? 0.455 : rows || low ? 0.48 : 0.47, y: rows ? 0.39 : 0.42, zoom: 0.88 }
