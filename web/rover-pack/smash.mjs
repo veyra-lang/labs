@@ -8,6 +8,7 @@ import { KINDS, autoProps, tidyProps } from './props.mjs'
 import { AWAKE, EVERY, GONE, yard } from './yard.mjs'
 import { stock } from './stock.mjs'
 import { flecks } from './flecks.mjs'
+import { blots } from './blots.mjs'
 import { tidy, wreck } from './wreck.mjs'
 import { FLIERS, dents, fitOf, sparesOf } from './damage.mjs'
 import { bangs } from './bangs.mjs'
@@ -206,6 +207,7 @@ export function smash(host, pack) {
     if (!view) return
     view.stock.dispose()
     view.flecks.dispose()
+    view.blots.dispose()
     for (const r of view.rovers) r.dispose()
   }
   const mount = pack.mount
@@ -222,6 +224,7 @@ export function smash(host, pack) {
       camera,
       stock: stock(host, scene, live.field, quality),
       flecks: flecks(host, scene, quality),
+      blots: blots(host, scene, live.field),
       scene,
       tones: stage.players.map(p => parseInt(host.paint[p.loadout.skin]?.slice(1) ?? 'ffffff', 16)),
       rovers: (stage.models ?? []).map((model, i) =>
@@ -472,6 +475,7 @@ export function smash(host, pack) {
     wearRovers(field, now.race?.harm, tick, fresh)
     view.camera.updateMatrixWorld()
     view.stock.update(field, view.camera, car, tick, time, fresh)
+    view.blots.update(field, fresh)
     fresh = false
   }
 }

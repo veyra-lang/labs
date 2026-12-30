@@ -595,8 +595,8 @@ function nails(m, x, y, z, r = 0.0045) {
 }
 function foliage(m, r, high, many, seed) {
   const roll = dice(seed)
-  m.ball(r * 0.74, LEAF, 0x27441a, { flat: high / r, lump: 0.05, look: [0.95, 0] })
-  if (!m.fine) many = Math.round(many * 0.42)
+  m.ball(r * 0.8, LEAF, 0x2c4a1d, { flat: high / r, lump: 0.05, look: [0.95, 0] })
+  many = Math.round(many * (m.fine ? 1.9 : 0.62))
   for (let k = 0; k < many; k++) {
     const y = 1 - (2 * (k + 0.5)) / many
     if (y < -0.75) continue
@@ -605,12 +605,12 @@ function foliage(m, r, high, many, seed) {
     const n = [Math.sin(a) * s, y, Math.cos(a) * s]
     const lift = 0.7 + roll() * 0.2
     const dir = [
-      n[0] + (roll() - 0.5) * 1.1,
-      n[1] + 0.35 + (roll() - 0.5) * 0.9,
-      n[2] + (roll() - 0.5) * 1.1,
+      n[0] * 0.6 + (roll() - 0.5) * 1.5,
+      n[1] * 0.6 + 0.25 + (roll() - 0.5) * 1.1,
+      n[2] * 0.6 + (roll() - 0.5) * 1.5,
     ]
     const at = [n[0] * r * lift, n[1] * high * lift, n[2] * r * lift]
-    const size = r * (0.36 + roll() * 0.2) * (m.fine ? 1 : 1.5)
+    const size = (0.048 + roll() * 0.032) * (m.fine ? 1 : 1.7)
     const green = GREENS[Math.floor(roll() * GREENS.length)]
     m.leaf(at, dir, size, green, 0.62 + 0.42 * clamp((y + 1) / 1.6))
   }
@@ -1051,17 +1051,31 @@ const MODELS = {
     m.put(HERE, [0, 0.9, 0], () => foliage(m, 0.27, 0.33, 150, 21))
   },
   spike(m) {
+    // White with frost at the foot, clear blue at the tip.
     m.lathe(
       [
-        [-0.18, 0.04],
-        [-0.1, 0.031],
-        [0.02, 0.022],
-        [0.12, 0.011],
-        [0.18, 0.002],
+        [-0.18, 0.052, 0xf4f9fc],
+        [-0.12, 0.041, 0xe6f2fa],
+        [-0.02, 0.03, 0xb4d9f2],
+        [0.1, 0.015, 0x8fc6ec],
+        [0.18, 0.002, 0xc9e8fb],
       ],
       PLAIN,
       0xbfe4fb,
-      { sides: 7, look: [0.08, 0.1, 0.16] },
+      { sides: 6, look: [0.1, 0.05, 0.05] },
+    )
+  },
+  shard(m) {
+    m.lathe(
+      [
+        [-0.09, 0.046, 0xf4f9fc],
+        [-0.05, 0.034, 0xdcedf8],
+        [0.03, 0.017, 0xa3d0ef],
+        [0.09, 0.002, 0xc9e8fb],
+      ],
+      PLAIN,
+      0xbfe4fb,
+      { sides: 5, look: [0.1, 0.05, 0.05] },
     )
   },
   snowL: m => m.ball(0.225, SNOW, 0xffffff, { lump: 0.02, look: [0.8, 0] }),
