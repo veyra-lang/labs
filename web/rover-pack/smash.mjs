@@ -324,6 +324,8 @@ export function smash(host, pack) {
     place.mass = mass
     place.late = late
     bang.play(what, speed, place)
+    // Motors and road step back for a moment, so that a hard hit is heard.
+    if (speed > 3 && place.far < 5) pack.sound.room?.(0.7, 0.15)
   }
   const CRISP = { wood: 'snap', card: 'card' }
   /** A hit of the yard. */

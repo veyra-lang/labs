@@ -323,10 +323,10 @@ function shell(T, mesh, fine) {
         const q =
           (lz * lz) / (h.long * h.long) +
           (lx * lx + ly * ly) / (h.wide * h.wide) +
-          (along * along) / 0.006
+          (along * along) / 0.013
         if (q > 1) continue
         const f = (1 - q) * (1 - q)
-        out.scrape = Math.max(out.scrape, h.t * Math.sqrt(f))
+        out.scrape = Math.max(out.scrape, h.t * Math.min(1, 1.7 * (1 - q)))
         const deep = 0.006 * h.t * f
         D[0] += h.nx * deep
         D[1] += h.ny * deep
@@ -388,20 +388,23 @@ function shell(T, mesh, fine) {
     const l = Math.hypot(nx, ny, nz) || 1
     const t = s[o + 6] / 100
     const kind = s[o + 7]
-    const wide = kind ? 0.028 + 0.05 * t : 0.075 + 0.15 * t
+    // Even a small mark can be seen from the camera behind the rover.
+    const show = Math.sqrt(t)
+    const wide = kind ? 0.034 + 0.05 * show : 0.07 + 0.155 * show
     return land({
       x: s[o],
-      y: s[o + 1],
+      // Walls touch the sill between the wheels. The paint above it shows the mark.
+      y: Math.max(s[o + 1], 0.29 + 0.07 * t),
       z: s[o + 2],
       nx: nx / l,
       ny: ny / l,
       nz: nz / l,
-      t: Math.sqrt(t),
+      t: kind ? 0.4 + 0.6 * show : show,
       kind,
       wide,
-      long: 0.12 + 0.16 * t,
-      deep: 0.01 + 0.062 * t,
-      far: kind ? 0.28 : wide * 1.9,
+      long: 0.13 + 0.25 * show,
+      deep: 0.008 + 0.066 * (0.5 * t + 0.5 * show),
+      far: kind ? 0.38 : wide * 1.9,
     })
   }
   let bent = null

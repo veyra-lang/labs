@@ -3,22 +3,23 @@
 // Scratches and bare metal. hurt.x = dent, hurt.y = scrape, hurt.z = crease.
 const BARE = `  float unbroken = 1.0;
   if(vHurt.x+vHurt.y+vHurt.z > 0.004) {
-    // Streaks run the way the rover drives. On the nose and the tail they run down.
-    vec2 way = abs(p.z) > 0.352 ? vec2(p.y+p.x*0.35,p.x) : cover || p.y > 0.585 ? vec2(p.z,p.x) : vec2(p.z+p.y*0.12,p.y);
+    // Streaks run the way the rover drives and on around the corners.
+    vec2 way = abs(p.z) > 0.352 ? vec2(p.x*0.8,p.y) : cover || p.y > 0.585 ? vec2(p.z,p.x) : vec2(p.z+p.y*0.12,p.y);
     float broad = texture2D(roadGrain,vec2(way.x*0.55,way.y*7.0)).a;
-    float thin = texture2D(roadGrain,vec2(way.x*0.9+0.31,way.y*26.0)).r;
+    float thin = texture2D(roadGrain,vec2(way.x*1.3+0.31,way.y*23.0)).a;
     float chips = texture2D(roadGrain,way*4.3+0.17).a;
-    float flakes2 = texture2D(roadGrain,way*11.0).r;
+    float flakes2 = texture2D(roadGrain,way*13.0).a;
     float streaks = broad*0.6+thin*0.55;
     // Rubbed: dull and dark. Then primer. Then metal.
-    float rub = smoothstep(0.05,0.6,vHurt.y)*smoothstep(0.28,0.62,streaks);
-    float primer = smoothstep(1.18-vHurt.y*0.85,1.24-vHurt.y*0.85,streaks+0.1);
-    float metal = smoothstep(1.3-vHurt.y*0.78,1.36-vHurt.y*0.78,streaks+0.1);
+    float rub = smoothstep(0.03,0.2,vHurt.y)*smoothstep(0.7,0.86,streaks+vHurt.y*0.62);
+    float primer = smoothstep(0.92,0.96,streaks+vHurt.y*0.5);
+    float metal = smoothstep(1.0,1.04,streaks+vHurt.y*0.5);
     float edge = vHurt.z*1.25+vHurt.x*0.3+(chips-0.5)*0.75+(flakes2-0.5)*0.3;
     primer = max(primer,smoothstep(0.42,0.47,edge));
     metal = max(metal,smoothstep(0.54,0.6,edge));
     if(region>2 || vFinish.z!=0.0) { primer = 0.0; metal *= 0.6; }
-    diffuseColor.rgb *= 1.0-0.34*rub-0.2*vHurt.x*(1.0-0.6*chips);
+    diffuseColor.rgb = mix(diffuseColor.rgb,diffuseColor.rgb*0.22+0.035,rub*0.74);
+    diffuseColor.rgb *= 1.0-0.2*vHurt.x*(1.0-0.6*chips);
     layerRoughness = mix(layerRoughness,0.72,rub*0.8);
     diffuseColor.rgb = mix(diffuseColor.rgb,vec3(0.36,0.37,0.365)*(0.75+0.5*thin),primer*0.94);
     diffuseColor.rgb = mix(diffuseColor.rgb,vec3(0.6,0.61,0.63)*(0.55+0.7*thin),metal);
