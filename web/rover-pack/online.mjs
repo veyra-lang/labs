@@ -87,7 +87,7 @@ export function online(host, pack) {
     quit: () => host.quit(),
     // Without the new simulation only the old races are possible.
     modern: () => pack.physics?.ready !== false,
-    offline: () => host.offline || navigator.onLine === false,
+    offline: () => host.offline() || navigator.onLine === false,
   })
   pack.arena = field
   pack.net = net
@@ -100,7 +100,7 @@ export function online(host, pack) {
       .catch(() => (paint = null))
   net.on(event => event.type === 'link' && net.state.link === 'on' && redraw())
 
-  if (host.offline) return
+  if (host.offline()) return // opened as a file
   // First the game, then the network.
   setTimeout(async () => {
     await pack.fuel?.()

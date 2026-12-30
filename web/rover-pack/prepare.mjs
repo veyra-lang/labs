@@ -4,20 +4,26 @@
  * Draw the whole circuit once, behind the loading screen: things behind the
  * camera, hidden parts, empty sets of sparks. Their shaders, buffers and
  * textures are then on the graphics card, and no first sight of a bend or a
- * first flame holds up a frame of the race.
+ * first flame holds up a frame of the race. One triangle of each mesh is enough
+ * for that, so the card has next to nothing to draw.
  */
 export function prepare(T, renderer, scene, camera, direct) {
   const was = []
+  const ranges = new Map()
   scene.traverse(o => {
     // Another number of lights would ask for other shaders.
     if (o.isLight) return
     const drawn = o.isMesh || o.isPoints || o.isLine || o.isSprite
-    if (o.visible && (!drawn || (!o.frustumCulled && o.count !== 0))) return
+    if (o.visible && !drawn) return
     was.push(o, o.visible, o.frustumCulled, o.count)
     o.visible = true
-    if (drawn) {
-      o.frustumCulled = false
-      if (o.count === 0) o.count = 1
+    if (!drawn) return
+    o.frustumCulled = false
+    if (o.isInstancedMesh) o.count = 1
+    const range = o.geometry?.drawRange
+    if (range && !ranges.has(range)) {
+      ranges.set(range, range.count)
+      range.count = Math.min(range.count, 3)
     }
   })
   const target = new T.Target(8, 8)
@@ -35,6 +41,7 @@ export function prepare(T, renderer, scene, camera, direct) {
     renderer.setScissorTest(false)
     renderer.setRenderTarget(null)
     target.dispose()
+    for (const [range, count] of ranges) range.count = count
     for (let i = 0; i < was.length; i += 4) {
       const o = was[i]
       o.visible = was[i + 1]

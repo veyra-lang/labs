@@ -40,6 +40,12 @@ export const places = [
 
   // ---- the renderer ----
   [
+    // Reading the reports of a shader waits for it, one by one. Only the lab needs them.
+    'speed: no reports of shaders outside the lab',
+    'this.debug={checkShaderErrors:!0,',
+    'this.debug={checkShaderErrors:!!globalThis.rally,',
+  ],
+  [
     'speed: remember the settings of a material for a kind of mesh',
     'be=ne.getParameters(I,Z.state,Se,H,Q,S.state.lightProbeGridArray),Pe=ne.getProgramCacheKey(be),',
     'MV=RP.perf.variant(I,ke,Se.length,H,Q,G,T),be=MV.settings??(MV.settings=ne.getParameters(I,Z.state,Se,H,Q,S.state.lightProbeGridArray)),Pe=MV.key??(MV.key=ne.getProgramCacheKey(be)),',

@@ -66,7 +66,17 @@ const WINDS = {
 }
 const steady = new Set(['organ', 'reed', 'fuzz', 'combo'])
 
-/** The list of sounds that a song needs, each { key, voice, m, v, take, seconds }. */
+/** Sounds of one player, the best for this key and force first. */
+const best = (all, m, v) =>
+  all.toSorted(
+    (a, b) => Math.abs(a.m - m) - Math.abs(b.m - m) || Math.abs(a.v - v) - Math.abs(b.v - v),
+  )
+
+/**
+ * The list of sounds that a song needs, each { who, voice, m, v, take, seconds, stage }.
+ * Stage 0 is enough for the menu, 1 for the grid, 2 for the first minute of a race, 3 is the rest.
+ * They come in this order.
+ */
 export function needs(song) {
   const used = {}
   const visit = (name, up) => {
@@ -116,7 +126,21 @@ export function needs(song) {
       for (const v of p.touch ?? [0.75]) list.push({ ...base, m, v, take: 0, seconds })
     }
   }
-  return list
+  for (const sound of list) sound.stage = 3
+  for (const [stage, names] of [
+    [2, song.forms.road.slice(0, 4)],
+    [1, song.forms.grid],
+    [0, song.forms.calm],
+  ])
+    for (const name of new Set(names))
+      for (let turn = 0; turn < 3; turn++)
+        for (const n of section(song, name, turn).bars.flat()) {
+          const own = list.filter(x => x.who === n.who)
+          const drum = song.players[n.who].drum
+          const some = drum ? own : best(own, n.m, n.v).slice(0, 1)
+          for (const x of some) x.stage = Math.min(x.stage, stage)
+        }
+  return list.sort((a, b) => a.stage - b.stage)
 }
 
 /**
@@ -165,12 +189,16 @@ export function band(context, destination, song, sounds, room) {
   }
 
   const bank = new Map()
-  for (const s of sounds) {
-    const b = context.createBuffer(1, s.data.length, rate)
-    b.copyToChannel(s.data, 0)
-    if (!bank.has(s.who)) bank.set(s.who, [])
-    bank.get(s.who).push({ m: s.m, v: s.v, buffer: b })
+  /** More sounds, as they come out of the studio. */
+  function add(more) {
+    for (const s of more) {
+      const b = context.createBuffer(1, s.data.length, rate)
+      b.copyToChannel(s.data, 0)
+      if (!bank.has(s.who)) bank.set(s.who, [])
+      bank.get(s.who).push({ m: s.m, v: s.v, buffer: b })
+    }
   }
+  add(sounds)
 
   const players = {}
   let sway = null
@@ -293,11 +321,9 @@ export function band(context, destination, song, sounds, room) {
       const hard = all.filter(x => (all.some(y => y.v !== x.v) ? x.v > 0.6 === note.v > 0.6 : true))
       pick = hard[++p.turn % hard.length]
     } else {
-      const order = all.toSorted(
-        (a, b) =>
-          Math.abs(a.m - m) - Math.abs(b.m - m) || Math.abs(a.v - note.v) - Math.abs(b.v - note.v),
-      )
+      const order = best(all, m, note.v)
       pick = order[0]
+      if (Math.abs(pick.m - m) > 5) return // its own sound is still in the studio
       if (p.last === pick.buffer && order[1] && Math.abs(order[1].m - m) <= 2.5) pick = order[1]
       p.last = pick.buffer
     }
@@ -366,6 +392,7 @@ export function band(context, destination, song, sounds, room) {
   }
   const parts = {}
   return {
+    add,
     play,
     hush,
     out,
