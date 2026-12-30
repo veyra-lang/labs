@@ -43,6 +43,10 @@ import { light } from './light.mjs'
 import { perf } from './perf.mjs'
 import { sound } from './sound.mjs'
 import { weather } from './weather.mjs'
+import { editor } from './editor.mjs'
+import { music as songs } from './music.mjs'
+import { drama } from './drama.mjs'
+import { types } from './types.mjs'
 
 // The game reads these before it makes the pack: circuit 51 is one of its circuits.
 export { WINTER, winter, SCOUT }
@@ -847,6 +851,10 @@ export function create(host) {
     perf,
     sound,
     weather,
+    editor,
+    songs,
+    drama,
+    types,
   ])
     area(host, pack)
   return pack
