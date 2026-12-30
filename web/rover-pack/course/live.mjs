@@ -369,8 +369,7 @@ export function live(race, track, options = {}) {
     }
 
   const extra = state.byteLength
-  return {
-    ...race,
+  const mine = {
     data: race.data,
     step,
     place,
@@ -398,6 +397,10 @@ export function live(race, track, options = {}) {
       return this
     },
   }
+  // Everything else stays what it is, also what the race works out anew on every look.
+  for (const [name, how] of Object.entries(Object.getOwnPropertyDescriptors(race)))
+    if (!(name in mine)) Object.defineProperty(mine, name, how)
+  return mine
 }
 
 /** The height of a moving road at t seconds, for pictures. */
