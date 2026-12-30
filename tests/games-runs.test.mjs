@@ -7,6 +7,7 @@ import { gallerySource } from '../tools/lib/gallery-source.mjs'
 import { dailySeed, firstDay } from '../gallery/passport.mjs'
 import { medalFor } from '../gallery/run.mjs'
 import { rankFor, reward, vespersMarks, windowSeed, clock } from '../gallery/glass/vespers.mjs'
+import { dailyGrades, haulMarks, lineMarks, riverSeed } from '../gallery/bridge/haul.mjs'
 import { shiftMarks, dailyMarks as floorMarks, dailyFloors } from '../gallery/maze/shift.mjs'
 import { position, dailyCount } from '../gallery/chess/rush.mjs'
 import { dailyHours, dailyMarks, expressMarks } from '../gallery/rail/night.mjs'
@@ -250,4 +251,51 @@ test('Backstage: the signal meter alone earns medals on the daily floors and the
   assert.ok(middle(slow) >= shiftMarks[0], 'slow ' + slow)
   assert.ok(middle(quick) >= shiftMarks[1], 'quick ' + quick)
   assert.ok(quick.at(-1) >= shiftMarks[2], 'best ' + quick.at(-1))
+})
+test('Paper Bridge: every drawn river can be crossed and thrift pays', () => {
+  const { e, get } = open('bridge')
+  let easy = 0
+  for (let day = 20817; day < 20831; day++) {
+    const seed = dailySeed('bridge', day)
+    let example = 0,
+      par = 0
+    dailyGrades.forEach((grade, i) => {
+      const least = e.thrift(riverSeed(seed, i), grade)
+      assert.ok(least > 0 && least <= get('charterCost'))
+      assert.ok(e.crowding() > 0.7, 'two letters overlap')
+      par += least
+      example += get('charterCost')
+    })
+    const marks = lineMarks(par)
+    assert.ok(example <= marks[0], 'the example earns a medal')
+    if (example <= marks[2]) easy++
+  }
+  assert.ok(easy < 9, 'the example wins gold on ' + easy + ' of 14 days')
+  for (let seed = 1; seed <= 6; seed++) {
+    const plain = e.haulRun(seed * 7717, 0),
+      thrifty = e.haulRun(seed * 7717, 1)
+    assert.ok(plain >= haulMarks[1], 'plain ' + plain)
+    assert.ok(thrifty >= haulMarks[2] && thrifty < 40, 'thrifty ' + thrifty)
+  }
+})
+test('Paper Bridge: a lost train and a replay leave the run intact', () => {
+  const { e, a, get } = open('bridge')
+  e.haulOpen(5)
+  assert.equal(get('haulTrains'), 3)
+  assert.ok(e.haulTest())
+  while (get('status') === 1) e.step()
+  assert.equal(e.haulSettle(), 2)
+  assert.equal(get('haulTrains'), 2)
+  const roll = get('haulRoll')
+  e.edit()
+  for (let i = 0; i < get('suggestions'); i++)
+    assert.ok(e.add(a['sketch.a'][i], a['sketch.b'][i], a['sketch.kind'][i]))
+  assert.ok(e.haulTest())
+  while (get('status') === 1) e.step()
+  const end = get('p2Tick'),
+    x = a['p2Point.x'][a.axle[0]]
+  assert.ok(e.haulSeek(40) && e.haulSeek(end))
+  assert.equal(a['p2Point.x'][a.axle[0]], x)
+  assert.equal(e.haulSettle(), 1)
+  assert.equal(get('haulRoll'), roll - get('charterCost'))
 })

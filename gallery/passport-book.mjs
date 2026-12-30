@@ -39,6 +39,8 @@ export const games = {
     tone: '#ffb35f',
     line: 'Fold paper until a train can cross.',
     campaign,
+    daily: 'Daily line',
+    rush: 'Mail run',
     glyph: 'M2 9h20M2 9v10M22 9v10M5 9c1 6 3 8 7 8s6-2 7-8M12 9v8M8.500 9v6.500M15.500 9v6.500',
   },
   islands: {
@@ -192,6 +194,7 @@ export const tasks = [
   moment('frost', 'tenwaves', 'Hold ten waves of the Long winter', { to: '?rush=1' }),
   moment('chess', 'eight', 'Solve eight in a row in Mate rush', { to: '?rush=1' }),
   moment('maze', 'thirdfloor', 'Clear floor 3 of the Night shift', { to: '?rush=1' }),
+  moment('bridge', 'sixrivers', 'Cross six rivers on one Mail run', { to: '?rush=1' }),
   moment('runes', 'pair', 'Win two duels', { event: 'won', times: 2 }),
   moment('silk', 'chain', 'Make 12 releases on cue in a row', { to: '?rush=1' }),
 ]

@@ -1,4 +1,5 @@
 import { enterCampaign } from '../campaign-map.mjs'
+import { runMode } from '../run.mjs'
 import { fieldBook } from './contracts.mjs'
 import { bindPhysics } from '../../packages/engine/physics/index.mjs'
 import { theatre } from './theatre.mjs'
@@ -14,7 +15,7 @@ const pressed = (node, value) => node.setAttribute('aria-pressed', String(value)
 
 export default function make(app) {
   document.body.classList.add('paperBridge')
-  if (enterCampaign(app)) return fieldBook(app)
+  if (runMode() || enterCampaign(app)) return fieldBook(app)
   const { $, e, get, a } = app
   const physics = bindPhysics(app.vm)
   const state = {
@@ -671,7 +672,7 @@ export default function make(app) {
     result: () => (get('status') === 3 ? ['won'] : get('status') === 2 ? ['lost'] : null),
     draw(time) {
       // A paused inspection does not need a full-rate scenic redraw.
-      if (!dirty && !state.rolling && time - lastPaint < 1 / 24) return
+      if (!dirty && !state.rolling && (stage.quiet || time - lastPaint < 1 / 31)) return
       stage.draw(time, state)
       lastPaint = time
       dirty = false

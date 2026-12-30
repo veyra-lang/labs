@@ -1161,3 +1161,22 @@
     min-height: 29px;
   }
 }
+.mailRun #contractHead #contractMap {
+  pointer-events: none;
+}
+.mailRun #trafficPlay {
+  min-width: 96px;
+}
+#mailGifts {
+  --offer-page: #14323b;
+  --offer-card: #1d444d;
+  --offer-lit: #28565f;
+  --offer-line: #ffc96f66;
+  --offer-title: #fff0c8;
+}
+#mailGifts h2 {
+  font: 700 27px/1.2 Title;
+}
+#paperNote small {
+  text-wrap: balance;
+}

@@ -3,6 +3,7 @@ import { instantiate } from '../../src/index.mjs'
 import { campaignBook } from '../campaign-map.mjs'
 import { theatre } from './theatre.mjs'
 import { strip } from './station.mjs'
+import { mailRun } from './haul.mjs'
 
 const districts = [
   'The mill stream',
@@ -127,13 +128,21 @@ export function fieldBook(app) {
  <p>Use A–P to join points, 1 or 2 to change material, Shift+H for a hint and Space to run or pause. Use the site name to open the map.</p>`
   guide.addEventListener('keydown', ev => ev.stopPropagation())
   document.body.append(guide)
-  const map = campaignBook(app, {
-    chapters: districts,
-    titles,
-    noun: 'Site',
-    stamps: 'bridges open',
-    open,
-  })
+  const line = mailRun(app)
+  const map =
+    line?.book ??
+    campaignBook(app, {
+      chapters: districts,
+      titles,
+      noun: 'Site',
+      stamps: 'bridges open',
+      open,
+    })
+  const site = () => (line ? line.again() : !!e.commission(map.current))
+  if (line) {
+    document.body.classList.add('mailRun')
+    line.open = () => open(0, null)
+  }
   const stage = theatre(app),
     tape = strip(app)
   const state = {
@@ -159,6 +168,7 @@ export function fieldBook(app) {
     before = null,
     previousDelay = 0,
     dirty = true,
+    painted = -1,
     last = ''
   const twin = () => !!get('paired')
   const status = () => get('status')
@@ -193,14 +203,17 @@ export function fieldBook(app) {
     resize()
   }
   function open(n, saved) {
-    if (!restoreDesign(vm, n, saved)) e.commission(n)
+    if (line) line.deal()
+    else if (!restoreDesign(vm, n, saved)) e.commission(n)
     history.length = 0
     previousDelay = Math.max(0, get('signalAt'))
     state.kind = get('valley') === 1 ? 2 : 1
     close = false
     sealed = false
-    $('contractMap').firstElementChild.textContent = map.label + ' ▾'
-    $('contractMap').lastElementChild.textContent = map.title
+    if (!line) {
+      $('contractMap').firstElementChild.textContent = map.label + ' ▾'
+      $('contractMap').lastElementChild.textContent = map.title
+    }
     restartEdit()
   }
   function resize() {
@@ -224,7 +237,7 @@ export function fieldBook(app) {
   }
   function undo() {
     if (!editing() || !history.length) return
-    restoreDesign(vm, map.current, history.pop())
+    restoreDesign(vm, map.current, history.pop(), site)
     changed()
   }
   function material(kind) {
@@ -266,15 +279,16 @@ export function fieldBook(app) {
     }
   }
   function edit() {
-    if (editing()) return
+    if (editing() || line?.over || (line && ok())) return
+    sealed = false
     const draft = before ?? sketch()
-    if (!restoreDesign(vm, map.current, draft)) e.commission(map.current)
+    if (!restoreDesign(vm, map.current, draft, site)) site()
     restartEdit()
   }
   function launch() {
     if (!editing()) return
     before = sketch()
-    if (!e.loadTest()) return
+    if (!(line ? line.test() : e.loadTest())) return
     clear()
     carry = 0
     state.rolling = true
@@ -302,7 +316,11 @@ export function fieldBook(app) {
     if (editing()) return
     state.rolling = false
     carry = 0
-    e.seek(Math.max(0, Math.min(get('recorded'), tick)))
+    const to = Math.max(0, Math.min(get('recorded'), tick))
+    if (line) {
+      line.hold()
+      line.seek(to)
+    } else e.seek(to)
     feedback = ''
     sync()
   }
@@ -411,6 +429,7 @@ export function fieldBook(app) {
     if (!editing()) return
     clear()
     const at = e.hint()
+    if (line && at >= 0) line.hint()
     const remove = j => {
       state.guide = { from: a['beam.a'][j], to: a['beam.b'][j], kind: 0, remove: true }
     }
@@ -480,6 +499,7 @@ export function fieldBook(app) {
   }
   function describe() {
     if (feedback) return feedback
+    if (line && editing() && !get('beams') && state.selected < 0) return line.opening
     if (editing()) {
       if (state.selected >= 0)
         return 'From ' + letter(state.selected) + '. Green to join, red to remove.'
@@ -514,15 +534,27 @@ export function fieldBook(app) {
       done = status() > 1
     if (done && !good && !broke) map.slip()
     broke = done && !good
+    if (line && done && !good && !sealed) {
+      sealed = true
+      feedback = damage[get('reason')] || (status() === 3 ? 'A strip tore.' : '')
+      feedback += ' ' + line.settle(false)
+    }
     if (good && !sealed) {
       map.finish()
+      if (line) feedback = line.settle(true)
       sealed = true
       state.wonAt = app.time
+    }
+    if (line) {
+      $('contractMap').firstElementChild.textContent = map.label
+      $('contractMap').lastElementChild.textContent = map.title
     }
     $('pegs').hidden = $('commissionBuild').hidden = !draft
     $('commissionReview').hidden = draft
     $('paperRoll').textContent = draft
-      ? 'Paper ' + (get('paper') - get('spent')) + ' / ' + get('paper')
+      ? line
+        ? line.paper
+        : 'Paper ' + (get('paper') - get('spent')) + ' / ' + get('paper')
       : 'Peak sag ' + get('peakSag').toFixed(3)
     $('paperNote').firstElementChild.textContent = draft
       ? pair
@@ -611,6 +643,7 @@ export function fieldBook(app) {
   }
   $('tick').oninput = () => inspect(+$('tick').value)
   function update(dt) {
+    if (line && !guide.open && !line.busy) line.tick(dt)
     if (map.shown || guide.open || !state.rolling) return
     carry += dt * 120 * rates[rate]
     const ticks = Math.floor(carry)
@@ -632,11 +665,17 @@ export function fieldBook(app) {
     update,
     resize,
     draw(t) {
-      if (!dirty && !state.rolling && !state.guide && t - state.wonAt > 2.5) return
+      const idle = !dirty && !state.rolling && t - state.wonAt > 2.5
+      if (idle && (stage.quiet || t - painted < 1 / 31)) return
       stage.draw(t, state)
+      painted = t
       dirty = false
     },
     reset() {
+      if (line) {
+        line.start()
+        return
+      }
       map.save(null)
       open(map.current, null)
     },
@@ -645,7 +684,7 @@ export function fieldBook(app) {
       dirty = true
     },
     key(code, ev) {
-      if (map.shown || guide.open) return
+      if (map.shown || guide.open || line?.busy) return
       if (code === 'Space') {
         if (ev.target.closest('button')) ev.target.click()
         else action()

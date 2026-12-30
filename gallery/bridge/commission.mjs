@@ -1,7 +1,7 @@
 const validMember = k => Number.isSafeInteger(k) && k >= 0 && k < 16
-export function restoreDesign(vm, id, draft) {
+export function restoreDesign(vm, id, draft, site = () => vm.exports.commission(id)) {
   const { exports: e } = vm
-  if (!e.commission(id)) return false
+  if (site() === false) return false
   if (!draft) return true
   if (
     !Array.isArray(draft.parts) ||

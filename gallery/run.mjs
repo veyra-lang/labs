@@ -179,6 +179,10 @@ export function runFrame(app, options) {
       return card.open
     },
     finish: show,
+    // Shows the last card again. It reports nothing.
+    reopen() {
+      if (last && !card.open) card.showModal()
+    },
     cancel() {
       clearTimeout(closing)
       if (card.open) card.close()

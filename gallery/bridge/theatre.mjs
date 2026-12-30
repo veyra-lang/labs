@@ -1,6 +1,7 @@
 import { circle, clamp, glow, line, mix, rect, shape, tau } from '../paint.mjs'
 import { valley } from './valley.mjs'
 import { train } from './train.mjs'
+import { breeze } from './breeze.mjs'
 
 const ink = '#1c3440',
   paper = '#fff6d8',
@@ -237,7 +238,8 @@ export function theatre(app) {
   function braces(running) {
     const u = layout.unit
     for (let i = 0; i < get('beams'); i++) {
-      const [a0, b0] = pair(i)
+      const [a0, end] = pair(i)
+      const b0 = running ? end : at(a0, end, wind.grow(i, app.time))
       const k = a['beam.joint'][i]
       const stress = running ? a['p2Link.stress'][k] : 0
       const cut = running && !a['p2Link.active'][k]
@@ -376,6 +378,13 @@ export function theatre(app) {
       g.restore()
     }
   }
+  const wind = breeze(app, {
+    get layout() {
+      return layout
+    },
+    pair,
+    point,
+  })
   function draw(clock, state) {
     if (!layout) return
     const { w, h, ratio, unit: u, level, maxPan, spans, cars } = layout
@@ -385,10 +394,14 @@ export function theatre(app) {
       ? clamp((a['p2Point.x'][a.axle[0]] + 0.48) / (spans + 0.81 + (cars * 2 - 1) * 0.63))
       : 0
     pan = maxPan * (1 - progress * 2)
+    // The valley keeps its own time. The trains follow the recording.
     const t = running ? tick / 120 : still ? 0 : clock
+    const breath = still ? 0 : clock
+    wind.frame(clock, state)
     g.save()
     g.setTransform(ratio, 0, 0, ratio, 0, 0)
-    world.paint(g, pan, t)
+    g.translate(wind.shake.x, wind.shake.y)
+    world.paint(g, pan, breath)
     g.lineJoin = 'round'
     g.lineCap = 'round'
     braces(running)
@@ -438,7 +451,7 @@ export function theatre(app) {
       }
     }
     if (!still && get('status') === 3 && clock - state.wonAt < 2.5) mission(clock - state.wonAt)
-    world.finish(g)
+    world.finish(g, breath)
     g.restore()
   }
   return {
@@ -447,6 +460,9 @@ export function theatre(app) {
     nearest,
     member,
     draw,
+    get quiet() {
+      return still && wind.quiet
+    },
     get layout() {
       return layout
     },
