@@ -138,6 +138,8 @@ export function smash(host, pack) {
     }
   }
   let bench = null // the rover in the garage
+  let worn = null // what it shows
+  let mending = -1e9
   const api = {
     /** Hear hits, blows and lost parts of the live race. Returns a function that stops it. */
     on: fn => (heard.add(fn), () => heard.delete(fn)),
@@ -153,6 +155,7 @@ export function smash(host, pack) {
     /** All is whole again: dents flatten in the picture of the garage. */
     repair() {
       keep(null)
+      mending = performance.now()
       bench?.heal()
     },
   }
@@ -160,7 +163,12 @@ export function smash(host, pack) {
   /** The garage built a rover. */
   pack.bench = (model, loadout, quality) => {
     bench = dents(host, model, { quality, hero: true, mounts: bodyOf(loadout) })
-    bench.wear(loadout.damage ?? bare)
+    const data = loadout.damage ?? bare
+    // Built anew in the middle of a repair: the dents still flatten before the eye.
+    const healing = !data && worn && performance.now() - mending < 600
+    bench.wear(healing ? worn : data)
+    if (healing) bench.heal()
+    else worn = data
   }
   const reward = pack.reward
   pack.reward = (race, car, base) => {
