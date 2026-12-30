@@ -60,7 +60,29 @@ export function plain(ctx, s, colour) {
   cover(ctx, s)
 }
 
-const SLANT = { slant: 0.12 }
+/**
+ * Where a number `h` high at `x` fits on the flat part of the side. Bodies with round
+ * corners say with `free` where that is. First it gets smaller, to 80 % at most, and
+ * keeps its inner edge; then it moves inwards.
+ */
+export function fitNumber({ free, face }, x, h, length = 2) {
+  if (!free) return { x, h }
+  const [z0, z1] = face.left
+  const [lo, hi] = free.map(z => ((z - z0) / (z1 - z0)) * 758 - 379)
+  const wide = (length * 66 - 6) / 100 + 0.2 // with the slant
+  const over = x + (wide * h) / 2 > hi ? 1 : x - (wide * h) / 2 < lo ? -1 : 0
+  if (!over) return { x, h }
+  const inner = x - (over * wide * h) / 2
+  const room = over > 0 ? hi - inner : inner - lo
+  const size = Math.min(h, (hi - lo) / wide, Math.max(h * 0.8, room / wide))
+  const half = (wide * size) / 2
+  return { x: Math.min(hi - half, Math.max(lo + half, inner + over * half)), h: size }
+}
+function sideNumber(c, s, n, x, y, h, fill, turn) {
+  const at = fitNumber(s.shell, x, h, n.length)
+  digits(c, n, at.x, y, at.h, fill, { slant: 0.2 * turn, turn })
+}
+
 // The number on the dark cover below the wall.
 const COVER = [
   '#edff00',
@@ -75,19 +97,24 @@ const COVER = [
 const WALL = [0, 1, 3] // liveries that leave room for it on the wall of the first body
 
 /**
- * Where the number stands at the back: { wall, x, y, h, colour }, or null. A turbine
+ * Where the number stands at the back: { wall, x, y, h, colour, edge }, or null. A turbine
  * hides the middle, so the number moves beside it; two and more leave no room.
- * Other bodies have their brake strip lower on the wall: there the cover is the place.
+ * The first body has cameras on its cover: beside a turbine only the wall is free there.
+ * Other bodies have their brake strip lower on the wall: there the cover is the place,
+ * and its upper part, for on some of them the shell ends early or carries a vent.
  */
 export function rearNumber({ shell }, n, jets = 0) {
   if (jets > 1) return null
-  const wall = shell === SIX && WALL.includes(n)
+  const free = WALL.includes(n)
+  const first = shell === SIX
+  const wall = first && (free || jets > 0)
   return {
     wall,
-    x: jets ? -128 : 0,
-    y: wall ? (n ? -382 : -381) : -240,
-    h: jets ? 84 : wall ? (n ? 98 : 96) : 92,
-    colour: wall ? INK : COVER[n],
+    x: jets ? (first ? -132 : -120) : 0,
+    y: wall ? (n ? -382 : -381) : first ? -240 : -266,
+    h: jets ? (first ? 80 : 74) : wall ? (n ? 98 : 96) : first ? 92 : 78,
+    colour: !wall ? COVER[n] : free ? INK : n === 2 ? '#ffffff' : '#fff2d6',
+    edge: wall && !free ? INK : undefined,
   }
 }
 /** The sides of the wall that carry stripes: the number beside a turbine needs the left one. */
@@ -125,7 +152,7 @@ const draw = [
       }
       // The same bars, quiet, on the black nose.
       poly(c, ACID, -640, -224, SEAM, -224, SEAM, -212, -640, -212)
-      digits(c, n, 226, -356, 178, INK, { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, 226, -356, 178, INK, turn)
     })
     back(ctx, s, c => {
       for (const m of flanks(s, jets))
@@ -172,7 +199,7 @@ const draw = [
         -640,
         -488,
       )
-      digits(c, n, 236, -379, 118, INK, { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, 236, -379, 118, INK, turn)
     })
     back(ctx, s, c => {
       for (const m of flanks(s, jets))
@@ -221,7 +248,7 @@ const draw = [
         for (let j = 0; j < 4; j++)
           if ((i + j) % 2 === 0)
             poly(c, white, ...at(i, j), ...at(i + 1, j), ...at(i + 1, j + 1), ...at(i, j + 1))
-      digits(c, n, -52, -388, 128, white, { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, -52, -388, 128, white, turn)
       for (let i = 0; i < 24; i++)
         for (let j = 0; j < 2; j++)
           if ((i + j) % 2)
@@ -276,7 +303,7 @@ const draw = [
     contours(ctx, s)
     belt(ctx, s, (c, turn) => {
       halo(c, 238, -372, 205, 1.25, acid)
-      digits(c, n, 238, -368, 190, INK, { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, 238, -368, 190, INK, turn)
     })
     const rear = rearNumber(s, 3, jets)
     if (rear?.wall) back(ctx, s, c => halo(c, rear.x, rear.y - 2, rear.h, 1.5, acid))
@@ -296,7 +323,7 @@ const draw = [
       }
       poly(c, '#0c111a', 700, -600, 330, -600, 300, -330, 470, -300, 700, -420)
       poly(c, rust, -640, -224, -180, -224, SEAM, -212, SEAM, -200, -640, -212)
-      digits(c, n, 268, -366, 132, cream, { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, 268, -366, 132, cream, turn)
     })
     back(ctx, s, c => {
       poly(c, teal, -300, -600, 300, -600, 300, -100, -300, -100)
@@ -365,7 +392,7 @@ const draw = [
       }
       poly(c, '#ff9a3c', -640, -226, SEAM, -226, SEAM, -219, -640, -219)
       poly(c, '#ff4f4f', -640, -212, SEAM, -212, SEAM, -207, -640, -207)
-      digits(c, n, 272, -412, 132, '#fff1de', { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, 272, -412, 132, '#fff1de', turn)
     })
     back(ctx, s, c => {
       poly(c, plum, -300, -600, 300, -600, 300, -100, -300, -100)
@@ -466,7 +493,7 @@ const draw = [
         ],
         dark,
       )
-      digits(c, n, 224, -398, 146, dark, { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, 224, -398, 146, dark, turn)
       for (let i = 0; i < 9; i++) pine(c, '#0e5a48', -590 + i * 50, -204, 46 + (i % 3) * 16)
       poly(c, '#0e5a48', -640, -206, SEAM, -206, SEAM, -196, -640, -196)
     })
@@ -554,7 +581,7 @@ const draw = [
           -54 + i * 84,
           -196,
         )
-      digits(c, n, 256, -424, 138, cream, { slant: 0.2 * turn, turn })
+      sideNumber(c, s, n, 256, -424, 138, cream, turn)
       poly(c, fire, -640, -224, SEAM, -224, SEAM, -215, -640, -215)
     })
     back(ctx, s, c => {
@@ -723,5 +750,12 @@ export function livery(ctx, board, n, text, jets = 0) {
   draw[which](ctx, board, text, jets)
   cover(ctx, board)
   const rear = rearNumber(board, which, jets)
-  if (rear) back(ctx, board, c => digits(c, text, rear.x, rear.y, rear.h, rear.colour, SLANT))
+  if (rear)
+    back(ctx, board, c =>
+      digits(c, text, rear.x, rear.y, rear.h, rear.colour, {
+        slant: 0.12,
+        edge: rear.edge,
+        line: 22,
+      }),
+    )
 }

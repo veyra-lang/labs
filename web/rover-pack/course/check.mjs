@@ -6,6 +6,7 @@
 // `stop: true` means that the circuit cannot be driven like this. The rest is advice.
 import { build } from './build.mjs'
 import { KINDS } from './kinds.mjs'
+import { SLOPE, STEP } from '../sim/climb.mjs'
 import { around, far } from './math.mjs'
 
 const end = (v, w) => (typeof v === 'function' ? v(w) : v)
@@ -79,6 +80,15 @@ export function check(plan, track) {
     () => 'This hill is too steep for its ground.',
     true,
   )
+  // With a run-up a rover gets up more than from standing.
+  stretch(
+    'stand',
+    (a, k) => {
+      const rise = (nodes[(k + 2) % n].floor - nodes[(k + n - 2) % n].floor) / (4 * step)
+      return rise - (SLOPE.wet[a.surface] ?? 0.32)
+    },
+    () => 'A rover that stops on this hill in the rain does not get up it any more.',
+  )
   near(nodes, step, say)
 
   const nodeAt = s => nodes[Math.floor(around(s, length) / step) % n]
@@ -98,6 +108,12 @@ export function check(plan, track) {
     if (a.type === 'steps') {
       const rise = Math.abs(nodeAt(a.s + a.length).floor - nodeAt(a.s).floor) / a.count
       if (rise > 0.2) say(a.s, a.type, `${label}: ${rise.toFixed(2)} m a step is too high.`, true)
+      else if (rise > STEP + 0.005)
+        say(
+          a.s,
+          a.type,
+          `${label}: small wheels climb ${STEP} m a step, this is ${rise.toFixed(2)}.`,
+        )
     }
     // Onto a bridge one has to come straight.
     if ((a.type === 'ford' && a.bridge && a.bridge < 2.4) || a.type === 'narrow') {

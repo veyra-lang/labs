@@ -557,7 +557,7 @@
 .shelf .tabs {
   position: absolute;
   left: var(--x);
-  top: calc(var(--y) + 17vh);
+  top: calc(var(--y) + 18.5vh);
 }
 .shelf-list {
   position: absolute;
@@ -567,7 +567,18 @@
   bottom: calc(var(--foot) + 3.4em);
 }
 .shelf .tabs ~ .shelf-list {
-  top: calc(var(--y) + 25vh);
+  top: calc(var(--y) + 27vh);
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  /* Little height: the tabs stand beside the title. */
+  .shelf .tabs {
+    left: auto;
+    right: var(--x);
+    top: calc(var(--y) + 8vh);
+  }
+  .shelf .tabs ~ .shelf-list {
+    top: calc(var(--y) + 22vh);
+  }
 }
 .shelf-note {
   position: absolute;
@@ -612,6 +623,7 @@
 }
 .shelf-card span {
   display: flex;
+  align-items: baseline;
   gap: 0.7em;
   padding-inline: 12px;
   font:
@@ -765,7 +777,7 @@
     top: 17vh;
   }
   .shelf .tabs ~ .shelf-list {
-    top: 30vh;
+    top: 25vh;
   }
   .shelf-grid {
     gap: 10px;

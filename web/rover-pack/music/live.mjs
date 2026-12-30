@@ -19,7 +19,7 @@ const OPEN = 17000
  * load(name) promises { song, sounds, room, more }: enough for the menu. What is missing comes
  * later: more(fn) calls fn with every new list of sounds and returns a function that ends it.
  */
-export function live(context, destination, load) {
+export function live(context, destination, load, light = false) {
   const level = context.createGain()
   level.gain.value = 0
   level.connect(destination)
@@ -36,7 +36,7 @@ export function live(context, destination, load) {
     const c = conductor(song, { seed: 1 + Math.floor(Math.random() * 1e6) })
     act = {
       song,
-      band: band(context, dip, song, sounds, room),
+      band: band(context, dip, song, sounds, room, light),
       conductor: c,
       scene: null,
       next: 0, // when the next bar begins

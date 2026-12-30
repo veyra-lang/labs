@@ -73,7 +73,7 @@ export function burnt(speed, roll, skew, load, surface = 0) {
  */
 export const hubRight = (wheel, w) => wheel?.hub?.[0] ?? (w % 2 ? 0.235 : -0.235)
 export const hubAhead = (wheel, w) => (wheel?.hub ? -wheel.hub[1] : (1 - (w >> 1)) * 0.286)
-const ROLL = 0.085 // rubber of one rover that only rolls, its last wheels leave it
+const ROLL = 0.13 // rubber of one rover that only rolls, its last wheels leave it
 export const WHEELS = 8 // the most that one rover has
 
 const grown = (from, size) => {
