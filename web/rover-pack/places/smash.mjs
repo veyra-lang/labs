@@ -37,6 +37,11 @@ const BARE = `  float unbroken = 1.0;
 `
 export const places = [
   [
+    'the cones on the ice can be hit',
+    'for(let o=0;o<e.length;o+=3.37)for(let a of[-1,1])Lm(n,t(o,a,.123,.064));',
+    '',
+  ],
+  [
     'the rover in the garage shows its damage',
     'd=[gt],r.add(gt.root),V=it',
     'd=[gt],r.add(gt.root),V=it,RP.bench(gt,Te,C)',
