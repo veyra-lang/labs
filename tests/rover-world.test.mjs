@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, statSync } from 'node:fs'
 import test from 'node:test'
-import { birdShape, personShape, places } from '../web/rover-pack/crowd.mjs'
+import { birdShape, parkedShape, personShape, places } from '../web/rover-pack/crowd.mjs'
 import { bagShape, kefirShape } from '../web/rover-pack/goods.mjs'
 import { ferry } from '../web/rover-pack/motion.mjs'
 import { layout } from '../web/rover-pack/race.mjs'
@@ -188,6 +188,7 @@ test('a person and a bird are small shapes', () => {
     assert.ok(Math.min(...y) >= 0 && Math.max(...y) < 1.9)
   }
   assert.ok(birdShape(engine).index.array.length / 3 < 110)
+  assert.ok(parkedShape(engine).index.array.length / 3 < 900)
 })
 
 // The simulation is not in this repository. RALLY_SIM names a module that
