@@ -95,6 +95,11 @@ export function check(plan, track) {
       else if (needs.runup && bent(a.s - needs.runup, a.s) > 0.12)
         say(a.s, a.type, `${label}: it needs ${needs.runup} m of straight road before it.`)
     }
+    // Onto a bridge one has to come straight.
+    if ((a.type === 'ford' && a.bridge && a.bridge < 2.4) || a.type === 'narrow') {
+      if (bent(a.s - 4, a.s + 2) > 0.07)
+        say(a.s, a.type, `${label}: it needs 4 m of straight road before it.`)
+    }
     if (needs.width && nodeAt(a.s + a.length / 2).width < needs.width)
       say(a.s, a.type, `${label}: the road is too narrow here.`)
     const over = around(a.s + a.length, length)
