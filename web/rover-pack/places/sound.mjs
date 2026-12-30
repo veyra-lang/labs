@@ -24,6 +24,11 @@ export const places = [
     't.shot(u,"switch",Y,.18,1.35*de)',
   ],
   [
+    'effects of real things, not of oscillators',
+    'sg(n,s.ui,r,y,_)',
+    'RP.sound.cue(n,s.ui,r,y,_)||sg(n,s.ui,r,y,_)',
+  ],
+  [
     'a motor stops',
     'function re(W){for(let z of[x,g,m,y,_,M])',
     'function re(W){engine.stop();for(let z of[x,g,m,y,_,M])',

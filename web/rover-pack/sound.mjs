@@ -6,6 +6,7 @@
 // brings the numbers there. The game keeps its own sounds of wheels, road, lid
 // and wind, and its own place for every rover in the room.
 import { crank } from './sound/crank.mjs'
+import { play } from './sound/cues.mjs'
 import { engineOf } from './sound/engines.mjs'
 import { rack as makeRack } from './sound/rack.mjs'
 import { preview } from './sound/preview.mjs'
@@ -81,6 +82,8 @@ export function sound(host, pack) {
       const ease = 1 - Math.exp(-dt * (burns ? 7 : 1.2))
       r.where.spin = jet?.spin ?? r.where.spin + (burns - r.where.spin) * ease
       r.where.burn = r.jet ? (jet ? jet.burn : burns) : 0
+      if (burns && !r.burns && i === race.me && !rack.ready) pack.cue?.('burner')
+      r.burns = burns
       if (!r.jet) r.where.spin = 0
     }
   }
@@ -174,6 +177,8 @@ export function sound(host, pack) {
       master,
       motor,
       send: () => rack.send(),
+      /** An effect of the game itself: a click, a starting lamp, the horn. */
+      cue: (context, to, samples, name, at) => play(context, to, name, undefined, at, samples),
       ride,
       /** The rev counter of a rover in the race. */
       tach: i => riderOf(i).crank.at,

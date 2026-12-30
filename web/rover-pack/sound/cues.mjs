@@ -1,8 +1,9 @@
-// Plays the short sounds of things.mjs for the events of the game.
-import { NAMES, thing, versions } from './things.mjs'
+// Plays the short sounds of things.mjs (files/things.js) for the events of the game.
 
 // event: list of [thing, seconds later, loudness]; a function gets the value of the event.
 const EVENTS = {
+  // Only where the motors cannot run: else the turbine itself is heard.
+  burner: [['burner', 0, 1]],
   launch: [['grip', 0, 0.8]],
   cell: n =>
     n
@@ -21,6 +22,16 @@ const EVENTS = {
   lost: [['crate', 0, 0.6]],
   out: [['off', 0, 1]],
   warn: [['clock', 0, 0.8]],
+  // A line on the road takes the time; then the board says better or worse.
+  split: [['clock', 0, 0.9]],
+  good: [
+    ['clock', 0, 0.8],
+    ['ding', 0.09, 0.55],
+  ],
+  bad: [
+    ['clock', 0, 0.8],
+    ['lamp', 0.09, 0.45],
+  ],
   knock: [['knock', 0, 0.8]],
   level: [['bell', 0, 1]],
   sticker: [['sticker', 0, 0.9]],
@@ -66,48 +77,62 @@ export const eventList = (name, value) => {
 }
 
 const shelves = new WeakMap()
-/** All buffers of one context. They are made one after another while nothing happens. */
+/** All sounds of one context. A worker makes them; without one they are made in small pauses. */
 function shelfOf(context) {
   let shelf = shelves.get(context)
   if (shelf) return shelf
-  const done = new Map()
-  const made = (name, v) => {
-    const key = name + v
-    let buffer = done.get(key)
-    if (!buffer) {
-      const { data, rate } = thing(name, v)
-      buffer = context.createBuffer(1, data.length, rate)
-      buffer.copyToChannel(data, 0)
-      done.set(key, buffer)
-    }
-    return buffer
-  }
-  shelf = { made, last: new Map() }
+  shelf = { ready: new Map(), last: new Map() }
   shelves.set(context, shelf)
-  const queue = NAMES.flatMap(name => Array.from({ length: versions(name) }, (_, v) => [name, v]))
-  const next = () => {
-    const item = queue.shift()
-    if (!item || context.state === 'closed') return
-    made(...item)
-    setTimeout(next, 60)
+  const put = ({ name, version, data, rate }) => {
+    const buffer = context.createBuffer(1, data.length, rate)
+    buffer.copyToChannel(data, 0)
+    const list = shelf.ready.get(name) ?? []
+    list[version] = buffer
+    shelf.ready.set(name, list)
   }
-  setTimeout(next, 400)
+  const url = new URL(globalThis.RoverFiles?.['pack/things.js'] ?? 'pack/things.js', location.href)
+  const slowly = async () => {
+    try {
+      const { ORDER, thing } = await import(url.href)
+      for (const [name, version] of ORDER) {
+        if (context.state === 'closed') return
+        if (!shelf.ready.get(name)?.[version]) put({ name, version, ...thing(name, version) })
+        await new Promise(go => setTimeout(go, 50))
+      }
+    } catch (error) {
+      console.warn('Effects: only the recorded ones.', error)
+    }
+  }
+  try {
+    const worker = new Worker(url, { type: 'module' })
+    worker.onmessage = e => (e.data ? put(e.data) : worker.terminate())
+    worker.onerror = e => {
+      e.preventDefault()
+      worker.terminate()
+      void slowly()
+    }
+  } catch {
+    void slowly()
+  }
   return shelf
 }
 
 /** Plays an event into a node. False when there is no such event. */
 export function play(context, to, name, value, at = context.currentTime + 0.005, recorded = null) {
-  if (!EVENTS[name] && !(recorded && RECORDED[name])) return false
+  const list = eventList(name, value)
+  if (!list.length && !(recorded && RECORDED[name])) return false
   const shelf = shelfOf(context)
   if (recorded)
     for (const [sample, late, ...rest] of RECORDED[name] ?? [])
       recorded.shot(to, sample, at + late, ...rest)
-  for (const [thingName, late, loud, fixed] of eventList(name, value)) {
-    const count = versions(thingName)
-    const v = fixed ?? ((shelf.last.get(thingName) ?? -1) + 1) % count
+  for (const [thingName, late, loud, fixed] of list) {
+    const versions = shelf.ready.get(thingName)
+    if (!versions) continue
+    const v = (fixed ?? (shelf.last.get(thingName) ?? -1) + 1) % versions.length
     shelf.last.set(thingName, v)
+    if (!versions[v]) continue
     const source = context.createBufferSource()
-    source.buffer = shelf.made(thingName, v % count)
+    source.buffer = versions[v]
     source.playbackRate.value = 0.98 + 0.04 * Math.random()
     const gain = context.createGain()
     gain.gain.value = loud
@@ -117,4 +142,5 @@ export function play(context, to, name, value, at = context.currentTime + 0.005,
   }
   return true
 }
-export const warm = shelfOf
+/** Starts to make the sounds. */
+export const warm = context => void shelfOf(context)
