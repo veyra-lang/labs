@@ -34,6 +34,7 @@ import { esc } from './hud.mjs'
 import { pages, REACTIONS } from './pages.mjs'
 import { rooms } from './rooms.mjs'
 import { clock, timed } from './splits.mjs'
+import { TIRES } from './upgrades.mjs'
 
 const NAME = /^[\p{L}\p{M}\p{N}_. '’-]{1,16}$/u
 const ITEMS = { cells: true, nuts: true }
@@ -611,14 +612,16 @@ export function menus(host, pack) {
   }
   screens.online = () => pack.lounge('hub')
   let last = []
-  function bots() {
-    seeking = null
+  let upcoming = null
+  /** The next race against bots. It is known before it starts: weather decides about tires. */
+  function deal() {
     // One race of four has the survival rule, on a circuit that suits it.
     const hard = Math.random() < 0.25 && list.some(c => CLOSING[c.id])
     const free = list.filter(c => !last.includes(c.id) && (!hard || CLOSING[c.id]))
     const next = pick(free.length ? free : list.filter(c => !hard || CLOSING[c.id]), Math.random)
     last = [...last, next.id].slice(-Math.min(12, list.length - 1))
-    pack.plans.bots = () => ({
+    return {
+      mode: 'bots',
       track: next.id,
       count: 6,
       laps: hard ? CLOSING[next.id] : Math.max(2, next.laps),
@@ -629,8 +632,40 @@ export function menus(host, pack) {
       items: ITEMS,
       sky: skyFor(next.region, Math.random),
       note: (hard ? RACES.survival.name + ' · ' : '') + 'Bots, no connection',
-    })
+    }
+  }
+  function bots() {
+    seeking = null
+    const plan = upcoming ?? deal()
+    upcoming = null
+    pack.plans.bots = () => plan
     later(() => host.start('bots'), 0)
+  }
+  /** What the page after a race against bots says about the next one. */
+  function ahead() {
+    upcoming ??= deal()
+    const track = host.circuit(upcoming.track)
+    const own = pack.garage?.own
+    return {
+      track,
+      laps: upcoming.laps,
+      rule: upcoming.rule,
+      sky: pack.weather?.of?.(upcoming, track)?.text,
+      tires: TIRES.filter(t => own?.tires?.includes(t.id)),
+      tire: own?.build?.tire,
+    }
+  }
+  acts.tire = id => {
+    const { own } = pack.garage
+    if (!own.tires.includes(id)) return
+    own.build.tire = id
+    pack.garage.keep()
+    host.jingle('fit')
+    for (const node of ui.querySelectorAll('.up-next [data-act]')) {
+      const on = node.dataset.act === 'tire:' + id
+      node.classList.toggle('on', on)
+      node.setAttribute('aria-pressed', on)
+    }
   }
   async function seek(kind, options = {}) {
     if (net.link === 'off') {
@@ -879,7 +914,10 @@ export function menus(host, pack) {
       ? null
       : race.plan?.marks
         ? page.lap(race, race.plan.course)
-        : page.race(race, { reactions: !!race.net && !!pack.net?.react })
+        : page.race(race, {
+            reactions: !!race.net && !!pack.net?.react,
+            next: race.mode === 'bots' && !race.watch ? ahead() : null,
+          })
 
   // ---- commands ----
   Object.assign(acts, {
