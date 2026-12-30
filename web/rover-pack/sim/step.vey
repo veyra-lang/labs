@@ -159,6 +159,8 @@ fn leap(c: int) {
     body[c].vz = ez / HOP
     body[c].vy = ey / HOP + .5 * G * HOP
     body[c].hop = HOP
+    // Nobody can push it off its way from the very first moment.
+    body[c].ghost = .25
 }
 
 // May this rover ask for help now?
@@ -335,6 +337,10 @@ fn help(c: int, ground_: real) {
     body[c].held = control[c].recover
     if body[c].hop > 0.0 {
         body[c].hop = max(0.0, body[c].hop - TICK)
+        // Something slowed it down and the ground is here already.
+        if body[c].hop < .2 && body[c].vy < 0.0 && body[c].y < ground_ - .01 {
+            body[c].hop = 0.0
+        }
         body[c].recovery = sat(1.0 - body[c].hop / HOP)
         body[c].ghost = .25
         if body[c].hop == 0.0 {
