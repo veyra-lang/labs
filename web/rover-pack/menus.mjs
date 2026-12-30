@@ -12,9 +12,21 @@ import {
   splitsOf,
   worth,
 } from './attack.mjs'
-import { LOANERS, SKIES, loan, daily, left, pick, skyFor, today } from './calendar.mjs'
+import {
+  CLOSING,
+  LOANERS,
+  RACES,
+  SKIES,
+  loan,
+  daily,
+  left,
+  pick,
+  skyFor,
+  today,
+} from './calendar.mjs'
 import { shine } from './decals.mjs'
 import { streakNow, turnTo } from './driver.mjs'
+import { moment } from './drama.mjs'
 import { decode, encode, line } from './duel.mjs'
 import { focus } from './focus.mjs'
 import { gates } from './gates.mjs'
@@ -77,6 +89,7 @@ export function menus(host, pack) {
       day: d.day,
       laps: d.laps,
       rule: d.rule,
+      field: RACES[d.rule]?.field ?? 0, // rovers in a race with rivals
       sky: d.sky,
       rover: loaner?.name ?? 'Your rover',
       loadout: loaner ? loan(loaner, host.kit()) : null,
@@ -84,9 +97,11 @@ export function menus(host, pack) {
   }
   const bestOf = c => ms((c.day ? profile.dailyBest[c.day] : profile.laps[c.id]) || 0)
   function reference(c) {
-    if (c.reference) return c.reference
+    if (c.reference || c.field) return c.reference
     c.lap = pack.author(
-      c.day ? { track: c.id, laps: c.laps, loadout: c.loadout ?? undefined, rule: c.rule } : c.id,
+      c.day
+        ? { track: c.id, laps: c.laps, loadout: c.loadout ?? undefined, rule: c.rule, sky: c.sky }
+        : c.id,
     )
     return (c.reference = ms(c.lap.time))
   }
@@ -161,7 +176,22 @@ export function menus(host, pack) {
     display: clock,
   })
   pack.plans.trial = () => planOf(circuit(at && !at.day ? at.id : host.profile().track))
-  pack.plans.daily = () => planOf(challenge())
+  const raceOf = c => ({
+    course: c,
+    track: c.id,
+    count: c.field,
+    laps: c.laps,
+    skill: 1.2,
+    seed: c.day,
+    turbo: true,
+    rule: c.rule,
+    sky: c.sky,
+    items: ITEMS,
+  })
+  pack.plans.daily = () => {
+    const c = challenge()
+    return c.field ? raceOf(c) : planOf(c)
+  }
   /** The game asks for the ghost when the stage stands. */
   pack.ghost = async race => {
     const c = race.plan.course
@@ -233,14 +263,22 @@ export function menus(host, pack) {
   /** Before the game counts a finished run: medal, ghost gaps, the record. */
   pack.finish = (race, run) => {
     run.kind = pack.kindOf(race.players[race.me].loadout)
+    run.close = race.close = moment(race)
     if (race.mode === 'bots') {
       const step = run.place === 1 ? 0.25 : run.place <= 3 ? 0.05 : -0.2
       profile.rivals = Math.max(0, Math.min(2, profile.rivals + step))
     }
-    if (!race.plan?.marks) return
-    const c = race.plan.course
+    run.out = race.results.find(r => r.index === race.me)?.out ?? 0
+    const c = race.plan?.course
+    if (!c) return
     const { chase } = race
     run.day = c.day
+    if (c.field) {
+      run.medal = [null, 'gold', 'silver', 'bronze'][run.place] ?? null
+      const before = bestOf(c)
+      if (run.finished && (!before || ms(run.finished) < before)) later(() => submit(race, c))
+      return
+    }
     run.medal = medal(run.finished, race.plan.reference)
     if (!run.finished) return
     const gaps = race.splits.map((t, k) => ms(t - (chase?.splits?.[k] ?? NaN)))
@@ -267,7 +305,8 @@ export function menus(host, pack) {
   }
   const hasTable = c => net.can(c.day ? 'daily' : 'boards')
   async function submit(race, c) {
-    if (!hasTable(c)) return
+    // Without a table the lap is still handed over: pack.net keeps it and sends it later.
+    if (!pack.net?.submit) return
     const { actual, inputs } = race.local
     const { run } = race
     const answer = await net.ask(
@@ -283,7 +322,7 @@ export function menus(host, pack) {
         ...(c.day ? { daily: c.day } : {}),
       },
     )
-    if (race.run !== run) return
+    if (race.run !== run || !hasTable(c)) return
     race.rank = answer.ok
       ? `${c.day ? 'Today' : 'World'} <b>${answer.rank}</b>`
       : answer.text
@@ -318,6 +357,11 @@ export function menus(host, pack) {
     c.tab = tab
     const node = $('#board')
     if (!node) return
+    for (const n of ui.querySelectorAll('.table .tab')) {
+      const on = n.dataset.act === 'board:' + tab
+      n.classList.toggle('on', on)
+      n.setAttribute('aria-selected', on)
+    }
     if (!hasTable(c)) {
       const none = net.link === 'off' ? 'no connection.' : 'not open yet.'
       node.innerHTML = c.day
@@ -333,7 +377,7 @@ export function menus(host, pack) {
     ghostBox(c)
   }
   const ghostBox = c => {
-    const node = $('#ghost')
+    const node = !c.field && $('#ghost')
     if (node && at === c) node.innerHTML = page.ghostPick(picked(c), choices(c).length > 1)
   }
 
@@ -343,7 +387,7 @@ export function menus(host, pack) {
       page.home({
         link: net.link,
         people: net.people,
-        open: !profile.dailyBest[dayNow()],
+        open: profile.days.last !== dayNow(),
         editor: pack.editor?.open ? built().length : null,
       }),
       'home',
@@ -356,6 +400,7 @@ export function menus(host, pack) {
       ...d,
       rover: LOANERS[d.loaner]?.name ?? 'Your rover',
       best: profile.dailyBest[d.day] || 0,
+      done: profile.days.last === d.day,
       medal: profile.dailyMedal[d.day] || 0,
       streak: streakNow(profile, d.day),
     }
@@ -421,7 +466,7 @@ export function menus(host, pack) {
       reference(c)
       if (!c.day) settleOld(c.id, c.reference)
       const node = $('#ladder')
-      if (node) node.innerHTML = page.ladder(c.reference, bestOf(c), c.day)
+      if (node && !c.field) node.innerHTML = page.ladder(c.reference, bestOf(c), c.day)
       ghostBox(c)
     }, 60)
   }
@@ -435,7 +480,7 @@ export function menus(host, pack) {
     const mode = c.day ? 'daily' : 'trial'
     const words = [
       () => pack.light?.card?.(c.id, { mode, sky: c.sky }) ?? (c.sky && SKIES[c.sky].name),
-      () => pack.weather?.next?.(c.id, mode, c.laps)?.text,
+      () => pack.weather?.next?.(c.id, mode, c.laps, c.sky)?.text,
     ]
     return words.flatMap(say => {
       try {
@@ -515,13 +560,14 @@ export function menus(host, pack) {
       host.notice('Use letters and numbers, up to 16.')
       return false
     }
-    own.name = text
-    host.credit(0)
-    if (net.can('profiles')) {
-      const got = await net.ask('rename', null, text)
-      if (got && !got.ok) host.notice(got.text ?? 'Choose another name.')
-      else if (got?.name) own.name = got.name
+    // Without an answer the new name stays; pack.net tells the server later.
+    const got = net.can('profiles') ? await net.ask('rename', null, text) : null
+    if (got && !got.ok) {
+      host.notice(got.text ?? 'Choose another name.')
+      return false
     }
+    own.name = got?.name ?? text
+    host.credit(0)
     return true
   }
   acts['name-save'] = async () => {
@@ -542,6 +588,7 @@ export function menus(host, pack) {
   ui.addEventListener('keydown', e => {
     if (e.key !== 'Enter') return
     if (e.target.id === 'new-name') acts['name-save']()
+    else if (e.target.id === 'moved') acts.recover()
     else if (e.target.id === 'ticket') acts.join()
     else if (e.target.id === 'call-sign') e.target.blur()
     else return
@@ -568,19 +615,22 @@ export function menus(host, pack) {
   let last = []
   function bots() {
     seeking = null
-    const free = list.filter(c => !last.includes(c.id))
-    const next = pick(free, Math.random)
+    // One race of four has the survival rule, on a circuit that suits it.
+    const hard = Math.random() < 0.25 && list.some(c => CLOSING[c.id])
+    const free = list.filter(c => !last.includes(c.id) && (!hard || CLOSING[c.id]))
+    const next = pick(free.length ? free : list.filter(c => !hard || CLOSING[c.id]), Math.random)
     last = [...last, next.id].slice(-Math.min(12, list.length - 1))
     pack.plans.bots = () => ({
       track: next.id,
       count: 6,
-      laps: Math.max(2, next.laps),
+      laps: hard ? CLOSING[next.id] : Math.max(2, next.laps),
+      rule: hard ? 'survival' : null,
       skill: Math.round(profile.rivals),
       seed: 1 + Math.floor(Math.random() * 1e9),
       turbo: true,
       items: ITEMS,
       sky: skyFor(next.region, Math.random),
-      note: 'Bots, no connection',
+      note: (hard ? RACES.survival.name + ' · ' : '') + 'Bots, no connection',
     })
     later(() => host.start('bots'), 0)
   }
@@ -884,7 +934,31 @@ export function menus(host, pack) {
     share: (_, __, race) => void share(race),
     keys: async () => {
       const got = await net.ask('recovery', null)
-      host.notice(got?.code ? `Code for another device: ${got.code}` : 'No connection.', 12000)
+      const box = $('#keys')
+      if (!got?.code) return void host.notice(net.link === 'off' ? 'No connection.' : 'Not now.')
+      if (box) box.innerHTML = page.keys(got.code)
+      $('#moved')?.focus()
+    },
+    recover: async () => {
+      const code = $('#moved').value.trim()
+      if (!code) return
+      const got = await net.ask('recover', { ok: false, text: 'No connection.' }, code)
+      host.notice(got.ok ? 'This device has your online name now.' : (got.text ?? 'Wrong code.'))
+      if (!got.ok || host.screen() !== 'player') return
+      if (net.me?.name) host.profile().name = net.me.name
+      host.credit(0)
+      screens.player()
+    },
+    erase: async () => {
+      const b = $('[data-act=erase]')
+      if (!b.dataset.sure) {
+        b.dataset.sure = 1
+        b.textContent = 'Delete it now?'
+        return
+      }
+      const got = await net.ask('erase', { ok: false })
+      host.notice(got.ok ? 'Online data deleted.' : 'No connection.')
+      if (host.screen() === 'player') screens.player()
     },
   })
   async function share(race) {

@@ -18,6 +18,7 @@ import * as editor from './places/editor.mjs'
 import * as music from './places/music.mjs'
 import * as drama from './places/drama.mjs'
 import * as types from './places/types.mjs'
+import * as survival from './places/survival.mjs'
 
 const areas = [
   core,
@@ -39,6 +40,7 @@ const areas = [
   music,
   drama,
   types,
+  survival,
 ]
 export const places = areas.flatMap(a => a.places)
 export const skies = core.skies

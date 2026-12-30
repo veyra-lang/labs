@@ -2,6 +2,7 @@
 // achievements and looks. Plain data in one storage key.
 import { today, week } from './calendar.mjs'
 import { award, nutsOf, xpOf } from './achievements.mjs'
+import { CLOSE } from './drama.mjs'
 import { FIRST_KIND, MEDALS, drivenBy, enter, insert, ms, worth } from './attack.mjs'
 
 export const KEY = 'rover-rally-pack-1'
@@ -188,9 +189,11 @@ function enterDay(p, day, lap, now, kind) {
   t.tries++
   const before = p.dailyBest[day] || 0
   const had = p.dailyMedal[day] || 0
-  p.triedBy = drivenBy(p.tries, p.triedBy)
-  insert(p.tries, p.triedBy, time, kind)
-  const best = !before || time < before
+  if (time) {
+    p.triedBy = drivenBy(p.tries, p.triedBy)
+    insert(p.tries, p.triedBy, time, kind)
+  }
+  const best = time > 0 && (!before || time < before)
   if (best) p.dailyBest[day] = time
   if (now > had) p.dailyMedal[day] = t.medal = now
   for (const book of [p.dailyBest, p.dailyMedal])
@@ -201,7 +204,8 @@ function enterDay(p, day, lap, now, kind) {
 /**
  * Count one finished run. `run` has: mode ('trial', 'daily', 'bots' or 'online'), track,
  * place, field, laps, finished, metres, count, nuts, medal, chase, margin,
- * comeback, players (other people in the race) and kind (the rover).
+ * comeback, out (the lap in which the rover was out), players (other people in the race), kind (the rover) and close (the
+ * last metres, from drama.mjs).
  * `world` has: circuits (how many there are), region(track), kinds (how many
  * rovers there are) and full (how many of them have every upgrade).
  * Returns what to show: xp lines, level change, own best, achievements.
@@ -213,20 +217,22 @@ export function settle(p, run, world, day = today()) {
   const { feats, stats: s } = p
   const more = (key, n = 1) => (feats[key] = (feats[key] || 0) + n)
   const most = (key, n) => (feats[key] = Math.max(feats[key] || 0, Math.round(n * 100) / 100))
-  const alone = run.mode === 'trial' || run.mode === 'daily'
+  const alone = run.mode === 'trial' || (run.mode === 'daily' && run.field === 1)
+  // A rover that is out has no time, but it drove the race to its end.
+  const through = run.finished || run.out
   let credits = 0
 
   for (const key of ['drift', 'air', 'draft', 'pass', 'cell', 'launch'])
     s[key] = Math.round((s[key] + (run.count[key] || 0)) * 100) / 100
   s.metres = Math.round(s.metres + (run.metres || 0))
   for (const key of ['drift', 'air', 'draft', 'near']) most(key, run.count[key] || 0)
-  if (run.finished) {
+  if (through) {
     more('finish')
     pay(alone ? 'Lap' : 'Race', alone ? 40 : 80)
   }
 
   let entry = null
-  if (run.mode === 'daily' && run.finished) {
+  if (run.mode === 'daily' && through) {
     const now = worth(run.medal)
     const { had, ...rest } = enterDay(p, run.day, run.finished, now, run.kind)
     entry = rest
@@ -259,19 +265,21 @@ export function settle(p, run, world, day = today()) {
       if (chase.id === 'friend') more('friend')
       if (chase.gaps.length && chase.gaps.every(g => g < 0)) more('green')
     }
-  } else if (!alone) {
+  }
+  if (!alone) {
     s.races++
     const won = run.place === 1 && run.field > 1 && !!run.finished
     if (won) {
       s.wins++
       p.won[run.kind ?? FIRST_KIND] = (p.won[run.kind ?? FIRST_KIND] || 0) + 1
     }
-    if (run.finished) pay('Place ' + run.place, PLACE_XP[run.place - 1] ?? 20)
-    if (run.finished && run.place <= 3 && run.field > 3) more('podium')
+    if (through) pay('Place ' + run.place, PLACE_XP[run.place - 1] ?? 20)
+    if (through && run.place <= 3 && run.field > 3) more('podium')
     feats.row = won ? (feats.row || 0) + 1 : 0
     most('rowBest', feats.row)
     if (won && run.comeback) more('last')
-    if (won && run.margin > 0 && run.margin < 0.1) more('photo')
+    if (won && run.margin > 0 && run.margin <= CLOSE.photo) more('photo')
+    if (won && run.close?.kind === 'pass') more('late')
     if (run.finished && run.laps > 1 && run.count.crash === 0) more('clean')
     if (run.finished && run.players > 0) more('online')
   }
