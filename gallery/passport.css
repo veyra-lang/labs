@@ -70,6 +70,11 @@
   color: #1a1608;
   background: #ffd98a;
 }
+@media (max-width: 1200px) {
+  .inRun #genre {
+    display: none;
+  }
+}
 @media (max-width: 970px) {
   .runLink {
     padding: 0 9px;
