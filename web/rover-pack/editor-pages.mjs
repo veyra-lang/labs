@@ -9,7 +9,18 @@ import { esc } from './hud.mjs'
 import { rooms } from './rooms.mjs'
 import { drawMap, frame, survey } from './editor-map.mjs'
 import { pen, shareIcon } from './editor-drive.mjs'
-import { PLACES, SKIES, TIMES, clean, copyOf, nameOf, roadOf } from './editor-sketch.mjs'
+import {
+  PLACES,
+  SKIES,
+  TIMES,
+  clean,
+  copyOf,
+  idOf,
+  nameOf,
+  planOf,
+  roadOf,
+} from './editor-sketch.mjs'
+import { decode } from './editor-link.mjs'
 import * as edit from './editor-edits.mjs'
 
 const SORTS = [
@@ -155,6 +166,17 @@ export function pages(host, pack, { shelf, drives, desk }) {
     }
   }
   const worlds = new Map()
+  /** The sketch behind a plan, when its author sent it along and it makes the same road. */
+  function sketchOf(plan, track) {
+    try {
+      const { sketch } = decode(plan.code)
+      const id = idOf(planOf(sketch))
+      if (id === plan.id && id === idOf(plan)) return sketch
+    } catch {
+      // Then it is worked out from the road.
+    }
+    return copyOf(track)
+  }
   /** A circuit of the server: its own plan is what one drives, the sketch is for pictures. */
   async function fetched(id) {
     if (worlds.has(id)) return worlds.get(id)
@@ -164,7 +186,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
     try {
       // It keeps the number of its plan: weather and turbo cells hang on it, here and there.
       const track = build(got.plan)
-      const sketch = clean({ ...copyOf(track), name: got.name, by: got.by?.name })
+      const sketch = clean({ ...sketchOf(got.plan, track), name: got.name, by: got.by?.name })
       const one = { got, track, sketch, line: roadOf(sketch) }
       worlds.set(id, one)
       return one
@@ -429,7 +451,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
     if (!run?.inputs) return say('Drive one more lap from the start line first.')
     node.disabled = true
     say('Sending…')
-    const plan = { ...track.plan, name: record.sketch.name }
+    const plan = { ...track.plan, name: record.sketch.name, code: shelf.codeOf(record) }
     const got = await net.ask(
       'publish',
       { ok: false, text: 'No answer. Try again later.' },
