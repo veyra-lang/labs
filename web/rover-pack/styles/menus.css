@@ -687,7 +687,7 @@
   color: #fff4;
 }
 .nuts-had .had {
-  color: #ffc23a;
+  color: var(--paper);
 }
 .big-time {
   margin: 0.6vh 0 1.8vh;

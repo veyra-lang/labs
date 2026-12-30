@@ -62,13 +62,13 @@ const side = (
 /** The pennant of the rover on its mast. */
 const pennant = (x, y, s, fill, mast = INK) =>
   `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0h3.600l-8 56h-3.600z" fill="${mast}"/><path d="M4 2l34 7-6 9 3 9-34-3z" fill="${fill}"/></g>`
-const hex = (x, y, r, fill, hole) => {
-  const p = Array.from({ length: 6 }, (_, k) => {
-    const a = (k * Math.PI) / 3 + 0.25
-    return f(x + Math.cos(a) * r) + ' ' + f(y + Math.sin(a) * r)
-  })
-  return `<path d="M${p.join('L')}z" fill="${fill}"/><circle cx="${x}" cy="${y}" r="${f(r * 0.46)}" fill="${hole}"/>`
-}
+/** A bottle of kefir, 60 high, its middle at x, y: milk white, a blue label, a green cap. */
+const BOTTLE = 'M-13-9C-13-17-6-19-6-26h12c0 7 7 9 7 17v35q0 4-4 4H-9q-4 0-4-4z'
+const kefir = (x, y, s, turn = 0) =>
+  `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${s})"><path d="${BOTTLE}" fill="${PAPER}" stroke="${INK}" stroke-width="3.400" stroke-linejoin="round"/><path d="M-11.500-4h23v23h-23z" fill="#1f63ff"/><path d="M-5-1h4.500l-3 17H-8zM3.500-1H8L5 16H.500z" fill="${PAPER}"/><path d="M-8-32h16v7.500H-8z" fill="#1fa565" stroke="${INK}" stroke-width="3.400" stroke-linejoin="round"/></g>`
+/** The same bottle in one colour, for the display and the menus. */
+export const bottleIcon =
+  '<svg class="icon" viewBox="-20 -34 40 66" aria-hidden="true"><path d="M-13-9C-13-17-6-19-6-26h12c0 7 7 9 7 17v35q0 4-4 4H-9q-4 0-4-4zM-9-33H9v5H-9z" fill="currentColor"/></svg>'
 
 // ---- medals: the wheel of the rover with its six bolts ----
 export const METAL = {
@@ -301,14 +301,15 @@ const ART = {
       `<path d="M96 38l5 13 13-7-6 13 14 4-14 4 3 14-11-9-9 11-1-14-15 2 12-8-9-11 14 2z" fill="#ffe600" stroke="${INK}" stroke-width="2.600" stroke-linejoin="round"/>`,
   ],
   first: ['sign', () => checker(24, 79, 11, 2, 10) + face(82, 52, 1.1)],
-  nut30: ['sign', () => hex(55, 62, 32, GOLD, INK) + text('30', 87, 81, 52)],
+  nut30: ['sign', () => kefir(50, 62, 1.18, -10) + text('30', 78, 81, 54)],
   nut150: [
     'sign',
     () =>
-      hex(58, 40, 22, GOLD, INK) +
-      hex(105, 40, 22, GOLD, INK) +
-      hex(42, 81, 22, GOLD, INK) +
-      text('All', 72, 98, 40, PAPER),
+      kefir(42, 64, 0.98, -12) +
+      kefir(68, 57, 0.98) +
+      kefir(94, 64, 0.98, 12) +
+      box(66, 76, 74, 32, INK) +
+      text('All', 78, 102, 32, PAPER),
   ],
   km42: [
     'plate',
@@ -368,9 +369,9 @@ export function decal(item, { got = true, circuits = 50 } = {}) {
       ? `<linearGradient id="${id}f" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="70" y2="42" spreadMethod="repeat">${['#ff5ea8', '#ffe45c', '#5cffb0', '#5cc8ff', '#b78bff', '#ff5ea8'].map((c, k) => `<stop offset="${k / 5}" stop-color="${c}"/>`).join('')}</linearGradient>`
       : ''
   const face = got
-    ? `<path d="${d}" fill="${body}"/>${foil ? `<path class="foil" d="${d}" fill="url(#${id}f)"/>` : ''}${ink(circuits)}<path class="gloss" d="${d}" fill="url(#gloss)"/>`
-    : `<path class="backing" d="${d}"/><g class="print">${ink(circuits)}</g>`
-  return `<svg class="vinyl ${got ? 'got' : 'blank'}" viewBox="0 0 160 120" aria-hidden="true" data-rare="${rare}" style="--body:${body}"><defs>${edge}${foil}<linearGradient id="gloss" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".42" stop-color="#fff" stop-opacity=".05"/><stop offset=".43" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path class="cut" d="${d}" ${edge ? `style="fill:url(#${id}e);stroke:url(#${id}e)"` : ''}/>${face}</svg>`
+    ? `<path d="${d}" fill="${body}"/>${foil ? `<path class="foil" d="${d}" fill="url(#${id}f)"/>` : ''}<g clip-path="url(#${id}c)">${ink(circuits)}</g><path class="gloss" d="${d}" fill="url(#gloss)"/>`
+    : `<path class="backing" d="${d}"/><g class="print" clip-path="url(#${id}c)">${ink(circuits)}</g>`
+  return `<svg class="vinyl ${got ? 'got' : 'blank'}" viewBox="0 0 160 120" aria-hidden="true" data-rare="${rare}" style="--body:${body}"><defs><clipPath id="${id}c"><path d="${d}"/></clipPath>${edge}${foil}<linearGradient id="gloss" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".42" stop-color="#fff" stop-opacity=".05"/><stop offset=".43" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path class="cut" d="${d}" ${edge ? `style="fill:url(#${id}e);stroke:url(#${id}e)"` : ''}/>${face}</svg>`
 }
 /** Move the light of a rare decal to a point of its own drawing. */
 export function shine(svg, x, y) {

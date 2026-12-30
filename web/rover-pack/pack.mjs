@@ -178,7 +178,7 @@ export function create(host) {
     } else if (event.kind === 'nut') {
       music?.cue('nut')
       if (car) fx?.took('nut', car)
-      display2?.call('Golden nut', 'gold', now)
+      display2?.call('Kefir', 'gold', now)
     } else if (event.kind === 'pass') {
       music?.cue('pass')
       if (event.place === 1) display2?.call('Into the lead', 'good', now)

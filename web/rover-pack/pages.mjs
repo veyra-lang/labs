@@ -3,7 +3,7 @@
 import { ACHIEVEMENTS, earlier, nearest, progress, progressText } from './achievements.mjs'
 import { MEDALS, MEDAL_NAMES, byWorth, medals, signed, worth } from './attack.mjs'
 import { RULES } from './calendar.mjs'
-import { decal, medalArt } from './decals.mjs'
+import { bottleIcon, decal, medalArt } from './decals.mjs'
 import { DAILY_PAY, MEDAL_PAY, levelOf, nutsOf } from './driver.mjs'
 import { esc } from './hud.mjs'
 import { since } from './rooms.mjs'
@@ -236,7 +236,7 @@ export function pages(host, pack) {
           ${day ? `<p class="terms"><b>${RULES[course.rule].name}</b><b>${esc(course.rover)}</b></p>` : ''}
           <p class="facts">${fact}</p>
           <div class="course-map">${host.map(track)}</div>
-          ${day ? '' : `<p class="nuts-had" aria-label="Golden nuts: ${[0, 1, 2].filter(k => (nuts >> k) & 1).length} of 3">${[0, 1, 2].map(k => `<i class="${(nuts >> k) & 1 ? 'had' : ''}">${icon('settings')}</i>`).join('')}</p>`}</section>
+          ${day ? '' : `<p class="nuts-had" aria-label="Kefir: ${[0, 1, 2].filter(k => (nuts >> k) & 1).length} of 3">${[0, 1, 2].map(k => `<i class="${(nuts >> k) & 1 ? 'had' : ''}">${bottleIcon}</i>`).join('')}</p>`}</section>
         <section class="target"><h2 class="subhead">Your best</h2><strong class="big-time ${best ? '' : 'none'}">${best ? time(best) : 'No lap'}</strong><div id="ladder">${ladder(course.reference, best, day)}</div>${day ? days(day, streak) : ''}</section>
         <section class="table"><div class="tabs" role="tablist">${tabs.map(([id, name]) => `<button role="tab" aria-selected="${id === tab}" class="tab ${id === tab ? 'on' : ''}" data-act="board:${id}">${name}</button>`).join('')}</div><div id="board" class="scroll"></div></section></div>
         ${foot(
@@ -331,7 +331,7 @@ export function pages(host, pack) {
         <section class="who"><label for="call-sign" class="subhead">Name</label><div><input id="call-sign" maxlength="16" autocomplete="nickname" spellcheck="false" value="${esc(host.profile().name)}">${me?.tag ? `<span class="tag">#${esc(me.tag)}</span>` : ''}</div>
           <div class="level-now"><b class="lvl">${level}</b><span>${bar(rest / need)}<small>${(need - rest).toLocaleString('en-US')} XP to level ${level + 1}</small></span></div>
           ${card?.rating ? `<p class="rank-line">${esc(card.division ?? 'Rating')} <b>${card.rating}</b></p>` : ''}
-          <dl class="stats">${stat('Races', s.races)}${stat('Wins', s.wins)}${stat('Distance', (s.metres / 1000).toFixed(1) + ' km')}${stat('Golden nuts', `${nutsOf(p)} / ${list.length * 3}`)}</dl>
+          <dl class="stats">${stat('Races', s.races)}${stat('Wins', s.wins)}${stat('Distance', (s.metres / 1000).toFixed(1) + ' km')}${stat('Kefir', `${nutsOf(p)} / ${list.length * 3}`)}</dl>
           <div class="tally">${tally()
             .map(([m, n]) => `<span title="${MEDAL_NAMES[m]}">${medal(m)}<b>${n}</b></span>`)
             .join('')}</div></section>

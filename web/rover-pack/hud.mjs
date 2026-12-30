@@ -1,5 +1,6 @@
 // Race display: turbo, gaps and names over the rovers.
 // Writes to the page only when something changed.
+import { bottleIcon } from './decals.mjs'
 import { TURBO, HZ } from './race.mjs'
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
@@ -89,7 +90,7 @@ export function hud(host, race, pack) {
   wrap.innerHTML = `
   <div class="tags" aria-hidden="true">${race.players.map((p, i) => (i === me ? '' : `<span data-tag="${i}" style="--paint:${host.paint[p.loadout.skin]}">${esc(p.name)}</span>`)).join('')}</div>
   <div class="gaps"></div>
-  ${plan.items?.nuts ? `<div class="nuts">${[0, 1, 2].map(k => `<i data-nut="${k}">${icon('settings')}</i>`).join('')}</div>` : ''}
+  ${plan.items?.nuts ? `<div class="nuts">${[0, 1, 2].map(k => `<i data-nut="${k}">${bottleIcon}</i>`).join('')}</div>` : ''}
   ${plan.note ? `<div class="race-note">${esc(plan.note)}</div>` : ''}
   <div class="call" hidden></div>
   <div class="flash"></div>`

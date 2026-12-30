@@ -756,7 +756,7 @@ export function menus(host, pack) {
 
   // ---- reactions, results of a room ----
   acts.react = k => void pack.net?.react?.(+k)
-  pack.net?.on?.(event => {
+  pack.menus.hear = event => {
     if (event?.type === 'react') {
       const race = host.race()
       const who =
@@ -787,7 +787,8 @@ export function menus(host, pack) {
               ? `${net.people} players online`
               : 'Race up to 5 rivals'
     }
-  })
+  }
+  pack.net?.on?.(pack.menus.hear)
 
   // ---- results ----
   pack.result = race =>

@@ -266,7 +266,7 @@ export function settle(p, run, world, day = today()) {
   if (found !== had) {
     const n = (found ^ had).toString(2).replaceAll('0', '').length
     p.nuts[run.track] = found
-    pay(n > 1 ? `${n} golden nuts` : 'Golden nut', n * 80)
+    pay(n > 1 ? `${n} bottles of kefir` : 'Kefir', n * 80)
   }
 
   const stickers = award(p, world, day)
