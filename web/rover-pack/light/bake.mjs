@@ -16,7 +16,12 @@ export const COURIER = {
   body: { x: 0.215, z0: -0.375, z1: 0.375, y0: 0.15, y1: 0.58 },
   // The frame between the wheels hangs lower than the box.
   frame: { x: 0.165, z0: -0.36, z1: 0.36, y0: 0.1, y1: 0.16 },
-  wheels: [-0.286, 0, 0.286].map(z => ({ x: 0.235, z, r: 0.105, half: 0.034 })),
+  wheels: [-0.286, 0, 0.286].map(z => ({
+    x: 0.235,
+    z,
+    r: 0.105,
+    half: 0.034,
+  })),
 }
 
 // Directions over the ground, more of them near the top: every one counts the same

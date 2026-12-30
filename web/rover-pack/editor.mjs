@@ -42,7 +42,8 @@ export function editor(host, pack) {
       const record = shelf.find(key)
       if (record) pages.circuit(record)
     },
-    home: record => (record ? pages.circuit(record) : pack.open('workshop')),
+    // An empty shelf opens the editor, so the way out of it leads to the page itself.
+    home: record => (record ? pages.circuit(record) : pages.home()),
     share: pages.share,
     shelf,
     desk,
@@ -53,10 +54,18 @@ export function editor(host, pack) {
   pack.screens.workshop = () => (shelf.list.length ? pages.home() : pack.editor.open())
 
   /** A link with a circuit: show it, whoever sent it. */
-  function arrive() {
+  function arrive(first) {
     const text = /[#&]circuit=([\w-]+)/.exec(location.hash)?.[1]
-    if (!text) return false
+    // A circuit that the server has: its number is enough.
+    const number = Number(/[#&]world=(\d{4,13})(?!\d)/.exec(location.hash)?.[1] ?? 0)
+    if (!text && !number) return false
     history.replaceState(null, '', location.pathname + location.search)
+    if (number) {
+      if (first === true) boot()
+      host.leaveRace()
+      pages.world(number)
+      return true
+    }
     try {
       const { sketch, best } = decode(text)
       const id = idOf(planOf(sketch, roadOf(sketch)))
@@ -71,7 +80,7 @@ export function editor(host, pack) {
   }
   const boot = pack.boot
   pack.boot = () => {
-    if (!arrive()) boot()
+    if (!arrive(true)) boot()
   }
   addEventListener('hashchange', arrive)
 }

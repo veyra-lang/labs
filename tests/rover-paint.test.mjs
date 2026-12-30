@@ -35,6 +35,7 @@ import {
 } from '../web/rover-pack/paint/shell.mjs'
 import { covers, lay, lift, spread } from '../web/rover-pack/paint/stick.mjs'
 import { GROUPS, STICKERS } from '../web/rover-pack/paint/stickers.mjs'
+import { LOOKS, view } from '../web/rover-pack/paint/view.mjs'
 import { places } from '../web/rover-pack/places/paint.mjs'
 
 const near = (a, b, e = 1e-3) => assert.ok(Math.abs(a - b) <= e, `${a} is not near ${b}`)
@@ -351,6 +352,45 @@ test('cutting out takes only what hangs together', () => {
   const all = picture()
   clearLike(all, [[1, 1]], 1)
   assert.equal(visible(all), null)
+})
+
+test('the shop shows the side it names, however the garage left the rover', () => {
+  let yaw = 2.3
+  const none = () => {}
+  const stage = {
+    renderer: { domElement: { clientWidth: 1280, clientHeight: 720 } },
+    camera: {
+      up: { set: none },
+      position: { set: none },
+      clearViewOffset: none,
+      lookAt: none,
+      setViewOffset: none,
+      updateProjectionMatrix: none,
+      updateMatrixWorld: none,
+    },
+    changeYaw: by => (yaw += by),
+    model: { root: { rotation: { set: none }, updateMatrixWorld: none } },
+  }
+  const eye = view({ T: { V3: class {} } }, stage, none, () => ({ x: 0, y: 0, w: 800, h: 600 }))
+  const settle = () => {
+    for (let i = 0; i < 400; i++) eye.step(1 / 60)
+  }
+  const off = side => Math.cos(yaw + (LOOKS[side][0] * Math.PI) / 180)
+  eye.turned(yaw)
+  eye.look('left')
+  eye.step(-0.6) // a picture from before the page was opened
+  assert.ok(Math.abs(eye.now.high) < 90)
+  for (const side of ['left', 'back', 'right', 'front', 'lid']) {
+    eye.look(side)
+    settle()
+    assert.ok(off(side) > 0.9999, side)
+  }
+  // The rover is built anew, and something else has turned it.
+  yaw += 1
+  eye.turned(yaw)
+  settle()
+  assert.ok(off('lid') > 0.9999)
+  assert.equal(eye.step(1 / 60), false) // and then nothing is drawn for nothing
 })
 
 test('a sticker link holds one small picture and nothing else', () => {

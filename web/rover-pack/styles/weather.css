@@ -3,7 +3,8 @@
   position: absolute;
   z-index: 4;
   left: 50%;
-  top: calc(max(0.9em, env(safe-area-inset-top)) + 4.6em);
+  /* Under the row with place and time, over the calls in the middle. */
+  top: max(12.5%, calc(env(safe-area-inset-top) + 3.4em));
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -13,7 +14,7 @@
   background: #0b0f10b8;
   color: #f4f6ef;
   font-weight: 600;
-  font-size: 0.95em;
+  font-size: 0.8em;
   line-height: 1.1;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -41,6 +42,28 @@
   from {
     opacity: 0;
     transform: translate(-50%, -0.8em);
+  }
+}
+/* The forecast at the start stands under the number of the countdown. */
+.weather-sign.early {
+  top: 44%;
+}
+.weather-sign.early span {
+  max-width: 70vw;
+  white-space: normal;
+  text-wrap: balance;
+}
+/* The bar of the survival race stands there. */
+.hud:has(.survival:not([hidden])) .weather-sign:not(.early) {
+  top: 21%;
+}
+@media (max-aspect-ratio: 1/1) {
+  .weather-sign {
+    top: calc(env(safe-area-inset-top) + 11.2%);
+    font-size: 0.6em;
+  }
+  .weather-sign.early {
+    top: 30%;
   }
 }
 @media (prefers-reduced-motion: reduce) {

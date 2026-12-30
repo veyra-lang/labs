@@ -257,14 +257,91 @@ test('circuits of the game open as a copy that can be driven', () => {
 
 // ---- links ----
 // A link of format 1. It must open for ever: do not change it, add new ones below.
-const OLD = null
+const OLD = {
+  link: 'ATIJ5KTHWD8sb_T-iX7C6opZJDXlzpmafCfFtEi5SUC5gcNd6FPV6BY7Y5MVaYXTNDT2a0F8hZnE3t3_9R2Tg9wfogw3QMyjgVYbf5WFuOA6WKrf08NEjO68GHdI',
+  circuit: {
+    sketch: {
+      v: 1,
+      name: 'Rain Loop',
+      by: 'Ana',
+      place: 7,
+      time: 3,
+      sky: 1,
+      laps: 2,
+      points: [
+        { x: 35.5, z: 0, h: 0 },
+        { x: 30, z: 9, h: 0 },
+        { x: 16.75, z: 12.75, h: 0 },
+        { x: 6.5, z: 15.75, h: 0 },
+        { x: -3.5, z: 26.75, h: 0 },
+        { x: -15, z: 29, h: 0 },
+        { x: -22.5, z: 23, h: 0 },
+        { x: -22.5, z: 11.25, h: 0 },
+        { x: -17.5, z: -0.5, h: 0 },
+        { x: -22.5, z: -11.25, h: 0 },
+        { x: -22, z: -24, h: 0 },
+        { x: -14, z: -29.25, h: 0 },
+        { x: -2.75, z: -26.25, h: 0 },
+        { x: 7.25, z: -15, h: 0 },
+        { x: 17.75, z: -12.75, h: 0 },
+        { x: 30.75, z: -8.5, h: 0 },
+      ],
+      start: 14.140625,
+      over: 0,
+      width: [[0, 3]],
+      ground: [
+        [8.890625, 4],
+        [10.546875, 0],
+      ],
+      items: [
+        {
+          type: 'gap',
+          u: 1.71875,
+          length: 11,
+          height: 0.8,
+          hole: 4.5,
+          depth: 1.5,
+          lane: 1.7,
+          side: 1,
+          by: 8,
+        },
+        { type: 'ford', u: 7.203125, length: 12, depth: 0.35, bridge: 1.4, d: 0, ground: 8 },
+        { type: 'slider', u: 11.890625, length: 2, period: 6, phase: 0, width: 2.4 },
+      ],
+      props: [
+        [0, 4.59375, 1],
+        [3, 4.765625, -1],
+      ],
+      boosts: [[0.296875, 0]],
+    },
+    best: 40.5,
+  },
+}
 
 test('a circuit fits into a short link', () => {
   const sketch = begin(0)
   const link = encode(sketch, 33.5)
   assert.match(link, /^[\w-]+$/)
   assert.ok(link.length < 260, `${link.length} letters`)
-  if (OLD) assert.deepEqual(decode(OLD.link), OLD.circuit)
+  assert.deepEqual(decode(OLD.link), OLD.circuit)
+})
+
+test('the server takes a circuit of the editor and drives its lap to the same time', async () => {
+  const { evening, lap } = await import('./rover-online-kit.mjs')
+  const { sketch } = decode(OLD.link)
+  const { plan, stop } = edit.prove(edit.open(sketch))
+  assert.equal(stop, null)
+  const e = evening()
+  const a = e.person({ name: 'Ana' })
+  await e.run(1)
+  const run = lap({ track: plan.id, plan })
+  const got = await a.wait(a.net.publish({ plan, run }), 60)
+  assert.equal(got.ok, true, JSON.stringify(got))
+  const there = await a.wait(a.net.circuit(got.id))
+  assert.deepEqual(there.plan, plan)
+  const { rows } = await a.wait(a.net.board({ track: got.id }))
+  assert.equal(rows[0].time, run.time)
+  assert.deepEqual(e.failures, [])
 })
 
 test('broken and hostile links are refused, whatever is in them', () => {
@@ -365,6 +442,28 @@ test('the shelf keeps circuits, and a time belongs to one road', () => {
   assert.deepEqual(again.list[0].sketch, sketch)
   assert.equal(again.author(again.list[0]), 33.25)
   assert.equal(decode(again.codeOf(again.list[0], 'Mia')).sketch.by, 'Mia')
+})
+
+test('a circuit of the server keeps the number of its own road', () => {
+  const store = box()
+  const one = shelf(store)
+  const own = one.make(begin(0))
+  one.published(own, 1000)
+  assert.equal(one.online(own), 1000)
+  one.keep(own, edit.addThing(edit.open(own.sketch), 0, 40, 0).sketch)
+  assert.equal(one.online(own), 0, 'another road than the published one')
+  // The sketch of a stranger's circuit is a copy: its plan has another number.
+  const theirs = one.make(begin(1), { mine: false, server: 1001, road: 123456789, claimed: 30 })
+  one.finish(theirs, 123456789, 31.5, null)
+  const kept = shelf(store).list.find(r => r.server === 1001)
+  assert.equal(kept.mine, false)
+  const two = shelf(store)
+  assert.equal(two.numberOf(kept), 123456789)
+  assert.equal(two.best(kept), 31.5)
+  assert.equal(two.author(kept), 30)
+  assert.equal(two.online(kept), 1001)
+  two.published(own, 0)
+  assert.equal(two.online(own), 0)
 })
 
 test('a broken shelf still opens and never drops a circuit by itself', () => {
