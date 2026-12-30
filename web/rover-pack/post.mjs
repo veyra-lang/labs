@@ -33,7 +33,7 @@ void main(){
   vec3 c=texture2D(map,at).rgb;
   if(rush.x>.002){
     // Speed: the edge of the view stretches away from the road ahead.
-    float pull=rush.x*smoothstep(.02,.5,far)*.075;
+    float pull=rush.x*smoothstep(.05,.6,far)*.05;
     vec3 s=vec3(0.); float n=grain(gl_FragCoord.xy+rush.w)*.9;
     for(int i=0;i<7;i++){
       float k=(float(i)+n)/7.;
@@ -41,11 +41,6 @@ void main(){
       s+=vec3(texture2D(map,p-out2*pull*.12).r,texture2D(map,p).g,texture2D(map,p+out2*pull*.12).b);
     }
     c=mix(c,s/7.,smoothstep(.002,.05,rush.x));
-    float ray=atan(out2.y,out2.x*aspect)*34.;
-    float cell=floor(ray);
-    float lane=grain(vec2(cell,floor(rush.w*9.+cell*.37)));
-    float streak=smoothstep(.78,1.,lane)*smoothstep(.5,.0,abs(fract(ray)-.5))*smoothstep(.09,.42,far);
-    c+=rush.y*streak*vec3(1.,1.02,.92)*.55;
   }
   vec3 g=texture2D(glow,at).rgb;
   c+=g*bloom;
@@ -183,7 +178,7 @@ export function post(T, renderer) {
       const ahead =
         sunAt.z < 1 ? Math.max(0, 1 - Math.max(0, Math.hypot(sunAt.x, sunAt.y) - 0.8) / 0.9) : 0
       u.sun.value.set(sunAt.x * 0.5 + 0.5, sunAt.y * 0.5 + 0.5, 0, look.shafts * ahead)
-      u.rush.value.set(motion.blur, motion.lines, motion.flash, motion.time % 97)
+      u.rush.value.set(motion.blur, 0, motion.flash, motion.time % 97)
       pass(final, null)
       renderer.autoClear = auto
     },
