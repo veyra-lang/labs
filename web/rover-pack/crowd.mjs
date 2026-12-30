@@ -5,6 +5,7 @@
 // All motion is in the shader. A frame sends a few numbers, not a buffer.
 import { Mold, SHADE_F, SHADE_V } from './goods.mjs'
 import { bends } from './signs.mjs'
+import { CLOTH, DOG, PERSON, dogLook, dogShape, dressed, personShape } from './people.mjs'
 
 const TAU = Math.PI * 2
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -33,170 +34,6 @@ export function places(track) {
 }
 
 // ---- shapes ----
-
-// Zones of a person: which colour a part has.
-const SKIN = 0
-const COAT = 1
-const LEGS = 2
-const HAT = 3
-const DARK = 4
-const EXTRA = 5
-const RIGHT = 1
-const LEFT = 0.5
-
-/** Rings around points [x, y, z, radius], from the bottom to the top. */
-function tube(m, sides, points, zone, arm = 0, flat = 1, shade = 1) {
-  m.part++
-  m.sheet(sides, points.length - 1, (u, v) => {
-    const [x, y, z, r] = points[Math.round(v * (points.length - 1))]
-    const a = -u * TAU
-    const p = [x + Math.sin(a) * r, y, z + Math.cos(a) * r * flat]
-    return [p, zone / 8, arm, 0xffffff, shade]
-  })
-}
-
-/** A person 1.78 m high who looks along +z. `winter` adds a scarf and a bobble. */
-export function personShape(T, fine, winter) {
-  const m = new Mold(T)
-  const many = fine ? 9 : 6
-  for (const s of [-1, 1]) {
-    tube(
-      m,
-      many - 2,
-      [
-        [0.09 * s, 0, 0.03, 0.05],
-        [0.09 * s, 0.03, 0.035, 0.075],
-        [0.09 * s, 0.1, 0.01, 0.062],
-      ],
-      DARK,
-      0,
-      1.5,
-    )
-    tube(
-      m,
-      many - 2,
-      [
-        [0.09 * s, 0.07, 0, 0.055],
-        [0.095 * s, 0.46, 0.012, 0.068],
-        [0.085 * s, 0.88, 0, 0.09],
-      ],
-      LEGS,
-      0,
-      1,
-      0.9,
-    )
-    const arm = s > 0 ? RIGHT : LEFT
-    tube(
-      m,
-      many - 3,
-      [
-        [0.262 * s, 0.86, 0.05, 0.043],
-        [0.252 * s, 1.1, 0.012, 0.052],
-        [0.212 * s, 1.36, 0, 0.066],
-        [0.17 * s, 1.43, 0, 0.03],
-      ],
-      COAT,
-      arm,
-      1,
-      0.92,
-    )
-    tube(
-      m,
-      many - 3,
-      [
-        [0.268 * s, 0.75, 0.062, 0.015],
-        [0.266 * s, 0.79, 0.06, 0.042],
-        [0.262 * s, 0.87, 0.05, 0.036],
-      ],
-      winter ? EXTRA : SKIN,
-      arm,
-    )
-  }
-  tube(
-    m,
-    many,
-    [
-      [0, 0.69, 0, 0.19],
-      [0, 0.75, 0, 0.215],
-      [0, 0.98, 0, 0.192],
-      [0, 1.24, 0, 0.212],
-      [0, 1.38, 0, 0.19],
-      [0, 1.45, 0, 0.09],
-    ],
-    COAT,
-    0,
-    0.7,
-  )
-  tube(
-    m,
-    many,
-    winter
-      ? [
-          [0, 1.4, 0, 0.1],
-          [0, 1.45, 0.012, 0.118],
-          [0, 1.51, 0.01, 0.1],
-        ]
-      : [
-          [0, 1.4, 0, 0.066],
-          [0, 1.52, 0, 0.056],
-        ],
-    winter ? EXTRA : SKIN,
-  )
-  tube(
-    m,
-    many,
-    [
-      [0, 1.5, 0.012, 0.05],
-      [0, 1.54, 0.012, 0.086],
-      [0, 1.62, 0, 0.106],
-      [0, 1.7, 0, 0.1],
-      [0, 1.76, 0, 0.05],
-    ],
-    SKIN,
-  )
-  tube(
-    m,
-    many,
-    winter
-      ? [
-          [0, 1.65, -0.008, 0.116],
-          [0, 1.69, -0.008, 0.118],
-          [0, 1.75, -0.01, 0.1],
-          [0, 1.8, -0.012, 0.045],
-          [0, 1.81, -0.012, 0],
-        ]
-      : [
-          [0, 1.6, -0.022, 0.098],
-          [0, 1.67, -0.02, 0.113],
-          [0, 1.73, -0.016, 0.104],
-          [0, 1.78, -0.012, 0.05],
-          [0, 1.79, -0.01, 0],
-        ],
-    HAT,
-  )
-  if (winter)
-    tube(
-      m,
-      many - 2,
-      [
-        [0, 1.79, -0.012, 0.01],
-        [0, 1.825, -0.012, 0.042],
-        [0, 1.86, -0.012, 0.01],
-      ],
-      EXTRA,
-    )
-  // Eyes: two small dark spots are enough for a face that looks at you.
-  for (const s of [-1, 1]) {
-    m.part++
-    m.sheet(1, 1, (u, v) => [
-      [s * 0.036 + (u - 0.5) * 0.02, 1.612 + v * 0.026, 0.104],
-      DARK / 8,
-      0,
-      0xffffff,
-    ])
-  }
-  return m.bake()
-}
 
 /** A bird that looks along +z. uv.x is how far out on the wing, uv.y the colour. */
 export function birdShape(T) {
@@ -317,98 +154,6 @@ export function parkedShape(T) {
 
 // ---- looks ----
 
-const PALETTE = [
-  // coats, hats or hair, legs, extra
-  [
-    [0xd96b3a, 0x2f5d62, 0xe7c86e, 0x8f3b3b, 0x56657a, 0xeae0cc],
-    [0x4a3020, 0x2a1c14, 0xa9763f, 0x6d4a2c, 0x8d8880],
-    [0x2f3b50, 0x4b443c, 0x6b7787],
-    [0xf0e6d0],
-  ],
-  [
-    [0xf4efe2, 0xe8573a, 0x3a9fa0, 0xf2c14e, 0x6fb6d8, 0xf08a6c],
-    [0xe6cf9c, 0x4a3020, 0xf4efe2, 0x2a1c14, 0xd8a24a],
-    [0x3f6f8f, 0xd9c9a4, 0xb7543c],
-    [0xf0e6d0],
-  ],
-  [
-    [0xe0b02c, 0x3f7a4e, 0xc4502e, 0x4a6b8a, 0x7a5a86, 0xe7dcc4],
-    [0x4a3020, 0x3f5a34, 0x8b3a2a, 0x2a1c14, 0xa9763f],
-    [0x3b4a3a, 0x4b443c, 0x35465c],
-    [0xf0e6d0],
-  ],
-  [
-    [0x2d5fa8, 0xc4372f, 0xe8a23c, 0x3f7a6a, 0x7f4a80, 0xe8ecf2],
-    [0xf3ead6, 0xc4372f, 0x24486f, 0xe8a23c, 0x3a3f48],
-    [0x2b3444, 0x3c4452, 0x55433a],
-    [0xf5efe0, 0xc4372f, 0x24486f, 0xe8a23c],
-  ],
-  [
-    [0xf28a1e, 0xe4d322, 0x33506e, 0xf28a1e, 0x4b5560, 0xa03c34],
-    [0xf2c61f, 0xf4f2ea, 0xf2c61f, 0x2a1c14, 0xd8452e],
-    [0x2b3444, 0x3a3a3c, 0x4a5568],
-    [0xf0e6d0],
-  ],
-  [
-    [0xb8302a, 0x2f6b4f, 0x2d4f8e, 0xe0a63c, 0x7c3f6c, 0xf0e8da],
-    [0xf5efe0, 0xc4372f, 0x2f6b4f, 0xe8a23c, 0x24486f],
-    [0x2b3444, 0x3c4452, 0x55433a],
-    [0xf5efe0, 0xc4372f, 0x2f6b4f, 0xe8b23c],
-  ],
-]
-const SKINS = [0xf0c4a0, 0xd9a077, 0xa86f4b, 0x7a4b32, 0xf3d0b4]
-
-const PERSON = `
-attribute vec4 place; attribute vec4 look; attribute vec3 coat; attribute vec3 legs; attribute vec3 hat; attribute vec3 extra; attribute vec3 skin;
-uniform float seconds; uniform vec4 who;
-varying vec3 vCloth;
-mat2 spin(float a){ float c=cos(a),s=sin(a); return mat2(c,s,-s,c); }
-vec3 person(inout vec3 n){
-  vec3 p=position; float zone=floor(uv.x*8.+.5); float arm=uv.y;
-  vec2 to=who.xy-place.xz; float far=length(to);
-  float near=smoothstep(17.,7.,far)*step(0.,who.w);
-  // look.w: how wide the circle of a skater is, 0 for all others.
-  bool skate=look.w>0.;
-  float glad=skate?0.:near*who.z*look.y;
-  float t=seconds*(5.2+look.x)+look.x*40.;
-  // One arm goes up and waves; the liveliest people use both.
-  if(arm>.3){
-    bool right=arm>.8; float side=right?1.:-1.;
-    float up=(right?glad:glad*smoothstep(.75,.95,look.y))*2.55+.05*sin(seconds*.9+look.x*30.);
-    up+=glad*.3*sin(t*1.7+side);
-    if(skate) up+=.62+.2*sin(seconds*1.7+look.x*9.+side);
-    vec3 pivot=vec3(side*.19,1.38,0.); p-=pivot; mat2 r=spin(side*up);
-    p.xy=r*p.xy; n.xy=r*n.xy; p+=pivot;
-  }
-  float tall=look.z;
-  // A slow shift of weight, small jumps when the rovers pass.
-  float lean=.022*sin(seconds*.8+look.x*50.);
-  p.x+=lean*p.y; p.y+=glad*.1*abs(sin(t))*smoothstep(.0,.2,glad);
-  if(skate){
-    // Long strokes, the body bent forward and into the circle.
-    float stroke=sin(seconds*2.7+look.x*20.);
-    if(p.y<.86) p.z-=sign(p.x)*stroke*.3*(.86-p.y);
-    p.z+=.14*p.y; p.x+=.15*p.y;
-  }
-  p*=tall;
-  if(skate){
-    float turn=place.w+seconds*(1.5+look.y)/look.w;
-    float round_=look.w+.3*sin(turn*2.+look.x*6.);
-    mat2 r=spin(-turn-1.5708);
-    p.xz=r*p.xz; n.xz=r*n.xz;
-    vCloth=zone<.5?skin:zone<1.5?coat:zone<2.5?legs:zone<3.5?hat:zone<4.5?vec3(.02,.018,.02):extra;
-    return p+place.xyz+round_*vec3(sin(turn),0.,cos(turn));
-  }
-  // The body turns to the rover, not more than a neck and hips allow.
-  float yaw=place.w; float want=atan(to.x,to.y);
-  float d=mod(want-yaw+${(Math.PI * 3).toFixed(5)},${TAU.toFixed(5)})-${Math.PI.toFixed(5)};
-  yaw+=clamp(d,-1.25,1.25)*smoothstep(26.,12.,far)*(p.y>.9*tall?1.:.72);
-  mat2 r=spin(-yaw);
-  p.xz=r*p.xz; n.xz=r*n.xz;
-  vCloth=zone<.5?skin:zone<1.5?coat:zone<2.5?legs:zone<3.5?hat:zone<4.5?vec3(.02,.018,.02):extra;
-  return p+place.xyz;
-}`
-
 const BIRD = `
 attribute vec4 place; attribute vec3 look; uniform float seconds; uniform vec4 flight[4]; varying vec3 vCloth;
 uniform vec3 birdBack; uniform vec3 birdHead; uniform vec3 birdTip;
@@ -443,7 +188,7 @@ vec3 bird(inout vec3 n){
 }`
 
 /** A lit material for things that are placed by their own code in the shader. */
-function lambert(W, name, code, call, uniforms, own) {
+function lambert(W, name, code, call, uniforms, own, cloth = null) {
   const m = new W.Lambert({ side: 2, vertexColors: true })
   m.customProgramCacheKey = () => name
   m.onBeforeCompile = s => {
@@ -459,11 +204,12 @@ function lambert(W, name, code, call, uniforms, own) {
         )
         .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed=made;')
     s.fragmentShader =
-      'varying vec3 vCloth; uniform float ownLight;\n' +
+      (cloth?.code ?? 'varying vec3 vCloth;') +
+      ' uniform float ownLight;\n' +
       s.fragmentShader
         .replace(
           '#include <color_fragment>',
-          '#include <color_fragment>\ndiffuseColor.rgb*=vCloth;',
+          `#include <color_fragment>\ndiffuseColor.rgb*=${cloth?.call ?? 'vCloth'};`,
         )
         .replace(
           '#include <opaque_fragment>',
@@ -471,6 +217,53 @@ function lambert(W, name, code, call, uniforms, own) {
         )
   }
   return m
+}
+
+/**
+ * What stands near the places where people gather: walls, trunks, tables. The
+ * result says if there is something at a point between the knees and the head.
+ */
+function solid(n, spots) {
+  const CELL = 0.25
+  const cells = new Set()
+  const heights = new Map()
+  const key = (x, z) => Math.round(x / CELL) * 65536 + Math.round(z / CELL)
+  const middles = spots.map(o => n.track.sample(o.s))
+  const near = (x, z) => middles.some(m => Math.abs(m.x - x) < 17 && Math.abs(m.z - z) < 17)
+  n.root.traverse(o => {
+    if (!/^Rally (structure|foliage|glass|cable)/.test(o.name)) return
+    const P = o.geometry.attributes.position.array
+    const I = o.geometry.index?.array
+    const total = I ? I.length : P.length / 3
+    for (let t = 0; t < total; t += 3) {
+      const [a, b, c] = [0, 1, 2].map(k => (I ? I[t + k] : t + k) * 3)
+      if (!near(P[a], P[a + 2])) continue
+      const long = Math.max(
+        Math.abs(P[a] - P[b]) + Math.abs(P[a + 2] - P[b + 2]),
+        Math.abs(P[a] - P[c]) + Math.abs(P[a + 2] - P[c + 2]),
+        Math.abs(P[b] - P[c]) + Math.abs(P[b + 2] - P[c + 2]),
+      )
+      const high = Math.max(P[a + 1], P[b + 1], P[c + 1])
+      const low = Math.min(P[a + 1], P[b + 1], P[c + 1])
+      const parts = Math.min(40, Math.ceil(Math.max(long, high - low) / (CELL * 0.8)))
+      for (let u = 0; u <= parts; u++)
+        for (let v = 0; v <= parts - u; v++) {
+          const [p, q] = [u / parts, v / parts]
+          const at = k => P[a + k] + (P[b + k] - P[a + k]) * p + (P[c + k] - P[a + k]) * q
+          const [x, y, z] = [at(0), at(1), at(2)]
+          const cell = key(x, z)
+          if (cells.has(cell)) continue
+          let ground = heights.get(cell)
+          if (ground === undefined) heights.set(cell, (ground = n.height(x, z)))
+          if (y - ground > 0.45 && y - ground < 1.9) cells.add(cell)
+        }
+    }
+  })
+  return (p, r) => {
+    for (const x of [-r, 0, r])
+      for (const z of [-r, 0, r]) if (cells.has(key(p.x + x, p.z + z))) return true
+    return false
+  }
 }
 
 /**
@@ -490,83 +283,110 @@ export function crowd(T, W, n, { dark = false } = {}) {
   }
   const pick = list => list[Math.floor(roll() * list.length)]
   const winter = track.region === 3 || track.region === 5
-  const palette = PALETTE[track.region] ?? PALETTE[0]
   const own = { value: dark ? 0.16 : 0.05 }
   // Nobody stands in a start gate or in front of a board.
   const boards = bends(track).map(b => b.s)
 
   const people = []
-  for (const [index, spot] of places(track).entries()) {
-    const want = [7, 11, 14][quality] - (index ? 1 : 0)
-    let put = 0
-    for (let q = 0; q < 70 && put < want; q++) {
-      const side = spot.side && roll() < 0.8 ? spot.side : roll() < 0.5 ? -1 : 1
-      // People stand in groups of two and three.
-      const group = Math.floor(roll() * 3)
-      const s = spot.s + (((group + 0.5) / 3) * 2 - 1) * spot.reach + (roll() - 0.5) * 2.4
-      if (around(s, 0, track.length) < 1.5 || n.covered(s)) continue
-      if (boards.some(b => around(b, s, track.length) < 1.4)) continue
-      const verge = n.verge(s, side)
-      if (verge === 'quay' || verge === 'rail') continue
-      const deep =
-        verge === 'planter' || verge === 'glass' || verge === 'wall'
-          ? 1.2
-          : verge === 'dock'
-            ? 0.62
-            : verge === 'snow'
-              ? 0.92
-              : 0.8
-      const p = n.edge(s, side, deep + roll() * 0.55)
-      if (!n.clear(p, 0.5)) continue
-      if (people.some(o => Math.hypot(o.p.x - p.x, o.p.z - p.z) < 0.52)) continue
-      const y = n.height(p.x, p.z)
-      if (y < n.seaLevel + 0.25 || Math.abs(y - p.y) > 1.1) continue
-      if (n.props?.some(o => around(o.s, s, track.length) < 0.7 && Math.sign(o.d) === side))
-        continue
-      p.y = verge === 'planter' || verge === 'dock' ? p.y + 0.24 : y - (winter ? 0.05 : 0.02)
-      // Face the road: +z of the shape goes against the way out.
-      const face = Math.atan2(-Math.cos(p.yaw) * side, -Math.sin(p.yaw) * side)
-      people.push({ p, face: face + (roll() - 0.5) * 0.5, index })
-      put++
-    }
+  const dogs = []
+  const spots = places(track)
+  const full = solid(n, spots)
+  /** A place beside the road where a person can stand, or null. */
+  const stand = (s, side, out) => {
+    if (around(s, 0, track.length) < 1.5 || n.covered(s)) return null
+    if (boards.some(b => around(b, s, track.length) < 1.4)) return null
+    const verge = n.verge(s, side)
+    if (verge === 'quay' || verge === 'rail' || verge === 'dock') return null
+    // Behind the plants or the bank of snow, never nearer to the road than 1.55 m.
+    const p = n.edge(s, side, 1.55 + out)
+    if (!n.clear(p, 0.55) || full(p, 0.2)) return null
+    if (people.some(o => Math.hypot(o.p.x - p.x, o.p.z - p.z) < 0.5)) return null
+    const y = n.height(p.x, p.z)
+    if (y < n.seaLevel + 0.25 || Math.abs(y - p.y) > 1.1) return null
+    if (n.props?.some(o => around(o.s, s, track.length) < 0.7 && Math.sign(o.d) === side))
+      return null
+    p.y = verge === 'planter' && out < 0.2 ? Math.max(y, p.y + 0.24) : y - (winter ? 0.05 : 0.01)
+    // Face the road: +z of the shape goes against the way out.
+    p.face = Math.atan2(-Math.cos(p.yaw) * side, -Math.sin(p.yaw) * side)
+    return p
   }
+  spots.forEach((spot, index) => {
+    const want = [6, 10, 13][quality] - (index ? 1 : 0)
+    let put = 0
+    for (let q = 0; q < 40 && put < want; q++) {
+      // Families and friends: two to four close together, turned a little to each other.
+      const side = spot.side && roll() < 0.8 ? spot.side : roll() < 0.5 ? -1 : 1
+      const middle = spot.s + (roll() * 2 - 1) * (spot.reach + 1)
+      const many = Math.min(want - put, 2 + Math.floor(roll() * 2.6))
+      const back = roll() * 0.75
+      const kid = many > 2 || roll() < 0.35 ? Math.floor(roll() * many) : -1
+      let here = 0
+      for (let k = 0; k < many; k++) {
+        const off = k - (many - 1) / 2
+        const child = k === kid
+        const s = middle + off * (0.6 + roll() * 0.16)
+        const p = stand(s, side, child ? back * 0.5 : back + Math.abs(off) * -0.12 + roll() * 0.3)
+        if (!p) continue
+        const face = p.face + off * side * 0.2 + (roll() - 0.5) * 0.35
+        people.push({ p, face, index, wears: dressed(roll, track.region, { child }) })
+        put++
+        here++
+      }
+      if (here > 1 && dogs.filter(d => d.index === index).length < (quality ? 2 : 1)) {
+        const p = stand(middle + (many / 2 + 0.35), side, back * 0.6)
+        if (p) dogs.push({ p, face: p.face + (roll() - 0.5) * 1.6, index })
+      }
+    }
+  })
 
   // Skaters go round and round on a cleared piece of ice.
   const rink = n.rink
   if (rink)
-    for (let q = 0; q < [6, 9, 12][quality]; q++)
-      people.push({ p: rink.p, face: q * 2.4, skate: rink.r * (0.38 + 0.5 * roll()) })
+    for (let q = 0; q < [6, 9, 12][quality]; q++) {
+      const skate = rink.r * (0.38 + 0.5 * roll())
+      const wears = dressed(roll, track.region, { skate, child: roll() < 0.3 })
+      people.push({ p: rink.p, face: q * 2.4, index: 3, wears, skate })
+    }
 
   const who = { value: [0, 0, 0, -1] }
   const uniforms = { seconds: n.clock, who }
-  if (people.length) {
-    const g = personShape(T, quality > 1, winter)
-    const m = new T.Instanced(
-      g,
-      lambert(W, 'rally-person', PERSON, 'person', uniforms, own),
-      people.length,
-    )
-    const list = { place: [], look: [], coat: [], legs: [], hat: [], extra: [], skin: [] }
-    const small = new T.Matrix()
-    people.forEach(({ p, face, skate = 0 }, k) => {
+  const small = new T.Matrix()
+  /** Many copies of one shape, each with its own numbers, and a true sphere around them. */
+  const many = (shape, material, list, numbers, name) => {
+    const g = new T.Geometry()
+    for (const [key, a] of Object.entries(shape.attributes)) g.setAttribute(key, a)
+    g.setIndex(shape.index)
+    const m = new T.Instanced(g, material, list.length)
+    const all = {}
+    list.forEach((one, k) => {
       m.setMatrixAt(k, small)
-      const child = roll() < 0.16
-      list.place.push(p.x, p.y, p.z, face)
-      list.look.push(roll(), 0.45 + roll() * 0.55, child ? 0.66 : 0.92 + roll() * 0.12, skate)
-      list.coat.push(...rgb(pick(palette[0])))
-      list.hat.push(...rgb(pick(palette[1])))
-      list.legs.push(...rgb(pick(palette[2])))
-      list.extra.push(...rgb(pick(palette[3])))
-      list.skin.push(...rgb(pick(SKINS)))
+      const own = { place: [one.p.x, one.p.y, one.p.z, one.face], ...numbers(one) }
+      for (const [key, v] of Object.entries(own)) (all[key] ??= []).push(...v)
     })
-    for (const [name, values] of Object.entries(list)) {
-      const size = values.length / people.length
-      g.setAttribute(name, new T.InstancedAttribute(new Float32Array(values), size))
-    }
-    m.frustumCulled = false
-    m.name = 'People'
+    for (const [key, v] of Object.entries(all))
+      g.setAttribute(key, new T.InstancedAttribute(new Float32Array(v), v.length / list.length))
+    const middle = new T.V3()
+    for (const { p } of list) middle.add(p)
+    middle.multiplyScalar(1 / list.length)
+    let r = 0
+    for (const { p, skate = 0 } of list) r = Math.max(r, middle.distanceTo(p) + skate + 2.4)
+    g.computeBoundingSphere()
+    m.boundingSphere = g.boundingSphere.clone()
+    m.boundingSphere.center.copy(middle)
+    m.boundingSphere.radius = r
+    m.name = name
     root.add(m)
-    // A soft shade under every pair of feet.
+  }
+  if (people.length) {
+    const shape = personShape(T, quality)
+    const cloth = { code: CLOTH, call: 'dress(vAt,vWho,vCloth,vTrim,.5*length(fwidth(vAt)))' }
+    const material = lambert(W, 'rally-person', PERSON, 'person', uniforms, own, cloth)
+    for (let q = 0; q < 4; q++) {
+      const list = people.filter(o => o.index === q)
+      if (list.length) many(shape, material, list, o => o.wears, 'People')
+    }
+    // A soft shade under every pair of feet. A skater has none: it would stay behind.
+    const feet = [...people.filter(o => !o.skate), ...dogs]
     const shades = new T.Instanced(
       new T.Plane(1, 1),
       new T.Shader({
@@ -580,25 +400,36 @@ export function crowd(T, W, n, { dark = false } = {}) {
         polygonOffsetFactor: -4,
         polygonOffsetUnits: -4,
       }),
-      people.length,
+      Math.max(1, feet.length),
     )
-    // A skater has none: it would stay behind.
-    people.forEach(({ p, skate }, k) => {
+    feet.forEach(({ p }, k) => {
       const e = small.elements
       e.fill(0)
-      e[0] = e[10] = skate ? 0.001 : 0.62
+      e[0] = e[10] = 0.66
       e[5] = 1
       e[12] = p.x
-      e[13] = p.y + (winter ? 0.09 : 0.045)
+      e[13] = p.y + (winter ? 0.09 : 0.035)
       e[14] = p.z
       e[15] = dark ? 0.6 : 0.85
       shades.setMatrixAt(k, small)
     })
+    shades.count = feet.length
     shades.frustumCulled = false
     shades.renderOrder = 2
     shades.name = 'Shade of people'
     root.add(shades)
   }
+  if (dogs.length)
+    many(
+      dogShape(T, quality),
+      lambert(W, 'rally-dog', DOG, 'dog', uniforms, own),
+      dogs,
+      () => {
+        const { look, fur, collar } = dogLook(roll)
+        return { look, fur: rgb(fur), collar: rgb(collar) }
+      },
+      'Dogs',
+    )
 
   // ---- rovers that wait beside the start ----
   const waiting = []
