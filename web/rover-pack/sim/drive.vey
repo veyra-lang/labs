@@ -1,0 +1,162 @@
+// Rover Rally · what the driver wants: steering, slides, motor and brakes
+
+const LOCK = 1.97 // turning speed at a crawl, rad/s
+const AIR = .158
+const COAST = 1.35 // slowing down without gas, m/s2
+const BRAKES = 11.5
+
+// How well the tires hold here, as a part of the weight.
+fn hold(c: int) -> real {
+    var sum = 0.0
+    let count = shape[c].wheels
+    for w in 0..count {
+        sum += rubber[c * 9 + wheel[c * SPOKES + w].surface].grip
+    }
+    return sum * GRIP / real(count)
+}
+
+fn think(c: int) {
+    let b = back(c)
+    let a = right(c)
+    let u = over(c)
+    let v = -inner(velocity(c), b)
+    let vs = inner(velocity(c), a)
+    let quick = abs(v)
+    let count = shape[c].wheels
+    let brake = sat(control[c].brake)
+    let gas = sat(control[c].throttle)
+    let input = clamp(control[c].steer + body[c].pull * .09, -1.0, 1.0)
+    let pressed = brake > .25 && body[c].brake <= .25
+    body[c].brake = brake
+    body[c].throttle = gas
+    body[c].steer = toward(body[c].steer, input, TICK * (abs(input) < .02 ? 10.5 : 8.6))
+    let steer = body[c].steer
+    let ground = body[c].grounded
+    let firm = ground * 2 >= count && body[c].upright > .5
+
+    // Backwards after standing on the brake for a moment.
+    let hold_ = v < .18 && brake > .13 && gas < .05
+    body[c].reverse = hold_ ? min(.5, body[c].reverse + TICK) : 0.0
+    let astern = body[c].reverse > .29
+
+    // ---- turning
+    let mu = hold(c)
+    let press = 1.0 + (.12 + .13 * kit[c].wing) * v * v * axes[c].im / G
+    var yaw = steer * shape[c].agile * LOCK / (1.0 + .012 * v * v)
+    let most = 1.08 * mu * press * G / max(quick, 1.4)
+    yaw = clamp(yaw, -most, most) * (astern || v < -.5 ? -1.0 : 1.0)
+    // How far the nose points to the right of the way it goes.
+    let along = sqrt(v * v + vs * vs)
+    let angle = along > 1.0 ? angleOf(-vs, max(.01, v)) * sat(along - 1.0) : 0.0
+    body[c].angle = angle
+    var rear = 1.0
+    var slide = body[c].drift
+    if slide == 0.0 {
+        if firm && v > 4.6 && abs(steer) > .3 && pressed {
+            slide = sign(steer)
+        } else if firm && v > 4.0 && abs(steer) > .5 && angle * sign(steer) > .30 {
+            slide = sign(steer)
+        }
+    } else if v < 2.6 || steer * slide < .1 || (ground == 0 && body[c].air > .5) || body[c].daze > .3 {
+        slide = 0.0
+    }
+    body[c].drift = slide
+    if slide != 0.0 {
+        // Hold the nose inside the bend. More steering, a bigger angle.
+        let aim = slide * (.30 + .30 * abs(steer))
+        yaw = clamp(body[c].sway + 5.0 * (aim - angle), -3.4, 3.4)
+        rear = .86
+    } else if v > 2.0 {
+        // Tires that lost their hold find it again.
+        let over_ = angle - clamp(angle, -.16, .16)
+        yaw -= over_ * 4.2 * sat((v - 2.0) * .5)
+    }
+    wish[c].yaw = yaw
+    wish[c].rear = rear
+    // The knock of a wall or a rover turns the rover before the driver does.
+    let sober = 1.0 - .85 * sat(body[c].daze * 3.0)
+    let spin = -inner(spinning(c), u)
+    let miss = (yaw - spin) * sober
+    let part = firm ? real(ground) / real(count) : 0.0
+    let strong = min(1.0, mu * 1.25) * part * sober / axes[c].im
+    wish[c].aid = clamp(miss / axes[c].iy * 13.0, -1.15 * strong, 1.15 * strong)
+    // Slow turns: the wheels of one side push, the others pull.
+    wish[c].twin = clamp(miss * 32.0 + yaw * 8.0, -38.0, 38.0) * sat(1.6 - quick * .8) * sober * 6.0 / real(count)
+    // Wheels in front and behind point along the circle.
+    let ahead_ = max(quick, 1.15) * (v < -.3 ? -1.0 : 1.0)
+    let way = slide != 0.0 ? angle : 0.0
+    for w in 0..count {
+        let k = c * SPOKES + w
+        let span = shape[c].spanZ
+        var to = clamp(-hub[k].z * yaw / ahead_, -.44, .44)
+        if slide != 0.0 {
+            // Countersteer in front.
+            to = hub[k].z < -.05 ? clamp(-angle * .8, -.5, .5) : 0.0
+        }
+        if span < .01 {
+            to = 0.0
+        }
+        wheel[k].turn = toward(wheel[k].turn, to, TICK * 7.0)
+    }
+
+    // ---- motor and brakes
+    let six = 6.0 / real(count)
+    let load = 1.0 / (axes[c].im * real(count))
+    let power = (.84 + .16 * sat(body[c].charge * 3.0)) * (body[c].boost > 0.0 ? 1.35 : 1.0) *
+        (1.0 - body[c].weak)
+    let pedal = astern ? -brake * .57 : gas * (1.0 - brake)
+    let free = astern ? 2.49 : kit[c].free * FREE
+    wish[c].cap = free * power
+    wish[c].want = pedal * kit[c].torque * PULL * power * six
+    wish[c].stop = astern ? 0.0 : brake * BRAKES * load
+    wish[c].coast = gas < .04 && brake < .04 ? COAST * load : 0.0
+    let use = pedal * sat((free * power - abs(v)) * .57)
+    body[c].drive = use
+    body[c].charge = sat(body[c].charge -
+        TICK * (.081 + .79 * abs(use) + .057 * quick + .084 * abs(input)) / kit[c].range)
+}
+
+// Weight, air, nitro and everything that pushes from outside.
+fn weather(c: int) {
+    let m = 1.0 / axes[c].im
+    let v = velocity(c)
+    let b = back(c)
+    let u = over(c)
+    let quick = size(v)
+    let drag = (AIR + .022 * kit[c].wing) * quick + (body[c].tow + outer[c].drag) * m
+    axes[c].fx = outer[c].ax * m - drag * v.x
+    axes[c].fy = -G * m - .4 * drag * v.y
+    axes[c].fz = outer[c].az * m - drag * v.z
+    let ahead_ = -inner(v, b)
+    // The air presses a fast rover down.
+    let press = (.12 + .13 * kit[c].wing) * ahead_ * ahead_ * sat(body[c].upright)
+    axes[c].fx -= u.x * press
+    axes[c].fy -= u.y * press
+    axes[c].fz -= u.z * press
+    let jet = body[c].thrust * m * sat((body[c].thrustTop - ahead_) * .5)
+    axes[c].fx -= b.x * jet
+    axes[c].fy -= b.y * jet
+    axes[c].fz -= b.z * jet
+    let aid = -wish[c].aid
+    axes[c].mx = u.x * aid
+    axes[c].my = u.y * aid
+    axes[c].mz = u.z * aid
+    if body[c].grounded == 0 && body[c].hop <= 0.0 {
+        // In the air it keeps its nose along the way it flies and its wheels down,
+        // unless something threw it over.
+        let w = spinning(c)
+        let a = right(c)
+        let calm = 1.0 - sat((size(w) - 3.2) * .5)
+        if calm > 0.0 && body[c].upright > .35 {
+            let flat = sqrt(v.x * v.x + v.z * v.z) + .8
+            let nose = clamp(v.y / flat, -.6, .5) * .55
+            let p = (nose + b.y) * 16.0 - inner(w, a) * 5.5
+            let r = -a.y * 16.0 - inner(w, b) * 5.5
+            let kx = p * calm / axes[c].ix
+            let kz = r * calm / axes[c].iz
+            axes[c].mx += a.x * kx + b.x * kz
+            axes[c].my += a.y * kx + b.y * kz
+            axes[c].mz += a.z * kx + b.z * kz
+        }
+    }
+}

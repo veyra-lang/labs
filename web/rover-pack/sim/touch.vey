@@ -19,9 +19,9 @@ state touches = 0
 // How easily a point moves along `n`.
 fn ease(c: int, r: V3, n: V3) -> real {
     let k = cross(r, n)
-    let p = dot(k, right(c))
-    let q = dot(k, over(c))
-    let s = dot(k, back(c))
+    let p = inner(k, right(c))
+    let q = inner(k, over(c))
+    let s = inner(k, back(c))
     return axes[c].im + p * p * axes[c].ix + q * q * axes[c].iy + s * s * axes[c].iz
 }
 
@@ -56,7 +56,7 @@ fn touch(a: int, b: int, what: int, r: V3, n: V3, depth: real, rub: real, bounce
     contact[i].ox = o.x
     contact[i].oy = o.y
     contact[i].oz = o.z
-    let closing = -dot(w, n)
+    let closing = -inner(w, n)
     var t = more(w, n, closing)
     let slide = size(t)
     if slide > .0001 {
@@ -101,15 +101,15 @@ fn solve() {
                 w = sub(w, moving(b, o))
             }
             let was = contact[i].jn
-            let now = max(0.0, was + (contact[i].push - dot(w, n)) * contact[i].mass)
+            let now = max(0.0, was + (contact[i].push - inner(w, n)) * contact[i].mass)
             contact[i].jn = now
             var j = scale(n, now - was)
             if contact[i].rub > 0.0 {
                 let t = V3(x: contact[i].tx, y: contact[i].ty, z: contact[i].tz)
                 let q = V3(x: contact[i].qx, y: contact[i].qy, z: contact[i].qz)
                 let most = contact[i].rub * now
-                var jt = contact[i].jt - dot(w, t) * contact[i].massT
-                var jq = contact[i].jq - dot(w, q) * contact[i].massQ
+                var jt = contact[i].jt - inner(w, t) * contact[i].massT
+                var jq = contact[i].jq - inner(w, q) * contact[i].massQ
                 let all = sqrt(jt * jt + jq * jq)
                 if all > most {
                     let cut = most / max(all, .000001)
@@ -156,12 +156,12 @@ fn note(c: int, other: int, what: int, at: V3, n: V3, speed: real, slide: real, 
     knock[i].speed = speed
     knock[i].slide = slide
     let r = sub(at, V3(x: body[c].gx, y: body[c].gy, z: body[c].gz))
-    knock[i].x = dot(r, right(c))
-    knock[i].y = dot(r, over(c)) + HEAVY
-    knock[i].z = dot(r, back(c))
-    knock[i].nx = dot(n, right(c))
-    knock[i].ny = dot(n, over(c))
-    knock[i].nz = dot(n, back(c))
+    knock[i].x = inner(r, right(c))
+    knock[i].y = inner(r, over(c)) + shape[c].heavy
+    knock[i].z = inner(r, back(c))
+    knock[i].nx = inner(n, right(c))
+    knock[i].ny = inner(n, over(c))
+    knock[i].nz = inner(n, back(c))
 }
 
 fn listen() {
@@ -191,7 +191,7 @@ fn strike(c: int, what: int, speed: real, hard: real, n: V3) {
     let save = 1.0 - .13 * min(2.0, kit[c].plate)
     if hard > frame[c].hit {
         frame[c].hit = hard * save
-        frame[c].side = dot(n, right(c))
+        frame[c].side = inner(n, right(c))
     }
     if what > 1 {
         body[c].bump = max(body[c].bump, sat((hard * save - .4) * .2))
@@ -203,23 +203,38 @@ fn strike(c: int, what: int, speed: real, hard: real, n: V3) {
 
 // ---- the hull -------------------------------------------------------------
 
-buffer HX: real[] = [-.165, .165, -.165, .165, -.19, .19, -.19, .19, 0.0, 0.0, 0.0]
-buffer HY: real[] = [.215, .215, .215, .215, .565, .565, .565, .565, .715, .19, .19]
-buffer HZ_: real[] = [-.32, -.32, .33, .33, -.33, -.33, .35, .35, -.245, -.14, .14]
+// Its corners: four below, four above, the foot of the mast, two under the belly.
 buffer HR: real[] = [.045, .045, .045, .045, .043, .043, .043, .043, .05, .03, .03]
 buffer SKID: real[] = [.42, .42, .40, .46, .40, .22, .10, .32, .42]
+
+fn corner(c: int, i: int) -> V3 {
+    let l = shape[c].long
+    let x = (i & 1) == 0 ? -1.0 : 1.0
+    let z = (i & 2) == 0 ? -1.0 : 1.0
+    if i < 4 {
+        return V3(x: x * (shape[c].waist - .07), y: shape[c].low + .17, z: z * (l - .066))
+    }
+    if i < 8 {
+        return V3(x: x * (shape[c].waist - .045), y: shape[c].high - .045, z: z * (l - .051))
+    }
+    if i == 8 {
+        return V3(x: 0.0, y: shape[c].high + .105, z: .146 - l)
+    }
+    return V3(x: 0.0, y: shape[c].low + .145, z: x * -.36 * l)
+}
 
 fn hull(c: int) {
     let at = centre(c)
     // A rover on its wheels over smooth ground has nothing to check.
-    if body[c].upright > .93 && at.y - HEAVY - axes[c].top > -.06 {
+    if body[c].upright > .93 && at.y - shape[c].heavy - axes[c].top > -.06 {
         return
     }
     if at.y - .75 > axes[c].top + .6 {
         return
     }
     for i in 0..11 {
-        let r = arm(c, HX[i], HY[i], HZ_[i])
+        let q = corner(c, i)
+        let r = arm(c, q.x, q.y, q.z)
         let p = add(at, r)
         if p.y - HR[i] > axes[c].top + .7 {
             continue
@@ -235,20 +250,20 @@ fn hull(c: int) {
     }
 }
 
-buffer WX: real[] = [-.225, .225, -.225, .225, -.187, .187, -.187, .187]
-buffer WY: real[] = [.13, .13, .13, .13, .56, .56, .56, .56]
-buffer WZ: real[] = [-.343, -.343, .343, .343, -.343, -.343, .343, .343]
-
 // The two edges of the road.
 fn walls(c: int) {
-    frame(body[c].s)
+    look(body[c].s)
     let limit = beyond == 1 ? min(wide, open) : wide
     if abs(body[c].d) + .62 < limit {
         return
     }
     let at = centre(c)
     for i in 0..8 {
-        let r = arm(c, WX[i], WY[i], WZ[i])
+        let top = i > 3
+        let x = (top ? shape[c].waist : shape[c].wide) - .048
+        let z = shape[c].long - .048
+        let r = arm(c, (i & 1) == 0 ? -x : x, top ? shape[c].high - .05 : hub[c * SPOKES].radius + .025,
+            (i & 2) == 0 ? -z : z)
         let p = add(at, r)
         locate(p.x, p.z, body[c].s, 1)
         let edge = beyond == 1 ? min(wide, open) : wide
@@ -272,11 +287,15 @@ fn walls(c: int) {
 // ---- rovers and boxes -----------------------------------------------------
 
 // A rover is a box with round edges: 16 balls against the box of the other.
-const RX = .163
-const RZ = .28
 const RR = .11
-const LOW = .155
-const HIGH = .50
+// Where ball `i` sits.
+fn ball(c: int, i: int) -> V3 {
+    let x = shape[c].wide - RR
+    let z = shape[c].long - RR
+    return V3(x: (i & 1) == 0 ? -x : x,
+        y: (i & 2) == 0 ? shape[c].low + RR : shape[c].high - RR,
+        z: (real(i / 4) - 1.5) * z / 1.5)
+}
 
 // The four deepest balls of `a` in the box of `b`, spread over its corners.
 buffer deepest: real[4]
@@ -287,25 +306,26 @@ buffer nx_: real[4]
 buffer ny_: real[4]
 buffer nz_: real[4]
 
-fn balls(a: int, b: int, swap_: bool) {
+fn balls(a: int, b: int) {
     let gap = sub(centre(a), centre(b))
     let ra = right(b)
     let ua = over(b)
     let ba = back(b)
+    let RX = shape[b].wide - RR
+    let RZ = shape[b].long - RR
+    let LOW = shape[b].low + RR
+    let HIGH = shape[b].high - RR
     for i in 0..4 {
         deepest[i] = 0.0
     }
     for i in 0..16 {
-        let x = (i & 1) == 0 ? -RX : RX
-        let y = (i & 2) == 0 ? LOW : HIGH
-        let row = i / 4
-        let z = (real(row) - 1.5) * RZ / 1.5
-        let r = arm(a, x, y, z)
+        let w = ball(a, i)
+        let r = arm(a, w.x, w.y, w.z)
         let p = add(gap, r)
         // In the frame of b.
-        let lx = dot(p, ra)
-        let ly = dot(p, ua) + HEAVY
-        let lz = dot(p, ba)
+        let lx = inner(p, ra)
+        let ly = inner(p, ua) + shape[b].heavy
+        let lz = inner(p, ba)
         let cx = clamp(lx, -RX, RX)
         let cy = clamp(ly, LOW, HIGH)
         let cz = clamp(lz, -RZ, RZ)
@@ -329,7 +349,7 @@ fn balls(a: int, b: int, swap_: bool) {
             deep = 2.0 * RR + min(sx, sz)
             n = sx < sz ? scale(ra, sign(lx)) : scale(ba, sign(lz))
         }
-        let slot = (y > .3 ? 1 : 0) + (row > 1 ? 2 : 0)
+        let slot = ((i >> 1) & 1) + (i > 7 ? 2 : 0)
         if deep > deepest[slot] {
             deepest[slot] = deep
             let at = more(r, n, -RR + deep * .5)
@@ -350,7 +370,8 @@ fn balls(a: int, b: int, swap_: bool) {
     }
 }
 
-fn ghost(c: int) -> bool = body[c].out != 0 || body[c].finished > 0.0 || body[c].hop > 0.0
+fn ghost(c: int) -> bool = body[c].out != 0 || body[c].finished > 0.0 || body[c].ghost > 0.0
+fn reach(c: int) -> real = shape[c].wide + shape[c].long * .85
 
 fn meet() {
     for a in 0..fleet {
@@ -362,11 +383,11 @@ fn meet() {
                 continue
             }
             let gap = sub(centre(a), centre(b))
-            if dot(gap, gap) > 1.0 {
+            if inner(gap, gap) > sqr(reach(a) + reach(b)) {
                 continue
             }
-            balls(a, b, false)
-            balls(b, a, true)
+            balls(a, b)
+            balls(b, a)
         }
     }
 }
@@ -384,12 +405,11 @@ fn things(c: int) {
         if at.y - .6 > solid[i].y1 || at.y + .7 < solid[i].y0 {
             continue
         }
-        let cs = cosine(solid[i].yaw)
-        let sn = sine(solid[i].yaw)
+        let cs = cosinus(solid[i].yaw)
+        let sn = sinus(solid[i].yaw)
         for k in 0..16 {
-            let row = k / 4
-            let r = arm(c, (k & 1) == 0 ? -RX : RX, (k & 2) == 0 ? LOW : HIGH,
-                (real(row) - 1.5) * RZ / 1.5)
+            let w = ball(c, k)
+            let r = arm(c, w.x, w.y, w.z)
             let px = x + r.x
             let pz = z + r.z
             let py = at.y + r.y
@@ -426,6 +446,5 @@ fn things(c: int) {
             touch(c, -1, 4, more(r, n, -RR), n, min(deep, .25), .2, .2,
                 V3(x: solid[i].vx, y: 0.0, z: solid[i].vz))
         }
-        // Wheels roll over the top of a low box.
     }
 }

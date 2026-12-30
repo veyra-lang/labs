@@ -1,6 +1,6 @@
 // Rover Rally · the road: where a point lies on it, and the ground there
 
-// Answers of `frame`: the middle of the road at `s`.
+// Answers of `look`: the middle of the road at `s`.
 state roadX = 0.0
 state roadZ = 0.0
 state rightX = 1.0
@@ -17,7 +17,7 @@ state across = 0.0
 state ahead = 0.0
 state surface = 0
 
-fn frame(s: real) {
+fn look(s: real) {
     let u = around(s) * inverse
     let i = min(int(u), nodes - 1)
     let f = clamp(u - real(i), 0.0, 1.0)
@@ -35,13 +35,13 @@ fn frame(s: real) {
 fn locate(x: real, z: real, hint: real, tries: int) {
     var s = hint
     for i in 0..tries {
-        frame(s)
+        look(s)
         let ex = x - roadX
         let ez = z - roadZ
         let d = ex * rightX + ez * rightZ
         s += clamp((ex * rightZ - ez * rightX) / max(.19, 1.0 - d * curve), -.75, .75)
     }
-    frame(s)
+    look(s)
     roadS = around(s)
     roadD = (x - roadX) * rightX + (z - roadZ) * rightZ
 }
@@ -78,7 +78,7 @@ fn land(s: real, d: real) {
     }
 }
 
-// The direction that points out of the ground, after `frame` and `land`.
+// The direction that points out of the ground, after `look` and `land`.
 fn normal() -> V3 = unit(V3(
     x: -(across * rightX + ahead * rightZ), y: 1.0, z: -(across * rightZ - ahead * rightX)))
 
@@ -93,7 +93,7 @@ fn lay(s: real, d: real) -> V3 {
     let r = height
     land(s, d - e)
     let l = height
-    frame(s)
+    look(s)
     let g = clamp((a - b) / (2.0 * e), -.9, .9)
     let h = clamp((r - l) / (2.0 * e), -.9, .9)
     height = max(max(a, b), max(r, l)) * .5 + (a + b + r + l) * .125

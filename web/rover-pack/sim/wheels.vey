@@ -10,13 +10,6 @@ const GRIP = .80
 const PULL = 1.13
 const FREE = 1.21
 
-// What the motors do this step, the same for all wheels of one side.
-state want = 0.0
-state twin = 0.0
-state cap = 0.0
-state stop = 0.0
-state coast = 0.0
-
 fn damper(v: real, c: real, bend: real) -> real = c * v / (1.0 + abs(v) / bend)
 
 // Forces of all wheels of a rover on this part of a tick.
@@ -36,21 +29,32 @@ fn roll(c: int) {
     fh = unit(fh)
     let rh = V3(x: -fh.z, y: 0.0, z: fh.x)
     let springs = kit[c].springs
-    let stiff = 1050.0 + 1300.0 * springs
-    let squeeze = 78.0 + 40.0 * springs
-    let extend = 128.0 + 70.0 * springs
-    let still = m * G / 6.0
+    let count = shape[c].wheels
+    let still = m * G / real(count)
+    let soft6 = 6.0 / real(count)
+    let stiff = (1050.0 + 1300.0 * springs) * soft6
+    let squeeze = (78.0 + 40.0 * springs) * soft6
+    let extend = (128.0 + 70.0 * springs) * soft6
+    let want = wish[c].want
+    let twin = wish[c].twin
+    let cap = wish[c].cap
+    let stop = wish[c].stop
+    let coast = wish[c].coast
+    let droop = DROOP * shape[c].travel
+    let bump = BUMP * shape[c].travel
+    let full = FULL * shape[c].travel
     let s0 = body[c].s
-    frame(s0)
+    look(s0)
     let top = -1000.0
     var best = top
     var touching = 0
     var sliding = 0.0
-    for w in 0..6 {
-        let k = c * 6 + w
-        let side = (w & 1) == 0 ? -TRACK : TRACK
-        let z = real(w / 2) * BASE - BASE
-        let r0 = arm(c, side, RADIUS, z)
+    for w in 0..count {
+        let k = c * SPOKES + w
+        let side = hub[k].x
+        let z = hub[k].z
+        let radius = hub[k].radius
+        let r0 = arm(c, side, radius, z)
         let p = add(at, r0)
         locate(p.x, p.z, s0 - z * (fh.x * rightZ - fh.z * rightX), 1)
         let s = roadS
@@ -62,7 +66,7 @@ fn roll(c: int) {
         let gx = across * rightX + ahead * rightZ
         let gz = across * rightZ - ahead * rightX
         // Two more points, so that the tire feels the road as a round thing.
-        let e = .058
+        let e = .55 * radius
         let es = e * (fh.x * rightZ - fh.z * rightX) * k1
         let ed = e * (fh.x * rightX + fh.z * rightZ)
         land(s + es, d + ed)
@@ -82,9 +86,9 @@ fn roll(c: int) {
         patch[k].nz = n.z
         wheel[k].surface = on
         best = max(best, h)
-        let na = dot(n, a)
-        let un = dot(n, u)
-        let reach = RADIUS * sqrt(max(.03, 1.0 - na * na)) + HALF * abs(na)
+        let na = inner(n, a)
+        let un = inner(n, u)
+        let reach = radius * sqrt(max(.03, 1.0 - na * na)) + hub[k].half * abs(na)
         let gap = (p.y - h) * n.y - reach
         var travel = wheel[k].travel
         let soft = 1.0 - .6 * wheel[k].give
@@ -97,20 +101,20 @@ fn roll(c: int) {
             let force = max(0.0, base + spring * travel)
             let quick = force >= extend * .42 ? 3.0 :
                 min(3.0, force / (extend - force / .42 + .001))
-            let next = clamp(max(need, travel - quick * H), DROOP, FULL)
+            let next = clamp(max(need, travel - quick * H), droop, full)
             let rate = (next - travel) / H
-            if need > DROOP && next <= need + .0005 {
+            if need > droop && next <= need + .0005 {
                 let v = clamp(rate, -3.0, 6.0)
                 var push = base + spring * next +
                     (v > 0.0 ? damper(v, squeeze, 1.1) : damper(v, extend, .42)) * soft
-                if next > BUMP {
-                    push += (next - BUMP) * 15000.0 + max(0.0, v) * 60.0
+                if next > bump {
+                    push += (next - bump) * 15000.0 + max(0.0, v) * 60.0
                 }
                 load = clamp(push, 0.0, still * 16.0)
-                if need > FULL {
+                if need > full {
                     // Steel on steel: the body itself feels the ground.
-                    touch(c, -1, 1, more(add(r0, scale(u, FULL)), n, -reach), n,
-                        (need - FULL) * un, 0.0, 0.0, V3(x: 0.0, y: 0.0, z: 0.0))
+                    touch(c, -1, 1, more(add(r0, scale(u, full)), n, -reach), n,
+                        (need - full) * un, 0.0, 0.0, V3(x: 0.0, y: 0.0, z: 0.0))
                 }
             }
             travel = next
@@ -121,7 +125,7 @@ fn roll(c: int) {
                 touch(c, -1, 1, more(r0, n, -reach), n, -gap, .35, 0.0,
                     V3(x: 0.0, y: 0.0, z: 0.0))
             }
-            travel = toward(travel, DROOP, .9 * H)
+            travel = toward(travel, droop, .9 * H)
             wheel[k].rate = 0.0
         }
         wheel[k].travel = travel
@@ -129,9 +133,9 @@ fn roll(c: int) {
 
         // The motor and its brake, measured at the rim.
         let side2 = side < 0.0 ? 1.0 : -1.0
-        var rim = wheel[k].omega * RADIUS
+        var rim = wheel[k].omega * radius
         var drive = want * clamp((cap - rim * sign(want)) * .6, 0.0, 1.0) + twin * side2
-        var lock = stop * (1.0 + (.8 + 2.0 * (kit[c].bias - .5)) * z) + coast
+        var lock = stop * (1.0 - (1.1 + 3.0 * (kit[c].bias - .5)) * z) + coast
         var pull = 0.0
         if load > .01 {
             touching += 1
@@ -139,11 +143,11 @@ fn roll(c: int) {
             var v = moving(c, r)
             v.x -= outer[c].bx
             v.z -= outer[c].bz
-            let f0 = more(scale(b, -1.0), a, wheel[k].toe)
-            let f = unit(more(f0, n, -dot(f0, n)))
+            let f0 = more(scale(b, -1.0), a, wheel[k].toe + wheel[k].turn)
+            let f = unit(more(f0, n, -inner(f0, n)))
             let q = cross(f, n)
-            let vf = dot(v, f)
-            let vs = dot(v, q)
+            let vf = inner(v, f)
+            let vs = inner(v, q)
             let slip = vf - rim
             // Traction help: less power on a wheel that spins far too fast.
             drive *= 1.0 - .75 * sat((abs(rim) - abs(vf) - 1.6 - .25 * abs(vf)) * .5)
@@ -160,6 +164,7 @@ fn roll(c: int) {
             let speed = sqrt(slip * slip + vs * vs)
             let much = sat((speed / (way + 1.0) - .12) * 2.0)
             let limit = rubber[c * 9 + on].grip * GRIP * (1.0 - wheel[k].worn) * load *
+                (z > .05 ? wish[c].rear : 1.0) *
                 clamp(1.05 - .05 * load / still, .8, 1.06) * (1.0 - SLIDE[on] * much)
             let all = sqrt(fx * fx + fy * fy)
             if all > limit {
@@ -188,14 +193,15 @@ fn roll(c: int) {
         rim += (drive - pull) * H / RIM
         rim = toward(rim, 0.0, lock * H / RIM)
         rim = clamp(rim, -30.0, 30.0)
-        wheel[k].omega = rim / RADIUS
+        wheel[k].omega = rim / radius
+        wheel[k].spin = turn(wheel[k].spin + rim / radius * H)
         // A motor that turns a wheel turns the body the other way.
-        let back_ = (rim - was) / H * RIM * RADIUS * .55
+        let back_ = (rim - was) / H * RIM * radius * .55
         axes[c].mx += a.x * back_
         axes[c].my += a.y * back_
         axes[c].mz += a.z * back_
     }
     axes[c].top = best
     body[c].grounded = touching
-    body[c].slip = sliding / 6.0
+    body[c].slip = sliding / real(count)
 }

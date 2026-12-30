@@ -11,17 +11,13 @@ const PI = 3.1415927
 const TAU = 6.2831855
 
 const CARS = 6
-const WHEELS = 36
+const SPOKES = 8 // the most wheels a rover has
+const WHEELS = 48
 const NODES = 2048
 const ACROSS = 65
 const SOLIDS = 48
 
-// The rover.
-const RADIUS = .105 // of a tire
-const HALF = .026 // half the width that rolls
-const TRACK = .235 // from the middle to a wheel
-const BASE = .286 // from axle to axle
-const HEAVY = .205 // height of the centre of mass
+// Travel of a wheel, for a rover with a travel of 1.
 const DROOP = -.082
 const BUMP = .05 // the bump stop starts here
 const FULL = .078 // steel on steel
@@ -63,16 +59,38 @@ field body[CARS] {
     off: real, // seconds off the road
     out: int, // taken out of the race
     thrust: real, thrustTop: real, // nitro: m/s2 at rest, and the speed where it ends
-    weak: real, tow: real // damage: 0..1 of the power is gone, extra drag in 1/s
+    weak: real, tow: real, // damage: 0..1 of the power is gone, extra drag in 1/s
+    pull: real, // damage: steering that the rover adds by itself
+    sway: real, // how fast the way it goes turns, in rad/s
+    ghost: real, // no contacts with other rovers for these seconds
+    falls: int // how often it was put back on the road
 }
 
-// Six wheels a rover: front left, front right, middle, rear. `travel` is how far
+// Eight rows a rover, front left first, then front right. `hub` says how many count. `travel` is how far
 // a wheel sits above its place at rest, along the body.
 field wheel[WHEELS] {
     travel: real, spin: real, omega: real, load: real, slip: real, surface: int,
     mud: real, snow: real, archMud: real, archSnow: real, wet: real, shed: real,
     rate: real, along: real, across: real,
+    turn: real, // the angle it steers, + is to the right
     toe: real, give: real, worn: real // damage: angle, 0..1 softer, 0..1 less grip
+}
+
+// The kind of a rover: where its wheels sit and what its body is like.
+field hub[WHEELS] { x: real, z: real, radius: real, half: real }
+field shape[CARS] {
+    wheels: int, mass: real, heavy: real, // height of the centre of mass
+    wide: real, long: real, low: real, high: real, waist: real, // the box around it
+    spanX: real, spanZ: real, // from the middle to the outer wheels
+    agile: real, travel: real
+}
+
+// What the driver wants, worked out once a tick.
+field wish[CARS] {
+    want: real, twin: real, cap: real, stop: real, coast: real,
+    yaw: real, // turning speed
+    aid: real, // moment about the up axis
+    rear: real // grip of the wheels behind the middle
 }
 
 // Four joints of the mast, measured from the joint below, in the frame of the rover.
@@ -87,8 +105,8 @@ field cargo[CARS] {
 // The road, written by the host. `open` is the half width that is still there.
 field route[NODES] {
     x: real, z: real, tx: real, tz: real, yaw: real, curve: real, width: real, open: real,
-    split: real, choice: real, pad: int, rough: int,
-    line: real, pace: real, soft: int
+    rough: int, soft: int,
+    line: real, bend: real // the way round for the built-in driver, and how it curves
 }
 field ground[133120] { y: real }
 buffer kind: byte[133120]
@@ -148,7 +166,7 @@ state solids = 0
 state beyond = 0 // what is past `open`: 0 nothing special, 1 a wall, 2 no ground
 state wallTop = 1.7 // a rover higher than this flies over the edge
 
-fn dot(a: V3, b: V3) -> real = a.x * b.x + a.y * b.y + a.z * b.z
+fn inner(a: V3, b: V3) -> real = a.x * b.x + a.y * b.y + a.z * b.z
 fn cross(a: V3, b: V3) -> V3 =
     V3(x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x)
 fn add(a: V3, b: V3) -> V3 = V3(x: a.x + b.x, y: a.y + b.y, z: a.z + b.z)
@@ -156,21 +174,21 @@ fn sub(a: V3, b: V3) -> V3 = V3(x: a.x - b.x, y: a.y - b.y, z: a.z - b.z)
 fn scale(a: V3, k: real) -> V3 = V3(x: a.x * k, y: a.y * k, z: a.z * k)
 fn more(a: V3, b: V3, k: real) -> V3 =
     V3(x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k)
-fn size(a: V3) -> real = sqrt(dot(a, a))
-fn unit(a: V3) -> V3 = scale(a, 1.0 / sqrt(max(dot(a, a), .000000000001)))
+fn size(a: V3) -> real = sqrt(inner(a, a))
+fn unit(a: V3) -> V3 = scale(a, 1.0 / sqrt(max(inner(a, a), .000000000001)))
 fn sign(x: real) -> real = x < 0.0 ? -1.0 : 1.0
 fn toward(x: real, to: real, by: real) -> real = x + clamp(to - x, -by, by)
 fn turn(x: real) -> real = x - TAU * floor((x + PI) / TAU)
 
 // Sine by a polynomial on half a turn. The error stays under 1e-6.
-fn sine(x: real) -> real {
+fn sinus(x: real) -> real {
     let k = round(x / PI)
     let r = (x - k * 3.140625) - k * .0009676536
     let q = r * r
     let y = r + r * q * (-.16666654 + q * (.0083321608 + q * -.00019515296))
     return (int(k) & 1) == 0 ? y : -y
 }
-fn cosine(x: real) -> real = sine(x + 1.5707964)
+fn cosinus(x: real) -> real = sinus(x + 1.5707964)
 
 fn angleOf(y: real, x: real) -> real {
     let a = abs(x)
@@ -204,7 +222,7 @@ fn centre(c: int) -> V3 = V3(x: body[c].gx, y: body[c].gy, z: body[c].gz)
 
 // A point given in the frame of the rover, measured from the centre of mass.
 fn arm(c: int, x: real, y: real, z: real) -> V3 {
-    let h = y - HEAVY
+    let h = y - shape[c].heavy
     return V3(
         x: axes[c].ax * x + axes[c].ux * h + axes[c].bx * z,
         y: axes[c].ay * x + axes[c].uy * h + axes[c].by * z,
@@ -224,9 +242,9 @@ fn twist(c: int, m: V3) -> V3 {
     let a = right(c)
     let u = over(c)
     let b = back(c)
-    let p = dot(m, a) * axes[c].ix
-    let q = dot(m, u) * axes[c].iy
-    let r = dot(m, b) * axes[c].iz
+    let p = inner(m, a) * axes[c].ix
+    let q = inner(m, u) * axes[c].iy
+    let r = inner(m, b) * axes[c].iz
     return V3(x: a.x * p + u.x * q + b.x * r, y: a.y * p + u.y * q + b.y * r,
         z: a.z * p + u.z * q + b.z * r)
 }
@@ -271,15 +289,18 @@ fn stand(c: int) {
 
 fn weigh(c: int) {
     let m = max(12.0, kit[c].mass)
+    let w = shape[c].wide * shape[c].wide
+    let l = shape[c].long * shape[c].long
+    let h = sqr(shape[c].high - shape[c].low) * .25
     axes[c].im = 1.0 / m
-    axes[c].ix = 1.0 / (m * .062)
-    axes[c].iy = 1.0 / (m * .068)
-    axes[c].iz = 1.0 / (m * .046)
+    axes[c].ix = 1.0 / (m * .268 * (l + h))
+    axes[c].iy = 1.0 / (m * .299 * (l + w))
+    axes[c].iz = 1.0 / (m * .298 * (w + h))
 }
 
 // The quaternion of a rover that looks along `yaw` on ground with normal `n`.
 fn pose(c: int, yaw: real, n: V3) {
-    let f = V3(x: sine(yaw), y: 0.0, z: -cosine(yaw))
+    let f = V3(x: sinus(yaw), y: 0.0, z: -cosinus(yaw))
     let r = unit(cross(f, n))
     let b = cross(r, n)
     settle(c, r, n, b)
