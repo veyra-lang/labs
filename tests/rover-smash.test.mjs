@@ -236,6 +236,23 @@ test('saved damage comes back as it was, adds up and rubbish is thrown away', ()
   assert.ok(price(data).credits > 0 && price(data).lines.length > 0)
 })
 
+test('a hard hit shows from behind, and a loose part stays loose until Repair', () => {
+  const first = start([0], []).harm
+  first.test.blow(0, 100, 0.1, 0.3, -0.39, 0, 0, 1, 6.5)
+  const saved = first.data(0)
+  assert.ok(saved.loose[0] >= 10 && saved.loose[0] < 50, `lid ${saved.loose[0]}`)
+  assert.ok(saved.loose[2] >= 10 && saved.loose[2] < 50, `lidar ${saved.loose[2]}`)
+  assert.deepEqual(tidy(JSON.parse(JSON.stringify(saved))), saved)
+  const next = start([0], [], [], { worn: [saved] }).harm
+  assert.deepEqual(next.data(0), saved)
+  assert.equal(next.stress(0, 0), Math.fround(saved.loose[0] / 100))
+  // Against the clock a loose lid starts whole: it would cost air.
+  const alone = start([0], [], [], { worn: [saved], sound: true }).harm
+  assert.equal(alone.stress(0, 0), 0)
+  assert.ok(alone.stress(0, 2) > 0)
+  assert.equal(tidy({ hits: [], loose: [0, 'x', 0, -3, 0] }), null)
+})
+
 test('against the clock old dents only show', () => {
   const worn = [{ v: 1, hits: [[20, 30, -39, 0, 70, 0]], lost: ['lid'], bent: [0, 80, 0, 60] }]
   const { harm } = start([0], [], [], { worn, sound: true })

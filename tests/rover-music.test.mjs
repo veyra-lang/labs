@@ -410,3 +410,26 @@ test('another island: the old song plays in the menu until the new one is ready,
   assert.equal(stage.act.scene, 'grid')
   stage.stop()
 })
+
+test('a small device hears the same band with a cheaper echo', () => {
+  const song = SONGS.sandbar
+  const s = studio(RATE)
+  const sounds = needs(song)
+    .filter(n => n.who === 'twang' && n.stage < 3)
+    .map(n => ({ ...n, data: s.make(n) }))
+  sounds.rate = RATE
+  const room = s.room(song.room)
+  const [full, light] = [false, true].map(light => {
+    const context = new TestContext(4)
+    const b = band(context, context.destination, song, sounds, room, light)
+    const c = conductor(song, { seed: 1 })
+    c.cut('road')
+    for (const bar of [c.next(), c.next()])
+      for (const n of bar.notes) b.play(n, 0.2 + (bar.bar * 4 + n.at) * 0.36, n.len * 0.36)
+    return context.render().map(x => Math.sqrt(x.reduce((n, v) => n + v * v, 0) / x.length))
+  })
+  for (const k of [0, 1]) {
+    const db = 20 * Math.log10(light[k] / full[k])
+    assert.ok(Math.abs(db) < 1.2, `side ${k}: ${db} dB`)
+  }
+})

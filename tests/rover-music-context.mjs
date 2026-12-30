@@ -256,6 +256,7 @@ class Filter extends Node {
         lowpass: () => [(1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al],
         highpass: () => [(1 + c) / 2, -1 - c, (1 + c) / 2, 1 + al, -2 * c, 1 - al],
         bandpass: () => [al, 0, -al, 1 + al, -2 * c, 1 - al],
+        allpass: () => [1 - al, -2 * c, 1 + al, 1 + al, -2 * c, 1 - al],
         peaking: () => [1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A],
         highshelf: () => [
           A * (A + 1 + (A - 1) * c + r),
@@ -460,7 +461,7 @@ class Convolver extends Node {
         ch[1][at + k] -= im[k] / n
       }
     }
-    return { a: s.a, b: s.a + size, ch }
+    return { a: s.a, b: s.a + size, ch: walls[1] ? ch : [ch[0]] }
   }
 }
 

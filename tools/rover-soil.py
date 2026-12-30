@@ -116,7 +116,7 @@ def mud(folder):
     small = lumps(7, 96, 0.45, (0.2, 0.55)) * 0.0045
     where = smooth(-0.7, 0.9, cloud(8, 1.5, 1, 24))
     fine = cloud(9, 0.75, 60, 420) * 0.00045
-    relief(folder, "mud", base + ridges * (0.4 + 0.6 * where) + (big + mid) * where + small * (0.3 + 0.7 * where) + fine, 2.2, 66)
+    relief(folder, "mud", base + ridges * (0.4 + 0.6 * where) + (big + mid) * where + small * (0.3 + 0.7 * where) + fine, 2.2, 56)
 
 
 def snow(folder):
@@ -169,7 +169,7 @@ def ice(folder):
             y += np.sin(a) * 0.6
             a += turn * 0.6
             scratch[int(y) % N, int(x) % N] = max(scratch[int(y) % N, int(x) % N], min(1, 4 * t / size, 4 - 4 * t / size))
-    save(folder, "ice", red, np.clip(frost + bubbles * 0.5, 0, 1), np.clip(scratch * 0.8 + bubbles * 0.3, 0, 1), 80)
+    save(folder, "ice", red, np.clip(frost + bubbles * 0.5, 0, 1), np.clip(scratch * 0.8 + bubbles * 0.3, 0, 1), 70)
 
 
 if __name__ == "__main__":

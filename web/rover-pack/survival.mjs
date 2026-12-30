@@ -20,6 +20,7 @@ import { carried, drones, GONE } from './survival/drone.mjs'
 import { noise } from './survival/noise.mjs'
 import { survival as rule } from './survival/rule.mjs'
 
+const NOBODY = []
 const FAR = 4000 // metres: out of every picture, off the map, too far to hear
 
 export function survival(host, pack) {
@@ -92,18 +93,21 @@ export function survival(host, pack) {
   /** Rovers that are out leave the picture before the others are drawn. */
   const stand = pack.stand
   pack.stand = (cars, me, cam) => {
-    if (view && cam !== 4) carry(cars, me)
+    if (view) {
+      view.cam = cam
+      if (cam !== 4) carry(cars, me)
+    }
     stand?.(cars, me, cam)
   }
-  function tickOf(cars) {
-    void cars
+  /** The tick that the picture shows. */
+  function shownTick() {
     const race = host.race()
     if (!race) return 0
     return host.screen() === 'replay' ? (race.at ?? 0) : race.race.tick
   }
   function carry(cars, me) {
     const { now, put, at, stage } = view
-    const tick = tickOf(cars)
+    const tick = shownTick()
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i]
       const p = put[i]
@@ -152,16 +156,15 @@ export function survival(host, pack) {
     effects(cars, me, time, dt)
     if (!view) return
     const { now, road, at, stage } = view
-    const alone = !host.race() || host.race().cam === 4
-    const tick = tickOf(cars)
-    const heard = road.update(now, tick, time, cars[me], dt)
-    view.drones.update(at, time)
+    const alone = view.cam === 4 // the picture of the results
+    const tick = shownTick()
+    const heard = road.update(now, tick, time, cars[me], dt, alone ? cars[me] : null)
+    view.drones.update(alone ? NOBODY : at, time)
     listen(heard, cars[me], at, dt)
     // Who has flown away is not drawn at all.
     for (let i = 0; i < cars.length; i++) {
       carried(Math.max(0, at[i].t), pose)
-      if (at[i].t >= 0 && pose.gone && !alone && host.screen() !== 'award')
-        stage.models[i].root.visible = false
+      if (at[i].t >= 0 && pose.gone && !alone) stage.models[i].root.visible = false
     }
   }
 
