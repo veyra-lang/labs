@@ -15,6 +15,7 @@ import {
 import { LOANERS, SKIES, loan, daily, left, pick, skyFor, today } from './calendar.mjs'
 import { shine } from './decals.mjs'
 import { streakNow, turnTo } from './driver.mjs'
+import { moment } from './drama.mjs'
 import { decode, encode, line } from './duel.mjs'
 import { focus } from './focus.mjs'
 import { gates } from './gates.mjs'
@@ -233,6 +234,7 @@ export function menus(host, pack) {
   /** Before the game counts a finished run: medal, ghost gaps, the record. */
   pack.finish = (race, run) => {
     run.kind = pack.kindOf(race.players[race.me].loadout)
+    run.close = race.close = moment(race)
     if (race.mode === 'bots') {
       const step = run.place === 1 ? 0.25 : run.place <= 3 ? 0.05 : -0.2
       profile.rivals = Math.max(0, Math.min(2, profile.rivals + step))

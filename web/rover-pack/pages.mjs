@@ -340,10 +340,11 @@ export function pages(host, pack) {
         <ol class="finish">${results
           .map(r => {
             const who = players[r.index]
-            return `<li class="${r.index === me && !race.watch ? 'mine' : ''}" ${paint(who.loadout.skin)}><b>${r.place}</b><i></i><strong>${esc(who.name)}</strong><small>${who.bot ? 'Bot' : ''}</small><em>${!r.finished ? '—' : r === first ? time(r.finished) : '+' + (r.finished - first.finished).toFixed(3)}</em></li>`
+            return `<li class="${r.index === me && !race.watch ? 'mine' : ''}" ${paint(who.loadout.skin)}><b>${r.place}</b><i></i><strong>${esc(who.name)}</strong><small>${who.bot ? 'Bot' : ''}</small><em>${r.out ? 'Out, lap ' + r.out : !r.finished ? '—' : r === first ? time(r.finished) : '+' + (r.finished - first.finished).toFixed(3)}</em></li>`
           })
           .join('')}</ol>
         ${mine?.bestLap && race.laps > 1 ? `<p class="quiet">Best lap ${time(mine.bestLap)}</p>` : ''}
+        ${race.close ? `<p class="rank-line close-one">${esc(race.close.title)}${race.close.credits ? ` <b>+${race.close.credits} CR</b>` : ''}</p>` : ''}
         <p id="rating" class="rank-line">${rating ? page.rating(rating) : ''}</p>
         <div class="gains">${run ? levelLine(settled) : ''}${reward?.credits ? `<span class="prize">+${reward.credits} CR</span>` : ''}</div>
         ${fresh(settled?.stickers)}</div>

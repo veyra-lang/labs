@@ -2,6 +2,7 @@
 // achievements and looks. Plain data in one storage key.
 import { today, week } from './calendar.mjs'
 import { award, nutsOf, xpOf } from './achievements.mjs'
+import { CLOSE } from './drama.mjs'
 import { FIRST_KIND, MEDALS, drivenBy, enter, insert, ms, worth } from './attack.mjs'
 
 export const KEY = 'rover-rally-pack-1'
@@ -201,7 +202,8 @@ function enterDay(p, day, lap, now, kind) {
 /**
  * Count one finished run. `run` has: mode ('trial', 'daily', 'bots' or 'online'), track,
  * place, field, laps, finished, metres, count, nuts, medal, chase, margin,
- * comeback, players (other people in the race) and kind (the rover).
+ * comeback, players (other people in the race), kind (the rover) and close (the
+ * last metres, from drama.mjs).
  * `world` has: circuits (how many there are), region(track), kinds (how many
  * rovers there are) and full (how many of them have every upgrade).
  * Returns what to show: xp lines, level change, own best, achievements.
@@ -271,7 +273,8 @@ export function settle(p, run, world, day = today()) {
     feats.row = won ? (feats.row || 0) + 1 : 0
     most('rowBest', feats.row)
     if (won && run.comeback) more('last')
-    if (won && run.margin > 0 && run.margin < 0.1) more('photo')
+    if (won && run.margin > 0 && run.margin <= CLOSE.photo) more('photo')
+    if (won && run.close?.kind === 'pass') more('late')
     if (run.finished && run.laps > 1 && run.count.crash === 0) more('clean')
     if (run.finished && run.players > 0) more('online')
   }

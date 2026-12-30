@@ -113,7 +113,12 @@ export function create(host) {
     const race = tuned(
       host.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 }),
       track,
-      { skill: 2, items: layout(track, { nuts: false }), rule },
+      {
+        skill: 2,
+        items: layout(track, { nuts: false }),
+        rule,
+        weather: pack.weather?.trial?.(track),
+      },
     )
     const line = []
     const [car] = race.cars
@@ -150,7 +155,13 @@ export function create(host) {
   pack.wrap = (race, track, p, alive, skill) => {
     if (!p) return race
     const items = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
-    const all = tuned(race, track, { skill, turbo: p.turbo, items, rule: p.rule })
+    const all = tuned(race, track, {
+      skill,
+      turbo: p.turbo,
+      items,
+      rule: p.rule,
+      weather: p.weather,
+    })
     if (!alive) return all
     const count = moves()
     const trace = []

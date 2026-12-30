@@ -30,7 +30,7 @@ last one that holds it: the page after it already has the pack inside.
 - **Turbo.** Slipstream, slides, jumps, overtakes, bags of food and kefir fill a tank.
   Shift, RB or the orange pedal burns it. Rivals use it too. Throttle on the
   green light gives a perfect start.
-- **Player.** Levels, 30 achievements drawn as race decals, trails, underglow, horns.
+- **Player.** Levels, 35 achievements drawn as race decals, trails, underglow, horns.
 - **Light.** Golden hour, night, storm, mist and northern lights on top of the ten
   skies of the game, with bloom, light shafts and speed blur.
 - **Sound.** One song per island, made in the browser. It follows the race.

@@ -200,6 +200,17 @@ test('achievements for rovers show only when there are rovers to choose', () => 
   )
 })
 
+test('the last metres count for achievements', () => {
+  const p = blank()
+  const race = more => lap({ mode: 'bots', field: 6, laps: 2, ...more })
+  settle(p, race({ place: 2, close: { kind: 'pass' } }), world, DAY)
+  assert.ok(!p.stickers.late, 'only a win counts')
+  settle(p, race({ close: { kind: 'photo' }, margin: 0.13 }), world, DAY)
+  assert.ok(!p.stickers.late && !p.stickers.photo)
+  settle(p, race({ close: { kind: 'pass' }, margin: 0.12 }), world, DAY)
+  assert.ok(p.stickers.late && p.stickers.photo)
+})
+
 test('ghosts: own best, the next better player, the record, a friend, the author', () => {
   const rows = [
     { id: 'a', name: 'Top', time: 25, ghost: 1 },
@@ -330,7 +341,7 @@ test('every achievement can be earned, is drawn and is given out once', () => {
     p.nuts[k] = 7
   }
   Object.assign(p.stats, { wins: 25, launch: 1, drift: 1000, metres: 42200 })
-  for (const key of 'faster green friend podium rowBest last photo clean online drift air draft near finish'.split(
+  for (const key of 'faster green friend podium rowBest last photo late clean online drift air draft near finish'.split(
     ' ',
   ))
     p.feats[key] = 50
