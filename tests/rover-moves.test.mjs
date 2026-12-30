@@ -6,6 +6,8 @@ import { KINDS, chassis } from '../web/rover-pack/kinds.mjs'
 import { moves } from '../web/rover-pack/moves.mjs'
 import { tuned } from '../web/rover-pack/race.mjs'
 import { rover } from '../web/rover-pack/sim/rover.mjs'
+import { circuit } from '../web/rover-pack/course/index.mjs'
+import { coming, suited, words } from '../web/rover-pack/teach.mjs'
 import { outfit, plain } from '../web/rover-pack/upgrades.mjs'
 
 const HZ = 120
@@ -88,4 +90,21 @@ test('20 m of sliding count as 20 m on every ground, and the word stays', () => 
     assert.ok(Math.abs(counted / real - 1) < 0.1, text)
     assert.ok(named > 0.8, text)
   }
+})
+
+test('the hint about slides comes before a bend that suits and names its side', () => {
+  const track = circuit(0)
+  const bends = suited(track)
+  assert.ok(bends.length > 1)
+  const [bend] = bends
+  assert.equal(coming(bends, bend.from - 5, track.length), bend)
+  assert.equal(coming(bends, bend.from + 0.5, track.length), bend)
+  assert.equal(coming([bend], bend.from - 14, track.length), null)
+  assert.equal(coming([bend], bend.to + 1, track.length), null)
+  // Over the line, where the way along the lap starts again.
+  assert.equal(coming([{ from: 3, to: 12, way: 1 }], track.length - 4, track.length)?.from, 3)
+  assert.equal(words('keys', 1), 'Slide: hold <kbd>D</kbd>, tap <kbd>S</kbd>')
+  assert.equal(words('arrows', -1), 'Slide: hold <kbd>←</kbd>, tap <kbd>↓</kbd>')
+  assert.equal(words('touch', -1), 'Slide: hold <b>←</b>, tap the brake')
+  assert.equal(words('pad', 1), 'Slide: steer, tap <kbd>LT</kbd>')
 })
