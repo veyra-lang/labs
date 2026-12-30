@@ -49,6 +49,7 @@ const HIGH = 0.62
 
 //            asphalt brick timber sand mud snow ice wet stone
 const GRIP = [0.62, 0.62, 0.55, 0.85, 1, 0.7, 0.13, 0.46, 0.62]
+const ROLL = [0.1, 0.1, 0.11, 0.26, 0.32, 0.24, 0.05, 0.1, 0.1]
 const HOP = [1, 1, 0.9, 0.3, 0.12, 0.25, 0.9, 0.9, 1]
 
 /** What is beyond the edge of the road, as in the scenery of the game. */
@@ -56,7 +57,7 @@ export function vergeOf(track, s, side) {
   const { theme, region, length } = track
   for (const f of track.features ?? [])
     if (f.type === 'tunnel') {
-      const d = Math.abs((((s - f.s) % length) + 1.5 * length) % length - 0.5 * length)
+      const d = Math.abs(((((s - f.s) % length) + 1.5 * length) % length) - 0.5 * length)
       if (d < f.length / 2) return 'wall'
     }
   if (track.verge) return track.verge(s, side)
@@ -156,7 +157,10 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
     known[i] = 1
     const w = NW[i]
     for (let k = 0; k < ACROSS; k++)
-      height[i * ACROSS + k] = track.sample(nodes[i].s ?? i * gap, ((k * 2) / (ACROSS - 1) - 1) * w).y
+      height[i * ACROSS + k] = track.sample(
+        nodes[i].s ?? i * gap,
+        ((k * 2) / (ACROSS - 1) - 1) * w,
+      ).y
     for (const side of [-1, 1])
       verge[side < 0 ? 0 : 1][i] = VERGE[vergeOf(track, i * gap, side)] ?? VERGE.planter
   }
@@ -282,7 +286,13 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
     if (kind.heap) {
       things[o + MODE] = BURST
       things[o + TICK] = now
-      say('burst', kind.of, speed, p.x, p.y, p.z, { kind: kind.name, vx: car.vx, vz: car.vz, rover: who, k })
+      say('burst', kind.of, speed, p.x, p.y, p.z, {
+        kind: kind.name,
+        vx: car.vx,
+        vz: car.vz,
+        rover: who,
+        k,
+      })
       return
     }
     if (kind.sway) {
@@ -330,6 +340,14 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
       things[o + COUNT] = count - things[o + FIRST]
       return
     }
+    scatter(k, p, car, speed, px, pz)
+  }
+  /** Take thing k apart. `p` says where it stands or lies: place and turn of its foot. */
+  function scatter(k, p, car, speed, px, pz) {
+    const { kind } = p
+    const now = clock
+    const v = Math.hypot(car.vx, car.vz)
+    const o = k * PSIZE
     // The pieces near the hit take most of the speed, the others less.
     const [w, l] = kind.foot
     const far = Math.max(0.2, Math.hypot(w, l, kind.h * 0.5) * p.scale)
@@ -349,7 +367,9 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
       const near = 1 - Math.min(1, Math.hypot(dx, dz, (y - p.y - 0.25) * 0.7) / (far * 2))
       const high = Math.min(1, piece.at[1] / kind.h)
       // Loads that only stood on each other keep more of their rest.
-      const share = (kind.whole ? 0.45 + 0.5 * near : 0.25 + 0.55 * near * (1.1 - high * 0.6)) * (0.85 + 0.3 * a3)
+      const share =
+        (kind.whole ? 0.45 + 0.5 * near : 0.25 + 0.55 * near * (1.1 - high * 0.6)) *
+        (0.85 + 0.3 * a3)
       const out = burst * (kind.whole ? 1.1 : 0.55)
       const dl = Math.hypot(dx, dz) || 1
       bodies[b + 7] = car.vx * share + (dx / dl) * out * (0.6 + a3) + a1 * out
@@ -415,7 +435,9 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
     for (let r = 0; r < 3; r++)
       for (let q = r; q < 3; q++)
         I[r * 3 + q] = I[q * 3 + r] =
-          M[r * 3] * M[q * 3] * a + M[r * 3 + 1] * M[q * 3 + 1] * b + M[r * 3 + 2] * M[q * 3 + 2] * c
+          M[r * 3] * M[q * 3] * a +
+          M[r * 3 + 1] * M[q * 3 + 1] * b +
+          M[r * 3 + 2] * M[q * 3 + 2] * c
   }
   /** Points of the body that can touch a plane with the normal (nx, ny, nz). */
   function points(f, scale, nx, ny, nz) {
@@ -522,7 +544,8 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
     const side = lat < 0 ? -1 : 1
     const edge = NW[near] - side * lat
     const [curb] = verge[side < 0 ? 0 : 1][near]
-    const beside = inside && edge < f.reach * scale && bodies[o + 1] < ground + curb + f.reach * scale
+    const beside =
+      inside && edge < f.reach * scale && bodies[o + 1] < ground + curb + f.reach * scale
     const kind = nodes[near].surface ?? 0
     const hop = f.hop * (HOP[kind] ?? 1)
     const grip = f.grip * (GRIP[kind] ?? 0.6)
@@ -595,10 +618,10 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
           bodies[o + 2] += nz * up
         }
         if (f.round) {
-          const roll = 1 - DT * (f.type === 'ball' ? (f.of === 'snow' ? 2.4 : 0.8) : 0.7)
-          bodies[o + 10] *= roll
-          bodies[o + 11] *= roll
-          bodies[o + 12] *= roll
+          // Rolling costs a fixed part of the weight, so round things stop on a slope.
+          const sp = Math.sqrt(bodies[o + 7] ** 2 + bodies[o + 8] ** 2 + bodies[o + 9] ** 2)
+          const roll = sp > 1e-6 ? Math.max(0, 1 - ((ROLL[kind] ?? 0.1) * G * DT) / sp) : 0
+          for (let k = 7; k < 13; k++) bodies[o + k] *= roll
         }
       }
       // The curb.
@@ -637,10 +660,18 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
       }
     }
     if (strike > 0.7 && bodies[o + AGE] > 0.05)
-      say('land', f.of, strike * Math.min(1.4, 0.4 + m * 0.35), bodies[o], bodies[o + 1], bodies[o + 2], {
-        form: f.name,
-        mass: m,
-      })
+      say(
+        'land',
+        f.of,
+        strike * Math.min(1.4, 0.4 + m * 0.35),
+        bodies[o],
+        bodies[o + 1],
+        bodies[o + 2],
+        {
+          form: f.name,
+          mass: m,
+        },
+      )
     // Position and turn follow the new speeds.
     bodies[o] += bodies[o + 7] * DT
     bodies[o + 1] += bodies[o + 8] * DT
@@ -730,7 +761,8 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
     const tall =
       f.type === 'ball'
         ? f.half[0] * scale
-        : (Math.abs(M[3]) * f.half[0] + Math.abs(M[4]) * f.half[1] + Math.abs(M[5]) * f.half[2]) * scale
+        : (Math.abs(M[3]) * f.half[0] + Math.abs(M[4]) * f.half[1] + Math.abs(M[5]) * f.half[2]) *
+          scale
     if (ly + tall < 0.105) {
       if (Math.abs(lz) > HZ || Math.abs(lx) > HX + 0.05 || Math.abs(lx) < 0.13 || v < 0.6) return
       if (f.squash) {
@@ -762,7 +794,8 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
       const rx = k < 0 ? 0 : spots[k * 3]
       const ry = k < 0 ? 0 : spots[k * 3 + 1]
       const rz = k < 0 ? 0 : spots[k * 3 + 2]
-      const extra = k < 0 ? (f.type === 'ball' ? f.half[0] * scale : Math.min(...f.half) * scale) : 0.004
+      const extra =
+        k < 0 ? (f.type === 'ball' ? f.half[0] * scale : Math.min(...f.half) * scale) : 0.004
       const qx = lx + m[0] * rx + m[3] * ry + m[6] * rz
       const qy = ly + m[1] * rx + m[4] * ry + m[7] * rz
       const qz = lz + m[2] * rx + m[5] * ry + m[8] * rz
@@ -816,11 +849,43 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
       const szz = uz - V[2] * vn
       const slip = Math.sqrt(sxx * sxx + syy * syy + szz * szz)
       if (slip > 1e-3) {
-        const t = Math.min(0.3 * j, slip * 0.2 / im) / slip
+        const t = Math.min(0.3 * j, (slip * 0.2) / im) / slip
         push(o, im, rx, ry, rz, -sxx * t, -syy * t, -szz * t)
       }
     }
     if (!deep) return
+    const owner = bodies[o + OWNER]
+    if (owner >= 0 && things[owner * PSIZE + MODE] === LOOSE && place[owner].kind.pieces.length) {
+      const { kind } = place[owner]
+      if (hard > kind.crack && things[owner * PSIZE + FIRST] === o / SIZE) {
+        // It lies in the way and is hit again, harder: now it breaks.
+        const up = spin(bodies.subarray(o + 3, o + 7), 0, -f.low * scale, 0)
+        const q = [bodies[o + 3], bodies[o + 4], bodies[o + 5], bodies[o + 6]]
+        const lies = {
+          kind,
+          scale,
+          q,
+          x: bodies[o] + up[0],
+          y: bodies[o + 1] + up[1],
+          z: bodies[o + 2] + up[2],
+        }
+        lies.node = bodies[o + NODE]
+        bodies[o + STATE] = GONE
+        const t = owner * PSIZE
+        things[t + MODE] = BROKEN
+        things[t + TICK] = clock
+        things[t + FIRST] = count
+        say('break', kind.of, hard, lies.x, lies.y + 0.2, lies.z, {
+          kind: kind.name,
+          vx: p.vx,
+          vz: p.vz,
+          rover: who,
+          k: owner,
+        })
+        scatter(owner, lies, p, hard, bodies[o] - ox * f.reach, bodies[o + 2] - oz * f.reach)
+        return
+      }
+    }
     wake(o)
     const b = Math.min(0.2, deep * 0.8)
     bodies[o] += ox * b
@@ -945,17 +1010,19 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
     swaying = 0
     for (let k = 0; k < P; k++) {
       const o = k * PSIZE
-      const { sway, whole } = place[k].kind
+      const { sway } = place[k].kind
       if (!sway || things[o + MODE] !== STANDING) continue
       if (!things[o + LX] && !things[o + LZ] && !things[o + VX] && !things[o + VZ]) continue
       swaying++
-      void whole
       for (let a = 0; a < 2; a++) {
         const w = sway
         things[o + VX + a] += (-w * w * things[o + LX + a] - w * 0.22 * things[o + VX + a]) * DT
         things[o + LX + a] += things[o + VX + a] * DT
       }
-      const e = things[o + LX] ** 2 + things[o + LZ] ** 2 + (things[o + VX] ** 2 + things[o + VZ] ** 2) / (sway * sway)
+      const e =
+        things[o + LX] ** 2 +
+        things[o + LZ] ** 2 +
+        (things[o + VX] ** 2 + things[o + VZ] ** 2) / (sway * sway)
       if (e < 4e-6) things.fill(0, o + LX, o + VZ + 1)
       const r = Math.hypot(things[o + LX], things[o + LZ])
       if (r > 1.15) {
@@ -970,7 +1037,8 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
       if (bodies[o + STATE] === GONE) continue
       const close = hot[Math.floor((bodies[o + NODE] * gap) / 2) % cells]
       if (close) for (let i = 0; i < many; i++) if (close & (1 << i)) shove(o, poses[i], i)
-      if (big < 160 && (close || bodies[o + STATE] === AWAKE) && forms[bodies[o + SHAPE]].thick) thick[big++] = o
+      if (big < 160 && (close || bodies[o + STATE] === AWAKE) && forms[bodies[o + SHAPE]].thick)
+        thick[big++] = o
     }
     if (big > 1) crowd(big)
     for (let o = 0, e = count * SIZE; o < e; o += SIZE) if (bodies[o + STATE] === AWAKE) move(o)

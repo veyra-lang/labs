@@ -77,8 +77,10 @@ export const SHAPE_NAMES = Object.keys(SHAPES)
 // that a rover feels, sway: stands on something that bends and swings back,
 // heap: loose stuff that bursts.
 const piece = (shape, x, y, z, turn) => ({ shape, at: [x, y, z], turn: turn ?? [0, 0, 0, 1] })
-const about = { z: a => [0, 0, Math.sin(a / 2), Math.cos(a / 2)], y: a => [0, Math.sin(a / 2), 0, Math.cos(a / 2)] }
-const flat = [0, 0, Q, Q] // turned a quarter about z
+const about = {
+  z: a => [0, 0, Math.sin(a / 2), Math.cos(a / 2)],
+  y: a => [0, Math.sin(a / 2), 0, Math.cos(a / 2)],
+}
 const side = [0, Q, 0, Q] // turned a quarter about y
 
 export const KINDS = {
@@ -251,7 +253,16 @@ export const KINDS = {
     sway: 9,
     pieces: [piece('stand', 0, 0.55, 0), piece('lamp', 0.2, 0.83, 0)],
   },
-  bush: { foot: [0.27, 0.27], h: 0.5, crack: 1e9, hold: 0, drag: 0.9, sway: 11, mass: 2, of: 'leaf' },
+  bush: {
+    foot: [0.27, 0.27],
+    h: 0.5,
+    crack: 1e9,
+    hold: 0,
+    drag: 0.9,
+    sway: 11,
+    mass: 2,
+    of: 'leaf',
+  },
   tree: { foot: [0.17, 0.17], h: 1.4, whole: 'tree', crack: 2.2, hold: 1, sway: 15 },
   leaves: { foot: [0.38, 0.38], h: 0.12, heap: true, hold: 0, mass: 0, of: 'leaf' },
   snow: { foot: [0.4, 0.36], h: 0.26, heap: true, hold: 0, mass: 1.6, of: 'snow' },
@@ -261,7 +272,13 @@ export const KINDS = {
     crack: 0,
     hold: 0.4,
     pieces: Array.from({ length: 7 }, (_, k) =>
-      piece('spike', (k - 3) * 0.094, 0.18, (k % 2) * 0.05 - 0.02, about.z(((k * 5) % 7) * 0.05 - 0.15)),
+      piece(
+        'spike',
+        (k - 3) * 0.094,
+        0.18,
+        (k % 2) * 0.05 - 0.02,
+        about.z(((k * 5) % 7) * 0.05 - 0.15),
+      ),
     ),
   },
   snowman: {
@@ -286,7 +303,6 @@ for (const [name, k] of Object.entries(KINDS)) {
   k.of ??= SHAPES[k.whole ?? k.pieces[0].shape].of
   k.crack ??= 1e9
 }
-void flat
 
 /** One thing on a circuit. s along the road, d from its middle, both in metres. */
 export const prop = (kind, s, d, turn = 0, scale = 1) => ({ kind, s, d, turn, scale })
@@ -321,9 +337,19 @@ const SETS = {
   beach: ['sandbags crate flag', 'crate drum flag fence sandbags', 'sandbags hay', 'fence'],
   pit: ['cone drum cone sandbags', 'drum pallet sign cone sandbags', 'barrier sandbags', 'barrier'],
   wood: ['bush leaves fence hay', 'bush leaves fence lantern crate hay', 'hay fence', 'fence'],
-  frost: ['snow crate cone icicles', 'snow icicles crate lantern gifts snowman', 'hay barrier', 'snow'],
+  frost: [
+    'snow crate cone icicles',
+    'snow icicles crate lantern gifts snowman',
+    'hay barrier',
+    'snow',
+  ],
   dock: ['drum cone pallet crate', 'pallet drum parcels crate sign cone', 'barrier drum', 'pallet'],
-  market: ['fruit crate lantern bin', 'fruit parcels lantern crate bin gifts', 'barrier crate', 'fence'],
+  market: [
+    'fruit crate lantern bin',
+    'fruit parcels lantern crate bin gifts',
+    'barrier crate',
+    'fence',
+  ],
 }
 const THEME = {
   sails: 'town',
@@ -362,7 +388,9 @@ export function yardOf(track) {
  */
 export function autoProps(track) {
   const roll = dice((track.id | 0) * 9176 + 4051)
-  const words = SETS[THEME[track.theme] ?? (track.region === 3 ? 'frost' : 'town')].map(w => w.split(' '))
+  const words = SETS[THEME[track.theme] ?? (track.region === 3 ? 'frost' : 'town')].map(w =>
+    w.split(' '),
+  )
   const pick = list => list[Math.floor(roll() * list.length) % list.length]
   const { length, nodes, step } = track
   const list = []
@@ -399,7 +427,13 @@ export function autoProps(track) {
     const long = w > 0.3 && kind !== 'planter'
     const pitch = (long ? w : Math.max(w, l)) * 2 + (kind === 'cone' ? 0.62 : 0.12)
     for (let k = 0; k < count; k++)
-      put(kind, s + (k - (count - 1) / 2) * pitch, side, 0.05 + roll() * 0.05, long ? (Math.PI / 2) * side : 0)
+      put(
+        kind,
+        s + (k - (count - 1) / 2) * pitch,
+        side,
+        0.05 + roll() * 0.05,
+        long ? (Math.PI / 2) * side : 0,
+      )
   }
 
   // Corners: a small group at the inside, a wall of soft things where one flies out.
@@ -437,7 +471,10 @@ export function autoProps(track) {
   let hand = roll() < 0.5 ? -1 : 1
   for (let s = 8 + roll() * 3; s < length - 6; s += 3 + roll() * 3.6) {
     const kind = pick(words[1])
-    const turn = kind === 'fence' || kind === 'sign' ? (Math.PI / 2) * hand + (roll() - 0.5) * 0.24 : (roll() - 0.5) * 0.7
+    const turn =
+      kind === 'fence' || kind === 'sign'
+        ? (Math.PI / 2) * hand + (roll() - 0.5) * 0.24
+        : (roll() - 0.5) * 0.7
     put(kind, s, hand, 0.03 + roll() * 0.1, turn, KINDS[kind].whole === 'fence' ? 1 : size())
     if (roll() < 0.64) hand = -hand
   }
