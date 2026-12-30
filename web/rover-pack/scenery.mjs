@@ -461,7 +461,7 @@ export function scenery(
           moon: { value: sunDir },
           seconds,
           stars: { value: sky === 'storm' ? 0 : 1 },
-          aurora: { value: sky === 'aurora' ? 1.1 : 0 },
+          aurora: { value: { aurora: 1.1, fair: 0.5 }[sky] ?? 0 },
           flash: { value: 0 },
           flashAt: { value: new T.V3(0.4, 0.3, -0.86) },
         },

@@ -109,7 +109,7 @@ export function decorate(n, W) {
   const m = track.marks
   const roll = (n.rand = W.dice(50871))
   const fair = { wires: [], smoke: [], pools: [], bulbs: [], balls: [], tree: null, clock: null }
-  const kit = { n, W, m, roll, fair, track }
+  const kit = { n, W, m, roll, fair, track, fronts: [] }
   n.materials.fir ??= needles(W)
   sky(kit)
   ice(kit)
@@ -120,6 +120,7 @@ export function decorate(n, W) {
   hill(kit)
   woods(kit)
   wires(kit)
+  lamplight(kit)
   return fair
 }
 
@@ -274,7 +275,8 @@ function house(k, s, side, o = {}) {
         [0xffb04a],
         0.3,
       )
-  fair.pools.push({ s, side, out: 0.5, reach: 2.3, wide: w * 0.5, power: 0.55 })
+  fair.pools.push({ s, side, out: out - 0.1, reach: 2.6, power: 0.55 })
+  k.fronts.push({ s, side, out, half: w / 2, h })
   return r
 }
 
@@ -475,7 +477,7 @@ function lantern(k, s, side, h = 2.35) {
   const p = n.edge(s, side, 0.51)
   W.lamp(n, s, side, h)
   n.batch('structure', p).rod(W.up(p, h + 0.45), W.up(p, h + 0.56), 0.19, SNOWY, 5, 0.09, 8)
-  fair.pools.push({ s, side, out: 0.55, reach: 3.1, wide: 2.3, power: 1 })
+  fair.pools.push({ s, side, out: 0.55, reach: 3.1, power: 1 })
 }
 
 // ---- the market ----
@@ -809,7 +811,7 @@ function gate(k, s) {
       for (let q = 0; q < 8; q++) {
         const a = ((q + (y % 2) * 0.5) / 8) * TAU
         const p = W.off(c, Math.sin(a) * 0.56, 0.18 + y * 0.365, Math.cos(a) * 0.56)
-        glass.box(p, 0.4, 0.34, 0.25, -a, W.tone(0xe2f2ff, 0.9 + roll() * 0.35), 6)
+        glass.box(p, 0.4, 0.34, 0.25, -a, W.tone(0xffffff, 0.75 + roll() * 0.6), 25)
       }
     for (let q = 0; q < 6; q++) {
       const a = (q / 6) * TAU
@@ -825,6 +827,7 @@ function gate(k, s) {
     }
     main.rod(W.up(c, 2.98), W.up(c, 3.1), 0.74, SNOWY, 5, 0.6, 10)
     n.spark(W.up(c, 1.6), 0xa9dcff, 1.5, 0.2)
+    fair.pools.push({ at: c, r: 2.6, power: 1.1, cool: true })
   }
   const a = n.edge(s, -1, 1.02, 2.62)
   const b = n.edge(s, 1, 1.02, 2.62)
@@ -914,7 +917,7 @@ function hut(k, x, north, yaw, paint) {
 }
 
 /** A rover cut from ice, twice the size of a real one. */
-function statue({ n, W }, x, north, yaw) {
+function statue({ n, W, fair }, x, north, yaw) {
   const p = W.vec(x, LAKE.level, -north)
   if (!n.clear(p, 1.6)) return
   p.yaw = yaw
@@ -922,16 +925,17 @@ function statue({ n, W }, x, north, yaw) {
   const at = (g, m, y) => W.turn(p, g, m, y, yaw)
   const snow = n.batch('structure', p)
   snow.rod(W.up(p, -0.1), W.up(p, 0.42), 1.5, SNOWY, 5, 1.25, 14)
-  const c = W.tone(0xe6f4ff, 1.15)
-  out.box(at(0, 1.42, 0), 1.02, 0.86, 1.36, yaw, c, 6)
-  out.box(at(0, 1.92, 0), 1.08, 0.16, 1.42, yaw, W.tone(0xffffff, 1.2), 6)
-  out.rod(at(0, 2, 0.2), at(0, 2.3, 0.2), 0.2, c, 6, 0.17, 10)
+  const c = W.tone(0xffffff, 0.95)
+  out.box(at(0, 1.42, 0), 1.02, 0.86, 1.36, yaw, c, 25)
+  out.box(at(0, 1.92, 0), 1.08, 0.16, 1.42, yaw, W.tone(0xffffff, 1.2), 25)
+  out.rod(at(0, 2, 0.2), at(0, 2.3, 0.2), 0.2, c, 25, 0.17, 10)
   for (const side of [-1, 1])
     for (const z of [-0.5, 0, 0.5])
-      out.rod(at(side * 0.5, 0.72, z), at(side * 0.68, 0.72, z), 0.27, c, 6, 0.27, 12)
-  out.rod(at(-0.4, 2, -0.4), at(-0.4, 3.1, -0.4), 0.03, c, 6, 0.02, 5)
+      out.rod(at(side * 0.5, 0.72, z), at(side * 0.68, 0.72, z), 0.27, c, 25, 0.27, 12)
+  out.rod(at(-0.4, 2, -0.4), at(-0.4, 3.1, -0.4), 0.03, c, 25, 0.02, 5)
   n.batch('light', p).box(at(0, 1.42, 0), 0.5, 0.4, 0.8, yaw, W.tone(0x8fc7ff, 0.5), 16)
   n.spark(at(0, 1.5, 0), 0xa9dcff, 2.4, 0.16)
+  fair.pools.push({ at: p, r: 3, power: 1, cool: true })
 }
 
 function jetty({ n, W, roll }, x, north) {
@@ -1041,14 +1045,21 @@ function wires(k) {
   const list = [end - 16, end - 9.5, end - 3.4, 5.2, 11.4, 17.8, 25.5, 33, 41]
   for (let s = m.town - 4; s < end - 20; s += 7.2) list.push(s)
   list.push(m.climb + 8, m.top - 6, m.landing + 5, m.landing + 14)
+  /** The end of a wire: a hook on a house or a pole with a snow cap. */
+  const hook = (s, side) => {
+    const gap = f => Math.abs(((s - f.s + end * 1.5) % end) - end / 2)
+    const front = k.fronts.find(f => f.side === side && gap(f) < f.half - 0.25)
+    if (front) return n.edge(s, side, front.out - 0.12, Math.min(front.h - 0.2, 3.9 + roll() * 0.5))
+    const tall = 3.3 + roll() * 0.4
+    const p = n.edge(s, side, 0.8, tall)
+    const out = n.batch('structure', p)
+    out.rod(W.up(p, -tall - 0.3), W.up(p, 0.08), 0.052, 0x6b4a32, 11, 0.04, 7)
+    out.rod(W.up(p, 0.08), W.up(p, 0.16), 0.065, SNOWY, 5, 0.02, 7)
+    return p
+  }
   list.forEach((s, q) => {
-    const tall = 3.15 + roll() * 0.5
-    const a = n.edge(s, -1, 0.75, tall)
-    const b = n.edge(s + 0.6 + roll(), 1, 0.75, tall + (roll() - 0.5) * 0.4)
-    for (const p of [a, b]) {
-      n.batch('structure', p).rod(W.up(p, -tall - 0.3), W.up(p, 0.08), 0.05, 0x4a3b32, 11, 0.036, 7)
-      n.batch('structure', p).rod(W.up(p, 0.08), W.up(p, 0.15), 0.06, SNOWY, 5, 0.02, 7)
-    }
+    const a = hook(s, -1)
+    const b = hook(s + 0.6 + roll(), 1)
     fair.wires.push({ a, b, s, sag: 0.55 + roll() * 0.25, kind: q % 3 })
   })
 }
@@ -1154,4 +1165,116 @@ function needles(W) {
     )
   }
   return material
+}
+
+// ---- the light of lamps and windows ----
+
+/**
+ * Lamps and windows light the snow, the road and the walls near them. All of it
+ * is one picture from above: red is warm light, blue is cool light, green is
+ * the height of the ground.
+ */
+function lamplight({ n, W, fair }) {
+  const box = { x: -46, z: -74, w: 166, h: 142 }
+  const wide = n.quality ? 512 : 320
+  const high = Math.round((wide * box.h) / box.w)
+  const warm = new Float32Array(wide * high)
+  const cool = new Float32Array(wide * high)
+  const cell = box.w / wide
+  for (const pool of fair.pools) {
+    const at = pool.at ?? n.edge(pool.s, pool.side, pool.out - 0.8)
+    const r = (pool.r ?? pool.reach) * 1.75
+    const to = pool.cool ? cool : warm
+    const u = (at.x - box.x) / cell
+    const v = (at.z - box.z) / cell
+    const reach = Math.ceil(r / cell)
+    for (let b = -reach; b <= reach; b++)
+      for (let a = -reach; a <= reach; a++) {
+        const x = Math.round(u) + a
+        const y = Math.round(v) + b
+        if (x < 0 || y < 0 || x >= wide || y >= high) continue
+        const d = (Math.hypot(x - u, y - v) * cell) / r
+        if (d < 1) to[y * wide + x] += pool.power * (1 - d * d) ** 2 * (0.35 + 0.65 * (1 - d))
+      }
+  }
+  const data = new Uint8Array(wide * high * 4)
+  for (let y = 0; y < high; y++)
+    for (let x = 0; x < wide; x++) {
+      const q = y * wide + x
+      // Two bright lamps together do not burn the picture out.
+      const soft = v => 255 * (1 - Math.exp(-v * 0.85))
+      data[q * 4] = soft(warm[q])
+      data[q * 4 + 2] = soft(cool[q])
+      data[q * 4 + 3] = 255
+      if (warm[q] + cool[q] > 0.002)
+        data[q * 4 + 1] =
+          clamp(n.height(box.x + (x + 0.5) * cell, box.z + (y + 0.5) * cell) / 10) * 255
+    }
+  const map = new W.Data(data, wide, high)
+  map.magFilter = map.minFilter = 1006
+  map.needsUpdate = true
+  n.maps.lamps = map
+  n.fairLight = W.vec(0, 0, 0)
+  const shared = {
+    lampMap: { value: map },
+    lampBox: { value: { x: box.x, y: box.z, z: 1 / box.w, w: 1 / box.h } },
+    burstLight: { value: n.fairLight },
+  }
+  for (const key of ['structure', 'road', 'groves', 'foliage', 'fir'])
+    lit(n.materials[key], key, shared)
+}
+
+const LAMPS = `
+uniform sampler2D lampMap; uniform vec4 lampBox; uniform vec3 burstLight;
+vec3 lampLight(vec3 site, vec3 up){
+  vec3 l=texture2D(lampMap,(site.xz-lampBox.xy)*lampBox.zw).rgb;
+  float h=max(0.,site.y-l.g*10.);
+  float fall=(.58+.42*up.y)/(1.+h*h*.11);
+  return (l.r*l.r*vec3(2.9,1.34,.42)+l.b*l.b*vec3(.5,1.15,2.2))*fall+burstLight*(.25+.75*max(0.,up.y));
+}`
+// Cut ice: pale, with light inside and white scratches.
+const CARVED = `
+  if (blockKind == 25.) {
+    vec3 veins=texture2D(rallyNoise,vMeters*vec2(.23,.31)+vSite.xy*.05).rgb;
+    vec3 look=normalize(cameraPosition-vSite);
+    vec3 face=normalize(cross(dFdx(vSite),dFdy(vSite))+vec3(1e-7));
+    float rim=pow(1.-abs(dot(look,face)),2.2);
+    float scratch=smoothstep(.56,.78,veins.r*.6+veins.b*.4);
+    blockColor=vec3(.42,.6,.78)+.3*scratch;
+    blockRelief=vec3((veins.xy-.5)*.22,.16);
+    totalEmissiveRadiance=vColor.rgb*(vec3(.1,.25,.46)*(.55+.75*veins.g)+vec3(.24,.32,.38)*scratch+vec3(.3,.42,.55)*rim);
+  }
+  diffuseColor.rgb *= blockColor;`
+
+function lit(material, key, shared) {
+  if (!material) return
+  const before = material.onBeforeCompile
+  const name = material.customProgramCacheKey()
+  material.customProgramCacheKey = () => name + '-fair'
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer)
+    Object.assign(shader.uniforms, shared)
+    if (!shader.vertexShader.includes('vSite')) {
+      shader.vertexShader =
+        'varying vec3 vSite;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvSite=position;',
+        )
+      shader.fragmentShader = 'varying vec3 vSite;\n' + shader.fragmentShader
+    }
+    if (key === 'structure')
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '  diffuseColor.rgb *= blockColor;',
+        CARVED,
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', LAMPS + '\nvoid main() {')
+      .replace(
+        '#include <opaque_fragment>',
+        `outgoingLight+=diffuseColor.rgb*lampLight(vSite,transformDirectionByInverseViewMatrix(normal,viewMatrix));
+        #include <opaque_fragment>`,
+      )
+  }
+  material.needsUpdate = true
 }

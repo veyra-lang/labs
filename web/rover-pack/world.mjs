@@ -2,6 +2,7 @@
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { WINTER, winter } from './winter.mjs'
 import { decorate, terrain } from './fair.mjs'
+import { fest } from './fest.mjs'
 
 /** The picture of the winter circuit in menus. */
 export const SCOUT = 'pack/scout-50.jpg'
@@ -19,11 +20,36 @@ export function world(host, pack) {
     enumerable: false,
     configurable: true,
   })
+  let show = null // the moving parts of the fair while its scenery stands
+  let lap = 0
   pack.world = {
     id: WINTER.id,
     /** The game calls this while it builds the scenery of a circuit. */
     decorate(scene) {
-      if (scene.track.id === WINTER.id) decorate(scene, host.W)
+      show = null
+      if (scene.track.id !== WINTER.id) return
+      show = fest(host.T, host.W, scene, decorate(scene, host.W))
+      lap = 0
     },
+    show: () => show,
+  }
+
+  const { effects } = pack
+  pack.effects = (cars, me, time, dt) => {
+    effects(cars, me, time, dt)
+    if (!show) return
+    const race = host.race()
+    const car = cars[me]
+    if (race?.results) {
+      if (lap < 99) show.celebrate(30)
+      lap = 99
+    } else if (car.lap !== lap) {
+      // A salute over the square when the last lap begins.
+      if (race && car.lap > 0 && car.lap === race.laps - 1)
+        for (let k = 0; k < 3; k++)
+          show.rocket(car.x - 14 + k * 9, car.z - 26 - k * 5, 15 + k * 2, k * 0.45)
+      lap = car.lap
+    }
+    show.update(cars, me, dt)
   }
 }

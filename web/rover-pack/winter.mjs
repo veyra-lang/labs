@@ -63,6 +63,53 @@ const POINTS = [
 ]
 const STEP = 0.215
 
+/**
+ * Things that break, for smash.mjs: kind, mark of the road, metres after it,
+ * side, metres from the edge of the road (minus is outside), turn and scale.
+ * All of them stand where only a rover that runs wide meets them.
+ */
+const THINGS = [
+  // The square: presents under the big tree, crates in front of the stalls.
+  ['fruit', 'start', 6.1, 1, 0.12, 0.2, 1],
+  ['gifts', 'start', 10.6, 1, 0.1, -0.3, 1.1],
+  ['crate', 'start', 10.4, -1, 0.14, 0.4, 1],
+  ['snowman', 'start', 17.5, 1, 0.16, 0.5, 1.15],
+  ['gifts', 'tree', 1.5, 1, 0.12, 0.6, 1.2],
+  ['gifts', 'tree', 3, 1, 0.02, -0.2, 0.9],
+  ['gifts', 'tree', 9, 1, 0.1, 0.2, 1.1],
+  ['snowman', 'tree', 14, -1, 0.2, -0.5, 1.2],
+  ['hay', 'tree', 17.5, -1, 0.1, 0.9, 1],
+  ['hay', 'tree', 18.4, -1, 0.05, 1.2, 1],
+  // The lake: the wide line pays with a heap of snow or a row of ice.
+  ['icicles', 'gate', 5.6, -1, 0.1, 0, 1.2],
+  ['icicles', 'gate', 5.6, 1, 0.1, 0, 1.2],
+  ['snowman', 'lake', 20, 1, 0.35, 0.4, 1.25],
+  ['snow', 'lake', 34, -1, 0.3, 0, 1.4],
+  ['icicles', 'lake', 47, 1, 0.3, 0.1, 1.3],
+  ['icicles', 'lake', 48, 1, 0.24, 0.1, 1.1],
+  ['snow', 'lake', 62, 1, 0.3, 0, 1.4],
+  ['icicles', 'lake', 73, 1, 0.3, 0.1, 1.3],
+  ['snowman', 'lake', 87, -1, 0.3, -0.5, 1.25],
+  // Up the hill and down through the wood.
+  ['snowman', 'climb', 6, 1, 0.14, 0.4, 1.1],
+  ['snow', 'climb', 15, -1, 0.2, 0, 1.2],
+  ['crate', 'climb', 25, 1, 0.12, 0.3, 1],
+  ['crate', 'climb', 25.7, 1, 0.1, -0.2, 0.9],
+  ['snowman', 'top', 5, 1, 0.15, 0.5, 1.15],
+  ['snow', 'landing', 6, -1, 0.18, 0, 1.3],
+  ['snowman', 'landing', 13, 1, 0.14, 0.5, 1.1],
+  ['hay', 'wood', 9.5, -1, 0.08, 0.2, 1],
+  ['hay', 'wood', 10.4, -1, 0.06, -0.1, 1],
+  // The narrow streets.
+  ['parcels', 'town', 3, 1, 0.08, 0.2, 1],
+  ['fruit', 'town', 11, -1, 0.08, 0, 1],
+  ['snowman', 'town', 15.5, 1, 0.12, 0.6, 1],
+  ['gifts', 'town', 27, -1, 0.08, 0.1, 1],
+  ['crate', 'town', 36, 1, 0.1, 0.5, 1],
+  ['fruit', 'town', 43, -1, 0.1, 0.1, 1.1],
+  ['snowman', 'town', 47, 1, 0.16, 0.4, 1.1],
+]
+
 /** One value of the uniform cubic spline between points k and k + 1. */
 function spline(k, t, channel) {
   const n = POINTS.length
@@ -245,6 +292,12 @@ export function winter() {
   }
 
   const boosts = []
-  made = { ...WINTER, ...line, features, boosts, marks, planks, sample }
+  const props = THINGS.map(([kind, mark, after, side, inset, turn, scale]) => {
+    const s = around(marks[mark] + after, length)
+    return { kind, s, d: side * (sample(s).width - inset), turn, scale }
+  })
+  // The list above is all: no cones and barriers of a building site here.
+  const autoProps = false
+  made = { ...WINTER, ...line, features, boosts, marks, planks, props, autoProps, sample }
   return made
 }
