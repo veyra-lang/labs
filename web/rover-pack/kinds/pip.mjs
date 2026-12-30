@@ -87,7 +87,9 @@ export const tub = (b, m, t) => {
     })
     if (b.detail)
       for (const z of m.axles) {
-        b.at(s * 0.086, 0.125, z, 0, 0, Math.PI / 2, () => b.disk(0, 0, 0, 0.026, 0.05, INK.iron, 14))
+        b.at(s * 0.086, 0.125, z, 0, 0, Math.PI / 2, () =>
+          b.disk(0, 0, 0, 0.026, 0.05, INK.iron, 14),
+        )
         b.rod([s * 0.1, 0.186, z - 0.05], [s * 0.1, 0.186, z + 0.05], 0.007, INK.dark, 8)
       }
   }
@@ -130,15 +132,46 @@ export const rim = (b, m, t) => {
   const k = m.wheel.r / 0.103
   const w = m.wheel.w / 0.037
   const n = [14, 28, 40, 56][b.detail]
-  const ring = (rows, ink, caps) => b.lathe(rows.map(([y, r]) => [y * w, r * k]), ink, n, caps)
-  ring([[0.034, 0.067], [0.0395, 0.0655], [0.0405, 0.0615], [0.0385, 0.0585]], INK.grey, 0)
-  ring([[0.0385, 0.0595], [0.0398, 0.055], [0.0415, 0.02]], INK.dark, 2)
+  const ring = (rows, ink, caps) =>
+    b.lathe(
+      rows.map(([y, r]) => [y * w, r * k]),
+      ink,
+      n,
+      caps,
+    )
+  ring(
+    [
+      [0.034, 0.067],
+      [0.0395, 0.0655],
+      [0.0405, 0.0615],
+      [0.0385, 0.0585],
+    ],
+    INK.grey,
+    0,
+  )
+  ring(
+    [
+      [0.0385, 0.0595],
+      [0.0398, 0.055],
+      [0.0415, 0.02],
+    ],
+    INK.dark,
+    2,
+  )
   if (b.detail)
     for (let i = 0; i < 10; i++)
       b.at(0, 0, 0, 0, (i * Math.PI) / 5, 0, () =>
         b.disk(0, 0.0403 * w, 0.0425 * k, 0.0066, 0.0022, INK.deep, 8),
       )
-  ring([[0.041, 0.023], [0.0455, 0.0195], [0.047, 0.012]], INK.grey, 2)
+  ring(
+    [
+      [0.041, 0.023],
+      [0.0455, 0.0195],
+      [0.047, 0.012],
+    ],
+    INK.grey,
+    2,
+  )
   b.disk(0, 0.0485 * w, 0, 0.0085, 0.005, INK.steel, 6)
 }
 
@@ -148,13 +181,21 @@ export const leg = (b, m, t) => {
   const hub = m.wheel.y - m.leg.y
   const end = m.wheel.x - m.wheel.w
   b.region = 5
-  b.at(end - 0.004, hub, 0, 0, 0, -Math.PI / 2, () => b.disk(0, 0, 0, 0.026, 0.03, INK.dark, [8, 12, 18, 22][b.detail]))
+  b.at(end - 0.004, hub, 0, 0, 0, -Math.PI / 2, () =>
+    b.disk(0, 0, 0, 0.026, 0.03, INK.dark, [8, 12, 18, 22][b.detail]),
+  )
   for (const [y, z, thick] of [
     [-0.018, 0.045, 0.0075],
     [0.022, 0.03, 0.006],
   ])
     for (const s of b.detail ? [-1, 1] : [0])
-      b.rod([0.09, hub + y * 1.3, s * z], [end - 0.006, hub + y, s * 0.012], thick, INK.dark, [4, 6, 8, 8][b.detail])
+      b.rod(
+        [0.09, hub + y * 1.3, s * z],
+        [end - 0.006, hub + y, s * 0.012],
+        thick,
+        INK.dark,
+        [4, 6, 8, 8][b.detail],
+      )
   if (!b.detail) return
   for (const z of [-0.02, 0.02]) {
     const [low, high] = [
@@ -169,7 +210,11 @@ export const leg = (b, m, t) => {
     const coil = Array.from({ length: steps + 1 }, (_, i) => {
       const a = (i / steps) * turns * Math.PI * 2
       const k = 0.18 + (0.72 * i) / steps
-      return [low[0] + dx * k + (-dy / l) * Math.cos(a) * 0.011, low[1] + dy * k + (dx / l) * Math.cos(a) * 0.011, z + Math.sin(a) * 0.011]
+      return [
+        low[0] + dx * k + (-dy / l) * Math.cos(a) * 0.011,
+        low[1] + dy * k + (dx / l) * Math.cos(a) * 0.011,
+        z + Math.sin(a) * 0.011,
+      ]
     })
     t.pipe(b, coil, 0.0024, INK.red, [0, 4, 5, 6][b.detail])
   }

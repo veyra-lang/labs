@@ -95,7 +95,7 @@ export function terrain(track) {
   }
 }
 
-const SNOWY = 0xf2f6ff
+const SNOWY = 0xffffff
 const PLANK = 0xb98a58
 const BEAM = 0x5a4334
 const IRON = 0x333a44

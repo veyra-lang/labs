@@ -65,6 +65,7 @@ const P_COILS = 41 // electric: loudness of the coils
 const P_TEETH = 42 // electric: loudness of the gears
 const P_TWIN = 43 // the second pipe is a little longer
 const P_THIN = 44 // hertz: below this the open end gives off less and less
+const P_JET_LEVEL = 46
 const P_QUIET = 45 // how much louder the quiet moments are than in life
 
 // ---- what it does now ----
@@ -124,8 +125,8 @@ field voice[V] {
     hiss: real, throat: real, tick: real, knock: real, burst: real,
     whine: real, whistle: real, lobes: real, spool: real, flutter: real, wasAir: real,
     dc: real, dcOut: real, low: real, dark: real, distance: real, pops: real,
-    jetTone: real, jetTone2: real, jetLow: real, jetMid: real, jetHigh: real, jetSway: real,
-    jetSpin: real, jetBurn: real, jetPuff: real, jetVent: real, jetWas: real, jetVentLow: real, rumble: real,
+    jetTone: real, jetTone2: real, jetLow: real, jetLow2: real, jetMid: real, jetMid2: real, jetHigh: real, jetSway: real,
+    jetSpin: real, jetBurn: real, jetDeep: real, jetPuff: real, jetVent: real, jetWas: real, jetVentLow: real, rumble: real,
     lift: real, whip: real, buzz: real,
 }
 buffer wheelPhase: real[V * 6]
@@ -761,12 +762,12 @@ fn jet(v: int) {
     voice[v].jetWas = fire
     voice[v].jetSway += (white() - voice[v].jetSway) * 0.05
     let tone = spec[s + P_JET_TONE] * (0.12 + 0.88 * spin) * (1.0 + 0.004 * voice[v].jetSway) / rate
-    let thin = 0.045 * spin * spin * (1.0 - 0.45 * fire)
+    let thin = 0.05 * spin * spin * (1.0 - 0.4 * fire)
     let breath = 0.05 * spin * spin
-    let roar = 0.62 * size * fire
+    let roar = 1.15 * size * fire
     // Wide nozzles roar deeper.
     let kLow = 1.0 - exp(-TAU * (190.0 / (0.6 + 0.5 * size)) / rate)
-    let kMid = 1.0 - exp(-TAU * (1250.0 / (0.6 + 0.5 * size)) / rate)
+    let kMid = 1.0 - exp(-TAU * (1050.0 / (0.6 + 0.5 * size)) / rate)
     let kHigh = 1.0 - exp(-TAU * 5200.0 / rate)
     let puffFade = fade(0.075)
     let ventFade = fade(0.16)
@@ -776,8 +777,13 @@ fn jet(v: int) {
     var p = voice[v].jetTone
     var q = voice[v].jetTone2
     var low = voice[v].jetLow
+    var low2 = voice[v].jetLow2
     var mid2 = voice[v].jetMid
+    var mid3 = voice[v].jetMid2
     var high = voice[v].jetHigh
+    var deep = voice[v].jetDeep
+    let kDeep = 1.0 - exp(-TAU * 55.0 / rate)
+    let level = spec[s + P_JET_LEVEL]
     var puff = voice[v].jetPuff
     var vent = voice[v].jetVent
     var thump = voice[v].rumble
@@ -786,29 +792,35 @@ fn jet(v: int) {
         gain += dGain
         let noise = white()
         low += (noise - low) * kLow
+        low2 += (low - low2) * kLow
         mid2 += (noise - mid2) * kMid
+        mid3 += (mid2 - mid3) * kMid
         high += (noise - high) * kHigh
         p = fract(p + tone)
         q = fract(q + tone * 1.0273)
         // Hot gas tears the air: its pressure peaks are higher than its dips.
-        let torn = (3.4 * low + 1.25 * mid2 + 0.14 * high) * sway
-        let rough = torn + 0.9 * torn * abs(torn) * (torn > 0.0 ? 1.0 : 0.35)
+        let torn = (1.5 * low2 + 2.1 * mid3 + 0.05 * high) * sway
+        let rough = torn + 1.1 * torn * abs(torn) * (torn > 0.0 ? 1.0 : 0.3)
         var y = roar * rough + thin * (turn(p) + 0.8 * turn(q) + 0.25 * turn(2.0 * p)) + breath * (high - mid2)
         puff = puff * puffFade + 1.0e-20
         thump = min(4.0, thump + (30.0 + 58.0 * puff) / rate)
-        y += size * puff * (0.8 * turn(thump) + 2.2 * low + 0.5 * mid2)
+        y += size * puff * (0.8 * turn(thump) + 1.3 * low2 + 1.2 * mid3)
         vent = vent * ventFade + 1.0e-20
         gasp = fract(gasp + (13.0 + 24.0 * vent) / rate)
-        y += 0.55 * size * vent * (0.45 + 0.55 * turn(gasp)) * (high - 0.8 * mid2)
-        let x = clamp(y, -3.0, 3.0)
-        out[v * QUANTUM + n] += gain * x * (27.0 + x * x) / (27.0 + 9.0 * x * x)
+        y += 0.26 * size * vent * (0.45 + 0.55 * turn(gasp)) * (high - 0.8 * mid2)
+        deep += (y - deep) * kDeep
+        let x = clamp(y - deep, -3.0, 3.0)
+        out[v * QUANTUM + n] += level * gain * x * (27.0 + x * x) / (27.0 + 9.0 * x * x)
     }
     voice[v].jetTone = p
     voice[v].jetTone2 = q
     voice[v].jetLow = low
+    voice[v].jetLow2 = low2
     voice[v].jetMid = mid2
+    voice[v].jetMid2 = mid3
     voice[v].jetHigh = high
     voice[v].jetPuff = puff
+    voice[v].jetDeep = deep
     voice[v].jetVent = vent
     voice[v].rumble = thump
     voice[v].jetVentLow = gasp

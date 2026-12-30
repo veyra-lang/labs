@@ -46,7 +46,7 @@ export const places = [
   ],
   ['the fair', 'Gm(l),qm(l)', 'Gm(l),RP.world.decorate(l),qm(l)'],
   // Every island: free places first, then its own gate and boards, then all that moves.
-  ['places that stay free', 'Tm(l),bm(l)', 'Tm(l),RP.world.begin(l),bm(l)'],
+  ['places that stay free', 'Tm(l),bm(l)', 'Tm(l),bm(l),RP.world.begin(l)'],
   ['the gate and the boards', 'function bb(n){', 'function bb(n){return RP.world.signs(n);'],
   ['no sail over the gate', 'r<5;r++)Rm(n,-7.2', 'r<5;r++)r>1&&Rm(n,-7.2'],
   ['no glass over the gate', 'If(n,-9,24,!0)', 'If(n,2.6,12.4,!0)'],

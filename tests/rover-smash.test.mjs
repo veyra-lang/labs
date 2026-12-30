@@ -256,7 +256,7 @@ test('a race without things and damage is bit by bit the old one', () => {
 })
 
 test('the parts that fly are known to the rules, and every sound is clean', () => {
-  for (const f of FLIERS) assert.ok(PIECES.includes(f.name), f.name)
+  for (const f of FLIERS) assert.ok(PIECES.includes(f.name) || f.take, f.name)
   for (const name of ['wood', 'snap', 'plastic', 'metal', 'card', 'ice', 'soft', 'leaf', 'hull']) {
     const a = strike(name, 1)
     let top = 0

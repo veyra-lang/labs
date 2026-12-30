@@ -89,12 +89,8 @@ export const places = [
   [
     'types: light around the brake light',
     'if(body && p.z > 0.361) {',
-    'if(body && p.z > kindLight.y) {',
-  ],
-  [
-    'types: the place of the brake light',
-    'max(0.0,abs(p.x)-0.166),max(0.0,abs(p.y-0.484)-0.004)',
-    'max(0.0,abs(p.x)-kindLight.z),max(0.0,abs(p.y-kindLight.x)-0.004)',
+    // Everything in there is written for the usual body: move the point to it.
+    'if(body && p.z > kindLight.y) { vec3 own = p; vec3 p = vec3(abs(own.x)-kindLight.z+0.166,own.y-kindLight.x+0.484,own.z);',
   ],
   [
     'types: how a face is drawn',

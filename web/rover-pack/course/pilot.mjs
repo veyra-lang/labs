@@ -21,6 +21,8 @@ export const FEEL = {
   top: 1.15, // top speed for each m/s of kit.free
 }
 
+const EARLY = 3.6 // metres before a lane where drivers are in line with it
+
 const hash = (a, b, c) => {
   let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 7, 668265263) ^ Math.imul(c + 13, 2147483647)
   h = Math.imul(h ^ (h >>> 13), 1274126177)
@@ -28,21 +30,23 @@ const hash = (a, b, c) => {
 }
 
 const end = (v, w) => (typeof v === 'function' ? v(w) : v)
-/** What is closed and what is slow across the road at q metres of an element. */
-function across(l, q, w, bold) {
+/** What is closed and what is slow across the road at q metres of an element. With `early`
+    a lane begins that many metres before it really does: time to get in line. */
+function across(l, q, w, bold, early = 0) {
   const shut = []
   const slow = []
   for (const b of l.bars ?? []) {
-    if (q < b.from || q > b.to) continue
+    if (q < b.from - (b.wall === undefined && b.belt === undefined ? early : 0) || q > b.to)
+      continue
     if (b.wall !== undefined) {
       if (b.reach !== undefined) shut.push(b.wall > 0 ? [w - b.reach, 99] : [-99, -w + b.reach])
       // The open lane lies on the other side of the rough one.
       else slow.push(b.wall > 0 ? [-w + b.open, 99, b.cost] : [-99, w - b.open, b.cost])
-    } else if (b.bridge) slow.push([-99, b.a, 0.14], [b.b, 99, 0.14])
+    } else if (b.bridge) slow.push([-99, b.a, 0.14, 1], [b.b, 99, 0.14, 1])
     else if (b.deck) {
-      if (q > 0.5) slow.push([b.a - 0.32, b.a + 0.3, 3], [b.b - 0.3, b.b + 0.32, 3])
+      if (q > 0.5 && q < b.to) slow.push([b.a - 0.32, b.a + 0.3, 3], [b.b - 0.3, b.b + 0.32, 3])
     } else if (b.water !== undefined) {
-      slow.push(b.side > 0 ? [-99, w - b.lane, b.water] : [-w + b.lane, 99, b.water])
+      slow.push(b.side > 0 ? [-99, w - b.lane, b.water, 1] : [-w + b.lane, 99, b.water, 1])
     } else if (b.belt !== undefined) slow.push([b.a, b.b, -0.02 * b.belt])
     else shut.push([end(b.a, w), end(b.b, w)])
   }
@@ -50,7 +54,7 @@ function across(l, q, w, bold) {
     if (!a.lane) continue
     const cut = a.side * (w - a.lane)
     // From the rail on there is no way between the lane and the ramp.
-    if (q > 0.6 && q < a.far + 0.6) {
+    if (q > 0.6 - early && q < a.far + 0.6) {
       if (bold) shut.push(a.side > 0 ? [cut - 0.1, 99] : [-99, cut + 0.1])
       else shut.push(a.side > 0 ? [-99, cut] : [cut, 99])
     }
@@ -70,15 +74,18 @@ function way(track, bold) {
     const w = p.width - 0.02
     const shut = []
     const slow = []
+    const real = [] // closed here, not only soon
     for (const l of track.shapes) {
-      const q = around(s - l.s + step, track.length) - step
+      const q = around(s - l.s + EARLY, track.length) - EARLY
       if (q > l.length + step) continue
-      const a = across(l, clamp(q, 0, l.length), w, bold)
+      const at = q > -step ? clamp(q, 0, l.length) : q
+      const a = across(l, at, w, bold, EARLY)
       shut.push(...a.shut)
       slow.push(...a.slow)
+      if (q > -step) real.push(...across(l, at, w, bold).shut)
     }
     busy.push(track.shapes.some(l => l.f && around(s - l.s, track.length) <= l.length))
-    rows.push({ s, x: p.x, z: p.z, c: cos(p.yaw), n: sin(p.yaw), w, k: p.curve, shut, slow })
+    rows.push({ s, x: p.x, z: p.z, c: cos(p.yaw), n: sin(p.yaw), w, k: p.curve, shut, slow, real })
   }
   // The cheapest row of lanes that is never closed.
   const reach = r => rows[r].w - ROOM
@@ -90,6 +97,10 @@ function way(track, bold) {
       let v = (step * (1 - clamp(d * a.k, -0.6, 0.6))) / PACE[p.surface]
       // The edge of a raised lane or of a hole is no place to drive along.
       if (Math.abs(p.bank) > STEEP) v += 4 * step
+      // Arrows on the road are worth a small way round.
+      for (const b of track.boosts)
+        if (Math.abs(around(a.s - b.s + 9, track.length) - 9) < 1 && Math.abs(d - b.d) < 0.42)
+          v -= 0.8
       for (const [lo, hi, more] of a.slow) if (d > lo && d < hi) v += more * step * 2
       for (const [lo, hi] of a.shut)
         if (d > lo - ROOM + 0.05 && d < hi + ROOM - 0.05)
@@ -139,10 +150,11 @@ function way(track, bold) {
       if (lo[r] - hi[r] > 0.16) blocked ??= rows[r].s
       lo[r] = hi[r] = (lo[r] + hi[r]) / 2
     }
-    for (const [a, b, more] of rows[r].slow)
-      if (more > 0.1 && !(d[r] > a && d[r] < b)) {
-        if (d[r] >= b) lo[r] = Math.min(hi[r], Math.max(lo[r], b + 0.2))
-        else hi[r] = Math.max(lo[r], Math.min(hi[r], a - 0.2))
+    for (const [a, b, more, edge] of rows[r].slow)
+      if ((edge || more > 0.1) && !(d[r] > a && d[r] < b)) {
+        const hand = edge ? ROOM : 0.2
+        if (d[r] >= b) lo[r] = Math.min(hi[r], Math.max(lo[r], b + hand))
+        else hi[r] = Math.max(lo[r], Math.min(hi[r], a - hand))
       }
     d[r] = clamp(d[r], lo[r], hi[r])
     const steep = v => Math.abs(track.sample(rows[r].s, v).bank) > STEEP
@@ -162,7 +174,7 @@ function way(track, bold) {
     if (lo[r] > hi[r]) lo[r] = hi[r] = (lo[r] + hi[r]) / 2
     // On a plank or in a lane: along the middle, not from edge to edge.
     const half = (hi[r] - lo[r]) / 2
-    if (half < 0.8 && rows[r].shut.length) {
+    if (half < 0.8 && (rows[r].shut.length || rows[r].slow.some(a => a[3]))) {
       const mid = (hi[r] + lo[r]) / 2
       const keep = Math.max(0.04, 2 * half - 0.8)
       lo[r] = mid - Math.min(half, keep)
@@ -264,10 +276,14 @@ function speeds(track, w, kit, feel) {
   return v
 }
 
+const row0 = (w, s) => Math.floor(s / w.step) % w.count
+
 /** Drivers for the rovers of a race. options.skill 0 to 2, options.bold -1 none, 1 always. */
 export function pilots(track, race, options = {}) {
   const { skill = 2, falls = () => 0, bold, seed = 1, memo = () => 0, help = () => {} } = options
   const { body, kit, rubber } = race.data
+  const open = race.data.route?.open
+  const left = m => open[Math.floor(around(m, track.length) / track.step) % track.nodes.length]
   const n = race.cars.length
   const ways = prepare(track)
   const plans = Array.from({ length: n }, (_, i) => {
@@ -303,33 +319,44 @@ export function pilots(track, race, options = {}) {
     const time = race.tick * DT
     const lap = Math.floor((body.progress[i] + 8) / track.length)
     let mode = choose(i, s, lap)
+    // Before a jump: is there room to get in line for it, and speed enough? Who can do
+    // neither slows down until the lane is in reach.
+    let wait = 99
+    let brave = 0
+    if (ways[0] !== ways[1])
+      for (const [l] of risky) {
+        const gap = wrap(l.s - s)
+        const [hole] = l.air
+        if (gap < -hole.lip || gap > 16) continue
+        const off = ways.map(a =>
+          Math.abs(a.d[Math.floor(around(l.s, track.length) / a.step) % a.count] - body.d[i]),
+        )
+        const top = kit.free[i] * FEEL.top
+        const grip = rubber.grip[i * 9 + ways[1].ground[row0(ways[1], s)]]
+        const pull = 4.6 * Math.min(1, grip) * clamp(1 - speed / top) * Math.max(0, gap + hole.lip)
+        const run = Math.sqrt(speed * speed + 2 * pull)
+        const reach = 0.5 + 0.28 * Math.max(0, gap)
+        const fast = run > hole.least + 0.2
+        if (gap < 0) {
+          brave = mode * hole.least
+          break
+        }
+        if (mode === 1 && !fast) mode = 0
+        if (mode === 0 && off[0] > reach) {
+          if (fast && off[1] < reach) mode = 1
+          else wait = Math.max(1.4, 0.9 * gap)
+        }
+        brave = mode * hole.least
+        break
+      }
     // On the wrong side of a rail the other way is the only one.
     const closed = (m, d) => {
       const a = ways[m]
-      return a.rows[Math.floor(around(s + 0.4, track.length) / a.step) % a.count].shut.some(
+      return a.rows[Math.floor(around(s + 0.4, track.length) / a.step) % a.count].real.some(
         ([x, y]) => d > x && d < y,
       )
     }
     if (closed(mode, body.d[i]) && !closed(1 - mode, body.d[i])) mode = 1 - mode
-    // Too late to get across to it, or too slow for the jump: take the way that is near.
-    if (ways[0] !== ways[1])
-      for (const [l] of risky) {
-        const gap = wrap(l.s - s)
-        if (gap < 0 || gap > 14) continue
-        const off = ways.map(a =>
-          Math.abs(a.d[Math.floor(around(l.s, track.length) / a.step) % a.count] - body.d[i]),
-        )
-        const reach = 0.5 + 0.28 * gap
-        const run = Math.sqrt(speed * speed + 2 * 2.6 * Math.max(0, gap + 1))
-        if (off[mode] > reach && off[1 - mode] < off[mode]) mode = 1 - mode
-        else if (
-          mode === 1 &&
-          off[0] < reach &&
-          Math.min(run, kit.free[i] * 1.4) < l.air[0].least + 0.3
-        )
-          mode = 0
-        break
-      }
     const w = ways[mode]
     const plan = plans[i][mode]
     const row = m => Math.floor(around(s + m, track.length) / w.step) % w.count
@@ -338,6 +365,7 @@ export function pilots(track, race, options = {}) {
     let d = w.d[r]
     let lo = w.lo[r]
     let hi = w.hi[r]
+    let narrow = 99
     // Everything between the rear wheels and that place counts, not the place alone.
     for (let m = -0.4; m < ahead; m += w.step) {
       const k = row(m)
@@ -345,12 +373,32 @@ export function pilots(track, race, options = {}) {
       lo = Math.max(lo, w.lo[k])
       hi = Math.min(hi, w.hi[k])
     }
+    // A road that closes in (survival): only what is left of it counts, and where the best
+    // line does not fit any more the bend is as tight as the road itself.
+    if (open) {
+      let half = 99
+      for (let m = -0.4; m < ahead + 0.4; m += 0.4) half = Math.min(half, left(s + m))
+      half = Math.max(0.04, half - ROOM - 0.06)
+      lo = clamp(lo, -half, half)
+      hi = clamp(hi, -half, half)
+      for (let m = 0.8; m < 2 + speed * 1.2; m += 0.8) {
+        const k = row(m)
+        const lost = Math.abs(w.d[k]) - left(s + m) + ROOM + 0.06
+        if (lost < 0.05) continue
+        const grip = rubber.grip[i * 9 + w.ground[k]]
+        const bend = mix(w.bend[k], Math.abs(w.rows[k].k), clamp(lost / 0.6))
+        const fast = (FEEL.corner * grip) / (0.008 + bend)
+        narrow = Math.min(narrow, Math.sqrt(fast + 2 * FEEL.brake * 0.7 * grip * m))
+      }
+    }
+    d = clamp(d, lo, Math.max(lo, hi))
     // Every driver has a line of their own, a hand beside the best one.
     const wobble =
       (hash(i, seed, 3) - 0.5) * [0.7, 0.4, 0.22][skill] +
       [0.22, 0.1, 0.03][skill] * sin(time * (0.5 + 0.3 * hash(i, 5, seed)) + i * 2)
     d += hi - lo < 1.5 ? wobble * 0.25 : wobble
     let limit = plan[row(speed * 0.06)] * talent * (1 - 0.03 * hash(i, 9, seed))
+    limit = Math.min(wait, narrow * talent, brave ? Math.max(limit, brave + 1) : limit)
 
     // Rovers in the way. On a plank nobody goes beside anybody, and who is not in line slows.
     const plank = hi - lo < 1.5 && w.rows[r].shut.length > 0
@@ -418,9 +466,9 @@ export function pilots(track, race, options = {}) {
 
     // With a wall between here and there, keep to this side of it.
     const mine = body.d[i]
-    if (w.rows[row(0.4)].shut.some(([a, b]) => (mine <= b && d >= b) || (mine >= a && d <= a)))
+    if (w.rows[row(0.4)].real.some(([a, b]) => (mine <= b && d >= b) || (mine >= a && d <= a)))
       for (const m of [0.4, ahead])
-        for (const [a, b] of w.rows[row(m)].shut)
+        for (const [a, b] of w.rows[row(m)].real)
           if (mine >= (Math.max(a, -9) + Math.min(b, 9)) / 2) d = Math.max(d, b + ROOM)
           else d = Math.min(d, a - ROOM)
 
@@ -431,7 +479,7 @@ export function pilots(track, race, options = {}) {
       for (let v = body.d[i] + way * 0.2; (d - v) * way > 0; v += way * 0.2) {
         const y = track.sample(s + 0.5, v).y
         if (y - level > 0.13) {
-          d = v - way * (ROOM + 0.2)
+          d = v - way * (ROOM + 0.42)
           break
         }
         level = y

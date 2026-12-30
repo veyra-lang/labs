@@ -3,7 +3,7 @@
 // Everything that changes how a race goes stands in its description, plain JSON:
 //
 //   { rules, track, plan?, laps, seed, skill, players: [loadout, ...],
-//     mode: 'race' | 'trial', turbo, items: { cells, nuts }, rule? }
+//     mode: 'race' | 'trial' | 'daily', turbo, items: { cells, nuts }, rule?, sky? }
 //
 // The same description and the same inputs give the same race everywhere. That
 // is what prediction, replays and the tables of records stand on, so raise
@@ -102,6 +102,7 @@ export const trial = ({
   mode = 'trial',
   seed = 7,
   skill = 2,
+  sky, // some skies wet the road
 }) => ({
   rules: RULES,
   mode,
@@ -113,6 +114,7 @@ export const trial = ({
   turbo: true,
   items: { cells: true, nuts: true },
   ...(rule ? { rule } : {}),
+  ...(sky ? { sky } : {}),
   players: [parts],
 })
 

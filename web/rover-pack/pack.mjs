@@ -90,7 +90,7 @@ export function create(host) {
 
   /**
    * A clean lap of a bot with turbo: its time is the author medal, its line is a ghost.
-   * `what` is a circuit or { track, laps, loadout, rule } for the challenge of the day.
+   * `what` is a circuit or { track, laps, loadout, rule, sky } for the challenge of the day.
    */
   pack.author = what => {
     const {
@@ -98,8 +98,9 @@ export function create(host) {
       laps = 1,
       loadout,
       rule = null,
+      sky = null,
     } = typeof what === 'object' ? what : { track: what }
-    const key = JSON.stringify([id, laps, loadout, rule])
+    const key = JSON.stringify([id, laps, loadout, rule, sky])
     if (references.has(key)) return references.get(key)
     const track = host.circuit(id)
     const kit = loadout ?? { ...host.kit(), build: author(track) }
@@ -109,7 +110,7 @@ export function create(host) {
       items: layout(track, { nuts: false }),
       rule,
       specs: pack.outfit?.(base, [kit]),
-      weather: pack.weather?.trial?.(track),
+      weather: pack.weather?.trial?.(track, sky),
     })
     const line = []
     const [car] = race.cars
@@ -257,6 +258,7 @@ export function create(host) {
         glow: GLOWS.find(x => x.id === profile.looks.glow),
       },
       sky: stage.track.sky,
+      weather: pack.weather.race && pack.weather.now,
       sunDir: stage.sunDir,
     })
     stage.fx = fx
@@ -294,7 +296,7 @@ export function create(host) {
     const race = host.race()
     const actual = race?.results ? null : race?.local?.actual
     flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready }) || 0 : 0
-    if (flash > 0.7 && wasFlash <= 0.7) music?.cue('thunder')
+    if (flash > 0.7 && wasFlash <= 0.7 && !pack.weather.race) music?.cue('thunder')
     wasFlash = flash
     if (finish && !finish.done) {
       finish.done = true

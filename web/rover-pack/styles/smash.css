@@ -25,6 +25,9 @@
   stroke-linejoin: round;
   stroke-linecap: round;
 }
+.sketch [hidden] {
+  display: none;
+}
 .sketch [data-wheel] {
   fill: #0c0e0dcc;
   transform-box: fill-box;

@@ -54,8 +54,30 @@ export const tub = (b, m, t) => {
   // At the back of each side a red panel with the same slant.
   const x = t.skinOf(SIDE, O.bow)
   for (const s of [-1, 1]) {
-    t.patch(b, s, [[0.214, 0.262], [0.306, 0.262], [0.306, 0.372], [0.252, 0.372]], x, INK.flag)
-    t.patch(b, s, [[0.194, 0.262], [0.208, 0.262], [0.246, 0.372], [0.232, 0.372]], x, INK.black)
+    t.patch(
+      b,
+      s,
+      [
+        [0.214, 0.262],
+        [0.306, 0.262],
+        [0.306, 0.372],
+        [0.252, 0.372],
+      ],
+      x,
+      INK.flag,
+    )
+    t.patch(
+      b,
+      s,
+      [
+        [0.194, 0.262],
+        [0.208, 0.262],
+        [0.246, 0.372],
+        [0.232, 0.372],
+      ],
+      x,
+      INK.black,
+    )
   }
   // The deck behind the lid carries the tower.
   b.region = 1
@@ -82,7 +104,10 @@ export const tub = (b, m, t) => {
   )
   b.region = 0
   const top = cut(t.inset(rim, 0.0325, 0.04))
-  wall(b, [top, cut(t.inset(top, 0.0022, 0.0012)), cut(t.inset(top, 0.003, 0.004))], INK.black, { bow, caps: 2 })
+  wall(b, [top, cut(t.inset(top, 0.0022, 0.0012)), cut(t.inset(top, 0.003, 0.004))], INK.black, {
+    bow,
+    caps: 2,
+  })
   t.mouth(b, [0.392, 0.217, -0.35, SPLIT - 0.004, 0.0945, 0.007], 0.17, { bow: [0.012, 0, 0.002] })
   t.swell(b, start, RISE, up)
   b.region = 0
@@ -102,9 +127,38 @@ export const tub = (b, m, t) => {
   )
   const n = [12, 22, 32, 44][b.detail]
   b.at(0, y + 0.102, 0.19, 0, 0, 0, () => {
-    b.lathe([[0, 0.0385], [0.004, 0.0395], [0.026, 0.0395], [0.03, 0.0385]], INK.steel, n, 0)
-    b.lathe([[0.027, 0.036], [0.034, 0.036]], INK.smoke, n, 0)
-    b.lathe([[0.033, 0.0415], [0.0355, 0.0455], [0.0395, 0.0455], [0.0665, 0.0165], [0.074, 0.0125], [0.082, 0.0115]], INK.black, n)
+    b.lathe(
+      [
+        [0, 0.0385],
+        [0.004, 0.0395],
+        [0.026, 0.0395],
+        [0.03, 0.0385],
+      ],
+      INK.steel,
+      n,
+      0,
+    )
+    b.lathe(
+      [
+        [0.027, 0.036],
+        [0.034, 0.036],
+      ],
+      INK.smoke,
+      n,
+      0,
+    )
+    b.lathe(
+      [
+        [0.033, 0.0415],
+        [0.0355, 0.0455],
+        [0.0395, 0.0455],
+        [0.0665, 0.0165],
+        [0.074, 0.0125],
+        [0.082, 0.0115],
+      ],
+      INK.black,
+      n,
+    )
   })
   // Two slim lamps low in the face, cameras over them.
   for (const s of [-1, 1]) {
@@ -122,13 +176,15 @@ export const tub = (b, m, t) => {
   })
   t.back(b, 0, 0.19, 0.3275, -0.36, () => {
     b.box(0, 0, 0, 0.15, 0.007, 0.034, 0.012, INK.grey, 0.002)
-    if (b.detail) for (let i = -3; i <= 3; i++) b.box(i * 0.018, 0.004, 0, 0.006, 0.002, 0.02, 0.0025, INK.deep)
+    if (b.detail)
+      for (let i = -3; i <= 3; i++) b.box(i * 0.018, 0.004, 0, 0.006, 0.002, 0.02, 0.0025, INK.deep)
   })
   // The beams that carry the wheels.
   for (const s of [-1, 1]) {
     b.box(s * 0.172, 0.138, 0, 0.024, 0.032, 0.54, 0.011, INK.grey, 0.006)
     if (b.detail)
-      for (const z of [-0.125, 0.125]) t.flank(b, s, 0.184, 0.138, z, () => t.bolt(b, 0, 0.001, 0, 0.0075))
+      for (const z of [-0.125, 0.125])
+        t.flank(b, s, 0.184, 0.138, z, () => t.bolt(b, 0, 0.001, 0, 0.0075))
   }
   t.foot(b, m.pennant)
 }

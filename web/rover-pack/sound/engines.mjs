@@ -279,14 +279,14 @@ export function engineOf(build) {
   return { id, stage, ...base, ...base.stages[stage] }
 }
 
-// The turbines: how big, and the tone of their blades at full speed.
+// The turbines: how big, the tone of their blades at full speed, how loud.
 const JETS = [
-  [0, 0],
-  [0.5, 5200],
-  [0.66, 4700],
-  [0.9, 3700],
-  [1.05, 3900],
-  [1.3, 3300],
+  [0, 0, 0],
+  [0.5, 5200, 0.27],
+  [0.66, 4700, 0.265],
+  [0.9, 3700, 0.26],
+  [1.05, 3900, 0.27],
+  [1.3, 3300, 0.28],
 ]
 
 /** The numbers for motors.vey. `at` is the list of its constants, P is their count. */
@@ -299,6 +299,7 @@ export function spec(build, at, rate = 48000) {
   out[at.P_HISS] = e.hiss
   out[at.P_JET] = jet[0]
   out[at.P_JET_TONE] = jet[1]
+  out[at.P_JET_LEVEL] = jet[2]
   const seats = []
   if (e.electric) {
     out[at.P_KIND] = 1

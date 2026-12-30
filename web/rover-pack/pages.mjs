@@ -12,7 +12,7 @@ import {
   signed,
   worth,
 } from './attack.mjs'
-import { ruleOf } from './calendar.mjs'
+import { RACES, ruleOf } from './calendar.mjs'
 import { bottleIcon, decal, medalArt } from './decals.mjs'
 import { DAILY_PAY, MEDAL_PAY, levelOf, nutsOf } from './driver.mjs'
 import { esc } from './hud.mjs'
@@ -208,7 +208,7 @@ export function pages(host, pack) {
             ? main('ready', me.ready ? 'Ready' : 'Get ready')
             : ''
       return `<div class="grid-page"><div class="grid-head">
-        <div><h2 class="subhead">${esc(track?.name)} · ${plural(room.laps, 'lap')}</h2>
+        <div><h2 class="subhead">${[esc(track?.name), plural(room.laps, 'lap'), ...(RACES[room.rule] ? [RACES[room.rule].name] : [])].join(' · ')}</h2>
         <h1 class="title">${room.private ? `<span class="code">${room.code}</span>` : `Start in <span id="wait">${Math.ceil(room.wait ?? 0)}</span>`}</h1></div>
         ${room.private ? button('copy-invite', icon('save') + 'Copy link') : ''}
         ${

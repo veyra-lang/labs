@@ -69,6 +69,7 @@ export function asks({ store, races, world, clock = Date.now, daily = calendar.d
       laps: d.laps,
       rule: d.rule,
       mode: 'daily',
+      sky: d.sky,
       // Some days are a race against bots: the same ones for everybody.
       ...(calendar.RACES?.[d.rule]
         ? { count: calendar.RACES[d.rule].field, seed: day, skill: 1.2 }
