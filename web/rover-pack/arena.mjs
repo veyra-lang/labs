@@ -23,6 +23,8 @@ export const FIELDS = {}
 export const LAYERS = []
 /** (loadout) -> what the simulation needs beyond it, like the chassis of a kind */
 export const PLAYERS = []
+/** (race of the simulation, track, description) -> the race with what moves on the circuit */
+export const ROADS = []
 /** rule -> (race of the simulation, track, description) -> the race with this rule */
 export const WRAPS = {}
 
@@ -146,6 +148,7 @@ export function arena({ sim, wasm, old = null, build = null }) {
       return (old ?? sim).Ns((old?.wasm ?? wasm)(), road, { players, laps, seed, skill })
     const dressed = players.map(p => Object.assign({ ...p }, ...PLAYERS.map(more => more(p))))
     let bare = sim.Ns(wasm(), road, { players: dressed, laps, seed, skill })
+    for (const more of ROADS) bare = more(bare, road, desc)
     if (Object.hasOwn(WRAPS, desc.rule ?? '')) bare = WRAPS[desc.rule](bare, road, desc)
     const more = Object.assign({}, ...LAYERS.map(layer => layer(bare, road, desc)))
     return tuned(bare, road, {
