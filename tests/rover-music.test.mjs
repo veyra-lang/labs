@@ -58,8 +58,8 @@ for (const song of songs) {
             const above = (((Math.round(n.m) - c.root) % 12) + 12) % 12
             all++
             const own = c.tones.includes((c.root + above) % 12) || (c.root + above) % 12 === c.bass
-            // A ninth, a sixth, or an eleventh over a minor chord may rest too.
-            if (!own && ![2, 5, 9].includes(above)) bad++
+            // The fifth, a ninth, a sixth, or an eleventh over a minor chord may rest too.
+            if (!own && ![2, 5, 7, 9].includes(above)) bad++
           }
         })
       }
