@@ -324,6 +324,7 @@ input:focus-visible,
 select:focus-visible,
 a.online-link:focus-visible {
   outline: 0;
+  box-shadow: none;
 }
 button:focus-visible:not(:disabled, .nav-choice, .action, .isle, .skin, .tab, .square) {
   color: var(--acid);
@@ -345,7 +346,8 @@ a.online-link:focus-visible {
 }
 input:focus-visible,
 select:focus-visible {
-  background-color: #ebff0026;
+  background-color: #2b3014;
+  border-color: var(--acid);
 }
 input[type='range']:focus-visible,
 input[type='checkbox']:focus-visible {
