@@ -18,6 +18,7 @@ import {
   unpack,
 } from '../web/rover-pack/paint/art.mjs'
 import { SHAPES, clearLike, visible } from '../web/rover-pack/paint/cut.mjs'
+import { fitNumber, rearNumber } from '../web/rover-pack/paint/liveries.mjs'
 import { fromLink } from '../web/rover-pack/paint/maker.mjs'
 import { NAMES } from '../web/rover-pack/paint/names.mjs'
 import { fromRoom, plan } from '../web/rover-pack/paint/room.mjs'
@@ -377,6 +378,9 @@ test('the shop shows the side it names, however the garage left the rover', () =
   }
   const off = side => Math.cos(yaw + (LOOKS[side][0] * Math.PI) / 180)
   eye.turned(yaw)
+  eye.look('left')
+  eye.step(-0.6) // a picture from before the page was opened
+  assert.ok(Math.abs(eye.now.high) < 90)
   for (const side of ['left', 'back', 'right', 'front', 'lid']) {
     eye.look(side)
     settle()
@@ -388,6 +392,44 @@ test('the shop shows the side it names, however the garage left the rover', () =
   settle()
   assert.ok(off('lid') > 0.9999)
   assert.equal(eye.step(1 / 60), false) // and then nothing is drawn for nothing
+})
+
+test('the number at the back stays clear of the turbines', () => {
+  const other = { ...SIX }
+  for (const shell of [SIX, other])
+    for (let n = 0; n < 8; n++) {
+      const plain = rearNumber({ shell }, n)
+      assert.equal(plain.x, 0)
+      const one = rearNumber({ shell }, n, 1)
+      const half = (one.h * 1.26) / 2 // two digits
+      assert.ok(one.x + half <= -70, 'beside the turbine')
+      assert.ok(one.x - half >= -190, 'on the wall')
+      assert.equal(rearNumber({ shell }, n, 2), null)
+      // The cover of the first body has cameras where the number would stand.
+      assert.equal(one.wall, shell === SIX)
+      assert.ok(one.wall ? one.y + one.h / 2 < -316 : one.y - one.h / 2 > -316)
+    }
+})
+
+test('the number on the side stays on the flat part', () => {
+  assert.deepEqual(fitNumber(SIX, 238, 190), { x: 238, h: 190 })
+  const face = { left: [-0.379, 0.379] }
+  for (const [free, x, h] of [
+    [[-0.2, 0.271], 238, 190],
+    [[-0.15, 0.303], 226, 178],
+    [[-0.036, 0.24], -52, 128],
+    [[-0.036, 0.24], 268, 132],
+    [[0.1, 0.2], 224, 146], // hardly any room at all
+  ]) {
+    const at = fitNumber({ free, face }, x, h)
+    assert.ok(at.x + 0.73 * at.h <= free[1] * 1000 + 0.01, 'rear')
+    assert.ok(at.x - 0.73 * at.h >= free[0] * 1000 - 0.01, 'front')
+    if (free[1] - free[0] > 0.2) assert.ok(at.h >= h * 0.8 - 0.01)
+  }
+  // Where there is room nothing changes, and a little too much only makes it smaller.
+  assert.deepEqual(fitNumber({ free: [-0.3, 0.37], face }, 200, 150), { x: 200, h: 150 })
+  const some = fitNumber({ free: [-0.3, 0.3], face }, 200, 150)
+  near(some.x - 0.73 * some.h, 200 - 0.73 * 150, 0.01)
 })
 
 test('a sticker link holds one small picture and nothing else', () => {

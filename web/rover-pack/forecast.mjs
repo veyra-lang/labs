@@ -229,6 +229,7 @@ export function roadMap(track) {
   const wider = blur(y, Math.min(N >> 2, 32), A)
   const big = noise(track.id * 31 + 3, track.length, 1.9)
   const small = noise(track.id * 31 + 4, track.length, 0.62)
+  const reach = Math.max(1, Math.round(1.2 / track.step))
   const low = new Float64Array(total)
   const slow = new Float64Array(total)
   const data = new Uint8Array(total * 4)
@@ -240,6 +241,11 @@ export function roadMap(track) {
       away -= Math.round(away / track.length) * track.length
       sky = Math.min(sky, clamp((Math.abs(away) - f.length / 2 + 0.4) / 1.6))
     }
+    // Water runs off a climb and snow slides down: half of it stays, and with it the grip.
+    const middle = A >> 1
+    const rise = smooth[((i + reach) % N) * A + middle] - smooth[((i - reach + N) % N) * A + middle]
+    const steep = Math.abs(rise) / (2 * reach * track.step)
+    sky *= 1 - 0.48 * ease((steep - 0.06) / 0.12)
     for (let k = 0; k < A; k++) {
       const c = i * A + k
       const d = ((k * 2) / (A - 1) - 1) * q.width
@@ -275,7 +281,7 @@ export const ROWS = [
 const rowOf = tire =>
   typeof tire === 'number' ? (ROWS[tire] ?? ROWS[0]) : (tire?.grip ?? tire ?? ROWS[0])
 // Water makes wood and brick a little more slippery than asphalt.
-const SLIP = [1, 1.04, 1.1, 0, 0, 0, 0, 0, 1]
+const SLIP = [0.72, 0.76, 0.84, 0, 0, 0, 0, 0, 0.74]
 
 /**
  * How well a tire holds on a kind of road, and how much the road brakes it.
@@ -287,7 +293,11 @@ const SLIP = [1, 1.04, 1.1, 0, 0, 0, 0, 0, 1]
  */
 export function feel(surface, row, road, out = {}) {
   const { wet, pool, snow, sand } = road
-  const water = clamp(row[7] / row[0], 0.3, 1)
+  // The fine cuts that hold snow close in water, so a winter tire is no rain tire.
+  const cuts = clamp((row[5] / row[0] - 0.6) / 0.3)
+  const water = clamp(row[7] / row[0] - 0.14 * cuts, 0.3, 1)
+  // What the water takes from this tire. Bare rubber loses more than its share.
+  const slip = (1 - water) * (0.55 + 1.4 * (1 - water))
   let grip = row[surface]
   let drag = 1
   let more = 0
@@ -308,12 +318,12 @@ export function feel(surface, row, road, out = {}) {
     more += 0.03 * snow
   } else {
     if (surface === 7) grip *= 1 - 0.05 * wet
-    else grip *= 1 - (0.03 + (1 - water) * SLIP[surface]) * wet
+    else grip *= 1 - (0.03 + slip * SLIP[surface]) * wet
     // Standing water lifts a tire that cannot push it away, and brakes every tire.
-    grip *= 1 - (0.08 + 0.55 * (1 - water)) * pool
+    grip *= 1 - (0.06 + 0.36 * slip) * pool
     more += 0.075 * pool
-    grip += (row[5] - grip) * 0.85 * snow
-    more += 0.055 * snow
+    grip += (row[5] - grip) * 0.72 * snow
+    more += 0.045 * snow
     grip += (row[3] - grip) * 0.7 * sand
     more += 0.06 * sand
   }

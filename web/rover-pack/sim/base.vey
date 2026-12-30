@@ -65,8 +65,12 @@ field body[CARS] {
     sway: real, // how fast the way it goes turns, in rad/s
     ghost: real, // no contacts with other rovers for these seconds
     falls: int, // how often it was put back on the road
-    mired: real, // where it was stuck the last time
-    tries: int // how often in a row it was stuck there
+    mired: real, // where it could not go on
+    tries: int, // how often in a row that was there
+    press: real, // seconds the brake is down by now
+    // Seconds left in which a tap of the brake still starts a slide; below 0: seconds
+    // left after a long press, which only brakes.
+    tap: real
 }
 
 // Eight rows a rover, front left first, then front right. `hub` says how many count. `travel` is how far

@@ -142,6 +142,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
       : '<p class="quiet">Nobody has published a circuit yet.</p>'
     maps()
   }
+  const drivesOf = n => ((n = Number(n) || 0) === 1 ? '1 drive' : n + ' drives')
   const rowsOf = rows =>
     rows
       .map(r =>
@@ -149,7 +150,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
           'world:' + Number(r.id),
           'w' + Number(r.id),
           nameOf(r.name),
-          `<em>${esc(nameOf(r.by?.name, 16))}</em>${r.best?.time > 0 ? time(+r.best.time) : ''}<small>${Number(r.drives) || 0} drives</small>`,
+          `<em>${esc(nameOf(r.by?.name, 16))}</em>${r.best?.time > 0 ? time(+r.best.time) : ''}<small>${drivesOf(r.drives)}</small>`,
         ),
       )
       .join('')
@@ -166,6 +167,15 @@ export function pages(host, pack, { shelf, drives, desk }) {
     }
   }
   const worlds = new Map()
+  /** Right after the page has opened there is no connection yet: give it a few seconds. */
+  async function linked() {
+    if (net.link === 'on' || !pack.net?.connect) return
+    host.notice('Loading the circuit…', 8000)
+    pack.net.connect()
+    for (let k = 0; k < 40 && net.link !== 'on'; k++)
+      await new Promise(done => setTimeout(done, 200))
+    host.notice('')
+  }
   /** The sketch behind a plan, when its author sent it along and it makes the same road. */
   function sketchOf(plan, track) {
     try {
@@ -181,7 +191,9 @@ export function pages(host, pack, { shelf, drives, desk }) {
   async function fetched(id) {
     if (worlds.has(id)) return worlds.get(id)
     // One that was driven here before can be driven without a server too.
-    const got = (await net.ask('circuit', null, id)) ?? (await host.store('world-' + id))
+    const kept = await host.store('world-' + id)
+    if (!kept) await linked()
+    const got = (await net.ask('circuit', null, id)) ?? kept
     if (!got?.plan) return null
     try {
       // It keeps the number of its plan: weather and turbo cells hang on it, here and there.
@@ -197,11 +209,11 @@ export function pages(host, pack, { shelf, drives, desk }) {
 
   /** Show a circuit of the server, from a list, a short link or the own shelf. */
   async function world(id) {
-    for (let k = 0; k < 20 && ['connecting', 'unknown'].includes(net.link); k++)
-      await new Promise(done => setTimeout(done, 300))
     const known = shelf.list.find(r => shelf.online(r) === id)
     if (known?.mine) return circuit(known)
     const one = await fetched(id)
+    // Somebody did not want to wait for it.
+    if (['loading', 'race', 'pause'].includes(host.screen())) return
     if (!one) return host.notice('This circuit cannot be loaded now.')
     const { got, track, sketch } = one
     circuit(
@@ -457,9 +469,11 @@ export function pages(host, pack, { shelf, drives, desk }) {
       { ok: false, text: 'No answer. Try again later.' },
       { plan, run },
     )
-    if (node.isConnected) node.disabled = !!got.ok
+    if (node.isConnected) node.disabled = false
     if (got.ok) {
       shelf.published(record, Number(got.id))
+      node.dataset.act = 'share-undo'
+      node.textContent = 'Take it back'
       say('Published. Everybody can drive it.')
     } else say(got.problems?.[0]?.text ?? got.text ?? 'It did not work.')
   }
@@ -467,7 +481,8 @@ export function pages(host, pack, { shelf, drives, desk }) {
   // ---- commands ----
   let doomed = null
   Object.assign(pack.acts, {
-    workshop: () => void pack.open('workshop'),
+    // From the menu an empty shelf opens the editor. The arrow of a page leads to the list.
+    workshop: () => void (host.screen() === 'home' ? pack.open('workshop') : home()),
     build: () => void pack.editor.open(null),
     built: key => {
       const record = shelf.find(key)

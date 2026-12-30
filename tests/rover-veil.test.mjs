@@ -1,47 +1,41 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { close, holes, seen, veil } from '../web/rover-pack/veil.mjs'
+import { freeSide, gap, hidden, holes, veil } from '../web/rover-pack/veil.mjs'
+import { COURIER } from '../web/rover-pack/parts/mounts.mjs'
+import { MOUNTS } from '../web/rover-pack/kinds.mjs'
 import { Paint, T } from './rover-parts-scene.mjs'
 
-const at = (x, y, z) => ({ x, y, z })
-// The chase camera on a desktop and on a phone that stands upright; the rover is at 0.
-const EYES = [at(0, 1.02, 2.45), at(0, 1.5, 3.4)]
-const me = at(0, 0.36, 0)
+const at = (x, y, z, yaw = 0) => ({ x, y, z, yaw })
+const box = { w: 0.29, h: 0.67, l: 0.46 }
+// The chase camera on a desktop and on a phone that stands upright; your rover is at 0.
+const EYES = [at(0, 0.93, 2.24), at(0, 1.06, 2.9)]
 
-test('what stands in the way dissolves, what stands beside or ahead stays', () => {
+test('a rover right behind yours hides it, one beside or ahead does not', () => {
   for (const eye of EYES) {
-    const way = z => seen(0, 0.5, z, eye, me)
-    assert.ok(way(1.2) < 0.05, 'right behind your rover')
-    assert.equal(seen(0, 0.4, -1.5, eye, me), 1, 'ahead of it')
-    assert.equal(seen(1.1, 0.4, 0.4, eye, me), 1, 'beside it')
-    assert.equal(seen(0, 0, -0.3, eye, me), 1, 'the road under it')
-    assert.equal(seen(eye.x + 0.5, eye.y, eye.z, eye, me), 0, 'next to the camera')
-    // No hard edge: from one centimetre to the next only a little goes.
-    for (let z = -1; z < eye.z; z += 0.01) assert.ok(Math.abs(way(z) - way(z + 0.01)) < 0.12)
+    const by = (...where) => hidden(eye, at(0, 0, 0), at(...where), box)
+    assert.ok(by(0, 0, 1) >= 6)
+    assert.ok(by(0.2, 0, 1.1, 0.2) >= 3, 'a little to the side')
+    assert.equal(by(0, 0, -1), 0, 'ahead')
+    for (const x of [-0.62, 0.62]) assert.equal(by(x, 0, 0), 0, 'side by side')
+    assert.equal(by(1.1, 0, 0.6), 0)
+    // The same picture, turned: the whole race drives the other way.
+    const turned = v => at(-v.x, v.y, -v.z, Math.PI)
+    assert.equal(
+      hidden(turned(eye), at(0, 0, 0, Math.PI), turned(at(0.1, 0, 1)), box),
+      by(0.1, 0, 1),
+    )
   }
-})
-
-test('every place that is hidden belongs to a rover that is looked at', () => {
-  for (const eye of EYES)
-    for (let x = -5; x <= 5; x += 0.25)
-      for (let z = -5; z <= 8; z += 0.25) {
-        if (close(x, 0.4, z, eye, me)) continue
-        for (const [a, y, b] of [
-          ...[-0.35, 0.35].flatMap(a => [-0.5, 0.5].map(b => [a, 0.1, b])),
-          [0, 1.25, 0.3],
-          [0, 0.8, -0.4],
-        ])
-          assert.equal(seen(x + a, y, z + b, eye, me), 1, `${x} ${z}`)
-      }
+  assert.ok(gap(at(0, 0.93, 2.24), at(0, 0, 1.7), box) < 0.4)
+  assert.ok(Math.abs(gap(at(2, 0.3, 0), at(0, 0, 0), box) - 1.71) < 1e-9)
 })
 
 test('the shader leaves out points before it counts light', () => {
-  const text = holes('varying vec3 vViewPosition;\nvoid main() {\n  light();\n}')
+  const text = holes('varying vec3 a;\nvoid main() {\n  light();\n}')
   assert.ok(text.indexOf('discard') < text.indexOf('light()'))
-  assert.ok(text.indexOf('float veiled') < text.indexOf('void main'))
+  assert.equal(text.split('void main').length, 2)
 })
 
-test('a rival has holes only while it is in the way, only in the chase camera of a race', () => {
+test('a rival dissolves as a whole and comes back, only in the chase camera of a race', () => {
   const race = { countdown: 0 }
   const pack = {}
   veil({ T, race: () => race }, pack)
@@ -52,42 +46,104 @@ test('a rival has holes only while it is in the way, only in the chase camera of
   const shade = new T.Mesh({}, new Paint())
   root.add(body, wheels, shade)
   scene.add(root)
-  const cover = pack.veil.over(root, material)
+  const cover = pack.veil.over(root, material, COURIER)
   assert.equal(root.children.length, 4, 'one more thing to draw behind the loading screen')
   assert.equal(root.children[3].visible, false)
-  const camera = { position: at(0, 1.02, 2.45) }
-  const look = (z, cam = 0, i = 1) => {
-    pack.eye(camera, [{ x: 0, y: 0, z: 0 }], 0, cam)
+  const camera = { position: EYES[0] }
+  const look = (z, { cam = 0, i = 1, dt = 1 } = {}) => {
+    pack.eye(camera, [at(0, 0, 0)], 0, cam)
     root.position.set(0, 0, z)
-    return cover.step(i)
+    return cover.step(i, dt)
   }
   assert.equal(look(-4), 1)
   assert.equal(root.children.length, 3)
   assert.equal(body.material, material)
-  assert.ok(look(1.1) < 0.1)
-  assert.equal(pack.veil.left(1), look(1.1))
+  const half = look(1, { dt: 0.1 })
+  assert.ok(half > 0.4 && half < 0.6, 'it takes a moment')
+  assert.equal(look(1), 0)
+  assert.equal(pack.veil.left(1), 0)
+  assert.equal(pack.veil.left(2), 1)
   assert.ok(body.material !== material && body.material === wheels.material)
   assert.ok(shade.material !== body.material, 'the shadow stays')
   assert.equal(material.userData.look.value, 1)
-  // A part that is put on meanwhile gets them as well.
+  // A part that is put on meanwhile goes as well.
   const late = new T.Mesh({}, material)
   root.add(late)
-  look(1.1)
+  look(1)
   assert.equal(late.material, body.material)
   const whole = () => root.children.every(o => o === shade || o.material === material)
-  for (const [what, set] of [
-    ['roof camera', () => look(1.1, 1)],
-    ['television', () => look(1.1, 5)],
-    ['photo', () => look(1.1, 6)],
-    ['your own rover', () => look(1.1, 0, 0)],
-    ['the flight before the start', () => ((race.countdown = 4), look(1.1))],
-    ['the replay', () => (Object.assign(race, { countdown: 0, results: [] }), look(1.1))],
-    ['no race', () => (delete race.results, (race.watch = true), look(1.1))],
+  assert.equal(look(-4), 1)
+  assert.ok(whole())
+  for (const [what, how, change = {}] of [
+    ['roof camera', { cam: 1 }],
+    ['television', { cam: 5 }],
+    ['photo', { cam: 6 }],
+    ['your own rover', { i: 0 }],
+    ['the flight before the start', {}, { countdown: 4 }],
+    ['the replay', {}, { results: [] }],
+    ['a race one only watches', {}, { watch: true }],
   ]) {
-    race.countdown = 0
-    if (what !== 'the replay' && what !== 'no race') assert.ok(look(1.1) < 0.1)
-    assert.equal(set(), 1, what)
+    assert.equal(look(1), 0)
+    Object.assign(race, change)
+    assert.equal(look(1, how), 1, what)
     assert.ok(whole(), what)
+    Object.assign(race, { countdown: 0, results: null, watch: false })
   }
   cover.dispose()
+})
+
+test('after the finish the camera stands on the side where no rival is in the way', () => {
+  for (const yaw of [0, 1, 2.5, -2]) {
+    const car = at(3, 0.2, -5, yaw)
+    /** So many metres to the right of the rover and ahead of it. */
+    const by = (right, ahead) =>
+      at(
+        3 + Math.cos(yaw) * right + Math.sin(yaw) * ahead,
+        0.2,
+        -5 + Math.sin(yaw) * right - Math.cos(yaw) * ahead,
+        yaw,
+      )
+    for (const usual of [1, -1]) {
+      assert.equal(freeSide(car, [], usual), usual)
+      assert.equal(freeSide(car, [by(0, -1.5), by(0, 9)], usual), usual, 'behind, far ahead')
+      assert.equal(freeSide(car, [by(0.62, 0.9)], usual), -1)
+      assert.equal(freeSide(car, [by(-0.62, 0.9)], usual), 1)
+      assert.equal(freeSide(car, [by(1, 1.9)], usual), -1, 'where the camera would stand')
+      // Both sides are taken: the farther one is smaller on the picture.
+      assert.equal(freeSide(car, [by(0.9, 1.4), by(-0.6, 0.6)], usual), -1)
+    }
+  }
+  // It is decided once.
+  const pack = {}
+  veil({ T, race: () => ({ countdown: 0 }) }, pack)
+  const cars = [at(0, 0, 0), at(0.62, 0, -0.9)]
+  pack.eye({ position: EYES[0] }, cars, 0, 0)
+  assert.equal(pack.side(cars[0], true, 1), -1)
+  cars[1].x = -0.62
+  assert.equal(pack.side(cars[0], false, 1), -1)
+  assert.equal(pack.side(cars[0], true, 1), 1)
+})
+
+test('no kind of rover stays half dissolved, wherever it drives', () => {
+  const pack = {}
+  veil({ T, race: () => ({ countdown: 0 }) }, pack)
+  for (const kind of Object.values(MOUNTS)) {
+    const root = new T.Group()
+    const cover = pack.veil.over(root, new Paint(), kind)
+    for (const eye of EYES)
+      for (let x = -1; x <= 1; x += 0.1) {
+        let before = 1
+        let changes = 0
+        for (let z = 2.6; z > -1.5; z -= 0.01) {
+          pack.eye({ position: eye }, [at(0, 0, 0)], 0, 0)
+          root.position.set(x, 0, z)
+          const left = cover.step(1, 1)
+          assert.ok(left === 0 || left === 1)
+          changes += left !== before
+          before = left
+        }
+        assert.equal(before, 1)
+        assert.ok(changes <= 2, `${kind.id} ${x}: goes once, comes back once`)
+      }
+  }
 })

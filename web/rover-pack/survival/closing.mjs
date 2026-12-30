@@ -77,8 +77,12 @@ export function closing(host, { scene, camera, track, quality }, plan) {
   // Which barriers are near changes a few times a second.
   const from = { x: 1e9, y: 0, z: 0 }
   const depths = new Uint8Array(count) // 0 far, then the number of the mesh in `near`
-  function choose(fresh) {
+  const HIDDEN = 9
+  let showed = null
+  function choose(fresh, hero) {
     const { x, y, z } = camera.position
+    if (hero !== showed) fresh = true
+    showed = hero
     if (!fresh && (x - from.x) ** 2 + (y - from.y) ** 2 + (z - from.z) ** 2 < 0.8) return
     from.x = x
     from.y = y
@@ -95,6 +99,11 @@ export function closing(host, { scene, camera, track, quality }, plan) {
       const far = Math.sqrt(dx * dx + dy * dy + dz * dz)
       let now = 0
       for (let q = 0; q < REACH.length; q++) if (far < REACH[q]) now = q + 1
+      if (hero) {
+        const hx = pose[o + 12] + rest[r] - hero.x
+        const hz = pose[o + 14] + rest[r + 2] - hero.z
+        if (hx * hx + hz * hz < 20) now = HIDDEN
+      }
       if (now === depths[i]) continue
       depths[i] = now
       there.array[i] = now ? 1 : 0
@@ -145,11 +154,12 @@ export function closing(host, { scene, camera, track, quality }, plan) {
     uniforms,
     /**
      * `rule` is race.survival, `tick` what the picture shows, `time` runs on in a
-     * break, `car` the rover on the screen. Answers with what one hears of it.
+     * break, `car` the rover on the screen, `hero` the one of the results: nothing
+     * stands in front of it. Answers with what one hears of it.
      */
-    update(rule, tick, time, car, dt) {
+    update(rule, tick, time, car, dt, hero) {
       const k = rule.stepAt(tick)
-      choose(set(k))
+      choose(set(k), hero)
       const since = k ? tick - rule.closedAt(k) : -1
       heard.since = since
       heard.step = k

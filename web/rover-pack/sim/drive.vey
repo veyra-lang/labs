@@ -4,6 +4,8 @@ const LOCK = 1.97 // turning speed at a crawl, rad/s
 const AIR = .158
 const COAST = 1.35 // slowing down without gas, m/s2
 const BRAKES = 11.5
+const TAP = .30 // seconds: a shorter press of the brake is a tap, a longer one only brakes
+const LATE = .33 // seconds after a tap in which wheels past half lock still start the slide
 
 // How well the tires hold here, as a part of the weight.
 fn hold(c: int) -> real {
@@ -28,16 +30,27 @@ fn think(c: int) {
     let quick = abs(v)
     let count = shape[c].wheels
     let brake = sat(control[c].brake)
-    let gas = sat(control[c].throttle)
     let input = clamp(control[c].steer + body[c].pull * .09, -1.0, 1.0)
-    // A firm tap, not a careful foot.
-    let pressed = brake > .6 && body[c].brake <= .6
+    // A firm tap, not a careful foot. The slide starts when the tap ends.
+    if brake > (body[c].press > 0.0 ? .35 : .6) {
+        body[c].press += TICK
+        body[c].tap = 0.0
+    } else {
+        body[c].tap = body[c].press > TAP ? -LATE : body[c].press > 0.0 ? LATE :
+            toward(body[c].tap, 0.0, TICK)
+        body[c].press = 0.0
+    }
     body[c].brake = brake
-    body[c].throttle = gas
+    body[c].throttle = sat(control[c].throttle)
     body[c].steer = toward(body[c].steer, input, TICK * (abs(input) < .02 ? 10.5 : 8.6))
     let steer = body[c].steer
     let ground = body[c].grounded
     let firm = ground * 2 >= count && body[c].upright > .5
+    // Turned round, with the wheel over: little gas, so that it comes about on a
+    // small circle.
+    let road = route[min(int(body[c].s * inverse), nodes - 1)].yaw
+    let round_ = sat(-3.0 * cosinus(body[c].yaw - road)) * sat(abs(steer) * 2.5 - .5)
+    let gas = body[c].throttle * (1.0 - .9 * round_ * sat((v - .8) * .9))
 
     // Backwards after standing on the brake for a moment.
     let hold_ = v < .18 && brake > .13 && gas < .05
@@ -57,9 +70,12 @@ fn think(c: int) {
     var rear = 1.0
     var slide = body[c].drift
     if slide == 0.0 {
-        if firm && v > 4.6 && abs(steer) > .5 && pressed {
+        if firm && v > 3.8 && abs(steer) > .5 && body[c].tap > 0.0 {
             slide = sign(steer)
-        } else if firm && v > 4.0 && abs(steer) > .5 && angle * sign(steer) > .30 {
+            body[c].tap = 0.0
+        } else if firm && v > 4.0 && abs(steer) > .5 && angle * sign(steer) > .42 &&
+            body[c].press == 0.0 && body[c].tap >= 0.0 {
+            // Thrown sideways by something else: the driver may hold it.
             slide = sign(steer)
         }
     } else if v < 2.6 || steer * slide < .1 || (ground == 0 && body[c].air > .5) || body[c].daze > .3 {

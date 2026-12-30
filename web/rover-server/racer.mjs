@@ -66,6 +66,7 @@ export function warmer(game = world(), { races = true } = {}) {
     const plain = { track: id, laps: 1, loadout: own, seed: id, skill: 1 }
     const race = game.race({ ...trial(plain), mode: 'race', players })
     race.step(players.map(() => null))
+    race.weather?.exposure(0) // the map of roofs and trees, else made with the first drop
     return true
   }
 }

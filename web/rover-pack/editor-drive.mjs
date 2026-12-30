@@ -23,7 +23,48 @@ export function drives(host, pack, shelf) {
    */
   function go({ record, track, from = 0, back, count = 1, enter = null }) {
     ride = { record, track, from, back, count, enter, id: track.id }
-    host.start(MODE)
+    const plan = standing()
+    if (plan) again(plan)
+    else host.start(MODE)
+  }
+
+  // The race whose island still stands, and what it was built for.
+  let stood = null
+  const looks = () => JSON.stringify([host.kit(), host.settings().quality])
+  const begin = pack.begin
+  pack.begin = race => {
+    if (race !== stood?.race)
+      stood =
+        race.mode === MODE && !race.net
+          ? { race, looks: looks(), marks: race.plan.marks, laps: race.laps }
+          : null
+    return begin(race)
+  }
+  /** The plan of this ride when the island that stands can serve it, else null. */
+  function standing() {
+    const stage = host.stage()
+    if (!stood || stage?.current !== 'track' || stood.looks !== looks()) return null
+    const { track } = stood.race
+    const same = track.id === ride.track.id && (track.sky ?? null) === (ride.track.sky ?? null)
+    if (!same) return null
+    const plan = pack.plans[MODE]()
+    // The weather is made for a number of laps, and the marks are painted on the road.
+    if (track.plan.weather && plan.laps !== stood.laps) return null
+    return plan.marks.every(m => stood.marks.includes(m)) ? plan : null
+  }
+  /** The same road once more, perhaps from another place: nothing to load. */
+  async function again({ from, laps, marks, reference }) {
+    const mine = ride
+    const at = stood
+    const { race } = at
+    Object.assign(race.plan, { ride: mine, course: mine, from, laps, marks, reference })
+    Object.assign(race, { laps, run: null, settled: null, link: null, rank: '', next: undefined })
+    const line = await pack.ghost(race).catch(() => null)
+    // Somebody pressed something else meanwhile.
+    if (stood !== at || ride !== mine) return
+    host.resume(race)
+    host.stage().setGhost(line)
+    host.again(race, mine.count)
   }
 
   pack.plans[MODE] = () => {

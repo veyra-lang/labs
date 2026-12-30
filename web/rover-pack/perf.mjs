@@ -116,6 +116,7 @@ export function perf(host, pack) {
     variant: variants(),
     prepare(renderer, scene, camera, quality, models, players, me, low) {
       ahead.length = 0
+      pack.parts?.ready(scene, quality)
       rough.clear()
       rough.rovers(models, players, me, quality, low)
       rough.others(scene)

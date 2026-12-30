@@ -71,6 +71,7 @@ last one that holds it: the page after it already has the pack inside.
 | `driver.mjs`                            | Profile, levels, goals, stickers, unlocks                                                                                        |
 | `duel.mjs`                              | Laps as links                                                                                                                    |
 | `skies.mjs`, `post.mjs`, `scenery.mjs`  | Light, finishing pass, effects                                                                                                   |
+| `light.mjs`, `light/`                   | How rovers stand on the ground, time of day, headlights, mirror of wet roads, soft shadows, corners                              |
 | `ground.mjs`                            | Tracks, snow, mud, spray and confetti: joins the files of the next lines to the game                                             |
 | `treads.mjs`, `prints.mjs`              | What every wheel presses into the road, and the two maps that show it                                                            |
 | `paving.mjs`                            | The shader of the road                                                                                                           |
@@ -85,6 +86,7 @@ last one that holds it: the page after it already has the pack inside.
 | `hud.mjs`, `screens.mjs`, `pack.css`    | Display and menus                                                                                                                |
 | `props.mjs`, `yard.mjs`                 | Things on the road that break: where they stand, how they fall (small rigid bodies, the same on every computer)                  |
 | `stock.mjs`, `wares.mjs`, `flecks.mjs`  | How they look: one mesh for all, their models, splinters and leaves                                                              |
+| `groups.mjs`                            | More things to break on the circuits of the game: groups that fit the place, in the longest empty stretches                      |
 | `blots.mjs`                             | The dark place under things that stand or lie on the road                                                                        |
 | `wreck.mjs`, `damage.mjs`               | Damage of a rover: the shared rules, and dents, scratches and lost parts on the model                                            |
 | `smash.mjs`, `bangs.mjs`, `sketch.mjs`  | Glue for all this, sounds of materials, the small picture in the race display                                                    |
@@ -135,7 +137,7 @@ last one that holds it: the page after it already has the pack inside.
 | `upgrades.mjs`                          | All parts, engines and tires: names, effects, prices. `spec(build)` gives the numbers of the simulation. A server can read it    |
 | `shop.mjs`                              | Buying, equipping, one garage per rover, old saves, the nearest parts of the old game                                            |
 | `figures.mjs`, `gains.mjs`              | The bars of the garage, and what each part saves, written by `measure.mjs`                                                       |
-| `measure.mjs`, `dyno.mjs`, `lab.mjs`    | `node web/rover-pack/measure.mjs --site=site` drives every part in the simulation and writes `gains.mjs` again                   |
+| `measure.mjs`, `dyno.mjs`, `lab.mjs`    | `node web/rover-pack/measure.mjs` drives every part in the simulation and writes `gains.mjs` again                               |
 | `rivals.mjs`                            | What bots wear                                                                                                                   |
 | `garage.mjs`, `bench.mjs`, `repair.mjs` | The garage of the player, its screens, what is broken                                                                            |
 | `pit.mjs`, `whip.mjs`, `tire-art.mjs`   | Camera and light of the garage, the pennant, small drawings of tires                                                             |
@@ -214,8 +216,26 @@ those in `course/plans/`, and the builder above makes the road. There is no seco
 - `editor-map.mjs` draws the island from above, `editor-desk.mjs` is the page where one
   builds, `editor-pages.mjs` the other pages, `editor-drive.mjs` the race and the bot that
   tries a circuit, `editor-shelf.mjs` the saved circuits.
+- With a server a circuit can be published. The server drives the author's lap again and
+  keeps the plan as it is; `#world=1000` opens it. The sketch travels inside the plan, so a
+  copy of it is exact.
 - `node --test tests/rover-editor.test.mjs` changes a circuit 200 times at random, then
   builds, checks, packs and unpacks every step and lets the bot drive.
+
+## Kinds of rovers
+
+`loadout.kind` says which rover a player drives; missing or unknown is the rover of the game.
+
+- `kinds.mjs` holds the numbers: where wheels, lid, lamps, plate, pennant and exhaust are, the
+  painted box, and mass, height of the mass, turning and springs for the simulation.
+- `kinds/<kind>.mjs` draws one body with the tools in `kinds/tools.mjs`: `tub`, `lid`, `rim`, `leg`.
+  `kinds/faces.mjs` is the shader of the eyes, `kinds/belt.mjs` the line of a track.
+- `types.mjs` builds them in the game. Bots and rivals get theirs from `rivalKinds`, by the seed
+  of the race.
+
+A new kind: numbers in `kinds.mjs`, a file in `kinds/`, its name in `kinds/models.mjs`. The tests in
+`tests/rover-types.test.mjs` say what is missing or out of place. It has to be as fast as the others
+over many circuits: change its mass and the height of its mass, not its power.
 
 ## Tests
 

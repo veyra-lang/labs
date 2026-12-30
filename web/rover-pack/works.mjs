@@ -323,6 +323,57 @@ export function works(T, W, n) {
     }
   }
 
+  /** Steep land beside the road: stones at its foot, roots and tufts over its upper edge. */
+  function banks() {
+    const roll = n.rand
+    const earth =
+      theme === 'pit'
+        ? 0xb5603f
+        : region === 1
+          ? 0xc2a070
+          : snow
+            ? 0x9fb0c0
+            : region === 2
+              ? 0x7c7a6d
+              : 0x8a8069
+    const most = n.quality ? 90 : 36
+    let count = 0
+    for (const side of [-1, 1])
+      for (let s = 0.7; s < length && count < most; s += n.quality ? 1.5 : 3) {
+        const a = node(s)
+        if (a.deck || a.under || inside(cuts, s, 1)) continue
+        const spot = o => {
+          const d = side * (a.width + o)
+          const p = vec(a.x + Math.cos(a.yaw) * d, 0, a.z + Math.sin(a.yaw) * d)
+          p.y = n.height(p.x, p.z)
+          return p
+        }
+        // The foot is where it begins to rise, the edge where it is level again.
+        let foot = 0
+        let last = spot(0.7)
+        for (let o = 1.3; o < 6; o += 0.6) {
+          const p = spot(o)
+          const near = n.nearest(p.x, p.z)
+          if (near.distance < Math.min(0.9, o - 0.3)) break
+          const rise = (p.y - last.y) / 0.6
+          if (rise > 1 && !foot) {
+            foot = o - 0.6
+            const b = spot(foot + (roll() - 0.3) * 0.5)
+            W.rock(n, b, 0.28 + roll() * 0.4, 0.2 + roll() * 0.34, earth, snow)
+            count++
+          } else if (foot && rise < 0.55) {
+            if (o - foot > 1 && !snow && roll() < 0.8) {
+              const b = spot(o - 0.5 + (roll() - 0.5) * 0.5)
+              W.bush(n, b, 0.45 + roll() * 0.5, region === 1 ? 5 : roll() < 0.6 ? 4 : 3)
+              count++
+            }
+            break
+          }
+          last = p
+        }
+      }
+  }
+
   /** The bridge where the road crosses itself: its sides, its bottom, the walls that carry it. */
   function bridge() {
     const every = Math.max(1, Math.round(0.9 / step))
@@ -834,6 +885,7 @@ export function works(T, W, n) {
         MOVERS[l.type]?.(l, l.s + l.length / 2)
       }
       if (track.decked) bridge()
+      banks()
       for (const p of pools) water(p)
       flood()
       n.root.add(root)

@@ -87,6 +87,7 @@ export function view(host, stage, shell, free) {
     },
     /** Moves on by `dt` seconds. True when the picture changes. */
     step(dt) {
+      dt = clamp(dt, 0, 0.1) // a step back in time would throw the camera far away
       if (Math.abs(speed) > 0.5) {
         goal.turn += speed * dt
         speed *= Math.exp(-dt * 4.5)
