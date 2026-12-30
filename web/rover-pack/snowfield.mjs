@@ -281,6 +281,8 @@ export function snowField(track, { cols = 72 } = {}) {
     cols,
     rows,
     thaw,
+    /** 1 when some part of the circuit runs through a town. */
+    town: track.nodes.some(node => town(node.s) > 0.5) ? 1 : 0,
     /** Metres of snow at a place. */
     at(s, d) {
       const y = (s / track.length) * rows - 0.5
