@@ -191,7 +191,7 @@ export function drives(host, pack, shelf) {
     const mine = ++job
     const kit = { ...host.kit(), tires: [0, 1, 1, 2, 0][track.region] ?? 0 }
     const options = { players: [kit], laps: 1, skill: 2, seed: 7 }
-    const base = live(host.sim(host.wasm(), track, options), track, options)
+    const base = live(pack.sim(host.wasm(), track, options), track, options)
     const race = tuned(base, track, {
       skill: 2,
       items: layout(track, ITEMS),

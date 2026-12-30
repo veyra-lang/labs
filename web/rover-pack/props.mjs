@@ -441,6 +441,11 @@ export function autoProps(track) {
       )
   }
 
+  // On open ice cones mark the lane. They used to be part of the ground (places/smash.mjs).
+  if (track.theme === 'ice')
+    for (let s = 4.4; s < length - 3; s += 4.2)
+      for (const side of [-1, 1]) put('cone', s, side, 0.05 + roll() * 0.05)
+
   // Corners: a small group at the inside, a wall of soft things where one flies out.
   let last = -1e9
   const n = nodes.length
@@ -487,6 +492,6 @@ export function autoProps(track) {
     put(kind, s, hand, near, turn, KINDS[kind].whole === 'fence' ? 1 : size())
     if (roll() < 0.64) hand = -hand
   }
-  return list.slice(0, 120)
+  return list.slice(0, 150)
 }
 const own = track => (track.props ?? []).map(p => (Array.isArray(p) ? prop(...p) : p))

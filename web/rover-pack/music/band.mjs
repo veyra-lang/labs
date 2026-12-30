@@ -12,6 +12,7 @@ const LIFE = {
   upright: 1.7,
   pick: 1.7,
   organ: 2.4,
+  combo: 2.4,
   reed: 2.6,
   kick: 0.42,
   snare: 0.34,

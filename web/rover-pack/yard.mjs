@@ -246,6 +246,7 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
     }
   })
   let events = []
+  let heard = []
   const say = (type, of, speed, x, y, z, more) => {
     if (events.length < 60) events.push({ type, of, speed, x, y, z, ...more })
   }
@@ -1167,8 +1168,11 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
     },
     /** Take the events since the last call. */
     drain() {
+      // Two lists in turn, so that a quiet frame makes no garbage.
       const list = events
-      events = []
+      events = heard
+      events.length = 0
+      heard = list
       return list
     },
     /** A part can have another size on another rover. */

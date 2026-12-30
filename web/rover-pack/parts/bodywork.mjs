@@ -219,7 +219,7 @@ export function wings(body, lid, build, accent) {
             ]
             // Flat plates lie in x and z.
             body.at(0, 0, 0, BACK, 0, 0, () => body.plate(o, 0.0045, CARBON, 0.001, accent))
-            body.box(s * w, 0.007, c * 0.76, 0.003, 0.022, c * 0.6, accent, 0.001)
+            body.box(s * w, 0.006, c * 0.76, 0.0035, 0.02, c * 0.56, CARBON, 0.001)
           })
       },
     ),
@@ -396,14 +396,26 @@ export function bodykit(f, build, accent) {
           [x + t * 0.8, y0 + 0.01, z + 0.12],
         ]
         shield(f, list, s, PLASTIC, accent)
-        // A blade that runs around the corner, outside of the lamps.
-        const q = [
+        // It runs around the corner in two more planes, outside of the lamps.
+        const [low, high] = [
           [x + t, y0, z + 0.02],
           [x + t * 1.5, mid, z + 0.006],
-          [x - s * 0.036, mid - 0.01, z - 0.014],
-          [x - s * 0.036, y0 + 0.004, z - 0.012],
         ]
-        f.face(s > 0 ? [...q].reverse() : q, PLASTIC)
+        const [a, b] = [
+          [x - s * 0.02, y0 - 0.006, z - 0.017],
+          [x - s * 0.026, mid - 0.018, z - 0.021],
+        ]
+        const tip = [x - s * 0.085, y0 + 0.012, z - 0.014]
+        const top = [x - s * 0.01, y1 - 0.02, z + 0.012]
+        for (const [q, shade] of [
+          [[low, a, b, high], 0.95],
+          [[a, tip, b], 1.1],
+          [[high, b, top, [x + t * 0.8, y1, z + 0.055]], 1.25],
+        ]) {
+          f.face(s > 0 ? q : [...q].reverse(), PLASTIC, shade)
+          f.face(s > 0 ? [...q].reverse() : q, SOOT)
+        }
+        f.tube([low, a, tip], 0.0026, accent, 5, false)
       },
     )
     f.part(
@@ -574,8 +586,9 @@ function flare(f, s, z, accent) {
     [x0, 0.004],
     [x0 + (x1 - x0) * 0.62, 0.006],
     [x0 + (x1 - x0) * 0.9, 0.001],
-    [x1, -0.007],
-    [x1 + s * 0.001, -0.02],
+    [x1, -0.006],
+    [x1 + s * 0.0012, -0.0098],
+    [x1 + s * 0.0012, -0.02],
     [x1 - s * 0.007, -0.02],
     [x1 - s * 0.008, -0.01],
     [x0, -0.004],
@@ -634,8 +647,8 @@ export function frames(body, lid, build, { rack = false } = {}) {
   if (!n) return
   const own = { line: 'frame', where: 'top' }
   const f = lid
-  const { lid: l, roof, mast } = f.places
-  const z0 = Math.max(l.z0 + 0.012, mast.r ? mast.z + mast.r + 0.016 : l.z0)
+  const { lid: l, roof, free } = f.places
+  const z0 = Math.max(l.z0 + 0.012, free)
   const z1 = l.z1 - 0.014
   const long = z1 - z0
   const w = l.w - 0.006
@@ -681,22 +694,33 @@ export function frames(body, lid, build, { rack = false } = {}) {
         () => {
           const p = body.places
           const [y0, y1] = [p.hull.y0 + 0.09, p.hull.y1 - 0.07]
-          const cells = 4
-          for (let k = 0; k < cells; k++) {
-            const y = y0 + ((y1 - y0) * (k + 0.5)) / cells
+          // An angle of thick aluminium that follows the lean of the tail.
+          const w = p.hull.w
+          const cells = body.detail > 1 ? 5 : 2
+          const line = y => {
             const t = p.tail(y)
-            body.box(
-              s * (p.hull.w - 0.012),
-              y,
-              t - 0.012,
-              0.034,
-              (y1 - y0) / cells + 0.001,
-              0.034,
-              ALLOY,
-              0.007,
+            return [
+              [w - 0.036, t + 0.0035],
+              [w - 0.009, t + 0.0035],
+              [w + 0.0035, t - 0.009],
+              [w + 0.0035, t - 0.036],
+            ].map(([x, z]) => [s * x, y, z])
+          }
+          const put = q => body.face(s > 0 ? q : [...q].reverse(), ALLOY)
+          for (let k = 0; k < cells; k++) {
+            const [low, high] = [k, k + 1].map(i => line(y0 + ((y1 - y0) * i) / cells))
+            for (let i = 0; i < 3; i++) put([low[i + 1], high[i + 1], high[i], low[i]])
+          }
+          put(line(y1).reverse())
+          put(line(y0))
+          for (let k = 0; k < 4; k++) {
+            const y = y0 + (y1 - y0) * (0.09 + 0.273 * k)
+            const t = p.tail(y)
+            body.at(s * (w - 0.022), y, t + 0.0035, BACK, 0, 0, () =>
+              body.drum(0.001, 0.0048, 0.003, STEEL, 8),
             )
-            body.at(s * (p.hull.w - 0.012), y, t + 0.0055, BACK, 0, 0, () =>
-              body.drum(0, 0.0052, 0.003, k % 2 ? SOOT : STEEL, 8),
+            body.at(s * (w + 0.0035), y, t - 0.022, 0, 0, -s * BACK, () =>
+              body.drum(0.001, 0.0048, 0.003, STEEL, 8),
             )
           }
         },

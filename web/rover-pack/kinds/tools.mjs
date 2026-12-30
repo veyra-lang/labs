@@ -252,8 +252,7 @@ export function tools({ Build, ink, lens, bolt }) {
   /** Looks back; z of the frame runs down. */
   const back = (b, x, y, z, lean, build) => b.at(x, y, z, QUARTER - lean, 0, 0, build)
   /** On a side; z of the frame runs back, x down on the right and up on the left. */
-  const flank = (b, side, x, y, z, build) =>
-    b.at(side * x, y, z, 0, 0, -side * QUARTER, build)
+  const flank = (b, side, x, y, z, build) => b.at(side * x, y, z, 0, 0, -side * QUARTER, build)
 
   const inset = ([y, w, f, k, rf, rb = rf], dy, d, shade = 1) => [
     y + dy,
@@ -432,7 +431,13 @@ export function tools({ Build, ink, lens, bolt }) {
     const root = [from, up, 0]
     const wide = b.detail ? [-0.034, 0.034] : [0]
     for (const z of wide)
-      b.rod([root[0], root[1], z], [end - 0.012, hub, z * 0.4], b.detail ? 0.0085 : 0.015, colour, [4, 6, 8, 10][b.detail])
+      b.rod(
+        [root[0], root[1], z],
+        [end - 0.012, hub, z * 0.4],
+        b.detail ? 0.0085 : 0.015,
+        colour,
+        [4, 6, 8, 10][b.detail],
+      )
     if (!b.detail) return
     b.at(root[0], root[1], 0, QUARTER, 0, 0, () => b.disk(0, 0, 0, 0.0125, 0.09, INK.black, n))
     const [low, high] = [
@@ -474,7 +479,10 @@ export function tools({ Build, ink, lens, bolt }) {
       for (let k = 0; k <= n; k++) {
         const [z, y] = mix(mix(p, q, k / n), mix(s, r, k / n), i / n)
         const e = 0.004
-        const [dz, dy] = [(x(z + e, y) - x(z - e, y)) / (2 * e), (x(z, y + e) - x(z, y - e)) / (2 * e)]
+        const [dz, dy] = [
+          (x(z + e, y) - x(z - e, y)) / (2 * e),
+          (x(z, y + e) - x(z, y - e)) / (2 * e),
+        ]
         const l = Math.hypot(1, dz, dy)
         b.vertex(side * (x(z, y) + out), y, z, side / l, -dy / l, -dz / l, colour)
       }
@@ -501,9 +509,32 @@ export function tools({ Build, ink, lens, bolt }) {
     const [k, w] = [m.wheel.r / 0.103, m.wheel.w / 0.037]
     const n = [14, 28, 40, 56][b.detail]
     const ring = (rows, ink, caps) =>
-      b.lathe(rows.map(([y, r]) => [y * w, r * k]), ink, n, caps)
-    ring([[0.034, 0.0735], [0.0385, 0.0722], [0.0395, 0.069], [0.0385, 0.049]], INK.matt, 0)
-    ring([[0.0385, 0.0495], [0.0435, 0.0475], [0.0455, 0.0435], [0.0462, 0.012]], INK.grey, 2)
+      b.lathe(
+        rows.map(([y, r]) => [y * w, r * k]),
+        ink,
+        n,
+        caps,
+      )
+    ring(
+      [
+        [0.034, 0.0735],
+        [0.0385, 0.0722],
+        [0.0395, 0.069],
+        [0.0385, 0.049],
+      ],
+      INK.matt,
+      0,
+    )
+    ring(
+      [
+        [0.0385, 0.0495],
+        [0.0435, 0.0475],
+        [0.0455, 0.0435],
+        [0.0462, 0.012],
+      ],
+      INK.grey,
+      2,
+    )
   }
   /** Rings in from a ring, for the crown of a lid: [[up, in, shade?], ...]. */
   const crown = (row, steps) =>

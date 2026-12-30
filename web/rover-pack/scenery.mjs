@@ -136,7 +136,7 @@ const POINTS = 46
 export function scenery(
   T,
   W,
-  { scene, camera, track, quality, players, me, looks, sky, items, sunDir, hemi },
+  { scene, camera, track, quality, players, me, looks, sky, items, sunDir, hemi, weather },
 ) {
   const root = new T.Group()
   root.name = 'Rally pack'
@@ -550,9 +550,9 @@ export function scenery(
       lastBump = car.bump
       let flash = 0
       if (sky === 'storm') {
-        flash = lightning(time)
+        flash = weather ? weather.flash : lightning(time)
         dome.material.uniforms.flash.value = flash
-        if (hemi) hemi.intensity = power0 * (1 + flash * 2.6)
+        if (hemi && !weather) hemi.intensity = power0 * (1 + flash * 2.6)
       }
       return flash
     },

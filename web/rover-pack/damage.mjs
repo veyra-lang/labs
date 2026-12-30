@@ -54,6 +54,57 @@ export const FLIERS = [
     at: [0, 0.244, 0.385],
   },
 ]
+// Parts from the garage. `take` finds their models by name, see parts/kit.mjs.
+const pipes = { type: 'box', half: [0.035, 0.12, 0.035], mass: 0.8, of: 'metal', hop: 0.3 }
+export const SPARES = [
+  {
+    name: 'wing',
+    has: b => b.wing > 0,
+    take: /^(wing|lip)$/,
+    breaks: 6,
+    where: 'rear lid',
+    type: 'box',
+    half: [0.22, 0.05, 0.05],
+    mass: 1.2,
+    of: 'plastic',
+    hop: 0.35,
+    at: [0, 0.72, 0.36],
+  },
+  {
+    name: 'kit-front',
+    has: b => b.kit > 0,
+    take: /^(bumper-front|splitter)$/,
+    breaks: 6.4,
+    where: 'front',
+    type: 'box',
+    half: [0.2, 0.06, 0.03],
+    mass: 1.3,
+    of: 'metal',
+    hop: 0.3,
+    at: [0, 0.24, -0.43],
+  },
+  {
+    name: 'engine-left',
+    has: b => b.engine === 'v8',
+    take: /^exhaust-left$/,
+    breaks: 5.4,
+    where: 'left',
+    at: [-0.25, 0.4, 0.2],
+    ...pipes,
+  },
+  {
+    name: 'engine-right',
+    has: b => b.engine === 'v8' || b.engine === 'diesel',
+    take: /^(exhaust|stack)-right$/,
+    breaks: 5.4,
+    where: 'right',
+    at: [0.25, 0.4, 0.2],
+    ...pipes,
+  },
+]
+FLIERS.push(...SPARES)
+/** What of a build can come off, for the rules in wreck.mjs. */
+export const sparesOf = build => (build ? SPARES.filter(p => p.has(build)) : [])
 
 /**
  * Which of these parts a kind of rover has, and where their middle is. Plain
@@ -65,7 +116,9 @@ export function fitOf(m) {
     if (f.name === 'pennant') return [m.pennant[0], m.pennant[1] + 0.26, m.pennant[2]]
     if (f.name === 'lidar') return m.mast.r ? [0, m.mast.y + 0.05, m.mast.z] : null
     if (f.name === 'plate') return [0, m.lid.y + 0.033, (m.lid.z0 + m.lid.z1) / 2]
-    return null
+    if (f.name === 'wing') return [0, m.lid.y + 0.1, m.rear.z - 0.03]
+    if (f.name === 'kit-front') return [0, f.at[1], m.nose.z - 0.04]
+    return f.take ? f.at : null
   })
 }
 
@@ -522,7 +575,25 @@ export function dents(host, model, { quality = 1, hero = false, mounts = null } 
     if (!mast) return null
     return (pieces.pennant ??= { mesh: mast, home: mast.parent, pivot: null, own: true })
   }
-  const piece = name => (name === 'pennant' ? pennant() : name === 'plate' ? plate() : split(name))
+  /** A part of the garage: a copy flies, the ones on the rover are hidden. */
+  function spare({ name, take }) {
+    const part = model.kit?.parts?.find(p => take.test(p.name))
+    const mesh = part && model.kit.piece(part.name)
+    if (!mesh) return null
+    mesh.castShadow = true
+    return (pieces[name] = { mesh, home: null })
+  }
+  /** Take parts of the garage off or put them back. */
+  function strip({ take }, off) {
+    for (const p of model.kit?.parts ?? []) if (take.test(p.name)) model.kit.hide(p.name, off)
+  }
+  function piece(name) {
+    if (pieces[name]) return pieces[name]
+    if (name === 'pennant') return pennant()
+    if (name === 'plate') return plate()
+    const own = SPARES.find(s => s.name === name)
+    return own ? spare(own) : split(name)
+  }
 
   /** Which way the strongest blows went: bent parts lean there. */
   function side() {
@@ -593,7 +664,6 @@ export function dents(host, model, { quality = 1, hero = false, mounts = null } 
       const p = split('bumper')
       if (p) p.mesh.visible = false
     }
-    for (const name of gone) if (!PIECES.includes(name)) model.kit?.hide?.(name, true)
   }
   // ---- repair in the garage ----
   let healing = -1
@@ -641,6 +711,13 @@ export function dents(host, model, { quality = 1, hero = false, mounts = null } 
       }
       marks = now
       stress = how
+      // The copy that flies is made before the part is hidden.
+      for (const s of SPARES) {
+        const off = lost.includes(s.name)
+        if (off === gone.includes(s.name)) continue
+        if (off) piece(s.name)
+        strip(s, off)
+      }
       gone = lost
       if (key === seen) return false
       seen = key
@@ -658,7 +735,7 @@ export function dents(host, model, { quality = 1, hero = false, mounts = null } 
     heal() {
       if (!marks || healing >= 0) return
       stress = () => 0
-      for (const name of gone) if (!PIECES.includes(name)) model.kit?.hide?.(name, false)
+      for (const s of SPARES) if (gone.includes(s.name)) strip(s, false)
       gone = []
       if (lid) lid.geometry.setDrawRange(0, Infinity)
       for (const p of Object.values(pieces)) p.mesh.visible = true

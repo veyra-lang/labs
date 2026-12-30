@@ -486,6 +486,23 @@ export function studio(rate) {
       eq(x, 'high', 90, 0.7)
       return eq(x, 'low', 5200, 0.7)
     },
+    // The thin organ of a beach band: square-like reeds of three heights and a nervous sway.
+    combo(o) {
+      const f = hz(o.m)
+      const levels = new Float32Array(40)
+      for (const [step, a] of o.reeds ?? [
+        [1, 1],
+        [2, 0.7],
+        [4, 0.45],
+      ])
+        for (let k = 1; k * step <= levels.length; k += 2) levels[k * step - 1] += a / k ** 0.85
+      const x = wave(levels, { f, seconds: o.seconds, sway: 14, speed: 6.7 })
+      swell(x, 0.003, 0.02)
+      mix(x, eq(puff(0.008, 0.0003, 0.006), 'band', 3200, 0.8), 0.3)
+      eq(x, 'high', 260, 0.7)
+      eq(x, 'peak', 1500, 0.8, 3)
+      return eq(x, 'low', 6000, 0.7)
+    },
     // A small mouth-blown keyboard: two free reeds that never quite agree.
     reed(o) {
       const f = hz(o.m)

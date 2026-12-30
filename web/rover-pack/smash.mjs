@@ -5,11 +5,11 @@
 // stock.mjs   how it is drawn, with the models of wares.mjs
 // flecks.mjs  splinters, leaves, snow
 import { KINDS, autoProps, tidyProps } from './props.mjs'
-import { EVERY, yard } from './yard.mjs'
+import { AWAKE, EVERY, GONE, yard } from './yard.mjs'
 import { stock } from './stock.mjs'
 import { flecks } from './flecks.mjs'
 import { tidy, wreck } from './wreck.mjs'
-import { FLIERS, dents, fitOf } from './damage.mjs'
+import { FLIERS, dents, fitOf, sparesOf } from './damage.mjs'
 import { bangs } from './bangs.mjs'
 import { sketch } from './sketch.mjs'
 
@@ -183,6 +183,7 @@ export function smash(host, pack) {
       damage: true,
       worn: [kept()],
       sound: ALONE.includes(plan.mode),
+      parts: (grid ?? []).map(l => sparesOf(l?.build)),
       bare: (grid ?? []).map(l =>
         fitOf(bodyOf(l)).flatMap((at, k) => (at ? [] : [FLIERS[k].name])),
       ),
@@ -219,6 +220,7 @@ export function smash(host, pack) {
       stock: stock(host, scene, live.field, quality),
       flecks: flecks(host, scene, quality),
       scene,
+      tones: stage.players.map(p => parseInt(host.paint[p.loadout.skin]?.slice(1) ?? 'ffffff', 16)),
       rovers: (stage.models ?? []).map((model, i) =>
         dents(host, model, {
           quality,
@@ -226,7 +228,9 @@ export function smash(host, pack) {
           mounts: bodyOf(stage.players[i]?.loadout),
         }),
       ),
-      seen: [],
+      seen: new Float64Array(16).fill(-1),
+      hows: [],
+      harm: null,
     }
     // Rovers of an online race bring their damage along.
     if (live.alone)
@@ -327,23 +331,36 @@ export function smash(host, pack) {
     } else if (e.type === 'brush') ring(e.of, e.speed * 0.4, mass, e.x, e.y, e.z)
     else ring(e.of, e.speed, mass, e.x, e.y, e.z)
   }
-  /** A blow or a lost part of a rover. */
-  function hearRover(e, cars) {
+  /** A blow or a lost part of a rover: its sound, and chips of paint and metal. */
+  function blowOn(e, cars) {
     const car = cars[e.rover]
     if (!car) return
-    if (e.kind === 'blow') {
-      if (e.with === 'road' && e.speed < 2.6) return
-      ring('hull', e.speed * 1.3, 2.2, car.x, car.y, car.z)
-    } else
-      ring(
-        e.part === 'lidar' || e.part === 'lid' ? 'metal' : 'plastic',
-        e.speed,
-        1.2,
-        car.x,
-        car.y,
-        car.z,
-        0.02,
-      )
+    if (e.kind === 'part') {
+      const what = e.part === 'lidar' || e.part === 'lid' ? 'metal' : 'plastic'
+      ring(what, e.speed, 1.2, car.x, car.y, car.z, 0.02)
+      return
+    }
+    const ground = e.with === 'road'
+    if (ground && e.speed < 2.6) return
+    ring('hull', e.speed * 1.3, 2.2, car.x, car.y, car.z)
+    if (ground || e.speed < 1.6) return
+    const c = Math.cos(car.yaw)
+    const s = Math.sin(car.yaw)
+    const x = car.x + c * e.x - s * e.z
+    const z = car.z + s * e.x + c * e.z
+    const kick = Math.min(1.3, e.speed / 5)
+    const push = {
+      vx: car.vx * 0.5 + (c * e.nx - s * e.nz) * kick,
+      vz: car.vz * 0.5 + (s * e.nx + c * e.nz) * kick,
+      vy: 0.5 + kick * 0.6,
+      wild: kick,
+      wide: 0.06,
+      high: 0.05,
+      ground: car.y,
+    }
+    view.flecks.burst('metal', 5 * kick, x, car.y + e.y, z, push)
+    push.tone = view.tones[e.rover]
+    view.flecks.burst('paint', 7 * kick, x, car.y + e.y, z, push)
   }
 
   const Q = new host.T.Quat()
@@ -351,52 +368,56 @@ export function smash(host, pack) {
   const spot = new host.T.V3()
   const shift = new host.T.Matrix()
   const out = new Set()
-  /** Dents, bent and lost parts of all rovers. */
-  function wearRovers(field, harm, quick) {
-    const { rovers, seen, scene } = view
+  /** Dents, bent and lost parts of all rovers. `tick` is what the picture shows. */
+  function wearRovers(field, harm, tick, quick) {
+    const { rovers, seen, hows, scene } = view
     if (!harm) return
-    if (seen.harm !== harm) {
-      seen.length = 0
-      seen.harm = harm
+    if (view.harm !== harm) {
+      view.harm = harm
+      seen.fill(-1)
+      for (let i = 0; i < rovers.length; i++) hows[i] = k => harm.stress(i, k)
     }
     let worked = false
-    rovers.forEach((r, i) => {
+    for (let i = 0; i < rovers.length; i++) {
       // One rover a frame, so that a crash of six costs no long frame.
-      if (seen[i] === harm.version || (worked && !quick)) return
+      if (seen[i] === harm.version || (worked && !quick)) continue
       seen[i] = harm.version
-      worked = r.show(harm.marks(i), (seen['how' + i] ??= k => harm.stress(i, k)), harm.lost(i))
-    })
+      worked = rovers[i].show(harm.marks(i), hows[i], harm.lost(i))
+    }
     // Parts that fly and lie about.
     out.clear()
     const b = field.bodies
     for (let k = 0; k < field.count; k++) {
       const o = k * field.SIZE
       const owner = b[o + 16]
-      if (owner >= 0 || b[o + 17] === 3) continue
+      const state = b[o + 17]
+      if (owner >= 0 || state === GONE) continue
       const id = -1 - owner
       const flier = FLIERS[id % 64]
       const rover = rovers[(id / 64) | 0]
       const mesh = rover?.release(flier.name, scene)
       if (!mesh) continue
       out.add(id)
+      const late = state === AWAKE ? Math.max(-0.05, Math.min(0, (tick - field.clock) / 120)) : 0
       Q.set(b[o + 3], b[o + 4], b[o + 5], b[o + 6])
-      mesh.matrix.compose(spot.set(b[o], b[o + 1], b[o + 2]), Q, one)
-      mesh.matrix.multiply(
-        // The mast is a mesh with its foot at the origin, the others are cut from the hull.
-        flier.name === 'pennant'
-          ? shift.makeTranslation(0, -0.26, 0)
-          : shift.makeTranslation(
-              -rover.fit[id % 64][0],
-              -rover.fit[id % 64][1],
-              -rover.fit[id % 64][2],
-            ),
-      )
+      spot.set(b[o] + b[o + 7] * late, b[o + 1] + b[o + 8] * late, b[o + 2] + b[o + 9] * late)
+      mesh.matrix.compose(spot, Q, one)
+      // A mast has its foot at the origin, a part of the garage its middle. The others
+      // are cut from the hull and keep its frame.
+      if (flier.name === 'pennant') mesh.matrix.multiply(shift.makeTranslation(0, -0.26, 0))
+      else if (!flier.take) {
+        const at = rover.fit[id % 64]
+        mesh.matrix.multiply(shift.makeTranslation(-at[0], -at[1], -at[2]))
+      }
       mesh.matrixWorldNeedsUpdate = true
     }
-    rovers.forEach((r, i) => {
-      for (const name of r.away)
-        if (!out.has(i * 64 + FLIERS.findIndex(f => f.name === name))) r.recall(name)
-    })
+    // After a jump back in the replay they sit on the rover again.
+    for (let i = 0; i < rovers.length; i++) {
+      if (!rovers[i].away.size) continue
+      for (let form = 0; form < FLIERS.length; form++)
+        if (rovers[i].away.has(FLIERS[form].name) && !out.has(i * 64 + form))
+          rovers[i].recall(FLIERS[form].name)
+    }
   }
 
   const effects = pack.effects
@@ -439,21 +460,15 @@ export function smash(host, pack) {
     if (notes?.length) {
       if (dt > 0 && !fresh)
         for (const e of notes) {
-          hearRover(e, cars)
+          blowOn(e, cars)
           if (!replay) tell(e)
         }
       notes.length = 0
     }
-    wearRovers(field, now.race?.harm, fresh)
+    const tick = now.alone ? field.clock + own * 120 : (pack.drawn ?? field.clock)
+    wearRovers(field, now.race?.harm, tick, fresh)
     view.camera.updateMatrixWorld()
-    view.stock.update(
-      field,
-      view.camera,
-      car,
-      now.alone ? field.clock + own * 120 : (pack.drawn ?? field.clock),
-      time,
-      fresh,
-    )
+    view.stock.update(field, view.camera, car, tick, time, fresh)
     fresh = false
   }
 }
