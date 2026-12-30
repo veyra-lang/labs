@@ -20,18 +20,13 @@ const RATE = ['vx', 'vy', 'vz', 'yawRate', 'pitchRate', 'rollRate']
 const turn = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2))
 
 /**
- * What another driver probably does `age` ticks after the last known input.
- * People hold a pedal for long and a steering angle only for a moment, and the
- * rover follows its road better with the wheels a little straighter.
+ * What another driver probably does `age` ticks after the last known input:
+ * the same. Measured with model drivers on four circuits, holding the wheel beats
+ * every other guess up to 0.45 s (12 mm off after 0.3 s; straightening it 17,
+ * steering along the road 20). After that the bot of the simulation is better.
  */
-export function guess(word, age, fade = 0) {
-  if (word === BOT || !fade || age <= 0) return word
-  const steer = (word & 2047) - 1023
-  if (!steer) return word
-  // In steps, so that the same guess holds for a while.
-  const keep = Math.max(0, 1 - Math.floor(age / 6) * 6 * fade)
-  return ((word & ~2047) | (1023 + Math.round(steer * keep))) >>> 0
-}
+const ALONE = 90
+const guess = (word, age) => (age > ALONE ? BOT : word)
 
 export function play({
   make,
@@ -39,11 +34,10 @@ export function play({
   count,
   me,
   length,
-  fade = 0,
   budget = 0.25,
   omega = 16,
   calm = 10,
-  patience = 0.6,
+  patience = 2,
   timer = () => performance.now(),
 }) {
   const { ps, Fs, Xf } = copy
@@ -51,7 +45,8 @@ export function play({
   const ahead = make()
   const view = ps(ahead)
   const before = ps(ahead)
-  const now = ps(ahead)
+  const old = Array.from({ length: count }, () => new Float64Array(12))
+  const fresh = Array.from({ length: count }, () => new Float64Array(12))
   const known = Array.from({ length: count }, () => stream(REST))
   const mine = stream(REST)
   const used = new Uint32Array(RING * count)
@@ -63,12 +58,13 @@ export function play({
     .map(() => ({}))
   const inputs = Array(count).fill(null)
   const gap = Array.from({ length: count }, () => new Float64Array(12))
-  const drawn = Array.from({ length: count }, () => new Float64Array(6))
+  const drawn = Array.from({ length: count }, () => new Float64Array(3))
   const places = Array.from({ length: count }, (_, i) => ({ place: i + 1, next: i + 1, since: 0 }))
   const checks = new Map()
   const stats = { ticks: 0, again: 0, longest: 0, fixes: 0 }
   let wrong = Infinity // the first tick that `ahead` drove with a wrong input
   let weight = 0 // how wrong
+  let late = 0 // seconds since then
   let rest = 0 // seconds until the next restart is allowed
   let shown = false
   let heard = 0
@@ -79,7 +75,7 @@ export function play({
     const s = known[j]
     if (tick < s.end) return s.at(tick)
     if (j === me) return mine.at(tick)
-    return guess(s.last, tick - s.end + 1, fade)
+    return guess(s.last, tick - s.end + 1)
   }
   function step(race, tick, own) {
     for (let j = 0; j < count; j++) {
@@ -135,15 +131,40 @@ export function play({
     rest = 0
   }
 
+  // Where the rovers of `ahead` stand and how they move.
+  function poses(into) {
+    for (let j = 0; j < count; j++) {
+      const c = ahead.cars[j]
+      const p = into[j]
+      for (let k = 0; k < 6; k++) {
+        p[k] = c[POSE[k]]
+        p[k + 6] = c[RATE[k]]
+      }
+    }
+  }
+
   // Drive `ahead` again from `sure` and remember how far every rover moved.
   function again() {
     const to = ahead.tick
+    poses(old)
     ahead.load(sure.save())
     for (let t = sure.tick; t < to; t++) {
       if (t === to - 1) keep()
       step(ahead, t, true)
     }
     if (sure.tick >= to) keep()
+    poses(fresh)
+    for (let j = 0; j < count; j++) {
+      const e = gap[j]
+      let far = 0
+      for (let k = 0; k < 12; k++) {
+        const d = old[j][k] - fresh[j][k]
+        e[k] += k > 2 && k < 6 ? turn(d) : d
+        if (k < 3) far += Math.abs(d)
+      }
+      if (far > 0.001) stats.fixes++
+      if (Math.hypot(e[0], e[1], e[2]) > JUMP) e.fill(0)
+    }
     stats.again++
     stats.longest = Math.max(stats.longest, to - sure.tick)
     wrong = Infinity
@@ -152,9 +173,6 @@ export function play({
   const keep = () => {
     for (let j = 0; j < count; j++) Fs(before.cars[j], ahead.cars[j])
     before.tick = ahead.tick
-  }
-  const blend = part => {
-    for (let j = 0; j < count; j++) Xf(now.cars[j], before.cars[j], ahead.cars[j], part, length)
   }
 
   /** The picture at tick `at` (a real number), `dt` seconds after the last one. */
@@ -170,29 +188,13 @@ export function play({
     if (me >= 0) mine.set(Math.max(ahead.tick, mine.ticks[mine.ticks.length - 1]), coarse(word))
     rest -= dt
     // Small errors may wait a little. That saves most of the work on a phone.
-    const due = weight > patience || ahead.tick - wrong > 18
-    let moved = null
+    late = wrong < Infinity ? late + dt : 0
+    const due = weight > patience || late > 0.1
     if (wrong < Infinity && due && rest <= 0) {
-      const part = shown ? Math.min(1, Math.max(0, goal - before.tick)) : 1
-      blend(part)
-      moved = now.cars.map(c => [...POSE, ...RATE].map(k => c[k]))
       const start = timer()
       again()
-      blend(part)
       rest = (timer() - start) / 1000 / budget
     }
-    if (moved)
-      for (let j = 0; j < count; j++) {
-        const c = now.cars[j]
-        const e = gap[j]
-        for (let k = 0; k < 6; k++) {
-          const d = moved[j][k] - c[POSE[k]]
-          e[k] += k > 2 ? turn(d) : d
-          e[k + 6] += moved[j][k + 6] - c[RATE[k]]
-        }
-        if (Math.abs(moved[j][0] - c.x) + Math.abs(moved[j][2] - c.z) > 0.001) stats.fixes++
-        if (Math.hypot(e[0], e[1], e[2]) > JUMP) e.fill(0)
-      }
     while (ahead.tick < whole) {
       if (ahead.tick === whole - 1) keep()
       step(ahead, ahead.tick, true)
@@ -212,7 +214,7 @@ export function play({
       c.yaw += e[3]
       c.pitch += e[4]
       c.roll += e[5]
-      POSE.forEach((k, i) => (drawn[j][i] = c[k]))
+      for (let k = 0; k < 3; k++) drawn[j][k] = c[POSE[k]]
       rank(c, j, dt)
     }
     shown = true

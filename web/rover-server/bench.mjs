@@ -491,6 +491,7 @@ export async function measure(options = {}) {
     downs: Math.round(list.reduce((a, c) => a + c.total.downs, 0) / list.length / seconds),
     ups: Math.round(list.reduce((a, c) => a + c.total.ups, 0) / list.length / seconds),
     cpu: stat(report.cpu.map(v => v * 1000)),
+    work: tens(metrics.reduce((a, m) => a + (m.ticks || 0), 0) / report.frames),
     server: tens(server / seconds),
     checks: metrics.map(m => m.checks),
     corrections: metrics.map(m => m.corrections),
@@ -533,7 +534,7 @@ export function row(name, r) {
     ('own truth ' + r.ownTruth.mean + '/' + r.ownTruth.p95).padEnd(22),
     `B/s ↓${r.down} ↑${r.up} (${r.downs}/${r.ups})`.padEnd(28),
     `cpu µs ${r.cpu.mean}/${r.cpu.p95}/${r.cpu.max}`.padEnd(26),
-    `server ms/s ${r.server}`,
+    `ticks ${r.work} server ms/s ${r.server}`,
   ].join(' ')
 }
 

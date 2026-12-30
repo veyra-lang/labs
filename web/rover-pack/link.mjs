@@ -217,7 +217,6 @@ export function link({
       count,
       me: m.me,
       length: track.length,
-      fade: 0.02,
       ...tune,
     })
     m.players.forEach((p, j) => {
