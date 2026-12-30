@@ -62,7 +62,10 @@ export function runFrame(app, options) {
   })
   document.body.append(card)
   const $ = q => card.querySelector(q)
-  $('#runBack').onclick = () => card.close()
+  $('#runBack').onclick = () => {
+    card.close()
+    options.back?.()
+  }
   let last = null
   function again() {
     card.close()
@@ -144,7 +147,9 @@ export function runFrame(app, options) {
     if (left) {
       go.textContent = 'Next task · ' + games[left.game].name
       go.href =
-        location.protocol === 'file:' ? '#' : '../../' + games[left.game].url + (left.to ?? '')
+        location.protocol === 'file:'
+          ? '#'
+          : (options.base ?? '../../') + games[left.game].url + (left.to ?? '')
       go.onclick = null
     } else {
       go.textContent = 'See passport'

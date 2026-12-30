@@ -2,6 +2,7 @@
 // gold, and every generated level has a known solution.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync as read } from 'node:fs'
 import { compile, instantiate, Timeline } from '../src/index.mjs'
 import { gallerySource } from '../tools/lib/gallery-source.mjs'
 import { dailySeed, firstDay } from '../gallery/passport.mjs'
@@ -9,6 +10,13 @@ import { medalFor } from '../gallery/run.mjs'
 import { rankFor, reward, vespersMarks, windowSeed, clock } from '../gallery/glass/vespers.mjs'
 import { clerk, courtPar } from '../gallery/cards/clerk.mjs'
 import { courtOfDay, reignMarks } from '../gallery/cards/reign.mjs'
+import {
+  courseOf,
+  dailyFirst,
+  dailyLegs,
+  dailyMarks as flightDay,
+  skyMarks,
+} from '../game/races.mjs'
 import { rehearse } from '../gallery/echo/director.mjs'
 import {
   dailyScenes,
@@ -379,4 +387,71 @@ test('Borrowed Crown: a careful player reaches gold and a careless one does not'
     careless = middle(0.15, () => 1)
   assert.ok(careful >= reignMarks[2] && careful < 40, 'careful ' + careful)
   assert.ok(careless >= reignMarks[0] && careless < reignMarks[2], 'careless ' + careless)
+})
+
+const skies = compile(
+  ['profile', 'flight', 'bridge', 'marathon'].map(name => ({
+    name: name + '.vey',
+    source: read(new URL('../game/' + name + '.vey', import.meta.url), 'utf8'),
+  })),
+)
+// Hands that tap a marker after `late` seconds and sometimes much later.
+function aviator(f, a, { late, slip, boost }, seed) {
+  let s = seed >>> 0,
+    gate = -1,
+    since = 0,
+    tap = 0,
+    firing = false
+  const chance = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32
+  return () => {
+    if (f.gate.value !== gate) {
+      gate = f.gate.value
+      since = 0
+      tap = late * (0.6 + chance()) + (chance() < slip ? 1.2 : 0)
+    }
+    since += 1 / 120
+    if (f.energy.value >= boost) firing = true
+    if (f.energy.value < 0.1) firing = false
+    const aim =
+      since < tap
+        ? [0, 0]
+        : [
+            f.pointAxis(a['ring.x'][gate] - f.x.value, f.vx.value, 0),
+            f.pointAxis(a['ring.y'][gate] - f.y.value, f.vy.value, 1),
+          ]
+    f.marathonFly(...aim, +firing)
+  }
+}
+function flight(hands, seed, first, legs) {
+  const { exports: f, arrays: a } = instantiate(skies)
+  f.marathonOpen(courseOf(seed, 0), first)
+  const step = aviator(f, a, hands, seed)
+  for (let leg = 1; ; leg++) {
+    while (!f.outcome.value) step()
+    if (f.outcome.value < 0 || leg === legs || !f.marathonLeg(courseOf(seed, leg))) break
+  }
+  return { points: f.points.value, gates: f.marathonGates() }
+}
+const ace = { late: 0.15, slip: 0, boost: 0.3 },
+  tapper = { late: 0.45, slip: 0.04, boost: 2 },
+  clumsy = { late: 0.8, slip: 0.15, boost: 2 }
+const half = list => list.sort((x, y) => x - y)[list.length >> 1]
+test('Skyline Rush: every daily flight allows gold and most hands earn a medal', () => {
+  const days = Array.from({ length: 30 }, (_, i) => dailySeed('play', 20817 + i))
+  const points = hands => days.map(d => flight(hands, d, dailyFirst, dailyLegs).points)
+  for (const [i, n] of points(ace).entries()) assert.ok(n >= flightDay[2], `day ${i} ace ${n}`)
+  const tap = half(points(tapper)),
+    slow = half(points(clumsy))
+  assert.ok(tap >= flightDay[1] && tap < flightDay[2], 'tapper ' + tap)
+  assert.ok(slow < flightDay[1], 'clumsy ' + slow)
+})
+test('Skyline Rush: the Endless sky ends for everyone and pays for skill', () => {
+  const gates = hands =>
+    half(Array.from({ length: 12 }, (_, i) => flight(hands, (i + 1) * 7717, 0, 60).gates))
+  const best = gates(ace),
+    tap = gates(tapper),
+    slow = gates(clumsy)
+  assert.ok(best >= skyMarks[2] && best < 600, 'ace ' + best)
+  assert.ok(tap >= skyMarks[1] && tap < best, 'tapper ' + tap)
+  assert.ok(slow >= skyMarks[0] && slow < skyMarks[1], 'clumsy ' + slow)
 })

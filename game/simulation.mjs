@@ -78,6 +78,7 @@ export class Flight {
       { name: 'bridge.vey', source: this.sources.bridge },
     ]
     if (this.sources.express) files.push({ name: 'express.vey', source: this.sources.express })
+    if (this.sources.marathon) files.push({ name: 'marathon.vey', source: this.sources.marathon })
     if (this.sources.bot) files.push({ name: 'bot.vey', source: this.sources.bot })
     return files
   }
@@ -152,6 +153,7 @@ export class Flight {
       throw Error('Use the original flight profile and a verified wing for this course.')
     this.course = course
     this.relay = wing
+    this.endless = false
     if (this.post)
       layPost(
         {
@@ -179,6 +181,21 @@ export class Flight {
     this.history.clear()
     this.idle = 1
     this.state = this.read()
+  }
+  // Legs follow one another without a tape. Rewind stays off in a run.
+  marathon(key, first = 0) {
+    this.reset()
+    this.safe('marathonOpen', key, first)
+    this.endless = true
+    this.recordable = false
+    this.state = this.read()
+  }
+  nextLeg(key) {
+    if (!this.endless || !this.safe('marathonLeg', key)) return false
+    this.history.clear()
+    this.zone = 0
+    this.state = this.read()
+    return true
   }
   replay() {
     if (this.profile !== this.sources.profile || !this.recordable || !this.tape.length) return false
@@ -289,7 +306,7 @@ export class Flight {
     this.time += dt
     if (input && !this.f.outcome.value) {
       this.idle = Math.max(0, this.idle - dt * 1.6)
-      if (input.rewind && !this.playback) {
+      if (input.rewind && !this.playback && !this.endless) {
         const back = this.history.rewind(Math.max(1, Math.round(dt * 240)))
         this.tape.length = Math.max(0, this.tape.length - back * this.stride)
         this.steps -= back
@@ -361,7 +378,8 @@ export class Flight {
           } else {
             const [sx, sy] = this.steering(input, ax, ay)
             args = [sx, sy, +!!input.boost, +!!input.auto]
-            this.safe('fly', ...args)
+            if (this.endless) this.safe('marathonFly', sx, sy, args[2])
+            else this.safe('fly', ...args)
           }
           if (this.recordable) {
             if (this.tape.length >= 120 * 180 * this.stride) this.recordable = false

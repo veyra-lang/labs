@@ -58,6 +58,8 @@ export const games = {
     tone: '#75f9ee',
     line: 'Fly 24 gates over an alien sea.',
     glyph: 'M2 13 12 4l10 9-7-1.500L12 20l-3-8.500Z',
+    daily: 'Daily flight',
+    rush: 'Endless sky',
   },
   arcade: {
     name: 'Fizz Riot',
@@ -201,6 +203,7 @@ export const tasks = [
   moment('bridge', 'sixrivers', 'Cross six rivers on one Mail run', { to: '?rush=1' }),
   moment('echo', 'fourscenes', 'Print four scenes on one Night shoot', { to: '?rush=1' }),
   moment('cards', 'fiverulers', 'Dethrone five rulers in one Long reign', { to: '?rush=1' }),
+  moment('play', 'thirdleg', 'Reach leg 3 of the Endless sky', { to: '?rush=1' }),
   moment('runes', 'pair', 'Win two duels', { event: 'won', times: 2 }),
   moment('silk', 'chain', 'Make 12 releases on cue in a row', { to: '?rush=1' }),
 ]

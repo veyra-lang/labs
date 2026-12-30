@@ -2933,3 +2933,64 @@ body[data-mode='photo'] #flight:active {
     background-color 0.11s,
     color 0.11s;
 }
+.race .launch :is(#pair, #relay, #demo),
+.race :is(#openMail, #record, #code, #ai, #benchmark, .sep) {
+  display: none !important;
+}
+#passHost {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+#runArt svg {
+  margin: auto;
+}
+@media (min-width: 801px) and (max-width: 1240px) {
+  #bar .controls > button > span,
+  .brand em {
+    display: none;
+  }
+}
+#legCall {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  translate: -50% 0;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+}
+#legCall b {
+  display: block;
+  font: 400 clamp(38px, 6vw, 84px) / 1 'Russo One';
+  text-transform: uppercase;
+  text-shadow: 0 4px 30px #0a1030;
+}
+#legCall span {
+  font: 700 clamp(15px, 1.3vw, 20px) Manrope;
+  color: #a8fff4;
+  text-shadow: 0 2px 12px #0a1030;
+}
+#legCall.go {
+  animation: legCall 2s both;
+}
+@keyframes legCall {
+  0% {
+    opacity: 0;
+    transform: translateX(90px) skewX(-14deg);
+  }
+  14%,
+  72% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-60px);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .race .launch #play {
+    grid-column: 1 / -1;
+  }
+}
