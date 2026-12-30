@@ -40,7 +40,16 @@ export const tub = (b, m, t) => {
     { ...O, caps: 1 },
   )
   b.region = 1
-  wall(b, [[0.1335, 0.144, -0.28, 0.282, 0.07, 0.07, 0.5], ...SIDE, t.inset(SIDE.at(-1), 0.003, 0.0015, 0.85)], INK.shell, O)
+  wall(
+    b,
+    [
+      [0.1335, 0.144, -0.28, 0.282, 0.07, 0.07, 0.5],
+      ...SIDE,
+      t.inset(SIDE.at(-1), 0.003, 0.0015, 0.85),
+    ],
+    INK.shell,
+    O,
+  )
   // The dark band with its slanted end.
   b.region = 0
   const x = t.skinOf(SIDE, O.bow)
@@ -60,38 +69,96 @@ export const tub = (b, m, t) => {
     around,
   )
   for (const s of [-1, 1]) {
-    t.patch(b, s, [[0.2, 0.262], [0.292, 0.262], [0.292, 0.382], [0.236, 0.382]], x, INK.flag)
+    t.patch(
+      b,
+      s,
+      [
+        [0.2, 0.262],
+        [0.292, 0.262],
+        [0.292, 0.382],
+        [0.236, 0.382],
+      ],
+      x,
+      INK.flag,
+    )
     t.flank(b, s, 0.2275, 0.335, -0.165, () => {
       b.box(0, 0, 0, 0.026, 0.005, 0.026, 0.006, INK.black, 0.0015)
       t.lens(b, 0, 0.0015, 0, 0.0095)
     })
   }
   // The cameras stand on the front as in the picture: two high, two in the middle.
-  const face = (sx, y, r) => t.front(b, sx, y, -0.3622 + (0.36 - y) * 0.09, -0.07, () => t.lens(b, 0, 0, 0, r))
+  const face = (sx, y, r) =>
+    t.front(b, sx, y, -0.3622 + (0.36 - y) * 0.09, -0.07, () => t.lens(b, 0, 0, 0, r))
   face(0, 0.342, 0.0145)
   face(0, 0.296, 0.0095)
   for (const s of [-1, 1]) {
-    b.at(s * 0.166, 0.362, -0.332, -Math.PI / 2, 0, 0, () => b.at(0, 0, 0, 0, 0, -s * 0.62, () => t.lens(b, 0, -0.002, 0, 0.0125)))
-    t.front(b, s * m.lamps[0] * 0.78, m.lamps[1], -0.3605, -0.07, () => b.at(0, 0, 0, 0, 0, s * 0.045, () => t.slot(b, 0.058, 0.0145)))
+    b.at(s * 0.166, 0.362, -0.332, -Math.PI / 2, 0, 0, () =>
+      b.at(0, 0, 0, 0, 0, -s * 0.62, () => t.lens(b, 0, -0.002, 0, 0.0125)),
+    )
+    t.front(b, s * m.lamps[0] * 0.78, m.lamps[1], -0.3605, -0.07, () =>
+      b.at(0, 0, 0, 0, 0, s * 0.045, () => t.slot(b, 0.058, 0.0145)),
+    )
   }
-  t.mouth(b, [0.4105, 0.2225, -0.3495, SPLIT - 0.004, 0.0955, 0.007], 0.17, { bow: [0.01, 0, 0.003] })
+  t.mouth(b, [0.4105, 0.2225, -0.3495, SPLIT - 0.004, 0.0955, 0.007], 0.17, {
+    bow: [0.01, 0, 0.003],
+  })
   // The hump behind the lid.
   const start = b.count
   const bow = [0, 0.012, 0.003]
   const cut = r => [r[0], r[1], SPLIT, r[3], 0.006, r[5], r[6]]
   const row = [0.42, 0.2255, SPLIT, 0.3505, 0.006, 0.1085]
   b.region = 1
-  wall(b, [cut(t.inset(row, -0.0095, 0.001, 0.9)), row, ...t.crown(row, HOOD).map(cut)], INK.shell, { bow, caps: 2 })
+  wall(
+    b,
+    [cut(t.inset(row, -0.0095, 0.001, 0.9)), row, ...t.crown(row, HOOD).map(cut)],
+    INK.shell,
+    { bow, caps: 2 },
+  )
   t.swell(b, start, RISE, up)
   // The neck and the lidar.
   const n = [12, 22, 32, 44][b.detail]
   b.region = 1
   b.at(0, m.mast.y, m.mast.z, 0, 0, 0, () => {
-    b.lathe([[-0.014, 0.066], [0.002, 0.0575], [0.02, 0.05], [0.036, 0.0465], [0.041, 0.0435]], INK.shell, n)
+    b.lathe(
+      [
+        [-0.014, 0.066],
+        [0.002, 0.0575],
+        [0.02, 0.05],
+        [0.036, 0.0465],
+        [0.041, 0.0435],
+      ],
+      INK.shell,
+      n,
+    )
     b.region = 0
-    b.lathe([[0.039, 0.042], [0.0415, 0.0435], [0.049, 0.0435], [0.051, 0.0405]], INK.black, n)
-    b.lathe([[0.05, 0.0365], [0.079, 0.0365]], INK.smoke, n)
-    b.lathe([[0.078, 0.0375], [0.0795, 0.0395], [0.09, 0.0395], [0.0935, 0.036]], INK.black, n)
+    b.lathe(
+      [
+        [0.039, 0.042],
+        [0.0415, 0.0435],
+        [0.049, 0.0435],
+        [0.051, 0.0405],
+      ],
+      INK.black,
+      n,
+    )
+    b.lathe(
+      [
+        [0.05, 0.0365],
+        [0.079, 0.0365],
+      ],
+      INK.smoke,
+      n,
+    )
+    b.lathe(
+      [
+        [0.078, 0.0375],
+        [0.0795, 0.0395],
+        [0.09, 0.0395],
+        [0.0935, 0.036],
+      ],
+      INK.black,
+      n,
+    )
   })
   b.region = 0
   t.brake(b, m, { z: 0.3655 })
@@ -101,12 +168,14 @@ export const tub = (b, m, t) => {
   })
   t.back(b, 0, 0.176, 0.3285, -0.42, () => {
     b.box(0, 0, 0, 0.15, 0.007, 0.034, 0.012, INK.grey, 0.002)
-    if (b.detail) for (let i = -3; i <= 3; i++) b.box(i * 0.018, 0.004, 0, 0.006, 0.002, 0.02, 0.0025, INK.deep)
+    if (b.detail)
+      for (let i = -3; i <= 3; i++) b.box(i * 0.018, 0.004, 0, 0.006, 0.002, 0.02, 0.0025, INK.deep)
   })
   for (const s of [-1, 1]) {
     b.box(s * 0.176, 0.135, 0, 0.024, 0.032, 0.54, 0.011, INK.grey, 0.006)
     if (b.detail)
-      for (const z of [-0.124, 0.124]) t.flank(b, s, 0.188, 0.135, z, () => t.bolt(b, 0, 0.001, 0, 0.0075))
+      for (const z of [-0.124, 0.124])
+        t.flank(b, s, 0.188, 0.135, z, () => t.bolt(b, 0, 0.001, 0, 0.0075))
   }
   t.foot(b, m.pennant)
 }
@@ -121,7 +190,12 @@ export const lid = (b, m, t) => {
   b.region = 2
   wall(
     b,
-    [cut(t.inset(row, -0.0065, 0.003, 0.7)), cut(t.inset(row, -0.004, 0.0004, 0.92)), row, ...t.crown(row, HOOD).map(cut)],
+    [
+      cut(t.inset(row, -0.0065, 0.003, 0.7)),
+      cut(t.inset(row, -0.004, 0.0004, 0.92)),
+      row,
+      ...t.crown(row, HOOD).map(cut),
+    ],
     INK.shell,
     { bow, caps: 2 },
   )

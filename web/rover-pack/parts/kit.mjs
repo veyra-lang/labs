@@ -154,12 +154,13 @@ function badge(lid) {
   const middle = (Math.min(...depths) + Math.max(...depths)) / 2
   let now = null
   return (z, p) => {
-    if (z === now) return
+    if (z === now) return z ?? middle
     now = z
     const [a, b] = z === null ? [null, null] : [p.onLid(middle), p.onLid(z)]
     const [dy, dz] = a ? [b.y - a.y, b.z - a.z] : [0, 0]
     for (const [k, [y, at]] of own) place.setXYZ(k, place.getX(k), y + dy, at + dz)
     place.needsUpdate = true
+    return z ?? middle
   }
 }
 
@@ -217,7 +218,8 @@ export function kit3d(
   }
   function assemble() {
     clear()
-    plate?.(plateMoves(wearing) ? places(mounts).lid.z1 - 0.026 : null, places(mounts))
+    kit.plate =
+      plate?.(plateMoves(wearing) ? places(mounts).lid.z1 - 0.026 : null, places(mounts)) ?? 0.031
     made = levels.map(level => shape(wearing, level, mounts, accent))
     const rough = shadows && levels[0] > 0 ? shape(wearing, 0, mounts, accent) : null
     made.forEach((m, level) => {

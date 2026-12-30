@@ -15,7 +15,7 @@ import {
   WHITE,
 } from './metal.mjs'
 import { stuff } from './forge.mjs'
-import { scoopTop } from './engines.mjs'
+import { plateMoves, scoopTop } from './engines.mjs'
 
 const BACK = Math.PI / 2
 const BLUE = stuff('#1457c8', 0.3, 0.45)
@@ -59,10 +59,12 @@ export function tanks(body, lid, build) {
   const n = build.tank
   if (!n || !build.turbine) return
   const { lid: l, roof, hull } = lid.places
-  // Bottles lie across the back of the lid; a wide engine leaves them that place.
-  const z = l.z1 - 0.076 * roof
-  if (n < 4) {
-    const list = n === 1 ? [0.004] : [-0.026, 0.028]
+  // Bottles lie across the back of the lid, in front of the number plate. Beside
+  // a big engine they lie along both sides.
+  const engine = build.engine !== 'electric' || build.stage >= 3 || build.intake >= 4
+  const z = l.z1 - (plateMoves(build) ? 0.084 : 0.072) * roof
+  if (n < 4 && !(engine && n > 1)) {
+    const list = n === 1 ? [0] : plateMoves(build) ? [-0.054, 0] : [-0.03, 0.024]
     list.forEach((dz, k) =>
       lid.part('bottle-' + (k + 1), { ...own, title: 'Fuel bottle', mass: 1.1, breaks: 5 }, () =>
         lid.onLid(
@@ -97,9 +99,11 @@ export function tanks(body, lid, build) {
   } else
     lid.both(s =>
       lid.part(
-        s < 0 ? 'rack-left' : 'rack-right',
-        { ...own, title: 'Pressure rack', mass: 2.4, breaks: 6, where: 'top' },
-        () => rack(lid, s),
+        (n < 4 ? 'bottle-' : 'rack-') + (s < 0 ? 'left' : 'right'),
+        n < 4
+          ? { ...own, title: 'Fuel bottle', mass: 1.2, breaks: 5 }
+          : { ...own, title: 'Pressure rack', mass: 2.4, breaks: 6 },
+        () => rack(lid, s, n < 4 ? 1 : 3),
       ),
     )
   if (n >= 3)
@@ -112,19 +116,37 @@ export function tanks(body, lid, build) {
     )
 }
 // Three bottles on each side of the lid, valves to the back.
-function rack(f, s) {
+function rack(f, s, count) {
+  let from = []
   const { lid: l, roof } = f.places
   const long = 0.235
   f.onLid(
     l.z1 - 0.036 - (long / 2) * roof,
     () => {
       const x = Math.min(0.163, (l.w - 0.03) / roof)
-      const r = 0.0215
-      const spots = [
-        [x - r * 1.03, r + 0.008],
-        [x + r * 1.03, r + 0.008],
-        [x, r * 2.8 + 0.008],
+      const r = count > 1 ? 0.0215 : 0.0245
+      const spots =
+        count > 1
+          ? [
+              [x - r * 1.03, r + 0.008],
+              [x + r * 1.03, r + 0.008],
+              [x, r * 2.8 + 0.008],
+            ]
+          : [[x, r + 0.008]]
+      const end = long / 2 + 0.015
+      from = [
+        f.point(s * (x - r), r + 0.008, end + 0.004),
+        f.point(s * (x - r * 1.2), 0.016, end + 0.02),
       ]
+      if (count === 1) {
+        f.at(s * x, r + 0.008, -long / 2, BACK, 0, 0, () => {
+          bottle(f, r, long, s < 0 ? BLUE : BOTTLE)
+          for (const t of [0.22, 0.76]) strap(f, long * t, r)
+        })
+        for (const q of [-0.28, 0.26])
+          f.box(s * x, 0.004, long * q, r * 2.5, 0.01, 0.02, DARK, 0.002)
+        return
+      }
       spots.forEach(([a, b], k) =>
         f.at(s * a, b, -long / 2, BACK, 0, 0, () => bottle(f, r, long, k === 2 ? BOTTLE : BLUE)),
       )
@@ -143,7 +165,6 @@ function rack(f, s) {
         f.box(s * x, r * 4 + 0.001, z, r * 2.6, 0.006, 0.012, STEEL, 0.002)
       }
       // Valves joined by a pipe, with a gauge one can read from behind.
-      const end = long / 2 + 0.015
       f.hose(
         [...spots, spots[0]].map(([a, b]) => [s * a, b, end + 0.004]),
         0.0032,
@@ -152,19 +173,25 @@ function rack(f, s) {
         3,
       )
       f.at(s * x, r * 1.7, end + 0.01, BACK, 0, 0, () => gauge(f, 0.0125))
-      f.hose(
-        [
-          [s * (x - r), r + 0.008, end + 0.004],
-          [s * (x - r * 1.6), 0.012, end + 0.02],
-          [s * (x - r * 2.6), -0.004, end + 0.036],
-        ],
-        0.0048,
-        BRAID,
-        7,
-        4,
-      )
     },
     roof,
+  )
+  // A braided hose over the tail, beside the brake light, to the turbines.
+  const { brake, rear, tail } = f.places
+  const out = s * (brake.w + 0.009)
+  f.hose(
+    [
+      ...from,
+      [out, f.places.edge + 0.012, l.z1 - 0.002],
+      [out, brake.y1 - 0.004, tail(brake.y1) + 0.012],
+      [out, brake.y0 - 0.02, rear.z + 0.013],
+      [s * rear.w * 0.7, rear.y1 - 0.045, rear.z + 0.016],
+      [s * rear.w * 0.6, rear.y1 - 0.07, rear.z + 0.002],
+    ],
+    0.0048,
+    BRAID,
+    7,
+    4,
   )
 }
 // A long tank along the side, over the wheels and under the number.
@@ -182,11 +209,8 @@ function saddle(f, s, hull) {
         [0, 0],
         [0.004, r * 0.55],
         [0.012, r * 0.86],
+        [0.027, 0.0005],
         [0.026, r],
-        [long - 0.026, r],
-        [long - 0.012, r * 0.86],
-        [long - 0.004, r * 0.55],
-        [long, 0],
       ],
       BOTTLE,
       22,
@@ -218,9 +242,9 @@ const air = { line: 'intake', where: 'top' }
 export function intakes(body, lid, build, engineTop) {
   const n = build.intake
   if (!n || !build.turbine) return
-  const { lid: l, roof, hull, mast } = lid.places
+  const { lid: l, roof, hull, free } = lid.places
   // The scoop stands behind the mast, in front of everything else on the lid.
-  const room = mast.r ? Math.max(l.z0, mast.z + mast.r + 0.02) : l.z0
+  const room = free
   if (n < 4)
     lid.part('scoop', { ...air, title: 'Air scoop', mass: 0.7, breaks: 6 }, () =>
       lid.onLid(room + 0.062 * roof, () => scoop(lid), roof),
@@ -348,13 +372,13 @@ function ram(f, s) {
   f.at(x, y, z, BACK, 0, 0, () => {
     f.lathe(
       [
-        [0.05, r],
-        [0.02, r * 1.16],
-        [-0.012, r * 1.52],
-        [-0.016, r * 1.6],
-        [-0.018, r * 1.55],
-        [-0.012, r * 1.4],
         [0.03, r * 0.95],
+        [-0.012, r * 1.4],
+        [-0.018, r * 1.55],
+        [-0.016, r * 1.6],
+        [-0.012, r * 1.52],
+        [0.02, r * 1.16],
+        [0.05, r],
       ],
       ALLOY,
       24,
@@ -362,8 +386,8 @@ function ram(f, s) {
     )
     f.lathe(
       [
-        [0.026, r],
         [0.027, 0.0005],
+        [0.026, r],
       ],
       SOOT,
       16,
@@ -371,9 +395,9 @@ function ram(f, s) {
     )
     if (f.detail > 1)
       for (let k = -2; k <= 2; k++) {
-        const w = Math.sqrt(Math.max(0, 1.3 - (k * 0.5) ** 2)) * r
-        f.rod([-w, 0.004, k * r * 0.5], [w, 0.004, k * r * 0.5], 0.0012, STEEL, 4)
-        f.rod([k * r * 0.5, 0.002, -w], [k * r * 0.5, 0.002, w], 0.0012, STEEL, 4)
+        const w = Math.sqrt(Math.max(0, 1.02 - (k * 0.42) ** 2)) * r
+        f.rod([-w, 0.012, k * r * 0.42], [w, 0.012, k * r * 0.42], 0.0012, STEEL, 4)
+        f.rod([k * r * 0.42, 0.0105, -w], [k * r * 0.42, 0.0105, w], 0.0012, STEEL, 4)
       }
   })
   f.hose(

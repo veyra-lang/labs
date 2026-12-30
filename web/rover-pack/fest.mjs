@@ -218,19 +218,7 @@ export function fest(T, W, n, fair) {
   }
 
   // ---- smoke ----
-  const each = quality ? 11 : 6
-  const smoke = fair.smoke.flatMap((p, k) =>
-    Array.from({ length: each }, (_, q) => [p.x, p.y, p.z, k, (q + (k % 7) / 7) / each]),
-  )
-  if (smoke.length) {
-    const m = crowd(
-      new T.Plane(1, 1),
-      shader(SMOKE_V, SMOKE_F, { seconds }, { transparent: true, depthWrite: false }),
-      smoke.length,
-      { source: [4, smoke.flatMap(s => s.slice(0, 4))], puff: [1, smoke.map(s => s[4])] },
-    )
-    m.renderOrder = 6
-  }
+  smoke(T, root, fair.smoke, quality, seconds)
 
   // ---- fireworks ----
   const fires = crowd(new T.Plane(1, 1), shader(FIRE_V, FIRE_F, { now }, additive), FIRES, {
@@ -343,6 +331,38 @@ export function fest(T, W, n, fair) {
       return bang
     },
   }
+}
+
+/** Smoke over chimneys, one point each. */
+export function smoke(T, root, from, quality, seconds) {
+  const each = quality ? 11 : 6
+  const puffs = from.flatMap((p, k) =>
+    Array.from({ length: each }, (_, q) => [p.x, p.y, p.z, k, (q + (k % 7) / 7) / each]),
+  )
+  if (!puffs.length) return
+  const g = new T.Plane(1, 1)
+  const put = (name, size, list) =>
+    g.setAttribute(name, new T.InstancedAttribute(new Float32Array(list.flat()), size))
+  put(
+    'source',
+    4,
+    puffs.map(s => s.slice(0, 4)),
+  )
+  put(
+    'puff',
+    1,
+    puffs.map(s => s[4]),
+  )
+  const look = { transparent: true, depthWrite: false, fog: false, uniforms: { seconds } }
+  const m = new T.Instanced(
+    g,
+    new T.Shader({ vertexShader: SMOKE_V, fragmentShader: SMOKE_F, ...look }),
+    puffs.length,
+  )
+  m.frustumCulled = false
+  m.renderOrder = 6
+  m.name = 'Smoke'
+  root.add(m)
 }
 
 /** Thin tubes for wires, thick green ones for garlands of fir. */

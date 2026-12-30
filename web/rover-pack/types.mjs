@@ -115,7 +115,12 @@ export function types(host, pack) {
     const point = ([a, b, c]) => new T.V3(a, b, c)
     if (!kind) {
       material.userData.kind ??= stock()
-      return { hinge: point(STOCK.hinge), middle: point(STOCK.middle), pose: car => car, six: c => c }
+      return {
+        hinge: point(STOCK.hinge),
+        middle: point(STOCK.middle),
+        pose: car => car,
+        six: c => c,
+      }
     }
     const m = MOUNTS[kind]
     const uniforms = (material.userData.kind ??= look(m))

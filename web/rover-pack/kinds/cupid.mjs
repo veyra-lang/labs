@@ -25,7 +25,14 @@ export const tub = (b, m, t) => {
   )
   // The forehead: over the face and a hand's width back; the lid begins behind it.
   const brow = [0.514, 0.219, nose(0.514), -0.122, 0.084, 0.008]
-  const at = (dy, d) => [0.514 + dy, 0.219 - d, nose(0.514 + dy) + 0.075 * (dy / 0.0925) ** 3, -0.122, Math.max(0.03, 0.084 - d * 0.4), 0.008]
+  const at = (dy, d) => [
+    0.514 + dy,
+    0.219 - d,
+    nose(0.514 + dy) + 0.075 * (dy / 0.0925) ** 3,
+    -0.122,
+    Math.max(0.03, 0.084 - d * 0.4),
+    0.008,
+  ]
   wall(
     b,
     [
@@ -66,8 +73,11 @@ export const tub = (b, m, t) => {
     { caps: 1 },
   )
   b.box(0, 0.148, -0.309, 0.256, 0.034, 0.026, 0.0125, INK.black, 0.006)
-  for (const s of [-1, 1]) t.front(b, s * m.lamps[0], 0.148, -0.323, 0, () => t.slot(b, 0.066, 0.013))
-  if (b.detail) for (const s of [-1, 1]) t.front(b, s * 0.012, 0.148, -0.322, 0, () => b.disk(0, 0, 0, 0.0055, 0.004, INK.iron, 10))
+  for (const s of [-1, 1])
+    t.front(b, s * m.lamps[0], 0.148, -0.323, 0, () => t.slot(b, 0.066, 0.013))
+  if (b.detail)
+    for (const s of [-1, 1])
+      t.front(b, s * 0.012, 0.148, -0.322, 0, () => b.disk(0, 0, 0, 0.0055, 0.004, INK.iron, 10))
   t.back(b, 0, 0.146, 0.281, 0, () => {
     b.box(0, 0, 0, 0.16, 0.007, 0.034, 0.012, INK.grey, 0.002)
     for (const s of [-1, 1]) t.lens(b, s * 0.05, 0.002, 0, 0.0095)
@@ -118,9 +128,35 @@ export const rim = (b, m, t) => {
   const k = m.wheel.r / 0.103
   const w = m.wheel.w / 0.037
   const n = [16, 30, 44, 60][b.detail]
-  const ring = (rows, ink, caps) => b.lathe(rows.map(([y, r]) => [y * w, r * k]), ink, n, caps)
-  ring([[0.034, 0.0755], [0.0385, 0.0745], [0.0398, 0.071], [0.0402, 0.0445], [0.0392, 0.0432]], INK.shell, 0)
-  ring([[0.0392, 0.0435], [0.0432, 0.0415], [0.0445, 0.036], [0.0448, 0.01]], INK.shell, 2)
+  const ring = (rows, ink, caps) =>
+    b.lathe(
+      rows.map(([y, r]) => [y * w, r * k]),
+      ink,
+      n,
+      caps,
+    )
+  ring(
+    [
+      [0.034, 0.0755],
+      [0.0385, 0.0745],
+      [0.0398, 0.071],
+      [0.0402, 0.0445],
+      [0.0392, 0.0432],
+    ],
+    INK.shell,
+    0,
+  )
+  ring(
+    [
+      [0.0392, 0.0435],
+      [0.0432, 0.0415],
+      [0.0445, 0.036],
+      [0.0448, 0.01],
+    ],
+    INK.shell,
+    2,
+  )
 }
 
-export const leg = (b, m, t) => t.trail(b, m, { from: 0.125, up: -0.02, motor: 0.03, colour: t.INK.black, spring: t.INK.steel })
+export const leg = (b, m, t) =>
+  t.trail(b, m, { from: 0.125, up: -0.02, motor: 0.03, colour: t.INK.black, spring: t.INK.steel })

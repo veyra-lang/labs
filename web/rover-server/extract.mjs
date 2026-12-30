@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+// Take the simulation out of the game page.
+//
+//   node web/rover-server/extract.mjs --from=docs/rover
+//
+// The server must drive exactly the race that the page drives, and the sources
+// of the game are not here. So its circuits, parts and the glue around
+// rally.wasm are cut out of the built page by name and written to game/. Run
+// this after every build of the page that changes a circuit or a part.
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { format } from 'prettier'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+
+// Pieces of the page, in order: [first text, first text after it].
+const GAME = [
+  ['var Wn=(', 'var A3=()=>', 'function us(n,e)'],
+  ['var Rg=[', 'var Zf=120,Rh=480'],
+]
+// The connection of the published page, for the bench that measures it.
+const CLIENT = ['var r1=30', 'var l1=["left"']
+
+/** The text of the simulation in a page. */
+export function cut(html, { client = false } = {}) {
+  const take = (from, ...to) => {
+    const at = html.indexOf(from)
+    const end = Math.min(...to.map(t => html.indexOf(t, at)).filter(k => k > 0))
+    if (at < 0 || !Number.isFinite(end) || html.indexOf(from, at + 1) >= 0)
+      throw Error(`The game changed: cannot cut from "${from}" to "${to[0]}".`)
+    return html.slice(at, end)
+  }
+  const parts = GAME.map(p => take(...p))
+  if (client) parts.push(take(...CLIENT))
+  return parts.join(';')
+}
+
+/** Imports for the parts of the pack that the cut code uses, like RoverPack.winter(). */
+function imports(code) {
+  const names = [...new Set([...code.matchAll(/\bRoverPack\.(\w+)/g)].map(m => m[1]))]
+  if (!names.length) return ''
+  const pack = path.join(here, '../rover-pack')
+  const files = fs.readdirSync(pack).filter(f => f.endsWith('.mjs'))
+  const lines = names.map(name => {
+    const found = files.find(f =>
+      new RegExp(`^export (const|function) ${name}\\b`, 'm').test(
+        fs.readFileSync(path.join(pack, f), 'utf8'),
+      ),
+    )
+    if (!found) throw Error(`The simulation needs RoverPack.${name}, and no file exports it.`)
+    return `import { ${name} } from '../../rover-pack/${found}'\n`
+  })
+  return lines.join('') + `const RoverPack = { ${names.join(', ')} }\n`
+}
+
+/** Names of the pack that the cut code calls, for example `RP.sky`. */
+export const calls = code => [...new Set(code.match(/\bRP\.\w+/g) ?? [])]
+
+const HEAD = `// Cut out of the game page by extract.mjs. Do not edit.
+// Circuits, parts and the glue around rally.wasm, exactly as players run them.
+/* eslint-disable */
+const rt = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+`
+
+export async function module(html, options) {
+  const code = cut(html, options)
+  const extra = options?.client ? ',o1,od,q3,W3' : ''
+  const names = 'Ns,So,hi,Sh,Us,wh,vg,Ga,Wa,pr,ps,Fs,Xf,Ig,Rg' + extra
+  const clock = options?.client
+    ? '{performance,setTimeout,clearTimeout,setInterval,clearInterval,queueMicrotask},'
+    : ''
+  return format(
+    `${HEAD}${imports(code)}export function game(${clock}RP={}){${code};return {${names}}}`,
+    {
+      parser: 'babel',
+      semi: false,
+      singleQuote: true,
+      printWidth: 100,
+      arrowParens: 'avoid',
+      trailingComma: 'all',
+    },
+  )
+}
+
+async function main() {
+  const flag = name =>
+    process.argv.find(a => a.startsWith('--' + name + '='))?.slice(name.length + 3)
+  const from = flag('from')
+  const out = path.resolve(flag('out') ?? path.join(here, 'game'))
+  if (!from || !fs.existsSync(path.join(from, 'index.html'))) {
+    console.error('Pass --from=<folder with index.html and rally.wasm>.')
+    process.exit(1)
+  }
+  const code = await module(fs.readFileSync(path.join(from, 'index.html'), 'utf8'))
+  fs.mkdirSync(out, { recursive: true })
+  fs.writeFileSync(path.join(out, 'sim.mjs'), code)
+  const wasm = fs.readFileSync(path.join(from, 'rally.wasm'))
+  fs.writeFileSync(path.join(out, 'rally.wasm'), wasm)
+  const used = calls(code)
+  if (used.length) console.log('The simulation calls the pack: ' + used.join(', '))
+  console.log(
+    `rover-server: ${(code.length / 1024).toFixed(0)} KB of simulation, rally.wasm ${createHash('sha256').update(wasm).digest('hex').slice(0, 12)} -> ${out}`,
+  )
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main()

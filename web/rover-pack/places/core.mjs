@@ -19,12 +19,12 @@ export const places = [
   [
     'the live race',
     'c=Ns(n,e,a),l=ps(c),h=ps(c),u=new Uint32Array($f)',
-    'c=RP.wrap(Ns(n,e,a),e,PL,!0,r,a.players),l=ps(c),h=ps(c),u=new Uint32Array($f)',
+    'c=RP.wrap(Ns(n,e,a),e,PL,!0,r,a.players,s,i),l=ps(c),h=ps(c),u=new Uint32Array($f)',
   ],
   [
     'the replayed race',
     'R=Ns(n,e,a),E=Array(t.length).fill(null)',
-    'R=RP.wrap(Ns(n,e,a),e,PL,!1,r,a.players),E=Array(t.length).fill(null)',
+    'R=RP.wrap(Ns(n,e,a),e,PL,!1,r,a.players,s,i),E=Array(t.length).fill(null)',
   ],
   [
     'turbo key',
@@ -51,7 +51,7 @@ export const places = [
   [
     'the plan of a race',
     'async function ud(n=Ri,e){if(sc())return;sn||(sn=So(Un));',
-    'async function ud(n=Ri,e){if(sc())return;let PL=RP.plan(n);PL&&PL.track!=null&&(Un=PL.track,sn=So(Un)),sn||(sn=So(Un)),sn.sky=PL&&PL.sky||null;',
+    'async function ud(n=Ri,e){if(sc())return;let PL=RP.plan(n);PL&&PL.track!=null&&(Un=PL.track,sn=PL.road||So(Un)),sn||(sn=So(Un)),sn.sky=PL&&PL.sky||null;',
   ],
   [
     'field, laps and rivals',
@@ -119,7 +119,7 @@ export const places = [
   [
     'music in the sound object',
     'e.configure(l),e.setRace(a,c)',
-    'e.configure(l),e.setRace(a,c),RP.sound(n)',
+    'e.configure(l),e.setRace(a,c),RP.sound(n),RP.weather.sound(n)',
   ],
   ['after the first menu', 'vd.get("campaign")==="1"&&_d("championship"),', 'RP.boot(),'],
   [
@@ -130,7 +130,7 @@ export const places = [
   [
     'build the stage',
     'p=Ym(r,C,i),await at.ready',
-    'p=Ym(r,C,i),RP.mount({scene:r,camera:i,track:g,quality:C,players:de,me:$e,sunDir:at.sunDir,hemi:a}),await at.ready',
+    'p=Ym(r,C,i),RP.mount({scene:r,camera:i,track:g,quality:C,players:de,me:$e,models:d,sunDir:at.sunDir,hemi:a}),await at.ready',
   ],
   ['clear the stage', 'function ce(){ae=null,', 'function ce(){RP.unmount(),ae=null,'],
   [

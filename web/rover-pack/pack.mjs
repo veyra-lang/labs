@@ -110,8 +110,8 @@ export function create(host) {
       skill: 2,
       items: layout(track, { nuts: false }),
       rule,
-      weather: pack.weather?.trial?.(track, sky),
       specs: pack.outfit?.(base, [kit]),
+      weather: pack.weather?.trial?.(track, sky),
     })
     const line = []
     const [car] = race.cars
@@ -156,6 +156,7 @@ export function create(host) {
       rule: p.rule,
       weather: p.weather,
       specs,
+      ...pack.harm?.(track, p),
     })
     if (!alive) return all
     const count = moves()
@@ -182,7 +183,7 @@ export function create(host) {
   }
   function react(event) {
     const now = live?.race.tick / HZ || 0
-    const car = live?.race.cars[0]
+    const car = live?.race.cars[live.me]
     if (event.kind === 'turbo') music?.cue('turbo')
     else if (event.kind === 'launch') {
       music?.cue('launch')
@@ -201,7 +202,9 @@ export function create(host) {
 
   // ---- the running race ----
   pack.begin = race => {
-    live = race.net ? null : race
+    // Races of the first server have no plan: no turbo, nothing to pick up.
+    live = race.net && !race.plan ? null : race
+    if (race.net) race.play?.hear(react)
     pressed = null
     finish = null
     intro = race.countdown > 3.05 ? INTRO : 0
@@ -216,7 +219,7 @@ export function create(host) {
   }
   /** Adds turbo to the input of a frame and judges the start. */
   pack.input = (race, input) => {
-    if (!race.plan || race.net) {
+    if (!race.plan) {
       input.turbo = false
       return input
     }
@@ -238,27 +241,11 @@ export function create(host) {
     }
     return false
   }
-  pack.mood = race => {
-    if (!music) return
-    if (!race || race.results) return music.mood(0, race?.track.region ?? 0)
-    const car = race.race.cars[race.me]
-    if (!car || race.countdown > 0.2) return music.mood(1, race.track.region)
-    const a = race.local?.actual
-    const last = race.laps > 1 && car.lap >= race.laps - 1
-    const close =
-      race.players.length > 1 &&
-      race.race.cars.some((c, i) => i !== race.me && Math.abs(c.progress - car.progress) < 4)
-    music.mood(
-      last || a?.burning?.(race.me) ? 3 : close || car.speed > 7.5 ? 2 : 1,
-      race.track.region,
-    )
-  }
-
   // ---- the stage ----
   pack.mount = stage => {
     fx?.dispose()
     cameras = director(host.T, stage.track)
-    const race = host.race()?.net ? null : live
+    const race = live
     const items = race?.plan
       ? layout(stage.track, { cells: !!race.plan.items?.cells, nuts: !!race.plan.items?.nuts })
       : []
@@ -271,6 +258,7 @@ export function create(host) {
         glow: GLOWS.find(x => x.id === profile.looks.glow),
       },
       sky: stage.track.sky,
+      weather: pack.weather.race && pack.weather.now,
       sunDir: stage.sunDir,
     })
     stage.fx = fx
@@ -308,7 +296,7 @@ export function create(host) {
     const race = host.race()
     const actual = race?.results ? null : race?.local?.actual
     flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready }) || 0 : 0
-    if (flash > 0.7 && wasFlash <= 0.7) music?.cue('thunder')
+    if (flash > 0.7 && wasFlash <= 0.7 && !pack.weather.race) music?.cue('thunder')
     wasFlash = flash
     if (finish && !finish.done) {
       finish.done = true
@@ -522,7 +510,6 @@ export function create(host) {
     music = radio(context, pack.sound.master?.(context) ?? context.destination, () => ({
       muted: host.settings().muted,
       effects: host.settings().effects,
-      music: profile.music,
     }))
     music.apply()
   }
@@ -537,7 +524,6 @@ export function create(host) {
       profile.music = Number(input.value) / 100
       const out = document.getElementById('value-pack-music')
       if (out) out.textContent = input.value
-      music?.apply()
     } else profile[key.slice(5)] = input.checked
     save()
     return true

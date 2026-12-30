@@ -44,7 +44,7 @@ const quadFaces = (a, b, c, d) => [
 // Flat light on the road: underglow, headlights and brake lights.
 const POOL_V = `
 attribute vec3 colour; attribute vec2 shape; varying vec2 st; varying vec3 c; varying vec2 sh;
-void main(){ st=position.xy*2.; c=colour; sh=shape; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position.x,.0,position.y,1.); }`
+void main(){ st=position.xy*2.; c=colour; sh=shape; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position.x,.0,position.y,1.)*step(1e-4,colour.r+colour.g+colour.b); }`
 const POOL_F = `
 varying vec2 st; varying vec3 c; varying vec2 sh;
 void main(){
@@ -136,7 +136,7 @@ const POINTS = 46
 export function scenery(
   T,
   W,
-  { scene, camera, track, quality, players, me, looks, sky, items, sunDir, hemi },
+  { scene, camera, track, quality, players, me, looks, sky, items, sunDir, hemi, weather },
 ) {
   const root = new T.Group()
   root.name = 'Rally pack'
@@ -270,9 +270,15 @@ export function scenery(
     [sparks, 0],
     [paper, 0],
   ])
+  /** Until when something of a set is in the air. */
+  const flying = new Map([
+    [sparks, 0],
+    [paper, 0],
+  ])
   function emit(to, x, y, z, vx, vy, vz, life, size, colour, floor) {
     const k = next.get(to)
     next.set(to, (k + 1) % to.count)
+    flying.set(to, Math.max(flying.get(to), now.value + life))
     const a = to.geometry.attributes
     a.origin.setXYZW(k, x, y, z, now.value)
     a.speed.setXYZW(k, vx, vy, vz, life)
@@ -415,6 +421,7 @@ export function scenery(
 
   let lastBump = 0
   let clock = 0
+  let trailUntil = 0
   const glow = looks?.glow?.color ? rgb(looks.glow.color) : null
 
   return {
@@ -436,6 +443,7 @@ export function scenery(
         for (const side of [0, 1]) {
           const k = i * 2 + side
           // A short ribbon follows each rear wheel while the turbo burns.
+          if (!ribbon[i]) continue
           const path = paths[k]
           const wheel = car.wheels?.[4 + side]
           const p = onCar(car, side ? 0.235 : -0.235, 0.02, -0.3)
@@ -503,10 +511,27 @@ export function scenery(
         pools.setMatrixAt(n * 2 + i, matrix)
         pool.shape.setXY(n * 2 + i, 0, 0)
         const stop = clamp(car.brake || 0) * (dark ? 0.6 : 0.28)
-        pool.colour.setXYZ(n * 2 + i, stop, stop * 0.03, stop * 0.01)
+        // So does the light of the turbo. Under the body it must stay dark.
+        const heat = power[i] * 0.34
+        pool.colour.setXYZ(
+          n * 2 + i,
+          stop + heat,
+          stop * 0.03 + heat * 0.4,
+          stop * 0.01 + heat * 0.08,
+        )
       }
       pools.instanceMatrix.needsUpdate = pool.colour.needsUpdate = pool.shape.needsUpdate = true
-      trailAt.needsUpdate = trailColour.needsUpdate = true
+      // What cannot be seen is not sent and not drawn.
+      if (power[me] > 0 && ribbon[me]) trailUntil = clock + 0.45
+      trailMesh.visible = clock < trailUntil
+      if (trailMesh.visible) {
+        for (const a of [trailAt, trailColour]) {
+          a.clearUpdateRanges()
+          a.addUpdateRange(me * 4 * POINTS * a.itemSize, 4 * POINTS * a.itemSize)
+          a.needsUpdate = true
+        }
+      }
+      for (const [m, until] of flying) m.visible = clock < until
 
       const car = cars[me]
       if (lamp) {
@@ -525,9 +550,9 @@ export function scenery(
       lastBump = car.bump
       let flash = 0
       if (sky === 'storm') {
-        flash = lightning(time)
+        flash = weather ? weather.flash : lightning(time)
         dome.material.uniforms.flash.value = flash
-        if (hemi) hemi.intensity = power0 * (1 + flash * 2.6)
+        if (hemi && !weather) hemi.intensity = power0 * (1 + flash * 2.6)
       }
       return flash
     },

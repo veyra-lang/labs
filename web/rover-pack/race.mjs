@@ -5,6 +5,7 @@
 // lasts. Everything it remembers sits in one Float32Array that travels with
 // the race snapshot, so a replay from any point repeats the race exactly.
 import { tach } from './upgrades.mjs'
+import { underfoot } from './forecast.mjs'
 
 export const HZ = 120
 const DT = 1 / HZ
@@ -26,6 +27,10 @@ export const TURBO = {
   lit: 14, // ticks the kick lasts
 }
 
+// Bags stand in arcs of four. Three bottles of kefir per circuit stand near the
+// edge. In the data a bag is a 'cell' and a kefir is a 'nut': the names are older.
+const BACK = { cell: 6 * HZ, nut: 14 * HZ }
+
 // The turbo of a rover that nobody described. The garage says what each rover
 // has: see upgrades.mjs. Without a turbine `on` is false and nothing burns.
 const STOCK = {
@@ -40,9 +45,6 @@ const STOCK = {
 // short burns win nothing over a long one.
 const KICK = 1.4
 const KICK_TICKS = HZ / 2
-// Bags stand in arcs of four. Three bottles of kefir per circuit stand near the
-// edge. In the data a bag is a 'cell' and a kefir is a 'nut': the names are older.
-const BACK = { cell: 6 * HZ, nut: 14 * HZ }
 const NUTS = 3
 const wrap = (a, b, length) => {
   const d = a - b
@@ -65,7 +67,8 @@ export function layout(track, { cells = true, nuts = true } = {}) {
   // A circuit may say itself where they stand.
   if (track.goods) return track.goods.filter(i => (i.kind === 'nut' ? nuts : cells))
   const items = []
-  const roll = dice(track.id * 7919 + 17)
+  // Circuits of players have a new number after every change: their plan brings the seed.
+  const roll = dice((track.plan?.seed ?? track.id) * 7919 + 17)
   const busy = [
     { s: 0, r: 7 },
     ...(track.boosts ?? []).map(b => ({ s: b.s, r: 3.2 })),
@@ -121,6 +124,8 @@ export function tuned(race, track, options = {}) {
   // What the garage of each rover changes: see upgrades.mjs.
   const specs = race.cars.map((_, i) => options.specs?.[i] ?? null)
   const engine = specs.map(s => ({ ...STOCK, ...s?.turbo }))
+  // Rain, snow and wind: see forecast.mjs.
+  const sky = options.weather && !options.weather.idle ? underfoot(options.weather, race) : null
   const free = Float32Array.from(kit.free)
   const torque = Float32Array.from(kit.torque)
   const n = race.cars.length
@@ -134,6 +139,9 @@ export function tuned(race, track, options = {}) {
   for (let k = 0; k < items.length; k++) state[taken + k] = -1e6
   // Every turbine starts with half a tank.
   for (let i = 0; i < n; i++) if (specs[i]) state[i * FIELD] = engine[i].on ? engine[i].cap / 2 : 0
+  // Things on the road, dents and lost parts: see wreck.mjs.
+  const harm =
+    options.props?.length || options.damage ? options.wreck?.(race, track, options) : null
   const events = []
   let listen = null
   const inputs = Array(n).fill(null)
@@ -162,6 +170,10 @@ export function tuned(race, track, options = {}) {
     state[at] = Math.min(engine[i].cap, state[at] + amount)
   }
 
+  // Whom the bots keep close to: the player of this page. In an online race
+  // every page must drive the same bots, so there it is nobody (-1).
+  const rival = options.rival ?? me
+
   // A bot saves its charge for a straight. Close races stay close: a rover
   // behind the player spends earlier and a rover far ahead saves it.
   function bot(i) {
@@ -169,7 +181,7 @@ export function tuned(race, track, options = {}) {
     if (body.speed[i] < 3 || body.stuck[i] > 0.3 || body.tipped[i]) return false
     const turn = bend(track, body.s[i], 7)
     if (state[field(i, 1)]) return tank > 0.03 && turn < 0.17
-    const gap = body.progress[i] - body.progress[me]
+    const gap = rival < 0 ? 0 : body.progress[i] - body.progress[rival]
     const start = [0.92, 0.72, 0.5][skill] + (gap > 7 ? 0.3 : gap < -6 ? -0.18 : 0)
     return tank > start && turn < 0.085
   }
@@ -291,31 +303,45 @@ export function tuned(race, track, options = {}) {
         kit.free[i] = free[i]
       }
     }
+    sky?.lay(tick)
     for (let i = 0; i < n; i++) down[i] = body.tipped[i]
     const result = race.step(inputs)
     if (turbo) for (let i = 0; i < n; i++) upright(i, down[i])
+    harm?.step(race.tick)
     charge(race.tick)
     if (listen && events.length) for (const e of events.splice(0)) listen(e)
     return result
   }
 
   const extra = state.byteLength
+  const more = harm ? harm.state.byteLength : 0
   return {
     cars: race.cars,
+    data: race.data,
+    base: race,
     inputs: race.inputs,
     items,
+    harm,
+    weather: options.weather ?? null,
     step,
     save() {
       const base = race.save()
-      const all = new Uint8Array(base.length + extra)
+      const all = new Uint8Array(base.length + extra + more)
       all.set(base)
       all.set(new Uint8Array(state.buffer), base.length)
+      if (harm) all.set(new Uint8Array(harm.state.buffer), base.length + extra)
       return all
     },
     load(bytes) {
-      const cut = bytes.length - extra
+      const cut = bytes.length - extra - more
       race.load(bytes.slice(0, cut))
-      new Uint8Array(state.buffer).set(bytes.subarray(cut))
+      new Uint8Array(state.buffer).set(bytes.subarray(cut, cut + extra))
+      if (harm) {
+        new Uint8Array(harm.state.buffer).set(bytes.subarray(cut + extra))
+        harm.touched()
+        harm.struck()
+        harm.events()
+      }
       return this
     },
     get tick() {
