@@ -1,0 +1,431 @@
+// Rover Rally · hard contacts: hull, wheels and walls, rovers and things
+//
+// Every contact pushes two bodies apart along `n`, which points to rover `a`.
+// The other side is the ground (-1) or rover `b`.
+const TOUCHES = 128
+const ROUNDS = 6
+
+// What a rover touched: 1 the ground, 2 a wall, 3 a rover, 4 a thing.
+field contact[TOUCHES] {
+    a: int, b: int, what: int,
+    nx: real, ny: real, nz: real, tx: real, ty: real, tz: real, qx: real, qy: real, qz: real,
+    rx: real, ry: real, rz: real, ox: real, oy: real, oz: real, // arms on a and on b
+    vx: real, vy: real, vz: real, // speed of the ground side
+    push: real, mass: real, massT: real, massQ: real, rub: real,
+    jn: real, jt: real, jq: real, closing: real, slide: real
+}
+state touches = 0
+
+// How easily a point moves along `n`.
+fn ease(c: int, r: V3, n: V3) -> real {
+    let k = cross(r, n)
+    let p = dot(k, right(c))
+    let q = dot(k, over(c))
+    let s = dot(k, back(c))
+    return axes[c].im + p * p * axes[c].ix + q * q * axes[c].iy + s * s * axes[c].iz
+}
+
+fn touch(a: int, b: int, what: int, r: V3, n: V3, depth: real, rub: real, bounce: real, v: V3) {
+    if touches >= TOUCHES {
+        return
+    }
+    let i = touches
+    touches += 1
+    contact[i].a = a
+    contact[i].b = b
+    contact[i].what = what
+    contact[i].nx = n.x
+    contact[i].ny = n.y
+    contact[i].nz = n.z
+    contact[i].rx = r.x
+    contact[i].ry = r.y
+    contact[i].rz = r.z
+    contact[i].vx = v.x
+    contact[i].vy = v.y
+    contact[i].vz = v.z
+    contact[i].rub = rub
+    contact[i].jn = 0.0
+    contact[i].jt = 0.0
+    contact[i].jq = 0.0
+    var w = sub(moving(a, r), v)
+    var o = V3(x: 0.0, y: 0.0, z: 0.0)
+    if b >= 0 {
+        o = sub(add(centre(a), r), centre(b))
+        w = sub(w, moving(b, o))
+    }
+    contact[i].ox = o.x
+    contact[i].oy = o.y
+    contact[i].oz = o.z
+    let closing = -dot(w, n)
+    var t = more(w, n, closing)
+    let slide = size(t)
+    if slide > .0001 {
+        t = scale(t, 1.0 / slide)
+    } else {
+        t = unit(cross(n, abs(n.x) < .7 ? V3(x: 1.0, y: 0.0, z: 0.0) : V3(x: 0.0, y: 0.0, z: 1.0)))
+    }
+    let q = cross(n, t)
+    contact[i].tx = t.x
+    contact[i].ty = t.y
+    contact[i].tz = t.z
+    contact[i].qx = q.x
+    contact[i].qy = q.y
+    contact[i].qz = q.z
+    contact[i].closing = closing
+    contact[i].slide = slide
+    contact[i].push = max(bounce * max(0.0, closing - .5), min(.5, max(0.0, depth - .003) * 28.0))
+    var e = ease(a, r, n)
+    var et = ease(a, r, t)
+    var eq = ease(a, r, q)
+    if b >= 0 {
+        e += ease(b, o, n)
+        et += ease(b, o, t)
+        eq += ease(b, o, q)
+    }
+    contact[i].mass = 1.0 / e
+    contact[i].massT = 1.0 / et
+    contact[i].massQ = 1.0 / eq
+}
+
+fn solve() {
+    repeat ROUNDS {
+        for i in 0..touches {
+            let a = contact[i].a
+            let b = contact[i].b
+            let r = V3(x: contact[i].rx, y: contact[i].ry, z: contact[i].rz)
+            let o = V3(x: contact[i].ox, y: contact[i].oy, z: contact[i].oz)
+            let n = V3(x: contact[i].nx, y: contact[i].ny, z: contact[i].nz)
+            let floor_ = V3(x: contact[i].vx, y: contact[i].vy, z: contact[i].vz)
+            var w = sub(moving(a, r), floor_)
+            if b >= 0 {
+                w = sub(w, moving(b, o))
+            }
+            let was = contact[i].jn
+            let now = max(0.0, was + (contact[i].push - dot(w, n)) * contact[i].mass)
+            contact[i].jn = now
+            var j = scale(n, now - was)
+            if contact[i].rub > 0.0 {
+                let t = V3(x: contact[i].tx, y: contact[i].ty, z: contact[i].tz)
+                let q = V3(x: contact[i].qx, y: contact[i].qy, z: contact[i].qz)
+                let most = contact[i].rub * now
+                var jt = contact[i].jt - dot(w, t) * contact[i].massT
+                var jq = contact[i].jq - dot(w, q) * contact[i].massQ
+                let all = sqrt(jt * jt + jq * jq)
+                if all > most {
+                    let cut = most / max(all, .000001)
+                    jt *= cut
+                    jq *= cut
+                }
+                j = more(more(j, t, jt - contact[i].jt), q, jq - contact[i].jq)
+                contact[i].jt = jt
+                contact[i].jq = jq
+            }
+            kick(a, r, j)
+            if b >= 0 {
+                kick(b, o, scale(j, -1.0))
+            }
+        }
+    }
+}
+
+// Remember the strongest knock of a rover with each thing.
+fn note(c: int, other: int, what: int, at: V3, n: V3, speed: real, slide: real, power: real) {
+    var i = 0
+    while i < knocks {
+        if knock[i].rover == c && knock[i].other == other && knock[i].what == what {
+            break
+        }
+        i += 1
+    }
+    if i == knocks {
+        if knocks >= KNOCKS {
+            return
+        }
+        knocks += 1
+        knock[i].speed = -1.0
+        knock[i].power = 0.0
+        knock[i].slide = 0.0
+        knock[i].rover = c
+        knock[i].other = other
+        knock[i].what = what
+    }
+    knock[i].power = max(knock[i].power, power)
+    if speed <= knock[i].speed {
+        return
+    }
+    knock[i].speed = speed
+    knock[i].slide = slide
+    let r = sub(at, V3(x: body[c].gx, y: body[c].gy, z: body[c].gz))
+    knock[i].x = dot(r, right(c))
+    knock[i].y = dot(r, over(c)) + HEAVY
+    knock[i].z = dot(r, back(c))
+    knock[i].nx = dot(n, right(c))
+    knock[i].ny = dot(n, over(c))
+    knock[i].nz = dot(n, back(c))
+}
+
+fn listen() {
+    for i in 0..touches {
+        let power = contact[i].jn
+        if power <= 0.0 {
+            continue
+        }
+        let a = contact[i].a
+        let b = contact[i].b
+        let n = V3(x: contact[i].nx, y: contact[i].ny, z: contact[i].nz)
+        let at = add(centre(a), V3(x: contact[i].rx, y: contact[i].ry, z: contact[i].rz))
+        let speed = max(0.0, contact[i].closing)
+        let hard = power * axes[a].im
+        note(a, b, contact[i].what, at, n, speed, contact[i].slide, hard)
+        strike(a, contact[i].what, speed, hard, n)
+        if b >= 0 {
+            let hard2 = power * axes[b].im
+            note(b, a, contact[i].what, at, scale(n, -1.0), speed, contact[i].slide, hard2)
+            strike(b, contact[i].what, speed, hard2, scale(n, -1.0))
+        }
+    }
+}
+
+// What a knock does to the driver: the lid jumps, the motors lose the way.
+fn strike(c: int, what: int, speed: real, hard: real, n: V3) {
+    let save = 1.0 - .13 * min(2.0, kit[c].plate)
+    if hard > frame[c].hit {
+        frame[c].hit = hard * save
+        frame[c].side = dot(n, right(c))
+    }
+    if what > 1 {
+        body[c].bump = max(body[c].bump, sat((hard * save - .4) * .2))
+        if hard > .8 {
+            body[c].daze = max(body[c].daze, min(.42, hard * .13))
+        }
+    }
+}
+
+// ---- the hull -------------------------------------------------------------
+
+buffer HX: real[] = [-.165, .165, -.165, .165, -.19, .19, -.19, .19, 0.0, 0.0, 0.0]
+buffer HY: real[] = [.215, .215, .215, .215, .565, .565, .565, .565, .715, .19, .19]
+buffer HZ_: real[] = [-.32, -.32, .33, .33, -.33, -.33, .35, .35, -.245, -.14, .14]
+buffer HR: real[] = [.045, .045, .045, .045, .043, .043, .043, .043, .05, .03, .03]
+buffer SKID: real[] = [.42, .42, .40, .46, .40, .22, .10, .32, .42]
+
+fn hull(c: int) {
+    let at = centre(c)
+    // A rover on its wheels over smooth ground has nothing to check.
+    if body[c].upright > .93 && at.y - HEAVY - axes[c].top > -.06 {
+        return
+    }
+    if at.y - .75 > axes[c].top + .6 {
+        return
+    }
+    for i in 0..11 {
+        let r = arm(c, HX[i], HY[i], HZ_[i])
+        let p = add(at, r)
+        if p.y - HR[i] > axes[c].top + .7 {
+            continue
+        }
+        locate(p.x, p.z, body[c].s, 1)
+        land(roadS, roadD)
+        let n = normal()
+        let gap = (p.y - height) * n.y - HR[i]
+        if gap < 0.0 {
+            touch(c, -1, 1, more(r, n, -HR[i]), n, min(-gap, .2), SKID[surface], .12,
+                V3(x: outer[c].bx, y: 0.0, z: outer[c].bz))
+        }
+    }
+}
+
+buffer WX: real[] = [-.225, .225, -.225, .225, -.187, .187, -.187, .187]
+buffer WY: real[] = [.13, .13, .13, .13, .56, .56, .56, .56]
+buffer WZ: real[] = [-.343, -.343, .343, .343, -.343, -.343, .343, .343]
+
+// The two edges of the road.
+fn walls(c: int) {
+    frame(body[c].s)
+    let limit = beyond == 1 ? min(wide, open) : wide
+    if abs(body[c].d) + .62 < limit {
+        return
+    }
+    let at = centre(c)
+    for i in 0..8 {
+        let r = arm(c, WX[i], WY[i], WZ[i])
+        let p = add(at, r)
+        locate(p.x, p.z, body[c].s, 1)
+        let edge = beyond == 1 ? min(wide, open) : wide
+        let side = sign(roadD)
+        let gap = edge - abs(roadD) - .048
+        if gap >= 0.0 || gap < -.8 {
+            continue
+        }
+        let d = roadD
+        let n = V3(x: -rightX * side, y: 0.0, z: -rightZ * side)
+        land(roadS, side * edge)
+        if p.y > height + wallTop {
+            continue
+        }
+        let soft = route[min(int(roadS * inverse), nodes - 1)].soft
+        touch(c, -1, 2, more(r, n, -.048), n, -gap, soft != 0 ? .3 : .16, soft != 0 ? .05 : .22,
+            V3(x: 0.0, y: 0.0, z: 0.0))
+    }
+}
+
+// ---- rovers and boxes -----------------------------------------------------
+
+// A rover is a box with round edges: 16 balls against the box of the other.
+const RX = .163
+const RZ = .28
+const RR = .11
+const LOW = .155
+const HIGH = .50
+
+// The four deepest balls of `a` in the box of `b`, spread over its corners.
+buffer deepest: real[4]
+buffer bx_: real[4]
+buffer by_: real[4]
+buffer bz_: real[4]
+buffer nx_: real[4]
+buffer ny_: real[4]
+buffer nz_: real[4]
+
+fn balls(a: int, b: int, swap_: bool) {
+    let gap = sub(centre(a), centre(b))
+    let ra = right(b)
+    let ua = over(b)
+    let ba = back(b)
+    for i in 0..4 {
+        deepest[i] = 0.0
+    }
+    for i in 0..16 {
+        let x = (i & 1) == 0 ? -RX : RX
+        let y = (i & 2) == 0 ? LOW : HIGH
+        let row = i / 4
+        let z = (real(row) - 1.5) * RZ / 1.5
+        let r = arm(a, x, y, z)
+        let p = add(gap, r)
+        // In the frame of b.
+        let lx = dot(p, ra)
+        let ly = dot(p, ua) + HEAVY
+        let lz = dot(p, ba)
+        let cx = clamp(lx, -RX, RX)
+        let cy = clamp(ly, LOW, HIGH)
+        let cz = clamp(lz, -RZ, RZ)
+        let ex = lx - cx
+        let ey = ly - cy
+        let ez = lz - cz
+        let q = ex * ex + ey * ey + ez * ez
+        if q >= 4.0 * RR * RR {
+            continue
+        }
+        var n = V3(x: 0.0, y: 1.0, z: 0.0)
+        var deep = 0.0
+        if q > .000001 {
+            let len = sqrt(q)
+            deep = 2.0 * RR - len
+            n = scale(add(add(scale(ra, ex), scale(ua, ey)), scale(ba, ez)), 1.0 / len)
+        } else {
+            // One centre inside the other: leave by the nearer side.
+            let sx = RX - abs(lx)
+            let sz = RZ - abs(lz)
+            deep = 2.0 * RR + min(sx, sz)
+            n = sx < sz ? scale(ra, sign(lx)) : scale(ba, sign(lz))
+        }
+        let slot = (y > .3 ? 1 : 0) + (row > 1 ? 2 : 0)
+        if deep > deepest[slot] {
+            deepest[slot] = deep
+            let at = more(r, n, -RR + deep * .5)
+            bx_[slot] = at.x
+            by_[slot] = at.y
+            bz_[slot] = at.z
+            nx_[slot] = n.x
+            ny_[slot] = n.y
+            nz_[slot] = n.z
+        }
+    }
+    for i in 0..4 {
+        if deepest[i] > 0.0 {
+            touch(a, b, 3, V3(x: bx_[i], y: by_[i], z: bz_[i]),
+                V3(x: nx_[i], y: ny_[i], z: nz_[i]), deepest[i], .22, .18,
+                V3(x: 0.0, y: 0.0, z: 0.0))
+        }
+    }
+}
+
+fn ghost(c: int) -> bool = body[c].out != 0 || body[c].finished > 0.0 || body[c].hop > 0.0
+
+fn meet() {
+    for a in 0..fleet {
+        if ghost(a) {
+            continue
+        }
+        for b in a + 1..fleet {
+            if ghost(b) {
+                continue
+            }
+            let gap = sub(centre(a), centre(b))
+            if dot(gap, gap) > 1.0 {
+                continue
+            }
+            balls(a, b, false)
+            balls(b, a, true)
+        }
+    }
+}
+
+// Boxes on the road, given by the circuit.
+fn things(c: int) {
+    let at = centre(c)
+    for i in 0..solids {
+        let x = at.x - solid[i].x
+        let z = at.z - solid[i].z
+        let far = solid[i].hx + solid[i].hz + .75
+        if x * x + z * z > far * far {
+            continue
+        }
+        if at.y - .6 > solid[i].y1 || at.y + .7 < solid[i].y0 {
+            continue
+        }
+        let cs = cosine(solid[i].yaw)
+        let sn = sine(solid[i].yaw)
+        for k in 0..16 {
+            let row = k / 4
+            let r = arm(c, (k & 1) == 0 ? -RX : RX, (k & 2) == 0 ? LOW : HIGH,
+                (real(row) - 1.5) * RZ / 1.5)
+            let px = x + r.x
+            let pz = z + r.z
+            let py = at.y + r.y
+            // The box looks along its yaw: right is (cos, sin), ahead is (sin, -cos).
+            let lx = px * cs + pz * sn
+            let lz = -px * sn + pz * cs
+            let ex = lx - clamp(lx, -solid[i].hx, solid[i].hx)
+            let ez = lz - clamp(lz, -solid[i].hz, solid[i].hz)
+            let ey = py - clamp(py, solid[i].y0, solid[i].y1)
+            let q = ex * ex + ey * ey + ez * ez
+            if q >= RR * RR {
+                continue
+            }
+            var n = V3(x: 0.0, y: 1.0, z: 0.0)
+            var deep = 0.0
+            if q > .000001 {
+                let len = sqrt(q)
+                deep = RR - len
+                n = V3(x: (ex * cs - ez * sn) / len, y: ey / len, z: (ex * sn + ez * cs) / len)
+            } else {
+                let sx = solid[i].hx - abs(lx)
+                let sz = solid[i].hz - abs(lz)
+                let sy = solid[i].y1 - py
+                if sy < sx && sy < sz {
+                    deep = RR + sy
+                } else if sx < sz {
+                    deep = RR + sx
+                    n = V3(x: cs * sign(lx), y: 0.0, z: sn * sign(lx))
+                } else {
+                    deep = RR + sz
+                    n = V3(x: -sn * sign(lz), y: 0.0, z: cs * sign(lz))
+                }
+            }
+            touch(c, -1, 4, more(r, n, -RR), n, min(deep, .25), .2, .2,
+                V3(x: solid[i].vx, y: 0.0, z: solid[i].vz))
+        }
+        // Wheels roll over the top of a low box.
+    }
+}
