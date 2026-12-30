@@ -9,6 +9,8 @@ import { connect, roomCode } from './network.mjs'
 import { effects } from './audio.mjs'
 import { orders } from './orders.mjs'
 import { orderBook, ringTick } from './order-book.mjs'
+import { nightPlan, dailyMarks, finishNight } from './dusk.mjs'
+import { dailyWaves } from './shifts.mjs'
 const $ = id => document.getElementById(id)
 const root = $('ui'),
   overlay = $('overlay'),
@@ -177,6 +179,7 @@ async function main() {
     c.net?.close()
     c.net = c.netInfo = null
     c.session = null
+    c.night = null
     c.code = ''
     netRound = -1
     motion.reset()
@@ -263,7 +266,58 @@ async function main() {
     guide.update(frameTime)
     canvas.focus({ preventScroll: true })
   }
-  function end() {
+  // After dark. A daily run ends when its last wave is cleared.
+  async function goNight(plan) {
+    setPhase('loading')
+    showPanel('')
+    pad.clear()
+    c.session = null
+    c.me = 0
+    c.met = null
+    c.night = plan
+    if (plan.mode === 'daily') plan.marks ??= dailyMarks(vm, plan)
+    plan.waves = dailyWaves
+    plan.lit = 0
+    plan.rest = 0
+    e.startNight(plan.map, plan.seed, 1, o.skin, o.gun)
+    pad.request()
+    seq = acc = 0
+    events = s.sequence
+    root.innerHTML = ''
+    if (!(await setWorld())) return
+    align()
+    setPhase('play')
+    guide = hud(root, c)
+    frameTime = performance.now()
+    guide.update(frameTime)
+    canvas.focus({ preventScroll: true })
+  }
+  function nightStep(dt) {
+    const plan = c.night
+    if (s.nightPhase !== 1 || c.panel) return
+    plan.rest += dt
+    if (plan.rest < 1.3) return
+    plan.rest = 0
+    if (s.glowing === 3) globalThis.veyraPassport?.report('feat', { id: 'fullglow' })
+    if (s.night === 6) globalThis.veyraPassport?.report('feat', { id: 'sixwaves' })
+    if (plan.mode === 'daily' && s.night >= dailyWaves) {
+      end(true)
+      return
+    }
+    showPanel('syrup')
+    pad.release()
+  }
+  function end(won = false) {
+    if (c.night) {
+      e.settle(0)
+      c.night.result = finishNight(vm, c.night)
+      Object.assign(c.night.result, { won, lit: c.night.lit / Math.max(1, s.clock) })
+      write()
+      setPhase('result')
+      showPanel('result')
+      pad.release()
+      return
+    }
     if (c.session) {
       if (!c.session.watch && s.result === 0) {
         try {
@@ -353,6 +407,7 @@ async function main() {
     })
   }
   function closePanel() {
+    if (c.panel === 'syrup') return
     if (c.phase === 'result') {
       if (c.session && c.panel === 'orders') showPanel('result')
       return
@@ -412,6 +467,23 @@ async function main() {
         o.boss = 1
         go().catch(error)
       }
+      return
+    }
+    if (name === 'night' || name === 'nightly') {
+      if (c.net) return
+      goNight(nightPlan(name === 'night' ? 'rush' : 'daily', { map: o.map })).catch(error)
+      return
+    }
+    if (/^syrup-[0-2]$/.test(name)) {
+      if (c.panel !== 'syrup' || !e.takeSyrup(+name.at(-1))) return
+      showPanel('')
+      pad.request()
+      canvas.focus({ preventScroll: true })
+      return
+    }
+    if (name === 'restart' && c.night) {
+      const { mode, day, map } = c.night
+      goNight(nightPlan(mode, { day, map })).catch(error)
       return
     }
     if (name === 'play' || name === 'restart') {
@@ -549,6 +621,8 @@ async function main() {
   })
   document.addEventListener('keydown', ev => {
     if (ev.code === 'Enter' && ev.target.id === 'roomInput') action('join')
+    if (c.panel === 'syrup' && /^(Digit|Numpad)[123]$/.test(ev.code))
+      action('syrup-' + (ev.code.at(-1) - 1))
   })
   document.addEventListener('pointerdown', ev => {
     if (
@@ -624,14 +698,16 @@ async function main() {
         while (acc >= 1 / 60) {
           e.tick()
           acc -= 1 / 60
+          if (c.night) c.night.lit += s.glowing
         }
+        if (c.night) nightStep(dt)
       }
       events = Math.max(events, s.sequence - a.event.id.length)
       while (events < s.sequence) {
         const i = ++events % a.event.id.length
         view.effect(i, me, o.reduced)
         guide.event(i)
-        sound.event(a.event, i, me)
+        sound.event(a.event, i, me, a.player.chain[me])
       }
       view.draw(now, {
         me,
@@ -640,7 +716,7 @@ async function main() {
         motion: c.net ? motion.sample(now, me, input) : null,
       })
       guide.update(now)
-      if (s.result !== -2) end()
+      if (s.result !== -2 && c.phase === 'play') end()
     }
     if (c.panel === 'settings') {
       const size = $('renderSize')
@@ -655,6 +731,14 @@ async function main() {
   if (__RIOT_INSPECT__) window.riot = { c, vm, view, action, go, canvas }
   requestAnimationFrame(frame)
   if (qp.get('campaign') === '1' && !qp.has('room')) await go(false, tickets().unlocked())
+  else if (qp.has('rush') || qp.has('daily'))
+    await goNight(
+      nightPlan(qp.has('daily') ? 'daily' : 'rush', {
+        day: Number(qp.get('day')),
+        seed: Number(qp.get('seed')),
+        map: qp.has('map') ? o.map : -1,
+      }),
+    )
   else if (qp.get('play') === '1') await go()
   else if (qp.has('room')) {
     showPanel('rooms')

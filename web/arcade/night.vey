@@ -1,0 +1,888 @@
+// After dark. The power is out and flat soda walks the streets. One player
+// keeps three neon signs lit. A popped fizzler bursts and can pop the next.
+// The motor, the blasters and the route search are those of a normal match.
+const NIGHT = 8
+const FIZZLER = 0
+const CHOMPER = 1
+const CORKER = 2
+const GOLDEN = 3
+const KEG = 4
+const SIGNS = 3
+const BURSTS = 16
+const CORKS = 24
+const GAS = 3600
+const SYRUPS = 9
+
+rng gloom = 511
+
+state nightBase = 0
+state night = 0
+// 0 fight, 1 pick a syrup, 2 over.
+state nightPhase = 0
+state coming = 0
+state served = 0
+state nextGuest = 0
+state takings = 0
+state relay = 0
+state relayAt = 0
+state topRelay = 0
+state spares = 0
+state glowing = 0
+state slamX = .0
+state slamY = .0
+state slamZ = .0
+state slamAge = 0
+
+field guest[ACTORS] {
+    kind: int, fuse: int, full: int, sees: bool,
+    rest: int, lost: int, jolt: int, age: int,
+}
+field neon[SIGNS] { gas: int, lit: bool, bitten: int }
+field spark[BURSTS] {
+    x: real, y: real, z: real, size: real, power: int, wait: int, own: bool,
+}
+field cork[CORKS] {
+    x: real, y: real, z: real, vx: real, vy: real, vz: real, age: int,
+}
+
+buffer syrup: int[SYRUPS]
+buffer tray: int[3]
+buffer guests: int[64]
+
+pub fn afterDark() -> bool = mode == NIGHT
+
+// A guest has its own silhouette. Players keep the common one.
+pub fn tall(i: int) -> real {
+    if mode != NIGHT || i == 0 {
+        return height(i)
+    }
+    return match guest[i].kind { 1 => 1.9, 2 => 1.8, 4 => 3.1, _ => 1.2 }
+}
+
+fn wide(i: int) -> real {
+    if mode != NIGHT || i == 0 {
+        return .205
+    }
+    return match guest[i].kind { 1 => .62, 4 => 1.7, _ => .3 }
+}
+
+fn pace(i: int) -> real {
+    if mode != NIGHT {
+        return 1.0
+    }
+    if i == 0 {
+        return 1.0 + .09 * real(syrup[2])
+    }
+    let speed = match guest[i].kind {
+        0 => min(7.2, 4.5 + .22 * real(night)),
+        1 => min(3.6, 2.6 + .07 * real(night)),
+        2 => 4.3,
+        3 => 7.3,
+        _ => 2.9
+    }
+    // With every sign dark the street belongs to them.
+    return speed / 6.006 * (glowing == 0 ? 1.18 : 1.0)
+}
+
+pub fn worth(kind: int) -> int = match kind {
+    0 => 10, 1 => 30, 2 => 20, 3 => 60, _ => 200
+}
+
+pub fn glass() -> int = 20 + 25 * syrup[5]
+
+pub fn guestsTonight(n: int) -> int = min(48, 5 + 2 * n)
+
+fn guestHealth(kind: int) -> int = match kind {
+    0 => 30, 1 => 115, 2 => 42, 3 => 50, _ => 620
+} * (100 + 9 * (night - 1)) / 100
+
+// The list of a wave depends on the date and its number, never on play.
+pub fn listNight(n: int) {
+    night = clamp(n, 1, 60)
+    writeGuests()
+}
+
+fn writeGuests() {
+    gloom.seed(nightBase ^ (night * 7919))
+    served = 0
+    coming = guestsTonight(night)
+    for k in 0..coming {
+        let roll = gloom.int(0, 100)
+        guests[k] = night > 2 && roll < min(26, 9 + night * 2) ? CHOMPER :
+        night > 1 && roll > 100 - min(30, 12 + night * 2) ? CORKER : FIZZLER
+    }
+    if night > 1 && gloom.int(0, 100) < 65 {
+        guests[gloom.int(2, coming)] = GOLDEN
+    }
+    if night == 3 {
+        guests[2] = CHOMPER
+    }
+    if night % 5 == 0 {
+        guests[1] = KEG
+    }
+    nextGuest = 90
+}
+
+pub fn startNight(map: int, number: int, first: int, skin: int, gun: int) -> bool {
+    guard map >= 0 && map < 4 && first >= 1 && first <= 40 else {
+        return false
+    }
+    if !begin(map, TEAMS, 1, ACTORS, 480, number) {
+        return false
+    }
+    mode = NIGHT
+    nightBase = number
+    night = first
+    nightPhase = 0
+    takings = 0
+    relay = 0
+    relayAt = 0
+    topRelay = 0
+    spares = 0
+    slamAge = 0
+    for i in 1..ACTORS {
+        player[i].alive = false
+        player[i].respawn = -1
+        player[i].team = 1
+        guest[i].age = 0
+    }
+    if !seat(0, true, skin, gun) {
+        return false
+    }
+    player[0].team = 0
+    for k in 0..SYRUPS {
+        syrup[k] = 0
+    }
+    for k in 0..BURSTS {
+        spark[k].wait = 0
+    }
+    for k in 0..CORKS {
+        cork[k].age = 0
+    }
+    // The nearest sign still has a little gas.
+    var near = 0
+    var best = 99999.0
+    for k in 0..SIGNS {
+        neon[k].gas = 0
+        neon[k].lit = false
+        neon[k].bitten = 0
+        let d = dist2(player[0].x, player[0].z, site[k + 2].x, site[k + 2].z)
+        if d < best {
+            best = d
+            near = k
+        }
+    }
+    neon[near].gas = GAS
+    neon[near].lit = true
+    glowing = 1
+    writeGuests()
+    return true
+}
+
+// A guest arrives out of sight and never next to the player.
+fn arrive(i: int, kind: int) {
+    var pick = -1
+    var best = -99999.0
+    for s in 0..spawnCount {
+        if !fits(spawn[s].x, spawn[s].y, spawn[s].z, STAND, .46) {
+            continue
+        }
+        let d = sqrt(dist2(spawn[s].x, spawn[s].z, player[0].x, player[0].z))
+        var value = brain.real() * 40.0 - max(.0, 13.0 - d) * 30.0 - max(.0, d - 30.0)
+        if d < 26.0 && visible(player[0].x, eye(0), player[0].z,
+            spawn[s].x, spawn[s].y + 1.0, spawn[s].z) {
+            value -= 25.0
+        }
+        if value > best {
+            best = value
+            pick = s
+        }
+    }
+    if pick < 0 {
+        return
+    }
+    player[i].x = spawn[pick].x
+    player[i].y = spawn[pick].y
+    player[i].z = spawn[pick].z
+    if fits(player[i].x, player[i].y, player[i].z, STAND, .46) {
+        player[i].y = max(support, player[i].y)
+    }
+    player[i].vx = .0
+    player[i].vy = .0
+    player[i].vz = .0
+    player[i].yaw = atan2(player[0].x - player[i].x, player[i].z - player[0].z)
+    player[i].alive = true
+    player[i].protection = 0
+    player[i].ground = true
+    player[i].low = false
+    player[i].haste = 0
+    player[i].dashTime = 0
+    player[i].lift = 0
+    player[i].hurt = 0
+    player[i].sport += 1
+    controls[i].yaw = player[i].yaw
+    controls[i].forward = .0
+    controls[i].side = .0
+    controls[i].keys = 0
+    controls[i].previous = 0
+    bot[i].nextLook = clock
+    bot[i].nextPath = clock
+    bot[i].stuck = 0
+    bot[i].measured = clock + 16
+    bot[i].via = -1
+    if guest[i].kind != kind || guest[i].lost == 0 {
+        guest[i].full = guestHealth(kind)
+        player[i].hp = guest[i].full
+        guest[i].age = 0
+        guest[i].rest = 90
+    }
+    guest[i].kind = kind
+    guest[i].lost = 0
+    guest[i].fuse = 0
+    guest[i].jolt = 0
+    guest[i].sees = false
+}
+
+fn arrivals() {
+    if coming == 0 {
+        return
+    }
+    nextGuest -= 1
+    if nextGuest > 0 {
+        return
+    }
+    var live = 0
+    var slot = -1
+    for i in 1..ACTORS {
+        if player[i].alive {
+            live += 1
+        } else if slot < 0 {
+            slot = i
+        }
+    }
+    if slot < 0 || live >= min(ACTORS - 1, 3 + night) {
+        nextGuest = 12
+        return
+    }
+    guest[slot].lost = 0
+    arrive(slot, guests[served])
+    served += 1
+    coming -= 1
+    nextGuest = max(18, 84 - night * 6)
+}
+
+fn addSpark(x: real, y: real, z: real, size: real, power: int, wait: int, own: bool) {
+    for k in 0..BURSTS {
+        if spark[k].wait == 0 {
+            spark[k].x = x
+            spark[k].y = y
+            spark[k].z = z
+            spark[k].size = size
+            spark[k].power = power
+            spark[k].wait = wait
+            spark[k].own = own
+            return
+        }
+    }
+}
+
+// Damage to the player. A spare bottle turns the last hit into a burst.
+fn sting(from: int, value: int) {
+    if !player[0].alive || player[0].protection > 0 || value <= 0 {
+        return
+    }
+    let shield = min(value, player[0].shield)
+    player[0].shield -= shield
+    player[0].hp -= value - shield
+    player[0].hurt = 27
+    player[0].invader = from
+    player[0].hitAge = 0
+    sign(2, 0, from, value)
+    if player[0].hp > 0 {
+        return
+    }
+    if spares > 0 {
+        spares -= 1
+        player[0].hp = 60
+        player[0].protection = 150
+        addSpark(player[0].x, player[0].y + .8, player[0].z, 7.0, 120, 1, true)
+        sign(27, 0, 0, spares)
+        return
+    }
+    player[0].hp = 0
+    player[0].alive = false
+    player[0].falls += 1
+    result = 1
+    nightPhase = 2
+}
+
+fn popGuest(j: int) {
+    let kind = guest[j].kind
+    player[j].hp = 0
+    player[j].alive = false
+    player[0].pops += 1
+    relay = clock - relayAt < 100 ? relay + 1 : 1
+    relayAt = clock
+    topRelay = max(topRelay, relay)
+    player[0].chain = relay
+    player[0].best = topRelay
+    let value = (worth(kind) + 5 * min(relay - 1, 12)) * (1 + glowing)
+    takings += value
+    sign(20, j, kind, value)
+    player[0].hp = min(100, player[0].hp + 3 * syrup[6])
+    let wideness = 1.0 + .18 * real(syrup[4])
+    let strong = 48 + 14 * syrup[4]
+    if kind == FIZZLER {
+        addSpark(player[j].x, player[j].y + .6,
+            player[j].z, 3.0 * wideness, strong, 8, true)
+    }
+    if kind == KEG {
+        addSpark(player[j].x, player[j].y + 1.2,
+            player[j].z, 7.0 * wideness, 150, 8, true)
+        player[0].hp = 100
+    }
+    if kind == GOLDEN {
+        player[0].hp = min(100, player[0].hp + 30)
+        for k in 0..SIGNS {
+            light(k)
+        }
+    }
+}
+
+// A chomper carries a steel plate in front. A can or a burst goes past it.
+pub fn plated(j: int) -> bool {
+    if guest[j].kind != CHOMPER {
+        return false
+    }
+    let want = atan2(player[0].x - player[j].x, player[j].z - player[0].z)
+    return abs(wrap(want - player[j].yaw)) < 1.05
+}
+
+fn serveHit(i: int, j: int, value: int, gun: int, crit: bool) {
+    if i > 0 {
+        sting(i, value)
+        return
+    }
+    if !player[j].alive {
+        return
+    }
+    var n = value * (100 + 20 * syrup[0]) / 100
+    if crit {
+        n += n * 2 / 3
+    }
+    let thrown = gun == CAN || gun >= RACK
+    if !thrown && plated(j) {
+        n = max(1, n / 6)
+        sign(26, j, 0, n)
+    } else if crit {
+        player[0].sweet += 1
+    }
+    player[j].hp -= n
+    player[j].hurt = 8
+    guest[j].jolt = 100
+    player[0].tagged = crit ? 18 : 11
+    player[0].damage += n
+    if gun == SYPHON {
+        player[0].hp = min(100, player[0].hp + 1)
+    }
+    sign(2, j, 0, n)
+    if player[j].hp <= 0 {
+        popGuest(j)
+    }
+}
+
+fn explode(k: int) {
+    let x = spark[k].x
+    let y = spark[k].y
+    let z = spark[k].z
+    let size = spark[k].size
+    announce(4, 0, -1, 6, x, y, z, size, .0, .0)
+    for j in 0..ACTORS {
+        if !player[j].alive {
+            continue
+        }
+        let dy = player[j].y + tall(j) * .5 - y
+        let d = sqrt(dist2(player[j].x, player[j].z, x, z) + dy * dy)
+        if d >= size {
+            continue
+        }
+        let part = .45 + .55 * (1.0 - d / size)
+        let n = int(real(spark[k].power) * part)
+        if j == 0 {
+            if !spark[k].own {
+                player[0].vy = max(player[0].vy, 3.0)
+                sting(1, n)
+            }
+        } else {
+            serveHit(0, j, n, RACK, false)
+        }
+    }
+}
+
+fn throwCork(i: int) {
+    for k in 0..CORKS {
+        if cork[k].age > 0 {
+            continue
+        }
+        let x = player[i].x
+        let y = player[i].y + 1.35
+        let z = player[i].z
+        let speed = min(17.0, 11.0 + .35 * real(night))
+        let d = max(1.0, sqrt(dist2(x, z, player[0].x, player[0].z)))
+        let ahead = d / speed * .55
+        let dx = player[0].x + player[0].vx * ahead - x
+        let dz = player[0].z + player[0].vz * ahead - z
+        let dy = player[0].y + height(0) * .6 - y
+        let far = max(.5, sqrt(dx * dx + dy * dy + dz * dz))
+        cork[k].x = x
+        cork[k].y = y
+        cork[k].z = z
+        cork[k].vx = dx / far * speed
+        cork[k].vy = dy / far * speed
+        cork[k].vz = dz / far * speed
+        cork[k].age = 170
+        sign(25, i, k, 0)
+        return
+    }
+}
+
+fn flyCorks() {
+    for k in 0..CORKS {
+        if cork[k].age == 0 {
+            continue
+        }
+        cork[k].age -= 1
+        cork[k].x += cork[k].vx * DT
+        cork[k].y += cork[k].vy * DT
+        cork[k].z += cork[k].vz * DT
+        if !airAt(cork[k].x, cork[k].y, cork[k].z) {
+            cork[k].age = 0
+            continue
+        }
+        if dist2(cork[k].x, cork[k].z, player[0].x, player[0].z) < .3 &&
+            cork[k].y > player[0].y && cork[k].y < player[0].y + height(0) + .1 {
+            cork[k].age = 0
+            sting(1, 9 + night)
+        }
+    }
+}
+
+// Standing by a sign fills it. A full one burns for half a minute and heals.
+fn light(k: int) {
+    neon[k].gas = GAS
+    if !neon[k].lit {
+        neon[k].lit = true
+        announce(21, 0, k, 0, site[k + 2].x,
+            site[k + 2].y + 2.0, site[k + 2].z, .0, .0, .0)
+    }
+}
+
+pub fn atSign(k: int) -> bool = player[0].alive && nearSite(0, k + 2, 3.2)
+
+fn signRules() {
+    glowing = 0
+    for k in 0..SIGNS {
+        neon[k].bitten = max(0, neon[k].bitten - 1)
+        if atSign(k) {
+            if neon[k].lit {
+                neon[k].gas = min(GAS, neon[k].gas + 45)
+                if clock % 14 == 0 {
+                    player[0].hp = min(100, player[0].hp + 1)
+                }
+            } else {
+                neon[k].gas += 38 + 22 * syrup[8]
+                if neon[k].gas >= GAS {
+                    light(k)
+                }
+            }
+        } else if neon[k].lit {
+            neon[k].gas -= clock % 4 < syrup[8] ? 1 : 2
+        } else {
+            neon[k].gas = max(0, neon[k].gas - 12)
+        }
+        if neon[k].lit && neon[k].gas <= 0 {
+            neon[k].gas = 0
+            neon[k].lit = false
+            announce(22, 0, k, 0, site[k + 2].x, site[k + 2].y + 2.0, site[k + 2].z,
+                .0, .0, .0)
+        }
+        glowing += int(neon[k].lit)
+    }
+}
+
+fn goalOf(i: int) {
+    let kind = guest[i].kind
+    let d = dist2(player[i].x, player[i].z, player[0].x, player[0].z)
+    guest[i].sees = d < 1100.0 && visible(player[i].x, player[i].y + 1.0, player[i].z,
+        player[0].x, player[0].y + height(0) * .68, player[0].z)
+    bot[i].nextLook = clock + 8 + i % 4
+    if kind == CHOMPER {
+        var pick = -1
+        var best = 99999.0
+        for k in 0..SIGNS {
+            let far = dist2(player[i].x, player[i].z, site[k + 2].x, site[k + 2].z)
+            if neon[k].lit && far < best {
+                best = far
+                pick = k
+            }
+        }
+        if pick >= 0 && d > 20.0 {
+            toSite(i, pick + 2)
+            return
+        }
+    }
+    if kind == GOLDEN {
+        // It runs for the spawn point farthest from the player.
+        if clock % 240 < 12 || guest[i].age < 12 {
+            var pick = 0
+            var best = -1.0
+            for s in 0..spawnCount {
+                let far = dist2(spawn[s].x, spawn[s].z, player[0].x, player[0].z) *
+                    (.6 + brain.real() * .4)
+                if far > best {
+                    best = far
+                    pick = s
+                }
+            }
+            destination(i, spawn[pick].x, spawn[pick].y, spawn[pick].z)
+        }
+        return
+    }
+    pursue(i, 0)
+}
+
+fn guestPilot(i: int) {
+    let kind = guest[i].kind
+    guest[i].age += 1
+    guest[i].rest = max(0, guest[i].rest - 1)
+    guest[i].jolt = max(0, guest[i].jolt - 1)
+    player[i].hurt = max(0, player[i].hurt - 1)
+    if kind == GOLDEN && guest[i].age > 1200 {
+        player[i].alive = false
+        return
+    }
+    if clock >= bot[i].nextLook {
+        goalOf(i)
+    }
+    if clock >= bot[i].nextPath && bot[i].via < 0 {
+        if clock >= bot[i].measured {
+            let still = dist2(player[i].x, player[i].z, bot[i].oldX, bot[i].oldZ) < .04
+            bot[i].stuck = still ? bot[i].stuck + 1 : 0
+            bot[i].oldX = player[i].x
+            bot[i].oldZ = player[i].z
+            bot[i].measured = clock + 16
+        }
+        route(i)
+    }
+    let px = player[0].x - player[i].x
+    let pz = player[0].z - player[i].z
+    let d = max(.1, flat(px, pz))
+    let level = abs(player[0].y - player[i].y) < 1.6
+    let wx = bot[i].nx - player[i].x
+    let wz = bot[i].nz - player[i].z
+    let far = max(.16, flat(wx, wz))
+    if far < max(.3, cell * .4) {
+        bot[i].nextPath = clock + 1
+    }
+    var tx = wx / far
+    var tz = wz / far
+    var keys = 0
+    if guest[i].sees && level && d < 7.0 && (kind == FIZZLER || kind == KEG) {
+        tx = px / d
+        tz = pz / d
+    }
+    // Slots fan out so that a crowd comes from more than one side.
+    if kind == FIZZLER && d > 5.0 && guest[i].sees {
+        let lean = (real(i % 3) - 1.0) * .5
+        let sx = tx - tz * lean
+        let sz = tz + tx * lean
+        tx = sx
+        tz = sz
+    }
+    var want = atan2(tx, -tz)
+    if kind == FIZZLER {
+        if guest[i].fuse > 0 {
+            guest[i].fuse -= 1
+            tx = .0
+            tz = .0
+            if guest[i].fuse == 0 {
+                player[i].alive = false
+                addSpark(player[i].x, player[i].y + .6, player[i].z, 3.0,
+                    34 + 2 * night, 1, false)
+                return
+            }
+        } else if d < 2.0 && level && guest[i].sees {
+            guest[i].fuse = max(26, 46 - night)
+        }
+    }
+    if kind == CHOMPER {
+        if guest[i].jolt > 0 && guest[i].sees {
+            want = atan2(px, -pz)
+        }
+        for k in 0..SIGNS {
+            if neon[k].lit && nearSite(i, k + 2, 2.5) {
+                neon[k].gas = max(0, neon[k].gas - 12)
+                neon[k].bitten = 12
+                tx = .0
+                tz = .0
+            }
+        }
+        if d < 1.9 && level && guest[i].rest == 0 {
+            guest[i].rest = 62
+            sign(28, i, 0, 0)
+            sting(i, 15 + night)
+        }
+    }
+    if kind == CORKER {
+        if guest[i].sees {
+            want = atan2(px, -pz)
+            if d < 15.0 {
+                let slip = sin(real(clock) * .031 + real(i) * 2.65) * .8
+                let lean = d < 8.0 ? -.8 : .0
+                tx = px / d * lean + pz / d * slip
+                tz = pz / d * lean - px / d * slip
+            }
+        }
+        if guest[i].fuse > 0 {
+            guest[i].fuse -= 1
+            tx = .0
+            tz = .0
+            if guest[i].fuse == 0 {
+                throwCork(i)
+                guest[i].rest = max(80, 170 - night * 7)
+            }
+        } else if guest[i].sees && d < 19.0 && guest[i].rest == 0 {
+            guest[i].fuse = 34
+        }
+    }
+    if kind == KEG {
+        if guest[i].fuse > 0 {
+            guest[i].fuse -= 1
+            tx = .0
+            tz = .0
+            if guest[i].fuse == 24 {
+                player[i].vy = 5.4
+                player[i].ground = false
+            }
+            if guest[i].fuse == 0 {
+                slamX = player[i].x
+                slamY = player[i].y
+                slamZ = player[i].z
+                slamAge = 1
+                guest[i].rest = max(120, 210 - night * 4)
+                sign(23, i, 0, 0)
+                coming = min(coming + 2, 63 - served)
+                for k in 0..coming {
+                    guests[served + k] = guests[served +
+                            k] == KEG ? FIZZLER : guests[served + k]
+                }
+            }
+        } else if guest[i].rest == 0 && d < 13.0 && level {
+            guest[i].fuse = 60
+        }
+    }
+    for j in 1..ACTORS {
+        if i == j || !player[j].alive {
+            continue
+        }
+        let rx = player[i].x - player[j].x
+        let rz = player[i].z - player[j].z
+        let sq = rx * rx + rz * rz
+        if sq < 1.7 && sq > .001 {
+            let push = (1.7 - sq) * .55 / sqrt(sq)
+            tx += rx * push
+            tz += rz * push
+        }
+    }
+    if (bot[i].ny > player[i].y + .45 || bot[i].stuck >= 2) && clock % 15 == 0 &&
+        guest[i].fuse == 0 {
+        keys |= JUMP
+    }
+    if bot[i].stuck >= 3 && guest[i].fuse == 0 {
+        tx += .8 * sin(real(clock) * .18)
+        tz += .8 * cos(real(clock) * .18)
+    }
+    if bot[i].duck {
+        keys |= CROUCH
+    }
+    let link = bot[i].via
+    if link >= 0 {
+        let up = player[i].y < crossing[link].ty - .05
+        let x = (up ? crossing[link].x : crossing[link].tx) - player[i].x
+        let z = (up ? crossing[link].z : crossing[link].tz) - player[i].z
+        let reachIt = max(.22, flat(x, z))
+        tx = x / reachIt
+        tz = z / reachIt
+        if (!up && reachIt < .32) || clock - bot[i].climbingAt > 280 {
+            bot[i].via = -1
+            bot[i].nextPath = clock + 1
+        }
+    }
+    // A guest that never finds a way in starts over from another door.
+    guest[i].lost = guest[i].sees || kind == GOLDEN ? 0 : guest[i].lost + 1
+    if guest[i].lost > 1500 && kind != CHOMPER {
+        arrive(i, kind)
+        return
+    }
+    let turn = kind == CHOMPER ? .026 : kind == KEG ? .04 : .16
+    let yaw = wrap(player[i].yaw + clamp(wrap(want - player[i].yaw), -turn, turn))
+    controls[i].yaw = yaw
+    controls[i].pitch = .0
+    controls[i].forward = clamp(tx * sin(yaw) - tz * cos(yaw), -1.0, 1.0)
+    controls[i].side = clamp(tx * cos(yaw) + tz * sin(yaw), -1.0, 1.0)
+    controls[i].keys = keys
+}
+
+pub fn slamRadius() -> real = real(slamAge) * .145
+
+fn slamRules() {
+    if slamAge == 0 {
+        return
+    }
+    let was = slamRadius()
+    slamAge += 1
+    let now = slamRadius()
+    let d = sqrt(dist2(slamX, slamZ, player[0].x, player[0].z))
+    if d >= was - .3 && d < now + .3 && player[0].ground &&
+        abs(player[0].y - slamY) < .6 {
+        sting(1, 14 + night)
+        player[0].vy = 5.0
+        player[0].ground = false
+    }
+    if slamAge > 104 {
+        slamAge = 0
+    }
+}
+
+fn fillTray() {
+    gloom.seed(nightBase ^ (night * 104729 + 17))
+    for k in 0..3 {
+        tray[k] = -1
+    }
+    for k in 0..3 {
+        var pick = -1
+        repeat 40 {
+            let n = gloom.int(0, SYRUPS)
+            let limit = n == 7 ? 2 : 3
+            if syrup[n] < limit && n != tray[0] && n != tray[1] && pick < 0 {
+                pick = n
+            }
+        }
+        tray[k] = pick < 0 ? k : pick
+    }
+}
+
+pub fn takeSyrup(slot: int) -> bool {
+    guard mode == NIGHT && nightPhase == 1 && slot >= 0 && slot < 3 else {
+        return false
+    }
+    let n = tray[slot]
+    syrup[n] += 1
+    if n == 7 {
+        spares += 1
+    }
+    player[0].hp = min(100, player[0].hp + 25)
+    player[0].shield = max(player[0].shield, glass())
+    night += 1
+    nightPhase = 0
+    writeGuests()
+    return true
+}
+
+fn endWave() {
+    if coming > 0 {
+        return
+    }
+    for i in 1..ACTORS {
+        if player[i].alive && guest[i].kind != GOLDEN {
+            return
+        }
+    }
+    for k in 0..BURSTS {
+        if spark[k].wait > 0 {
+            return
+        }
+    }
+    for i in 1..ACTORS {
+        player[i].alive = false
+    }
+    for k in 0..CORKS {
+        cork[k].age = 0
+    }
+    slamAge = 0
+    takings += 50 * night + 100 * glowing
+    sign(24, 0, glowing, 50 * night + 100 * glowing)
+    nightPhase = 1
+    fillTray()
+}
+
+pub fn nightTick() {
+    if result != -2 || nightPhase != 0 {
+        return
+    }
+    clock += 1
+    for k in 0..itemCount {
+        collectible[k].taken = max(0, collectible[k].taken - 1)
+    }
+    if clock - controls[0].recent > 32 {
+        controls[0].keys = 0
+        controls[0].forward = .0
+        controls[0].side = .0
+    }
+    let dash = player[0].dash
+    movePlayer(0)
+    if player[0].dash > dash {
+        player[0].dash -= 24 * syrup[2]
+    }
+    gather(0)
+    for i in 1..ACTORS {
+        if player[i].alive {
+            guestPilot(i)
+        }
+        if player[i].alive {
+            movePlayer(i)
+        }
+        controls[i].previous = controls[i].keys
+    }
+    let loading = player[0].loading
+    let tossing = player[0].tossing
+    trigger(0)
+    if player[0].loading > loading {
+        player[0].loading = player[0].loading * (100 - 24 * syrup[1]) / 100
+    }
+    if player[0].tossing > tossing {
+        player[0].tossing = player[0].tossing * (100 - 26 * syrup[3]) / 100
+    }
+    controls[0].previous = controls[0].keys
+    advanceFizz()
+    flyCorks()
+    slamRules()
+    for k in 0..BURSTS {
+        if spark[k].wait > 0 {
+            spark[k].wait -= 1
+            if spark[k].wait == 0 {
+                explode(k)
+            }
+        }
+    }
+    signRules()
+    if relay > 0 && clock - relayAt >= 100 {
+        relay = 0
+    }
+    player[0].total = takings
+    if result == -2 {
+        arrivals()
+        endWave()
+    }
+}
+
+// Where to walk next to reach a place. Play aids and test players use it.
+pub fn scout(x: real, y: real, z: real) {
+    destination(0, x, y, z)
+    bot[0].via = -1
+    route(0)
+}
+
+pub fn inView(j: int) -> bool =
+    visible(player[0].x, eye(0), player[0].z, player[j].x,
+    player[j].y + tall(j) * .55, player[j].z)

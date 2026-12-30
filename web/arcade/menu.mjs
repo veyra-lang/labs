@@ -3,6 +3,7 @@ import { logo, ico } from './icons.mjs'
 import { skins } from './cast.mjs'
 import { flavors } from './blocks.mjs'
 import { bill, shiftNote, tickets, orderSteps } from './order-menu.mjs'
+import { syrupPanel, nightPanel, readBest } from './dusk.mjs'
 const hex = c => '#' + c.toString(16).padStart(6, '0')
 const arrow = () => '<span class="arr">' + ico('next') + '</span>'
 const badge = (name, i) => '<span class="badge c' + i + '">' + ico(name) + '</span>'
@@ -91,6 +92,11 @@ export function home(c) {
     (o.boss ? 'BOSS · ' : 'BOTS · ') +
     levels[o.level].toUpperCase() +
     '</small></button>' +
+    '<div class="duskRow"><button class="btn dusk" data-act="night">' +
+    ico('bolt') +
+    '<span>After dark</span><small>' +
+    (readBest().wave ? 'BEST · WAVE ' + readBest().wave : 'NEW') +
+    '</small></button><button class="btn duskDay" data-act="nightly" title="One street a day. The same for everyone.">Daily</button></div>' +
     '<div class="duo">' +
     mainBtn('rooms', 'room', 'Friends', 'aqua') +
     mainBtn('heroes', 'gun', 'Loadout', 'lilac') +
@@ -306,7 +312,15 @@ export function modal(c, name) {
   let title = '',
     content = '',
     size = 'normal'
-  if (name === 'orders') {
+  if (name === 'syrup') {
+    title = 'Wave ' + vm.s.night + ' cleared'
+    size = 'syrupPick'
+    content = syrupPanel(vm)
+  } else if (c.night && name === 'result') {
+    title = c.night.result.won ? 'Morning!' : 'Lights out'
+    size = 'board'
+    content = nightPanel(c, mainBtn)
+  } else if (name === 'orders') {
     title = 'Counter Run'
     size = 'orderPanel'
     content = tickets(c, mainBtn)
@@ -584,9 +598,11 @@ export function modal(c, name) {
       '<div class="stack"><p>' +
       (c.session
         ? shiftNote(vm, c.session.card)
-        : vm.e.bottler()
-          ? encore.hint + ' Jump the low orange wave and crouch under the high purple one.'
-          : modes[vm.s.mode].hint) +
+        : c.night
+          ? 'Stand by a sign to light it. Each lit sign multiplies your coins. A popped fizzler bursts and can pop the next one.'
+          : vm.e.bottler()
+            ? encore.hint + ' Jump the low orange wave and crouch under the high purple one.'
+            : modes[vm.s.mode].hint) +
       '</p>' +
       mainBtn('resume', 'play', 'Resume', 'play') +
       (c.session ? mainBtn('orders', 'list', 'Campaign · Tickets', 'aqua') : '') +
@@ -631,7 +647,7 @@ export function modal(c, name) {
     '"><section role="dialog" aria-modal="true" aria-labelledby="modalHeading" class="panel"><div class="panelHeader"><h2 id="modalHeading">' +
     title +
     '</h2>' +
-    (name === 'result' ? '' : square('close', 'close', 'Close')) +
+    (name === 'result' || name === 'syrup' ? '' : square('close', 'close', 'Close')) +
     '</div><div class="panelBody">' +
     content +
     '</div></section></div>'

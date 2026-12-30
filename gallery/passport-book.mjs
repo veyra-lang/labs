@@ -67,6 +67,8 @@ export const games = {
     tone: '#ffdf4a',
     line: 'Pop the other team.',
     glyph: 'M9 2h6v4l2 3v12H7V9l2-3ZM7 12h10M7 17h10M10 6h4',
+    daily: 'Daily night',
+    rush: 'After dark',
   },
   powder: {
     name: 'Last Light',
@@ -236,6 +238,8 @@ export const tasks = [
   moment('deep', 'watcher', 'Photograph the Watcher', { to: '?rush=1' }),
   moment('radio', 'fivehours', 'Keep the Storm watch for five hours', { to: '?rush=1' }),
   moment('radio', 'twohundred', 'Bring 200 people home in one storm', { to: '?rush=1' }),
+  moment('arcade', 'fullglow', 'End a wave After dark with every sign lit', { to: '?rush=1' }),
+  moment('arcade', 'sixwaves', 'Clear wave 6 After dark', { to: '?rush=1' }),
   moment('runes', 'sixwaves', 'Hold six waves of the Spirit night', { to: '?rush=1' }),
   moment('runes', 'king', 'Send the Drowned King home', { to: '?rush=1' }),
   moment('runes', 'pair', 'Win two duels', { event: 'won', times: 2 }),

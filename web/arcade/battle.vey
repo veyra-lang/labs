@@ -35,7 +35,7 @@ pub fn steady(i: int, yaw: real, pitch: real, fraction: real) {
         if d < 1.0 || d > 34.0 {
             continue
         }
-        let y = player[j].y + height(j) * .62
+        let y = player[j].y + tall(j) * .62
         let ax = wrap(atan2(dx, -dz) - yaw)
         let ay = atan2(y - eye(i), d) - pitch
         let delta = ax * ax + ay * ay
@@ -113,6 +113,10 @@ fn impact(i: int, j: int, value: int, gun: int, crit: bool) {
     if !player[j].alive || !versus(i, j) || player[j].protection > 0 {
         return
     }
+    if mode == NIGHT {
+        serveHit(i, j, value, gun, crit)
+        return
+    }
     let raw = crit ? value + value * 2 / 3 : value
     let botDamage = mode == WAVES &&
         player[i].team == 1 ? 14 + wave * 6 + difficulty * 7 : 53 + difficulty * 17
@@ -149,7 +153,7 @@ fn bubble(i: int, gun: int, x: real, y: real, z: real) {
             continue
         }
         let dx = player[j].x - x
-        let dy = player[j].y + height(j) * .55 - y
+        let dy = player[j].y + tall(j) * .55 - y
         let dz = player[j].z - z
         let d = sqrt(dx * dx + dy * dy + dz * dz)
         if d >= radius || !visible(x, y, z, x + dx, y + dy, z + dz) {
@@ -246,8 +250,9 @@ fn advanceFizz() {
             if gun == CAN {
                 for j in 0..population {
                     if player[j].alive && versus(ownerId, j) &&
-                        dist2(player[j].x, player[j].z, tx, tz) < .21 &&
-                        ty > player[j].y && ty < player[j].y + height(j) {
+                        dist2(player[j].x, player[j].z,
+                        tx, tz) < (mode == NIGHT ? wide(j) : .21) &&
+                        ty > player[j].y && ty < player[j].y + tall(j) {
                         fizz[n].age = 0
                     }
                 }
@@ -287,7 +292,7 @@ fn streak(i: int, gun: int, yaw: real, pitch: real, draw: bool) -> bool {
         }
         let px = player[j].x - x
         let pz = player[j].z - z
-        let size = height(j)
+        let size = tall(j)
         // Closest approach to the vertical center line, then a short
         // cylinder interval. The cap has a larger silhouette than the torso.
         let denom = max(.0001, dx * dx + dz * dz)
@@ -295,7 +300,7 @@ fn streak(i: int, gun: int, yaw: real, pitch: real, draw: bool) -> bool {
         if ahead < -.38 || ahead > t + .6 {
             continue
         }
-        let rem = .205 - sqr(px - dx * ahead) - sqr(pz - dz * ahead)
+        let rem = wide(j) - sqr(px - dx * ahead) - sqr(pz - dz * ahead)
         if rem < .0 {
             continue
         }

@@ -36,11 +36,36 @@ export function effects() {
     voice.start(t)
     voice.stop(t + time + 0.004)
   }
-  function event(e, n, me) {
+  // After dark. A chain climbs a scale, so a long one is heard as well.
+  const scale = [392, 440, 523, 587, 659, 784, 880, 1047]
+  function street(kind, to, chain) {
+    if (kind === 20) {
+      const hz = scale[Math.min(scale.length - 1, Math.max(0, chain - 1))]
+      ping(hz, hz * 1.5, 0.12, 0.24, 'triangle')
+      if (to > 2)
+        for (const k of [1, 2, 3])
+          ping(hz * (1 + k / 4), hz * (1 + k / 4), 0.22, 0.2, 'triangle', k * 0.08)
+    } else if (kind === 21) {
+      ping(330, 330, 0.3, 0.2, 'sine')
+      ping(495, 495, 0.42, 0.2, 'sine', 0.09)
+    } else if (kind === 22) ping(300, 95, 0.4, 0.26, 'sine')
+    else if (kind === 23) ping(96, 28, 0.5, 0.9, 'sine')
+    else if (kind === 24)
+      [392, 523, 659].forEach((hz, k) => ping(hz, hz, 0.3, 0.2, 'triangle', k * 0.1))
+    else if (kind === 25) ping(240, 480, 0.09, 0.12, 'sine')
+    else if (kind === 26) ping(1500, 1180, 0.05, 0.12, 'triangle')
+    else if (kind === 27) ping(180, 900, 0.5, 0.35, 'triangle')
+    else if (kind === 28) ping(130, 60, 0.12, 0.3, 'square')
+  }
+  function event(e, n, me, chain = 0) {
     if (!active || !context) return
     const who = e.from[n],
       kind = e.type[n],
       v = e.value[n]
+    if (kind >= 20) {
+      street(kind, e.to[n], chain)
+      return
+    }
     if (who !== me && e.to[n] !== me) return
     if (kind === 1 || kind === 5) {
       if (who === me) {

@@ -23,6 +23,7 @@ import { character, blaster } from './cast.mjs'
 import { town, lighting } from './town.mjs'
 import { pressRoom } from './bottler.mjs'
 import { shiftStreet } from './order-art.mjs'
+import { gloom } from './gloom.mjs'
 const tau = 2 * Math.PI
 const vec = new R.Vec3(),
   screenPoint = new R.Vec3(),
@@ -221,6 +222,7 @@ export function renderer(canvas, vm, arena) {
   let scene,
     terrain,
     press,
+    dusk,
     sky,
     sun,
     model,
@@ -320,6 +322,7 @@ export function renderer(canvas, vm, arena) {
     if (scene) {
       fx.root.removeFromParent()
       for (const actor of figures) if (actor) dispose(actor)
+      dusk?.dispose()
       figures.length = 0
       shadows.length = 0
       objects.length = 0
@@ -327,13 +330,15 @@ export function renderer(canvas, vm, arena) {
       dispose(scene)
     }
     scene = new R.Scene()
-    const light = lighting(scene, id, quality !== 0 && id < 4)
+    const dark = !!vm.e.afterDark()
+    const light = lighting(scene, id, quality !== 0 && id < 4, dark)
     sky = light.sky
     sun = light.sun
-    terrain = await town(vm, arena)
+    terrain = await town(vm, arena, dark)
     scene.add(terrain, fx.root)
     press = vm.s.orderId ? shiftStreet(scene, vm) : vm.e.bottler() ? pressRoom(scene, vm) : null
     fx.reset()
+    dusk = dark ? gloom(scene, vm, fx) : null
     createMarkers()
     qualityControl.reset()
     loaded = id
@@ -356,7 +361,7 @@ export function renderer(canvas, vm, arena) {
   function cast(t, dt, playerID, reduced, network) {
     const { a, s } = vm,
       p = poses
-    for (let i = 0; i < s.population; i++) {
+    for (let i = 0; i < (dusk ? 0 : s.population); i++) {
       let actor = figures[i]
       if (i === playerID || !p.alive[i]) {
         if (actor) actor.visible = false
@@ -437,6 +442,17 @@ export function renderer(canvas, vm, arena) {
     const x = ev.x[n],
       y = ev.y[n],
       z = ev.z[n]
+    if (dusk) {
+      dusk.effect(kind, n, small)
+      if (kind === 23) shake = Math.max(shake, 1.1)
+      if (kind === 20 || kind === 21) shake = Math.max(shake, 0.16)
+      if (kind === 2) {
+        if (who !== me) fx.puff(x, y, z, white, small ? 2 : 4, 2.6)
+        else shake = 0.4
+        return
+      }
+      if (kind > 19) return
+    }
     if (kind === 1) {
       const tint = flavors[v] ?? yellow
       const origin = who === me ? gunOrigin.clone() : new R.Vec3(x, y - 0.19, z)
@@ -534,6 +550,7 @@ export function renderer(canvas, vm, arena) {
     sky.position.copy(view.position)
     cast(t, dt, me, reduced, !!motion)
     if (press) press(s.clock, reduced)
+    if (dusk) dusk.update(t, dt, view, reduced)
     fx.update(vm, dt, motion?.fizz)
     gl.clear()
     gl.render(scene, view)

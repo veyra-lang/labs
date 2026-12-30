@@ -12,6 +12,7 @@ export const sources = [
   'battle',
   'pilot',
   'modes',
+  'night',
   'profile',
   'tests',
 ]

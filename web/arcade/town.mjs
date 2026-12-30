@@ -19,6 +19,18 @@ import {
   disc,
 } from './blocks.mjs'
 import { createArenaMesh } from '#arcade-mesh'
+// After dark the same streets have a moon, a cold mist and no sun.
+const midnight = {
+  zenith: 0x060a24,
+  horizon: 0x4a3f86,
+  mid: 0x141c52,
+  fog: 0x1b1f4c,
+  cloud: 0x39417f,
+  sun: 0xeaf3ff,
+  lower: 0x141232,
+  skyline: 0x14142f,
+}
+const airOf = (id, dusk) => (dusk ? { ...weather[id], ...midnight } : weather[id])
 export const weather = [
   {
     zenith: 0x4654b2,
@@ -191,8 +203,8 @@ function paint(kind) {
   return new R.Diffuse({ vertexColors: true, map: texture })
 }
 const sunVector = new R.Vec3(-0.42, 0.62, 0.8).normalize()
-function sky(scene, id) {
-  const info = weather[id],
+function sky(scene, id, dusk) {
+  const info = airOf(id, dusk),
     rand = generator(id * 449 + 182)
   const c = document.createElement('canvas'),
     g = c.getContext('2d')
@@ -210,7 +222,7 @@ function sky(scene, id) {
     grad.addColorStop(stop, hex(color))
   g.fillStyle = grad
   g.fillRect(0, 0, c.width, c.height)
-  if (id === 2 || id === 5)
+  if (id === 2 || id === 5 || dusk)
     for (let n = 0; n < 680; n++) {
       const x = Math.floor(rand() * c.width),
         y = Math.floor(rand() * 353)
@@ -225,9 +237,9 @@ function sky(scene, id) {
     for (let q = 0; q < 7; q++) {
       let h = Math.floor(2 + rand() * size * 0.6),
         w = Math.floor(9 + rand() * size * 2)
-      g.fillStyle = hex(info.cloud) + (id === 2 ? '39' : n % 3 === 0 ? 'ba' : '67')
+      g.fillStyle = hex(info.cloud) + (id === 2 || dusk ? '39' : n % 3 === 0 ? 'ba' : '67')
       g.fillRect(x + q * 7, y - h, w, h)
-      g.fillStyle = hex(info.cloud) + 'd5'
+      g.fillStyle = hex(info.cloud) + (dusk ? '59' : 'd5')
       g.fillRect(x + q * 8, y, Math.floor(w * 1.2), 2)
     }
   }
@@ -243,7 +255,7 @@ function sky(scene, id) {
   const sun = new Batch()
   for (let n = -13; n <= 13; n++) {
     const w = 2 * Math.floor(Math.sqrt(184 - n * n))
-    if (n < -3 && n % 4 === 0) continue
+    if (!dusk && n < -3 && n % 4 === 0) continue
     sun.block(0, n * 1.7, 0, w * 1.7, 1.72, 0.1, info.sun)
   }
   const disk = sun.mesh(new R.Flat({ vertexColors: true, fog: false, depthWrite: false }))
@@ -251,14 +263,28 @@ function sky(scene, id) {
   disk.lookAt(0, 0, 0)
   disk.renderOrder = -110
   group.add(disk)
+  if (dusk) {
+    const seas = new Batch()
+    for (const [x, y, w, h] of [
+      [-7, 6, 10, 7],
+      [6, 9, 6, 4],
+      [3, -5, 12, 8],
+      [-11, -8, 5, 5],
+      [12, 1, 4, 5],
+    ])
+      seas.block(x, y, 0.4, w, h, 0.1, 0xb9c9ee)
+    disk.add(seas.mesh(disk.material))
+  }
   return group
 }
-export function lighting(scene, id, shadows = true) {
-  const info = weather[id]
+export function lighting(scene, id, shadows = true, dusk = false) {
+  const info = airOf(id, dusk)
   scene.background = new R.RGB(info.horizon)
-  scene.fog = new R.Fog(info.fog, id >= 4 ? 30 : 15, id === 2 ? 65 : id >= 4 ? 135 : 88)
-  const sk = sky(scene, id)
-  const sun = new R.Sun(id === 2 ? 0xa9d9ff : 0xfff1cc, id === 2 ? 1.4 : 2.2)
+  scene.fog = new R.Fog(info.fog, id >= 4 ? 30 : 15, id === 2 || dusk ? 65 : id >= 4 ? 135 : 88)
+  const sk = sky(scene, id, dusk)
+  const sun = dusk
+    ? new R.Sun(0x8fb2ff, 1.25)
+    : new R.Sun(id === 2 ? 0xa9d9ff : 0xfff1cc, id === 2 ? 1.4 : 2.2)
   sun.position.copy(sunVector).multiplyScalar(87)
   if (id >= 4) {
     sun.position.z -= 20
@@ -278,16 +304,15 @@ export function lighting(scene, id, shadows = true) {
   sun.shadow.mapSize.set(1536, 1536)
   sun.shadow.bias = -0.00015
   sun.shadow.normalBias = 0.027
-  scene.add(
-    sun,
-    sun.target,
-    new R.Hemisphere(
-      id === 2 ? 0xb5b3ff : 0xe5f1ff,
-      id === 2 ? 0xf776ae : 0xffb6b0,
-      id === 2 ? 2.36 : 2.25,
-    ),
-  )
-  return { sky: sk, sun }
+  const fill = dusk
+    ? new R.Hemisphere(0x7f8cf0, 0x54428c, 0.9)
+    : new R.Hemisphere(
+        id === 2 ? 0xb5b3ff : 0xe5f1ff,
+        id === 2 ? 0xf776ae : 0xffb6b0,
+        id === 2 ? 2.36 : 2.25,
+      )
+  scene.add(sun, sun.target, fill)
+  return { sky: sk, sun, fill }
 }
 function display(
   group,
@@ -448,9 +473,9 @@ function props(vm, group, h, hot) {
     }
   }
 }
-function horizon(id, h, hot, group) {
+function horizon(id, h, hot, group, dusk) {
   const r = generator(41533 + id),
-    theme = weather[id]
+    theme = airOf(id, dusk)
   for (let j = 0; j < 69; j++) {
     const dir = j * 2.39996,
       dist = 39 + r() * 29,
@@ -479,10 +504,10 @@ function horizon(id, h, hot, group) {
         h.block(x, ht + 4, z, 0.15, 6, 0.15, black)
         hot.block(x, ht + 7, z, 0.35, 0.45, 0.35, orange)
       }
-      if (id === 2) {
+      if (id === 2 || dusk) {
         for (let row = 0; row < Math.min(11, ht / 2); row++)
           for (let col = -1; col <= 1; col++) {
-            if (r() > 0.46) continue
+            if (r() > (dusk ? 0.22 : 0.46)) continue
             hot.block(
               x + col * 1.4,
               ht - 0.9 - row * 1.85,
@@ -490,7 +515,7 @@ function horizon(id, h, hot, group) {
               1,
               0.65,
               ww + 0.1,
-              j % 2 ? 0x59d0fc : 0xf9a166,
+              dusk ? 0xffc271 : j % 2 ? 0x59d0fc : 0xf9a166,
             )
             hot.block(
               x,
@@ -499,7 +524,7 @@ function horizon(id, h, hot, group) {
               ww + 0.1,
               0.65,
               0.87,
-              j % 2 ? 0xd263ff : 0xff7984,
+              dusk ? 0xe79a5a : j % 2 ? 0xd263ff : 0xff7984,
             )
           }
       }
@@ -525,7 +550,7 @@ function horizon(id, h, hot, group) {
       }
   }
 }
-export async function town(vm, arena) {
+export async function town(vm, arena, dusk = false) {
   const root = new R.Group(),
     { a, s } = vm,
     id = s.area
@@ -533,7 +558,7 @@ export async function town(vm, arena) {
     root.add(await createArenaMesh(arena[id] ?? arena))
     return root
   }
-  const w = weather[id],
+  const w = airOf(id, dusk),
     h = new Batch(),
     hot = new Batch(),
     surfaces = new Map()
@@ -607,7 +632,9 @@ export async function town(vm, arena) {
           for (let j = 0; j < Math.floor(sx / 2); j++) {
             const xx = x - sx * 0.5 + 1 + j * 2
             h.block(xx, roof - 1.12, z, 1.45, 1.17, sz + 0.07, dark)
-            const panes = kind === 11 ? hot : h
+            // At night some rooms still have a lamp on.
+            const room = dusk && (i * 7 + j * 5) % 11 < 4
+            const panes = kind === 11 || room ? hot : h
             panes.block(
               xx,
               roof - 1.07,
@@ -615,7 +642,7 @@ export async function town(vm, arena) {
               1.2,
               0.86,
               sz + 0.1,
-              kind === 11 ? (t ? 0xff7faf : cyan) : 0x60b5c3,
+              kind === 11 ? (t ? 0xff7faf : cyan) : room ? 0xffc46e : dusk ? 0x24406e : 0x60b5c3,
             )
             h.block(xx, roof - 1.07, z, 0.12, 0.87, sz + 0.13, edge)
           }
@@ -679,7 +706,7 @@ export async function town(vm, arena) {
       )
   }
   props(vm, root, h, hot)
-  horizon(id, h, hot, root)
+  horizon(id, h, hot, root, dusk)
   root.add(h.mesh(), hot.mesh(glow))
   for (const [k, geo] of surfaces) root.add(geo.mesh(paint(k)))
   return root

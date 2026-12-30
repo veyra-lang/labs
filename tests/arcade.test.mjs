@@ -7,6 +7,9 @@ import { machine, allArenas, options } from '../web/arcade/runtime.mjs'
 import { room } from '../web/arcade/room.mjs'
 import { readArena } from '../web/goldsrc/import.mjs'
 import { createArenaMesh } from '../web/goldsrc/mesh.mjs'
+import { owls, stayUp } from '../web/arcade/owls.mjs'
+import { dailyMarks, nightPlan } from '../web/arcade/dusk.mjs'
+import { nightMarks } from '../web/arcade/shifts.mjs'
 import { Vec3, Raycaster } from '../packages/engine/render/index.mjs'
 
 const source = code()
@@ -215,4 +218,44 @@ test('a random map request visits each of the six levels', () => {
   const values = new Set()
   for (let n = 0; n < 90; n++) values.add(e.randomMap(n * 139480223))
   assert.deepEqual([...values].sort(), [0, 1, 2, 3, 4, 5])
+})
+
+test('After dark lets a newcomer in and keeps a skilled player busy', () => {
+  const vm = machine(binary)
+  const middle = list => list.toSorted((x, y) => x - y)[list.length >> 1]
+  const waves = Object.fromEntries(
+    Object.keys(owls).map(name => [
+      name,
+      Array.from({ length: 12 }, (_, i) => {
+        assert.ok(vm.e.startNight(i % 4, 1000 + i * 7919, 1, 0, 0))
+        const run = stayUp(vm, owls[name], { seed: i + 1 })
+        assert.equal(vm.s.result, 1)
+        for (const field of ['x', 'y', 'z', 'vx', 'vy', 'vz'])
+          assert.ok(vm.a.player[field].every(Number.isFinite))
+        return run.cleared
+      }),
+    ]),
+  )
+  assert.ok(waves.newcomer.every(n => n >= 1))
+  assert.ok(middle(waves.newcomer) >= nightMarks[0] - 1)
+  assert.ok(middle(waves.newcomer) < middle(waves.regular))
+  assert.ok(middle(waves.regular) < middle(waves.skilled))
+  assert.ok(waves.skilled.every(n => n < 25))
+})
+test('A daily night has the same street, guests and syrups at any pace', () => {
+  const vm = machine(binary)
+  for (let day = 20817; day < 20821; day++) {
+    const plan = nightPlan('daily', { day })
+    const marks = dailyMarks(vm, plan)
+    assert.ok(marks[0] > 0 && marks[0] < marks[1] && marks[1] < marks[2])
+    const lists = ['newcomer', 'skilled'].map(name => {
+      vm.e.startNight(plan.map, plan.seed, 1, 0, 0)
+      const seen = [[...vm.a.guests].slice(0, vm.s.coming)]
+      const run = stayUp(vm, owls[name], { seed: 3, until: 1 })
+      if (run.cleared) seen.push([...vm.a.tray])
+      return seen
+    })
+    const both = Math.min(lists[0].length, lists[1].length)
+    assert.deepEqual(lists[0].slice(0, both), lists[1].slice(0, both))
+  }
 })

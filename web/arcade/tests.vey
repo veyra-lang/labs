@@ -427,3 +427,97 @@ test "one cleared chamber swaps duties only once and a final hit beats the clock
     assert progress[0] == 32 && progress[1] == 0 && progress[19] == 1
     assert progress[20] == duration && progress[16] == 0 && settle(0) == 0
 }
+
+fn stageGuest(j: int, kind: int, x: real, z: real) {
+    guest[j].lost = 0
+    guest[j].kind = kind
+    arrive(j, kind)
+    player[j].x = x
+    player[j].z = z
+    player[j].y = .0
+}
+
+test "after dark starts with one lit sign and an empty street" {
+    assert startNight(0, 91, 1, 0, 0)
+    assert afterDark() && glowing == 1 && nightPhase == 0
+    for i in 1..ACTORS {
+        assert !player[i].alive
+    }
+    assert coming == guestsTonight(1)
+    assert !startNight(4, 91, 1, 0, 0)
+    assert begin(0, TEAMS, 1, 8, 90, 55)
+    assert !afterDark() && tall(1) == height(1) && pace(1) == 1.0
+}
+
+test "a popped fizzler sets off the next one" {
+    assert startNight(0, 91, 1, 0, 0)
+    coming = 0
+    stageGuest(1, FIZZLER, player[0].x + 8.0, player[0].z)
+    stageGuest(2, FIZZLER, player[1].x + 1.2, player[1].z)
+    serveHit(0, 1, 60, PULSE, false)
+    assert !player[1].alive && player[2].alive && relay == 1
+    explode(0)
+    assert !player[2].alive && relay == 2 && player[0].pops == 2
+    // Ten coins, and five more for the chain, both doubled by the sign.
+    assert takings == 20 + 30
+}
+
+test "a chomper is hard in front and soft behind" {
+    assert startNight(0, 91, 3, 0, 0)
+    stageGuest(1, CHOMPER, player[0].x + 5.0, player[0].z)
+    player[1].yaw = -PI * .5
+    assert plated(1)
+    let full = player[1].hp
+    serveHit(0, 1, 30, PULSE, false)
+    assert player[1].hp == full - 5
+    serveHit(0, 1, 30, CAN, false)
+    assert player[1].hp == full - 35
+    player[1].yaw = PI * .5
+    assert !plated(1)
+    serveHit(0, 1, 30, PULSE, false)
+    assert player[1].hp == full - 65
+}
+
+test "a sign fills, burns down and goes dark" {
+    assert startNight(0, 91, 1, 0, 0)
+    for k in 0..SIGNS {
+        neon[k].gas = 0
+        neon[k].lit = false
+    }
+    player[0].x = site[3].x
+    player[0].y = site[3].y
+    player[0].z = site[3].z
+    repeat 120 {
+        signRules()
+    }
+    assert neon[1].lit && glowing == 1
+    player[0].x += 9.0
+    repeat 1801 {
+        clock += 1
+        signRules()
+    }
+    assert !neon[1].lit && glowing == 0
+}
+
+test "a spare bottle is used once and the second fall ends the night" {
+    assert startNight(0, 91, 1, 0, 0)
+    player[0].protection = 0
+    spares = 1
+    sting(1, 500)
+    assert result == -2 && player[0].hp == 60 && spares == 0
+    player[0].protection = 0
+    sting(1, 500)
+    assert result == 1 && nightPhase == 2
+}
+
+test "a syrup is taken once and opens the next wave" {
+    assert startNight(1, 77, 1, 0, 0)
+    assert !takeSyrup(0)
+    coming = 0
+    endWave()
+    assert nightPhase == 1
+    assert tray[0] != tray[1] && tray[1] != tray[2] && tray[0] != tray[2]
+    assert !takeSyrup(3)
+    assert takeSyrup(1) && night == 2 && syrup[tray[1]] == 1
+    assert !takeSyrup(1)
+}

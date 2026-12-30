@@ -122,7 +122,8 @@ fn movePlayer(i: int) {
     let fast = held(i, SPRINT) && a > .3 && !held(i, FIRE)
     let boosted = player[i].haste > 0 || (mode == DELIVERY && carrier == i)
     let speed = (player[i].low ? 3.45 : player[i].aim ? 4.65 : fast ? 9.35 : 7.15) *
-        (boosted ? 1.26 : 1.0) * (player[i].human ? 1.0 : .76 + .08 * real(difficulty))
+        (boosted ? 1.26 : 1.0) * (player[i].human ? 1.0 : .76 +
+            .08 * real(difficulty)) * pace(i)
     let blend = player[i].ground ? .32 : player[i].lift > 0 ? .026 : .062
     if player[i].dashTime == 0 {
         player[i].vx = mix(player[i].vx, tx * speed, blend)
