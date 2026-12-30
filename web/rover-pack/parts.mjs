@@ -244,7 +244,7 @@ export function parts(host, pack) {
     let rev = null
     let test = false
     // Rivals dissolve when they stand between the camera and your rover.
-    const cover = hero ? null : pack.veil.over(root, material)
+    const cover = hero ? null : pack.veil.over(root, material, mounts)
     kit.rev = v => (rev = v || null)
     kit.burn = on => (test = on)
     Object.defineProperty(kit, 'live', {
@@ -302,7 +302,7 @@ export function parts(host, pack) {
       now.air = dt && root.visible && !pack.perf?.hidden ? sky : null
       now.near = far < 12
       now.index = kit.seat
-      const left = cover && sky ? cover.step(kit.seat) : 1
+      const left = cover && sky ? cover.step(kit.seat, dt) : 1
       now.left = left
       now.much = (pack.perf?.level ?? 1) * left
       now.rev = rev
