@@ -654,6 +654,7 @@ export function night(app, image) {
     if (wave === 1 && learned.size < 3) return 'One sign strikes up to three spirits that show it.'
     if (ready && !learned.has(4)) return 'The moon is full. Draw a ring to roar.'
     if (wave === 3 && !learned.has(3)) return 'A new sign: Vale is Summit upside down.'
+    if (wave === 2) return 'A spirit sent home early pays more.'
     return ''
   }
   start()

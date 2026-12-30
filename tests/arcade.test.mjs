@@ -9,7 +9,7 @@ import { readArena } from '../web/goldsrc/import.mjs'
 import { createArenaMesh } from '../web/goldsrc/mesh.mjs'
 import { owls, stayUp } from '../web/arcade/owls.mjs'
 import { dailyMarks, nightPlan } from '../web/arcade/dusk.mjs'
-import { nightMarks } from '../web/arcade/shifts.mjs'
+import { dailyWaves, nightMarks } from '../web/arcade/shifts.mjs'
 import { Vec3, Raycaster } from '../packages/engine/render/index.mjs'
 
 const source = code()
@@ -241,6 +241,23 @@ test('After dark lets a newcomer in and keeps a skilled player busy', () => {
   assert.ok(middle(waves.newcomer) < middle(waves.regular))
   assert.ok(middle(waves.regular) < middle(waves.skilled))
   assert.ok(waves.skilled.every(n => n < 25))
+})
+test('A newcomer can finish a daily night, a regular usually does', () => {
+  const vm = machine(binary),
+    days = 14
+  const share = name => {
+    let done = 0
+    for (let i = 0; i < days; i++) {
+      const plan = nightPlan('daily', { day: 20803 + i })
+      vm.e.startNight(plan.map, plan.seed, 1, 0, 0)
+      done += stayUp(vm, owls[name], { seed: i + 1, until: dailyWaves }).cleared >= dailyWaves
+    }
+    return done / days
+  }
+  const newcomer = share('newcomer'),
+    regular = share('regular')
+  assert.ok(newcomer >= 0.25 && newcomer <= 0.75, 'newcomer ' + newcomer)
+  assert.ok(regular >= 0.75, 'regular ' + regular)
 })
 test('A daily night has the same street, guests and syrups at any pace', () => {
   const vm = machine(binary)

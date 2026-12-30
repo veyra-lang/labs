@@ -66,7 +66,7 @@ Share `?map=0&mode=6&play=1` to jump straight into a match. Omit `play` to open 
 | 6 | Carry a can through new milestones, deliver it for three more points and reach 12. Repeating a milestone earns nothing. |
 | 7 | Mint needs two seconds to start the fountain. Mango has 22 seconds to hold it for 2.5 seconds and shut it down. |
 
-**After dark** is a separate run for one player. It has no time limit and works on maps 0–3. Three neon signs stand in the street. Stand by one to fill it. Each lit sign multiplies the coins of a pop, burns for half a minute and heals whoever stands under it. A popped fizzler bursts and can pop the next one. A chomper eats signs behind a steel plate, a corker throws from afar, and a keg sends a wave you have to jump over. Pick one of three syrups between waves. `?rush=1` opens an endless night and `?daily=1` the five waves of the day, which are the same for everyone.
+**After dark** is a separate run for one player. It has no time limit and works on maps 0–3. Three neon signs stand in the street. Stand by one to fill it. Each lit sign multiplies the coins of a pop, burns for half a minute and heals whoever stands under it. A popped fizzler bursts and can pop the next one. A chomper eats signs behind a steel plate, a corker throws from afar, and a keg sends a wave you have to jump over. Pick one of three syrups between waves. `?rush=1` opens an endless night and `?daily=1` the four waves of the day, which are the same for everyone.
 
 The rules are in [night.vey](night.vey) and the street is in [gloom.mjs](gloom.mjs). [owls.mjs](owls.mjs) holds three test players. They press the same keys as a person and set the medals in [shifts.mjs](shifts.mjs).
 

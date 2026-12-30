@@ -128,7 +128,7 @@ pub fn nightStart(number: int, first: int) {
     for i in 0..CHARMS {
         charm[i] = 0
     }
-    life = 4
+    life = first > 1 ? 5 : 4
     fame = 0
     breath = 0
     combo = 0
@@ -191,7 +191,9 @@ pub fn readSign() -> int {
 
 fn dispel(i: int) {
     spirit[i].alive = false
-    let pay = match spirit[i].kind { 0 => 20, 1 => 30, 2 => 60, 3 => 40, _ => 300 }
+    let worth = match spirit[i].kind { 0 => 20, 1 => 30, 2 => 60, 3 => 40, _ => 300 }
+    // A spirit sent home far from the lanterns pays more.
+    let pay = worth + max(0, int((720.0 - spirit[i].way) / 12.0))
     fame += pay
     breath = min(breathFull(), breath + 1)
     tell(2, i, spirit[i].kind, pay)

@@ -12,7 +12,12 @@ import { dailyFirst, dailyShifts, liveDay, liveMarks } from '../gallery/loop/shi
 import { listen, listeners } from '../gallery/sound/listener.mjs'
 import { dailyDive, dailyLegs, songbook, watchMarks } from '../gallery/sound/watch.mjs'
 import { scribes, vigil } from '../gallery/runes/scribe.mjs'
-import { dailyNight, dailyWaves, nightMarks } from '../gallery/runes/vigils.mjs'
+import {
+  dailyFirst as vigilFirst,
+  dailyNight,
+  dailyWaves,
+  nightMarks,
+} from '../gallery/runes/vigils.mjs'
 import { dive, divers } from '../gallery/deep/diver.mjs'
 import { dailyMarks, dailyRoll, descentMarks } from '../gallery/deep/rolls.mjs'
 import { keep, keepers } from '../gallery/radio/keeper.mjs'
@@ -77,7 +82,9 @@ test('Pocket Circuit: a daily circuit has the same packets however fast it is pl
         seed: day,
         until: () => v.get('hazeNext') >= 4,
       })
-      return [...v.a['haze.from'].slice(0, 4), ...v.a['haze.until'].slice(0, 4)]
+      // Haze starts with the second shift, so it is read from its own beginning.
+      const from = v.a['haze.from'][0]
+      return [...v.a['haze.from'].slice(0, 4), ...v.a['haze.until'].slice(0, 4)].map(t => t - from)
     })
     assert.deepEqual(noise[0], noise[1])
   }
@@ -551,4 +558,52 @@ test('Skyloam: planks hold as long as the island they start from', () => {
     e.rubbleCount.value = 0
   }
   assert.equal(deck(), 0)
+})
+
+// A day that nobody finishes brings nobody back.
+test('The daily of Pocket Circuit and Runeweaver can be finished by a newcomer', () => {
+  const plans = {
+    loop(vm, skill, seed, i) {
+      const marks = liveDay(vm, seed)
+      vm.e.liveStart(seed, dailyFirst)
+      const run = operate(vm, operators[skill], {
+        seed: i + 9,
+        until: () => vm.get('shifts') >= dailyShifts,
+      })
+      return [run.shifts >= dailyShifts, medalFor(run.points, marks)]
+    },
+    runes(vm, skill, seed, i) {
+      const marks = dailyNight(vm, seed)
+      vm.e.nightStart(seed, vigilFirst)
+      const run = vigil(vm, scribes[skill], {
+        seed: i + 9,
+        until: () => vm.get('waves') >= dailyWaves,
+      })
+      return [run.waves >= dailyWaves, medalFor(run.score, marks)]
+    },
+  }
+  for (const [id, play] of Object.entries(plans)) {
+    const vm = open(id),
+      days = 40
+    const crew = Object.fromEntries(
+      ['newcomer', 'regular', 'skilled'].map(skill => {
+        const runs = Array.from({ length: days }, (_, i) =>
+          play(vm, skill, dailySeed(id, firstDay + 60 + i), i),
+        )
+        return [
+          skill,
+          {
+            done: runs.filter(r => r[0]).length / days,
+            silver: runs.filter(r => r[1] >= 2).length / days,
+          },
+        ]
+      }),
+    )
+    const note = id + ' ' + JSON.stringify(crew)
+    assert.ok(crew.newcomer.done >= 0.3 && crew.newcomer.done <= 0.7, note)
+    assert.ok(crew.regular.done >= 0.75, note)
+    // The second medal stays hard: skill earns it, luck seldom does.
+    assert.ok(crew.newcomer.silver < 0.2 && crew.regular.silver < 0.7, note)
+    assert.ok(crew.skilled.silver > 0.8, note)
+  }
 })
