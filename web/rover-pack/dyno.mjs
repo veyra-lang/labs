@@ -18,7 +18,8 @@ export function tester(race, track, { limit = Infinity } = {}) {
   const input = { steer: 0, throttle: 0, brake: 0, turbo: false, recover: false }
   const splits = (track.features ?? []).filter(f => f.type === 'fork' || f.type === 'steps')
   let aim = car.d
-  // `boost` is how much faster the rover is while the turbo burns, or 0.
+  let burning = false
+  // boost: how much more speed the road must allow to light the turbo, 0 = never.
   return (boost = 0) => {
     const v = car.speed
     const ahead = 1.53 + clamp(v, 0, 9) * 0.417
@@ -49,15 +50,17 @@ export function tester(race, track, { limit = Infinity } = {}) {
     const most = 1.97 / (1 + 0.012 * v * v)
     input.steer = clamp((off * 3.1 - 0.153 * slide - 0.067 * car.yawRate) / most, -1, 1)
     want *= clamp(1.23 - Math.abs(off) * 0.71)
-    // Burn only where the road stays open for more speed than the motor has.
-    const turbo =
-      boost > 0 && v > 2 && want > v + 0.7 && Math.abs(off) < 0.2 && Math.abs(slide) < 0.7
+    // Light it where the road stays open for much more speed, then let it burn:
+    // the first half second drinks most, so short burns are a waste.
+    const open = want - v
+    const straight = Math.abs(off) < 0.2 && Math.abs(slide) < 0.7
+    burning = boost > 0 && v > 2 && straight && open > (burning ? 0.4 : boost)
     // Lift when the tail comes round, as a good driver does.
     const sliding = v > 2 ? clamp((Math.abs(slide) / v - 0.07) * 9) : 0
     input.throttle = clamp(0.3 + 0.9 * (want - v)) * (1 - 0.75 * sliding)
     input.brake = clamp((v - want - 0.06) * 0.5)
     input.recover = !!car.tipped
-    input.turbo = turbo
+    input.turbo = burning
     return input
   }
 }
@@ -166,8 +169,10 @@ export function* drive(sim, track, build, { seed = 7, laps = 1, max = 120 } = {}
   const race = tuned(base, track, { skill: 2, specs, items: layout(track, { nuts: false }) })
   const go = tester(base, track)
   const car = race.cars[0]
+  // A strong jet needs a longer straight.
+  const light = 0.8 + (specs[0]?.turbo.thrust ?? 0) * 0.12
   while (!car.finished && race.tick < max * laps * HZ) {
-    race.step([go(1)])
+    race.step([go(light)])
     if (race.tick % 60 === 0) yield
   }
   return (car.finished || max * laps) / laps
@@ -230,4 +235,18 @@ export function homes(sim, tracks) {
     ...Object.fromEntries(TIRES.slice(1).map(t => [t.id, best({ ...plain(), tire: t.id })])),
     ...Object.fromEntries(ENGINES.slice(1).map(e => [e.id, best({ ...plain(), engine: e.id })])),
   }
+}
+
+/** The mean speed of every set of tires on every kind of road, in km/h. */
+export function paces(sim) {
+  const roads = ROUGH.map((_, k) => yard(k))
+  return Object.fromEntries(
+    TIRES.map(t => [
+      t.id,
+      roads.map(road => {
+        const time = run(drive(sim, road, { ...plain(), tire: t.id }, { laps: 2 }))
+        return Math.round((road.length / time) * 36) / 10
+      }),
+    ]),
+  )
 }

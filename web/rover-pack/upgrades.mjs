@@ -16,19 +16,29 @@
 //   price = gain x RATE[level], rounded to 5 credits
 //
 // So parts of the same level cost the same for the same gain, and each level
-// asks about twice as much for it as the level before. A race pays 30 to 65
-// credits and a new driver level 120, about 85 a race in all.
+// asks for much more than the level before. Half of the gain in this
+// sum is the mean of the line, so that prices rise evenly from step to step.
+//
+// A race pays 25 to 70 credits; with medals, days in a row and a new driver
+// level about 85 in all. A new player starts with 60. So the first turbine comes
+// after one race, another part after every second or third race at the beginning,
+// and the whole garage, about 30,000 credits, after some 350 races.
 // The first turbine is the one exception. It saves the most time of all, but it
 // opens the turbo, so everybody can buy it after one or two races.
 import { GAINS } from './gains.mjs'
 
-const RATE = [1.2, 2.4, 4.8, 9, 16]
+const RATE = [1.2, 2.2, 3.8, 6, 9]
 const FIRST = 120
 // Tires and engines are measured where they are at home, against the set that
 // every rover starts with. The right tires save whole seconds.
 const TIRE_RATE = 0.1
 const ENGINE_RATE = 1.2
-const price = (gain, rate) => Math.max(20, Math.round((gain * rate) / 5) * 5)
+const price = (gain, rate) => Math.max(30, Math.round((gain * rate) / 5) * 5)
+/** The gains of a line for its prices: half its own, half the mean of the line. */
+const even = list => {
+  const mean = list.reduce((a, b) => a + b, 0) / Math.max(1, list.length)
+  return list.map(g => (g + mean) / 2)
+}
 
 export const ROADS = ['Asphalt', 'Brick', 'Timber', 'Sand', 'Mud', 'Snow', 'Ice', 'Wet', 'Stone']
 
@@ -373,13 +383,13 @@ export const LINES = [
         name: 'Quad turbines',
         text: 'Four in a block, two above two.',
         look: 'Four turbines in a square frame that fills the whole tail.',
-        fx: { peak: 16.3, thrust: 6.8, thirst: 1.25 },
+        fx: { peak: 16.4, thrust: 6.9, thirst: 1.21 },
       },
       {
         name: 'Afterburners',
         text: 'Four big ones and one on each side. Hold on.',
         look: 'Four large turbines with a ring burner each, and a pod turbine on each side of the body.',
-        fx: { peak: 17.6, thrust: 8.4, thirst: 1.3 },
+        fx: { peak: 17.8, thrust: 8.8, thirst: 1.24 },
       },
     ],
   },
@@ -628,18 +638,25 @@ for (const t of TIRES) {
   t.gain = GAINS.homes[t.id] ?? 0
   t.price = t.gain ? price(t.gain, TIRE_RATE) : 0
 }
-for (const e of ENGINES)
+for (const e of ENGINES) {
+  const fair = even(GAINS.steps[e.id])
   e.steps.forEach((step, k) => {
     step.level = k
-    step.gain = (k ? GAINS.steps[e.id]?.[k - 1] : GAINS.homes[e.id]) ?? 0
-    step.price = step.gain ? price(step.gain, k ? RATE[k - 1] : ENGINE_RATE) : 0
+    step.gain = (k ? GAINS.steps[e.id][k - 1] : GAINS.homes[e.id]) ?? 0
+    if (k) step.price = price(fair[k - 1], RATE[k - 1])
+    else step.price = step.gain ? price(step.gain, ENGINE_RATE) : 0
   })
-for (const l of LINES)
+}
+for (const l of LINES) {
+  const steps = GAINS.steps[l.id]
+  // The first turbine opens a whole new thing; the others are compared with each other.
+  const fair = l.id === 'turbine' ? [0, ...even(steps.slice(1))] : even(steps)
   l.steps.forEach((step, k) => {
     step.level = k + 1
-    step.gain = GAINS.steps[l.id]?.[k] ?? 0
-    step.price = l.id === 'turbine' && !k ? FIRST : price(step.gain, RATE[k])
+    step.gain = steps[k]
+    step.price = l.id === 'turbine' && !k ? FIRST : price(fair[k], RATE[k])
   })
+}
 
 export const line = id => LINES.find(l => l.id === id)
 export const tire = id => TIRES.find(t => t.id === id) ?? TIRES[0]

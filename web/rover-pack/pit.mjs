@@ -129,9 +129,14 @@ export function pit(host, pack) {
   const self = {
     /** A screen of the game opens. Returns where the rover stands turned. */
     enter(mode, before, at) {
+      if (!VIEWS[mode]) pack.garage?.rest?.()
       self.go(mode, at)
       if (!before) from = now = null
       return at
+    },
+    /** Draw the next picture even if nothing moves. */
+    redraw() {
+      lamp = -1
     },
     /** Turn to a view by its name: one of VIEWS or a screen of the game. */
     go(where, at = yaw) {
@@ -177,9 +182,18 @@ export function pit(host, pack) {
     shot(mode, tall, shape, was) {
       if (mode.startsWith('edit-')) return was
       const [far, high, aim, angle, x, y, lens] = was
+      const { back = 1, up = 0 } = pack.garage?.view?.() ?? {}
       const look = VIEWS[name] && (pack.garage?.look?.(name) ?? VIEWS[name])
       to = look
-        ? { far: look.far, high: look.high, aim: look.aim, angle: 0.662, x, y, lens: 23.8 }
+        ? {
+            far: look.far * back,
+            high: look.high + up,
+            aim: look.aim + up * 0.6,
+            angle: 0.662,
+            x,
+            y,
+            lens: 23.8,
+          }
         : { far, high, aim, angle, x, y, lens }
       if (look) {
         const put = place?.({ tall, wide: shape }) ?? {}

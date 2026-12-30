@@ -17,6 +17,7 @@ import { lower } from './hull.mjs'
 import { hud as display } from './hud.mjs'
 import { screens } from './screens.mjs'
 import { garage } from './garage.mjs'
+import { author } from './rivals.mjs'
 import { ground } from './ground.mjs'
 import { world } from './world.mjs'
 import { online } from './online.mjs'
@@ -53,6 +54,7 @@ export function create(host) {
   }
   const pack = {
     profile,
+    START: 60, // credits of a new player
     INTRO,
     save,
     acts: {}, // commands of the areas: name -> (value, whole command, race) => handled
@@ -91,20 +93,14 @@ export function create(host) {
     const key = JSON.stringify([id, laps, loadout, rule])
     if (references.has(key)) return references.get(key)
     const track = host.circuit(id)
-    const kit = loadout ?? {
-      ...host.kit(),
-      tires:
-        track.region === 3 || track.region === 5
-          ? 2
-          : track.region === 1 || track.region === 2
-            ? 1
-            : 0,
-    }
-    const race = tuned(
-      host.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 }),
-      track,
-      { skill: 2, items: layout(track, { nuts: false }), rule },
-    )
+    const kit = loadout ?? { ...host.kit(), build: author(track) }
+    const base = host.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 })
+    const race = tuned(base, track, {
+      skill: 2,
+      items: layout(track, { nuts: false }),
+      rule,
+      specs: pack.outfit?.(base, [kit]),
+    })
     const line = []
     const [car] = race.cars
     while (!car.finished && race.tick < 180 * HZ) {
@@ -137,10 +133,11 @@ export function create(host) {
   pack.steady = ride()
   pack.blink = beacon()
   Object.assign(pack, lookBack())
-  pack.wrap = (race, track, p, alive, skill) => {
+  pack.wrap = (race, track, p, alive, skill, players) => {
     if (!p) return race
+    const specs = pack.outfit?.(race, players)
     const items = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
-    const all = tuned(race, track, { skill, turbo: p.turbo, items, rule: p.rule })
+    const all = tuned(race, track, { skill, turbo: p.turbo, items, rule: p.rule, specs })
     if (!alive) return all
     const count = moves()
     const trace = []

@@ -28,6 +28,8 @@ export function tank(host, race, root, wrap) {
   const { icon } = host
   const { css, text } = writer()
   const actual = race.local.actual
+  // A rover without a turbine has no tank to show.
+  if (!actual.turbine(race.me)) return null
   const box = document.createElement('div')
   box.className = 'tank'
   box.innerHTML = `<span>${icon('bolt')}<b>Turbo</b><kbd>Shift</kbd></span><div class="cell"><i></i></div>`

@@ -1,5 +1,50 @@
 // Places in the game for the garage: upgrades, looks, the pennant: [name, before, after].
-export const places = []
+export const places = [
+  ['garage: money at the start', 'n={credits:360,name:"Racer"', 'n={credits:RP.START,name:"Racer"'],
+  ['garage: the first page', 'Er(Yg(we,br),"garage")', 'RP.garage.hub(br)'],
+  [
+    'garage: what the rivals wear',
+    'let h=Lg(wd,sn,{players:c,',
+    'RP.grid(c,sn,o,s);let h=Lg(wd,sn,{players:c,',
+  ],
+  [
+    'garage: turn by hand',
+    'changeYaw(Te,de){b+=Te,S=de,B=!0}',
+    'changeYaw(Te,de){RP.pit.grab(),b+=Te,S=de,B=!0}',
+  ],
+  ['garage: a screen opens', '$e!==M&&(b=0)', '$e!==M&&(b=RP.pit.enter($e,M,b))'],
+  [
+    'garage: camera',
+    '$e&&(Ce*=.96),i.clearViewOffset(),i.fov=Ce,',
+    '$e&&(Ce*=.96),[at,it,gt,j,pe,U,Ce]=RP.pit.shot(M,de,Te,[at,it,gt,j,pe,U,Ce]),i.clearViewOffset(),i.fov=Ce,',
+  ],
+  [
+    'garage: the rover and its pennant',
+    '(q&&Y(),x.yaw=M.startsWith("edit-")?0:b,x.steer=0,x.mastX=0,x.mastZ=0,',
+    '((q||RP.pit.gliding)&&Y(),x.yaw=M.startsWith("edit-")?0:b,RP.pit.pose(x),',
+  ],
+  [
+    'garage: light on the floor',
+    'f.update(x,Te,de),t.render(r,i),B=!1)}',
+    'f.update(x,Te,de),RP.pit.draw(r,o),t.render(r,i),B=!1)}',
+  ],
+  [
+    'garage: draw while something moves',
+    'B=!0),(B||q)&&De(Te,de))}async function Le(',
+    'B=!0),b=RP.pit.turn(b,de),(RP.pit.step(b,de,x)|B|q)&&De(Te,de))}async function Le(',
+  ],
+  [
+    'pennants in a race',
+    'if(!u||!k||!Te[de])return"open";J&&',
+    'if(!u||!k||!Te[de])return"open";RP.pit.race(Te,it,gt);J&&',
+  ],
+  [
+    'pennant: the flag turns on its mast',
+    'a.position.copy(p),a.quaternion.setFromUnitVectors(LM,d),l.needsUpdate=',
+    'a.position.copy(p),a.quaternion.setFromUnitVectors(LM,d),b.mastTwist&&a.rotateY(b.mastTwist),l.needsUpdate=',
+  ],
+]
 
 // More parts of the game for the pack, as text of an object: 'name:part,'.
-export const host = ''
+export const host =
+  'art:()=>qi,test:()=>ud("test"),jingle:n=>At.cue(n),view:()=>br,clean:()=>{we.wear=null;Xi()},'

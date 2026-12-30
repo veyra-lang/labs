@@ -127,8 +127,7 @@ export function tuned(race, track, options = {}) {
   for (let i = 0; i < n; i++) state[i * FIELD + 2] = i + 1
   for (let k = 0; k < items.length; k++) state[taken + k] = -1e6
   // Every turbine starts with half a tank.
-  for (let i = 0; i < n; i++)
-    if (specs[i]) state[i * FIELD] = engine[i].on ? engine[i].cap / 2 : 0
+  for (let i = 0; i < n; i++) if (specs[i]) state[i * FIELD] = engine[i].on ? engine[i].cap / 2 : 0
   const events = []
   let listen = null
   const inputs = Array(n).fill(null)

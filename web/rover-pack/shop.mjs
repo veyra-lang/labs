@@ -1,6 +1,10 @@
 // What a player owns and what the rover wears: buying, equipping, old saves.
 // No browser code. The numbers and prices are in upgrades.mjs.
 //
+// Every rover has a garage of its own: what is bought for one kind is not on the
+// others. A part that another rover of the player has already costs half, so a
+// second rover is a new goal and not the same long way again.
+//
 // One thing of the shop has a key: 'tires:mud', 'engine:v8:2', 'turbine:3'.
 import { ENGINES, LINES, TIRES, engine, line, plain, spec, tidy, tire } from './upgrades.mjs'
 
@@ -77,8 +81,60 @@ export function adopt(kit = {}, owns = [], played = false) {
   return g
 }
 
-/** Everything about one thing of the shop, for this player. */
-export function item(g, key) {
+/** Does this garage have it? */
+export function has(g, key) {
+  const [group, id, step] = key.split(':')
+  if (group === 'tires') return !!g?.tires.includes(id)
+  if (group === 'engine') return (g?.engines[id] ?? -1) >= +step
+  return (g?.lines[group] ?? 0) >= +id
+}
+
+/** How many parts were bought for a rover. */
+export const count = g =>
+  g
+    ? g.tires.length -
+      1 +
+      Object.entries(g.engines).reduce((n, [id, k]) => n + k + (id === 'electric' ? 0 : 1), 0) +
+      Object.values(g.lines).reduce((a, b) => a + b, 0)
+    : 0
+
+/**
+ * All rovers of a player: { kind, fleet: { kind: garage } }. raw: the save, or
+ * nothing for somebody who comes from the game without upgrades: `first` is then
+ * the garage of the default rover.
+ */
+export function rovers(raw, usual, first) {
+  if (!raw || typeof raw !== 'object' || !raw.fleet || typeof raw.fleet !== 'object')
+    return { v: 2, kind: usual, fleet: { [usual]: first ?? empty() } }
+  const fleet = {}
+  for (const [kind, g] of Object.entries(raw.fleet).slice(0, 40)) {
+    if (!/^[a-z]{2,16}$/.test(kind)) continue
+    fleet[kind] = open(g)
+    if (Number.isInteger(g?.skin) && g.skin >= 0 && g.skin < 8) fleet[kind].skin = g.skin
+    if (g?.damage && typeof g.damage === 'object') fleet[kind].damage = g.damage
+  }
+  fleet[usual] ??= empty()
+  const kind = typeof raw.kind === 'string' && Object.hasOwn(fleet, raw.kind) ? raw.kind : usual
+  return { v: 2, kind, fleet }
+}
+
+/** Another rover of the player has this part, so it costs half here. */
+export const known = (all, key) =>
+  Object.entries(all.fleet).some(([kind, g]) => kind !== all.kind && has(g, key))
+const cost = (price, half) => (half ? Math.max(5, Math.round(price / 10) * 5) : price)
+
+/**
+ * Everything about one thing of the shop, for this rover. `half(key)` says
+ * whether it is sold for half the price.
+ */
+export function item(g, key, half = () => false) {
+  const it = about(g, key)
+  it.half = !it.owned && it.price > 0 && half(key)
+  it.full = it.price
+  it.price = cost(it.price, it.half)
+  return it
+}
+function about(g, key) {
   const [group, id, step] = key.split(':')
   const b = g.build
   if (group === 'tires') {
@@ -150,11 +206,11 @@ const NONE = {
  * What the button of a thing does: 'worn', 'equip', 'buy', 'short' (not enough
  * credits, with how many are missing) or 'first' (another step comes first).
  */
-export function offer(g, key, credits) {
-  const it = item(g, key)
+export function offer(g, key, credits, half) {
+  const it = item(g, key, half)
   if (it.worn) return { act: 'worn', it }
   if (it.owned) return { act: 'equip', it }
-  if (it.first) return { act: 'first', it, first: item(g, it.first) }
+  if (it.first) return { act: 'first', it, first: item(g, it.first, half) }
   if (it.price > credits) return { act: 'short', it, short: it.price - credits }
   return { act: 'buy', it }
 }
@@ -167,8 +223,8 @@ export function equip(g, key) {
 }
 
 /** Buy a thing and put it on. Returns what it cost, or 0 when it cannot be. */
-export function buy(g, key, credits) {
-  const { act, it } = offer(g, key, credits)
+export function buy(g, key, credits, half) {
+  const { act, it } = offer(g, key, credits, half)
   if (act !== 'buy') return 0
   const [group, id, step] = key.split(':')
   if (group === 'tires') g.tires.push(id)
@@ -187,7 +243,7 @@ export function shelf(id) {
 }
 
 /** The cheapest thing this player could buy next. */
-export function next(g) {
+export function next(g, half) {
   const open = []
   for (const t of TIRES) if (!g.tires.includes(t.id)) open.push('tires:' + t.id)
   for (const e of ENGINES) {
@@ -199,8 +255,8 @@ export function next(g) {
     if (have < l.steps.length && (!l.needs || g.lines[l.needs])) open.push(`${l.id}:${have + 1}`)
   }
   // A rover without a turbine gets one first.
-  if (!g.lines.turbine) return item(g, 'turbine:1')
-  return open.map(key => item(g, key)).sort((a, b) => a.price - b.price)[0] ?? null
+  if (!g.lines.turbine) return item(g, 'turbine:1', half)
+  return open.map(key => item(g, key, half)).sort((a, b) => a.price - b.price)[0] ?? null
 }
 
 // ---- the server that runs today ----

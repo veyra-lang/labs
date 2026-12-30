@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { lab } from './lab.mjs'
-import { gains, homes } from './dyno.mjs'
+import { gains, homes, paces } from './dyno.mjs'
 
 const option = (name, usual) =>
   process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? usual
@@ -26,6 +26,8 @@ const steps = gains(run, tracks, only ? id => only.split(',').includes(id) : und
 show(steps)
 const at = only ? {} : homes(run, tracks)
 show(at)
+const speed = only && only !== 'paces' ? {} : paces(run)
+show(speed)
 if (!only && !process.argv.includes('--dry')) {
   const file = path.join(path.dirname(fileURLToPath(import.meta.url)), 'gains.mjs')
   const lines = o =>
@@ -41,6 +43,8 @@ export const GAINS = {
   homes: {\n${lines(at)}  },
   // each step against the step before, on a rover of that level
   steps: {\n${lines(steps)}  },
+  // mean speed on a small circuit of each kind of road, in km/h: see ROADS
+  paces: {\n${lines(speed)}  },
 }
 `,
   )
