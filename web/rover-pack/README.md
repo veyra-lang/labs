@@ -86,6 +86,7 @@ last one that holds it: the page after it already has the pack inside.
 | `hud.mjs`, `screens.mjs`, `pack.css`    | Display and menus                                                                                                                |
 | `props.mjs`, `yard.mjs`                 | Things on the road that break: where they stand, how they fall (small rigid bodies, the same on every computer)                  |
 | `stock.mjs`, `wares.mjs`, `flecks.mjs`  | How they look: one mesh for all, their models, splinters and leaves                                                              |
+| `groups.mjs`                            | More things to break on the circuits of the game: groups that fit the place, in the longest empty stretches                      |
 | `blots.mjs`                             | The dark place under things that stand or lie on the road                                                                        |
 | `wreck.mjs`, `damage.mjs`               | Damage of a rover: the shared rules, and dents, scratches and lost parts on the model                                            |
 | `smash.mjs`, `bangs.mjs`, `sketch.mjs`  | Glue for all this, sounds of materials, the small picture in the race display                                                    |

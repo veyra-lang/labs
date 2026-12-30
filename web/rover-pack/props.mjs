@@ -1,6 +1,7 @@
 // Things beside the road that break: what they are, what they weigh, what they
 // are made of and where they stand. Plain data and plain arithmetic, so that a
 // race server can read it too.
+import { fill } from './groups.mjs'
 import { dice, layout } from './race.mjs'
 
 const Q = Math.SQRT1_2
@@ -385,6 +386,11 @@ const apart = (a, b, length) => {
 /** The things of a circuit: its own list and, if it does not forbid them, the usual ones. */
 export function yardOf(track) {
   const own = track.props ?? []
+  // The circuits of the game get groups between the things of their notes.
+  if (track.plan?.fill) {
+    const list = tidyProps(own, track)
+    return tidyProps([...list, ...fill(track, list)], track)
+  }
   return tidyProps(track.autoProps === false ? own : [...own, ...autoProps(track)], track)
 }
 
