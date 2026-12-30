@@ -95,6 +95,10 @@ export function check(plan, track) {
       else if (needs.runup && bent(a.s - needs.runup, a.s) > 0.12)
         say(a.s, a.type, `${label}: it needs ${needs.runup} m of straight road before it.`)
     }
+    if (a.type === 'steps') {
+      const rise = Math.abs(nodeAt(a.s + a.length).floor - nodeAt(a.s).floor) / a.count
+      if (rise > 0.2) say(a.s, a.type, `${label}: ${rise.toFixed(2)} m a step is too high.`, true)
+    }
     // Onto a bridge one has to come straight.
     if ((a.type === 'ford' && a.bridge && a.bridge < 2.4) || a.type === 'narrow') {
       if (bent(a.s - 4, a.s + 2) > 0.07)

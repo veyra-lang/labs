@@ -562,12 +562,12 @@ hour[7] = {
     ['narrow', '4>+12', 16, { bridge: 2.2, d: -0.4, depth: 2, lane: 1.4, side: -1, by: 6 }],
     ['wind', '4>+8', 30, { force: 2.5, period: 6, side: 1 }],
     ['camber', '5<-2', 16, { slope: 0.12, side: -1 }],
-    ['gap', '5>+14', 13, { height: 0.9, hole: 4.4, depth: 2, lane: 1.5, side: 1, by: 6 }],
+    ['gap', '5>+15', 11.5, { height: 0.95, hole: 4.4, depth: 2, lane: 1.5, side: 1, by: 6 }],
     ['wind', '5>+32', 18, { force: 2.25, period: 6, phase: 0.5, side: -1 }],
   ],
   boosts: [
     ['2>+6', 0],
-    ['5>+4', -1],
+    ['5>+8', -0.5],
   ],
   props: [
     ['snow', '1', -3, { count: 2, gap: 1.5 }],
@@ -639,7 +639,7 @@ hour[8] = {
     ['8>', 7],
   ],
   items: [
-    ['gap', '1>+12', 12, { height: 0.75, hole: 3.6, lane: 1.5, side: 1, by: 5 }],
+    ['gap', '1>+12', 11, { height: 0.8, hole: 3.8, lane: 1.5, side: 1, by: 5 }],
     ['bowl', '2<-1', 18, { height: 1.4, side: -1 }],
     ['crest', '3>+36', 14, { height: 0.9 }],
     ['bowl', '5<-1', 48, { height: 1.7, side: 1 }],
@@ -724,14 +724,14 @@ hour[9] = {
     ['camber', '3<', 17, { slope: 0.1, side: -1 }],
     ['ledge', '3>+4', 12, { height: 0.4 }],
     ['bowl', '4<-1', 20, { height: 1.4, side: -1 }],
-    ['gap', '6>+16', 19, { height: 1.3, hole: 6.4, depth: 2, lane: 1.6, side: -1, by: 6 }],
+    ['gap', '6>+18', 14.5, { height: 1.3, hole: 6.2, depth: 2, lane: 1.6, side: -1, by: 6 }],
     ['camber', '7<', 17, { slope: 0.13, side: -1 }],
     ['ledge', '7>+4', 13, { height: 0.6 }],
     ['blocks', 14, 24, { count: 3, reach: 3, first: 1 }],
     ['rhythm', 48, 18, { count: 4, height: 0.4 }],
   ],
   boosts: [
-    ['6>+4', 1],
+    ['6>+10', 0.6],
     ['8>+3', 0],
   ],
   props: [
