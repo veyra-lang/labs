@@ -70,6 +70,11 @@ export const places = [
     'incident:{value:i},...(a.userData.kind??=RP.types.look()),',
   ],
   [
+    'types: a head turns on its neck',
+    '  vTire = vec4(0.0);\n',
+    '  vTire = vec4(0.0);\n  if(finish.w > 17.5 && finish.w < 19.5) {\n    if(kindBody.w != 0.0) {\n      float turned = kindLook.x*0.42;\n      vec2 arm = transformed.xz-vec2(0.0,kindBody.w);\n      transformed.xz = vec2(0.0,kindBody.w)+vec2(arm.x*cos(turned)-arm.y*sin(turned),arm.x*sin(turned)+arm.y*cos(turned));\n    }\n    if(finish.w < 18.5) vFinish.w = 8.0;\n  }\n',
+  ],
+  [
     'types: a tire is flat where it stands',
     '-dot(transformed,up)-0.105+',
     '-dot(transformed,up)-kindBody.y+',

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as api from '../web/rover-pack/kinds.mjs'
+import { at as along, pieces } from '../web/rover-pack/kinds/belt.mjs'
 import { FACES } from '../web/rover-pack/kinds/faces.mjs'
 import { models } from '../web/rover-pack/kinds/models.mjs'
 import { host, places } from '../web/rover-pack/places/types.mjs'
@@ -178,12 +179,12 @@ const box = (b, only = () => true) => {
   return out
 }
 
-test('eight kinds, the default first, each with a name of its own', () => {
-  assert.equal(KINDS.length, 8)
+test('nine kinds, the default first, each with a name of its own', () => {
+  assert.equal(KINDS.length, 9)
   assert.equal(ids[0], DEFAULT)
   assert.equal(new Set(KINDS.map(k => k.name)).size, KINDS.length)
   const brands =
-    /yandex|starship|kiwi|serve|coco|pinkbot|avride|amazon|foodora|uber|nvidia|postmates|robot\.com/i
+    /yandex|starship|kiwi|serve|coco|pinkbot|avride|amazon|foodora|uber|nvidia|postmates|robot\.com|dax/i
   for (const k of KINDS) {
     assert.match(k.name, /^[A-Z][a-z]+$/)
     assert.ok(k.text.length > 20 && k.text.length < 90, k.text)
@@ -208,7 +209,7 @@ test('the places for the parts are complete and make sense on every kind', () =>
     near(m.axles[0] + m.axles.at(-1), 0, 1e-9, 'axles around the middle')
     near(m.wheel.y - m.wheel.r, 0.002, 1e-9, 'the wheels stand on the road')
     assert.ok(m.wheel.x + m.wheel.w <= 0.2741, id + ' is as wide as the others')
-    assert.ok(m.wheel.r >= 0.09 && m.wheel.r <= 0.142, id)
+    assert.ok(m.wheel.r >= (m.track ? 0.07 : 0.09) && m.wheel.r <= 0.142, id)
     for (let i = 1; i < m.axles.length; i++)
       assert.ok(m.axles[i] - m.axles[i - 1] > 2 * m.wheel.r, id + ': the wheels do not touch')
     near(m.rear.z, m.hull.z1, 0.012, 'rear plate')
@@ -260,8 +261,31 @@ test('the bodies are where the numbers say', () => {
         id + ': headlights',
       )
       const all = box(tub)
-      assert.ok(all[1] > 0.06 && all[3] < 0.3 && all[5] < 0.45 && all[4] < 0.8, id + all)
+      assert.ok(
+        all[1] > (m.track ? 0.02 : 0.06) && all[3] < 0.3 && all[5] < 0.45 && all[4] < 0.8,
+        id + all,
+      )
     }
+})
+
+test('a belt lies around its wheels and touches the road', () => {
+  for (const id of ids) {
+    const { track, wheel, axles } = MOUNTS[id]
+    if (!track) continue
+    const line = pieces(track)
+    const long = line.at(-1).end
+    const points = Array.from({ length: 400 }, (_, i) => along(line, (i / 400) * long))
+    points.forEach(([z, y, nz, ny], i) => {
+      assert.ok(Math.abs(Math.hypot(nz, ny) - 1) < 1e-9)
+      for (const [cz, cy, r] of track)
+        assert.ok((z - cz) * nz + (y - cy) * ny > r - 1e-6, 'no wheel sticks out')
+      const next = points[(i + 1) % points.length]
+      assert.ok(Math.hypot(next[0] - z, next[1] - y) < (long / 400) * 1.01, 'no jumps')
+    })
+    const low = Math.min(...points.map(p => p[1]))
+    assert.ok(low > 0.004 && low < 0.012, 'the links are about a centimetre thick')
+    assert.ok(points.some(p => p[0] < axles[0]) && wheel.r <= 0.08)
+  }
 })
 
 test('rovers far away cost much less', () => {
@@ -289,6 +313,7 @@ test('faces are numbered as the shader knows them', () => {
     ['pip', 1],
     ['barrow', 2],
     ['cupid', 5],
+    ['goose', 3],
   ]) {
     const b = make.tub(1, id)
     const seen = new Set()
@@ -308,7 +333,7 @@ test('what the simulation gets fits its limits', () => {
     const c = chassis({ kind: id })
     assert.equal(c.wheels.length, 2 * MOUNTS[id].axles.length)
     assert.ok(c.wheels.length >= 4 && c.wheels.length <= 8)
-    assert.ok(c.radius > 0.07 && c.radius < 0.16, id)
+    assert.ok(c.radius >= 0.07 && c.radius < 0.16, id)
     assert.ok(c.mass > 20 && c.mass < 32 && c.agile > 0.9 && c.agile < 1.1, id)
     assert.ok(c.body.wide <= 0.2741 && c.body.low >= 0.045 && c.body.high > c.body.low, id)
   }

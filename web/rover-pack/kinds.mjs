@@ -23,6 +23,8 @@ const flat = (y, z) => [y, z]
 //   shell   the painted walls and the lid, for pictures and liveries
 //   hinge   where the lid turns: [y, z]
 //   cargo   the parcel inside
+//   neck    (a head that turns) the depth of the axis it turns around
+//   track   (a kind on belts) the wheels that the belt runs around
 //   view    how much farther back and higher the camera stands
 const make = m => ({
   floor: m.hull.y0 - 0.06,
@@ -195,6 +197,30 @@ const BODIES = {
     hinge: [0.518, -0.112],
     cargo: { z: 0.1, w: 0.27, l: 0.3, y0: 0.27, y1: 0.5 },
   },
+  goose: {
+    hull: { w: 0.198, y0: 0.215, y1: 0.556, z0: -0.297, z1: 0.291 },
+    rear: { z: 0.294, y0: 0.23, y1: 0.485, w: 0.13 },
+    nose: { z: -0.292, y0: 0.22, y1: 0.29, w: 0.12 },
+    lid: { z0: -0.055, z1: 0.24, y: 0.6035, w: 0.13 },
+    floor: 0.108,
+    axles: [-0.2, 0, 0.2],
+    wheel: wheel(0.237, 0.07, 0.036),
+    leg: { y: 0.16 },
+    mast: { y: 0.6, z: -0.19, r: 0.066 },
+    brake: { y0: 0.498, y1: 0.526, w: 0.12 },
+    pennant: [-0.2175, 0.47, 0.19],
+    lamps: [0.085, 0.285, -0.306, 0.018],
+    hinge: [0.562, -0.062],
+    cargo: { z: 0.12, w: 0.24, l: 0.24, y0: 0.3, y1: 0.53 },
+    neck: -0.19,
+    // The line of the belts: [z, y, radius] of the wheels it runs around.
+    track: [
+      [0.2, 0.07, 0.062],
+      [0, 0.07, 0.062],
+      [-0.2, 0.07, 0.062],
+      [-0.212, 0.212, 0.046],
+    ],
+  },
 }
 
 // How a kind drives. mass in kg without parts, heavy = height of the centre of
@@ -205,6 +231,7 @@ const DRIVE = {
   loaf: { mass: 26.5, heavy: 0.2, agile: 1, travel: 1 },
   pebble: { mass: 25, heavy: 0.185, agile: 1.02, travel: 0.95 },
   cupid: { mass: 24.5, heavy: 0.23, agile: 1.05, travel: 1 },
+  goose: { mass: 25, heavy: 0.2, agile: 1.05, travel: 1.05 },
   picnic: { mass: 25.5, heavy: 0.225, agile: 1.02, travel: 1.05 },
   pip: { mass: 22.5, heavy: 0.215, agile: 1.08, travel: 1 },
   barrow: { mass: 26.5, heavy: 0.22, agile: 1.02, travel: 1.15 },
@@ -218,6 +245,7 @@ const WORDS = {
   picnic: ['Picnic', 'A tall cooler on four thin wheels. Leans in corners, easy to steer.'],
   pip: ['Pip', 'A box with a screen for a face on the wheels of a model truck. Turns on a coin.'],
   barrow: ['Barrow', 'A tub with two eyes on four big wheels. Rolls over bumps.'],
+  goose: ['Goose', 'Rubber tracks and a head on a neck that looks where it steers.'],
   cupid: ['Cupid', 'All face, and it likes everybody. Light and quick to turn.'],
 }
 
@@ -318,6 +346,7 @@ const SUITS = {
   pip: [2, 4],
   barrow: [3, 0],
   cupid: [1, 5],
+  goose: [4, 0],
 }
 
 /** The livery that a new rover of a kind comes in. */
