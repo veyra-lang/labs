@@ -217,6 +217,20 @@ those in `course/plans/`, and the builder above makes the road. There is no seco
   tries a circuit, `editor-shelf.mjs` the saved circuits.
 - `node --test tests/rover-editor.test.mjs` changes a circuit 200 times at random, then
   builds, checks, packs and unpacks every step and lets the bot drive.
+## Kinds of rovers
+
+`loadout.kind` says which rover a player drives; missing or unknown is the rover of the game.
+
+- `kinds.mjs` holds the numbers: where wheels, lid, lamps, plate, pennant and exhaust are, the
+  painted box, and mass, height of the mass, turning and springs for the simulation.
+- `kinds/<kind>.mjs` draws one body with the tools in `kinds/tools.mjs`: `tub`, `lid`, `rim`, `leg`.
+  `kinds/faces.mjs` is the shader of the eyes, `kinds/belt.mjs` the line of a track.
+- `types.mjs` builds them in the game. Bots and rivals get theirs from `rivalKinds`, by the seed
+  of the race.
+
+A new kind: numbers in `kinds.mjs`, a file in `kinds/`, its name in `kinds/models.mjs`. The tests in
+`tests/rover-types.test.mjs` say what is missing or out of place. It has to be as fast as the others
+over many circuits: change its mass and the height of its mass, not its power.
 
 ## Tests
 
