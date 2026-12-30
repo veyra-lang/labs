@@ -171,7 +171,7 @@ test('each tire has its weather', () => {
   assert.ok(grip(RAIN, road, 3) > grip(RAIN, dry, 3), 'wet sand is firm')
   const white = { ...dry, snow: 1 }
   assert.ok(grip(ROWS[2], white, 6) > grip(ROWS[2], dry, 6), 'snow covers ice')
-  assert.ok(grip(ROWS[0], white) < 0.62)
+  assert.ok(grip(ROWS[0], white) < ROWS[0][0] * 0.72)
   const track = course()
   const w = weatherOf(track, { kind: 'storm', seed: 4 })
   assert.ok(worthOf(w, RAIN) > worthOf(w, ROWS[0]))
