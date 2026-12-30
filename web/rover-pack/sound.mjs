@@ -174,6 +174,7 @@ export function sound(host, pack) {
       master,
       motor,
       send: () => rack.send(),
+      ride,
       /** The rev counter of a rover in the race. */
       tach: i => riderOf(i).crank.at,
       preview(build, how) {

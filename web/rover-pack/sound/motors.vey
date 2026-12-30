@@ -126,9 +126,11 @@ field voice[V] {
     dc: real, dcOut: real, low: real, dark: real, distance: real, pops: real,
     jetTone: real, jetTone2: real, jetLow: real, jetMid: real, jetHigh: real, jetSway: real,
     jetSpin: real, jetBurn: real, jetPuff: real, jetVent: real, jetWas: real, jetVentLow: real, rumble: real,
-    level: real, whip: real, buzz: real,
+    lift: real, whip: real, buzz: real,
 }
 buffer wheelPhase: real[V * 6]
+buffer sway: real[V * 6]
+buffer uneven = [0.0, 0.0031, -0.0047, 0.0083, -0.0112, 0.0058]
 
 // Two waves for the electric motor, one under load and one that coasts.
 const WAVE = 2048
@@ -248,7 +250,7 @@ pub fn clear(v: int) {
     voice[v].knock = 0.0
     voice[v].tick = 0.0
     voice[v].burst = 0.0
-    voice[v].level = 0.0
+    voice[v].lift = spec[v * SPEC + P_QUIET] * 0.7
     if kind < 0.5 {
         out.fill(0.0, v * QUANTUM, (v + 1) * QUANTUM)
     }
@@ -307,7 +309,7 @@ fn burning(v: int) {
     let rough = mix(spec[s + P_ROUGH], spec[s + P_EVEN], calm)
     let late = spec[s + P_LATE] * (0.35 + 0.65 * idle)
     let miss = spec[s + P_SKIP] * idle
-    let power = 0.17 + 0.83 * air
+    let power = 0.15 + 0.85 * pow(air, 1.25)
     let slow = fade(spec[s + P_SOFT] * (1.2 - 0.5 * load))
     let fast = fade(mix(spec[s + P_EDGE], spec[s + P_SHARP], sat(0.8 * load + 0.35 * high)))
     let opens = spec[s + P_OPENS]
@@ -378,7 +380,10 @@ fn burning(v: int) {
     let hard = spec[s + P_HARD]
     let thin = 1.0 - exp(-TAU * spec[s + P_THIN] / rate)
     let level = spec[s + P_LEVEL]
-    let lift = mix(spec[s + P_QUIET], 1.0, sat(0.72 * load + 0.42 * high))
+    // It comes up slowly, like an ear that rests: a gear change stays a gap.
+    let liftTo = mix(spec[s + P_QUIET], 1.0, pow(sat(load + 0.62 * high), 0.4))
+    voice[v].lift = max(1.0, voice[v].lift) + (liftTo - max(1.0, voice[v].lift)) * (liftTo > voice[v].lift ? 0.007 : 0.12)
+    let lift = voice[v].lift
     let lowCut = 1.0 - exp(-TAU * 22.0 / rate)
     let lowEnd = 1.0 - exp(-TAU * 120.0 / rate)
     let darkness = 1.0 - exp(-TAU * (5200.0 + 5200.0 * load) / rate)
@@ -466,7 +471,7 @@ fn burning(v: int) {
                 let x = (u - 0.23) * 3.448
                 let open = max(0.0, 4.0 * x * (1.0 - x))
                 let z = (u - 0.50) * 3.333
-                draw[n] += max(0.0, z * (1.0 - z))
+                draw[n] += max(0.0, z * (1.0 - z) * (1.6 - 1.2 * z))
                 let flow = (tail - rise + push * open * (0.3 + heat)) * (1.0 + gas * soft16[n])
                 if lite {
                     sums[side + n] += flow
@@ -563,10 +568,10 @@ fn burning(v: int) {
             for n in 0..STRETCH {
                 let here = v * PIPE + ((at + n) & (PIPE - 1))
                 let there = v * PIPE + ((at + n - nThroat) & (PIPE - 1))
-                let suck = draw[n] * suckAt * (1.0 + 0.9 * soft16[n])
+                let suck = draw[n] * suckAt * (1.0 + 0.24 * soft16[n])
                 throatF[here] = 0.78 * throatB[there] - suck + 1.0e-15
                 let lip = throatF[there]
-                throat += (lip - throat) * 0.3
+                throat += (lip - throat) * 0.22
                 throatB[here] = -0.86 * throat
                 tick = tick * rest + 1.0e-20
                 knock = knock * restKnock + 1.0e-20
@@ -684,7 +689,8 @@ fn electric(v: int) {
     out.fill(0.0, v * QUANTUM, (v + 1) * QUANTUM)
     for k in 0..motors {
         // The motors are not quite the same, and gears make each one flutter a little.
-        let own = spec[s + P_WHINE_AT] * (1.0 + 0.004 * real(k) + 0.004 * voice[v].wander)
+        sway[v * 6 + k] += (white() - sway[v * 6 + k]) * 0.02
+        let own = spec[s + P_WHINE_AT] * (1.0 + uneven[k] + 0.012 * sway[v * 6 + k])
         var p = wheelPhase[v * 6 + k]
         var w = was[a + A_WHEEL + k]
         let dw = (now[a + A_WHEEL + k] - w) / real(QUANTUM)

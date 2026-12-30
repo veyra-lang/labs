@@ -40,6 +40,7 @@ export function crank(build) {
   let key = -1 // seconds until the starter lets go, < 0: it runs or is off
   let wait = 0
   let flare = 0
+  let lazy = 0
 
   /**
    * car: a rover of the race. motor: { gear, top } from the race, if it knows.
@@ -111,8 +112,16 @@ export function crank(build) {
       else blip = e.shift * 1.2
     }
     at.gear = Math.min(gear, last)
-    // The last gear is long: the limiter is only there for wheels in the air.
-    const wheels = e.top * (x / e.tops[at.gear]) * (at.gear === last ? 0.88 : 0.97)
+    // The last gear is long. On a steady road with little throttle the driver
+    // lets the revs sink, so that a long straight does not howl.
+    const inLast = at.gear === last
+    const calm = inLast && air < 0.45 && grip > 0.5 && !waiting ? 1 : 0
+    lazy += (calm - lazy) * near(dt, calm ? 1.1 : 0.16)
+    let wheels = e.top * (x / e.tops[at.gear]) * (inLast ? 0.8 - 0.13 * lazy : 0.96)
+    // On the ground the last gear never reaches the limiter.
+    const knee = 0.88 * e.top
+    if (inLast && grip > 0.3 && wheels > knee)
+      wheels = knee + 0.09 * e.top * (1 - Math.exp((knee - wheels) / (0.09 * e.top)))
     const held = e.idle + e.launch * air * (e.top - e.idle)
     const loose = waiting || (wheels < held && at.gear === 0)
     let target = waiting

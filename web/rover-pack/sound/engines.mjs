@@ -21,9 +21,9 @@ export const ENGINES = {
     top: 9200,
     tops: [1],
     ratio: 9,
-    coils: 0.5,
-    teeth: 0.34,
-    hiss: 0.16,
+    coils: 0.2,
+    teeth: 0.136,
+    hiss: 0.064,
     bass: 0.9,
     // The shell of the rover: a plastic box on a frame.
     rings: [
@@ -34,12 +34,12 @@ export const ENGINES = {
       [1240, 3, 0.5],
       [2050, 2, 0.35],
     ],
-    level: 0.5,
+    level: [0.165, 0.165, 0.16, 0.155],
     stages: [
       {},
-      { coils: 0.56, teeth: 0.37, ratio: 9.6 },
-      { coils: 0.6, teeth: 0.46, ratio: 10.4, hiss: 0.2 },
-      { coils: 0.72, teeth: 0.52, ratio: 11.6, hiss: 0.26, level: 0.54 },
+      { coils: 0.22, teeth: 0.15, ratio: 9.6 },
+      { coils: 0.24, teeth: 0.18, ratio: 10.4, hiss: 0.08 },
+      { coils: 0.28, teeth: 0.21, ratio: 11.6, hiss: 0.1 },
     ],
   },
   petrol: {
@@ -70,8 +70,8 @@ export const ENGINES = {
     aside: 0,
     exhaust: 2.2,
     thin: 520,
-    quiet: 5,
-    intake: 2.2,
+    quiet: 7.5,
+    intake: 2.1,
     block: 0.5,
     tick: 0.6,
     knock: 0.02,
@@ -87,11 +87,11 @@ export const ENGINES = {
       [620, 6, 0.5],
       [1180, 5, 0.6],
       [1930, 4, 0.6],
-      [2850, 3, 0.5],
+      [2850, 3, 0.35],
       [4100, 2, 0.4],
       [5900, 1.5, 0.25],
     ],
-    level: 0.5,
+    level: [0.6, 0.56, 0.55, 0.48],
     stages: [
       {},
       { intake: 2.5, throat: 0.17, hiss: 0.6, pops: 0.08 },
@@ -101,7 +101,7 @@ export const ENGINES = {
         lope: 0.05,
         box: 3.4,
         pack: 0.36,
-        intake: 2.6,
+        intake: 2.1,
         throat: 0.16,
         pops: 0.14,
         idle: 1700,
@@ -149,9 +149,9 @@ export const ENGINES = {
     steep: 1,
     hiss: 0.45,
     aside: 0,
-    exhaust: 2.4,
+    exhaust: 3.1,
     thin: 200,
-    quiet: 2.6,
+    quiet: 4,
     intake: 0.7,
     block: 1.5,
     tick: 0.25,
@@ -173,10 +173,10 @@ export const ENGINES = {
       [3300, 2, 0.6],
       [5100, 1.2, 0.35],
     ],
-    level: 0.5,
+    level: [0.6, 0.55, 0.57, 0.41],
     stages: [
       {},
-      { knock: 1.25, exhaust: 2.7, box: 4.5, pack: 0.5 },
+      { knock: 1.25, exhaust: 3.3, box: 4.5, pack: 0.5 },
       { charger: 0.05, chargerAt: 3100, box: 4, pack: 0.46, knock: 1.15, hiss: 0.55 },
       {
         charger: 0.06,
@@ -220,7 +220,7 @@ export const ENGINES = {
     aside: 0.62,
     exhaust: 1.7,
     thin: 210,
-    quiet: 5,
+    quiet: 8.5,
     intake: 0.9,
     block: 0.4,
     tick: 0.5,
@@ -241,7 +241,7 @@ export const ENGINES = {
       [3700, 2, 0.35],
       [5400, 1.3, 0.25],
     ],
-    level: 0.5,
+    level: [0.5, 0.54, 0.49, 0.55],
     stages: [
       {},
       {
@@ -275,8 +275,8 @@ export const ENGINES = {
 export function engineOf(build) {
   const id = ENGINES[build?.engine] ? build.engine : 'electric'
   const base = ENGINES[id]
-  const step = base.stages[Math.max(0, Math.min(3, build?.stage | 0))]
-  return { id, ...base, ...step }
+  const stage = Math.max(0, Math.min(3, build?.stage | 0))
+  return { id, stage, ...base, ...base.stages[stage] }
 }
 
 // The turbines: how big, and the tone of their blades at full speed.
@@ -294,7 +294,7 @@ export function spec(build, at, rate = 48000) {
   const e = engineOf(build)
   const out = new Float32Array(at.SPEC)
   const jet = JETS[Math.max(0, Math.min(5, build?.turbine | 0))]
-  out[at.P_LEVEL] = e.level
+  out[at.P_LEVEL] = e.level[e.stage]
   out[at.P_BASS] = e.bass
   out[at.P_HISS] = e.hiss
   out[at.P_JET] = jet[0]
