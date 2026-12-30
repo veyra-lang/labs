@@ -57,16 +57,22 @@ export const places = [
     'x.recover.hidden=!!o||N<2||!C.tipped&&C.stuck<1.6&&!C.recovery',
     'x.recover.hidden=!!o||N<2||!RP.rescue(C)',
   ],
-  // A tap can be shorter than one picture: a press counts for three readings.
+  // A tap can be shorter than one picture. A press of recover counts for three
+  // readings, a press of the brake, which starts a slide, for one.
   [
     'a short press of the key',
     'if(x){p.preventDefault(),i.add(x),u();return}',
-    'if(x){p.preventDefault(),i.add(x),x==="recover"&&(r.tap=3),u();return}',
+    'if(x){p.preventDefault(),i.add(x),x==="recover"?r.tap=3:x==="brake"&&(r.nip=1),u();return}',
   ],
   [
     'a short tap on the button',
     's.set(p.pointerId,x.dataset.hold),u())',
-    's.set(p.pointerId,x.dataset.hold),x.dataset.hold==="recover"&&(r.tap=3),u())',
+    's.set(p.pointerId,x.dataset.hold),x.dataset.hold==="recover"?r.tap=3:x.dataset.hold==="brake"&&(r.nip=1),u())',
+  ],
+  [
+    'a short press of the brake is read',
+    'r.brake=l("brake")?1:x?.brake||0,',
+    'r.brake=l("brake")||r.nip?1:x?.brake||0,r.nip=0,',
   ],
   [
     'a short press is read',

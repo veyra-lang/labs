@@ -164,9 +164,10 @@ test('speed, brakes and rolling out are where the notes say', () => {
 })
 
 test('a slide starts with the brake, holds with the steering and ends with it', () => {
-  const race = go(flat)
+  const wide = circuit({ size: 60, wobble: 0, hills: 0, width: 30 })
+  const race = go(wide)
   const car = race.cars[0]
-  while (car.speed < 8 && race.tick < 9 * HZ) race.step([drive(1, 0, along(flat, car))])
+  while (car.speed < 8 && race.tick < 9 * HZ) race.step([drive(1, 0, along(wide, car))])
   let most = 0
   for (let i = 0; i < 1.2 * HZ; i++) {
     race.step([drive(1, i < 14 ? 1 : 0, 1)])
@@ -176,6 +177,83 @@ test('a slide starts with the brake, holds with the steering and ends with it', 
   for (let i = 0; i < 0.7 * HZ; i++) race.step([drive(1, 0, 0)])
   assert.ok(Math.abs(car.angle) < 0.12, 'straight again ' + car.angle)
   assert.ok(car.upright > 0.9)
+})
+
+/**
+ * What a race gets from fingers: `steer` and `brake` go down at these seconds, the
+ * brake for `hold`, and the page looks `fps` times a second.
+ */
+function hands(how, fps, steer, brake, hold) {
+  const input = drive(1)
+  const pull = (t, from, to, rise) =>
+    Math.max(0, Math.min(1, (t - from) / rise, 1 - (t - to) / rise))
+  return tick => {
+    if (tick % (HZ / fps)) return input
+    const t = tick / HZ
+    if (how === 'keys') {
+      // The keys and the buttons on a phone: the page turns the wheels over at 6.7 a second.
+      if (t >= steer) input.steer = Math.min(1, input.steer + 6.7 / fps)
+      input.brake = t >= brake && t < brake + hold ? 1 : 0
+    } else {
+      input.steer = pull(t, steer, 9, 0.12) * 0.95
+      input.brake = pull(t, brake, brake + hold, 0.05)
+    }
+    input.throttle = input.brake > 0.28 ? 0 : 1
+    return input
+  }
+}
+
+test('a tap of the brake starts a slide before, with and after the steering, a long press never does', () => {
+  for (const surface of [0, 2, 3, 6, 7]) {
+    const track = circuit({ size: 60, wobble: 0, hills: 0, width: 30, surface })
+    for (const how of ['keys', 'stick'])
+      for (const fps of [30, 60, 120])
+        for (const order of [-0.25, -0.1, 0, 0.1, 0.25])
+          for (const hold of [0.08, 0.2, 0.6]) {
+            const race = go(track)
+            const { body } = race.data
+            const [car] = race.cars
+            for (let i = 0; i < 30; i++) race.step([drive()])
+            const { yaw } = car
+            body.vx[0] = Math.sin(yaw) * 7
+            body.vz[0] = -Math.cos(yaw) * 7
+            const from = race.tick
+            const hand = hands(how, fps, 0.3 + Math.max(0, order), 0.3 + Math.max(0, -order), hold)
+            let slides = 0
+            while (race.tick < from + 1.6 * HZ) {
+              race.step([hand(race.tick - from)])
+              if (body.drift[0]) slides++
+            }
+            const text = `ground ${surface}, ${how}, ${fps} a second, steering ${order} s after the brake, held ${hold} s: ${slides} ticks`
+            if (hold < 0.3) assert.ok(slides > 0.6 * HZ, text)
+            else assert.equal(slides, 0, text)
+          }
+  }
+})
+
+test('a rover turned round comes about on a small circle', () => {
+  const track = circuit({ size: 60, wobble: 0, hills: 0, width: 4 })
+  const race = go(track)
+  const { body } = race.data
+  const [car] = race.cars
+  for (let i = 0; i < 30; i++) race.step([drive()])
+  const [x, y, z, w] = [body.qx[0], body.qy[0], body.qz[0], body.qw[0]]
+  Object.assign(body.qx, { 0: -z })
+  Object.assign(body.qy, { 0: w })
+  Object.assign(body.qz, { 0: x })
+  Object.assign(body.qw, { 0: -y })
+  race.reset()
+  const off = () => {
+    const e = car.yaw - track.sample(car.s).yaw
+    return Math.atan2(Math.sin(e), Math.cos(e))
+  }
+  race.step([drive()])
+  assert.ok(Math.abs(off()) > 3, 'it stands the wrong way round')
+  const from = race.tick
+  while (race.tick < from + 9 * HZ && !(car.speed > 7 && Math.abs(off()) < 0.4))
+    race.step([drive(1, 0, Math.max(-1, Math.min(1, -3 * off() - 0.1 * car.d)))])
+  const time = (race.tick - from) / HZ
+  assert.ok(time < 3.4, `${time} s until it is back at 7 m/s`)
 })
 
 test('the same inputs give the same bits, also after a save and a load', () => {
