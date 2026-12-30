@@ -36,11 +36,14 @@ export function gate(race, jets) {
       const y = body.qy[i]
       return [-2 * (x * body.qz[i] + y * body.qw[i]), 2 * (x * x + y * y) - 1]
     },
-    /** A slide that somebody holds: 12 to 50 degrees, not a rover that spins. */
+    /**
+     * A slide: from the tap that starts it until the driver lets it go, on every
+     * ground, and 12 to 50 degrees without a tap. Not a rover that spins.
+     */
     sliding(i) {
       if (!solid) return body.slip[i] > 0.34 && Math.abs(body.yawRate[i]) > 0.62
       const angle = Math.abs(body.angle[i])
-      return angle > 0.21 && angle < 0.87
+      return angle < 0.87 && (angle > 0.21 || body.drift[i] !== 0)
     },
     /** The turbine burns for `lit` ticks now; 0 = it is off. */
     blow(i, lit) {
