@@ -6,7 +6,7 @@ import { MEDALS, MEDAL_NAMES, medals } from './attack.mjs'
 import { build } from './course/build.mjs'
 import { medalArt } from './decals.mjs'
 import { esc } from './hud.mjs'
-import { rooms, since } from './rooms.mjs'
+import { rooms } from './rooms.mjs'
 import { drawMap, frame, survey } from './editor-map.mjs'
 import { pen, shareIcon } from './editor-drive.mjs'
 import { PLACES, SKIES, TIMES, clean, copyOf, nameOf, roadOf } from './editor-sketch.mjs'
@@ -93,8 +93,8 @@ export function pages(host, pack, { shelf, drives, desk }) {
       const line = best ? time(best) : r.mine ? 'Not finished yet' : 'Not driven yet'
       return card('built:' + r.key, r.key, r.sketch.name, by + line)
     })
-    return `<div class="shelf-grid"><button class="shelf-card fresh" data-act="build" data-first><i>${icon('plus') && pen}</i><b>New circuit</b></button>
-      <button class="shelf-card fresh" data-act="shelf-copy"><i>${icon('track') && copyIcon}</i><b>Copy one of the game</b></button>${cards.join('')}</div>`
+    return `<div class="shelf-grid"><button class="shelf-card fresh" data-act="build" data-first><i>${pen}</i><b>New circuit</b></button>
+      <button class="shelf-card fresh" data-act="shelf-copy"><i>${copyIcon}</i><b>Copy one of the game</b></button>${cards.join('')}</div>`
   }
   /** The circuits of the game, to open as a copy. */
   function originals() {
@@ -192,7 +192,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
         const node = $('#built-ladder')
         if (node) node.innerHTML = ladder(mine)
       })
-    if (record.server) board(record.server)
+    if (shelf.online(record)) board(shelf.online(record))
   }
   function prepare(sketch) {
     const open = edit.open(sketch)
@@ -241,7 +241,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
           <h1 class="title">${esc(sketch.name)}</h1>
           <p class="built-facts">${facts.map(esc).join(' · ')}</p>
           <div id="built-ladder">${ladder(now)}</div>
-          ${record.server ? '<div id="built-board" class="scroll"></div>' : ''}
+          ${shelf.online(record) ? '<div id="built-board" class="scroll"></div>' : ''}
         </section>
         <div class="footer"><div class="footer-group">${left}</div><div class="footer-group">${main('built-drive', 'Drive')}</div></div>
       </main>`,
@@ -254,7 +254,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
     if (!net.can('boards')) return
     const got = await net.ask('board', null, { track: id, kind: 'lap', limit: 8, offset: 0 })
     const node = $('#built-board')
-    if (!node || now?.record.server !== id) return
+    if (!node || !now || shelf.online(now.record) !== id) return
     const page = pack.menus?.page
     node.innerHTML = got && page ? page.board(got, host.now()) : ''
   }
@@ -268,6 +268,15 @@ export function pages(host, pack, { shelf, drives, desk }) {
       track,
       from: 0,
       count: 3,
+      enter:
+        shelf.online(record) && net.can('boards')
+          ? lap =>
+              net.ask(
+                'submit',
+                { ok: false, text: 'No connection.' },
+                { ...lap, track: shelf.online(record) },
+              )
+          : null,
       back: () => circuit(record, { track, line, sketch: at.sketch }),
     })
   }
@@ -397,8 +406,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
     )
     if (node.isConnected) node.disabled = !!got.ok
     if (got.ok) {
-      record.server = Number(got.id)
-      shelf.keep(record)
+      shelf.published(record, Number(got.id))
       say('Published.')
     } else say(got.problems?.[0]?.text ?? got.text ?? 'It did not work.')
   }
@@ -482,7 +490,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
       share(record, { drive: null })
     },
   })
-  return { home, circuit, share, back, since }
+  return { home, circuit, share, back }
 }
 const copyIcon =
   '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" d="M9 9h11v11H9zM15 9V4H4v11h5"/></svg>'

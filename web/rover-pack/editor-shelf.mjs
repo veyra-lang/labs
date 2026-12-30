@@ -37,6 +37,7 @@ export function shelf(store = globalThis.localStorage) {
             t => Array.isArray(t) && t[0] >= 1000 && t[1] > 0,
           ),
           server: Number.isInteger(r.server) ? r.server : 0,
+          road: Number.isInteger(r.road) ? r.road : 0,
         })
       } catch {
         // One broken entry must not take the others with it.
@@ -49,13 +50,14 @@ export function shelf(store = globalThis.localStorage) {
         KEY,
         JSON.stringify({
           v: 1,
-          list: read().map(({ key, code, mine, when, times, server }) => ({
+          list: read().map(({ key, code, mine, when, times, server, road }) => ({
             key,
             code,
             mine,
             when,
             times,
             server,
+            road,
           })),
         }),
       )
@@ -98,6 +100,7 @@ export function shelf(store = globalThis.localStorage) {
         when: Date.now(),
         times: [],
         server: 0,
+        road: 0, // the number of the road that was published
         ...more,
       }
     },
@@ -115,6 +118,14 @@ export function shelf(store = globalThis.localStorage) {
       if (at >= 0) all.splice(at, 1)
       all.unshift(record)
       return write()
+    },
+    /** The number on the server, as long as the road is the one that was published. */
+    online: record =>
+      record.server && (!record.mine || record.road === numberOf(record)) ? record.server : 0,
+    published(record, server) {
+      record.server = server
+      record.road = numberOf(record)
+      return this.keep(record)
     },
     /** A finished lap from the start line. */
     finish(record, id, time, run) {
