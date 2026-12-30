@@ -257,14 +257,73 @@ test('circuits of the game open as a copy that can be driven', () => {
 
 // ---- links ----
 // A link of format 1. It must open for ever: do not change it, add new ones below.
-const OLD = null
+const OLD = {
+  link: 'ATIJ5KTHWD8sb_T-iX7C6opZJDXlzpmafCfFtEi5SUC5gcNd6FPV6BY7Y5MVaYXTNDT2a0F8hZnE3t3_9R2Tg9wfogw3QMyjgVYbf5WFuOA6WKrf08NEjO68GHdI',
+  circuit: {
+    sketch: {
+      v: 1,
+      name: 'Rain Loop',
+      by: 'Ana',
+      place: 7,
+      time: 3,
+      sky: 1,
+      laps: 2,
+      points: [
+        { x: 35.5, z: 0, h: 0 },
+        { x: 30, z: 9, h: 0 },
+        { x: 16.75, z: 12.75, h: 0 },
+        { x: 6.5, z: 15.75, h: 0 },
+        { x: -3.5, z: 26.75, h: 0 },
+        { x: -15, z: 29, h: 0 },
+        { x: -22.5, z: 23, h: 0 },
+        { x: -22.5, z: 11.25, h: 0 },
+        { x: -17.5, z: -0.5, h: 0 },
+        { x: -22.5, z: -11.25, h: 0 },
+        { x: -22, z: -24, h: 0 },
+        { x: -14, z: -29.25, h: 0 },
+        { x: -2.75, z: -26.25, h: 0 },
+        { x: 7.25, z: -15, h: 0 },
+        { x: 17.75, z: -12.75, h: 0 },
+        { x: 30.75, z: -8.5, h: 0 },
+      ],
+      start: 14.140625,
+      over: 0,
+      width: [[0, 3]],
+      ground: [
+        [8.890625, 4],
+        [10.546875, 0],
+      ],
+      items: [
+        {
+          type: 'gap',
+          u: 1.71875,
+          length: 11,
+          height: 0.8,
+          hole: 4.5,
+          depth: 1.5,
+          lane: 1.7,
+          side: 1,
+          by: 8,
+        },
+        { type: 'ford', u: 7.203125, length: 12, depth: 0.35, bridge: 1.4, d: 0, ground: 8 },
+        { type: 'slider', u: 11.890625, length: 2, period: 6, phase: 0, width: 2.4 },
+      ],
+      props: [
+        [0, 4.59375, 1],
+        [3, 4.765625, -1],
+      ],
+      boosts: [[0.296875, 0]],
+    },
+    best: 40.5,
+  },
+}
 
 test('a circuit fits into a short link', () => {
   const sketch = begin(0)
   const link = encode(sketch, 33.5)
   assert.match(link, /^[\w-]+$/)
   assert.ok(link.length < 260, `${link.length} letters`)
-  if (OLD) assert.deepEqual(decode(OLD.link), OLD.circuit)
+  assert.deepEqual(decode(OLD.link), OLD.circuit)
 })
 
 test('broken and hostile links are refused, whatever is in them', () => {
