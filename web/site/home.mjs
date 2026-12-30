@@ -2,6 +2,7 @@ import { flight } from './pilot.mjs'
 import { paperArt } from './pilot-draw.mjs'
 import { island } from './island.mjs'
 import { stage } from './stage.mjs'
+import { arrays, objects, race } from '../../bench/handwritten/javascript.mjs'
 const $ = id => document.getElementById(id)
 const all = key => [...document.querySelectorAll(key)]
 const samples = __LISTINGS__
@@ -176,6 +177,36 @@ for (const b of all('[data-pick]'))
     for (const o of all('[data-pick]')) o.setAttribute('aria-pressed', String(o === b))
     pick('target', b.dataset.pick)
   }
+// The same rule, timed on the visitor's device. The page pauses its own grains
+// for the race, so nothing else asks for the processor.
+$('race-go').onclick = () => {
+  const go = $('race-go')
+  go.disabled = true
+  go.textContent = 'Racing…'
+  setTimeout(() => {
+    const vm = instantiate(new WebAssembly.Module(bytes(__GRAINS_WASM__)))
+    const n = vm.arrays['grain.x'].length
+    const js = [objects(n), arrays(n)]
+    const names = ['x', 'y', 'hx', 'hy'].map(k => vm.arrays['grain.' + k])
+    for (let i = 0; i < n; i++) {
+      const row = [Math.sin(i * 12.9), Math.sin(i * 78.2), (i % 512) / 512, (i >> 9) / 256]
+      row.forEach((v, k) => (names[k][i] = v))
+      for (const version of js) version.set(i, ...row)
+    }
+    const steps = { veyra: vm.exports.step, objects: js[0].step, arrays: js[1].step }
+    race(steps, 20)
+    const times = Object.values(race(steps, 40))
+    const most = Math.max(...times)
+    $('race-rows').hidden = false
+    ;[...$('race-rows').children].forEach((row, i) => {
+      row.children[1].style.setProperty('--w', (times[i] / most) * 100 + '%')
+      row.children[2].textContent = times[i].toFixed(2) + ' ms'
+    })
+    const lead = Math.min(times[1], times[2]) / times[0]
+    go.disabled = false
+    go.textContent = lead > 1.05 ? `${lead.toFixed(1)}× faster here. Again?` : 'Race again'
+  }, 60)
+}
 $('fix').onclick = () => {
   const done = $('fix').dataset.done !== '1'
   $('fix').dataset.done = done ? '1' : '0'

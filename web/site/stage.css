@@ -364,6 +364,40 @@ html:has(.acts) .mast .frame {
   font-size: clamp(21px, 1.9vw, 32px);
   letter-spacing: -0.04em;
 }
+.act p code {
+  padding: 0;
+  background: none;
+  color: #ff9a66;
+  font-size: 0.92em;
+}
+#targets .copy > p a {
+  margin: 0;
+}
+.race {
+  margin-top: 2svh;
+}
+#race-rows {
+  margin-top: 1.6svh;
+}
+#race-rows p {
+  display: grid;
+  grid-template-columns: 6.6em 1fr 5em;
+  align-items: center;
+  gap: 12px;
+  margin: 0.5svh 0;
+  font-size: clamp(15px, 1.15vw, 20px);
+}
+#race-rows i {
+  height: 1.5em;
+  border-radius: 6px;
+  background: linear-gradient(#ffffff40, #ffffff40) no-repeat 0 / var(--w, 0%);
+}
+#race-rows p:first-child i {
+  background-image: linear-gradient(#ff7a3c, #ff7a3c);
+}
+#race-rows b {
+  font-variant-numeric: tabular-nums;
+}
 .out pre {
   margin-top: 1.4svh;
   background: #1f221c;

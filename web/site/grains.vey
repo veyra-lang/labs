@@ -2,7 +2,7 @@ field grain[131_072] {
     x: real, y: real, vx: real, vy: real, hx: real, hy: real
 }
 
-pub fn step(mx: real, my: real, gust: real) {
+pub kernel fn step(mx: real, my: real, gust: real) {
     each g in grain {
         let dx = g.x - mx
         let dy = g.y - my

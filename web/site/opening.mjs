@@ -43,11 +43,10 @@ export async function opening({ command, info, demos }) {
   file('assets/veyrac.js', 'globalThis.veyrac="' + binary.toString('base64') + '"')
   file('assets/grains.vey', source)
 
-  // The same rule as a kernel: what the compiler hands to a GPU and to C.
-  const kernel = source.replace('pub fn', 'pub kernel fn')
+  // What the compiler hands to a GPU and to C.
   const compiler = createCompiler(binary)
-  const shader = compiler.inspect(kernel).compute[0].wgsl
-  const cFile = compiler.emitC(kernel + '\npub fn main() -> int = 0\n')
+  const shader = compiler.inspect(source).compute[0].wgsl
+  const cFile = compiler.emitC(source + '\npub fn main() -> int = 0\n')
   const cText = typeof cFile === 'string' ? cFile : new TextDecoder().decode(cFile.bytes ?? cFile)
   const shaderLines = shader.split('\n')
   const wgsl = [...shaderLines.slice(0, 5), ...shaderLines.slice(-9)].join('\n')
@@ -56,7 +55,7 @@ export async function opening({ command, info, demos }) {
   // A real session: the agent asks for one function, the compiler runs the
   // new test against both bodies and refuses the first attempt.
   const body = change => {
-    const at = source.indexOf('pub fn step')
+    const at = source.indexOf('pub kernel fn step')
     let out = source.slice(source.indexOf('{', at)).trim()
     for (const [a, b] of change) out = out.replaceAll(a, b)
     return out
@@ -98,6 +97,11 @@ export async function opening({ command, info, demos }) {
   const short = n => Number(n.toFixed(3))
   const no = refused.diagnostic
 
+  const byHand = JSON.parse(text('results/handwritten.json'))
+  const manual = byHand.lines.simd + byHand.lines.threads + byHand.lines.gpu
+  const hand = `${repo}/blob/main/bench/handwritten`
+  if (!byHand.sameBits || byHand.browser.veyra > byHand.browser.simd * 1.05)
+    throw Error('The page says that Veyra ties with SIMD by hand')
   const bench = JSON.parse(text('results/heldout.json'))
   const speed = [
     ['Veyra', lead(bench.tasks, 'veyra', 'js')],
@@ -185,7 +189,7 @@ export async function opening({ command, info, demos }) {
 
   <section class="act" data-look="hot" id="fast"><div class="panel split">
     <div class="copy"><h2>${headline}</h2>
-      <p>Twelve programs from games and tools, written after the compiler was finished. The same algorithms in every language, all of them running in V8, the engine inside Chrome.</p>
+      <p>Twelve programs from games and tools, chosen after tuning and never used for it. The same algorithms in every language, all of them running in V8, the engine inside Chrome.</p>
       <ul class="tasks">${rows.map(t => `<li class="${t.lead < 0.98 ? 'behind' : ''}"><span>${t.name}</span><b>${ratio(t.lead)}</b></li>`).join('')}</ul>
       <p class="fine">The list shows speed against Rust. Below 1.00× Veyra is slower. <a href="${repo}/tree/main/bench/heldout">Programs and raw runs</a> <a href="benchmarks/index.html">120 more tasks</a></p></div>
     <div class="bars">${speed.map(([name, v]) => `<div class="bar"><span>${name}</span><b>${ratio(v)}</b><i data-grain="box" style="--w:${((v / most) * 100).toFixed(1)}%"></i></div>`).join('')}</div>
@@ -194,9 +198,10 @@ export async function opening({ command, info, demos }) {
   <section class="act" data-look="ink" id="targets"><div class="panel split flip">
     <div class="forms">${shape(WINDOW, undefined, 'data-target="web"')}${shape(PAD, undefined, 'data-target="native" hidden')}${shape(CHIP, undefined, 'data-target="gpu" hidden')}</div>
     <div class="copy"><h2>Write the rule once</h2>
-      <p>The program you just edited also builds as a native library and as a GPU shader. No second version to keep in step.</p>
+      <p>By hand, this wind takes ${manual} lines in three programs: <a href="${hand}/simd.c">SIMD</a> for the browser, <a href="${hand}/threads.c">threads</a> for the CPU, a <a href="${hand}/gpu.mjs">shader</a> for the GPU. A <code>kernel fn</code> is one loop of ${byHand.lines.veyra} lines, and the compiler makes all three.</p>
       <div class="tabs" role="group" aria-label="Choose a target"><button data-pick="web" aria-pressed="true">Browser</button><button data-pick="native" aria-pressed="false">Native</button><button data-pick="gpu" aria-pressed="false">GPU</button></div>
-      <div data-target="web" class="out"><strong>${built.bytes.length.toLocaleString('en-US')} bytes of WebAssembly</strong><p>Four grains at a time with SIMD. No runtime, no garbage collector, nothing to install.</p></div>
+      <div data-target="web" class="out"><strong>${built.bytes.length.toLocaleString('en-US')} bytes of WebAssembly</strong><p>Four grains at a time. On our machine it ties with SIMD written by hand and ends with the same bits. How does it do on yours?</p>
+        <div class="race" id="race"><button class="btn" id="race-go">Race JavaScript here</button><div id="race-rows" aria-live="polite" hidden><p><span>Veyra</span><i></i><b></b></p><p><span>Objects</span><i></i><b></b></p><p><span>Typed arrays</span><i></i><b></b></p></div></div></div>
       <div data-target="native" class="out" hidden><strong>Plain C11 for every platform</strong><pre tabindex="0"><code>${html(cLoop)}</code></pre><p>Linux, macOS, Windows, iOS and Android. One source, one recording, the same result.</p></div>
       <div data-target="gpu" class="out" hidden><strong>WGSL for WebGPU</strong><pre tabindex="0"><code>${html(wgsl)}</code></pre></div>
     </div>

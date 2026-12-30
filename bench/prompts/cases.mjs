@@ -81,9 +81,9 @@ export const cases = [
     id: 'cards',
     file: 'gallery/cards/sim.vey',
     target: 'reward',
-    goal: 'Heal up to 12 with the second gift below half health. At half or above keep the old limit of 8. Respect Fasting and maximum health.',
+    goal: 'Heal up to 12 with the second gift below a quarter of full health. Otherwise keep the old limit of 8. Respect Fasting and maximum health.',
     find: 'min(8, cap - hp)',
-    replacement: 'min(hp * 2 < cap ? 12 : 8, max(0, cap - hp))',
+    replacement: 'min(hp * 4 < cap ? 12 : 8, max(0, cap - hp))',
     tests: `test "rescue gift" {
     hp = 5
     assert reward(2, 1) == 12

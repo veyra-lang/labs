@@ -437,7 +437,8 @@ export function stage(wasm, source) {
       const result = compiler.compile(asked, { file: 'grains.vey', metadata: true })
       compileTime = performance.now() - t
       const next = instantiate(new WebAssembly.Module(result.bytes))
-      if (typeof next.exports.step !== 'function') throw Error('Keep pub fn step(mx, my, gust).')
+      if (typeof next.exports.step !== 'function')
+        throw Error('Keep pub kernel fn step(mx, my, gust).')
       for (const n of COLUMNS) {
         const [a, b] = [next.arrays['grain.' + n], column(n)]
         if (!a || a.length !== b.length) throw Error('Keep the six columns of grain.')
