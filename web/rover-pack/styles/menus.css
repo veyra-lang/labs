@@ -110,7 +110,6 @@
     [data-screen='workshop'],
     [data-screen='player'],
     [data-screen='achievements'],
-    [data-screen='name'],
     [data-screen='lobby'],
     [data-screen='online']
   )
@@ -177,7 +176,7 @@
   min-height: 14.2vh;
   padding: 1.6vh 4.4vh 1.8vh 4.6vh;
   text-align: left;
-  background: #0b0e0ce6;
+  background: #171b17f2;
   color: var(--paper);
   clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
   transition: background 0.14s;
@@ -205,7 +204,7 @@
   color: var(--ink);
 }
 .door:not(.acid):is(:hover, :focus-visible) {
-  background: #1d211c;
+  background: #262b25;
   color: var(--acid);
 }
 .door.acid:is(:hover, :focus-visible) {
@@ -226,7 +225,7 @@
 .side:hover {
   color: var(--acid);
 }
-[data-screen='home'] #shade {
+:is([data-screen='home'], [data-screen='name']) #shade {
   background: linear-gradient(90deg, #0505059e, #05050530 45%, transparent 62%);
 }
 
@@ -243,6 +242,7 @@
   width: 100%;
   font: var(--font);
   font-size: clamp(26px, 6vh, 64px);
+  padding: 0.22em 0.3em 0.28em;
   text-transform: none;
 }
 .first-name > div {
@@ -256,7 +256,8 @@
   position: absolute;
   left: var(--x);
   top: 15%;
-  width: min(50vw, 88vh);
+  width: max(min(50vw, 88vh), 440px);
+  padding-right: 8px;
   max-height: calc(85% - var(--foot));
   display: grid;
   gap: 2.4vh;
@@ -446,6 +447,7 @@
   inset: calc(var(--y) + 7vh) var(--x) 0;
   padding: 0 0.4vw calc(var(--foot) + 2vh) 0;
   display: grid;
+  grid-auto-rows: max-content;
   align-content: start;
   gap: 2vh;
 }
@@ -568,7 +570,7 @@
   z-index: 1;
   top: 7%;
   right: 5%;
-  height: 46%;
+  height: 42%;
   aspect-ratio: 1;
   filter: drop-shadow(0 1px 3px #000c);
 }
@@ -1529,7 +1531,6 @@ dl.stats dd {
       [data-screen='circuit'],
       [data-screen='workshop'],
       [data-screen='player'],
-      [data-screen='name'],
       [data-screen='lobby'],
       [data-screen='online']
     )
@@ -1923,6 +1924,14 @@ dl.stats dd {
 
 /* ---- phone on its side ---- */
 @media (min-aspect-ratio: 91/100) and (max-height: 610px) {
+  header.top {
+    height: 34px;
+  }
+  .footer .action,
+  .first-name .action {
+    min-height: 44px;
+    font-size: 20px;
+  }
   .door {
     min-height: 17vh;
   }
@@ -1990,6 +1999,26 @@ dl.stats dd {
   }
   .again-now {
     font-size: 22px;
+  }
+}
+/* Room for a finger. */
+@media (pointer: coarse) {
+  :is(
+      [data-screen='home'],
+      [data-screen='name'],
+      [data-screen='online'],
+      [data-screen='lobby'],
+      [data-screen='circuits'],
+      [data-screen='circuit'],
+      [data-screen='workshop'],
+      [data-screen='player'],
+      [data-screen='achievements'],
+      [data-screen='award']
+    )
+    #ui
+    :is(.tab, .square, .action, .top button, .side) {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
