@@ -585,8 +585,15 @@ export function pilots(track, race, options = {}) {
       memo(i, 0, memo(i, 0) - 1)
       return { steer: soft ? 0 : -steer, throttle: 0, brake: 1, recover: false }
     }
-    if (Math.abs(aim) > 1.25 && speed < 2)
+    // Turned round: on the spot, and backwards where a wall is right in front.
+    if (Math.abs(aim) > 1.25 && speed < 2) {
+      const front = mine + sin(turn(body.yaw[i] - p.yaw)) * (speed < -0.4 ? 1.5 : 1)
+      const wall = Math.abs(front) > w.rows[row(0)].w - 0.3 && front * mine > 0
+      // Not for ever: something may stand behind as well.
+      if (wall && around(time * 0.42 + i * 0.3, 1) < 0.6)
+        return { steer: -Math.sign(aim), throttle: 0, brake: 1, recover: false }
       return { steer: Math.sign(aim), throttle: 0.8, brake: 0, recover: false }
+    }
     const over = speed - limit
     let brake = over > 0.35 ? clamp((over - 0.2) * 0.7) : 0
     // A tap on the brake with the wheels turned starts a slide: brake softly there.
