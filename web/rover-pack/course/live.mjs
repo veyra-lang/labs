@@ -380,6 +380,9 @@ export function live(race, track, options = {}) {
     get tick() {
       return race.tick
     },
+    get contacts() {
+      return race.contacts
+    },
     save() {
       const base = race.save()
       const all = new Uint8Array(base.length + extra)

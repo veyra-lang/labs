@@ -105,7 +105,7 @@ export function create(host) {
     const track = host.circuit(id)
     // Always the same rover, whatever the player drives and however broken it is.
     const kit = loadout ?? loan({ kind: FIRST_KIND, build: author(track) }, host.kit())
-    const base = host.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 })
+    const base = pack.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 })
     const race = tuned(base, track, {
       skill: 2,
       items: layout(track, { nuts: false }),
@@ -121,7 +121,8 @@ export function create(host) {
         line.push([car.x, car.y, car.z, car.yaw, car.pitch, car.roll, car.progress])
     }
     const lap = { time: car.finished || 60 * laps, line }
-    references.set(key, lap)
+    // Before the new simulation is here the old one answers, once.
+    if (pack.physics.ready) references.set(key, lap)
     return lap
   }
   pack.reference = what => pack.author(what).time

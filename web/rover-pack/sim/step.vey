@@ -1,0 +1,596 @@
+// Rover Rally · one tick of the race, laps, and getting up again
+
+const HOP = .70 // seconds in the air on the way back onto the wheels
+const EVER = 5.5 // a rover that nobody helps gets up by itself
+
+// ---- standing on the road -------------------------------------------------
+
+// Stand at `s`, `d`, at rest, along the road.
+fn put(c: int, s: real, d: real) {
+    let n = lay(s, d)
+    look(s)
+    let x = roadX + rightX * d
+    let z = roadZ + rightZ * d
+    land(s, d)
+    let y = height
+    pose(c, angleOf(rightZ, rightX), n)
+    body[c].gx = x + n.x * shape[c].heavy
+    body[c].gy = y + n.y * shape[c].heavy + .004
+    body[c].gz = z + n.z * shape[c].heavy
+    body[c].vx = 0.0
+    body[c].vy = 0.0
+    body[c].vz = 0.0
+    body[c].wx = 0.0
+    body[c].wy = 0.0
+    body[c].wz = 0.0
+    body[c].s = around(s)
+    body[c].d = d
+    body[c].steer = 0.0
+    body[c].drift = 0.0
+    body[c].daze = 0.0
+    body[c].tail = 0.0
+    body[c].down = 0.0
+    body[c].stuck = 0.0
+    body[c].off = 0.0
+    body[c].hop = 0.0
+    body[c].air = 0.0
+    body[c].fall = 0.0
+    body[c].sway = 0.0
+    body[c].tipped = 0
+    body[c].recovery = 0.0
+    body[c].grounded = shape[c].wheels
+    for w in 0..shape[c].wheels {
+        let k = c * SPOKES + w
+        wheel[k].travel = 0.0
+        wheel[k].omega = 0.0
+        wheel[k].load = 1.0
+        wheel[k].along = 0.0
+        wheel[k].across = 0.0
+        wheel[k].slip = 0.0
+        wheel[k].rate = 0.0
+        wheel[k].turn = 0.0
+    }
+    show(c)
+}
+
+// Put a rover back, with the way it goes back counted.
+pub fn place(c: int, s: real, d: real) {
+    if c < 0 || c >= fleet {
+        return
+    }
+    body[c].progress += apart(s - body[c].s)
+    // The road may be narrower than whoever asks knows.
+    look(s)
+    let room = margin()
+    put(c, s, clamp(d, -room, room))
+    body[c].ghost = .6
+    body[c].falls += 1
+}
+
+// Take a rover out of the race, or bring it back.
+pub fn retire(c: int, on: int) {
+    if c >= 0 && c < fleet {
+        body[c].out = on
+    }
+}
+
+// Is this place free of other rovers?
+fn vacant(c: int, x: real, y: real, z: real) -> bool {
+    for o in 0..fleet {
+        if o == c || body[o].out != 0 || body[o].finished > 0.0 {
+            continue
+        }
+        let ex = body[o].gx + body[o].vx * HOP - x
+        let ez = body[o].gz + body[o].vz * HOP - z
+        let fx = body[o].gx - x
+        let fz = body[o].gz - z
+        if abs(body[o].gy - y) < 1.0 && (ex * ex + ez * ez < 1.0 || fx * fx + fz * fz < .8) {
+            return false
+        }
+    }
+    return true
+}
+
+fn margin() -> real = max(0.0, (beyond == 0 ? wide : min(open, wide)) - .72)
+
+// Jump up, turn in the air and come down on the wheels.
+fn leap(c: int) {
+    let s = body[c].s
+    var d = 0.0
+    var far = s
+    var found = false
+    for i in 0..9 {
+        // Here, then to both sides, then a little behind.
+        let side = i % 3 == 0 ? 0.0 : i % 3 == 1 ? 1.0 : -1.0
+        let at = s - real(i / 3) * 1.1
+        look(at)
+        let room = margin()
+        let to = clamp(clamp(body[c].d, -room, room) + side * .95, -room, room)
+        land(at, to)
+        if vacant(c, roadX + rightX * to, height + .2, roadZ + rightZ * to) {
+            d = to
+            far = at
+            found = true
+            break
+        }
+    }
+    if !found {
+        return
+    }
+    let n = lay(far, d)
+    look(far)
+    let x = roadX + rightX * d + n.x * shape[c].heavy
+    let z = roadZ + rightZ * d + n.z * shape[c].heavy
+    let road = angleOf(rightZ, rightX)
+    land(far, d)
+    let y = height + n.y * shape[c].heavy + .02
+    let ex = x - body[c].gx
+    let ez = z - body[c].gz
+    let ey = y - body[c].gy
+    if ex * ex + ez * ez > 16.0 || ey > 1.6 || ey < -3.0 {
+        place(c, far, d)
+        return
+    }
+    // From the way it lies to the way it shall stand.
+    let q0 = V3(x: body[c].qx, y: body[c].qy, z: body[c].qz)
+    let w0 = body[c].qw
+    let yaw = road + clamp(turn(body[c].heading - road), -.35, .35)
+    pose(c, yaw, n)
+    let q1 = V3(x: body[c].qx, y: body[c].qy, z: body[c].qz)
+    let w1 = body[c].qw
+    body[c].qx = q0.x
+    body[c].qy = q0.y
+    body[c].qz = q0.z
+    body[c].qw = w0
+    stand(c)
+    // The new quaternion times the old one turned round.
+    var axis = add(add(scale(q1, w0), scale(q0, -w1)), cross(q1, scale(q0, -1.0)))
+    var w = w1 * w0 + inner(q1, q0)
+    if w < 0.0 {
+        axis = scale(axis, -1.0)
+        w = -w
+    }
+    let half = size(axis)
+    let spin = half < .0001 ? 0.0 : 2.0 * angleOf(half, w) / half / HOP
+    body[c].hopX = axis.x * spin
+    body[c].hopY = axis.y * spin
+    body[c].hopZ = axis.z * spin
+    body[c].vx = ex / HOP
+    body[c].vz = ez / HOP
+    body[c].vy = ey / HOP + .5 * G * HOP
+    body[c].hop = HOP
+}
+
+// May this rover ask for help now?
+fn helpless(c: int) -> bool =
+    body[c].tipped != 0 || body[c].off > .5 ||
+    (body[c].stuck > .8 && abs(body[c].speed) < 1.9)
+
+// ---- motion ---------------------------------------------------------------
+
+fn push(c: int) {
+    let m = axes[c].im * H
+    body[c].vx += axes[c].fx * m
+    body[c].vy += axes[c].fy * m
+    body[c].vz += axes[c].fz * m
+    let w = twist(c, V3(x: axes[c].mx, y: axes[c].my, z: axes[c].mz))
+    body[c].wx += w.x * H
+    body[c].wy += w.y * H
+    body[c].wz += w.z * H
+}
+
+fn move(c: int) {
+    var v = velocity(c)
+    var w = scale(spinning(c), 1.0 - .35 * H)
+    let fast = size(v)
+    if fast > 34.0 {
+        v = scale(v, 34.0 / fast)
+    }
+    let quick = size(w)
+    if quick > 22.0 {
+        w = scale(w, 22.0 / quick)
+    }
+    if body[c].hop > 0.0 {
+        w = V3(x: body[c].hopX, y: body[c].hopY, z: body[c].hopZ)
+    }
+    body[c].vx = v.x
+    body[c].vy = v.y
+    body[c].vz = v.z
+    body[c].wx = w.x
+    body[c].wy = w.y
+    body[c].wz = w.z
+    body[c].gx += v.x * H
+    body[c].gy += v.y * H
+    body[c].gz += v.z * H
+    let h = H * .5
+    let x = body[c].qx
+    let y = body[c].qy
+    let z = body[c].qz
+    let q = body[c].qw
+    let nx = x + h * (w.x * q + w.y * z - w.z * y)
+    let ny = y + h * (w.y * q + w.z * x - w.x * z)
+    let nz = z + h * (w.z * q + w.x * y - w.y * x)
+    let nw = q - h * (w.x * x + w.y * y + w.z * z)
+    let k = 1.0 / sqrt(nx * nx + ny * ny + nz * nz + nw * nw)
+    body[c].qx = nx * k
+    body[c].qy = ny * k
+    body[c].qz = nz * k
+    body[c].qw = nw * k
+    stand(c)
+}
+
+// The columns that the game reads.
+fn show(c: int) {
+    let a = right(c)
+    let u = over(c)
+    let b = back(c)
+    let h = shape[c].heavy
+    body[c].x = body[c].gx - u.x * h
+    body[c].y = body[c].gy - u.y * h
+    body[c].z = body[c].gz - u.z * h
+    let flat = sqrt(b.x * b.x + b.z * b.z)
+    body[c].yaw = angleOf(-b.x, b.z)
+    body[c].pitch = angleOf(-b.y, flat)
+    body[c].roll = angleOf(a.y, u.y)
+    body[c].upright = u.y
+    let w = spinning(c)
+    body[c].yawRate = -inner(w, u)
+    body[c].pitchRate = inner(w, a)
+    body[c].rollRate = inner(w, b)
+    let fx = flat > .05 ? -b.x / flat : 0.0
+    let fz = flat > .05 ? -b.z / flat : 0.0
+    body[c].speed = body[c].vx * fx + body[c].vz * fz
+}
+
+// ---- laps -----------------------------------------------------------------
+
+fn lap(c: int, was: real) {
+    let gone = apart(body[c].s - was)
+    let old = body[c].progress
+    let now = old + gone
+    body[c].progress = now
+    let time = real(race[0].tick) / 120.0
+    let next = body[c].next
+    let goal = next == 16 ? real(body[c].lap + 1) * length :
+        length * (real(body[c].lap) + real(next) / 16.0)
+    if old <= goal && now >= goal && gone > 0.0 {
+        if next == 16 {
+            let when = time - (1.0 - sat((goal - old) / gone)) * TICK
+            let took = when - body[c].lapStart
+            body[c].lap += 1
+            body[c].lapStart = when
+            body[c].next = 1
+            if body[c].bestLap == 0.0 || body[c].bestLap > took {
+                body[c].bestLap = took
+            }
+            if body[c].lap >= laps {
+                body[c].finished = when
+                body[c].lapTime = took
+                return
+            }
+        } else {
+            body[c].next += 1
+        }
+    }
+    body[c].lapTime = time - body[c].lapStart
+    body[c].boost = max(0.0, body[c].boost - TICK)
+    for i in 0..pads {
+        let id = body[c].lap * 8 + i
+        if id > body[c].lastPad && gone > 0.0 && body[c].grounded > 0 &&
+            abs(apart(body[c].s - pad[i].s)) <= pad[i].extent &&
+            abs(body[c].d - pad[i].d) <= pad[i].width {
+            body[c].lastPad = id
+            body[c].boost = 1.22
+            body[c].charge = sat(body[c].charge + .127)
+        }
+    }
+}
+
+// Who is out stands behind everybody who still drives.
+fn way(c: int) -> real = body[c].out != 0 ? body[c].progress - 100000.0 : body[c].progress
+
+fn rank(c: int) -> int {
+    var at = 1
+    let mine = body[c].finished
+    for o in 0..fleet {
+        if o == c {
+            continue
+        }
+        let his = body[o].finished
+        if his > 0.0 {
+            if mine == 0.0 || his < mine || (his == mine && o < c) {
+                at += 1
+            }
+        } else if mine == 0.0 {
+            if way(o) > way(c) || (way(o) == way(c) && o < c) {
+                at += 1
+            }
+        }
+    }
+    return at
+}
+
+// ---- after the motion -----------------------------------------------------
+
+fn gone_(c: int) -> bool = body[c].out != 0 || body[c].finished > 0.0
+
+// Is somebody in the same place?
+fn crowded(c: int) -> bool {
+    for o in 0..fleet {
+        if o == c || gone_(o) {
+            continue
+        }
+        let gap = sub(centre(c), centre(o))
+        if inner(gap, gap) < sqr(reach(c) + reach(o)) * .8 {
+            return true
+        }
+    }
+    return false
+}
+
+// The hop back, the button, and rovers that fell off the road.
+fn help(c: int, ground_: real) {
+    let ask = control[c].recover != 0
+    let fresh = ask && body[c].held == 0
+    body[c].held = control[c].recover
+    if body[c].hop > 0.0 {
+        body[c].hop = max(0.0, body[c].hop - TICK)
+        body[c].recovery = sat(1.0 - body[c].hop / HOP)
+        body[c].ghost = .25
+        if body[c].hop == 0.0 {
+            body[c].wx = 0.0
+            body[c].wy = 0.0
+            body[c].wz = 0.0
+            body[c].vx *= .3
+            body[c].vz *= .3
+            body[c].recovery = 0.0
+            body[c].tipped = 0
+            body[c].stuck = 0.0
+        }
+        return
+    }
+    body[c].recovery = 0.0
+    if body[c].gy < ground_ - 7.0 || body[c].off > (beyond != 0 ? 1.6 : 3.0) {
+        place(c, body[c].safeS, body[c].safeD)
+        return
+    }
+    let now = fresh || (ask && body[c].down > .5) || body[c].down > EVER
+    if now && helpless(c) && size(velocity(c)) < 7.0 {
+        leap(c)
+        return
+    }
+    if body[c].ghost > 0.0 {
+        let less = body[c].ghost - TICK
+        body[c].ghost = crowded(c) ? max(less, .02) : max(less, 0.0)
+    }
+}
+
+fn finish(c: int) {
+    let u = over(c)
+    let was = body[c].s
+    let old = V3(x: frame[c].vx, y: frame[c].vy, z: frame[c].vz)
+    let v = velocity(c)
+    show(c)
+    locate(body[c].x, body[c].z, was, 2)
+    body[c].s = roadS
+    body[c].d = roadD
+    land(roadS, roadD)
+    body[c].surface = surface
+    let floor_ = height
+    let count = shape[c].wheels
+    let ground = body[c].grounded
+
+    // How fast the way it goes turns.
+    let go = sqrt(v.x * v.x + v.z * v.z)
+    let before = sqrt(old.x * old.x + old.z * old.z)
+    if go > 1.0 && before > 1.0 {
+        let bend = (old.x * v.z - old.z * v.x) / (go * before) / TICK
+        body[c].sway += (clamp(bend, -5.0, 5.0) - body[c].sway) * .12
+    } else {
+        body[c].sway *= .9
+    }
+
+    // The way the camera looks: it does not jump when the rover rolls over.
+    var ahead_ = body[c].yaw
+    if abs(turn(ahead_ - body[c].heading)) > 1.9 {
+        ahead_ += PI
+    }
+    body[c].heading = turn(body[c].heading + clamp(turn(ahead_ - body[c].heading), -.12, .12))
+
+    // In the air and down again.
+    if ground == 0 {
+        body[c].air += TICK
+        body[c].fall = max(0.0, -v.y)
+    } else {
+        if body[c].air > .09 && body[c].fall > .7 {
+            let hard = body[c].fall - .7
+            body[c].bump = max(body[c].bump, sat(hard * .11))
+            frame[c].hit = max(frame[c].hit, hard * .8 * (1.0 - .13 * min(2.0, kit[c].plate)))
+        }
+        body[c].air = 0.0
+        body[c].fall = 0.0
+    }
+
+    // Lying on its side or roof.
+    if u.y < .42 && body[c].hop <= 0.0 && (ground == 0 || u.y < .1) && body[c].gy < floor_ + 1.1 {
+        body[c].down += TICK
+    } else if u.y > .6 || body[c].hop > 0.0 {
+        body[c].down = 0.0
+    }
+    body[c].tipped = body[c].down > .22 ? (axes[c].ay > 0.0 ? 1 : -1) : 0
+    let quick = abs(body[c].speed)
+    let still = quick < .57 && body[c].throttle > .32 && body[c].hop <= 0.0
+    body[c].stuck = still || body[c].tipped != 0 ? body[c].stuck + TICK : 0.0
+    look(body[c].s)
+    let edge = beyond == 0 ? wide : min(open, wide)
+    if abs(body[c].d) > edge + .1 || body[c].gy < floor_ - .5 {
+        body[c].off += TICK
+    } else {
+        body[c].off = 0.0
+        if ground * 3 >= count * 2 && u.y > .9 && abs(body[c].d) < edge - .6 {
+            body[c].safeS = body[c].s
+            body[c].safeD = body[c].d
+        }
+    }
+    body[c].daze = max(0.0, body[c].daze - TICK)
+    body[c].tail = max(0.0, body[c].tail - TICK)
+
+    // What hangs on it.
+    let dv = scale(sub(v, old), 120.0)
+    let pitchup = clamp((body[c].pitchRate - frame[c].pitch) * 120.0, -400.0, 400.0)
+    let rollup = clamp((body[c].rollRate - frame[c].roll) * 120.0, -400.0, 400.0)
+    let felt = V3(x: clamp(dv.x, -90.0, 90.0), y: clamp(dv.y, -90.0, 90.0), z: clamp(dv.z, -90.0, 90.0))
+    swing(c, V3(x: felt.x, y: felt.y + G, z: felt.z), pitchup, rollup)
+    hatch(c, -inner(felt, back(c)), inner(felt, over(c)), pitchup)
+    if body[c].surface == 7 {
+        body[c].splashLeft *= .9988
+        body[c].splashRight *= .9988
+    }
+    for w in 0..count {
+        let k = c * SPOKES + w
+        let shock = max(frame[c].hit, abs(wheel[k].rate) * .61)
+        dirt(k, max(abs(wheel[k].omega) * hub[k].radius, quick), shock)
+    }
+    if !gone_(c) {
+        lap(c, was)
+        help(c, floor_)
+    }
+}
+
+// ---- calls from outside ---------------------------------------------------
+
+pub fn grid(count: int, rounds: int, rows: int, long: real, level: int, padCount: int, columns: int) -> int {
+    if count < 1 || count > CARS || rounds < 1 || rows < 16 || rows > 1536 || !(long > 10.0) ||
+        padCount < 0 || padCount > 8 || columns < 2 || columns >= ACROSS {
+        return 0
+    }
+    fleet = count
+    laps = rounds
+    nodes = rows
+    length = long
+    space = long / real(rows)
+    inverse = real(rows) / long
+    skill = clamp(level, 0, 2)
+    pads = padCount
+    cells = columns
+    race[0].tick = 0
+    knocks = 0
+    plot()
+    for c in 0..fleet {
+        weigh(c)
+        let n = (c + fleet - 1) % fleet
+        let d = fleet == 1 ? 0.0 : n % 2 == 0 ? -.67 : .67
+        body[c].progress = -.48 - real(n / 2) * 1.28 - real(n % 2) * .18
+        body[c].next = 1
+        body[c].place = n + 1
+        body[c].lastPad = -1
+        body[c].charge = 1.0
+        body[c].aim = d
+        put(c, length + body[c].progress, d)
+        body[c].safeS = body[c].s
+        body[c].safeD = d
+        body[c].heading = body[c].yaw
+    }
+    survey()
+    return 1
+}
+
+// The line of the built-in driver again, for a road that is narrower now.
+pub fn replan() {
+    plot()
+}
+
+// Work out again what is not part of a saved race.
+pub fn survey() {
+    for c in 0..fleet {
+        weigh(c)
+        stand(c)
+        let a = right(c)
+        let b = back(c)
+        for w in 0..shape[c].wheels {
+            let k = c * SPOKES + w
+            let p = add(centre(c), arm(c, hub[k].x, hub[k].radius, hub[k].z))
+            locate(p.x, p.z, body[c].s, 2)
+            land(roadS, roadD)
+            let gx = across * rightX + ahead * rightZ
+            let gz = across * rightZ - ahead * rightX
+            patch[k].contactY = height
+            patch[k].surface = surface
+            patch[k].grade = -(gx * b.x + gz * b.z)
+            patch[k].bank = gx * a.x + gz * a.z
+        }
+    }
+}
+
+// A rover that is not driven any more rolls to a stop along the road.
+fn idle(c: int) {
+    let road = route[min(int(body[c].s * inverse), nodes - 1)].yaw
+    body[c].rest = max(0.0, body[c].rest - TICK)
+    control[c].throttle = 0.0
+    control[c].brake = sat(body[c].speed * .5)
+    control[c].steer = clamp(turn(road - body[c].yaw) * 1.5, -1.0, 1.0)
+    control[c].recover = 0
+    body[c].thrust = 0.0
+}
+
+pub fn main() -> int {
+    race[0].tick += 1
+    knocks = 0
+    for c in 0..fleet {
+        // The garage may change the weight after the start.
+        weigh(c)
+        frame[c].vx = body[c].vx
+        frame[c].vy = body[c].vy
+        frame[c].vz = body[c].vz
+        frame[c].pitch = body[c].pitchRate
+        frame[c].roll = body[c].rollRate
+        frame[c].hit = 0.0
+        frame[c].side = 0.0
+        body[c].bump = max(0.0, body[c].bump - .0126)
+        if gone_(c) || body[c].rest > 0.0 {
+            idle(c)
+        } else if control[c].bot != 0 {
+            drive(c)
+        }
+        think(c)
+    }
+    repeat PARTS {
+        touches = 0
+        for c in 0..fleet {
+            frame[c].shoved = 0
+            weather(c)
+            if body[c].hop <= 0.0 {
+                roll(c)
+                hull(c)
+                walls(c)
+                things(c)
+            } else {
+                body[c].grounded = 0
+            }
+        }
+        meet()
+        for c in 0..fleet {
+            push(c)
+            frame[c].spin = inner(spinning(c), over(c))
+        }
+        if touches > 0 {
+            solve()
+            for c in 0..fleet {
+                if frame[c].shoved != 0 {
+                    shove(c)
+                }
+            }
+            listen()
+        }
+        for c in 0..fleet {
+            move(c)
+        }
+    }
+    for c in 0..fleet {
+        finish(c)
+    }
+    for c in 0..fleet {
+        body[c].place = rank(c)
+    }
+    return race[0].tick
+}
