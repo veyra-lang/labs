@@ -9,9 +9,9 @@
 // nine kinds of road, and it takes any value for them. The turbo lives in
 // race.mjs, so its numbers are ours. No turbine means no turbo at all.
 //
-// Prices follow what a part gives. `gain` is the time a part saves, in
-// thousandths of a second per lap. A test driver measures it: the same race on
-// the 50 circuits, before and after (see gains() in dyno.mjs).
+// Prices follow what a part gives. A test driver measures how much time each
+// part saves, in thousandths of a second per lap: measure.mjs runs the same
+// races on the circuits of the game before and after, and writes gains.mjs.
 //
 //   price = gain x RATE[level], rounded to 5 credits
 //
@@ -20,12 +20,15 @@
 // credits and a new driver level 120, about 85 a race in all.
 // The first turbine is the one exception. It saves the most time of all, but it
 // opens the turbo, so everybody can buy it after one or two races.
+import { GAINS } from './gains.mjs'
 
 const RATE = [1.2, 2.4, 4.8, 9, 16]
 const FIRST = 120
-const TIRE_RATE = 0.5
-const ENGINE_RATE = 1.6
-const round = n => Math.max(20, Math.round(n / 5) * 5)
+// Tires and engines are measured where they are at home, against the set that
+// every rover starts with. The right tires save whole seconds.
+const TIRE_RATE = 0.1
+const ENGINE_RATE = 1.2
+const price = (gain, rate) => Math.max(20, Math.round((gain * rate) / 5) * 5)
 
 export const ROADS = ['Asphalt', 'Brick', 'Timber', 'Sand', 'Mud', 'Snow', 'Ice', 'Wet', 'Stone']
 
@@ -39,8 +42,7 @@ const BUMPY = new Set([1, 2, 3, 4, 8])
 
 // grip: one number per road. sink: how much of the drag of sand, mud and snow
 // a tire keeps. old: the part of the original game with the same or the
-// nearest behaviour, for races on a server that knows only those. gain: what it
-// saves against the road tire on the ten circuits that suit it best.
+// nearest behaviour, for races on a server that knows only those.
 export const TIRES = [
   {
     id: 'road',
@@ -48,7 +50,6 @@ export const TIRES = [
     old: 0,
     text: 'Rolls easily on asphalt and brick. Lost on ice.',
     look: 'Low tread with three straight grooves. The tire a new rover has.',
-    gain: 0,
     grip: [1.06, 0.94, 0.82, 0.53, 0.42, 0.48, 0.29, 0.72, 0.89],
     sink: 1,
     roll: 0,
@@ -60,7 +61,6 @@ export const TIRES = [
     old: 1,
     text: 'Deep lugs dig into clay and throw it out again.',
     look: 'Tall, open lugs in a V, set far apart. Brown sidewall.',
-    gain: 280,
     grip: [0.91, 0.86, 0.81, 0.78, 0.87, 0.65, 0.34, 0.68, 0.94],
     sink: 0.78,
     roll: 0.019,
@@ -72,7 +72,6 @@ export const TIRES = [
     old: 0,
     text: 'Deep channels push the water out. Grips wet planks too.',
     look: 'Deep curved channels from the middle to the edges, blue ring.',
-    gain: 320,
     grip: [0.97, 0.95, 0.93, 0.47, 0.44, 0.52, 0.32, 0.97, 0.84],
     sink: 1,
     roll: 0.004,
@@ -84,7 +83,6 @@ export const TIRES = [
     old: 2,
     text: 'Short metal studs for snow with ice in it.',
     look: 'Medium blocks with rows of short bright metal studs.',
-    gain: 340,
     grip: [0.87, 0.83, 0.77, 0.51, 0.58, 0.92, 0.78, 0.64, 0.81],
     sink: 0.85,
     roll: 0.016,
@@ -96,7 +94,6 @@ export const TIRES = [
     old: 0,
     text: 'Soft blocks wrap around brick and stone.',
     look: 'Wide soft square blocks close together, tan sidewall.',
-    gain: 440,
     grip: [0.93, 1.1, 0.87, 0.55, 0.5, 0.5, 0.3, 0.76, 1.1],
     sink: 1,
     roll: 0.008,
@@ -108,7 +105,6 @@ export const TIRES = [
     old: 1,
     text: 'Never the best, never lost. For circuits that mix everything.',
     look: 'Chunky blocks that also climb over the shoulder, white letters.',
-    gain: 520,
     grip: [0.97, 0.92, 0.85, 0.71, 0.7, 0.7, 0.44, 0.78, 0.95],
     sink: 0.84,
     roll: 0.01,
@@ -120,7 +116,6 @@ export const TIRES = [
     old: 3,
     text: 'Float over everything soft. Heavy, and slow on a hard road.',
     look: 'Rubber belts around the three wheels of each side.',
-    gain: 580,
     grip: [0.85, 0.8, 0.77, 0.95, 1.05, 0.9, 0.47, 0.68, 0.92],
     sink: 0.5,
     roll: 0.034,
@@ -134,7 +129,6 @@ export const TIRES = [
     old: 2,
     text: 'Thousands of fine cuts hold snow, slush and a wet road.',
     look: 'Small blocks full of fine cuts, a white snowflake ring.',
-    gain: 640,
     grip: [0.95, 0.91, 0.84, 0.5, 0.55, 0.9, 0.58, 0.91, 0.86],
     sink: 0.88,
     roll: 0.007,
@@ -146,8 +140,7 @@ export const TIRES = [
     old: 0,
     text: 'Bare soft rubber. Nothing holds dry asphalt better, or water worse.',
     look: 'Perfectly smooth and a little wider, yellow ring on the side.',
-    gain: 760,
-    grip: [1.26, 1.05, 0.84, 0.42, 0.32, 0.36, 0.22, 0.52, 0.93],
+    grip: [1.42, 1.22, 1.02, 0.42, 0.32, 0.36, 0.22, 0.62, 1.06],
     sink: 1.1,
     roll: -0.003,
     mass: -0.2,
@@ -158,7 +151,6 @@ export const TIRES = [
     old: 3,
     text: 'Low pressure and a wide belly. Swallows bumps and does not sink.',
     look: 'Fat and round, bulges out at the sides, almost no tread.',
-    gain: 840,
     grip: [0.84, 0.85, 0.87, 0.87, 0.8, 0.83, 0.4, 0.66, 0.96],
     sink: 0.5,
     roll: 0.018,
@@ -171,7 +163,6 @@ export const TIRES = [
     old: 3,
     text: 'Scoops shovel sand backwards. A bumpy ride anywhere else.',
     look: 'Nine tall scoops across a smooth tire.',
-    gain: 1040,
     grip: [0.74, 0.71, 0.72, 1.08, 0.78, 0.74, 0.31, 0.55, 0.77],
     sink: 0.55,
     roll: 0.026,
@@ -183,7 +174,6 @@ export const TIRES = [
     old: 2,
     text: 'Long steel spikes bite glare ice. They skate on a hard road.',
     look: 'Thin tire with long steel spikes all around.',
-    gain: 1280,
     grip: [0.68, 0.66, 0.79, 0.52, 0.62, 0.97, 1.05, 0.52, 0.62],
     sink: 0.85,
     roll: 0.024,
@@ -212,28 +202,24 @@ export const ENGINES = [
         name: 'Electric motor',
         text: 'The motor every rover starts with. Its battery runs low in a long race.',
         look: 'Closed body, no pipes. The rover as it is.',
-        gain: 0,
         fx: { torque: 1, free: 1, range: 1 },
       },
       {
         name: 'Hot coils',
         text: 'New copper and a second battery.',
         look: 'Copper coils show through slots in both sides. A battery box on the left.',
-        gain: 120,
         fx: { torque: 1.08, free: 1.012, range: 1.4, mass: 0.2 },
       },
       {
         name: 'Twin motors',
         text: 'One motor for each end.',
         look: 'A finned motor at the front and one at the back, orange cables, a battery on each side.',
-        gain: 120,
         fx: { torque: 1.17, free: 1.027, range: 2, mass: 0.5 },
       },
       {
         name: 'Race motor',
         text: 'Open coils that glow, and batteries for the longest race.',
         look: 'A big open motor with glowing copper rings, stacked batteries with small lights.',
-        gain: 120,
         fx: { torque: 1.28, free: 1.045, range: 3, mass: 0.9 },
       },
     ],
@@ -251,28 +237,24 @@ export const ENGINES = [
         name: 'Petrol four',
         text: 'Four small cylinders that scream.',
         look: 'A small four in line on the lid, a pipe along each side to the tail.',
-        gain: 500,
         fx: { torque: 1, free: 1.055, range: 5, mass: 1.1 },
       },
       {
         name: 'Twin carburettors',
         text: 'More air, more fuel, more noise.',
         look: 'Two open brass trumpets stand on the engine.',
-        gain: 120,
         fx: { torque: 1.07, free: 1.07, range: 5, mass: 1.2 },
       },
       {
         name: 'Race cam',
         text: 'It coughs at idle and flies at the top.',
         look: 'A red valve cover, four polished headers that join into one pipe on each side.',
-        gain: 120,
         fx: { torque: 1.15, free: 1.09, range: 5, mass: 1.3 },
       },
       {
         name: 'Straight pipes',
         text: 'Nothing between you and the engine.',
         look: 'Four trumpets, fat open pipes that turn up at the tail and spit small flames.',
-        gain: 120,
         fx: { torque: 1.24, free: 1.115, range: 5, mass: 1.4 },
       },
     ],
@@ -290,28 +272,24 @@ export const ENGINES = [
         name: 'Diesel',
         text: 'Heavy, calm and strong.',
         look: 'A square cast block, one tall pipe with a flap on the right side.',
-        gain: 500,
         fx: { torque: 1.15, free: 0.99, range: 5, mass: 1.8 },
       },
       {
         name: 'Big pump',
         text: 'More fuel, blacker smoke.',
         look: 'A big pump with six thin steel lines on the block. A thicker pipe.',
-        gain: 120,
         fx: { torque: 1.26, free: 1, range: 5, mass: 1.9 },
       },
       {
         name: 'Turbo diesel',
         text: 'A whistle, and then the hill is gone.',
         look: 'A snail-shaped charger beside the block, a cooler in the nose.',
-        gain: 120,
         fx: { torque: 1.39, free: 1.012, range: 5, mass: 2.1 },
       },
       {
         name: 'Twin stacks',
         text: 'Two chargers and two chimneys.',
         look: 'Two chargers and two tall chrome stacks behind the lid.',
-        gain: 120,
         pipes: 2,
         fx: { torque: 1.54, free: 1.028, range: 5, mass: 2.3 },
       },
@@ -330,28 +308,24 @@ export const ENGINES = [
         name: 'V8',
         text: 'Eight cylinders, one deep voice.',
         look: 'A big V8 through the lid, a round air filter, two short pipes on each side.',
-        gain: 500,
         fx: { torque: 1.25, free: 1.055, range: 5, mass: 2.4 },
       },
       {
         name: 'Headers',
         text: 'Every cylinder gets its own pipe.',
         look: 'Four curved headers on each side that join into two side pipes.',
-        gain: 120,
         fx: { torque: 1.32, free: 1.08, range: 5, mass: 2.5 },
       },
       {
         name: 'Big block',
         text: 'More of everything, weight too.',
         look: 'A taller block with chrome covers and a scoop with two flaps.',
-        gain: 120,
         fx: { torque: 1.4, free: 1.11, range: 5, mass: 2.7 },
       },
       {
         name: 'Race V8',
         text: 'It shakes the whole rover when it idles.',
         look: 'Eight open trumpets, eight short pipes that point up and spit fire.',
-        gain: 120,
         pipes: 8,
         fx: { torque: 1.48, free: 1.145, range: 5, mass: 2.9 },
       },
@@ -362,7 +336,6 @@ export const ENGINES = [
 // Each line has steps, bought one after the other. Every step is a part you
 // can see on the rover. `look` tells the artist what it is, `at` where it sits.
 // `fx` holds the numbers of the rover with that step (not what it adds).
-// `gain` is what the step saves, in thousandths of a second per lap: see below.
 export const GROUPS = [
   { id: 'turbo', name: 'Turbo' },
   { id: 'engine', name: 'Engine' },
@@ -382,36 +355,31 @@ export const LINES = [
         name: 'Single turbine',
         text: 'Your first turbo: hold the button and it burns.',
         look: 'One small turbine in the middle of the tail, with a short bell.',
-        gain: 900,
-        fx: { speed: 1.06, pull: 1.05, thrust: 0.5, thirst: 1 },
+        fx: { peak: 13, thrust: 3.2, thirst: 1 },
       },
       {
         name: 'Twin turbines',
         text: 'Two side by side push harder.',
         look: 'Two small turbines side by side, a fuel pipe to each.',
-        gain: 120,
-        fx: { speed: 1.12, pull: 1.1, thrust: 1, thirst: 1.12 },
+        fx: { peak: 14, thrust: 4.2, thirst: 1.08 },
       },
       {
         name: 'Big bore twins',
         text: 'Wide bells, a long flame, more speed.',
         look: 'Two large turbines with wide heat-blued bells. They stick out past the tail.',
-        gain: 120,
-        fx: { speed: 1.18, pull: 1.15, thrust: 1.6, thirst: 1.25 },
+        fx: { peak: 15.1, thrust: 5.4, thirst: 1.16 },
       },
       {
         name: 'Quad turbines',
         text: 'Four in a block, two above two.',
         look: 'Four turbines in a square frame that fills the whole tail.',
-        gain: 120,
-        fx: { speed: 1.25, pull: 1.2, thrust: 2.3, thirst: 1.4 },
+        fx: { peak: 16.3, thrust: 6.8, thirst: 1.25 },
       },
       {
         name: 'Afterburners',
         text: 'Four big ones and one on each side. Hold on.',
         look: 'Four large turbines with a ring burner each, and a pod turbine on each side of the body.',
-        gain: 120,
-        fx: { speed: 1.33, pull: 1.25, thrust: 3.1, thirst: 1.6 },
+        fx: { peak: 17.6, thrust: 8.4, thirst: 1.3 },
       },
     ],
   },
@@ -428,28 +396,24 @@ export const LINES = [
         name: 'Fuel bottle',
         text: 'One bottle on the back.',
         look: 'One bottle lying across the back, held by two straps.',
-        gain: 100,
         fx: { cap: 1.3 },
       },
       {
         name: 'Twin bottles',
         text: 'Two bottles and a longer burn.',
         look: 'Two bottles side by side with braided hoses to the turbines.',
-        gain: 100,
         fx: { cap: 1.65 },
       },
       {
         name: 'Saddle tanks',
         text: 'A long tank along each side.',
         look: 'The two bottles, and a long tank along each side of the body.',
-        gain: 100,
         fx: { cap: 2.05 },
       },
       {
         name: 'Pressure rack',
         text: 'Six bottles under pressure.',
         look: 'A rack of six bottles behind the lid, valves and gauges, and the side tanks.',
-        gain: 100,
         fx: { cap: 2.5 },
       },
     ],
@@ -467,28 +431,24 @@ export const LINES = [
         name: 'Air scoop',
         text: 'A scoop on the lid.',
         look: 'One low scoop on the lid.',
-        gain: 100,
         fx: { trickle: 0.016 },
       },
       {
         name: 'Side ducts',
         text: 'Two ducts catch more air.',
         look: 'The scoop, and a duct with a mesh on each side.',
-        gain: 100,
         fx: { trickle: 0.032 },
       },
       {
         name: 'Ram air',
         text: 'Open mouths at the nose.',
         look: 'Two round intakes at the nose with fat pipes along the body to the tail.',
-        gain: 100,
         fx: { trickle: 0.05 },
       },
       {
         name: 'Blower',
         text: 'A belt drives a big blower on the lid.',
         look: 'A big supercharger through the lid: three butterflies on top, a belt that spins.',
-        gain: 100,
         fx: { trickle: 0.072 },
       },
     ],
@@ -505,28 +465,24 @@ export const LINES = [
         name: 'Long gears',
         text: 'New gears in the hubs.',
         look: 'Small machined hub caps on all six wheels.',
-        gain: 200,
         fx: { free: 1.025 },
       },
       {
         name: 'Hub drives',
         text: 'A gearbox in every wheel.',
         look: 'A round gearbox with bolts sticks out of every wheel.',
-        gain: 200,
         fx: { free: 1.055 },
       },
       {
         name: 'Drive shafts',
         text: 'Open shafts to every wheel.',
         look: 'The hub gearboxes, and shafts from the body to every wheel that spin with it.',
-        gain: 200,
         fx: { free: 1.09 },
       },
       {
         name: 'Race gearbox',
         text: 'The longest gears there are.',
         look: 'Large gold planetary hubs with open gear teeth, and the shafts.',
-        gain: 200,
         fx: { free: 1.13 },
       },
     ],
@@ -543,28 +499,24 @@ export const LINES = [
         name: 'Firm springs',
         text: 'No more wobble.',
         look: 'A thin coil spring on every leg.',
-        gain: 100,
         fx: { springs: 0.6, rough: 1.025 },
       },
       {
         name: 'Coilovers',
         text: 'A damper inside every spring.',
         look: 'A thick yellow coilover on every leg.',
-        gain: 100,
         fx: { springs: 0.7, rough: 1.05 },
       },
       {
         name: 'Long arms',
         text: 'More travel for every wheel.',
         look: 'Tube arms in a triangle to every wheel, coilovers with a bottle beside them.',
-        gain: 100,
         fx: { springs: 0.8, rough: 1.075 },
       },
       {
         name: 'Desert suspension',
         text: 'Two coilovers a wheel. Drives over anything.',
         look: 'Two coilovers and long tube arms at every wheel. The body stands a little higher.',
-        gain: 100,
         fx: { springs: 0.9, rough: 1.1 },
       },
     ],
@@ -581,28 +533,24 @@ export const LINES = [
         name: 'Lip',
         text: 'A small edge on the tail.',
         look: 'A low spoiler lip along the back edge of the lid.',
-        gain: 80,
         fx: { press: 0.03, wing: 0.5 },
       },
       {
         name: 'Wing',
         text: 'A real wing on two legs.',
         look: 'A wing on two legs above the tail, as wide as the body.',
-        gain: 80,
         fx: { press: 0.065, wing: 1.1 },
       },
       {
         name: 'Double wing',
         text: 'Two blades and end plates.',
         look: 'A wing with two blades and tall end plates, wider than the body.',
-        gain: 80,
         fx: { press: 0.1, wing: 1.8 },
       },
       {
         name: 'Race wing',
         text: 'Huge at the back, and small wings at the nose.',
         look: 'A huge wing on swan necks, as wide as the wheels, a small wing on each side of the nose.',
-        gain: 80,
         fx: { press: 0.14, wing: 2.6 },
       },
     ],
@@ -619,28 +567,24 @@ export const LINES = [
         name: 'Bumpers',
         text: 'Steel at both ends.',
         look: 'A tube bumper at the front and at the back.',
-        gain: 90,
         fx: { air: -1, plate: 0.6 },
       },
       {
         name: 'Side skirts',
         text: 'Skirts guide the air past the wheels.',
         look: 'The bumpers, and a sharp skirt along each side.',
-        gain: 90,
         fx: { air: -2, plate: 1.2 },
       },
       {
         name: 'Wide arches',
         text: 'Arches over all six wheels.',
         look: 'Bolted wide arches over all six wheels, a splitter under the nose, skirts, bumpers.',
-        gain: 90,
         fx: { air: -3, plate: 1.8 },
       },
       {
         name: 'Full armour',
         text: 'Plates from the nose to the tail.',
         look: 'Angular plates over the whole body, a diffuser at the back, arches, splitter.',
-        gain: 90,
         fx: { air: -4, plate: 2.5 },
       },
     ],
@@ -657,43 +601,44 @@ export const LINES = [
         name: 'Drilled frame',
         text: 'Holes where steel is not needed.',
         look: 'Rows of round holes along both edges of the body.',
-        gain: 60,
         fx: { mass: -1.5 },
       },
       {
         name: 'Alloy frame',
         text: 'Aluminium in place of steel.',
         look: 'Raw aluminium edges and corners with bolts.',
-        gain: 60,
         fx: { mass: -3 },
       },
       {
         name: 'Carbon panels',
         text: 'The lid and the sides in carbon.',
         look: 'A carbon lid and carbon side panels with yellow edges.',
-        gain: 60,
         fx: { mass: -4.7 },
       },
       {
         name: 'Tube cage',
         text: 'An open cage and nothing more.',
         look: 'A cage of thin tubes over the lid, carbon panels, the parts show through.',
-        gain: 60,
         fx: { mass: -6.5 },
       },
     ],
   },
 ]
-for (const t of TIRES) t.price = t.gain ? round(t.gain * TIRE_RATE) : 0
+for (const t of TIRES) {
+  t.gain = GAINS.homes[t.id] ?? 0
+  t.price = t.gain ? price(t.gain, TIRE_RATE) : 0
+}
 for (const e of ENGINES)
   e.steps.forEach((step, k) => {
     step.level = k
-    step.price = !step.gain ? 0 : round(step.gain * (k ? RATE[k - 1] : ENGINE_RATE))
+    step.gain = (k ? GAINS.steps[e.id]?.[k - 1] : GAINS.homes[e.id]) ?? 0
+    step.price = step.gain ? price(step.gain, k ? RATE[k - 1] : ENGINE_RATE) : 0
   })
 for (const l of LINES)
   l.steps.forEach((step, k) => {
     step.level = k + 1
-    step.price = l.id === 'turbine' && !k ? FIRST : round(step.gain * RATE[k])
+    step.gain = GAINS.steps[l.id]?.[k] ?? 0
+    step.price = l.id === 'turbine' && !k ? FIRST : price(step.gain, RATE[k])
   })
 
 export const line = id => LINES.find(l => l.id === id)
@@ -765,7 +710,7 @@ export function spec(build) {
     engine: e.id,
     grip: t.grip,
     road: DRAG.map((d, k) => d * (k >= 3 && k <= 5 ? t.sink : 1)),
-    turbo: { on: b.turbine > 0, cap: 1, speed: 1, pull: 1, thrust: 0, thirst: 1, trickle: 0 },
+    turbo: { on: b.turbine > 0, cap: 1, peak: 0, thrust: 0, thirst: 1, trickle: 0 },
   }
   const parts = [e.steps[b.stage].fx, ...LINES.map(l => (b[l.id] ? l.steps[b[l.id] - 1].fx : {}))]
   for (const fx of parts)

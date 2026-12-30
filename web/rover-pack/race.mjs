@@ -26,12 +26,15 @@ export const TURBO = {
 const STOCK = {
   on: true,
   cap: 1, // how much the tank holds
-  speed: TURBO.speed,
-  pull: TURBO.pull,
   thrust: 0, // what the jet pushes, in m/s per second. It needs no grip.
+  peak: 0, // the speed where the jet stops pushing, in m/s
   thirst: 1,
   trickle: 0, // what an intake adds per second at 29 km/h
 }
+// The first half second of a burn hits harder, and drinks more for it: many
+// short burns win nothing over a long one.
+const KICK = 1.4
+const KICK_TICKS = HZ / 2
 const CELL_BACK = 6 * HZ
 const NUTS = 3
 const wrap = (a, b, length) => {
@@ -287,16 +290,25 @@ export function tuned(race, track, options = {}) {
       const can = state[burn] ? state[tank] > 0 : state[tank] >= TURBO.arm
       if (want && can && !body.tipped[i]) {
         if (!state[burn] && i === me) say('turbo', {})
-        state[burn] = 1
-        state[tank] = Math.max(0, state[tank] - TURBO.drain * engine[i].thirst * DT)
+        const kick = specs[i] ? 1 + KICK * Math.max(0, 1 - state[burn] / KICK_TICKS) : 1
+        state[burn]++
+        state[tank] = Math.max(0, state[tank] - TURBO.drain * engine[i].thirst * kick * DT)
         if (body.boost[i] < TURBO.hold) body.boost[i] = TURBO.hold
-        if (engine[i].thrust) {
-          body.vx[i] += Math.sin(body.yaw[i]) * engine[i].thrust * DT
-          body.vz[i] -= Math.cos(body.yaw[i]) * engine[i].thrust * DT
+        if (specs[i]) {
+          // A turbine is a jet: it pushes the body, not the wheels.
+          const { thrust, peak } = engine[i]
+          const room = Math.max(0, Math.min(1, (peak - body.speed[i]) / 2))
+          body.vx[i] += Math.sin(body.yaw[i]) * thrust * kick * room * DT
+          body.vz[i] -= Math.cos(body.yaw[i]) * thrust * kick * room * DT
+          kit.free[i] = Math.max(free[i], peak / 1.35)
+        } else {
+          kit.free[i] = free[i] * TURBO.speed
+          kit.torque[i] = torque[i] * TURBO.pull
         }
-      } else state[burn] = 0
-      kit.free[i] = free[i] * (state[burn] ? engine[i].speed : 1)
-      kit.torque[i] = torque[i] * (state[burn] ? engine[i].pull : 1) * pull(i)
+      } else {
+        state[burn] = 0
+        kit.free[i] = free[i]
+      }
     }
     const result = race.step(inputs)
     charge(race.tick)

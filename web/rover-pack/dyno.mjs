@@ -51,7 +51,7 @@ export function tester(race, track, { limit = Infinity } = {}) {
     want *= clamp(1.23 - Math.abs(off) * 0.71)
     // Burn only where the road stays open for more speed than the motor has.
     const turbo =
-      boost > 0 && v > 3 && want > v + 1.6 && Math.abs(off) < 0.12 && Math.abs(slide) < 0.5
+      boost > 0 && v > 2 && want > v + 0.7 && Math.abs(off) < 0.2 && Math.abs(slide) < 0.7
     // Lift when the tail comes round, as a good driver does.
     const sliding = v > 2 ? clamp((Math.abs(slide) / v - 0.07) * 9) : 0
     input.throttle = clamp(0.3 + 0.9 * (want - v)) * (1 - 0.75 * sliding)
