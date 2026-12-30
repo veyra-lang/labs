@@ -352,10 +352,15 @@ export function crowd(T, W, n, { dark = false } = {}) {
   const uniforms = { seconds: n.clock, who }
   const small = new T.Matrix()
   /** Many copies of one shape, each with its own numbers, and a true sphere around them. */
-  const many = (shape, material, list, numbers, name) => {
-    const g = new T.Geometry()
-    for (const [key, a] of Object.entries(shape.attributes)) g.setAttribute(key, a)
-    g.setIndex(shape.index)
+  const many = (shape, material, list, numbers, name, simple) => {
+    const copy = from => {
+      const g = new T.Geometry()
+      for (const [key, a] of Object.entries(from.attributes)) g.setAttribute(key, a)
+      g.setIndex(from.index)
+      return g
+    }
+    const g = copy(shape)
+    const low = simple && copy(simple)
     const m = new T.Instanced(g, material, list.length)
     const all = {}
     list.forEach((one, k) => {
@@ -363,8 +368,13 @@ export function crowd(T, W, n, { dark = false } = {}) {
       const own = { place: [one.p.x, one.p.y, one.p.z, one.face], ...numbers(one) }
       for (const [key, v] of Object.entries(own)) (all[key] ??= []).push(...v)
     })
-    for (const [key, v] of Object.entries(all))
-      g.setAttribute(key, new T.InstancedAttribute(new Float32Array(v), v.length / list.length))
+    for (const [key, v] of Object.entries(all)) {
+      const a = new T.InstancedAttribute(new Float32Array(v), v.length / list.length)
+      g.setAttribute(key, a)
+      low?.setAttribute(key, a)
+    }
+    // Far away and in the reflection thin.mjs and coarse.mjs take the simple shape.
+    if (low) Object.assign(m.userData, { fine: g, low })
     const middle = new T.V3()
     for (const { p } of list) middle.add(p)
     middle.multiplyScalar(1 / list.length)
@@ -379,11 +389,12 @@ export function crowd(T, W, n, { dark = false } = {}) {
   }
   if (people.length) {
     const shape = personShape(T, quality)
+    const simple = quality ? personShape(T, 0) : null
     const cloth = { code: CLOTH, call: 'dress(vAt,vWho,vCloth,vTrim,.5*length(fwidth(vAt)))' }
     const material = lambert(W, 'rally-person', PERSON, 'person', uniforms, own, cloth)
     for (let q = 0; q < 4; q++) {
       const list = people.filter(o => o.index === q)
-      if (list.length) many(shape, material, list, o => o.wears, 'People')
+      if (list.length) many(shape, material, list, o => o.wears, 'People', simple)
     }
     // A soft shade under every pair of feet. A skater has none: it would stay behind.
     const feet = [...people.filter(o => !o.skate), ...dogs]

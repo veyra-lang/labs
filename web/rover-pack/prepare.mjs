@@ -1,5 +1,7 @@
 // Everything a circuit needs is on the graphics card before the race.
 
+const nothing = () => {}
+
 /**
  * Draw the whole circuit once, behind the loading screen: things behind the
  * camera, hidden parts, empty sets of sparks. Their shaders, buffers and
@@ -7,9 +9,17 @@
  * first flame holds up a frame of the race. One triangle of each mesh is enough
  * for that, so the card has next to nothing to draw.
  */
-export function prepare(T, renderer, scene, camera, direct) {
+export function prepare(T, renderer, scene, camera, direct, shapes = []) {
   const was = []
+  const hooks = []
   const ranges = new Map()
+  const few = range => {
+    if (!range || ranges.has(range)) return
+    ranges.set(range, range.count)
+    range.count = Math.min(range.count, 3)
+  }
+  // What the shadow draws in place of the real thing.
+  for (const { shade } of shapes) few(shade?.drawRange)
   scene.traverse(o => {
     // Another number of lights would ask for other shaders.
     if (o.isLight) return
@@ -20,10 +30,11 @@ export function prepare(T, renderer, scene, camera, direct) {
     if (!drawn) return
     o.frustumCulled = false
     if (o.isInstancedMesh) o.count = 1
-    const range = o.geometry?.drawRange
-    if (range && !ranges.has(range)) {
-      ranges.set(range, range.count)
-      range.count = Math.min(range.count, 3)
+    few(o.geometry?.drawRange)
+    // Some meshes choose their own triangles for the shadow.
+    if (Object.hasOwn(o, 'onBeforeShadow')) {
+      hooks.push(o, o.onBeforeShadow, o.onAfterShadow)
+      o.onBeforeShadow = o.onAfterShadow = nothing
     }
   })
   const target = new T.Target(8, 8)
@@ -42,6 +53,10 @@ export function prepare(T, renderer, scene, camera, direct) {
     renderer.setRenderTarget(null)
     target.dispose()
     for (const [range, count] of ranges) range.count = count
+    for (let i = 0; i < hooks.length; i += 3) {
+      hooks[i].onBeforeShadow = hooks[i + 1]
+      hooks[i].onAfterShadow = hooks[i + 2]
+    }
     for (let i = 0; i < was.length; i += 4) {
       const o = was[i]
       o.visible = was[i + 1]

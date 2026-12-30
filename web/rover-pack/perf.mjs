@@ -1,7 +1,9 @@
 // Speed: frame time, draw calls, memory, loading.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
+import { coarse as shapes } from './coarse.mjs'
 import { pacer, FLOOR } from './pace.mjs'
 import { prepare } from './prepare.mjs'
+import { thin } from './thin.mjs'
 import { variants } from './variant.mjs'
 
 const KEY = 'rover-rally-speed-1'
@@ -66,6 +68,33 @@ export function perf(host, pack) {
   // Set for the pages that have no access to the pack.
   host.view = view
 
+  // ---- rougher shapes for the shadow and the reflection ----
+  const rough = shapes(host.T)
+  const far = thin(host.T)
+  let canvas = null
+  let shaded = null
+  function shade(map) {
+    if (shaded === map) return
+    shaded = map
+    const draw = map.render
+    map.render = (lights, scene, camera) => {
+      // The reflection keeps the shadow of the picture before it.
+      if (!map.autoUpdate && !map.needsUpdate) return
+      rough.use('shade', camera)
+      try {
+        draw.call(map, lights, scene, camera)
+      } finally {
+        rough.use(null)
+      }
+    }
+  }
+  const unmount = pack.unmount
+  pack.unmount = () => {
+    rough.clear()
+    far.clear()
+    unmount()
+  }
+
   pack.perf = {
     view,
     pacer: pace,
@@ -85,10 +114,19 @@ export function perf(host, pack) {
     wait,
     worked,
     variant: variants(),
-    prepare(renderer, scene, camera, quality) {
+    prepare(renderer, scene, camera, quality, models, players, me, low) {
       ahead.length = 0
-      prepare(host.T, renderer, scene, camera, direct(quality))
+      rough.clear()
+      rough.rovers(models, players, me, quality, low)
+      rough.others(scene)
+      canvas = renderer.domElement
+      far.take(scene, quality)
+      shade(renderer.shadowMap)
+      prepare(host.T, renderer, scene, camera, direct(quality), rough.shapes)
     },
+    rough,
+    /** What is far away takes fewer triangles in this picture. */
+    near: camera => canvas && far.step(camera, canvas.height),
     direct,
     warm,
     ear,
