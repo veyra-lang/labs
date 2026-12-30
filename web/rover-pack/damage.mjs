@@ -373,12 +373,45 @@ function shell(T, mesh, fine) {
     hit.z = base[best + 2]
     return hit
   }
+  /** One mark of the rules as a dent of this body, or null. */
+  function read(s, o) {
+    let nx = s[o + 3]
+    let ny = s[o + 4]
+    let nz = s[o + 5]
+    // Slightly towards the middle, so that corners fold in.
+    const mid = 0.9
+    nx -= s[o] * mid
+    ny -= (s[o + 1] - 0.36) * mid * 0.6
+    nz -= s[o + 2] * mid * 0.6
+    const l = Math.hypot(nx, ny, nz) || 1
+    const t = s[o + 6] / 100
+    const kind = s[o + 7]
+    const wide = kind ? 0.028 + 0.05 * t : 0.075 + 0.15 * t
+    return land({
+      x: s[o],
+      y: s[o + 1],
+      z: s[o + 2],
+      nx: nx / l,
+      ny: ny / l,
+      nz: nz / l,
+      t: Math.sqrt(t),
+      kind,
+      wide,
+      long: 0.12 + 0.16 * t,
+      deep: 0.01 + 0.062 * t,
+      far: kind ? 0.28 : wide * 1.9,
+    })
+  }
   let bent = null
+  let known = new Map()
+  const hits = []
+  const zones = []
   return {
     mesh,
     /** 1 = as damaged, 0 = whole. For the repair in the garage. */
     ease(f) {
       if (!base) return
+      if (!f) known = new Map()
       const g = mesh.geometry
       const names = ['position', 'normal', 'hurt']
       bent ??= names.map(n => Float32Array.from(g.attributes[n].array))
@@ -391,42 +424,29 @@ function shell(T, mesh, fine) {
         g.attributes[n].needsUpdate = true
       })
     },
+    prepare,
     apply(marks) {
       bent = null
       if (!marks.many && !base) return
       if (!base) prepare()
-      const hits = []
+      // Hits are looked up by their numbers: only what changed is worked out again.
       const s = marks.state
+      const before = known
+      known = new Map()
+      hits.length = zones.length = 0
       for (let k = 0; k < marks.many; k++) {
         const o = marks.at + k * marks.size
-        let nx = s[o + 3]
-        let ny = s[o + 4]
-        let nz = s[o + 5]
-        // Slightly towards the middle, so that corners fold in.
-        const mid = 0.9
-        nx -= s[o] * mid
-        ny -= (s[o + 1] - 0.36) * mid * 0.6
-        nz -= s[o + 2] * mid * 0.6
-        const l = Math.hypot(nx, ny, nz) || 1
-        const t = s[o + 6] / 100
-        const kind = s[o + 7]
-        const wide = kind ? 0.028 + 0.05 * t : 0.075 + 0.15 * t
-        const hit = land({
-          x: s[o],
-          y: s[o + 1],
-          z: s[o + 2],
-          nx: nx / l,
-          ny: ny / l,
-          nz: nz / l,
-          t: Math.sqrt(t),
-          kind,
-          wide,
-          long: 0.12 + 0.16 * t,
-          deep: 0.01 + 0.062 * t,
-          far: kind ? 0.28 : wide * 1.9,
-        })
+        const key = s.subarray(o, o + marks.size).join()
+        let hit = before.get(key)
+        if (hit === undefined) {
+          hit = read(s, o)
+          if (hit) zones.push(hit)
+        }
+        known.set(key, hit)
         if (hit) hits.push(hit)
       }
+      for (const [key, hit] of before) if (hit && !known.has(key)) zones.push(hit)
+      if (!zones.length) return
       const g = mesh.geometry
       const p = g.attributes.position.array
       const q = g.attributes.normal.array
@@ -436,6 +456,12 @@ function shell(T, mesh, fine) {
         const x = base[i]
         const y = base[i + 1]
         const z = base[i + 2]
+        let near = false
+        for (let c = 0; c < zones.length && !near; c++) {
+          const h = zones[c]
+          near = Math.abs(x - h.x) < h.far && Math.abs(y - h.y) < h.far && Math.abs(z - h.z) < h.far
+        }
+        if (!near) continue
         push(hits, x, y, z)
         const dx = D[0]
         const dy = D[1]
@@ -487,7 +513,11 @@ const MAST = 'Flexible mast'
  * Damage on one rover model. `mounts` says where its parts sit (kinds.mjs),
  * nothing for the rover of today. quality 0 phone, 1 laptop, 2 best.
  */
-export function dents(host, model, { quality = 1, hero = false, mounts = null } = {}) {
+export function dents(
+  host,
+  model,
+  { quality = 1, hero = false, mounts = null, ready = false } = {},
+) {
   const { T } = host
   const root = model.root
   const find = name => root.getObjectByName(name)
@@ -496,6 +526,8 @@ export function dents(host, model, { quality = 1, hero = false, mounts = null } 
   const mast = find(MAST)
   const fine = quality < 1 ? (hero ? 0.05 : 0.08) : hero ? 0.028 : 0.045
   const skins = [body, lid].filter(Boolean).map(m => shell(T, m, fine))
+  // In a race the finer body is made while the stage is built, not at the first hit.
+  if (ready) for (const s of skins) s.prepare()
   const places = mounts ?? COURIER
   const foot = mast?.position.clone()
   const pieces = {} // name -> { mesh, home, pivot }
