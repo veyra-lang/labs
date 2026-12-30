@@ -594,7 +594,8 @@ void main(){
    float reflectance=1./(1.+.416*dot(pos-vec3(-2.51,1.39,2.28),pos-vec3(-2.51,1.39,2.28)));
    base+=vec3(.179,.138,.26)*reflectance;
  }
- if(lampCount>.5&&layer!=18.&&layer!=25.)base=lampLight(base,n);
+ // No lamp stands farther than 74 metres, and its pool ends after 14.
+ if(lampCount>.5&&depth<90.&&layer!=18.&&layer!=25.)base=lampLight(base,n);
  float horizon=smoothstep(42.,205.,depth);
  float distanceFog=1.-exp(-.009*max(depth-10.,0.));
  vec3 haze=mix(shadeColour(),mistColour(),.245+.522*pow(glow,11.));
@@ -684,8 +685,12 @@ void main(){
  // A tumbling cloud of snow, shaded as a ball and torn at the rim.
  if(kind==6.){
    vec2 at=vUV*1.35+vColour.xy*41.;
-   float folds=noise(at)*.62+noise(at*2.3+vColour.z*9.)*.38;
-   vec3 bulge=vec3(vUV*.86+vec2(folds-.5,noise(at.yx*1.7)-.5)*.9,sqrt(centre)+.22);
+   // The rim is empty, and far clouds need only the large folds.
+   if(centre<.02){gl_FragColor=vec4(0.);return;}
+   bool close=depth<34.;
+   float large=noise(at);
+   float folds=close?large*.62+noise(at*2.3+vColour.z*9.)*.38:large*.8+.1;
+   vec3 bulge=vec3(vUV*.86+vec2(folds-.5,(close?noise(at.yx*1.7):1.-large)-.5)*.9,sqrt(centre)+.22);
    float top=clamp(dot(unit(bulge),vec3(-.33,.86,.39))*.58+.46,0.,1.);
    vec3 deep=mix(shadeColour()*.86,vec3(.3,.42,.66),night()*.8);
    vec3 crest=mix(vec3(.97,.985,1.),keyColour(),.35)*mix(1.,.93,night());
