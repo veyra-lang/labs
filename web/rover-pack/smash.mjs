@@ -426,6 +426,11 @@ export function smash(host, pack) {
     }
   }
 
+  // A pennant that came off blinks no more, and its light on the road goes out.
+  const dark = new Set()
+  const blink = pack.blink
+  pack.blink = car => (dark.has(car) ? 0 : blink(car))
+
   const effects = pack.effects
   pack.effects = (cars, me, time, dt) => {
     effects(cars, me, time, dt)
@@ -473,6 +478,9 @@ export function smash(host, pack) {
     }
     const tick = now.alone ? field.clock + own * 120 : (pack.drawn ?? field.clock)
     wearRovers(field, now.race?.harm, tick, fresh)
+    dark.clear()
+    for (let i = 0; i < view.rovers.length; i++)
+      if (view.rovers[i].lost('pennant') && cars[i]) dark.add(cars[i])
     view.camera.updateMatrixWorld()
     view.stock.update(field, view.camera, car, tick, time, fresh)
     view.blots.update(field, fresh)
