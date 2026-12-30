@@ -90,6 +90,12 @@ export const places = [
     'g=i?a+Math.cos(f*Math.PI*.5)*1.414:a;return tt(d,x,g,0)',
     'g=i?a+Math.cos(f*Math.PI*.5)*1.414+RP.roofLift(r,u,f):a;return tt(d,x,g,0)',
   ],
+  // In a ford the mirror lies on the water, not on the road under it.
+  [
+    'mirror: on the water of a ford',
+    'V=Math.cos(L.yaw),k=Math.sin(L.yaw);g.set(-V*N-k*C,1,-k*N+V*C).normalize(),L.y=.5*(R.y+E.y)-.016,',
+    'V=Math.cos(L.yaw),k=Math.sin(L.yaw),still=RP.stillWater(v.s);still===void 0?(g.set(-V*N-k*C,1,-k*N+V*C).normalize(),L.y=.5*(R.y+E.y)-.016):(g.set(0,1,0),L.y=still),',
+  ],
   ['spray from the wheels', 'p=Ym(r,C,i),', 'p=RP.spray(r,C,i),'],
 ]
 

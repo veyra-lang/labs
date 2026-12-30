@@ -8,6 +8,7 @@ import { RAISE, bank, winter } from './snow.mjs'
 import { bedOf, snowField, snowy, thawOf } from './snowfield.mjs'
 import { spray } from './spray.mjs'
 import { hubAhead, hubRight, treadLog } from './treads.mjs'
+import { float, levelAt } from './water.mjs'
 
 /** Width of the small copy of the clouds. */
 const CLOUDS = 256
@@ -315,6 +316,7 @@ export function ground(host, pack) {
   pack.effects = (cars, index, time, dt) => {
     effects(cars, index, time, dt)
     paper?.update(cars, index, time, dt)
+    if (site?.water) float(site, cars)
   }
   pack.paving = stage => paving(stage.quality, !!snowOf(stage.track), pack.pipeKind(stage.track))
   const eye = pack.eye
@@ -323,6 +325,8 @@ export function ground(host, pack) {
     return eye(camera, cars, index, ...rest)
   }
 
+  /** Height of still water at a place along the road, for the mirror. */
+  pack.stillWater = s => levelAt(site?.track ?? {}, s, site?.water?.uniforms.rise.value)
   pack.ground = {
     /** Metres of snow on the road at a place of the shown circuit. */
     snow: (s, d) => (site && snowOf(site.track)?.at(s, d)) || 0,
