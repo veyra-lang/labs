@@ -78,7 +78,34 @@ export const places = [
     'function xf(n=0,e=750){',
     'function xf(n=0,e=750){if(RP)return RP.paint3d.thumb(n,e);',
   ],
+  [
+    'paint: a saved wrap',
+    'async function Ka(n){if(!n)return null;',
+    'async function Ka(n){if(RP)return RP.paint3d.load(n);if(!n)return null;',
+  ],
+  [
+    'paint: the new editor',
+    'async function v1(n){let e=n?await Ka(zs):null;',
+    'async function v1(n){return RP.paint3d.open({id:n?zs:""});let e=null;',
+  ],
+  [
+    'paint: the camera of the editor',
+    'function Y(){let Te=E/L,',
+    'function Y(){if(RP.paint3d.camera?.(i,E,L)){q=!1;return}let Te=E/L,',
+  ],
+  [
+    'paint: what others get to see',
+    'i=t?await u1(qi):null',
+    'i=t?await RP.paint3d.forRoom(qi):null',
+  ],
+  [
+    'paint: what others wear',
+    'art:_?{...m.decal,image:_}:M?qi:null',
+    'art:_&&!M?RP.paint3d.fromRoom(m.decal,_):M?qi:null',
+  ],
 ]
 
 // More parts of the game for the pack, as text of an object: 'name:part,'.
-export const host = 'paint3d:{Canvas:Qo,Texture:_n,Ray:fa,space:tn,digits:uM},'
+export const host =
+  'paint3d:{Canvas:Qo,Texture:_n,space:tn,digits:uM,store:Ha,load:Rf,cache:Fh,lossless:Y3,still:ld,' +
+  'worn:()=>qi,wear:a=>{qi=a},hold:a=>{dd=a},save:()=>Xi(),show:(n,h)=>Ci(n,h),shelf:()=>yd(()=>Ro()),cue:n=>At.cue(n)},'
