@@ -132,6 +132,10 @@ export function studio(rate) {
   }
   const finish = (x, fade = 0.02) => {
     scale(x, 0.1 / loud(x))
+    // What nobody hears is not kept.
+    let end = x.length
+    while (end > 1000 && Math.abs(x[end - 1]) < 0.00012) end--
+    x = x.slice(0, end)
     const n = Math.min(x.length, Math.ceil(fade * rate))
     for (let i = 0; i < n; i++) x[x.length - 1 - i] *= i / n
     return x
