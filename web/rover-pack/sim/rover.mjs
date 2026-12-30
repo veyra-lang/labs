@@ -162,7 +162,7 @@ export function groundOf(track) {
     const { s, width } = track.nodes[i]
     for (let k = 0; k <= across; k++) {
       const p = track.sample(s, ((k * 2) / across - 1) * width)
-      y[i * ACROSS + k] = p.y
+      y[i * ACROSS + k] = near(p.y, 16)
       kind[i * ACROSS + k] = p.surface
     }
   }
@@ -171,6 +171,10 @@ export function groundOf(track) {
   return made
 }
 
+// Circuits are made with sin and cos, which differ between browsers in the last
+// bit. Rounded to a fraction of a hair every engine gets the same circuit.
+const near = (v, bits) => Math.round(v * 2 ** bits) / 2 ** bits
+
 function lay(data, track) {
   const { nodes, boosts = [] } = track
   const ground = groundOf(track)
@@ -178,30 +182,28 @@ function lay(data, track) {
   data.kind.set(ground.kind)
   const r = data.route
   nodes.forEach((q, i) => {
-    r.x[i] = q.x
-    r.z[i] = q.z
-    // Numbers from the circuit, not from here: sin and cos of the browser
-    // differ in the last bit, rounding to a float hides it almost always.
-    r.tx[i] = Math.round(Math.cos(q.yaw) * 2 ** 22) / 2 ** 22
-    r.tz[i] = Math.round(Math.sin(q.yaw) * 2 ** 22) / 2 ** 22
-    r.yaw[i] = q.yaw
-    r.curve[i] = q.curve ?? 0
-    r.width[i] = r.open[i] = q.width
+    r.x[i] = near(q.x, 14)
+    r.z[i] = near(q.z, 14)
+    r.tx[i] = near(Math.cos(q.yaw), 20)
+    r.tz[i] = near(Math.sin(q.yaw), 20)
+    r.yaw[i] = near(q.yaw, 18)
+    r.curve[i] = near(q.curve ?? 0, 18)
+    r.width[i] = r.open[i] = near(q.width, 14)
     r.rough[i] = q.surface
     r.soft[i] = q.soft ? 1 : 0
   })
   boosts.forEach((b, i) => {
-    data.pad.s[i] = b.s
-    data.pad.d[i] = b.d
-    data.pad.extent[i] = b.length * 0.5
-    data.pad.width[i] = b.width * 0.5
+    data.pad.s[i] = near(b.s, 12)
+    data.pad.d[i] = near(b.d, 12)
+    data.pad.extent[i] = near(b.length * 0.5, 12)
+    data.pad.width[i] = near(b.width * 0.5, 12)
   })
   return ground
 }
 
 function equip(data, players, seed) {
   let a = (seed ^ 890480481) >>> 0
-  const dice = () => (((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) >>> 8) / 16777216)
+  const dice = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) >>> 8) / 16777216
   const { kit, rubber, shape, hub } = data
   const n = players.length
   players.forEach(({ spec, frame }, i) => {
@@ -314,7 +316,7 @@ export function rover(
       players.length,
       laps,
       track.nodes.length,
-      track.length,
+      near(track.length, 12),
       skill,
       track.boosts?.length ?? 0,
       ground.across,
@@ -323,12 +325,22 @@ export function rover(
     throw RangeError('Invalid race configuration.')
   const id = hashOf(
     new TextEncoder().encode(
-      JSON.stringify([track.id, track.rev ?? 0, Math.fround(track.length), laps, skill, seed | 0, team]),
+      JSON.stringify([
+        track.id,
+        track.rev ?? 0,
+        near(track.length, 12),
+        laps,
+        skill,
+        seed | 0,
+        team,
+      ]),
     ),
   )
   const cars = team.map((t, i) => car(data, i, t.spec.tread, t.frame.wheels.length))
   const { control, race: clock, knock } = data
   masts(data, cars)
+  // How many rows of data.solid count. The circuit writes it like the rows.
+  data.solid.count = new Int32Array(1)
   const inputs = players.map((_, i) => row(control, i))
   const none = []
   let edge = null
@@ -359,6 +371,7 @@ export function rover(
         control.brake[i] = unit(to.brake)
         control.recover[i] = to.recover ? 1 : 0
       }
+      api.solids.value = clamp(data.solid.count[0], 0, data.solid.x.length)
       const tick = api.main()
       masts(data, cars)
       touched = null
@@ -420,13 +433,6 @@ export function rover(
       if (!fn) data.route.open.set(data.route.width)
       else narrow()
       return race
-    },
-    /** How many rows of data.solid count. */
-    get solids() {
-      return api.solids.value
-    },
-    set solids(n) {
-      api.solids.value = clamp(n | 0, 0, data.solid.x.length)
     },
     reset() {
       api.survey()

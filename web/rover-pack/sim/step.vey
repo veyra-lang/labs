@@ -520,6 +520,7 @@ fn idle(c: int) {
     control[c].brake = sat(body[c].speed * .5)
     control[c].steer = clamp(turn(road - body[c].yaw) * 1.5, -1.0, 1.0)
     control[c].recover = 0
+    body[c].thrust = 0.0
 }
 
 pub fn main() -> int {

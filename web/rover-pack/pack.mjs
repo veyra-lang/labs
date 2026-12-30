@@ -117,13 +117,14 @@ export function create(host) {
       tires: track.region === 3 ? 2 : track.region === 1 || track.region === 2 ? 1 : 0,
     }
     const race = tuned(
-      host.sim(host.wasm(), track, { players: [kit], laps: 1, skill: 2, seed: 7 }),
+      pack.sim(host.wasm(), track, { players: [kit], laps: 1, skill: 2, seed: 7 }),
       track,
       { skill: 2, items: layout(track, { nuts: false }) },
     )
     while (!race.cars[0].finished && race.tick < 120 * HZ) race.step([null])
     const time = race.cars[0].finished || 60
-    references.set(id, time)
+    // Before the new simulation is here the old one answers, once.
+    if (pack.physics.ready) references.set(id, time)
     return time
   }
 

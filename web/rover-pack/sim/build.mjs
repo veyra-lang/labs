@@ -14,7 +14,15 @@ const last = files.pop()
 const out = path.resolve(flag('out') ?? path.join(here, '../files/rover.wasm'))
 execFileSync(
   veyra,
-  ['build', last, ...files.flatMap(f => ['--with', f]), '--metadata', ...process.argv.filter(a => a === '--scalar'), '-o', out],
+  [
+    'build',
+    last,
+    ...files.flatMap(f => ['--with', f]),
+    '--metadata',
+    ...process.argv.filter(a => a === '--scalar'),
+    '-o',
+    out,
+  ],
   { stdio: 'inherit' },
 )
 console.log('built', out)
