@@ -254,7 +254,7 @@ test('snow lies thin where one drives, deep at the sides, with round edges besid
   assert.ok(mean(0) > 0.015 && mean(0) < 0.05)
   assert.ok(mean(3) > mean(0) * 1.6)
   assert.equal(field.at(120, 0), 0, 'no snow on asphalt')
-  const edge = [80.1, 79.97, 79.9, 79.6].map(s => {
+  const edge = [80.7, 80.1, 79.9, 79.6].map(s => {
     let sum = 0
     for (let d = -3; d < 3; d += 0.1) sum += field.at(s, d)
     return sum / 60
