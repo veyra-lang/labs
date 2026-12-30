@@ -5,6 +5,7 @@
 // lasts. Everything it remembers sits in one Float32Array that travels with
 // the race snapshot, so a replay from any point repeats the race exactly.
 import { tach } from './upgrades.mjs'
+import { underfoot } from './forecast.mjs'
 
 export const HZ = 120
 const DT = 1 / HZ
@@ -123,6 +124,8 @@ export function tuned(race, track, options = {}) {
   // What the garage of each rover changes: see upgrades.mjs.
   const specs = race.cars.map((_, i) => options.specs?.[i] ?? null)
   const engine = specs.map(s => ({ ...STOCK, ...s?.turbo }))
+  // Rain, snow and wind: see forecast.mjs.
+  const sky = options.weather && !options.weather.idle ? underfoot(options.weather, race) : null
   const free = Float32Array.from(kit.free)
   const torque = Float32Array.from(kit.torque)
   const n = race.cars.length
@@ -300,6 +303,7 @@ export function tuned(race, track, options = {}) {
         kit.free[i] = free[i]
       }
     }
+    sky?.lay(tick)
     for (let i = 0; i < n; i++) down[i] = body.tipped[i]
     const result = race.step(inputs)
     if (turbo) for (let i = 0; i < n; i++) upright(i, down[i])
@@ -318,6 +322,7 @@ export function tuned(race, track, options = {}) {
     inputs: race.inputs,
     items,
     harm,
+    weather: options.weather ?? null,
     step,
     save() {
       const base = race.save()

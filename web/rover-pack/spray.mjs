@@ -1,0 +1,426 @@
+// What the wheels throw up: grains and clods, drops of water, powder, dust, smoke.
+//
+// The graphics card moves the pieces. A piece is written once, when it leaves the
+// wheel, with its speed, its drag and the moment it lands. Its speed comes from
+// the tread of the tire: a wheel that rolls lifts material, a wheel that spins
+// throws it back, a wheel that slides ploughs it to the side.
+import { burnt } from './treads.mjs'
+
+const [SAND, MUD, SNOW, ICE, WET] = [3, 4, 5, 6, 7]
+const DROP = 0
+const CLOD = 1
+const PUFF = 2
+const RADIUS = 0.105
+const G = 9.81
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+
+/** Numbers of pieces and their share, by quality. */
+const POOL = [420, 1300, 2200]
+const SHARE = [0.45, 1, 1.5]
+
+/**
+ * How the tread moves against the ground under one wheel, in metres a second:
+ * `spin` forward is wheel spin, `across` is the slide to the right.
+ * `work` says how much ground is moved: load times the ways to move it.
+ */
+export function dig(speed, roll, skew, load) {
+  const along = speed * Math.cos(skew)
+  const across = speed * Math.sin(skew)
+  const spin = roll - along
+  const slide = Math.hypot(spin, across)
+  return { along, across, spin, slide, work: load * (Math.abs(roll) * 0.3 + slide) }
+}
+
+/** Seconds until a piece with drag k falls from y to the floor. The floor may slope. */
+export function fall(y, vy, k, floor, slope = 0) {
+  const end = -G / k
+  let t = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * G * Math.max(0, y - floor)))) / G
+  t = Math.max(0.02, t)
+  for (let n = 0; n < 4; n++) {
+    const f = Math.exp(-k * t)
+    const h = y + end * t + ((vy - end) * (1 - f)) / k - floor - slope * t
+    const v = end + (vy - end) * f - slope
+    if (v > -0.05) t += 0.05
+    else t -= h / v
+    t = clamp(t, 0.01, 4)
+  }
+  return t
+}
+
+/**
+ * Pieces per second and what they are, for a wheel on a surface. Each entry is
+ * [kind, how many, smallest, largest, colour]. Colours: ground, water, dirty
+ * water, smoke, dust.
+ */
+export function mix(surface, d, { mud = 0, snow = 0, rubber = 0, depth = 0 }) {
+  const out = []
+  const v = Math.abs(d.along) + Math.abs(d.across)
+  const w = d.work
+  if (surface === SAND) {
+    out.push([CLOD, 26 * w, 0.0025, 0.0065, 'ground'])
+    out.push([PUFF, 1.1 * w + 2.6 * d.slide, 0.05, 0.15, 'dust'])
+  } else if (surface === MUD) {
+    const dry = clamp(1 - depth / 5)
+    out.push([CLOD, 15 * w * (0.35 + 0.65 * dry), 0.004, 0.015, 'ground'])
+    out.push([DROP, 9 * w, 0.003, 0.007, 'dirty'])
+    if (depth > 0) out.push([DROP, clamp(depth / 9) * v * v * 2.4, 0.004, 0.01, 'dirty'])
+  } else if (surface === SNOW) {
+    out.push([CLOD, 17 * w, 0.003, 0.011, 'ground'])
+    out.push([PUFF, 1.5 * w + 3 * d.slide, 0.05, 0.17, 'ground'])
+  } else if (surface === ICE) {
+    // Only a sliding tire scrapes ice.
+    out.push([CLOD, 24 * d.slide, 0.0015, 0.0045, 'ground'])
+    out.push([PUFF, 2.2 * Math.max(0, d.slide - 0.6), 0.03, 0.08, 'ground'])
+  } else if (surface === WET) {
+    out.push([DROP, 1.5 * v * v * (0.3 + 0.7 * clamp(w / 2)), 0.0025, 0.0065, 'water'])
+    if (v > 3) out.push([PUFF, (v - 3) * 1.7, 0.05, 0.12, 'mist'])
+  }
+  if (surface < SAND || surface > ICE) {
+    // A dirty tire cleans itself on hard road, faster at speed.
+    if (mud > 0.12) out.push([CLOD, mud * v * 3.2, 0.003, 0.011, 'mud'])
+    if (snow > 0.12) out.push([CLOD, snow * v * 3.2, 0.003, 0.01, 'snow'])
+    if (rubber > 0.3 && surface !== WET) out.push([PUFF, (rubber - 0.3) * 34, 0.045, 0.1, 'smoke'])
+  }
+  return out
+}
+
+const VERTEX = `
+attribute vec4 born;   // where and when
+attribute vec4 fling;  // speed, time until it lands or fades
+attribute vec4 look;   // size, kind, seed, drag
+attribute vec4 paint;  // colour, strength
+uniform float now;
+uniform vec3 sun;
+varying vec2 st;
+varying vec4 tone;
+varying vec4 way;      // kind, seed, age from 0 to 1, near the camera
+varying vec3 sunSide;
+void main(){
+  float age=now-born.w,kind=look.y,k=look.w,life=fling.w;
+  float rest=kind==1.?life+.5+1.6*look.z:life;
+  st=position.xy*2.;
+  tone=paint;
+  if(age<0.||age>rest){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  float t=min(age,life),f=exp(-k*t);
+  vec3 end=kind==2.?vec3(0.,.10+.12*look.z,0.):vec3(0.,-${G}/k,0.);
+  vec3 p=born.xyz+end*t+(fling.xyz-end)*(1.-f)/k;
+  vec3 v=end+(fling.xyz-end)*f;
+  vec4 eye=viewMatrix*vec4(p,1.);
+  float near=smoothstep(.16,.5,-eye.z);
+  float size=look.x;
+  vec2 at=position.xy;
+  if(kind==0.){
+    // A drop is a short streak along its way.
+    vec2 dir=(viewMatrix*vec4(v,0.)).xy;
+    float l=length(dir);
+    dir=l>.01?dir/l:vec2(0.,1.);
+    at=vec2(at.x*size,at.y*size*(1.2+min(4.5,l*.62)));
+    at=vec2(at.x*dir.y+at.y*dir.x,at.y*dir.y-at.x*dir.x);
+  } else {
+    float turn=look.z*6.283+(kind==1.?(look.z-.5)*30.*t:(look.z-.5)*1.2*t);
+    if(kind==2.) size*=1.+4.2*(1.-exp(-2.2*age));
+    else size*=age>life?.92*smoothstep(rest,rest-.3,age):1.;
+    float c=cos(turn),s=sin(turn);
+    at=mat2(c,s,-s,c)*at*size;
+  }
+  eye.xy+=at*2.;
+  sunSide=normalize((viewMatrix*vec4(sun,0.)).xyz);
+  if(kind!=0.){
+    float turn=look.z*6.283+(kind==1.?(look.z-.5)*30.*t:(look.z-.5)*1.2*t);
+    sunSide.xy=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*sunSide.xy;
+  }
+  way=vec4(kind,look.z,clamp(age/life,0.,1.),near);
+  gl_Position=projectionMatrix*eye;
+}`
+
+const FRAGMENT = `
+uniform sampler2D cloud;
+uniform vec3 skyLight;
+uniform vec3 sunLight;
+varying vec2 st;
+varying vec4 tone;
+varying vec4 way;
+varying vec3 sunSide;
+void main(){
+  float r=length(st),a;
+  vec3 c=tone.rgb;
+  if(way.x<.5){
+    a=smoothstep(1.,.35,r)*tone.a*(1.-way.z*way.z*.5);
+    float high=smoothstep(.55,.0,length(st-vec2(.12,.25)));
+    c=c*(skyLight*.8+sunLight*.35)+(skyLight*.5+sunLight*.5)*high*.55;
+  } else if(way.x<1.5){
+    // A lump with a broken outline.
+    float ang=atan(st.y,st.x);
+    float rim=.80+.11*sin(ang*3.+way.y*40.)+.08*sin(ang*7.+way.y*91.);
+    a=smoothstep(rim,rim-.18,r);
+    vec3 n=vec3(st/rim,sqrt(max(0.,1.-r*r/(rim*rim))));
+    c*=skyLight*(.62+.38*n.z)+sunLight*max(0.,dot(n,sunSide));
+    c*=.72+.5*fract(way.y*17.3);
+  } else {
+    float soft=texture2D(cloud,st*.17+way.y*vec2(3.7,8.1)).g*.6+texture2D(cloud,st*.36-way.y*vec2(5.1,2.3)).r*.4;
+    a=smoothstep(1.,.15,r+(.55-soft)*.95);
+    a*=tone.a*smoothstep(0.,.06,way.z)*pow(1.-way.z,1.6);
+    vec3 n=normalize(vec3(st,.8));
+    c*=skyLight+sunLight*(.38+.45*max(0.,dot(n,sunSide)));
+  }
+  a*=way.w;
+  if(a<.004) discard;
+  gl_FragColor=vec4(c,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor=vec4(gl_FragColor.rgb*a,a);
+}`
+
+/**
+ * One draw call for everything the wheels of all rovers throw up.
+ * `wet(x, z)` tells the depth of a puddle in millimetres, `splash` is called
+ * when a wheel runs into one.
+ */
+export function spray(T, scene, quality, camera, { cloud, sun, sky, light, paints, wet, splash }) {
+  const size = POOL[quality]
+  const share = SHARE[quality]
+  const shape = new T.Geometry()
+  const quad = [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]
+  shape.setAttribute('position', new T.Attribute(new Float32Array(quad), 3))
+  shape.setIndex(new T.Attribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1))
+  const names = ['born', 'fling', 'look', 'paint']
+  const parts = names.map(name => {
+    const a = new T.InstancedAttribute(new Float32Array(size * 4), 4)
+    a.setUsage(35048)
+    shape.setAttribute(name, a)
+    return a
+  })
+  const [born, fling, look, paint] = parts.map(p => p.array)
+  born.fill(-1e4)
+  const now = { value: 0 }
+  const material = new T.Shader({
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    uniforms: {
+      now,
+      cloud: { value: cloud },
+      sun: { value: sun },
+      skyLight: { value: new T.V3(...sky) },
+      sunLight: { value: new T.V3(...light) },
+    },
+    transparent: true,
+    premultipliedAlpha: true,
+    depthWrite: false,
+  })
+  const mesh = new T.Instanced(shape, material, size)
+  const one = new T.Matrix()
+  for (let k = 0; k < size; k++) mesh.setMatrixAt(k, one)
+  mesh.name = 'Wheel spray'
+  mesh.frustumCulled = false
+  mesh.renderOrder = 5
+  scene.add(mesh)
+
+  let next = 0
+  let fresh = 0
+  let seed = 17032
+  const debt = new Float32Array(36 * 4)
+  const air = new Float32Array(36)
+  const under = new Float32Array(36)
+  const random = () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) | 0
+    return (seed >>> 0) / 4294967296
+  }
+
+  function put(x, y, z, vx, vy, vz, kind, size0, colour, strength, floor, slope, late) {
+    const k = kind === PUFF ? 2.6 + 1.6 * random() : kind === DROP ? 1.1 : 0.7
+    const life = kind === PUFF ? 0.55 + 0.75 * random() : fall(y, vy, k, floor, slope)
+    const i = next * 4
+    next = (next + 1) % size
+    fresh++
+    born[i] = x
+    born[i + 1] = y
+    born[i + 2] = z
+    born[i + 3] = now.value - late
+    fling[i] = vx
+    fling[i + 1] = vy
+    fling[i + 2] = vz
+    fling[i + 3] = life
+    look[i] = size0
+    look[i + 1] = kind
+    look[i + 2] = random()
+    look[i + 3] = k
+    paint[i] = colour[0]
+    paint[i + 1] = colour[1]
+    paint[i + 2] = colour[2]
+    paint[i + 3] = strength
+  }
+
+  /** One piece from the tread of wheel w. `kick` adds a push to all sides. */
+  function piece(car, wheel, w, d, entry, late, kick = 0, wading = false) {
+    const [kind, , small, large, name] = entry
+    const side = w % 2 ? 1 : -1
+    const cy = Math.cos(car.yaw)
+    const sy = Math.sin(car.yaw)
+    // The tire lets go somewhere on its way up behind the contact.
+    const free = 0.12 + 1.15 * random() ** 1.6
+    const roll = d.along + d.spin
+    const hold = 0.4 + 0.5 * random()
+    // Under the body there is no room to fly high.
+    const room = w < 4 ? 0.45 : 1
+    let forward = d.along - roll * Math.cos(free) * (0.55 + 0.45 * hold)
+    let up = Math.abs(roll) * Math.sin(free) * hold * room
+    let right = (random() - 0.5) * (0.3 + 0.16 * Math.abs(roll)) + side * 0.05 * Math.abs(roll)
+    // A sliding wheel pushes a wave of ground ahead of it.
+    right += d.across * (0.25 + 0.75 * random())
+    up += Math.abs(d.across) * (0.12 + 0.45 * random())
+    if (wading && name === 'dirty') {
+      // Water leaves a narrow gap: sideways, low and fast.
+      right += side * Math.abs(d.along) * (0.18 + 0.4 * random())
+      up += Math.abs(d.along) * 0.22 * random()
+    }
+    if (kick) {
+      const a = random() * Math.PI * 2
+      forward += Math.cos(a) * kick
+      right += Math.sin(a) * kick
+      up += kick * (0.4 + 0.9 * random())
+    }
+    const back = RADIUS * Math.sin(free)
+    const px = 0.235 * side + (random() - 0.5) * 0.07
+    const pz = (Math.floor(w / 2) - 1) * 0.286 + back
+    const floor = wheel.contactY ?? car.y
+    const y = floor + 0.012 + RADIUS * (1 - Math.cos(free)) * room
+    if (kind === PUFF) {
+      forward = d.along * 0.22 + forward * 0.25
+      right *= 0.4
+      up = 0.15 + up * 0.22
+    }
+    const vx = forward * sy + right * cy
+    const vz = -forward * cy + right * sy
+    const x = car.x + px * cy - pz * sy - (car.vx || 0) * late
+    const z = car.z + px * sy + pz * cy - (car.vz || 0) * late
+    const slope = (wheel.bank || 0) * right - (wheel.grade || 0) * -forward
+    const s = small + (large - small) * random() ** 1.7
+    const strength =
+      kind === PUFF
+        ? name === 'smoke'
+          ? 0.34
+          : name === 'mist'
+            ? 0.1
+            : 0.3
+        : name === 'water'
+          ? 0.55
+          : 0.92
+    put(x, y, z, vx, up, vz, kind, s, paints[name] ?? paints.ground, strength, floor, slope, late)
+  }
+
+  function send() {
+    if (!fresh) return
+    const count = Math.min(size, fresh)
+    const from = (next - count + size) % size
+    for (const p of parts) {
+      if (p.updateRanges.length > 6) p.clearUpdateRanges()
+      if (count === size) p.clearUpdateRanges()
+      else {
+        const first = Math.min(count, size - from)
+        p.addUpdateRange(from * 4, first * 4)
+        if (count > first) p.addUpdateRange(0, (count - first) * 4)
+      }
+      p.needsUpdate = true
+    }
+    fresh = 0
+  }
+
+  function reset() {
+    born.fill(-1e4)
+    for (const p of parts) {
+      p.clearUpdateRanges()
+      p.needsUpdate = true
+    }
+    debt.fill(0)
+    air.fill(0)
+    under.fill(0)
+    next = fresh = 0
+    seed = 17032
+  }
+
+  return {
+    mesh,
+    reset,
+    get count() {
+      let n = 0
+      for (let k = 0; k < size; k++) if (now.value - born[k * 4 + 3] < fling[k * 4 + 3]) n++
+      return n
+    },
+    set visible(v) {
+      mesh.visible = v
+    },
+    update(cars, me, dt) {
+      if (dt <= 0) return
+      if (dt > 0.2) reset()
+      dt = Math.min(0.06, dt)
+      now.value += dt
+      const eye = camera.position
+      for (let i = 0; i < cars.length && i < 6; i++) {
+        const car = cars[i]
+        const away = Math.hypot(car.x - eye.x, car.z - eye.z)
+        if (away > 26) continue
+        const weight = share * (i === me ? 1 : 0.8) * clamp(5 / Math.max(1, away))
+        const speed = Math.hypot(car.vx || 0, car.vz || 0) || Math.abs(car.speed)
+        const skew =
+          speed > 0.3 && car.vx !== undefined
+            ? Math.atan2(
+                (car.vx * Math.cos(car.yaw) + car.vz * Math.sin(car.yaw)) / speed,
+                (car.vx * Math.sin(car.yaw) - car.vz * Math.cos(car.yaw)) / speed,
+              )
+            : 0
+        for (let w = 0; w < 6; w++) {
+          const wheel = car.wheels[w]
+          const n = i * 6 + w
+          if (wheel.load < 0.04) {
+            air[n] += dt
+            continue
+          }
+          const roll = Number.isFinite(wheel.omega) ? wheel.omega * RADIUS : speed * Math.cos(skew)
+          const d = dig(speed, roll, skew, Math.min(1.6, wheel.load))
+          const cy = Math.cos(car.yaw)
+          const sy = Math.sin(car.yaw)
+          const side = w % 2 ? 0.235 : -0.235
+          const pz = (Math.floor(w / 2) - 1) * 0.286
+          const x = car.x + side * cy - pz * sy
+          const z = car.z + side * sy + pz * cy
+          const depth = wheel.surface === MUD && wet ? wet(x, z) : 0
+          const hit = air[n] > 0.07 ? Math.min(1.6, air[n] * 5) : 0
+          air[n] = 0
+          const rubber = burnt(speed, roll, skew, wheel.load, wheel.surface)
+          const entries = mix(wheel.surface, d, {
+            mud: wheel.mud || 0,
+            snow: wheel.snow || 0,
+            rubber,
+            depth,
+          })
+          // Into a puddle: the faster, the larger the crown of water.
+          if (depth > 0.6 && under[n] <= 0 && speed > 0.8) {
+            const crown = [DROP, 0, 0.004, 0.012, 'dirty']
+            const many = Math.min(26, (3 + speed * 2.4) * Math.min(1, depth / 5) * weight)
+            for (let q = 0; q < many; q++) piece(car, wheel, w, d, crown, 0, 0.35 + speed * 0.22)
+            splash?.(x, z, Math.min(1, speed / 6))
+          }
+          under[n] = depth
+          entries.forEach((entry, e) => {
+            const slot = n * 4 + Math.min(3, e)
+            debt[slot] += entry[1] * weight * dt + hit * weight * (entry[0] === PUFF ? 2 : 9)
+            const many = Math.min(entry[0] === PUFF ? 4 : 14, Math.floor(debt[slot]))
+            debt[slot] -= Math.floor(debt[slot])
+            for (let q = 0; q < many; q++)
+              piece(car, wheel, w, d, entry, (dt * (q + 0.5)) / many, hit, depth > 0)
+          })
+          // A lump of snow falls out of the wheel arch.
+          if (wheel.shed > 0.2 && random() < Math.min(1, wheel.shed * dt * 14))
+            piece(car, wheel, w, d, [CLOD, 0, 0.016, 0.03, 'snow'], 0)
+        }
+      }
+      send()
+    },
+    dispose() {
+      mesh.removeFromParent()
+      shape.dispose()
+      material.dispose()
+      mesh.dispose()
+    },
+  }
+}

@@ -189,11 +189,11 @@ export function smash(host, pack) {
     })
 
   const wrap = pack.wrap
-  pack.wrap = (race, track, p, alive, skill, players) => {
+  pack.wrap = (race, track, p, alive, skill, players, ...rest) => {
     grid = players ?? null
     const field = yard(track, propsOf(track), { parts: FLIERS })
     const fits = grid?.map(l => fitOf(bodyOf(l)))
-    const all = withYard(wrap(race, track, p, alive, skill, players), field, fits)
+    const all = withYard(wrap(race, track, p, alive, skill, players, ...rest), field, fits)
     if (alive) {
       live = { field, track, race: all }
       past = null

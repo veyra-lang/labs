@@ -6,7 +6,7 @@ import { GAINS } from './gains.mjs'
 import { KINDS, mounts } from './kinds.mjs'
 import { mend, wounds } from './repair.mjs'
 import { buy, count, equip, item, next, offer, shelf } from './shop.mjs'
-import { tread } from './treads.mjs'
+import { tread } from './tire-art.mjs'
 import { ENGINES, GROUPS, LINES, ROADS, line, plain } from './upgrades.mjs'
 
 const num = n => Math.round(n).toLocaleString('en-US')
