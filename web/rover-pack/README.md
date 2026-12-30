@@ -25,6 +25,9 @@ last one that holds it: the page after it already has the pack inside.
 - **Daily challenge.** One circuit, one rover and one rule a day, from the date
   alone. Every circuit appears once before one returns. One missed day a week does
   not end the row of days.
+- **Survival.** A rule for races against rovers, on some Saturdays of the daily
+  challenge, in one of four races with bots and in private rooms. The road closes in
+  with every lap of the leader and the last rover of each lap is out, until one is left.
 - **Tables.** Fastest laps per circuit and per day, when the server has them. Else the
   pages show the own laps and say so.
 - **Turbo.** Slipstream, slides, jumps, overtakes, bags of food and kefir fill a tank.
@@ -140,6 +143,7 @@ last one that holds it: the page after it already has the pack inside.
 | `radio.mjs`                             | The volume of the effects                                                                                                     |
 | `director.mjs`                          | Opening flight, television and photo cameras                                                                                  |
 | `hud.mjs`, `screens.mjs`, `pack.css`    | Race display and looks of the rover                                                                                           |
+| `survival.mjs`, `survival/`             | The survival rule: how a road closes, the rule, the barriers, the display. `survival/pick.mjs` writes its list of circuits    |
 | `ride.mjs`, `hull.mjs`                  | The steady camera and the lower back of the rover                                                                             |
 | `version.mjs`                           | The version that players see in the menu                                                                                      |
 | `pack.mjs`                              | Glue. `create(host)` returns the hooks that the game calls.                                                                   |
@@ -156,6 +160,7 @@ find. To move the pack into the sources of the game, make the changes listed in
 
 ```sh
 node --test tests/rover-pack.test.mjs tests/rover-menus.test.mjs
+node --test tests/rover-survival*.test.mjs   # LONG=1 drives every circuit of the rule
 node --test tests/rover-pack.test.mjs
 node --test tests/rover-weather.test.mjs
 node --test tests/rover-pack.test.mjs tests/rover-paint.test.mjs
