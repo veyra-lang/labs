@@ -109,8 +109,25 @@ const HITS = `
       float r=length(off),ring=abs(r-.42*when);
       float hit=(1.-smoothstep(0.,.07,ring))*(1.-when)*(1.-when);
       blockRelief.xy+=normalize(off+vec2(.0001))*hit*(.10+.32*liquid);
-      glint=max(glint,0.);
-      blockColor+=vec3(.16)*(1.-smoothstep(.0,.09,r))*smoothstep(.16,.0,when)*(film+liquid);
+      diffuseColor.rgb+=vec3(.16)*(1.-smoothstep(.0,.09,r))*smoothstep(.16,.0,when)*(film+liquid);
+    }
+  }
+`
+
+/** Water finds its way down a slope, in thin threads. Two phases hide the restart. */
+const RUN = `
+  if(laid.x>.3&&length(gx)+length(gy)<.03){
+    vec2 down=inverseTransformDirection(normalize(vNormal),viewMatrix).xz;
+    float steep=length(down);
+    float run=smoothstep(.02,.10,steep)*smoothstep(.3,.8,laid.x)*(.3+.7*skyMore.z)*(1.-max(laid.z,laid.w));
+    if(run>.02){
+      down/=steep;
+      vec2 side=vec2(-down.y,down.x),at=vec2(dot(ground,side)*1.9,dot(ground,down)*.34);
+      float far=fract(skyWind.z*.5),next=fract(skyWind.z*.5+.5);
+      vec4 a=texture2D(rallyNoise,at-vec2(0.,far*.42)),b=texture2D(rallyNoise,at+.37-vec2(0.,next*.42));
+      vec4 water=mix(a,b,abs(1.-2.*far));
+      blockRelief.xy+=(side*(water.g-.5)*.8+down*(water.b-.5)*.4)*run;
+      film=max(film,run*(.55+.45*smoothstep(.42,.62,water.r)));
     }
   }
 `
@@ -125,7 +142,7 @@ export const ROAD = [
     'blockKind=layer>.5?softKind:hardKind;',
     COVER + '  blockKind=layer>.5?softKind:hardKind;',
   ],
-  ['map', 'gloss=0.;', 'gloss=0.;' + HITS],
+  ['map', 'gloss=0.;', 'gloss=0.;' + HITS + RUN],
 ]
 
 /** The road shader with weather in it. Says which line is missing if the shader changed. */

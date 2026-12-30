@@ -152,8 +152,8 @@ export function weather(host, pack) {
   /** The next race with bots has this seed for its weather. Menus can show the forecast. */
   const seedNow = () => (profile.weather ??= 1 + Math.floor(Math.random() * 1e6))
 
-  const make = (track, mode, laps, seed) =>
-    weatherOf(track, { seed, laps, mode: CONSTANT.has(mode) ? 'trial' : 'race' })
+  const make = (track, mode, laps, seed, sky) =>
+    weatherOf(track, { seed, laps, mode: CONSTANT.has(mode) ? 'trial' : 'race', sky })
 
   const api = (pack.weather = {
     now,
@@ -164,12 +164,12 @@ export function weather(host, pack) {
       return race
     },
     /** The weather of the race that one would start now. */
-    next(id, mode, laps) {
+    next(id, mode, laps, sky) {
       const track = host.circuit(id)
-      return make(track, mode, laps ?? track.laps, seedNow())
+      return make(track, mode, laps ?? track.laps, seedNow(), sky)
     },
     /** The weather of a time attack, the same for everybody and every day. */
-    trial: track => make(track, 'trial', 1, 0),
+    trial: (track, sky) => make(track, 'trial', 1, 0, sky),
     /** The mean grip of a tire over a whole race in that weather. */
     worth: worthOf,
     /** Tires of a list, the best for a weather first: [{ tire, worth }]. */
@@ -197,6 +197,7 @@ export function weather(host, pack) {
         plan.mode,
         laps,
         plan.weatherSeed ?? (CONSTANT.has(plan.mode) ? 0 : seedNow()),
+        plan.sky,
       )
     else if (given && !given.road)
       // { kind, seed, mode } from a challenge or a test.

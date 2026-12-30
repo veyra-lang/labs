@@ -279,3 +279,17 @@ test('a roof keeps the rain out, for the eyes and for the ears', () => {
   assert.ok(under.rain < out.rain * 0.4 && under.lid === 0 && under.bright < out.bright)
   assert.deepEqual(loudness(still()).rain, 0)
 })
+
+test('a stormy sky brings its storm, the same for everybody', () => {
+  const timed = seed => weatherOf(course(), { mode: 'trial', sky: 'storm', seed, laps: 1 })
+  const a = timed(1)
+  const b = timed(77)
+  assert.equal(a.main, 'storm')
+  assert.ok(a.bolts.length > 2 && a.bolts.length < 60 && a.bolts[0].t > 0)
+  assert.deepEqual(a.levels(5), a.levels(50))
+  assert.ok(a.levels(5)[0] > 0.8)
+  assert.deepEqual([...a.wind(12.3)], [...b.wind(12.3)])
+  assert.equal(a.grip(30, 0.4, 20, 0), b.grip(30, 0.4, 44, 0))
+  assert.equal(weatherOf(course(), { mode: 'trial', sky: 'mist' }).main, 'fog')
+  assert.equal(weatherOf(course(), { mode: 'trial', sky: 'gold' }).main, 'clear')
+})

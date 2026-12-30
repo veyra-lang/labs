@@ -61,7 +61,7 @@ const ALWAYS = 1e6
  * About half of the races stay dry. Most of the others change once. One race
  * in twenty-five gets a storm.
  */
-function fronts(track, { seed, laps, mode, kind }) {
+function fronts(track, { seed, laps, mode, kind, sky }) {
   const roll = dice(Math.imul((track.id + 1) * 7919, 40503) ^ Math.imul(seed | 0, 2654435761))
   roll()
   const climate = CLIMATE[track.region] ?? CLIMATE[0]
@@ -75,6 +75,10 @@ function fronts(track, { seed, laps, mode, kind }) {
     power: 0.62 + 0.3 * roll(),
     ...more,
   })
+  // A race under a special sky has the weather of that sky from start to end.
+  if (sky === 'storm')
+    return [front('storm', -ALWAYS, ALWAYS, { power: 0.85, constant: mode === 'trial' })]
+  if (sky === 'mist') return [front('fog', -ALWAYS, ALWAYS, { power: 0.8 })]
   if (mode === 'trial') {
     // Every lap of a time attack finds the same road, so times compare.
     const own = dice(track.id * 613 + 5)
@@ -328,9 +332,15 @@ const LEVELS = 6 // film, pool, lane, snow, sand, fallen
  *   seed  the seed of the race, a whole number
  *   mode  'trial' for time attack, anything else for a race
  *   kind  a kind from KINDS, to force it (tests, pictures, the editor)
+ *   sky   the special light of the race: 'storm' and 'mist' bring their weather
  */
-export function weatherOf(track, { seed = 1, laps = track.laps ?? 1, mode = 'race', kind } = {}) {
-  const list = fronts(track, { seed, laps, mode, kind })
+export function weatherOf(
+  track,
+  { seed = 1, laps = track.laps ?? 1, mode = 'race', kind, sky } = {},
+) {
+  // Laps against the clock compare only in the same wind.
+  if (mode === 'trial') seed = 0
+  const list = fronts(track, { seed, laps, mode, kind, sky })
   const duration = lengthOf(track, laps)
   const roll = dice(Math.imul(track.id + 77, 48271) ^ Math.imul(seed | 0, 69621))
   roll()
@@ -375,8 +385,9 @@ export function weatherOf(track, { seed = 1, laps = track.laps ?? 1, mode = 'rac
   const table = new Float64Array(n * LEVELS)
   const now = new Float64Array(LEVELS)
   if (list[0]?.constant) {
-    now[0] = list[0].kind === 'rain' ? 0.72 : 0
-    now[1] = list[0].kind === 'rain' ? 0.35 : 0
+    const wet = list[0].kind === 'rain' ? 1 : list[0].kind === 'storm' ? 1.25 : 0
+    now[0] = 0.72 * wet
+    now[1] = 0.35 * wet
     for (let k = 0; k < n; k++) table.set(now, k * LEVELS)
   } else {
     for (let k = 0; k < n; k++) {
@@ -507,7 +518,7 @@ export function weatherOf(track, { seed = 1, laps = track.laps ?? 1, mode = 'rac
   const bolts = []
   for (const f of list)
     if (f.kind === 'storm') {
-      let t = f.from + 3
+      let t = Math.max(f.from, -2) + 3
       while (t < Math.min(f.to + 4, duration * 2)) {
         const near = roll()
         const a = roll() * 2 - 1
