@@ -18,7 +18,7 @@ export const LIMITS = {
   gap: 1.55, // between the edges of two parts of the road
   half: 3, // half of the usual width
   min: 70, // metres of a lap
-  max: 500,
+  max: 520,
   size: 80, // coordinates stay between -size and size
   top: 6, // the highest point
   fewest: 4,
@@ -26,6 +26,9 @@ export const LIMITS = {
   bridges: 4,
   flat: 6.5, // metres before and after the start line that stay level
 }
+
+// The two sides of one hairpin may be closer: so many widths of the road along the lap.
+const HAIRPIN = 2.5
 
 const { abs, sqrt, min, max, floor, ceil, round } = Math
 export const clamp = (v, a, b) => max(a, min(b, v))
@@ -214,10 +217,11 @@ function settle(line, wide) {
     const bow = (k * step) ** 2 / (2 * L.radius * 1.06)
     const half = Float64Array.from(now.u, wide)
     const most2 = 2 * half.reduce((a, b) => max(a, b), 0)
-    const beside = max(8, ceil((most2 + 3) / step))
+    const beside = ceil((most2 * HAIRPIN) / step)
     const reach = most2 + L.gap + 0.12
     let moved = 0
-    for (let turn = 0; turn < 70; turn++) {
+    let stuck = false
+    for (let turn = 0; turn < 70 && !stuck; turn++) {
       let most = 0
       for (let i = 0; i < n; i++) {
         const a = (i + n - k) % n
@@ -262,9 +266,11 @@ function settle(line, wide) {
       }
       moved = max(moved, most)
       if (most < 0.004) break
+      // What is still far off by now never fits: a softer line has to.
+      if (turn === 11) stuck = most > 0.1
     }
     now = even(now, line.span)
-    if (moved < 0.02) break
+    if (moved < 0.02 || stuck) break
   }
   return now
 }
@@ -343,7 +349,7 @@ function touching(line, cross, wide) {
   const { x, z, count: n, step } = line
   const half = Float64Array.from(line.u, wide)
   const most = 2 * half.reduce((a, b) => max(a, b), 0)
-  const beside = max(8, ceil((most + 3) / step))
+  const beside = ceil((most * HAIRPIN) / step)
   const { near, found } = squares(x, z, most + LIMITS.gap)
   for (let i = 0; i < n; i++)
     for (let m = near(x[i], z[i]); m--;) {

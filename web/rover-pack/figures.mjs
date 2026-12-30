@@ -1,6 +1,9 @@
 // The figures of a rover that the garage shows: top speed, start, turbo and so
 // on, worked out from the same numbers that go into the simulation. The test
 // drives the simulation and checks that they are true.
+import { GAINS } from './gains.mjs'
+import { JET } from './jet.mjs'
+import { HZ, TURBO } from './race.mjs'
 import { spec } from './upgrades.mjs'
 
 const G = 9.81
@@ -46,6 +49,7 @@ function start(s, road = 0, slope = 0) {
   }
   return t + PEDAL
 }
+/** The hill of the bar: it climbs 0.3 m per metre of road. This is its sine. */
 const HILL = 0.287
 
 const SOFT = [3, 4, 5, 6]
@@ -70,24 +74,26 @@ export const FIGURES = {
 }
 
 /** All figures of a build. */
-export function figures(build, turbo = { drain: 0.36, kick: 2.4 }) {
+// feel: what measure.mjs found when it drove some builds: how far the sums here
+// are from the simulation. So the bars stay true when the simulation changes.
+export function figures(build, feel = GAINS.feel) {
   const s = spec(build)
   const { on, cap, peak, thrust, thirst, trickle } = s.turbo
   const free = top(s)
   return {
-    top: free * KMH,
-    start: start(s),
-    climb: start(s, 0, HILL),
+    top: free * KMH * feel.top,
+    start: start(s) + feel.start,
+    climb: start(s, 0, HILL) + feel.climb,
     loose: mean(SOFT, k => holds(s, k)),
     bumps: mean(ROUGH, k => holds(s, k)),
     corner: holds(s, 0) * (1 + s.press * Math.min(1.6, (30 / KMH / 10) ** 2)),
     mass: s.mass,
     range: s.range,
     armour: Math.min(2, s.plate) * 13,
-    peak: on ? Math.max(free, peak) * KMH : free * KMH,
-    kick: on ? (thrust * turbo.kick) / G : 0,
-    // The first 0.3 seconds drink more.
-    burn: on ? Math.max(0, cap / (turbo.drain * thirst) - (turbo.kick - 1) * 0.15) : 0,
+    peak: Math.max(free * feel.top, on ? peak : 0) * KMH,
+    kick: on ? (thrust * (1 + JET.kick)) / G : 0,
+    // The first moment drinks more.
+    burn: on ? Math.max(0, cap / (TURBO.drain * thirst) - (JET.kick * JET.fade) / HZ / 2) : 0,
     refill: on ? ((trickle * 60) / cap) * 100 : 0,
   }
 }

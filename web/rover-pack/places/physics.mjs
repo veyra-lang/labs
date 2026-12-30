@@ -57,6 +57,22 @@ export const places = [
     'x.recover.hidden=!!o||N<2||!C.tipped&&C.stuck<1.6&&!C.recovery',
     'x.recover.hidden=!!o||N<2||!RP.rescue(C)',
   ],
+  // A tap can be shorter than one picture: a press counts for three readings.
+  [
+    'a short press of the key',
+    'if(x){p.preventDefault(),i.add(x),u();return}',
+    'if(x){p.preventDefault(),i.add(x),x==="recover"&&(r.tap=3),u();return}',
+  ],
+  [
+    'a short tap on the button',
+    's.set(p.pointerId,x.dataset.hold),u())',
+    's.set(p.pointerId,x.dataset.hold),x.dataset.hold==="recover"&&(r.tap=3),u())',
+  ],
+  [
+    'a short press is read',
+    'r.recover=l("recover")||!!x?.recover,',
+    'r.recover=l("recover")||!!x?.recover||r.tap>0,r.tap>0&&r.tap--,',
+  ],
   [
     'what the button to get up says',
     'g(x.recover.firstElementChild,t?"Hold to recover":"Hold R to recover")',

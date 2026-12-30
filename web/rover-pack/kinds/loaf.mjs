@@ -52,7 +52,6 @@ export const tub = (b, m, t) => {
   )
   // The dark band with its slanted end.
   b.region = 0
-  const x = t.skinOf(SIDE, O.bow)
   const band = (y, w, f, r, end, d = 0.0022, shade = 1) => [y, w + d, f - d, end, r, 0.004, shade]
   const around = { bow: [0.01, 0.001, 0.0042] }
   wall(
@@ -69,17 +68,10 @@ export const tub = (b, m, t) => {
     around,
   )
   for (const s of [-1, 1]) {
-    t.patch(
-      b,
-      s,
-      [
-        [0.2, 0.262],
-        [0.292, 0.262],
-        [0.292, 0.382],
-        [0.236, 0.382],
-      ],
-      x,
-      INK.flag,
+    t.corner(b, s, [0, 0.223, 0, 0.348, 0, 0.106], 0.322, 0.09, () =>
+      b.at(0, 0, 0, 0, s * 0.12, 0, () =>
+        b.box(0, 0, 0, 0.03, 0.008, 0.115, 0.006, INK.flag, 0.002),
+      ),
     )
     t.flank(b, s, 0.2275, 0.335, -0.165, () => {
       b.box(0, 0, 0, 0.026, 0.005, 0.026, 0.006, INK.black, 0.0015)
@@ -121,8 +113,9 @@ export const tub = (b, m, t) => {
   b.at(0, m.mast.y, m.mast.z, 0, 0, 0, () => {
     b.lathe(
       [
-        [-0.014, 0.066],
-        [0.002, 0.0575],
+        [-0.059, 0.069],
+        [-0.043, 0.0595],
+        [-0.02, 0.0545],
         [0.02, 0.05],
         [0.036, 0.0465],
         [0.041, 0.0435],
