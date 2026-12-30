@@ -61,11 +61,11 @@ void main(){
   float side=abs(st.x-.5+(noise(vec2(along*6.-clock*4.,3.))-.5)*.3*loose)*2.;
   float wide=mix(.28,.95,smoothstep(.0,.5,along)); float e=clamp(1.-side/wide+(big-.5)*.7*loose,0.,1.);
   float torn=mix(1.,smoothstep(.22,.78,big*.6+small*.4)*1.5,loose);
-  float a=(pow(e,1.6)*.8+pow(e,6.)*.8*(1.-along))*torn*pow(1.-along,1.3)*smoothstep(0.,.025,along);
+  float a=(pow(e,1.6)*.8+pow(e,6.)*.8*(1.-along))*torn*pow(1.-along,.95)*smoothstep(0.,.025,along);
   // Sparks fly inside the stream.
   vec2 cell=vec2(st.x*11.,along*30.-clock*17.); vec2 id=floor(cell);
-  float spark=step(.93,hash(id))*smoothstep(.5,.1,length((fract(cell)-.5)*vec2(1.,.6)))*(1.-along)*loose;
-  vec3 c=mix(colour,colour2,smoothstep(.08,.52,along));
+  float spark=step(.93,hash(id))*smoothstep(.34,.06,length(fract(cell)-.5))*(1.-along)*smoothstep(.02,.3,e)*loose;
+  vec3 c=mix(colour,colour2*1.5,smoothstep(.08,.5,along));
   c=mix(c,vec3(1.),clamp(pow(e,8.)*.45*(1.-along)+spark*.5,0.,1.));
   a+=spark*.8;
   gl_FragColor=vec4(c*a*power*1.7,a*power*.2);
