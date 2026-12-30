@@ -54,6 +54,7 @@ export function focus(host, pack) {
       new KeyboardEvent('keydown', { key: name, code: name, bubbles: true, cancelable: true }),
     )
   let held = {}
+  let blowing = false // the horn: up on the cross, which does not steer
   let next = 0
   function press(name, now) {
     const here = document.activeElement
@@ -85,6 +86,8 @@ export function focus(host, pack) {
       right: on(15) || (flat && x > 0.55),
     }
     const where = host.screen()
+    if (where === 'race' && on(12) && !blowing) pack.act('horn') || host.jingle('horn')
+    blowing = on(12)
     // In a race the game reads the controller itself.
     if (!['race', 'loading', 'editor', 'replay'].includes(where)) {
       for (const name of Object.keys(state)) {

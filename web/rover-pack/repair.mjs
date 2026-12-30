@@ -86,6 +86,11 @@ export function wounds(damage) {
     })
     harm += clamp(v / 100) * 4
   })
+  if (Array.isArray(damage.loose) && damage.loose.some(v => v >= 8)) {
+    const text = 'Shaken. They fly off sooner.'
+    list.push({ id: 'loose', name: 'Loose parts', text, view: null })
+    harm += 0.5
+  }
   const hits = (Array.isArray(damage.hits) ? damage.hits : []).filter(Array.isArray)
   const nose = hits.filter(h => h[2] < -28 && h[5] !== 1)
   const other = hits.filter(h => !nose.includes(h))

@@ -133,6 +133,10 @@ export class Forge {
   seg(n) {
     return Math.max(this.detail ? 5 : 4, Math.round(n * [0.22, 0.42, 0.6, 1.1][this.detail]))
   }
+  /** What to ask for when a circle has to look round: some 32 sides near by, 11 far away. */
+  get round() {
+    return [50, 77, 52, 32][this.detail]
+  }
   /** Too small to see from as far away as this model is made for. */
   tiny(size, wide = 1) {
     if (this.detail > 1) return false

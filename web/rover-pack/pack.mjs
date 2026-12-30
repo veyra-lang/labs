@@ -15,7 +15,8 @@ import { ride } from './ride.mjs'
 import { beacon } from './beacon.mjs'
 import { lookBack } from './behind.mjs'
 import { lower } from './hull.mjs'
-import { hud as display } from './hud.mjs'
+import { hooter, hud as display } from './hud.mjs'
+import { teacher } from './teach.mjs'
 import { screens } from './screens.mjs'
 import { garage } from './garage.mjs'
 import { author } from './rivals.mjs'
@@ -218,11 +219,15 @@ export function create(host) {
   }
   /** One short word in the middle of the picture. */
   pack.call = (...word) => display2?.call(...word)
+  const teach = teacher(host, pack)
   pack.hud = (race, base) => {
     display2 = race.plan ? (race.plan.display ?? display)(host, race, pack) : null
+    const hint = display2 && teach(race)
+    hooter(host, pack)
     return (state, countdown, net, quiet) => {
       base(state, countdown, net, quiet)
       display2?.update(countdown)
+      hint?.()
     }
   }
   /** Adds turbo to the input of a frame and judges the start. */
@@ -304,7 +309,7 @@ export function create(host) {
   pack.effects = (cars, me, time, dt) => {
     const race = host.race()
     const actual = race?.results ? null : race?.local?.actual
-    flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready, left: pack.veil?.left }) || 0 : 0
+    flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready }) || 0 : 0
     if (flash > 0.7 && wasFlash <= 0.7 && !pack.weather.race) music?.cue('thunder')
     wasFlash = flash
     if (finish && !finish.done) {

@@ -167,6 +167,15 @@ export function pages(host, pack, { shelf, drives, desk }) {
     }
   }
   const worlds = new Map()
+  /** Right after the page has opened there is no connection yet: give it a few seconds. */
+  async function linked() {
+    if (net.link === 'on' || !pack.net?.connect) return
+    host.notice('Loading the circuit…', 8000)
+    pack.net.connect()
+    for (let k = 0; k < 40 && net.link !== 'on'; k++)
+      await new Promise(done => setTimeout(done, 200))
+    host.notice('')
+  }
   /** The sketch behind a plan, when its author sent it along and it makes the same road. */
   function sketchOf(plan, track) {
     try {
@@ -182,7 +191,9 @@ export function pages(host, pack, { shelf, drives, desk }) {
   async function fetched(id) {
     if (worlds.has(id)) return worlds.get(id)
     // One that was driven here before can be driven without a server too.
-    const got = (await net.ask('circuit', null, id)) ?? (await host.store('world-' + id))
+    const kept = await host.store('world-' + id)
+    if (!kept) await linked()
+    const got = (await net.ask('circuit', null, id)) ?? kept
     if (!got?.plan) return null
     try {
       // It keeps the number of its plan: weather and turbo cells hang on it, here and there.
@@ -198,11 +209,11 @@ export function pages(host, pack, { shelf, drives, desk }) {
 
   /** Show a circuit of the server, from a list, a short link or the own shelf. */
   async function world(id) {
-    for (let k = 0; k < 20 && ['connecting', 'unknown'].includes(net.link); k++)
-      await new Promise(done => setTimeout(done, 300))
     const known = shelf.list.find(r => shelf.online(r) === id)
     if (known?.mine) return circuit(known)
     const one = await fetched(id)
+    // Somebody did not want to wait for it.
+    if (['loading', 'race', 'pause'].includes(host.screen())) return
     if (!one) return host.notice('This circuit cannot be loaded now.')
     const { got, track, sketch } = one
     circuit(

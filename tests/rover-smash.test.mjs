@@ -1,7 +1,7 @@
 // Things that break and the damage of rovers: web/rover-pack/yard.mjs, wreck.mjs, props.mjs.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { KINDS, autoProps, prop, tidyProps } from '../web/rover-pack/props.mjs'
+import { KINDS, autoProps, prop, tidyProps, yardOf } from '../web/rover-pack/props.mjs'
 import { ASLEEP, EVERY, GONE, yard } from '../web/rover-pack/yard.mjs'
 import { PIECES, price, tidy, wreck } from '../web/rover-pack/wreck.mjs'
 import { FLIERS, dents } from '../web/rover-pack/damage.mjs'
@@ -9,6 +9,8 @@ import { strike } from '../web/rover-pack/bangs.mjs'
 import { winter } from '../web/rover-pack/winter.mjs'
 import { tuned } from '../web/rover-pack/race.mjs'
 import { withYard } from '../web/rover-pack/smash.mjs'
+import { circuit } from '../web/rover-pack/course/index.mjs'
+import { prepare } from '../web/rover-pack/course/pilot.mjs'
 
 const LENGTH = 240
 const ring = {
@@ -188,6 +190,28 @@ test('automatic things stand at the edge, leave the middle free and are the same
   assert.ok(tidyProps(track.props, track).length > 10)
 })
 
+test('every circuit of the game has about thirty things or more, and all ways round stay free', () => {
+  for (let id = 0; id < 50; id += 3) {
+    const track = circuit(id)
+    const list = yardOf(track)
+    assert.ok(list.length >= 27 && list.length <= 60, `circuit ${id}: ${list.length} things`)
+    assert.deepEqual(yardOf(track), list)
+    // What the notes of the circuit name is still there.
+    const same = p => q => q.s === p.s && q.d === p.d
+    const own = tidyProps(track.props, track)
+    for (const p of own) assert.ok(list.some(same(p)))
+    const added = list.filter(p => !own.some(same(p)))
+    for (const p of added)
+      for (const way of prepare(track)) {
+        const d = way.d[Math.floor(p.s / way.step) % way.count]
+        assert.ok(Math.abs(p.d - d) > 0.4, `circuit ${id}: ${p.kind} at ${p.s.toFixed(1)}`)
+      }
+  }
+  // A circuit that somebody made keeps exactly what was put there.
+  const mine = { ...circuit(3), plan: { ...circuit(3).plan, fill: undefined }, autoProps: false }
+  assert.equal(yardOf(mine).length, tidyProps(mine.props, mine).length)
+})
+
 test('damage: a hard hit from the front dents the nose and takes off what is loose', () => {
   const race = start([0], [])
   const { harm } = race
@@ -234,6 +258,23 @@ test('saved damage comes back as it was, adds up and rubbish is thrown away', ()
   assert.equal(tidy({ hits: Array(99).fill([900, NaN, 3, 700, 50, 7]) }).hits.length, 24)
   assert.equal(price(null).credits, 0)
   assert.ok(price(data).credits > 0 && price(data).lines.length > 0)
+})
+
+test('a hard hit shows from behind, and a loose part stays loose until Repair', () => {
+  const first = start([0], []).harm
+  first.test.blow(0, 100, 0.1, 0.3, -0.39, 0, 0, 1, 6.5)
+  const saved = first.data(0)
+  assert.ok(saved.loose[0] >= 10 && saved.loose[0] < 50, `lid ${saved.loose[0]}`)
+  assert.ok(saved.loose[2] >= 10 && saved.loose[2] < 50, `lidar ${saved.loose[2]}`)
+  assert.deepEqual(tidy(JSON.parse(JSON.stringify(saved))), saved)
+  const next = start([0], [], [], { worn: [saved] }).harm
+  assert.deepEqual(next.data(0), saved)
+  assert.equal(next.stress(0, 0), Math.fround(saved.loose[0] / 100))
+  // Against the clock a loose lid starts whole: it would cost air.
+  const alone = start([0], [], [], { worn: [saved], sound: true }).harm
+  assert.equal(alone.stress(0, 0), 0)
+  assert.ok(alone.stress(0, 2) > 0)
+  assert.equal(tidy({ hits: [], loose: [0, 'x', 0, -3, 0] }), null)
 })
 
 test('against the clock old dents only show', () => {

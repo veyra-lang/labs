@@ -602,7 +602,7 @@ export function menus(host, pack) {
     const code =
       mode === 'code' && !seeking ? (new URLSearchParams(location.search).get('room') ?? '') : ''
     seeking = null
-    host.menu(page.online({ link: net.link }), 'online', shotOf(40))
+    host.menu(page.online({ link: net.link, first: net.first }), 'online', shotOf(40))
     if (code) $('#ticket').value = code.toUpperCase()
     if (net.can('friends'))
       net.ask('friends', []).then(friends => {
@@ -724,7 +724,11 @@ export function menus(host, pack) {
     if (room && seeking) seeking.met = true
     if (host.screen() === 'lobby' && room && patch(room)) return
     host.menu(
-      page.lobby(room, { reactions: net.can('reactions') && !!room, circuits: net.circuits }),
+      page.lobby(room, {
+        reactions: net.can('reactions') && !!room,
+        circuits: net.circuits,
+        survival: net.can('survival'),
+      }),
       'lobby',
       shotOf(room?.track ?? 40),
     )
