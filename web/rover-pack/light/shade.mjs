@@ -56,10 +56,10 @@ export function ground(material, stand) {
       '#include <lights_fragment_end>',
       `vec2 stood=standing(vAt);
       #include <lights_fragment_end>
-      float shade=pow(stood.x,.55);
-      reflectedLight.indirectDiffuse*=shade;
-      reflectedLight.indirectSpecular*=shade;
-      float under=1.-smoothstep(.3,.95,stood.y);
+      float shade=max(.07,pow(stood.x,.9));
+      reflectedLight.indirectDiffuse*=sqrt(stood.x);
+      reflectedLight.indirectSpecular*=stood.x;
+      float under=1.-smoothstep(.2,.85,stood.y);
       reflectedLight.directDiffuse*=under;
       reflectedLight.directSpecular*=under*shade;`,
     )
@@ -67,7 +67,7 @@ export function ground(material, stand) {
     f = put(
       f,
       '#include <opaque_fragment>',
-      `outgoingLight*=shade*(1.-.85*smoothstep(.35,.95,stood.y));
+      `outgoingLight*=shade*(1.-.8*smoothstep(.15,.8,stood.y));
       #include <opaque_fragment>`,
     )
     s.fragmentShader = f
@@ -106,7 +106,7 @@ export function skin(material) {
       {
         float foot=clamp(vShell.y/.15,0.,1.);
         float belly=1.-smoothstep(.13,.22,abs(vShell.x));
-        float seen=mix(mix(.30,.16,belly),1.,foot*foot*(3.-2.*foot));
+        float seen=mix(mix(.55,.2,belly),1.,foot*foot*(3.-2.*foot));
         reflectedLight.indirectDiffuse*=seen;
         reflectedLight.indirectSpecular*=seen;
         float touch=smoothstep(-.004,.035,vShell.y);

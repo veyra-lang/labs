@@ -697,13 +697,7 @@ export function scenery(
         pools.setMatrixAt(i * 2, matrix)
         pool.shape.setXY(i * 2, 0, 0)
         const base = g ? (dark ? 1.15 : 0.75) : 0
-        const heat = power[i] * 0.5
-        pool.colour.setXYZ(
-          i * 2,
-          (g?.[0] ?? 0) * base + heat,
-          (g?.[1] ?? 0) * base + heat * 0.4,
-          (g?.[2] ?? 0) * base + heat * 0.08,
-        )
+        pool.colour.setXYZ(i * 2, (g?.[0] ?? 0) * base, (g?.[1] ?? 0) * base, (g?.[2] ?? 0) * base)
         const near = onCar(car, 0, 0.02, 2.05)
         near.y = car.y + 0.016 + 2.05 * Math.sin(car.pitch || 0)
         basis(car, 2.5, 1, 3.5, near)
@@ -718,7 +712,14 @@ export function scenery(
         pools.setMatrixAt(n * 2 + i, matrix)
         pool.shape.setXY(n * 2 + i, 0, 0)
         const stop = clamp(car.brake || 0) * (dark ? 0.6 : 0.28)
-        pool.colour.setXYZ(n * 2 + i, stop, stop * 0.03, stop * 0.01)
+        // So does the light of the turbo. Under the body it must stay dark.
+        const heat = power[i] * 0.34
+        pool.colour.setXYZ(
+          n * 2 + i,
+          stop + heat,
+          stop * 0.03 + heat * 0.4,
+          stop * 0.01 + heat * 0.08,
+        )
       }
       flames.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = true
       fire.fire.needsUpdate =

@@ -46,12 +46,21 @@ export function light(host, pack) {
         air = sky(host.T, host.light3d.Room, n.renderer)
         const land = new host.T.Color(n.hemi.groundColor.getHex()).multiplyScalar(0.55)
         n.scene.environment = air.take(mesh, land)
-        n.scene.environmentIntensity = api.share
+        n.scene.environmentIntensity = shareOf(n.style)
         return first
       }),
     )
   }
-  api.share = 0.62
+  const luma = c => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
+  /** A picture of a night sky is so dark that black tires would vanish: keep a mean brightness. */
+  function shareOf(style) {
+    const of = hex => luma(new host.T.Color(hex))
+    const sky = 0.73 * of(style.horizon) + 0.54 * of(style.zenith)
+    return Math.max(
+      0.45,
+      Math.min(3.4, (style.late ? 0.5 : 0.85) / (sky * (style.late ? 0.72 : 1.04))),
+    )
+  }
   /** The material of a rover. */
   pack.skin = material => skin(material)
   /** The picture that wet roads mirror. */

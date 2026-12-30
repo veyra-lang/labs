@@ -68,8 +68,7 @@ export function calm(shader) {
     // Sun and moon on water: a streak, not a field. The brightest place keeps its stones.
     vec3 shine=reflectedLight.directSpecular;
     float most=max(shine.r,max(shine.g,shine.b));
-    float kept=most*most/(most+.55);
-    reflectedLight.directSpecular=shine*(min(kept,.9*most)/(1.+1.5*kept))/max(most,.0001);`,
+    reflectedLight.directSpecular=shine*mix(1.,.8,watery)/(1.+1.15*most);`,
   )
   f = put(f, '#include <opaque_fragment>', SANE)
   shader.fragmentShader = f
