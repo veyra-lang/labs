@@ -4,7 +4,7 @@ import { play, warm } from './sound/cues.mjs'
 
 export function radio(context, destination, settings) {
   const out = context.createGain()
-  out.gain.value = 0.58
+  out.gain.value = 0.48
   out.connect(destination)
   warm(context)
   return {
@@ -12,7 +12,7 @@ export function radio(context, destination, settings) {
     cue: (name, value) => context.state === 'running' && play(context, out, name, value),
     apply() {
       const s = settings()
-      out.gain.setTargetAtTime(s.muted ? 0 : 0.75 * s.effects, context.currentTime, 0.02)
+      out.gain.setTargetAtTime(s.muted ? 0 : 0.62 * s.effects, context.currentTime, 0.02)
     },
     stop() {
       out.disconnect()

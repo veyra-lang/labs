@@ -174,15 +174,19 @@ export function sound(host, pack) {
     const effects = context.createGain()
     effects.connect(input)
     desk = { context, input, guard, trialBus, game, effects, until: 0 }
-    onRoom(context, (at, left, seconds) => {
-      const gain = game.gain
-      const end = Math.max(desk.until, at + seconds)
-      desk.until = end
-      gain.cancelScheduledValues(at)
-      gain.setTargetAtTime(left, at, 0.012)
-      gain.setTargetAtTime(1, end, 0.14)
-    })
+    onRoom(context, room)
     return input
+  }
+  /** Motors and road step back to `left` of their loudness for some seconds. */
+  function room(at, left, seconds) {
+    if (!desk) return
+    const gain = desk.game.gain
+    at = Math.max(at, desk.context.currentTime)
+    const end = Math.max(desk.until, at + seconds)
+    desk.until = end
+    gain.cancelScheduledValues(at)
+    gain.setTargetAtTime(left, at, 0.012)
+    gain.setTargetAtTime(1, end, 0.14)
   }
   /** Motors, wheels, road and wind of the game. */
   function game(context) {
@@ -198,7 +202,7 @@ export function sound(host, pack) {
       0.02,
     )
     desk.effects.gain.setTargetAtTime(
-      s.muted ? 0 : (s.effects ?? 0.77) * 0.75,
+      s.muted ? 0 : (s.effects ?? 0.77) * 0.62,
       desk.context.currentTime,
       0.02,
     )
@@ -214,6 +218,8 @@ export function sound(host, pack) {
     {
       master,
       game,
+      /** For a hard hit: room(0.7, 0.15) lets it through the roar. */
+      room: (left, seconds) => room(0, left, seconds),
       motor,
       send: () => rack.send(),
       /** An effect of the game itself: a click, a starting lamp, the horn. */
