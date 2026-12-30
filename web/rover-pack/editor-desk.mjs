@@ -1148,6 +1148,9 @@ export function desk(host, pack, { shelf, drives }) {
     el.tray.dataset.what = what()
     el.tray.innerHTML = html
     if (same && at) el.tray.querySelector('.desk-row.wide').scrollLeft = at
+    // Phones put their buttons above the tray, however high it is.
+    const top = el.tray.getBoundingClientRect().top - el.root.getBoundingClientRect().top
+    el.root.style.setProperty('--tray', Math.round(top) + 'px')
     pictures()
     if (tool === 'height') watchProfile()
     if (d.fitted && d.w) fit()
