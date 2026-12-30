@@ -97,6 +97,11 @@ Without Docker: `npm ci --omit=dev` in `web/rover-server` and a service that run
 - One process holds all rooms. Two servers behind one address would split the
   players and the tables, so do not scale it that way.
 
+How much it carries: one tick of a race with six rovers took 0.05 ms on a shared
+cloud core, so a race takes about 6 ms of every second and one race thread some
+hundred races. That is calculated from a measurement, not tried with real players.
+Each player gets 0.8 KB a second and sends 0.25.
+
 `/health` tells how many are online, how many races run, how busy the busiest
 race thread is (`busy`, 1 = all of its time) and the memory in MB. Give it more
 threads or a faster machine when `busy` stays above 0.6.
