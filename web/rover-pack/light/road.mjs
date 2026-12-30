@@ -4,14 +4,6 @@
 import { put } from './shade.mjs'
 
 export const CALM = [
-  // Two pavings meet: the size of a pixel was measured across the border, so the
-  // pixels there read the smallest picture and became a dotted line that jumps.
-  [
-    'vec2 dy = dFdy(st)*.2421875;',
-    `vec2 dy = dFdy(st)*.2421875;
-    dx*=min(1.,.26*length(dFdx(vSite))/max(length(dx),1e-7));
-    dy*=min(1.,.26*length(dFdy(vSite))/max(length(dy),1e-7));`,
-  ],
   // A white line near the edge. Drawn as a share of the pixel, it never blinks.
   [
     'float stripe=1.-smoothstep(.022,.037,abs(edge-.106));',
