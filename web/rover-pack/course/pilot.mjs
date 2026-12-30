@@ -532,14 +532,18 @@ export function pilots(track, race, options = {}) {
     const p = track.sample(s + ahead, clamp(d, -w.rows[r].w + 0.3, w.rows[r].w - 0.3))
     const drift = body.vx[i] * cos(body.yaw[i]) + body.vz[i] * sin(body.yaw[i])
     const aim = turn(atan2(p.x - body.x[i], body.z[i] - p.z) - body.yaw[i])
-    const steer = clamp(
+    let steer = clamp(
       ((aim * FEEL.turn - 0.141 * drift - 0.11 * body.yawRate[i]) * (1 + 0.012 * speed * speed)) /
         1.97,
       -1,
       1,
     )
+    // Wheels that dig into soft ground pull best when they point straight ahead.
+    const under = speed < 1.6 ? track.sample(s, mine).surface : 0
+    const soft = under > 2 && under < 7
+    if (soft && Math.abs(aim) < 1.2) steer *= 0.25 + 0.45 * speed
     // Against a wall: back off, then try again. After three tries somebody helps.
-    if (body.stuck[i] > 0.6 && !memo(i, 0)) {
+    if (body.stuck[i] > (soft ? 1.7 : 0.6) && !memo(i, 0)) {
       const same = Math.abs(wrap(s - memo(i, 2))) < 3
       memo(i, 1, same ? memo(i, 1) + 1 : 1)
       memo(i, 2, s)
@@ -552,7 +556,7 @@ export function pilots(track, race, options = {}) {
     }
     if (memo(i, 0)) {
       memo(i, 0, memo(i, 0) - 1)
-      return { steer: -steer, throttle: 0, brake: 1, recover: false }
+      return { steer: soft ? 0 : -steer, throttle: 0, brake: 1, recover: false }
     }
     if (Math.abs(aim) > 1.25 && speed < 2)
       return { steer: Math.sign(aim), throttle: 0.55, brake: 0, recover: false }
