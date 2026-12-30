@@ -2,6 +2,7 @@
 // the simulation of the game drives a build, and we read the clock.
 import { HZ, layout, tuned } from './race.mjs'
 import { outfit, plain, LINES, TIRES, ENGINES } from './upgrades.mjs'
+import { suited } from './rivals.mjs'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a))
@@ -190,16 +191,23 @@ const fair = list => {
   return mean(list.toSorted((a, b) => a - b).slice(cut, list.length - cut))
 }
 
-/** Lap times of builds on many circuits, each with its own number of laps. */
+/**
+ * Lap times of builds on many circuits, each with its own number of laps. The
+ * tire 'best' is the one that suits a circuit: nobody drives road tires on ice.
+ */
 function clock(sim, tracks) {
   const roads = tracks.map(clear)
+  const best = roads.map(t => suited(t)[0])
   const known = new Map()
   return build => {
     const key = JSON.stringify(build)
     if (!known.has(key))
       known.set(
         key,
-        roads.map(t => run(drive(sim, t, build, { laps: t.laps }))),
+        roads.map((t, i) => {
+          const tire = build.tire === 'best' ? best[i] : build.tire
+          return run(drive(sim, t, { ...build, tire }, { laps: t.laps }))
+        }),
       )
     return known.get(key)
   }
@@ -212,7 +220,12 @@ function clock(sim, tracks) {
  */
 export function gains(sim, tracks, want = () => true) {
   const time = clock(sim, tracks)
-  const young = { ...plain(), stage: 1, ...Object.fromEntries(LINES.map(l => [l.id, 1])) }
+  const young = {
+    ...plain(),
+    tire: 'best',
+    stage: 1,
+    ...Object.fromEntries(LINES.map(l => [l.id, 1])),
+  }
   const steps = (count, put) => {
     const at = Array.from({ length: count + 1 }, (_, k) => time({ ...young, ...put(k) }))
     return at.slice(1).map((list, k) => Math.round(fair(list.map((t, i) => at[k][i] - t)) * 1000))
@@ -229,16 +242,19 @@ export function gains(sim, tracks, want = () => true) {
  */
 export function homes(sim, tracks) {
   const time = clock(sim, tracks)
-  const base = time(plain())
-  const best = build => {
+  const gain = (from, build) => {
+    const base = time(from)
     const saved = time(build)
       .map((t, i) => base[i] - t)
       .sort((a, b) => b - a)
     return Math.round(mean(saved.slice(0, Math.ceil(saved.length / 5))) * 1000)
   }
+  const shod = { ...plain(), tire: 'best' }
   return {
-    ...Object.fromEntries(TIRES.slice(1).map(t => [t.id, best({ ...plain(), tire: t.id })])),
-    ...Object.fromEntries(ENGINES.slice(1).map(e => [e.id, best({ ...plain(), engine: e.id })])),
+    ...Object.fromEntries(
+      TIRES.slice(1).map(t => [t.id, gain(plain(), { ...plain(), tire: t.id })]),
+    ),
+    ...Object.fromEntries(ENGINES.slice(1).map(e => [e.id, gain(shod, { ...shod, engine: e.id })])),
   }
 }
 

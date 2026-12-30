@@ -212,14 +212,18 @@
 [data-group='tires'] .bench-steps,
 [data-page='rover'] .bench-steps {
   grid-auto-flow: row;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--row, 6), minmax(0, 1fr));
   gap: 0.8vh 0.5vw;
 }
 [data-group='tires'] .gear {
   grid-template: 1fr auto / auto minmax(0, 1fr);
-  column-gap: 0.5em;
+  column-gap: 0.45em;
   min-height: max(56px, 11.4vh);
-  padding: 1vh 1.6vh 1vh 1.5vh;
+  padding: 1vh 0.6vh 1vh 1.5vh;
+  font-size: clamp(14px, 2.3vh, 32px);
+}
+[data-group='tires'] .gear small {
+  font-size: clamp(11px, 1.75vh, 21px);
 }
 [data-group='tires'] .gear .tread {
   grid-row: 1 / 3;
@@ -416,8 +420,11 @@
   height: auto;
   background: none;
   transform: none;
-  font-size: 1.5em;
-  line-height: 1;
+}
+.swatch.horn svg {
+  display: block;
+  height: 3.2vh;
+  min-height: 18px;
 }
 [data-page='style'] .bench-steps {
   grid-auto-columns: minmax(0, 11vw);
