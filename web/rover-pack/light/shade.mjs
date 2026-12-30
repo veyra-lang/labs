@@ -7,6 +7,7 @@ import { calm, ROUGH, SANE } from './road.mjs'
 import { beams, BESIDE } from './heads.mjs'
 import { GLOW } from './glow.mjs'
 import { SWITCH } from './hours.mjs'
+import { TAILS } from './tails.mjs'
 
 /** Run `edit(shader)` after everything else that changes the shader of a material. */
 export function after(material, name, edit) {
@@ -83,13 +84,13 @@ export function ground(material, stand, world) {
     )
     s.vertexShader = put(s.vertexShader, '#include <shadowmap_vertex>', TOUCH)
     calm(s)
-    let f = put(s.fragmentShader, 'void main() {', `${STANDING}\nvoid main() {`)
+    let f = put(s.fragmentShader, 'void main() {', `${STANDING}${TAILS}\nvoid main() {`)
     f = put(
       f,
       '#include <lights_fragment_end>',
       `vec2 stood=standing(vAt);
       #include <lights_fragment_end>
-      float shade=max(.07,pow(stood.x,.9));
+      float shade=max(.15,pow(stood.x,.9));
       reflectedLight.indirectDiffuse*=sqrt(stood.x);
       reflectedLight.indirectSpecular*=stood.x;
       float under=1.-smoothstep(.2,.85,stood.y);
@@ -100,7 +101,13 @@ export function ground(material, stand, world) {
     f = put(
       f,
       '#include <opaque_fragment>',
-      `outgoingLight*=shade*(1.-.8*smoothstep(.15,.8,stood.y));
+      `vec3 glowing=vec3(0.);
+      if(tailOn>.002){
+        vec3 face=transformDirectionByInverseViewMatrix(normal,viewMatrix);
+        outgoingLight+=diffuseColor.rgb*tails(vAt,face,glowing)*5.;
+      }
+      outgoingLight*=shade*(1.-.8*smoothstep(.15,.8,stood.y));
+      outgoingLight+=glowing*(.12+diffuseColor.rgb*2.);
       #include <opaque_fragment>`,
     )
     s.fragmentShader = f
@@ -163,7 +170,7 @@ export function skin(material, world) {
       {
         float foot=clamp(vShell.y/.15,0.,1.);
         float belly=1.-smoothstep(.13,.22,abs(vShell.x));
-        float seen=mix(mix(.55,.2,belly),1.,foot*foot*(3.-2.*foot));
+        float seen=mix(mix(.72,.42,belly),1.,foot*foot*(3.-2.*foot));
         reflectedLight.indirectDiffuse*=seen;
         reflectedLight.indirectSpecular*=seen;
         float touch=smoothstep(-.004,.035,vShell.y);

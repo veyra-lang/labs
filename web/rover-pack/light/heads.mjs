@@ -70,9 +70,9 @@ export function heads(T, quality) {
     count,
     /**
      * `level` 0..1 how dark it is, `lampOf(i)` gives [x, y, z] of the right lamp
-     * of a rover, `bar(i)` 0..1 the light bar on its roof.
+     * of a rover, `bar(i)` 0..1 the light bar on its roof, `left(i)` how much of it is seen.
      */
-    update(cars, me, eye, level, dt, lampOf, bar) {
+    update(cars, me, eye, level, dt, lampOf, bar, left) {
       uniforms.headGlow.value = level
       const { headAt, headTo, headMore } = uniforms
       if (level < 0.01) {
@@ -140,7 +140,7 @@ export function heads(T, quality) {
         headTo.value[k].set(cp * sy, sp, -cp * cy, x)
         const b = bar(s.car)
         headMore.value[k].set(b, 0, 0, 0)
-        at.w = level * s.on * (1.5 + 0.9 * b)
+        at.w = level * s.on * (1.5 + 0.9 * b) * left(s.car)
       }
     },
   }

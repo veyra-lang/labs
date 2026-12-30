@@ -112,14 +112,14 @@ test('headlights: the nearest rovers, own lamps first, all dark by day', () => {
   for (const quality of [0, 1, 2]) {
     const h = heads({ V4 }, quality)
     const lit = () => h.uniforms.headAt.value.filter(v => v.w > 0).map(v => Math.round(v.x / 2))
-    h.update(cars, 4, { x: 8, z: 3 }, 1, 0, lamp, () => 0)
+    h.update(cars, 4, { x: 8, z: 3 }, 1, 0, lamp, () => 0, () => 1)
     assert.equal(lit().length, Math.min(LAMPS[quality], 6))
     assert.ok(lit().includes(4), 'own lamps')
     const own = h.uniforms.headAt.value.findIndex(v => Math.round(v.x / 2) === 4)
     const to = h.uniforms.headTo.value[own]
     assert.ok(Math.abs(to.z + 1) < 1e-9 && Math.abs(to.x) < 1e-9, 'they look ahead')
     assert.ok(Math.abs(h.uniforms.headAt.value[own].z + 0.42) < 1e-9)
-    h.update(cars, 4, { x: 8, z: 3 }, 0, 0.02, lamp, () => 0)
+    h.update(cars, 4, { x: 8, z: 3 }, 0, 0.02, lamp, () => 0, () => 1)
     assert.equal(lit().length, 0)
   }
 })

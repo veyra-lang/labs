@@ -68,11 +68,16 @@ export function glow(T, Data) {
   }
   return {
     uniforms,
-    /** `mesh`: the points of the game around all bulbs, or nothing. */
-    take(mesh, nodes) {
+    /** `mesh`: the points of the game around all bulbs, or nothing. `more`: lamps of other areas. */
+    take(mesh, nodes, more = []) {
       this.clear()
-      if (!mesh) return
-      const g = mesh.geometry.attributes
+      if (!mesh && !more.length) return
+      const g = mesh?.geometry.attributes
+      const all = {
+        at: [...(g?.position.array ?? []), ...more.flatMap(l => l.at)],
+        colour: [...(g?.color.array ?? []), ...more.flatMap(l => l.colour)],
+        size: [...(g?.size.array ?? []), ...more.map(l => l.size)],
+      }
       const box = [Infinity, Infinity, -Infinity, -Infinity]
       for (const n of nodes) {
         box[0] = Math.min(box[0], n.x - 7)
@@ -80,7 +85,7 @@ export function glow(T, Data) {
         box[2] = Math.max(box[2], n.x + 7)
         box[3] = Math.max(box[3], n.z + 7)
       }
-      const made = glowOf({ at: g.position.array, colour: g.color.array, size: g.size.array }, box)
+      const made = glowOf(all, box)
       uniforms.lampMap.value = plain(made.data, made.size)
       uniforms.lampBox.value.set(box[0], box[1], 1 / (box[2] - box[0]), 1 / (box[3] - box[1]))
       uniforms.lampHigh.value.set(made.low, made.range, 0)

@@ -121,7 +121,7 @@ export function hours(host, pack, n, shared) {
    */
   function share() {
     const now = meanOf()
-    const want = 0.34 + 0.16 * step(0.05, 0.6, now)
+    const want = 0.4 + 0.2 * step(0.05, 0.6, now)
     // The picture may be a few seconds old. Its light follows the sky of this moment.
     return Math.max(0.3, Math.min(3.4, want / now)) * Math.max(0.5, Math.min(2, now / taken.mean))
   }
@@ -153,6 +153,7 @@ export function hours(host, pack, n, shared) {
   return {
     light,
     moving,
+    always: false,
     side,
     /** 0..1: headlights are on in the dark, in fog, in storms, in heavy snow and dust. */
     get heads() {
@@ -232,7 +233,7 @@ export function hours(host, pack, n, shared) {
         shared.lampsOn.value = light.lamps
         n.roadUniforms.streetLights.value = street * step(0.1, 0.8, moving ? light.lamps : 1)
       }
-      shared.lampHigh.value.z = light.lamps
+      shared.lampHigh.value.z = this.always ? 1 : light.lamps
       renderer.toneMappingExposure = kept.exposure * light.exposure
       // The picture for reflections is taken again when the light has changed enough.
       since += dt > 1 ? 99 : dt
