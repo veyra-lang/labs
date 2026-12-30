@@ -4,7 +4,7 @@
 // asphalt, brick, timber, sand, mud, snow, ice, wet, stone.
 buffer SLIDE: real[] = [.10, .10, .12, -.06, -.04, .02, .08, .13, .10]
 buffer STIFF: real[] = [1.0, .95, .9, .5, .45, .55, .7, .9, .95]
-buffer DEEP: real[] = [1.0, 1.0, 1.0, 1.55, 1.5, 1.35, 1.0, 1.15, 1.0]
+buffer DEEP: real[] = [1.0, 1.0, 1.0, 1.05, 1.05, 1.1, 1.0, 1.1, 1.0]
 
 const GRIP = .80
 const PULL = 1.13
@@ -37,7 +37,7 @@ fn roll(c: int) {
     let extend = (128.0 + 70.0 * springs) * soft6
     let want = wish[c].want
     let twin = wish[c].twin
-    let cap = wish[c].cap
+    let fast = wish[c].cap
     let stop = wish[c].stop
     let coast = wish[c].coast
     let droop = DROOP * shape[c].travel
@@ -131,7 +131,9 @@ fn roll(c: int) {
         wheel[k].travel = travel
         wheel[k].load = load / still
 
-        // The motor and its brake, measured at the rim.
+        // The motor and its brake, measured at the rim. Soft ground gives way
+        // under the tire and eats a part of its speed.
+        let cap = fast * (1.0 - .9 * rubber[c * 9 + on].drag)
         let side2 = side < 0.0 ? 1.0 : -1.0
         var rim = wheel[k].omega * radius
         var drive = want * clamp((cap - rim * sign(want)) * .6, 0.0, 1.0) + twin * side2
