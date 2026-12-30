@@ -375,6 +375,8 @@ export function tuned(race, track, options = {}) {
     },
     tank: i => state[field(i, 0)],
     burning: i => state[field(i, 1)] > 0,
+    /** Put turbo into a tank: test drives, tutorials, benches. */
+    fill: give,
     outAt: i => state[field(i, 2)] / HZ,
     ready: k => race.tick - state[taken + k] >= CELL_BACK || state[taken + k] < 0,
     found: () =>

@@ -10,6 +10,7 @@ field contact[TOUCHES] {
     a: int, b: int, what: int,
     nx: real, ny: real, nz: real, tx: real, ty: real, tz: real, qx: real, qy: real, qz: real,
     rx: real, ry: real, rz: real, ox: real, oy: real, oz: real, // arms on a and on b
+    sx: real, sy: real, sz: real, // the arm of the friction on a
     vx: real, vy: real, vz: real, // speed of the ground side
     push: real, mass: real, massT: real, massQ: real, rub: real,
     jn: real, jt: real, jq: real, closing: real, slide: real
@@ -47,6 +48,12 @@ fn touch(a: int, b: int, what: int, r: V3, n: V3, depth: real, rub: real, bounce
     contact[i].jn = 0.0
     contact[i].jt = 0.0
     contact[i].jq = 0.0
+    // A corner of the rover is round and slides along a wall: the friction takes
+    // speed, but it does not turn the nose into the wall and hold it there.
+    let s = what == 2 ? more(r, n, -.7 * inner(r, n)) : r
+    contact[i].sx = s.x
+    contact[i].sy = s.y
+    contact[i].sz = s.z
     var w = sub(moving(a, r), v)
     var o = V3(x: 0.0, y: 0.0, z: 0.0)
     if b >= 0 {
@@ -75,8 +82,8 @@ fn touch(a: int, b: int, what: int, r: V3, n: V3, depth: real, rub: real, bounce
     contact[i].slide = slide
     contact[i].push = max(bounce * max(0.0, closing - .5), min(.5, max(0.0, depth - .003) * 28.0))
     var e = ease(a, r, n)
-    var et = ease(a, r, t)
-    var eq = ease(a, r, q)
+    var et = ease(a, s, t)
+    var eq = ease(a, s, q)
     if b >= 0 {
         e += ease(b, o, n)
         et += ease(b, o, t)
@@ -103,8 +110,17 @@ fn solve() {
             let was = contact[i].jn
             let now = max(0.0, was + (contact[i].push - inner(w, n)) * contact[i].mass)
             contact[i].jn = now
-            var j = scale(n, now - was)
+            let j = scale(n, now - was)
+            kick(a, r, j)
+            if b >= 0 {
+                kick(b, o, scale(j, -1.0))
+            }
             if contact[i].rub > 0.0 {
+                let s = V3(x: contact[i].sx, y: contact[i].sy, z: contact[i].sz)
+                w = sub(moving(a, s), floor_)
+                if b >= 0 {
+                    w = sub(w, moving(b, o))
+                }
                 let t = V3(x: contact[i].tx, y: contact[i].ty, z: contact[i].tz)
                 let q = V3(x: contact[i].qx, y: contact[i].qy, z: contact[i].qz)
                 let most = contact[i].rub * now
@@ -116,13 +132,13 @@ fn solve() {
                     jt *= cut
                     jq *= cut
                 }
-                j = more(more(j, t, jt - contact[i].jt), q, jq - contact[i].jq)
+                let f = more(scale(t, jt - contact[i].jt), q, jq - contact[i].jq)
                 contact[i].jt = jt
                 contact[i].jq = jq
-            }
-            kick(a, r, j)
-            if b >= 0 {
-                kick(b, o, scale(j, -1.0))
+                kick(a, s, f)
+                if b >= 0 {
+                    kick(b, o, scale(f, -1.0))
+                }
             }
         }
     }
@@ -250,6 +266,19 @@ fn hull(c: int) {
     }
 }
 
+// A tire that turns against a wall climbs: its front goes down, the rover goes
+// up. Slow hits only scrub; the hardest ones can throw a rover over.
+const CLIMB = 8.0
+fn climb(c: int, w: int, n: V3) -> V3 {
+    let hard = -inner(velocity(c), n)
+    let k = c * SPOKES + w
+    let v = wheel[k].omega * hub[k].radius * sat((hard - CLIMB) * .22)
+    if v <= 0.0 {
+        return V3(x: 0.0, y: 0.0, z: 0.0)
+    }
+    return scale(cross(right(c), n), -v)
+}
+
 // The two edges of the road.
 fn walls(c: int) {
     look(body[c].s)
@@ -279,8 +308,9 @@ fn walls(c: int) {
             continue
         }
         let soft = route[min(int(roadS * inverse), nodes - 1)].soft
-        touch(c, -1, 2, more(r, n, -.048), n, -gap, soft != 0 ? .3 : .16, soft != 0 ? .05 : .22,
-            V3(x: 0.0, y: 0.0, z: 0.0))
+        let rim = top ? V3(x: 0.0, y: 0.0, z: 0.0) :
+            climb(c, (i & 1) + ((i & 2) == 0 ? 0 : shape[c].wheels - 2), n)
+        touch(c, -1, 2, more(r, n, -.048), n, -gap, soft != 0 ? .45 : .30, soft != 0 ? .05 : .22, rim)
     }
 }
 
