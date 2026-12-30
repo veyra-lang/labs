@@ -426,14 +426,19 @@ function print(W, roll) {
     pen.restore()
   }
   // The label: the word twice, so that one is always in sight.
+  pen.save()
+  pen.beginPath()
+  pen.rect(half, 0, half, 128)
+  pen.clip()
   box('#1746b8', half, 0, half, 128)
   box('#fff', half, 100, half, 28)
   box('#27a663', half, 96, half, 7)
   for (const x of [half, half + 128, size]) {
-    words('KEFIR', x, 60, 41, 900, 112)
-    words('COLD FROM THE DAIRY', x, 83, 14, 700, 112)
-    sign(pen, x, 117, 17, '#1746b8', '#fff')
+    words('KEFIR', x, 58, 40, 900, 84)
+    words('COLD FROM THE DAIRY', x, 80, 13, 700, 84)
+    sign(pen, x, 118, 17, '#1746b8', '#fff')
   }
+  pen.restore()
   // Bread: a golden crust with pale cuts.
   const crust = pen.createLinearGradient(half, 0, half + 128, 0)
   crust.addColorStop(0, '#b9722c')
@@ -490,12 +495,13 @@ varying vec2 st; varying float a;
 void main(){ gl_FragColor=vec4(0.,.006,.02,smoothstep(1.,.25,length(st))*.62*a); }`
 
 const DROPS = 48
+const FAR = 75 // metres: goods behind that are not drawn
 
 /**
  * T and W are the parts of the engine from the game. `items` comes from
  * layout(), with the place on the road of each item in `at`.
  */
-export function goods(T, W, { root, items, dark, quality, roll }) {
+export function goods(T, W, { root, items, camera, dark, quality, roll }) {
   const trash = []
   const keep = x => (trash.push(x), x)
   const list = items.map((item, k) => ({
@@ -509,8 +515,8 @@ export function goods(T, W, { root, items, dark, quality, roll }) {
     wind: 0,
   }))
   const map = keep(print(W, roll))
-  const own = { value: dark ? 0.3 : 0.05 }
-  const beam = { value: dark ? 0.6 : 0.06 }
+  const own = { value: dark ? 0.16 : 0.04 }
+  const beam = { value: dark ? 0.42 : 0.05 }
   // Rovers carry their lamps low and in front, near the line of sight. A little
   // of that light on the goods keeps them clear in the dark without a glow.
   const paint = options => {
@@ -582,7 +588,9 @@ export function goods(T, W, { root, items, dark, quality, roll }) {
     drops.setColorAt(k, tint.set(0xffffff))
     return { life: 0, p: [0, 0, 0], v: [0, 0, 0], r: 0, floor: 0 }
   })
+  drops.count = 0
   let next = 0
+  let wetness = 0 // drops in the air or on the road
   function splash(car, kind) {
     const white = kind === 'nut'
     const push = car.speed * 0.85
@@ -604,26 +612,31 @@ export function goods(T, W, { root, items, dark, quality, roll }) {
       next = (next + 1) % DROPS
     }
     drops.instanceColor.needsUpdate = true
+    drops.count = wetness = DROPS
   }
   function fall(dt) {
-    let busy = false
-    drop.forEach((d, k) => {
-      if (d.life <= 0) return
-      busy = true
+    if (!wetness) return
+    let busy = 0
+    for (let k = 0; k < DROPS; k++) {
+      const d = drop[k]
+      if (d.life <= 0) continue
+      busy++
       d.life -= dt
       d.v[1] -= 9.8 * dt
       for (let q = 0; q < 3; q++) d.p[q] += d.v[q] * dt
       const flat = d.p[1] < d.floor
       if (flat) {
         d.p[1] = d.floor
-        d.v = [0, 0, 0]
+        d.v[0] = d.v[1] = d.v[2] = 0
       }
       const r = d.r * clamp(d.life * 6)
       const wide = r * (flat ? 1.8 : 1)
-      matrix.makeScale(wide, r * (flat ? 0.3 : 1), wide).setPosition(...d.p)
+      matrix.makeScale(wide, r * (flat ? 0.3 : 1), wide).setPosition(d.p[0], d.p[1], d.p[2])
       drops.setMatrixAt(k, matrix)
-    })
-    if (busy) drops.instanceMatrix.needsUpdate = true
+    }
+    drops.instanceMatrix.needsUpdate = true
+    wetness = busy
+    drops.count = busy ? DROPS : 0
   }
 
   const turn = new T.Quat()
@@ -662,7 +675,8 @@ export function goods(T, W, { root, items, dark, quality, roll }) {
   /** On the road. A rover that passes pushes the air: then it wobbles more. */
   function stand(item, cars, time, dt) {
     let wind = 0
-    for (const car of cars) {
+    for (let k = 0; k < cars.length; k++) {
+      const car = cars[k]
       const d = Math.hypot(car.x - item.at.x, car.z - item.at.z)
       if (d < 2.4) wind = Math.max(wind, (1 - d / 2.4) * clamp(Math.abs(car.speed) / 7))
     }
@@ -684,57 +698,69 @@ export function goods(T, W, { root, items, dark, quality, roll }) {
     )
   }
 
-  function shadow(item, wide, power) {
+  function shadow(slot, item, wide, power) {
     const e = matrix.elements
+    const { x, y, z, yaw, bank = 0, grade = 0 } = item.at
+    const c = Math.cos(yaw) * wide
+    const s = Math.sin(yaw) * wide
     e.fill(0)
-    if (power > 0) {
-      const { x, y, z, yaw, bank = 0, grade = 0 } = item.at
-      const c = Math.cos(yaw) * wide
-      const s = Math.sin(yaw) * wide
-      e[0] = c
-      e[1] = bank * wide
-      e[2] = s
-      e[5] = 1
-      e[8] = -s
-      e[9] = -grade * wide
-      e[10] = c
-      e[12] = x
-      e[13] = y + 0.012
-      e[14] = z
-      e[15] = power
+    e[0] = c
+    e[1] = bank * wide
+    e[2] = s
+    e[5] = 1
+    e[8] = -s
+    e[9] = -grade * wide
+    e[10] = c
+    e[12] = x
+    e[13] = y + 0.012
+    e[14] = z
+    e[15] = power
+    shades.setMatrixAt(slot, matrix)
+  }
+
+  /** The rover that took a thing is the nearest one. */
+  function take(item, cars) {
+    let best = 4
+    for (let k = 0; k < cars.length; k++) {
+      const far = Math.hypot(cars[k].x - item.at.x, cars[k].z - item.at.z)
+      if (far >= best) continue
+      best = far
+      item.rover = k
+      item.fly = 1e-6
     }
-    shades.setMatrixAt(item.k, matrix)
   }
 
   return {
     /** `ready(k)` tells whether item k is on the road. */
     update(cars, time, dt, ready) {
+      let shaded = 0
       for (const { list, mesh, wide } of kinds) {
-        list.forEach((item, k) => {
+        let slot = 0
+        for (let k = 0; k < list.length; k++) {
+          const item = list[k]
           const on = ready ? !!ready(item.k) : true
-          if (!on && item.size > 0.5) {
-            // The nearest rover took it.
-            const far = cars.map(c => Math.hypot(c.x - item.at.x, c.z - item.at.z))
-            item.rover = far.indexOf(Math.min(...far))
-            item.fly = far[item.rover] < 4 ? 1e-6 : 0
-          }
+          if (!on && item.size > 0.5) take(item, cars)
           item.size = on ? Math.min(1, item.size + dt * 2.6) : 0
-          let m = hide
           if (item.fly) {
-            item.fly += dt
             const car = cars[item.rover]
-            if (item.fly < FLIGHT) m = flight(item, car)
+            item.fly += dt
+            if (item.fly < FLIGHT) mesh.setMatrixAt(slot++, flight(item, car))
             else {
               splash(car, item.kind)
               item.fly = 0
             }
-          } else if (item.size > 0) m = stand(item, cars, time, dt)
-          mesh.setMatrixAt(k, m)
-          shadow(item, wide, item.fly ? 0 : smooth(item.size * 2))
-        })
-        mesh.instanceMatrix.needsUpdate = true
+          } else if (item.size > 0) {
+            const away = Math.hypot(camera.position.x - item.at.x, camera.position.z - item.at.z)
+            if (away > FAR) continue
+            mesh.setMatrixAt(slot++, stand(item, cars, time, dt))
+            shadow(shaded++, item, wide, smooth(item.size * 2))
+          }
+        }
+        mesh.count = slot
+        if (slot) mesh.instanceMatrix.needsUpdate = true
       }
-      shades.instanceMatrix.needsUpdate = true
+      shades.count = shaded
+      if (shaded) shades.instanceMatrix.needsUpdate = true
       fall(dt)
     },
     dispose() {

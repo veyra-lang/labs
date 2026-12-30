@@ -202,6 +202,7 @@ export function scenery(
     ? goods(T, W, {
         root,
         items: items.map(item => ({ ...item, at: track.sample(item.s, item.d) })),
+        camera,
         dark,
         quality,
         roll: dice(track.id + 505),
