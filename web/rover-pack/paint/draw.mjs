@@ -1,10 +1,11 @@
 // Drawing on the panels of the shell. One unit is one millimetre, x goes to
 // the right and y down, and [0, 0] is u = 0, v = 0 of the panel.
-import { CELL, SHEET, PLATE } from './shell.mjs'
+// A `board` says where: { shell, scale }, scale = pixels a metre.
+import { SIX } from './shell.mjs'
 
 /** Runs `fn` with the pen on one panel. Drawing outside it is cut off. */
-export function onPanel(ctx, side, scale, fn, spill = 0.005) {
-  const c = CELL[side]
+export function onFace(ctx, side, { shell, scale }, fn, spill = 0.005) {
+  const c = shell.cell[side]
   ctx.save()
   ctx.beginPath()
   ctx.rect(
@@ -19,14 +20,25 @@ export function onPanel(ctx, side, scale, fn, spill = 0.005) {
   fn(ctx, side)
   ctx.restore()
 }
+/** The same for the liveries: they are drawn for the body of the game and stretched to others. */
+export function onPanel(ctx, side, board, fn) {
+  if (board.shell === SIX) return onFace(ctx, side, board, fn)
+  const [a0, a1, b0, b1] = SIX.face[side]
+  const [u0, u1, v0, v1] = board.shell.face[side]
+  const [w, h] = [(u1 - u0) / (a1 - a0), (v1 - v0) / (b1 - b0)]
+  onFace(ctx, side, board, () => {
+    ctx.transform(w, 0, 0, h, (u0 - a0 * w) * 1000, -(v0 - b0 * h) * 1000)
+    fn(ctx, side)
+  })
+}
 
 /**
  * Draws one half of a belt around the rover and its mirror image: x runs from
  * the middle of the front (-601) along the side to the middle of the back (603).
  */
-export function belt(ctx, scale, fn) {
+export function belt(ctx, board, fn) {
   const half = (side, turn, shift, cut) =>
-    onPanel(ctx, side, scale, () => {
+    onPanel(ctx, side, board, () => {
       if (cut) {
         ctx.beginPath()
         ctx.rect(cut[0], -900, cut[1], 900)
@@ -87,15 +99,21 @@ export function digits(ctx, text, x, y, h, fill, { slant = 0.18, turn = 1, edge,
 }
 
 /** The plate on the lid: white plastic with the number. */
-export function plate(ctx, scale, text) {
+export function plate(ctx, { shell, scale }, text) {
+  const p = shell.plate
   ctx.save()
   ctx.scale(scale, scale)
   ctx.fillStyle = '#fff'
-  ctx.fillRect(PLATE.x - 0.005, PLATE.y - 0.005, PLATE.w + 0.01, PLATE.h + 0.01)
-  ctx.translate(PLATE.x + PLATE.w - 0.123, PLATE.y + 0.01)
+  ctx.fillRect(p.x - 0.005, p.y - 0.005, p.w + 0.01, p.h + 0.01)
+  ctx.translate(p.x + p.w - 0.123, p.y + 0.01)
   ctx.scale(0.001, 0.001)
   digits(ctx, text, 60.4, 32.6, 47.6, '#09090c', { slant: 0.037 })
   ctx.restore()
 }
 
-export const size = width => ({ width, height: Math.round(width / 2), scale: width / SHEET.width })
+export const boardOf = (shell, width) => ({
+  shell,
+  width,
+  height: Math.round(width / 2),
+  scale: width / shell.sheet.width,
+})

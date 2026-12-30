@@ -1,7 +1,8 @@
 // The sheet of a rover: one texture with all panels, drawn on the processor
 // when the rover is made or changed, never during a race.
-import { plate, size } from './draw.mjs'
+import { boardOf, plate } from './draw.mjs'
 import { livery } from './liveries.mjs'
+import { SIX } from './shell.mjs'
 
 /** Widths of a sheet: the garage, your rover in a race, the others. */
 export const WIDTH = {
@@ -10,18 +11,19 @@ export const WIDTH = {
   rival: [1024, 1024, 1024],
 }
 
-/** Draws a whole sheet on a canvas. */
-export function bake(canvas, width, { skin, text }) {
-  const { height, scale } = size(width)
-  canvas.width = width
-  canvas.height = height
+/** Draws the livery and the number on a canvas and returns its board. */
+export function base(canvas, width, { skin, text, shell = SIX }) {
+  const board = boardOf(shell, width)
+  canvas.width = board.width
+  canvas.height = board.height
   const ctx = canvas.getContext('2d', { alpha: false })
   ctx.fillStyle = '#fff'
-  ctx.fillRect(0, 0, width, height)
-  livery(ctx, scale, skin, text)
-  plate(ctx, scale, text)
-  return canvas
+  ctx.fillRect(0, 0, board.width, board.height)
+  livery(ctx, board, skin, text)
+  plate(ctx, board, text)
+  return board
 }
+export const bake = base
 
 export function makeSheet(T, width, look) {
   const canvas = document.createElement('canvas')

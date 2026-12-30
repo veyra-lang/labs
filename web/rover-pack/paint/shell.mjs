@@ -3,60 +3,70 @@
 // place on them, so a drawing goes around the edges like vinyl.
 //
 // A place on a panel is [u, v]: u to the right and v up, as one sees the panel
-// from outside. On the top "up" is the nose, so it reads from behind.
+// from outside. On the lid "up" is the nose, so it reads from behind.
 //   left   u = z           v = height
 //   right  u = -z          v = height
 //   back   u = x           v = height
 //   front  u = -x          v = height, then along the slope
-//   top    u = x           v = -z
+//   lid    u = x           v = -z
 // This file has no browser code.
 import { bend } from '../hull.mjs'
 
-export const SIDES = ['left', 'right', 'top', 'back', 'front']
+export const SIDES = ['left', 'right', 'lid', 'back', 'front']
 
 // What the drawing covers, with a little more than the body needs.
-export const SPAN = {
+const SPAN = {
   left: [-0.395, 0.405, 0.172, 0.612],
   right: [-0.405, 0.395, 0.172, 0.612],
-  top: [-0.25, 0.25, -0.378, 0.398],
+  lid: [-0.25, 0.25, -0.378, 0.398],
   back: [-0.247, 0.247, 0.172, 0.535],
-  front: [-0.247, 0.247, 0.172, 0.578],
+  front: [-0.247, 0.247, 0.172, 0.615],
 }
-// The part that a player sees as the panel: for "fill" and for the outline.
-export const FACE = {
+// The part that a player sees as the surface. Places of stickers are shares of it.
+const FACE = {
   left: [-0.379, 0.379, 0.2, 0.598],
   right: [-0.379, 0.379, 0.2, 0.598],
-  top: [-0.236, 0.236, -0.362, 0.38],
+  lid: [-0.236, 0.236, -0.362, 0.38],
   back: [-0.224, 0.224, 0.178, 0.518],
   front: [-0.222, 0.222, 0.2, 0.562],
 }
-const GAP = 0.012
-export const SHEET = { width: 1.842, height: 0.921 }
-const at = (name, x, y) => {
-  const [u0, u1, v0, v1] = SPAN[name]
-  return { x, y, w: u1 - u0, h: v1 - v0, u0, u1, v0, v1 }
+
+/** Puts the five panels and the number plate on one sheet, twice as wide as high. */
+function layout(span) {
+  const gap = 0.012
+  const size = side => [span[side][1] - span[side][0], span[side][3] - span[side][2]]
+  const [[lw, lh], [rw, rh], [tw, th], [bw, bh], [fw, fh]] = SIDES.map(size)
+  const cell = {}
+  const put = (side, x, y, [w, h]) => {
+    const [u0, u1, v0, v1] = span[side]
+    cell[side] = { x, y, w, h, u0, u1, v0, v1 }
+  }
+  const second = gap * 2 + Math.max(lw, rw)
+  const third = second + gap + Math.max(tw, 0.2)
+  put('left', gap, gap, [lw, lh])
+  put('right', gap, gap * 2 + lh, [rw, rh])
+  put('lid', second, gap, [tw, th])
+  put('back', third, gap, [bw, bh])
+  put('front', third, gap * 2 + bh, [fw, fh])
+  // The plate on the lid. Its left end stays blank for the edges.
+  const plate = { x: second, y: gap * 2 + th, w: 0.16, h: 0.0871 }
+  const wide = third + gap + Math.max(bw, fw)
+  const high = Math.max(gap * 3 + lh + rh, plate.y + plate.h + gap, gap * 3 + bh + fh)
+  const width = Math.max(wide, high * 2)
+  return { cell, plate, sheet: { width, height: width / 2 } }
 }
-export const CELL = {
-  left: at('left', GAP, GAP),
-  right: at('right', GAP, GAP * 2 + 0.44),
-  top: at('top', GAP * 2 + 0.8, GAP),
-  back: at('back', GAP * 3 + 1.3, GAP),
-  front: at('front', GAP * 3 + 1.3, GAP * 2 + 0.363),
-}
-// The number plate on the lid. Its left end stays blank for the edges.
-export const PLATE = { x: GAP * 2 + 0.8, y: GAP * 2 + 0.776, w: 0.16, h: 0.0871 }
 
 /** A place on a panel as a share of the sheet, from its top left corner. */
-export function spot(side, u, v) {
-  const c = CELL[side]
-  return [(c.x + u - c.u0) / SHEET.width, (c.y + c.v1 - v) / SHEET.height]
+export function spot(side, u, v, shell = SIX) {
+  const c = shell.cell[side]
+  return [(c.x + u - c.u0) / shell.sheet.width, (c.y + c.v1 - v) / shell.sheet.height]
 }
 /** The other way: a share of the sheet to { side, u, v }, or null in a gap. */
-export function unspot(x, y) {
-  x *= SHEET.width
-  y *= SHEET.height
+export function unspot(x, y, shell = SIX) {
+  x *= shell.sheet.width
+  y *= shell.sheet.height
   for (const side of SIDES) {
-    const c = CELL[side]
+    const c = shell.cell[side]
     if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h)
       return { side, u: c.u0 + x - c.x, v: c.v1 - (y - c.y) }
   }
@@ -132,8 +142,7 @@ const HEAD = { flat: 0.331, wide: 0.173, round: 0.062 }
  * The place on a panel of a point of the body as the game builds it, before
  * its back is lowered. `part` is tub, lid, nose or face (a flat cover).
  */
-export function place(side, part, [x, y, z], [nx, ny, nz]) {
-  void ny
+function place(side, part, [x, y, z], [nx, , nz]) {
   const mirror = x < 0 ? -1 : 1
   const flat = Math.hypot(nx, nz)
   const turn =
@@ -142,11 +151,8 @@ export function place(side, part, [x, y, z], [nx, ny, nz]) {
       : Math.min(QUARTER, Math.max(0, Math.atan2(z - TAIL.flat, Math.abs(x) - TAIL.wide)))
   const [ax, az] = flat > 0.05 ? [Math.abs(nx) / flat, nz / flat] : [1, 0]
   if (part === 'nose') {
-    if (side === 'top')
-      return [
-        x + mirror * ax * read(NOSE.out, y),
-        -z + (az < 0 ? -az * read(NOSE.over, y) : 0),
-      ]
+    if (side === 'lid')
+      return [x + mirror * ax * read(NOSE.out, y), -z + (az < 0 ? -az * read(NOSE.over, y) : 0)]
     if (side === 'front')
       return [-mirror * (HEAD.wide + HEAD.round * (QUARTER - turn)), y + read(NOSE.rise, y)]
     const u = z > -HEAD.flat + 0.004 ? z : -HEAD.flat - HEAD.round * (nz < 0 ? turn : 0)
@@ -154,7 +160,7 @@ export function place(side, part, [x, y, z], [nx, ny, nz]) {
   }
   const [height, depth] = z > -0.12 ? bend(y, z) : [y, z]
   if (part === 'face') return [side === 'front' ? -x : x, height]
-  if (side === 'top') {
+  if (side === 'lid') {
     const out = read(LID.out, y)
     return [x + mirror * ax * out, -(depth + az * out)]
   }
@@ -165,10 +171,8 @@ export function place(side, part, [x, y, z], [nx, ny, nz]) {
   return [side === 'left' ? u : -u, height + read(LID.up, y)]
 }
 
-const WHITE = 15657702
-void WHITE
 const same = (a, b) => Math.abs(a - b) < 1e-4
-/** What a point of the body belongs to, by its finish: [part, painted anew]. */
+/** What a point of the original body belongs to, by its finish. */
 function partOf(f, i, z) {
   const [rough, metal, light, region] = [f[i], f[i + 1], f[i + 2], f[i + 3]]
   if (region === 1) return 'tub'
@@ -180,23 +184,33 @@ function partOf(f, i, z) {
   if (same(rough, 0.32) && same(metal, 0.02) && z > -0.2) return 'rim'
   return null
 }
+function panelOf(part, nx, ny, nz, x) {
+  const flank = x < 0 ? 'left' : 'right'
+  if (part === 'plate') return Math.abs(nz) > 2 ? (nz > 0 ? 'back' : 'front') : 'lid'
+  if (part === 'face') return nz < 0 ? 'front' : 'back'
+  if (part === 'rim') return flank
+  if (part !== 'tub' && (ny > 2.1 || (part === 'lid' && nz < -1.5))) return 'lid'
+  if (part === 'nose') return nz < 0 && -nz >= Math.abs(nx) ? 'front' : flank
+  return nz > 0 && nz > Math.abs(nx) ? 'back' : flank
+}
 
-const SHELL = [0.85499, 0.82279, 0.7913] // the white of the shell, linear
+const WHITE = [0.85499, 0.82279, 0.7913] // the white of the shell, linear
 const NOSE_INK = 0.01023
 
 /** Gives every painted point of a mesh under construction its place on the sheet. */
-export function wrap(mesh) {
+export function wrap(mesh, shell = SIX) {
   const { points: p, normals: n, colours: c, finishes: f, uv, indices: t } = mesh
   const parts = []
-  for (let i = 0; i < f.length; i += 4) parts.push(partOf(f, i, p[(i / 4) * 3 + 2]))
+  for (let i = 0; i < f.length; i += 4) parts.push(shell.partOf(f, i, p[(i / 4) * 3 + 2]))
   if (!parts.some(Boolean)) return mesh
   const raw = uv.slice()
   // The dark covers get their colour from the sheet, so that a picture can cover them.
   for (let i = 0; i < parts.length; i++) {
     if (parts[i] !== 'nose' && parts[i] !== 'face') continue
     const shade = parts[i] === 'nose' ? c[i * 3] / NOSE_INK : 1
-    for (let a = 0; a < 3; a++) c[i * 3 + a] = SHELL[a] * shade
+    for (let a = 0; a < 3; a++) c[i * 3 + a] = WHITE[a] * shade
   }
+  const { plate, sheet } = shell
   const done = new Map()
   const vertex = (i, side, part) => {
     const key = i * 8 + SIDES.indexOf(side) + 1
@@ -212,18 +226,25 @@ export function wrap(mesh) {
     } else to = i
     done.set('v' + i, true)
     done.set(key, to)
+    if (!side) {
+      uv[to * 2] = uv[to * 2 + 1] = -1
+      return to
+    }
     let x, y
     if (part === 'plate') {
       const [a, b] = [raw[i * 2], raw[i * 2 + 1]]
       const inner = side === 'back' ? a : side === 'front' ? 1 - a : -0.24
       const w = 0.123
-      x = (PLATE.x + PLATE.w - w + (side === 'top' ? -0.02 : inner * w)) / SHEET.width
-      y = (PLATE.y + 0.01 + b * 0.067) / SHEET.height
+      x = (plate.x + plate.w - w + (side === 'lid' ? -0.02 : inner * w)) / sheet.width
+      y = (plate.y + 0.01 + b * 0.067) / sheet.height
     } else {
       const point = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]]
       const normal = [n[i * 3], n[i * 3 + 1], n[i * 3 + 2]]
-      const [u, v] = place(side, part === 'rim' ? 'tub' : part, point, normal)
-      ;[x, y] = spot(side, u, v)
+      const [u, v] = shell.place(side, part === 'rim' ? 'tub' : part, point, normal)
+      // At a corner of three panels a point can lie outside: it takes the colour of the rim.
+      const [u0, u1, v0, v1] = shell.span[side]
+      const [a, b] = [Math.min(u1, Math.max(u0, u)), Math.min(v1, Math.max(v0, v))]
+      ;[x, y] = spot(side, a, b, shell)
     }
     uv[to * 2] = x
     uv[to * 2 + 1] = 1 - y
@@ -232,106 +253,185 @@ export function wrap(mesh) {
   for (let k = 0; k < t.length; k += 3) {
     const part = parts[t[k]]
     if (!part || parts[t[k + 1]] !== part || parts[t[k + 2]] !== part) continue
-    let [nx, ny, nz, x, z] = [0, 0, 0, 0, 0]
+    let [nx, ny, nz, x] = [0, 0, 0, 0]
     for (let j = 0; j < 3; j++) {
       const i = t[k + j] * 3
       nx += n[i]
       ny += n[i + 1]
       nz += n[i + 2]
       x += p[i]
-      z += p[i + 2]
     }
-    const side = panelOf(part, nx, ny, nz, x, z)
+    const side = shell.panelOf(part, nx, ny, nz, x)
     for (let j = 0; j < 3; j++) t[k + j] = vertex(t[k + j], side, part)
   }
   return mesh
 }
 
-function panelOf(part, nx, ny, nz, x, z) {
-  const flank = x < 0 ? 'left' : 'right'
-  if (part === 'plate') return Math.abs(nz) > 2 ? (nz > 0 ? 'back' : 'front') : 'top'
-  if (part === 'face') return z < 0 ? 'front' : 'back'
-  if (part === 'rim') return Math.abs(nx) >= Math.abs(nz) || z < 0.9 ? flank : 'back'
-  if (part !== 'tub' && (ny > 2.1 || (part === 'lid' && nz < -1.5))) return 'top'
-  if (part === 'nose') return nz < 0 && -nz >= Math.abs(nx) ? 'front' : flank
-  return nz > 0 && nz > Math.abs(nx) ? 'back' : flank
-}
-
 // ---- around the edges ----
-const LEVELS = [0.21, 0.26, 0.3, 0.325, 0.4, 0.48, 0.54]
 const half = Math.SQRT1_2
-const seams = new Map()
-/** One edge between two panels: the same points of the body on both. */
-function seam(a, b, list) {
-  const pair = list.map(([part, p, n]) => [place(a, part, p, n), place(b, part, p, n)])
-  seams.set(a + b, pair)
-  seams.set(
-    b + a,
-    pair.map(([x, y]) => [y, x]),
-  )
-}
-for (const [name, m] of [
-  ['left', -1],
-  ['right', 1],
-]) {
-  const tail = y => ['tub', [m * (0.185 + 0.05 * half), y, 0.34 + 0.05 * half], [m * half, 0, half]]
-  seam(name, 'back', LEVELS.map(tail))
-  const head = y => [
-    'nose',
-    [m * (0.173 + 0.062 * half), y, -0.331 - 0.062 * half],
-    [m * half, 0, -half],
-  ]
-  seam(name, 'front', LEVELS.map(head))
-  seam(
-    name,
-    'top',
-    [
-      ...[-0.32, -0.28, -0.24, -0.2].map(z => ['nose', [m * 0.2185, 0.581, z], [m, 0, 0]]),
-      ...[-0.12, 0, 0.1, 0.2, 0.3, 0.34].map(z => ['lid', [m * 0.231, 0.587, z], [m, 0, 0]]),
-    ],
-  )
-}
-const across = [-0.18, -0.09, 0, 0.09, 0.18]
-{
-  const back = across.map(x => {
-    const [, v] = place('back', 'lid', [0.18, 0.587, 0.384], [0, 0, 1])
-    const [, w] = place('top', 'lid', [x, 0.587, 0.384], [0, 0, 1])
-    return [
-      [x, v],
-      [x, w],
-    ]
-  })
-  seams.set('backtop', back)
-  const front = across.map(x => {
-    const [, v] = place('front', 'nose', [0.18, 0.56, -0.371], [0, 0, -1])
-    const [, w] = place('top', 'nose', [x, 0.56, -0.371], [0, 0, -1])
-    return [
-      [-x, v],
-      [x, w],
-    ]
-  })
-  seams.set('fronttop', front)
-  for (const k of ['back', 'front'])
+/** The edges between two panels: the same points of the body, seen on both. */
+function sew(place, edges) {
+  const seams = new Map()
+  for (const [a, b, list] of edges) {
+    const pair = list.map(([on, over = on]) => [place(a, ...on), place(b, ...over)])
+    seams.set(a + b, pair)
     seams.set(
-      'top' + k,
-      seams.get(k + 'top').map(([x, y]) => [y, x]),
+      b + a,
+      pair.map(([x, y]) => [y, x]),
     )
+  }
+  return seams
 }
 export const NEXT = {
-  left: ['back', 'front', 'top'],
-  right: ['back', 'front', 'top'],
-  top: ['left', 'right', 'back', 'front'],
-  back: ['left', 'right', 'top'],
-  front: ['left', 'right', 'top'],
+  left: ['back', 'front', 'lid'],
+  right: ['back', 'front', 'lid'],
+  lid: ['left', 'right', 'back', 'front'],
+  back: ['left', 'right', 'lid'],
+  front: ['left', 'right', 'lid'],
 }
+
+const ACROSS = [-0.18, -0.09, 0, 0.09, 0.18]
+/** The body of the game: a box with a black nose, its back lowered by hull.mjs. */
+export const SIX = {
+  name: 'six',
+  span: SPAN,
+  face: FACE,
+  ...layout(SPAN),
+  partOf,
+  panelOf,
+  place,
+}
+SIX.seams = (() => {
+  const levels = [0.21, 0.26, 0.3, 0.325, 0.4, 0.48, 0.54]
+  const edges = []
+  for (const [name, m] of [
+    ['left', -1],
+    ['right', 1],
+  ]) {
+    const tail = y => [
+      ['tub', [m * (0.185 + 0.05 * half), y, 0.34 + 0.05 * half], [m * half, 0, half]],
+    ]
+    const head = y => [
+      ['nose', [m * (0.173 + 0.062 * half), y, -0.331 - 0.062 * half], [m * half, 0, -half]],
+    ]
+    edges.push([name, 'back', levels.map(tail)], [name, 'front', levels.map(head)])
+    edges.push([
+      name,
+      'lid',
+      [
+        ...[-0.32, -0.28, -0.24, -0.2].map(z => [['nose', [m * 0.2185, 0.581, z], [m, 0, 0]]]),
+        ...[-0.12, 0, 0.1, 0.2, 0.3, 0.34].map(z => [['lid', [m * 0.231, 0.587, z], [m, 0, 0]]]),
+      ],
+    ])
+  }
+  const seams = sew(place, edges)
+  // Across the back and the front the height is the same everywhere.
+  const level = (side, part, y, z, m, sign) => {
+    const [, v] = place(side, part, [0.18, y, z], [0, 0, m])
+    const pair = ACROSS.map(x => [
+      [sign * x, v],
+      [x, place('lid', part, [x, y, z], [0, 0, m])[1]],
+    ])
+    seams.set(side + 'lid', pair)
+    seams.set(
+      'lid' + side,
+      pair.map(([a, b]) => [b, a]),
+    )
+  }
+  level('back', 'lid', 0.587, 0.384, 1, 1)
+  level('front', 'nose', 0.56, -0.371, -1, -1)
+  return seams
+})()
+
+/**
+ * Any other body, from its painted box: { x, y: [bottom, top], z: [nose, tail] }
+ * in metres. Slopes are fine. `round` is the usual radius of its edges.
+ */
+export function boxShell(name, { x, y, z, round = 0.05, dark = [] }) {
+  const [y0, y1, z0, z1] = [y[0], y[1], z[0], z[1]]
+  const face = {
+    left: [z0, z1, y0, y1],
+    right: [-z1, -z0, y0, y1],
+    lid: [-x, x, -z1, -z0],
+    back: [-x, x, y0, y1],
+    front: [-x, x, y0, y1],
+  }
+  const more = 0.02
+  const span = Object.fromEntries(
+    Object.entries(face).map(([k, [a, b, c, d]]) => [k, [a - more, b + more, c - more, d + more]]),
+  )
+  // The way along a rounded edge is longer than its shadow.
+  const extra = (out, along) => {
+    const turn = Math.min(1.2, Math.atan2(Math.abs(along), Math.abs(out)))
+    return Math.sign(along) * round * (turn - Math.sin(turn))
+  }
+  const put = (side, part, [px, py, pz], [nx, ny, nz]) => {
+    if (side === 'lid') return [px + extra(ny, nx), -(pz + extra(ny, nz))]
+    if (side === 'left') return [pz + extra(nx, nz), py + extra(nx, ny)]
+    if (side === 'right') return [-(pz + extra(nx, nz)), py + extra(nx, ny)]
+    return [(side === 'front' ? -1 : 1) * (px + extra(nz, nx)), py + extra(nz, ny)]
+  }
+  const steps = (a, b) => [0, 0.25, 0.5, 0.75, 1].map(k => a + (b - a) * k)
+  const cut = round * (1 - half)
+  const edges = []
+  for (const [side, m] of [
+    ['left', -1],
+    ['right', 1],
+  ]) {
+    for (const [end, at, k] of [
+      ['back', z1 - cut, 1],
+      ['front', z0 + cut, -1],
+    ])
+      edges.push([
+        side,
+        end,
+        steps(y0, y1).map(h => [['tub', [m * (x - cut), h, at], [m * half, 0, k * half]]]),
+      ])
+    edges.push([
+      side,
+      'lid',
+      steps(z0, z1).map(d => [['tub', [m * (x - cut), y1 - cut, d], [m * half, half, 0]]]),
+    ])
+  }
+  for (const [end, at, k] of [
+    ['back', z1 - cut, 1],
+    ['front', z0 + cut, -1],
+  ])
+    edges.push([
+      end,
+      'lid',
+      steps(-x, x).map(w => [['tub', [w, y1 - cut, at], [0, half, k * half]]]),
+    ])
+  return {
+    name,
+    span,
+    face,
+    dark,
+    ...layout(span),
+    partOf: (f, i) => ({ 1: 'tub', 2: 'lid', 3: 'plate' })[f[i + 3]] ?? null,
+    panelOf(part, nx, ny, nz) {
+      if (part === 'plate') return Math.abs(nz) > 2 ? (nz > 0 ? 'back' : 'front') : 'lid'
+      const [ax, az] = [Math.abs(nx), Math.abs(nz)]
+      if (Math.abs(ny) > Math.max(ax, az)) return ny > 0 ? 'lid' : null
+      return ax >= az ? (nx < 0 ? 'left' : 'right') : nz > 0 ? 'back' : 'front'
+    },
+    place: put,
+    seams: sew(put, edges),
+  }
+}
+
+const kinds = new Map([['six', SIX]])
+/** Tells the paint the painted box of a kind of rover. */
+export const addKind = (name, box) => kinds.set(name, boxShell(name, box))
+export const shellOf = name => kinds.get(name) ?? SIX
 
 /**
  * How a drawing on panel `from` goes on on panel `to`: { turn, cos, sin, x, y }.
  * A flat body is unfolded around the edge nearest to [u, v]. Null when the
  * panels do not touch.
  */
-export function unfold(from, to, u, v, reach = 0.05) {
-  const line = seams.get(from + to)
+export function unfold(from, to, u, v, reach = 0.05, shell = SIX) {
+  const line = shell.seams.get(from + to)
   if (!line) return null
   // The nearest place on the edge, as a number of steps along it.
   let best = Infinity
@@ -350,15 +450,11 @@ export function unfold(from, to, u, v, reach = 0.05) {
     const [a, b] = [line[i][k], line[i + 1][k]]
     return [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s]
   }
-  const step = Math.hypot(
-    line[last][0][0] - line[0][0][0],
-    line[last][0][1] - line[0][0][1],
-  )
+  const step = Math.hypot(line[last][0][0] - line[0][0][0], line[last][0][1] - line[0][0][1])
   const dw = Math.min(1.5, Math.max(0.2, (reach / step) * last))
   const [w0, w1] = [Math.max(0, where - dw), Math.min(last, where + dw)]
   const [a0, a1, b0, b1] = [pick(0, w0), pick(0, w1), pick(1, w0), pick(1, w1)]
-  const turn =
-    Math.atan2(b1[1] - b0[1], b1[0] - b0[0]) - Math.atan2(a1[1] - a0[1], a1[0] - a0[0])
+  const turn = Math.atan2(b1[1] - b0[1], b1[0] - b0[0]) - Math.atan2(a1[1] - a0[1], a1[0] - a0[0])
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
   const [p, q] = [pick(0, where), pick(1, where)]
   return {
@@ -374,4 +470,7 @@ export function unfold(from, to, u, v, reach = 0.05) {
 export const carry = (t, u, v) => [u * t.cos - v * t.sin + t.x, u * t.sin + v * t.cos + t.y]
 
 /** The same place on the other side of the rover. */
-export const mirror = (side, u) => [side === 'left' ? 'right' : side === 'right' ? 'left' : side, -u]
+export const mirror = (side, u) => [
+  side === 'left' ? 'right' : side === 'right' ? 'left' : side,
+  -u,
+]

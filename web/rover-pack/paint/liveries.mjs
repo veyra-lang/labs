@@ -1,7 +1,7 @@
 // The eight liveries. Each one is a single drawing around the whole shell: the
 // sides, the back wall, the lid, and a little on the black nose.
 import { belt, digits, disc, onPanel, poly, shape } from './draw.mjs'
-import { place } from './shell.mjs'
+import { SIX } from './shell.mjs'
 
 const INK = '#09090c'
 const ACID = '#edff00'
@@ -11,6 +11,16 @@ const COAL = '#28282b'
 const SEAM = -154 // where the shell meets the nose, in the belt
 /** Black plastic: the nose, the cover of the rear sensors, the front cover. */
 function plastic(ctx, s) {
+  if (s.shell !== SIX) {
+    // Another kind of rover says itself what stays black.
+    for (const [side, x0, y0, x1, y1] of s.shell.dark)
+      onPanel(ctx, side, s, () => {
+        const [a, b, c, d] = SIX.face[side].map(v => v * 1000)
+        ctx.fillStyle = COAL
+        ctx.fillRect(a + (b - a) * x0, -d + (d - c) * y0, (b - a) * (x1 - x0), (d - c) * (y1 - y0))
+      })
+    return
+  }
   for (const side of ['left', 'right'])
     onPanel(ctx, side, s, () => {
       ctx.fillStyle = COAL
@@ -21,7 +31,7 @@ function plastic(ctx, s) {
     ctx.fillStyle = COAL
     ctx.fillRect(-300, -640, 600, 500)
   })
-  onPanel(ctx, 'top', s, () => {
+  onPanel(ctx, 'lid', s, () => {
     ctx.fillStyle = COAL
     ctx.fillRect(-300, -420, 600, 420 + SEAM + 0.5)
   })
@@ -34,13 +44,13 @@ export function cover(ctx, s) {
   })
 }
 const fill = (ctx, s, colour) => {
-  for (const side of ['left', 'right', 'top', 'back', 'front'])
+  for (const side of ['left', 'right', 'lid', 'back', 'front'])
     onPanel(ctx, side, s, () => {
       ctx.fillStyle = colour
       ctx.fillRect(-500, -700, 1000, 1200)
     })
 }
-const top = (ctx, s, fn) => onPanel(ctx, 'top', s, fn)
+const top = (ctx, s, fn) => onPanel(ctx, 'lid', s, fn)
 const back = (ctx, s, fn) => onPanel(ctx, 'back', s, fn)
 
 /** The colour of the shell and the black parts, without a drawing. */
@@ -56,14 +66,33 @@ const draw = [
     fill(ctx, s, '#ffffff')
     plastic(ctx, s)
     belt(ctx, s, (c, turn) => {
-      poly(c, ACID, SEAM, -430, 60, -430, 104, -520, 620, -520, 620, -150, 40, -196, 84, -290, SEAM, -352)
+      poly(
+        c,
+        ACID,
+        SEAM,
+        -430,
+        60,
+        -430,
+        104,
+        -520,
+        620,
+        -520,
+        620,
+        -150,
+        40,
+        -196,
+        84,
+        -290,
+        SEAM,
+        -352,
+      )
       for (let i = 0; i < 4; i++) {
         const x = SEAM + 18 + i * 44
         poly(c, INK, x, -358 + i * 13, x + 26, -350 + i * 13, x + 58, -430, x + 32, -430)
       }
       // The same bars, quiet, on the black nose.
       poly(c, ACID, -640, -224, SEAM, -224, SEAM, -212, -640, -212)
-      digits(c, n, 262, -352, 196, INK, { slant: 0.2 * turn, turn })
+      digits(c, n, 226, -356, 178, INK, { slant: 0.2 * turn, turn })
     })
     back(ctx, s, c => {
       for (const m of [-1, 1])
@@ -76,7 +105,8 @@ const draw = [
     top(ctx, s, c => {
       poly(c, ACID, 84, -400, 150, -400, 150, 200, 190, 400, 110, 400, 84, 260)
       poly(c, INK, 160, -400, 172, -400, 172, 192, 214, 400, 200, 400, 160, 205)
-      for (let i = 0; i < 4; i++) poly(c, INK, 84, 20 + i * 34, 150, 0 + i * 34, 150, 16 + i * 34, 84, 36 + i * 34)
+      for (let i = 0; i < 4; i++)
+        poly(c, INK, 84, 20 + i * 34, 150, 0 + i * 34, 150, 16 + i * 34, 84, 36 + i * 34)
     })
   },
   // Redline: a white arrow around the car, its point at the nose.
@@ -86,7 +116,30 @@ const draw = [
     belt(ctx, s, (c, turn) => {
       poly(c, '#fffdf5', -146, -372, 60, -540, 34, -452, 700, -452, 700, -322, 34, -300, 72, -196)
       poly(c, '#7d0206', 34, -300, 700, -322, 700, -300, 40, -279)
-      poly(c, '#d5060b', -640, -500, -200, -500, -160, -372, -200, -240, -640, -240, -640, -252, -208, -252, -174, -372, -208, -488, -640, -488)
+      poly(
+        c,
+        '#d5060b',
+        -640,
+        -500,
+        -200,
+        -500,
+        -160,
+        -372,
+        -200,
+        -240,
+        -640,
+        -240,
+        -640,
+        -252,
+        -208,
+        -252,
+        -174,
+        -372,
+        -208,
+        -488,
+        -640,
+        -488,
+      )
       digits(c, n, 236, -379, 118, INK, { slant: 0.2 * turn, turn })
     })
     back(ctx, s, c => {
@@ -94,7 +147,22 @@ const draw = [
       for (const m of [-1, 1])
         for (let i = 0; i < 3; i++) {
           const x = 100 + i * 30
-          poly(c, '#d5060b', m * x, -388, m * (x + 34), -446, m * (x + 50), -446, m * (x + 16), -388, m * (x + 50), -328, m * (x + 34), -328)
+          poly(
+            c,
+            '#d5060b',
+            m * x,
+            -388,
+            m * (x + 34),
+            -446,
+            m * (x + 50),
+            -446,
+            m * (x + 16),
+            -388,
+            m * (x + 50),
+            -328,
+            m * (x + 34),
+            -328,
+          )
         }
     })
     top(ctx, s, c => {
@@ -125,7 +193,19 @@ const draw = [
       digits(c, n, -52, -388, 128, white, { slant: 0.2 * turn, turn })
       for (let i = 0; i < 24; i++)
         for (let j = 0; j < 2; j++)
-          if ((i + j) % 2) poly(c, white, -640 + i * 20, -232 + j * 20, -620 + i * 20, -232 + j * 20, -620 + i * 20, -212 + j * 20, -640 + i * 20, -212 + j * 20)
+          if ((i + j) % 2)
+            poly(
+              c,
+              white,
+              -640 + i * 20,
+              -232 + j * 20,
+              -620 + i * 20,
+              -232 + j * 20,
+              -620 + i * 20,
+              -212 + j * 20,
+              -640 + i * 20,
+              -212 + j * 20,
+            )
     })
     back(ctx, s, c => void c)
     top(ctx, s, c => {
@@ -135,7 +215,18 @@ const draw = [
           if ((i + j) % 2 || j < 1) continue
           const x = -260 + i * 40 + 20
           const y = 400 - (8 - j) * 40
-          poly(c, white, x - r / 2, y - r / 2, x + r / 2, y - r / 2, x + r / 2, y + r / 2, x - r / 2, y + r / 2)
+          poly(
+            c,
+            white,
+            x - r / 2,
+            y - r / 2,
+            x + r / 2,
+            y - r / 2,
+            x + r / 2,
+            y + r / 2,
+            x - r / 2,
+            y + r / 2,
+          )
         }
       for (const m of [-1, 1])
         for (let i = 0; i < 6; i++)
@@ -176,7 +267,7 @@ const draw = [
       }
       poly(c, '#0c111a', 700, -600, 330, -600, 300, -330, 470, -300, 700, -420)
       poly(c, rust, -640, -224, -180, -224, SEAM, -212, SEAM, -200, -640, -212)
-      digits(c, n, 372, -372, 128, cream, { slant: 0.2 * turn, turn })
+      digits(c, n, 268, -366, 132, cream, { slant: 0.2 * turn, turn })
     })
     back(ctx, s, c => {
       poly(c, teal, -300, -600, 300, -600, 300, -100, -300, -100)
@@ -184,14 +275,34 @@ const draw = [
       for (const i of list)
         for (const m of i ? [-1, 1] : [1]) {
           const a = m * i * 0.27
-          feather(c, i % 2 ? '#061724' : '#0c111a', 0, -560, Math.sin(a) * 90, -560 + Math.cos(a) * 90, Math.sin(a) * 300, -560 + Math.cos(a) * 262, 56)
+          feather(
+            c,
+            i % 2 ? '#061724' : '#0c111a',
+            0,
+            -560,
+            Math.sin(a) * 90,
+            -560 + Math.cos(a) * 90,
+            Math.sin(a) * 300,
+            -560 + Math.cos(a) * 262,
+            56,
+          )
           tip(c, i % 2 ? rust : cream, Math.sin(a) * 300, -560 + Math.cos(a) * 262, a)
         }
     })
     top(ctx, s, c => {
       for (const m of [-1, 1]) {
         for (let i = 6; i >= 0; i--)
-          feather(c, i % 2 ? '#061724' : '#0c111a', m * 260, -170 + i * 20, m * (200 - i * 4), -60 + i * 40, m * (150 - i * 20), 120 + i * 52, 46)
+          feather(
+            c,
+            i % 2 ? '#061724' : '#0c111a',
+            m * 260,
+            -170 + i * 20,
+            m * (200 - i * 4),
+            -60 + i * 40,
+            m * (150 - i * 20),
+            120 + i * 52,
+            46,
+          )
         poly(c, cream, m * 104, SEAM, m * 260, SEAM, m * 260, -210, m * 150, -250)
         poly(c, rust, m * 128, SEAM, m * 260, SEAM, m * 260, -186)
       }
@@ -242,7 +353,18 @@ const draw = [
       }
       for (const m of [-1, 1])
         for (let i = 0; i < 2; i++)
-          poly(c, warm(c, -340, -200), m * (176 + i * 10), -330 + i * 22, m * 300, -330 + i * 22, m * 300, -320 + i * 22, m * (182 + i * 10), -320 + i * 22)
+          poly(
+            c,
+            warm(c, -340, -200),
+            m * (176 + i * 10),
+            -330 + i * 22,
+            m * 300,
+            -330 + i * 22,
+            m * 300,
+            -320 + i * 22,
+            m * (182 + i * 10),
+            -320 + i * 22,
+          )
     })
     top(ctx, s, c => {
       const g = c.createLinearGradient(0, SEAM, 0, 390)
@@ -252,11 +374,28 @@ const draw = [
       c.fillRect(-300, SEAM, 600, 700)
       for (let i = 0; i < 26; i++) {
         const [a, b] = [Math.sin(i * 12.9898) * 43758.5453, Math.sin(i * 78.233) * 24634.6345]
-        disc(c, '#ffe2b8', (a - Math.floor(a) - 0.5) * 430, SEAM + 20 + (b - Math.floor(b)) * 300, 1.6 + (i % 4) * 0.9)
+        disc(
+          c,
+          '#ffe2b8',
+          (a - Math.floor(a) - 0.5) * 430,
+          SEAM + 20 + (b - Math.floor(b)) * 300,
+          1.6 + (i % 4) * 0.9,
+        )
       }
       for (let i = 0; i < 5; i++) {
         const y = 372 - i * i * 7 - i * 16
-        poly(c, ['#ff4f4f', '#ff7a44', '#ff9a3c', '#ffb84c', '#ffd45e'][i], -300, y, 300, y, 300, y - 9 + i, -300, y - 9 + i)
+        poly(
+          c,
+          ['#ff4f4f', '#ff7a44', '#ff9a3c', '#ffb84c', '#ffd45e'][i],
+          -300,
+          y,
+          300,
+          y,
+          300,
+          y - 9 + i,
+          -300,
+          y - 9 + i,
+        )
       }
       for (const m of [-1, 1]) {
         poly(c, '#ff9a3c', m * 112, -400, m * 126, -400, m * 126, SEAM, m * 112, SEAM)
@@ -272,9 +411,32 @@ const draw = [
     const wood = (c, list, colour) => list.forEach(([x, y, h]) => pine(c, colour, x, y, h))
     belt(ctx, s, (c, turn) => {
       disc(c, glow, 66, -440, 78)
-      wood(c, [[-120, -270, 170], [-40, -262, 140], [60, -268, 176], [150, -262, 130], [240, -266, 150], [330, -262, 190], [420, -262, 150], [505, -262, 175], [590, -262, 140]], far)
+      wood(
+        c,
+        [
+          [-120, -270, 170],
+          [-40, -262, 140],
+          [60, -268, 176],
+          [150, -262, 130],
+          [240, -266, 150],
+          [330, -262, 190],
+          [420, -262, 150],
+          [505, -262, 175],
+          [590, -262, 140],
+        ],
+        far,
+      )
       poly(c, dark, SEAM, -238, 40, -262, 300, -240, 700, -268, 700, -100, SEAM, -100)
-      wood(c, [[-96, -226, 268], [8, -214, 190], [420, -214, 268], [496, -240, 172]], dark)
+      wood(
+        c,
+        [
+          [-96, -226, 268],
+          [8, -214, 190],
+          [420, -214, 268],
+          [496, -240, 172],
+        ],
+        dark,
+      )
       digits(c, n, 224, -398, 146, dark, { slant: 0.2 * turn, turn })
       for (let i = 0; i < 9; i++) pine(c, '#0e5a48', -590 + i * 50, -204, 46 + (i % 3) * 16)
       poly(c, '#0e5a48', -640, -206, SEAM, -206, SEAM, -196, -640, -196)
@@ -283,8 +445,32 @@ const draw = [
       c.fillStyle = sky
       c.fillRect(-300, -600, 600, 500)
       disc(c, glow, 78, -430, 62)
-      wood(c, [[-168, -300, 150], [-112, -300, 128], [-46, -300, 150], [20, -300, 118], [70, -300, 150], [128, -300, 126], [182, -300, 146]], far)
-      wood(c, [[-206, -290, 190], [-140, -290, 122], [-78, -290, 92], [-8, -290, 80], [104, -290, 88], [160, -290, 128], [214, -290, 186]], dark)
+      wood(
+        c,
+        [
+          [-168, -300, 150],
+          [-112, -300, 128],
+          [-46, -300, 150],
+          [20, -300, 118],
+          [70, -300, 150],
+          [128, -300, 126],
+          [182, -300, 146],
+        ],
+        far,
+      )
+      wood(
+        c,
+        [
+          [-206, -290, 190],
+          [-140, -290, 122],
+          [-78, -290, 92],
+          [-8, -290, 80],
+          [104, -290, 88],
+          [160, -290, 128],
+          [214, -290, 186],
+        ],
+        dark,
+      )
       poly(c, dark, -300, -334, 300, -334, 300, -100, -300, -100)
     })
     top(ctx, s, c => {
@@ -293,8 +479,16 @@ const draw = [
       g.addColorStop(1, sky)
       c.fillStyle = g
       c.fillRect(-300, SEAM, 600, 700)
-      for (const [x, y, w] of [[-140, 10, 34], [-92, 48, 26], [-160, 74, 22], [130, 150, 30], [168, 184, 22]]) bird(c, dark, x, y, w)
-      for (const m of [-1, 1]) for (let i = 0; i < 3; i++) pine(c, '#0e5a48', m * (122 + i * 30), SEAM - 12, 120 - i * 26)
+      for (const [x, y, w] of [
+        [-140, 10, 34],
+        [-92, 48, 26],
+        [-160, 74, 22],
+        [130, 150, 30],
+        [168, 184, 22],
+      ])
+        bird(c, dark, x, y, w)
+      for (const m of [-1, 1])
+        for (let i = 0; i < 3; i++) pine(c, '#0e5a48', m * (122 + i * 30), SEAM - 12, 120 - i * 26)
     })
   },
   // Ember: sparks from below, and three quick strokes.
@@ -310,20 +504,59 @@ const draw = [
         }
     }
     belt(ctx, s, (c, turn) => {
-      dots(c, (x, y) => 6.4 * ((x - 60) / 560) + 5.4 * ((y + 420) / 230) - 1.2, SEAM, 640, -600, -160)
-      for (let i = 0; i < 2; i++) poly(c, cream, -110 + i * 84, -196, 44 + i * 84, -560, 100 + i * 84, -560, -54 + i * 84, -196)
-      digits(c, n, 290, -420, 138, cream, { slant: 0.2 * turn, turn })
+      dots(
+        c,
+        (x, y) => 6.4 * ((x - 60) / 560) + 5.4 * ((y + 420) / 230) - 1.2,
+        SEAM,
+        640,
+        -600,
+        -160,
+      )
+      for (let i = 0; i < 2; i++)
+        poly(
+          c,
+          cream,
+          -110 + i * 84,
+          -196,
+          44 + i * 84,
+          -560,
+          100 + i * 84,
+          -560,
+          -54 + i * 84,
+          -196,
+        )
+      digits(c, n, 256, -424, 138, cream, { slant: 0.2 * turn, turn })
       poly(c, fire, -640, -224, SEAM, -224, SEAM, -215, -640, -215)
     })
     back(ctx, s, c => {
       c.fillStyle = coal
       c.fillRect(-300, -600, 600, 500)
-      dots(c, (x, y) => 5.8 * ((y + 470) / 130) + 3.4 * (Math.abs(x) / 220) ** 2 - 0.9, -300, 300, -600, -160)
+      dots(
+        c,
+        (x, y) => 5.8 * ((y + 470) / 130) + 3.4 * (Math.abs(x) / 220) ** 2 - 0.9,
+        -300,
+        300,
+        -600,
+        -160,
+      )
     })
     top(ctx, s, c => {
       dots(c, (x, y) => 6 * ((y - 90) / 290) + 2.6 * (Math.abs(x) / 220) ** 2, -300, 300, SEAM, 420)
-      for (let i = 0; i < 2; i++) poly(c, cream, -210 + i * 62, 60, -110 + i * 62, SEAM, -70 + i * 62, SEAM, -170 + i * 62, 60)
-      for (const m of [-1, 1]) poly(c, fire, m * 116, -400, m * 126, -400, m * 126, SEAM, m * 116, SEAM)
+      for (let i = 0; i < 2; i++)
+        poly(
+          c,
+          cream,
+          -210 + i * 62,
+          60,
+          -110 + i * 62,
+          SEAM,
+          -70 + i * 62,
+          SEAM,
+          -170 + i * 62,
+          60,
+        )
+      for (const m of [-1, 1])
+        poly(c, fire, m * 116, -400, m * 126, -400, m * 126, SEAM, m * 116, SEAM)
     })
   },
 ]
@@ -403,13 +636,13 @@ function contours(ctx, s) {
     right: (u, v) => [235, v, -u],
     back: (u, v) => [u, v, 418],
     front: (u, v) => [-u, v, -418],
-    top: (u, v) => [u, 640, -v],
+    lid: (u, v) => [u, 640, -v],
   }
   const step = 6
   for (const side of Object.keys(where))
     onPanel(ctx, side, s, c => {
       const at = where[side]
-      const [x0, y0, w, h] = side === 'top' ? [-258, -390, 86, 134] : [-414, -642, 138, 82]
+      const [x0, y0, w, h] = side === 'lid' ? [-258, -390, 86, 134] : [-414, -642, 138, 82]
       const f = []
       for (let j = 0; j <= h; j++)
         for (let i = 0; i <= w; i++) f.push(hill(...at(x0 + i * step, -(y0 + j * step))))
@@ -446,7 +679,7 @@ function contours(ctx, s) {
       c.beginPath()
       if (side === 'left') c.rect(-500, -700, 500 + SEAM, 700)
       else if (side === 'right') c.rect(-SEAM, -700, 500, 700)
-      else if (side === 'top') c.rect(-300, -500, 600, 500 + SEAM)
+      else if (side === 'lid') c.rect(-300, -500, 600, 500 + SEAM)
       else if (side === 'front') c.rect(-300, -700, 600, 700)
       else c.rect(0, 0, 0, 0)
       c.clip()
@@ -454,13 +687,12 @@ function contours(ctx, s) {
       c.restore()
     })
 }
-void place
 
-/** Draws livery `n` with the number `text` on a sheet of `scale` pixels a metre. */
-export function livery(ctx, scale, n, text) {
-  ;(draw[n] ?? draw[0])(ctx, scale, text)
-  cover(ctx, scale)
-  back(ctx, scale, c => {
+/** Draws livery `n` with the number `text`. */
+export function livery(ctx, board, n, text) {
+  ;(draw[n] ?? draw[0])(ctx, board, text)
+  cover(ctx, board)
+  back(ctx, board, c => {
     // Where the wall has no room, the number stands on the dark cover.
     const colour = { 2: '#ffffff', 4: '#fff2d6', 5: '#ffb84c', 6: '#ff942f', 7: '#ff9921' }[n]
     if (colour) digits(c, text, 0, -240, 92, colour, { slant: 0.12 })
