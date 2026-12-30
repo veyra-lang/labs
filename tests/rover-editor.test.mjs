@@ -444,6 +444,28 @@ test('the shelf keeps circuits, and a time belongs to one road', () => {
   assert.equal(decode(again.codeOf(again.list[0], 'Mia')).sketch.by, 'Mia')
 })
 
+test('a circuit of the server keeps the number of its own road', () => {
+  const store = box()
+  const one = shelf(store)
+  const own = one.make(begin(0))
+  one.published(own, 1000)
+  assert.equal(one.online(own), 1000)
+  one.keep(own, edit.addThing(edit.open(own.sketch), 0, 40, 0).sketch)
+  assert.equal(one.online(own), 0, 'another road than the published one')
+  // The sketch of a stranger's circuit is a copy: its plan has another number.
+  const theirs = one.make(begin(1), { mine: false, server: 1001, road: 123456789, claimed: 30 })
+  one.finish(theirs, 123456789, 31.5, null)
+  const kept = shelf(store).list.find(r => r.server === 1001)
+  assert.equal(kept.mine, false)
+  const two = shelf(store)
+  assert.equal(two.numberOf(kept), 123456789)
+  assert.equal(two.best(kept), 31.5)
+  assert.equal(two.author(kept), 30)
+  assert.equal(two.online(kept), 1001)
+  two.published(own, 0)
+  assert.equal(two.online(own), 0)
+})
+
 test('a broken shelf still opens and never drops a circuit by itself', () => {
   const store = box()
   const one = shelf(store)
