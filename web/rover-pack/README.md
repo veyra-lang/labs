@@ -41,28 +41,28 @@ last one that holds it: the page after it already has the pack inside.
 
 ## Files
 
-| File                                   | Job                                                                                                             |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `race.mjs`                             | Turbo, pickups, knockout and parcel rules. Its state travels with the race snapshot, so replays repeat exactly. |
-| `flow.mjs`                             | Style chain and grades                                                                                          |
-| `calendar.mjs`                         | Daily circuit, medals, cups, tour, orders                                                                       |
-| `driver.mjs`                           | Profile, levels, goals, stickers, unlocks                                                                       |
-| `duel.mjs`                             | Laps as links                                                                                                   |
-| `skies.mjs`, `post.mjs`, `scenery.mjs` | Light, finishing pass, effects                                                                                  |
-| `radio.mjs`                            | Music and cues                                                                                                  |
-| `director.mjs`                         | Opening flight, television and photo cameras                                                                    |
-| `hud.mjs`, `screens.mjs`, `pack.css`   | Display and menus                                                                                               |
-| `props.mjs`, `yard.mjs`                | Things on the road that break: where they stand, how they fall (small rigid bodies, the same on every computer) |
-| `stock.mjs`, `wares.mjs`, `flecks.mjs` | How they look: one mesh for all, their models, splinters and leaves                                             |
-| `wreck.mjs`, `damage.mjs`              | Damage of a rover: the shared rules, and dents, scratches and lost parts on the model                           |
-| `smash.mjs`, `bangs.mjs`, `sketch.mjs` | Glue for all this, sounds of materials, the small picture in the race display                                   |
-| `ride.mjs`, `hull.mjs`                 | The steady camera and the lower back of the rover                                                               |
-| `version.mjs`                          | The version that players see in the menu                                                                        |
-| `pack.mjs`                             | Glue. `create(host)` returns the hooks that the game calls.                                                     |
-| `places.mjs`, `places/`                | Every place in the game that changes, by name, one file per area                                                |
-| `styles/`                              | Styles, one file per area                                                                                       |
-| `files/`                               | New pictures and models. The build copies them to `pack/` beside the page.                                      |
-| `build.mjs`                            | Applies the places, adds the code and renews the CSP hash                                                       |
+| File                                                | Job                                                                                                             |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `race.mjs`                                          | Turbo, pickups, knockout and parcel rules. Its state travels with the race snapshot, so replays repeat exactly. |
+| `flow.mjs`                                          | Style chain and grades                                                                                          |
+| `calendar.mjs`                                      | Daily circuit, medals, cups, tour, orders                                                                       |
+| `driver.mjs`                                        | Profile, levels, goals, stickers, unlocks                                                                       |
+| `duel.mjs`                                          | Laps as links                                                                                                   |
+| `skies.mjs`, `post.mjs`, `scenery.mjs`              | Light, finishing pass, effects                                                                                  |
+| `radio.mjs`                                         | Music and cues                                                                                                  |
+| `director.mjs`                                      | Opening flight, television and photo cameras                                                                    |
+| `hud.mjs`, `screens.mjs`, `pack.css`                | Display and menus                                                                                               |
+| `props.mjs`, `yard.mjs`                             | Things on the road that break: where they stand, how they fall (small rigid bodies, the same on every computer) |
+| `stock.mjs`, `wares.mjs`, `flecks.mjs`, `blots.mjs` | How they look: one mesh for all, their models, splinters and leaves, the dark place under them                  |
+| `wreck.mjs`, `damage.mjs`                           | Damage of a rover: the shared rules, and dents, scratches and lost parts on the model                           |
+| `smash.mjs`, `bangs.mjs`, `sketch.mjs`              | Glue for all this, sounds of materials, the small picture in the race display                                   |
+| `ride.mjs`, `hull.mjs`                              | The steady camera and the lower back of the rover                                                               |
+| `version.mjs`                                       | The version that players see in the menu                                                                        |
+| `pack.mjs`                                          | Glue. `create(host)` returns the hooks that the game calls.                                                     |
+| `places.mjs`, `places/`                             | Every place in the game that changes, by name, one file per area                                                |
+| `styles/`                                           | Styles, one file per area                                                                                       |
+| `files/`                                            | New pictures and models. The build copies them to `pack/` beside the page.                                      |
+| `build.mjs`                                         | Applies the places, adds the code and renews the CSP hash                                                       |
 
 If the published game changes, the build stops and names the place it cannot
 find. To move the pack into the sources of the game, make the changes listed in
