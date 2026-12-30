@@ -396,7 +396,10 @@ export function create(host) {
       cameras.intro(camera, cars, me, clamp(1 - (race.countdown - 3) / intro))
     else if (cam === 5) cameras.tv(camera, cars, me, time, reset)
     else if (cam === 6) cameras.photo(camera, cars, me, photo)
-    else if (cam === 0 || cam === 1) {
+    else if (cam === 7) {
+      const now = pack.drama.frame()
+      if (now) cameras.line(camera, cars, me, now.rival, now.t)
+    } else if (cam === 0 || cam === 1) {
       const a = race.local?.actual
       const push = cars[me].boost > 0 ? 1 : 0
       pack.push =
