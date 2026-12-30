@@ -117,7 +117,7 @@ export function exhaust(T, kit, { say, tach }) {
     pipes() {
       live = kit.pipes.filter(p => !kit.gone(p.part))
     },
-    step(dt, time, car, { air, near, index, rev, wake, much }) {
+    step(dt, time, car, { air, near, index, rev, wake, much, left = 1 }) {
       const { engine, stage } = kit.build
       const kind = KINDS[engine]
       const t = rev === null ? tach(index, car) : null
@@ -162,7 +162,7 @@ export function exhaust(T, kit, { say, tach }) {
         if (s.next <= 0) {
           s.left--
           s.next = 0.06 + Math.random() * 0.13
-          pop(air, car, 0.45 + 0.14 * stage + Math.random() * 0.2, kind)
+          pop(left > 0.3 ? air : null, car, 0.45 + 0.14 * stage + Math.random() * 0.2, kind)
         }
       }
       if (!air || !live.length || !dt) return
