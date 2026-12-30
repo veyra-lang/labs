@@ -14,6 +14,30 @@ const SNOW = 0xffffff
 const IRON = 0x2c3238
 const WARM = 0xffb45c
 
+const LAWN = 13
+// What makes straw and red earth of the green of a lawn: factors for its colour.
+const STRAW = [1.5, 1.1, 1.7]
+const EARTH = [1.42, 0.66, 1.15]
+
+/** Dry grass on red earth: the land of the red cliffs was a green lawn. */
+function parch(n) {
+  const wave = (x, z) =>
+    Math.sin(x * 0.43 + Math.cos(z * 0.31) * 1.7) +
+    Math.sin(z * 0.57 - x * 0.21 + 2) +
+    0.6 * Math.sin(x * 1.9 + z * 1.3)
+  for (const mesh of [n.land, ...n.root.children.filter(m => m.name === 'Bank')]) {
+    const { position, color, matter } = mesh?.geometry?.attributes ?? {}
+    if (!color || !matter) continue
+    const [at, tone, kind] = [position.array, color.array, matter.array]
+    for (let i = 0; i < kind.length; i++) {
+      if (Math.round(kind[i]) !== LAWN) continue
+      const bare = Math.max(0, Math.min(1, 0.42 + 0.42 * wave(at[i * 3], at[i * 3 + 2])))
+      for (let c = 0; c < 3; c++) tone[i * 3 + c] *= mix(STRAW[c], EARTH[c], bare)
+    }
+    color.needsUpdate = true
+  }
+}
+
 /** What the signs of an island say. Eight lines in one picture. */
 const NAMES = [
   ['TEA HOUSE', 'GREENHOUSE', 'BOOKS', 'FLOWERS', 'MAPLE CAFE', 'RECORDS', 'CERAMICS', 'POST'],
@@ -755,6 +779,7 @@ export function quarters(T, W, n) {
     behind() {
       behind(T, W, n, roll, chimneys)
       if (theme === 'beach') edges()
+      if (theme === 'cliff' && region === 1) parch(n)
     },
     /** Everything is built: the signs become one mesh. */
     finish() {
