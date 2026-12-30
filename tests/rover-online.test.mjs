@@ -236,13 +236,97 @@ test('a page of version 1.0 meets the new server: old rules, old circuits, its o
   assert.deepEqual(old[0].log.ends[0].results, old[1].log.ends[0].results)
 })
 
+test('the first server: a page of today races there with the old rules, and finds its successor', async () => {
+  const e = evening({ first: true })
+  // Everything that the first server does not know: a kind, upgrades, damage.
+  const mine = { ...TUNED, skin: 3, tires: 1, damage: undefined }
+  const a = e.person({ name: 'Ana', loadout: mine })
+  const b = e.person({ name: 'Bob' })
+  await e.run(1)
+  assert.equal(a.net.state.link, 'on')
+  assert.equal(a.net.state.server, 1)
+  assert.ok(Object.values(a.net.state.features).every(v => v === false))
+
+  // Records do not exist there. The lap is not lost, it waits.
+  await assert.rejects(a.net.board({ track: 1 }), { why: 'old' })
+  const run = lap({ track: 1 })
+  await assert.rejects(a.net.submit(run), { why: 'old' })
+  assert.equal(Object.keys(a.shelf).length, 1)
+
+  // A private room with a rule of today: the page asks only for what is there.
+  const room = await a.wait(
+    a.net.host({ track: 5, laps: 1, fill: true, equal: false, rule: 'survival' }),
+  )
+  assert.equal(room.ok, true)
+  assert.equal((await b.wait(b.net.join({ kind: 'code', code: room.code }))).ok, true)
+  b.room.ready()
+  await e.run(1)
+  a.room.start()
+  await e.until(() => a.log.ends.length && b.log.ends.length, 300)
+  const [{ desc, track, plan, local }] = a.log.starts
+  assert.equal(desc.rules, CLASSIC)
+  assert.equal(track.shapes, undefined, 'the road of version 1.0')
+  assert.equal(track.length, game.sim.classic(5).length)
+  assert.deepEqual([plan, local], [undefined, undefined])
+  for (const parts of desc.players) assert.deepEqual(parts, classic(parts))
+  assert.equal(desc.players[0].skin, 3)
+  for (const p of [a, b]) {
+    assert.equal(p.room.metrics.corrections, 0)
+    assert.ok(p.room.metrics.checks > 4)
+    assert.deepEqual(p.log.errors, [])
+  }
+  assert.deepEqual(a.log.ends[0].results, b.log.ends[0].results)
+  a.net.leave()
+  b.net.leave()
+  await e.run(1)
+
+  // A quick match, too.
+  const quick = a.wait(a.net.join({ kind: 'quick' }))
+  assert.equal((await quick).ok, true)
+  await e.until(() => a.log.starts.length > 1, 60)
+  assert.equal(a.log.starts[1].desc.rules, CLASSIC)
+  a.net.leave()
+  await e.run(1)
+
+  // The new server at the same address: the same page, no reload.
+  e.upgrade()
+  await e.run(1)
+  a.net.connect()
+  await e.until(() => a.net.state.server === 2 && !Object.keys(a.shelf).length, 90)
+  assert.equal(a.net.state.features.boards, true)
+  const table = await a.wait(a.net.board({ track: 1 }))
+  assert.equal(table.me.time, run.time)
+  const next = await a.wait(a.net.host({ track: 5, laps: 1, fill: true }))
+  assert.equal(next.ok, true)
+  await e.run(1)
+  a.room.start()
+  await e.until(() => a.log.starts.length > 2, 60)
+  assert.equal(a.log.starts[2].desc.rules, RULES)
+  assert.deepEqual(e.failures, [])
+})
+
+test('a search ends, also when the server never starts the race', async () => {
+  for (const first of [true, false]) {
+    const e = evening({ first })
+    const a = e.person({ name: 'Ana' })
+    await e.run(1)
+    assert.equal((await a.wait(a.net.join({ kind: 'quick' }))).ok, true)
+    e.sleep()
+    const from = e.w.now
+    await e.until(() => a.heard.some(h => h.type === 'late'), 75)
+    assert.ok(e.w.now - from < 40000)
+    assert.equal(a.room, null)
+    assert.equal(a.log.starts.length, 0)
+  }
+})
+
 test('times count only when the server drives the same lap', async () => {
   const e = evening()
   const a = e.person({ name: 'Ana' })
   const b = e.person({ name: 'Bob' })
   await e.run(1)
-  const run = lap({ track: 2 })
-  const slow = lap({ track: 2, hold: 0.8 })
+  const run = lap({ track: 3 })
+  const slow = lap({ track: 3, hold: 0.8 })
   assert.deepEqual(await b.wait(b.net.submit(slow)), {
     ok: true,
     rank: 1,
@@ -259,7 +343,7 @@ test('times count only when the server drives the same lap', async () => {
   await no({ inputs: run.inputs.map(() => BOT) }, 'time')
   await no({ loadout: { motor: 2 } }, 'time')
   await no({ track: 77 }, 'track')
-  const table = await b.wait(b.net.board({ track: 2, kind: 'lap', span: 'week' }))
+  const table = await b.wait(b.net.board({ track: 3, kind: 'lap', span: 'week' }))
   assert.deepEqual(
     table.rows.map(r => [r.rank, r.name, r.mine]),
     [
@@ -488,16 +572,16 @@ test('players: friends, another device, a new name, and gone without a trace', a
   const b = e.person({ name: 'Bob' })
   await e.run(1)
   assert.equal(a.net.me, null, 'looking around makes no player')
-  await a.wait(a.net.submit(lap({ track: 0 })))
-  await b.wait(b.net.submit(lap({ track: 0, hold: 0.9 })))
+  await a.wait(a.net.submit(lap({ track: 1 })))
+  await b.wait(b.net.submit(lap({ track: 1, hold: 0.9 })))
   const { tag } = b.net.me
   assert.match(tag, /^[A-Z2-9]{5}$/)
   assert.equal((await a.wait(a.net.follow(tag))).ok, true)
   assert.deepEqual(await a.wait(a.net.friends()), [
     { tag, name: 'Bob', skin: 0, online: true, circuit: null },
   ])
-  assert.equal((await a.wait(a.net.board({ track: 0, friends: true }))).total, 2)
-  assert.equal((await b.wait(b.net.board({ track: 0, friends: true }))).total, 1)
+  assert.equal((await a.wait(a.net.board({ track: 1, friends: true }))).total, 2)
+  assert.equal((await b.wait(b.net.board({ track: 1, friends: true }))).total, 1)
   const card = await a.wait(a.net.player(tag))
   assert.equal(card.records[0].rank, 2)
   assert.equal(JSON.stringify(card).includes('address'), false)
@@ -511,7 +595,7 @@ test('players: friends, another device, a new name, and gone without a trace', a
   assert.equal(phone.net.me.tag, a.net.me.tag)
   assert.equal((await b.wait(b.net.recover(code))).why, 'code', 'a code works once')
   assert.deepEqual(await b.wait(b.net.erase()), { ok: true })
-  assert.equal((await a.wait(a.net.board({ track: 0 }))).total, 1)
+  assert.equal((await a.wait(a.net.board({ track: 1 }))).total, 1)
   assert.equal((await a.wait(never(a.net.player(tag)))).why, 'gone')
   const counts = e.records.counts()
   assert.deepEqual([counts.players, counts.runs], [1, 1])
@@ -617,6 +701,14 @@ async function start(data, env = {}) {
   })
   return { child, port, gone: new Promise(done => child.once('exit', done)) }
 }
+// Ten times the patience of a player, so that a busy machine changes nothing.
+const patient = {
+  setTimeout: (fn, ms) => setTimeout(fn, ms * 10),
+  clearTimeout,
+  setInterval,
+  clearInterval,
+  queueMicrotask,
+}
 function visitor(port, secret) {
   const net = network({
     url: `ws://127.0.0.1:${port}/rally/ws`,
@@ -624,6 +716,7 @@ function visitor(port, secret) {
     arena: game,
     keys: { get: () => secret, renew() {} },
     driver: () => ({ name: 'Ana', loadout: {} }),
+    timers: patient,
     enter() {},
     quit() {},
   })
