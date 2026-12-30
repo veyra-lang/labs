@@ -148,13 +148,13 @@ export function bench(host, pack) {
     }
   }
   const barHtml = b =>
-    `<div class="figure" data-change="${b.change}"><span>${b.name}</span><i class="gauge" style="--was:${b.was.toFixed(3)};--is:${b.is.toFixed(3)}"><i></i><i></i></i><em>${b.change ? `<s>${b.before}</s> ` : ''}<b>${b.after}</b> <small>${b.unit}</small></em></div>`
+    `<div class="figure" data-change="${b.change}"><span>${b.name}</span><i class="gauge" style="--was:${b.was.toFixed(3)};--is:${b.is.toFixed(3)}"><i></i><i></i></i><em>${b.change ? `<s>${b.before}</s> ` : ''}<b>${b.after}</b>${b.unit === '°' ? '°' : ` <small>${b.unit}</small>`}</em></div>`
   function bars(it) {
     const { group, build } = it
     if (group === 'tires') {
       const a = GAINS.paces[own().build.tire]
       const b = GAINS.paces[build.tire]
-      return `<h3>Speed on each road</h3>${ROADS.map((_, k) => barHtml(paceBar(k, a[k], b[k]))).join('')}`
+      return `<h3>Speed on each road, km/h</h3>${ROADS.map((_, k) => barHtml(paceBar(k, a[k], b[k]))).join('')}`
     }
     const a = figures(own().build)
     const b = figures(build)
@@ -301,6 +301,14 @@ export function bench(host, pack) {
     begin()
   }
 
+  /** Another page begins: take off what was only shown. */
+  function undress() {
+    if (!page) return
+    stop()
+    kit()?.wear?.(own().build)
+    pack.pit.show()
+  }
+
   // ---- Style ----
   const missing = it =>
     it.from ? it.from + '.' : `Level ${it.level}. You are at ${levelOf(pack.profile.xp).level}.`
@@ -363,6 +371,7 @@ export function bench(host, pack) {
     else pack.cue(id)
   }
   function style() {
+    undress()
     page = 'style'
     tried = {}
     const kind = last.look
@@ -385,6 +394,7 @@ export function bench(host, pack) {
 
   // ---- which rover ----
   function rover() {
+    undress()
     page = 'rover'
     at = pack.garage.kind
     host.garage(
@@ -447,6 +457,7 @@ export function bench(host, pack) {
 
   // ---- Repair ----
   function repair() {
+    undress()
     page = 'repair'
     const w = wounds(own().damage)
     at = w.list[0]?.id ?? null
@@ -560,10 +571,11 @@ export function bench(host, pack) {
     pack.pit.frame(({ tall, wide }) => {
       if (tall)
         return page === 'repair' ? { x: 0.5, y: 0.3, zoom: 1 } : { x: 0.5, y: 0.27, zoom: 1 }
-      const flat = wide > 1.92
+      // Tires and kinds of rovers stand in two rows, so the rover stands higher.
+      const rows = page === 'rover' || (page === 'upgrades' && last.group === 'tires')
       return page === 'upgrades'
-        ? { x: flat ? 0.45 : 0.46, y: flat ? 0.42 : 0.42, zoom: 0.98 }
-        : { x: 0.46, y: 0.42, zoom: 1.05 }
+        ? { x: wide > 1.92 ? 0.455 : 0.47, y: rows ? 0.37 : 0.41, zoom: 0.88 }
+        : { x: 0.46, y: rows ? 0.4 : 0.42, zoom: 1 }
     })
     pack.pit.ticker(() => {
       if (!run) return false
