@@ -58,13 +58,13 @@ export const SHAPES = [
     name: 'Snake',
     line: [
       ...Array.from({ length: 25 }, (_, k) =>
-        at(-36 + 3 * k, -10 + 7 * cos((k * 3 * Math.PI) / 18)),
+        at(-36 + 3 * k, -10 + 6 * cos((k * 3 * Math.PI) / 18)),
       ),
       ...corners([
-        [46, -3],
-        [46, 22],
-        [-46, 22],
-        [-46, -3],
+        [44, -4],
+        [44, 19],
+        [-44, 19],
+        [-44, -4],
       ]).slice(1, -1),
     ],
   },
