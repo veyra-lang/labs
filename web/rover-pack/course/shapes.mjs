@@ -85,7 +85,7 @@ const shapes = {
       ],
       // A rail keeps the slow lane apart from the ramp and the hole.
       solids: e.lane ? rail(1.2, far + 0.4, w => split(w), 0.07, 0.42 + e.height * 0.4) : [],
-      air: [{ ramp: 0, lip, far, least, side: e.side, lane: e.lane }],
+      air: [{ ramp: 0, lip, far, rise: e.height, least, side: e.side, lane: e.lane }],
       marks: [
         { kind: 'lip', q: lip, d: 0, wide: 0 },
         { kind: 'far', q: far, d: 0, wide: 0 },
