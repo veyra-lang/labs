@@ -4,8 +4,26 @@ import { DEFAULT, MOUNTS } from '../kinds.mjs'
 import { tools } from './tools.mjs'
 import * as pebble from './pebble.mjs'
 import * as picnic from './picnic.mjs'
+import * as pip from './pip.mjs'
+import * as barrow from './barrow.mjs'
+import * as cupid from './cupid.mjs'
 
-const BODIES = { pebble, picnic }
+const BODIES = { pebble, picnic, pip, barrow, cupid }
+
+/**
+ * The knee of a leg of two equal links between two points, bent along `to` in z.
+ * Points are [x, y, z].
+ */
+export function knee(hip, foot, long, to) {
+  const d = foot.map((v, i) => v - hip[i])
+  const far = Math.hypot(...d)
+  const out = Math.sqrt(Math.max(0, long * long - (far * far) / 4))
+  // Across the leg, in the plane of the leg and the z axis.
+  const n = [(-d[2] * d[0]) / far, (-d[2] * d[1]) / far, far - (d[2] * d[2]) / far]
+  const l = Math.hypot(...n) || 1
+  return hip.map((v, i) => v + d[i] / 2 + (to * out * n[i]) / l)
+}
+export const LINK = 0.2
 
 /** game: { Build, ink, lens, bolt, tire(detail, loadout) } */
 export function models(game) {
@@ -48,8 +66,11 @@ export function models(game) {
       BODIES[id].rim(b, MOUNTS[id], t)
       return b.geometry()
     },
+    /** A leg in the frame of the game, or one link of a leg with joints. */
     leg(detail, id) {
-      const { b } = build(detail, id, 'leg')
+      if (!has(id, 'link')) return build(detail, id, 'leg').b.geometry()
+      const b = new game.Build(detail)
+      BODIES[id].link(b, LINK, t)
       return b.geometry()
     },
   }

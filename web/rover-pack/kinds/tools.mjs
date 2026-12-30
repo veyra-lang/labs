@@ -45,6 +45,9 @@ export function tools({ Build, ink, lens, bolt }) {
     glow: ink(0xf4f8ff, 0.3, 0, 1.5),
     stop: ink(0x9a0904, 0.23, 0, -1),
     red: ink(0x8d0703, 0.18, 0.19),
+    screen: ink(0x5f6a94, 0.2, 0.1, 0.5),
+    mint: ink(0x54f0a8, 0.3, 0, 1.1),
+    lime: ink(0xd8f03c, 0.45, 0, 0.25),
     amber: ink(0xe07a10, 0.3, 0.05, 0.12),
     lining: ink(0x363638, 0.8, 0.14),
     seal: ink(0x8c8278, 0.48),
@@ -62,9 +65,12 @@ export function tools({ Build, ink, lens, bolt }) {
    *   rows    [y, half width, front, back, radius in front, radius behind, shade]
    *   bow     how far the front, the back and the sides bulge
    *   arches  [{ z, y, r }] openings for the wheels
+   *   reach   the arches cut from this part of the half width outwards
    *   caps    1: closed below, 2: closed above
    */
-  function wall(b, rows, colour, { n, flat, bow = [0, 0, 0], arches = [], caps = 0 } = {}) {
+  function wall(b, rows, colour, o = {}) {
+    let { n, flat } = o
+    const { bow = [0, 0, 0], arches = [], reach = 0.5, caps = 0 } = o
     n ??= [2, 4, 6, 8][b.detail]
     flat ??= bow.some(Boolean) ? [2, 4, 6, 8][b.detail] : 1
     const cuts = arches.length ? cutsOf(arches, [6, 10, 16, 20][b.detail]) : []
@@ -94,7 +100,7 @@ export function tools({ Build, ink, lens, bolt }) {
         const c = s * hz - xz * hx
         const l = Math.hypot(a, c) || 1
         const pz = mid + (z - mid) * q
-        const up = Math.abs(x) > w * 0.5 ? Math.max(y, arched(arches, pz)) : y
+        const up = Math.abs(x) > w * reach ? Math.max(y, arched(arches, pz)) : y
         return [x * s, up, pz, a / l, c / l]
       }
       const out = []
@@ -142,26 +148,37 @@ export function tools({ Build, ink, lens, bolt }) {
     if (caps & 2) b.cap(from + (rows.length - 1) * size, size, 1, colour)
   }
 
-  /** The edge of an arch and the dark room behind it. */
+  /** The outside of a side wall over z, for a ring of wall(). */
+  const sideOf =
+    ([, w, f, k, rf, rb = rf], [, , bow] = [0, 0, 0]) =>
+    z => {
+      const into = Math.max(0, f + rf - z, z - k + rb)
+      const r = z < (f + k) / 2 ? rf : rb
+      const x = w - r + Math.sqrt(Math.max(0, r * r - into * into))
+      return x * (1 + (bow / w) * (1 - ((2 * z - f - k) / (k - f)) ** 2))
+    }
+  /** The edge of an arch and the dark room behind it. x: a number or sideOf(). */
   function arch(b, side, { z, y, r }, { x, inner, floor, colour = INK.black, out = 0.007 }) {
+    const wide = typeof x === 'function' ? x : () => x
     const steps = [8, 14, 22, 28][b.detail]
     const start = Math.asin(clamp((floor - y) / r, -0.9, 0.99))
     const profile = [
-      [r + 0.013, x - 0.003, 1, 0.2],
-      [r + 0.011, x + out * 0.7, 0.75, 0.7],
-      [r + 0.004, x + out, 0.1, 1],
-      [r - 0.002, x + out * 0.8, -0.6, 0.8],
-      [r - 0.004, x, -1, 0.05],
-      [r - 0.004, inner, -1, 0],
+      [r + 0.013, -0.003, 1, 0.2],
+      [r + 0.011, out * 0.7, 0.75, 0.7],
+      [r + 0.004, out, 0.1, 1],
+      [r - 0.002, out * 0.8, -0.6, 0.8],
+      [r - 0.004, 0, -1, 0.05],
+      [r - 0.004, null, -1, 0],
     ]
     const from = b.count
     const size = profile.length
     for (let i = 0; i <= steps; i++) {
       const a = start + ((Math.PI - 2 * start) * i) / steps
       const [c, s] = [Math.cos(a), Math.sin(a)]
-      profile.forEach(([rr, px, n, q], k) =>
+      const px = wide(z + r * c)
+      profile.forEach(([rr, dx, n, q], k) =>
         b.vertex(
-          side * px,
+          side * (dx === null ? inner : px + dx),
           y + rr * s,
           z + rr * c,
           side * q,
@@ -248,10 +265,10 @@ export function tools({ Build, ink, lens, bolt }) {
   ]
 
   /** The opening of the box under the lid: edge, seal and the lined room. `row` as in wall(). */
-  function mouth(b, row, floor, o = {}) {
+  function mouth(b, row, floor, { edge = INK.black, ...o } = {}) {
     const ring = (dy, d, shade) => inset(row, dy, d, shade)
     b.region = REGION.trim
-    wall(b, [ring(0, 0), ring(0.002, 0.006), ring(0.001, 0.02), ring(-0.004, 0.024)], INK.shell, o)
+    wall(b, [ring(0, 0), ring(0.002, 0.006), ring(0.001, 0.02), ring(-0.004, 0.024)], edge, o)
     const seal = [ring(-0.004, 0.02), ring(0.006, 0.022), ring(0.007, 0.03), ring(-0.01, 0.034)]
     wall(b, seal, INK.deep, o)
     const deep = floor - row[0]
@@ -441,6 +458,7 @@ export function tools({ Build, ink, lens, bolt }) {
     bolt,
     INK,
     wall,
+    sideOf,
     arch,
     curve,
     pipe,
