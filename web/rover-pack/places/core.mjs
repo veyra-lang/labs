@@ -119,7 +119,7 @@ export const places = [
   [
     'music in the sound object',
     'e.configure(l),e.setRace(a,c)',
-    'e.configure(l),e.setRace(a,c),RP.sound(n),RP.weather.sound(n)',
+    'e.configure(l),e.setRace(a,c),RP.sound(n),RP.weather.sound(n,RP.sound.master(n))',
   ],
   ['after the first menu', 'vd.get("campaign")==="1"&&_d("championship"),', 'RP.boot(),'],
   [

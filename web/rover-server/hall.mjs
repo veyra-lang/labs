@@ -620,19 +620,28 @@ export function hall({
     const { track, laps, skill, fill } = settings
     const seed = 1 + randomInt(2 ** 31 - 2)
     const region = world.list[track]?.region ?? 0
+    const circuit = track > 999 ? store.circuit(track) : null
+    const road = v2 ? world.track({ rules: RULES, track, plan: circuit?.plan }) : null
     const field = [...people]
+    for (const s of people)
+      s.drives = !settings.equal
+        ? s.loadout
+        : v2
+          ? equal(s.loadout, road)
+          : classic({ skin: s.loadout.skin })
+    // The bots are about as well equipped as the people.
+    const mine = people[Math.floor(people.length / 2)].drives
     if (fill)
       for (let k = field.length; k < GRID; k++)
-        field.push({ bot: true, ...rival({ region, skill, k, seed, old: !v2 }) })
-    if (settings.equal)
-      for (const s of field)
-        if (!s.bot) s.drives = (v2 ? equal : x => classic({ skin: x.skin }))(s.loadout)
+        field.push({
+          bot: true,
+          ...rival({ region, skill, k, seed, old: !v2, track: road, mine }),
+        })
     room.field = field
     room.round = rounds = (rounds + 1) % 2 ** 31
     room.status = 'racing'
     room.goAt = 0
     room.limit = now() + LOADING
-    const circuit = track > 999 ? store.circuit(track) : null
     room.desc = v2
       ? {
           rules: RULES,
@@ -648,16 +657,16 @@ export function hall({
         }
       : { rules: CLASSIC, mode: 'race', track, laps, seed, skill }
     const parts = s => s.drives ?? s.loadout
-    const mine = room.round
+    const round = room.round
     const on = {
       all(data) {
-        if (room.round !== mine) return
+        if (room.round !== round) return
         for (const s of field) if (s.line?.hearing) put(s.line, data)
         for (const c of room.watchers) if (c.hearing) put(c, data)
       },
       one(to, data) {
         const c = lines.get(to)
-        if (!c || c.room !== room || room.round !== mine) return
+        if (!c || c.room !== room || room.round !== round) return
         put(c, data)
         c.hearing = true
       },
@@ -665,7 +674,7 @@ export function hall({
         const c = field[k]?.line
         if (c) cut(c, 1008, 'Not a message of this game.')
       },
-      over: results => room.round === mine && finish(room, results),
+      over: results => room.round === round && finish(room, results),
       lost: () => close(room, 'The race was lost. Please start a new one.'),
     }
     room.race = races.open(

@@ -117,7 +117,7 @@ export function exhaust(T, kit, { say, tach }) {
     pipes() {
       live = kit.pipes.filter(p => !kit.gone(p.part))
     },
-    step(dt, time, car, { air, near, index, rev, wake }) {
+    step(dt, time, car, { air, near, index, rev, wake, much }) {
       const { engine, stage } = kit.build
       const kind = KINDS[engine]
       const t = rev === null ? tach(index, car) : null
@@ -167,7 +167,7 @@ export function exhaust(T, kit, { say, tach }) {
       }
       if (!air || !live.length || !dt) return
 
-      const far = near ? 1 : 0.3
+      const far = (near ? 1 : 0.3) * much
       const surface = car.wheels?.[0]?.surface
       const cold = surface === 5 || surface === 6 ? 1 : 0
       // The throttle opens: one thick puff, a black one from a diesel.

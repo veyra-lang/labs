@@ -81,7 +81,7 @@ export function garage(host, pack) {
       mine.build = { ...mine.build, turbine: 1 }
     const bots = players.filter(p => p.bot)
     if (!bots.length) return
-    const sky = pack.weather?.of?.(plan, track)
+    const sky = plan ? pack.weather?.of?.(plan, track) : null
     const hold = sky && !sky.idle && pack.weather.worth ? t => pack.weather.worth(sky, t) : null
     const wear = rivals(bots.length, skill, seed, mine.build, track, hold)
     const body = rivalKinds(bots.length, seed, mine)

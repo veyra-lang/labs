@@ -201,7 +201,7 @@ const shapes = {
     const shore = Math.min(4, e.length * 0.36)
     const f = (q, d, w, o) => {
       const deep = smooth(Math.min(q, e.length - q) / shore)
-      const dry = e.bridge ? strip(d, e.d, e.bridge) : 0
+      const dry = e.bridge ? strip(d, e.d, e.bridge, 0.4) : 0
       o.y += -e.depth * deep * (1 - dry) + 0.1 * dry * sin(((TAU / 2) * q) / e.length)
       if (dry > 0.5) o.g = 2
       else if (deep > 0.1) o.g = e.ground

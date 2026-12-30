@@ -51,6 +51,8 @@ import {
   turnTo,
 } from '../web/rover-pack/driver.mjs'
 import { nearest } from '../web/rover-pack/focus.mjs'
+import { KINDS } from '../web/rover-pack/kinds.mjs'
+import { plain, tidy } from '../web/rover-pack/upgrades.mjs'
 import { since } from '../web/rover-pack/rooms.mjs'
 
 const CIRCUITS = 51
@@ -177,6 +179,11 @@ test('a rover for a day has nothing of the own one but its colours', () => {
     const got = loan(l, own)
     assert.equal(got.skin, 3)
     assert.equal(got.kind, l.kind)
+    assert.ok(
+      KINDS.some(k => k.id === l.kind && l.name.endsWith(' ' + k.name)),
+      l.name,
+    )
+    assert.deepEqual(tidy(l.build), { ...plain(), ...l.build }, 'every upgrade exists')
     assert.deepEqual(got.build, l.build)
     assert.equal(got.motor, l.parts.motor ?? 0)
     assert.equal(got.wing, l.parts.wing ?? false)

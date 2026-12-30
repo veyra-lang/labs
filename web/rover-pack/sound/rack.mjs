@@ -15,6 +15,7 @@ export function rack() {
   const slots = Array.from({ length: AT.V }, () => null)
   const free = new Float64Array(AT.V) // when a slot has gone quiet
   const far = new Float32Array(AT.V)
+  const heads = Array.from({ length: AT.V }, () => ({ crank: null, where: null }))
   let sent = 0
 
   const post = message => node?.port.postMessage(message)
@@ -62,6 +63,8 @@ export function rack() {
     }
     slots[v] = owner
     far[v] = where.far
+    heads[v].crank = crank
+    heads[v].where = where
     aim(aims, v, AT, crank, where)
     node.connect(to, v)
     post({
@@ -76,7 +79,8 @@ export function rack() {
     let nearer = 0
     for (let k = 0; k < GARAGE; k++) if (slots[k] && k !== v && far[k] < where.far) nearer++
     where.lite = v !== GARAGE && nearer >= FULL ? 1 : 0
-    aim(aims, v, AT, crank, where)
+    heads[v].crank = crank
+    heads[v].where = where
   }
   /** Fades out in a tenth of a second. The caller then takes its own nodes away. */
   function drop(v, to, seconds = 0.13) {
@@ -102,6 +106,9 @@ export function rack() {
     send() {
       if (!node) return
       sent++
+      // The place of a far rover may be a few frames old, its revs are not.
+      for (let v = 0; v < AT.V; v++)
+        if (slots[v]) aim(aims, v, AT, heads[v].crank, heads[v].where)
       node.port.postMessage(aims)
     },
     get ready() {

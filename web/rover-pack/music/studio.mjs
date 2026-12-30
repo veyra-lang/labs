@@ -518,6 +518,150 @@ export function studio(rate) {
       return eq(swell(x, 0.028, 0.05), 'low', 5400, 0.7)
     },
 
+    // Five steel strings over a drum head, metal picks close to the bridge.
+    banjo(o) {
+      const f = hz(o.m)
+      const x = course({
+        f,
+        seconds: o.seconds,
+        ring: 1.15 * (220 / f) ** 0.45,
+        ringHigh: 0.34,
+        high: 5000,
+        at: 0.09,
+        soft: 3200 + 5200 * o.v,
+        width: 0.00014,
+        scrape: 0.18,
+      })
+      const out = box(
+        x,
+        [
+          [310, 3, 0.5],
+          [540, 4, 0.9],
+          [830, 4, 0.8],
+          [1270, 5, 0.6],
+          [1950, 5, 0.5],
+          [3100, 4, 0.4],
+        ],
+        { from: 1500, to: 6000, count: 8, high: 0.1, dry: 0.3, id: 'banjo' },
+      )
+      const head = skin({
+        f: 295,
+        ring: 0.05,
+        seconds: 0.08,
+        tones: [
+          [1, 1, 1],
+          [1.6, 0.5, 0.7],
+        ],
+      })
+      mix(out, head, 0.1 * peak(out))
+      return eq(eq(out, 'high', 170, 0.7), 'low', 8600, 0.7)
+    },
+    // Pairs of steel strings and a small carved box.
+    mandolin(o) {
+      const f = hz(o.m)
+      const x = course(
+        {
+          f,
+          seconds: o.seconds,
+          ring: (o.ring ?? 1.9) * (330 / f) ** 0.45,
+          ringHigh: o.ring ? 0.06 : 0.42,
+          high: 5000,
+          at: 0.14,
+          soft: 2600 + 5200 * o.v,
+          width: 0.0002,
+          scrape: 0.3,
+          gap: 0.0011,
+        },
+        [-2, 3],
+      )
+      const out = box(
+        x,
+        [
+          [195, 7, 0.4],
+          [385, 7, 0.7],
+          [570, 8, 0.5],
+          [880, 8, 0.5],
+        ],
+        { from: 1200, to: 6500, count: 14, high: 0.16, dry: 0.5, id: 'mandolin' },
+      )
+      return eq(eq(out, 'high', 180, 0.7), 'low', 9200, 0.7)
+    },
+    // A steel-string guitar: a big box, a flat pick.
+    folk(o) {
+      const f = hz(o.m)
+      const x = course({
+        f,
+        seconds: o.seconds,
+        ring: 3.2 * (110 / f) ** 0.4,
+        ringHigh: 0.5,
+        high: 4000,
+        at: 0.16,
+        soft: 1700 + 3800 * o.v,
+        width: 0.0003,
+        scrape: 0.22,
+        stiff: 0.05,
+      })
+      const out = box(
+        x,
+        [
+          [101, 9, 0.6],
+          [196, 9, 0.6],
+          [285, 10, 0.35],
+          [410, 9, 0.35],
+          [620, 9, 0.3],
+        ],
+        { from: 900, to: 5200, count: 16, high: 0.15, dry: 0.6, id: 'folk' },
+      )
+      return eq(eq(out, 'high', 72, 0.7), 'low', 8200, 0.7)
+    },
+    // Bars of metal over tubes. The first overtone sits two octaves up and is gone at once.
+    vibes(o) {
+      const f = hz(o.m)
+      const x = modes(
+        [
+          [f, 1, 5.5 * (440 / f) ** 0.5],
+          [f * 1.0016, 0.35, 4 * (440 / f) ** 0.5],
+          [f * 4.01, 0.32 * o.v, 1.3 * (440 / f) ** 0.5],
+          [f * 9.9, 0.14 * o.v, 0.25],
+          [f * 17.1, 0.05 * o.v, 0.1],
+        ],
+        o.seconds,
+        touch(1.5 - 0.75 * o.v, 0.05),
+      )
+      const wood = eq(puff(0.03, 0.0008, 0.018), 'band', 900, 0.8)
+      return mix(x, wood, 0.05 * peak(x) * 2)
+    },
+    // Little steel plates in a wooden box, struck by felt.
+    celesta(o) {
+      const f = hz(o.m)
+      const x = modes(
+        [
+          [f, 1, 2.6 * (520 / f) ** 0.5],
+          [f * 2.756, 0.16 * o.v, 0.8],
+          [f * 4.0, 0.1, 0.5],
+          [f * 5.404, 0.1 * o.v, 0.35],
+          [f * 8.93, 0.05 * o.v, 0.15],
+        ],
+        o.seconds,
+        touch(0.7, 0.08),
+      )
+      return mix(x, eq(puff(0.02, 0.0006, 0.012), 'band', 1300, 0.9), 0.06 * peak(x) * 2)
+    },
+    // Bars that lie free: bright, with the uneven overtones of a glockenspiel.
+    glock(o) {
+      const f = hz(o.m)
+      return modes(
+        [
+          [f, 1, 3 * (1000 / f) ** 0.4],
+          [f * 2.756, 0.42, 1.4],
+          [f * 5.404, 0.25, 0.5],
+          [f * 8.933, 0.14, 0.2],
+        ],
+        o.seconds,
+        touch(0.22, 0.1),
+      )
+    },
+
     // ---- drums ----
     kick(o) {
       const x = skin({
@@ -584,6 +728,43 @@ export function studio(rate) {
         touch(0.35, 0.6),
       )
       return eq(x, 'high', 240, 0.7)
+    },
+    // A stick or a stone: hollow wood at the pitch m.
+    wood(o) {
+      const f = hz(o.m)
+      const x = modes(
+        [
+          [f, 1, 0.11],
+          [f * 2.58, 0.55, 0.06],
+          [f * 4.72, 0.3, 0.035],
+          [f * 7.1, 0.15, 0.02],
+        ],
+        o.seconds,
+        touch(0.5, 0.35),
+      )
+      return eq(x, 'high', 180, 0.7)
+    },
+    // Wires stroked over a drum head, or let fall on it.
+    brush(o) {
+      const long = o.long ?? 0
+      const x = puff(o.seconds, long ? 0.05 : 0.002, long ? 0.34 : 0.11 + 0.06 * o.v)
+      eq(eq(x, 'high', 900, 0.7), 'peak', 3600, 0.6, 4)
+      eq(x, 'low', 9500, 0.7)
+      if (!long)
+        mix(
+          x,
+          skin({
+            f: 190,
+            ring: 0.12,
+            seconds: 0.2,
+            tones: [
+              [1, 1, 1],
+              [1.8, 0.4, 0.7],
+            ],
+          }),
+          0.3,
+        )
+      return x
     },
     // Small cymbals, closed, half open or shut by the foot.
     hat(o) {

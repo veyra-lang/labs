@@ -3,6 +3,8 @@
 import { spot, unspot } from './shell.mjs'
 
 const GRID = 48
+// The way each surface looks. Walls inside the body share their place on the sheet with the shell.
+const OUT = { left: [0, -1], right: [0, 1], lid: [1, 1], back: [2, 1], front: [2, -1] }
 
 /** `root` is the rover in the scene, `shell` its panels (shell.mjs). */
 export function picker(root, shell) {
@@ -92,6 +94,8 @@ export function picker(root, shell) {
   function where(side, u, v) {
     const [x, y] = spot(side, u, v, shell)
     if (x < 0 || y < 0 || x >= 1 || y >= 1) return null
+    const [axis, sign] = OUT[side]
+    let best = null
     for (const part of parts) {
       const s = part.st
       for (const t of cells(part)[Math.floor(y * GRID) * GRID + Math.floor(x * GRID)]) {
@@ -107,14 +111,11 @@ export function picker(root, shell) {
         const p = part.xyz
         const j = t * 9
         const c = 1 - a - b
-        return through(
-          part.mesh.matrixWorld,
-          [0, 1, 2].map(k => p[j + k] * c + p[j + 3 + k] * a + p[j + 6 + k] * b),
-          1,
-        )
+        const at = [0, 1, 2].map(k => p[j + k] * c + p[j + 3 + k] * a + p[j + 6 + k] * b)
+        if (!best || at[axis] * sign > best.at[axis] * sign) best = { at, part }
       }
     }
-    return null
+    return best && through(best.part.mesh.matrixWorld, best.at, 1)
   }
   return { hit, where, count: parts.reduce((n, p) => n + p.xyz.length / 9, 0) }
 }

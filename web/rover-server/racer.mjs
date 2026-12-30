@@ -21,6 +21,7 @@ const optional = file =>
     return null
   })
 const course = await optional('../rover-pack/course/build.mjs') // circuits from plans
+const eye = await optional('../rover-pack/course/check.mjs') // what is wrong with a plan
 const body = await optional('../rover-pack/sim/rover.mjs') // the new simulation
 const last = await optional('../rover-pack/survival/list.mjs') // circuits for the last rover
 
@@ -42,7 +43,7 @@ export function world() {
     ...field,
     sim,
     list: sim.hi,
-    check: course?.check,
+    check: eye?.check,
     build: course?.build,
     survival: last?.CIRCUITS ?? null, // circuit -> laps
   })

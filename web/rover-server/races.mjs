@@ -181,6 +181,8 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
       const t = sim.tick
       for (let i = 0; i < n; i++) inputs[i] = unpack(lines[i].line.at(t), list[i])
       sim.step(inputs)
+      sim.harm?.events() // Nobody listens here.
+      sim.harm?.struck()
       over = court.step()
       if (sim.tick % 240 === 0) check = [sim.tick, checkOf(sim.save())]
     }

@@ -63,6 +63,7 @@ export const SHAPES = {
   lamp: can(0.1, 0.065, 0.075, 0.5, 'glass', { hop: 0.25 }),
   tree: can(0.7, 0.13, 0.2, 5, 'wood', { low: 0.17, hop: 0.1 }),
   spike: can(0.18, 0.04, 0.006, 0.18, 'ice', { hop: 0.3, grip: 0.12 }),
+  shard: can(0.09, 0.04, 0.006, 0.07, 'ice', { hop: 0.3, grip: 0.12 }),
   snowL: ball(0.225, 4, 'snow', { hop: 0.05, grip: 0.7 }),
   snowM: ball(0.165, 1.8, 'snow', { hop: 0.05, grip: 0.7 }),
   snowS: ball(0.12, 0.7, 'snow', { hop: 0.05, grip: 0.7 }),
@@ -78,6 +79,7 @@ export const SHAPE_NAMES = Object.keys(SHAPES)
 // heap: loose stuff that bursts.
 const piece = (shape, x, y, z, turn) => ({ shape, at: [x, y, z], turn: turn ?? [0, 0, 0, 1] })
 const about = {
+  x: a => [Math.sin(a / 2), 0, 0, Math.cos(a / 2)],
   z: a => [0, 0, Math.sin(a / 2), Math.cos(a / 2)],
   y: a => [0, Math.sin(a / 2), 0, Math.cos(a / 2)],
 }
@@ -271,15 +273,15 @@ export const KINDS = {
     h: 0.4,
     crack: 0,
     hold: 0.4,
-    pieces: Array.from({ length: 7 }, (_, k) =>
-      piece(
-        'spike',
-        (k - 3) * 0.094,
-        0.18,
-        (k % 2) * 0.05 - 0.02,
-        about.z(((k * 5) % 7) * 0.05 - 0.15),
-      ),
-    ),
+    pieces: [
+      piece('spike', -0.16, 0.17, -0.01, about.z(0.14)),
+      piece('spike', 0.03, 0.18, 0.01, about.z(-0.05)),
+      piece('spike', 0.2, 0.17, -0.015, about.z(-0.17)),
+      piece('shard', -0.26, 0.085, 0.015, about.z(0.3)),
+      piece('shard', -0.07, 0.085, 0.045, about.x(0.24)),
+      piece('shard', 0.115, 0.085, 0.045, about.x(0.3)),
+      piece('shard', 0.285, 0.085, 0.01, about.z(-0.34)),
+    ],
   },
   snowman: {
     foot: [0.22, 0.2],

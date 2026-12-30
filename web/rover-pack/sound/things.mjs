@@ -390,9 +390,14 @@ const THINGS = {
     0.5,
     2,
     (o, r) => {
-      strike(o, 0, [[165, 0.09, 0.5], ...wood(410)], 0.0007, 0.8)
-      strike(o, 0.13, [[182, 0.08, 0.5], ...wood(455)], 0.0007, 0.42)
-      strike(o, 0.21, [[182, 0.06, 1], ...wood(430)], 0.0014, 0.2)
+      let t = 0
+      let level = 0.8
+      for (let k = 0; k < 3; k++) {
+        const side = 380 + 110 * r()
+        strike(o, t, [[150 + 45 * r(), 0.08, 0.5], ...wood(side)], 0.0007, level)
+        t += (k ? 0.06 : 0.11) + 0.05 * r()
+        level *= 0.5
+      }
       crackle(o, 0.01, 0.2, 14, 900, 4200, 0.18, r)
     },
   ],
@@ -681,6 +686,11 @@ const THINGS = {
 }
 
 export const NAMES = Object.keys(THINGS)
+// What the first minute needs comes first.
+const FIRST = ['lamp', 'start', 'bolt', 'stock', 'bag', 'grip', 'clock', 'jar', 'kefir']
+export const ORDER = [...FIRST, ...NAMES.filter(n => !FIRST.includes(n))].flatMap(name =>
+  Array.from({ length: THINGS[name][2] }, (_, version) => [name, version]),
+)
 export const versions = name => THINGS[name][2]
 
 /** One version of a sound: { data, rate }. Its loudest point is what the table says. */
@@ -690,8 +700,14 @@ export function thing(name, version = 0) {
   const random = dice(NAMES.indexOf(name) * 31 + version * 7 + 5)
   random()
   make(data, random, version)
+  // No sound pushes the speaker to one side.
+  let low = 0
   let top = 1e-9
-  for (const v of data) top = Math.max(top, Math.abs(v))
+  for (let i = 0; i < data.length; i++) {
+    low += (data[i] - low) * 0.004
+    data[i] -= low
+    top = Math.max(top, Math.abs(data[i]))
+  }
   // The end fades, so that no buffer stops with a click.
   const fade = Math.min(data.length, Math.round(0.02 * RATE))
   const k = peak / top

@@ -84,7 +84,29 @@ export function play({
       inputs[j] = unpack(word, (own ? wordsA : wordsB)[j])
     }
     race.step(inputs)
+    if (race.harm) gather(race)
     stats.ticks++
+  }
+  // What was hit, for the picture and the sound: each hit once, although `ahead`
+  // drives many ticks again.
+  const hits = { events: [], struck: [] }
+  const met = new Map() // thing and rover -> tick
+  let told = 0
+  function gather(race) {
+    const { harm, tick } = race
+    const events = harm.events()
+    const struck = harm.struck()
+    if (race !== ahead) return
+    if (tick > told) {
+      told = tick
+      if (hits.events.length < 60) hits.events.push(...events)
+    }
+    for (const hit of struck) {
+      const key = hit[0] * 8 + hit[1]
+      if (Math.abs(tick - (met.get(key) ?? -999)) < 60) continue
+      met.set(key, tick)
+      if (hits.struck.length < 60) hits.struck.push(hit)
+    }
   }
   // Compare what is now known with what was assumed for ticks already driven.
   function compare(j, from, to) {
@@ -254,6 +276,8 @@ export function play({
     set check(fn) {
       onCheck = fn
     },
+    /** Blows and things hit since the last call: { events, struck } of wreck.mjs. */
+    hits: () => ({ events: hits.events.splice(0), struck: hits.struck }),
     /** Events of the own rover, each once, although ticks are driven again. */
     hear(fn) {
       hear = fn

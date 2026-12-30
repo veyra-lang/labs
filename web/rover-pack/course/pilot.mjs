@@ -401,9 +401,10 @@ export function pilots(track, race, options = {}) {
     limit = Math.min(wait, narrow * talent, brave ? Math.max(limit, brave + 1) : limit)
 
     // Rovers in the way. On a plank nobody goes beside anybody, and who is not in line slows.
-    const plank = hi - lo < 1.5 && w.rows[r].shut.length > 0
-    if (plank) {
-      const off = Math.max(lo - body.d[i], body.d[i] - hi)
+    const here = w.rows[r]
+    const plank = hi - lo < 1.5 && here.shut.length > 0
+    if (plank || (hi - lo < 1.5 && here.slow.some(a => a[3]))) {
+      const off = Math.max(lo - body.d[i], body.d[i] - hi) - (plank ? 0 : 0.08)
       if (off > -0.1) limit = Math.min(limit, 6.5 - 6 * clamp(off + 0.1, 0, 0.7))
     }
     let push = 0

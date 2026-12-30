@@ -19,6 +19,17 @@ import { WIDTH, base, makeSheet } from './paint/sheet.mjs'
 
 const NUMBERS = ['07', '22', '31', '68', '12', '54', '16', '93']
 
+/** A part of a sheet as a canvas `width` pixels wide. */
+function cut(sheet, x, y, w, scale, width) {
+  const c = document.createElement('canvas')
+  c.width = width
+  c.height = Math.round(width * 0.64)
+  const ctx = c.getContext('2d')
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(sheet, x * scale, y * scale, w * scale, w * 0.64 * scale, 0, 0, c.width, c.height)
+  return c
+}
+
 export function paint(host, pack) {
   const at = host.paint3d
   useDigits(at.digits)
@@ -69,28 +80,15 @@ export function paint(host, pack) {
     },
     /** The picture of a livery: its side. */
     thumb(skin, width) {
-      const c = document.createElement('canvas')
-      c.width = width
-      c.height = Math.round(width * 0.64)
       if (!small.has(skin)) {
         const sheet = document.createElement('canvas')
-        small.set(skin, [sheet, base(sheet, 1024, { skin, text: NUMBERS[skin] })])
+        const { scale } = base(sheet, 1024, { skin, text: NUMBERS[skin] })
+        const cell = SIX.cell.right
+        small.set(skin, cut(sheet, cell.x + 0.002, cell.y + 0.045, 0.535, scale, 480))
+        sheet.width = sheet.height = 0
       }
-      const [sheet, { scale }] = small.get(skin)
-      const cell = SIX.cell.right
-      const w = 0.535
-      c.getContext('2d').drawImage(
-        sheet,
-        (cell.x - 0.379 - cell.u0) * scale,
-        (cell.y + 0.045) * scale,
-        w * scale,
-        w * 0.64 * scale,
-        0,
-        0,
-        c.width,
-        c.height,
-      )
-      return c
+      const from = small.get(skin)
+      return cut(from, 0, 0, from.width, 1, width)
     },
     load: store.load,
     design: () => at.worn()?.design ?? null,

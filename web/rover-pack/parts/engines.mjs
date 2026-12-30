@@ -838,6 +838,17 @@ function motor(f, r, w, glow) {
   f.box(0, r * 0.16, 0, w * 0.7, r * 0.34, r * 1.9, DARK, 0.004)
   f.box(0, r * 2, 0, w * 0.3, r * 0.3, r * 0.8, BLACK, 0.004)
 }
+/** Three orange cables side by side. points: [height, depth]. */
+function phases(f, apart, r, points) {
+  for (let k = -1; k < 2; k++)
+    f.hose(
+      points.map(([y, z]) => [k * apart, y, z]),
+      r,
+      ORANGE,
+      8,
+      5,
+    )
+}
 function electric(body, lid, stage) {
   if (!stage) return
   const own = { line: 'engine', where: 'top' }
@@ -885,20 +896,12 @@ function electric(body, lid, stage) {
           mid - 0.118 + z,
           () => {
             motor(f, 0.031, 0.15, 0.6)
-            f.both(s =>
-              f.hose(
-                [
-                  [s * 0.02, 0.066, 0],
-                  [s * 0.05, 0.078, 0.012],
-                  [s * 0.1, 0.05, 0.03],
-                  [s * 0.15, 0.004, 0.034],
-                ],
-                0.0052,
-                ORANGE,
-                7,
-                5,
-              ),
-            )
+            phases(f, 0.018, 0.0046, [
+              [0.067, 0.008],
+              [0.064, 0.026],
+              [0.036, 0.042],
+              [0.003, 0.05],
+            ])
           },
           roof,
         ),
@@ -906,24 +909,36 @@ function electric(body, lid, stage) {
   if (stage === 3)
     f.part('motor', { ...own, title: 'Race motor', mass: 3.4, breaks: 9 }, () =>
       f.onLid(
-        mid + 0.05,
+        mid + 0.02,
         () => {
-          f.box(0, 0.002, 0, 0.25, 0.01, 0.15, BLACK, 0.003)
+          f.box(0, 0.002, 0.024, 0.25, 0.01, 0.205, BLACK, 0.003)
           motor(f, 0.056, 0.21, 0.95)
+          // The controller behind it: a finned box, three fat cables in, one out to
+          // the batteries on each side.
+          f.box(0, 0.02, 0.095, 0.15, 0.03, 0.05, DARK, 0.004)
+          const n = f.detail > 1 ? 11 : 6
+          for (let k = 0; k < n; k++)
+            f.box((k / (n - 1) - 0.5) * 0.138, 0.04, 0.1, 0.0032, 0.014, 0.036, ALLOY)
+          phases(f, 0.026, 0.0072, [
+            [0.12, 0.014],
+            [0.12, 0.044],
+            [0.085, 0.07],
+            [0.036, 0.078],
+          ])
           f.both(s => {
-            for (const z of [-0.022, 0, 0.022])
-              f.hose(
-                [
-                  [s * 0.026, 0.118, z],
-                  [s * 0.07, 0.138, z * 1.3],
-                  [s * 0.135, 0.09, z * 1.5 + 0.01],
-                  [s * 0.172, 0.004, z * 1.6 + 0.014],
-                ],
-                0.0062,
-                ORANGE,
-                7,
-                5,
-              )
+            f.hose(
+              [
+                [s * 0.074, 0.02, 0.095],
+                [s * 0.1, 0.018, 0.094],
+                [s * 0.128, 0.01, 0.076],
+                [s * 0.152, -0.004, 0.05],
+              ],
+              0.0072,
+              ORANGE,
+              8,
+              5,
+            )
+            f.at(s * 0.076, 0.02, 0.095, 0, 0, BACK, () => f.drum(0, 0.0105, 0.01, BLACK, 10))
           })
         },
         roof,

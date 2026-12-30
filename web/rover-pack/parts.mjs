@@ -61,7 +61,7 @@ export function parts(host, pack) {
     rig: { value: new T.V4(0, 0, 0, 0) },
     glow: { value: new T.V4(0, 0, 0, 0) },
     flare: { value: new T.V4(1, 0.5, 0.15, 0) },
-    nest: { value: new T.V4(0.34, 0.5, 0.1, 0.031) },
+    nest: { value: new T.V4(0.34, 0.5, 0.1, 0) },
   })
   pack.belted = loadout => buildOf(loadout).tire === 'tracks'
   const places = loadout => pack.types?.mounts?.(loadout) ?? COURIER
@@ -129,6 +129,7 @@ export function parts(host, pack) {
       made = air(T, Data, scene, { room: quality ? 260 : 130 })
       made.time = null
       skies.set(scene, made)
+      pack.perf?.warm?.(made.mesh)
     }
     return made
   }
@@ -177,7 +178,7 @@ export function parts(host, pack) {
         n.reduce((a, q) => a + q.y, 0) / (n.length || 1),
         n.length ? Math.max(...n.map(q => q.z)) + 0.1 : 0.5,
         Math.max(...n.map(q => q.x), 0.02),
-        kit.plate,
+        0,
       )
     }
     const { wear, hide, dispose } = kit
@@ -221,6 +222,18 @@ export function parts(host, pack) {
     kit.trail = undefined
     let last = null
     let home = null
+    // What fire and exhaust have to know about this frame. One object for ever.
+    const now = {
+      air: null,
+      near: true,
+      index: 0,
+      rev: null,
+      wake: 0,
+      much: 1, // how many particles this machine can carry, 0.5..1
+      wind: null,
+      eye: null,
+      level: 0,
+    }
     let rev = null
     let test = false
     kit.rev = v => (rev = v || null)
@@ -264,7 +277,6 @@ export function parts(host, pack) {
         const scene = top(root)
         kit.seat = kits.filter(k => top(k.root) === scene).indexOf(kit)
       }
-      const index = kit.seat
       kit.seen = ++frame
       const wind = pack.weather?.now?.wind
       if (sky && sky.time !== time) {
@@ -278,13 +290,16 @@ export function parts(host, pack) {
       if (!hero) kit.level(far > (kit.away ? 8.5 : 9.5) ? 1 : 0)
       const trail = hero ? trailOf() : null
       if (trail !== kit.trail) fire.colour((kit.trail = trail))
-      pipes.step(dt, time, car, {
-        air: dt && root.visible ? sky : null,
-        near: far < 12,
-        index,
-        rev,
-        wake: clip(Math.abs(car.speed || 0) / 9),
-      })
+      now.air = dt && root.visible && !pack.perf?.hidden ? sky : null
+      now.near = far < 12
+      now.index = kit.seat
+      now.much = pack.perf?.level ?? 1
+      now.rev = rev
+      now.wake = clip(Math.abs(car.speed || 0) / 9)
+      now.wind = wind
+      now.eye = camera?.position
+      now.level = kit.build.turbine
+      pipes.step(dt, time, car, now)
       const lean = 0.034 * s.squat
       body.rotation.x = lean
       body.rotation.z = pipes.state.roll
@@ -293,21 +308,14 @@ export function parts(host, pack) {
         body.updateWorldMatrix(true, false)
         lid.updateWorldMatrix(false, false)
       }
-      const flare = fire.step(dt, time, car, on, {
-        air: dt && root.visible ? sky : null,
-        near: far < 14,
-        wind,
-        eye: camera?.position,
-        level: kit.build.turbine,
-        index,
-      })
+      const flare = fire.step(dt, time, car, on, now)
       const u = material.userData.rig
       if (!u) return
       const e = pipes.state
       u.rig.value.set(s.turns, s.fans, e.crank, e.shake)
       u.glow.value.set(s.heat, e.coil, e.pipe, time % 600)
-      const c = fire.colours
-      u.flare.value.set(...c.body.map((v, k) => v + c.root[k] * 0.2), flare)
+      const c = fire.colours.light
+      u.flare.value.set(c[0], c[1], c[2], flare)
     }
     kit.dispose = () => {
       dispose()

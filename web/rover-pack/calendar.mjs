@@ -1,5 +1,6 @@
 // Days, the light of a race and the challenge of the day.
 // No browser code: a server that keeps the table of the day reads the same file.
+import { KINDS } from './kinds.mjs'
 import { dice } from './race.mjs'
 import { CIRCUITS as CLOSING } from './survival/list.mjs'
 
@@ -55,32 +56,33 @@ const SATURDAY = 2 // of day % 7: day 0 was a Thursday
  * Rovers that everybody gets for a day: a kind (kinds.mjs), upgrades as in
  * upgrades.mjs, and `parts` for the game as it was before those two.
  */
+const lent = (word, kind, parts, build) => ({
+  name: word + ' ' + KINDS.find(k => k.id === kind)?.name,
+  kind,
+  parts,
+  build,
+})
 export const LOANERS = [
-  { name: 'Stock Courier', kind: 'courier', parts: { tires: 0 }, build: { turbine: 1 } },
-  {
-    name: 'Road Pebble',
-    kind: 'pebble',
-    parts: { tires: 0, motor: 2, wing: true },
-    build: { tire: 'slick', engine: 'petrol', stage: 1, turbine: 2, gears: 1, wing: 1 },
-  },
-  {
-    name: 'Mud Burro',
-    kind: 'burro',
-    parts: { tires: 1, motor: 1 },
-    build: { tire: 'mud', engine: 'diesel', stage: 1, turbine: 2, springs: 1 },
-  },
-  {
-    name: 'Ice Goose',
-    kind: 'goose',
-    parts: { tires: 2, motor: 1 },
-    build: { tire: 'spikes', stage: 2, turbine: 2, tank: 1 },
-  },
-  {
-    name: 'Snow Strider',
-    kind: 'strider',
-    parts: { tires: 3, motor: 1, guard: true },
-    build: { tire: 'winter', engine: 'v8', turbine: 2, springs: 1 },
-  },
+  lent('Stock', 'courier', { tires: 0 }, { turbine: 1 }),
+  lent(
+    'Road',
+    'pebble',
+    { tires: 0, motor: 2, wing: true },
+    { tire: 'slick', engine: 'petrol', stage: 1, turbine: 2, gears: 1, wing: 1 },
+  ),
+  lent(
+    'Mud',
+    'barrow',
+    { tires: 1, motor: 1 },
+    { tire: 'mud', engine: 'diesel', stage: 1, turbine: 2, springs: 1 },
+  ),
+  lent('Ice', 'cupid', { tires: 2, motor: 1 }, { tire: 'spikes', stage: 2, turbine: 2, tank: 1 }),
+  lent(
+    'Snow',
+    'loaf',
+    { tires: 3, motor: 1, guard: true },
+    { tire: 'winter', engine: 'v8', turbine: 2, springs: 1 },
+  ),
 ]
 const STOCK = {
   tires: 0,
