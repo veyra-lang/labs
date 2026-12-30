@@ -81,7 +81,7 @@ export function paint(host, pack) {
       const w = 0.535
       c.getContext('2d').drawImage(
         sheet,
-        (cell.x - 0.379 - cell.u0) * scale,
+        (cell.x + 0.002) * scale,
         (cell.y + 0.045) * scale,
         w * scale,
         w * 0.64 * scale,
