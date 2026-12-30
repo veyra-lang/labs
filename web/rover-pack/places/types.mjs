@@ -42,21 +42,13 @@ export const places = [
     'let s=[8,17,29,39][e],',
     'let KC=RP.types.dirt(),os=KC.axles,s=KC.arches?[8,17,29,39][e]:0,',
   ],
-  [
-    'types: no arches to freeze',
-    'f=e?new lt(YM(e),t):null',
-    'f=e&&KC.arches?new lt(YM(e),t):null',
-  ],
+  ['types: no arches to freeze', 'f=e?new lt(YM(e),t):null', 'f=e&&KC.arches?new lt(YM(e),t):null'],
   [
     'types: lumps around other wheels',
     'De=.105+(L.travel||0)+.102*Math.cos(Y),le=V+.102*Math.sin(Y)',
     'De=KC.y+(L.travel||0)+KC.r*Math.cos(Y),le=V+KC.r*Math.sin(Y)',
   ],
-  [
-    'types: lumps on other tires',
-    'M(N*(.204+ce.lateral*.064)',
-    'M(N*(KC.x+ce.lateral*.064)',
-  ],
+  ['types: lumps on other tires', 'M(N*(.204+ce.lateral*.064)', 'M(N*(KC.x+ce.lateral*.064)'],
   // ---- the material ----
   [
     'types: names in the shader',
@@ -97,12 +89,8 @@ export const places = [
   [
     'types: light around the brake light',
     'if(body && p.z > 0.361) {',
-    'if(body && p.z > kindLight.y) {',
-  ],
-  [
-    'types: the place of the brake light',
-    'max(0.0,abs(p.x)-0.166),max(0.0,abs(p.y-0.484)-0.004)',
-    'max(0.0,abs(p.x)-kindLight.z),max(0.0,abs(p.y-kindLight.x)-0.004)',
+    // Everything in there is written for the usual body: move the point to it.
+    'if(body && p.z > kindLight.y) { vec3 own = p; vec3 p = vec3(abs(own.x)-kindLight.z+0.166,own.y-kindLight.x+0.484,own.z);',
   ],
   [
     'types: how a face is drawn',

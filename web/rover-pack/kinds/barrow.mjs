@@ -87,8 +87,23 @@ export const tub = (b, m, t) => {
       [sx * (w + 0.008), z - sz * 0.13],
     ].map(([x, d]) => [x, 0.546, d])
     if (sz > 0) points.splice(0, 1)
-    b.at(0, 0, 0, 0, 0, 0, () => t.pipe(b, t.curve(points, [1, 2, 3, 4][b.detail]), 0.0125, INK.pale))
-    for (const p of [points[0], points.at(-1)]) b.at(...p, 0, 0, 0, () => b.lathe([[-0.0115, 0.003], [-0.008, 0.009], [0, 0.0125], [0.008, 0.009], [0.0115, 0.003]], INK.pale, [6, 10, 12, 14][b.detail]))
+    b.at(0, 0, 0, 0, 0, 0, () =>
+      t.pipe(b, t.curve(points, [1, 2, 3, 4][b.detail]), 0.0125, INK.pale),
+    )
+    for (const p of [points[0], points.at(-1)])
+      b.at(...p, 0, 0, 0, () =>
+        b.lathe(
+          [
+            [-0.0115, 0.003],
+            [-0.008, 0.009],
+            [0, 0.0125],
+            [0.008, 0.009],
+            [0.0115, 0.003],
+          ],
+          INK.pale,
+          [6, 10, 12, 14][b.detail],
+        ),
+      )
   }
   // The post: a wedge whose screen looks forwards, the eye on its roof.
   const post = [
@@ -107,13 +122,46 @@ export const tub = (b, m, t) => {
     for (const s of [-1, 1])
       for (let i = 0; i < 7; i++)
         t.flank(b, s, 0.1, 0.65, 0.252, () =>
-          b.disk(0.013 * Math.cos((i * Math.PI) / 3) * +(i < 6), 0, 0.013 * Math.sin((i * Math.PI) / 3) * +(i < 6), 0.0026, 0.003, INK.deep, 6),
+          b.disk(
+            0.013 * Math.cos((i * Math.PI) / 3) * +(i < 6),
+            0,
+            0.013 * Math.sin((i * Math.PI) / 3) * +(i < 6),
+            0.0026,
+            0.003,
+            INK.deep,
+            6,
+          ),
         )
   b.at(0, 0.713, m.mast.z, 0, 0, 0, () => {
     const n = [12, 22, 32, 44][b.detail]
-    b.lathe([[0, 0.0405], [0.012, 0.0395], [0.018, 0.034], [0.03, 0.033]], INK.stone, n)
-    b.lathe([[0.029, 0.0335], [0.05, 0.0335]], INK.smoke, n)
-    b.lathe([[0.049, 0.036], [0.052, 0.0375], [0.062, 0.0375], [0.066, 0.034]], INK.steel, n)
+    b.lathe(
+      [
+        [0, 0.0405],
+        [0.012, 0.0395],
+        [0.018, 0.034],
+        [0.03, 0.033],
+      ],
+      INK.stone,
+      n,
+    )
+    b.lathe(
+      [
+        [0.029, 0.0335],
+        [0.05, 0.0335],
+      ],
+      INK.smoke,
+      n,
+    )
+    b.lathe(
+      [
+        [0.049, 0.036],
+        [0.052, 0.0375],
+        [0.062, 0.0375],
+        [0.066, 0.034],
+      ],
+      INK.steel,
+      n,
+    )
     if (b.detail) b.disk(0, 0.0665, 0, 0.028, 0.0015, INK.pale, n)
   })
   // The handle: out of the post, over the back and down.
@@ -175,13 +223,48 @@ export const rim = (b, m, t) => {
   const k = m.wheel.r / 0.103
   const w = m.wheel.w / 0.037
   const n = [18, 32, 46, 64][b.detail]
-  const ring = (rows, ink, caps) => b.lathe(rows.map(([y, r]) => [y * w, r * k]), ink, n, caps)
-  ring([[0.033, 0.0835], [0.0385, 0.082], [0.039, 0.078], [0.035, 0.0745], [0.034, 0.066]], INK.black, 0)
+  const ring = (rows, ink, caps) =>
+    b.lathe(
+      rows.map(([y, r]) => [y * w, r * k]),
+      ink,
+      n,
+      caps,
+    )
+  ring(
+    [
+      [0.033, 0.0835],
+      [0.0385, 0.082],
+      [0.039, 0.078],
+      [0.035, 0.0745],
+      [0.034, 0.066],
+    ],
+    INK.black,
+    0,
+  )
   if (b.detail)
     for (let i = 0; i < 12; i++)
-      b.at(0, 0, 0, 0, (i * Math.PI) / 6, 0, () => b.box(0, 0.0355 * w, 0.0705 * k, 0.02, 0.002, 0.0062, 0.0025, INK.deep))
-  ring([[0.034, 0.0675], [0.039, 0.0655], [0.0405, 0.062], [0.0402, 0.053]], INK.grey, 0)
-  ring([[0.0395, 0.0535], [0.0415, 0.0515], [0.0425, 0.014]], INK.glass, 2)
+      b.at(0, 0, 0, 0, (i * Math.PI) / 6, 0, () =>
+        b.box(0, 0.0355 * w, 0.0705 * k, 0.02, 0.002, 0.0062, 0.0025, INK.deep),
+      )
+  ring(
+    [
+      [0.034, 0.0675],
+      [0.039, 0.0655],
+      [0.0405, 0.062],
+      [0.0402, 0.053],
+    ],
+    INK.grey,
+    0,
+  )
+  ring(
+    [
+      [0.0395, 0.0535],
+      [0.0415, 0.0515],
+      [0.0425, 0.014],
+    ],
+    INK.glass,
+    2,
+  )
 }
 
 export const leg = (b, m, t) => t.trail(b, m, { from: 0.14, up: -0.03, motor: 0.046 })
