@@ -1,21 +1,6 @@
 // Places in the game for weather: rain, fog, storms that come and go during a race: [name, before, after].
+// The seed and the laps for the weather, and its voices, are handed over in core.mjs.
 export const places = [
-  // The wrapper of a race hears the seed and the laps, so it can make the weather.
-  [
-    'weather: the live race',
-    'c=RP.wrap(Ns(n,e,a),e,PL,!0,r)',
-    'c=RP.wrap(Ns(n,e,a),e,PL,!0,r,s,i)',
-  ],
-  [
-    'weather: the replayed race',
-    'R=RP.wrap(Ns(n,e,a),e,PL,!1,r)',
-    'R=RP.wrap(Ns(n,e,a),e,PL,!1,r,s,i)',
-  ],
-  [
-    'weather: its voices',
-    'e.setRace(a,c),RP.sound(n)',
-    'e.setRace(a,c),RP.sound(n),RP.weather.sound(n)',
-  ],
   // Fog that lies in hollows: a layer over a floor, thinner with height, added
   // to the even fog of three.js. Its two numbers travel in fogNear and fogFar,
   // which exponential fog does not use.
