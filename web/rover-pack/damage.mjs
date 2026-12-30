@@ -756,6 +756,7 @@ export function dents(
       for (const s of skins) s.apply(now)
       return true
     },
+    lost: name => gone.includes(name),
     /** Damage as plain data, without a race: the garage, a rover online. */
     wear(value) {
       const data = tidy(value)
