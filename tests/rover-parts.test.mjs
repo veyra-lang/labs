@@ -4,6 +4,8 @@ import { models, bounds, running } from '../web/rover-pack/parts/kit.mjs'
 import { COURIER, places } from '../web/rover-pack/parts/mounts.mjs'
 import { plateMoves } from '../web/rover-pack/parts/engines.mjs'
 import * as types from '../web/rover-pack/types.mjs'
+import { parts } from '../web/rover-pack/parts.mjs'
+import { Data, T } from './rover-parts-scene.mjs'
 
 const TIRES = 'road mud rain studs cobble terrain tracks winter slick balloon paddle spikes'.split(
   ' ',
@@ -215,5 +217,95 @@ test('a leg reaches the hub and stays inside of the wheel', () => {
         x > mounts.wheel.x - 0.06 && x < mounts.wheel.x - 0.02,
         `${mounts.id} ${springs}: ${x}`,
       )
+    }
+})
+
+/** A rover in a scene without a screen, and what one can hear of it. */
+function stand(build, { kind, hero = true, quality = 1, looks } = {}) {
+  const scene = new T.Group()
+  const camera = new T.Group()
+  camera.position.set(0, 1, 2.6)
+  const pack = { types: { mounts: types.mounts }, profile: { looks } }
+  parts({ T, parts3d: { Data }, race: () => null, stage: () => ({ camera }) }, pack)
+  const heard = []
+  pack.parts.on(e => heard.push(e.kind))
+  const loadout = { build, kind, skin: 0 }
+  const [root, lid] = [new T.Group(), new T.Group()]
+  const wheels = {
+    wheels: new T.Mesh(pack.tire(1, loadout)),
+    struts: new T.Mesh(pack.leg(1, loadout) ?? new T.Geometry()),
+  }
+  root.add(lid, wheels.wheels, wheels.struts)
+  scene.add(root)
+  const material = { userData: { rig: pack.rig() } }
+  const kit = pack.fit({ root, lid, wheels, loadout, hero, quality, material, belts: null })
+  const car = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0, vx: 0, vy: 0, vz: 0, boost: 0 }
+  car.wheels = Array.from({ length: 6 }, () => ({ load: 1, surface: 0 }))
+  let time = 1
+  const run = (seconds, change = {}) => {
+    Object.assign(car, change)
+    for (let k = 0; k < seconds * 60; k++) {
+      time += 1 / 60
+      car.yaw += 0.01
+      car.vz = -car.speed
+      kit.update(car, time)
+    }
+    const shown = {}
+    scene.traverse(o => (shown[o.name] = o))
+    return { fire: shown.Fire, rig: material.userData.rig, heard: heard.splice(0) }
+  }
+  return { kit, run, pack, scene }
+}
+
+test('every turbine lights, burns and goes out, frame by frame', () => {
+  for (let turbine = 1; turbine < 6; turbine++)
+    for (const kind of ['courier', 'barrow'])
+      for (const how of [{}, { hero: false, quality: 0 }]) {
+        const { run, kit } = stand({ ...bare, turbine }, { kind, ...how })
+        assert.equal(run(0.5, { speed: 4 }).fire.visible, false)
+        const lit = run(1, { boost: 1 })
+        assert.deepEqual(lit.heard, ['ignite'])
+        assert.ok(lit.fire.visible && lit.fire.count === kit.nozzles.length)
+        assert.ok(lit.rig.flare.value.w > 0.5, 'the flame lights the back of the rover')
+        const out = run(1.2, { boost: 0 })
+        assert.equal(out.heard[0], 'burnout')
+        assert.equal(out.fire.visible, false)
+        assert.ok(run(3).rig.flare.value.w < 0.01)
+      }
+})
+
+test('no turbine, or a lost one: the turbo makes no fire', () => {
+  const none = stand({ ...full('v8'), turbine: 0 })
+  assert.deepEqual(
+    none.run(1, { boost: 1 }).heard.filter(k => k !== 'pop'),
+    [],
+  )
+  const { kit, run } = stand({ ...bare, turbine: 1 })
+  assert.ok(run(0.5, { boost: 1 }).fire.visible)
+  kit.hide('turbine-1')
+  assert.equal(run(0.5).fire.visible, false)
+  kit.mend()
+  assert.ok(run(0.5).fire.visible)
+})
+
+test('engines run through a race, and parts change while it stands in the garage', () => {
+  for (const engine of ENGINES)
+    for (let stage = 0; stage < 4; stage++) {
+      const { run, kit } = stand({ ...bare, engine, stage })
+      run(1, { drive: 0 })
+      run(2, { drive: 1, speed: 7 })
+      const { rig } = run(1, { drive: 0, speed: 1 })
+      assert.equal(rig.rig.value.z > 0, engine !== 'electric', 'a crank turns')
+      kit.wear(full(engine), { show: 'turbine' })
+      assert.ok(kit.live)
+      kit.rev(1)
+      kit.burn(true)
+      assert.ok(run(1).fire.visible)
+      kit.burn(false)
+      kit.rev(0)
+      run(2)
+      kit.wear(bare)
+      run(0.5)
+      kit.dispose()
     }
 })
