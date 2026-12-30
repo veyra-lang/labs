@@ -44,14 +44,26 @@
     transform: translate(-50%, -0.8em);
   }
 }
+/* The forecast at the start stands under the number of the countdown. */
+.weather-sign.early {
+  top: 44%;
+}
+.weather-sign.early span {
+  max-width: 70vw;
+  white-space: normal;
+  text-wrap: balance;
+}
 /* The bar of the survival race stands there. */
-.hud:has(.survival:not([hidden])) .weather-sign {
+.hud:has(.survival:not([hidden])) .weather-sign:not(.early) {
   top: 21%;
 }
 @media (max-aspect-ratio: 1/1) {
   .weather-sign {
     top: calc(env(safe-area-inset-top) + 11.2%);
     font-size: 0.6em;
+  }
+  .weather-sign.early {
+    top: 30%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
