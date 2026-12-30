@@ -32,11 +32,19 @@ const TEXT = {
   day: 'This challenge is over.',
   who: 'This browser keeps no player. Allow the page to store data.',
   gone: 'This is not here any more.',
+  ghost: 'This lap is from an earlier version of the game. Its ghost cannot drive any more.',
 }
 const say = why => no(why, TEXT[why])
 const whole = (v, a, b, usual) => (Number.isInteger(v) && v >= a && v <= b ? v : usual)
 
-export function asks({ store, races, world, clock = Date.now, daily = calendar.daily }) {
+export function asks({
+  store,
+  races,
+  world,
+  clock = Date.now,
+  daily = calendar.daily,
+  print = '',
+}) {
   let hall = null
   const spent = new Map() // address -> work asked for in this minute. Only in memory.
   let minute = 0
@@ -83,12 +91,14 @@ export function asks({ store, races, world, clock = Date.now, daily = calendar.d
     if (raw.v !== RULES) say('rules')
     if (typeof raw.inputs !== 'string' || raw.inputs.length > (RUN * 4) / 3) say('time')
     if (!Number.isFinite(raw.time) || raw.time < 3 || raw.time > 360) say('time')
-    return { inputs: new Uint8Array(Buffer.from(raw.inputs, 'base64url')), time: raw.time }
+    // A lap may have waited in the browser while the game changed. The time decides.
+    const why = (raw.p ?? '') === print ? 'time' : 'rules'
+    return { inputs: new Uint8Array(Buffer.from(raw.inputs, 'base64url')), time: raw.time, why }
   }
   /** Drive a run again. Throws unless it finishes in the time that was claimed. */
-  async function drive(run, time) {
+  async function drive(run, time, why = 'time') {
     const result = await races.check(run)
-    if (!result || Math.abs(result.time - time) > SAME) say('time')
+    if (!result || Math.abs(result.time - time) > SAME) say(why)
     return result
   }
 
@@ -109,7 +119,7 @@ export function asks({ store, races, world, clock = Date.now, daily = calendar.d
       return store.board({ ...at, track: m.track, kind, span })
     },
     async submit(c, m) {
-      const { inputs, time } = takeRun(m.run)
+      const { inputs, time, why: wrong } = takeRun(m.run)
       const player = need(c)
       budget(c, 5)
       const loadout = tidy(m.run.loadout)
@@ -120,7 +130,7 @@ export function asks({ store, races, world, clock = Date.now, daily = calendar.d
         const run = { ...challenge(day, loadout), inputs }
         if (run.count && !Object.hasOwn(WRAPS, run.rule))
           no('old', 'This race has no table on the server yet.')
-        const result = await drive(run, time)
+        const result = await drive(run, time, wrong)
         const kept = { ...run, player: player.id, kind: 'daily', track: day, real: run.track }
         const { rank, before, best } = store.record({ ...kept, time: result.time })
         return { ok: true, rank, before, best }
@@ -128,7 +138,7 @@ export function asks({ store, races, world, clock = Date.now, daily = calendar.d
       const { track } = m.run
       if (!isTrack(track)) say('track')
       const run = { track, plan: known(track)?.plan, laps: 1, loadout, inputs }
-      const result = await drive(run, time)
+      const result = await drive(run, time, wrong)
       if (!store.byId(player.id)) say('gone')
       const { rank, before, best } = store.record({
         ...run,
@@ -155,7 +165,8 @@ export function asks({ store, races, world, clock = Date.now, daily = calendar.d
         inputs: new Uint8Array(r.inputs),
         path: true,
       })
-      if (!result) say('gone')
+      // Driven with an earlier simulation, the same inputs may leave the road today.
+      if (!result || (r.print !== print && Math.abs(result.time - r.time) > SAME)) say('ghost')
       const path = Buffer.from(result.path).toString('base64url')
       const out = { name: r.name, tag: r.tag, skin: r.skin, time: r.time, path }
       if (ghosts.size > 300) ghosts.delete(ghosts.keys().next().value)
@@ -241,7 +252,7 @@ export function asks({ store, races, world, clock = Date.now, daily = calendar.d
     },
     async publish(c, m) {
       if (!world.build) no('old', 'This server takes no circuits.')
-      const { inputs, time } = takeRun(m.run)
+      const { inputs, time, why: wrong } = takeRun(m.run)
       const player = need(c)
       if (store.made(player.id) >= 50) no('full', 'You have 50 circuits here. Remove one first.')
       if (store.made(player.id, clock() - 864e5) >= 5) no('wait', 'Five circuits a day are enough.')
@@ -258,7 +269,7 @@ export function asks({ store, races, world, clock = Date.now, daily = calendar.d
       const loadout = tidy(m.run.loadout)
       // Every circuit was finished once, by its author, on exactly this plan.
       const run = { track: 1000, plan, laps: 1, loadout, inputs }
-      const result = await drive(run, time)
+      const result = await drive(run, time, wrong)
       const { length, region, theme } = world.build(plan)
       const id = store.publish({ player: player.id, name, plan, region, theme, length })
       store.record({ ...run, track: id, player: player.id, kind: 'lap', time: result.time })

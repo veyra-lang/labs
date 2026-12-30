@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { WebSocketServer } from 'ws'
 import { RULES } from '../rover-pack/arena.mjs'
 import { asks } from './asks.mjs'
+import { PRINT } from './game/print.mjs'
 import { hall } from './hall.mjs'
 import { pool } from './pool.mjs'
 import { clock, warmer, world } from './racer.mjs'
@@ -40,7 +41,7 @@ export async function serve(options = {}) {
     ...options,
   }
   fs.mkdirSync(o.data, { recursive: true })
-  const records = store(path.join(o.data, 'rally.db'), { rules: RULES })
+  const records = store(path.join(o.data, 'rally.db'), { rules: RULES, print: PRINT })
   const races = await pool({ threads: o.threads, log: o.log })
   const game = world()
   const features = {
@@ -54,7 +55,7 @@ export async function serve(options = {}) {
     circuits: !!game.build,
     survival: !!game.survival,
   }
-  const questions = asks({ store: records, races, world: game })
+  const questions = asks({ store: records, races, world: game, print: PRINT })
   questions.log = error => o.log('Question failed: ' + (error?.stack ?? error))
   const lobby = hall({
     races,
@@ -65,6 +66,7 @@ export async function serve(options = {}) {
     paint: (await optional('../rover-pack/paint/art.mjs'))?.checkPaint,
     features,
     protocol: o.protocol,
+    print: PRINT,
   })
   questions.attach(lobby)
 
@@ -72,6 +74,7 @@ export async function serve(options = {}) {
   const status = () => ({
     ok: !lobby.closing,
     rules: RULES,
+    print: PRINT,
     seconds: Math.round((Date.now() - started) / 1000),
     online: lobby.online,
     rooms: lobby.rooms.size,
@@ -180,7 +183,7 @@ export async function serve(options = {}) {
   const { port } = http.address()
   o.log(
     `Rover Rally server: port ${port}, path ${o.path}, ${races.threads} race threads, ` +
-      `rules ${RULES}, ${game.list.length} circuits, data in ${o.data}`,
+      `rules ${RULES}, fingerprint ${PRINT}, ${game.list.length} circuits, data in ${o.data}`,
   )
 
   let ending = null

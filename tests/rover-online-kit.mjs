@@ -1,5 +1,6 @@
 // A whole online evening in one process and in virtual time: the lobby, the
 // races, the file with the records, and pages with the real client code.
+import { PRINT } from '../web/rover-server/game/print.mjs'
 import { guide } from '../web/rover-pack/course/pilot.mjs'
 import { RULES, loadout as tidy, trial } from '../web/rover-pack/arena.mjs'
 import { link } from '../web/rover-pack/link.mjs'
@@ -61,18 +62,20 @@ export function evening({
   from = MORNING,
   look = {},
   first = false,
+  print = PRINT, // of the server
 } = {}) {
   const w = clockwork()
   const date = () => from + w.now
   const here = { ...game, ...look }
-  const records = store(file, { now: date, rules: RULES })
+  const records = store(file, { now: date, rules: RULES, print })
   const races = inline(racer, { now: () => w.now, world: here })
-  const questions = asks({ store: records, races, world: here, clock: date })
+  const questions = asks({ store: records, races, world: here, clock: date, print })
   const failures = []
   questions.log = error => failures.push(error)
   const open = protocol =>
     hall({
       protocol,
+      print,
       races,
       world: here,
       store: records,
@@ -160,6 +163,7 @@ export function evening({
       url: 'ws://evening',
       game: game.sim,
       arena: here,
+      print: PRINT,
       key,
       hold: !old,
       player: { name, loadout, ...player },
@@ -197,7 +201,14 @@ export function evening({
    * connection is here: see `bd` in the published game.
    */
   let faces = 0
-  function person({ name = 'Ana', delay = 40, loadout = {}, drive = follow, address } = {}) {
+  function person({
+    name = 'Ana',
+    delay = 40,
+    loadout = {},
+    drive = follow,
+    address,
+    print = PRINT, // of this page
+  } = {}) {
     const face = ++faces
     const heard = []
     const log = { errors: [], ends: [], starts: [], states: [] }
@@ -216,6 +227,7 @@ export function evening({
       url: 'ws://evening',
       game: game.sim,
       arena: here,
+      print,
       keys: {
         get: () => String(face * 1000 + secret).padStart(40, 'k'),
         renew: () => secret++,
@@ -307,7 +319,8 @@ export function evening({
       return lobby
     },
     /** The new server takes the place of the first one, at the same address. */
-    upgrade() {
+    upgrade(next = print) {
+      print = next
       lobby.cutAll()
       first = false
       lobby = open(2)

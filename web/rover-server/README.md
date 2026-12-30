@@ -13,12 +13,17 @@ protocol 1. This one speaks 1 and 2, so it can take its place: pages of version
 The page can be published first. It asks the server at each connection what it
 speaks, so nothing has to be released again when the server changes.
 
-| The server at the address                       | What the page does                                                                                                                                                                                                                                                                                                                                                                       |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| speaks protocol 1 (the one of version 1.0)      | Online races work, together with players of version 1.0. Both sides drive the old simulation on the old roads with the old parts: no upgrades, kinds, turbo, weather or damage in these races, and the page calls them "classic rules". Tables, friends, circuits of players and quick messages are hidden. Best laps stay in the browser, and up to 60 of them wait for the new server. |
-| speaks protocol 2 and the same rules (this one) | Everything. The waiting laps are handed in; the server drives each of them again. A page that is open finds the new server at its next search, or by itself within ten minutes.                                                                                                                                                                                                          |
-| speaks protocol 2 with other rules              | No races and tables until the page is reloaded; the page says so.                                                                                                                                                                                                                                                                                                                        |
-| does not answer                                 | Races against bots at once.                                                                                                                                                                                                                                                                                                                                                              |
+| The server at the address                  | What the page does                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| speaks protocol 1 (the one of version 1.0) | Online races work, together with players of version 1.0. Both sides drive the old simulation on the old roads with the old parts: no upgrades, kinds, turbo, weather or damage in these races, and the page calls them "classic rules". Tables, friends, circuits of players and quick messages are hidden. Best laps stay in the browser, and up to 60 of them wait for the new server. |
+| speaks protocol 2, same fingerprint        | Everything. The waiting laps are handed in; the server drives each of them again. A page that is open finds the new server at its next search, or by itself within ten minutes.                                                                                                                                                                                                          |
+| speaks protocol 2, another fingerprint     | One of the two is older. Races have the "classic rules" of the first line, which are the same in all versions, so no race is ever driven by two different simulations. The online screen shows one button, "Reload for the new version". Laps wait in the browser.                                                                                                                       |
+| does not answer                            | Races against bots at once.                                                                                                                                                                                                                                                                                                                                                              |
+
+The fingerprint stands for everything that moves a rover or a bot: circuits,
+pilots, upgrades, damage, weather, the challenge of the day and `rover.wasm`. The
+build of the page prints its own, `/health` of the server says `print`. Comments,
+menus and pictures do not change it, so most releases of the page need no new server.
 
 A search ends after 25 seconds, or ten seconds after the time that the server
 names, when no race has started. Then the page starts a race against bots.
@@ -155,10 +160,21 @@ node web/rover-server/extract.mjs --from=<folder with the built page>
 
 `classic/` is the simulation of version 1.0, for protocol 1. Never change it.
 
-Page and server must have the same rules. Raise `RULES` in
-`web/rover-pack/arena.mjs` whenever the same inputs would give another race.
-Then the tables start anew (the old ones stay in the file), and pages of older
-rules are asked to reload. Put the server up first, then the page.
+That also writes `game/print.mjs`, the fingerprint. When only files of the pack
+changed and the page is not at hand, `node web/rover-server/extract.mjs --print` does
+that part alone. A test fails when it was forgotten, and two branches that both
+changed the simulation meet there: take either side, then run the command again.
+
+Publish the page first and put the server from the same commit up right after it.
+In between new pages race with the classic rules; then the pages that are still open
+see the button, and a reload brings the page that fits. The other way round the
+button would bring the old page once more.
+
+Times keep the fingerprint they were driven with (column `print` of `runs` and `best`)
+and stay in the tables. A ghost of an earlier version is shown only when its inputs
+still give the same time. Raise `RULES` in `web/rover-pack/arena.mjs` when laps got
+faster or slower for everybody: then the tables start anew, and the old ones stay in
+the file.
 
 ## How it works
 

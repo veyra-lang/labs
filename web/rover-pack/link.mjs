@@ -65,6 +65,8 @@ export class No extends Error {
  * game      { ps, Fs, Xf } of the page: copies of rovers for the screen
  * arena     builds races: see arena.mjs
  * hold      stay connected without a room, and come back whenever it is possible
+ * print     fingerprint of the simulation here. A server with another one gets the
+ *           words of protocol 1, where both sides have the simulation of version 1.0.
  * modern    () -> false when this page cannot drive by the new rules
  */
 export function link({
@@ -76,6 +78,7 @@ export function link({
   decal = v => v,
   key = null,
   hold = false,
+  print = '',
   modern = () => true,
   onState = nothing,
   onStart = nothing,
@@ -458,14 +461,28 @@ export function link({
   function hello(m) {
     if (m.protocol !== 1) throw Error('Incompatible game.')
     timers.clearTimeout(patience)
-    server = { protocol: 1, features: {}, online: Number.isInteger(m.online) ? m.online : null }
+    const other = m.upto >= 2 && (m.print ?? '') !== print
+    server = {
+      protocol: 1,
+      features: {},
+      online: Number.isInteger(m.online) ? m.online : null,
+      other: other ? String(m.print ?? '?') : null, // a newer or older version of the game
+    }
     ping()
-    if (m.upto >= 2 && modern()) {
+    if (m.upto >= 2 && !other && modern()) {
       // The new server: say who we are, then go on when it has answered.
       wall = clock2(tune)
       const { name, loadout } = player
       const own = typeof key === 'function' ? key() : key
-      say({ op: 'speak', protocol: 2, key: own, rules: RULES, name, skin: loadout?.skin ?? 0 })
+      say({
+        op: 'speak',
+        protocol: 2,
+        key: own,
+        rules: RULES,
+        print,
+        name,
+        skin: loadout?.skin ?? 0,
+      })
       return
     }
     enter()

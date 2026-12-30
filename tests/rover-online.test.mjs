@@ -2,6 +2,7 @@
 // runs in one process and in virtual time, so hours of racing take seconds.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { DatabaseSync } from 'node:sqlite'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -29,6 +30,8 @@ import { suited } from '../web/rover-pack/rivals.mjs'
 import { full } from '../web/rover-pack/upgrades.mjs'
 import { check } from '../web/rover-server/names.mjs'
 import { still } from '../web/rover-server/picture.mjs'
+import { fingerprint } from '../web/rover-server/print.mjs'
+import { PRINT } from '../web/rover-server/game/print.mjs'
 import { evening, follow, game, lap } from './rover-online-kit.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -303,6 +306,124 @@ test('the first server: a page of today races there with the old rules, and find
   await e.until(() => a.log.starts.length > 2, 60)
   assert.equal(a.log.starts[2].desc.rules, RULES)
   assert.deepEqual(e.failures, [])
+})
+
+test('the fingerprint on the server belongs to the simulation in these files', async () => {
+  const sim = readFileSync(path.join(root, 'web/rover-server/game/sim.mjs'), 'utf8')
+  assert.equal(await fingerprint(sim), PRINT, 'run: node web/rover-server/extract.mjs --print')
+  assert.equal(await fingerprint(sim + '\n// Only words.\n'), PRINT)
+  const other = sim.replace(/\b0\.62\b|\b120\b/, '121')
+  assert.notEqual(other, sim)
+  assert.notEqual(await fingerprint(other), PRINT)
+})
+
+test('a page and a server of different builds: classic races, and never a silent correction', async () => {
+  const e = evening({ print: 'of-the-server' })
+  const mine = { ...TUNED, damage: undefined }
+  const a = e.person({ name: 'Ana', loadout: mine })
+  const b = e.person({ name: 'Bob' })
+  const same = e.person({ name: 'Cem', print: 'of-the-server' })
+  await e.run(1)
+  assert.deepEqual([a.net.state.server, a.net.state.other], [1, 'of-the-server'])
+  assert.ok(Object.values(a.net.state.features).every(v => v === false))
+  assert.deepEqual([same.net.state.server, same.net.state.other], [2, null])
+
+  // A lap waits: this server would judge it with another simulation.
+  await assert.rejects(a.net.submit(lap({ track: 1 })), { why: 'old' })
+  assert.equal(Object.keys(a.shelf).length, 1)
+
+  // Pages of the same kind meet, pages of the server's kind have rooms of their own.
+  const quick = [a, b, same].map(p => p.wait(p.net.join({ kind: 'quick' })))
+  for (const got of await Promise.all(quick)) assert.equal(got.ok, true)
+  assert.equal(a.net.room.code, b.net.room.code)
+  assert.notEqual(a.net.room.code, same.net.room.code)
+  await e.until(() => [a, b, same].every(p => p.log.ends.length), 300)
+  assert.equal(a.log.starts[0].desc.rules, CLASSIC)
+  assert.equal(same.log.starts[0].desc.rules, RULES)
+  for (const p of [a, b, same]) {
+    assert.ok(p.room.metrics.checks > 4)
+    assert.equal(p.room.metrics.corrections, 0)
+    assert.deepEqual(p.log.errors, [])
+  }
+  assert.deepEqual(a.log.ends[0].results, b.log.ends[0].results)
+
+  // A page that speaks up all the same gets no room by the new rules.
+  const heard = []
+  const s = e.socket()
+  s.onmessage = ({ data }) => typeof data === 'string' && heard.push(JSON.parse(data))
+  await e.run(1)
+  s.send(JSON.stringify({ op: 'speak', protocol: 2, rules: RULES, print: PRINT, name: 'Eve' }))
+  s.send(JSON.stringify({ op: 'quick' }))
+  await e.run(1)
+  assert.equal(heard[0].print, 'of-the-server')
+  assert.deepEqual(heard.find(m => m.op === 'ready').features, {})
+  assert.ok(heard.some(m => /Reload the page/.test(m.message)))
+  assert.ok(!heard.some(m => m.op === 'session'))
+
+  // Then the server is replaced, and the page that stayed open goes on with everything.
+  a.net.leave()
+  e.upgrade(PRINT)
+  await e.run(1)
+  a.net.connect()
+  await e.until(() => a.net.state.server === 2 && !Object.keys(a.shelf).length, 90)
+  assert.equal(a.net.state.other, null)
+  assert.equal((await a.wait(a.net.board({ track: 1 }))).total, 1)
+  assert.deepEqual(e.failures, [])
+})
+
+test('a time keeps the fingerprint of its day, and its ghost drives only where it drove', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'rally-'))
+  const file = path.join(dir, 'rally.db')
+  const peek = text => {
+    const db = new DatabaseSync(file)
+    try {
+      return db.prepare(text).all()
+    } finally {
+      db.close()
+    }
+  }
+  const run = lap({ track: 1 })
+  const slow = lap({ track: 1, hold: 0.8 })
+  try {
+    const before = evening({ file, print: 'one' })
+    const a = before.person({ name: 'Ana', print: 'one' })
+    await before.run(1)
+    assert.equal((await a.wait(a.net.submit(run))).rank, 1)
+    before.records.close()
+
+    // The game changed. A lap that waited meanwhile is driven again: here it still fits.
+    const after = evening({ file, print: 'two' })
+    const b = after.person({ name: 'Bob', print: 'two' })
+    await after.run(1)
+    const drive = v => b.wait(b.net.submit(v))
+    assert.equal((await drive(slow)).rank, 2)
+    const prints = peek('SELECT DISTINCT time, print FROM best ORDER BY time').map(r => r.print)
+    assert.deepEqual(prints, ['one', 'two'])
+    assert.equal(peek("SELECT count(*) n FROM runs WHERE print = 'one'")[0].n, 1)
+    const { rows } = await b.wait(b.net.board({ track: 1 }))
+    assert.equal((await b.wait(b.net.ghost(rows[0].ghost))).name, 'Ana')
+    after.records.close()
+
+    // As if the new simulation got another time from the same inputs.
+    peek("UPDATE runs SET time = time - 1 WHERE print = 'one'")
+    const later = evening({ file, print: 'two' })
+    const c = later.person({ name: 'Cem', print: 'two' })
+    await later.run(1)
+    assert.equal((await c.wait(c.net.ghost(rows[0].ghost))).why, 'ghost')
+    assert.equal((await c.wait(c.net.board({ track: 1 }))).total, 2, 'the times stay')
+    later.records.close()
+
+    // A file of the first version of this server gets the new columns, and loses nothing.
+    peek('ALTER TABLE best DROP COLUMN print')
+    peek('ALTER TABLE runs DROP COLUMN print')
+    peek('PRAGMA user_version = 1')
+    const last = evening({ file, print: 'three' })
+    assert.equal(last.records.board({ track: 1, kind: 'lap', limit: 9, offset: 0 }).total, 2)
+    last.records.close()
+    assert.equal(peek("SELECT count(*) n FROM best WHERE print = ''")[0].n > 0, true)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('a search ends, also when the server never starts the race', async () => {

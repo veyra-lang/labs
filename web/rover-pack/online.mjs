@@ -11,6 +11,8 @@ import { network } from './net.mjs'
 const SECRET = 'rover-rally-key'
 const WAITING = 'rover-rally-laps'
 const LOOK = 10 * 60e3
+// build.mjs puts the fingerprint of the simulation here: see web/rover-server/print.mjs.
+const PRINT = typeof ROVER_PRINT === 'string' ? ROVER_PRINT : ''
 
 /** A place in the browser that may be closed (private window, full disk). */
 function drawer(name) {
@@ -65,6 +67,7 @@ export function online(host, pack) {
   let paint = null
   const net = network({
     url: host.server,
+    print: PRINT,
     game: host.copies,
     arena: field,
     keys: { get: () => secret.get() ?? renew(), renew },

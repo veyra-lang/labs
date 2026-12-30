@@ -51,6 +51,7 @@ export function hall({
   paint = null, // checkPaint() of the pack
   random = Math.random,
   features = {},
+  print = '', // fingerprint of the simulation: only pages with the same one race by its rules
   protocol = 2, // 1: like the server of version 1.0, which knows nothing of the rest
 }) {
   const rooms = new Map() // by code
@@ -87,7 +88,7 @@ export function hall({
       c,
       protocol < 2
         ? { op: 'hello', protocol: 1 }
-        : { op: 'hello', protocol: 1, upto: 2, online: lines.size },
+        : { op: 'hello', protocol: 1, upto: 2, print, online: lines.size },
     )
     return {
       line: c,
@@ -230,7 +231,7 @@ export function hall({
   function speak(c, m) {
     if (m.protocol !== 2 || protocol < 2) return
     c.version = 2
-    c.rules = m.rules
+    c.same = m.rules === RULES && (m.print ?? '') === print
     c.hint = { name: m.name, skin: whole(m.skin, 0, 7, 0) }
     if (isKey(m.key)) {
       c.key = hashOf(m.key)
@@ -238,7 +239,7 @@ export function hall({
     }
     say(c, {
       op: 'ready',
-      features: m.rules === RULES ? features : {},
+      features: c.same ? features : {},
       rules: RULES,
       online: lines.size,
       me: me(c.player),
@@ -416,7 +417,7 @@ export function hall({
   }
   function ready(c) {
     if (closing) return void refuse(c, 'The server starts again in a moment. Try again soon.')
-    if (c.version === 2 && c.rules !== RULES)
+    if (c.version === 2 && !c.same)
       return void refuse(c, 'The game has a new version. Reload the page.')
     return true
   }

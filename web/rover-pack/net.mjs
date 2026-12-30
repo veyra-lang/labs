@@ -28,8 +28,9 @@ const PATIENCE = 25 // seconds in a public room without a start
 const KEPT = 60 // laps that wait for a connection
 
 /** A run as the server wants it: see `submit` in web/rover-server/asks.mjs. */
-export const wireRun = run => ({
+export const wireRun = (run, print = '') => ({
   v: RULES,
+  p: print,
   track: run.track,
   ...(run.daily === undefined ? {} : { daily: run.daily }),
   loadout: tidy(run.loadout),
@@ -54,6 +55,7 @@ export function network({
   driver,
   enter,
   quit,
+  print = '',
   offline = () => false,
   timers = globalThis,
   ...rest
@@ -65,6 +67,7 @@ export function network({
   let owner = null // the page, while it has a room or asks for one
   let pending = null // a call of join() or host() that waits for its room
   let status = 'off'
+  let other = null // fingerprint of a server that has another version of the game
   const ears = new Set()
 
   const tell = event => {
@@ -94,9 +97,11 @@ export function network({
       key: () => keys.get(),
       player: driver(),
       hold: true,
+      print,
       ...rest,
       onHello(server) {
         kind = server.protocol
+        other = server.other ?? null
         people = server.online
         if (kind === 2) me = server.me
         turn('on')
@@ -278,8 +283,9 @@ export function network({
     if (!main?.live) throw new No('offline', OFFLINE)
     return await main.question(what, body)
   }
-  const keyOf = run => (run.daily === undefined ? 'c' + run.track : 'd' + run.daily)
-  /** Laps driven without a connection wait here. One for each table. */
+  const keyOf = run =>
+    (run.daily === undefined ? 'c' + run.track : 'd' + run.daily) + '@' + (run.p ?? '')
+  /** Laps driven without a connection wait here. One for each table and version of the game. */
   function keep(run) {
     const kept = shelf.read()
     const key = keyOf(run)
@@ -323,6 +329,7 @@ export function network({
         features: Object.fromEntries(FEATURES.map(k => [k, !!has[k]])),
         rtt: main?.state.rtt ?? 0,
         online: people,
+        other,
       }
     },
     get me() {
@@ -391,7 +398,7 @@ export function network({
     board: (query = {}) => ask('board', query),
     /** Hand in a lap. Without a connection it waits and goes out later. */
     async submit(run) {
-      const wire = wireRun(run)
+      const wire = wireRun(run, print)
       try {
         const got = await ask('submit', { run: wire })
         if (got.why === 'slow') keep(wire)
@@ -426,7 +433,8 @@ export function network({
 
     circuits: (query = {}) => ask('circuits', query),
     circuit: id => ask('circuit', { circuit: id }),
-    publish: ({ plan, run }) => ask('publish', { plan, run: wireRun({ ...run, track: 1000 }) }),
+    publish: ({ plan, run }) =>
+      ask('publish', { plan, run: wireRun({ ...run, track: 1000 }, print) }),
     unpublish: id => ask('unpublish', { circuit: id }),
     like: (id, on = true) => ask('like', { circuit: id, on: !!on }),
     flag: id => ask('flag', { circuit: id }),
