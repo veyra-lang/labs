@@ -24,6 +24,10 @@ const GROUND = [
   { c: [0.4, 0.38, 0.35], a: 0.18, rise: 0.25 }, // stone
 ]
 
+// The length jumps by a tenth up and down, some twenty times a second.
+const flicker = t =>
+  0.055 * Math.sin(t * 119) + 0.035 * Math.sin(t * 73.7 + 1) + 0.02 * Math.sin(t * 171.3)
+
 export function blaze(T, Data, kit, { steps, say }) {
   const jet = jets(T, Data, { steps })
   const s = {
@@ -192,7 +196,8 @@ export function blaze(T, Data, kit, { steps, say }) {
       if (on) {
         // Full length within a tenth of a second, a little too long at first.
         const t = s.age
-        long = full * (1 - Math.exp(-t / 0.026)) * (1 + 0.3 * Math.exp(-t / 0.13))
+        long =
+          full * (1 - Math.exp(-t / 0.026)) * (1 + 0.6 * Math.exp(-t / 0.1)) * (1 + flicker(time))
         wide = 1 + 0.75 * Math.exp(-t / 0.055)
         torn = 0.75 * Math.exp(-t / 0.07) + 0.04 * (1 + Math.sin(time * 17.3))
         light = 1.05 + 0.6 * Math.exp(-t / 0.1)
@@ -233,7 +238,7 @@ export function blaze(T, Data, kit, { steps, say }) {
         while (s.owed > 1) {
           s.owed--
           const n = live[(Math.random() * live.length) | 0]
-          if (Math.random() < 0.45) spark(air, car, n)
+          if (Math.random() < 0.58) spark(air, car, n)
           else
             shoot(
               air,
@@ -336,14 +341,15 @@ export function blaze(T, Data, kit, { steps, say }) {
     const a = heading({ lid: false }, 0, 0, 1)
     const along = [a.x, a.y, a.z]
     const p = place({ x: 0, y: 0, z: n.z, lid: false })
-    const mid = reach * 0.42
+    const span = reach * 1.35 + 0.8
+    const mid = span / 2 - 0.02
     const c = colours.body.map((v, k) => v * 0.8 + colours.root[k] * 0.05)
     air.road(
       index,
       [p[0] + along[0] * mid, (car.y || 0) + 0.018 + along[1] * (mid + n.z), p[2] + along[2] * mid],
       along,
-      1.5,
-      reach * 1.5 + 0.7,
+      1.7,
+      span,
       c,
       0.34 * light,
     )

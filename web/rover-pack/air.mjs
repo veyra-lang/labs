@@ -52,10 +52,12 @@ varying vec2 st; varying vec4 paint; varying vec4 life; varying float high;
 uniform sampler2D noise; uniform vec3 sun; uniform vec3 sunLight; uniform vec3 skyLight; uniform float now; uniform float glass;
 void main() {
   float r = length(st), k = life.x, kind = life.y;
-  if(r>=1.0) discard;
+  if(kind<3.5 && r>=1.0) discard;
   if(kind>3.5) {
-    float flick = 0.88+0.12*sin(now*67.0+life.z*9.0)*sin(now*41.0);
-    float a = pow(1.0-r,1.8)*flick*paint.a;
+    // From the nozzles backwards, wide at the end; nothing under the body.
+    float u = st.y*0.5+0.5, flick = 0.88+0.12*sin(now*67.0+life.z*9.0)*sin(now*41.0);
+    float w = st.x/(0.42+0.58*u);
+    float a = smoothstep(0.0,0.16,u)*(1.0-u)*(1.0-u)*exp(-3.6*w*w)*(1.0-st.x*st.x)*1.9*flick*paint.a;
     gl_FragColor = vec4(paint.rgb*a,0.0);
   } else if(kind>1.5 && kind<2.5) {
     float a = (1.0-r)*(1.0-r)*smoothstep(1.0,0.55,k)*paint.a;
@@ -75,9 +77,10 @@ void main() {
       gl_FragColor = vec4((skyLight*0.5+sunLight*0.25)*a*(0.5+0.4*wave),a*(0.6-0.3*wave));
     } else if(kind>0.5) {
       float cool = 1.0-k;
-      vec3 c = paint.rgb*(0.4+2.6*d*cool)*cool;
-      c = mix(c,vec3(max(c.r,max(c.g,c.b))),0.4*d*cool*cool);
-      gl_FragColor = vec4(c*a*2.4,a*0.6*cool);
+      a *= d*(1.0-0.6*r);
+      vec3 c = paint.rgb*(0.5+1.6*d*cool)*cool;
+      c = mix(c,c.r*vec3(1.0,0.62,0.28),0.4*d*cool);
+      gl_FragColor = vec4(c*a*2.6,a*0.5*cool);
     } else {
       a *= smoothstep(0.0,0.09,k)*(1.0-k)*(1.0-0.35*k);
       // A round, lumpy ball that the sun lights from one side.
@@ -139,6 +142,19 @@ export function air(T, Data, scene, { room = 220 } = {}) {
   mesh.renderOrder = 7
   scene.add(mesh)
 
+  // Only what is new goes to the graphics card.
+  const all = Object.values(fields)
+  function whole(f) {
+    f.clearUpdateRanges()
+    f.addUpdateRange(0, f.array.length)
+  }
+  function touch(k) {
+    for (const f of all) {
+      if (f.updateRanges.length > 60) whole(f)
+      else f.addUpdateRange(k * f.itemSize, f.itemSize)
+      f.needsUpdate = true
+    }
+  }
   let next = 0
   let clock = 0
   let until = 0
@@ -198,7 +214,7 @@ export function air(T, Data, scene, { room = 220 } = {}) {
       fields.more.setXYZW(k, o.from, o.to ?? o.from, o.kind, Math.random())
       fields.drift.setXYZ(k, o.rise ?? 0, o.ground ?? -1e3, o.drag ?? 2.4)
       until = Math.max(until, born + o.life)
-      for (const f of Object.values(fields)) f.needsUpdate = true
+      touch(k)
     },
     /** The light of the flame of rover i on the road. */
     road(i, p, along, wide, long, colour, strength) {
@@ -207,13 +223,13 @@ export function air(T, Data, scene, { room = 220 } = {}) {
       fields.speed.setXYZW(i, along[0], along[1], along[2], 1)
       fields.colour.setXYZW(i, colour[0], colour[1], colour[2], strength)
       fields.more.setXYZW(i, wide, long, KIND.road, i / FIRST)
-      fields.origin.needsUpdate = fields.speed.needsUpdate = true
-      fields.colour.needsUpdate = fields.more.needsUpdate = true
+      touch(i)
       if (strength > 0.001) roads = 3
     },
     /** Another race: nothing hangs in the air. */
     clear() {
       fields.origin.array.fill(-1e4)
+      for (const f of all) whole(f)
       fields.origin.needsUpdate = true
       for (let k = 0; k < FIRST; k++) fields.colour.setXYZW(k, 0, 0, 0, 0)
       fields.colour.needsUpdate = true

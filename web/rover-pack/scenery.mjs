@@ -1,4 +1,4 @@
-// Things the pack adds to a circuit: goods to pick up, flames, trails, lights,
+// Things the pack adds to a circuit: goods to pick up, trails, lights,
 // sparks, fireflies and the night sky. One object per race.
 import { DARK, lightning } from './skies.mjs'
 import { dice } from './race.mjs'
