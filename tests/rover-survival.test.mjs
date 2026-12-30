@@ -232,7 +232,14 @@ test('the server and the page build this race from its description', () => {
   const track = road(2)
   const bare = rover(binary, track, { players: [{}, {}, {}], laps: 5, skill: 1, seed: 3 })
   const race = WRAPS.survival(bare, track, { laps: 5, rule: 'survival' })
-  const desc = { laps: 5, rule: 'survival', items: { cells: true, nuts: true } }
+  const desc = {
+    mode: 'race',
+    laps: 5,
+    seed: 3,
+    rule: 'survival',
+    items: { cells: true, nuts: true },
+    players: [{}, {}, {}],
+  }
   const { items } = Object.assign({}, ...LAYERS.map(layer => layer(race, track, desc)))
   const { half, nodes, steps, step } = race.survival.plan
   assert.ok(items.length)
