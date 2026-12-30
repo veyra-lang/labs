@@ -12,7 +12,7 @@
 //   sit                where a rover that fell is put back: metres before the start
 //
 // Heights are relative to the road that the plan gives. Nothing here knows a browser.
-import { TAU, around, clamp, mix, smooth, within } from './math.mjs'
+import { TAU, around, clamp, cos, mix, sin, smooth, within } from './math.mjs'
 
 const G = 9.81
 /** 1 on a strip around `at` that is `wide` metres wide, 0 beside it. */
@@ -112,14 +112,14 @@ const shapes = {
     const pitch = e.length / e.count
     const f = (q, d, w, o) => {
       const calm = 1 - 0.75 * edge(d, w, e.lane, e.side, 0.5)
-      o.y += e.height * 0.5 * (1 - Math.cos((TAU * q) / pitch)) * calm
+      o.y += e.height * 0.5 * (1 - cos((TAU * q) / pitch)) * calm
     }
     return { f, bars: e.lane ? [aside(e, e.length * 0.02 * e.height * e.count)] : [] }
   },
 
   crest(e) {
     const f = (q, d, w, o) => {
-      o.y += e.height * 0.5 * (1 - Math.cos((TAU * q) / e.length))
+      o.y += e.height * 0.5 * (1 - cos((TAU * q) / e.length))
     }
     return { f }
   },
@@ -135,7 +135,7 @@ const shapes = {
   washboard(e) {
     const f = (q, d, w, o) => {
       const on = within(q, 0, e.length, 1.2) * (1 - edge(d, w, e.lane, e.side, 0.4))
-      o.y += e.height * 0.5 * (1 - Math.cos((TAU * q) / e.wave)) * on
+      o.y += e.height * 0.5 * (1 - cos((TAU * q) / e.wave)) * on
     }
     return { f, bars: e.lane ? [aside(e, 0.02 * e.length)] : [] }
   },
@@ -144,7 +144,7 @@ const shapes = {
     const p = e.pitch
     const f = (q, d, w, o) => {
       const on = within(q, 0, e.length, 1.5)
-      const row = Math.cos((TAU * q) / p) * Math.cos((TAU * d) / p)
+      const row = cos((TAU * q) / p) * cos((TAU * d) / p)
       o.y += e.height * 0.5 * (1 + row) * on
     }
     return { f }
@@ -184,7 +184,7 @@ const shapes = {
 
   patch(e) {
     const f = (q, d, w, o) => {
-      const wave = 0.2 * Math.sin(q * 1.3 + e.s) + 0.12 * Math.sin(q * 2.9)
+      const wave = 0.2 * sin(q * 1.3 + e.s) + 0.12 * sin(q * 2.9)
       const soft = Math.min(1, e.length * 0.2)
       const nose = Math.min(q, e.length - q) / soft
       const half = (e.width / 2) * Math.sqrt(clamp(nose)) + (e.width > 1.5 ? wave : 0)
@@ -198,7 +198,7 @@ const shapes = {
     const f = (q, d, w, o) => {
       const deep = smooth(Math.min(q, e.length - q) / shore)
       const dry = e.bridge ? strip(d, e.d, e.bridge) : 0
-      o.y += -e.depth * deep * (1 - dry) + 0.1 * dry * Math.sin((Math.PI * q) / e.length)
+      o.y += -e.depth * deep * (1 - dry) + 0.1 * dry * sin(((TAU / 2) * q) / e.length)
       if (dry > 0.5) o.g = 2
       else if (deep > 0.1) o.g = e.ground
     }
@@ -470,8 +470,8 @@ const shapes = {
 
   swing(e) {
     const mid = e.length / 2
-    const at = t => e.reach * Math.sin(TAU * (t / e.period + e.phase))
-    const speed = t => ((e.reach * TAU) / e.period) * Math.cos(TAU * (t / e.period + e.phase))
+    const at = t => e.reach * sin(TAU * (t / e.period + e.phase))
+    const speed = t => ((e.reach * TAU) / e.period) * cos(TAU * (t / e.period + e.phase))
     return {
       f: null,
       clock: t => ({
@@ -488,7 +488,7 @@ const shapes = {
     const mid = e.length / 2
     // Rests at each side for a moment, so that a driver can read it.
     const at = (t, w) => {
-      const u = Math.sin(TAU * (t / e.period + e.phase))
+      const u = sin(TAU * (t / e.period + e.phase))
       return clamp(u * 1.25, -1, 1) * (w - e.width / 2 - 0.1)
     }
     return {
@@ -569,7 +569,7 @@ const shapes = {
   waves(e) {
     const soft = Math.min(4, e.length * 0.25)
     const lift = (q, d, w, t) =>
-      e.height * within(q, 0, e.length, soft) * Math.sin(TAU * (q / e.wave - t / e.period))
+      e.height * within(q, 0, e.length, soft) * sin(TAU * (q / e.wave - t / e.period))
     return {
       f(q, d, w, o) {
         o.y += lift(q, d, w, 0)
@@ -583,7 +583,7 @@ const shapes = {
 
   tide(e) {
     const shore = Math.min(3, e.length * 0.3)
-    const level = t => -e.depth * (0.5 - 0.62 * Math.sin(TAU * (t / e.period + e.phase)))
+    const level = t => -e.depth * (0.5 - 0.62 * sin(TAU * (t / e.period + e.phase)))
     return {
       f(q, d, w, o) {
         const dry = edge(d, w, e.lane, e.side, 0.4)

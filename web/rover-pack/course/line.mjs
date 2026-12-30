@@ -1,6 +1,6 @@
 // The centre line of a circuit: from corners with a radius, or from a drawn line,
 // to evenly spaced nodes with a direction and a curvature.
-import { around, mix, soften, turn } from './math.mjs'
+import { around, atan2, cos, far, mix, sin, soften, tan, turn } from './math.mjs'
 
 export const MOST = 1530 // nodes that the simulation holds, with a little room
 const FINE = 0.12 // metres between the points of the first pass
@@ -12,15 +12,12 @@ function fillet(path) {
   const corners = path.map((c, k) => {
     const a = [c[0] - p(k - 1)[0], c[1] - p(k - 1)[1]]
     const b = [p(k + 1)[0] - c[0], p(k + 1)[1] - c[1]]
-    const la = Math.hypot(...a) || 1e-6
-    const lb = Math.hypot(...b) || 1e-6
+    const la = far(a[0], a[1]) || 1e-6
+    const lb = far(b[0], b[1]) || 1e-6
     const into = [a[0] / la, a[1] / la]
     const out = [b[0] / lb, b[1] / lb]
-    const angle = Math.atan2(
-      into[0] * out[1] - into[1] * out[0],
-      into[0] * out[0] + into[1] * out[1],
-    )
-    const cut = Math.max(0.01, (c[2] ?? 6) * Math.tan(Math.abs(angle) / 2))
+    const angle = atan2(into[0] * out[1] - into[1] * out[0], into[0] * out[0] + into[1] * out[1])
+    const cut = Math.max(0.01, (c[2] ?? 6) * tan(Math.abs(angle) / 2))
     return { x: c[0], z: c[1], into, out, angle, cut, after: lb }
   })
   // Two corners share the edge between them: both give way when it is too short.
@@ -40,7 +37,7 @@ function fillet(path) {
   let s = 0
   const put = (x, z) => {
     const l = points.at(-1)
-    if (l) s += Math.hypot(x - l[0], z - l[1])
+    if (l) s += far(x - l[0], z - l[1])
     points.push([x, z])
   }
   for (let k = 0; k < n; k++) {
@@ -48,12 +45,12 @@ function fillet(path) {
     const c = corners[k]
     const from = [a.x + a.out[0] * a.cut, a.z + a.out[1] * a.cut]
     const to = [c.x - c.into[0] * c.cut, c.z - c.into[1] * c.cut]
-    const cells = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / FINE))
+    const cells = Math.max(1, Math.round(far(to[0] - from[0], to[1] - from[1]) / FINE))
     for (let i = 0; i < cells; i++)
       put(mix(from[0], to[0], i / cells), mix(from[1], to[1], i / cells))
     put(to[0], to[1])
     const enter = s
-    const r = c.cut / Math.tan(Math.abs(c.angle) / 2 || 1e-6)
+    const r = c.cut / tan(Math.abs(c.angle) / 2 || 1e-6)
     const parts = Math.max(1, Math.round((Math.abs(c.angle) * r) / FINE))
     const side = Math.sign(c.angle) || 1
     // The middle of the arc lies to the right of the road in a right-hand corner.
@@ -63,13 +60,13 @@ function fillet(path) {
     const dz = to[1] - cz
     for (let i = 1; i < parts; i++) {
       const t = (c.angle * i) / parts
-      put(cx + dx * Math.cos(t) - dz * Math.sin(t), cz + dx * Math.sin(t) + dz * Math.cos(t))
+      put(cx + dx * cos(t) - dz * sin(t), cz + dx * sin(t) + dz * cos(t))
     }
     const last = points.at(-1)
     const end = [c.x + c.out[0] * c.cut, c.z + c.out[1] * c.cut]
     curves.push({
       enter,
-      exit: s + Math.hypot(end[0] - last[0], end[1] - last[1]),
+      exit: s + far(end[0] - last[0], end[1] - last[1]),
       radius: r,
       wanted: c.cut && path[k][2],
       angle: c.angle,
@@ -83,7 +80,7 @@ function measure(points) {
   for (let k = 1; k <= points.length; k++) {
     const a = points[k - 1]
     const b = points[k % points.length]
-    at.push(at[k - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]))
+    at.push(at[k - 1] + far(b[0] - a[0], b[1] - a[1]))
   }
   return at
 }
@@ -150,7 +147,7 @@ export function centre(plan) {
   const nodes = list.map(([x, z], k) => {
     const a = near(k - 1)
     const b = near(k + 1)
-    return { s: k * step, x, z, yaw: Math.atan2(b[0] - a[0], a[1] - b[1]) }
+    return { s: k * step, x, z, yaw: atan2(b[0] - a[0], a[1] - b[1]) }
   })
   const span = Math.max(1, Math.round(0.43 / step))
   for (let k = 0; k < count; k++)
