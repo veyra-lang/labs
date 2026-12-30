@@ -601,3 +601,19 @@ test('the package of the server needs one dependency, and its file names are the
   assert.deepEqual(Object.keys(own.dependencies), ['ws'])
   void follow
 })
+
+test("a race on today's server finds the circuits of version 1.0, bit by bit", async () => {
+  const { game: first } = await import('../web/rover-server/classic/sim.mjs')
+  const then = first()
+  for (let id = 0; id < 50; id++) {
+    const [a, b] = [then.So(id), game.sim.classic(id)]
+    assert.equal(b.length, a.length)
+    assert.deepEqual(b.boosts, a.boosts)
+    for (let s = 0; s < a.length; s += 3.7)
+      for (const d of [-2, 0, 0.4]) {
+        const [p, q] = [a.sample(s, d), b.sample(s, d)]
+        for (const key of ['x', 'y', 'z', 'surface', 'width'])
+          assert.equal(q[key], p[key], `circuit ${id}, ${s} m, ${key}`)
+      }
+  }
+})
