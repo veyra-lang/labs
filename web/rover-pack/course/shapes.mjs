@@ -22,8 +22,9 @@ const strip = (d, at, wide, soft = 0.24) => smooth((wide / 2 - Math.abs(d - at))
 const edge = (d, w, lane, side, soft = 0.24) =>
   lane > 0 ? smooth((side * d - (w - lane)) / soft + 0.5) : 0
 /** The slowest speed that clears a hole. */
-export const needed = (hole, rise, slope) =>
-  Math.sqrt((G / 2) * hole * hole) / Math.sqrt(Math.max(0.08, rise + 0.12 + 0.8 * slope * hole))
+export const needed = (hole, rise, slope, hill = 0) =>
+  (1.05 * Math.sqrt((G / 2) * hole * hole)) /
+  Math.sqrt(Math.max(0.08, rise + 0.12 + (0.8 * slope + Math.min(0, hill)) * hole - hill * hole))
 
 const shapes = {
   kicker(e) {
@@ -44,13 +45,14 @@ const shapes = {
     }
   },
 
-  gap(e) {
+  gap(e, at) {
     const land = 2.6
     const lip = Math.max(2, e.length - e.hole - land)
     const far = lip + e.hole
     const low = 0.45 * e.height
     const slope = (1.88 * e.height) / lip
-    const least = needed(e.hole, e.height - low, slope)
+    const hill = (at.floor(e.s + lip) - at.floor(e.s + lip - 2)) / 2
+    const least = needed(e.hole, e.height - low, slope, hill)
     const wall = Math.min(0.55, e.hole * 0.2)
     const f = (q, d, w, o) => {
       const safe = edge(d, w, e.lane, e.side)
@@ -221,13 +223,21 @@ const shapes = {
   },
 
   narrow(e) {
+    const cut = w => e.side * (w - e.lane + 0.2) // where the lane at the side begins
     const f = (q, d, w, o) => {
       const wall = Math.min(1, Math.min(q - 0.8, e.length - 0.8 - q) / 0.4)
       const on = strip(d, e.d, e.bridge)
-      if (wall > 0) o.y -= e.depth * wall * (1 - on)
+      const by = edge(d, w, e.lane, e.side)
+      if (wall > 0) o.y -= e.depth * wall * (1 - Math.max(on, by))
       if (on > 0.5) o.g = e.ground
+      else if (by > 0.5) o.g = q > 0.5 && q < e.length - 0.5 ? e.by : o.g
       else if (wall > 0.5) o.g = 4
     }
+    // Drivers leave a hand free at each edge.
+    const low = e.d - e.bridge / 2 + 0.2
+    const high = e.d + e.bridge / 2 - 0.2
+    const from = 0.2
+    const to = e.length - 0.2
     return {
       f,
       pools: [
@@ -236,12 +246,13 @@ const shapes = {
           to: e.length - 0.8,
           level: -0.45 * e.depth,
           deep: true,
-          inside: d => Math.abs(d - e.d) > e.bridge / 2 - 0.1,
+          inside: (d, w) =>
+            Math.abs(d - e.d) > e.bridge / 2 - 0.1 && !(e.lane && e.side * d > w - e.lane - 0.1),
         },
       ],
       bars: [
-        { from: 0.2, to: e.length - 0.2, a: -99, b: e.d - e.bridge / 2 },
-        { from: 0.2, to: e.length - 0.2, a: e.d + e.bridge / 2, b: 99 },
+        { from, to, a: e.lane && e.side < 0 ? cut : -99, b: low },
+        { from, to, a: high, b: e.lane && e.side > 0 ? cut : 99 },
       ],
       marks: [{ kind: 'bridge', q: 0, d: e.d, wide: e.bridge, long: e.length, deep: true }],
       sit: 4,

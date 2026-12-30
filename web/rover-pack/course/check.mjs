@@ -8,6 +8,8 @@ import { build } from './build.mjs'
 import { KINDS } from './kinds.mjs'
 import { around, far } from './math.mjs'
 
+const end = (v, w) => (typeof v === 'function' ? v(w) : v)
+
 export const LIMITS = {
   length: [50, 520],
   radius: 3,
@@ -131,7 +133,7 @@ export function check(plan, track) {
             .filter(b => b.belt === undefined && b.water === undefined)
             .map(b =>
               b.wall === undefined
-                ? [b.a, b.b]
+                ? [end(b.a, w), end(b.b, w)]
                 : b.wall > 0
                   ? [w - b.reach, 99]
                   : [-99, b.reach - w],
