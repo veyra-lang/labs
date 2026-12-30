@@ -45,7 +45,11 @@ export function blaze(T, Data, kit, { steps, say }) {
     glow: 0,
   }
   let live = []
-  let dark = false // no light of the fire on the road now
+  // The light on the road: its middle, the way it points, and whether it is out.
+  const BODY = { lid: false }
+  const spot = [0, 0, 0]
+  const along = [0, 0, 1]
+  let dark = false
   let colours = palette(null)
   const at = new T.V3()
   const to = new T.V3()
@@ -219,7 +223,7 @@ export function blaze(T, Data, kit, { steps, say }) {
       }
       light *= FORCE[level]
       jet.set(long, torn, start, light, s.lean[0], s.lean[1], time, wide)
-      if (eye && light > 0) {
+      if (eye && light > 0 && live.length) {
         // Is the camera inside the flame?
         at.copy(eye)
         kit.body.worldToLocal(at)
@@ -334,11 +338,6 @@ export function blaze(T, Data, kit, { steps, say }) {
     }
   }
 
-  const ALONG = { lid: false }
-  const [spot, along] = [
-    [0, 0, 0],
-    [0, 0, 1],
-  ]
   function glowOnRoad(air, car, index, long, light) {
     if (light < 0.01 || !live.length) {
       // Once is enough: then this place stays dark.
@@ -348,7 +347,7 @@ export function blaze(T, Data, kit, { steps, say }) {
     }
     dark = false
     const n = live[0]
-    heading(ALONG, 0, 0, 1).toArray(along)
+    heading(BODY, 0, 0, 1).toArray(along)
     at.set(0, 0, n.z).applyMatrix4(kit.body.matrixWorld)
     const span = Math.max(0.25, long * n.r) * 1.35 + 0.8
     const mid = span / 2 - 0.02
