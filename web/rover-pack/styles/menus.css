@@ -1979,6 +1979,13 @@ dl.stats dd {
     top: 17%;
     font-size: 13vw;
   }
+  /* Under the plates of the place and the clock. */
+  .race-note {
+    top: calc(var(--top-gap) + 12vw);
+  }
+  [data-screen='award'] #shade {
+    background: linear-gradient(180deg, #0b0c0bc4 0%, #0b0c0ba6 50%, #0b0c0b4d 68%, #0b0c0bb3 100%);
+  }
   .again-now {
     right: 4vw;
     top: calc(var(--top-gap) + 14vw);
