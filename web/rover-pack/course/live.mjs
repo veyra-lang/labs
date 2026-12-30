@@ -390,6 +390,8 @@ export function live(race, track, options = {}) {
     place,
     /** 0 dry, 1 deep in the water, for sound and spray. */
     wet: i => state[i * FIELDS + 3],
+    /** For a test: metres per second along the careful and the bold way. */
+    plan: i => drive?.plan(i),
     fallen: i => state[i * FIELDS] > 0,
     falls: i => state[i * FIELDS + 2],
     get tick() {

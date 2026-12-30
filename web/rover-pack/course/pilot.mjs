@@ -23,6 +23,7 @@ export const FEEL = {
   top: 1.15, // top speed for each m/s of kit.free
 }
 
+const STEP = 0.025 // of the root of a grip, which is what a speed in a bend goes by
 const EARLY = 4.4 // metres before an obstacle where drivers are in line with it
 const SOON = 14 // the same for a way that is closed to one side for long: choose early
 
@@ -269,9 +270,8 @@ export function guide(track, s, d = 0) {
 }
 
 /** The fastest speed at every row that still allows the bends to come. */
-function speeds(track, w, kit, feel) {
-  const v = new Float64Array(w.count)
-  const slowdown = new Float64Array(w.count)
+function speeds(track, w, kit, feel, v = new Float64Array(w.count)) {
+  const slowdown = (w.slowdown ??= new Float64Array(w.count))
   for (let r = 0; r < w.count; r++) {
     const grip = kit.grip[w.ground[r]] ?? 0.8
     const side = feel.corner * grip + G * 0.75 * clamp(w.lean[r], -0.5, 0.8)
@@ -309,10 +309,29 @@ export function pilots(track, race, options = {}) {
   const left = m => open[Math.floor(around(m, track.length) / track.step) % track.nodes.length]
   const n = race.cars.length
   const ways = prepare(track)
-  const plans = Array.from({ length: n }, (_, i) => {
-    const own = { free: kit.free[i], grip: Array.from(rubber.grip.subarray(i * 9, i * 9 + 9)) }
-    return ways.map(w => speeds(track, w, own, FEEL))
-  })
+  // The speed of each driver at each place follows from the grip of their tires. Tires and
+  // parts are fitted after the drivers are made, and weather changes the grip as they drive,
+  // so a plan is made when it is needed, and again when the grip has changed by a step. It
+  // depends on the grip of this moment only: a race that was loaded goes on in the same way.
+  const grounds = [...new Set(ways.flatMap(w => Array.from(w.ground)))]
+  const plans = Array.from({ length: n }, () => ({
+    steps: new Int16Array(9).fill(-1),
+    grip: new Float64Array(9).fill(0.8),
+    ways: ways.map(w => new Float64Array(w.count)),
+  }))
+  function planned(i) {
+    const mine = plans[i]
+    let old = false
+    for (const g of grounds) {
+      const k = Math.round(Math.sqrt(rubber.grip[i * 9 + g]) / STEP)
+      if (mine.steps[g] === k) continue
+      mine.steps[g] = k
+      mine.grip[g] = (k * STEP) ** 2
+      old = true
+    }
+    if (old) ways.forEach((w, m) => speeds(track, w, mine, FEEL, mine.ways[m]))
+    return mine
+  }
   // Between the three levels there are any others.
   const pick = list => {
     const k = Math.min(1, Math.floor(clamp(skill, 0, 2)))
@@ -344,7 +363,10 @@ export function pilots(track, race, options = {}) {
     return hash(i * 31 + seed, best[1], lap) < nerve ? 1 : 0
   }
 
-  return function drive(i) {
+  drive.plan = i => planned(i).ways
+  return drive
+
+  function drive(i) {
     const s = body.s[i]
     const speed = body.speed[i]
     const time = race.tick * DT
@@ -405,7 +427,8 @@ export function pilots(track, race, options = {}) {
     if (brave)
       for (let m = 0; m < 6; m += 1) if (ways[1].bend[row0(ways[1], s + m)] > 0.045) brave = 0
     const w = ways[mode]
-    const plan = plans[i][mode]
+    const made = planned(i)
+    const plan = made.ways[mode]
     const row = m => Math.floor(around(s + m, track.length) / w.step) % w.count
     const ahead = FEEL.look[0] + speed * FEEL.look[1]
     const r = row(ahead)
@@ -444,7 +467,9 @@ export function pilots(track, race, options = {}) {
       (hash(i, seed, 3) - 0.5) * calm + sway * sin(time * (0.5 + 0.3 * hash(i, 5, seed)) + i * 2)
     d += hi - lo < 1.5 ? wobble * 0.25 : wobble
     const own = talent * (1 - 0.03 * hash(i, 9, seed))
-    let limit = plan[row(speed * 0.06)] * own
+    const now = row(speed * 0.06)
+    const g = w.ground[now]
+    let limit = plan[now] * own * Math.sqrt(rubber.grip[i * 9 + g] / made.grip[g])
     // Who drives less well does not use all of the motor on a straight either.
     const pace = skill > 1.6 ? 99 : kit.free[i] * FEEL.top * (own + 0.04)
     limit = Math.min(wait, narrow * talent, brave ? Math.max(limit, brave + 1) : limit)
