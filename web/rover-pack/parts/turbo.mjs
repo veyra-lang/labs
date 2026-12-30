@@ -77,7 +77,7 @@ function can(f, r, long, { shell = CAST, ribs = 3 } = {}) {
 
 /** A small turbo: a snail of cast metal around a short bell. */
 function snail(f, side, r) {
-  const n = [10, 16, 26, 34][f.detail]
+  const n = [8, 12, 18, 30][f.detail]
   const points = []
   for (let k = 0; k <= n; k++) {
     const t = k / n

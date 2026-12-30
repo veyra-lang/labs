@@ -43,22 +43,18 @@ export const places = [
     '+l.vertexShader.replace("#include <begin_vertex>",OM)',
     '+l.vertexShader.replace("#include <beginnormal_vertex>",TN).replace("#include <begin_vertex>",OM)',
   ],
+  ['parts: things that turn', '  vFinish = finish;\n', TURNED],
   [
-    'parts: things that turn',
-    '  vFinish = finish;\n',
-    TURNED,
+    'parts: mud on the arches only',
+    'if(finish.w>=11.0) {',
+    'if(finish.w>=11.0 && finish.w<18.0) {',
   ],
-  ['parts: mud on the arches only', 'if(finish.w>=11.0) {', 'if(finish.w>=11.0 && finish.w<18.0) {'],
   [
     'parts: carbon and braid',
     '  int region = int(vFinish.w+0.5);\n  float layerRoughness = vFinish.x;\n  float layerMetal = vFinish.y;\n',
     '  int region = int(vFinish.w+0.5);\n  int made = region-20;\n  if(made>=0) region=8;\n  float layerRoughness = vFinish.x;\n  float layerMetal = vFinish.y;\n  if(made>=0) made3d(made,p,diffuseColor.rgb,layerRoughness);\n',
   ],
-  [
-    'parts: how carbon looks',
-    '  float squared(float a) { return a*a; }\n',
-    MADE,
-  ],
+  ['parts: how carbon looks', '  float squared(float a) { return a*a; }\n', MADE],
   [
     'parts: hot metal',
     '  if(vFinish.z < -0.5) {\n',
@@ -72,4 +68,4 @@ export const places = [
 ]
 
 // More parts of the game for the pack, as text of an object: 'name:part,'.
-export const host = 'parts3d:{Data:zn},'
+export const host = 'parts3d:{Data:zn,leg:IM},'

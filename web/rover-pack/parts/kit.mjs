@@ -1,18 +1,31 @@
 // The kit of one rover: builds the models of a build into one mesh (and one
 // more for what sits on the lid), moves it, and takes single parts off.
-import { Forge } from './forge.mjs'
 import { COURIER, places } from './mounts.mjs'
 import { turbines } from './turbo.mjs'
+import { engines, plateMoves } from './engines.mjs'
+import { intakes, tanks } from './air3d.mjs'
+import { bodykit, frames, wings } from './bodywork.mjs'
+import { leg } from './legs.mjs'
+import { wheel } from './tires.mjs'
+import { LIME } from './metal.mjs'
+import { Forge, stuff } from './forge.mjs'
 
 const clip = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const ease = (dt, rate) => 1 - Math.exp(-dt * rate)
 
 /** The models of a build, without any browser code. */
-export function models(build, detail, mounts = COURIER) {
+export function models(build, detail, mounts = COURIER, accent = null) {
   const p = places(mounts)
   const body = new Forge(detail, p)
   const lid = new Forge(detail, p)
   if (build.turbine) turbines(body, build.turbine)
+  const paint = accent ? stuff(accent, 0.36, 0.05) : LIME
+  const top = engines(body, lid, build)
+  tanks(body, lid, build)
+  intakes(body, lid, build, top)
+  wings(body, lid, build, paint)
+  bodykit(body, build, paint)
+  frames(body, lid, build, { rack: build.tank >= 4 && build.turbine > 0 })
   for (const f of [body, lid]) for (const hole of [...f.nozzles, ...f.pipes]) hole.lid = f === lid
   return {
     body,
@@ -35,20 +48,72 @@ function pack(forge) {
     parts: forge.parts,
   }
 }
-const SIZE = { position: 3, normal: 3, color: 3, finish: 4, uv: 2 }
-export function shape(build, detail, mounts = COURIER) {
-  const key = detail + mounts.id + JSON.stringify(build)
+
+/** One wheel, or one leg, for the instances of the game. `add`: the rim of another kind. */
+export function running(what, detail, build, mounts = COURIER, accent = null, add = null) {
+  const key = [what, detail, mounts.id, accent, build.tire, build.gears, build.springs].join()
   let made = shelf.get(key)
   if (made) shelf.delete(key)
   else {
-    const m = models(build, detail, mounts)
+    const own = mounts.id === 'courier'
+    if (what === 'leg') made = pack(leg(detail, build, own ? null : mounts))
+    else {
+      const f = wheel(detail, build, {
+        rim: !add,
+        accent: accent ? stuff(accent, 0.36, 0.05) : null,
+      })
+      const [r, w] = [mounts.wheel.r / 0.103, mounts.wheel.w / 0.037]
+      if (!own) for (let k = 0; k < f.p.length; k++) f.p[k] *= k % 3 === 1 ? w : r
+      made = pack(f)
+      if (add) made = join(made, add)
+    }
+  }
+  shelf.set(key, made)
+  if (shelf.size > 24) shelf.delete(shelf.keys().next().value)
+  return made
+}
+/** Adds the points of a finished geometry with the same attributes. */
+function join(a, g) {
+  const out = {}
+  const n = a.position.length / 3
+  for (const key of Object.keys(SIZE)) {
+    const b = g.attributes[key].array
+    out[key] = new Float32Array(a[key].length + b.length)
+    out[key].set(a[key])
+    out[key].set(b, a[key].length)
+  }
+  const index = [...a.index, ...Array.from(g.index.array, i => i + n)]
+  return { ...a, ...out, index: new Uint16Array(index) }
+}
+const SIZE = { position: 3, normal: 3, color: 3, finish: 4, uv: 2 }
+export function shape(build, detail, mounts = COURIER, accent = null) {
+  const key = detail + mounts.id + accent + JSON.stringify(build)
+  let made = shelf.get(key)
+  if (made) shelf.delete(key)
+  else {
+    const m = models(build, detail, mounts, accent)
     made = { body: pack(m.body), lid: pack(m.lid), nozzles: m.nozzles, pipes: m.pipes }
   }
   shelf.set(key, made)
-  if (shelf.size > 16) shelf.delete(shelf.keys().next().value)
+  if (shelf.size > 24) shelf.delete(shelf.keys().next().value)
   return made
 }
 
+/** Two shapes in one, the second for the shadow. */
+function twin(a, b) {
+  const out = { ...a }
+  for (const key of Object.keys(SIZE)) {
+    out[key] = new Float32Array(a[key].length + b[key].length)
+    out[key].set(a[key])
+    out[key].set(b[key], a[key].length)
+  }
+  const n = a.position.length / 3
+  const all = n + b.position.length / 3
+  out.index = new (all > 65535 ? Uint32Array : Uint16Array)(a.index.length + b.index.length)
+  out.index.set(a.index)
+  for (let k = 0; k < b.index.length; k++) out.index[a.index.length + k] = b.index[k] + n
+  return out
+}
 /** Turns packed points into a geometry. Every rover gets its own index. */
 export function geometry(T, made) {
   const g = new T.Geometry()
@@ -71,13 +136,42 @@ export function bounds(made, part) {
 }
 
 /**
+ * The number plate on the lid can stand at its back edge, so that a big engine
+ * has room. Gives a function: a depth, or null for its own place.
+ */
+function badge(lid) {
+  let geometry = null
+  lid.traverse(o => {
+    if (o.geometry?.userData.badgeStart !== undefined) geometry ??= o.geometry
+  })
+  if (!geometry?.index) return null
+  const { array } = geometry.index
+  const points = new Set(array.subarray(geometry.userData.badgeStart))
+  if (!points.size) return null
+  const place = geometry.attributes.position
+  const own = new Map([...points].map(k => [k, [place.getY(k), place.getZ(k)]]))
+  const depths = [...own.values()].map(p => p[1])
+  const middle = (Math.min(...depths) + Math.max(...depths)) / 2
+  let now = null
+  return (z, p) => {
+    if (z === now) return
+    now = z
+    const [a, b] = z === null ? [null, null] : [p.onLid(middle), p.onLid(z)]
+    const [dy, dz] = a ? [b.y - a.y, b.z - a.z] : [0, 0]
+    for (const [k, [y, at]] of own) place.setXYZ(k, place.getX(k), y + dy, at + dz)
+    place.needsUpdate = true
+  }
+}
+
+/**
  * Puts a build on a rover. `body` and `lid` are the objects that carry it.
  * levels: one detail, or two for a rover that can be near or far.
  */
 export function kit3d(
   T,
-  { build, body, lid, material, mounts = COURIER, levels = [2], shadows = true },
+  { build, body, lid, material, mounts = COURIER, accent = null, levels = [2], shadows = true },
 ) {
+  const plate = badge(lid)
   let wearing = null
   let made = []
   let meshes = [] // { side, level, mesh }
@@ -94,6 +188,9 @@ export function kit3d(
     get parts() {
       return list
     },
+    get away() {
+      return near > 0
+    },
   }
 
   function clear() {
@@ -103,8 +200,16 @@ export function kit3d(
     }
     meshes = []
   }
-  function mesh(data, side) {
-    const m = new T.Mesh(geometry(T, data), material)
+  // dark: a simple shape that throws the shadow in place of the fine one.
+  function mesh(data, side, dark = null) {
+    const g = geometry(T, dark ? twin(data, dark) : data)
+    const m = new T.Mesh(g, material)
+    if (dark) {
+      const [fine, rough] = [data.index.length, dark.index.length]
+      g.setDrawRange(0, fine)
+      m.onBeforeShadow = () => g.setDrawRange(fine, rough)
+      m.onAfterShadow = () => g.setDrawRange(0, fine)
+    }
     m.name = side === 'lid' ? 'Kit on the lid' : 'Kit'
     m.castShadow = shadows
     m.receiveShadow = true
@@ -112,14 +217,18 @@ export function kit3d(
   }
   function assemble() {
     clear()
-    made = levels.map(level => shape(wearing, level, mounts))
+    plate?.(plateMoves(wearing) ? places(mounts).lid.z1 - 0.026 : null, places(mounts))
+    made = levels.map(level => shape(wearing, level, mounts, accent))
+    const rough = shadows && levels[0] > 0 ? shape(wearing, 0, mounts, accent) : null
     made.forEach((m, level) => {
       for (const side of ['body', 'lid']) {
         if (!m[side].index.length) continue
-        const one = mesh(m[side], side)
+        const dark = level ? null : rough?.[side]
+        const one = mesh(m[side], side, dark)
         one.visible = level === near
+        one.castShadow = shadows && !level
         ;(side === 'lid' ? lid : body).add(one)
-        meshes.push({ side, level, mesh: one })
+        meshes.push({ side, level, mesh: one, dark })
       }
     })
     list = ['body', 'lid'].flatMap(side =>
@@ -143,15 +252,19 @@ export function kit3d(
   }
   // Takes a part out of the mesh, or puts it back.
   function paint(name, gone) {
-    for (const { side, level, mesh: m } of meshes) {
+    for (const { side, level, mesh: m, dark } of meshes) {
       const data = made[level][side]
-      for (const p of data.parts) {
-        if (p.name !== name) continue
-        const { index } = m.geometry
-        if (gone) index.array.fill(p.first, p.start, p.end)
-        else index.array.set(data.index.subarray(p.start, p.end), p.start)
-        index.needsUpdate = true
+      const { index } = m.geometry
+      const change = (from, at, base) => {
+        for (const p of from.parts) {
+          if (p.name !== name) continue
+          for (let k = p.start; k < p.end; k++)
+            index.array[at + k] = (gone ? p.first : from.index[k]) + base
+          index.needsUpdate = true
+        }
       }
+      change(data, 0, 0)
+      if (dark) change(dark, data.index.length, data.position.length / 3)
     }
   }
   /** A copy of parts in their place, with its own origin. */
@@ -219,6 +332,7 @@ export function kit3d(
     else lost.delete(name)
     paint(name, on)
   }
+  kit.gone = name => lost.has(name)
   kit.mend = () => {
     for (const name of [...lost]) kit.hide(name, false)
   }

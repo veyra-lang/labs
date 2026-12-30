@@ -52,8 +52,8 @@ export const places = [
   // ---- the material ----
   [
     'types: names in the shader',
-    '  uniform vec4 incident;\n',
-    '  uniform vec4 incident;\n  uniform vec4 kindAxles, kindLight, kindBody, kindLook;\n',
+    'uniform vec4 incident;\n',
+    'uniform vec4 incident;\n  uniform vec4 kindAxles, kindLight, kindBody, kindLook;\n',
   ],
   [
     'types: what the material knows about the kind',

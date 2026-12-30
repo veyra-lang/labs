@@ -41,6 +41,10 @@ export function places(mounts = COURIER) {
     roof: clamp(Math.min(lid.w / 0.2, (lid.z1 - lid.z0) / 0.541), 0.75, 1.35),
     tire: m.wheel.r / 0.103,
     middle: (rear.y0 + rear.y1) / 2,
+    // Free of the wheels: in front of them, behind them, between left and right.
+    front: m.axles[0] - m.wheel.r - 0.008,
+    behind: m.axles.at(-1) + m.wheel.r + 0.008,
+    inner: m.wheel.x - m.wheel.w - 0.007,
     /** A place on the lid: height, depth and how much it leans. */
     onLid(z) {
       const [y0, z0] = top(z - 0.01)

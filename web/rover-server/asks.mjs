@@ -1,0 +1,306 @@
+// Questions of a page: tables, runs, ghosts, players, friends, circuits. Every
+// answer is worked out here from what the server knows; what a page says about
+// itself is only a wish. A time counts when the server has driven the same
+// inputs and got the same time.
+import * as calendar from '../rover-pack/calendar.mjs'
+import { RULES, WRAPS, loadout as tidy } from '../rover-pack/arena.mjs'
+import { hashOf } from './hall.mjs'
+import { check as nameOf } from './names.mjs'
+import { dayOf, letters } from './store.mjs'
+
+const RUN = 128 * 1024 // bytes of inputs. A lap of a person has two or three thousand.
+const PLAN = 16 * 1024
+const LATE = 15 * 60000 // the challenge of yesterday is taken a little longer
+const SAME = 0.0006 // times are shown with three digits
+
+class No extends Error {
+  constructor(why, text) {
+    super(text)
+    this.why = why
+    this.text = text
+  }
+}
+const no = (why, text) => {
+  throw new No(why, text)
+}
+const TEXT = {
+  offline: 'No connection.',
+  rules: 'The game has a new version. Reload the page to get into the table.',
+  time: 'The server got another time for this lap, so it does not count.',
+  track: 'The server does not know this circuit.',
+  slow: 'Too many at once. Try again in a minute.',
+  day: 'This challenge is over.',
+  who: 'This browser keeps no player. Allow the page to store data.',
+  gone: 'This is not here any more.',
+}
+const say = why => no(why, TEXT[why])
+const whole = (v, a, b, usual) => (Number.isInteger(v) && v >= a && v <= b ? v : usual)
+
+export function asks({ store, races, world, clock = Date.now, daily = calendar.daily }) {
+  let hall = null
+  const spent = new Map() // address -> work asked for in this minute. Only in memory.
+  let minute = 0
+  /** Checks cost real time, so nobody may ask for too many. */
+  function budget(c, cost, most = 60) {
+    const now = Math.floor(clock() / 60000)
+    if (now !== minute) spent.clear()
+    minute = now
+    const key = c.address + ':' + (c.player?.id ?? '')
+    const sum = (spent.get(key) ?? 0) + cost
+    if (sum > most) say('slow')
+    spent.set(key, sum)
+    if (races.waiting > 80) say('slow')
+  }
+  const need = c => hall.need(c) ?? say('who')
+
+  const ghosts = new Map()
+  const known = id => (id > 999 ? store.circuit(id) : null)
+  function isTrack(id) {
+    return Number.isInteger(id) && ((id >= 0 && id < world.list.length) || !!known(id))
+  }
+  const listed = p => ({ tag: p.tag, name: p.name, skin: p.skin })
+
+  /** The challenge of a day as a run. On most days everybody drives the same rover. */
+  function challenge(day, own) {
+    const d = daily(day, world.list.length)
+    const lent = d.loaner >= 0 ? calendar.LOANERS[d.loaner] : null
+    return {
+      track: d.track,
+      laps: d.laps,
+      rule: d.rule,
+      mode: 'daily',
+      // Some days are a race against bots: the same ones for everybody.
+      ...(calendar.RACES?.[d.rule]
+        ? { count: calendar.RACES[d.rule].field, seed: day, skill: 1.2 }
+        : {}),
+      loadout: lent ? tidy(calendar.loan(lent, own)) : own,
+    }
+  }
+
+  function takeRun(raw) {
+    if (!raw || typeof raw !== 'object') say('time')
+    if (raw.v !== RULES) say('rules')
+    if (typeof raw.inputs !== 'string' || raw.inputs.length > (RUN * 4) / 3) say('time')
+    if (!Number.isFinite(raw.time) || raw.time < 3 || raw.time > 360) say('time')
+    return { inputs: new Uint8Array(Buffer.from(raw.inputs, 'base64url')), time: raw.time }
+  }
+  /** Drive a run again. Throws unless it finishes in the time that was claimed. */
+  async function drive(run, time) {
+    const result = await races.check(run)
+    if (!result || Math.abs(result.time - time) > SAME) say('time')
+    return result
+  }
+
+  const answers = {
+    board(c, m) {
+      const limit = whole(m.limit, 1, 100, 20)
+      const offset = whole(m.offset, 0, 1e6, 0)
+      const at = { player: c.player?.id, around: !!m.around, friends: !!m.friends, limit, offset }
+      if (m.daily !== undefined) {
+        const today = dayOf(clock())
+        const day = whole(m.daily, today - 30, today + 1, -1)
+        if (day < 0) say('day')
+        return store.board({ ...at, track: day, kind: 'daily', span: 'all' })
+      }
+      if (!isTrack(m.track)) say('track')
+      const kind = m.kind === 'race' ? 'race' : 'lap'
+      const span = ['day', 'week'].includes(m.span) ? m.span : 'all'
+      return store.board({ ...at, track: m.track, kind, span })
+    },
+    async submit(c, m) {
+      const { inputs, time } = takeRun(m.run)
+      const player = need(c)
+      budget(c, 5)
+      const loadout = tidy(m.run.loadout)
+      if (m.run.daily !== undefined) {
+        const today = dayOf(clock())
+        const { daily: day } = m.run
+        if (day !== today && !(day === today - 1 && clock() % 864e5 < LATE)) say('day')
+        const run = { ...challenge(day, loadout), inputs }
+        if (run.count && !Object.hasOwn(WRAPS, run.rule))
+          no('old', 'This race has no table on the server yet.')
+        const result = await drive(run, time)
+        const kept = { ...run, player: player.id, kind: 'daily', track: day, real: run.track }
+        const { rank, before, best } = store.record({ ...kept, time: result.time })
+        return { ok: true, rank, before, best }
+      }
+      const { track } = m.run
+      if (!isTrack(track)) say('track')
+      const run = { track, plan: known(track)?.plan, laps: 1, loadout, inputs }
+      const result = await drive(run, time)
+      if (!store.byId(player.id)) say('gone')
+      const { rank, before, best } = store.record({
+        ...run,
+        player: player.id,
+        kind: 'lap',
+        time: result.time,
+      })
+      return { ok: true, rank, before, best }
+    },
+    /** The line of a run, never its inputs: nobody can hand in a lap of somebody else. */
+    async ghost(c, m) {
+      const id = whole(m.ghost, 1, 2 ** 48, 0)
+      if (ghosts.has(id)) return ghosts.get(id)
+      const r = id && store.ghost(id)
+      if (!r) say('gone')
+      budget(c, 3)
+      const result = await races.check({
+        track: r.track,
+        plan: known(r.track)?.plan,
+        laps: r.laps,
+        ...(r.how ? JSON.parse(r.how) : {}),
+        rule: r.rule,
+        loadout: JSON.parse(r.loadout),
+        inputs: new Uint8Array(r.inputs),
+        path: true,
+      })
+      if (!result) say('gone')
+      const path = Buffer.from(result.path).toString('base64url')
+      const out = { name: r.name, tag: r.tag, skin: r.skin, time: r.time, path }
+      if (ghosts.size > 300) ghosts.delete(ghosts.keys().next().value)
+      ghosts.set(id, out)
+      return out
+    },
+    player(c, m) {
+      const p = typeof m.tag === 'string' ? store.byTag(m.tag.toUpperCase()) : null
+      return store.profile(p?.id ?? 0) ?? no('gone', 'There is no player with this tag.')
+    },
+    rename(c, m) {
+      const player = need(c)
+      const { name, why, text } = nameOf(m.name)
+      if (why) no(why, text)
+      if (!store.free(name, player.id))
+        no('taken', 'This name looks like the name of a known driver.')
+      const from = store.rename(player.id, name)
+      if (from) {
+        const days = Math.ceil((from - clock()) / 864e5)
+        no('wait', `You can change your name again in ${days} day${days === 1 ? '' : 's'}.`)
+      }
+      hall.renew(player.id)
+      return { ok: true, name, tag: player.tag }
+    },
+    friends(c) {
+      if (!c.player) return []
+      return store.friends(c.player.id).map(p => {
+        const at = hall.where(p.id)
+        return { ...listed(p), online: !!at, circuit: at?.circuit ?? null }
+      })
+    },
+    follow(c, m) {
+      const player = need(c)
+      const other = typeof m.tag === 'string' ? store.byTag(m.tag.toUpperCase()) : null
+      if (!other) no('gone', 'There is no player with this tag.')
+      if (other.id === player.id) no('self', 'That is you.')
+      if (store.follow(player.id, other.id, !!m.on) === false) no('full', 'Your list is full.')
+      return { ok: true }
+    },
+    /** A code for another device. A new code replaces the old one, and it works once. */
+    recovery(c) {
+      const player = need(c)
+      budget(c, 10)
+      const code = [letters(4), letters(4), letters(4), letters(4)].join('-')
+      store.setRecovery(player.id, hashOf(code))
+      return { code }
+    },
+    recover(c, m) {
+      if (!c.key) say('who')
+      budget(c, 12) // five tries a minute, of 2^80 codes
+      const code = String(m.code ?? '')
+        .toUpperCase()
+        .replace(/[^A-Z2-9]/g, '')
+        .slice(0, 16)
+      const player = store.recover(hashOf(code.match(/.{1,4}/g)?.join('-') ?? ''), c.key)
+      if (!player) no('code', 'This code is not right, or it was used before.')
+      hall.know(c, player.id)
+      return { ok: true, me: hall.me(player) }
+    },
+    erase(c) {
+      if (c.player) {
+        const { id } = c.player
+        for (const [ghost, g] of ghosts) if (g.tag === c.player.tag) ghosts.delete(ghost)
+        store.erase(id)
+        hall.renew(id)
+      }
+      return { ok: true }
+    },
+
+    // ---- circuits of players ----
+    circuits(c, m) {
+      return store.circuits({
+        sort: m.sort,
+        by: typeof m.by === 'string' ? m.by.toUpperCase() : null,
+        find: typeof m.find === 'string' ? m.find.trim().slice(0, 30) : '',
+        limit: whole(m.limit, 1, 50, 20),
+        offset: whole(m.offset, 0, 1e6, 0),
+        player: c.player?.id,
+      })
+    },
+    circuit(c, m) {
+      return store.circuit(whole(m.circuit, 1000, 2 ** 40, 0), c.player?.id) ?? say('gone')
+    },
+    async publish(c, m) {
+      if (!world.build) no('old', 'This server takes no circuits.')
+      const { inputs, time } = takeRun(m.run)
+      const player = need(c)
+      if (store.made(player.id) >= 50) no('full', 'You have 50 circuits here. Remove one first.')
+      if (store.made(player.id, clock() - 864e5) >= 5) no('wait', 'Five circuits a day are enough.')
+      budget(c, 15)
+      const text = JSON.stringify(m.plan ?? null)
+      if (text.length > PLAN) no('large', 'This circuit is too large.')
+      const { name, why, text: words } = nameOf(m.plan?.name, 28)
+      if (why) no(why, words)
+      const plan = { ...JSON.parse(text), name }
+      const problems = world.check(plan)
+      if (problems.length)
+        return { ok: false, why: 'plan', text: problems[0].text, problems: problems.slice(0, 20) }
+      const loadout = tidy(m.run.loadout)
+      // Every circuit was finished once, by its author, on exactly this plan.
+      const run = { track: 1000, plan, laps: 1, loadout, inputs }
+      const result = await drive(run, time)
+      const { length, region, theme } = world.build(plan)
+      const id = store.publish({ player: player.id, name, plan, region, theme, length })
+      store.record({ ...run, track: id, player: player.id, kind: 'lap', time: result.time })
+      return { ok: true, id }
+    },
+    like(c, m) {
+      const player = need(c)
+      const id = whole(m.circuit, 1000, 2 ** 40, 0)
+      if (!store.circuit(id)) say('gone')
+      if (m.on && !store.hasLap(player.id, id)) no('drive', 'Finish a lap here first.')
+      return { ok: true, likes: store.mark(id, 'like', player.id, !!m.on) }
+    },
+    flag(c, m) {
+      const player = need(c)
+      const id = whole(m.circuit, 1000, 2 ** 40, 0)
+      if (!store.circuit(id)) say('gone')
+      store.mark(id, 'flag', player.id, true)
+      return { ok: true }
+    },
+    unpublish(c, m) {
+      const own = store.circuit(whole(m.circuit, 1000, 2 ** 40, 0), c.player?.id)
+      if (!own?.mine) say('gone')
+      store.unpublish(own.id)
+      return { ok: true }
+    },
+  }
+  // Those whose answer has an `ok` say no with it, the others reject.
+  const polite = new Set(['submit', 'rename', 'publish', 'follow', 'recover', 'like', 'flag'])
+
+  return {
+    attach: h => (hall = h),
+    async answer(c, m) {
+      if (!Object.hasOwn(answers, m.what))
+        return { why: 'old', text: 'This server cannot do that.' }
+      try {
+        return { body: await answers[m.what](c, m) }
+      } catch (error) {
+        if (!(error instanceof No)) {
+          this.log?.(error)
+          return { why: 'broken', text: 'Something went wrong on the server.' }
+        }
+        const { why, text } = error
+        return polite.has(m.what) ? { body: { ok: false, why, text } } : { why, text }
+      }
+    },
+  }
+}
