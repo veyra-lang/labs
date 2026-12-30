@@ -19,6 +19,20 @@ const ACCENT = [
   '#ff9921',
 ]
 
+// Good places for the camera of the garage: yaw 0 is behind the rover.
+const LOOK = {
+  all: { yaw: 0.55, pitch: 0.3, distance: 1.9, y: 0.36 },
+  turbine: { yaw: 0.45, pitch: 0.16, distance: 1.25, y: 0.36 },
+  tank: { yaw: 0.6, pitch: 0.5, distance: 1.25, y: 0.5 },
+  intake: { yaw: 2.35, pitch: 0.45, distance: 1.45, y: 0.46 },
+  engine: { yaw: 0.75, pitch: 0.55, distance: 1.25, y: 0.55 },
+  tire: { yaw: 1.2, pitch: 0.12, distance: 1.2, y: 0.2 },
+  gears: { yaw: 1.3, pitch: 0.1, distance: 1.1, y: 0.18 },
+  springs: { yaw: 0.35, pitch: 0.02, distance: 1.25, y: 0.2 },
+  wing: { yaw: 0.6, pitch: 0.3, distance: 1.5, y: 0.52 },
+  kit: { yaw: 2.4, pitch: 0.22, distance: 1.7, y: 0.28 },
+  frame: { yaw: 0.8, pitch: 0.5, distance: 1.5, y: 0.45 },
+}
 const LINES = ['stage', 'turbine', 'tank', 'intake', 'gears', 'springs', 'wing', 'kit', 'frame']
 const TIRES = ['road', 'mud', 'studs', 'tracks']
 
@@ -52,7 +66,9 @@ export function parts(host, pack) {
   pack.belted = loadout => buildOf(loadout).tire === 'tracks'
   const places = loadout => pack.types?.mounts?.(loadout) ?? COURIER
   const accentOf = loadout => ACCENT[loadout.skin % 8] ?? ACCENT[0]
+  let fineness = 1 // how detailed the wheels of the last rover are
   pack.tire = (detail, loadout) => {
+    fineness = detail
     const rim = pack.types?.rim?.(detail, loadout) ?? null
     return geometry(
       T,
@@ -118,7 +134,8 @@ export function parts(host, pack) {
   }
 
   /** The game built a rover: put the kit on it. */
-  pack.fit = ({ root, lid, wheels, loadout, hero, quality, material }) => {
+  pack.fit = ({ root, lid, wheels, loadout, hero, quality, material, belts }) => {
+    const detail = fineness
     // The body leans and shakes on its own; wheels and shadow stay on the road.
     const body = new T.Group()
     body.name = 'Body'
@@ -164,10 +181,39 @@ export function parts(host, pack) {
       )
     }
     const { wear, hide, dispose } = kit
+    // Other tires, hubs or springs: the wheels get new shapes, the belts come and go.
+    let rolling = buildOf(loadout)
+    let track = null
+    const change = (mesh, g) => {
+      if (!g) return
+      mesh.geometry.dispose()
+      mesh.geometry = g
+    }
+    function shoe(next) {
+      const old = rolling
+      rolling = next
+      const as = { ...loadout, build: next }
+      if (next.tire !== old.tire || next.gears !== old.gears)
+        change(wheels.wheels, pack.tire(detail, as))
+      if (next.springs !== old.springs || next.gears !== old.gears)
+        change(wheels.struts, pack.leg(detail, as) ?? host.parts3d.leg?.(detail, as))
+      if (next.tire === old.tire) return
+      const on = next.tire === 'tracks'
+      let found = false
+      for (const child of root.children)
+        if (/linked|rollers/.test(child.name)) {
+          child.visible = on
+          found = true
+        }
+      if (on && !found) track = belts?.() ?? null
+    }
     kit.wear = (build, how) => {
-      wear(buildOf({ build }), how)
+      const next = buildOf({ build })
+      wear(next, how)
+      shoe(next)
       holes()
     }
+    kit.look = line => ({ ...(LOOK[line] ?? LOOK.all) })
     kit.hide = (name, on = true) => {
       hide(name, on)
       holes()
@@ -193,6 +239,7 @@ export function parts(host, pack) {
       const dt = last === null || time < last ? 0 : Math.min(0.1, time - last)
       last = time
       kit.fly(dt)
+      track?.update(car)
       const on = (test || car.boost > 0) && kit.nozzles.length ? 1 : 0
       // Blades: idle while driving, spool up with the turbo, coast down slowly.
       const idle = kit.nozzles.length ? 0.1 + 0.16 * clip(Math.abs(car.speed || 0) / 8) : 0

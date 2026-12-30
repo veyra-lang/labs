@@ -52,10 +52,12 @@ varying vec2 st; varying vec4 paint; varying vec4 life; varying float high;
 uniform sampler2D noise; uniform vec3 sun; uniform vec3 sunLight; uniform vec3 skyLight; uniform float now; uniform float glass;
 void main() {
   float r = length(st), k = life.x, kind = life.y;
-  if(r>=1.0) discard;
+  if(kind<3.5 && r>=1.0) discard;
   if(kind>3.5) {
-    float flick = 0.88+0.12*sin(now*67.0+life.z*9.0)*sin(now*41.0);
-    float a = pow(1.0-r,1.8)*flick*paint.a;
+    // From the nozzles backwards, wide at the end; nothing under the body.
+    float u = st.y*0.5+0.5, flick = 0.88+0.12*sin(now*67.0+life.z*9.0)*sin(now*41.0);
+    float w = st.x/(0.42+0.58*u);
+    float a = smoothstep(0.0,0.16,u)*(1.0-u)*(1.0-u)*exp(-3.6*w*w)*(1.0-st.x*st.x)*1.9*flick*paint.a;
     gl_FragColor = vec4(paint.rgb*a,0.0);
   } else if(kind>1.5 && kind<2.5) {
     float a = (1.0-r)*(1.0-r)*smoothstep(1.0,0.55,k)*paint.a;
