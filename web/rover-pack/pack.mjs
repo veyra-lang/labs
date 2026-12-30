@@ -28,9 +28,13 @@ import { hud as display } from './hud.mjs'
 import { screens } from './screens.mjs'
 import { garage } from './garage.mjs'
 import { ground } from './ground.mjs'
-import { world } from './world.mjs'
+import { world, SCOUT } from './world.mjs'
+import { WINTER, winter } from './winter.mjs'
 import { online } from './online.mjs'
 import { menus } from './menus.mjs'
+
+// The game reads these before it makes the pack: circuit 51 is one of its circuits.
+export { WINTER, winter, SCOUT }
 
 const NAMES = {
   championship: 'Championship',
@@ -103,7 +107,7 @@ export function create(host) {
     const track = host.circuit(id)
     const kit = {
       ...host.kit(),
-      tires: track.region === 3 ? 2 : track.region === 1 || track.region === 2 ? 1 : 0,
+      tires: track.region === 3 || track.region === 5 ? 2 : track.region === 1 || track.region === 2 ? 1 : 0,
     }
     const race = tuned(
       host.sim(host.wasm(), track, { players: [kit], laps: 1, skill: 2, seed: 7 }),
@@ -592,7 +596,8 @@ export function create(host) {
     stickers: () => host.garage(pages.stickers(), 'driver', 'garage'),
     style: () => host.garage(pages.style(), 'driver', 'garage'),
   }
-  const shotOf = id => 'assets/scout/' + String(id).padStart(2, '0') + '.jpg'
+  const shotOf = id =>
+    id === WINTER.id ? SCOUT : 'assets/scout/' + String(id).padStart(2, '0') + '.jpg'
   pack.pages = pages
   pack.home = base => {
     morning(profile, today(host.now()))
