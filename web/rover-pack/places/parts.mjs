@@ -56,11 +56,6 @@ export const places = [
   ],
   ['parts: how carbon looks', '  float squared(float a) { return a*a; }\n', MADE],
   [
-    'parts: the shade around the number plate goes with it',
-    'length(max(abs(p.xz-vec2(0.0,0.031))-vec2(0.061,0.015),0.0))',
-    'length(max(abs(p.xz-vec2(0.0,nest.w))-vec2(0.061,0.015),0.0))',
-  ],
-  [
     'parts: hot metal',
     '  if(vFinish.z < -0.5) {\n',
     '  if(vFinish.z < -5.5) totalEmissiveRadiance = hotMetal(vFinish.z);\n  else if(vFinish.z < -0.5) {\n',
