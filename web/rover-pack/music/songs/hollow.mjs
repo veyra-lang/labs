@@ -151,11 +151,14 @@ export const hollow = {
            >e5:2 g5 e5 d5 b4 d5 e5 | g5 a5 b5 g5 e5:2 d5 b4 | a4 b4 d5 b4 a4 f#4 d4 f#4 | >e4:2 e4 d4 e4:4`,
           `>e5 e5 g5 e5 d5 b4 d5 e5 | g5 f#5 e5 d5 b4 d5 g4 b4 | >c#5 c#5 e5 c#5 a4 c#5 b4 c#5 | d5 f#5 e5 d5 a4 b4 f#4 a4 |
            >e5 f#5 g5 e5 d5 b4 d5 e5 | g5 a5 b5 g5 e5 g5 d5 b4 | a4 d5 f#5 d5 a4 f#4 d4 f#4 | >e4:2 e4 d4 e4:4`,
+          `*>e5:2 g5 e5 *d5:2 b4 e5 | *g5:2 e5 d5 *b4:4 | *>c#5:2 e5 c#5 *a5:2 e5 c#5 | *d5:2 a5 f#5 *d5:4 |
+           *>e5:2 g5 e5 *d5:2 b4 e5 | g5 b5 a5 g5 *e5:2 d5 b4 | a4 f#4 a4 d5 f#5 d5 a4 f#4 | >e4:2 e4 d4 e4:4`,
         ],
         roll: [
           { roll: '021d021d|012d102d', low: 55, high: 72, count: 3, drone: 71 },
           { roll: '201d201d|012d012d', low: 55, high: 72, count: 3, drone: 71 },
           { roll: '0121d121|012d102d', low: 55, high: 72, count: 3, drone: 71 },
+          { roll: '210d210d|201d012d', low: 55, high: 72, count: 3, drone: 71 },
         ],
         chuck: { comp: '....8.......8...', low: 62, high: 79, count: 3, len: 0.2, strum: 5 },
         folk: {
