@@ -183,11 +183,15 @@ export const hollow = {
         mando: [
           '*g5:6 *e5:2 | *c5:4 *e5:4 | *d5:6 *b4:2 | *g4:8 | *c5:4 *e5:4 | *a5:4 *g5:4 | *f#5:4 *d#5:4 | *b4:4 b4 c#5 d#5 f#5',
           '*e5:4 *g5:4 | *c6:6 *g5:2 | *b5:4 *d5:4 | *g5:8 | *e5:4 *c5:4 | *a4:4 *c5:4 | *d#5:4 *f#5:4 | *b5:4 a5 f#5 d#5 b4',
+          '*c5:4 *g5:4 | e5 g5 c6 g5 *e5:4 | *b4:4 *g5:4 | b4 d5 g5 d5 *b4:4 | *a4:4 *e5:4 | c5 e5 a5 e5 *c5:4 | *d#5:4 *a5:4 | *f#5:4 b4 c#5 d#5 f#5',
         ],
         harp: { comp: '....4-......4-..|....4-......4...', low: 60, high: 76, count: 3, len: 0.5 },
         roll: { roll: '0.2.1.2.|0.1.2.1.', low: 55, high: 72, count: 3, drone: 71 },
         folk: { comp: '6.......5.......', low: 48, high: 65, count: 3, len: 1.9, strum: 16 },
-        bass: `c2:6 g1:2 | c2:4 b1:2 a1:2 | g1:6 d2:2 | g1:4 b1:4 | a1:6 e1:2 | a1:4 c2:4 | b1:6 f#1:2 | b1:2 b1:2 b1:2 b1:2`,
+        bass: [
+          `c2:6 g1:2 | c2:4 b1:2 a1:2 | g1:6 d2:2 | g1:4 b1:4 | a1:6 e1:2 | a1:4 c2:4 | b1:6 f#1:2 | b1:2 b1:2 b1:2 b1:2`,
+          `c2:4 e2:2 g1:2 | c2:4 g1:4 | g1:4 b1:2 d2:2 | g1:6 b1:2 | a1:4 c2:2 e2:2 | a1:4 e1:4 | b1:4 d#2:4 | f#2:2 d#2:2 b1:4`,
+        ],
         drums: 'still still still still boot boot both stampB',
       },
     },
@@ -217,10 +221,21 @@ export const hollow = {
            >e5 c5 g4 >e5 c5 g4 >e5 c5 | >d5 b4 g4 >d5 b4 g4 >b4 d5 | >a4 f#4 d4 a4 >b4 f#4 d#4 b4 | >e4 g4 b4 g4 e4:4`,
           `>g4 b4 e5 >g5 b4 e5 >g5 e5 | >d5 g4 b4 >d5 g4 b4 >e5 d5 | >e5 a4 c#5 >e5 a4 c#5 >a5 e5 | >f#5 a4 d5 >f#5 a4 d5 >a4 d5 |
            >g5 c5 e5 >g5 c5 e5 >g5 e5 | >b5 d5 g5 >b5 d5 g5 >d5 b4 | >a4 d5 f#5 d5 >b4 d#5 f#5 a5 | >g5 e5 b4 g4 e4:4`,
+          `>e4 g4 b4 >e4 g4 b4 >d4 b4 | >g4 b4 d5 >g4 b4 d5 >e5 d5 | _:8 | _:8 | >c4 e4 g4 >c4 e4 g4 >c5 g4 |
+           >b4 g4 d4 >b4 g4 d4 >b3 g4 | _:8 | >e4 g4 b4 g4 e4:4`,
+        ],
+        mando: [
+          null,
+          null,
+          `_:8 | _:8 | >c#5:2 e5 c#5 a5:2 e5 c#5 | d5 f#5 a5 f#5 d5:2 a4 f#4 | _:8 | _:8 |
+           >a5 f#5 d5 a4 b4 d#5 f#5 b5 | >g5 e5 b4 g4 e4:4`,
         ],
         folk: { comp: '....6..56...6..5', low: 50, high: 67, count: 3, len: 0.8, strum: 9 },
         chuck: { comp: '....7.......7...', low: 62, high: 79, count: 3, len: 0.2, strum: 5 },
-        bass: `e1:4 b1:4 | g1:4 d2:4 | a1:4 e1:4 | d2:4 a1:4 | c2:4 g1:4 | g1:4 b1:4 | d2:4 b1:4 | e1:4 b1:4`,
+        bass: [
+          `e1:4 b1:4 | g1:4 d2:4 | a1:4 e1:4 | d2:4 a1:4 | c2:4 g1:4 | g1:4 b1:4 | d2:4 b1:4 | e1:4 b1:4`,
+          `e1:4 g1:2 b1:2 | g1:4 b1:4 | a1:2 c#2:2 e2:4 | d2:4 f#1:2 a1:2 | c2:4 e2:2 g1:2 | g1:4 d2:4 | d2:4 b1:2 d#2:2 | e2:2 b1:2 e1:4`,
+        ],
         drums: 'train train train train train train train dance',
       },
     },
