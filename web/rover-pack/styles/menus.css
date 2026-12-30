@@ -1511,10 +1511,18 @@ dl.stats dd {
   letter-spacing: 0;
   text-transform: none;
 }
+/* Key caps like those of the row at the start. */
 .teach :is(kbd, b) {
-  color: var(--acid);
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0.06em 0.36em 0.1em;
+  border: 1px solid #fff;
+  border-radius: 3px;
+  background: #111b;
+  color: #fff;
   font: inherit;
-  font-weight: 800;
+  text-align: center;
+  text-shadow: none;
 }
 .attack .race-top {
   justify-content: flex-end;
@@ -1705,8 +1713,10 @@ dl.stats dd {
   .edition {
     display: none;
   }
+  /* Above the head of the rover and above the keys of the phone. */
   .first-name {
-    top: 16%;
+    top: 6%;
+    gap: 2vh;
     right: var(--x);
     width: auto;
   }
@@ -2112,6 +2122,10 @@ dl.stats dd {
   .first-name .action {
     min-height: 44px;
     font-size: 20px;
+  }
+  .first-name .tab,
+  .me {
+    min-height: 44px;
   }
   .door {
     min-height: 17vh;

@@ -208,7 +208,9 @@ test('every circuit of the game has about thirty things or more, and all ways ro
       }
   }
   // A circuit that somebody made keeps exactly what was put there.
-  const mine = { ...circuit(3), plan: { ...circuit(3).plan, fill: undefined }, autoProps: false }
+  const { fill, ...plan } = circuit(3).plan
+  assert.ok(fill)
+  const mine = { ...circuit(3), id: 1003, plan }
   assert.equal(yardOf(mine).length, tidyProps(mine.props, mine).length)
 })
 
