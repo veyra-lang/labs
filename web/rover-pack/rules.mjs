@@ -9,6 +9,86 @@
 //   LAYERS.push((bare, track, desc) => ({ specs }))      more options for tuned()
 //   ROADS.push((bare, track, desc) => race)      things that move on the circuit
 //   WRAPS.survival = (bare, track, desc) => race         a rule around the simulation
-//   SAME.build = {...}                    the parts of a room with equal parts
-//   RIVALS.push((loadout, { region, skill, k, seed }) => loadout)      dress the bots
-export { FIELDS, LAYERS, PLAYERS, RIVALS, ROADS, SAME, WRAPS } from './arena.mjs'
+//   SAME.build = track => build           the parts of a room with equal parts
+//   RIVALS.push((loadout, { k, seed, ... }) => loadout)      dress the bots
+import { FIELDS, LAYERS, PLAYERS, RIVALS, ROADS, SAME, WRAPS } from './arena.mjs'
+import { live } from './course/live.mjs'
+import { FLIERS, fitOf, sparesOf } from './damage.mjs'
+import { weatherOf } from './forecast.mjs'
+import { chassis, kindOf, mounts, rivalKinds } from './kinds.mjs'
+import { yardOf } from './props.mjs'
+import { author, rivals } from './rivals.mjs'
+import { nearest } from './shop.mjs'
+import { outfit, tidy } from './upgrades.mjs'
+import { tidy as marks, wreck } from './wreck.mjs'
+
+/** Something about a circuit that is worked out once. */
+const once = make => {
+  const kept = new WeakMap()
+  return track => {
+    if (!kept.has(track)) kept.set(track, make(track))
+    return kept.get(track)
+  }
+}
+
+// ---- the garage: upgrades of the rover that is driven ----
+FIELDS.build = { tidy, old: (build, out) => Object.assign(out, nearest(tidy(build))) }
+LAYERS.push((race, track, { players }) => ({
+  specs: outfit(
+    race,
+    players.map(p => p?.build ?? null),
+  ),
+}))
+const good = once(author)
+SAME.build = good
+RIVALS.push((loadout, { skill, k, seed, track, mine }) => {
+  if (!track) return loadout
+  const build = rivals(k, skill, seed, mine?.build ?? good(track), track)[k - 1]
+  return { ...loadout, ...nearest(build), ...rivalKinds(k, seed, mine)[k - 1], build }
+})
+
+// ---- kinds of rovers ----
+FIELDS.kind = { tidy: kind => kindOf({ kind }) }
+PLAYERS.push(p => ({ chassis: chassis(p) }))
+
+// ---- things on the road, dents and lost parts ----
+FIELDS.damage = { tidy: marks }
+/** The things on a circuit: from its plan, else placed by rule. */
+export const things = once(yardOf)
+/** `sound`: a run against the clock starts mechanically whole. */
+export function harm(track, players, sound) {
+  return {
+    wreck,
+    props: things(track),
+    damage: true,
+    worn: players.map(p => p?.damage ?? null),
+    sound,
+    parts: players.map(p => sparesOf(p?.build)),
+    bare: players.map(p => fitOf(mounts(p)).flatMap((at, k) => (at ? [] : [FLIERS[k].name]))),
+  }
+}
+LAYERS.push((race, track, { players, mode }) => harm(track, players, mode !== 'race'))
+
+// ---- rain, snow and wind ----
+const skies = once(() => new Map())
+/** The weather of a race. The same object for the same race, for it is much work. */
+export function weather(track, { seed, laps, mode, sky, plan }) {
+  // A circuit of a player has the weather that its author chose, or none.
+  if (plan && !plan.weather) return null
+  const as = plan
+    ? { seed: 1, laps, kind: plan.weather, mode: 'build' }
+    : { seed: mode === 'race' ? seed : 0, laps, sky, mode: mode === 'race' ? 'race' : 'trial' }
+  const key = JSON.stringify(as)
+  const all = skies(track)
+  if (!all.has(key)) {
+    if (all.size > 3) all.delete(all.keys().next().value)
+    all.set(key, weatherOf(track, as))
+  }
+  return all.get(key)
+}
+LAYERS.push((race, track, desc) => ({ weather: weather(track, desc) }))
+
+// ---- things that move on a circuit ----
+ROADS.push((race, track) => (track.shapes ? live(race, track, { pilots: false }) : race))
+
+export { FIELDS, LAYERS, PLAYERS, RIVALS, ROADS, SAME, WRAPS }

@@ -6,6 +6,7 @@
 // the race snapshot, so a replay from any point repeats the race exactly.
 import { tach } from './upgrades.mjs'
 import { underfoot } from './forecast.mjs'
+import { cos, sin } from './course/math.mjs' // the same in every browser
 
 export const HZ = 120
 const DT = 1 / HZ
@@ -182,7 +183,7 @@ export function tuned(race, track, options = {}) {
     const turn = bend(track, body.s[i], 7)
     if (state[field(i, 1)]) return tank > 0.03 && turn < 0.17
     const gap = rival < 0 ? 0 : body.progress[i] - body.progress[rival]
-    const start = [0.92, 0.72, 0.5][skill] + (gap > 7 ? 0.3 : gap < -6 ? -0.18 : 0)
+    const start = [0.92, 0.72, 0.5][Math.round(skill)] + (gap > 7 ? 0.3 : gap < -6 ? -0.18 : 0)
     return tank > start && turn < 0.085
   }
 
@@ -213,8 +214,8 @@ export function tuned(race, track, options = {}) {
         if (!grip && speed > 2.5) give(i, TURBO.air * DT)
         if (grip > 2 && speed > 3.4 && body.slip[i] > 0.34 && Math.abs(body.yawRate[i]) > 0.62)
           give(i, TURBO.drift * DT)
-        const fx = Math.sin(body.yaw[i])
-        const fz = -Math.cos(body.yaw[i])
+        const fx = sin(body.yaw[i])
+        const fz = -cos(body.yaw[i])
         for (let j = 0; j < n; j++) {
           if (j === i || speed < 4) continue
           const dx = body.x[j] - body.x[i]
@@ -291,8 +292,8 @@ export function tuned(race, track, options = {}) {
           // A turbine is a jet: it pushes the body, not the wheels.
           const { thrust, peak } = engine[i]
           const room = Math.max(0, Math.min(1, (peak - body.speed[i]) / 2))
-          body.vx[i] += Math.sin(body.yaw[i]) * thrust * more * room * DT
-          body.vz[i] -= Math.cos(body.yaw[i]) * thrust * more * room * DT
+          body.vx[i] += sin(body.yaw[i]) * thrust * more * room * DT
+          body.vz[i] -= cos(body.yaw[i]) * thrust * more * room * DT
           kit.free[i] = Math.max(free[i], peak / 1.35)
         } else {
           kit.free[i] = free[i] * TURBO.speed

@@ -4,26 +4,26 @@
 // yard.mjs    how it moves when it is hit
 // stock.mjs   how it is drawn, with the models of wares.mjs
 // flecks.mjs  splinters, leaves, snow
-import { KINDS, autoProps, tidyProps } from './props.mjs'
+import { KINDS } from './props.mjs'
 import { AWAKE, EVERY, GONE, yard } from './yard.mjs'
 import { stock } from './stock.mjs'
 import { flecks } from './flecks.mjs'
-import { tidy, wreck } from './wreck.mjs'
-import { FLIERS, dents, fitOf, sparesOf } from './damage.mjs'
+import { tidy } from './wreck.mjs'
+import { FLIERS, dents, fitOf } from './damage.mjs'
+import { harm, things } from './rules.mjs'
 import { bangs } from './bangs.mjs'
 import { sketch } from './sketch.mjs'
 
-const lists = new WeakMap()
-/** The things on a circuit: from its plan, else placed by rule. */
-export function propsOf(track) {
-  let list = lists.get(track)
-  if (!list) {
-    const own = track.props ?? []
-    const auto = track.autoProps === false ? [] : autoProps(track)
-    list = tidyProps([...own, ...auto], track)
-    lists.set(track, list)
+/** Lost parts fly off. All of it goes to `notes`, for sounds and chips. */
+function shed(events, cars, field, fits, notes) {
+  for (const e of events) {
+    const form = e.kind === 'part' ? FLIERS.findIndex(f => f.name === e.part) : -1
+    if (form >= 0) {
+      const at = fits[e.rover] ? fits[e.rover][form] : undefined
+      if (at !== null) field.shed(cars[e.rover], e.rover, form, [e.nx, e.ny, e.nz], e.speed, at)
+    }
+    if (notes.length < 40) notes.push(e)
   }
-  return list
 }
 
 /** Let a race carry its yard: the same steps, the same snapshots. */
@@ -34,16 +34,7 @@ export function withYard(race, field, fits = []) {
   race.step = inputs => {
     const result = step(inputs)
     const { harm } = race
-    if (harm)
-      for (const e of harm.events()) {
-        const form = e.kind === 'part' ? FLIERS.findIndex(f => f.name === e.part) : -1
-        if (form >= 0) {
-          const at = fits[e.rover] ? fits[e.rover][form] : undefined
-          if (at !== null)
-            field.shed(race.cars[e.rover], e.rover, form, [e.nx, e.ny, e.nz], e.speed, at)
-        }
-        if (race.notes.length < 40) race.notes.push(e)
-      }
+    if (harm) shed(harm.events(), race.cars, field, fits, race.notes)
     if (race.tick % EVERY === 0) field.step(race.cars, race.tick, harm?.struck())
     return result
   }
@@ -138,7 +129,7 @@ export function smash(host, pack) {
   const api = {
     /** Hear hits, blows and lost parts of the live race. Returns a function that stops it. */
     on: fn => (heard.add(fn), () => heard.delete(fn)),
-    props: propsOf,
+    props: things,
     /** Saved damage as plain data, null = whole. With a number: rover i of the running race. */
     damage: i => (i === undefined ? kept() : (live?.race?.harm?.data(i) ?? null)),
     /** The rover in the garage gets this damage and keeps it. */
@@ -177,22 +168,12 @@ export function smash(host, pack) {
   let grid = null // the loadouts of a race
   const bodyOf = loadout => pack.types?.mounts?.(loadout) ?? null
   pack.harm = (track, plan) =>
-    (plan.harm ??= {
-      wreck,
-      props: propsOf(track),
-      damage: true,
-      worn: [kept()],
-      sound: ALONE.includes(plan.mode),
-      parts: (grid ?? []).map(l => sparesOf(l?.build)),
-      bare: (grid ?? []).map(l =>
-        fitOf(bodyOf(l)).flatMap((at, k) => (at ? [] : [FLIERS[k].name])),
-      ),
-    })
+    (plan.harm ??= harm(track, grid ?? [host.profile().kit], ALONE.includes(plan.mode)))
 
   const wrap = pack.wrap
   pack.wrap = (race, track, p, alive, skill, players, ...rest) => {
     grid = players ?? null
-    const field = yard(track, propsOf(track), { parts: FLIERS })
+    const field = yard(track, things(track), { parts: FLIERS })
     const fits = grid?.map(l => fitOf(bodyOf(l)))
     const all = withYard(wrap(race, track, p, alive, skill, players, ...rest), field, fits)
     if (alive) {
@@ -213,7 +194,8 @@ export function smash(host, pack) {
     mount(stage)
     clear()
     const { track, scene, camera, quality } = stage
-    if (live?.track !== track) live = { field: yard(track, propsOf(track)), track, alone: true }
+    if (live?.track !== track)
+      live = { field: yard(track, things(track), { parts: FLIERS }), track, alone: true }
     view = {
       track,
       camera,
@@ -233,6 +215,7 @@ export function smash(host, pack) {
       harm: null,
     }
     // Rovers of an online race bring their damage along.
+    if (live.alone) live.fits = stage.players.map(p => fitOf(bodyOf(p.loadout)))
     if (live.alone)
       view.rovers.forEach((r, i) =>
         r.wear(i === stage.me ? kept() : stage.players[i]?.loadout.damage),
@@ -429,12 +412,21 @@ export function smash(host, pack) {
     const now = (replay && past) || live
     if (!now) return
     const { field } = now
+    let harm = now.race?.harm
+    let notes = now.race?.notes
     if (now.alone) {
-      // An online race of the old kind: the things follow the drawn rovers.
+      // An online race: the things follow the drawn rovers. Today's server knows
+      // nothing of them. With the new one the race says what was hit.
+      const net = race?.local?.hits?.()
+      if (net) {
+        harm = race.local.actual.harm
+        notes = []
+        shed(net.events, cars, field, now.fits, notes)
+      }
       own += Math.min(0.1, dt)
       while (own >= EVERY / 120) {
         own -= EVERY / 120
-        field.step(cars, field.clock + EVERY)
+        field.step(cars, field.clock + EVERY, net?.struck.splice(0))
       }
     }
     const car = cars[me]
@@ -456,7 +448,6 @@ export function smash(host, pack) {
             z: e.z,
           })
       }
-    const notes = now.race?.notes
     if (notes?.length) {
       if (dt > 0 && !fresh)
         for (const e of notes) {
@@ -466,7 +457,7 @@ export function smash(host, pack) {
       notes.length = 0
     }
     const tick = now.alone ? field.clock + own * 120 : (pack.drawn ?? field.clock)
-    wearRovers(field, now.race?.harm, tick, fresh)
+    wearRovers(field, harm, tick, fresh)
     view.camera.updateMatrixWorld()
     view.stock.update(field, view.camera, car, tick, time, fresh)
     fresh = false
