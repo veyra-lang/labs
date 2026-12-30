@@ -38,6 +38,7 @@ export function crank(build) {
     limit: 0,
     air: 0,
     over: 0,
+    shut: 0, // seconds since the throttle closed
     key: -1, // seconds until the starter lets go, < 0: it runs or is off
     wait: 0,
     flare: 0,
@@ -161,8 +162,11 @@ export function crank(build) {
     at.throttle = clamp(0.06 + 0.94 * open ** 0.75)
     const works = waiting ? 0.3 * m.air : m.air * (0.4 + 0.6 * grip) * (loose ? 0.75 : 1)
     at.load += ((at.cut ? 0 : works) - at.load) * near(dt, 0.04)
-    const closed = m.air < 0.07 && at.revs > 0.34 && !waiting ? 1 : 0
-    m.over += (Math.max(closed, m.limit > 0 ? 0.5 : 0) - m.over) * near(dt, closed ? 0.05 : 0.09)
+    // The fuel on the walls of the intake burns off: most cracks come at once.
+    const closed = m.air < 0.07 && at.revs > 0.34 && !waiting
+    m.shut = closed ? m.shut + dt : 0
+    const left = closed ? 0.12 + 0.88 * Math.exp(-m.shut / 0.6) : 0
+    m.over += (Math.max(left, m.limit > 0 ? 0.5 : 0) - m.over) * near(dt, closed ? 0.05 : 0.09)
     at.overrun = m.over
     return at
   }

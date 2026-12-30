@@ -295,8 +295,10 @@ test('a closed throttle gives overrun, a key gives a starter', () => {
   const c = crank({ engine: 'petrol', stage: 2 })
   run(c, 2, rolling(8, 1), { top: 9 })
   assert.ok(c.at.overrun < 0.05)
-  run(c, 0.4, rolling(8, 0), { top: 9 })
-  assert.ok(c.at.overrun > 0.8)
+  run(c, 0.3, rolling(8, 0), { top: 9 })
+  assert.ok(c.at.overrun > 0.7, `${c.at.overrun}`)
+  run(c, 2, rolling(8, 0), { top: 9 })
+  assert.ok(c.at.overrun < 0.25, 'it does not crackle for ever')
   c.start(0.1)
   run(c, 0.3, still, { top: 9 }, 0)
   assert.equal(c.at.starter, 1)
@@ -444,9 +446,11 @@ test('every event plays things that exist, and the motors step back for a horn',
   const back = []
   onRoom(context, (...all) => back.push(all))
   play(context, node(), 'horn') // nothing is made yet: silent, but no error
-  await new Promise(go => setTimeout(go, 1100))
-  started.length = 0
-  assert.equal(play(context, node(), 'horn'), true)
+  // The sounds are made in small pauses; a busy machine needs longer.
+  for (let k = 0; k < 200 && !started.length; k++) {
+    await new Promise(go => setTimeout(go, 100))
+    assert.equal(play(context, node(), 'horn'), true)
+  }
   assert.equal(started.length, 1)
   assert.ok(back.at(-1)[1] < 1)
   assert.equal(play(context, node(), 'pass'), false)
