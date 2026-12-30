@@ -293,6 +293,9 @@ const SUITS = {
   cupid: [1, 5],
 }
 
+/** The livery that a new rover of a kind comes in. */
+export const livery = kind => SUITS[kind]?.[0] ?? 0
+
 /**
  * The kinds of the rivals: all different, none like the player as long as there
  * are enough, the same for the same seed. -> [{ kind, skin }], one per rival
