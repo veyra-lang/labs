@@ -4,10 +4,15 @@ import { Shift } from './ledger.mjs'
 import { ticketDesk } from './tickets.mjs'
 import { worksDesk } from './planner.mjs'
 import * as R from '../../packages/engine/render/index.mjs'
+import { cloudSea, hours, railAir } from './sky.mjs'
+import { nightExpress } from './night.mjs'
+import { Shake, chase } from '../juice.mjs'
+import { tones } from '../tones.mjs'
 import { world, carriage, colors, locate, linePath, passengers, cableway } from './models.mjs'
 
 export default function make(app) {
-  if (enterCampaign(app)) return nightMail(app)
+  const express = nightExpress(app)
+  if (!express && enterCampaign(app)) return nightMail(app)
   const { c, e, a, get, $, extra } = app
   document.body.classList.add('rail')
   const renderer = new R.Renderer({
@@ -35,11 +40,11 @@ export default function make(app) {
   })
   sun.shadow.bias = -0.0002
   sun.shadow.normalBias = 0.025
-  const ground = new R.Mesh(R.plane(200, 200), new R.Standard({ color: '#78afa4' }))
-  ground.position.y = -1.52
+  const ground = new R.Mesh(R.plane(400, 400), new R.Flat({ color: '#8fd0cf' }))
+  ground.position.y = -16
   ground.rotation.x = -Math.PI * 0.5
-  ground.receiveShadow = true
   scene.add(sky, sun, ground, world())
+  const clouds = cloudSea(scene)
   const tags = ['Pine', 'Lime', 'Light']
   const symbols = ['●', '◆', '▲']
   let memo = ''
@@ -78,7 +83,9 @@ export default function make(app) {
     scene.add(mesh)
     return mesh
   })
-  const models = colors.map(col => [carriage(col, true), carriage(col)])
+  // The fourth set hides a destination in the fog.
+  const plain = '#93a1ab'
+  const models = [...colors, plain].map(col => [carriage(col, true), carriage(col)])
   const passenger = passengers()
   const crowd = new R.Instances(passenger.geometry, passenger.material, 18 * 14)
   crowd.frustumCulled = false
@@ -97,6 +104,7 @@ export default function make(app) {
   steam.frustumCulled = false
   scene.add(steam)
   const tmp = new R.Node()
+  let home = [8, 38, 33]
   let clock = 0,
     carry = 0,
     tempo = 1,
@@ -105,21 +113,26 @@ export default function make(app) {
   const score = badge('scoreboard')
   score.innerHTML =
     '<span id="services"></span><span id="people"></span><span id="fare"></span><em id="chances"></em>'
-  const log = new Shift(app.vm)
-  const desk = ticketDesk(app, log, { tags, symbols, adopt: refresh })
-  const planner = worksDesk(app, log, {
-    tags,
-    symbols,
-    change() {
-      updateTrains()
-      memo = ''
-      sync()
-    },
-    begin() {
-      difficulty.value = '3'
-      reset()
-    },
-  })
+  const log = express ?? new Shift(app.vm)
+  const idle = { button: document.createElement('span'), active: false }
+  const desk = express
+    ? { ...idle, update() {} }
+    : ticketDesk(app, log, { tags, symbols, adopt: refresh })
+  const planner = express
+    ? { ...idle, refresh() {} }
+    : worksDesk(app, log, {
+        tags,
+        symbols,
+        change() {
+          updateTrains()
+          memo = ''
+          sync()
+        },
+        begin() {
+          difficulty.value = '3'
+          reset()
+        },
+      })
   let links
   const note = badge('instruction')
   const caption = document.createElement('span')
@@ -158,6 +171,7 @@ export default function make(app) {
   )
   difficulty.setAttribute('aria-label', 'Shift')
 
+  difficulty.hidden = !!express
   const speed = app.select(
     'pace',
     [
@@ -169,6 +183,8 @@ export default function make(app) {
     v => (tempo = Number(v)),
   )
   speed.setAttribute('aria-label', 'Speed')
+  // Medals compare runs at one speed.
+  speed.hidden = !!express
 
   const hold = app.button('waitGroup', '', () => {
     log.command(4)
@@ -176,7 +192,16 @@ export default function make(app) {
   })
   function flip(i) {
     if (get('phase') < 0 || get('phase') > 1) return
-    if (!log.command(1 << i)) app.say('Wait for the last carriage to clear.', 850)
+    if (log.command(1 << i)) {
+      tones.note(i ? 330 : 262, { type: 'square', dur: 0.05, gain: 0.1, wet: 0.3 })
+      tones.note(i ? 494 : 392, { type: 'triangle', dur: 0.12, gain: 0.16, after: 0.05 })
+      const { x, z } = levers[i],
+        at = screen(x, 0.4, z)
+      air.sparks.burst(at.x, at.y, { n: 9, speed: 130, colors: ['#fff3b0', '#ffce54'], size: 3 })
+    } else {
+      app.say('Wait for the last carriage to clear.', 850)
+      tones.play('no')
+    }
     sync()
   }
   function route(i, n, terminal) {
@@ -186,15 +211,20 @@ export default function make(app) {
     const state = get(i ? 'east' : 'west')
     const locked = !!get(i ? 'busyB' : 'busyA')
     const path = i ? (state ? 2 : 1) : state ? 0 : 3
+    const hidden = veiled(n)
     const target = e.routeTo(n)
     const needs = target < 0 || (i && target === 0) ? -1 : !i && target !== 0 ? 3 : target
     const label = v => (v < 0 ? '—' : v === 3 ? 'B' : symbols[v] + ' ' + tags[v])
     const destination = label(path)
-    const request = needs < 0 ? 'No service' : String(n + 1).padStart(2, '0') + ' · ' + label(needs)
+    const request = hidden
+      ? 'Sign in the fog'
+      : needs < 0
+        ? 'No service'
+        : String(n + 1).padStart(2, '0') + ' · ' + label(needs)
     button.innerHTML =
       '<strong>' + name + ' → ' + destination + '</strong> <small>' + request + '</small>'
-    button.classList.toggle('change', needs >= 0 && path !== needs)
-    button.classList.toggle('ready', path === needs)
+    button.classList.toggle('change', !hidden && needs >= 0 && path !== needs)
+    button.classList.toggle('ready', !hidden && path === needs)
     const description = 'Toggle switch ' + name
     button.setAttribute('aria-description', description)
     button.setAttribute('aria-pressed', String(!!state))
@@ -243,6 +273,7 @@ export default function make(app) {
       get('queued'),
       nextA,
       nextB,
+      veiled(nextA),
     ].join()
     if (tag === memo) return
     memo = tag
@@ -259,6 +290,12 @@ export default function make(app) {
     $('services').textContent = 'Trains ' + get('delivered') + '/18'
     $('people').textContent = 'Home ' + get('home') + '/' + get('seats')
     $('fare').textContent = String(get('score')).padStart(4, '0') + ' pt'
+    if (express) {
+      $('services').textContent = 'Hour ' + get('nightHour') + (express.daily ? ' / 4' : '')
+      $('people').textContent = 'Trains home ' + get('nightHome')
+      dispatch.textContent = 'Dispatch'
+      hold.hidden = true
+    }
     $('chances').textContent = '♥'.repeat(remaining) + '♡'.repeat(get('misses'))
     $('chances').setAttribute('aria-label', 'Mistakes left ' + remaining)
     dispatch.hidden = phase === 1
@@ -276,8 +313,10 @@ export default function make(app) {
       (s, i) => (s.visible = i < 2 ? i === (get('west') ? 0 : 1) : i === (get('east') ? 3 : 2)),
     )
     note.hidden = terminal
-    status.hidden = !terminal
-    if (terminal) {
+    status.hidden = !terminal || !!express
+    if (terminal && express) {
+      dispatch.hidden = true
+    } else if (terminal) {
       const summary = phase === 2 ? 'Shift complete' : 'Three wrong turns'
       const missed = get('lost') + get('waiting')
       const detail =
@@ -316,6 +355,15 @@ export default function make(app) {
             : queued
               ? 'Queued ' + queued
               : 'On platform ' + waiting
+      if (express) {
+        caption.textContent =
+          get('braking') > 0
+            ? 'Slow motion'
+            : get('nightCombo') > 1
+              ? 'Combo × ' + get('nightCombo')
+              : 'Set the points for the next train.'
+        return
+      }
       const held = get('signal')
       const disruption = closed < 0 ? '' : tags[closed] + ' closed'
       caption.textContent = held
@@ -353,28 +401,58 @@ export default function make(app) {
     memo = ''
     if (log.night && !links) links = cableway(scene, log)
     const wind = get('level') === 4
-    sky.color.set(wind ? '#cfecff' : log.night ? '#ffead2' : '#fff8dc')
-    sun.color.set(wind ? '#f8f6ff' : log.night ? '#ffd6a2' : '#fff5da')
+    const hour = !express
+      ? wind
+        ? 'mist'
+        : log.night
+          ? 'dusk'
+          : 'day'
+      : express.twist === 1
+        ? 'mist'
+        : ['dusk', 'night', 'night', 'dawn', 'day'][(get('nightHour') - 1) % 5]
+    const [skyTone, sunTone, power, sea, cloud, dark] = hours[hour]
+    sky.color.set(skyTone)
+    sky.intensity = 1.64 - dark * 0.86
+    sun.color.set(sunTone)
+    sun.intensity = power
     sun.position.set(log.night ? -17 : -11, log.night ? 20 : 24, log.night ? 11 : 7)
-    ground.material.color.set(wind ? '#657e9e' : log.night ? '#cb986e' : '#78afa4')
+    ground.material.color.set(sea)
+    clouds.paint.color.set(cloud)
+    air.set(dark, express?.twist === 1 ? 1 : 0)
+    $('area').style.background = sea
     sync()
     updateTrains()
   }
   function updateTrains() {
     for (let i = 0; i < 18; i++) {
-      const type = e.routeTo(i),
+      const type = veiled(i) ? 3 : e.routeTo(i),
         m = trains[i]
       if (m.col === type) continue
       m.parts.forEach(p => scene.remove(p))
       m.col = type
-      m.flag.textContent = String(i + 1).padStart(2, '0') + ' ' + symbols[type]
-      m.flag.style.setProperty('--tone', colors[type])
+      m.flag.textContent =
+        String(i + 1).padStart(2, '0') +
+        ' ' +
+        (symbols[type] ?? '?') +
+        (express?.mail(i) ? ' ✉' : '') +
+        (express?.fast(i) ? ' »' : '')
+      m.flag.style.setProperty('--tone', colors[type] ?? plain)
+      m.flag.classList.toggle('mail', !!express?.mail(i))
       m.parts = [0, 1, 1].map(n => {
         const p = models[type][n].clone()
         scene.add(p)
         return p
       })
     }
+  }
+  // A sign is hidden until the train leaves the interchange.
+  function veiled(i) {
+    return (
+      !!express?.fog &&
+      i >= 0 &&
+      !a['train.done'][i] &&
+      !(a['train.called'][i] && !a['train.stopped'][i])
+    )
   }
   function resize() {
     renderer.setPixelRatio(app.ratio)
@@ -383,7 +461,8 @@ export default function make(app) {
       r = app.px / app.py
     const clear = phone ? Math.max(1, app.py - 120) : app.py
     const width = phone ? Math.max(22.8, (37 * app.px) / clear) : Math.max(37, 23.5 * r)
-    camera.position.set(...(phone ? [23, 55, 1.6] : [8, 38, 33]))
+    home = phone ? [23, 55, 1.6] : [8, 38, 33]
+    camera.position.set(...home)
     camera.lookAt(0, 0, 0)
     Object.assign(camera, {
       left: -width / 2,
@@ -400,6 +479,15 @@ export default function make(app) {
     sync()
   }
   const projected = new R.Vec3()
+  function screen(x, y, z) {
+    projected.set(x, y, z).project(camera)
+    return { x: ((projected.x + 1) * app.px) / 2, y: ((1 - projected.y) * app.py) / 2 }
+  }
+  const shake = new Shake(0.5)
+  const eye = { x: 0, y: 0, z: 0 }
+  const air = railAir(app, screen)
+  // Steam engines are heard as a low bed that follows the traffic.
+  const chug = tones.bed('rail', { hz: 300, rate: 0.6 })
   const fixedLabels = [],
     occupied = []
   function place(node, x, y, z, lever) {
@@ -483,8 +571,10 @@ export default function make(app) {
       }
     }
     const k = get('last')
+    if (express?.fog) updateTrains()
     if (k !== prev) {
       prev = k
+      arrive(k)
       if (get('phase') === 1) {
         const correct = a['train.path'][k] === e.routeTo(k)
         if (!log.night || app.px > 480)
@@ -502,10 +592,58 @@ export default function make(app) {
           )
       }
     }
+    if (express && get('phase') !== 1) express.end(refresh)
     sync()
   }
-  function draw(t) {
-    if (fixed && get('phase') !== 1) return
+  function arrive(k) {
+    const path = a['train.path'][k],
+      town = e.routeTo(k)
+    const { x, z } = station[path] ?? station[0]
+    const at = screen(x, 1.6, z)
+    if (path === town) {
+      const combo = express ? get('nightCombo') : get('streak')
+      const points = get('award') + (express ? get('nightBonus') : 0)
+      air.floats.add(at.x, at.y - 26, '+' + points, '#fff6d8', app.phone ? 20 : 26)
+      if (combo > 1)
+        air.floats.add(at.x, at.y + 6, 'Combo × ' + combo, '#ffe980', app.phone ? 14 : 17)
+      air.sparks.burst(at.x, at.y, {
+        n: 26,
+        speed: 250,
+        spread: 2.4,
+        gravity: 420,
+        size: 5,
+        life: 1.3,
+        kind: 'paper',
+        colors: [colors[path], '#fff6d8', '#ffe980'],
+      })
+      tones.chain(Math.min(9, combo + 1), { root: 62 })
+      tones.chain(Math.min(11, combo + 3), { root: 62, after: 0.09 })
+    } else {
+      shake.add(0.9)
+      air.hurt()
+      air.floats.add(at.x, at.y - 20, 'Wrong station', '#ffc1b4', app.phone ? 17 : 22)
+      tones.play('hurt')
+    }
+  }
+  const heads = []
+  function draw(t, dt = 0) {
+    shake.step(dt, t)
+    clouds.step(t)
+    heads.length = 0
+    let moving = 0
+    for (let i = 0; i < 18; i++) {
+      if (a['train.done'][i] || !a['train.active'][i]) continue
+      const [x, z, turn] = locate(a['train.path'][i], a['train.s'][i])
+      heads.push({ x, z, turn, color: '#fff0b4' })
+      if (!a['train.stopped'][i]) moving++
+    }
+    if (get('phase') !== 1) moving = 0
+    chug.set(moving ? 0.035 + 0.018 * moving : 0, 240 + 60 * Math.abs(Math.sin(t * 9)))
+    const sway = Math.sin(t * 0.21) * 0.35
+    eye.x = chase(eye.x, sway, 2, dt)
+    camera.position.set(home[0] + eye.x + shake.x, home[1] + shake.y, home[2] + eye.x * 0.4)
+    camera.updateMatrixWorld()
+    air.frame(t, dt, heads)
     desk.update()
     links?.step()
     let at = 0,
@@ -569,6 +707,7 @@ export default function make(app) {
     renderer.render(scene, camera)
     fixed = true
   }
+  app.restartNight = reset
   reset()
   resize()
   return {
@@ -577,6 +716,7 @@ export default function make(app) {
     resize,
     reset,
     result() {
+      if (express) return null
       const phase = get('phase')
       return phase === 2 ? ['won', { mode: 'shift' }] : phase === -1 ? ['lost'] : null
     },

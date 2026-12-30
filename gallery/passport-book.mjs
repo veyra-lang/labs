@@ -9,6 +9,8 @@ export const games = {
     tone: '#ffe980',
     line: 'Turn the switches in time.',
     campaign,
+    daily: 'Daily express',
+    rush: 'Night express',
     glyph:
       'M7 3h10a2 2 0 0 1 2 2v9a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a2 2 0 0 1 2-2ZM5 10h14M9 13.500h.01M15 13.500h.01M8 17l-3 4M16 17l3 4',
   },
@@ -175,6 +177,7 @@ export const tasks = [
   clear('frost', 'Keep a route safe'),
   moment('glass', 'shortest', 'Find two shortest solutions', { times: 2, to: '?rush=1' }),
   moment('powder', 'arches', 'Pass every arch on a slope'),
+  moment('rail', 'latehour', 'Reach hour 5 on the Night express', { to: '?rush=1' }),
   moment('rail', 'three', 'Earn three stars on a shift', { event: 'won', stars: 3, to: campaign }),
   moment('echo', 'three', 'Earn three stars on a job', { event: 'won', stars: 3, to: campaign }),
   moment('bridge', 'three', 'Earn three stars on a site', { event: 'won', stars: 3, to: campaign }),

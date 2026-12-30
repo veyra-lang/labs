@@ -1086,3 +1086,233 @@ fn homeChart(id: int) {
         return
     }
 }
+
+// The night express. Each hour is a short seeded timetable on the same track
+// and points as the day shift. Departures are spaced so the points are free
+// for a known moment between two trains. An hour can always be cleared.
+rng nightClock = xorshift32(1)
+rng nightOffer = xorshift32(1)
+
+field nightTrain[RUNS] { mail: bool, fast: bool }
+buffer nightPerk: int[6]
+buffer nightChoice: int[3]
+state nightSeed = 1
+state nightHour = 0
+state nightTwist = 0
+state nightHome = 0
+state nightBonus = 0
+state nightSeen = -1
+state nightCombo = 0
+state nightKeep = false
+state nightCorrect = false
+state nightSlack = 0.0
+
+// 0 clear, 1 fog hides the signs, 2 mail trains, 3 fast trains, 4 pairs
+fn twistFor(hour: int) -> int {
+    if hour <= 1 {
+        return 0
+    }
+    return 1 + (nightSeed / 7 + hour * 3 + hour / 5) % 4
+}
+
+// The seconds a dispatcher has between a tail and the next engine.
+pub fn nightReact(hour: int) -> real {
+    let base = max(.62, 1.75 - .11 * real(hour))
+    return base + .16 * real(nightPerk[5])
+}
+
+pub fn openNight(seed: int) {
+    nightSeed = max(1, seed)
+    nightHour = 0
+    nightHome = 0
+    nightCombo = 0
+    for i in 0..6 {
+        nightPerk[i] = 0
+    }
+    misses, score = 0, 0
+}
+
+pub fn nextHour() {
+    nightHour += 1
+    let keptMisses = misses
+    let keptScore = score
+    let keptStreak = nightCombo
+    init(0)
+    misses = keptMisses
+    score = keptScore
+    streak = keptStreak
+    rescue = min(4, 1 + nightPerk[0])
+    nightSeen = -1
+    nightKeep = nightPerk[4] > 0
+    nightTwist = twistFor(nightHour)
+    nightClock.seed((nightSeed ^ nightHour * 7919) | 1)
+    let count = min(RUNS, 6 + nightHour)
+    let react = nightReact(nightHour)
+    nightSlack = react
+    let pace = min(1.35, .085 * real(nightHour))
+    seats = 0
+    transfers = 0
+    moved = RUNS - count
+    var clearA = 0.0
+    var clearB = 0.0
+    var leave = 0.0
+    var prior = -1
+    each t in train {
+        let i = t.index
+        nightTrain[i].mail = false
+        nightTrain[i].fast = false
+        t.riders = 0
+        t.s = 0.0
+        t.active = false
+        if i >= count {
+            t.done = true
+            t.delay = 9999.0
+            continue
+        }
+        t.target = nightClock.next() >>> 1
+        t.target = t.target % 3
+        // Three trains in a row to one town ask nothing of the dispatcher.
+        if i > 1 && t.target == prior && train[i - 2].target == prior {
+            t.target = (t.target + 1) % 3
+        }
+        prior = t.target
+        let roll = (nightClock.next() >>> 1) % 100
+        nightTrain[i].mail = roll < (nightTwist == 2 ? 45 : 9)
+        nightTrain[i].fast = roll >= 100 - (nightTwist == 3 ? 45 : 0)
+        t.speed = 1.62 + pace + real(roll % 10) * .018
+        if nightTrain[i].fast {
+            t.speed *= 1.28
+        }
+        // The stop on the platform delays every train by the same time.
+        let toA = 9.0 / t.speed + .5
+        let toB = 18.0 / t.speed + .5
+        // A fast train can catch the one ahead, so its hour is spaced wider.
+        let tight = nightTwist == 4 && i % 2 == 1 ? react * .75 :
+            nightTwist == 3 ? react * 1.3 : react
+        leave = max(leave, clearA + tight - toA)
+        if t.target != 0 {
+            leave = max(leave, clearB + tight - toB)
+        }
+        t.delay = max(0.0, leave)
+        clearA = t.delay + toA + TAIL / t.speed
+        if t.target != 0 {
+            clearB = t.delay + toB + TAIL / t.speed
+        }
+        // A tail also has to leave the portal.
+        leave = t.delay + 4.3 / t.speed + (nightTwist == 4 && i % 2 == 1 ? .9 : .2)
+        repeat 4 + (nightClock.next() >>> 1) % 4 + 3 * nightPerk[3] {
+            if seats < RUNS * 14 && t.riders < 14 {
+                sell(i, t.target)
+            }
+        }
+    }
+    train[0].active = true
+    train[0].s = 3.2
+    train[0].delay = 0.0
+    timetable()
+}
+
+pub fn nightTick(dt: real) {
+    let before = misses
+    let combo = streak
+    tick(dt)
+    if last == nightSeen || last < 0 {
+        nightCombo = streak
+        return
+    }
+    nightSeen = last
+    nightCorrect = misses == before
+    nightBonus = 0
+    if nightCorrect {
+        nightHome += 1
+        if nightTrain[last].mail {
+            nightBonus = award
+            score += award
+        }
+    } else if nightKeep {
+        nightKeep = false
+        streak = combo
+    }
+    nightCombo = streak
+}
+
+// Three different offers for the break after an hour. A repair is offered
+// only when a mistake was made.
+pub fn nightBreak() {
+    nightOffer.seed((nightSeed ^ nightHour * 104729) | 1)
+    var n = 0
+    repeat 80 {
+        if n < 3 {
+            let k = (nightOffer.next() >>> 1) % 6
+            let full = k == 0 && nightPerk[0] >= 3 || k == 2 && nightPerk[2] > 0 ||
+                k == 4 && nightPerk[4] > 0 || k == 3 && nightPerk[3] >= 3 ||
+                k == 5 && nightPerk[5] >= 4 || k == 1 && misses == 0
+            var used = false
+            for j in 0..n {
+                if nightChoice[j] == k {
+                    used = true
+                }
+            }
+            if !full && !used {
+                nightChoice[n] = k
+                n += 1
+            }
+        }
+    }
+}
+
+pub fn nightTake(slot: int) -> bool {
+    guard phase == 2 && slot >= 0 && slot < 3 else {
+        return false
+    }
+    let k = nightChoice[slot]
+    if k == 1 {
+        misses = max(0, misses - 1)
+    }
+    nightPerk[k] += 1
+    return true
+}
+
+// A dispatcher who sets the right route after a delay. The delay is what a
+// person needs to see a freed switch. The view uses the score as a yardstick.
+state handA = 0.0
+state handB = 0.0
+
+pub fn nightPilot(delay: real) {
+    let a = nextTrain(0)
+    let b = nextTrain(1)
+    handA = busyA ? delay : handA - 1.0 / 60.0
+    handB = busyB ? delay : handB - 1.0 / 60.0
+    if a >= 0 && handA <= 0.0 && west != (train[a].target == 0) {
+        flip(0)
+    }
+    if b >= 0 && handB <= 0.0 && train[b].target != 0 && east != (train[b].target == 2) {
+        flip(1)
+    }
+}
+
+pub fn nightRun(seed: int, hours: int, delay: real) -> int {
+    openNight(seed)
+    for h in 0..hours {
+        nextHour()
+        handA, handB = 0.0, 0.0
+        start()
+        repeat 18000 {
+            if phase != 1 {
+                break
+            }
+            nightPilot(delay)
+            nightTick(1.0 / 60.0)
+        }
+        if phase != 2 {
+            return -1
+        }
+    }
+    return score
+}
+
+test "a steady dispatcher clears the first night hours without a mistake" {
+    let points = nightRun(7717, 3, .3)
+    assert points > 0
+    assert misses == 0 && nightHome == 7 + 8 + 9
+}
