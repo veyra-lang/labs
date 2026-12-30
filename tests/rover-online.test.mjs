@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { CLASSIC, RULES, classic, loadout } from '../web/rover-pack/arena.mjs'
+import { CLASSIC, RULES, classic, loadout, trial } from '../web/rover-pack/arena.mjs'
 import { LOANERS, daily, loan } from '../web/rover-pack/calendar.mjs'
 import { network, wireRun } from '../web/rover-pack/net.mjs'
 import {
@@ -25,6 +25,8 @@ import {
 import { GRID, LONG } from '../web/rover-server/hall.mjs'
 import { plan as builtIn } from '../web/rover-pack/course/plans.mjs'
 import { harm, things, weather } from '../web/rover-pack/rules.mjs'
+import { suited } from '../web/rover-pack/rivals.mjs'
+import { full } from '../web/rover-pack/upgrades.mjs'
 import { check } from '../web/rover-server/names.mjs'
 import { still } from '../web/rover-server/picture.mjs'
 import { evening, follow, game, lap } from './rover-online-kit.mjs'
@@ -444,6 +446,39 @@ test('circuits of players: driven once by their author, then by everybody', asyn
   assert.equal((await b.wait(b.net.flag(id))).ok, true)
   assert.equal((await never(b.wait(b.net.unpublish(id)))).why, 'gone')
   assert.equal((await a.wait(a.net.unpublish(id))).ok, true)
+  assert.deepEqual(e.failures, [])
+})
+
+test('a Saturday: a race against bots, and the server drives all six again', async () => {
+  // The next Saturday on which everybody brings the own rover.
+  let day = Math.floor(evening().date() / 864e5)
+  const today = () => daily(day, game.list.length)
+  while (today().rule !== 'survival' || today().loaner >= 0) day++
+  const { track, laps, rule, sky } = today()
+  const e = evening({ from: day * 864e5 + 36e5 })
+  const a = e.person({ name: 'Ana' })
+  await e.run(1)
+  const road = game.track({ track })
+  const own = loadout({ build: full(suited(road)[0], 'v8') })
+  const about = { track, laps, rule, sky, mode: 'daily', loadout: own, seed: day, skill: 1.2 }
+  const players = game.grid({ track, own, seed: day, skill: 1.2, count: 6 })
+  const race = game.race({ ...trial(about), players })
+  const [car] = race.cars
+  const inputs = []
+  const list = players.map(() => null)
+  while (!car.finished && !car.out && race.tick < 300 * 120) {
+    const input = follow(car, road)
+    const word = pack({ ...input, turbo: Math.abs(input.steer) < 0.25 && race.tank(0) > 0.2 })
+    inputs.push(word)
+    list[0] = unpack(word)
+    race.step(list)
+  }
+  const run = { track, laps, loadout: own, inputs: Uint32Array.from(inputs), daily: day }
+  const time = car.finished || 60
+  const got = await a.wait(a.net.submit({ ...run, time }), 60)
+  // Only a win has a time.
+  if (car.finished) assert.deepEqual([got.ok, got.rank], [true, 1])
+  else assert.equal(got.why, 'time')
   assert.deepEqual(e.failures, [])
 })
 
