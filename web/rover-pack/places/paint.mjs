@@ -3,7 +3,7 @@ export const places = [
   [
     'paint: one sheet for the whole shell',
     'let a=qp(s.skin,t?e>0?1024:512:256,i,s.plate),c=rm(a,r);',
-    'let a=RP.sheet({skin:s.skin,plate:s.plate,hero:t,quality:e,art:i}),c=rm(a,r);',
+    'let a=RP.sheet({skin:s.skin,plate:s.plate,kind:s.kind,hero:t,quality:e,art:i}),c=rm(a,r);',
   ],
   [
     'paint: the sheet as a uniform',

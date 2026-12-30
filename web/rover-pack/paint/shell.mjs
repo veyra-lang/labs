@@ -293,7 +293,7 @@ export const NEXT = {
 const ACROSS = [-0.18, -0.09, 0, 0.09, 0.18]
 /** The body of the game: a box with a black nose, its back lowered by hull.mjs. */
 export const SIX = {
-  name: 'six',
+  name: 'courier',
   span: SPAN,
   face: FACE,
   ...layout(SPAN),
@@ -420,7 +420,7 @@ export function boxShell(name, { x, y, z, round = 0.05, dark = [] }) {
   }
 }
 
-const kinds = new Map([['six', SIX]])
+const kinds = new Map([['courier', SIX]])
 /** Tells the paint the painted box of a kind of rover. */
 export const addKind = (name, box) => kinds.set(name, boxShell(name, box))
 export const shellOf = name => kinds.get(name) ?? SIX
