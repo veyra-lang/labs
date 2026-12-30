@@ -87,6 +87,7 @@ last one that holds it: the page after it already has the pack inside.
 | `parts.mjs`, `parts/`                   | Models of every upgrade, tire, wheel and leg, and what a rover wears. `parts/mounts.mjs` says where they sit.                    |
 | `blaze.mjs`, `fire.mjs`, `air.mjs`      | Turbines at work: the jet, smoke, sparks and the light on the road                                                               |
 | `exhaust.mjs`                           | Engines at work: shaking, hot pipes, gas and pops                                                                                |
+| `veil.mjs`                              | A rival between the chase camera and your rover dissolves into points                                                            |
 | `ride.mjs`, `hull.mjs`                  | The steady camera and the lower back of the rover                                                                                |
 | `version.mjs`                           | The version that players see in the menu                                                                                         |
 | `pack.mjs`                              | Glue. `create(host)` returns the hooks that the game calls.                                                                      |
