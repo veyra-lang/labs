@@ -34,6 +34,11 @@ last one that holds it: the page after it already has the pack inside.
   underglow and horns. One missed day a week does not break the row of days.
 - **Light.** Golden hour, night, storm, mist and northern lights on top of the ten
   skies of the game, with bloom, light shafts and speed blur.
+- **Weather.** Rain, storms, fog, dust, snow and wind come and go during a race. The
+  forecast before the start helps to choose tires, and a small sign says what comes
+  next. A wet road has less grip, collects water in hollows and dries on the racing
+  line first. Circuit, seed and race clock decide everything, so a replay and a
+  server see the same drops. Every lap of a time attack finds the same road.
 - **Sound.** One song per island, made in the browser. It follows the race.
 - **Replay.** Television cameras and a photo mode.
 - **Ride.** The camera follows hills and ignores bumps.
@@ -49,6 +54,10 @@ last one that holds it: the page after it already has the pack inside.
 | `driver.mjs`                           | Profile, levels, goals, stickers, unlocks                                                                       |
 | `duel.mjs`                             | Laps as links                                                                                                   |
 | `skies.mjs`, `post.mjs`, `scenery.mjs` | Light, finishing pass, effects                                                                                  |
+| `forecast.mjs`                         | What the weather does, second by second, and the grip it leaves. No browser code.                               |
+| `weather.mjs`                          | Glue for the weather: the race, the stage, the sign on the display                                              |
+| `overcast.mjs`, `rainfall.mjs`         | Clouds, dark light and lightning; rain, snow, dust, mist and the front of a storm                               |
+| `wetroad.mjs`, `weathersound.mjs`      | Water, snow and sand in the shaders; rain, wind and thunder made in the browser                                 |
 | `radio.mjs`                            | Music and cues                                                                                                  |
 | `director.mjs`                         | Opening flight, television and photo cameras                                                                    |
 | `hud.mjs`, `screens.mjs`, `pack.css`   | Display and menus                                                                                               |
@@ -68,5 +77,6 @@ find. To move the pack into the sources of the game, make the changes listed in
 
 ```sh
 node --test tests/rover-pack.test.mjs
+node --test tests/rover-weather.test.mjs
 VEYRA_SITE=site node --test tests/rover-pack.test.mjs   # also checks every place
 ```
