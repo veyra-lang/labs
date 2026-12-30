@@ -589,7 +589,9 @@ export function pilots(track, race, options = {}) {
     if (Math.abs(aim) > 1.25 && speed < 2) {
       const front = mine + sin(turn(body.yaw[i] - p.yaw)) * (speed < -0.4 ? 1.5 : 1)
       const wall = Math.abs(front) > w.rows[row(0)].w - 0.3 && front * mine > 0
-      if (wall) return { steer: -Math.sign(aim), throttle: 0, brake: 1, recover: false }
+      // Not for ever: something may stand behind as well.
+      if (wall && around(time * 0.42 + i * 0.3, 1) < 0.6)
+        return { steer: -Math.sign(aim), throttle: 0, brake: 1, recover: false }
       return { steer: Math.sign(aim), throttle: 0.8, brake: 0, recover: false }
     }
     const over = speed - limit

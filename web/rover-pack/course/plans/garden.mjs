@@ -724,7 +724,7 @@ garden[9] = {
     ['gap', '6>+9', 12, { height: 0.9, hole: 4.6, lane: 1.5, side: 1, by: 8 }],
     ['bowl', '7<', 19, { height: 1.4, side: -1 }],
     ['rhythm', '7>+8', 24, { count: 5, height: 0.5, lane: 1.2, side: 1 }],
-    ['kicker', 20, 4, { height: 0.5, width: 3, d: -1.6 }],
+    ['kicker', 20, 4, { height: 0.5, width: 3.4, d: -2.3 }],
   ],
   boosts: [
     ['6>+3', -0.4],

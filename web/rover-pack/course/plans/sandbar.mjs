@@ -259,7 +259,7 @@ sandbar[2] = {
     ['6', 3],
   ],
   items: [
-    ['deck', 13, 28, { height: 1.1, width: 2.6, d: -1.2, ramp: 5 }],
+    ['deck', 18, 21, { height: 1.1, width: 2.8, d: -1.2, ramp: 5 }],
     ['camber', '1<', 18, { slope: 0.12, side: 1 }],
     ['gap', '2>+11', 12, { height: 0.75, hole: 3.7, lane: 1.6, side: 1, by: 3 }],
     ['pillar', '3>+6', 16, { count: 3, d: 1.2, width: 0.6 }],

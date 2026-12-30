@@ -307,26 +307,29 @@ const shapes = {
   deck(e) {
     const a = e.d - e.width / 2
     const b = e.d + e.width / 2
+    const rise = q => {
+      const up = clamp(q / e.ramp)
+      return e.height * (0.5 * up + 0.5 * smooth(up))
+    }
     const f = (q, d, w, o) => {
       const on = strip(d, e.d, e.width, 0.2)
       if (!on) return
-      const up = clamp(q / e.ramp)
       const end = clamp((e.length - q) / 0.3)
-      o.y += e.height * (0.5 * up + 0.5 * smooth(up)) * end * on
+      o.y += rise(q) * end * on
       if (on > 0.5 && end > 0.4) o.g = e.ground
     }
-    const box = side => ({
-      ...{ low: -0.4, high: e.height - 0.12 },
-      from: e.ramp * 0.45,
+    // Under its top it is one solid block, as wide as it is: nothing gets caught on its edge.
+    const under = chain({
+      ...{ low: -0.4, high: q => rise(q) - 0.1 },
+      from: e.ramp * 0.35,
       to: e.length - 0.3,
-      at: () => (side < 0 ? a + 0.08 : b - 0.08),
-      half: 0.06,
+      at: () => e.d,
+      half: e.width / 2 - 0.05,
       hidden: true,
-      rim: side,
     })
     return {
       f,
-      solids: [...chain(box(-1)), ...chain(box(1))],
+      solids: under,
       bars: [{ from: 0, to: e.length, a, b, deck: true }],
       marks: [{ kind: 'deck', q: 0, d: e.d, wide: e.width, long: e.length }],
       flights: [{ q: e.length - 0.3, slope: 0, rise: e.height, d: e.d, wide: e.width }],
@@ -682,6 +685,7 @@ function chain(c) {
       q,
       d: c.at,
       across: typeof c.half === 'function' ? c.half(q) : c.half,
+      high: typeof c.high === 'function' ? c.high(q - cell / 2) : c.high,
       along: cell / 2 + 0.03,
     }
   })
