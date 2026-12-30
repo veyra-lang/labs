@@ -195,35 +195,21 @@ function clock(sim, tracks) {
   }
 }
 
-/** A rover in the middle of its career: everything at one level. */
-const middle = level => {
-  const build = plain()
-  build.stage = Math.min(level, 3)
-  for (const l of LINES) build[l.id] = Math.min(level, l.steps.length)
-  return build
-}
-
 /**
- * What each step saves on average, in thousandths of a second per lap. The rest
- * of the rover stands one level lower, like in a real garage.
+ * What each step saves on average, in thousandths of a second per lap. The
+ * rest of the rover has the first step of everything, like in a young garage:
+ * on a rover that has it all, one more part has little left to win.
  */
 export function gains(sim, tracks, want = () => true) {
   const time = clock(sim, tracks)
-  const saved = (a, b) => Math.round(mean(time(a).map((t, i) => t - time(b)[i])) * 1000)
+  const young = { ...plain(), stage: 1, ...Object.fromEntries(LINES.map(l => [l.id, 1])) }
+  const steps = (count, put) => {
+    const at = Array.from({ length: count + 1 }, (_, k) => mean(time({ ...young, ...put(k) })))
+    return at.slice(1).map((t, k) => Math.round((at[k] - t) * 1000))
+  }
   const out = {}
-  for (const l of LINES)
-    if (want(l.id))
-      out[l.id] = l.steps.map((_, k) => {
-        const build = { ...middle(k), [l.id]: k }
-        if (l.needs) build[l.needs] = Math.max(1, k)
-        return saved(build, { ...build, [l.id]: k + 1 })
-      })
-  for (const e of ENGINES)
-    if (want(e.id))
-      out[e.id] = [1, 2, 3].map(k => {
-        const build = { ...middle(k - 1), engine: e.id, stage: k - 1 }
-        return saved(build, { ...build, stage: k })
-      })
+  for (const l of LINES) if (want(l.id)) out[l.id] = steps(l.steps.length, k => ({ [l.id]: k }))
+  for (const e of ENGINES) if (want(e.id)) out[e.id] = steps(3, k => ({ engine: e.id, stage: k }))
   return out
 }
 
