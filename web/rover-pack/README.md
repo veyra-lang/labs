@@ -193,6 +193,21 @@ the editor and the tests.
   `node web/rover-pack/survival/pick.mjs` the list of the survival rule, and
   `node --test tests/rover-tracks.test.mjs` proves the rest (`LONG=1` races on all fifty).
 
+## Kinds of rovers
+
+`loadout.kind` says which rover a player drives; missing or unknown is the rover of the game.
+
+- `kinds.mjs` holds the numbers: where wheels, lid, lamps, plate, pennant and exhaust are, the
+  painted box, and mass, height of the mass, turning and springs for the simulation.
+- `kinds/<kind>.mjs` draws one body with the tools in `kinds/tools.mjs`: `tub`, `lid`, `rim`, `leg`.
+  `kinds/faces.mjs` is the shader of the eyes, `kinds/belt.mjs` the line of a track.
+- `types.mjs` builds them in the game. Bots and rivals get theirs from `rivalKinds`, by the seed
+  of the race.
+
+A new kind: numbers in `kinds.mjs`, a file in `kinds/`, its name in `kinds/models.mjs`. The tests in
+`tests/rover-types.test.mjs` say what is missing or out of place. It has to be as fast as the others
+over many circuits: change its mass and the height of its mass, not its power.
+
 ## Tests
 
 ```sh
