@@ -10,7 +10,7 @@ import { drawItem } from './stick.mjs'
 export const WIDTH = {
   pit: [2048, 3072, 3072],
   hero: [1536, 1920, 1920],
-  rival: [1024, 1024, 1024],
+  rival: [768, 1024, 1024],
 }
 
 /** Draws the livery and the number on a canvas and returns its board. */

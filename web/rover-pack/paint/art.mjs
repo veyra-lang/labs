@@ -275,7 +275,7 @@ export function checkPaint(any) {
     pics.push(pic && bytes <= LIMITS.pics_all ? pic.src : null)
   }
   const items = design.items.filter(i => i.id[0] !== '#' || pics[+i.id.slice(1)])
-  // The numbers of the pictures stay, so the text can be written again as it was.
+  // pack() numbers the pictures that are left from 0 again.
   const code = pack({ items, bare: design.bare })
   if (!code) return null
   const kept = picsOf({ items })
