@@ -68,7 +68,7 @@ export function types(host, pack) {
         const along = m.axles[i >> 1]
         const up = (wheel?.travel ?? 0) + (wheel?.rest ?? 0)
         const height = m.wheel.y + up
-        turn.setFromAxisAngle(across, -(wheel?.spin || 0))
+        turn.setFromAxisAngle(across, -(wheel?.spin || 0) * (car.gear ?? 1))
         lay.setFromAxisAngle(axis, -side * QUARTER)
         at.compose(spot.set(side * m.wheel.x, height, along), turn.multiply(lay), size)
         tires.setMatrixAt(i, at)
@@ -85,11 +85,13 @@ export function types(host, pack) {
 
   // The simulation of the game has six wheels under every rover. As long as it
   // drives a kind with four, its first and its last axle count.
-  const four = car => {
+  const four = (car, r) => {
     const w = car.wheels
     if (w?.length !== 6) return car
     const view = Object.create(car)
     view.wheels = [w[0], w[1], w[4], w[5]]
+    // They turn as fast as wheels of 10.5 cm.
+    view.gear = 0.105 / r
     return view
   }
   const between = (a, b) => ({
@@ -170,7 +172,7 @@ export function types(host, pack) {
         const beat = (time + own) % 4.3
         eyes.z = beat < 0.16 ? Math.abs(beat / 0.08 - 1) : 1
         eyes.w += ((car.boost > 0 || car.finished ? 1 : 0) - eyes.w) * ease
-        return m.axles.length === 2 ? four(car) : car
+        return m.axles.length === 2 ? four(car, m.wheel.y) : car
       },
     }
   }
@@ -203,6 +205,11 @@ export function types(host, pack) {
         y: stock ? 0.105 : m.wheel.y,
         x: m.wheel.x - 0.031,
       }
+    },
+    /** The ghost of a time attack is the rover that drove the lap. */
+    ghost(loadout) {
+      const chase = host.race()?.chase
+      return chase ? { ...loadout, kind: kindOf(chase) } : loadout
     },
     get now() {
       return now

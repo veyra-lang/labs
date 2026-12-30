@@ -40,6 +40,11 @@ export const places = [
     'h.position.copy(KD.hinge).sub(M.copy(KD.hinge)',
   ],
   ['types: the middle of a loose lid', 'M.copy(ZM)', 'M.copy(KD.middle)'],
+  [
+    'types: the rover of a ghost',
+    'r=dh({loadout:t,quality:0,hero:!1});r.root.name="Best lap"',
+    'r=dh({loadout:RP.types.ghost(t),quality:0,hero:!1});r.root.name="Best lap"',
+  ],
   // ---- dirt ----
   [
     'types: dirt on other wheels',
