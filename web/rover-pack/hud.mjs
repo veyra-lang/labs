@@ -172,8 +172,7 @@ export function hud(host, race, flow, extras) {
 
       // Names stand over the rovers ahead.
       const camera = host.stage().camera
-      const w = root.clientWidth
-      const h = root.clientHeight
+      const { w, h } = host.view
       for (const node of el.tags) {
         const other = race.race.cars[+node.dataset.tag]
         const d = Math.hypot(other.x - camera.position.x, other.z - camera.position.z)
