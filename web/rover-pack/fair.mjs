@@ -156,7 +156,7 @@ const place = ({ n, W }, x, north, up = 0) => {
  * A tall narrow house with its gable to the road. Lengths in metres: `w` along
  * the road, `h` to the eaves. `r` maps (along, up, away from the road).
  */
-function house(k, s, side, o = {}) {
+export function house(k, s, side, o = {}) {
   const { n, W, roll, fair } = k
   const w = o.w ?? 4.4 + roll() * 1.1
   const h = o.h ?? 4.1 + Math.floor(roll() * 2) * 1.5
@@ -219,7 +219,7 @@ function house(k, s, side, o = {}) {
   )
   box(door, 2.04, -0.07, 1.14, 0.1, 0.14, trim, 19)
   for (const q of [-1, 1]) box(door + q * 0.53, 1, -0.05, 0.1, 2.1, 0.14, trim, 19)
-  wreath(k, at(door, 1.42, -0.12), r.pos.yaw, 0.21)
+  if (o.wreath !== false) wreath(k, at(door, 1.42, -0.12), r.pos.yaw, 0.21)
   box(door, 0.1, -0.42, 1.2, 0.2, 0.72, 0x9a9894, 8)
   // Upper floors.
   const rows = Math.max(1, Math.round((h - floor) / 1.55))
