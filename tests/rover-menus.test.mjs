@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { how, what } from '../web/rover-pack/advice.mjs'
+import { entry } from '../web/rover-pack/course/index.mjs'
 import {
   ACHIEVEMENTS,
   EARLIER,
@@ -314,6 +316,18 @@ test('the light of a race with rivals is never a storm: the weather brings those
     for (let k = 0; k < 40; k++) seen.add(skyFor(region, Math.random))
   assert.ok(seen.has(null) && seen.has('night'))
   assert.ok(!seen.has('storm') && !seen.has('mist'))
+})
+
+test('every circuit has a line for the list and one for the start, both short', () => {
+  for (let id = 0; id < 50; id++) {
+    const { hint, name } = entry(id)
+    const [a, b] = [what(id), how(id, hint)]
+    assert.ok(a.length > 5 && a.length <= 24, `${name}: ${a}`)
+    assert.ok(b.length > 9 && b.length <= 50, `${name}: ${b}`)
+    assert.ok(!b.endsWith('.'))
+  }
+  assert.equal(what(50), '')
+  assert.equal(how(50, undefined), '')
 })
 
 test('a row of days forgives one missed day a week', () => {

@@ -9,8 +9,9 @@ import * as picnic from './picnic.mjs'
 import * as pip from './pip.mjs'
 import * as barrow from './barrow.mjs'
 import * as cupid from './cupid.mjs'
+import * as goose from './goose.mjs'
 
-const BODIES = { rookie, loaf, pebble, picnic, pip, barrow, cupid }
+const BODIES = { rookie, loaf, pebble, picnic, pip, barrow, cupid, goose }
 
 /** game: { Build, ink, lens, bolt, tire(detail, loadout) -> { mesh, fits } } */
 export function models(game) {
@@ -60,6 +61,15 @@ export function models(game) {
       const b = new game.Build(detail)
       b.region = 4
       BODIES[id].rim(b, MOUNTS[id], t)
+      return b.geometry()
+    },
+    /** One link of a belt, y outwards, z along the belt. */
+    link(detail, long) {
+      const b = new game.Build(detail)
+      b.region = 9
+      b.block(0, 0.001, 0, 0.074, 0.01, long * 1.08, t.INK.matt)
+      b.block(0, 0.0065, 0, 0.08, 0.006, long * 0.52, t.INK.grey)
+      if (detail) b.block(0, -0.006, 0, 0.014, 0.008, long * 0.4, t.INK.grey)
       return b.geometry()
     },
     /** A leg in the frame of the game. */

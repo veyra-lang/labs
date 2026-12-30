@@ -8,14 +8,15 @@ const G = 9.81
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 
 /** Sheets for a weak phone, a normal device and the high setting. */
-export const SHEETS = [320, 760, 1100]
+export const SHEETS = [340, 900, 1300]
 /** Paper colours of the game, front and back. */
 export const PAPERS = [
-  ['#ebff00', '#17181a'],
   ['#ebff00', '#fffdf2'],
+  ['#ebff00', '#ffc400'],
   ['#fffdf2', '#ff4a3c'],
-  ['#17181a', '#fffdf2'],
   ['#ff4a3c', '#ebff00'],
+  ['#ebff00', '#17181a'],
+  ['#fffdf2', '#ffc400'],
 ]
 
 /** Numbers that repeat for the same seed. */
@@ -36,8 +37,14 @@ export function salvo({ i, me, order, field }) {
       { at: 0.09, side: 1, fill: 0.27 },
       { at: 0.62, side: 0, fill: 0.46 },
     ]
-  if (order <= 3) return [{ at: 0, side: 0, fill: order === 2 ? 0.42 : 0.3 }]
-  return []
+  // A better place gets more paper, everybody who arrives gets some.
+  if (order === 1) return [{ at: 0, side: 0, fill: 0.9 }]
+  if (order === 2)
+    return [
+      { at: 0, side: 0, fill: 0.45 },
+      { at: 0.4, side: 0, fill: 0.25 },
+    ]
+  return [{ at: 0, side: 0, fill: order === 3 ? 0.5 : 0.22 }]
 }
 
 /**
@@ -198,7 +205,9 @@ void main(){
   foil=step(1.,sheet.w);
   float bend=sheet.w-foil;
   float x=position.x*2.;
-  vec3 p=place.xyz+side*position.x*2.*sheet.y+axis*position.y*2.*sheet.z+up*(x*x-.5)*bend*sheet.y;
+  // Far away the sheets are drawn larger, or they would be dark dots of one pixel.
+  float size=clamp(length(cameraPosition-place.xyz)*.2,1.,2.);
+  vec3 p=place.xyz+(side*position.x*2.*sheet.y+axis*position.y*2.*sheet.z+up*(x*x-.5)*bend*sheet.y)*size;
   n=normalize(up-side*x*bend*1.6);
   vec4 q=viewMatrix*vec4(p,1.);
   eye=cameraPosition-p;
@@ -220,7 +229,9 @@ void main(){
   if(!top) m=-m;
   vec3 c=top?one:two;
   float lit=dot(m,sun);
-  vec3 light=skyLight*(.62+.38*m.y)+sunLight*(max(0.,lit)+.3*max(0.,-lit));
+  // Thin paper lets most of the sun through, so its dark side glows too.
+  vec3 light=skyLight*(1.+.3*m.y)+sunLight*(.12+max(0.,lit)+.75*max(0.,-lit));
+  if(!top) light+=.25*c*sunLight*max(0.,-lit);
   float shine=pow(max(0.,dot(m,normalize(e+sun))),mix(30.,60.,foil));
   // Foil mirrors the sky and flashes when it faces the sun.
   float up=smoothstep(-.2,.6,reflect(-e,m).y);
@@ -327,9 +338,10 @@ export function confetti(T, stage, { sky, light, rgb, puff, height }) {
       const s = row * 0.17
       const lean = -side * 0.36
       const aim = [
-        right[0] * lean + ahead[0] * row * 0.16,
+        // One tube of each pair shoots towards the camera, which stands before the line.
+        right[0] * lean + ahead[0] * (row < 0 ? -0.62 : 0.2),
         1,
-        right[1] * lean + ahead[1] * row * 0.16,
+        right[1] * lean + ahead[1] * (row < 0 ? -0.62 : 0.2),
       ]
       const len = Math.hypot(...aim)
       const edge = track.sample(s, side * wide).y
@@ -396,10 +408,10 @@ export function confetti(T, stage, { sky, light, rgb, puff, height }) {
     const pair = PAPERS[Math.floor(pick() * PAPERS.length)]
     front.setXYZ(k, ...rgb(pair[0]))
     back.setXYZ(k, ...rgb(pair[1]))
-    // Strips of 1 to 2 cm, two to four times as long. Every fourth is foil.
-    const w = 0.0052 + 0.0042 * pick()
+    // Strips of 2 to 3.5 cm, two to three times as long. Every fourth is foil.
+    const w = 0.01 + 0.0075 * pick()
     const foil = pick() < 0.25 ? 1 : 0
-    sheet.setXYZW(k, 0, 0, w * (1.9 + 1.9 * pick()), 0.12 + 0.55 * pick() + foil)
+    sheet.setXYZW(k, 0, 0, w * (1.8 + 1.3 * pick()), 0.12 + 0.55 * pick() + foil)
     sheet.array[k * 4 + 1] = 0
     corner[k] = w
   }

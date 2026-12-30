@@ -382,6 +382,7 @@ export function scenery(
     /** The coloured light under your own rover: the shader of the road adds it. */
     glow,
     root,
+    goods: shelf?.meshes ?? [],
     burst,
     confetti,
     update(cars, time, dt, state) {

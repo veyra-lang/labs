@@ -25,6 +25,10 @@ export function rooms(host, pack) {
       if (navigator.onLine === false || (!net() && host.offline())) return 'off'
       return net()?.state?.link ?? 'unknown'
     },
+    /** The server of version 1.0: races there have its rules, without upgrades and turbo. */
+    get first() {
+      return net()?.state?.server === 1
+    },
     /** How many circuits the server knows. The one of today knows the first fifty. */
     get circuits() {
       return can('winter') ? host.list.length : 50

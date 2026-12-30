@@ -180,6 +180,7 @@ class Source extends Node {
     let at = 0
     let end = b - a
     const n = data.length
+    const step = this.buffer.sampleRate / rate
     for (let i = 0; i < out.length; i++) {
       if (this.loop) at %= n
       const k = Math.floor(at)
@@ -188,7 +189,7 @@ class Source extends Node {
         break
       }
       out[i] = data[k] + (data[(k + 1) % n] - data[k]) * (at - k)
-      at += value(speed, i)
+      at += value(speed, i) * step
     }
     return { a, b: a + end, ch: [end < out.length ? out.subarray(0, end) : out] }
   }
@@ -255,6 +256,7 @@ class Filter extends Node {
         lowpass: () => [(1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al],
         highpass: () => [(1 + c) / 2, -1 - c, (1 + c) / 2, 1 + al, -2 * c, 1 - al],
         bandpass: () => [al, 0, -al, 1 + al, -2 * c, 1 - al],
+        allpass: () => [1 - al, -2 * c, 1 + al, 1 + al, -2 * c, 1 - al],
         peaking: () => [1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A],
         highshelf: () => [
           A * (A + 1 + (A - 1) * c + r),
@@ -417,6 +419,14 @@ export function fft(re, im) {
   }
 }
 class Convolver extends Node {
+  set buffer(b) {
+    // As browsers do.
+    if (b.sampleRate !== this.context.sampleRate) throw Error('The rate of the echo is wrong.')
+    this.answer = b
+  }
+  get buffer() {
+    return this.answer
+  }
   make() {
     const s = this.input()
     if (!s) return null
@@ -451,7 +461,7 @@ class Convolver extends Node {
         ch[1][at + k] -= im[k] / n
       }
     }
-    return { a: s.a, b: s.a + size, ch }
+    return { a: s.a, b: s.a + size, ch: walls[1] ? ch : [ch[0]] }
   }
 }
 
@@ -471,6 +481,7 @@ export class TestContext {
     return {
       data,
       length,
+      sampleRate,
       duration: length / sampleRate,
       getChannelData: k => data[k],
       copyToChannel: (x, k) => data[k].set(x),

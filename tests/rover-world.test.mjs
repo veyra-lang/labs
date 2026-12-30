@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { existsSync, statSync } from 'node:fs'
 import test from 'node:test'
-import { birdShape, parkedShape, personShape, places } from '../web/rover-pack/crowd.mjs'
+import { birdShape, parkedShape, places } from '../web/rover-pack/crowd.mjs'
 import { bagShape, kefirShape } from '../web/rover-pack/goods.mjs'
 import { ferry } from '../web/rover-pack/motion.mjs'
+import { WEAR, dogShape, dressed, personShape } from '../web/rover-pack/people.mjs'
+import { dress } from '../web/rover-pack/walls.mjs'
 import { layout } from '../web/rover-pack/race.mjs'
 import { bends } from '../web/rover-pack/signs.mjs'
 import { ICE, SNOW, STONE, WINTER, WOOD, winter } from '../web/rover-pack/winter.mjs'
@@ -178,15 +180,51 @@ test('a cable car goes there and back, rests at both ends and never jumps', () =
   assert.equal(ferry(17, 34, 0.12), ferry(17.5, 34, 0.12))
 })
 
-test('a person and a bird are small shapes', () => {
-  for (const winter of [true, false]) {
-    const fine = personShape(engine, true, winter).index.array.length / 3
-    const coarse = personShape(engine, false, winter).index.array.length / 3
-    assert.ok(fine < 600 && coarse < 360, `${fine} and ${coarse} triangles`)
-    const at = personShape(engine, true, winter).attributes.position.array
-    const y = at.filter((_, k) => k % 3 === 1)
-    assert.ok(Math.min(...y) >= 0 && Math.max(...y) < 1.9)
+test('people wear one kind of hair, one hat at most, and hold what their pose needs', () => {
+  let state = 9
+  const roll = () => (state = (state * 16807) % 2147483647) / 2147483647
+  const seen = new Set()
+  for (let k = 0; k < 600; k++) {
+    const { look, style, dyeA, dyeB } = dressed(roll, k % 6, { child: k % 7 === 0 })
+    const on = part => Math.floor(style[0] / 2 ** (part - 8)) % 2
+    assert.equal(on(WEAR.short) + on(WEAR.long), 1)
+    assert.ok(on(WEAR.beanie) + on(WEAR.cap) < 2)
+    assert.equal(on(WEAR.phone), style[1] === 2 ? 1 : 0)
+    assert.equal(on(WEAR.cup), style[1] === 3 ? 1 : 0)
+    assert.ok(look[2] > 0.55 && look[2] < 1.15)
+    for (const c of [...dyeA, ...dyeB]) assert.ok(Number.isInteger(c) && c >= 0 && c < 2 ** 24)
+    seen.add([...style.slice(0, 3), ...dyeA, ...dyeB].join())
   }
+  assert.ok(seen.size > 560, 'people are different')
+})
+
+test('a wall without a front has windows inside its edges, and no two are the same', () => {
+  let state = 5
+  const roll = () => (state = (state * 16807) % 2147483647) / 2147483647
+  const wall = () => {
+    const points = []
+    const batch = { quad: (a, b, c, d) => points.push(a, b, c, d) }
+    dress(batch, (a, y, out) => [a, y, out], { wide: 7, high: 6.4, roll, warm: 1, door: true })
+    return points
+  }
+  const [one, two] = [wall(), wall()]
+  for (const p of one) assert.ok(Math.abs(p[0]) <= 3.56 && p[1] > -0.5 && p[1] < 6.5 && p[2] < 0.8)
+  assert.ok(one.length / 2 < 620, `${one.length / 2} triangles`)
+  assert.notDeepEqual(one, two)
+})
+
+test('a person and a bird are small shapes', () => {
+  const count = shape => shape.index.array.length / 3
+  for (const [level, most] of [
+    [0, 1550],
+    [1, 1950],
+    [2, 2500],
+  ]) {
+    assert.ok(count(personShape(engine, level)) < most, `level ${level}`)
+    assert.ok(count(dogShape(engine, level)) < 500)
+  }
+  const y = personShape(engine, 2).attributes.position.array.filter((_, k) => k % 3 === 1)
+  assert.ok(Math.min(...y) >= 0 && Math.max(...y) < 1.9)
   assert.ok(birdShape(engine).index.array.length / 3 < 110)
   assert.ok(parkedShape(engine).index.array.length / 3 < 900)
 })

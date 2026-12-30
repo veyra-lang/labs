@@ -23,7 +23,9 @@ const flat = (y, z) => [y, z]
 //   shell   the painted walls and the lid, for pictures and liveries
 //   hinge   where the lid turns: [y, z]
 //   cargo   the parcel inside
-//   view    how much farther back and higher the camera stands
+//   neck    (a head that turns) the depth of the axis it turns around
+//   track   (a kind on belts) the wheels that the belt runs around
+//   seat    where the camera on the roof is: [depth, height]
 const make = m => ({
   floor: m.hull.y0 - 0.06,
   leg: { y: m.hull.y0 + 0.05 },
@@ -33,7 +35,7 @@ const make = m => ({
     y0: m.hull.y0 + (m.hull.y1 - m.hull.y0) * 0.24,
     y1: m.hull.y0 + (m.hull.y1 - m.hull.y0) * 0.86,
   },
-  view: { back: 1, up: 0 },
+  seat: [0.36, 0.795],
   hinge: [m.hull.y1 + 0.006, m.hull.z0 + 0.03],
   cargo: {
     z: (m.hull.z0 + m.hull.z1) / 2,
@@ -91,6 +93,7 @@ const BODIES = {
     axles: [-0.25, 0, 0.25],
     wheel: wheel(0.234, 0.092),
     mast: { y: 0.468, z: 0.215, r: 0.085 },
+    seat: [0.1, 0.63],
     brake: { y0: 0.398, y1: 0.424, w: 0.14 },
     number: { z0: -0.08, z1: 0.16, y0: 0.255, y1: 0.37 },
     pennant: [0, 0.655, 0.19],
@@ -108,9 +111,10 @@ const BODIES = {
     axles: [-0.248, 0, 0.248],
     wheel: wheel(0.236, 0.095),
     mast: { y: 0.63, z: 0.175, r: 0.07 },
+    seat: [0.075, 0.7],
     brake: { y0: 0.42, y1: 0.446, w: 0.13 },
     number: { z0: -0.08, z1: 0.16, y0: 0.265, y1: 0.39 },
-    pennant: [-0.2415, 0.42, 0.21],
+    pennant: [-0.2415, 0.4, 0.07],
     lamps: [0.112, 0.33, -0.36, 0.019],
     hinge: [0.416, -0.32],
     cargo: { z: -0.1, w: 0.26, l: 0.3, y0: 0.2, y1: 0.4 },
@@ -126,10 +130,10 @@ const BODIES = {
     wheel: wheel(0.236, 0.1),
     mast: { y: 0.439, z: -0.35, r: 0 },
     brake: { y0: 0.409, y1: 0.435, w: 0.13 },
-    pennant: [-0.2425, 0.37, 0.2],
+    pennant: [0.2425, 0.365, 0.07],
     lamps: [0.085, 0.33, -0.36, 0.0205],
     hinge: [0.445, -0.33],
-    shell: { x: 0.23, y: [0.246, 0.51], z: [-0.355, 0.352] },
+    shell: { x: 0.23, y: [0.246, 0.445], z: [-0.355, 0.352] },
   },
   picnic: {
     hull: { w: 0.234, y0: 0.212, y1: 0.588, z0: -0.345, z1: 0.345 },
@@ -177,7 +181,7 @@ const BODIES = {
     hinge: [0.58, -0.305],
     cargo: { z: -0.1, w: 0.25, l: 0.31, y0: 0.33, y1: 0.55 },
     shell: { x: 0.2125, y: [0.266, 0.6], z: [-0.33, 0.322] },
-    view: { back: 1.02, up: 0.06 },
+    seat: [0.085, 0.76],
   },
   cupid: {
     hull: { w: 0.2205, y0: 0.177, y1: 0.51, z0: -0.348, z1: 0.328 },
@@ -195,18 +199,43 @@ const BODIES = {
     hinge: [0.518, -0.112],
     cargo: { z: 0.1, w: 0.27, l: 0.3, y0: 0.27, y1: 0.5 },
   },
+  goose: {
+    hull: { w: 0.198, y0: 0.215, y1: 0.556, z0: -0.297, z1: 0.291 },
+    rear: { z: 0.294, y0: 0.23, y1: 0.485, w: 0.13 },
+    nose: { z: -0.292, y0: 0.22, y1: 0.29, w: 0.12 },
+    lid: { z0: -0.055, z1: 0.24, y: 0.6035, w: 0.13 },
+    floor: 0.108,
+    axles: [-0.2, 0, 0.2],
+    wheel: wheel(0.237, 0.07, 0.036),
+    leg: { y: 0.16 },
+    mast: { y: 0.6, z: -0.19, r: 0.066 },
+    brake: { y0: 0.498, y1: 0.526, w: 0.12 },
+    pennant: [-0.214, 0.47, -0.05],
+    lamps: [0.085, 0.285, -0.306, 0.018],
+    hinge: [0.562, -0.062],
+    cargo: { z: 0.12, w: 0.24, l: 0.24, y0: 0.3, y1: 0.53 },
+    neck: -0.19,
+    // The line of the belts: [z, y, radius] of the wheels it runs around.
+    track: [
+      [0.2, 0.07, 0.062],
+      [0, 0.07, 0.062],
+      [-0.2, 0.07, 0.062],
+      [-0.212, 0.212, 0.046],
+    ],
+  },
 }
 
 // How a kind drives. mass in kg without parts, heavy = height of the centre of
 // mass, agile = factor on the turning speed, travel = factor on the springs.
 const DRIVE = {
   courier: { mass: 27.1, heavy: 0.205, agile: 1, travel: 1 },
-  rookie: { mass: 25.5, heavy: 0.175, agile: 1, travel: 0.95 },
+  rookie: { mass: 26.3, heavy: 0.185, agile: 1, travel: 0.95 },
   loaf: { mass: 26.5, heavy: 0.2, agile: 1, travel: 1 },
-  pebble: { mass: 25, heavy: 0.185, agile: 1.02, travel: 0.95 },
+  pebble: { mass: 26, heavy: 0.195, agile: 1.02, travel: 0.95 },
   cupid: { mass: 24.5, heavy: 0.23, agile: 1.05, travel: 1 },
+  goose: { mass: 25, heavy: 0.2, agile: 1.05, travel: 1.05 },
   picnic: { mass: 25.5, heavy: 0.225, agile: 1.02, travel: 1.05 },
-  pip: { mass: 22.5, heavy: 0.215, agile: 1.08, travel: 1 },
+  pip: { mass: 23, heavy: 0.22, agile: 1.08, travel: 1 },
   barrow: { mass: 26.5, heavy: 0.22, agile: 1.02, travel: 1.15 },
 }
 
@@ -218,6 +247,7 @@ const WORDS = {
   picnic: ['Picnic', 'A tall cooler on four thin wheels. Leans in corners, easy to steer.'],
   pip: ['Pip', 'A box with a screen for a face on the wheels of a model truck. Turns on a coin.'],
   barrow: ['Barrow', 'A tub with two eyes on four big wheels. Rolls over bumps.'],
+  goose: ['Goose', 'Rubber tracks and a head on a neck that looks where it steers.'],
   cupid: ['Cupid', 'All face, and it likes everybody. Light and quick to turn.'],
 }
 
@@ -318,6 +348,7 @@ const SUITS = {
   pip: [2, 4],
   barrow: [3, 0],
   cupid: [1, 5],
+  goose: [4, 0],
 }
 
 /** The livery that a new rover of a kind comes in. */

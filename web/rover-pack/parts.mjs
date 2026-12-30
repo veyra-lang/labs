@@ -6,6 +6,7 @@ import { air } from './air.mjs'
 import { blaze } from './blaze.mjs'
 import { exhaust } from './exhaust.mjs'
 import { TRAILS } from './driver.mjs'
+import { veil } from './veil.mjs'
 
 // The second colour of each livery, for the edges of wings and plates.
 const ACCENT = [
@@ -47,6 +48,7 @@ export function buildOf(loadout = {}) {
 export function parts(host, pack) {
   const { T } = host
   const { Data } = host.parts3d
+  veil(host, pack)
   let kits = []
   let frame = 0
   const byRoot = new WeakMap()
@@ -236,12 +238,15 @@ export function parts(host, pack) {
       rev: null,
       wake: 0,
       much: 1, // how many particles this machine can carry, 0.5..1
+      left: 1, // how much of the rover one sees, 0..1
       wind: null,
       eye: null,
       level: 0,
     }
     let rev = null
     let test = false
+    // Rivals dissolve when they stand between the camera and your rover.
+    const cover = hero ? null : pack.veil.over(root, material)
     kit.rev = v => (rev = v || null)
     kit.burn = on => (test = on)
     Object.defineProperty(kit, 'live', {
@@ -299,7 +304,9 @@ export function parts(host, pack) {
       now.air = dt && root.visible && !pack.perf?.hidden ? sky : null
       now.near = far < 12
       now.index = kit.seat
-      now.much = pack.perf?.level ?? 1
+      const left = cover && sky ? cover.step(kit.seat) : 1
+      now.left = left
+      now.much = (pack.perf?.level ?? 1) * left
       now.rev = rev
       now.wake = clip(Math.abs(car.speed || 0) / 9)
       now.wind = wind
@@ -324,6 +331,7 @@ export function parts(host, pack) {
       u.flare.value.set(c[0], c[1], c[2], flare)
     }
     kit.dispose = () => {
+      cover?.dispose()
       dispose()
       fire.dispose()
       kits = kits.filter(k => k !== kit)

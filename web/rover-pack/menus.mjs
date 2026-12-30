@@ -34,6 +34,7 @@ import { esc } from './hud.mjs'
 import { pages, REACTIONS } from './pages.mjs'
 import { rooms } from './rooms.mjs'
 import { clock, timed } from './splits.mjs'
+import { TIRES } from './upgrades.mjs'
 
 const NAME = /^[\p{L}\p{M}\p{N}_. '’-]{1,16}$/u
 const ITEMS = { cells: true, nuts: true }
@@ -601,7 +602,7 @@ export function menus(host, pack) {
     const code =
       mode === 'code' && !seeking ? (new URLSearchParams(location.search).get('room') ?? '') : ''
     seeking = null
-    host.menu(page.online({ link: net.link }), 'online', shotOf(40))
+    host.menu(page.online({ link: net.link, first: net.first }), 'online', shotOf(40))
     if (code) $('#ticket').value = code.toUpperCase()
     if (net.can('friends'))
       net.ask('friends', []).then(friends => {
@@ -611,14 +612,16 @@ export function menus(host, pack) {
   }
   screens.online = () => pack.lounge('hub')
   let last = []
-  function bots() {
-    seeking = null
+  let upcoming = null
+  /** The next race against bots. It is known before it starts: weather decides about tires. */
+  function deal() {
     // One race of four has the survival rule, on a circuit that suits it.
     const hard = Math.random() < 0.25 && list.some(c => CLOSING[c.id])
     const free = list.filter(c => !last.includes(c.id) && (!hard || CLOSING[c.id]))
     const next = pick(free.length ? free : list.filter(c => !hard || CLOSING[c.id]), Math.random)
     last = [...last, next.id].slice(-Math.min(12, list.length - 1))
-    pack.plans.bots = () => ({
+    return {
+      mode: 'bots',
       track: next.id,
       count: 6,
       laps: hard ? CLOSING[next.id] : Math.max(2, next.laps),
@@ -629,8 +632,40 @@ export function menus(host, pack) {
       items: ITEMS,
       sky: skyFor(next.region, Math.random),
       note: (hard ? RACES.survival.name + ' · ' : '') + 'Bots, no connection',
-    })
+    }
+  }
+  function bots() {
+    seeking = null
+    const plan = upcoming ?? deal()
+    upcoming = null
+    pack.plans.bots = () => plan
     later(() => host.start('bots'), 0)
+  }
+  /** What the page after a race against bots says about the next one. */
+  function ahead() {
+    upcoming ??= deal()
+    const track = host.circuit(upcoming.track)
+    const own = pack.garage?.own
+    return {
+      track,
+      laps: upcoming.laps,
+      rule: upcoming.rule,
+      sky: pack.weather?.of?.(upcoming, track)?.text,
+      tires: TIRES.filter(t => own?.tires?.includes(t.id)),
+      tire: own?.build?.tire,
+    }
+  }
+  acts.tire = id => {
+    const { own } = pack.garage
+    if (!own.tires.includes(id)) return
+    own.build.tire = id
+    pack.garage.keep()
+    host.jingle('fit')
+    for (const node of ui.querySelectorAll('.up-next [data-act]')) {
+      const on = node.dataset.act === 'tire:' + id
+      node.classList.toggle('on', on)
+      node.setAttribute('aria-pressed', on)
+    }
   }
   async function seek(kind, options = {}) {
     if (net.link === 'off') {
@@ -687,10 +722,9 @@ export function menus(host, pack) {
   pack.lobby = state => {
     const room = net.room(state)
     if (room && seeking) seeking.met = true
-    const talk = net.can('turbo') || !!pack.net?.react
     if (host.screen() === 'lobby' && room && patch(room)) return
     host.menu(
-      page.lobby(room, { reactions: talk && !!room, circuits: net.circuits }),
+      page.lobby(room, { reactions: net.can('reactions') && !!room, circuits: net.circuits }),
       'lobby',
       shotOf(room?.track ?? 40),
     )
@@ -840,6 +874,12 @@ export function menus(host, pack) {
   // ---- reactions, results of a room ----
   acts.react = k => void pack.net?.react?.(+k)
   pack.menus.hear = event => {
+    // Nobody came and the server did not start: race bots instead of waiting on.
+    if (event?.type === 'late') {
+      if (seeking?.kind === 'queue') return bots()
+      host.notice('This race did not start.')
+      return screens.online()
+    }
     if (event?.type === 'react') {
       const race = host.race()
       const who =
@@ -874,12 +914,29 @@ export function menus(host, pack) {
   pack.net?.on?.(pack.menus.hear)
 
   // ---- results ----
-  pack.result = race =>
+  /** A list of results that is longer than the screen fades out where it goes on. */
+  function edge() {
+    const node = $('.outcome')
+    if (!node) return
+    const mark = () =>
+      node.classList.toggle('more', node.scrollHeight - node.scrollTop - node.clientHeight > 3)
+    node.onscroll = mark
+    mark()
+  }
+  addEventListener('resize', () => later(edge))
+  pack.result = race => {
+    later(edge)
+    return outcome(race)
+  }
+  const outcome = race =>
     race.mode === 'test'
       ? null
       : race.plan?.marks
         ? page.lap(race, race.plan.course)
-        : page.race(race, { reactions: !!race.net && !!pack.net?.react })
+        : page.race(race, {
+            reactions: !!race.net && net.can('reactions'),
+            next: race.mode === 'bots' && !race.watch ? ahead() : null,
+          })
 
   // ---- commands ----
   Object.assign(acts, {

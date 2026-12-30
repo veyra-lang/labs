@@ -442,7 +442,18 @@ function shell(T, mesh, fine, more) {
         D[2] += h.nz * deep
         continue
       }
-      const q = (lx * lx + ly * ly + lz * lz + along * along * 0.3) / (h.wide * h.wide)
+      const flat = lx * lx + ly * ly + lz * lz
+      if (h.crush) {
+        // A hard blow pushes the whole end in, most where it hit, least far behind.
+        const f = (1 - flat / 0.17) * (1 - Math.abs(along) / 0.26)
+        if (flat < 0.17 && f > 0) {
+          const deep = h.crush * f * (1 + 0.35 * noise(x * 5, y * 5 + 11, z * 5))
+          D[0] += h.nx * deep
+          D[1] += h.ny * deep
+          D[2] += h.nz * deep
+        }
+      }
+      const q = (flat + along * along * 0.3) / (h.wide * h.wide)
       if (q > 1) continue
       // Sheet metal folds: a rim with corners, a flat floor, creases across it.
       const n1 = noise(x * 9 + 7, y * 9, z * 9)
@@ -458,7 +469,7 @@ function shell(T, mesh, fine, more) {
       out.crease = Math.max(out.crease, f * h.t * clamp(fold))
     }
     const l = Math.hypot(D[0], D[1], D[2])
-    if (l > 0.075) for (let c = 0; c < 3; c++) D[c] *= 0.075 / l
+    if (l > 0.105) for (let c = 0; c < 3; c++) D[c] *= 0.105 / l
   }
   /** Where the blow meets the skin of this body. */
   function land(hit) {
@@ -500,6 +511,7 @@ function shell(T, mesh, fine, more) {
     // Even a small mark can be seen from the camera behind the rover.
     const show = Math.sqrt(t)
     const wide = kind ? 0.034 + 0.05 * show : 0.07 + 0.155 * show
+    const crush = kind ? 0 : 0.07 * clamp((t - 0.35) * 1.6) * Math.min(1, Math.abs(nz / l) * 1.2)
     const hit = land({
       x: s[o],
       // Walls touch the sill between the wheels. The paint above it shows the mark.
@@ -513,7 +525,8 @@ function shell(T, mesh, fine, more) {
       wide,
       long: 0.13 + 0.25 * show,
       deep: 0.008 + 0.066 * (0.5 * t + 0.5 * show),
-      far: kind ? 0.38 : wide * 1.9,
+      crush,
+      far: kind ? 0.38 : Math.max(wide * 1.9, crush ? 0.45 : 0),
       // Where and how finely the skin is cut for it.
       wx: kind ? 0.11 : wide * 1.25,
       wy: kind ? wide : wide * 1.25,
@@ -654,6 +667,9 @@ function shell(T, mesh, fine, more) {
   }
 }
 
+/** How far a part leans that is nearly off, 0..1. The first hard hit already shows. */
+const loose = s => (s > 0.05 ? Math.sqrt(clamp((s - 0.05) * 1.05)) : 0)
+
 const LID = 'Hinged cover and number plate'
 const BODY = 'Chassis, optics and cargo tub'
 const MAST = 'Flexible mast'
@@ -784,14 +800,15 @@ export function dents(
   }
 
   /** Which way the strongest blows went: bent parts lean there. */
+  /** Loose parts lean towards the blow: the rover stopped, they went on. */
   function side() {
     lean.set(0, 0, 0)
     if (marks)
       for (let k = 0; k < marks.many; k++) {
         const o = marks.at + k * marks.size
         const w = marks.state[o + 6] * (marks.state[o + 7] ? 0.2 : 1)
-        lean.x += marks.state[o + 3] * w
-        lean.z += marks.state[o + 5] * w
+        lean.x -= marks.state[o + 3] * w
+        lean.z -= marks.state[o + 5] * w
       }
     if (lean.lengthSq() < 1e-6) lean.set(0.4, 0, 1)
     lean.normalize()
@@ -811,7 +828,7 @@ export function dents(
     const off = k => stress(k) >= 1 || gone.includes(PIECES[k])
     // 2 = it was gone before the race. A lid lost in the race flies by itself.
     if (lid && stress(0) >= 2) lid.visible = false
-    const ajar = stress(0) < 1 ? clamp((stress(0) - 0.25) * 1.4, 0, 1) : 0
+    const ajar = stress(0) < 1 ? loose(stress(0)) : 0
     if (lid && ajar > 0) {
       // A lid that nearly came off sits crooked, one side up. Seen from behind.
       side()
@@ -829,7 +846,7 @@ export function dents(
         if (!away.has('pennant')) mast.visible = false
       } else {
         mast.visible = true
-        const bend = clamp((stress(1) - 0.12) * 1.25, 0, 1)
+        const bend = loose(stress(1))
         if (bend > 0) {
           side()
           Q.setFromAxisAngle(axis, bend * 1.05)
@@ -838,7 +855,7 @@ export function dents(
       }
     }
     if (!off(2)) {
-      const bend = clamp((stress(2) - 0.12) * 1.2, 0, 1)
+      const bend = loose(stress(2))
       if (bend > 0) {
         const p = split('lidar')
         side()
@@ -869,6 +886,7 @@ export function dents(
   // ---- repair in the garage ----
   let healing = -1
   let then = 0
+  let still = 0 // how much a loose part still leans
   function heal() {
     const now = performance.now() / 1000
     healing = Math.min(1, healing + Math.min(0.05, now - then) / 0.6)
@@ -876,6 +894,7 @@ export function dents(
     // Quick at first, then it settles, a little past straight and back.
     const f = 1 - healing
     for (const s of skins) s.ease(f * f * f * Math.cos(healing * 6))
+    still = f * f
     if (healing < 1) return
     healing = -1
     marks = whole
@@ -930,13 +949,15 @@ export function dents(
     wear(value) {
       const data = tidy(value)
       const lost = data?.lost ?? []
-      const how = k => (lost.includes(PIECES[k]) ? 2 : 0)
+      const how = k => (lost.includes(PIECES[k]) ? 2 : (data?.loose?.[k] ?? 0) / 100)
       return this.show(marksOf(data), how, lost)
     },
     /** The dents flatten in 0.6 s and everything is back in its place. */
     heal() {
       if (!marks || healing >= 0) return
-      stress = () => 0
+      const was = stress
+      stress = k => (was(k) < 1 ? was(k) * still : 0)
+      still = 1
       for (const s of SPARES) if (gone.includes(s.name)) strip(s, false)
       gone = []
       if (lid) lid.geometry.setDrawRange(0, lid.geometry.userData.all ?? Infinity)
@@ -954,6 +975,7 @@ export function dents(
       if (!away.has(name)) {
         away.add(name)
         scene.add(p.mesh)
+        p.mesh.userData.loose = true
         p.mesh.visible = true
         p.mesh.matrixAutoUpdate = false
         if (name === 'pennant') {

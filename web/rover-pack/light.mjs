@@ -2,7 +2,7 @@
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { COURIER } from './light/bake.mjs'
 import { stand, surface } from './light/stand.mjs'
-import { calmer, ground, lamps, skin } from './light/shade.mjs'
+import { calmer, ground, lamps, near, skin } from './light/shade.mjs'
 import { cone } from './light/cone.mjs'
 import { evening, wordsOf } from './light/day.mjs'
 import { glow } from './light/glow.mjs'

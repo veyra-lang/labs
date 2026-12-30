@@ -112,6 +112,15 @@ export function works(T, W, n) {
     const shore = theme === 'pier' || theme === 'market' ? 1 : theme === 'dock' ? 6.5 : 3 + rough
     if (coast) y = mix(y, sea - 1.15, smooth((distance - shore) / 4.6))
     else y = Math.max(y, cut ? y : sea + 0.12)
+    // Under a road that leans or curves up, and in a hole, the land keeps below all of it:
+    // the net of the land is about a metre wide, the strip beside the road hides the rest.
+    if (distance < 1.5) {
+      const d = side * (a.width + distance)
+      const lane = v => Math.max(-a.width, Math.min(a.width, v))
+      for (const s of [a.s - 1.1, a.s, a.s + 1.1])
+        for (const o of [0, 0.7, 1.4, 2.1])
+          y = Math.min(y, track.sample(s, lane(d - side * o)).y - 0.34)
+    }
     const out = Math.hypot(x - n.center.x, z - n.center.z)
     if (distance > 7) {
       const rim = smooth((out - n.radius * 0.9) / (n.radius * 0.1 + 14))
@@ -236,6 +245,22 @@ export function works(T, W, n) {
         8,
       )
     },
+    /** The tip of a rail or an island. */
+    nose(b, out) {
+      const c = middle(b)
+      const [w, high] = [b.hx * 2, b.y1 - b.y0]
+      out.box(c, w, high, w, b.yaw, ORANGE)
+      for (const y of [0.1, 0.34])
+        out.box(vec(c.x, b.y1 - y, c.z), w + 0.02, 0.11, w + 0.02, b.yaw, WHITE)
+      n.batch('light', c).box(
+        vec(c.x, b.y1 + 0.05, c.z),
+        w * 0.6,
+        0.09,
+        w * 0.6,
+        b.yaw,
+        tone(0xffb060, 2.4),
+      )
+    },
     '': () => {},
   }
 
@@ -296,6 +321,57 @@ export function works(T, W, n) {
           )
       }
     }
+  }
+
+  /** Steep land beside the road: stones at its foot, roots and tufts over its upper edge. */
+  function banks() {
+    const roll = n.rand
+    const earth =
+      theme === 'pit'
+        ? 0xb5603f
+        : region === 1
+          ? 0xc2a070
+          : snow
+            ? 0x9fb0c0
+            : region === 2
+              ? 0x7c7a6d
+              : 0x8a8069
+    const most = n.quality ? 90 : 36
+    let count = 0
+    for (const side of [-1, 1])
+      for (let s = 0.7; s < length && count < most; s += n.quality ? 1.5 : 3) {
+        const a = node(s)
+        if (a.deck || a.under || inside(cuts, s, 1)) continue
+        const spot = o => {
+          const d = side * (a.width + o)
+          const p = vec(a.x + Math.cos(a.yaw) * d, 0, a.z + Math.sin(a.yaw) * d)
+          p.y = n.height(p.x, p.z)
+          return p
+        }
+        // The foot is where it begins to rise, the edge where it is level again.
+        let foot = 0
+        let last = spot(0.7)
+        for (let o = 1.3; o < 6; o += 0.6) {
+          const p = spot(o)
+          const near = n.nearest(p.x, p.z)
+          if (near.distance < Math.min(0.9, o - 0.3)) break
+          const rise = (p.y - last.y) / 0.6
+          if (rise > 1 && !foot) {
+            foot = o - 0.6
+            const b = spot(foot + (roll() - 0.3) * 0.5)
+            W.rock(n, b, 0.28 + roll() * 0.4, 0.2 + roll() * 0.34, earth, snow)
+            count++
+          } else if (foot && rise < 0.55) {
+            if (o - foot > 1 && !snow && roll() < 0.8) {
+              const b = spot(o - 0.5 + (roll() - 0.5) * 0.5)
+              W.bush(n, b, 0.45 + roll() * 0.5, region === 1 ? 5 : roll() < 0.6 ? 4 : 3)
+              count++
+            }
+            break
+          }
+          last = p
+        }
+      }
   }
 
   /** The bridge where the road crosses itself: its sides, its bottom, the walls that carry it. */
@@ -809,6 +885,7 @@ export function works(T, W, n) {
         MOVERS[l.type]?.(l, l.s + l.length / 2)
       }
       if (track.decked) bridge()
+      banks()
       for (const p of pools) water(p)
       flood()
       n.root.add(root)

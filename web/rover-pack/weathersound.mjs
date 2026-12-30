@@ -6,14 +6,14 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 export function loudness(now) {
   const open = now.inside ? 0.28 : 1
   return {
-    rain: 0.2 * Math.sqrt(now.rain) * open,
+    rain: 0.27 * Math.sqrt(now.rain) * open,
     // A roof keeps the rain outside: a dull hush is left.
-    bright: now.inside ? 620 : 5200 + 3800 * now.rain,
+    bright: now.inside ? 620 : 2300 + 2400 * now.rain,
     lid: 0.13 * clamp(now.rain * 1.15) * (now.inside ? 0 : 1),
-    wind: 0.24 * now.gale ** 1.4 * (now.inside ? 0.5 : 1),
+    wind: 0.38 * now.gale ** 1.4 * (now.inside ? 0.5 : 1),
     pitch: 170 + 330 * now.gale,
-    howl: 0.05 * clamp((now.gale - 0.45) * 2) * (now.inside ? 1.5 : 1),
-    grains: 0.085 * Math.max(now.dust, now.snowfall * now.gale) * open,
+    howl: 0.075 * clamp((now.gale - 0.45) * 2) * (now.inside ? 1.5 : 1),
+    grains: 0.17 * Math.max(now.dust, now.snowfall * now.gale) * open,
   }
 }
 
@@ -93,7 +93,7 @@ export function voices(context, destination) {
     parts.lid = play(loop(context, 3.7, taps), 1, ['highpass', 380, 0.4])
     parts.wind = play(noise, 0.61, ['bandpass', 240, 0.9], ['lowpass', 900, 0.4])
     parts.howl = play(noise, 0.83, ['bandpass', 760, 14])
-    parts.grains = play(noise, 1.31, ['highpass', 3600, 0.5])
+    parts.grains = play(noise, 0.9, ['bandpass', 2600, 0.45])
   }
 
   /** A crack if it is near, then a long roll that comes in waves. */
@@ -106,9 +106,9 @@ export function voices(context, destination) {
     const low = context.createBiquadFilter()
     low.type = 'lowpass'
     low.Q.value = 0.6
-    low.frequency.setValueAtTime(130 + 1500 * near * near, t)
-    low.frequency.exponentialRampToValueAtTime(120 + 60 * near, t + 0.5 + 0.5 * near)
-    low.frequency.exponentialRampToValueAtTime(58, t + 4.5)
+    low.frequency.setValueAtTime(180 + 1500 * near * near, t)
+    low.frequency.exponentialRampToValueAtTime(150 + 60 * near, t + 0.5 + 0.5 * near)
+    low.frequency.exponentialRampToValueAtTime(90, t + 4.5)
     const gain = context.createGain()
     const top = 0.35 + 0.75 * near
     gain.gain.setValueAtTime(0.0001, t)

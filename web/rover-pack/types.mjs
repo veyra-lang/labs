@@ -2,6 +2,7 @@
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import * as kinds from './kinds.mjs'
 import { models } from './kinds/models.mjs'
+import { at as along, pieces } from './kinds/belt.mjs'
 import { addKind } from './paint/shell.mjs'
 
 export * from './kinds.mjs'
@@ -34,7 +35,9 @@ export function types(host, pack) {
     kindLight: {
       value: new T.V4((m.brake.y0 + m.brake.y1) / 2, m.rear.z - 0.02, m.brake.w - 0.01, 0),
     },
-    kindBody: { value: new T.V4(0, m.wheel.r + 0.002, m.arch.x > m.hull.w ? 1 : 0.35, 0) },
+    kindBody: {
+      value: new T.V4(0, m.wheel.r + 0.002, m.arch.x > m.hull.w ? 1 : 0.35, m.neck ?? 0),
+    },
     kindLook: { value: new T.V4(0, 0, 1, 0) },
   })
   const stock = () => ({
@@ -60,7 +63,9 @@ export function types(host, pack) {
     const turn = new T.Quat()
     const lay = new T.Quat()
     const [axis, across] = [new T.V3(0, 0, 1), new T.V3(1, 0, 0)]
-    const [spot, size] = [new T.V3(), new T.V3(1, 1, 1)]
+    // Inside a belt there is less room.
+    const round = m.track ? 0.82 : 1
+    const [spot, size] = [new T.V3(), new T.V3(round, 1, round)]
     function update(car) {
       for (let i = 0; i < n; i++) {
         const wheel = car.wheels?.[i]
@@ -114,6 +119,7 @@ export function types(host, pack) {
   function belts(root, detail, material, usual) {
     const kind = now ?? root.userData.kind
     if (root.userData.belts || !kind) return null
+    if (MOUNTS[kind].track) return (root.userData.track ??= tracks(root, kind, detail, material))
     const { wheel, axles } = MOUNTS[kind]
     const group = new T.Group()
     group.name = 'Independent linked tracks of a kind'
@@ -138,6 +144,47 @@ export function types(host, pack) {
       },
     }
   }
+
+  const LINKS = 52
+  /** The belts of a kind that always runs on them. */
+  function tracks(root, kind, detail, material) {
+    const { track, wheel, axles } = MOUNTS[kind]
+    const line = pieces(track)
+    const pitch = line.at(-1).end / LINKS
+    const mesh = new T.Instanced(make.link(detail, pitch), material, 2 * LINKS)
+    mesh.name = 'Packed rubber of two tracks'
+    mesh.castShadow = mesh.receiveShadow = true
+    root.add(mesh)
+    const last = axles.length - 1
+    const at = new T.Matrix()
+    const [x, y, z] = [new T.V3(1, 0, 0), new T.V3(), new T.V3()]
+    return {
+      links: LINKS,
+      belt: mesh,
+      update(car) {
+        for (const side of [0, 1]) {
+          const w = axle => car.wheels?.[side + 2 * axle]
+          const up = axle => (w(axle)?.travel ?? 0) + (w(axle)?.rest ?? 0)
+          const [front, back] = [up(0), up(last)]
+          const go = ((((w(1)?.spin ?? 0) * wheel.r) / pitch) % 1) + 1
+          for (let i = 0; i < LINKS; i++) {
+            const [pz, py, nz, ny] = along(line, ((i + go) % LINKS) * pitch)
+            const share = (pz - axles[0]) / (axles[last] - axles[0])
+            y.set(0, ny, nz)
+            z.set(0, -nz, ny)
+            at.makeBasis(x, y, z)
+            at.setPosition((side ? 1 : -1) * wheel.x, py + front + (back - front) * share, pz)
+            mesh.setMatrixAt(side * LINKS + i, at)
+          }
+        }
+        mesh.instanceMatrix.needsUpdate = true
+      },
+    }
+  }
+  const belted = pack.belted ?? (loadout => loadout.tires === 3)
+  pack.belted = loadout => !!MOUNTS[kindOf(loadout)].track || belted(loadout)
+
+  const kindAt = i => kindOf(host.race()?.players?.[i]?.loadout)
 
   let born = 0
   /** The last step of building a rover: everything that hangs on places of the body. */
@@ -210,6 +257,13 @@ export function types(host, pack) {
     ghost(loadout) {
       const chase = host.race()?.chase
       return chase ? { ...loadout, kind: kindOf(chase) } : loadout
+    },
+    /** Where the camera on the roof of rover `i` is: [depth, height]. */
+    seat: i => MOUNTS[kindAt(i)].seat,
+    /** Where the pennant of rover `i` begins: its lamp shines on the road. */
+    foot(i) {
+      const [x, y, z] = MOUNTS[kindAt(i)].pennant
+      return [x, y + 0.085, z]
     },
     get now() {
       return now

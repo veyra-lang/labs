@@ -42,6 +42,7 @@ export function blots(host, scene, yard) {
   const mesh = new T.Instanced(geometry, material, Math.max(1, most))
   mesh.name = 'Dark under things'
   mesh.frustumCulled = false
+  mesh.userData.loose = true // hidden with the things beside the results
   mesh.renderOrder = 1
   scene.add(mesh)
   const numbers = mesh.instanceMatrix

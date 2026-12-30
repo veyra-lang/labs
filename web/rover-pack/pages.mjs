@@ -1,6 +1,7 @@
 // The pages of the menus as HTML: home, online, circuits, one circuit, results,
 // player, achievements. They only show what they are given.
 import { earlier, nearest, progress, progressText, wall } from './achievements.mjs'
+import { how, what } from './advice.mjs'
 import {
   MEDALS,
   MEDAL_NAMES,
@@ -103,6 +104,11 @@ export function pages(host, pack) {
     `<div class="ghost-pick" role="group" aria-label="Ghost">${button('ghost:-1', icon('back'), 'step', `aria-label="Previous ghost" ${many ? '' : 'disabled'}`)}
     <span><small>Ghost</small><b>${esc(now?.name ?? '…')}</b><em>${now?.time ? time(now.time) : ''}</em></span>
     ${button('ghost:1', icon('arrow'), 'step', `aria-label="Next ghost" ${many ? '' : 'disabled'}`)}</div>`
+  /** How to drive a circuit, in one line. */
+  const advice = c => {
+    const text = how(c?.id, c?.hint)
+    return text && `<p class="advice">${esc(text)}</p>`
+  }
   /** A table of laps, or the own laps when the server has no tables. */
   const board = ({ rows, me, total, busy, why }, now) => {
     if (busy) return '<p class="quiet">Loading…</p>'
@@ -113,7 +119,7 @@ export function pages(host, pack) {
       const mine = me && r.id === me.id
       return `<li class="${mine ? 'mine' : ''}">${button(
         'rival:' + k,
-        `<b>${r.rank}</b><i ${paint(r.skin)}></i><strong>${esc(r.name)}${rover(r.kind)}</strong><small>${!first ? since(r.when, now) : r.rank > 1 ? '+' + (r.time - first).toFixed(3) : ''}</small><em>${time(r.time)}</em>`,
+        `<b>${r.rank}</b><i ${paint(r.skin)}></i><strong>${esc(r.name)}${rover(r.kind)}</strong><small ${first ? '' : 'class="ago"'}>${!first ? since(r.when, now) : r.rank > 1 ? '+' + (r.time - first).toFixed(3) : ''}</small><em>${time(r.time)}</em>`,
         'row-line',
         `aria-label="${esc(r.name)}, place ${r.rank}, ${time(r.time)}"`,
       )}</li>`
@@ -170,11 +176,11 @@ export function pages(host, pack) {
       <div>${main('name-save', 'Save')}${button('name-skip', 'Skip')}</div></div>`
     },
 
-    online({ link }) {
+    online({ link, first }) {
       const off = link === 'off'
       return `${top('home', 'Back')}<div class="lounge">
         <h1 class="title">Online</h1>
-        <button class="door acid" data-act="find" data-first><b>${off ? 'Race bots' : 'Find a race'}</b><small>${off ? 'No connection' : '6 rovers'}</small>${icon('arrow')}</button>
+        <button class="door acid" data-act="find" data-first><b>${off ? 'Race bots' : 'Find a race'}</b><small>${off ? 'No connection' : first ? '6 rovers, classic rules' : '6 rovers'}</small>${icon('arrow')}</button>
         <h2 class="subhead">With friends</h2>
         <div class="friends-row"><input id="ticket" maxlength="5" placeholder="Code" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" ${off ? 'disabled' : ''}>${button('join', 'Join', 'tab', off ? 'disabled' : '')}${button('create', icon('plus') + 'Create room', 'tab', off ? 'disabled' : '')}</div>
         <input type="hidden" id="call-sign" value="${esc(host.profile().name)}">
@@ -254,7 +260,7 @@ export function pages(host, pack) {
         <div class="tiles">${here
           .map(
             c =>
-              `<button class="tile" data-act="track:${c.id}" ${c === first ? 'data-first' : ''} data-track="${c.id}"><img src="${host.asset(host.shot(c.id))}" alt="" loading="lazy" decoding="async"><i class="line"></i><b><small>${two(c.id + 1)}</small>${esc(c.name)}</b><span>${medal(byWorth(p.tops[c.id]))}<em>${p.laps[c.id] ? time(p.laps[c.id]) : 'No lap'}</em></span></button>`,
+              `<button class="tile" data-act="track:${c.id}" ${c === first ? 'data-first' : ''} data-track="${c.id}"><img src="${host.asset(host.shot(c.id))}" alt="" loading="lazy" decoding="async"><i class="line"></i><b><small>${two(c.id + 1)}</small>${esc(c.name)}</b><q>${what(c.id)}</q><span>${medal(byWorth(p.tops[c.id]))}<em>${p.laps[c.id] ? time(p.laps[c.id]) : 'No lap'}</em></span></button>`,
           )
           .join('')}</div></div>`
     },
@@ -273,7 +279,7 @@ export function pages(host, pack) {
       return `${top('circuits', day ? 'Time attack' : islands[track.region])}<div class="course-page ${day ? 'of-day' : ''}">
         <section class="lead">${day ? '<p class="kicker">Daily challenge</p>' : ''}<h1 class="title">${esc(c.name)}</h1>
           ${day ? `<p class="terms"><b>${ruleOf(course.rule).name}</b><b>${esc(course.rover)}</b></p>` : ''}
-          <p class="facts">${fact}</p>
+          ${advice(c)}<p class="facts">${fact}</p>
           <div class="course-map">${host.map(track)}</div>
           ${day ? '' : `<p class="nuts-had" aria-label="Kefir: ${[0, 1, 2].filter(k => (nuts >> k) & 1).length} of 3">${[0, 1, 2].map(k => `<i class="${(nuts >> k) & 1 ? 'had' : ''}">${bottleIcon}</i>`).join('')}</p>`}</section>
         <section class="target"><h2 class="subhead">${course.field ? 'Your best win' : 'Your best'}</h2><strong class="big-time ${best ? '' : 'none'}">${best ? time(best) : course.field ? 'No win' : 'No lap'}</strong><div id="ladder">${course.field ? steps(day) : ladder(course.reference, best, day)}</div>${day ? days(day, streak) : ''}</section>
@@ -294,6 +300,20 @@ export function pages(host, pack) {
         )}`
     },
 
+    /** The next race against bots, and the tires for it. */
+    next({ track, laps, rule, sky, tires, tire }) {
+      const words = [
+        plural(laps, 'lap'),
+        ...(RACES[rule] ? [RACES[rule].name] : []),
+        ...(sky ? [sky] : []),
+      ]
+      return `<section class="up-next"><h2 class="subhead">Next</h2><b>${esc(track.name)}</b><p>${esc(words.join(' · '))}</p>${
+        tires.length > 1
+          ? `<div role="group" aria-label="Tires">${tires.map(t => button('tire:' + t.id, esc(t.name), 'tab' + (t.id === tire ? ' on' : ''), `aria-pressed="${t.id === tire}"`)).join('')}</div>`
+          : ''
+      }</section>`
+    },
+
     /** The end of a lap in Time attack. */
     lap(race, course) {
       const { run, settled, reward, splits = [], chase, plan } = race
@@ -305,12 +325,14 @@ export function pages(host, pack) {
       const best = Math.min(t || Infinity, before || Infinity)
       const next = [...MEDALS].reverse().find(m => best > at[m])
       const against = chase?.time ? t - chase.time : before ? t - before : null
+      let lost = 0 // seconds, in the worst part of the lap
       const sectors = t
         ? [...splits, t].map((s, k, all) => {
             const theirs =
               chase?.splits?.length === splits.length ? [...chase.splits, chase.time] : null
             const own = s - (all[k - 1] ?? 0)
             const gap = theirs ? own - (theirs[k] - (theirs[k - 1] ?? 0)) : null
+            lost = Math.max(lost, gap)
             return `<li class="${gap === null ? '' : side(gap)}"><small>${k + 1}</small><b>${own.toFixed(2)}</b>${gap === null ? '' : `<em>${signed(gap, 2)}</em>`}</li>`
           })
         : []
@@ -320,6 +342,7 @@ export function pages(host, pack) {
         ${entry?.best && !entry.medal ? '<p class="stamp">New best</p>' : ''}
         ${entry?.medal ? `<p class="stamp medal-won">${medal(entry.medal)}${MEDAL_NAMES[entry.medal]} medal</p>` : ''}
         ${sectors.length ? `<ol class="sectors">${sectors.join('')}</ol>` : ''}
+        ${lost >= 0.5 ? advice(list[race.track.id]) : ''}
         ${next && t ? `<p class="next-medal">${medal(next)}<span>${MEDAL_NAMES[next]}</span><b>${time(at[next])}</b><em>${signed(at[next] - best)}</em></p>` : ''}
         <p id="rank" class="rank-line">${race.rank ?? ''}</p>
         <div class="gains">${levelLine(settled)}${reward?.credits ? `<span class="prize">+${reward.credits} CR</span>` : ''}</div>
@@ -329,7 +352,7 @@ export function pages(host, pack) {
     },
 
     /** The end of a race with others. */
-    race(race, { reactions }) {
+    race(race, { reactions, next }) {
       const { run, settled, reward, results, players, me } = race
       const mine = results.find(r => r.index === me)
       const first = results.find(r => r.finished)
@@ -350,8 +373,8 @@ export function pages(host, pack) {
         ${course ? `<p id="rank" class="rank-line">${race.rank ?? ''}</p>` : ''}
         <p id="rating" class="rank-line">${rating ? page.rating(rating) : ''}</p>
         <div class="gains">${run ? levelLine(settled) : ''}${reward?.credits ? `<span class="prize">+${reward.credits} CR</span>` : ''}</div>
-        ${fresh(settled?.stickers)}</div>
-        ${foot(button('leave', course ? 'Challenge' : 'Leave') + button('replay', 'Replay') + (first && results.filter(r => r.finished).length > 1 ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch ? '' : course ? main('restart', icon('rematch') + 'Again') : main(race.net ? 'rematch' : 'next-race', 'Next race'))}`
+        ${fresh(settled?.stickers)}</div>${next ? page.next(next) : ''}
+        ${foot(button('leave', course ? 'Challenge' : 'Leave') + button('replay', 'Replay') + (first && results.filter(r => r.finished).length > 1 ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch ? '' : course ? button('restart', icon('rematch') + 'Again', 'action', 'data-first') : main(race.net ? 'rematch' : 'next-race', 'Next race'))}`
     },
     rating: ({ before, after }) =>
       `Rating <b>${after}</b> <em class="${after < before ? 'behind' : 'ahead'}">${after < before ? '−' : '+'}${Math.abs(after - before)}</em>`,

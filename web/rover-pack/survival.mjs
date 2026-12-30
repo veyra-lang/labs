@@ -20,6 +20,7 @@ import { carried, drones, GONE } from './survival/drone.mjs'
 import { noise } from './survival/noise.mjs'
 import { survival as rule } from './survival/rule.mjs'
 
+const NOBODY = []
 const FAR = 4000 // metres: out of every picture, off the map, too far to hear
 
 export function survival(host, pack) {
@@ -32,8 +33,9 @@ export function survival(host, pack) {
   /** Called before turbo and goods are put around a race. */
   pack.ruled = (race, track, plan, laps) =>
     plan.rule === 'survival' ? rule(race, track, { laps }) : race
-  /** Does this race end by its rule? */
-  pack.over = race => !!race.over
+  /** Does this race end now? By its rule, or because the player has seen enough. */
+  pack.over = race => !!race.over || enough
+  let enough = false
   /** The results know on which lap a rover was out. */
   pack.rank = (race, rows) => {
     const now = race.survival
@@ -42,24 +44,19 @@ export function survival(host, pack) {
   }
   /** Whose results these are: who is out may have watched somebody else to the end. */
   pack.self = (race, me) => {
-    document.documentElement.classList.remove('hurry')
     const now = ruleOf(race)
     if (now) pack.rank({ survival: now }, race.results)
     return race.self ?? me
   }
-  /** Drive a race: a bit further for each picture, or to its end at once. */
-  pack.hurry = (race, drive, dt) => {
-    if (!race.hurry) return drive(dt)
-    const start = performance.now()
-    while (performance.now() - start < 12) if (drive(0.1)) return true
-    return false
-  }
-
   const begin = pack.begin
   pack.begin = race => {
     const now = ruleOf(race)
     // Fewer rovers need fewer laps.
     if (now) race.laps = now.laps
+    enough = false
+    race.self = undefined
+    // The same race again on the stage that stands.
+    if (view && now && view.stage.track === race.track) view.now = now
     return begin(race)
   }
 
@@ -96,18 +93,21 @@ export function survival(host, pack) {
   /** Rovers that are out leave the picture before the others are drawn. */
   const stand = pack.stand
   pack.stand = (cars, me, cam) => {
-    if (view && cam !== 4) carry(cars, me)
+    if (view) {
+      view.cam = cam
+      if (cam !== 4) carry(cars, me)
+    }
     stand?.(cars, me, cam)
   }
-  function tickOf(cars) {
-    void cars
+  /** The tick that the picture shows. */
+  function shownTick() {
     const race = host.race()
     if (!race) return 0
     return host.screen() === 'replay' ? (race.at ?? 0) : race.race.tick
   }
   function carry(cars, me) {
     const { now, put, at, stage } = view
-    const tick = tickOf(cars)
+    const tick = shownTick()
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i]
       const p = put[i]
@@ -156,16 +156,15 @@ export function survival(host, pack) {
     effects(cars, me, time, dt)
     if (!view) return
     const { now, road, at, stage } = view
-    const alone = !host.race() || host.race().cam === 4
-    const tick = tickOf(cars)
-    const heard = road.update(now, tick, time, cars[me], dt)
-    view.drones.update(at, time)
+    const alone = view.cam === 4 // the picture of the results
+    const tick = shownTick()
+    const heard = road.update(now, tick, time, cars[me], dt, alone ? cars[me] : null)
+    view.drones.update(alone ? NOBODY : at, time)
     listen(heard, cars[me], at, dt)
     // Who has flown away is not drawn at all.
     for (let i = 0; i < cars.length; i++) {
       carried(Math.max(0, at[i].t), pose)
-      if (at[i].t >= 0 && pose.gone && !alone && host.screen() !== 'award')
-        stage.models[i].root.visible = false
+      if (at[i].t >= 0 && pose.gone && !alone) stage.models[i].root.visible = false
     }
   }
 
@@ -218,17 +217,22 @@ export function survival(host, pack) {
       mine.update(countdown)
     }
   }
-  /** survivor:1 the next one, survivor:-1 the one before, survivor:0 on to the results. */
+  /** survivor:1 the next one, survivor:-1 the one before, survivor:0 on to another race. */
   pack.acts.survivor = value => {
     const race = host.race()
-    if (!race || shown?.mode !== 'watch') return
-    if (value === '0') {
-      race.hurry = true
-      document.documentElement.classList.add('hurry')
-    } else shown.follow(Number(value))
+    if (!race || !shown?.mode) return
+    if (value !== '0') return shown.mode === 'watch' && shown.follow(Number(value))
+    // This race counts as it is: its results come first, then the next one.
+    enough = true
+    const on = () => {
+      if (host.race() !== race) return
+      if (!race.results) requestAnimationFrame(on)
+      else pack.acts[race.plan?.course ? 'restart' : 'next-race']()
+    }
+    requestAnimationFrame(on)
   }
   addEventListener('keydown', event => {
-    if (shown?.mode !== 'watch' || host.screen() !== 'race' || event.repeat) return
+    if (!shown?.mode || host.screen() !== 'race' || event.repeat) return
     const step = { ArrowLeft: '-1', ArrowRight: '1', KeyA: '-1', KeyD: '1' }[event.code]
     if (step) pack.acts.survivor(step)
     else if (event.code === 'Enter' && !host.race()?.net) pack.acts.survivor('0')
