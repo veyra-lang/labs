@@ -107,7 +107,7 @@ export function maker(host, store, shop) {
   let words = 'FAST'
   let font = 'race'
   let rim = 'black'
-  let reach = 0.18
+  let reach = 0.14
   let edge = 'thick'
   let lasso = null
   let editing = null // the record that is changed
@@ -329,7 +329,7 @@ export function maker(host, store, shop) {
             : tool === 'photo'
               ? `<button type="button" class="pm-pick" data-mk="file">Choose a picture</button><p class="note">A picture without a background is best. If it has one, use Cut out.</p>${loose}`
               : `<div class="pm-row"><button type="button" class="pm-pick" data-mk="behind">Remove background</button><button type="button" class="pm-pick" data-mk="lasso" aria-pressed="${!!lasso}">Draw a line</button></div>` +
-                slider('reach', 'Strength', 2, 60, Math.round(reach * 100)) +
+                slider('reach', 'Strength', 2, 50, Math.round(reach * 100)) +
                 `<div class="pm-shapes">${[
                   'circle',
                   'square',
