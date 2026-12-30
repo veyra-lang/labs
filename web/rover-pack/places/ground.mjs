@@ -74,6 +74,28 @@ export const places = [
     'u=1+.21*h;t.setXYZ(o,a*u,c*u,l*u),Qn.fromBufferAttribute(i,o).multiplyScalar(.61).addScaledVector(Tf.set(a,c,l),.39)',
     'u=1+.21*h;t.setXYZ(o,a*u,c*u,l*u),Qn.fromBufferAttribute(i,o).multiplyScalar(.15).addScaledVector(Tf.set(a,c,l),.85)',
   ],
+  // Tunnels with a lining, lamps and portals instead of a flat roof.
+  [
+    'tunnels',
+    'for(let r of n.tunnels)If(n,r.s-r.length*.5,r.length,t==="glass");',
+    'for(let r of n.tunnels)RP.pipe(n,r,On)||If(n,r.s-r.length*.5,r.length,t==="glass");',
+  ],
+  [
+    'tunnels: pipes hang on the lining',
+    'e===46&&jb(n)',
+    'e===46&&!RP.pipes(n.track).length&&jb(n)',
+  ],
+  [
+    'glass roofs: over the climbing side of the road',
+    'g=i?a+Math.cos(f*Math.PI*.5)*1.414:a;return tt(d,x,g,0)',
+    'g=i?a+Math.cos(f*Math.PI*.5)*1.414+RP.roofLift(r,u,f):a;return tt(d,x,g,0)',
+  ],
+  // In a ford the mirror lies on the water, not on the road under it.
+  [
+    'mirror: on the water of a ford',
+    'V=Math.cos(L.yaw),k=Math.sin(L.yaw);g.set(-V*N-k*C,1,-k*N+V*C).normalize(),L.y=.5*(R.y+E.y)-.016,',
+    'V=Math.cos(L.yaw),k=Math.sin(L.yaw),still=RP.stillWater(v.s);still===void 0?(g.set(-V*N-k*C,1,-k*N+V*C).normalize(),L.y=.5*(R.y+E.y)-.016):(g.set(0,1,0),L.y=still),',
+  ],
   ['spray from the wheels', 'p=Ym(r,C,i),', 'p=RP.spray(r,C,i),'],
 ]
 

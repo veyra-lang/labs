@@ -1,6 +1,7 @@
 // The shader of the road: hard paving, a soft layer of sand, mud or snow over it,
 // ice, water, and the tracks of wheels in all of them. The pictures of the soft
 // ground come from tools/rover-soil.py.
+import { PIPE_LIGHT } from './pipe.mjs'
 import { POST, SNOW_COMMON } from './snow.mjs'
 import { DEEP, HALF, snowy } from './snowfield.mjs'
 import { LEVEL, UNIT } from './treads.mjs'
@@ -211,6 +212,18 @@ const MAP = `
   float strata=dot(weather,vec3(.69,.24,.07));
   edge=mix(2.4,abs(vMeters.x)*(1./max(abs(vMatter),.05)-1.),smoothstep(.05,.4,abs(vMatter)));
   float rain=aspect.x;
+#ifdef PIPES
+  // Inside a tunnel: metres behind its entrance, and how far one is under its roof.
+  float pipeQ=0.,pipeIn=0.;
+  vec4 pipeAt=vec4(0.);
+  for(int i=0;i<PIPES;i++){
+    float q=mod(s-pipeSpan[i].x+.5*courseLength,courseLength)-.5*courseLength;
+    if(q>-6.&&q<pipeSpan[i].y+6.){
+      pipeAt=pipeSpan[i]; pipeQ=q;
+      pipeIn=smoothstep(-.6,.9,q)*smoothstep(-.6,.9,pipeAt.y-q);
+    }
+  }
+#endif
 
   // The four cells of the surface map around this point.
   vec2 texels=vec2(textureSize(roadAtlas,0));
@@ -305,6 +318,27 @@ const MAP = `
     if(world&&hardKind!=6.) blockRelief.xy=turned*blockRelief.xy;
     // Dry asphalt is grey, wet asphalt nearly black.
     if(hardKind==0.||hardKind==7.) blockColor*=mix(.90,.66,min(1.,hardFilm*1.6));
+#ifdef PIPES
+    if(pipeAt.y>0.&&pipeLamp[int(pipeAt.w+.5)].w>.5&&hardKind!=6.&&pipeQ>-.46&&pipeQ<pipeAt.y+.46){
+      // The lower half of the pipe: the same rings of concrete, silt and water in the middle.
+      tile(9.,here*.40,mx*.40,my*.40);
+      float turn=mod(pipeQ+1.,2.)-1.,by=abs(turn),off=abs(here.x);
+      float gap=1.-smoothstep(.013,.013+max(.01,pixel),by);
+      float mould=fract(sin(floor((pipeQ+80.)*.5)*12.9898)*43758.5453);
+      vec2 run=texture2D(rallyNoise,vec2(pipeQ*.43,off*.05)).gr;
+      float streak=smoothstep(.45,.75,run.x*.8+run.y*.2+.12*exp(-by*5.));
+      float silt=1.-smoothstep(.35,1.7,off+(weather.g-.5)*1.5);
+      float water=1.-smoothstep(.20,.36,off+(weather.r-.5)*.55+(grain.r-.5)*.12);
+      blockColor*=vec3(.80,.77,.70)*(.84+.3*mould)*(.80+.4*weather.g);
+      blockColor*=(1.-.45*streak)*mix(vec3(1.),vec3(.40,.36,.29),silt)*(1.-.7*gap);
+      float moss=smoothstep(.46,.78,smoothstep(1.5,.1,edge)*.62+(grain.g-.5)*.8+(weather.b-.5)*.7);
+      blockColor=mix(blockColor,vec3(.085,.115,.030)*(.6+.8*grain.r),moss*.9);
+      blockRelief.x*=.8;
+      blockRelief.y+=clamp(turn*24.,-1.,1.)*(1.-smoothstep(.0,.05,by))*.7;
+      hardFilm=clamp(.30+.5*streak+.5*silt-.6*moss,0.,1.);
+      hardLiquid=water;
+    }
+#endif
     if(hardKind==6.){
       // Clear ice over dark water: cracks lie deep, frost and scratches on top.
       vec3 look=normalize(vSite-cameraPosition);
@@ -513,8 +547,21 @@ const LIGHT = `
   float rim=1.-clamp(dot(eye,worldN),0.,1.);
   float fresnel=.032+.85*pow(rim,4.);
   float sheen=clamp(.24*film+.88*liquid,0.,1.);
+#ifdef PIPES
+  // Under the roof little of the sky is left. The lamps of the tunnel take its place.
+  vec3 pipeShine=vec3(0.),pipeGlow=vec3(0.);
+  if(pipeAt.y>0.){
+    float open=mix(1.,.12+.88*pipeSky(pipeQ,pipeAt.y),pipeIn);
+    outgoingLight*=open;
+    pipeGlow=pipeLamps(vSite,worldN,eye,pipeQ,pipeAt,mix(14.,240.,liquid),pipeShine)+pipeTone*.045*pipeIn;
+    outgoingLight+=diffuseColor.rgb*pipeGlow;
+  }
+#endif
   vec3 sky=lightSky*(.41+.38*max(0.,reflected.y));
   sky+=vec3(.68,.32,.13)*pow(max(0.,dot(reflected,solar)),24.);
+#ifdef PIPES
+  sky=mix(sky,pipeTone*.055+lightSky*.2*pipeSky(pipeQ,max(1.,pipeAt.y)),pipeIn);
+#endif
   if(mirror>.5) {
     vec4 mirrorCoord=projectionToPool*vec4(vSite,1.);
     vec2 reflUV=mirrorCoord.xy/mirrorCoord.w*.5+.5;
@@ -523,6 +570,9 @@ const LIGHT = `
     sky=mix(sky,texture2D(reflection,reflUV).rgb,rimFade);
   }
   outgoingLight=mix(outgoingLight,sky,min(.86,sheen*fresnel));
+#ifdef PIPES
+  outgoingLight+=pipeShine*sheen*(.05+.6*fresnel);
+#endif
 #if DETAIL > 0
   if(glint*layer>.05&&length(fwidth(vSite))<.03){
     // Single flakes catch the sun.
@@ -602,13 +652,18 @@ export function earth(track) {
 }
 
 /** The pieces of the road shader for one stage. */
-export function paving(quality, winter = false) {
+export function paving(quality, winter = false, pipes = null) {
   const pars = winter
     ? `\n#define SNOWY\n#define STEPS ${quality > 1 ? 15 : 10}
 #define FIELD ${(1 / (2 * HALF)).toFixed(6)}\n#define DEEPEST ${DEEP.toFixed(3)}\n#define BED snowBed\n`
     : '\n#define BED 0.\n'
   return {
-    pars: `\n#define DETAIL ${quality}\n` + pars + PARS + (winter ? SNOW_PARS : ''),
+    pars:
+      `\n#define DETAIL ${quality}\n` +
+      pars +
+      PARS +
+      (pipes ? PIPE_LIGHT(...pipes) : '') +
+      (winter ? SNOW_PARS : ''),
     map: MAP,
     normal: NORMAL,
     light: LIGHT,
