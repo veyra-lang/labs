@@ -49,6 +49,11 @@ last one that holds it: the page after it already has the pack inside.
 | `driver.mjs`                           | Profile, levels, goals, stickers, unlocks                                                                       |
 | `duel.mjs`                             | Laps as links                                                                                                   |
 | `skies.mjs`, `post.mjs`, `scenery.mjs` | Light, finishing pass, effects                                                                                  |
+| `ground.mjs`                           | Tracks, snow, mud, spray and confetti: joins the files of the next lines to the game                            |
+| `treads.mjs`, `prints.mjs`             | What every wheel presses into the road, and the two maps that show it                                           |
+| `paving.mjs`                           | The shader of the road                                                                                          |
+| `snow.mjs`, `snowfield.mjs`            | Snow as a material, and how deep it lies                                                                        |
+| `spray.mjs`, `paper.mjs`               | What the wheels throw up, and paper from the cannons at the finish                                              |
 | `radio.mjs`                            | Music and cues                                                                                                  |
 | `director.mjs`                         | Opening flight, television and photo cameras                                                                    |
 | `hud.mjs`, `screens.mjs`, `pack.css`   | Display and menus                                                                                               |
