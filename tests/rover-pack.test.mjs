@@ -359,8 +359,8 @@ test('the camera follows hills and ignores bumps', () => {
     }
     return high - low
   }
-  assert.ok(swing(wave(0.6, 0.03)) < 0.006, 'a rough road of 6 cm stays under 6 mm')
-  assert.ok(swing(wave(60, 2)) > 3.7, 'a hill of 4 m is followed')
+  assert.ok(swing(wave(0.6, 0.03)) < 0.002, 'a rough road of 6 cm stays under 2 mm')
+  assert.ok(swing(wave(60, 2), 14) > 3.7, 'a hill of 4 m is followed')
 })
 
 test('one hard hit is one soft dip', () => {
