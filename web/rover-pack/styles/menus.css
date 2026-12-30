@@ -1104,6 +1104,36 @@
   color: var(--acid);
   text-transform: none;
 }
+.up-next {
+  position: absolute;
+  right: var(--x);
+  bottom: calc(var(--foot) + 12.5vh);
+  max-width: min(40vw, 72vh);
+  display: grid;
+  gap: 0.9vh;
+  justify-items: end;
+  padding: 1.8vh 1.6vw 2vh 2.4vw;
+  background: #0b0e0cd9;
+  clip-path: polygon(2.2vh 0, 100% 0, 100% 100%, 0 100%);
+  text-align: right;
+  pointer-events: auto;
+}
+.up-next b {
+  font: var(--font);
+  font-size: clamp(22px, 4.2vh, 46px);
+}
+.up-next p {
+  margin: 0;
+  font:
+    700 clamp(13px, 2.05vh, 24px) / 1.2 Barlow,
+    sans-serif;
+}
+.up-next > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 0.4em;
+}
 .finish {
   list-style: none;
   margin: 1.6vh 0 0;
@@ -1979,6 +2009,33 @@ dl.stats dd {
     top: 17%;
     font-size: 13vw;
   }
+  .up-next {
+    left: var(--x);
+    max-width: none;
+    bottom: calc(var(--foot) + 15.5vh);
+    justify-items: start;
+    padding: 0;
+    background: none;
+    clip-path: none;
+    text-align: left;
+    gap: 0.5vh;
+  }
+  .up-next > div {
+    max-width: 100%;
+    flex-wrap: nowrap;
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .outcome:has(+ .up-next) {
+    max-height: calc(95% - var(--foot) - 31vh);
+  }
+  /* Under the plates of the place and the clock. */
+  .race-note {
+    top: calc(var(--top-gap) + 12vw);
+  }
+  [data-screen='award'] #shade {
+    background: linear-gradient(180deg, #0b0c0bc4 0%, #0b0c0ba6 50%, #0b0c0b4d 68%, #0b0c0bb3 100%);
+  }
   .again-now {
     right: 4vw;
     top: calc(var(--top-gap) + 14vw);
@@ -2086,6 +2143,11 @@ dl.stats dd {
   }
   .again-now {
     font-size: 22px;
+  }
+  .up-next {
+    bottom: calc(var(--foot) + 17vh);
+    gap: 4px;
+    padding: 8px 14px 10px 22px;
   }
   /* New decals stand on the other side: the column is full. */
   .fresh {
