@@ -4,6 +4,14 @@
 import { put } from './shade.mjs'
 
 export const CALM = [
+  // Two pavings meet: the size of a pixel was measured across the border, so the
+  // pixels there read the smallest picture and became a dotted line that jumps.
+  [
+    'vec2 dy = dFdy(st)*.2421875;',
+    `vec2 dy = dFdy(st)*.2421875;
+    dx*=min(1.,.26*length(dFdx(vSite))/max(length(dx),1e-7));
+    dy*=min(1.,.26*length(dFdy(vSite))/max(length(dy),1e-7));`,
+  ],
   // A white line near the edge. Drawn as a share of the pixel, it never blinks.
   [
     'float stripe=1.-smoothstep(.022,.037,abs(edge-.106));',
@@ -27,6 +35,15 @@ export const ROUGH = `
     roughnessFactor=sqrt(sqrt(min(1.,wide*wide+bend)));
   }
   #include <lights_physical_fragment>`
+
+/**
+ * Light that is no number or far too bright, as it happens at the joints of
+ * kerbs, where a face has no area. One such pixel spoils its neighbours.
+ */
+export const SANE = `
+  if(!(dot(abs(outgoingLight),vec3(1.))<1e4)) outgoingLight=diffuseColor.rgb*.25;
+  outgoingLight=min(outgoingLight,vec3(9.));
+  #include <opaque_fragment>`
 
 export function calm(shader) {
   let f = shader.fragmentShader
@@ -54,5 +71,6 @@ export function calm(shader) {
     float kept=most*most/(most+.55);
     reflectedLight.directSpecular=shine*(min(kept,.9*most)/(1.+1.5*kept))/max(most,.0001);`,
   )
+  f = put(f, '#include <opaque_fragment>', SANE)
   shader.fragmentShader = f
 }

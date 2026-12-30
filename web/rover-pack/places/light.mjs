@@ -45,6 +45,12 @@ export const places = [
     '_.applyMatrix4(o.matrixWorldInverse),b.set(',
     '_.constant+=.06,_.applyMatrix4(o.matrixWorldInverse),b.set(',
   ],
+  // A leaf was as wide as a tire and as bright as something to collect.
+  [
+    'leaves: smaller and duller',
+    's=n.batch("scatter",e),r=[13187091,15890462,14895391,15048751,13532453,16627011,9847071]',
+    's=n.batch("scatter",(t*=.42,e)),r=[9065766,10249776,7287321,11039802,6175520,8204060,5192482]',
+  ],
   ['light: the scenery is complete', 'Xm(l);let h=!1,', 'Xm(l),RP.lit(l);let h=!1,'],
   [
     'light: the sun follows the rover in steps',

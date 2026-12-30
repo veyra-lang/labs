@@ -3,7 +3,7 @@
 // they do before they compile and adds its own lines at the fixed places of
 // three.js.
 import { STANDING } from './stand.mjs'
-import { calm, ROUGH } from './road.mjs'
+import { calm, ROUGH, SANE } from './road.mjs'
 
 /** Run `edit(shader)` after everything else that changes the shader of a material. */
 export function after(material, name, edit) {
@@ -77,7 +77,8 @@ export function ground(material, stand) {
 /** Walls, posts, trunks, stones: only calmer highlights. */
 export function calmer(material) {
   after(material, 'calm', s => {
-    s.fragmentShader = put(s.fragmentShader, '#include <lights_physical_fragment>', ROUGH)
+    const f = put(s.fragmentShader, '#include <lights_physical_fragment>', ROUGH)
+    s.fragmentShader = put(f, '#include <opaque_fragment>', SANE)
   })
 }
 
@@ -113,6 +114,6 @@ export function skin(material) {
         reflectedLight.directSpecular*=mix(.1,1.,touch);
       }`,
     )
-    s.fragmentShader = f
+    s.fragmentShader = put(f, '#include <opaque_fragment>', SANE)
   })
 }
