@@ -22,9 +22,9 @@
 // A race pays 25 to 70 credits; with medals, days in a row and a new driver
 // level about 85 in all. A new player starts with 60, so the first turbine comes
 // after one or two races, and then a part every second or third race for a while.
-// The first step of every line is there after some 15 races. A rover with every
-// line at its last step, one engine and three sets of tires costs about 16,000
-// credits, 190 races. Every rover is bought for on its own. What one rover has
+// The first step of every line is there after some 12 races. A rover with every
+// line at its last step, one engine and three sets of tires costs about 15,000
+// credits, 180 races. Every rover is bought for on its own. What one rover has
 // costs half on the next, so the second needs half the way, and it races rivals
 // of its own strength from the first day.
 // The first turbine is the one exception. It saves the most time of all, but it
@@ -86,7 +86,7 @@ export const TIRES = [
     old: 0,
     text: 'Deep channels push the water out. Grips wet planks too.',
     look: 'Deep curved channels from the middle to the edges, blue ring.',
-    grip: [0.97, 0.95, 0.93, 0.47, 0.44, 0.52, 0.32, 0.97, 0.84],
+    grip: [0.92, 0.9, 0.89, 0.47, 0.44, 0.52, 0.32, 0.88, 0.81],
     sink: 1,
     roll: 0.004,
     mass: 0.2,
@@ -257,19 +257,19 @@ export const ENGINES = [
         name: 'Twin carburettors',
         text: 'More air, more fuel, more noise.',
         look: 'Two open brass trumpets stand on the engine.',
-        fx: { torque: 1.07, free: 1.07, range: 5, mass: 1.2 },
+        fx: { torque: 1.07, free: 1.072, range: 5, mass: 1.15 },
       },
       {
         name: 'Race cam',
         text: 'It coughs at idle and flies at the top.',
         look: 'A red valve cover, four polished headers that join into one pipe on each side.',
-        fx: { torque: 1.15, free: 1.09, range: 5, mass: 1.3 },
+        fx: { torque: 1.14, free: 1.098, range: 5, mass: 1.15 },
       },
       {
         name: 'Straight pipes',
         text: 'Nothing between you and the engine.',
         look: 'Four trumpets, fat open pipes that turn up at the tail and spit small flames.',
-        fx: { torque: 1.24, free: 1.115, range: 5, mass: 1.4 },
+        fx: { torque: 1.23, free: 1.125, range: 5, mass: 1.2 },
       },
     ],
   },
@@ -322,26 +322,26 @@ export const ENGINES = [
         name: 'V8',
         text: 'Eight cylinders, one deep voice.',
         look: 'A big V8 through the lid, a round air filter, two short pipes on each side.',
-        fx: { torque: 1.25, free: 1.055, range: 5, mass: 2.4 },
+        fx: { torque: 1.14, free: 1.045, range: 5, mass: 2.4 },
       },
       {
         name: 'Headers',
         text: 'Every cylinder gets its own pipe.',
         look: 'Four curved headers on each side that join into two side pipes.',
-        fx: { torque: 1.32, free: 1.08, range: 5, mass: 2.5 },
+        fx: { torque: 1.22, free: 1.08, range: 5, mass: 2.4 },
       },
       {
         name: 'Big block',
         text: 'More of everything, weight too.',
         look: 'A taller block with chrome covers and a scoop with two flaps.',
-        fx: { torque: 1.4, free: 1.11, range: 5, mass: 2.7 },
+        fx: { torque: 1.31, free: 1.12, range: 5, mass: 2.3 },
       },
       {
         name: 'Race V8',
         text: 'It shakes the whole rover when it idles.',
         look: 'Eight open trumpets, eight short pipes that point up and spit fire.',
         pipes: 8,
-        fx: { torque: 1.48, free: 1.145, range: 5, mass: 2.9 },
+        fx: { torque: 1.37, free: 1.19, range: 5, mass: 1.9 },
       },
     ],
   },
@@ -445,25 +445,25 @@ export const LINES = [
         name: 'Air scoop',
         text: 'A scoop on the lid.',
         look: 'One low scoop on the lid.',
-        fx: { trickle: 0.016 },
+        fx: { trickle: 0.011 },
       },
       {
         name: 'Side ducts',
         text: 'Two ducts catch more air.',
         look: 'The scoop, and a duct with a mesh on each side.',
-        fx: { trickle: 0.032 },
+        fx: { trickle: 0.023 },
       },
       {
         name: 'Ram air',
         text: 'Open mouths at the nose.',
         look: 'Two round intakes at the nose with fat pipes along the body to the tail.',
-        fx: { trickle: 0.05 },
+        fx: { trickle: 0.038 },
       },
       {
         name: 'Blower',
         text: 'A belt drives a big blower on the lid.',
         look: 'A big supercharger through the lid: three butterflies on top, a belt that spins.',
-        fx: { trickle: 0.072 },
+        fx: { trickle: 0.06 },
       },
     ],
   },
@@ -581,25 +581,25 @@ export const LINES = [
         name: 'Bumpers',
         text: 'Steel at both ends.',
         look: 'A tube bumper at the front and at the back.',
-        fx: { air: -1, plate: 0.6 },
+        fx: { air: -1.5, plate: 0.5 },
       },
       {
         name: 'Side skirts',
         text: 'Skirts guide the air past the wheels.',
         look: 'The bumpers, and a sharp skirt along each side.',
-        fx: { air: -2, plate: 1.2 },
+        fx: { air: -2.6, plate: 1.1 },
       },
       {
         name: 'Wide arches',
         text: 'Arches over all six wheels.',
         look: 'Bolted wide arches over all six wheels, a splitter under the nose, skirts, bumpers.',
-        fx: { air: -3, plate: 1.8 },
+        fx: { air: -3.6, plate: 1.7 },
       },
       {
         name: 'Full armour',
         text: 'Plates from the nose to the tail.',
         look: 'Angular plates over the whole body, a diffuser at the back, arches, splitter.',
-        fx: { air: -4, plate: 2.5 },
+        fx: { air: -4.6, plate: 2.3 },
       },
     ],
   },

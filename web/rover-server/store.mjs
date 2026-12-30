@@ -307,6 +307,7 @@ export function store(file, { now = Date.now, rules }) {
     count,
     seed,
     skill,
+    sky,
   }) {
     return together(() => {
       const at = now()
@@ -331,7 +332,7 @@ export function store(file, { now = Date.now, rules }) {
           JSON.stringify(loadout),
           inputs,
           at,
-          mode ? JSON.stringify({ mode, count, seed, skill }) : null,
+          mode ? JSON.stringify({ mode, count, seed, skill, sky }) : null,
         ).lastInsertRowid,
       )
       const spans = kind === 'daily' ? ['a'] : spansOf(at)

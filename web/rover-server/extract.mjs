@@ -37,6 +37,23 @@ export function cut(html, { client = false } = {}) {
   return parts.join(';')
 }
 
+/** Imports for the parts of the pack that the cut code uses, like RoverPack.winter(). */
+function imports(code) {
+  const names = [...new Set([...code.matchAll(/\bRoverPack\.(\w+)/g)].map(m => m[1]))]
+  if (!names.length) return ''
+  // pack.mjs hands them to the page and says where they come from.
+  const pack = fs.readFileSync(path.join(here, '../rover-pack/pack.mjs'), 'utf8')
+  const lines = names.map(name => {
+    const found = pack.match(
+      new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\./([\\w/.-]+)'`),
+    )
+    if (!found)
+      throw Error(`The simulation needs RoverPack.${name}, and pack.mjs does not import it.`)
+    return `import { ${name} } from '../../rover-pack/${found[1]}'\n`
+  })
+  return lines.join('') + `const RoverPack = { ${names.join(', ')} }\n`
+}
+
 /** Names of the pack that the cut code calls, for example `RP.sky`. */
 export const calls = code => [...new Set(code.match(/\bRP\.\w+/g) ?? [])]
 
@@ -49,18 +66,24 @@ const rt = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 export async function module(html, options) {
   const code = cut(html, options)
   const extra = options?.client ? ',o1,od,q3,W3' : ''
-  const names = 'Ns,So,hi,Sh,Us,wh,vg,Ga,Wa,pr,ps,Fs,Xf,Ig,Rg' + extra
+  const old = code.includes('T3.old')
+    ? ',classic:id=>{T3.old=true;try{return So(id)}finally{T3.old=false}}'
+    : ''
+  const names = 'Ns,So,hi,Sh,Us,wh,vg,Ga,Wa,pr,ps,Fs,Xf,Ig,Rg' + extra + old
   const clock = options?.client
     ? '{performance,setTimeout,clearTimeout,setInterval,clearInterval,queueMicrotask},'
     : ''
-  return format(`${HEAD}export function game(${clock}RP={}){${code};return {${names}}}`, {
-    parser: 'babel',
-    semi: false,
-    singleQuote: true,
-    printWidth: 100,
-    arrowParens: 'avoid',
-    trailingComma: 'all',
-  })
+  return format(
+    `${HEAD}${imports(code)}export function game(${clock}RP={}){${code};return {${names}}}`,
+    {
+      parser: 'babel',
+      semi: false,
+      singleQuote: true,
+      printWidth: 100,
+      arrowParens: 'avoid',
+      trailingComma: 'all',
+    },
+  )
 }
 
 async function main() {

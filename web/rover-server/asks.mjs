@@ -9,7 +9,7 @@ import { check as nameOf } from './names.mjs'
 import { dayOf, letters } from './store.mjs'
 
 const RUN = 128 * 1024 // bytes of inputs. A lap of a person has two or three thousand.
-const PLAN = 16 * 1024
+const PLAN = 32 * 1024
 const LATE = 15 * 60000 // the challenge of yesterday is taken a little longer
 const SAME = 0.0006 // times are shown with three digits
 
@@ -69,6 +69,7 @@ export function asks({ store, races, world, clock = Date.now, daily = calendar.d
       laps: d.laps,
       rule: d.rule,
       mode: 'daily',
+      sky: d.sky,
       // Some days are a race against bots: the same ones for everybody.
       ...(calendar.RACES?.[d.rule]
         ? { count: calendar.RACES[d.rule].field, seed: day, skill: 1.2 }
@@ -250,7 +251,8 @@ export function asks({ store, races, world, clock = Date.now, daily = calendar.d
       const { name, why, text: words } = nameOf(m.plan?.name, 28)
       if (why) no(why, words)
       const plan = { ...JSON.parse(text), name }
-      const problems = world.check(plan)
+      // Some of what the check says is only advice.
+      const problems = (world.check?.(plan) ?? []).filter(p => p.stop)
       if (problems.length)
         return { ok: false, why: 'plan', text: problems[0].text, problems: problems.slice(0, 20) }
       const loadout = tidy(m.run.loadout)

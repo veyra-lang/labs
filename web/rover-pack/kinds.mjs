@@ -123,7 +123,7 @@ const BODIES = {
     lid: { z0: -0.2, z1: 0.2, y: 0.5535, w: 0.12 },
     floor: 0.108,
     axles: [-0.235, 0, 0.235],
-    wheel: wheel(0.238, 0.1),
+    wheel: wheel(0.236, 0.1),
     mast: { y: 0.474, z: -0.35, r: 0 },
     brake: { y0: 0.444, y1: 0.47, w: 0.13 },
     pennant: [-0.2425, 0.4, 0.2],
@@ -163,14 +163,14 @@ const BODIES = {
   },
   barrow: {
     hull: { w: 0.2105, y0: 0.262, y1: 0.574, z0: -0.327, z1: 0.317 },
-    rear: { z: 0.31, y0: 0.28, y1: 0.51, w: 0.07 },
+    rear: { z: 0.31, y0: 0.28, y1: 0.5, w: 0.15 },
     nose: { z: -0.293, y0: 0.125, y1: 0.24, w: 0.1 },
     lid: { z0: -0.27, z1: 0.09, y: 0.6055, w: 0.16 },
     floor: 0.112,
     axles: [-0.218, 0.218],
     wheel: wheel(0.238, 0.14, 0.034),
     leg: { y: 0.24 },
-    mast: { y: 0.6, z: 0.235, r: 0.125 },
+    mast: { y: 0.6, z: 0.235, r: 0.12 },
     brake: { y0: 0.505, y1: 0.531, w: 0.14 },
     pennant: [-0.2265, 0.52, -0.05],
     lamps: [0.054, 0.436, -0.34, 0.051],
@@ -272,6 +272,33 @@ export function chassis(loadout) {
   }
 }
 
+/**
+ * What hides the sky from the ground, for the area light: the box, the frame
+ * between the wheels and the wheels, right half, in metres. One object per kind.
+ */
+export const SHADES = Object.fromEntries(
+  Object.entries(MOUNTS).map(([id, { hull, floor, lid, wheel, axles }]) => [
+    id,
+    {
+      body: {
+        x: hull.w - 0.02,
+        z0: hull.z0 + 0.018,
+        z1: hull.z1 - 0.015,
+        y0: hull.y0 + 0.01,
+        y1: lid.y - 0.03,
+      },
+      frame: {
+        x: wheel.x - wheel.w - 0.033,
+        z0: axles[0] - wheel.r * 0.7,
+        z1: axles.at(-1) + wheel.r * 0.7,
+        y0: floor,
+        y1: hull.y0 + 0.02,
+      },
+      wheels: axles.map(z => ({ x: wheel.x, z, r: wheel.r + 0.002, half: wheel.w - 0.003 })),
+    },
+  ]),
+)
+
 const dice = seed => {
   let a = seed >>> 0 || 1
   return () => {
@@ -292,6 +319,9 @@ const SUITS = {
   barrow: [3, 0],
   cupid: [1, 5],
 }
+
+/** The livery that a new rover of a kind comes in. */
+export const livery = kind => SUITS[kind]?.[0] ?? 0
 
 /**
  * The kinds of the rivals: all different, none like the player as long as there

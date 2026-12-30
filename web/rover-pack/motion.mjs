@@ -243,7 +243,7 @@ const MOVES = {
     // The load hangs behind the trolley and swings out.
     const speed = dt > 0 ? (move - x.before) / Math.max(dt, 1 / 120) : 0
     if (dt > 0) x.before = move
-    x.swing += (clamp(speed, -1, 1) * 0.09 - x.swing) * clamp(dt * 1.4)
+    x.swing += (-clamp(speed, -1, 1) * 0.09 - x.swing) * clamp(dt * 1.4)
     const a = x.swing + 0.012 * Math.sin((time * TAU) / 3.1)
     mesh.position.x = pivot.x + Math.cos(yaw) * move
     mesh.position.z = pivot.z + Math.sin(yaw) * move

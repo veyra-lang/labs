@@ -41,6 +41,11 @@ export function places(mounts = COURIER) {
     roof: clamp(Math.min(lid.w / 0.2, (lid.z1 - lid.z0) / 0.541), 0.75, 1.35),
     tire: m.wheel.r / 0.103,
     middle: (rear.y0 + rear.y1) / 2,
+    // Where the free lid begins: some kinds carry the mast in front of it, some behind.
+    free:
+      m.mast.r && m.mast.z < (lid.z0 + lid.z1) / 2
+        ? Math.max(lid.z0, m.mast.z + m.mast.r + 0.016)
+        : lid.z0,
     // Free of the wheels: in front of them, behind them, between left and right.
     front: m.axles[0] - m.wheel.r - 0.008,
     behind: m.axles.at(-1) + m.wheel.r + 0.008,

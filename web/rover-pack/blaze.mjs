@@ -45,6 +45,11 @@ export function blaze(T, Data, kit, { steps, say }) {
     glow: 0,
   }
   let live = []
+  // The light on the road: its middle, the way it points, and whether it is out.
+  const BODY = { lid: false }
+  const spot = [0, 0, 0]
+  const along = [0, 0, 1]
+  let dark = false
   let colours = palette(null)
   const at = new T.V3()
   const to = new T.V3()
@@ -90,7 +95,7 @@ export function blaze(T, Data, kit, { steps, say }) {
      * on: the turbo burns. air: the particles of the scene, or null.
      * near: 0 far away, 1 near. Returns the light of the flame, 0..1.
      */
-    step(dt, time, car, on, { air, near, wind, eye, level, index }) {
+    step(dt, time, car, on, { air, near, wind, eye, level, index, much }) {
       on = on && live.length > 0
       const speed = Math.abs(car.speed || 0)
       if (on && !s.on) {
@@ -200,7 +205,7 @@ export function blaze(T, Data, kit, { steps, say }) {
           full * (1 - Math.exp(-t / 0.026)) * (1 + 0.6 * Math.exp(-t / 0.1)) * (1 + flicker(time))
         wide = 1 + 0.75 * Math.exp(-t / 0.055)
         torn = 0.75 * Math.exp(-t / 0.07) + 0.04 * (1 + Math.sin(time * 17.3))
-        light = 1.05 + 0.6 * Math.exp(-t / 0.1)
+        light = (1.05 + 0.6 * Math.exp(-t / 0.1)) * (1 + 0.8 * flicker(time + 0.3))
       } else if (s.off < 0.2) {
         // It leaves the nozzle and burns out on its way.
         const t = s.off / 0.2
@@ -217,8 +222,8 @@ export function blaze(T, Data, kit, { steps, say }) {
         light = 1.1 * (1 - t)
       }
       light *= FORCE[level]
-      jet.set({ long, wide, torn, start, light, x: s.lean[0], y: s.lean[1], time })
-      if (eye && light > 0) {
+      jet.set(long, torn, start, light, s.lean[0], s.lean[1], time, wide)
+      if (eye && light > 0 && live.length) {
         // Is the camera inside the flame?
         at.copy(eye)
         kit.body.worldToLocal(at)
@@ -234,7 +239,7 @@ export function blaze(T, Data, kit, { steps, say }) {
 
       if (!air) return s.glow
       if (on && live.length) {
-        s.owed += dt * (near ? 9 + 5 * live.length : 4)
+        s.owed += dt * much * (near ? 9 + 5 * live.length : 4)
         while (s.owed > 1) {
           s.owed--
           const n = live[(Math.random() * live.length) | 0]
@@ -259,10 +264,10 @@ export function blaze(T, Data, kit, { steps, say }) {
               long * n.r * 0.75,
             )
         }
-        blast(dt, air, car, near)
+        blast(dt * much, air, car, near)
       } else if (s.soot > 0 && live.length) {
         s.soot -= dt
-        s.owed += dt * (near ? 26 : 8) * clamp(s.soot + 0.2)
+        s.owed += dt * much * (near ? 26 : 8) * clamp(s.soot + 0.2)
         while (s.owed > 1) {
           s.owed--
           const n = live[(Math.random() * live.length) | 0]
@@ -334,24 +339,21 @@ export function blaze(T, Data, kit, { steps, say }) {
   }
 
   function glowOnRoad(air, car, index, long, light) {
-    if (light < 0.01 || !live.length)
-      return air.road(index, [0, -99, 0], [0, 0, 1], 1, 1, [0, 0, 0], 0)
+    if (light < 0.01 || !live.length) {
+      // Once is enough: then this place stays dark.
+      if (!dark) air.road(index, spot, along, 1, 1, colours.road, 0)
+      dark = true
+      return
+    }
+    dark = false
     const n = live[0]
-    const reach = Math.max(0.25, long * n.r)
-    const a = heading({ lid: false }, 0, 0, 1)
-    const along = [a.x, a.y, a.z]
-    const p = place({ x: 0, y: 0, z: n.z, lid: false })
-    const span = reach * 1.35 + 0.8
+    heading(BODY, 0, 0, 1).toArray(along)
+    at.set(0, 0, n.z).applyMatrix4(kit.body.matrixWorld)
+    const span = Math.max(0.25, long * n.r) * 1.35 + 0.8
     const mid = span / 2 - 0.02
-    const c = colours.body.map((v, k) => v * 0.8 + colours.root[k] * 0.05)
-    air.road(
-      index,
-      [p[0] + along[0] * mid, (car.y || 0) + 0.018 + along[1] * (mid + n.z), p[2] + along[2] * mid],
-      along,
-      1.7,
-      span,
-      c,
-      0.34 * light,
-    )
+    spot[0] = at.x + along[0] * mid
+    spot[1] = (car.y || 0) + 0.018 + along[1] * (mid + n.z)
+    spot[2] = at.z + along[2] * mid
+    air.road(index, spot, along, 1.7, span, colours.road, 0.34 * light)
   }
 }

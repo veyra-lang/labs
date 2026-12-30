@@ -12,7 +12,7 @@ const REGIONS = [
     coast: '#6d7568',
     land: '#4a6a45',
     patch: '#577a4d',
-    tree: ['#2f4d32', '#c2482b', '#d98a2b', '#3d6338'],
+    tree: ['#2f4d32', '#a4502f', '#b98435', '#3d6338'],
     wall: '#6a6a61',
   },
   {
@@ -117,29 +117,40 @@ export function survey(sketch, road) {
   }
 }
 
-/** Trees and rocks on a loose grid, away from the road. The same circuit has the same ones. */
+/** A soft hilly number from 0 to 1, for woods and clearings. */
+function woods(x, z) {
+  const [a, b] = [Math.floor(x), Math.floor(z)]
+  const ease = t => t * t * (3 - 2 * t)
+  const [u, v] = [ease(x - a), ease(z - b)]
+  const mix = (p, q, t) => p + (q - p) * t
+  return mix(mix(grain(a, b), grain(a + 1, b), u), mix(grain(a, b + 1), grain(a + 1, b + 1), u), v)
+}
+
+/** Trees and rocks in small woods, away from the road. The same circuit has the same ones. */
 function decor(road, half, [x0, z0, x1, z1]) {
   const list = []
-  const cell = 3.4
-  for (let a = Math.floor((x0 - 13) / cell); a * cell < x1 + 13; a++)
-    for (let b = Math.floor((z0 - 13) / cell); b * cell < z1 + 13; b++) {
-      const r = grain(a, b)
-      if (r < 0.34) continue
+  const cell = 2.5
+  for (let a = Math.floor((x0 - 12) / cell); a * cell < x1 + 12; a++)
+    for (let b = Math.floor((z0 - 12) / cell); b * cell < z1 + 12; b++) {
       const x = (a + grain(b, a + 7) * 0.8) * cell
       const z = (b + grain(a + 3, b) * 0.8) * cell
+      // Thick in the middle of a wood, a single tree now and then outside.
+      const thick = woods(x / 15 + 40, z / 15 + 40)
+      if (grain(a, b) > (thick - 0.42) * 2.6 && grain(a + 9, b) > 0.035) continue
       let far = 1e9
       for (let i = 0; i < road.count; i += 3) {
         const d = Math.hypot(road.x[i] - x, road.z[i] - z) - half[i]
         if (d < far) far = d
-        if (far < 1.7) break
+        if (far < 2) break
       }
-      if (far < 1.7 || far > 11) continue
+      if (far < 2 || far > 10.5) continue
+      const k = grain(a + 5, b + 5)
       list.push({
         x,
         z,
-        r: 0.7 + grain(a, b + 11) * 1.1,
-        k: Math.floor(grain(a + 5, b + 5) * 4),
-        a: r,
+        r: 0.65 + grain(a, b + 11) * 0.85,
+        k: k < 0.09 ? 1 : k < 0.17 ? 2 : k < 0.6 ? 0 : 3,
+        a: grain(a, b),
       })
     }
   return list.sort((p, q) => p.z - q.z)
@@ -169,7 +180,7 @@ export function frame(info, w, h, room = [12, 12, 12, 12]) {
  */
 export function drawMap(ctx, w, h, view, info, more = {}) {
   const { sketch, road, half, nx, nz, ground } = info
-  const { count, x, z, y, length } = road
+  const { count, x, z, y } = road
   const { ratio = 1, track = null, time = 0 } = more
   const place = PLACES[sketch.place]
   const look = REGIONS[place.region]
@@ -350,7 +361,7 @@ export function drawMap(ctx, w, h, view, info, more = {}) {
   start()
   const things = { ctx, info, at, px, k, track, time, road }
   for (const item of sketch.items) if (!over(item)) glyph(things, item)
-  extras(things, look)
+  extras(things)
   // Bridges once more, above the road below them.
   for (const b of road.bridges) {
     const reach = (half[Math.round(b.low / road.step) % count] + 2.2) / Math.max(0.5, b.sine)
@@ -387,7 +398,6 @@ export function drawMap(ctx, w, h, view, info, more = {}) {
       }
     chevron({ ctx, at }, 1.6, 0, 1.5, PAPER, 0.28)
   }
-  void length
 
   // ---- the light of the hour ----
   const hour = TIMES[sketch.time]?.id
@@ -407,7 +417,7 @@ function plants(ctx, list, look) {
     ctx.fillStyle = '#04080a3d'
     ctx.beginPath()
     if (look.boxes) {
-      const [a, b] = t.a > 0.66 ? [2.4, 1] : [1, 2.4]
+      const [a, b] = t.a > 0.3 ? [2.4, 1] : [1, 2.4]
       ctx.fillRect(t.x - a / 2 + 0.25, t.z - b / 2 + 0.35, a, b)
       ctx.fillStyle = look.tree[t.k]
       ctx.fillRect(t.x - a / 2, t.z - b / 2, a, b)
@@ -761,9 +771,8 @@ function glyph(t, item) {
 }
 
 /** Things to break and turbo pads. */
-function extras(t, look) {
+function extras(t) {
   const { ctx, at, info, road } = t
-  void look
   for (const [u, d] of info.sketch.boosts) pad(t, metresOf(road, u), d)
   for (const [kind, u, d] of info.sketch.props) {
     const s = metresOf(road, u)

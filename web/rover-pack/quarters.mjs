@@ -9,7 +9,7 @@ import { words } from './startgate.mjs'
 
 const TAU = Math.PI * 2
 const mix = (a, b, t) => a + (b - a) * t
-const SNOW = 0xf2f6ff
+const SNOW = 0xffffff
 const IRON = 0x2c3238
 const WARM = 0xffb45c
 
@@ -41,10 +41,10 @@ export function quarters(T, W, n) {
   function sign(r, x, y, z, high, paper, side = r.side) {
     const wide = high * SHAPE
     const p = (a, b) => r.at(x + (a * wide) / 2, y + (b * high) / 2, z)
-    // Seen from the road the text runs with `along` on the right side of the
-    // road and against it on the left side.
+    // Seen from the road the text runs against the race on the right side of the
+    // road and with it on the left side.
     const s = side
-    boards.push({ at: [p(-s, -1), p(s, -1), p(s, 1), p(-s, 1)], line: name++ % 8, paper })
+    boards.push({ at: [p(s, -1), p(-s, -1), p(-s, 1), p(s, 1)], line: name++ % 8, paper })
     r.box(x, y, z + 0.035, wide + 0.08, high + 0.08, 0.05, IRON, 10, r.detail)
   }
   /** A window: glass or warm light, a frame and one bar. */
@@ -679,14 +679,87 @@ export function quarters(T, W, n) {
       if (!n.clear(p, 0.4)) return
       sign({ at, box, side, detail: n.batch('detail', p) }, 0, 3.16, -0.36, 0.42, colour)
     },
-    /** The second row. */
-    behind: () => behind(T, W, n, roll, chimneys),
+    /** The second row, and an edge for roads that look like the land beside them. */
+    behind() {
+      behind(T, W, n, roll, chimneys)
+      if (theme === 'beach') edges()
+    },
     /** Everything is built: the signs become one mesh. */
     finish() {
       if (boards.length) names()
       if (chimneys.length)
         smoke(T, n.root, chimneys.slice(0, n.quality ? 14 : 7), n.quality, n.clock)
     },
+  }
+
+  /**
+   * The edge of a beach road: short rows of posts with a rope, then old boards
+   * half under the sand, then shells and stones. It shows where the road ends.
+   */
+  function edges() {
+    const wood = [0xb99b76, 0xa58662, 0xcbb08a]
+    for (const side of [-1, 1]) {
+      let s = 3 + roll() * 3
+      while (s < track.length - 4) {
+        const kind = Math.floor(roll() * 5)
+        if (kind < 3) {
+          let last = null
+          for (let q = 0; q < 5 && s < track.length - 3; q++, s += 1.75) {
+            const p = n.edge(s, side, 0.2, -0.3)
+            if (!n.clear(p, 0.02)) {
+              last = null
+              continue
+            }
+            const out = n.batch('structure', p)
+            const lean = W.off(
+              p,
+              (roll() - 0.5) * 0.09,
+              0.86 + roll() * 0.12,
+              (roll() - 0.5) * 0.09,
+            )
+            out.rod(p, lean, 0.062, pick(wood), 11, 0.05, 7)
+            out.rod(
+              W.off(lean, 0, -0.16, 0),
+              W.off(lean, 0, -0.1, 0),
+              0.075,
+              0xeadfc6,
+              14,
+              0.075,
+              7,
+            )
+            const top = W.off(lean, 0, -0.13, 0)
+            if (last)
+              for (let k = 0, from = last; k < 5; k++) {
+                const t = (k + 1) / 5
+                const to = last.clone().lerp(top, t)
+                to.y -= 0.2 * 4 * t * (1 - t)
+                n.batch('cable', p).rod(from, to, 0.02, 0xd8c7a0, 14, 0.02, 5, false)
+                from = to
+              }
+            last = top
+          }
+        } else if (kind === 3) {
+          for (let q = 0; q < 4; q++, s += 0.95) {
+            const p = n.edge(s, side, 0.12, -0.06 + roll() * 0.05)
+            n.batch('detail', p).box(
+              p,
+              0.13,
+              0.2,
+              0.86,
+              p.yaw + (roll() - 0.5) * 0.24,
+              pick(wood),
+              19,
+            )
+          }
+        } else
+          for (let q = 0; q < 6; q++, s += 0.7) {
+            const p = n.edge(s, side, 0.14 + roll() * 0.4, 0.01)
+            const size = 0.07 + roll() * 0.13
+            W.rock(n, p, size, size * 0.8, roll() < 0.4 ? 0xf6e9dc : 0xb7a48c, false, 'detail')
+          }
+        s += 0.8 + roll() * 2.4
+      }
+    }
   }
 
   function names() {

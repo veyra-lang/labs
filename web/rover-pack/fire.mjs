@@ -3,7 +3,7 @@
 // from the side and from above, and no surface shows an edge.
 //
 // Lengths in the shader are in radii of the nozzle: z = 0 is its mouth.
-const PLAIN = { root: [0.1, 0.26, 1.5], body: [1, 0.24, 0.018], tip: [0.85, 0.07, 0.006] }
+const PLAIN = lit({ root: [0.1, 0.26, 1.5], body: [1, 0.24, 0.018], tip: [0.85, 0.07, 0.006] })
 const linear = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
 const rgb = hex => {
   const n = parseInt(hex.slice(1), 16)
@@ -11,11 +11,18 @@ const rgb = hex => {
 }
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
 
+// The light of the flame on the rover and on the road.
+function lit(p) {
+  p.light = p.body.map((v, k) => v + p.root[k] * 0.2)
+  p.road = p.body.map((v, k) => v * 0.8 + p.root[k] * 0.05)
+  return p
+}
+
 /** The colours of a flame for a turbo trail, null = kerosene. */
 export function palette(colors) {
   if (!colors?.length) return PLAIN
   const [a, b] = [rgb(colors[0]), rgb(colors.at(-1))]
-  return { root: mix(a, [0.55, 0.75, 1.5], 0.35), body: a, tip: mix(b, a, 0.15) }
+  return lit({ root: mix(a, [0.55, 0.75, 1.5], 0.35), body: a, tip: mix(b, a, 0.15) })
 }
 
 const SHAPE = `
@@ -88,23 +95,25 @@ void main() {
     float bite = (n1.y+n2.y)*0.5;
     float ends = 1.0-smoothstep(0.34+0.5*bite,0.74+0.34*bite,u);
     gas = max(0.0,gas-(0.05+0.62*u+torn*0.35)*(1.05-bite))*ends;
+    float v = u+0.12*(bite-0.5);
     // Thin shell that burns blue right behind the lip.
-    float shell = exp(-10.0*(r-0.8*lean.w)*(r-0.8*lean.w))*exp(-p.z*0.75);
-    // Core with shock diamonds: the gas is squeezed again and again.
-    float beat = 2.7*(1.0-0.02*p.z);
-    float c = fract(p.z/beat+0.2)-0.5;
-    float knot = exp(-c*c*17.0)*exp(-p.z*0.2)*(1.0-0.7*torn);
-    float thin = (0.5-0.34*abs(c))*(1.0-0.55*u)*lean.w;
-    float core = exp(-r*r/(thin*thin)*1.4)*exp(-p.z*0.17);
-    float d = exp(-r*r/(0.13*lean.w*lean.w))*knot;
+    float shell = exp(-14.0*(r-0.78*lean.w)*(r-0.78*lean.w))*exp(-p.z*0.6);
+    // Core: the gas is squeezed again and again, bright knots, each paler than the last.
+    float cell = fract(p.z/(far*0.115)-0.55)-0.5;
+    float fade = exp(-u*4.2)*(1.0-0.75*torn);
+    float cone = (0.46-0.5*u)*lean.w*(1.0-0.72*abs(cell));
+    float core = u<0.8 ? exp(-1.5*r*r/(cone*cone+0.004))*fade : 0.0;
+    float knot = exp(-cell*cell*30.0-r*r/(0.075*lean.w*lean.w))*fade;
 
-    vec3 hue = mix(mix(root,body,smoothstep(0.02,0.17,u+0.1*(bite-0.5))),tip,smoothstep(0.3,0.95,u));
-    vec3 glow = hue*gas*(1.15-0.5*u);
-    glow += root*shell*0.4;
-    glow += mix(hue,vec3(1.0,0.62,0.26),0.4)*core*1.0;
-    glow += mix(hue,vec3(1.0,0.9,0.78),0.6)*d*3.0;
-    float thick = (gas*0.42+core*0.5+d*1.1)*start*step1;
-    light += clear*glow*start*step1*(0.85+0.3*bite);
+    // Blue, then nearly white where both burn, then the body, then the dark tip.
+    float cool = smoothstep(0.1,0.34,v);
+    vec3 warm = mix(body,vec3(1.0,0.66,0.3),0.5);
+    vec3 hue = mix(mix(root,body,cool),warm,3.0*cool*(1.0-cool));
+    hue = mix(hue,tip,smoothstep(0.36,0.95,v));
+    vec3 hot = mix(0.5*max(root,vec3(0.35))+0.5,warm,smoothstep(0.16,0.42,v));
+    vec3 glow = hue*gas*(1.0-0.35*u)+root*shell*0.5+hot*core*2.1+(hot*0.5+0.5)*knot*5.0;
+    float thick = (gas*0.42+core*0.5+knot*1.1)*start*step1;
+    light += clear*glow*start*step1*(0.8+0.4*bite);
     clear *= exp(-thick*0.55);
   }
   // Seen along its axis the gas hides itself.
@@ -242,11 +251,11 @@ export function jets(T, Data, { steps = 14 } = {}) {
       uniforms.body.value.set(...p.body)
       uniforms.tip.value.set(...p.tip)
     },
-    /** f: { long, torn, start, light, x, y, time, wide } */
-    set(f) {
-      uniforms.shape.value.set(f.long, f.torn, f.start, f.light)
-      uniforms.lean.value.set(f.x, f.y, f.time % 300, f.wide)
-      mesh.visible = f.light > 0.01 && mesh.count > 0
+    /** Length, how torn, where it starts, brightness; its lean x, y; seconds; width. */
+    set(long, torn, start, light, x, y, time, wide) {
+      uniforms.shape.value.set(long, torn, start, light)
+      uniforms.lean.value.set(x, y, time % 300, wide)
+      mesh.visible = light > 0.01 && mesh.count > 0
     },
     /** The camera is in the flame: draw the far side of the volume. */
     inside(on) {

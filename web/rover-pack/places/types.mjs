@@ -25,6 +25,11 @@ export const places = [
     'function tm(n,e,t,i){let KW=RP.types.wheels(n,e,t,i);if(KW)return KW;',
   ],
   [
+    'types: belts',
+    'function cm(n,e,t){',
+    'function cm(n,e,t){let KB=RP.types.belts(n,e,t,cm);if(KB)return KB;',
+  ],
+  [
     'types: the places of a kind',
     'b(i);function v(T,R=0,E=0){',
     'b(i);let KD=RP.types.dress({root:o,material:c.material});function v(T,R=0,E=0){T=KD.pose(T,R);',
@@ -35,7 +40,11 @@ export const places = [
     'h.position.copy(KD.hinge).sub(M.copy(KD.hinge)',
   ],
   ['types: the middle of a loose lid', 'M.copy(ZM)', 'M.copy(KD.middle)'],
-  ['types: the shadow below', 'g.update(T)', 'g.update(KD.six(T))'],
+  [
+    'types: the rover of a ghost',
+    'r=dh({loadout:t,quality:0,hero:!1});r.root.name="Best lap"',
+    'r=dh({loadout:RP.types.ghost(t),quality:0,hero:!1});r.root.name="Best lap"',
+  ],
   // ---- dirt ----
   [
     'types: dirt on other wheels',
@@ -89,12 +98,8 @@ export const places = [
   [
     'types: light around the brake light',
     'if(body && p.z > 0.361) {',
-    'if(body && p.z > kindLight.y) {',
-  ],
-  [
-    'types: the place of the brake light',
-    'max(0.0,abs(p.x)-0.166),max(0.0,abs(p.y-0.484)-0.004)',
-    'max(0.0,abs(p.x)-kindLight.z),max(0.0,abs(p.y-kindLight.x)-0.004)',
+    // Everything in there is written for the usual body: move the point to it.
+    'if(body && p.z > kindLight.y) { vec3 own = p; vec3 p = vec3(abs(own.x)-kindLight.z+0.166,own.y-kindLight.x+0.484,own.z);',
   ],
   [
     'types: how a face is drawn',

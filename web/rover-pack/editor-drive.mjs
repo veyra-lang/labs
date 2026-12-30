@@ -3,9 +3,10 @@
 // Two ways to drive: from any place, without a clock, to feel a jump; or from the start
 // line, which is a timed lap. A lap of the author makes the medals of the circuit.
 import { live } from './course/live.mjs'
-import { HZ, layout, tuned } from './race.mjs'
+import { HZ } from './race.mjs'
 import { MEDALS, medal, medals, ms, signed, splitsFrom, splitsOf } from './attack.mjs'
 import { clock } from './splits.mjs'
+import { author } from './rivals.mjs'
 import { esc } from './hud.mjs'
 import { medalArt } from './decals.mjs'
 
@@ -17,10 +18,11 @@ export function drives(host, pack, shelf) {
 
   /**
    * Drive a built circuit. `from` metres after the line; 0 is a timed lap.
-   * `record` is its entry on the shelf, `back` is where the player goes afterwards.
+   * `record` is its entry on the shelf, `back` is where the player goes afterwards,
+   * `enter` sends a lap to the table of a published circuit.
    */
-  function go({ record, track, from = 0, back, count = 1 }) {
-    ride = { record, track, from, back, count, id: track.id }
+  function go({ record, track, from = 0, back, count = 1, enter = null }) {
+    ride = { record, track, from, back, count, enter, id: track.id }
     host.start(MODE)
   }
 
@@ -28,6 +30,7 @@ export function drives(host, pack, shelf) {
     const { record, track, from } = ride
     const marks = splitsOf(track, 1).filter(m => m > from + 3)
     return {
+      ...rules(track),
       ride,
       course: ride, // the restart key compares the ghost on the screen with this
       track: track.id,
@@ -37,11 +40,6 @@ export function drives(host, pack, shelf) {
       laps: from ? 9 : 1,
       skill: 2,
       seed: 7,
-      turbo: true,
-      rule: null,
-      sky: track.sky,
-      weather: track.plan.weather ? { kind: track.plan.weather, seed: 1 } : null,
-      items: ITEMS,
       from,
       flight: false,
       reference: from ? 0 : shelf.author(record, track.id),
@@ -49,20 +47,30 @@ export function drives(host, pack, shelf) {
       display,
     }
   }
+  /** What is the same for everybody on this circuit, and for the bot. */
+  const rules = track => ({
+    mode: MODE,
+    turbo: true,
+    rule: null,
+    sky: track.sky,
+    weather: track.plan.weather ? { kind: track.plan.weather, seed: 1 } : null,
+    items: ITEMS,
+  })
   const count = pack.count
   pack.count = mode => (mode === MODE ? ride.count : count(mode))
   pack.exits[MODE] = () => ride.back()
 
   // Things that move, water and the place of the start come from the circuit itself.
   const wrap = pack.wrap
-  pack.wrap = (race, track, plan, alive, ...rest) =>
-    wrap(
-      plan?.ride && !race.fallen ? live(race, track, { from: plan.from, pilots: false }) : race,
-      track,
-      plan,
-      alive,
-      ...rest,
-    )
+  let inner = null
+  pack.wrap = (race, track, plan, ...rest) => {
+    if (plan?.mode === MODE && !race.fallen) {
+      const drivers = plan.bot ? { skill: 2, seed: 7 } : { pilots: false }
+      race = live(race, track, { from: plan.from, ...drivers })
+    }
+    inner = race
+    return wrap(race, track, plan, ...rest)
+  }
 
   // ---- on the road ----
   function display(host, race, pack) {
@@ -127,13 +135,20 @@ export function drives(host, pack, shelf) {
     race.run = { mode: MODE, track: id, finished: time, bestLap: car.bestLap, before, fresh }
     if (fresh) {
       const { actual, inputs } = race.local
-      shelf.finish(record, id, time, {
+      const lap = {
         track: id,
         laps: 1,
         loadout: race.players[0].loadout,
         inputs: inputs.slice(0, actual.tick),
         time,
         bestLap: car.bestLap,
+      }
+      shelf.finish(record, id, time, lap)
+      // Publishing sends this lap: the server drives it again.
+      host.store('run-c' + id, lap)
+      ride.enter?.(lap).then(got => {
+        const node = host.ui.querySelector('#built-place')
+        if (node && host.race() === race) node.textContent = got.ok ? 'Place ' + got.rank : got.text
       })
       if (race.line?.length) host.store('ghost-c' + id, race.line)
       race.next = {
@@ -176,6 +191,7 @@ export function drives(host, pack, shelf) {
       <h1 class="lap-time">${t ? time(t) : 'No time'}</h1>
       ${gap === null ? '' : `<p class="delta ${gap < 0 ? 'ahead' : 'behind'}">${signed(gap)}<small>Your best</small></p>`}
       ${mine ? (run.fresh ? '<p class="stamp">Author time</p>' : '') : has ? `<p class="stamp medal-won"><i class="medal-art">${art(has)}</i>${has[0].toUpperCase() + has.slice(1)} medal</p>` : ''}
+      ${plan.ride.enter && run.fresh ? '<p class="quiet" id="built-place"></p>' : ''}
       ${ladder}</div>
       <div class="footer"><div class="footer-group">${button('leave', mine ? pen + 'Edit' : icon('back') + 'Circuit')}${button('replay', 'Replay')}${t ? button('share-built', shareIcon + 'Share') : ''}</div>
       <div class="footer-group">${button('restart', icon('rematch') + 'Again' + (host.settings().touch ? '' : '<kbd>R</kbd>'), 'action', 'data-first')}</div></div>`
@@ -189,14 +205,11 @@ export function drives(host, pack, shelf) {
    */
   function test(track, tell) {
     const mine = ++job
-    const kit = { ...host.kit(), tires: [0, 1, 1, 2, 0][track.region] ?? 0 }
-    const options = { players: [kit], laps: 1, skill: 2, seed: 7 }
-    const base = live(host.sim(host.wasm(), track, options), track, options)
-    const race = tuned(base, track, {
-      skill: 2,
-      items: layout(track, ITEMS),
-      rule: null,
-    })
+    const kit = { ...host.kit(), build: author(track) }
+    const base = pack.sim(host.wasm(), track, { players: [kit], laps: 1, skill: 2, seed: 7 })
+    // The same rules as for the player, but the rover drives itself.
+    const race = pack.wrap(base, track, { ...rules(track), bot: true }, false, 2, [kit], 7, 1)
+    const water = inner
     const [car] = race.cars
     const line = []
     let far = car.progress
@@ -212,8 +225,8 @@ export function drives(host, pack, shelf) {
         if (race.tick % 4 === 0)
           line.push([car.x, car.y, car.z, car.yaw, car.pitch, car.roll, car.progress])
         if (car.finished) return tell({ time: car.finished, line, wet })
-        if (base.fallen(0) && !under) wet.push(car.s)
-        under = base.fallen(0)
+        if (water.fallen(0) && !under) wet.push(car.s)
+        under = water.fallen(0)
         if (car.progress > far + 1) {
           far = car.progress
           since = race.tick

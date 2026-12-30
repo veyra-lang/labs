@@ -12,6 +12,22 @@ const LIFE = {
   upright: 1.7,
   pick: 1.7,
   organ: 2.4,
+  combo: 2.4,
+  banjo: 0.9,
+  mandolin: 1.2,
+  folk: 1.6,
+  vibes: 2.6,
+  celesta: 1.6,
+  glock: 1.6,
+  wood: 0.12,
+  brush: 0.4,
+  saz: 1.6,
+  balalaika: 0.7,
+  darbuka: 0.5,
+  pipe: 1.1,
+  zill: 0.8,
+  tower: 2.6,
+  jingle: 0.42,
   reed: 2.6,
   kick: 0.42,
   snare: 0.34,
@@ -26,6 +42,28 @@ const LIFE = {
   shaker: 0.2,
   bell: 1.4,
 }
+// Played by a tone that never stops, so that notes can be tied: overtones, breath, height.
+const WINDS = {
+  // A trace of the second and third overtone, no more.
+  whistle: {
+    tones: [1, 0.045, 0.018],
+    up: 12,
+    level: 0.16,
+    breath: 0.5,
+    hiss: 0.022,
+    tongue: -0.7,
+  },
+  // A closed tube of wood: the odd overtones, and more of them the harder it is blown.
+  clarinet: {
+    tones: [1, 0.05, 0.62, 0.05, 0.36, 0.07, 0.24, 0.1, 0.16, 0.08, 0.1, 0.06, 0.06, 0.03],
+    up: 0,
+    level: 0.15,
+    breath: 0.12,
+    hiss: 0.012,
+    tongue: -0.25,
+    open: [700, 3600],
+  },
+}
 const steady = new Set(['organ', 'reed', 'fuzz', 'combo'])
 
 /** The list of sounds that a song needs, each { key, voice, m, v, take, seconds }. */
@@ -38,11 +76,11 @@ export function needs(song) {
     )
     for (let turn = 0; turn < versions; turn++) {
       const s = section(song, name, turn, up)
-      const pace =
-        60 / (song.bpm * (song.sections[name].pace ?? 1) * (song.sections[name].slow ?? 1))
+      const slowest = Math.min(...[song.sections[name].pace ?? 1].flat())
+      const pace = 60 / (song.bpm * slowest * (song.sections[name].slow ?? 1))
       for (const n of s.bars.flat()) {
         const p = song.players[n.who]
-        if (p.voice === 'whistle') continue
+        if (WINDS[p.voice]) continue
         const u = (used[n.who] ??= { notes: new Map() })
         const m = p.m ?? n.m ?? 60
         u.notes.set(m, Math.max(u.notes.get(m) ?? 0, n.len * pace))
@@ -157,7 +195,7 @@ export function band(context, destination, song, sounds, room) {
     players[who] = { ...p, gate, level: db(p.gain + 8), last: null, turn: 0 }
   }
 
-  // ---- the whistle: one tone that glides, and the breath around it ----
+  // ---- winds: one tone that glides, and the breath around it ----
   const air = context.createBuffer(1, rate, rate)
   const hiss = air.getChannelData(0)
   let s = 7
@@ -167,11 +205,11 @@ export function band(context, destination, song, sounds, room) {
   }
   function lips(p) {
     const tone = context.createOscillator()
-    // A trace of the second and third overtone, no more.
+    const kind = WINDS[p.voice]
     tone.setPeriodicWave(
       context.createPeriodicWave(
-        new Float32Array([0, 0, 0, 0]),
-        new Float32Array([0, 1, 0.045, 0.018]),
+        new Float32Array(kind.tones.length + 1),
+        new Float32Array([0, ...kind.tones]),
       ),
     )
     const wind = context.createBufferSource()
@@ -180,7 +218,7 @@ export function band(context, destination, song, sounds, room) {
     const mouth = context.createBiquadFilter()
     mouth.type = 'bandpass'
     mouth.Q.value = 7
-    const breath = gain(0.5)
+    const breath = gain(kind.breath)
     const rough = context.createBiquadFilter()
     rough.type = 'highpass'
     rough.frequency.value = 3800
@@ -189,14 +227,23 @@ export function band(context, destination, song, sounds, room) {
     shake.frequency.value = 5.4
     const depth = gain(0, tone.detune)
     shake.connect(depth)
-    tone.connect(level)
+    let bore = null
+    if (kind.open) {
+      bore = context.createBiquadFilter()
+      bore.type = 'lowpass'
+      bore.Q.value = 0.6
+      bore.frequency.value = kind.open[0]
+      tone.connect(bore).connect(level)
+    } else tone.connect(level)
     wind.connect(mouth).connect(breath).connect(level)
-    wind.connect(rough).connect(gain(0.022, level))
+    wind.connect(rough).connect(gain(kind.hiss, level))
     tone.start()
     wind.start()
     shake.start()
     return {
+      kind,
       tone,
+      bore,
       mouth,
       level,
       depth,
@@ -206,15 +253,18 @@ export function band(context, destination, song, sounds, room) {
   }
   function blow(p, n, t, len) {
     const w = (p.lips ??= lips(p))
-    const f = hz(n.m + (p.up ?? 12))
+    const { kind } = w
+    const f = hz(n.m + (p.up ?? kind.up))
     const legato = t - w.end < 0.03
     // The tongue starts a note a little low; a tied note only slides.
-    const from = f * 2 ** ((n.from ? n.from : legato ? 0 : -0.7) / 12)
+    const from = f * 2 ** ((n.from ? n.from : legato ? 0 : kind.tongue) / 12)
     if (!legato || n.from) w.tone.frequency.setValueAtTime(from, t)
     w.tone.frequency.setTargetAtTime(f, t, legato && !n.from ? 0.011 : 0.019)
     if (n.fall) w.tone.frequency.setTargetAtTime(f * 0.7, t + len * 0.6, len * 0.3)
     w.mouth.frequency.setTargetAtTime(f, t, 0.01)
-    const v = p.level * n.v * 0.16 // a sine is this much louder than the sounds of the studio
+    const v = p.level * n.v * kind.level // a bare tone is much louder than the sounds of the studio
+    if (w.bore)
+      w.bore.frequency.setTargetAtTime(kind.open[0] + kind.open[1] * n.v ** 1.6 + f, t, 0.03)
     if (legato) {
       w.level.gain.setTargetAtTime(v * 0.45, t - 0.004, 0.007)
       w.level.gain.setTargetAtTime(v, t + 0.018, 0.02)
@@ -234,7 +284,7 @@ export function band(context, destination, song, sounds, room) {
   function play(note, t, len) {
     const p = players[note.who]
     t = Math.max(t, now() + 0.001)
-    if (p.voice === 'whistle') return blow(p, note, t, len)
+    if (WINDS[p.voice]) return blow(p, note, t, len)
     const all = bank.get(note.who)
     if (!all) return
     const m = p.m ?? note.m ?? 60

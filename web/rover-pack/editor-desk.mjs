@@ -5,22 +5,12 @@
 // good road stays and the reason stands where it is wrong.
 import { KINDS } from './course/kinds.mjs'
 import { esc } from './hud.mjs'
-import { LIMITS, clamp, metresOf, mod, nearest, notch, placeOf, pose } from './editor-line.mjs'
-import {
-  MOST,
-  PLACES,
-  PROPS,
-  SHOWN,
-  SKIES,
-  TIMES,
-  WIDTHS,
-  element,
-  nameOf,
-} from './editor-sketch.mjs'
+import { LIMITS, clamp, metresOf, mod, nearest, placeOf, pose } from './editor-line.mjs'
+import { PLACES, PROPS, SHOWN, SKIES, TIMES, WIDTHS, element, nameOf } from './editor-sketch.mjs'
 import * as edit from './editor-edits.mjs'
 import { GROUND, drawMap, frame, pad, sampleOf, survey, thing } from './editor-map.mjs'
 import { SHAPES } from './editor-shapes.mjs'
-import { pen, shareIcon } from './editor-drive.mjs'
+import { shareIcon } from './editor-drive.mjs'
 
 const ACID = '#ebff00'
 const PAPER = '#fffdf2'
@@ -44,7 +34,6 @@ const ICONS = {
   flag: svg('M6 21V4M6 5h12l-3 4 3 4H6'),
   whole: svg('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'),
   close: svg('M6 6l12 12M18 6L6 18'),
-  cone: svg('M12 4l5 15H7zM5 19h14M9.500 12h5'),
 }
 const TOOLS = [
   ['line', 'Line'],
@@ -61,7 +50,6 @@ const GROUPS = [
   ['Moving', 'Moving'],
   ['Things', 'Things'],
 ]
-const FLIPS = new Set(['side', 'first'])
 const PAD = 'pad'
 const TAP = 7 // points that a finger may move and still tap
 
@@ -296,6 +284,19 @@ export function desk(host, pack, { shelf, drives }) {
     }
     if (!d.view || d.fitted !== false) fit()
     refresh()
+  }
+  /**
+   * After a change: show the whole road again when a part of it is hidden, or when it
+   * has become much smaller. Otherwise the map keeps still under the finger.
+   */
+  function settle() {
+    if (!d.fitted || !d.w) return
+    const info = survey(state().sketch, state().line)
+    const [x0, z0, x1, z1] = info.box
+    const [top, right, bottom, left] = room()
+    const [a, b] = [screen({ x: x0, z: z0 }), screen({ x: x1, z: z1 })]
+    const seen = a.x > left - 6 && a.y > top - 6 && b.x < d.w - right + 6 && b.y < d.h - bottom + 26
+    if (!seen || frame(info, d.w, d.h, room()).scale > d.view.scale * 1.4) fit()
   }
   function fit() {
     d.fitted = true
@@ -662,7 +663,7 @@ export function desk(host, pack, { shelf, drives }) {
     )
     root.addEventListener('click', e => {
       const node = e.target.closest('[data-desk]')
-      if (node && !node.disabled) act(node.dataset.desk, node)
+      if (node && !node.disabled) act(node.dataset.desk)
     })
     root.addEventListener('input', slide)
     root.addEventListener('change', slide)
@@ -926,7 +927,7 @@ export function desk(host, pack, { shelf, drives }) {
     d.drag = null
     d.stroke = null
     dirty()
-    if (d.moved && d.fitted) fit()
+    if (d.moved) settle()
   }
   function cancel() {
     if (!d?.drag) return
@@ -1148,9 +1149,12 @@ export function desk(host, pack, { shelf, drives }) {
     el.tray.dataset.what = what()
     el.tray.innerHTML = html
     if (same && at) el.tray.querySelector('.desk-row.wide').scrollLeft = at
+    // Phones put their buttons above the tray, however high it is.
+    const top = el.tray.getBoundingClientRect().top - el.root.getBoundingClientRect().top
+    el.root.style.setProperty('--tray', Math.round(top) + 'px')
     pictures()
     if (tool === 'height') watchProfile()
-    if (d.fitted && d.w) fit()
+    settle()
   }
   const what = () => [d.tool, d.group, d.pick?.kind === 'item'].join()
 
@@ -1393,7 +1397,6 @@ export function desk(host, pack, { shelf, drives }) {
   }
 
   // ---- sliders ----
-  let sliding = null
   function slide(e) {
     const { key, unit } = e.target.dataset
     if (!key || d.pick?.kind !== 'item') return
@@ -1401,20 +1404,17 @@ export function desk(host, pack, { shelf, drives }) {
     const next = edit.setItem(d.now, d.pick.k, key, value)
     e.target.nextElementSibling.textContent = show2(value, unit, key)
     if (e.type === 'input') {
-      sliding = next
       if (!next.no) {
         d.preview = next
         refresh()
       }
     } else {
-      sliding = null
       if (!commit(next, { quiet: true })) tray()
     }
   }
-  void sliding
 
   // ---- commands ----
-  function act(all, node) {
+  function act(all) {
     const [name, a, b] = all.split(':')
     const { now, pick } = d
     const look = more => commit({ ...now, sketch: { ...now.sketch, ...more } })
@@ -1488,7 +1488,6 @@ export function desk(host, pack, { shelf, drives }) {
       case 'sky':
         return look({ sky: +a })
     }
-    void node
   }
   function drop() {
     const { pick, now } = d
@@ -1565,7 +1564,3 @@ export function desk(host, pack, { shelf, drives }) {
     },
   }
 }
-void MOST
-void FLIPS
-void notch
-void pen

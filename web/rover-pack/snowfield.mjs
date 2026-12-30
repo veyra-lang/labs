@@ -136,16 +136,16 @@ export function snowField(track, { cols = 72 } = {}) {
     for (let r = a; r < b; r++)
       for (let c = 0; c < cols; c++)
         if (Math.abs((c + 0.5) * cell - HALF - pad.d) < pad.width / 2 + 0.1)
-          on[(((r % rows) + rows) % rows) * cols + c] = 0
+          on[(((r % rows) + rows) % rows) * cols + c] = 2
   }
-  const inside = distance(on, 0) // from snow to the nearest bare cell
-  const outside = distance(on, 1) // from bare road to the nearest snow
+  const inside = distance(on, false) // from snow to the nearest bare cell
+  const outside = distance(on, true) // from bare road to the nearest snow
 
   /** Metres to the nearest cell with this value, along rows, columns and diagonals. */
   function distance(field, value) {
     const far = 99
     const out = new Float32Array(size).fill(far)
-    for (let i = 0; i < size; i++) if (field[i] === value) out[i] = 0
+    for (let i = 0; i < size; i++) if ((field[i] === 1) === value) out[i] = 0
     const slant = Math.hypot(cell, cs)
     const at = (r, c) => (c < 0 || c >= cols ? far : out[(((r % rows) + rows) % rows) * cols + c])
     // Two turns, because the road is a ring.
@@ -199,21 +199,29 @@ export function snowField(track, { cols = 72 } = {}) {
       const i = r * cols + c
       const d = (c + 0.5) * cell - HALF
       wave[i] = waves(s, d)
-      if (!on[i]) continue
+      // The edge wanders: tongues of snow on the paving, bays in the snow.
+      const small = rough(s, d) - 0.5
+      const lump = lumps(s, d) - 0.5
+      const edge =
+        (on[i] === 1 ? inside[i] - cell * 0.5 : cell * 0.5 - outside[i]) +
+        0.5 * (wave[i] - 0.5) +
+        0.42 * lump +
+        0.1 * small
+      if (on[i] === 2 || edge <= 0 || outside[i] > 0.62) continue
       const u = d / width[r]
       const side = Math.abs(u)
       let h = 0.026 + 0.052 * soft(0.42, 0.95, side + 0.2 * (wave[i] - 0.5))
       const lee = soft(0.1, 1, u * across)
       h += 0.075 * lee * soft(0.35, 0.8, tongues(s - u * 1.6, d * 0.4))
       h += 0.05 * curve * soft(0.45, 0.95, u * inner)
-      h += 0.02 * (wave[i] - 0.5) + 0.017 * (lumps(s, d) - 0.5) * (0.6 + side)
+      h += 0.02 * (wave[i] - 0.5) + 0.017 * lump * (0.6 + side)
       h = Math.max(0.012, h * amount)
       if (streets > 0) {
         // Swept to the sides, trodden down, melted in patches.
         const thin =
           0.0115 +
           0.012 * (wave[i] - 0.5) +
-          0.012 * (lumps(s, d) - 0.5) +
+          0.012 * lump +
           0.045 * soft(0.78, 1, side + 0.12 * (wave[i] - 0.5))
         h += (Math.max(0.002, thin * (taste.depth ?? 1)) - h) * streets
       }
@@ -221,11 +229,33 @@ export function snowField(track, { cols = 72 } = {}) {
       const wanted = taste.at?.(s, d, h, { width: width[r], curve: bend[r] })
       h = wanted ?? (h > 0.07 ? 0.07 + (MOST - 0.07) * Math.tanh((h - 0.07) / (MOST - 0.07)) : h)
       // A round edge, broken here and there.
-      const lip = 0.1 + h * 2.4
-      const t = clamp((inside[i] - cell * 0.5) / lip + (rough(s, d) - 0.5) * 0.5)
+      const lip = 0.16 + h * 3.4
+      const t = clamp(edge / lip + small * 0.4)
       deep[i] = clamp(h, 0, DEEP) * Math.sqrt(1 - (1 - t) * (1 - t))
     }
   }
+
+  // The wind rounds what the cells left square.
+  const row = new Float32Array(cols)
+  for (let turn = 0; turn < 2; turn++) {
+    for (let r = 0; r < rows; r++) {
+      const o = r * cols
+      for (let c = 0; c < cols; c++) row[c] = deep[o + c]
+      for (let c = 1; c < cols - 1; c++)
+        deep[o + c] = row[c] * 0.5 + (row[c - 1] + row[c + 1]) * 0.25
+    }
+    for (let c = 0; c < cols; c++) {
+      const first = deep[c]
+      let before = deep[(rows - 1) * cols + c]
+      for (let r = 0; r < rows; r++) {
+        const i = r * cols + c
+        const here = deep[i]
+        deep[i] = here * 0.5 + (before + (r + 1 < rows ? deep[i + cols] : first)) * 0.25
+        before = here
+      }
+    }
+  }
+  for (let i = 0; i < size; i++) if (on[i] === 2) deep[i] = 0
 
   const data = new Uint8Array(size * 4)
   const height = (r, c) =>
@@ -243,7 +273,7 @@ export function snowField(track, { cols = 72 } = {}) {
       const side = Math.abs(((c + 0.5) * cell - HALF) / width[r])
       const blown = 0.72 * soft(0.45, 1, side + 0.5 * (wave[i] - 0.5))
       const close = clamp(1 - (outside[i] - cell * 0.5) / 0.5)
-      data[o + 3] = on[i] ? 255 : Math.round(255 * Math.max(close, blown))
+      data[o + 3] = on[i] === 1 ? 255 : Math.round(255 * Math.max(close, blown))
     }
 
   return {

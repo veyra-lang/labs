@@ -4,8 +4,8 @@
 .sketch {
   position: absolute;
   right: calc(var(--x, 2vw) + 9.4em);
-  bottom: calc(var(--foot, 3vh) + 0.4em);
-  width: 2.5em;
+  bottom: calc(var(--foot, 3vh) + 1.3em);
+  width: 2.2em;
   font-size: clamp(14px, 2.2vh, 30px);
   opacity: 0;
   transition: opacity 0.4s;
@@ -24,6 +24,9 @@
   stroke-width: 1.1;
   stroke-linejoin: round;
   stroke-linecap: round;
+}
+.sketch [hidden] {
+  display: none;
 }
 .sketch [data-wheel] {
   fill: #0c0e0dcc;

@@ -23,8 +23,20 @@ export const tub = (b, m, t) => {
   // The black band under the lid; at the back and in front it hangs lower.
   const band = [0.567, 0.2335, -0.3445, 0.3445, 0.0715, 0.0555]
   b.region = 0
-  wall(b, [t.inset(band, 0, 0.004), t.inset(band, 0, -0.002), t.inset(band, 0.018, -0.0025), t.inset(band, 0.021, 0.001)], INK.black, O)
-  t.back(b, 0, 0.566, 0.35, 0, () => b.box(0, 0.0005, 0, 0.352, 0.01, 0.034, 0.013, INK.black, 0.003))
+  wall(
+    b,
+    [
+      t.inset(band, 0, 0.004),
+      t.inset(band, 0, -0.002),
+      t.inset(band, 0.018, -0.0025),
+      t.inset(band, 0.021, 0.001),
+    ],
+    INK.black,
+    O,
+  )
+  t.back(b, 0, 0.566, 0.35, 0, () =>
+    b.box(0, 0.0005, 0, 0.352, 0.01, 0.034, 0.013, INK.black, 0.003),
+  )
   t.brake(b, m, { z: 0.3565 })
   t.mouth(b, [0.588, 0.2295, -0.3405, 0.3405, 0.0675, 0.0515], 0.33, O)
   b.region = 0
@@ -46,7 +58,8 @@ export const tub = (b, m, t) => {
   t.front(b, 0, 0.5, -0.3515, 0.012, () => {
     b.box(0, 0.0005, 0, 0.32, 0.009, 0.086, 0.036, INK.black, 0.003)
     b.box(0, 0.002, 0, 0.306, 0.009, 0.073, 0.031, INK.glass, 0.002)
-    for (const s of [-1, 1]) b.at(s * m.lamps[0], 0.004, 0, 0, 0, 0, () => t.lamp(b, m.lamps[3], INK.dark))
+    for (const s of [-1, 1])
+      b.at(s * m.lamps[0], 0.004, 0, 0, 0, 0, () => t.lamp(b, m.lamps[3], INK.dark))
     t.lens(b, 0, 0.004, 0, 0.0145)
     for (const s of [-1, 1]) t.lens(b, s * 0.04, 0.004, 0, 0.0085)
   })
@@ -73,7 +86,8 @@ export const tub = (b, m, t) => {
     b.box(0, 0.001, 0, 0.128, 0.006, 0.036, 0.007, INK.stone, 0.002)
     for (const s of [-1, 1]) {
       t.lens(b, s * 0.098, 0, 0.004, 0.0105)
-      if (b.detail) for (const d of [0.12, 0.137]) b.disk(s * d, 0.001, 0.003, 0.0062, 0.004, INK.deep)
+      if (b.detail)
+        for (const d of [0.12, 0.137]) b.disk(s * d, 0.001, 0.003, 0.0062, 0.004, INK.deep)
     }
   })
   t.front(b, 0, 0.165, -0.2855, 0.36, () => {
@@ -99,15 +113,18 @@ export const lid = (b, m, t) => {
       [...row.slice(0, 1), 0.2345, -0.346, 0.346, 0.0725, 0.0565, 0.7],
       [0.594, ...row.slice(1), 0.95],
       [0.61, 0.238, -0.3495, 0.3495, 0.076, 0.06],
-      ...t.crown([0.61, 0.238, -0.3495, 0.3495, 0.076, 0.06], [
-        [0.011, 0.0025],
-        [0.02, 0.0085],
-        [0.0275, 0.0185],
-        [0.032, 0.031],
-        [0.0348, 0.05],
-        [0.0365, 0.085],
-        [0.0372, 0.14],
-      ]),
+      ...t.crown(
+        [0.61, 0.238, -0.3495, 0.3495, 0.076, 0.06],
+        [
+          [0.011, 0.0025],
+          [0.02, 0.0085],
+          [0.0275, 0.0185],
+          [0.032, 0.031],
+          [0.0348, 0.05],
+          [0.0365, 0.085],
+          [0.0372, 0.14],
+        ],
+      ),
     ],
     INK.shell,
     { ...O, caps: 2 },
@@ -135,8 +152,14 @@ export const rim = (b, m, t) => {
     [0.0455, 0.02],
     [0.0462, 0.008],
   ]
-  b.lathe(ring.map(([y, r]) => [y * w, r * k]), INK.shell, n, 2)
+  b.lathe(
+    ring.map(([y, r]) => [y * w, r * k]),
+    INK.shell,
+    n,
+    2,
+  )
   b.disk(0, 0.0462 * w, 0, 0.0085, 0.003, INK.iron, 6)
 }
 
-export const leg = (b, m, t) => t.trail(b, m, { from: 0.165, up: -0.012, motor: 0.034, colour: t.INK.steel })
+export const leg = (b, m, t) =>
+  t.trail(b, m, { from: 0.165, up: -0.012, motor: 0.034, colour: t.INK.steel })

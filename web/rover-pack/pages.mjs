@@ -12,7 +12,7 @@ import {
   signed,
   worth,
 } from './attack.mjs'
-import { ruleOf } from './calendar.mjs'
+import { RACES, ruleOf } from './calendar.mjs'
 import { bottleIcon, decal, medalArt } from './decals.mjs'
 import { DAILY_PAY, MEDAL_PAY, levelOf, nutsOf } from './driver.mjs'
 import { esc } from './hud.mjs'
@@ -160,7 +160,7 @@ export function pages(host, pack) {
       <nav class="doors">
         <button class="door acid" data-act="online" data-first><b>Online</b><small>${link === 'off' ? 'Bots, no connection' : people > 1 ? plural(people, 'player') + ' online' : 'Race up to 5 rivals'}</small>${icon('arrow')}</button>
         <button class="door" data-act="circuits"><b>Time attack</b><small>${open ? 'New daily challenge' : `${medalled} / ${list.length} medals`}</small>${icon('arrow')}</button>
-        <div>${button('garage', icon('garage') + 'Garage', 'side')}${editor === null ? '' : button('workshop', icon('slope') + 'My circuits', 'side')}${button('settings', icon('settings') + 'Settings', 'side')}</div>
+        <div>${button('garage', icon('garage') + 'Garage', 'side')}${editor ? button('workshop', icon('slope') + 'My circuits', 'side') : ''}${button('settings', icon('settings') + 'Settings', 'side')}</div>
       </nav><small class="edition">Version ${VERSION}</small>`
     },
 
@@ -208,7 +208,7 @@ export function pages(host, pack) {
             ? main('ready', me.ready ? 'Ready' : 'Get ready')
             : ''
       return `<div class="grid-page"><div class="grid-head">
-        <div><h2 class="subhead">${esc(track?.name)} · ${plural(room.laps, 'lap')}</h2>
+        <div><h2 class="subhead">${[esc(track?.name), plural(room.laps, 'lap'), ...(RACES[room.rule] ? [RACES[room.rule].name] : [])].join(' · ')}</h2>
         <h1 class="title">${room.private ? `<span class="code">${room.code}</span>` : `Start in <span id="wait">${Math.ceil(room.wait ?? 0)}</span>`}</h1></div>
         ${room.private ? button('copy-invite', icon('save') + 'Copy link') : ''}
         ${
@@ -292,17 +292,6 @@ export function pages(host, pack) {
           (course.field ? '' : `<div id="ghost">${ghostPick(ghost, ghosts > 1)}</div>`) +
             main('start', 'Start'),
         )}`
-    },
-
-    /** Circuits that the player built. */
-    workshop(built) {
-      return `${top('home', 'Back')}<div class="circuits scroll"><div class="head"><h1 class="title">My circuits</h1>${button('build', icon('plus') + 'New circuit', 'action')}</div>
-        <div class="tiles">${built
-          .map(
-            (c, k) =>
-              `<button class="tile drawn" data-act="built:${esc(c.id)}" ${k ? '' : 'data-first'}><i class="course-map">${c.map ?? ''}</i><b>${esc(c.name)}</b><span>${medal(c.medal)}<em>${c.time ? time(c.time) : 'No lap'}</em></span></button>`,
-          )
-          .join('')}</div></div>`
     },
 
     /** The end of a lap in Time attack. */

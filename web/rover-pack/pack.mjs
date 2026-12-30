@@ -3,7 +3,7 @@
 import { tuned, layout, HZ } from './race.mjs'
 import { moves } from './moves.mjs'
 import { PALETTES, KIN, GRADES } from './skies.mjs'
-import { today } from './calendar.mjs'
+import { loan, today } from './calendar.mjs'
 import { FIRST_KIND } from './attack.mjs'
 import { KEY, revive, settle, TRAILS, GLOWS, HORNS, unlocked } from './driver.mjs'
 import { SAMPLE } from './duel.mjs'
@@ -90,7 +90,7 @@ export function create(host) {
 
   /**
    * A clean lap of a bot with turbo: its time is the author medal, its line is a ghost.
-   * `what` is a circuit or { track, laps, loadout, rule } for the challenge of the day.
+   * `what` is a circuit or { track, laps, loadout, rule, sky } for the challenge of the day.
    */
   pack.author = what => {
     const {
@@ -98,18 +98,20 @@ export function create(host) {
       laps = 1,
       loadout,
       rule = null,
+      sky = null,
     } = typeof what === 'object' ? what : { track: what }
-    const key = JSON.stringify([id, laps, loadout, rule])
+    const key = JSON.stringify([id, laps, loadout, rule, sky])
     if (references.has(key)) return references.get(key)
     const track = host.circuit(id)
-    const kit = loadout ?? { ...host.kit(), build: author(track) }
-    const base = host.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 })
+    // Always the same rover, whatever the player drives and however broken it is.
+    const kit = loadout ?? loan({ kind: FIRST_KIND, build: author(track) }, host.kit())
+    const base = pack.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 })
     const race = tuned(base, track, {
       skill: 2,
       items: layout(track, { nuts: false }),
       rule,
       specs: pack.outfit?.(base, [kit]),
-      weather: pack.weather?.trial?.(track),
+      weather: pack.weather?.trial?.(track, sky),
     })
     const line = []
     const [car] = race.cars
@@ -119,7 +121,8 @@ export function create(host) {
         line.push([car.x, car.y, car.z, car.yaw, car.pitch, car.roll, car.progress])
     }
     const lap = { time: car.finished || 60 * laps, line }
-    references.set(key, lap)
+    // Before the new simulation is here the old one answers, once.
+    if (pack.physics.ready) references.set(key, lap)
     return lap
   }
   pack.reference = what => pack.author(what).time
@@ -143,10 +146,12 @@ export function create(host) {
   pack.steady = ride()
   pack.blink = beacon()
   Object.assign(pack, lookBack())
-  pack.wrap = (race, track, p, alive, skill, players) => {
+  pack.wrap = (race, track, p, alive, skill, players, seed, laps) => {
     if (!p) return race
+    race = pack.ruled?.(race, track, p, laps) ?? race
     const specs = pack.outfit?.(race, players)
-    const items = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
+    const goods = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
+    const items = race.survival?.goods?.(goods) ?? goods
     const all = tuned(race, track, {
       skill,
       turbo: p.turbo,
@@ -208,6 +213,8 @@ export function create(host) {
     intro = race.countdown > 3.05 ? INTRO : 0
     return null
   }
+  /** One short word in the middle of the picture. */
+  pack.call = (...word) => display2?.call(...word)
   pack.hud = (race, base) => {
     display2 = race.plan ? (race.plan.display ?? display)(host, race, pack) : null
     return (state, countdown, net, quiet) => {
@@ -244,9 +251,10 @@ export function create(host) {
     fx?.dispose()
     cameras = director(host.T, stage.track)
     const race = live
-    const items = race?.plan
-      ? layout(stage.track, { cells: !!race.plan.items?.cells, nuts: !!race.plan.items?.nuts })
-      : []
+    const items = !race?.plan
+      ? []
+      : (race.local?.actual?.items ??
+        layout(stage.track, { cells: !!race.plan.items?.cells, nuts: !!race.plan.items?.nuts }))
     fx = scenery(host.T, host.W, {
       ...stage,
       items,
@@ -256,6 +264,7 @@ export function create(host) {
         glow: GLOWS.find(x => x.id === profile.looks.glow),
       },
       sky: stage.track.sky,
+      weather: pack.weather.race && pack.weather.now,
       sunDir: stage.sunDir,
     })
     stage.fx = fx
@@ -293,7 +302,7 @@ export function create(host) {
     const race = host.race()
     const actual = race?.results ? null : race?.local?.actual
     flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready }) || 0 : 0
-    if (flash > 0.7 && wasFlash <= 0.7) music?.cue('thunder')
+    if (flash > 0.7 && wasFlash <= 0.7 && !pack.weather.race) music?.cue('thunder')
     wasFlash = flash
     if (finish && !finish.done) {
       finish.done = true

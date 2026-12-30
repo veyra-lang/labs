@@ -83,26 +83,30 @@ export const pixels = canvas =>
     .getContext('2d', { willReadFrequently: true })
     .getImageData(0, 0, canvas.width, canvas.height)
 
+// A round edge in three small steps of eight copies each: smooth at sharp corners as well.
+const STEPS = [0.5, 0.31, 0.19]
 /** The picture with an edge around it, like a sticker cut from a sheet. */
 export function edged(canvas, width, colour) {
   if (!width) return canvas
   const [w, h] = [canvas.width + width * 2, canvas.height + width * 2]
-  const flat = sheetOf(canvas.width, canvas.height)
+  let flat = sheetOf(w, h)
   let ctx = flat.getContext('2d')
-  ctx.drawImage(canvas, 0, 0)
+  ctx.drawImage(canvas, width, width)
   ctx.globalCompositeOperation = 'source-in'
   ctx.fillStyle = colour
   ctx.fillRect(0, 0, w, h)
-  const out = sheetOf(w, h)
-  ctx = out.getContext('2d')
-  const steps = Math.max(16, Math.ceil(width * 2))
-  for (const r of [width, width * 0.5])
-    for (let i = 0; i < steps; i++) {
-      const a = (i / steps) * Math.PI * 2
-      ctx.drawImage(flat, width + Math.cos(a) * r, width + Math.sin(a) * r)
+  STEPS.forEach((part, k) => {
+    const next = sheetOf(w, h)
+    ctx = next.getContext('2d')
+    ctx.drawImage(flat, 0, 0)
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8 + k / 24) * Math.PI * 2
+      ctx.drawImage(flat, Math.cos(a) * width * part, Math.sin(a) * width * part)
     }
+    flat = next
+  })
   ctx.drawImage(canvas, width, width)
-  return out
+  return flat
 }
 
 /** Cut to what is visible, or null when there is nothing. */

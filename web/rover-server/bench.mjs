@@ -13,7 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { link } from '../rover-pack/link.mjs'
-import { CLASSIC, RULES } from '../rover-pack/arena.mjs'
+import { CLASSIC, RULES, loadout } from '../rover-pack/arena.mjs'
 import { frames, streams } from './races.mjs'
 import { world as rules } from './racer.mjs'
 
@@ -185,10 +185,15 @@ export async function measure(options = {}) {
   const humans = o.humans || o.players
   const w = world()
   const track = sim.So(o.track)
+  // With the new rules everybody has upgrades, as in a real room.
+  const parts =
+    o.wire === 1
+      ? Array(o.players).fill(sim.wh())
+      : arena.grid({ track: o.track, own: loadout(sim.wh()), skill: 1, seed: 5, count: o.players })
   const seats = Array.from({ length: o.players }, (_, i) => ({
     name: 'P' + i,
     bot: i >= humans,
-    loadout: sim.wh(),
+    loadout: parts[i],
     connected: true,
   }))
   const round = 77
@@ -362,7 +367,10 @@ export async function measure(options = {}) {
           ? c.driver(me, w.now, dt)
           : { throttle: 0, brake: 1, steer: 0 }
       if (o.flip && c.i === o.flip.player && begun && w.now >= begun) {
-        if (++c.turns === o.flip.frame) input = { ...input, steer: input.steer > 0 ? -1 : 1 }
+        // Against the way the wheels turn now: their speed is limited, so a turn
+        // in the same direction would not show.
+        if (++c.turns === o.flip.frame)
+          input = { ...input, steer: me && input.steer >= me.steer ? -1 : 1 }
       }
       const from = performance.now()
       const view = c.page.advance(dt, input)
