@@ -272,6 +272,33 @@ export function chassis(loadout) {
   }
 }
 
+/**
+ * What hides the sky from the ground, for the area light: the box, the frame
+ * between the wheels and the wheels, right half, in metres. One object per kind.
+ */
+export const SHADES = Object.fromEntries(
+  Object.entries(MOUNTS).map(([id, { hull, floor, lid, wheel, axles }]) => [
+    id,
+    {
+      body: {
+        x: hull.w - 0.02,
+        z0: hull.z0 + 0.018,
+        z1: hull.z1 - 0.015,
+        y0: hull.y0 + 0.01,
+        y1: lid.y - 0.03,
+      },
+      frame: {
+        x: wheel.x - wheel.w - 0.033,
+        z0: axles[0] - wheel.r * 0.7,
+        z1: axles.at(-1) + wheel.r * 0.7,
+        y0: floor,
+        y1: hull.y0 + 0.02,
+      },
+      wheels: axles.map(z => ({ x: wheel.x, z, r: wheel.r + 0.002, half: wheel.w - 0.003 })),
+    },
+  ]),
+)
+
 const dice = seed => {
   let a = seed >>> 0 || 1
   return () => {

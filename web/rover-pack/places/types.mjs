@@ -40,7 +40,6 @@ export const places = [
     'h.position.copy(KD.hinge).sub(M.copy(KD.hinge)',
   ],
   ['types: the middle of a loose lid', 'M.copy(ZM)', 'M.copy(KD.middle)'],
-  ['types: the shadow below', 'g.update(T)', 'g.update(KD.six(T))'],
   // ---- dirt ----
   [
     'types: dirt on other wheels',

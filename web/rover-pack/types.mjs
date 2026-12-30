@@ -99,7 +99,7 @@ export function types(host, pack) {
     grade: (a.grade + b.grade) / 2,
     bank: (a.bank + b.bank) / 2,
   })
-  /** The shadow under the rover wants three pairs. */
+  /** The belts of the game want three pairs. */
   const six = car => {
     const w = car.wheels
     if (w?.length !== 4) return car
@@ -149,21 +149,17 @@ export function types(host, pack) {
         hinge: point(STOCK.hinge),
         middle: point(STOCK.middle),
         pose: car => car,
-        six: c => c,
       }
     }
     const m = MOUNTS[kind]
     const uniforms = (material.userData.kind ??= look(m))
     root.getObjectByName('Flexible mast')?.position.set(...m.pennant)
-    const shadow = root.getObjectByName('Contact shading')
-    shadow?.scale.set(m.wheel.x / 0.235, 1, m.axles.at(-1) / 0.286)
     const eyes = uniforms.kindLook.value
     const own = ((born++ * 0.618) % 1) * 5
     let last = 0
     return {
       hinge: point([0, ...m.hinge]),
       middle: point([0, m.lid.y - 0.03, (m.lid.z0 + m.lid.z1) / 2]),
-      six,
       pose(car, time = 0) {
         const step = Math.min(0.1, Math.max(0, time - last))
         last = time
