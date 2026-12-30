@@ -184,6 +184,11 @@ const run = job => {
   return r.value
 }
 const mean = list => list.reduce((a, b) => a + b, 0) / list.length
+/** The mean without the best and the worst fifth: one lucky or lost bend says nothing. */
+const fair = list => {
+  const cut = Math.floor(list.length / 5)
+  return mean(list.toSorted((a, b) => a - b).slice(cut, list.length - cut))
+}
 
 /** Lap times of builds on many circuits, each with its own number of laps. */
 function clock(sim, tracks) {
@@ -209,8 +214,8 @@ export function gains(sim, tracks, want = () => true) {
   const time = clock(sim, tracks)
   const young = { ...plain(), stage: 1, ...Object.fromEntries(LINES.map(l => [l.id, 1])) }
   const steps = (count, put) => {
-    const at = Array.from({ length: count + 1 }, (_, k) => mean(time({ ...young, ...put(k) })))
-    return at.slice(1).map((t, k) => Math.round((at[k] - t) * 1000))
+    const at = Array.from({ length: count + 1 }, (_, k) => time({ ...young, ...put(k) }))
+    return at.slice(1).map((list, k) => Math.round(fair(list.map((t, i) => at[k][i] - t)) * 1000))
   }
   const out = {}
   for (const l of LINES) if (want(l.id)) out[l.id] = steps(l.steps.length, k => ({ [l.id]: k }))
