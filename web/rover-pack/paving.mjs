@@ -1,0 +1,356 @@
+// The shader of the road: hard paving, a soft layer of sand, mud or snow over it,
+// ice, water, and the tracks of wheels in all of them. The pictures of the soft
+// ground come from tools/rover-soil.py.
+import { LEVEL, UNIT } from './treads.mjs'
+
+const PARS = `
+  uniform sampler2D roadAtlas;
+  uniform sampler2D prints;
+  uniform sampler2D printsFar;
+  uniform vec4 printWindow;
+  uniform vec4 printSize;
+  uniform vec3 soilTint;
+  uniform vec3 mudDry;
+  uniform vec3 mudWet;
+  uniform sampler2D soilA; // mud or snow
+  uniform sampler2D soilB; // sand or ice
+  uniform float courseLength;
+  uniform float rainTime;
+  uniform float streetLights;
+  uniform vec4 aspect;
+  uniform vec4 beacons[6];
+  uniform vec3 lightSky;
+  uniform vec3 solar;
+  uniform sampler2D reflection;
+  uniform mat4 projectionToPool;
+  uniform float mirror;
+  float film;
+  float liquid;
+  float edge;
+  float snow;
+  float layer;
+  vec3 weather;
+  vec2 lean;
+  float glint;
+
+  // One tile of the game's atlas. Derivatives come from outside the branch.
+  void tile(float kind,vec2 st,vec2 dx,vec2 dy){
+    vec2 cell=vec2(mod(kind,4.),floor(kind*.25));
+    vec2 tc=(cell+.015625+fract(st)*.96875)*.25;
+    blockColor=textureGrad(rallyBase,tc,dx*.2421875,dy*.2421875).rgb;
+    blockRelief=textureGrad(normalMap,tc,dx*.2421875,dy*.2421875).rgb;
+    blockRelief.xy=blockRelief.xy*2.-1.;
+  }
+  // Metres above the road: the track itself and the gaps between its blocks.
+  float pressed(vec4 t,float lugs){
+    return (t.r-${(LEVEL / 255).toFixed(6)})*${(255 * UNIT).toFixed(6)}+t.g*(1.-t.b)*lugs;
+  }
+`
+
+const MAP = `
+  float s=vMeters.y;
+  vec2 lane=vec2(vMatter*.5+.5,s/courseLength);
+  vec2 ground=vSite.xz;
+  vec2 gx=dFdx(ground),gy=dFdy(ground);
+  vec2 mx=dFdx(vMeters),my=dFdy(vMeters);
+  weather=texture2D(rallyNoise,ground*.1667).rgb;
+  vec3 grain=texture2D(rallyNoise,ground*.54).rgb;
+  float strata=dot(weather,vec3(.69,.24,.07));
+  edge=mix(2.4,abs(vMeters.x)*(1./max(abs(vMatter),.05)-1.),smoothstep(.05,.4,abs(vMatter)));
+  float rain=aspect.x;
+
+  // The four cells of the surface map around this point.
+  vec2 texels=vec2(textureSize(roadAtlas,0));
+  vec2 grid=lane*vec2(texels.x-1.,texels.y);
+  vec2 base=(floor(grid)+.5)/texels;
+  vec2 cell=1./texels;
+  vec4 ids=floor(255.*vec4(
+    texture2D(roadAtlas,base).r,
+    texture2D(roadAtlas,base+vec2(cell.x,0.)).r,
+    texture2D(roadAtlas,base+vec2(0.,cell.y)).r,
+    texture2D(roadAtlas,base+cell).r)+.5);
+  vec4 softs=step(2.5,ids)*step(ids,vec4(5.5));
+  float hardKind=softs.x>.5?0.:ids.x,softKind=softs.x>.5?ids.x:3.;
+  float softness=softs.x;
+  float seam=0.;
+  if(any(notEqual(ids,ids.xxxx))){
+    vec2 g=fract(grid);
+    vec4 cover=vec4((1.-g.x)*(1.-g.y),g.x*(1.-g.y),(1.-g.x)*g.y,g.x*g.y);
+    softness=dot(cover,softs);
+    float mostHard=0.,mostSoft=0.;
+    for(int i=0;i<4;i++){
+      float votes=dot(cover,vec4(equal(ids,vec4(ids[i]))));
+      if(softs[i]>.5){ if(votes>mostSoft){mostSoft=votes;softKind=ids[i];} }
+      else if(votes>mostHard){mostHard=votes;hardKind=ids[i];}
+    }
+    seam=(1.-smoothstep(.5,.62,mostHard/max(.01,1.-softness)))*(1.-softness);
+  }
+  // Loose ground thins out over the paving instead of ending at a line.
+  float ragged=(grain.g-.5)*.62+(weather.g-.5)*.5+(grain.b-.5)*.3;
+  layer=clamp((softness-.5+ragged*4.*softness*(1.-softness))*5.+.5,0.,1.);
+  float sand=layer*float(softKind==3.);
+  float mud=layer*float(softKind==4.);
+  snow=layer*float(softKind==5.);
+  float hard=1.-layer;
+  float ice=hard*float(hardKind==6.);
+  float sealed=hard-ice;
+
+  // Tracks. Near the camera from the fine map, far away from the coarse one.
+  float pixel=length(vec2(mx.y,my.y));
+  float q=mod(s*printSize.x-printWindow.x,printWindow.y);
+  float fine=(1.-smoothstep(.05,.16,pixel))*smoothstep(0.,30.,q)*(1.-smoothstep(printWindow.w-60.,printWindow.w-4.,q));
+  vec2 farTrack=texture2D(printsFar,vec2(vMeters.x*printSize.y+.5,lane.y)).rg;
+  vec4 track=vec4(0.);
+  float sunk=0.;
+  float relief=0.;
+  lean=vec2(0.);
+  vec3 up=normalize(cross(dFdy(vSite),dFdx(vSite)));
+  if(up.y<0.) up=-up;
+  // Directions of the road in the world, to look and to light along it.
+  float turn=1./(mx.x*my.y-my.x*mx.y);
+  vec3 acrossRoad=(dFdx(vSite)*my.y-dFdy(vSite)*mx.y)*turn;
+  vec3 alongRoad=(dFdy(vSite)*mx.x-dFdx(vSite)*my.x)*turn;
+  mat2 turned=mat2(acrossRoad.x,alongRoad.x,acrossRoad.z,alongRoad.z);
+  if(fine>0.){
+    vec2 at=vec2(vMeters.x*printSize.y+.5,(printWindow.z+q)/printWindow.w);
+    vec2 one=vec2(printSize.w*printSize.y,1./printWindow.w);
+    vec2 metre=vec2(printSize.y,printSize.x/printWindow.w);
+    float lugs=.0065*(1.-smoothstep(.012,.032,pixel));
+#if DETAIL > 0
+    vec3 toEye=normalize(cameraPosition-vSite);
+    vec2 slant=vec2(dot(toEye,acrossRoad),dot(toEye,alongRoad))/max(.12,dot(toEye,up));
+    at+=slant*pressed(texture2D(prints,at),0.)*layer*metre;
+#endif
+    track=texture2D(prints,at);
+    float h=pressed(track,lugs);
+    vec2 rise=vec2(
+      pressed(texture2D(prints,at+vec2(one.x,0.)),lugs)-h,
+      pressed(texture2D(prints,at+vec2(0.,one.y)),lugs)-h);
+    lean=-rise/vec2(printSize.w,1./printSize.x)*fine*layer;
+    sunk=-h*fine*layer;
+#if DETAIL > 0
+    // The wall of a track keeps the low sun out.
+    vec2 beam=vec2(dot(solar,acrossRoad),dot(solar,alongRoad))/max(.2,dot(solar,up));
+    float wall=pressed(texture2D(prints,at+beam*.021*metre),0.)-h-.021;
+    relief=smoothstep(0.,.012,wall+.006)*fine*layer;
+#endif
+    track*=fine;
+  }
+  track.g=max(track.g,farTrack.r*(1.-fine));
+  float carried=max(track.b,farTrack.g*(1.-fine));
+  float damp=max(track.a,farTrack.g*.5*(1.-fine));
+  float worked=track.g;
+
+  vec3 hardColor=vec3(1.),hardRelief=vec3(0.,0.,.7);
+  float hardFilm=0.,hardLiquid=0.;
+  float soak=strata*.77+.13*grain.r+.10*grain.b;
+  float dirt=.68+.26*strata+.16*grain.r;
+  if(layer<.999){
+    float scale=hardKind==2.?.39:(hardKind==0.||hardKind==7.?.96:.59);
+    bool world=hardKind==0.||hardKind>5.5&&hardKind<7.5;
+    tile(hardKind,(world?ground:vMeters)*scale,(world?gx:mx)*scale,(world?gy:my)*scale);
+    hardFilm=clamp(rain*1.4+soak*.7-.49,0.,1.);
+    hardLiquid=smoothstep(.70,.81,soak+rain*.34+.13*(1.-smoothstep(.04,.74,edge)));
+    if(hardKind==7.){ hardFilm=1.; hardLiquid=.40+.60*smoothstep(.26,.64,soak); }
+    if(world&&hardKind!=6.) blockRelief.xy=turned*blockRelief.xy;
+    if(hardKind==0.||hardKind==7.) blockColor*=.64;
+    if(hardKind==6.){
+      // Clear ice over dark water: cracks lie deep, frost and scratches on top.
+      vec3 look=normalize(vSite-cameraPosition);
+      vec2 st=ground*.31;
+      vec2 sink=look.xz/max(.35,-look.y)*.31;
+      vec3 top=textureGrad(soilB,st,gx*.31,gy*.31).rgb;
+      float deep=textureGrad(soilB,st+sink*.05,gx*.31,gy*.31).r;
+      float face=textureGrad(soilB,st+sink*.004,gx*.31,gy*.31).r;
+      float frost=smoothstep(.34,.86,top.g+(weather.g-.5)*.9-.1);
+      blockColor=mix(vec3(.020,.075,.105),vec3(.075,.20,.255),weather.r*.8+top.g*.35);
+      blockColor+=vec3(.30,.46,.52)*deep*deep*.75;
+      blockColor=mix(blockColor,vec3(.80,.89,.95),smoothstep(.35,1.,face)*.75);
+      blockColor=mix(blockColor,vec3(.58,.70,.77),frost*.52);
+      blockColor+=vec3(.32,.38,.40)*top.b*.55;
+      // Wheels scratch it white and dull. Snow from the wheels lies on top.
+      float scratch=min(1.,worked*(.62+.7*grain.g));
+      blockColor=mix(blockColor,vec3(.82,.90,.96),scratch*.9);
+      float powder=smoothstep(.18,.7,carried+(grain.r-.5)*.5);
+      blockColor=mix(blockColor,vec3(.88,.92,.98),powder*.9);
+      float dull=max(max(frost*.62,scratch*.85),max(powder,face*.7));
+      hardFilm=1.-.8*dull;
+      hardLiquid=(.93+.07*soak)*(1.-dull);
+      blockRelief=vec3((top.bg-.5)*.03*(1.-dull)+(grain.gb-.5)*.22*max(scratch,powder),mix(.07,.62,dull));
+      blockColor*=1./max(.5,dirt);
+    } else {
+      blockColor*=1.-seam*.55;
+      // Rubber, water and dirt that wheels leave behind. Rubber sits on the tops of the stones.
+      float rubber=min(1.,worked*(.86+.5*(grain.g-.5)));
+      blockColor=mix(blockColor,vec3(.012,.0115,.012),rubber*.93);
+      hardFilm*=1.-.3*rubber;
+      blockRelief.xy*=1.-.35*rubber;
+      float smear=smoothstep(.12,.62,carried+(grain.r-.5)*.34);
+      blockColor=mix(blockColor,soilTint*(.62+.6*grain.b),smear*.86);
+      hardFilm=max(hardFilm,damp*(1.-.4*smear));
+      hardLiquid=max(hardLiquid*(1.-.7*smear),smoothstep(.62,1.,damp)*.35);
+      blockRelief.xy*=1.-.5*smear;
+    }
+    blockColor*=dirt*mix(.56,1.,smoothstep(.005,.28,edge));
+    blockColor*=1.-.33*hardFilm-.17*hardLiquid;
+    if(hardKind!=6.){
+      float stripe=1.-smoothstep(.022,.037,abs(edge-.106));
+      float wear=smoothstep(.06,.43,grain.b+.27*weather.b);
+      blockColor=mix(blockColor,vec3(.74,.69,.59),stripe*wear*aspect.y*(1.-.6*worked));
+    }
+    blockRelief.xy*=mix(.69,.34,hardFilm)*(1.-hardLiquid*.94);
+    blockRelief.xy+=hardLiquid*(grain.gb-.5)*.043;
+    blockRelief.z=mix(blockRelief.z*(1.-hardFilm*.52),.085+.071*grain.r,hardLiquid);
+    hardColor=blockColor; hardRelief=blockRelief;
+  }
+  film=hardFilm; liquid=hardLiquid;
+  glint=0.;
+  if(layer>.001){
+    float softFilm=0.,softLiquid=0.;
+    float pack=min(1.,worked*1.15);
+    vec3 soil;
+    if(softKind==3.){
+      soil=textureGrad(soilB,ground*.4545,gx*.4545,gy*.4545).rgb;
+      float high=soil.b*.6+strata*.55-.1;
+      blockColor=mix(vec3(.46,.315,.175),vec3(.80,.61,.385),clamp(high,0.,1.));
+      blockColor*=.90+.2*grain.r;
+      // Wheels turn the damp sand up.
+      blockColor*=mix(vec3(1.),vec3(.70,.66,.62),pack*.8);
+      blockRelief.z=.93;
+      sunk=clamp(sunk*46.,0.,1.);
+    } else if(softKind==4.){
+      soil=textureGrad(soilA,ground*.4545,gx*.4545,gy*.4545).rgb;
+      // Height above the water in millimetres. Tracks fill up where the ground is low.
+      float high=(soil.b-.5)*30.+(weather.r*.62+weather.g*.38-.5)*74.+15.
+        -(sunk*1000.+farTrack.r*(1.-fine)*9.)-10.*rain;
+      softLiquid=1.-smoothstep(-1.6,1.1,high);
+      float wet=1.-smoothstep(-2.,34.,high);
+      wet=max(wet,pack*.72);
+      blockColor=mix(mudDry*(.72+.62*soil.b),mudWet*(.75+.6*soil.b),wet)*(.86+.3*grain.b);
+      blockColor=mix(blockColor,mudWet*.62,(1.-exp(min(0.,high)*.09))*softLiquid);
+      blockRelief.z=mix(.86,.30,wet*wet);
+      softFilm=.95*smoothstep(.35,1.,wet);
+      sunk=clamp(sunk*38.,0.,1.)*(1.-softLiquid);
+    } else {
+      soil=textureGrad(soilA,ground*.4167,gx*.4167,gy*.4167).rgb;
+      blockColor=mix(vec3(.60,.70,.86),vec3(.93,.955,1.),clamp(soil.b*.55+strata*.62,0.,1.));
+      blockColor*=mix(vec3(1.),vec3(.77,.85,.955),pack*.75);
+      blockRelief.z=mix(.82,.62,pack);
+      glint=1.-pack*.6;
+      sunk=clamp(sunk*34.,0.,1.);
+    }
+    blockRelief.xy=turned*(soil.xy*2.-1.)*(1.-.72*pack)*(1.-softLiquid);
+    blockColor*=mix(vec3(1.),softKind==5.?vec3(.66,.77,.95):vec3(.60),relief);
+    blockColor*=mix(vec3(1.),softKind==5.?vec3(.80,.87,.97):vec3(.72),sunk);
+    blockColor*=mix(.72,1.,smoothstep(.0,.35,edge));
+    blockRelief.xy+=softLiquid*(grain.gb-.5)*.03;
+    blockRelief.z=mix(blockRelief.z,.09+.05*grain.r,softLiquid);
+    lean*=1.-softLiquid;
+    blockColor=mix(hardColor*mix(1.,.72,min(1.,softness*3.)),blockColor,layer);
+    blockRelief=mix(hardRelief,blockRelief,layer);
+    film=mix(hardFilm,softFilm,layer);
+    liquid=mix(hardLiquid,softLiquid,layer);
+  }
+  blockKind=layer>.5?softKind:hardKind;
+  float finish=min(s,courseLength-s);
+  if(finish<.285){
+    float sq=mod(floor(vMeters.x/.184)+floor((s>.5*courseLength?s-courseLength:s)/.184+.5),2.);
+    vec3 paint=mix(vec3(.016),vec3(.88,.87,.82),sq);
+    blockColor=mix(blockColor,paint,(.6+.36*grain.b)*(1.-.4*min(1.,worked+carried)));
+    liquid*=.42;
+  }
+  diffuseColor.rgb*=blockColor;
+  gloss=0.;
+  if(rainTime>0.&&liquid>.2){
+    vec2 cellPoint=ground*2.7;
+    vec2 gridPoint=floor(cellPoint);
+    vec3 drop=texture2D(rallyNoise,(gridPoint+.5)*.033).rgb;
+    float age=fract(rainTime*1.6+drop.r*3.);
+    vec2 delta=fract(cellPoint)-.5-(drop.gb-.5)*.44;
+    float ring=abs(length(delta)-.29*age);
+    float intensity=(1.-smoothstep(.0,.046,ring))*(1.-age)*.075*liquid;
+    blockRelief.xy+=normalize(delta+vec2(.0001))*intensity;
+  }
+  blockRelief.z=clamp(blockRelief.z,.086,.98);
+`
+
+const NORMAL = `
+  vec3 bump=normalize(vec3(blockRelief.xy+lean,sqrt(max(.002,1.-dot(blockRelief.xy,blockRelief.xy)))));
+  normal=normalize(tbn*bump);
+`
+
+const LIGHT = `
+  vec3 worldN=transformDirectionByInverseViewMatrix(normal,viewMatrix);
+  vec3 eye=normalize(cameraPosition-vSite);
+  vec3 reflected=reflect(-eye,worldN);
+  float rim=1.-clamp(dot(eye,worldN),0.,1.);
+  float fresnel=.032+.85*pow(rim,4.);
+  float sheen=clamp(.24*film+.88*liquid,0.,1.);
+  vec3 sky=lightSky*(.41+.38*max(0.,reflected.y));
+  sky+=vec3(.68,.32,.13)*pow(max(0.,dot(reflected,solar)),24.);
+  if(mirror>.5) {
+    vec4 mirrorCoord=projectionToPool*vec4(vSite,1.);
+    vec2 reflUV=mirrorCoord.xy/mirrorCoord.w*.5+.5;
+    reflUV+=(blockRelief.xy+lean*.25)*.084+vec2(weather.b,weather.g)*.004-.002;
+    float rimFade=smoothstep(.0,.08,min(min(reflUV.x,1.-reflUV.x),min(reflUV.y,1.-reflUV.y)));
+    sky=mix(sky,texture2D(reflection,reflUV).rgb,rimFade);
+  }
+  outgoingLight=mix(outgoingLight,sky,min(.86,sheen*fresnel));
+#if DETAIL > 0
+  if(glint*layer>.05&&length(fwidth(vSite))<.03){
+    // Single flakes catch the sun.
+    vec2 flake=floor(vSite.xz*170.);
+    vec3 r3=fract(sin(vec3(dot(flake,vec2(12.99,78.23)),dot(flake,vec2(39.35,11.14)),dot(flake,vec2(73.16,52.24))))*43758.55);
+    float hit=pow(max(0.,dot(normalize(worldN+(r3-.5)*1.5),normalize(eye+solar))),90.);
+    outgoingLight+=vec3(1.,.97,.9)*hit*step(.82,r3.x)*glint*layer*1.6;
+  }
+#endif
+  float line=exp(-edge*8.)+.23*exp(-edge*3.);
+  outgoingLight+=vec3(.36,.091,.022)*line*aspect.z*(.6+sheen);
+  if(streetLights>.0) {
+    float offset=vMeters.x>0.?4.76:2.2;
+    float along=mod(vMeters.y-offset+2.91,5.82)-2.91;
+    float reach=along*along+(edge+.36)*(edge+.36);
+    float pool=1./(1.+reach*.49);
+    outgoingLight+=streetLights*pool*pool*vec3(.53,.20,.045)*(.91+.15*weather.b);
+  }
+  if(sheen>.02 && eye.y>.025) {
+    vec2 sight=normalize(eye.xz+vec2(.0001));
+    float mist=weather.z-.5;
+    float red=0.;
+    for(int i=0;i<6;i++) {
+      if(beacons[i].w>0.) {
+        vec3 delta=beacons[i].xyz-vSite;
+        vec2 focus=delta.xz+eye.xz*delta.y/max(.025,eye.y);
+        float forward=dot(focus,sight)+mist*.23;
+        float across=sight.y*focus.x-sight.x*focus.y+mist*.125;
+        float shine=1./(1.+across*across*216.+forward*forward*3.1);
+        red+=beacons[i].w*shine*shine;
+      }
+    }
+    outgoingLight+=vec3(1.7,.026,.008)*red*sheen*(.46+.76*weather.g);
+  }
+`
+
+/** Colour of what the wheels carry onto hard road, by island. */
+export const SOILS = [
+  [0.16, 0.1, 0.06],
+  [0.52, 0.38, 0.22],
+  [0.15, 0.085, 0.045],
+  [0.86, 0.9, 0.96],
+  [0.14, 0.1, 0.075],
+]
+
+/** Mud of an island, dry and wet. */
+export const MUDS = [
+  [0.3, 0.21, 0.14, 0.12, 0.075, 0.045],
+  [0.5, 0.31, 0.17, 0.2, 0.1, 0.05],
+  [0.3, 0.2, 0.125, 0.105, 0.064, 0.036],
+  [0.27, 0.22, 0.18, 0.11, 0.085, 0.065],
+  [0.27, 0.21, 0.16, 0.1, 0.075, 0.055],
+]
+
+/** The pieces of the road shader for one stage. */
+export function paving(quality) {
+  return { pars: `\n#define DETAIL ${quality}\n` + PARS, map: MAP, normal: NORMAL, light: LIGHT }
+}
