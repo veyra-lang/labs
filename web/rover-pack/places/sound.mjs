@@ -3,7 +3,7 @@ export const places = [
   [
     'everything meets at one desk',
     'e=dg(n,n.destination,void 0,h)',
-    'e=dg(n,RP.sound.master(n),void 0,h)',
+    'e=dg(n,RP.sound.game(n),void 0,h)',
   ],
   [
     'a motor for a rover near the ear',
