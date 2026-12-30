@@ -51,8 +51,12 @@ export function surface(track, mesh) {
 
 export function stand(T, Data) {
   const uniforms = {
-    standAt: { value: Array.from({ length: MOST }, () => new T.V4(0, -99, 0, 0)) },
-    standTurn: { value: Array.from({ length: MOST }, () => new T.V4(1, 0, 0, 0)) },
+    standAt: {
+      value: Array.from({ length: MOST }, () => new T.V4(0, -99, 0, 0)),
+    },
+    standTurn: {
+      value: Array.from({ length: MOST }, () => new T.V4(1, 0, 0, 0)),
+    },
     standMap: { value: null },
   }
   const done = new Map()
@@ -87,7 +91,11 @@ export function stand(T, Data) {
     map.minFilter = map.magFilter = 1006
     map.needsUpdate = true
     uniforms.standMap.value = map
-    shapes = list.map(shape => ({ row: kinds.indexOf(shape), rows: kinds.length, shape }))
+    shapes = list.map(shape => ({
+      row: kinds.indexOf(shape),
+      rows: kinds.length,
+      shape,
+    }))
   }
 
   /**

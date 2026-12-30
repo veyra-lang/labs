@@ -70,7 +70,7 @@ void main() {
     vec2 at = st*(burns ? 0.26 : 0.17)+vec2(life.z*3.7,life.z*8.9)+vec2(0.0,life.w*(burns ? 0.3 : 0.05));
     vec4 n = texture2D(noise,at)*0.68+texture2D(noise,at*2.7+0.3)*0.32;
     float body = 1.0-r*r;
-    float d = burns ? body*(0.1+1.75*n.r)-0.16-(0.25+0.75*k)*n.g : body*(0.35+1.3*n.r)-0.28-0.62*k*k*n.g;
+    float d = burns ? body*(0.45+1.1*n.r)-0.14-(0.2+0.8*k)*n.g*(0.35+0.65*r) : body*(0.35+1.3*n.r)-0.28-0.62*k*k*n.g;
     d = smoothstep(0.0,burns ? 1.25 : 0.62,d);
     if(d<=0.003) discard;
     float a = d*paint.a*smoothstep(0.0,0.1,high);

@@ -248,7 +248,7 @@ const VERTEX = `
     float beat=fract(clock.y*1.5-mood.y);
     float flash=exp(-beat*5.0);
     float soon=step(0.0,clock.x)*step(clock.x,clock.z);
-    vLamp=vec4(mix(clock.w,flash,soon),soon,flash,mood.y);
+    vLamp=vec4(mix(clock.w,0.14+0.86*flash,soon),soon,flash,mood.y);
   }
 `
 
@@ -331,8 +331,8 @@ export function paint(T, Kind, look, { level = 1, night = 0 } = {}) {
     diffuseColor.rgb=vec3(0.02);
   } else if(bitOf==${LENS}) {
     vec2 r=(vOwn.xy-vec2(-0.43,0.583))/0.051;
-    float rings=0.8+0.2*sin(length(r)*22.0);
-    diffuseColor.rgb=amber*0.42*rings;
+    float rings=0.93+0.07*sin(length(r)*22.0);
+    diffuseColor.rgb=amber*0.7*rings;
     rough=0.18;
     shine=amber*(0.05+vLamp.x*3.4)*(1.15-0.75*min(1.0,dot(r,r)))*rings+vec3(1.0,0.86,0.6)*vLamp.x*vLamp.x*1.5*exp(-dot(r,r)*7.0);
   } else {

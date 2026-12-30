@@ -51,6 +51,7 @@ export function hall({
   paint = null, // checkPaint() of the pack
   random = Math.random,
   features = {},
+  protocol = 2, // 1: like the server of version 1.0, which knows nothing of the rest
 }) {
   const rooms = new Map() // by code
   const lines = new Map() // by number
@@ -82,7 +83,12 @@ export function hall({
       reacted: -1e9,
     }
     lines.set(c.id, c)
-    say(c, { op: 'hello', protocol: 1, upto: 2, online: lines.size })
+    say(
+      c,
+      protocol < 2
+        ? { op: 'hello', protocol: 1 }
+        : { op: 'hello', protocol: 1, upto: 2, online: lines.size },
+    )
     return {
       line: c,
       message: data => {
@@ -222,7 +228,7 @@ export function hall({
   }
 
   function speak(c, m) {
-    if (m.protocol !== 2) return
+    if (m.protocol !== 2 || protocol < 2) return
     c.version = 2
     c.rules = m.rules
     c.hint = { name: m.name, skin: whole(m.skin, 0, 7, 0) }

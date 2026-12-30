@@ -67,7 +67,10 @@ export function shelf(store = globalThis.localStorage) {
     }
     return !failed
   }
-  const numberOf = record => (record.id ??= idOf(planOf(record.sketch, roadOf(record.sketch))))
+  /** The number of the road. A circuit of the server keeps the number of its own plan. */
+  const numberOf = record =>
+    (record.id ??=
+      (!record.mine && record.road) || idOf(planOf(record.sketch, roadOf(record.sketch))))
   const best = (record, id = numberOf(record)) => record.times.find(t => t[0] === id)?.[1] ?? 0
   /** The time that the medals come from. */
   const author = (record, id = numberOf(record)) =>
@@ -100,7 +103,7 @@ export function shelf(store = globalThis.localStorage) {
         when: Date.now(),
         times: [],
         server: 0,
-        road: 0, // the number of the road that was published
+        road: 0, // the number of the road on the server
         ...more,
       }
     },
@@ -122,9 +125,10 @@ export function shelf(store = globalThis.localStorage) {
     /** The number on the server, as long as the road is the one that was published. */
     online: record =>
       record.server && (!record.mine || record.road === numberOf(record)) ? record.server : 0,
+    /** It stands on the server under this number; 0 takes it back. */
     published(record, server) {
       record.server = server
-      record.road = numberOf(record)
+      record.road = server ? numberOf(record) : 0
       return this.keep(record)
     },
     /** A finished lap from the start line. */

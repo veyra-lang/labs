@@ -4,14 +4,6 @@
 import { put } from './shade.mjs'
 
 export const CALM = [
-  // Two pavings meet: the size of a pixel was measured across the border, so the
-  // pixels there read the smallest picture and became a dotted line that jumps.
-  [
-    'vec2 dy = dFdy(st)*.2421875;',
-    `vec2 dy = dFdy(st)*.2421875;
-    dx*=min(1.,.26*length(dFdx(vSite))/max(length(dx),1e-7));
-    dy*=min(1.,.26*length(dFdy(vSite))/max(length(dy),1e-7));`,
-  ],
   // A white line near the edge. Drawn as a share of the pixel, it never blinks.
   [
     'float stripe=1.-smoothstep(.022,.037,abs(edge-.106));',
@@ -52,6 +44,8 @@ export function calm(shader) {
   const DAMP = `
   material.roughness=sqrt(sqrt(min(1.,pow(material.roughness,4.)+(.028*film+.004)*(1.-.92*liquid))));`
   f = put(f, '#include <lights_physical_fragment>', ROUGH + DAMP)
+  // The glitter of sun or moon has their colour and strength.
+  f = put(f, 'vec3(.68,.32,.13)*pow(', 'beamGlow*pow(')
   // The mirror: rough water shows a softer picture. Far away the small waves are averages.
   f = put(
     f,

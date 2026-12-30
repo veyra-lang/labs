@@ -954,6 +954,7 @@ export function dents(
       if (!away.has(name)) {
         away.add(name)
         scene.add(p.mesh)
+        p.mesh.userData.loose = true
         p.mesh.visible = true
         p.mesh.matrixAutoUpdate = false
         if (name === 'pennant') {

@@ -65,23 +65,29 @@ function casing(
 ) {
   const i = -w - out * 0.4
   const o = w + out
+  // Far away: fewer steps from side to side, but still a round wheel.
+  const far = !f.detail
   f.lathe(
     [
-      [-0.033, 0.061, GROOVE],
+      ...(far ? [] : [[-0.033, 0.061, GROOVE]]),
       [i, 0.072, side],
-      [i, belly, side],
-      [-w * 0.86, r - 0.0035, side],
+      ...(far
+        ? []
+        : [
+            [i, belly, side],
+            [-w * 0.86, r - 0.0035, side],
+          ]),
       [-w * 0.68, r, tread],
       ...(crown && f.detail > 1 ? [[0, r + crown, tread]] : []),
       [w * 0.68, r, tread],
-      [w * 0.86, r - 0.0035, side],
+      ...(far ? [] : [[w * 0.86, r - 0.0035, side]]),
       [o, belly, side],
-      [o + 0.0008, 0.0765, side],
+      ...(far ? [] : [[o + 0.0008, 0.0765, side]]),
       [w - 0.0005, 0.069, side],
       [w - 0.003, 0.0645, GROOVE],
     ],
     RUBBER,
-    [40, 52, 60, 62][f.detail],
+    [73, 52, 60, 62][f.detail],
     { open: true },
   )
 }
@@ -94,7 +100,7 @@ const ring = (f, y, r, w, s) =>
       [y, r + w / 2],
     ].reverse(),
     s,
-    [40, 52, 60, 62][f.detail],
+    [73, 52, 60, 62][f.detail],
     { open: true },
   )
 /** Flat strokes on the side: letters made of lines [x0, y0, x1, y1]. */
@@ -562,16 +568,16 @@ function barrel(f, lip, narrow = 0) {
   const o = 0.0365 - narrow
   f.lathe(
     [
-      [o - 0.002, LIP + 0.0025, lip],
+      ...(f.detail ? [[o - 0.002, LIP + 0.0025, lip]] : []),
       [o + 0.0012, LIP + 0.0012, lip],
       [o + 0.0012, LIP - 0.0022, lip],
-      [o - 0.004, LIP - 0.0042, lip],
+      ...(f.detail ? [[o - 0.004, LIP - 0.0042, lip]] : []),
       [o - 0.007, 0.0565, DARK],
-      [0.004, 0.0535, BLACK],
+      ...(f.detail ? [[0.004, 0.0535, BLACK]] : []),
       [0.003, 0.018, SOOT],
     ],
     DARK,
-    [36, 46, 56, 60][f.detail],
+    [73, 46, 56, 60][f.detail],
     { open: true },
   )
 }

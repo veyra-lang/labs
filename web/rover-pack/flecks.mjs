@@ -124,6 +124,7 @@ export function flecks(host, scene, quality) {
   mesh.count = 0
   mesh.name = 'Splinters and leaves'
   mesh.frustumCulled = false
+  mesh.userData.loose = true
   mesh.matrixAutoUpdate = false
   mesh.receiveShadow = true
   scene.add(mesh)

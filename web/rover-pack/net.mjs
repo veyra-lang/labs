@@ -24,6 +24,7 @@ const FEATURES = [
 const OFFLINE = 'No connection.'
 const OLD = 'This server keeps no records yet.'
 const KINDS = { quick: 'queue', code: 'code', watch: 'code', host: 'host' }
+const PATIENCE = 25 // seconds in a public room without a start
 const KEPT = 60 // laps that wait for a connection
 
 /** A run as the server wants it: see `submit` in web/rover-server/asks.mjs. */
@@ -83,7 +84,8 @@ export function network({
   // ---- the connection ----
   function connect() {
     if (main || offline()) return main
-    turn('connecting')
+    // A look whether the first server has a successor changes nothing on the screen.
+    if (status !== 'on') turn('connecting')
     const self = (main = link({
       url,
       game,
@@ -116,12 +118,14 @@ export function network({
         tell(event)
       },
       onState(state) {
-        if (state.status === 'closed') turn('off')
-        if (pending) {
+        // Without `main` this line was closed here, to make room for the next one.
+        if (state.status === 'closed' && main) turn('off')
+        if (pending && main) {
           if (state.code) settle({ ok: true, code: state.code })
           else if (state.status === 'closed') return fail('offline', OFFLINE)
           else if (state.message && state.status === 'online') return fail('room', state.message)
         }
+        search(state)
         owner?.onState?.(state)
         tell({ type: 'room' })
       },
@@ -130,6 +134,7 @@ export function network({
         if (owner) owner.onError?.(text)
       },
       onStart(u) {
+        if (owner) raced.add(owner)
         // Races of the new rules have turbo and things to pick up, so the page
         // needs the same plan as for its own races.
         if (u.desc.rules === RULES) {
@@ -148,10 +153,35 @@ export function network({
     }))
     return main
   }
+  // ---- a search has an end, whatever the server does ----
+  // Only before the first race: after it a player may look at the results for long.
+  const raced = new WeakSet()
+  let waiting = null // { owner, timer } of a public room that has not started
+  function search({ status: now, private: closed, wait }) {
+    const open = !!owner && now === 'lobby' && !closed && !raced.has(owner)
+    if (open && waiting?.owner === owner) return
+    if (waiting) timers.clearTimeout(waiting.timer)
+    waiting = null
+    if (!open) return
+    const mine = owner
+    const late = () => {
+      if (owner !== mine) return
+      quit()
+      tell({ type: 'late' })
+    }
+    // A little longer than the server itself says.
+    const seconds = Math.max(PATIENCE, (wait > 0 ? Math.min(wait, 60) : 0) + 10)
+    waiting = { owner, timer: timers.setTimeout(late, seconds * 1000) }
+  }
   function shut() {
     const old = main
+    if (!old) return
+    // The first server wants no line without a room. It is still there, though:
+    // only a line that was broken means that there is no connection.
+    const there = old.live
     main = null
-    old?.close()
+    old.close()
+    if (!there) turn('off')
   }
 
   // ---- a room for the page: the shape of the old client ----

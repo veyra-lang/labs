@@ -1,5 +1,7 @@
 // The scenery of Frost Fair: everything that does not move. It is built with
 // the tools of the game, so it has the same light, textures and culling.
+import { around } from './walls.mjs'
+
 const TAU = Math.PI * 2
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const smooth = (a, b, v) => ((v = clamp((v - a) / (b - a))), v * v * (3 - 2 * v))
@@ -275,6 +277,18 @@ export function house(k, s, side, o = {}) {
         [0xffb04a],
         0.3,
       )
+  // One sees the back and the ends from other parts of the lap.
+  around(r, {
+    w,
+    h: h - 0.1,
+    deep,
+    roll,
+    warm: W.tone(WARM, 1.3),
+    frame: trim,
+    snow: true,
+    wood: roll() < 0.4,
+    fine: n.quality > 0,
+  })
   fair.pools.push({ s, side, out: out - 0.1, reach: 2.6, power: 0.55 })
   k.fronts.push({ s, side, out, half: w / 2, h })
   return r

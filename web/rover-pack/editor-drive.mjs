@@ -21,9 +21,46 @@ export function drives(host, pack, shelf) {
    * `record` is its entry on the shelf, `back` is where the player goes afterwards,
    * `enter` sends a lap to the table of a published circuit.
    */
-  function go({ record, track, from = 0, back, count = 1, enter = null }) {
+  async function go({ record, track, from = 0, back, count = 1, enter = null }) {
     ride = { record, track, from, back, count, enter, id: track.id }
-    host.start(MODE)
+    if (!(await onStage())) host.start(MODE)
+  }
+
+  // The race whose island still stands, and what it was built for.
+  let stood = null
+  const looks = () => JSON.stringify([host.kit(), host.settings().quality])
+  const begin = pack.begin
+  pack.begin = race => {
+    if (race !== stood?.race)
+      stood =
+        race.mode === MODE && !race.net
+          ? { race, looks: looks(), marks: race.plan.marks, laps: race.laps }
+          : null
+    return begin(race)
+  }
+  /** The same road once more, perhaps from another place: nothing to load. */
+  async function onStage() {
+    const mine = ride
+    const stage = host.stage()
+    if (!stood || !host.resume || stage?.current !== 'track' || stood.looks !== looks())
+      return false
+    const { race } = stood
+    if (race.track.id !== mine.track.id || (race.track.sky ?? null) !== (mine.track.sky ?? null))
+      return false
+    const { from, laps, marks, reference } = pack.plans[MODE]()
+    // The weather is made for a number of laps, and the marks are painted on the road.
+    if (race.track.plan.weather && laps !== stood.laps) return false
+    if (!marks.every(m => stood.marks.includes(m))) return false
+    Object.assign(race.plan, { ride: mine, course: mine, from, laps, marks, reference })
+    Object.assign(race, { laps, run: null, settled: null, link: null, rank: '', next: undefined })
+    const at = stood
+    const line = await pack.ghost(race)
+    // Somebody pressed something else meanwhile.
+    if (stood !== at || ride !== mine) return true
+    host.resume(race)
+    stage.setGhost(line)
+    host.again(race, mine.count)
+    return true
   }
 
   pack.plans[MODE] = () => {

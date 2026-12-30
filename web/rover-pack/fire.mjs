@@ -111,7 +111,9 @@ void main() {
     vec3 hue = mix(mix(root,body,cool),warm,3.0*cool*(1.0-cool));
     hue = mix(hue,tip,smoothstep(0.36,0.95,v));
     vec3 hot = mix(0.5*max(root,vec3(0.35))+0.5,warm,smoothstep(0.16,0.42,v));
-    vec3 glow = hue*gas*(1.0-0.35*u)+root*shell*0.5+hot*core*2.1+(hot*0.5+0.5)*knot*5.0;
+    // The tail is thin: one sees the road through it.
+    gas *= 1.0-0.78*smoothstep(0.2,0.95,u);
+    vec3 glow = hue*gas+root*shell*0.5+hot*core*2.1+(hot*0.5+0.5)*knot*5.0;
     float thick = (gas*0.42+core*0.5+knot*1.1)*start*step1;
     light += clear*glow*start*step1*(0.8+0.4*bite);
     clear *= exp(-thick*0.55);
@@ -236,6 +238,8 @@ export function jets(T, Data, { steps = 14 } = {}) {
         const e = m.elements
         e.fill(0)
         e[0] = e[5] = e[10] = n.r
+        // Neighbours lean together and flow into one tail.
+        if (Math.abs(n.x) < 0.2) e[8] = -0.7 * n.x * n.r
         e[12] = n.x
         e[13] = n.y
         e[14] = n.z - n.r * 0.25
