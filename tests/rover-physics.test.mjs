@@ -4,8 +4,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { between, rescue } from '../web/rover-pack/physics.mjs'
-import { weatherOf } from '../web/rover-pack/forecast.mjs'
+import { feel, weatherOf } from '../web/rover-pack/forecast.mjs'
+import { KINDS, chassis } from '../web/rover-pack/kinds.mjs'
 import { dice, tuned } from '../web/rover-pack/race.mjs'
+import { SLOPE, STEP } from '../web/rover-pack/sim/climb.mjs'
 import { CHASSIS, rover } from '../web/rover-pack/sim/rover.mjs'
 
 const HZ = 120
@@ -432,6 +434,68 @@ test('nobody can push a rover off its way back onto the wheels', () => {
         )
       }
   }
+})
+
+test('from standing every kind of rover climbs what climb.mjs says', () => {
+  const ring = (surface, bumps) =>
+    circuit({ size: 20, wobble: 0, hills: 0, width: 4, surface, bumps })
+  const climbs = (track, kind, start, rain) => {
+    const race = go(track, [{ tires: 0, kind, chassis: chassis({ kind }) }], { laps: 9 })
+    const [car] = race.cars
+    const { rubber, film } = race.data
+    const row = rubber.grip.slice(0, 9)
+    const on = track.sample(0).surface
+    // Wet as it gets in the rain, for a rover that is slow.
+    if (rain) {
+      const soft = on > 2 && on < 7
+      const road = { wet: soft ? 1 : 0.4, pool: soft ? 0 : 0.18, snow: 0, sand: 0 }
+      const out = feel(on, row, road)
+      film.hold.fill(out.grip / row[on])
+      film.wade.fill(out.drag)
+      film.more.fill(out.more)
+    }
+    race.place(0, start, 0)
+    for (let i = 0; i < HZ / 2; i++) race.step([drive(0, 1)])
+    const from = car.progress
+    for (let i = 0; i < 8 * HZ && car.progress < from + 4; i++) race.step([drive(1)])
+    return car.progress >= from + 4
+  }
+  for (let on = 0; on < 9; on++) {
+    const step = on % 2 ? null : ring(on, s => (s > 20 && s < 40 ? STEP : 0))
+    for (const weather of ['dry', 'wet']) {
+      const g = SLOPE[weather][on]
+      const hill = ring(on, s => (s < 60 ? Math.min(12, Math.max(0, s - 10)) * g : 0))
+      for (const { id } of KINDS) {
+        const wet = weather === 'wet'
+        assert.ok(climbs(hill, id, 14, wet), `${id} slope ${g} ${weather} on ${on}`)
+        if (step) assert.ok(climbs(step, id, 19.2, wet), `${id} step ${weather} on ${on}`)
+      }
+    }
+  }
+})
+
+test('a rover that cannot go on is carried past the place the third time', () => {
+  // A step that nobody climbs, just before a sixteenth part of the lap ends.
+  const size = { size: 40, wobble: 0, hills: 0, width: 4 }
+  const part = circuit(size).length / 16
+  const high = s => (s > 2 * part - 2 && s < 2 * part + 4 ? 0.7 : 0)
+  const track = circuit({ ...size, bumps: high })
+  const race = go(track, [{}], { laps: 1 })
+  const [car] = race.cars
+  const at = []
+  let falls = 0
+  while (!car.finished && race.tick < 90 * HZ) {
+    const p = track.sample(car.s + 1.5 + car.speed * 0.4)
+    const want = Math.atan2(p.x - car.x, car.z - p.z) - car.yaw
+    const steer = Math.max(-1, Math.min(1, 2.2 * Math.atan2(Math.sin(want), Math.cos(want))))
+    race.step([drive(1, 0, steer, { recover: car.stuck > 1.2 || !!car.tipped })])
+    if (car.falls !== falls) at.push(car.s)
+    falls = car.falls
+  }
+  assert.ok(car.finished, `stands at ${car.progress} of ${track.length}`)
+  assert.ok(at.length >= 1 && at.length <= 3, 'put back at ' + at)
+  assert.ok(at.at(-1) > 2 * part + 4, 'past the step: ' + at)
+  assert.ok(at.at(-1) < 2 * part + 16, 'not further than it has to: ' + at)
 })
 
 test('a wall that comes closer along the road holds a rover', () => {
