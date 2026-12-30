@@ -5,6 +5,8 @@ import { tracer } from './bank.mjs'
 import { Journal, restoreJournal } from './journal.mjs'
 import { notebook } from './notebook.mjs'
 import { channel } from './channel.mjs'
+import { grove } from './grove.mjs'
+import { night } from './night.mjs'
 import bg from './guardian.png'
 import {
   rect,
@@ -28,6 +30,9 @@ export default async function runes(app) {
     image = new Image()
   image.src = bg
   await image.decode()
+  const watch = night(app, image)
+  if (watch) return watch
+  const wood = grove(app, image)
   const labels = ['Summit', 'Tide', 'Bolt']
   extra.innerHTML =
     '<div id="spellStatus" aria-live="polite"><strong id="spellTitle"></strong><span id="spellCue"></span><span id="spellCount"></span></div><div id="strokeArea" role="img"></div>'
@@ -46,7 +51,8 @@ export default async function runes(app) {
     penId = null,
     flash = 0,
     layout = '',
-    statusKey = ''
+    statusKey = '',
+    glare = 0
   let passage = 0,
     priorMemory = false
   const held = new Timeline(app.vm, { steps: 1 })
@@ -116,22 +122,13 @@ export default async function runes(app) {
   }
   function draw(t) {
     const { w, h, phone } = app
-    if (phone) {
-      rect(g, 0, 0, w, h, '#092433')
-      const imgH = Math.min(h * 0.6, w * 0.98)
-      g.drawImage(image, 0, 0, 941, 941, 0, -12, w, imgH)
-      rect(
-        g,
-        0,
-        imgH * 0.58,
-        w,
-        imgH * 0.42 + 8,
-        gradient(g, 0, imgH * 0.58, 0, imgH, '#09243300', '#092433'),
-      )
-    } else {
-      const zoom = Math.max(h / image.height, w / image.width)
-      g.drawImage(image, 0, (h - image.height * zoom) / 2, image.width * zoom, image.height * zoom)
-    }
+    const answer = get('effect') ? 1 : 0
+    glare += (answer - glare) * 0.12
+    wood.draw(t, {
+      glare,
+      full: get('roundNo') / Math.max(1, get('signs')),
+      imgH: Math.min(h * 0.6, w * 0.98),
+    })
     if (passage) weather(app, passage, reduced ? 0 : t)
     x = phone ? w / 2 : w * 0.714
     const short = !phone && app.py < 312

@@ -11,6 +11,8 @@ import { operate, operators } from '../gallery/loop/operator.mjs'
 import { dailyFirst, dailyShifts, liveDay, liveMarks } from '../gallery/loop/shifts.mjs'
 import { listen, listeners } from '../gallery/sound/listener.mjs'
 import { dailyDive, dailyLegs, songbook, watchMarks } from '../gallery/sound/watch.mjs'
+import { scribes, vigil } from '../gallery/runes/scribe.mjs'
+import { dailyNight, dailyWaves, nightMarks } from '../gallery/runes/vigils.mjs'
 
 const programs = new Map()
 function open(id) {
@@ -193,4 +195,102 @@ test('Deep Frequency: the songbook keeps its pages and drops damaged ones', () =
   assert.deepEqual(songbook(store).page, [1, 0, 0, 0, 0, 0, 0, 3])
   data.set('veyra.songbook.1', '{')
   assert.deepEqual(songbook(store).page, Array(8).fill(0))
+})
+
+test('Runeweaver: shaky hands are read as the sign they meant', () => {
+  const { e } = open('runes')
+  e.nightStart(1, 3)
+  let r = 77
+  const random = () => (r = (Math.imul(r, 48271) >>> 0) % 2147483647) / 2147483647
+  const shapes = [
+    [
+      [-1, 0.62],
+      [0, -0.8],
+      [1, 0.62],
+    ],
+    Array.from({ length: 17 }, (_, i) => [i / 8 - 1, 0.58 * Math.sin((Math.PI * i) / 8)]),
+    [
+      [0.21, -1],
+      [-0.59, 0.05],
+      [0.54, -0.05],
+      [-0.21, 1],
+    ],
+    [
+      [-1, -0.62],
+      [0, 0.8],
+      [1, -0.62],
+    ],
+    Array.from({ length: 25 }, (_, i) => [
+      Math.sin((Math.PI * i) / 12),
+      Math.cos((Math.PI * i) / 12),
+    ]),
+  ]
+  shapes.forEach((shape, sign) => {
+    let right = 0
+    for (let n = 0; n < 200; n++) {
+      const turn = (random() - 0.5) * 0.4,
+        wide = 0.8 + random() * 0.4,
+        points = n % 2 ? shape : shape.toReversed()
+      e.begin()
+      for (const [x, y] of points) {
+        const sx = x * wide + (random() - 0.5) * 0.16,
+          sy = y + (random() - 0.5) * 0.16
+        e.plot(sx * Math.cos(turn) - sy * Math.sin(turn), sx * Math.sin(turn) + sy * Math.cos(turn))
+      }
+      if (e.readSign() === sign) right++
+    }
+    assert.ok(right >= 190, 'sign ' + sign + ' was read ' + right + ' times of 200')
+  })
+  e.begin()
+  e.plot(0, 0)
+  e.plot(0.01, 0)
+  assert.equal(e.readSign(), -1, 'a dot is no sign')
+})
+test('Runeweaver: a newcomer holds the first waves and every night ends', () => {
+  const vm = open('runes')
+  const keep = (skill, i) => {
+    vm.e.nightStart(i * 7919 + 3, 1)
+    return vigil(vm, scribes[skill], { seed: i + 1 })
+  }
+  const crew = Object.fromEntries(
+    Object.keys(scribes).map(name => [
+      name,
+      Array.from({ length: 16 }, (_, i) => keep(name, i).waves),
+    ]),
+  )
+  assert.ok(crew.newcomer.every(n => n >= 2))
+  assert.ok(middle(crew.newcomer) + 2 < middle(crew.regular))
+  assert.ok(middle(crew.regular) + 2 < middle(crew.skilled))
+  assert.ok(crew.skilled.every(n => n < 30))
+  const medals = name => crew[name].map(n => medalFor(n, nightMarks))
+  assert.ok(medals('newcomer').every(m => m < 2))
+  assert.ok(medals('skilled').some(m => m === 3) && medals('skilled').some(m => m < 3))
+  const { e, a, get } = vm
+  for (let day = firstDay; day < firstDay + 4; day++) {
+    const marks = dailyNight(vm, dailySeed('runes', day))
+    assert.ok(marks[0] > 0 && marks[0] < marks[1] && marks[1] < marks[2])
+  }
+  assert.ok(dailyWaves > 3)
+  // The roar pushes the host back. The king keeps his signs.
+  e.nightStart(4, 1)
+  for (const [i, kind] of [0, 4].entries()) {
+    a['spirit.alive'][i] = 1
+    a['spirit.kind'][i] = kind
+    a['spirit.left'][i] = 3
+    a['spirit.chain'][i] = 27
+    a['spirit.way'][i] = 700
+  }
+  assert.equal(e.strike(4), 0, 'no roar before the moon is full')
+  e.breath.value = e.breathFull()
+  assert.equal(e.strike(4), 2)
+  assert.deepEqual([a['spirit.left'][0], a['spirit.left'][1]], [2, 3])
+  assert.ok(a['spirit.way'][1] < 450 && get('breath') === 0)
+  // A veiled spirit cannot be struck before it lifts the veil.
+  a['spirit.kind'][0] = 3
+  a['spirit.alive'][1] = 0
+  a['spirit.way'][0] = 100
+  assert.equal(e.shows(0), -1)
+  assert.equal(e.strike(a['spirit.chain'][0] & 3), 0)
+  a['spirit.way'][0] = 500
+  assert.equal(e.strike(a['spirit.chain'][0] & 3), 1)
 })

@@ -409,3 +409,16 @@
     gap: 0;
   }
 }
+.runes.inRun #tools,
+.runes.inRun #extra {
+  display: none;
+}
+.runes.inRun #canvas {
+  touch-action: none;
+}
+.runes #charmSheet {
+  --offer-line: #ffd98a;
+  --offer-page: #0a2436;
+  --offer-card: #12384f;
+  --offer-lit: #1d5470;
+}

@@ -131,6 +131,8 @@ export const games = {
     tone: '#f6cc80',
     line: 'Draw a rune in one stroke.',
     campaign,
+    daily: 'Daily night',
+    rush: 'Spirit night',
     glyph: 'M12 2 20 12 12 22 4 12ZM8.500 14.500 12 8l3.500 6.500',
   },
   cards: {
@@ -226,6 +228,8 @@ export const tasks = [
   moment('loop', 'twelvelinks', 'Link 12 packets in a row on the Live wire', { to: '?rush=1' }),
   moment('sound', 'fourwaters', 'Hear four waters on one Song watch', { to: '?rush=1' }),
   moment('sound', 'fivesongs', 'Record five good songs in a row on a dive', { to: '?rush=1' }),
+  moment('runes', 'sixwaves', 'Hold six waves of the Spirit night', { to: '?rush=1' }),
+  moment('runes', 'king', 'Send the Drowned King home', { to: '?rush=1' }),
   moment('runes', 'pair', 'Win two duels', { event: 'won', times: 2 }),
   moment('silk', 'chain', 'Make 12 releases on cue in a row', { to: '?rush=1' }),
 ]
