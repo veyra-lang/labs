@@ -7,7 +7,7 @@ import { moves } from '../web/rover-pack/moves.mjs'
 import { tuned } from '../web/rover-pack/race.mjs'
 import { rover } from '../web/rover-pack/sim/rover.mjs'
 import { circuit } from '../web/rover-pack/course/index.mjs'
-import { coming, suited, words } from '../web/rover-pack/teach.mjs'
+import { chosen, coming, suited, words } from '../web/rover-pack/teach.mjs'
 import { outfit, plain } from '../web/rover-pack/upgrades.mjs'
 
 const HZ = 120
@@ -42,7 +42,10 @@ function field(surface, R = 200, width = 60) {
   return { id: 900, length, step, nodes, features: [], boosts: [], sample, laps: 1, region: 0 }
 }
 
-/** Get up to speed, steer, tap the brake and hold the slide for `metres`. */
+/**
+ * Get up to speed, steer, tap the brake and hold the slide, until `metres` are full.
+ * In deep mud a slide ends sooner; then comes the next one.
+ */
 function slide(surface, metres = 20) {
   const track = field(surface)
   const build = { ...plain(), tire: TIRES[surface] }
@@ -58,25 +61,32 @@ function slide(surface, metres = 20) {
     race.step([{ throttle, brake, steer, recover: false, turbo: false }])
     count.step(race)
   }
-  while (car.speed < 7.5 && race.tick < 12 * HZ) drive(1, 0, 0)
-  assert.equal(count.count.drift, 0)
-  const from = race.tick
   let real = 0
   let named = 0
   let ticks = 0
-  let { x, z } = car
-  while (real < metres && race.tick < from + 8 * HZ) {
-    const t = (race.tick - from) / HZ
-    drive(1, t > 0.2 && t < 0.3 ? 1 : 0, 1)
-    // Measured from outside: the way it goes against the way it looks.
-    const [dx, dz] = [car.x - x, car.z - z]
-    ;({ x, z } = car)
-    const off = Math.atan2(dx, -dz) - car.yaw
-    const angle = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))
-    if (angle < 0.21 || angle > 0.87) continue
-    real += Math.hypot(dx, dz)
-    ticks++
-    if (count.live === 'Drift') named++
+  while (real < metres && race.tick < 40 * HZ) {
+    const before = count.count.drift
+    const rest = race.tick
+    while (car.speed < 7.5 || race.tick < rest + HZ) drive(1, 0, 0)
+    // Driving straight counts nothing, beside the end of the slide before.
+    assert.ok(count.count.drift - before < (real ? 1 : 0.01))
+    for (let k = 0; k < 24; k++) drive(1, 0, 1)
+    for (let k = 0; k < 12; k++) drive(1, 1, 1)
+    // The slide begins when the brake comes up. Measured from outside: the way it goes
+    // against the way it looks, until that is less than 6 degrees or it crawls.
+    let { x, z } = car
+    for (let k = 0; real < metres && k < 8 * HZ; k++) {
+      drive(1, 0, 1)
+      const [dx, dz] = [car.x - x, car.z - z]
+      ;({ x, z } = car)
+      const off = Math.atan2(dx, -dz) - car.yaw
+      const angle = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))
+      if (car.speed < 3.4 || (k > 0.5 * HZ && angle < 0.1)) break
+      assert.ok(angle < 0.87)
+      real += Math.hypot(dx, dz)
+      ticks++
+      if (count.live === 'Drift') named++
+    }
   }
   return { real, counted: count.count.drift, longest: count.slid, named: named / ticks }
 }
@@ -107,4 +117,22 @@ test('the hint about slides comes before a bend that suits and names its side', 
   assert.equal(words('arrows', -1), 'Slide: hold <kbd>←</kbd>, tap <kbd>↓</kbd>')
   assert.equal(words('touch', -1), 'Slide: hold <b>←</b>, tap the brake')
   assert.equal(words('pad', 1), 'Slide: steer, tap <kbd>LT</kbd>')
+})
+
+test('the hint comes once at a bend and twice in a race', () => {
+  const bends = [10, 40, 70].map(from => ({ from, to: from + 8, way: 1 }))
+  const pick = chosen(bends, 100)
+  const seen = []
+  let last = null
+  for (let s = 0; s < 300; s += 0.25) {
+    const bend = pick(s % 100)
+    if (bend && bend !== last) seen.push(bend.from)
+    last = bend
+  }
+  assert.deepEqual(seen, [10, 40])
+  // A rover that stands for a moment does not bring it back.
+  const again = chosen(bends, 100)
+  assert.equal(again(8).from, 10)
+  assert.equal(again(null), null)
+  assert.equal(again(8), null)
 })
