@@ -1,5 +1,8 @@
 // Places in the game for light and shadow: how things stand on the ground, reflections, edges, the final picture: [name, before, after].
+import { GRAIN, TENT } from '../light/filter.mjs'
+
 export const places = [
+  ['shadows: a soft edge without grain', GRAIN, TENT],
   // ---- how rovers stand ----
   ['stand: the ground under a rover', 'g=am(o,r),', 'g=RP.contact(o,r),'],
   [
@@ -19,6 +22,29 @@ export const places = [
     'for(let Ce=0;Ce<d.length;Ce++)d[Ce].root.visible=',
     'RP.stand(Te,de,pe);for(let Ce=0;Ce<d.length;Ce++)d[Ce].root.visible=',
   ],
+  [
+    'light: the material of a rover',
+    'return a.addEventListener("dispose",o.dispose),{material:a,update:c}',
+    'return RP.skin(a),a.addEventListener("dispose",o.dispose),{material:a,update:c}',
+  ],
+  // ---- wet roads ----
+  [
+    'mirror: its picture',
+    'a=e===1?384:544,c=e===1?216:306,l=new rn(a,c,{depthBuffer:!0}),',
+    '{target:l,w:a,h:c}=RP.pool(e),',
+  ],
+  // An old picture every second frame made reflections tremble.
+  ['mirror: a new picture in every frame', ',!A&&e===1&&r.theme!=="ice"&&', ',!1&&'],
+  [
+    'mirror: a wider view',
+    'o.projectionMatrix.copy(t.projectionMatrix),s.projectionToPool',
+    'RP.widen(o.projectionMatrix.copy(t.projectionMatrix),t),s.projectionToPool',
+  ],
+  [
+    'mirror: feet on a road that goes down',
+    '_.applyMatrix4(o.matrixWorldInverse),b.set(',
+    '_.constant+=.06,_.applyMatrix4(o.matrixWorldInverse),b.set(',
+  ],
   ['light: the scenery is complete', 'Xm(l);let h=!1,', 'Xm(l),RP.lit(l);let h=!1,'],
   [
     'light: the sun follows the rover in steps',
@@ -28,4 +54,4 @@ export const places = [
 ]
 
 // More parts of the game for the pack, as text of an object: 'name:part,'.
-export const host = 'light3d:{Data:zn},'
+export const host = 'light3d:{Data:zn,Room:Is},'

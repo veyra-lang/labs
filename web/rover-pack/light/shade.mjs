@@ -3,6 +3,7 @@
 // they do before they compile and adds its own lines at the fixed places of
 // three.js.
 import { STANDING } from './stand.mjs'
+import { calm, ROUGH } from './road.mjs'
 
 /** Run `edit(shader)` after everything else that changes the shader of a material. */
 export function after(material, name, edit) {
@@ -48,24 +49,69 @@ export function ground(material, stand) {
         '#include <shadowmap_vertex>',
         TOUCH,
       )
+    calm(s)
     let f = put(s.fragmentShader, 'void main() {', `varying vec3 vAt;\n${STANDING}\nvoid main() {`)
     f = put(
       f,
       '#include <lights_fragment_end>',
-      `#include <lights_fragment_end>
-      vec2 stood=standing(vAt);
-      reflectedLight.indirectDiffuse*=stood.x;
-      reflectedLight.indirectSpecular*=stood.x*stood.x;
+      `vec2 stood=standing(vAt);
+      #include <lights_fragment_end>
+      float shade=pow(stood.x,.55);
+      reflectedLight.indirectDiffuse*=shade;
+      reflectedLight.indirectSpecular*=shade;
       float under=1.-smoothstep(.3,.95,stood.y);
       reflectedLight.directDiffuse*=under;
-      reflectedLight.directSpecular*=under;`,
+      reflectedLight.directSpecular*=under*shade;`,
     )
     // What the shader of the road adds on its own: lamps, wet film, sky.
     f = put(
       f,
       '#include <opaque_fragment>',
-      `outgoingLight*=mix(1.,.12,smoothstep(.35,.95,stood.y));
+      `outgoingLight*=shade*(1.-.85*smoothstep(.35,.95,stood.y));
       #include <opaque_fragment>`,
+    )
+    s.fragmentShader = f
+  })
+}
+
+/** Walls, posts, trunks, stones: only calmer highlights. */
+export function calmer(material) {
+  after(material, 'calm', s => {
+    s.fragmentShader = put(s.fragmentShader, '#include <lights_physical_fragment>', ROUGH)
+  })
+}
+
+/** Strips of lamps: far away they are thinner than a pixel, so they must not be brighter than white. */
+export function lamps(material) {
+  after(material, 'lamps', s => {
+    s.fragmentShader = put(
+      s.fragmentShader,
+      '#include <opaque_fragment>',
+      `float most=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+      outgoingLight*=mix(1.,min(1.,1.1/max(.0001,most)),smoothstep(3.,16.,1./gl_FragCoord.w));
+      #include <opaque_fragment>`,
+    )
+  })
+}
+
+/** The rover itself: tires get darker towards the ground, the belly sees little sky. */
+export function skin(material) {
+  after(material, 'skin', s => {
+    let f = put(s.fragmentShader, '#include <lights_physical_fragment>', ROUGH)
+    f = put(
+      f,
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+      {
+        float foot=clamp(vShell.y/.15,0.,1.);
+        float belly=1.-smoothstep(.13,.22,abs(vShell.x));
+        float seen=mix(mix(.30,.16,belly),1.,foot*foot*(3.-2.*foot));
+        reflectedLight.indirectDiffuse*=seen;
+        reflectedLight.indirectSpecular*=seen;
+        float touch=smoothstep(-.004,.035,vShell.y);
+        reflectedLight.directDiffuse*=mix(.25,1.,touch);
+        reflectedLight.directSpecular*=mix(.1,1.,touch);
+      }`,
     )
     s.fragmentShader = f
   })
