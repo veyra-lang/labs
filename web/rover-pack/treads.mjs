@@ -36,8 +36,9 @@ export const TIRE = [
   { half: 0.034, pitch: 0.045, shape: 'studs' },
   { half: 0.041, pitch: 0.036, shape: 'belt' },
 ]
-/** This much fresh snow, in metres, hides a track. */
+/** After this much fresh snow, in metres, a track is as soft as it gets. */
 export const HIDE = 0.022
+const SOFT = 0.5 // share of a track that fresh snow can fill: all tracks of a race stay visible
 const LOOP = 1.8 // every pitch divides this length
 
 /** The print of a tread at p metres along the tire and x from its middle: 0 gap, 1 block. */
@@ -72,6 +73,7 @@ export function burnt(speed, roll, skew, load, surface = 0) {
  */
 export const hubRight = (wheel, w) => wheel?.hub?.[0] ?? (w % 2 ? 0.235 : -0.235)
 export const hubAhead = (wheel, w) => (wheel?.hub ? -wheel.hub[1] : (1 - (w >> 1)) * 0.286)
+const ROLL = 0.085 // rubber of one rover that only rolls, its last wheels leave it
 export const WHEELS = 8 // the most that one rover has
 
 const grown = (from, size) => {
@@ -228,10 +230,16 @@ export function treadLog(track, { limit = 400000 } = {}) {
             if (surface === WET || surface === MUD)
               pen.wet += (1 - pen.wet) * (1 - Math.exp(-run / 0.4))
             else pen.wet *= Math.exp(-run / (soft ? 0.7 : 4.5))
-            const rubber = soft || surface === ICE ? 0 : burnt(speed, roll, skew, load, surface)
+            // A tire that only rolls leaves a faint line as well. Lap by lap they become the racing line.
+            const rubber =
+              soft || surface === ICE
+                ? 0
+                : Math.max(
+                    w >= many - 2 ? ROLL * Math.min(1.3, load) : 0,
+                    burnt(speed, roll, skew, load, surface),
+                  )
             const dirt = soft ? 0 : pen.dirt
             const wet = surface === WET ? 0 : pen.wet
-            // A clean tire that rolls over hard road leaves nothing.
             if (soft || surface === ICE || rubber > 0.02 || dirt > 0.03 || wet > 0.03) {
               const i = add({
                 tick,
@@ -301,9 +309,11 @@ export function treadLog(track, { limit = 400000 } = {}) {
     wait.length = keep
   }
 
-  /** How much of stroke i fresh snow has covered at a tick, 0 to 1. */
+  /** How much of stroke i fresh snow has covered at a tick, 0 to SOFT. */
   function fresh(i, tick) {
-    return log.snowfall ? clamp((log.snowfall(tick) - log.snowfall(log.tick[i])) / HIDE) : 0
+    return log.snowfall
+      ? SOFT * clamp((log.snowfall(tick) - log.snowfall(log.tick[i])) / HIDE)
+      : 0
   }
 
   /** How many strokes were drawn at a tick. */
@@ -434,7 +444,6 @@ export function nearMap(
     const slip = log.slip[i] / 255
     // Fresh snow fills a track again.
     const left = log.snowfall ? 1 - log.fresh(i, now) : 1
-    if (left <= 0) return
     const dirt = (log.dirt[i] / 255) * left
     const wet = (log.wet[i] / 255) * (1 - clamp((now - log.tick[i]) / (TICKS * 45)))
     const rubber = clamp((log.rubber[i] / 255) * 1.15) * left
@@ -696,10 +705,10 @@ export function farMap(log, { cols = 192, density = 7, half = 4.45 } = {}) {
 
   let snow = 0
   function show(tick) {
-    const fallen = log.snowfall?.(tick) ?? 0
+    const fallen = Math.min(HIDE * 1.4, log.snowfall?.(tick) ?? 0)
     if (fallen > snow + HIDE / 5 && tick >= now - 2) {
       // Every few millimetres of fresh snow the whole map fades a little.
-      const keep = Math.max(0, 1 - (fallen - snow) / HIDE)
+      const keep = 1 - (SOFT * (fallen - snow)) / HIDE
       for (let i = 0; i < data.length; i++) data[i] *= keep
       dirty.clear()
       dirty.add(0, rows, 0, cols)

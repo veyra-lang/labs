@@ -75,7 +75,10 @@ test('mud is wider at the rims than sand and hard road keeps its height', () => 
   drive(log, [rover(track)], 200)
   const map = nearMap(log, small)
   map.show(1, 200)
-  assert.deepEqual(map.at(6, 0.235), { height: 0, worked: 0, print: 0, wet: 0 })
+  // A tire that only rolls leaves a faint line of rubber, and no height.
+  const { worked, ...rest } = map.at(6, 0.235)
+  assert.deepEqual(rest, { height: 0, print: 0, wet: 0 })
+  assert.ok(worked > 0 && worked < 0.1)
 })
 
 test('dirt from the mud fades within a few metres of asphalt', () => {
@@ -313,7 +316,7 @@ test('a rover with four wheels leaves the lines of its own hubs, front wheels st
   )
 })
 
-test('fresh snow fills a track slowly', () => {
+test('fresh snow fills a track slowly, but the track stays visible', () => {
   const track = ring([5])
   const log = treadLog(track)
   log.snowfall = tick => tick * 1e-5
@@ -325,5 +328,5 @@ test('fresh snow fills a track slowly', () => {
   }
   const [now, later, gone] = [200, 1300, 4000].map(deep)
   assert.ok(now < later && later < gone, `${now} ${later} ${gone}`)
-  assert.ok(gone > -0.004)
+  assert.ok(gone > now * 0.75 && gone < now * 0.3, `${now} ${gone}`)
 })

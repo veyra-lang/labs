@@ -248,7 +248,7 @@ const MAP = `
   // In towns the snow is thin: steps and wheels have opened it in many places.
   float town=smoothstep(.030,.014,snowDeep)*(.4+.6*snowTown);
   vec3 steps=texture2D(rallyNoise,ground*1.37).rgb;
-  if(snowTown*town>.01&&pixel<.03) thick-=town*.015*shoes(ground)*(1.-smoothstep(.012,.03,pixel));
+  if(hardKind!=6.&&snowTown*town>.01&&pixel<.03) thick-=town*.015*shoes(ground)*(1.-smoothstep(.012,.03,pixel));
   thick-=town*(.0125*(weather.g-.36)+.017*(steps.r-.42)+.011*(grain.b-.45));
   layer=smoothstep(.0012,mix(.0062,.0085,town),thick+(grain.g-.5)*.006)*(1.-worn);
   beside=max(beside,town);
@@ -303,7 +303,8 @@ const MAP = `
     hardLiquid=smoothstep(.70,.81,soak+rain*.34+.13*(1.-smoothstep(.04,.74,edge)));
     if(hardKind==7.){ hardFilm=1.; hardLiquid=.40+.60*smoothstep(.26,.64,soak); }
     if(world&&hardKind!=6.) blockRelief.xy=turned*blockRelief.xy;
-    if(hardKind==0.||hardKind==7.) blockColor*=.64;
+    // Dry asphalt is grey, wet asphalt nearly black.
+    if(hardKind==0.||hardKind==7.) blockColor*=mix(.90,.66,min(1.,hardFilm*1.6));
     if(hardKind==6.){
       // Clear ice over dark water: cracks lie deep, frost and scratches on top.
       vec3 look=normalize(vSite-cameraPosition);
@@ -340,9 +341,12 @@ const MAP = `
         blockColor*=1.-.7*gap;
       }
       // Rubber, water and dirt that wheels leave behind. Rubber sits on the tops of the stones.
-      float rubber=min(1.,worked*(.86+.5*(grain.g-.5)));
-      blockColor=mix(blockColor,vec3(.012,.0115,.012),rubber*.93);
-      hardFilm*=1.-.3*rubber;
+      // On a wet road the wheels push the water aside: their line does not shine.
+      float rubber=(1.-(1.-worked)*(1.-worked))*(.90+.4*(grain.g-.5));
+      rubber=clamp(rubber+.35*rubber*(1.-rubber)*(1.-smoothstep(-.1,.25,joints)),0.,1.);
+      blockColor=mix(blockColor,vec3(.012,.0115,.012),rubber*.94);
+      hardFilm*=1.-.8*rubber;
+      hardLiquid*=1.-.6*rubber;
       blockRelief.xy*=1.-.35*rubber;
       float smear=smoothstep(.12,.62,carried+(grain.r-.5)*.34);
       blockColor=mix(blockColor,soilTint*(.62+.6*grain.b),smear*.86);
