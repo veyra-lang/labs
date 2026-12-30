@@ -13,6 +13,8 @@ const COLOURS =
   '#fffdf6 #15161b #edff00 #ffd21f #ff8a1e #e4232b #ff6fa3 #7b46d8 #1d63e6 #2fb7e8 #22a05a #8fd23c #8c4d27 #8b93a3'.split(
     ' ',
   )
+/** Whether a colour cannot be seen on the black shelf. */
+const dark = c => !!c && [1, 3, 5].every(i => parseInt(c.slice(i, i + 2), 16) < 70)
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 const pen = d =>
   `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`
@@ -370,7 +372,10 @@ export function editor(host, pack, store) {
               )
               .join('')}</div>`,
         ).join('')
-        for (const b of tray.querySelectorAll('[data-take]')) picture(b, { id: b.dataset.take })
+        for (const b of tray.querySelectorAll('[data-take]')) {
+          picture(b, { id: b.dataset.take })
+          if (dark(STICKERS[b.dataset.take].tint)) b.classList.add('light')
+        }
       } else if (tab === 'own') {
         tray.innerHTML = `<div class="ps-grid">
 <button type="button" class="ps-tile ps-new" data-do="make">${ICONS.plus}<b>Make a sticker</b></button>
@@ -433,20 +438,22 @@ ${mine
       }
       if (!spot) {
         const r = $('.ps-free').getBoundingClientRect()
-        spot = eye.under(r.left + r.width / 2, r.top + r.height * 0.5)
         const side = eye.facing()
-        if (!spot || spot.side !== side) {
+        // Close by: where one looks. Else the middle of the side.
+        if (eye.now.zoom > 1.4) spot = eye.under(r.left + r.width / 2, r.top + r.height * 0.5)
+        if (spot?.side !== side) {
           const [u0, u1, v0, v1] = shell().face[side]
-          spot = { side, u: (u0 + u1) / 2, v: (v0 + v1) / 2 }
+          spot = { side, u: (u0 + u1) / 2, v: v0 + (v1 - v0) * (side === 'back' ? 0.62 : 0.5) }
         }
         // Not on top of the last one.
         const same = items.filter(i => i.side === spot.side).length
         spot = { ...spot, u: spot.u + ((same % 3) - 1) * 0.03 * Math.min(1, same) }
       }
       const wide = STICKERS[id] ? STICKERS[id].box[0] / STICKERS[id].box[1] : 1
-      remember()
       const place = lift(shell(), spot.side, spot.u, spot.v)
       const item = tidyItem({ id, ...place, size: wide > 2.4 ? 0.62 : 0.36, turn: 0, ...more })
+      if (!item) return
+      remember()
       items.push(item)
       sel = items.length - 1
       changed()
@@ -869,7 +876,8 @@ ${mine
       const from = renderer.domElement
       const r = $('.ps-free').getBoundingClientRect()
       const k = from.width / from.clientWidth
-      const side = Math.min(r.width, r.height * 1.1) * 0.98
+      const side = eye.scale() * 0.86
+      const low = 0.075 * eye.scale() // the pennant may leave the picture
       const c = document.createElement('canvas')
       c.width = c.height = 220
       const ctx = c.getContext('2d')
@@ -877,7 +885,7 @@ ${mine
       ctx.drawImage(
         from,
         (r.left + (r.width - side) / 2) * k,
-        (r.top + (r.height - side) / 2) * k,
+        (r.top + (r.height - side) / 2 + low) * k,
         side * k,
         side * k,
         0,

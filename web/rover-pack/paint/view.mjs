@@ -3,6 +3,8 @@ import { picker } from './pick.mjs'
 
 const RAD = Math.PI / 180
 const FOV = 24
+// The rover with its pennant in metres: what has to fit on the screen, and the middle of it.
+const ROOM = { w: 1.06, h: 1.08, y: 0.45 }
 // How far the rover is turned and from how high one looks, for each surface.
 export const LOOKS = {
   back: [0, 14],
@@ -54,10 +56,10 @@ export function view(host, stage, shell, free) {
 
   function place(cam, W, H) {
     const area = free()
-    const scale = Math.min(area.w / 1.02, area.h / 0.96) * now.zoom
+    const scale = Math.min(area.w / ROOM.w, area.h / ROOM.h) * now.zoom
     const far = H / (2 * Math.tan((FOV * RAD) / 2) * scale)
     const high = now.high * RAD
-    const y = 0.37 + now.y
+    const y = ROOM.y + now.y
     cam.clearViewOffset()
     cam.fov = FOV
     cam.aspect = W / H
@@ -134,7 +136,7 @@ export function view(host, stage, shell, free) {
       if (x === undefined) return
       // The place under the pointer stays there.
       const area = free()
-      const scale = Math.min(area.w / 1.02, area.h / 0.96)
+      const scale = Math.min(area.w / ROOM.w, area.h / ROOM.h)
       const move = 1 / (scale * before) - 1 / (scale * goal.zoom)
       self.pan((x - area.x - area.w / 2) * move, -(y - area.y - area.h / 2) * move)
       if (goal.zoom <= 1) goal.x = goal.y = 0
@@ -143,9 +145,11 @@ export function view(host, stage, shell, free) {
       goal.x = clamp(goal.x + x, -0.42, 0.42)
       goal.y = clamp(goal.y + y, -0.32, 0.32)
     },
+    /** Pixels a metre. */
+    scale: () => 1 / self.perPixel(),
     perPixel() {
       const area = free()
-      return 1 / (Math.min(area.w / 1.02, area.h / 0.96) * now.zoom)
+      return 1 / (Math.min(area.w / ROOM.w, area.h / ROOM.h) * now.zoom)
     },
     /** Turns a surface to the viewer by the shorter way. */
     look(side) {

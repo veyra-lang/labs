@@ -12,8 +12,8 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template: auto minmax(0, 1fr) auto auto / var(--side) minmax(0, 1fr);
-  grid-template-areas: 'top top' 'shelf free' 'shelf sides' 'shelf tools';
+  grid-template: auto minmax(0, 1fr) auto / var(--side) minmax(0, 1fr);
+  grid-template-areas: 'top top' 'shelf free' 'shelf sides';
   gap: 1.4vh 1.6vw;
   padding: max(env(safe-area-inset-top), 2.6vh) max(env(safe-area-inset-right), 2.4vw)
     max(env(safe-area-inset-bottom), 2.4vh) max(env(safe-area-inset-left), 2.4vw);
@@ -110,11 +110,9 @@
 }
 .ps-groups {
   display: flex;
-  overflow-x: auto;
+  flex-wrap: wrap;
   gap: 0 14px;
   padding: 8px 16px 4px;
-  scrollbar-width: none;
-  touch-action: pan-x;
 }
 .ps-groups:empty {
   padding: 5px 0;
@@ -170,6 +168,9 @@
   height: auto;
   aspect-ratio: 1;
   margin-block: -100%;
+}
+.ps-tile.light {
+  background: #d9d8cf;
 }
 .ps-tile:hover,
 .ps-tile:focus-visible {
@@ -294,26 +295,27 @@
   min-height: 42px;
 }
 .ps-tools {
-  grid-area: tools;
+  grid-area: free;
   position: relative;
-  justify-self: center;
-  width: min(100%, 760px);
+  place-self: center end;
+  width: clamp(216px, 19vw, 300px);
   pointer-events: auto;
-  background: #0b0c0be0;
-  padding: 10px 18px;
+  background: #0b0c0be8;
+  padding: 12px 16px 14px;
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 .ps-ranges {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 22px;
 }
 .ps-ranges label {
   display: flex;
   align-items: center;
   gap: 12px;
   font-size: 15px;
+}
+.ps-ranges span {
+  width: 36px;
 }
 .ps-ranges input {
   flex: 1;
@@ -345,8 +347,8 @@
 }
 .ps-colours {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
   scrollbar-width: none;
   padding: 3px;
 }
@@ -377,14 +379,15 @@
   cursor: pointer;
 }
 .ps-keys {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
 }
 .ps-key {
   flex-direction: column;
   gap: 5px;
-  min-width: 54px;
-  min-height: 52px;
+  min-width: 0;
+  min-height: 54px;
   font-size: 22px;
 }
 .ps-key span {
@@ -507,7 +510,7 @@
   inset: 0;
   z-index: 20;
   pointer-events: auto;
-  background: #0b0c0bf5;
+  background: #0b0c0b;
   display: grid;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(320px, 32vw, 480px);
   grid-template-areas: 'top top' 'mat side';
@@ -531,11 +534,24 @@
   letter-spacing: -0.02em;
 }
 .pm-mat {
+  position: relative;
   grid-area: mat;
   min-height: 0;
   container-type: size;
   display: grid;
   place-items: center;
+}
+.pm-hint {
+  position: absolute;
+  max-width: 62cqmin;
+  text-align: center;
+  color: #fffdf2;
+  font-size: clamp(16px, 2.6vh, 24px);
+  pointer-events: none;
+  text-shadow: 0 1px 4px #000;
+}
+.pm-hint[hidden] {
+  display: none;
 }
 .pm-board {
   width: min(100cqw, 100cqh);
@@ -650,9 +666,6 @@
   pointer-events: auto;
   user-select: text;
 }
-.pm .ps-colours {
-  flex-wrap: wrap;
-}
 .pm .ps-colours[hidden] {
   display: none;
 }
@@ -697,30 +710,29 @@
   }
   .ps-tools {
     grid-area: shelf;
+    place-self: stretch;
     width: 100%;
     align-content: space-evenly;
-    padding-inline: 16px;
+    gap: 0;
+    padding-block: 4px;
   }
   .ps.chosen .ps-shelf {
     visibility: hidden;
   }
-  .ps-ranges {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-  .ps-ranges span {
-    width: 40px;
-  }
   .ps-ranges input {
     height: 36px;
   }
+  .ps-colours,
+  .ps-groups {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
   .ps-keys {
-    flex-wrap: wrap;
-    justify-content: flex-start;
+    grid-template-columns: repeat(5, 1fr);
   }
   .ps-key {
-    width: 20%;
-    min-width: 0;
     min-height: 50px;
   }
   .ps-tabs .tab {
@@ -799,9 +811,6 @@
     min-height: 42px;
     padding-inline: 11px;
   }
-  .pm .ps-colours {
-    flex-wrap: nowrap;
-  }
 }
 
 /* Phone, on its side. */
@@ -846,28 +855,31 @@
     min-width: 3.6em;
     margin-inline: 2px;
   }
-  .ps-tools {
-    padding: 4px 12px;
-    gap: 2px;
+  .ps-groups {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    touch-action: pan-x;
   }
-  .ps-ranges {
-    gap: 12px;
+  .ps-tools {
+    width: 208px;
+    padding: 4px 10px;
+    gap: 2px;
   }
   .ps-ranges label {
     font-size: 13px;
     gap: 8px;
   }
   .ps-ranges input {
-    height: 32px;
+    height: 34px;
   }
   .ps-key {
-    min-width: 0;
     min-height: 44px;
-    font-size: 18px;
-    flex: 1;
+    font-size: 17px;
+    gap: 4px;
   }
   .ps-key span {
-    font-size: 10px;
+    font-size: 11px;
   }
   .ps-colours button,
   .ps-any {
