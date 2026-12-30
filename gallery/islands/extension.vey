@@ -826,7 +826,17 @@ pub fn skyStep(strafe: real, forward: real, jump: bool, safe: bool) -> bool {
         catchFall()
     }
     if skyPhase == AIRBORNE && isle[1].fate == 3 {
-        finishRun(2)
+        if dockOpen && kites > 1 {
+            // The ship still sees its own light and throws a line. It takes a
+            // kite and pays no bonus.
+            kites -= 1
+            combo = 0
+            skyPhase = PICKING
+            dealGear()
+            tell(13, kites, skyNo)
+        } else {
+            finishRun(2)
+        }
     }
     if skyPhase == AIRBORNE {
         board()
@@ -916,4 +926,23 @@ test "three falls end the flight" {
         skyStep(0.0, 0.0, false, false)
     }
     assert kites == 0 && skyPhase == ENDED && endedBy == 1
+}
+
+test "a lit beacon and a spare kite save a late flyer once" {
+    skyStart(5, 1)
+    dockOpen = true
+    isle[1].fate = 3
+    skyStep(0.0, 0.0, false, false)
+    assert skyPhase == PICKING && kites == 2 && points == 0
+    assert takeOutfit(0)
+    let left = kites
+    isle[1].fate = 3
+    skyStep(0.0, 0.0, false, false)
+    assert skyPhase == ENDED && endedBy == 2 && kites == left
+    skyStart(5, 1)
+    dockOpen = true
+    kites = 1
+    isle[1].fate = 3
+    skyStep(0.0, 0.0, false, false)
+    assert skyPhase == ENDED && endedBy == 2
 }

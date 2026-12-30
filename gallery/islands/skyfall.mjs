@@ -79,6 +79,17 @@ export function skyfall(app, view, kind, leave) {
     held = false,
     resting = false
   const ray = new R.Vec3()
+  // Everything that points at the world stays below the numbers at the top.
+  let top = 100,
+    foot = 600
+  function measure() {
+    const from = host.getBoundingClientRect().top
+    top = 0
+    for (const part of host.querySelectorAll('.fall-goal, #fallClock, .fall-score'))
+      top = Math.max(top, part.getBoundingClientRect().bottom - from)
+    foot = $('fallWind').getBoundingClientRect().top - from - 8
+    stage.band = top / app.py
+  }
 
   function start() {
     run.cancel()
@@ -113,6 +124,7 @@ export function skyfall(app, view, kind, leave) {
     say(name, text, 3.4)
     pips()
     kites()
+    measure()
     capture()
   }
   function say(title, text, secs) {
@@ -239,12 +251,16 @@ export function skyfall(app, view, kind, leave) {
       } else if (what === 7) {
         say('The beacon is lit', 'Follow the light to the ship, or stay for more seeds.', 3.6)
         tones.play('level')
-      } else if (what === 8) {
+      } else if (what === 8 || what === 13) {
         phase = 'lift'
         wait = banner = tipLeft = 0
         $('fallTip').className = ''
-        float('Sky cleared +' + value, '#ffe9a8', 38, 0.34, 2)
-        tones.play('win')
+        if (what === 8) float('Sky cleared +' + value, '#ffe9a8', 38, 0.34, 2)
+        else {
+          kites()
+          float('The ship threw you a line', '#ffc0a5', 34, 0.34, 2)
+        }
+        tones.play(what === 8 ? 'win' : 'level')
       } else if (what === 9) {
         phase = 'over'
         wait = banner = tipLeft = 0
@@ -317,7 +333,7 @@ export function skyfall(app, view, kind, leave) {
       )
   }
   function coach() {
-    if (tipLeft > 0) return
+    if (tipLeft > 0 || phase !== 'fly') return
     const first = !daily && get('skyNo') === 1
     if (!first) return
     const press = touch ? 'Hold Jump' : 'Hold Space'
@@ -493,7 +509,8 @@ export function skyfall(app, view, kind, leave) {
     g.font = '800 11.500px Manrope,sans-serif'
     list.slice(0, 5).forEach(([d, i], order) => {
       const p = onGlass(a['gem.x'][i], a['gem.y'][i] + 1.3, a['gem.z'][i])
-      const inside = p.ahead && p.x > 20 && p.x < w - 20 && p.y > 20 && p.y < h - 20
+      const wide = p.ahead && p.x > 20 && p.x < w - 20,
+        inside = wide && p.y > top + 24 && p.y < foot
       if (!inside && order) return
       g.globalAlpha = d < 5 ? 0 : 0.95 - order * 0.13
       if (inside) {
@@ -503,6 +520,20 @@ export function skyfall(app, view, kind, leave) {
         const text = Math.round(d) + ' m'
         g.strokeText(text, p.x, p.y - 9)
         g.fillText(text, p.x, p.y - 9)
+      } else if (wide && p.y <= top + 24) {
+        // The nearest seed is above the view.
+        g.fillStyle = seedInks[a['gem.kind'][i]]
+        g.strokeStyle = '#0b2529b0'
+        g.lineWidth = 3
+        g.beginPath()
+        g.moveTo(p.x, top + 12)
+        g.lineTo(p.x + 9, top + 23)
+        g.lineTo(p.x - 9, top + 23)
+        g.closePath()
+        g.stroke()
+        g.fill()
+        g.strokeText(Math.round(d) + ' m', p.x, top + 37)
+        g.fillText(Math.round(d) + ' m', p.x, top + 37)
       } else edge(g, a['gem.x'][i], a['gem.z'][i], seedInks[a['gem.kind'][i]], 8)
     })
     g.globalAlpha = 1
@@ -510,7 +541,7 @@ export function skyfall(app, view, kind, leave) {
       const p = onGlass(get('dockX'), 44, get('dockZ')),
         far = Math.hypot(get('dockX') - get('px'), get('dockZ') - get('pz'))
       if (p.ahead && p.x > 30 && p.x < w - 30) {
-        const y = clamp(p.y, 90, h - 120)
+        const y = clamp(p.y, top + 28, h - 190)
         g.save()
         g.translate(p.x, y + Math.sin(app.time * 4) * 3)
         g.fillStyle = '#123236d9'
@@ -651,6 +682,7 @@ export function skyfall(app, view, kind, leave) {
     wheel() {},
     resize() {
       view.resize()
+      measure()
     },
     pause(on) {
       out.hidden = !on

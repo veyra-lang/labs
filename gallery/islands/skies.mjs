@@ -1,7 +1,7 @@
 // Medals, weather and gear of the Falling isles. An endless run counts cleared
 // skies. The daily flight counts points. The flyers in flyers.mjs set the marks.
 
-export const skyMarks = [3, 7, 12]
+export const skyMarks = [4, 8, 15]
 export const dailySkies = 3
 export const weathers = [
   ['Clear sky', 'Ride the wind columns from island to island.'],
@@ -51,4 +51,4 @@ export const outfits = [
 ]
 // The daily flight opens on the third sky and lasts three.
 export const dailyFrom = 3
-export const dailyMarks = [700, 1400, 2000]
+export const dailyMarks = [800, 1600, 2100]

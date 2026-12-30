@@ -2,7 +2,7 @@
 // seeds, hoops, the ship and the sail over the flyer's head. The rules are in
 // extension.vey. Nothing here changes them.
 import * as R from '../../packages/engine/render/index.mjs'
-import { rng, tau } from '../paint.mjs'
+import { clamp, rng, tau } from '../paint.mjs'
 import { calm, chase, ease } from '../juice.mjs'
 import { Boxes, dispose } from './boxes.mjs'
 import { airship, colors } from './scene.mjs'
@@ -50,8 +50,22 @@ function windPaint(time) {
         float glow=(band*(.2+.36*rim)+pow(1.-rim,3.)*.2+.035)*ends*power;
         glow*=smoothstep(.4,6.,away)*mix(1.,.3,smoothstep(14.,70.,away));
         vec3 tone=mix(vec3(.34,.98,.86),vec3(1.,.98,.86),band*.75);
+        if(glow<.004)discard;
         gl_FragColor=vec4(tone,glow);
       }`,
+  })
+}
+// The thread of light over a seed. It ends below the numbers at the top.
+function threadPaint(band) {
+  return new R.Program({
+    transparent: true,
+    depthWrite: false,
+    blending: 'add',
+    uniforms: { band },
+    vertexShader: `attribute mat4 instanceMatrix;attribute vec3 instanceColor;varying vec3 tone;varying vec4 spot;
+      void main(){tone=instanceColor;spot=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);gl_Position=spot;}`,
+    fragmentShader: `uniform float band;varying vec3 tone;varying vec4 spot;
+      void main(){gl_FragColor=vec4(tone,.5*(1.-smoothstep(band-.16,band,spot.y/spot.w)));}`,
   })
 }
 // A soft round glow that always faces the camera.
@@ -72,7 +86,8 @@ export function fallStage(app, view) {
     { scene, camera, shared, mood } = view
   const root = new R.Group(),
     rand = rng(5521),
-    time = { value: 0 }
+    time = { value: 0 },
+    band = { value: 1 }
   scene.add(root)
   const cube = R.box(),
     tone = new R.RGB()
@@ -89,7 +104,7 @@ export function fallStage(app, view) {
     root.add(mesh)
     return mesh
   }
-  const winds = pool(R.cylinder(1, 1, 1, 28, 18, true), windPaint(time), 27)
+  const winds = pool(R.cylinder(1, 1, 1, 14, 9, true), windPaint(time), 27)
   const seeds = tints.map(color =>
     pool(
       R.octahedron(1),
@@ -97,17 +112,7 @@ export function fallStage(app, view) {
       48,
     ),
   )
-  const threads = pool(
-    cube,
-    new R.Flat({
-      transparent: true,
-      opacity: 0.5,
-      depthWrite: false,
-      blending: 'add',
-      fog: false,
-    }),
-    52,
-  )
+  const threads = pool(cube, threadPaint(band), 48)
   const glows = pool(R.plane(1, 1), glowPaint(), 90)
   const dust = pool(cube, new R.Diffuse(), 520, true)
   const leaves = pool(cube, new R.Diffuse(), 27 * 6)
@@ -482,7 +487,8 @@ export function fallStage(app, view) {
     if (n) dust.instanceMatrix.needsUpdate = dust.instanceColor.needsUpdate = true
   }
   function currents(t) {
-    const floor = get('cloudTop')
+    const floor = get('cloudTop'),
+      eye = camera.position
     let n = 0
     for (let i = 0; i < get('vents'); i++) {
       const foot = Math.max(floor - 2, a['vent.y'][i] - 1),
@@ -492,22 +498,20 @@ export function fallStage(app, view) {
         on = e.blowing(i) ? 1 : 0.16
       put(winds, i, a['vent.x'][i], y + tall / 2, a['vent.z'][i], 2.75, tall, 2.75)
       winds.setColorAt(i, tone.setRGB(on, (i * 0.37) % 1, 0))
+      // Beyond this a leaf is smaller than a pixel.
+      if (Math.hypot(a['vent.x'][i] - eye.x, a['vent.z'][i] - eye.z) > 42) continue
       for (let j = 0; j < 6; j++) {
         const phase = (t * (0.2 + 0.03 * j) + j * 0.17 + i * 0.31) % 1,
           turn = t * 2.4 + j * 2.1 + i
         const k = on === 1 ? Math.sin(phase * Math.PI) : 0
         quat.setFromAxisAngle(axis.set(0.6, 0.64, 0.48), turn * 1.6)
-        put(
-          leaves,
-          n,
-          a['vent.x'][i] + Math.cos(turn) * (1.1 + 0.5 * j * 0.4),
-          y + phase * tall * 0.85,
-          a['vent.z'][i] + Math.sin(turn) * (1.1 + 0.5 * j * 0.4),
-          0.34 * k,
-          0.05 * k,
-          0.22 * k,
-          quat,
-        )
+        const lx = a['vent.x'][i] + Math.cos(turn) * (1.1 + 0.2 * j),
+          ly = y + phase * tall * 0.85,
+          lz = a['vent.z'][i] + Math.sin(turn) * (1.1 + 0.2 * j)
+        // Leaves shrink before they fill the view of a flyer in the column.
+        const near = Math.hypot(lx - eye.x, ly - eye.y, lz - eye.z)
+        const z = k * clamp((near - 1.6) / 3)
+        put(leaves, n, lx, ly, lz, 0.34 * z, 0.05 * z, 0.22 * z, quat)
         paintAt(leaves, n, ['#ffd166', '#ff8a5c', '#b7e36a'][j % 3])
         n++
       }
@@ -516,6 +520,14 @@ export function fallStage(app, view) {
     leaves.count = n
     for (const m of [winds, leaves])
       m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true
+  }
+  // Grass is as fine as a pixel far away, and the mist covers it.
+  function mow() {
+    const eye = camera.position
+    for (let k = 0; k < beds.length; k++)
+      if (beds[k])
+        beds[k].visible =
+          Math.hypot(a['isle.x'][k] - eye.x, a['isle.z'][k] - eye.z) < 46 + a['isle.r'][k]
   }
   function treasure(t) {
     const count = [0, 0, 0]
@@ -528,15 +540,18 @@ export function fallStage(app, view) {
         x = a['gem.x'][i],
         y = a['gem.y'][i] + 0.16 * Math.sin(t * 2.1 + i),
         z = a['gem.z'][i]
-      const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z),
-        s = kind === 1 ? 0.56 : 0.46
+      const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z)
+      // A far seed does not shine through the numbers at the top.
+      at.set(x, y, z).project(camera)
+      const low = d < 7 || Math.abs(at.z) > 1 ? 1 : clamp((band.value - at.y) * 9)
+      const s = (kind === 1 ? 0.56 : 0.46) * low
       quat.setFromAxisAngle(axis.set(0, 1, 0), t * 1.7 + i)
       put(seeds[kind], count[kind]++, x, y, z, s, s * 1.45, s, quat)
       const wide = Math.max(0.05, d * 0.0021),
         tall = 13
       put(threads, n, x, y + tall / 2 + 0.6, z, wide, tall, wide)
       paintAt(threads, n++, tints[kind])
-      const halo = 2.5 + 0.35 * Math.sin(t * 3 + i) + d * 0.014
+      const halo = (2.5 + 0.35 * Math.sin(t * 3 + i) + d * 0.014) * low
       put(glows, g, x, y, z, halo, halo, halo, camera.quaternion)
       paintAt(glows, g++, tints[kind])
     }
@@ -698,6 +713,7 @@ export function fallStage(app, view) {
     }
   }
   return {
+    root,
     build,
     tumble,
     burst,
@@ -711,6 +727,10 @@ export function fallStage(app, view) {
     },
     set lift(v) {
       lift = v
+    },
+    // The part of the height that the numbers at the top take, 0 to 1.
+    set band(v) {
+      band.value = 1 - 2 * v
     },
     advance,
     // The scene asks for the camera of this frame.
@@ -732,7 +752,13 @@ export function fallStage(app, view) {
           oz = (dz - 80) / out
         const tx = dx + ox * 21 - oz * 15,
           tz = dz + oz * 21 + ox * 15
-        camera.position.set(x + (tx - x) * f, y + 1.6 + (61 - y) * f, z + (tz - z) * f)
+        // From far away the path swings around the hull of the ship.
+        const swing = Math.sin(f * Math.PI) * 30 * clamp((Math.hypot(dx - x, dz - z) - 8) / 30)
+        camera.position.set(
+          x + (tx - x) * f - oz * swing,
+          y + 1.6 + (61 - y) * f,
+          z + (tz - z) * f + ox * swing,
+        )
         const far = Math.hypot(dx - tx, dz - tz)
         const want = Math.atan2(dx - ox * 14 - tx, -(dz - oz * 14 - tz))
         let bend = want - get('yaw')
@@ -777,6 +803,7 @@ export function fallStage(app, view) {
       }
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld?.()
+      mow()
       currents(t)
       treasure(t)
       thunder(t)
