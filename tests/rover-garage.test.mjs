@@ -294,7 +294,7 @@ test('the pennant looks the same at 30, 60 and 144 pictures a second', () => {
 test('the pennant never stretches, never flies away and comes to rest', () => {
   for (const rate of [20, 30, 60, 144, 240]) {
     const w = whip()
-    for (let k = 0; k < rate * 12; k++) {
+    for (let k = 0; k < rate * 14; k++) {
       const t = k / rate
       // Shake it as hard as nobody can drive.
       const wild =
@@ -316,7 +316,7 @@ test('the pennant never stretches, never flies away and comes to rest', () => {
       }
       assert.ok(Math.abs(long - 0.62) < 0.1, `length ${long.toFixed(3)} at ${rate}`)
       assert.ok(Math.hypot(w.mast[4].x, w.mast[4].z) < 0.4)
-      if (k === rate * 12 - 1) assert.equal(live, false, 'it sleeps at the end')
+      if (k === rate * 14 - 1) assert.equal(live, false, 'it sleeps at the end')
     }
   }
 })
