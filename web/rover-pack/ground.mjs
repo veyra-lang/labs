@@ -6,7 +6,7 @@ import { prints } from './prints.mjs'
 import { RAISE, bank, winter } from './snow.mjs'
 import { bedOf, snowField, snowy, thawOf } from './snowfield.mjs'
 import { spray } from './spray.mjs'
-import { treadLog } from './treads.mjs'
+import { hubAhead, hubRight, treadLog } from './treads.mjs'
 
 /** Width of the small copy of the clouds. */
 const CLOUDS = 256
@@ -255,8 +255,8 @@ export function ground(host, pack) {
         const field = snowOf(track)
         if (!field) return 0.04
         const turn = car.yaw - track.sample(car.s).yaw
-        const x = w % 2 ? 0.235 : -0.235
-        const z = (1 - (w >> 1)) * 0.286
+        const x = hubRight(car.wheels[w], w)
+        const z = hubAhead(car.wheels[w], w)
         return field.at(
           car.s + z * Math.cos(turn) - x * Math.sin(turn),
           car.d + x * Math.cos(turn) + z * Math.sin(turn),

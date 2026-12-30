@@ -4,14 +4,14 @@
 // wheel, with its speed, its drag and the moment it lands. Its speed comes from
 // the tread of the tire: a wheel that rolls lifts material, a wheel that spins
 // throws it back, a wheel that slides ploughs it to the side.
-import { burnt } from './treads.mjs'
+import { WHEELS, burnt, hubAhead, hubRight } from './treads.mjs'
 
 const [SAND, MUD, SNOW, ICE, WET] = [3, 4, 5, 6, 7]
 const DROP = 0
 const CLOD = 1
 const PUFF = 2
-const RADIUS = 0.105
 const G = 9.81
+const round = wheel => wheel.radius ?? 0.105
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 
 /** Numbers of pieces and their share, by quality. */
@@ -233,9 +233,9 @@ export function spray(
   let next = 0
   let fresh = 0
   let seed = 17032
-  const debt = new Float32Array(36 * 4)
-  const air = new Float32Array(36)
-  const under = new Float32Array(36)
+  const debt = new Float32Array(6 * WHEELS * 4)
+  const air = new Float32Array(6 * WHEELS)
+  const under = new Float32Array(6 * WHEELS)
   const random = () => {
     seed = (Math.imul(1664525, seed) + 1013904223) | 0
     return (seed >>> 0) / 4294967296
@@ -268,7 +268,9 @@ export function spray(
   /** One piece from the tread of wheel w. `kick` adds a push to all sides. */
   function piece(car, wheel, w, d, entry, late, kick = 0, wading = false) {
     const [kind, , small, large, name] = entry
-    const side = w % 2 ? 1 : -1
+    const radius = round(wheel)
+    const hub = hubRight(wheel, w)
+    const side = Math.sign(hub) || 1
     const cy = Math.cos(car.yaw)
     const sy = Math.sin(car.yaw)
     // The tire lets go somewhere on its way up behind the contact.
@@ -276,7 +278,7 @@ export function spray(
     const roll = d.along + d.spin
     const hold = 0.4 + 0.5 * random()
     // Under the body there is no room to fly high.
-    const room = w < 4 ? 0.45 : 1
+    const room = w < car.wheels.length - 2 ? 0.45 : 1
     let forward = d.along - roll * Math.cos(free) * (0.55 + 0.45 * hold)
     let up = Math.abs(roll) * Math.sin(free) * hold * room
     let right = (random() - 0.5) * (0.3 + 0.16 * Math.abs(roll)) + side * 0.05 * Math.abs(roll)
@@ -294,11 +296,11 @@ export function spray(
       right += Math.sin(a) * kick
       up += kick * (0.4 + 0.9 * random())
     }
-    const back = RADIUS * Math.sin(free)
-    const px = 0.235 * side + (random() - 0.5) * 0.07
-    const pz = (Math.floor(w / 2) - 1) * 0.286 + back
+    const back = radius * Math.sin(free)
+    const px = hub + (random() - 0.5) * 0.07
+    const pz = back - hubAhead(wheel, w)
     const floor = wheel.contactY ?? car.y
-    const y = floor + 0.012 + RADIUS * (1 - Math.cos(free)) * room
+    const y = floor + 0.012 + radius * (1 - Math.cos(free)) * room
     if (kind === PUFF) {
       forward = d.along * 0.22 + forward * 0.25
       right *= 0.4
@@ -393,26 +395,28 @@ export function spray(
                 (car.vx * Math.sin(car.yaw) - car.vz * Math.cos(car.yaw)) / speed,
               )
             : 0
-        for (let w = 0; w < 6; w++) {
+        for (let w = 0; w < car.wheels.length && w < WHEELS; w++) {
           const wheel = car.wheels[w]
-          const n = i * 6 + w
+          const n = i * WHEELS + w
           if (wheel.load < 0.04) {
             air[n] += dt
             continue
           }
-          const roll = Number.isFinite(wheel.omega) ? wheel.omega * RADIUS : speed * Math.cos(skew)
-          const d = dig(speed, roll, skew, Math.min(1.6, wheel.load))
+          const roll = Number.isFinite(wheel.omega)
+            ? wheel.omega * round(wheel)
+            : speed * Math.cos(skew)
+          const d = dig(speed, roll, skew - (wheel.turn || 0), Math.min(1.6, wheel.load))
           const cy = Math.cos(car.yaw)
           const sy = Math.sin(car.yaw)
-          const side = w % 2 ? 0.235 : -0.235
-          const pz = (Math.floor(w / 2) - 1) * 0.286
+          const side = hubRight(wheel, w)
+          const pz = -hubAhead(wheel, w)
           const x = car.x + side * cy - pz * sy
           const z = car.z + side * sy + pz * cy
           const depth = wheel.surface === MUD && wet ? wet(x, z) : 0
           const hit = air[n] > 0.07 ? Math.min(1.6, air[n] * 5) : 0
           air[n] = 0
           const snow = wheel.surface === SNOW && deep ? deep(car, w) : 0.04
-          const rubber = burnt(speed, roll, skew, wheel.load, wheel.surface)
+          const rubber = burnt(speed, roll, skew - (wheel.turn || 0), wheel.load, wheel.surface)
           const entries = mix(wheel.surface, d, {
             mud: wheel.mud || 0,
             snow: wheel.snow || 0,
