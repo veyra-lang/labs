@@ -14,7 +14,7 @@ fn damper(v: real, c: real, bend: real) -> real = c * v / (1.0 + abs(v) / bend)
 
 // Forces of all wheels of a rover on this part of a tick.
 fn roll(c: int) {
-    let m = max(12.0, kit[c].mass)
+    let m = 1.0 / axes[c].im
     let a = right(c)
     let u = over(c)
     let b = back(c)

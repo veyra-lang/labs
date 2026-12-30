@@ -288,7 +288,7 @@ fn stand(c: int) {
 }
 
 fn weigh(c: int) {
-    let m = max(12.0, kit[c].mass)
+    let m = max(12.0, kit[c].mass + shape[c].mass)
     let w = shape[c].wide * shape[c].wide
     let l = shape[c].long * shape[c].long
     let h = sqr(shape[c].high - shape[c].low) * .25
