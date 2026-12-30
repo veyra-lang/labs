@@ -48,7 +48,7 @@ hour[4] = {
   ],
   items: [
     ['bowl', '1<', 24, { height: 1, side: -1 }],
-    ['gap', '2>+8', 9, { height: 0.35, hole: 1.8, depth: 1.2, lane: 1.4, side: -1, by: 5 }],
+    ['gap', '2>+13', 9, { height: 0.35, hole: 1.8, depth: 1.2, lane: 1.4, side: 1, by: 5 }],
     ['bowl', '3<', 24, { height: 1.1, side: 1 }],
     ['gap', '6>+8', 8, { height: 0.35, hole: 1.6, depth: 1.2, lane: 1.4, side: 1, by: 5 }],
     ['gap', '6>+20', 9, { height: 0.45, hole: 2.2, depth: 1.2, lane: 1.4, side: 1, by: 5 }],
@@ -645,7 +645,7 @@ hour[8] = {
     ['8>', 7],
   ],
   items: [
-    ['gap', '1>+12', 11, { height: 0.8, hole: 3.8, lane: 1.5, side: 1, by: 5 }],
+    ['gap', '1>+12', 11, { height: 0.8, hole: 3.4, lane: 1.5, side: 1, by: 5 }],
     ['bowl', '2<-1', 18, { height: 1.4, side: -1 }],
     ['crest', '3>+36', 14, { height: 0.9 }],
     ['bowl', '5<-1', 48, { height: 1.7, side: 1 }],

@@ -1,5 +1,5 @@
 // Everybody gets round: a driver who only follows the middle of the road, six bots, and one
-// rover alone. LONG=1 drives every speed and every seed, without it a third of them.
+// rover alone. LONG=1 drives every speed and every seed, without it a part of them.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -11,7 +11,9 @@ import { rover } from '../web/rover-pack/sim/rover.mjs'
 import { pack, unpack } from '../web/rover-pack/wire.mjs'
 import { follow, game } from './rover-online-kit.mjs'
 
-const ALL = Array.from({ length: 50 }, (_, id) => id)
+// PART=0, 1 or 2 takes every third circuit.
+const PART = process.env.PART
+const ALL = Array.from({ length: 50 }, (_, id) => id).filter(id => !PART || id % 3 === +PART)
 const LONG = !!process.env.LONG
 const HZ = 120
 
@@ -65,6 +67,8 @@ function jams(track, { n, skill, seed }) {
   }))
   const race = live(rover(binary, track, { players, laps: 1, skill, seed }), track, { skill, seed })
   const none = Array(n).fill(null)
+  // How each one passed each hole: in the air, or in the lane beside it.
+  const holes = track.shapes.filter(l => l.air).map(l => ({ l, a: l.air[0], took: [] }))
   // At a gate, a tram and the like drivers stop on purpose.
   const stops = track.shapes.filter(l => l.wait || l.least)
   const planned = s => stops.some(l => around(s - l.s + 14, track.length) < l.length + 26)
@@ -80,6 +84,14 @@ function jams(track, { n, skill, seed }) {
     if (race.tick < HZ) continue
     for (const [i, car] of race.cars.entries()) {
       if (car.finished) continue
+      for (const { l, a, took } of holes) {
+        const q = car.s - l.s
+        if (q < a.lip || q > a.far) continue
+        const node = track.nodes[Math.floor(car.s / track.step)]
+        const lane = a.side * car.d > node.width - a.lane - 0.1
+        took[i] ||= lane || car.y < node.floor - 0.2 ? 'round' : 'over'
+        if (car.y < node.floor - 0.2) took[i] = 'round'
+      }
       const cell = Math.floor(car.progress)
       while (marks[i].length <= cell) marks[i].push(race.tick)
       if (cell >= 10 && race.tick - marks[i][cell - 10] > 6 * HZ) note(car, 'slow')
@@ -91,18 +103,27 @@ function jams(track, { n, skill, seed }) {
   }
   for (const c of race.cars)
     if (!c.finished) bad.set(`never came, last seen at ${c.s.toFixed()}`, 1)
-  return [...bad.keys()]
+  return { bad: [...bad.keys()], holes }
 }
 
-test('nobody jams the road: six bots', () => {
+test('nobody jams the road, and at least half of the bots take every jump: six bots', () => {
   const bad = []
-  for (const id of ALL)
+  for (const id of ALL) {
+    const track = circuit(id)
+    const over = []
+    let races = 0
     for (const [k, seed] of [7, 3, 5].entries()) {
-      if (!LONG && k !== id % 3) continue
-      const track = circuit(id)
-      const list = jams(track, { n: 6, skill: 1, seed })
-      if (list.length) bad.push(`${id} ${track.name}, seed ${seed}: ${list.join(', ')}`)
+      if (!LONG && k !== id % 3 && !track.shapes.some(l => l.air)) continue
+      const run = jams(track, { n: 6, skill: 1, seed })
+      if (run.bad.length) bad.push(`${id} ${track.name}, seed ${seed}: ${run.bad.join(', ')}`)
+      for (const [h, { took }] of run.holes.entries())
+        over[h] = (over[h] ?? 0) + took.filter(a => a === 'over').length
+      races++
     }
+    for (const [h, count] of over.entries())
+      if (count < 3 * races)
+        bad.push(`${id} ${track.name}: ${count} of ${6 * races} take jump ${h + 1}`)
+  }
   assert.deepEqual(bad, [])
 })
 
@@ -110,7 +131,7 @@ test('nobody jams the road: one rover alone', () => {
   const bad = []
   for (const id of ALL) {
     const track = circuit(id)
-    const list = jams(track, { n: 1, skill: 2, seed: 7 })
+    const { bad: list } = jams(track, { n: 1, skill: 2, seed: 7 })
     if (list.length) bad.push(`${id} ${track.name}: ${list.join(', ')}`)
   }
   assert.deepEqual(bad, [])

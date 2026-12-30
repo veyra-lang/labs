@@ -505,15 +505,14 @@ export function scenery(
         pools.setMatrixAt(i * 2, matrix)
         const base = g ? (dark ? 1.15 : 0.75) : 0
         pool.colour.setXYZ(i * 2, (g?.[0] ?? 0) * base, (g?.[1] ?? 0) * base, (g?.[2] ?? 0) * base)
-        const left = state.left?.(i) ?? 1
         // The brake light falls on the road behind.
         const behind = onCar(car, 0, 0.02, -0.8)
         behind.y = car.y + 0.014 - 0.8 * Math.sin(car.pitch || 0)
         basis(car, 1.9, 1, 1.3, behind)
         pools.setMatrixAt(i * 2 + 1, matrix)
-        const stop = clamp(car.brake || 0) * (dark ? 0.6 : 0.28) * left
+        const stop = clamp(car.brake || 0) * (dark ? 0.6 : 0.28)
         // So does the light of the turbo. Under the body it must stay dark.
-        const heat = power[i] * 0.13 * left
+        const heat = power[i] * 0.13
         pool.colour.setXYZ(
           i * 2 + 1,
           stop + heat,
