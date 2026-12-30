@@ -93,7 +93,7 @@ export function link({
   let waiting = null // what to ask for as soon as the server is there
   let tries = 0
   let rtt = 0
-  let heard = now()
+  let silent = null // when the first ping without an answer went out
   let shownAt = now()
   let retry
   let patience
@@ -448,7 +448,7 @@ export function link({
 
   // ---- messages ----
   function ping() {
-    say({ op: 'ping', stamp: now() })
+    if (say({ op: 'ping', stamp: now() })) silent ??= now()
   }
   function hello(m) {
     if (m.protocol !== 1) throw Error('Incompatible game.')
@@ -459,7 +459,8 @@ export function link({
       // The new server: say who we are, then go on when it has answered.
       wall = clock2(tune)
       const { name, loadout } = player
-      say({ op: 'speak', protocol: 2, key, rules: RULES, name, skin: loadout?.skin ?? 0 })
+      const own = typeof key === 'function' ? key() : key
+      say({ op: 'speak', protocol: 2, key: own, rules: RULES, name, skin: loadout?.skin ?? 0 })
       return
     }
     enter()
@@ -479,7 +480,7 @@ export function link({
     }
   }
   function receive(data) {
-    heard = now()
+    silent = null
     if (typeof data !== 'string') return leaving || binary(new Uint8Array(data))
     const m = JSON.parse(data)
     // Words about a room that was left a moment ago.
@@ -561,6 +562,7 @@ export function link({
   // ---- the socket ----
   function lost() {
     timers.clearTimeout(patience)
+    silent = null
     if (closed) return
     const was = live
     live = false
@@ -676,7 +678,9 @@ export function link({
     const busy = !!(race || token || waiting)
     if (!busy && ++calm < 14) return
     calm = 0
-    if (now() - heard > (busy ? 7600 : 45000)) {
+    // A page in the background may sleep for minutes, so only an unanswered
+    // ping counts, not the time since the last word.
+    if (silent !== null && now() - silent > 7600) {
       socket.close()
       return
     }
@@ -747,6 +751,10 @@ export function link({
     dress(next, share = false) {
       player = next
       shareDecal = share
+    },
+    /** Stay connected without a room, or not. */
+    hold(value) {
+      hold = value
     },
     question,
     leave,

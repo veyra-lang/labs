@@ -1,0 +1,411 @@
+// The network of the game: one connection for the rooms and for the questions
+// about records, players, friends and circuits. No page in here, so that tests
+// can run it. online.mjs connects it to the game.
+//
+// With the new server one connection stays open while the page is open. The
+// first server knows only rooms: there the page looks once whether it is there,
+// and connects again when somebody wants to race.
+import { RULES, loadout as tidy } from './arena.mjs'
+import { No, link } from './link.mjs'
+import { fromText, putDrive, takePath, toText } from './wire.mjs'
+
+const FEATURES = [
+  'boards',
+  'profiles',
+  'friends',
+  'turbo',
+  'winter',
+  'daily',
+  'circuits',
+  'reactions',
+]
+const OFFLINE = 'No connection.'
+const OLD = 'This server keeps no records yet.'
+const KINDS = { quick: 'queue', code: 'code', watch: 'code', host: 'host' }
+const KEPT = 60 // laps that wait for a connection
+
+/** A run as the server wants it: see `submit` in web/rover-server/asks.mjs. */
+export const wireRun = run => ({
+  v: RULES,
+  track: run.track,
+  ...(run.daily === undefined ? {} : { daily: run.daily }),
+  loadout: tidy(run.loadout),
+  inputs: toText(putDrive(run.inputs)),
+  time: run.time,
+})
+
+/**
+ * url, game, arena, decal   as for link()
+ * keys    { get(), renew() }       the secret of this player
+ * shelf   { read(), write(value) } laps that could not be sent
+ * driver  () -> { name, loadout, level, paint }
+ * enter   (kind, options) opens a room through the page: 'queue', 'host', 'code'
+ * quit    () the page gives its room up
+ */
+export function network({
+  url,
+  game,
+  arena,
+  keys,
+  shelf = { read: () => ({}), write() {} },
+  driver,
+  enter,
+  quit,
+  offline = () => false,
+  timers = globalThis,
+  ...rest
+}) {
+  let main = null
+  let kind = 0 // the protocol of the server, 0 = not known yet
+  let me = null
+  let people = null
+  let owner = null // the page, while it has a room or asks for one
+  let pending = null // a call of join() or host() that waits for its room
+  let status = 'off'
+  const ears = new Set()
+
+  const tell = event => {
+    for (const fn of [...ears])
+      try {
+        fn(event)
+      } catch (error) {
+        network.log?.(error)
+      }
+  }
+  function turn(next) {
+    if (status === next) return
+    status = next
+    tell({ type: 'link' })
+  }
+
+  // ---- the connection ----
+  function connect() {
+    if (main || offline()) return main
+    turn('connecting')
+    const self = (main = link({
+      url,
+      game,
+      arena,
+      timers,
+      key: () => keys.get(),
+      player: driver(),
+      hold: true,
+      ...rest,
+      onHello(server) {
+        kind = server.protocol
+        people = server.online
+        if (kind === 2) me = server.me
+        turn('on')
+        tell({ type: 'link' })
+        if (kind === 2) {
+          tell({ type: 'me' })
+          deliver()
+        } else if (owner) self.hold(false)
+        else timers.setTimeout(() => self === main && !owner && shut(), 0)
+      },
+      onEvent(event) {
+        if (event.type === 'link') {
+          people = self.server.online ?? people
+          if (!self.live) turn('off')
+          else tell(event)
+          return
+        }
+        if (event.type === 'me') me = event.me
+        tell(event)
+      },
+      onState(state) {
+        if (state.status === 'closed') turn('off')
+        if (pending) {
+          if (state.code) settle({ ok: true, code: state.code })
+          else if (state.status === 'closed') return fail('offline', OFFLINE)
+          else if (state.message && state.status === 'online') return fail('room', state.message)
+        }
+        owner?.onState?.(state)
+        tell({ type: 'room' })
+      },
+      onError(text) {
+        if (pending) return fail(self.live ? 'room' : 'offline', text)
+        if (owner) owner.onError?.(text)
+      },
+      onStart(u) {
+        // Races of the new rules have turbo and things to pick up, so the page
+        // needs the same plan as for its own races.
+        if (u.desc.rules === RULES) {
+          const { players: _, laps, ...plan } = u.desc
+          void _
+          void laps
+          u = { ...u, plan: { ...plan, mode: 'online' }, local: { actual: u.play.ahead } }
+        }
+        return owner?.onStart?.(u)
+      },
+      onEnd: e => owner?.onEnd?.(e),
+    }))
+    return main
+  }
+  function shut() {
+    const old = main
+    main = null
+    old?.close()
+  }
+
+  // ---- a room for the page: the shape of the old client ----
+  function client(options) {
+    const mine = options
+    owner = mine
+    const it = connect()
+    if (!it) {
+      timers.setTimeout(() => {
+        if (owner === mine && !pending) mine.onError?.(OFFLINE)
+      }, 0)
+    } else {
+      it.dress({ ...driver(), ...options.player }, !!options.shareDecal)
+      if (!it.live) it.reconnect()
+    }
+    const pass = name =>
+      function (...args) {
+        if (owner === mine) return main?.[name](...args)
+      }
+    const read = (name, none) => (owner === mine && main ? main[name] : none)
+    return {
+      get state() {
+        return read('state', CLOSED)
+      },
+      get race() {
+        return read('race', null)
+      },
+      get play() {
+        return read('play', null)
+      },
+      get countdown() {
+        return read('countdown', 0)
+      },
+      get metrics() {
+        return read('metrics', {})
+      },
+      get server() {
+        return read('server', null)
+      },
+      ...Object.fromEntries(PASS.map(name => [name, pass(name)])),
+      close() {
+        if (owner !== mine) return
+        owner = null
+        if (kind === 2) main?.leave()
+        else if (main?.live || kind === 1) shut()
+        else main?.leave()
+        tell({ type: 'room' })
+      },
+    }
+  }
+
+  // ---- into a room, asked for by the menus ----
+  function settle(answer) {
+    const p = pending
+    if (!p) return
+    pending = null
+    timers.clearTimeout(p.timer)
+    p.resolve(answer)
+  }
+  function fail(why, text) {
+    // Answer first: the page may close its room and ask for the next one.
+    const p = pending
+    pending = null
+    timers.clearTimeout(p.timer)
+    quit()
+    p.resolve({ ok: false, why, text })
+  }
+  function go(how, options) {
+    settle({ ok: false, why: 'again', text: 'Another search has started.' })
+    if (offline()) return Promise.resolve({ ok: false, why: 'offline', text: OFFLINE })
+    return new Promise(resolve => {
+      const p = { resolve }
+      const late = () => {
+        if (pending !== p) return
+        // Connected but no room yet: a little more time, then say so.
+        if (main?.live && !p.longer) {
+          p.longer = true
+          p.timer = timers.setTimeout(late, 4000)
+        } else fail('offline', main?.live ? 'The server did not answer.' : OFFLINE)
+      }
+      p.timer = timers.setTimeout(late, 4000)
+      pending = p
+      enter(how, options)
+    })
+  }
+
+  // ---- questions ----
+  async function ask(what, body) {
+    if (kind === 1) throw new No('old', OLD)
+    if (!main?.live) throw new No('offline', OFFLINE)
+    return await main.question(what, body)
+  }
+  const keyOf = run => (run.daily === undefined ? 'c' + run.track : 'd' + run.daily)
+  /** Laps driven without a connection wait here. One for each table. */
+  function keep(run) {
+    const kept = shelf.read()
+    const key = keyOf(run)
+    if (kept[key]?.v === run.v && kept[key].time <= run.time) return
+    delete kept[key]
+    kept[key] = run
+    for (const old of Object.keys(kept).slice(0, -KEPT)) delete kept[old]
+    shelf.write(kept)
+  }
+  let sending = false
+  async function deliver() {
+    if (sending) return
+    sending = true
+    try {
+      while (main?.live && main.server.features?.boards) {
+        const kept = shelf.read()
+        const [key] = Object.keys(kept)
+        if (!key) return
+        const run = kept[key]
+        const got = await main.question('submit', { run })
+        if (got.why === 'slow') return
+        const now = shelf.read()
+        // A better lap may have come in while this one was on its way.
+        if (now[key]?.time === run.time) delete now[key]
+        shelf.write(now)
+        await new Promise(done => timers.setTimeout(done, 3000))
+      }
+    } catch {
+      /* The next connection goes on from here. */
+    } finally {
+      sending = false
+    }
+  }
+
+  const net = {
+    get state() {
+      const has = status === 'on' && kind === 2 ? (main?.server.features ?? {}) : {}
+      return {
+        link: status,
+        server: kind,
+        features: Object.fromEntries(FEATURES.map(k => [k, !!has[k]])),
+        rtt: main?.state.rtt ?? 0,
+        online: people,
+      }
+    },
+    get me() {
+      return me
+    },
+    get room() {
+      const s = owner ? main?.state : null
+      if (!s?.code) return null
+      const status = { lobby: 'waiting', loading: main.countdown ? 'racing' : 'loading' }
+      return {
+        status: status[s.status] ?? s.status,
+        code: s.code,
+        private: s.private,
+        isHost: s.isHost,
+        track: s.track,
+        laps: s.laps,
+        fill: s.fill,
+        equal: s.equal,
+        wait: s.private ? null : s.wait,
+        me: s.me,
+        message: s.message,
+        spectators: s.spectators,
+        players: s.players.map((p, i) => ({
+          name: p.name,
+          tag: p.tag,
+          level: p.level,
+          skin: p.loadout?.skin ?? 0,
+          loadout: p.loadout,
+          bot: !!p.bot,
+          ready: !!p.ready,
+          host: s.host === i,
+          away: p.connected === false,
+        })),
+      }
+    },
+    /** Hear about everything that changes. Returns a function that ends it. */
+    on(fn) {
+      ears.add(fn)
+      return () => ears.delete(fn)
+    },
+    connect() {
+      if (!main) connect()
+      else if (!main.live) main.reconnect()
+    },
+    /** The page goes away or sleeps. */
+    disconnect() {
+      shut()
+      turn('off')
+    },
+    client,
+
+    join: ({ kind: how = 'quick', code, watch, ...options } = {}) =>
+      go(KINDS[how] ?? 'queue', {
+        ...options,
+        ...(code ? { code: String(code).trim().toUpperCase() } : {}),
+        watch: !!watch || how === 'watch',
+      }),
+    host: (options = {}) => go('host', options),
+    leave() {
+      settle({ ok: false, why: 'left', text: '' })
+      if (owner) main?.leave()
+    },
+    react: k => !!main?.react(k),
+
+    rename: name => ask('rename', { name }),
+    board: (query = {}) => ask('board', query),
+    /** Hand in a lap. Without a connection it waits and goes out later. */
+    async submit(run) {
+      const wire = wireRun(run)
+      try {
+        const got = await ask('submit', { run: wire })
+        if (got.why === 'slow') keep(wire)
+        return got
+      } catch (error) {
+        if (error.why === 'offline' || error.why === 'old') keep(wire)
+        throw error
+      }
+    },
+    async ghost(id) {
+      const { path, ...more } = await ask('ghost', { ghost: id })
+      return { ...more, path: takePath(fromText(path)) }
+    },
+    player: tag => ask('player', { tag }),
+    friends: () => ask('friends'),
+    follow: (tag, on = true) => ask('follow', { tag, on: !!on }),
+    recovery: () => ask('recovery'),
+    recover: code => ask('recover', { code }),
+    /** Remove everything the server knows about this player, and the key here. */
+    async erase() {
+      if (kind !== 1) await ask('erase')
+      keys.renew()
+      shelf.write({})
+      me = null
+      tell({ type: 'me' })
+      if (!owner && main) {
+        shut()
+        connect()
+      }
+      return { ok: true }
+    },
+
+    circuits: (query = {}) => ask('circuits', query),
+    circuit: id => ask('circuit', { circuit: id }),
+    publish: ({ plan, run }) => ask('publish', { plan, run: wireRun({ ...run, track: 1000 }) }),
+    unpublish: id => ask('unpublish', { circuit: id }),
+    like: (id, on = true) => ask('like', { circuit: id, on: !!on }),
+    flag: id => ask('flag', { circuit: id }),
+  }
+  return net
+}
+
+const PASS = [
+  'quick',
+  'create',
+  'join',
+  'watch',
+  'configure',
+  'ready',
+  'start',
+  'rematch',
+  'react',
+  'leave',
+  'reconnect',
+  'advance',
+]
+const CLOSED = { status: 'closed', message: '', code: '', me: -1, host: -1, players: [], rtt: 0 }

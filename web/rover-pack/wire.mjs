@@ -156,6 +156,16 @@ export function reader(data) {
   return self
 }
 
+/** Bytes as text for JSON, and back. Works in the page and on the server. */
+export function toText(data) {
+  let out = ''
+  for (let at = 0; at < data.length; at += 8192)
+    out += String.fromCharCode(...data.subarray(at, at + 8192))
+  return btoa(out).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+}
+export const fromText = text =>
+  Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0))
+
 /**
  * The inputs of one rover over a race: changes only, each with its tick.
  * `end` says how far the inputs are known: every tick before it is final.
