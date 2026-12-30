@@ -306,6 +306,12 @@ fn climb(c: int, w: int, n: V3) -> V3 {
     return scale(cross(right(c), n), -v)
 }
 
+// Half of the road that is there at row `i`.
+fn verge(i: int) -> real {
+    let j = i < 0 ? i + nodes : i >= nodes ? i - nodes : i
+    return beyond == 1 ? min(route[j].width, route[j].open) : route[j].width
+}
+
 // The two edges of the road.
 fn walls(c: int) {
     look(body[c].s)
@@ -325,11 +331,15 @@ fn walls(c: int) {
         let edge = beyond == 1 ? min(wide, open) : wide
         let side = sign(roadD)
         let gap = edge - abs(roadD) - .048
-        if gap >= 0.0 || gap < -.8 {
+        if gap >= 0.0 || gap < -1.2 {
             continue
         }
         let d = roadD
-        let n = V3(x: -rightX * side, y: 0.0, z: -rightZ * side)
+        // Where the road gets narrower the wall looks back along the road.
+        let row = min(int(roadS * inverse), nodes - 1)
+        let slope = clamp((verge(row + 2) - verge(row - 1)) * inverse / 3.0, -1.0, 1.0)
+        let n = unit(V3(x: slope * rightZ - rightX * side, y: 0.0, z: -slope * rightX - rightZ * side))
+        let level = 1.0 / sqrt(1.0 + slope * slope)
         land(roadS, side * edge)
         if p.y > height + wallTop {
             continue
@@ -337,7 +347,7 @@ fn walls(c: int) {
         let soft = route[min(int(roadS * inverse), nodes - 1)].soft
         let rim = top ? V3(x: 0.0, y: 0.0, z: 0.0) :
             climb(c, (i & 1) + ((i & 2) == 0 ? 0 : shape[c].wheels - 2), n)
-        touch(c, -1, 2, more(r, n, -.048), n, -gap, soft != 0 ? .50 : .40, soft != 0 ? .05 : .22, rim)
+        touch(c, -1, 2, more(r, n, -.048), n, -gap * level, soft != 0 ? .50 : .40, soft != 0 ? .05 : .22, rim)
     }
 }
 

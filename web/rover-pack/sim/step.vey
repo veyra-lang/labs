@@ -348,7 +348,10 @@ fn help(c: int, ground_: real) {
     }
     body[c].recovery = 0.0
     if body[c].gy < ground_ - 7.0 || body[c].off > (beyond == 2 ? 1.6 : 3.0) {
-        place(c, body[c].safeS, body[c].safeD)
+        // The road may be narrower now than when it stood there.
+        look(body[c].safeS)
+        let room = margin()
+        place(c, body[c].safeS, clamp(body[c].safeD, -room, room))
         return
     }
     let now = fresh || (ask && body[c].down > .5) || body[c].down > EVER

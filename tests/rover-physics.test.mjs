@@ -364,6 +364,31 @@ test('a circuit can block the road, push rovers, narrow the road and take rovers
   assert.equal(a.falls, falls + 1)
 })
 
+test('a wall that comes closer along the road holds a rover', () => {
+  const race = go(flat)
+  const car = race.cars[0]
+  const edge = s => (s < 40 ? 3 : Math.max(1, 3 - (s - 40) * 0.3))
+  race.place(0, 20, 1.9)
+  race.edge(edge, { gone: false })
+  for (let i = 0; i < 8 * HZ; i++) {
+    race.step([drive(1, 0, 0.05)])
+    assert.ok(Math.abs(car.d) + 0.27 < edge(car.s) + 0.1, `outside at ${car.s}: ${car.d}`)
+  }
+  assert.equal(car.falls, 1)
+  assert.ok(car.s > 60 && car.speed > 6)
+  let asked = 0
+  let when = 0
+  race.edge(() => (asked++, 2), { gone: false, stamp: () => when })
+  const each = asked
+  for (let i = 0; i < 20; i++) race.step([drive()])
+  assert.equal(asked, each, 'a road that stands still is not asked again')
+  when = 1
+  race.step([drive()])
+  assert.equal(asked, 2 * each)
+  const { line } = race.replan()
+  assert.ok(line.every(d => Math.abs(d) <= 2 - 0.72 + 1e-6))
+})
+
 test('damage: a bent wheel pulls, a weak motor is slower', () => {
   const run = change => {
     const race = go(flat)
