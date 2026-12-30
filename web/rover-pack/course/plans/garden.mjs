@@ -166,7 +166,7 @@ garden[2] = {
     ['7<', 0],
   ],
   items: [
-    ['blocks', 14, 30, { count: 3, reach: 3.7, first: 1 }],
+    ['blocks', 27, 30, { count: 3, reach: 3.7, first: 1 }],
     ['tunnel', '3>', 18, {}],
     ['camber', '5', 9, { slope: 0.1, side: 1 }],
     ['pillar', '7>+4', 9, { count: 2, d: 0.7 }],

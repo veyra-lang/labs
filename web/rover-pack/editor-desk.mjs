@@ -711,7 +711,9 @@ export function desk(host, pack, { shelf, drives }) {
       const { pick } = d
       if (pick?.kind === 'item' && sketch.items[pick.k]) {
         const a = sketch.items[pick.k]
-        if (far(pose(line, metresOf(line, a.u) + a.length)) < reach)
+        // The middle of a short element belongs to the element, not to its end.
+        const most = Math.min(reach, Math.max(10, (a.length * d.view.scale) / 3))
+        if (far(pose(line, metresOf(line, a.u) + a.length)) < most)
           return { kind: 'end', k: pick.k }
       }
       const spots = list => list.map(a => pose(line, metresOf(line, a.at(-2)), a.at(-1)))
@@ -841,11 +843,14 @@ export function desk(host, pack, { shelf, drives }) {
           }
         case 'end': {
           const s = metresOf(line, sketch.items[hit.k].u)
-          return preview(to => {
-            const w = world(to)
-            const long = mod(nearest(line, w.x, w.z, pose(line, s)).s - s, line.length)
-            return edit.stretchItem(d.now, hit.k, long > line.length / 2 ? 1 : long)
-          })
+          return preview(
+            to => {
+              const w = world(to)
+              const long = mod(nearest(line, w.x, w.z, pose(line, s)).s - s, line.length)
+              return edit.stretchItem(d.now, hit.k, long > line.length / 2 ? 1 : long)
+            },
+            () => choose({ kind: 'item', k: hit.k }),
+          )
         }
         case 'item': {
           const a = sketch.items[hit.k]

@@ -23,7 +23,8 @@ export const FEEL = {
   top: 1.15, // top speed for each m/s of kit.free
 }
 
-const EARLY = 3.6 // metres before a lane where drivers are in line with it
+const EARLY = 4.4 // metres before an obstacle where drivers are in line with it
+const SOON = 14 // the same for a way that is closed to one side for long: choose early
 
 const hash = (a, b, c) => {
   let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 7, 668265263) ^ Math.imul(c + 13, 2147483647)
@@ -56,7 +57,7 @@ function across(l, q, w, bold, early = 0) {
     if (!a.lane) continue
     const cut = a.side * (w - a.lane)
     // From the rail on there is no way between the lane and the ramp.
-    if (q > 0.6 - early && q < a.far + 1.3) {
+    if (q > 0.6 - (early && SOON) && q < a.far + 1.3) {
       if (bold) shut.push(a.side > 0 ? [cut - 0.1, 99] : [-99, cut + 0.1])
       else shut.push(a.side > 0 ? [-99, cut] : [cut, 99])
     }
@@ -78,7 +79,7 @@ function way(track, bold) {
     const slow = []
     const real = [] // closed here, not only soon
     for (const l of track.shapes) {
-      const q = around(s - l.s + EARLY, track.length) - EARLY
+      const q = around(s - l.s + SOON, track.length) - SOON
       if (q > l.length + step) continue
       const at = q > -step ? clamp(q, 0, l.length) : q
       const a = across(l, at, w, bold, EARLY)
@@ -532,18 +533,23 @@ export function pilots(track, race, options = {}) {
     const p = track.sample(s + ahead, clamp(d, -w.rows[r].w + 0.3, w.rows[r].w - 0.3))
     const drift = body.vx[i] * cos(body.yaw[i]) + body.vz[i] * sin(body.yaw[i])
     const aim = turn(atan2(p.x - body.x[i], body.z[i] - p.z) - body.yaw[i])
-    const steer = clamp(
+    let steer = clamp(
       ((aim * FEEL.turn - 0.141 * drift - 0.11 * body.yawRate[i]) * (1 + 0.012 * speed * speed)) /
         1.97,
       -1,
       1,
     )
+    // Wheels that dig into soft ground pull best when they point straight ahead.
+    const under = speed < 1.6 ? track.sample(s, mine).surface : 0
+    const soft = under > 2 && under < 7
+    if (soft && Math.abs(aim) < 1.2) steer *= 0.25 + 0.45 * speed
     // Against a wall: back off, then try again. After three tries somebody helps.
-    if (body.stuck[i] > 0.6 && !memo(i, 0)) {
+    if (body.stuck[i] > (soft ? 1.7 : 0.6) && !memo(i, 0)) {
       const same = Math.abs(wrap(s - memo(i, 2))) < 3
       memo(i, 1, same ? memo(i, 1) + 1 : 1)
       memo(i, 2, s)
-      memo(i, 0, 80)
+      // Every try backs off further, to have room for the turn.
+      memo(i, 0, 40 + 45 * memo(i, 1))
       if (memo(i, 1) > 3) {
         memo(i, 0, 0)
         memo(i, 1, 0)
@@ -552,7 +558,7 @@ export function pilots(track, race, options = {}) {
     }
     if (memo(i, 0)) {
       memo(i, 0, memo(i, 0) - 1)
-      return { steer: -steer, throttle: 0, brake: 1, recover: false }
+      return { steer: soft ? 0 : -steer, throttle: 0, brake: 1, recover: false }
     }
     if (Math.abs(aim) > 1.25 && speed < 2)
       return { steer: Math.sign(aim), throttle: 0.55, brake: 0, recover: false }

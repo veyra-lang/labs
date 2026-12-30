@@ -4,6 +4,7 @@ import test from 'node:test'
 import { band, needs } from '../web/rover-pack/music/band.mjs'
 import { conductor } from '../web/rover-pack/music/conductor.mjs'
 import { live } from '../web/rover-pack/music/live.mjs'
+import { workshop } from '../web/rover-pack/music/workshop.mjs'
 import { mood, verdict } from '../web/rover-pack/music/mood.mjs'
 import { chord, grip, line, section } from '../web/rover-pack/music/score.mjs'
 import { SONGS } from '../web/rover-pack/music/songs/index.mjs'
@@ -285,29 +286,84 @@ test('silence costs nothing: switched off, the band does not load and does not p
   assert.equal(asked, 0)
 })
 
-test('the band sounds, and no value on the way is broken', () => {
-  const song = songs[0]
-  const s = studio(RATE)
-  const sounds = needs(song)
-    .filter(n => ['bass', 'kick', 'chop'].includes(n.who))
-    .map(n => ({ ...n, data: s.make(n) }))
-  sounds.rate = RATE
-  const context = new TestContext(5)
-  const b = band(context, context.destination, song, sounds, s.room(song.room))
-  const c = conductor(song, { seed: 1 })
-  c.cut('road')
-  for (const bar of [c.next(), c.next()])
-    for (const n of bar.notes) b.play(n, 0.2 + (bar.bar * 4 + n.at) * 0.43, n.len * 0.43)
-  const [left, right] = context.render()
-  const top = left.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
-  assert.ok(left.every(Number.isFinite) && right.every(Number.isFinite))
-  assert.ok(top > 0.1 && top < 1.2, `peak ${top}`)
-  // Bass where the bass belongs: the strongest tone lies under 250 Hz.
-  const re = Float64Array.from(left.subarray(9600, 9600 + 65536))
-  const im = new Float64Array(65536)
-  fft(re, im)
-  let best = 0
-  for (let k = 1; k < 32768; k++)
-    if (Math.hypot(re[k], im[k]) > Math.hypot(re[best], im[best])) best = k
-  assert.ok((best * RATE) / 65536 < 250)
+for (const rate of [48000, 44100])
+  test(`the band sounds at ${rate} Hz, and no value on the way is broken`, () => {
+    const song = songs[0]
+    const s = studio(RATE)
+    const sounds = needs(song)
+      .filter(n => ['bass', 'kick', 'chop'].includes(n.who))
+      .map(n => ({ ...n, data: s.make(n) }))
+    sounds.rate = RATE
+    const context = new TestContext(5, rate)
+    const b = band(context, context.destination, song, sounds, s.room(song.room))
+    const c = conductor(song, { seed: 1 })
+    c.cut('road')
+    for (const bar of [c.next(), c.next()])
+      for (const n of bar.notes) b.play(n, 0.2 + (bar.bar * 4 + n.at) * 0.43, n.len * 0.43)
+    const [left, right] = context.render()
+    const top = left.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+    assert.ok(left.every(Number.isFinite) && right.every(Number.isFinite))
+    assert.ok(top > 0.1 && top < 1.2, `peak ${top}`)
+    // Bass where the bass belongs: the strongest tone lies under 250 Hz.
+    const re = Float64Array.from(left.subarray(9600, 9600 + 65536))
+    const im = new Float64Array(65536)
+    fft(re, im)
+    let best = 0
+    for (let k = 1; k < 32768; k++)
+      if (Math.hypot(re[k], im[k]) > Math.hypot(re[best], im[best])) best = k
+    assert.ok((best * rate) / 65536 < 250)
+  })
+
+for (const song of Object.values(SONGS))
+  test(`${song.name}: the first sounds are enough for the menu`, () => {
+    const list = needs(song)
+    const stages = list.map(n => n.stage)
+    assert.deepEqual(
+      stages,
+      stages.toSorted((a, b) => a - b),
+    )
+    const first = list.filter(n => n.stage === 0)
+    assert.ok(first.length < list.length * 0.52, `${first.length} of ${list.length}`)
+    for (const name of new Set(song.forms.calm))
+      for (let turn = 0; turn < 3; turn++)
+        for (const n of section(song, name, turn).bars.flat()) {
+          const p = song.players[n.who]
+          const own = first.filter(x => x.who === n.who)
+          assert.ok(own.length || p.voice === 'whistle' || p.voice === 'clarinet', n.who)
+          if (!p.drum && own.length)
+            assert.ok(Math.min(...own.map(x => Math.abs(x.m - n.m))) <= 2.3, `${n.who} ${n.m}`)
+        }
+  })
+
+test('the studio: the quiet version first, then the rest, and the newest song before the old one', async () => {
+  // Without a worker the page makes the sounds itself.
+  const tiny = (id, high) => ({
+    ...SONGS.quay,
+    id,
+    room: { kind: 'wood', seconds: 0.1, size: 1, bright: 4000 },
+    players: { rim: { voice: 'rim', drum: 1, gain: 0 }, kick: { voice: 'kick', drum: 1, gain: 0 } },
+    drums: { a: { rim: '8...' }, b: { kick: '8...' } },
+    sections: {
+      calm: { chords: 'C', parts: { drums: 'a' } },
+      road: { chords: 'C', parts: { drums: high ? 'b' : 'a' } },
+    },
+    forms: Object.fromEntries(
+      ['calm', 'grid', 'road', 'last', 'win', 'podium', 'lost'].map(f => [
+        f,
+        [f === 'calm' ? 'calm' : 'road'],
+      ]),
+    ),
+  })
+  const shop = workshop({ one: tiny('one', true), two: tiny('two', true) })
+  shop.prepare('one')
+  const one = await shop.load('one')
+  assert.ok(one.sounds.length && one.sounds.every(s => s.who === 'rim' && s.data.length))
+  assert.equal(one.room.length, 2)
+  const more = []
+  one.more(list => more.push(...list))
+  const two = await shop.load('two')
+  assert.equal(two.song.id, 'two')
+  while (one.sounds.length < needs(tiny('one', true)).length)
+    await new Promise(r => setTimeout(r, 5))
+  assert.ok(more.some(s => s.who === 'kick'))
 })
