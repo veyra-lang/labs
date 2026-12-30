@@ -1,0 +1,91 @@
+// Cameras the pack adds: the opening flight, trackside television and photos.
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+const smooth = t => ((t = clamp(t)), t * t * (3 - 2 * t))
+const mix = (a, b, t) => a + (b - a) * t
+export const INTRO = 4.4
+
+export function director(T, track) {
+  const from = new T.V3()
+  const look = new T.V3()
+  const home = new T.V3()
+  const turn = new T.Quat()
+  let post = null
+  const posts = []
+  const every = Math.max(9, track.length / Math.round(track.length / 17))
+  for (let s = every / 2; s < track.length; s += every) {
+    const at = track.sample(s)
+    // Stand on the outside of the bend.
+    const next = track.sample(s + 6)
+    const bend = Math.sin(next.yaw - at.yaw)
+    const side = bend > 0.02 ? -1 : bend < -0.02 ? 1 : posts.length % 2 ? 1 : -1
+    const p = track.sample(s, side * (at.width - 0.2))
+    posts.push({ s, x: p.x, y: p.y + (posts.length % 3 === 1 ? 2.4 : 0.55 + (posts.length % 2) * 0.5), z: p.z })
+  }
+  const place = (camera, x, y, z, a, b, c, fov) => {
+    camera.position.set(x, y, z)
+    camera.up.set(0, 1, 0)
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
+    camera.lookAt(look.set(a, b, c))
+    camera.updateMatrixWorld()
+  }
+  const wide = camera => (camera.aspect < 0.87 ? 1.32 : 1)
+
+  return {
+    /** t runs from 0 to 1 while the grid waits. */
+    intro(camera, cars, me, t) {
+      home.copy(camera.position)
+      turn.copy(camera.quaternion)
+      const fov = camera.fov
+      const car = cars[me]
+      if (t < 0.5) {
+        const k = smooth(t / 0.5) * 0.9 + (t / 0.5) * 0.1
+        const s = mix(30, 9, k)
+        const at = track.sample(s, mix(-0.6, 0.5, k) * track.sample(s).width * 0.5)
+        const to = track.sample(Math.max(0, s - 9))
+        place(camera, at.x, at.y + mix(3.1, 1.15, k), at.z, to.x, to.y + 0.35, to.z, 52 * wide(camera))
+      } else if (t < 0.86) {
+        const k = smooth((t - 0.5) / 0.36)
+        const a = car.yaw + mix(2.5, 3.9, k)
+        const r = mix(1.75, 1.3, k) * (camera.aspect < 0.87 ? 1.35 : 1)
+        place(camera, car.x - Math.sin(a) * r, car.y + mix(0.32, 0.62, k), car.z + Math.cos(a) * r, car.x, car.y + 0.36, car.z, 44 * wide(camera))
+      } else {
+        const k = smooth((t - 0.86) / 0.14)
+        const a = car.yaw + mix(3.9, Math.PI * 2, k)
+        from.set(car.x - Math.sin(a) * 1.9, car.y + 0.9, car.z + Math.cos(a) * 1.9)
+        camera.position.lerpVectors(from, home, k)
+        camera.lookAt(look.set(car.x, car.y + 0.4, car.z))
+        camera.quaternion.slerp(turn, k)
+        camera.updateMatrixWorld()
+      }
+      void fov
+    },
+    /** Television: the nearest post ahead keeps the shot until it is passed. */
+    tv(camera, cars, me, time, reset) {
+      const car = cars[me]
+      const gap = p => {
+        const d = p.s - car.s
+        return d - Math.round(d / track.length) * track.length
+      }
+      if (reset || !post || gap(post) < -7 || gap(post) > 16) {
+        post = posts.reduce((a, b) => (Math.abs(gap(b) - 6) < Math.abs(gap(a) - 6) ? b : a))
+      }
+      const d = Math.hypot(car.x - post.x, car.z - post.z, car.y - post.y)
+      const fov = clamp((Math.atan(1.15 / Math.max(0.6, d)) * 360) / Math.PI, 13, 66) * wide(camera)
+      place(camera, post.x, post.y + Math.sin(time * 1.3) * 0.01, post.z, car.x, car.y + 0.32, car.z, fov)
+    },
+    /** Photo: an orbit the player turns by hand. */
+    photo(camera, cars, me, p) {
+      const car = cars[me]
+      const a = car.yaw + p.yaw
+      const r = p.distance * wide(camera)
+      const y = Math.max(0.12, Math.sin(p.pitch) * r)
+      const f = Math.cos(p.pitch) * r
+      place(camera, car.x - Math.sin(a) * f, car.y + 0.28 + y, car.z + Math.cos(a) * f, car.x, car.y + 0.34 + p.lift, car.z, p.fov)
+      if (p.tilt) camera.rotateZ(p.tilt)
+      camera.updateMatrixWorld()
+    },
+  }
+}
