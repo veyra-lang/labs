@@ -93,8 +93,8 @@ export function pages(host, pack, { shelf, drives, desk }) {
       const line = best ? time(best) : r.mine ? 'Not finished yet' : 'Not driven yet'
       return card('built:' + r.key, r.key, r.sketch.name, by + line)
     })
-    return `<div class="shelf-grid"><button class="shelf-card fresh" data-act="build" data-first><i>${pen}</i><b>New circuit</b></button>
-      <button class="shelf-card fresh" data-act="shelf-copy"><i>${copyIcon}</i><b>Copy one of the game</b></button>${cards.join('')}</div>`
+    return `<div class="shelf-grid"><button class="shelf-card blank" data-act="build" data-first><i>${pen}</i><b>New circuit</b></button>
+      <button class="shelf-card blank" data-act="shelf-copy"><i>${copyIcon}</i><b>Copy one of the game</b></button>${cards.join('')}</div>`
   }
   /** The circuits of the game, to open as a copy. */
   function originals() {
@@ -237,7 +237,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
     host.menu(
       `<main class="screen built-page">${top('workshop', 'My circuits')}
         <canvas class="built-map" aria-label="Map"></canvas>
-        <section class="built-info"><p class="kicker">${record.mine ? 'My circuit' : 'By ' + esc(sketch.by || 'Unknown')}</p>
+        <section class="built-info">${record.mine ? '' : `<p class="kicker">By ${esc(sketch.by || 'Unknown')}</p>`}
           <h1 class="title">${esc(sketch.name)}</h1>
           <p class="built-facts">${facts.map(esc).join(' · ')}</p>
           <div id="built-ladder">${ladder(now)}</div>

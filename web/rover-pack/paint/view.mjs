@@ -158,7 +158,8 @@ export function view(host, stage, shell, free) {
       goal.turn += ((((turn - goal.turn + 180) % 360) + 360) % 360) - 180
       goal.high = high
       goal.x = goal.y = 0
-      goal.zoom = Math.min(goal.zoom, 1.15)
+      // Seen from above the rover is small: come closer.
+      goal.zoom = side === 'lid' ? 1.3 : 1
     },
     /** The surface that faces the viewer most. */
     facing() {

@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { lab } from './lab.mjs'
-import { gains, homes, paces } from './dyno.mjs'
+import { feel, gains, homes, paces } from './dyno.mjs'
 
 const option = (name, usual) =>
   process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? usual
@@ -31,6 +31,8 @@ const tracks = list.filter(c => c.id % every === (every > 1 ? 1 : 0)).map(c => c
 const show = o =>
   Object.entries(o).forEach(([k, v]) => console.log(k.padEnd(9), [v].flat().join(' ')))
 
+const sums = only ? {} : feel(run)
+show(sums)
 const steps = gains(run, tracks, only ? id => only.split(',').includes(id) : undefined)
 show(steps)
 const at = only ? {} : homes(run, tracks)
@@ -52,6 +54,8 @@ export const GAINS = {
   homes: {\n${lines(at)}  },
   // each step against the step before, on a rover of that level
   steps: {\n${lines(steps)}  },
+  // the simulation against the sums of figures.mjs: a factor, seconds, seconds
+  feel: {\n${lines(sums)}  },
   // mean speed on a small circuit of each kind of road, in km/h: see ROADS
   paces: {\n${lines(speed)}  },
 }

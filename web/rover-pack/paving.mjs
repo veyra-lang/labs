@@ -1,7 +1,7 @@
 // The shader of the road: hard paving, a soft layer of sand, mud or snow over it,
 // ice, water, and the tracks of wheels in all of them. The pictures of the soft
 // ground come from tools/rover-soil.py.
-import { SNOW_COMMON } from './snow.mjs'
+import { POST, SNOW_COMMON } from './snow.mjs'
 import { DEEP, HALF, snowy } from './snowfield.mjs'
 import { LEVEL, UNIT } from './treads.mjs'
 
@@ -94,7 +94,7 @@ const SNOW_PARS =
       l.x+=l.y*((r.z-.5)*.3+(mod(id.y,2.)-.5)*.25);
       float wide=.034+.013*smoothstep(-.03,.07,l.y);
       vec2 e=abs(vec2(l.x/wide,l.y/.130));
-      float sole=1.-smoothstep(.65,1.15,dot(e*e*e,vec2(1.)));
+      float sole=1.-smoothstep(.35,1.35,dot(e*e*e,vec2(1.)));
       most=max(most,sole*smoothstep(.002,.012,abs(l.y+.042)));
     }
     return most;
@@ -407,13 +407,13 @@ const MAP = `
 #ifdef SNOWY
       vec3 small=textureGrad(soilA,ground.yx*1.31,gx.yx*1.31,gy.yx*1.31).rgb;
       float nearBy=1.-smoothstep(.006,.03,length(gx)+length(gy));
-      pack=max(smoothstep(.12,.85,worked)*pressed0,farTrack.r*(1.-fine)*.8);
+      pack=max(smoothstep(.04,.62,worked)*pressed0,farTrack.r*(1.-fine)*.9);
       float crumbs=snowState.w*fine;
       soil.b=mix(soil.b,small.b,.4*nearBy+.35*crumbs);
       // In the thaw the ruts fill with grey slush and water.
       float slush=clamp(snowThaw*(.30+1.15*pack)+(weather.r-.5)*.5*snowThaw-.12,0.,1.)*(1.-.5*crumbs);
       softLiquid=smoothstep(.42,.72,snowThaw*pack+(weather.g-.5)*.4+(.5-soil.b)*.3-.05)*pack;
-      blockColor=snowTone(soil.b,pack*(1.-.6*crumbs),slush);
+      blockColor=snowTone(soil.b,pack*(1.-.8*crumbs),slush)*(1.+.07*crumbs);
       blockColor=mix(blockColor,vec3(.075,.085,.09),softLiquid*.75);
       // Dirt of the tires in old ruts.
       blockColor*=1.-.16*pack*smoothstep(.3,.8,track.a+(grain.b-.5)*.4);
@@ -529,13 +529,27 @@ const LIGHT = `
   }
 #endif
   float line=exp(-edge*8.)+.23*exp(-edge*3.);
+#ifdef SNOWY
+  line*=1.-snowPart;
+#endif
   outgoingLight+=vec3(.36,.091,.022)*line*aspect.z*(.6+sheen);
   if(streetLights>.0) {
     float offset=vMeters.x>0.?4.76:2.2;
     float along=mod(vMeters.y-offset+2.91,5.82)-2.91;
     float reach=along*along+(edge+.36)*(edge+.36);
     float pool=1./(1.+reach*.49);
-    outgoingLight+=streetLights*pool*pool*vec3(.53,.20,.045)*(.91+.15*weather.b);
+    vec3 warm=pool*pool*vec3(.53,.20,.045)*(.91+.15*weather.b);
+#ifdef SNOWY
+    if(snowPart>.004){
+      // The lamps of this side and of the other one. Ruts turn their walls to them.
+      float side=sign(here.x+.0001),along2=mod(vMeters.y-(here.x>0.?2.2:4.76)+2.91,5.82)-2.91;
+      float across=edge+${POST},across2=2.*abs(here.x)+across;
+      vec3 one=lampOn(across,along)*lampSide(acrossRoad*side*across-alongRoad*along);
+      vec3 two=lampOn(across2,along2)*lampSide(-acrossRoad*side*across2-alongRoad*along2);
+      warm=mix(warm,(one+two*smoothstep(0.,1.,edge))*diffuseColor.rgb*(1.-.4*snowState.z),snowPart);
+    }
+#endif
+    outgoingLight+=streetLights*warm;
   }
   if(sheen>.02 && eye.y>.025) {
     vec2 sight=normalize(eye.xz+vec2(.0001));

@@ -30,6 +30,21 @@ const LOOKS = {
   horn: { name: 'Horn', list: HORNS },
 }
 
+const SWAP =
+  '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" d="M3 8h17l-4.5-4.5M21 16H4l4.5 4.5"/></svg>'
+// What a horn sounds like, as bars: loud = high.
+const WAVES = {
+  stock: '99990999900000',
+  duck: '37950379500000',
+  ship: '24688888888642',
+  tune: '30507090705090',
+  laser: '98765432198765',
+}
+const sound = id =>
+  `<svg viewBox="0 0 56 20" aria-hidden="true"><path fill="currentColor" d="${[...(WAVES[id] ?? '')]
+    .map((c, k) => `M${k * 4} ${10 - c}h2.6v${c * 2}h-2.6z`)
+    .join('')}"/></svg>`
+
 export function bench(host, pack) {
   const { h, icon, ui } = host
   const { keep, half } = pack.garage
@@ -107,7 +122,7 @@ export function bench(host, pack) {
     `<b>${esc(KINDS.find(k => k.id === kind)?.name)}</b> · ${plural(count(pack.garage.of(kind)))}`
   /** Every rover has its own parts, so each page of the shop says whose they are. */
   const whose = () =>
-    `<div class="bench-for"><span>Upgrades for</span>${button('rover', `${esc(kindName())}${icon('garage')}`, 'bench-kind', `aria-label="${esc(kindName())}. Change the rover"`)}</div>`
+    `<div class="bench-for"><span>Upgrades for</span>${button('rover', `${esc(kindName())}${SWAP}`, 'bench-kind', `aria-label="${esc(kindName())}. Change the rover"`)}</div>`
 
   // ---- the first page ----
   pack.garage.hub = back => {
@@ -329,7 +344,7 @@ export function bench(host, pack) {
     it.from ? it.from + '.' : `Level ${it.level}. You are at ${levelOf(pack.profile.xp).level}.`
   const swatch = (kind, x) =>
     kind === 'horn'
-      ? `<i class="swatch horn">${icon('audio')}</i>`
+      ? `<i class="swatch horn">${sound(x.id)}</i>`
       : `<i class="swatch ${kind}" style="--a:${(kind === 'glow' ? x.color : x.colors?.[0]) ?? '#565b52'};--b:${(kind === 'glow' ? x.color : x.colors?.at(-1)) ?? '#2a2e29'}"></i>`
   const lookOf = kind =>
     LOOKS[kind].list.find(x => x.id === (tried[kind] ?? pack.profile.looks[kind]))
@@ -338,7 +353,7 @@ export function bench(host, pack) {
     const open = unlocked(pack.profile, x)
     return button(
       `look-pick:${kind}:${x.id}`,
-      `${swatch(kind, x)}<b>${x.name}</b><small>${worn ? icon('check') + 'Equipped' : open ? '' : icon('lock') + (x.from ? 'Prize' : 'Level ' + x.level)}</small>`,
+      `${swatch(kind, x)}<b>${x.name}</b><small>${worn ? icon('check') : open ? '' : x.from ? 'Prize' : 'Level ' + x.level}</small>`,
       'gear ' + (worn ? 'worn' : open ? 'owned' : 'first'),
       `data-key="${x.id}" aria-pressed="${at === x.id}"`,
     )
@@ -415,7 +430,7 @@ export function bench(host, pack) {
     pack.paint3d?.list?.().then(list => list.forEach(d => designs.set(d.id, d.art)))
     host.garage(
       top() +
-        `<section class="bench" data-page="rover"><div class="bench-info" aria-live="polite"></div><div class="bench-steps">${KINDS.map(
+        `<section class="bench" data-page="rover" style="--row:${Math.ceil(KINDS.length / 2)}"><div class="bench-info" aria-live="polite"></div><div class="bench-steps">${KINDS.map(
           k =>
             button(
               'kind-pick:' + k.id,
@@ -586,8 +601,9 @@ export function bench(host, pack) {
         return page === 'repair' ? { x: 0.5, y: 0.3, zoom: 1 } : { x: 0.5, y: 0.27, zoom: 1 }
       // Tires and kinds of rovers stand in two rows, so the rover stands higher.
       const rows = page === 'rover' || (page === 'upgrades' && last.group === 'tires')
+      const low = page === 'upgrades' && last.group === 'body'
       return page === 'upgrades'
-        ? { x: wide > 1.92 ? 0.455 : 0.47, y: rows ? 0.37 : 0.41, zoom: 0.88 }
+        ? { x: wide > 1.92 ? 0.455 : rows || low ? 0.48 : 0.47, y: rows ? 0.39 : 0.42, zoom: 0.88 }
         : { x: 0.46, y: rows ? 0.4 : 0.42, zoom: 1 }
     })
     pack.pit.ticker(() => {

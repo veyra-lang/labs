@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { build } from 'esbuild'
+import { build, transform } from 'esbuild'
 import { SERVER } from './address.mjs'
 import { extras, places, skies } from './places.mjs'
 
@@ -59,6 +59,10 @@ async function main() {
     write: false,
     charset: 'utf8',
   })
+  // Every area hands parts of the game to the pack in one object. The same name
+  // twice would quietly replace the part of another area.
+  const { warnings } = await transform(host, { logLevel: 'silent' })
+  if (warnings.length) throw Error('Parts of the game for the pack: ' + warnings[0].text)
   const code = bundle.outputFiles[0].text.replaceAll('</script', '<\\/script')
   const sheets = ['pack.css', ...fs.readdirSync(path.join(here, 'styles')).map(f => 'styles/' + f)]
   let css = ''
