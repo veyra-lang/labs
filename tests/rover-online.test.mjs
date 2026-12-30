@@ -8,7 +8,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { CLASSIC, RULES, classic, loadout } from '../web/rover-pack/arena.mjs'
-import { LOANERS, daily } from '../web/rover-pack/calendar.mjs'
+import { LOANERS, daily, loan } from '../web/rover-pack/calendar.mjs'
 import { network, wireRun } from '../web/rover-pack/net.mjs'
 import {
   BOT,
@@ -280,7 +280,7 @@ test('the challenge of the day has its own table, rover and rule', async () => {
   await e.run(1)
   const day = Math.floor(e.date() / 864e5)
   const d = daily(day, game.list.length)
-  const parts = d.loaner < 0 ? {} : LOANERS[d.loaner].parts
+  const parts = d.loaner < 0 ? {} : loan(LOANERS[d.loaner], {})
   const run = lap({ track: d.track, laps: d.laps, rule: d.rule, loadout: parts })
   assert.equal((await a.wait(a.net.submit({ ...run, daily: day }))).ok, true)
   assert.equal((await a.wait(a.net.submit({ ...run, daily: day - 1 }))).why, 'day')
