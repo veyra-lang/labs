@@ -25,46 +25,48 @@ const smooth = v => ((v = Math.max(0, Math.min(1, v))), v * v * (3 - 2 * v))
 
 /**
  * What elements of a circuit allow.
- *   open   the road stays as it is: lanes, islands, bridges and things that move need all of it
- *   least  half width that has to stay, `after` metres behind the element as well
+ *   open    the road stays as it is: lanes, islands, bridges and things that move need all of it
+ *   least   half width that has to stay
+ *   before, after   metres of the road that belong to it: the run for a jump, the landing
  */
-const OPEN = { open: true }
+const lanes = { open: true, before: 5, after: 3 }
+const flight = { open: true, before: 16, after: 5 }
 const RULES = {
   // Circuits of course/: see kinds.mjs there.
-  gap: OPEN,
-  split: OPEN,
-  narrow: OPEN,
-  ford: OPEN,
-  deck: OPEN,
-  blocks: OPEN,
-  pillar: OPEN,
-  gate: OPEN,
-  tram: OPEN,
-  swing: OPEN,
-  slider: OPEN,
-  drawbridge: OPEN,
-  tide: OPEN,
-  kicker: { least: 1.5, after: 8, whole: 'width' },
-  table: { least: 1.5, after: 7 },
-  crest: { least: 1.3, after: 5 },
-  ledge: { least: 1.5, after: 7 },
-  rhythm: { least: 1.4, after: 5 },
-  logs: { least: 1.2, after: 1 },
-  moguls: { least: 1.3, after: 1 },
-  washboard: { least: 1.1, after: 0 },
-  steps: { least: 1.25, after: 1 },
-  bowl: { least: 1.3, after: 0 },
-  halfpipe: { least: 1.3, after: 0 },
-  camber: { least: 1.15, after: 0 },
-  ditch: { least: 1.3, after: 0, reach: true },
-  belt: { least: 1.3, after: 0, reach: true },
-  waves: { least: 1.3, after: 0 },
-  wind: { least: 1.4, after: 0 },
+  gap: flight,
+  drawbridge: flight,
+  narrow: { open: true, before: 9, after: 3 },
+  split: lanes,
+  ford: lanes,
+  deck: lanes,
+  blocks: lanes,
+  pillar: lanes,
+  gate: lanes,
+  tram: lanes,
+  swing: lanes,
+  slider: lanes,
+  tide: lanes,
+  kicker: { least: 1.5, before: 5, after: 8, whole: 'width' },
+  table: { least: 1.5, before: 5, after: 7 },
+  crest: { least: 1.3, before: 2, after: 5 },
+  ledge: { least: 1.5, before: 3, after: 7 },
+  rhythm: { least: 1.4, before: 3, after: 5 },
+  logs: { least: 1.2, before: 1, after: 1 },
+  moguls: { least: 1.3, before: 1, after: 1 },
+  washboard: { least: 1.1, before: 1, after: 0 },
+  steps: { least: 1.25, before: 1, after: 1 },
+  bowl: { least: 1.3, before: 1, after: 0 },
+  halfpipe: { least: 1.3, before: 1, after: 0 },
+  camber: { least: 1.15, before: 1, after: 0 },
+  ditch: { least: 1.3, before: 1, after: 0, reach: true },
+  belt: { least: 1.3, before: 1, after: 0, reach: true },
+  waves: { least: 1.3, before: 1, after: 0 },
+  wind: { least: 1.4, before: 1, after: 0 },
   // The circuits from the start: a lane with stones in the middle, a shortcut
   // inside a bend, stairs and a small ramp on one side of the road.
-  fork: OPEN,
-  cut: { least: 1.25, after: 0 },
-  jump: { least: 1.5, after: 6 },
+  fork: lanes,
+  cut: { least: 1.25, before: 1, after: 0 },
+  jump: { least: 1.5, before: 4, after: 6 },
 }
 
 /** Elements of a circuit of either kind: from, to, rule. */
@@ -128,9 +130,9 @@ function work(track, steps) {
     let hard = 0.9 * bend[i]
     let open = 0
     for (const e of list) {
-      if (e.open) open = Math.max(open, inside(s, e.from - 2.5, e.to + 2.5, 2, length))
+      if (e.open) open = Math.max(open, inside(s, e.from - e.before, e.to + e.after, 2, length))
       else {
-        const on = inside(s, e.from - 1, e.to + e.after, 3, length)
+        const on = inside(s, e.from - e.before, e.to + e.after, 3, length)
         least = Math.max(least, LAST + (e.least - LAST) * on)
         hard = Math.max(hard, on)
       }
