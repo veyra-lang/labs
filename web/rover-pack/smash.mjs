@@ -228,6 +228,7 @@ export function smash(host, pack) {
         dents(host, model, {
           quality,
           hero: i === stage.me,
+          ready: true,
           mounts: bodyOf(stage.players[i]?.loadout),
         }),
       ),
