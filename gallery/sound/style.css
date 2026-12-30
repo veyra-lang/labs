@@ -18,7 +18,33 @@
   background: var(--surface);
 }
 .sound #canvas {
-  visibility: hidden;
+  pointer-events: none;
+}
+.sound.inRun #canvas {
+  pointer-events: auto;
+  touch-action: none;
+}
+.sound.inRun #extra,
+.sound.inRun #tools {
+  display: none;
+}
+.sound #waterSheet {
+  --offer-line: #8fe9ff;
+  --offer-page: #0b1d3a;
+  --offer-card: #12305a;
+  --offer-lit: #1c4a80;
+}
+.sound #diveCall {
+  margin-left: 6px;
+  padding: 10px 16px;
+  border-radius: 6px;
+  background: linear-gradient(#b9f2ff, #6cc9ef);
+  color: #06213a;
+  font:
+    750 14px/1.2 Manrope,
+    sans-serif;
+  text-decoration: none;
+  box-shadow: 0 0 24px #6fd6ff66;
 }
 .sound #extra {
   display: grid;
@@ -727,5 +753,43 @@
   }
   .sound #restorer[data-source='model'] #brushHint {
     font-size: 12px;
+  }
+}
+
+/* The listening light crosses the spectrum all the time. */
+.sound .sweep {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.sound .sweep::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 26%;
+  background: linear-gradient(90deg, transparent, #7fdcff1c 60%, #bdf0ff52 99%, #e6fbffd0);
+  animation: listenSweep 6s linear infinite;
+}
+@keyframes listenSweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(385%);
+  }
+}
+.sound #graphDeck section {
+  padding: 8px 12px 12px;
+  border-radius: 10px;
+  background: #0b1126c4;
+  box-shadow:
+    inset 0 1px #a9d8ff24,
+    0 18px 44px #02061399;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sound .sweep {
+    display: none;
   }
 }

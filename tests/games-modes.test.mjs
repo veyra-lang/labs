@@ -9,6 +9,8 @@ import { dailySeed, firstDay } from '../gallery/passport.mjs'
 import { medalFor } from '../gallery/run.mjs'
 import { operate, operators } from '../gallery/loop/operator.mjs'
 import { dailyFirst, dailyShifts, liveDay, liveMarks } from '../gallery/loop/shifts.mjs'
+import { listen, listeners } from '../gallery/sound/listener.mjs'
+import { dailyDive, dailyLegs, songbook, watchMarks } from '../gallery/sound/watch.mjs'
 
 const programs = new Map()
 function open(id) {
@@ -115,4 +117,80 @@ test('Pocket Circuit: fakes, filters, the sorter and the early press follow the 
   a.owned[6] = 1
   assert.ok(e.swapFront(1))
   assert.deepEqual([...a['item.size'].slice(8, 10)], [5, 2])
+})
+
+test('Deep Frequency: a newcomer hears the first water and the tape ends every watch', () => {
+  const vm = open('sound')
+  const watch = (skill, i) => {
+    vm.e.diveStart(i * 7919 + 3)
+    return listen(vm, listeners[skill], { seed: i + 1, choose: () => i % 3 })
+  }
+  const crew = Object.fromEntries(
+    Object.keys(listeners).map(name => [
+      name,
+      Array.from({ length: 24 }, (_, i) => watch(name, i)),
+    ]),
+  )
+  const legs = name => crew[name].map(r => r.legs)
+  assert.ok(legs('newcomer').every(n => n >= 1))
+  assert.ok(middle(legs('newcomer')) < middle(legs('regular')))
+  assert.ok(middle(legs('regular')) < middle(legs('skilled')))
+  assert.ok(
+    legs('skilled').every(n => n < 12),
+    'the tape always runs out',
+  )
+  const medals = name => legs(name).map(n => medalFor(n, watchMarks))
+  assert.ok(medals('newcomer').every(m => m < 2))
+  assert.ok(medals('skilled').some(m => m === 3) && medals('skilled').some(m => m < 3))
+  assert.deepEqual(watch('regular', 2), watch('regular', 2))
+})
+test('Deep Frequency: a daily dive keeps its songs, and focus is paid for the risk', () => {
+  const vm = open('sound'),
+    { e, a, get } = vm
+  for (let day = firstDay; day < firstDay + 6; day++) {
+    const seed = dailySeed('sound', day),
+      marks = dailyDive(vm, seed)
+    assert.ok(marks[0] > 0 && marks[0] < marks[1] && marks[1] < marks[2])
+    const songs = skill => {
+      const list = []
+      e.diveStart(seed)
+      listen(vm, listeners[skill], { seed: day, until: () => get('legs') >= dailyLegs - 1 })
+      for (let i = 0; i < get('songs'); i++)
+        list.push(a['call.kind'][i], a['call.base'][i], a['call.span'][i], a['call.turn'][i])
+      return list
+    }
+    assert.deepEqual(songs('skilled'), songs('regular'))
+  }
+  const follow = focus => {
+    e.diveStart(5)
+    while (get('heard') === 0) {
+      const u = Math.max(0, (get('moment') + 1 - a['call.from'][0]) / a['call.span'][0])
+      e.listenStep(Math.round(e.songAt(0, Math.min(1, u))), focus)
+    }
+    return get('score')
+  }
+  assert.ok(follow(true) > follow(false) * 1.6)
+  // The same second on an engine band costs far more tape.
+  const spend = (pitch, focus) => {
+    e.diveStart(5)
+    a['hum.pitch'][0] = 800
+    a['hum.half'][0] = 30
+    a['hum.from'][0] = 0
+    a['hum.until'][0] = 9999
+    for (let i = 0; i < 90; i++) e.listenStep(pitch, focus)
+    return 2700 - get('tape')
+  }
+  assert.ok(spend(800, false) > 2 * spend(300, false))
+  assert.ok(spend(730, true) < spend(730, false), 'a narrow band slips past the engine')
+})
+test('Deep Frequency: the songbook keeps its pages and drops damaged ones', () => {
+  const data = new Map()
+  const store = () => ({ getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) })
+  assert.ok(songbook(store).add(3))
+  assert.ok(!songbook(store).add(3))
+  assert.deepEqual(songbook(store).page, [0, 0, 0, 2, 0, 0, 0, 0])
+  data.set('veyra.songbook.1', '[1,-4,"x",2.5,1e9,0,0,3]')
+  assert.deepEqual(songbook(store).page, [1, 0, 0, 0, 0, 0, 0, 3])
+  data.set('veyra.songbook.1', '{')
+  assert.deepEqual(songbook(store).page, Array(8).fill(0))
 })

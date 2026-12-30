@@ -2,6 +2,8 @@ import { clamp, download } from '../paint.mjs'
 import { audition } from '../loop/player.mjs'
 import { inspectWav, readWindow, previewChannel, exportWav, limit } from './wav.mjs'
 import { meters } from './meters.mjs'
+import { dive } from './dive.mjs'
+import { snow, water, waters, whale } from './sea.mjs'
 
 const rate = 24000
 const seconds = frame => (frame / rate).toFixed(2)
@@ -9,6 +11,8 @@ const names = { input: 'original', clean: 'filtered', removed: 'removed' }
 
 export default function make(app) {
   document.body.classList.add('sound')
+  const under = dive(app)
+  if (under) return under
   const { a, e, get, $, extra } = app
   let sec, unit, db
 
@@ -30,7 +34,7 @@ export default function make(app) {
       <div id="audioHeader"><div id="clipTop">
         <div id="sourceName"><strong id="clipName"></strong><small id="clipInfo"></small></div>
         <div id="selection"><span id="selectionTitle">Selection</span><output id="bounds"></output></div>
-        <div id="readLevel"><span id="focusHz"></span><output id="drop"></output></div>
+        <div id="readLevel"><span id="focusHz"></span><output id="drop"></output><a id="diveCall" href="?rush=1">Song watch</a></div>
       </div>
 <div id="waveWindow" hidden>
           <div class="recordLine">
@@ -69,7 +73,7 @@ export default function make(app) {
             <div id="freqTicks"><span>360</span><span>300</span><span>240</span><span>180</span><span>120</span><span>60</span><span>20</span></div>
             <div id="timePlot" role="img">
               <canvas id="waterline"></canvas><canvas id="brushPaint"></canvas>
-              <i id="audioHead" hidden></i>
+              <i class="sweep"></i><i id="audioHead" hidden></i>
             </div>
             <span id="axes">Hz</span><div id="timeTicks"></div>
             <div id="previewWave"><canvas id="previewShape"></canvas></div>
@@ -597,7 +601,12 @@ export default function make(app) {
         map.patch()
       }
     },
-    draw() {
+    draw(t) {
+      // A humpback swims past behind the desk while you work.
+      const { g, w, h } = app
+      water(g, w, h, t, { place: waters[1], shade: 0.8 })
+      whale(g, 2, w * 1.06 - ((t * 22) % (w * 1.9)), h * 0.3, w * 0.5, t, 0.5)
+      snow(g, w, h, t, 14)
       if (player.playing) $('audioHead').style.left = player.phase() * 100 + '%'
     },
   }

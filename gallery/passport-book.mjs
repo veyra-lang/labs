@@ -160,6 +160,15 @@ export const games = {
     rush: 'Live wire',
     glyph: 'M7 7h10v10H7zM10 7V3M14 7V3M10 21v-4M14 21v-4M7 10H3M7 14H3M21 10h-4M21 14h-4',
   },
+  sound: {
+    name: 'Deep Frequency',
+    url: 'd/sound/',
+    tone: '#8fe9ff',
+    line: 'Follow a whale song.',
+    daily: 'Daily dive',
+    rush: 'Song watch',
+    glyph: 'M3 13c3 0 3-6 5-6s2 11 4 11 2-14 4-14 2 9 5 9',
+  },
 }
 
 // group 0 asks for a finished run, 1 for a level and 2 for one good moment.
@@ -215,6 +224,8 @@ export const tasks = [
   moment('play', 'thirdleg', 'Reach leg 3 of the Endless sky', { to: '?rush=1' }),
   moment('loop', 'fiveshifts', 'Hold the Live wire for five shifts', { to: '?rush=1' }),
   moment('loop', 'twelvelinks', 'Link 12 packets in a row on the Live wire', { to: '?rush=1' }),
+  moment('sound', 'fourwaters', 'Hear four waters on one Song watch', { to: '?rush=1' }),
+  moment('sound', 'fivesongs', 'Record five good songs in a row on a dive', { to: '?rush=1' }),
   moment('runes', 'pair', 'Win two duels', { event: 'won', times: 2 }),
   moment('silk', 'chain', 'Make 12 releases on cue in a row', { to: '?rush=1' }),
 ]
