@@ -186,7 +186,10 @@ export function menus(host, pack) {
       if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches?.('input,select,textarea')) return
       if (e.key === 'Escape') {
         if (closeCard()) e.stopImmediatePropagation()
-        else if (host.screen() === 'lobby') seeking = null
+        else if (host.screen() === 'lobby') {
+          seeking = null
+          pack.net?.leave?.()
+        }
         return
       }
       const race = host.race()
@@ -498,7 +501,7 @@ export function menus(host, pack) {
     host.credit(0)
     if (net.can('profiles')) {
       const got = await net.ask('rename', null, text)
-      if (got && !got.ok) host.notice(got.why ?? 'This name is taken.')
+      if (got && !got.ok) host.notice(got.text ?? 'Choose another name.')
       else if (got?.name) own.name = got.name
     }
     return true
@@ -529,21 +532,21 @@ export function menus(host, pack) {
 
   // ---- online ----
   let seeking = null
-  pack.online = mode => {
+  pack.lounge = mode => {
     // The search ended without a room: race bots instead and say so.
     if (seeking?.kind === 'queue' && !seeking.met) return bots()
     const code =
       mode === 'code' && !seeking ? (new URLSearchParams(location.search).get('room') ?? '') : ''
     seeking = null
-    host.menu(page.online({ link: net.link, friends: [] }), 'online', shotOf(40))
+    host.menu(page.online({ link: net.link }), 'online', shotOf(40))
     if (code) $('#ticket').value = code.toUpperCase()
     if (net.can('friends'))
       net.ask('friends', []).then(friends => {
-        if (host.screen() === 'online' && friends.length && !$('#ticket').value)
-          host.menu(page.online({ link: net.link, friends }), 'online', shotOf(40))
+        if (friends.length && !$('.crew'))
+          $('.lounge')?.insertAdjacentHTML('beforeend', page.crew(friends))
       })
   }
-  screens.online = () => pack.online('hub')
+  screens.online = () => pack.lounge('hub')
   let last = []
   function bots() {
     seeking = null
@@ -578,9 +581,7 @@ export function menus(host, pack) {
       if (got && got.ok === false && seeking === me) {
         if (kind === 'queue') return bots()
         seeking = null
-        host.notice(
-          got.why === 'offline' ? 'No connection.' : (got.why ?? 'This room is not open.'),
-        )
+        host.notice(got.text ?? 'This room is not open.')
         screens.online()
       }
       return
@@ -591,11 +592,13 @@ export function menus(host, pack) {
     }, 4000)
     await host.seek(kind, options)
   }
-  acts.find = () => seek('queue', { track: host.profile().track, skill: 1 })
+  /** The circuit of the player, if the server knows it. */
+  const wish = () => (host.profile().track < net.circuits ? host.profile().track : 0)
+  acts.find = () => seek('queue', { track: wish(), skill: 1 })
   acts.create = () =>
     seek('host', {
-      track: host.profile().track,
-      laps: list[host.profile().track].laps,
+      track: wish(),
+      laps: list[wish()].laps,
       skill: 1,
       fill: true,
       equal: true,
@@ -620,7 +623,11 @@ export function menus(host, pack) {
     if (room && seeking) seeking.met = true
     const talk = net.can('turbo') || !!pack.net?.react
     if (host.screen() === 'lobby' && room && patch(room)) return
-    host.menu(page.lobby(room, { reactions: talk && !!room }), 'lobby', shotOf(room?.track ?? 40))
+    host.menu(
+      page.lobby(room, { reactions: talk && !!room, circuits: net.circuits }),
+      'lobby',
+      shotOf(room?.track ?? 40),
+    )
     lobbyKey = keyOf(room)
     stand()
   }

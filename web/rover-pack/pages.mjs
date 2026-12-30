@@ -144,7 +144,7 @@ export function pages(host, pack) {
       <div>${main('name-save', 'Save')}${button('name-skip', 'Skip')}</div></div>`
     },
 
-    online({ link, friends }) {
+    online({ link }) {
       const off = link === 'off'
       return `${top('home', 'Back')}<div class="lounge">
         <h1 class="title">Online</h1>
@@ -153,12 +153,13 @@ export function pages(host, pack) {
         <div class="friends-row"><input id="ticket" maxlength="5" placeholder="Code" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" ${off ? 'disabled' : ''}>${button('join', 'Join', 'tab', off ? 'disabled' : '')}${button('create', icon('plus') + 'Create room', 'tab', off ? 'disabled' : '')}</div>
         <input type="hidden" id="call-sign" value="${esc(host.profile().name)}">
         ${host.custom() ? `<label class="share"><input type="checkbox" data-option="share" ${pack.sharing?.() ? 'checked' : ''}>Show my decal in rooms</label>` : ''}
-        ${friends?.length ? `<ul class="crew">${friends.map(f => `<li>${button('card:' + f.tag, `<i ${paint(f.skin)}></i><strong>${esc(f.name)}</strong><small>${f.online ? (f.circuit === undefined || f.circuit === null ? 'Online' : esc(list[f.circuit]?.name)) : 'Away'}</small>`, 'row-line' + (f.online ? '' : ' away'))}</li>`).join('')}</ul>` : ''}
       </div>`
     },
+    crew: friends =>
+      `<ul class="crew">${friends.map(f => `<li>${button('card:' + f.tag, `<i ${paint(f.skin)}></i><strong>${esc(f.name)}</strong><small>${f.online ? (f.circuit === undefined || f.circuit === null ? 'Online' : esc(list[f.circuit]?.name)) : 'Away'}</small>`, 'row-line' + (f.online ? '' : ' away'))}</li>`).join('')}</ul>`,
 
     /** The grid while a room fills. `room` comes from rooms.mjs or is null before the first answer. */
-    lobby(room, { reactions }) {
+    lobby(room, { reactions, circuits }) {
       if (!room)
         return `<div class="grid-page wait"><h1 class="title">Connecting</h1><input type="hidden" id="call-sign" value="${esc(host.profile().name)}"></div>${foot(button('leave-net', 'Cancel'), '')}`
       const track = list[room.track]
@@ -184,7 +185,19 @@ export function pages(host, pack) {
         <div><h2 class="subhead">${esc(track?.name)} · ${plural(room.laps, 'lap')}</h2>
         <h1 class="title">${room.private ? `<span class="code">${room.code}</span>` : `Start in <span id="wait">${Math.ceil(room.wait ?? 0)}</span>`}</h1></div>
         ${room.private ? button('copy-invite', icon('save') + 'Copy link') : ''}
-        ${room.private && room.isHost ? `<label class="pick"><span>Circuit</span><select data-option="lobby-track">${list.map(c => `<option value="${c.id}" ${c.id === room.track ? 'selected' : ''}>${two(c.id + 1)} ${esc(c.name)}</option>`).join('')}</select></label><label class="share"><input type="checkbox" data-option="lobby-fill" ${room.fill ? 'checked' : ''}>Bots</label>` : ''}</div>
+        ${
+          room.private && room.isHost
+            ? `<label class="pick"><span>Circuit</span><select data-option="lobby-track">${list
+                .slice(0, circuits)
+                .map(
+                  c =>
+                    `<option value="${c.id}" ${c.id === room.track ? 'selected' : ''}>${two(c.id + 1)} ${esc(c.name)}</option>`,
+                )
+                .join(
+                  '',
+                )}</select></label><label class="share"><input type="checkbox" data-option="lobby-fill" ${room.fill ? 'checked' : ''}>Bots</label>`
+            : ''
+        }</div>
         <ol class="grid">${Array.from({ length: seats }, (_, k) => slot(room.players[k], k, room.me)).join('')}</ol>
         ${room.message ? `<p class="quiet">${esc(room.message)}</p>` : ''}</div>
         ${foot(button('leave-net', 'Leave') + (reactions ? page.reactions() : ''), go)}`
@@ -215,7 +228,7 @@ export function pages(host, pack) {
         <div class="tiles">${here
           .map(
             c =>
-              `<button class="tile" data-act="track:${c.id}" ${c === first ? 'data-first' : ''} data-track="${c.id}"><img src="${host.asset(host.shot(c.id))}" alt="" decoding="async"><i class="line"></i><b><small>${two(c.id + 1)}</small>${esc(c.name)}</b><span>${medal(byWorth(p.tops[c.id]))}<em>${p.laps[c.id] ? time(p.laps[c.id]) : 'No lap'}</em></span></button>`,
+              `<button class="tile" data-act="track:${c.id}" ${c === first ? 'data-first' : ''} data-track="${c.id}"><img src="${host.asset(host.shot(c.id))}" alt="" loading="lazy" decoding="async"><i class="line"></i><b><small>${two(c.id + 1)}</small>${esc(c.name)}</b><span>${medal(byWorth(p.tops[c.id]))}<em>${p.laps[c.id] ? time(p.laps[c.id]) : 'No lap'}</em></span></button>`,
           )
           .join('')}</div></div>`
     },
