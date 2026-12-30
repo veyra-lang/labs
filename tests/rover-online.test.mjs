@@ -339,6 +339,36 @@ test('upgrades, kinds, damage, things on the road and weather are the same for e
   assert.deepEqual(e.failures, [])
 })
 
+test('survival in a private room: the road closes in, one is left', async () => {
+  const e = evening({ seed: 9 })
+  const a = e.person({ name: 'Ana', delay: 90 })
+  const b = e.person({ name: 'Bob' })
+  await e.run(1)
+  assert.equal(a.net.state.features.survival, true)
+  const track = Number(Object.keys(game.survival)[0])
+  const { code } = await a.wait(a.net.host({ track, rule: 'survival', laps: 1, fill: true }))
+  assert.equal(a.net.room.rule, 'survival')
+  assert.equal(a.net.room.laps, game.survival[track], 'the circuit says how many laps')
+  await b.wait(b.net.join({ kind: 'code', code }))
+  b.room.ready(true)
+  await e.run(1)
+  a.room.start()
+  await e.until(() => a.log.starts.length, 30)
+  const { plan, local } = a.log.starts[0]
+  assert.equal(plan.rule, 'survival')
+  await e.until(() => a.log.ends.length && b.log.ends.length, 600)
+  assert.ok(local.actual.survival.step > 0, 'the barriers rolled')
+  const { results } = a.log.ends[0]
+  assert.deepEqual(results, b.log.ends[0].results)
+  assert.deepEqual(
+    results.map(r => r.place),
+    [1, 2, 3, 4, 5, 6],
+  )
+  assert.ok(results.at(-1).out > 0, 'the last one was out first')
+  for (const p of [a, b]) assert.equal(p.room.metrics.corrections, 0)
+  assert.deepEqual(e.failures, [])
+})
+
 test('a lap counts only with the upgrades it was driven with', async () => {
   const e = evening()
   const a = e.person({ name: 'Ana' })

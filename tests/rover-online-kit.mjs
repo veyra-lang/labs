@@ -38,7 +38,7 @@ export function evening({ file = ':memory:', seed = 1, from = MORNING, look = {}
     asks: questions,
     now: () => w.now,
     random: dice(seed),
-    features: { ...FEATURES, circuits: !!here.build },
+    features: { ...FEATURES, circuits: !!here.build, survival: !!here.survival },
   })
   questions.attach(lobby)
   const every = (ms, work) => {
