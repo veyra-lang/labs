@@ -12,7 +12,8 @@ export const TURBO = {
   drift: 0.34, // per second of a real slide
   air: 0.6, // per second with six wheels off the ground
   pass: 0.12, // for each rover overtaken
-  cell: 0.22, // for a power cell
+  cell: 0.22, // for a bag of food
+  nut: 0.5, // for a bottle of kefir
   launch: 0.3, // for throttle on the green light
   drain: 0.36, // per second while it burns
   arm: 0.14, // the smallest charge that starts a burn
@@ -23,7 +24,9 @@ export const TURBO = {
   lit: 14, // ticks the kick lasts
 }
 
-const CELL_BACK = 6 * HZ
+// Bags stand in arcs of four. Three bottles of kefir per circuit stand near the
+// edge. In the data a bag is a 'cell' and a kefir is a 'nut': the names are older.
+const BACK = { cell: 6 * HZ, nut: 14 * HZ }
 const NUTS = 3
 const wrap = (a, b, length) => {
   const d = a - b
@@ -41,8 +44,10 @@ export function dice(seed) {
   }
 }
 
-/** Power cells in short arcs and three golden nuts per circuit. */
+/** Bags in short arcs and three bottles of kefir per circuit. */
 export function layout(track, { cells = true, nuts = true } = {}) {
+  // A circuit may say itself where they stand.
+  if (track.goods) return track.goods.filter(i => (i.kind === 'nut' ? nuts : cells))
   const items = []
   const roll = dice(track.id * 7919 + 17)
   const busy = [
@@ -109,7 +114,7 @@ export function tuned(race, track, options = {}) {
   const total = track.length
   // 0 tank, 1 burning, 2 out at tick, 3 place on the last tick, 4 last bump
   const FIELD = 5
-  const HEAD = 5 // over, parcel, knocks, air ticks of the player, nuts found
+  const HEAD = 5 // over, parcel, knocks, air ticks of the player, one bit for each kefir found
   const state = new Float32Array(HEAD + n * FIELD + items.length)
   const cars = HEAD
   const taken = HEAD + n * FIELD
@@ -150,17 +155,12 @@ export function tuned(race, track, options = {}) {
     for (let k = 0; k < items.length; k++) {
       const item = items[k]
       if (Math.abs(d - item.d) > 0.46 || Math.abs(wrap(s, item.s, total)) > 0.42) continue
-      if (item.kind === 'nut') {
-        if (i !== me || state[taken + k] >= 0) continue
-        state[taken + k] = tick
-        state[4]++
-        say('nut', { index: item.index })
-      } else {
-        if (tick - state[taken + k] < CELL_BACK) continue
-        state[taken + k] = tick
-        give(i, TURBO.cell)
-        if (i === me) say('cell', {})
-      }
+      if (tick - state[taken + k] < BACK[item.kind]) continue
+      state[taken + k] = tick
+      give(i, TURBO[item.kind])
+      if (i !== me) continue
+      if (item.kind === 'nut') state[4] |= 1 << item.index
+      say(item.kind, { index: item.index })
     }
   }
 
@@ -341,16 +341,15 @@ export function tuned(race, track, options = {}) {
       return state[2]
     },
     get nuts() {
-      return state[4]
+      return this.found().length
     },
     tank: i => state[field(i, 0)],
     burning: i => state[field(i, 1)] > 0,
     outAt: i => state[field(i, 2)] / HZ,
-    ready: k => race.tick - state[taken + k] >= CELL_BACK || state[taken + k] < 0,
+    ready: k => race.tick - state[taken + k] >= BACK[items[k].kind],
+    /** Which bottles of kefir the player took. */
     found: () =>
-      items.flatMap((item, k) =>
-        item.kind === 'nut' && state[taken + k] >= 0 ? [item.index] : [],
-      ),
+      items.flatMap(i => (i.kind === 'nut' && state[4] & (1 << i.index) ? [i.index] : [])),
     /** Hear what happened to the player on the live race. */
     hear(fn) {
       listen = fn
