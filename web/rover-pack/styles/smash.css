@@ -1,1 +1,100 @@
 /* Things that break, fall and fly. */
+
+/* The small rover beside the speed: what is bent, what is gone. It is part of the
+   speed, so it goes where the speed goes, and is as high as its digits. */
+.dial > .sketch {
+  position: absolute;
+  display: block;
+  left: 0;
+  bottom: 0.3em;
+  width: 0.52em;
+  font-size: min(7.7vw, 13.2vh);
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+/* An upright phone has no room over the bar. */
+@media (max-aspect-ratio: 91/100) {
+  .dial > .sketch {
+    left: auto;
+    right: calc(100% + 0.16em);
+    font-size: 12vw;
+  }
+}
+.dial > .sketch.on {
+  opacity: 0.86;
+}
+.sketch svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  fill: #f4f2ea1f;
+  stroke: #f4f2ead0;
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.sketch [hidden] {
+  display: none;
+}
+.sketch [data-wheel] {
+  fill: #0c0e0dcc;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.sketch [data-part='pennant'],
+.sketch [data-part='plate'],
+.sketch [data-part='bumper'] {
+  fill: none;
+  stroke-width: 1.6;
+}
+.sketch [data-harm='1'] {
+  fill: #ffc24a66;
+}
+.sketch [data-harm='2'] {
+  fill: #ff9d2ea6;
+}
+.sketch [data-harm='3'] {
+  fill: #ff6a2be0;
+}
+.sketch [data-part][data-harm='2'] {
+  stroke: #ffb13d;
+}
+.sketch [data-part][data-harm='gone'] {
+  fill: none;
+  stroke: #ff6a2b;
+  stroke-dasharray: 2 2.4;
+  opacity: 0.9;
+}
+.sketch.new svg {
+  animation: sketch-hit 0.7s ease-out;
+}
+.sketch.new2 svg {
+  animation: sketch-hit-again 0.7s ease-out;
+}
+@keyframes sketch-hit-again {
+  0% {
+    transform: scale(1.22);
+    filter: brightness(1.7);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes sketch-hit {
+  0% {
+    transform: scale(1.22);
+    filter: brightness(1.7);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sketch.new svg,
+  .sketch.new2 svg {
+    animation: none;
+  }
+}

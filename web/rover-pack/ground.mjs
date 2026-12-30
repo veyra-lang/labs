@@ -22,8 +22,8 @@ export function ground(host, pack) {
   // The race writes its tracks itself, step by step, so they do not depend on
   // the frame rate. The replay reads the same book.
   const wrap = pack.wrap
-  pack.wrap = (race, track, plan, alive, skill) => {
-    const all = wrap(race, track, plan, alive, skill)
+  pack.wrap = (race, track, plan, alive, ...rest) => {
+    const all = wrap(race, track, plan, alive, ...rest)
     if (!alive) return all
     const log = treadLog(track)
     book = { race: all, log }

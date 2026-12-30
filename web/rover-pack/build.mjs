@@ -4,7 +4,8 @@
 //   node web/rover-pack/build.mjs --from=<checkout of the site> --out=<folder>
 //
 // The site is the gh-pages branch of veyra-lang/veyra; VEYRA_SITE can name it
-// instead of --from. --lab adds hooks for tests and films. Every change to the
+// instead of --from. --lab adds hooks for tests and films, --server=ws://...
+// takes another race server than address.mjs. Every change to the
 // game is one entry in `places`: a piece of its code that must occur exactly
 // once, and what stands there afterwards. If the game changes, the build
 // stops and names the place. README.md lists the same places by name, for
@@ -13,13 +14,15 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { build } from 'esbuild'
+import { build, transform } from 'esbuild'
+import { SERVER } from './address.mjs'
 import { extras, places, skies } from './places.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '../..')
 const flag = name => process.argv.find(a => a.startsWith('--' + name + '='))?.slice(name.length + 3)
 const lab = process.argv.includes('--lab')
+const server = flag('server') ?? SERVER
 const out = path.resolve(flag('out') ?? path.join(root, 'docs/rover'))
 const from = flag('from') ?? process.env.VEYRA_SITE
 if (!from || !fs.existsSync(path.join(from, 'rover/index.html'))) {
@@ -38,7 +41,7 @@ RP=RoverPack.create({${extras}
   profile:()=>we,settings:()=>fi,race:()=>ye,screen:()=>Mt,stage:()=>Zt,
   menu:(html,name,shot)=>Tr(html,name,shot),garage:(html,name,view)=>Er(html,name,view),
   leaveRace:()=>{ye=null,At.pause(),ic?.clear(),Un=we.track},
-  start:mode=>ud(mode),credit:n=>{we.credits+=n,Xi()},redraw:()=>Vh(0,!0)${lab ? ',now:()=>globalThis.roverNow??Date.now()' : ''}
+  start:(mode,kit)=>ud(mode,kit),credit:n=>{we.credits+=n,Xi()},redraw:()=>Vh(0,!0)${lab ? ',now:()=>globalThis.roverNow??Date.now()' : ''}
 });`
 
 const tools = `
@@ -56,6 +59,10 @@ async function main() {
     write: false,
     charset: 'utf8',
   })
+  // Every area hands parts of the game to the pack in one object. The same name
+  // twice would quietly replace the part of another area.
+  const { warnings } = await transform(host, { logLevel: 'silent' })
+  if (warnings.length) throw Error('Parts of the game for the pack: ' + warnings[0].text)
   const code = bundle.outputFiles[0].text.replaceAll('</script', '<\\/script')
   const sheets = ['pack.css', ...fs.readdirSync(path.join(here, 'styles')).map(f => 'styles/' + f)]
   let css = ''
@@ -69,7 +76,7 @@ async function main() {
       throw Error(`The game changed: "${name}" occurs ${count(html, a)} times.`)
     html = html.replace(a, () => b)
   }
-  for (const [name, a, b] of places) swap(name, a, b)
+  for (const [name, a, b] of places) swap(name, a, b.replaceAll(SERVER, server))
   for (const [pattern, to, name] of skies) {
     if ((html.match(new RegExp(pattern, 'g')) || []).length !== 1)
       throw Error(`The game changed: cannot find "${name}".`)

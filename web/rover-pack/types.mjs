@@ -1,6 +1,224 @@
-// The kinds of rovers one can choose.
+// Kinds of rovers: another body, other wheels, the same parts and the same paint.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
+import * as kinds from './kinds.mjs'
+import { models } from './kinds/models.mjs'
+import { addKind } from './paint/shell.mjs'
+
+export * from './kinds.mjs'
+const { DEFAULT, MOUNTS, SHELLS, kindOf } = kinds
+const QUARTER = Math.PI / 2
+
+// Where the game itself turns the lid, and the middle of a lid that flew off.
+const STOCK = { hinge: [0, 0.58, -0.155], middle: [0, 0.5825, 0.119] }
+
 export function types(host, pack) {
-  void host
-  pack.types = {}
+  const { T } = host
+  const game = host.types3d
+  for (const [kind, box] of Object.entries(SHELLS)) if (kind !== DEFAULT) addKind(kind, box)
+  const make = models({
+    ...game,
+    // The area parts brings its own tires, already in the size of the kind.
+    tire(detail, loadout) {
+      const own = pack.tire?.(detail, loadout)
+      return own ? { mesh: own, fits: true } : { mesh: game.tire(detail, loadout.tires) }
+    },
+  })
+  // The game builds a rover in one go; between tub() and dress() this is its kind.
+  let now = null
+
+  /** What the material of a rover has to know about its kind. */
+  const look = m => ({
+    kindAxles: {
+      value: new T.V4(m.axles[0], m.axles[1], m.axles[2] ?? 9, m.axles.length - 1),
+    },
+    kindLight: {
+      value: new T.V4((m.brake.y0 + m.brake.y1) / 2, m.rear.z - 0.02, m.brake.w - 0.01, 0),
+    },
+    kindBody: { value: new T.V4(0, m.wheel.r + 0.002, m.arch.x > m.hull.w ? 1 : 0.35, 0) },
+    kindLook: { value: new T.V4(0, 0, 1, 0) },
+  })
+  const stock = () => ({
+    kindAxles: { value: new T.V4(-0.286, 0, 0.286, 2) },
+    kindLight: { value: new T.V4(0.484, 0.361, 0.166, 0) },
+    kindBody: { value: new T.V4(1, 0.105, 1, 0) },
+    kindLook: { value: new T.V4(0, 0, 1, 0) },
+  })
+
+  /** The wheels and their legs, for as many axles as the kind has. */
+  function wheels(root, loadout, detail, material) {
+    if (!now) return null
+    const m = MOUNTS[now]
+    const n = m.axles.length * 2
+    const tires = new T.Instanced(make.wheel(detail, now, loadout), material, n)
+    const legs = new T.Instanced(pack.leg?.(detail, loadout) ?? make.leg(detail, now), material, n)
+    root.userData.kind = now
+    tires.name = 'Six independently driven tires'
+    legs.name = 'Independent dampers and drive arms'
+    for (const mesh of [tires, legs]) mesh.castShadow = mesh.receiveShadow = true
+    root.add(tires, legs)
+    const at = new T.Matrix()
+    const turn = new T.Quat()
+    const lay = new T.Quat()
+    const [axis, across] = [new T.V3(0, 0, 1), new T.V3(1, 0, 0)]
+    const [spot, size] = [new T.V3(), new T.V3(1, 1, 1)]
+    function update(car) {
+      for (let i = 0; i < n; i++) {
+        const wheel = car.wheels?.[i]
+        const side = i % 2 ? 1 : -1
+        const along = m.axles[i >> 1]
+        const up = (wheel?.travel ?? 0) + (wheel?.rest ?? 0)
+        const height = m.wheel.y + up
+        turn.setFromAxisAngle(across, -(wheel?.spin || 0) * (car.gear ?? 1))
+        lay.setFromAxisAngle(axis, -side * QUARTER)
+        at.compose(spot.set(side * m.wheel.x, height, along), turn.multiply(lay), size)
+        tires.setMatrixAt(i, at)
+        const long = m.leg.y - m.wheel.y
+        at.makeRotationY(side < 0 ? Math.PI : 0)
+        at.elements[5] = Math.max(0.3, (long - up) / long)
+        at.setPosition(0, m.leg.y, along)
+        legs.setMatrixAt(i, at)
+      }
+      tires.instanceMatrix.needsUpdate = legs.instanceMatrix.needsUpdate = true
+    }
+    return { update, wheels: tires, struts: legs }
+  }
+
+  // The simulation of the game has six wheels under every rover. As long as it
+  // drives a kind with four, its first and its last axle count.
+  const four = (car, r) => {
+    const w = car.wheels
+    if (w?.length !== 6) return car
+    const view = Object.create(car)
+    view.wheels = [w[0], w[1], w[4], w[5]]
+    // They turn as fast as wheels of 10.5 cm.
+    view.gear = 0.105 / r
+    return view
+  }
+  const between = (a, b) => ({
+    travel: 0,
+    load: 0,
+    contactY: (a.contactY + b.contactY) / 2,
+    grade: (a.grade + b.grade) / 2,
+    bank: (a.bank + b.bank) / 2,
+  })
+  /** The belts of the game want three pairs. */
+  const six = car => {
+    const w = car.wheels
+    if (w?.length !== 4) return car
+    const view = Object.create(car)
+    view.wheels = [w[0], w[1], between(w[0], w[2]), between(w[1], w[3]), w[2], w[3]]
+    return view
+  }
+
+  // The belts of the game run around the wheels of its own rover: stretch them.
+  function belts(root, detail, material, usual) {
+    const kind = now ?? root.userData.kind
+    if (root.userData.belts || !kind) return null
+    const { wheel, axles } = MOUNTS[kind]
+    const group = new T.Group()
+    group.name = 'Independent linked tracks of a kind'
+    group.userData.belts = true
+    const size = [
+      wheel.x / 0.235,
+      wheel.r / 0.103,
+      (axles.at(-1) + wheel.r + 0.004) / (0.286 + 0.103),
+    ]
+    group.scale.set(...size)
+    root.add(group)
+    const made = usual(group, detail, material)
+    // Mud and snow look here for the links of the belts, in the frame of the rover.
+    const array = new Float32Array(made.belt.instanceMatrix.array.length)
+    return {
+      links: made.links,
+      belt: { instanceMatrix: { array } },
+      update(car) {
+        made.update(six(car))
+        const from = made.belt.instanceMatrix.array
+        for (let i = 0; i < array.length; i++) array[i] = from[i] * (size[i % 4] ?? 1)
+      },
+    }
+  }
+
+  let born = 0
+  /** The last step of building a rover: everything that hangs on places of the body. */
+  function dress({ root, material }) {
+    const kind = now
+    now = null
+    const point = ([a, b, c]) => new T.V3(a, b, c)
+    if (!kind) {
+      material.userData.kind ??= stock()
+      return {
+        hinge: point(STOCK.hinge),
+        middle: point(STOCK.middle),
+        pose: car => car,
+      }
+    }
+    const m = MOUNTS[kind]
+    const uniforms = (material.userData.kind ??= look(m))
+    root.getObjectByName('Flexible mast')?.position.set(...m.pennant)
+    const eyes = uniforms.kindLook.value
+    const own = ((born++ * 0.618) % 1) * 5
+    let last = 0
+    return {
+      hinge: point([0, ...m.hinge]),
+      middle: point([0, m.lid.y - 0.03, (m.lid.z0 + m.lid.z1) / 2]),
+      pose(car, time = 0) {
+        const step = Math.min(0.1, Math.max(0, time - last))
+        last = time
+        const ease = 1 - Math.exp(-step * 9)
+        eyes.x += (Math.max(-1, Math.min(1, car.steer || 0)) - eyes.x) * ease
+        eyes.y += ((car.brake > 0.3 ? -0.5 : 0) - eyes.y) * ease
+        // A blink now and then; wide open or laughing while the turbo burns.
+        const beat = (time + own) % 4.3
+        eyes.z = beat < 0.16 ? Math.abs(beat / 0.08 - 1) : 1
+        eyes.w += ((car.boost > 0 || car.finished ? 1 : 0) - eyes.w) * ease
+        return m.axles.length === 2 ? four(car, m.wheel.y) : car
+      },
+    }
+  }
+
+  pack.types = {
+    ...kinds,
+    tub(detail, loadout) {
+      const kind = kindOf(loadout)
+      now = make.has(kind, 'tub') ? kind : null
+      return now && pack.lower(make.tub(detail, now), now).geometry()
+    },
+    lid(detail) {
+      if (!now) return null
+      const { b, mark } = make.lid(detail, now)
+      const mesh = pack.lower(b, now).geometry()
+      mesh.userData.badgeStart = mark
+      return mesh
+    },
+    parcel: detail => now && make.parcel(detail, now),
+    wheels,
+    belts,
+    /** Dirt on the tires: where the axles are, how big the wheels, no lumps on arches. */
+    dirt() {
+      const m = MOUNTS[now ?? DEFAULT]
+      const stock = !now
+      return {
+        axles: m.axles,
+        arches: stock,
+        r: stock ? 0.102 : m.wheel.r - 0.001,
+        y: stock ? 0.105 : m.wheel.y,
+        x: m.wheel.x - 0.031,
+      }
+    },
+    /** The ghost of a time attack is the rover that drove the lap. */
+    ghost(loadout) {
+      const chase = host.race()?.chase
+      return chase ? { ...loadout, kind: kindOf(chase) } : loadout
+    },
+    get now() {
+      return now
+    },
+    look: stock,
+    dress,
+    /** For the area parts: the geometry of a rim alone, of one leg (null = as before). */
+    rim: (detail, loadout) => make.rim(detail, kindOf(loadout)),
+    leg: (detail, loadout) =>
+      make.has(kindOf(loadout), 'tub') ? make.leg(detail, kindOf(loadout)) : null,
+  }
 }
