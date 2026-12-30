@@ -3,7 +3,7 @@
 import { tuned, layout, HZ } from './race.mjs'
 import { moves } from './moves.mjs'
 import { PALETTES, KIN, GRADES } from './skies.mjs'
-import { today } from './calendar.mjs'
+import { loan, today } from './calendar.mjs'
 import { FIRST_KIND } from './attack.mjs'
 import { KEY, revive, settle, TRAILS, GLOWS, HORNS, unlocked } from './driver.mjs'
 import { SAMPLE } from './duel.mjs'
@@ -103,7 +103,8 @@ export function create(host) {
     const key = JSON.stringify([id, laps, loadout, rule, sky])
     if (references.has(key)) return references.get(key)
     const track = host.circuit(id)
-    const kit = loadout ?? { ...host.kit(), build: author(track) }
+    // Always the same rover, whatever the player drives and however broken it is.
+    const kit = loadout ?? loan({ kind: FIRST_KIND, build: author(track) }, host.kit())
     const base = host.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 })
     const race = tuned(base, track, {
       skill: 2,
