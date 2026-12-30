@@ -532,7 +532,7 @@ fn burning(v: int) {
                 boxB[base + here] = bend2 * pack + (1.0 - bend2) * fromTail
                 tailF[base + here] = (1.0 + bend2) * pack - bend2 * fromTail
                 let end = tailF[base + ((at + n - lTail) & (PIPE - 1))]
-                lip += (end - lip) * 0.36
+                lip += (end - lip) * 0.28
                 let turnBack = mouth * lip
                 tailB[base + here] = -turnBack
                 // What the ear gets is how fast the flow at the open end changes.
