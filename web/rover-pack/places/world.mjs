@@ -16,6 +16,16 @@ export const places = [
     'function Co(n){',
     'function Co(n){if(n===RoverPack.WINTER.id)return RoverPack.SCOUT;',
   ],
+  [
+    'number of circuit 51',
+    '<div class="subhead">${wn(t.id+1)} / 50 ',
+    '<div class="subhead">${wn(t.id+1)}${t.id<50?" / 50":""} ',
+  ],
+  [
+    'no list for an island with one circuit',
+    '<div class="roll-nav">${hi.slice(n.island*10,n.island*10+10)',
+    '<div class="roll-nav"${n.island>4?" hidden":""}>${hi.slice(n.island*10,n.island*10+10)',
+  ],
   ['studs for rivals on snow', 'd=sn.region===3?2:', 'd=sn.region===3||sn.region===5?2:'],
   // The scenery of the game, told what the winter island is.
   ['snow on the winter island', 'l=o===3,h={sails', 'l=o===3||o===5,h={sails'],

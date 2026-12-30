@@ -10,7 +10,14 @@ export const PALETTES = {
   fair: [0x0c1c56, 0x6a6fae, 0xb9ccff, 0x9fb2ea, 0x5b5474, 0.92, 1.2, 0.0125, 0.5],
 }
 /** The game asks how a sky behaves: which built-in light it is closest to. */
-export const KIN = { gold: 'dusk', night: 'blue', storm: 'rain', mist: 'dawn', aurora: 'blue', fair: 'blue' }
+export const KIN = {
+  gold: 'dusk',
+  night: 'blue',
+  storm: 'rain',
+  mist: 'dawn',
+  aurora: 'blue',
+  fair: 'blue',
+}
 
 // Grading after the race is drawn: exposure, contrast, saturation, tint,
 // bloom, shafts of light, vignette.
