@@ -172,6 +172,8 @@ function way(track, bold) {
       for (let v = d[r]; v > lo[r]; v -= 0.1) if (steep(v - 0.1)) lo[r] = Math.min(d[r], v + 0.2)
     }
   }
+  // How wide the way is without the arrows.
+  const room = hi.map((v, r) => v - lo[r])
   // Over the arrows, if they are on the way.
   for (const b of pads) {
     const r = Math.round(b.s / step) % count
@@ -236,7 +238,7 @@ function way(track, bold) {
     slope[r] = (track.sample(rows[r].s + 0.5, d[r]).y - track.sample(rows[r].s - 0.5, d[r]).y) / 1
     lean[r] = p.bank * -Math.sign(rows[r].k)
   }
-  return { count, step, d, lo, hi, bend, ground, slope, lean, rows, busy, blocked }
+  return { count, step, d, lo, hi, room, bend, ground, slope, lean, rows, busy, blocked }
 }
 
 export function prepare(track) {
@@ -319,7 +321,7 @@ export function pilots(track, race, options = {}) {
   const talent = pick([0.86, 0.94, 1])
   const calm = pick([0.7, 0.4, 0.22])
   const sway = pick([0.22, 0.1, 0.03])
-  const daring = pick([0.25, 0.55, 0.85])
+  const daring = pick([0.45, 0.75, 0.92])
   const risky = track.shapes.map((l, k) => [l, k]).filter(([l]) => l.air?.some(a => a.lane))
   const waits = track.shapes.filter(l => l.wait || l.least)
   const wrap = d => d - Math.round(d / track.length) * track.length
@@ -379,6 +381,8 @@ export function pilots(track, race, options = {}) {
         // Choose early: far away only a sure jump counts, near the hole the lane they are in.
         const sure = gap > 9 ? 0.6 : off[0] < off[1] ? 9 : -0.2
         const fast = run > hole.least + sure
+        if (globalThis.DBG && race.tick % 20 === 0)
+          globalThis.DBG(i, l, gap, run, hole.least, sure, off, mode, speed)
         if (gap < 0) {
           brave = mode * hole.least
           break
@@ -449,8 +453,9 @@ export function pilots(track, race, options = {}) {
 
     // Rovers in the way. On a plank nobody goes beside anybody, and who is not in line slows.
     const here = w.rows[r]
-    const plank = hi - lo < 1.5 && here.shut.length > 0
-    if (plank || (hi - lo < 1.5 && here.slow.some(a => a[3]))) {
+    const thin = hi - lo < 1.5 && w.room[r] < 1.5
+    const plank = thin && here.shut.length > 0
+    if (plank || (thin && here.slow.some(a => a[3]))) {
       const off = Math.max(lo - body.d[i], body.d[i] - hi) - (plank ? 0 : 0.08)
       if (off > -0.1) limit = Math.min(limit, 6.5 - 6 * clamp(off + 0.1, 0, 0.7))
     }

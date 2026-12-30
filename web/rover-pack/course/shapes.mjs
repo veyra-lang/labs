@@ -22,7 +22,7 @@ const strip = (d, at, wide, soft = 0.24) => smooth((wide / 2 - Math.abs(d - at))
 const edge = (d, w, lane, side, soft = 0.24) =>
   lane > 0 ? smooth((side * d - (w - lane)) / soft + 0.5) : 0
 /** The steepest way out of a hole that every rover climbs from standing. */
-const CLIMB = 0.34
+const CLIMB = 0.3
 /** The slowest speed that clears a hole. */
 export const needed = (hole, rise, slope, hill = 0) =>
   (1.05 * Math.sqrt((G / 2) * hole * hole)) /
@@ -51,7 +51,7 @@ const shapes = {
     const land = 2.6
     const lip = Math.max(2, e.length - e.hole - land)
     const far = lip + e.hole
-    const low = 0.45 * e.height
+    const low = 0.2 * e.height
     const slope = (1.88 * e.height) / lip
     const hill = (at.floor(e.s + lip) - at.floor(e.s + lip - 2)) / 2
     const least = needed(e.hole, e.height - low, slope, hill)

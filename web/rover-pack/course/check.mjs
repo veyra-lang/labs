@@ -6,6 +6,7 @@
 // `stop: true` means that the circuit cannot be driven like this. The rest is advice.
 import { build } from './build.mjs'
 import { KINDS } from './kinds.mjs'
+import { SLOPE } from '../sim/climb.mjs'
 import { around, far } from './math.mjs'
 
 const end = (v, w) => (typeof v === 'function' ? v(w) : v)
@@ -78,6 +79,15 @@ export function check(plan, track) {
     },
     () => 'This hill is too steep for its ground.',
     true,
+  )
+  // With a run-up a rover gets up more than from standing.
+  stretch(
+    'stand',
+    (a, k) => {
+      const rise = (nodes[(k + 2) % n].floor - nodes[(k + n - 2) % n].floor) / (4 * step)
+      return rise - (SLOPE.wet[a.surface] ?? 0.32)
+    },
+    () => 'A rover that stops on this hill in the rain does not get up it any more.',
   )
   near(nodes, step, say)
 
