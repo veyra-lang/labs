@@ -14,6 +14,11 @@ export const places = [
   ],
   ['parts: the kit of a rover', 'return v({}),{root:o,', 'return v({}),{root:o,kit:KT,'],
   [
+    'parts: after the finish the camera stands where no rival is in the way',
+    'let Y=b.d<-.25?1:-1;',
+    'let Y=RP.side(b,C,b.d<-.25?1:-1);',
+  ],
+  [
     'parts: rubber belts',
     'p=s.tires===3?cm(o,r,c.material):null',
     'p=RP.belted(s)?cm(o,r,c.material):null',

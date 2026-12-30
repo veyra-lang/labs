@@ -218,6 +218,17 @@ export function survival(host, pack) {
     }
   }
   /** survivor:1 the next one, survivor:-1 the one before, survivor:0 on to another race. */
+  // The host of a private room turns the rule on and off. The server knows the laps
+  // of the rule; without it the circuit has its own laps again.
+  pack.acts['room-survival'] = () => {
+    const room = pack.net?.room
+    if (!room?.isHost) return
+    host
+      .net()
+      ?.configure(
+        room.rule ? { rule: null, laps: host.list[room.track].laps } : { rule: 'survival' },
+      )
+  }
   pack.acts.survivor = value => {
     const race = host.race()
     if (!race || !shown?.mode) return

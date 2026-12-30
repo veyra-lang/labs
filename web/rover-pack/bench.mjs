@@ -151,7 +151,7 @@ export function bench(host, pack) {
 
   // ---- Upgrades ----
   const paceBar = (road, before, after) => {
-    const part = v => Math.max(0.03, Math.min(1, (v - 12) / 13))
+    const part = v => Math.max(0.03, Math.min(1, (v - 8) / 20))
     const change = Math.abs(after - before) < 0.25 ? 0 : after > before ? 1 : -1
     return {
       name: ROADS[road],
@@ -388,7 +388,9 @@ export function bench(host, pack) {
       kind === 'trail' && !own().build.turbine
         ? 'It shows while the turbo burns. This rover has no turbine yet.'
         : kind === 'horn'
-          ? 'Press H in a race.'
+          ? matchMedia('(pointer: coarse)').matches
+            ? 'In a race the horn is beside the camera button.'
+            : 'Press H in a race.'
           : ''
     $('.bench-info').innerHTML =
       `<h1 class="title">${x.name}</h1>${note ? `<p class="note">${note}</p>` : ''}${
@@ -621,7 +623,9 @@ export function bench(host, pack) {
       const low = page === 'upgrades' && last.group === 'body'
       return page === 'upgrades'
         ? { x: wide > 1.92 ? 0.455 : rows || low ? 0.48 : 0.47, y: rows ? 0.39 : 0.42, zoom: 0.88 }
-        : { x: 0.46, y: rows ? 0.4 : 0.42, zoom: 1 }
+        : page === 'repair'
+          ? { x: 0.44, y: 0.44, zoom: 0.88 }
+          : { x: 0.46, y: rows ? 0.4 : 0.42, zoom: 1 }
     })
     pack.pit.ticker(() => {
       if (!run) return false
@@ -727,6 +731,7 @@ export function bench(host, pack) {
     e => e.target.matches?.('.bench-lines, .bench-steps') && edges(e.target),
     { capture: true, passive: true },
   )
+  addEventListener('resize', () => page && all('.bench-lines, .bench-steps').forEach(edges))
   ui.addEventListener('click', e => (tapped = e.detail > 0), true)
   // With arrow keys or a controller the selection follows the focus.
   ui.addEventListener('focusin', e => {

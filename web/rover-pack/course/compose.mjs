@@ -7,9 +7,13 @@
 // Things that break: [kind, place, d, turn, scale], or a row of them with
 // [kind, place, d, { count, gap, out, turn, scale }] where `out` moves each one sideways.
 //
+// Narrow stretches: `alleys: [[from, to, half], ...]`, with `half` the metres from the middle
+// to the edge. The road closes in and opens again over 4 m, and what stands at its edge or
+// lies on it moves along.
+//
 // The result is plain data with numbers only.
 import { centre } from './line.mjs'
-import { around } from './math.mjs'
+import { around, clamp, curve } from './math.mjs'
 
 const round = v => Math.round(v * 100) / 100
 
@@ -36,20 +40,36 @@ export function compose(note) {
       size,
     ])
   }
-  const { items, height, width, bank, ground, boosts, props, idea, places, hint, level, ...rest } =
-    note
+  const { items, height, bank, ground, boosts, props, alleys, ...more } = note
+  const { width: wide, idea, places, hint, level, ...rest } = more
+  let width = knots(wide)
+  const before = curve(width, length)
+  for (const [from, to, half] of alleys ?? []) {
+    const [a, b] = [place(from), place(to)]
+    width = width.filter(([s]) => s <= a || s >= b)
+    width.push([a, round(before(a))], [a + 4, half], [b - 4, half], [b, round(before(b))])
+  }
+  width = width.sort((a, b) => a[0] - b[0]).filter((k, i, all) => !i || k[0] > all[i - 1][0])
+  const after = curve(width, length)
+  /** Where something d metres from the middle goes when the road is narrower. */
+  const inward = (s, d) => round(d * clamp(after(s) / before(s), 0, 1))
   const plan = {
     v: 1,
     ...rest,
     height: knots(height ?? [[0, 0]]),
-    width: knots(width),
+    width,
     ...(bank ? { bank: knots(bank) } : {}),
     ground: knots(ground),
     items: (items ?? [])
       .map(([type, at, long, numbers]) => ({ type, s: place(at), length: long, ...numbers }))
       .sort((a, b) => a.s - b.s),
-    boosts: (boosts ?? []).map(([at, d]) => [place(at), d]),
-    ...(props ? { autoProps: false, props: props.flatMap(row) } : {}),
+    boosts: (boosts ?? []).map(([at, d]) => [place(at), inward(place(at), d)]),
+    ...(props
+      ? {
+          autoProps: false,
+          props: props.flatMap(row).map(([k, s, d, ...how]) => [k, s, inward(s, d), ...how]),
+        }
+      : {}),
     // For menus and loading screens.
     about: { idea, places: places?.map(([at, name]) => [place(at), name]), hint, level },
   }

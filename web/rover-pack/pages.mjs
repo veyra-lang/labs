@@ -13,7 +13,7 @@ import {
   signed,
   worth,
 } from './attack.mjs'
-import { RACES, ruleOf } from './calendar.mjs'
+import { CLOSING, RACES, ruleOf } from './calendar.mjs'
 import { bottleIcon, decal, medalArt } from './decals.mjs'
 import { DAILY_PAY, MEDAL_PAY, levelOf, nutsOf } from './driver.mjs'
 import { esc } from './hud.mjs'
@@ -191,7 +191,7 @@ export function pages(host, pack) {
       `<ul class="crew">${friends.map(f => `<li>${button('card:' + f.tag, `<i ${paint(f.skin)}></i><strong>${esc(f.name)}</strong><small>${f.online ? (f.circuit === undefined || f.circuit === null ? 'Online' : esc(list[f.circuit]?.name)) : 'Away'}</small>`, 'row-line' + (f.online ? '' : ' away'))}</li>`).join('')}</ul>`,
 
     /** The grid while a room fills. `room` comes from rooms.mjs or is null before the first answer. */
-    lobby(room, { reactions, circuits }) {
+    lobby(room, { reactions, circuits, survival }) {
       if (!room)
         return `<div class="grid-page wait"><h1 class="title">Connecting</h1><input type="hidden" id="call-sign" value="${esc(host.profile().name)}"></div>${foot(button('leave-net', 'Cancel'), '')}`
       const track = list[room.track]
@@ -227,7 +227,11 @@ export function pages(host, pack) {
                 )
                 .join(
                   '',
-                )}</select></label><label class="share"><input type="checkbox" data-option="lobby-fill" ${room.fill ? 'checked' : ''}>Bots</label>`
+                )}</select></label><label class="share"><input type="checkbox" data-option="lobby-fill" ${room.fill ? 'checked' : ''}>Bots</label>${
+                survival
+                  ? `<label class="share"><input type="checkbox" data-act="room-survival" ${room.rule === 'survival' ? 'checked' : ''} ${CLOSING[room.track] ? '' : 'disabled'}>${RACES.survival.name}</label>`
+                  : ''
+              }`
             : ''
         }</div>
         <ol class="grid">${Array.from({ length: seats }, (_, k) => slot(room.players[k], k, room.me)).join('')}</ol>

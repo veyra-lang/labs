@@ -374,7 +374,7 @@ test('one swing is exact at any step', () => {
 const own = new URL('../web/rover-pack/files/rover.wasm', import.meta.url)
 const binary = new WebAssembly.Module(fs.readFileSync(own))
 // Did the simulation change? Then this command writes the numbers again:
-//   node web/rover-pack/measure.mjs --site=<folder of the published game>
+//   node web/rover-pack/measure.mjs
 test('the numbers on the screen are true in the simulation', () => {
   const sim = (track, options) => rover(binary, track, options)
   for (const b of [

@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
 import { existsSync, statSync } from 'node:fs'
 import test from 'node:test'
+import { braking, jumps } from '../web/rover-pack/course/bends.mjs'
+import { circuit } from '../web/rover-pack/course/index.mjs'
+import { prepare } from '../web/rover-pack/course/pilot.mjs'
 import { birdShape, parkedShape, places } from '../web/rover-pack/crowd.mjs'
 import { bagShape, kefirShape } from '../web/rover-pack/goods.mjs'
 import { ferry } from '../web/rover-pack/motion.mjs'
 import { WEAR, dogShape, dressed, personShape } from '../web/rover-pack/people.mjs'
 import { dress } from '../web/rover-pack/walls.mjs'
+import { KINDS, arrows } from '../web/rover-pack/props.mjs'
 import { layout } from '../web/rover-pack/race.mjs'
 import { bends } from '../web/rover-pack/signs.mjs'
 import { ICE, SNOW, STONE, WINTER, WOOD, winter } from '../web/rover-pack/winter.mjs'
@@ -164,6 +168,63 @@ function checkBoards(t) {
 
 test('circuit 51 has few boards, only at hard bends, and people at three places', () =>
   checkBoards(track))
+
+test('every circuit has boards at the bends that ask for the hardest brake', () => {
+  for (let id = 0; id < 50; id++) {
+    const t = circuit(id)
+    checkBoards(t)
+    const need = braking(t)
+    const boards = bends(t)
+    assert.ok(need.length && boards.length, `${t.name} has no board`)
+    // The hardest one always, and as many as fit.
+    assert.ok(
+      boards.some(b => b.from === need[0].from),
+      `${t.name}: no board at the hardest bend`,
+    )
+    assert.ok(boards.length >= Math.min(need.length, 4) - 2, `${t.name}: ${boards.length} boards`)
+    for (const b of need) assert.ok(b.allow < b.arrive * 0.86 && b.arrive < 10.1)
+  }
+})
+
+test('small arrows stand at the edge, away from the lines, the elements and the shopping', () => {
+  let many = 0
+  for (let id = 0; id < 50; id++) {
+    const t = circuit(id)
+    const list = arrows(t, t.props)
+    assert.deepEqual(list, arrows(t, t.props), 'the same for all')
+    many += list.length
+    assert.ok(list.length <= 8)
+    for (const p of list) {
+      const at = t.sample(p.s)
+      const reach = KINDS[p.kind].foot[0] * Math.cos(p.turn)
+      assert.ok(Math.abs(p.d) + reach < at.width + 0.05, `${t.name}: ${p.d} of ${at.width}`)
+      for (const w of prepare(t))
+        assert.ok(Math.abs(w.d[Math.floor(p.s / w.step) % w.count] - p.d) > 1, `${t.name} @${p.s}`)
+      const bend = braking(t).find(b => p.s > b.from - 4 && p.s < b.to + 4 && b.way * p.d < 0)
+      assert.ok(bend, 'on the outside of a bend')
+      assert.equal(p.kind, bend.way > 0 ? 'sign' : 'signLeft')
+    }
+  }
+  assert.ok(many > 120, `${many} arrows on 50 circuits`)
+  assert.deepEqual(arrows({ ...circuit(3), id: 1000 }), [], 'none on the circuit of a player')
+})
+
+test('people watch the best jump from the side of the run, never from where one lands', () => {
+  let seen = 0
+  for (let id = 0; id < 50; id++) {
+    const t = circuit(id)
+    const list = jumps(t)
+    const spots = places(t)
+    const at = list.filter(j => spots.some(p => Math.abs(j.s - p.s - 4) < 1e-6))
+    if (list.some(j => j.s > 30 && j.s < t.length - 30)) assert.ok(at.length, `${t.name}: nobody`)
+    seen += at.length
+    // From the middle of the group nobody stands further than this along the road.
+    for (const j of at) assert.ok(spots.find(p => p.s === j.s - 4).reach + 1 < 4)
+    // Without ground to stand on the next jump is taken, or none.
+    assert.ok(places(t, () => false).every(p => !list.some(j => j.s - 4 === p.s)))
+  }
+  assert.ok(seen >= 40, `people at ${seen} jumps`)
+})
 
 test('a cable car goes there and back, rests at both ends and never jumps', () => {
   let last = ferry(0, 34, 0.12)
