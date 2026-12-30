@@ -4,51 +4,67 @@
 const EVENTS = {
   // Only where the motors cannot run: else the turbine itself is heard.
   burner: [['burner', 0, 1]],
-  launch: [['grip', 0, 0.8]],
+  launch: [['grip', 0, 1]],
   cell: n =>
     n
       ? [
-          ['bag', 0, 0.7],
-          ['jar', 0.05, 0.6, Math.min(3, n - 1)],
+          ['bag', 0, 0.8],
+          ['jar', 0.05, 1.2, Math.min(3, n - 1)],
         ]
-      : [['bag', 0, 0.8]],
-  nut: [['kefir', 0, 1]],
+      : [['bag', 0, 0.9]],
+  nut: [['kefir', 0, 1.1]],
   bank: (n = 1) => {
     const list = []
-    for (let k = 0; k <= Math.min(5, n); k++) list.push(['flap', k * 0.052, 0.55 + 0.09 * k, k % 4])
-    list.push(['ding', list.length * 0.052 + 0.02, 0.5 + 0.08 * Math.min(5, n)])
+    for (let k = 0; k <= Math.min(5, n); k++) list.push(['flap', k * 0.052, 1.4 + 0.1 * k, k % 4])
+    list.push(['ding', list.length * 0.052 + 0.02, 0.9 + 0.08 * Math.min(5, n)])
     return list
   },
-  lost: [['crate', 0, 0.6]],
-  out: [['off', 0, 1]],
-  warn: [['clock', 0, 0.8]],
+  lost: [['crate', 0, 0.9]],
+  out: [['off', 0, 1.1]],
+  warn: [['clock', 0, 1.3]],
   // A line on the road takes the time; then the board says better or worse.
-  split: [['clock', 0, 0.9]],
+  split: [['clock', 0, 1.3]],
   good: [
-    ['clock', 0, 0.8],
-    ['ding', 0.09, 0.55],
+    ['clock', 0, 1.2],
+    ['ding', 0.09, 0.9],
   ],
   bad: [
-    ['clock', 0, 0.8],
-    ['lamp', 0.09, 0.45],
+    ['clock', 0, 1.2],
+    ['lamp', 0.09, 0.8],
   ],
-  knock: [['knock', 0, 0.8]],
+  knock: [['knock', 0, 1.1]],
   level: [['bell', 0, 1]],
-  sticker: [['sticker', 0, 0.9]],
+  sticker: [['sticker', 0, 1]],
   thunder: [['thunder', 0.35, 1]],
-  duck: [['duck', 0, 0.8]],
-  ship: [['ship', 0, 0.85]],
-  tune: [['tune', 0, 0.75]],
-  laser: [['laser', 0, 0.8]],
-  horn: [['stock', 0, 0.75]],
-  tick: [['lamp', 0, 0.8]],
-  go: [['start', 0, 0.8]],
-  fit: [['bolt', 0.08, 0.5]],
+  duck: [['duck', 0, 1]],
+  ship: [['ship', 0, 1]],
+  tune: [['tune', 0, 0.8]],
+  laser: [['laser', 0, 0.9]],
+  horn: [['stock', 0, 1]],
+  tick: [['lamp', 0, 1]],
+  go: [['start', 0, 1]],
+  fit: [['bolt', 0.08, 0.6]],
   unlock: [
-    ['bolt', 0.2, 0.4],
-    ['ding', 0.24, 0.5],
+    ['bolt', 0.2, 0.5],
+    ['ding', 0.24, 0.8],
   ],
-  finish: [['flag', 0, 0.9]],
+  finish: [['flag', 0, 1.1]],
+}
+// The motors step back a little for these: [what is left of them, seconds].
+const ROOM = {
+  horn: [0.6, 0.3],
+  duck: [0.6, 0.4],
+  ship: [0.6, 1.1],
+  tune: [0.65, 0.85],
+  laser: [0.7, 0.25],
+  tick: [0.65, 0.09],
+  go: [0.65, 0.4],
+  out: [0.6, 0.35],
+  warn: [0.7, 0.06],
+  split: [0.7, 0.06],
+  good: [0.7, 0.35],
+  bad: [0.7, 0.2],
+  nut: [0.75, 0.3],
 }
 // The recorded sounds of the game that stay under some of them: [sample, later, loudness, speed, seconds].
 const RECORDED = {
@@ -122,6 +138,7 @@ export function play(context, to, name, value, at = context.currentTime + 0.005,
   const list = eventList(name, value)
   if (!list.length && !(recorded && RECORDED[name])) return false
   const shelf = shelfOf(context)
+  if (ROOM[name]) shelf.room?.(at, ...ROOM[name])
   if (recorded)
     for (const [sample, late, ...rest] of RECORDED[name] ?? [])
       recorded.shot(to, sample, at + late, ...rest)
@@ -144,3 +161,5 @@ export function play(context, to, name, value, at = context.currentTime + 0.005,
 }
 /** Starts to make the sounds. */
 export const warm = context => void shelfOf(context)
+/** `room(at, left, seconds)` is called when others have to step back for an effect. */
+export const onRoom = (context, room) => void (shelfOf(context).room = room)
