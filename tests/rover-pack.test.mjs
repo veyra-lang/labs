@@ -32,6 +32,7 @@ import { places, skies } from '../web/rover-pack/places.mjs'
 import { DROP, bend, lower } from '../web/rover-pack/hull.mjs'
 import { ride } from '../web/rover-pack/ride.mjs'
 import { beacon } from '../web/rover-pack/beacon.mjs'
+import { lookBack } from '../web/rover-pack/behind.mjs'
 
 // A ring road and rovers that hold a speed: enough to test every rule.
 const LENGTH = 240
@@ -408,4 +409,21 @@ test('the lamp in the pennant is on for half a second and off for half a second'
   assert.ok(Math.abs(seen.filter(Boolean).length / seen.length - 0.5) < 0.03)
   now = 0.2
   assert.notEqual(lamp({}), lamp(rover), 'another rover has another beat')
+})
+
+test('looking back replaces a driving view only while the key is held', () => {
+  const look = lookBack()
+  assert.deepEqual(
+    [0, 1, 2, 3, 4].map(v => look.view(v)),
+    [0, 1, 2, 3, 4],
+  )
+  look.behind = true
+  assert.deepEqual(
+    [0, 1, 2, 3, 4].map(v => look.view(v)),
+    [5, 5, 5, 3, 4],
+  )
+  assert.deepEqual(
+    [0, 5, 5, 0, 1].map(v => look.turned(v)),
+    [false, true, false, true, false],
+  )
 })

@@ -72,10 +72,10 @@ export function flow(track, { me = 0, names = [] } = {}) {
       add(event.place === 1 ? 'Into the lead' : 'Overtake', event.place === 1 ? 250 : 150)
     } else if (event.kind === 'cell') {
       self.count.cell++
-      add('Power cell', 15, { quietly: true })
+      add('Bag of food', 15, { quietly: true })
     } else if (event.kind === 'nut') {
       self.count.nut++
-      add('Golden nut', 400)
+      add('Kefir', 400)
     } else if (event.kind === 'launch') {
       self.count.launch++
       add('Perfect start', 200)
