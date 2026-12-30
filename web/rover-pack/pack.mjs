@@ -18,6 +18,7 @@ import { lower } from './hull.mjs'
 import { hud as display } from './hud.mjs'
 import { screens } from './screens.mjs'
 import { garage } from './garage.mjs'
+import { author } from './rivals.mjs'
 import { ground } from './ground.mjs'
 import { world, SCOUT } from './world.mjs'
 import { WINTER, winter } from './winter.mjs'
@@ -89,7 +90,7 @@ export function create(host) {
 
   /**
    * A clean lap of a bot with turbo: its time is the author medal, its line is a ghost.
-   * `what` is a circuit or { track, laps, loadout, rule } for the challenge of the day.
+   * `what` is a circuit or { track, laps, loadout, rule, sky } for the challenge of the day.
    */
   pack.author = what => {
     const {
@@ -97,29 +98,20 @@ export function create(host) {
       laps = 1,
       loadout,
       rule = null,
+      sky = null,
     } = typeof what === 'object' ? what : { track: what }
-    const key = JSON.stringify([id, laps, loadout, rule])
+    const key = JSON.stringify([id, laps, loadout, rule, sky])
     if (references.has(key)) return references.get(key)
     const track = host.circuit(id)
-    const kit = loadout ?? {
-      ...host.kit(),
-      tires:
-        track.region === 3 || track.region === 5
-          ? 2
-          : track.region === 1 || track.region === 2
-            ? 1
-            : 0,
-    }
-    const race = tuned(
-      host.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 }),
-      track,
-      {
-        skill: 2,
-        items: layout(track, { nuts: false }),
-        rule,
-        weather: pack.weather?.trial?.(track),
-      },
-    )
+    const kit = loadout ?? { ...host.kit(), build: author(track) }
+    const base = host.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 })
+    const race = tuned(base, track, {
+      skill: 2,
+      items: layout(track, { nuts: false }),
+      rule,
+      specs: pack.outfit?.(base, [kit]),
+      weather: pack.weather?.trial?.(track, sky),
+    })
     const line = []
     const [car] = race.cars
     while (!car.finished && race.tick < 180 * HZ) {
@@ -152,8 +144,9 @@ export function create(host) {
   pack.steady = ride()
   pack.blink = beacon()
   Object.assign(pack, lookBack())
-  pack.wrap = (race, track, p, alive, skill) => {
+  pack.wrap = (race, track, p, alive, skill, players) => {
     if (!p) return race
+    const specs = pack.outfit?.(race, players)
     const items = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
     const all = tuned(race, track, {
       skill,
@@ -161,6 +154,8 @@ export function create(host) {
       items,
       rule: p.rule,
       weather: p.weather,
+      specs,
+      ...pack.harm?.(track, p),
     })
     if (!alive) return all
     const count = moves()
@@ -245,22 +240,6 @@ export function create(host) {
     }
     return false
   }
-  pack.mood = race => {
-    if (!music) return
-    if (!race || race.results) return music.mood(0, race?.track.region ?? 0)
-    const car = race.race.cars[race.me]
-    if (!car || race.countdown > 0.2) return music.mood(1, race.track.region)
-    const a = race.local?.actual
-    const last = race.laps > 1 && car.lap >= race.laps - 1
-    const close =
-      race.players.length > 1 &&
-      race.race.cars.some((c, i) => i !== race.me && Math.abs(c.progress - car.progress) < 4)
-    music.mood(
-      last || a?.burning?.(race.me) ? 3 : close || car.speed > 7.5 ? 2 : 1,
-      race.track.region,
-    )
-  }
-
   // ---- the stage ----
   pack.mount = stage => {
     fx?.dispose()
@@ -278,6 +257,7 @@ export function create(host) {
         glow: GLOWS.find(x => x.id === profile.looks.glow),
       },
       sky: stage.track.sky,
+      weather: pack.weather.race && pack.weather.now,
       sunDir: stage.sunDir,
     })
     stage.fx = fx
@@ -315,7 +295,7 @@ export function create(host) {
     const race = host.race()
     const actual = race?.results ? null : race?.local?.actual
     flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready }) || 0 : 0
-    if (flash > 0.7 && wasFlash <= 0.7) music?.cue('thunder')
+    if (flash > 0.7 && wasFlash <= 0.7 && !pack.weather.race) music?.cue('thunder')
     wasFlash = flash
     if (finish && !finish.done) {
       finish.done = true
@@ -526,10 +506,9 @@ export function create(host) {
   // ---- sound and settings ----
   pack.sound = context => {
     music?.stop()
-    music = radio(context, context.destination, () => ({
+    music = radio(context, pack.sound.master?.(context) ?? context.destination, () => ({
       muted: host.settings().muted,
       effects: host.settings().effects,
-      music: profile.music,
     }))
     music.apply()
   }
@@ -544,7 +523,6 @@ export function create(host) {
       profile.music = Number(input.value) / 100
       const out = document.getElementById('value-pack-music')
       if (out) out.textContent = input.value
-      music?.apply()
     } else profile[key.slice(5)] = input.checked
     save()
     return true

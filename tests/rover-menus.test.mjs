@@ -35,6 +35,7 @@ import {
   left,
   loan,
   ruleOf,
+  skyFor,
   today,
 } from '../web/rover-pack/calendar.mjs'
 import { decal, drawn, medalArt } from '../web/rover-pack/decals.mjs'
@@ -297,6 +298,14 @@ test('a day of the week can be a race with rivals', () => {
   assert.equal(p.dailyBest[DAY], 140)
   assert.equal(p.stats.wins, 1)
   assert.equal(p.laps[3], undefined)
+})
+
+test('the light of a race with rivals is never a storm: the weather brings those', () => {
+  const seen = new Set()
+  for (let region = 0; region < 7; region++)
+    for (let k = 0; k < 40; k++) seen.add(skyFor(region, Math.random))
+  assert.ok(seen.has(null) && seen.has('night'))
+  assert.ok(!seen.has('storm') && !seen.has('mist'))
 })
 
 test('a row of days forgives one missed day a week', () => {

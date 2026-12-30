@@ -8,7 +8,7 @@ export const week = day => Math.floor((day + 3) / 7) // weeks start on Monday
 export const left = (now = Date.now()) => DAY - (now % DAY)
 export const pick = (list, roll) => list[Math.floor(roll() * list.length) % list.length]
 
-/** Looks that change the light and the weather but never the physics. */
+/** Light of a day. Storm and mist also bring their weather. */
 export const SKIES = {
   gold: { name: 'Golden hour' },
   night: { name: 'Night' },
@@ -24,9 +24,11 @@ const island = [
   ['night', 'storm', 'gold'],
   ['aurora', 'night'],
 ]
-/** A light for a circuit, or its own one. */
-export const skyFor = (region, roll) =>
-  island[region] && roll() < 0.6 ? pick(island[region], roll) : null
+/** A light for a race with rivals, or none. Storms and mist come with the weather of the race. */
+export const skyFor = (region, roll) => {
+  const list = (island[region] ?? []).filter(sky => sky !== 'storm' && sky !== 'mist')
+  return list.length && roll() < 0.6 ? pick(list, roll) : null
+}
 
 // ---- the challenge of the day ----
 /** One thing that is different today. The race itself applies it: see `rule` in race.mjs. */
