@@ -181,6 +181,16 @@ export function build(plan) {
   }
   const solids = shapes.flatMap((l, item) => (l.solids ?? []).map(b => block(b, l, item)))
 
+  /** Water: `y` is its height in the world, `rise(t)` moves it with the clock. */
+  const pools = shapes.flatMap((l, item) =>
+    (l.pools ?? []).map(p => ({
+      ...p,
+      item,
+      s: around(l.s + p.from, length),
+      length: p.to - p.from,
+      y: at(l.s + (p.from + p.to) / 2).floor + p.level,
+    })),
+  )
   bridges(nodes, step)
 
   const boosts = (plan.boosts ?? [])
@@ -215,6 +225,7 @@ export function build(plan) {
     items,
     shapes,
     solids,
+    pools,
     block,
     grid: { heights, codes, across, columns: WIDE },
     sample,

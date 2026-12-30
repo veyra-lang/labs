@@ -9,7 +9,8 @@
 //                      no cost = closed, `least` = slowest speed that gets through
 //   air                holes to fly over: { ramp, lip, far, a, b, least }
 //   clock(t)           moving things at t seconds: { boxes, rows, force, ... }
-//   sit                where a rover that fell is put back: metres before the start
+//   sit, back(w)       where a rover that fell is put back: metres before the start, metres
+//                      from the centre line
 //
 // Heights are relative to the road that the plan gives. Nothing here knows a browser.
 import { TAU, around, clamp, cos, mix, sin, smooth, within } from './math.mjs'
@@ -89,6 +90,7 @@ const shapes = {
       ],
       flights: [{ q: lip, slope, rise: e.height, d: 0, wide: 99 }],
       sit: 6,
+      back: w => (e.lane ? e.side * (w - e.lane / 2) : 0),
     }
   },
 
@@ -243,6 +245,7 @@ const shapes = {
       ],
       marks: [{ kind: 'bridge', q: 0, d: e.d, wide: e.bridge, long: e.length, deep: true }],
       sit: 4,
+      back: () => e.d,
     }
   },
 
