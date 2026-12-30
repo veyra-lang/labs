@@ -55,13 +55,13 @@ export function drives(host, pack, shelf) {
 
   // Things that move, water and the place of the start come from the circuit itself.
   const wrap = pack.wrap
-  pack.wrap = (race, track, plan, alive, skill) =>
+  pack.wrap = (race, track, plan, alive, ...rest) =>
     wrap(
       plan?.ride && !race.fallen ? live(race, track, { from: plan.from, pilots: false }) : race,
       track,
       plan,
       alive,
-      skill,
+      ...rest,
     )
 
   // ---- on the road ----

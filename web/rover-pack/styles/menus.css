@@ -381,9 +381,10 @@
 }
 .slot.free {
   border-bottom-color: #fff2;
-  place-content: center;
 }
 .slot.free b {
+  grid-row: 1 / -1;
+  align-self: center;
   color: #fff4;
   font-size: 5vh;
 }
@@ -854,6 +855,13 @@
 .row-line:is(:hover, :focus-visible) {
   background: #fff1;
 }
+/* The rover of a lap. */
+.kind {
+  margin-left: 0.7em;
+  color: #fffdf29c;
+  font: 500 12px/1 var(--body);
+  letter-spacing: 0;
+}
 #board .quiet {
   padding: 0.7em 0.3em;
 }
@@ -1172,6 +1180,24 @@
   align-content: start;
   gap: 2.6vh;
 }
+#keys {
+  display: grid;
+  justify-items: start;
+  gap: 1.4vh;
+}
+#keys p {
+  display: grid;
+  gap: 0.3em;
+  margin: 0;
+}
+#keys .code {
+  font: var(--font);
+  font-size: clamp(18px, 3vh, 34px);
+  color: var(--acid);
+}
+#keys input {
+  width: 11em;
+}
 .who > div:first-of-type {
   display: flex;
   align-items: baseline;
@@ -1361,8 +1387,10 @@ dl.stats dd {
   padding: calc(var(--y) + 1vh) var(--x) calc(var(--foot) + 1vh) 3vw;
   display: flex;
   flex-direction: column;
-  gap: 1.7vh;
+  gap: 1.5vh;
   overflow: auto;
+  pointer-events: auto;
+  touch-action: pan-y;
   background: #0e110f;
   border-left: 0.6vh solid var(--paint);
   animation: slide 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -1374,8 +1402,11 @@ dl.stats dd {
   }
 }
 .player-card .stand {
-  height: 24vh;
+  height: 21vh;
   flex: none;
+}
+.player-card .row-line {
+  grid-template-columns: 1.9em minmax(0, 1fr) auto;
 }
 .player-card .title {
   font-size: clamp(26px, 5.6vh, 60px);
@@ -1386,7 +1417,12 @@ dl.stats dd {
   margin: 0;
 }
 .player-card dl.stats {
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.2vw;
+}
+.player-card dl.stats > div {
+  display: grid;
+  justify-content: start;
 }
 .player-card .buttons {
   display: flex;
@@ -1618,7 +1654,20 @@ dl.stats dd {
     min-height: 46px;
   }
   .grid-page {
-    bottom: calc(var(--foot) + 16vh);
+    bottom: calc(var(--foot) + 19vh);
+  }
+  [data-screen='lobby'] .footer {
+    flex-wrap: wrap;
+    row-gap: 1vh;
+  }
+  [data-screen='lobby'] .footer-group:first-child {
+    display: contents;
+  }
+  [data-screen='lobby'] .reactions {
+    order: -1;
+    flex: 1 0 100%;
+    justify-content: space-between;
+    margin: 0;
   }
   .grid-head .title {
     font-size: 11vw;
@@ -1751,6 +1800,16 @@ dl.stats dd {
   }
   .table {
     margin-top: 2.4vh;
+  }
+  .course-page .tabs {
+    flex-wrap: nowrap;
+  }
+  .course-page .tabs .tab {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding-inline: 2.1vw;
+    font-size: clamp(14px, 4.2vw, 24px);
+    white-space: nowrap;
   }
   #board {
     overflow: visible;
@@ -1965,7 +2024,7 @@ dl.stats dd {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .course-page {
-    inset: calc(var(--y) + 9vh) var(--x) calc(var(--foot) + 12vh);
+    inset: calc(var(--y) + 9vh) var(--x) calc(var(--foot) + 15vh);
     gap: 3vw;
   }
   .course-page .tabs .tab {
@@ -1991,6 +2050,9 @@ dl.stats dd {
     pointer-events: auto;
     touch-action: pan-y;
   }
+  .player-card .stand {
+    height: 27vh;
+  }
   .player-card {
     width: 46vw;
     padding-right: max(4vw, env(safe-area-inset-right));
@@ -2003,13 +2065,6 @@ dl.stats dd {
   .again-now {
     font-size: 22px;
   }
-}
-/* The rover of a lap. */
-.kind {
-  margin-left: 0.7em;
-  color: #fffdf29c;
-  font: 500 12px/1 var(--body);
-  letter-spacing: 0;
 }
 /* Room for a finger. */
 @media (pointer: coarse) {

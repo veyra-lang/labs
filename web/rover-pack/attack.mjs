@@ -124,7 +124,6 @@ export function inherit(book, pace) {
 }
 
 // ---- which ghost to chase ----
-export const GHOSTS = ['best', 'next', 'record', 'friend', 'author', 'none']
 /**
  * What a player can chase here. `rows` are the rows of the table around the
  * player and at its top; rows without a ghost cannot be chased.

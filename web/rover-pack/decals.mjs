@@ -246,6 +246,15 @@ const ART = {
     'arrow',
     () => text('6', 38, 77, 40, PAPER) + chevrons(66, 48, 2, 26) + text('1', 104, 87, 72, INK),
   ],
+  late: [
+    'plate',
+    () =>
+      checker(108, 20, 2, 8, 10) +
+      side(48, 45, 0.7, { body: INK, front: PAPER, light: INK, hub: PAPER, flag: PAPER }) +
+      side(84, 82, 0.78) +
+      box(17, 78, 27, 3.4, PAPER) +
+      box(15, 87, 33, 3.4, PAPER),
+  ],
   kinds3: [
     'plate',
     () =>

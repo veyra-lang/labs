@@ -4,6 +4,9 @@
 //   '3<'     where the third corner begins      '3>'   where it ends      '3'   its middle
 //   '3>+2.5' two and a half metres after it     40     metres from the start line
 //
+// Things that break: [kind, place, d, turn, scale], or a row of them with
+// [kind, place, d, { count, gap, out, turn, scale }] where `out` moves each one sideways.
+//
 // The result is plain data with numbers only.
 import { centre } from './line.mjs'
 import { around } from './math.mjs'
@@ -22,6 +25,17 @@ export function compose(note) {
     return round(around(s + Number(m[3] ?? 0), length))
   }
   const knots = list => list && list.map(([at, v]) => [place(at), v]).sort((a, b) => a[0] - b[0])
+  const row = ([kind, at, d, turn = 0, scale = 1]) => {
+    if (typeof turn !== 'object') return [[kind, place(at), d, turn, scale]]
+    const { count = 3, gap = 1, out = 0, turn: way = 0, scale: size = 1 } = turn
+    return Array.from({ length: count }, (_, k) => [
+      kind,
+      round(around(place(at) + k * gap, length)),
+      round(d + k * out),
+      way,
+      size,
+    ])
+  }
   const { items, height, width, bank, ground, boosts, props, idea, places, hint, level, ...rest } =
     note
   const plan = {
@@ -35,7 +49,7 @@ export function compose(note) {
       .map(([type, at, long, numbers]) => ({ type, s: place(at), length: long, ...numbers }))
       .sort((a, b) => a.s - b.s),
     boosts: (boosts ?? []).map(([at, d]) => [place(at), d]),
-    ...(props ? { props: props.map(([kind, at, ...more]) => [kind, place(at), ...more]) } : {}),
+    ...(props ? { autoProps: false, props: props.flatMap(row) } : {}),
     // For menus and loading screens.
     about: { idea, places: places?.map(([at, name]) => [place(at), name]), hint, level },
   }

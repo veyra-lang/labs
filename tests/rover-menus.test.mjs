@@ -27,7 +27,16 @@ import {
   watch,
   worth,
 } from '../web/rover-pack/attack.mjs'
-import { LOANERS, RULES, SKIES, daily, left, loan, today } from '../web/rover-pack/calendar.mjs'
+import {
+  LOANERS,
+  RULES,
+  SKIES,
+  daily,
+  left,
+  loan,
+  ruleOf,
+  today,
+} from '../web/rover-pack/calendar.mjs'
 import { decal, drawn, medalArt } from '../web/rover-pack/decals.mjs'
 import {
   DAILY_PAY,
@@ -153,7 +162,16 @@ test('a lap remembers which rover drove it', () => {
 })
 
 test('a rover for a day has nothing of the own one but its colours', () => {
-  const own = { skin: 3, motor: 3, wing: true, kind: 'pip', build: { turbine: 5 }, damage: {} }
+  const own = {
+    skin: 3,
+    motor: 3,
+    battery: 2,
+    gear: 0.9,
+    wing: true,
+    kind: 'pip',
+    build: { turbine: 5 },
+    damage: {},
+  }
   for (const l of LOANERS) {
     const got = loan(l, own)
     assert.equal(got.skin, 3)
@@ -161,6 +179,8 @@ test('a rover for a day has nothing of the own one but its colours', () => {
     assert.deepEqual(got.build, l.build)
     assert.equal(got.motor, l.parts.motor ?? 0)
     assert.equal(got.wing, l.parts.wing ?? false)
+    assert.equal(got.battery, 0)
+    assert.equal(got.gear, 0.5)
     assert.ok(!('damage' in got))
     assert.ok(got.build.turbine > 0, 'a day with endless turbo needs a turbine')
   }
@@ -187,6 +207,17 @@ test('achievements for rovers show only when there are rovers to choose', () => 
     ),
     '3 of 11',
   )
+})
+
+test('the last metres count for achievements', () => {
+  const p = blank()
+  const race = more => lap({ mode: 'bots', field: 6, laps: 2, ...more })
+  settle(p, race({ place: 2, close: { kind: 'pass' } }), world, DAY)
+  assert.ok(!p.stickers.late, 'only a win counts')
+  settle(p, race({ close: { kind: 'photo' }, margin: 0.13 }), world, DAY)
+  assert.ok(!p.stickers.late && !p.stickers.photo)
+  settle(p, race({ close: { kind: 'pass' }, margin: 0.12 }), world, DAY)
+  assert.ok(p.stickers.late && p.stickers.photo)
 })
 
 test('ghosts: own best, the next better player, the record, a friend, the author', () => {
@@ -237,6 +268,35 @@ test('the challenge of the day is the same for everybody and visits every circui
   assert.equal(rules.size, Object.keys(RULES).length)
   assert.equal(today(DAY * 864e5 + 5), DAY)
   assert.equal(left(DAY * 864e5 + 864e5 - 60000), 60000)
+})
+
+test('a day of the week can be a race with rivals', () => {
+  const closing = { 7: 5, 12: 6, 30: 5 }
+  const week = Array.from({ length: 70 }, (_, k) => daily(DAY + k, CIRCUITS, closing))
+  const races = week.filter(d => d.rule === 'survival')
+  assert.equal(races.length, 10)
+  for (const d of races) {
+    assert.equal(d.day % 7, 2, 'a Saturday')
+    assert.equal(d.laps, closing[d.track])
+    assert.equal(ruleOf(d.rule).field, 6)
+  }
+  assert.ok(new Set(races.map(d => d.track)).size > 1)
+  assert.ok(week.every(d => d.rule === 'survival' || RULES[d.rule]))
+
+  // The place gives the medal, only a win gives a time.
+  const p = blank()
+  const run = more => lap({ mode: 'daily', day: DAY, field: 6, laps: 5, ...more })
+  const out = settle(p, run({ finished: 0, out: 4, place: 3, medal: 'bronze' }), world, DAY)
+  assert.equal(out.entry.first, true)
+  assert.equal(p.dailyMedal[DAY], 1)
+  assert.equal(p.dailyBest[DAY], undefined)
+  assert.deepEqual(p.tries, [])
+  assert.equal(p.today.tries, 1)
+  settle(p, run({ finished: 140, medal: 'gold' }), world, DAY)
+  assert.equal(p.dailyMedal[DAY], 3)
+  assert.equal(p.dailyBest[DAY], 140)
+  assert.equal(p.stats.wins, 1)
+  assert.equal(p.laps[3], undefined)
 })
 
 test('a row of days forgives one missed day a week', () => {
@@ -319,7 +379,7 @@ test('every achievement can be earned, is drawn and is given out once', () => {
     p.nuts[k] = 7
   }
   Object.assign(p.stats, { wins: 25, launch: 1, drift: 1000, metres: 42200 })
-  for (const key of 'faster green friend podium rowBest last photo clean online drift air draft near finish'.split(
+  for (const key of 'faster green friend podium rowBest last photo late clean online drift air draft near finish'.split(
     ' ',
   ))
     p.feats[key] = 50
