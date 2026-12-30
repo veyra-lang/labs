@@ -328,23 +328,35 @@ export function smash(host, pack) {
     } else if (e.type === 'brush') ring(e.of, e.speed * 0.4, mass, e.x, e.y, e.z)
     else ring(e.of, e.speed, mass, e.x, e.y, e.z)
   }
-  /** A blow or a lost part of a rover. */
-  function hearRover(e, cars) {
+  /** A blow or a lost part of a rover: its sound, and chips of paint and metal. */
+  function blowOn(e, cars) {
     const car = cars[e.rover]
     if (!car) return
-    if (e.kind === 'blow') {
-      if (e.with === 'road' && e.speed < 2.6) return
-      ring('hull', e.speed * 1.3, 2.2, car.x, car.y, car.z)
-    } else
-      ring(
-        e.part === 'lidar' || e.part === 'lid' ? 'metal' : 'plastic',
-        e.speed,
-        1.2,
-        car.x,
-        car.y,
-        car.z,
-        0.02,
-      )
+    if (e.kind === 'part') {
+      const what = e.part === 'lidar' || e.part === 'lid' ? 'metal' : 'plastic'
+      ring(what, e.speed, 1.2, car.x, car.y, car.z, 0.02)
+      return
+    }
+    const ground = e.with === 'road'
+    if (ground && e.speed < 2.6) return
+    ring('hull', e.speed * 1.3, 2.2, car.x, car.y, car.z)
+    if (ground || e.speed < 1.6) return
+    const c = Math.cos(car.yaw)
+    const s = Math.sin(car.yaw)
+    const x = car.x + c * e.x - s * e.z
+    const z = car.z + s * e.x + c * e.z
+    const kick = Math.min(1.3, e.speed / 5)
+    const push = {
+      vx: car.vx * 0.5 + (c * e.nx - s * e.nz) * kick,
+      vz: car.vz * 0.5 + (s * e.nx + c * e.nz) * kick,
+      vy: 0.5 + kick * 0.6,
+      wild: kick,
+      wide: 0.06,
+      high: 0.05,
+      ground: car.y,
+    }
+    view.flecks.burst('paint', 7 * kick, x, car.y + e.y, z, push)
+    view.flecks.burst('metal', 5 * kick, x, car.y + e.y, z, push)
   }
 
   const Q = new host.T.Quat()
@@ -442,7 +454,7 @@ export function smash(host, pack) {
     if (notes?.length) {
       if (dt > 0 && !fresh)
         for (const e of notes) {
-          hearRover(e, cars)
+          blowOn(e, cars)
           if (!replay) tell(e)
         }
       notes.length = 0
