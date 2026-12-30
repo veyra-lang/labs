@@ -2,12 +2,14 @@
 // hall. The first four bars carry one figure through three keys (g d b d, f# d# b d#), the next
 // two say the same thing happy and then sad (e e g e c, eb eb g eb c). A bicycle bell answers.
 export const quay = {
+  id: 'quay',
   name: 'Doorstep Skank',
   bpm: 138,
   beats: 4,
   swing: 0.57,
   swing16: 0.54,
   lift: 2,
+  land: ['kick', 'crash'],
   room: { kind: 'spring', seconds: 1.5 },
   // gain: loudness of its strongest stroke in dB, late and loose in milliseconds.
   players: {
