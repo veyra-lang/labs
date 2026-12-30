@@ -1,4 +1,4 @@
-// Things the pack adds to a circuit: cells, nuts, flames, trails, lights,
+// Things the pack adds to a circuit: cells, nuts, trails, lights,
 // sparks, fireflies and the night sky. One object per race.
 import { DARK, lightning } from './skies.mjs'
 import { dice } from './race.mjs'
@@ -129,22 +129,6 @@ void main(){
     a=smoothstep(1.,.15,x)*smoothstep(.0,.12,d)*pow(1.-d,1.35)*(.72+.28*smoothstep(.5,.0,abs(x-.42)));
   } else { float r=length(st); a=pow(max(0.,1.-r),1.7); }
   gl_FragColor=vec4(c*a,a);
-  #include <colorspace_fragment>
-}`
-
-const FLAME_V = `
-attribute vec4 fire; varying float t; varying vec3 c; attribute vec3 colour; uniform float seconds;
-void main(){
-  t=-position.z; float wob=sin(seconds*61.+fire.x*7.+t*9.)*.5+sin(seconds*37.+fire.x*3.)*.5;
-  vec3 p=position; p.xy*=1.+.16*wob*t; p.z*=fire.y*(1.+.14*wob); c=colour;
-  gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
-}`
-const FLAME_F = `
-varying float t; varying vec3 c;
-void main(){
-  // A thin blue root, then the colour of the fire, with the bands of a fast jet.
-  float band=.72+.28*cos(t*30.); float a=pow(1.-t,1.7)*band*.8;
-  vec3 core=mix(c*1.7,vec3(.5,.85,1.9),smoothstep(.3,.02,t)); gl_FragColor=vec4(core*a,a*.55);
   #include <colorspace_fragment>
 }`
 
@@ -304,35 +288,7 @@ export function scenery(
     const c = rgb(LIVERY[p.loadout.skin % 8])
     return [c, c]
   })
-  const cone = keep(
-    (() => {
-      const faces = []
-      const N = 9
-      const ring = (z, r) =>
-        Array.from({ length: N }, (_, k) => [
-          Math.cos((k * TAU) / N) * r,
-          Math.sin((k * TAU) / N) * r,
-          z,
-        ])
-      const rows = [ring(0, 0.021), ring(-0.18, 0.03), ring(-0.5, 0.019), ring(-1, 0.001)]
-      for (let k = 0; k < 3; k++)
-        for (let q = 0; q < N; q++)
-          faces.push(
-            ...quadFaces(
-              rows[k][q],
-              rows[k][(q + 1) % N],
-              rows[k + 1][(q + 1) % N],
-              rows[k + 1][q],
-            ),
-          )
-      return solid(T, faces)
-    })(),
-  )
   const seconds = { value: 0 }
-  const flames = mesh(cone, shader(FLAME_V, FLAME_F, { seconds }, { side: 2 }), n * 2, {
-    fire: 4,
-    colour: 3,
-  })
   const pools = mesh(
     own(),
     shader(
@@ -628,7 +584,6 @@ export function scenery(
         halo.geometry.attributes.colour.needsUpdate =
           halo.geometry.attributes.place.needsUpdate = true
 
-      const fire = flames.geometry.attributes
       const pool = pools.geometry.attributes
       for (let i = 0; i < n; i++) {
         const car = cars[i]
@@ -637,13 +592,6 @@ export function scenery(
         const [a, b] = [tints[i][0], tints[i][tints[i].length - 1]]
         for (const side of [0, 1]) {
           const k = i * 2 + side
-          const at = onCar(car, side ? 0.13 : -0.13, 0.27, -0.41)
-          const s = power[i]
-          basis(car, 1.5 * s, 1.5 * s, -1, at)
-          flames.setMatrixAt(k, matrix)
-          fire.fire.setXYZW(k, k, 0.62 * s, 0, 0)
-          fire.colour.setXYZ(k, ...(i === me && looks?.trail?.colors ? a : [1, 0.42, 0.08]))
-
           // A short ribbon follows each rear wheel while the turbo burns.
           const path = paths[k]
           const wheel = car.wheels?.[4 + side]
@@ -697,13 +645,7 @@ export function scenery(
         pools.setMatrixAt(i * 2, matrix)
         pool.shape.setXY(i * 2, 0, 0)
         const base = g ? (dark ? 1.15 : 0.75) : 0
-        const heat = power[i] * 0.5
-        pool.colour.setXYZ(
-          i * 2,
-          (g?.[0] ?? 0) * base + heat,
-          (g?.[1] ?? 0) * base + heat * 0.4,
-          (g?.[2] ?? 0) * base + heat * 0.08,
-        )
+        pool.colour.setXYZ(i * 2, (g?.[0] ?? 0) * base, (g?.[1] ?? 0) * base, (g?.[2] ?? 0) * base)
         const near = onCar(car, 0, 0.02, 2.05)
         near.y = car.y + 0.016 + 2.05 * Math.sin(car.pitch || 0)
         basis(car, 2.5, 1, 3.5, near)
@@ -720,12 +662,7 @@ export function scenery(
         const stop = clamp(car.brake || 0) * (dark ? 0.6 : 0.28)
         pool.colour.setXYZ(n * 2 + i, stop, stop * 0.03, stop * 0.01)
       }
-      flames.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = true
-      fire.fire.needsUpdate =
-        fire.colour.needsUpdate =
-        pool.colour.needsUpdate =
-        pool.shape.needsUpdate =
-          true
+      pools.instanceMatrix.needsUpdate = pool.colour.needsUpdate = pool.shape.needsUpdate = true
       trailAt.needsUpdate = trailColour.needsUpdate = true
 
       const car = cars[me]

@@ -1,6 +1,10 @@
 // The parts one can see on the rover: turbines, engines, kit, fire.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { clip, ease, kit3d } from './parts/kit.mjs'
+import { COURIER } from './parts/mounts.mjs'
+import { air } from './air.mjs'
+import { blaze } from './blaze.mjs'
+import { TRAILS } from './driver.mjs'
 
 const LINES = ['stage', 'turbine', 'tank', 'intake', 'gears', 'springs', 'wing', 'kit', 'frame']
 const TIRES = ['road', 'mud', 'studs', 'tracks']
@@ -15,8 +19,10 @@ export function buildOf(loadout = {}) {
 
 export function parts(host, pack) {
   const { T } = host
+  const { Data } = host.parts3d
   let kits = []
   const byRoot = new WeakMap()
+  const skies = new Map() // scene -> its particles
   const ears = new Set()
   const say = event => {
     for (const ear of ears) ear(event)
@@ -36,6 +42,26 @@ export function parts(host, pack) {
     m.elements[5] = Math.max(0.32, 1 - travel / 0.133)
     m.setPosition(0, 0.238, z)
   }
+  const places = loadout => pack.types?.mounts?.(loadout) ?? COURIER
+  // The colour of the flame: what the player tries on, or what they wear.
+  const trailOf = () =>
+    (pack.trail?.() ?? TRAILS.find(x => x.id === pack.profile?.looks?.trail))?.colors ?? null
+
+  const top = o => {
+    while (o.parent) o = o.parent
+    return o
+  }
+  function skyOf(root, quality) {
+    const scene = top(root)
+    if (scene === root) return null
+    let made = skies.get(scene)
+    if (!made) {
+      made = air(T, Data, scene, { room: quality ? 260 : 130 })
+      made.time = null
+      skies.set(scene, made)
+    }
+    return made
+  }
 
   /** The game built a rover: put the kit on it. */
   pack.fit = ({ root, lid, wheels, loadout, hero, quality, material }) => {
@@ -47,36 +73,57 @@ export function parts(host, pack) {
       if (!stay.has(child) && !/Contact|Packed|Frozen|linked|rollers/.test(child.name))
         body.add(child)
     root.add(body)
+    const mounts = places(loadout)
     const levels = hero ? [Math.max(1, quality + 1)] : [1, 0]
     const kit = kit3d(T, {
       build: buildOf(loadout),
       body,
       lid,
       material,
+      mounts,
       levels,
       shadows: hero || quality > 0,
     })
-    Object.assign(kit, {
-      root,
-      body,
-      hero,
-      material,
-      state: { spin: 0, heat: 0, burn: 0, turns: 0, fans: 0, crank: 0, squat: 0, rate: 0 },
-      flare: 0,
-      flareColor: null,
+    const state = { spin: 0, heat: 0, burn: 0, turns: 0, fans: 0, crank: 0, squat: 0, rate: 0 }
+    Object.assign(kit, { root, body, lid, hero, material, mounts, state })
+    const fire = blaze(T, Data, kit, {
+      steps: quality > 1 ? 18 : quality ? 14 : 9,
+      say: (kind, power) => say({ kind, power, rover: kits.indexOf(kit) }),
     })
-    const wear = kit.wear
-    kit.wear = (build, how) => wear(buildOf({ build }), how)
+    body.add(fire.mesh)
+    kit.fire = fire
+    const holes = () => {
+      fire.nozzles()
+      const u = material.userData.rig
+      if (!u) return
+      const n = kit.nozzles
+      u.nest.value.set(
+        n.reduce((a, q) => a + q.y, 0) / (n.length || 1),
+        n.length ? Math.max(...n.map(q => q.z)) + 0.1 : 0.5,
+        Math.max(...n.map(q => q.x), 0.02),
+        0.4,
+      )
+    }
+    const { wear, hide, dispose } = kit
+    kit.wear = (build, how) => {
+      wear(buildOf({ build }), how)
+      holes()
+    }
+    kit.hide = (name, on = true) => {
+      hide(name, on)
+      holes()
+    }
+    kit.trail = undefined
     let last = null
     let rev = 0
     let test = false
     kit.rev = v => (rev = v)
     kit.burn = on => (test = on)
     Object.defineProperty(kit, 'live', {
-      get: () => kit.flying || rev > 0 || test || kit.state.spin > 0.02,
+      get: () => kit.flying || rev > 0 || test || state.spin > 0.02 || fire.state.off < 2,
     })
     kit.update = (car, time) => {
-      const s = kit.state
+      const s = state
       const dt = last === null || time < last ? 0 : Math.min(0.1, time - last)
       last = time
       kit.fly(dt)
@@ -90,33 +137,59 @@ export function parts(host, pack) {
       s.heat += (on - s.heat) * ease(dt, on ? 3.2 : 0.55)
       s.burn = on
       // The kick of the turbo: down on the rear wheels, then slowly level again.
-      const kick = on ? 1 : 0
-      if (dt) {
-        const steps = Math.ceil(dt / 0.008)
-        for (let k = 0; k < steps; k++) {
-          const h = dt / steps
-          s.rate += ((kick - s.squat) * (on ? 420 : 90) - s.rate * (on ? 26 : 19)) * h
-          s.squat += s.rate * h
-        }
+      const steps = Math.ceil(dt / 0.008)
+      for (let k = 0; k < steps; k++) {
+        const h = dt / steps
+        s.rate += ((on - s.squat) * (on ? 420 : 90) - s.rate * (on ? 26 : 19)) * h
+        s.squat += s.rate * h
       }
       const lean = 0.034 * s.squat
       body.rotation.x = lean
       body.position.y = -0.12 * lean
+
+      const index = kits.indexOf(kit)
+      const sky = skyOf(root, quality)
+      const wind = pack.weather?.now?.wind
+      if (sky && sky.time !== time) {
+        const gone = sky.time === null ? 0 : time - sky.time
+        if (Math.abs(gone) > 1.5) sky.clear()
+        sky.step(gone < 0 ? 0 : Math.min(0.1, gone), wind)
+        sky.time = time
+      }
+      const camera = host.stage()?.camera
+      const far = camera ? camera.position.distanceTo(root.position) : 0
+      if (!hero) kit.level(far > 9 ? 1 : 0)
+      const trail = hero ? trailOf() : null
+      if (trail !== kit.trail) fire.colour((kit.trail = trail))
+      if (on || fire.state.on || fire.state.off < 2) body.updateWorldMatrix(true, false)
+      const flare = fire.step(dt, time, car, on, {
+        air: dt && root.visible ? sky : null,
+        near: far < 14,
+        wind,
+        eye: camera?.position,
+        level: kit.build.turbine,
+        index,
+      })
       const u = material.userData.rig
       if (!u) return
       u.rig.value.set(s.turns, s.fans, s.crank, 0)
-      u.glow.value.set(s.heat, 0, 0, time)
-      const c = kit.flareColor
-      if (c) u.flare.value.set(c[0], c[1], c[2], kit.flare)
-      else u.flare.value.w = 0
+      u.glow.value.set(s.heat, 0, 0, time % 600)
+      const c = fire.colours
+      u.flare.value.set(...c.body.map((v, k) => v + c.root[k] * 0.2), flare)
     }
-    const dispose = kit.dispose
     kit.dispose = () => {
       dispose()
+      fire.dispose()
       kits = kits.filter(k => k !== kit)
+      for (const [scene, sky] of skies)
+        if (!kits.some(k => scene === top(k.root))) {
+          sky.dispose()
+          skies.delete(scene)
+        }
     }
     byRoot.set(root, kit)
     kits.push(kit)
+    holes()
     return kit
   }
 

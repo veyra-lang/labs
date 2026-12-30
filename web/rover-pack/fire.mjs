@@ -3,7 +3,7 @@
 // from the side and from above, and no surface shows an edge.
 //
 // Lengths in the shader are in radii of the nozzle: z = 0 is its mouth.
-const PLAIN = { root: [0.16, 0.34, 1.5], body: [1, 0.33, 0.055], tip: [0.95, 0.12, 0.018] }
+const PLAIN = { root: [0.1, 0.26, 1.5], body: [1, 0.24, 0.018], tip: [0.85, 0.07, 0.006] }
 const linear = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
 const rgb = hex => {
   const n = parseInt(hex.slice(1), 16)
@@ -21,7 +21,7 @@ export function palette(colors) {
 const SHAPE = `
 uniform vec4 shape;  // length, how torn it is, where it starts, brightness
 uniform vec4 lean;   // where the tip goes: x, y; seconds; how wide it is
-float wide(float u) { return (0.86+0.62*smoothstep(0.0,0.4,u)*(1.0-0.72*smoothstep(0.42,1.0,u)))*lean.w; }
+float wide(float u) { return mix(0.8+0.22*smoothstep(0.0,0.18,u),0.3,smoothstep(0.16,0.95,u))*lean.w; }
 vec2 middle(float u) { return lean.xy*u*u; }
 `
 const VERTEX = `
@@ -30,9 +30,9 @@ varying vec3 at; varying vec3 eye; varying vec2 own;
 ${SHAPE}
 void main() {
   own = jet;
-  float long = shape.x*(0.8+0.2*jet.y);
+  float far = shape.x*(0.8+0.2*jet.y);
   float u = position.z;
-  vec3 p = vec3(position.xy*(wide(u)*1.55+0.35)+middle(u),u*long);
+  vec3 p = vec3(position.xy*(wide(u)*1.5+0.25+0.5*u)+middle(u),u*far);
   at = p;
   mat4 place = modelMatrix*instanceMatrix;
   eye = (inverse(place)*vec4(cameraPosition,1.0)).xyz;
@@ -40,19 +40,19 @@ void main() {
 }`
 const FRAGMENT = `
 varying vec3 at; varying vec3 eye; varying vec2 own;
-uniform sampler2D noise; uniform vec3 root; uniform vec3 body; uniform vec3 tip; uniform float inside;
+uniform sampler2D noise; uniform vec3 root; uniform vec3 body; uniform vec3 tip; uniform float inside; uniform float glass;
 ${SHAPE}
 void main() {
-  float long = shape.x*(0.8+0.2*own.y);
+  float far = shape.x*(0.8+0.2*own.y);
   vec3 way = normalize(at-eye);
   // Where the line of sight enters and leaves the volume.
   float a = inside>0.5 ? 0.0 : length(at-eye);
-  float b = a+long*1.5;
+  float b = a+far*1.5;
   float cut = 1e-5*(way.z<0.0 ? -1.0 : 1.0);
-  float z0 = -eye.z/(way.z+cut), z1 = (long-eye.z)/(way.z+cut);
+  float z0 = -eye.z/(way.z+cut), z1 = (far-eye.z)/(way.z+cut);
   a = max(a,min(z0,z1)); b = min(b,max(z0,z1));
   // A cylinder around the bent flame.
-  float reach = 2.1*lean.w+0.35;
+  float reach = 1.75*lean.w+0.35;
   vec2 bow = lean.xy*0.33;
   reach += length(lean.xy)*0.7;
   vec2 o = eye.xy-bow;
@@ -72,7 +72,7 @@ void main() {
   float clear = 1.0;
   for(int k=0;k<STEPS;k++) {
     vec3 p = eye+way*(a+(float(k)+jitter)*step1);
-    float u = clamp(p.z/long,0.0,1.0);
+    float u = clamp(p.z/far,0.0,1.0);
     vec2 q = p.xy-middle(u);
     // Gas that tears more and more on its way. It runs backwards with the jet.
     vec2 n1 = texture2D(noise,vec2(q.x*0.085+seed*0.13,p.z*0.030-time*2.3)).rg;
@@ -91,31 +91,33 @@ void main() {
     // Thin shell that burns blue right behind the lip.
     float shell = exp(-10.0*(r-0.8*lean.w)*(r-0.8*lean.w))*exp(-p.z*0.34);
     // Core with shock diamonds: the gas is squeezed again and again.
-    float beat = 2.05*(1.0-0.018*p.z);
-    float c = fract(p.z/beat+0.08)-0.5;
-    float knot = exp(-c*c*26.0)*exp(-p.z*0.115)*(1.0-0.7*torn);
-    float thin = (0.52-0.32*abs(c))*(1.0-0.6*u)*lean.w;
-    float core = exp(-r*r/(thin*thin)*1.4)*exp(-p.z*0.13);
-    float d = exp(-r*r/(0.17*lean.w*lean.w))*knot;
+    float beat = 2.7*(1.0-0.02*p.z);
+    float c = fract(p.z/beat+0.2)-0.5;
+    float knot = exp(-c*c*17.0)*exp(-p.z*0.2)*(1.0-0.7*torn);
+    float thin = (0.5-0.34*abs(c))*(1.0-0.55*u)*lean.w;
+    float core = exp(-r*r/(thin*thin)*1.4)*exp(-p.z*0.17);
+    float d = exp(-r*r/(0.13*lean.w*lean.w))*knot;
 
     vec3 hue = mix(mix(root,body,smoothstep(0.03,0.26,u+0.1*(bite-0.5))),tip,smoothstep(0.3,0.95,u));
-    vec3 glow = hue*(gas*(1.25-0.55*u)+0.10*shell);
-    glow += root*shell*0.55;
-    glow += mix(hue,vec3(1.0,0.9,0.82),0.45)*core*1.35;
-    glow += mix(root,vec3(1.0,0.97,0.95),0.72)*d*4.6;
+    vec3 glow = hue*gas*(0.95-0.45*u);
+    glow += root*shell*0.4;
+    glow += mix(hue,vec3(1.0,0.86,0.7),0.35)*core*1.1;
+    glow += mix(root,vec3(1.0,0.95,0.9),0.6)*d*3.4;
     float thick = (gas*0.42+core*0.5+d*1.1)*start*step1;
     light += clear*glow*start*step1*(0.85+0.3*bite);
     clear *= exp(-thick*0.55);
   }
-  light *= shape.w*flick*(0.72+0.28*own.y);
+  // Seen along its axis the gas hides itself.
+  light *= shape.w*flick*(0.72+0.28*own.y)/(1.0+max(0.0,b-a-2.0)*0.22);
   // Very bright gas turns pale, as on film, and keeps its colour elsewhere.
   float top = max(light.r,max(light.g,light.b));
-  light = mix(light,vec3(top),smoothstep(1.2,5.0,top)*0.62);
-  float cover = (1.0-clear)*min(1.0,shape.w)*0.85;
+  light = mix(light,vec3(top),smoothstep(1.6,6.0,top)*0.55);
+  float cover = (1.0-clear)*min(1.0,shape.w)*0.7;
   if(top<0.004) discard;
   gl_FragColor = vec4(light,cover);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  if(glass>0.5) gl_FragColor.a = max(gl_FragColor.a,max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b)));
 }`
 
 let sheet = null
@@ -168,7 +170,8 @@ function hull(T) {
       const a = (q * Math.PI * 2) / N
       at.push(Math.cos(a) * out, Math.sin(a) * out, z)
       const e = (q + 1) % N
-      if (k) index.push(k * N - N + q, k * N - N + e, k * N + e, k * N - N + q, k * N + e, k * N + q)
+      if (k)
+        index.push(k * N - N + q, k * N - N + e, k * N + e, k * N - N + q, k * N + e, k * N + q)
     }
   })
   const last = N * (rows.length - 1)
@@ -189,6 +192,8 @@ export function jets(T, Data, { steps = 14 } = {}) {
     tip: { value: new T.V3() },
     noise: { value: clouds(T, Data) },
     inside: { value: 0 },
+    // The garage draws on a clear canvas: light needs an alpha of its own there.
+    glass: { value: 0 },
   }
   const material = new T.Shader({
     vertexShader: VERTEX,
@@ -212,6 +217,7 @@ export function jets(T, Data, { steps = 14 } = {}) {
   mesh.renderOrder = 6
   mesh.visible = false
   mesh.count = 0
+  mesh.onBeforeRender = renderer => (uniforms.glass.value = +(renderer.getClearAlpha() < 1))
   const m = new T.Matrix()
   return {
     mesh,

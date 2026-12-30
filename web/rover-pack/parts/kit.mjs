@@ -3,6 +3,7 @@
 import { Forge } from './forge.mjs'
 import { COURIER, places } from './mounts.mjs'
 import { turbines } from './turbo.mjs'
+import { engines } from './engines.mjs'
 
 const clip = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const ease = (dt, rate) => 1 - Math.exp(-dt * rate)
@@ -13,6 +14,7 @@ export function models(build, detail, mounts = COURIER) {
   const body = new Forge(detail, p)
   const lid = new Forge(detail, p)
   if (build.turbine) turbines(body, build.turbine)
+  engines(body, lid, build)
   for (const f of [body, lid]) for (const hole of [...f.nozzles, ...f.pipes]) hole.lid = f === lid
   return {
     body,
@@ -219,6 +221,7 @@ export function kit3d(
     else lost.delete(name)
     paint(name, on)
   }
+  kit.gone = name => lost.has(name)
   kit.mend = () => {
     for (const name of [...lost]) kit.hide(name, false)
   }
