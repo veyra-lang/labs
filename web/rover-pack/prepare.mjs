@@ -19,7 +19,7 @@ export function prepare(T, renderer, scene, camera, direct, shapes = []) {
     range.count = Math.min(range.count, 3)
   }
   // What the shadow draws in place of the real thing.
-  for (const { shade } of shapes) few(shade?.drawRange)
+  for (const g of shapes) few(g.drawRange)
   scene.traverse(o => {
     // Another number of lights would ask for other shaders.
     if (o.isLight) return

@@ -274,47 +274,65 @@ test('rougher shapes: only during the pass, and never for a body that is cut ope
     g.setIndex([0, 1, 2])
     return g
   }
-  const names = {
-    body: 'Chassis, optics and cargo tub',
-    tire: 'Six independently driven tires',
-    leg: 'Independent dampers and drive arms',
+  const names = [
+    'Chassis, optics and cargo tub',
+    'Hinged cover and number plate',
+    'Six independently driven tires',
+    'Independent dampers and drive arms',
+    'Flexible mast',
+  ]
+  const one = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const rover = () => {
+    const parts = names.map(name => ({
+      name,
+      geometry: plate(),
+      castShadow: true,
+      visible: true,
+      count: 6,
+      instanceMatrix: { array: new Float32Array(Array(6).fill(one).flat()) },
+      position: { x: 0, y: 0, z: 0 },
+      quaternion: { x: 0, y: 0, z: 0 },
+    }))
+    return { parts, root: { getObjectByName: name => parts.find(p => p.name === name) } }
   }
-  const parts = Object.values(names).map(name => ({ name, geometry: plate(), castShadow: true }))
-  const [body, tire, leg] = parts
-  const fine = parts.map(p => p.geometry)
-  const root = {
-    position: { x: 0 },
-    getObjectByName: name => parts.find(p => p.name === name),
+  const [mine, rival] = [rover(), rover()]
+  const [body, lid, tires, legs, mast] = mine.parts
+  const shown = r => r.parts.map(p => p.geometry)
+  const dark = r => r.parts.map(p => p.castShadow)
+  const before = [shown(mine), shown(rival)]
+  const as = () => {
+    assert.deepEqual([shown(mine), shown(rival)], before)
+    assert.ok([...dark(mine), ...dark(rival)].every(Boolean))
   }
-  const eye = d => ({ position: { distanceToSquared: () => d * d } })
   const rough = coarse(T)
-  const low = { body: plate(), lid: null, tire: plate(), leg: plate() }
-  rough.rovers([{ root }], [{ loadout: {} }], 0, 0, () => low)
+  const low = { body: plate(), lid: plate(), tire: plate(), leg: plate() }
+  rough.rovers([mine, rival], [{ loadout: {} }, { loadout: {} }], 0, 0, () => low)
   rough.use('mirror')
-  assert.deepEqual(
-    parts.map(p => p.geometry),
-    [low.body, low.tire, low.leg],
-  )
+  assert.deepEqual(shown(mine), [low.body, low.lid, low.tire, low.leg, mast.geometry])
+  assert.deepEqual(shown(rival), before[1])
   rough.use(null)
-  assert.deepEqual(
-    parts.map(p => p.geometry),
-    fine,
-  )
-  rough.use('shade', eye(20))
-  assert.equal(leg.castShadow, false)
-  assert.notEqual(tire.geometry, fine[1])
+  as()
+  // Body, lid and six legs are one shape while the lid is shut.
+  rough.use('shade')
+  assert.equal(body.geometry.index.count, 3 * 8)
+  assert.deepEqual(dark(mine), [true, false, true, false, true])
+  assert.deepEqual(dark(rival), [true, false, true, false, false])
+  assert.notEqual(tires.geometry, before[0][2])
   rough.use(null)
-  assert.equal(leg.castShadow, true)
+  as()
+  lid.quaternion.x = 0.1
+  rough.use('shade')
+  assert.equal(body.geometry.index.count, 3 * 7)
+  assert.deepEqual(dark(mine), [true, true, true, false, true])
+  rough.use(null)
+  as()
   body.geometry.userData.open = true
-  rough.use('shade', eye(3))
-  assert.equal(body.geometry, fine[0])
-  assert.equal(leg.castShadow, true)
+  rough.use('shade')
+  assert.equal(body.geometry, before[0][0])
+  assert.ok(lid.castShadow && legs.castShadow)
   rough.clear()
-  assert.deepEqual(
-    parts.map(p => p.geometry),
-    fine,
-  )
-  assert.ok(low.body.gone && !fine[0].gone)
+  as()
+  assert.ok(low.body.gone && !before[0][0].gone)
 })
 
 test('far away: big pieces come first, and nothing is lost', () => {

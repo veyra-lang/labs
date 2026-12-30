@@ -127,9 +127,9 @@ const DOT = [0.9, 0.8, 0.6] // pieces smaller than this part of a dot are left o
 const SHADE = [0.06, 0.03, 0.03] // metres: smaller pieces throw no shadow
 const HALF = [9, 13, 20] // metres: from here on every second row of the road
 const QUARTER = [22, 32, 50]
-const STRETCH = [48, 30, 30] // metres of a bank in one mesh
-const CROWD = [0, 14, 24] // metres to the nearest of a group
-const TILE = 48 // metres of land in one mesh
+const STRETCH = [Infinity, 45, 40] // metres of a bank in one mesh; a phone takes no more calls
+const CROWD = [14, 20, 30] // metres to the nearest of a group
+const TILE = [Infinity, 80, 64] // metres of land in one mesh
 
 export function thin(T) {
   let things = [] // { box, range, ends, all, shade, mesh }
@@ -231,7 +231,14 @@ export function thin(T) {
     const across = acrossOf(mesh.geometry.index.array)
     if (!across) return
     const position = mesh.geometry.attributes.position.array
-    const many = mesh.geometry.index.array.length / (across * 6)
+    const { index } = mesh.geometry
+    const many = index.array.length / (across * 6)
+    if (STRETCH[level] === Infinity) {
+      // One mesh with fewer rows, the same for near and far.
+      const list = strip(index.array, across, rows(position, across, 0, many, 3, 0.005))
+      mesh.geometry.setIndex(new T.Attribute(index.array.constructor.from(list), 1))
+      return
+    }
     let long = 0
     for (let r = 0; r < many; r++) {
       const at = (r * (across + 1) + (across >> 1)) * 3
@@ -256,7 +263,8 @@ export function thin(T) {
     const tiles = new Map()
     for (let i = 0; i < index.length; i += 3) {
       const at = index[i] * 3
-      const key = Math.floor(position[at] / TILE) + ' ' + Math.floor(position[at + 2] / TILE)
+      const key =
+        Math.floor(position[at] / TILE[level]) + ' ' + Math.floor(position[at + 2] / TILE[level])
       if (!tiles.has(key)) tiles.set(key, [])
       tiles.get(key).push(index[i], index[i + 1], index[i + 2])
     }
@@ -290,7 +298,7 @@ export function thin(T) {
       for (const mesh of all)
         if (/^Rally (structure|detail|cable|scatter)/.test(mesh.name)) pieces(mesh)
         else if (mesh.name === 'Bank') bank(mesh)
-        else if (mesh.name === 'Island terrain') land(mesh)
+        else if (mesh.name === 'Island terrain' && TILE[level] < Infinity) land(mesh)
         else if (mesh.userData.low) crowds.push(mesh)
     },
     /** For each picture: `high` is the height of the picture in dots. */

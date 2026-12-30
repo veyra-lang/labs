@@ -7,11 +7,11 @@
 const BODY = 'Chassis, optics and cargo tub'
 const LID = 'Hinged cover and number plate'
 const WHEELS = 'Six independently driven tires'
+const MAST = 'Flexible mast'
 const LEGS = 'Independent dampers and drive arms'
 //             phone  laptop  best
 const LEAST = [0.03, 0.018, 0.012] // metres: pieces below this throw no shadow
 const SIDES = [16, 24, 32] // of a wheel in the shadow
-const FAR = 8 // metres from the camera: legs behind wheels throw no shadow
 
 /** The triangles of a mesh without its small pieces: points and index alone. */
 export function trim(position, index, least) {
@@ -77,11 +77,32 @@ export function drum(position, sides) {
   return { position: new Float32Array(points), index }
 }
 
+/** Points and triangles of several meshes in one. Each: { position, index, at }, `at` = 16 numbers or none. */
+export function join(list) {
+  const position = []
+  const index = []
+  for (const { position: p, index: faces, at } of list) {
+    const from = position.length / 3
+    for (let k = 0; k < p.length; k += 3) {
+      const [x, y, z] = [p[k], p[k + 1], p[k + 2]]
+      if (!at) position.push(x, y, z)
+      else
+        for (let c = 0; c < 3; c++)
+          position.push(at[c] * x + at[c + 4] * y + at[c + 8] * z + at[c + 12])
+    }
+    for (const v of faces) index.push(v + from)
+  }
+  return { position: new Float32Array(position), index }
+}
+
 /** Swaps the shapes for a pass and puts them back. */
 export function coarse(T) {
-  let list = [] // { mesh, shade, mirror, fine, legs }
-  let hidden = [] // mesh, was it visible
+  let hulls = [] // { body, lid, legs, mast, shut, bare, top }
+  let list = [] // { mesh, shade, mirror }
+  let hidden = [] // mesh, was it visible: not in the reflection
   const made = new Set()
+  const swapped = [] // mesh, its own geometry
+  const dark = [] // meshes that throw no shadow in this pass
   let pass = null
 
   function shape({ position, index }) {
@@ -91,37 +112,56 @@ export function coarse(T) {
     made.add(g)
     return g
   }
-  const points = g => g.attributes.position.array
-  const faces = g => g.index.array.subarray(0, Math.min(g.index.count, g.drawRange.count))
-  const lean = (g, least) => {
-    const t = trim(points(g), faces(g), least)
-    // Not worth a second buffer when nearly all of it stays.
-    return t.index.length < 0.85 * faces(g).length ? shape(t) : null
+  const swap = (mesh, geometry) => {
+    if (!geometry) return
+    swapped.push(mesh, mesh.geometry)
+    mesh.geometry = geometry
   }
+  const quiet = mesh => {
+    if (!mesh?.castShadow) return
+    dark.push(mesh)
+    mesh.castShadow = false
+  }
+  // The lid lies on the body: its shadow is a part of that of the body.
+  const closed = ({ visible, position: p, quaternion: q }) =>
+    visible &&
+    Math.abs(p.x) + Math.abs(p.y) + Math.abs(p.z) < 0.002 &&
+    Math.abs(q.x) + Math.abs(q.y) + Math.abs(q.z) < 0.002
 
   return {
     /** Rovers of a race. `low(loadout)` gives { body, lid, tire, leg } with the fewest details. */
     rovers(models, players, me, quality, low) {
       models.forEach((model, i) => {
         const find = name => model.root.getObjectByName(name)
+        const [body, lid, tires, legs] = [BODY, LID, WHEELS, LEGS].map(find)
+        if (!body || !lid || !tires || !legs) return
         const own = i === me ? low(players[i].loadout) : {}
         for (const g of Object.values(own)) if (g) made.add(g)
-        for (const [name, key] of [
-          [BODY, 'body'],
-          [LID, 'lid'],
-          [WHEELS, 'tire'],
-          [LEGS, 'leg'],
-        ]) {
-          const mesh = find(name)
-          if (!mesh?.geometry.index) continue
-          const from = own[key] ?? mesh.geometry
-          const shade =
-            key === 'tire'
-              ? shape(drum(points(from), SIDES[quality]))
-              : (lean(from, LEAST[quality]) ?? own[key] ?? null)
-          const root = key === 'leg' ? model.root : null
-          list.push({ mesh, shade, mirror: own[key] ?? null, fine: null, legs: root })
+        const cut = (mesh, simple) => {
+          const g = simple ?? mesh.geometry
+          const faces = g.index.array.subarray(0, Math.min(g.index.count, g.drawRange.count))
+          return trim(g.attributes.position.array, faces, LEAST[quality])
         }
+        const [hull, top, leg] = [cut(body, own.body), cut(lid, own.lid), cut(legs, own.leg)]
+        // The legs stand still in the shadow, behind the wheels.
+        const under = Array.from({ length: legs.count }, (_, k) => ({
+          ...leg,
+          at: legs.instanceMatrix.array.subarray(k * 16, k * 16 + 16),
+        }))
+        hulls.push({
+          body,
+          lid,
+          legs,
+          mast: i === me ? null : find(MAST),
+          shut: shape(join([hull, top, ...under])),
+          bare: shape(join([hull, ...under])),
+          top: shape(top),
+        })
+        const wheel = (own.tire ?? tires.geometry).attributes.position.array
+        list.push({ mesh: tires, shade: shape(drum(wheel, SIDES[quality])), mirror: own.tire })
+        list.push({ mesh: body, mirror: own.body })
+        list.push({ mesh: lid, mirror: own.lid })
+        list.push({ mesh: legs, mirror: own.leg })
       })
     },
     /** People, and the lumps of snow and mud on the wheels, which the reflection leaves out. */
@@ -129,47 +169,57 @@ export function coarse(T) {
       root.traverse(mesh => {
         const { low } = mesh.userData
         if (low) made.add(low)
-        if (low) list.push({ mesh, shade: null, mirror: low, fine: null, legs: null })
+        if (low) list.push({ mesh, mirror: low })
         if (/^Packed tread/.test(mesh.name)) hidden.push(mesh, true)
       })
     },
     /** 'shade' or 'mirror' before the pass, null after it. */
-    use(next, camera) {
+    use(next) {
       if (next === pass) return
+      while (swapped.length) {
+        const own = swapped.pop()
+        swapped.pop().geometry = own
+      }
+      while (dark.length) dark.pop().castShadow = true
       if (pass === 'mirror')
         for (let i = 0; i < hidden.length; i += 2) hidden[i].visible = hidden[i + 1]
+      pass = next
       if (next === 'mirror')
         for (let i = 0; i < hidden.length; i += 2) {
           hidden[i + 1] = hidden[i].visible
           hidden[i].visible = false
         }
-      if (pass)
-        for (const one of list) {
-          if (one.fine) one.mesh.geometry = one.fine
-          one.fine = null
-          if (one.legs) one.mesh.castShadow = true
-        }
-      pass = next
       if (!next) return
-      for (const one of list) {
-        const { mesh, legs } = one
-        if (legs && next === 'shade' && camera)
-          mesh.castShadow = camera.position.distanceToSquared(legs.position) < FAR * FAR
+      for (let i = 0; i < list.length; i++) {
+        const one = list[i]
         // A body with a piece cut out of it shows the hole.
-        if (!one[next] || mesh.geometry.userData.open) continue
-        one.fine = mesh.geometry
-        mesh.geometry = one[next]
+        if (!one.mesh.geometry.userData.open) swap(one.mesh, one[next])
+      }
+      if (next !== 'shade') return
+      for (let i = 0; i < hulls.length; i++) {
+        const { body, lid, legs, mast, shut, bare, top } = hulls[i]
+        quiet(mast)
+        if (body.geometry.userData.open) continue
+        quiet(legs)
+        if (closed(lid)) {
+          swap(body, shut)
+          quiet(lid)
+        } else {
+          swap(body, bare)
+          swap(lid, top)
+        }
       }
     },
     /** All shapes that are drawn in place of others. */
     get shapes() {
-      return list
+      return made
     },
     clear() {
       this.use(null)
       for (const g of made) g.dispose()
       made.clear()
       list = []
+      hulls = []
       hidden = []
     },
   }

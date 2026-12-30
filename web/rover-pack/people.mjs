@@ -38,9 +38,12 @@ export const POSE = { calm: 0, pockets: 1, film: 2, cup: 3, folded: 4, clap: 5, 
  */
 function rings(m, sides, rows, part, bone, { square = 2, shade = 1, form = null } = {}) {
   m.part++
-  const last = rows.length - 1
+  // Far away every second ring will do.
+  const some = rows.map((_, k) => k).filter(k => !m.far || k % 2 === 0 || k === rows.length - 1)
+  const last = some.length - 1
+  if (m.far) sides = Math.max(4, Math.round(sides * 0.7))
   m.sheet(sides, last, (u, v) => {
-    const k = Math.round(v * last)
+    const k = some[Math.round(v * last)]
     const [y, w, d, x = 0, z = 0] = rows[k]
     const a = -u * TAU
     const s = Math.sin(a)
@@ -68,9 +71,11 @@ function brick(m, [x, y, z], [w, h, d], part, bone, tip = 0) {
   face((u, v) => [u, -0.5, v])
 }
 
-/** A person 1.76 m high who looks along +z. `level` 0 to 2: how round. */
+/** A person 1.76 m high who looks along +z. `level` 0 to 2: how round. Far away: -1. */
 export function personShape(T, level = 2) {
   const m = new Mold(T)
+  m.far = level < 0
+  if (m.far) level = 0
   const n = many => Math.max(5, Math.round(many * [0.55, 0.75, 1][level]))
   for (const s of [-1, 1]) {
     const q = s > 0 ? 0 : 1

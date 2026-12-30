@@ -80,7 +80,7 @@ export function perf(host, pack) {
     map.render = (lights, scene, camera) => {
       // The reflection keeps the shadow of the picture before it.
       if (!map.autoUpdate && !map.needsUpdate) return
-      rough.use('shade', camera)
+      rough.use('shade')
       try {
         draw.call(map, lights, scene, camera)
       } finally {

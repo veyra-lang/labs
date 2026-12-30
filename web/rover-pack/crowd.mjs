@@ -389,7 +389,7 @@ export function crowd(T, W, n, { dark = false } = {}) {
   }
   if (people.length) {
     const shape = personShape(T, quality)
-    const simple = quality ? personShape(T, 0) : null
+    const simple = personShape(T, -1)
     const cloth = { code: CLOTH, call: 'dress(vAt,vWho,vCloth,vTrim,.5*length(fwidth(vAt)))' }
     const material = lambert(W, 'rally-person', PERSON, 'person', uniforms, own, cloth)
     for (let q = 0; q < 4; q++) {
