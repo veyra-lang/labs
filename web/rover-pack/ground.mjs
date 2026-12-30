@@ -1,7 +1,10 @@
 // Surfaces, tracks of wheels, spray, confetti.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { MUDS, SOILS, paving } from './paving.mjs'
+import { confetti } from './paper.mjs'
 import { prints } from './prints.mjs'
+import { RAISE, bank, winter } from './snow.mjs'
+import { bedOf, snowField, snowy, thawOf } from './snowfield.mjs'
 import { spray } from './spray.mjs'
 import { treadLog } from './treads.mjs'
 
@@ -32,6 +35,52 @@ export function ground(host, pack) {
     }
     return all
   }
+  // ---- snow ----
+  const fields = new WeakMap()
+  /** How deep the snow lies on a circuit, or null. */
+  function snowOf(track) {
+    if (!fields.has(track)) fields.set(track, snowy(track) ? snowField(track) : null)
+    return fields.get(track)
+  }
+  function snowUniforms(stage) {
+    const { track, roadUniforms, maps: all } = stage
+    const field = snowOf(track)
+    if (!field) return
+    const picture = new T.Data(field.data, field.cols, field.rows, 1023, 1009)
+    picture.magFilter = picture.minFilter = 1006
+    picture.wrapT = 1000
+    picture.needsUpdate = true
+    all.snowDepth = picture
+    roadUniforms.snowDepth = { value: picture }
+    roadUniforms.snowLength = { value: track.length }
+    roadUniforms.snowBed = { value: bedOf(track) }
+    roadUniforms.snowThaw = { value: field.thaw }
+    roadUniforms.snowFresh = { value: 0 }
+    roadUniforms.snowSheet = roadUniforms.soilA
+  }
+  pack.bank = (stage, grid, side, land, colour) =>
+    bank(T, stage, grid, side, land, colour, snowOf(stage.track))
+  /** The parts of the two big shaders: the road, and everything that is built. */
+  pack.shader = (stage, shader, road) => {
+    if (road) {
+      if (snowOf(stage.track)) {
+        shader.vertexShader =
+          RAISE.pars +
+          shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>' + RAISE.body,
+          )
+      }
+      return { more: '', ...pack.paving(stage) }
+    }
+    if (!stage.style.snow) return { pars: '', more: '', light: '' }
+    shader.uniforms.snowSheet = stage.roadUniforms.soilA
+    shader.uniforms.solar = stage.roadUniforms.solar
+    shader.uniforms.snowThaw = { value: thawOf(stage.track) }
+    return winter(stage.quality)
+  }
+  pack.shaderKind = (stage, road) =>
+    `${stage.quality}${(road ? snowOf(stage.track) : stage.style.snow) ? '-snow' : ''}`
   /** Load the pictures of the soft ground that a circuit has. */
   function soil(stage) {
     const { track, roadUniforms, maps: all, pending, quality } = stage
@@ -73,7 +122,8 @@ export function ground(host, pack) {
       all[slot] = texture
       roadUniforms[slot] = { value: texture }
     }
-    if (on.has(4) || on.has(5)) load('soilA', on.has(5) ? 'snow' : 'mud')
+    const cold = on.has(5) || stage.style?.snow
+    if (on.has(4) || cold) load('soilA', cold ? 'snow' : 'mud')
     else flat('soilA')
     if (on.has(3) || on.has(6)) load('soilB', on.has(6) ? 'ice' : 'sand')
     else flat('soilB')
@@ -85,6 +135,7 @@ export function ground(host, pack) {
     maps = made
     site = stage
     soil(stage)
+    snowUniforms(stage)
     stage.resetTreads = () => made.reset()
     stage.recordTreads = (cars, time) => {
       const now = host.race()
@@ -94,6 +145,9 @@ export function ground(host, pack) {
     }
   }
   // ---- what the wheels throw up ----
+  const tint = (c, k) => [c.r * k, c.g * k, c.b * k]
+  let glow = null // sky and sun of the stage
+  let dust = null
   /** The clouds that the road shader uses too, small, for the puddles. */
   let clouds = null
   function cloudAt(x, z, channel) {
@@ -124,7 +178,8 @@ export function ground(host, pack) {
     return -high + 10 * (site?.roadUniforms.aspect?.value.x ?? 0)
   }
   pack.spray = (scene, quality, camera) => {
-    const { track, maps: all, sunDir, sun, hemi } = site
+    const { track, maps: all, sun, hemi } = site
+    const { sunDir } = site.style
     const soft = SOILS[track.region] ?? SOILS[0]
     const mud = MUDS[track.region] ?? MUDS[0]
     const water = [0.3, 0.36, 0.4]
@@ -144,17 +199,65 @@ export function ground(host, pack) {
       dust: half(soft, [1, 1, 1], 0.12),
       smoke: [0.62, 0.62, 0.63],
     }
-    const tint = (c, k) => [c.r * k, c.g * k, c.b * k]
-    return spray(T, scene, quality, camera, {
-      cloud: all.noise,
-      sun: sunDir,
+    glow = {
       sky: tint(hemi.color, hemi.intensity * 0.42),
       light: tint(sun.color, sun.intensity * 0.3),
+    }
+    dust = spray(T, scene, quality, camera, {
+      cloud: all.noise,
+      sun: sunDir,
+      ...glow,
       paints,
       wet: puddle,
+      deep(car, w) {
+        const field = snowOf(track)
+        if (!field) return 0.04
+        const turn = car.yaw - track.sample(car.s).yaw
+        const x = w % 2 ? 0.235 : -0.235
+        const z = (1 - (w >> 1)) * 0.286
+        return field.at(
+          car.s + z * Math.cos(turn) - x * Math.sin(turn),
+          car.d + x * Math.cos(turn) + z * Math.sin(turn),
+        )
+      },
     })
+    return dust
   }
-  pack.paving = stage => paving(stage.quality)
+
+  // ---- paper at the finish ----
+  /** How high the ground beside the road lies above its edge. */
+  const VERGE = { snow: 0.2, planter: 0.25, glass: 0.25, wall: 0.4, dock: 0.34, quay: -1, rail: -1 }
+  let paper = null
+  const { mount, unmount, resetStage, effects } = pack
+  pack.mount = stage => {
+    mount(stage)
+    paper?.dispose()
+    // The first line of a circuit is the last one of a race.
+    paper = confetti(T, site, {
+      ...glow,
+      rgb: text => {
+        const c = new T.Color(text)
+        return [c.r, c.g, c.b]
+      },
+      puff: (from, aim) => dust?.gas(from, aim),
+      height: (x, z, s, d, at) => at.y + (VERGE[site.verge(s, Math.sign(d))] ?? 0),
+    })
+    if (stage.fx) stage.fx.confetti = () => {}
+  }
+  pack.unmount = () => {
+    paper?.dispose()
+    paper = null
+    unmount()
+  }
+  pack.resetStage = () => {
+    paper?.reset()
+    resetStage()
+  }
+  pack.effects = (cars, index, time, dt) => {
+    effects(cars, index, time, dt)
+    paper?.update(cars, index, time, dt)
+  }
+  pack.paving = stage => paving(stage.quality, !!snowOf(stage.track))
   const eye = pack.eye
   pack.eye = (camera, cars, index, ...rest) => {
     me = index
@@ -162,6 +265,8 @@ export function ground(host, pack) {
   }
 
   pack.ground = {
+    /** Metres of snow on the road at a place of the shown circuit. */
+    snow: (s, d) => (site && snowOf(site.track)?.at(s, d)) || 0,
     get maps() {
       return maps
     },

@@ -52,7 +52,7 @@ export function fall(y, vy, k, floor, slope = 0) {
  * [kind, how many, smallest, largest, colour]. Colours: ground, water, dirty
  * water, smoke, dust.
  */
-export function mix(surface, d, { mud = 0, snow = 0, rubber = 0, depth = 0 }) {
+export function mix(surface, d, { mud = 0, snow = 0, rubber = 0, depth = 0, deep = 0.04 }) {
   const out = []
   const v = Math.abs(d.along) + Math.abs(d.across)
   const w = d.work
@@ -65,8 +65,16 @@ export function mix(surface, d, { mud = 0, snow = 0, rubber = 0, depth = 0 }) {
     out.push([DROP, 9 * w, 0.003, 0.007, 'dirty'])
     if (depth > 0) out.push([DROP, clamp(depth / 9) * v * v * 2.4, 0.004, 0.01, 'dirty'])
   } else if (surface === SNOW) {
-    out.push([CLOD, 17 * w, 0.003, 0.011, 'ground'])
-    out.push([PUFF, 1.5 * w + 3 * d.slide, 0.05, 0.17, 'ground'])
+    // The deeper the snow, the more of it a wheel has to move away.
+    const more = 0.35 + 16 * deep
+    out.push([CLOD, 15 * w * more, 0.003, 0.009 + 0.07 * deep, 'ground'])
+    out.push([
+      PUFF,
+      (0.9 * w + 3 * d.slide + (v * Math.max(0, deep - 0.03)) / 0.02) * more,
+      0.05,
+      0.13 + deep,
+      'ground',
+    ])
   } else if (surface === ICE) {
     // Only a sliding tire scrapes ice.
     out.push([CLOD, 24 * d.slide, 0.0015, 0.0045, 'ground'])
@@ -176,7 +184,13 @@ void main(){
  * `wet(x, z)` tells the depth of a puddle in millimetres, `splash` is called
  * when a wheel runs into one.
  */
-export function spray(T, scene, quality, camera, { cloud, sun, sky, light, paints, wet, splash }) {
+export function spray(
+  T,
+  scene,
+  quality,
+  camera,
+  { cloud, sun, sky, light, paints, wet, deep, splash },
+) {
   const size = POOL[quality]
   const share = SHARE[quality]
   const shape = new T.Geometry()
@@ -341,6 +355,16 @@ export function spray(T, scene, quality, camera, { cloud, sun, sky, light, paint
   return {
     mesh,
     reset,
+    /** The gas of a shot, from a point along a direction. */
+    gas(from, aim) {
+      for (let k = 0; k < 9; k++) {
+        const v = 1.2 + 5 * random()
+        const side = () => (random() - 0.5) * 0.9
+        const [vx, vy, vz] = aim.map(a => a * v + side())
+        put(...from, vx, vy, vz, PUFF, 0.05 + 0.05 * random(), paints.smoke, 0.26, -1e3, 0, 0)
+      }
+      send()
+    },
     get count() {
       let n = 0
       for (let k = 0; k < size; k++) if (now.value - born[k * 4 + 3] < fling[k * 4 + 3]) n++
@@ -386,12 +410,14 @@ export function spray(T, scene, quality, camera, { cloud, sun, sky, light, paint
           const depth = wheel.surface === MUD && wet ? wet(x, z) : 0
           const hit = air[n] > 0.07 ? Math.min(1.6, air[n] * 5) : 0
           air[n] = 0
+          const snow = wheel.surface === SNOW && deep ? deep(car, w) : 0.04
           const rubber = burnt(speed, roll, skew, wheel.load, wheel.surface)
           const entries = mix(wheel.surface, d, {
             mud: wheel.mud || 0,
             snow: wheel.snow || 0,
             rubber,
             depth,
+            deep: snow,
           })
           // Into a puddle: the faster, the larger the crown of water.
           if (depth > 0.6 && under[n] <= 0 && speed > 0.8) {
