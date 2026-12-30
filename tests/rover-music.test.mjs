@@ -59,7 +59,9 @@ for (const song of songs) {
             all++
             const own = c.tones.includes((c.root + above) % 12) || (c.root + above) % 12 === c.bass
             // The fifth, a ninth, a sixth, or an eleventh over a minor chord may rest too.
-            if (!own && ![2, 5, 7, 9].includes(above)) bad++
+            // A bare fifth leaves the third to the tune.
+            const free = c.tones.length === 2 ? [2, 3, 4, 5, 7, 9] : [2, 5, 7, 9]
+            if (!own && !free.includes(above)) bad++
           }
         })
       }
