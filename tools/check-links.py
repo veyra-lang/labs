@@ -10,6 +10,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 web = "https://veyra-lang.github.io/veyra/"
 repo = "https://github.com/veyra-lang/labs/"
 language = "https://github.com/veyra-lang/veyra/"
+release_notes = f"releases/{json.loads(Path('package.json').read_text())['version']}.md"
 root = Path("docs").resolve()
 native = set(json.loads(Path("language.lock.json").read_text())["files"])
 native.update(("compiler", "compiler/engine", "LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "Makefile", "docs", "examples", "tests", "tests/atlas",
@@ -141,6 +142,10 @@ for source, targets in sorted(links.items()):
                 issues.add(f"{source} escapes project path: {path}")
                 continue
             path = path[7:]
+            # Rover Rally is built outside this repository and published beside the site.
+            if path in ("rover/", "rover/index.html"):
+                count += 1
+                continue
             full = root / path
             if full.is_dir():
                 full = full / "index.html"
@@ -197,7 +202,7 @@ for source, targets in sorted(links.items()):
             count += 1
         elif target.startswith(language + "blob/main/") or target.startswith(language + "tree/main/"):
             name = path.split("/main/", 1)[1].rstrip("/")
-            if name not in native:
+            if name not in native and name != release_notes:
                 issues.add(f"{source} unknown language resource {name}")
             count += 1
         elif uri.scheme != "https":
