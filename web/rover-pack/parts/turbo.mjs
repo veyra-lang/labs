@@ -1,9 +1,8 @@
 // Turbines, fuel and air: what makes the fire.
 import {
-  ALLOY,
   BLACK,
   BRAID,
-  CAST,
+  BURNT,
   CHROME,
   DARK,
   GOLD,
@@ -12,14 +11,16 @@ import {
   STEEL,
   bell,
   glowing,
-  temper,
 } from './metal.mjs'
 import { stuff } from './forge.mjs'
 
 const BACK = Math.PI / 2
+// Rings and cans behind the mouth; the mouth itself is rounder.
+const SIDES = 28
 
 // The wheel that spins behind the flame.
-function wheel(f, y, r, n, s = STEEL) {
+const BLADE = stuff('#3b3b3f', 0.42, 0.75)
+function wheel(f, y, r, n, s = BLADE) {
   f.lathe(
     [
       [y - 0.012, r * 1.02],
@@ -39,7 +40,7 @@ function wheel(f, y, r, n, s = STEEL) {
           [0.016, r * 0.2],
           [0.024, r * 0.05],
         ],
-        glowing(temper(0.4), 0.7),
+        glowing(BURNT, 0.4),
         12,
       )
       // One dark mark on the nose, so that the eye can see it turn.
@@ -49,9 +50,10 @@ function wheel(f, y, r, n, s = STEEL) {
 }
 
 /** A can with ribs, bolts and a throat: the body of a turbine along +y. */
-function can(f, r, long, { shell = CAST, ribs = 3 } = {}) {
-  f.drum(0.004, r * 1.14, 0.008, IRON, 24, 0.002)
-  f.bolts(0.008, r * 1.06, 8, 0.0042, STEEL)
+function can(f, r, long, { shell = BURNT, ribs = 3, crowd = false } = {}) {
+  f.drum(0.004, r * 1.14, 0.008, IRON, SIDES, 0.002)
+  // Between four of them nobody sees the bolts.
+  if (!crowd) f.bolts(0.008, r * 1.06, 8, 0.0042, STEEL)
   f.lathe(
     [
       [0.006, r * 0.97],
@@ -61,7 +63,7 @@ function can(f, r, long, { shell = CAST, ribs = 3 } = {}) {
       [long * 1.02, r * 0.66],
     ],
     shell,
-    24,
+    SIDES,
     { open: true },
   )
   for (let k = 0; k < ribs; k++)
@@ -70,7 +72,7 @@ function can(f, r, long, { shell = CAST, ribs = 3 } = {}) {
       r * 1.045,
       long * 0.05,
       STEEL,
-      24,
+      SIDES,
       0.0012,
     )
 }
@@ -94,8 +96,8 @@ function snail(f, side, r) {
     [0.8, -0.012],
   ])
     points.push([end[0] + Math.cos(a) * side * r * q, y, end[2] - Math.sin(a) * side * r * q])
-  f.tube(points, t => r * (0.2 + 0.3 * Math.min(1, t * 1.1)), ALLOY, 11)
-  f.drum(0.004, r * 1.1, 0.009, IRON, 24, 0.002)
+  f.tube(points, t => r * (0.2 + 0.3 * Math.min(1, t * 1.1)), BURNT, 11)
+  f.drum(0.004, r * 1.1, 0.009, IRON, SIDES, 0.002)
   f.lathe(
     [
       [0.004, r * 0.98],
@@ -103,11 +105,11 @@ function snail(f, side, r) {
       [0.058, r * 0.84],
       [0.062, r * 0.7],
     ],
-    CAST,
-    24,
+    BURNT,
+    SIDES,
     { open: true },
   )
-  f.drum(0.053, r * 0.99, 0.007, STEEL, 24, 0.0015)
+  f.drum(0.053, r * 0.99, 0.007, STEEL, SIDES, 0.0015)
   f.bolts(0.056, r * 0.9, 7, 0.0038, GOLD)
 }
 
@@ -116,11 +118,11 @@ function turbine(
   f,
   x,
   y,
-  { r, long, lip, throat = r * 0.62, reach, kind = 'can', ring, power = 1 },
+  { r, long, lip, throat = r * 0.62, reach, kind = 'can', ring, crowd, power = 1 },
 ) {
   f.at(x, y, 0, BACK, 0, 0, () => {
     if (kind === 'snail') snail(f, x > 0.001 ? -1 : 1, r)
-    else can(f, r, long)
+    else can(f, r, long, crowd ? { crowd, ribs: 1 } : {})
     const bellLong = reach - long * 0.9
     f.at(0, long * 0.9, 0, 0, 0, 0, () => {
       bell(f, { throat, lip, long: bellLong, from: 0.1 })
@@ -165,7 +167,7 @@ function podAt(f, side) {
     f.box(side * -0.012, 0, 0, 0.008, 0.05, 0.13, IRON, 0.003)
   })
   f.at(x, y, z, BACK, 0, 0, () => {
-    const turn = (rows, s, sides = 26) => f.lathe(rows, s, sides, { open: true })
+    const turn = (rows, s, sides = SIDES) => f.lathe(rows, s, sides, { open: true })
     turn(
       [
         [0.014, r * 0.76],
@@ -186,7 +188,7 @@ function podAt(f, side) {
       ],
       shell,
     )
-    f.drum(0.108, r * 1.15, 0.006, GOLD, 26, 0.001)
+    f.drum(0.108, r * 1.15, 0.006, GOLD, SIDES, 0.001)
     turn(
       [
         [0.05, r * 0.72],
@@ -366,6 +368,7 @@ function tail(f, level) {
           throat: big ? 0.043 : 0.037,
           reach: big ? 0.19 : 0.142,
           ring: big,
+          crowd: true,
         }),
       ),
     )

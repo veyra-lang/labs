@@ -602,7 +602,7 @@ export function menus(host, pack) {
     const code =
       mode === 'code' && !seeking ? (new URLSearchParams(location.search).get('room') ?? '') : ''
     seeking = null
-    host.menu(page.online({ link: net.link }), 'online', shotOf(40))
+    host.menu(page.online({ link: net.link, first: net.first }), 'online', shotOf(40))
     if (code) $('#ticket').value = code.toUpperCase()
     if (net.can('friends'))
       net.ask('friends', []).then(friends => {

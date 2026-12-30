@@ -17,8 +17,9 @@ const HZ = 120
 const DT = 1 / HZ
 const FALL = 84 // ticks in the water before a rover is put back
 // fallen since (ticks), element, number of falls, water at the wheels; of the driver: ticks
-// of backing off that are left, number of tries at one place, the place
-const FIELDS = 7
+// of backing off that are left, number of tries at one place, the place, ticks until it may
+// back off from a wall again
+const FIELDS = 8
 const SOLIDS = 48
 const ROUND = 0.27 // a rover is two circles ...
 const HALF = 0.13 // ... this far before and behind its middle

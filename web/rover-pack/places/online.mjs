@@ -15,6 +15,11 @@ export const places = [
     'ei("call-sign")?.value?.trim()||we.name||"Racer"',
   ],
   ['the code of an invitation', '(ei("ticket")?.value||"")', '(ei("ticket")?.value||Ai.code||"")'],
+  [
+    'the rule of a new room',
+    'r.create({track:o,laps:a,skill:c,fill:l,equal:h})',
+    'r.create({track:o,laps:a,skill:c,fill:l,equal:h,rule:Ai.rule})',
+  ],
 ]
 
 // More parts of the game for the pack, as text of an object: 'name:part,'.

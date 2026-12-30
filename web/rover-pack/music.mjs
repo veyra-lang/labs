@@ -9,6 +9,11 @@ import { workshop } from './music/workshop.mjs'
 const EVERY = 45 // milliseconds between two looks at the race
 const STAY = 1.4 // seconds that another island must stay chosen before the menu changes its song
 
+/** A phone, or a computer with few cores. */
+const small = () =>
+  !!globalThis.matchMedia?.('(pointer: coarse)').matches ||
+  (globalThis.navigator?.hardwareConcurrency ?? 8) <= 4
+
 export function music(host, pack) {
   let stage = null
   let timer = 0
@@ -81,7 +86,7 @@ export function music(host, pack) {
       stage?.stop()
       clearInterval(early)
       stage = Object.assign(
-        live(context, pack.sound?.master?.(context) ?? context.destination, studio.load),
+        live(context, pack.sound?.master?.(context) ?? context.destination, studio.load, small()),
         { context },
       )
       clearInterval(timer)

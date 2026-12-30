@@ -168,12 +168,12 @@ export function trumpet(f, h, r, s = BRASS) {
 function mouth(f, r, s = CHROME) {
   f.lathe(
     [
-      [-0.03, r * 1.02],
+      ...(f.detail ? [[-0.03, r * 1.02]] : []),
       [-0.028, r * 1.16],
       [0, r * 1.18],
-      [0.0015, r * 1.08],
+      ...(f.detail ? [[0.0015, r * 1.08]] : []),
       [0, r * 0.9],
-      [-0.012, r * 0.86],
+      ...(f.detail ? [[-0.012, r * 0.86]] : []),
     ],
     s,
     14,

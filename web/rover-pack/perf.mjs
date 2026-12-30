@@ -87,6 +87,7 @@ export function perf(host, pack) {
     variant: variants(),
     prepare(renderer, scene, camera, quality) {
       ahead.length = 0
+      pack.parts?.ready(scene, quality)
       prepare(host.T, renderer, scene, camera, direct(quality))
     },
     direct,

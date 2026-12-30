@@ -355,6 +355,7 @@ fn walls(c: int) {
 
 // A rover is a box with round edges: 16 balls against the box of the other.
 const RR = .11
+const ROUND = 1.7 // how round a nose is for a thin post
 // Where ball `i` sits.
 fn ball(c: int, i: int) -> V3 {
     let x = shape[c].wide - RR
@@ -513,5 +514,48 @@ fn things(c: int) {
             touch(c, -1, 4, more(r, n, -RR), n, min(deep, .25), .2, .2,
                 V3(x: solid[i].vx, y: 0.0, z: solid[i].vz))
         }
+        edges(c, i, x, z, cs, sn)
+    }
+}
+
+// The balls of a rover sit at its sides: a thin post fits between them. So the
+// four upright edges of box `i` are tested against the box of the rover, too.
+// `x`, `z`: from the middle of the box to the rover.
+fn edges(c: int, i: int, x: real, z: real, cs: real, sn: real) {
+    let a = right(c)
+    let u = over(c)
+    let b = back(c)
+    let mid = u.y * ((shape[c].low + shape[c].high) * .5 - shape[c].heavy)
+    let y = clamp(mid, solid[i].y0 - centre(c).y, solid[i].y1 - centre(c).y)
+    for k in 0..4 {
+        let hx = (k & 1) == 0 ? -solid[i].hx : solid[i].hx
+        let hz = (k & 2) == 0 ? -solid[i].hz : solid[i].hz
+        let r = V3(x: hx * cs - hz * sn - x, y: y, z: hx * sn + hz * cs - z)
+        let px = inner(r, a)
+        let py = inner(r, u) + shape[c].heavy
+        let pz = inner(r, b)
+        let sx = shape[c].wide - abs(px)
+        let sz = shape[c].long - abs(pz)
+        if sx <= 0.0 || sz <= 0.0 || py <= shape[c].low || py >= shape[c].high {
+            continue
+        }
+        // From below: the balls and the wheels take that.
+        if py - shape[c].low < min(sx, sz) {
+            continue
+        }
+        // Out of the nearer side. The nose is a little round: the further from its
+        // middle, the more a post pushes it aside.
+        var n = V3(x: 0.0, y: 0.0, z: 0.0)
+        if sz < sx {
+            n = add(scale(b, -sign(pz)), scale(a, -ROUND * px / shape[c].wide))
+        } else {
+            n = add(scale(a, -sign(px)), scale(b, -.3 * pz / shape[c].long))
+        }
+        n.y = 0.0
+        if inner(n, n) < .1 {
+            continue
+        }
+        touch(c, -1, 4, r, unit(n), min(min(sx, sz), .25), .12, .1,
+            V3(x: solid[i].vx, y: 0.0, z: solid[i].vz))
     }
 }

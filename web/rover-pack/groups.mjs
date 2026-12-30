@@ -167,8 +167,8 @@ export function fill(track, own) {
   const room = (kind, turn, scale) => {
     const [w, l] = KINDS[kind].foot
     const c = Math.abs(cos(turn))
-    const n = Math.abs(sin(turn))
-    return [(c * w + n * l) * scale, (n * w + c * l) * scale]
+    const e = Math.abs(sin(turn))
+    return [(c * w + e * l) * scale, (e * w + c * l) * scale]
   }
 
   /** May something stand here? `x`, `z`: half of its room across and along. */
@@ -281,7 +281,7 @@ export function fill(track, own) {
     if (!top) continue
     last = i * step
     const inside = nodes[i].curve > 0 ? 1 : -1
-    spots.push({ s: last + 2.6, side: -inside, bend: inside, apex: last, sharp: c })
+    spots.push({ s: last + 2.6, side: -inside, bend: inside, apex: last })
   }
   for (const l of shapes) {
     if (JUMPS.has(l.type)) {
@@ -327,15 +327,11 @@ export function fill(track, own) {
       const sets = p.bend ? outside : along
       done = group(sets[turnOf++ % sets.length], p.s, p.side)
       if (p.bend) {
-        // The tightest line costs a light thing, and arrows show a sharp bend.
+        // The tightest line costs a light thing.
         const w = safe.d[Math.floor(around(p.apex, length) / safe.step) % safe.count]
         const off = Math.max(0.1, node(p.apex).width - Math.abs(w) - HALF - LIGHT - 0.55)
         if (w * p.bend > 0)
           done += put(light[Math.floor(roll() * light.length)], p.apex + 0.8, p.bend, off) ? 1 : 0
-        if (p.sharp > 0.12 && roll() < 0.5)
-          done += put(p.bend > 0 ? 'sign' : 'signLeft', p.apex - 1.6, p.side, 0.05, -p.bend * 0.4)
-            ? 1
-            : 0
       }
       if (done) break
     }

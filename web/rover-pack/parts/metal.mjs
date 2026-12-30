@@ -41,19 +41,35 @@ export function temper(t) {
   }
   return TEMPER.at(-1)[1]
 }
+// The outside of a turbine: cast iron that has burnt brown and blue towards the mouth.
+export const BURNT = stuff('#4d4743', 0.5, 0.62)
+const SCALE = [
+  BURNT,
+  stuff('#50392a', 0.44, 0.7),
+  stuff('#37303f', 0.42, 0.72),
+  stuff('#22262e', 0.5, 0.6),
+]
+/** 0 cool, 1 the mouth. */
+export function burnt(t) {
+  const k = Math.min(2, Math.floor(t * 3))
+  return blend(SCALE[k], SCALE[k + 1], t * 3 - k)
+}
 export const glowing = (m, k, kind = 'heat') => lit(m, LIGHT[kind](k))
 
 /** A bell around the y axis from y = 0 to `long`: outside, lip and inside. */
-export function bell(f, { throat, lip, long, sides = 24, from = 0, bulge = 0.5, wall = 0.0035 }) {
-  const n = [2, 4, 5, 9][f.detail]
+export function bell(
+  f,
+  { throat, lip, long, sides = f.round, from = 0, bulge = 0.5, wall = 0.0035 },
+) {
+  const n = [1, 2, 3, 8][f.detail]
   const size = t => throat + (lip - throat) * Math.pow(t, bulge)
   const rows = []
   for (let k = 0; k <= n; k++) {
     const t = k / n
-    rows.push([long * t, size(t) + wall, temper(from + (1 - from) * t)])
+    rows.push([long * t, size(t) + wall, burnt(from + (1 - from) * t)])
   }
   f.lathe(rows, STEEL, sides, { open: true })
-  // The lip is thick enough to catch the light.
+  // The lip is thick enough to catch the light, but the fire has made it black.
   f.lathe(
     [
       [long, lip + wall],
@@ -61,14 +77,14 @@ export function bell(f, { throat, lip, long, sides = 24, from = 0, bulge = 0.5, 
       [long + wall * 0.6, lip],
       [long, lip - wall * 0.2],
     ],
-    temper(1),
+    stuff('#1b1b1d', 0.55, 0.5),
     sides,
     { open: true },
   )
   const inside = []
   for (let k = n; k >= 0; k--) {
     const t = k / n
-    inside.push([long * t, size(t), glowing(stuff('#3b3431', 0.6, 0.3), 0.35 + 0.64 * (1 - t))])
+    inside.push([long * t, size(t), glowing(stuff('#241c19', 0.7, 0.2), 0.12 + 0.62 * (1 - t))])
   }
   f.lathe(inside, SOOT, sides, { open: true })
 }

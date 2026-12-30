@@ -44,6 +44,13 @@ class V3 extends V {
     return this.applyMatrix4(m, 0).normalize()
   }
 }
+class V2 extends V {
+  keys = ['x', 'y']
+  set(x = 0, y = 0) {
+    Object.assign(this, { x, y })
+    return this
+  }
+}
 class V4 extends V {
   keys = ['x', 'y', 'z', 'w']
   set(x = 0, y = 0, z = 0, w = 1) {
@@ -203,7 +210,7 @@ class Data {
   }
 }
 export const T = {
-  ...{ V3, V4, Matrix, Group, Mesh, Instanced, Geometry, Attribute, Shader },
+  ...{ V2, V3, V4, Matrix, Group, Mesh, Instanced, Geometry, Attribute, Shader },
   InstancedAttribute: Attribute,
   Plane: Geometry,
 }

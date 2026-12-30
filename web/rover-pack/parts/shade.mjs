@@ -63,7 +63,8 @@ export const MADE = `  float squared(float a) { return a*a; }
     vec3 n = normalize(cross(dFdx(at),dFdy(at)));
     vec3 to = vec3(clamp(at.x,-nest.z,nest.z),nest.x,nest.y)-at;
     float d = dot(to,to);
-    float face = max(0.0,0.22+0.78*dot(n,to)/sqrt(d+1e-5));
-    return flare.rgb*flare.a*face*0.4/(0.4+d*30.0)*smoothstep(-0.05,0.25,at.z);
+    float face = max(0.0,0.1+0.9*dot(n,to)/sqrt(d+1e-5));
+    // The flame begins behind the mouth: the turbine itself hides it from its own outside.
+    return flare.rgb*flare.a*face*0.4/(0.4+d*30.0)*d/(d+0.016)*smoothstep(-0.05,0.25,at.z);
   }
 `
