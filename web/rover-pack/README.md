@@ -176,6 +176,23 @@ If the published game changes, the build stops and names the place it cannot
 find. To move the pack into the sources of the game, make the changes listed in
 `places.mjs` by hand and pass the real modules to `create`.
 
+## Circuits
+
+A circuit is a note of plain data in `course/plans/`, one file per island: corners, height,
+width, ground and a list of elements. The same builder makes them for the page, the server,
+the editor and the tests.
+
+- `course/kinds.mjs` is the vocabulary: every element with its numbers and what it needs.
+- `course/build.mjs` makes the road, `course/shapes.mjs` the form of each element, and
+  `course/check.mjs` says what cannot be driven.
+- `course/live.mjs` wraps a race: walls inside the road, things that move by the race clock,
+  water, falls. `course/pilot.mjs` drives rovers without a player.
+- `works.mjs` draws all of it. `tracks.mjs` joins it to the game and keeps best times with the
+  version of the road they were driven on.
+- After a change: `node web/rover-pack/course/time.mjs` writes new target times,
+  `node web/rover-pack/survival/pick.mjs` the list of the survival rule, and
+  `node --test tests/rover-tracks.test.mjs` proves the rest (`LONG=1` races on all fifty).
+
 ## Tests
 
 ```sh
