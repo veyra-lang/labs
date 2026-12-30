@@ -10,7 +10,7 @@ import { author } from './rivals.mjs'
 import { esc } from './hud.mjs'
 import { medalArt } from './decals.mjs'
 
-const ITEMS = { cells: true, nuts: false }
+const ITEMS = { cells: true, nuts: true }
 const MODE = 'build'
 
 export function drives(host, pack, shelf) {

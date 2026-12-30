@@ -107,7 +107,7 @@ const SPILL = {
 }
 
 // Modes against the clock: the rover starts whole, old dents are only to look at.
-const ALONE = ['test', 'trial', 'daily', 'duel']
+const ALONE = ['test', 'trial', 'daily', 'duel', 'build']
 
 /** Called once, after the hooks in pack.mjs exist. */
 export function smash(host, pack) {
