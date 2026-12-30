@@ -734,6 +734,10 @@ export function bench(host, pack) {
     const { act = '', key } = e.target.dataset ?? {}
     if (!page || !act || e.target.getAttribute('aria-pressed') !== 'false') return
     if (!e.target.matches(':focus-visible')) return
+    // From another row the focus goes to the step that is selected, not to the nearest.
+    const row = e.target.closest('.bench-steps')
+    if (row && e.relatedTarget && !row.contains(e.relatedTarget))
+      return row.querySelector('[aria-pressed=true]')?.focus()
     if (key !== undefined || /^(bench-line|wound):/.test(act))
       pack.act(act.split(':')[0], act.split(':')[1], act)
   })
