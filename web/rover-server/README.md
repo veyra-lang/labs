@@ -8,6 +8,27 @@ The server that runs today (`wss://mp.leonida-drive.io/rally/ws`) speaks
 protocol 1. This one speaks 1 and 2, so it can take its place: pages of version
 1.0 keep racing with the old rules among themselves, newer pages get the rest.
 
+## The page without this server, and with it
+
+The page can be published first. It asks the server at each connection what it
+speaks, so nothing has to be released again when the server changes.
+
+| The server at the address                       | What the page does                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| speaks protocol 1 (the one of version 1.0)      | Online races work, together with players of version 1.0. Both sides drive the old simulation on the old roads with the old parts: no upgrades, kinds, turbo, weather or damage in these races, and the page calls them "classic rules". Tables, friends, circuits of players and quick messages are hidden. Best laps stay in the browser, and up to 60 of them wait for the new server. |
+| speaks protocol 2 and the same rules (this one) | Everything. The waiting laps are handed in; the server drives each of them again. A page that is open finds the new server at its next search, or by itself within ten minutes.                                                                                                                                                                                                          |
+| speaks protocol 2 with other rules              | No races and tables until the page is reloaded; the page says so.                                                                                                                                                                                                                                                                                                                        |
+| does not answer                                 | Races against bots at once.                                                                                                                                                                                                                                                                                                                                                              |
+
+A search ends after 25 seconds, or ten seconds after the time that the server
+names, when no race has started. Then the page starts a race against bots.
+
+Tried with two pages in a browser, the published 1.0 and this one, on this server
+with `ROVER_PROTOCOL=1`, which then says and knows only what version 1.0 uses. The
+running server itself could not be reached for a test: its source is not here, and
+its messages are known from the page of version 1.0 alone. So look at one online
+race with the published page before you tell people about it.
+
 ## Start it on your own machine
 
 ```
@@ -28,7 +49,11 @@ node web/rover-pack/build.mjs --from=<site> --out=<folder> --server=ws://localho
 You need a machine with Docker, a name that points to it, and TLS in front,
 because a page on https may only open `wss://`.
 
-1. Copy the repository to the machine, then build and start:
+Port 8080 inside, path `/rally/ws`, health at `/rally/health`. All data is one file,
+`rally.db`, in the volume `rover-data` (`/data` in the container).
+
+1. Copy the repository to the machine, at the same version as the published page
+   (`web/rover-pack/version.mjs`), then build and start:
 
    ```
    docker build -f web/rover-server/Dockerfile -t rover-rally web
@@ -63,8 +88,17 @@ because a page on https may only open `wss://`.
 4. Put the address into `web/rover-pack/address.mjs`, build the page and publish
    it. The page and its security policy take the address from there.
 
-To take over the present address, run it behind the same proxy on the same path
-`/rally/ws`. Then no page has to change: open pages reconnect by themselves.
+To take over the present address, leave step 4 out: run it beside the old server and
+change only the target of `/rally/ws` in the proxy to `127.0.0.1:8080`, then reload
+the proxy. No page has to change, open pages reconnect by themselves. Leave the old
+server installed and running for a while.
+
+To go back, point `/rally/ws` at the old server again and reload the proxy. Pages
+notice it at their next connection and race with the old rules as before. Then
+`docker stop rover`; the records stay in the volume `rover-data` and are there again
+when the server comes back. To go back to an older build of this server, keep its
+image (`docker tag rover-rally rover-rally:before` before you build) and make a copy
+of `rally.db` first.
 
 Without Docker: `npm ci --omit=dev` in `web/rover-server` and a service that runs
 `npm start` with the settings below. It needs only `web/rover-server` and
@@ -81,6 +115,7 @@ Without Docker: `npm ci --omit=dev` in `web/rover-server` and a service that run
 | `ROVER_THREADS`     | cores − 1 | threads that drive races; one more checks records              |
 | `ROVER_ORIGINS`     | anywhere  | pages that may connect, with commas between them               |
 | `ROVER_PROXIES`     | 0         | own proxies in front; needed for limits per address behind one |
+| `ROVER_PROTOCOL`    | 2         | 1: answer like the server of version 1.0, to try a page        |
 | `ROVER_LINES`       | 4000      | connections in all                                             |
 | `ROVER_PER_ADDRESS` | 40        | connections from one address                                   |
 | `ROVER_DRAIN`       | 240       | seconds that running races get when the server stops           |
