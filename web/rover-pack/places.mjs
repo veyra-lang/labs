@@ -12,6 +12,8 @@ import * as tracks from './places/tracks.mjs'
 import * as physics from './places/physics.mjs'
 import * as light from './places/light.mjs'
 import * as perf from './places/perf.mjs'
+import * as sound from './places/sound.mjs'
+import * as weather from './places/weather.mjs'
 
 const areas = [
   core,
@@ -27,6 +29,8 @@ const areas = [
   physics,
   light,
   perf,
+  sound,
+  weather,
 ]
 export const places = areas.flatMap(a => a.places)
 export const skies = core.skies
