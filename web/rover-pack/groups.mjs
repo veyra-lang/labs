@@ -252,6 +252,7 @@ export function fill(track, own) {
     s = around(s, length)
     if (open(s, d, x, z, LIGHT)) list.push({ kind, s, d, turn, scale: 1 })
   }
+  let few = false // enough things already: only two against an empty stretch
   function group(rows, s, side) {
     const was = list.length
     // Now and then the other way round, so that two alike do not look alike.
@@ -262,9 +263,9 @@ export function fill(track, own) {
     const edge = node(s).width - Math.max(...ways.map(w => w.d[r] * side))
     const easy = rows.every(([kind]) => KINDS[kind].mass * KINDS[kind].hold < 2)
     const inwards = easy ? clamp(edge - 1.9, 0, 1.8) : clamp(edge - 2.8, 0, 0.7)
-    for (const [kind, u, gap, turn = 0, scale = 1] of rows)
+    for (const [kind, u, gap, turn = 0, scale = 1] of few ? rows.slice(0, 2) : rows)
       put(kind, s + u * flip, side, gap + inwards, turn * flip + (roll() - 0.5) * 0.16, scale)
-    if (list.length > was && roll() < 0.7) stray(s + 2 + roll() * 1.5, side)
+    if (!few && list.length > was && roll() < 0.7) stray(s + 2 + roll() * 1.5, side)
     return list.length - was
   }
 
@@ -316,7 +317,8 @@ export function fill(track, own) {
       if (long > 5 && !dead.has(Math.round(from)) && (!gap || long > gap.long)) gap = { from, long }
     }
     const count = own.length + list.length
-    if (!gap || count >= most + 14 || (count >= most && gap.long < FAR)) break
+    few = count >= most
+    if (!gap || count >= most + 14 || (few && gap.long < FAR)) break
     const inner = s => {
       const q = around(s - gap.from, length)
       return q > gap.long * 0.2 && q < gap.long * 0.8 ? Math.abs(q / gap.long - 0.5) : 9
