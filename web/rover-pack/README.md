@@ -214,6 +214,9 @@ those in `course/plans/`, and the builder above makes the road. There is no seco
 - `editor-map.mjs` draws the island from above, `editor-desk.mjs` is the page where one
   builds, `editor-pages.mjs` the other pages, `editor-drive.mjs` the race and the bot that
   tries a circuit, `editor-shelf.mjs` the saved circuits.
+- With a server a circuit can be published. The server drives the author's lap again and
+  keeps the plan as it is; `#world=1000` opens it. The sketch travels inside the plan, so a
+  copy of it is exact.
 - `node --test tests/rover-editor.test.mjs` changes a circuit 200 times at random, then
   builds, checks, packs and unpacks every step and lets the bot drive.
 
