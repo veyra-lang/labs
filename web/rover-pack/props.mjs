@@ -258,7 +258,7 @@ export const KINDS = {
     h: 0.5,
     crack: 1e9,
     hold: 0,
-    drag: 0.9,
+    drag: 0.12,
     sway: 11,
     mass: 2,
     of: 'leaf',

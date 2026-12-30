@@ -11,6 +11,7 @@ import { flecks } from './flecks.mjs'
 import { tidy, wreck } from './wreck.mjs'
 import { FLIERS, dents } from './damage.mjs'
 import { bangs } from './bangs.mjs'
+import { sketch } from './sketch.mjs'
 
 const lists = new WeakMap()
 /** The things on a circuit: from its plan, else placed by rule. */
@@ -257,6 +258,20 @@ export function smash(host, pack) {
         wide: 0.1,
         ground: e.y - 0.12,
       })
+    }
+  }
+
+  // ---- the small picture in the race display ----
+  const hud = pack.hud
+  pack.hud = (race, base) => {
+    const all = hud(race, base)
+    const harm = race.local?.actual?.harm
+    const root = host.ui.querySelector('.hud')
+    if (!harm || !root) return all
+    const drawing = sketch(root)
+    return (...a) => {
+      all(...a)
+      drawing.update(harm, race.me)
     }
   }
 
