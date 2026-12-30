@@ -374,7 +374,7 @@ export function pages(host, pack) {
         <p id="rating" class="rank-line">${rating ? page.rating(rating) : ''}</p>
         <div class="gains">${run ? levelLine(settled) : ''}${reward?.credits ? `<span class="prize">+${reward.credits} CR</span>` : ''}</div>
         ${fresh(settled?.stickers)}</div>${next ? page.next(next) : ''}
-        ${foot(button('leave', course ? 'Challenge' : 'Leave') + button('replay', 'Replay') + (first && results.filter(r => r.finished).length > 1 ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch ? '' : course ? main('restart', icon('rematch') + 'Again') : main(race.net ? 'rematch' : 'next-race', 'Next race'))}`
+        ${foot(button('leave', course ? 'Challenge' : 'Leave') + button('replay', 'Replay') + (first && results.filter(r => r.finished).length > 1 ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch ? '' : course ? button('restart', icon('rematch') + 'Again', 'action', 'data-first') : main(race.net ? 'rematch' : 'next-race', 'Next race'))}`
     },
     rating: ({ before, after }) =>
       `Rating <b>${after}</b> <em class="${after < before ? 'behind' : 'ahead'}">${after < before ? '−' : '+'}${Math.abs(after - before)}</em>`,
