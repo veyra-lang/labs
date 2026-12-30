@@ -1,0 +1,7 @@
+// The songs of the islands, in the order of their regions.
+import { quay } from './quay.mjs'
+
+const list = [quay]
+export const SONGS = Object.fromEntries(list.map(s => [s.id, s]))
+/** The song of a region. Regions without their own song borrow the first. */
+export const songOf = region => (list[region] ?? list[0]).id

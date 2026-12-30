@@ -30,8 +30,8 @@ export const places = [
   ],
   [
     'the numbers of all motors in one message',
-    '.update(T,w,v,bt(S,1/360,.12))}}return{configure:p',
-    '.update(T,w,v,bt(S,1/360,.12))}RP.sound.send()}return{configure:p',
+    '}}return{configure:p',
+    '}RP.sound.send()}return{configure:p',
   ],
   [
     'motors run before the green light',
