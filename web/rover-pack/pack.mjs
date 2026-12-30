@@ -27,7 +27,7 @@ import { menus } from './menus.mjs'
 import { paint } from './paint.mjs'
 import { parts } from './parts.mjs'
 import { smash } from './smash.mjs'
-import { tracks } from './tracks.mjs'
+import { circuit, entry, known, tracks } from './tracks.mjs'
 import { physics } from './physics.mjs'
 import { light } from './light.mjs'
 import { perf } from './perf.mjs'
@@ -41,6 +41,8 @@ import { survival } from './survival.mjs'
 
 // The game reads these before it makes the pack: circuit 51 is one of its circuits.
 export { WINTER, winter, SCOUT }
+// And where the roads of the other fifty come from.
+export { circuit, entry, known }
 
 const BOTH = { cells: true, nuts: true }
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -105,7 +107,8 @@ export function create(host) {
     const track = host.circuit(id)
     // Always the same rover, whatever the player drives and however broken it is.
     const kit = loadout ?? loan({ kind: FIRST_KIND, build: author(track) }, host.kit())
-    const base = pack.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 })
+    const bare = pack.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 })
+    const base = pack.road(bare, track, { skill: 2, seed: 7 })
     const race = tuned(base, track, {
       skill: 2,
       items: layout(track, { nuts: false }),
