@@ -71,6 +71,7 @@ export function withYard(race, field, fits = []) {
 const MORE = {
   lantern: 'glass',
   sign: 'metal',
+  signLeft: 'metal',
   planter: 'soil',
   fruit: 'card',
   snowman: 'wood',
@@ -103,6 +104,7 @@ const SPILL = {
   sandbags: [['sand', 60, 1.2]],
   barrier: [['plastic', 9, 1.2]],
   sign: [['metal', 7, 1.2]],
+  signLeft: [['metal', 7, 1.2]],
   lantern: [['glass', 18, 1.5]],
   tree: [
     ['green', 30, 1.6],

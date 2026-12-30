@@ -4,7 +4,7 @@
 const BARE = `  float unbroken = 1.0;
   if(vHurt.x+vHurt.y+vHurt.z > 0.004) {
     // Streaks run the way the rover drives and on around the corners.
-    vec2 way = abs(p.z) > 0.352 ? vec2(p.x*0.8,p.y) : cover || p.y > 0.585 ? vec2(p.z,p.x) : vec2(p.z+p.y*0.12,p.y);
+    vec2 way = p.y > 0.585 ? vec2(p.z,p.x) : vec2(p.z+sign(p.z)*(0.27-abs(p.x)),p.y);
     float broad = texture2D(roadGrain,vec2(way.x*0.55,way.y*7.0)).a;
     float thin = texture2D(roadGrain,vec2(way.x*1.3+0.31,way.y*23.0)).a;
     float chips = texture2D(roadGrain,way*4.3+0.17).a;

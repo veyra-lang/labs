@@ -297,6 +297,11 @@ export const KINDS = {
     ],
   },
 }
+// The same sign with its arrows to the left.
+KINDS.signLeft = {
+  ...KINDS.sign,
+  pieces: [piece('board', 0, 0.53, 0.026, about.z(Math.PI)), ...KINDS.sign.pieces.slice(1)],
+}
 for (const [name, k] of Object.entries(KINDS)) {
   k.name = name
   k.pieces ??= []
@@ -470,6 +475,9 @@ export function autoProps(track) {
     // The tightest line costs a light thing: it stands where the inner wheels run.
     put(pick(easy), last + 1.5 + roll() * 0.6, inside, 0.26 + roll() * 0.2, roll() - 0.5)
     put(pick(easy), last - 3.4 - roll() * 1.8, -inside, 0.1 + roll() * 0.25, roll() - 0.5)
+    // Arrows show the way at the outside and look at those who come.
+    if (words[1].includes('sign') && roll() < 0.7)
+      put(inside > 0 ? 'sign' : 'signLeft', last - 0.4, -inside, 0.05, -inside * 0.4)
     if (roll() < 0.8) row(pick(words[2]), last + 3.4, -inside, 2 + Math.floor(roll() * 2))
   }
   // A short cut is open to those who pay with a fence.
@@ -485,11 +493,11 @@ export function autoProps(track) {
   // Along the road: something every few metres, now left, now right.
   let hand = roll() < 0.5 ? -1 : 1
   for (let s = 8 + roll() * 3; s < length - 6; s += 3 + roll() * 3.6) {
-    const kind = pick(words[1])
+    const word = pick(words[1])
+    // Signs stand in the corners only.
+    const kind = word === 'sign' ? pick(easy) : word
     const turn =
-      kind === 'fence' || kind === 'sign'
-        ? (Math.PI / 2) * hand + (roll() - 0.5) * 0.24
-        : (roll() - 0.5) * 0.7
+      kind === 'fence' ? (Math.PI / 2) * hand + (roll() - 0.5) * 0.24 : (roll() - 0.5) * 0.7
     const near = easy.includes(kind) ? 0.12 + roll() * 0.3 : 0.03 + roll() * 0.1
     put(kind, s, hand, near, turn, KINDS[kind].whole === 'fence' ? 1 : size())
     if (roll() < 0.64) hand = -hand
