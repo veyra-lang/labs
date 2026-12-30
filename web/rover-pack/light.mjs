@@ -69,7 +69,8 @@ export function light(host, pack) {
   pack.skin = material => skin(material)
   /** The picture that wet roads mirror. */
   pack.pool = quality => pool(host.T, quality)
-  pack.widen = (matrix, camera) => widen(matrix, camera.fov, 10)
+  // The turbo opens the view by up to 12 degrees after the mirror is drawn (pack.paint).
+  pack.widen = (matrix, camera) => widen(matrix, camera.fov, 2 + 12 * (pack.push ?? 0))
   /** Before the rovers of a frame are placed. */
   pack.stand = (cars, me, cam) => {
     if (api.count !== cars.length) {
