@@ -23,6 +23,7 @@ import { scenery } from './scenery.mjs'
 import { radio } from './radio.mjs'
 import { director, INTRO } from './director.mjs'
 import { ride } from './ride.mjs'
+import { beacon } from './beacon.mjs'
 import { lower } from './hull.mjs'
 import { hud as display } from './hud.mjs'
 import { screens } from './screens.mjs'
@@ -32,6 +33,8 @@ import { world } from './world.mjs'
 import { online } from './online.mjs'
 import { menus } from './menus.mjs'
 import { paint } from './paint.mjs'
+import { parts } from './parts.mjs'
+import { smash } from './smash.mjs'
 
 const NAMES = {
   championship: 'Championship',
@@ -210,6 +213,7 @@ export function create(host) {
   /** Wrap a simulation. Live races also feed the style score. */
   pack.lower = lower
   pack.steady = ride()
+  pack.blink = beacon()
   pack.wrap = (race, track, p, alive, skill) => {
     if (!p) return race
     const items = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
@@ -813,6 +817,6 @@ export function create(host) {
     }
   }
   pack.setDuel = value => (duel = value)
-  for (const area of [garage, ground, world, online, menus, paint]) area(host, pack)
+  for (const area of [garage, ground, world, online, menus, paint, parts, smash]) area(host, pack)
   return pack
 }

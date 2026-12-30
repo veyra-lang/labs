@@ -200,6 +200,21 @@ export const places = [
     'vec3(1.0,0.006,0.001) * (0.047+controls.x*3.1)',
     'vec3(1.0,0.006,0.001) * (0.07+controls.x*4.2) + vec3(0.9,0.1,0.05)*controls.x',
   ],
+  [
+    'the pennant blinks',
+    't.set(Lt(l.brake||0),l.charge??1,l.boost>0?1:0,l.drive||0)',
+    't.set(Lt(l.brake||0),l.charge??1,l.boost>0?1:0,RP.blink(l))',
+  ],
+  [
+    'the pennant blinks: its light',
+    'gl_FragColor.rgb = vec3(1.0,0.051,0.013)+vec3(0.0,0.245,0.108)*hot;',
+    'gl_FragColor.rgb = mix(vec3(0.16,0.012,0.006),vec3(1.0,0.051,0.013)+vec3(0.0,0.245,0.108)*hot,controls.w);',
+  ],
+  [
+    'the pennant blinks: its reflection on the road',
+    '.78+.22*(o.brake||0))}else s[r].w=0',
+    '(.78+.22*(o.brake||0))*RP.blink(o))}else s[r].w=0',
+  ],
   ['steady camera: its state', 'function jm(n){let e=new F,', 'function jm(n){let SR,e=new F,'],
   [
     'steady camera: height',
