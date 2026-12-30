@@ -5,7 +5,7 @@ const TAU = Math.PI * 2
 const mix = (a, b, t) => a + (b - a) * t
 
 // A point on a wire between two posts. The wind moves the middle the most.
-const HANG = `
+export const HANG = `
 attribute vec3 from; attribute vec3 to; attribute vec4 hang; uniform float seconds;
 vec3 wire(out vec3 along, out vec3 side){
   along=to-from; side=normalize(vec3(-along.z,0.,along.x)+vec3(1e-5,0.,0.));
@@ -14,28 +14,28 @@ vec3 wire(out vec3 along, out vec3 side){
   float wind=sin(seconds*1.25+hang.z)*.6+sin(seconds*2.3+hang.z*1.7+t*3.)*.25;
   p+=side*hang.y*.42*belly*wind; p.y+=hang.y*.05*belly*wind*wind; return p;
 }`
-const BULB_V = `${HANG}
+export const BULB_V = `${HANG}
 attribute vec3 tint; attribute float beat; varying vec2 st; varying vec3 c;
 void main(){
   vec3 a,b; vec3 p=wire(a,b); vec4 v=viewMatrix*vec4(p,1.);
   float far=clamp(-v.z/30.,0.,1.); float size=hang.w*mix(1.,2.3,far);
-  c=tint*(.62+.38*sin(seconds*(1.1+beat*1.9)+beat*60.))*mix(1.,.55,far);
+  c=tint*(beat<0.?.9:.62+.38*sin(seconds*(1.1+beat*1.9)+beat*60.))*mix(1.,.55,far);
   v.z+=hang.w*.7; v.xy+=position.xy*size*7.; st=position.xy*2.; gl_Position=projectionMatrix*v;
 }`
-const BULB_F = `
+export const BULB_F = `
 varying vec2 st; varying vec3 c;
 void main(){ float r=length(st); if(r>1.) discard; float g=pow(1.-r,3.); float core=smoothstep(.3,.18,r);
   gl_FragColor=vec4(c*(g*.8+core*3.)+vec3(core*.8),g);
   #include <colorspace_fragment>
 }`
-const ROPE_V = `${HANG}
+export const ROPE_V = `${HANG}
 attribute vec3 tint; varying vec3 c;
 void main(){
   vec3 a,b; vec3 p=wire(a,b); vec3 up=vec3(0.,1.,0.);
   p+=b*position.x+up*position.y; c=tint*(.42+.5*clamp(position.y/max(.001,length(position.xy))*.5+.5,0.,1.));
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`
-const ROPE_F = `varying vec3 c; void main(){ gl_FragColor=vec4(c,1.);
+export const ROPE_F = `varying vec3 c; void main(){ gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
@@ -346,9 +346,8 @@ export function fest(T, W, n, fair) {
 }
 
 /** Thin tubes for wires, thick green ones for garlands of fir. */
-function rope(T, wires, root, material, roll, quality) {
-  const parts = quality ? 22 : 12
-  const sides = 5
+export function rope(T, wires, root, material, roll, quality, detail) {
+  const [parts, sides] = detail ?? (quality ? [22, 5] : [12, 5])
   const list = { position: [], from: [], to: [], hang: [], tint: [] }
   const index = []
   for (const w of wires) {

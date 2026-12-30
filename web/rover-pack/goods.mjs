@@ -15,7 +15,7 @@ const FLIGHT = 0.46 // seconds from the road into the box
 // ---- shapes ----
 
 /** Collects triangles with colour and place in the picture, then welds the normals. */
-class Mold {
+export class Mold {
   at = []
   uv = []
   tone = []
@@ -486,11 +486,11 @@ function print(W, roll) {
 // ---- on the road ----
 
 // Soft shade where a thing touches the road. The last number of the matrix is its strength.
-const SHADE_V = `
+export const SHADE_V = `
 varying vec2 st; varying float a;
 void main(){ st=position.xy*2.; mat4 m=instanceMatrix; a=m[3][3]; m[3][3]=1.;
   gl_Position=projectionMatrix*modelViewMatrix*m*vec4(position.x,0.,position.y,1.); }`
-const SHADE_F = `
+export const SHADE_F = `
 varying vec2 st; varying float a;
 void main(){ gl_FragColor=vec4(0.,.006,.02,smoothstep(1.,.25,length(st))*.62*a); }`
 
