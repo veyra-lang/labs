@@ -2056,8 +2056,24 @@ dl.stats dd {
     pointer-events: auto;
     touch-action: pan-y;
   }
+  /* No room for the age of a lap: the rover says more. */
+  .row-line .ago {
+    display: none;
+  }
+  .row-line:has(.ago) {
+    grid-template-columns: 1.9em auto minmax(0, 1fr) auto;
+  }
   .player-card .stand {
-    height: 27vh;
+    height: 22vh;
+  }
+  .player-card .buttons {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .player-card .buttons :is(.action, .tab) {
+    padding-inline: 0.8em;
+    font-size: 15px;
+    white-space: nowrap;
   }
   .player-card {
     width: 46vw;

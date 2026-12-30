@@ -113,7 +113,7 @@ export function pages(host, pack) {
       const mine = me && r.id === me.id
       return `<li class="${mine ? 'mine' : ''}">${button(
         'rival:' + k,
-        `<b>${r.rank}</b><i ${paint(r.skin)}></i><strong>${esc(r.name)}${rover(r.kind)}</strong><small>${!first ? since(r.when, now) : r.rank > 1 ? '+' + (r.time - first).toFixed(3) : ''}</small><em>${time(r.time)}</em>`,
+        `<b>${r.rank}</b><i ${paint(r.skin)}></i><strong>${esc(r.name)}${rover(r.kind)}</strong><small ${first ? '' : 'class="ago"'}>${!first ? since(r.when, now) : r.rank > 1 ? '+' + (r.time - first).toFixed(3) : ''}</small><em>${time(r.time)}</em>`,
         'row-line',
         `aria-label="${esc(r.name)}, place ${r.rank}, ${time(r.time)}"`,
       )}</li>`

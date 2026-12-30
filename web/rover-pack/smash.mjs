@@ -287,7 +287,7 @@ export function smash(host, pack) {
   pack.hud = (race, base) => {
     const all = hud(race, base)
     const harm = race.local?.actual?.harm
-    const root = host.ui.querySelector('.hud')
+    const root = host.ui.querySelector('.hud .dial')
     if (!harm || !root) return all
     const drawing = sketch(root)
     return (...a) => {
