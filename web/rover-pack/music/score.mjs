@@ -3,6 +3,7 @@
 // A line:   'd5:2 b4 >g4:3 _:2 | …'   note, octave, ':' and its length in units of the grid.
 //   _ rest   - the note before goes on   a4+e5 together   > strong   ( soft   ' short
 //   / slides up into the note   \ slides down into it   ~ sways   % falls away at its end
+//   * the pick runs up and down on it, four strokes a beat
 // A beat:   '9...6...'   sixteen signs a bar (or the grid of the song), the digit is the force.
 // Chords:   'G | B7 | Em G7/F'   the chords of one bar share it equally.
 const STEPS = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
@@ -48,7 +49,7 @@ export function chords(text, beats) {
   })
 }
 
-const TOKEN = /^([>(/\\~%]*)(_|-|[a-g][#b]?\d(?:\+[a-g][#b]?\d)*)('?)(?::([\d.]+))?$/
+const TOKEN = /^([>(/\\~%*]*)(_|-|[a-g][#b]?\d(?:\+[a-g][#b]?\d)*)('?)(?::([\d.]+))?$/
 /** Text to notes: { at, len } in beats from the start of the text. */
 export function line(text, beats, grid = 2) {
   const out = []
@@ -66,7 +67,7 @@ export function line(text, beats, grid = 2) {
       else if (what === '-') {
         if (last) for (const n of last) n.len += len
       } else {
-        last = what.split('+').map(p => ({
+        const now = what.split('+').map(p => ({
           at: start,
           len: short ? len * 0.45 : len,
           m: pitch(p),
@@ -76,6 +77,14 @@ export function line(text, beats, grid = 2) {
           ...(marks.includes('~') && { sway: 1 }),
           ...(marks.includes('%') && { fall: 1 }),
         }))
+        if (marks.includes('*')) {
+          for (const n of now)
+            for (let k = 0; k < n.len * 4 - 0.01; k++)
+              out.push({ ...n, at: n.at + k / 4, len: 0.25, v: n.v * (k ? (k % 2 ? 0.74 : 0.86) : 1.08) })
+          last = null
+          continue
+        }
+        last = now
         out.push(...last)
       }
     }
@@ -87,7 +96,7 @@ export function line(text, beats, grid = 2) {
 
 /** The nearest way to play a chord from where the hand is. */
 export function grip(c, { low, high, count = 3, skipRoot = false }, hand) {
-  let tones = c.tones.slice(skipRoot && c.tones.length > 3 ? 1 : 0)
+  let tones = c.tones.slice(skipRoot && c.tones.length > count ? 1 : 0)
   if (tones.length > count) tones = tones.slice(0, count)
   const pcs = [...new Set(tones)].sort((a, b) => a - b)
   let best = null
