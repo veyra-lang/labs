@@ -2,6 +2,7 @@
 // when the rover is made or changed, never during a race.
 import { boardOf, plate } from './draw.mjs'
 import { livery } from './liveries.mjs'
+import { roomSheet } from './room.mjs'
 import { SIX } from './shell.mjs'
 import { drawItem } from './stick.mjs'
 
@@ -15,8 +16,8 @@ export const WIDTH = {
 /** Draws the livery and the number on a canvas and returns its board. */
 export function base(canvas, width, { skin, text, shell = SIX }) {
   const board = boardOf(shell, width)
-  canvas.width = board.width
-  canvas.height = board.height
+  if (canvas.width !== board.width) canvas.width = board.width
+  if (canvas.height !== board.height) canvas.height = board.height
   const ctx = canvas.getContext('2d', { alpha: false })
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, board.width, board.height)
@@ -24,20 +25,35 @@ export function base(canvas, width, { skin, text, shell = SIX }) {
   plate(ctx, board, text)
   return board
 }
-/** Draws a whole sheet: the livery, then the pictures and stickers of a design. */
+
+/**
+ * Draws a whole sheet: the livery, then the pictures and stickers.
+ * look = { skin, text, shell, design, pics: { key: image }, room: { image, middle } }
+ */
 export function bake(canvas, width, look) {
   const board = base(canvas, width, look)
   const ctx = canvas.getContext('2d', { alpha: false })
   for (const item of look.design?.items ?? []) drawItem(ctx, board, item, look.pics)
+  if (look.room) roomSheet(ctx, board, look.room)
   return board
 }
 
+/** The texture of a rover. `draw(look)` paints it anew. */
 export function makeSheet(T, width, look) {
   const canvas = document.createElement('canvas')
-  bake(canvas, width, look)
-  const map = new T.Canvas(canvas)
-  map.colorSpace = T.space
-  map.anisotropy = 8
-  map.name = 'Paint of a rover'
-  return { map, canvas }
+  const sheet = {
+    canvas,
+    look,
+    board: bake(canvas, width, look),
+    map: new T.Canvas(canvas),
+    draw(next) {
+      sheet.look = { ...sheet.look, design: null, pics: null, room: null, ...next }
+      sheet.board = bake(canvas, width, sheet.look)
+      sheet.map.needsUpdate = true
+    },
+  }
+  sheet.map.colorSpace = T.space
+  sheet.map.anisotropy = 8
+  sheet.map.name = 'Paint of a rover'
+  return sheet
 }

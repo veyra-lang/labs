@@ -1,13 +1,15 @@
 // The paint of a rover as plain data: which stickers and pictures lie where.
 // This file has no browser code, so a server can use it as well.
 //
-// design = { v: 1, items: [item, …], pics: { key: 'data:image/webp…' } }
-// item = { id, side, x, y, size, turn, flip, alpha, tint }
+// design = { v: 1, items: [item, …], bare: true, pics: { key: 'data:image/webp…' } }
+//   bare   no number plate on the lid (may be missing)
+// item = { id, side, x, y, size, turn, flip, alpha, tint, only }
 //   id     name of a sticker, or '#key' for a picture of the player
 //   side   left | right | lid | back | front, seen from outside, the lid with the nose on top
 //   x, y   the middle, as a share of that surface from its top left corner
 //   size   the longer side, as a share of sqrt(width * height) of the surface
 //   turn   degrees, clockwise
+//   only   the picture stays on its surface and does not go around the edges
 // The first item lies lowest. Nothing here knows the body.
 import { NAMES } from './names.mjs'
 
@@ -47,6 +49,7 @@ export function tidyItem(i) {
     turn: round(wrapTurn(number(i.turn, 0)), 100),
   }
   if (i.flip === true) item.flip = true
+  if (i.only === true) item.only = true
   const alpha = round(clamp(number(i.alpha, 1), RANGE.alpha), 100)
   if (alpha < 1) item.alpha = alpha
   if (isTint(i.tint)) item.tint = i.tint.toLowerCase()
@@ -68,8 +71,10 @@ export function tidy(any) {
     }
     items.push(item)
   }
-  if (!items.length) return null
+  const bare = any.bare === true
+  if (!items.length && !bare) return null
   const design = { v: 1, items }
+  if (bare) design.bare = true
   if (any.pics && typeof any.pics === 'object') {
     const pics = {}
     for (const id of keys) {
@@ -131,7 +136,7 @@ export function pack(design) {
   const clean = tidy(design)
   if (!clean) return ''
   const keys = picsOf(clean)
-  const out = [1]
+  const out = [clean.bare ? 129 : 1]
   const two = (a, b) => out.push(a >> 4, ((a & 15) << 4) | (b >> 8), b & 255)
   for (const i of clean.items) {
     const own = i.id[0] === '#'
@@ -140,7 +145,8 @@ export function pack(design) {
         (i.flip ? 8 : 0) |
         (own ? 16 : 0) |
         (i.alpha ? 32 : 0) |
-        (i.tint ? 64 : 0),
+        (i.tint ? 64 : 0) |
+        (i.only ? 128 : 0),
       own ? keys.indexOf(i.id.slice(1)) : NUMBER.get(i.id),
     )
     two(share(i.x, RANGE.x), share(i.y, RANGE.x))
@@ -157,7 +163,7 @@ export function pack(design) {
 export function unpack(text) {
   if (typeof text !== 'string' || text[0] !== 'A' || text.length > LIMITS.code) return null
   const b = fromText(text.slice(1))
-  if (!b || b[0] !== 1) return null
+  if (!b || (b[0] & 127) !== 1) return null
   const items = []
   let at = 1
   const two = () => {
@@ -179,13 +185,14 @@ export function unpack(text) {
       size: Math.exp(back(size, LOG)),
       turn: (turn / 4096) * 360 - 180,
       flip: !!(head & 8),
+      only: !!(head & 128),
     }
     if (head & 32) item.alpha = b[at++] / 100
     if (head & 64)
       item.tint = '#' + ((b[at++] << 16) | (b[at++] << 8) | b[at++]).toString(16).padStart(6, '0')
     items.push(item)
   }
-  return at === b.length ? tidy({ items }) : null
+  return at === b.length ? tidy({ items, bare: b[0] > 127 }) : null
 }
 
 // ---- pictures ----
@@ -269,10 +276,11 @@ export function checkPaint(any) {
   }
   const items = design.items.filter(i => i.id[0] !== '#' || pics[+i.id.slice(1)])
   // The numbers of the pictures stay, so the text can be written again as it was.
-  if (!items.length) return null
+  const code = pack({ items, bare: design.bare })
+  if (!code) return null
   const kept = picsOf({ items })
   return {
-    code: pack({ items }),
+    code,
     pics: kept.map(k => pics[+k]),
   }
 }
@@ -290,7 +298,7 @@ export function openPaint(any) {
 const OLD = {
   left: [0.228, 0.052, 0.486, 0.311, 0.758, 0.398],
   right: [0.044, 0.052, 0.486, 0.311, 0.758, 0.398],
-  lid: [0.034, 0.246, 0.404, 0.452, 0.472, 0.742],
+  lid: [0.034, 0.264, 0.404, 0.452, 0.472, 0.742],
 }
 /** A saved decal { side, x, y, scale, rotation } with a picture of w x h as items. */
 export function fromDecal(decal, id, w, h) {
@@ -311,8 +319,14 @@ export function fromDecal(decal, id, w, h) {
     .filter(Boolean)
 }
 
-/** The same item on the other side of the rover. */
-export function mirrored(item) {
+/** The same item on the other side of the rover. `read` keeps letters readable. */
+export function mirrored(item, read = false) {
   const side = { left: 'right', right: 'left' }[item.side] ?? item.side
-  return tidyItem({ ...item, side, x: 1 - item.x, turn: -item.turn, flip: !item.flip })
+  return tidyItem({
+    ...item,
+    side,
+    x: 1 - item.x,
+    turn: -item.turn,
+    flip: read ? item.flip : !item.flip,
+  })
 }

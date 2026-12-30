@@ -142,32 +142,72 @@ export function lift(shell, side, u, v) {
   return { side, x: (u - u0) / (u1 - u0), y: (v1 - v) / (v1 - v0) }
 }
 
-/** Draws one item on its surface and, over the edges, on the ones beside it. */
-export function drawItem(ctx, board, item, pics) {
-  const { shell, scale } = board
+const sizes = image => [image.naturalWidth || image.width, image.naturalHeight || image.height]
+/** The width and height of an item in metres. */
+export function extent(item, shell, pics) {
+  const { long } = lay(item, shell)
+  const own = item.id[0] === '#' && pics?.[item.id.slice(1)]
+  const [w, h] = own ? sizes(own) : item.id[0] === '#' ? [1, 1] : boxOf(item.id)
+  const k = long / Math.max(w, h)
+  return [w * k, h * k]
+}
+const boxOf = id => {
+  const { w, h } = sizeOf(id)
+  return [w, h]
+}
+/** Every surface an item reaches: [{ side, u, v, angle }], its own one first. */
+export function spread(item, shell, pics) {
   const { u, v, long, angle } = lay(item, shell)
-  let image
-  if (item.id[0] === '#') image = pics?.[item.id.slice(1)]
-  else image = stickerImage(item.id, long * scale, item.tint)
-  if (!image) return
-  const [iw, ih] = [image.naturalWidth || image.width, image.naturalHeight || image.height]
-  const k = (long * 1000) / Math.max(iw, ih)
-  const reach = (Math.hypot(iw, ih) * k) / 2000
-  const put = (side, x, y, turn) =>
-    onFace(ctx, side, board, () => {
-      ctx.translate(x * 1000, -y * 1000)
-      ctx.rotate(turn)
-      ctx.scale(item.flip ? -k : k, k)
-      ctx.globalAlpha = item.alpha ?? 1
-      ctx.imageSmoothingEnabled = true
-      ctx.imageSmoothingQuality = 'high'
-      ctx.drawImage(image, -iw / 2, -ih / 2)
-    })
-  put(item.side, u, v, angle)
+  const out = [{ side: item.side, u, v, angle }]
+  if (item.only) return out
+  const [w, h] = extent(item, shell, pics)
+  const reach = Math.hypot(w, h) / 2
   for (const side of NEXT[item.side]) {
     const t = unfold(item.side, side, u, v, long / 2, shell)
     if (!t || t.far > reach) continue
     const [x, y] = carry(t, u, v)
-    put(side, x, y, angle - t.turn)
+    out.push({ side, u: x, v: y, angle: angle - t.turn })
   }
+  return out
+}
+/** Whether a place of the body lies on an item. */
+export function covers(item, shell, pics, side, u, v) {
+  const [w, h] = extent(item, shell, pics)
+  return spread(item, shell, pics).some(p => {
+    if (p.side !== side) return false
+    const [dx, dy] = [u - p.u, p.v - v]
+    const [c, s] = [Math.cos(p.angle), Math.sin(p.angle)]
+    return Math.abs(dx * c + dy * s) <= w / 2 && Math.abs(dy * c - dx * s) <= h / 2
+  })
+}
+
+/** Draws one item on its surface and, over the edges, on the ones beside it. */
+export function drawItem(ctx, board, item, pics, mark) {
+  const { shell, scale } = board
+  const own = item.id[0] === '#'
+  const image = own
+    ? pics?.[item.id.slice(1)]
+    : stickerImage(item.id, lay(item, shell).long * scale, item.tint)
+  if (!image) return
+  const [iw, ih] = sizes(image)
+  const [w, h] = extent(item, shell, pics).map(v => v * 1000)
+  for (const { side, u, v, angle } of spread(item, shell, pics))
+    onFace(ctx, side, board, () => {
+      ctx.translate(u * 1000, -v * 1000)
+      ctx.rotate(angle)
+      if (item.flip) ctx.scale(-1, 1)
+      ctx.globalAlpha = item.alpha ?? 1
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(image, 0, 0, iw, ih, -w / 2, -h / 2, w, h)
+      if (!mark) return
+      ctx.globalAlpha = 1
+      ctx.lineWidth = 2.4
+      ctx.strokeStyle = '#0b0c0a'
+      ctx.strokeRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6)
+      ctx.strokeStyle = '#ebff00'
+      ctx.setLineDash([9, 6])
+      ctx.strokeRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6)
+      ctx.setLineDash([])
+    })
 }
