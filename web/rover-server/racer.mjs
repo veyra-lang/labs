@@ -3,7 +3,7 @@
 // worker by pool.mjs, so that a long check never holds up a race.
 import fs from 'node:fs'
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
-import { arena } from '../rover-pack/arena.mjs'
+import { arena, loadout, trial } from '../rover-pack/arena.mjs'
 import '../rover-pack/rules.mjs'
 import { putPath, takeDrive } from '../rover-pack/wire.mjs'
 import { game as current } from './game/sim.mjs'
@@ -48,6 +48,26 @@ export function world() {
     build: course?.build,
     survival: last?.CIRCUITS ?? null, // circuit -> laps
   })
+}
+
+/**
+ * The first race on a circuit takes a fifth of a second to set up: its road, the
+ * lines of the bots, its weather. The next ones find all that. Each call sets up
+ * one more circuit, so that a race that runs does not have to wait for it later.
+ */
+export function warmer(game = world(), { races = true } = {}) {
+  const left = Array.from(game.list, (_, id) => id)
+  return () => {
+    const id = left.shift()
+    if (id === undefined) return false
+    const own = loadout({})
+    const players = game.grid({ track: id, own, skill: 1, seed: id, count: 6 })
+    if (!races) return true
+    const plain = { track: id, laps: 1, loadout: own, seed: id, skill: 1 }
+    const race = game.race({ ...trial(plain), mode: 'race', players })
+    race.step(players.map(() => null))
+    return true
+  }
 }
 
 /** `post(message)` tells the owner of the races what happened. */
@@ -136,6 +156,8 @@ if (!isMainThread && workerData?.races) {
   parentPort.on('message', message => host.hear(message))
   if (workerData.races === 'drive') {
     setInterval(() => host.step(), 7)
+    const warm = warmer()
+    const idle = setInterval(() => host.size || warm() || clearInterval(idle), 60)
     setInterval(() => post({ op: 'load', busy: host.load() / 5000, races: host.size }), 5000)
   }
   post({ op: 'ready' })
