@@ -182,18 +182,19 @@ export function lapTime(track) {
   return time
 }
 
+/** About how long a race takes: a road that closes in costs time. Measured with bots. */
+export const raceTime = (track, laps) => lapTime(track) * laps * 1.17
+
 /** Laps of a race: one rover leaves with every lap, after one or two for everybody. */
 export function lapsFor(track, rovers) {
   const out = Math.max(1, rovers - 1)
-  const lap = lapTime(track)
-  let free = 0
-  while (free < 2 && (out + free) * lap < 150) free++
+  const free = raceTime(track, out + 2) < 175 ? 2 : raceTime(track, out + 1) < 225 ? 1 : 0
   return Math.max(2, out + free)
 }
 
 /** Is a circuit good for this rule? Long enough, short enough, and most of it can close. */
 export function suits(track, rovers = 6) {
   const laps = lapsFor(track, rovers)
-  const time = laps * lapTime(track)
-  return time > 130 && time < 245 && closing(track, laps - 1).share > 0.5
+  const time = raceTime(track, laps)
+  return time > 145 && time < 240 && closing(track, laps - 1).share > 0.45
 }

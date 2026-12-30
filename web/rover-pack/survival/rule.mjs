@@ -36,16 +36,20 @@ export function survival(race, track, { laps, players } = {}) {
   const steps = Math.max(1, laps - 1)
   const plan = closing(track, steps)
   const { nodes, half, length } = plan
-  const patience = Math.round((lapTime(track) * 2.2 + 12) * HZ)
+  const usual = lapTime(track) * HZ
+  const patience = Math.round(usual * 2.2 + 12 * HZ)
 
   // lap that is being decided, ticks of the last decision and of the last
   // closing, closings so far, tick of the end, rovers left; then for each rover
-  // the tick when it was out and its place
+  // the tick when it was out, its place and the lap it was on; then the tick of
+  // each closing, so that a replay can show any moment
   const HEAD = 6
-  const state = new Int32Array(HEAD + 2 * n)
+  const state = new Int32Array(HEAD + 3 * n + steps)
+  const closed = k => state[HEAD + 3 * n + k - 1]
   const [LAP, SINCE, AT, STEP, END, LEFT] = [0, 1, 2, 3, 4, 5]
-  // Laps without a decision come first.
+  // Laps without a decision come first. Nobody is late in them.
   state[LAP] = Math.max(1, laps - count + 2)
+  state[SINCE] = Math.round((state[LAP] - 1) * usual * 1.3)
   state[LEFT] = n
   const out = i => state[HEAD + i]
   let listen = null
@@ -93,6 +97,7 @@ export function survival(race, track, { laps, players } = {}) {
 
   function drop(i, tick) {
     state[HEAD + n + i] = state[LEFT]--
+    state[HEAD + 2 * n + i] = body.lap[i] + 1
     state[HEAD + i] = tick
     race.retire(i)
     listen?.({ kind: 'out', index: i, left: state[LEFT], tick })
@@ -111,7 +116,7 @@ export function survival(race, track, { laps, players } = {}) {
     // The road.
     if (lead > state[STEP] && state[STEP] < steps) {
       state[STEP]++
-      state[AT] = tick
+      state[AT] = state[HEAD + 3 * n + state[STEP] - 1] = tick
       listen?.({ kind: 'close', step: state[STEP], tick })
     }
     // The rovers.
@@ -178,6 +183,16 @@ export function survival(race, track, { laps, players } = {}) {
     /** Tick when a rover was out, 0 while it drives. */
     outAt: out,
     placeOf: i => state[HEAD + n + i],
+    /** The lap on which a rover was out, from 1. */
+    lapOf: i => state[HEAD + 2 * n + i],
+    /** Closings that had begun at a tick: for pictures, also of a replay. */
+    stepAt(tick) {
+      let k = state[STEP]
+      while (k && closed(k) > tick) k--
+      return k
+    },
+    /** The tick when closing k began, from 1. */
+    closedAt: k => (k ? closed(k) : 0),
     /** Who is out if the lap ended now. -1 when it is decided. */
     get danger() {
       return state[END] ? -1 : last()
