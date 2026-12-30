@@ -42,26 +42,18 @@ export const places = [
     'let s=[8,17,29,39][e],',
     'let KC=RP.types.dirt(),os=KC.axles,s=KC.arches?[8,17,29,39][e]:0,',
   ],
-  [
-    'types: no arches to freeze',
-    'f=e?new lt(YM(e),t):null',
-    'f=e&&KC.arches?new lt(YM(e),t):null',
-  ],
+  ['types: no arches to freeze', 'f=e?new lt(YM(e),t):null', 'f=e&&KC.arches?new lt(YM(e),t):null'],
   [
     'types: lumps around other wheels',
     'De=.105+(L.travel||0)+.102*Math.cos(Y),le=V+.102*Math.sin(Y)',
     'De=KC.y+(L.travel||0)+KC.r*Math.cos(Y),le=V+KC.r*Math.sin(Y)',
   ],
-  [
-    'types: lumps on other tires',
-    'M(N*(.204+ce.lateral*.064)',
-    'M(N*(KC.x+ce.lateral*.064)',
-  ],
+  ['types: lumps on other tires', 'M(N*(.204+ce.lateral*.064)', 'M(N*(KC.x+ce.lateral*.064)'],
   // ---- the material ----
   [
     'types: names in the shader',
-    '  uniform vec4 incident;\n',
-    '  uniform vec4 incident;\n  uniform vec4 kindAxles, kindLight, kindBody, kindLook;\n',
+    'uniform vec4 incident;\n',
+    'uniform vec4 incident;\n  uniform vec4 kindAxles, kindLight, kindBody, kindLook;\n',
   ],
   [
     'types: what the material knows about the kind',

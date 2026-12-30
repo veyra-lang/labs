@@ -233,8 +233,12 @@ test('the lower hull keeps its floor, its front and what is inside', () => {
 test('every place in the published game is found once', t => {
   const site = process.env.VEYRA_SITE
   if (!site) return t.skip('set VEYRA_SITE to a checkout of the published site')
-  const html = readFileSync(site + '/rover/index.html', 'utf8')
-  for (const [name, before] of places) assert.equal(html.split(before).length - 1, 1, name)
+  let html = readFileSync(site + '/rover/index.html', 'utf8')
+  // One after another, as the build does it: some places stand inside others.
+  for (const [name, before, after] of places) {
+    assert.equal(html.split(before).length - 1, 1, name)
+    html = html.replace(before, () => after)
+  }
   for (const [pattern, , name] of skies)
     assert.equal(html.match(new RegExp(pattern, 'g'))?.length, 1, name)
 })
