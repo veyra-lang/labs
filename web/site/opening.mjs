@@ -100,15 +100,24 @@ export async function opening({ command, info, demos }) {
 
   const bench = JSON.parse(text('results/heldout.json'))
   const speed = [
-    ['Veyra', lead(bench.tasks, 'veyra', 'rust')],
-    ['C++', lead(bench.tasks, 'cpp', 'rust')],
-    ['Rust', 1],
+    ['Veyra', lead(bench.tasks, 'veyra', 'js')],
+    ['Rust', lead(bench.tasks, 'rust', 'js')],
+    ['C++', lead(bench.tasks, 'cpp', 'js')],
+    ['JavaScript', 1],
   ]
   const most = Math.max(...speed.map(s => s[1]))
   const ratio = n => n.toFixed(2) + '×'
   const rows = bench.tasks
     .map(t => ({ ...t, lead: t.rust / t.veyra }))
     .sort((a, b) => b.lead - a.lead)
+
+  const rival = Math.min(speed[0][1] / speed[1][1], speed[0][1] / speed[2][1])
+  const headline =
+    rival > 1.05
+      ? 'Ahead of Rust and C++'
+      : rival > 0.94
+        ? 'As fast as Rust and C++'
+        : 'Close to Rust and C++'
 
   const cover = (id, name, href) =>
     `<a href="${href}"><img src="assets/${id}.jpg" alt="" width="1120" height="630" loading="lazy" decoding="async"><b>${name}</b></a>`
@@ -175,10 +184,10 @@ export async function opening({ command, info, demos }) {
   </div></section>
 
   <section class="act" data-look="hot" id="fast"><div class="panel split">
-    <div class="copy"><h2>Level with Rust and C++. Often ahead.</h2>
-      <p>Ten small programs that nobody tuned the compiler for, built to WebAssembly from the same algorithm. The bars show the average speed.</p>
+    <div class="copy"><h2>${headline}</h2>
+      <p>Twelve programs from games and tools, written after the compiler was finished. The same algorithms in every language, all of them running in V8, the engine inside Chrome.</p>
       <ul class="tasks">${rows.map(t => `<li class="${t.lead < 0.98 ? 'behind' : ''}"><span>${t.name}</span><b>${ratio(t.lead)}</b></li>`).join('')}</ul>
-      <p class="fine">Speed against Rust. Below 1.00× Veyra is slower. <a href="benchmarks/index.html">120 more tasks</a> <a href="${repo}/tree/main/bench/heldout">Sources and raw runs</a></p></div>
+      <p class="fine">The list shows speed against Rust. Below 1.00× Veyra is slower. <a href="${repo}/tree/main/bench/heldout">Programs and raw runs</a> <a href="benchmarks/index.html">120 more tasks</a></p></div>
     <div class="bars">${speed.map(([name, v]) => `<div class="bar"><span>${name}</span><b>${ratio(v)}</b><i data-grain="box" style="--w:${((v / most) * 100).toFixed(1)}%"></i></div>`).join('')}</div>
   </div></section>
 

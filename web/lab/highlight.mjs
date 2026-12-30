@@ -6,7 +6,7 @@ export const html = s =>
     .replaceAll('"', '&quot;')
 export function highlight(s) {
   const words =
-    /\/\/[^\n]*|^#[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|\b(?:pub|fn|let|var|state|rng|big|const|list|ring|text|buffer|field|mask|net|tensor|each|in|if|else|guard|unless|match|for|repeat|while|return|break|continue|true|false|packet|test|assert|world|volume|kernel|flow|class|type|from|import|function|export|struct|mut|func|range|def|auto|await|async|new|void|of|as)\b|\b(?:int|real|double|bool|f32|f64|i32|void|number|string|boolean|byte|float32|float|Float32Array|Uint8Array)\b|\b(?:0x[\da-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:ms|s|deg)?)\b|[\p{L}_][\p{L}\d_]*(?=\s*\()/gmu
+    /\/\/[^\n]*|^#[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|\b(?:pub|fn|let|var|state|rng|big|const|list|ring|text|buffer|field|mask|net|tensor|each|in|if|else|guard|unless|match|for|repeat|while|return|break|continue|true|false|packet|test|assert|world|volume|kernel|flow|class|type|from|import|function|export|struct|enum|mut|func|range|def|auto|await|async|new|void|of|as)\b|\b(?:int|real|double|bool|f32|f64|i32|void|number|string|boolean|byte|float32|float|Float32Array|Uint8Array)\b|\b(?:0x[\da-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:ms|s|deg)?)\b|[\p{L}_][\p{L}\d_]*(?=\s*\()/gmu
   let out = '',
     pos = 0
   for (const m of s.matchAll(words)) {

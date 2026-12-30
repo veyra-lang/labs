@@ -11,6 +11,7 @@ import { copyFileSync as copy, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { flightPanel } from './pilot-panel.mjs'
 import { grains, opening } from './opening.mjs'
+import { languageTable, news } from './sections.mjs'
 const icon = d =>
   `<svg aria-hidden="true" viewBox="0 0 46 36" fill="none" stroke="currentColor" stroke-width="2">${d}</svg>`
 const cards = [
@@ -247,6 +248,7 @@ export async function landing(guides = []) {
   <button id="land-undo" disabled>Undo</button><button id="land-turn">Turn</button><button id="grow">New island</button><button id="motion" aria-pressed="false">Pause</button><a href="lab/index.html#island-art">Source</a></div></figcaption></figure>
   ${flightPanel(pilot)}</section>
   <section class="focus-list" aria-label="Language features">${cards.map(([name, id, s, icon]) => `<a href="case/${id}.html">${icon}<strong>${name}</strong><p>${s}</p></a>`).join('')}</section>
+  ${news()}
   <section class="block rule" id="compare"><div class="section-top"><h2>Side by side</h2>
   <label class="example-selector">Example<select id="choose-example">${samples.map((v, i) => `<option value="${i}">${html(v.name)}</option>`).join('')}</select></label></div>
   <div class="tabs case-chooser" role="group" aria-label="Choose a program">${samples.map((v, i) => `<button data-case="${i}" aria-pressed="${!i}">${v.name}</button>`).join('')}</div>
@@ -256,6 +258,7 @@ export async function landing(guides = []) {
   <div class="grid2 pair"><div class="tabs" id="choose-lang" role="group" aria-label="Compare Veyra with">${languages.map((v, i) => `<button data-lang="${v}" aria-pressed="${!i}">${v}</button>`).join('')}</div>
   <div class="slot" id="first">${examples[0].listings.Veyra}</div><div class="slot" id="second">${examples[0].listings.Rust}</div></div>
   <div class="compare-files"><a href="cookbook/index.html">Browse the cookbook</a><a href="ten/index.html">Ten complete programs with tests</a><a id="download-vey" href="compare/${samples[0].id}/main.vey" download>Download Veyra</a><a id="edit-ts" class="text-link" hidden href="lab/index.html#ts-tour-${samples[0].id}">Run TypeScript in playground</a><a id="download-other" href="compare/${samples[0].id}/main.rs" download>Download Rust</a></div></section>
+  ${languageTable()}
   <section id="gallery" class="rule block"><div class="heading"><h2>Demos</h2><div class="row"><span class="mono sub">${demos.filter(x => x.game).length} games · ${demos.filter(x => !x.game).length} applications</span><a class="text-link" href="https://github.com/veyra-lang/labs/releases/download/v0.2.1/veyra-collection-0.2.1.zip">40 offline demos ↓</a><a class="text-link" href="ideas/index.html">30 project ideas</a><a class="text-link" href="tour/index.html">Watch 30 seconds</a></div></div>
   <div class="gallery-controls"><div class="tabs">${[
     ['all', 'All'],
