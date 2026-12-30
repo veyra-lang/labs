@@ -168,6 +168,8 @@ test('each tire has its weather', () => {
   // More than this and rovers on road tires do not get up the climbs of North Terrace.
   assert.ok(grip(RAIN, road) > grip(ROWS[0], road) * 1.12)
   assert.ok(grip(ROWS[0], road) > grip(SLICK, road) * 1.1)
+  assert.ok(grip(RAIN, road) > grip(ROWS[2], road) * 1.05, 'rain is not for winter tires')
+  assert.ok(grip(ROWS[2], road) > grip(ROWS[0], road))
   assert.ok(feel(0, RAIN, road).more > 0, 'standing water brakes')
   assert.ok(grip(RAIN, road, 3) > grip(RAIN, dry, 3), 'wet sand is firm')
   const white = { ...dry, snow: 1 }
