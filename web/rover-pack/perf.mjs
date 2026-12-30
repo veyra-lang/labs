@@ -1,6 +1,8 @@
 // Speed: frame time, draw calls, memory, loading.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { pacer, FLOOR } from './pace.mjs'
+import { prepare } from './prepare.mjs'
+import { variants } from './variant.mjs'
 
 const KEY = 'rover-rally-speed-1'
 /** Screens that show a moving circuit. */
@@ -82,8 +84,11 @@ export function perf(host, pack) {
     auto: (usual, scene) => (scene === 'track' ? Math.max(0, usual - below) : usual),
     wait,
     worked,
-    variant,
-    prepare,
+    variant: variants(),
+    prepare(renderer, scene, camera, quality) {
+      ahead.length = 0
+      prepare(host.T, renderer, scene, camera, direct(quality))
+    },
     direct,
     warm,
     ear,
@@ -117,91 +122,11 @@ export function perf(host, pack) {
     write()
   }
 
-  // ---- the renderer asks which program a thing needs ----
-  // One material serves single and instanced meshes here (every rover does it).
-  // three.js then works out the full list of 120 settings and a text of 600
-  // letters for each change, about 70 times a frame. The answer only depends on
-  // what is compared here, so it is kept with the material.
-  const memo = new WeakMap()
-  function variant(material, lights, shadows, scene, object, target, renderer) {
-    const g = object.geometry
-    if (
-      !g ||
-      material.isNodeMaterial ||
-      object.isBatchedMesh ||
-      object.isSkinnedMesh ||
-      object.morphTexture ||
-      g.morphAttributes.position ||
-      g.morphAttributes.normal ||
-      g.morphAttributes.color ||
-      target?.isXRRenderTarget
-    )
-      return {}
-    const a = g.attributes
-    const kind =
-      (object.isInstancedMesh ? 1 : 0) |
-      (object.instanceColor ? 2 : 0) |
-      (a.color?.itemSize === 4 ? 4 : 0) |
-      (a.tangent ? 8 : 0) |
-      (a.normal ? 16 : 0) |
-      (a.uv ? 32 : 0) |
-      (a.position ? 64 : 0) |
-      (object.isPoints ? 128 : 0) |
-      (target ? 256 : 0) |
-      (renderer.shadowMap.enabled ? 512 : 0) |
-      (material.side << 10) |
-      (material.map ? 1 << 12 : 0) |
-      (material.alphaMap ? 1 << 13 : 0) |
-      (material.alphaTest > 0 ? 1 << 14 : 0) |
-      (material.transparent ? 1 << 15 : 0) |
-      (material.vertexColors ? 1 << 16 : 0) |
-      (material.normalMap ? 1 << 17 : 0) |
-      (material.roughnessMap ? 1 << 18 : 0) |
-      (material.metalnessMap ? 1 << 19 : 0) |
-      (material.emissiveMap ? 1 << 20 : 0) |
-      (material.aoMap ? 1 << 21 : 0) |
-      (material.lightMap ? 1 << 22 : 0) |
-      (material.flatShading ? 1 << 23 : 0) |
-      (material.toneMapped ? 1 << 24 : 0) |
-      (material.blending << 25)
-    let list = memo.get(material)
-    if (!list) memo.set(material, (list = []))
-    for (let i = 0; i < list.length; i++) {
-      const m = list[i]
-      if (
-        m.kind === kind &&
-        m.version === material.version &&
-        m.lights === lights &&
-        m.shadows === shadows &&
-        m.environment === scene.environment &&
-        m.fog === scene.fog &&
-        m.envMap === material.envMap &&
-        m.tone === renderer.toneMapping &&
-        m.shade === renderer.shadowMap.type
-      )
-        return m
-    }
-    if (list.length > 11) list.length = 0
-    const m = {
-      kind,
-      version: material.version,
-      lights,
-      shadows,
-      environment: scene.environment,
-      fog: scene.fog,
-      envMap: material.envMap,
-      tone: renderer.toneMapping,
-      shade: renderer.shadowMap.type,
-      settings: null,
-      key: null,
-    }
-    list.push(m)
-    return m
-  }
-
   // ---- everything is ready before the race ----
   /** Does this level draw to the canvas without the finishing pass? */
-  const direct = quality => quality === 0 || !pack.profile.glow
+  function direct(quality) {
+    return quality === 0 || !pack.profile.glow
+  }
   /** While the player looks at the menu, bring the pictures that every circuit uses. */
   const ahead = []
   setTimeout(() => {
@@ -218,50 +143,6 @@ export function perf(host, pack) {
     }
   }, 2500)
 
-  /**
-   * Draw the whole circuit once, behind the loading screen: things behind the
-   * camera, hidden parts, empty sets of sparks. Their shaders, buffers and
-   * textures are then on the graphics card, and no first sight of a bend or a
-   * first flame holds up a frame of the race.
-   */
-  function prepare(renderer, scene, camera, quality) {
-    ahead.length = 0
-    const was = []
-    scene.traverse(o => {
-      // Another number of lights would ask for other shaders.
-      if (o.isLight) return
-      const drawn = o.isMesh || o.isPoints || o.isLine || o.isSprite
-      if (o.visible && (!drawn || (!o.frustumCulled && o.count !== 0))) return
-      was.push(o, o.visible, o.frustumCulled, o.count)
-      o.visible = true
-      if (drawn) {
-        o.frustumCulled = false
-        if (o.count === 0) o.count = 1
-      }
-    })
-    const target = new host.T.Target(8, 8)
-    const gl = renderer.getContext()
-    try {
-      // On the lowest level the picture goes straight to the canvas: a corner of it will do.
-      if (direct(quality)) {
-        renderer.setScissorTest(true)
-        renderer.setScissor(0, 0, 8, 8)
-      } else renderer.setRenderTarget(target)
-      renderer.render(scene, camera)
-      // Wait for the card here and not in the first bend.
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
-    } finally {
-      renderer.setScissorTest(false)
-      renderer.setRenderTarget(null)
-      target.dispose()
-      for (let i = 0; i < was.length; i += 4) {
-        const o = was[i]
-        o.visible = was[i + 1]
-        o.frustumCulled = was[i + 2]
-        if (o.count !== was[i + 3]) o.count = was[i + 3]
-      }
-    }
-  }
   /** Shaders of something that appears later. Give it to the loader, not to a race. */
   function warm(object) {
     const stage = host.stage()

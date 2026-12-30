@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { FLOOR, pacer } from '../web/rover-pack/pace.mjs'
+import { prepare } from '../web/rover-pack/prepare.mjs'
+import { variants } from '../web/rover-pack/variant.mjs'
 
 /**
  * A screen and a graphics card with a short queue, as in a browser. `cost(scale,
@@ -125,4 +127,79 @@ test('the pictures that load ahead are the ones the game uses', async t => {
     assert.ok(existsSync(site + '/rover/assets/road/' + name), name)
     assert.ok(page.includes(name.replace('-small', '').split('.')[0]), name)
   }
+})
+
+test('kept shader settings are used again only when nothing changed', () => {
+  const variant = variants()
+  const material = { version: 1, side: 0, envMap: null, blending: 1 }
+  const scene = { environment: {}, fog: null }
+  const renderer = { toneMapping: 4, shadowMap: { enabled: true, type: 1 } }
+  const thing = more => ({
+    geometry: { attributes: { position: {}, normal: {} }, morphAttributes: {} },
+    ...more,
+  })
+  const ask = ({
+    m = material,
+    lights = 3,
+    shadows = 1,
+    s = scene,
+    o = thing(),
+    to = null,
+    r = renderer,
+  } = {}) => variant(m, lights, shadows, s, o, to, r)
+  const first = ask()
+  assert.equal(ask(), first, 'another mesh of the same kind')
+  const others = [
+    ask({ o: thing({ isInstancedMesh: true }) }),
+    ask({ o: thing({ isInstancedMesh: true, instanceColor: {} }) }),
+    ask({ lights: 4 }),
+    ask({ shadows: 0 }),
+    ask({ to: {} }),
+    ask({ s: { environment: {}, fog: null } }),
+    ask({ s: { ...scene, fog: {} } }),
+    ask({ r: { ...renderer, toneMapping: 0 } }),
+    ask({ m: { ...material } }),
+  ]
+  assert.equal(new Set([first, ...others]).size, others.length + 1)
+  assert.equal(ask(), first, 'still there')
+  for (const change of [{ version: 2 }, { side: 2 }, { map: {} }, { alphaTest: 0.5 }]) {
+    Object.assign(material, change)
+    assert.notEqual(ask(), first, Object.keys(change)[0])
+  }
+  // What the comparison does not cover is worked out every time.
+  const skinned = thing({ isSkinnedMesh: true })
+  assert.notEqual(ask({ o: skinned }), ask({ o: skinned }))
+})
+
+test('the first picture shows everything once and leaves the scene as it was', () => {
+  const things = [
+    { isMesh: true, visible: false, frustumCulled: true, count: 0 },
+    { isMesh: true, visible: true, frustumCulled: true },
+    { isMesh: true, visible: true, frustumCulled: false, count: 5 },
+    { visible: false, frustumCulled: true },
+    { isLight: true, visible: false },
+  ]
+  const before = structuredClone(things)
+  let seen = null
+  const target = class {
+    dispose() {}
+  }
+  const renderer = broken => ({
+    getContext: () => ({ readPixels() {} }),
+    setScissorTest() {},
+    setScissor() {},
+    setRenderTarget() {},
+    render() {
+      seen = structuredClone(things)
+      if (broken) throw Error('lost')
+    },
+  })
+  const scene = { traverse: f => things.forEach(f) }
+  prepare({ Target: target }, renderer(false), scene, {}, false)
+  assert.ok(seen.slice(0, 4).every(o => o.visible))
+  assert.ok(seen.slice(0, 3).every(o => !o.frustumCulled && o.count !== 0))
+  assert.equal(seen[4].visible, false, 'lights keep their number')
+  assert.deepEqual(things, before)
+  assert.throws(() => prepare({ Target: target }, renderer(true), scene, {}, true))
+  assert.deepEqual(things, before, 'also after a fault')
 })
