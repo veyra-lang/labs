@@ -114,7 +114,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
         <div class="scroll shelf-list">${host.islands
           .map(
             (island, k) =>
-              `<h2 class="subhead">${esc(island.name ?? '')}</h2><div class="shelf-names">${host.list
+              `<h2 class="subhead">${esc(island)}</h2><div class="shelf-names">${host.list
                 .filter(c => c.region === k && c.id < 50)
                 .map(c =>
                   button(
