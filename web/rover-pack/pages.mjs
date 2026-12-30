@@ -1,6 +1,7 @@
 // The pages of the menus as HTML: home, online, circuits, one circuit, results,
 // player, achievements. They only show what they are given.
 import { earlier, nearest, progress, progressText, wall } from './achievements.mjs'
+import { how, what } from './advice.mjs'
 import {
   MEDALS,
   MEDAL_NAMES,
@@ -103,6 +104,11 @@ export function pages(host, pack) {
     `<div class="ghost-pick" role="group" aria-label="Ghost">${button('ghost:-1', icon('back'), 'step', `aria-label="Previous ghost" ${many ? '' : 'disabled'}`)}
     <span><small>Ghost</small><b>${esc(now?.name ?? '…')}</b><em>${now?.time ? time(now.time) : ''}</em></span>
     ${button('ghost:1', icon('arrow'), 'step', `aria-label="Next ghost" ${many ? '' : 'disabled'}`)}</div>`
+  /** How to drive a circuit, in one line. */
+  const advice = c => {
+    const text = how(c?.id, c?.hint)
+    return text && `<p class="advice">${esc(text)}</p>`
+  }
   /** A table of laps, or the own laps when the server has no tables. */
   const board = ({ rows, me, total, busy, why }, now) => {
     if (busy) return '<p class="quiet">Loading…</p>'
@@ -254,7 +260,7 @@ export function pages(host, pack) {
         <div class="tiles">${here
           .map(
             c =>
-              `<button class="tile" data-act="track:${c.id}" ${c === first ? 'data-first' : ''} data-track="${c.id}"><img src="${host.asset(host.shot(c.id))}" alt="" loading="lazy" decoding="async"><i class="line"></i><b><small>${two(c.id + 1)}</small>${esc(c.name)}</b><span>${medal(byWorth(p.tops[c.id]))}<em>${p.laps[c.id] ? time(p.laps[c.id]) : 'No lap'}</em></span></button>`,
+              `<button class="tile" data-act="track:${c.id}" ${c === first ? 'data-first' : ''} data-track="${c.id}"><img src="${host.asset(host.shot(c.id))}" alt="" loading="lazy" decoding="async"><i class="line"></i><b><small>${two(c.id + 1)}</small>${esc(c.name)}</b><q>${what(c.id)}</q><span>${medal(byWorth(p.tops[c.id]))}<em>${p.laps[c.id] ? time(p.laps[c.id]) : 'No lap'}</em></span></button>`,
           )
           .join('')}</div></div>`
     },
@@ -273,7 +279,7 @@ export function pages(host, pack) {
       return `${top('circuits', day ? 'Time attack' : islands[track.region])}<div class="course-page ${day ? 'of-day' : ''}">
         <section class="lead">${day ? '<p class="kicker">Daily challenge</p>' : ''}<h1 class="title">${esc(c.name)}</h1>
           ${day ? `<p class="terms"><b>${ruleOf(course.rule).name}</b><b>${esc(course.rover)}</b></p>` : ''}
-          <p class="facts">${fact}</p>
+          ${advice(c)}<p class="facts">${fact}</p>
           <div class="course-map">${host.map(track)}</div>
           ${day ? '' : `<p class="nuts-had" aria-label="Kefir: ${[0, 1, 2].filter(k => (nuts >> k) & 1).length} of 3">${[0, 1, 2].map(k => `<i class="${(nuts >> k) & 1 ? 'had' : ''}">${bottleIcon}</i>`).join('')}</p>`}</section>
         <section class="target"><h2 class="subhead">${course.field ? 'Your best win' : 'Your best'}</h2><strong class="big-time ${best ? '' : 'none'}">${best ? time(best) : course.field ? 'No win' : 'No lap'}</strong><div id="ladder">${course.field ? steps(day) : ladder(course.reference, best, day)}</div>${day ? days(day, streak) : ''}</section>
@@ -319,12 +325,14 @@ export function pages(host, pack) {
       const best = Math.min(t || Infinity, before || Infinity)
       const next = [...MEDALS].reverse().find(m => best > at[m])
       const against = chase?.time ? t - chase.time : before ? t - before : null
+      let lost = 0 // seconds, in the worst part of the lap
       const sectors = t
         ? [...splits, t].map((s, k, all) => {
             const theirs =
               chase?.splits?.length === splits.length ? [...chase.splits, chase.time] : null
             const own = s - (all[k - 1] ?? 0)
             const gap = theirs ? own - (theirs[k] - (theirs[k - 1] ?? 0)) : null
+            lost = Math.max(lost, gap)
             return `<li class="${gap === null ? '' : side(gap)}"><small>${k + 1}</small><b>${own.toFixed(2)}</b>${gap === null ? '' : `<em>${signed(gap, 2)}</em>`}</li>`
           })
         : []
@@ -334,6 +342,7 @@ export function pages(host, pack) {
         ${entry?.best && !entry.medal ? '<p class="stamp">New best</p>' : ''}
         ${entry?.medal ? `<p class="stamp medal-won">${medal(entry.medal)}${MEDAL_NAMES[entry.medal]} medal</p>` : ''}
         ${sectors.length ? `<ol class="sectors">${sectors.join('')}</ol>` : ''}
+        ${lost >= 0.5 ? advice(list[race.track.id]) : ''}
         ${next && t ? `<p class="next-medal">${medal(next)}<span>${MEDAL_NAMES[next]}</span><b>${time(at[next])}</b><em>${signed(at[next] - best)}</em></p>` : ''}
         <p id="rank" class="rank-line">${race.rank ?? ''}</p>
         <div class="gains">${levelLine(settled)}${reward?.credits ? `<span class="prize">+${reward.credits} CR</span>` : ''}</div>
