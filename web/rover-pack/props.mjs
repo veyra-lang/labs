@@ -391,6 +391,11 @@ export function autoProps(track) {
   const words = SETS[THEME[track.theme] ?? (track.region === 3 ? 'frost' : 'town')].map(w =>
     w.split(' '),
   )
+  // Light things of this place. They may stand further in: they cost next to nothing.
+  const easy = [...new Set(words.flat())].filter(k => {
+    const { mass, hold, foot } = KINDS[k]
+    return mass * hold < 2 && foot[0] < 0.45
+  })
   const pick = list => list[Math.floor(roll() * list.length) % list.length]
   const { length, nodes, step } = track
   const list = []
@@ -455,6 +460,9 @@ export function autoProps(track) {
       put(kind, last - 0.7, inside, 0.04, (roll() - 0.5) * 0.5, size())
       put(pick(words[0]), last + 0.5, inside, 0.06, (roll() - 0.5) * 0.5, size())
     }
+    // The tightest line costs a light thing: it stands where the inner wheels run.
+    put(pick(easy), last + 1.5 + roll() * 0.6, inside, 0.26 + roll() * 0.2, roll() - 0.5)
+    put(pick(easy), last - 3.4 - roll() * 1.8, -inside, 0.1 + roll() * 0.25, roll() - 0.5)
     if (roll() < 0.8) row(pick(words[2]), last + 3.4, -inside, 2 + Math.floor(roll() * 2))
   }
   // A short cut is open to those who pay with a fence.
@@ -475,7 +483,8 @@ export function autoProps(track) {
       kind === 'fence' || kind === 'sign'
         ? (Math.PI / 2) * hand + (roll() - 0.5) * 0.24
         : (roll() - 0.5) * 0.7
-    put(kind, s, hand, 0.03 + roll() * 0.1, turn, KINDS[kind].whole === 'fence' ? 1 : size())
+    const near = easy.includes(kind) ? 0.12 + roll() * 0.3 : 0.03 + roll() * 0.1
+    put(kind, s, hand, near, turn, KINDS[kind].whole === 'fence' ? 1 : size())
     if (roll() < 0.64) hand = -hand
   }
   return list.slice(0, 120)
