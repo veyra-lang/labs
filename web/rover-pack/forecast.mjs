@@ -413,12 +413,13 @@ export function weatherOf(
     return mix(table[at], table[at + LEVELS], x - k)
   }
 
-  const map = roadMap(track)
-  const { data } = map
-  const step = track.length / map.nodes
+  // The map takes a tenth of a second. A menu that shows a forecast needs none.
+  let map = null
+  const theMap = () => (map ??= roadMap(track))
   const cell = new Float64Array(4)
   /** The four bytes of the map at a place, from 0 to 1. */
   function look(s, d, width) {
+    const { data } = map ?? theMap()
     const x = (s / track.length - Math.floor(s / track.length)) * map.nodes
     const i = Math.min(map.nodes - 1, Math.floor(x))
     const j = i + 1 === map.nodes ? 0 : i + 1
@@ -588,8 +589,9 @@ export function weatherOf(
     /** All kinds that come in this race. */
     kinds: new Set(list.map(f => f.kind)),
     duration,
-    map,
-    step,
+    get map() {
+      return theMap()
+    },
     /** True when the road or the wind never changes how a rover drives. */
     idle: !list.some(f => !['cloud', 'fog'].includes(f.kind) && !(f.constant && f.kind === 'snow')),
     levels: levelsOf,
