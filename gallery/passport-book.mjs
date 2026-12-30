@@ -137,6 +137,8 @@ export const games = {
     tone: '#f3ce89',
     line: 'Pass a law that binds the king.',
     campaign,
+    daily: 'Daily court',
+    rush: 'Long reign',
     glyph: 'M3 18h18M4 18 3 7l5 4 4-7 4 7 5-4-1 11M9 14.500h6',
   },
   radio: {
@@ -198,6 +200,7 @@ export const tasks = [
   moment('maze', 'thirdfloor', 'Clear floor 3 of the Night shift', { to: '?rush=1' }),
   moment('bridge', 'sixrivers', 'Cross six rivers on one Mail run', { to: '?rush=1' }),
   moment('echo', 'fourscenes', 'Print four scenes on one Night shoot', { to: '?rush=1' }),
+  moment('cards', 'fiverulers', 'Dethrone five rulers in one Long reign', { to: '?rush=1' }),
   moment('runes', 'pair', 'Win two duels', { event: 'won', times: 2 }),
   moment('silk', 'chain', 'Make 12 releases on cue in a row', { to: '?rush=1' }),
 ]

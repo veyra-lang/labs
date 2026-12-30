@@ -2,11 +2,13 @@
 // gold, and every generated level has a known solution.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compile, instantiate } from '../src/index.mjs'
+import { compile, instantiate, Timeline } from '../src/index.mjs'
 import { gallerySource } from '../tools/lib/gallery-source.mjs'
 import { dailySeed, firstDay } from '../gallery/passport.mjs'
 import { medalFor } from '../gallery/run.mjs'
 import { rankFor, reward, vespersMarks, windowSeed, clock } from '../gallery/glass/vespers.mjs'
+import { clerk, courtPar } from '../gallery/cards/clerk.mjs'
+import { courtOfDay, reignMarks } from '../gallery/cards/reign.mjs'
 import { rehearse } from '../gallery/echo/director.mjs'
 import {
   dailyScenes,
@@ -31,8 +33,9 @@ import { dailyValleys, dailyMarks as roadDay, roadMarks, helpFor } from '../gall
 const programs = new Map()
 function open(id) {
   if (!programs.has(id)) programs.set(id, compile(gallerySource(id).source))
-  const { exports: e, arrays: a } = instantiate(programs.get(id))
-  return { e, a, exports: e, arrays: a, get: name => e[name].value }
+  const vm = instantiate(programs.get(id)),
+    { exports: e, arrays: a } = vm
+  return { ...vm, e, a, get: name => e[name].value }
 }
 
 test('Prism Abbey: a daily window is solvable in exactly the advertised turns', () => {
@@ -346,4 +349,34 @@ test('Second Take: slower hands run out of film sooner', () => {
   assert.ok(slow >= shootMarks[0] && slow < shootMarks[1], 'slow ' + slow)
   assert.ok(fair >= shootMarks[1], 'fair ' + fair)
   assert.ok(quick >= shootMarks[2] && quick < 40, 'quick ' + quick)
+})
+test('Borrowed Crown: every daily court can be won', () => {
+  const vm = open('cards')
+  for (let day = 20817; day < 20907; day++) {
+    const { number, custom } = courtOfDay(dailySeed('cards', day))
+    const par = courtPar(vm, () => vm.e.dailyCourt(number, custom))
+    assert.ok(par >= 4 && par <= 14, `day ${day} par ${par}`)
+  }
+})
+test('Borrowed Crown: a careful player reaches gold and a careless one does not', () => {
+  const vm = open('cards'),
+    { e, a } = vm,
+    duel = clerk(vm, new Timeline(vm, { steps: 6 }))
+  const middle = (weight, pick) => {
+    const all = []
+    for (let s = 1; s <= 25; s++) {
+      e.reignOpen(s * 7717)
+      while (duel(weight, e.reignEnd, 60) === 1 && e.reign.value < 60) {
+        e.reignOffer()
+        for (const kind of a.gifts) assert.ok(e.giftFits(kind))
+        assert.ok(e.reignTake(pick()))
+      }
+      all.push(e.reign.value)
+    }
+    return all.sort((x, y) => x - y)[12]
+  }
+  const careful = middle(0.85, () => 0),
+    careless = middle(0.15, () => 1)
+  assert.ok(careful >= reignMarks[2] && careful < 40, 'careful ' + careful)
+  assert.ok(careless >= reignMarks[0] && careless < reignMarks[2], 'careless ' + careless)
 })

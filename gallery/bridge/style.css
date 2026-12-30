@@ -1172,10 +1172,10 @@
   --offer-card: #1d444d;
   --offer-lit: #28565f;
   --offer-line: #ffc96f66;
-  --offer-title: #fff0c8;
+  --offer-title: Title;
 }
-#mailGifts h2 {
-  font: 700 27px/1.2 Title;
+#mailGifts small {
+  color: #ffc96f;
 }
 #paperNote small {
   text-wrap: balance;

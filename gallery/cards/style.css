@@ -648,3 +648,24 @@
     font-size: 16px;
   }
 }
+.reign #tools :is(#rivalCourt, #challenges, #appeal) {
+  display: none;
+}
+#courtGift {
+  --offer-line: #be9354;
+  --offer-page: #211b13;
+  --offer-card: #33281a;
+  --offer-lit: #4a3820;
+  --offer-title: Title;
+}
+.reign #tools {
+  justify-content: center;
+}
+.reign #tools #courtLine {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 2px 16px;
+}

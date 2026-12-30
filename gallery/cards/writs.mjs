@@ -1,7 +1,7 @@
 export const fronts = ['Steel', 'Oak', 'Grail', 'Longbow', 'Borrow time', 'Edict']
 const duties = [...fronts, 'Appeal']
 export const colours = ['#74461922', '#15382a58', '#42213a52', '#10345652', '#7b241f45']
-const houses = [
+export const houses = [
   '',
   'Steel deals 3 extra damage.',
   'Oak costs no actions.',
