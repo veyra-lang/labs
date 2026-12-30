@@ -519,3 +519,132 @@
     min-height: 32px;
   }
 }
+
+.crown #rivalCourt,
+.crown #appeal {
+  background: #ebd5a5;
+  color: #342114;
+  border: 1px solid #e6bf78;
+  border-radius: 1px;
+  min-height: 36px;
+  white-space: nowrap;
+}
+.crown #appeal:not(:disabled) {
+  background: #913324;
+  color: #fff4d8;
+}
+.crown #appeal:disabled {
+  opacity: 1;
+  background: #24372c;
+  border-color: #8f9e79;
+  color: #e7e9bc;
+}
+.crown #courtLine.threat {
+  justify-content: flex-start;
+}
+.crown #council #gifts button:has(.openingAttack) {
+  display: block;
+  text-wrap: balance;
+}
+@media (min-width: 650px) {
+  .crown #courtLine.threat strong::before {
+    content: 'Rival cites · ';
+    color: #cfad77;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .crown #council #gifts button:has(.openingAttack) {
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+  .crown #council #gifts button .openingAttack {
+    margin-top: 4px;
+    padding-top: 3px;
+    font-size: 11px;
+  }
+  .crown #council #gifts {
+    margin-top: 3px;
+    gap: 3px;
+  }
+  .crown #council #gifts span {
+    font-size: 17px;
+  }
+  .crown #council #codex button {
+    padding-block: 3px;
+  }
+  .crown #lawIntro {
+    font-size: 11px;
+  }
+}
+.crown #courtLine.threat strong {
+  color: #ffb18b;
+}
+.crown #courtLine.threat small {
+  color: #fff3dd;
+}
+.crown #gifts .openingAttack {
+  display: block;
+  border-top: 1px solid #f1d29a5c;
+  margin-top: 7px;
+  padding-top: 6px;
+  font: 700 12px/1.39 Manrope;
+  color: #ffc896;
+}
+.crown #gifts .openingAttack.lethal {
+  color: #ffab9d;
+}
+.crown .rivalryCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 13px;
+  border-block: 1px solid #95662d77;
+  padding: 10px 0;
+}
+.crown .rivalryCard p {
+  margin: 0;
+  font: 600 13px/1.44 Manrope;
+}
+.crown .rivalryCard button {
+  flex: none;
+}
+@media (max-width: 620px) {
+  .crown #tools {
+    padding-inline: 7px;
+    gap: 6px;
+  }
+  .crown #rivalCourt,
+  .crown #appeal,
+  .crown #challenges {
+    padding: 3px 7px;
+    font-size: 12px;
+  }
+  .crown #courtLine {
+    display: grid;
+    gap: 0;
+    align-items: center;
+  }
+  .crown #courtLine strong {
+    font-size: 17px;
+  }
+  .crown #courtLine small {
+    font-size: 11px;
+  }
+  .crown .rivalryCard p {
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .crown #rivalCourt,
+  .crown #appeal,
+  .crown #challenges {
+    padding-inline: 5px;
+    font-size: 11px;
+  }
+  .crown #gifts .openingAttack {
+    font-size: 11px;
+  }
+  .crown #courtLine strong {
+    font-size: 16px;
+  }
+}

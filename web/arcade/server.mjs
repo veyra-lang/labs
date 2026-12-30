@@ -2,7 +2,7 @@
 // endpoint. No account, external relay, tracker or persistent state is used.
 import { WebSocketServer } from 'ws'
 import { createServer } from 'node:http'
-import { readFileSync as read } from 'node:fs'
+import { existsSync, createReadStream, readFileSync as read } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { compileArcade } from './compile.mjs'
@@ -27,6 +27,24 @@ export async function serveArcade({
   const groups = new Map()
   const http = createServer((req, res) => {
     const path = req.url.split('?')[0]
+    if (
+      !html &&
+      req.method === 'GET' &&
+      ['/fizz-riot.zip', '/arcade/fizz-riot.zip'].includes(path)
+    ) {
+      const archive = resolve(root, 'docs/arcade/fizz-riot.zip')
+      if (existsSync(archive)) {
+        res.writeHead(200, {
+          'Content-Type': 'application/zip',
+          'Content-Disposition': 'attachment; filename="fizz-riot.zip"',
+          'X-Content-Type-Options': 'nosniff',
+        })
+        createReadStream(archive)
+          .on('error', () => res.destroy())
+          .pipe(res)
+        return
+      }
+    }
     if (
       req.method !== 'GET' ||
       !['/', '/arcade', '/arcade/', '/arcade/index.html'].includes(path)

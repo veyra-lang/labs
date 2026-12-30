@@ -1,4 +1,8 @@
-import { Journal } from './journal.mjs'
+import { campaign } from '../fable-campaign.mjs'
+import { Timeline } from '../../src/timeline.mjs'
+import { weatherBook, weather, roots, traceHint } from './weather.mjs'
+import { tracer } from './bank.mjs'
+import { Journal, restoreJournal } from './journal.mjs'
 import { notebook } from './notebook.mjs'
 import { channel } from './channel.mjs'
 import bg from './guardian.png'
@@ -43,10 +47,34 @@ export default async function runes(app) {
     flash = 0,
     layout = '',
     statusKey = ''
+  let passage = 0,
+    priorMemory = false
+  const held = new Timeline(app.vm, { steps: 1 })
   const book = new Journal(app.vm)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const trial = document.createElement('button')
+  trial.id = 'guardian'
+  trial.type = 'button'
+  extra.append(trial)
+  const sessions = new Map()
+  trial.onclick = () => {
+    if (journal.active()) return
+    const current = !!get('guardian')
+    if (!book.overflow) sessions.set(current, JSON.stringify(book.capture()))
+    else sessions.delete(current)
+    const other = sessions.get(!current)
+    if (other) restoreJournal(book, other)
+    else book.start(true, !current)
+    refresh()
+    cancel()
+    trial.blur()
+  }
   let carry = 0
   function reset() {
+    sessions.clear()
+    const active = !!get('guardian')
     book.reset()
+    if (active) book.start(true, true)
     refresh()
   }
   function refresh() {
@@ -57,6 +85,11 @@ export default async function runes(app) {
     pulse = -4
     flash = 0
     statusKey = ''
+    trial.textContent = 'Guardian'
+    trial.setAttribute('aria-pressed', String(!!get('guardian')))
+    trial.title = get('guardian')
+      ? 'Return to the classic grove'
+      : 'The guardian tips the ridge after every spell'
   }
   refresh()
   const journal = notebook(app, book, labels, refresh, () => {
@@ -99,9 +132,11 @@ export default async function runes(app) {
       const zoom = Math.max(h / image.height, w / image.width)
       g.drawImage(image, 0, (h - image.height * zoom) / 2, image.width * zoom, image.height * zoom)
     }
+    if (passage) weather(app, passage, reduced ? 0 : t)
     x = phone ? w / 2 : w * 0.714
-    r = phone ? Math.min(w * 0.31, h * 0.166) : Math.min(w * 0.152, h * 0.27)
-    y = phone ? h * 0.615 : h * 0.483
+    const short = !phone && app.py < 312
+    r = phone ? Math.min(w * 0.31, h * 0.166) : Math.min(w * 0.152, h * (short ? 0.229 : 0.27))
+    y = phone ? h * 0.615 : h * (short ? 0.523 : 0.483)
     const base = phone ? 0 : y - r - 72,
       target = teaching < 0 ? get('goal') : teaching
     if (phone) rect(g, 0, 0, w, h * 0.16, gradient(g, 0, 0, 0, h * 0.16, '#071d2de6', '#071d2d00'))
@@ -139,6 +174,7 @@ export default async function runes(app) {
             .padStart(2, '0'),
       )
     const status = get('result')
+    const total = get('signs')
     const effect = get('effect')
     const signature = [
       status,
@@ -146,6 +182,10 @@ export default async function runes(app) {
       target,
       get('roundNo'),
       get('hearts'),
+      get('guardian'),
+      get('slope'),
+      get('misdirected'),
+      get('targetBank'),
       effect,
       dots,
       get('running'),
@@ -185,10 +225,34 @@ export default async function runes(app) {
                     ? 'Tap points, then choose Cast'
                     : 'Trace the glyph in one stroke'
                   : aim
-      $('spellCue').textContent = cue
-      $('spellCount').textContent = 'Matched ' + get('roundNo') + ' / 9'
+      const guardian = !!get('guardian')
+      let hint = cue
+      if (guardian && teaching < 0 && !status) {
+        const bank = get('slope') > 0 ? 'right' : 'left'
+        if (effect === 1)
+          hint = !get('ridge')
+            ? 'No ridge. Lift the summit first.'
+            : get('targetBank') !== get('pour')
+              ? 'Wrong bank. Read the new slope.'
+              : 'Rain flows ' + (get('pour') > 0 ? 'right' : 'left')
+        else if (!effect)
+          hint =
+            target === 0
+              ? 'Raise the ridge. Watch it tip.'
+              : target === 1
+                ? e.placeTide()
+                  ? 'Shift the glyph ' + bank + '.'
+                  : 'Aim ' + bank + '. Start at the gold dot.'
+                : 'Strike the wet channel.'
+      }
+      if (passage) {
+        if (status) hint = status === 1 ? 'Every root is lit.' : 'The grove fell dark.'
+        else if (!effect) hint = traceHint(app, target, dots)
+      }
+      $('spellCue').textContent = hint
+      $('spellCount').textContent = 'Matched ' + get('roundNo') + ' / ' + total
       $('fieldNotes').classList.toggle('finished', !!status)
-      $('strokeArea').setAttribute('aria-label', heading + ' · ' + cue)
+      $('strokeArea').setAttribute('aria-label', heading + ' · ' + hint)
       $('strokeArea').setAttribute('aria-busy', String(!!effect && !status))
       $('seal').disabled = !dots || points.length < 2 || !!effect || !!status
       $('teach').disabled = !!effect || !!status
@@ -218,7 +282,7 @@ export default async function runes(app) {
     g.strokeStyle = tint
     g.stroke()
     if (status) {
-      title(g, get('roundNo') + ' / 9', x, y, 53, gold, 'center')
+      title(g, get('roundNo') + ' / ' + total, x, y, 53, gold, 'center')
     } else if (effect) {
       // The input circle becomes a magnifying lens while casting. Keep the
       // actual droplet count and both receiving roots in view on a phone.
@@ -233,16 +297,22 @@ export default async function runes(app) {
       mono(g, 'left   right', x, y + r * 0.67, Math.max(10 / app.scale, r * 0.092), gold, 'center')
       g.restore()
     } else if (teaching < 0) {
-      const pts = path(target, x, y, r * 0.615)
+      const pts = path(target, x + (e.placeTide() ? get('slope') * 0.21 * r : 0), y, r * 0.615)
+      const directed = passage || (get('guardian') && target === 1)
+      if (directed && (passage ? e.strokeBackward() : e.reverseCue())) pts.reverse()
       if (!memory || !get('running') || get('seconds') > get('limit') - 0.69) {
         g.globalAlpha = pen ? 0.23 : 0.89
         stroke(pts, tint, 3.8)
-        const cur = (t * 8) % 19
+        const cur = reduced ? 0 : (t * 8) % 19
         const l = Math.floor(cur),
           p = pts[l],
           q = pts[l + 1]
         circle(g, p[0] + (q[0] - p[0]) * (cur - l), p[1] + (q[1] - p[1]) * (cur - l), 5.2, ivory)
         g.globalAlpha = 1
+      }
+      if (directed && !pen) {
+        tracer(g, pts, r)
+        if (e.chooseBank()) tracer(g, pts.toReversed(), r)
       }
     }
     if (!status && !effect && points.length && (pen || after > 0 || (dots && !get('feedback')))) {
@@ -255,14 +325,20 @@ export default async function runes(app) {
     const foot = y + r + (phone ? 23 : 30)
     if (after > 0 || (!get('running') && get('last') === -1 && flash === -2)) {
       const message =
-        flash === -2
-          ? 'Try a slower stroke.'
-          : flash === 2
-            ? 'Learned'
-            : flash < 0
-              ? 'Light lost'
-              : 'Matched'
-      txt(g, message, x, foot, 15, flash < 0 ? '#ff9576' : ivory, 'center')
+        flash === -6
+          ? 'Reverse the stroke'
+          : flash === -5
+            ? 'Move the mark off centre'
+            : flash === -4
+              ? 'Wrong bank'
+              : flash === -2
+                ? 'Try a slower stroke.'
+                : flash === 2
+                  ? 'Learned'
+                  : flash < 0
+                    ? 'Light lost'
+                    : 'Matched'
+      txt(g, message, x, foot, Math.max(15, 9 / app.scale), flash < 0 ? '#ff9576' : ivory, 'center')
     } else {
       for (let j = 0; j < 3; j++) {
         const xx = x + (j - 1) * 23
@@ -278,25 +354,33 @@ export default async function runes(app) {
         )
       }
     }
-    slots = labels.map((s, i) => {
-      const xx = x + (i - 1) * Math.min(126, r * 0.9)
-      circle(
-        g,
-        xx,
-        row,
-        27,
-        i === teaching ? '#754d37' : '#081e2fbc',
-        i === teaching ? ivory : '#ba9e67',
-        1,
-      )
-      line(g, path(i, xx, row, 15), pal[i], 2.7)
-      txt(g, s, xx, row + 42, 13, ivory, 'center')
-      return { x: xx, y: row }
-    })
-    if (!phone) {
+    if (passage) {
+      slots = []
+      roots(app, passage, x, row, r)
+    } else
+      slots = labels.map((s, i) => {
+        const xx = x + (i - 1) * Math.min(126, r * 0.9)
+        circle(
+          g,
+          xx,
+          row,
+          27,
+          i === teaching ? '#754d37' : '#081e2fbc',
+          i === teaching ? ivory : '#ba9e67',
+          1,
+        )
+        line(g, path(i, xx, row, 15), pal[i], 2.7)
+        txt(g, s, xx, row + 42, Math.max(13, 9 / app.scale), ivory, 'center')
+        return { x: xx, y: row }
+      })
+    if (!phone && !short) {
       const note = status
-        ? 'Longest chain ' + get('bestStreak') + ' / 9'
-        : 'Select a small rune to teach it your own mark.'
+        ? 'Longest chain ' + get('bestStreak') + ' / ' + total
+        : passage
+          ? 'Each lit root keeps the water flowing.'
+          : get('guardian')
+            ? 'Each cast tips the ridge. Follow the steep bank.'
+            : 'Select a small rune to teach it your own mark.'
       txt(g, note, 36, h - 26, 15, ivory)
     }
   }
@@ -322,6 +406,7 @@ export default async function runes(app) {
   function press(p) {
     if (pen || (get('effect') && !get('result'))) return
     if (get('result')) {
+      if (passage) return
       if (Math.hypot(p.x - x, p.y - y) < r * 1.1) {
         book.start()
         carry = 0
@@ -368,8 +453,12 @@ export default async function runes(app) {
         app.say('Draw a more distinct glyph. The old one is safe.', 2100)
       }
     } else {
-      book.cast()
+      if (passage) e.cast()
+      else book.cast()
       flash = get('feedback')
+      // Remove a completed mark before showing the next direction.
+      if (flash === 1 && get('guardian')) points = []
+      $('strokeArea').setAttribute('aria-busy', String(!!get('effect') && !get('result')))
     }
     e.feedback.value = 0
     if (dots) {
@@ -408,7 +497,7 @@ export default async function runes(app) {
   c.addEventListener('pointerleave', () => {
     if (!pen) c.style.cursor = 'default'
   })
-  return {
+  const player = {
     draw,
     reset,
     press,
@@ -429,13 +518,15 @@ export default async function runes(app) {
               : 'default'
     },
     pause(on) {
-      app.bar.inert = on
+      app.bar.inert = trial.inert = $('fieldNotes').inert = on
       if (on) cancel()
     },
     key(k) {
       if (k === 'Enter' && dots) seal.click()
       if (k === 'Backspace' && dots) cancel()
+      if (passage) return
       if (k === 'KeyJ') journal.show()
+      if (k === 'KeyG') trial.click()
     },
     release,
     update(dt) {
@@ -446,7 +537,8 @@ export default async function runes(app) {
       if (teaching < 0) {
         carry += dt * 120
         while (carry >= 1) {
-          book.step()
+          if (passage) e.step(1 / 120)
+          else book.step()
           carry--
         }
       }
@@ -465,4 +557,36 @@ export default async function runes(app) {
       return slots
     },
   }
+
+  function memoryButton() {
+    $('memory').setAttribute('aria-pressed', String(memory))
+    $('memory').classList.toggle('active', memory)
+  }
+  return campaign(
+    app,
+    player,
+    weatherBook(app, {
+      start(n) {
+        cancel()
+        if (!passage) {
+          held.save()
+          priorMemory = memory
+          memory = false
+          memoryButton()
+        }
+        passage = n
+        e.watershed(n)
+        refresh()
+      },
+      leave() {
+        held.rewind()
+        passage = 0
+        memory = priorMemory
+        memoryButton()
+        refresh()
+        cancel()
+      },
+      outcome: () => e.stormScore(),
+    }),
+  )
 }

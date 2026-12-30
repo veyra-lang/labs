@@ -353,3 +353,59 @@
   color: #ffdea4;
   font: 500 13px Plex;
 }
+
+.runes #extra #guardian {
+  position: absolute;
+  top: 15px;
+  left: 18px;
+  padding: 0 12px;
+  color: #ffe09f;
+  border: 1px solid #dfb871a3;
+  background: #061b29dc;
+  border-radius: 4px;
+  font: 700 14px Manrope;
+  min-height: 36px;
+  touch-action: manipulation;
+}
+.runes #guardian:hover {
+  border-color: #fff1b6;
+}
+@media (max-width: 700px) {
+  .runes #extra #guardian {
+    top: 4px;
+    left: 6px;
+    min-height: 31px;
+    font-size: 12px;
+    padding: 0 7px;
+  }
+}
+@media (max-width: 415px) {
+  .runes #extra #guardian {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  .runes #spellTitle {
+    font-size: min(6.7vw, 23px);
+  }
+}
+
+.runes #extra #guardian[aria-pressed='true'] {
+  background: #ffdf9a;
+  color: #17393d;
+}
+@media (max-height: 365px) and (orientation: landscape) {
+  .runes #extra #guardian,
+  .runes #extra #fieldNotes {
+    min-height: 31px;
+    font-size: 11px;
+    padding: 0 6px;
+    top: 3px;
+  }
+  .runes #spellCue,
+  .runes #spellCount {
+    font-size: 10px;
+  }
+  .runes #spellStatus {
+    gap: 0;
+  }
+}

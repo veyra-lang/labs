@@ -2,6 +2,25 @@ import { instantiate } from '../../src/index.mjs'
 import { agrees, check, entries, integer, parse, real, regression, scalar } from '../recording.mjs'
 
 const format = 'veyra.echo.1'
+const festival = 'veyra.echo.festival.1'
+const nightFormat = 'veyra.echo.night.1'
+const patrolReals = ['watchX', 'watchY', 'faceX', 'faceY', 'noiseX', 'noiseY']
+const patrolInts = [
+  'noteAt',
+  'lastBell',
+  'stepCount',
+  'onBrass',
+  'heard',
+  'startled',
+  'pursuit',
+  'suspicion',
+  'seenActor',
+  'alarmAt',
+  'sealedAway',
+]
+export function watchState(get) {
+  return Object.fromEntries([...patrolReals, ...patrolInts].map(field => [field, get(field)]))
+}
 export const reelBytes = 384 * 1024
 
 // A take records decisions and durations. Replacing a take drops the
@@ -18,6 +37,10 @@ export class Reels {
   }
   reset(stage) {
     this.e.init(stage)
+    this.takes = [[]]
+  }
+  premiere(n) {
+    check(this.e.premiere(integer(n, 1, 50)))
     this.takes = [[]]
   }
   finished() {
@@ -73,7 +96,17 @@ export class Reels {
       this.a['actor.y'][i],
     ])
     const opened = Array.from(this.a['plate.open'].slice(0, read('gates')))
-    return { tick: read('tick'), owner: read('owner'), points, opened }
+    const s = { tick: read('tick'), owner: read('owner'), points, opened }
+    if (read('booking'))
+      s.pass = {
+        x: read('permitX'),
+        y: read('permitY'),
+        punched: read('punched'),
+        ready: this.e.needPass(),
+        late: read('badCue'),
+      }
+    if (this.e.night()) s.guard = watchState(read)
+    return s
   }
   capture() {
     const result = this.sample()
@@ -91,13 +124,45 @@ export class Reels {
       'armed',
     ])
       result[key] = this.get(key)
-    return { format, stage: this.get('stage'), hz: 60, takes: structuredClone(this.takes), result }
+    if (this.e.night()) {
+      // Check every cue, even if a later call led the guard back to the
+      // same final pose. Playback still reads only the original commands.
+      result.footprints = []
+      for (let k = 0; k < this.a.footsteps.length; k++) {
+        const pad = this.a.footsteps[k]
+        if (pad) result.footprints.push([k, pad, this.a['film.x'][k], this.a['film.y'][k]])
+      }
+    }
+    const roll = this.get('booking')
+    if (roll) {
+      result.crew = this.e.crewTime()
+      result.grade = this.e.printScore()
+    }
+    return {
+      format: roll ? festival : this.e.night() ? nightFormat : format,
+      ...(roll ? { roll } : {}),
+      stage: this.get('stage'),
+      hz: 60,
+      takes: structuredClone(this.takes),
+      result,
+    }
   }
 }
 function validated(text) {
-  const film = parse(text, format, ['stage', 'hz', 'takes', 'result'], reelBytes)
-  integer(film.stage, 1, 3)
-  check(film.hz === 60 && entries(film.takes, 5).length > 0)
+  check(typeof text === 'string' && text.length <= reelBytes)
+  const kind = JSON.parse(text)?.format
+  const tour = kind === festival
+  check(kind === format || kind === nightFormat || tour)
+  const film = parse(
+    text,
+    kind,
+    ['stage', 'hz', 'takes', 'result', ...(tour ? ['roll'] : [])],
+    reelBytes,
+  )
+  if (tour) integer(film.roll, 1, 50)
+  const live = kind === nightFormat || (tour && film.stage >= 4)
+  integer(film.stage, live ? 4 : 1, live ? 6 : 3)
+  check(film.hz === 60 && entries(film.takes, live ? (film.stage === 6 ? 3 : 2) : 5).length > 0)
   for (const list of film.takes) {
     let frames = 0
     for (const row of entries(list, 2163)) {
@@ -118,7 +183,8 @@ function validated(text) {
   return film
 }
 function run(reels, film, collect = false) {
-  reels.reset(film.stage)
+  if (film.roll) reels.premiere(film.roll)
+  else reels.reset(film.stage)
   const shots = []
   for (const [index, list] of film.takes.entries()) {
     check(reels.get('take') === index)
@@ -144,13 +210,19 @@ export function screening(vm, text, collect = false) {
   agrees(film, ghost.capture())
   return { film, shots }
 }
-export function restoreReels(reels, text) {
+export function restoreReels(reels, text, expectedRoll) {
   const { film } = screening(reels.vm, text)
+  if (expectedRoll !== undefined && (film.roll ?? 0) !== expectedRoll)
+    throw Error(
+      film.roll
+        ? 'Open campaign level ' + film.roll + ' before loading this reel.'
+        : 'Choose Original game before loading this reel.',
+    )
   run(reels, film)
 }
 export function reelProof(source, file) {
   const film = validated(JSON.stringify(file))
-  const lines = ['init(' + film.stage + ')']
+  const lines = [film.roll ? 'premiere(' + film.roll + ')' : 'init(' + film.stage + ')']
   for (const list of film.takes)
     for (const cmd of list) {
       if (!cmd.length) lines.push('waitHere()')
@@ -176,9 +248,46 @@ export function reelProof(source, file) {
         real(scalar(y, 0, 392)),
     )
   }
+  if (film.roll) {
+    assertions.push(
+      'booking == ' + film.roll,
+      'stage == ' + film.stage,
+      'crewTime() == ' + integer(film.result.crew, 0, 720),
+      'printScore() == ' + integer(film.result.grade, -1, 3),
+      'punched == ' + !!integer(film.result.pass.punched, 0, 1),
+    )
+  }
+  if (film.stage >= 4) {
+    const guard = film.result.guard
+    for (const step of entries(film.result.footprints, 720)) {
+      check(entries(step, 4).length === 4)
+      const [k, pad, x, y] = step
+      const i = integer(k, 0, 719)
+      assertions.push('footsteps[' + i + '] == ' + integer(pad, 1, 2))
+      assertions.push(
+        'film[' +
+          i +
+          '].x == ' +
+          real(scalar(x, 0, 960)) +
+          ' && film[' +
+          i +
+          '].y == ' +
+          real(scalar(y, 0, 392)),
+      )
+    }
+    for (const k of patrolReals) assertions.push(k + ' == ' + real(scalar(guard[k], -1, 960)))
+    for (const k of patrolInts) {
+      const name = k === 'sealedAway' ? 'int(sealedAway)' : k
+      assertions.push(name + ' == ' + integer(guard[k], -1, 720))
+    }
+    assertions.push('plate[0].open == ' + !!integer(film.result.opened[0], 0, 1))
+  }
   return regression(source, {
     name: 'playReels',
-    title: 'recorded handover and exit',
+    title:
+      film.format === nightFormat
+        ? 'recorded steps, guard and outcome'
+        : 'recorded handover and exit',
     commands: lines,
     output: 'tick',
     assertions,

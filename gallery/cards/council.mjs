@@ -9,7 +9,7 @@ export function council(app, laws, details, commit) {
     <div class="lawTop"><h2 id="lawHeading"></h2><button id="leaveBook" aria-label="Close">×</button></div>
     <p id="lawIntro"></p>
     <div id="codex"></div>
-    <div id="gifts" hidden><span>Court gift</span><button id="gift0"></button><button id="gift1"></button></div>
+    <div id="gifts" aria-live="polite" hidden><span>Court gift</span><button id="gift0"></button><button id="gift1"></button></div>
   `
 
   extra.append(book)
@@ -86,6 +86,23 @@ export function council(app, laws, details, commit) {
       const amount = chosen ? e.reward(chosen, g) : 0
       const health = amount ? ' and +' + amount + ' health' : ' without healing'
       button.textContent = (g ? '+2 damage' : '+5 capacity') + (chosen ? health : '')
+      if (chosen && get('rivalry')) {
+        const law = e.citation(chosen, g)
+        const hit = e.forecast(chosen, g)
+        const warning = document.createElement('small')
+        warning.className = 'openingAttack'
+        const effect = [
+          '',
+          'Unhealed wounds add damage.',
+          'Ignores your guard.',
+          'Each hit you land adds 2 to theirs.',
+        ][law]
+        const lethal = hit >= get('hp') + amount
+        warning.textContent =
+          laws[law] + ' · ' + hit + ' damage. ' + effect + (lethal ? ' Lethal.' : '')
+        warning.classList.toggle('lethal', lethal)
+        button.append(warning)
+      }
     }
   }
   function show(next, index = -1) {
@@ -103,7 +120,12 @@ export function council(app, laws, details, commit) {
           ? ['Issue an edict', 'It binds both sides until replaced or the audience ends.']
           : ['Laws of the court', 'Sealed laws and the current edict apply together.']
     $('lawHeading').textContent = heading
-    $('lawIntro').textContent = intro
+    $('lawIntro').textContent =
+      next === 'seal' && get('rivalry')
+        ? get('remembered') || get('charter')
+          ? 'Your rival can cite a law you used or sealed. Each gift shows their opening hit. An appeal costs one action and cancels that hit.'
+          : 'Your first seal gives the next rival a claim. Each gift shows their opening hit. One action cancels it.'
+        : intro
     refresh()
     book.showModal()
   }

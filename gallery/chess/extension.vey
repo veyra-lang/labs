@@ -1,0 +1,592 @@
+// Short, exact mating proofs. The defender may answer with any legal
+// reply, including a capture, promotion, block or king move. No puzzle
+// answer or line is kept in the application data.
+state fileId = 0
+state fileLimit = 0
+state fileLeft = 0
+state filePlayer = 1
+state filePhase = 0
+state fileFault = false
+state fileDefence = -1
+state fileAdvice = -1
+state fileReview = 0
+state fileBranches = 0
+state fileChoices = 0
+state fileHint = 0
+
+fn fileForces(depth: int, level: int, collect: bool) -> int {
+    let count = generate(level)
+    var winning = -1
+    for i in 0..count {
+        let move = moves[level * 256 + i]
+        push(move, level)
+        let check = attacker(royal(side), -side) >= 0
+        var forced = false
+        if depth == 1 {
+            forced = check && generate(level + 1, true) == 0
+        } else {
+            let replies = generate(level + 1)
+            forced = check || replies != 0
+            for j in 0..replies {
+                let defence = moves[(level + 1) * 256 + j]
+                push(defence, level + 1)
+                let holds = fileForces(depth - 1, level + 2, false) >= 0
+                pop(defence, level + 1)
+                if !holds {
+                    forced = false
+                    break
+                }
+            }
+        }
+        pop(move, level)
+        if forced {
+            winning = move
+            if !collect {
+                break
+            }
+            fileChoices += 1
+        }
+    }
+    return winning
+}
+
+pub fn fileProof(depth: int) -> int {
+    fileChoices = 0
+    if depth < 1 || depth > 3 || result != 0 {
+        return -1
+    }
+    return fileForces(depth, 1, true)
+}
+
+// File phases: 0 your move, 1 defence pending, 2 refuted, 3 sealed.
+state fileVersion = 0
+
+pub fn fileOpen(n: int, variation: int = 0) -> bool {
+    if n < 1 || n > 50 || variation < 0 || variation > 255 {
+        return false
+    }
+    fileId = n
+    filePlayer = 1
+    fileLimit = n <= 10 ? 1 : n <= 30 ? 2 : 3
+    fileLeft = fileLimit
+    fileVersion = variation
+    filePhase = 0
+    fileHint = 0
+    fileChoices = 0
+    fileReview = 0
+    fileFault = false
+    fileDefence = -1
+    fileAdvice = -1
+    fileBranches = 0
+    for i in 0..64 {
+        board[i] = 0
+    }
+    fileBoard(n)
+    return setup(filePlayer, 0, -1, 0) && result == 0
+}
+
+pub fn fileClue() -> int {
+    if fileId == 0 || filePhase != 0 || side != filePlayer || result != 0 {
+        return -1
+    }
+    if fileAdvice < 0 {
+        fileAdvice = fileForces(fileLeft, 1, false)
+    }
+    fileHint = min(fileHint + 1, 3)
+    return fileAdvice
+}
+
+pub fn filePlay(s: int, t: int, promo: int = 0) -> int {
+    if fileId == 0 || side != filePlayer || filePhase != 0 || result != 0 {
+        return -1
+    }
+    let code = play(s, t, promo)
+    if code != 0 {
+        return code
+    }
+    fileHint = 0
+    fileAdvice = -1
+    fileLeft -= 1
+    fileDefence = -1
+    fileBranches = legalCount
+    fileFault = false
+    if result == 1 {
+        mapNet()
+        filePhase = 3
+        return 0
+    }
+    if result != 0 {
+        filePhase = 2
+        fileFault = true
+        return 0
+    }
+    filePhase = 1
+    // A defence that refutes the proposed solution beats every other reply.
+    // In a forced line, prefer the defences requiring the most moves.
+    var best = -1
+    for i in 0..legalCount {
+        let reply = moves[(fileVersion + i) % legalCount]
+        push(reply, 0)
+        var needed = 1
+        while needed <= fileLeft && fileForces(needed, 1, false) < 0 {
+            needed += 1
+        }
+        pop(reply, 0)
+        if needed > best {
+            best = needed
+            fileDefence = reply
+        }
+        if needed > fileLeft {
+            fileFault = true
+            break
+        }
+    }
+    if !fileFault && fileVersion > 0 && ply == 1 {
+        // On replay let the player investigate a different sound line.
+        fileDefence = moves[(fileVersion - 1) % legalCount]
+    }
+    return 0
+}
+
+pub fn fileReply() -> bool {
+    if filePhase != 1 || side == filePlayer || fileDefence < 0 {
+        return false
+    }
+    let m = fileDefence
+    if play(source(m), endSquare(m), replacement(m)) != 0 {
+        return false
+    }
+    filePhase = fileFault || result != 0 ? 2 : 0
+    return true
+}
+
+pub fn fileUndo() -> bool {
+    if fileId == 0 || ply == 0 || filePhase == 3 {
+        return false
+    }
+    let before = ((ply - 1) / 2) * 2
+    if !seek(before) {
+        return false
+    }
+    fileLeft = fileLimit - before / 2
+    filePhase = 0
+    fileHint = 0
+    fileDefence = -1
+    fileAdvice = -1
+    fileFault = false
+    fileReview += 1
+    return true
+}
+
+fn fileBoard(n: int) {
+    if n == 1 {
+        board[30] = 5
+        board[45] = 6
+        board[63] = -6
+    }
+    if n == 2 {
+        board[0] = 4
+        board[6] = 6
+        board[53] = -1
+        board[54] = -1
+        board[55] = -1
+        board[62] = -6
+    }
+    if n == 3 {
+        board[0] = 6
+        board[10] = 3
+        board[16] = -6
+        board[22] = 2
+        board[46] = -1
+        board[47] = 3
+    }
+    if n == 4 {
+        filePlayer = -1
+        board[12] = -4
+        board[16] = 6
+        board[26] = -6
+        board[57] = -4
+    }
+    if n == 5 {
+        filePlayer = -1
+        board[0] = 6
+        board[8] = 5
+        board[11] = -2
+        board[19] = -6
+        board[26] = -3
+        board[32] = -4
+    }
+    if n == 6 {
+        filePlayer = -1
+        board[0] = 6
+        board[2] = -6
+        board[16] = 3
+        board[32] = -4
+        board[39] = 1
+        board[40] = -4
+    }
+    if n == 7 {
+        board[0] = 2
+        board[4] = -6
+        board[13] = -1
+        board[19] = 5
+        board[29] = 6
+        board[39] = -4
+        board[49] = 1
+    }
+    if n == 8 {
+        board[7] = -6
+        board[10] = 2
+        board[15] = -3
+        board[21] = 6
+        board[29] = 3
+        board[35] = 3
+    }
+    if n == 9 {
+        board[9] = 3
+        board[12] = -1
+        board[34] = 6
+        board[40] = -6
+        board[46] = -2
+        board[48] = 1
+        board[54] = 1
+    }
+    if n == 10 {
+        board[30] = 3
+        board[43] = 6
+        board[45] = -6
+        board[52] = 1
+        board[54] = 4
+        board[63] = -3
+    }
+    if n == 11 {
+        filePlayer = -1
+        board[39] = -5
+        board[41] = -6
+        board[59] = 6
+    }
+    if n == 12 {
+        filePlayer = -1
+        board[18] = -4
+        board[28] = -1
+        board[31] = -1
+        board[40] = 6
+        board[42] = 1
+        board[50] = -6
+    }
+    if n == 13 {
+        filePlayer = -1
+        board[2] = -2
+        board[4] = 6
+        board[6] = -6
+        board[9] = -1
+        board[14] = 2
+        board[61] = -5
+    }
+    if n == 14 {
+        board[10] = 2
+        board[40] = 6
+        board[53] = 1
+        board[57] = 2
+        board[58] = -6
+    }
+    if n == 15 {
+        board[1] = -6
+        board[12] = 2
+        board[13] = 5
+        board[18] = 6
+        board[19] = -1
+        board[21] = -4
+    }
+    if n == 16 {
+        board[8] = -1
+        board[34] = 6
+        board[42] = 2
+        board[43] = -3
+        board[51] = 4
+        board[58] = -6
+    }
+    if n == 17 {
+        board[3] = -6
+        board[8] = 6
+        board[13] = -5
+        board[27] = 2
+        board[37] = 5
+        board[50] = 1
+    }
+    if n == 18 {
+        filePlayer = -1
+        board[22] = 1
+        board[41] = -6
+        board[46] = -4
+        board[49] = 4
+        board[55] = -4
+        board[58] = 6
+    }
+    if n == 19 {
+        board[27] = -2
+        board[34] = 4
+        board[48] = 4
+        board[52] = 2
+        board[54] = -4
+        board[61] = 6
+        board[63] = -6
+    }
+    if n == 20 {
+        filePlayer = -1
+        board[13] = -1
+        board[15] = 6
+        board[30] = -4
+        board[37] = -6
+    }
+    if n == 21 {
+        board[11] = 5
+        board[22] = -1
+        board[24] = 6
+        board[36] = -1
+        board[40] = -6
+        board[43] = -1
+        board[50] = 1
+    }
+    if n == 22 {
+        filePlayer = -1
+        board[6] = 6
+        board[8] = -1
+        board[18] = -4
+        board[19] = -6
+        board[37] = 1
+    }
+    if n == 23 {
+        filePlayer = -1
+        board[24] = -6
+        board[37] = -1
+        board[40] = 6
+        board[48] = 3
+        board[49] = 4
+        board[51] = -5
+    }
+    if n == 24 {
+        board[5] = 2
+        board[33] = 4
+        board[36] = 6
+        board[43] = -1
+        board[48] = 3
+        board[55] = -1
+        board[58] = -6
+    }
+    if n == 25 {
+        board[8] = -2
+        board[26] = 4
+        board[27] = 4
+        board[34] = 2
+        board[60] = 6
+        board[63] = -6
+    }
+    if n == 26 {
+        board[13] = -1
+        board[23] = -1
+        board[31] = 2
+        board[33] = 4
+        board[36] = 6
+        board[42] = 4
+        board[59] = -6
+    }
+    if n == 27 {
+        filePlayer = -1
+        board[6] = -2
+        board[19] = 1
+        board[21] = -6
+        board[28] = 1
+        board[30] = 1
+        board[39] = 6
+        board[41] = 2
+        board[42] = -4
+        board[54] = -4
+    }
+    if n == 28 {
+        board[39] = 4
+        board[44] = 3
+        board[45] = 6
+        board[47] = -1
+        board[53] = 1
+        board[57] = -4
+        board[59] = -6
+    }
+    if n == 29 {
+        board[1] = -6
+        board[16] = 5
+        board[19] = 6
+        board[46] = -3
+        board[49] = -1
+        board[61] = 2
+    }
+    if n == 30 {
+        filePlayer = -1
+        board[12] = -2
+        board[14] = -1
+        board[15] = -5
+        board[19] = 1
+        board[21] = 6
+        board[27] = 2
+        board[30] = 3
+        board[43] = -6
+    }
+    if n == 31 {
+        board[37] = 5
+        board[44] = 6
+        board[47] = -6
+    }
+    if n == 32 {
+        board[1] = 6
+        board[3] = -6
+        board[16] = 4
+        board[31] = 3
+        board[41] = 2
+    }
+    if n == 33 {
+        filePlayer = -1
+        board[10] = -1
+        board[19] = -3
+        board[34] = -6
+        board[40] = -1
+        board[56] = 6
+    }
+    if n == 34 {
+        filePlayer = -1
+        board[0] = -3
+        board[7] = -4
+        board[23] = 5
+        board[32] = -2
+        board[50] = -6
+        board[56] = 6
+    }
+    if n == 35 {
+        board[12] = 6
+        board[31] = -6
+        board[37] = 4
+        board[38] = 4
+        board[39] = -3
+        board[61] = 2
+    }
+    if n == 36 {
+        board[24] = -6
+        board[48] = 6
+        board[50] = 2
+        board[56] = 4
+        board[58] = 4
+    }
+    if n == 37 {
+        board[17] = -1
+        board[21] = -1
+        board[24] = 6
+        board[33] = 4
+        board[40] = -6
+        board[55] = 1
+    }
+    if n == 38 {
+        filePlayer = -1
+        board[20] = -6
+        board[28] = -2
+        board[31] = 6
+        board[32] = -4
+        board[46] = 1
+    }
+    if n == 39 {
+        board[1] = -6
+        board[11] = 6
+        board[37] = 4
+        board[38] = 3
+        board[52] = 2
+    }
+    if n == 40 {
+        board[17] = 4
+        board[19] = -1
+        board[34] = -2
+        board[40] = -6
+        board[43] = 6
+        board[52] = 1
+    }
+    if n == 41 {
+        filePlayer = -1
+        board[14] = 1
+        board[15] = 1
+        board[20] = -3
+        board[23] = 6
+        board[29] = -6
+        board[35] = -4
+        board[38] = 1
+    }
+    if n == 42 {
+        filePlayer = -1
+        board[10] = -1
+        board[11] = 6
+        board[23] = -5
+        board[26] = -6
+    }
+    if n == 43 {
+        board[0] = -6
+        board[2] = 6
+        board[17] = -5
+        board[31] = 2
+        board[47] = 5
+    }
+    if n == 44 {
+        board[11] = 2
+        board[28] = 4
+        board[37] = 6
+        board[51] = -1
+        board[54] = 3
+        board[55] = -6
+    }
+    if n == 45 {
+        board[4] = 5
+        board[13] = 6
+        board[15] = -6
+        board[16] = 1
+        board[22] = -1
+        board[54] = 1
+        board[55] = -1
+    }
+    if n == 46 {
+        filePlayer = -1
+        board[13] = -1
+        board[22] = -6
+        board[36] = 6
+        board[58] = -5
+    }
+    if n == 47 {
+        board[13] = -1
+        board[20] = 2
+        board[29] = 3
+        board[39] = -6
+        board[44] = 6
+        board[48] = 1
+    }
+    if n == 48 {
+        board[9] = -1
+        board[18] = 5
+        board[24] = -6
+        board[26] = -2
+        board[48] = 6
+        board[54] = 1
+    }
+    if n == 49 {
+        filePlayer = -1
+        board[0] = 6
+        board[10] = 1
+        board[11] = -6
+        board[25] = -3
+        board[29] = 3
+        board[31] = -2
+        board[60] = -4
+    }
+    if n == 50 {
+        board[2] = -6
+        board[4] = 2
+        board[12] = -4
+        board[18] = 6
+        board[19] = 1
+        board[21] = 5
+        board[42] = -3
+    }
+}

@@ -1,7 +1,8 @@
-import { maps, modes, cast, weapons, quests, levels, teamNames, bindings } from './i18n.mjs'
+import { maps, modes, cast, weapons, quests, levels, teamNames, bindings, encore } from './i18n.mjs'
 import { logo, ico } from './icons.mjs'
 import { skins } from './cast.mjs'
 import { flavors } from './blocks.mjs'
+import { bill, shiftNote, tickets, orderSteps } from './order-menu.mjs'
 const hex = c => '#' + c.toString(16).padStart(6, '0')
 const arrow = () => '<span class="arr">' + ico('next') + '</span>'
 const badge = (name, i) => '<span class="badge c' + i + '">' + ico(name) + '</span>'
@@ -45,8 +46,8 @@ export function home(c) {
   const { o, vm } = c
   const level = vm.e.tier(),
     xp = vm.a.progress[0]
-  const mode = modes[o.mode],
-    map = maps[o.map]
+  const mode = o.boss ? encore : modes[o.mode],
+    map = o.boss ? { title: encore.arena } : maps[o.map]
   const pick = (key, icon, label, value) =>
     '<button class="pick" data-act="' +
     key +
@@ -79,7 +80,7 @@ export function home(c) {
     '<div class="main-col"><div class="word">' +
     logo() +
     '</div><div class="picks">' +
-    pick('mode', mode.icon, 'MODE', mode.title) +
+    pick('mode', mode.icon, o.boss ? 'BOSS' : 'MODE', mode.title) +
     pick('map', 'pin', 'MAP', map.title) +
     '</div>' +
     '<button data-act="play" class="btn play">' +
@@ -87,14 +88,14 @@ export function home(c) {
     '<span>' +
     'PLAY' +
     '</span><small>' +
-    'BOTS · ' +
+    (o.boss ? 'BOSS · ' : 'BOTS · ') +
     levels[o.level].toUpperCase() +
     '</small></button>' +
     '<div class="duo">' +
     mainBtn('rooms', 'room', 'Friends', 'aqua') +
     mainBtn('heroes', 'gun', 'Loadout', 'lilac') +
     '</div>' +
-    '<div class="minor"><button data-act="how">' +
+    '<div class="minor"><button class="rushEntry" data-act="orders">Campaign · 50</button><button data-act="how">' +
     'How to play' +
     '</button><button data-act="records">' +
     'Challenges' +
@@ -142,19 +143,28 @@ export function standings(c, finish = false) {
   const rows = Array.from({ length: s.population }, (_, i) => i).sort(
     (a, b) => e.rank(a) - e.rank(b),
   )
-  const names = ['Player', 'Pops', 'Down', 'Help', 'Score']
+  const bonus = e.bottler()
+  const names = bonus
+    ? ['Player', 'Damage', 'Down', 'Vents', 'Score']
+    : ['Player', 'Pops', 'Down', 'Help', 'Score']
   return (
-    (e.together()
-      ? '<div class="total"><b class="mint">' +
-        teamNames[0] +
-        ' ' +
+    (bonus
+      ? '<div class="total"><b class="mint">Seals ' +
         s.scoreA +
-        '</b><b class="mango">' +
-        s.scoreB +
-        ' ' +
-        teamNames[1] +
-        '</b></div>'
-      : '') +
+        '/3</b><b class="mango">' +
+        (e.sealTime() / 60).toFixed(2) +
+        ' s</b></div>'
+      : e.together()
+        ? '<div class="total"><b class="mint">' +
+          teamNames[0] +
+          ' ' +
+          s.scoreA +
+          '</b><b class="mango">' +
+          s.scoreB +
+          ' ' +
+          teamNames[1] +
+          '</b></div>'
+        : '') +
     '<table class="stand"><thead><tr>' +
     names.map(n => '<th>' + n + '</th>').join('') +
     '</tr></thead><tbody>' +
@@ -171,11 +181,11 @@ export function standings(c, finish = false) {
           '</b> <small>' +
           (i === me ? 'YOU' : p.human[i] ? '#' + (i + 1) : 'BOT') +
           '</small></td><td>' +
-          p.pops[i] +
+          (bonus ? p.damage[i] : p.pops[i]) +
           '</td><td>' +
           p.falls[i] +
           '</td><td>' +
-          p.assists[i] +
+          (bonus ? p.bonus[i] : p.assists[i]) +
           '</td><td>' +
           p.total[i] +
           '</td></tr>',
@@ -188,9 +198,9 @@ export function standings(c, finish = false) {
         ' ' +
         'XP' +
         ' · ' +
-        'Best streak' +
-        ' ' +
-        p.best[me] +
+        (bonus
+          ? 'Team best ' + (a.progress[20] ? (a.progress[20] / 60).toFixed(2) + ' s' : '—')
+          : 'Best streak ' + p.best[me]) +
         ' · ' +
         'Accuracy' +
         ' ' +
@@ -219,22 +229,24 @@ function rooms(c) {
         ? 'Open the same page in a second tab of this browser and enter the room code. Keep the host tab open.'
         : 'Everyone opens the page served by the same Fizz Riot host. The server comes with the game source.') +
       '</p>' +
-      optionsRow(
-        'team',
-        'Team',
-        [
-          [-1, 'Auto'],
-          [0, teamNames[0]],
-          [1, teamNames[1]],
-        ],
-        o.team,
-      ) +
+      (o.boss
+        ? '<p>Two seats. A bot takes the other role until your friend joins.</p>'
+        : optionsRow(
+            'team',
+            'Team',
+            [
+              [-1, 'Auto'],
+              [0, teamNames[0]],
+              [1, teamNames[1]],
+            ],
+            o.team,
+          )) +
       '<div class="infoBox"><b>' +
-      modes[o.mode].title +
+      (o.boss ? encore.title : modes[o.mode].title) +
       ' · ' +
-      maps[o.map].title +
+      (o.boss ? encore.arena : maps[o.map].title) +
       '</b><small>' +
-      'Empty seats are filled by bots.' +
+      (o.boss ? 'Break three seals together.' : 'Empty seats are filled by bots.') +
       '</small></div>' +
       mainBtn('createRoom', 'room', 'Create room', 'play') +
       '<div class="join"><input id="roomInput" aria-label="' +
@@ -261,9 +273,9 @@ function rooms(c) {
     'Copy invite' +
     '</small></button>' +
     '<b>' +
-    modes[r.config.mode].title +
+    (r.config.boss ? encore.title : modes[r.config.mode].title) +
     ' · ' +
-    maps[r.config.map].title +
+    (r.config.boss ? encore.arena : maps[r.config.map].title) +
     '</b>' +
     r.players
       .map(
@@ -294,16 +306,36 @@ export function modal(c, name) {
   let title = '',
     content = '',
     size = 'normal'
-  if (name === 'mode') {
+  if (name === 'orders') {
+    title = 'Counter Run'
+    size = 'orderPanel'
+    content = tickets(c, mainBtn)
+  } else if (c.session && name === 'board') {
+    title = 'Your stops'
+    content = orderSteps(c)
+  } else if (c.session && name === 'result') {
+    title =
+      vm.s.result === 0
+        ? c.session.card.id === 50
+          ? 'All shifts done!'
+          : 'Order up!'
+        : 'Shift over'
+    content = bill(c, mainBtn)
+  } else if (name === 'mode') {
     size = 'wide'
     title = 'Pick a mode'
     content =
+      '<button class="option encore' +
+      (o.boss ? ' selected' : '') +
+      '" data-act="bottler">' +
+      badge('bolt', 4) +
+      '<span><b>Last Call · Co-op boss</b><small>Work the vent and fire at the gold valve. Swap roles after each seal.</small></span></button>' +
       '<div class="modes">' +
       modes
         .map(
           (m, i) =>
             '<button class="option ' +
-            (o.mode === i ? 'selected' : '') +
+            (!o.boss && o.mode === i ? 'selected' : '') +
             '" data-act="rule-' +
             i +
             '">' +
@@ -318,16 +350,18 @@ export function modal(c, name) {
       '</div>' +
       optionsRow(
         'level',
-        'Bots',
+        o.boss ? 'Difficulty' : 'Bots',
         levels.map((a, i) => [i, a]),
         o.level,
       ) +
-      optionsRow(
-        'count',
-        'Players',
-        [2, 4, 6, 8, 10, 12].map(i => [i, i]),
-        o.count,
-      ) +
+      (o.boss
+        ? '<p>Two players, or one player with a bot.</p>'
+        : optionsRow(
+            'count',
+            'Players',
+            [2, 4, 6, 8, 10, 12].map(i => [i, i]),
+            o.count,
+          )) +
       optionsRow(
         'seconds',
         'Time limit',
@@ -340,7 +374,7 @@ export function modal(c, name) {
       )
   } else if (name === 'map') {
     size = 'wide'
-    title = 'Pick an arena'
+    title = o.boss ? 'Leave Last Call for an arena?' : 'Pick an arena'
     content =
       '<div class="maps">' +
       [5, 4, 0, 1, 2, 3]
@@ -348,7 +382,7 @@ export function modal(c, name) {
           i =>
             '<button class="arena tile' +
             i +
-            (o.map === i ? ' selected' : '') +
+            (!o.boss && o.map === i ? ' selected' : '') +
             '" data-act="area-' +
             i +
             '"><div class="image" data-img="' +
@@ -454,6 +488,13 @@ export function modal(c, name) {
       '</div><p>' +
       'Each challenge adds 80 XP. Your progress stays on this device.' +
       '</p>' +
+      (p[19]
+        ? '<div class="choiceRow">Last Call · ' +
+          p[19] +
+          ' wins<b>' +
+          (p[20] / 60).toFixed(2) +
+          ' s</b></div>'
+        : '') +
       '<details><summary>' +
       'Personal bests by mode' +
       '</summary>' +
@@ -479,7 +520,7 @@ export function modal(c, name) {
     content =
       optionsRow(
         'level',
-        'Bots',
+        o.boss || vm.e.bottler() ? 'Difficulty' : 'Bots',
         levels.map((a, i) => [i, a]),
         o.level,
       ) +
@@ -523,12 +564,17 @@ export function modal(c, name) {
       'Walk into ladders to climb. Duck to crawl through vents. Jump pads launch you. Pick up hearts, shields and speed cans.' +
       '</p>'
   } else if (name === 'source') {
-    title = 'Spawn protection'
+    title = o.boss ? 'Hold the vent' : 'Spawn protection'
     content =
       '<p>' +
-      'On Easy you get 3.5 seconds to look around. Your first shot or throw ends it. The game runs at 60 steps per second.' +
+      (o.boss
+        ? 'Stand on the blue grate. Hold E or the gear button without firing. Keep it pressed to give your partner twice as long to hit the valve.'
+        : 'On Easy you get 3.5 seconds to look around. Your first shot or throw ends it. The game runs at 60 steps per second.') +
       '</p><pre class="sourceSample" id="sample"></pre>' +
       mainBtn('download', 'down', 'Save the Veyra source', 'aqua') +
+      (__RIOT_INSPECT__ || document.body.hasAttribute('data-kit')
+        ? ''
+        : '<a class="sourceKit" href="fizz-riot.zip" download="fizz-riot.zip">Full project · ZIP</a>') +
       '<p>Veyra Engine · MITNC-1.0 · Manrope · Russo One · Press Start 2P · fflate</p><details><summary>' +
       'Licences' +
       '</summary><pre id="notices"></pre></details>'
@@ -536,9 +582,14 @@ export function modal(c, name) {
     title = c.net ? 'Match in progress' : 'Paused'
     content =
       '<div class="stack"><p>' +
-      modes[vm.s.mode].hint +
+      (c.session
+        ? shiftNote(vm, c.session.card)
+        : vm.e.bottler()
+          ? encore.hint + ' Jump the low orange wave and crouch under the high purple one.'
+          : modes[vm.s.mode].hint) +
       '</p>' +
       mainBtn('resume', 'play', 'Resume', 'play') +
+      (c.session ? mainBtn('orders', 'list', 'Campaign · Tickets', 'aqua') : '') +
       mainBtn('how', 'list', 'Controls') +
       mainBtn('settings', 'gear', 'Settings') +
       (c.net ? mainBtn('copy', 'room', 'Copy invite') : mainBtn('restart', 'reload', 'Restart')) +
@@ -552,10 +603,19 @@ export function modal(c, name) {
       : vm.s.result === -1
         ? 'Draw'
         : vm.e.won(c.me)
-          ? 'Victory!'
+          ? vm.e.bottler()
+            ? 'Bottler popped!'
+            : 'Victory!'
           : 'Round over'
     content =
       standings(c, finish) +
+      (finish &&
+      vm.s.mode === 5 &&
+      vm.s.result === 0 &&
+      !vm.e.bottler() &&
+      (!c.net || c.netInfo.owner)
+        ? mainBtn('encore', 'bolt', 'Last Call · Face the boss', 'aqua encoreGo')
+        : '') +
       (finish
         ? '<div class="duo">' +
           mainBtn('leave', 'back', 'Lobby') +

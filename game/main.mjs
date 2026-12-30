@@ -1,4 +1,7 @@
+import { postOffice } from './express-ui.mjs'
+import express from './express.vey'
 import { Flight } from './simulation.mjs'
+import { wingRoom } from './wing-room.mjs'
 import { world } from './world.mjs'
 import { laboratory, saveFile } from './lab.mjs'
 import { drawIcons, icon } from './icons.mjs'
@@ -10,6 +13,7 @@ import swarm from './swarm.vey'
 import bot from './bot.vey'
 import policy from './policy.vey'
 import demonstrations from './demonstrations.vey'
+import relay from './relay.vey'
 
 const $ = id => document.getElementById(id)
 const search = new URLSearchParams(location.search)
@@ -50,6 +54,7 @@ function labelControls() {
   label('pause', 'Pause · Esc')
   label('demo', 'Autopilot follows a preset curve')
   label('pair', 'Train a wingman for the paired course')
+  label('relay', 'Take turns with a friend')
   label('target', 'Steer to this gate')
   label('course', 'Course')
   label('format', 'Weight format')
@@ -81,7 +86,7 @@ function launch() {
   const density = [16384, 65536, 262144, 1048576].includes(stored) ? stored : 65536
   let lab
   const sim = new Flight(
-    { flight, bridge, profile, swarm, bot, policy, demonstrations },
+    { flight, bridge, profile, swarm, bot, policy, demonstrations, relay, express },
     { density, onError: () => lab?.failed() },
   )
   const saved = store.get('quality', 'auto')
@@ -95,6 +100,17 @@ function launch() {
   let retryOptions = null,
     pointed = false
   lab = laboratory(sim, notify, (brain, course, role) => start(false, false, brain, course, role))
+  const room = wingRoom(sim, change, (key, wing) => start(false, false, null, key, 'relay', wing))
+  const office = postOffice(sim, {
+    menu,
+    change,
+    aim: pickGate,
+    resume: () => {
+      setAuto(false)
+      change('play')
+    },
+    launch: id => start(false, false, null, 0, 'post', null, id),
+  })
   const track = Array.from({ length: 24 }, () =>
     $('track').appendChild(document.createElement('i')),
   )
@@ -126,7 +142,7 @@ function launch() {
   let contextLost = false,
     needsDraw = true
   function setAuto(enabled) {
-    auto = enabled
+    auto = enabled && !sim.post
     neural = null
     teacher = false
     destination = null
@@ -143,6 +159,7 @@ function launch() {
     $('stick').hidden = true
   }
   function updateMenu() {
+    office.home()
     $('particleLabel').textContent = number(sim.density) + ' particles'
     label('settings', 'Swarm and graphics settings')
     $('record').hidden = !highScore
@@ -153,16 +170,25 @@ function launch() {
     mode = next
     view.display.pause()
     resetInput()
-    const dialog = ['pause', 'finish', 'options', 'lab'].includes(mode)
+    const dialog = ['pause', 'finish', 'options', 'lab', 'relay', 'post'].includes(mode)
     document.body.dataset.mode = dialog ? 'dialog' : mode
     $('stage').dataset.view = mode
+    $('stage').dataset.post = String(!!sim.post)
+    $('mailDesk').hidden = mode !== 'post'
+    if (!sim.post) $('postBlue').hidden = $('postOrder').hidden = true
+    for (const [i, mark] of track.entries()) {
+      mark.hidden = !!sim.post && i >= sim.post.stops.length
+      mark.dataset.dock = String(!!sim.post?.stops[i]?.dock)
+    }
     $('dialogLayer').hidden = !dialog
     $('pauseMenu').hidden = !['pause', 'finish'].includes(mode)
     $('options').hidden = mode !== 'options'
+    $('wingRoom').hidden = mode !== 'relay'
     $('lab').hidden = mode !== 'lab'
     $('photoUi').hidden = mode !== 'photo'
     $('impact').style.opacity = 0
-    $('auto').hidden = !!sim.playback || sim.state.paired
+    $('auto').hidden = !!sim.playback || sim.state.paired || !!sim.relay || !!sim.post
+    $('code').hidden = !!sim.relay || !!sim.post
     $('touchBoost').hidden = $('touchRewind').hidden = !!sim.playback
     if (mode === 'menu') updateMenu()
     if (mode === 'photo' || mode === 'play' || mode === 'menu') document.activeElement?.blur()
@@ -180,12 +206,20 @@ function launch() {
     setAuto(false)
     change('menu')
   }
-  function start(pilot = false, replay = false, brain = null, course = 0, role = 'solo') {
+  function start(
+    pilot = false,
+    replay = false,
+    brain = null,
+    course = 0,
+    role = 'solo',
+    wing = null,
+    post = 0,
+  ) {
     if (replay) {
       if (!sim.replay()) return
     } else {
-      sim.reset(course, role === 'pair')
-      retryOptions = { pilot, brain, course, role }
+      sim.reset(course, role === 'pair', wing, post)
+      retryOptions = { pilot, brain, course, role, wing, post }
     }
     assisted = false
     pointed = false
@@ -193,6 +227,8 @@ function launch() {
     setAuto(pilot)
     teacher = role === 'teacher'
     $('stage').dataset.paired = String(sim.state.paired)
+    $('stage').dataset.sending = String(sim.state.sending)
+    $('stage').dataset.receiving = String(sim.state.receiving)
     wasRecord = false
     if (teacher) {
       assisted = true
@@ -206,7 +242,7 @@ function launch() {
       $('auto').classList.add('on')
       $('auto').setAttribute('aria-pressed', 'true')
     }
-    validRun = !replay && !partner && sim.profile === profile
+    validRun = !sim.post && !replay && !partner && !sim.relay && sim.profile === profile
     orbit = null
     change('play')
   }
@@ -219,6 +255,10 @@ function launch() {
       ? 'Replay'
       : names()[s.stage] + ' · ' + 'Sector ' + pad(s.stage + 1)
     $('modalHeading').textContent = finish ? (win ? 'Finish' : 'Shield lost') : 'Paused'
+    if (sim.relay && !replay) {
+      $('modalSub').textContent = 'WING RELAY  ·  ' + (s.sending ? 'PINK' : 'TURQUOISE')
+      if (finish && win) $('modalHeading').textContent = s.sending ? 'Pass the wing' : 'Team finish'
+    }
     if (finish && validRun && !assisted && !replay && s.score > highScore) {
       highScore = s.score
       wasRecord = true
@@ -236,7 +276,7 @@ function launch() {
     }
     $('summary').append(
       finish
-        ? `Perfect hits: ${s.clean}. Longest streak: ${s.best}.`
+        ? `Perfect hits ${s.clean} · Best streak ${s.best}`
         : 'A miss costs one shield. Six gates in a row restore one. Hold R to rewind.',
     )
     if (finish) {
@@ -245,34 +285,44 @@ function launch() {
         ? 'New personal best'
         : replay
           ? 'Replay'
-          : partner
-            ? 'Wingman' + ' · ' + partner.mode + '  ·  ' + partnerHitsText(s)
-            : teacher
-              ? 'Teacher'
-              : neural
-                ? 'Neural pilot' + ' · ' + neural.mode
-                : assisted
-                  ? 'Autopilot used'
-                  : !validRun
-                    ? 'Practice run'
-                    : pointed
-                      ? 'Gate-by-gate steering'
-                      : 'Manual flight'
+          : s.sending
+            ? win
+              ? 'Pass the controls or save a wing for a friend.'
+              : 'Reach the finish to pass your flight on.'
+            : s.receiving
+              ? 'Recorded wing · ' + partnerHitsText(s)
+              : partner
+                ? 'Wingman' + ' · ' + partner.mode + '  ·  ' + partnerHitsText(s)
+                : teacher
+                  ? 'Teacher'
+                  : neural
+                    ? 'Neural pilot' + ' · ' + neural.mode
+                    : assisted
+                      ? 'Autopilot used'
+                      : !validRun
+                        ? 'Practice run'
+                        : pointed
+                          ? 'Gate-by-gate steering'
+                          : 'Manual flight'
       $('summary').append(status)
     }
     $('resume').hidden = finish
-    $('retry').classList.toggle('primary', finish)
-    $('retry').classList.toggle('secondary', !finish)
+    const handoff = finish && win && s.sending && !replay && sim.recordable
+    $('passWing').hidden = $('saveWing').hidden = !handoff
+    if (handoff) room.finish()
+    $('retry').classList.toggle('primary', finish && !handoff)
+    $('retry').classList.toggle('secondary', !finish || handoff)
     $('replay').hidden = !finish || !sim.recordable || sim.profile !== profile
     $('openTune').hidden = finish
     change(end)
-    $(finish ? 'retry' : 'resume').focus()
+    $(handoff ? 'passWing' : finish ? 'retry' : 'resume').focus()
+    office.ticket(finish, win, replay)
   }
   function pause() {
     if (mode === 'play') stop(false)
   }
   function showLab(tab = 'profile') {
-    if (!['play', 'menu'].includes(mode)) return
+    if (!['play', 'menu'].includes(mode) || sim.relay || sim.post) return
     from = mode
     change('lab')
     lab.show(tab)
@@ -322,6 +372,8 @@ function launch() {
     if (mode === 'play') pause()
     else if (mode === 'pause') change('play')
     else if (mode === 'finish') menu()
+    else if (mode === 'relay') room.close()
+    else if (mode === 'post') menu()
     else if (mode === 'lab' || mode === 'options') change(from)
     else if (mode === 'photo') leavePhoto()
   }
@@ -356,7 +408,20 @@ function launch() {
       escape()
       return
     }
-    if (mode === 'lab' || mode === 'options' || e.ctrlKey || e.altKey || e.metaKey) return
+    if (mode === 'post') {
+      office.keyboard(e)
+      return
+    }
+    if (
+      mode === 'lab' ||
+      mode === 'options' ||
+      mode === 'relay' ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey
+    )
+      return
+    if (e.code === 'Space' && mode === 'menu' && document.activeElement?.matches('button')) return
     if (e.code === 'Enter' && document.activeElement?.matches('button')) return
     const one = !e.repeat
     if (one && e.code === 'KeyF') full()
@@ -367,10 +432,10 @@ function launch() {
       start(false)
     } else if (one && mode === 'menu' && e.code === 'KeyP') start(true)
     else if (mode === 'play') {
-      if (e.code === 'KeyP' && one && !sim.playback && !partner)
+      if (e.code === 'KeyP' && one && !sim.playback && !partner && !sim.relay && !sim.post)
         setAuto(!auto && !neural && !teacher)
       if (e.code === 'KeyG' && one) pickGate()
-      if (e.code === 'KeyB' && one && sim.state.cut) pickGate(!sim.state.aimingCut)
+      if (e.code === 'KeyB' && one && sim.state.cut) pickGate(!!sim.post || !sim.state.aimingCut)
       if (e.code === 'KeyR') destination = null
       if (
         [
@@ -436,14 +501,14 @@ function launch() {
       showLab('ai')
     },
     target: () => pickGate(sim.state.aimingCut),
-    shortcut: () => pickGate(!sim.state.aimingCut),
+    shortcut: () => pickGate(!!sim.post || !sim.state.aimingCut),
     auto: () => {
       setAuto(!auto && !neural && !teacher)
       $('auto').blur()
     },
     retry: () => {
-      const { pilot, brain, course, role } = retryOptions
-      start(pilot, false, brain, course, role)
+      const { pilot, brain, course, role, wing, post } = retryOptions
+      start(pilot, false, brain, course, role, wing, post)
     },
     menu,
     pause,
@@ -558,8 +623,21 @@ function launch() {
     $('target').classList.toggle('focused', focused)
     $('target').classList.toggle('alternate', s.aimingCut)
     $('target').setAttribute('aria-pressed', String(focused))
-    $('wingLine').hidden = !s.paired
-    if (s.paired)
+    $('wingLine').hidden = !s.paired && !s.sending
+    if (s.sending) $('wingLine').textContent = 'First flight · ' + s.hits + ' / 24'
+    else if (s.receiving)
+      $('wingLine').textContent =
+        'Together ' +
+        s.jointHits +
+        ' / 24   ·   ' +
+        (s.cut
+          ? 'Gold open'
+          : s.gate === 23
+            ? 'Final gate'
+            : s.gate % 4 === 3 || s.gate > 19
+              ? 'Pink ' + s.partnerHits + ' / 24'
+              : Math.min(2, s.charge) + ' / 2 links')
+    else if (s.paired)
       $('wingLine').textContent =
         'Together ' + s.jointHits + ' / 24    ·    ' + 'Wingman ' + s.partnerHits + ' / 24'
     $('shortcut').hidden = !s.cut || !!sim.playback
@@ -569,9 +647,11 @@ function launch() {
     }
     $('routeHelp').hidden = !direct || focused || s.gate > 0 || s.cut || !!drag || keys.size > 0
     if (!$('routeHelp').hidden)
-      $('routeHelp').textContent = s.paired
-        ? 'Your gates are turquoise. Select the marker.'
-        : 'Select the marker or drag to steer.'
+      $('routeHelp').textContent = s.sending
+        ? 'Select the pink marker to steer.'
+        : s.paired
+          ? 'Your gates are turquoise. Select the marker.'
+          : 'Select the marker or drag to steer.'
     $('sector').textContent =
       (sim.playback ? 'REPLAY · ' : '') + 'SECTOR ' + pad(s.stage + 1) + ' / 03'
     $('zone').textContent = names()[s.stage]
@@ -592,7 +672,8 @@ function launch() {
               ? 'miss'
               : 'hit'
             : ''
-      if (el.className !== type) el.className = type
+      const progress = s.receiving && sim.relay.gates[i] < 0 ? type + ' alone' : type
+      if (el.className !== progress) el.className = progress
     }
     const back = keys.has('KeyR') || touchBack
     $('event').style.opacity = back ? 1 : Math.min(1, s.flash * 3)
@@ -623,6 +704,7 @@ function launch() {
     $('target').firstElementChild.style.transform =
       'rotate(' + Math.atan2(aim.ty - h / 2, aim.tx - w / 2) + 'rad)'
     $('target').lastElementChild.textContent = Math.max(0, Math.round(s.remaining)) + ' m'
+    if (sim.post) office.update(s, focused)
     $('metrics').hidden = !telemetry
     if (telemetry)
       $('metrics').textContent =
@@ -644,7 +726,16 @@ function launch() {
     const begin = performance.now(),
       input = mode === 'play' ? override || inputs() : null
     if (input?.rewind || sim.profile !== profile) validRun = false
-    const s = sim.advance(dt, input)
+    const waiting =
+      sim.post &&
+      input &&
+      !sim.steps &&
+      !sim.playback &&
+      !input.x &&
+      !input.y &&
+      !input.destination &&
+      !input.boost
+    const s = sim.advance(dt, waiting ? null : input)
     simCost += performance.now() - begin
     if (destination && destination.gate !== s.gate) destination = null
     draw()
@@ -681,6 +772,10 @@ function launch() {
   resize()
   advance(0)
   $('loading').hidden = true
+  if (search.get('campaign') === '1' && !search.get('lab')) {
+    office.resume()
+    advance(0)
+  } else if (search.get('relay') === '1' && !search.get('lab')) room.open()
   if (search.get('lab'))
     showLab(
       ['bench', 'ai', 'examples', 'study'].includes(search.get('lab'))

@@ -1,3 +1,6 @@
+import { campaign } from '../fable-campaign.mjs'
+import { weaveBook, stretchMask, scenery } from './weave.mjs'
+import { records, gusts, fork, rescue, ribbon } from './forks.mjs'
 import { Timeline } from '../../src/index.mjs'
 import {
   rect,
@@ -178,6 +181,8 @@ export default function make(app) {
     tex.fillRect(rand() * 730, rand() * 610, rand() * 2.9, 0.4 + rand() * 0.85)
   }
   const grain = g.createPattern(tex.canvas, 'repeat')
+  let weaving = 0,
+    previousMode = 0
   let difficulty = 0,
     auto = false,
     pressed = false,
@@ -192,6 +197,7 @@ export default function make(app) {
     [
       [0, () => 'Valley'],
       [1, () => 'High pass'],
+      [2, () => 'Wind forks'],
     ],
     v => {
       difficulty = +v
@@ -199,6 +205,19 @@ export default function make(app) {
     },
   )
   scene.setAttribute('aria-label', 'Course')
+
+  const journal = records()
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let finished = false
+  const road = document.createElement('button')
+  road.id = 'silkRoad'
+  road.type = 'button'
+  road.title = 'Switch the next fork · Arrow up or down'
+  road.onclick = () => {
+    if (!auto && e.path(!get('highRoad'))) sync()
+    road.blur()
+  }
+  app.extra.append(road)
 
   const swing = app.button(
     'swing',
@@ -246,6 +265,16 @@ export default function make(app) {
       get('launch'),
       get('attached'),
       get('course'),
+      get('highRoad'),
+      get('reserve'),
+      get('ribbons'),
+      get('woven'),
+      get('fault'),
+      weaving,
+      get('recoveries'),
+      e.forkAhead(),
+      get('netFlash') > 0,
+      get('ribbonFlash') > 0,
     ].join()
     if (key === signature) return
     signature = key
@@ -274,8 +303,24 @@ export default function make(app) {
     slow.disabled = auto
     rewindButton.disabled = !history.length || auto
     app.c.style.cursor = auto || end ? 'pointer' : pressed ? 'grabbing' : 'grab'
-    const text =
-      cue === 5
+    const forks = get('course') === 2
+    road.hidden = !forks || end || auto
+    if (forks) {
+      road.disabled = e.forkAhead() < 0
+      road.setAttribute('aria-pressed', String(!!get('highRoad')))
+      road.textContent = road.disabled ? 'Path set' : get('highRoad') ? '↑ High path' : '↓ Low path'
+      if (cue === 5 && !finished) {
+        if (!weaving && !auto && !rewindSteps) journal.finish(get('ribbons'), get('elapsed'))
+        finished = true
+      }
+    }
+    const text = forks
+      ? get('netFlash') > 0
+        ? 'Silk catch'
+        : get('ribbonFlash') > 0
+          ? 'Ribbon won'
+          : get('ribbons') + ' / 3 ribbons' + (get('reserve') ? ' · Net' : '')
+      : cue === 5
         ? get('course') === 1
           ? 'Over the pass'
           : 'Across the valley'
@@ -286,10 +331,13 @@ export default function make(app) {
             : get('wrapped')
               ? 'Pivot shifted'
               : 'Pivots ' + get('wraps') + ' / 4'
-    if (signal.textContent !== text) signal.textContent = text
+    const status = weaving ? stretchMask(e, a, get) : text
+    if (signal.textContent !== status) signal.textContent = status
   }
   function reset(demo = false) {
-    e.reset(difficulty)
+    if (weaving) e.loomRun(weaving)
+    else e.reset(difficulty)
+    finished = false
     auto = demo === true
     pressed = false
     rewind = false
@@ -301,18 +349,21 @@ export default function make(app) {
   }
   function rewindBy(n) {
     if (!history.length || auto) return
-    rewindSteps += history.rewind(n)
+    const actual = history.rewind(n)
+    rewindSteps += actual
+    pressSteps += actual
     pressed = false
     carry = 0
     sync()
   }
+  let pressSteps = 0
   rewindButton.onpointerdown = ev => {
     rewindButton.setPointerCapture(ev.pointerId)
-    rewindSteps = 0
     rewind = true
+    pressSteps = 0
   }
   rewindButton.onpointerup = () => {
-    if (rewindSteps < 36) rewindBy(75 - rewindSteps)
+    if (pressSteps < 36) rewindBy(75 - pressSteps)
     rewind = false
   }
   rewindButton.onlostpointercapture = rewindButton.onpointercancel = () => {
@@ -363,14 +414,27 @@ export default function make(app) {
   }
   function draw(t) {
     const { w, h, phone } = app
+    const winds = get('course') === 2
+    const clock = reduced ? 0 : get('elapsed')
     const x = get('x'),
       y = get('y'),
       state = get('phase'),
       b = get('attached')
     const s = phone ? Math.min(h / 760, w / 670) : Math.min(h / 671, w / 1140)
     const sc = w / s,
-      horizon = phone ? h * 0.34 : h * 0.13
+      horizon = phone ? h * (winds && h < 730 ? 0.264 : 0.34) : h * 0.13
     rect(g, 0, 0, w, h, gradient(g, 0, 0, 0, h, '#f3e7c9', '#efe2c3', '#f9f0d7'))
+    if (winds) {
+      rect(
+        g,
+        0,
+        0,
+        w,
+        h,
+        gradient(g, 0, 0, 0, h, ...scenery[Math.floor(Math.max(0, weaving - 1) / 10)]),
+      )
+      gusts(g, clock, w, h)
+    }
     const sun = phone ? w * 0.68 : w * 0.72
     circle(g, sun, h * 0.286, phone ? 68 : 97, '#c7462b')
     g.save()
@@ -402,12 +466,14 @@ export default function make(app) {
     const random = rng(1302)
     for (let j = -1; j < 12; j++) {
       const left = j === -1 ? -83 : j === 11 ? 3720 : a['branch.x'][j]
-      const top = j === -1 ? 305 + e.foot() : j === 11 ? e.ledge() : a['branch.y'][j]
+      const grip = j === -1 ? 305 + e.foot() : j === 11 ? e.ledge() : a['branch.y'][j]
+      const forked = winds && a['branch.fork'][j]
+      const top = forked ? Math.min(grip, a['branch.otherY'][j]) : grip
       if (left < x - 0.4 * sc - 200 || left > x + sc + 200) continue
       const side = j % 2 === 0 ? 1 : -1
       if (j < 0 || j === 11) {
         const edge = j < 0 ? 14 : e.edge()
-        const base = j < 0 ? -sc : 4400
+        const base = j < 0 ? -sc : Math.max(4400, x + sc)
         shape(
           g,
           [
@@ -469,9 +535,30 @@ export default function make(app) {
         2.1,
       )
       const active = get('next') === j || b === j
-      circle(g, left, top, active ? 12 : 8, vermilion)
-      circle(g, left, top, 4, paper)
-      if (active) circle(g, left, top, 18 + 3 * Math.sin(t * 5), null, vermilion, 2)
+      if (forked) {
+        fork(
+          g,
+          left,
+          grip,
+          a['branch.otherY'][j],
+          !!a['branch.high'][j],
+          active,
+          !!a['branch.used'][j],
+          clock,
+          side,
+        )
+        if (weaving && !a['branch.used'][j]) {
+          const up = e.highGrip(j)
+          const yy = (up ? Math.min : Math.max)(grip, a['branch.otherY'][j])
+          const color = up ? vermilion : '#065853'
+          circle(g, left - 30, yy, 15, paper, color, 2)
+          mono(g, up ? '↑' : '↓', left - 30, yy, 20, color, 'center')
+        }
+      } else {
+        circle(g, left, top, active ? 12 : 8, vermilion)
+        circle(g, left, top, 4, paper)
+        if (active) circle(g, left, top, 18 + 3 * Math.sin(t * 5), null, vermilion, 2)
+      }
       if (a['branch.peg'][j]) {
         const py = top + a['branch.drop'][j]
         // A shorter pivot sits on the end of the spring spar. Ink wash
@@ -524,11 +611,15 @@ export default function make(app) {
           )
       }
       if (b === j) {
-        const route = [[left, top]]
+        const route = [[left, grip]]
         if (get('wrapped')) route.push([get('anchorX'), get('anchorY')])
         route.push([x, y])
         line(g, route, vermilion, 3.5)
       }
+    }
+    if (winds) {
+      rescue(g, get, x)
+      if (!reduced) ribbon(g, x, y, get('ribbonFlash'))
     }
     for (let j = 20; j >= 1; j--) {
       const i = j - 1
@@ -550,13 +641,21 @@ export default function make(app) {
     rect(g, 0, 0, w, h, grain)
     rect(g, 0, 0, w, 118, gradient(g, 0, 0, 0, 118, paper, [0.63, paper + 'fa'], paper + '00'))
     const m = phone ? 18 : 48
-    title(g, 'Red Thread', m, phone ? 54 : 51, phone ? 42 : 54, ink)
+    const caption = (size, min) => (weaving ? Math.max(size, min / app.scale) : size)
+    title(
+      g,
+      weaving ? 'Red Thread · ' + weaving : 'Red Thread',
+      m,
+      phone ? 54 : 51,
+      caption(phone ? 34 : 54, 16),
+      ink,
+    )
     mono(
       g,
       Math.floor(clamp(x, 0, e.finish()) / 10) + ' / 360 m',
       w - m,
       49,
-      phone ? 13 : 18,
+      caption(phone ? 13 : 18, 11),
       ink,
       'right',
     )
@@ -572,7 +671,9 @@ export default function make(app) {
     const cue = e.cue()
     const label =
       state === 2
-        ? 'Branches ' + get('catches') + ' / 11'
+        ? winds
+          ? 'Across the forks'
+          : 'Branches ' + get('catches') + ' / 11'
         : state < 0
           ? get('wallHit')
             ? 'Too low'
@@ -588,33 +689,54 @@ export default function make(app) {
                   : cue === 4
                     ? 'To the ledge'
                     : 'Glide…'
-    const tip =
-      state === 2
-        ? get('elapsed').toFixed(2) + ' s · Tap to restart'
-        : state < 0
-          ? 'Rewind and release on the upswing'
-          : auto
-            ? 'Watch the rhythm. Tap to play.'
-            : state === 0
-              ? 'Hold the scene or use the button'
-              : get('wrapped')
-                ? 'The scarf wraps the peg. The arc is shorter.'
-                : cue === 4
-                  ? 'Land on top of the ledge.'
-                  : 'Let go on the upswing to gain height'
+    const tip = weaving
+      ? get('fault') >= 0
+        ? 'A fork was missed. Rewind and switch paths.'
+        : e.forkAhead() >= 0
+          ? 'Set the next fork ' +
+            (e.highGrip(e.forkAhead()) ? 'high ↑' : 'low ↓') +
+            ' before you hook it.'
+          : 'Release from the last spring spar.'
+      : winds && get('netFlash') > 0 && state === 1
+        ? 'Net used. Catch the next pine.'
+        : winds && state === 0
+          ? journal.label()
+          : winds && state === 2
+            ? get('ribbons') +
+              ' / 3 ribbons · ' +
+              get('elapsed').toFixed(2) +
+              ' s' +
+              (auto ? ' · Demo' : rewindSteps ? ' · Rewind used' : '')
+            : winds && state === 1 && b >= 0 && a['branch.fork'][b]
+              ? a['branch.high'][b]
+                ? 'Release on cue for a ribbon.'
+                : 'A silk net will catch your next fall.'
+              : state === 2
+                ? get('elapsed').toFixed(2) + ' s · Tap to restart'
+                : state < 0
+                  ? 'Rewind and release on the upswing'
+                  : auto
+                    ? 'Watch the rhythm. Tap to play.'
+                    : state === 0
+                      ? 'Hold the scene or use the button'
+                      : get('wrapped')
+                        ? 'The scarf wraps the peg. The arc is shorter.'
+                        : cue === 4
+                          ? 'Land on top of the ledge.'
+                          : 'Let go on the upswing to gain height'
     rect(g, 0, h - 140, w, 140, gradient(g, 0, h - 140, 0, h, '#f3e8cd00', paper, paper))
     title(
       g,
       label,
       w / 2,
       h - 68,
-      phone ? 34 : 43,
+      caption(phone ? 34 : 43, 16),
       cue === 2 || cue === 3 ? vermilion : ink,
       'center',
     )
-    txt(g, tip, w / 2, h - 25, phone ? 14 : 15, '#655446', 'center')
+    txt(g, tip, w / 2, h - 25, caption(phone ? 14 : 15, 11), '#655446', 'center')
   }
-  return {
+  const player = {
     draw,
     update,
     reset,
@@ -622,6 +744,7 @@ export default function make(app) {
     release: up,
     key(k) {
       if (k === 'Space') down()
+      if (!auto && (k === 'ArrowUp' || k === 'ArrowDown') && e.path(k === 'ArrowUp')) sync()
     },
     up(k) {
       if (k === 'Space') up()
@@ -632,7 +755,30 @@ export default function make(app) {
         activePointer = null
         rewind = false
       }
+      road.inert = b
       app.bar.inert = b
     },
   }
+
+  return campaign(
+    app,
+    player,
+    weaveBook(app, {
+      start(n) {
+        if (!weaving) previousMode = difficulty
+        weaving = n
+        reset()
+      },
+      leave() {
+        weaving = 0
+        difficulty = previousMode
+        scene.value = String(difficulty)
+        reset()
+      },
+      outcome() {
+        const value = e.weaveResult()
+        return rewindSteps > 0 && value === 3 ? 2 : value
+      },
+    }),
+  )
 }

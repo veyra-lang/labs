@@ -13,7 +13,8 @@ field train[RUNS] {
 
 // Every traveller has one ticket. A connection changes the carriage,
 // never the destination. State 0 is aboard, 1 on the platform, 2 home,
-// 3 at the wrong terminus. At most 14 tickets are sold per departure.
+// 3 at a wrong terminus, 4 at the lift, 5 riding a cabin, 6 left behind.
+// At most 14 tickets are sold per departure.
 field ticket[RUNS * 14] {
     origin: int, destination: int, ride: int, status: int, ready: real
 }
@@ -48,6 +49,228 @@ state waitTime = 0.0
 state award = 0
 state lastGroup = 0
 
+// Sky lifts • Works are announced by service number. Trains already on
+// another permit can finish their journeys. Both relief terminals have
+// their own platform, departure time, capacity and cable to the closed town.
+field works[3] { first: int, last: int, town: int }
+field lift[6] {
+    bay: int,
+    town: int,
+    capacity: int,
+    leaves: real,
+    duration: real,
+    expected: int,
+    riders: int,
+    landed: int,
+    gone: bool,
+    done: bool
+}
+field service[RUNS] { closed: int, route: int, demand: int }
+field passage[RUNS * 14] { route: int, ready: real, reached: real }
+
+buffer relief: int[5]
+
+state diverted = 0
+state signal = 0
+state stoppedAt = -1
+state walking = 0
+state airborne = 0
+state lifted = 0
+state stranded = 0
+state revised = false
+
+fn worksWindow(n: int, begin: int, end: int, town: int,
+    a: int, atA: real, b: int, atB: real) {
+    works[n].first = begin - 1
+    works[n].last = end - 1
+    works[n].town = town
+    for side in 0..2 {
+        let k = 2 * n + side
+        lift[k].bay = (town + 1 + side) % 3
+        lift[k].town = town
+        lift[k].capacity = side == 0 ? a : b
+        lift[k].leaves = side == 0 ? atA : atB
+        lift[k].duration = 4.5
+        lift[k].expected = 0
+        lift[k].riders = 0
+        lift[k].landed = 0
+        lift[k].gone = false
+        lift[k].done = false
+    }
+}
+
+fn timetable() {
+    signal = 0
+    stoppedAt = -1
+    revised = false
+    walking, airborne = 0, 0
+    lifted, stranded = 0, 0
+    diverted = 0
+    each s in service {
+        s.closed = -1
+        s.route = -1
+        s.demand = 0
+    }
+    if level < 3 {
+        return
+    }
+    // Count reservations using each ticket's first matching service. These
+    // are forecasts. Access to a cabin is decided from the actual arrivals.
+    for j in 0..seats {
+        passage[j].route = -1
+        passage[j].ready = 0.0
+        passage[j].reached = 0.0
+        for i in ticket[j].origin..RUNS {
+            if train[i].target == ticket[j].destination {
+                service[i].demand += 1
+                break
+            }
+        }
+    }
+    worksWindow(0, 4, 6, 0, 12, 43.0, 16, 41.0)
+    worksWindow(1, 8, 10, 2, 13, 58.0, 10, 61.0)
+    worksWindow(2, 12, 14, 1, 14, 68.5, 14, 71.0)
+    each w in works {
+        for i in w.first..=w.last {
+            service[i].closed = w.town
+            if train[i].target == w.town {
+                let route = w.index * 2
+                service[i].route = route
+                lift[route].expected += service[i].demand
+                relief[diverted] = i
+                diverted += 1
+            }
+        }
+    }
+}
+
+pub fn routeTo(i: int) -> int {
+    if i < 0 || i >= RUNS {
+        return -1
+    }
+    let link = service[i].route
+    return link < 0 ? train[i].target : lift[link].bay
+}
+
+pub fn canPlan(slot: int) -> bool {
+    return level >= 3 && live() && slot >= 0 &&
+        slot < diverted && !train[relief[slot]].called
+}
+
+pub fn reroute(slot: int) -> bool {
+    guard canPlan(slot) else {
+        return false
+    }
+    let i = relief[slot]
+    let k = service[i].route
+    lift[k].expected -= service[i].demand
+    lift[k ^ 1].expected += service[i].demand
+    service[i].route = k ^ 1
+    return true
+}
+
+// An estimate for the last walker on an open road. Actual queues and
+// connection holds can increase it. A departure uses the real clock below.
+pub fn walkBy(slot: int, side: int) -> real {
+    if level < 3 || slot < 0 || slot >= diverted || side < 0 || side > 1 {
+        return -1.0
+    }
+    let i = relief[slot]
+    let k = (service[i].route & ~1) + side
+    return train[i].delay + length(lift[k].bay) / train[i].speed + .74 + 1.67
+}
+
+// Project the platform total after choosing one of the two cabins.
+pub fn reservations(slot: int, side: int) -> int {
+    if level < 3 || slot < 0 || slot >= diverted || side < 0 || side > 1 {
+        return -1
+    }
+    let i = relief[slot]
+    let k = (service[i].route & ~1) + side
+    return lift[k].expected + (k == service[i].route ? 0 : service[i].demand)
+}
+
+// Two independent risks. The projected walk ignores holding and queues.
+pub fn warnings(slot: int, side: int) -> int {
+    let n = reservations(slot, side)
+    if n < 0 {
+        return -1
+    }
+    let k = (service[relief[slot]].route & ~1) + side
+    return (n > lift[k].capacity ? 1 : 0) | (walkBy(slot,
+            side) > lift[k].leaves ? 2 : 0)
+}
+
+pub fn activeClosure() -> int {
+    if level < 3 || phase != 1 {
+        return -1
+    }
+    let i = signal != 0 ? stoppedAt : nextTrain(0)
+    return i < 0 ? -1 : service[i].closed
+}
+
+pub fn flight(k: int) -> real {
+    if level < 3 || k < 0 || k >= 6 || !lift[k].gone {
+        return 0.0
+    }
+    return clamp((elapsed - lift[k].leaves) / lift[k].duration, 0.0, 1.0)
+}
+
+fn reachLift(j: int, k: int) {
+    passage[j].route = k
+    passage[j].reached = elapsed
+    passage[j].ready = elapsed + .95 + real(j % 5) * .18
+    waiting += 1
+    if lift[k].gone {
+        ticket[j].status = 6
+        stranded += 1
+    } else {
+        ticket[j].status = 4
+        walking += 1
+    }
+}
+
+fn connections() {
+    each cab in lift {
+        if cab.done || elapsed < cab.leaves {
+            continue
+        }
+        if !cab.gone {
+            cab.gone = true
+            for j in 0..seats {
+                if ticket[j].status != 4 || passage[j].route != cab.index {
+                    continue
+                }
+                walking -= 1
+                if passage[j].ready <= cab.leaves && cab.riders < cab.capacity {
+                    ticket[j].status = 5
+                    cab.riders += 1
+                    waiting -= 1
+                    airborne += 1
+                } else {
+                    ticket[j].status = 6
+                    stranded += 1
+                }
+            }
+        }
+        if elapsed < cab.leaves + cab.duration {
+            continue
+        }
+        cab.done = true
+        for j in 0..seats {
+            if ticket[j].status == 5 && passage[j].route == cab.index {
+                ticket[j].status = 2
+                cab.riders -= 1
+                cab.landed += 1
+                airborne -= 1
+                lifted += 1
+                home += 1
+                score += 10
+            }
+        }
+    }
+}
+
 fn sell(i: int, destination: int) {
     ticket[seats].origin = i
     ticket[seats].destination = destination
@@ -59,7 +282,8 @@ fn sell(i: int, destination: int) {
 }
 
 pub fn init(shift: int = 0) {
-    level = clamp(shift, 0, 2)
+    level = clamp(shift, 0, 4)
+    let pace = level >= 3 ? 1 : level
     west = false
     east = false
     busyA = false
@@ -86,9 +310,9 @@ pub fn init(shift: int = 0) {
     var launch = 0.0
     each t in train {
         let i = t.index
-        t.speed = 1.48 + 0.24 * real(level) + real(i) * .047
+        t.speed = 1.48 + 0.24 * real(pace) + real(i) * .047
         t.s = i == 0 ? 4.6 : 0.0
-        t.target = match (i + level * 3) % 9 {
+        t.target = match (i + pace * 3) % 9 {
             0 => 0, 1 => 2, 2 => 1, 3 => 2, 4 => 0, 5 => 1, 6 => 1, 7 => 0, _ => 2
         }
         t.path = -1
@@ -99,11 +323,11 @@ pub fn init(shift: int = 0) {
         t.stopped = false
         t.until = 0.0
         t.riders = 0
-        launch += max(2.6, 6.6 - 0.18 * real(i) - 1.0 * real(level))
+        launch += max(2.6, 6.6 - 0.18 * real(i) - 1.0 * real(pace))
     }
     for i in 0..RUNS {
         let town = train[i].target
-        repeat 6 + (i * 3 + level) % 5 {
+        repeat 6 + (i * 3 + pace) % 5 {
             sell(i, town)
         }
         // Through tickets always have at least one later matching service.
@@ -117,9 +341,22 @@ pub fn init(shift: int = 0) {
             }
         }
     }
+    timetable()
 }
 
 fn live() -> bool = phase == 0 || phase == 1
+
+fn checkSignal() {
+    if stoppedAt < 0 {
+        return
+    }
+    let shut = service[stoppedAt].closed
+    if shut == 0 {
+        signal = west ? 1 : 0
+    } else {
+        signal = (east ? 2 : 1) == shut ? 2 : 0
+    }
+}
 
 pub fn flip(index: int) -> bool {
     guard live() else {
@@ -127,10 +364,12 @@ pub fn flip(index: int) -> bool {
     }
     if index == 0 && !busyA {
         west = !west
+        checkSignal()
         return true
     }
     if index == 1 && !busyB {
         east = !east
+        checkSignal()
         return true
     }
     return false
@@ -179,7 +418,7 @@ fn unload(i: int) {
     platform = i
     train[i].called = true
     train[i].stopped = true
-    train[i].until = elapsed + .45 + real(level) * .29
+    train[i].until = elapsed + .45 + real(level >= 3 ? 1 : level) * .29
     for j in 0..seats {
         if ticket[j].ride != i || ticket[j].destination == train[i].target {
             continue
@@ -226,12 +465,16 @@ fn terminate(i: int) {
     train[i].done = true
     last = i
     lastGroup = train[i].riders
+    let correct = train[i].path == routeTo(i)
+    let link = service[i].route
     for j in 0..seats {
         if ticket[j].status != 0 || ticket[j].ride != i {
             continue
         }
         ticket[j].ride = -1
-        if ticket[j].destination == train[i].path {
+        if correct && link >= 0 {
+            reachLift(j, link)
+        } else if ticket[j].destination == train[i].path {
             ticket[j].status = 2
             home += 1
         } else {
@@ -240,10 +483,10 @@ fn terminate(i: int) {
         }
     }
     train[i].riders = 0
-    if train[i].path == train[i].target {
+    if correct {
         streak += 1
         delivered += 1
-        award = 100 + min(5, streak - 1) * 25 + 10 * lastGroup
+        award = 100 + min(5, streak - 1) * 25 + (link >= 0 ? 0 : 10 * lastGroup)
         score += award
     } else {
         award = 0
@@ -253,9 +496,10 @@ fn terminate(i: int) {
 }
 
 pub fn tick(dt: real) {
-    guard phase == 1 && dt > 0.0 else {
+    guard phase == 1 && signal == 0 && dt > 0.0 else {
         return
     }
+    stoppedAt = -1
     braking = max(0.0, braking - dt)
     let step = dt * (braking > 0.0 ? .24 : 1.0)
     elapsed += step
@@ -297,10 +541,25 @@ pub fn tick(dt: real) {
             unload(t.index)
         }
         if t.s < WEST && next >= WEST {
-            t.path = west ? 0 : 3
+            // A red signal holds the clock before the closed turnout.
+            // Work permits are per service. Earlier trains may clear it.
+            if west && service[t.index].closed == 0 {
+                signal = 1
+                stoppedAt = t.index
+                next = max(t.s, WEST - .001)
+            } else {
+                t.path = west ? 0 : 3
+            }
         }
         if t.s < EAST && t.path == 3 && next >= EAST {
-            t.path = east ? 2 : 1
+            let selected = east ? 2 : 1
+            if service[t.index].closed == selected {
+                signal = 2
+                stoppedAt = t.index
+                next = max(t.s, EAST - .001)
+            } else {
+                t.path = selected
+            }
         }
         t.s = next
         // Freeze a decision as the locomotive crosses. Before that moment
@@ -320,7 +579,20 @@ pub fn tick(dt: real) {
         }
     }
     peakQueue = max(peakQueue, queued)
-    if moved == RUNS {
+    if level == 4 && !revised && train[5].called {
+        // A wind warning swaps the valley cabins and revises the final
+        // service times. Already dispatched trains keep their permits.
+        revised = true
+        lift[2].capacity = 10
+        lift[3].capacity = 14
+        lift[3].leaves = 62.0
+        lift[4].leaves = 73.0
+        lift[5].leaves = 65.0
+    }
+    if level >= 3 {
+        connections()
+    }
+    if moved == RUNS && walking + airborne == 0 {
         phase = 2
     }
 }
@@ -344,4 +616,36 @@ test "after three wrong turns both levers stay locked" {
     }
     assert misses == 3 && phase == -1
     assert !flip(0) && !flip(1)
+}
+
+test "a lift booking moves the group once and locks at the interchange" {
+    init(3)
+    assert diverted == 5 && relief[0] == 4 && service[4].demand == 15
+    assert routeTo(4) == 1 && warnings(0, 0) == 1 && warnings(0, 1) == 0
+    assert reroute(0) && routeTo(4) == 2
+    assert lift[0].expected == 0 && lift[1].expected == 15
+    train[4].called = true
+    assert !reroute(0) && !reroute(-1) && !reroute(5)
+    assert routeTo(4) == 2 && train[4].target == 0
+}
+
+test "a closed line holds before the switch without consuming the approach" {
+    init(3)
+    assert flip(0)
+    for i in 0..3 {
+        train[i].done = true
+    }
+    start()
+    train[3].delay = 0.0
+    train[3].active = true
+    train[3].called = true
+    train[3].s = WEST - .01
+    tick(1.0 / 60.0)
+    assert signal == 1 && train[3].s < WEST && train[3].path == -1
+    let at = elapsed
+    tick(1.0 / 60.0)
+    assert elapsed == at
+    assert flip(0) && signal == 0
+    tick(1.0 / 60.0)
+    assert train[3].path == 3 && train[3].s > WEST
 }

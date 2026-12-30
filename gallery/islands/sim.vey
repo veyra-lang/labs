@@ -2510,3 +2510,714 @@ pub fn blastStep(dt: real, work: int) {
     }
     moving = birthCount - fallen
 }
+
+// Cloud Orchard. The five planters are ordinary, editable Land columns.
+// Their measured heights drive the three-dimensional current. The orchard
+// has no tick, draw list or save work during other game modes.
+const ORCHARD_BUILD = 1
+const ORCHARD_AIR = 2
+const ORCHARD_MISS = 3
+const ORCHARD_PORT = 4
+const ORCHARD_END = 5
+const ORCHARD_PLOTS = 5
+const ORCHARD_PATH = 96
+
+field grove[4] { x: int, y: int, z: int, harvest: int }
+field shoot[5] { x: int, y: int, z: int, height: int, live: bool }
+field stream[97] { x: real, y: real, z: real, width: real, speed: real }
+field blossom[5] { x: real, y: real, z: real, offset: real, hit: bool }
+field nursery[180] { plot: int, before: int, after: int }
+
+buffer groveTape: byte[3600]
+
+state orchard = 0
+state groveId = 0
+state groveOn = 0
+state groveSoil = 0
+state grovePlaced = 0
+state groveHistory = 0
+state ringIndex = 0
+state rareSeed = false
+state rareReady = false
+state rareMask = 0
+state groveYield = 0
+state groveTicks = 0
+state orchardTicks = 0
+state orchardYield = 0
+state groveRestarts = 0
+state groveFailure = 0
+state driftX = .0
+state driftY = .0
+state driftZ = .0
+state offsetNow = .0
+state steerRate = .0
+state headingNow = .0
+state pitchNow = .0
+state streamProgress = .0
+state speedNow = .0
+state springCharge = 1.0
+state slipTime = .0
+
+// The Seed Atlas. An island code fixes two end wheels, a limited stock
+// of soil, five local planting rules and the actual line of five gates.
+// The same rules measure the voxel world, search for a hint and validate
+// every recorded flight. The original gardens have no chart loaded.
+state atlas = 0
+state atlasDock = 0
+state atlasLeft = 0
+state atlasRight = 0
+state atlasLimit = 0
+state atlasGold = 0
+state atlasQuota = 0
+state atlasBend = 0
+state atlasWritten = 0
+state atlasError = 0
+state atlasHeld = 0
+state atlasWitness = 0
+
+field seedChart[5] {
+    rule: int, start: int, lane: int, task: int
+}
+
+const CHART_CATCH = 1
+const CHART_BRAKE = 2
+const CHART_BOOST = 3
+const CHART_GOLD = 4
+const CHART_AVOID = 5
+
+pub fn chartRoute(id: int, dock: int, left: int, right: int, stock: int,
+    rare: int, quota: int, curve: int) -> bool {
+    guard orchard > 0 && id >= 1 && id <= 50 && dock >= 0 && dock < 4 &&
+        left >= 1 && left <= 3 && right >= 1 &&
+        right <= 3 && stock >= 5 && stock <= 15 &&
+        rare >= 0 && rare < 5 && quota >= 1 && quota <= 5 &&
+        curve >= -4 && curve <= 4 else {
+        return false
+    }
+    atlas, atlasDock = id, dock
+    atlasLeft, atlasRight = left, right
+    atlasLimit, atlasGold = stock, rare
+    atlasQuota, atlasBend = quota, curve
+    atlasWritten = 0
+    return true
+}
+
+pub fn chartGate(i: int, rule: int, h: int, lane: int, task: int) -> bool {
+    guard atlas > 0 && i == atlasWritten && i >= 0 && i < 5 && rule >= 0 && rule <= 6 &&
+        h >= 0 && h <= 3 && lane >= -3 && lane <= 3 &&
+        task >= 0 && task <= CHART_AVOID &&
+        (task != CHART_GOLD || i == atlasGold) &&
+        (task != CHART_AVOID || i != atlasGold) else {
+        return false
+    }
+    seedChart[i].rule = rule
+    seedChart[i].start = h
+    seedChart[i].lane = lane
+    seedChart[i].task = task
+    atlasWritten += 1
+    return true
+}
+
+pub fn chartIssue() -> bool {
+    if atlas == 0 || atlasWritten != 5 {
+        return false
+    }
+    var required = 0
+    var available = 5
+    for i in 0..5 {
+        required += seedChart[i].start
+        if seedChart[i].task == CHART_AVOID {
+            available -= 1
+        }
+    }
+    if required > atlasLimit || atlasQuota > available {
+        return false
+    }
+    for i in 0..5 {
+        planter(i, 0)
+    }
+    groveId = atlasDock
+    orchardTicks, orchardYield = 0, 0
+    groveRestarts, rareMask = 0, 0
+    orchardYard()
+    return true
+}
+
+pub fn chartChapter() -> int = atlas == 0 ? -1 : (atlas - 1) / 10
+
+pub fn chartTask(i: int) -> int = atlas == 0 || i < 0 || i >= 5 ? 0 : seedChart[i].task
+
+pub fn chartPlot(i: int, h: int, prev: int) -> bool {
+    if i < 0 || i >= 5 {
+        return false
+    }
+    if atlas == 0 {
+        return true
+    }
+    let rule = seedChart[i].rule
+    if rule == 0 {
+        return true
+    }
+    if rule < 4 {
+        return h == rule
+    }
+    return h == prev + (rule == 4 ? 1 : rule == 5 ? -1 : 0)
+}
+
+pub fn chartTarget(i: int) -> real {
+    if chartTask(i) == CHART_GOLD {
+        return rareOffset()
+    }
+    if chartTask(i) == CHART_AVOID {
+        return blossom[i].offset > .0 ? -1.26 : 1.26
+    }
+    return blossom[i].offset
+}
+
+pub fn chartFull() -> bool {
+    if atlas == 0 || orchard != ORCHARD_PORT || !rareSeed || atlasError != 0 {
+        return false
+    }
+    for i in 0..5 {
+        if chartTask(i) != CHART_AVOID && !blossom[i].hit {
+            return false
+        }
+    }
+    return true
+}
+
+pub fn orchardDX(stage: int) -> int = stage == 1 ? 1 : stage == 3 ? -1 : 0
+
+pub fn orchardDZ(stage: int) -> int = stage == 0 ? -1 : stage == 2 ? 1 : 0
+
+pub fn orchardStock() -> int =
+    atlas > 0 ? atlasLimit : groveId == 0 ? 9 : groveId == 3 ? 11 : 10
+
+pub fn orchardStart() -> int =
+    atlas > 0 ? atlasLeft : groveId == 1 || groveId == 3 ? 3 : 1
+
+pub fn orchardEnd() -> int =
+    atlas > 0 ? atlasRight : groveId == 2 || groveId == 3 ? 3 : 1
+
+pub fn orchardRare() -> int = atlas > 0 ? atlasGold : match groveId {
+    0 => 2,
+    1 => 1,
+    2 => 3,
+    _ => 2
+}
+
+pub fn orchardQuota() -> int = atlas > 0 ? atlasQuota : match groveId {
+    0 => 2,
+    1 => 3,
+    2 => 3,
+    _ => 4
+}
+
+pub fn orchardReady() -> bool = groveOn == ORCHARD_PLOTS && groveSoil >= 0
+
+pub fn orchardSecret() -> bool = (rareMask & 7) == 7
+
+fn levelBlock(level: int) -> int =
+    level == 1 ? Land.meadow : level == 2 ? Land.ember : Land.prism
+
+fn planter(i: int, h: int) {
+    for k in 1..4 {
+        let id = k <= h ? levelBlock(k) : Land.air
+        Land.set(shoot[i].x, shoot[i].y + k, shoot[i].z, id)
+    }
+}
+
+fn orchardSalt(i: int) -> int =
+    (worldSeed % 997 * 47 + i * 31 + groveId * 713) % 991
+
+fn archSide(i: int) -> real {
+    if atlas > 0 {
+        return real(seedChart[i].lane) * .773
+    }
+    let sign = (i + worldSeed + groveId) % 2 == 0 ? 1.0 : -1.0
+    return sign * (1.43 + real(groveId) * .17 + real(orchardSalt(i) % 6) * .071)
+}
+
+// Raised planters lengthen and widen a leg. Lower ones save distance at
+// the cost of a narrower updraft. At the centre of each span the sampled
+// rail passes exactly through the height chosen by the player.
+fn traceOrchard() {
+    let g = groveId
+    let dest = (g + 1) % 4
+    let dx = real(orchardDX(g))
+    let dz = real(orchardDZ(g))
+    for j in 0..97 {
+        let u = real(j) / 96.0
+        let span = min(5, j / 16)
+        let a = span == 0 ? 1 : shoot[span - 1].height
+        let b = span == 5 ? 1 : shoot[span].height
+        let level = mix(real(a), real(b), smooth(real(j - span * 16) / 16.0))
+        var turn = sin(u * pi) * (4.4 * sin(u * tau + real(g) * .82) +
+                (level - 1.5) * 2.2)
+        if atlas > 0 {
+            let first = real(seedChart[max(0, span - 1)].lane)
+            let last = real(seedChart[min(4, span)].lane)
+            let bend = mix(first, last, smooth(real(j - span * 16) / 16.0))
+            turn += sin(u * pi) * (real(atlasBend) * sin(u * tau * 1.5) + bend * .94)
+        }
+        stream[j].x = .5 + real(grove[g].x) + dx * (8.0 + 64.0 * u) - dz * turn
+        stream[j].z = .5 + real(grove[g].z) + dz * (8.0 + 64.0 * u) + dx * turn
+        stream[j].y = mix(real(grove[g].y), real(grove[dest].y), u) +
+            4.4 + (level - 1.0) * 2.1 + 4.1 * sin(u * pi)
+        stream[j].width = 2.87 + level * .59 - .14 * real(g)
+        stream[j].speed = 10.1 - .63 * level + .36 * real(g)
+        if atlas > 0 {
+            stream[j].speed = 8.13 - .41 * level + .52 * real(chartChapter())
+            stream[j].width = 3.12 + level * .47 - .089 * real(chartChapter()) +
+                1.17 * smooth(sat(real(j - 80) / 8.0))
+        }
+    }
+    for i in 0..5 {
+        let k = 16 * (i + 1)
+        let offset = archSide(i)
+        blossom[i].offset = offset
+        blossom[i].x = stream[k].x - dz * offset
+        blossom[i].y = stream[k].y
+        blossom[i].z = stream[k].z + dx * offset
+        blossom[i].hit = false
+    }
+}
+
+pub fn orchardRead() {
+    var previous = orchardStart()
+    groveOn = 0
+    groveSoil = orchardStock()
+    for i in 0..5 {
+        let x = shoot[i].x
+        let y = shoot[i].y
+        let z = shoot[i].z
+        var h = 0
+        for k in 1..4 {
+            if Land[x, y + k, z] != levelBlock(k) {
+                break
+            }
+            h += 1
+        }
+        let clear = Land.top(x, z) == y + h
+        groveSoil -= h
+        shoot[i].height = h
+        shoot[i].live = clear && h > 0 && groveOn == i && abs(h - previous) <= 1 &&
+            chartPlot(i, h, previous) && (chartTask(i) != CHART_GOLD || h == 3) &&
+            (i < 4 || abs(h - orchardEnd()) <= 1)
+        if shoot[i].live {
+            groveOn += 1
+        }
+        previous = h
+    }
+    rareReady = orchardReady() && shoot[orchardRare()].height == 3
+    traceOrchard()
+    revision += 1
+}
+
+fn groveTerrain(i: int, x: int, y: int, z: int) {
+    grove[i].x = x
+    grove[i].y = y
+    grove[i].z = z
+    grove[i].harvest = 0
+    let dx = orchardDX(i)
+    let dz = orchardDZ(i)
+    island(x, z, 17, y, i % 3, true)
+    Land.fill(x - 8, y + 1, z - 8, x + 9, 70, z + 9, Land.air)
+    Land.fill(x - 7, y - 2, z - 7, x + 8, y, z + 8, Land.clay)
+    let soil = match i { 1 => Land.chalk, 2 => Land.sand, _ => Land.meadow }
+    Land.fill(x - 7, y, z - 7, x + 8, y + 1, z + 8, soil)
+    let ax = x + dz * 12
+    let az = z - dx * 12
+    cottage(ax, y + 1, az, i % 2 == 0 ? Land.roof : Land.blueTile)
+    for k in 0..4 {
+        let side = k < 2 ? k * 3 - 11 : k * 3 + 2
+        tree(x - dz * 10 + dx * side, y + 1, z + dx * 10 + dz * side, 4 + k % 3, i % 3)
+    }
+    for k in 0..5 {
+        let side = (k - 2) * 2
+        let a = x - dz * side
+        let b = z + dx * side
+        Land[a, y, b] = Land.deck
+        Land[a, y, b - 1] = Land.copper
+        Land[a, y, b + 1] = Land.copper
+        Land[a + 1, y, b] = Land.copper
+        Land[a - 1, y, b] = Land.copper
+    }
+}
+
+fn orchardYard() {
+    orchard = ORCHARD_BUILD
+    grovePlaced = 0
+    groveHistory = 0
+    groveTicks = 0
+    groveYield = 0
+    groveFailure = 0
+    rareSeed = false
+    let i = groveId
+    let dx = orchardDX(i)
+    let dz = orchardDZ(i)
+    for j in 0..5 {
+        let side = (j - 2) * 2
+        shoot[j].x = grove[i].x - dz * side
+        shoot[j].y = grove[i].y
+        shoot[j].z = grove[i].z + dx * side
+        let h = match i {
+            0 => j == 2 || j == 4 ? 0 : 1,
+            1 => j == 0 ? 3 : j == 2 ? 1 : j == 4 ? 2 : 0,
+            2 => j == 0 ? 3 : j == 2 ? 2 : j == 4 ? 1 : 0,
+            _ => j == 0 || j == 4 ? 3 : j == 2 ? 1 : 0
+        }
+        planter(j, atlas > 0 ? seedChart[j].start : h)
+    }
+    daylight = match i { 0 => .135, 1 => .29, 2 => .42, _ => .7 }
+    if atlas > 0 {
+        atlasError, atlasWitness = 0, 0
+        daylight = match chartChapter() {
+            0 => .172,
+            1 => .304,
+            2 => .436,
+            3 => .702,
+            _ => .813
+        }
+    }
+    orchardRead()
+}
+
+pub fn beginOrchard(key: int) -> bool {
+    guard key > 0 && key <= 9999999 else {
+        return false
+    }
+    atlas = 0
+    worldSeed = key
+    voyage = 0
+    salt.seed(worldSeed)
+    for k in 0..Land.cells.len {
+        Land.cells[k] = 0
+    }
+    Land.rebuild()
+    runwayTerrain = true
+    groveTerrain(0, 40, 33, 120)
+    groveTerrain(1, 40, 38, 40)
+    groveTerrain(2, 120, 40, 40)
+    groveTerrain(3, 120, 35, 120)
+    island(80, 80, 15, 41, 1, false)
+    for k in 0..18 {
+        let a = real(k) * tau / 18.0
+        island(80 + int(73.0 * cos(a)), 80 + int(73.0 * sin(a)),
+            4 + k % 3, 22 + k % 7, k % 3, false)
+    }
+    runwayTerrain = false
+    reindex()
+    groveId = 0
+    orchardTicks = 0
+    orchardYield = 0
+    groveRestarts = 0
+    rareMask = 0
+    orchardYard()
+    return true
+}
+
+pub fn plantBlock(plot: int, up: bool) -> bool {
+    if orchard != ORCHARD_BUILD || plot < 0 || plot >= 5 {
+        return false
+    }
+    let old = shoot[plot].height
+    let h = old + (up ? 1 : -1)
+    if h < 0 || h > 3 || (up && groveSoil <= 0) {
+        return false
+    }
+    if grovePlaced >= 180 {
+        for j in 1..180 {
+            nursery[j - 1].plot = nursery[j].plot
+            nursery[j - 1].before = nursery[j].before
+            nursery[j - 1].after = nursery[j].after
+        }
+        grovePlaced = 179
+    }
+    planter(plot, h)
+    nursery[grovePlaced].plot = plot
+    nursery[grovePlaced].before = old
+    nursery[grovePlaced].after = h
+    grovePlaced += 1
+    groveHistory = grovePlaced
+    orchardRead()
+    return true
+}
+
+pub fn undoPlant(redo: bool) -> bool {
+    if orchard != ORCHARD_BUILD ||
+        (redo ? grovePlaced >= groveHistory : grovePlaced == 0) {
+        return false
+    }
+    let k = redo ? grovePlaced : grovePlaced - 1
+    planter(nursery[k].plot, redo ? nursery[k].after : nursery[k].before)
+    grovePlaced += redo ? 1 : -1
+    orchardRead()
+    return true
+}
+
+pub fn resetGarden() -> bool {
+    if orchard != ORCHARD_BUILD {
+        return false
+    }
+    orchardYard()
+    return true
+}
+
+// Find a legal completion that costs the fewest additional changes.
+// Return plot * 2 + direction. Recover spare soil before spending more.
+pub fn bloomHint(golden: bool) -> int {
+    if orchard != ORCHARD_BUILD {
+        return -1
+    }
+    var score = 80
+    var best = -1
+    for pattern in 0..243 {
+        var rest = pattern
+        var used = 0
+        var cost = 0
+        var up = -1
+        var down = -1
+        var ok = true
+        var prev = orchardStart()
+        for i in 0..5 {
+            let h = 1 + rest % 3
+            rest /= 3
+            if abs(h - prev) > 1 || !chartPlot(i, h, prev) ||
+                ((golden || chartTask(i) == CHART_GOLD) &&
+                    i == orchardRare() && h != 3) {
+                ok = false
+                break
+            }
+            prev = h
+            used += h
+            let changeBy = h - shoot[i].height
+            cost += abs(changeBy)
+            if changeBy < 0 && down < 0 {
+                down = i
+            }
+            if changeBy > 0 && up < 0 {
+                up = i
+            }
+        }
+        if ok && abs(prev - orchardEnd()) <= 1 &&
+            used <= orchardStock() && cost < score {
+            score = cost
+            best = down >= 0 ? down * 2 : up >= 0 ? up * 2 + 1 : -1
+        }
+    }
+    return best
+}
+
+pub fn rareOffset() -> real = blossom[orchardRare()].offset > .0 ? 3.75 : -3.75
+
+pub fn orchardCrown() -> bool =
+    orchardSecret() && groveId == 3 && (rareMask & 8) != 0
+
+pub fn orchardMark() -> int =
+    min(4, int(streamProgress / 16.0))
+
+pub fn nextDistanceGarden() -> real =
+    max(.0, (real((orchardMark() + 1) * 16) - streamProgress) * (64.0 / 96.0))
+
+pub fn airWidth() -> real = stream[clamp(int(streamProgress), 0, 96)].width
+
+fn streamSample() {
+    let n = min(95, int(streamProgress))
+    let t = streamProgress - real(n)
+    let dx = real(orchardDX(groveId))
+    let dz = real(orchardDZ(groveId))
+    driftX = mix(stream[n].x, stream[n + 1].x, t) - dz * offsetNow
+    driftZ = mix(stream[n].z, stream[n + 1].z, t) + dx * offsetNow
+    let drop = .83 * slipTime + .019 * sqr(offsetNow)
+    driftY = mix(stream[n].y, stream[n + 1].y, t) - drop
+    headingNow = atan2(stream[n + 1].x - stream[n].x, stream[n].z - stream[n + 1].z)
+    pitchNow = atan2(stream[n + 1].y - stream[n].y, 64.0 / 96.0)
+}
+
+pub fn launchOrchard() -> bool {
+    if orchard != ORCHARD_BUILD {
+        return false
+    }
+    orchardRead()
+    if !orchardReady() {
+        return false
+    }
+    orchard = ORCHARD_AIR
+    atlasHeld, atlasError = 0, 0
+    atlasWitness = 0
+    streamProgress = .0
+    steerRate = .0
+    offsetNow = .0
+    speedNow = .0
+    slipTime = .0
+    springCharge = 1.0
+    groveYield = 0
+    groveFailure = 0
+    rareSeed = false
+    groveTicks = 0
+    streamSample()
+    return true
+}
+
+pub fn orchardWord(axis: real, brakeNow: bool, accelerate: bool) -> int {
+    let bank = int(round(31.0 * clamp(axis, -1.0, 1.0))) + 31
+    return bank | (brakeNow ? 64 : accelerate ? 128 : 0)
+}
+
+// Dragging the helm selects a bank position. Only bounded rudder input
+// reaches the motor, so the same command tape plays on keys or on touch.
+pub fn helm(position: real) -> real {
+    let targetBank = clamp(position, -5.0, 5.0)
+    return clamp((targetBank - offsetNow) * .79 - steerRate * .12 +
+            targetBank * .171, -1.0, 1.0)
+}
+
+pub fn flightWord(word: int) -> bool {
+    if orchard != ORCHARD_AIR || word < 0 || word > 190 || (word & 63) == 63 ||
+        groveTicks >= groveTape.len {
+        return false
+    }
+    groveTape[groveTicks] = word
+    groveTicks += 1
+    let j = min(95, int(streamProgress))
+    let brakeNow = (word & 64) != 0
+    let accelerating = (word & 128) != 0 && springCharge > .0
+    if atlas > 0 {
+        if accelerating {
+            atlasHeld = max(1, atlasHeld + 1)
+        }
+        else if brakeNow {
+            atlasHeld = min(-1, atlasHeld - 1)
+        }
+        else {
+            atlasHeld = 0
+        }
+    }
+    let bank = real((word & 63) - 31) / 31.0
+    let breeze = sin(real(groveTicks) * .028 + real(worldSeed % 19)) *
+        (.96 + real(groveId) * .35)
+    let rudder = 32.0 * bank - 5.48 * offsetNow - 5.4 * steerRate + breeze
+    steerRate = clamp(steerRate + STEP * rudder, -8.7, 8.7)
+    offsetNow += steerRate * STEP
+    let scale = brakeNow ? .59 : accelerating ? 1.48 : 1.0
+    let dx = stream[j + 1].x - stream[j].x
+    let dy = stream[j + 1].y - stream[j].y
+    let dz = stream[j + 1].z - stream[j].z
+    let ds = sqrt(dx * dx + dy * dy + dz * dz)
+    speedNow = stream[j].speed * scale
+    if accelerating {
+        springCharge = max(.0, springCharge - STEP * .54)
+    }
+    if abs(offsetNow) > stream[j].width {
+        slipTime += STEP
+    } else {
+        slipTime = max(.0, slipTime - STEP * 1.25)
+    }
+    let oldProgress = streamProgress
+    let prior = offsetNow - steerRate * STEP
+    streamProgress = min(96.0, streamProgress + STEP * speedNow / max(.1, ds))
+    streamSample()
+    if slipTime > .57 || abs(offsetNow) > 5.52 {
+        orchard = ORCHARD_MISS
+        groveFailure = 1
+        return true
+    }
+    for i in 0..5 {
+        let marker = real((i + 1) * 16)
+        if oldProgress >= marker || streamProgress < marker {
+            continue
+        }
+        let at = (marker - oldProgress) / (streamProgress - oldProgress)
+        let side = mix(prior, offsetNow, at)
+        let gold = rareReady && i == orchardRare() && abs(side - rareOffset()) < .93
+        let hit = abs(side - blossom[i].offset) < 1.21 - real(groveId) * .073
+        if atlas > 0 {
+            let job = chartTask(i)
+            let success = match job {
+                CHART_CATCH => gold || hit,
+                CHART_BRAKE => (gold || hit) && atlasHeld <= -9,
+                CHART_BOOST => (gold || hit) && atlasHeld >= 9,
+                CHART_GOLD => gold,
+                CHART_AVOID => !hit,
+                _ => true
+            }
+            if !success && atlasError == 0 {
+                atlasError = i + 1
+            }
+            if job > 0 && success {
+                atlasWitness |= 1 << i
+            }
+            if job == CHART_AVOID || !success {
+                continue
+            }
+        }
+        if gold || hit {
+            groveYield += 1
+            rareSeed = rareSeed || gold
+            blossom[i].hit = true
+            springCharge = min(1.0, springCharge + (gold ? .59 : .24))
+        }
+    }
+    if streamProgress >= 96.0 || groveTicks >= groveTape.len {
+        if atlas > 0 && atlasError > 0 {
+            orchard = ORCHARD_MISS
+            groveFailure = 3
+        }
+        else if streamProgress < 96.0 || groveYield < orchardQuota() {
+            orchard = ORCHARD_MISS
+            groveFailure = 2
+        }
+        else {
+            orchard = ORCHARD_PORT
+        }
+    }
+    return true
+}
+
+pub fn returnOrchard() -> bool {
+    if orchard != ORCHARD_MISS && orchard != ORCHARD_AIR && orchard != ORCHARD_PORT {
+        return false
+    }
+    groveRestarts += 1
+    orchard = ORCHARD_BUILD
+    groveTicks = 0
+    groveYield = 0
+    rareSeed = false
+    groveFailure = 0
+    orchardRead()
+    return true
+}
+
+pub fn bringHome() -> bool {
+    if orchard != ORCHARD_PORT || atlas > 0 {
+        return false
+    }
+    let g = groveId
+    orchardTicks += groveTicks
+    orchardYield += groveYield
+    grove[g].harvest = groveYield
+    if rareSeed {
+        rareMask |= 1 << g
+    }
+    for i in 0..5 {
+        let h = shoot[i].height + 1
+        let x = shoot[i].x
+        let z = shoot[i].z
+        Land[x, shoot[i].y + h, z] = blossom[i].hit ? Land.bloom : Land.seedling
+    }
+    revision += 1
+    if g == 3 || (g == 2 && !orchardSecret()) {
+        orchard = ORCHARD_END
+        return true
+    }
+    groveId += 1
+    orchardYard()
+    return true
+}
+
+pub fn closeOrchard(key: int) {
+    atlas = 0
+    orchard = 0
+    init(key, false)
+}

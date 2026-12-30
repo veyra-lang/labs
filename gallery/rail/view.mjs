@@ -1,9 +1,13 @@
+import { enterCampaign } from '../campaign-map.mjs'
+import { nightMail } from './campaign.mjs'
 import { Shift } from './ledger.mjs'
 import { ticketDesk } from './tickets.mjs'
+import { worksDesk } from './planner.mjs'
 import * as R from '../../packages/engine/render/index.mjs'
-import { world, carriage, colors, locate, linePath, passengers } from './models.mjs'
+import { world, carriage, colors, locate, linePath, passengers, cableway } from './models.mjs'
 
 export default function make(app) {
+  if (enterCampaign(app)) return nightMail(app)
   const { c, e, a, get, $, extra } = app
   document.body.classList.add('rail')
   const renderer = new R.Renderer({
@@ -76,7 +80,7 @@ export default function make(app) {
   })
   const models = colors.map(col => [carriage(col, true), carriage(col)])
   const passenger = passengers()
-  const crowd = new R.Instances(passenger.geometry, passenger.material, 54)
+  const crowd = new R.Instances(passenger.geometry, passenger.material, 18 * 14)
   crowd.frustumCulled = false
   crowd.castShadow = true
   scene.add(crowd)
@@ -103,6 +107,20 @@ export default function make(app) {
     '<span id="services"></span><span id="people"></span><span id="fare"></span><em id="chances"></em>'
   const log = new Shift(app.vm)
   const desk = ticketDesk(app, log, { tags, symbols, adopt: refresh })
+  const planner = worksDesk(app, log, {
+    tags,
+    symbols,
+    change() {
+      updateTrains()
+      memo = ''
+      sync()
+    },
+    begin() {
+      difficulty.value = '3'
+      reset()
+    },
+  })
+  let links
   const note = badge('instruction')
   const caption = document.createElement('span')
   note.append(caption)
@@ -130,8 +148,13 @@ export default function make(app) {
       [0, () => 'Morning'],
       [1, () => 'Rush hour'],
       [2, () => 'Express'],
+      [3, () => 'Sky lifts'],
+      [4, () => 'Crosswind'],
     ],
-    reset,
+    () => {
+      reset()
+      if (log.night) planner.open()
+    },
   )
   difficulty.setAttribute('aria-label', 'Shift')
 
@@ -163,7 +186,7 @@ export default function make(app) {
     const state = get(i ? 'east' : 'west')
     const locked = !!get(i ? 'busyB' : 'busyA')
     const path = i ? (state ? 2 : 1) : state ? 0 : 3
-    const target = n >= 0 ? a['train.target'][n] : -1
+    const target = e.routeTo(n)
     const needs = target < 0 || (i && target === 0) ? -1 : !i && target !== 0 ? 3 : target
     const label = v => (v < 0 ? '—' : v === 3 ? 'B' : symbols[v] + ' ' + tags[v])
     const destination = label(path)
@@ -183,6 +206,9 @@ export default function make(app) {
     lever.setAttribute('aria-label', lever.textContent + ' · ' + description)
     lever.title = button.title
     button.disabled = lever.disabled = locked || terminal
+    const blocked = get('signal') === i + 1
+    button.classList.toggle('blocked', blocked)
+    lever.classList.toggle('blocked', blocked)
   }
   function sync() {
     const phase = get('phase'),
@@ -202,6 +228,13 @@ export default function make(app) {
       get('busyB'),
       app.phone,
       get('level'),
+      get('signal'),
+      get('walking'),
+      get('airborne'),
+      get('lifted'),
+      get('stranded'),
+      get('revised'),
+      log.night ? Math.floor(get('elapsed')) : 0,
       get('platform'),
       get('waiting'),
       get('connected'),
@@ -214,6 +247,15 @@ export default function make(app) {
     if (tag === memo) return
     memo = tag
     fixed = false
+    const closed = e.activeClosure()
+    for (const [k, { node }] of station.entries()) {
+      node.classList.toggle('works', k === closed)
+      node.textContent = (k === closed ? '×' : symbols[k]) + ' ' + tags[k]
+      node.setAttribute(
+        'aria-label',
+        tags[k] + (k === closed ? ' closed to this train' : ' station'),
+      )
+    }
     $('services').textContent = 'Trains ' + get('delivered') + '/18'
     $('people').textContent = 'Home ' + get('home') + '/' + get('seats')
     $('fare').textContent = String(get('score')).padStart(4, '0') + ' pt'
@@ -255,10 +297,14 @@ export default function make(app) {
         get('transfers') +
         ' · ' +
         get('score') +
-        ' points</span>'
+        ' points</span>' +
+        (log.night
+          ? '<span>By lift ' + get('lifted') + ' · Missed lift ' + get('stranded') + '</span>'
+          : '')
     } else if (!phase) {
-      caption.textContent =
-        'The top line sets the route. Below it is the next train’s request. Set A, then dispatch.'
+      caption.textContent = log.night
+        ? 'Plan the lifts, then follow the lower line at each switch.'
+        : 'Match each switch to the train on its lower line. Set A, then dispatch.'
     } else {
       const queued = get('queued')
       const waiting = get('waiting')
@@ -270,9 +316,28 @@ export default function make(app) {
             : queued
               ? 'Queued ' + queued
               : 'On platform ' + waiting
-      caption.textContent = lead + ' · Connected ' + get('connected') + '/' + get('transfers')
+      const held = get('signal')
+      const disruption = closed < 0 ? '' : tags[closed] + ' closed'
+      caption.textContent = held
+        ? disruption + ' · Change ' + (held === 1 ? 'A' : 'B') + ' to resume.'
+        : log.night
+          ? Math.floor(get('elapsed')) +
+            's · ' +
+            (disruption || lead) +
+            ' · ' +
+            (get('airborne')
+              ? 'Aloft ' + get('airborne')
+              : get('walking')
+                ? 'At lifts ' + get('walking')
+                : 'By lift ' + get('lifted'))
+          : lead + ' · Connected ' + get('connected') + '/' + get('transfers')
+      note.classList.toggle('held', !!held)
+      if (held) $('message').hidden = true
     }
+    if (terminal || !phase) note.classList.remove('held')
     const host = terminal ? status : note
+    planner.refresh(terminal)
+    if (planner.button.parentNode !== host) host.append(planner.button)
     if (desk.button.parentNode !== host) host.append(desk.button)
     desk.update()
   }
@@ -286,9 +351,18 @@ export default function make(app) {
     clock = log.ticks / 60
     carry = 0
     memo = ''
+    if (log.night && !links) links = cableway(scene, log)
+    const wind = get('level') === 4
+    sky.color.set(wind ? '#cfecff' : log.night ? '#ffead2' : '#fff8dc')
+    sun.color.set(wind ? '#f8f6ff' : log.night ? '#ffd6a2' : '#fff5da')
+    sun.position.set(log.night ? -17 : -11, log.night ? 20 : 24, log.night ? 11 : 7)
+    ground.material.color.set(wind ? '#657e9e' : log.night ? '#cb986e' : '#78afa4')
     sync()
+    updateTrains()
+  }
+  function updateTrains() {
     for (let i = 0; i < 18; i++) {
-      const type = a['train.target'][i],
+      const type = e.routeTo(i),
         m = trains[i]
       if (m.col === type) continue
       m.parts.forEach(p => scene.remove(p))
@@ -392,30 +466,40 @@ export default function make(app) {
     [0, -3.3],
   ]
   function update(dt) {
-    if (get('phase') !== 1 || desk.active) return
+    if (get('phase') !== 1 || desk.active || planner.active) return
+    const revised = !!get('revised')
     carry += dt * tempo
     while (carry >= 1 / 60) {
-      if (!log.step()) break
+      if (!log.step()) {
+        carry = 0
+        break
+      }
       clock += 1 / 60
       carry -= 1 / 60
+      if (!revised && get('revised')) {
+        planner.open()
+        carry = 0
+        break
+      }
     }
     const k = get('last')
     if (k !== prev) {
       prev = k
       if (get('phase') === 1) {
-        const correct = a['train.path'][k] === a['train.target'][k]
-        app.say(
-          correct
-            ? '+' +
-                get('award') +
-                ' · ' +
-                tags[a['train.target'][k]] +
-                ' · ' +
-                get('lastGroup') +
-                ' riders'
-            : 'Wrong station',
-          850,
-        )
+        const correct = a['train.path'][k] === e.routeTo(k)
+        if (!log.night || app.px > 480)
+          app.say(
+            correct
+              ? '+' +
+                  get('award') +
+                  ' · ' +
+                  tags[e.routeTo(k)] +
+                  ' · ' +
+                  get('lastGroup') +
+                  ' riders'
+              : 'Wrong station',
+            850,
+          )
       }
     }
     sync()
@@ -423,15 +507,28 @@ export default function make(app) {
   function draw(t) {
     if (fixed && get('phase') !== 1) return
     desk.update()
-    let at = 0
+    links?.step()
+    let at = 0,
+      hub = 0
+    const waiting = [0, 0, 0]
     for (let i = 0; i < get('seats'); i++) {
-      if (a['ticket.status'][i] !== 1) continue
-      const wait = Math.max(0, a['ticket.ready'][i] - get('elapsed'))
-      const x = -12.48 + (at % 11) * 0.305,
-        z = -0.13 + Math.floor(at / 11) * 0.26
-      tmp.position.set(x, 0.26 + 0.018 * Math.sin(clock * 10 + i), z + Math.min(0.52, wait * 0.165))
+      const state = a['ticket.status'][i]
+      if (state === 4 || state === 6) {
+        const bay = a['lift.bay'][a['passage.route'][i]]
+        links.pedestrian(i, waiting[bay]++, tmp)
+      } else if (state === 1) {
+        const wait = Math.max(0, a['ticket.ready'][i] - get('elapsed'))
+        const x = -12.48 + (hub % 11) * 0.305,
+          z = -0.13 + Math.floor(hub / 11) * 0.26
+        tmp.position.set(
+          x,
+          0.26 + 0.018 * Math.sin(clock * 10 + i),
+          z + Math.min(0.52, wait * 0.165),
+        )
+        tmp.rotation.y = wait > 0 ? -Math.PI / 2 : Math.PI
+        hub++
+      } else continue
       tmp.scale.setScalar(0.91)
-      tmp.rotation.y = wait > 0 ? -Math.PI / 2 : Math.PI
       tmp.updateMatrix()
       crowd.setMatrixAt(at, tmp.matrix)
       crowd.setColorAt(at, coats[a['ticket.destination'][i]])
@@ -484,6 +581,11 @@ export default function make(app) {
       extra.inert = on
     },
     key(code, ev) {
+      if (ev?.target?.closest('button') && code === 'Space') {
+        ev.target.click()
+        return
+      }
+      if (code === 'KeyP' && !planner.button.hidden) planner.button.click()
       if (code === 'KeyA') flip(0)
       if (code === 'KeyB') flip(1)
       if (code === 'Space') brake.click()

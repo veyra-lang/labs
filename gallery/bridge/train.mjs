@@ -31,7 +31,9 @@ function wheel(g, x, r, angle) {
   g.restore()
 }
 
-function locomotive(g, number, lit) {
+function locomotive(g, number, lit, blue) {
+  const paint = blue ? '#2185bd' : '#cf422b',
+    shade = blue ? '#174b8b' : '#992d23'
   shape(
     g,
     [
@@ -90,7 +92,7 @@ function locomotive(g, number, lit) {
   rect(g, -45, -27, 25, 6, shade, 1)
   rect(g, -13, -45, 51, 31, paint, 5, ink, 2.1)
   rect(g, -12, -29, 49, 13, shade, 4)
-  rect(g, -8, -42, 43, 5, '#ff8360', 2)
+  rect(g, -8, -42, 43, 5, blue ? '#8fdbed' : '#ff8360', 2)
   for (const x of [-6, 21]) rect(g, x, -46, 3.8, 31, brass, 1, ink, 0.7)
   rect(g, 32, -45, 8, 31, charcoal, 2)
   rect(g, 9, -50, 8, 6, brass)
@@ -150,7 +152,12 @@ function locomotive(g, number, lit) {
   g.font = '800 14px Manrope'
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  g.fillText(String(number), 6, -28)
+  if (blue) {
+    g.save()
+    g.scale(-1, 1)
+    g.fillText('B', -6, -28)
+    g.restore()
+  } else g.fillText(String(number), 6, -28)
 }
 
 function mail(g) {
@@ -188,7 +195,7 @@ function mail(g) {
   g.restore()
 }
 
-function body(g, front, rear, u, spin, number, cargo, night) {
+function body(g, front, rear, u, spin, number, cargo, night, blue = false) {
   g.save()
   const x = (front[0] + rear[0]) * 0.5,
     y = (front[1] + rear[1]) * 0.5
@@ -198,7 +205,7 @@ function body(g, front, rear, u, spin, number, cargo, night) {
   rect(g, -50, -15, 100, 14, ink, 3)
   rect(g, -55, -19, 107, 6, brass, 1, ink, 1.5)
   if (cargo) mail(g)
-  else locomotive(g, number, night)
+  else locomotive(g, number, night, blue)
   for (let j = 0; j < 8; j++) circle(g, -44 + j * 12, -16, 1.05, ink)
   for (const d of [-1, 1]) wheel(g, d * 31.5, 15.5, spin)
   if (!cargo) {
@@ -228,7 +235,7 @@ function body(g, front, rear, u, spin, number, cargo, night) {
   g.restore()
 }
 
-export function train(g, points, units, phase, level, t, rolling, fallen) {
+export function train(g, points, units, phase, level, t, rolling, fallen, blue = false) {
   const u = units
   const front = points[0],
     back = points[1]
@@ -260,5 +267,5 @@ export function train(g, points, units, phase, level, t, rolling, fallen) {
     )
     body(g, points[2], points[3], u, phase, 0, true, level === 4)
   }
-  body(g, front, back, u, phase, level + 1, false, level === 4)
+  body(g, front, back, u, phase, level + 1, false, level === 4, blue)
 }

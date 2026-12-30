@@ -1,6 +1,7 @@
 import { instantiate } from '../../src/index.mjs'
 
 const format = 'veyra.bridge.1'
+const dispatch = 'veyra.bridge.2'
 export const maxBytes = 16384
 const read = (vm, key) => vm.exports[key].value
 
@@ -14,7 +15,10 @@ export function blueprint(vm) {
   const members = Array.from({ length: read(vm, 'beams') }, (_, i) =>
     ['a', 'b', 'kind'].map(key => vm.arrays['beam.' + key][i]),
   )
-  if (read(vm, 'status') === 0) return { format, level, members }
+  const plan = read(vm, 'paired')
+    ? { format: dispatch, level, members, signalAt: read(vm, 'signalAt') }
+    : { format, level, members }
+  if (read(vm, 'status') === 0) return plan
   const replay = {
     last: read(vm, 'recorded'),
     cursor: read(vm, 'p2Tick'),
@@ -22,21 +26,31 @@ export function blueprint(vm) {
     bend: read(vm, 'firstBend'),
     tear: read(vm, 'firstBreak'),
   }
-  return { format, level, members, replay }
+  if (plan.format === dispatch) {
+    for (const k of ['redClear', 'blueClear', 'overlap', 'worstTick', 'firstOverlap'])
+      replay[k] = read(vm, k)
+  }
+  return { ...plan, replay }
 }
 
 function parse(text) {
   if (typeof text !== 'string' || text.length > maxBytes) throw Error('Large blueprint.')
   const input = JSON.parse(text)
-  if (input?.format !== format || !Array.isArray(input.members) || input.members.length > 32)
+  const paired = input?.format === dispatch
+  if (
+    (!paired && input?.format !== format) ||
+    !Array.isArray(input.members) ||
+    input.members.length > 32
+  )
     throw Error('Expected a Paper Bridge blueprint.')
-  const level = integer(input.level, 0, 4)
+  const level = integer(input.level, paired ? 5 : 0, paired ? 9 : 4)
   const members = input.members.map(row => {
     if (!Array.isArray(row) || row.length !== 3)
       throw Error('Expected a member with two endpoint IDs and a paper type.')
     return [integer(row[0], 0, 15), integer(row[1], 0, 15), integer(row[2], 1, 2)]
   })
-  const file = { format, level, members }
+  const file = { format: input.format, level, members }
+  if (paired) file.signalAt = integer(input.signalAt, -1, 1200)
   if (input.replay !== undefined) {
     const sample = input.replay
     const last = integer(sample?.last, 0, 1200)
@@ -47,13 +61,25 @@ function parse(text) {
       bend: integer(sample.bend, 0, last),
       tear: integer(sample.tear, 0, last),
     }
+    if (paired) {
+      for (const k of ['redClear', 'blueClear', 'overlap', 'worstTick', 'firstOverlap'])
+        file.replay[k] = integer(sample[k], 0, last)
+    }
   }
+  if (
+    paired &&
+    (Object.keys(input).length !== Object.keys(file).length ||
+      (file.replay && Object.keys(input.replay).length !== Object.keys(file.replay).length))
+  )
+    throw Error('Unexpected timetable field.')
   return file
 }
 
 export function apply(vm, file) {
   const e = vm.exports
   e.init(file.level)
+  if (file.format === dispatch && !e.schedule(file.signalAt))
+    throw Error('Signal outside the departure window.')
   for (const row of file.members)
     if (!e.add(...row)) throw Error('Invalid connection or paper limit.')
   if (!file.replay) return
@@ -68,6 +94,11 @@ export function apply(vm, file) {
     !e.seek(cursor)
   )
     throw Error('Recorded events do not match this construction.')
+  if (file.format === dispatch) {
+    for (const k of ['redClear', 'blueClear', 'overlap', 'worstTick', 'firstOverlap'])
+      if (read(vm, k) !== file.replay[k])
+        throw Error('Recorded crossing does not match the signal.')
+  }
 }
 
 // Validate with a fresh instance of the same compiled module first. A bad
@@ -91,6 +122,8 @@ export function program(source, file) {
     '    init(' + level + ')',
     ...commands,
   ]
+  if (checked.format === dispatch)
+    lines.push('    if !schedule(' + checked.signalAt + ') { return -5 }')
   if (replay) {
     lines.push(
       '    launch()',
@@ -99,6 +132,10 @@ export function program(source, file) {
       '    if firstBend != ' + replay.bend + ' || firstBreak != ' + replay.tear + ' { return -3 }',
       '    if !seek(' + replay.cursor + ') { return -4 }',
     )
+    if (checked.format === dispatch) {
+      for (const k of ['redClear', 'blueClear', 'overlap', 'worstTick', 'firstOverlap'])
+        lines.push('    if ' + k + ' != ' + replay[k] + ' { return -6 }')
+    }
   }
   const expected = replay ? (replay.cursor === replay.last ? replay.result : 1) : 0
   lines.push(

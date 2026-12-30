@@ -129,13 +129,22 @@ function cassette(batch, unit) {
   batch.sheet(id.brass, x, z, 1.06, 0.7, 0.7, 0.9)
   batch.box(id.black, x, z, 1.066, 0.59, 0.39, 0.59, 0.86)
   for (let d = 0; d < 4; d++) {
-    batch.face(id.cassette + unit - 1, d, 0, 1.068, 0.593, 0.385, span / 2 + 0.299, 1.55)
-    batch.face(id.lit, d, 0, 0.978, 0.59, 0.05, span / 2 + 0.393, 1.7)
+    batch.face(
+      unit === 4 ? id.master : id.cassette + unit - 1,
+      d,
+      0,
+      1.068,
+      0.593,
+      0.385,
+      span / 2 + 0.299,
+      1.55,
+    )
+    batch.face(unit === 4 ? id.gold : id.lit, d, 0, 0.978, 0.59, 0.05, span / 2 + 0.393, 1.7)
   }
   batch.sheet(id.warning, x, z, 1.46, 0.57, 0.58)
   batch.box(id.black, x, z, ceiling - 0.36, 0.042, 0.32, 0.042)
   batch.box(id.alarm, x, z, ceiling - 0.53, 0.19, 0.16, 0.19)
-  batch.box(id.lit, x, z, ceiling - 0.56, 0.18, 0.065, 0.18, 2)
+  batch.box(unit === 4 ? id.gold : id.lit, x, z, ceiling - 0.56, 0.18, 0.065, 0.18, 2)
 }
 
 export function buildFloor(app, open = false) {
@@ -172,6 +181,21 @@ export function buildFloor(app, open = false) {
     for (let d = 0; d < 4; d++) {
       if (doors & (1 << d)) {
         if (d > 1) continue
+        if (get('sideB') && a.held[i] & (1 << d)) {
+          batch.sheet(
+            id.splice,
+            x + east[d] * span * 0.5,
+            z + south[d] * span * 0.5,
+            0.014,
+            span - 0.63,
+            0.234,
+            1.05,
+            d,
+          )
+          for (const side of [-1, 1])
+            batch.fixture(id.splice, d, side * 1.52, 0, 0.088, ceiling, 0.086, -0.043)
+          batch.fixture(id.splice, d, 0, ceiling - 0.31, span - 0.5, 0.107, 0.118, -0.059)
+        }
         const frame = random()
         if (frame < 0.41) {
           const depth = 0.18 + random() * 0.13
@@ -235,7 +259,14 @@ export function buildFloor(app, open = false) {
     batch.box(id.paint, px, pz, 0, w, ceiling, w)
     batch.box(id.rubber, px, pz, 0, w + 0.034, 0.14, w + 0.034)
     batch.box(id.paint, px, pz, ceiling - 0.12, w + 0.06, 0.12, w + 0.06, 0.87)
-    if (a['cell.tape'][i]) cassette(batch, a['cell.tape'][i])
+    if (a['cell.tape'][i]) {
+      const current = app.e.wanted()
+      if (current && a['cell.tape'][i] !== current) batch.brightness *= 0.36
+      cassette(batch, a['cell.tape'][i])
+      if (current === a['cell.tape'][i]) {
+        for (let d = 0; d < 4; d++) batch.fixture(id.splice, d, 0, 0.026, 1.4, 0.046, 0.16, 1.1)
+      }
+    }
   }
   return batch
 }
@@ -245,6 +276,16 @@ export function buildChalk(app) {
   const batch = new Batch(),
     n = get('size')
   for (let i = 0; i < n * n; i++) {
+    if (i === get('inkRoom')) {
+      const [x, z] = centre(i, n)
+      batch.x = x
+      batch.z = z
+      batch.sheet(id.marker, x, z, 0.024, 1.53, 1.53, 1.4)
+      for (let d = 0; d < 4; d++) {
+        batch.face(id.marker, d, 0, 1.68, 0.64, 0.64, span / 2 + 0.058, 1.76)
+        batch.fixture(id.gold, d, 0, ceiling - 0.12, 1.18, 0.081, 0.099, 1.03)
+      }
+    }
     if (!a['cell.note'][i]) continue
     const [x, z] = centre(i, n)
     batch.x = x
@@ -291,4 +332,65 @@ export function buildChalk(app) {
     }
   }
   return batch
+}
+
+// Rebuild only this small strip as rooms disappear. The large architectural
+// mesh and texture atlas stay resident for the whole return trip.
+export function buildErase({ a, e, get }) {
+  const b = new Batch()
+  if (!get('budget')) return b
+  const n = get('size'),
+    master = get('gold'),
+    head = get('head'),
+    used = get('used')
+  const history = a['frames.room']
+  function room(k) {
+    b.x = (k % n) * span
+    b.z = Math.floor(k / n) * span
+  }
+  if (master >= 0 && get('goldAt') < 0 && !e.burned(master)) {
+    room(master)
+    cassette(b, 4)
+    for (let d = 0; d < 4; d++) {
+      b.fixture(id.gold, d, 0, 0.02, 1.64, 0.018, 0.063, 0.95)
+      b.fixture(id.brass, d, 0, ceiling - 0.13, 1.24, 0.099, 0.063, 1.16)
+      b.fixture(id.gold, d, 0, ceiling - 0.16, 1.05, 0.043, 0.074, 1.16)
+    }
+  }
+  for (let k = 0; k <= head; k++) {
+    const i = history[k]
+    if (a.printed[i] !== k) continue
+    for (let d = 0; d < 4; d++) {
+      if (!(a['cell.links'][i] & (1 << d))) continue
+      const j = i + east[d] + south[d] * n
+      if (e.burned(j)) continue
+      room(j)
+      const face = (d + 2) % 4
+      b.face(id.static, face, 0, 0, span, ceiling, 0.047)
+      b.fixture(id.ember, face, 0, ceiling - 0.34, span - 0.5, 0.07, 0.07, 0.27)
+      b.sheet(
+        id.leader,
+        b.x + east[face] * 1.46,
+        b.z + south[face] * 1.46,
+        0.022,
+        span - 0.32,
+        0.45,
+        1.16,
+        face,
+      )
+      for (const side of [-1, 1])
+        b.fixture(id.ember, face, side * 1.42, 0.09, 0.04, ceiling - 0.4, 0.063, 0.24)
+    }
+  }
+  // The unconsumed stretch of oxide is visible if the player looks back.
+  for (let k = Math.max(1, head + 1); k <= used; k++) {
+    const i = history[k - 1],
+      j = history[k]
+    if (e.burned(j)) continue
+    const [x, z] = centre(j, n),
+      [xx, zz] = centre(i, n)
+    const d = z === zz ? 1 : 0
+    b.sheet(id.track, (x + xx) * 0.5, (z + zz) * 0.5, 0.008, 0.147, span, 0.95, d)
+  }
+  return b
 }

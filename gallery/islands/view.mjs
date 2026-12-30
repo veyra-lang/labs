@@ -1,4 +1,5 @@
 import { demolition } from './demolition.mjs'
+import { cloudOrchard } from './orchard.mjs'
 import { windRoads } from './wind-roads.mjs'
 import { voyageKey } from './voyage-log.mjs'
 import { buildScene, colors } from './scene.mjs'
@@ -222,7 +223,9 @@ export default function make(app) {
       <h1>Skyloam</h1>
       <p>Bend the wind around the cliffs. Ride it to three islands and bring their gardens back to life.</p>
       <div class="chap-line"></div>
+      <button id="seedAtlas">Seed Atlas · 50 flights</button>
       <button id="windRoad">Wind Roads</button>
+      <button id="cloudOrchard">Cloud Orchard</button>
       <button id="continueGame">Continue</button>
       <button id="adventure">Expedition</button>
       <button id="shatter">Shatter world</button>
@@ -280,7 +283,7 @@ export default function make(app) {
     inputOff()
     $('chapter').hidden = mode !== 'title'
     $('hud-isle').hidden = mode !== 'live'
-    $('journal').hidden = ['live', 'title', 'voyage', 'blast'].includes(mode)
+    $('journal').hidden = ['live', 'title', 'voyage', 'blast', 'orchard'].includes(mode)
     $('buildBlast').hidden = mode !== 'live' || !get('creative')
     if (mode !== 'live' && document.pointerLockElement === c) document.exitPointerLock()
     if (mode === 'live') {
@@ -924,11 +927,7 @@ export default function make(app) {
       view.dispose()
     }
   })
-  e.init(seed, false)
-  view.redraw(true)
-  title()
-  if (new URLSearchParams(location.search).has('blast')) $('shatter').click()
-  return {
+  const runtime = {
     draw(time, dt) {
       if (view.renderer.lost) return
       const moving =
@@ -974,4 +973,44 @@ export default function make(app) {
       return mode
     },
   }
+  // Only install the orchard callbacks while it owns the view. Ordinary
+  // play and the blast continue through the same frame paths.
+  function visitGarden(campaign) {
+    if (mode !== 'title') return
+    const key = clamp(Math.trunc(Number($('key').value)) || 902, 1, 9999999)
+    const original = {}
+    storage = ''
+    change('orchard')
+    view.roads.hide()
+    const orchard = cloudOrchard(
+      app,
+      view,
+      key,
+      () => {
+        Object.assign(runtime, original)
+        e.closeOrchard(seed)
+        view.redraw(true)
+        title()
+      },
+      campaign,
+    )
+    for (const [name, fn] of Object.entries(orchard)) {
+      original[name] = runtime[name]
+      runtime[name] = fn
+    }
+  }
+  $('cloudOrchard').onclick = () => visitGarden(false)
+  $('seedAtlas').onclick = () => visitGarden(true)
+  e.init(seed, false)
+  view.redraw(true)
+  title()
+  const link = new URLSearchParams(location.search)
+  if (link.has('blast')) $('shatter').click()
+  else if (link.get('campaign') === '1') $('seedAtlas').click()
+  else if (link.get('garden') === '1') {
+    const n = Number(link.get('seed'))
+    if (Number.isInteger(n) && n >= 1 && n <= 9999999) $('key').value = n
+    $('cloudOrchard').click()
+  }
+  return runtime
 }

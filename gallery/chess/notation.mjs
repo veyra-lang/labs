@@ -58,7 +58,7 @@ export function notation(vm, from, to, promote = 0) {
 
 export function scoreSheet(moves, outcome, start) {
   const headers = [
-    '[Event "The Brass File"]',
+    '[Event "Chess"]',
     '[Site "Veyra"]',
     '[Date "????.??.??"]',
     '[Round "-"]',

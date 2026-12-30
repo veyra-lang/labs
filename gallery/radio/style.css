@@ -218,3 +218,706 @@
     flex: 1;
   }
 }
+
+.radio #extra #orders {
+  position: absolute;
+  min-height: 33px;
+  padding: 0 10px;
+  background: #393127;
+  border: 1px solid #f1ce79;
+  box-shadow: 0 2px 3px #4c291645;
+  border-radius: 3px;
+  font: 700 clamp(11px, 1.55vmin, 15px) Manrope;
+  color: #ffe4a3;
+  pointer-events: auto;
+}
+.radio #orders:hover {
+  background: #544738;
+}
+.radio #ordersPanel {
+  width: min(440px, 94vw);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 18px;
+  background: #342b21;
+  border: 2px solid #a48a56;
+  color: #f4dfae;
+  border-radius: 8px;
+  font: 650 clamp(12px, 3.8vw, 14px)/1.44 Manrope;
+  touch-action: pan-y;
+}
+.radio #ordersPanel::backdrop {
+  background: #191208b8;
+  backdrop-filter: blur(4px);
+}
+.radio #ordersPanel .orderHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.radio #ordersTitle {
+  font: 700 clamp(19px, 5.75vw, 26px) Title;
+  margin: 0;
+}
+.radio #ordersPanel p {
+  margin: 10px 0;
+}
+.radio #ordersPanel button {
+  min-height: 39px;
+  font: 750 13px Manrope;
+  border-radius: 3px;
+  padding: 5px 12px;
+}
+.radio #watchList {
+  display: grid;
+  gap: 8px;
+}
+.radio #watchList button {
+  display: grid;
+  justify-items: start;
+  justify-content: start;
+  text-align: left;
+  gap: 3px;
+  color: #ffd377;
+  font-size: 15px;
+}
+.radio #watchList small {
+  color: #f4dfae;
+  font-size: 12px;
+  font-weight: 600;
+}
+.radio #ordersPanel fieldset {
+  margin: 8px 0;
+  padding: 6px 0;
+  border: 0;
+}
+.radio #ordersPanel legend {
+  padding: 0;
+  font-weight: 800;
+}
+.radio #ordersPanel fieldset > div {
+  display: flex;
+  gap: 5px;
+}
+.radio #ordersPanel fieldset button {
+  flex: 1;
+  padding: 4px;
+}
+.radio #ordersPanel button[aria-pressed='true'],
+.radio #replot {
+  background: #f7d384;
+  color: #332419;
+}
+.radio #ordersPanel button:disabled {
+  opacity: 0.65;
+}
+.radio #ordersForecast,
+.radio #ordersResult {
+  font: 500 clamp(12px, 3.6vw, 15px)/1.4 Plex;
+  margin: 5px 0;
+  color: #79f7cd;
+  background: #112729;
+  padding: 7px 10px;
+  border-radius: 4px;
+}
+.radio #ordersResult.bad {
+  color: #ffb395;
+}
+@media (max-width: 380px) {
+  .radio #ordersPanel {
+    padding: 11px;
+  }
+  .radio #ordersPanel fieldset {
+    margin: 4px 0;
+  }
+  .radio #ordersPanel p {
+    margin: 7px 0;
+  }
+  .radio #extra #orders {
+    padding: 0 5px;
+    min-height: 30px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .radio #ordersPanel {
+    width: min(670px, 96vw);
+    padding: 10px;
+    font-size: 12px;
+  }
+  .radio #watchList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .radio #engineTelegraph {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 12px;
+    align-items: center;
+  }
+  .radio #legStart {
+    grid-area: 1/1;
+  }
+  .radio #legEnd {
+    grid-area: 1/2;
+  }
+  .radio #ordersForecast,
+  .radio #ordersResult {
+    font-size: 12px;
+  }
+  .radio #extra #orders {
+    padding: 0 5px;
+    min-height: 28px;
+  }
+}
+
+.radio #watchList button {
+  white-space: normal;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.radio #ordersPanel button:focus-visible {
+  outline: 2px solid #fff3cc;
+  outline-offset: 1px;
+}
+/* The campaign entrance stays visible beside the game title. */
+#brand:has(#changeMode) {
+  gap: 10px;
+  min-width: 0;
+}
+#changeMode {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 32px;
+  padding: 4px 11px;
+  background: var(--pass, #ffe6a5);
+  color: var(--pass-ink, #243327);
+  border-radius: 8px;
+  font: 800 12px Manrope;
+}
+@media (max-width: 620px) {
+  #brand:has(#changeMode) {
+    display: grid;
+    gap: 0;
+    line-height: 1;
+  }
+  #brand:has(#changeMode) strong {
+    font: 800 9px Manrope;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  #changeMode {
+    font-size: 10px;
+    min-height: 24px;
+    padding: 2px 6px;
+  }
+}
+@media (max-width: 380px) {
+  #brand:has(#changeMode) strong {
+    display: none;
+  }
+  #changeMode {
+    min-height: 32px;
+  }
+}
+#atlasBook {
+  max-width: min(94vw, 690px);
+  width: 100%;
+  max-height: 91dvh;
+  padding: 0;
+  border: 1px solid var(--map-edge);
+  border-radius: 22px;
+  background: var(--map-paper);
+  color: var(--map-ink);
+  box-shadow: 0 20px 70px #0006;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#atlasBook::backdrop {
+  background: #09131991;
+  backdrop-filter: blur(4px);
+}
+#atlasBook header,
+#atlasBook footer {
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 21px;
+  background: var(--map-ink);
+  color: var(--map-paper);
+}
+#atlasBook header small {
+  font:
+    500 11px Plex,
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 1.75px;
+}
+#atlasBook h2 {
+  margin: 0;
+  font:
+    700 clamp(22px, 4vw, 32px)/1.1 Title,
+    serif;
+}
+#atlasBook button {
+  min-height: 39px;
+  border: 1px solid var(--map-edge);
+  background: var(--map-paper);
+  color: var(--map-ink);
+  font: 800 13px Manrope;
+  padding: 5px 12px;
+  white-space: normal;
+  border-radius: 10px;
+}
+#atlasBook button:hover,
+#atlasBook button:focus-visible {
+  outline: 2px solid var(--map-edge);
+  outline-offset: 1px;
+}
+#atlasBook #atlasClose {
+  font-size: 22px;
+  min-width: 41px;
+  border-radius: 50%;
+}
+#atlasRegions {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  padding: 17px 18px 0;
+}
+#atlasBook #atlasRegions button {
+  font: 600 12px Plex;
+  padding: 5px 2px;
+}
+#atlasBook [aria-pressed='true'],
+#atlasBook [data-rank='next'],
+#atlasBook #atlasReturn {
+  color: var(--pass-ink);
+  background: var(--pass);
+}
+#atlasLevels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 16px 18px 18px;
+  gap: 8px;
+}
+#atlasBook #atlasLevels button {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  text-align: left;
+  gap: 8px;
+  min-height: 53px;
+}
+#atlasLevels b {
+  font:
+    700 19px Title,
+    serif;
+}
+#atlasLevels small {
+  font: 700 10px Manrope;
+  opacity: 0.8;
+}
+#atlasBook [aria-current] {
+  box-shadow: inset 0 0 0 2px var(--map-edge);
+}
+#atlasBook [data-rank='done'] small {
+  font-size: 17px;
+}
+#atlasBook footer small {
+  font-size: 11px;
+  max-width: 340px;
+}
+#atlasReturn {
+  flex: none;
+}
+@media (max-width: 570px) {
+  #atlasBook header,
+  #atlasBook footer {
+    padding: 10px 14px;
+  }
+  #atlasRegions {
+    padding: 10px 10px 0;
+    gap: 4px;
+  }
+  #atlasBook #atlasRegions button {
+    font-size: 10px;
+    min-height: 32px;
+  }
+  #atlasLevels {
+    grid-template-columns: 1fr;
+    gap: 5px;
+    padding: 10px;
+  }
+  #atlasBook #atlasLevels button {
+    min-height: 42px;
+  }
+  #atlasBook footer small {
+    font-size: 10px;
+  }
+}
+.seawatch {
+  --pass: #ffd179;
+  --pass-ink: #302415;
+  --map-paper: #30291f;
+  --map-ink: #ffe5af;
+  --map-edge: #b39664;
+}
+.seawatch #atlasBook,
+.seawatch #atlasBook button {
+  border-radius: 4px;
+}
+.seawatch #atlasBook #atlasLevels button {
+  border-left: 4px solid var(--map-edge);
+}
+.seawatch #atlasBook h2 {
+  font-size: clamp(16px, 2.4vw, 25px);
+}
+#coastalDesk {
+  position: absolute;
+  display: grid;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  grid-template-areas: 'sea head' 'sea chart' 'sea tip';
+  align-items: center;
+  justify-items: center;
+  grid-template-columns: calc(var(--chart) * 1.17) var(--shelf);
+  column-gap: clamp(22px, 3vw, 48px);
+  grid-template-rows: 1fr auto 1fr;
+  height: calc(var(--chart) * 1.17);
+  color: #fff3d4;
+  pointer-events: none;
+}
+.seawatch #extra #seaGrid {
+  grid-area: sea;
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  grid-template-rows: repeat(9, 1fr);
+  width: var(--chart);
+  height: var(--chart);
+  pointer-events: auto;
+}
+.seawatch #extra #seaGrid button {
+  pointer-events: auto;
+  width: 100%;
+  height: 100%;
+  background: none;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+}
+.seawatch #extra #seaGrid button:enabled:hover,
+.seawatch #extra #seaGrid button:focus-visible {
+  outline: 2px solid #ffc657;
+  outline-offset: -2px;
+  background: #ffca781e;
+}
+#watchHead {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  pointer-events: auto;
+}
+#watchHead button,
+#stationRow button {
+  border: 1px solid #9a8058;
+  background: #2c231b;
+  border-radius: 4px;
+  color: #ffe1a0;
+  transition: none;
+}
+#watchHead #pilotMap {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  text-align: left;
+  padding: 9px 10px 11px;
+  white-space: normal;
+  flex: 1;
+}
+#watchHead #pilotMap small,
+#chartData small,
+#shipStrip small {
+  font: 500 11px Plex;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+#watchHead #pilotMap b {
+  font: 700 clamp(16px, 1.58vw, 23px)/1.13 Title;
+  text-wrap: balance;
+  color: #fff4d8;
+}
+#watchHead #pilotLegend {
+  padding: 5px 9px;
+  border-radius: 999px;
+  min-width: 45px;
+}
+#watchPanel {
+  grid-area: chart;
+  display: grid;
+  width: 100%;
+  background: #342c22;
+  box-shadow:
+    0 6px 15px #110c0760,
+    inset 0 0 0 4px #251f17;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid #ad8b54;
+  border-radius: 9px;
+  pointer-events: auto;
+}
+#watchScope {
+  display: block;
+  width: 100%;
+  height: clamp(51px, 12vh, 141px);
+  border: 1px solid #655634;
+  cursor: crosshair;
+  touch-action: none;
+}
+#stationRow,
+#chartData {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+#stationRow {
+  margin-top: 7px;
+}
+#stationRow button {
+  font: 600 13px Plex;
+  min-height: 38px;
+  min-width: 0;
+  padding: 3px;
+  background: linear-gradient(to right, #26664e var(--lock), #291f14 var(--lock));
+  white-space: nowrap;
+}
+#stationRow button:disabled {
+  opacity: 1;
+  color: #b9ffcf;
+}
+#chartData > div {
+  display: grid;
+  gap: 4px;
+  padding: 5px 3px;
+  text-align: center;
+  background: #111e1a;
+  color: #a6f1c8;
+}
+#chartData b {
+  font: 600 18px Plex;
+}
+#shipStrip {
+  display: grid;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.26;
+}
+#shipStrip b {
+  font: 700 clamp(15px, 1.6vw, 22px) Title;
+  color: #ffd082;
+}
+#shipStrip small {
+  color: #ebcaa2;
+}
+#pilotTip {
+  grid-area: tip;
+  width: 100%;
+  font: 700 clamp(13px, 1.18vw, 17px)/1.46 Manrope;
+  text-align: left;
+  text-wrap: pretty;
+  margin: 0;
+  color: #ffdea3;
+}
+#coastalDesk[data-tune='false'] #telegraph {
+  display: none;
+}
+#coastalDesk[data-tune='true'] #chartData {
+  display: none;
+}
+#pilotRule {
+  background: #33291d;
+  border-radius: 7px;
+  color: #ffefcf;
+  padding: 17px;
+  border: 1px solid #c09b62;
+  width: min(92vw, 490px);
+  max-height: 87dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font: 600 14px/1.53 Manrope;
+}
+#pilotRule header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  height: auto;
+  background: none;
+}
+#pilotRule h2 {
+  margin: 0;
+  font: 700 21px Title;
+}
+#pilotRule::backdrop {
+  background: #080b0bb3;
+  backdrop-filter: blur(4px);
+}
+#voyageRule {
+  color: var(--pass);
+}
+.seawatch #tools {
+  display: flex;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  max-height: none;
+  overflow: visible;
+}
+.seawatch #tools button {
+  min-width: 76px;
+  min-height: 43px;
+  transition: none;
+}
+.seawatch #tools #pilotGo {
+  min-width: 156px;
+  background: #ffc365;
+  color: #2d221b;
+}
+#coastalDesk.stacked {
+  grid-template-columns: var(--width);
+  grid-template-rows: 48px calc(var(--chart) * 1.17) 80px 42px;
+  height: auto;
+  grid-template-areas: 'head' 'sea' 'chart' 'tip';
+  gap: 4px;
+}
+#coastalDesk.stacked #watchHead {
+  padding: 0 6px;
+}
+#coastalDesk.stacked #pilotMap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 6px 9px;
+}
+#coastalDesk.stacked #pilotMap b {
+  font-size: 13px;
+  text-align: right;
+}
+#coastalDesk.stacked #pilotMap small {
+  font-size: 10px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+#coastalDesk.stacked #watchPanel {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 3px;
+  height: 80px;
+  padding: 5px 8px;
+  align-content: center;
+}
+#coastalDesk.stacked #watchScope {
+  height: 28px;
+}
+#coastalDesk.stacked #stationRow {
+  margin-top: 4px;
+}
+#coastalDesk.stacked #stationRow button {
+  min-height: 31px;
+  font-size: 12px;
+}
+#coastalDesk.stacked[data-tune='true'] #shipStrip {
+  display: none;
+}
+#coastalDesk.stacked #shipStrip {
+  display: flex;
+  justify-content: space-between;
+  height: 20px;
+  gap: 10px;
+}
+#coastalDesk.stacked #shipStrip b {
+  font-size: 13px;
+}
+#coastalDesk.stacked #shipStrip small {
+  font-size: 10px;
+}
+#coastalDesk.stacked #chartData > div {
+  gap: 0;
+  padding: 3px;
+}
+#coastalDesk.stacked #chartData b {
+  font-size: 15px;
+}
+#coastalDesk.stacked #chartData small {
+  font-size: 9px;
+}
+#coastalDesk.stacked #pilotTip {
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.26;
+  padding: 0 8px;
+}
+#coastalDesk.tiny:not(.stacked) #watchHead #pilotMap {
+  padding: 6px 9px;
+  gap: 4px;
+}
+#coastalDesk.tiny:not(.stacked) #pilotMap b {
+  font-size: 14px;
+}
+#coastalDesk.tiny:not(.stacked) #watchPanel {
+  padding: 7px;
+  gap: 6px;
+}
+#coastalDesk.tiny:not(.stacked) #watchScope {
+  height: 36px;
+}
+#coastalDesk.tiny:not(.stacked) #shipStrip {
+  gap: 2px;
+}
+#coastalDesk.tiny:not(.stacked) #shipStrip b {
+  font-size: 14px;
+}
+#coastalDesk.tiny:not(.stacked) #stationRow button {
+  min-height: 31px;
+  font-size: 11px;
+}
+#coastalDesk.tiny:not(.stacked) #pilotTip {
+  font-size: 12px;
+  line-height: 1.27;
+}
+@media (max-width: 620px) {
+  .seawatch #tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 0.8fr 1.94fr;
+    gap: 4px;
+    padding: 6px;
+  }
+  .seawatch #tools button,
+  .seawatch #tools #pilotGo {
+    padding: 2px;
+    min-width: 0;
+    min-height: 39px;
+    font-size: clamp(10px, 2.9vw, 13px);
+  }
+}
+#coastalDesk.tiny:not(.stacked) #chartData b {
+  font-size: 13px;
+  white-space: nowrap;
+}
+#coastalDesk.tiny:not(.stacked) #watchHead #pilotMap small {
+  font-size: 10px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}

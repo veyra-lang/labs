@@ -2,6 +2,7 @@ import { build } from 'esbuild'
 import { readFileSync as read, writeFileSync as write, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { writeArcadeProject } from './project.mjs'
 import { dir, code, compileArcade } from './compile.mjs'
 
 const text = file => read(file, 'utf8')
@@ -50,6 +51,8 @@ export async function buildArcade(
   const source = code()
   const excerpt = source.match(/fn protectionFrames\([\s\S]*?\n\}/)?.[0]
   if (!excerpt) throw Error('Refresh the in-game source excerpt.')
+  const valve = source.match(/pub fn atTap\([\s\S]*?pub fn venting\(\)[^\n]*/)?.[0]
+  if (!valve) throw Error('Refresh the Last Call vent example.')
   const bundle = await build({
     entryPoints: [resolve(dir, entry)],
     format: 'iife',
@@ -68,6 +71,7 @@ export async function buildArcade(
     define: {
       __RIOT_INSPECT__: String(inspect),
       __SPAWN_EXAMPLE__: JSON.stringify(excerpt),
+      __BOTTLE_EXAMPLE__: JSON.stringify(valve),
       __RIOT__: JSON.stringify(Buffer.from(program).toString('base64')),
       __VEYRA_CODE__: JSON.stringify(
         text(assets[0])
@@ -91,8 +95,12 @@ export async function buildArcade(
   const html = protect(page)
   mkdirSync(join(out, 'arcade'), { recursive: true })
   write(join(out, 'arcade/index.html'), html)
+  if (!inspect && entry === 'app.mjs') writeArcadeProject(root, out, html, files)
   console.log(
     'Fizz Riot · ' + Buffer.byteLength(html) + ' bytes · ' + program.length + ' bytes of Veyra',
   )
   return { html, program }
 }
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url)
+  await buildArcade()

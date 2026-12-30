@@ -1,3 +1,5 @@
+import { campaign } from '../fable-campaign.mjs'
+import { royalBook, writStatus, colours, fronts } from './writs.mjs'
 import { council } from './council.mjs'
 import atlas from './woodcut.png'
 import { Campaign } from './record.mjs'
@@ -20,7 +22,7 @@ const cream = '#f7e5b7',
   ink = '#1a1611',
   gold = '#d6ab5a',
   moss = '#304633'
-const fronts = ['Steel', 'Oak', 'Grail', 'Longbow', 'Borrow time', 'Edict']
+
 export default async function cards(app) {
   document.body.classList.add('crown')
   const { g, e, a, get, extra } = app
@@ -73,13 +75,15 @@ export default async function cards(app) {
     'Health is full.',
     'The opponent is already stunned.',
     'Audience over.',
+    'The opening strike ignores your guard. Appeal or attack instead.',
   ]
   let cards = [],
     buttons = [],
     hover = -1,
     moment = -4
+  let writ = 0
   const book = council(app, laws, detail, commit)
-  const contest = challenges(app, game, cardNames, laws, refresh)
+  const contest = challenges(app, game, cardNames, laws, refresh, commit)
   const controls = new Map()
   const staging = new Set()
   function control(id, label, x, y, width, height, cb, available = true, index = -1) {
@@ -120,17 +124,22 @@ export default async function cards(app) {
   }
   function refresh() {
     book.close()
-    contest.update()
+    if (writ) writStatus(app)
+    else contest.update()
     hover = -1
     moment = -4
   }
   function reset() {
-    game.start(get('trial'))
+    if (writ) {
+      game.start()
+      e.summons(writ)
+    } else game.start(get('trial'), !!get('rivalry'))
     refresh()
   }
   function commit(...choice) {
     game.act(...choice)
-    contest.update()
+    if (writ) writStatus(app)
+    else contest.update()
     hover = -1
     moment = app.time
   }
@@ -211,9 +220,15 @@ export default async function cards(app) {
       damage + ' + skip foe',
       'Choose law',
     ]
+    const due = live && (e.petition() & (1 << id)) !== 0
     if (!get('outcome')) {
       const label =
-        cardNames[id] + ' · ' + price + ' · ' + (ok ? details[id] : reasons[e.reason(i)])
+        (due ? 'Required · ' : '') +
+        cardNames[id] +
+        ' · ' +
+        price +
+        ' · ' +
+        (ok ? details[id] : reasons[e.reason(i)])
       control('hand-' + i, label, x, y, w, h, () => choose(i), ok, i)
     }
     const raise = hover === i && ok && !mobile ? 10 : 0
@@ -251,6 +266,12 @@ export default async function cards(app) {
       '#432612',
       true,
     )
+    if (due) {
+      const cx = x + w - inset,
+        cy = y + inset
+      circle(g, cx, cy, token, '#63261b', '#eed099', 2)
+      txt(g, '★', cx, cy, mobile ? 17 : legible(21, 14), cream, 'center')
+    }
     if (!ok && live)
       line(
         g,
@@ -271,6 +292,7 @@ export default async function cards(app) {
     const m = phone ? 17 : compact ? Math.max((w - 1500) / 2, 17) : Math.max((w - 1180) / 2, 44),
       width = w - m * 2
     rect(g, 0, 0, w, h, pattern)
+    if (writ) rect(g, 0, 0, w, h, colours[Math.floor((writ - 1) / 10)])
     const n = get('act'),
       law = get('edict'),
       mood = get('intent'),
@@ -283,11 +305,40 @@ export default async function cards(app) {
     art(6 + n, m, top, side, side)
     rect(g, m - 1, top - 1, side + 2, side + 2, null, 0, gold, 1)
     rect(g, m + 5, top + 5, side - 10, side - 10, null, 0, '#efd59877', 1)
+    if (get('precedent') && !out) {
+      // A broken seal signals that the appeal succeeded.
+      const k = get('precedent')
+      const paid = get('appealed')
+      g.save()
+      g.translate(m + side * 0.79, top + side * 0.79)
+      g.rotate(-0.16)
+      const radius = side * 0.144
+      circle(g, 0, 0, radius, paid ? moss : '#7c2419', gold, 2)
+      circle(g, 0, 0, radius * 0.81, null, '#f3d288ba', 1)
+      if (paid)
+        line(
+          g,
+          [
+            [-radius * 0.43, 0],
+            [-radius * 0.12, radius * 0.29],
+            [radius * 0.44, -radius * 0.34],
+          ],
+          cream,
+          2.4,
+        )
+      else title(g, ['', 'I', 'II', 'III'][k], 0, 0, radius, cream, 'center')
+      g.restore()
+    }
     const x = m + side + (phone ? 14 : compact ? 24 : 39)
     const lx = m + width * (compact ? 0.58 : 0.67)
     mono(
       g,
-      'AUDIENCE   ' + ['I', 'II', 'III'][n] + '   /   III',
+      writ
+        ? 'AUDIENCE   ' +
+            (n - get('firstDuel') + 1) +
+            ' / ' +
+            (get('finalDuel') - get('firstDuel') + 1)
+        : 'AUDIENCE   ' + ['I', 'II', 'III'][n] + '   /   III',
       x,
       top + space * 0.12,
       phone ? 13 : legible(14, 10.5),
@@ -307,7 +358,9 @@ export default async function cards(app) {
     const intent = ['Attack', 'Guard', 'Heal'][mood]
     const incoming = e.incoming()
     const preview = get('skipped')
-      ? 'Stunned'
+      ? get('appealed')
+        ? 'Appeal upheld'
+        : 'Stunned'
       : incoming
         ? intent + ' ' + incoming
         : mood === 0
@@ -378,7 +431,7 @@ export default async function cards(app) {
       unit,
       cream,
     )
-    txt(g, 'Actions ' + get('points') + '/3', w - m, mid + 28, unit, gold, 'right')
+    txt(g, 'Actions ' + get('points') + '/' + e.allowance(), w - m, mid + 28, unit, gold, 'right')
     cards = []
     buttons = []
     const cy = mid + 56
@@ -582,7 +635,7 @@ export default async function cards(app) {
     if (moment + 0.31 > t)
       rect(g, 0, 0, w, h, 'rgba(249,183,73,' + Math.max(0, (moment + 0.31 - t) * 0.24) + ')')
   }
-  return {
+  const player = {
     draw,
     reset,
 
@@ -603,7 +656,25 @@ export default async function cards(app) {
     key(k) {
       if (/^Digit[1-4]$/.test(k)) choose(+k.slice(-1) - 1)
       if (k === 'Space') finish()
+      if (k === 'KeyA' && e.canAppeal()) commit('appeal')
       if (k === 'KeyZ' && get('outcome') !== 2) undo()
     },
   }
+
+  return campaign(
+    app,
+    player,
+    royalBook(app, {
+      start(n) {
+        writ = n
+        reset()
+      },
+      outcome: () => e.crownResult(),
+      leave() {
+        writ = 0
+        game.start()
+        refresh()
+      },
+    }),
+  )
 }

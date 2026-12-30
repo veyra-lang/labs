@@ -1,3 +1,5 @@
+import { enterCampaign } from '../campaign-map.mjs'
+import { fieldBook } from './contracts.mjs'
 import { bindPhysics } from '../../packages/engine/physics/index.mjs'
 import { theatre } from './theatre.mjs'
 import { station, strip } from './station.mjs'
@@ -12,6 +14,7 @@ const pressed = (node, value) => node.setAttribute('aria-pressed', String(value)
 
 export default function make(app) {
   document.body.classList.add('paperBridge')
+  if (enterCampaign(app)) return fieldBook(app)
   const { $, e, get, a } = app
   const physics = bindPhysics(app.vm)
   const state = {
@@ -73,8 +76,8 @@ export default function make(app) {
   function enter(site) {
     e.init(site)
     undo.length = 0
-    state.kind = site === 1 ? 2 : 1
-    state.guided = site === 0
+    state.kind = get('valley') === 1 ? 2 : 1
+    state.guided = get('valley') === 0
     updateLayout()
   }
   function loaded() {
@@ -105,8 +108,7 @@ export default function make(app) {
   function undoChange() {
     if (!undo.length || get('status') !== 0) return
     apply(app.vm, undo.pop())
-    blankSelection()
-    sync()
+    updateLayout()
   }
   function remove(i) {
     if (i < 0 || i >= get('beams')) return
@@ -284,7 +286,7 @@ export default function make(app) {
       tick = physics.tick
     const guide = state.guide
     if (!status) {
-      const defaultTitle = 'Reach the station'
+      const defaultTitle = get('paired') ? 'Twin tracks' : 'Reach the station'
       if (notice) return [defaultTitle, notice]
       if (state.selected >= 0) {
         const current = letter(state.selected)
@@ -306,22 +308,59 @@ export default function make(app) {
                 : 'Connect the highlighted points to continue.',
         ]
       }
-      if (e.hint() < 0) return ['Ready for a trial', 'Send the train and watch every wheel cross.']
+      if (e.hint() < 0) {
+        const at = get('signalAt')
+        const detail = get('paired')
+          ? at < 0
+            ? 'Start red, then signal blue within ' + (get('window') / 120).toFixed(2) + ' s.'
+            : 'Blue will leave after ' + (at / 120).toFixed(2) + ' s.'
+          : 'Send the train and watch every wheel cross.'
+        return ['Ready for a trial', detail]
+      }
       return [defaultTitle, stationUI.roles[site]]
     }
     if (status === 3) {
-      const all = state.wins.size === 5
+      if (get('paired'))
+        return [
+          state.wins.size === 10 ? 'All ten crossings!' : 'Both trains across!',
+          'Peak ' +
+            Math.round(get('peakStrain') * 100) +
+            '% · sag ' +
+            get('peakSag').toFixed(3) +
+            ' · together ' +
+            e.overlapTime().toFixed(2) +
+            ' s',
+        ]
+      const all = [0, 1, 2, 3, 4].every(n => state.wins.has(n))
       return [
         all ? 'All mail delivered!' : 'Across the river!',
         all
           ? 'All five bridges held. Save a plan with its replay.'
           : 'Bridges crossed ' +
-            state.wins.size +
+            [0, 1, 2, 3, 4].filter(n => state.wins.has(n)).length +
             ' / 5 · Paper left ' +
             (get('paper') - get('spent')),
       ]
     }
     if (status === 2) {
+      if (get('paired')) {
+        const late = get('reason') === 4
+        const title = late
+          ? 'Signal missed'
+          : get('reason') === 5
+            ? 'Blue derailed'
+            : get('reason') === 2
+              ? 'Red derailed'
+              : get('reason') === 3
+                ? 'Time ran out'
+                : 'The rail tore'
+        const detail = late
+          ? 'Re-time the run. Signal before ' + (get('window') / 120).toFixed(2) + ' s.'
+          : 'Peak ' +
+            Math.round(get('peakStrain') * 100) +
+            '% · inspect Peak or try another signal.'
+        return [title, detail]
+      }
       const title =
         get('reason') === 1
           ? 'The rail tore'
@@ -348,6 +387,40 @@ export default function make(app) {
         'Tick ' + tick + '. Reinforce this point on the rail.',
       ]
     }
+    if (get('paired')) {
+      const at = get('signalAt')
+      if (!get('sent') && !get('failure'))
+        return [
+          at < 0
+            ? 'Signal blue · ' + (e.lastCall() / 120).toFixed(1) + ' s left'
+            : 'Blue in ' + Math.max(0, (at - tick) / 120).toFixed(1) + ' s',
+          state.rolling
+            ? 'Tap Signal to start the other train.'
+            : 'Set the signal here, then press Play.',
+        ]
+      const title =
+        tick === get('worstTick') && !state.rolling
+          ? 'Peak stress · tick ' + tick
+          : get('failure')
+            ? 'Deck failure'
+            : e.bothLoaded()
+              ? 'Both trains on deck'
+              : get('redClear')
+                ? 'Red across'
+                : get('blueClear')
+                  ? 'Blue across'
+                  : 'Trains in motion'
+      return [
+        title,
+        'Stress ' +
+          Math.round(get('strain') * 100) +
+          '% · sag ' +
+          get('sag').toFixed(3) +
+          ' · together ' +
+          e.overlapTime().toFixed(2) +
+          ' s',
+      ]
+    }
     return [
       state.rolling ? 'Train in motion' : 'Inspect the crossing',
       'Blue tracks sag. Gold shows how close a strip is to breaking.',
@@ -366,6 +439,13 @@ export default function make(app) {
       get('beams'),
       get('spent'),
       get('level'),
+      get('paired') && status ? Math.floor(tick / 4) : 0,
+      get('signalAt'),
+      get('sent'),
+      get('failure'),
+      get('redClear'),
+      get('blueClear'),
+      e.bothLoaded(),
       state.rolling,
       get('firstBend'),
       get('firstBreak'),
@@ -387,11 +467,32 @@ export default function make(app) {
     pressed($('guide'), state.guided)
     state.guide = !status && state.guided ? suggest() : null
     if (!status) updatePins()
-    label($('stock'), 'Paper ' + (get('paper') - get('spent')) + ' / ' + get('paper'))
+    const twin = !!get('paired')
+    document.body.classList.toggle('twin', twin)
+    $('twoTracks').hidden = !!status
+    pressed($('twoTracks'), twin)
+    label($('twoTracks'), twin ? 'Solo' : 'Twin')
+    $('signal').hidden = $('peak').hidden = !twin
+    $('peak').disabled = !get('worstTick')
+    $('bend').hidden = twin && !get('firstBend')
+    $('tear').hidden = twin && !get('firstBreak')
+    $('signal').disabled =
+      status === 1 && (tick > get('window') || !!get('failure') || (!!get('sent') && state.rolling))
+    label(
+      $('signal'),
+      status > 1 ? 'Re-time' : get('sent') ? (state.rolling ? 'Sent' : 'Set here') : 'Signal',
+    )
+    label(
+      $('stock'),
+      twin && status
+        ? 'Blue ' + e.relativeMass().toFixed(2) + '×'
+        : (twin ? '' : 'Paper ') + (get('paper') - get('spent')) + ' / ' + get('paper'),
+    )
+    label($('runBridge'), twin ? 'Run red' : 'Run train')
     label($('motion'), state.rolling ? 'Pause' : status > 1 ? 'Replay' : 'Play')
     label($('rate'), choices[rate] + '×')
     $('nextSite').hidden = !last
-    label($('nextSite'), get('level') === 4 ? 'First site' : 'Next')
+    label($('nextSite'), get('level') === 9 ? 'First' : get('level') === 4 ? 'Twin' : 'Next')
     $('bend').disabled = !get('firstBend')
     $('tear').disabled = !get('firstBreak')
     $('brief').classList.toggle('success', last)
@@ -400,14 +501,30 @@ export default function make(app) {
     label($('headline'), title)
     label($('advice'), detail)
   }
-  function launch() {
+  function launch(run = true) {
     if (!e.launch()) return
     blankSelection()
-    state.rolling = true
+    state.rolling = run
     carry = 0
     tape.reset()
     signature = ''
     sync()
+  }
+  function signal() {
+    if (!get('paired') || !get('status')) return
+    if (get('status') > 1) {
+      e.edit()
+      e.schedule(-1)
+      launch(false)
+      return
+    }
+    if ($('signal').disabled) return
+    if (e.retime(physics.tick)) {
+      tape.reset()
+      signature = ''
+      dirty = true
+      sync()
+    }
   }
   function toggle() {
     if (get('status') === 0) {
@@ -429,7 +546,7 @@ export default function make(app) {
     sync()
   }
   function advance() {
-    if (get('status') === 3) enter((get('level') + 1) % 5)
+    if (get('status') === 3) enter((get('level') + 1) % stationUI.names.length)
   }
   function frame(dt) {
     if (state.rolling) {
@@ -487,7 +604,9 @@ export default function make(app) {
       return
     }
     if (get('status') !== 0) {
-      if (k === 'KeyR') revise()
+      if (k === 'KeyS') signal()
+      else if (k === 'KeyK' && get('paired') && get('worstTick')) inspect(get('worstTick'))
+      else if (k === 'KeyR') revise()
       else if (k === 'KeyN') advance()
       else if (k === 'BracketLeft' || k === 'ArrowLeft') inspect(physics.tick - 1)
       else if (k === 'BracketRight' || k === 'ArrowRight') inspect(physics.tick + 1)
@@ -521,6 +640,13 @@ export default function make(app) {
     state.guided = !state.guided
     sync()
   })
+  action('twoTracks', () => {
+    if (get('status')) return
+    save()
+    if (e.twin()) updateLayout()
+  })
+  action('signal', signal)
+  action('peak', () => inspect(get('worstTick')))
   action('runBridge', launch)
   action('motion', toggle)
   action('rate', () => {

@@ -1,5 +1,7 @@
-import { modes, maps, cast, weapons, teamNames } from './i18n.mjs'
+import { modes, maps, cast, weapons, teamNames, encore } from './i18n.mjs'
 import { ico } from './icons.mjs'
+import { kitchenNote } from './order-menu.mjs'
+import { counters } from './orders.mjs'
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b))
 const color = ['#49ecff', '#ff8154']
 const pad = n => String(n).padStart(2, '0')
@@ -15,6 +17,8 @@ export function hud(root, c) {
   const { vm, view, me } = c,
     { a, s, e } = vm,
     p = a.player
+  const boss = !!e.bottler()
+  const task = c.session
   const bit = (n, icoName, text, cls = '') =>
     '<button aria-label="' +
     text +
@@ -40,13 +44,14 @@ export function hud(root, c) {
     : ''
   root.innerHTML =
     '<div class="hud' +
+    (boss ? ' boss' : task ? ' shift' : '') +
     (c.o.touch ? ' mobile' : '') +
     '"><div id="vignette"></div><div id="scope"></div><div id="markers"></div>' +
     '<div class="scoreline"><div id="leftscore"></div><div class="clock"><b id="timer"></b><small>' +
-    modes[s.mode].title +
+    (task ? (task.watch ? 'Replay' : 'Run') : boss ? encore.title : modes[s.mode].title) +
     '</small></div><div id="rightscore"></div></div>' +
     '<div class="radar"><canvas id="radar" width="220" height="172"></canvas><small>' +
-    maps[s.area].title +
+    (task ? task.card.name : boss ? encore.arena : maps[s.area].title) +
     '</small></div>' +
     '<div class="hudButtons"><span id="latency"></span><button aria-label="' +
     'Scoreboard' +
@@ -75,8 +80,9 @@ export function hud(root, c) {
     touch +
     '</div>'
   const ids = Object.fromEntries([...root.querySelectorAll('[id]')].map(e => [e.id, e]))
+  const gear = c.o.touch ? root.querySelector('.touchButton.use') : null
   const text = (key, value) => set(ids[key], 'textContent', String(value))
-  const html = (key, value) => set(ids[key], 'innerHTML', value)
+  let feedMarkup = ''
   const feed = []
   const mates = e.together()
   const blink = key => {
@@ -96,6 +102,7 @@ export function hud(root, c) {
       kind = ev.type[i],
       from = ev.from[i],
       to = ev.to[i]
+    if (boss && kind === 3) return
     if (kind === 3) {
       feed.unshift({
         label: playerName(to) + '  ›  ' + playerName(from),
@@ -170,6 +177,23 @@ export function hud(root, c) {
               ? [5]
               : []
     for (const n of marks) dot(a.site.x[n], a.site.z[n], 10, n < 2 ? color[n] : '#ffdf4a')
+    if (task)
+      for (let k = 5; k >= e.orderStep(); k--)
+        dot(
+          a.booth.x[k],
+          a.booth.z[k],
+          k === e.orderStep() ? 13 : 5,
+          k === e.orderStep() ? '#ffe956' : '#61ece5',
+        )
+    if (boss) {
+      dot(e.capX(), e.capZ(), 18, s.active === 1 ? '#ffe044' : '#fc5089')
+      const k = e.padSite()
+      dot(a.site.x[k], a.site.z[k], 14, '#5ff1ff')
+      if (s.nextWave >= e.sweepStart() && s.active !== 3) {
+        ctx.fillStyle = e.sweepHigh() ? '#e899ff' : '#ff9645'
+        ctx.fillRect(0, (e.sweepZ() - s.minZ) * sz, 220, 4)
+      }
+    }
     ctx.save()
     ctx.translate((p.x[me] - s.minX) * sx, (p.z[me] - s.minZ) * sz)
     ctx.rotate(c.input.yaw)
@@ -183,35 +207,50 @@ export function hud(root, c) {
     ctx.restore()
   }
   const pool = []
-  let count = 0
+  let count = 0,
+    pose = p,
+    width = 0,
+    height = 0
   function marker(x, y, z, label, tint, edge = true) {
     const point = view.project(x, y, z)
-    const d = Math.hypot(x - p.x[me], z - p.z[me])
+    const d = Math.hypot(x - pose.x[me], z - pose.z[me])
     if (!point && !edge) return
     let dx = point?.[0],
       dy = point?.[1]
     if (!point) {
-      const theta = Math.atan2(x - p.x[me], p.z[me] - z) - c.input.yaw
+      const theta = Math.atan2(x - pose.x[me], pose.z[me] - z) - c.input.yaw
       dx = Math.sin(theta) < 0 ? 0.04 : 0.96
       dy = 0.48
     }
     if (!edge && (dx < 0.01 || dx > 0.99 || dy < 0.13 || dy > 0.86)) return
     if (edge && d < 1.6) return
-    let el = pool[count++]
-    if (!el) {
-      el = document.createElement('div')
+    let slot = pool[count++]
+    if (!slot) {
+      const el = document.createElement('div')
+      el.style.left = el.style.top = '0'
       ids.markers.append(el)
-      pool.push(el)
+      slot = { el }
+      pool.push(slot)
     }
-    el.style.display = ''
-    el.style.left = clamp(dx, 0.06, 0.94) * 100 + '%'
-    el.style.top = clamp(dy, 0.2, 0.77) * 100 + '%'
-    el.style.color = tint
-    el.className = edge ? 'objective' : 'friend'
+    const { el } = slot
+    if (el.hidden) el.hidden = false
+    const inset = (task || boss) && edge ? Math.min(0.2, 58 / width) : 0.06
+    const left = clamp(dx, inset, 1 - inset) * width,
+      top = clamp(dy, 0.2, 0.77) * height
+    if (slot.left !== left || slot.top !== top) {
+      el.style.transform = 'translate3d(' + left + 'px,' + top + 'px,0) translate(-50%,-50%)'
+      slot.left = left
+      slot.top = top
+    }
+    if (slot.tint !== tint) el.style.color = slot.tint = tint
+    set(el, 'className', edge ? 'objective' : 'friend')
     set(el, 'textContent', label + (edge ? ' ' + Math.ceil(d) + 'm' : ''))
   }
   function updateMarkers() {
     count = 0
+    pose = view.poses ?? p
+    width = view.graphics.cssWidth
+    height = view.graphics.cssHeight
     const other = 1 - p.team[me]
     const label = (index, name, color) =>
       marker(a.site.x[index], a.site.y[index] + 2.7, a.site.z[index], name, color)
@@ -219,7 +258,8 @@ export function hud(root, c) {
       for (let n = 0; n < 2; n++) {
         const owner = a.banner.owner[n]
         if (owner === me) label(1 - n, 'HOME', color[1 - n])
-        else if (owner >= 0) marker(p.x[owner], p.y[owner] + 2.45, p.z[owner], 'FLAG', color[n])
+        else if (owner >= 0)
+          marker(pose.x[owner], pose.y[owner] + 2.45, pose.z[owner], 'FLAG', color[n])
         else
           marker(
             a.banner.x[n],
@@ -243,41 +283,83 @@ export function hud(root, c) {
     if (s.mode === 6) {
       const k = s.carrier
       if (k === me) label(other, 'DROP', color[other])
-      else if (k >= 0) marker(p.x[k], p.y[k] + 3, p.z[k], 'CAN', '#ffdf40')
+      else if (k >= 0) marker(pose.x[k], pose.y[k] + 3, pose.z[k], 'CAN', '#ffdf40')
       else if (!s.active) label(3, 'CAN', '#ffdf40')
     }
     if (s.mode === 7) label(5, 'FOUNTAIN', '#ffdf40')
+    if (task) {
+      const n = e.orderTarget()
+      if (n > 0 && !e.orderUse() && e.orderJob() !== 10) {
+        const x = pose.x[n],
+          y = pose.y[n] + e.height(n) + 0.4,
+          z = pose.z[n],
+          q = view.project(x, y, z)
+        if (!q || q[0] < 0.11 || q[0] > 0.89 || q[1] < 0.14 || q[1] > 0.8)
+          marker(x, y, z, 'POP', '#ff886e')
+      } else {
+        const job = e.orderJob(),
+          tag = e.orderUse()
+            ? job === 9
+              ? 'VENT'
+              : 'PUMP'
+            : job >= 6 && job <= 11
+              ? 'STOP'
+              : counters[job].toUpperCase()
+        marker(e.orderX(), e.orderHeight() + 2.81, e.orderZ(), tag, '#fff171')
+      }
+    }
+    if (boss && s.active !== 3) {
+      const id = e.padSite()
+      if (s.carrier === me && !e.atTap(me))
+        marker(a.site.x[id], 0.47, a.site.z[id], 'VENT', '#53efff')
+      if (s.carrier !== me) {
+        const q = view.project(e.capX(), e.capY(), e.capZ())
+        if (!q || q[0] < 0.05 || q[0] > 0.95 || q[1] < 0.14 || q[1] > 0.8)
+          marker(e.capX(), e.capY(), e.capZ(), 'VALVE', '#ffe460')
+      }
+    }
     for (let j = 0; j < s.population; j++) {
       if (j === me || !p.alive[j]) continue
       const friend = mates && p.team[j] === p.team[me]
       const echo = p.cheers[j] > 0
       if (!friend && !echo) continue
       marker(
-        p.x[j],
-        p.y[j] + e.height(j) + 0.52,
-        p.z[j],
+        pose.x[j],
+        pose.y[j] + e.height(j) + 0.52,
+        pose.z[j],
         echo ? 'GG!' : '◆',
         friend ? color[p.team[me]] : '#ffce39',
         false,
       )
     }
-    for (let i = count; i < pool.length; i++) pool[i].style.display = 'none'
+    for (let i = count; i < pool.length; i++) if (!pool[i].el.hidden) pool[i].el.hidden = true
   }
   function update(now) {
+    // The local handoff and a room snapshot can change vent ownership in a
+    // single frame. Expose that touch control immediately, even at 120 Hz.
+    if (boss && gear) set(gear, 'hidden', !(s.active <= 1 && e.atTap(me)))
+    // World labels follow the current camera even between score and radar updates.
+    updateMarkers()
     if (now - last < 25) return
     last = now
     if (now - oldRadar > 100) {
       radar()
       oldRadar = now
     }
-    if (mates) {
+    if (task) {
+      text('leftscore', task.card.id + '/50')
+      text('rightscore', Math.min(6, s.scoreA) + '/6')
+    } else if (boss) {
+      text('leftscore', s.scoreA + '/3')
+      text('rightscore', Math.ceil((100 * s.scoreB) / e.capMax()) + '%')
+    } else if (mates) {
       text('leftscore', s.scoreA)
       text('rightscore', s.scoreB)
     } else {
       text('leftscore', p.score[me])
       text('rightscore', s.goal)
     }
-    text('timer', time(s.duration - s.clock))
+    text('timer', time(s.duration - (boss ? e.sealTime() : s.clock)))
     text('latency', c.ping ? Math.round(c.ping) + ' ms' : '')
     text('hp', p.hp[me])
     text('shield', p.shield[me])
@@ -324,6 +406,36 @@ export function hud(root, c) {
             ? 'Grab the can'
             : playerName(s.carrier) + ' · ' + seconds(s.fuse)) + ' / 12'
     let using = false
+    let pressTip = ''
+    if (boss) {
+      const mine = s.carrier === me
+      using = !!e.atTap(me) && s.active <= 1
+      const instruction = c.o.touch ? 'Hold gear' : 'Hold E'
+      const distance = Math.hypot(e.capX() - p.x[me], e.capY() - e.eye(me), e.capZ() - p.z[me])
+      if (s.active === 3) goal = 'Bottler popped!'
+      else if (s.active === 2) goal = mine ? 'Switch · Find the vent' : 'Switch · Take aim'
+      else if (mine)
+        goal = using
+          ? s.active === 1
+            ? instruction + ' for extra time'
+            : instruction + ' · ' + Math.floor((100 * s.charge) / e.tapTime()) + '%'
+          : 'Stand on the blue vent'
+      else if (s.active === 0) goal = 'Wait for gold'
+      else
+        goal =
+          gun !== 3 && distance > e.reach(gun) ? 'Move closer or swap' : 'Fire at the gold valve'
+      const cue = e.sweepCue(me)
+      if (cue) {
+        pressTip = cue === 1 ? 'Low wave' : cue === 3 ? 'Crouch' : 'Jump now'
+        if (!c.o.touch && cue !== 1) pressTip += cue === 3 ? ' · C' : ' · Space'
+        ids.guide.className = cue === 3 ? 'overhead' : cue === 1 ? 'incoming' : 'underfoot'
+      } else ids.guide.className = ''
+      ids.goal.className = s.active === 1 && !mine ? 'vulnerable' : mine ? 'operate' : ''
+      ids.goal.style.setProperty(
+        '--remaining',
+        100 * (s.active === 1 ? s.fuse / e.openTime() : s.charge / e.tapTime()) + '%',
+      )
+    }
     if (s.mode === 7) {
       const my = p.team[me],
         needed = my === s.active
@@ -340,33 +452,45 @@ export function hud(root, c) {
           '%'
       if (s.active) goal += ' · ' + time(s.fuse)
     }
+    if (task) {
+      goal = kitchenNote(vm, c.o.touch)
+      using = !!e.orderUse()
+    }
     text('goal', goal)
     if (c.o.touch) {
-      const use = root.querySelector('.touchButton.use')
-      use.hidden = !using
+      if (!boss) gear.hidden = !using
       root.querySelector('.touchButton.throw').hidden = s.mode === 4
       root.querySelector('.touchButton.swap').hidden = s.mode === 4
     }
     text(
       'guide',
-      flashUntil > s.clock
-        ? flashText
-        : s.clock < 270
-          ? modes[s.mode].hint
-          : p.protection[me]
-            ? 'Shielded'
-            : s.mode === 7 && using
-              ? 'Release fire to use'
-              : '',
+      task
+        ? task.watch
+          ? 'Best replay'
+          : s.clock - s.orderTicket < 59 && s.scoreA
+            ? 'Stop ' + s.scoreA + ' cleared'
+            : task.card.id < 3 && s.clock < 186
+              ? c.o.touch
+                ? 'Move with the left stick'
+                : 'WASD · Z or click to fire'
+              : ''
+        : boss
+          ? pressTip
+          : flashUntil > s.clock
+            ? flashText
+            : s.clock < 270
+              ? modes[s.mode].hint
+              : p.protection[me]
+                ? 'Shielded'
+                : s.mode === 7 && using
+                  ? 'Release fire to use'
+                  : '',
     )
-    html(
-      'feed',
-      feed
-        .filter(f => s.clock - f.tick < 220)
-        .map(f => '<div style="border-color:' + color[f.team] + '">' + f.label + '</div>')
-        .join(''),
-    )
-    updateMarkers()
+    const nextFeed = feed
+      .filter(f => s.clock - f.tick < 220)
+      .map(f => '<div style="border-color:' + color[f.team] + '">' + f.label + '</div>')
+      .join('')
+    if (nextFeed !== feedMarkup) ids.feed.innerHTML = feedMarkup = nextFeed
   }
   return { update, event }
 }

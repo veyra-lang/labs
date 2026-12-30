@@ -324,3 +324,106 @@ test "a trainee needs a clear view and a reaction interval" {
     assert player[1].target == 0
     assert bot[1].lock >= clock + 49
 }
+
+test "the bonus room is separate from the five waves" {
+    assert beginBottler(0, 60, 33) && bottler()
+    assert population == 2 && goal == BREAKS && carrier == 1
+    assert !seat(2, true, 0, 0)
+    for k in 0..6 {
+        assert fits(site[k].x, site[k].y, site[k].z, STAND, .46)
+    }
+    assert begin(0, WAVES, 1, 8, 90, 33)
+    assert !bottler() && goal == 5 && population == 8
+}
+
+test "vent duty cannot be faked by shooting or using the wrong seat" {
+    assert beginBottler(0, 60, 34)
+    for i in 0..2 {
+        assert seat(i, true, i, 0)
+        player[i].x = site[2].x
+        player[i].z = site[2].z
+    }
+    controls[0].keys = USE
+    controls[1].keys = FIRE | USE
+    repeat 72 {
+        pressRules()
+    }
+    assert charge == 0 && active == 0
+    controls[1].keys = USE
+    repeat tapTime() {
+        pressRules()
+    }
+    assert active == 1 && player[1].bonus == 1
+    assert !pressHit(1, PULSE) && pressHit(0, PULSE)
+    assert scoreB == capMax() - points(PULSE)
+    let before = fuse
+    clock = 81
+    pressRules()
+    assert fuse == before
+    controls[1].keys = 0
+    pressRules()
+    assert fuse == before - 1
+    repeat openTime() {
+        pressRules()
+    }
+    assert active == 0 && charge == 0 && scoreB == capMax() - points(PULSE)
+}
+
+test "the pressure front hits once and respects jump and crouch" {
+    assert beginBottler(0, 60, 35)
+    nextWave = sweepStart() + 104
+    player[0].z = sweepZ()
+    player[0].protection = 0
+    player[0].y = .7
+    sodaSplash(0)
+    assert player[0].hp == 100 && player[0].shield == 20
+    player[0].y = .0
+    sodaSplash(0)
+    sodaSplash(0)
+    assert player[0].hp == 90 && player[0].shield == 0
+    scoreA = 1
+    vent += 1
+    player[0].z = sweepZ()
+    player[0].low = true
+    sodaSplash(0)
+    assert player[0].hp == 90
+    player[0].low = false
+    sodaSplash(0)
+    assert player[0].hp == 57
+}
+
+test "only a ray that reaches the gold disc can affect pressure" {
+    assert beginBottler(0, 60, 36)
+    assert capCast(.0, CORE_Y, 4.0, .0, .0, -1.0, 8.0) < .0
+    assert capCast(.0, CORE_Y, 4.0, .0, .0, -1.0, 12.0) > .0
+    assert capCast(1.3, CORE_Y, 4.0, .0, .0, -1.0, 12.0) < .0
+    assert !pressHit(0, PULSE)
+    active = 1
+    scoreB = 1
+    assert pressHit(0, BEAM) && scoreB == 0
+    assert !pressHit(0, BEAM) && player[0].damage == 1
+}
+
+test "one cleared chamber swaps duties only once and a final hit beats the clock" {
+    assert beginBottler(0, 60, 37)
+    assert seat(0, true, 0, 0)
+    active = 1
+    scoreB = 1
+    assert pressHit(0, PULSE)
+    pressRules()
+    pressRules()
+    assert scoreA == 1 && carrier == 0 && active == 2
+    assert !pressHit(0, BEAM)
+    scoreA = 2
+    carrier = 1
+    active = 1
+    scoreB = 1
+    clock = duration - 1
+    assert pressHit(0, PULSE)
+    repeat 80 {
+        tick()
+    }
+    assert result == 0 && scoreA == 3 && settle(0) == 32
+    assert progress[0] == 32 && progress[1] == 0 && progress[19] == 1
+    assert progress[20] == duration && progress[16] == 0 && settle(0) == 0
+}

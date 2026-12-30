@@ -1,5 +1,5 @@
 import * as R from '../../packages/engine/render/index.mjs'
-import { buildFloor, buildChalk } from './architecture.mjs'
+import { buildFloor, buildChalk, buildErase, centre } from './architecture.mjs'
 import { materials, id, stride } from './materials.mjs'
 import { fallback } from './fallback.mjs'
 
@@ -17,7 +17,8 @@ const architecture = `
   }`
 const fluorescent = `
   uniform sampler2D atlas;
-  uniform float t,phase;
+  uniform float t,phase,chase,pressure,studio;
+  uniform vec3 amber,red;
   varying vec2 uv0;
   varying vec3 point,finish;
   float bitAt(float code,float bit) {return mod(floor(code / bit),2.);}
@@ -40,6 +41,12 @@ const fluorescent = `
     if(phase>.5)roomTint=vec3(.79,1.,.975);
     if(phase>1.5)roomTint=vec3(1.05,.848,.765);
     if(phase>2.5)roomTint=vec3(.83,.916,1.08);
+    if(studio>.5) roomTint*=vec3(1.,.92,.8);
+    if(studio>1.5)roomTint*=vec3(.74,1.08,1.11);
+    if(studio>2.5)roomTint*=vec3(1.34,.83,1.2);
+    if(studio>3.5)roomTint=vec3(.79,.81,1.15);
+    if(studio>4.5)roomTint=vec3(1.02,.68,.59);
+    if(chase>.5) roomTint=vec3(.62,.85,.96);
     vec3 light=roomTint*(.81+.19*exposure);
     vec3 base=paint.rgb;
     if(material==${id.wall}.||material==${id.damaged}.){
@@ -70,8 +77,30 @@ const fluorescent = `
       if(material==${id.paint}.||material==${id.steel}.)exposure*=1.-.09*pow(edge,6.);
     }
     vec3 colour=base*exposure*light;
+    if(material==${id.static}.){
+      float y=floor(uv0.y*158.);
+      float tear=fract(sin(y*8.940+floor(t*8.))*728.281);
+      float band=1.-smoothstep(.0,.07,abs(uv0.y-fract(t*.103)));
+      colour=base*vec3(1.,.79,.67)+vec3(.08,.02,.03)*(band+.48*tear);
+    }else if(material==${id.ember}.||material==${id.gold}.||material==${id.splice}.){
+      colour=base*(1.41+.12*sin(t*2.7));
+    }else if(chase>.5){
+      float corridor=1.-smoothstep(.12,1.92,length(point.xz-cameraPosition.xz));
+      colour*=mix(.65,.94,reach);
+      colour+=vec3(.049,.112,.12)*pool*.49;
+      colour+=vec3(.22,.038,.019)*pressure*(1.-height*.6)*(.62+.38*corridor);
+    }
+    if(chase>.5){
+      vec3 a=point-amber;
+      vec3 r=point-red;
+      float gold=1.-smoothstep(.4,5.1,length(a));
+      float burnt=1.-smoothstep(.6,5.6,length(r));
+      colour+=vec3(.39,.178,.028)*gold*gold*(.72+.54*base.r);
+      colour+=vec3(.31,.019,.011)*burnt*burnt*(.86+.25*base.r);
+    }
     float haze=smoothstep(3.,22.,distanceToEye);
     colour=mix(colour,vec3(.18,.16,.09)*roomTint,haze*.72);
+    if(chase>.5)colour=mix(colour,vec3(.044,.075,.104),haze*.62);
     gl_FragColor=vec4(colour,1.);
   }`
 const screenVertex = `
@@ -151,6 +180,11 @@ export function camera(app) {
     atlas: { value: atlas },
     t: { value: 0 },
     phase: { value: 0 },
+    studio: { value: 0 },
+    chase: { value: 0 },
+    pressure: { value: 0 },
+    amber: { value: new R.Vec3() },
+    red: { value: new R.Vec3() },
     footage: { value: target.texture },
     noise: { value: 1 },
     shift: { value: 0 },
@@ -178,17 +212,46 @@ export function camera(app) {
   plate.add(post)
   const floor = new R.Mesh(new R.Geometry(), mat),
     chalk = new R.Mesh(new R.Geometry(), mat)
-  scene.add(floor, chalk)
+  const erase = new R.Mesh(new R.Geometry(), mat)
+  scene.add(floor, chalk, erase)
+  function signal() {
+    erase.geometry.dispose()
+    const data = buildErase(app)
+    function spill(uniform, room) {
+      if (room < 0) uniform.value.set(0, -100, 0)
+      else {
+        const [x, z] = centre(room, get('size'))
+        uniform.value.set(x, 1.35, z)
+      }
+    }
+    const gold = get('gold')
+    spill(uniforms.amber, gold >= 0 && get('goldAt') < 0 && !app.e.burned(gold) ? gold : -1)
+    spill(uniforms.red, get('head') < 0 ? -1 : app.a['frames.room'][get('head')])
+    erase.visible = data.indices.length > 0
+    erase.geometry = geometry(data)
+    uniforms.chase.value = get('budget') > 0 ? 1 : 0
+    uniforms.pressure.value =
+      get('budget') > 0
+        ? Math.min(
+            1,
+            0.17 +
+              (0.63 * get('used')) / get('budget') +
+              (get('budget') - get('used') < 5 ? 0.19 : 0),
+          )
+        : 0
+  }
   function ink() {
     chalk.geometry.dispose()
-    chalk.visible = get('marks') > 0
+    chalk.visible = get('marks') > 0 || get('inkRoom') >= 0
     chalk.geometry = geometry(buildChalk(app))
   }
   function rebuild(open = false) {
     floor.geometry.dispose()
     floor.geometry = geometry(buildFloor(app, open))
     uniforms.phase.value = get('found')
+    uniforms.studio.value = Math.ceil(get('archive') / 10)
     ink()
+    signal()
   }
   function resize() {
     const w = app.px,
@@ -220,6 +283,7 @@ export function camera(app) {
     draw,
     resize,
     ink,
+    signal,
     rebuild,
   }
 }

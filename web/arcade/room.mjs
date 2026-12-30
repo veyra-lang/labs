@@ -51,6 +51,10 @@ export function room(program, settings, arena) {
       return live && s.result === -2 && simulation.accept(member.slot, message)
     if (message?.type === 'start' && id === owner && (!live || s.result !== -2)) {
       if (live) {
+        if (message.boss === 1) {
+          if (config.mode !== 5 || s.result !== 0 || config.boss === 1) return false
+          Object.assign(config, options({ ...config, boss: 1 }))
+        }
         round += 1
         config.seed = (config.seed + 104729) % 2147483640 || 1
         simulation.start(config, arena)

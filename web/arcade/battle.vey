@@ -12,6 +12,19 @@ pub fn steady(i: int, yaw: real, pitch: real, fraction: real) {
         return
     }
     var closest = .0121
+    if bottler() && active == 1 && i != carrier {
+        let dx = capX() - player[i].x
+        let dz = player[i].z - capZ()
+        let deltaX = wrap(atan2(dx, dz) - yaw)
+        let deltaY = atan2(capY() - eye(i), flat(dx, dz)) - pitch
+        if sqr(deltaX) + sqr(deltaY) < .024 &&
+            visible(player[i].x, eye(i), player[i].z, capX(), capY(), capZ()) {
+            assistedYaw = wrap(yaw + deltaX * clamp(fraction, .0, .19))
+            assistedPitch = clamp(pitch +
+                    deltaY * clamp(fraction, .0, .19), -1.44, 1.44)
+        }
+        return
+    }
     for j in 0..population {
         if !player[j].alive || !versus(i, j) || player[j].protection > 0 {
             continue
@@ -49,7 +62,7 @@ fn unburden(i: int) {
             banner[k].reset = 660
         }
     }
-    if carrier == i {
+    if carrier == i && !bottler() {
         carrier = -1
         fuse = 0
         active = 100
@@ -76,7 +89,7 @@ fn defeat(i: int, j: int, gun: int) {
         if mode == TEAMS || mode == SOLO || mode == WAVES || mode == LADDER {
             player[i].score += 1
         }
-        if mode == TEAMS {
+        if mode == TEAMS && orderId == 0 {
             stamp(player[i].team, 1)
         }
         if mode == LADDER {
@@ -201,6 +214,14 @@ fn advanceFizz() {
             let tx = fizz[n].x + fizz[n].vx * DT / real(pieces)
             let ty = fizz[n].y + fizz[n].vy * DT / real(pieces)
             let tz = fizz[n].z + fizz[n].vz * DT / real(pieces)
+            if bottler() && capCast(fizz[n].x, fizz[n].y, fizz[n].z,
+                tx - fizz[n].x, ty - fizz[n].y, tz - fizz[n].z, 1.0) >= .0 {
+                if pressHit(ownerId, gun) {
+                    player[ownerId].hits += 1
+                }
+                fizz[n].age = 0
+                break
+            }
             if !airAt(tx, ty, tz) {
                 if gun == CAN {
                     fizz[n].age = 0
@@ -249,6 +270,15 @@ fn streak(i: int, gun: int, yaw: real, pitch: real, draw: bool) -> bool {
     let dy = sin(pitch)
     let dz = -cos(yaw) * cos(pitch)
     var t = ray(x, y, z, dx, dy, dz, reach(gun))
+    if bottler() {
+        let at = capCast(x, y, z, dx, dy, dz, t)
+        if at >= .0 {
+            if draw {
+                announce(1, i, -1, gun, x, y, z, x + dx * at, y + dy * at, CORE_Z)
+            }
+            return pressHit(i, gun)
+        }
+    }
     var target = -1
     var crit = false
     for j in 0..population {

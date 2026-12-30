@@ -1,7 +1,14 @@
 // Local, portable inputs. A file cannot supply positions, geometry or
 // executable code. Every claimed result is replayed on a fresh module.
+import { planDescent } from './almanac.mjs'
 import { runtime } from './runtime.mjs'
 export const recordLimit = 65536
+// The previous scene used exactly these 50 trails and four classic slopes.
+// Earlier releases only knew the classic format. All versions must pass
+// the same command-by-command replay and final state checks below.
+const signalLight = 'ca0a59147a2ce4098f4b32a4d37becbc0191fb015e8e2af6e5a5163e4937acbe'
+const foxLight = 'b11965df3bdc86f28f64047ee86827ebdc9c08df60d84de0294e7b49bb446005'
+const legacyLight = '42fb146779ec40f8286e753206c03732d5d77ed45e2839dbc38776219e1b3486'
 function finalState(game) {
   const { state: s, data } = game
   return {
@@ -16,7 +23,8 @@ export function archive(game, rules) {
   if (!s.tip) throw Error('empty')
   return (
     JSON.stringify({
-      format: 'veyra.light.1',
+      format: s.expedition ? 'veyra.signals.1' : 'veyra.light.1',
+      ...(s.expedition ? { expedition: s.expedition } : {}),
       rules,
       course: s.course,
       mode: s.mode,
@@ -38,8 +46,14 @@ export function restore(binary, text, rules) {
   } catch {
     throw Error('format')
   }
-  demand(take && take.format === 'veyra.light.1')
-  demand(take.rules === rules, 'rules')
+  const trail = take?.format === 'veyra.signals.1'
+  demand(take && (trail || take.format === 'veyra.light.1'))
+  demand(
+    take.rules === rules ||
+      take.rules === signalLight ||
+      (!trail && (take.rules === foxLight || (take.rules === legacyLight && take.course < 3))),
+    'rules',
+  )
   const { course, mode, guide, branch, commands } = take
   demand(Array.isArray(commands) && commands.length > 0 && commands.length <= 8100)
   const fields = [
@@ -55,6 +69,7 @@ export function restore(binary, text, rules) {
     'collisions',
     'receipt',
   ]
+  if (trail) fields.push('expedition')
   demand(
     Object.keys(take).length === fields.length && fields.every(key => Object.hasOwn(take, key)),
   )
@@ -80,7 +95,10 @@ export function restore(binary, text, rules) {
   demand(!(mode === 2 && guide > 0))
   const game = runtime(binary)
   const e = game.api
-  demand(e.prepare(course, mode === 2 ? 2 : 0))
+  if (trail) {
+    demand(planDescent(game, take.expedition, mode === 2 ? 2 : 0))
+    demand(game.state.course === course)
+  } else demand(e.prepare(course, mode === 2 ? 2 : 0))
   for (const [index, word] of commands.entries()) {
     demand(
       Number.isInteger(word) && word >= 0 && word < 512 && e.recorded(word, index < guide),

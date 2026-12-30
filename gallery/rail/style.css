@@ -597,3 +597,1261 @@
 .rail #rideTime {
   max-width: none;
 }
+
+.rail #extra #worksButton {
+  pointer-events: auto;
+  font: 800 13px Manrope;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 5px;
+  background: #f6cb74;
+  border-color: #ae7328;
+  color: #533710;
+}
+.rail #extra #worksButton:hover {
+  background: #ffd88d;
+}
+.rail #extra .station.works,
+.rail #extra .lever.blocked,
+.rail #tools .blocked,
+.rail #extra .instruction.held {
+  background: #912f24;
+  border-color: #ffc999;
+  color: #fff9d8;
+}
+.rail #tools button.blocked small {
+  color: #fff1b1;
+}
+.rail #worksDesk {
+  --ink: #153f38;
+  --cream: #fff6dd;
+  color: var(--ink);
+  background: var(--cream);
+  width: min(580px, 96vw);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 0 18px 12px;
+  font: 650 13px / 1.36 Manrope;
+  border: 1px solid #d5bc83;
+  border-radius: 11px;
+  touch-action: pan-y;
+}
+.rail #worksDesk::backdrop {
+  background: #092f2b9e;
+  backdrop-filter: blur(4px);
+}
+.rail #worksDesk .railHead {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--cream);
+  padding: 14px 0 9px;
+  border-bottom: 2px solid #bca563;
+}
+.rail #worksDesk h2 {
+  margin: 0;
+  font: 700 clamp(19px, 5vw, 25px)/1.1 Title;
+}
+.rail #worksDesk button {
+  color: var(--ink);
+  font: 800 13px Manrope;
+  border: 1px solid #ae996c;
+  border-radius: 5px;
+  padding: 0 12px;
+}
+.rail #worksDesk #leaveWorks {
+  color: var(--cream);
+  background: #194f44;
+  min-height: 38px;
+}
+.rail #worksDesk p {
+  margin: 7px 0;
+}
+.rail #worksDesk .worksKey {
+  font-size: 12px;
+  color: #614924;
+}
+.rail #worksDesk #worksReport {
+  font-weight: 800;
+  color: #185947;
+}
+.rail #worksDesk #worksReport.alert {
+  color: #9b371e;
+}
+.rail #worksDesk h3 {
+  font: 800 13px Manrope;
+  margin: 12px 0 5px;
+  color: #102f28;
+  background: #ecdfbc;
+  border-left: 7px solid var(--tone);
+  padding: 4px 8px;
+}
+.rail #worksDesk .worksRow {
+  display: grid;
+  grid-template-columns: 67px 1fr 1fr;
+  align-items: stretch;
+  gap: 6px;
+  margin-top: 5px;
+}
+.rail #worksDesk .worksRow > span {
+  align-self: center;
+  font: 500 16px Plex;
+  text-align: center;
+}
+.rail #worksDesk .worksRow button {
+  display: grid;
+  position: relative;
+  gap: 3px;
+  background: #fffef3;
+  min-height: 50px;
+  padding: 5px 12px;
+}
+.rail #worksDesk .worksRow button span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.rail #worksDesk .worksRow strong {
+  font: 600 13px Plex;
+}
+.rail #worksDesk .worksRow button span strong {
+  font: 500 12px Plex;
+}
+.rail #worksDesk .worksRow small {
+  display: block;
+  font: 600 12px Manrope;
+  line-height: 1.2;
+}
+.rail #worksDesk .worksRow button[aria-pressed='true'] {
+  background: #1b5649;
+  border-color: #1b5649;
+  color: #fff7d9;
+}
+.rail #worksDesk .worksRow button.tight {
+  color: #fff8e4;
+  background: #963e25;
+  border-color: #963e25;
+}
+.rail #worksDesk .worksRow button i {
+  position: absolute;
+  right: 4px;
+  bottom: 3px;
+  font: 800 12px Manrope;
+  color: #ffe189;
+}
+.rail #worksDesk button:disabled {
+  opacity: 0.75;
+}
+.rail #worksDesk button:focus-visible {
+  outline: 2px solid #3c6348;
+  outline-offset: 1px;
+}
+.rail #worksDesk #worksResult {
+  font-weight: 800;
+  margin: 11px 0 0;
+}
+@media (max-width: 850px) {
+  .rail #extra #worksButton {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+}
+@media (max-width: 465px) {
+  .rail #worksDesk {
+    font-size: 12px;
+    padding: 0 9px 10px;
+  }
+  .rail #worksDesk .railHead {
+    padding: 8px 0;
+  }
+  .rail #worksDesk h3 {
+    font-size: 11.5px;
+    margin: 6px 0 3px;
+  }
+  .rail #worksDesk .worksRow {
+    grid-template-columns: 53px 1fr 1fr;
+    gap: 4px;
+    margin-top: 3px;
+  }
+  .rail #worksDesk .worksRow button {
+    font-size: 11px;
+    padding: 4px 6px;
+    min-height: 44px;
+  }
+  .rail #worksDesk .worksRow small {
+    font-size: 11px;
+  }
+  .rail #worksDesk .worksKey {
+    font-size: 11px;
+  }
+  .rail #worksDesk .worksRow button span strong {
+    font-size: 11px;
+  }
+  .rail #worksDesk p {
+    margin: 5px 0;
+  }
+  .rail #worksDesk .worksRow button i {
+    right: 2px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 370px) {
+  .rail #worksDesk .worksRow {
+    grid-template-columns: 45px 1fr 1fr;
+  }
+  .rail #worksDesk .worksRow button {
+    font-size: 10px;
+    padding: 2px 4px;
+  }
+  .rail #worksDesk .worksRow small {
+    font-size: 10px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .rail #extra #worksButton {
+    font-size: 11px;
+    min-height: 26px;
+  }
+  .rail #worksDesk {
+    width: min(728px, 96vw);
+    padding: 0 10px 8px;
+    font-size: 11px;
+  }
+  .rail #worksDesk .railHead {
+    padding: 6px 0;
+  }
+  .rail #worksDesk .worksKey {
+    font-size: 11px;
+  }
+  .rail #worksBoard {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .rail #worksBoard section {
+    flex: 1 1 43%;
+  }
+  .rail #worksDesk .worksRow {
+    grid-template-columns: 43px 1fr 1fr;
+  }
+  .rail #worksDesk .worksRow button {
+    font-size: 11px;
+    padding: 4px;
+    min-height: 38px;
+  }
+  .rail #worksDesk .worksRow small {
+    font-size: 10px;
+  }
+  .rail #worksDesk h3 {
+    margin: 0;
+    font-size: 11px;
+  }
+}
+
+.rail #tools button.blocked,
+.rail #tools button.blocked small {
+  color: #fff9d8;
+  background: #912f24;
+}
+.rail #tools button.blocked {
+  border-color: #ffc999;
+}
+@media (min-width: 785px) and (max-height: 500px) and (orientation: landscape) {
+  .rail #worksDesk {
+    width: min(820px, 96vw);
+  }
+  .rail #worksBoard {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rail #worksDesk .worksRow button {
+    font-size: 10px;
+    padding: 3px;
+  }
+  .rail #worksDesk .worksRow button span strong {
+    font-size: 10px;
+  }
+  .rail #worksDesk .worksRow button i {
+    right: 2px;
+    font-size: 10px;
+    bottom: 0;
+  }
+}
+/* The campaign entrance stays visible beside the game title. */
+#brand:has(#changeMode) {
+  gap: 10px;
+  min-width: 0;
+}
+#changeMode {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 32px;
+  padding: 4px 11px;
+  background: var(--pass, #ffe6a5);
+  color: var(--pass-ink, #243327);
+  border-radius: 8px;
+  font: 800 12px Manrope;
+}
+@media (max-width: 620px) {
+  #brand:has(#changeMode) {
+    display: grid;
+    gap: 0;
+    line-height: 1;
+  }
+  #brand:has(#changeMode) strong {
+    font: 800 9px Manrope;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  #changeMode {
+    font-size: 10px;
+    min-height: 24px;
+    padding: 2px 6px;
+  }
+}
+@media (max-width: 380px) {
+  #brand:has(#changeMode) strong {
+    display: none;
+  }
+  #changeMode {
+    min-height: 32px;
+  }
+}
+#atlasBook {
+  max-width: min(94vw, 690px);
+  width: 100%;
+  max-height: 91dvh;
+  padding: 0;
+  border: 1px solid var(--map-edge);
+  border-radius: 22px;
+  background: var(--map-paper);
+  color: var(--map-ink);
+  box-shadow: 0 20px 70px #0006;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#atlasBook::backdrop {
+  background: #09131991;
+  backdrop-filter: blur(4px);
+}
+#atlasBook header,
+#atlasBook footer {
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 21px;
+  background: var(--map-ink);
+  color: var(--map-paper);
+}
+#atlasBook header small {
+  font:
+    500 11px Plex,
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 1.75px;
+}
+#atlasBook h2 {
+  margin: 0;
+  font:
+    700 clamp(22px, 4vw, 32px)/1.1 Title,
+    serif;
+}
+#atlasBook button {
+  min-height: 39px;
+  border: 1px solid var(--map-edge);
+  background: var(--map-paper);
+  color: var(--map-ink);
+  font: 800 13px Manrope;
+  padding: 5px 12px;
+  white-space: normal;
+  border-radius: 10px;
+}
+#atlasBook button:hover,
+#atlasBook button:focus-visible {
+  outline: 2px solid var(--map-edge);
+  outline-offset: 1px;
+}
+#atlasBook #atlasClose {
+  font-size: 22px;
+  min-width: 41px;
+  border-radius: 50%;
+}
+#atlasRegions {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  padding: 17px 18px 0;
+}
+#atlasBook #atlasRegions button {
+  font: 600 12px Plex;
+  padding: 5px 2px;
+}
+#atlasBook [aria-pressed='true'],
+#atlasBook [data-rank='next'],
+#atlasBook #atlasReturn {
+  color: var(--pass-ink);
+  background: var(--pass);
+}
+#atlasLevels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 16px 18px 18px;
+  gap: 8px;
+}
+#atlasBook #atlasLevels button {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  text-align: left;
+  gap: 8px;
+  min-height: 53px;
+}
+#atlasLevels b {
+  font:
+    700 19px Title,
+    serif;
+}
+#atlasLevels small {
+  font: 700 10px Manrope;
+  opacity: 0.8;
+}
+#atlasBook [aria-current] {
+  box-shadow: inset 0 0 0 2px var(--map-edge);
+}
+#atlasBook [data-rank='done'] small {
+  font-size: 17px;
+}
+#atlasBook footer small {
+  font-size: 11px;
+  max-width: 340px;
+}
+#atlasReturn {
+  flex: none;
+}
+@media (max-width: 570px) {
+  #atlasBook header,
+  #atlasBook footer {
+    padding: 10px 14px;
+  }
+  #atlasRegions {
+    padding: 10px 10px 0;
+    gap: 4px;
+  }
+  #atlasBook #atlasRegions button {
+    font-size: 10px;
+    min-height: 32px;
+  }
+  #atlasLevels {
+    grid-template-columns: 1fr;
+    gap: 5px;
+    padding: 10px;
+  }
+  #atlasBook #atlasLevels button {
+    min-height: 42px;
+  }
+  #atlasBook footer small {
+    font-size: 10px;
+  }
+}
+.homeward {
+  --pass: #ffd273;
+  --pass-ink: #19392e;
+  --map-paper: #fff6db;
+  --map-ink: #143e33;
+  --map-edge: #b99853;
+  --case: #113c31;
+  --strap: #295448;
+  --enamel: #fff5da;
+  --radio: #ffd678;
+  background: var(--case);
+  color: var(--enamel);
+}
+.homeward[data-region='1'] {
+  --case: #113b4f;
+  --strap: #285a71;
+  --map-ink: #143951;
+  --radio: #95e3dc;
+}
+.homeward[data-region='2'] {
+  --case: #542d26;
+  --strap: #794332;
+  --map-ink: #642e16;
+  --radio: #ffc764;
+}
+.homeward[data-region='3'] {
+  --case: #203d58;
+  --strap: #325776;
+  --map-ink: #193250;
+  --radio: #b1e6ff;
+}
+.homeward[data-region='4'] {
+  --case: #211f45;
+  --strap: #413562;
+  --map-ink: #242440;
+  --radio: #ffcd83;
+}
+.homeward > header {
+  background: var(--case);
+}
+.homeward #area {
+  background: #98b860;
+}
+.homeward #extra #landmarks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#landmarks > * {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  line-height: 1;
+  font: 800 12px Manrope;
+  box-shadow: 0 2px 6px #18231848;
+}
+#landmarks .depotTag,
+#landmarks .crossTag,
+#landmarks .slowTag,
+#landmarks .worksTag {
+  color: var(--case);
+  background: var(--enamel);
+  border-radius: 8px;
+  padding: 4px 10px;
+  border: 2px solid #fff9ea;
+  box-shadow:
+    0 2px 0 #403521ab,
+    0 3px 8px #2016063b;
+}
+#landmarks .crossTag {
+  padding: 3px 7px;
+  border-radius: 20px;
+  background: #ffe7a4;
+  border-color: #a5682d;
+}
+#landmarks .worksTag {
+  color: white;
+  background: #9c321f;
+  border-color: #ffe8b6;
+  padding: 3px 6px;
+  font-size: 10px;
+}
+#landmarks .slowTag {
+  font: 600 10px Plex;
+  background: #fbc652;
+  padding: 3px;
+}
+#landmarks .trainTag {
+  min-width: 28px;
+  min-height: 28px;
+  pointer-events: all;
+  border: 2px solid white;
+  padding: 0 7px;
+  border-radius: 50px;
+  background: var(--case);
+  color: white;
+  box-shadow: 0 3px 0 var(--coat);
+  font: 800 13px Manrope;
+  z-index: 1;
+}
+#railTop {
+  position: absolute;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  inset: 13px 15px auto;
+  pointer-events: none !important;
+}
+#railTop > * {
+  pointer-events: all;
+  background: var(--case);
+  color: var(--enamel);
+  border: 1px solid #f3d9a158;
+  border-radius: 14px;
+  min-height: 62px;
+  padding: 9px 16px;
+  box-shadow:
+    0 3px 0 #03171030,
+    0 4px 21px #0919152c;
+}
+#railTop button {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  justify-items: start;
+  white-space: normal;
+}
+#routeNo,
+#railTop small,
+#resultTag {
+  font: 600 11px Plex;
+  letter-spacing: 1px;
+  color: var(--radio);
+  text-transform: uppercase;
+}
+#routeName,
+#railClock {
+  font:
+    700 clamp(15px, 1.8vw, 22px)/1.07 Title,
+    serif;
+}
+#railTop #railGoal {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  background: var(--enamel);
+  color: var(--case);
+  font-size: 12px;
+  max-width: 51%;
+  pointer-events: none;
+}
+#dispatchGoal {
+  font: 800 15px Manrope;
+}
+#storyLine {
+  font-size: 12px;
+}
+#railTop #showRoster {
+  justify-items: center;
+  text-align: center;
+}
+.homeward #tools {
+  padding: 12px 20px max(11px, env(safe-area-inset-bottom));
+  display: block;
+  max-height: none;
+  overflow: visible;
+  background: var(--case);
+  border-top: 3px solid #bf9053;
+}
+#controlDesk {
+  width: min(1110px, 100%);
+  margin: auto;
+  display: grid;
+  gap: 8px;
+}
+#tripRack {
+  display: grid;
+  grid-template-columns: repeat(var(--cars), minmax(0, 1fr));
+  gap: 7px;
+}
+.homeward #tools .tripChip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 5px;
+  min-height: 36px;
+  border-radius: 8px;
+  background: #ffffff0b;
+  padding: 4px 10px;
+  justify-items: center;
+  border: 1px solid #fff3;
+}
+#tripRack .tripChip > i {
+  background: var(--coat);
+  border-radius: 5px;
+  min-width: 22px;
+  padding: 2px;
+  color: #fff;
+  text-shadow: 0 1px 3px #241906bb;
+  font: 600 12px Plex;
+}
+#tripRack .tripChip > span {
+  font-size: 12px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#tripRack .tripChip > small {
+  font: 600 11px Plex;
+  opacity: 0.85;
+}
+.homeward #tools .tripChip[aria-pressed='true'] {
+  border: 1px solid var(--radio);
+  background: var(--enamel);
+  color: var(--case);
+}
+.homeward #tools .tripChip.trouble > small {
+  background: #bc3f2a;
+  color: #fff;
+  border-radius: 50%;
+  min-width: 16px;
+  padding: 1px 5px;
+}
+#deskActions {
+  display: grid;
+  align-items: center;
+  gap: 13px;
+  grid-template-columns: minmax(178px, 1fr) minmax(199px, 1.3fr) minmax(135px, 0.75fr) minmax(
+      119px,
+      0.77fr
+    );
+}
+#deskActions.simple {
+  grid-template-columns: 1fr 1.32fr 0.8fr;
+}
+#workingTrain,
+.railControl > span {
+  display: flex;
+  justify-content: center;
+  flex-direction: column;
+  min-width: 0;
+}
+#selectedTrip {
+  font: 800 17px Manrope;
+}
+#selectedTime,
+.railControl small {
+  font: 500 11px Plex;
+  color: #fff4d3bf;
+}
+.railControl {
+  background: var(--strap);
+  border: 1px solid #ffffff36;
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 42px;
+  text-align: center;
+  align-items: center;
+}
+.homeward #tools .railControl button {
+  height: 48px;
+  display: flex;
+  flex-direction: column;
+  border: none;
+  background: #fff1;
+  gap: 0;
+  padding: 0 4px;
+  font-size: 20px;
+}
+.homeward #tools #routeLater {
+  font-size: 14px;
+  background: none;
+  color: var(--radio);
+}
+.homeward #tools #dispatchRun,
+#redSignal #resultNext {
+  background: var(--pass);
+  border-color: #f8bc43;
+  color: var(--pass-ink);
+  box-shadow: inset 0 -3px 0 #9c542942;
+  font-size: 15px;
+  min-height: 50px;
+  border-radius: 12px;
+}
+#railFooter {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.homeward #tools #forecast {
+  color: #8ce8bf;
+  flex: 1;
+  background: none;
+  border: none;
+  white-space: normal;
+  font: 800 13px Manrope;
+  padding: 0 4px;
+}
+.homeward #tools #forecast.warn {
+  color: #ffb198;
+}
+#timebar {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  color: #fff3d4c7;
+  font: 500 11px Plex;
+}
+.homeward #timebar input {
+  width: 100%;
+  height: 13px;
+  max-width: none;
+  accent-color: var(--radio);
+  margin: 0;
+  flex: 1;
+}
+#timebar output {
+  white-space: nowrap;
+}
+#redSignal {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -40%);
+  border-radius: 17px;
+  background: var(--case);
+  box-shadow: 0 19px 68px #06181288;
+  border: 1px solid var(--radio);
+  color: var(--enamel);
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 22px;
+  width: min(87%, 392px);
+  z-index: 2;
+}
+#resultTitle {
+  font:
+    700 29px/1.1 Title,
+    serif;
+}
+#resultNote {
+  font: 700 13px/1.4 Manrope;
+}
+#redSignal #resultNext {
+  min-height: 42px;
+  font-size: 14px;
+  padding: 4px 24px;
+}
+#departures {
+  padding: 19px;
+  border: 1px solid #bca273;
+  max-height: 88dvh;
+  overflow: auto;
+  background: var(--enamel);
+  color: var(--case);
+  border-radius: 19px;
+  width: min(94vw, 630px);
+  font: 600 14px/1.5 Manrope;
+}
+#departures::backdrop {
+  background: #122d24a8;
+  backdrop-filter: blur(4px);
+}
+#departures > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#departures h2 {
+  margin: 0;
+  font: 700 25px Title;
+}
+#departures button,
+#departures details {
+  color: inherit;
+  background: #30281908;
+  padding: 8px 11px;
+  border: 1px solid #80563242;
+  border-radius: 10px;
+}
+#departures summary {
+  cursor: pointer;
+}
+#news {
+  color: #97341b;
+  padding-left: 22px;
+}
+#fullRoster {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+#fullRoster button {
+  display: grid;
+  justify-content: stretch;
+  white-space: normal;
+  gap: 3px;
+  text-align: left;
+}
+#fullRoster button.trouble {
+  border-color: #c66c49;
+  background: #f3dcc3;
+}
+#fullRoster button small {
+  font-size: 12px;
+}
+.homeward #tools button:hover,
+.homeward #extra button:hover {
+  filter: brightness(1.11);
+}
+@media (max-width: 980px) {
+  #tripRack .tripChip > span {
+    font-size: 10px;
+  }
+  .homeward #tools .tripChip {
+    padding: 3px 6px;
+  }
+  #railTop {
+    inset: 8px 10px auto;
+    gap: 7px;
+  }
+  #railTop > * {
+    padding: 7px 10px;
+  }
+  #railTop #railGoal {
+    max-width: 45%;
+  }
+  #dispatchGoal {
+    font-size: 13px;
+  }
+  #deskActions {
+    gap: 7px;
+    grid-template-columns: 165px minmax(177px, 1.2fr) minmax(132px, 0.8fr) 112px;
+  }
+}
+@media (max-width: 670px), (max-height: 520px) {
+  .homeward #tools {
+    padding: 9px 9px max(9px, env(safe-area-inset-bottom));
+  }
+  #controlDesk {
+    gap: 6px;
+  }
+  #railTop {
+    inset: 7px 8px auto;
+    gap: 5px;
+  }
+  #railTop > * {
+    min-height: 46px;
+    padding: 5px 9px;
+    border-radius: 10px;
+  }
+  #railTop #railGoal {
+    position: absolute;
+    top: 51px;
+    left: 0;
+    right: 0;
+    max-width: none;
+    min-height: 0;
+    padding: 3px 6px;
+    flex-direction: row;
+    gap: 8px;
+    line-height: 1.26;
+  }
+  #dispatchGoal,
+  #storyLine {
+    font: 800 10px/1.31 Manrope;
+  }
+  #storyLine {
+    display: none;
+  }
+  #routeName,
+  #railClock {
+    font-size: 14px;
+  }
+  #routeNo,
+  #railTop small {
+    font-size: 9px;
+  }
+  #railTop #showRoster {
+    min-width: 91px;
+  }
+  #deskActions,
+  #deskActions.simple {
+    grid-template-columns: 1.4fr 1fr;
+    gap: 5px;
+  }
+  #workingTrain {
+    grid-column: span 2;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #selectedTrip,
+  #selectedTime {
+    font-size: 11px;
+  }
+  #railRoute {
+    grid-column: 1;
+  }
+  #railWait {
+    grid-column: 2;
+  }
+  #dispatchRun {
+    grid-column: span 2;
+  }
+  #deskActions.simple #dispatchRun {
+    grid-column: 2;
+  }
+  .railControl {
+    grid-template-columns: 31px minmax(0, 1fr) 31px;
+  }
+  .homeward #tools .railControl button,
+  .homeward #tools #dispatchRun {
+    height: 41px;
+    min-height: 41px;
+  }
+  .homeward #tools #routeLater {
+    font-size: 11px;
+    padding: 0;
+  }
+  .railControl small {
+    font-size: 10px;
+  }
+  #tripRack {
+    gap: 4px;
+  }
+  .homeward #tools .tripChip {
+    display: flex;
+    padding: 2px;
+    gap: 3px;
+    min-width: 0;
+  }
+  #tripRack .tripChip > span {
+    display: none;
+  }
+  #tripRack .tripChip > small {
+    font-size: 9px;
+  }
+  #tripRack .tripChip > i {
+    font-size: 11px;
+    min-width: 18px;
+  }
+  .homeward #tools #forecast {
+    font-size: 11px;
+    line-height: 1.29;
+  }
+  #landmarks .depotTag {
+    font-size: 10px;
+    padding: 2px 5px;
+    border: 1px solid #fffc;
+  }
+  #landmarks .trainTag {
+    font-size: 11px;
+    min-height: 21px;
+    min-width: 23px;
+    border: 1px solid white;
+  }
+  #landmarks .crossTag {
+    font-size: 11px;
+    padding: 2px 5px;
+  }
+  #resultTitle {
+    font-size: 22px;
+  }
+  #redSignal {
+    padding: 13px 9px;
+    gap: 6px;
+  }
+  #timebar {
+    width: 100%;
+    font-size: 10px;
+  }
+}
+@media (max-width: 365px) {
+  #railFooter {
+    gap: 4px;
+  }
+  #railFooter #hintLine,
+  #railFooter #railSpeed {
+    padding: 0 5px;
+  }
+  #tripRack .tripChip > small {
+    display: none;
+  }
+  #tripRack .tripChip.trouble > small {
+    display: block;
+    min-width: 0 !important;
+    padding: 0 2px !important;
+  }
+  #selectedTime {
+    font-size: 10px;
+  }
+  #timerange {
+    font-size: 10px;
+  }
+}
+@media (min-width: 541px) and (max-height: 520px) {
+  body.homeward {
+    display: grid;
+    grid-template-columns: 1fr clamp(240px, 36vw, 338px);
+    grid-template-rows: 45px 1fr;
+  }
+  .homeward > header {
+    grid-column: span 2;
+  }
+  .homeward #tools {
+    max-height: 100%;
+    overflow: auto;
+    align-content: center;
+    border-top: 0;
+    border-left: 2px solid #b68b53;
+  }
+  #tripRack {
+    grid-template-columns: repeat(auto-fit, minmax(28px, 1fr));
+  }
+  #tripRack .tripChip > small {
+    display: none;
+  }
+  .homeward #tools .tripChip.trouble > small {
+    display: block;
+    padding: 0 2px;
+    min-width: 0;
+  }
+  #railTop #railGoal {
+    top: 48px;
+  }
+  #deskActions,
+  #deskActions.simple {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  #deskActions.simple #dispatchRun,
+  #railWait,
+  #workingTrain,
+  #dispatchRun {
+    grid-column: 1;
+  }
+  #workingTrain {
+    flex-wrap: wrap;
+  }
+  #railFooter button {
+    padding: 0 5px;
+  }
+  #railTop > * {
+    min-height: 42px;
+  }
+  #landmarks .depotTag {
+    font-size: 9px;
+  }
+}
+#landmarks .loopTag {
+  padding: 2px 3px;
+  border-radius: 4px;
+  background: var(--case);
+  color: var(--enamel);
+  font: 500 10px Plex;
+}
+.homeward #tools #workingTrain {
+  font: inherit;
+  align-items: flex-start;
+  height: auto;
+  min-height: 0;
+  background: #ffffff09;
+  line-height: 1.13;
+  text-align: left;
+  border: 1px dashed #fff3;
+  padding: 3px 6px;
+  gap: 3px;
+  white-space: normal;
+}
+.homeward #tools #workingTrain:disabled {
+  opacity: 1;
+  border-color: transparent;
+}
+#workingTrain:enabled #selectedTrip::after {
+  content: '  ↗';
+  color: var(--radio);
+}
+#pathList {
+  padding: 18px;
+  border: 1px solid #bca273;
+  max-height: 88dvh;
+  overflow: auto;
+  background: var(--enamel);
+  color: var(--case);
+  border-radius: 19px;
+  width: min(94vw, 540px);
+  font: 600 14px/1.5 Manrope;
+}
+#pathList::backdrop {
+  background: #122d24a8;
+  backdrop-filter: blur(4px);
+}
+#pathList header {
+  display: flex;
+  height: auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+#pathList button {
+  padding: 6px;
+  color: inherit;
+  font: 800 13px Manrope;
+  border-radius: 8px;
+  min-height: 39px;
+  background: #dac9ae59;
+}
+#pathGrid {
+  display: grid;
+  grid-template-columns: 1.7fr repeat(var(--holds), 1fr);
+  gap: 5px;
+  text-align: center;
+  align-items: center;
+  margin-bottom: 12px;
+}
+#pathGrid span {
+  font: 800 12px Manrope;
+}
+#pathGrid button {
+  border: 1px solid transparent;
+  color: #804b3a;
+  background: #ffe8de;
+}
+#pathGrid button[data-kind='other'] {
+  color: #193743;
+  background: #dfebec;
+}
+#pathGrid button[data-kind='ok'] {
+  color: #114630;
+  background: #bee1ca;
+}
+#pathGrid button[aria-pressed='true'] {
+  border: 2px solid currentColor;
+}
+#pathGrid button:focus-visible,
+#pathGrid button:hover {
+  outline: 2px solid currentColor;
+}
+@media (max-width: 670px), (max-height: 520px) {
+  .homeward #tools #workingTrain {
+    align-items: center;
+    padding: 2px 4px;
+    min-height: 24px;
+  }
+  .homeward #tools #forecast {
+    min-height: 35px;
+    font-size: 10.7px;
+  }
+  .homeward #tools #hintLine,
+  .homeward #tools #railSpeed,
+  .homeward #tools #replanNow {
+    padding: 3px 6px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 505px) {
+  #pathList {
+    padding: 10px;
+    font-size: 12px;
+  }
+  #pathGrid {
+    gap: 4px;
+  }
+  #pathGrid button {
+    padding: 1px 2px;
+    font-size: 11px;
+  }
+  #pathGrid span {
+    font-size: 10px;
+  }
+  #landmarks .loopTag {
+    font-size: 9px;
+  }
+}
+@media (max-width: 370px) and (max-height: 655px) {
+  #railTop #railGoal {
+    display: none;
+  }
+  .homeward #tools #workingTrain {
+    padding: 0 2px;
+  }
+  #railFooter {
+    gap: 2px;
+  }
+}

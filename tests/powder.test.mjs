@@ -268,6 +268,6 @@ test('the practice exercise keeps races unchanged and a new test distinguishes i
   })
   assert.equal(reply.ok, true, JSON.stringify(reply.diagnostic))
   assert.equal(reply.checks.distinguished, 1)
-  assert.equal(reply.checks.original, 6)
+  assert.equal(reply.checks.original, 7)
   assert.equal(read('web/powder/last-light.vey', 'utf8'), source)
 })

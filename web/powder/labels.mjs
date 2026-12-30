@@ -9,6 +9,21 @@ export const labels = {
   swift: 'Swift',
   star: 'Star',
   ridge: 'Peaks',
+  fox: 'Fox',
+  'fox-goal':
+    'Pick grippy snow or faster ice at each fork. Use both trails in a clean run to earn a two-tone fox.',
+  'fork-help':
+    'Fox Pass has three forks. The round orange signs lead to grippy snow. Blue diamonds mark ice. Release your turn earlier on ice. The timer runs between the entrance and the merge. Pause after a split, select its time, then ride from there to compare the other trail. Earn the two-tone fox by clearing every gate on both surfaces in a single unassisted race without a collision or rewind.',
+  'fork-earned': 'Two-tone fox',
+  'fork-try': 'Choose a split to ride it again.',
+  'fox-short': '3 forks',
+  snow: 'Snow',
+  ice: 'Ice',
+  'snow-grip': 'Snow · more grip',
+  'ice-glide': 'Ice · turn early',
+  'pick-line': 'Steer to choose',
+  'on-merge': 'Split',
+  'fox-note': 'Round signs mark snow. Diamonds mark ice. The ice swaps sides at the middle fork.',
   start: 'Race',
   train: 'Practice',
   demo: 'Watch pilot',
@@ -54,6 +69,9 @@ export const labels = {
     'A recording contains commands and the result. Opening it replays the commands on a new copy of the same course. Save your run before closing the page.',
   about:
     'Veyra runs the board at 60 steps per second and builds the mountain and rider. The browser sends the controls and draws the triangles.',
+  'fox-grip-title': 'Where the ice begins',
+  foxGrip:
+    'Each fork has an entry line and a merge. Between them the board uses the trail you picked. The orange side grips earlier. On blue ice, release the turn before the next gate.',
   'move-title': 'How the board turns',
   'gate-title': 'How a gate changes speed',
   'pilot-title': 'How the pilot steers',

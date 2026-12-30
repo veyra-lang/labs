@@ -5,6 +5,8 @@ field station[3] {
     y: real,
     azimuth: real,
     previous: real,
+    middle: real,
+    finalAngle: real,
     khz: real,
     lock: real,
     decoded: bool
@@ -34,7 +36,7 @@ const HARBOUR_X = .282
 const HARBOUR_Y = .792
 const CUTTER = .064
 
-field fix[2] { x: real, y: real }
+field fix[3] { x: real, y: real }
 
 state report = 0
 state driftX = 0.0
@@ -49,24 +51,308 @@ state margin = 0.0
 state aligned = false
 state solved = 0
 
+// The last four radio dramas use a third report. The skipper turns after
+// report II. The receiver can use only measured bearings to replot a course.
+// Fuel and sighting limits are fictional puzzle quantities.
+const GAP = 3.0
+
+state turning = false
+state nextX = 0.0
+state nextY = 0.0
+state fuel = 0.0
+state fog = 0.0
+state departure = 1
+state finishGear = 1
+state sailed = 0.0
+state known = false
+state rewinds = 0
+state estimatedX = 0.0
+state estimatedY = 0.0
+state launchX = HARBOUR_X
+state launchY = HARBOUR_Y
+state oldVX = 0.0
+state oldVY = 0.0
+state firstBurn = 0.0
+state firstETA = 0.0
+state sailing = false
+state markX = 0.0
+state markY = 0.0
+state rate = 1
+
+fn weather() {
+    turning = file >= 5
+    departure, finishGear = 1, 1
+    oldVX, oldVY = 0.0, 0.0
+    launchX, launchY = HARBOUR_X, HARBOUR_Y
+    estimatedX, estimatedY = 0.0, 0.0
+    firstBurn, firstETA = 0.0, 0.0
+    known = false
+    rewinds = 0
+    markX, markY = 0.0, 0.0
+    sailing = false
+    sailed = 0.0
+    rate = 1
+    fuel, fog = 0.0, 0.0
+    nextX, nextY = 0.0, 0.0
+    if !turning {
+        return
+    }
+    if file == 5 {
+        shipX, shipY = .50, .56
+        driftX, driftY = .015, -.015
+        nextX, nextY = .016, .006
+        fuel, fog = 8.6, 9.0
+    }
+    if file == 6 {
+        shipX, shipY = .73, .45
+        driftX, driftY = -.014, .016
+        nextX, nextY = .004, -.020
+        fuel, fog = 10.4, 8.0
+    }
+    if file == 7 {
+        shipX, shipY = .54, .25
+        driftX, driftY = .018, .006
+        nextX, nextY = -.024, .004
+        fuel, fog = 8.0, 11.0
+    }
+    if file == 8 {
+        shipX, shipY = .61, .60
+        driftX, driftY = .020, -.008
+        nextX, nextY = -.019, -.017
+        fuel, fog = 10.0, 6.5
+    }
+}
+
+pub fn plotting() -> bool = report == 2 || report == 4
+
+pub fn gearSpeed(gear: int) -> real = gear == 2 ? .082 : gear == 1 ? CUTTER : 0.0
+
+pub fn burn(gear: int) -> real = gear == 2 ? 1.55 : gear == 1 ? 1.0 : 0.0
+
+pub fn pace() -> real {
+    return gearSpeed(report == 4 ? finishGear : max(1, departure))
+}
+
+pub fn baseX() -> real = report == 4 ? launchX : HARBOUR_X
+
+pub fn baseY() -> real = report == 4 ? launchY : HARBOUR_Y
+
+pub fn latestFix() -> int = report == 4 ? 2 : 1
+
+pub fn projectedX(t: real) -> real = fix[latestFix()].x + vx * t
+
+pub fn projectedY(t: real) -> real = fix[latestFix()].y + vy * t
+
+pub fn distanceAt(t: real) -> real =
+    sqrt(sqr(projectedX(t) - baseX()) + sqr(projectedY(t) - baseY()))
+
+pub fn demand(t: real) -> real = firstBurn + t * burn(finishGear)
+
+pub fn closeIn() -> real = fog - GAP
+
+pub fn reachLimit() -> real = min(closeIn(), (fuel - firstBurn) / burn(finishGear))
+
+pub fn elapsedSinceII() -> real = (report == 4 ? GAP : 0.0) + sailed
+
+// Compare the predicted interception, not a cursor that might be set
+// early. At dispatch also verify the actual quarter-minute selection.
+pub fn shortfall() -> int {
+    if report != 4 {
+        return 0
+    }
+    if demand(meeting) > fuel {
+        return 1
+    }
+    if meeting > closeIn() {
+        return 2
+    }
+    return 0
+}
+
+pub fn viable() -> bool {
+    return shortfall() == 0 && forecast <= closeIn() && demand(forecast) <= fuel
+}
+
+pub fn playback(n: int) -> bool {
+    if !turning || ended() || (n != 1 && n != 2 && n != 4) {
+        return false
+    }
+    rate = n
+    return true
+}
+
+pub fn order(leg: int, gear: int) -> bool {
+    guard turning && !sailing && !ended() && (leg == 0 || leg == 1) &&
+        gear >= leg && gear <= 2 else {
+        return false
+    }
+    if leg == 0 {
+        if report >= 3 {
+            return false
+        }
+        if departure == gear {
+            return true
+        }
+        departure = gear
+    } else {
+        if finishGear == gear {
+            return true
+        }
+        finishGear = gear
+    }
+    if (leg == 0 && report == 2) || (leg == 1 && report == 4) {
+        intercept()
+    }
+    return true
+}
+
+pub fn faster() -> bool = playback(rate == 4 ? 1 : rate * 2)
+
+pub fn rewindCourse() -> bool {
+    if !turning || !known || report != 4 || ended() || sailing {
+        return false
+    }
+    rewinds += 1
+    report = 2
+    sailed = 0.0
+    firstBurn = 0.0
+    launchX, launchY = HARBOUR_X, HARBOUR_Y
+    vx, vy = oldVX, oldVY
+    each s in station {
+        s.azimuth = s.middle
+    }
+    intercept()
+    return true
+}
+
+fn correct() {
+    report = 4
+    sailed = 0.0
+    known = true
+    vx = (fix[2].x - fix[1].x) / GAP
+    vy = (fix[2].y - fix[1].y) / GAP
+    intercept()
+}
+
+// Commit the first leg before observing the third set of signals.
+// On a rewind, use the same logged third fix, never new target coordinates.
+pub fn depart() -> bool {
+    guard turning && report == 2 && !ended() && (aligned || departure == 0) else {
+        return false
+    }
+    let dx = aheadX - HARBOUR_X
+    let dy = aheadY - HARBOUR_Y
+    let distance = sqrt(dx * dx + dy * dy)
+    if departure != 0 && distance < .00001 {
+        return false
+    }
+    let u = GAP * gearSpeed(departure) / max(.00001, distance)
+    launchX = HARBOUR_X + dx * u
+    launchY = HARBOUR_Y + dy * u
+    firstBurn = GAP * burn(departure)
+    firstETA = forecast
+    estimatedX, estimatedY = projectedX(GAP), projectedY(GAP)
+    oldVX, oldVY = vx, vy
+    if known {
+        each s in station {
+            s.azimuth = s.finalAngle
+        }
+        correct()
+        return true
+    }
+    report = 3
+    bearings = 0
+    active = -1
+    power = 0.0
+    khz = 400.0
+    last = -1
+    sailed = 0.0
+    aligned = false
+    each s in station {
+        s.middle = s.azimuth
+        s.azimuth = atan2(shipX + STEP * driftX + GAP * nextX - s.x,
+            s.y - shipY - STEP * driftY - GAP * nextY)
+        s.finalAngle = s.azimuth
+        s.decoded = false
+        s.lock = 0.0
+        s.khz += s.index == 2 ? 9.0 : -7.0
+    }
+    return true
+}
+
+pub fn progress() -> real {
+    let duration = report == 3 ? GAP : forecast
+    return duration > 0.0 ? sat(sailed / duration) : 0.0
+}
+
+pub fn hullX() -> real {
+    if report == 3 {
+        return mix(HARBOUR_X, launchX, progress())
+    }
+    return mix(baseX(), markX, progress())
+}
+
+pub fn hullY() -> real {
+    if report == 3 {
+        return mix(HARBOUR_Y, launchY, progress())
+    }
+    return mix(baseY(), markY, progress())
+}
+
+fn landing() {
+    // Only the referee may inspect the true position. Sailing uses
+    // the course inferred by the navigator above.
+    let x = shipX + STEP * driftX + (GAP + forecast) * nextX
+    let y = shipY + STEP * driftY + (GAP + forecast) * nextY
+    error = sqrt(sqr(x - markX) + sqr(y - markY))
+    result[attempts * 2] = markX
+    result[attempts * 2 + 1] = markY
+    attempts += 1
+    sailing = false
+    rescued = aligned && error <= .041
+    if rescued {
+        solved |= 1 << file
+    } else {
+        sailed = 0.0
+    }
+}
+
+fn send(x: real, y: real) -> bool {
+    if sailing || report != 4 || !viable() || forecast <= 0.0 ||
+        !(x >= 0.0 && x <= 1.0 && y >= 0.0 && y <= 1.0) {
+        return false
+    }
+    let distance = sqrt(sqr(x - launchX) + sqr(y - launchY))
+    if distance < .00001 {
+        return false
+    }
+    let u = min(1.0, radius() / distance)
+    markX = launchX + u * (x - launchX)
+    markY = launchY + u * (y - launchY)
+    sailed = 0.0
+    sailing = true
+    return true
+}
+
 pub fn portX() -> real = HARBOUR_X
 
 pub fn portY() -> real = HARBOUR_Y
 
-pub fn rangeAt(t: real) -> real = CUTTER * t
+pub fn rangeAt(t: real) -> real = pace() * t
 
 pub fn radius() -> real = rangeAt(forecast)
 
 pub fn ended() -> bool = rescued || attempts >= 3
 
-pub fn receiverOpen() -> bool = !ended() && report != 2 && bearings < 3
+pub fn receiverOpen() -> bool = !ended() && !plotting() && bearings < 3
 
 pub fn init(n: int = 0) {
-    file = clamp(n, 0, 4)
+    file = clamp(n, 0, 8)
     shipX = match file { 0 => .572, 1 => .376, 2 => .72, 3 => .426, _ => .654 }
     shipY = match file { 0 => .412, 1 => .62, 2 => .573, 3 => .295, _ => .71 }
     driftX = match file { 0 => 0.0, 1 => .0105, 2 => -.014, 3 => .013, _ => -.017 }
     driftY = match file { 0 => 0.0, 1 => -.012, 2 => -.011, 3 => .010, _ => -.008 }
+    weather()
     station[0].x = .145
     station[0].y = .308
     station[1].x = .824
@@ -76,6 +362,8 @@ pub fn init(n: int = 0) {
     each s in station {
         s.azimuth = atan2(shipX - s.x, s.y - shipY)
         s.previous = s.azimuth
+        s.middle = s.azimuth
+        s.finalAngle = s.azimuth
         s.khz = 445.0 + real(s.index) * 109.0 + real((file * 71 + 39 * s.index) % 85)
         s.lock = 0.0
         s.decoded = false
@@ -159,13 +447,13 @@ fn locate(epoch: int) -> bool {
 }
 
 pub fn predict(minutes: real) {
-    if report != 2 || ended() {
+    if !plotting() || ended() || sailing || minutes != minutes {
         return
     }
     forecast = clamp(round(minutes * 4.0) / 4.0, 0.0, 14.0)
-    aheadX = fix[1].x + vx * forecast
-    aheadY = fix[1].y + vy * forecast
-    margin = sqrt(sqr(aheadX - HARBOUR_X) + sqr(aheadY - HARBOUR_Y)) - radius()
+    aheadX = projectedX(forecast)
+    aheadY = projectedY(forecast)
+    margin = distanceAt(forecast) - radius()
     aligned = abs(meeting - forecast) <= .36
 }
 
@@ -175,16 +463,20 @@ fn solve() {
     }
     vx = (fix[1].x - fix[0].x) / STEP
     vy = (fix[1].y - fix[0].y) / STEP
-    let x = fix[1].x - HARBOUR_X
-    let y = fix[1].y - HARBOUR_Y
+    report = 2
+    intercept()
+}
+
+fn intercept() {
+    let x = fix[latestFix()].x - baseX()
+    let y = fix[latestFix()].y - baseY()
     // Intersect the expanding range circle with the moving target.
-    let a = CUTTER * CUTTER - vx * vx - vy * vy
+    let a = pace() * pace() - vx * vx - vy * vy
     let b = x * vx + y * vy
     if a <= 0.0 {
         return
     }
     meeting = (b + sqrt(b * b + a * (x * x + y * y))) / a
-    report = 2
     predict(0.0)
 }
 
@@ -197,8 +489,21 @@ pub fn tune(freq: real) {
 }
 
 pub fn step(dt: real) {
-    if ended() || report == 2 {
+    if ended() || !(dt >= 0.0) {
         return
+    }
+    if sailing {
+        sailed = min(forecast, sailed + dt * 1.8 * real(rate))
+        if sailed >= forecast {
+            landing()
+        }
+        return
+    }
+    if plotting() {
+        return
+    }
+    if report == 3 {
+        sailed = min(GAP, sailed + dt * 1.8 * real(rate))
     }
     tick += dt
     active = -1
@@ -220,7 +525,9 @@ pub fn step(dt: real) {
             last = s.index
         }
     }
-    if report == 1 && bearings == 3 {
+    if report == 3 && bearings == 3 && locate(2) {
+        correct()
+    } else if report == 1 && bearings == 3 {
         solve()
     }
     each k in sweep {
@@ -239,6 +546,9 @@ pub fn step(dt: real) {
 }
 
 pub fn mark(x: real, y: real) -> bool {
+    if turning && !ended() {
+        return send(x, y)
+    }
     guard bearings == 3 && !ended() && (file == 0 || report == 2) else {
         return false
     }
@@ -285,4 +595,30 @@ test "the recorded bearings predict an intercept and the radio stays frozen" {
     tune(758.0)
     step(1.0)
     assert khz == old
+}
+
+test "a third observation changes the velocity and the cutter's starting point" {
+    init(5)
+    for epoch in 0..3 {
+        for i in 0..3 {
+            tune(station[i].khz)
+            step(1.0)
+        }
+        if epoch == 0 {
+            assert later()
+        }
+        if epoch == 1 {
+            assert report == 2 && !depart()
+            predict(meeting)
+            assert depart()
+        }
+    }
+    assert report == 4 && abs(vy - .006) < .0001 && oldVY < 0.0
+    assert abs(launchX - portX()) > .01
+    predict(meeting)
+    assert aligned && viable() && mark(aheadX, aheadY)
+    assert sailing && !rescued
+    assert !rewindCourse() && !order(1, 2)
+    step(8.0)
+    assert rescued
 }

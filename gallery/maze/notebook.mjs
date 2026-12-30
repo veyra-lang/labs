@@ -4,7 +4,7 @@ import { east, south } from './architecture.mjs'
 // The notebook deliberately uses remembered doors, never the unexplored
 // map. A stale wing is cross-hatched until the player sees it again.
 export function mapPage(app) {
-  const { a, get } = app
+  const { a, get, e } = app
   const g = surface(960, 1108),
     r = rng(4133),
     n = get('size')
@@ -13,11 +13,13 @@ export function mapPage(app) {
   const ink = '#282e2a',
     faint = '#ab9e7c',
     chalk = '#b23924'
+  const side = get('sideB'),
+    racing = get('budget') > 0
   const code = String(get('floorCode')).padStart(4, '0')
   rect(g, 0, 0, 960, 1108, '#e5dcc3')
   for (let i = 0; i < 27000; i++)
     rect(g, r() * 960, r() * 1108, r() * 3, 1, r() < 0.5 ? '#12090009' : '#fffced25')
-  mono(g, 'PLAN  /  LEVEL −1', 54, 53, 34, ink)
+  mono(g, side ? 'SIDE B  /  ERASE HEAD' : 'PLAN  /  LEVEL −1', 54, 53, 34, ink)
   mono(g, '№ ' + code, 903, 53, 32, ink, 'right')
   g.save()
   g.translate(56, 112)
@@ -124,6 +126,64 @@ export function mapPage(app) {
       y = (Math.floor(room / n) + 0.5) * s
     mono(g, ['I', 'II', 'III'][index], x, y, s * 0.4, '#7c3e2d', 'center')
   }
+  if (side) {
+    // Show held seams outside explored rooms without revealing their
+    // other doors. The red pencil follows the actual erased history.
+    for (let i = 0; i < n * n; i++) {
+      const x = ((i % n) + 0.5) * s,
+        y = (Math.floor(i / n) + 0.5) * s
+      if (e.burned(i)) {
+        rect(g, x - 0.43 * s, y - 0.43 * s, 0.86 * s, 0.86 * s, '#704036df')
+        for (const sign of [-1, 1])
+          line(
+            g,
+            [
+              [x - 0.24 * s, y - 0.24 * s * sign],
+              [x + 0.24 * s, y + 0.24 * s * sign],
+            ],
+            '#ffac8c',
+            Math.max(3, 0.042 * s),
+          )
+      }
+      for (const d of [0, 1]) {
+        if (!(a.held[i] & (1 << d))) continue
+        const dx = east[d] * s,
+          dy = south[d] * s
+        const ink = '#06725d'
+        line(
+          g,
+          [
+            [x, y],
+            [x + dx, y + dy],
+          ],
+          ink,
+          Math.max(5, 0.101 * s),
+        )
+        for (const t of [0, 1]) circle(g, x + t * dx, y + t * dy, 0.09 * s, '#fffada', ink, 3)
+      }
+    }
+    const booth = get('inkRoom')
+    if (booth >= 0) {
+      const x = ((booth % n) + 0.5) * s,
+        y = (Math.floor(booth / n) + 0.5) * s
+      circle(g, x, y, 0.33 * s, '#77452e')
+      mono(g, 'M', x, y, s * 0.41, '#ffe9b8', 'center')
+    }
+    const gold = get('gold')
+    if (racing && gold >= 0 && get('goldAt') < 0 && !e.burned(gold)) {
+      const x = ((gold % n) + 0.5) * s,
+        y = (Math.floor(gold / n) + 0.5) * s
+      circle(g, x, y, s * 0.269, '#f8cb4c', '#513910', 3)
+      mono(g, '★', x, y, s * 0.36, '#543400', 'center')
+    }
+    if (e.canRewind()) {
+      const fork = a['frames.room'][get('forkAt')]
+      const x = ((fork % n) + 0.5) * s,
+        y = (Math.floor(fork / n) + 0.5) * s
+      circle(g, x, y, 0.33 * s, null, '#0e755f', 4)
+      mono(g, '«', x, y, 0.45 * s, '#004731', 'center')
+    }
+  }
   const i = get('here')
   g.translate(((i % n) + 0.5) * s, (Math.floor(i / n) + 0.5) * s)
   g.rotate(get('facing') * Math.PI * 0.5)
@@ -142,6 +202,17 @@ export function mapPage(app) {
   )
   g.restore()
   mono(g, '▲ You    ▥ Lift    ① Chalk', 56, 1010, 31, ink)
-  mono(g, 'Hatching marks old passages', 56, 1063, 29, '#67583d')
+  mono(
+    g,
+    racing
+      ? '✕ Erased   « Rewind   ★ Master   ━ Held'
+      : side
+        ? 'Green lines mark held doors'
+        : 'Hatching marks old passages',
+    56,
+    1063,
+    racing ? 27 : 29,
+    '#67583d',
+  )
   return g.canvas
 }

@@ -100,6 +100,10 @@ export function machine(bytes) {
     return !!e.packetIn(id, data.length)
   }
   function start(o, arena) {
+    if (o.boss === 1 && o.mode === 5) {
+      if (!e.beginBottler(o.level, o.seconds, o.seed)) throw Error('Bottler initialization failed')
+      return
+    }
     if (o.map >= 4) loadArena(e, a, arena[o.map] ?? arena)
     if (!e.begin(o.map, o.mode, o.level, o.count, o.seconds, o.seed))
       throw Error('Map initialization failed')
@@ -131,16 +135,18 @@ export function loadArena(e, a, arena) {
 
 export async function allArenas(readArena) {
   const [a, b] = await Promise.all([readArena(4), readArena(5)])
-  return { 4: a, 5: b, identity: a.identity + '-' + b.identity }
+  return { 4: a, 5: b, identity: a.identity + '-' + b.identity + '-tap1' }
 }
 export function options(input = {}, maxMap = 5) {
   const int = (k, min, max, d) =>
     Number.isInteger(input[k]) ? Math.min(max, Math.max(min, input[k])) : d
+  const boss = input.mode === 5 && input.boss === 1
   return {
-    map: int('map', 0, maxMap, 0),
+    ...(boss ? { boss: 1 } : {}),
+    map: boss ? 0 : int('map', 0, maxMap, 0),
     mode: int('mode', 0, 7, 0),
     level: int('level', 0, 2, 0),
-    count: int('count', 2, 12, 6),
+    count: boss ? 2 : int('count', 2, 12, 6),
     seconds: int('seconds', 60, 480, 150),
     seed: int('seed', 1, 2147483640, 713),
   }

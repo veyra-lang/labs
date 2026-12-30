@@ -54,6 +54,19 @@ pub fn settle(i: int) -> int {
         return 0
     }
     receipts = 1
+    if bottler() {
+        // Bonus records never replace the five-wave score. A player must
+        // have worked a tap or struck the valve to earn the local reward.
+        if won(i) && (player[i].bonus > 0 || player[i].damage > 0) {
+            reward = 32
+            progress[0] += reward
+            progress[19] += 1
+            if progress[20] == 0 || sealTime() < progress[20] {
+                progress[20] = sealTime()
+            }
+        }
+        return reward
+    }
     progress[1] += 1
     progress[2] += int(won(i))
     progress[3] += player[i].pops

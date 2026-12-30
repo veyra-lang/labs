@@ -1,0 +1,1099 @@
+// Echo chambers X to XV. This gallery extension shares the grid, move
+// history, completion masks and playback clock with the first nine rooms.
+// Studio uses the original puzzle program on its own.
+field tone[49] { letter: int, held: int, flashed: int }
+
+// A chord has one voice for every primary colour in each pane. A violet
+// pane needs two independent arrivals, even if they land on the same cell.
+field voice[5] {
+    pane: int,
+    hue: int,
+    time: int
+}
+
+// An engraved pair uses one gear. The two mirrors turn together.
+// A positive strike is an absolute target, not a relative phase offset.
+state folio = 0
+state strike = 0
+buffer twin: int[49]
+buffer crest: int[49]
+state branched = false
+state voices = 0
+state examining = false
+
+// A split gives the straight branch a free pass. The turning branch spends
+// one beat on its reflection. A dial holds only the light that crosses it.
+// Forked chambers prohibit lost or duplicated rays, including loops. One
+// departure per directed edge bounds even an incorrectly wired network.
+fn launch(cell: int, d: int, hue: int, time: int) {
+    let edge = cell * 4 + d
+    if departure[edge] >= 0 {
+        ready = false
+        return
+    }
+    departure[edge] = time
+    offer(cell, d, hue)
+}
+
+fn land(cell: int, hue: int, time: int) {
+    for i in 0..voices {
+        if voice[i].pane == cell && voice[i].hue == hue && voice[i].time < 0 {
+            voice[i].time = time
+            earliest = min(earliest, time)
+            latest = max(latest, time)
+            return
+        }
+    }
+    ready = false
+}
+
+fn chime() {
+    head = 0
+    tail = 0
+    locked = 0
+    complete = false
+    beat = 0.0
+    mismatch = false
+    earliest = 1000
+    latest = 0
+    ready = true
+    for i in 0..196 {
+        departure[i] = -1
+        light[i] = 0
+    }
+    for i in 0..voices {
+        voice[i].time = -1
+    }
+    each p in tile {
+        p.received = 0
+        tone[p.index].held = -1
+        tone[p.index].flashed = 0
+        if p.kind == 3 {
+            launch(p.index, p.way, p.target, 0)
+        }
+    }
+    while head < tail {
+        let q = queue[head]
+        head += 1
+        let d = (q >> 3) & 3
+        let cell = q >> 5
+        let hue = q & 7
+        let at = departure[q >> 3] + 1
+        let x = cell % 7 + (d == 0 ? 1 : d == 2 ? -1 : 0)
+        let y = cell / 7 + (d == 1 ? 1 : d == 3 ? -1 : 0)
+        if x < 0 || x >= 7 || y < 0 || y >= 7 {
+            ready = false
+            continue
+        }
+        let k = x + 7 * y
+        tile[k].received |= hue
+        let kind = tile[k].kind
+        if kind == 4 {
+            land(k, hue, at)
+        }
+        if kind == 3 {
+            ready = false
+        }
+        if kind == 0 || kind == 2 {
+            launch(k, d, hue, at)
+        }
+        if kind == 1 || kind == 2 {
+            launch(k, d ^ (tile[k].way == 1 ? 3 : 1), hue, at + 1)
+        }
+        if kind == 5 {
+            tone[k].held = at
+            launch(k, d, hue, at + tile[k].delay)
+        }
+    }
+    for i in 0..voices {
+        if voice[i].time < 0 {
+            ready = false
+        }
+    }
+    each p in tile {
+        if p.kind == 4 && p.target == p.received {
+            locked += 1
+        }
+    }
+    ready = ready && locked == required
+    aligned = ready && earliest == latest && (strike == 0 || latest == strike)
+}
+
+pub fn sendLight() -> bool {
+    if examining {
+        examining = false
+        return true
+    }
+    if !fire() {
+        return false
+    }
+    flashPanes()
+    return true
+}
+
+fn flashPanes() {
+    for i in 0..voices {
+        tone[voice[i].pane].flashed = 0
+    }
+    for i in 0..voices {
+        if int(beat) == voice[i].time {
+            tone[voice[i].pane].flashed |= voice[i].hue
+        }
+    }
+}
+
+pub fn advanceLight(dt: real) {
+    if firing && !examining {
+        step(dt)
+        flashPanes()
+    }
+}
+
+// Use the same finish condition as continuous play. A paused beam cannot
+// charge two moves, advance in the background or be steered after launch.
+pub fn nextBeat() -> bool {
+    if !branched || !ready || complete {
+        return false
+    }
+    if !firing {
+        fire()
+    }
+    beat = floor(beat)
+    step(1.0 / 4.5)
+    flashPanes()
+    examining = firing
+    return true
+}
+
+pub fn stopLight() {
+    if branched && firing {
+        firing = false
+        examining = false
+        beat = 0.0
+        flashPanes()
+    }
+}
+
+fn pane(x: int, y: int, c: int) {
+    window(x, y, c)
+    let k = x + 7 * y
+    tone[k].letter = required
+    for bit in 0..3 {
+        let hue = 1 << bit
+        if (hue & c) != 0 {
+            voice[voices].pane = k
+            voice[voices].hue = hue
+            voices += 1
+        }
+    }
+}
+
+fn dial(x: int, y: int, delay: int) {
+    let k = x + 7 * y
+    tile[k].kind = 5
+    tile[k].goal = delay
+    perfect += delay
+    cursor = k
+}
+
+pub fn enterRoom(n: int) {
+    folio = 0
+    strike = 0
+    branched = n >= 9
+    voices = 0
+    examining = false
+    if !branched {
+        init(n)
+        return
+    }
+    stage = min(n, 14)
+    timed = true
+    firing = false
+    retained = 0
+    moves = 0
+    help = 0
+    perfect = 0
+    required = 0
+    each p in tile {
+        p.kind = 0
+        p.way = 0
+        p.target = 0
+        p.goal = 0
+        p.delay = 0
+        tone[p.index].letter = 0
+    }
+    if stage == 9 {
+        // Echo. The reflected copy arrives one beat early.
+        source(0, 3, 0, 1)
+        pane(6, 3, 1)
+        pane(2, 5, 1)
+        glass(2, 3, 0, true, 0)
+        dial(4, 3, 0)
+        dial(2, 4, 1)
+    }
+    if stage == 10 {
+        // A longer route with a second reflection on both branches.
+        source(0, 5, 0, 2)
+        pane(0, 1, 2)
+        pane(4, 3, 2)
+        glass(2, 5, 1, true, 0)
+        dial(2, 3, 0)
+        dial(4, 4, 3)
+        glass(2, 1, 0)
+        glass(4, 5, 1)
+    }
+    if stage == 11 {
+        // Split a copy again. The middle pane sets the tempo.
+        source(0, 3, 0, 4)
+        pane(2, 0, 4)
+        pane(4, 6, 4)
+        pane(6, 3, 4)
+        dial(2, 2, 2)
+        dial(4, 4, 0)
+        dial(5, 3, 2)
+        glass(2, 3, 1, true)
+        glass(4, 3, 0, true)
+    }
+    if stage == 12 {
+        // Two primary colours reunite in the violet pane.
+        source(0, 1, 0, 1)
+        source(6, 5, 2, 4)
+        pane(2, 3, 5)
+        pane(5, 3, 1)
+        pane(4, 3, 4)
+        dial(2, 2, 3)
+        dial(5, 2, 0)
+        dial(4, 4, 3)
+        dial(2, 4, 1)
+        glass(2, 1, 0, true)
+        glass(5, 1, 0)
+        glass(4, 5, 0, true)
+        glass(2, 5, 0)
+    }
+    if stage == 13 {
+        // A shared delay before the second fork saves a turn.
+        source(0, 3, 0, 2)
+        pane(0, 0, 2)
+        pane(4, 6, 2)
+        pane(6, 3, 2)
+        dial(2, 2, 0)
+        dial(3, 3, 1)
+        dial(4, 4, 0)
+        dial(5, 3, 2)
+        glass(2, 3, 1, true)
+        glass(2, 0, 0)
+        glass(4, 3, 0, true)
+    }
+    if stage == 14 {
+        // Five arrivals. Mix three at the central pane and light both flanks.
+        source(0, 1, 0, 1)
+        source(6, 5, 2, 4)
+        source(0, 2, 1, 2)
+        pane(3, 3, 7)
+        pane(5, 4, 1)
+        pane(1, 4, 4)
+        dial(3, 2, 3)
+        dial(4, 1, 0)
+        dial(3, 4, 3)
+        dial(2, 5, 2)
+        dial(2, 3, 4)
+        glass(3, 1, 0, true)
+        glass(5, 1, 0)
+        glass(3, 5, 0, true)
+        glass(1, 5, 0)
+        glass(0, 3, 0)
+    }
+    chime()
+}
+
+fn echoTile(i: int) -> bool {
+    return i >= 0 && i < 49 && (tile[i].kind == 1 ||
+            tile[i].kind == 2 || tile[i].kind == 5)
+}
+
+fn changeEcho(k: int, back: bool) {
+    cursor = k
+    if tile[k].kind == 5 {
+        tile[k].delay = (tile[k].delay + (back ? 5 : 1)) % 6
+    } else {
+        tile[k].way ^= 1
+        if folio > 0 && twin[k] >= 0 {
+            tile[twin[k]].way ^= 1
+        }
+    }
+    chime()
+}
+
+pub fn turnTile(k: int) -> bool {
+    if !branched {
+        return turn(k)
+    }
+    guard !firing && echoTile(k) else {
+        return false
+    }
+    history[moves % 256] = k
+    moves += 1
+    retained = min(retained + 1, 256)
+    changeEcho(k, false)
+    return true
+}
+
+pub fn undoTile() {
+    if !branched {
+        undo()
+        return
+    }
+    if retained <= 0 || firing {
+        return
+    }
+    moves -= 1
+    retained -= 1
+    changeEcho(history[moves % 256], true)
+}
+
+pub fn clue() -> int {
+    if !branched {
+        return hint()
+    }
+    if firing {
+        return -1
+    }
+    // Establish the optical route before giving a clue about timing.
+    for pass in 0..2 {
+        each p in tile {
+            let rotate = (p.kind == 1 || p.kind == 2) && p.way != p.goal
+            let hold = p.kind == 5 && p.delay != p.goal
+            if pass == 0 ? rotate : hold {
+                cursor = p.index
+                help += 1
+                return cursor
+            }
+        }
+    }
+    return -1
+}
+
+pub fn cycleTile(direction: int) {
+    if !branched {
+        select(direction)
+        return
+    }
+    repeat 49 {
+        cursor = (cursor + (direction < 0 ? 48 : 1)) % 49
+        if echoTile(cursor) {
+            break
+        }
+    }
+}
+
+test "one colour can arrive on two independent clocks" {
+    enterRoom(9)
+    assert ready && !aligned
+    assert voice[0].time == 6 && voice[1].time == 5
+    assert turnTile(30)
+    assert aligned && voice[0].time == 6 && voice[1].time == 6
+    repeat 6 {
+        assert nextBeat()
+    }
+    assert complete
+}
+
+test "a delay above a fork affects both children and no other beam" {
+    enterRoom(13)
+    assert turnTile(23) && turnTile(2) && turnTile(25)
+    assert ready && !aligned
+    assert turnTile(24)
+    assert voice[0].time == 9 && voice[1].time == 9 && voice[2].time == 7
+    assert turnTile(26) && turnTile(26)
+    assert aligned && sendLight()
+    advanceLight(2.1)
+    assert complete && moves == perfect
+}
+
+// Fifty chamber plans. Light is traced at every edit. Only a completed
+// traversal of the visible network can light its seal.
+fn couple(a: int, b: int, symbol: int) {
+    twin[a] = b
+    twin[b] = a
+    crest[a] = symbol
+    crest[b] = symbol
+    if tile[a].way != tile[a].goal {
+        perfect -= 1
+    }
+}
+
+pub fn openFolio(n: int) -> bool {
+    if n < 1 || n > 50 {
+        return false
+    }
+    folio = n
+    strike = 0
+    // The traditional pane bitset is private to the Classic instance.
+    // The separate campaign journal is committed on a successful pulse.
+    stage = 0
+    cleared = 0
+    mastered = 0
+    voices = 0
+    examining = false
+    branched = true
+    timed = true
+    firing = false
+    retained = 0
+    moves = 0
+    help = 0
+    perfect = 0
+    required = 0
+    each p in tile {
+        p.kind = 0
+        p.way = 0
+        p.target = 0
+        p.goal = 0
+        p.delay = 0
+        tone[p.index].letter = 0
+        twin[p.index] = -1
+        crest[p.index] = 0
+    }
+    if n == 1 {
+        source(0, 2, 0, 2)
+        glass(1, 2, 0, false, 1)
+        pane(1, 5, 2)
+    }
+    if n == 2 {
+        source(0, 5, 0, 1)
+        glass(3, 5, 1, false, 1)
+        glass(3, 2, 1, false, 1)
+        pane(6, 2, 1)
+    }
+    if n == 3 {
+        source(0, 4, 0, 4)
+        glass(5, 4, 1, false, 1)
+        glass(5, 3, 1, false, 1)
+        pane(6, 3, 4)
+    }
+    if n == 4 {
+        source(0, 2, 0, 2)
+        glass(4, 2, 0, false, 1)
+        glass(4, 6, 0, false, 1)
+        glass(6, 6, 1, false, 1)
+        pane(6, 3, 2)
+    }
+    if n == 5 {
+        source(0, 3, 0, 1)
+        glass(1, 3, 0, false, 1)
+        glass(1, 6, 1, false, 1)
+        glass(0, 6, 0, false, 1)
+        pane(0, 5, 1)
+    }
+    if n == 6 {
+        source(0, 5, 0, 1)
+        glass(4, 5, 1, false, 1)
+        glass(4, 3, 1, false, 1)
+        glass(5, 3, 1, false, 1)
+        glass(5, 2, 1, false, 1)
+        pane(6, 2, 1)
+    }
+    if n == 7 {
+        source(0, 2, 0, 4)
+        glass(2, 2, 1, false, 1)
+        glass(2, 0, 0, false, 1)
+        glass(1, 0, 1, false, 1)
+        glass(1, 1, 1, false, 1)
+        pane(0, 1, 4)
+    }
+    if n == 8 {
+        source(0, 4, 0, 4)
+        glass(2, 4, 0, false, 1)
+        glass(2, 5, 0, false, 1)
+        glass(6, 5, 1, false, 0)
+        glass(6, 2, 0, false, 1)
+        glass(3, 2, 0, false, 0)
+        pane(3, 1, 4)
+    }
+    if n == 9 {
+        source(0, 3, 0, 2)
+        glass(1, 3, 1, false, 1)
+        glass(1, 1, 1, false, 1)
+        glass(6, 1, 0, false, 1)
+        glass(6, 3, 1, false, 1)
+        glass(2, 3, 0, false, 1)
+        pane(2, 2, 2)
+    }
+    if n == 10 {
+        source(0, 1, 0, 2)
+        glass(4, 1, 1, false, 1)
+        glass(4, 0, 1, false, 1)
+        glass(5, 0, 0, false, 1)
+        glass(5, 5, 1, false, 0)
+        glass(2, 5, 0, false, 0)
+        glass(2, 4, 1, false, 1)
+        pane(3, 4, 2)
+    }
+    if n == 11 {
+        pane(3, 2, 6)
+        source(3, 4, 3, 2)
+        glass(4, 2, 1, false, 1)
+        source(4, 1, 1, 4)
+        dial(3, 3, 1)
+    }
+    if n == 12 {
+        pane(2, 1, 3)
+        glass(4, 1, 1, false, 1)
+        source(4, 0, 1, 2)
+        glass(2, 5, 1, false, 1)
+        source(0, 5, 0, 1)
+        dial(3, 1, 3)
+        dial(2, 4, 0)
+    }
+    if n == 13 {
+        pane(4, 3, 3)
+        glass(5, 3, 1, false, 1)
+        glass(5, 2, 1, false, 1)
+        source(6, 2, 2, 1)
+        source(4, 1, 1, 2)
+        dial(4, 2, 3)
+    }
+    if n == 14 {
+        pane(2, 4, 5)
+        source(6, 4, 2, 4)
+        glass(1, 4, 0, false, 0)
+        glass(1, 1, 0, false, 1)
+        source(0, 1, 0, 1)
+        dial(4, 4, 3)
+        dial(1, 2, 0)
+    }
+    if n == 15 {
+        pane(1, 5, 3)
+        glass(0, 5, 0, false, 1)
+        source(0, 1, 1, 1)
+        glass(2, 5, 0, false, 1)
+        glass(2, 6, 0, false, 0)
+        source(5, 6, 2, 2)
+        dial(0, 3, 1)
+        dial(3, 6, 0)
+    }
+    if n == 16 {
+        pane(4, 1, 6)
+        glass(4, 4, 1, false, 1)
+        glass(3, 4, 1, false, 1)
+        source(3, 5, 3, 2)
+        glass(6, 1, 1, false, 1)
+        glass(6, 0, 0, false, 1)
+        source(5, 0, 0, 4)
+        dial(4, 3, 0)
+        dial(5, 1, 1)
+    }
+    if n == 17 {
+        pane(5, 4, 5)
+        glass(5, 5, 1, false, 0)
+        source(1, 5, 0, 4)
+        glass(6, 4, 1, false, 1)
+        glass(6, 2, 0, false, 1)
+        glass(4, 2, 1, false, 1)
+        source(4, 4, 3, 1)
+        dial(4, 5, 4)
+    }
+    if n == 18 {
+        pane(3, 5, 3)
+        glass(1, 5, 1, false, 0)
+        glass(1, 6, 1, false, 0)
+        glass(0, 6, 0, false, 1)
+        source(0, 5, 1, 1)
+        glass(3, 1, 0, false, 1)
+        glass(1, 1, 0, false, 0)
+        source(1, 0, 1, 2)
+        dial(2, 5, 1)
+        dial(3, 2, 0)
+    }
+    if n == 19 {
+        pane(3, 1, 7)
+        glass(3, 6, 0, false, 0)
+        source(5, 6, 2, 1)
+        glass(3, 0, 1, false, 0)
+        source(5, 0, 2, 4)
+        glass(0, 1, 1, false, 1)
+        source(0, 4, 3, 2)
+        dial(4, 6, 0)
+        dial(4, 0, 4)
+        dial(2, 1, 1)
+    }
+    if n == 20 {
+        pane(1, 2, 7)
+        glass(2, 2, 1, false, 0)
+        source(2, 0, 1, 1)
+        glass(0, 2, 1, false, 1)
+        glass(0, 6, 0, false, 0)
+        source(2, 6, 2, 4)
+        glass(1, 5, 0, false, 1)
+        source(6, 5, 2, 2)
+        dial(2, 1, 5)
+        dial(0, 3, 0)
+    }
+    if n == 21 {
+        glass(3, 3, 0, true, 1)
+        source(1, 3, 0, 1)
+        pane(5, 3, 1)
+        pane(3, 6, 1)
+        dial(4, 3, 2)
+    }
+    if n == 22 {
+        glass(1, 1, 0, true, 1)
+        source(0, 1, 0, 4)
+        pane(6, 1, 4)
+        glass(1, 6, 1, false, 1)
+        pane(0, 6, 4)
+        dial(2, 1, 3)
+        dial(1, 5, 0)
+    }
+    if n == 23 {
+        glass(2, 3, 1, true, 1)
+        source(2, 5, 3, 1)
+        glass(2, 1, 0, false, 1)
+        pane(0, 1, 1)
+        pane(5, 3, 1)
+        dial(3, 3, 1)
+    }
+    if n == 24 {
+        glass(2, 4, 1, true, 1)
+        source(5, 4, 2, 1)
+        glass(1, 4, 1, false, 1)
+        pane(1, 6, 1)
+        glass(2, 6, 0, false, 1)
+        pane(6, 6, 1)
+        dial(1, 5, 4)
+        dial(5, 6, 0)
+    }
+    if n == 25 {
+        glass(2, 5, 1, true, 1)
+        glass(2, 6, 1, false, 1)
+        source(1, 6, 0, 1)
+        glass(2, 0, 0, false, 1)
+        pane(1, 0, 1)
+        glass(6, 5, 1, false, 1)
+        pane(6, 0, 1)
+        dial(2, 2, 4)
+    }
+    if n == 26 {
+        glass(4, 1, 0, true, 1)
+        glass(4, 2, 0, false, 1)
+        source(6, 2, 2, 4)
+        glass(4, 0, 1, false, 1)
+        glass(6, 0, 0, false, 1)
+        pane(6, 1, 4)
+        glass(3, 1, 1, false, 0)
+        pane(3, 6, 4)
+        dial(5, 0, 2)
+        dial(3, 3, 0)
+    }
+    if n == 27 {
+        glass(3, 1, 0, true, 1)
+        source(3, 0, 1, 1)
+        glass(3, 3, 0, true, 1)
+        pane(3, 6, 1)
+        glass(5, 3, 0, false, 1)
+        pane(5, 4, 1)
+        glass(5, 1, 1, false, 1)
+        pane(5, 0, 1)
+        dial(3, 4, 2)
+        dial(4, 1, 2)
+    }
+    if n == 28 {
+        glass(2, 3, 1, true, 1)
+        glass(2, 6, 0, false, 1)
+        source(5, 6, 2, 1)
+        glass(2, 2, 0, true, 1)
+        glass(2, 0, 0, false, 1)
+        pane(0, 0, 1)
+        glass(0, 2, 0, false, 1)
+        pane(0, 1, 1)
+        glass(4, 3, 1, false, 1)
+        glass(4, 0, 0, false, 1)
+        pane(3, 0, 1)
+        dial(1, 0, 3)
+        dial(1, 2, 3)
+    }
+    if n == 29 {
+        glass(3, 2, 1, true, 1)
+        source(4, 2, 2, 2)
+        glass(2, 2, 0, true, 1)
+        pane(0, 2, 2)
+        glass(2, 0, 0, false, 1)
+        glass(1, 0, 1, false, 1)
+        pane(1, 1, 2)
+        glass(3, 6, 1, false, 1)
+        pane(2, 6, 2)
+        dial(1, 2, 5)
+        dial(2, 1, 0)
+        dial(3, 3, 1)
+    }
+    if n == 30 {
+        glass(3, 4, 0, true, 1)
+        glass(0, 4, 1, false, 1)
+        source(0, 5, 3, 1)
+        glass(5, 4, 1, true, 1)
+        glass(6, 4, 1, false, 1)
+        pane(6, 2, 1)
+        glass(5, 0, 1, false, 1)
+        pane(6, 0, 1)
+        glass(3, 5, 0, false, 1)
+        pane(6, 5, 1)
+        dial(6, 3, 3)
+        dial(5, 2, 0)
+        dial(4, 5, 3)
+    }
+    if n == 31 {
+        pane(4, 4, 5)
+        glass(2, 4, 1, true, 1)
+        source(2, 5, 3, 4)
+        glass(2, 0, 1, false, 1)
+        pane(4, 0, 4)
+        glass(4, 6, 0, true, 0)
+        source(5, 6, 2, 1)
+        pane(0, 6, 1)
+        dial(3, 4, 4)
+        dial(3, 0, 0)
+        dial(4, 5, 4)
+        dial(1, 6, 3)
+    }
+    if n == 32 {
+        pane(3, 5, 6)
+        glass(0, 5, 1, true, 1)
+        source(0, 6, 3, 2)
+        pane(0, 0, 2)
+        glass(3, 1, 1, true, 1)
+        source(5, 1, 2, 4)
+        pane(1, 1, 4)
+        dial(2, 5, 2)
+        dial(0, 3, 1)
+        dial(3, 2, 0)
+        dial(2, 1, 3)
+    }
+    if n == 33 {
+        pane(4, 4, 5)
+        glass(0, 4, 0, true, 0)
+        source(0, 2, 1, 4)
+        glass(0, 6, 0, false, 1)
+        pane(1, 6, 4)
+        glass(4, 6, 1, true, 1)
+        source(2, 6, 0, 1)
+        pane(6, 6, 1)
+        dial(1, 4, 0)
+        dial(0, 5, 1)
+        dial(4, 5, 2)
+        dial(5, 6, 3)
+    }
+    if n == 34 {
+        pane(4, 5, 5)
+        glass(6, 5, 0, true, 1)
+        source(6, 6, 3, 4)
+        glass(6, 3, 0, false, 1)
+        pane(4, 3, 4)
+        glass(1, 5, 1, true, 1)
+        source(1, 6, 3, 1)
+        pane(1, 2, 1)
+        dial(5, 5, 2)
+        dial(6, 4, 0)
+        dial(2, 5, 1)
+        dial(1, 4, 2)
+        couple(27, 36, 1)
+    }
+    if n == 35 {
+        pane(5, 2, 5)
+        glass(5, 6, 0, true, 1)
+        source(6, 6, 2, 4)
+        glass(1, 6, 0, false, 1)
+        pane(1, 3, 4)
+        glass(2, 2, 0, true, 1)
+        source(2, 0, 1, 1)
+        glass(2, 3, 0, false, 1)
+        pane(4, 3, 1)
+        dial(5, 4, 3)
+        dial(1, 5, 0)
+        dial(4, 2, 3)
+        dial(3, 3, 3)
+        couple(16, 23, 1)
+    }
+    if n == 36 {
+        strike = 8
+        pane(4, 4, 6)
+        glass(4, 1, 0, true, 1)
+        source(0, 1, 0, 4)
+        glass(6, 1, 1, false, 1)
+        pane(6, 0, 4)
+        glass(2, 4, 1, true, 1)
+        source(2, 5, 3, 2)
+        pane(2, 2, 2)
+        dial(4, 2, 0)
+        dial(5, 1, 0)
+        dial(3, 4, 4)
+        dial(2, 3, 5)
+        couple(13, 30, 1)
+    }
+    if n == 37 {
+        strike = 10
+        pane(3, 2, 5)
+        glass(3, 4, 1, true, 1)
+        glass(0, 4, 1, false, 1)
+        source(0, 6, 3, 4)
+        glass(4, 4, 0, false, 0)
+        pane(4, 6, 4)
+        glass(5, 2, 1, true, 1)
+        source(5, 0, 1, 1)
+        pane(5, 5, 1)
+        dial(3, 3, 1)
+        dial(4, 5, 0)
+        dial(4, 2, 5)
+        dial(5, 3, 5)
+        couple(31, 19, 1)
+    }
+    if n == 38 {
+        strike = 10
+        pane(5, 3, 6)
+        glass(5, 0, 1, true, 1)
+        source(6, 0, 2, 4)
+        glass(0, 0, 1, false, 0)
+        pane(0, 3, 4)
+        glass(2, 3, 0, true, 1)
+        glass(2, 2, 0, false, 1)
+        source(1, 2, 0, 2)
+        glass(2, 5, 1, false, 1)
+        pane(1, 5, 2)
+        dial(5, 2, 5)
+        dial(3, 0, 0)
+        dial(4, 3, 3)
+        dial(2, 4, 3)
+        couple(23, 5, 1)
+    }
+    if n == 39 {
+        strike = 8
+        pane(3, 5, 3)
+        glass(6, 5, 0, true, 1)
+        source(6, 6, 3, 1)
+        glass(6, 3, 0, false, 1)
+        pane(4, 3, 1)
+        glass(1, 5, 1, true, 1)
+        source(1, 6, 3, 2)
+        glass(1, 0, 0, false, 0)
+        pane(0, 0, 2)
+        dial(5, 5, 3)
+        dial(5, 3, 2)
+        dial(2, 5, 4)
+        dial(1, 1, 0)
+        couple(36, 41, 1)
+    }
+    if n == 40 {
+        strike = 13
+        pane(2, 2, 5)
+        glass(4, 2, 0, true, 1)
+        glass(4, 6, 1, false, 0)
+        source(1, 6, 0, 4)
+        glass(4, 1, 1, false, 1)
+        pane(6, 1, 4)
+        glass(0, 2, 1, true, 1)
+        glass(0, 4, 0, false, 0)
+        source(3, 4, 2, 1)
+        glass(0, 0, 1, false, 0)
+        pane(2, 0, 1)
+        dial(3, 2, 2)
+        dial(5, 1, 1)
+        dial(1, 2, 4)
+        dial(1, 0, 2)
+        couple(11, 18, 1)
+    }
+    if n == 41 {
+        strike = 8
+        pane(5, 4, 3)
+        glass(5, 6, 0, true, 1)
+        glass(6, 6, 1, false, 1)
+        source(6, 3, 1, 1)
+        pane(3, 6, 1)
+        glass(0, 4, 1, true, 1)
+        source(0, 5, 3, 2)
+        pane(0, 2, 2)
+        dial(5, 5, 0)
+        dial(4, 6, 1)
+        dial(1, 4, 1)
+        dial(0, 3, 5)
+        couple(28, 47, 1)
+    }
+    if n == 42 {
+        strike = 10
+        pane(1, 1, 3)
+        glass(1, 5, 1, true, 1)
+        source(0, 5, 0, 2)
+        glass(3, 5, 1, false, 1)
+        pane(3, 2, 2)
+        glass(4, 1, 0, true, 1)
+        source(4, 6, 3, 1)
+        glass(4, 0, 1, false, 0)
+        pane(6, 0, 1)
+        dial(1, 2, 4)
+        dial(3, 4, 3)
+        dial(3, 1, 1)
+        dial(5, 0, 1)
+        couple(11, 36, 1)
+    }
+    if n == 43 {
+        strike = 9
+        pane(2, 4, 3)
+        glass(0, 4, 1, true, 1)
+        source(0, 6, 3, 1)
+        glass(0, 1, 1, false, 1)
+        pane(3, 1, 1)
+        glass(6, 4, 0, true, 1)
+        source(6, 5, 3, 2)
+        pane(6, 0, 2)
+        dial(1, 4, 4)
+        dial(2, 1, 0)
+        dial(5, 4, 3)
+        dial(6, 3, 4)
+        couple(7, 28, 1)
+    }
+    if n == 44 {
+        strike = 10
+        pane(1, 4, 7)
+        glass(1, 0, 0, true, 1)
+        glass(0, 0, 1, false, 1)
+        source(0, 3, 3, 1)
+        pane(6, 0, 1)
+        glass(1, 6, 0, true, 1)
+        source(3, 6, 2, 2)
+        glass(0, 6, 0, false, 1)
+        pane(0, 4, 2)
+        glass(4, 4, 1, false, 1)
+        source(4, 1, 1, 4)
+        dial(1, 3, 0)
+        dial(2, 0, 0)
+        dial(1, 5, 5)
+        dial(0, 5, 4)
+        dial(3, 4, 3)
+        couple(0, 42, 1)
+    }
+    if n == 45 {
+        strike = 6
+        pane(2, 4, 7)
+        glass(0, 4, 1, true, 1)
+        source(0, 6, 3, 4)
+        pane(0, 2, 4)
+        glass(2, 2, 0, true, 1)
+        glass(1, 2, 0, false, 1)
+        source(1, 1, 1, 2)
+        pane(4, 2, 2)
+        glass(4, 4, 0, false, 1)
+        source(4, 6, 3, 1)
+        dial(1, 4, 1)
+        dial(0, 3, 2)
+        dial(2, 3, 0)
+        dial(3, 2, 1)
+        dial(4, 5, 1)
+        couple(16, 15, 1)
+    }
+    if n == 46 {
+        strike = 9
+        pane(5, 2, 7)
+        glass(5, 5, 0, true, 1)
+        glass(6, 5, 0, false, 1)
+        source(6, 6, 3, 2)
+        pane(0, 5, 2)
+        glass(3, 2, 0, true, 1)
+        glass(3, 0, 0, false, 1)
+        source(2, 0, 0, 4)
+        glass(3, 4, 0, false, 1)
+        pane(4, 4, 4)
+        glass(5, 0, 0, false, 1)
+        source(4, 0, 0, 1)
+        dial(5, 3, 2)
+        dial(4, 5, 1)
+        dial(4, 2, 2)
+        dial(3, 3, 1)
+        dial(5, 1, 5)
+        couple(41, 31, 1)
+        couple(3, 5, 2)
+    }
+    if n == 47 {
+        strike = 9
+        pane(4, 1, 7)
+        glass(2, 1, 0, true, 1)
+        glass(2, 0, 0, false, 1)
+        source(0, 0, 0, 4)
+        glass(2, 3, 1, false, 1)
+        pane(0, 3, 4)
+        glass(6, 1, 1, true, 1)
+        source(6, 0, 1, 2)
+        pane(6, 4, 2)
+        glass(4, 5, 0, false, 1)
+        source(6, 5, 2, 1)
+        dial(3, 1, 2)
+        dial(2, 2, 0)
+        dial(5, 1, 5)
+        dial(6, 3, 5)
+        dial(4, 4, 2)
+        couple(2, 13, 1)
+        couple(39, 9, 2)
+    }
+    if n == 48 {
+        strike = 7
+        pane(2, 5, 7)
+        glass(0, 5, 1, true, 1)
+        source(0, 6, 3, 4)
+        pane(0, 1, 4)
+        glass(2, 2, 1, true, 1)
+        glass(3, 2, 0, false, 1)
+        source(3, 3, 3, 1)
+        glass(1, 2, 1, false, 0)
+        pane(1, 4, 1)
+        glass(5, 5, 0, false, 1)
+        source(5, 6, 3, 2)
+        dial(1, 5, 3)
+        dial(0, 4, 2)
+        dial(2, 3, 0)
+        dial(1, 3, 0)
+        dial(4, 5, 2)
+        couple(16, 40, 1)
+        couple(17, 35, 2)
+    }
+    if n == 49 {
+        strike = 8
+        pane(4, 4, 7)
+        glass(6, 4, 1, true, 1)
+        source(6, 0, 1, 2)
+        glass(6, 6, 1, false, 1)
+        pane(5, 6, 2)
+        glass(2, 4, 1, true, 1)
+        source(2, 6, 3, 4)
+        glass(2, 2, 1, false, 1)
+        pane(4, 2, 4)
+        glass(4, 6, 1, false, 1)
+        source(3, 6, 0, 1)
+        dial(5, 4, 1)
+        dial(6, 5, 0)
+        dial(3, 4, 3)
+        dial(3, 2, 1)
+        dial(4, 5, 4)
+        couple(48, 34, 1)
+        couple(30, 46, 2)
+    }
+    if n == 50 {
+        strike = 10
+        pane(2, 2, 7)
+        glass(2, 5, 1, true, 1)
+        glass(1, 5, 1, false, 1)
+        source(1, 6, 3, 2)
+        glass(4, 5, 0, false, 1)
+        pane(4, 6, 2)
+        glass(0, 2, 1, true, 0)
+        source(0, 5, 3, 1)
+        glass(0, 1, 1, false, 1)
+        pane(5, 1, 1)
+        glass(6, 2, 1, false, 0)
+        source(6, 0, 1, 4)
+        dial(2, 3, 3)
+        dial(3, 5, 3)
+        dial(1, 2, 4)
+        dial(2, 1, 0)
+        dial(6, 1, 3)
+        couple(39, 37, 1)
+        couple(7, 36, 2)
+    }
+    chime()
+    return true
+}

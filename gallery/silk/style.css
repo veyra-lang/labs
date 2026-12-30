@@ -167,3 +167,41 @@ body.thread {
     top: 43px;
   }
 }
+
+.thread #extra #silkRoad {
+  position: absolute;
+  top: clamp(67px, 11vh, 106px);
+  left: 4.15%;
+  pointer-events: auto;
+  background: #fff3d4ec;
+  border: 1px solid currentColor;
+  color: #07514d;
+  border-radius: 5px;
+  min-height: 39px;
+  font: 800 14px Manrope;
+  letter-spacing: 0;
+}
+.thread #extra #silkRoad[aria-pressed='true'] {
+  color: #a72917;
+}
+.thread #extra #silkRoad:disabled {
+  opacity: 0.68;
+}
+@media (max-width: 500px) {
+  .thread #extra #silkRoad {
+    top: 65px;
+    font-size: 12px;
+    padding: 0 10px;
+  }
+  .thread #extra #silkSignal {
+    font-size: 11px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .thread #extra #silkRoad {
+    top: 39px;
+    font-size: 11px;
+    min-height: 33px;
+    padding: 0 9px;
+  }
+}

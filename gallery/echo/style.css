@@ -280,3 +280,100 @@
 .echo #filmTime {
   max-width: none;
 }
+
+/* Keep the shot, playhead and cue buttons visible together while scrubbing. */
+@media (max-width: 485px) {
+  .echo #filmArchive .recordActions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-top: 7px;
+    gap: 5px;
+  }
+  .echo #filmArchive .recordActions button {
+    min-width: 0;
+    padding: 4px;
+    font-size: 11px;
+    white-space: normal;
+    line-height: 1.24;
+  }
+  .echo #filmNote {
+    margin: 8px 0;
+  }
+  .echo #filmMarks:has(#findSound:not([hidden])) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .echo #filmMarks button {
+    padding-inline: 3px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .echo #filmArchive[open] {
+    display: grid;
+    width: min(96vw, calc((100dvh - 112px) * 4.1));
+    max-width: 96vw;
+    max-height: 97dvh;
+    grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
+    grid-template-areas: 'heading select' 'image actions' 'position detail' 'head detail' 'files files';
+    gap: 3px 11px;
+    padding: 8px;
+    align-items: center;
+    font-size: 11px;
+  }
+  .echo #filmArchive h2 {
+    font-size: 21px;
+  }
+  .echo #filmArchive .recordHeading {
+    grid-area: heading;
+  }
+  .echo #filmArchive #takeSelector {
+    grid-area: select;
+    margin: 0;
+  }
+  .echo #filmArchive #cutPreview {
+    grid-area: image;
+    border-width: 3px;
+  }
+  .echo #filmArchive #filmFrame {
+    grid-area: position;
+    margin: 0;
+    font-size: 11px;
+  }
+  .echo #filmArchive #filmTime {
+    grid-area: head;
+    height: 26px;
+  }
+  .echo #filmArchive #filmMarks {
+    grid-area: actions;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .echo #filmArchive #filmNote {
+    grid-area: detail;
+    margin: 0;
+    font-size: 11px;
+  }
+  .echo #filmArchive .recordActions {
+    grid-area: files;
+    margin: 0;
+    padding: 5px 0 0;
+  }
+  .echo #filmArchive button,
+  .echo #filmArchive #takeNumber {
+    min-height: 32px;
+    font-size: 11px;
+    padding-inline: 4px;
+    min-width: 0;
+  }
+  .echo #filmArchive [data-match],
+  .echo #filmArchive [data-problem] {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  .echo #extra #filmGuide {
+    bottom: 0;
+    gap: 1px;
+    min-height: 32px;
+  }
+}

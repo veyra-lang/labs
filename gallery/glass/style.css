@@ -211,3 +211,508 @@
     font-size: 16px;
   }
 }
+
+/* The five possible arrivals share a time axis. Each bar ends at the
+   actual arrival, so early branches remain easy to spot during playback. */
+.glass .choir #arrivalTimes {
+  display: grid;
+  width: 100%;
+  gap: 7px;
+  font-size: clamp(14px, 1.45vw, 22px);
+}
+.glass .voice {
+  display: grid;
+  grid-template-columns: 2.2em minmax(0, 1fr) 1.65em;
+  gap: 5px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.glass .voice b {
+  font-weight: 500;
+  color: var(--hue);
+}
+.glass .voice strong {
+  color: #fff3da;
+  font-weight: 500;
+}
+.glass .voice.early strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: #ecc981;
+}
+.glass .voice i {
+  position: relative;
+  height: 6px;
+  background: #d3cbff30;
+  border-radius: 4px;
+}
+.glass .voice i::before,
+.glass .voice i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--hue);
+  opacity: 0.6;
+  width: calc(100% * var(--reach));
+  border-radius: inherit;
+}
+.glass .voice i::after {
+  width: calc(100% * min(var(--reach), var(--play, 0)));
+  opacity: 1;
+  background: #fff6cf;
+  box-shadow: 0 0 7px var(--hue);
+}
+.glass .choir.stacked #arrivalTimes {
+  display: flex;
+  justify-content: center;
+  font-size: clamp(13px, 3.8vw, 18px);
+  gap: 7px;
+}
+.glass .stacked .voice {
+  grid-template-columns: auto auto;
+  grid-template-areas: 'name count' 'track track';
+  gap: 4px;
+}
+.glass .stacked .voice b {
+  grid-area: name;
+}
+.glass .stacked .voice i {
+  grid-area: track;
+  height: 4px;
+}
+.glass .stacked .voice strong {
+  grid-area: count;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .glass .choir #arrivalTimes {
+    gap: 4px;
+    font-size: 13px;
+  }
+}
+
+.glass #echoGate {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-height: 36px;
+  padding: 0 11px;
+  font-size: clamp(11.5px, 1.1vw, 14px);
+  border-radius: 2px;
+  color: #ffe4a8;
+  border-color: #e7c780ad;
+  background: #10152de8;
+}
+.glass #echoGate:hover {
+  background: #283452;
+  border-color: #ffe4a8;
+}
+/* The campaign entrance stays visible beside the game title. */
+#brand:has(#changeMode) {
+  gap: 10px;
+  min-width: 0;
+}
+#changeMode {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 32px;
+  padding: 4px 11px;
+  background: var(--pass, #ffe6a5);
+  color: var(--pass-ink, #243327);
+  border-radius: 8px;
+  font: 800 12px Manrope;
+}
+@media (max-width: 620px) {
+  #brand:has(#changeMode) {
+    display: grid;
+    gap: 0;
+    line-height: 1;
+  }
+  #brand:has(#changeMode) strong {
+    font: 800 9px Manrope;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  #changeMode {
+    font-size: 10px;
+    min-height: 24px;
+    padding: 2px 6px;
+  }
+}
+@media (max-width: 380px) {
+  #brand:has(#changeMode) strong {
+    display: none;
+  }
+  #changeMode {
+    min-height: 32px;
+  }
+}
+#atlasBook {
+  max-width: min(94vw, 690px);
+  width: 100%;
+  max-height: 91dvh;
+  padding: 0;
+  border: 1px solid var(--map-edge);
+  border-radius: 22px;
+  background: var(--map-paper);
+  color: var(--map-ink);
+  box-shadow: 0 20px 70px #0006;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#atlasBook::backdrop {
+  background: #09131991;
+  backdrop-filter: blur(4px);
+}
+#atlasBook header,
+#atlasBook footer {
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 21px;
+  background: var(--map-ink);
+  color: var(--map-paper);
+}
+#atlasBook header small {
+  font:
+    500 11px Plex,
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 1.75px;
+}
+#atlasBook h2 {
+  margin: 0;
+  font:
+    700 clamp(22px, 4vw, 32px)/1.1 Title,
+    serif;
+}
+#atlasBook button {
+  min-height: 39px;
+  border: 1px solid var(--map-edge);
+  background: var(--map-paper);
+  color: var(--map-ink);
+  font: 800 13px Manrope;
+  padding: 5px 12px;
+  white-space: normal;
+  border-radius: 10px;
+}
+#atlasBook button:hover,
+#atlasBook button:focus-visible {
+  outline: 2px solid var(--map-edge);
+  outline-offset: 1px;
+}
+#atlasBook #atlasClose {
+  font-size: 22px;
+  min-width: 41px;
+  border-radius: 50%;
+}
+#atlasRegions {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  padding: 17px 18px 0;
+}
+#atlasBook #atlasRegions button {
+  font: 600 12px Plex;
+  padding: 5px 2px;
+}
+#atlasBook [aria-pressed='true'],
+#atlasBook [data-rank='next'],
+#atlasBook #atlasReturn {
+  color: var(--pass-ink);
+  background: var(--pass);
+}
+#atlasLevels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 16px 18px 18px;
+  gap: 8px;
+}
+#atlasBook #atlasLevels button {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  text-align: left;
+  gap: 8px;
+  min-height: 53px;
+}
+#atlasLevels b {
+  font:
+    700 19px Title,
+    serif;
+}
+#atlasLevels small {
+  font: 700 10px Manrope;
+  opacity: 0.8;
+}
+#atlasBook [aria-current] {
+  box-shadow: inset 0 0 0 2px var(--map-edge);
+}
+#atlasBook [data-rank='done'] small {
+  font-size: 17px;
+}
+#atlasBook footer small {
+  font-size: 11px;
+  max-width: 340px;
+}
+#atlasReturn {
+  flex: none;
+}
+@media (max-width: 570px) {
+  #atlasBook header,
+  #atlasBook footer {
+    padding: 10px 14px;
+  }
+  #atlasRegions {
+    padding: 10px 10px 0;
+    gap: 4px;
+  }
+  #atlasBook #atlasRegions button {
+    font-size: 10px;
+    min-height: 32px;
+  }
+  #atlasLevels {
+    grid-template-columns: 1fr;
+    gap: 5px;
+    padding: 10px;
+  }
+  #atlasBook #atlasLevels button {
+    min-height: 42px;
+  }
+  #atlasBook footer small {
+    font-size: 10px;
+  }
+}
+.cantor {
+  --pass: #ffd688;
+  --pass-ink: #212048;
+  --map-paper: #161a39;
+  --map-ink: #ffebc4;
+  --map-edge: #806645;
+}
+.cantor #atlasBook,
+.cantor #atlasBook button {
+  border-radius: 4px;
+}
+.cantor #atlasBook #atlasLevels button {
+  min-height: 44px;
+}
+.cantor #atlasLevels b {
+  font: 500 14px Plex;
+}
+.cantor #atlasBook #atlasLevels button[data-rank='done'] {
+  background: linear-gradient(125deg, #414576, #46214e);
+  color: #ffe7b0;
+}
+.cantor #extra #songbook {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+#songbook button {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border: 0;
+  background: none;
+  color: #fff4d8;
+  white-space: normal;
+  padding: 0;
+}
+#songbook #folioMap {
+  border-bottom: 1px solid var(--facet);
+  padding: 4px 5px 8px;
+  max-width: 100%;
+}
+#songbook #folioMap:hover {
+  background: #ffdf9290;
+}
+#songbook #folioMap span {
+  font: 500 clamp(11px, 1vw, 15px) Plex;
+  color: #f8da94;
+}
+#songbook #folioMap b {
+  font: 700 clamp(18px, 2.1vw, 30px)/1.17 Title;
+  text-wrap: balance;
+}
+#songbook #roseGlass {
+  order: -1;
+  min-width: 0;
+  width: min(78%, 240px);
+}
+#songbook #roseGlass canvas {
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid #af8d57;
+  border-radius: 50%;
+  box-shadow: 0 6px 24px #08071875;
+}
+#tileCounter {
+  font: 500 clamp(11px, 1.1vw, 16px) Plex;
+  color: #ffe1a0;
+}
+.cantor #extra #timeGuide {
+  gap: 13px;
+}
+.cantor #extra #timeGuide .voice {
+  font-size: clamp(13px, 1.35vw, 22px);
+}
+.cantor #timeHelp {
+  font: 650 clamp(12px, 1.16vw, 16px)/1.48 Manrope;
+}
+.cantor #tools {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  max-height: none;
+  overflow: visible;
+}
+.cantor #tools #pulse {
+  min-width: 125px;
+}
+.cantor #tools #pulse.action {
+  color: #151b33;
+}
+#cantorGuide {
+  background: #12172e;
+  color: #ffe8b5;
+  padding: 18px;
+  border: 1px solid #cfa15e;
+  font: 600 14px/1.53 Manrope;
+  width: min(480px, 95vw);
+  max-height: 87dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#cantorGuide::backdrop {
+  background: #0b0b1bbe;
+  backdrop-filter: blur(4px);
+}
+#cantorGuide > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#cantorGuide h2 {
+  margin: 0;
+  font: 700 26px Title;
+}
+#cantorGuide button {
+  color: inherit;
+  background: #f6faf407;
+  border: 1px solid #ca9757;
+  border-radius: 4px;
+}
+#roseLarge {
+  margin: 12px auto;
+  width: min(82%, 35dvh);
+  line-height: 0;
+}
+#roseLarge canvas {
+  width: 100%;
+  border-radius: 50%;
+}
+#saveSeal {
+  display: block;
+  margin: auto;
+}
+.cantor.pocket #extra #songbook {
+  display: grid;
+  grid-template-columns: 52px 1fr 63px;
+  gap: 2px;
+  justify-items: center;
+  justify-content: space-between;
+}
+.cantor.pocket #songbook #roseGlass {
+  width: 46px;
+}
+.cantor.pocket #folioMap {
+  min-height: 0;
+  padding: 0 0 3px;
+}
+.cantor.pocket #folioMap span {
+  font-size: 11px;
+}
+.cantor.pocket #folioMap b {
+  font-size: clamp(13px, 4.4vw, 21px);
+}
+.cantor.pocket #tileCounter {
+  font: 500 10px/1.55 Plex;
+}
+.cantor.pocket #extra #timeGuide {
+  gap: 7px;
+}
+.cantor.pocket #timeHelp {
+  font-size: 12px;
+  line-height: 1.35;
+}
+.cantor.pocket #extra #timeGuide .voice {
+  font-size: clamp(11px, 3.55vw, 18px);
+}
+.cantor.pocket #extra #timeGuide .voice strong {
+  font-size: 12px;
+}
+@media (max-height: 495px) {
+  #songbook #roseGlass {
+    width: min(65%, 36dvh);
+  }
+  .cantor #extra #songbook {
+    gap: 6px;
+  }
+  .cantor #extra #timeGuide {
+    gap: 5px;
+  }
+  .cantor #extra #timeGuide .voice {
+    font-size: 12px;
+  }
+  .cantor #extra #timeGuide #arrivalTimes {
+    gap: 4px;
+  }
+  #songbook #folioMap b {
+    font-size: 15px;
+  }
+  #songbook #folioMap span,
+  #tileCounter {
+    font-size: 10px;
+  }
+  .cantor #timeHelp {
+    font-size: 11px;
+    line-height: 1.27;
+  }
+}
+@media (max-width: 570px) {
+  .cantor #tools {
+    padding: 7px;
+    gap: 4px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.17fr 0.71fr 1.61fr;
+  }
+  .cantor #tools button,
+  .cantor #tools #pulse {
+    font-size: clamp(10px, 3vw, 13px);
+    padding: 0 2px;
+    grid-column: auto;
+    grid-row: auto;
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.13;
+  }
+}
+@media (max-width: 355px) {
+  .cantor.pocket #timeHelp {
+    font-size: 11px;
+  }
+  .cantor.pocket #extra #timeGuide .voice {
+    font-size: 11px;
+  }
+  .cantor.pocket #extra #timeGuide #arrivalTimes {
+    gap: 5px;
+  }
+}

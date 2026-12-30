@@ -1,11 +1,14 @@
 import { readArena } from '#arcade-map'
 import { machine, options, allArenas } from './runtime.mjs'
 import { renderer } from './view.mjs'
+import { roomMotion } from './motion.mjs'
 import { controls } from './controls.mjs'
 import { hud } from './hud.mjs'
 import { home, modal } from './menu.mjs'
 import { connect, roomCode } from './network.mjs'
 import { effects } from './audio.mjs'
+import { orders } from './orders.mjs'
+import { orderBook, ringTick } from './order-book.mjs'
 const $ = id => document.getElementById(id)
 const root = $('ui'),
   overlay = $('overlay'),
@@ -37,6 +40,8 @@ async function main() {
   const o = {
     controlsVersion: 2,
     mode: number('mode', 0, 7, 0),
+    // A previous bonus selection must not override a shared arena or mode.
+    boss: qp.has('mode') || qp.has('map') ? +(qp.get('boss') === '1') : number('boss', 0, 1, 0),
     map: number('map', 0, 6, 0),
     skin: number('skin', 0, 9, 0),
     gun: number('gun', 0, 5, 0),
@@ -52,6 +57,7 @@ async function main() {
     steady: saved.steady !== false,
     transport: (qp.get('kind') ?? saved.transport) === 'lan' ? 'lan' : 'tabs',
   }
+  if (o.boss) o.mode = 5
   const bytes = Uint8Array.from(atob(__RIOT__), c => c.charCodeAt(0)),
     program = new WebAssembly.Module(bytes)
   const vm = machine(program),
@@ -61,6 +67,7 @@ async function main() {
     ['14px Pixel', '16px Display', '800 14px Body'].map(f => document.fonts.load(f)),
   )
   const view = renderer(canvas, vm, arena)
+  const motion = roomMotion(vm)
   const c = {
     o,
     vm,
@@ -78,6 +85,16 @@ async function main() {
     a.progress[i] = integer(memory?.progress?.[i], 0, 1e8, 0)
   if (!e.openSkin(o.skin)) o.skin = 0
   const pad = controls(canvas, c, action)
+  function tickets() {
+    if (!c.book) {
+      let storage
+      try {
+        storage = window.localStorage
+      } catch {}
+      c.book = orderBook(program, storage)
+    }
+    return c.book
+  }
   c.input = pad.input
   let timer,
     guide,
@@ -87,7 +104,11 @@ async function main() {
     stamp = 0,
     frameTime = 0,
     acc = 0,
-    lastSent = 0,
+    lastSent = -Infinity,
+    lastKeys = -1,
+    lastGun = -1,
+    lastForward = 0,
+    lastSide = 0,
     events = 0,
     spin = 0,
     drag = null,
@@ -119,9 +140,13 @@ async function main() {
     overlay.innerHTML = name ? modal(c, name) : ''
     if (name === 'source') {
       $('notices').textContent = $('licenses').textContent
-      $('sample').textContent = __SPAWN_EXAMPLE__
+      $('sample').textContent = o.boss ? __BOTTLE_EXAMPLE__ : __SPAWN_EXAMPLE__
     }
     if (name) pad.clear()
+    if (name === 'orders')
+      overlay
+        .querySelector('[data-act="preview-' + c.preview + '"]')
+        ?.focus({ preventScroll: true })
     if (name === 'map') covers()
   }
   function redraw() {
@@ -150,8 +175,10 @@ async function main() {
     seq = stamp = events = acc = 0
     c.net?.close()
     c.net = c.netInfo = null
+    c.session = null
     c.code = ''
     netRound = -1
+    motion.reset()
     c.ping = 0
     c.me = 0
     vm.start(options({ ...o, map: o.map === 6 ? 0 : o.map, seed: 42 }), arena)
@@ -176,7 +203,7 @@ async function main() {
       camera = renderer(off, source, arena)
     try {
       for (let n of [5, 4, 0, 1, 2, 3]) {
-        source.start(options({ ...o, map: n }), arena)
+        source.start(options({ ...o, boss: 0, map: n }), arena)
         await camera.rebuild()
         camera.draw(1000, { clear: true, reduced: true, skin: 0, gun: 0 })
         const url = off.toDataURL('image/webp', 0.88)
@@ -202,20 +229,30 @@ async function main() {
     pad.input.pitch = p.pitch[c.me]
     stamp = p.sport[c.me]
   }
-  async function go(network = false) {
+  async function go(network = false, id = 0, watch = false) {
+    if (
+      id &&
+      (c.net || !orders[id - 1] || id > tickets().unlocked() || (watch && !c.book.wins[id - 1]))
+    )
+      return
     setPhase('loading')
     showPanel('')
     pad.clear()
-    if (!network) {
+    c.session = null
+    if (id) {
+      c.me = 0
+      c.session = c.book.start(vm, id, o.skin, o.gun, watch)
+    } else if (!network) {
       vm.start(configure(), arena)
       c.me = 0
       e.seat(0, true, o.skin, o.gun)
     }
-    if (!network || c.netInfo?.owner) pad.request()
+    if (!watch && (!network || c.netInfo?.owner)) pad.request()
     seq = 0
     events = s.sequence
     acc = 0
-    lastSent = 0
+    lastSent = -Infinity
+    lastKeys = -1
     root.innerHTML = ''
     if (!(await setWorld())) return
     align()
@@ -226,7 +263,15 @@ async function main() {
     canvas.focus({ preventScroll: true })
   }
   function end() {
-    e.settle(c.me)
+    if (c.session) {
+      if (!c.session.watch && s.result === 0) {
+        try {
+          c.session.result = c.book.check(c.session)
+        } catch {
+          c.session.error = true
+        }
+      }
+    } else e.settle(c.me)
     write()
     setPhase('result')
     showPanel('result')
@@ -261,7 +306,7 @@ async function main() {
       arena,
       receive(message) {
         if (message instanceof Uint8Array) {
-          if (c.netInfo) vm.apply(message, netRound)
+          if (c.netInfo && vm.apply(message, netRound)) motion.snapshot(performance.now())
           return
         }
         if (message.type === 'pong') {
@@ -272,7 +317,10 @@ async function main() {
         clearTimeout(timer)
         $('toast').textContent = ''
         const start = message.live && (!c.netInfo?.live || message.round !== netRound)
-        if (!c.netInfo || netRound !== message.round) vm.start(message.config, arena)
+        if (!c.netInfo || netRound !== message.round) {
+          motion.reset()
+          vm.start(message.config, arena)
+        }
         netRound = message.round
         c.netInfo = message
         c.me = message.me
@@ -298,7 +346,10 @@ async function main() {
     })
   }
   function closePanel() {
-    if (c.phase === 'result') return
+    if (c.phase === 'result') {
+      if (c.session && c.panel === 'orders') showPanel('result')
+      return
+    }
     if (c.panel === 'rooms' && c.net) {
       lobby()
       return
@@ -309,7 +360,7 @@ async function main() {
     }
     if (c.phase === 'play') {
       showPanel('')
-      pad.request()
+      if (!c.session?.watch) pad.request()
       canvas.focus({ preventScroll: true })
       return
     }
@@ -319,8 +370,45 @@ async function main() {
     if (!name || c.phase === 'loading') return
     sound.enable(o.sound)
     if (!c.panel || name !== 'board') sound.tap()
+    if (!c.net && name === 'orders') {
+      const b = tickets()
+      c.preview = c.session?.card.id ?? b.unlocked()
+      showPanel('orders')
+      return
+    }
+    if (!c.net && /^(page|preview|order|review)-[0-9]+$/.test(name)) {
+      const [kind, raw] = name.split('-'),
+        n = Number(raw)
+      if (kind === 'order' || kind === 'review') {
+        if (orders[n - 1]) go(false, n, kind === 'review').catch(error)
+        return
+      }
+      if (!c.book || c.panel !== 'orders') return
+      const id = kind === 'page' ? n * 10 + 1 : n
+      if (orders[id - 1]) {
+        c.preview = id
+        showPanel('orders')
+        if (kind === 'page')
+          overlay.querySelector('[data-act="page-' + n + '"]')?.focus({ preventScroll: true })
+      }
+      return
+    }
+    if (name === 'encore') {
+      if (s.mode !== 5 || s.result !== 0 || e.bottler()) return
+      if (c.net) {
+        if (c.netInfo?.owner) {
+          pad.request()
+          c.net.send({ type: 'start', boss: 1 })
+        }
+      } else {
+        o.mode = 5
+        o.boss = 1
+        go().catch(error)
+      }
+      return
+    }
     if (name === 'play' || name === 'restart') {
-      go().catch(error)
+      go(false, c.session?.card.id ?? 0).catch(error)
       return
     }
     if (name === 'pause') {
@@ -393,10 +481,24 @@ async function main() {
       key = index < 0 ? name : name.slice(0, index),
       raw = name.slice(index + 1),
       n = Number(raw)
-    if (key === 'rule') {
+    if (key === 'rule' || key === 'bottler') {
+      const changed = o.boss !== +(key === 'bottler')
+      o.boss = +(key === 'bottler')
+      if (o.boss) {
+        o.mode = 5
+        write()
+        lobby()
+        return
+      }
       o.mode = n
       showPanel('')
+      if (changed) {
+        write()
+        lobby()
+        return
+      }
     } else if (key === 'area') {
+      o.boss = 0
       o.map = n
       write()
       lobby()
@@ -468,11 +570,37 @@ async function main() {
     } else if (c.phase === 'play') {
       const me = c.me
       if (stamp !== a.player.sport[me]) align()
-      const input = pad.sample(dt)
+      let input = pad.sample(dt)
+      if (c.session?.watch) input = c.session.last ?? input
       if (c.net) {
-        if (now - lastSent >= 24) {
+        // Send a new button edge promptly, even if it falls between
+        // regular samples. Bound the total below the room's rate limit.
+        const edge =
+          input.keys !== lastKeys ||
+          input.gun !== lastGun ||
+          Math.abs(input.forward - lastForward) > 0.45 ||
+          Math.abs(input.side - lastSide) > 0.45
+        if (now - lastSent >= (edge ? 8 : 15.5)) {
+          lastKeys = input.keys
+          lastGun = input.gun
+          lastForward = input.forward
+          lastSide = input.side
           c.net.send(vm.packet(++seq, input))
           lastSent = now
+        }
+      } else if (c.session) {
+        if (!c.panel) {
+          acc += dt
+          while (acc >= 1 / 60 && s.result === -2) {
+            if (c.session.watch) {
+              input = c.session.tape.next()
+              c.session.last = input
+              c.input.yaw = input.yaw
+              c.input.pitch = input.pitch
+            } else c.session.tape.append(input)
+            ringTick(vm, input)
+            acc -= 1 / 60
+          }
         }
       } else if (!c.panel || c.panel === 'board') {
         e.command(
@@ -498,7 +626,12 @@ async function main() {
         guide.event(i)
         sound.event(a.event, i, me)
       }
-      view.draw(now, { me, input, reduced: o.reduced })
+      view.draw(now, {
+        me,
+        input,
+        reduced: o.reduced,
+        motion: c.net ? motion.sample(now, me, input) : null,
+      })
       guide.update(now)
       if (s.result !== -2) end()
     }
@@ -514,7 +647,8 @@ async function main() {
   await lobby()
   if (__RIOT_INSPECT__) window.riot = { c, vm, view, action, go, canvas }
   requestAnimationFrame(frame)
-  if (qp.get('play') === '1') await go()
+  if (qp.get('campaign') === '1' && !qp.has('room')) await go(false, tickets().unlocked())
+  else if (qp.get('play') === '1') await go()
   else if (qp.has('room')) {
     showPanel('rooms')
     $('roomInput').value = qp

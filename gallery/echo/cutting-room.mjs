@@ -1,3 +1,4 @@
+import { lantern, padMark, watchman } from './watch.mjs'
 import { circle, line, mono, rect, shape } from '../paint.mjs'
 import { recording } from '../recording.mjs'
 import { reelBytes, reelProof, restoreReels, screening } from './reels.mjs'
@@ -20,12 +21,12 @@ export function cuttingRoom(app, reels, adopt) {
       <canvas id="cutPreview" width="960" height="392" aria-hidden="true"></canvas>
       <output id="filmFrame"></output>
       <input id="filmTime" type="range" min="0" step="1" aria-label="Frame">
-      <div id="filmMarks"><button id="watchTake"></button><button id="findDiamond">Pickup</button><button id="findRelay">Handover</button><button id="findExit">End</button></div>
+      <div id="filmMarks"><button id="watchTake"></button><button id="findSound" hidden>Footstep</button><button id="findAlarm" hidden>Beam</button><button id="findPass" hidden>Ticket</button><button id="findDiamond">Pickup</button><button id="findRelay">Handover</button><button id="findExit">End</button></div>
       <p id="filmNote"></p>`,
     capture: () => reels.capture(),
     proof: data => reelProof(source, data),
     load: text => {
-      restoreReels(reels, text)
+      restoreReels(reels, text, get('booking'))
       adopt()
     },
     onOpen: prepare,
@@ -69,6 +70,28 @@ export function cuttingRoom(app, reels, adopt) {
     const collected = frames.findIndex(s => s.owner >= 0)
     slider.max = String(frames.length - 1)
     slider.disabled = play.disabled = frames.length <= 1
+    const night = !!frames[0].guard
+    find('#findSound').hidden = find('#findAlarm').hidden = !night
+    if (night) {
+      const steps = frames.flatMap((s, i) => (i > 0 && s.guard.noteAt === i - 1 ? [i] : []))
+      const alarm = frames.findIndex(s => s.guard.alarmAt >= 0)
+      const crossed = frames.findIndex(s => s.guard.suspicion > 0)
+      const next = find('#findSound')
+      next.disabled = steps.length === 0
+      next.title = 'Next recorded footstep'
+      // A handover opens near the end. Begin the cue tour at the first
+      // recorded step regardless of the initial playhead position.
+      let cue = 0
+      next.onclick = () => {
+        seek(steps[cue])
+        cue = (cue + 1) % steps.length
+      }
+      find('#findAlarm').textContent = alarm >= 0 ? 'Caught' : 'Beam'
+      jumpButton('#findAlarm', alarm >= 0 ? alarm : crossed)
+    }
+    const pass = frames.findIndex(f => f.pass?.punched)
+    find('#findPass').hidden = pass < 0
+    jumpButton('#findPass', pass)
     jumpButton('#findDiamond', collected)
     jumpButton('#findRelay', relay)
     jumpButton('#findExit', frames.length - 1)
@@ -104,7 +127,28 @@ export function cuttingRoom(app, reels, adopt) {
         : 'Doors open ' + opened + '/' + sample.opened.length + '. '
     door.textContent = note + 'Drag the timeline to inspect any moment.'
 
-    rect(g, 0, 0, 960, 392, '#e7d8b8')
+    const guard = sample.guard
+    if (guard) {
+      const place = guard.lastBell < 0 ? '' : guard.lastBell ? ' on B' : ' on A'
+      const steps = (active ? 'Heard ' + guard.heard : 'Recorded ' + guard.stepCount) + place
+      const sight =
+        guard.alarmAt >= 0
+          ? 'Caught at frame ' + (guard.alarmAt + 1)
+          : guard.sealedAway
+            ? 'Shutter closed'
+            : guard.suspicion
+              ? 'In sight'
+              : 'Out of sight'
+      door.textContent =
+        steps + ' · ' + sight + ' · ' + (sample.opened[0] ? 'Shutter open' : 'Shutter shut')
+    }
+    rect(g, 0, 0, 960, 392, guard ? '#a0b6b5' : '#e7d8b8')
+    if (guard) {
+      lantern(g, app.e, guard, a['plate.wall'][0], 1)
+      for (let j = 0; j < app.e.audible(); j++)
+        padMark(g, a['brass.x'][j], a['brass.y'][j], j, guard.lastBell === j, 1, false)
+      watchman(g, app.e, guard, sample.tick, 1, 1, true)
+    }
     for (let i = 0; i < 960; i += 32)
       line(
         g,
@@ -133,6 +177,7 @@ export function cuttingRoom(app, reels, adopt) {
       rect(g, wall - 7, 0, 14, gap - 55, ink)
       rect(g, wall - 7, gap + 55, 14, 392 - gap - 55, ink)
       if (!on) rect(g, wall - 4, gap - 55, 8, 110, '#993e2e')
+      if (guard) continue
       circle(g, x, y, 32, on ? '#94bda7' : '#f9c96b', ink, 3)
       mono(g, String(i + 1), x, y, 22, ink, 'center')
     }
@@ -144,9 +189,15 @@ export function cuttingRoom(app, reels, adopt) {
       line(g, route, palette[j], 5)
       g.setLineDash([])
     }
-    if (archive.film.stage > 1) {
-      circle(g, get('meetX'), get('meetY'), 28, null, '#10877f', 4)
+    if (app.e.handoff() || archive.film.stage === 5) {
+      if (app.e.handoff()) circle(g, get('meetX'), get('meetY'), 28, null, '#10877f', 4)
       circle(g, 53, 196, 29, null, '#176a50', 4)
+    }
+    if (sample.pass?.ready || sample.pass?.punched) {
+      const { x, y, punched } = sample.pass
+      rect(g, x - 24, y - 17, 48, 34, punched ? '#195344' : '#b03722', 4, ink, 2)
+      mono(g, punched ? '✓' : 'T', x, y, 21, '#fff9eb', 'center')
+      door.textContent += ' · Ticket ' + (punched ? 'punched' : 'waiting')
     }
     for (const [i, [x, y]] of sample.points.entries()) {
       circle(g, x, y, 18, palette[i], ink, 2.4)

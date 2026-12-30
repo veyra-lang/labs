@@ -1,3 +1,6 @@
+import { enterCampaign } from '../campaign-map.mjs'
+import { coastGuard } from './pilot.mjs'
+import { orders } from './orders.mjs'
 import { driftChart, navigatorPanel, minutes } from './plotter.mjs'
 import {
   circle,
@@ -21,6 +24,7 @@ const ink = '#342f26',
 const colors = [russet, jade, '#545097']
 export default function make(app) {
   document.body.classList.add('radio')
+  if (enterCampaign(app)) return coastGuard(app)
   const { g, e, a, get, extra, $ } = app
   let drag = false,
     px = 0,
@@ -33,7 +37,7 @@ export default function make(app) {
     signature = '',
     layout = '',
     mouse = null
-  const files = ['Kittiwake', 'Orion', 'Salt', 'Elbe', 'Aster']
+  const files = ['Kittiwake', 'Orion', 'Salt', 'Elbe', 'Aster', 'Tern', 'Loft', 'Gull', 'Ember']
   const cases = app.select(
     'case',
     files.map((_, i) => [i, () => '№ ' + (i + 1) + '   ' + files[i]]),
@@ -44,6 +48,7 @@ export default function make(app) {
   extra.innerHTML = '<div id="chartArea" role="img"></div><div id="radioGuide" role="status"></div>'
   const chartArea = $('chartArea'),
     guide = $('radioGuide')
+  const watch = orders(app, files, init, sync)
   const dial = app.range('dial', 'Frequency', 400, 800, 486, 1, tune, v => v + ' kHz')
   const eta = app.range('eta', 'Time', 0, 14, 0, 0.25, predict, minutes)
   const minus = app.button('minus', '− 1', () => adjust(-1))
@@ -56,9 +61,20 @@ export default function make(app) {
     'file',
     '',
     () => {
-      if (get('rescued')) init((get('file') + 1) % 5)
+      if (get('rescued')) init((get('file') + 1) % files.length)
       else if (e.ended()) init(get('file'))
-      else if (get('report') === 2) mark(get('aheadX'), get('aheadY'))
+      else if (get('sailing')) {
+        e.faster()
+        sync()
+      } else if (get('turning') && get('report') === 2) {
+        if (e.depart()) {
+          e.step(0)
+          layout = ''
+          mouse = null
+          sync()
+        }
+      } else if (get('report') === 4 && e.shortfall()) watch.open()
+      else if (e.plotting()) mark(get('aheadX'), get('aheadY'))
       else if (e.later()) {
         e.step(0)
         layout = ''
@@ -98,6 +114,11 @@ export default function make(app) {
     chartArea.style.left = (phone ? 0 : 570) * unit + px * app.scale + 'px'
     chartArea.style.top = chartY * unit + py * app.scale + 'px'
     chartArea.style.width = chartArea.style.height = 500 * unit + 'px'
+    watch.position(
+      (phone ? 0 : 570) * unit + px * app.scale,
+      chartY * unit + py * app.scale,
+      500 * unit,
+    )
     for (const [i, b] of peaks.entries()) {
       b.style.left = px * app.scale + (a['station.khz'][i] - 350) * unit + 'px'
       b.style.top = py * app.scale + 226 * unit + 'px'
@@ -108,7 +129,7 @@ export default function make(app) {
     }
   }
   function adjust(sign) {
-    if (get('report') === 2) predict(get('forecast') + 0.25 * sign)
+    if (e.plotting()) predict(get('forecast') + 0.25 * sign)
     else tune(get('khz') + sign)
   }
   function tune(v) {
@@ -125,11 +146,22 @@ export default function make(app) {
     sync()
   }
   function mark(x, y) {
-    if (e.ended()) return
-    if (!e.mark(x, y) && !e.ended()) app.say('Miss. Attempts left ' + (3 - get('attempts')), 950)
+    if (e.ended() || get('sailing')) return
+    if (get('turning') && get('report') === 2) {
+      app.say('Use Report III to check the course change.', 1200)
+      return
+    }
+    if (!e.mark(x, y) && !e.ended())
+      app.say(
+        get('turning')
+          ? 'Check the range, fuel and time.'
+          : 'Miss. Attempts left ' + (3 - get('attempts')),
+        950,
+      )
     sync()
   }
   function init(i) {
+    watch.close()
     cases.value = String(i)
     e.init(i)
     e.step(0)
@@ -146,9 +178,13 @@ export default function make(app) {
       r = get('report'),
       moving = file !== 0
     const over = !!e.ended(),
-      plot = r === 2,
+      plot = !!e.plotting(),
       open = !!e.receiverOpen(),
       aligned = get('aligned')
+    const turning = !!get('turning'),
+      first = turning && r === 2,
+      running = !!get('sailing')
+    const risk = e.shortfall()
     const key = [
       file,
       count,
@@ -161,24 +197,32 @@ export default function make(app) {
       get('khz'),
       get('forecast'),
       get('solved'),
+      get('sailing'),
+      get('rate'),
+      get('departure'),
+      get('finishGear'),
+      get('rewinds'),
     ].join()
     if (signature === key) return
     signature = key
     const saved = get('solved')
-    for (let i = 0; i < 5; i++)
+    watch.update()
+    for (let i = 0; i < files.length; i++)
       cases.options[i].text = (saved & (1 << i) ? '✓ ' : '') + '№ ' + (i + 1) + '  ' + files[i]
     dial.parentElement.hidden = plot
     eta.parentElement.hidden = !plot
     dial.disabled = !open
     dial.update(get('khz'))
-    eta.disabled = over
+    eta.disabled = over || running
     eta.update(get('forecast'))
-    plus.disabled = minus.disabled = over || (!plot && !open)
+    plus.disabled = minus.disabled = over || running || (!plot && !open)
     minus.textContent = plot ? '−15 s' : '− 1'
     plus.textContent = plot ? '+15 s' : '+ 1'
     next.disabled = !over && !(plot || (moving && r === 0 && count === 3))
+    if (first) next.disabled = !aligned && get('departure') !== 0
+    if (r === 4 && !over && !running && !risk) next.disabled = !e.viable() || !get('forecast')
     next.textContent = get('rescued')
-      ? file === 4
+      ? file === files.length - 1
         ? 'First case'
         : 'Next case'
       : over
@@ -188,6 +232,12 @@ export default function make(app) {
           : moving && r === 0
             ? 'Report II'
             : 'Next case'
+    if (turning && !over) {
+      if (running) next.textContent = 'Speed ' + get('rate') + '×'
+      else if (first) next.textContent = get('known') ? 'Replay III' : 'Report III'
+      else if (r === 3) next.textContent = 'Listening'
+      else if (risk) next.textContent = 'Orders'
+    }
     for (const [i, b] of peaks.entries()) {
       const decoded = !!a['station.decoded'][i]
       b.hidden = plot || over
@@ -200,7 +250,7 @@ export default function make(app) {
     const active = get('active')
     guide.classList.toggle('ready', !!(get('rescued') || aligned))
     guide.textContent = get('rescued')
-      ? saved === 31
+      ? (saved & 31) === 31 && !turning
         ? 'All five vessels located.'
         : plot
           ? 'Intercept in ' + minutes(get('forecast')) + '. Cutter dispatched.'
@@ -223,8 +273,32 @@ export default function make(app) {
               (active >= 0 && !a['station.decoded'][active]
                 ? 'Hold this frequency to lock.'
                 : 'Tap a peak and wait for a letter.')
+    if (turning) {
+      if (get('rescued'))
+        guide.textContent =
+          saved === 511
+            ? 'All nine vessels located.'
+            : 'Rescued. Fuel left ' + (get('fuel') - e.demand(get('forecast'))).toFixed(2) + '.'
+      else if (!over) {
+        if (running) guide.textContent = 'Cutter under way. Tap Speed to change playback.'
+        else if (r === 3) guide.textContent = 'III · ' + count + ' / 3 · Listen for a new course.'
+        else if (first) {
+          if (!get('departure')) guide.textContent = 'Holding in port. Take report III.'
+          else if (aligned) guide.textContent = 'First course set. Take report III.'
+        } else if (r === 4) {
+          if (risk === 1) guide.textContent = 'Fuel short. Change orders or rewind.'
+          else if (risk === 2) guide.textContent = 'Fog arrives first. Change orders or rewind.'
+          else if (!e.viable()) guide.textContent = 'Reduce time to stay within limits.'
+          else if (aligned) guide.textContent = 'Course corrected. Send the cutter.'
+        }
+      }
+      guide.classList.toggle(
+        'ready',
+        !!(get('rescued') || running || (aligned && !risk && (first || e.viable()))),
+      )
+    }
     chartArea.setAttribute('aria-label', 'Chart. ' + guide.textContent)
-    if (over) app.c.style.cursor = 'default'
+    if (over || running) app.c.style.cursor = 'default'
   }
   function screw(q, x, y, r) {
     circle(q, x, y + 1, r + 0.5, '#100d0b')
@@ -348,6 +422,7 @@ export default function make(app) {
       const on = a['station.decoded'][j],
         color = colors[j]
       if (on) {
+        if (get('turning') && e.plotting()) g.globalAlpha = 0.24
         const u = Math.sin(az),
           v = -Math.cos(az)
         shape(
@@ -368,10 +443,12 @@ export default function make(app) {
           color,
           2.1,
         )
+        g.globalAlpha = 1
       }
     }
     driftChart(app)
     for (let i = 0; i < get('attempts'); i++) {
+      if (get('turning') && get('rescued') && i === get('attempts') - 1) continue
       const x = a.result[i * 2] * 500,
         y = a.result[i * 2 + 1] * 500
       const color = get('rescued') && i === get('attempts') - 1 ? jade : russet
@@ -391,7 +468,8 @@ export default function make(app) {
       mouse &&
       get('bearings') === 3 &&
       !e.ended() &&
-      (get('file') === 0 || get('report') === 2)
+      !get('sailing') &&
+      (get('file') === 0 || e.plotting())
     ) {
       circle(g, ...mouse, 20, null, ink)
       for (let k = 0; k < 4; k++)
@@ -459,7 +537,9 @@ export default function make(app) {
     g.shadowColor = amber
     line(g, spec, amber, 1.95)
     g.shadowBlur = 0
-    for (let i = 0; i < 5; i++) mono(g, i + 4 + '00', 56 + 97 * i, 289, 12, '#ffc980', 'center')
+    watch.update()
+    for (let i = 0; i < files.length; i++)
+      mono(g, i + 4 + '00', 56 + 97 * i, 289, 12, '#ffc980', 'center')
     const px = 50 + freq - 400
     line(
       g,
@@ -577,7 +657,7 @@ export default function make(app) {
       g.rect(-3, 59, 506, 263)
       g.clip()
     }
-    if (get('report') === 2) navigatorPanel(app, screw)
+    if (e.plotting()) navigatorPanel(app, screw)
     else receiver(t)
     g.restore()
     g.save()
@@ -590,22 +670,22 @@ export default function make(app) {
     return [(p.x - px) / scale, (p.y - py) / scale]
   }
   function areas(x, y) {
-    const plot = get('report') === 2
+    const plot = !!e.plotting()
     const face = plot ? within({ x, y }, 45, 70, 410, 220) : within({ x, y }, 38, 68, 424, 241)
     const knob = !compact && !plot && Math.hypot(x - 395, y - 401) < 79
-    return e.ended() || (!plot && !e.receiverOpen()) ? 0 : face ? 1 : knob ? 2 : 0
+    return e.ended() || get('sailing') || (!plot && !e.receiverOpen()) ? 0 : face ? 1 : knob ? 2 : 0
   }
   function move(p) {
     const [x, y] = to(p)
     if (drag === 1) {
-      if (get('report') === 2) predict((x - 61) / 27)
+      if (e.plotting()) predict((x - 61) / 27)
       else tune(x + 350)
     }
     if (drag === 2) tune(600 + (Math.atan2(x - 395, 401 - y) * 400) / 4.8)
     const u = x - (phone ? 0 : 570),
       v = y - chartY
     mouse = u >= 0 && u <= 500 && v >= 0 && v <= 500 ? [u, v] : null
-    const target = mouse && get('bearings') === 3 && (get('file') === 0 || get('report') === 2)
+    const target = mouse && get('bearings') === 3 && (get('file') === 0 || e.plotting())
     app.c.style.cursor = e.ended()
       ? 'default'
       : drag
@@ -622,7 +702,7 @@ export default function make(app) {
     drag = areas(x, y)
     move(p)
     if (!mouse) return
-    if (get('bearings') !== 3 || (get('file') > 0 && get('report') !== 2)) {
+    if (get('bearings') !== 3 || (get('file') > 0 && !e.plotting())) {
       app.say('Collect the bearings first.', 1150)
       return
     }
@@ -642,7 +722,11 @@ export default function make(app) {
       bg = null
     },
     update(dt) {
+      if (watch.active) return
+      const sailing = get('sailing')
       e.step(dt)
+      if (sailing && !get('sailing') && !e.ended())
+        app.say('Miss. Attempts left ' + (3 - get('attempts')), 950)
       sync()
     },
     reset() {
@@ -656,7 +740,9 @@ export default function make(app) {
     wheel(p, d) {
       adjust(Math.sign(d))
     },
-    key(k) {
+    key(k, ev) {
+      if (k === 'KeyO') watch.open()
+      if (k === 'Space' && ev?.target?.closest('button')) ev.target.click()
       if (k.startsWith('Arrow')) adjust(/Up|Right/.test(k) ? 1 : -1)
     },
   }

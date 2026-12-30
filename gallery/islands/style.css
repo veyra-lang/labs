@@ -1570,3 +1570,772 @@ body.isles {
   height: 100%;
   pointer-events: none;
 }
+
+/* Cloud Orchard */
+.isles #extra .chapter #cloudOrchard {
+  color: #aeffe4;
+}
+.isles #extra .chapter #cloudOrchard:before {
+  background: #83faca;
+}
+#orchard {
+  --paper: #fff6d8;
+  --deep: #123a38;
+  --accent: #ffd572;
+  --tint: #83f9dc;
+  position: absolute;
+  inset: 0;
+  color: var(--paper);
+  font:
+    800 15px/1.35 Manrope,
+    sans-serif;
+  --frame: clamp(16px, 3vw, 44px);
+  --surface: linear-gradient(140deg, #164343f7, #0b302ef5);
+}
+#extra #orchard button {
+  border-radius: 11px;
+  padding: 0 16px;
+  min-height: 44px;
+  font-size: 15px;
+  line-height: 1.2;
+  color: var(--paper);
+  background: #316259;
+  border: 1px solid #e8ffdd29;
+  box-shadow: 0 3px #071e1f70;
+}
+#extra #orchard button:hover {
+  filter: brightness(1.13);
+}
+#extra #orchard button:active,
+#extra #orchard button.down {
+  box-shadow: none;
+  background: #387568;
+}
+#extra #orchard button.fruit {
+  background: var(--accent);
+  color: var(--deep);
+  min-width: 94px;
+}
+#extra #orchard button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+#extra #orchard [aria-pressed='true'] {
+  color: var(--deep);
+  background: var(--tint);
+}
+.orchardTop,
+.orchardScore,
+.orchardRow,
+#orchardGates {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.orchardTop {
+  position: absolute;
+  top: max(env(safe-area-inset-top), var(--frame));
+  left: var(--frame);
+  right: var(--frame);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.orchardTop > div:first-child,
+.orchardRow,
+.orchardScore,
+#gardenMessage,
+.orchardChart,
+#orchardDial,
+.orchardShade section {
+  background: var(--surface);
+  border: 1px solid #eeffdc47;
+  box-shadow: 0 7px 22px #142b3370;
+  border-radius: 18px;
+}
+.orchardTop > div:first-child {
+  padding: 10px 21px 13px;
+}
+.orchardTop small,
+.orchardShade small {
+  color: var(--accent);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  font-size: 11px;
+}
+.orchardTop b {
+  display: block;
+  font:
+    700 clamp(25px, 3vw, 40px)/1.07 Title,
+    serif;
+}
+.orchardScore {
+  padding: 8px 8px 8px 18px;
+  font-size: 15px;
+}
+#gardenStock {
+  color: var(--tint);
+}
+#gardenGold {
+  color: var(--accent);
+  margin: 0 8px;
+  border-left: 1px solid #a4d5ba50;
+  padding-left: 16px;
+}
+#gardenMessage,
+.orchardChart,
+#orchardBuild,
+#orchardFlight,
+#orchardGates,
+#orchardDial {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#gardenMessage {
+  top: max(calc(env(safe-area-inset-top) + 52px), calc(var(--frame) + 10px));
+  max-width: 32%;
+  width: max-content;
+  padding: 12px 19px;
+  text-align: center;
+  text-wrap: pretty;
+}
+#orchard[data-edge='true'] #gardenMessage {
+  color: var(--deep);
+  background: var(--accent);
+}
+#orchardBuild,
+#orchardFlight {
+  bottom: max(var(--frame), env(safe-area-inset-bottom));
+}
+.orchardRow {
+  padding: 9px;
+}
+.orchardChart {
+  width: 340px;
+  bottom: calc(100% + 10px);
+  padding: 3px 14px 9px;
+}
+.orchardChart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.orchardChart text {
+  text-anchor: middle;
+  font: 800 13px Manrope;
+}
+#extra #orchard .plot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  flex-direction: column;
+  gap: 0;
+  width: 51px;
+  height: 53px;
+  padding: 0;
+  box-shadow: 0 4px 12px #11292175;
+  background: #122f2ff0;
+  line-height: 1.1;
+}
+#extra #orchard .plot b {
+  font: 800 20px/1 Manrope;
+  color: #f8ffed;
+}
+#extra #orchard .plot small {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+#extra #orchard .plot[data-live='1'] {
+  border-color: var(--tint);
+  color: var(--tint);
+}
+#extra #orchard .plot[data-rare='true'] {
+  border: 2px solid var(--accent);
+  color: var(--accent);
+}
+#extra #orchard .plot[data-rare='true']:after {
+  content: '✦';
+  position: absolute;
+  top: -11px;
+  right: -9px;
+  color: #573829;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  width: 21px;
+  height: 21px;
+  border-radius: 20px;
+}
+#extra #orchard .plot[data-tip='true'] {
+  background: var(--accent);
+  color: var(--deep);
+}
+#extra #orchard .plot[data-tip='true'] b {
+  color: var(--deep);
+}
+#orchardGates {
+  bottom: calc(100% + 68px);
+  gap: 12px;
+}
+#orchardGates i {
+  display: block;
+  transform: rotate(45deg);
+  width: 14px;
+  height: 14px;
+  background: #1a493e;
+  border: 2px solid #fff3cc;
+}
+#orchardGates i.caught {
+  background: var(--accent);
+  border-color: #9c531c;
+}
+#orchardGates i.miss {
+  background: #d54837;
+}
+#orchardDial {
+  bottom: calc(100% + 11px);
+  width: 100%;
+  height: 44px;
+  border-radius: 14px;
+  padding: 0 15px;
+}
+#orchardDial:before,
+#orchardDraft,
+#orchardDial input,
+#orchardDial i,
+#orchardDial b,
+#orchardDial em {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  left: 50%;
+}
+#orchardDial:before {
+  content: '';
+  height: 4px;
+  width: 95%;
+  background: #c49956;
+}
+#orchardDraft {
+  height: 6px;
+  background: #4aa993;
+}
+#orchardAim {
+  width: 26px;
+  height: 26px;
+  box-shadow: 0 0 0 2px #0f443c;
+  border: 4px solid var(--tint);
+  border-radius: 50%;
+}
+#orchardBud {
+  width: 22px;
+  height: 22px;
+  background: var(--accent);
+  border: 4px solid #ee8534;
+  border-radius: 50%;
+}
+#orchardPin {
+  width: 7px;
+  height: 27px;
+  border-radius: 3px;
+  box-shadow: 0 1px 5px #072326;
+  background: white;
+}
+#extra #orchardSlide {
+  height: 44px;
+  width: 100%;
+  max-width: none;
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  cursor: crosshair;
+  opacity: 0.001;
+  touch-action: none;
+}
+#orchardDial:focus-within {
+  outline: 2px solid var(--accent);
+}
+#orchardFlight .orchardRow button {
+  position: relative;
+  min-width: 87px;
+  height: 55px;
+  overflow: hidden;
+}
+#orchardFuel {
+  position: absolute;
+  height: 4px;
+  bottom: 0;
+  left: 0;
+  background: var(--accent);
+}
+#orchardFlight kbd {
+  font: 800 12px Manrope;
+  color: var(--tint);
+}
+.orchardShade {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  background: #102e345d;
+}
+.orchardShade section {
+  max-height: 92dvh;
+  overflow: auto;
+  touch-action: pan-y;
+  width: min(410px, 91vw);
+  padding: clamp(19px, 4vw, 36px);
+  text-align: left;
+}
+.orchardShade h2 {
+  margin: 8px 0 12px;
+  font: 700 clamp(33px, 4vw, 47px)/0.98 Title;
+  letter-spacing: -0.03em;
+}
+.orchardShade p {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+.orchardOptions {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+@media (max-width: 1120px) {
+  #gardenMessage {
+    top: calc(var(--frame) + 86px);
+    font-size: 14px;
+    max-width: min(91%, 465px);
+  }
+}
+@media (max-width: 700px) {
+  #orchard {
+    --frame: 12px;
+  }
+  .orchardScore {
+    padding: 5px 5px 5px 11px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 6px;
+    font-size: 12px;
+  }
+  #gardenGold {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    white-space: nowrap;
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .orchardScore button {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .orchardTop > div:first-child {
+    padding: 8px 12px 10px;
+  }
+  .orchardTop small {
+    font-size: 9px;
+  }
+  .orchardTop b {
+    font-size: 23px;
+  }
+  #gardenMessage {
+    top: calc(var(--frame) + 72px);
+    font-size: 13px;
+    width: max-content;
+    max-width: 90%;
+    padding: 8px 13px;
+  }
+  #extra #orchard button {
+    padding: 0 10px;
+    font-size: 13px;
+    min-height: 41px;
+  }
+  #orchardBuild,
+  #orchardFlight {
+    width: min(95vw, 410px);
+  }
+  #orchardBuild .orchardRow {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    padding: 7px;
+  }
+  #orchardBuild .orchardRow button:nth-child(5),
+  #orchardBuild .orchardRow button:last-child {
+    grid-column: span 2;
+  }
+  .orchardChart {
+    width: min(94%, 320px);
+    padding: 0 7px 6px;
+  }
+  #extra #orchard .plot {
+    width: clamp(40px, 11vw, 49px);
+    height: 45px;
+    padding: 0;
+  }
+  #orchardFlight .orchardRow button {
+    flex: 1;
+    min-width: 0;
+    height: 52px;
+  }
+  #orchardFlight kbd {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  #orchard {
+    --frame: 8px;
+  }
+  #extra #orchard button {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  .orchardTop b {
+    font-size: 20px;
+  }
+  .orchardTop small {
+    font-size: 9px;
+  }
+  #gardenMessage {
+    top: calc(var(--frame) + 64px);
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  #orchard {
+    --frame: 8px;
+  }
+  #gardenMessage {
+    font-size: 12px;
+    max-width: 35%;
+    top: var(--frame);
+    padding: 7px 10px;
+  }
+  .orchardTop > div:first-child {
+    padding: 6px 10px 7px;
+  }
+  .orchardTop small {
+    font-size: 9px;
+  }
+  .orchardTop b {
+    font-size: 20px;
+  }
+  .orchardScore {
+    display: grid;
+    grid-template-columns: auto auto;
+    padding: 4px 5px 4px 9px;
+    gap: 2px 7px;
+    font-size: 11px;
+  }
+  .orchardScore button {
+    grid-row: 1/3;
+    grid-column: 2;
+  }
+  #gardenGold {
+    grid-row: 2;
+    grid-column: 1;
+    margin: 0;
+    border: 0;
+    padding: 0;
+  }
+  .orchardChart {
+    display: none;
+  }
+  #orchardBuild,
+  #orchardFlight {
+    width: auto;
+    max-width: 96vw;
+  }
+  #orchardBuild .orchardRow {
+    display: flex;
+    padding: 5px;
+  }
+  #extra #orchard button,
+  #orchardFlight .orchardRow button {
+    min-width: 0;
+    min-height: 35px;
+    font-size: 12px;
+    padding: 0 11px;
+    height: 39px;
+  }
+  #extra #orchard button.fruit {
+    min-width: 58px;
+  }
+  #extra #orchard .plot {
+    height: 40px;
+    width: 39px;
+  }
+  #orchardFlight .orchardRow {
+    padding: 4px;
+  }
+  #orchardDial {
+    height: 29px;
+    bottom: calc(100% + 4px);
+  }
+  #orchardGates {
+    display: none;
+  }
+  #extra #orchardSlide {
+    height: 33px;
+  }
+}
+@media (max-height: 425px) and (orientation: landscape) {
+  .isles #extra .chapter {
+    justify-content: center;
+    padding: 35px 5vw 6px;
+    display: grid;
+    grid-template-columns: max-content max-content;
+    gap: 3px 22px;
+    align-content: center;
+    justify-content: start;
+  }
+  .isles #extra .chapter p,
+  .isles #extra .chapter .chap-line {
+    display: none;
+  }
+  .isles #extra .chapter h1 {
+    position: static;
+    font-size: 39px;
+    grid-column: 1/-1;
+    color: var(--paper, #fff6d8);
+    margin: 0 0 10px;
+  }
+  .isles #extra .chapter button,
+  .isles #extra .chapter .fine {
+    font-size: 19px;
+    margin: 0;
+    min-height: 30px;
+  }
+  .isles #extra .chapter form {
+    margin: 0;
+  }
+}
+
+#orchard:is([data-state='4'], [data-state='5']) .orchardShade {
+  align-items: end;
+  padding-bottom: max(env(safe-area-inset-bottom), 24px);
+  background: linear-gradient(180deg, transparent 35%, #1033342b 59%, #01232099);
+}
+#orchard:is([data-state='4'], [data-state='5']) .orchardShade section {
+  padding: 20px;
+}
+#orchard:is([data-state='4'], [data-state='5']) [data-garden='pause'] {
+  display: none;
+}
+#orchard:is([data-state='4'], [data-state='5']) .orchardScore {
+  padding-right: 12px;
+}
+#orchard .orchardShade h2 {
+  font-size: clamp(29px, 4vw, 36px);
+  margin: 7px 0;
+}
+#orchard .orchardShade p {
+  margin: 8px 0;
+}
+#orchard .orchardOptions {
+  margin-top: 13px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+#extra #orchard .orchardOptions button {
+  padding: 0 6px;
+  font-size: 14px;
+  min-height: 40px;
+}
+#extra #orchard .orchardOptions .fruit {
+  grid-column: 1/-1;
+}
+@media (max-height: 650px) {
+  #orchard:is([data-state='4'], [data-state='5']) .orchardShade {
+    padding-bottom: 9px;
+  }
+  #orchard:is([data-state='4'], [data-state='5']) .orchardShade section {
+    padding: 13px 15px;
+  }
+  #orchard .orchardShade p {
+    font-size: 13px;
+    margin: 6px 0;
+    line-height: 1.35;
+  }
+  #orchard .orchardOptions {
+    margin-top: 8px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #orchard:is([data-state='4'], [data-state='5']) .orchardShade {
+    place-items: center end;
+    padding-right: 8px;
+  }
+  #orchard:is([data-state='4'], [data-state='5']) .orchardShade section {
+    width: min(310px, 47vw);
+  }
+  #extra #orchard .orchardOptions button {
+    font-size: 12px;
+    min-height: 34px;
+  }
+  #orchard:is([data-state='4'], [data-state='5']) .orchardScore {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  #orchard .orchardScore {
+    grid-template-columns: max-content auto;
+  }
+  #orchard .orchardTop b {
+    white-space: nowrap;
+  }
+  #orchard:is([data-state='4'], [data-state='5']) .orchardScore {
+    grid-template-columns: auto;
+  }
+}
+
+/* Seed Atlas */
+.isles #extra .chapter #seedAtlas {
+  color: #ffdc81;
+}
+#orchard.atlas {
+  --ribbon: #ffd666;
+}
+#orchard.atlas[data-region='1'] {
+  --ribbon: #9ad5ff;
+}
+#orchard.atlas[data-region='2'] {
+  --ribbon: #ff9a62;
+}
+#orchard.atlas[data-region='3'] {
+  --ribbon: #ff8ca6;
+}
+#orchard.atlas[data-region='4'] {
+  --ribbon: #f4aeff;
+}
+#orchard.atlas .orchardTop small {
+  color: var(--ribbon);
+}
+#orchard.atlas .volumes,
+#orchard.atlas .pagesList {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+#extra #orchard.atlas .volumes button {
+  min-height: 34px;
+  padding: 0;
+  font-size: 12px;
+}
+#extra #orchard.atlas .pagesList button {
+  padding: 0;
+  font-size: 15px;
+  color: #fff9db;
+  background: #357c68;
+  border-radius: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#extra #orchard.atlas .pagesList button[aria-current] {
+  outline: 2px solid #fff9db;
+  outline-offset: -4px;
+}
+#extra #orchard.atlas .pagesList button:disabled {
+  opacity: 0.73;
+  color: #bcd8c8;
+  background: none;
+  border: 1px dashed #cde7d84f;
+}
+#extra #orchard.atlas .pagesList button.blossom {
+  color: #163631;
+  background: #ffdf80;
+}
+#extra #orchard.atlas .pagesList button.landed {
+  color: #163631;
+  background: #9dedd3;
+}
+#extra #orchard.atlas .pagesList button.blossom[aria-current],
+#extra #orchard.atlas .pagesList button.landed[aria-current] {
+  outline-color: #163631;
+}
+#extra #orchard.atlas .pagesList button:focus-visible {
+  box-shadow: 0 0 0 2px var(--ribbon);
+}
+#extra #orchard.atlas .pagesList ~ button:last-child:nth-child(even) {
+  grid-column: 1/-1;
+}
+#orchard.atlas #orchardGates {
+  gap: 5px;
+}
+#orchard.atlas #orchardGates i {
+  display: grid;
+  place-items: center;
+  color: var(--tint);
+  font: 800 16px/1 Manrope;
+  border: 1px solid #92c6b8;
+  width: 29px;
+  height: 29px;
+  background: #143739f2;
+  border-radius: 10px;
+  transform: none;
+}
+#orchard.atlas #orchardGates i[data-duty='2'] {
+  color: #93d0ff;
+}
+#orchard.atlas #orchardGates i[data-duty='3'] {
+  color: #ffac6e;
+}
+#orchard.atlas #orchardGates i[data-duty='4'] {
+  color: #ffdb70;
+}
+#orchard.atlas #orchardGates i[data-duty='5'] {
+  color: #ff93a3;
+}
+#orchard.atlas #orchardGates i.next {
+  background: #082f39;
+  border: 2px solid #fff2c2;
+}
+#orchard.atlas #orchardGates i.caught {
+  background: #01423b;
+  color: #81ffce;
+}
+#orchard.atlas #orchardGates i.miss {
+  background: #773b3c;
+  color: #fff4ea;
+}
+#extra #orchard.atlas[data-action='2'] [data-held='slow'] {
+  background: #a7d8ff;
+  color: #143444;
+}
+#extra #orchard.atlas[data-action='3'] [data-held='fast'] {
+  background: #ffb06e;
+  color: #512711;
+}
+#extra #orchard.atlas[data-action='2'] [data-held='slow'] kbd,
+#extra #orchard.atlas[data-action='3'] [data-held='fast'] kbd {
+  color: inherit;
+}
+@media (max-width: 360px) {
+  #orchard.atlas .orchardTop b {
+    font-size: 17px;
+  }
+  #orchard.atlas .orchardTop small {
+    font-size: 8px;
+  }
+  #orchard.atlas .orchardScore {
+    font-size: 11px;
+  }
+  #extra #orchard.atlas .volumes button {
+    font-size: 10px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #orchard.atlas #orchardGates i {
+    width: 24px;
+    height: 24px;
+  }
+  #orchard.atlas .orchardShade:has(.pagesList) section {
+    width: min(430px, 91vw);
+  }
+  #orchard.atlas .orchardShade:has(.pagesList) {
+    place-items: center;
+  }
+}

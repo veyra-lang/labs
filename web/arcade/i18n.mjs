@@ -8,7 +8,7 @@ export const bindings = [
   ['Ctrl / C', 'Crouch and crawl'],
   ['R', 'Reload'],
   ['Q', 'Throw a fizzy can'],
-  ['E', 'Use the fountain'],
+  ['E', 'Use a fountain or vent'],
   ['1 – 6', 'Switch blaster'],
   ['F', 'Celebrate'],
   ['X', 'Sprint'],
@@ -29,6 +29,12 @@ export const cast = [
   { title: 'Miso', hint: 'Noodle rabbit' },
 ]
 export const levels = ['Easy', 'Regular', 'Expert']
+export const encore = {
+  title: 'Last Call',
+  arena: 'Press Room',
+  hint: 'Take turns. Hold the lit vent, then let your teammate shoot the gold valve.',
+  icon: 'bolt',
+}
 export const maps = [
   { title: 'Cap Works', hint: 'Rooftops, bottling sheds and launch pads.' },
   { title: 'Lime Bay', hint: 'A sunlit pier with a double deck.' },

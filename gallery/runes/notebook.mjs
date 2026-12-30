@@ -125,11 +125,15 @@ export function notebook(app, book, labels, adopt, teach) {
     const detected =
       code === 2
         ? 'Learned'
-        : code === -3
-          ? 'Too similar'
-          : recognized < 0
-            ? 'Unknown'
-            : labels[recognized] + ' ' + confidence + '%'
+        : code === -5
+          ? 'Centre the glyph on the marked side'
+          : code === -4
+            ? 'Wrong bank'
+            : code === -3
+              ? 'Too similar'
+              : recognized < 0
+                ? 'Unknown'
+                : labels[recognized] + ' ' + confidence + '%'
     find('#strokeStatus').textContent =
       (frame / 120).toFixed(2) + ' s · Target ' + labels[wanted] + ' · ' + detected
   }
@@ -137,7 +141,12 @@ export function notebook(app, book, labels, adopt, teach) {
   point.oninput = inspect
   function prepare() {
     const n = book.get('roundNo')
-    find('#journalScore').textContent = 'Matched ' + n + '/9 · Best chain ' + book.get('bestStreak')
+    find('#journalScore').textContent =
+      (book.get('guardian') ? 'Guardian · ' : '') +
+      'Matched ' +
+      n +
+      '/9 · Best chain ' +
+      book.get('bestStreak')
     drawGlyphs(find('#journalGlyphs'), book, labels)
     history.hidden = !book.commands.length
     history.open = false
@@ -185,7 +194,9 @@ export function notebook(app, book, labels, adopt, teach) {
     play.textContent = playing ? 'Pause' : 'Run'
     play.setAttribute('aria-pressed', String(playing))
     find('#rainExplanation').textContent = !trial
-      ? 'Your current attempt. Choose a study to compare terrain.'
+      ? book.get('guardian')
+        ? 'The steep bank changes after every spell. On the final fork, 32 drops go to the marked root and 16 go to the far root.'
+        : 'Your current attempt. Choose a study to compare terrain.'
       : mode.value === '0'
         ? 'Without a ridge the drops drain away. The bolt cannot reach a root.'
         : mode.value === '1'

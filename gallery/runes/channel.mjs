@@ -1,3 +1,4 @@
+import { bank as guardianBank } from './bank.mjs'
 import { circle, gradient, glow, line, shape, rect, clamp } from '../paint.mjs'
 
 // A miniature cutaway of the ridge. The stream and lightning both follow
@@ -110,7 +111,8 @@ export function channel(app, box, time) {
         )
       }
     }
-  if (ridge) {
+  if (get('guardian')) guardianBank(app, u, v, width, time)
+  else if (ridge) {
     shape(
       g,
       [
@@ -242,6 +244,7 @@ export function channel(app, box, time) {
     line(g, bolt, '#fff8c6', 2.5)
   }
   for (const [i, t] of [0.84, -0.84, 0].entries()) {
+    if (i >= get('roots')) break
     const on = !!(light & (1 << i)),
       active = i === get('ritual')
     const cx = u(t),

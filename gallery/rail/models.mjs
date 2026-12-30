@@ -361,3 +361,167 @@ export function passengers() {
   box(0.129, 0.13, 0.048, 0.12, 0.17, 0.08, wood)
   return combine()
 }
+
+// Three transfer towers on the inner side of the rail termini. Each pair
+// shares one sagging cable. Direction and departure come from the timetable.
+export const towers = [
+  [6.05, -4.95],
+  [14.68, -1.92],
+  [13.74, 4.38],
+]
+const platforms = [
+  [4.85, -6.1],
+  [13.55, -3.45],
+  [12.84, 6.04],
+]
+function suspension(a, b, t) {
+  const [x, z] = towers[a],
+    [u, v] = towers[b]
+  return [x + (u - x) * t, 4.65 - 1.6 * t * (1 - t), z + (v - z) * t]
+}
+function wire(from, to, width, paint) {
+  const [x, y, z] = from,
+    [u, h, v] = to
+  const dx = u - x,
+    dy = h - y,
+    dz = v - z
+  box(
+    (x + u) * 0.5,
+    (y + h) * 0.5,
+    (z + v) * 0.5,
+    Math.hypot(dx, dy, dz) + 0.01,
+    width,
+    width,
+    paint,
+    -Math.atan2(dz, dx),
+    Math.atan2(dy, Math.hypot(dx, dz)),
+  )
+}
+function terminals() {
+  for (const [i, [x, z]] of towers.entries()) {
+    const [sx, sz] = platforms[i]
+    const path = Math.hypot(sx - x, sz - z)
+    box((sx + x) / 2, 0.08, (sz + z) / 2, path, 0.14, 0.83, '#d7ad71', -Math.atan2(sz - z, sx - x))
+    box(x, 0.13, z, 2.4, 0.28, 1.66, '#edc586')
+    for (const j of [-1, 1]) {
+      const foot = x + j * 0.58
+      wire([foot, 0.2, z], [x + j * 0.25, 4.53, z], 0.13, navy)
+      box(foot, 0.4, z, 0.34, 0.6, 0.35, cream)
+      box(foot, 0.49, z, 0.36, 0.15, 0.37, colors[i])
+      wire([foot, 0.9, z], [x - j * 0.27, 3.98, z], 0.067, '#915335')
+      for (let k = 0; k < 4; k++)
+        box(x + j * 1.09, 0.31, z + (k - 1.5) * 0.37, 0.11, 0.14, 0.26, navy)
+    }
+    for (const h of [1.32, 2.38, 3.34]) box(x, h, z, 1.14 - 0.09 * h, 0.072, 0.15, cream)
+    box(x, 4.28, z, 1.13, 0.14, 0.76, navy)
+    box(x, 4.41, z, 1.27, 0.14, 0.81, colors[i])
+    tube(x, 4.57, z, 0.19, 0.19, 0.14, navy, 10, Math.PI / 2)
+    tube(x, 4.57, z, 0.086, 0.086, 0.16, sunGold, 10, Math.PI / 2)
+    for (let n = i + 1; n < towers.length; n++) {
+      for (let section = 0; section < 14; section++) {
+        const a = suspension(i, n, section / 14),
+          b = suspension(i, n, (section + 1) / 14)
+        wire(a, b, 0.061, '#304454')
+      }
+    }
+  }
+  return combine()
+}
+const sunGold = '#ffbe56'
+function gondola(i) {
+  // Origin at the grip. The hanging cabin remains upright on a sloped span.
+  tube(0, 0, 0, 0.115, 0.115, 0.14, navy, 8, Math.PI / 2)
+  box(0, -0.27, 0, 0.075, 0.53, 0.08, navy)
+  box(0, -0.54, 0, 1.15, 0.13, 0.82, colors[i])
+  for (const z of [-0.35, 0.35]) box(0, -0.465, z, 1.13, 0.033, 0.06, cream)
+  box(0, -0.71, 0, 1.02, 0.29, 0.7, cream)
+  box(0, -1.0, 0, 1.06, 0.36, 0.75, colors[i])
+  box(0, -1.22, 0, 1.05, 0.08, 0.72, navy)
+  for (const s of [-1, 1]) {
+    for (let j = -1; j < 2; j++) box(j * 0.305, -0.76, s * 0.36, 0.24, 0.29, 0.034, '#18445a')
+    box(0, -1.045, s * 0.38, 1, 0.066, 0.028, cream)
+    box(s * 0.52, -0.76, 0, 0.042, 0.28, 0.54, '#2d5365')
+    ball(s * 0.55, -1.04, 0, 0.076, '#fffaae')
+  }
+  return combine()
+}
+function windsock() {
+  box(0, 0.35, 0, 0.048, 0.83, 0.048, navy)
+  ball(0, 0.78, 0, 0.084, sunGold)
+  for (let i = 0; i < 5; i++) {
+    const r = 0.165 - i * 0.017
+    box(0.106 + i * 0.172, 0.665 - i * 0.029, 0, 0.176, r, r, i % 2 ? cream : '#ed563a', 0, -0.12)
+  }
+  return combine()
+}
+function barrier() {
+  box(0, 0.33, 0, 0.14, 0.63, 0.1, navy)
+  for (let k = -2; k <= 2; k++)
+    box(k * 0.237, 0.65, 0, 0.235, 0.22, 0.11, k % 2 ? cream : '#d44626')
+  ball(0, 0.88, 0, 0.143, '#ffb038')
+  return combine()
+}
+
+export function cableway(scene, log) {
+  const group = new R.Node()
+  const gate = towers.map(() => barrier())
+  const flags = towers.map(() => windsock())
+  const stops = terminals()
+  const cars = towers.map((_, i) => {
+    const cabin = gondola(i)
+    cabin.scale.set(1.32, 1.05, 1.26)
+    return [cabin, cabin.clone()]
+  })
+  for (let i = 0; i < 3; i++) {
+    const [u, v] = platforms[i]
+    gate[i].position.set(u - 0.9, 0.1, v + (i === 2 ? -0.72 : 0.72))
+    flags[i].position.set(towers[i][0] + 0.39, 4.4, towers[i][1])
+    group.add(gate[i], flags[i], ...cars[i])
+  }
+  group.add(stops)
+  scene.add(group)
+  const { a, e } = log
+  return {
+    step() {
+      group.visible = log.night
+      if (!group.visible) return
+      const closure = e.activeClosure()
+      for (let i = 0; i < 3; i++) {
+        flags[i].visible = !!log.get('revised')
+        flags[i].rotation.y = 0.3 * Math.sin(log.get('elapsed') * 3.82 + i * 0.72)
+        gate[i].visible = i === closure
+        cars[i][0].visible = cars[i][1].visible = false
+      }
+      for (let k = 0; k < 6; k++) {
+        if (!a['lift.riders'][k]) continue
+        const src = a['lift.bay'][k],
+          dest = a['lift.town'][k]
+        const t = e.flight(k)
+        const car = cars[dest][k % 2]
+        const [x, y, z] = suspension(src, dest, t)
+        car.visible = true
+        car.position.set(x, y, z)
+        const [u, v] = towers[dest]
+        car.rotation.y = -Math.atan2(v - z, u - x)
+        car.rotation.z = 0.042 * Math.sin(Math.PI * t) * Math.sin(12 * t)
+      }
+    },
+    pedestrian(i, slot, obj) {
+      const k = a['passage.route'][i]
+      const via = a['lift.bay'][k]
+      const [x, z] = platforms[via],
+        [u, v] = towers[via]
+      const start = a['passage.reached'][i],
+        end = a['passage.ready'][i]
+      const t = Math.max(0, Math.min(1, (log.get('elapsed') - start) / (end - start)))
+      const row = ((slot % 7) - 3) * 0.286,
+        depth = ((Math.floor(slot / 7) % 5) - 2) * 0.28
+      obj.position.set(
+        x + (u + row - x) * t,
+        0.282 + Math.sin(16 * t) * 0.028,
+        z + (v + depth - z) * t,
+      )
+      obj.rotation.y = t === 1 ? Math.PI / 2 : -Math.atan2(v - z, u - x)
+    },
+  }
+}

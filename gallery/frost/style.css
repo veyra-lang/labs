@@ -267,3 +267,721 @@
     font-size: 11px;
   }
 }
+
+.frost #tools #riverRun,
+.frost #tools #sled {
+  background: #243c65;
+  border-color: #8adbef94;
+  color: #bdecff;
+}
+.frost #tools #riverRun.ice {
+  background: #84e4f0;
+  color: #142752;
+}
+.frost #extra #riverGuide {
+  pointer-events: auto;
+  width: min(430px, 94vw);
+  max-height: 94dvh;
+  overflow: auto;
+  touch-action: pan-y;
+  border: 3px solid #e4f6ff;
+  color: #e7f2ff;
+  background: #152648;
+  padding: clamp(12px, 3vw, 20px);
+}
+.frost #riverGuide::backdrop {
+  background: #0b1a3bba;
+}
+.frost #riverGuide h2 {
+  margin: 0 0 12px;
+  font: 700 clamp(14px, 4vw, 18px) Title;
+  color: #ffdc7f;
+}
+.frost #riverGuide p {
+  margin: 10px 0;
+  font-size: clamp(12px, 3.8vw, 14px);
+}
+.frost .winterChart {
+  padding: 8px;
+  background: #253f67;
+}
+.frost .winterChart svg {
+  display: block;
+  width: 100%;
+  height: clamp(92px, 22dvh, 186px);
+}
+.frost .winterChart div,
+.frost #riverGuide > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+}
+.frost .winterChart span,
+.frost .winterChart strong {
+  font: 800 12px Manrope;
+  color: #edc298;
+}
+.frost .winterChart strong {
+  color: #86f0ff;
+}
+.frost #riverForecast {
+  color: #ffdd91;
+  font-weight: 800;
+}
+.frost #riverGuide button {
+  min-height: 40px;
+  border-radius: 0;
+}
+@media (max-width: 700px) {
+  .frost #tools.mapChoice #wave,
+  .frost #tools #riverRun,
+  .frost #tools.riverMode #improve,
+  .frost #tools.riverMode #sell,
+  .frost #tools.riverMode #sled {
+    grid-column: span 2;
+  }
+  .frost #tools.hauling #sled {
+    grid-column: 1 / -1;
+  }
+  .frost #tools.riverMode #improve,
+  .frost #tools.riverMode #sell,
+  .frost #tools.riverMode #sled {
+    min-height: 46px;
+  }
+  .frost #tools #riverRun {
+    padding: 0 2px;
+  }
+}
+@media (max-width: 370px) {
+  .frost #tools #wave,
+  .frost #tools #riverRun,
+  .frost #tools.riverMode #improve {
+    font-size: 11px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .frost #tools.riverMode #improve,
+  .frost #tools.riverMode #sell,
+  .frost #tools.riverMode #sled {
+    min-height: 37px;
+  }
+  .frost #riverGuide {
+    width: min(685px, 94vw);
+  }
+  .frost #riverGuide .winterChart {
+    float: left;
+    margin-right: 12px;
+    width: 35%;
+  }
+  .frost #riverGuide p {
+    font-size: 12px;
+    margin: 6px 0;
+  }
+}
+
+/* Leave the north outlet of the river visible at every scale. */
+.frost.riverRun.wideRoute #depot {
+  left: 1.7%;
+  transform: none;
+}
+.frost.riverRun.wideRoute #mailStatus {
+  right: 1.7%;
+  left: auto;
+  transform: none;
+  top: 2%;
+}
+.frost #tools #riverRun,
+.frost #tools #wave {
+  transition: none;
+}
+.frost #tools #wave:disabled {
+  opacity: 1;
+  background: #192e4e;
+  color: #b4cde8;
+}
+@media (max-width: 720px) and (orientation: landscape) {
+  .frost.riverRun.wideRoute #mailStatus {
+    font-size: 10px;
+  }
+  .frost.riverRun.wideRoute #depot {
+    font-size: 8px;
+  }
+}
+/* The campaign entrance stays visible beside the game title. */
+#brand:has(#changeMode) {
+  gap: 10px;
+  min-width: 0;
+}
+#changeMode {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 32px;
+  padding: 4px 11px;
+  background: var(--pass, #ffe6a5);
+  color: var(--pass-ink, #243327);
+  border-radius: 8px;
+  font: 800 12px Manrope;
+}
+@media (max-width: 620px) {
+  #brand:has(#changeMode) {
+    display: grid;
+    gap: 0;
+    line-height: 1;
+  }
+  #brand:has(#changeMode) strong {
+    font: 800 9px Manrope;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  #changeMode {
+    font-size: 10px;
+    min-height: 24px;
+    padding: 2px 6px;
+  }
+}
+@media (max-width: 380px) {
+  #brand:has(#changeMode) strong {
+    display: none;
+  }
+  #changeMode {
+    min-height: 32px;
+  }
+}
+#atlasBook {
+  max-width: min(94vw, 690px);
+  width: 100%;
+  max-height: 91dvh;
+  padding: 0;
+  border: 1px solid var(--map-edge);
+  border-radius: 22px;
+  background: var(--map-paper);
+  color: var(--map-ink);
+  box-shadow: 0 20px 70px #0006;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#atlasBook::backdrop {
+  background: #09131991;
+  backdrop-filter: blur(4px);
+}
+#atlasBook header,
+#atlasBook footer {
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 21px;
+  background: var(--map-ink);
+  color: var(--map-paper);
+}
+#atlasBook header small {
+  font:
+    500 11px Plex,
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 1.75px;
+}
+#atlasBook h2 {
+  margin: 0;
+  font:
+    700 clamp(22px, 4vw, 32px)/1.1 Title,
+    serif;
+}
+#atlasBook button {
+  min-height: 39px;
+  border: 1px solid var(--map-edge);
+  background: var(--map-paper);
+  color: var(--map-ink);
+  font: 800 13px Manrope;
+  padding: 5px 12px;
+  white-space: normal;
+  border-radius: 10px;
+}
+#atlasBook button:hover,
+#atlasBook button:focus-visible {
+  outline: 2px solid var(--map-edge);
+  outline-offset: 1px;
+}
+#atlasBook #atlasClose {
+  font-size: 22px;
+  min-width: 41px;
+  border-radius: 50%;
+}
+#atlasRegions {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  padding: 17px 18px 0;
+}
+#atlasBook #atlasRegions button {
+  font: 600 12px Plex;
+  padding: 5px 2px;
+}
+#atlasBook [aria-pressed='true'],
+#atlasBook [data-rank='next'],
+#atlasBook #atlasReturn {
+  color: var(--pass-ink);
+  background: var(--pass);
+}
+#atlasLevels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 16px 18px 18px;
+  gap: 8px;
+}
+#atlasBook #atlasLevels button {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  text-align: left;
+  gap: 8px;
+  min-height: 53px;
+}
+#atlasLevels b {
+  font:
+    700 19px Title,
+    serif;
+}
+#atlasLevels small {
+  font: 700 10px Manrope;
+  opacity: 0.8;
+}
+#atlasBook [aria-current] {
+  box-shadow: inset 0 0 0 2px var(--map-edge);
+}
+#atlasBook [data-rank='done'] small {
+  font-size: 17px;
+}
+#atlasBook footer small {
+  font-size: 11px;
+  max-width: 340px;
+}
+#atlasReturn {
+  flex: none;
+}
+@media (max-width: 570px) {
+  #atlasBook header,
+  #atlasBook footer {
+    padding: 10px 14px;
+  }
+  #atlasRegions {
+    padding: 10px 10px 0;
+    gap: 4px;
+  }
+  #atlasBook #atlasRegions button {
+    font-size: 10px;
+    min-height: 32px;
+  }
+  #atlasLevels {
+    grid-template-columns: 1fr;
+    gap: 5px;
+    padding: 10px;
+  }
+  #atlasBook #atlasLevels button {
+    min-height: 42px;
+  }
+  #atlasBook footer small {
+    font-size: 10px;
+  }
+}
+.north {
+  --pass: #ffd06b;
+  --pass-ink: #192949;
+  --map-paper: #e1f3ff;
+  --map-ink: #182d55;
+  --map-edge: #779cbe;
+  --midnight: #102248;
+}
+.north[data-snow='2'] {
+  --midnight: #0c3851;
+}
+.north[data-snow='3'] {
+  --midnight: #4b2743;
+}
+.north[data-snow='4'] {
+  --midnight: #252355;
+}
+.north[data-snow='5'] {
+  --midnight: #16163b;
+}
+.north > header,
+.north #tools {
+  background: var(--midnight);
+}
+.north #atlasBook,
+.north #atlasBook button {
+  border-radius: 1px;
+}
+.north #atlasBook #atlasLevels button {
+  border-bottom-width: 3px;
+}
+.north #atlasBook b {
+  font: 500 11px Title;
+}
+.north #atlasBook h2 {
+  font: 500 clamp(12px, 2.1vw, 21px)/1.4 Title;
+  margin-top: 8px;
+}
+.north #extra #dispatchHead {
+  position: absolute;
+  inset: 8px 10px auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  z-index: 3;
+  gap: 8px;
+  pointer-events: none;
+}
+#dispatchHead > *,
+#reportStrip,
+#dispatchEnd {
+  background: var(--midnight);
+  border: 2px solid #e8faff;
+  color: #fff4d8;
+  box-shadow: 0 3px 0 #19283c90;
+  min-height: 44px;
+  font: 800 13px/1.16 Manrope;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  padding: 5px 13px;
+  text-align: center;
+  border-radius: 1px;
+}
+#dispatchHead small,
+#dispatchEnd small {
+  font: 500 11px Plex;
+  color: #bfe4ff;
+  text-transform: uppercase;
+}
+#dispatchHead button {
+  pointer-events: auto;
+  border-radius: 1px;
+}
+#dispatchHead #winterMap {
+  max-width: 49%;
+  white-space: normal;
+  text-align: left;
+  justify-items: start;
+}
+#dispatchHead #winterMap b {
+  font: 800 clamp(12px, 1.5vw, 19px) Manrope;
+  line-height: 1.04;
+}
+#dispatchHead #winterMap small,
+#dispatchEnd span {
+  color: var(--pass);
+}
+#dispatchHead #raidGuide {
+  font-size: 13px;
+  width: 109px;
+}
+#dispatchHead #mailLoad b {
+  font: 400 12px Title;
+}
+#dispatchHead #mailLoad {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#dispatchEnd,
+#reportStrip {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 8px;
+  width: max-content;
+  max-width: 94%;
+  min-height: 32px;
+}
+#dispatchEnd {
+  bottom: 50%;
+  transform: translate(-50%, 50%);
+  padding: 17px 19px;
+  gap: 9px;
+  min-width: 220px;
+  z-index: 3;
+}
+#dispatchEnd > b {
+  font: 500 16px Title;
+}
+#dispatchEnd small {
+  font-size: 12px;
+}
+#reportStrip.storm {
+  color: #fff3de;
+  background: #943839;
+}
+.north #tools {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  max-height: none;
+  min-height: 77px;
+  overflow: visible;
+}
+#crewCards,
+#dispatchControls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.north #tools #crewCards button,
+.north #dispatchControls button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 90px;
+  padding: 3px 9px;
+  min-height: 55px;
+  line-height: 1.12;
+}
+#crewCards button[data-kind='1'] {
+  --trim: #ffd394;
+}
+#crewCards button[data-kind='2'] {
+  --trim: #7ddffd;
+}
+#crewCards button[data-kind='3'] {
+  --trim: #ff998b;
+}
+#crewCards b {
+  color: var(--trim);
+  font-size: 12px;
+}
+#crewCards i {
+  font: 800 9px Manrope;
+  color: #ffdd83;
+}
+#crewCards small {
+  font-size: 11px;
+}
+.north #tools #crewCards button {
+  border-bottom: 3px solid var(--trim);
+  min-width: 104px;
+}
+.north #tools #crewCards [aria-pressed='true'] {
+  background: var(--trim);
+  border-color: #fff2ad;
+  color: #142148;
+}
+#crewCards [aria-pressed='true'] b,
+#crewCards [aria-pressed='true'] i {
+  color: #142148;
+}
+.north #tools #crewCards button:disabled {
+  opacity: 0.79;
+}
+.north #tools #dispatchControls button {
+  min-width: 58px;
+  font-size: 13px;
+}
+.north #tools #dispatchControls #sendPatrol {
+  background: #ffcb5b;
+  border: 1px solid #fff9d6;
+  color: #102040;
+  font: 800 14px Manrope;
+  min-width: 138px;
+}
+.north #extra button.mailZone {
+  overflow: visible;
+}
+.north .mailZone > span {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 800 10px Manrope;
+  color: #fff;
+  background: #142346f2;
+  border: 1px solid #e3f7ff;
+  min-width: 15px;
+  line-height: 1.13;
+  padding: 0 2px;
+}
+.north #extra .mailZone.hint {
+  outline: 3px solid #f95737;
+  box-shadow: 0 0 0 7px #fff498aa;
+}
+#weatherChart {
+  background: #e2f5ff;
+  color: #152348;
+  border: 3px solid #fff;
+  width: min(92vw, 480px);
+  padding: 14px;
+  max-height: 88dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font: 600 14px/1.49 Manrope;
+}
+#weatherChart::backdrop {
+  background: #122544a8;
+  backdrop-filter: blur(4px);
+}
+#weatherChart header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: transparent;
+  height: auto;
+  color: #16365f;
+  padding: 0;
+  gap: 8px;
+}
+#weatherChart h2 {
+  margin: 0;
+  font: 500 16px Title;
+}
+#weatherChart button {
+  background: #172b52;
+  color: #fff;
+}
+#raidWaves {
+  background: #18335a;
+  color: #ffebbe;
+  font: 500 13px/1.65 Plex;
+  padding: 10px 24px 10px 38px;
+}
+@media (max-width: 675px) {
+  .north #tools {
+    display: grid;
+    grid-template-columns: 1fr;
+    padding: 5px 8px;
+    gap: 5px;
+    min-height: 104px;
+  }
+  .north #tools #crewCards button {
+    padding: 3px 4px;
+    min-height: 47px;
+    min-width: 0;
+    flex: 1;
+  }
+  .north #tools #dispatchControls button,
+  .north #tools #dispatchControls #sendPatrol {
+    min-height: 37px;
+    min-width: 0;
+    flex: 1;
+  }
+  .north #tools #dispatchControls #sendPatrol {
+    flex: 2;
+  }
+  #dispatchHead > #mailLoad {
+    position: static;
+    transform: none;
+  }
+  #dispatchHead #mailLoad b {
+    font-size: 9px;
+  }
+  #dispatchHead #raidGuide {
+    width: 77px;
+    padding: 4px 2px;
+    font-size: 11px;
+  }
+  #dispatchHead > * {
+    padding: 5px 7px;
+    min-height: 41px;
+  }
+  #dispatchHead small {
+    font-size: 10px;
+  }
+  #dispatchHead #winterMap {
+    flex: 1;
+    max-width: 50%;
+  }
+  .north #extra #dispatchHead {
+    inset: 6px 6px auto;
+    gap: 4px;
+  }
+  #reportStrip {
+    font-size: 11px;
+    bottom: 6px;
+    padding: 4px 8px;
+    max-width: 96%;
+    min-height: 27px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .north #tools {
+    display: flex;
+    min-height: 56px;
+    padding: 3px 6px;
+    gap: 6px;
+  }
+  .north #tools #crewCards button {
+    min-width: 83px;
+    min-height: 45px;
+    padding: 2px 6px;
+    gap: 1px;
+  }
+  .north #tools #dispatchControls button,
+  .north #tools #dispatchControls #sendPatrol {
+    min-height: 45px;
+    padding: 3px 5px;
+  }
+  .north #tools #dispatchControls #sendPatrol {
+    min-width: 108px;
+  }
+  #dispatchHead > #mailLoad {
+    position: static;
+    transform: none;
+  }
+  .north #extra #dispatchHead {
+    display: grid;
+    inset: 10px auto auto 7px;
+    gap: 8px;
+    width: min(21vw, 155px);
+  }
+  #dispatchHead #winterMap {
+    max-width: none;
+    min-height: 34px;
+  }
+  #dispatchHead #mailLoad b {
+    font-size: 9px;
+  }
+  #dispatchHead > * {
+    padding: 6px 8px;
+  }
+  #dispatchHead #raidGuide {
+    width: 100%;
+  }
+  #reportStrip {
+    right: 7px;
+    left: auto;
+    top: 10px;
+    bottom: auto;
+    transform: none;
+    width: min(19vw, 163px);
+    padding: 9px;
+    font-size: 12px;
+  }
+}
+.north #crewCards button,
+.north #dispatchControls button {
+  transition: none;
+}
+.north #dispatchControls #sendPatrol:disabled {
+  opacity: 0.79;
+}
+@media (max-width: 365px) {
+  #dispatchHead #winterMap small {
+    font-size: 9px;
+    white-space: nowrap;
+  }
+  #dispatchHead #winterMap b {
+    font-size: 10px;
+  }
+  #dispatchHead #mailLoad b {
+    font-size: 8px;
+  }
+  #dispatchHead #raidGuide {
+    width: 63px;
+    font-size: 10px;
+  }
+}

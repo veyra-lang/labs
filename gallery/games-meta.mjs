@@ -1,208 +1,255 @@
 // Case-study text describes the shipping game. Timing data is measured by
 // the common evidence runner, never estimated from the interactive frame rate.
 export const gameNotes = {
-  chess: {
-    measure: 'Initialise the position and count every three-ply line. The expected count is 8,902.',
-    build: 'node tools/gallery.mjs chess',
-    operations:
-      'generate and explain share a rejection test. push and pop support perft and short search. seek restores a packed position including en passant and castling rights.',
-    pitch:
-      'Try a move that exposes your king. Trace the attack, then turn a losing line around against a local opponent.',
-    design:
-      'One Veyra move generator drives the board, the opponent and the explanation of a rejected move. A rejected castle supplies the attacked square and the attacker. Six independent perft positions check the generator, including 4,865,609 move paths over five plies from the initial position.',
-    alternative:
-      'A chess library could supply the legal moves. Keeping the validation in the same module also gives the interface a concrete blocker or attack line. The board and its rights fit in a bounded history with exact comparisons for repetitions.',
-    experiment:
-      'Open Mate in two. Promote on c8 to a queen and Black has no legal reply. Reset and choose a rook. After the forced king move, play Ra8 for mate. The Pinned rook study shows the attack line on a rejected move.',
-    limit:
-      'The local opponent searches up to three plies plus two tactical plies. Draws include claims, automatic repetition and move-count rules, stalemate, standard insufficient material and sealed pawn walls. The engine cannot prove every blocked dead position. There is no tournament clock.',
-  },
-  maze: {
-    measure:
-      'Generate floor 1987, follow directions through all three changes and count forward steps to the lift. The result is 42.',
-    build: 'node tools/gallery.mjs maze',
-    operations:
-      'fold joins four wings. survey searches the connected graph. step moves the player, while mark and remember preserve the history of the visited rooms.',
-    pitch:
-      'Recover three tapes on a floor that changes its corridors after every pickup. Your chalk survives. Your map goes out of date.',
-    design:
-      'A recursive Veyra function joins four smaller wings at each scale. At least three of their four seams stay open, keeping the whole floor connected. One four-bit door mask drives movement, the remembered map and the geometry built by the host.',
-    alternative:
-      'Opening doors at random can strand the player. Here every fold preserves a path by construction. A separate breadth-first search in the tests checks walls in both directions. The in-game search gives one optional direction at a time.',
-    experiment:
-      'On floor 1987, mark the lift and walk three rooms forward. Picking up the tape changes 42 passages. The notebook keeps your mark and hatches old corridors. Compare your return trip with Route, then try the 16 by 16 complex.',
-    limit:
-      'Movement uses room centres and quarter turns. There are 10,000 codes at each of two sizes. The test visits all 20,000 combinations with guidance. The analog camera effect comes from a WebGL shader. A simpler ray caster runs when WebGL 2 is unavailable.',
-  },
   play: {
     measure:
       'The benchmark flies course 101 for 240 ticks with the scenic autopilot and returns distance. Training, paired play and rendering are separate.',
     build: 'node tools/build.mjs',
-    operations:
-      'collect gathers 20,832 demonstrations. learn trains 97 parameters. steer evaluates one axis at a time. flyPair and wingCross resolve both lanes.',
+    heading: 'Wing relay · meet at the same gate',
     pitch:
-      'Teach a wingman to fly. Take the turquoise lane, meet your partner at each gate and unlock a shorter route together.',
+      'Fly the pink lane and pass your recording to a friend. Clear two gates together in a set of three to open a gold shortcut.',
+    operations:
+      'sendWing records the first pilot. legPosition measures progress. locate samples the separate relay path while followStep scores both lanes.',
     design:
-      'One fixed 120 Hz Veyra simulation accepts manual steering, the training controller or the learned policy. In the paired course it interpolates both crossings at the gate plane. Two joint hits in three open a gold route. Each successful shortcut shortens all remaining gate depths by 90 metres.',
+      'The first pilot records steering commands. A second Veyra instance replays them from the start to verify the result. The returning pilot sees a partner positioned by progress between gates, so flying faster never erases a missed gate.',
     alternative:
-      'The menu autopilot follows a preset curve. The teacher responds to four live inputs and supplies the demonstrations. Training stays separate from flight. The deployable model holds 97 parameters, and the 244-byte version uses a scale per neuron.',
+      'A recording of the screen would show a fixed pace. Sampling the path by gate lets the second pilot slow down, rewind or take a shortcut and still meet the lead.',
     experiment:
-      'Choose Fly pair and train in the browser. Compare the steering error for the two weight formats. Start a paired flight and select each turquoise marker. Take a gold shortcut, rewind past it and choose the regular gate instead. Replay uses both recorded steering streams.',
+      'Choose Wing relay and try a practice partner. Fly the turquoise lane. Two joint hits in three gates open a gold gate on the next approach. Take it with B. Hold R to rewind and try the other line.',
     limit:
-      'Training and evaluation share a course generator. The paired run puts both ships on one longitudinal clock and tests their lateral steering. It is an arcade model. The Veyra renderer draws the sea and aircraft from the chase camera.',
+      'Both legs use the stock flight profile. A saved wing holds up to 9,600 input ticks. Replay checks consistency only. A wing does not identify its author.',
+  },
+  islands: {
+    measure: 'Rebuild all chunks in the 160 by 80 by 160 world and count the visible quads.',
+    build: 'node tools/gallery.mjs islands',
+    heading: 'Cloud Orchard · a garden you can fly',
+    pitch:
+      'Raise five garden beds to make a wind path. Fly through the flowers and search for the sunseed that leads to Moonwell.',
+    operations:
+      'plantBlock edits a bed. orchardReady checks the connections. streamSample sets the wind path. The original mesh workload still rebuilds all 2,048,000 cells.',
+    design:
+      'Each block changes the height of one garden bed in the voxel world. The same five heights determine the turn, lift and width of the wind path. Scout previews the route that the flight solver uses.',
+    alternative:
+      'A fixed flight path is easier to tune. Here a single block edit can fix a broken connection or make an outside flower harder to catch. Undo the edit and compare the two paths.',
+    experiment:
+      'Choose Cloud Orchard. Connect both wheels using all five beds. Keep adjacent heights within one block. Scout the line before you fly. Raise the starred bed to three and catch the wider sunseed in each garden to find Moonwell.',
+    limit:
+      'A missed quota or a long excursion outside the current returns the skiff to the garden. A saved garden restarts at launch after a reload. The full-world mesh measurement covers terrain rather than a flight.',
   },
   rail: {
     measure:
       'Initialise the morning shift and advance 600 ticks at 60 Hz. Compare the first train’s position.',
     build: 'node tools/gallery.mjs rail',
-    operations:
-      'sell creates through tickets, unload starts a transfer, board handles waiting passengers, and terminate checks the actual destination.',
+    heading: 'Sky lifts · reserve a seat before departure',
     pitch:
-      'A late connection is holding up the express. Keep the platform clear and get every passenger home.',
+      'Dispatch two trains on a single line, then handle crowded junctions and last-minute repairs across five districts.',
+    operations:
+      'reroute transfers reservations. warnings reports capacity and timing separately. reachLift decides which riders reach a cable car before departure.',
     design:
-      'In Veyra a ticket keeps its destination when its owner changes trains. The simulation moves travellers from carriage to platform to a later service and checks their actual terminus. The same tick keeps the points locked until the last coach clears. Open Tickets to inspect the four times for a passenger who changed trains. The exported Veyra test checks every ticket against the actual result.',
+      'The dispatch board counts seats separately from walking time. Changing an interchange transfers the whole passenger group between two reservation lists. A rider can still miss a connection in a queue. The ticket ledger follows the actual trip.',
     alternative:
-      'A train count alone can hide a missed connection. Individual tickets make the choice measurable. A shared track reservation prevents a faster train from overlapping a service held at the platform.',
+      'Capacity alone cannot reveal a late connection. Compare the predicted walk with the time on a passenger’s ticket to see how a queue or a held train changed the result.',
     experiment:
-      'Play Rush hour. Read the next request under each switch. Wait for transfers to get all 195 passengers home, including 50 who change trains. Open Tickets and compare the same routes without braking. Waiting brings home 195 in 86.90 seconds. Leaving on time brings home 186 in 83.65 seconds. Load the JSON to inspect a ticket again.',
+      'Open Sky lifts. Compare seats with expected riders, then move one train to the other interchange. Watch both rows change. Dispatch the trains and inspect a missed connection in the ticket ledger.',
     limit:
-      'There are 18 services, three towns and one transfer platform. The two alternatives reuse the completed shift’s termini and set the points for each approaching train. They omit braking. This toy model omits real railway signalling, vehicle dynamics and operating procedures.',
+      'A route locks when its train reaches the interchange. Walking estimates exclude queues. The timetable is specific to the selected shift.',
   },
   echo: {
-    pitch:
-      'Record a getaway, rewind and give your past self the diamond before the courier leaves.',
-    design:
-      'Five takes share 720 clock ticks each. Veyra records two coordinates per sample, so the five routes occupy 28,800 payload bytes. Pressure plates read live and recorded positions at the same tick. The gem has exactly one owner and passes only when both actors meet.',
-    alternative:
-      'A recording of the whole rendered scene would also store light and paper grain. Position tracks let the same gate tests run in a different viewport. A late handover can be retried while keeping the route of the courier.',
-    experiment:
-      'Stand on plate one and cut. Choose Wait before walking and the first recording will open the door. In Records, film a trip to the blue clock and back. On the next take fetch the diamond and meet that recording before it leaves. Open Reels, select Handover and move one frame back to see who held the gem. Save the JSON and open it again, or take the Veyra test home.',
-    limit:
-      'Recorded accomplices repeat their paths even after another decision changes the scene. The clock stops at twelve seconds. Retaking a scene discards its abandoned commands. JSON playback reconstructs the remaining takes from destinations, waits and sampled directions.',
     measure:
       'Act I records three 200-step paths and holds each final position through frame 720. The result is the number of saved takes.',
     build: 'node tools/gallery.mjs echo',
+    heading: 'Footsteps · give a guard somewhere else to look',
+    pitch:
+      'Record a trail of footsteps. Play it back to draw a guard away while another version of you carries the diamond.',
     operations:
-      'walk selects a point, waitHere advances a stationary take, replay samples previous actors, relay changes custody, and cut fills the remaining frames.',
+      'recordStep stores plate crossings. listen follows the playback. visibleAt and observe check exposure. handoff passes the diamond to the next courier.',
+    design:
+      'Stepping onto a brass plate records the frame and the courier’s position. The guard follows the recorded sound on the next take. The wall blocks the sight line. A handoff transfers both the diamond and the risk of being seen.',
+    alternative:
+      'A switch that stays on while a courier stands still would continuously summon the guard. Recording just the crossing lets a short trip set up a much longer getaway.',
+    experiment:
+      'Choose IV · Footsteps. Cross brass plate A and cut the tape. Send the diamond past the guard while the earlier recording draws the guard away. In VI, hand the diamond to your earlier self by the clock.',
+    limit:
+      'Each take lasts twelve seconds. The night scenes use a separate recording format. Replaying a night recording checks the timing and position of footsteps.',
   },
   runes: {
-    pitch:
-      'Teach the forest your handwriting. Raise a ridge, split a stream and send lightning along the wet roots.',
-    design:
-      'Veyra normalises a stroke into twenty points, then a local classifier checks it against three learned gestures. The recognised summit changes the terrain. Forty-eight falling drops trace the slopes and mark a 41-cell channel. A bolt reaches a root only across a continuous wet path.',
-    alternative:
-      'A template matcher is a good starting point for three signs. Training on perturbed strokes accepts changes in direction and shape. A separate distance check rejects unfamiliar strokes, and a duplicate template is refused before replacing the old sign.',
-    experiment:
-      'Trace a summit, tide and bolt. The first stream goes right, the next goes left, and the last splits. Open Journal. In the water study, compare a bare channel, one slope and both slopes. The bolt reaches 0, 21 or 41 wet cells. Choose a new trial, teach a glyph, then compare your actual stroke against its template.',
-    limit:
-      'This is a fictional miniature landscape with a sampled runoff path. Three local templates and synthetic variants provide no estimate of handwriting accuracy on a population. A recording accepts 64 strokes and 10,240 points. Export the JSON to resume a trial, or a Veyra test to reproduce its matches and water distribution.',
     measure:
       'Initialise the three glyphs, run 1,560 training updates and report the last loss. Drawing and water simulation are separate.',
     build: 'node tools/gallery.mjs runes',
+    heading: 'Guardian · read the slope before drawing',
+    pitch:
+      'Raise a ridge with a pen stroke. Draw a tide towards the exposed roots before the guardian turns the slope again.',
     operations:
-      'normalizeStroke and train build the gesture model. custom rejects duplicate templates. rainfall sends drops along the ridge and conductive checks both paths to the roots.',
+      'guardTrial starts the moving ridge. reverseCue tests the stroke direction. placeTide chooses the bank and heightAt shapes the runoff.',
+    design:
+      'The classifier recognizes a wave drawn in either direction. A second comparison against the reversed stroke decides which bank receives the tide. The same height function draws the ground and accelerates each droplet.',
+    alternative:
+      'A label alone would send every wave the same way. Keeping the original stroke gives the player a second choice without adding another button or a second classifier.',
+    experiment:
+      'Choose Guardian. Draw Summit, then send Tide towards the dry bank. Watch the slope change. Start the next wave at the gold dot and aim for the newly exposed roots. Check the Journal after the bolt.',
+    limit:
+      'A symmetric or retraced wave can be ambiguous. Shift the stroke towards the intended bank. Guardian journals and the original rune recordings use separate formats.',
   },
   deep: {
-    pitch:
-      'Turn off your lamp, send a short pulse through the dark and catch a wave of living light before the bells scatter.',
-    design:
-      'Nine projected bell centres determine framing, exposure and which animals are actually in the shot. Each flash builds a small graph from their positions. The earliest arrival time sets when a neighbour glows. The score rises only by the improvement over the best photo of that species.',
-    alternative:
-      'Reading pixels back from the graphics card could identify a visible animal. Keeping the positions, shutter and propagation in Veyra also allows tests to reproduce a close call without loading a renderer. The host still draws tentacles and captures the actual frame.',
-    experiment:
-      'Photograph the Moon veil and Coral bell, switch off the lamp and find the Phantom. Tap Pulse briefly and photograph two or more glowing animals at once. Try a longer pulse, watch the group scatter and inspect the four-shot album.',
-    limit:
-      'The creatures and their response distances are fictional. The fourth shot counts simultaneous lights separately from the 300-point species score. The simulation tests projected centres and does not infer a subject from pixels.',
     measure:
       'Project nine bells over 120 steps, switch off the lamp on step 57 and return the dark adaptation level.',
     build: 'node tools/gallery.mjs deep',
+    heading: 'Migration · bring the school home',
+    pitch:
+      'Photograph a ripple of light, then guide nine jellyfish through three habitats. A straggler gets one more chance on the next tide.',
     operations:
-      'step projects the swimming group, bearing and pan support manual framing, strobe propagates light by distance, and shoot reports both the new rating and the score increase.',
+      'guide moves the lure. callSchool tightens the group. swim advances one tick and through checks the ring drawn on screen.',
+    design:
+      'A lure steers the school at 120 updates per second. Close pairs exchange opposite impulses. The ring on screen and the passage test use the same centre, radius and tide. A call changes velocity, so an animal still needs time to turn.',
+    alternative:
+      'Moving every animal directly to the lure would keep the group together. Steering by acceleration lets a current split the group and makes the timing of the call matter.',
+    experiment:
+      'Choose Guide school. Keep your light inside the ring. An amber bell missed the last passage. Use a call before the next tide to draw it back. Bring at least six to the vents, then return to Photo dive to check your album.',
+    limit:
+      'Two consecutive misses lose a swimmer. The best crossing score uses local browser storage when available. Photos last for the current page.',
   },
   silk: {
-    pitch:
-      'Wrap your scarf around a stone peg. The swing tightens. Release from the last spring spar and land on the far ledge.',
-    design:
-      'Veyra checks a one-sided rope constraint at 120 Hz. When the scarf wraps a peg, the distance from the branch to the peg is subtracted from the free radius. The final spar adds an upward impulse on a timed release. A separate landing test checks foot height at the cliff face.',
-    alternative:
-      'A full rigid-body solver could handle arbitrary contacts. A single pivot switch is enough for these authored branches. Restoring the pivot, radius, velocities and 21 scarf points together lets you rewind through the wrap and choose a different release.',
-    experiment:
-      'Choose Hook and release on the cue. On the second branch, watch the scarf bend around the peg. Rewind and release later. The final red pennant marks the spring that clears the far ledge.',
-    limit:
-      'There are eleven branches per course and four selected pegs. Each swing supports one wrap. Slow cues stretch the time available for input. The arcade spring and scarf are stylised, and rewind stores only the most recent 480 simulation steps.',
     measure:
       'Start the valley, attach to the first branch and run 120 ticks. The reported value is horizontal position.',
     build: 'node tools/gallery.mjs silk',
+    heading: 'Wind forks · keep a ribbon or a safety net',
+    pitch:
+      'Swing from moving pines. The high branch earns a ribbon. The low one gives you a net for the next missed catch.',
     operations:
-      'grab stores the line length. swing changes the pivot and removes outward velocity at full extension. cloth updates the scarf and landing checks the runner against the same edge drawn on screen.',
+      'forkAhead locates the next unclaimed choice. path changes its height. sway moves the anchors. swing resolves the rope and step checks the net.',
+    design:
+      'A branch moves while the scarf is taut. The rope removes outward speed relative to that moving anchor. Changing the route affects only unused grips. A silk net catches a missed swing with an impulse at the moment of rescue.',
+    alternative:
+      'A static anchor makes the release easier to predict. Here the anchor can move with the runner or against them. The same release height can produce two different landings.',
+    experiment:
+      'Choose Wind forks. Take the lower branch, then miss a grip to use the net. Rewind through the catch. Try the upper route and release while the next branch is coming towards you.',
+    limit:
+      'Three forks give eight paths. Carry one rescue net at a time. Rewind holds 480 physics steps. A manual run without rewind ranks ribbons before time.',
   },
   glass: {
-    pitch:
-      'Turn mirrors to mix stained-glass colours. In the last two chambers, delay the early beams until all their pulses arrive together.',
-    design:
-      'Veyra packs the three primary colours into a bit set. Each directed edge accepts a primary at most once, bounding the queue at 588 entries. The two timed chambers also count one beat per cell and one extra beat per reflection. Matching colours alone cannot light the final pane.',
-    alternative:
-      'A recursive beam tracer needs a way to terminate a reflected cycle. The queue retains only new colours. A second walk through each timed path preserves the arrival time that a union of colours would discard.',
-    experiment:
-      'In Choir, direct both colours to the pane. Send them immediately and compare the arrival beats. Delay blue by five beats and try again. In Fresco, bring all three arrivals to beat nine. Each completed chamber lights a panel in the exported rose window.',
-    limit:
-      'The first seven chambers use static colour mixing. Timed chambers have a single path per source and no splitters. Source delays cycle from zero to five beats. The latest 256 turns can be undone and play continues past that limit.',
     measure:
       'Load chamber VII and offer one turn to every cell, including fixed tiles. The result is the final queue length.',
     build: 'node tools/gallery.mjs glass',
+    heading: 'Echo rooms · delay a branch of light',
+    pitch:
+      'Turn mirrors to mix stained glass, then delay a split beam until every window lights up on the same beat.',
     operations:
-      'offer and cast propagate new colour bits. trace measures each timed path. synchronise and fire compare arrival beats, while a rolling history keeps undo bounded.',
+      'enterRoom builds an echo puzzle. changeEcho adjusts a dial or a mirror. chime traces the split beams. nextBeat advances the display one beat.',
+    design:
+      'Each pulse carries a colour and an arrival time. A dial before a fork delays both children. A dial after it changes just one branch. The recorded arrivals let you inspect the first disagreement one beat at a time.',
+    alternative:
+      'A colour-only solver would accept the right mixture at different times. Here arriving one beat late leaves a trace that you can follow back to a single dial.',
+    experiment:
+      'Enter Echo rooms and open chamber X. Play the pulse. One beam arrives at beat five and the other at six. Delay the early branch by one beat and step through the meeting again.',
+    limit:
+      'Each dial has six settings. Shared delays affect every downstream branch. The nine original rooms remain playable, with six additional chambers in the second chapter.',
   },
   frost: {
-    pitch:
-      'An arctic fox stole the post. Stop it on its way back, then collect the missing letters from the snow.',
-    design:
-      'Eight letters move between the depot, carriers, dropped bags and the forest. The simulation checks that the counts still sum to eight. A tower targets escaping carriers first. Preview circles and live targeting share one range calculation.',
-    alternative:
-      'A one-way route could remove a life when a raider enters the depot. A reversible distance along the same path creates a second chance. The post remains recoverable until it reaches the edge of the map.',
-    experiment:
-      'Compare the archer’s 2.96-cell radius with the other towers’ 2.71. Place a mortar near the first bend and ice inside the next loop. Watch the snow fox take a letter. Stop it on the return lane and click the bag before starting the next wave.',
-    limit:
-      'The six-wave map has ten building plots and room for 36 active raiders. The tower scans are bounded by that pool. Progress pauses between waves while bags are still on the ground.',
     measure:
       'Build a mortar and an ice tower, start the first wave and simulate 600 ticks. Compare the number of raiders stopped.',
     build: 'node tools/gallery.mjs frost',
+    heading: 'River run · move the tower before the thaw',
+    pitch:
+      'A frozen river opens a second escape route. Pull a tower across the board by sled and recover the stolen mail.',
     operations:
-      'reach supplies preview and targeting radii. tick reverses carriers at the depot. hurt and dropBag release stolen letters. recover returns them once and finishWave checks the ground.',
+      'frozen checks the river. route commits a carrier at the cabin. canHaul checks for space and relocate transfers the existing tower.',
+    design:
+      'A carrier chooses a route when it reaches the cabin. The choice persists through a thaw. To cover the new path, move a tower to an empty plot. It keeps its upgrades and cannot fire early just because it moved.',
+    alternative:
+      'Rebuilding the tower for each wave would lose its history. Transferring its level and cooldown makes a relocation a real choice, especially during a live wave.',
+    experiment:
+      'Choose River run. Compare the forecast with the cabin crossing. Select a tower, call the sled and choose an empty plot across the river. Watch which carriers take the ice after the freeze.',
+    limit:
+      'A move needs a sled charge and an empty plot. Moving during a wave costs travel time. A planning move costs a charge even before the first wave starts.',
   },
   cards: {
-    pitch:
-      'Seal two laws before facing the king, then share a challenge number and try to win the crown in fewer turns.',
-    design:
-      'A playable card must be in your hand, affordable and effective. An edict binds both sides. Separate Veyra random streams select cards, shuffle your hand and plan the enemy’s moves. Each audience starts with the same deal for both players, even if one of them won the last fight sooner.',
-    alternative:
-      'A list of handcrafted exceptions would work for four cards. Here the same predicates drive the move mask, damage preview, enemy intention and gifts. Rewind restores the hand, the charter and the random stream together.',
-    experiment:
-      'Choose Challenges and enter 1. Open with Steel and Borrow time. Choose the damage gift after the knight, then issue a fresh edict to lift the king’s ward. Win and save your JSON file. Retry with the health gift and compare both runs.',
-    limit:
-      'Classic has a fixed deal. The 1,000 numbered challenges each have a tested winning path. Compare two wins on the same number by turns, then remaining health. Undo holds 48 actions. A shareable record holds up to 4,096 actions and 96 KiB. Verification replays moves locally and cannot identify the player.',
     measure:
       'Deal three hands, attempt each card in slot order and end each round. The check compares the remaining health of the opponent.',
     build: 'node tools/gallery.mjs cards',
+    heading: 'Rival court · answer an earlier law',
+    pitch:
+      'A rival can use an earlier decree against you. Check the claim before taking a gift, then appeal or strike first.',
     operations:
-      'challenge resets a numbered run. trialHand and trialPlan use independent streams. enact commits an edict and seal carries a law forward. The measured three-round case uses Classic.',
+      'citation chooses the precedent. forecast predicts the opening. appeal spends one action to cancel a response. The opponent keeps the remaining laws.',
+    design:
+      'The rival weighs the wounds left after a gift, whether a shield is legal and the cost of a two-hit attack. The forecast and the actual opening share a damage function. An appeal stops one response while leaving the sealed laws in force.',
+    alternative:
+      'A fixed opening would make each gift equally safe in every court. Reusing the actual history means the same offer can be dangerous after a different decree.',
+    experiment:
+      'Choose Rival court. Issue Retribution, then use Longbow and Steel. Play Borrow time after ending the turn. Choose Disarmament and inspect both gifts before sealing the law. Compare a strike with an appeal.',
+    limit:
+      'If the court has no prior law, the rival cites the first seal. Rival records compare with other Rival court runs. The 1,000 numbered challenges retain their original rules.',
   },
   radio: {
     measure:
       'Tune the three channels in the first case for 48 ticks each. All three station bearings should lock. This timing excludes the moving-vessel solver and chart.',
     build: 'node tools/gallery.mjs radio',
-    operations:
-      'tune and step decode the carriers. later records the previous bearings. locate solves the two normal equations. predict compares the moving vessel with the cutter range and mark checks both time and position.',
+    heading: 'Course changes · intercept a turning vessel',
     pitch:
-      'Catch three distress signals. Plot the ship, compare two reports six minutes apart and dispatch a cutter to meet it.',
+      'A third radio report puts the ship off its predicted course. Pick a departure and a final speed that beat the fog without exhausting the cutter.',
+    operations:
+      'latestFix locates the newest observation. demand computes fuel use. viable checks the deadline and fuel. rewindCourse keeps the third fix.',
     design:
-      'Veyra stores each station’s frequency, lock and direction together. Two sets of three directions give two positions by least squares. The module derives a velocity and solves for the first time a cutter can reach the moving vessel. The graph and map use that same prediction.',
+      'Three sets of bearings give three positions. The last two fixes reveal a change of heading. The cutter can wait in port or leave early, then change its final speed. The intercept must fit both fuel and visibility limits.',
     alternative:
-      'A script could put a rescue marker at a fixed point. Here the navigator still recovers course and speed when a test clears the scripted coordinates after recording the bearings. A separate bisection checks each of the four interception times.',
+      'A straight projection of the first two fixes misses a turn. Keeping the third observation while rewinding the order lets you test a different departure against the same evidence.',
     experiment:
-      'Select Orion. Catch all three peaks and open Report II. Catch the new peaks. Compare the two fixes, then set the time near six minutes. The range circle reaches the marker just as the curves cross. Send the cutter.',
+      'Choose Course changes and select Tern. Tune all three peaks for each report. Compare the red cross with fix III. Open Orders, set both legs to Cruise and try 05:15. Rewind to report II to test another order.',
     limit:
-      'Five fictional cases use noiseless bearings, constant speed, straight courses and a flat chart. The first is a stationary exercise. The receiver is silent. This is a geometry puzzle, unsuitable for navigation.',
+      'Four additional watches each have six combinations of orders. Full speed costs 55% more fuel per minute. Playback speed changes only how quickly the crossing is shown.',
+  },
+  chess: {
+    measure: 'Initialise the position and count every three-ply line. The expected count is 8,902.',
+    build: 'node tools/gallery.mjs chess',
+    heading: 'Missed mates · replay the move you passed up',
+    pitch:
+      'Play a full game or solve 50 positions. Find checkmate in one, two or three moves, then check every legal reply.',
+    operations:
+      'missedMate checks alternatives. openLesson restores a position. showReply follows a legal defence and mapNet checks squares around the king.',
+    design:
+      'The game checks the move actually played against all legal replies. A missed mate creates a local puzzle. The notebook rebuilds the position in its own Veyra instance so an experiment cannot move a piece on the live board.',
+    alternative:
+      'Saving just a diagram would lose castling rights and en passant. The notebook restores the position needed by the original move generator and checks the move again before showing it.',
+    experiment:
+      'Open Game, then Missed mates. Choose the example or a saved position. Replay the missed move, try a defence and inspect the squares around the king. Retry to find the mate.',
+    limit:
+      'A card needs a legal move that passed up immediate mate. Stalemate has no legal reply but does not count as mate. The notebook stores positions on this device when browser storage is available.',
+  },
+  maze: {
+    measure:
+      'Generate floor 1987, follow directions through all three changes and count forward steps to the lift. The result is 42.',
+    build: 'node tools/gallery.mjs maze',
+    heading: 'Side B · reach the lift before the tape runs out',
+    pitch:
+      'Hold a doorway open on a shifting floor. Flip to Side B and rewind a wrong turn before the rooms behind you disappear.',
+    operations:
+      'offerSplice compares routes. cut commits one edit. exitSurvey predicts the erase head and rewind restores the last safe fork.',
+    design:
+      'At each cut, two searches compare the old doors with the new floor. Keep the best shortcut or store a rewind. An erase head consumes rooms in the order you recorded them. Route checks which passages will still be open when you get there.',
+    alternative:
+      'A shortest path through the current floor can disappear on the next step. Checking the arrival time at each door lets a route avoid a passage that is about to be erased.',
+    experiment:
+      'Choose Side B on floor 1987. Take the first option at each cut. The second keeps F05 connected to F04, saving six steps. Follow Master for the gold tape. Rewind just after collecting it to see it return to its stand.',
+    limit:
+      'Only forward steps spend tape. Turns, marks and the map are free. The first three tapes remain safe when you retry the final leg. Only local bests persist after a reload when browser storage is available.',
+  },
+  bridge: {
+    measure:
+      'Build the three folded supports at Mill Brook and run the crossing until the last wheel leaves the bridge. Status 3 means the train arrived. This design takes 483 fixed ticks at 120 Hz.',
+    build: 'node tools/bridge-source.mjs && node tools/gallery.mjs bridge',
+    heading: 'Twin lines · dispatch a second train',
+    pitch:
+      'Two trains cross the same paper bridge from opposite banks. Time the second departure, then rewind to the joint that tore.',
+    operations:
+      'twin loads a paired challenge. schedule sets the blue departure. bothLoaded reports simultaneous contact. retime starts another take with the same construction.',
+    design:
+      'Two tracks share the same simulated supports. Contact impulses from both trains load the deck. A stripe in the history shows each contact period, so the first broken joint can be compared with the moment the loads overlap.',
+    alternative:
+      'A single heavier train cannot reproduce the timing of two trains meeting over one joint. Here changing the departure alone can save a design that broke on the previous run.',
+    experiment:
+      'Choose Twin on the first site. Build the span to F. Start red, then use Signal to release blue. Open Peak to find the highest stress. Pause before that point and try another departure.',
+    limit:
+      'The five paired challenges use a toy solver with fictional units. The outcome depends on the construction and departure time. Original plans and paired plans are checked against separate recording formats.',
   },
   loop: {
     measure:
@@ -254,22 +301,5 @@ export const gameNotes = {
       'Choose Pen travel on the crane. The original gaps add up to 49.31 metres. Shorter reduces them to 3.45 metres while retaining 3,020 marks. Start Plot, pause and drag the progress control backwards. Export each route and compare its path commands.',
     limit:
       'Distance counts straight gaps between consecutive marks, including the gap at an ink change. It excludes home travel and timing. The 150 mm plate uses a square centre crop and up to 150,000 strokes. Large routes have no guarantee of optimality. The SVG contains the inked marks alone.',
-  },
-  bridge: {
-    measure:
-      'Build the three folded supports at Mill Brook and run the crossing until the last wheel leaves the bridge. Status 3 means the train arrived. This design takes 483 fixed ticks at 120 Hz.',
-    build: 'node tools/bridge-source.mjs && node tools/gallery.mjs bridge',
-    operations:
-      'p2Step predicts motion, projects links and contacts, then checks sustained strain. add charges for a strip. step drives the train and records the deck. seek reconstructs an earlier tick without erasing the trace.',
-    pitch:
-      'Fold paper beams, roll a toy mail train over five crossings and rewind a torn rail to find the first weak joint.',
-    design:
-      'The same Veyra physics kernel can be loaded on its own or compiled with the game. Each wheel applies its load to the two ends of the moving rail beneath it. A fold can push or pull. A ribbon only pulls. The first bend and tear remain marked after rewinding.',
-    alternative:
-      'A puzzle could compare a drawing with a solution. Here the last wheel must physically reach the far bank. One test crosses Gull Sound with five ribbons instead of the six shown in Hints. Separate tests check the contact impulse, the break delay and an exact replay of the damaged deck.',
-    experiment:
-      'At Mill Brook, send the train before building. Bend jumps to tick 19 and Tear to tick 135. Return to Build and connect F to B, C and D with folds. Run again. Open Plan to save an editable drawing and replay or a self-contained Veyra test.',
-    limit:
-      'This is a toy model for games. Deformation and failure limits are fictional. Collision tests use discs and moving capsules at discrete substeps, so very fast objects can tunnel. Braces sit behind the train. Crossing strips connect only at shared points.',
   },
 }
