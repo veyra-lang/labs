@@ -86,7 +86,7 @@ export const TIRES = [
     old: 0,
     text: 'Deep channels push the water out. Grips wet planks too.',
     look: 'Deep curved channels from the middle to the edges, blue ring.',
-    grip: [0.97, 0.95, 0.93, 0.47, 0.44, 0.52, 0.32, 0.97, 0.84],
+    grip: [0.92, 0.9, 0.89, 0.47, 0.44, 0.52, 0.32, 0.88, 0.81],
     sink: 1,
     roll: 0.004,
     mass: 0.2,
