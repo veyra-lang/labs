@@ -184,6 +184,22 @@ export const places = [
     'let r=t.geometry();return r.userData.badgeStart=s,r}',
     'let r=RP.lower(t).geometry();return r.userData.badgeStart=s,r}',
   ],
+  [
+    'a lower back: the light around the brake strip',
+    'float d = length(vec2(max(0.0,abs(p.x)-0.166),p.y-0.549));',
+    // White paint under a red lamp looks red, so the paint takes the colour as well.
+    'float d = length(vec2(max(0.0,abs(p.x)-0.166),max(0.0,abs(p.y-0.484)-0.004))); float lit = smoothstep(0.04,0.4,diffuseColor.r); diffuseColor.rgb *= mix(vec3(1.0),vec3(1.0,0.05,0.03),min(1.0,controls.x*1.5*exp(-d*42.0)));',
+  ],
+  [
+    'a brake light that one can see',
+    'vec3(0.53,0.003,0.001)*controls.x*exp(-d*90.0)',
+    'vec3(1.35,0.012,0.004)*lit*controls.x*exp(-d*52.0)',
+  ],
+  [
+    'a bright strip while braking',
+    'vec3(1.0,0.006,0.001) * (0.047+controls.x*3.1)',
+    'vec3(1.0,0.006,0.001) * (0.07+controls.x*4.2) + vec3(0.9,0.1,0.05)*controls.x',
+  ],
   ['steady camera: its state', 'function jm(n){let e=new F,', 'function jm(n){let SR,e=new F,'],
   [
     'steady camera: height',
@@ -201,6 +217,8 @@ export const places = [
     'n.position.y=Math.max(le.y+.3,o+(L?1.055:.928)+q*.383-SR.grade*Y*.8+W)',
   ],
   ['steady camera: road ahead', 'rt(Le.y-J.y,-.68,.7)*.74', 'rt(SR.ahead,-.68,.7)*.74'],
+  ['steady camera: narrow screens', 'E<1.47&&_(b)', 'E<1.47&&_(SR.body)'],
+  ['steady camera: the roof view', 'e.y+=.35+J.grade*3.1', 'e.y+=.35+SR.grade*3.1'],
   ['steady camera: roll', 'rt(b.roll*.085,-.021,.021)', 'rt(SR.roll*.085,-.021,.021)'],
 ]
 

@@ -426,7 +426,6 @@ export function create(host) {
       const speed = info.cam < 2 && !reduced ? clamp((Math.abs(car.speed) - 7.2) / 4) : 0
       finisher.render(draw, camera, info.sunDir, look, {
         blur: push * 0.85 + speed * 0.25,
-        lines: push * 0.8,
         flash: flash * 0.05,
         time: info.time,
       })
