@@ -1,5 +1,6 @@
 // Draws a sticker on a canvas.
-import { digitPath } from './draw.mjs'
+import { digitPath, onFace } from './draw.mjs'
+import { NEXT, carry, unfold } from './shell.mjs'
 import { STICKERS, TINT } from './stickers.mjs'
 
 const paths = new Map()
@@ -98,6 +99,8 @@ function letters(ctx, { text, x, y, size, font, wide }) {
 }
 
 const ready = new Map()
+let held = 0 // pixels in `ready`
+const MOST = 5e6
 /** The sticker as a canvas, kept for the next time. `size` is its longer side in pixels. */
 export function stickerImage(id, size, tint) {
   const steps = 2 ** Math.ceil(Math.log2(Math.max(32, size)))
@@ -112,7 +115,59 @@ export function stickerImage(id, size, tint) {
   const ctx = c.getContext('2d')
   ctx.translate(c.width / 2, c.height / 2)
   drawSticker(ctx, id, steps, tint)
-  if (ready.size > 160) ready.delete(ready.keys().next().value)
+  held += c.width * c.height
+  for (const [k, old] of ready) {
+    if (held <= MOST) break
+    held -= old.width * old.height
+    ready.delete(k)
+  }
   ready.set(key, c)
   return c
+}
+
+/** Where an item lies on a body: { side, u, v, long, angle } in metres and radians. */
+export function lay(item, shell) {
+  const [u0, u1, v0, v1] = shell.face[item.side]
+  const [w, h] = [u1 - u0, v1 - v0]
+  return {
+    u: u0 + item.x * w,
+    v: v1 - item.y * h,
+    long: item.size * Math.sqrt(w * h),
+    angle: (item.turn * Math.PI) / 180,
+  }
+}
+/** The other way: a place on a body as { side, x, y }. */
+export function lift(shell, side, u, v) {
+  const [u0, u1, v0, v1] = shell.face[side]
+  return { side, x: (u - u0) / (u1 - u0), y: (v1 - v) / (v1 - v0) }
+}
+
+/** Draws one item on its surface and, over the edges, on the ones beside it. */
+export function drawItem(ctx, board, item, pics) {
+  const { shell, scale } = board
+  const { u, v, long, angle } = lay(item, shell)
+  let image
+  if (item.id[0] === '#') image = pics?.[item.id.slice(1)]
+  else image = stickerImage(item.id, long * scale, item.tint)
+  if (!image) return
+  const [iw, ih] = [image.naturalWidth || image.width, image.naturalHeight || image.height]
+  const k = (long * 1000) / Math.max(iw, ih)
+  const reach = (Math.hypot(iw, ih) * k) / 2000
+  const put = (side, x, y, turn) =>
+    onFace(ctx, side, board, () => {
+      ctx.translate(x * 1000, -y * 1000)
+      ctx.rotate(turn)
+      ctx.scale(item.flip ? -k : k, k)
+      ctx.globalAlpha = item.alpha ?? 1
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(image, -iw / 2, -ih / 2)
+    })
+  put(item.side, u, v, angle)
+  for (const side of NEXT[item.side]) {
+    const t = unfold(item.side, side, u, v, long / 2, shell)
+    if (!t || t.far > reach) continue
+    const [x, y] = carry(t, u, v)
+    put(side, x, y, angle - t.turn)
+  }
 }

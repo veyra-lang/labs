@@ -3,6 +3,7 @@
 import { boardOf, plate } from './draw.mjs'
 import { livery } from './liveries.mjs'
 import { SIX } from './shell.mjs'
+import { drawItem } from './stick.mjs'
 
 /** Widths of a sheet: the garage, your rover in a race, the others. */
 export const WIDTH = {
@@ -23,7 +24,13 @@ export function base(canvas, width, { skin, text, shell = SIX }) {
   plate(ctx, board, text)
   return board
 }
-export const bake = base
+/** Draws a whole sheet: the livery, then the pictures and stickers of a design. */
+export function bake(canvas, width, look) {
+  const board = base(canvas, width, look)
+  const ctx = canvas.getContext('2d', { alpha: false })
+  for (const item of look.design?.items ?? []) drawItem(ctx, board, item, look.pics)
+  return board
+}
 
 export function makeSheet(T, width, look) {
   const canvas = document.createElement('canvas')
