@@ -191,7 +191,9 @@ export function nightMail(app) {
   function wait(s) {
     edit(read('choice', focus), read('wait', focus) + s)
   }
+  let stopped = false
   function showHint() {
+    if (get('homeStage') === 0) schedule.slip()
     if (step() === 1 || step() === -1) {
       rewind()
       return
@@ -276,6 +278,8 @@ export function nightMail(app) {
             ? 'Replan'
             : 'Dispatch'
     $('redSignal').hidden = phase !== -1 && phase !== 2
+    if (phase === -1 && !stopped) schedule.slip()
+    stopped = phase === -1
     if (phase === -1) {
       $('resultTag').textContent = 'Signal held · ' + clock(get('homeTime'))
       $('resultTitle').textContent = 'Dispatch halted'

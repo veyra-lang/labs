@@ -168,6 +168,7 @@ export function brassCases(app) {
         get('lessonBlocked') +
         ' blocked by their own pieces.'
     } else if (stage() === 2) {
+      if (!playback) book.slip()
       title = get('result') === 2 ? 'Stalemate' : 'Draw'
       brief = 'The king has escaped checkmate. Take back the last move.'
     } else {
@@ -416,6 +417,7 @@ export function brassCases(app) {
     sync()
   }
   function hint() {
+    if (stage() === 0) book.slip()
     if (stage() === 3 && alternate) {
       retry(alternate)
       return

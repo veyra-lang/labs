@@ -124,7 +124,14 @@ export function northernDispatch(app, art) {
  <p>Between watches your crew changes. A watch reloads at its deployment, with earlier watches restored. Use 1–3 to pick a crew, A–J for a plot and Space to start or pause.</p>`
   guide.addEventListener('keydown', ev => ev.stopPropagation())
   document.body.append(guide)
-  const book = campaignBook(app, { chapters, titles, noun: 'Route', stamps: 'routes safe', open })
+  const book = campaignBook(app, {
+    chapters,
+    titles,
+    noun: 'Route',
+    stamps: 'routes safe',
+    open,
+    medal: 'All eight letters safe',
+  })
   const buttons = [],
     posts = [],
     bags = [],
@@ -399,7 +406,8 @@ export function northernDispatch(app, art) {
       armed = p === 0 || shift()
     if (win && last && !sealed) {
       sealed = true
-      book.finish()
+      const safe = get('letters')
+      book.finish(safe === 8 ? 3 : safe >= 6 ? 2 : 1)
     }
     $('mailLoad').innerHTML = `<b>${get('letters')} / 8 safe</b><small>Watch ${night()}</small>`
     $('raidGuide').textContent = get('stormTime')

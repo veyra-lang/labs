@@ -407,6 +407,7 @@ export function fieldBook(app) {
     }
   }
   function hint() {
+    map.slip()
     if (!editing()) return
     clear()
     const at = e.hint()
@@ -505,11 +506,14 @@ export function fieldBook(app) {
         : 'Blue leaves at ' + seconds(get('signalAt')) + '.'
     return 'Sag ' + get('sag').toFixed(3) + ' · stress ' + Math.round(get('strain') * 100) + '%'
   }
+  let broke = false
   function sync() {
     const draft = editing(),
       pair = twin(),
       good = ok(),
       done = status() > 1
+    if (done && !good && !broke) map.slip()
+    broke = done && !good
     if (good && !sealed) {
       map.finish()
       sealed = true

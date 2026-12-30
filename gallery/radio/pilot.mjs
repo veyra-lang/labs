@@ -276,6 +276,7 @@ export function coastGuard(app) {
       sync()
       return
     }
+    log.slip()
     tip = e.radioGuide()
     note =
       tip < 0
@@ -351,9 +352,12 @@ export function coastGuard(app) {
     if (log.current === 1 && !time()) return 'Plot north from D7. Tap D6, D5, D4 and D3.'
     return 'Tap an adjacent square. Meet the star by minute ' + get('watchEnd') + '.'
   }
+  let astray = false
   function sync() {
     const p = phase(),
       at = p === 3 ? now() : time()
+    if (p === -1 && !astray) log.slip()
+    astray = p === -1
     if (p === 4 && !won) {
       won = true
       log.finish()

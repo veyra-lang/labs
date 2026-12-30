@@ -56,7 +56,10 @@ export function enterCampaign(app) {
   return active
 }
 
-export function campaignBook(app, { chapters, titles, noun, stamps = 'completed', open }) {
+export function campaignBook(
+  app,
+  { chapters, titles, noun, stamps = 'completed', open, medal = 'First try without hints' },
+) {
   if (chapters.length !== size / page || titles.length !== size) throw Error('Incomplete campaign')
   const id = app.meta.id
   let data = read(id) ?? { v: 1, done: 0, last: 1, draft: null, stars: '0'.repeat(size) }
@@ -65,7 +68,8 @@ export function campaignBook(app, { chapters, titles, noun, stamps = 'completed'
   let current = valid(requested) ? requested : data.last
   let section = Math.floor((current - 1) / page)
   let isolated = current > data.done + 1
-  let safe = true
+  let safe = true,
+    slips = 0
   const dialog = document.createElement('dialog')
   dialog.id = 'atlasBook'
   dialog.setAttribute('aria-labelledby', 'atlasTitle')
@@ -97,6 +101,7 @@ export function campaignBook(app, { chapters, titles, noun, stamps = 'completed'
     const latest = read(id)
     if (latest && latest.done >= data.done) data = latest
     current = next
+    slips = 0
     isolated = current > data.done + 1
     const draft = current === data.last ? data.draft : null
     if (dialog.open) dialog.close()
@@ -111,8 +116,9 @@ export function campaignBook(app, { chapters, titles, noun, stamps = 'completed'
     if (!isolated) save(draft)
     return true
   }
-  // One star is a clear. A game that measures its result passes two or three.
-  function finish(stars = 1) {
+  // Three stars for a first try without help. Each hint or failed test takes
+  // one away. A game with its own measure passes the number.
+  function finish(stars = 3 - Math.min(2, slips)) {
     if (!isolated) {
       data.done = Math.max(data.done, current)
       const old = Number(data.stars[current - 1])
@@ -168,7 +174,7 @@ export function campaignBook(app, { chapters, titles, noun, stamps = 'completed'
       $('atlasLevels').append(card)
     }
     $('atlasStorage').textContent = safe
-      ? 'Practice any level. Only the next one earns a stamp.'
+      ? '★★★ ' + medal + '. Practice any level. Only the next one earns a stamp.'
       : 'Storage unavailable. Progress stays in this tab.'
     $('atlasReturn').textContent =
       data.done === size ? 'Replay ' + noun + ' 1' : 'Continue · ' + (data.done + 1)
@@ -216,6 +222,9 @@ export function campaignBook(app, { chapters, titles, noun, stamps = 'completed'
     visit,
     save,
     finish,
+    slip() {
+      slips++
+    },
     next() {
       if (current < size) visit(current + 1)
       else this.map()

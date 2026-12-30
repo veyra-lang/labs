@@ -168,6 +168,7 @@ export function cantor(app, { backdrop, boardArt, chapel, plate, colors, labels 
   info.addEventListener('keydown', ev => ev.stopPropagation())
   document.body.append(info)
   const book = campaignBook(app, {
+    medal: 'Par turns without hints',
     chapters,
     titles,
     noun: 'Chamber',
