@@ -1,6 +1,6 @@
 # Rally pack
 
-New rules, modes, light and sound for [Rover Rally](https://veyra-lang.org/rover/).
+New rules, modes, light and sound for [Rover Rally](https://veyra-lang.github.io/veyra/rover/).
 The sources of the game are not in this repository, so the pack patches the
 published page. It does not change the Wasm simulation.
 
