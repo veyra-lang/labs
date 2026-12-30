@@ -606,7 +606,15 @@ export function link({
       lost()
       return
     }
-    patience = timers.setTimeout(() => mine === serial && !live && s.close(), 5000)
+    let due = now() + 5000
+    const enough = () => {
+      if (mine !== serial || live) return
+      // A page that was busy itself (loading, drawing) first reads what has arrived.
+      if (now() - due < 400) return s.close()
+      due = now() + 1500
+      patience = timers.setTimeout(enough, 1500)
+    }
+    patience = timers.setTimeout(enough, 5000)
     s.onmessage = e => {
       if (mine !== serial || closed) return
       try {

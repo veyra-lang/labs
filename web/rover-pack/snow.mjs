@@ -16,7 +16,7 @@ const COMMON = `
   }
   // Fresh snow is nearly white and warm. Its blue comes from the sky, not from paint.
   vec3 snowTone(float high,float pack,float slush){
-    vec3 c=mix(vec3(.885,.88,.865),vec3(.69,.745,.80),pack);
+    vec3 c=mix(vec3(.87,.865,.85),vec3(.53,.60,.67),pack);
     c=mix(c,vec3(.335,.36,.375),slush);
     return c*(.93+.12*high);
   }
@@ -29,9 +29,9 @@ const COMMON = `
       vec3 r=snowHash(floor(q));
       vec3 m=normalize(n+(r-.5)*1.5);
       float spot=smoothstep(.5,.15,length(fract(q)-.5));
-      sum+=smoothstep(.975,.998,dot(m,way))*spot*(i==0?1.-f:f);
+      sum+=smoothstep(.985,.999,dot(m,way))*spot*(i==0?1.-f:f);
     }
-    return sum*(1.-smoothstep(3.,5.5,level));
+    return sum*(1.-smoothstep(1.,3.2,level));
   }
   /** Change the light of the standard shader where the point is snow. */
   void snowLight(inout vec3 light,vec3 direct,vec3 ambient,vec3 albedo,vec3 toSun,vec3 toEye,float pixel){
@@ -40,12 +40,13 @@ const COMMON = `
     // The light wraps around soft shapes and turns a little blue on its way.
     float wrap=max(0.,(face+.22)/1.22);
     float k=min(2.4,wrap*wrap*(1.6-.6*wrap)/flat0)*(1.-.78*snowState.y);
-    vec3 tint=mix(vec3(.78,.93,1.08),vec3(1.),smoothstep(-.05,.45,face));
+    vec3 tint=mix(vec3(.74,.92,1.10),vec3(1.05,1.,.93),smoothstep(-.05,.55,face));
     // Thin edges between the eye and the sun shine from inside.
     float against=max(0.,dot(-toEye,toSun));
     float glow=snowState.w*(.25+1.1*against*against)*(1.-.6*snowState.y);
     vec3 sun=direct*(k*tint+glow*vec3(.42,.60,.74));
-    vec3 sky=ambient*(.80+.20*snowNormal.y)*(1.-.42*snowState.z);
+    // Less light from the sky than from the sun, and a little bluer: shapes stay readable.
+    vec3 sky=ambient*vec3(.56,.62,.71)*(.55+.45*snowNormal.y)*(1.-.5*snowState.z);
     light+=(sun-direct+sky-ambient)*snowPart;
 #if DETAIL > 0
     float lit=direct.g/max(.02,albedo.g);

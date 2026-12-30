@@ -56,6 +56,7 @@ const SNOW_PARS =
   uniform sampler2D snowDepth;
   uniform sampler2D snowSheet;
   uniform float snowThaw;
+  uniform float snowTown;
   uniform float snowBed;
   uniform float snowFresh;
   varying vec3 vLift;
@@ -245,9 +246,9 @@ const MAP = `
   // Where many wheels passed, the hard road shows through.
   float worn=smoothstep(.50,.86,track.a+(grain.r-.5)*.42+snowThaw*.16)*pressed0;
   // In towns the snow is thin: steps and wheels have opened it in many places.
-  float town=smoothstep(.030,.014,snowDeep);
+  float town=smoothstep(.030,.014,snowDeep)*(.4+.6*snowTown);
   vec3 steps=texture2D(rallyNoise,ground*1.37).rgb;
-  if(town>.01&&pixel<.03) thick-=town*.015*shoes(ground)*(1.-smoothstep(.012,.03,pixel));
+  if(snowTown*town>.01&&pixel<.03) thick-=town*.015*shoes(ground)*(1.-smoothstep(.012,.03,pixel));
   thick-=town*(.0125*(weather.g-.36)+.017*(steps.r-.42)+.011*(grain.b-.45));
   layer=smoothstep(.0012,mix(.0062,.0085,town),thick+(grain.g-.5)*.006)*(1.-worn);
   beside=max(beside,town);

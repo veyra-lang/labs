@@ -1034,13 +1034,17 @@ export function desk(host, pack, { shelf, drives }) {
     const box = d.el.root.getBoundingClientRect()
     const start = { x: e.clientX, y: e.clientY }
     const { type } = card.dataset
+    const mouse = e.pointerType === 'mouse'
     taken = null
     const move = m => {
       if (m.pointerId !== e.pointerId) return
       const p = { x: m.clientX - box.left, y: m.clientY - box.top }
       if (!taken) {
+        // A finger that goes sideways scrolls the row, until it leaves the tray.
         const up = start.y - m.clientY
-        if (up < 14 || Math.abs(m.clientX - start.x) > up * 1.6) return
+        const over = Math.abs(m.clientX - start.x)
+        const out = p.y < d.el.tray.getBoundingClientRect().top - box.top
+        if (mouse ? Math.hypot(up, over) < 6 : !out && (up < 14 || over > up * 1.6)) return
         taken = card
         d.carry = card.querySelector('canvas')
         d.drag = preview(to => {
@@ -1054,7 +1058,7 @@ export function desk(host, pack, { shelf, drives }) {
             return null
           }
           const next = edit.addItem(d.now, type, q.s, true, Math.abs(q.d) < 0.4 ? 0 : q.d)
-          if (!next.no) d.pick = { kind: 'item', k: next.pick }
+          if (!next.no) d.pick = { kind: 'item', k: next.pick, fresh: true }
           return next
         })
       }
@@ -1073,7 +1077,7 @@ export function desk(host, pack, { shelf, drives }) {
       if (!taken) return
       const kept = m.type === 'pointerup' ? d.preview : null
       d.drag = d.carry = null
-      if (kept) placed(kept)
+      if (kept) placed(kept, true)
       else cancelled()
       // The click that follows belongs to this drag.
       setTimeout(() => (taken = null), 0)
@@ -1086,12 +1090,15 @@ export function desk(host, pack, { shelf, drives }) {
     addEventListener('pointerup', end)
     addEventListener('pointercancel', end)
   }
-  /** After an element came: choose it, and let Drive start in front of it. */
-  function placed(next) {
+  /**
+   * After an element came or changed: choose it, and let Drive start in front of it.
+   * A fresh one leaves the palette open for the next; a tap on it opens its sliders.
+   */
+  function placed(next, fresh = false) {
     if (next.no) return commit(next)
     const item = next.sketch.items[next.pick]
     if (!commit(next, { quiet: true })) return
-    d.pick = { kind: 'item', k: d.now.sketch.items.indexOf(item) }
+    d.pick = { kind: 'item', k: d.now.sketch.items.indexOf(item), fresh }
     const s = metresOf(d.now.line, item.u)
     aim(s - 13)
     const p = screen(pose(d.now.line, s + item.length / 2))
@@ -1156,7 +1163,7 @@ export function desk(host, pack, { shelf, drives }) {
     if (tool === 'height') watchProfile()
     settle()
   }
-  const what = () => [d.tool, d.group, d.pick?.kind === 'item'].join()
+  const what = () => [d.tool, d.group, d.pick?.kind === 'item' && !d.pick.fresh].join()
 
   function line() {
     const point = d.pick?.kind === 'point'
@@ -1169,7 +1176,7 @@ export function desk(host, pack, { shelf, drives }) {
       <div class="desk-row wide scroll">${SHAPES.map((s, k) => tile('shape:' + k, s.name, false, `data-shape="${k}"`)).join('')}</div>`
   }
   function items() {
-    if (d.pick?.kind === 'item') return panel(d.now.sketch.items[d.pick.k])
+    if (d.pick?.kind === 'item' && !d.pick.fresh) return panel(d.now.sketch.items[d.pick.k])
     if (d.pick?.kind === 'thing' || d.pick?.kind === 'pad') {
       const name = d.pick.kind === 'pad' ? 'Turbo pad' : PROPS[d.now.sketch.props[d.pick.k][0]][1]
       return `<div class="desk-row"><h2>${name}</h2><i class="desk-gap"></i>${button('drop', ICONS.bin + '<span>Delete</span>', 'desk-key')}${button('done', ICONS.close, 'desk-key', 'aria-label="Close"')}</div>`
@@ -1458,7 +1465,7 @@ export function desk(host, pack, { shelf, drives }) {
         return tray()
       case 'add':
         if (taken) return
-        return placed(edit.addItem(now, a, wished()))
+        return placed(edit.addItem(now, a, wished()), true)
       case 'thing':
         d.thing = d.thing === (a === PAD ? PAD : +a) ? null : a === PAD ? PAD : +a
         return tray()

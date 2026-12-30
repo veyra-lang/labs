@@ -605,9 +605,9 @@ garden[8] = {
     ['9', 0],
   ],
   items: [
-    ['steps', '1>+2', 9, { count: 7, lane: 1.4, side: -1 }],
-    ['steps', '3>+2', 9, { count: 7, lane: 1.4, side: 1 }],
-    ['steps', '5>+2', 9, { count: 5, lane: 1.4, side: -1 }],
+    ['steps', '1>+2', 9, { count: 9, lane: 1.4, side: -1 }],
+    ['steps', '3>+2', 9, { count: 9, lane: 1.4, side: 1 }],
+    ['steps', '5>+2', 9, { count: 8, lane: 1.4, side: -1 }],
     ['ledge', '7>+2', 9, { height: 0.35 }],
     ['ledge', '8>+3', 11, { height: 0.5 }],
     ['ledge', '8>+15', 11, { height: 0.6 }],
