@@ -208,7 +208,7 @@ export async function opening({ command, info, demos }) {
   </div></section>
 
   <section class="act" data-look="sun" id="rewind"><div class="panel split">
-    <div class="copy"><h2>Take it back</h2>
+    <div class="copy"><h2>Rewind any moment</h2>
       <p>This page keeps every gust of the last 20 seconds. Sweep the arrows, then pull the handle left. The program runs again from a snapshot and puts each grain back on the same spot, to the last bit.</p>
       <div class="deck"><input type="range" id="rewind-at" min="0" max="1000" value="1000" aria-label="Rewind the last 20 seconds"><div class="deck-row"><b id="rewind-clock">Now</b><button id="rewind-go" class="btn">Go on from here</button></div>
       <dl class="facts"><div><dt>State</dt><dd id="rewind-state">live</dd></div><div><dt>Check</dt><dd id="rewind-check">Pull the handle</dd></div><div><dt>Cost</dt><dd id="rewind-cost">…</dd></div></dl></div>

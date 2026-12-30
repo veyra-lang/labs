@@ -11,7 +11,7 @@ import { copyFileSync as copy, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { flightPanel } from './pilot-panel.mjs'
 import { grains, opening } from './opening.mjs'
-import { languageTable, news } from './sections.mjs'
+import { engine, language, languageTable } from './sections.mjs'
 const icon = d =>
   `<svg aria-hidden="true" viewBox="0 0 46 36" fill="none" stroke="currentColor" stroke-width="2">${d}</svg>`
 const cards = [
@@ -235,20 +235,9 @@ export async function landing(guides = []) {
   const info = installationInfo()
   const command = plan(info, ['veyra']).command
   const main = `${await opening({ command, info, demos })}
-  <div class="frame"><section class="hero" id="teach"><div class="hero-text" id="home-text">
-  <div id="home-intro"><h2>Fly it. Then teach it.</h2>
-  <p class="sub">Take a glider through six gates. Then train a pilot on your own flight and see how it handles a wind it has never met.</p>
-  <div class="row"><button id="launch-pilot" class="btn" aria-controls="pilot" aria-expanded="false" hidden>Fly &amp; train</button><a class="text-link" href="assets/pilot.vey">Read the program</a></div>
-  </div>
-  </div>
-  <figure id="home-island"><div class="island"><canvas id="land" role="img" aria-label="A red windmill on a chain of floating islands"></canvas><canvas id="wind" tabindex="0" role="application" aria-label="Island editor. Use the arrows to select a tile, Enter to edit, A and D to turn, Z to undo." aria-describedby="land-hint"></canvas><img id="static-isle" hidden alt="A windmill on a floating island" src="assets/island.png"></div>
-  <figcaption id="wind-help"><div class="land-readout"><span id="land-hint">Click a block · Drag to turn</span><span id="blocks" aria-live="polite"></span></div>
-  <div class="land-tools"><div class="land-mode" role="group" aria-label="Edit tool">
-  <button data-sculpt="0" aria-pressed="true">Raise</button><button data-sculpt="1" aria-pressed="false">Lower</button><button data-sculpt="2" aria-pressed="false">Tree</button></div>
-  <button id="land-undo" disabled>Undo</button><button id="land-turn">Turn</button><button id="grow">New island</button><button id="motion" aria-pressed="false">Pause</button><a href="lab/index.html#island-art">Source</a></div></figcaption></figure>
-  ${flightPanel(pilot)}</section>
-  <section class="focus-list" aria-label="Language features">${cards.map(([name, id, s, icon]) => `<a href="case/${id}.html">${icon}<strong>${name}</strong><p>${s}</p></a>`).join('')}</section>
-  ${news()}
+  <div class="frame">
+  ${language()}
+  ${engine()}
   <section class="block rule" id="compare"><div class="section-top"><h2>Side by side</h2>
   <label class="example-selector">Example<select id="choose-example">${samples.map((v, i) => `<option value="${i}">${html(v.name)}</option>`).join('')}</select></label></div>
   <div class="tabs case-chooser" role="group" aria-label="Choose a program">${samples.map((v, i) => `<button data-case="${i}" aria-pressed="${!i}">${v.name}</button>`).join('')}</div>
@@ -272,7 +261,21 @@ export async function landing(guides = []) {
     .join(
       '',
     )}</div><div class="row"><output class="small sub" id="matches">${demos.length} results</output><input type="search" placeholder="Find a demo" id="find-demo" aria-label="Find a demo"></div></div>
-  <p id="none" hidden>No matches. <button id="clear" class="text-link">Show all demos</button></p><div class="g-wall">${articles}</div></section></div>
+  <p id="none" hidden>No matches. <button id="clear" class="text-link">Show all demos</button></p><div class="g-wall">${articles}</div></section>
+  <section class="hero" id="teach"><div class="hero-text" id="home-text">
+  <div id="home-intro"><h2>Fly it. Then teach it.</h2>
+  <p class="sub">Take a glider through six gates. Then train a pilot on your own flight and see how it handles a wind it has never met.</p>
+  <div class="row"><button id="launch-pilot" class="btn" aria-controls="pilot" aria-expanded="false" hidden>Fly &amp; train</button><a class="text-link" href="assets/pilot.vey">Read the program</a></div>
+  </div>
+  </div>
+  <figure id="home-island"><div class="island"><canvas id="land" role="img" aria-label="A red windmill on a chain of floating islands"></canvas><canvas id="wind" tabindex="0" role="application" aria-label="Island editor. Use the arrows to select a tile, Enter to edit, A and D to turn, Z to undo." aria-describedby="land-hint"></canvas><img id="static-isle" hidden alt="A windmill on a floating island" src="assets/island.png"></div>
+  <figcaption id="wind-help"><div class="land-readout"><span id="land-hint">Click a block · Drag to turn</span><span id="blocks" aria-live="polite"></span></div>
+  <div class="land-tools"><div class="land-mode" role="group" aria-label="Edit tool">
+  <button data-sculpt="0" aria-pressed="true">Raise</button><button data-sculpt="1" aria-pressed="false">Lower</button><button data-sculpt="2" aria-pressed="false">Tree</button></div>
+  <button id="land-undo" disabled>Undo</button><button id="land-turn">Turn</button><button id="grow">New island</button><button id="motion" aria-pressed="false">Pause</button><a href="lab/index.html#island-art">Source</a></div></figcaption></figure>
+  ${flightPanel(pilot)}</section>
+  <section class="focus-list" aria-label="Language features">${cards.map(([name, id, s, icon]) => `<a href="case/${id}.html">${icon}<strong>${name}</strong><p>${s}</p></a>`).join('')}</section>
+</div>
   <section class="news"><div class="frame block callout"><div><h2>Use it in a web app</h2><p class="intro">Keep your React components and TypeScript project. Import a Veyra file or use a ready-made module for search, charts, sprites and more.</p><div class="row"><a href="workshop/index.html" class="btn accent">Open the workshop</a><a href="guide/typescript.html" class="text-link">TypeScript guide</a></div></div>
   <div class="art"><img src="mark/vortex.svg" loading="lazy" alt="The three sails of Veyra"><a href="mark/index.html">10 motion studies</a></div></div></section>
   <section class="frame block callout" id="benchmarks"><div><h2>Where Veyra leads</h2>

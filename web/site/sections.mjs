@@ -1,10 +1,32 @@
-// Two sections of the home page: what 0.4 adds and how the language sits
-// next to others. Every compiler answer shown here comes from the compiler.
+// Three sections of the home page: what the language offers, what the engine
+// adds and how the language sits next to others. Every compiler answer shown here comes from the compiler.
 import { readFileSync } from 'node:fs'
 import { createCompiler } from '../../compiler/browser.mjs'
-import { version } from '../../src/index.mjs'
-import { html, highlight, repo } from './base.mjs'
+import { compile, instantiate, version } from '../../src/index.mjs'
+import { file, html, highlight, repo } from './base.mjs'
 
+const crates = `field crate[100_000] { y: real, speed: real }
+
+pub kernel fn fall(dt: real) {
+    each c in crate {
+        c.speed -= 9.8 * dt
+        c.y += c.speed * dt
+    }
+}`
+const heading = `const TURN = 90deg / 1s
+
+fn heading(after: real) -> real {
+    let start = 45deg
+    return start + TURN * after
+}`
+const heal = `fn heal(hp: int, by: int) -> int {
+    return min(100, hp + by)
+}
+
+test "a potion never overfills" {
+    assert heal(95, 20) == 100
+    assert heal(10, 20) == 30
+}`
 const moves = `enum Move {
     Idle,
     Walk(speed: real),
@@ -37,28 +59,53 @@ function refusal(compiler, source, file) {
   try {
     compiler.compile(source + '\n', { file })
   } catch (error) {
-    return `${error.file}:${error.line}:${error.column}  ${error.message}`
+    // One line of advice fits on a card. The compiler prints the whole text.
+    const [first] = error.message.split(/ (?=Use |Handle )/)
+    return `${error.file}:${error.line}:${error.column}  ${first}`
   }
   throw Error('The compiler accepted ' + file)
 }
 
-export function news() {
+export function language() {
   const compiler = createCompiler(readFileSync('compiler/veyrac.wasm'))
-  for (const s of [moves, ball, score]) compiler.compile(s + '\n')
+  for (const s of [crates, heading, heal, moves, ball, score]) compiler.compile(s + '\n')
   const missing = refusal(
     compiler,
     moves.replace('    Move.Jump(_) => Move.Idle,\n', ''),
     'moves.vey',
   )
   const mixed = refusal(compiler, ball.replace('speed: speed,', 'speed: true,'), 'ball.vey')
-  const card = (title, words, source, label, answer) =>
-    `<article><h3>${title}</h3><p>${words}</p><pre tabindex="0"><code>${highlight(source)}</code></pre><p class="reply"><b>${label}</b><code>${html(answer)}</code></p></article>`
-  return `<section class="block rule fresh" id="new"><div class="section-top"><h2>New in ${version.replace(/\.0$/, '')}</h2><a class="text-link" href="https://github.com/veyra-lang/veyra/blob/main/releases/${version}.md">Release notes</a></div>
+  const shared = refusal(
+    compiler,
+    crates.replace('c.y += c.speed * dt', 'crate[0].y = 0.0'),
+    'crates.vey',
+  )
+  const units = refusal(compiler, heading.replace('TURN * after', 'TURN'), 'heading.vey')
+  // A failed assertion traps, so the page cannot claim a pass that did not happen.
+  const built = compile(heal + '\n', { tests: true, metadata: true })
+  instantiate(built).exports.$test0()
+  const card = (title, words, source, label, answer, good = '') =>
+    `<article><h3>${title}</h3><p>${words}</p><pre tabindex="0"><code>${highlight(source)}</code></pre><p class="reply${good}"><b>${label}</b><code>${html(answer)}</code></p></article>`
+  return `<section class="block rule fresh" id="language"><div class="section-top"><h2>The language</h2><div class="row"><a class="text-link" href="guide/language.html">Read the guide</a><a class="text-link" href="https://github.com/veyra-lang/veyra/blob/main/releases/${version}.md">New in ${version.replace(/\.0$/, '')}</a></div></div>
+  <p class="intro">Small and strict. You write plain functions over numbers, records and big tables. The compiler answers with a line, a reason and a code that a person or an agent can act on.</p>
   <div class="fresh-row">
-  ${card('States that carry their own data', 'An enum case keeps the values that belong to it. A match has to cover every case.', moves, 'Leave out Jump', missing)}
-  ${card('Records in and out of functions', 'Pass a whole ball, get a new one back. It costs the same as separate numbers.', ball, 'Return the wrong type', mixed)}
+  ${card('A table is a type', 'A <code>field</code> keeps each column together in memory. A <code>kernel fn</code> updates every row at once.', crates, 'Let the rows share a cell', shared)}
+  ${card('States carry their own data', 'An enum case keeps the values that belong to it. A match has to cover every case.', moves, 'Leave out Jump', missing)}
+  ${card('Records in and out', 'Pass a whole ball, get a new one back. It costs the same as separate numbers.', ball, 'Return the wrong type', mixed)}
+  ${card('Units that have to fit', 'Seconds, degrees and their ratios are checked while you compile and cost nothing later.', heading, 'Forget the time', units)}
+  ${card('Tests live next to the code', 'Run them with <code>veyra test</code>. An agent has to pass them before its edit is saved.', heal, 'Run the test', '1 of 1 tests passed', ' good')}
   ${card('A wrong sum stops the run', 'Add <code>--checked</code> while you test and the program stops on the line that overflowed.', score, 'An ordinary build returns -1294967296. A checked one says', 'V3009 at line 2, column 18: integer result out of range')}
-  </div></section>`
+  </div>
+  <p class="tools">Also in the box: modules and packages, a formatter, <a href="guide/tools.html">editor support</a>, <a href="guide/assistants.html">tools for agents</a>, <a href="guide/gpu.html">WebGPU</a>, a <a href="guide/native.html">C interface</a> and a <a href="guide/typescript.html">TypeScript one</a>.</p></section>`
+}
+
+/** The game engine is a separate project with its own site. */
+export function engine() {
+  const home = 'https://veyra-lang.github.io/engine/'
+  file('assets/studio.webp', readFileSync('web/covers/studio.webp'))
+  return `<section class="block rule maker" id="engine"><div class="section-top"><h2>The engine</h2><div class="row"><a class="btn" href="${home}studio/start.html">Open Studio</a><a class="text-link" href="${home}">Veyra Engine</a></div></div>
+  <p class="intro">Make 2D and 3D games with an editor in the browser, rules in Veyra and an agent that can play the result. Graphics, physics, path finding, sound, gamepads and online rooms are included. Release a game as one web page, a desktop or phone app, or a Steam build.</p>
+  <a class="studio-shot" href="${home}studio/index.html#orchard"><img src="assets/studio.webp" loading="lazy" width="2200" height="1314" alt="Studio in a browser. A scene tree on the left, three islands with a small robot in the middle, its properties on the right and a timeline below."></a></section>`
 }
 
 /** Relative speed on the fresh tasks, or a dash where nobody measured. */
