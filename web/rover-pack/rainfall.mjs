@@ -10,9 +10,9 @@ const ROOFS = 6
 
 /** Pieces near, veils further away, clouds near the ground, splashes. */
 const MANY = [
-  { near: 420, far: 90, puffs: 16, hits: 50, lens: 9 },
-  { near: 1300, far: 260, puffs: 34, hits: 130, lens: 15 },
-  { near: 2000, far: 380, puffs: 44, hits: 190, lens: 20 },
+  { near: 480, far: 110, puffs: 16, hits: 50, lens: 9 },
+  { near: 1700, far: 340, puffs: 34, hits: 130, lens: 15 },
+  { near: 2600, far: 480, puffs: 44, hits: 190, lens: 20 },
 ]
 
 const HEAD = `
@@ -598,8 +598,8 @@ export function rainfall(T, { scene, camera, track, quality, clouds }) {
         const gale = now.gale
         const set = [
           // width, longest, exposure, kind; fall; share of the wind; power near and far
-          { form: [0.0021, 0.75, 1 / 34, 0], fall: 8.4, drift: 0.5, power: [0.46, 0.17] },
-          { form: [0.012, 0.32, 1 / 60, 1], fall: 1.15, drift: 0.85, power: [0.95, 0.2] },
+          { form: [0.0034, 0.9, 1 / 26, 0], fall: 8.4, drift: 0.5, power: [0.8, 0.4] },
+          { form: [0.012, 0.32, 1 / 60, 1], fall: 1.15, drift: 0.85, power: [0.95, 0.34] },
           { form: [0.0042, 0.5, 1 / 40, 2], fall: 0.35, drift: 1.15, power: [0.62, 0.15] },
         ][kind]
         speed[0] = wx * set.drift

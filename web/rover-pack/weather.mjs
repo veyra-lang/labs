@@ -4,6 +4,7 @@
 import { KINDS, weatherOf, worthOf } from './forecast.mjs'
 import { overcast } from './overcast.mjs'
 import { rainfall } from './rainfall.mjs'
+import { voices } from './weathersound.mjs'
 import { layers, weatherPlants, weatherSite, weathered } from './wetroad.mjs'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -29,7 +30,7 @@ const PICTURES = {
 }
 
 /** All that one sees and hears of the weather at a moment. */
-function still() {
+export function still() {
   return {
     t: 0,
     cover: 0,
@@ -145,6 +146,7 @@ export function weather(host, pack) {
   let map = null
   let low = 0
   let calmClock = 0
+  let sounds = null
   /** The next race with bots has this seed for its weather. Menus can show the forecast. */
   const seedNow = () => (profile.weather ??= 1 + Math.floor(Math.random() * 1e6))
 
@@ -167,6 +169,11 @@ export function weather(host, pack) {
     /** Tires of a list, the best for a weather first: [{ tire, worth }]. */
     tires: (w, list) =>
       list.map(tire => ({ tire, worth: worthOf(w, tire) })).sort((a, b) => b.worth - a.worth),
+    /** Called once, when the page may make sound. */
+    sound(context) {
+      sounds?.stop()
+      sounds = voices(context, context.destination)
+    },
     icon: kind =>
       `<svg class="weather-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PICTURES[kind] ?? PICTURES.clear}</svg>`,
   })
@@ -203,7 +210,7 @@ export function weather(host, pack) {
     low = Math.min(...stage.track.nodes.map(q => q.y))
     Object.assign(now, still())
     uniforms.skyLay.value.set(0, 0, 0, 0)
-    uniforms.skyMore.value.set(0, race ? 0.42 : 1, 0, race ? race.map.nodes : 1)
+    uniforms.skyMore.value.set(0, race ? 0.16 : 1, 0, race ? race.map.nodes : 1)
     uniforms.skyDrift.value.set(0, 0, 0, 0)
     uniforms.skySite.value.set(0, 0, 0, 0)
     uniforms.skyGale.value = 0.1
@@ -275,6 +282,7 @@ export function weather(host, pack) {
   }
   const unmount = pack.unmount
   pack.unmount = () => {
+    sounds?.hush()
     sky?.restore()
     air?.dispose()
     sky = air = null
@@ -339,6 +347,9 @@ export function weather(host, pack) {
       light.ground[q] = fog[q] * 0.22
     }
     air?.update(now, light, cars, me, dt, { calm, inside: now.inside })
+    const { muted, world: volume = 0.5 } = host.settings()
+    const quiet = host.screen() === 'race' ? 1 : host.screen() === 'replay' ? 0.7 : 0.35
+    sounds?.update(now, muted || !dt ? 0 : volume * quiet)
   }
   const reset = pack.resetStage
   pack.resetStage = () => {

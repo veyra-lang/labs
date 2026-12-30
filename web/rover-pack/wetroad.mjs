@@ -50,7 +50,8 @@ const FILM = `
 const POOL = `
     hardLiquid=smoothstep(.70,.81,soak+aspect.x*.34+.13*(1.-smoothstep(.04,.74,edge)))*skyMore.y;
     hardLiquid=max(hardLiquid,smoothstep(.16,.5,laid.y+(grain.g-.5)*.12));
-    hardLiquid=max(hardLiquid,.30*smoothstep(.7,1.,laid.x)*smoothstep(.45,.75,soak));
+    hardLiquid=max(hardLiquid,.40*smoothstep(.55,1.,laid.x)*smoothstep(.30,.72,soak));
+    blockColor*=1.-.24*smoothstep(.05,.7,laid.x);
 `
 
 /** Snow and sand over everything, just before the road gets its paint. */

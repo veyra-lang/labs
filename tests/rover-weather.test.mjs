@@ -11,6 +11,12 @@ import {
   weatherOf,
   worthOf,
 } from '../web/rover-pack/forecast.mjs'
+import { ceilingOf } from '../web/rover-pack/overcast.mjs'
+import { paving } from '../web/rover-pack/paving.mjs'
+import { roofsOf } from '../web/rover-pack/rainfall.mjs'
+import { moment, still } from '../web/rover-pack/weather.mjs'
+import { loudness } from '../web/rover-pack/weathersound.mjs'
+import { ROAD, weathered } from '../web/rover-pack/wetroad.mjs'
 
 const RAIN = [0.97, 0.95, 0.93, 0.47, 0.44, 0.52, 0.32, 0.97, 0.84]
 const SLICK = [1.26, 1.05, 0.84, 0.42, 0.32, 0.36, 0.22, 0.52, 0.93]
@@ -216,4 +222,60 @@ test('the map of a road is small and closed', () => {
   assert.ok(map.line.every(d => Math.abs(d) <= 1.9))
   assert.ok(Math.abs(map.line[0] - map.line[599]) < 0.1)
   assert.equal(lengthOf(track, 2), 56)
+})
+
+test('a storm builds up: clouds, the front, rain, light, thunder, and it leaves', () => {
+  const w = weatherOf(course(), { kind: 'storm', seed: 4, laps: 3 })
+  const at = w.turns[0].t
+  const see = t => structuredClone(moment(w, t, still(), 0))
+  const before = see(at - 14)
+  assert.deepEqual([before.rain, before.flash, before.thunder], [0, 0, 0])
+  assert.ok(before.front.power > 0.05 && before.front.away > 60, 'one sees it come')
+  const dark = see(at)
+  assert.ok(dark.cover > 0.8 && dark.sun < 0.3 && dark.rain === 0)
+  let most = 0
+  for (let t = at; t < at + 20; t += 1 / 30) most = Math.max(most, see(t).flash)
+  assert.ok(most > 0.5 && most <= 1, `flash ${most}`)
+  assert.ok(see(at + 25).thunder >= 1)
+  const end = w.turns[1]?.t ?? w.fronts[0].to
+  const after = see(end + 45)
+  assert.ok(after.rain === 0 && after.sun > 0.9 && after.fog.density < 1e-3)
+})
+
+test('no more than three flashes come in one second', () => {
+  for (let seed = 1; seed < 60; seed++) {
+    const { bolts } = weatherOf(course(), { kind: 'storm', seed, laps: 3 })
+    for (let k = 1; k < bolts.length; k++) assert.ok(bolts[k].t - bolts[k - 1].t > 1.2)
+  }
+})
+
+test('a dust storm brings a wall of dust and hides the sun', () => {
+  const w = weatherOf(course({ region: 1, id: 13 }), { kind: 'dust', seed: 2, laps: 3 })
+  const now = moment(w, w.turns[0].t - 10, still())
+  assert.equal(now.front.kind, 'dust')
+  assert.deepEqual(now.front.way, w.way)
+  const full = moment(w, w.turns[0].t + 12, still())
+  assert.ok(full.sun < 0.4 && full.fog.density > 0.05 && full.gale > 0.4)
+  const { horizon } = ceilingOf(full)
+  assert.ok(horizon[0] > horizon[2] * 1.8, 'the air is brown')
+})
+
+test('the road shader has every line that weather needs', () => {
+  for (const quality of [0, 1, 2]) {
+    const made = weathered(paving(quality))
+    assert.match(made.pars, /uniform sampler2D skyMap/)
+    for (const [, , instead] of ROAD) assert.ok(made.map.includes(instead.trim().slice(0, 40)))
+  }
+  assert.throws(() => weathered({ pars: '', map: 'float rain=0.;' }), /road shader changed/)
+})
+
+test('a roof keeps the rain out, for the eyes and for the ears', () => {
+  const roofs = roofsOf(course())
+  assert.equal(roofs.length, 4)
+  assert.ok(roofs.every(r => r.line.length === 4 && r.width === 1.9))
+  const now = { ...still(), rain: 1, gale: 0.5 }
+  const out = loudness(now)
+  const under = loudness({ ...now, inside: true })
+  assert.ok(under.rain < out.rain * 0.4 && under.lid === 0 && under.bright < out.bright)
+  assert.deepEqual(loudness(still()).rain, 0)
 })

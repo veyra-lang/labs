@@ -11,6 +11,11 @@ export const places = [
     'R=RP.wrap(Ns(n,e,a),e,PL,!1,r)',
     'R=RP.wrap(Ns(n,e,a),e,PL,!1,r,s,i)',
   ],
+  [
+    'weather: its voices',
+    'e.setRace(a,c),RP.sound(n)',
+    'e.setRace(a,c),RP.sound(n),RP.weather.sound(n)',
+  ],
   // Fog that lies in hollows: a layer over a floor, thinner with height, added
   // to the even fog of three.js. Its two numbers travel in fogNear and fogFar,
   // which exponential fog does not use.
