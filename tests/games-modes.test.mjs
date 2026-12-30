@@ -13,6 +13,8 @@ import { listen, listeners } from '../gallery/sound/listener.mjs'
 import { dailyDive, dailyLegs, songbook, watchMarks } from '../gallery/sound/watch.mjs'
 import { scribes, vigil } from '../gallery/runes/scribe.mjs'
 import { dailyNight, dailyWaves, nightMarks } from '../gallery/runes/vigils.mjs'
+import { dive, divers } from '../gallery/deep/diver.mjs'
+import { dailyMarks, dailyRoll, descentMarks } from '../gallery/deep/rolls.mjs'
 
 const programs = new Map()
 function open(id) {
@@ -293,4 +295,72 @@ test('Runeweaver: a newcomer holds the first waves and every night ends', () => 
   assert.equal(e.strike(a['spirit.chain'][0] & 3), 0)
   a['spirit.way'][0] = 500
   assert.equal(e.strike(a['spirit.chain'][0] & 3), 1)
+})
+
+test('Below the Blue: a newcomer fills the first orders and the air runs out', () => {
+  const vm = open('deep')
+  const go = (skill, i, screen) => {
+    vm.e.descend(i * 7919 + 3)
+    return dive(vm, divers[skill], { seed: i + 1, ...screen }).orders
+  }
+  // A wide screen and a phone held upright.
+  for (const screen of [
+    { aspect: 1.6, focal: 1.96 },
+    { aspect: 0.55, focal: 1.376 },
+  ]) {
+    const crew = Object.fromEntries(
+      Object.keys(divers).map(name => [
+        name,
+        Array.from({ length: 12 }, (_, i) => go(name, i, screen)),
+      ]),
+    )
+    assert.ok(crew.newcomer.every(n => n >= 5))
+    assert.ok(middle(crew.newcomer) + 5 < middle(crew.regular))
+    assert.ok(middle(crew.regular) + 9 < middle(crew.skilled))
+    assert.ok(crew.newcomer.every(n => medalFor(n, descentMarks) < 3))
+    assert.ok(crew.skilled.every(n => n < 200))
+  }
+  for (let day = firstDay; day < firstDay + 4; day++) {
+    const marks = dailyMarks(vm, dailySeed('deep', day))
+    assert.ok(marks[0] > 0 && marks[0] < marks[1] && marks[1] < marks[2])
+  }
+  assert.equal(dailyRoll, 12)
+})
+test('Below the Blue: the orders do not depend on how fast they are filled', () => {
+  const vm = open('deep'),
+    { e, get } = vm
+  const orders = slow => {
+    e.descend(77)
+    const list = []
+    for (let i = 0; i < 14; i++) {
+      for (let k = 0; k < slow; k++) e.descentStep(1 / 60, 1.6, 1.96)
+      list.push([get('orderKind'), get('orderSpecies'), get('orderNeed')].join())
+      e.air.value = 60
+      e.cooldown.value = 0
+      e.watcher.value = 0
+      e.golden.value = -1
+      e.orderNeed.value = 0
+      assert.equal(e.takePicture(), 1)
+      if (get('descent') === 3) assert.ok(e.takeGear(0))
+    }
+    return list
+  }
+  assert.deepEqual(orders(3), orders(90))
+})
+test('Below the Blue: the Watcher strikes at a lamp and passes a dark diver', () => {
+  const { e, get } = open('deep')
+  const meet = lamp => {
+    e.descend(5)
+    e.alarm.value = 0.999
+    for (let i = 0; i < 6; i++) e.descentStep(1 / 60, 1.6, 1.96)
+    assert.equal(get('watcher'), 1)
+    if (!lamp) e.switchLight()
+    const air = get('air')
+    for (let i = 0; i < 180; i++) e.descentStep(1 / 60, 1.6, 1.96)
+    return [get('watcher'), air - get('air')]
+  }
+  const [hit, lost] = meet(true),
+    [calm, spent] = meet(false)
+  assert.deepEqual([hit, calm], [2, 3])
+  assert.ok(lost > spent + 13 && lost < spent + 15)
 })

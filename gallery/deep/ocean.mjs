@@ -1,5 +1,6 @@
 import * as R from '../../packages/engine/render/index.mjs'
 import { rng } from '../paint.mjs'
+import { reef } from './reef.mjs'
 
 // Gate coordinates use the same isotropic frame as the Veyra steering.
 // The shrinking outer arc is the actual time left to cross.
@@ -80,6 +81,7 @@ const routeWater = `
 const water = `
   varying vec2 uv0;
   uniform float seconds, light, aspect, azimuth;
+  uniform vec3 water;
   float hash(vec2 p){return fract(sin(dot(p,vec2(128.77,311.3)))*43758.54);}
   float cloud(vec2 p){
     vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -99,7 +101,9 @@ const water = `
     col+=clarity*vec3(.055,.54,.73)*(.13+.22*uv0.y+surface*(.18+rays*2.9)+.20*lamp);
     col+=vec3(.012,.085,.11)*lamp*light;
     float ridge=cloud(vec2((p.x+azimuth)*4.,5.))*.19+pow(abs(uv0.x-.5)*2.,5.)*.18-.057;
-    col*=.59+.41*smoothstep(ridge-.01,ridge+.015,uv0.y);
+    // The gates keep their dark banks. The open dive has a real sea bed.
+    if(passage.z>0.)col*=.59+.41*smoothstep(ridge-.01,ridge+.015,uv0.y);
+    else col*=water;
     col*=1.-.4*dot(uv0-.5,uv0-.5)*2.;
     col+=.015*(hash(floor(gl_FragCoord.xy))-.5);
     if(passage.z>0.)col=crossing(col);
@@ -227,10 +231,22 @@ export function ocean(app) {
     thermal = { value: new R.Vec4() },
     tide = { value: new R.Vec4() }
   const reduced = { value: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0 }
+  const floor = reef(scene, seconds, light)
   const wall = new R.Mesh(
     R.plane(2, 2),
     new R.Program({
-      uniforms: { seconds, light, aspect, azimuth, passage, lure, tide, thermal, reduced },
+      uniforms: {
+        seconds,
+        light,
+        aspect,
+        azimuth,
+        water: floor.water,
+        passage,
+        lure,
+        tide,
+        thermal,
+        reduced,
+      },
       depthTest: false,
       depthWrite: false,
       vertexShader: 'varying vec2 uv0; void main(){uv0=uv;gl_Position=vec4(position.xy,0.99,1.);}',
@@ -381,6 +397,7 @@ export function ocean(app) {
   }
   function draw() {
     const voyage = get('migration')
+    floor.root.visible = !voyage
     if (voyage) {
       const theta = get('migrationTime')
       const safe = get('sheltered')
@@ -458,6 +475,7 @@ export function ocean(app) {
       node.scale.setScalar(a['bell.radius'][i])
       const response = a['bell.glow'][i]
       uniforms.pulse.value = a['bell.pulse'][i] + 0.58 * response
+      if (i === sea.gold) uniforms.tint.value.set(1, 0.78, 0.18)
       const k = i % 3 === 2 ? get('dark') ** 4 : light.value ** 1.25
       uniforms.opacity.value =
         Math.max(k * (i < 3 ? 0.98 : 0.635), response * 1.14) + 0.13 * response
@@ -466,11 +484,15 @@ export function ocean(app) {
     renderer.render(scene, camera)
   }
   resize()
-  return {
+  const sea = {
+    // The bell that is worth more tonight, or -1.
+    gold: -1,
     resize,
     draw,
+    floor,
     get focal() {
       return focal
     },
   }
+  return sea
 }

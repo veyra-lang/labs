@@ -112,6 +112,8 @@ export const games = {
     tone: '#77ffed',
     line: 'Photograph what glows.',
     campaign,
+    daily: 'Daily roll',
+    rush: 'Night descent',
     glyph:
       'M4 11a8 7 0 0 1 16 0c-2 1.500-3-.5-4 0s-3 1-4 0-3-.5-4 0-2 1.500-4 0ZM8 13c-1 3 1 4 0 8M12 13c1 3-1 5 0 8M16 13c-1 3 1 4 0 8',
   },
@@ -228,6 +230,8 @@ export const tasks = [
   moment('loop', 'twelvelinks', 'Link 12 packets in a row on the Live wire', { to: '?rush=1' }),
   moment('sound', 'fourwaters', 'Hear four waters on one Song watch', { to: '?rush=1' }),
   moment('sound', 'fivesongs', 'Record five good songs in a row on a dive', { to: '?rush=1' }),
+  moment('deep', 'abyss', 'Fill eighteen orders in the Night descent', { to: '?rush=1' }),
+  moment('deep', 'watcher', 'Photograph the Watcher', { to: '?rush=1' }),
   moment('runes', 'sixwaves', 'Hold six waves of the Spirit night', { to: '?rush=1' }),
   moment('runes', 'king', 'Send the Drowned King home', { to: '?rush=1' }),
   moment('runes', 'pair', 'Win two duels', { event: 'won', times: 2 }),
