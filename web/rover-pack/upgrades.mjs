@@ -20,9 +20,13 @@
 // sum is the mean of the line, so that prices rise evenly from step to step.
 //
 // A race pays 25 to 70 credits; with medals, days in a row and a new driver
-// level about 85 in all. A new player starts with 60. So the first turbine comes
-// after one race, another part after every second or third race at the beginning,
-// and the whole garage, about 30,000 credits, after some 350 races.
+// level about 85 in all. A new player starts with 60, so the first turbine comes
+// after one or two races, and then a part every second or third race for a while.
+// The first step of every line is there after some 15 races. A rover with every
+// line at its last step, one engine and three sets of tires costs about 16,000
+// credits, 190 races. Every rover is bought for on its own. What one rover has
+// costs half on the next, so the second needs half the way, and it races rivals
+// of its own strength from the first day.
 // The first turbine is the one exception. It saves the most time of all, but it
 // opens the turbo, so everybody can buy it after one or two races.
 import { GAINS } from './gains.mjs'

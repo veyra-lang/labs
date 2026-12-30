@@ -132,7 +132,13 @@ export function tuned(race, track, options = {}) {
   let listen = null
   const inputs = Array(n).fill(null)
   const down = new Uint8Array(n)
-  const revs = Array(n).fill(null)
+  const motors = specs.map((s, i) => ({
+    id: s?.engine ?? 'electric',
+    gear: 0,
+    revs: 0,
+    throttle: 0,
+    top: free[i], // m/s without the turbo
+  }))
   const say = (kind, data) => listen && events.push({ kind, ...data })
   const field = (i, k) => i * FIELD + k
 
@@ -317,12 +323,12 @@ export function tuned(race, track, options = {}) {
     tank: i => state[field(i, 0)] / engine[i].cap,
     /** Does this rover have a turbine? */
     turbine: i => turbo && engine[i].on,
-    /** The engine of a rover right now, for sound and smoke: { id, gear, revs, throttle }. */
+    /** The engine of a rover right now: { id, gear, revs, throttle, top }. Read it, do not keep it. */
     motor(i) {
-      const id = specs[i]?.engine ?? 'electric'
-      const throttle = body.throttle[i]
-      revs[i] = tach(id, Math.abs(body.speed[i]) / free[i], throttle, revs[i])
-      return { id, throttle, ...revs[i] }
+      const m = motors[i]
+      m.throttle = body.throttle[i]
+      Object.assign(m, tach(m.id, Math.abs(body.speed[i]) / free[i], m.throttle, m))
+      return m
     },
     burning: i => state[field(i, 1)] > 0,
     ready: k => race.tick - state[taken + k] >= CELL_BACK || state[taken + k] < 0,

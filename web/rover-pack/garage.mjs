@@ -2,7 +2,7 @@
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { adopt, complete, empty, known, nearest, rovers } from './shop.mjs'
 import { rivals } from './rivals.mjs'
-import { DEFAULT, rivalKinds } from './kinds.mjs'
+import { DEFAULT, KINDS, rivalKinds } from './kinds.mjs'
 import { outfit } from './upgrades.mjs'
 import { pit } from './pit.mjs'
 import { bench } from './bench.mjs'
@@ -21,6 +21,8 @@ export function garage(host, pack) {
   // The rovers of the player: { v, kind, fleet: { kind: { tires, engines, lines, build,
   // damage, skin } } }. Everything bought before there were kinds stays on the default one.
   const all = rovers(raw, DEFAULT, raw ? null : adopt(me.kit, me.owns, played))
+  // A kind that the game does not have any more stays in the save, but nobody drives it.
+  if (!KINDS.some(k => k.id === all.kind)) all.kind = DEFAULT
 
   /**
    * The rest of the game reads one rover only: the kit of the profile. It gets
