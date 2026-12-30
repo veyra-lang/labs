@@ -94,7 +94,7 @@ export function editor(host, pack, store) {
   const at = host.paint3d
   let running = false
 
-  return async function open({ id, back, gift } = {}) {
+  return async function open({ id, skin, back, gift } = {}) {
     if (running) return
     running = true
     const we = host.profile()
@@ -117,7 +117,7 @@ export function editor(host, pack, store) {
     const on = (el, type, fn, more) =>
       el.addEventListener(type, fn, { signal: stop.signal, ...more })
     const stage = host.stage()
-    const kit = () => we.kit
+    const kit = () => (skin === undefined ? we.kit : { ...we.kit, skin })
     const shell = () => shellOf(kit().kind)
 
     // ---- state ----
@@ -897,13 +897,6 @@ ${mine
       if (closed) return
       close()
       if (back) back()
-      else if (
-        from !== 'skins' &&
-        from !== 'editor' &&
-        pack.open &&
-        pack.paint3d.from?.includes(from)
-      )
-        pack.open(from)
       else at.shelf()
     }
     function ask(text, choices) {
