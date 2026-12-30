@@ -27,14 +27,14 @@ export const ENGINES = {
     bass: 0.9,
     // The shell of the rover: a plastic box on a frame.
     rings: [
-      [128, 9, 0.5],
-      [214, 8, 0.6],
-      [430, 6, 0.8],
-      [705, 5, 0.75],
-      [1240, 3, 0.5],
-      [2050, 2, 0.35],
+      [128, 6, 0.22],
+      [214, 5, 0.22],
+      [430, 4, 0.24],
+      [705, 3, 0.3],
+      [1240, 2, 0.34],
+      [2050, 1.3, 0.3],
     ],
-    level: [0.14, 0.142, 0.14, 0.138],
+    level: [0.16, 0.16, 0.156, 0.15],
     stages: [
       {},
       { coils: 0.22, teeth: 0.15, ratio: 9.6 },
@@ -174,6 +174,7 @@ export const ENGINES = {
       [5100, 1.2, 0.35],
     ],
     level: [0.6, 0.55, 0.57, 0.41],
+    simple: 1.1,
     stages: [
       {},
       { knock: 1.25, exhaust: 3.3, box: 4.5, pack: 0.5 },
@@ -242,6 +243,7 @@ export const ENGINES = {
       [5400, 1.3, 0.25],
     ],
     level: [0.5, 0.54, 0.49, 0.55],
+    simple: 1,
     stages: [
       {},
       {
@@ -300,6 +302,7 @@ export function spec(build, at, rate = 48000) {
   out[at.P_JET] = jet[0]
   out[at.P_JET_TONE] = jet[1]
   out[at.P_JET_LEVEL] = jet[2]
+  out[at.P_SIMPLE] = e.simple ?? 1.35
   const seats = []
   if (e.electric) {
     out[at.P_KIND] = 1
