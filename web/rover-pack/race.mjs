@@ -18,7 +18,9 @@ export const TURBO = {
   arm: 0.14, // the smallest charge that starts a burn
   hold: 0.05, // seconds of boost written every tick
   speed: 1.28, // top speed while it burns
-  pull: 1.2, // torque while it burns
+  pull: 2.2, // torque while it burns
+  kick: 9, // m/s² on top of that at the moment it lights
+  lit: 14, // ticks the kick lasts
 }
 
 // The turbo of a rover that nobody described. The garage says what each rover
@@ -138,6 +140,7 @@ export function tuned(race, track, options = {}) {
   let listen = null
   const halt = { steer: 0, throttle: 0, brake: 1, recover: false }
   const inputs = Array(n).fill(null)
+  const down = new Uint8Array(n)
   const say = (kind, data) => listen && events.push({ kind, ...data })
   const field = (i, k) => cars + i * FIELD + k
 
@@ -264,6 +267,23 @@ export function tuned(race, track, options = {}) {
     }
   }
 
+  // Along the way the rover moves, so it needs no trigonometry and is exact everywhere.
+  function kick(i) {
+    const { vx, vz } = body
+    const v = Math.sqrt(vx[i] * vx[i] + vz[i] * vz[i])
+    if (v < 0.5) return
+    const more = (TURBO.kick * DT) / v
+    vx[i] += vx[i] * more
+    vz[i] += vz[i] * more
+  }
+
+  // A wall touched under turbo pushes the rover aside; it does not throw it over.
+  function upright(i, was) {
+    if (was || !body.tipped[i] || !state[field(i, 1)]) return
+    body.tipped[i] = 0
+    body.rollRate[i] = Math.max(-4, Math.min(4, body.rollRate[i]))
+  }
+
   function step(list = race.inputs) {
     const tick = race.tick
     for (let i = 0; i < n; i++) {
@@ -290,16 +310,17 @@ export function tuned(race, track, options = {}) {
       const can = state[burn] ? state[tank] > 0 : state[tank] >= TURBO.arm
       if (want && can && !body.tipped[i]) {
         if (!state[burn] && i === me) say('turbo', {})
-        const kick = specs[i] ? 1 + KICK * Math.max(0, 1 - state[burn] / KICK_TICKS) : 1
+        const more = specs[i] ? 1 + KICK * Math.max(0, 1 - state[burn] / KICK_TICKS) : 1
         state[burn]++
-        state[tank] = Math.max(0, state[tank] - TURBO.drain * engine[i].thirst * kick * DT)
+        if (!specs[i] && state[burn] <= TURBO.lit) kick(i)
+        state[tank] = Math.max(0, state[tank] - TURBO.drain * engine[i].thirst * more * DT)
         if (body.boost[i] < TURBO.hold) body.boost[i] = TURBO.hold
         if (specs[i]) {
           // A turbine is a jet: it pushes the body, not the wheels.
           const { thrust, peak } = engine[i]
           const room = Math.max(0, Math.min(1, (peak - body.speed[i]) / 2))
-          body.vx[i] += Math.sin(body.yaw[i]) * thrust * kick * room * DT
-          body.vz[i] -= Math.cos(body.yaw[i]) * thrust * kick * room * DT
+          body.vx[i] += Math.sin(body.yaw[i]) * thrust * more * room * DT
+          body.vz[i] -= Math.cos(body.yaw[i]) * thrust * more * room * DT
           kit.free[i] = Math.max(free[i], peak / 1.35)
         } else {
           kit.free[i] = free[i] * TURBO.speed
@@ -310,7 +331,9 @@ export function tuned(race, track, options = {}) {
         kit.free[i] = free[i]
       }
     }
+    for (let i = 0; i < n; i++) down[i] = body.tipped[i]
     const result = race.step(inputs)
+    if (turbo) for (let i = 0; i < n; i++) upright(i, down[i])
     charge(race.tick)
     referee(race.tick)
     if (listen && events.length) for (const e of events.splice(0)) listen(e)
