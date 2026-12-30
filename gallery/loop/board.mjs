@@ -164,17 +164,20 @@ export function currents(g, lines, t, power = 0.4) {
   g.globalCompositeOperation = 'lighter'
   lines.forEach((line, i) => {
     if (i % 5 > 1 + power * 4) return
-    const s = (line.from + t * line.pace * (0.7 + power)) % (line.length + 340)
-    const ink = i % 3 === 0 ? '134,203,255' : i % 3 === 1 ? '129,243,189' : '255,205,120'
-    for (let k = 0; k < 9; k++) {
-      const at = s - k * 7
-      if (at < 0 || at > line.length) continue
-      const [x, y] = along(line, at)
-      g.fillStyle = 'rgba(' + ink + ',' + (0.55 - k * 0.058) * (0.5 + power / 2) + ')'
-      g.beginPath()
-      g.arc(x, y, k ? 3.4 - k * 0.25 : 5, 0, 7)
-      g.fill()
-    }
+    const lap = line.length + 340,
+      s = (line.from + t * line.pace * (0.7 + power)) % lap
+    g.fillStyle = i % 3 === 0 ? '#86cbff' : i % 3 === 1 ? '#81f3bd' : '#ffcd78'
+    // Two lights on every trace, each with a tail that fades.
+    for (const head of [s, (s + lap / 2) % lap])
+      for (let k = 0; k < 13; k++) {
+        const at = head - k * 8
+        if (at < 0 || at > line.length) continue
+        const [x, y] = along(line, at)
+        g.globalAlpha = (0.62 - k * 0.045) * (0.55 + power / 2)
+        g.beginPath()
+        g.arc(x, y, k ? 4 - k * 0.2 : 5.5, 0, 7)
+        g.fill()
+      }
   })
   g.restore()
 }

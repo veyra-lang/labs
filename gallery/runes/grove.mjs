@@ -36,7 +36,7 @@ export function grove(app, image) {
   const { g } = app
   const mist = [cloud(3), cloud(8)]
   const r = random(21)
-  const petals = Array.from({ length: 34 }, () => [r(), r(), 0.5 + r(), r() * 6.3])
+  const petals = Array.from({ length: 46 }, () => [r(), r(), 0.5 + r(), r() * 6.3])
   const flies = Array.from({ length: 30 }, () => [r(), r(), r()])
   let zoom = 1,
     ox = 0,
@@ -114,9 +114,9 @@ export function grove(app, image) {
       for (const [k, layer] of mist.entries()) {
         const long = Math.max(w, 900) * (k ? 1.25 : 1),
           high = h * (k ? 0.36 : 0.3)
-        const shift = still ? 0 : (t * (k ? 13 : 24)) % long
+        const shift = still ? 0 : (t * (k ? 22 : 38)) % long
         const y = phone ? imgH * (k ? 0.62 : 0.76) : h * (k ? 0.52 : 0.7)
-        g.globalAlpha = 0.6
+        g.globalAlpha = 0.85
         g.drawImage(layer, -shift, y, long * 2, high)
       }
       g.restore()
@@ -131,7 +131,7 @@ export function grove(app, image) {
           g.globalAlpha = 0.85
           g.fillStyle = near > 1 ? '#e2412f' : '#b02a26'
           g.beginPath()
-          g.ellipse(0, 0, 5.2 * near, 2.1 * near, 0, 0, 7)
+          g.ellipse(0, 0, 6.4 * near, 2.6 * near, 0, 0, 7)
           g.fill()
           g.restore()
         }
@@ -143,13 +143,13 @@ export function grove(app, image) {
             (phone ? imgH * 0.5 : h * 0.45) + fy * h * 0.5 + 18 * Math.sin(t * (0.4 + v) + fx * 30)
         const shine = Math.max(0, Math.sin(t * (1 + v) + v * 50))
         g.fillStyle = '#ffd97a'
-        g.globalAlpha = shine * 0.16
+        g.globalAlpha = shine * 0.26
         g.beginPath()
         g.arc(x, y, 9, 0, 7)
         g.fill()
         g.globalAlpha = shine
         g.beginPath()
-        g.arc(x, y, 1.7, 0, 7)
+        g.arc(x, y, 2, 0, 7)
         g.fill()
       }
       g.restore()
