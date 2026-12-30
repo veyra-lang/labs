@@ -108,6 +108,24 @@ export function director(T, track) {
         fov,
       )
     },
+    /** The last metres: low beside the road behind the line, on the rover and its rival. */
+    line(camera, cars, me, rival, t) {
+      const a = cars[me]
+      const b = cars[rival] ?? a
+      const here = track.sample(0)
+      const side = Math.sign((a.d ?? 0) + (b.d ?? 0)) || 1
+      const p = track.sample(mix(5.2, 3.4, smooth(t)), -side * (here.width - 0.35))
+      // Look between the two; when the rival is far away, more at the rover.
+      const apart = Math.hypot(a.x - b.x, a.z - b.z)
+      const share = 0.5 * clamp(1.4 - apart / 5)
+      const x = mix(a.x, b.x, share)
+      const y = mix(a.y, b.y, share)
+      const z = mix(a.z, b.z, share)
+      const d = Math.max(1.2, Math.hypot(x - p.x, z - p.z))
+      const wanted = 0.6 + Math.min(apart, 2.6) * 0.46
+      const fov = clamp((Math.atan(wanted / d) * 360) / Math.PI, 9, 58) * wide(camera)
+      place(camera, p.x, p.y + 0.42, p.z, x, y + 0.3, z, fov)
+    },
     /** Photo: an orbit the player turns by hand. */
     photo(camera, cars, me, p) {
       const car = cars[me]

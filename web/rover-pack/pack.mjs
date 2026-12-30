@@ -19,7 +19,8 @@ import { hud as display } from './hud.mjs'
 import { screens } from './screens.mjs'
 import { garage } from './garage.mjs'
 import { ground } from './ground.mjs'
-import { world } from './world.mjs'
+import { world, SCOUT } from './world.mjs'
+import { WINTER, winter } from './winter.mjs'
 import { online } from './online.mjs'
 import { menus } from './menus.mjs'
 import { paint } from './paint.mjs'
@@ -35,6 +36,10 @@ import { editor } from './editor.mjs'
 import { music as songs } from './music.mjs'
 import { drama } from './drama.mjs'
 import { types } from './types.mjs'
+import { survival } from './survival.mjs'
+
+// The game reads these before it makes the pack: circuit 51 is one of its circuits.
+export { WINTER, winter, SCOUT }
 
 const BOTH = { cells: true, nuts: true }
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -179,10 +184,8 @@ export function create(host) {
     } else if (event.kind === 'cell') {
       music?.cue('cell', (react.run = now - (react.at ?? -9) < 1 ? (react.run || 0) + 1 : 0))
       react.at = now
-      if (car) fx?.took('cell', car)
     } else if (event.kind === 'nut') {
       music?.cue('nut')
-      if (car) fx?.took('nut', car)
       display2?.call('Kefir', 'gold', now)
     } else if (event.kind === 'pass') {
       music?.cue('pass')
@@ -253,7 +256,7 @@ export function create(host) {
     const items = race?.plan
       ? layout(stage.track, { cells: !!race.plan.items?.cells, nuts: !!race.plan.items?.nuts })
       : []
-    fx = scenery(host.T, {
+    fx = scenery(host.T, host.W, {
       ...stage,
       items,
       me: stage.me,
@@ -283,7 +286,10 @@ export function create(host) {
       cameras.intro(camera, cars, me, clamp(1 - (race.countdown - 3) / intro))
     else if (cam === 5) cameras.tv(camera, cars, me, time, reset)
     else if (cam === 6) cameras.photo(camera, cars, me, photo)
-    else if (cam === 0 || cam === 1) {
+    else if (cam === 7) {
+      const now = pack.drama.frame()
+      if (now) cameras.line(camera, cars, me, now.rival, now.t)
+    } else if (cam === 0 || cam === 1) {
       const a = race.local?.actual
       const push = cars[me].boost > 0 ? 1 : 0
       pack.push =
@@ -295,8 +301,7 @@ export function create(host) {
   pack.effects = (cars, me, time, dt) => {
     const race = host.race()
     const actual = race?.results ? null : race?.local?.actual
-    const had = k => !!((profile.nuts[race?.track.id] || 0) & (1 << k))
-    flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready, had }) || 0 : 0
+    flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready }) || 0 : 0
     if (flash > 0.7 && wasFlash <= 0.7) music?.cue('thunder')
     wasFlash = flash
     if (finish && !finish.done) {
@@ -552,6 +557,7 @@ export function create(host) {
     songs,
     drama,
     types,
+    survival,
   ])
     area(host, pack)
   return pack

@@ -27,7 +27,7 @@ last one that holds it: the page after it already has the pack inside.
   not end the row of days.
 - **Tables.** Fastest laps per circuit and per day, when the server has them. Else the
   pages show the own laps and say so.
-- **Turbo.** Slipstream, slides, jumps, overtakes and food on the road fill a tank.
+- **Turbo.** Slipstream, slides, jumps, overtakes, bags of food and kefir fill a tank.
   Shift, RB or the orange pedal burns it. Rivals use it too. Throttle on the
   green light gives a perfect start.
 - **Player.** Levels, 30 achievements drawn as race decals, trails, underglow, horns.
