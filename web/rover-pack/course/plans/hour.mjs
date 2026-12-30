@@ -1,0 +1,63 @@
+// Blue Hour: snow holds a little, ice does not. Everything is decided before the bend.
+export const hour = []
+
+hour[4] = {
+  name: 'Ice Channel',
+  theme: 'ice',
+  laps: 2,
+  level: 6,
+  idea: 'From floe to floe: short gaps in a frozen canal.',
+  hint: 'Jump straight, turn only on the floes. The snow at the side is slow and safe.',
+  path: [
+    [0, -36, 6.5],
+    [16, -36, 6.5],
+    [16, 0, 6.5],
+    [32, 0, 6.5],
+    [32, -36, 7],
+    [54, -36, 9],
+    [54, 28, 9],
+    [0, 28, 9],
+  ],
+  start: 8,
+  height: [
+    [0, 0],
+    ['2', 0.3],
+    ['3<', 0.3],
+    ['4>', 0.5],
+    ['5', 1.6],
+    ['6', 1.7],
+    ['7<-2', 0.2],
+    ['8', 0],
+  ],
+  width: [
+    [0, 3.5],
+    ['2>', 3.4],
+    ['4', 3.3],
+    ['6>', 3.9],
+    ['7<', 3.8],
+    ['8', 3.6],
+  ],
+  ground: [
+    [0, 5],
+    ['1', 6],
+    ['4>', 5],
+    ['5>', 6],
+    ['7<', 5],
+    ['7>+12', 6],
+    ['8<', 5],
+  ],
+  items: [
+    ['bowl', '1<', 24, { height: 1, side: -1 }],
+    ['gap', '2>+8', 9, { height: 0.35, hole: 1.8, depth: 1.2, lane: 1.4, side: -1, by: 5 }],
+    ['bowl', '3<', 24, { height: 1.1, side: 1 }],
+    ['gap', '6>+8', 8, { height: 0.35, hole: 1.6, depth: 1.2, lane: 1.4, side: 1, by: 5 }],
+    ['gap', '6>+20', 9, { height: 0.45, hole: 2.2, depth: 1.2, lane: 1.4, side: -1, by: 5 }],
+    ['gap', '6>+33', 10, { height: 0.6, hole: 3, depth: 1.2, lane: 1.4, side: 1, by: 5 }],
+  ],
+  boosts: [['8<-20', 0]],
+  places: [
+    ['1', 'The ice wall'],
+    ['4>+12', 'The weir'],
+    ['6>+24', 'Three floes'],
+  ],
+}
