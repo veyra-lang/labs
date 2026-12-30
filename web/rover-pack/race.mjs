@@ -44,7 +44,8 @@ export function dice(seed) {
 /** Power cells in short arcs and three golden nuts per circuit. */
 export function layout(track, { cells = true, nuts = true } = {}) {
   const items = []
-  const roll = dice(track.id * 7919 + 17)
+  // Circuits of players have a new number after every change: their plan brings the seed.
+  const roll = dice((track.plan?.seed ?? track.id) * 7919 + 17)
   const busy = [
     { s: 0, r: 7 },
     ...(track.boosts ?? []).map(b => ({ s: b.s, r: 3.2 })),

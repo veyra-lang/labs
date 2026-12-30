@@ -667,8 +667,11 @@ export function fromStroke(stroke, options = {}) {
     const mx = middle(a, b)
     const mz = middle(c, d)
     now = now.map(p => ({ x: mx + (p.x - (a + b) / 2) * f, z: mz + (p.z - (c + d) / 2) * f }))
-    const made = startOf(thin(spread(now, 1, true), true).map(tidy), options)
-    if (made) return made
+    // Few points are easier to move, more of them follow a tight line better.
+    for (const room of turns < 100 ? [20, 12] : [12]) {
+      const made = startOf(thin(spread(now, 1, true), true, room).map(tidy), options)
+      if (made) return made
+    }
   }
   return null
 }

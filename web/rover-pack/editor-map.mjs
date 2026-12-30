@@ -911,3 +911,46 @@ export function thumb(canvas, sketch, road, w, h, ratio = 1, room = [8, 8, 8, 8]
   drawMap(canvas.getContext('2d'), w, h, frame(info, w, h, room), info, { ratio })
   return canvas
 }
+
+/** One element on a short straight road, for the buttons of the palette. */
+export function sampleOf(canvas, item, w, h, ratio, more = {}) {
+  const ends = 2.5
+  const long = item ? item.length : 9
+  const step = 0.5
+  const count = Math.ceil((long + 2 * ends + 8) / step)
+  const row = fn => Float64Array.from({ length: count }, (_, i) => fn(i))
+  const width = more.width ?? 3
+  const road = {
+    count,
+    step,
+    length: count * step,
+    span: count,
+    x: row(i => i * step),
+    z: row(() => 0),
+    y: row(() => 0),
+    u: row(i => i),
+    bend: row(() => 0),
+    bridges: [],
+  }
+  canvas.width = Math.round(w * ratio)
+  canvas.height = Math.round(h * ratio)
+  const ctx = canvas.getContext('2d')
+  const k = Math.min(w / (long + 2 * ends), h / (2 * width + 1))
+  ctx.setTransform(
+    ratio * k,
+    0,
+    0,
+    ratio * k,
+    ratio * (w / 2 - (long / 2 + ends + 2) * k),
+    (ratio * h) / 2,
+  )
+  const at = (s, d) => [s, d]
+  ctx.fillStyle = PAPER
+  ctx.fillRect(-20, -width - 0.2, 90, 2 * width + 0.4)
+  ctx.fillStyle = GROUND[more.ground ?? 0][0]
+  ctx.fillRect(-20, -width, 90, 2 * width)
+  const info = { half: row(() => width), sketch: { boosts: [], props: [] } }
+  const t = { ctx, info, at, px: v => v / k, k, track: null, time: 0.4, road }
+  if (item) glyph(t, { ...item, u: (ends + 2) / step })
+  return t
+}

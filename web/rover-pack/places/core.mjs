@@ -47,7 +47,7 @@ export const places = [
   [
     'the plan of a race',
     'async function ud(n=Ri,e){if(sc())return;sn||(sn=So(Un));',
-    'async function ud(n=Ri,e){if(sc())return;let PL=RP.plan(n);PL&&PL.track!=null&&(Un=PL.track,sn=So(Un)),sn||(sn=So(Un)),sn.sky=PL&&PL.sky||null;',
+    'async function ud(n=Ri,e){if(sc())return;let PL=RP.plan(n);PL&&PL.track!=null&&(Un=PL.track,sn=PL.road||So(Un)),sn||(sn=So(Un)),sn.sky=PL&&PL.sky||null;',
   ],
   [
     'field, laps and rivals',

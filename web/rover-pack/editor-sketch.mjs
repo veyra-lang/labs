@@ -382,6 +382,7 @@ export function planOf(sketch, line = roadOf(sketch)) {
   const plan = {
     v: 1,
     id: 0,
+    seed: 1,
     name: sketch.name,
     region: place.region,
     theme: place.theme,
@@ -400,7 +401,8 @@ export function planOf(sketch, line = roadOf(sketch)) {
   return plan
 }
 /** Same road, same number. So best times never belong to an older version of a circuit. */
-export const idOf = plan => 1000 + (stamp({ ...plan, laps: 0 }) % 999999000)
+export const idOf = plan =>
+  1000 + (stamp({ ...plan, laps: 0, start: plan.weather ?? 0 }) % 999999000)
 
 // ---- moving things from one line to another ----
 
