@@ -11,7 +11,7 @@
 // A lap counts for all: when only one rover has not finished it, that one is
 // out. Nobody waits for a rover that stands still: it is also out when the
 // leader is a whole lap ahead or when the lap takes much too long.
-import { closing, lapTime } from './road.mjs'
+import { closing, lapTime, lapsFor } from './road.mjs'
 
 const HZ = 120
 export const WARN = 3 * HZ // the lamps blink before anything moves
@@ -29,10 +29,13 @@ export const delay = (s, length) => {
   return WARN + WAVE * (1 - line)
 }
 
-export function survival(race, track, { laps, players } = {}) {
+export function survival(race, track, { laps } = {}) {
+  // The first simulation of the game cannot close a road: then it is a race like any other.
+  if (!race.edge) return race
   const { body, route } = race.data
   const n = race.cars.length
-  const count = players ?? n
+  // Fewer rovers need fewer laps.
+  laps = Math.min(laps, lapsFor(track, n))
   const steps = Math.max(1, laps - 1)
   const plan = closing(track, steps)
   const { nodes, half, length } = plan
@@ -48,7 +51,7 @@ export function survival(race, track, { laps, players } = {}) {
   const closed = k => state[HEAD + 3 * n + k - 1]
   const [LAP, SINCE, AT, STEP, END, LEFT] = [0, 1, 2, 3, 4, 5]
   // Laps without a decision come first. Nobody is late in them.
-  state[LAP] = Math.max(1, laps - count + 2)
+  state[LAP] = Math.max(1, laps - n + 2)
   state[SINCE] = Math.round((state[LAP] - 1) * usual * 1.3)
   state[LEFT] = n
   const out = i => state[HEAD + i]
@@ -66,11 +69,24 @@ export function survival(race, track, { laps, players } = {}) {
   }
   const still = tick => !state[STEP] || tick > state[AT] + ALL
 
-  // The simulation asks for the road only when the stamp changes.
-  race.edge((s, _, tick) => open(Math.min(nodes - 1, Math.round(s / plan.step)), tick), {
-    gone: false,
-    stamp: tick => (still(tick) ? -1 - state[STEP] : tick),
-  })
+  // The simulation asks for the road only when the stamp changes. Drivers look at
+  // it before a step, so it is there before a step, also after a load.
+  const stamp = tick => (still(tick) ? -1 - state[STEP] : tick)
+  const now = new Float32Array(nodes)
+  let stamped = NaN
+  function narrow() {
+    const tick = race.tick
+    if (stamp(tick) === stamped) return
+    stamped = stamp(tick)
+    for (let i = 0; i < nodes; i++) {
+      now[i] = open(i, tick)
+      route.open[i] = Math.min(route.width[i], now[i])
+    }
+  }
+  const edge = s => now[Math.min(nodes - 1, Math.round(s / plan.step))]
+  const WALL = { gone: false, stamp }
+  narrow()
+  race.edge(edge, WALL)
 
   // One line for the built-in driver after each step. Drivers leave the edges
   // while the lamps still blink.
@@ -82,7 +98,7 @@ export function survival(race, track, { laps, players } = {}) {
       route.open.set(half.subarray(k * nodes, (k + 1) * nodes))
       list.push(race.replan())
     }
-    route.open.set(half.subarray(0, nodes))
+    stamped = NaN
     return list
   }
   function drivers(tick) {
@@ -146,6 +162,7 @@ export function survival(race, track, { laps, players } = {}) {
   }
 
   function step(list = race.inputs) {
+    narrow()
     drivers(race.tick)
     const result = race.step(list)
     if (!state[END]) judge(race.tick)
@@ -157,6 +174,8 @@ export function survival(race, track, { laps, players } = {}) {
   const rule = {
     plan,
     laps,
+    /** Things on the road, moved to where one can still reach them at the end. */
+    goods: items => reachable(items, track, laps),
     open: s => {
       const u = (s - length * Math.floor(s / length)) / plan.step
       const i = Math.min(nodes - 1, Math.floor(u))
@@ -218,6 +237,10 @@ export function survival(race, track, { laps, players } = {}) {
         // First the rule: the simulation asks for the road when it loads.
         new Uint8Array(state.buffer).set(bytes.subarray(cut))
         race.load(bytes.slice(0, cut))
+        // Now the clock is right too.
+        stamped = NaN
+        narrow()
+        race.edge(edge, WALL)
         return this
       },
       /** Hear what the rule decides: out, close, end. */

@@ -5,7 +5,7 @@
 //
 //   const plan = closing(track, steps)
 //   plan.half[k * plan.nodes + i]   half width that is left at node i after step k (0 = all of it)
-//   plan.share                      part of the lap that closes at all
+//   plan.share                      part of the lap that is tight at the end
 export const LAST = 0.92 // half width at the end on a straight: two rovers side by side
 export const LEAST = 0.75 // never less than this, whatever a circuit asks for
 
@@ -167,7 +167,7 @@ function work(track, steps) {
   }
 
   let shut = 0
-  for (let i = 0; i < n; i++) if (width[i] - half[steps * n + i] > 0.35) shut++
+  for (let i = 0; i < n; i++) if (half[steps * n + i] < 1.5) shut++
   const share = shut / n
   return { steps, nodes: n, step, length, half, share }
 }
@@ -192,9 +192,9 @@ export function lapsFor(track, rovers) {
   return Math.max(2, out + free)
 }
 
-/** Is a circuit good for this rule? Long enough, short enough, and most of it can close. */
+/** Is a circuit good for this rule? Long enough, short enough, and tight enough at the end. */
 export function suits(track, rovers = 6) {
   const laps = lapsFor(track, rovers)
   const time = raceTime(track, laps)
-  return time > 145 && time < 240 && closing(track, laps - 1).share > 0.45
+  return time > 145 && time < 240 && closing(track, laps - 1).share > 0.34
 }

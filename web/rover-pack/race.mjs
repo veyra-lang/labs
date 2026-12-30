@@ -211,7 +211,7 @@ export function tuned(race, track, options = {}) {
 
   function charge(tick) {
     for (let i = 0; i < n; i++) {
-      if (body.finished[i]) continue
+      if (body.finished[i] || body.out?.[i]) continue
       const speed = body.speed[i]
       const grip = sim.touching(i)
       if (turbo) {
@@ -273,7 +273,7 @@ export function tuned(race, track, options = {}) {
         const more = 1 + press * Math.min(1.6, (body.speed[i] / 10) ** 2)
         for (let k = 0; k < 9; k++) grips[i * 9 + k] = specs[i].grip[k] * more
       }
-      if (!turbo || body.finished[i]) continue
+      if (!turbo || body.finished[i] || body.out?.[i]) continue
       const tank = field(i, 0)
       const burn = field(i, 1)
       if (rule === 'endless') state[tank] = engine[i].cap
@@ -334,6 +334,11 @@ export function tuned(race, track, options = {}) {
     inputs: race.inputs,
     get contacts() {
       return race.contacts ?? []
+    },
+    /** The survival rule, when the race has it: see survival/rule.mjs. */
+    survival: race.survival ?? null,
+    get over() {
+      return !!race.over
     },
     items,
     harm,

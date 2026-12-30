@@ -145,10 +145,12 @@ export function create(host) {
   pack.steady = ride()
   pack.blink = beacon()
   Object.assign(pack, lookBack())
-  pack.wrap = (race, track, p, alive, skill, players) => {
+  pack.wrap = (race, track, p, alive, skill, players, seed, laps) => {
     if (!p) return race
+    race = pack.ruled?.(race, track, p, laps) ?? race
     const specs = pack.outfit?.(race, players)
-    const items = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
+    const goods = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
+    const items = race.survival?.goods?.(goods) ?? goods
     const all = tuned(race, track, {
       skill,
       turbo: p.turbo,
@@ -246,9 +248,10 @@ export function create(host) {
     fx?.dispose()
     cameras = director(host.T, stage.track)
     const race = live
-    const items = race?.plan
-      ? layout(stage.track, { cells: !!race.plan.items?.cells, nuts: !!race.plan.items?.nuts })
-      : []
+    const items = !race?.plan
+      ? []
+      : (race.local?.actual?.items ??
+        layout(stage.track, { cells: !!race.plan.items?.cells, nuts: !!race.plan.items?.nuts }))
     fx = scenery(host.T, host.W, {
       ...stage,
       items,

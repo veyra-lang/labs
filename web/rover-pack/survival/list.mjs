@@ -1,0 +1,30 @@
+// Circuits that suit the survival rule, with their laps for six rovers:
+// { id: laps }. road.mjs says which and how many; tests/rover-survival.test.mjs
+// compares and prints a new list when circuits have changed.
+export const CIRCUITS = {
+  0: 7,
+  1: 6,
+  2: 6,
+  3: 6,
+  5: 6,
+  6: 6,
+  7: 6,
+  8: 5,
+  10: 6,
+  11: 6,
+  13: 5,
+  14: 6,
+  17: 6,
+  18: 5,
+  20: 6,
+  21: 6,
+  22: 6,
+  23: 5,
+  24: 5,
+  25: 6,
+  26: 5,
+  27: 5,
+  28: 5,
+  34: 5,
+  50: 5,
+}
