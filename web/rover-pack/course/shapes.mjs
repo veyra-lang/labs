@@ -598,6 +598,7 @@ const shapes = {
       pools: [
         { from: 0, to: e.length, level: 0, rise: level, drag: 0.95 + e.depth, inside: () => true },
       ],
+      bars: [{ from: 1, to: e.length - 1, side: e.side, lane: e.lane, water: 0.08 }],
       clock: t => ({ water: level(t) }),
     }
   },

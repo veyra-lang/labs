@@ -128,7 +128,7 @@ export function check(plan, track) {
         ? []
         : (l.bars ?? [])
             .filter(b => q >= b.from && q <= b.to && b.cost === undefined && !b.bridge && !b.deck)
-            .filter(b => b.belt === undefined)
+            .filter(b => b.belt === undefined && b.water === undefined)
             .map(b =>
               b.wall === undefined
                 ? [b.a, b.b]

@@ -10,6 +10,7 @@ const DT = 1 / 120
 const ROW = 0.5 // metres between two rows of a way
 const ROOM = 0.36 // half a rover and a hand
 const G = 9.81
+const STEEP = 0.72 // slope across the road that a rover cannot hold
 
 /** Grip and drag of the grounds for a rover that has the right tires on. */
 const PACE = [1, 0.98, 0.95, 0.66, 0.6, 0.64, 0.6, 0.9, 0.97]
@@ -40,6 +41,8 @@ function across(l, q, w, bold) {
     } else if (b.bridge) slow.push([-99, b.a, 0.14], [b.b, 99, 0.14])
     else if (b.deck) {
       if (q > 0.5) slow.push([b.a - 0.32, b.a + 0.3, 3], [b.b - 0.3, b.b + 0.32, 3])
+    } else if (b.water !== undefined) {
+      slow.push(b.side > 0 ? [-99, w - b.lane, b.water] : [-w + b.lane, 99, b.water])
     } else if (b.belt !== undefined) slow.push([b.a, b.b, -0.02 * b.belt])
     else shut.push([b.a, b.b])
   }
@@ -60,6 +63,7 @@ function way(track, bold) {
   const step = track.length / count
   const LANES = 21
   const rows = []
+  const busy = []
   for (let r = 0; r < count; r++) {
     const s = r * step
     const p = track.sample(s, 0)
@@ -73,6 +77,7 @@ function way(track, bold) {
       shut.push(...a.shut)
       slow.push(...a.slow)
     }
+    busy.push(track.shapes.some(l => l.f && around(s - l.s, track.length) <= l.length))
     rows.push({ s, x: p.x, z: p.z, c: cos(p.yaw), n: sin(p.yaw), w, k: p.curve, shut, slow })
   }
   // The cheapest row of lanes that is never closed.
@@ -81,7 +86,10 @@ function way(track, bold) {
   const cost = rows.map((a, r) =>
     Array.from({ length: LANES }, (_, c) => {
       const d = at(r, c)
-      let v = (step * (1 - clamp(d * a.k, -0.6, 0.6))) / PACE[track.sample(a.s, d).surface]
+      const p = track.sample(a.s, d)
+      let v = (step * (1 - clamp(d * a.k, -0.6, 0.6))) / PACE[p.surface]
+      // The edge of a raised lane or of a hole is no place to drive along.
+      if (Math.abs(p.bank) > STEEP) v += 4 * step
       for (const [lo, hi, more] of a.slow) if (d > lo && d < hi) v += more * step * 2
       for (const [lo, hi] of a.shut)
         if (d > lo - ROOM + 0.05 && d < hi + ROOM - 0.05)
@@ -137,6 +145,22 @@ function way(track, bold) {
         else hi[r] = Math.max(lo[r], Math.min(hi[r], a - 0.2))
       }
     d[r] = clamp(d[r], lo[r], hi[r])
+    const steep = v => Math.abs(track.sample(rows[r].s, v).bank) > STEEP
+    if (busy[r] && !steep(d[r])) {
+      for (let v = d[r]; v < hi[r]; v += 0.1) if (steep(v + 0.1)) hi[r] = Math.max(d[r], v - 0.2)
+      for (let v = d[r]; v > lo[r]; v -= 0.1) if (steep(v - 0.1)) lo[r] = Math.min(d[r], v + 0.2)
+    }
+  }
+  // Be in line a little before a lane begins and a little after it ends.
+  for (const list of [lo, hi]) {
+    const tight = list === lo ? Math.max : Math.min
+    const was = Float64Array.from(list)
+    for (let r = 0; r < count; r++)
+      for (let o = -1; o <= 4; o++) list[r] = tight(list[r], was[around(r + o, count)])
+  }
+  for (let r = 0; r < count; r++) {
+    if (lo[r] > hi[r]) lo[r] = hi[r] = (lo[r] + hi[r]) / 2
+    d[r] = clamp(d[r], lo[r], hi[r])
   }
   // Bend it as little as possible inside that space.
   for (const h of [9, 6, 4, 3, 2, 1])
@@ -173,7 +197,7 @@ function way(track, bold) {
     slope[r] = (track.sample(rows[r].s + 0.5, d[r]).y - track.sample(rows[r].s - 0.5, d[r]).y) / 1
     lean[r] = p.bank * -Math.sign(rows[r].k)
   }
-  return { count, step, d, lo, hi, bend, ground, slope, lean, rows, blocked }
+  return { count, step, d, lo, hi, bend, ground, slope, lean, rows, busy, blocked }
 }
 
 export function prepare(track) {
@@ -233,7 +257,8 @@ function speeds(track, w, kit, feel) {
 }
 
 /** Drivers for the rovers of a race. options.skill 0 to 2, options.bold -1 none, 1 always. */
-export function pilots(track, race, { skill = 2, falls = () => 0, bold, seed = 1 } = {}) {
+export function pilots(track, race, options = {}) {
+  const { skill = 2, falls = () => 0, bold, seed = 1, memo = () => 0, help = () => {} } = options
   const { body, kit, rubber } = race.data
   const n = race.cars.length
   const ways = prepare(track)
@@ -348,6 +373,20 @@ export function pilots(track, race, { skill = 2, falls = () => 0, bold, seed = 1
       if (v !== undefined && gap < 9) d = mix(v, d, clamp((gap - 5) / 4))
     }
 
+    // Beside a raised lane nobody gets up its side: stay below until it ends.
+    if ((w.busy[r] || w.busy[row(0.5)]) && Math.abs(d - body.d[i]) > 0.25) {
+      const way = Math.sign(d - body.d[i])
+      let level = track.sample(s + 0.5, body.d[i]).y
+      for (let v = body.d[i] + way * 0.2; (d - v) * way > 0; v += way * 0.2) {
+        const y = track.sample(s + 0.5, v).y
+        if (y - level > 0.13) {
+          d = v - way * (ROOM + 0.2)
+          break
+        }
+        level = y
+      }
+    }
+
     const p = track.sample(s + ahead, clamp(d, -w.rows[r].w + 0.3, w.rows[r].w - 0.3))
     const drift = body.vx[i] * cos(body.yaw[i]) + body.vz[i] * sin(body.yaw[i])
     const aim = turn(atan2(p.x - body.x[i], body.z[i] - p.z) - body.yaw[i])
@@ -356,18 +395,30 @@ export function pilots(track, race, { skill = 2, falls = () => 0, bold, seed = 1
       -1,
       1,
     )
-    // Against a wall: back off, then try again.
-    const phase = around(body.stuck[i], 1.7)
-    if (body.stuck[i] > 0.5 && phase > 0.5 && phase < 1.3)
+    // Against a wall: back off, then try again. After three tries somebody helps.
+    if (body.stuck[i] > 0.6 && !memo(i, 0)) {
+      const same = Math.abs(wrap(s - memo(i, 2))) < 3
+      memo(i, 1, same ? memo(i, 1) + 1 : 1)
+      memo(i, 2, s)
+      memo(i, 0, 80)
+      if (memo(i, 1) > 3) {
+        memo(i, 0, 0)
+        memo(i, 1, 0)
+        help(i)
+      }
+    }
+    if (memo(i, 0)) {
+      memo(i, 0, memo(i, 0) - 1)
       return { steer: -steer, throttle: 0, brake: 1, recover: false }
+    }
     if (Math.abs(aim) > 1.25 && speed < 2)
-      return { steer: Math.sign(aim), throttle: 0.55, brake: 0, recover: body.stuck[i] > 3 }
+      return { steer: Math.sign(aim), throttle: 0.55, brake: 0, recover: false }
     const over = speed - limit
     return {
       steer,
       throttle: over > 0.1 ? 0 : clamp(0.35 + (limit - speed) * 1.6),
       brake: over > 0.35 ? clamp((over - 0.2) * 0.7) : 0,
-      recover: !!body.tipped[i] || body.stuck[i] > 3.4,
+      recover: !!body.tipped[i],
     }
   }
 }

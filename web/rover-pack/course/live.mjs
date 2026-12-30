@@ -11,12 +11,14 @@
 // and does the contacts itself. For the older one the contacts are worked out here.
 import { around, clamp, cos, far, sin } from './math.mjs'
 import { WIDE } from './build.mjs'
-import { pilots } from './pilot.mjs'
+import { guide, pilots } from './pilot.mjs'
 
 const HZ = 120
 const DT = 1 / HZ
 const FALL = 84 // ticks in the water before a rover is put back
-const FIELDS = 4 // fallen since (ticks), element, number of falls, water at the wheels
+// fallen since (ticks), element, number of falls, water at the wheels; of the driver: ticks
+// of backing off that are left, number of tries at one place, the place
+const FIELDS = 7
 const SOLIDS = 48
 const ROUND = 0.27 // a rover is two circles ...
 const HALF = 0.13 // ... this far before and behind its middle
@@ -78,7 +80,16 @@ export function live(race, track, options = {}) {
   const map = atlas(track)
   const state = new Float32Array(n * FIELDS)
   const inputs = Array(n).fill(null)
-  const drive = options.pilots === false ? null : pilots(track, race, { ...options, falls })
+  const drive =
+    options.pilots === false
+      ? null
+      : pilots(track, race, {
+          ...options,
+          falls,
+          memo: (i, k, v) =>
+            v === undefined ? state[i * FIELDS + 4 + k] : (state[i * FIELDS + 4 + k] = v),
+          help: i => place(i, body.s[i], guide(track, body.s[i], body.d[i])),
+        })
   const rows = track.shapes.filter(l => l.moving)
   const shown = rows.map(() => '')
   const { heights, across } = track.grid
@@ -90,6 +101,7 @@ export function live(race, track, options = {}) {
 
   /** The ground of a drawbridge or a floating road at t seconds. */
   function lift(t) {
+    let moved = false
     for (const [k, l] of rows.entries()) {
       let near = false
       for (let i = 0; i < n; i++) {
@@ -109,7 +121,9 @@ export function live(race, track, options = {}) {
         for (let c = 0, at = row * WIDE; c <= across; c++, at++) ground.y[at] = heights[at] + by
       }
       race.surveyed?.(from, count)
+      moved = true
     }
+    return moved
   }
 
   /** Boxes near the rover i, moving ones where they are at t seconds. */
@@ -323,7 +337,22 @@ export function live(race, track, options = {}) {
     return result
   }
 
-  if (options.from) for (let i = 0; i < n; i++) place(i, options.from + body.progress[i], body.d[i])
+  // Start somewhere else: the first lap is shorter and ends at the line as always.
+  if (options.from)
+    for (let i = 0; i < n; i++) {
+      const s = around(options.from, track.length) + body.progress[i]
+      place(
+        i,
+        s,
+        clamp(
+          body.d[i],
+          0.4 - widthAt(around(s, track.length)),
+          widthAt(around(s, track.length)) - 0.4,
+        ),
+      )
+      body.progress[i] = s
+      if (body.next) body.next[i] = clamp(Math.ceil((s / track.length) * 16), 1, 16)
+    }
 
   const extra = state.byteLength
   return {
@@ -350,6 +379,8 @@ export function live(race, track, options = {}) {
       race.load(bytes.slice(0, cut))
       new Uint8Array(state.buffer).set(bytes.subarray(cut))
       shown.fill('')
+      // Loading reads the ground under the wheels, so it has to stand where it stood.
+      if (rows.length && lift(race.tick * DT)) race.load(bytes.slice(0, cut))
       return this
     },
   }
