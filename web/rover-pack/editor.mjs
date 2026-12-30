@@ -6,6 +6,7 @@
 //   editor-edits.mjs   everything a hand can do       editor-pages.mjs   my circuits, sharing
 //   editor-link.mjs    a circuit as a short text      editor-shelf.mjs   where they are kept
 //   editor-map.mjs     the drawing                    editor-shapes.mjs, editor-starts.mjs
+import { build } from './course/build.mjs'
 import { decode } from './editor-link.mjs'
 import { idOf, planOf, roadOf } from './editor-sketch.mjs'
 import { begin } from './editor-starts.mjs'
@@ -46,6 +47,8 @@ export function editor(host, pack) {
     shelf,
     desk,
   }
+  /** For races with others on a circuit of a player. */
+  pack.buildCircuit ??= build
   // An empty shelf has nothing to show: go and build.
   pack.screens.workshop = () => (shelf.list.length ? pages.home() : pack.editor.open())
 
