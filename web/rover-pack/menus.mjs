@@ -388,7 +388,7 @@ export function menus(host, pack) {
         link: net.link,
         people: net.people,
         open: profile.days.last !== dayNow(),
-        editor: pack.editor?.open ? built().length : null,
+        editor: !!pack.editor?.open,
       }),
       'home',
     )
@@ -404,18 +404,6 @@ export function menus(host, pack) {
       medal: profile.dailyMedal[d.day] || 0,
       streak: streakNow(profile, d.day),
     }
-  }
-  /** Circuits that the player built, from the circuit editor. */
-  const built = () => {
-    try {
-      return pack.editor?.list?.() ?? []
-    } catch {
-      return []
-    }
-  }
-  screens.workshop = () => {
-    if (!built().length) return pack.editor.open()
-    host.menu(page.workshop(built()), 'workshop', shotOf(host.profile().track))
   }
   screens.circuits = region => {
     inheritOld()
@@ -893,9 +881,6 @@ export function menus(host, pack) {
     track: id => void screens.track(+id),
     select: () => void (at ? show(at) : screens.track(host.profile().track)),
     daily: () => void pack.open('daily'),
-    workshop: () => void pack.open('workshop'),
-    build: () => void pack.editor.open(),
-    built: id => void pack.editor.drive(id),
     player: () => void screens.player(),
     achievements: () => void screens.achievements(),
     board: tab => void fill(at, tab),

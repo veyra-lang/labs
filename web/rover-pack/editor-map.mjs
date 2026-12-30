@@ -12,7 +12,7 @@ const REGIONS = [
     coast: '#6d7568',
     land: '#4a6a45',
     patch: '#577a4d',
-    tree: ['#2f4d32', '#c2482b', '#d98a2b', '#3d6338'],
+    tree: ['#2f4d32', '#a4502f', '#b98435', '#3d6338'],
     wall: '#6a6a61',
   },
   {
@@ -117,32 +117,154 @@ export function survey(sketch, road) {
   }
 }
 
-/** Trees and rocks on a loose grid, away from the road. The same circuit has the same ones. */
+/** A soft hilly number from 0 to 1, for woods and clearings. */
+function woods(x, z) {
+  const [a, b] = [Math.floor(x), Math.floor(z)]
+  const ease = t => t * t * (3 - 2 * t)
+  const [u, v] = [ease(x - a), ease(z - b)]
+  const mix = (p, q, t) => p + (q - p) * t
+  return mix(mix(grain(a, b), grain(a + 1, b), u), mix(grain(a, b + 1), grain(a + 1, b + 1), u), v)
+}
+
+/** Trees and rocks in small woods, away from the road. The same circuit has the same ones. */
 function decor(road, half, [x0, z0, x1, z1]) {
   const list = []
-  const cell = 3.4
-  for (let a = Math.floor((x0 - 13) / cell); a * cell < x1 + 13; a++)
-    for (let b = Math.floor((z0 - 13) / cell); b * cell < z1 + 13; b++) {
-      const r = grain(a, b)
-      if (r < 0.34) continue
+  const cell = 2.5
+  for (let a = Math.floor((x0 - 12) / cell); a * cell < x1 + 12; a++)
+    for (let b = Math.floor((z0 - 12) / cell); b * cell < z1 + 12; b++) {
       const x = (a + grain(b, a + 7) * 0.8) * cell
       const z = (b + grain(a + 3, b) * 0.8) * cell
+      // Thick in the middle of a wood, a single tree now and then outside.
+      const thick = woods(x / 15 + 40, z / 15 + 40)
+      if (grain(a, b) > (thick - 0.42) * 2.6 && grain(a + 9, b) > 0.035) continue
       let far = 1e9
       for (let i = 0; i < road.count; i += 3) {
         const d = Math.hypot(road.x[i] - x, road.z[i] - z) - half[i]
         if (d < far) far = d
-        if (far < 1.7) break
+        if (far < 2) break
       }
-      if (far < 1.7 || far > 11) continue
+      if (far < 2 || far > 10.5) continue
+      const k = grain(a + 5, b + 5)
       list.push({
         x,
         z,
-        r: 0.7 + grain(a, b + 11) * 1.1,
-        k: Math.floor(grain(a + 5, b + 5) * 4),
-        a: r,
+        r: 0.65 + grain(a, b + 11) * 0.85,
+        k: k < 0.09 ? 1 : k < 0.17 ? 2 : k < 0.6 ? 0 : 3,
+        a: grain(a, b),
       })
     }
   return list.sort((p, q) => p.z - q.z)
+}
+
+/**
+ * The island around a road: a function (metres from the road) -> path of the line there.
+ * The distance is kept on a grid, softened, and made a little uneven like a real coast.
+ */
+function shore(road, [x0, z0, x1, z1]) {
+  const cell = 2
+  const edge = 32
+  const cols = Math.ceil((x1 - x0 + 2 * edge) / cell) + 1
+  const rows = Math.ceil((z1 - z0 + 2 * edge) / cell) + 1
+  const [left, top] = [x0 - edge, z0 - edge]
+  let field = new Float32Array(cols * rows)
+  const by = Math.max(1, Math.round(3 / road.step))
+  const nodes = Math.ceil(road.count / by)
+  const nx = Float32Array.from({ length: nodes }, (_, i) => road.x[i * by])
+  const nz = Float32Array.from({ length: nodes }, (_, i) => road.z[i * by])
+  for (let r = 0; r < rows; r++) {
+    const z = top + r * cell
+    // Where the road crosses this row, and which way it goes there.
+    const cuts = []
+    for (let i = 0; i < nodes; i++) {
+      const k = (i + 1) % nodes
+      if (nz[i] <= z !== nz[k] <= z)
+        cuts.push([
+          nx[i] + ((z - nz[i]) / (nz[k] - nz[i])) * (nx[k] - nx[i]),
+          nz[k] > nz[i] ? 1 : -1,
+        ])
+    }
+    for (let c = 0; c < cols; c++) {
+      const x = left + c * cell
+      let turns = 0
+      for (const [at, way] of cuts) if (at < x) turns += way
+      let far = turns ? 0 : 1e9
+      if (!turns)
+        for (let i = 0; i < nodes; i++) {
+          const a = nx[i] - x
+          const b = nz[i] - z
+          const d = a * a + b * b
+          if (d < far) far = d
+        }
+      field[r * cols + c] = Math.sqrt(far) + (woods(x / 11 + 9, z / 11 + 9) - 0.5) * 3.4
+    }
+  }
+  for (let pass = 0; pass < 6; pass++) {
+    const next = field.slice()
+    const a = pass % 2 ? cols : 1
+    for (let i = 2 * a; i < field.length - 2 * a; i++)
+      next[i] = (field[i - 2 * a] + field[i - a] + field[i] + field[i + a] + field[i + 2 * a]) / 5
+    field = next
+  }
+  const paths = new Map()
+  return reach => {
+    if (!paths.has(reach)) paths.set(reach, contour(field, cols, rows, reach, left, top, cell))
+    return paths.get(reach)
+  }
+}
+/** The line around all places of a grid that are lower than `level`, as a path. */
+function contour(field, cols, rows, level, left, top, cell) {
+  const next = new Map()
+  const spot = new Map()
+  // The number of a side of a cell: along the row, or down the column.
+  const side = (c, r, down) => {
+    const key = (r * cols + c) * 2 + down
+    if (!spot.has(key)) {
+      const a = field[r * cols + c]
+      const b = field[(r + down) * cols + c + 1 - down]
+      const t = (level - a) / (b - a)
+      spot.set(key, [left + (c + (down ? 0 : t)) * cell, top + (r + (down ? t : 0)) * cell])
+    }
+    return key
+  }
+  const low = (c, r) =>
+    c > 0 && r > 0 && c < cols - 1 && r < rows - 1 && field[r * cols + c] < level
+  for (let r = 0; r < rows - 1; r++)
+    for (let c = 0; c < cols - 1; c++) {
+      const on = low(c, r) | (low(c + 1, r) << 1) | (low(c + 1, r + 1) << 2) | (low(c, r + 1) << 3)
+      if (!on || on === 15) continue
+      const sides = [
+        () => side(c, r, 0),
+        () => side(c + 1, r, 1),
+        () => side(c, r + 1, 0),
+        () => side(c, r, 1),
+      ]
+      // With the land on the same hand: from the side where one leaves it to the next.
+      for (let k = 0; k < 4; k++) {
+        if (!((on >> k) & 1) || (on >> ((k + 1) % 4)) & 1) continue
+        let e = (k + 3) % 4
+        while ((on >> e) & 1) e = (e + 3) % 4
+        next.set(sides[k](), sides[e]())
+      }
+    }
+  const path = new Path2D()
+  for (const first of next.keys()) {
+    if (!next.has(first)) continue
+    let at = first
+    const line = []
+    while (next.has(at)) {
+      line.push(spot.get(at))
+      const to = next.get(at)
+      next.delete(at)
+      at = to
+    }
+    // Round corners: from middle to middle.
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+    path.moveTo(...mid(line.at(-1), line[0]))
+    for (const [i, p] of line.entries())
+      path.quadraticCurveTo(...p, ...mid(p, line[(i + 1) % line.length]))
+    path.closePath()
+  }
+  return path
 }
 
 /** A view that shows the whole circuit in w x h points, with free room at the edges. */
@@ -169,7 +291,7 @@ export function frame(info, w, h, room = [12, 12, 12, 12]) {
  */
 export function drawMap(ctx, w, h, view, info, more = {}) {
   const { sketch, road, half, nx, nz, ground } = info
-  const { count, x, z, y, length } = road
+  const { count, x, z, y } = road
   const { ratio = 1, track = null, time = 0 } = more
   const place = PLACES[sketch.place]
   const look = REGIONS[place.region]
@@ -193,25 +315,18 @@ export function drawMap(ctx, w, h, view, info, more = {}) {
   ctx.lineCap = 'round'
 
   // ---- the island ----
-  const middle = new Path2D()
-  for (let i = 0; i < count; i += 2) middle.lineTo(x[i], z[i])
-  middle.closePath()
-  const land = (color, reach) => {
-    ctx.strokeStyle = ctx.fillStyle = color
-    ctx.lineWidth = reach * 2
-    ctx.stroke(middle)
-    ctx.fill(middle)
+  const coast = (info.coast ??= shore(road, info.box))
+  const land = (color, reach, alpha = 1) => {
+    ctx.globalAlpha = alpha
+    ctx.fillStyle = color
+    ctx.fill(coast(reach))
   }
-  ctx.globalAlpha = 0.35
-  land(look.low, 24)
-  ctx.globalAlpha = 0.7
-  land(look.low, 18.5)
-  ctx.globalAlpha = 1
-  land('#eaf6f2', 14.6)
-  land(look.coast, 14.1)
-  land(look.land, 12.6)
-  ctx.globalAlpha = 0.55
-  land(look.patch, 7.5)
+  land(look.low, 22.5, 0.35)
+  land(look.low, 17.5, 0.7)
+  land('#eaf6f2', 14)
+  land(look.coast, 13.5)
+  land(look.land, 12)
+  land(look.patch, 7, 0.55)
   ctx.globalAlpha = 1
   if (k > 1.6) plants(ctx, info.decor, look)
 
@@ -350,7 +465,7 @@ export function drawMap(ctx, w, h, view, info, more = {}) {
   start()
   const things = { ctx, info, at, px, k, track, time, road }
   for (const item of sketch.items) if (!over(item)) glyph(things, item)
-  extras(things, look)
+  extras(things)
   // Bridges once more, above the road below them.
   for (const b of road.bridges) {
     const reach = (half[Math.round(b.low / road.step) % count] + 2.2) / Math.max(0.5, b.sine)
@@ -387,7 +502,6 @@ export function drawMap(ctx, w, h, view, info, more = {}) {
       }
     chevron({ ctx, at }, 1.6, 0, 1.5, PAPER, 0.28)
   }
-  void length
 
   // ---- the light of the hour ----
   const hour = TIMES[sketch.time]?.id
@@ -407,7 +521,7 @@ function plants(ctx, list, look) {
     ctx.fillStyle = '#04080a3d'
     ctx.beginPath()
     if (look.boxes) {
-      const [a, b] = t.a > 0.66 ? [2.4, 1] : [1, 2.4]
+      const [a, b] = t.a > 0.3 ? [2.4, 1] : [1, 2.4]
       ctx.fillRect(t.x - a / 2 + 0.25, t.z - b / 2 + 0.35, a, b)
       ctx.fillStyle = look.tree[t.k]
       ctx.fillRect(t.x - a / 2, t.z - b / 2, a, b)
@@ -761,9 +875,8 @@ function glyph(t, item) {
 }
 
 /** Things to break and turbo pads. */
-function extras(t, look) {
+function extras(t) {
   const { ctx, at, info, road } = t
-  void look
   for (const [u, d] of info.sketch.boosts) pad(t, metresOf(road, u), d)
   for (const [kind, u, d] of info.sketch.props) {
     const s = metresOf(road, u)

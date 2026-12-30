@@ -63,6 +63,7 @@ export const SHAPES = {
   lamp: can(0.1, 0.065, 0.075, 0.5, 'glass', { hop: 0.25 }),
   tree: can(0.7, 0.13, 0.2, 5, 'wood', { low: 0.17, hop: 0.1 }),
   spike: can(0.18, 0.04, 0.006, 0.18, 'ice', { hop: 0.3, grip: 0.12 }),
+  shard: can(0.09, 0.04, 0.006, 0.07, 'ice', { hop: 0.3, grip: 0.12 }),
   snowL: ball(0.225, 4, 'snow', { hop: 0.05, grip: 0.7 }),
   snowM: ball(0.165, 1.8, 'snow', { hop: 0.05, grip: 0.7 }),
   snowS: ball(0.12, 0.7, 'snow', { hop: 0.05, grip: 0.7 }),
@@ -78,6 +79,7 @@ export const SHAPE_NAMES = Object.keys(SHAPES)
 // heap: loose stuff that bursts.
 const piece = (shape, x, y, z, turn) => ({ shape, at: [x, y, z], turn: turn ?? [0, 0, 0, 1] })
 const about = {
+  x: a => [Math.sin(a / 2), 0, 0, Math.cos(a / 2)],
   z: a => [0, 0, Math.sin(a / 2), Math.cos(a / 2)],
   y: a => [0, Math.sin(a / 2), 0, Math.cos(a / 2)],
 }
@@ -271,15 +273,15 @@ export const KINDS = {
     h: 0.4,
     crack: 0,
     hold: 0.4,
-    pieces: Array.from({ length: 7 }, (_, k) =>
-      piece(
-        'spike',
-        (k - 3) * 0.094,
-        0.18,
-        (k % 2) * 0.05 - 0.02,
-        about.z(((k * 5) % 7) * 0.05 - 0.15),
-      ),
-    ),
+    pieces: [
+      piece('spike', -0.16, 0.17, -0.01, about.z(0.14)),
+      piece('spike', 0.03, 0.18, 0.01, about.z(-0.05)),
+      piece('spike', 0.2, 0.17, -0.015, about.z(-0.17)),
+      piece('shard', -0.26, 0.085, 0.015, about.z(0.3)),
+      piece('shard', -0.07, 0.085, 0.045, about.x(0.24)),
+      piece('shard', 0.115, 0.085, 0.045, about.x(0.3)),
+      piece('shard', 0.285, 0.085, 0.01, about.z(-0.34)),
+    ],
   },
   snowman: {
     foot: [0.22, 0.2],
@@ -294,6 +296,11 @@ export const KINDS = {
       piece('broom', 0.27, 0.42, 0, about.z(-0.16)),
     ],
   },
+}
+// The same sign with its arrows to the left.
+KINDS.signLeft = {
+  ...KINDS.sign,
+  pieces: [piece('board', 0, 0.53, 0.026, about.z(Math.PI)), ...KINDS.sign.pieces.slice(1)],
 }
 for (const [name, k] of Object.entries(KINDS)) {
   k.name = name
@@ -468,6 +475,9 @@ export function autoProps(track) {
     // The tightest line costs a light thing: it stands where the inner wheels run.
     put(pick(easy), last + 1.5 + roll() * 0.6, inside, 0.26 + roll() * 0.2, roll() - 0.5)
     put(pick(easy), last - 3.4 - roll() * 1.8, -inside, 0.1 + roll() * 0.25, roll() - 0.5)
+    // Arrows show the way at the outside and look at those who come.
+    if (words[1].includes('sign') && roll() < 0.7)
+      put(inside > 0 ? 'sign' : 'signLeft', last - 0.4, -inside, 0.05, -inside * 0.4)
     if (roll() < 0.8) row(pick(words[2]), last + 3.4, -inside, 2 + Math.floor(roll() * 2))
   }
   // A short cut is open to those who pay with a fence.
@@ -483,11 +493,11 @@ export function autoProps(track) {
   // Along the road: something every few metres, now left, now right.
   let hand = roll() < 0.5 ? -1 : 1
   for (let s = 8 + roll() * 3; s < length - 6; s += 3 + roll() * 3.6) {
-    const kind = pick(words[1])
+    const word = pick(words[1])
+    // Signs stand in the corners only.
+    const kind = word === 'sign' ? pick(easy) : word
     const turn =
-      kind === 'fence' || kind === 'sign'
-        ? (Math.PI / 2) * hand + (roll() - 0.5) * 0.24
-        : (roll() - 0.5) * 0.7
+      kind === 'fence' ? (Math.PI / 2) * hand + (roll() - 0.5) * 0.24 : (roll() - 0.5) * 0.7
     const near = easy.includes(kind) ? 0.12 + roll() * 0.3 : 0.03 + roll() * 0.1
     put(kind, s, hand, near, turn, KINDS[kind].whole === 'fence' ? 1 : size())
     if (roll() < 0.64) hand = -hand

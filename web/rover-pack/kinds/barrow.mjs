@@ -1,6 +1,6 @@
 // Barrow: a tub on four big thin wheels, a grey face with two rings for eyes, a
-// post with a screen and a turning eye at the back, and a handle that hangs down
-// behind. After the robot of Serve Robotics, by a photo of its front and side.
+// post with a screen and a turning eye at the back, and a handle behind it (shorter
+// than the real one, so that the exhaust has room). After the robot of Serve Robotics, by a photo of its front and side.
 const O = { bow: [0.004, 0.004, 0.004] }
 
 export const tub = (b, m, t) => {
@@ -170,15 +170,14 @@ export const tub = (b, m, t) => {
       [s * 0.082, 0.68, 0.272],
       [s * 0.082, 0.703, 0.31],
       [s * 0.083, 0.7, 0.352],
-      [s * 0.085, 0.665, 0.384],
-      [s * 0.088, 0.6, 0.397],
-      [s * 0.092, 0.5, 0.402],
-      [s * 0.095, 0.415, 0.404],
+      [s * 0.085, 0.679, 0.388],
+      [s * 0.089, 0.632, 0.407],
+      [s * 0.094, 0.572, 0.413],
     ]
     t.pipe(b, t.curve(bar, [1, 3, 4, 5][b.detail]), 0.0088, INK.steel)
-    b.disk(s * 0.0955, 0.402, 0.4045, 0.0125, 0.04, INK.black)
+    b.disk(s * 0.0945, 0.563, 0.4135, 0.0125, 0.04, INK.black)
   }
-  b.at(0, 0.405, 0.4045, 0, 0, Math.PI / 2, () => b.disk(0, 0, 0, 0.0095, 0.19, INK.matt))
+  b.at(0, 0.565, 0.4135, 0, 0, Math.PI / 2, () => b.disk(0, 0, 0, 0.0095, 0.19, INK.matt))
   t.brake(b, m, { z: 0.319, lean: -0.06 })
   t.back(b, 0, 0.2, 0.2815, -0.1, () => {
     b.box(0, 0, 0, 0.18, 0.007, 0.05, 0.014, INK.grey, 0.002)

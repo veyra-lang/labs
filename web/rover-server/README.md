@@ -97,18 +97,28 @@ Without Docker: `npm ci --omit=dev` in `web/rover-server` and a service that run
 - One process holds all rooms. Two servers behind one address would split the
   players and the tables, so do not scale it that way.
 
+How much it carries: one tick of a race with six rovers took 0.05 ms on a shared
+cloud core, so a race takes about 6 ms of every second and one race thread some
+hundred races. That is calculated from a measurement, not tried with real players.
+Each player gets 0.8 KB a second and sends 0.25.
+
 `/health` tells how many are online, how many races run, how busy the busiest
 race thread is (`busy`, 1 = all of its time) and the memory in MB. Give it more
 threads or a faster machine when `busy` stays above 0.6.
 
 ## When the game changes
 
-`game/` holds the simulation that the page uses, `classic/` the one of version
-1.0, for protocol 1. Never change `classic/`. After a build of the page:
+The server loads the rules from `web/rover-pack` itself: the simulation
+(`files/rover.wasm`), and in `rules.mjs` everything that upgrades, kinds of rovers,
+damage, things on the road, weather and moving circuits add to a race. So copy
+both folders again when the pack changes. `game/` holds what stands only in the
+built page, like the shapes of the circuits. After a build of the page:
 
 ```
 node web/rover-server/extract.mjs --from=<folder with the built page>
 ```
+
+`classic/` is the simulation of version 1.0, for protocol 1. Never change it.
 
 Page and server must have the same rules. Raise `RULES` in
 `web/rover-pack/arena.mjs` whenever the same inputs would give another race.
@@ -140,7 +150,7 @@ only. "Erase everything" in the game removes the player and all of it at once.
 
 One connection: 12 texts and 150 packets a second, 64 KB a second. One address:
 40 connections, 20 new players an hour, about 12 checked laps a minute. A name
-changes once a week. 5 circuits a day, 50 in all, 16 KB each. Anything that is
+changes once a week. 5 circuits a day, 50 in all, 32 KB each. Anything that is
 not a message of the game ends the connection.
 
 ## What a cheater can still do
@@ -148,6 +158,9 @@ not a message of the game ends the connection.
 - Drive a lap with a program, or slowly and in pieces, and send the inputs. They
   are real inputs of a possible lap, so the server takes them. The inputs of the
   best laps are in the file (`runs`) for a look at them.
+- Drive with upgrades that were never bought. The garage is kept in the browser,
+  and the server takes every build that the game knows. The build stays with each
+  run in the file. A room with equal parts gives everybody the same.
 - Use a changed page that steers by itself or shows more in an online race. Times
   and places are still right, the driver is not.
 - Hold back inputs on purpose. It gains nothing: late inputs count late.

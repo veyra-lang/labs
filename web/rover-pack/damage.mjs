@@ -10,6 +10,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const COURIER = {
   id: 'courier',
   mast: { y: 0.611, z: -0.248, r: 0.086 },
+  lid: { y: 0.58, z0: -0.15, z1: 0.38 },
   pennant: [-0.25, 0.51, -0.076],
 }
 
@@ -132,12 +133,10 @@ function noise(x, y, z) {
   const i = Math.floor(x)
   const j = Math.floor(y)
   const k = Math.floor(z)
-  let a = x - i
-  let b = y - j
-  let c = z - k
-  a *= a * (3 - 2 * a)
-  b *= b * (3 - 2 * b)
-  c *= c * (3 - 2 * c)
+  // Straight between the points of the grid: that gives folds with sharp edges.
+  const a = x - i
+  const b = y - j
+  const c = z - k
   let sum = 0
   for (let q = 0; q < 8; q++) {
     const w = (q & 1 ? a : 1 - a) * (q & 2 ? b : 1 - b) * (q & 4 ? c : 1 - c)
@@ -324,10 +323,10 @@ function shell(T, mesh, fine) {
         const q =
           (lz * lz) / (h.long * h.long) +
           (lx * lx + ly * ly) / (h.wide * h.wide) +
-          (along * along) / 0.006
+          (along * along) / 0.013
         if (q > 1) continue
         const f = (1 - q) * (1 - q)
-        out.scrape = Math.max(out.scrape, h.t * Math.sqrt(f))
+        out.scrape = Math.max(out.scrape, h.t * Math.min(1, 1.7 * (1 - q)))
         const deep = 0.006 * h.t * f
         D[0] += h.nx * deep
         D[1] += h.ny * deep
@@ -336,15 +335,17 @@ function shell(T, mesh, fine) {
       }
       const q = (lx * lx + ly * ly + lz * lz + along * along * 0.3) / (h.wide * h.wide)
       if (q > 1) continue
-      const f = (1 - q) * (1 - q)
-      // Sheet metal folds: long creases with flat faces between them.
-      const n1 = noise(x * 19 + 7, y * 19, z * 19)
-      const fold = 1 - Math.abs(noise(x * 27, y * 27 + 3, z * 27)) * 4
-      const deep = h.deep * f * (1 + h.t * (n1 * 1.5 + fold * 0.5))
+      // Sheet metal folds: a rim with corners, a flat floor, creases across it.
+      const n1 = noise(x * 9 + 7, y * 9, z * 9)
+      const r = Math.sqrt(q) * (1 + n1 * 0.7)
+      const f = clamp((1 - r) * 1.7)
+      if (!f) continue
+      const fold = 1 - Math.abs(noise(x * 21, y * 21 + 3, z * 21)) * 4
+      const deep = h.deep * (f * 0.86 + (1 - q) * 0.14 + Math.min(f, 0.5) * h.t * fold * 0.5)
       D[0] += h.nx * deep
       D[1] += h.ny * deep
       D[2] += h.nz * deep
-      out.dent = Math.max(out.dent, Math.sqrt(f) * (0.35 + 0.65 * h.t))
+      out.dent = Math.max(out.dent, f * (0.35 + 0.65 * h.t))
       out.crease = Math.max(out.crease, f * h.t * clamp(fold))
     }
     const l = Math.hypot(D[0], D[1], D[2])
@@ -367,18 +368,55 @@ function shell(T, mesh, fine) {
         best = i
       }
     }
-    if (best < 0 || least > 0.05) return null
+    // A blow on the box does not bend the lid far above it.
+    if (best < 0 || least > 0.014) return null
     hit.x = base[best]
     hit.y = base[best + 1]
     hit.z = base[best + 2]
     return hit
   }
+  /** One mark of the rules as a dent of this body, or null. */
+  function read(s, o) {
+    let nx = s[o + 3]
+    let ny = s[o + 4]
+    let nz = s[o + 5]
+    // Slightly towards the middle, so that corners fold in.
+    const mid = 0.9
+    nx -= s[o] * mid
+    ny -= (s[o + 1] - 0.36) * mid * 0.6
+    nz -= s[o + 2] * mid * 0.6
+    const l = Math.hypot(nx, ny, nz) || 1
+    const t = s[o + 6] / 100
+    const kind = s[o + 7]
+    // Even a small mark can be seen from the camera behind the rover.
+    const show = Math.sqrt(t)
+    const wide = kind ? 0.034 + 0.05 * show : 0.07 + 0.155 * show
+    return land({
+      x: s[o],
+      // Walls touch the sill between the wheels. The paint above it shows the mark.
+      y: Math.max(s[o + 1], 0.29 + 0.07 * t),
+      z: s[o + 2],
+      nx: nx / l,
+      ny: ny / l,
+      nz: nz / l,
+      t: kind ? 0.4 + 0.6 * show : show,
+      kind,
+      wide,
+      long: 0.13 + 0.25 * show,
+      deep: 0.008 + 0.066 * (0.5 * t + 0.5 * show),
+      far: kind ? 0.38 : wide * 1.9,
+    })
+  }
   let bent = null
+  let known = new Map()
+  const hits = []
+  const zones = []
   return {
     mesh,
     /** 1 = as damaged, 0 = whole. For the repair in the garage. */
     ease(f) {
       if (!base) return
+      if (!f) known = new Map()
       const g = mesh.geometry
       const names = ['position', 'normal', 'hurt']
       bent ??= names.map(n => Float32Array.from(g.attributes[n].array))
@@ -391,42 +429,29 @@ function shell(T, mesh, fine) {
         g.attributes[n].needsUpdate = true
       })
     },
+    prepare,
     apply(marks) {
       bent = null
       if (!marks.many && !base) return
       if (!base) prepare()
-      const hits = []
+      // Hits are looked up by their numbers: only what changed is worked out again.
       const s = marks.state
+      const before = known
+      known = new Map()
+      hits.length = zones.length = 0
       for (let k = 0; k < marks.many; k++) {
         const o = marks.at + k * marks.size
-        let nx = s[o + 3]
-        let ny = s[o + 4]
-        let nz = s[o + 5]
-        // Slightly towards the middle, so that corners fold in.
-        const mid = 0.9
-        nx -= s[o] * mid
-        ny -= (s[o + 1] - 0.36) * mid * 0.6
-        nz -= s[o + 2] * mid * 0.6
-        const l = Math.hypot(nx, ny, nz) || 1
-        const t = s[o + 6] / 100
-        const kind = s[o + 7]
-        const wide = kind ? 0.028 + 0.05 * t : 0.075 + 0.15 * t
-        const hit = land({
-          x: s[o],
-          y: s[o + 1],
-          z: s[o + 2],
-          nx: nx / l,
-          ny: ny / l,
-          nz: nz / l,
-          t: Math.sqrt(t),
-          kind,
-          wide,
-          long: 0.12 + 0.16 * t,
-          deep: 0.01 + 0.062 * t,
-          far: kind ? 0.28 : wide * 1.9,
-        })
+        const key = s.subarray(o, o + marks.size).join()
+        let hit = before.get(key)
+        if (hit === undefined) {
+          hit = read(s, o)
+          if (hit) zones.push(hit)
+        }
+        known.set(key, hit)
         if (hit) hits.push(hit)
       }
+      for (const [key, hit] of before) if (hit && !known.has(key)) zones.push(hit)
+      if (!zones.length) return
       const g = mesh.geometry
       const p = g.attributes.position.array
       const q = g.attributes.normal.array
@@ -436,6 +461,12 @@ function shell(T, mesh, fine) {
         const x = base[i]
         const y = base[i + 1]
         const z = base[i + 2]
+        let near = false
+        for (let c = 0; c < zones.length && !near; c++) {
+          const h = zones[c]
+          near = Math.abs(x - h.x) < h.far && Math.abs(y - h.y) < h.far && Math.abs(z - h.z) < h.far
+        }
+        if (!near) continue
         push(hits, x, y, z)
         const dx = D[0]
         const dy = D[1]
@@ -487,15 +518,22 @@ const MAST = 'Flexible mast'
  * Damage on one rover model. `mounts` says where its parts sit (kinds.mjs),
  * nothing for the rover of today. quality 0 phone, 1 laptop, 2 best.
  */
-export function dents(host, model, { quality = 1, hero = false, mounts = null } = {}) {
+export function dents(
+  host,
+  model,
+  { quality = 1, hero = false, mounts = null, ready = false } = {},
+) {
   const { T } = host
   const root = model.root
   const find = name => root.getObjectByName(name)
   const lid = find(LID)
   const body = find(BODY)
   const mast = find(MAST)
+  const parcel = find('Parcel with tie downs')
   const fine = quality < 1 ? (hero ? 0.05 : 0.08) : hero ? 0.028 : 0.045
   const skins = [body, lid].filter(Boolean).map(m => shell(T, m, fine))
+  // In a race the finer body is made while the stage is built, not at the first hit.
+  if (ready) for (const s of skins) s.prepare()
   const places = mounts ?? COURIER
   const foot = mast?.position.clone()
   const pieces = {} // name -> { mesh, home, pivot }
@@ -505,6 +543,7 @@ export function dents(host, model, { quality = 1, hero = false, mounts = null } 
   let stress = () => 0
   let gone = []
   const Q = new T.Quat()
+  const turn = new T.Quat()
   const axis = new T.V3()
   const lean = new T.V3()
 
@@ -623,6 +662,19 @@ export function dents(host, model, { quality = 1, hero = false, mounts = null } 
     const off = k => stress(k) >= 1 || gone.includes(PIECES[k])
     // 2 = it was gone before the race. A lid lost in the race flies by itself.
     if (lid && stress(0) >= 2) lid.visible = false
+    const ajar = stress(0) < 1 ? clamp((stress(0) - 0.25) * 1.4, 0, 1) : 0
+    if (lid && ajar > 0) {
+      // A lid that nearly came off sits crooked, one side up. Seen from behind.
+      side()
+      const way = lean.x < 0 ? -1 : 1
+      turn.set(-ajar * 0.035, way * ajar * 0.05, way * ajar * 0.06, 1).normalize()
+      lid.quaternion.premultiply(turn)
+      const at = places.lid
+      lean.set(0, at.y, (at.z0 + at.z1) / 2)
+      lid.position.sub(lean).applyQuaternion(turn).add(lean)
+      lid.position.y += ajar * 0.022
+      if (parcel) parcel.visible = true
+    }
     if (mast) {
       if (off(1)) {
         if (!away.has('pennant')) mast.visible = false
@@ -724,6 +776,7 @@ export function dents(host, model, { quality = 1, hero = false, mounts = null } 
       for (const s of skins) s.apply(now)
       return true
     },
+    lost: name => gone.includes(name),
     /** Damage as plain data, without a race: the garage, a rover online. */
     wear(value) {
       const data = tidy(value)

@@ -1,6 +1,8 @@
 // Days, the light of a race and the challenge of the day.
 // No browser code: a server that keeps the table of the day reads the same file.
+import { KINDS } from './kinds.mjs'
 import { dice } from './race.mjs'
+import { CIRCUITS as CLOSING } from './survival/list.mjs'
 
 export const DAY = 864e5
 export const today = (now = Date.now()) => Math.floor(now / DAY)
@@ -39,8 +41,8 @@ export const RULES = {
   noturbo: { name: 'No turbo', laps: 1 },
   nobrake: { name: 'No brakes', laps: 1 },
 }
-/** Circuits that suit the survival rule, with their laps: { id: laps }. None: it never comes. */
-export const CLOSING = {}
+/** Circuits that suit the survival rule, with their laps: { id: laps }. */
+export { CLOSING }
 /**
  * Races with rivals, one day a week. The place gives the medal, the time of a win the
  * place in the table. `field` is the number of rovers.
@@ -54,32 +56,33 @@ const SATURDAY = 2 // of day % 7: day 0 was a Thursday
  * Rovers that everybody gets for a day: a kind (kinds.mjs), upgrades as in
  * upgrades.mjs, and `parts` for the game as it was before those two.
  */
+const lent = (word, kind, parts, build) => ({
+  name: word + ' ' + KINDS.find(k => k.id === kind)?.name,
+  kind,
+  parts,
+  build,
+})
 export const LOANERS = [
-  { name: 'Stock Courier', kind: 'courier', parts: { tires: 0 }, build: { turbine: 1 } },
-  {
-    name: 'Road Pebble',
-    kind: 'pebble',
-    parts: { tires: 0, motor: 2, wing: true },
-    build: { tire: 'slick', engine: 'petrol', stage: 1, turbine: 2, gears: 1, wing: 1 },
-  },
-  {
-    name: 'Mud Burro',
-    kind: 'burro',
-    parts: { tires: 1, motor: 1 },
-    build: { tire: 'mud', engine: 'diesel', stage: 1, turbine: 2, springs: 1 },
-  },
-  {
-    name: 'Ice Goose',
-    kind: 'goose',
-    parts: { tires: 2, motor: 1 },
-    build: { tire: 'spikes', stage: 2, turbine: 2, tank: 1 },
-  },
-  {
-    name: 'Snow Strider',
-    kind: 'strider',
-    parts: { tires: 3, motor: 1, guard: true },
-    build: { tire: 'winter', engine: 'v8', turbine: 2, springs: 1 },
-  },
+  lent('Stock', 'courier', { tires: 0 }, { turbine: 1 }),
+  lent(
+    'Road',
+    'pebble',
+    { tires: 0, motor: 2, wing: true },
+    { tire: 'slick', engine: 'petrol', stage: 1, turbine: 2, gears: 1, wing: 1 },
+  ),
+  lent(
+    'Mud',
+    'barrow',
+    { tires: 1, motor: 1 },
+    { tire: 'mud', engine: 'diesel', stage: 1, turbine: 2, springs: 1 },
+  ),
+  lent('Ice', 'cupid', { tires: 2, motor: 1 }, { tire: 'spikes', stage: 2, turbine: 2, tank: 1 }),
+  lent(
+    'Snow',
+    'loaf',
+    { tires: 3, motor: 1, guard: true },
+    { tire: 'winter', engine: 'v8', turbine: 2, springs: 1 },
+  ),
 ]
 const STOCK = {
   tires: 0,
@@ -119,10 +122,20 @@ export function daily(day, circuits, closing = CLOSING) {
     const j = Math.floor(deal() * (k + 1))
     ;[deck[k], deck[j]] = [deck[j], deck[k]]
   }
-  let track = deck[day % circuits]
-  const race = day % 7 === SATURDAY && deck.some(id => closing[id])
-  // The next circuit of the deck that suits a race.
-  for (let k = day; race && !closing[track]; k++) track = deck[k % circuits]
+  // A Saturday with a circuit that does not suit a race changes places with another day.
+  const first = day - (day % circuits)
+  const saturday = k => (first + k) % 7 === SATURDAY
+  for (let k = 0; k < circuits; k++) {
+    if (!saturday(k) || closing[deck[k]]) continue
+    for (let n = 1; n < circuits; n++) {
+      const j = (k + n) % circuits
+      if (saturday(j) || !closing[deck[j]]) continue
+      ;[deck[k], deck[j]] = [deck[j], deck[k]]
+      break
+    }
+  }
+  const track = deck[day % circuits]
+  const race = day % 7 === SATURDAY && closing[track] > 0
   const roll = dice(day * 2654435 + 11)
   const region = Math.min(island.length - 1, Math.floor(track / 10))
   const sky = pick(island[region], roll)

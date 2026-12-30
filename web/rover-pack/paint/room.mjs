@@ -10,32 +10,34 @@ import { SIX } from './shell.mjs'
 const BYTES = 49152
 // The panel of the old page on the left and right side, in metres of our panels.
 const PANEL = { wide: 0.486, u: { left: 0.092, right: -0.092 }, v: 0.3905 }
-const WIDE = 0.99
+const WIDE = 1.64 // the picture is square, in metres of the rover
+const MOST = 1024 // pixels, as on the old page
 // The scale of the decal tells pages with this pack what they get.
-const MARK = { left: 2.037, right: 2.0375 }
-const GAP = 0.012
+const MARK = { left: 3.3745, right: 3.3746 }
+const GAP = 0.01
 
 /** Where the panels lie on the picture, in metres from its middle. */
-function plan(middle) {
+export function plan(middle) {
   const other = middle === 'left' ? 'right' : 'left'
   const c = SIX.cell
-  const size = side => [c[side].w, c[side].h]
   const cells = {}
-  const put = (side, x, y) => (cells[side] = { x, y, w: size(side)[0], h: size(side)[1] })
+  const put = (side, x, y) => (cells[side] = { x, y, w: c[side].w, h: c[side].h })
   const m = c[middle]
-  put(middle, m.u0 - PANEL.u[middle], -(m.v1 - PANEL.v))
-  const above = cells[middle].y - GAP
-  const below = cells[middle].y + m.h + GAP
-  put(other, -c[other].w / 2, above - c[other].h)
-  put('lid', -c.lid.w / 2, above - c[other].h - GAP - c.lid.h)
-  put('back', -c.back.w, below)
-  put('front', 0.002, below)
-  return { cells, half: -cells.lid.y + GAP }
+  put(middle, m.u0 - PANEL.u[middle], PANEL.v - m.v1)
+  const mid = cells[middle]
+  // The free column is on the side of the nose: lid and back wall go there.
+  const column = middle === 'left' ? w => WIDE / 2 - w : () => -WIDE / 2
+  put('lid', column(c.lid.w), -WIDE / 2)
+  put('back', column(c.back.w), -WIDE / 2 + c.lid.h + GAP)
+  const row = middle === 'left' ? () => -WIDE / 2 : w => WIDE / 2 - w
+  put('front', row(c.front.w), mid.y - GAP - c.front.h)
+  put(other, row(c[other].w), mid.y + mid.h + GAP)
+  return cells
 }
 
 /** Draws what a room picture holds onto the sheet of a rover. */
 export function roomSheet(ctx, board, { image, middle }) {
-  const { cells, half } = plan(middle)
+  const cells = plan(middle)
   const k = image.width / WIDE
   for (const [side, at] of Object.entries(cells))
     onFace(ctx, side, board, () => {
@@ -48,7 +50,7 @@ export function roomSheet(ctx, board, { image, middle }) {
       ctx.drawImage(
         image,
         (at.x + WIDE / 2) * k,
-        (at.y + half) * k,
+        (at.y + WIDE / 2) * k,
         at.w * k,
         at.h * k,
         (u0 + (c.u0 - a0) * w) * 1000,
@@ -61,7 +63,7 @@ export function roomSheet(ctx, board, { image, middle }) {
 
 /** The picture for the room as a canvas, `k` pixels a metre. */
 export function roomCanvas(design, pics, middle, k) {
-  const { cells, half } = plan(middle)
+  const cells = plan(middle)
   // First every panel on a clear sheet, then each one to its place.
   const board = boardOf(SIX, k * SIX.sheet.width)
   const sheet = document.createElement('canvas')
@@ -70,8 +72,7 @@ export function roomCanvas(design, pics, middle, k) {
   const pen = sheet.getContext('2d')
   for (const item of design.items) drawItem(pen, board, item, pics)
   const out = document.createElement('canvas')
-  out.width = Math.round(WIDE * k)
-  out.height = Math.round(half * 2 * k)
+  out.width = out.height = Math.min(MOST, Math.round(WIDE * k))
   const ctx = out.getContext('2d')
   for (const [side, at] of Object.entries(cells)) {
     const c = SIX.cell[side]
@@ -82,7 +83,7 @@ export function roomCanvas(design, pics, middle, k) {
       c.w * board.scale,
       c.h * board.scale,
       (at.x + WIDE / 2) * k,
-      (at.y + half) * k,
+      (at.y + WIDE / 2) * k,
       at.w * k,
       at.h * k,
     )
@@ -103,8 +104,9 @@ export async function forRoom(art, tools) {
     rotation: 0,
   }
   for (const [k, quality] of [
-    [620, 0.86],
-    [520, 0.8],
+    [MOST / WIDE, 0.86],
+    [560, 0.82],
+    [500, 0.78],
     [440, 0.74],
     [360, 0.7],
     [290, 0.64],
@@ -135,6 +137,6 @@ const read = blob =>
 /** What a decal from the room is: { image, middle } when it holds all sides, else null. */
 export function fromRoom(decal, image) {
   if (decal?.x !== 0.5 || decal.y !== 0.5 || decal.rotation !== 0) return null
-  const middle = Object.keys(MARK).find(m => Math.abs(MARK[m] - decal.scale) < 1e-4)
+  const middle = Object.keys(MARK).find(m => Math.abs(MARK[m] - decal.scale) < 5e-5)
   return middle ? { image, middle } : null
 }

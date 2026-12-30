@@ -7,6 +7,7 @@
 import { gate } from './jet.mjs'
 import { tach } from './upgrades.mjs'
 import { underfoot } from './forecast.mjs'
+import { cos, sin } from './course/math.mjs' // the same in every browser
 import { underwheel } from './film.mjs'
 
 export const HZ = 120
@@ -190,7 +191,7 @@ export function tuned(race, track, options = {}) {
     const turn = bend(track, body.s[i], sim.solid ? 7 + body.speed[i] * 0.7 : 7)
     if (state[field(i, 1)]) return tank > 0.03 && turn < (sim.solid ? 0.13 : 0.17)
     const gap = rival < 0 ? 0 : body.progress[i] - body.progress[rival]
-    const start = [0.92, 0.72, 0.5][skill] + (gap > 7 ? 0.3 : gap < -6 ? -0.18 : 0)
+    const start = [0.92, 0.72, 0.5][Math.round(skill)] + (gap > 7 ? 0.3 : gap < -6 ? -0.18 : 0)
     return tank > start && turn < 0.085
   }
 
@@ -211,7 +212,7 @@ export function tuned(race, track, options = {}) {
 
   function charge(tick) {
     for (let i = 0; i < n; i++) {
-      if (body.finished[i]) continue
+      if (body.finished[i] || body.out?.[i]) continue
       const speed = body.speed[i]
       const grip = sim.touching(i)
       if (turbo) {
@@ -273,7 +274,7 @@ export function tuned(race, track, options = {}) {
         const more = 1 + press * Math.min(1.6, (body.speed[i] / 10) ** 2)
         for (let k = 0; k < 9; k++) grips[i * 9 + k] = specs[i].grip[k] * more
       }
-      if (!turbo || body.finished[i]) continue
+      if (!turbo || body.finished[i] || body.out?.[i]) continue
       const tank = field(i, 0)
       const burn = field(i, 1)
       if (rule === 'endless') state[tank] = engine[i].cap
@@ -301,8 +302,8 @@ export function tuned(race, track, options = {}) {
           // A turbine is a jet: it pushes the body, not the wheels.
           const { thrust, peak } = engine[i]
           const room = Math.max(0, Math.min(1, (peak - body.speed[i]) / 2))
-          body.vx[i] += Math.sin(body.yaw[i]) * thrust * more * room * DT
-          body.vz[i] -= Math.cos(body.yaw[i]) * thrust * more * room * DT
+          body.vx[i] += sin(body.yaw[i]) * thrust * more * room * DT
+          body.vz[i] -= cos(body.yaw[i]) * thrust * more * room * DT
           kit.free[i] = Math.max(free[i], peak / 1.35)
         } else {
           if (state[burn] <= TURBO.lit) kick(i)
@@ -334,6 +335,11 @@ export function tuned(race, track, options = {}) {
     inputs: race.inputs,
     get contacts() {
       return race.contacts ?? []
+    },
+    /** The survival rule, when the race has it: see survival/rule.mjs. */
+    survival: race.survival ?? null,
+    get over() {
+      return !!race.over
     },
     items,
     harm,

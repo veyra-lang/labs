@@ -6,6 +6,7 @@
 // brings the numbers there. The game keeps its own sounds of wheels, road, lid
 // and wind, and its own place for every rover in the room.
 import { crank } from './sound/crank.mjs'
+import { onRoom, play } from './sound/cues.mjs'
 import { engineOf } from './sound/engines.mjs'
 import { rack as makeRack } from './sound/rack.mjs'
 import { preview } from './sound/preview.mjs'
@@ -81,6 +82,8 @@ export function sound(host, pack) {
       const ease = 1 - Math.exp(-dt * (burns ? 7 : 1.2))
       r.where.spin = jet?.spin ?? r.where.spin + (burns - r.where.spin) * ease
       r.where.burn = r.jet ? (jet ? jet.burn : burns) : 0
+      if (burns && !r.burns && i === race.me && !rack.ready) pack.cue?.('burner')
+      r.burns = burns
       if (!r.jet) r.where.spin = 0
     }
   }
@@ -117,11 +120,14 @@ export function sound(host, pack) {
         const x = car.x - ear.x
         const y = car.y + 0.23 - ear.y
         const z = car.z - ear.z
-        const flat = Math.hypot(x, z)
-        w.far = Math.hypot(flat, y)
+        const flat = Math.sqrt(x * x + z * z)
+        w.far = Math.sqrt(flat * flat + y * y)
         // The second way to the ear goes over the road.
         const tall = clamp(ear.y - car.y, 0.4, 6)
-        w.ground = (Math.hypot(flat, tall + 0.3) - Math.hypot(flat, tall - 0.3)) / 343
+        w.ground =
+          (Math.sqrt(flat * flat + (tall + 0.3) ** 2) -
+            Math.sqrt(flat * flat + (tall - 0.3) ** 2)) /
+          343
         if (slot < 0 && rack.ready && !gone) slot = rack.take(r, r.build, to, r.crank.at, w)
         if (slot >= 0) {
           r.slot = slot
@@ -149,15 +155,54 @@ export function sound(host, pack) {
     guard.release.value = 0.09
     const trialBus = context.createGain()
     trialBus.connect(input)
-    input.connect(guard).connect(context.destination)
-    desk = { context, input, guard, trialBus }
+    // The browser lifts the output of a compressor; this takes the lift back.
+    const trim = context.createGain()
+    trim.gain.value = 0.77
+    // What is still too high after that bends softly instead of being cut.
+    const bend = context.createWaveShaper()
+    bend.curve = Float32Array.from({ length: 4097 }, (_, k) => {
+      const x = (k / 2048 - 1) * 2
+      const a = Math.abs(x)
+      return a < 0.7 ? x : Math.sign(x) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28))
+    })
+    const half = context.createGain()
+    half.gain.value = 0.5
+    input.connect(guard).connect(trim).connect(half).connect(bend).connect(context.destination)
+    const game = context.createGain()
+    game.connect(input)
+    // The effects of the game itself: clicks, starting lamps, its horn.
+    const effects = context.createGain()
+    effects.connect(input)
+    desk = { context, input, guard, trialBus, game, effects, until: 0 }
+    onRoom(context, room)
     return input
+  }
+  /** Motors and road step back to `left` of their loudness for some seconds. */
+  function room(at, left, seconds) {
+    if (!desk) return
+    const gain = desk.game.gain
+    at = Math.max(at, desk.context.currentTime)
+    const end = Math.max(desk.until, at + seconds)
+    desk.until = end
+    gain.cancelScheduledValues(at)
+    gain.setTargetAtTime(left, at, 0.012)
+    gain.setTargetAtTime(1, end, 0.14)
+  }
+  /** Motors, wheels, road and wind of the game. */
+  function game(context) {
+    master(context)
+    return desk.game
   }
   function level() {
     if (!desk) return
     const s = host.settings()
     desk.trialBus.gain.setTargetAtTime(
       s.muted ? 0 : (s.motors ?? 0.78) * 0.9,
+      desk.context.currentTime,
+      0.02,
+    )
+    desk.effects.gain.setTargetAtTime(
+      s.muted ? 0 : (s.effects ?? 0.77) * 0.62,
       desk.context.currentTime,
       0.02,
     )
@@ -172,8 +217,23 @@ export function sound(host, pack) {
     },
     {
       master,
+      game,
+      /** For a hard hit: room(0.7, 0.15) lets it through the roar. */
+      room: (left, seconds) => room(0, left, seconds),
       motor,
       send: () => rack.send(),
+      /** An effect of the game itself: a click, a starting lamp, the horn. */
+      cue(context, to, samples, name, at) {
+        level()
+        return play(
+          context,
+          desk.effects,
+          name,
+          undefined,
+          at,
+          samples && { shot: (_, ...all) => samples.shot(to, ...all) },
+        )
+      },
       ride,
       /** The rev counter of a rover in the race. */
       tach: i => riderOf(i).crank.at,

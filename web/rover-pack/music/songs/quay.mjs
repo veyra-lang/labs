@@ -5,6 +5,7 @@ export const quay = {
   id: 'quay',
   name: 'Doorstep Skank',
   bpm: 138,
+  trim: -0.5,
   beats: 4,
   swing: 0.57,
   swing16: 0.54,

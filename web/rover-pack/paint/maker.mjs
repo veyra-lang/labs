@@ -62,7 +62,7 @@ const PAGE = ICONS => {
     <button type="button" class="action" data-mk="save">Stick it on</button>
   </div>
 </header>
-<div class="pm-mat"><canvas class="pm-board" width="${SIZE}" height="${SIZE}" tabindex="0" aria-label="Your sticker"></canvas></div>
+<div class="pm-mat"><canvas class="pm-board" width="${SIZE}" height="${SIZE}" tabindex="0" aria-label="Your sticker"></canvas><p class="pm-hint">Draw here, or start with words, a shape or a picture</p></div>
 <div class="pm-side">
   <div class="pm-tools" role="toolbar" aria-label="Tools">
     ${tool('brush', 'Brush', 'M20 3 9 14M9 14c-3-1-5 1-5 3s-1 3-2 3c3 2 9 1 9-3 0-1-1-2-2-3Z')}
@@ -261,6 +261,7 @@ export function maker(host, store, shop) {
 
   // ---- panels ----
   function bar() {
+    $('.pm-hint').hidden = !!thing || !!past.length || !!editing
     $('[data-mk=undo]').disabled = !past.length
     $('[data-mk=redo]').disabled = !future.length
   }
@@ -474,6 +475,7 @@ export function maker(host, store, shop) {
       paper = copyOf(paper)
       act = { kind: 'stroke', was, p, last: p }
       stroke(act, [p[0] + 0.1, p[1]])
+      $('.pm-hint').hidden = true
       draw()
     } else if (thing) {
       press()

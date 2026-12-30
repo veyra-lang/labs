@@ -43,7 +43,7 @@ hollow[0] = {
     ['4>', 7],
   ],
   items: [
-    ['ford', '1>+6', 20, { depth: 0.5, bridge: 1.4, d: 0.5, ground: 2 }],
+    ['ford', '1>+6', 20, { depth: 0.5, bridge: 1.7, d: 0.5, ground: 2 }],
     ['crest', '2>+2', 10, { height: 0.5 }],
     ['camber', '3<', 17, { slope: 0.1, side: -1 }],
     ['logs', '3>+5', 9, { count: 4, height: 0.1 }],
@@ -271,9 +271,9 @@ hollow[3] = {
   items: [
     ['ford', '1>+8', 11, { depth: 0.35, bridge: 0 }],
     ['logs', '3>+3', 9, { count: 5, height: 0.12 }],
-    ['narrow', '5>+9', 10, { bridge: 2.2, d: -0.8, lane: 1.4, side: 1, by: 4 }],
-    ['gap', '7>+6', 11, { height: 0.6, hole: 3, lane: 1.4, side: -1, by: 4 }],
-    ['ford', '9>+5', 11, { depth: 0.45, bridge: 1.4, d: 1.2, ground: 2 }],
+    ['narrow', '5>+9', 10, { bridge: 2.4, d: -1.3, lane: 1.4, side: 1, by: 4 }],
+    ['gap', '7>+8', 11, { height: 0.6, hole: 3, lane: 1.4, side: -1, by: 4 }],
+    ['ford', '9>+5', 11, { depth: 0.45, bridge: 1.7, d: 1.2, ground: 2 }],
     ['table', '11>+10', 12, { height: 0.9, top: 4 }],
   ],
   boosts: [['12>+2', 0]],
@@ -287,7 +287,7 @@ hollow[3] = {
   ],
   places: [
     ['3>+8', 'Five logs'],
-    ['7>+12', 'The hop'],
+    ['7>+14', 'The hop'],
     ['11>+16', 'The long hump'],
   ],
 }
@@ -675,7 +675,7 @@ hollow[8] = {
   ],
   items: [
     ['crest', '2<-6', 14, { height: 0.5 }],
-    ['gap', '2>+8', 18, { height: 1.3, hole: 6, depth: 2, lane: 1.6, side: 1, by: 4 }],
+    ['gap', '2>+11', 14, { height: 1.3, hole: 6, depth: 2, lane: 1.6, side: 1, by: 4 }],
     ['bowl', '3<-1', 20, { height: 1.8, side: -1 }],
     ['logs', '4>+4', 9, { count: 4, height: 0.1 }],
     ['camber', '5<', 16, { slope: 0.12, side: 1 }],
@@ -683,7 +683,7 @@ hollow[8] = {
     ['rhythm', 54, 20, { count: 4, height: 0.45 }],
   ],
   boosts: [
-    ['2>', -1],
+    ['2>+6', 0.6],
     ['6>+3', 0],
   ],
   props: [

@@ -2,7 +2,7 @@
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { adopt, complete, empty, known, nearest, rovers } from './shop.mjs'
 import { rivals } from './rivals.mjs'
-import { DEFAULT, KINDS, rivalKinds } from './kinds.mjs'
+import { DEFAULT, KINDS, livery, rivalKinds } from './kinds.mjs'
 import { outfit } from './upgrades.mjs'
 import { pit } from './pit.mjs'
 import { bench } from './bench.mjs'
@@ -19,7 +19,7 @@ export function garage(host, pack) {
   const me = host.profile()
   const played = pack.profile.stats.races > 0 || Object.keys(me.records ?? {}).length > 0
   // The rovers of the player: { v, kind, fleet: { kind: { tires, engines, lines, build,
-  // damage, skin } } }. Everything bought before there were kinds stays on the default one.
+  // damage, skin, art, wear } } }. Everything bought before there were kinds stays on the default one.
   const all = rovers(raw, DEFAULT, raw ? null : adopt(me.kit, me.owns, played))
   // A kind that the game does not have any more stays in the save, but nobody drives it.
   if (!KINDS.some(k => k.id === all.kind)) all.kind = DEFAULT
@@ -35,12 +35,17 @@ export function garage(host, pack) {
     Object.assign(kit, nearest(g.build), { build: { ...g.build }, kind: all.kind })
     if (g.damage) kit.damage = g.damage
     else delete kit.damage
-    g.skin = kit.skin
+    Object.assign(g, looks())
     try {
       localStorage.setItem(KEY, JSON.stringify(all))
     } catch {
       /* The game still runs. The garage lasts until the page closes. */
     }
+  }
+  /** What the rover in use looks like now: livery, own design, dirt. */
+  function looks() {
+    const { kit, selected, wear } = host.profile()
+    return { skin: kit.skin, art: selected || null, wear: wear ?? null }
   }
   sync()
   /** Put a change on, save it, and the credits too. */
@@ -50,12 +55,20 @@ export function garage(host, pack) {
   }
   /** Take another rover: it has its own parts, damage and paint. */
   function drive(kind) {
-    const { kit } = host.profile()
-    all.fleet[all.kind].skin = kit.skin
+    const me = host.profile()
+    Object.assign(all.fleet[all.kind], looks())
     all.kind = kind
-    const g = (all.fleet[kind] ??= empty())
-    kit.skin = g.skin ?? kit.skin
+    const g = (all.fleet[kind] ??= { ...empty(), skin: livery(kind) })
+    me.kit.skin = g.skin ?? me.kit.skin
+    me.wear = g.wear ?? null
+    const { art = null } = g
+    // The pictures of a design load for a moment. Until then the livery is on.
+    me.selected = ''
+    pack.paint3d?.wear(null)
     keep()
+    if (!art) return Promise.resolve()
+    g.art = art
+    return Promise.resolve(pack.paint3d?.wear(art)).then(() => all.kind === kind && keep())
   }
 
   pack.pit = pit(host, pack)
@@ -81,7 +94,7 @@ export function garage(host, pack) {
       mine.build = { ...mine.build, turbine: 1 }
     const bots = players.filter(p => p.bot)
     if (!bots.length) return
-    const sky = pack.weather?.of?.(plan, track)
+    const sky = plan ? pack.weather?.of?.(plan, track) : null
     const hold = sky && !sky.idle && pack.weather.worth ? t => pack.weather.worth(sky, t) : null
     const wear = rivals(bots.length, skill, seed, mine.build, track, hold)
     const body = rivalKinds(bots.length, seed, mine)

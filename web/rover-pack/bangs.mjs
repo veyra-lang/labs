@@ -193,7 +193,7 @@ export function bangs(context, to, volume) {
       const v = volume()
       if (!list?.length || !v || context.state !== 'running' || busy > 13) return
       const hard = Math.min(1, speed / 9)
-      const loud = v * 0.62 * Math.min(1, 0.05 + hard ** 1.15) * Math.min(1, 0.55 + mass * 0.12)
+      const loud = v * Math.min(1, 0.05 + hard ** 1.15) * Math.min(1, 0.55 + mass * 0.12)
       const gain = loud / (1 + (far / 6) ** 2 * 0.8)
       if (gain < 0.004) return
       const t = context.currentTime + late

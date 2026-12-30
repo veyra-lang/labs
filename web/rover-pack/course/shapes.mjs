@@ -85,7 +85,7 @@ const shapes = {
       ],
       // A rail keeps the slow lane apart from the ramp and the hole.
       solids: e.lane ? rail(1.2, far + 0.4, w => split(w), 0.07, 0.42 + e.height * 0.4) : [],
-      air: [{ ramp: 0, lip, far, least, side: e.side, lane: e.lane }],
+      air: [{ ramp: 0, lip, far, rise: e.height, least, side: e.side, lane: e.lane }],
       marks: [
         { kind: 'lip', q: lip, d: 0, wide: 0 },
         { kind: 'far', q: far, d: 0, wide: 0 },
@@ -201,7 +201,7 @@ const shapes = {
     const shore = Math.min(4, e.length * 0.36)
     const f = (q, d, w, o) => {
       const deep = smooth(Math.min(q, e.length - q) / shore)
-      const dry = e.bridge ? strip(d, e.d, e.bridge) : 0
+      const dry = e.bridge ? strip(d, e.d, e.bridge, 0.4) : 0
       o.y += -e.depth * deep * (1 - dry) + 0.1 * dry * sin(((TAU / 2) * q) / e.length)
       if (dry > 0.5) o.g = 2
       else if (deep > 0.1) o.g = e.ground

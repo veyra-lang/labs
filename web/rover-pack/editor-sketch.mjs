@@ -359,7 +359,7 @@ export const roadOf = sketch =>
     wide: u => valueAt(sketch.width, u),
   })
 
-const cm = v => Math.round(v * 100) / 100
+const cm = v => Math.round(v * 100) / 100 + 0
 /** The plan for the builder. The numbers are short, so a server and a page read the same. */
 export function planOf(sketch, line = roadOf(sketch)) {
   const { count, step: each, length } = line
@@ -618,8 +618,15 @@ export function copyOf(track) {
     items: track.items.map(a => ({ ...a, u: place(a.s) })),
     boosts: track.boosts.map(b => [place(b.s), b.d]),
   })
-  // A bridge right behind the start line: begin on a calmer piece of road.
-  return roadOf(copy).wrong.length ? { ...copy, start: made.start } : copy
+  // The game builds a little closer than the editor: then the copy is narrower, or it
+  // begins on a calmer piece of road.
+  for (const start of [copy.start, made.start])
+    for (const most of [5, 3, 2]) {
+      const width = copy.width.map(([u, w]) => [u, Math.min(w, most)])
+      const next = clean({ ...copy, start, width })
+      if (!roadOf(next).wrong.length) return next
+    }
+  throw Error('This circuit cannot be copied.')
 }
 function nearestNode(nodes, x, z, way) {
   let best = 0

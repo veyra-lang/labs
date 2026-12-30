@@ -80,7 +80,12 @@ export function line(text, beats, grid = 2) {
         if (marks.includes('*')) {
           for (const n of now)
             for (let k = 0; k < n.len * 4 - 0.01; k++)
-              out.push({ ...n, at: n.at + k / 4, len: 0.25, v: n.v * (k ? (k % 2 ? 0.74 : 0.86) : 1.08) })
+              out.push({
+                ...n,
+                at: n.at + k / 4,
+                len: 0.25,
+                v: n.v * (k ? (k % 2 ? 0.74 : 0.86) : 1.08),
+              })
           last = null
           continue
         }
@@ -148,6 +153,12 @@ export function section(song, name, turn = 0, up = 0) {
   const size = s.bars ?? count
   const notes = []
   const push = (who, n) => n.at < size * beats - 1e-6 && notes.push({ who, ...n })
+  // The hand has to leave the old chord before it can hold the new one.
+  const until = (at, len) => {
+    const t = at % (count * beats)
+    const c = list.findLast(c => c.at <= t + 1e-6)
+    return Math.min(len, c.at + c.len - t)
+  }
   for (const [who, versions] of Object.entries(s.parts)) {
     const part = Array.isArray(versions) ? versions[turn % versions.length] : versions
     if (!part) continue
@@ -166,6 +177,29 @@ export function section(song, name, turn = 0, up = 0) {
     } else if (typeof part === 'string' || part.line) {
       const text = part.line ?? part
       for (const n of line(text, beats, part.grid ?? song.players[who].grid ?? 2)) push(who, n)
+    } else if (part.roll) {
+      // Single notes of the grip, one after the other. 'd' is the short string that never changes.
+      const own = part.roll.split('|').map(x => x.trim())
+      let hand = null
+      for (let b = 0; b < size; b++) {
+        const text = own[pick(b, turn, own.length)]
+        const step = beats / text.length
+        for (let i = 0; i < text.length; i++) {
+          if (text[i] === '.') continue
+          const at = b * beats + i * step
+          const now = list.findLast(c => c.at <= (at % (count * beats)) + 1e-6)
+          if (hand?.of !== now) hand = Object.assign(grip(now, part, hand), { of: now })
+          // Three, three, two: the thumb leans on the notes that make it roll.
+          const lean = [0, 3, 6].includes(i % 8) ? 0.82 : 0.56
+          push(who, {
+            at,
+            len: until(at, part.len ?? step * 1.8),
+            m: text[i] === 'd' ? part.drone : hand[+text[i]],
+            v: lean * (part.v ?? 1),
+            ...(text[i] === 'd' && { still: 1 }),
+          })
+        }
+      }
     } else {
       // Chords in a rhythm.
       const own = part.comp.split('|')
@@ -179,7 +213,7 @@ export function section(song, name, turn = 0, up = 0) {
           hand.forEach((m, i) =>
             push(who, {
               at,
-              len: part.hold ? k.len * part.hold : (part.len ?? k.len),
+              len: until(at, part.hold ? k.len * part.hold : (part.len ?? k.len)),
               m,
               v: k.v * (part.top && i === hand.length - 1 ? part.top : 1),
               // The pick crosses the strings: down from the low one, up from the high one.
@@ -189,7 +223,13 @@ export function section(song, name, turn = 0, up = 0) {
         }
     }
   }
-  for (const n of notes) if (!n.drum && n.m !== undefined && !song.players[n.who].fixed) n.m += up
+  for (const n of notes) {
+    if (n.drum || n.m === undefined) continue
+    const p = song.players[n.who]
+    // Steps between the keys of a piano, for those who can play them.
+    if (p.frets) n.m += song.frets[((n.m % 12) + 12) % 12] ?? 0
+    if (!p.fixed) n.m += up
+  }
   notes.sort((a, b) => a.at - b.at)
   return {
     name,

@@ -64,6 +64,7 @@ export class No extends Error {
  * game      { ps, Fs, Xf } of the page: copies of rovers for the screen
  * arena     builds races: see arena.mjs
  * hold      stay connected without a room, and come back whenever it is possible
+ * modern    () -> false when this page cannot drive by the new rules
  */
 export function link({
   url,
@@ -74,6 +75,7 @@ export function link({
   decal = v => v,
   key = null,
   hold = false,
+  modern = () => true,
   onState = nothing,
   onStart = nothing,
   onEnd = nothing,
@@ -456,7 +458,7 @@ export function link({
     timers.clearTimeout(patience)
     server = { protocol: 1, features: {}, online: Number.isInteger(m.online) ? m.online : null }
     ping()
-    if (m.upto >= 2) {
+    if (m.upto >= 2 && modern()) {
       // The new server: say who we are, then go on when it has answered.
       wall = clock2(tune)
       const { name, loadout } = player

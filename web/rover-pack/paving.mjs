@@ -56,11 +56,13 @@ const SNOW_PARS =
   uniform sampler2D snowDepth;
   uniform sampler2D snowSheet;
   uniform float snowThaw;
+  uniform float snowTown;
   uniform float snowBed;
   uniform float snowFresh;
   varying vec3 vLift;
   vec2 snowRise;
   float snowDeep;
+  float snowBand;   // packed from both sides
   float snowTop(vec2 m,vec2 at,vec2 metre,out vec4 t){
     t=texture2D(prints,at+m*metre);
     float v=t.r*255.-${LEVEL.toFixed(1)};
@@ -71,9 +73,33 @@ const SNOW_PARS =
     float thin=smoothstep(.026,.012,f);
     float floorAt=min(f,mix(.0075,-.001,thin)+t.g*(1.-t.b)*mix(.005,.0045,thin));
     gone=mix(gone,min(1.,gone*1.5),thin);
-    return mix(f,floorAt,gone)+max(0.,v)*${UNIT}*clamp(f*22.,.25,1.6)*step(.001,f);
+    // Many wheels crush the rims to a packed line.
+    return mix(f,floorAt,gone)+max(0.,v)*${UNIT}*clamp(f*22.,.25,1.6)*step(.001,f)*(1.-.6*t.a);
   }
-` + SNOW_COMMON
+` +
+  SNOW_COMMON +
+  `
+  // People walked here before the race: rows of soles, left and right in turn.
+  float shoes(vec2 p){
+    float most=0.;
+    for(int k=0;k<2;k++){
+      float a=.5+float(k)*2.1;
+      vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*p+float(k)*3.7;
+      vec2 size=vec2(.36,.62),id=floor(q/size);
+      vec3 walk=snowHash(vec2(id.x,floor(id.y/7.))+float(k)*17.);
+      if(walk.z>.34) continue;
+      vec3 r=snowHash(id+float(k)*31.);
+      vec2 l=(fract(q/size)-.5)*size;
+      l+=vec2((mod(id.y,2.)-.5)*.13+(r.x-.5)*.05,(r.y-.5)*.12);
+      l.x+=l.y*((r.z-.5)*.3+(mod(id.y,2.)-.5)*.25);
+      float wide=.034+.013*smoothstep(-.03,.07,l.y);
+      vec2 e=abs(vec2(l.x/wide,l.y/.130));
+      float sole=1.-smoothstep(.65,1.15,dot(e*e*e,vec2(1.)));
+      most=max(most,sole*smoothstep(.002,.012,abs(l.y+.042)));
+    }
+    return most;
+  }
+`
 
 const MAP = `
   vec2 here=vMeters;
@@ -117,6 +143,11 @@ const MAP = `
     vec4 field=texture2D(snowDepth,vec2(vMeters.x*FIELD+.5,vMeters.y/courseLength));
     snowDeep=field.r*DEEPEST+snowFresh*step(.99,field.a);
     snowRise=(field.gb*255.-128.)/127.;
+    // A ridge between two ruts crumbles: wheels on both sides have packed it.
+    vec2 past=vec2(vMeters.x*printSize.y+.5,vMeters.y/courseLength);
+    float both=min(texture2D(printsFar,past-vec2(.085*printSize.y,0.)).r,texture2D(printsFar,past+vec2(.085*printSize.y,0.)).r);
+    snowBand=smoothstep(.25,.75,both);
+    snowDeep*=1.-.5*snowBand;
     beside=field.a;
     thick=snowDeep;
     lean=-snowRise;
@@ -215,8 +246,9 @@ const MAP = `
   // Where many wheels passed, the hard road shows through.
   float worn=smoothstep(.50,.86,track.a+(grain.r-.5)*.42+snowThaw*.16)*pressed0;
   // In towns the snow is thin: steps and wheels have opened it in many places.
-  float town=smoothstep(.030,.014,snowDeep);
+  float town=smoothstep(.030,.014,snowDeep)*(.4+.6*snowTown);
   vec3 steps=texture2D(rallyNoise,ground*1.37).rgb;
+  if(snowTown*town>.01&&pixel<.03) thick-=town*.015*shoes(ground)*(1.-smoothstep(.012,.03,pixel));
   thick-=town*(.0125*(weather.g-.36)+.017*(steps.r-.42)+.011*(grain.b-.45));
   layer=smoothstep(.0012,mix(.0062,.0085,town),thick+(grain.g-.5)*.006)*(1.-worn);
   beside=max(beside,town);

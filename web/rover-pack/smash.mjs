@@ -4,26 +4,27 @@
 // yard.mjs    how it moves when it is hit
 // stock.mjs   how it is drawn, with the models of wares.mjs
 // flecks.mjs  splinters, leaves, snow
-import { KINDS, autoProps, tidyProps } from './props.mjs'
+import { KINDS } from './props.mjs'
 import { AWAKE, EVERY, GONE, yard } from './yard.mjs'
 import { stock } from './stock.mjs'
 import { flecks } from './flecks.mjs'
-import { tidy, wreck } from './wreck.mjs'
-import { FLIERS, dents, fitOf, sparesOf } from './damage.mjs'
+import { blots } from './blots.mjs'
+import { tidy } from './wreck.mjs'
+import { FLIERS, dents, fitOf } from './damage.mjs'
+import { harm, things } from './rules.mjs'
 import { bangs } from './bangs.mjs'
 import { sketch } from './sketch.mjs'
 
-const lists = new WeakMap()
-/** The things on a circuit: from its plan, else placed by rule. */
-export function propsOf(track) {
-  let list = lists.get(track)
-  if (!list) {
-    const own = track.props ?? []
-    const auto = track.autoProps === false ? [] : autoProps(track)
-    list = tidyProps([...own, ...auto], track)
-    lists.set(track, list)
+/** Lost parts fly off. All of it goes to `notes`, for sounds and chips. */
+function shed(events, cars, field, fits, notes) {
+  for (const e of events) {
+    const form = e.kind === 'part' ? FLIERS.findIndex(f => f.name === e.part) : -1
+    if (form >= 0) {
+      const at = fits[e.rover] ? fits[e.rover][form] : undefined
+      if (at !== null) field.shed(cars[e.rover], e.rover, form, [e.nx, e.ny, e.nz], e.speed, at)
+    }
+    if (notes.length < 40) notes.push(e)
   }
-  return list
 }
 
 /** Let a race carry its yard: the same steps, the same snapshots. */
@@ -34,16 +35,7 @@ export function withYard(race, field, fits = []) {
   race.step = inputs => {
     const result = step(inputs)
     const { harm } = race
-    if (harm)
-      for (const e of harm.events()) {
-        const form = e.kind === 'part' ? FLIERS.findIndex(f => f.name === e.part) : -1
-        if (form >= 0) {
-          const at = fits[e.rover] ? fits[e.rover][form] : undefined
-          if (at !== null)
-            field.shed(race.cars[e.rover], e.rover, form, [e.nx, e.ny, e.nz], e.speed, at)
-        }
-        if (race.notes.length < 40) race.notes.push(e)
-      }
+    if (harm) shed(harm.events(), race.cars, field, fits, race.notes)
     if (race.tick % EVERY === 0) field.step(race.cars, race.tick, harm?.struck())
     return result
   }
@@ -70,6 +62,7 @@ export function withYard(race, field, fits = []) {
 const MORE = {
   lantern: 'glass',
   sign: 'metal',
+  signLeft: 'metal',
   planter: 'soil',
   fruit: 'card',
   snowman: 'wood',
@@ -102,6 +95,7 @@ const SPILL = {
   sandbags: [['sand', 60, 1.2]],
   barrier: [['plastic', 9, 1.2]],
   sign: [['metal', 7, 1.2]],
+  signLeft: [['metal', 7, 1.2]],
   lantern: [['glass', 18, 1.5]],
   tree: [
     ['green', 30, 1.6],
@@ -115,7 +109,7 @@ const SPILL = {
 }
 
 // Modes against the clock: the rover starts whole, old dents are only to look at.
-const ALONE = ['test', 'trial', 'daily', 'duel']
+const ALONE = ['test', 'trial', 'daily', 'duel', 'build']
 
 /** Called once, after the hooks in pack.mjs exist. */
 export function smash(host, pack) {
@@ -138,7 +132,7 @@ export function smash(host, pack) {
   const api = {
     /** Hear hits, blows and lost parts of the live race. Returns a function that stops it. */
     on: fn => (heard.add(fn), () => heard.delete(fn)),
-    props: propsOf,
+    props: things,
     /** Saved damage as plain data, null = whole. With a number: rover i of the running race. */
     damage: i => (i === undefined ? kept() : (live?.race?.harm?.data(i) ?? null)),
     /** The rover in the garage gets this damage and keeps it. */
@@ -177,22 +171,12 @@ export function smash(host, pack) {
   let grid = null // the loadouts of a race
   const bodyOf = loadout => pack.types?.mounts?.(loadout) ?? null
   pack.harm = (track, plan) =>
-    (plan.harm ??= {
-      wreck,
-      props: propsOf(track),
-      damage: true,
-      worn: [kept()],
-      sound: ALONE.includes(plan.mode),
-      parts: (grid ?? []).map(l => sparesOf(l?.build)),
-      bare: (grid ?? []).map(l =>
-        fitOf(bodyOf(l)).flatMap((at, k) => (at ? [] : [FLIERS[k].name])),
-      ),
-    })
+    (plan.harm ??= harm(track, grid ?? [host.profile().kit], ALONE.includes(plan.mode), plan.rule))
 
   const wrap = pack.wrap
   pack.wrap = (race, track, p, alive, skill, players, ...rest) => {
     grid = players ?? null
-    const field = yard(track, propsOf(track), { parts: FLIERS })
+    const field = yard(track, things(track, p?.rule), { parts: FLIERS })
     const fits = grid?.map(l => fitOf(bodyOf(l)))
     const all = withYard(wrap(race, track, p, alive, skill, players, ...rest), field, fits)
     if (alive) {
@@ -206,6 +190,7 @@ export function smash(host, pack) {
     if (!view) return
     view.stock.dispose()
     view.flecks.dispose()
+    view.blots.dispose()
     for (const r of view.rovers) r.dispose()
   }
   const mount = pack.mount
@@ -213,18 +198,27 @@ export function smash(host, pack) {
     mount(stage)
     clear()
     const { track, scene, camera, quality } = stage
-    if (live?.track !== track) live = { field: yard(track, propsOf(track)), track, alone: true }
+    // The race is made before its stage. An online race of the old kind has none of its own.
+    const own = host.race()?.local?.actual?.yard
+    if (!own || live?.field !== own)
+      live = {
+        field: yard(track, things(track, host.race()?.plan?.rule), { parts: FLIERS }),
+        track,
+        alone: true,
+      }
     view = {
       track,
       camera,
       stock: stock(host, scene, live.field, quality),
       flecks: flecks(host, scene, quality),
+      blots: blots(host, scene, live.field),
       scene,
       tones: stage.players.map(p => parseInt(host.paint[p.loadout.skin]?.slice(1) ?? 'ffffff', 16)),
       rovers: (stage.models ?? []).map((model, i) =>
         dents(host, model, {
           quality,
           hero: i === stage.me,
+          ready: true,
           mounts: bodyOf(stage.players[i]?.loadout),
         }),
       ),
@@ -233,6 +227,7 @@ export function smash(host, pack) {
       harm: null,
     }
     // Rovers of an online race bring their damage along.
+    if (live.alone) live.fits = stage.players.map(p => fitOf(bodyOf(p.loadout)))
     if (live.alone)
       view.rovers.forEach((r, i) =>
         r.wear(i === stage.me ? kept() : stage.players[i]?.loadout.damage),
@@ -245,7 +240,6 @@ export function smash(host, pack) {
     unmount()
     clear()
     view = api.view = null
-    live = past = null
   }
   const resetStage = pack.resetStage
   pack.resetStage = () => {
@@ -318,6 +312,8 @@ export function smash(host, pack) {
     place.mass = mass
     place.late = late
     bang.play(what, speed, place)
+    // Motors and road step back for a moment, so that a hard hit is heard.
+    if (speed > 3 && place.far < 5) pack.sound.room?.(0.7, 0.15)
   }
   const CRISP = { wood: 'snap', card: 'card' }
   /** A hit of the yard. */
@@ -420,6 +416,11 @@ export function smash(host, pack) {
     }
   }
 
+  // A pennant that came off blinks no more, and its light on the road goes out.
+  const dark = new Set()
+  const blink = pack.blink
+  pack.blink = car => (dark.has(car) ? 0 : blink(car))
+
   const effects = pack.effects
   pack.effects = (cars, me, time, dt) => {
     effects(cars, me, time, dt)
@@ -429,12 +430,21 @@ export function smash(host, pack) {
     const now = (replay && past) || live
     if (!now) return
     const { field } = now
+    let harm = now.race?.harm
+    let notes = now.race?.notes
     if (now.alone) {
-      // An online race of the old kind: the things follow the drawn rovers.
+      // An online race: the things follow the drawn rovers. Today's server knows
+      // nothing of them. With the new one the race says what was hit.
+      const net = race?.local?.hits?.()
+      if (net) {
+        harm = race.local.actual.harm
+        notes = []
+        shed(net.events, cars, field, now.fits, notes)
+      }
       own += Math.min(0.1, dt)
       while (own >= EVERY / 120) {
         own -= EVERY / 120
-        field.step(cars, field.clock + EVERY)
+        field.step(cars, field.clock + EVERY, net?.struck.splice(0))
       }
     }
     const car = cars[me]
@@ -456,7 +466,6 @@ export function smash(host, pack) {
             z: e.z,
           })
       }
-    const notes = now.race?.notes
     if (notes?.length) {
       if (dt > 0 && !fresh)
         for (const e of notes) {
@@ -466,9 +475,13 @@ export function smash(host, pack) {
       notes.length = 0
     }
     const tick = now.alone ? field.clock + own * 120 : (pack.drawn ?? field.clock)
-    wearRovers(field, now.race?.harm, tick, fresh)
+    wearRovers(field, harm, tick, fresh)
+    dark.clear()
+    for (let i = 0; i < view.rovers.length; i++)
+      if (view.rovers[i].lost('pennant') && cars[i]) dark.add(cars[i])
     view.camera.updateMatrixWorld()
     view.stock.update(field, view.camera, car, tick, time, fresh)
+    view.blots.update(field, fresh)
     fresh = false
   }
 }

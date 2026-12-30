@@ -3,6 +3,7 @@
 //
 // net.mjs is the whole network without a page. Here it gets the parts of the
 // game, the name and rover of the player, and a place to keep the secret.
+import { build } from './course/build.mjs'
 import { arena } from './arena.mjs'
 import { network } from './net.mjs'
 
@@ -47,13 +48,13 @@ export function online(host, pack) {
   const field = arena({
     sim: { Ns: make, So: host.circuit },
     wasm: host.wasm,
-    // The first server drives the first simulation on the first circuits.
+    // Today's server drives the first simulation on the first circuits.
     old: {
       Ns: host.sim,
-      So: id => pack.classic?.(id) ?? host.circuit(id),
+      So: id => (pack.classic ?? host.classic)(id),
       wasm: host.wasm,
     },
-    build: plan => pack.buildCircuit(plan),
+    build,
   })
 
   let paint = null
@@ -80,6 +81,8 @@ export function online(host, pack) {
     }),
     enter: (kind, options) => void host.seek(kind, options),
     quit: () => host.quit(),
+    // Without the new simulation only the old races are possible.
+    modern: () => pack.physics?.ready !== false,
     offline: () => host.offline || navigator.onLine === false,
   })
   pack.arena = field
@@ -95,7 +98,10 @@ export function online(host, pack) {
 
   if (host.offline) return
   // First the game, then the network.
-  setTimeout(() => net.connect(), 1200)
+  setTimeout(async () => {
+    await pack.fuel?.()
+    net.connect()
+  }, 1200)
   addEventListener('online', () => net.connect())
   addEventListener('offline', () => net.disconnect())
   addEventListener('pagehide', () => net.disconnect())

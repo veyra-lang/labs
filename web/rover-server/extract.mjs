@@ -41,16 +41,15 @@ export function cut(html, { client = false } = {}) {
 function imports(code) {
   const names = [...new Set([...code.matchAll(/\bRoverPack\.(\w+)/g)].map(m => m[1]))]
   if (!names.length) return ''
-  const pack = path.join(here, '../rover-pack')
-  const files = fs.readdirSync(pack).filter(f => f.endsWith('.mjs'))
+  // pack.mjs hands them to the page and says where they come from.
+  const pack = fs.readFileSync(path.join(here, '../rover-pack/pack.mjs'), 'utf8')
   const lines = names.map(name => {
-    const found = files.find(f =>
-      new RegExp(`^export (const|function) ${name}\\b`, 'm').test(
-        fs.readFileSync(path.join(pack, f), 'utf8'),
-      ),
+    const found = pack.match(
+      new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\./([\\w/.-]+)'`),
     )
-    if (!found) throw Error(`The simulation needs RoverPack.${name}, and no file exports it.`)
-    return `import { ${name} } from '../../rover-pack/${found}'\n`
+    if (!found)
+      throw Error(`The simulation needs RoverPack.${name}, and pack.mjs does not import it.`)
+    return `import { ${name} } from '../../rover-pack/${found[1]}'\n`
   })
   return lines.join('') + `const RoverPack = { ${names.join(', ')} }\n`
 }
@@ -67,7 +66,10 @@ const rt = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 export async function module(html, options) {
   const code = cut(html, options)
   const extra = options?.client ? ',o1,od,q3,W3' : ''
-  const names = 'Ns,So,hi,Sh,Us,wh,vg,Ga,Wa,pr,ps,Fs,Xf,Ig,Rg' + extra
+  const old = code.includes('T3.old')
+    ? ',classic:id=>{T3.old=true;try{return So(id)}finally{T3.old=false}}'
+    : ''
+  const names = 'Ns,So,hi,Sh,Us,wh,vg,Ga,Wa,pr,ps,Fs,Xf,Ig,Rg' + extra + old
   const clock = options?.client
     ? '{performance,setTimeout,clearTimeout,setInterval,clearInterval,queueMicrotask},'
     : ''

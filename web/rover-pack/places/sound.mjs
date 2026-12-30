@@ -3,7 +3,7 @@ export const places = [
   [
     'everything meets at one desk',
     'e=dg(n,n.destination,void 0,h)',
-    'e=dg(n,RP.sound.master(n),void 0,h)',
+    'e=dg(n,RP.sound.game(n),void 0,h)',
   ],
   [
     'a motor for a rover near the ear',
@@ -22,6 +22,11 @@ export const places = [
     'no whistle on a boost pad',
     '(t.shot(u,"switch",Y,.18,1.35*de),Mh(n,u,Y,324,823,.27,.043))',
     't.shot(u,"switch",Y,.18,1.35*de)',
+  ],
+  [
+    'effects of real things, not of oscillators',
+    'sg(n,s.ui,r,y,_)',
+    'RP.sound.cue(n,s.ui,r,y,_)||sg(n,s.ui,r,y,_)',
   ],
   [
     'a motor stops',

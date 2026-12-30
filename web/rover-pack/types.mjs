@@ -50,7 +50,8 @@ export function types(host, pack) {
     const m = MOUNTS[now]
     const n = m.axles.length * 2
     const tires = new T.Instanced(make.wheel(detail, now, loadout), material, n)
-    const legs = new T.Instanced(make.leg(detail, now), material, n)
+    const legs = new T.Instanced(pack.leg?.(detail, loadout) ?? make.leg(detail, now), material, n)
+    root.userData.kind = now
     tires.name = 'Six independently driven tires'
     legs.name = 'Independent dampers and drive arms'
     for (const mesh of [tires, legs]) mesh.castShadow = mesh.receiveShadow = true
@@ -67,7 +68,7 @@ export function types(host, pack) {
         const along = m.axles[i >> 1]
         const up = (wheel?.travel ?? 0) + (wheel?.rest ?? 0)
         const height = m.wheel.y + up
-        turn.setFromAxisAngle(across, -(wheel?.spin || 0))
+        turn.setFromAxisAngle(across, -(wheel?.spin || 0) * (car.gear ?? 1))
         lay.setFromAxisAngle(axis, -side * QUARTER)
         at.compose(spot.set(side * m.wheel.x, height, along), turn.multiply(lay), size)
         tires.setMatrixAt(i, at)
@@ -84,11 +85,13 @@ export function types(host, pack) {
 
   // The simulation of the game has six wheels under every rover. As long as it
   // drives a kind with four, its first and its last axle count.
-  const four = car => {
+  const four = (car, r) => {
     const w = car.wheels
     if (w?.length !== 6) return car
     const view = Object.create(car)
     view.wheels = [w[0], w[1], w[4], w[5]]
+    // They turn as fast as wheels of 10.5 cm.
+    view.gear = 0.105 / r
     return view
   }
   const between = (a, b) => ({
@@ -98,13 +101,42 @@ export function types(host, pack) {
     grade: (a.grade + b.grade) / 2,
     bank: (a.bank + b.bank) / 2,
   })
-  /** The shadow under the rover wants three pairs. */
+  /** The belts of the game want three pairs. */
   const six = car => {
     const w = car.wheels
     if (w?.length !== 4) return car
     const view = Object.create(car)
     view.wheels = [w[0], w[1], between(w[0], w[2]), between(w[1], w[3]), w[2], w[3]]
     return view
+  }
+
+  // The belts of the game run around the wheels of its own rover: stretch them.
+  function belts(root, detail, material, usual) {
+    const kind = now ?? root.userData.kind
+    if (root.userData.belts || !kind) return null
+    const { wheel, axles } = MOUNTS[kind]
+    const group = new T.Group()
+    group.name = 'Independent linked tracks of a kind'
+    group.userData.belts = true
+    const size = [
+      wheel.x / 0.235,
+      wheel.r / 0.103,
+      (axles.at(-1) + wheel.r + 0.004) / (0.286 + 0.103),
+    ]
+    group.scale.set(...size)
+    root.add(group)
+    const made = usual(group, detail, material)
+    // Mud and snow look here for the links of the belts, in the frame of the rover.
+    const array = new Float32Array(made.belt.instanceMatrix.array.length)
+    return {
+      links: made.links,
+      belt: { instanceMatrix: { array } },
+      update(car) {
+        made.update(six(car))
+        const from = made.belt.instanceMatrix.array
+        for (let i = 0; i < array.length; i++) array[i] = from[i] * (size[i % 4] ?? 1)
+      },
+    }
   }
 
   let born = 0
@@ -119,21 +151,17 @@ export function types(host, pack) {
         hinge: point(STOCK.hinge),
         middle: point(STOCK.middle),
         pose: car => car,
-        six: c => c,
       }
     }
     const m = MOUNTS[kind]
     const uniforms = (material.userData.kind ??= look(m))
     root.getObjectByName('Flexible mast')?.position.set(...m.pennant)
-    const shadow = root.getObjectByName('Contact shading')
-    shadow?.scale.set(m.wheel.x / 0.235, 1, m.axles.at(-1) / 0.286)
     const eyes = uniforms.kindLook.value
     const own = ((born++ * 0.618) % 1) * 5
     let last = 0
     return {
       hinge: point([0, ...m.hinge]),
       middle: point([0, m.lid.y - 0.03, (m.lid.z0 + m.lid.z1) / 2]),
-      six,
       pose(car, time = 0) {
         const step = Math.min(0.1, Math.max(0, time - last))
         last = time
@@ -144,7 +172,7 @@ export function types(host, pack) {
         const beat = (time + own) % 4.3
         eyes.z = beat < 0.16 ? Math.abs(beat / 0.08 - 1) : 1
         eyes.w += ((car.boost > 0 || car.finished ? 1 : 0) - eyes.w) * ease
-        return m.axles.length === 2 ? four(car) : car
+        return m.axles.length === 2 ? four(car, m.wheel.y) : car
       },
     }
   }
@@ -165,6 +193,7 @@ export function types(host, pack) {
     },
     parcel: detail => now && make.parcel(detail, now),
     wheels,
+    belts,
     /** Dirt on the tires: where the axles are, how big the wheels, no lumps on arches. */
     dirt() {
       const m = MOUNTS[now ?? DEFAULT]
@@ -176,6 +205,11 @@ export function types(host, pack) {
         y: stock ? 0.105 : m.wheel.y,
         x: m.wheel.x - 0.031,
       }
+    },
+    /** The ghost of a time attack is the rover that drove the lap. */
+    ghost(loadout) {
+      const chase = host.race()?.chase
+      return chase ? { ...loadout, kind: kindOf(chase) } : loadout
     },
     get now() {
       return now

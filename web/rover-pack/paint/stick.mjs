@@ -202,11 +202,11 @@ export function drawItem(ctx, board, item, pics, mark) {
       ctx.drawImage(image, 0, 0, iw, ih, -w / 2, -h / 2, w, h)
       if (!mark) return
       ctx.globalAlpha = 1
-      ctx.lineWidth = 2.4
+      ctx.lineWidth = 3
       ctx.strokeStyle = '#0b0c0a'
       ctx.strokeRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6)
       ctx.strokeStyle = '#ebff00'
-      ctx.setLineDash([9, 6])
+      ctx.setLineDash([11, 6])
       ctx.strokeRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6)
       ctx.setLineDash([])
     })
