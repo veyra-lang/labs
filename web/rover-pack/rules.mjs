@@ -11,4 +11,14 @@
 //   WRAPS.survival = (bare, track, desc) => race         a rule around the simulation
 //   SAME.build = {...}                    the parts of a room with equal parts
 //   RIVALS.push((loadout, { region, skill, k, seed }) => loadout)      dress the bots
+import { LAYERS, WRAPS } from './arena.mjs'
+import { layout } from './race.mjs'
+import { survival } from './survival/rule.mjs'
+
 export { FIELDS, LAYERS, PLAYERS, RIVALS, ROADS, SAME, WRAPS } from './arena.mjs'
+
+// The road closes in and the last rover of each lap is out.
+WRAPS.survival = survival
+LAYERS.push(({ survival: rule }, track, desc) =>
+  rule ? { items: rule.goods(layout(track, desc.items ?? {})) } : {},
+)
