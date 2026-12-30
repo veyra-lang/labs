@@ -326,6 +326,24 @@ test('a circuit fits into a short link', () => {
   assert.deepEqual(decode(OLD.link), OLD.circuit)
 })
 
+test('the server takes a circuit of the editor and drives its lap to the same time', async () => {
+  const { evening, lap } = await import('./rover-online-kit.mjs')
+  const { sketch } = decode(OLD.link)
+  const { plan, stop } = edit.prove(edit.open(sketch))
+  assert.equal(stop, null)
+  const e = evening()
+  const a = e.person({ name: 'Ana' })
+  await e.run(1)
+  const run = lap({ track: plan.id, plan })
+  const got = await a.wait(a.net.publish({ plan, run }), 60)
+  assert.equal(got.ok, true, JSON.stringify(got))
+  const there = await a.wait(a.net.circuit(got.id))
+  assert.deepEqual(there.plan, plan)
+  const { rows } = await a.wait(a.net.board({ track: got.id }))
+  assert.equal(rows[0].time, run.time)
+  assert.deepEqual(e.failures, [])
+})
+
 test('broken and hostile links are refused, whatever is in them', () => {
   const good = encode(begin(0), 33.5)
   for (const text of [
