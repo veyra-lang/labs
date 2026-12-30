@@ -5,8 +5,9 @@ import * as ground from './places/ground.mjs'
 import * as world from './places/world.mjs'
 import * as online from './places/online.mjs'
 import * as menus from './places/menus.mjs'
+import * as paint from './places/paint.mjs'
 
-const areas = [core, garage, ground, world, online, menus]
+const areas = [core, garage, ground, world, online, menus, paint]
 export const places = areas.flatMap(a => a.places)
 export const skies = core.skies
 export const extras = areas.map(a => a.host ?? '').join('')
