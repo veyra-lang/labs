@@ -162,6 +162,10 @@ export function build(plan) {
   function block(b, l, item, d) {
     const s = around(l.s + b.q, length)
     const a = at(s)
+    // A wall follows the edge of a road that gets wider, without a step between its pieces.
+    let lean = 0
+    if (typeof b.d === 'function' && b.along > 0.2)
+      lean = (b.d(at(around(s + 0.5, length)).width) - b.d(at(around(s - 0.5, length)).width)) / 1
     d ??= typeof b.d === 'function' ? b.d(a.width) : b.d
     const p = sample(s, 0)
     const base = a.floor + a.slope * d
@@ -171,7 +175,7 @@ export function build(plan) {
       d,
       x: p.x + cos(p.yaw) * d,
       z: p.z + sin(p.yaw) * d,
-      yaw: p.yaw,
+      yaw: p.yaw + lean,
       hx: b.across,
       hz: b.along,
       y0: base + b.low,

@@ -56,7 +56,7 @@ function across(l, q, w, bold, early = 0) {
     if (!a.lane) continue
     const cut = a.side * (w - a.lane)
     // From the rail on there is no way between the lane and the ramp.
-    if (q > 0.6 - early && q < a.far + 0.6) {
+    if (q > 0.6 - early && q < a.far + 1.3) {
       if (bold) shut.push(a.side > 0 ? [cut - 0.1, 99] : [-99, cut + 0.1])
       else shut.push(a.side > 0 ? [-99, cut] : [cut, 99])
     }
@@ -89,6 +89,12 @@ function way(track, bold) {
     busy.push(track.shapes.some(l => l.f && around(s - l.s, track.length) <= l.length))
     rows.push({ s, x: p.x, z: p.z, c: cos(p.yaw), n: sin(p.yaw), w, k: p.curve, shut, slow, real })
   }
+  // Arrows that lead to a jump are no use for who goes round it.
+  const pads = track.boosts.filter(
+    b =>
+      bold ||
+      !track.shapes.some(l => l.air?.some(a => a.lane) && around(l.s - b.s, track.length) < 14),
+  )
   // The cheapest row of lanes that is never closed.
   const reach = r => rows[r].w - ROOM
   const at = (r, c) => reach(r) * ((2 * c) / (LANES - 1) - 1)
@@ -100,7 +106,7 @@ function way(track, bold) {
       // The edge of a raised lane or of a hole is no place to drive along.
       if (Math.abs(p.bank) > STEEP) v += 4 * step
       // Arrows on the road are worth a small way round.
-      for (const b of track.boosts)
+      for (const b of pads)
         if (Math.abs(around(a.s - b.s + 9, track.length) - 9) < 1 && Math.abs(d - b.d) < 0.42)
           v -= 0.8
       for (const [lo, hi, more] of a.slow) if (d > lo && d < hi) v += more * step * 2
@@ -166,7 +172,7 @@ function way(track, bold) {
     }
   }
   // Over the arrows, if they are on the way.
-  for (const b of track.boosts) {
+  for (const b of pads) {
     const r = Math.round(b.s / step) % count
     if (b.d < lo[r] || b.d > hi[r] || Math.abs(d[r] - b.d) > 1.6) continue
     for (let o = -1; o <= 1; o++) {
@@ -345,13 +351,19 @@ export function pilots(track, race, options = {}) {
         )
         const top = kit.free[i] * FEEL.top
         const grip = rubber.grip[i * 9 + ways[1].ground[row0(ways[1], s)]]
-        const pull = 4.6 * Math.min(1, grip) * clamp(1 - speed / top) * Math.max(0, gap + hole.lip)
-        let run = Math.sqrt(speed * speed + 2 * pull)
+        // The run to the ramp, then the climb.
+        const force = v => 4.6 * Math.min(1, grip) * clamp(1 - v / (top * 1.25))
+        let run = Math.sqrt(speed * speed + 2 * force(speed) * Math.max(0, gap))
+        run = Math.min(run, Math.max(speed, top))
         // Arrows on the way there help.
         for (const b of track.boosts) {
           const to = wrap(b.s - s)
           if (to > 0.5 && to < gap && Math.abs(ways[1].d[row0(ways[1], b.s)] - b.d) < 0.5) run += 2
         }
+        const up = clamp(1 + Math.min(0, gap) / hole.lip) * hole.lip
+        run = Math.sqrt(
+          Math.max(0, run * run + 2 * force(run) * up - 1.6 * G * hole.rise * (up / hole.lip)),
+        )
         const reach = 0.5 + 0.28 * Math.max(0, gap)
         const fast = run > hole.least + 0.2
         if (gap < 0) {
@@ -374,6 +386,9 @@ export function pilots(track, race, options = {}) {
       )
     }
     if (closed(mode, body.d[i]) && !closed(1 - mode, body.d[i])) mode = 1 - mode
+    // Full speed for the jump, but not before the bend is behind.
+    if (brave)
+      for (let m = 0; m < 6; m += 1) if (ways[1].bend[row0(ways[1], s + m)] > 0.045) brave = 0
     const w = ways[mode]
     const plan = plans[i][mode]
     const row = m => Math.floor(around(s + m, track.length) / w.step) % w.count
