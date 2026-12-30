@@ -306,9 +306,26 @@ function shell(T, mesh, fine) {
     hit.z = base[best + 2]
     return hit
   }
+  let bent = null
   return {
     mesh,
+    /** 1 = as damaged, 0 = whole. For the repair in the garage. */
+    ease(f) {
+      if (!base) return
+      const g = mesh.geometry
+      const names = ['position', 'normal', 'hurt']
+      bent ??= names.map(n => Float32Array.from(g.attributes[n].array))
+      const whole = [base, normal, null]
+      names.forEach((n, k) => {
+        const to = g.attributes[n].array
+        const a = whole[k]
+        const b = bent[k]
+        for (let i = 0; i < to.length; i++) to[i] = a ? a[i] + (b[i] - a[i]) * f : b[i] * f
+        g.attributes[n].needsUpdate = true
+      })
+    },
     apply(marks) {
+      bent = null
       if (!marks.many && !base) return
       if (!base) prepare()
       const hits = []
@@ -518,7 +535,8 @@ export function dents(host, model, { quality = 1, hero = false, mounts = null } 
   function after() {
     if (!marks) return
     const off = k => stress(k) >= 1 || gone.includes(PIECES[k])
-    if (lid && off(0) && gone.includes('lid') && !model.flying) lid.visible = false
+    // 2 = it was gone before the race. A lid lost in the race flies by itself.
+    if (lid && stress(0) >= 2) lid.visible = false
     if (mast) {
       if (off(1)) {
         if (!away.has('pennant')) mast.visible = false
@@ -562,9 +580,29 @@ export function dents(host, model, { quality = 1, hero = false, mounts = null } 
     }
     for (const name of gone) if (!PIECES.includes(name)) model.kit?.hide?.(name, true)
   }
+  // ---- repair in the garage ----
+  let healing = -1
+  let then = 0
+  function heal() {
+    const now = performance.now() / 1000
+    healing = Math.min(1, healing + Math.min(0.05, now - then) / 0.6)
+    then = now
+    // Quick at first, then it settles, a little past straight and back.
+    const f = 1 - healing
+    for (const s of skins) s.ease(f * f * f * Math.cos(healing * 6))
+    if (healing < 1) return
+    healing = -1
+    marks = whole
+    stress = () => 0
+    gone = []
+    seen = ''
+  }
+  const whole = marksOf(null)
+
   const update = model.update
   model.update = (...a) => {
     update(...a)
+    if (healing >= 0) heal()
     after()
   }
 
@@ -592,6 +630,27 @@ export function dents(host, model, { quality = 1, hero = false, mounts = null } 
       seen = key
       for (const s of skins) s.apply(now)
       return true
+    },
+    /** Damage as plain data, without a race: the garage, a rover online. */
+    wear(value) {
+      const data = tidy(value)
+      const lost = data?.lost ?? []
+      const how = k => (lost.includes(PIECES[k]) ? 2 : 0)
+      return this.show(marksOf(data), how, lost)
+    },
+    /** The dents flatten in 0.6 s and everything is back in its place. */
+    heal() {
+      if (!marks || healing >= 0) return
+      stress = () => 0
+      for (const name of gone) if (!PIECES.includes(name)) model.kit?.hide?.(name, false)
+      gone = []
+      if (lid) lid.geometry.setDrawRange(0, Infinity)
+      for (const p of Object.values(pieces)) p.mesh.visible = true
+      healing = 0
+      then = performance.now() / 1000
+    },
+    get healing() {
+      return healing >= 0
     },
     /** A flying part gets its place in the world from the yard: returns its mesh. */
     release(name, scene) {

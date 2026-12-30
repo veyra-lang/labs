@@ -4,12 +4,13 @@
 // yard.mjs    how it moves when it is hit
 // stock.mjs   how it is drawn, with the models of wares.mjs
 // flecks.mjs  splinters, leaves, snow
-import { autoProps, tidyProps } from './props.mjs'
+import { KINDS, autoProps, tidyProps } from './props.mjs'
 import { EVERY, yard } from './yard.mjs'
 import { stock } from './stock.mjs'
 import { flecks } from './flecks.mjs'
-import { PIECES, wreck } from './wreck.mjs'
+import { tidy, wreck } from './wreck.mjs'
 import { FLIERS, dents } from './damage.mjs'
+import { bangs } from './bangs.mjs'
 
 const lists = new WeakMap()
 /** The things on a circuit: from its plan, else placed by rule. */
@@ -60,6 +61,17 @@ export function withYard(race, field) {
   return race
 }
 
+// A second sound of the same thing.
+const MORE = {
+  lantern: 'glass',
+  sign: 'metal',
+  planter: 'soil',
+  fruit: 'card',
+  snowman: 'wood',
+  tree: 'leaf',
+}
+const HEARD = { knock: 1, break: 1, burst: 1 }
+
 // What flies away when a thing breaks: [sort, how many, wild].
 const SPILL = {
   crate: [['wood', 26, 1.5]],
@@ -97,14 +109,59 @@ const SPILL = {
   bush: [['green', 12, 1.2]],
 }
 
+// Modes against the clock: the rover starts whole, old dents are only to look at.
+const ALONE = ['test', 'trial', 'daily', 'duel']
+
 /** Called once, after the hooks in pack.mjs exist. */
 export function smash(host, pack) {
   const heard = new Set()
+  const tell = e => {
+    for (const fn of heard) fn(e)
+  }
+  // ---- the damage of the player's rover, kept until Repair ----
+  // The garage saves it (pack.damaged). Without a garage it lasts until the page closes.
+  let bare = null
+  const kept = () => tidy(host.profile().kit.damage ?? bare)
+  function keep(data) {
+    bare = data
+    if (pack.damaged) {
+      bare = null
+      pack.damaged(data)
+    }
+  }
+  let bench = null // the rover in the garage
   const api = {
+    /** Hear hits, blows and lost parts of the live race. Returns a function that stops it. */
     on: fn => (heard.add(fn), () => heard.delete(fn)),
     props: propsOf,
+    /** Saved damage as plain data, null = whole. With a number: rover i of the running race. */
+    damage: i => (i === undefined ? kept() : (live?.race?.harm?.data(i) ?? null)),
+    /** The rover in the garage gets this damage and keeps it. */
+    wear(value) {
+      const data = tidy(value)
+      keep(data)
+      bench?.wear(data)
+    },
+    /** All is whole again: dents flatten in the picture of the garage. */
+    repair() {
+      keep(null)
+      bench?.heal()
+    },
   }
   pack.smash = api
+  /** The garage built a rover. */
+  pack.bench = (model, loadout, quality) => {
+    bench = dents(host, model, { quality, hero: true })
+    bench.wear(loadout.damage ?? bare)
+  }
+  const reward = pack.reward
+  pack.reward = (race, car, base) => {
+    const out = reward(race, car, base)
+    // Runs against the clock start with a whole rover and leave nothing behind.
+    const { harm } = race.local?.actual ?? {}
+    if (harm && !ALONE.includes(race.mode)) keep(harm.data(race.me))
+    return out
+  }
   let live = null // the yard of the running race
   let past = null // the yard of its replay
   let view = null // { stock, flecks, track }
@@ -117,8 +174,8 @@ export function smash(host, pack) {
       wreck,
       props: propsOf(track),
       damage: true,
-      worn: [],
-      sound: ['trial', 'daily', 'duel'].includes(plan.mode),
+      worn: [kept()],
+      sound: ALONE.includes(plan.mode),
     })
 
   const wrap = pack.wrap
@@ -155,6 +212,11 @@ export function smash(host, pack) {
       ),
       seen: [],
     }
+    // Rovers of an online race bring their damage along.
+    if (live.alone)
+      view.rovers.forEach((r, i) =>
+        r.wear(i === stage.me ? kept() : stage.players[i]?.loadout.damage),
+      )
     fresh = true
     api.view = view
   }
@@ -196,6 +258,62 @@ export function smash(host, pack) {
         ground: e.y - 0.12,
       })
     }
+  }
+
+  // ---- sound ----
+  let bang = null
+  const sound = pack.sound
+  pack.sound = context => {
+    sound(context)
+    bang?.stop()
+    const { settings } = host
+    const to = pack.sound.master?.(context) ?? context.destination
+    bang = bangs(context, to, () => (settings().muted ? 0 : settings().effects))
+  }
+  // Other areas hang their own calls on the hook.
+  Object.assign(pack.sound, sound)
+  const ear = new host.T.V3()
+  const place = { mass: 1, far: 0, side: 0, late: 0 }
+  function ring(what, speed, mass, x, y, z, late = 0) {
+    if (!bang) return
+    const e = view.camera.matrixWorld.elements
+    ear.set(x - e[12], y - e[13], z - e[14])
+    place.far = ear.length()
+    if (place.far > 40) return
+    place.side = (ear.x * e[0] + ear.y * e[1] + ear.z * e[2]) / Math.max(1.5, place.far)
+    place.mass = mass
+    place.late = late
+    bang.play(what, speed, place)
+  }
+  const CRISP = { wood: 'snap', card: 'card' }
+  /** A hit of the yard. */
+  function hear(e) {
+    const mass = e.mass ?? KINDS[e.kind]?.mass ?? 1
+    if (e.type === 'break') {
+      ring(CRISP[e.of] ?? e.of, e.speed, mass, e.x, e.y, e.z)
+      // A lantern is a stand with glass, a sign has two posts.
+      const more = MORE[e.kind]
+      if (more) ring(more, e.speed * 0.8, 1, e.x, e.y, e.z, 0.03)
+    } else if (e.type === 'brush') ring(e.of, e.speed * 0.4, mass, e.x, e.y, e.z)
+    else ring(e.of, e.speed, mass, e.x, e.y, e.z)
+  }
+  /** A blow or a lost part of a rover. */
+  function hearRover(e, cars) {
+    const car = cars[e.rover]
+    if (!car) return
+    if (e.kind === 'blow') {
+      if (e.with === 'road' && e.speed < 2.6) return
+      ring('hull', e.speed * 1.3, 2.2, car.x, car.y, car.z)
+    } else
+      ring(
+        e.part === 'lidar' || e.part === 'lid' ? 'metal' : 'plastic',
+        e.speed,
+        1.2,
+        car.x,
+        car.y,
+        car.z,
+        0.02,
+      )
   }
 
   const Q = new host.T.Quat()
@@ -268,8 +386,28 @@ export function smash(host, pack) {
     if (dt > 0 && !fresh)
       for (const e of list) {
         show(e, field, car)
-        if (!replay) for (const fn of heard) fn({ ...e, live: true })
+        hear(e)
+        if (!replay && HEARD[e.type])
+          tell({
+            kind: 'prop',
+            prop: e.kind,
+            what: e.type,
+            rover: e.rover,
+            speed: e.speed,
+            x: e.x,
+            y: e.y,
+            z: e.z,
+          })
       }
+    const notes = now.race?.notes
+    if (notes?.length) {
+      if (dt > 0 && !fresh)
+        for (const e of notes) {
+          hearRover(e, cars)
+          if (!replay) tell(e)
+        }
+      notes.length = 0
+    }
     wearRovers(field, now.race?.harm, fresh)
     view.camera.updateMatrixWorld()
     view.stock.update(

@@ -37,6 +37,11 @@ const BARE = `  float unbroken = 1.0;
 `
 export const places = [
   [
+    'the rover in the garage shows its damage',
+    'd=[gt],r.add(gt.root),V=it',
+    'd=[gt],r.add(gt.root),V=it,RP.bench(gt,Te,C)',
+  ],
+  [
     'the drawn moment between two steps',
     'n.tick=e.tick+i*(t.tick-e.tick),n',
     'RP.drawn=n.tick=e.tick+i*(t.tick-e.tick),n',
