@@ -2149,6 +2149,25 @@ dl.stats dd {
     gap: 4px;
     padding: 8px 14px 10px 22px;
   }
+  /* Six rovers, the best lap, a close finish and the pay without a scroll. */
+  .outcome.field .kicker {
+    position: absolute;
+    right: 0;
+    top: 1.1em;
+  }
+  .finish {
+    margin-top: 4px;
+    gap: 1px;
+  }
+  .finish li {
+    min-height: 25px;
+  }
+  .outcome.field :is(.quiet, .rank-line) {
+    margin: 4px 0 0;
+  }
+  .outcome.field .gains {
+    margin-top: 5px;
+  }
   /* New decals stand on the other side: the column is full. */
   .fresh {
     position: fixed;
