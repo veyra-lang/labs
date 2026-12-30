@@ -75,7 +75,30 @@ const SNOW_PARS =
     // Many wheels crush the rims to a packed line.
     return mix(f,floorAt,gone)+max(0.,v)*${UNIT}*clamp(f*22.,.25,1.6)*step(.001,f)*(1.-.6*t.a);
   }
-` + SNOW_COMMON
+` +
+  SNOW_COMMON +
+  `
+  // People walked here before the race: rows of soles, left and right in turn.
+  float shoes(vec2 p){
+    float most=0.;
+    for(int k=0;k<2;k++){
+      float a=.5+float(k)*2.1;
+      vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*p+float(k)*3.7;
+      vec2 size=vec2(.36,.62),id=floor(q/size);
+      vec3 walk=snowHash(vec2(id.x,floor(id.y/7.))+float(k)*17.);
+      if(walk.z>.34) continue;
+      vec3 r=snowHash(id+float(k)*31.);
+      vec2 l=(fract(q/size)-.5)*size;
+      l+=vec2((mod(id.y,2.)-.5)*.13+(r.x-.5)*.05,(r.y-.5)*.12);
+      l.x+=l.y*((r.z-.5)*.3+(mod(id.y,2.)-.5)*.25);
+      float wide=.034+.013*smoothstep(-.03,.07,l.y);
+      vec2 e=abs(vec2(l.x/wide,l.y/.130));
+      float sole=1.-smoothstep(.65,1.15,dot(e*e*e,vec2(1.)));
+      most=max(most,sole*smoothstep(.002,.012,abs(l.y+.042)));
+    }
+    return most;
+  }
+`
 
 const MAP = `
   vec2 here=vMeters;
@@ -224,6 +247,7 @@ const MAP = `
   // In towns the snow is thin: steps and wheels have opened it in many places.
   float town=smoothstep(.030,.014,snowDeep);
   vec3 steps=texture2D(rallyNoise,ground*1.37).rgb;
+  if(town>.01&&pixel<.03) thick-=town*.015*shoes(ground)*(1.-smoothstep(.012,.03,pixel));
   thick-=town*(.0125*(weather.g-.36)+.017*(steps.r-.42)+.011*(grain.b-.45));
   layer=smoothstep(.0012,mix(.0062,.0085,town),thick+(grain.g-.5)*.006)*(1.-worn);
   beside=max(beside,town);
