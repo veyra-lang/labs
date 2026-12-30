@@ -12,6 +12,7 @@
   font-size: clamp(16px, 3vh, 42px);
   text-transform: uppercase;
   color: var(--acid);
+  margin-bottom: 1.6vh;
 }
 .whose b {
   font-weight: inherit;
@@ -25,11 +26,11 @@
 .bench :is(.bench-tabs, .bench-lines, .bench-steps, .bench-info, .bench-for) {
   position: absolute;
 }
-/* Whose upgrades these are. */
+/* Whose upgrades these are: above what they do, where the rover never stands. */
 .bench-for {
-  top: var(--y);
-  left: 50%;
-  transform: translateX(-50%);
+  top: calc(var(--y) + 8.4vh);
+  right: var(--x);
+  width: min(27vw, 50vh);
   display: flex;
   align-items: center;
   gap: 0.5em;
@@ -96,6 +97,7 @@
 .bench-line {
   --cut: 1.5vh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   align-content: center;
   gap: 0.75vh;
@@ -159,7 +161,7 @@
   --cut: 1.7vh;
   position: relative;
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template: 1fr auto / minmax(0, 1fr);
   justify-items: start;
   align-items: start;
   gap: 0.5vh;
@@ -214,15 +216,18 @@
   gap: 0.8vh 0.5vw;
 }
 [data-group='tires'] .gear {
-  grid-template: 1fr auto / auto 1fr;
-  column-gap: 0.55em;
+  grid-template: 1fr auto / auto minmax(0, 1fr);
+  column-gap: 0.5em;
   min-height: max(56px, 11.4vh);
   padding: 1vh 1.6vh 1vh 1.5vh;
 }
 [data-group='tires'] .gear .tread {
   grid-row: 1 / 3;
-  height: 8.6vh;
+  height: 7.6vh;
   align-self: center;
+}
+[data-group='tires'] .gear small .icon {
+  display: none;
 }
 [data-group='tires'] .gear b {
   align-self: end;
@@ -485,7 +490,7 @@
     position: fixed;
     top: calc(var(--y) + 46px);
     left: var(--x);
-    transform: none;
+    width: auto;
   }
   .bench-tabs {
     grid-area: tabs;
@@ -606,6 +611,10 @@
   }
   [data-group='tires'] .gear .tread {
     height: 42px;
+  }
+  .bench .bench-for {
+    top: calc(var(--y) + 42px);
+    width: 238px;
   }
   .bench-info {
     width: 238px;
