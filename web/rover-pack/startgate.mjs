@@ -33,7 +33,7 @@ export function reserve(n, spots) {
 function tools(n, W) {
   const p = n.track.sample(0)
   const main = n.batch('structure', p)
-  const at = (u, v, w = 0) => W.turn(p, u, v, w)
+  const at = (u, v, w = 0) => W.turn(p, u, v, -w)
   /** Height of the ground beside the road, measured from the road. */
   const ground = u => {
     const q = at(u, 0)
@@ -212,7 +212,7 @@ function snow(k) {
   for (const q of [-1, 1]) {
     const low = k.ground(q * u) - 0.4
     k.box(q * u, low / 2 + 0.1, 0, 0.8, 0.6 - low, 0.95, 0x8d9299, 12)
-    k.box(q * u, 0.43, 0, 0.86, 0.12, 1, 0xf2f6ff, 5)
+    k.box(q * u, 0.43, 0, 0.86, 0.12, 1, 0xffffff, 5)
     for (const w of [-0.24, 0.24])
       k.rod([q * u, 0.3, w], [q * u, 1.7, w], 0.055, 0x3d5876, 10, 0.055, 8)
   }
@@ -231,7 +231,7 @@ function snow(k) {
         [c[0], c[1] + 0.07, 0],
         [d[0], d[1] + 0.07, 0],
         0.06 + 0.1 * flat,
-        0xf2f6ff,
+        0xffffff,
         5,
         0.06 + 0.1 * flat,
         8,
@@ -245,7 +245,7 @@ function snow(k) {
   }
   k.beam([-1.75, 3.86, 0], [1.75, 3.86, 0], 0.09, 0.09, 0x3d5876, 10)
   k.box(0, 4.86, 0.1, 2.7, 0.5, 0.06, 0x24384f, 10)
-  k.box(0, 5.14, 0.08, 2.8, 0.1, 0.18, 0xf2f6ff, 5)
+  k.box(0, 5.14, 0.08, 2.8, 0.1, 0.18, 0xffffff, 5)
   return { v: 3.4, w: 0.14, name: 4.86, nameW: 0.14, paper: 0x24384f, ink: 0xeaf4ff, small: 0.82 }
 }
 
@@ -314,7 +314,7 @@ function fair(k) {
         k.detail,
       )
     k.box(q * u, 0.2, 0, 0.56, 0.5, 0.56, 0x8f8d8a, 8)
-    k.box(q * u, 0.48, 0, 0.6, 0.08, 0.6, 0xf2f6ff, 5)
+    k.box(q * u, 0.48, 0, 0.6, 0.08, 0.6, 0xffffff, 5)
     k.beam([q * u, 2.75, 0], [q * (u - 0.9), 3.6, 0], 0.16, 0.16, 0x5a4334, 19)
   }
   k.box(0, 3.72, 0, u * 2 + 0.9, 0.3, 0.42, 0x5a4334, 19)
@@ -331,8 +331,8 @@ function fair(k) {
       side > 0
         ? main.quad(q, p, s, r, colour, kind, 3, 1)
         : main.quad(p, q, r, s, colour, kind, 3, 1)
-    quad(e, f, g, h, 0xf2f6ff, 5)
-    quad(h, g, c, d, 0xf2f6ff, 5)
+    quad(e, f, g, h, 0xffffff, 5)
+    quad(h, g, c, d, 0xffffff, 5)
     quad(d, c, b, a, 0x6d3c33, 19)
   }
   for (const q of [-1, 1]) {
@@ -347,7 +347,7 @@ function fair(k) {
     n.spark(at(c, 3.18, 0.34), 0xffb45c, 1.1, 0.3)
   }
   k.box(0, 4.32, 0.74, 3.3, 0.56, 0.06, 0x7d211d, 19)
-  k.box(0, 4.63, 0.72, 3.4, 0.09, 0.16, 0xf2f6ff, 5)
+  k.box(0, 4.63, 0.72, 3.4, 0.09, 0.16, 0xffffff, 5)
   return { v: 3.1, w: 0.28, name: 4.32, nameW: 0.78, paper: 0x7d211d, ink: 0xffeccb }
 }
 

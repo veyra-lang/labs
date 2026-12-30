@@ -67,7 +67,7 @@ export function signs(n, W, list = bends(n.track)) {
 
 /** Tools in the frame of a board: u to the right, v up, w towards the driver. */
 function board(n, W, p, low) {
-  const at = (u, v, w = 0) => W.turn(p, u, v, w)
+  const at = (u, v, w = 0) => W.turn(p, u, v, -w)
   const main = n.batch('structure', p)
   return {
     n,
@@ -173,7 +173,7 @@ function snow(k, many, way) {
   for (const u of [-1, 1]) {
     k.rod([(u * wide) / 2, k.low - 0.2, 0], [(u * wide) / 2, 1.62, 0], 0.028, 0xf4f4f2, 16)
     k.rod([(u * wide) / 2, 1.3, 0], [(u * wide) / 2, 1.62, 0], 0.031, 0xd3302a, 16)
-    k.rod([(u * wide) / 2, k.low - 0.1, 0], [(u * wide) / 2, 0.22, 0], 0.2, 0xf2f6ff, 5, 0.05, 9)
+    k.rod([(u * wide) / 2, k.low - 0.1, 0], [(u * wide) / 2, 0.22, 0], 0.2, 0xffffff, 5, 0.05, 9)
   }
   // The cloth hangs in a shallow fold.
   const parts = 6
@@ -213,11 +213,11 @@ function fair(k, many, way) {
   const wide = 0.5 + many * 0.52
   for (const u of [-wide * 0.36, wide * 0.36]) {
     k.rod([u, k.low - 0.3, -0.05], [u, 1.4, -0.05], 0.055, 0x6b4a32, 11, 0.05, 8)
-    k.rod([u, 1.4, -0.05], [u, 1.48, -0.05], 0.075, 0xf2f6ff, 5, 0.03, 8)
+    k.rod([u, 1.4, -0.05], [u, 1.48, -0.05], 0.075, 0xffffff, 5, 0.03, 8)
   }
   for (let q = 0; q < 3; q++)
     k.box(0, 0.73 + q * 0.215, 0.03, wide, 0.205, 0.05, [0xa82a24, 0xb4302a, 0x9f2722][q], 19)
-  k.box(0, 1.3, 0.02, wide + 0.05, 0.1, 0.14, 0xf2f6ff, 5)
+  k.box(0, 1.3, 0.02, wide + 0.05, 0.1, 0.14, 0xffffff, 5)
   arrows(k, many, way, { v: 0.95, size: 0.3, gap: 0.5, thick: 0.075, w: 0.07, colour: 0xfff3dc })
   const glow = W.tone(0xffc46a, 2.6)
   for (let q = 0; q < many; q++)

@@ -281,7 +281,6 @@ const PERSON = `
 attribute vec4 place; attribute vec4 look; attribute vec3 coat; attribute vec3 legs; attribute vec3 hat; attribute vec3 extra; attribute vec3 skin;
 uniform float seconds; uniform vec4 who;
 varying vec3 vCloth;
-vec3 bodyNormal;
 mat2 spin(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
 vec3 person(inout vec3 n){
   vec3 p=position; float zone=floor(uv.x*8.+.5); float arm=uv.y;
@@ -353,6 +352,7 @@ function lambert(W, name, code, call, uniforms, own) {
     Object.assign(s.uniforms, uniforms, { ownLight: own })
     s.vertexShader =
       code +
+      '\n' +
       s.vertexShader
         .replace(
           '#include <beginnormal_vertex>',

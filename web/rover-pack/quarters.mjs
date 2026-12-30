@@ -9,7 +9,7 @@ import { words } from './startgate.mjs'
 
 const TAU = Math.PI * 2
 const mix = (a, b, t) => a + (b - a) * t
-const SNOW = 0xf2f6ff
+const SNOW = 0xffffff
 const IRON = 0x2c3238
 const WARM = 0xffb45c
 
@@ -41,10 +41,10 @@ export function quarters(T, W, n) {
   function sign(r, x, y, z, high, paper, side = r.side) {
     const wide = high * SHAPE
     const p = (a, b) => r.at(x + (a * wide) / 2, y + (b * high) / 2, z)
-    // Seen from the road the text runs with `along` on the right side of the
-    // road and against it on the left side.
+    // Seen from the road the text runs against the race on the right side of the
+    // road and with it on the left side.
     const s = side
-    boards.push({ at: [p(-s, -1), p(s, -1), p(s, 1), p(-s, 1)], line: name++ % 8, paper })
+    boards.push({ at: [p(s, -1), p(-s, -1), p(-s, 1), p(s, 1)], line: name++ % 8, paper })
     r.box(x, y, z + 0.035, wide + 0.08, high + 0.08, 0.05, IRON, 10, r.detail)
   }
   /** A window: glass or warm light, a frame and one bar. */
