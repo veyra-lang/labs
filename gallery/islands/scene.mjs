@@ -95,7 +95,41 @@ const voxelShader = `
     float grain=(d-.5)*.10;
     return base*(.86+.25*n+grain);
   }`
-function voxelMat() {
+// Glowing cracks for the Falling isles. A column map names the piece and the
+// island. Edges between two pieces of a hot island burn along the blocks.
+const cracks = `
+  uniform sampler2D seams;
+  uniform float heat[28];
+  uniform float molten;
+  uniform float pulse;
+  float seamAt(ivec2 cell, ivec2 way, vec4 me, float side) {
+    vec4 other = texelFetch(seams, clamp(cell + way, ivec2(0), ivec2(159)), 0);
+    return other.g > 0. && (other.r != me.r || other.g != me.g) ? side : 0.;
+  }
+  vec3 lava(vec3 point, vec3 face, inout vec3 base) {
+    vec3 at = point - face * .02;
+    ivec2 cell = clamp(ivec2(floor(at.xz)), ivec2(0), ivec2(159));
+    vec4 me = texelFetch(seams, cell, 0);
+    float fire = heat[int(me.g * 255. + .5)];
+    if (fire <= 0.) return vec3(0.);
+    vec2 f = fract(at.xz);
+    float edge = 0.;
+    if (abs(face.x) < .5) {
+      edge = max(edge, seamAt(cell, ivec2(1, 0), me, f.x));
+      edge = max(edge, seamAt(cell, ivec2(-1, 0), me, 1. - f.x));
+    }
+    if (abs(face.z) < .5) {
+      edge = max(edge, seamAt(cell, ivec2(0, 1), me, f.y));
+      edge = max(edge, seamAt(cell, ivec2(0, -1), me, 1. - f.y));
+    }
+    float grow = min(1., fire);
+    float burn = smoothstep(1. - .5 * grow, 1., edge);
+    float flick = .8 + .2 * sin(pulse * 8. + at.x * 1.7 + at.y * 2.3 + at.z);
+    base *= 1. - .3 * grow;
+    float deep = smoothstep(.5, -14., at.y - 34.) * step(abs(face.y), .5);
+    return vec3(1., .3, .045) * (burn * 2.6 + .05 + .16 * deep) * grow * flick;
+  }`
+function voxelMat(shared, loose = false) {
   // Feed the greedy mesh with one material ID and an occlusion value per
   // corner. Keep diffuse light, fog and shadow code shared with the engine.
   const palette = new Float32Array(
@@ -105,16 +139,18 @@ function voxelMat() {
     }),
   )
   return new R.Diffuse({
-    uniforms: { palette: { value: palette } },
+    uniforms: { palette: { value: palette }, ...shared },
     patch(shader) {
       shader.vertex = shader.vertex.replace(
         'void main(){',
         `
         in float blockId;
         in float ao;
+        ${loose ? 'in vec3 home; in vec3 face; out vec3 rockPoint; flat out vec3 rockFace;' : ''}
         out float obstruction;
         flat out int blockMaterial;
         void main(){
+        ${loose ? 'rockPoint = home; rockFace = face;' : ''}
         obstruction = ao;
         blockMaterial = int(blockId + .5);`,
       )
@@ -126,12 +162,21 @@ function voxelMat() {
         in float obstruction;
         flat in int blockMaterial;
         uniform vec3 palette[26];
-        ${voxelShader}`,
+        ${loose ? 'in vec3 rockPoint; flat in vec3 rockFace;' : ''}
+        ${voxelShader}
+        ${cracks}`,
         )
         .replace(
           '// surface',
           `
-        albedo = obstruction * voxelPaint(worldPoint, baseNormal, blockMaterial);
+        albedo = obstruction * voxelPaint(${loose ? 'rockPoint, rockFace' : 'worldPoint, baseNormal'}, blockMaterial);
+        ${
+          loose
+            ? `float vein = random3(floor(vec3(rockPoint.x * .5 + rockPoint.z * .5, rockPoint.y * 2., 3.)));
+        emission += vec3(1., .3, .05) * step(.9, vein) * (1. - abs(rockFace.y)) * smoothstep(-26., 34., worldPoint.y) * .55;
+        albedo *= .88;`
+            : 'if (molten > 0.) emission += lava(worldPoint, baseNormal, albedo);'
+        }
         if (blockMaterial == 24 || blockMaterial == 14) emission += vec3(1.,.39,.065);
         if (blockMaterial == 8) emission += vec3(.013,.18,.13);`,
         )
@@ -299,7 +344,7 @@ function atmosphere(scene) {
   }
   scene.add(clouds)
   cl.mesh(clouds, true, false)
-  under.mesh(scene, true, false)
+  const mist = under.mesh(scene, true, false)
   far.mesh(scene, true, false)
   const floor = new R.Mesh(R.plane(900, 900), new R.Diffuse({ color: 0xb8dbdf }))
   floor.rotation.x = -Math.PI / 2
@@ -322,7 +367,17 @@ function atmosphere(scene) {
   let last = -1,
     tx = -200,
     tz = -200
-  return (time, cycle, px, pz, force, renderer, shadows) => {
+  // The Falling isles move the cloud floor and light the sky for a moment.
+  const mood = {
+    flash: 0,
+    moon: 0,
+    haze: 0,
+    sea(y) {
+      mist.position.y = y
+      floor.position.y = y - 1
+    },
+  }
+  function tick(time, cycle, px, pz, force, renderer, shadows) {
     renderer.shadowMap.enabled = shadows !== 'off'
     const edgeSize = shadows === 'full' ? 2048 : 1024
     if (shadow.mapSize.x !== edgeSize) {
@@ -354,8 +409,16 @@ function atmosphere(scene) {
       renderer.shadowMap.needsUpdate = true
       last = cycle
     }
+    if (mood.haze || mood.moon || mood.flash) {
+      fog.color.lerp(c('#ff7a3d'), mood.haze * 0.34)
+      u.mist.value.copy(fog.color).convertLinearToSRGB()
+      skyFill.intensity += mood.moon * 0.95 + mood.flash * 2.6
+      sun.intensity += mood.moon * 0.55
+    }
     return light
   }
+  tick.mood = mood
+  return tick
 }
 
 function turbine(group, x, y, z, parts) {
@@ -535,7 +598,7 @@ function nature(scene, world) {
     scene.remove(group)
   }
 }
-function kite(scene, dx, dz, size, phase) {
+export function airship() {
   const group = new R.Group(),
     hull = new Boxes()
   const color = '#df6a36'
@@ -547,6 +610,10 @@ function kite(scene, dx, dz, size, phase) {
   hull.add(0, -3.6, 0.41, 2.7, 0.68, 5.2, '#754027').add(0, 0, 5.3, 9, 0.23, 1.71, '#b33e1e')
   for (const s of [-1, 1]) hull.add(s * 1.1, -2.62, 0.45, 0.15, 2.8, 0.14, '#422a1b')
   hull.mesh(group, true, false)
+  return group
+}
+function kite(scene, dx, dz, size, phase) {
+  const group = airship()
   scene.add(group)
   group.scale.setScalar(size)
   return t => {
@@ -619,7 +686,14 @@ export function buildScene(app) {
     kite(scene, 78, 61, 0.64, 4.0),
     kite(scene, 42, 39, 0.32, 1.5),
   ]
-  const mat = voxelMat(),
+  const shared = {
+    seams: { value: new R.Texture(new Uint8Array(160 * 160 * 4), 160, 160) },
+    heat: { value: new Float32Array(28) },
+    molten: { value: 0 },
+    pulse: { value: 0 },
+  }
+  shared.seams.value.minFilter = shared.seams.value.magFilter = 'nearest'
+  const mat = voxelMat(shared),
     meshes = new Map()
   const outline = new R.LineSegments(
     R.edges(R.box(1.013, 1.013, 1.013)),
@@ -631,6 +705,7 @@ export function buildScene(app) {
     flowers,
     flowerTime = -1,
     initial = true,
+    wild = true,
     quads = 0
   function redraw(force = false) {
     const pending = world.dirtyChunks()
@@ -654,9 +729,9 @@ export function buildScene(app) {
       revision = e.revision.value
       machines?.dispose()
       machines = props(scene, app, world)
-      if (pending.length) flowerTime = app.time + 0.15
+      if (pending.length && wild) flowerTime = app.time + 0.15
     }
-    if (force || initial) {
+    if (wild && (force || initial)) {
       flowers?.()
       flowers = nature(scene, world)
       initial = false
@@ -748,6 +823,16 @@ export function buildScene(app) {
     redraw,
     draw,
     roads,
+    shared,
+    looseStone: () => voxelMat(shared, true),
+    mood: weather.mood,
+    // The Falling isles plant their own grass, one bed for each island.
+    meadow(on) {
+      wild = on
+      flowers?.()
+      flowers = null
+      flowerTime = -1
+    },
     get quads() {
       return quads
     },

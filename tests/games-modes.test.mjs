@@ -3,7 +3,7 @@
 // and the same seed gives the same run.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compile, instantiate } from '../src/index.mjs'
+import { compile, instantiate, voxelWorld } from '../src/index.mjs'
 import { gallerySource } from '../tools/lib/gallery-source.mjs'
 import { dailySeed, firstDay } from '../gallery/passport.mjs'
 import { medalFor } from '../gallery/run.mjs'
@@ -17,6 +17,15 @@ import { dive, divers } from '../gallery/deep/diver.mjs'
 import { dailyMarks, dailyRoll, descentMarks } from '../gallery/deep/rolls.mjs'
 import { keep, keepers } from '../gallery/radio/keeper.mjs'
 import { dailyHours, dailyStorm, stormMarks } from '../gallery/radio/nights.mjs'
+import { flyers, flySkies } from '../gallery/islands/flyers.mjs'
+import {
+  dailyFrom,
+  dailyMarks as flightMarks,
+  dailySkies,
+  outfits,
+  skyMarks,
+  weathers,
+} from '../gallery/islands/skies.mjs'
 
 const programs = new Map()
 function open(id) {
@@ -434,4 +443,112 @@ test('Dead Air: an echo never crosses, an early boat may see a flare', () => {
     for (let k = 0; k < 24; k++) seen.add(a['news.what'][k])
   }
   assert.ok(seen.has(8) && get('souls') > 0)
+})
+
+test('Skyloam: a newcomer clears the first skies and every flight ends', () => {
+  const vm = open('islands')
+  const crew = {}
+  for (const [name, n] of [
+    ['newcomer', 7],
+    ['skilled', 5],
+  ])
+    crew[name] = Array.from({ length: n }, (_, i) => {
+      vm.e.skyStart(i * 7919 + 3, 1)
+      return flySkies(vm, flyers[name], { seed: i + 1, until: () => vm.get('skyNo') > 30 })
+    })
+  const skies = name => crew[name].map(r => r.cleared)
+  assert.ok(middle(skies('newcomer')) >= skyMarks[0], skies('newcomer').join())
+  assert.ok(middle(skies('newcomer')) < skyMarks[1], skies('newcomer').join())
+  assert.ok(middle(skies('skilled')) > middle(skies('newcomer')) + 2, skies('skilled').join())
+  for (const run of [...crew.newcomer, ...crew.skilled]) assert.ok(run.by === 1 || run.by === 2)
+})
+
+test('Skyloam: the daily flight is the same for everyone, and its marks rise', () => {
+  const { e, a, get } = open('islands')
+  const vm = { e, a, get }
+  const print = () =>
+    [
+      get('weather'),
+      get('quota'),
+      get('dockX'),
+      get('dockZ'),
+      ...a['isle.x'].slice(0, get('isles')),
+      ...a['gem.x'].slice(0, get('gems')),
+      ...a.piece.slice(12000, 13000),
+    ].join()
+  const seed = dailySeed('islands', firstDay)
+  e.skyStart(seed, dailyFrom)
+  const first = print()
+  // The way a flyer came to the next sky does not change it.
+  const nexts = ['newcomer', 'skilled'].map(name => {
+    e.skyStart(seed, dailyFrom)
+    e.dockOpen.value = 1
+    if (name === 'skilled')
+      flySkies(vm, flyers.skilled, { seed: 4, until: () => get('skyTick') > 900 })
+    e.dockOpen.value = 1
+    e.px.value = get('dockX')
+    e.pz.value = get('dockZ')
+    e.py.value = 36
+    for (let i = 0; i < 400 && get('skyPhase') === 0; i++) e.skyStep(0, 0, 0, 0)
+    assert.equal(get('skyPhase'), 1)
+    assert.ok(a.deal.every(k => outfits[k]))
+    e.takeOutfit(0)
+    return print()
+  })
+  assert.equal(nexts[0], nexts[1])
+  assert.notEqual(nexts[0], first)
+  e.skyStart(seed, dailyFrom)
+  assert.equal(print(), first)
+  const medals = Object.fromEntries(
+    ['newcomer', 'skilled'].map(name => [
+      name,
+      Array.from({ length: 7 }, (_, i) => {
+        e.skyStart(dailySeed('islands', firstDay + i), dailyFrom)
+        const run = flySkies(vm, flyers[name], {
+          seed: i + 5,
+          until: () => get('skyNo') >= dailyFrom + dailySkies,
+        })
+        return medalFor(run.points, flightMarks)
+      }),
+    ]),
+  )
+  assert.ok(middle(medals.newcomer) >= 1, medals.newcomer.join())
+  assert.ok(middle(medals.newcomer) < 3, medals.newcomer.join())
+  assert.ok(middle(medals.skilled) >= 2, medals.skilled.join())
+  assert.equal(weathers.length, 5)
+})
+
+test('Skyloam: planks hold as long as the island they start from', () => {
+  const vm = open('islands')
+  const { e, a, get } = vm,
+    land = voxelWorld(vm, 'Land')
+  e.skyStart(41, 1)
+  // Walk to an edge of the start island and lay planks into the air.
+  let laid = 0
+  for (let turn = 0; turn < 8 && laid <= 0; turn++) {
+    e.skyStart(41, 1)
+    e.yaw.value = (turn * Math.PI) / 4
+    for (let i = 0; i < 1400 && laid <= 0; i++) {
+      e.skyStep(0, 1, 0, 1)
+      if (i % 40 === 0 && get('onGround')) laid = e.layPlanks()
+    }
+  }
+  assert.ok(laid > 0)
+  const deck = () => {
+    let n = 0
+    for (let z = 0; z < 160; z++)
+      for (let x = 0; x < 160; x++) {
+        const y = land.top(x, z)
+        if (y >= 0 && land.get(x, y, z) === 9) n++
+      }
+    return n
+  }
+  assert.ok(deck() > 0)
+  while (a['isle.fate'][0] < 3 && get('skyPhase') === 0) {
+    e.grace.value = 9
+    e.py.value = 70
+    e.skyStep(0, 0, 0, 0)
+    e.rubbleCount.value = 0
+  }
+  assert.equal(deck(), 0)
 })

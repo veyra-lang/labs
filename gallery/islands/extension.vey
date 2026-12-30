@@ -1,0 +1,919 @@
+// FALLING ISLES
+// The sky breaks up. Islands crack, fall and leave only wind behind. Gather
+// glowing seeds, light the beacon and reach the ship before the last one goes.
+// Walking, gliding, bridges and the ground itself are the rules of the camp.
+const ISLES = 27
+const PIECES = 12
+const GEMS = 48
+const VENTS = 27
+const HOOPS = 12
+const TALES = 48
+const GEARS = 9
+const AIRBORNE = 0
+const PICKING = 1
+const ENDED = 2
+const CALM = 0
+const CROSSWIND = 1
+const RISING = 2
+const THUNDER = 3
+const NIGHT = 4
+
+// fate: 0 stands, 1 cracks, 2 falls, 3 gone. at is the tick of the first crack.
+field isle[ISLES] {
+    x: int, z: int, r: int, level: int, at: int, fate: int, pieces: int, down: int
+}
+field chunk[ISLES * PIECES] { x: int, z: int }
+// kind: 0 seed, 1 golden, 2 adrift in the air. here: 1 waits, 0 taken.
+field gem[GEMS] { x: real, y: real, z: real, isle: int, kind: int, here: int }
+field vent[VENTS] { x: real, y: real, z: real, top: real }
+field hoop[HOOPS] { x: real, y: real, z: real, turn: real, here: int }
+
+// what: 1 seed, 2 hoop, 3 crack, 4 piece fell, 5 island gone, 6 player fell,
+// 7 beacon lit, 8 sky cleared, 9 run over, 10 bolt coming, 11 bolt,
+// 12 every seed of the sky.
+field tale[TALES] { what: int, value: int, extra: int }
+
+// Which piece a column belongs to, plus one. Zero is open air.
+buffer piece: int[160 * 160]
+// Blocks of the pieces that fell since the page last looked.
+buffer rubble: int[32768]
+// Gear: 0 long sail, 1 swift cloth, 2 seed call, 3 spare kite, 4 deck crate,
+// 5 long song, 6 gold eye, 7 old roots, 8 second jump.
+buffer outfit: int[GEARS]
+buffer deal: int[3]
+
+rng gale = xorshift32(1)
+
+state skyNo = 0
+state skyPhase = 0
+state skySeed = 1
+state skyTick = 0
+state skyLast = 0
+state weather = 0
+state isles = 0
+state gems = 0
+state vents = 0
+state hoops = 0
+state tales = 0
+state rubbleCount = 0
+state quota = 0
+state gathered = 0
+state gatheredAll = 0
+state dockOpen = false
+state dockX = 0.0
+state dockZ = 0.0
+state points = 0
+state combo = 0
+state comboLeft = 0
+state comboBest = 0
+state kites = 3
+state hoopRow = 0
+state cloudTop = 6.0
+state puff = 0.0
+state leaped = false
+state pushX = 0.0
+state pushZ = 0.0
+state boltX = 0.0
+state boltY = 0.0
+state boltZ = 0.0
+state boltIn = -1
+state spotX = 0
+state spotY = 0
+state spotZ = 0
+state endedBy = 0
+state inVent = false
+state grace = 0
+
+fn gale100(n: int) -> int = (gale.next() >>> 1) % max(1, n)
+
+fn tell(what: int, value: int, extra: int) {
+    let k = tales % TALES
+    tale[k].what = what
+    tale[k].value = value
+    tale[k].extra = extra
+    tales += 1
+}
+
+pub fn comboRate() -> int = min(8, 1 + combo / 3)
+
+pub fn skyLeft() -> int = max(0, skyLast - skyTick)
+
+pub fn reach() -> real = 2.3 + 1.2 * real(outfit[2])
+
+// Night winds breathe. Every other sky keeps them steady.
+pub fn blowing(i: int) -> bool =
+    weather != NIGHT || (skyTick + i * 211) % 660 < 420
+
+fn roomFor(x: int, z: int, r: int) -> bool {
+    if x < r + 5 || z < r + 5 || x > 154 - r || z > 154 - r {
+        return false
+    }
+    for k in 0..isles {
+        let need = r + isle[k].r + 6
+        if sqr(x - isle[k].x) + sqr(z - isle[k].z) < need * need {
+            return false
+        }
+    }
+    return true
+}
+
+fn addIsle(x: int, z: int, r: int, h: int, biome: int, flat: bool) {
+    guard isles < ISLES else {
+        return
+    }
+    isle[isles].x = x
+    isle[isles].z = z
+    isle[isles].r = r
+    isle[isles].level = h
+    isle[isles].fate = 0
+    isle[isles].down = 0
+    isles += 1
+    island(x, z, r, h, biome, flat)
+}
+
+// Each column joins its island, and inside it the nearest of a few centres.
+// The outer pieces come first in the list, so the rim always goes first.
+fn cutPieces() {
+    for k in 0..isles {
+        let r = isle[k].r
+        let n = clamp(r * r / 20, 1, PIECES)
+        isle[k].pieces = n
+        for j in 0..n {
+            let wide = real(r) * (1.02 - .9 * real(j) / real(n))
+            let turn = real(j) * 2.399 + gale.real() * .8
+            chunk[k * PIECES + j].x = isle[k].x + int(round(wide * cos(turn)))
+            chunk[k * PIECES + j].z = isle[k].z + int(round(wide * sin(turn)))
+        }
+    }
+    for z in 0..160 {
+        for x in 0..160 {
+            piece[x + 160 * z] = 0
+            if Land.top(x, z) < 0 {
+                continue
+            }
+            var home = 0
+            var near = 1000000.0
+            for k in 0..isles {
+                let d = sqrt(real(sqr(x - isle[k].x) + sqr(z - isle[k].z))) -
+                    real(isle[k].r)
+                if d < near {
+                    near = d
+                    home = k
+                }
+            }
+            piece[x + 160 * z] = 1 + home * PIECES + nearPiece(home, x, z)
+        }
+    }
+}
+
+fn nearPiece(k: int, x: int, z: int) -> int {
+    var best = 0
+    var near = 1000000.0
+    let rough = Land.noise(real(x) * .31, real(z) * .31, worldSeed + 9) * 24.0
+    for j in 0..isle[k].pieces {
+        let c = k * PIECES + j
+        let d = real(sqr(x - chunk[c].x) + sqr(z - chunk[c].z)) +
+            rough * real((j * 5) % 7) * .3
+        if d < near {
+            near = d
+            best = j
+        }
+    }
+    return best
+}
+
+fn openGround(x: int, z: int) -> bool {
+    let y = Land.top(x, z)
+    if y < 1 || y > 70 {
+        return false
+    }
+    let id = Land[x, y, z]
+    if id != Land.meadow && id != Land.chalk && id != Land.sand {
+        return false
+    }
+    for j in -1..=1 {
+        for i in -1..=1 {
+            if abs(Land.top(x + i, z + j) - y) > 1 {
+                return false
+            }
+        }
+    }
+    return true
+}
+
+// Find clear ground on an island. The middle answers when nothing else does.
+fn findSpot(k: int, far: real) {
+    repeat 40 {
+        let turn = gale.real() * tau
+        let d = sqrt(gale.real()) * far * real(isle[k].r)
+        let x = isle[k].x + int(round(d * cos(turn)))
+        let z = isle[k].z + int(round(d * sin(turn)))
+        if bounds(x, z) && openGround(x, z) && !crowded(x, z) {
+            spotX = x
+            spotZ = z
+            spotY = Land.top(x, z)
+            return
+        }
+    }
+    spotX = isle[k].x
+    spotZ = isle[k].z
+    spotY = max(1, Land.top(spotX, spotZ))
+}
+
+fn crowded(x: int, z: int) -> bool {
+    for i in 0..gems {
+        if sqr(gem[i].x - real(x)) + sqr(gem[i].z - real(z)) < 20.0 {
+            return true
+        }
+    }
+    for i in 0..vents {
+        if sqr(vent[i].x - real(x)) + sqr(vent[i].z - real(z)) < 22.0 {
+            return true
+        }
+    }
+    return false
+}
+
+fn addGem(x: real, y: real, z: real, k: int, kind: int) {
+    guard gems < GEMS else {
+        return
+    }
+    gem[gems].x = x
+    gem[gems].y = y
+    gem[gems].z = z
+    gem[gems].isle = k
+    gem[gems].kind = kind
+    gem[gems].here = 1
+    gems += 1
+}
+
+fn addVent(x: int, y: int, z: int, top: int) {
+    guard vents < VENTS else {
+        return
+    }
+    vent[vents].x = real(x) + .5
+    vent[vents].y = real(y)
+    vent[vents].z = real(z) + .5
+    vent[vents].top = real(min(76, top))
+    vents += 1
+}
+
+fn addHoop(x: real, y: real, z: real, turn: real) {
+    guard hoops < HOOPS else {
+        return
+    }
+    hoop[hoops].x = x
+    hoop[hoops].y = y
+    hoop[hoops].z = z
+    hoop[hoops].turn = turn
+    hoop[hoops].here = 1
+    hoops += 1
+}
+
+// The start and the dock lie on opposite sides. The rest is thrown between.
+fn raise() {
+    for i in 0..Land.cells.len {
+        Land.cells[i] = 0
+    }
+    Land.rebuild()
+    for i in 0..plate.len {
+        plate[i] = 0
+    }
+    pockets = 0
+    isles = 0
+    let flip = gale100(4)
+    let a = 24 + gale100(5)
+    let b = 34 + gale100(92)
+    let c = 135 - gale100(5)
+    let d = clamp(160 - b + gale100(40) - 20, 30, 130)
+    if flip < 2 {
+        addIsle(flip == 0 ? a : c, b, 15, FLOOR, 0, true)
+        addIsle(flip == 0 ? c : a, d, 14, FLOOR, 1, true)
+    } else {
+        addIsle(b, flip == 2 ? a : c, 15, FLOOR, 0, true)
+        addIsle(d, flip == 2 ? c : a, 14, FLOOR, 2, true)
+    }
+    for i in 0..7 {
+        let r = 12 - i / 2 - gale100(2)
+        repeat 60 {
+            let x = 16 + gale100(128)
+            let z = 16 + gale100(128)
+            if roomFor(x, z, r) {
+                addIsle(x, z, r, 30 + gale100(18), gale100(3), false)
+                break
+            }
+        }
+    }
+    for i in 0..18 {
+        let r = 3 + i % 3
+        repeat 30 {
+            let x = 8 + gale100(144)
+            let z = 8 + gale100(144)
+            if roomFor(x, z, r) {
+                addIsle(x, z, r, 27 + gale100(24), gale100(3), false)
+                break
+            }
+        }
+    }
+}
+
+fn furnish() {
+    // House and tree stand behind the flyer. The way to the ship stays open.
+    let sx = isle[0].x
+    let sz = isle[0].z
+    let way = atan2(real(isle[1].x - sx), -real(isle[1].z - sz))
+    let backX = -sin(way)
+    let backZ = cos(way)
+    cottage(sx + int(round(8.0 * backX - 5.0 * backZ)), 35,
+        sz + int(round(8.0 * backZ + 5.0 * backX)), Land.roof)
+    tree(sx + int(round(7.0 * backX + 7.0 * backZ)), 35,
+        sz + int(round(7.0 * backZ - 7.0 * backX)), 5, 2)
+    station(0, isle[1].x, isle[1].z)
+    dockX = real(isle[1].x) + 4.5
+    dockZ = real(isle[1].z) + .5
+    for k in 2..isles {
+        if isle[k].r > 9 && gale100(5) < 3 {
+            cottage(isle[k].x, isle[k].level + 1, isle[k].z,
+                gale100(2) == 0 ? Land.roof : Land.blueTile)
+        }
+    }
+    reindex()
+}
+
+// The storm crosses from the start to the dock. A little chance keeps the
+// order from being the same line every time.
+fn setClock() {
+    let first = 120 * (15 + 2 * outfit[7])
+    skyLast = 120 * (skyNo < 3 ? 122 - 11 * skyNo : max(56, 93 - skyNo))
+    isle[0].at = first
+    isle[1].at = skyLast
+    let dx = real(isle[1].x - isle[0].x)
+    let dz = real(isle[1].z - isle[0].z)
+    let whole = dx * dx + dz * dz
+    for k in 2..isles {
+        let u = real(isle[k].x - isle[0].x) * dx
+        let v = real(isle[k].z - isle[0].z) * dz
+        let way = clamp((u + v) / whole + .34 * (gale.real() - .5), .04, .96)
+        isle[k].at = first + int(way * real(skyLast - first - 840))
+    }
+}
+
+fn scatter() {
+    gems = 0
+    vents = 0
+    hoops = 0
+    addVent(isle[0].x + 7, 35, isle[0].z + 2, 66)
+    addVent(isle[1].x - 9, 35, isle[1].z - 2, 66)
+    for k in 2..isles {
+        findSpot(k, isle[k].r > 6 ? .7 : .3)
+        addVent(spotX, spotY, spotZ, isle[k].level + 30)
+    }
+    // The first three seeds lie in plain sight.
+    for i in 0..3 {
+        findSpot(0, .72)
+        addGem(real(spotX) + .5, real(spotY) + 2.0, real(spotZ) + .5, 0, 0)
+    }
+    for i in 0..2 {
+        findSpot(1, .72)
+        addGem(real(spotX) + .5, real(spotY) + 2.0, real(spotZ) + .5, 1, 0)
+    }
+    for k in 2..isles {
+        let n = isle[k].r > 9 ? 3 : isle[k].r > 6 ? 2 : gale100(5) < 3 ? 1 : 0
+        for i in 0..n {
+            findSpot(k, .74)
+            addGem(real(spotX) + .5, real(spotY) + 2.0, real(spotZ) + .5, k,
+                isle[k].r < 6 ? 1 : 0)
+        }
+    }
+    // Hoops hang between near neighbours, each with a seed behind it.
+    for k in 0..isles {
+        var next = -1
+        var near = 70.0
+        for j in 0..isles {
+            if j == k || isle[k].r < 7 || isle[j].r < 7 {
+                continue
+            }
+            let d = sqrt(real(sqr(isle[j].x - isle[k].x) + sqr(isle[j].z - isle[k].z)))
+            if d < near && (k < j || gale100(3) == 0) {
+                near = d
+                next = j
+            }
+        }
+        if next < 0 {
+            continue
+        }
+        let x = .5 * real(isle[k].x + isle[next].x)
+        let z = .5 * real(isle[k].z + isle[next].z)
+        let y = real(max(isle[k].level, isle[next].level)) + 9.0 + 5.0 * gale.real()
+        let dx = real(isle[next].x - isle[k].x) / near
+        let dz = real(isle[next].z - isle[k].z) / near
+        addHoop(x, y, z, atan2(dx, -dz))
+        if gems < GEMS - 8 {
+            addGem(x + dx * 6.0, y - .8, z + dz * 6.0, -1, 2)
+        }
+    }
+}
+
+fn openSky() {
+    let key = max(1, (skySeed ^ (skyNo * 7368787)) & 1073741823)
+    worldSeed = key
+    salt.seed(key)
+    gale.seed(max(1, (key ^ 48271) & 1073741823))
+    let turn = gale100(4)
+    let past = weather
+    weather = skyNo == 1 ? CALM : skyNo <= 5 ? skyNo - 1 : 1 + turn
+    if skyNo > 5 && weather == past {
+        weather = 1 + (turn + 1) % 4
+    }
+    raise()
+    furnish()
+    setClock()
+    cutPieces()
+    scatter()
+    // Two gentle skies, then one seed more in each.
+    quota = skyNo < 3 ? 4 + 2 * skyNo : min(8 + skyNo, 26)
+    gathered = 0
+    dockOpen = false
+    combo = 0
+    comboLeft = 0
+    hoopRow = 0
+    skyTick = 0
+    boltIn = -1
+    puff = 0.0
+    rubbleCount = 0
+    cloudTop = 6.0
+    let blow = gale.real() * tau
+    pushX = weather == CROSSWIND ? 3.0 * cos(blow) : 0.0
+    pushZ = weather == CROSSWIND ? 3.0 * sin(blow) : 0.0
+    daylight = match weather {
+        1 => .30, 2 => .06, 3 => .455, 4 => .80, _ => .12
+    }
+    home()
+    px = real(isle[0].x) + .5
+    pz = real(isle[0].z) + .5
+    py = 35.01
+    yaw = atan2(real(isle[1].x - isle[0].x), -real(isle[1].z - isle[0].z))
+    pitch = -.12
+    leaped = false
+    grace = 0
+    skyPhase = AIRBORNE
+    notice = 0
+}
+
+pub fn skyStart(seedNo: int, number: int) -> bool {
+    guard seedNo > 0 && number > 0 else {
+        return false
+    }
+    init(1, false)
+    glider = true
+    skySeed = seedNo
+    skyNo = number
+    weather = 0
+    points = 0
+    comboBest = 0
+    gatheredAll = 0
+    kites = 3
+    tales = 0
+    endedBy = 0
+    for i in 0..GEARS {
+        outfit[i] = 0
+    }
+    openSky()
+    return true
+}
+
+pub fn skyStop() {
+    skyNo = 0
+    skyPhase = ENDED
+}
+
+fn award(worth: int) {
+    combo += 1
+    comboBest = max(comboBest, combo)
+    comboLeft = 120 * (9 + 3 * outfit[5])
+    points += worth * comboRate()
+}
+
+pub fn gemWorth(kind: int) -> int =
+    kind == 1 ? 30 + 20 * outfit[6] : kind == 2 ? 15 : 10
+
+fn gather() {
+    let far = reach()
+    for i in 0..gems {
+        if gem[i].here == 0 {
+            continue
+        }
+        let d = sqr(px - gem[i].x) + sqr(py + .9 - gem[i].y) + sqr(pz - gem[i].z)
+        if d > far * far {
+            continue
+        }
+        gem[i].here = 0
+        gathered += 1
+        gatheredAll += 1
+        let before = points
+        award(gemWorth(gem[i].kind))
+        tell(1, points - before, i)
+        if gathered == gems {
+            points += 200
+            tell(12, 200, gems)
+        }
+        if gathered >= quota && !dockOpen {
+            lightBeacon()
+        }
+    }
+    for i in 0..hoops {
+        if hoop[i].here == 0 {
+            continue
+        }
+        let d = sqr(px - hoop[i].x) + sqr(py + .9 - hoop[i].y) + sqr(pz - hoop[i].z)
+        if d < 10.5 && !onGround {
+            hoop[i].here = 0
+            hoopRow += 1
+            wind = min(1.0, wind + .5)
+            puff = 1.6
+            let before = points
+            award(5)
+            tell(2, points - before, hoopRow)
+        }
+    }
+}
+
+// One conduit closes the gap, and the beam calls the ship.
+fn lightBeacon() {
+    dockOpen = true
+    if isle[1].fate < 3 {
+        change(isle[1].x, 35, isle[1].z, Land.cable)
+        network()
+    }
+    tell(7, gathered, 0)
+}
+
+fn dropPiece(k: int, j: int) {
+    let id = 1 + k * PIECES + j
+    let r = isle[k].r + 7
+    let first = rubbleCount > 24000 ? 0 : rubbleCount
+    var n = first
+    var wired = false
+    for z in max(0, isle[k].z - r)..min(160, isle[k].z + r + 1) {
+        for x in max(0, isle[k].x - r)..min(160, isle[k].x + r + 1) {
+            if piece[x + 160 * z] != id {
+                continue
+            }
+            for y in 0..=max(0, Land.top(x, z)) {
+                let block = Land[x, y, z]
+                if block == 0 {
+                    continue
+                }
+                if device(block) {
+                    forgetDevice(Land.index(x, y, z))
+                    wired = true
+                }
+                if n < rubble.len {
+                    rubble[n] = x | (y << 8) | (z << 16) | (block << 24)
+                    n += 1
+                }
+                Land[x, y, z] = Land.air
+            }
+            piece[x + 160 * z] = 0
+        }
+    }
+    rubbleCount = n
+    if wired {
+        network()
+    }
+    // A seed on falling ground floats free.
+    for i in 0..gems {
+        if gem[i].here == 1 && gem[i].isle == k &&
+            Land.top(int(gem[i].x), int(gem[i].z)) < 0 {
+            gem[i].isle = -1
+            gem[i].kind = max(gem[i].kind, gem[i].kind == 1 ? 1 : 2)
+            gem[i].y += 5.0
+        }
+    }
+    tell(4, first, n - first)
+}
+
+pub fn crackTicks() -> int = 120 * (6 + 2 * outfit[7])
+
+// 0 to 1 while the cracks open, then 1 to 2 while the pieces go.
+pub fn heat(k: int) -> real {
+    guard k >= 0 && k < isles && isle[k].fate > 0 && isle[k].fate < 3 else {
+        return 0.0
+    }
+    let age = skyTick - isle[k].at
+    return isle[k].fate == 1 ? real(age) / real(crackTicks())
+    : 1.0 + real(isle[k].down) / real(isle[k].pieces)
+}
+
+fn breakUp() {
+    for k in 0..isles {
+        if isle[k].fate == 3 || skyTick < isle[k].at {
+            continue
+        }
+        if isle[k].fate == 0 {
+            isle[k].fate = 1
+            tell(3, k, 0)
+        }
+        let age = skyTick - isle[k].at - crackTicks()
+        if age < 0 {
+            continue
+        }
+        isle[k].fate = 2
+        if age >= isle[k].down * 66 {
+            dropPiece(k, isle[k].down)
+            isle[k].down += 1
+            if isle[k].down == isle[k].pieces {
+                isle[k].fate = 3
+                tell(5, k, 0)
+            }
+        }
+    }
+}
+
+fn blow(dt: real) {
+    inVent = false
+    for i in 0..vents {
+        if sqr(px - vent[i].x) + sqr(pz - vent[i].z) > 9.0 || py > vent[i].top ||
+            py < vent[i].y - 3.0 && Land.top(int(vent[i].x), int(vent[i].z)) >= 0 ||
+            !blowing(i) || !held {
+            continue
+        }
+        inVent = true
+        vy = min(max(vy, -6.0) + 88.0 * dt, 12.5)
+        wind = min(1.0, wind + 1.5 * dt)
+        onGround = false
+    }
+    if onGround {
+        wind = min(1.0, wind + .8 * dt)
+        puff = 0.0
+        return
+    }
+    if sail && wind > .02 {
+        // A longer sail gives back part of what the air took.
+        wind = min(1.0, wind + .17 * dt * (1.0 - 1.0 / (1.0 + .4 * real(outfit[0]))))
+    }
+    puff = max(0.0, puff - dt)
+    let extra = sail ? .2 * real(outfit[1]) + (puff > 0.0 ? .7 : 0.0) : 0.0
+    walk((vx * extra + pushX) * dt, 0.0, false)
+    walk(0.0, (vz * extra + pushZ) * dt, false)
+}
+
+// Hands find the edge: a flyer just under the rim pulls up onto it.
+fn climbRim(forward: real) {
+    if onGround || forward <= 0.0 || vy > 6.0 {
+        return
+    }
+    let x = px + sin(yaw) * .62
+    let z = pz - cos(yaw) * .62
+    if blocked(x, py, z) && !blocked(x, py + 2.7, z) && !blocked(px, py + 2.7, pz) {
+        vy = 10.6
+        sail = false
+    }
+}
+
+fn storm() {
+    if weather == RISING {
+        cloudTop = 6.0 + 23.0 * sat(real(skyTick) / real(skyLast))
+    }
+    if weather != THUNDER {
+        return
+    }
+    if boltIn < 0 && skyTick > 1200 && (skyTick + skyNo * 71) % 520 == 0 {
+        let x = clamp(px + vx * 1.1, 1.0, 158.0)
+        let z = clamp(pz + vz * 1.1, 1.0, 158.0)
+        let h = Land.top(int(x), int(z))
+        boltX = x
+        boltZ = z
+        boltY = h < 0 ? cloudTop : real(h) + 1.0
+        boltIn = 168
+        tell(10, 0, 0)
+    }
+    if boltIn >= 0 {
+        boltIn -= 1
+        if boltIn == 0 {
+            let hit = sqr(px - boltX) + sqr(pz - boltZ) < 12.0 && py < boltY + 12.0
+            if hit {
+                vy = 15.0
+                onGround = false
+                wind = 0.0
+                combo = 0
+            }
+            tell(11, hit ? 1 : 0, 0)
+            boltIn = -1
+        }
+    }
+}
+
+// The wind sets a fallen flyer above ground that will hold for a while.
+fn catchFall() {
+    kites -= 1
+    combo = 0
+    hoopRow = 0
+    tell(6, kites, 0)
+    if kites <= 0 {
+        finishRun(1)
+        return
+    }
+    var best = 1
+    var near = 1000000.0
+    for k in 0..isles {
+        if isle[k].fate > 0 || isle[k].at - skyTick < 700 {
+            continue
+        }
+        let d = real(sqr(isle[k].x - int(px)) + sqr(isle[k].z - int(pz))) -
+            40.0 * real(isle[k].r)
+        if d < near {
+            near = d
+            best = k
+        }
+    }
+    px = real(isle[best].x) + .5
+    pz = real(isle[best].z) + .5
+    py = min(78.0, real(max(isle[best].level,
+                Land.top(isle[best].x, isle[best].z))) + 15.0)
+    vx = 0.0
+    vy = 0.0
+    vz = 0.0
+    wind = 1.0
+    grace = 150
+}
+
+fn finishRun(why: int) {
+    guard skyPhase == AIRBORNE else {
+        return
+    }
+    skyPhase = ENDED
+    endedBy = why
+    tell(9, points, why)
+}
+
+fn dealGear() {
+    gale.seed(max(1, (skySeed ^ (skyNo * 1299709 + 77)) & 1073741823))
+    for i in 0..3 {
+        var k = gale100(GEARS)
+        repeat GEARS * 2 {
+            if (i > 0 && deal[0] == k) || (i > 1 && deal[1] == k) ||
+                outfit[k] >= (k == 8 ? 1 : 2) && k != 3 || k == 3 && kites > 4 {
+                k = (k + 1) % GEARS
+            }
+        }
+        deal[i] = k
+    }
+}
+
+pub fn takeOutfit(i: int) -> bool {
+    guard skyPhase == PICKING && i >= 0 && i < 3 else {
+        return false
+    }
+    let k = deal[i]
+    outfit[k] += 1
+    if k == 3 {
+        kites += 1
+    }
+    skyNo += 1
+    openSky()
+    bag[Land.deck] = 14 + 14 * outfit[4]
+    return true
+}
+
+fn board() {
+    if !dockOpen || isle[1].fate == 3 ||
+        sqr(px - dockX) + sqr(pz - dockZ) > 12.0 || py < 34.0 {
+        return
+    }
+    let bonus = 50 + 2 * (skyLeft() / 120) + 5 * max(0, gathered - quota)
+    points += bonus
+    skyPhase = PICKING
+    dealGear()
+    tell(8, bonus, skyNo)
+}
+
+// One tick of 1/120 second.
+pub fn skyStep(strafe: real, forward: real, jump: bool, safe: bool) -> bool {
+    guard skyPhase == AIRBORNE && skyNo > 0 else {
+        return false
+    }
+    skyTick += 1
+    let pressed = jump && !held
+    let aloft = !onGround && coyote <= 0.0
+    let still = daylight
+    move(strafe, forward, jump, true, safe)
+    daylight = still
+    notice = 0
+    if onGround {
+        leaped = false
+        hoopRow = 0
+    } else if pressed && aloft && outfit[8] > 0 && !leaped && !inVent {
+        leaped = true
+        vy = 9.5
+    }
+    blow(STEP)
+    climbRim(forward)
+    if grace > 0 {
+        grace -= 1
+        vy = max(vy, -3.0)
+    }
+    breakUp()
+    storm()
+    gather()
+    if comboLeft > 0 {
+        comboLeft -= 1
+        if comboLeft == 0 {
+            combo = 0
+        }
+    }
+    if py < cloudTop {
+        catchFall()
+    }
+    if skyPhase == AIRBORNE && isle[1].fate == 3 {
+        finishRun(2)
+    }
+    if skyPhase == AIRBORNE {
+        board()
+    }
+    return true
+}
+
+// Lay planks from the edge. They hold as long as the island they start from.
+pub fn layPlanks() -> int {
+    guard skyPhase == AIRBORNE else {
+        return -1
+    }
+    let x = clamp(int(floor(px)), 0, 159)
+    let z = clamp(int(floor(pz)), 0, 159)
+    let from = piece[x + 160 * z]
+    let n = bridge()
+    if n <= 0 || from == 0 {
+        return n
+    }
+    for i in -8..=8 {
+        for j in 0..2 {
+            let u = clamp(j == 0 ? x + i : x, 0, 159)
+            let v = clamp(j == 0 ? z : z + i, 0, 159)
+            if piece[u + 160 * v] == 0 && Land.top(u, v) >= 0 {
+                piece[u + 160 * v] = from
+            }
+        }
+    }
+    return n
+}
+
+test "every block column of a new sky belongs to one island" {
+    skyStart(77, 4)
+    assert isles > 12 && gems > quota
+    for z in 0..160 {
+        for x in 0..160 {
+            assert (Land.top(x, z) >= 0) == (piece[x + 160 * z] > 0)
+            assert piece[x + 160 * z] <= isles * PIECES
+        }
+    }
+}
+
+test "an island cracks, then falls piece by piece and leaves nothing" {
+    skyStart(77, 1)
+    // Hang far from the ground, so that only the clock moves the sky.
+    repeat isle[0].at + 1 {
+        grace = 9
+        vy = 0.0
+        py = 70.0
+        skyStep(0.0, 0.0, false, false)
+        rubbleCount = 0
+    }
+    assert isle[0].fate == 1 && heat(0) < .1
+    let blocks = rubbleCount
+    repeat crackTicks() + 66 * isle[0].pieces {
+        grace = 9
+        py = 70.0
+        skyStep(0.0, 0.0, false, false)
+        rubbleCount = 0
+    }
+    assert blocks == 0 && isle[0].fate == 3 && heat(0) == 0.0
+    for i in 0..piece.len {
+        assert piece[i] == 0 || (piece[i] - 1) / PIECES != 0
+    }
+}
+
+test "the ship leaves only with the light of enough seeds" {
+    skyStart(5, 1)
+    px = dockX
+    pz = dockZ
+    py = 35.01
+    skyStep(0.0, 0.0, false, false)
+    assert skyPhase == AIRBORNE
+    dockOpen = true
+    skyStep(0.0, 0.0, false, false)
+    assert skyPhase == PICKING && points >= 50
+    assert deal[0] != deal[1] && deal[1] != deal[2] && deal[0] != deal[2]
+    assert takeOutfit(1)
+    assert skyNo == 2 && skyPhase == AIRBORNE && !dockOpen && weather == CROSSWIND
+}
+
+test "three falls end the flight" {
+    skyStart(5, 1)
+    for left in 0..3 {
+        assert kites == 3 - left && skyPhase == AIRBORNE
+        py = cloudTop - 1.0
+        skyStep(0.0, 0.0, false, false)
+    }
+    assert kites == 0 && skyPhase == ENDED && endedBy == 1
+}

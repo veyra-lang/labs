@@ -51,6 +51,8 @@ export const games = {
     tone: '#9fdc8a',
     line: 'Bend the wind and ride it.',
     glyph: 'M4 11h16l-3 6-5 4-5-4ZM8 11V7l4-3 4 3v4M12 11V8',
+    daily: 'Daily sky',
+    rush: 'Falling isles',
   },
   play: {
     name: 'Skyline Rush',
@@ -244,6 +246,8 @@ export const tasks = [
   moment('arcade', 'sixwaves', 'Clear wave 6 After dark', { to: '?rush=1' }),
   moment('powder', 'fullround', 'Reach every box on a leg of Night mail', { to: '?rush=1' }),
   moment('powder', 'airmail', 'Throw five letters from the air in one night', { to: '?rush=1' }),
+  moment('islands', 'fullsky', 'Gather every seed of one falling sky', { to: '?rush=1' }),
+  moment('islands', 'fourhoops', 'Fly through four hoops without landing', { to: '?rush=1' }),
   moment('runes', 'sixwaves', 'Hold six waves of the Spirit night', { to: '?rush=1' }),
   moment('runes', 'king', 'Send the Drowned King home', { to: '?rush=1' }),
   moment('runes', 'pair', 'Win two duels', { event: 'won', times: 2 }),
