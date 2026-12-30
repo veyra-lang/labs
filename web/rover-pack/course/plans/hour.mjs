@@ -348,7 +348,7 @@ hour[3] = {
   ],
   items: [
     ['steps', '1>+4', 16, { count: 18, lane: 1.4, side: 1 }],
-    ['steps', '1>+31', 14, { count: 11, lane: 1.4, side: -1 }],
+    ['steps', '1>+31', 14, { count: 11, lane: 1.4, side: 1 }],
     ['halfpipe', '3>+3', 78, { height: 1.2 }],
     ['camber', '9<', 14, { slope: 0.12, side: 1 }],
     ['rhythm', 22, 18, { count: 4, height: 0.45 }],

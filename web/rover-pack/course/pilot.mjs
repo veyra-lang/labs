@@ -383,6 +383,13 @@ export function pilots(track, race, options = {}) {
   }
 
   drive.plan = i => planned(i).ways
+  /** The speed of its plan some metres ahead of a rover, for the turbo. */
+  drive.pace = (i, metres) => {
+    const [w] = ways
+    return planned(i).ways[0][
+      Math.floor(around(body.s[i] + metres, track.length) / w.step) % w.count
+    ]
+  }
   return drive
 
   function drive(i) {
@@ -644,9 +651,10 @@ export function pilots(track, race, options = {}) {
     )
     // In a slide the wheels have to come back towards the way the rover goes, or it lasts
     // until the wall.
-    if (speed > 3 && steer * drift < 0) {
-      const slip = Math.abs(atan2(drift, speed))
-      steer *= 1 - FEEL.catch * clamp((slip - 0.15) / 0.25)
+    const slip = speed > 3 ? Math.abs(atan2(drift, speed)) : 0
+    if (slip > 0.15) {
+      const back = clamp(1.5 * atan2(drift, speed) - 0.25 * body.yawRate[i], -1, 1)
+      steer = mix(steer, back, FEEL.catch * clamp((slip - 0.15) / 0.25))
     }
     // Who was turned round by a knock turns back slowly, not in a wide circle.
     const lost = clamp((Math.max(Math.abs(aim), Math.abs(tilt) - 0.4) - 0.4) / 0.6)
@@ -674,7 +682,12 @@ export function pilots(track, race, options = {}) {
       const clear = Math.abs(tilt) < 0.7 && Math.abs(wrap(s - memo(i, 2))) > 0.7
       memo(i, 0, clear ? 0 : memo(i, 0) - 1)
       const back = Math.abs(tilt) > 1.05 ? Math.sign(tilt) : -steer
-      return { steer: soft ? 0 : back, throttle: 0, brake: 1, recover: false }
+      return {
+        steer: soft && speed > -0.4 ? back * 0.4 : back,
+        throttle: 0,
+        brake: 1,
+        recover: false,
+      }
     }
     // Turned round: on the spot. With the nose at a wall, back off first; after that try it
     // forwards again, because something may stand behind as well.
@@ -693,6 +706,7 @@ export function pilots(track, race, options = {}) {
     // A tap on the brake with the wheels turned starts a slide: brake softly there.
     const turned = Math.max(Math.abs(steer), Math.abs(body.steer?.[i] ?? 0))
     if (speed > 4.4 && turned > 0.25 && !(body.brake?.[i] > 0.25)) brake = Math.min(brake, 0.24)
+    if (slip > 0.3) brake = 0 // it would only make the slide longer
     return {
       steer,
       throttle: over > 0.1 || speed > pace ? 0 : clamp(0.35 + (limit - speed) * 1.6),
