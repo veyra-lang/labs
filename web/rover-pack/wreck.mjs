@@ -548,6 +548,11 @@ export function wreck(race, track, options = {}) {
       return version
     },
     touched: () => version++,
+    /** For tests and pictures: one mark or one blow. */
+    test: {
+      mark: (i, tick, ...a) => mark(i, ...a),
+      blow: (i, tick, ...a) => blow(i, tick, ...a, 'wall'),
+    },
     /** Things hit since the last call: [thing, rover, speed, x, z]. */
     struck: () => (struck.length ? struck.splice(0) : struck),
     /** Blows and lost parts since the last call. */
