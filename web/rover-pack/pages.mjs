@@ -122,6 +122,8 @@ export function pages(host, pack) {
       ? `<li class="slot ${k === me ? 'mine' : ''} ${r.away ? 'away' : ''}" ${paint(r.skin)}><i class="stand" data-look='${esc(JSON.stringify(r.loadout ?? { skin: r.skin, kind: r.kind }))}'></i><b>${esc(r.name)}</b><small>${r.bot ? 'Bot' : [r.level ? 'Level ' + r.level : '', r.away ? 'Away' : r.host ? 'Host' : r.ready ? 'Ready' : ''].filter(Boolean).join(' · ')}</small></li>`
       : `<li class="slot free"><b>${k + 1}</b></li>`
 
+  /** From the garage: empty when nothing is broken. */
+  const repair = () => pack.garage?.repairButton?.('tab') ?? ''
   const levelLine = settled => {
     if (!settled) return ''
     const { before, after, gained } = settled
@@ -324,7 +326,7 @@ export function pages(host, pack) {
         <div class="gains">${levelLine(settled)}${reward?.credits ? `<span class="prize">+${reward.credits} CR</span>` : ''}</div>
         ${entry?.pay && p.days.streak > 1 ? `<p class="rank-line">${p.days.streak} days in a row <b>+${entry.pay} CR</b></p>` : ''}
         ${fresh(settled?.stickers)}</div>
-        ${foot(button('leave', course.day ? 'Challenge' : 'Circuit') + button('replay', 'Replay') + (race.link ? button('share', 'Send lap') : ''), main('restart', icon('rematch') + 'Again', '').replace(icon('arrow'), host.settings().touch ? '' : '<kbd>R</kbd>'))}`
+        ${foot(button('leave', course.day ? 'Challenge' : 'Circuit') + button('replay', 'Replay') + (race.link ? button('share', 'Send lap') : '') + repair(), main('restart', icon('rematch') + 'Again', '').replace(icon('arrow'), host.settings().touch ? '' : '<kbd>R</kbd>'))}`
     },
 
     /** The end of a race with others. */
@@ -345,7 +347,7 @@ export function pages(host, pack) {
         <p id="rating" class="rank-line">${rating ? page.rating(rating) : ''}</p>
         <div class="gains">${run ? levelLine(settled) : ''}${reward?.credits ? `<span class="prize">+${reward.credits} CR</span>` : ''}</div>
         ${fresh(settled?.stickers)}</div>
-        ${foot(button('leave', 'Leave') + button('replay', 'Replay') + (first && results.filter(r => r.finished).length > 1 ? button('photo-finish', 'Photo finish') : '') + (reactions ? page.reactions() : ''), race.watch ? '' : main(race.net ? 'rematch' : 'next-race', 'Next race'))}`
+        ${foot(button('leave', 'Leave') + button('replay', 'Replay') + (first && results.filter(r => r.finished).length > 1 ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch ? '' : main(race.net ? 'rematch' : 'next-race', 'Next race'))}`
     },
     rating: ({ before, after }) =>
       `Rating <b>${after}</b> <em class="${after < before ? 'behind' : 'ahead'}">${after < before ? '−' : '+'}${Math.abs(after - before)}</em>`,
