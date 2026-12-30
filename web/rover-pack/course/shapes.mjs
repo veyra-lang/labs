@@ -198,7 +198,7 @@ const shapes = {
   },
 
   ford(e) {
-    const shore = Math.min(2.4, e.length * 0.3)
+    const shore = Math.min(4, e.length * 0.36)
     const f = (q, d, w, o) => {
       const deep = smooth(Math.min(q, e.length - q) / shore)
       const dry = e.bridge ? strip(d, e.d, e.bridge) : 0
@@ -596,7 +596,7 @@ const shapes = {
   },
 
   tide(e) {
-    const shore = Math.min(3, e.length * 0.3)
+    const shore = Math.min(6, e.length * 0.36)
     const level = t => -e.depth * (0.5 - 0.62 * sin(TAU * (t / e.period + e.phase)))
     return {
       f(q, d, w, o) {
