@@ -124,25 +124,25 @@ export function fitOf(m) {
 }
 
 // ---- a fixed noise in three directions ----
-const hash = (x, y, z) => {
-  let t = Math.imul(x * 374761393 + y * 668265263 + z * 1440662683, 1274126177)
-  t = Math.imul(t ^ (t >>> 15), 2246822519)
-  return ((t ^ (t >>> 13)) >>> 0) / 4294967296
+const ROLL = new Float64Array(4096)
+for (let i = 0, a = 7; i < 4096; i++) {
+  a = Math.imul(a ^ (a >>> 15), 2246822519) + 40503
+  ROLL[i] = ((a ^ (a >>> 13)) >>> 0) / 4294967296 - 0.5
 }
+/** Straight between the points of the grid: that gives folds with sharp edges. */
 function noise(x, y, z) {
   const i = Math.floor(x)
   const j = Math.floor(y)
   const k = Math.floor(z)
-  // Straight between the points of the grid: that gives folds with sharp edges.
   const a = x - i
   const b = y - j
   const c = z - k
-  let sum = 0
-  for (let q = 0; q < 8; q++) {
-    const w = (q & 1 ? a : 1 - a) * (q & 2 ? b : 1 - b) * (q & 4 ? c : 1 - c)
-    sum += w * hash(i + (q & 1), j + ((q >> 1) & 1), k + (q >> 2))
-  }
-  return sum - 0.5
+  const at = i * 73 + j * 719 + k * 1291
+  const row = o => ROLL[o & 4095] * (1 - a) + ROLL[(o + 73) & 4095] * a
+  return (
+    (row(at) * (1 - b) + row(at + 719) * b) * (1 - c) +
+    (row(at + 1291) * (1 - b) + row(at + 2010) * b) * c
+  )
 }
 
 /** Saved damage in the shape of the running numbers of wreck.mjs. */
@@ -169,97 +169,205 @@ export function marksOf(value) {
   return { many: hits.length, at: 0, size: 8, state }
 }
 
-/** Give a mesh fine triangles where it can be dented. Cuts by length only, so no cracks open. */
-function refine(T, geometry, most) {
-  const names = Object.keys(geometry.attributes)
-  const sizes = names.map(n => geometry.attributes[n].itemSize)
-  const width = sizes.reduce((a, b) => a + b, 0)
-  const count = geometry.attributes.position.count
-  const data = []
-  // All attributes of a point in one row, position first.
-  names.sort((a, b) => (b === 'position') - (a === 'position'))
-  const order = names.map(n => geometry.attributes[n])
-  for (let i = 0; i < count; i++)
-    for (const a of order) for (let c = 0; c < a.itemSize; c++) data.push(a.getComponent(i, c))
-  const index = Array.from(geometry.index.array)
-  const badge = geometry.userData.badgeStart ?? index.length
-  const regions = geometry.attributes.finish
-  const from = order.indexOf(regions)
-  let skip = 0
-  for (let k = 0; k < from; k++) skip += order[k].itemSize
-  let list = []
-  const rest = []
-  for (let i = 0; i < index.length; i += 3) {
-    const region = Math.round(data[index[i] * width + skip + 3])
-    // Only painted walls, the lid and the cladding bend.
-    if (i < badge && region <= 2) list.push(index[i], index[i + 1], index[i + 2])
-    else rest.push(index[i], index[i + 1], index[i + 2])
-  }
-  const long = (a, b) => {
-    const x = data[a * width] - data[b * width]
-    const y = data[a * width + 1] - data[b * width + 1]
-    const z = data[a * width + 2] - data[b * width + 2]
-    return x * x + y * y + z * z > most * most
-  }
-  const cut = new Map()
-  const middle = (a, b) => {
-    const key = a < b ? a * 1048576 + b : b * 1048576 + a
-    let m = cut.get(key)
-    if (m === undefined) {
-      m = data.length / width
-      for (let c = 0; c < width; c++) data.push((data[a * width + c] + data[b * width + c]) / 2)
-      cut.set(key, m)
-    }
-    return m
-  }
-  for (let turn = 0; turn < 5; turn++) {
-    const next = []
-    let any = false
-    for (let i = 0; i < list.length; i += 3) {
-      const a = list[i]
-      const b = list[i + 1]
-      const c = list[i + 2]
-      const ab = long(a, b) ? middle(a, b) : -1
-      const bc = long(b, c) ? middle(b, c) : -1
-      const ca = long(c, a) ? middle(c, a) : -1
-      const many = (ab >= 0) + (bc >= 0) + (ca >= 0)
-      if (!many) next.push(a, b, c)
-      else {
-        any = true
-        if (many === 3) next.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca)
-        else if (many === 1) {
-          if (ab >= 0) next.push(a, ab, c, ab, b, c)
-          else if (bc >= 0) next.push(b, bc, a, bc, c, a)
-          else next.push(c, ca, b, ca, a, b)
-        } else if (ab < 0) next.push(c, ca, bc, ca, a, b, ca, b, bc)
-        else if (bc < 0) next.push(a, ab, ca, ab, b, c, ab, c, ca)
-        else next.push(b, bc, ab, bc, c, a, bc, a, ab)
-      }
-    }
-    list = next
-    if (!any || list.length > 90000) break
-  }
-  const out = new T.Geometry()
-  const n = data.length / width
-  let start = 0
-  for (const [k, a] of order.entries()) {
-    const array = new Float32Array(n * a.itemSize)
+/**
+ * The geometry with free room at its end for `more` triangles. Order of the
+ * triangles: hull, new ones, number plate, then the empty rest.
+ */
+function roomy(T, geometry, more) {
+  const { attributes, userData } = geometry
+  const n = attributes.position.count
+  const big = n + Math.ceil(more * 0.85)
+  const g = new T.Geometry()
+  for (const [name, a] of Object.entries(attributes)) {
+    const array = new Float32Array(big * a.itemSize)
     for (let i = 0; i < n; i++)
-      for (let c = 0; c < a.itemSize; c++) array[i * a.itemSize + c] = data[i * width + start + c]
-    out.setAttribute(names[k], new T.Attribute(array, a.itemSize))
-    start += a.itemSize
+      for (let c = 0; c < a.itemSize; c++) array[i * a.itemSize + c] = a.getComponent(i, c)
+    g.setAttribute(name, new T.Attribute(array, a.itemSize))
   }
-  // The number plate must stay at the end of the list.
-  const plates = geometry.userData.badgeStart === undefined ? 0 : index.length - badge
-  const all = list.concat(rest)
-  out.setIndex(new T.Attribute(n < 65535 ? new Uint16Array(all) : new Uint32Array(all), 1))
-  Object.assign(out.userData, geometry.userData)
-  if (plates) out.userData.badgeStart = all.length - plates
-  return out
+  g.setAttribute('hurt', new T.Attribute(new Float32Array(big * 4), 4))
+  const old = geometry.index.array
+  const index =
+    big < 65535 ? new Uint16Array(old.length + more * 3) : new Uint32Array(old.length + more * 3)
+  index.set(old)
+  g.setIndex(new T.Attribute(index, 1))
+  Object.assign(g.userData, userData)
+  g.boundingSphere = geometry.boundingSphere?.clone() ?? null
+  g.setDrawRange(0, old.length)
+  // Which piece of the hull a triangle belongs to, and the box of every piece.
+  const boxes = islands(g, old.length)
+  const piece = new Uint16Array(index.length / 3)
+  const box = { min: [9, 9, 9], max: [-9, -9, -9] }
+  boxes.forEach((b, k) => {
+    for (const i of b.faces) piece[i / 3] = k
+    for (let c = 0; c < 3; c++) {
+      box.min[c] = Math.min(box.min[c], b.min[c])
+      box.max[c] = Math.max(box.max[c], b.max[c])
+    }
+  })
+  // Plates, lamps and bumpers on the hull give way a little less than the sheet
+  // under them, so that it never shows through.
+  const proud = new Uint8Array(big).fill(1)
+  const wide = box.max[0] - box.min[0]
+  const tall = box.max[1] - box.min[1]
+  for (const b of boxes)
+    if (b.max[0] - b.min[0] > wide * 0.8 && b.max[1] - b.min[1] > Math.min(0.2, tall * 0.4))
+      for (const i of b.faces) proud[old[i]] = proud[old[i + 1]] = proud[old[i + 2]] = 0
+  return {
+    g,
+    points: n,
+    corners: old.length,
+    most: big,
+    sent: n,
+    cut: false,
+    share: more,
+    boxes,
+    piece,
+    box,
+    proud,
+  }
+}
+
+/**
+ * Cut triangles around a dent until no edge is longer than `h.fine`. An edge
+ * is cut or not by its own ends alone, so both its triangles agree and no gap
+ * opens. A dent takes at most half of the room that is left.
+ */
+function refine(room, h) {
+  // Too many triangles: cut less finely and nearer to the middle.
+  for (let f = 1; f < 14; f *= 1.35) if (cutAt(room, h, h.fine * f, f ** -0.6)) return
+}
+function cutAt(room, h, fine, near) {
+  const { g, base, normal } = room
+  const index = g.index.array
+  const list = Object.values(g.attributes)
+  const p = g.attributes.position.array
+  const from = room.points
+  // Many small dents need as much as a few big ones: nobody takes all.
+  const free = Math.min((index.length - room.corners) / 6, room.share * (0.09 + 0.16 * h.t))
+  const lines = new Map()
+  const none = []
+  /** The new points between a and b, in order. */
+  function between(a, b) {
+    const key = a < b ? a * 1048576 + b : b * 1048576 + a
+    let line = lines.get(key)
+    if (!line) {
+      line = none
+      const x = base[a * 3] - base[b * 3]
+      const y = base[a * 3 + 1] - base[b * 3 + 1]
+      const z = base[a * 3 + 2] - base[b * 3 + 2]
+      const r = Math.sqrt(x * x + y * y + z * z) / 2
+      if (
+        r * 2 > fine &&
+        Math.abs((base[a * 3] + base[b * 3]) / 2 - h.x) < h.wx * near + r &&
+        Math.abs((base[a * 3 + 1] + base[b * 3 + 1]) / 2 - h.y) < h.wy * near + r &&
+        Math.abs((base[a * 3 + 2] + base[b * 3 + 2]) / 2 - h.z) < h.wz * near + r &&
+        room.points < room.most
+      ) {
+        const low = Math.min(a, b)
+        const high = Math.max(a, b)
+        const m = room.points++
+        room.proud[m] = room.proud[a] & room.proud[b]
+        for (const { array, itemSize } of list)
+          for (let c = 0; c < itemSize; c++)
+            array[m * itemSize + c] = (array[a * itemSize + c] + array[b * itemSize + c]) / 2
+        for (let c = 0; c < 3; c++) {
+          base[m * 3 + c] = p[m * 3 + c] = (base[a * 3 + c] + base[b * 3 + c]) / 2
+          normal[m * 3 + c] = (normal[a * 3 + c] + normal[b * 3 + c]) / 2
+        }
+        line = [...between(low, m), m, ...between(m, high)]
+        line.middle = m
+      }
+      lines.set(key, line)
+    }
+    if (a < b || !line.length) return line
+    const back = line.slice().reverse()
+    back.middle = line.middle
+    return back
+  }
+  const out = []
+  const owner = []
+  function fill(a, b, c) {
+    const ab = between(a, b)
+    const bc = between(b, c)
+    const ca = between(c, a)
+    const many = (ab.length > 0) + (bc.length > 0) + (ca.length > 0)
+    if (many === 3) {
+      const x = ab.middle
+      const y = bc.middle
+      const z = ca.middle
+      fill(a, x, z)
+      fill(x, b, y)
+      fill(z, y, c)
+      fill(x, y, z)
+    } else if (!many) out.push(a, b, c)
+    else if (!bc.length) strip(a, ab, b, c, ca)
+    else if (!ca.length) strip(b, bc, c, a, ab)
+    else strip(c, ca, a, b, bc)
+  }
+  /** A sliver from its tip a: `up` lies between a and b, `down` between c and a. */
+  function strip(a, up, b, c, down) {
+    const P = [a, ...up, b]
+    const Q = [a, ...down.slice().reverse(), c]
+    out.push(a, P[1], Q[1])
+    let i = 1
+    let j = 1
+    while (i < P.length - 1 || j < Q.length - 1)
+      if (j === Q.length - 1 || (i < P.length - 1 && i * (Q.length - 1) <= j * (P.length - 1)))
+        out.push(P[i], P[++i], Q[j])
+      else out.push(P[i], Q[j + 1], Q[j++])
+  }
+  const end = g.userData.badgeStart ?? room.corners
+  // Only pieces at the side that was hit: hull, plates on it, lamps. Not what is behind them.
+  const flat = [h.nx, h.ny, h.nz]
+  const top = Math.max(...flat.map(Math.abs)) * 0.7
+  const outer = room.boxes.map(b =>
+    flat.some(
+      (v, c) =>
+        Math.abs(v) >= top &&
+        (v < 0 ? b.max[c] > room.box.max[c] - 0.05 : b.min[c] < room.box.min[c] + 0.05),
+    ),
+  )
+  const { piece } = room
+  const places = []
+  for (let i = 0; i < end; i += 3) {
+    if (!outer[piece[i / 3]]) continue
+    const a = index[i]
+    const b = index[i + 1]
+    const c = index[i + 2]
+    if (a === b) continue
+    if (!between(a, b).length && !between(b, c).length && !between(c, a).length) continue
+    places.push(i)
+    fill(a, b, c)
+    while (owner.length < out.length / 3) owner.push(piece[i / 3])
+    if (out.length / 3 - places.length > free || room.points >= room.most) {
+      room.points = from
+      return false
+    }
+  }
+  const more = out.length / 3 - places.length
+  if (!more) return true
+  // The number plate stays the end of the list.
+  index.copyWithin(end + more * 3, end, room.corners)
+  piece.copyWithin(end / 3 + more, end / 3, room.corners / 3)
+  for (let k = 0; k < out.length; k += 3) {
+    const at = k / 3 < places.length ? places[k / 3] : end + k - places.length * 3
+    piece[at / 3] = owner[k / 3]
+    index[at] = out[k]
+    index[at + 1] = out[k + 1]
+    index[at + 2] = out[k + 2]
+  }
+  room.corners += more * 3
+  if (g.userData.badgeStart !== undefined) g.userData.badgeStart += more * 3
+  // A plate that is gone stays hidden.
+  const bare = g.drawRange.count <= end
+  g.setDrawRange(0, bare ? end + more * 3 : room.corners)
+  g.userData.all = room.corners
+  room.cut = true
+  return true
 }
 
 /** Separate pieces of a mesh: which triangles hang together, and their box. */
-function islands(geometry) {
+function islands(geometry, end = geometry.index.array.length) {
   const index = geometry.index.array
   const p = geometry.attributes.position.array
   const up = new Int32Array(p.length / 3).map((_, i) => i)
@@ -267,13 +375,15 @@ function islands(geometry) {
     while (up[i] !== i) i = up[i] = up[up[i]]
     return i
   }
-  for (let i = 0; i < index.length; i += 3) {
+  for (let i = 0; i < end; i += 3) {
+    if (index[i] === index[i + 1]) continue
     const a = root(index[i])
     up[root(index[i + 1])] = a
     up[root(index[i + 2])] = a
   }
   const found = new Map()
-  for (let i = 0; i < index.length; i += 3) {
+  for (let i = 0; i < end; i += 3) {
+    if (index[i] === index[i + 1]) continue
     const r = root(index[i])
     let g = found.get(r)
     if (!g) found.set(r, (g = { faces: [], min: [9, 9, 9], max: [-9, -9, -9] }))
@@ -289,18 +399,17 @@ function islands(geometry) {
 }
 
 /** Dents and scratches of one mesh. */
-function shell(T, mesh, fine) {
+function shell(T, mesh, fine, more) {
   let base = null
   let normal = null
-  let old = null
+  let room = null
   function prepare() {
-    old = mesh.geometry
-    const g = refine(T, old, fine)
-    base = Float32Array.from(g.attributes.position.array)
-    normal = Float32Array.from(g.attributes.normal.array)
-    g.setAttribute('hurt', new T.Attribute(new Float32Array((base.length / 3) * 4), 4))
-    g.boundingSphere = old.boundingSphere?.clone() ?? null
-    mesh.geometry = g
+    const old = mesh.geometry
+    room = roomy(T, old, more)
+    const { position, normal: turned } = room.g.attributes
+    room.base = base = Float32Array.from(position.array)
+    room.normal = normal = Float32Array.from(turned.array)
+    mesh.geometry = room.g
     old.dispose()
   }
   const D = new Float64Array(3)
@@ -340,8 +449,8 @@ function shell(T, mesh, fine) {
       const r = Math.sqrt(q) * (1 + n1 * 0.7)
       const f = clamp((1 - r) * 1.7)
       if (!f) continue
-      const fold = 1 - Math.abs(noise(x * 21, y * 21 + 3, z * 21)) * 4
-      const deep = h.deep * (f * 0.86 + (1 - q) * 0.14 + Math.min(f, 0.5) * h.t * fold * 0.5)
+      const fold = 1 - Math.min(1, Math.abs(noise(x * 14, y * 14 + 3, z * 14)) * 6)
+      const deep = h.deep * (f * 0.95 + (1 - q) * 0.2 - Math.min(f, 0.6) * h.t * fold * 0.75)
       D[0] += h.nx * deep
       D[1] += h.ny * deep
       D[2] += h.nz * deep
@@ -391,7 +500,7 @@ function shell(T, mesh, fine) {
     // Even a small mark can be seen from the camera behind the rover.
     const show = Math.sqrt(t)
     const wide = kind ? 0.034 + 0.05 * show : 0.07 + 0.155 * show
-    return land({
+    const hit = land({
       x: s[o],
       // Walls touch the sill between the wheels. The paint above it shows the mark.
       y: Math.max(s[o + 1], 0.29 + 0.07 * t),
@@ -405,7 +514,13 @@ function shell(T, mesh, fine) {
       long: 0.13 + 0.25 * show,
       deep: 0.008 + 0.066 * (0.5 * t + 0.5 * show),
       far: kind ? 0.38 : wide * 1.9,
+      // Where and how finely the skin is cut for it.
+      wx: kind ? 0.11 : wide * 1.25,
+      wy: kind ? wide : wide * 1.25,
+      wz: kind ? 0.13 + 0.25 * show : wide * 1.25,
+      fine: kind ? Math.max(0.07, fine * 1.8) : Math.max(fine, wide * 0.28),
     })
+    return hit
   }
   let bent = null
   let known = new Map()
@@ -450,6 +565,7 @@ function shell(T, mesh, fine) {
         known.set(key, hit)
         if (hit) hits.push(hit)
       }
+      for (const hit of zones) refine(room, hit)
       for (const [key, hit] of before) if (hit && !known.has(key)) zones.push(hit)
       if (!zones.length) return
       const g = mesh.geometry
@@ -457,7 +573,10 @@ function shell(T, mesh, fine) {
       const q = g.attributes.normal.array
       const m = g.attributes.hurt.array
       const e = 0.004
-      for (let i = 0, k = 0; i < base.length; i += 3, k += 4) {
+      const end = room.points * 3
+      // Only blocks of points that moved go to the graphics card.
+      const blocks = []
+      for (let i = 0, k = 0; i < end; i += 3, k += 4) {
         const x = base[i]
         const y = base[i + 1]
         const z = base[i + 2]
@@ -467,10 +586,13 @@ function shell(T, mesh, fine) {
           near = Math.abs(x - h.x) < h.far && Math.abs(y - h.y) < h.far && Math.abs(z - h.z) < h.far
         }
         if (!near) continue
+        const block = Math.floor(i / 768)
+        if (blocks.at(-1) !== block) blocks.push(block)
         push(hits, x, y, z)
-        const dx = D[0]
-        const dy = D[1]
-        const dz = D[2]
+        const less = room.proud[i / 3] ? 0.84 : 1
+        const dx = D[0] * less
+        const dy = D[1] * less
+        const dz = D[2] * less
         m[k] = out.dent
         m[k + 1] = out.scrape
         m[k + 2] = out.crease
@@ -481,20 +603,30 @@ function shell(T, mesh, fine) {
         let ny = normal[i + 1]
         let nz = normal[i + 2]
         if (dx * dx + dy * dy + dz * dz > 1e-8) {
-          // Turn the normal by the slope of the dent: n - grad(D . n).
-          const dot = dx * nx + dy * ny + dz * nz
+          // Turn the normal by the slope of the dent, felt along two directions of the skin.
+          const dot = (dx * nx + dy * ny + dz * nz) / less
           const ax = nx
           const ay = ny
           const az = nz
-          push(hits, x + e, y, z)
-          const gx = (D[0] * ax + D[1] * ay + D[2] * az - dot) / e
-          push(hits, x, y + e, z)
-          const gy = (D[0] * ax + D[1] * ay + D[2] * az - dot) / e
-          push(hits, x, y, z + e)
-          const gz = (D[0] * ax + D[1] * ay + D[2] * az - dot) / e
-          nx -= gx
-          ny -= gy
-          nz -= gz
+          const flat = Math.abs(ay) < 0.8
+          // u = up x n or x x n, v = n x u
+          let ux = flat ? az : 0
+          let uy = flat ? 0 : -az
+          let uz = flat ? -ax : ay
+          const ul = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1
+          ux /= ul
+          uy /= ul
+          uz /= ul
+          const vx = ay * uz - az * uy
+          const vy = az * ux - ax * uz
+          const vz = ax * uy - ay * ux
+          push(hits, x + ux * e, y + uy * e, z + uz * e)
+          const gu = (D[0] * ax + D[1] * ay + D[2] * az - dot) / e
+          push(hits, x + vx * e, y + vy * e, z + vz * e)
+          const gv = (D[0] * ax + D[1] * ay + D[2] * az - dot) / e
+          nx -= gu * ux + gv * vx
+          ny -= gu * uy + gv * vy
+          nz -= gu * uz + gv * vz
           const l = Math.hypot(nx, ny, nz) || 1
           nx /= l
           ny /= l
@@ -504,8 +636,20 @@ function shell(T, mesh, fine) {
         q[i + 1] = ny
         q[i + 2] = nz
       }
-      g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true
-      g.attributes.hurt.needsUpdate = true
+      for (const name in g.attributes) {
+        const a = g.attributes[name]
+        const moved = name === 'position' || name === 'normal' || name === 'hurt'
+        if (!moved && !room.cut) continue
+        a.clearUpdateRanges()
+        if (moved) for (const b of blocks) a.addUpdateRange(b * 256 * a.itemSize, 256 * a.itemSize)
+        else a.addUpdateRange(room.sent * a.itemSize, (room.points - room.sent) * a.itemSize)
+        a.needsUpdate = true
+      }
+      if (room.cut) {
+        g.index.needsUpdate = true
+        room.cut = false
+        room.sent = room.points
+      }
     },
   }
 }
@@ -530,8 +674,13 @@ export function dents(
   const body = find(BODY)
   const mast = find(MAST)
   const parcel = find('Parcel with tie downs')
-  const fine = quality < 1 ? (hero ? 0.05 : 0.08) : hero ? 0.028 : 0.045
-  const skins = [body, lid].filter(Boolean).map(m => shell(T, m, fine))
+  const fine = quality < 1 ? (hero ? 0.045 : 0.07) : hero ? 0.026 : 0.04
+  const more = (hero ? [2600, 8000, 14000] : [900, 2400, 5000])[
+    quality < 1 ? 0 : quality < 2 ? 1 : 2
+  ]
+  const skins = [body, lid]
+    .filter(Boolean)
+    .map(m => shell(T, m, fine, m === lid ? more * 0.3 : more * 0.7))
   // In a race the finer body is made while the stage is built, not at the first hit.
   if (ready) for (const s of skins) s.prepare()
   const places = mounts ?? COURIER
@@ -790,7 +939,7 @@ export function dents(
       stress = () => 0
       for (const s of SPARES) if (gone.includes(s.name)) strip(s, false)
       gone = []
-      if (lid) lid.geometry.setDrawRange(0, Infinity)
+      if (lid) lid.geometry.setDrawRange(0, lid.geometry.userData.all ?? Infinity)
       for (const p of Object.values(pieces)) p.mesh.visible = true
       healing = 0
       then = performance.now() / 1000
@@ -826,7 +975,7 @@ export function dents(
         if (name === 'pennant') p.mesh.position.copy(foot)
         p.mesh.quaternion.set(0, 0, 0, 1)
       } else p.mesh.removeFromParent()
-      if (name === 'plate') lid?.geometry.setDrawRange(0, Infinity)
+      if (name === 'plate') lid?.geometry.setDrawRange(0, lid.geometry.userData.all ?? Infinity)
     },
     away,
     dispose() {
