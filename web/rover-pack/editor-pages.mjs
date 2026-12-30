@@ -192,7 +192,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
         const node = $('#built-ladder')
         if (node) node.innerHTML = ladder(mine)
       })
-    if (record.server) board(record.server)
+    if (shelf.online(record)) board(shelf.online(record))
   }
   function prepare(sketch) {
     const open = edit.open(sketch)
@@ -241,7 +241,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
           <h1 class="title">${esc(sketch.name)}</h1>
           <p class="built-facts">${facts.map(esc).join(' · ')}</p>
           <div id="built-ladder">${ladder(now)}</div>
-          ${record.server ? '<div id="built-board" class="scroll"></div>' : ''}
+          ${shelf.online(record) ? '<div id="built-board" class="scroll"></div>' : ''}
         </section>
         <div class="footer"><div class="footer-group">${left}</div><div class="footer-group">${main('built-drive', 'Drive')}</div></div>
       </main>`,
@@ -254,7 +254,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
     if (!net.can('boards')) return
     const got = await net.ask('board', null, { track: id, kind: 'lap', limit: 8, offset: 0 })
     const node = $('#built-board')
-    if (!node || now?.record.server !== id) return
+    if (!node || !now || shelf.online(now.record) !== id) return
     const page = pack.menus?.page
     node.innerHTML = got && page ? page.board(got, host.now()) : ''
   }
@@ -268,6 +268,15 @@ export function pages(host, pack, { shelf, drives, desk }) {
       track,
       from: 0,
       count: 3,
+      enter:
+        shelf.online(record) && net.can('boards')
+          ? lap =>
+              net.ask(
+                'submit',
+                { ok: false, text: 'No connection.' },
+                { ...lap, track: shelf.online(record) },
+              )
+          : null,
       back: () => circuit(record, { track, line, sketch: at.sketch }),
     })
   }
@@ -397,8 +406,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
     )
     if (node.isConnected) node.disabled = !!got.ok
     if (got.ok) {
-      record.server = Number(got.id)
-      shelf.keep(record)
+      shelf.published(record, Number(got.id))
       say('Published.')
     } else say(got.problems?.[0]?.text ?? got.text ?? 'It did not work.')
   }

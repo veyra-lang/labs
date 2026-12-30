@@ -18,10 +18,11 @@ export function drives(host, pack, shelf) {
 
   /**
    * Drive a built circuit. `from` metres after the line; 0 is a timed lap.
-   * `record` is its entry on the shelf, `back` is where the player goes afterwards.
+   * `record` is its entry on the shelf, `back` is where the player goes afterwards,
+   * `enter` sends a lap to the table of a published circuit.
    */
-  function go({ record, track, from = 0, back, count = 1 }) {
-    ride = { record, track, from, back, count, id: track.id }
+  function go({ record, track, from = 0, back, count = 1, enter = null }) {
+    ride = { record, track, from, back, count, enter, id: track.id }
     host.start(MODE)
   }
 
@@ -134,13 +135,20 @@ export function drives(host, pack, shelf) {
     race.run = { mode: MODE, track: id, finished: time, bestLap: car.bestLap, before, fresh }
     if (fresh) {
       const { actual, inputs } = race.local
-      shelf.finish(record, id, time, {
+      const lap = {
         track: id,
         laps: 1,
         loadout: race.players[0].loadout,
         inputs: inputs.slice(0, actual.tick),
         time,
         bestLap: car.bestLap,
+      }
+      shelf.finish(record, id, time, lap)
+      // Publishing sends this lap: the server drives it again.
+      host.store('run-c' + id, lap)
+      ride.enter?.(lap).then(got => {
+        const node = host.ui.querySelector('#built-place')
+        if (node && host.race() === race) node.textContent = got.ok ? 'Place ' + got.rank : got.text
       })
       if (race.line?.length) host.store('ghost-c' + id, race.line)
       race.next = {
@@ -183,6 +191,7 @@ export function drives(host, pack, shelf) {
       <h1 class="lap-time">${t ? time(t) : 'No time'}</h1>
       ${gap === null ? '' : `<p class="delta ${gap < 0 ? 'ahead' : 'behind'}">${signed(gap)}<small>Your best</small></p>`}
       ${mine ? (run.fresh ? '<p class="stamp">Author time</p>' : '') : has ? `<p class="stamp medal-won"><i class="medal-art">${art(has)}</i>${has[0].toUpperCase() + has.slice(1)} medal</p>` : ''}
+      ${plan.ride.enter && run.fresh ? '<p class="quiet" id="built-place"></p>' : ''}
       ${ladder}</div>
       <div class="footer"><div class="footer-group">${button('leave', mine ? pen + 'Edit' : icon('back') + 'Circuit')}${button('replay', 'Replay')}${t ? button('share-built', shareIcon + 'Share') : ''}</div>
       <div class="footer-group">${button('restart', icon('rematch') + 'Again' + (host.settings().touch ? '' : '<kbd>R</kbd>'), 'action', 'data-first')}</div></div>`

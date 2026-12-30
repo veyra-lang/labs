@@ -285,6 +285,19 @@ export function desk(host, pack, { shelf, drives }) {
     if (!d.view || d.fitted !== false) fit()
     refresh()
   }
+  /**
+   * After a change: show the whole road again when a part of it is hidden, or when it
+   * has become much smaller. Otherwise the map keeps still under the finger.
+   */
+  function settle() {
+    if (!d.fitted || !d.w) return
+    const info = survey(state().sketch, state().line)
+    const [x0, z0, x1, z1] = info.box
+    const [top, right, bottom, left] = room()
+    const [a, b] = [screen({ x: x0, z: z0 }), screen({ x: x1, z: z1 })]
+    const seen = a.x > left - 6 && a.y > top - 6 && b.x < d.w - right + 6 && b.y < d.h - bottom + 26
+    if (!seen || frame(info, d.w, d.h, room()).scale > d.view.scale * 1.4) fit()
+  }
   function fit() {
     d.fitted = true
     d.view = frame(survey(state().sketch, state().line), d.w, d.h, room())
@@ -914,7 +927,7 @@ export function desk(host, pack, { shelf, drives }) {
     d.drag = null
     d.stroke = null
     dirty()
-    if (d.moved && d.fitted) fit()
+    if (d.moved) settle()
   }
   function cancel() {
     if (!d?.drag) return
@@ -1141,7 +1154,7 @@ export function desk(host, pack, { shelf, drives }) {
     el.root.style.setProperty('--tray', Math.round(top) + 'px')
     pictures()
     if (tool === 'height') watchProfile()
-    if (d.fitted && d.w) fit()
+    settle()
   }
   const what = () => [d.tool, d.group, d.pick?.kind === 'item'].join()
 
