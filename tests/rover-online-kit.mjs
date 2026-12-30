@@ -1,6 +1,6 @@
 // A whole online evening in one process and in virtual time: the lobby, the
 // races, the file with the records, and pages with the real client code.
-import { RULES, trial } from '../web/rover-pack/arena.mjs'
+import { RULES, loadout as tidy, trial } from '../web/rover-pack/arena.mjs'
 import { link } from '../web/rover-pack/link.mjs'
 import { network } from '../web/rover-pack/net.mjs'
 import { pack, unpack } from '../web/rover-pack/wire.mjs'
@@ -277,11 +277,13 @@ export function lap({
   plan,
   laps = 1,
   rule,
+  sky,
+  mode,
   loadout = {},
   hold = 1,
   seconds = 200,
 } = {}) {
-  const race = game.race(trial({ track, plan, laps, loadout, rule }))
+  const race = game.race(trial({ track, plan, laps, loadout: tidy(loadout), rule, sky, mode }))
   const road = game.track({ track, plan })
   const inputs = []
   const [car] = race.cars

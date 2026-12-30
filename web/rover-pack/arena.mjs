@@ -140,17 +140,19 @@ export const trial = ({
  * build    makes a circuit from the plan of a player, when the editor is there
  */
 export function arena({ sim, wasm, old = null, build = null }) {
-  const plans = new Map()
+  // The last circuits stay: things, weather and maps hang on the same object.
+  const roads = new Map()
   function track(desc) {
     if (desc.rules === CLASSIC) return (old ?? sim).So(desc.track)
-    if (!desc.plan) return sim.So(desc.track)
-    if (!build) throw Error('This version cannot build circuits of players.')
-    const key = JSON.stringify(desc.plan)
-    if (!plans.has(key)) {
-      if (plans.size > 7) plans.delete(plans.keys().next().value)
-      plans.set(key, build(desc.plan))
-    }
-    return plans.get(key)
+    const key = desc.plan ? JSON.stringify(desc.plan) : desc.track
+    let road = roads.get(key)
+    if (road) roads.delete(key)
+    else if (!desc.plan) road = sim.So(desc.track)
+    else if (build) road = build(desc.plan)
+    else throw Error('This version cannot build circuits of players.')
+    if (roads.size > 11) roads.delete(roads.keys().next().value)
+    roads.set(key, road)
+    return road
   }
 
   /** `me`: whose moves are heard. It changes nothing in the race itself. */
