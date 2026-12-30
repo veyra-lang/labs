@@ -8,7 +8,7 @@ import { rover } from '../web/rover-pack/sim/rover.mjs'
 import { LONG } from '../web/rover-pack/survival/barrier.mjs'
 import { CIRCUITS } from '../web/rover-pack/survival/list.mjs'
 import { LEAST, closing, lapsFor, raceTime } from '../web/rover-pack/survival/road.mjs'
-import { rows } from '../web/rover-pack/survival/row.mjs'
+import { POSE, REST, rows } from '../web/rover-pack/survival/row.mjs'
 import { survival } from '../web/rover-pack/survival/rule.mjs'
 import { HZ, binary, ids, mark, road } from './rover-survival-kit.mjs'
 
@@ -123,35 +123,33 @@ test('barriers stand where the simulation has the edge', () => {
   for (const id of some) {
     const track = road(id)
     const plan = closing(track, CIRCUITS[id] - 1)
-    const { cells, steps, count } = rows(track, plan)
+    const { steps, count, poses, more } = rows(track, plan)
     assert.ok(count > 100 && count < 1400, `${count} barriers on circuit ${id}`)
-    assert.ok(cells.length <= track.length / 24 + 1)
-    for (const cell of cells)
-      for (let k = 0; k <= steps; k++)
-        for (let i = 0; i < cell.count; i += 7) {
-          const at = k => {
-            const p = cell.poses[k].subarray(i * 16 + 12, i * 16 + 15)
-            const go = cell.more[k].subarray(i * 8, i * 8 + 3)
-            return [p, [p[0] + go[0], p[1] + go[1], p[2] + go[2]]]
-          }
-          const [from, to] = at(k)
-          // Where one closing ends the next one begins.
-          if (k < steps) {
-            const [next] = at(k + 1)
-            assert.ok(Math.hypot(next[0] - to[0], next[1] - to[1], next[2] - to[2]) < 0.001)
-          }
-          const s = cell.more[k][i * 8 + 5] * 9
-          const mid = track.sample(s, 0)
-          const u = s / plan.step
-          const n = Math.floor(u) % plan.nodes
-          const a = plan.half[k * plan.nodes + n]
-          const b = plan.half[k * plan.nodes + ((n + 1) % plan.nodes)]
-          const room = Math.hypot(to[0] - mid.x, to[2] - mid.z)
-          assert.ok(Math.abs(room - (a + (b - a) * (u - Math.floor(u)))) < 0.01)
-          assert.ok(Math.hypot(from[0] - mid.x, from[2] - mid.z) > room - 0.01)
-          // A real turn, nothing mirrored: up is up.
-          assert.ok(cell.poses[k][i * 16 + 5] > 0.8)
+    const at = (k, i) => {
+      const p = poses[k].subarray(i * POSE + 12, i * POSE + 15)
+      const go = more[k].subarray(i * REST, i * REST + 3)
+      return [p, [p[0] + go[0], p[1] + go[1], p[2] + go[2]]]
+    }
+    for (let k = 0; k <= steps; k++)
+      for (let i = 0; i < count; i += 7) {
+        const [from, to] = at(k, i)
+        // Where one closing ends the next one begins.
+        if (k < steps) {
+          const [next] = at(k + 1, i)
+          assert.ok(Math.hypot(next[0] - to[0], next[1] - to[1], next[2] - to[2]) < 0.001)
         }
+        const s = more[k][i * REST + 5] * 9
+        const mid = track.sample(s, 0)
+        const u = s / plan.step
+        const n = Math.floor(u) % plan.nodes
+        const a = plan.half[k * plan.nodes + n]
+        const b = plan.half[k * plan.nodes + ((n + 1) % plan.nodes)]
+        const room = Math.hypot(to[0] - mid.x, to[2] - mid.z)
+        assert.ok(Math.abs(room - (a + (b - a) * (u - Math.floor(u)))) < 0.01)
+        assert.ok(Math.hypot(from[0] - mid.x, from[2] - mid.z) > room - 0.01)
+        // A real turn, nothing mirrored: up is up.
+        assert.ok(poses[k][i * POSE + 5] > 0.8)
+      }
   }
   assert.ok(LONG > 1)
 })
