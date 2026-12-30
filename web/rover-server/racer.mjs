@@ -1,0 +1,127 @@
+// The races of one thread. It drives them, hands inputs on, and checks runs
+// against the clock by driving them again. Used directly in tests, and as a
+// worker by pool.mjs, so that a long check never holds up a race.
+import fs from 'node:fs'
+import { isMainThread, parentPort, workerData } from 'node:worker_threads'
+import { arena } from '../rover-pack/arena.mjs'
+import { takeDrive } from '../rover-pack/wire.mjs'
+import { game as current } from './game/sim.mjs'
+import { game as classic } from './classic/sim.mjs'
+import { frames, streams } from './races.mjs'
+
+/** The same clock in every thread, in ms. */
+export const clock = () => Number(process.hrtime.bigint()) / 1e6
+
+const load = where => new WebAssembly.Module(fs.readFileSync(new URL(where, import.meta.url)))
+// The builder of circuits, once it is part of the pack.
+const course = await import('../rover-pack/course/build.mjs').catch(error => {
+  if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error
+  return null
+})
+
+let shared = null
+/** Everything a server needs of the game, once per thread. */
+export function world() {
+  if (shared) return shared
+  const sim = current({ course })
+  const now = load('./game/rally.wasm')
+  const old = classic()
+  const then = load('./classic/rally.wasm')
+  const field = arena({
+    sim,
+    wasm: () => now,
+    old: { Ns: old.Ns, So: old.So, wasm: () => then },
+    build: course?.build,
+  })
+  return (shared = { ...field, sim, list: sim.hi, check: course?.check, build: course?.build })
+}
+
+/** `post(message)` tells the owner of the races what happened. */
+export function racer({ post, now = clock, world: game = world() }) {
+  const races = new Map()
+  let spent = 0
+
+  function open({ id, desc, seats, round, wire, rate }) {
+    const make = wire === 2 ? streams : frames
+    const race = make({
+      sim: game.race(desc),
+      seats,
+      round,
+      rate,
+      send: data => post({ op: 'all', id, data }),
+    })
+    races.set(id, race)
+  }
+  function hear(m) {
+    const race = races.get(m.id)
+    switch (m.op) {
+      case 'open':
+        return open(m)
+      case 'go':
+        return race?.go(m.at)
+      case 'take': {
+        if (!race || race.over) return
+        let fine = false
+        try {
+          fine = race.take(m.seat, m.data, now())
+        } catch {
+          /* Not a message of the game: the sender has to go. */
+        }
+        if (!fine) post({ op: 'bad', id: m.id, seat: m.seat })
+        return
+      }
+      case 'welcome':
+        if (!race) return
+        if (m.seat >= 0) race.resume?.(m.seat)
+        for (const data of race.welcome(m.from ?? 0)) post({ op: 'one', id: m.id, to: m.to, data })
+        return
+      case 'close':
+        return void races.delete(m.id)
+      case 'check': {
+        let result = null
+        try {
+          const inputs = takeDrive(m.run.inputs)
+          result = game.drive({ ...m.run, inputs })
+        } catch {
+          /* Inputs that nobody can drive are no run. */
+        }
+        if (result) delete result.path
+        return post({ op: 'checked', id: m.id, result })
+      }
+    }
+  }
+  function step() {
+    const time = now()
+    for (const [id, race] of races) {
+      race.step(time)
+      if (!race.over) continue
+      races.delete(id)
+      post({ op: 'over', id, results: race.results(), tick: race.tick })
+    }
+    spent += now() - time
+  }
+  return {
+    hear,
+    step,
+    get size() {
+      return races.size
+    },
+    /** Milliseconds of work since the last question. */
+    load() {
+      const out = spent
+      spent = 0
+      return out
+    },
+  }
+}
+
+if (!isMainThread && workerData?.races) {
+  const post = message => parentPort.postMessage(message)
+  const host = racer({ post })
+  parentPort.on('message', message => host.hear(message))
+  if (workerData.races === 'drive') {
+    setInterval(() => host.step(), 7)
+    setInterval(() => post({ op: 'load', busy: host.load() / 5000, races: host.size }), 5000)
+  }
+  post({ op: 'ready' })
+}

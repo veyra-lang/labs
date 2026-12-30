@@ -126,6 +126,10 @@ export function tuned(race, track, options = {}) {
     state[at] = Math.min(1, state[at] + amount)
   }
 
+  // Whom the bots keep close to: the player of this page. In an online race
+  // every page must drive the same bots, so there it is nobody (-1).
+  const rival = options.rival ?? me
+
   // A bot saves its charge for a straight. Close races stay close: a rover
   // behind the player spends earlier and a rover far ahead saves it.
   function bot(i) {
@@ -133,7 +137,7 @@ export function tuned(race, track, options = {}) {
     if (body.speed[i] < 3 || body.stuck[i] > 0.3 || body.tipped[i]) return false
     const turn = bend(track, body.s[i], 7)
     if (state[field(i, 1)]) return tank > 0.03 && turn < 0.17
-    const gap = body.progress[i] - body.progress[me]
+    const gap = rival < 0 ? 0 : body.progress[i] - body.progress[rival]
     const start = [0.92, 0.72, 0.5][skill] + (gap > 7 ? 0.3 : gap < -6 ? -0.18 : 0)
     return tank > start && turn < 0.085
   }
