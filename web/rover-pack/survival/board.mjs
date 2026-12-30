@@ -17,9 +17,9 @@ export function board(host, race, pack, rule) {
   const wrap = document.createElement('div')
   wrap.className = 'survival'
   wrap.innerHTML = `
-  <div class="left" role="img" aria-label="Rovers left">${race.players.map((p, i) => `<i style="--paint:${host.paint[p.loadout.skin]}" class="${i === self && !race.watch ? 'own' : ''}"></i>`).join('')}</div>
-  <b class="who"></b>
-  <span class="road"><i></i><em></em></span>`
+  <div class="pips" role="img" aria-label="Rovers left">${race.players.map((p, i) => `<i style="--paint:${host.paint[p.loadout.skin]}" class="${i === self && !race.watch ? 'own' : ''}"></i>`).join('')}</div>
+  <b class="hindmost"></b>
+  <span class="shutting"><i></i><em></em></span>`
   root.append(wrap)
   root.classList.add('survives')
   const over = document.createElement('div')
@@ -27,9 +27,9 @@ export function board(host, race, pack, rule) {
   over.hidden = true
   over.innerHTML = `<b>Out</b><span></span>`
   root.append(over)
-  const pips = [...wrap.querySelectorAll('.left i')]
-  const who = wrap.querySelector('.who')
-  const road = wrap.querySelector('.road')
+  const pips = [...wrap.querySelectorAll('.pips i')]
+  const who = wrap.querySelector('.hindmost')
+  const road = wrap.querySelector('.shutting')
   const when = road.querySelector('em')
   const { text } = writer()
   const outs = Array(n).fill(false)
