@@ -107,8 +107,7 @@ export function rack() {
       if (!node) return
       sent++
       // The place of a far rover may be a few frames old, its revs are not.
-      for (let v = 0; v < AT.V; v++)
-        if (slots[v]) aim(aims, v, AT, heads[v].crank, heads[v].where)
+      for (let v = 0; v < AT.V; v++) if (slots[v]) aim(aims, v, AT, heads[v].crank, heads[v].where)
       node.port.postMessage(aims)
     },
     get ready() {

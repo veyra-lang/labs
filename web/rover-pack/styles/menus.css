@@ -1450,8 +1450,18 @@ dl.stats dd {
   left: var(--edge-gap);
   top: var(--top-gap);
   display: grid;
+  isolation: isolate;
   gap: 0.55em;
   font-size: min(2vw, 3.6vh);
+}
+/* The same dark plate as behind the clock: scenery can be as light as the text. */
+.aim::before {
+  content: '';
+  position: absolute;
+  inset: -0.45em -1.1em -0.55em -9em;
+  z-index: -1;
+  background: #0b0e0cb0;
+  transform: skewX(-14deg);
 }
 .aim span {
   display: flex;
@@ -2060,6 +2070,17 @@ dl.stats dd {
   }
   .again-now {
     font-size: 22px;
+  }
+  /* New decals stand on the other side: the column is full. */
+  .fresh {
+    position: fixed;
+    right: max(4vw, env(safe-area-inset-right));
+    top: 6%;
+    margin: 0;
+  }
+  .fresh figure {
+    width: 21vh;
+    font-size: 13px;
   }
 }
 /* Room for a finger. */

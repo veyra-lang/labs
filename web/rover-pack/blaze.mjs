@@ -45,12 +45,11 @@ export function blaze(T, Data, kit, { steps, say }) {
     glow: 0,
   }
   let live = []
-  let dark = false // no light of the fire on the road now
-  const ALONG = { lid: false }
-  const [spot, along] = [
-    [0, 0, 0],
-    [0, 0, 1],
-  ]
+  // The light on the road: its middle, the way it points, and whether it is out.
+  const BODY = { lid: false }
+  const spot = [0, 0, 0]
+  const along = [0, 0, 1]
+  let dark = false
   let colours = palette(null)
   const at = new T.V3()
   const to = new T.V3()
@@ -119,7 +118,7 @@ export function blaze(T, Data, kit, { steps, say }) {
                   kind: KIND.fire,
                   life: 0.13 + Math.random() * 0.1,
                   from: n.r * 2,
-                  to: n.r * 5,
+                  to: n.r * 4.2,
                   colour: k ? colours.body : HOT,
                   alpha: 0.8,
                   carry: 0.9,
@@ -163,14 +162,14 @@ export function blaze(T, Data, kit, { steps, say }) {
               0.15,
               {
                 kind: KIND.fire,
-                life: 0.16,
+                life: 0.12,
                 from: n.r * 1.6,
-                to: n.r * 5.5,
+                to: n.r * 4.6,
                 colour: colours.body,
                 alpha: 0.9,
                 carry: 0.95,
               },
-              n.r * 1.5,
+              n.r * 0.6,
             )
             if (near) for (let k = 0; k < 3; k++) spark(air, car, n)
           }
@@ -206,7 +205,7 @@ export function blaze(T, Data, kit, { steps, say }) {
           full * (1 - Math.exp(-t / 0.026)) * (1 + 0.6 * Math.exp(-t / 0.1)) * (1 + flicker(time))
         wide = 1 + 0.75 * Math.exp(-t / 0.055)
         torn = 0.75 * Math.exp(-t / 0.07) + 0.04 * (1 + Math.sin(time * 17.3))
-        light = 1.05 + 0.6 * Math.exp(-t / 0.1)
+        light = (1.05 + 0.6 * Math.exp(-t / 0.1)) * (1 + 0.8 * flicker(time + 0.3))
       } else if (s.off < 0.2) {
         // It leaves the nozzle and burns out on its way.
         const t = s.off / 0.2
@@ -224,7 +223,7 @@ export function blaze(T, Data, kit, { steps, say }) {
       }
       light *= FORCE[level]
       jet.set(long, torn, start, light, s.lean[0], s.lean[1], time, wide)
-      if (eye && light > 0) {
+      if (eye && light > 0 && live.length) {
         // Is the camera inside the flame?
         at.copy(eye)
         kit.body.worldToLocal(at)
@@ -348,7 +347,7 @@ export function blaze(T, Data, kit, { steps, say }) {
     }
     dark = false
     const n = live[0]
-    heading(ALONG, 0, 0, 1).toArray(along)
+    heading(BODY, 0, 0, 1).toArray(along)
     at.set(0, 0, n.z).applyMatrix4(kit.body.matrixWorld)
     const span = Math.max(0.25, long * n.r) * 1.35 + 0.8
     const mid = span / 2 - 0.02

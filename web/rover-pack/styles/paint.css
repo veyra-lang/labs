@@ -1,9 +1,9 @@
 /* The paint shop. */
-[data-screen='editor'] #backplate {
+[data-screen='paint'] #backplate {
   filter: brightness(0.34) saturate(0.5) blur(9px);
   transform: scale(1.04);
 }
-[data-screen='editor'] #shade {
+[data-screen='paint'] #shade {
   background: radial-gradient(ellipse at 62% 46%, transparent 30%, #06070688 90%);
 }
 .ps {
@@ -38,6 +38,7 @@
 }
 .ps-free {
   grid-area: free;
+  margin-right: 9vw; /* the tools lie there; the rover does not move when they come */
   pointer-events: none;
 }
 .ps-top {
@@ -326,6 +327,7 @@
 .ps-ranges input,
 .pm input[type='range'] {
   appearance: none;
+  border: 0;
   background:
     linear-gradient(var(--acid) 0 0) left / var(--at, 50%) 4px no-repeat,
     linear-gradient(#fffdf240 0 0) center / 100% 4px no-repeat;
@@ -681,6 +683,9 @@
     gap: 8px;
     padding: max(env(safe-area-inset-top), 10px) 0 0;
   }
+  .ps-free {
+    margin: 0;
+  }
   .ps-top {
     padding-inline: 14px;
     gap: 10px;
@@ -821,6 +826,12 @@
     padding-top: max(env(safe-area-inset-top), 8px);
     padding-bottom: max(env(safe-area-inset-bottom), 8px);
   }
+  .ps-free {
+    margin-right: 196px;
+  }
+  .ps-sides {
+    margin-right: 196px;
+  }
   .ps-top h1 {
     display: none;
   }
@@ -852,7 +863,8 @@
   .ps-sides .tab {
     font-size: 15px;
     min-height: 36px;
-    min-width: 3.6em;
+    min-width: 0;
+    padding-inline: 0.5em;
     margin-inline: 2px;
   }
   .ps-groups {
@@ -862,7 +874,9 @@
     touch-action: pan-x;
   }
   .ps-tools {
-    width: 208px;
+    grid-row: free / sides;
+    align-self: end;
+    width: 200px;
     padding: 4px 10px;
     gap: 2px;
   }

@@ -38,7 +38,7 @@ export function evening({ file = ':memory:', seed = 1, from = MORNING, look = {}
     asks: questions,
     now: () => w.now,
     random: dice(seed),
-    features: { ...FEATURES, circuits: !!here.build },
+    features: { ...FEATURES, circuits: !!here.build, survival: !!here.survival },
   })
   questions.attach(lobby)
   const every = (ms, work) => {
@@ -290,7 +290,8 @@ export function lap({
   while (!car.finished) {
     if (race.tick > seconds * 120) throw Error('The lap has no end.')
     const input = follow(car, road)
-    const word = pack({ ...input, throttle: input.throttle * hold })
+    // Less than full throttle can be the quicker way round: hold back the speed itself.
+    const word = pack({ ...input, throttle: hold < 1 && car.speed > 7 * hold ? 0 : input.throttle })
     inputs.push(word)
     race.step([unpack(word)])
   }

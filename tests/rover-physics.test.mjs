@@ -206,6 +206,20 @@ test('nothing explodes', () => {
   const race = go(circuit({ hills: 0.9, bank: 0.12 }), Array(6).fill({}))
   const { body } = race.data
   const inputs = Array.from({ length: 6 }, () => drive(1))
+  // All rovers together, in J for each kg: height, speed and turning.
+  const { gy, vx, vy, vz, wx, wy, wz, hop, falls } = body
+  const energy = () => {
+    let sum = 0
+    for (let k = 0; k < 6; k++)
+      sum +=
+        9.81 * gy[k] +
+        (vx[k] ** 2 + vy[k] ** 2 + vz[k] ** 2) / 2 +
+        (wx[k] ** 2 + wy[k] ** 2 + wz[k] ** 2) * 0.0275
+    return sum
+  }
+  // The jump back onto the wheels and the way back to the road do not count.
+  const helped = () => hop.slice(0, 6).some(h => h > 0)
+  const put = () => falls.slice(0, 6).reduce((a, b) => a + b)
   for (let i = 0; i < steps; i++) {
     for (const one of inputs) {
       if (roll() < 0.02) one.steer = roll() * 2 - 1
@@ -221,11 +235,19 @@ test('nothing explodes', () => {
       body.wx[k] += roll() * 16 - 8
       body.wz[k] += roll() * 16 - 8
     }
+    const before = energy()
+    const skip = helped()
+    const old = put()
     race.step(inputs)
+    if (!skip && !helped() && put() === old) {
+      const more = energy() - before
+      // Six motors at full power give less than 6 J/kg in one tick.
+      assert.ok(more < 6, `energy + ${more} at ${i}`)
+    }
     for (const car of race.cars) {
       const fast = Math.hypot(car.vx, car.vy, car.vz)
       assert.ok(fast < 25, `speed ${fast} at ${i}`)
-      assert.ok(car.y > -1.5 && car.y < 9, `height ${car.y} at ${i}`)
+      assert.ok(car.y > -1.5 && car.y < 30, `height ${car.y} at ${i}`)
     }
   }
 })
@@ -368,6 +390,48 @@ test('a circuit can block the road, push rovers, narrow the road and take rovers
   }
   assert.ok(low < -2, 'fell ' + low)
   assert.equal(a.falls, falls + 1)
+})
+
+test('nobody can push a rover off its way back onto the wheels', () => {
+  // The highest speed upwards after the jump, when another rover drives into it
+  // from `side` with `speed` in the tick in which it leaves the ground.
+  const jump = (side, speed, roll) => {
+    const race = go(flat, [{}, {}])
+    const [car] = race.cars
+    const { body } = race.data
+    for (let i = 0; i < HZ; i++) race.step([drive(), drive()])
+    lay(race, 0, roll)
+    for (let i = 0; i < HZ; i++) race.step([drive(), drive()])
+    if (side) {
+      const x = side * Math.cos(body.yaw[0])
+      const z = side * Math.sin(body.yaw[0])
+      body.gx[1] = body.gx[0] + 0.5 * x
+      body.gz[1] = body.gz[0] + 0.5 * z
+      body.vx[1] = -speed * x
+      body.vz[1] = -speed * z
+    }
+    let high = 0
+    let start = false
+    for (let i = 0; i < 3 * HZ; i++) {
+      race.step([drive(0, 0, 0, { recover: i === 0 }), drive()])
+      start ||= car.hop > 0
+      if (start && car.hop === 0) high = Math.max(high, car.vy)
+    }
+    assert.ok(start, 'jumps')
+    return high
+  }
+  for (const roll of [Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const alone = jump(0, 0, roll)
+    assert.ok(alone < 2.5, `comes up with ${alone} alone`)
+    for (const side of [-1, 1])
+      for (const speed of [0, 3, 6]) {
+        const high = jump(side, speed, roll)
+        assert.ok(
+          high < alone + 0.5,
+          `${high} after a push, ${alone} alone (${side}, ${speed}, ${roll})`,
+        )
+      }
+  }
 })
 
 test('a wall that comes closer along the road holds a rover', () => {

@@ -64,7 +64,8 @@ function judge(sim, humans, names, helped) {
           bestLap: c.bestLap,
           progress: c.progress,
           dnf: !c.finished,
-          out: !!c.out,
+          // Survival: the lap on which this rover was out.
+          out: c.out ? (sim.survival?.lapOf(index) ?? 1) : 0,
           // A bot drove for this person for a while: no time for the tables.
           helped: helped(index),
         }))

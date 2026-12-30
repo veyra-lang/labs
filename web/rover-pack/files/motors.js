@@ -50,6 +50,7 @@ const AT = {
   P_TWIN: 43,
   P_THIN: 44,
   P_JET_LEVEL: 46,
+  P_SIMPLE: 47,
   P_QUIET: 45,
   AIM: 24,
   A_REV: 0,
