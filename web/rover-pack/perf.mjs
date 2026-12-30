@@ -6,6 +6,15 @@ const KEY = 'rover-rally-speed-1'
 /** Screens that show a moving circuit. */
 const MOVING = new Set(['race', 'replay', 'award'])
 
+/** Pictures of the road and the plants, for the lowest level or for the others. */
+export const roads = small => [
+  small ? 'matter-small.jpg' : 'matter.jpg',
+  small ? 'relief-small.jpg' : 'relief.jpg',
+  'cloud.jpg',
+  'foliage.webp',
+  'groves.webp',
+]
+
 export function perf(host, pack) {
   const saved = read()
   const pace = pacer({ scale: saved.scale, every: saved.every })
@@ -190,6 +199,22 @@ export function perf(host, pack) {
   }
 
   // ---- everything is ready before the race ----
+  /** While the player looks at the menu, bring the pictures that every circuit uses. */
+  const ahead = []
+  setTimeout(() => {
+    if (navigator.connection?.saveData || host.stage()?.current === 'track') return
+    const { quality } = host.settings()
+    const small = quality < 0 ? view.small : quality === 0
+    for (const name of roads(small)) {
+      const image = new Image()
+      // As the loader of the game asks for them, or they would come twice.
+      image.crossOrigin = 'anonymous'
+      image.fetchPriority = 'low'
+      image.src = host.asset('assets/road/' + name)
+      ahead.push(image)
+    }
+  }, 2500)
+
   /**
    * Draw the whole circuit once, behind the loading screen: things behind the
    * camera, hidden parts, empty sets of sparks. Their shaders, buffers and
@@ -197,6 +222,7 @@ export function perf(host, pack) {
    * first flame holds up a frame of the race.
    */
   function prepare(renderer, scene, camera) {
+    ahead.length = 0
     const was = []
     scene.traverse(o => {
       const drawn = o.isMesh || o.isPoints || o.isLine || o.isSprite

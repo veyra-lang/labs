@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { FLOOR, pacer } from '../web/rover-pack/pace.mjs'
 
@@ -113,4 +114,15 @@ test('when the script is slow, the picture stays sharp', () => {
   )
   assert.equal(pace.scale, 1)
   assert.ok(pace.level < 1)
+})
+
+test('the pictures that load ahead are the ones the game uses', async t => {
+  const site = process.env.VEYRA_SITE
+  if (!site) return t.skip('set VEYRA_SITE to the published site')
+  const { roads } = await import('../web/rover-pack/perf.mjs')
+  const page = readFileSync(site + '/rover/index.html', 'utf8')
+  for (const name of [...roads(true), ...roads(false)]) {
+    assert.ok(existsSync(site + '/rover/assets/road/' + name), name)
+    assert.ok(page.includes(name.replace('-small', '').split('.')[0]), name)
+  }
 })
