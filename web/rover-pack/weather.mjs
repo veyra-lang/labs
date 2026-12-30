@@ -172,9 +172,9 @@ export function weather(host, pack) {
     tires: (w, list) =>
       list.map(tire => ({ tire, worth: worthOf(w, tire) })).sort((a, b) => b.worth - a.worth),
     /** Called once, when the page may make sound. */
-    sound(context) {
+    sound(context, out = context.destination) {
       sounds?.stop()
-      sounds = voices(context, context.destination)
+      sounds = voices(context, out)
     },
     icon: kind =>
       `<svg class="weather-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PICTURES[kind] ?? PICTURES.clear}</svg>`,

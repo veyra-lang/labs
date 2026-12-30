@@ -62,6 +62,9 @@ const COVER = `
     film=max(film,.42*laid.x*layer);
     blockRelief.z=mix(blockRelief.z,.55,laid.x*layer);
   }
+#ifdef SNOWY
+  laid.z*=1.-layer; // snow with ruts lies there already, made by snow.mjs
+#endif
   if(laid.z+laid.w>.001){
     float white=smoothstep(.10,.55,laid.z*(1.-.55*worked)+(grain.g-.5)*.34*smoothstep(0.,.3,laid.z));
     float tan=smoothstep(.12,.7,laid.w*(1.-.7*worked)+(grain.r-.5)*.4*smoothstep(0.,.3,laid.w));
