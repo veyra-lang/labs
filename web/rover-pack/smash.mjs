@@ -9,7 +9,7 @@ import { EVERY, yard } from './yard.mjs'
 import { stock } from './stock.mjs'
 import { flecks } from './flecks.mjs'
 import { tidy, wreck } from './wreck.mjs'
-import { FLIERS, dents, fitOf } from './damage.mjs'
+import { FLIERS, dents, fitOf, sparesOf } from './damage.mjs'
 import { bangs } from './bangs.mjs'
 import { sketch } from './sketch.mjs'
 
@@ -183,6 +183,7 @@ export function smash(host, pack) {
       damage: true,
       worn: [kept()],
       sound: ALONE.includes(plan.mode),
+      parts: (grid ?? []).map(l => sparesOf(l?.build)),
       bare: (grid ?? []).map(l =>
         fitOf(bodyOf(l)).flatMap((at, k) => (at ? [] : [FLIERS[k].name])),
       ),
@@ -383,13 +384,15 @@ export function smash(host, pack) {
       mesh.matrix.compose(spot.set(b[o], b[o + 1], b[o + 2]), Q, one)
       mesh.matrix.multiply(
         // The mast is a mesh with its foot at the origin, the others are cut from the hull.
-        flier.name === 'pennant'
-          ? shift.makeTranslation(0, -0.26, 0)
-          : shift.makeTranslation(
-              -rover.fit[id % 64][0],
-              -rover.fit[id % 64][1],
-              -rover.fit[id % 64][2],
-            ),
+        flier.take
+          ? shift.identity()
+          : flier.name === 'pennant'
+            ? shift.makeTranslation(0, -0.26, 0)
+            : shift.makeTranslation(
+                -rover.fit[id % 64][0],
+                -rover.fit[id % 64][1],
+                -rover.fit[id % 64][2],
+              ),
       )
       mesh.matrixWorldNeedsUpdate = true
     }
