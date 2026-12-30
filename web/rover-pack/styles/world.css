@@ -1,1 +1,29 @@
-/* The winter circuit and the things to pick up. */
+/* The winter circuit in the list of circuits: a thin gold line, a sprig of fir
+   on the corner of the picture and a little snow on its upper edge. */
+.tile[data-track='50'] {
+  position: relative;
+}
+.tile[data-track='50']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 1px solid rgb(232 190 110 / 55%);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.tile[data-track='50']::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 8%;
+  right: 8%;
+  height: 11px;
+  z-index: 2;
+  background:
+    radial-gradient(circle at 50% 100%, #f4f8ff 60%, transparent 62%) 0 0 / 26px 11px repeat-x,
+    linear-gradient(#f4f8ff, #dfe9f8) 0 6px / 100% 4px no-repeat;
+  border-radius: 6px;
+  opacity: 0.94;
+  pointer-events: none;
+}

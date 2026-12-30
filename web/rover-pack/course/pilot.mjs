@@ -1,0 +1,479 @@
+// A driver for rovers without a player.
+//
+// prepare(track) finds two ways around a circuit once: a careful one that takes the slow
+// lanes, and a bold one that jumps and takes the narrow bridges. pilots(track, race)
+// gives drive(i) -> { steer, throttle, brake, recover }. It reads the state of the race
+// and its clock and remembers nothing, so races repeat exactly.
+import { around, atan2, clamp, cos, far, mix, sin, turn } from './math.mjs'
+
+const DT = 1 / 120
+const ROW = 0.5 // metres between two rows of a way
+const ROOM = 0.36 // half a rover and a hand
+const G = 9.81
+const STEEP = 0.72 // slope across the road that a rover cannot hold
+
+/** Grip and drag of the grounds for a rover that has the right tires on. */
+const PACE = [1, 0.98, 0.95, 0.66, 0.6, 0.64, 0.6, 0.9, 0.97]
+/** Numbers that follow the simulation. physics: change them here when the grip changes. */
+export const FEEL = {
+  corner: 6.7, // m/s2 across at grip 1
+  brake: 7, // m/s2 at grip 1
+  top: 1.15, // top speed for each m/s of kit.free
+}
+
+const hash = (a, b, c) => {
+  let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 7, 668265263) ^ Math.imul(c + 13, 2147483647)
+  h = Math.imul(h ^ (h >>> 13), 1274126177)
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+}
+
+const end = (v, w) => (typeof v === 'function' ? v(w) : v)
+/** What is closed and what is slow across the road at q metres of an element. */
+function across(l, q, w, bold) {
+  const shut = []
+  const slow = []
+  for (const b of l.bars ?? []) {
+    if (q < b.from || q > b.to) continue
+    if (b.wall !== undefined) {
+      if (b.reach !== undefined) shut.push(b.wall > 0 ? [w - b.reach, 99] : [-99, -w + b.reach])
+      // The open lane lies on the other side of the rough one.
+      else slow.push(b.wall > 0 ? [-w + b.open, 99, b.cost] : [-99, w - b.open, b.cost])
+    } else if (b.bridge) slow.push([-99, b.a, 0.14], [b.b, 99, 0.14])
+    else if (b.deck) {
+      if (q > 0.5) slow.push([b.a - 0.32, b.a + 0.3, 3], [b.b - 0.3, b.b + 0.32, 3])
+    } else if (b.water !== undefined) {
+      slow.push(b.side > 0 ? [-99, w - b.lane, b.water] : [-w + b.lane, 99, b.water])
+    } else if (b.belt !== undefined) slow.push([b.a, b.b, -0.02 * b.belt])
+    else shut.push([end(b.a, w), end(b.b, w)])
+  }
+  for (const a of l.air ?? []) {
+    if (!a.lane) continue
+    const cut = a.side * (w - a.lane)
+    // From the rail on there is no way between the lane and the ramp.
+    if (q > 0.6 && q < a.far + 0.6) {
+      if (bold) shut.push(a.side > 0 ? [cut - 0.1, 99] : [-99, cut + 0.1])
+      else shut.push(a.side > 0 ? [-99, cut] : [cut, 99])
+    }
+  }
+  return { shut, slow }
+}
+
+function way(track, bold) {
+  const count = Math.max(24, Math.round(track.length / ROW))
+  const step = track.length / count
+  const LANES = 21
+  const rows = []
+  const busy = []
+  for (let r = 0; r < count; r++) {
+    const s = r * step
+    const p = track.sample(s, 0)
+    const w = p.width - 0.02
+    const shut = []
+    const slow = []
+    for (const l of track.shapes) {
+      const q = around(s - l.s + step, track.length) - step
+      if (q > l.length + step) continue
+      const a = across(l, clamp(q, 0, l.length), w, bold)
+      shut.push(...a.shut)
+      slow.push(...a.slow)
+    }
+    busy.push(track.shapes.some(l => l.f && around(s - l.s, track.length) <= l.length))
+    rows.push({ s, x: p.x, z: p.z, c: cos(p.yaw), n: sin(p.yaw), w, k: p.curve, shut, slow })
+  }
+  // The cheapest row of lanes that is never closed.
+  const reach = r => rows[r].w - ROOM
+  const at = (r, c) => reach(r) * ((2 * c) / (LANES - 1) - 1)
+  const cost = rows.map((a, r) =>
+    Array.from({ length: LANES }, (_, c) => {
+      const d = at(r, c)
+      const p = track.sample(a.s, d)
+      let v = (step * (1 - clamp(d * a.k, -0.6, 0.6))) / PACE[p.surface]
+      // The edge of a raised lane or of a hole is no place to drive along.
+      if (Math.abs(p.bank) > STEEP) v += 4 * step
+      for (const [lo, hi, more] of a.slow) if (d > lo && d < hi) v += more * step * 2
+      for (const [lo, hi] of a.shut)
+        if (d > lo - ROOM + 0.05 && d < hi + ROOM - 0.05)
+          v += 40 + 10 * Math.min(d - lo + ROOM, hi + ROOM - d)
+      return v
+    }),
+  )
+  let sum = Array(LANES).fill(0)
+  const from = rows.map(() => new Uint8Array(LANES))
+  // Two laps, so that the end meets the beginning.
+  for (let k = 0; k < count * 2; k++) {
+    const r = k % count
+    const next = Array(LANES).fill(1e9)
+    for (let c = 0; c < LANES; c++)
+      for (let b = Math.max(0, c - 4); b <= Math.min(LANES - 1, c + 4); b++) {
+        const move = (at(r, c) - at((r + count - 1) % count, b)) / step
+        const v = sum[b] + cost[r][c] + 0.9 * step * move * move
+        if (v < next[c]) {
+          next[c] = v
+          from[r][c] = b
+        }
+      }
+    const least = next.reduce((a, b) => Math.min(a, b))
+    sum = next.map(v => v - least)
+  }
+  let c = sum.indexOf(Math.min(...sum))
+  const lane = Array(count)
+  for (let k = count * 2 - 1; k >= 0; k--) {
+    const r = k % count
+    lane[r] = c
+    c = from[r][c]
+  }
+  // The free space around it.
+  const d = new Float64Array(count)
+  const lo = new Float64Array(count)
+  const hi = new Float64Array(count)
+  let blocked = null
+  for (let r = 0; r < count; r++) {
+    d[r] = at(r, lane[r])
+    lo[r] = -reach(r)
+    hi[r] = reach(r)
+    for (const [a, b] of rows[r].shut)
+      if (d[r] >= (Math.max(a, -rows[r].w) + Math.min(b, rows[r].w)) / 2)
+        lo[r] = Math.max(lo[r], b + ROOM)
+      else hi[r] = Math.min(hi[r], a - ROOM)
+    if (lo[r] > hi[r]) {
+      if (lo[r] - hi[r] > 0.16) blocked ??= rows[r].s
+      lo[r] = hi[r] = (lo[r] + hi[r]) / 2
+    }
+    for (const [a, b, more] of rows[r].slow)
+      if (more > 0.1 && !(d[r] > a && d[r] < b)) {
+        if (d[r] >= b) lo[r] = Math.min(hi[r], Math.max(lo[r], b + 0.2))
+        else hi[r] = Math.max(lo[r], Math.min(hi[r], a - 0.2))
+      }
+    d[r] = clamp(d[r], lo[r], hi[r])
+    const steep = v => Math.abs(track.sample(rows[r].s, v).bank) > STEEP
+    if (busy[r] && !steep(d[r])) {
+      for (let v = d[r]; v < hi[r]; v += 0.1) if (steep(v + 0.1)) hi[r] = Math.max(d[r], v - 0.2)
+      for (let v = d[r]; v > lo[r]; v -= 0.1) if (steep(v - 0.1)) lo[r] = Math.min(d[r], v + 0.2)
+    }
+  }
+  // Be in line a little before a lane begins and a little after it ends.
+  for (const list of [lo, hi]) {
+    const tight = list === lo ? Math.max : Math.min
+    const was = Float64Array.from(list)
+    for (let r = 0; r < count; r++)
+      for (let o = -1; o <= 4; o++) list[r] = tight(list[r], was[around(r + o, count)])
+  }
+  for (let r = 0; r < count; r++) {
+    if (lo[r] > hi[r]) lo[r] = hi[r] = (lo[r] + hi[r]) / 2
+    // On a plank or in a lane: along the middle, not from edge to edge.
+    const half = (hi[r] - lo[r]) / 2
+    if (half < 0.8 && rows[r].shut.length) {
+      const mid = (hi[r] + lo[r]) / 2
+      const keep = Math.max(0.04, 2 * half - 0.8)
+      lo[r] = mid - Math.min(half, keep)
+      hi[r] = mid + Math.min(half, keep)
+    }
+    d[r] = clamp(d[r], lo[r], hi[r])
+  }
+  // Bend it as little as possible inside that space.
+  for (const h of [9, 6, 4, 3, 2, 1])
+    for (let round = 0; round < 70; round++)
+      for (let k = 0; k < count; k++) {
+        const r = round % 2 ? count - 1 - k : k
+        const a = rows[r]
+        const pull = (o, side) => {
+          const m = around(r + o * side, count)
+          const b = rows[m]
+          return (b.x + b.c * d[m] - a.x) * a.c + (b.z + b.n * d[m] - a.z) * a.n
+        }
+        const near = pull(h, 1) + pull(h, -1)
+        const wide = pull(2 * h, 1) + pull(2 * h, -1)
+        const want = (4 * near - wide) / 6
+        d[r] = clamp(mix(d[r], want, 0.7), lo[r], hi[r])
+      }
+  const px = rows.map((a, r) => a.x + a.c * d[r])
+  const pz = rows.map((a, r) => a.z + a.n * d[r])
+  const bend = rows.map((_, r) => {
+    const a = around(r - 2, count)
+    const b = (r + 2) % count
+    const one = atan2(px[r] - px[a], pz[a] - pz[r])
+    const two = atan2(px[b] - px[r], pz[r] - pz[b])
+    const l = far(px[b] - px[a], pz[b] - pz[a])
+    return Math.abs(turn(two - one)) / Math.max(0.3, l * 0.5)
+  })
+  const ground = new Uint8Array(count)
+  const slope = new Float64Array(count)
+  const lean = new Float64Array(count)
+  for (let r = 0; r < count; r++) {
+    const p = track.sample(rows[r].s, d[r])
+    ground[r] = p.surface
+    slope[r] = (track.sample(rows[r].s + 0.5, d[r]).y - track.sample(rows[r].s - 0.5, d[r]).y) / 1
+    lean[r] = p.bank * -Math.sign(rows[r].k)
+  }
+  return { count, step, d, lo, hi, bend, ground, slope, lean, rows, busy, blocked }
+}
+
+export function prepare(track) {
+  if (!track.ways) {
+    const safe = way(track, false)
+    const holes = track.shapes.some(l => l.air?.some(a => a.lane))
+    Object.defineProperty(track, 'ways', { value: [safe, holes ? way(track, true) : safe] })
+  }
+  return track.ways
+}
+
+/** The free place across the road that is nearest to d. For the steering aid. */
+export function guide(track, s, d = 0) {
+  const w = prepare(track)[0]
+  const r = Math.floor(around(s, track.length) / w.step) % w.count
+  const width = w.rows[r].w - ROOM
+  let best = clamp(d, -width, width)
+  let least = 1e9
+  for (const v of [best, ...w.rows[r].shut.flatMap(([a, b]) => [a - ROOM, b + ROOM])]) {
+    if (Math.abs(v) > width + 0.01) continue
+    if (w.rows[r].shut.some(([a, b]) => v > a - ROOM + 0.02 && v < b + ROOM - 0.02)) continue
+    if (Math.abs(v - d) < least) {
+      least = Math.abs(v - d)
+      best = v
+    }
+  }
+  return least < 1e9 ? best : w.d[r]
+}
+
+/** The fastest speed at every row that still allows the bends to come. */
+function speeds(track, w, kit, feel) {
+  const v = new Float64Array(w.count)
+  const slowdown = new Float64Array(w.count)
+  for (let r = 0; r < w.count; r++) {
+    const grip = kit.grip[w.ground[r]] ?? 0.8
+    const side = feel.corner * grip + G * 0.75 * clamp(w.lean[r], -0.5, 0.8)
+    v[r] = Math.min(kit.free * feel.top, Math.sqrt(Math.max(1.4, side) / (0.008 + w.bend[r])))
+    slowdown[r] = Math.max(1.2, feel.brake * grip * 0.8 + G * w.slope[r])
+  }
+  for (const l of track.shapes) {
+    // Nothing slows a rover in the air.
+    for (const a of l.flights ?? [])
+      for (let q = 0; q < 5; q += w.step)
+        slowdown[Math.floor(around(l.s + a.q + q, track.length) / w.step) % w.count] = 0.8
+    if (l.item?.type === 'logs' || l.item?.type === 'steps' || l.item?.type === 'moguls')
+      for (let q = 0; q < l.length; q += w.step) {
+        const r = Math.floor(around(l.s + q, track.length) / w.step) % w.count
+        v[r] = Math.min(v[r], l.item.type === 'moguls' ? 7 : 7.6)
+      }
+  }
+  for (let k = 2 * w.count - 1; k >= 0; k--) {
+    const r = k % w.count
+    const n = (r + 1) % w.count
+    v[r] = Math.min(v[r], Math.sqrt(v[n] * v[n] + 2 * slowdown[r] * w.step))
+  }
+  return v
+}
+
+/** Drivers for the rovers of a race. options.skill 0 to 2, options.bold -1 none, 1 always. */
+export function pilots(track, race, options = {}) {
+  const { skill = 2, falls = () => 0, bold, seed = 1, memo = () => 0, help = () => {} } = options
+  const { body, kit, rubber } = race.data
+  const n = race.cars.length
+  const ways = prepare(track)
+  const plans = Array.from({ length: n }, (_, i) => {
+    const own = { free: kit.free[i], grip: Array.from(rubber.grip.subarray(i * 9, i * 9 + 9)) }
+    return ways.map(w => speeds(track, w, own, FEEL))
+  })
+  const talent = [0.86, 0.94, 1][skill]
+  const risky = track.shapes.map((l, k) => [l, k]).filter(([l]) => l.air?.some(a => a.lane))
+  const waits = track.shapes.filter(l => l.wait || l.least)
+  const wrap = d => d - Math.round(d / track.length) * track.length
+
+  /** 1 for the bold way at this place, 0 for the careful one. */
+  function choose(i, s, lap) {
+    if (bold === -1 || ways[0] === ways[1]) return 0
+    let best = null
+    let gap = 1e9
+    for (const [l, k] of risky) {
+      const to = around(l.s + l.length + 1 - s, track.length)
+      if (to < gap) {
+        gap = to
+        best = [l, k]
+      }
+    }
+    if (!best) return 0
+    if (bold === 1) return 1
+    const nerve = [0.25, 0.55, 0.85][skill] - 0.4 * falls(i, best[1])
+    return hash(i * 31 + seed, best[1], lap) < nerve ? 1 : 0
+  }
+
+  return function drive(i) {
+    const s = body.s[i]
+    const speed = body.speed[i]
+    const time = race.tick * DT
+    const lap = Math.floor((body.progress[i] + 8) / track.length)
+    let mode = choose(i, s, lap)
+    // On the wrong side of a rail the other way is the only one.
+    const closed = (m, d) => {
+      const a = ways[m]
+      return a.rows[Math.floor(around(s + 0.4, track.length) / a.step) % a.count].shut.some(
+        ([x, y]) => d > x && d < y,
+      )
+    }
+    if (closed(mode, body.d[i]) && !closed(1 - mode, body.d[i])) mode = 1 - mode
+    // Too late to get across to it, or too slow for the jump: take the way that is near.
+    if (ways[0] !== ways[1])
+      for (const [l] of risky) {
+        const gap = wrap(l.s - s)
+        if (gap < 0 || gap > 14) continue
+        const off = ways.map(a =>
+          Math.abs(a.d[Math.floor(around(l.s, track.length) / a.step) % a.count] - body.d[i]),
+        )
+        const reach = 0.5 + 0.28 * gap
+        const run = Math.sqrt(speed * speed + 2 * 2.6 * Math.max(0, gap + 1))
+        if (off[mode] > reach && off[1 - mode] < off[mode]) mode = 1 - mode
+        else if (
+          mode === 1 &&
+          off[0] < reach &&
+          Math.min(run, kit.free[i] * 1.4) < l.air[0].least + 0.3
+        )
+          mode = 0
+        break
+      }
+    const w = ways[mode]
+    const plan = plans[i][mode]
+    const row = m => Math.floor(around(s + m, track.length) / w.step) % w.count
+    const ahead = 0.9 + speed * 0.32
+    const r = row(ahead)
+    let d = w.d[r]
+    let lo = w.lo[r]
+    let hi = w.hi[r]
+    // Everything between the rear wheels and that place counts, not the place alone.
+    for (let m = -0.4; m < ahead; m += w.step) {
+      const k = row(m)
+      if (w.lo[k] > hi || w.hi[k] < lo) continue
+      lo = Math.max(lo, w.lo[k])
+      hi = Math.min(hi, w.hi[k])
+    }
+    // Every driver has a line of their own, a hand beside the best one.
+    const wobble =
+      (hash(i, seed, 3) - 0.5) * [0.7, 0.4, 0.22][skill] +
+      [0.22, 0.1, 0.03][skill] * sin(time * (0.5 + 0.3 * hash(i, 5, seed)) + i * 2)
+    d += hi - lo < 1.5 ? wobble * 0.25 : wobble
+    let limit = plan[row(speed * 0.06)] * talent * (1 - 0.03 * hash(i, 9, seed))
+
+    // Rovers in the way. On a plank nobody goes beside anybody, and who is not in line slows.
+    const plank = hi - lo < 1.5 && w.rows[r].shut.length > 0
+    if (plank) {
+      const off = Math.max(lo - body.d[i], body.d[i] - hi)
+      if (off > -0.1) limit = Math.min(limit, 6.5 - 6 * clamp(off + 0.1, 0, 0.7))
+    }
+    let push = 0
+    for (let j = 0; j < n; j++) {
+      if (j === i || body.finished[j]) continue
+      const gap = wrap(body.s[j] - s)
+      if (gap < -0.7 || gap > 1.2 + speed * 0.5) continue
+      const beside = body.d[j] - body.d[i]
+      if (gap > 0.7 && body.speed[j] > speed + 0.2) continue
+      if (Math.abs(beside) > 0.8) continue
+      const right = hi - body.d[j]
+      const left = body.d[j] - lo
+      const way = Math.abs(beside) > 0.12 ? -Math.sign(beside) : right > left ? 1 : -1
+      const room = way > 0 ? right : left
+      if ((gap > 0.6 && room < 0.62) || (plank && gap > 0.2)) {
+        limit = Math.min(limit, Math.max(1, body.speed[j] + (gap - 1) * 1.4))
+        continue
+      }
+      push += way * (0.82 - Math.abs(beside)) * (gap > 0.6 ? 1 : 0.6)
+    }
+    d = clamp(d + (plank ? 0 : clamp(push, -0.9, 0.9)), lo, Math.max(lo, hi))
+
+    // Moving things: find the free side at the time of arrival, or arrive later.
+    for (const l of waits) {
+      const mid = l.wait ? l.wait.q : l.length / 2
+      const gap = wrap(l.s + mid - s)
+      if (gap < 0.2 || gap > 16) continue
+      const half = w.rows[row(gap)].w - 0.34
+      const soon = gap / Math.max(2.2, speed)
+      if (l.least) {
+        const must = l.least(time + soon)
+        const can = Math.min(kit.free[i], Math.sqrt(speed * speed + 2 * 3 * Math.max(0, gap - 1)))
+        if (must > can && gap > l.length / 2 + 0.4)
+          limit = Math.min(limit, Math.max(0, (gap - l.length / 2 - 0.8) * 1.1))
+        continue
+      }
+      if (gap < 1.1) continue
+      const place = t => {
+        const shut = l.wait.at(t, half + 0.34)
+        let best
+        for (const v of [
+          clamp(w.d[row(gap)], -half, half),
+          ...shut.flatMap(([a, b]) => [a - 0.42, b + 0.42]),
+        ]) {
+          if (Math.abs(v) > half + 0.02) continue
+          if (shut.some(([a, b]) => v > a - 0.38 && v < b + 0.38)) continue
+          if (best === undefined || Math.abs(v - w.d[row(gap)]) < Math.abs(best - w.d[row(gap)]))
+            best = v
+        }
+        return best
+      }
+      let v = place(time + soon)
+      if (v === undefined) {
+        let wait = soon
+        while (v === undefined && wait < soon + 6) v = place(time + (wait += 0.2))
+        limit = Math.min(limit, gap > 1.6 ? Math.max(0.6, (gap - 0.9) / wait) : 0)
+      }
+      if (v !== undefined && gap < 9) d = mix(v, d, clamp((gap - 5) / 4))
+    }
+
+    // With a wall between here and there, keep to this side of it.
+    const mine = body.d[i]
+    if (w.rows[row(0.4)].shut.some(([a, b]) => (mine <= b && d >= b) || (mine >= a && d <= a)))
+      for (const m of [0.4, ahead])
+        for (const [a, b] of w.rows[row(m)].shut)
+          if (mine >= (Math.max(a, -9) + Math.min(b, 9)) / 2) d = Math.max(d, b + ROOM)
+          else d = Math.min(d, a - ROOM)
+
+    // Beside a raised lane nobody gets up its side: stay below until it ends.
+    if ((w.busy[r] || w.busy[row(0.5)]) && Math.abs(d - body.d[i]) > 0.25) {
+      const way = Math.sign(d - body.d[i])
+      let level = track.sample(s + 0.5, body.d[i]).y
+      for (let v = body.d[i] + way * 0.2; (d - v) * way > 0; v += way * 0.2) {
+        const y = track.sample(s + 0.5, v).y
+        if (y - level > 0.13) {
+          d = v - way * (ROOM + 0.2)
+          break
+        }
+        level = y
+      }
+    }
+
+    const p = track.sample(s + ahead, clamp(d, -w.rows[r].w + 0.3, w.rows[r].w - 0.3))
+    const drift = body.vx[i] * cos(body.yaw[i]) + body.vz[i] * sin(body.yaw[i])
+    const aim = turn(atan2(p.x - body.x[i], body.z[i] - p.z) - body.yaw[i])
+    const steer = clamp(
+      ((aim * 2.7 - 0.141 * drift - 0.11 * body.yawRate[i]) * (1 + 0.012 * speed * speed)) / 1.97,
+      -1,
+      1,
+    )
+    // Against a wall: back off, then try again. After three tries somebody helps.
+    if (body.stuck[i] > 0.6 && !memo(i, 0)) {
+      const same = Math.abs(wrap(s - memo(i, 2))) < 3
+      memo(i, 1, same ? memo(i, 1) + 1 : 1)
+      memo(i, 2, s)
+      memo(i, 0, 80)
+      if (memo(i, 1) > 3) {
+        memo(i, 0, 0)
+        memo(i, 1, 0)
+        help(i)
+      }
+    }
+    if (memo(i, 0)) {
+      memo(i, 0, memo(i, 0) - 1)
+      return { steer: -steer, throttle: 0, brake: 1, recover: false }
+    }
+    if (Math.abs(aim) > 1.25 && speed < 2)
+      return { steer: Math.sign(aim), throttle: 0.55, brake: 0, recover: false }
+    const over = speed - limit
+    let brake = over > 0.35 ? clamp((over - 0.2) * 0.7) : 0
+    // A tap on the brake with the wheels turned starts a slide: brake softly there.
+    const turned = Math.max(Math.abs(steer), Math.abs(body.steer?.[i] ?? 0))
+    if (speed > 4.4 && turned > 0.25 && !(body.brake?.[i] > 0.25)) brake = Math.min(brake, 0.24)
+    return {
+      steer,
+      throttle: over > 0.1 ? 0 : clamp(0.35 + (limit - speed) * 1.6),
+      brake,
+      recover: !!body.tipped[i],
+    }
+  }
+}

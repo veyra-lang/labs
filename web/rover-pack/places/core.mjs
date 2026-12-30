@@ -19,19 +19,13 @@ export const places = [
   [
     'the live race',
     'c=Ns(n,e,a),l=ps(c),h=ps(c),u=new Uint32Array($f)',
-    'c=RP.wrap(Ns(n,e,a),e,PL,!0,r),l=ps(c),h=ps(c),u=new Uint32Array($f)',
+    'c=RP.wrap(Ns(n,e,a),e,PL,!0,r,a.players,s,i),l=ps(c),h=ps(c),u=new Uint32Array($f)',
   ],
   [
     'the replayed race',
     'R=Ns(n,e,a),E=Array(t.length).fill(null)',
-    'R=RP.wrap(Ns(n,e,a),e,PL,!1,r),E=Array(t.length).fill(null)',
+    'R=RP.wrap(Ns(n,e,a),e,PL,!1,r,a.players,s,i),E=Array(t.length).fill(null)',
   ],
-  [
-    'a race that ends by its rules',
-    'c.tick>=y+Math.min(190,t.length===1?52:190))){m=!0;break}',
-    'c.tick>=y+Math.min(190,t.length===1?52:190))||RP.over(c)){m=!0;break}',
-  ],
-  ['results', 'let v=N3(c.cars,t)', 'let v=RP.rank(c,N3(c.cars,t))'],
   [
     'turbo key',
     '["KeyR","recover"]]',
@@ -48,22 +42,21 @@ export const places = [
     'if(!e()||p.metaKey',
     'if(e()&&!p.repeat&&(p.code==="Enter"||p.code==="Space")&&t("skip"),!e()||p.metaKey',
   ],
-  ['weather', 'T=h==="dusk"||h==="blue"', 'T=h==="dusk"||h==="blue"||h==="night"||h==="aurora"||h==="fair"'],
+  [
+    'weather',
+    'T=h==="dusk"||h==="blue"',
+    'T=h==="dusk"||h==="blue"||h==="night"||h==="aurora"||h==="fair"',
+  ],
   ['the pack', 'ic,Mt="",', 'ic,RP,Mt="",'],
   [
     'the plan of a race',
     'async function ud(n=Ri,e){if(sc())return;sn||(sn=So(Un));',
-    'async function ud(n=Ri,e){if(sc())return;let PL=RP.plan(n);PL&&PL.track!=null&&(Un=PL.track,sn=So(Un)),sn||(sn=So(Un)),sn.sky=PL&&PL.sky||null;',
+    'async function ud(n=Ri,e){if(sc())return;let PL=RP.plan(n);PL&&PL.track!=null&&(Un=PL.track,sn=PL.road||So(Un)),sn||(sn=So(Un)),sn.sky=PL&&PL.sky||null;',
   ],
   [
     'field, laps and rivals',
     ',l=["Juno","Kit","Ollie","Sol","Max","Lia","Bex"];for(let u=1;u<i;u++)',
     ',l=["Juno","Kit","Ollie","Sol","Max","Lia","Bex"];PL&&PL.count&&(i=PL.count,s=PL.seed,r=PL.laps,o=PL.skill);for(let u=1;u<i;u++)',
-  ],
-  [
-    'names of the rivals',
-    'name:l[(sn.id+u-1)%l.length]',
-    'name:PL&&PL.names?PL.names[u-1]:l[(sn.id+u-1)%l.length]',
   ],
   [
     'hand over the plan',
@@ -74,9 +67,8 @@ export const places = [
   [
     'before the stage is built',
     'if(await Af(),Wi===n&&(await Zt.start(t,i,s),',
-    'let GL=RP.begin(e);if(await Af(),Wi===n&&(await Zt.start(t,i,s),',
+    'RP.begin(e);if(await Af(),Wi===n&&(await Zt.start(t,i,s),',
   ],
-  ['ghosts', 'r&&Wi===n&&Zt.setGhost(r)}', 'r&&Wi===n&&Zt.setGhost(r)}else GL&&Zt.setGhost(GL);'],
   ['race display', 'fd=Bg(Tn,ye,fi.touch),', 'fd=RP.hud(ye,Bg(Tn,ye,fi.touch)),'],
   ['driver input', 's=i&&!t.watch?ic.read(e):', 's=i&&!t.watch?RP.input(t,ic.read(e)):'],
   [
@@ -122,25 +114,14 @@ export const places = [
   [
     'controls',
     '["Recover","R \\xB7 Y"]',
-    '["Turbo","Shift \\xB7 RB"],["Look back","B \\xB7 R3"],["Recover","R \\xB7 Y"]',
-  ],
-  ['home', 'Er(Gg(we),"home")', 'RP.mood(null),Er(RP.home(Gg(we)),"home")'],
-  ['race menu', 'Tr(Wg(we),"events",Co(we.track))', 'RP.open("events")'],
-  [
-    'garage menu',
-    'Yt("tune","Tuning","tune"),',
-    'Yt("tune","Tuning","tune"),Yt("style","Style","star"),',
+    '["Turbo","Shift \\xB7 RB"],["Look back","B \\xB7 R3"],["Recover, restart in Time attack","R \\xB7 Y"]',
   ],
   [
     'music in the sound object',
     'e.configure(l),e.setRace(a,c)',
-    'e.configure(l),e.setRace(a,c),RP.sound(n)',
+    'e.configure(l),e.setRace(a,c),RP.sound(n),RP.weather.sound(n)',
   ],
-  [
-    'after the first menu',
-    'vd.get("campaign")==="1"&&_d("championship"),',
-    'vd.get("campaign")==="1"&&_d("championship"),RP.boot(),',
-  ],
+  ['after the first menu', 'vd.get("campaign")==="1"&&_d("championship"),', 'RP.boot(),'],
   [
     'leave the replay',
     'function Ci(n,e){let t=xd;',
@@ -149,7 +130,7 @@ export const places = [
   [
     'build the stage',
     'p=Ym(r,C,i),await at.ready',
-    'p=Ym(r,C,i),RP.mount({scene:r,camera:i,track:g,quality:C,players:de,me:$e,sunDir:at.sunDir,hemi:a}),await at.ready',
+    'p=Ym(r,C,i),RP.mount({scene:r,camera:i,track:g,quality:C,players:de,me:$e,models:d,sunDir:at.sunDir,hemi:a}),await at.ready',
   ],
   ['clear the stage', 'function ce(){ae=null,', 'function ce(){RP.unmount(),ae=null,'],
   [

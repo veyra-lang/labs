@@ -1,1 +1,637 @@
-/* The garage: upgrades, looks, the pennant. */
+/* The garage: Upgrades, Style, Rover, Repair. The rover stands in the middle,
+   the controls around it. */
+:is([data-screen='upgrades'], [data-screen='style'], [data-screen='rover'], [data-screen='repair'])
+  #shade {
+  background:
+    linear-gradient(90deg, #060806d9 0%, #06080680 22%, transparent 38%),
+    linear-gradient(270deg, #060806eb 0%, #060806b8 24%, transparent 42%),
+    linear-gradient(0deg, #060806b0 0%, transparent 30%);
+}
+.whose {
+  font: var(--font);
+  font-size: clamp(16px, 3vh, 42px);
+  text-transform: uppercase;
+  color: var(--acid);
+}
+.whose b {
+  font-weight: inherit;
+  color: var(--paper);
+}
+.bench {
+  --hot: #ff5b36;
+  position: absolute;
+  inset: 0;
+}
+.bench :is(.bench-tabs, .bench-lines, .bench-steps, .bench-info, .bench-for) {
+  position: absolute;
+}
+/* Whose upgrades these are. */
+.bench-for {
+  top: var(--y);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: 44px;
+  font-size: clamp(14px, 2.3vh, 28px);
+  white-space: nowrap;
+}
+.bench-kind {
+  min-height: 44px;
+  font-size: clamp(19px, 3.8vh, 54px);
+  color: var(--acid);
+}
+.bench-kind:hover {
+  color: var(--paper);
+}
+
+/* ---- groups ---- */
+.bench-tabs {
+  left: var(--x);
+  top: calc(var(--y) + 8.4vh);
+  display: flex;
+  gap: 1em;
+  font-size: clamp(20px, 4.5vh, 64px);
+}
+.bench-tab {
+  position: relative;
+  min-height: 44px;
+  font-size: inherit;
+  text-shadow: 0 2px 12px #000c;
+}
+.bench-tab::after {
+  content: '';
+  position: absolute;
+  left: 0.08em;
+  right: 0.16em;
+  bottom: 0;
+  height: 0.13em;
+  background: var(--acid);
+  transform: skewX(-25deg) scaleX(0);
+  transform-origin: 0 0;
+  transition: transform 0.18s;
+}
+.bench-tab[aria-selected='true'] {
+  color: var(--acid);
+}
+.bench-tab[aria-selected='true']::after {
+  transform: skewX(-25deg);
+}
+.bench-tab:hover {
+  color: var(--acid);
+}
+
+/* ---- lines of a group ---- */
+.bench-lines {
+  left: var(--x);
+  top: calc(var(--y) + 18.5vh);
+  width: min(21vw, 38vh);
+  display: grid;
+  gap: 0.9vh;
+}
+.bench-lines:empty {
+  display: none;
+}
+.bench-line {
+  --cut: 1.5vh;
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 0.75vh;
+  min-height: max(46px, 8.6vh);
+  padding: 0.7vh 2vh 0.9vh 2.3vh;
+  margin-left: calc(var(--cut) * -0.7);
+  text-align: left;
+  font-size: clamp(18px, 3.6vh, 50px);
+  text-shadow: 0 2px 10px #000c;
+  clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+}
+.bench-line b,
+.gear b {
+  font-weight: inherit;
+}
+.bench-line:hover {
+  color: var(--acid);
+}
+.bench-line[aria-pressed='true'] {
+  background: var(--acid);
+  color: var(--ink);
+  text-shadow: none;
+}
+.pips {
+  display: flex;
+  gap: 0.42vh;
+  transform: skewX(-25deg);
+}
+.pips i {
+  width: max(13px, 2.4vh);
+  height: max(5px, 0.8vh);
+  background: #fff3;
+}
+.pips .had {
+  background: #fff9;
+}
+.pips .on {
+  background: var(--acid);
+}
+[aria-pressed='true'] .pips i {
+  background: #0003;
+}
+[aria-pressed='true'] .pips .had {
+  background: #0007;
+}
+[aria-pressed='true'] .pips .on {
+  background: var(--ink);
+}
+
+/* ---- the steps of a line ---- */
+.bench-steps {
+  left: var(--x);
+  right: calc(var(--x) + min(27vw, 50vh) + 2.4vw);
+  bottom: var(--foot);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.5vw;
+}
+.gear {
+  --cut: 1.7vh;
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: start;
+  align-items: start;
+  gap: 0.5vh;
+  min-height: max(64px, 12vh);
+  padding: 1.5vh 2vh 1.3vh 2.4vh;
+  text-align: left;
+  white-space: normal;
+  font-size: clamp(14px, 2.5vh, 34px);
+  line-height: 0.98;
+  background: #0b0e0ce0;
+  color: var(--paper);
+  clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+  transition: background 0.12s;
+}
+.gear small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  font:
+    700 clamp(12px, 1.95vh, 24px) / 1.1 Barlow,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #d5d8c9;
+  white-space: nowrap;
+}
+.gear small s {
+  opacity: 0.6;
+}
+.gear.worn small,
+.gear.buy small {
+  color: var(--acid);
+}
+.gear.first {
+  color: #fffdf2a8;
+}
+.gear:hover {
+  background: #1f241d;
+}
+.gear[aria-pressed='true'] {
+  background: var(--acid);
+  color: var(--ink);
+}
+.gear[aria-pressed='true'] small {
+  color: var(--ink);
+}
+/* Twelve tires stand in two rows. */
+[data-group='tires'] .bench-steps,
+[data-page='rover'] .bench-steps {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.8vh 0.5vw;
+}
+[data-group='tires'] .gear {
+  grid-template: 1fr auto / auto 1fr;
+  column-gap: 0.55em;
+  min-height: max(56px, 11.4vh);
+  padding: 1vh 1.6vh 1vh 1.5vh;
+}
+[data-group='tires'] .gear .tread {
+  grid-row: 1 / 3;
+  height: 8.6vh;
+  align-self: center;
+}
+[data-group='tires'] .gear b {
+  align-self: end;
+}
+[data-page='rover'] .gear {
+  min-height: max(48px, 8.6vh);
+}
+
+/* ---- about the selected thing ---- */
+.bench-info {
+  right: var(--x);
+  bottom: var(--foot);
+  width: min(27vw, 50vh);
+  display: grid;
+  align-content: end;
+  justify-items: start;
+  gap: 1.7vh;
+}
+.bench-info .title {
+  font-size: clamp(26px, 6.4vh, 92px);
+  text-wrap: balance;
+}
+.bench-info .note {
+  font-size: clamp(14px, 2.3vh, 28px);
+}
+.bench-info .action {
+  justify-self: stretch;
+  margin: 0.8vh 0 0;
+  min-height: max(50px, 9vh);
+  font-size: clamp(20px, 4.4vh, 62px);
+}
+.bench-info .action.is-worn {
+  --back: #0b0e0ce0;
+  color: var(--acid);
+}
+.bench-info .action:is(.is-short, .is-first) {
+  --back: #2a2e28;
+  color: var(--paper);
+  font-size: clamp(17px, 3.4vh, 48px);
+}
+.bench-info .action.shake {
+  animation: no 0.3s;
+}
+@keyframes no {
+  20%,
+  60% {
+    translate: -7px 0;
+  }
+  40%,
+  80% {
+    translate: 7px 0;
+  }
+}
+.hint {
+  font-size: clamp(14px, 2.2vh, 26px);
+  color: var(--acid);
+}
+.locked {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font: var(--font);
+  font-size: clamp(18px, 3.3vh, 46px);
+  text-transform: uppercase;
+}
+.locked .icon {
+  color: var(--acid);
+}
+
+/* ---- before and after ---- */
+.figures {
+  justify-self: stretch;
+  display: grid;
+  gap: 1.15vh;
+}
+.figures h3 {
+  font: inherit;
+  font-size: clamp(13px, 2vh, 24px);
+  color: #d5d8c9;
+}
+.figure {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0.35vh 0.8em;
+  font-size: clamp(13px, 2.1vh, 26px);
+}
+.figure em {
+  font-style: normal;
+  color: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+.figure s {
+  text-decoration: none;
+  opacity: 0.6;
+}
+.figure s::after {
+  content: ' →';
+}
+.figure small {
+  font-size: 0.8em;
+  opacity: 0.75;
+}
+.figure[data-change='1'] b {
+  color: var(--acid);
+}
+.figure[data-change='-1'] b {
+  color: #ff8264;
+}
+.gauge {
+  grid-column: 1 / -1;
+  position: relative;
+  height: max(6px, 1vh);
+  background: #fff2;
+  transform: skewX(-25deg);
+  overflow: hidden;
+}
+.gauge i {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+}
+.gauge i:first-child {
+  width: calc(min(var(--was), var(--is)) * 100%);
+  background: var(--paper);
+}
+.gauge i:last-child {
+  left: calc(min(var(--was), var(--is)) * 100%);
+  width: calc((max(var(--was), var(--is)) - min(var(--was), var(--is))) * 100%);
+  background: var(--acid);
+  transform-origin: 0 0;
+  animation: grow 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+[data-change='-1'] .gauge i:last-child {
+  background: var(--hot);
+}
+[data-group='tires'] .figures {
+  gap: 0.75vh;
+}
+[data-group='tires'] .figure {
+  grid-template-columns: 4em 1fr 5.4em;
+  align-items: center;
+}
+[data-group='tires'] .figure em {
+  grid-column: 3;
+  grid-row: 1;
+  text-align: right;
+  white-space: nowrap;
+}
+[data-group='tires'] .figure em small {
+  display: none;
+}
+[data-group='tires'] .gauge {
+  grid-column: 2;
+  grid-row: 1;
+}
+.bought .title {
+  animation: pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes pop {
+  from {
+    scale: 1.12;
+    color: var(--acid);
+  }
+}
+
+/* ---- looks ---- */
+.swatch {
+  display: block;
+  width: 100%;
+  height: 1.5vh;
+  min-height: 9px;
+  transform: skewX(-25deg);
+  background: linear-gradient(90deg, var(--a), var(--b));
+}
+.swatch.glow {
+  box-shadow: 0 0 1.6vh var(--a);
+}
+.swatch.horn {
+  width: auto;
+  height: auto;
+  background: none;
+  transform: none;
+  font-size: 1.5em;
+  line-height: 1;
+}
+[data-page='style'] .bench-steps {
+  grid-auto-columns: minmax(0, 11vw);
+}
+[data-page='style'] .gear {
+  grid-template-rows: auto 1fr auto;
+  gap: 1.1vh;
+}
+
+/* ---- repair ---- */
+.wounds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.8vh;
+  justify-self: stretch;
+}
+.wound {
+  --cut: 1.5vh;
+  display: grid;
+  justify-items: start;
+  gap: 0.3vh;
+  width: 100%;
+  padding: 1.2vh 2vh 1.3vh 2.6vh;
+  text-align: left;
+  white-space: normal;
+  font-size: clamp(16px, 2.9vh, 40px);
+  background: #0b0e0ce0;
+  clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+}
+.wound b {
+  font-weight: inherit;
+}
+.wound span {
+  font:
+    700 clamp(13px, 2vh, 24px) / 1.2 Barlow,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.wound[aria-pressed='true'] {
+  background: var(--acid);
+  color: var(--ink);
+}
+
+/* ---- a phone, upright: the rover above, everything else below it ---- */
+@media (max-aspect-ratio: 91/100) {
+  :is(
+      [data-screen='upgrades'],
+      [data-screen='style'],
+      [data-screen='rover'],
+      [data-screen='repair']
+    )
+    #shade {
+    background: linear-gradient(0deg, #060806f5 0%, #060806e6 46%, transparent 62%);
+  }
+  .bench {
+    top: 45%;
+    bottom: var(--foot);
+    display: grid;
+    grid-template: 'tabs' auto 'lines' auto 'steps' auto 'info' 1fr / minmax(0, 1fr);
+    gap: 10px;
+  }
+  .bench :is(.bench-tabs, .bench-lines, .bench-steps, .bench-info) {
+    position: static;
+    width: auto;
+  }
+  .bench .bench-for {
+    position: fixed;
+    top: calc(var(--y) + 46px);
+    left: var(--x);
+    transform: none;
+  }
+  .bench-tabs {
+    grid-area: tabs;
+    justify-content: space-between;
+    padding: 0 var(--x);
+    font-size: 23px;
+  }
+  .bench-lines,
+  .bench .bench-steps {
+    display: flex;
+    gap: 5px;
+    padding: 0 var(--x);
+    overflow-x: auto;
+    scrollbar-width: none;
+    pointer-events: auto;
+  }
+  .bench-lines {
+    grid-area: lines;
+  }
+  .bench .bench-steps {
+    grid-area: steps;
+  }
+  .bench-line {
+    --cut: 9px;
+    flex: 1 0 auto;
+    min-height: 46px;
+    padding: 5px 16px 7px;
+    margin: 0;
+    font-size: 18px;
+    gap: 6px;
+  }
+  .bench .gear {
+    --cut: 10px;
+    flex: 0 0 128px;
+    min-height: 66px;
+    padding: 9px 14px 8px 15px;
+    font-size: 16px;
+  }
+  [data-group='tires'] .gear {
+    flex-basis: 136px;
+  }
+  [data-group='tires'] .gear .tread {
+    height: 48px;
+  }
+  .bench-info {
+    grid-area: info;
+    padding: 0 var(--x);
+    align-content: space-between;
+    gap: 9px;
+  }
+  .bench-info .title {
+    font-size: 31px;
+  }
+  .bench-info .action {
+    align-self: end;
+    margin-top: 2px;
+    min-height: 54px;
+    font-size: 25px;
+  }
+  .figures {
+    gap: 7px;
+  }
+  [data-group='tires'] .figures {
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 16px;
+  }
+  [data-group='tires'] .figures h3 {
+    grid-column: 1 / -1;
+  }
+  [data-group='tires'] .figure {
+    grid-template-columns: 3.7em 1fr 3.3em;
+  }
+  [data-group='tires'] .figure s {
+    display: none;
+  }
+  .wounds {
+    max-height: 34vh;
+    overflow: auto;
+    pointer-events: auto;
+  }
+}
+
+/* ---- a phone on its side ---- */
+@media (min-aspect-ratio: 91/100) and (max-height: 520px) {
+  .bench-tabs {
+    left: var(--x);
+    top: calc(var(--y) + 42px);
+    font-size: 19px;
+    gap: 0.8em;
+  }
+  .bench-lines {
+    top: calc(var(--y) + 90px);
+    width: 150px;
+    gap: 2px;
+  }
+  .bench-line {
+    min-height: 44px;
+    font-size: 17px;
+    gap: 4px;
+  }
+  .bench .bench-steps {
+    display: flex;
+    gap: 5px;
+    right: calc(var(--x) + 250px);
+    overflow-x: auto;
+    scrollbar-width: none;
+    pointer-events: auto;
+  }
+  .bench .gear {
+    --cut: 8px;
+    flex: 0 0 112px;
+    min-height: 60px;
+    padding: 8px 12px 7px 13px;
+    font-size: 15px;
+  }
+  [data-group='tires'] .gear {
+    flex-basis: 122px;
+  }
+  [data-group='tires'] .gear .tread {
+    height: 42px;
+  }
+  .bench-info {
+    width: 238px;
+    gap: 7px;
+  }
+  .bench-info .title {
+    font-size: 25px;
+  }
+  .bench-info .action {
+    min-height: 48px;
+    font-size: 21px;
+  }
+  .figures {
+    gap: 5px;
+  }
+  [data-group='tires'] .figures {
+    gap: 1px;
+  }
+  [data-group='tires'] .figure {
+    line-height: 1.12;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bench-info .action.shake,
+  .gauge i:last-child,
+  .bought .title {
+    animation: none;
+  }
+}
