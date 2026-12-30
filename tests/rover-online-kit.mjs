@@ -1,0 +1,319 @@
+// A whole online evening in one process and in virtual time: the lobby, the
+// races, the file with the records, and pages with the real client code.
+import { RULES, loadout as tidy, trial } from '../web/rover-pack/arena.mjs'
+import { link } from '../web/rover-pack/link.mjs'
+import { network } from '../web/rover-pack/net.mjs'
+import { pack, unpack } from '../web/rover-pack/wire.mjs'
+import { dice, world as clockwork } from '../web/rover-server/bench.mjs'
+import { asks } from '../web/rover-server/asks.mjs'
+import { hall } from '../web/rover-server/hall.mjs'
+import { inline } from '../web/rover-server/pool.mjs'
+import { racer, world } from '../web/rover-server/racer.mjs'
+import { store } from '../web/rover-server/store.mjs'
+
+export const game = world()
+const MORNING = Date.UTC(2026, 11, 30, 9)
+const FEATURES = {
+  boards: true,
+  profiles: true,
+  friends: true,
+  turbo: true,
+  reactions: true,
+  daily: true,
+}
+
+export function evening({ file = ':memory:', seed = 1, from = MORNING, look = {} } = {}) {
+  const w = clockwork()
+  const date = () => from + w.now
+  const here = { ...game, ...look }
+  const records = store(file, { now: date, rules: RULES })
+  const races = inline(racer, { now: () => w.now, world: here })
+  const questions = asks({ store: records, races, world: here, clock: date })
+  const failures = []
+  questions.log = error => failures.push(error)
+  const lobby = hall({
+    races,
+    world: here,
+    store: records,
+    asks: questions,
+    now: () => w.now,
+    random: dice(seed),
+    features: { ...FEATURES, circuits: !!here.build },
+  })
+  questions.attach(lobby)
+  const every = (ms, work) => {
+    const again = () => {
+      work()
+      w.at(w.now + ms, again)
+    }
+    w.at(w.now, again)
+  }
+  every(8, () => races.step())
+  every(250, () => lobby.step())
+
+  /** One direction of a connection: a delay, and the order is kept. */
+  const pipe = (delay, deliver) => {
+    let last = 0
+    return data => {
+      const copy = typeof data === 'string' ? data : new Uint8Array(data).slice()
+      last = Math.max(last, w.now + delay() / 2)
+      w.at(last, () => deliver(copy))
+    }
+  }
+  /** A socket of a page. `delay` is the way there and back in ms. */
+  function socket(delay = () => 40, address = '10.0.0.1', edit = text => text) {
+    const s = { readyState: 0, bufferedAmount: 0, onmessage() {}, onclose() {}, reason: null }
+    let line = null
+    s.close = () => {
+      if (s.readyState === 3) return
+      s.readyState = 3
+      line?.gone()
+      w.at(w.now, () => s.onclose())
+    }
+    const down = pipe(delay, data => {
+      if (s.readyState !== 1) return
+      s.onmessage({ data: typeof data === 'string' ? edit(data) : data.buffer })
+    })
+    s.send = pipe(delay, data => s.readyState === 1 && line.message(data))
+    w.at(w.now + delay(), () => {
+      if (s.readyState) return
+      s.readyState = 1
+      const close = (code, text) => {
+        s.reason = [code, text]
+        w.at(w.now + 1, s.close)
+      }
+      line = lobby.connect({ send: down, close, late: 0 }, { address })
+    })
+    return s
+  }
+
+  /**
+   * A page with the real client. `drive(car, track, tick)` holds the wheel.
+   * `old` is a page that does not know protocol 2.
+   */
+  function page({
+    name = 'Ana',
+    key = null,
+    delay = 40,
+    drive = follow,
+    loadout = {},
+    old = false,
+    address,
+    fps = 30,
+    player = {},
+  } = {}) {
+    const log = { states: [], errors: [], events: [], ends: [], starts: [] }
+    const sockets = []
+    let race = null
+    const client = link({
+      url: 'ws://evening',
+      game: game.sim,
+      arena: here,
+      key,
+      hold: !old,
+      player: { name, loadout, ...player },
+      timers: w.timers,
+      now: () => w.now,
+      tune: { timer: () => 0 },
+      socket() {
+        const edit = old ? text => text.replace('"upto":2', '"upto":1') : undefined
+        const s = socket(typeof delay === 'function' ? delay : () => delay, address, edit)
+        sockets.push(s)
+        return s
+      },
+      onState: s => log.states.push(s),
+      onError: e => log.errors.push(e),
+      onEvent: e => log.events.push(e),
+      onStart(u) {
+        race = u
+        log.starts.push(u)
+      },
+      onEnd(e) {
+        log.ends.push(e)
+        race = null
+      },
+    })
+    every(1000 / fps, () => {
+      if (!race || !client.race) return
+      const { tick, cars } = client.race
+      client.advance(1 / fps, drive(cars[Math.max(0, race.me)], race.track, tick))
+    })
+    return { client, log, sockets, cut: () => sockets.at(-1).close() }
+  }
+
+  /**
+   * A page with `pack.net`. The screens are missing, what they do with the
+   * connection is here: see `bd` in the published game.
+   */
+  let faces = 0
+  function person({ name = 'Ana', delay = 40, loadout = {}, drive = follow, address } = {}) {
+    const face = ++faces
+    const heard = []
+    const log = { errors: [], ends: [], starts: [], states: [] }
+    let secret = 0
+    let shelf = {}
+    let room = null
+    let race = null
+    let down = false
+    const sockets = []
+    const quit = () => {
+      const old = room
+      room = race = null
+      old?.close()
+    }
+    const net = network({
+      url: 'ws://evening',
+      game: game.sim,
+      arena: here,
+      keys: {
+        get: () => String(face * 1000 + secret).padStart(40, 'k'),
+        renew: () => secret++,
+      },
+      shelf: { read: () => structuredClone(shelf), write: v => (shelf = structuredClone(v)) },
+      driver: () => ({ name, loadout }),
+      timers: w.timers,
+      now: () => w.now,
+      tune: { timer: () => 0 },
+      quit,
+      enter(kind, o) {
+        quit()
+        const mine = net.client({
+          player: { name, loadout },
+          onState: s => {
+            if (mine !== room) return
+            log.states.push(s)
+            if (s.status === 'closed') quit()
+          },
+          onError: e => mine === room && log.errors.push(e),
+          onStart(u) {
+            if (mine !== room) return
+            race = u
+            log.starts.push(u)
+          },
+          onEnd(e) {
+            if (mine !== room) return
+            log.ends.push(e)
+            race = null
+          },
+        })
+        room = mine
+        if (kind === 'host') mine.create(o)
+        else if (kind === 'queue') mine.quick(o)
+        else mine.join(o.code, { watch: o.watch })
+      },
+      socket() {
+        const s = socket(typeof delay === 'function' ? delay : () => delay, address)
+        if (down) s.close()
+        sockets.push(s)
+        return s
+      },
+    })
+    net.on(e => heard.push(e))
+    every(1000 / 30, () => {
+      if (!race || !room?.race) return
+      const { tick, cars } = room.race
+      room.advance(1 / 30, drive(cars[Math.max(0, race.me)], race.track, tick))
+    })
+    net.connect()
+    return {
+      net,
+      log,
+      heard,
+      get room() {
+        return room
+      },
+      get shelf() {
+        return shelf
+      },
+      /** Pull the plug, and put it back. */
+      plug(value) {
+        down = !value
+        if (down) sockets.at(-1)?.close()
+      },
+      /** Wait for an answer while the virtual time goes on. */
+      async wait(promise, seconds = 30) {
+        let done = false
+        const both = promise.then(
+          v => ((done = true), v),
+          e => ((done = true), Promise.reject(e)),
+        )
+        both.catch(() => {})
+        const end = w.now + seconds * 1000
+        while (!done && w.now < end) {
+          await w.run(w.now + 20)
+          await new Promise(setImmediate)
+        }
+        if (!done) throw Error('No answer in ' + seconds + ' s.')
+        return both
+      },
+    }
+  }
+
+  return {
+    person,
+    w,
+    lobby,
+    records,
+    races,
+    failures,
+    page,
+    socket,
+    date,
+    run: seconds => w.run(w.now + seconds * 1000),
+    /** Run until something is true, at most `seconds`. */
+    async until(fn, seconds = 60) {
+      const end = w.now + seconds * 1000
+      while (!fn()) {
+        if (w.now >= end) throw Error('It did not happen in ' + seconds + ' s.')
+        await w.run(w.now + 100)
+      }
+    },
+  }
+}
+
+/** A driven lap, as Time attack hands it in. `hold` drives slower. */
+export function lap({
+  track = 0,
+  plan,
+  laps = 1,
+  rule,
+  sky,
+  mode,
+  loadout = {},
+  hold = 1,
+  seconds = 200,
+} = {}) {
+  const race = game.race(trial({ track, plan, laps, loadout: tidy(loadout), rule, sky, mode }))
+  const road = game.track({ track, plan })
+  const inputs = []
+  const [car] = race.cars
+  while (!car.finished) {
+    if (race.tick > seconds * 120) throw Error('The lap has no end.')
+    const input = follow(car, road)
+    const word = pack({ ...input, throttle: input.throttle * hold })
+    inputs.push(word)
+    race.step([unpack(word)])
+  }
+  return {
+    track,
+    laps,
+    loadout,
+    inputs: Uint32Array.from(inputs),
+    time: car.finished,
+    bestLap: car.bestLap,
+  }
+}
+
+/** Steer along the middle of the road. */
+export function follow(car, track) {
+  const ahead = 1.5 + Math.max(0, car.speed) * 0.4
+  const p = track.sample(car.s + ahead, 0)
+  let want = Math.atan2(p.x - car.x, car.z - p.z) - car.yaw
+  want = Math.atan2(Math.sin(want), Math.cos(want))
+  return {
+    steer: Math.max(-1, Math.min(1, want * 2.2)),
+    throttle: car.speed > 7 && Math.abs(want) > 0.3 ? 0.3 : 1,
+    brake: 0,
+    recover: car.stuck > 1.2 || !!car.tipped,
+  }
+}

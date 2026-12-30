@@ -1,0 +1,171 @@
+// Speed: frame time, draw calls, memory, loading.
+// Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
+import { pacer, FLOOR } from './pace.mjs'
+import { prepare } from './prepare.mjs'
+import { variants } from './variant.mjs'
+
+const KEY = 'rover-rally-speed-1'
+/** Screens that show a moving circuit. */
+const MOVING = new Set(['race', 'replay', 'award'])
+
+/** Pictures of the road and the plants, for the lowest level or for the others. */
+export const roads = small => [
+  small ? 'matter-small.jpg' : 'matter.jpg',
+  small ? 'relief-small.jpg' : 'relief.jpg',
+  'cloud.jpg',
+  'foliage.webp',
+  'groves.webp',
+]
+
+export function perf(host, pack) {
+  const saved = read()
+  const pace = pacer({ scale: saved.scale, every: saved.every })
+  let racing = false
+  let { below, until } = saved
+
+  function read() {
+    try {
+      const x = JSON.parse(localStorage.getItem(KEY)) ?? {}
+      const number = (v, a, b, other) => (Number.isFinite(v) && v >= a && v <= b ? v : other)
+      return {
+        // Start a little sharper than the last race ended: that may have been a hot phone.
+        scale: Math.min(1, number(x.scale, FLOOR, 1, 1) + 0.05),
+        every: number(x.every, 1, 4, 1) | 0 || 1,
+        // A week later the machine gets another chance.
+        below: x.until > Date.now() ? number(x.below, 0, 1, 0) | 0 : 0,
+        until: number(x.until, 0, Infinity, 0),
+      }
+    } catch {
+      return { scale: 1, every: 1, below: 0, until: 0 }
+    }
+  }
+  function write() {
+    try {
+      localStorage.setItem(
+        KEY,
+        JSON.stringify({ scale: +pace.scale.toFixed(3), every: pace.every, below, until }),
+      )
+    } catch {
+      /* Then the next visit starts from the beginning. */
+    }
+  }
+
+  // ---- the size of the page, known without asking for a layout ----
+  const view = { w: innerWidth, h: innerHeight, small: false, touch: false }
+  const coarse = matchMedia('(pointer:coarse)')
+  const look = () => {
+    view.w = Math.max(1, host.ui.clientWidth || innerWidth)
+    view.h = Math.max(1, host.ui.clientHeight || innerHeight)
+    view.small = Math.min(view.w, view.h) < 510
+    view.touch = coarse.matches
+  }
+  new ResizeObserver(look).observe(host.ui)
+  coarse.addEventListener?.('change', look)
+  look()
+
+  // Set for the pages that have no access to the pack.
+  host.view = view
+
+  pack.perf = {
+    view,
+    pacer: pace,
+    /** What the machine can carry now: 1 = everything, 0.5 = half the particles. */
+    get level() {
+      return pace.level
+    },
+    get hidden() {
+      return document.hidden || host.screen() !== 'race'
+    },
+    /** Sharpness of the picture for the automatic quality. */
+    get sharp() {
+      return pace.scale
+    },
+    /** Quality level of a new stage when the choice is automatic. */
+    auto: (usual, scene) => (scene === 'track' ? Math.max(0, usual - below) : usual),
+    wait,
+    worked,
+    variant: variants(),
+    prepare(renderer, scene, camera, quality) {
+      ahead.length = 0
+      prepare(host.T, renderer, scene, camera, direct(quality))
+    },
+    direct,
+    warm,
+    ear,
+  }
+
+  // ---- the loop ----
+  /** On every step of the screen. True: do not draw this one. */
+  function wait(now) {
+    const race = host.race()
+    const on = !document.hidden && !!race && (MOVING.has(host.screen()) || !!race.net)
+    if (on !== racing) {
+      racing = on
+      pace.rest(now)
+      if (host.settings().quality >= 0) pace.every = 1
+      if (!on) end()
+    }
+    if (!on) return false
+    return !pace.tick(now, host.settings().quality < 0)
+  }
+  function worked(began) {
+    if (racing) pace.worked(performance.now() - began)
+  }
+  function end() {
+    // Nothing helped at this level: the next race takes the one below.
+    if (host.settings().quality < 0 && pace.scale <= FLOOR + 0.02 && pace.level < 0.75 && !below) {
+      below = 1
+      until = Date.now() + 7 * 864e5
+      pace.scale = 0.9
+      pace.level = 1
+    }
+    write()
+  }
+
+  // ---- everything is ready before the race ----
+  /** Does this level draw to the canvas without the finishing pass? */
+  function direct(quality) {
+    return quality === 0 || !pack.profile.glow
+  }
+  /** While the player looks at the menu, bring the pictures that every circuit uses. */
+  const ahead = []
+  setTimeout(() => {
+    if (navigator.connection?.saveData || host.stage()?.current === 'track') return
+    const { quality } = host.settings()
+    const small = quality < 0 ? view.small : quality === 0
+    for (const name of roads(small)) {
+      const image = new Image()
+      // As the loader of the game asks for them, or they would come twice.
+      image.crossOrigin = 'anonymous'
+      image.fetchPriority = 'low'
+      image.src = host.asset('assets/road/' + name)
+      ahead.push(image)
+    }
+  }, 2500)
+
+  /** Shaders of something that appears later. Give it to the loader, not to a race. */
+  function warm(object) {
+    const stage = host.stage()
+    if (stage && object)
+      stage.renderer.compile(object, stage.camera, object.parent ? null : stage.scene)
+  }
+
+  // ---- sound ----
+  let turn = 0
+  const waited = []
+  /** Seconds since the sound of rover i was last set, or 0 to leave it for now. */
+  function ear(i, focus, distance, dt, playing) {
+    if (!i) turn++
+    if (focus || !playing || distance < 3) {
+      waited[i] = 0
+      return dt
+    }
+    const all = (waited[i] || 0) + dt
+    if ((turn + i) % (distance < 9 ? 2 : 3)) {
+      waited[i] = all
+      return 0
+    }
+    waited[i] = 0
+    return all
+  }
+}

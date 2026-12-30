@@ -1,7 +1,8 @@
-// Things the pack adds to a circuit: cells, nuts, flames, trails, lights,
+// Things the pack adds to a circuit: goods to pick up, trails, lights,
 // sparks, fireflies and the night sky. One object per race.
 import { DARK, lightning } from './skies.mjs'
 import { dice } from './race.mjs'
+import { goods } from './goods.mjs'
 
 const ADD = 2
 const TAU = Math.PI * 2
@@ -40,85 +41,10 @@ const quadFaces = (a, b, c, d) => [
   [a, c, d],
 ]
 
-// A battery: a six-sided cell with two caps.
-function cellShape(T) {
-  const faces = []
-  const ring = (r, y) =>
-    Array.from({ length: 6 }, (_, k) => [
-      Math.cos((k * TAU) / 6) * r,
-      y,
-      Math.sin((k * TAU) / 6) * r,
-    ])
-  const rows = [ring(0.045, 0.15), ring(0.075, 0.115), ring(0.075, -0.115), ring(0.045, -0.15)]
-  for (let k = 0; k + 1 < rows.length; k++)
-    for (let q = 0; q < 6; q++)
-      faces.push(
-        ...quadFaces(rows[k][q], rows[k][(q + 1) % 6], rows[k + 1][(q + 1) % 6], rows[k + 1][q]),
-      )
-  for (let q = 1; q < 5; q++)
-    faces.push([rows[0][0], rows[0][q + 1], rows[0][q]], [rows[3][0], rows[3][q], rows[3][q + 1]])
-  return solid(T, faces)
-}
-function nutShape(T) {
-  const faces = []
-  const n = 24
-  const out = k => {
-    const a = (k * TAU) / n
-    const wedge = ((a % (TAU / 6)) + TAU / 6) % (TAU / 6)
-    const r = (0.17 * Math.cos(TAU / 12)) / Math.cos(wedge - TAU / 12)
-    return [Math.cos(a) * r, Math.sin(a) * r]
-  }
-  const hole = k => [Math.cos((k * TAU) / n) * 0.085, Math.sin((k * TAU) / n) * 0.085]
-  const z = 0.05
-  for (let k = 0; k < n; k++) {
-    const [ax, ay] = out(k)
-    const [bx, by] = out(k + 1)
-    const [cx, cy] = hole(k)
-    const [dx, dy] = hole(k + 1)
-    faces.push(
-      ...quadFaces([ax, ay, -z], [bx, by, -z], [bx, by, z], [ax, ay, z]),
-      ...quadFaces([dx, dy, -z], [cx, cy, -z], [cx, cy, z], [dx, dy, z]),
-      ...quadFaces([cx, cy, z], [ax, ay, z], [bx, by, z], [dx, dy, z]),
-      ...quadFaces([ax, ay, -z], [cx, cy, -z], [dx, dy, -z], [bx, by, -z]),
-    )
-  }
-  return solid(T, faces)
-}
-
-const GEM_V = `
-varying vec3 n; varying vec3 v;
-void main(){
-  vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);
-  n=normalize(normalMatrix*mat3(instanceMatrix)*normal); v=-p.xyz; gl_Position=projectionMatrix*p;
-}`
-const GEM_F = `
-varying vec3 n; varying vec3 v; uniform vec3 colour; uniform vec3 hot; uniform float power;
-void main(){
-  vec3 m=normalize(n); vec3 e=normalize(v); float f=pow(1.-clamp(dot(m,e),0.,1.),2.4);
-  vec3 h=normalize(e+vec3(.35,.8,.3)); float s=pow(max(0.,dot(m,h)),42.);
-  float sky=.5+.5*m.y;
-  gl_FragColor=vec4((colour*(.34+.72*sky)+hot*(f*.95+s*2.4))*power,1.);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`
-
-const HALO_V = `
-attribute vec3 colour; attribute vec4 place; varying vec2 st; varying vec3 c; uniform float flat2;
-void main(){
-  st=position.xy*2.; c=colour;
-  vec4 p=viewMatrix*vec4(place.xyz,1.); p.xy+=position.xy*place.w; p.z+=.06;
-  gl_Position=projectionMatrix*p;
-}`
-const HALO_F = `
-varying vec2 st; varying vec3 c;
-void main(){ float r=length(st); float a=pow(max(0.,1.-r),2.6); gl_FragColor=vec4(c*a,a); 
-  #include <colorspace_fragment>
-}`
-
 // Flat light on the road: underglow, headlights and brake lights.
 const POOL_V = `
 attribute vec3 colour; attribute vec2 shape; varying vec2 st; varying vec3 c; varying vec2 sh;
-void main(){ st=position.xy*2.; c=colour; sh=shape; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position.x,.0,position.y,1.); }`
+void main(){ st=position.xy*2.; c=colour; sh=shape; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position.x,.0,position.y,1.)*step(1e-4,colour.r+colour.g+colour.b); }`
 const POOL_F = `
 varying vec2 st; varying vec3 c; varying vec2 sh;
 void main(){
@@ -129,22 +55,6 @@ void main(){
     a=smoothstep(1.,.15,x)*smoothstep(.0,.12,d)*pow(1.-d,1.35)*(.72+.28*smoothstep(.5,.0,abs(x-.42)));
   } else { float r=length(st); a=pow(max(0.,1.-r),1.7); }
   gl_FragColor=vec4(c*a,a);
-  #include <colorspace_fragment>
-}`
-
-const FLAME_V = `
-attribute vec4 fire; varying float t; varying vec3 c; attribute vec3 colour; uniform float seconds;
-void main(){
-  t=-position.z; float wob=sin(seconds*61.+fire.x*7.+t*9.)*.5+sin(seconds*37.+fire.x*3.)*.5;
-  vec3 p=position; p.xy*=1.+.16*wob*t; p.z*=fire.y*(1.+.14*wob); c=colour;
-  gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
-}`
-const FLAME_F = `
-varying float t; varying vec3 c;
-void main(){
-  // A thin blue root, then the colour of the fire, with the bands of a fast jet.
-  float band=.72+.28*cos(t*30.); float a=pow(1.-t,1.7)*band*.8;
-  vec3 core=mix(c*1.7,vec3(.5,.85,1.9),smoothstep(.3,.02,t)); gl_FragColor=vec4(core*a,a*.55);
   #include <colorspace_fragment>
 }`
 
@@ -225,7 +135,8 @@ const POINTS = 46
 
 export function scenery(
   T,
-  { scene, camera, track, quality, players, me, looks, sky, items, sunDir, hemi },
+  W,
+  { scene, camera, track, quality, players, me, looks, sky, items, sunDir, hemi, weather },
 ) {
   const root = new T.Group()
   root.name = 'Rally pack'
@@ -271,32 +182,16 @@ export function scenery(
   const own = () => keep(new T.Plane(1, 1))
 
   // ---- pickups ----
-  const cells = items.map((item, k) => ({ ...item, k })).filter(i => i.kind === 'cell')
-  const nuts = items.map((item, k) => ({ ...item, k })).filter(i => i.kind === 'nut')
-  const spot = item => track.sample(item.s, item.d)
-  for (const i of [...cells, ...nuts]) i.at = spot(i)
-  const gem = (colour, hot, power) =>
-    shader(
-      GEM_V,
-      GEM_F,
-      {
-        colour: { value: new T.V3(...rgb(colour)) },
-        hot: { value: new T.V3(...rgb(hot)) },
-        power: { value: power },
-      },
-      { transparent: false, depthWrite: true, blending: 1 },
-    )
-  const cellMesh = cells.length
-    ? mesh(keep(cellShape(T)), gem('#c8f000', '#ffffd0', 1.7), cells.length)
+  const shelf = items.length
+    ? goods(T, W, {
+        root,
+        items: items.map(item => ({ ...item, at: track.sample(item.s, item.d) })),
+        camera,
+        dark,
+        quality,
+        roll: dice(track.id + 505),
+      })
     : null
-  const nutMesh = nuts.length
-    ? mesh(keep(nutShape(T)), gem('#ffae1c', '#fff0b0', 1.5), nuts.length)
-    : null
-  const halo =
-    cells.length + nuts.length
-      ? mesh(own(), shader(HALO_V, HALO_F), cells.length + nuts.length, { colour: 3, place: 4 })
-      : null
-  const show = new Float32Array(items.length).fill(1)
 
   // ---- cars ----
   const tints = players.map((p, i) => {
@@ -304,35 +199,7 @@ export function scenery(
     const c = rgb(LIVERY[p.loadout.skin % 8])
     return [c, c]
   })
-  const cone = keep(
-    (() => {
-      const faces = []
-      const N = 9
-      const ring = (z, r) =>
-        Array.from({ length: N }, (_, k) => [
-          Math.cos((k * TAU) / N) * r,
-          Math.sin((k * TAU) / N) * r,
-          z,
-        ])
-      const rows = [ring(0, 0.021), ring(-0.18, 0.03), ring(-0.5, 0.019), ring(-1, 0.001)]
-      for (let k = 0; k < 3; k++)
-        for (let q = 0; q < N; q++)
-          faces.push(
-            ...quadFaces(
-              rows[k][q],
-              rows[k][(q + 1) % N],
-              rows[k + 1][(q + 1) % N],
-              rows[k + 1][q],
-            ),
-          )
-      return solid(T, faces)
-    })(),
-  )
   const seconds = { value: 0 }
-  const flames = mesh(cone, shader(FLAME_V, FLAME_F, { seconds }, { side: 2 }), n * 2, {
-    fire: 4,
-    colour: 3,
-  })
   const pools = mesh(
     own(),
     shader(
@@ -403,9 +270,15 @@ export function scenery(
     [sparks, 0],
     [paper, 0],
   ])
+  /** Until when something of a set is in the air. */
+  const flying = new Map([
+    [sparks, 0],
+    [paper, 0],
+  ])
   function emit(to, x, y, z, vx, vy, vz, life, size, colour, floor) {
     const k = next.get(to)
     next.set(to, (k + 1) % to.count)
+    flying.set(to, Math.max(flying.get(to), now.value + life))
     const a = to.geometry.attributes
     a.origin.setXYZW(k, x, y, z, now.value)
     a.speed.setXYZW(k, vx, vy, vz, life)
@@ -466,7 +339,7 @@ export function scenery(
           moon: { value: sunDir },
           seconds,
           stars: { value: sky === 'storm' ? 0 : 1 },
-          aurora: { value: sky === 'aurora' ? 1.1 : 0 },
+          aurora: { value: { aurora: 1.1, fair: 0.5 }[sky] ?? 0 },
           flash: { value: 0 },
           flashAt: { value: new T.V3(0.4, 0.3, -0.86) },
         },
@@ -548,87 +421,19 @@ export function scenery(
 
   let lastBump = 0
   let clock = 0
+  let trailUntil = 0
   const glow = looks?.glow?.color ? rgb(looks.glow.color) : null
 
   return {
     root,
     burst,
     confetti,
-    /** Called when the player picks something up. */
-    took(kind, car) {
-      const c = kind === 'nut' ? rgb('#ffc23a') : rgb('#dcff3a')
-      burst(car.x, car.y + 0.3, car.z, c, kind === 'nut' ? 46 : 14, kind === 'nut' ? 2.6 : 1.7, [
-        Math.sin(car.yaw) * car.speed * 0.7,
-        0,
-        -Math.cos(car.yaw) * car.speed * 0.7,
-      ])
-    },
     update(cars, time, dt, state) {
       clock += dt
       seconds.value = time
       now.value = clock
-      const spin = time * 2.4
-      let h = 0
-      if (cellMesh) {
-        const at = halo.geometry.attributes
-        cells.forEach((c, k) => {
-          const on = state.ready ? +state.ready(c.k) : 1
-          show[c.k] += clamp(on - show[c.k], -dt * 7, dt * 3)
-          const s = show[c.k]
-          const a = spin + c.k * 0.7
-          const y = c.at.y + 0.3 + Math.sin(time * 2.2 + c.k) * 0.03
-          e[0] = Math.cos(a) * s
-          e[1] = 0
-          e[2] = -Math.sin(a) * s
-          e[3] = 0
-          e[4] = 0.28 * s
-          e[5] = 0.96 * s
-          e[6] = 0
-          e[7] = 0
-          e[8] = Math.sin(a) * s
-          e[9] = 0
-          e[10] = Math.cos(a) * s
-          e[11] = 0
-          e[12] = c.at.x
-          e[13] = y
-          e[14] = c.at.z
-          e[15] = 1
-          cellMesh.setMatrixAt(k, matrix)
-          at.colour.setXYZ(h, 0.42 * s, 0.56 * s, 0.02)
-          at.place.setXYZW(h++, c.at.x, y, c.at.z, 0.85 * s)
-        })
-        cellMesh.instanceMatrix.needsUpdate = true
-      }
-      if (nutMesh) {
-        const at = halo.geometry.attributes
-        nuts.forEach((c, k) => {
-          const had = state.had?.(c.index)
-          const on = state.ready ? +state.ready(c.k) : 1
-          show[c.k] += clamp(on - show[c.k], -dt * 6, dt * 3)
-          const s = show[c.k] * (had ? 0.72 : 1)
-          const a = time * 1.7 + k
-          const y = c.at.y + 0.42 + Math.sin(time * 1.8 + k) * 0.04
-          e.fill(0)
-          e[0] = Math.cos(a) * s
-          e[2] = -Math.sin(a) * s
-          e[5] = s
-          e[8] = Math.sin(a) * s
-          e[10] = Math.cos(a) * s
-          e[12] = c.at.x
-          e[13] = y
-          e[14] = c.at.z
-          e[15] = 1
-          nutMesh.setMatrixAt(k, matrix)
-          at.colour.setXYZ(h, had ? 0.12 : 0.75 * s, had ? 0.12 : 0.42 * s, had ? 0.12 : 0.06)
-          at.place.setXYZW(h++, c.at.x, y, c.at.z, 1.25 * s)
-        })
-        nutMesh.instanceMatrix.needsUpdate = true
-      }
-      if (halo)
-        halo.geometry.attributes.colour.needsUpdate =
-          halo.geometry.attributes.place.needsUpdate = true
+      shelf?.update(cars, time, dt, state.ready)
 
-      const fire = flames.geometry.attributes
       const pool = pools.geometry.attributes
       for (let i = 0; i < n; i++) {
         const car = cars[i]
@@ -637,14 +442,8 @@ export function scenery(
         const [a, b] = [tints[i][0], tints[i][tints[i].length - 1]]
         for (const side of [0, 1]) {
           const k = i * 2 + side
-          const at = onCar(car, side ? 0.13 : -0.13, 0.27, -0.41)
-          const s = power[i]
-          basis(car, 1.5 * s, 1.5 * s, -1, at)
-          flames.setMatrixAt(k, matrix)
-          fire.fire.setXYZW(k, k, 0.62 * s, 0, 0)
-          fire.colour.setXYZ(k, ...(i === me && looks?.trail?.colors ? a : [1, 0.42, 0.08]))
-
           // A short ribbon follows each rear wheel while the turbo burns.
+          if (!ribbon[i]) continue
           const path = paths[k]
           const wheel = car.wheels?.[4 + side]
           const p = onCar(car, side ? 0.235 : -0.235, 0.02, -0.3)
@@ -697,13 +496,7 @@ export function scenery(
         pools.setMatrixAt(i * 2, matrix)
         pool.shape.setXY(i * 2, 0, 0)
         const base = g ? (dark ? 1.15 : 0.75) : 0
-        const heat = power[i] * 0.5
-        pool.colour.setXYZ(
-          i * 2,
-          (g?.[0] ?? 0) * base + heat,
-          (g?.[1] ?? 0) * base + heat * 0.4,
-          (g?.[2] ?? 0) * base + heat * 0.08,
-        )
+        pool.colour.setXYZ(i * 2, (g?.[0] ?? 0) * base, (g?.[1] ?? 0) * base, (g?.[2] ?? 0) * base)
         const near = onCar(car, 0, 0.02, 2.05)
         near.y = car.y + 0.016 + 2.05 * Math.sin(car.pitch || 0)
         basis(car, 2.5, 1, 3.5, near)
@@ -718,15 +511,27 @@ export function scenery(
         pools.setMatrixAt(n * 2 + i, matrix)
         pool.shape.setXY(n * 2 + i, 0, 0)
         const stop = clamp(car.brake || 0) * (dark ? 0.6 : 0.28)
-        pool.colour.setXYZ(n * 2 + i, stop, stop * 0.03, stop * 0.01)
+        // So does the light of the turbo. Under the body it must stay dark.
+        const heat = power[i] * 0.34
+        pool.colour.setXYZ(
+          n * 2 + i,
+          stop + heat,
+          stop * 0.03 + heat * 0.4,
+          stop * 0.01 + heat * 0.08,
+        )
       }
-      flames.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = true
-      fire.fire.needsUpdate =
-        fire.colour.needsUpdate =
-        pool.colour.needsUpdate =
-        pool.shape.needsUpdate =
-          true
-      trailAt.needsUpdate = trailColour.needsUpdate = true
+      pools.instanceMatrix.needsUpdate = pool.colour.needsUpdate = pool.shape.needsUpdate = true
+      // What cannot be seen is not sent and not drawn.
+      if (power[me] > 0 && ribbon[me]) trailUntil = clock + 0.45
+      trailMesh.visible = clock < trailUntil
+      if (trailMesh.visible) {
+        for (const a of [trailAt, trailColour]) {
+          a.clearUpdateRanges()
+          a.addUpdateRange(me * 4 * POINTS * a.itemSize, 4 * POINTS * a.itemSize)
+          a.needsUpdate = true
+        }
+      }
+      for (const [m, until] of flying) m.visible = clock < until
 
       const car = cars[me]
       if (lamp) {
@@ -745,9 +550,9 @@ export function scenery(
       lastBump = car.bump
       let flash = 0
       if (sky === 'storm') {
-        flash = lightning(time)
+        flash = weather ? weather.flash : lightning(time)
         dome.material.uniforms.flash.value = flash
-        if (hemi) hemi.intensity = power0 * (1 + flash * 2.6)
+        if (hemi && !weather) hemi.intensity = power0 * (1 + flash * 2.6)
       }
       return flash
     },
@@ -757,6 +562,7 @@ export function scenery(
     },
     dispose() {
       root.removeFromParent()
+      shelf?.dispose()
       lamp?.removeFromParent()
       if (hemi) hemi.intensity = power0
       for (const x of trash) x.dispose?.()

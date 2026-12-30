@@ -1,4 +1,4 @@
-// A race in a link: circuit, light, time, name and the line that was driven.
+// A lap in a link: circuit, light, time, name and the line that was driven.
 const VERSION = 1
 const RATE = 5
 
@@ -73,8 +73,12 @@ export function decode(text, load) {
   if (view.getUint16(all.length - 2, true) !== sum(all.subarray(0, -2)))
     throw Error('This link is damaged.')
   if (all[0] !== VERSION) throw Error('This link comes from a newer version of the game.')
-  if (all[1] > 49) throw Error('This link is damaged.')
-  const track = load(all[1])
+  let track
+  try {
+    track = load(all[1])
+  } catch {
+    throw Error('This link comes from a newer version of the game.')
+  }
   const sky = skies[all[2] & 15] || null
   const size = view.getUint8(7)
   const name = clean(new TextDecoder().decode(all.subarray(8, 8 + size))) || 'Racer'

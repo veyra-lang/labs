@@ -1,0 +1,224 @@
+import assert from 'node:assert/strict'
+import { existsSync, statSync } from 'node:fs'
+import test from 'node:test'
+import { birdShape, parkedShape, personShape, places } from '../web/rover-pack/crowd.mjs'
+import { bagShape, kefirShape } from '../web/rover-pack/goods.mjs'
+import { ferry } from '../web/rover-pack/motion.mjs'
+import { layout } from '../web/rover-pack/race.mjs'
+import { bends } from '../web/rover-pack/signs.mjs'
+import { ICE, SNOW, STONE, WINTER, WOOD, winter } from '../web/rover-pack/winter.mjs'
+
+const track = winter()
+const gap = (a, b) => {
+  const d = Math.abs(a - b) % track.length
+  return Math.min(d, track.length - d)
+}
+
+/** Enough of the engine to build a shape without a browser. */
+const engine = {
+  Color: class {
+    set(hex) {
+      this.r = (hex >> 16) / 255
+      this.g = ((hex >> 8) & 255) / 255
+      this.b = (hex & 255) / 255
+      return this
+    }
+  },
+  Attribute: class {
+    constructor(array, size) {
+      this.array = array
+      this.size = size
+    }
+  },
+  Geometry: class {
+    attributes = {}
+    setAttribute(name, value) {
+      this.attributes[name] = value
+    }
+    setIndex(index) {
+      this.index = index
+    }
+  },
+}
+
+test('circuit 51 is a closed smooth road that a race server can import', () => {
+  assert.equal(winter(), track)
+  assert.equal(track.id, 50)
+  assert.equal(track.name, WINTER.name)
+  assert.ok(track.nodes.length <= 1536)
+  assert.ok(track.length > 280 && track.length < 360, `length ${track.length}`)
+  const { nodes, step } = track
+  nodes.forEach((a, k) => {
+    const b = nodes[(k + 1) % nodes.length]
+    assert.ok(Math.abs(Math.hypot(b.x - a.x, b.z - a.z) - step) < 0.03, `step at ${k}`)
+    // The inside of a bend never folds over.
+    assert.ok(a.width * Math.abs(a.curve) < 0.85, `fold at ${a.s}`)
+    assert.ok(a.width >= 2.2 && a.width <= 5.1, `width ${a.width} at ${a.s}`)
+    assert.ok(Math.abs(a.floor - b.floor) / step < 0.24, `slope at ${a.s}`)
+    for (const key of ['x', 'y', 'z', 'yaw', 'curve', 'bank', 'grade'])
+      assert.ok(Number.isFinite(a[key]), key)
+  })
+})
+
+test('parts of the road that are far apart along the lap do not touch', () => {
+  const { nodes } = track
+  for (let a = 0; a < nodes.length; a += 6)
+    for (let b = a + 6; b < nodes.length; b += 6) {
+      if (gap(nodes[a].s, nodes[b].s) < 30) continue
+      const far = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z)
+      assert.ok(far > nodes[a].width + nodes[b].width + 4, `${nodes[a].s} and ${nodes[b].s}`)
+    }
+})
+
+test('the lake is ice with planks beside it, the town is stone, the rest is snow', () => {
+  const { marks, planks } = track
+  const at = (s, d = 0) => track.sample(s, d).surface
+  assert.equal(at(marks.lake + 20), ICE)
+  const s = (planks.from + planks.to) / 2
+  const lane = (planks.inner + planks.outer) / 2 - track.sample(s).width
+  assert.equal(at(s, lane), WOOD)
+  assert.equal(at(s, 0), ICE)
+  assert.equal(at(marks.climb + 6), SNOW)
+  const town = Array.from({ length: 80 }, (_, k) => at(marks.town + k * 0.5))
+  assert.ok(town.filter(x => x === STONE).length > 40)
+})
+
+test('goods stand on the road, apart from each other and in fixed places', () => {
+  const items = layout(track)
+  assert.deepEqual(items, layout(track))
+  assert.equal(items.filter(i => i.kind === 'nut').length, 3)
+  assert.ok(items.filter(i => i.kind === 'cell').length % 4 === 0)
+  for (const [k, item] of items.entries()) {
+    const { width } = track.sample(item.s)
+    assert.ok(Math.abs(item.d) <= width - 0.3, `item ${k} leaves the road`)
+    for (const other of items.slice(k + 1))
+      assert.ok(gap(item.s, other.s) > 0.9 || Math.abs(item.d - other.d) > 0.9)
+  }
+  assert.equal(layout(track, { nuts: false }).filter(i => i.kind === 'nut').length, 0)
+  assert.equal(layout(track, { cells: false }).filter(i => i.kind === 'cell').length, 0)
+})
+
+test('things that break leave the middle of the road free', () => {
+  assert.equal(track.autoProps, false)
+  assert.ok(track.props.length > 25 && track.props.length <= 150)
+  for (const prop of track.props) {
+    const { width } = track.sample(prop.s)
+    assert.ok(Math.abs(prop.d) > width - 0.8, `${prop.kind} at ${prop.s} is in the way`)
+    assert.ok(prop.scale >= 0.6 && prop.scale <= 1.6)
+  }
+})
+
+test('a bag and a bottle are closed shapes of the right size with a print', () => {
+  for (const [shape, tall, wide, most] of [
+    [bagShape, 0.66, 0.6, 2600],
+    [kefirShape, 0.56, 0.2, 1200],
+  ])
+    for (const fine of [true, false]) {
+      const { attributes, index } = shape(engine, fine)
+      const at = attributes.position.array
+      const size = q => {
+        const list = at.filter((_, k) => k % 3 === q)
+        return [Math.min(...list), Math.max(...list)]
+      }
+      const [low, high] = size(1)
+      assert.ok(low > -0.01 && Math.abs(high - tall) < 0.06, `height ${high}`)
+      const [left, right] = size(0)
+      assert.ok(right - left < wide, `width ${right - left}`)
+      assert.ok(index.array.length / 3 < (fine ? most : most / 2))
+      for (const { array } of Object.values(attributes)) assert.ok(array.every(Number.isFinite))
+      const { array: normal } = attributes.normal
+      for (let k = 0; k < normal.length; k += 3)
+        assert.ok(Math.abs(Math.hypot(normal[k], normal[k + 1], normal[k + 2]) - 1) < 1e-3)
+      assert.ok(attributes.uv.array.every(v => v >= 0 && v <= 1))
+      assert.ok(Math.max(...index.array) < at.length / 3)
+    }
+})
+
+test('the scout picture of circuit 51 exists and is small', t => {
+  const file = new URL('../web/rover-pack/files/scout-50.jpg', import.meta.url)
+  if (!existsSync(file)) return t.skip('not rendered yet')
+  assert.ok(statSync(file).size < 240e3)
+})
+
+/** What must be true of the boards and the people of any circuit. */
+function checkBoards(t) {
+  const boards = bends(t)
+  assert.ok(boards.length <= 4, `${t.name}: ${boards.length} boards`)
+  boards.forEach((b, k) => {
+    assert.ok(b.arrows >= 1 && b.arrows <= 3)
+    assert.ok(b.s > 0 && b.s < t.length)
+    if (k) assert.ok(b.s > boards[k - 1].s, 'in the order of the lap')
+    // It stands outside: a rover that goes straight on meets it.
+    assert.equal(b.side, -b.way)
+  })
+  const spots = places(t)
+  assert.equal(spots.length, 3, `${t.name}: people at three places`)
+  for (const a of spots)
+    for (const b of spots) {
+      const d = Math.abs(a.s - b.s) % t.length
+      if (a !== b) assert.ok(Math.min(d, t.length - d) > 15, `${t.name}: places are apart`)
+    }
+}
+
+test('circuit 51 has few boards, only at hard bends, and people at three places', () =>
+  checkBoards(track))
+
+test('a cable car goes there and back, rests at both ends and never jumps', () => {
+  let last = ferry(0, 34, 0.12)
+  let low = 1
+  let high = -1
+  for (let t = 0; t < 70; t += 1 / 30) {
+    const v = ferry(t, 34, 0.12)
+    assert.ok(Math.abs(v - last) < 0.01)
+    last = v
+    low = Math.min(low, v)
+    high = Math.max(high, v)
+  }
+  assert.ok(low < -0.999 && high > 0.999)
+  assert.equal(ferry(17, 34, 0.12), ferry(17.5, 34, 0.12))
+})
+
+test('a person and a bird are small shapes', () => {
+  for (const winter of [true, false]) {
+    const fine = personShape(engine, true, winter).index.array.length / 3
+    const coarse = personShape(engine, false, winter).index.array.length / 3
+    assert.ok(fine < 600 && coarse < 360, `${fine} and ${coarse} triangles`)
+    const at = personShape(engine, true, winter).attributes.position.array
+    const y = at.filter((_, k) => k % 3 === 1)
+    assert.ok(Math.min(...y) >= 0 && Math.max(...y) < 1.9)
+  }
+  assert.ok(birdShape(engine).index.array.length / 3 < 110)
+  assert.ok(parkedShape(engine).index.array.length / 3 < 900)
+})
+
+// The simulation is not in this repository. RALLY_SIM names a module that
+// exports `sim` with Ns(wasm, track, options) and `wasm`.
+const kit = process.env.RALLY_SIM
+
+test('bots of all skills finish circuit 51 without getting stuck', { skip: !kit }, async () => {
+  const { sim, wasm } = await import(kit)
+  for (const skill of [0, 1, 2])
+    for (const tires of [0, 2]) {
+      const players = Array.from({ length: 6 }, () => ({ tires, motor: 0, battery: 0 }))
+      const race = sim.Ns(wasm, track, { players, laps: 2, skill, seed: 5 })
+      let stuck = 0
+      while (race.tick < 120 * 200 && !race.cars.every(c => c.finished)) {
+        race.step(Array(6).fill(null))
+        if (race.tick % 12 === 0) for (const c of race.cars) stuck = Math.max(stuck, c.stuck)
+      }
+      assert.ok(stuck < 1.5, `stuck for ${stuck} s`)
+      for (const c of race.cars) {
+        assert.ok(c.finished, `skill ${skill}`)
+        assert.ok(c.bestLap > 35 && c.bestLap < 60, `lap ${c.bestLap}`)
+      }
+    }
+})
+
+test(
+  'all circuits have at most four boards and people at three places',
+  { skip: !kit },
+  async () => {
+    const { sim } = await import(kit)
+    for (let id = 0; id < 50; id++) checkBoards(sim.So(id))
+  },
+)
