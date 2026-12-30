@@ -63,11 +63,12 @@ void main() {
     float a = (1.0-r)*(1.0-r)*smoothstep(1.0,0.55,k)*paint.a;
     gl_FragColor = vec4(mix(paint.rgb,vec3(1.0),0.35*(1.0-k))*a*7.0*(1.0-0.6*k),a*0.5);
   } else {
-    vec2 at = st*0.17+vec2(life.z*3.7,life.z*8.9)+vec2(0.0,life.w*0.05);
+    bool burns = kind>0.5 && kind<1.5;
+    vec2 at = st*(burns ? 0.26 : 0.17)+vec2(life.z*3.7,life.z*8.9)+vec2(0.0,life.w*(burns ? 0.3 : 0.05));
     vec4 n = texture2D(noise,at)*0.68+texture2D(noise,at*2.7+0.3)*0.32;
     float body = 1.0-r*r;
-    float d = body*(0.35+1.3*n.r)-0.28-0.62*k*k*n.g;
-    d = smoothstep(0.0,0.62,d);
+    float d = burns ? body*(0.1+1.75*n.r)-0.16-(0.25+0.75*k)*n.g : body*(0.35+1.3*n.r)-0.28-0.62*k*k*n.g;
+    d = smoothstep(0.0,burns ? 1.25 : 0.62,d);
     if(d<=0.003) discard;
     float a = d*paint.a*smoothstep(0.0,0.1,high);
     if(kind>2.5) {
@@ -75,12 +76,11 @@ void main() {
       float wave = sin((n.r*0.9+st.y*0.8-life.w*2.0)*7.0);
       a *= sin(3.14159*min(1.0,k*1.02));
       gl_FragColor = vec4((skyLight*0.5+sunLight*0.25)*a*(0.5+0.4*wave),a*(0.6-0.3*wave));
-    } else if(kind>0.5) {
-      float cool = 1.0-k;
-      a *= d*(1.0-0.6*r);
-      vec3 c = paint.rgb*(0.5+1.6*d*cool)*cool;
-      c = mix(c,c.r*vec3(1.0,0.62,0.28),0.4*d*cool);
-      gl_FragColor = vec4(c*a*2.6,a*0.5*cool);
+    } else if(burns) {
+      // White where it is thick and young, red and ragged where it is thin.
+      float heat = a*(1.2-0.95*k);
+      vec3 c = paint.rgb*vec3(1.9,1.5,1.0)*heat+mix(paint.rgb,vec3(1.0,0.7,0.36),0.7)*heat*heat*heat*3.0;
+      gl_FragColor = vec4(c,heat*0.6);
     } else {
       a *= smoothstep(0.0,0.09,k)*(1.0-k)*(1.0-0.35*k);
       // A round, lumpy ball that the sun lights from one side.
