@@ -219,7 +219,7 @@ export function wings(body, lid, build, accent) {
             ]
             // Flat plates lie in x and z.
             body.at(0, 0, 0, BACK, 0, 0, () => body.plate(o, 0.0045, CARBON, 0.001, accent))
-            body.box(s * w, 0.007, c * 0.76, 0.003, 0.022, c * 0.6, accent, 0.001)
+            body.box(s * w, 0.006, c * 0.76, 0.0035, 0.02, c * 0.56, CARBON, 0.001)
           })
       },
     ),
@@ -647,8 +647,8 @@ export function frames(body, lid, build, { rack = false } = {}) {
   if (!n) return
   const own = { line: 'frame', where: 'top' }
   const f = lid
-  const { lid: l, roof, mast } = f.places
-  const z0 = Math.max(l.z0 + 0.012, mast.r ? mast.z + mast.r + 0.016 : l.z0)
+  const { lid: l, roof, free } = f.places
+  const z0 = Math.max(l.z0 + 0.012, free)
   const z1 = l.z1 - 0.014
   const long = z1 - z0
   const w = l.w - 0.006

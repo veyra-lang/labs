@@ -4,7 +4,7 @@
 // rig    turns of the turbines, the fans and the engine; how far the engine shakes
 // glow   heat of the nozzles, the coils and the exhaust; seconds
 // flare  colour and strength of the light of the fire
-// nest   the middle of the nozzles: height, depth, half width; how far the light goes
+// nest   the middle of the nozzles: height, depth, half width; depth of the number plate
 export const NORMAL = `
   #include <beginnormal_vertex>
   int turnAxis = -1;
@@ -64,6 +64,6 @@ export const MADE = `  float squared(float a) { return a*a; }
     vec3 to = vec3(clamp(at.x,-nest.z,nest.z),nest.x,nest.y)-at;
     float d = dot(to,to);
     float face = max(0.0,0.22+0.78*dot(n,to)/sqrt(d+1e-5));
-    return flare.rgb*flare.a*face*nest.w/(nest.w+d*30.0)*smoothstep(-0.05,0.25,at.z);
+    return flare.rgb*flare.a*face*0.4/(0.4+d*30.0)*smoothstep(-0.05,0.25,at.z);
   }
 `

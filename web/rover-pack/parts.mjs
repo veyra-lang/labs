@@ -61,7 +61,7 @@ export function parts(host, pack) {
     rig: { value: new T.V4(0, 0, 0, 0) },
     glow: { value: new T.V4(0, 0, 0, 0) },
     flare: { value: new T.V4(1, 0.5, 0.15, 0) },
-    nest: { value: new T.V4(0.34, 0.5, 0.1, 0.4) },
+    nest: { value: new T.V4(0.34, 0.5, 0.1, 0.031) },
   })
   pack.belted = loadout => buildOf(loadout).tire === 'tracks'
   const places = loadout => pack.types?.mounts?.(loadout) ?? COURIER
@@ -177,7 +177,7 @@ export function parts(host, pack) {
         n.reduce((a, q) => a + q.y, 0) / (n.length || 1),
         n.length ? Math.max(...n.map(q => q.z)) + 0.1 : 0.5,
         Math.max(...n.map(q => q.x), 0.02),
-        0.4,
+        kit.plate,
       )
     }
     const { wear, hide, dispose } = kit
