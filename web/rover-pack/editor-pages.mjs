@@ -212,7 +212,8 @@ export function pages(host, pack, { shelf, drives, desk }) {
     const known = shelf.list.find(r => shelf.online(r) === id)
     if (known?.mine) return circuit(known)
     const one = await fetched(id)
-    if (host.race()) return // Somebody did not want to wait for it.
+    // Somebody did not want to wait for it.
+    if (['loading', 'race', 'pause'].includes(host.screen())) return
     if (!one) return host.notice('This circuit cannot be loaded now.')
     const { got, track, sketch } = one
     circuit(
