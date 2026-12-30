@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gap, hidden, holes, veil } from '../web/rover-pack/veil.mjs'
+import { freeSide, gap, hidden, holes, veil } from '../web/rover-pack/veil.mjs'
 import { COURIER } from '../web/rover-pack/parts/mounts.mjs'
 import { MOUNTS } from '../web/rover-pack/kinds.mjs'
 import { Paint, T } from './rover-parts-scene.mjs'
@@ -90,6 +90,38 @@ test('a rival dissolves as a whole and comes back, only in the chase camera of a
     Object.assign(race, { countdown: 0, results: null, watch: false })
   }
   cover.dispose()
+})
+
+test('after the finish the camera stands on the side where no rival is in the way', () => {
+  for (const yaw of [0, 1, 2.5, -2]) {
+    const car = at(3, 0.2, -5, yaw)
+    /** So many metres to the right of the rover and ahead of it. */
+    const by = (right, ahead) =>
+      at(
+        3 + Math.cos(yaw) * right + Math.sin(yaw) * ahead,
+        0.2,
+        -5 + Math.sin(yaw) * right - Math.cos(yaw) * ahead,
+        yaw,
+      )
+    for (const usual of [1, -1]) {
+      assert.equal(freeSide(car, [], usual), usual)
+      assert.equal(freeSide(car, [by(0, -1.5), by(0, 9)], usual), usual, 'behind, far ahead')
+      assert.equal(freeSide(car, [by(0.62, 0.9)], usual), -1)
+      assert.equal(freeSide(car, [by(-0.62, 0.9)], usual), 1)
+      assert.equal(freeSide(car, [by(1, 1.9)], usual), -1, 'where the camera would stand')
+      // Both sides are taken: the farther one is smaller on the picture.
+      assert.equal(freeSide(car, [by(0.9, 1.4), by(-0.6, 0.6)], usual), -1)
+    }
+  }
+  // It is decided once.
+  const pack = {}
+  veil({ T, race: () => ({ countdown: 0 }) }, pack)
+  const cars = [at(0, 0, 0), at(0.62, 0, -0.9)]
+  pack.eye({ position: EYES[0] }, cars, 0, 0)
+  assert.equal(pack.side(cars[0], true, 1), -1)
+  cars[1].x = -0.62
+  assert.equal(pack.side(cars[0], false, 1), -1)
+  assert.equal(pack.side(cars[0], true, 1), 1)
 })
 
 test('no kind of rover stays half dissolved, wherever it drives', () => {
