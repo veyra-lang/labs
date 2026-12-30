@@ -35,7 +35,7 @@ export function clock(host, race, pack) {
   const wrap = document.createElement('div')
   wrap.className = 'pack-hud'
   wrap.innerHTML = `
-  <div class="aim"><span class="next"><i></i><b></b></span>${chase?.time ? `<span class="rival"><small>${esc(chase.name)}</small><b>${time(chase.time)}</b></span>` : ''}</div>
+  <div class="aim"><span class="next"><i></i><b></b></span>${chase?.time ? `<span class="rival"><small>${esc(chase.name)}</small><b>${time(chase.time)}</b></span>` : ''}${race.laps > 1 ? '<span class="lap-now"></span>' : ''}</div>
   <div class="split" hidden aria-live="off"><b></b><small></small></div>
   <button class="again-now" data-act="restart" aria-label="Restart">${icon('rematch')}<kbd>R</kbd></button>
   <button class="stuck" data-act="restart" hidden>${icon('rematch')}Restart</button>
@@ -58,10 +58,13 @@ export function clock(host, race, pack) {
   const big = $('.split b')
   const small = $('.split small')
   const stuck = $('.stuck')
+  const lap = $('.lap-now')
   const { text } = writer()
   const word = caller($('.call'))
   let until = -1
-  let aim = ''
+  const limits = MEDALS.map(m => at[m])
+  let aim = -1
+  let round = -9
 
   function show(gap, own, now) {
     split.hidden = false
@@ -92,9 +95,15 @@ export function clock(host, race, pack) {
       }
       if (!split.hidden && now > until) split.hidden = true
       // The best medal that this lap can still reach.
-      const best = MEDALS.find(m => now <= at[m]) ?? 'none'
-      if (best !== aim) {
-        aim = best
+      if (lap && car.lap !== round) {
+        round = car.lap
+        lap.textContent = `Lap ${Math.max(1, Math.min(race.laps, round + 1))} / ${race.laps}`
+      }
+      let k = 0
+      while (k < 4 && now > limits[k]) k++
+      if (k !== aim) {
+        const best = MEDALS[k] ?? 'none'
+        aim = k
         target.art.innerHTML = medalArt(best)
         next.classList.toggle('lost', best === 'none')
         text(target.time, best === 'none' ? 'No medal' : time(at[best]))

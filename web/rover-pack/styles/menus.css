@@ -1410,6 +1410,9 @@ dl.stats dd {
     sans-serif;
   text-transform: none;
 }
+.attack .race-top {
+  justify-content: flex-end;
+}
 .aim {
   position: absolute;
   left: var(--edge-gap);

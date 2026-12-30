@@ -311,7 +311,7 @@ export function create(host) {
     // Beside the results the rover stands in the middle of the free space.
     const aside = info.cam === 4 && host.screen() === 'award' && camera.aspect > 1
     const full = 1000 * camera.aspect
-    if (aside) camera.setViewOffset(full, 1000, 0.13 * full, 0, full, 1000)
+    if (aside) camera.setViewOffset(full, 1000, -0.17 * full, 0, full, 1000)
     const draw = () => {
       renderer.render(scene, camera)
       ghost()

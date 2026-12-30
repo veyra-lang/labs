@@ -15,19 +15,13 @@ export function writer() {
       memo.set(node, value)
       node.textContent = value
     },
-    css(node, name, value) {
-      const key = name + (node.dataset.tag ?? node.className)
-      if (memo.get(key) === value) return
-      memo.set(key, value)
-      node.style.setProperty(name, value)
-    },
   }
 }
 
 /** The turbo tank. The label names the move that fills it. */
 export function tank(host, race, root, wrap) {
   const { icon } = host
-  const { css, text } = writer()
+  const { text } = writer()
   const actual = race.local.actual
   const box = document.createElement('div')
   box.className = 'tank'
@@ -46,13 +40,19 @@ export function tank(host, race, root, wrap) {
   }
   const fill = box.querySelector('.cell i')
   const label = box.querySelector('b')
+  let level = -1
+  let state = -1
   return () => {
     const charge = actual.tank(race.me)
     const burning = actual.burning(race.me)
-    css(fill, '--fill', charge.toFixed(3))
+    const now = Math.round(charge * 250)
+    if (now !== level) fill.style.setProperty('--fill', (level = now) / 250)
     text(label, (!burning && charge < 1 && actual.moves?.live) || 'Turbo')
-    box.classList.toggle('armed', charge >= TURBO.arm)
-    box.classList.toggle('full', charge > 0.985)
+    const mode = (charge >= TURBO.arm ? 1 : 0) + (charge > 0.985 ? 2 : 0) + (burning ? 4 : 0)
+    if (mode === state) return
+    state = mode
+    box.classList.toggle('armed', !!(mode & 1))
+    box.classList.toggle('full', !!(mode & 2))
     box.classList.toggle('burning', burning)
     root.classList.toggle('turbo-on', burning)
   }
@@ -103,6 +103,8 @@ export function hud(host, race, pack) {
   const word = caller($('.call'))
   let before = ''
   let gapAt = -1
+  // Reading the size on every frame would force a layout. perf.mjs keeps it up to date.
+  const page = { w: innerWidth, h: innerHeight }
   const point = new host.T.V3()
 
   return {
@@ -138,8 +140,7 @@ export function hud(host, race, pack) {
 
       // Names stand over the rovers ahead.
       const camera = host.stage().camera
-      const w = root.clientWidth
-      const h = root.clientHeight
+      const { w, h } = host.view ?? pack.perf?.view ?? page
       for (const node of tags) {
         const other = race.race.cars[+node.dataset.tag]
         const d = Math.hypot(other.x - camera.position.x, other.z - camera.position.z)
