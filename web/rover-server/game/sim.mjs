@@ -2,6 +2,9 @@
 // Circuits, parts and the glue around rally.wasm, exactly as players run them.
 /* eslint-disable */
 const rt = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+import { WINTER } from '../../rover-pack/winter.mjs'
+import { winter } from '../../rover-pack/winter.mjs'
+const RoverPack = { WINTER, winter }
 export function game(RP = {}) {
   var Wn = (n, e, t) => Math.max(e, Math.min(t, n)),
     Oa = (n, e = 0) => (Number.isFinite(n) ? Wn(n, 0, 1) : e),
@@ -579,11 +582,13 @@ export function game(RP = {}) {
       69, 67, 85, 78, 80, 90, 83, 30, 83, 56, 66, 74, 79, 91, 95, 85, 96, 32, 56, 61, 62, 78, 75,
       71, 73, 87, 118,
     ],
-    hi = _g.map((n, e) => {
-      let [t, i] = n,
-        s = n[9]
-      return { id: e, region: Math.floor(e / 10), name: t, theme: i, laps: s, par: S3[e] }
-    })
+    hi = _g
+      .map((n, e) => {
+        let [t, i] = n,
+          s = n[9]
+        return { id: e, region: Math.floor(e / 10), name: t, theme: i, laps: s, par: S3[e] }
+      })
+      .concat(RoverPack.WINTER)
   function w3(n, e, t) {
     let { length: i, nodes: s, step: r } = e,
       o = n[8].split(' ').map(a => {
@@ -759,13 +764,21 @@ export function game(RP = {}) {
     return { ...n, ...t, features: o, boosts: y, sample: m }
   }
   function So(n) {
+    if (n === RoverPack.WINTER.id) return RoverPack.winter()
     if (!Number.isInteger(n) || !hi[n]) throw RangeError('Choose a circuit from 0 to 49.')
     return T3(hi[n], _g[n])
   }
   var fs = ['07', '22', '31', '68', '12', '54', '16', '93'],
     Th = ['Signal', 'Redline', 'Checkmate', 'Contour', 'Kingfisher', 'Sunset', 'Pine', 'Ember'],
     Eh = ['#e7ff00', '#f43829', '#4079ff', '#a5d942', '#1ec5db', '#af62df', '#ff8a2c', '#cd8347'],
-    Hf = ['Garden Quay', 'Sandbar', 'Fern Hollow', 'Blue Hour', 'Port Ember'],
+    Hf = [
+      'Garden Quay',
+      'Sandbar',
+      'Fern Hollow',
+      'Blue Hour',
+      'Port Ember',
+      RoverPack.WINTER.island,
+    ],
     Gf = ['Asphalt', 'Brick', 'Timber', 'Sand', 'Mud', 'Snow', 'Ice', 'Wet pavement', 'Stone'],
     Wf = ['Rookie', 'Sport', 'Pro'],
     E3 = ['Road', 'Mud', 'Studs', 'Tracks'],

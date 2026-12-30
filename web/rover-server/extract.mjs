@@ -37,6 +37,24 @@ export function cut(html, { client = false } = {}) {
   return parts.join(';')
 }
 
+/** Imports for the parts of the pack that the cut code uses, like RoverPack.winter(). */
+function imports(code) {
+  const names = [...new Set([...code.matchAll(/\bRoverPack\.(\w+)/g)].map(m => m[1]))]
+  if (!names.length) return ''
+  const pack = path.join(here, '../rover-pack')
+  const files = fs.readdirSync(pack).filter(f => f.endsWith('.mjs'))
+  const lines = names.map(name => {
+    const found = files.find(f =>
+      new RegExp(`^export (const|function) ${name}\\b`, 'm').test(
+        fs.readFileSync(path.join(pack, f), 'utf8'),
+      ),
+    )
+    if (!found) throw Error(`The simulation needs RoverPack.${name}, and no file exports it.`)
+    return `import { ${name} } from '../../rover-pack/${found}'\n`
+  })
+  return lines.join('') + `const RoverPack = { ${names.join(', ')} }\n`
+}
+
 /** Names of the pack that the cut code calls, for example `RP.sky`. */
 export const calls = code => [...new Set(code.match(/\bRP\.\w+/g) ?? [])]
 
@@ -53,14 +71,17 @@ export async function module(html, options) {
   const clock = options?.client
     ? '{performance,setTimeout,clearTimeout,setInterval,clearInterval,queueMicrotask},'
     : ''
-  return format(`${HEAD}export function game(${clock}RP={}){${code};return {${names}}}`, {
-    parser: 'babel',
-    semi: false,
-    singleQuote: true,
-    printWidth: 100,
-    arrowParens: 'avoid',
-    trailingComma: 'all',
-  })
+  return format(
+    `${HEAD}${imports(code)}export function game(${clock}RP={}){${code};return {${names}}}`,
+    {
+      parser: 'babel',
+      semi: false,
+      singleQuote: true,
+      printWidth: 100,
+      arrowParens: 'avoid',
+      trailingComma: 'all',
+    },
+  )
 }
 
 async function main() {
