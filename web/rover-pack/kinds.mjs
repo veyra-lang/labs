@@ -238,7 +238,7 @@ const DRIVE = {
   loaf: { mass: 26.5, heavy: 0.2, agile: 1, travel: 1 },
   pebble: { mass: 26, heavy: 0.195, agile: 1.02, travel: 0.95 },
   cupid: { mass: 24.5, heavy: 0.23, agile: 1.05, travel: 1 },
-  goose: { mass: 25, heavy: 0.2, agile: 1.05, travel: 1.05 },
+  goose: { mass: 26.5, heavy: 0.21, agile: 1.05, travel: 1.05 },
   picnic: { mass: 25.5, heavy: 0.225, agile: 1.02, travel: 1.05 },
   pip: { mass: 23, heavy: 0.22, agile: 1.08, travel: 1 },
   barrow: { mass: 26.5, heavy: 0.22, agile: 1.02, travel: 1.15 },
