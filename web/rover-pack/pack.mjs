@@ -31,6 +31,7 @@ import { ground } from './ground.mjs'
 import { world } from './world.mjs'
 import { online } from './online.mjs'
 import { menus } from './menus.mjs'
+import { paint } from './paint.mjs'
 
 const NAMES = {
   championship: 'Championship',
@@ -426,7 +427,6 @@ export function create(host) {
       const speed = info.cam < 2 && !reduced ? clamp((Math.abs(car.speed) - 7.2) / 4) : 0
       finisher.render(draw, camera, info.sunDir, look, {
         blur: push * 0.85 + speed * 0.25,
-        lines: push * 0.8,
         flash: flash * 0.05,
         time: info.time,
       })
@@ -813,6 +813,6 @@ export function create(host) {
     }
   }
   pack.setDuel = value => (duel = value)
-  for (const area of [garage, ground, world, online, menus]) area(host, pack)
+  for (const area of [garage, ground, world, online, menus, paint]) area(host, pack)
   return pack
 }
