@@ -25,8 +25,8 @@ const LOST = {
 const BENT = [
   ['toe', 'Left wheel', 'Bent. Pulls to the left.', -72],
   ['toe', 'Right wheel', 'Bent. Pulls to the right.', 72],
-  ['arm', 'Left suspension', 'Bent. That side sits low.', -72],
-  ['arm', 'Right suspension', 'Bent. That side sits low.', 72],
+  ['arm', 'Left suspension', 'Bent. That corner is soft.', -60],
+  ['arm', 'Right suspension', 'Bent. That corner is soft.', 60],
 ]
 
 /**
@@ -52,9 +52,14 @@ export function wounds(damage) {
     harm += 1.5
   }
   const bent = Array.isArray(damage.bent) ? damage.bent : []
-  BENT.forEach(([kind, name, text, see], k) => {
+  const [left, right] = [0, 1].map(k => Number(bent[k]) || 0)
+  BENT.forEach(([kind, name, words, see], k) => {
     const v = Number(bent[k]) || 0
     if (v < 4) return
+    // Two wheels bent the same way hold each other: the stronger one pulls.
+    const even = kind === 'toe' && Math.abs(left - right) < 10
+    const weaker = kind === 'toe' && v < Math.max(left, right)
+    const text = even || weaker ? 'Bent. The other side holds against it.' : words
     list.push({ id: kind + k, name, text, view: { see, far: 2.1, high: 0.35, aim: 0.25 } })
     harm += clamp(v / 100) * 4
   })

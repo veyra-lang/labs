@@ -59,7 +59,6 @@ export function create(host) {
   }
   const pack = {
     profile,
-    START: 60, // credits of a new player
     INTRO,
     save,
     acts: {}, // commands of the areas: name -> (value, whole command, race) => handled

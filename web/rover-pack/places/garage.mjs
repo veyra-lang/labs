@@ -1,6 +1,6 @@
 // Places in the game for the garage: upgrades, looks, the pennant: [name, before, after].
 export const places = [
-  ['garage: money at the start', 'n={credits:360,name:"Racer"', 'n={credits:RP.START,name:"Racer"'],
+  ['garage: money at the start', 'n={credits:360,name:"Racer"', 'n={credits:60,name:"Racer"'],
   ['garage: the first page', 'Er(Yg(we,br),"garage")', 'RP.garage.hub(br)'],
   [
     'garage: what the rivals wear',
