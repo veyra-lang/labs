@@ -3,7 +3,7 @@
 // from the side and from above, and no surface shows an edge.
 //
 // Lengths in the shader are in radii of the nozzle: z = 0 is its mouth.
-const PLAIN = { root: [0.1, 0.26, 1.5], body: [1, 0.24, 0.018], tip: [0.85, 0.07, 0.006] }
+const PLAIN = lit({ root: [0.1, 0.26, 1.5], body: [1, 0.24, 0.018], tip: [0.85, 0.07, 0.006] })
 const linear = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
 const rgb = hex => {
   const n = parseInt(hex.slice(1), 16)
@@ -11,11 +11,18 @@ const rgb = hex => {
 }
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
 
+// The light of the flame on the rover and on the road.
+function lit(p) {
+  p.light = p.body.map((v, k) => v + p.root[k] * 0.2)
+  p.road = p.body.map((v, k) => v * 0.8 + p.root[k] * 0.05)
+  return p
+}
+
 /** The colours of a flame for a turbo trail, null = kerosene. */
 export function palette(colors) {
   if (!colors?.length) return PLAIN
   const [a, b] = [rgb(colors[0]), rgb(colors.at(-1))]
-  return { root: mix(a, [0.55, 0.75, 1.5], 0.35), body: a, tip: mix(b, a, 0.15) }
+  return lit({ root: mix(a, [0.55, 0.75, 1.5], 0.35), body: a, tip: mix(b, a, 0.15) })
 }
 
 const SHAPE = `
@@ -242,11 +249,11 @@ export function jets(T, Data, { steps = 14 } = {}) {
       uniforms.body.value.set(...p.body)
       uniforms.tip.value.set(...p.tip)
     },
-    /** f: { long, torn, start, light, x, y, time, wide } */
-    set(f) {
-      uniforms.shape.value.set(f.long, f.torn, f.start, f.light)
-      uniforms.lean.value.set(f.x, f.y, f.time % 300, f.wide)
-      mesh.visible = f.light > 0.01 && mesh.count > 0
+    /** Length, how torn, where it starts, brightness; its lean x, y; seconds; width. */
+    set(long, torn, start, light, x, y, time, wide) {
+      uniforms.shape.value.set(long, torn, start, light)
+      uniforms.lean.value.set(x, y, time % 300, wide)
+      mesh.visible = light > 0.01 && mesh.count > 0
     },
     /** The camera is in the flame: draw the far side of the volume. */
     inside(on) {

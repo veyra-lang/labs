@@ -4,7 +4,7 @@
 // rig    turns of the turbines, the fans and the engine; how far the engine shakes
 // glow   heat of the nozzles, the coils and the exhaust; seconds
 // flare  colour and strength of the light of the fire
-// nest   the middle of the nozzles: height, depth, half width; depth of the number plate
+// nest   the middle of the nozzles: height, depth, half width
 export const NORMAL = `
   #include <beginnormal_vertex>
   int turnAxis = -1;
