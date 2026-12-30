@@ -95,8 +95,9 @@ export function blaze(T, Data, kit, { steps, say }) {
      * on: the turbo burns. air: the particles of the scene, or null.
      * near: 0 far away, 1 near. Returns the light of the flame, 0..1.
      */
-    step(dt, time, car, on, { air, near, wind, eye, level, index, much }) {
+    step(dt, time, car, on, { air, near, wind, eye, level, index, much, left = 1 }) {
       on = on && live.length > 0
+      const puff = left > 0.3 ? air : null
       const speed = Math.abs(car.speed || 0)
       if (on && !s.on) {
         s.on = true
@@ -104,7 +105,7 @@ export function blaze(T, Data, kit, { steps, say }) {
         s.due = -1
         s.soot = 0
         say('ignite', FORCE[level])
-        if (air)
+        if (puff)
           for (const n of live) {
             // The pop: a short ball of burning fuel and a few sparks.
             for (let k = 0; k < 2; k++)
@@ -152,7 +153,7 @@ export function blaze(T, Data, kit, { steps, say }) {
         s.due = -1
         s.bang = 0
         say('backfire', FORCE[level])
-        if (air)
+        if (puff)
           for (const n of live) {
             shoot(
               air,
@@ -221,7 +222,7 @@ export function blaze(T, Data, kit, { steps, say }) {
         start = t * 3
         light = 1.1 * (1 - t)
       }
-      light *= FORCE[level]
+      light *= FORCE[level] * left
       jet.set(long, torn, start, light, s.lean[0], s.lean[1], time, wide)
       if (eye && light > 0 && live.length) {
         // Is the camera inside the flame?
