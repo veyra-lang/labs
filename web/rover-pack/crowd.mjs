@@ -234,6 +234,85 @@ export function birdShape(T) {
   return m.bake()
 }
 
+/** A delivery rover that waits: simpler than the ones in the race. +z is its front. */
+export function parkedShape(T) {
+  const m = new Mold(T)
+  const WHITE = 0xf4f5f3
+  const DARK = 0x17191c
+  // A body with round corners: four corners of three points each, so that the
+  // sides stay flat. Rows go from the bottom to the lid: [y, half width, half length].
+  const around = (k, w, l) => {
+    const corner = Math.floor(k / 3) % 4
+    const a = (corner + (k % 3) / 2) * (TAU / 4)
+    const r = Math.min(0.07, w, l)
+    const sx = corner === 0 || corner === 3 ? 1 : -1
+    const sz = corner < 2 ? 1 : -1
+    return [sx * (w - r) + Math.cos(a) * r, sz * (l - r) + Math.sin(a) * r]
+  }
+  const body = (rows, colour) => {
+    for (let q = 0; q + 1 < rows.length; q++) {
+      m.part++
+      m.sheet(12, 1, (u, v) => {
+        const [y, w, l] = rows[q + Math.round(v)]
+        const [x, z] = around(12 - Math.round(u * 12), w, l)
+        return [[x, y, z], 0, 0, colour]
+      })
+    }
+  }
+  body(
+    [
+      [0.17, 0.215, 0.34],
+      [0.225, 0.25, 0.385],
+      [0.5, 0.26, 0.39],
+      [0.56, 0.235, 0.36],
+      [0.585, 0.17, 0.29],
+      [0.587, 0.001, 0.001],
+    ],
+    WHITE,
+  )
+  // The dark face with two lamps.
+  const panel = (x, y, w, h, z, colour, shade = 1) => {
+    m.part++
+    m.sheet(1, 1, (u, v) => [[x + (u - 0.5) * w, y + (v - 0.5) * h, z], 0, 0, colour, shade])
+  }
+  panel(0, 0.365, 0.42, 0.24, 0.397, DARK)
+  for (const s of [-1, 1]) panel(s * 0.12, 0.37, 0.035, 0.15, 0.402, 0xffffff, 1.9)
+  // Six wheels, a mast with a dark head and the pennant.
+  for (const s of [-1, 1])
+    for (const z of [-0.25, 0, 0.25])
+      for (const [x0, r0, x1, r1, colour] of [
+        [0.31, 0.098, 0.225, 0.098, DARK],
+        [0.316, 0.05, 0.31, 0.098, DARK],
+        [0.312, 0, 0.312, 0.05, 0x6a6f75],
+      ]) {
+        m.part++
+        m.sheet(12, 1, (u, v) => {
+          const a = u * TAU * s
+          const r = mix(r0, r1, v)
+          const p = [s * mix(x0, x1, v), 0.1 + Math.cos(a) * r, z + Math.sin(a) * r]
+          return [p, 0, 0, colour]
+        })
+      }
+  const pole = (x, z, y0, y1, r, colour) => {
+    m.part++
+    m.sheet(5, 1, (u, v) => {
+      const p = [x + Math.sin(-u * TAU) * r, mix(y0, y1, v), z + Math.cos(-u * TAU) * r]
+      return [p, 0, 0, colour]
+    })
+  }
+  pole(-0.1, 0.1, 0.58, 0.72, 0.03, DARK)
+  pole(-0.1, 0.1, 0.72, 0.8, 0.055, DARK)
+  pole(0.2, -0.3, 0.55, 1.15, 0.006, DARK)
+  m.part++
+  m.sheet(2, 1, (u, v) => [
+    [0.2, 1.02 + v * 0.13 * (1 - u * 0.55), -0.3 - u * 0.17],
+    0,
+    0,
+    0xff5a2a,
+  ])
+  return m.bake()
+}
+
 // ---- looks ----
 
 const PALETTE = [
@@ -493,6 +572,41 @@ export function crowd(T, W, n, { dark = false } = {}) {
     shades.renderOrder = 2
     shades.name = 'Shade of people'
     root.add(shades)
+  }
+
+  // ---- rovers that wait beside the start ----
+  const waiting = []
+  for (let q = 0; q < 40 && waiting.length < 4; q++) {
+    const s = 6 + roll() * 9
+    const side = q % 2 ? 1 : -1
+    const verge = n.verge(s, side)
+    if (n.covered(s) || verge === 'quay' || verge === 'rail' || verge === 'planter') continue
+    const p = n.edge(s, side, 1.7 + roll() * 0.5)
+    if (!n.clear(p, 1.1) || waiting.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 1.1)) continue
+    if (people.some(o => Math.hypot(o.p.x - p.x, o.p.z - p.z) < 0.75)) continue
+    p.y = n.height(p.x, p.z)
+    if (p.y < n.seaLevel + 0.25) continue
+    p.face = Math.atan2(-Math.cos(p.yaw) * side, -Math.sin(p.yaw) * side) + (roll() - 0.5) * 0.9
+    waiting.push(p)
+  }
+  if (waiting.length) {
+    const m = new T.Instanced(
+      parkedShape(T),
+      new W.Lambert({ side: 2, vertexColors: true }),
+      waiting.length,
+    )
+    const matrix = new T.Matrix()
+    const spin = new T.Quat()
+    const one = new T.V3(1, 1, 1)
+    waiting.forEach((p, k) => {
+      spin.setFromAxisAngle(new T.V3(0, 1, 0), p.face)
+      m.setMatrixAt(k, matrix.compose(p, spin, one))
+      m.setColorAt(k, colour.set([0xffffff, 0xffd9a8, 0xcfe6ff, 0xffffff][k]))
+    })
+    m.receiveShadow = true
+    m.frustumCulled = false
+    m.name = 'Waiting rovers'
+    root.add(m)
   }
 
   // ---- birds ----
