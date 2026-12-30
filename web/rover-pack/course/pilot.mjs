@@ -18,8 +18,14 @@ const PACE = [1, 0.98, 0.95, 0.66, 0.6, 0.64, 0.6, 0.9, 0.97]
 export const FEEL = {
   corner: 5.7, // m/s2 across at grip 1
   brake: 7, // m/s2 at grip 1
+  soft: 2.4, // the same with the wheels turned
+  early: 2, // metres before a bend where they turn
   look: [0.9, 0.32], // metres ahead, and seconds
   turn: 2.7, // how hard it steers
+  wall: 0.2, // metres between its line and a wall, beyond the least
+  lead: 0.4, // how steeply it goes back to its line, beyond the line itself
+  tail: 3, // m/s2 that it counts on behind another rover
+  catch: 1, // how much of that it gives up in a slide
   top: 1.15, // top speed for each m/s of kit.free
 }
 
@@ -204,7 +210,9 @@ function way(track, bold) {
     }
     d[r] = clamp(d[r], lo[r], hi[r])
   }
-  // Bend it as little as possible inside that space.
+  // Bend it as little as possible inside that space, a hand away from its walls if it is
+  // wide enough: nobody drives the line to the centimetre.
+  const hand = lo.map((v, r) => clamp((hi[r] - v) / 2 - 0.3, 0, FEEL.wall))
   for (const h of [9, 6, 4, 3, 2, 1])
     for (let round = 0; round < 70; round++)
       for (let k = 0; k < count; k++) {
@@ -218,7 +226,7 @@ function way(track, bold) {
         const near = pull(h, 1) + pull(h, -1)
         const wide = pull(2 * h, 1) + pull(2 * h, -1)
         const want = (4 * near - wide) / 6
-        d[r] = clamp(mix(d[r], want, 0.7), lo[r], hi[r])
+        d[r] = clamp(mix(d[r], want, 0.7), lo[r] + hand[r], hi[r] - hand[r])
       }
   const px = rows.map((a, r) => a.x + a.c * d[r])
   const pz = rows.map((a, r) => a.z + a.n * d[r])
@@ -278,6 +286,15 @@ function speeds(track, w, kit, feel, v = new Float64Array(w.count)) {
     v[r] = Math.min(18, Math.sqrt(Math.max(1.4, side) / (0.004 + w.bend[r])))
     slowdown[r] = Math.max(1.2, feel.brake * grip * 0.8 + G * w.slope[r])
   }
+  // With the wheels turned a rover brakes softly, or it slides: the speed has to be right
+  // before the bend begins.
+  for (let r = 0; r < w.count; r++) {
+    let bend = 0
+    for (let m = 0; m < feel.early; m += w.step)
+      bend = Math.max(bend, w.bend[Math.floor(r + m / w.step) % w.count])
+    const soft = Math.max(1, feel.soft * (kit.grip[w.ground[r]] ?? 0.8) + G * w.slope[r])
+    slowdown[r] = Math.min(slowdown[r], mix(slowdown[r], soft, clamp((bend - 0.04) / 0.05)))
+  }
   for (const l of track.shapes) {
     // Nothing slows a rover in the air.
     for (const a of l.flights ?? [])
@@ -304,7 +321,9 @@ const row0 = (w, s) => Math.floor(s / w.step) % w.count
 /** Drivers for the rovers of a race. options.skill 0 to 2, options.bold -1 none, 1 always. */
 export function pilots(track, race, options = {}) {
   const { skill = 2, falls = () => 0, bold, seed = 1, memo = () => 0, help = () => {} } = options
-  const { body, kit, rubber } = race.data
+  const { body, kit, rubber, mood } = race.data
+  /** The grip of a rover on this ground, in the weather of the moment. */
+  const holds = (i, ground) => rubber.grip[i * 9 + ground] * (mood ? mood.grip[i * 9 + ground] : 1)
   const open = race.data.route?.open
   const left = m => open[Math.floor(around(m, track.length) / track.step) % track.nodes.length]
   const n = race.cars.length
@@ -323,7 +342,7 @@ export function pilots(track, race, options = {}) {
     const mine = plans[i]
     let old = false
     for (const g of grounds) {
-      const k = Math.round(Math.sqrt(rubber.grip[i * 9 + g]) / STEP)
+      const k = Math.round(Math.sqrt(holds(i, g)) / STEP)
       if (mine.steps[g] === k) continue
       mine.steps[g] = k
       mine.grip[g] = (k * STEP) ** 2
@@ -385,7 +404,7 @@ export function pilots(track, race, options = {}) {
           Math.abs(a.d[Math.floor(around(l.s, track.length) / a.step) % a.count] - body.d[i]),
         )
         const top = kit.free[i] * FEEL.top
-        const grip = rubber.grip[i * 9 + ways[1].ground[row0(ways[1], s)]]
+        const grip = holds(i, ways[1].ground[row0(ways[1], s)])
         // The run to the ramp, then the climb.
         const force = v => 4.6 * Math.min(1, grip) * clamp(1 - v / (top * 1.25))
         let run = Math.sqrt(speed * speed + 2 * force(speed) * Math.max(0, gap))
@@ -455,7 +474,7 @@ export function pilots(track, race, options = {}) {
         const k = row(m)
         const lost = Math.abs(w.d[k]) - left(s + m) + ROOM + 0.06
         if (lost < 0.05) continue
-        const grip = rubber.grip[i * 9 + w.ground[k]]
+        const grip = holds(i, w.ground[k])
         const bend = mix(w.bend[k], Math.abs(w.rows[k].k), clamp(lost / 0.6))
         const fast = (FEEL.corner * grip) / (0.008 + bend)
         narrow = Math.min(narrow, Math.sqrt(fast + 2 * FEEL.brake * 0.7 * grip * m))
@@ -469,7 +488,7 @@ export function pilots(track, race, options = {}) {
     const own = talent * (1 - 0.03 * hash(i, 9, seed))
     const now = row(speed * 0.06)
     const g = w.ground[now]
-    let limit = plan[now] * own * Math.sqrt(rubber.grip[i * 9 + g] / made.grip[g])
+    let limit = plan[now] * own * Math.sqrt(holds(i, g) / made.grip[g])
     // Who drives less well does not use all of the motor on a straight either.
     const pace = skill > 1.6 ? 99 : kit.free[i] * FEEL.top * (own + 0.04)
     limit = Math.min(wait, narrow * talent, brave ? Math.max(limit, brave + 1) : limit)
@@ -509,8 +528,18 @@ export function pilots(track, race, options = {}) {
       const gap = wrap(body.s[j] - s)
       if (gap < -0.7 || gap > 1.2 + speed * 0.5) continue
       const beside = body.d[j] - body.d[i]
+      // Into a bend beside somebody: who is behind and inside waits, at least in the crowd
+      // after the start. Two rovers at the inner wall turn each other round.
+      const k = w.rows[row(gap)].k
+      if (gap > 0.25 && gap < 2.2 && time < 14 && Math.abs(k) > 0.04 && Math.abs(beside) < 1.3)
+        if (beside * k < 0) limit = Math.min(limit, Math.max(2, body.speed[j] - 0.2))
       if (gap > 0.7 && body.speed[j] > speed + 0.2) continue
       if (Math.abs(beside) > 0.8) continue
+      // Never into the back of anybody: brake as soon as the gap asks for it.
+      if (gap > 0.6 && Math.abs(beside) < 0.62) {
+        const slow = Math.max(0, body.speed[j])
+        limit = Math.min(limit, Math.sqrt(slow * slow + 2 * FEEL.tail * Math.max(0, gap - 1.1)))
+      }
       const right = hi - body.d[j]
       const left = body.d[j] - lo
       const way = Math.abs(beside) > 0.12 ? -Math.sign(beside) : right > left ? 1 : -1
@@ -594,6 +623,12 @@ export function pilots(track, race, options = {}) {
       }
     }
 
+    // Back to the line, but not across the road: a rover that comes at an angle does not
+    // stop there. Only an obstacle right ahead is a reason.
+    if (!near.some(m => w.rows[row(m)].real.length) && !w.rows[r].real.length) {
+      const far = ahead * (FEEL.lead + Math.abs(w.d[r] - w.d[row(0)]) / ahead)
+      d = clamp(d, mine - far, mine + far)
+    }
     const p = track.sample(s + ahead, clamp(d, -w.rows[r].w + 0.3, w.rows[r].w - 0.3))
     const drift = body.vx[i] * cos(body.yaw[i]) + body.vz[i] * sin(body.yaw[i])
     // Never straight across the road: who comes off a wall goes along it as well.
@@ -607,6 +642,12 @@ export function pilots(track, race, options = {}) {
       -1,
       1,
     )
+    // In a slide the wheels have to come back towards the way the rover goes, or it lasts
+    // until the wall.
+    if (speed > 3 && steer * drift < 0) {
+      const slip = Math.abs(atan2(drift, speed))
+      steer *= 1 - FEEL.catch * clamp((slip - 0.15) / 0.25)
+    }
     // Who was turned round by a knock turns back slowly, not in a wide circle.
     const lost = clamp((Math.max(Math.abs(aim), Math.abs(tilt) - 0.4) - 0.4) / 0.6)
     if (lost > 0) limit = Math.min(limit, mix(8.5, 2.4, lost))
