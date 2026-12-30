@@ -6,6 +6,7 @@
 // when options.old is set or when the file did not arrive. Races on the server
 // that runs today are built by the game itself and never come here.
 import { rover } from './sim/rover.mjs'
+import { chassis } from './kinds.mjs'
 
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a))
 
@@ -68,7 +69,7 @@ export function physics(host, pack) {
   pack.sim = (wasm, track, options) => {
     if (!binary || options?.old) return host.sim(wasm, track, options)
     // A kind of rover is a chassis: see kinds.mjs.
-    const players = options.players.map(p => ({ ...p, chassis: pack.chassis?.(p) ?? p?.chassis }))
+    const players = options.players.map(p => ({ ...p, chassis: p?.chassis ?? chassis(p) }))
     return rover(binary, track, { ...options, players })
   }
   pack.between = between

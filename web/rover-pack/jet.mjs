@@ -11,12 +11,18 @@ export const JET = { thrust: 6.5, peak: 14, kick: 1.4, fade: 36 }
 
 export function gate(race, jets) {
   const { body, wheel } = race.data
-  const solid = race.kind === 'rover'
+  const solid = !!body.qw
   const per = race.per ?? 6
-  const own = race.cars.map((_, i) => ({ ...JET, ...jets?.[i] }))
+  const own = race.cars.map((_, i) => {
+    const { thrust = JET.thrust, peak = JET.peak } = jets?.[i] ?? JET
+    return { ...JET, thrust, peak }
+  })
+  /** How much harder it hits after `lit` ticks: the first moment kicks. */
+  const hit = (i, lit) => 1 + own[i].kick * Math.max(0, 1 - (lit - 1) / own[i].fade)
   return {
     /** True for the new simulation. */
     solid,
+    hit,
     /** How many wheels touch the ground. */
     touching(i) {
       let n = 0
@@ -39,8 +45,7 @@ export function gate(race, jets) {
     /** The turbine burns for `lit` ticks now; 0 = it is off. */
     blow(i, lit) {
       const jet = own[i]
-      const more = 1 + jet.kick * Math.max(0, 1 - (lit - 1) / jet.fade)
-      body.thrust[i] = lit ? jet.thrust * more : 0
+      body.thrust[i] = lit ? jet.thrust * hit(i, lit) : 0
       body.thrustTop[i] = jet.peak
     },
   }

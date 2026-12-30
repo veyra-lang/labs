@@ -131,9 +131,9 @@ fn weather(c: int) {
     let u = over(c)
     let quick = size(v)
     let drag = max(.05, AIR + .022 * kit[c].wing) * quick + (body[c].tow + outer[c].drag) * m
-    axes[c].fx = outer[c].ax * m - drag * v.x
+    axes[c].fx = (outer[c].ax + gust[c].x) * m - drag * v.x
     axes[c].fy = -G * m - .4 * drag * v.y
-    axes[c].fz = outer[c].az * m - drag * v.z
+    axes[c].fz = (outer[c].az + gust[c].z) * m - drag * v.z
     let ahead_ = -inner(v, b)
     // The air presses a fast rover down.
     let press = down(c) * ahead_ * ahead_ * sat(body[c].upright)

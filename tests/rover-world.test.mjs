@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import { existsSync, statSync } from 'node:fs'
 import test from 'node:test'
+import { birdShape, personShape, places } from '../web/rover-pack/crowd.mjs'
 import { bagShape, kefirShape } from '../web/rover-pack/goods.mjs'
+import { ferry } from '../web/rover-pack/motion.mjs'
 import { layout } from '../web/rover-pack/race.mjs'
+import { bends } from '../web/rover-pack/signs.mjs'
 import { ICE, SNOW, STONE, WINTER, WOOD, winter } from '../web/rover-pack/winter.mjs'
 
 const track = winter()
@@ -137,6 +140,56 @@ test('the scout picture of circuit 51 exists and is small', t => {
   assert.ok(statSync(file).size < 240e3)
 })
 
+/** What must be true of the boards and the people of any circuit. */
+function checkBoards(t) {
+  const boards = bends(t)
+  assert.ok(boards.length <= 4, `${t.name}: ${boards.length} boards`)
+  boards.forEach((b, k) => {
+    assert.ok(b.arrows >= 1 && b.arrows <= 3)
+    assert.ok(b.s > 0 && b.s < t.length)
+    if (k) assert.ok(b.s > boards[k - 1].s, 'in the order of the lap')
+    // It stands outside: a rover that goes straight on meets it.
+    assert.equal(b.side, -b.way)
+  })
+  const spots = places(t)
+  assert.equal(spots.length, 3, `${t.name}: people at three places`)
+  for (const a of spots)
+    for (const b of spots) {
+      const d = Math.abs(a.s - b.s) % t.length
+      if (a !== b) assert.ok(Math.min(d, t.length - d) > 15, `${t.name}: places are apart`)
+    }
+}
+
+test('circuit 51 has few boards, only at hard bends, and people at three places', () =>
+  checkBoards(track))
+
+test('a cable car goes there and back, rests at both ends and never jumps', () => {
+  let last = ferry(0, 34, 0.12)
+  let low = 1
+  let high = -1
+  for (let t = 0; t < 70; t += 1 / 30) {
+    const v = ferry(t, 34, 0.12)
+    assert.ok(Math.abs(v - last) < 0.01)
+    last = v
+    low = Math.min(low, v)
+    high = Math.max(high, v)
+  }
+  assert.ok(low < -0.999 && high > 0.999)
+  assert.equal(ferry(17, 34, 0.12), ferry(17.5, 34, 0.12))
+})
+
+test('a person and a bird are small shapes', () => {
+  for (const winter of [true, false]) {
+    const fine = personShape(engine, true, winter).index.array.length / 3
+    const coarse = personShape(engine, false, winter).index.array.length / 3
+    assert.ok(fine < 600 && coarse < 360, `${fine} and ${coarse} triangles`)
+    const at = personShape(engine, true, winter).attributes.position.array
+    const y = at.filter((_, k) => k % 3 === 1)
+    assert.ok(Math.min(...y) >= 0 && Math.max(...y) < 1.9)
+  }
+  assert.ok(birdShape(engine).index.array.length / 3 < 110)
+})
+
 // The simulation is not in this repository. RALLY_SIM names a module that
 // exports `sim` with Ns(wasm, track, options) and `wasm`.
 const kit = process.env.RALLY_SIM
@@ -159,3 +212,12 @@ test('bots of all skills finish circuit 51 without getting stuck', { skip: !kit 
       }
     }
 })
+
+test(
+  'all circuits have at most four boards and people at three places',
+  { skip: !kit },
+  async () => {
+    const { sim } = await import(kit)
+    for (let id = 0; id < 50; id++) checkBoards(sim.So(id))
+  },
+)

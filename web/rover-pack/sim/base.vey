@@ -123,6 +123,11 @@ field control[CARS] {
 }
 // From outside, for each rover: wind, water, and the speed of the floor.
 field outer[CARS] { ax: real, az: real, drag: real, bx: real, bz: real }
+// The weather, see film.mjs: how well each wheel holds and how hard it rolls, what
+// the built-in driver expects of each kind of road, and the push of the wind.
+field film[WHEELS] { hold: real, wade: real, more: real }
+field mood[54] { grip: real }
+field gust[CARS] { x: real, z: real }
 // Upright boxes on the road. They may move, and nothing moves them.
 field solid[SOLIDS] {
     x: real, z: real, yaw: real, hx: real, hz: real, y0: real, y1: real, vx: real, vz: real

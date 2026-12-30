@@ -1,0 +1,242 @@
+// Driving a circuit of the editor: the race, the bot that tries it first, the result.
+//
+// Two ways to drive: from any place, without a clock, to feel a jump; or from the start
+// line, which is a timed lap. A lap of the author makes the medals of the circuit.
+import { live } from './course/live.mjs'
+import { HZ, layout, tuned } from './race.mjs'
+import { MEDALS, medal, medals, ms, signed, splitsFrom, splitsOf } from './attack.mjs'
+import { clock } from './splits.mjs'
+import { esc } from './hud.mjs'
+import { medalArt } from './decals.mjs'
+
+const ITEMS = { cells: true, nuts: false }
+const MODE = 'build'
+
+export function drives(host, pack, shelf) {
+  let ride = null // { record, track, from, back } of the race that runs or was the last one
+
+  /**
+   * Drive a built circuit. `from` metres after the line; 0 is a timed lap.
+   * `record` is its entry on the shelf, `back` is where the player goes afterwards.
+   */
+  function go({ record, track, from = 0, back, count = 1 }) {
+    ride = { record, track, from, back, count, id: track.id }
+    host.start(MODE)
+  }
+
+  pack.plans[MODE] = () => {
+    const { record, track, from } = ride
+    const marks = splitsOf(track, 1).filter(m => m > from + 3)
+    return {
+      ride,
+      course: ride, // the restart key compares the ghost on the screen with this
+      track: track.id,
+      road: track,
+      count: 1,
+      // Without a clock one can go on as long as one likes.
+      laps: from ? 9 : 1,
+      skill: 2,
+      seed: 7,
+      turbo: true,
+      rule: null,
+      sky: track.sky,
+      weather: track.plan.weather ? { kind: track.plan.weather, seed: 1 } : null,
+      items: ITEMS,
+      from,
+      flight: false,
+      reference: from ? 0 : shelf.author(record, track.id),
+      marks,
+      display,
+    }
+  }
+  const count = pack.count
+  pack.count = mode => (mode === MODE ? ride.count : count(mode))
+  pack.exits[MODE] = () => ride.back()
+
+  // Things that move, water and the place of the start come from the circuit itself.
+  const wrap = pack.wrap
+  pack.wrap = (race, track, plan, alive, ...rest) =>
+    wrap(
+      plan?.ride && !race.fallen ? live(race, track, { from: plan.from, pilots: false }) : race,
+      track,
+      plan,
+      alive,
+      ...rest,
+    )
+
+  // ---- on the road ----
+  function display(host, race, pack) {
+    const own = clock(host, race, pack)
+    const root = host.ui.querySelector('.pack-hud')
+    if (!root) return own
+    root.classList.add('test-drive')
+    root.classList.toggle('untimed', !!race.plan.from)
+    if (!race.plan.reference) root.querySelector('.next').hidden = true
+    const back = document.createElement('button')
+    back.className = 'to-desk'
+    back.dataset.act = 'desk'
+    back.innerHTML = `${ride.record.mine ? pen : host.icon('back')}<span>${ride.record.mine ? 'Edit' : 'Back'}</span><kbd>Tab</kbd>`
+    root.append(back)
+    return own
+  }
+  const leave = () => {
+    host.leaveRace()
+    ride.back()
+  }
+  pack.acts.desk = (_, __, race) => {
+    if (race?.mode !== MODE) return false
+    leave()
+  }
+  addEventListener(
+    'keydown',
+    e => {
+      if (e.code !== 'Tab' || host.race()?.mode !== MODE) return
+      if (!['race', 'pause', 'award'].includes(host.screen())) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      leave()
+    },
+    true,
+  )
+
+  // ---- the end ----
+  const ghost = pack.ghost
+  pack.ghost = async race => {
+    if (race.mode !== MODE) return ghost(race)
+    race.chase = await chase(race.plan)
+    ride.shown = race.chase?.line
+    return race.chase?.line
+  }
+  async function chase(plan) {
+    if (plan.from) return null
+    const best = shelf.best(plan.ride.record, plan.track)
+    if (!best) return null
+    const line = await host.store('ghost-c' + plan.track)
+    if (!line?.length) return null
+    return { id: 'best', name: 'Your best', time: best, line, splits: splitsFrom(line, plan.marks) }
+  }
+  const reward = pack.reward
+  pack.reward = (race, car, base) => {
+    if (race.mode !== MODE) return reward(race, car, base)
+    // No credits and no experience: everybody can build a circuit of ten seconds.
+    const { record } = race.plan.ride
+    const time = ms(car.finished || 0)
+    const id = race.track.id
+    const before = shelf.best(record, id)
+    const fresh = !!time && !race.plan.from && (!before || time < before)
+    race.run = { mode: MODE, track: id, finished: time, bestLap: car.bestLap, before, fresh }
+    if (fresh) {
+      const { actual, inputs } = race.local
+      shelf.finish(record, id, time, {
+        track: id,
+        laps: 1,
+        loadout: race.players[0].loadout,
+        inputs: inputs.slice(0, actual.tick),
+        time,
+        bestLap: car.bestLap,
+      })
+      if (race.line?.length) host.store('ghost-c' + id, race.line)
+      race.next = {
+        id: 'best',
+        name: 'Your best',
+        time,
+        line: race.line,
+        splits: splitsFrom(race.line ?? [], race.plan.marks),
+      }
+    }
+    race.plan.reference = shelf.author(record, id)
+    return { stars: 0, credits: 0, improved: false }
+  }
+  const result = pack.result
+  pack.result = race => (race.mode === MODE ? done(race) : result?.(race))
+
+  const { icon, time } = host
+  const art = m => medalArt(m)
+  const button = (act, html, cls = 'tab', more = '') =>
+    `<button class="${cls}" data-act="${act}" ${more}>${html}</button>`
+  function done(race) {
+    const { run, plan } = race
+    const { record } = plan.ride
+    const t = run.finished
+    const mine = record.mine
+    const at = medals(plan.reference)
+    const best = Math.min(t || Infinity, run.before || Infinity)
+    const has = mine ? null : medal(t, plan.reference)
+    const gap = run.before && t ? t - run.before : null
+    const ladder = plan.reference
+      ? `<ol class="medal-row">${[...MEDALS]
+          .reverse()
+          .map(
+            m =>
+              `<li class="${best <= at[m] ? 'has' : ''}"><i class="medal-art">${art(best <= at[m] ? m : 'none')}</i><span>${time(at[m])}</span></li>`,
+          )
+          .join('')}</ol>`
+      : ''
+    return `<div class="outcome lap built-lap"><p class="kicker">${esc(record.sketch.name)}</p>
+      <h1 class="lap-time">${t ? time(t) : 'No time'}</h1>
+      ${gap === null ? '' : `<p class="delta ${gap < 0 ? 'ahead' : 'behind'}">${signed(gap)}<small>Your best</small></p>`}
+      ${mine ? (run.fresh ? '<p class="stamp">Author time</p>' : '') : has ? `<p class="stamp medal-won"><i class="medal-art">${art(has)}</i>${has[0].toUpperCase() + has.slice(1)} medal</p>` : ''}
+      ${ladder}</div>
+      <div class="footer"><div class="footer-group">${button('leave', mine ? pen + 'Edit' : icon('back') + 'Circuit')}${button('replay', 'Replay')}${t ? button('share-built', shareIcon + 'Share') : ''}</div>
+      <div class="footer-group">${button('restart', icon('rematch') + 'Again' + (host.settings().touch ? '' : '<kbd>R</kbd>'), 'action', 'data-first')}</div></div>`
+  }
+
+  // ---- the bot that tries a circuit ----
+  let job = 0
+  /**
+   * Drive one lap in small pieces while the page stays quick. `tell` gets
+   * { time, line } or { stuck: metres } or, while it drives, { at: metres }.
+   */
+  function test(track, tell) {
+    const mine = ++job
+    const kit = { ...host.kit(), tires: [0, 1, 1, 2, 0][track.region] ?? 0 }
+    const options = { players: [kit], laps: 1, skill: 2, seed: 7 }
+    const base = live(pack.sim(host.wasm(), track, options), track, options)
+    const race = tuned(base, track, {
+      skill: 2,
+      items: layout(track, ITEMS),
+      rule: null,
+    })
+    const [car] = race.cars
+    const line = []
+    let far = car.progress
+    let since = 0
+    const wet = []
+    let under = false
+    const work = () => {
+      if (mine !== job) return
+      if (host.race()) return setTimeout(work, 400)
+      const until = performance.now() + 5
+      while (performance.now() < until) {
+        race.step([null])
+        if (race.tick % 4 === 0)
+          line.push([car.x, car.y, car.z, car.yaw, car.pitch, car.roll, car.progress])
+        if (car.finished) return tell({ time: car.finished, line, wet })
+        if (base.fallen(0) && !under) wet.push(car.s)
+        under = base.fallen(0)
+        if (car.progress > far + 1) {
+          far = car.progress
+          since = race.tick
+        }
+        if (race.tick - since > 9 * HZ) return tell({ stuck: car.s, wet, line })
+      }
+      setTimeout(work, 0)
+    }
+    setTimeout(work, 0)
+  }
+  const stop = () => void job++
+
+  return {
+    go,
+    test,
+    stop,
+    get ride() {
+      return ride
+    },
+  }
+}
+
+const line = d =>
+  `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`
+export const pen = line('M4 20l1.2-4.6L16.6 4l3.4 3.4L8.6 18.8zM14 6.6l3.4 3.4')
+export const shareIcon = line('M12 15V4M7.5 8L12 3.5 16.5 8M5 12.5V20h14v-7.5')

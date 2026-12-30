@@ -85,7 +85,8 @@ export function drama(host, pack) {
   const reward = pack.reward
   pack.reward = (race, car, base) => {
     const result = reward(race, car, base)
-    const close = moment(race)
+    // The menus look first, because achievements count it.
+    const close = race.close === undefined ? moment(race) : race.close
     race.close = close
     if (close?.credits) {
       result.credits += close.credits

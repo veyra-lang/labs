@@ -1,0 +1,14 @@
+{
+  "name": "rover-rally-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
+  }
+}

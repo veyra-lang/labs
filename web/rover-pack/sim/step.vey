@@ -59,7 +59,10 @@ pub fn place(c: int, s: real, d: real) {
         return
     }
     body[c].progress += apart(s - body[c].s)
-    put(c, s, d)
+    // The road may be narrower than whoever asks knows.
+    look(s)
+    let room = margin()
+    put(c, s, clamp(d, -room, room))
     body[c].ghost = .6
     body[c].falls += 1
 }
@@ -347,11 +350,8 @@ fn help(c: int, ground_: real) {
         return
     }
     body[c].recovery = 0.0
-    if body[c].gy < ground_ - 7.0 || body[c].off > (beyond == 2 ? 1.6 : 3.0) {
-        // The road may be narrower now than when it stood there.
-        look(body[c].safeS)
-        let room = margin()
-        place(c, body[c].safeS, clamp(body[c].safeD, -room, room))
+    if body[c].gy < ground_ - 7.0 || body[c].off > (beyond != 0 ? 1.6 : 3.0) {
+        place(c, body[c].safeS, body[c].safeD)
         return
     }
     let now = fresh || (ask && body[c].down > .5) || body[c].down > EVER

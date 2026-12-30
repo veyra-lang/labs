@@ -14,6 +14,21 @@ const GRID = [
   [3.22, 0.67],
 ]
 
+/** Nothing else may stand where the posts of the gate and the boards are. */
+export function reserve(n, spots) {
+  const { clear, track } = n
+  const list = [...spots]
+  for (const side of [-1, 1]) {
+    const p = track.sample(0, side * (track.sample(0).width + 1))
+    list.push([p.x, p.z, 1.7])
+  }
+  n.clear = (p, room) => {
+    for (const [x, z, r] of list)
+      if (Math.hypot(p.x - x, p.z - z) < r + (room ?? 0.15) * 0.5) return false
+    return clear(p, room)
+  }
+}
+
 /** Tools in the frame of the start line: u to the right, v up, w towards the start grid. */
 function tools(n, W) {
   const p = n.track.sample(0)
@@ -373,7 +388,7 @@ void main(){
 }`
 
 /** Eight lines of text in one picture: the name and what the board can say. */
-function words(W, lines) {
+export function words(W, lines, name, board) {
   const wide = 1024
   const high = 512
   const canvas = document.createElement('canvas')
@@ -387,15 +402,19 @@ function words(W, lines) {
   pen.textBaseline = 'middle'
   const row = high / ROWS
   lines.forEach((text, k) => {
-    pen.font = `${k ? 900 : 800} ${k ? 56 : 50}px Archivo, "Arial Black", Arial, sans-serif`
-    pen.fillText(text, wide / 2, (ROWS - 1 - k + 0.54) * row, wide * 0.93)
+    // A line of the picture is much longer than a board: stretch the letters
+    // so that they have their own shape on the board.
+    const stretch = wide / row / (k ? board : name)
+    pen.setTransform(stretch, 0, 0, 1, wide / 2, (ROWS - 1 - k + 0.54) * row)
+    pen.font = `${k ? 900 : 800} ${k ? 54 : 48}px Archivo, "Arial Black", Arial, sans-serif`
+    pen.fillText(text, 0, 0, (wide / stretch) * 0.93)
   })
   const { data } = pen.getImageData(0, 0, wide, high)
-  const one = new Uint8Array(wide * high * 4)
+  const one = new Uint8Array(wide * high)
   // Row 0 of a picture in memory is the bottom of the texture.
   for (let y = 0; y < high; y++)
-    one.set(data.subarray((high - 1 - y) * wide * 4, (high - y) * wide * 4), y * wide * 4)
-  const map = new W.Data(one, wide, high)
+    for (let x = 0; x < wide; x++) one[y * wide + x] = data[((high - 1 - y) * wide + x) * 4]
+  const map = new W.Data(one, wide, high, 1028)
   map.magFilter = 1006
   map.minFilter = 1008
   map.generateMipmaps = true
@@ -416,22 +435,15 @@ export function startgate(T, W, n) {
     ? { v: 2.5, w: 0.1, name: null, paper: 0, ink: 0 }
     : (GATES[track.region] ?? garden)(k)
   marks(k)
-  if (n.quality < 0) return null
 
   // The board with its case and five lamps below it.
-  const wide = 3.1
-  const high = 0.7
+  const wide = 4.2
+  const high = 0.95
   k.box(0, face.v, face.w - 0.07, wide + 0.12, high + 0.12, 0.12, 0x17191c, 10)
-  k.box(0, face.v - 0.5, face.w - 0.07, 1.66, 0.3, 0.12, 0x17191c, 10)
+  k.box(0, face.v - 0.64, face.w - 0.07, 1.9, 0.34, 0.12, 0x17191c, 10)
   if (!covered)
     for (const u of [-1.1, 1.1])
-      k.rod(
-        [u, face.v + 0.38, face.w - 0.08],
-        [u, face.v + 0.75, face.w - 0.12],
-        0.03,
-        0x2c3238,
-        10,
-      )
+      k.rod([u, face.v + 0.5, face.w - 0.08], [u, face.v + 0.85, face.w - 0.12], 0.03, 0x2c3238, 10)
   const at = []
   const uv = []
   const part = []
@@ -452,7 +464,7 @@ export function startgate(T, W, n) {
     index.push(first, first + 1, first + 2, first, first + 2, first + 3)
   }
   quad(0, face.v, face.w, wide, high, 1)
-  for (let q = 0; q < 5; q++) quad((q - 2) * 0.31, face.v - 0.5, face.w, 0.26, 0.26, 2 + q)
+  for (let q = 0; q < 5; q++) quad((q - 2) * 0.35, face.v - 0.64, face.w, 0.3, 0.3, 2 + q)
   if (face.name)
     quad(0, face.name, face.nameW, 3.1 * (face.small ?? 1), 0.44 * (face.small ?? 1), 0)
   const g = new T.Geometry()
@@ -460,7 +472,7 @@ export function startgate(T, W, n) {
   g.setAttribute('uv', new T.Attribute(new Float32Array(uv), 2))
   g.setAttribute('part', new T.Attribute(new Float32Array(part), 1))
   g.setIndex(new T.Attribute(new Uint16Array(index), 1))
-  const map = words(W, [
+  const lines = [
     track.name.toUpperCase(),
     'GET READY',
     'LAP 2',
@@ -469,7 +481,8 @@ export function startgate(T, W, n) {
     'LAP 5',
     'FINAL LAP',
     'FINISH',
-  ])
+  ]
+  const map = words(W, lines, 3.1 / 0.44, wide / high)
   n.maps.gate = map
   const uniforms = {
     words: { value: map },
@@ -490,11 +503,10 @@ export function startgate(T, W, n) {
   return {
     mesh,
     /** `light` is how bright the day is, 0 to 1. */
-    update(race, me, light) {
+    update(race, car, light) {
       uniforms.day.value = 0.22 + 0.78 * light
       const lamps = uniforms.lamps.value
       const left = race?.countdown ?? 0
-      const car = race?.cars?.[me]
       if (left > 0) {
         uniforms.row.value = 1
         lamps.set(clamp(Math.ceil((4 - left) * 1.67), 0, 5), 0)
@@ -504,8 +516,8 @@ export function startgate(T, W, n) {
       const lap = Math.max(0, car?.lap ?? 0)
       const next = lap + 2
       // The lamps stay green for the first moments of the race.
-      lamps.set((race?.time ?? 9) < 3 ? 5 : 0, 1)
-      uniforms.row.value = laps && next > laps ? 7 : laps && next === laps ? 6 : next > 5 ? 1 : next
+      lamps.set(left > -3 ? 5 : 0, 1)
+      uniforms.row.value = laps && next > laps ? 7 : laps && next === laps ? 6 : next > 5 ? 0 : next
     },
   }
 }

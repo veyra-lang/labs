@@ -204,7 +204,10 @@ function lay(data, track) {
 function equip(data, players, seed) {
   let a = (seed ^ 890480481) >>> 0
   const dice = () => ((a = (Math.imul(a, 1664525) + 1013904223) >>> 0) >>> 8) / 16777216
-  const { kit, rubber, shape, hub } = data
+  const { kit, rubber, shape, hub, film, mood } = data
+  film.hold.fill(1)
+  film.wade.fill(1)
+  mood.grip.fill(1)
   const n = players.length
   players.forEach(({ spec, frame }, i) => {
     for (const k of ['mass', 'torque', 'free', 'range', 'springs', 'bias', 'drag', 'wing', 'plate'])

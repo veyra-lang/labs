@@ -114,7 +114,8 @@ fn drive(c: int) {
     for k in 0..16 {
         let far = real(k) * (1.0 + v * .07)
         let j = min(int(around(s + far) * inverse), nodes - 1)
-        let grip = rubber[c * 9 + route[j].rough].grip * GRIP * axes[c].bite
+        let on = c * 9 + route[j].rough
+        let grip = rubber[on].grip * mood[on].grip * GRIP * axes[c].bite
         let bend = abs(route[j].bend) * .85 + abs(route[j].curve) * .15
         let fast = grip * G * press * brave / (.012 + bend)
         cap = min(cap, sqrt(fast + 2.0 * far * 2.6))
