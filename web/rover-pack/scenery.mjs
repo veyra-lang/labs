@@ -503,7 +503,14 @@ export function scenery(
         pools.setMatrixAt(n * 2 + i, matrix)
         pool.shape.setXY(n * 2 + i, 0, 0)
         const stop = clamp(car.brake || 0) * (dark ? 0.6 : 0.28)
-        pool.colour.setXYZ(n * 2 + i, stop, stop * 0.03, stop * 0.01)
+        // So does the light of the turbo. Under the body it must stay dark.
+        const heat = power[i] * 0.34
+        pool.colour.setXYZ(
+          n * 2 + i,
+          stop + heat,
+          stop * 0.03 + heat * 0.4,
+          stop * 0.01 + heat * 0.08,
+        )
       }
       pools.instanceMatrix.needsUpdate = pool.colour.needsUpdate = pool.shape.needsUpdate = true
       trailAt.needsUpdate = trailColour.needsUpdate = true
