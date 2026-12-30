@@ -122,10 +122,20 @@ export function daily(day, circuits, closing = CLOSING) {
     const j = Math.floor(deal() * (k + 1))
     ;[deck[k], deck[j]] = [deck[j], deck[k]]
   }
-  let track = deck[day % circuits]
-  const race = day % 7 === SATURDAY && deck.some(id => closing[id])
-  // The next circuit of the deck that suits a race.
-  for (let k = day; race && !closing[track]; k++) track = deck[k % circuits]
+  // A Saturday with a circuit that does not suit a race changes places with another day.
+  const first = day - (day % circuits)
+  const saturday = k => (first + k) % 7 === SATURDAY
+  for (let k = 0; k < circuits; k++) {
+    if (!saturday(k) || closing[deck[k]]) continue
+    for (let n = 1; n < circuits; n++) {
+      const j = (k + n) % circuits
+      if (saturday(j) || !closing[deck[j]]) continue
+      ;[deck[k], deck[j]] = [deck[j], deck[k]]
+      break
+    }
+  }
+  const track = deck[day % circuits]
+  const race = day % 7 === SATURDAY && closing[track] > 0
   const roll = dice(day * 2654435 + 11)
   const region = Math.min(island.length - 1, Math.floor(track / 10))
   const sky = pick(island[region], roll)
