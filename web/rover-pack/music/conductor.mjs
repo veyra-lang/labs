@@ -125,7 +125,9 @@ export function conductor(song, { seed = 1 } = {}) {
         notes: now.bars[bar].map(n => touch(n)),
         beats: song.beats,
         // Endings may slow down.
-        pace: ([now.pace].flat()[bar] ?? [now.pace].flat().at(-1)) * (now.slow ? 1 + (now.slow - 1) * ((bar + 1) / total) ** 1.5 : 1),
+        pace:
+          ([now.pace].flat()[bar] ?? [now.pace].flat().at(-1)) *
+          (now.slow ? 1 + (now.slow - 1) * ((bar + 1) / total) ** 1.5 : 1),
         chords: now.chords.filter(
           c => c.at < (bar + 1) * song.beats - 1e-6 && c.at + c.len > bar * song.beats + 1e-6,
         ),

@@ -50,6 +50,7 @@ export const AT = {
   P_TWIN: 43,
   P_THIN: 44,
   P_JET_LEVEL: 46,
+  P_SIMPLE: 47,
   P_QUIET: 45,
   AIM: 24,
   A_REV: 0,
@@ -69,4 +70,4 @@ export const AT = {
   MODES: 6,
 }
 export const MAP = { spec: 0, aim: 2048, out: 4352 }
-export const SOURCE = '0ee9aaddfb8a9c2a41d43061d8dc141c26c9bcf012ff060f4aaaeea8ba9759cb'
+export const SOURCE = '9be3c183828aaf7fc61f890ad5b51263cbe7d56de599ca3d39dd6e2df3eaed69'

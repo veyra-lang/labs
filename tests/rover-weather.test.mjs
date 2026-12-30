@@ -14,7 +14,7 @@ import {
 import { ceilingOf } from '../web/rover-pack/overcast.mjs'
 import { paving } from '../web/rover-pack/paving.mjs'
 import { roofsOf } from '../web/rover-pack/rainfall.mjs'
-import { moment, still } from '../web/rover-pack/weather.mjs'
+import { moment, still, weather } from '../web/rover-pack/weather.mjs'
 import { loudness } from '../web/rover-pack/weathersound.mjs'
 import { ROAD, weathered } from '../web/rover-pack/wetroad.mjs'
 
@@ -292,4 +292,50 @@ test('a stormy sky brings its storm, the same for everybody', () => {
   assert.equal(a.grip(30, 0.4, 20, 0), b.grip(30, 0.4, 44, 0))
   assert.equal(weatherOf(course(), { mode: 'trial', sky: 'mist' }).main, 'fog')
   assert.equal(weatherOf(course(), { mode: 'trial', sky: 'gold' }).main, 'clear')
+})
+
+/** The hooks of the pack that the weather wraps, without a page. */
+function page(saved = {}) {
+  class V {
+    set(...values) {
+      this.values = values
+      return this
+    }
+  }
+  const nothing = () => {}
+  const pack = { profile: saved, wrap: (sim, track, plan) => ({ sim, plan }) }
+  for (const name of ['prints', 'paving', 'spray', 'mount', 'unmount', 'effects', 'resetStage'])
+    pack[name] = nothing
+  pack.hud = pack.save = nothing
+  const host = { T: { V2: V, V3: V, V4: V }, circuit: id => course({ id }), race: () => null }
+  weather(host, pack)
+  return pack
+}
+
+test('the forecast in the menu is the weather of the race that starts then', () => {
+  const pack = page()
+  for (let k = 0; k < 6; k++) {
+    const told = pack.weather.next(3, 'quick', 3)
+    const plan = { mode: 'quick', laps: 3 }
+    // The rivals ask first, for their tires. The race takes the same weather.
+    const early = pack.weather.of(plan, course())
+    assert.equal(pack.wrap({}, course(), plan, true, 1, 5, 3).plan.weather, early)
+    assert.equal(early.text, told.text)
+    assert.deepEqual(early.fronts, told.fronts)
+    const again = pack.wrap({}, course(), plan, false, 1, 5, 3).plan.weather
+    assert.equal(again, early, 'the replay')
+    assert.notEqual(pack.weather.next(3, 'quick', 3).seed, told.seed, 'the next race')
+  }
+})
+
+test('timed laps have fixed weather, a plan may bring its own or none', () => {
+  const pack = page({ weather: 41 })
+  const run = plan => pack.wrap({}, course(), plan, true, 1, 9, 2).plan.weather
+  const trial = pack.weather.trial(course())
+  assert.deepEqual(run({ mode: 'daily' }).fronts, trial.fronts)
+  assert.equal(run({ mode: 'daily', sky: 'storm' }).main, 'storm')
+  assert.equal(pack.weather.trial(course(), 'storm').main, 'storm')
+  assert.equal(run({ mode: 'quick', weather: { kind: 'snow', seed: 4 } }).seed, 4)
+  assert.equal(run({ mode: 'online', weather: null }), null)
+  assert.equal(pack.profile.weather, 41, 'none of them used up the next weather')
 })

@@ -161,8 +161,8 @@ export function pages(host, pack, { shelf, drives, desk }) {
     const got = await net.ask('circuit', null, id)
     if (!got?.plan) return null
     try {
+      // It keeps the number of its plan: weather and turbo cells hang on it, here and there.
       const track = build(got.plan)
-      track.id = Number(id)
       const sketch = clean({ ...copyOf(track), name: got.name, by: got.by?.name })
       const one = { got, track, sketch, line: roadOf(sketch) }
       worlds.set(id, one)

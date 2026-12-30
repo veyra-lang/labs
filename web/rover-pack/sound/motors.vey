@@ -66,6 +66,7 @@ const P_TEETH = 42 // electric: loudness of the gears
 const P_TWIN = 43 // the second pipe is a little longer
 const P_THIN = 44 // hertz: below this the open end gives off less and less
 const P_JET_LEVEL = 46
+const P_SIMPLE = 47 // how loud the simple form of a voice is, to match the full one
 const P_QUIET = 45 // how much louder the quiet moments are than in life
 
 // ---- what it does now ----
@@ -127,7 +128,7 @@ field voice[V] {
     dc: real, dcOut: real, low: real, dark: real, distance: real, pops: real,
     jetTone: real, jetTone2: real, jetLow: real, jetLow2: real, jetMid: real, jetMid2: real, jetHigh: real, jetSway: real,
     jetSpin: real, jetBurn: real, jetDeep: real, jetPuff: real, jetVent: real, jetWas: real, jetVentLow: real, rumble: real,
-    lift: real, whip: real, buzz: real,
+    lift: real, whip: real, buzz: real, form: real, mend: real,
 }
 buffer wheelPhase: real[V * 6]
 buffer sway: real[V * 6]
@@ -252,6 +253,8 @@ pub fn clear(v: int) {
     voice[v].tick = 0.0
     voice[v].burst = 0.0
     voice[v].lift = spec[v * SPEC + P_QUIET] * 0.7
+    voice[v].form = 0.0
+    voice[v].mend = 0.0
     if kind < 0.5 {
         out.fill(0.0, v * QUANTUM, (v + 1) * QUANTUM)
     }
@@ -260,9 +263,10 @@ pub fn clear(v: int) {
 /// Fuel that lights in the pipe: a bang at the tail.
 pub fn bang(v: int, power: real) {
     let i = v * 2 + int(chance() * 1.99)
-    bank[i].pop += power
-    bank[i].crack += power
-    bank[i].popNoise += power
+    let hit = power * 0.9 / max(1.0, voice[v].lift)
+    bank[i].pop += hit
+    bank[i].crack += hit
+    bank[i].popNoise += hit
 }
 
 buffer was: real[V * AIM]
@@ -340,6 +344,7 @@ fn burning(v: int) {
     let mouth = spec[s + P_MOUTH]
     let steep = spec[s + P_STEEP]
     let wide = 2.0 / (share + yJoin)
+    let plain = spec[s + P_SIMPLE]
     // A steep wave comes up to 2.4 x steep samples early.
     let nJoin = max(STRETCH + 2 + int(2.4 * steep), int(spec[s + P_COLLECT]))
     let nBox = max(STRETCH + 1, int(spec[s + P_MUFFLER]))
@@ -353,7 +358,8 @@ fn burning(v: int) {
     let ticks = spec[s + P_TICK] * (0.25 + 0.75 * high)
     // Diesel knocks hardest cold and at idle, and when fuel comes suddenly.
     let knocks = spec[s + P_KNOCK] * (0.75 + 0.45 * load - 0.35 * high) * on
-    let pops = spec[s + P_POPS] * over
+    // So many of a hundred strokes; the same number of cracks a second at any revs.
+    let pops = spec[s + P_POPS] * max(over, spark ? 0.0 : 0.8 * on) * 60.0 / max(10.0, 0.5 * revs * real(count))
     let popSlow = fade(0.0028)
     let popFast = fade(0.00012)
     let popGas = fade(0.0055)
@@ -451,15 +457,17 @@ fn burning(v: int) {
                         heat = power * (1.0 + rough * (white() + white()))
                         if !spark || chance() < miss {
                             heat = 0.10 + 0.05 * chance()
-                            if pops > 0.0 && chance() < pops * (0.35 + 1.3 * abs(voice[v].sway)) {
-                                let b = v * 2 + cyl[c].bank
-                                let hit = 0.35 + 0.9 * sqr(chance())
-                                bank[b].pop += hit
-                                bank[b].crack += hit
-                                bank[b].popNoise += hit
-                            }
                         } else {
                             knock += knocks * (0.5 + 1.0 * chance())
+                        }
+                        // Fuel that did not burn in here burns in the hot pipe: a crack,
+                        // in clusters, most of them small.
+                        if pops > 0.0 && chance() < pops * (0.15 + 1.7 * abs(voice[v].sway)) {
+                            let b = v * 2 + cyl[c].bank
+                            let hit = (0.35 + 2.2 * sqr(sqr(chance()))) * 0.7 / max(1.0, voice[v].lift)
+                            bank[b].pop += hit
+                            bank[b].crack += hit
+                            bank[b].popNoise += hit
                         }
                         heat = max(0.05, heat)
                         edge = opens + late * white()
@@ -513,7 +521,7 @@ fn burning(v: int) {
                 pop3 = pop3 * popGas + 1.0e-20
                 let sum = sums[side + n] + 2.6 * (pop1 - pop2) + 1.5 * pop3 * soft16[n] + 1.0e-15
                 let jb = joinB[base + ((at + n - lJoin) & (PIPE - 1))]
-                let joint = lite ? 1.35 * sum * wide + 0.8 * jb : wide * (sum + yJoin * jb)
+                let joint = lite ? plain * sum * wide + 0.8 * jb : wide * (sum + yJoin * jb)
                 joints[n] = joint
                 joinF[base + here] = lite ? joint : joint - jb
                 // A loud wave runs a little faster at its crest and grows steep.
@@ -673,7 +681,7 @@ fn electric(v: int) {
         fast += now[a + A_WHEEL + k]
     }
     let pace = sat(fast / 6.0 / spec[s + P_TOP])
-    let pulls = coils * load * (0.42 + 0.58 * pace)
+    let pulls = coils * load * (0.3 + 0.9 * pace)
     let rolls = teeth * sqrt(pace) * (0.55 + 0.45 * pace)
     let rush = spec[s + P_HISS] * pace * (0.4 + 0.6 * load)
     var gain = was[a + A_GAIN]
@@ -688,6 +696,9 @@ fn electric(v: int) {
     var low = voice[v].low
     var dc = voice[v].dc
     let motors = lite ? 2 : 6
+    let form = lite ? 2.0 : 1.0
+    var mend = voice[v].mend
+    let heal = exp(-1.0 / (0.004 * rate))
     let part = 1.0 / sqrt(real(motors))
     out.fill(0.0, v * QUANTUM, (v + 1) * QUANTUM)
     for k in 0..motors {
@@ -715,7 +726,7 @@ fn electric(v: int) {
         hiss += (noise - hiss) * 0.3
         // The whisper at the end keeps the numbers out of the slow range near zero.
         let dry = out[v * QUANTUM + n] + (rush + 1.0e-7) * hiss
-        var y = 0.5 * dry
+        var y = 1.5 * dry
         if !lite {
             for m in 0..MODES {
                 let i = v * MODES + m
@@ -725,12 +736,19 @@ fn electric(v: int) {
                 y += r
             }
         } else {
-            y *= 1.6
+            y *= 2.4
         }
         dc += (y - dc) * lowCut
         y -= dc
         low += (y - low) * lowEnd
         y += bass * low
+        if n == 0 && voice[v].form != form {
+            // The voice changes its form: start where the old one was and let the step fade.
+            mend = dark - y
+            voice[v].form = form
+        }
+        y += mend
+        mend = mend * heal + 1.0e-20
         dark += (y - dark) * darkness
         let x = clamp(dark, -3.0, 3.0)
         out[v * QUANTUM + n] = level * gain * x * (27.0 + x * x) / (27.0 + 9.0 * x * x)
@@ -738,6 +756,7 @@ fn electric(v: int) {
     voice[v].at = (voice[v].at + QUANTUM) & 0x3fffffff
     voice[v].hiss = hiss
     voice[v].dark = dark
+    voice[v].mend = mend
     voice[v].low = low
     voice[v].dc = dc
 }
