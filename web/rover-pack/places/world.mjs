@@ -55,6 +55,12 @@ export const places = [
     'function wi(n,e,t,i=.47,s=[16756040],r=.29){',
     'function wi(n,e,t,i=.47,s=[16756040],r=.29){return RP.world.wire(e,t,i,s,r);',
   ],
+  // The foot of a lamp looked out of the bank of snow as a dark dash.
+  [
+    'lamps behind the bank of snow',
+    '{let s=n.edge(e,t,.51),r=n.batch("structure",s),o=n.batch("light",s),a=3420984',
+    '{let s=n.edge(e,t,n.style.snow?.68:.51),r=n.batch("structure",s),o=n.batch("light",s),a=3420984',
+  ],
   ['flags wave', 'function xh(n,e,t,i){', 'function xh(n,e,t,i){return RP.world.flag(e,t,i);'],
   [
     'boats on the waves',

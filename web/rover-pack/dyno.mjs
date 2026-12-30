@@ -3,6 +3,7 @@
 import { HZ, layout, tuned } from './race.mjs'
 import { outfit, plain, LINES, TIRES, ENGINES } from './upgrades.mjs'
 import { suited } from './rivals.mjs'
+import { figures } from './figures.mjs'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a))
@@ -255,6 +256,58 @@ export function homes(sim, tracks) {
       TIRES.slice(1).map(t => [t.id, gain(plain(), { ...plain(), tire: t.id })]),
     ),
     ...Object.fromEntries(ENGINES.slice(1).map(e => [e.id, gain(shod, { ...shod, engine: e.id })])),
+  }
+}
+
+const KMH = 3.6
+/** What a build really does: top speed in km/h, seconds to 20 km/h, on a hill too. */
+export function truth(sim, build) {
+  const flat = yard(0, { straight: 120, radius: 10, rough: 0 })
+  const { length } = flat
+  const top = 45
+  // Up for 45 metres, from well behind the start line, then gently down again.
+  const high = s => {
+    s = (((s + 15) % length) + length) % length
+    return 0.3 * (s < top ? s : (top * (length - s)) / (length - top))
+  }
+  const hill = {
+    ...flat,
+    sample: (s, d) => ({ ...flat.sample(s, d), y: high(s) }),
+    nodes: flat.nodes.map(n => ({ ...n, y: high(n.s) })),
+  }
+  const go = (road, seconds) => {
+    const base = sim(road, { players: [{}], laps: 9, skill: 2, seed: 7 })
+    const race = tuned(base, road, { skill: 2, specs: outfit(base, [build]) })
+    const [car] = race.cars
+    let most = 0
+    let start = 0
+    // The straight ends at 60 metres: a rover that nobody steers is past it then.
+    while (race.tick < seconds * HZ && (car.s < 58 || car.s > length - 20)) {
+      race.step([{ steer: 0, throttle: 1, brake: 0, turbo: false, recover: false }])
+      if (!start && car.speed > 20 / KMH) start = race.tick / HZ
+      most = Math.max(most, car.speed * KMH)
+    }
+    return { top: most, start }
+  }
+  const { top: fast, start } = go(flat, 12)
+  return { top: fast, start, climb: go(hill, 6).start }
+}
+/** How far the sums of figures.mjs are from the simulation, over a few builds. */
+export const PROBES = [
+  {},
+  { engine: 'petrol', stage: 3 },
+  { engine: 'diesel' },
+  { engine: 'v8', stage: 3 },
+  { frame: 4 },
+  { gears: 4, wing: 4 },
+].map(b => ({ ...plain(), ...b }))
+export function feel(sim) {
+  const list = PROBES.map(b => [truth(sim, b), figures(b, { top: 1, start: 0, climb: 0 })])
+  const round = v => Math.round(v * 1000) / 1000
+  return {
+    top: round(mean(list.map(([real, sum]) => real.top / sum.top))),
+    start: round(mean(list.map(([real, sum]) => real.start - sum.start))),
+    climb: round(mean(list.map(([real, sum]) => real.climb - sum.climb))),
   }
 }
 

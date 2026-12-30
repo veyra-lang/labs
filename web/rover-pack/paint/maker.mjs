@@ -490,7 +490,11 @@ export function maker(host, store, shop) {
     fingers.set(e.pointerId, p)
     if (act.kind === 'stroke') for (const m of e.getCoalescedEvents?.() ?? [e]) stroke(act, at(m))
     else if (act.kind === 'lasso') lasso.push(p)
-    else if (act.kind === 'move') {
+    else if (act.kind === 'tap') {
+      // A drag moves the picture, only a tap cuts.
+      if (thing && Math.hypot(p[0] - act.p[0], p[1] - act.p[1]) > 12)
+        act = { kind: 'move', was: state(), dx: thing.x - act.p[0], dy: thing.y - act.p[1] }
+    } else if (act.kind === 'move') {
       thing = { ...thing, x: p[0] + act.dx, y: p[1] + act.dy }
       for (const k of ['x', 'y']) if (Math.abs(thing[k] - SIZE / 2) < 6) thing[k] = SIZE / 2
       act.done = true
@@ -597,6 +601,8 @@ export function maker(host, store, shop) {
       lasso = null
       if (tool === id && id !== 'photo') return
       tool = id
+      // Painting goes on top of what was loose.
+      if ((id === 'brush' || id === 'eraser') && thing) return run.press()
       if (id === 'text' && thing?.kind !== 'text') write()
       if (id === 'photo' && thing?.kind !== 'image') file.click()
       panel()

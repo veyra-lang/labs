@@ -98,7 +98,9 @@ export function weather(track, { seed, laps, mode, sky, plan }) {
 LAYERS.push((race, track, desc) => ({ weather: weather(track, desc) }))
 
 // ---- things that move on a circuit ----
-ROADS.push((race, track) => (track.shapes ? live(race, track, { pilots: false }) : race))
+ROADS.push((race, track, { skill, seed }) =>
+  track.shapes ? live(race, track, { skill, seed }) : race,
+)
 
 // ---- survival: the road closes in and the last rover of each lap is out ----
 WRAPS.survival = survival

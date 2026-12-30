@@ -512,7 +512,7 @@ export function scenery(
         pool.shape.setXY(n * 2 + i, 0, 0)
         const stop = clamp(car.brake || 0) * (dark ? 0.6 : 0.28)
         // So does the light of the turbo. Under the body it must stay dark.
-        const heat = power[i] * 0.34
+        const heat = power[i] * 0.13
         pool.colour.setXYZ(
           n * 2 + i,
           stop + heat,
