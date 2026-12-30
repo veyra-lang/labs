@@ -1,5 +1,6 @@
 // The shader of the road: hard paving, a soft layer of sand, mud or snow over it,
-// ice, water, and the tracks of wheels in all of them.
+// ice, water, and the tracks of wheels in all of them. The pictures of the soft
+// ground come from tools/rover-soil.py.
 import { LEVEL, UNIT } from './treads.mjs'
 
 const PARS = `
@@ -9,6 +10,10 @@ const PARS = `
   uniform vec4 printWindow;
   uniform vec4 printSize;
   uniform vec3 soilTint;
+  uniform vec3 mudDry;
+  uniform vec3 mudWet;
+  uniform sampler2D soilA; // mud or snow
+  uniform sampler2D soilB; // sand or ice
   uniform float courseLength;
   uniform float rainTime;
   uniform float streetLights;
@@ -26,6 +31,7 @@ const PARS = `
   float layer;
   vec3 weather;
   vec2 lean;
+  float glint;
 
   // One tile of the game's atlas. Derivatives come from outside the branch.
   void tile(float kind,vec2 st,vec2 dx,vec2 dy){
@@ -100,15 +106,16 @@ const MAP = `
   lean=vec2(0.);
   vec3 up=normalize(cross(dFdy(vSite),dFdx(vSite)));
   if(up.y<0.) up=-up;
+  // Directions of the road in the world, to look and to light along it.
+  float turn=1./(mx.x*my.y-my.x*mx.y);
+  vec3 acrossRoad=(dFdx(vSite)*my.y-dFdy(vSite)*mx.y)*turn;
+  vec3 alongRoad=(dFdy(vSite)*mx.x-dFdx(vSite)*my.x)*turn;
+  mat2 turned=mat2(acrossRoad.x,alongRoad.x,acrossRoad.z,alongRoad.z);
   if(fine>0.){
     vec2 at=vec2(vMeters.x*printSize.y+.5,(printWindow.z+q)/printWindow.w);
     vec2 one=vec2(printSize.w*printSize.y,1./printWindow.w);
     vec2 metre=vec2(printSize.y,printSize.x/printWindow.w);
     float lugs=.0065*(1.-smoothstep(.012,.032,pixel));
-    // Directions of the road in the world, to look and to light along it.
-    float turn=1./(mx.x*my.y-my.x*mx.y);
-    vec3 acrossRoad=(dFdx(vSite)*my.y-dFdy(vSite)*mx.y)*turn;
-    vec3 alongRoad=(dFdy(vSite)*mx.x-dFdx(vSite)*my.x)*turn;
 #if DETAIL > 0
     vec3 toEye=normalize(cameraPosition-vSite);
     vec2 slant=vec2(dot(toEye,acrossRoad),dot(toEye,alongRoad))/max(.12,dot(toEye,up));
@@ -120,7 +127,7 @@ const MAP = `
       pressed(texture2D(prints,at+vec2(one.x,0.)),lugs)-h,
       pressed(texture2D(prints,at+vec2(0.,one.y)),lugs)-h);
     lean=-rise/vec2(printSize.w,1./printSize.x)*fine*layer;
-    sunk=clamp(-h*42.,0.,1.)*fine*layer;
+    sunk=-h*fine*layer;
 #if DETAIL > 0
     // The wall of a track keeps the low sun out.
     vec2 beam=vec2(dot(solar,acrossRoad),dot(solar,alongRoad))/max(.2,dot(solar,up));
@@ -145,23 +152,39 @@ const MAP = `
     hardFilm=clamp(rain*1.4+soak*.7-.49,0.,1.);
     hardLiquid=smoothstep(.70,.81,soak+rain*.34+.13*(1.-smoothstep(.04,.74,edge)));
     if(hardKind==7.){ hardFilm=1.; hardLiquid=.40+.60*smoothstep(.26,.64,soak); }
+    if(world&&hardKind!=6.) blockRelief.xy=turned*blockRelief.xy;
     if(hardKind==0.||hardKind==7.) blockColor*=.64;
     if(hardKind==6.){
-      hardFilm=.97; hardLiquid=.74+.25*soak;
-      blockColor*=1.17;
-      // Scratches are white and dull. Snow from the wheels lies on top.
-      float scratch=worked*(.55+.6*grain.g);
-      blockColor=mix(blockColor,vec3(.80,.89,.97),min(.85,scratch));
-      hardLiquid*=1.-.8*min(1.,scratch);
+      // Clear ice over dark water: cracks lie deep, frost and scratches on top.
+      vec3 look=normalize(vSite-cameraPosition);
+      vec2 st=ground*.31;
+      vec2 sink=look.xz/max(.35,-look.y)*.31;
+      vec3 top=textureGrad(soilB,st,gx*.31,gy*.31).rgb;
+      float deep=textureGrad(soilB,st+sink*.05,gx*.31,gy*.31).r;
+      float face=textureGrad(soilB,st+sink*.004,gx*.31,gy*.31).r;
+      float frost=smoothstep(.34,.86,top.g+(weather.g-.5)*.9-.1);
+      blockColor=mix(vec3(.020,.075,.105),vec3(.075,.20,.255),weather.r*.8+top.g*.35);
+      blockColor+=vec3(.30,.46,.52)*deep*deep*.75;
+      blockColor=mix(blockColor,vec3(.80,.89,.95),smoothstep(.35,1.,face)*.75);
+      blockColor=mix(blockColor,vec3(.58,.70,.77),frost*.52);
+      blockColor+=vec3(.32,.38,.40)*top.b*.55;
+      // Wheels scratch it white and dull. Snow from the wheels lies on top.
+      float scratch=min(1.,worked*(.62+.7*grain.g));
+      blockColor=mix(blockColor,vec3(.82,.90,.96),scratch*.9);
       float powder=smoothstep(.18,.7,carried+(grain.r-.5)*.5);
-      blockColor=mix(blockColor,vec3(.86,.91,.97),powder);
-      hardLiquid*=1.-powder;
-      hardFilm*=1.-powder;
-      blockColor*=1.-seam*.2;
+      blockColor=mix(blockColor,vec3(.88,.92,.98),powder*.9);
+      float dull=max(max(frost*.62,scratch*.85),max(powder,face*.7));
+      hardFilm=1.-.8*dull;
+      hardLiquid=(.93+.07*soak)*(1.-dull);
+      blockRelief=vec3((top.bg-.5)*.03*(1.-dull)+(grain.gb-.5)*.22*max(scratch,powder),mix(.07,.62,dull));
+      blockColor*=1./max(.5,dirt);
     } else {
       blockColor*=1.-seam*.55;
-      // Rubber, water and dirt that wheels leave behind.
-      blockColor*=1.-.62*worked;
+      // Rubber, water and dirt that wheels leave behind. Rubber sits on the tops of the stones.
+      float rubber=min(1.,worked*(.86+.5*(grain.g-.5)));
+      blockColor=mix(blockColor,vec3(.012,.0115,.012),rubber*.93);
+      hardFilm*=1.-.3*rubber;
+      blockRelief.xy*=1.-.35*rubber;
       float smear=smoothstep(.12,.62,carried+(grain.r-.5)*.34);
       blockColor=mix(blockColor,soilTint*(.62+.6*grain.b),smear*.86);
       hardFilm=max(hardFilm,damp*(1.-.4*smear));
@@ -181,28 +204,48 @@ const MAP = `
     hardColor=blockColor; hardRelief=blockRelief;
   }
   film=hardFilm; liquid=hardLiquid;
+  glint=0.;
   if(layer>.001){
-    tile(softKind,ground*.59,gx*.59,gy*.59);
     float softFilm=0.,softLiquid=0.;
+    float pack=min(1.,worked*1.15);
+    vec3 soil;
     if(softKind==3.){
-      blockColor*=vec3(.85+.12*weather.b,.76,.63)*dirt;
-      blockColor*=1.-.3*worked;
+      soil=textureGrad(soilB,ground*.4545,gx*.4545,gy*.4545).rgb;
+      float high=soil.b*.6+strata*.55-.1;
+      blockColor=mix(vec3(.46,.315,.175),vec3(.80,.61,.385),clamp(high,0.,1.));
+      blockColor*=.90+.2*grain.r;
+      // Wheels turn the damp sand up.
+      blockColor*=mix(vec3(1.),vec3(.70,.66,.62),pack*.8);
+      blockRelief.z=.93;
+      sunk=clamp(sunk*46.,0.,1.);
     } else if(softKind==4.){
-      softFilm=.38;
-      softLiquid=smoothstep(.47,.80,1.-blockRelief.z+.17*weather.g+.35*sunk);
-      blockColor*=dirt*(1.-.45*worked);
-      if(aspect.w>.5) blockColor*=vec3(.57,.74,.92);
-      blockColor*=1.-.17*softLiquid;
+      soil=textureGrad(soilA,ground*.4545,gx*.4545,gy*.4545).rgb;
+      // Height above the water in millimetres. Tracks fill up where the ground is low.
+      float high=(soil.b-.5)*30.+(weather.r*.62+weather.g*.38-.5)*74.+15.
+        -(sunk*1000.+farTrack.r*(1.-fine)*9.)-10.*rain;
+      softLiquid=1.-smoothstep(-1.6,1.1,high);
+      float wet=1.-smoothstep(-2.,34.,high);
+      wet=max(wet,pack*.72);
+      blockColor=mix(mudDry*(.72+.62*soil.b),mudWet*(.75+.6*soil.b),wet)*(.86+.3*grain.b);
+      blockColor=mix(blockColor,mudWet*.62,(1.-exp(min(0.,high)*.09))*softLiquid);
+      blockRelief.z=mix(.86,.30,wet*wet);
+      softFilm=.95*smoothstep(.35,1.,wet);
+      sunk=clamp(sunk*38.,0.,1.)*(1.-softLiquid);
     } else {
-      blockColor*=dirt;
-      blockColor*=mix(vec3(1.),vec3(.78,.88,1.),worked*.7);
+      soil=textureGrad(soilA,ground*.4167,gx*.4167,gy*.4167).rgb;
+      blockColor=mix(vec3(.60,.70,.86),vec3(.93,.955,1.),clamp(soil.b*.55+strata*.62,0.,1.));
+      blockColor*=mix(vec3(1.),vec3(.77,.85,.955),pack*.75);
+      blockRelief.z=mix(.82,.62,pack);
+      glint=1.-pack*.6;
+      sunk=clamp(sunk*34.,0.,1.);
     }
-    blockColor*=1.-.34*relief;
-    blockColor*=1.-.22*sunk;
-    blockRelief.xy*=mix(.69,.34,softFilm)*(1.-softLiquid*.94);
-    blockRelief.xy+=softLiquid*(grain.gb-.5)*.043;
-    blockRelief.z=mix(blockRelief.z*(1.-softFilm*.52),.085+.071*grain.r,softLiquid);
-    lean*=1.-.75*softLiquid;
+    blockRelief.xy=turned*(soil.xy*2.-1.)*(1.-.72*pack)*(1.-softLiquid);
+    blockColor*=mix(vec3(1.),softKind==5.?vec3(.66,.77,.95):vec3(.60),relief);
+    blockColor*=mix(vec3(1.),softKind==5.?vec3(.80,.87,.97):vec3(.72),sunk);
+    blockColor*=mix(.72,1.,smoothstep(.0,.35,edge));
+    blockRelief.xy+=softLiquid*(grain.gb-.5)*.03;
+    blockRelief.z=mix(blockRelief.z,.09+.05*grain.r,softLiquid);
+    lean*=1.-softLiquid;
     blockColor=mix(hardColor*mix(1.,.72,min(1.,softness*3.)),blockColor,layer);
     blockRelief=mix(hardRelief,blockRelief,layer);
     film=mix(hardFilm,softFilm,layer);
@@ -253,6 +296,15 @@ const LIGHT = `
     sky=mix(sky,texture2D(reflection,reflUV).rgb,rimFade);
   }
   outgoingLight=mix(outgoingLight,sky,min(.86,sheen*fresnel));
+#if DETAIL > 0
+  if(glint*layer>.05&&length(fwidth(vSite))<.03){
+    // Single flakes catch the sun.
+    vec2 flake=floor(vSite.xz*170.);
+    vec3 r3=fract(sin(vec3(dot(flake,vec2(12.99,78.23)),dot(flake,vec2(39.35,11.14)),dot(flake,vec2(73.16,52.24))))*43758.55);
+    float hit=pow(max(0.,dot(normalize(worldN+(r3-.5)*1.5),normalize(eye+solar))),90.);
+    outgoingLight+=vec3(1.,.97,.9)*hit*step(.82,r3.x)*glint*layer*1.6;
+  }
+#endif
   float line=exp(-edge*8.)+.23*exp(-edge*3.);
   outgoingLight+=vec3(.36,.091,.022)*line*aspect.z*(.6+sheen);
   if(streetLights>.0) {
@@ -287,6 +339,15 @@ export const SOILS = [
   [0.15, 0.085, 0.045],
   [0.86, 0.9, 0.96],
   [0.14, 0.1, 0.075],
+]
+
+/** Mud of an island, dry and wet. */
+export const MUDS = [
+  [0.3, 0.21, 0.14, 0.12, 0.075, 0.045],
+  [0.5, 0.31, 0.17, 0.2, 0.1, 0.05],
+  [0.3, 0.2, 0.125, 0.105, 0.064, 0.036],
+  [0.27, 0.22, 0.18, 0.11, 0.085, 0.065],
+  [0.27, 0.21, 0.16, 0.1, 0.075, 0.055],
 ]
 
 /** The pieces of the road shader for one stage. */

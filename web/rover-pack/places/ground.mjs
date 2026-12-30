@@ -18,7 +18,8 @@ export const places = [
     ',rb).replace("#include <opaque_fragment>",(e?ob:"")',
     ',e?RD.normal:rb).replace("#include <opaque_fragment>",(e?RD.light:"")',
   ],
+  ['spray from the wheels', 'p=Ym(r,C,i),', 'p=RP.spray(r,C,i),'],
 ]
 
 // More parts of the game for the pack, as text of an object: 'name:part,'.
-export const host = 'Data:zn,'
+export const host = 'Data:zn,Loader:oa,'
