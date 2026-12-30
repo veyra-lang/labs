@@ -37,14 +37,43 @@ export const RULES = {
   noturbo: { name: 'No turbo', laps: 1 },
   nobrake: { name: 'No brakes', laps: 1 },
 }
-/** Rovers that everybody gets for a day. Parts as in the garage of the game. */
+/**
+ * Rovers that everybody gets for a day: a kind (kinds.mjs), upgrades as in
+ * upgrades.mjs, and `parts` for the game as it was before those two.
+ */
 export const LOANERS = [
-  { name: 'Stock rover', parts: { tires: 0 } },
-  { name: 'Road rover', parts: { tires: 0, motor: 2, wing: true } },
-  { name: 'Mud rover', parts: { tires: 1, motor: 1 } },
-  { name: 'Ice rover', parts: { tires: 2, motor: 1 } },
-  { name: 'Snow rover', parts: { tires: 3, motor: 1, guard: true } },
+  { name: 'Stock Courier', kind: 'courier', parts: { tires: 0 }, build: { turbine: 1 } },
+  {
+    name: 'Road Pebble',
+    kind: 'pebble',
+    parts: { tires: 0, motor: 2, wing: true },
+    build: { tire: 'slick', engine: 'petrol', stage: 1, turbine: 2, gears: 1, wing: 1 },
+  },
+  {
+    name: 'Mud Burro',
+    kind: 'burro',
+    parts: { tires: 1, motor: 1 },
+    build: { tire: 'mud', engine: 'diesel', stage: 1, turbine: 2, springs: 1 },
+  },
+  {
+    name: 'Ice Goose',
+    kind: 'goose',
+    parts: { tires: 2, motor: 1 },
+    build: { tire: 'spikes', stage: 2, turbine: 2, tank: 1 },
+  },
+  {
+    name: 'Snow Strider',
+    kind: 'strider',
+    parts: { tires: 3, motor: 1, guard: true },
+    build: { tire: 'winter', engine: 'v8', turbine: 2, springs: 1 },
+  },
 ]
+/** What a player drives on such a day: the own colours, nothing else of the own rover. */
+export function loan({ kind, parts, build }, own) {
+  const { damage: _, ...looks } = own
+  const stock = { tires: 0, motor: 0, wing: false, guard: false }
+  return { ...looks, ...stock, ...parts, kind, build: { ...build } }
+}
 /** Rovers of LOANERS that suit an island, the likely one twice. */
 const suits = [
   [0, 1, 1],

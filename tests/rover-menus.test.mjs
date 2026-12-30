@@ -7,24 +7,27 @@ import {
   nearest as closest,
   progress,
   progressText,
+  wall,
 } from '../web/rover-pack/achievements.mjs'
 import {
   MEDALS,
   align,
   byWorth,
   chosen,
+  drivenBy,
   enter,
   ghostsFor,
   inherit,
   medal,
   medals,
+  side,
   signed,
   splitsFrom,
   splitsOf,
   watch,
   worth,
 } from '../web/rover-pack/attack.mjs'
-import { LOANERS, RULES, SKIES, daily, left, today } from '../web/rover-pack/calendar.mjs'
+import { LOANERS, RULES, SKIES, daily, left, loan, today } from '../web/rover-pack/calendar.mjs'
 import { decal, drawn, medalArt } from '../web/rover-pack/decals.mjs'
 import {
   DAILY_PAY,
@@ -76,6 +79,11 @@ test('medals follow the author lap', () => {
   assert.equal(byWorth(0), null)
   assert.equal(signed(-0.2144), '−0.214')
   assert.equal(signed(1.3), '+1.300')
+  // Equal on the display is equal.
+  assert.equal(signed(-0.0001), '0.000')
+  assert.equal(side(-0.0001), '')
+  assert.equal(side(-0.001), 'ahead')
+  assert.equal(medal(30.0003, 30.0001), 'author')
 })
 
 test('split times come from the tick that passes the mark, live and from a drawn lap', () => {
@@ -123,6 +131,62 @@ test('own laps: five are kept, the best one counts, old records move in', () => 
   const before = JSON.stringify(p)
   inherit(p, { 3: 28.5, 7: 41 })
   assert.equal(JSON.stringify(p), before, 'moving in twice changes nothing')
+})
+
+test('a lap remembers which rover drove it', () => {
+  const p = blank()
+  p.times[3] = [30, 32] // from a save without kinds
+  p.laps[3] = 30
+  settle(p, lap({ finished: 31, kind: 'goose' }), world, DAY)
+  assert.deepEqual(p.times[3], [30, 31, 32])
+  assert.deepEqual(p.by[3], ['courier', 'goose', 'courier'])
+  inherit(p, { 3: 29 })
+  assert.deepEqual(p.by[3], ['courier', 'courier', 'goose', 'courier'])
+  settle(p, lap({ mode: 'daily', day: DAY, finished: 40, kind: 'pip' }), world, DAY)
+  settle(p, lap({ mode: 'daily', day: DAY, finished: 39, kind: 'gulp' }), world, DAY)
+  assert.deepEqual(p.triedBy, ['gulp', 'pip'])
+  assert.deepEqual(revive(JSON.stringify(p)), p)
+  assert.deepEqual(revive('{"times":{"3":[9]},"by":{"3":["<b>"],"4":["pip"]}}').by, {
+    3: ['courier'],
+  })
+  assert.deepEqual(drivenBy([1, 2], undefined), ['courier', 'courier'])
+})
+
+test('a rover for a day has nothing of the own one but its colours', () => {
+  const own = { skin: 3, motor: 3, wing: true, kind: 'pip', build: { turbine: 5 }, damage: {} }
+  for (const l of LOANERS) {
+    const got = loan(l, own)
+    assert.equal(got.skin, 3)
+    assert.equal(got.kind, l.kind)
+    assert.deepEqual(got.build, l.build)
+    assert.equal(got.motor, l.parts.motor ?? 0)
+    assert.equal(got.wing, l.parts.wing ?? false)
+    assert.ok(!('damage' in got))
+    assert.ok(got.build.turbine > 0, 'a day with endless turbo needs a turbine')
+  }
+  assert.equal(own.build.turbine, 5)
+})
+
+test('achievements for rovers show only when there are rovers to choose', () => {
+  const p = blank()
+  const ids = w => wall(p, w).map(a => a.id)
+  assert.ok(!ids(world).includes('kinds3') && !ids(world).includes('full'))
+  const more = { ...world, kinds: 11, full: 1 }
+  assert.ok(ids(more).includes('kinds3') && ids(more).includes('full2'))
+  for (const kind of ['pip', 'pip', 'goose', 'gulp'])
+    settle(p, lap({ mode: 'bots', field: 6, kind }), more, DAY)
+  assert.deepEqual(p.won, { pip: 2, goose: 1, gulp: 1 })
+  assert.ok(p.stickers.kinds3 && p.stickers.full && !p.stickers.full2)
+  assert.equal(
+    progressText(
+      progress(
+        ACHIEVEMENTS.find(a => a.id === 'kinds'),
+        p,
+        more,
+      ),
+    ),
+    '3 of 11',
+  )
 })
 
 test('ghosts: own best, the next better player, the record, a friend, the author', () => {
@@ -237,7 +301,7 @@ test('a medal of a circuit pays the difference to the last one', () => {
 })
 
 test('every achievement can be earned, is drawn and is given out once', () => {
-  assert.ok(ACHIEVEMENTS.length >= 28 && ACHIEVEMENTS.length <= 34)
+  assert.ok(ACHIEVEMENTS.length >= 28 && ACHIEVEMENTS.length <= 36)
   assert.equal(new Set(ACHIEVEMENTS.map(a => a.id)).size, ACHIEVEMENTS.length)
   assert.equal(new Set(ACHIEVEMENTS.map(a => a.name)).size, ACHIEVEMENTS.length)
   for (const a of ACHIEVEMENTS) {
@@ -260,9 +324,11 @@ test('every achievement can be earned, is drawn and is given out once', () => {
   ))
     p.feats[key] = 50
   p.days.best = 7
-  const got = settle(p, lap(), world, DAY).stickers
+  for (const k of 'abcdefghijk') p.won[k] = 1
+  const rich = { ...world, kinds: 11, full: 2 }
+  const got = settle(p, lap(), rich, DAY).stickers
   assert.equal(got.length, ACHIEVEMENTS.length)
-  assert.equal(settle(p, lap(), world, DAY).stickers.length, 0)
+  assert.equal(settle(p, lap(), rich, DAY).stickers.length, 0)
 })
 
 test('nobody loses an achievement of a mode that is gone', () => {

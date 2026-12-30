@@ -4,6 +4,7 @@ import { tuned, layout, HZ } from './race.mjs'
 import { moves } from './moves.mjs'
 import { PALETTES, KIN, GRADES } from './skies.mjs'
 import { today } from './calendar.mjs'
+import { FIRST_KIND } from './attack.mjs'
 import { KEY, revive, settle, TRAILS, GLOWS, HORNS, unlocked } from './driver.mjs'
 import { SAMPLE } from './duel.mjs'
 import { post } from './post.mjs'
@@ -30,6 +31,10 @@ import { light } from './light.mjs'
 import { perf } from './perf.mjs'
 import { sound } from './sound.mjs'
 import { weather } from './weather.mjs'
+import { editor } from './editor.mjs'
+import { music as songs } from './music.mjs'
+import { drama } from './drama.mjs'
+import { types } from './types.mjs'
 
 const BOTH = { cells: true, nuts: true }
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -349,7 +354,17 @@ export function create(host) {
       return host.list.length
     },
     region: id => host.list[id]?.region ?? 0,
+    /** How many kinds of rovers there are, and how many of them have every upgrade. */
+    get kinds() {
+      return pack.types?.KINDS?.length ?? 1
+    },
+    get full() {
+      return pack.garage?.full?.()
+    },
   }
+  /** The kind of a rover, and its name for a player: empty while there is only one kind. */
+  pack.kindOf = loadout => pack.types?.kindOf?.(loadout) ?? FIRST_KIND
+  pack.kindName = id => pack.types?.KINDS?.find(k => k.id === id)?.name ?? ''
   pack.reward = (race, car, base) => {
     if (race.mode === 'test' || race.watch) return base()
     const actual = race.local?.actual
@@ -533,6 +548,10 @@ export function create(host) {
     perf,
     sound,
     weather,
+    editor,
+    songs,
+    drama,
+    types,
   ])
     area(host, pack)
   return pack

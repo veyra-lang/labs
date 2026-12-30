@@ -2004,6 +2004,13 @@ dl.stats dd {
     font-size: 22px;
   }
 }
+/* The rover of a lap. */
+.kind {
+  margin-left: 0.7em;
+  color: #fffdf29c;
+  font: 500 12px/1 var(--body);
+  letter-spacing: 0;
+}
 /* Room for a finger. */
 @media (pointer: coarse) {
   :is(

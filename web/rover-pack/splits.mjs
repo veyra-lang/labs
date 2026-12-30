@@ -1,7 +1,7 @@
 // The display of Time attack: the target, split times against the ghost, one key to restart.
 import { HZ } from './race.mjs'
 import { caller, esc, tank, writer } from './hud.mjs'
-import { MEDALS, MEDAL_NAMES, medals, signed, watch } from './attack.mjs'
+import { MEDALS, MEDAL_NAMES, medals, side, signed, watch } from './attack.mjs'
 import { medalArt } from './decals.mjs'
 
 const SHOW = 1.6 // seconds that a split time stays on the screen
@@ -68,7 +68,7 @@ export function clock(host, race, pack) {
 
   function show(gap, own, now) {
     split.hidden = false
-    split.className = 'split ' + (gap === null ? '' : gap < 0 ? 'ahead' : 'behind')
+    split.className = 'split ' + (gap === null ? '' : side(gap))
     big.textContent = gap === null ? time(own) : signed(gap)
     small.textContent = gap === null ? '' : time(own)
     split.style.animation = 'none'
@@ -91,7 +91,7 @@ export function clock(host, race, pack) {
         const gap = other ? own - other : null
         race.gaps.push(gap ?? NaN)
         show(gap, own, now)
-        pack.cue(gap === null ? 'cell' : gap < 0 ? 'ahead' : 'behind')
+        pack.cue((gap !== null && side(gap)) || 'cell')
       }
       if (!split.hidden && now > until) split.hidden = true
       // The best medal that this lap can still reach.
