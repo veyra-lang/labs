@@ -58,6 +58,32 @@ export function loadout(raw) {
   return out
 }
 
+/** Equal parts for everybody in a room; looks stay. An area may put its parts into SAME. */
+export const SAME = {}
+const LOOKS = ['skin', 'kind', 'type', 'paint']
+export const equal = from =>
+  loadout({
+    ...SAME,
+    ...Object.fromEntries(LOOKS.filter(k => from[k] !== undefined).map(k => [k, from[k]])),
+  })
+
+// Rivals of the game, as in its own races. An area may dress them further.
+const NAMES = ['Juno', 'Kit', 'Ollie', 'Sol', 'Max', 'Lia', 'Bex']
+export const RIVALS = [] // functions (loadout, { region, skill, k, seed }) -> loadout
+export function rival({ region, skill, k, seed = 0, old = false }) {
+  const tires = region === 3 || region === 5 ? 2 : region === 1 || region === 2 ? 1 : 0
+  const skin = (seed + k) % 8
+  let parts = classic({
+    skin,
+    tires: skill > 0 && k !== 1 ? tires : 0,
+    wing: k === 1 || skin === 6,
+    motor: skill === 2 && k % 2 ? 2 : 0,
+    guard: skin === 2,
+  })
+  if (!old) for (const dress of RIVALS) parts = dress(parts, { region, skill, k, seed })
+  return { name: NAMES[(seed + k) % NAMES.length], loadout: parts }
+}
+
 /** The description of a lap or a run against the clock: one rover, standing start. */
 export const trial = ({ track, plan, laps = 1, loadout: parts, rule }) => ({
   rules: RULES,

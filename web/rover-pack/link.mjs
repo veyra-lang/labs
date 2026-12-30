@@ -547,8 +547,8 @@ export function link({
         if (!a) break
         answers.delete(m.id)
         timers.clearTimeout(a.timer)
-        if (m.why && m.ok !== false) a.reject(new No(m.why, m.text))
-        else a.resolve(m.body ?? m)
+        if (m.why) a.reject(new No(m.why, m.text))
+        else a.resolve(m.body)
         break
       }
       case 'event':

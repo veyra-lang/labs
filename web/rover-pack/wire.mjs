@@ -316,6 +316,34 @@ export function takeDrive(bytes, most = LIMIT) {
   return inputs
 }
 
+// The line of a ghost, 30 poses a second: [x, y, z, yaw, pitch, roll, progress].
+// Millimetres and angles as differences to the pose before, so 14 bytes a pose.
+const TURN = 10430 // steps per radian: pi fits into 16 bits
+const ROUND = Math.round(2 * Math.PI * TURN)
+const SCALE = [1000, 1000, 1000, TURN, TURN, TURN, 1000]
+export function putPath(path) {
+  const view = new DataView(new ArrayBuffer(28 + path.length * 14))
+  const last = SCALE.map((k, i) => Math.round((path[0]?.[i] ?? 0) * k))
+  last.forEach((v, i) => view.setInt32(i * 4, v, true))
+  path.forEach((pose, n) =>
+    SCALE.forEach((k, i) => {
+      let step = Math.round(pose[i] * k) - last[i]
+      if (k === TURN) step -= Math.round(step / ROUND) * ROUND
+      view.setInt16(28 + n * 14 + i * 2, Math.max(-32767, Math.min(32767, step)), true)
+      // What the reader has, so that a jump beyond the range closes by itself.
+      last[i] += view.getInt16(28 + n * 14 + i * 2, true)
+    }),
+  )
+  return new Uint8Array(view.buffer)
+}
+export function takePath(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const last = SCALE.map((_, i) => view.getInt32(i * 4, true))
+  return Array.from({ length: (bytes.length - 28) / 14 }, (_, n) =>
+    SCALE.map((k, i) => (last[i] += view.getInt16(28 + n * 14 + i * 2, true)) / k),
+  )
+}
+
 // ---- protocol 1: 30 frames a second, four ticks each ----
 export const FRAME = 4
 export function frame1(round, frame, hash, words) {

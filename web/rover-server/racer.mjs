@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { arena } from '../rover-pack/arena.mjs'
-import { takeDrive } from '../rover-pack/wire.mjs'
+import { putPath, takeDrive } from '../rover-pack/wire.mjs'
 import { game as current } from './game/sim.mjs'
 import { game as classic } from './classic/sim.mjs'
 import { frames, streams } from './races.mjs'
@@ -82,11 +82,11 @@ export function racer({ post, now = clock, world: game = world() }) {
         let result = null
         try {
           const inputs = takeDrive(m.run.inputs)
-          result = game.drive({ ...m.run, inputs })
+          result = game.drive({ ...m.run, inputs }, { path: m.run.path })
+          if (result) result.path = m.run.path ? putPath(result.path) : null
         } catch {
           /* Inputs that nobody can drive are no run. */
         }
-        if (result) delete result.path
         return post({ op: 'checked', id: m.id, result })
       }
     }
