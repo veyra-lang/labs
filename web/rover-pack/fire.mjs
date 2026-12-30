@@ -89,7 +89,7 @@ void main() {
     float ends = 1.0-smoothstep(0.34+0.5*bite,0.74+0.34*bite,u);
     gas = max(0.0,gas-(0.05+0.62*u+torn*0.35)*(1.05-bite))*ends;
     // Thin shell that burns blue right behind the lip.
-    float shell = exp(-10.0*(r-0.8*lean.w)*(r-0.8*lean.w))*exp(-p.z*0.34);
+    float shell = exp(-10.0*(r-0.8*lean.w)*(r-0.8*lean.w))*exp(-p.z*0.75);
     // Core with shock diamonds: the gas is squeezed again and again.
     float beat = 2.7*(1.0-0.02*p.z);
     float c = fract(p.z/beat+0.2)-0.5;
@@ -98,11 +98,11 @@ void main() {
     float core = exp(-r*r/(thin*thin)*1.4)*exp(-p.z*0.17);
     float d = exp(-r*r/(0.13*lean.w*lean.w))*knot;
 
-    vec3 hue = mix(mix(root,body,smoothstep(0.03,0.26,u+0.1*(bite-0.5))),tip,smoothstep(0.3,0.95,u));
-    vec3 glow = hue*gas*(0.95-0.45*u);
+    vec3 hue = mix(mix(root,body,smoothstep(0.02,0.17,u+0.1*(bite-0.5))),tip,smoothstep(0.3,0.95,u));
+    vec3 glow = hue*gas*(1.15-0.5*u);
     glow += root*shell*0.4;
-    glow += mix(hue,vec3(1.0,0.86,0.7),0.35)*core*1.1;
-    glow += mix(root,vec3(1.0,0.95,0.9),0.6)*d*3.4;
+    glow += mix(hue,vec3(1.0,0.62,0.26),0.4)*core*1.0;
+    glow += mix(hue,vec3(1.0,0.9,0.78),0.6)*d*3.0;
     float thick = (gas*0.42+core*0.5+d*1.1)*start*step1;
     light += clear*glow*start*step1*(0.85+0.3*bite);
     clear *= exp(-thick*0.55);

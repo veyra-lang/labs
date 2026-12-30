@@ -131,7 +131,14 @@ export class Forge {
   }
   /** Sides of something round. */
   seg(n) {
-    return Math.max(5, Math.round(n * [0.42, 0.66, 1, 1.35][this.detail]))
+    return Math.max(this.detail ? 5 : 4, Math.round(n * [0.22, 0.42, 0.6, 1.1][this.detail]))
+  }
+  /** Too small to see from as far away as this model is made for. */
+  tiny(size, wide = 1) {
+    if (this.detail > 1) return false
+    const { m } = this
+    const k = Math.hypot(m[0], m[1], m[2])
+    return size * k * wide < (this.detail ? 0.0075 : 0.024)
   }
   at(x, y, z, rx, ry, rz, make) {
     const old = this.m
@@ -309,11 +316,23 @@ export class Forge {
         else this.tri(at, at + k + 1, at + k)
     }
   }
+  /** A flat disc that looks along +y. */
+  disc(y, r, s, sides = 14) {
+    if (this.tiny(r * 2)) return
+    const n = this.seg(sides)
+    const at = this.count
+    for (let k = 0; k < n; k++) {
+      const a = (TAU * k) / n
+      this.vertex(r * Math.sin(a), y, r * Math.cos(a), 0, 1, 0, s)
+    }
+    for (let k = 1; k + 1 < n; k++) this.tri(at, at + k, at + k + 1)
+  }
   /** A cylinder around the y axis with small bevels. */
   drum(y, r, h, s, sides = 16, bevel = 0) {
+    if (this.tiny(Math.max(r * 2, h))) return
     const a = y - h / 2
     const b = y + h / 2
-    const e = this.detail ? Math.min(bevel, h / 2, r) : 0
+    const e = this.detail > 1 ? Math.min(bevel, h / 2, r) : 0
     this.lathe(
       e
         ? [
@@ -333,8 +352,21 @@ export class Forge {
   }
   /** A flat ring around the y axis, open in the middle. */
   hoop(y, r, h, thick, s, sides = 24) {
+    if (this.tiny(h, this.detail ? 2.5 : 1.2)) return
     const [a, b, in2] = [y - h / 2, y + h / 2, r - thick]
     const e = Math.min(h, thick) * 0.25
+    if (this.detail < 3) {
+      const rows = [
+        [a, in2],
+        [a, r],
+        [b, r],
+        [b, in2],
+      ]
+      return this.lathe(this.detail ? rows : rows.slice(1, 3), s, sides, {
+        open: true,
+        sharp: true,
+      })
+    }
     this.lathe(
       [
         [a, in2],
@@ -355,7 +387,12 @@ export class Forge {
   }
   /** A pipe along points. r: one radius, or a function of 0..1, or [start, end]. */
   tube(points, r, s, sides = 8, caps = true) {
-    const n = Math.max(4, Math.round(sides * [0.6, 0.75, 1, 1.25][this.detail]))
+    if (typeof r === 'number' && this.tiny(r, this.detail ? 2.4 : 4.4)) return
+    if (!this.detail) caps = false
+    const n = Math.max(
+      this.detail > 1 ? 4 : 3,
+      Math.round(sides * [0.4, 0.55, 0.7, 1.1][this.detail]),
+    )
     const last = points.length - 1
     const size = Array.isArray(r)
       ? t => r[0] + (r[1] - r[0]) * t
@@ -422,7 +459,7 @@ export class Forge {
   /** A bent pipe through a few points. */
   hose(points, r, s, sides = 8, steps = 5) {
     this.tube(
-      curve(points, Math.max(2, Math.round(steps * [0.4, 0.7, 1, 1.3][this.detail]))),
+      curve(points, Math.max(2, Math.round(steps * [0.2, 0.42, 0.75, 1.2][this.detail]))),
       r,
       s,
       sides,
@@ -443,7 +480,8 @@ export class Forge {
   }
   /** A box with bevels. */
   box(x, y, z, w, h, d, s, bevel = 0) {
-    const e = this.detail ? Math.min(bevel, w / 2.01, h / 2.01, d / 2.01) : 0
+    if (this.tiny(Math.max(w, h, d))) return
+    const e = this.detail > 1 ? Math.min(bevel, w / 2.01, h / 2.01, d / 2.01) : 0
     const half = [w / 2, h / 2, d / 2]
     const c = [x, y, z]
     const put = (axis, dir, inset) => {
@@ -603,7 +641,7 @@ export class Forge {
   }
   /** A ring with a round section around the y axis. */
   torus(y, r, thin, s, sides = 20, small = 6) {
-    const k = Math.max(4, this.detail ? small : 4)
+    const k = this.detail > 1 ? small : this.detail ? Math.min(5, small) : 3
     this.lathe(
       Array.from({ length: k + 1 }, (_, q) => {
         const a = (TAU * q) / k
@@ -617,6 +655,7 @@ export class Forge {
   /** Bolts in a circle around the y axis. Only where one can see them. */
   bolts(y, r, n, size, s, from = 0) {
     if (this.detail < 2) return
+    if (this.detail < 3) n = Math.ceil(n / 2)
     for (let k = 0; k < n; k++) {
       const a = from + (TAU * k) / n
       this.at(Math.sin(a) * r, y, Math.cos(a) * r, 0, a, 0, () =>
