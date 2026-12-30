@@ -140,7 +140,12 @@ export const hollow = {
           `e1:4 b1:4 | e1:4 b1:4 | d2:4 a1:4 | d2:4 a1:2 f#1:2 | e1:4 b1:4 | g1:4 d2:4 | d2:4 a1:4 | e1:4 b1:2 g1:2`,
           `e1:4 b1:4 | e1:4 g1:2 b1:2 | d2:4 a1:4 | d2:2 a1:2 a1:2 f#1:2 | e1:4 b1:4 | g1:4 b1:4 | a1:4 d2:4 | e2:2 b1:2 e1:4`,
         ],
-        drums: ['both both both both both both both dance', 'dance'],
+        drums: [
+          'both both both both both both both dance',
+          'dance',
+          'train dance train dance train dance train stampA',
+          'dance dance dance stampA dance dance dance stampB',
+        ],
       },
     },
     second: {
