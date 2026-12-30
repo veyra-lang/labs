@@ -18,8 +18,8 @@ export const LIMITS = {
   gap: 1.55, // between the edges of two parts of the road
   half: 3, // half of the usual width
   min: 70, // metres of a lap
-  max: 450,
-  size: 63, // coordinates stay between -size and size
+  max: 500,
+  size: 80, // coordinates stay between -size and size
   top: 6, // the highest point
   fewest: 4,
   most: 48,
@@ -125,34 +125,52 @@ const apart = (a, b, n) => {
   return min(d, n - d)
 }
 
-/** Node numbers by square of the map, for questions about neighbours. */
+/**
+ * Node numbers by square of the map, for questions about neighbours.
+ * near(a, b) fills `found` with the nodes in the nine squares around a place
+ * and returns how many there are.
+ */
 function squares(x, z, size, every = 1) {
-  const map = new Map()
-  const key = (a, b) => (floor(a / size) + 512) * 1024 + floor(b / size) + 512
-  for (let i = 0; i < x.length; i += every) {
-    const k = key(x[i], z[i])
-    if (map.has(k)) map.get(k).push(i)
-    else map.set(k, [i])
+  const n = x.length
+  let [x0, z0, x1, z1] = [x[0], z[0], x[0], z[0]]
+  for (let i = 1; i < n; i++) {
+    x0 = min(x0, x[i])
+    x1 = max(x1, x[i])
+    z0 = min(z0, z[i])
+    z1 = max(z1, z[i])
   }
-  return function* (a, b) {
-    const k = key(a, b)
-    for (let p = -1; p <= 1; p++)
-      for (let q = -1; q <= 1; q++) {
-        const list = map.get(k + p * 1024 + q)
-        if (list) yield* list
-      }
+  const across = floor((x1 - x0) / size) + 3
+  const down = floor((z1 - z0) / size) + 3
+  const head = new Int32Array(across * down).fill(-1)
+  const next = new Int32Array(n)
+  const cell = (a, b) => (floor((b - z0) / size) + 1) * across + floor((a - x0) / size) + 1
+  for (let i = floor((n - 1) / every) * every; i >= 0; i -= every) {
+    const k = cell(x[i], z[i])
+    next[i] = head[k]
+    head[k] = i
   }
+  const found = new Int32Array(n)
+  const near = (a, b) => {
+    const k = cell(a, b)
+    let m = 0
+    for (let q = -across; q <= across; q += across)
+      for (let p = -1; p <= 1; p++)
+        for (let i = head[k + q + p]; i >= 0; i = next[i]) found[m++] = i
+    return m
+  }
+  return { near, found }
 }
 
 /** Places where the line crosses itself: node numbers with a fraction, the angle as a sine. */
 function crossings({ x, z, count: n }) {
-  const around = squares(x, z, 1.5)
+  const { near, found } = squares(x, z, 1.5)
   const out = []
   for (let i = 0; i < n; i++) {
     const i2 = (i + 1) % n
     const bx = x[i2] - x[i]
     const bz = z[i2] - z[i]
-    for (const j of around(x[i], z[i])) {
+    for (let m = near(x[i], z[i]); m--;) {
+      const j = found[m]
       if (i - j < 2 || j + n - i < 2) continue
       const j2 = (j + 1) % n
       const dx = x[j2] - x[j]
@@ -172,16 +190,19 @@ function crossings({ x, z, count: n }) {
 }
 
 /** True if two nodes are close because the road crosses itself there. */
-const bridged = (cross, i, j, n, step, wide) =>
+const bridged = (cross, i, j, n, step, both) =>
   cross.some(c => {
-    const room = ((2 * wide + LIMITS.gap) / max(0.35, c.sine) + 2.5) / step
+    const room = ((both + LIMITS.gap) / max(0.35, c.sine) + 2.5) / step
     return (
       (apart(i, c.a, n) < room && apart(j, c.b, n) < room) ||
       (apart(j, c.a, n) < room && apart(i, c.b, n) < room)
     )
   })
 
-/** Push the line until every corner is wide enough and no part touches another. */
+/**
+ * Push the line until every corner is wide enough and no part touches another.
+ * wide(u) = half of the width at a place.
+ */
 function settle(line, wide) {
   const L = LIMITS
   let now = line
@@ -191,8 +212,10 @@ function settle(line, wide) {
     const k = 2
     // The middle of an arc stands this far from its chord.
     const bow = (k * step) ** 2 / (2 * L.radius * 1.06)
-    const near = max(8, ceil((2 * wide + 3) / step))
-    const need = 2 * wide + L.gap + 0.12
+    const half = Float64Array.from(now.u, wide)
+    const most2 = 2 * half.reduce((a, b) => max(a, b), 0)
+    const beside = max(8, ceil((most2 + 3) / step))
+    const reach = most2 + L.gap + 0.12
     let moved = 0
     for (let turn = 0; turn < 70; turn++) {
       let most = 0
@@ -213,14 +236,17 @@ function settle(line, wide) {
         z[c] -= ez * f * 0.5
       }
       if (turn % 2 === 0) {
-        const around = squares(x, z, need, 2)
+        const { near, found } = squares(x, z, reach, 2)
         for (let i = 0; i < n; i += 2)
-          for (const j of around(x[i], z[i])) {
-            if (j <= i || apart(i, j, n) < near) continue
+          for (let m = near(x[i], z[i]); m--;) {
+            const j = found[m]
+            if (j <= i || apart(i, j, n) < beside) continue
+            const both = half[i] + half[j]
+            const need = both + L.gap + 0.12
             const dx = x[j] - x[i]
             const dz = z[j] - z[i]
             const d = sqrt(dx * dx + dz * dz)
-            if (d >= need || d < 1e-6 || bridged(cross, i, j, n, step, wide)) continue
+            if (d >= need || d < 1e-6 || bridged(cross, i, j, n, step, both)) continue
             const f = ((need - d) / d) * 0.32
             most = max(most, need - d)
             for (let w = -4; w <= 4; w++) {
@@ -315,14 +341,18 @@ function turnTo(line, u) {
 /** A node that stands too close to another part of the road, or -1. */
 function touching(line, cross, wide) {
   const { x, z, count: n, step } = line
-  const need = 2 * wide + LIMITS.gap - 0.04
-  const near = max(8, ceil((2 * wide + 3) / step))
-  const around = squares(x, z, need)
+  const half = Float64Array.from(line.u, wide)
+  const most = 2 * half.reduce((a, b) => max(a, b), 0)
+  const beside = max(8, ceil((most + 3) / step))
+  const { near, found } = squares(x, z, most + LIMITS.gap)
   for (let i = 0; i < n; i++)
-    for (const j of around(x[i], z[i])) {
-      if (j <= i || apart(i, j, n) < near) continue
+    for (let m = near(x[i], z[i]); m--;) {
+      const j = found[m]
+      if (j <= i || apart(i, j, n) < beside) continue
+      const both = half[i] + half[j]
+      const need = both + LIMITS.gap - 0.04
       if ((x[i] - x[j]) ** 2 + (z[i] - z[j]) ** 2 >= need * need) continue
-      if (!bridged(cross, i, j, n, step, wide)) return i
+      if (!bridged(cross, i, j, n, step, both)) return i
     }
   return -1
 }
@@ -333,10 +363,11 @@ function touching(line, cross, wide) {
  * points  [{ x, z, h }]
  * start   where the lap begins, counted in points
  * over    bit k set: at crossing k the earlier part of the lap goes over
- * wide    half of the widest road, for the room between two parts
+ * wide    half of the width: a number, or a function of the place in points
  */
-export function road(points, { start = 0, over = 0, wide = LIMITS.half } = {}) {
+export function road(points, { start = 0, over = 0, wide: given = LIMITS.half } = {}) {
   const L = LIMITS
+  const wide = typeof given === 'function' ? given : () => given
   const span = points.length
   const at = spline(points)
   const each = 14
@@ -390,7 +421,8 @@ export function road(points, { start = 0, over = 0, wide = LIMITS.half } = {}) {
   for (const c of cross) {
     if (c.sine < 0.5) say('angle', c.b)
     // The start line stays on the ground, away from a bridge.
-    for (const i of [c.a, c.b]) if (apart(i, 0, count) * step < L.flat + wide) say('start', i)
+    for (const i of [c.a, c.b])
+      if (apart(i, 0, count) * step < L.flat + wide(line.u[0])) say('start', i)
   }
   const touch = touching(line, cross, wide)
   if (touch >= 0) say('touch', touch)
@@ -417,7 +449,7 @@ export function road(points, { start = 0, over = 0, wide = LIMITS.half } = {}) {
       const lift = L.clear + 0.06 - (height(b.high) - height(b.low))
       if (lift <= 0.005) continue
       short = max(short, lift)
-      const deck = wide / b.sine + 0.9
+      const deck = wide(line.u[round(b.low / step) % count]) / b.sine + 0.9
       const ramp = 1.75 * (lift / L.slope) + 1
       for (let i = 0; i < count; i++) {
         const d = apart(i * step, b.high, line.length)
@@ -427,7 +459,8 @@ export function road(points, { start = 0, over = 0, wide = LIMITS.half } = {}) {
     if (short < 0.02) break
     y = gentle(level(next), step, L.slope, 3)
   }
-  for (const b of bridges) if (height(b.high) - height(b.low) < L.clear - 0.08) say('low', b.high / step)
+  for (const b of bridges)
+    if (height(b.high) - height(b.low) < L.clear - 0.08) say('low', b.high / step)
   let steep = 0
   for (let i = 0; i < count; i++) steep = max(steep, abs(y[(i + 1) % count] - y[i]) / step)
   if (steep > L.slope * 1.12) say('steep')
@@ -605,13 +638,25 @@ export function fromStroke(stroke, options = {}) {
     return [min(...xs), max(...xs), min(...zs), max(...zs)]
   }
   const room = LIMITS.size - 2
-  for (const turns of [5, 12, 26, 60, 130, 300]) {
+  // First as it was drawn, then softer and larger until a road fits in.
+  const tries = [
+    [5, 1],
+    [12, 1.08],
+    [16, 1.25],
+    [26, 1.4],
+    [45, 1.6],
+    [90, 1.8],
+    [180, 1.8],
+    [400, 1.8],
+    [1400, 2],
+  ]
+  for (const [turns, grow] of tries) {
     let now = soften(line, turns, true)
     // A small doodle grows, a huge one shrinks and moves into the frame.
     const length = lengthOf([...now, now[0]])
     const [a, b, c, d] = box(now)
     const f = min(
-      clamp(length, LIMITS.min + 20, LIMITS.max - 30) / length,
+      clamp(length * grow, LIMITS.min + 20, LIMITS.max - 30) / length,
       (2 * room) / max(b - a, d - c),
     )
     const middle = (p, q) => {
@@ -630,7 +675,9 @@ export function fromStroke(stroke, options = {}) {
 /** Put the start line on the longest calm part. Null if the road does not work at all. */
 export function startOf(points, options = {}) {
   const trial = road(points, options)
-  if (trial.wrong.some(w => !['start', 'low', 'steep'].includes(w.kind))) return null
+  if (trial.wrong.some(w => !['start', 'low', 'steep'].includes(w.kind))) {
+    return null
+  }
   const calm = i => {
     let worst = 0
     for (let k = -14; k <= 16; k++) worst = max(worst, abs(trial.bend[mod(i + k, trial.count)]))
@@ -639,7 +686,10 @@ export function startOf(points, options = {}) {
       for (const s of [b.low, b.high]) room = min(room, apart(i * trial.step, s, trial.length))
     return worst + (26 - room) * 0.05
   }
-  const list = Array.from({ length: floor(trial.count / 3) }, (_, k) => ({ i: k * 3, c: calm(k * 3) }))
+  const list = Array.from({ length: floor(trial.count / 3) }, (_, k) => ({
+    i: k * 3,
+    c: calm(k * 3),
+  }))
   list.sort((a, b) => a.c - b.c || a.i - b.i)
   for (const { i } of list.slice(0, 12)) {
     const start = notch(trial.u[i], points.length)
