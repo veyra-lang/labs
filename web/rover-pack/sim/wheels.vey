@@ -6,7 +6,7 @@ buffer SLIDE: real[] = [.10, .10, .12, -.06, -.04, .02, .08, .13, .10]
 buffer STIFF: real[] = [1.0, .95, .9, .5, .45, .55, .7, .9, .95]
 buffer DEEP: real[] = [1.0, 1.0, 1.0, 1.05, 1.05, 1.1, 1.0, 1.1, 1.0]
 
-const GRIP = .80
+const GRIP = .69
 const PULL = 1.13
 const FREE = 1.16
 

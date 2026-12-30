@@ -26,7 +26,8 @@ fn think(c: int) {
     let brake = sat(control[c].brake)
     let gas = sat(control[c].throttle)
     let input = clamp(control[c].steer + body[c].pull * .09, -1.0, 1.0)
-    let pressed = brake > .25 && body[c].brake <= .25
+    // A firm tap, not a careful foot.
+    let pressed = brake > .6 && body[c].brake <= .6
     body[c].brake = brake
     body[c].throttle = gas
     body[c].steer = toward(body[c].steer, input, TICK * (abs(input) < .02 ? 10.5 : 8.6))
@@ -52,7 +53,7 @@ fn think(c: int) {
     var rear = 1.0
     var slide = body[c].drift
     if slide == 0.0 {
-        if firm && v > 4.6 && abs(steer) > .3 && pressed {
+        if firm && v > 4.6 && abs(steer) > .5 && pressed {
             slide = sign(steer)
         } else if firm && v > 4.0 && abs(steer) > .5 && angle * sign(steer) > .30 {
             slide = sign(steer)

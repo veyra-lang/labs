@@ -59,7 +59,8 @@ fn drive(c: int) {
     let turn_ = race[0].tick / 480
     let slip_ = chance(turn_ + c * 977, c + 31) < .16 - .05 * clever ? 1.0 : 0.0
     var t = route[i].line * (.80 + .15 * clever) + kit[c].lane * .30 + slip_ * (chance(turn_, c) - .5) * 1.6
-    var cap = kit[c].free * FREE * 1.4
+    // A beginner does not dare to drive as fast as the rover can.
+    var cap = kit[c].free * FREE * (skill == 0 ? .80 : skill == 1 ? .92 : 2.0)
     // Who is in front, and who beside?
     var near = 9.0
     var who = -1
@@ -106,16 +107,18 @@ fn drive(c: int) {
         t = d - .04
     }
     body[c].aim = toward(body[c].aim, clamp(t, -room, room), TICK * (1.6 + v * .16))
-    // How fast the road ahead lets it go.
-    let brave = .80 + .09 * clever + .03 * style + slip_ * .10
+    // How fast the road ahead lets it go: off the gas early, on the brakes late.
+    let brave = .70 + .28 * clever + .04 * style + slip_ * .12
+    var most = cap
     let press = 1.0 + (.12 + .13 * kit[c].wing) * v * v * axes[c].im / G
-    for k in 0..12 {
+    for k in 0..16 {
         let far = real(k) * (1.0 + v * .07)
         let j = min(int(around(s + far) * inverse), nodes - 1)
         let grip = rubber[c * 9 + route[j].rough].grip * GRIP
         let bend = abs(route[j].bend) * .85 + abs(route[j].curve) * .15
-        let fast = sqrt(grip * G * press * brave / (.012 + bend))
-        cap = min(cap, sqrt(fast * fast + 2.0 * far * min(7.5, grip * G * .72)))
+        let fast = grip * G * press * brave / (.012 + bend)
+        cap = min(cap, sqrt(fast + 2.0 * far * 2.6))
+        most = min(most, sqrt(1.45 * fast + 2.0 * far * min(8.0, grip * G * .9)))
     }
     let x = route[i].x + route[i].tx * body[c].aim - body[c].gx
     let z = route[i].z + route[i].tz * body[c].aim - body[c].gz
@@ -126,14 +129,17 @@ fn drive(c: int) {
     if abs(off_) > 1.4 {
         steer = sign(off_)
         cap = min(cap, 2.0)
+        most = cap
     }
     if body[c].stuck > 1.1 && body[c].reverseTime <= 0.0 {
         body[c].reverseTime = 1.0
     }
     let astern = body[c].reverseTime > 0.0
     body[c].reverseTime = max(0.0, body[c].reverseTime - TICK)
+    // Hard brakes and steering together start a slide. That is not the plan here.
+    let stop = clamp((v - most) * .9, 0.0, abs(body[c].steer) > .4 ? .55 : 1.0)
     control[c].steer = astern ? -steer : steer
-    control[c].throttle = astern ? 0.0 : clamp(.3 + (cap - v) * .9, 0.0, 1.0)
-    control[c].brake = astern ? 1.0 : clamp((v - cap - .15) * .7, 0.0, 1.0)
+    control[c].throttle = astern ? 0.0 : stop > .05 ? 0.0 : clamp(.5 + (cap - v) * .9, 0.0, 1.0)
+    control[c].brake = astern ? 1.0 : stop
     control[c].recover = body[c].down > .7 + .8 * style || body[c].stuck > 2.6 || body[c].off > 1.2 ? 1 : 0
 }

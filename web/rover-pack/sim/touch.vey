@@ -337,7 +337,7 @@ fn walls(c: int) {
         let soft = route[min(int(roadS * inverse), nodes - 1)].soft
         let rim = top ? V3(x: 0.0, y: 0.0, z: 0.0) :
             climb(c, (i & 1) + ((i & 2) == 0 ? 0 : shape[c].wheels - 2), n)
-        touch(c, -1, 2, more(r, n, -.048), n, -gap, soft != 0 ? .45 : .30, soft != 0 ? .05 : .22, rim)
+        touch(c, -1, 2, more(r, n, -.048), n, -gap, soft != 0 ? .50 : .40, soft != 0 ? .05 : .22, rim)
     }
 }
 
