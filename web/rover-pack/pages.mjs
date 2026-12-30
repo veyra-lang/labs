@@ -1,7 +1,17 @@
 // The pages of the menus as HTML: home, online, circuits, one circuit, results,
 // player, achievements. They only show what they are given.
-import { ACHIEVEMENTS, earlier, nearest, progress, progressText } from './achievements.mjs'
-import { MEDALS, MEDAL_NAMES, byWorth, medals, signed, worth } from './attack.mjs'
+import { earlier, nearest, progress, progressText, wall } from './achievements.mjs'
+import {
+  MEDALS,
+  MEDAL_NAMES,
+  byWorth,
+  drivenBy,
+  medals,
+  ms,
+  side,
+  signed,
+  worth,
+} from './attack.mjs'
 import { RULES } from './calendar.mjs'
 import { bottleIcon, decal, medalArt } from './decals.mjs'
 import { DAILY_PAY, MEDAL_PAY, levelOf, nutsOf } from './driver.mjs'
@@ -33,8 +43,13 @@ export function pages(host, pack) {
   }
   const bar = share =>
     `<i class="bar" style="--fill:${Math.max(0, Math.min(1, share)).toFixed(3)}"><i></i></i>`
-  const facts = () => ({ circuits: list.length, region: id => list[id]?.region ?? 0 })
-  const won = () => ACHIEVEMENTS.filter(a => p.stickers[a.id]).length
+  const all = () => wall(p, pack.facts)
+  const won = () => all().filter(a => p.stickers[a.id]).length
+  /** The rover of a lap, behind a name. */
+  const rover = kind => {
+    const name = pack.kindName(kind)
+    return name ? `<span class="kind">${esc(name)}</span>` : ''
+  }
   const surfaces = track => {
     const n = track.nodes.reduce(
       (all, { surface }) => ((all[surface] = (all[surface] ?? 0) + 1), all),
@@ -89,7 +104,7 @@ export function pages(host, pack) {
       const mine = me && r.id === me.id
       return `<li class="${mine ? 'mine' : ''}">${button(
         'rival:' + k,
-        `<b>${r.rank}</b><i ${paint(r.skin)}></i><strong>${esc(r.name)}</strong><small>${first && r.rank > 1 ? '+' + (r.time - first).toFixed(3) : since(r.when, now)}</small><em>${time(r.time)}</em>`,
+        `<b>${r.rank}</b><i ${paint(r.skin)}></i><strong>${esc(r.name)}${rover(r.kind)}</strong><small>${first && r.rank > 1 ? '+' + (r.time - first).toFixed(3) : since(r.when, now)}</small><em>${time(r.time)}</em>`,
         'row-line',
         `aria-label="${esc(r.name)}, place ${r.rank}, ${time(r.time)}"`,
       )}</li>`
@@ -97,14 +112,14 @@ export function pages(host, pack) {
     const inside = me && rows.some(r => r.id === me.id)
     return `<ol class="board">${rows.map(row).join('')}${me && !inside ? '<li class="gap"></li>' + row(me, 'me') : ''}</ol>${total > rows.length ? `<p class="quiet">${plural(total, 'player')}</p>` : ''}`
   }
-  const own = (laps, line) =>
+  const own = (laps = [], by, line) =>
     laps.length
-      ? `<ol class="board own">${laps.map((t, k) => `<li class="${k ? '' : 'mine'}"><div class="row-line"><b>${k + 1}</b><strong>${k ? '+' + (t - laps[0]).toFixed(3) : 'Your best'}</strong><em>${time(t)}</em></div></li>`).join('')}</ol><p class="quiet">${line}</p>`
+      ? `<ol class="board own">${laps.map((t, k) => `<li class="${k ? '' : 'mine'}"><div class="row-line"><b>${k + 1}</b><strong>${k ? '+' + (t - laps[0]).toFixed(3) : 'Your best'}${rover(drivenBy(laps, by)[k])}</strong><em>${time(t)}</em></div></li>`).join('')}</ol><p class="quiet">${line}</p>`
       : `<p class="quiet">No laps yet.</p><p class="quiet">${line}</p>`
 
   const slot = (r, k, me) =>
     r
-      ? `<li class="slot ${k === me ? 'mine' : ''} ${r.away ? 'away' : ''}" ${paint(r.skin)}><i class="stand" data-look='${esc(JSON.stringify(r.loadout ?? { skin: r.skin }))}'></i><b>${esc(r.name)}</b><small>${r.bot ? 'Bot' : [r.level ? 'Level ' + r.level : '', r.away ? 'Away' : r.host ? 'Host' : r.ready ? 'Ready' : ''].filter(Boolean).join(' · ')}</small></li>`
+      ? `<li class="slot ${k === me ? 'mine' : ''} ${r.away ? 'away' : ''}" ${paint(r.skin)}><i class="stand" data-look='${esc(JSON.stringify(r.loadout ?? { skin: r.skin, kind: r.kind }))}'></i><b>${esc(r.name)}</b><small>${r.bot ? 'Bot' : [r.level ? 'Level ' + r.level : '', r.away ? 'Away' : r.host ? 'Host' : r.ready ? 'Ready' : ''].filter(Boolean).join(' · ')}</small></li>`
       : `<li class="slot free"><b>${k + 1}</b></li>`
 
   const levelLine = settled => {
@@ -128,7 +143,7 @@ export function pages(host, pack) {
     home({ link, people, open, editor }) {
       const { level, rest, need } = levelOf(p.xp)
       const medalled = Object.keys(p.tops).length
-      return `<header class="top"><button class="me" data-act="player" aria-label="Player: ${esc(host.profile().name)}, level ${level}, ${won()} of ${ACHIEVEMENTS.length} achievements"><b class="lvl">${level}</b><span><strong>${esc(host.profile().name)}</strong>${bar(rest / need)}</span><span class="count">${icon('star')}${won()} / ${ACHIEVEMENTS.length}</span></button>
+      return `<header class="top"><button class="me" data-act="player" aria-label="Player: ${esc(host.profile().name)}, level ${level}, ${won()} of ${all().length} achievements"><b class="lvl">${level}</b><span><strong>${esc(host.profile().name)}</strong>${bar(rest / need)}</span><span class="count">${icon('star')}${won()} / ${all().length}</span></button>
       <div class="funds">${host.profile().credits.toLocaleString('en-US')} CR</div></header>
       <h1 class="wordmark">${host.wordmark}</h1>
       <nav class="doors">
@@ -281,7 +296,7 @@ export function pages(host, pack) {
     /** The end of a lap in Time attack. */
     lap(race, course) {
       const { run, settled, reward, splits = [], chase, plan } = race
-      const t = run.finished
+      const t = ms(run.finished)
       const entry = settled?.entry
       const reference = plan.reference
       const before = entry?.before || 0
@@ -295,12 +310,12 @@ export function pages(host, pack) {
               chase?.splits?.length === splits.length ? [...chase.splits, chase.time] : null
             const own = s - (all[k - 1] ?? 0)
             const gap = theirs ? own - (theirs[k] - (theirs[k - 1] ?? 0)) : null
-            return `<li class="${gap === null ? '' : gap < 0 ? 'ahead' : 'behind'}"><small>${k + 1}</small><b>${own.toFixed(2)}</b>${gap === null ? '' : `<em>${signed(gap, 2)}</em>`}</li>`
+            return `<li class="${gap === null ? '' : side(gap)}"><small>${k + 1}</small><b>${own.toFixed(2)}</b>${gap === null ? '' : `<em>${signed(gap, 2)}</em>`}</li>`
           })
         : []
       return `<div class="outcome lap"><p class="kicker">${course.day ? 'Daily challenge · ' : ''}${esc(race.track.name)}</p>
         <h1 class="lap-time">${t ? time(t) : 'No time'}</h1>
-        ${against === null || !t ? '' : `<p class="delta ${against < 0 ? 'ahead' : 'behind'}">${signed(against)}<small>${esc(chase?.time ? chase.name : 'Your best')}</small></p>`}
+        ${against === null || !t ? '' : `<p class="delta ${side(against)}">${signed(against)}<small>${esc(chase?.time ? chase.name : 'Your best')}</small></p>`}
         ${entry?.best && !entry.medal ? '<p class="stamp">New best</p>' : ''}
         ${entry?.medal ? `<p class="stamp medal-won">${medal(entry.medal)}${MEDAL_NAMES[entry.medal]} medal</p>` : ''}
         ${sectors.length ? `<ol class="sectors">${sectors.join('')}</ol>` : ''}
@@ -309,7 +324,7 @@ export function pages(host, pack) {
         <div class="gains">${levelLine(settled)}${reward?.credits ? `<span class="prize">+${reward.credits} CR</span>` : ''}</div>
         ${entry?.pay && p.days.streak > 1 ? `<p class="rank-line">${p.days.streak} days in a row <b>+${entry.pay} CR</b></p>` : ''}
         ${fresh(settled?.stickers)}</div>
-        ${foot(button('leave', course.day ? 'Challenge' : 'Circuit') + button('replay', 'Replay') + (race.link ? button('share', 'Send lap') : ''), main('restart', icon('rematch') + 'Again', '').replace(icon('arrow'), '<kbd>R</kbd>'))}`
+        ${foot(button('leave', course.day ? 'Challenge' : 'Circuit') + button('replay', 'Replay') + (race.link ? button('share', 'Send lap') : ''), main('restart', icon('rematch') + 'Again', '').replace(icon('arrow'), host.settings().touch ? '' : '<kbd>R</kbd>'))}`
     },
 
     /** The end of a race with others. */
@@ -339,7 +354,7 @@ export function pages(host, pack) {
       const { level, rest, need } = levelOf(p.xp)
       const s = p.stats
       const stat = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`
-      const soon = nearest(p, facts(), 3)
+      const soon = nearest(p, pack.facts, 3)
       return `${top('home', 'Back')}<div class="player-page">
         <section class="who"><label for="call-sign" class="subhead">Name</label><div><input id="call-sign" maxlength="16" autocomplete="nickname" spellcheck="false" value="${esc(host.profile().name)}">${me?.tag ? `<span class="tag">#${esc(me.tag)}</span>` : ''}</div>
           <div class="level-now"><b class="lvl">${level}</b><span>${bar(rest / need)}<small>${(need - rest).toLocaleString('en-US')} XP to level ${level + 1}</small></span></div>
@@ -348,19 +363,18 @@ export function pages(host, pack) {
           <div class="tally">${tally()
             .map(([m, n]) => `<span title="${MEDAL_NAMES[m]}">${medal(m)}<b>${n}</b></span>`)
             .join('')}</div></section>
-        <section class="soon"><h2 class="subhead">Achievements ${won()} / ${ACHIEVEMENTS.length}</h2>
+        <section class="soon"><h2 class="subhead">Achievements ${won()} / ${all().length}</h2>
           <ul>${soon.map(x => `<li>${decal(x.a, { got: false, circuits: list.length })}<div><b>${esc(x.a.name)}</b><p>${esc(x.a.hint)}</p>${x.need > 1 ? bar(x.share) + `<small>${progressText(x, x.a.unit)}</small>` : ''}</div></li>`).join('')}</ul>
           ${button('achievements', 'All achievements' + icon('arrow'))}</section></div>
         ${pack.net ? foot(button('keys', 'Move to another device'), '') : ''}`
     },
 
     achievements(id) {
-      const world = facts()
+      const world = pack.facts
       const old = earlier(p)
+      const items = all()
       const now =
-        [...ACHIEVEMENTS, ...old].find(a => a.id === id) ??
-        ACHIEVEMENTS.find(a => p.stickers[a.id]) ??
-        ACHIEVEMENTS[0]
+        [...items, ...old].find(a => a.id === id) ?? items.find(a => p.stickers[a.id]) ?? items[0]
       const one = a => {
         const x = a.past ? { got: true } : progress(a, p, world)
         const text = a.past ? '' : progressText(x, a.unit)
@@ -368,12 +382,12 @@ export function pages(host, pack) {
       }
       return `${top('player', 'Player')}<div class="shell-page">
         <aside id="decal-info">${page.decalInfo(now)}</aside>
-        <div class="shell scroll"><h1 class="title">Achievements <em>${won()} / ${ACHIEVEMENTS.length}</em></h1>
-        <ul class="wall">${ACHIEVEMENTS.map(one).join('')}</ul>
+        <div class="shell scroll"><h1 class="title">Achievements <em>${won()} / ${all().length}</em></h1>
+        <ul class="wall">${items.map(one).join('')}</ul>
         ${old.length ? `<h2 class="subhead">Earlier</h2><ul class="wall">${old.map(one).join('')}</ul>` : ''}</div></div>`
     },
     decalInfo(a) {
-      const x = a.past ? { got: true } : progress(a, p, facts())
+      const x = a.past ? { got: true } : progress(a, p, pack.facts)
       const text = a.past ? '' : progressText(x, a.unit)
       const day = p.stickers[a.id]
       return `${decal(a, { got: x.got, circuits: list.length })}<h2 class="subhead">${esc(a.name)}</h2><p>${a.past ? 'From an earlier version. No longer given out.' : esc(a.hint)}</p>${text ? bar(x.share) + `<small>${text}</small>` : ''}${x.got && day > 1 ? `<small>Earned ${new Date(day * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</small>` : ''}`
@@ -384,7 +398,7 @@ export function pages(host, pack) {
       const name = who?.name ?? row?.name ?? ''
       const records = who?.records ?? []
       return `<div class="card-veil" data-close></div><section class="player-card" role="dialog" aria-modal="true" aria-label="${esc(name)}" ${paint(who?.skin ?? row?.skin)}>
-        <i class="stand" data-look='${esc(JSON.stringify({ skin: who?.skin ?? row?.skin ?? 0 }))}'></i>
+        <i class="stand" data-look='${esc(JSON.stringify({ skin: who?.skin ?? row?.skin ?? 0, kind: who?.kind ?? row?.kind }))}'></i>
         <h2 class="title">${esc(name)}</h2>${who?.tag ? `<span class="tag">#${esc(who.tag)}</span>` : ''}
         ${who ? `<p class="rank-line">${esc(who.division ?? 'Rating')} <b>${who.rating}</b></p><dl class="stats"><div><dt>Races</dt><dd>${who.races}</dd></div><div><dt>Wins</dt><dd>${who.wins}</dd></div><div><dt>Podiums</dt><dd>${who.podiums}</dd></div></dl>` : busy ? '<p class="quiet">Loading…</p>' : ''}
         ${
@@ -393,7 +407,7 @@ export function pages(host, pack) {
                 .slice(0, 5)
                 .map(
                   r =>
-                    `<li><div class="row-line"><b>${r.rank}</b><strong>${esc(list[r.track]?.name)}</strong><em>${time(r.time)}</em></div></li>`,
+                    `<li><div class="row-line"><b>${r.rank}</b><strong>${esc(list[r.track]?.name)}${rover(r.kind)}</strong><em>${time(r.time)}</em></div></li>`,
                 )
                 .join('')}</ol>`
             : ''

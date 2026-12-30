@@ -66,6 +66,9 @@ const pennant = (x, y, s, fill, mast = INK) =>
 const BOTTLE = 'M-13-9C-13-17-6-19-6-26h12c0 7 7 9 7 17v35q0 4-4 4H-9q-4 0-4-4z'
 const kefir = (x, y, s, turn = 0) =>
   `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${s})"><path d="${BOTTLE}" fill="${PAPER}" stroke="${INK}" stroke-width="3.400" stroke-linejoin="round"/><path d="M-11.500-4h23v23h-23z" fill="#1f63ff"/><path d="M-5-1h4.500l-3 17H-8zM3.500-1H8L5 16H.500z" fill="${PAPER}"/><path d="M-8-32h16v7.500H-8z" fill="#1fa565" stroke="${INK}" stroke-width="3.400" stroke-linejoin="round"/></g>`
+/** The fire of a turbine, blowing to the left. */
+const flame = (x, y, s) =>
+  `<g transform="translate(${x} ${y}) scale(${s})"><path d="M14-9L-2-12 3-6-14-3-4 1-12 7 4 6 1 11 14 8z" fill="#ff4327"/><path d="M14-5L4-6 7-2-3 0 7 3 4 6 14 5z" fill="#ffe45c"/></g>`
 /** The same bottle in one colour, for the display and the menus. */
 export const bottleIcon =
   '<svg class="icon" viewBox="-20 -34 40 66" aria-hidden="true"><path d="M-13-9C-13-17-6-19-6-26h12c0 7 7 9 7 17v35q0 4-4 4H-9q-4 0-4-4zM-9-33H9v5H-9z" fill="currentColor"/></svg>'
@@ -243,6 +246,22 @@ const ART = {
     'arrow',
     () => text('6', 38, 77, 40, PAPER) + chevrons(66, 48, 2, 26) + text('1', 104, 87, 72, INK),
   ],
+  kinds3: [
+    'plate',
+    () =>
+      face(38, 62, 0.92) +
+      face(76, 62, 0.92, { body: PAPER, light: INK }) +
+      face(114, 62, 0.92, { body: '#ffd23e', light: INK }),
+  ],
+  kinds: [
+    'step',
+    () =>
+      face(48, 47, 0.62) +
+      face(76, 47, 0.62, { body: PAPER, light: INK }) +
+      face(104, 47, 0.62, { body: '#ffd23e', light: INK }) +
+      text('All', 62, 97, 42, PAPER) +
+      checker(112, 78, 3, 2, 9),
+  ],
   photo: [
     'plate',
     () =>
@@ -310,6 +329,15 @@ const ART = {
       kefir(94, 64, 0.98, 12) +
       box(66, 76, 74, 32, INK) +
       text('All', 78, 102, 32, PAPER),
+  ],
+  full: ['arrow', () => side(70, 66, 1.12) + flame(26, 62, 0.9) + chevrons(112, 47, 2, 24)],
+  full2: [
+    'step',
+    () =>
+      side(74, 34, 0.72, { body: '#ffd23e', hub: '#ffd23e' }) +
+      flame(42, 32, 0.6) +
+      side(90, 79, 0.88) +
+      flame(50, 77, 0.74),
   ],
   km42: [
     'plate',

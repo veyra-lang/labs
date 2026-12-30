@@ -1,8 +1,18 @@
 // Home, Time attack, online, tables of laps, achievements.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
-import { ACHIEVEMENTS, earlier } from './achievements.mjs'
-import { align, chosen, ghostsFor, inherit, medal, splitsFrom, splitsOf, worth } from './attack.mjs'
-import { LOANERS, SKIES, daily, left, pick, skyFor, today } from './calendar.mjs'
+import { ACHIEVEMENTS, award, earlier, xpOf } from './achievements.mjs'
+import {
+  align,
+  chosen,
+  ghostsFor,
+  inherit,
+  medal,
+  ms,
+  splitsFrom,
+  splitsOf,
+  worth,
+} from './attack.mjs'
+import { LOANERS, SKIES, loan, daily, left, pick, skyFor, today } from './calendar.mjs'
 import { shine } from './decals.mjs'
 import { streakNow, turnTo } from './driver.mjs'
 import { decode, encode, line } from './duel.mjs'
@@ -69,16 +79,16 @@ export function menus(host, pack) {
       rule: d.rule,
       sky: d.sky,
       rover: loaner?.name ?? 'Your rover',
-      loadout: loaner ? { ...host.kit(), ...loaner.parts } : null,
+      loadout: loaner ? loan(loaner, host.kit()) : null,
     })
   }
-  const bestOf = c => (c.day ? profile.dailyBest[c.day] : profile.laps[c.id]) || 0
+  const bestOf = c => ms((c.day ? profile.dailyBest[c.day] : profile.laps[c.id]) || 0)
   function reference(c) {
     if (c.reference) return c.reference
     c.lap = pack.author(
       c.day ? { track: c.id, laps: c.laps, loadout: c.loadout ?? undefined, rule: c.rule } : c.id,
     )
-    return (c.reference = c.lap.time)
+    return (c.reference = ms(c.lap.time))
   }
   /** Where the grid stands: a drawn lap must start there. */
   const gridOf = c =>
@@ -215,6 +225,7 @@ export function menus(host, pack) {
 
   /** Before the game counts a finished run: medal, ghost gaps, the record. */
   pack.finish = (race, run) => {
+    run.kind = pack.kindOf(race.players[race.me].loadout)
     if (race.mode === 'bots') {
       const step = run.place === 1 ? 0.25 : run.place <= 3 ? 0.05 : -0.2
       profile.rivals = Math.max(0, Math.min(2, profile.rivals + step))
@@ -225,10 +236,10 @@ export function menus(host, pack) {
     run.day = c.day
     run.medal = medal(run.finished, race.plan.reference)
     if (!run.finished) return
-    const gaps = race.splits.map((t, k) => t - (chase?.splits?.[k] ?? NaN))
+    const gaps = race.splits.map((t, k) => ms(t - (chase?.splits?.[k] ?? NaN)))
     run.chase = chase?.time ? { id: chase.id, time: chase.time, gaps } : null
     const before = bestOf(c)
-    const better = !before || run.finished < before
+    const better = !before || ms(run.finished) < before
     if (better) {
       c.best = race.line
       if (c.day) host.store('ghost-daily', { day: c.day, line: race.line })
@@ -303,8 +314,8 @@ export function menus(host, pack) {
     if (!hasTable(c)) {
       const none = net.link === 'off' ? 'no connection.' : 'not open yet.'
       node.innerHTML = c.day
-        ? page.own(profile.tries, 'Table of the day: ' + none)
-        : page.own(profile.times[c.id] ?? [], 'World table: ' + none)
+        ? page.own(profile.tries, profile.triedBy, 'Table of the day: ' + none)
+        : page.own(profile.times[c.id], profile.by[c.id], 'World table: ' + none)
       return
     }
     node.innerHTML = page.board({ busy: true })
@@ -760,6 +771,16 @@ export function menus(host, pack) {
   ui.addEventListener('click', e => {
     if (e.target.matches?.('[data-close]')) closeCard()
   })
+
+  /** What is earned outside a race, as in the garage: count it now and say so. */
+  pack.menus.award = () => {
+    const got = award(profile, pack.facts, dayNow())
+    if (!got.length) return got
+    for (const a of got) profile.xp += xpOf(a)
+    save()
+    host.notice('New achievement: ' + got.map(a => a.name).join(', '))
+    return got
+  }
 
   // ---- reactions, results of a room ----
   acts.react = k => void pack.net?.react?.(+k)

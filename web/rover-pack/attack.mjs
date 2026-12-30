@@ -4,14 +4,16 @@ export const MEDALS = ['author', 'gold', 'silver', 'bronze']
 export const MEDAL_NAMES = { author: 'Author', gold: 'Gold', silver: 'Silver', bronze: 'Bronze' }
 const SHARE = { author: 1, gold: 1.06, silver: 1.15, bronze: 1.3 }
 
+/** Times count in thousandths, as a player sees them. */
+export const ms = t => Math.round(t * 1000) / 1000
 /** Medal times from the time of the reference lap. */
 export const medals = reference =>
-  Object.fromEntries(MEDALS.map(m => [m, Math.round(reference * SHARE[m] * 1000) / 1000]))
+  Object.fromEntries(MEDALS.map(m => [m, ms(reference * SHARE[m])]))
 
 export function medal(time, reference) {
   if (!time || !reference) return null
   const at = medals(reference)
-  return MEDALS.find(m => time <= at[m]) ?? null
+  return MEDALS.find(m => ms(time) <= at[m]) ?? null
 }
 /** 4 for the author medal down to 1 for bronze and 0 for none. The profile stores this number. */
 export const worth = m => (m ? MEDALS.length - MEDALS.indexOf(m) : 0)
@@ -64,20 +66,41 @@ export function align(line, first, length) {
   return Math.abs(shift) < 1e-6 ? line : line.map(p => [...p.slice(0, 6), p[6] + shift])
 }
 
-/** A difference with a sign: −0.214, +1.300. */
-export const signed = (d, digits = 3) =>
-  (d < 0 ? '−' : '+') + Math.abs(Math.round(d * 1000) / 1000).toFixed(digits)
+/** A difference with a sign: −0.214, +1.300. No difference has none. */
+export const signed = (d, digits = 3) => {
+  const size = Math.abs(ms(d)).toFixed(digits)
+  return (Number(size) ? (d < 0 ? '−' : '+') : '') + size
+}
+/** How a difference looks: ahead, behind, or neither. */
+export const side = d => (ms(d) < 0 ? 'ahead' : ms(d) > 0 ? 'behind' : '')
 
 // ---- own laps ----
 const KEEP = 5
-/** Put a lap into the list of own laps. Returns { best, before, place } with place 0 for no entry. */
-export function enter(book, track, time) {
+/** The rover of every lap before there were kinds. */
+export const FIRST_KIND = 'courier'
+/** The kinds of rovers that drove a list of own laps. */
+export const drivenBy = (times = [], by = []) => times.map((_, k) => by[k] ?? FIRST_KIND)
+/** Put a time and its rover into two lists of equal order. */
+export function insert(times, by, time, kind) {
+  const at = times.findIndex(t => time < t)
+  const place = at < 0 ? times.length : at
+  times.splice(place, 0, time)
+  by.splice(place, 0, kind)
+  times.length = by.length = Math.min(times.length, KEEP)
+  return place
+}
+/**
+ * Put a lap into the list of own laps. `kind` is the rover that drove it.
+ * Returns { best, before, place } with place 0 for no entry.
+ */
+export function enter(book, track, lap, kind = FIRST_KIND) {
+  const time = ms(lap)
   const list = book.times[track] ?? []
-  const before = book.laps[track] || 0
-  const at = list.findIndex(t => time < t)
-  const place = at < 0 ? list.length : at
-  if (place < KEEP) list.splice(place, 0, time)
-  book.times[track] = list.slice(0, KEEP)
+  const by = drivenBy(list, book.by[track])
+  const before = ms(book.laps[track] || 0)
+  const place = insert(list, by, time, kind)
+  book.times[track] = list
+  book.by[track] = by
   const best = !before || time < before
   if (best) book.laps[track] = time
   book.runs[track] = (book.runs[track] || 0) + 1
@@ -86,13 +109,17 @@ export function enter(book, track, time) {
 
 /** Best laps that the game kept before Time attack existed move into the list once. */
 export function inherit(book, pace) {
-  for (const [track, time] of Object.entries(pace ?? {}))
+  for (const [track, lap] of Object.entries(pace ?? {})) {
+    const time = ms(lap)
     if (time > 0 && !(book.laps[track] <= time)) {
+      const list = book.times[track] ?? []
+      const by = drivenBy(list, book.by[track])
+      insert(list, by, time, FIRST_KIND)
       book.laps[track] = time
-      book.times[track] = [time, ...(book.times[track] ?? []).filter(t => t !== time)]
-        .sort((a, b) => a - b)
-        .slice(0, KEEP)
+      book.times[track] = list
+      book.by[track] = by
     }
+  }
   return book
 }
 
