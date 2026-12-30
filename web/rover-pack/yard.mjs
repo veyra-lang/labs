@@ -719,15 +719,28 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
     const cr = Math.cos(car.roll || 0)
     const sr = Math.sin(car.roll || 0)
     const m = p.m
-    m[0] = cy * cr + sy * sp * sr
-    m[1] = -cy * sr + sy * sp * cr
-    m[2] = sy * cp
-    m[3] = cp * sr
-    m[4] = cp * cr
-    m[5] = -sp
-    m[6] = -sy * cr + cy * sp * sr
-    m[7] = sy * sr + cy * sp * cr
-    m[8] = cy * cp
+    if (car.qw !== undefined && car.qx * car.qx + car.qw * car.qw + car.qy * car.qy > 0) {
+      const { qx, qy, qz, qw } = car
+      m[0] = 1 - 2 * (qy * qy + qz * qz)
+      m[1] = 2 * (qx * qy - qz * qw)
+      m[2] = 2 * (qx * qz + qy * qw)
+      m[3] = 2 * (qx * qy + qz * qw)
+      m[4] = 1 - 2 * (qx * qx + qz * qz)
+      m[5] = 2 * (qy * qz - qx * qw)
+      m[6] = 2 * (qx * qz - qy * qw)
+      m[7] = 2 * (qy * qz + qx * qw)
+      m[8] = 1 - 2 * (qx * qx + qy * qy)
+    } else {
+      m[0] = cy * cr + sy * sp * sr
+      m[1] = -cy * sr + sy * sp * cr
+      m[2] = sy * cp
+      m[3] = cp * sr
+      m[4] = cp * cr
+      m[5] = -sp
+      m[6] = -sy * cr + cy * sp * sr
+      m[7] = sy * sr + cy * sp * cr
+      m[8] = cy * cp
+    }
     p.x = car.x
     p.y = car.y
     p.z = car.z
@@ -991,10 +1004,10 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
   const hot = new Uint8Array(Math.ceil(length / 2) + 2)
   /**
    * One step. `cars` are the rovers as the game draws them, `now` is the tick
-   * of the race. `hits` lists things that the rules of the race already count
-   * as hit: [thing, rover, speed].
+   * of the race. `hits` lists what the rules of the race count as hit, as
+   * [thing, rover, speed, x, z]; without it the yard looks for itself.
    */
-  function step(cars, now) {
+  function step(cars, now, hits) {
     clock = now
     const many = Math.min(cars.length, rovers)
     hot.fill(0)
@@ -1004,8 +1017,11 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
       const cell = Math.floor((((car.s % length) + length) % length) / 2)
       const cells = Math.ceil(length / 2)
       for (let k = -1; k <= 1; k++) hot[(cell + k + cells) % cells] |= 1 << i
-      if (P) strikeAll(car, p, i)
+      if (P && !hits) strikeAll(car, p, i)
     }
+    if (hits)
+      for (const [k, who, speed, x, z] of hits)
+        if (things[k * PSIZE + MODE] === STANDING) hit(k, cars[who], who, speed, x, z)
     // Bent things swing back.
     swaying = 0
     for (let k = 0; k < P; k++) {

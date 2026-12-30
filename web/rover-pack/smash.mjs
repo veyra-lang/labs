@@ -8,6 +8,7 @@ import { autoProps, tidyProps } from './props.mjs'
 import { EVERY, yard } from './yard.mjs'
 import { stock } from './stock.mjs'
 import { flecks } from './flecks.mjs'
+import { wreck } from './wreck.mjs'
 
 const lists = new WeakMap()
 /** The things on a circuit: from its plan, else placed by rule. */
@@ -28,7 +29,7 @@ export function withYard(race, field) {
   race.yard = field
   race.step = inputs => {
     const result = step(inputs)
-    if (race.tick % EVERY === 0) field.step(race.cars, race.tick)
+    if (race.tick % EVERY === 0) field.step(race.cars, race.tick, race.harm?.struck())
     return result
   }
   race.save = () => {
@@ -100,6 +101,16 @@ export function smash(host, pack) {
   let view = null // { stock, flecks, track }
   let fresh = true
   let own = 0
+
+  // The rules of a race need the things and the damage. The replay gets the same.
+  pack.harm = (track, plan) =>
+    (plan.harm ??= {
+      wreck,
+      props: propsOf(track),
+      damage: true,
+      worn: [],
+      sound: ['trial', 'daily', 'duel'].includes(plan.mode),
+    })
 
   const wrap = pack.wrap
   pack.wrap = (race, track, p, alive, skill) => {

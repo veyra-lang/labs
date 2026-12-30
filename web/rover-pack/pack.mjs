@@ -225,7 +225,13 @@ export function create(host) {
   pack.wrap = (race, track, p, alive, skill) => {
     if (!p) return race
     const items = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
-    const all = tuned(race, track, { skill, turbo: p.turbo, items, rules: p.rules })
+    const all = tuned(race, track, {
+      skill,
+      turbo: p.turbo,
+      items,
+      rules: p.rules,
+      ...pack.harm?.(track, p),
+    })
     if (!alive) return all
     const style = styleOf(track)
     const trace = []
