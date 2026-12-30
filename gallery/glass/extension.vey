@@ -15,8 +15,10 @@ field voice[5] {
 // A positive strike is an absolute target, not a relative phase offset.
 state folio = 0
 state strike = 0
+
 buffer twin: int[49]
 buffer crest: int[49]
+
 state branched = false
 state voices = 0
 state examining = false
@@ -1106,10 +1108,12 @@ rng office = xorshift32(1)
 
 buffer ground: int[49]
 buffer lever: int[14]
+
 state levers = 0
 state officeRank = 0
 state officeTries = 0
 state officeLit = 0
+
 buffer officeBest: bool[49]
 
 fn chance(n: int) -> int = (office.next() >>> 1) % n

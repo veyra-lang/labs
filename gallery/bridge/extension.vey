@@ -3,7 +3,8 @@
 // pencil hints offer one example. The load test accepts any safe design.
 state contract = 0
 
-fn siteSpec(deck: int, sheets: int, length: real, coaches: int, red: real, velocity: real) {
+fn siteSpec(deck: int, sheets: int, length: real,
+    coaches: int, red: real, velocity: real) {
     spans = deck
     paper = sheets
     reach = length
@@ -768,9 +769,11 @@ fn survey(n: int) {
 // Drawn rivers. A seed places piers, masts and hanging frames. The real
 // load test accepts a river before the player ever sees it.
 rng land = xorshift32(1)
+
 state river = 0
 state grade = 0
 state charterCost = 0
+
 buffer choice: int[32]
 buffer perk: int[6]
 
@@ -950,6 +953,7 @@ state haulRoll = 0
 state haulTrains = 3
 state haulDone = 0
 state haulGift = 0
+
 buffer haulOffer: int[3]
 
 pub fn haulBonus(n: int) -> int = 2 - n / 2

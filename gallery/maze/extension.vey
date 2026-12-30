@@ -75,7 +75,8 @@ pub fn shiftStep(action: int) -> int {
     return moved
 }
 
-pub fn watcherNear() -> int = watcher < 0 || distance[watcher] < 0 ? 99 : distance[watcher]
+pub fn watcherNear() -> int =
+    watcher < 0 || distance[watcher] < 0 ? 99 : distance[watcher]
 
 // 1 the lamp went out, 2 the watcher reached you, 4 it took a step.
 pub fn shiftTick(dt: real, drain: real) -> int {
@@ -103,7 +104,8 @@ pub fn shiftTick(dt: real, drain: real) -> int {
         watcherWait = watcherPace
         watcherFrom = watcher
         for d in 0..4 {
-            if available(watcher, d) && distance[neighbour(watcher, d)] < distance[watcher] {
+            if available(watcher, d) &&
+                distance[neighbour(watcher, d)] < distance[watcher] {
                 watcher = neighbour(watcher, d)
                 break
             }

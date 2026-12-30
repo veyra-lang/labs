@@ -2,8 +2,10 @@
 // fallen ruler leaves one gift. The deal, the laws and the cards keep the
 // rules of the court above.
 rng heirs = xorshift32(1)
+
 state reign = 0
 state rise = 0
+
 buffer gifts: int[3]
 
 fn heir(n: int) -> int = (heirs.next() >>> 1) % n

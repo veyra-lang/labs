@@ -4,9 +4,12 @@
 // Classic. A changed course requires a new live fix before sailing on.
 const CHART_CELLS = 81
 const SEA_LIMIT = 16
+
 buffer sea: int[CHART_CELLS]
+
 field voyage[SEA_LIMIT + 1] { cell: int, spent: int, kit: bool }
 field searchWake[324] { cost: int, action: int }
+
 state watchId = 0
 state watchPhase = 0
 state watchDock = 0
@@ -37,7 +40,8 @@ fn soundings(row: int, data: int) {
     }
 }
 
-fn distress(dock: int, start: int, dx: int, dy: int, stride: int, turn: int, nx: int, ny: int, capacity: int, deadline: int, kit: int) {
+fn distress(dock: int, start: int, dx: int, dy: int, stride: int, turn: int,
+    nx: int, ny: int, capacity: int, deadline: int, kit: int) {
     watchDock = dock
     watchStart = start
     watchDX = dx
@@ -58,8 +62,10 @@ fn watchPoint(cell: int, dx: int, dy: int, t: int) -> int =
 
 fn watchShip(t: int) -> int {
     if watchTurn > 0 && t >= watchTurn {
-        let pivot = watchPoint(watchStart, watchDX, watchDY, (watchTurn - 1) / watchStride)
-        return watchPoint(pivot, watchNewX, watchNewY, 1 + (t - watchTurn) / watchStride)
+        let pivot = watchPoint(watchStart, watchDX,
+            watchDY, (watchTurn - 1) / watchStride)
+        return watchPoint(pivot, watchNewX, watchNewY,
+            1 + (t - watchTurn) / watchStride)
     }
     return watchPoint(watchStart, watchDX, watchDY, t / watchStride)
 }
@@ -70,7 +76,8 @@ fn watchBearing(k: int, cell: int) -> real =
 
 fn radioBulletin(update: bool) {
     let now = update ? watchShip(watchTurn) : watchStart
-    let before = update ? watchShip(watchTurn - 1) : watchPoint(now, -watchDX, -watchDY, 1)
+    let before = update ? watchShip(watchTurn -
+            1) : watchPoint(now, -watchDX, -watchDY, 1)
     watchPhase = 0
     watchMarked = false
     watchSearch = false
@@ -81,7 +88,8 @@ fn radioBulletin(update: bool) {
     each s in station {
         s.previous = watchBearing(s.index, before)
         s.azimuth = watchBearing(s.index, now)
-        s.khz = 435.0 + real(118 * s.index + ((37 * watchId + 19 * s.index + (update ? 33 : 0)) % 78))
+        s.khz = 435.0 + real(118 * s.index +
+                ((37 * watchId + 19 * s.index + (update ? 33 : 0)) % 78))
         s.decoded = update && s.index != 2
         s.lock = s.decoded ? 1.0 : .0
     }
@@ -322,7 +330,8 @@ pub fn radioGuide() -> int {
     }
     let start = voyage[watchPlan].cell
     let cargo = voyage[watchPlan].kit
-    if (!watchCorrected && watchTurn > 0 && watchPlan == watchTurn) || rescuedAt(watchPlan, start, cargo) {
+    if (!watchCorrected && watchTurn > 0 && watchPlan == watchTurn) ||
+        rescuedAt(watchPlan, start, cargo) {
         return -2
     }
     for i in 0..162 {
@@ -356,7 +365,8 @@ pub fn radioGuide() -> int {
                 let dest = next + to + (kit ? 81 : 0)
                 if paid <= watchFuel && paid < searchWake[dest].cost {
                     searchWake[dest].cost = paid
-                    searchWake[dest].action = t == watchPlan + 1 ? to : searchWake[at].action
+                    searchWake[dest].action = t == watchPlan +
+                        1 ? to : searchWake[at].action
                     if rescuedAt(t, to, kit) {
                         return searchWake[dest].action
                     }

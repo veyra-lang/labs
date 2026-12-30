@@ -5,9 +5,12 @@ const LAMPS = 28
 const REACH = 46.0
 
 field lamp[LAMPS] { x: real, y: real, lit: bool }
+
 rng roadDraw = xorshift32(1)
 rng roadHand = xorshift32(1)
+
 buffer roadHigh: int[11]
+
 state roadSeed = 1
 state roadValley = 0
 state roadTry = 0
@@ -47,7 +50,8 @@ fn roadLayout() {
         roadHigh[j] = part(100) < 52 ? 1 : 0
         if j > 0 && j < 10 {
             let p = real(j)
-            b.rail += sin(p * 1.7 + tilt) * (7.0 + 1.6 * real(level)) + real(part(17)) - 8.0
+            b.rail += sin(p * 1.7 + tilt) * (7.0 + 1.6 * real(level)) +
+                real(part(17)) - 8.0
             b.lift += cos(p * 1.37 + tilt) * (9.0 + 2.2 * real(level))
             if b.peg {
                 b.drop = 70.0 + real(part(44))
@@ -95,7 +99,8 @@ fn roadCross(error: int, hang: bool) -> bool {
             if attached != held {
                 held = attached
                 low = false
-                aim = 78.0 + real(error) * real((roadHand.next() >>> 1) % 24) - 6.0 * real(error)
+                aim = 78.0 + real(error) * real((roadHand.next() >>> 1) % 24) -
+                    6.0 * real(error)
             }
             if hang && !low && x >= anchorX - 4.0 && roadLamps < LAMPS && last > 0 {
                 low = true
@@ -103,7 +108,8 @@ fn roadCross(error: int, hang: bool) -> bool {
                 lamp[roadLamps].y = y
                 roadLamps += 1
             }
-            if sign == 2 && x - anchorX > min(aim, branch[attached].high ? 118.0 : 150.0) {
+            if sign == 2 && x -
+                anchorX > min(aim, branch[attached].high ? 118.0 : 150.0) {
                 release()
                 late = error * ((roadHand.next() >>> 1) % 9)
                 glide = 0
@@ -131,7 +137,8 @@ fn roadCross(error: int, hang: bool) -> bool {
 fn roadBuild() {
     roadTry = 0
     while roadTry < 60 {
-        if roadCross(0, true) && recoveries == 0 && roadCross(1, false) && roadCross(2, false) {
+        if roadCross(0, true) && recoveries == 0 &&
+            roadCross(1, false) && roadCross(2, false) {
             break
         }
         roadTry += 1
@@ -258,7 +265,8 @@ pub fn roadRun(seed: int, valleys: int, error: int) -> int {
                 if attached >= 0 {
                     if attached != held {
                         held = attached
-                        aim = 78.0 + real(error * ((roadHand.next() >>> 1) % 24) - 6 * error)
+                        aim = 78.0 + real(error * ((roadHand.next() >>> 1) % 24) -
+                                6 * error)
                     }
                     if sign == 2 &&
                         x - anchorX > min(aim, branch[attached].high ? 118.0 : 150.0) {

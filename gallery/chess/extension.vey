@@ -595,6 +595,7 @@ fn fileBoard(n: int) {
 // legal move gives mate. Longer studies come from the sealed files, mirrored
 // so that a known answer moves to another square.
 rng rushDraw = xorshift32(1)
+
 state rushTries = 0
 state rushAnswer = -1
 
@@ -694,7 +695,8 @@ pub fn rushOpen(seed: int, rank: int) -> bool {
         seat(chance(3) == 0 ? ROOK : QUEEN, 27 + chance(2), 4)
         for i in 1..army {
             let kind = chance(5)
-            seat(kind == 0 ? QUEEN : kind < 3 ? ROOK : kind == 3 ? BISHOP : KNIGHT, 27, 5)
+            seat(kind == 0 ? QUEEN : kind < 3 ?
+                    ROOK : kind == 3 ? BISHOP : KNIGHT, 27, 5)
         }
         for i in 0..level / 3 {
             seat(PAWN, 20, 5)
@@ -706,7 +708,8 @@ pub fn rushOpen(seed: int, rank: int) -> bool {
         }
         for i in 0..level / 2 {
             let kind = chance(4)
-            seat(kind == 0 ? -ROOK : kind == 1 ? -BISHOP : kind == 2 ? -KNIGHT : -PAWN, king, 3)
+            seat(kind == 0 ? -ROOK : kind == 1 ? -BISHOP : kind == 2 ? -KNIGHT : -PAWN,
+                king, 3)
         }
         if !setup(1, 0, -1, 0) || result != 0 || checked >= 0 || legalCount < 9 {
             continue
@@ -757,7 +760,8 @@ test "a rush position has exactly one mating move" {
     for rank in 1..8 {
         assert rushOpen(rank * 7717, rank)
         assert result == 0 && fileProof(1) == rushAnswer && fileChoices == 1
-        assert filePlay(source(rushAnswer), endSquare(rushAnswer), replacement(rushAnswer)) == 0
+        assert filePlay(source(rushAnswer),
+            endSquare(rushAnswer), replacement(rushAnswer)) == 0
         assert filePhase == 3
     }
 }
