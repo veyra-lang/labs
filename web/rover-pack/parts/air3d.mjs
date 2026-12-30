@@ -113,6 +113,7 @@ export function tanks(body, lid, build) {
 }
 // Three bottles on each side of the lid, valves to the back.
 function rack(f, s) {
+  let from = []
   const { lid: l, roof } = f.places
   const long = 0.235
   f.onLid(
@@ -152,19 +153,29 @@ function rack(f, s) {
         3,
       )
       f.at(s * x, r * 1.7, end + 0.01, BACK, 0, 0, () => gauge(f, 0.0125))
-      f.hose(
-        [
-          [s * (x - r), r + 0.008, end + 0.004],
-          [s * (x - r * 1.6), 0.012, end + 0.02],
-          [s * (x - r * 2.6), -0.004, end + 0.036],
-        ],
-        0.0048,
-        BRAID,
-        7,
-        4,
-      )
+      from = [
+        f.point(s * (x - r), r + 0.008, end + 0.004),
+        f.point(s * (x - r * 1.2), 0.016, end + 0.02),
+      ]
     },
     roof,
+  )
+  // A braided hose over the tail, beside the brake light, to the turbines.
+  const { brake, rear, tail } = f.places
+  const out = s * (brake.w + 0.009)
+  f.hose(
+    [
+      ...from,
+      [out, f.places.edge + 0.012, l.z1 - 0.002],
+      [out, brake.y1 - 0.004, tail(brake.y1) + 0.012],
+      [out, brake.y0 - 0.02, rear.z + 0.013],
+      [s * rear.w * 0.7, rear.y1 - 0.045, rear.z + 0.016],
+      [s * rear.w * 0.6, rear.y1 - 0.07, rear.z + 0.002],
+    ],
+    0.0048,
+    BRAID,
+    7,
+    4,
   )
 }
 // A long tank along the side, over the wheels and under the number.
@@ -182,11 +193,8 @@ function saddle(f, s, hull) {
         [0, 0],
         [0.004, r * 0.55],
         [0.012, r * 0.86],
+        [0.027, 0.0005],
         [0.026, r],
-        [long - 0.026, r],
-        [long - 0.012, r * 0.86],
-        [long - 0.004, r * 0.55],
-        [long, 0],
       ],
       BOTTLE,
       22,
@@ -348,13 +356,13 @@ function ram(f, s) {
   f.at(x, y, z, BACK, 0, 0, () => {
     f.lathe(
       [
-        [0.05, r],
-        [0.02, r * 1.16],
-        [-0.012, r * 1.52],
-        [-0.016, r * 1.6],
-        [-0.018, r * 1.55],
-        [-0.012, r * 1.4],
         [0.03, r * 0.95],
+        [-0.012, r * 1.4],
+        [-0.018, r * 1.55],
+        [-0.016, r * 1.6],
+        [-0.012, r * 1.52],
+        [0.02, r * 1.16],
+        [0.05, r],
       ],
       ALLOY,
       24,
@@ -362,8 +370,8 @@ function ram(f, s) {
     )
     f.lathe(
       [
-        [0.026, r],
         [0.027, 0.0005],
+        [0.026, r],
       ],
       SOOT,
       16,
@@ -371,9 +379,9 @@ function ram(f, s) {
     )
     if (f.detail > 1)
       for (let k = -2; k <= 2; k++) {
-        const w = Math.sqrt(Math.max(0, 1.3 - (k * 0.5) ** 2)) * r
-        f.rod([-w, 0.004, k * r * 0.5], [w, 0.004, k * r * 0.5], 0.0012, STEEL, 4)
-        f.rod([k * r * 0.5, 0.002, -w], [k * r * 0.5, 0.002, w], 0.0012, STEEL, 4)
+        const w = Math.sqrt(Math.max(0, 1.02 - (k * 0.42) ** 2)) * r
+        f.rod([-w, 0.012, k * r * 0.42], [w, 0.012, k * r * 0.42], 0.0012, STEEL, 4)
+        f.rod([k * r * 0.42, 0.0105, -w], [k * r * 0.42, 0.0105, w], 0.0012, STEEL, 4)
       }
   })
   f.hose(
