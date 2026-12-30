@@ -10,9 +10,7 @@
 // RULES whenever the same inputs would give another race: tables of older rules
 // close by themselves and new ones open.
 //
-// An area adds what it knows about in two lists:
-//   FIELDS   more fields of a loadout, each with a function that cleans it
-//   LAYERS   more options for tuned(), worked out from the description
+// An area adds what it knows about to the lists below, in rules.mjs.
 import { HZ, layout, tuned } from './race.mjs'
 import { BOT, REST, unpack } from './wire.mjs'
 
@@ -23,6 +21,10 @@ export const CLASSIC = 'classic' // the race of the server that runs since versi
 export const FIELDS = {}
 /** (race of the simulation, track, description) -> options for tuned() */
 export const LAYERS = []
+/** (loadout) -> what the simulation needs beyond it, like the chassis of a kind */
+export const PLAYERS = []
+/** rule -> (race of the simulation, track, description) -> the race with this rule */
+export const WRAPS = {}
 
 const whole = (v, most) => (Number.isInteger(v) && v >= 0 && v <= most ? v : 0)
 const share = v => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5)
@@ -84,15 +86,30 @@ export function rival({ region, skill, k, seed = 0, old = false }) {
   return { name: NAMES[(seed + k) % NAMES.length], loadout: parts }
 }
 
+/** The rovers of a race against bots that the server can drive again: the own one first. */
+export const grid = ({ own, region, skill, seed, count }) => [
+  own,
+  ...Array.from({ length: count - 1 }, (_, k) => rival({ region, skill, k: k + 1, seed }).loadout),
+]
+
 /** The description of a lap or a run against the clock: one rover, standing start. */
-export const trial = ({ track, plan, laps = 1, loadout: parts, rule }) => ({
+export const trial = ({
+  track,
+  plan,
+  laps = 1,
+  loadout: parts,
+  rule,
+  mode = 'trial',
+  seed = 7,
+  skill = 2,
+}) => ({
   rules: RULES,
-  mode: 'trial',
+  mode,
   track,
   ...(plan ? { plan } : {}),
   laps,
-  seed: 7,
-  skill: 2,
+  seed,
+  skill,
   turbo: true,
   items: { cells: true, nuts: true },
   ...(rule ? { rule } : {}),
@@ -123,9 +140,11 @@ export function arena({ sim, wasm, old = null, build = null }) {
   function race(desc, { me = 0 } = {}) {
     const road = track(desc)
     const { players, laps, seed, skill } = desc
-    const options = { players, laps, seed, skill }
-    if (desc.rules === CLASSIC) return (old ?? sim).Ns((old?.wasm ?? wasm)(), road, options)
-    const bare = sim.Ns(wasm(), road, options)
+    if (desc.rules === CLASSIC)
+      return (old ?? sim).Ns((old?.wasm ?? wasm)(), road, { players, laps, seed, skill })
+    const dressed = players.map(p => Object.assign({ ...p }, ...PLAYERS.map(more => more(p))))
+    let bare = sim.Ns(wasm(), road, { players: dressed, laps, seed, skill })
+    if (Object.hasOwn(WRAPS, desc.rule ?? '')) bare = WRAPS[desc.rule](bare, road, desc)
     const more = Object.assign({}, ...LAYERS.map(layer => layer(bare, road, desc)))
     return tuned(bare, road, {
       skill,
@@ -140,18 +159,24 @@ export function arena({ sim, wasm, old = null, build = null }) {
 
   /**
    * Drive the inputs of a run again, one word per tick. The times come from
-   * here and never from the player. With `path` it also keeps the line for a
+   * here and never from the player. With `count` it is a race against bots, and
+   * only a win has a time. With `path` it also keeps the line for a
    * ghost: 30 poses a second, as the game stores its own.
    * It yields now and then, so a page can spread the work.
    */
   function* driving(run, { path = false } = {}) {
-    const it = race(trial(run))
+    const desc = trial(run)
+    const { skill, seed } = desc
+    const { region } = track(desc)
+    if (run.count > 1)
+      desc.players = grid({ own: run.loadout, region, skill, seed, count: run.count })
+    const it = race(desc)
     const [car] = it.cars
     const line = []
     const input = {}
-    const list = [null]
+    const list = desc.players.map(() => null)
     const { inputs } = run
-    while (!car.finished && it.tick < inputs.length) {
+    while (!car.finished && !car.out && it.tick < inputs.length) {
       const word = inputs[it.tick]
       // Only people get into the tables: the bot of the simulation does not.
       if (word === BOT) return null

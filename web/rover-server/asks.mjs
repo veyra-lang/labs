@@ -3,7 +3,7 @@
 // itself is only a wish. A time counts when the server has driven the same
 // inputs and got the same time.
 import * as calendar from '../rover-pack/calendar.mjs'
-import { RULES, loadout as tidy } from '../rover-pack/arena.mjs'
+import { RULES, WRAPS, loadout as tidy } from '../rover-pack/arena.mjs'
 import { hashOf } from './hall.mjs'
 import { check as nameOf } from './names.mjs'
 import { dayOf, letters } from './store.mjs'
@@ -68,6 +68,11 @@ export function asks({ store, races, world, clock = Date.now, daily = calendar.d
       track: d.track,
       laps: d.laps,
       rule: d.rule,
+      mode: 'daily',
+      // Some days are a race against bots: the same ones for everybody.
+      ...(calendar.RACES?.[d.rule]
+        ? { count: calendar.RACES[d.rule].field, seed: day, skill: 1.2 }
+        : {}),
       loadout: lent ? tidy(calendar.loan(lent, own)) : own,
     }
   }
@@ -112,6 +117,8 @@ export function asks({ store, races, world, clock = Date.now, daily = calendar.d
         const { daily: day } = m.run
         if (day !== today && !(day === today - 1 && clock() % 864e5 < LATE)) say('day')
         const run = { ...challenge(day, loadout), inputs }
+        if (run.count && !Object.hasOwn(WRAPS, run.rule))
+          no('old', 'This race has no table on the server yet.')
         const result = await drive(run, time)
         const kept = { ...run, player: player.id, kind: 'daily', track: day, real: run.track }
         const { rank, before, best } = store.record({ ...kept, time: result.time })
@@ -141,6 +148,7 @@ export function asks({ store, races, world, clock = Date.now, daily = calendar.d
         track: r.track,
         plan: known(r.track)?.plan,
         laps: r.laps,
+        ...(r.how ? JSON.parse(r.how) : {}),
         rule: r.rule,
         loadout: JSON.parse(r.loadout),
         inputs: new Uint8Array(r.inputs),

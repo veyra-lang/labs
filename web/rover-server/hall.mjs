@@ -392,6 +392,14 @@ export function hall({
     const from = raw && typeof raw === 'object' ? raw : {}
     const track = isTrack(from.track, version) ? from.track : (usual.track ?? 0)
     const laps = world.list[track]?.laps ?? 2
+    // The last rover wins: only where the road is good for it, with its own laps.
+    const rule = from.rule === undefined ? usual.rule : from.rule
+    if (rule === 'survival' && version === 2 && Object.hasOwn(world.survival ?? {}, track))
+      return {
+        ...settingsOf({ ...from, rule: null }, version, usual),
+        rule,
+        laps: world.survival[track],
+      }
     return {
       track,
       laps: whole(from.laps, 1, 9, track === usual.track ? (usual.laps ?? laps) : laps),
@@ -635,6 +643,7 @@ export function hall({
           skill,
           turbo: true,
           items: { cells: true, nuts: false },
+          ...(settings.rule ? { rule: settings.rule } : {}),
           ...(circuit ? { plan: circuit.plan } : {}),
         }
       : { rules: CLASSIC, mode: 'race', track, laps, seed, skill }
@@ -738,7 +747,10 @@ export function hall({
       const helped = new Set(results.filter(r => r.helped).map(r => r.index))
       const after = store.finished({
         track: settings.track,
-        whole: !settings.equal && settings.laps === (world.list[settings.track]?.laps ?? 0),
+        whole:
+          !settings.equal &&
+          !settings.rule &&
+          settings.laps === (world.list[settings.track]?.laps ?? 0),
         rows: known.map(r => ({
           player: field[r.player].player,
           // Who left the race has lost it, whatever the bot did afterwards.

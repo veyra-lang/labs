@@ -26,7 +26,7 @@ import { clock1, clock2 } from './clock.mjs'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const nothing = () => {}
-const SETTINGS = ['track', 'laps', 'skill', 'fill', 'equal']
+const SETTINGS = ['track', 'laps', 'skill', 'fill', 'equal', 'rule']
 
 export const idle = (status = 'online', message = '') => ({
   status,

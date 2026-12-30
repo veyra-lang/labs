@@ -4,6 +4,7 @@
 import fs from 'node:fs'
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { arena } from '../rover-pack/arena.mjs'
+import '../rover-pack/rules.mjs'
 import { putPath, takeDrive } from '../rover-pack/wire.mjs'
 import { game as current } from './game/sim.mjs'
 import { game as classic } from './classic/sim.mjs'
@@ -13,27 +14,38 @@ import { frames, streams } from './races.mjs'
 export const clock = () => Number(process.hrtime.bigint()) / 1e6
 
 const load = where => new WebAssembly.Module(fs.readFileSync(new URL(where, import.meta.url)))
-// The builder of circuits, once it is part of the pack.
-const course = await import('../rover-pack/course/build.mjs').catch(error => {
-  if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error
-  return null
-})
+// Parts of the pack that another area makes. Without them the first ones do.
+const optional = file =>
+  import(file).catch(error => {
+    if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error
+    return null
+  })
+const course = await optional('../rover-pack/course/build.mjs') // circuits from plans
+const body = await optional('../rover-pack/sim/rover.mjs') // the new simulation
+const last = await optional('../rover-pack/survival/list.mjs') // circuits for the last rover
 
 let shared = null
 /** Everything a server needs of the game, once per thread. */
 export function world() {
   if (shared) return shared
   const sim = current({ course })
-  const now = load('./game/rally.wasm')
+  const now = load(body ? '../rover-pack/files/rover.wasm' : './game/rally.wasm')
   const old = classic()
   const then = load('./classic/rally.wasm')
   const field = arena({
-    sim,
+    sim: { So: sim.So, Ns: body?.rover ?? sim.Ns },
     wasm: () => now,
     old: { Ns: old.Ns, So: old.So, wasm: () => then },
     build: course?.build,
   })
-  return (shared = { ...field, sim, list: sim.hi, check: course?.check, build: course?.build })
+  return (shared = {
+    ...field,
+    sim,
+    list: sim.hi,
+    check: course?.check,
+    build: course?.build,
+    survival: last?.CIRCUITS ?? null, // circuit -> laps
+  })
 }
 
 /** `post(message)` tells the owner of the races what happened. */

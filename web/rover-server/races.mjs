@@ -39,6 +39,11 @@ function judge(sim, humans, names, helped) {
     step() {
       const { tick, cars } = sim
       if (tick >= LIMIT) return true
+      if (sim.survival) {
+        // The rule itself ends the race. Bots alone need no audience.
+        if (!end && humans.every(i => cars[i].out)) end = tick + TAIL
+        return sim.over || (end > 0 && tick >= end)
+      }
       if (!end) {
         const at = humans.filter(i => cars[i].finished > 0)
         if (at.length && at.length === humans.length) end = tick + TAIL
@@ -59,6 +64,7 @@ function judge(sim, humans, names, helped) {
           bestLap: c.bestLap,
           progress: c.progress,
           dnf: !c.finished,
+          out: !!c.out,
           // A bot drove for this person for a while: no time for the tables.
           helped: helped(index),
         }))

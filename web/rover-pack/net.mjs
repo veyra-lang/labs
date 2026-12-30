@@ -7,6 +7,7 @@
 // and connects again when somebody wants to race.
 import { RULES, loadout as tidy } from './arena.mjs'
 import { No, link } from './link.mjs'
+import './rules.mjs'
 import { fromText, putDrive, takePath, toText } from './wire.mjs'
 
 const FEATURES = [
@@ -18,6 +19,7 @@ const FEATURES = [
   'daily',
   'circuits',
   'reactions',
+  'survival',
 ]
 const OFFLINE = 'No connection.'
 const OLD = 'This server keeps no records yet.'
@@ -304,6 +306,7 @@ export function network({
         laps: s.laps,
         fill: s.fill,
         equal: s.equal,
+        rule: s.rule ?? null,
         wait: s.private ? null : s.wait,
         me: s.me,
         message: s.message,

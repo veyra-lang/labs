@@ -29,7 +29,7 @@ CREATE INDEX key_player ON keys(player);
 CREATE TABLE runs(
   id INTEGER PRIMARY KEY AUTOINCREMENT, player INTEGER NOT NULL REFERENCES players ON DELETE CASCADE,
   track INTEGER NOT NULL, laps INTEGER NOT NULL, rule TEXT, rules INTEGER NOT NULL, time REAL NOT NULL,
-  loadout TEXT NOT NULL, inputs BLOB NOT NULL, made INTEGER NOT NULL);
+  loadout TEXT NOT NULL, inputs BLOB NOT NULL, made INTEGER NOT NULL, how TEXT);
 CREATE INDEX run_player ON runs(player);
 CREATE TABLE best(
   track INTEGER NOT NULL, kind TEXT NOT NULL, rules INTEGER NOT NULL, span TEXT NOT NULL,
@@ -292,7 +292,22 @@ export function store(file, { now = Date.now, rules }) {
    * A checked run. kind 'lap' belongs to a circuit, 'daily' to a day (track is
    * the number of the day, real the circuit).
    */
-  function record({ player, kind, track, real = track, laps, rule = null, time, loadout, inputs }) {
+  function record({
+    player,
+    kind,
+    track,
+    real = track,
+    laps,
+    rule = null,
+    time,
+    loadout,
+    inputs,
+    // What else the race needs to be driven again: a challenge against bots.
+    mode,
+    count,
+    seed,
+    skill,
+  }) {
     return together(() => {
       const at = now()
       const before = one(
@@ -305,8 +320,8 @@ export function store(file, { now = Date.now, rules }) {
       drove(player, real)
       const id = Number(
         run(
-          `INSERT INTO runs(player, track, laps, rule, rules, time, loadout, inputs, made)
-           VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO runs(player, track, laps, rule, rules, time, loadout, inputs, made, how)
+           VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           player,
           real,
           laps,
@@ -316,6 +331,7 @@ export function store(file, { now = Date.now, rules }) {
           JSON.stringify(loadout),
           inputs,
           at,
+          mode ? JSON.stringify({ mode, count, seed, skill }) : null,
         ).lastInsertRowid,
       )
       const spans = kind === 'daily' ? ['a'] : spansOf(at)
