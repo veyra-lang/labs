@@ -49,7 +49,8 @@ export function layout(track, { cells = true, nuts = true } = {}) {
   // A circuit may say itself where they stand.
   if (track.goods) return track.goods.filter(i => (i.kind === 'nut' ? nuts : cells))
   const items = []
-  const roll = dice(track.id * 7919 + 17)
+  // Circuits of players have a new number after every change: their plan brings the seed.
+  const roll = dice((track.plan?.seed ?? track.id) * 7919 + 17)
   const busy = [
     { s: 0, r: 7 },
     ...(track.boosts ?? []).map(b => ({ s: b.s, r: 3.2 })),
