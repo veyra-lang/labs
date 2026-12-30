@@ -724,7 +724,11 @@ export function menus(host, pack) {
     if (room && seeking) seeking.met = true
     if (host.screen() === 'lobby' && room && patch(room)) return
     host.menu(
-      page.lobby(room, { reactions: net.can('reactions') && !!room, circuits: net.circuits }),
+      page.lobby(room, {
+        reactions: net.can('reactions') && !!room,
+        circuits: net.circuits,
+        survival: net.can('survival'),
+      }),
       'lobby',
       shotOf(room?.track ?? 40),
     )
