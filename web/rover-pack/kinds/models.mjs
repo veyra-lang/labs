@@ -36,8 +36,9 @@ export function models(game) {
     wheel(detail, id, loadout) {
       const { r, w } = MOUNTS[id].wheel
       const { mesh, fits } = game.tire(detail, loadout)
-      if (!fits) mesh.scale(r / 0.103, w / 0.037, r / 0.103)
-      if (!has(id, 'rim')) return mesh
+      // One that fits already has the rim of the kind.
+      if (fits || !has(id, 'rim')) return mesh
+      mesh.scale(r / 0.103, w / 0.037, r / 0.103)
       const b = new game.Build(detail)
       const copy = (list, name) => {
         for (const v of mesh.attributes[name].array) list.push(v)
