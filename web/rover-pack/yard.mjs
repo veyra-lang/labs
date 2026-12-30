@@ -378,9 +378,11 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
       bodies[b + 8] = burst * (0.35 + 1.9 * a3 * (0.4 + high)) * (kind.whole ? 1 : 0.7)
       const f = forms[formOf[piece.shape]]
       const twist = (burst * 9 * 0.12) / Math.max(0.1, f.reach)
-      bodies[b + 10] = a2 * twist * 7 + (car.vz / (v || 1)) * twist * 1.5
+      // A hull hits at about 0.3 m: low things go over forwards, tall ones fall back over it.
+      const over = 1.5 * Math.max(-1, Math.min(1, (0.3 - (y - p.y)) * 4))
+      bodies[b + 10] = a2 * twist * 7 + (car.vz / (v || 1)) * twist * over
       bodies[b + 11] = a1 * twist * 7
-      bodies[b + 12] = (a3 - 0.5) * twist * 7 - (car.vx / (v || 1)) * twist * 1.5
+      bodies[b + 12] = (a3 - 0.5) * twist * 7 - (car.vx / (v || 1)) * twist * over
     })
     things[o + COUNT] = count - things[o + FIRST]
   }

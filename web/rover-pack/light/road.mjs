@@ -48,7 +48,10 @@ export const SANE = `
 export function calm(shader) {
   let f = shader.fragmentShader
   for (const [a, b] of CALM) f = put(f, a, b)
-  f = put(f, '#include <lights_physical_fragment>', ROUGH)
+  // Sun on damp stones: one soft shine instead of a glitter that boils while driving.
+  const DAMP = `
+  material.roughness=sqrt(sqrt(min(1.,pow(material.roughness,4.)+(.028*film+.004)*(1.-.92*liquid))));`
+  f = put(f, '#include <lights_physical_fragment>', ROUGH + DAMP)
   // The mirror: rough water shows a softer picture. Far away the small waves are averages.
   f = put(
     f,
