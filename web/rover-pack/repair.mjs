@@ -14,13 +14,23 @@ const LOST = {
   ],
   pennant: [
     'Pennant',
-    'Gone. Others see you later.',
+    'Gone. It does not slow you.',
     { see: -100, far: 2.8, high: 0.8, aim: 0.6 },
     1,
   ],
-  lidar: ['Sensor', 'Gone. Only looks.', { see: -25, far: 2.4, high: 1, aim: 0.55 }, 2],
-  plate: ['Number plate', 'Gone. Only looks.', { see: 160, far: 2.4, high: 0.6, aim: 0.4 }, 1],
-  bumper: ['Bumper', 'Gone. Only looks.', { see: -20, far: 2.4, high: 0.45, aim: 0.3 }, 1],
+  lidar: ['Sensor', 'Gone. It does not slow you.', { see: -25, far: 2.4, high: 1, aim: 0.55 }, 2],
+  plate: [
+    'Number plate',
+    'Gone. It does not slow you.',
+    { see: 160, far: 2.4, high: 0.6, aim: 0.4 },
+    1,
+  ],
+  bumper: [
+    'Bumper',
+    'Gone. It does not slow you.',
+    { see: -20, far: 2.4, high: 0.45, aim: 0.3 },
+    1,
+  ],
 }
 const BENT = [
   ['toe', 'Left wheel', 'Bent. Pulls to the left.', -72],
