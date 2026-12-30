@@ -48,6 +48,11 @@ export const places = [
     'w.throttle=r.throttle*(1-(e.hop===void 0?.98:.25)*L),w.brake=e.hop!==void 0?r.brake:Math.max(',
   ],
   [
+    'the screen shows when the assist acts',
+    'r=l=>vg(t.track,l,s,fi.assist);',
+    'r=l=>RP.aid(s,vg(t.track,l,s,fi.assist));',
+  ],
+  [
     'when the button to get up shows',
     'x.recover.hidden=!!o||N<2||!C.tipped&&C.stuck<1.6&&!C.recovery',
     'x.recover.hidden=!!o||N<2||!RP.rescue(C)',
