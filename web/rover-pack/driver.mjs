@@ -57,7 +57,12 @@ const GOALS = [
     of: r => r.count.draft,
   },
   { id: 'pass', text: n => `Overtake ${n} rovers`, sizes: [6, 10, 14], of: r => r.count.pass },
-  { id: 'cell', text: n => `Collect ${n} power cells`, sizes: [16, 28, 40], of: r => r.count.cell },
+  {
+    id: 'cell',
+    text: n => `Pick up ${n} bags of food`,
+    sizes: [16, 28, 40],
+    of: r => r.count.cell,
+  },
   { id: 'jump', text: n => `Make ${n} clean jumps`, sizes: [3, 5, 8], of: r => r.count.jump },
   {
     id: 'launch',
@@ -235,21 +240,21 @@ export const STICKERS = [
     id: 'nut',
     icon: 'settings',
     name: 'Something shiny',
-    hint: 'Find a golden nut.',
+    hint: 'Pick up a bottle of kefir.',
     test: p => nutsOf(p) > 0,
   },
   {
     id: 'nut30',
     icon: 'settings',
     name: 'Pocketful',
-    hint: 'Find 30 golden nuts.',
+    hint: 'Pick up 30 bottles of kefir, three on every circuit.',
     test: p => nutsOf(p) >= 30,
   },
   {
     id: 'nut150',
     icon: 'settings',
     name: 'Full toolbox',
-    hint: 'Find all 150 golden nuts.',
+    hint: 'Pick up 150 bottles of kefir, three on every circuit.',
     test: p => nutsOf(p) >= 150,
   },
   {
@@ -539,7 +544,7 @@ export function settle(p, run, day = today()) {
   if (now !== had) {
     const n = (now ^ had).toString(2).replaceAll('0', '').length
     p.nuts[run.track] = now
-    pay(n > 1 ? `${n} golden nuts` : 'Golden nut', n * 80)
+    pay(n > 1 ? `${n} bottles of kefir` : 'Kefir', n * 80)
   }
   if (run.finished && run.score > (p.flow[run.track] || 0)) p.flow[run.track] = run.score
 
