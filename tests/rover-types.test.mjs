@@ -375,3 +375,21 @@ test('the places have names and change something', () => {
   for (const [name, before, after] of places) assert.ok(name && before && before !== after, name)
   assert.match(host, /^types3d:\{.*\},$/)
 })
+
+test('the number on the side has a flat field without the foot of the pennant', () => {
+  for (const { id } of KINDS) {
+    if (id === 'courier') continue
+    const { hull, shell, pennant } = MOUNTS[id]
+    const [from, to] = shell.free
+    assert.ok(from > hull.z0 && to < hull.z1 - 0.02, id + ' stays off the round corners')
+    // The largest number of the liveries at 80 %: 222 mm long, up to 463 mm high.
+    const scale = (shell.z[1] - shell.z[0]) / 0.758
+    const long = 0.222 * scale
+    assert.ok(to - from > long, id + ' has room')
+    const high = shell.y[0] + ((0.463 - 0.2) * (shell.y[1] - shell.y[0])) / 0.398
+    const [x, y, z] = pennant
+    const off =
+      Math.abs(x) < hull.w * 0.5 || y - 0.02 > high || z + 0.01 < to - long || z - 0.01 > to
+    assert.ok(off, `the pennant of ${id} at ${z} stands on the number`)
+  }
+})
