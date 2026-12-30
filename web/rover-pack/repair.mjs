@@ -81,7 +81,7 @@ export function wounds(damage) {
       id: kind + k,
       name,
       text: held ? 'Bent. The other side holds against it.' : words,
-      view: { see, far: 2.1, high: 0.35, aim: 0.25 },
+      view: { see, far: 2.4, high: 0.35, aim: 0.38 },
       slow: !held,
     })
     harm += clamp(v / 100) * 4
