@@ -67,6 +67,7 @@ last one that holds it: the page after it already has the pack inside.
 | `driver.mjs`                            | Profile, levels, goals, stickers, unlocks                                                                                        |
 | `duel.mjs`                              | Laps as links                                                                                                                    |
 | `skies.mjs`, `post.mjs`, `scenery.mjs`  | Light, finishing pass, effects                                                                                                   |
+| `light.mjs`, `light/`                   | How rovers stand on the ground, time of day, headlights, mirror of wet roads, soft shadows, corners                              |
 | `ground.mjs`                            | Tracks, snow, mud, spray and confetti: joins the files of the next lines to the game                                             |
 | `treads.mjs`, `prints.mjs`              | What every wheel presses into the road, and the two maps that show it                                                            |
 | `paving.mjs`                            | The shader of the road                                                                                                           |
