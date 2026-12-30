@@ -498,6 +498,50 @@ test('a rover that cannot go on is carried past the place the third time', () =>
   assert.ok(at.at(-1) < 2 * part + 16, 'not further than it has to: ' + at)
 })
 
+test('a thin post does not hold a rover: it steers free or is carried past', () => {
+  const track = circuit({ size: 40, wobble: 0, hills: 0, width: 5 })
+  const p = track.sample(16)
+  // The post stands with an edge towards the rover, `off` metres beside its middle.
+  const hit = (off, how) => {
+    const race = go(track)
+    const [car] = race.cars
+    const { solid } = race.data
+    const x = p.x + Math.cos(p.yaw) * off
+    const z = p.z + Math.sin(p.yaw) * off
+    const post = {
+      x,
+      z,
+      yaw: p.yaw + Math.PI / 4,
+      hx: 0.15,
+      hz: 0.15,
+      y0: 0,
+      y1: 0.6,
+      vx: 0,
+      vz: 0,
+    }
+    for (const k in post) solid[k][0] = post[k]
+    solid.count[0] = 1
+    race.place(0, 12, 0)
+    let since = 0
+    for (let i = 0; i < 14 * HZ; i++) {
+      const q = track.sample(car.s + 1.5 + car.speed * 0.4)
+      const want = Math.atan2(q.x - car.x, car.z - q.z) - car.yaw
+      const steer = Math.max(-1, Math.min(1, 2.2 * Math.atan2(Math.sin(want), Math.cos(want))))
+      since ||= race.contacts.some(c => c.with === 'thing') ? i : 0
+      const free = how && since && i > since + 0.7 * HZ
+      const recover = !how && (car.stuck > 1.2 || !!car.tipped)
+      race.step([drive(car.speed < 3 ? 1 : 0, 0, free ? how : steer, { recover })])
+      assert.ok(car.upright > 0.9, `leans ${car.upright} at ${off}`)
+      if (car.s > 17.5 || (free && Math.hypot(car.x - x, car.z - z) > 0.95)) return (i - since) / HZ
+    }
+    return Infinity
+  }
+  for (const off of [0, 0.03, 0.1, 0.2]) {
+    for (const how of [-1, 1]) assert.ok(hit(off, how) < 3.5, `steers free at ${off} to ${how}`)
+    assert.ok(hit(off, 0) < 9, `carried past at ${off}`)
+  }
+})
+
 test('a wall that comes closer along the road holds a rover', () => {
   const race = go(flat)
   const car = race.cars[0]
