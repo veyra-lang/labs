@@ -73,7 +73,7 @@ export function decode(text, load) {
   if (view.getUint16(all.length - 2, true) !== sum(all.subarray(0, -2)))
     throw Error('This link is damaged.')
   if (all[0] !== VERSION) throw Error('This link comes from a newer version of the game.')
-  if (all[1] > 49) throw Error('This link is damaged.')
+  if (all[1] > 50) throw Error('This link is damaged.')
   const track = load(all[1])
   const sky = skies[all[2] & 15] || null
   const size = view.getUint8(7)

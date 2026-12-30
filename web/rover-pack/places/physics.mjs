@@ -1,5 +1,22 @@
 // Places in the game for the way the rover drives, falls and gets up: [name, before, after].
 export const places = [
+  // The server that runs today has grooves in its snow and mud. A race there must
+  // have the same ground, bit by bit; everywhere else only rovers make ruts.
+  [
+    'ruts come from rovers: does this circuit have grooves of its own?',
+    'function T3(n,e){let t=b3(e,n.id),',
+    'function T3(n,e){let RUTS=T3.old?.016:0,t=b3(e,n.id),',
+  ],
+  [
+    'ruts come from rovers: the ground',
+    '-.016*Math.cos(T*13.37)}return{y:S,surface:b}}',
+    '-RUTS*Math.cos(T*13.37)}return{y:S,surface:b}}',
+  ],
+  [
+    'a race on the server of today keeps its ground',
+    'function W3(n,e){let t=So(e.track),',
+    'function W3(n,e){T3.old=!0;let t=So(e.track);T3.old=!1;let ',
+  ],
   [
     'the new simulation is there before a race starts',
     'T1(sn.name),await Af();',

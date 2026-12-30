@@ -1,0 +1,47 @@
+// The turbine and what else the race rules need from the simulation of a race.
+// `gate(race, jets)` answers the same questions for both simulations: the one of
+// the game (six rows of wheels a rover, only a yaw) and the new one, sim/rover.mjs
+// (eight rows, a real way to stand). No browser code, and only + and * on numbers
+// of the race, so that every engine finds the same bits.
+
+// The push of the new simulation goes to the body, not to the wheels: m/s² at
+// rest, the speed where it ends, how much harder it hits in the first moment, and
+// how many ticks that takes to fade. The garage may give a rover its own jet.
+export const JET = { thrust: 6.5, peak: 14, kick: 1.4, fade: 36 }
+
+export function gate(race, jets) {
+  const { body, wheel } = race.data
+  const solid = race.kind === 'rover'
+  const per = race.per ?? 6
+  const own = race.cars.map((_, i) => ({ ...JET, ...jets?.[i] }))
+  return {
+    /** True for the new simulation. */
+    solid,
+    /** How many wheels touch the ground. */
+    touching(i) {
+      let n = 0
+      for (let w = 0; w < per; w++) if (wheel.load[i * per + w] > 0.04) n++
+      return n
+    },
+    /** Which way it looks, on the ground. */
+    ahead(i) {
+      if (!solid) return [Math.sin(body.yaw[i]), -Math.cos(body.yaw[i])]
+      const x = body.qx[i]
+      const y = body.qy[i]
+      return [-2 * (x * body.qz[i] + y * body.qw[i]), 2 * (x * x + y * y) - 1]
+    },
+    /** A slide that somebody holds: 12 to 50 degrees, not a rover that spins. */
+    sliding(i) {
+      if (!solid) return body.slip[i] > 0.34 && Math.abs(body.yawRate[i]) > 0.62
+      const angle = Math.abs(body.angle[i])
+      return angle > 0.21 && angle < 0.87
+    },
+    /** The turbine burns for `lit` ticks now; 0 = it is off. */
+    blow(i, lit) {
+      const jet = own[i]
+      const more = 1 + jet.kick * Math.max(0, 1 - (lit - 1) / jet.fade)
+      body.thrust[i] = lit ? jet.thrust * more : 0
+      body.thrustTop[i] = jet.peak
+    },
+  }
+}

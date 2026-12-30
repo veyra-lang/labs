@@ -4,6 +4,8 @@
 // each tick and writes one input of the simulation: how long a boost still
 // lasts. Everything it remembers sits in one Float32Array that travels with
 // the race snapshot, so a replay from any point repeats the race exactly.
+import { gate } from './jet.mjs'
+
 export const HZ = 120
 const DT = 1 / HZ
 
@@ -12,7 +14,8 @@ export const TURBO = {
   drift: 0.34, // per second of a real slide
   air: 0.6, // per second with six wheels off the ground
   pass: 0.12, // for each rover overtaken
-  cell: 0.22, // for a power cell
+  cell: 0.22, // for a bag of food
+  nut: 0.5, // for a bottle of kefir
   launch: 0.3, // for throttle on the green light
   drain: 0.36, // per second while it burns
   arm: 0.14, // the smallest charge that starts a burn
@@ -23,12 +26,9 @@ export const TURBO = {
   lit: 14, // ticks the kick lasts
 }
 
-// The same for the new simulation (sim/rover.mjs), where the turbine pushes the
-// body and not the wheels: m/s² at rest, the speed where it ends, and how much
-// harder it hits in the first moment. The garage may give a rover its own jet.
-export const JET = { thrust: 6.5, peak: 14, kick: 1.4, fade: 36 }
-
-const CELL_BACK = 6 * HZ
+// Bags stand in arcs of four. Three bottles of kefir per circuit stand near the
+// edge. In the data a bag is a 'cell' and a kefir is a 'nut': the names are older.
+const BACK = { cell: 6 * HZ, nut: 14 * HZ }
 const NUTS = 3
 const wrap = (a, b, length) => {
   const d = a - b
@@ -46,8 +46,10 @@ export function dice(seed) {
   }
 }
 
-/** Power cells in short arcs and three golden nuts per circuit. */
+/** Bags in short arcs and three bottles of kefir per circuit. */
 export function layout(track, { cells = true, nuts = true } = {}) {
+  // A circuit may say itself where they stand.
+  if (track.goods) return track.goods.filter(i => (i.kind === 'nut' ? nuts : cells))
   const items = []
   const roll = dice(track.id * 7919 + 17)
   const busy = [
@@ -107,18 +109,15 @@ function bend(track, s, reach) {
  */
 export function tuned(race, track, options = {}) {
   const { skill = 1, me = 0, turbo = true, items = [], rules = { kind: 'race' } } = options
-  const { body, wheel, kit } = race.data
-  // Six rows of wheels a rover in the old simulation, eight in the new one.
-  const per = race.per ?? 6
-  const solid = race.kind === 'rover'
-  const jets = race.cars.map((_, i) => ({ ...JET, ...options.jets?.[i] }))
+  const { body, kit } = race.data
+  const sim = gate(race, options.jets)
   const free = Float32Array.from(kit.free)
   const torque = Float32Array.from(kit.torque)
   const n = race.cars.length
   const total = track.length
   // 0 tank, 1 burning, 2 out at tick, 3 place on the last tick, 4 last bump
   const FIELD = 5
-  const HEAD = 5 // over, parcel, knocks, air ticks of the player, nuts found
+  const HEAD = 5 // over, parcel, knocks, air ticks of the player, one bit for each kefir found
   const state = new Float32Array(HEAD + n * FIELD + items.length)
   const cars = HEAD
   const taken = HEAD + n * FIELD
@@ -143,8 +142,8 @@ export function tuned(race, track, options = {}) {
   function bot(i) {
     const tank = state[field(i, 0)]
     if (body.speed[i] < 3 || body.stuck[i] > 0.3 || body.tipped[i]) return false
-    const turn = bend(track, body.s[i], solid ? 7 + body.speed[i] * 0.7 : 7)
-    if (state[field(i, 1)]) return tank > 0.03 && turn < (solid ? 0.13 : 0.17)
+    const turn = bend(track, body.s[i], sim.solid ? 7 + body.speed[i] * 0.7 : 7)
+    if (state[field(i, 1)]) return tank > 0.03 && turn < (sim.solid ? 0.13 : 0.17)
     const gap = body.progress[i] - body.progress[me]
     const start = [0.92, 0.72, 0.5][skill] + (gap > 7 ? 0.3 : gap < -6 ? -0.18 : 0)
     return tank > start && turn < 0.085
@@ -156,46 +155,24 @@ export function tuned(race, track, options = {}) {
     for (let k = 0; k < items.length; k++) {
       const item = items[k]
       if (Math.abs(d - item.d) > 0.46 || Math.abs(wrap(s, item.s, total)) > 0.42) continue
-      if (item.kind === 'nut') {
-        if (i !== me || state[taken + k] >= 0) continue
-        state[taken + k] = tick
-        state[4]++
-        say('nut', { index: item.index })
-      } else {
-        if (tick - state[taken + k] < CELL_BACK) continue
-        state[taken + k] = tick
-        give(i, TURBO.cell)
-        if (i === me) say('cell', {})
-      }
+      if (tick - state[taken + k] < BACK[item.kind]) continue
+      state[taken + k] = tick
+      give(i, TURBO[item.kind])
+      if (i !== me) continue
+      if (item.kind === 'nut') state[4] |= 1 << item.index
+      say(item.kind, { index: item.index })
     }
-  }
-
-  // Which way a rover looks, on the ground. Only + and *, so that every engine
-  // finds the same numbers. The old simulation knows no more than the yaw.
-  function ahead(i) {
-    if (!solid) return [Math.sin(body.yaw[i]), -Math.cos(body.yaw[i])]
-    const x = body.qx[i]
-    const y = body.qy[i]
-    return [-2 * (x * body.qz[i] + y * body.qw[i]), 2 * (x * x + y * y) - 1]
-  }
-
-  // A slide that somebody holds: 12 to 50 degrees, not a rover that spins.
-  function sliding(i) {
-    if (!solid) return body.slip[i] > 0.34 && Math.abs(body.yawRate[i]) > 0.62
-    const angle = Math.abs(body.angle[i])
-    return angle > 0.21 && angle < 0.87
   }
 
   function charge(tick) {
     for (let i = 0; i < n; i++) {
       if (state[field(i, 2)] || body.finished[i]) continue
       const speed = body.speed[i]
-      let grip = 0
-      for (let w = 0; w < per; w++) if (wheel.load[i * per + w] > 0.04) grip++
+      const grip = sim.touching(i)
       if (turbo) {
         if (!grip && speed > 2.5) give(i, TURBO.air * DT)
-        if (grip > 2 && speed > 3.4 && sliding(i)) give(i, TURBO.drift * DT)
-        const [fx, fz] = ahead(i)
+        if (grip > 2 && speed > 3.4 && sim.sliding(i)) give(i, TURBO.drift * DT)
+        const [fx, fz] = sim.ahead(i)
         for (let j = 0; j < n; j++) {
           if (j === i || speed < 4) continue
           const dx = body.x[j] - body.x[i]
@@ -232,11 +209,11 @@ export function tuned(race, track, options = {}) {
       }
       if (alive > 1) {
         state[field(last, 2)] = tick
-        if (solid) race.retire(last)
+        if (sim.solid) race.retire(last)
         body.vx[last] = body.vz[last] = 0
         // Clear the racing line: the rover that is out waits at the verge.
         const edge = track.sample(body.s[last]).width - 0.3
-        if (!solid) {
+        if (!sim.solid) {
           const at = track.sample(body.s[last], body.d[last] < 0 ? -edge : edge)
           body.x[last] = at.x
           body.z[last] = at.z
@@ -279,15 +256,6 @@ export function tuned(race, track, options = {}) {
     body.rollRate[i] = Math.max(-4, Math.min(4, body.rollRate[i]))
   }
 
-  // The turbine of the new simulation. The first moment hits hardest.
-  function blow(i, on) {
-    const jet = jets[i]
-    const lit = state[field(i, 1)] - 1
-    const more = 1 + jet.kick * Math.max(0, 1 - lit / jet.fade)
-    body.thrust[i] = on ? jet.thrust * more : 0
-    body.thrustTop[i] = jet.peak
-  }
-
   function step(list = race.inputs) {
     const tick = race.tick
     for (let i = 0; i < n; i++) {
@@ -308,21 +276,21 @@ export function tuned(race, track, options = {}) {
       if (want && can && !body.tipped[i]) {
         if (!state[burn] && i === me) say('turbo', {})
         state[burn]++
-        if (solid) blow(i, true)
+        if (sim.solid) sim.blow(i, state[burn])
         else if (state[burn] <= TURBO.lit) kick(i)
         state[tank] = Math.max(0, state[tank] - TURBO.drain * DT)
-        if (!solid && body.boost[i] < TURBO.hold) body.boost[i] = TURBO.hold
+        if (body.boost[i] < TURBO.hold) body.boost[i] = TURBO.hold
       } else {
         state[burn] = 0
-        if (solid) blow(i, false)
+        if (sim.solid) sim.blow(i, 0)
       }
-      if (solid) continue
+      if (sim.solid) continue
       kit.free[i] = free[i] * (state[burn] ? TURBO.speed : 1)
       kit.torque[i] = torque[i] * (state[burn] ? TURBO.pull : 1)
     }
     for (let i = 0; i < n; i++) down[i] = body.tipped[i]
     const result = race.step(inputs)
-    if (turbo && !solid) for (let i = 0; i < n; i++) upright(i, down[i])
+    if (turbo && !sim.solid) for (let i = 0; i < n; i++) upright(i, down[i])
     charge(race.tick)
     referee(race.tick)
     if (listen && events.length) for (const e of events.splice(0)) listen(e)
@@ -371,18 +339,17 @@ export function tuned(race, track, options = {}) {
       return state[2]
     },
     get nuts() {
-      return state[4]
+      return this.found().length
     },
     tank: i => state[field(i, 0)],
     burning: i => state[field(i, 1)] > 0,
     /** Put turbo into a tank: test drives, tutorials, benches. */
     fill: give,
     outAt: i => state[field(i, 2)] / HZ,
-    ready: k => race.tick - state[taken + k] >= CELL_BACK || state[taken + k] < 0,
+    ready: k => race.tick - state[taken + k] >= BACK[items[k].kind],
+    /** Which bottles of kefir the player took. */
     found: () =>
-      items.flatMap((item, k) =>
-        item.kind === 'nut' && state[taken + k] >= 0 ? [item.index] : [],
-      ),
+      items.flatMap(i => (i.kind === 'nut' && state[4] & (1 << i.index) ? [i.index] : [])),
     /** Hear what happened to the player on the live race. */
     hear(fn) {
       listen = fn

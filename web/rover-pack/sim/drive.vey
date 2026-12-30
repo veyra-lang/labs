@@ -105,7 +105,7 @@ fn think(c: int) {
     // ---- motor and brakes
     let six = 6.0 / real(count)
     let load = 1.0 / (axes[c].im * real(count))
-    let power = (.84 + .16 * sat(body[c].charge * 3.0)) * (body[c].boost > 0.0 ? 1.35 : 1.0) *
+    let power = (.84 + .16 * sat(body[c].charge * 3.0)) * (body[c].boost > .06 ? 1.35 : 1.0) *
         (1.0 - body[c].weak)
     let pedal = astern ? -brake * .57 : gas * (1.0 - brake)
     let free = astern ? 2.49 : kit[c].free * FREE
