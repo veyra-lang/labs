@@ -22,8 +22,9 @@ const strip = (d, at, wide, soft = 0.24) => smooth((wide / 2 - Math.abs(d - at))
 const edge = (d, w, lane, side, soft = 0.24) =>
   lane > 0 ? smooth((side * d - (w - lane)) / soft + 0.5) : 0
 /** The slowest speed that clears a hole. */
-export const needed = (hole, rise, slope) =>
-  Math.sqrt((G / 2) * hole * hole) / Math.sqrt(Math.max(0.08, rise + 0.12 + 0.8 * slope * hole))
+export const needed = (hole, rise, slope, hill = 0) =>
+  (1.05 * Math.sqrt((G / 2) * hole * hole)) /
+  Math.sqrt(Math.max(0.08, rise + 0.12 + (0.8 * slope + Math.min(0, hill)) * hole - hill * hole))
 
 const shapes = {
   kicker(e) {
@@ -44,13 +45,14 @@ const shapes = {
     }
   },
 
-  gap(e) {
+  gap(e, at) {
     const land = 2.6
     const lip = Math.max(2, e.length - e.hole - land)
     const far = lip + e.hole
     const low = 0.45 * e.height
     const slope = (1.88 * e.height) / lip
-    const least = needed(e.hole, e.height - low, slope)
+    const hill = (at.floor(e.s + lip) - at.floor(e.s + lip - 2)) / 2
+    const least = needed(e.hole, e.height - low, slope, hill)
     const wall = Math.min(0.55, e.hole * 0.2)
     const f = (q, d, w, o) => {
       const safe = edge(d, w, e.lane, e.side)

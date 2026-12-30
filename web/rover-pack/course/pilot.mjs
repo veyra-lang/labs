@@ -322,7 +322,12 @@ export function pilots(track, race, options = {}) {
         const reach = 0.5 + 0.28 * gap
         const run = Math.sqrt(speed * speed + 2 * 2.6 * Math.max(0, gap + 1))
         if (off[mode] > reach && off[1 - mode] < off[mode]) mode = 1 - mode
-        else if (mode === 1 && run < 5.6 && off[0] < reach) mode = 0
+        else if (
+          mode === 1 &&
+          off[0] < reach &&
+          Math.min(run, kit.free[i] * 1.4) < l.air[0].least + 0.3
+        )
+          mode = 0
         break
       }
     const w = ways[mode]
