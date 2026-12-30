@@ -1,3 +1,4 @@
+import { passport } from '../passport.mjs'
 import { clamp, download } from '../paint.mjs'
 import { leg, voyageKey, writeVoyage, readVoyage } from './voyage-log.mjs'
 
@@ -451,6 +452,7 @@ export function windRoads(app, view, change, backToTitle) {
         ],
       ])
     } else if (n === PORT) {
+      if (!watching) passport.report('islands', 'won', { mode: 'road' })
       paper(() => [
         label(),
         'Pollen delivered',

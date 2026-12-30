@@ -740,6 +740,8 @@ export default function make(app) {
     draw,
     update,
     reset,
+    result: () =>
+      auto ? null : get('phase') === 2 ? ['won'] : get('phase') === -1 ? ['lost'] : null,
     press: down,
     release: up,
     key(k) {

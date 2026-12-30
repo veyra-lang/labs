@@ -335,6 +335,7 @@ export default function make(app) {
     },
   }
 
+  player.result = () => (get('complete') ? ['won'] : null)
   return campaign(
     app,
     player,

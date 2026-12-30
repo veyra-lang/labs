@@ -713,6 +713,7 @@ export default function make(app) {
     draw,
     press,
     move,
+    result: () => (get('rescued') ? ['won'] : e.ended() ? ['lost'] : null),
     release(p) {
       drag = 0
       move(p)

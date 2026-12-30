@@ -1,5 +1,7 @@
 // The menu owns navigation and local medals. Every objective, win and
 // timeout is decided by the game. Existing save and recording keys stay put.
+import { passport } from './passport.mjs'
+import { tones } from './tones.mjs'
 const storageKey = id => 'veyra.fable.' + id + '.1'
 export function restoreProgress(id, store) {
   const fresh = () => ({ version: 1, next: 1, stars: Array(50).fill(0) })
@@ -374,6 +376,12 @@ export function campaign(app, scene, book) {
       if (active === 50 && cleared() < 50) receipt.next = receipt.stars.indexOf(0) + 1
       save()
     }
+    passport.report(meta.id, score > 0 ? 'won' : 'lost', {
+      mode: 'campaign',
+      level: active,
+      stars: Math.max(0, score),
+    })
+    tones.play(score > 0 ? 'win' : 'lose')
     browsing = false
     populate()
     open()
@@ -437,6 +445,8 @@ export function campaign(app, scene, book) {
   }
   return {
     ...scene,
+    // A campaign level is reported above, with its stars.
+    result: () => (active ? null : scene.result?.()),
     reset(...args) {
       if (active) move(active)
       else scene.reset?.(...args)

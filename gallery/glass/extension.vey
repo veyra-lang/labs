@@ -1097,3 +1097,335 @@ pub fn openFolio(n: int) -> bool {
     chime()
     return true
 }
+
+// The night office. A seed builds one static window with the optics of the
+// first seven rooms. Every colour is carved backwards from its pane, so a
+// solution exists before any mirror is turned. The best possible number of
+// turns comes from trying every setting of every mirror, not from an estimate.
+rng office = xorshift32(1)
+
+buffer ground: int[49]
+buffer lever: int[14]
+state levers = 0
+state officeRank = 0
+state officeTries = 0
+state officeLit = 0
+buffer officeBest: bool[49]
+
+fn chance(n: int) -> int = (office.next() >>> 1) % n
+
+fn beside(k: int, d: int) -> int {
+    let x = k % 7 + (d == 0 ? 1 : d == 2 ? -1 : 0)
+    let y = k / 7 + (d == 1 ? 1 : d == 3 ? -1 : 0)
+    if x < 0 || x >= 7 || y < 0 || y >= 7 {
+        return -1
+    }
+    return y * 7 + x
+}
+
+// Walk one to four squares over open floor. The last one must be untouched.
+fn stride(from: int, d: int) -> int {
+    var room = 0
+    var k = from
+    repeat 6 {
+        k = beside(k, d)
+        if k < 0 || ground[k] == 2 {
+            break
+        }
+        room += 1
+    }
+    if room == 0 {
+        return -1
+    }
+    repeat 6 {
+        var steps = 1 + chance(min(room, 4))
+        k = from
+        repeat 4 {
+            if steps > 0 {
+                k = beside(k, d)
+                steps -= 1
+            }
+        }
+        if ground[k] == 0 {
+            return k
+        }
+    }
+    return -1
+}
+
+fn tread(from: int, to: int, d: int) {
+    var k = from
+    repeat 6 {
+        k = beside(k, d)
+        if k == to || k < 0 {
+            break
+        }
+        ground[k] = 1
+    }
+    ground[to] = 2
+}
+
+fn mirror(k: int, way: int, split: bool) {
+    tile[k].kind = split ? 2 : 1
+    tile[k].way = way
+    tile[k].goal = way
+    lever[levers] = k
+    levers += 1
+}
+
+// Leave a pane in one direction, turn at each mirror and end at a lamp. The
+// lamp faces back along the last leg.
+fn carve(from: int, start: int, bends: int, hue: int) -> bool {
+    var k = from
+    var d = start
+    for i in 0..bends {
+        let stop = stride(k, d)
+        if stop < 0 || levers >= 12 {
+            return false
+        }
+        tread(k, stop, d)
+        let way = chance(2)
+        mirror(stop, way, false)
+        k = stop
+        d ^= way == 1 ? 3 : 1
+    }
+    let lamp = stride(k, d)
+    if lamp < 0 {
+        return false
+    }
+    tread(k, lamp, d)
+    tile[lamp].kind = 3
+    tile[lamp].way = d ^ 2
+    tile[lamp].target = hue
+    return true
+}
+
+fn seat(c: int) -> int {
+    repeat 30 {
+        let k = chance(49)
+        if ground[k] == 0 {
+            ground[k] = 2
+            tile[k].kind = 4
+            tile[k].target = c
+            required += 1
+            return k
+        }
+    }
+    return -1
+}
+
+fn wing(c: int, bends: int) -> bool {
+    let k = seat(c)
+    if k < 0 {
+        return false
+    }
+    var d = chance(4)
+    for bit in 0..3 {
+        if (c >> bit & 1) != 0 {
+            if !carve(k, d, bends, 1 << bit) {
+                return false
+            }
+            d = (d + 1 + chance(2)) % 4
+            if beside(k, d) < 0 || ground[beside(k, d)] == 2 {
+                d = (d + 1) % 4
+            }
+        }
+    }
+    return true
+}
+
+// Put a striped mirror on a leg that already carries light. Its copy walks
+// to one more pane of the same colour.
+fn forkBeam() -> bool {
+    cast()
+    repeat 40 {
+        let edge = chance(196)
+        let k = edge >> 2
+        let c = light[edge]
+        if c != 1 && c != 2 && c != 4 || tile[k].kind != 0 || ground[k] != 1 {
+            continue
+        }
+        if tile[k].received != c {
+            continue
+        }
+        let way = chance(2)
+        let d = (edge & 3) ^ (way == 1 ? 3 : 1)
+        let stop = stride(k, d)
+        if stop < 0 {
+            continue
+        }
+        mirror(k, way, true)
+        ground[k] = 2
+        tread(k, stop, d)
+        tile[stop].kind = 4
+        tile[stop].target = c
+        required += 1
+        return true
+    }
+    return false
+}
+
+fn clearOffice() {
+    required = 0
+    levers = 0
+    moves = 0
+    retained = 0
+    help = 0
+    each p in tile {
+        p.kind = 0
+        p.way = 0
+        p.target = 0
+        p.received = 0
+        p.goal = 0
+        p.delay = 0
+        ground[p.index] = 0
+    }
+}
+
+fn plan(rank: int) -> bool {
+    clearOffice()
+    let primary = 1 << chance(3)
+    let second = primary == 4 ? 1 : primary * 2
+    if rank <= 1 {
+        return wing(primary, 2)
+    }
+    if rank == 2 {
+        return wing(primary, 2) && wing(second, 1)
+    }
+    if rank == 3 {
+        return wing(primary | second, 1) && wing(7 & ~(primary | second), 1)
+    }
+    if rank == 4 {
+        return wing(primary | second, 2) && wing(primary, 1)
+    }
+    if rank == 5 {
+        return wing(primary | second, 2) && forkBeam() && wing(second, 1)
+    }
+    if rank == 6 {
+        return wing(7, 1 + chance(2)) && forkBeam()
+    }
+    return wing(7, 2) && forkBeam() && forkBeam() && wing(primary, 1)
+}
+
+fn wire(bits: int) {
+    for i in 0..levers {
+        tile[lever[i]].way = bits >> i & 1
+    }
+    cast()
+}
+
+fn setting() -> int {
+    var bits = 0
+    for i in 0..levers {
+        bits |= tile[lever[i]].way << i
+    }
+    return bits
+}
+
+fn ones(n: int) -> int {
+    var left = n
+    var total = 0
+    repeat 14 {
+        total += left & 1
+        left >>= 1
+    }
+    return total
+}
+
+// The exact minimum over all settings, from the mirrors as they stand.
+pub fn officeSolve() -> int {
+    let at = setting()
+    var best = 99
+    var goal = at
+    for bits in 0..(1 << levers) {
+        let turns = ones(bits ^ at)
+        if turns < best {
+            wire(bits)
+            if locked == required {
+                best = turns
+                goal = bits
+            }
+        }
+    }
+    for i in 0..levers {
+        tile[lever[i]].goal = goal >> i & 1
+    }
+    wire(at)
+    complete = false
+    cleared = 0
+    mastered = 0
+    return best
+}
+
+pub fn openOffice(seed: int, rank: int) -> int {
+    office.seed(max(1, seed))
+    officeRank = clamp(rank, 1, 7)
+    let least = 1 + (officeRank + 1) / 2
+    folio = 0
+    strike = 0
+    voices = 0
+    branched = false
+    timed = false
+    firing = false
+    examining = false
+    stage = 0
+    officeTries = 0
+    repeat 600 {
+        officeTries += 1
+        if !plan(officeRank) {
+            continue
+        }
+        // A spare mirror or two stand on floor that no beam needs.
+        repeat max(0, officeRank - 2) / 2 {
+            let k = chance(49)
+            if ground[k] == 0 && levers < 12 {
+                ground[k] = 2
+                mirror(k, chance(2), false)
+            }
+        }
+        cast()
+        if locked != required {
+            continue
+        }
+        for i in 0..levers {
+            if chance(100) < 72 {
+                tile[lever[i]].way ^= 1
+            }
+        }
+        cast()
+        // No pane may begin with light that already suits it.
+        if locked != 0 {
+            continue
+        }
+        let best = officeSolve()
+        if best < least || best > least + 4 {
+            continue
+        }
+        perfect = best
+        cursor = lever[0]
+        moves = 0
+        retained = 0
+        help = 0
+        return best
+    }
+    return 0
+}
+
+test "every night office has an exact shortest solution" {
+    for rank in 1..8 {
+        for k in 1..9 {
+            let best = openOffice(k * 9176 + rank, rank)
+            assert best > 0 && best == perfect && !complete
+            var turns = 0
+            repeat 14 {
+                let i = hint()
+                if i >= 0 {
+                    assert turnTile(i)
+                    turns += 1
+                }
+            }
+            assert turns == best
+            assert complete
+        }
+    }
+}

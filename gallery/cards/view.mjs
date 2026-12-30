@@ -638,6 +638,7 @@ export default async function cards(app) {
   const player = {
     draw,
     reset,
+    result: () => (get('outcome') === 2 ? ['won'] : get('outcome') < 0 ? ['lost'] : null),
 
     move(p) {
       hover = cards.findIndex(b => within(p, b.x, b.y, b.w, b.h))

@@ -1,4 +1,5 @@
 import { orchardScene } from './orchard-scene.mjs'
+import { passport } from '../passport.mjs'
 import { seedBook } from './atlas.mjs'
 import {
   plantLabel,
@@ -442,6 +443,10 @@ export function cloudOrchard(app, view, key, onClose, campaign = false) {
         phase === 5 ? get('orchardYield') + ' flowers' : get('groveYield') + ' / 5 flowers',
       )
       set($('gardenGold'), seconds(get(phase === 5 ? 'orchardTicks' : 'groveTicks')))
+    }
+    if (!watch) {
+      passport.report('islands', 'won', { mode: 'garden' })
+      if (get('rareSeed')) passport.report('islands', 'feat', { id: 'sunseed' })
     }
     if (phase === 4) {
       const more =

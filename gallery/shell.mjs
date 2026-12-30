@@ -2,6 +2,10 @@ import { listing } from './source.mjs'
 import { instantiate } from '../src/index.mjs'
 import { icon } from '../game/icons.mjs'
 import { download } from './paint.mjs'
+import { mountPassport } from './passport-view.mjs'
+import { games } from './passport-book.mjs'
+import { passport } from './passport.mjs'
+import { tones } from './tones.mjs'
 
 const $ = id => document.getElementById(id)
 const search = new URLSearchParams(location.search)
@@ -48,6 +52,7 @@ export async function boot({ meta, source, bytes, create, proof }) {
     last = 0,
     now = 0,
     activity = 0,
+    ended = false,
     scene
   const app = {
     $,
@@ -195,6 +200,13 @@ export async function boot({ meta, source, bytes, create, proof }) {
     now += dt
     app.time = now
     scene.update?.(dt)
+    // A scene names the end of its run once. The passport hears it here.
+    const end = scene.result?.() || null
+    if (end && !ended && !fixed) {
+      tones.play(end[0] === 'won' ? 'win' : 'lose')
+      passport.report(meta.id, end[0], end[1])
+    }
+    ended = !!end
     paint(dt)
   }
   function paint(dt) {
@@ -253,6 +265,19 @@ export async function boot({ meta, source, bytes, create, proof }) {
     (proof ?? [])
       .map(([title, body]) => '<h3>' + escape(title) + '</h3><p>' + escape(body) + '</p>')
       .join('')
+  if (Object.hasOwn(games, meta.id) && !fixed)
+    app.passport = mountPassport({
+      host: document.querySelector('header nav'),
+      before: $('restart'),
+      game: meta.id,
+      // Time stops while the passport is open.
+      onhold: on => {
+        if (on) {
+          before = mode
+          setMode('drawer')
+        } else setMode(before)
+      },
+    })
   resize()
   scene = await create(app)
   if (!scene.reset) $('restart').hidden = true

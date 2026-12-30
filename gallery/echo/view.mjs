@@ -928,6 +928,7 @@ export default function make(app) {
     },
   }
 
+  player.result = () => (read('won') ? ['won'] : read('failed') ? ['lost'] : null)
   return campaign(
     app,
     player,

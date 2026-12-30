@@ -576,6 +576,10 @@ export default function make(app) {
     update,
     resize,
     reset,
+    result() {
+      const phase = get('phase')
+      return phase === 2 ? ['won', { mode: 'shift' }] : phase === -1 ? ['lost'] : null
+    },
     pause(on) {
       app.bar.inert = on
       extra.inert = on

@@ -807,6 +807,7 @@ export default async function make(app) {
     draw,
     update,
     reset,
+    result: () => (get('won') && !motion ? ['won'] : get('failed') ? ['lost'] : null),
     key,
     pause,
     resize() {

@@ -1,5 +1,6 @@
 // One storage key per game. Saved campaign drafts never touch the classic
 // game's save, uploaded file, ticket ledger or personal move history.
+import { passport } from './passport.mjs'
 const size = 50
 const page = 10
 const valid = n => Number.isInteger(n) && n >= 1 && n <= size
@@ -19,6 +20,11 @@ function read(id) {
       saved.last > saved.done + 1
     )
       return null
+    // Stars came later. An older save has none and stays valid.
+    saved.stars =
+      typeof saved.stars === 'string' && /^[0-3]{50}$/.test(saved.stars)
+        ? saved.stars
+        : '0'.repeat(size)
     return saved
   } catch {
     return null
@@ -53,7 +59,8 @@ export function enterCampaign(app) {
 export function campaignBook(app, { chapters, titles, noun, stamps = 'completed', open }) {
   if (chapters.length !== size / page || titles.length !== size) throw Error('Incomplete campaign')
   const id = app.meta.id
-  let data = read(id) ?? { v: 1, done: 0, last: 1, draft: null }
+  let data = read(id) ?? { v: 1, done: 0, last: 1, draft: null, stars: '0'.repeat(size) }
+  const starred = () => [...data.stars].reduce((sum, n) => sum + Number(n), 0)
   const requested = Number(new URLSearchParams(location.search).get('level'))
   let current = valid(requested) ? requested : data.last
   let section = Math.floor((current - 1) / page)
@@ -73,8 +80,11 @@ export function campaignBook(app, { chapters, titles, noun, stamps = 'completed'
   function save(draft) {
     if (isolated) return
     const last = read(id)
-    if (last) data.done = Math.max(data.done, last.done)
-    data = { v: 1, done: data.done, last: current, draft }
+    if (last) {
+      data.done = Math.max(data.done, last.done)
+      data.stars = [...data.stars].map((n, i) => (n > last.stars[i] ? n : last.stars[i])).join('')
+    }
+    data = { v: 1, done: data.done, last: current, draft, stars: data.stars }
     try {
       localStorage.setItem(key(id), JSON.stringify(data))
       safe = true
@@ -101,15 +111,22 @@ export function campaignBook(app, { chapters, titles, noun, stamps = 'completed'
     if (!isolated) save(draft)
     return true
   }
-  function finish() {
+  // One star is a clear. A game that measures its result passes two or three.
+  function finish(stars = 1) {
     if (!isolated) {
       data.done = Math.max(data.done, current)
+      const old = Number(data.stars[current - 1])
+      data.stars =
+        data.stars.slice(0, current - 1) + Math.max(old, stars) + data.stars.slice(current)
       save(null)
     }
+    passport.report(id, 'won', { mode: 'campaign', level: current, stars })
     return !isolated
   }
   function populate() {
-    $('atlasCount').textContent = data.done + ' / ' + size + ' ' + stamps
+    const earned = starred()
+    $('atlasCount').textContent =
+      data.done + ' / ' + size + ' ' + stamps + (earned ? ' · ' + earned + ' ★' : '')
     $('atlasTitle').textContent = chapters[section]
     $('atlasRegions').replaceChildren()
     $('atlasLevels').replaceChildren()
@@ -134,7 +151,15 @@ export function campaignBook(app, { chapters, titles, noun, stamps = 'completed'
         tag = document.createElement('small')
       no.textContent = String(i).padStart(2, '0')
       label.textContent = titles[i - 1]
-      tag.textContent = i <= data.done ? '✓' : i === data.done + 1 ? 'Play' : 'Practice'
+      const stars = Number(data.stars[i - 1])
+      tag.textContent =
+        i <= data.done
+          ? stars
+            ? '★'.repeat(stars) + '☆'.repeat(3 - stars)
+            : '✓'
+          : i === data.done + 1
+            ? 'Play'
+            : 'Practice'
       card.id = 'level' + i
       card.dataset.rank = i <= data.done ? 'done' : i === data.done + 1 ? 'next' : 'visit'
       if (current === i) card.setAttribute('aria-current', 'step')
@@ -163,6 +188,9 @@ export function campaignBook(app, { chapters, titles, noun, stamps = 'completed'
     },
     get done() {
       return data.done
+    },
+    get stars() {
+      return Number(data.stars[current - 1])
     },
     get saved() {
       return safe

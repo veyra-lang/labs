@@ -131,6 +131,7 @@ async function main() {
     return options({ ...o, map, seed: random() })
   }
   function setPhase(name) {
+    globalThis.veyraPassport?.show(name !== 'play' && name !== 'loading')
     c.phase = name
     document.body.dataset.phase = name
   }
@@ -272,6 +273,12 @@ async function main() {
         }
       }
     } else e.settle(c.me)
+    const order = c.session
+    if (!order?.watch)
+      globalThis.veyraPassport?.report(
+        (order ? s.result === 0 : e.won(c.me)) ? 'won' : 'lost',
+        order ? { mode: 'order', level: order.card.id, stars: e.orderStars() } : { mode: 'match' },
+      )
     write()
     setPhase('result')
     showPanel('result')

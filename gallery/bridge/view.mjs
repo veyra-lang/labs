@@ -668,6 +668,7 @@ export default function make(app) {
     move,
     press,
     update: frame,
+    result: () => (get('status') === 3 ? ['won'] : get('status') === 2 ? ['lost'] : null),
     draw(time) {
       // A paused inspection does not need a full-rate scenic redraw.
       if (!dirty && !state.rolling && time - lastPaint < 1 / 24) return

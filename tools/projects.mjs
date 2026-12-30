@@ -213,6 +213,7 @@ async function project(meta) {
       for (const path of [
         'game/index.html',
         'game/ui.css',
+        'gallery/passport.css',
         'game/main.mjs',
         'game/work.mjs',
         'bench/kernels.rs',
@@ -234,6 +235,7 @@ async function project(meta) {
         'tools/gallery-entry.mjs',
         'gallery/shell.mjs',
         'gallery/shell.css',
+        'gallery/passport.css',
         'gallery/shell.html',
         dir + '/view.mjs',
       ])

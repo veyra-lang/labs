@@ -74,7 +74,10 @@ export async function buildGame() {
   const html = withBrand(text('game/index.html'))
     .replace(
       '/*STYLE*/',
-      () => text('game/ui.css').replace('/*FONT*/', fonts) + text('web/site/term-help.css'),
+      () =>
+        text('game/ui.css').replace('/*FONT*/', fonts) +
+        text('web/site/term-help.css') +
+        text('gallery/passport.css'),
     )
     .replace('/*CODE*/', () => inline(js))
     .replace(

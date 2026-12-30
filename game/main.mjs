@@ -5,6 +5,8 @@ import { wingRoom } from './wing-room.mjs'
 import { world } from './world.mjs'
 import { laboratory, saveFile } from './lab.mjs'
 import { drawIcons, icon } from './icons.mjs'
+import { mountPassport } from '../gallery/passport-view.mjs'
+import { passport } from '../gallery/passport.mjs'
 import { supportsSIMD, version } from '../src/index.mjs'
 import flight from './flight.vey'
 import bridge from './bridge.vey'
@@ -45,6 +47,7 @@ function label(id, text) {
   control.setAttribute('aria-label', name)
   control.title = text
 }
+if (!fixed) mountPassport({ host: $('passHost'), game: 'play', base: '../', modes: false })
 function labelControls() {
   label('code', 'Veyra lab · C')
   label('ai', 'Train a neural pilot · N')
@@ -264,6 +267,13 @@ function launch() {
       wasRecord = true
       store.set('record', highScore)
     }
+    if (finish && !replay && !assisted && !neural && !teacher && !partner)
+      passport.report('play', win ? 'won' : 'lost', {
+        mode: sim.post ? 'mail' : 'race',
+        ...(sim.post
+          ? { level: sim.post.id, stars: win ? sim.f.postRank(sim.postRestarts) : 0 }
+          : { score: s.score }),
+      })
     const parts = [number(s.score) + ' ' + 'pts', s.hits + ' / 24 ' + 'gates', clock(s.clock)]
     $('summary').replaceChildren()
     const item = document.createElement('b')

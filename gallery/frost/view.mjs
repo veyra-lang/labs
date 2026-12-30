@@ -847,6 +847,7 @@ export default function make(app) {
     update,
     press,
     reset,
+    result: () => (get('phase') === 2 ? ['won'] : get('phase') === -1 ? ['lost'] : null),
     resize() {
       bg = null
     },

@@ -11,6 +11,8 @@ import {
   title,
   saveCanvas,
 } from '../paint.mjs'
+import { Air } from './light.mjs'
+import { tones } from '../tones.mjs'
 const chapters = [
   'The lamp walk',
   'Joining colours',
@@ -149,7 +151,7 @@ function seal(total, current) {
   mono(g, 'OF 50', 0, 48, 25, '#f5dbad', 'center')
   return g.canvas
 }
-export function cantor(app, { backdrop, boardArt, colors, labels }) {
+export function cantor(app, { backdrop, boardArt, chapel, plate, colors, labels }) {
   const { e, a, get, g, $, extra, bar } = app
   document.body.classList.add('cantor')
   extra.innerHTML = `<div id="mirrorGrid" role="group" aria-label="Mirrors and dials"></div>
@@ -183,9 +185,12 @@ export function cantor(app, { backdrop, boardArt, colors, labels }) {
     turnIndex = -1,
     highlight = 0,
     bg = null,
+    asked = false,
     x = 0,
     y = 0,
     s = 1
+  const air = new Air(),
+    bloom = new Float32Array(49)
   const stamp = () => book.save(steps.slice())
   function open(n, saved) {
     e.openFolio(n)
@@ -195,6 +200,8 @@ export function cantor(app, { backdrop, boardArt, colors, labels }) {
     focus = false
     highlight = 0
     turnIndex = -1
+    asked = false
+    bloom.fill(0)
     if (
       Array.isArray(saved) &&
       saved.length <= 1024 &&
@@ -225,6 +232,7 @@ export function cantor(app, { backdrop, boardArt, colors, labels }) {
     turnTime = app.time
     turnIndex = k
     highlight = 0
+    tones.play('turn')
     steps.push(k)
     if (steps.length > 1024) {
       // Full revolutions cancel. Keep an equivalent position for the draft.
@@ -241,8 +249,12 @@ export function cantor(app, { backdrop, boardArt, colors, labels }) {
   }
   function commit() {
     if (get('complete')) {
-      book.finish()
+      // Three stars for par, two for a clean solve and one after a hint.
+      const over = get('moves') - get('perfect')
+      book.finish(asked ? 1 : over <= 0 ? 3 : 2)
       showSeal()
+      air.flash = 1
+      tones.play('win')
     }
     sync()
   }
@@ -359,6 +371,7 @@ export function cantor(app, { backdrop, boardArt, colors, labels }) {
   }
   $('clue').onclick = () => {
     if (e.clue() < 0) return
+    asked = true
     highlight = 3
     focus = true
     sync()
@@ -383,20 +396,24 @@ export function cantor(app, { backdrop, boardArt, colors, labels }) {
     let beat = Math.floor(get('beat'))
     e.advanceLight(dt * speeds[speed])
     if (!get('firing')) commit()
-    else if (Math.floor(get('beat')) !== beat)
+    else if (Math.floor(get('beat')) !== beat) {
+      for (let j = 0; j < get('voices'); j++)
+        if (a['voice.time'][j] === beat + 1) tones.chain(a['voice.hue'][j] + 2)
+      tones.note(180, { type: 'triangle', dur: 0.06, gain: 0.08 })
       $('arrivalTitle').textContent = 'Beat ' + Math.floor(get('beat')) + ' / ' + get('latest')
+    }
   }
-  function draw(t) {
+  function draw(t, dt) {
     if (!bg) {
       const phone = app.px < 610 && app.py > app.px * 0.81
       const { px, py, scale } = app
-      const size = phone ? Math.min(px - 29, py - 171) : Math.min(py - 37, px * 0.523)
+      const size = phone ? Math.min(px - 29, py - 171) : Math.min(py - 50, px * 0.51)
       const left = (px - size) * 0.5,
         top = (py - size) * 0.5 - (phone ? 8 : 0)
       s = size / (scale * 7)
       x = left / scale
       y = top / scale
-      bg = backdrop(app, x, y, s, panes[Math.floor((book.current - 1) / 10)].slice(0, 3))
+      bg = backdrop(app, x, y, s, panes[Math.floor((book.current - 1) / 10)])
       const grid = $('mirrorGrid')
       Object.assign(grid.style, {
         top: top + 'px',
@@ -409,14 +426,19 @@ export function cantor(app, { backdrop, boardArt, colors, labels }) {
         leftSide = $('songbook')
       for (const side of [right, leftSide]) {
         side.classList.toggle('stacked', phone)
-        side.style.width = (phone ? px - 12 : left - 26) + 'px'
+        side.style.width = (phone ? px - 12 : left - Math.min(86, left * 0.24)) + 'px'
         side.style.left = (phone ? px / 2 : side === right ? px - left / 2 : left / 2) + 'px'
         side.style.top =
           (phone ? (side === right ? py - (py - top - size) * 0.5 : top * 0.5) : py / 2) + 'px'
       }
     }
-    g.drawImage(bg, 0, 0, app.w, app.h)
-    boardArt(app, { s, x, y, t, turnIndex, turnTime, selected, focus, highlight })
+    air.step(dt, get('complete') ? 1 : get('ready') ? 0.5 : 0.1)
+    chapel(app, bg, air, t)
+    if (x > 120)
+      for (const cx of [x / 2, app.w - x / 2]) plate(g, cx, app.h / 2, x * 0.53, app.h * 0.4)
+    else plate(g, app.w / 2, y * 0.5, app.w * 0.72, y * 0.42)
+    boardArt(app, { s, x, y, t, turnIndex, turnTime, selected, focus, highlight, bloom, dt })
+    air.front(app, t)
     $('timeGuide').style.setProperty(
       '--play',
       get('beat') / Math.max(1, get('latest'), get('strike')),

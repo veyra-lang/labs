@@ -1,4 +1,5 @@
 import { atlas, districtNames, duties, instructions } from './atlas.mjs'
+import { passport } from '../passport.mjs'
 const short = ['', 'Ring', 'Slow', 'Boost', 'Gold', 'Dodge']
 const marks = ['·', '◆', 'Ⅱ', '»', '★', '×']
 export const symbols = ['', '1', '2', '3', '↑', '↓', '=']
@@ -171,6 +172,12 @@ export function landing(vm, book, card, watch, button, modal) {
   const { best, receipt } = watch
     ? { receipt: book.wins[card.id - 1], best: false }
     : book.complete()
+  if (!watch)
+    passport.report('islands', 'won', {
+      mode: 'atlas',
+      level: card.id,
+      stars: receipt.full ? 3 : receipt.flowers > card.quota ? 2 : 1,
+    })
   const note =
     receipt.flowers +
     ' / ' +

@@ -1134,5 +1134,18 @@ export default function make(app) {
   }
   reset()
   resize()
-  return { update: tick, draw: () => art.paint(view), reset, resize, pause, key }
+  return {
+    update: tick,
+    draw: () => art.paint(view),
+    reset,
+    resize,
+    pause,
+    key,
+    // Only a game against the computer counts.
+    result() {
+      if (!get('result') || lesson || study || mode === 0) return null
+      const seat = mode === 1 ? 1 : -1
+      return victory() && get('side') !== seat ? ['won', { mode: 'game' }] : ['lost']
+    },
+  }
 }

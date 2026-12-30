@@ -1,5 +1,5 @@
 import { build } from 'esbuild'
-import { readFileSync as read, writeFileSync as write, mkdirSync } from 'node:fs'
+import { existsSync, readFileSync as read, writeFileSync as write, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { writeArcadeProject } from './project.mjs'
@@ -93,8 +93,13 @@ export async function buildArcade(
     .replace('/*APP*/', () => inline(bundle.outputFiles[0].text))
     .replace('/*LICENSES*/', () => inline(credits))
   const html = protect(page)
+  // The site adds the player passport. The downloaded project has no other games.
+  const extra = resolve(root, 'tools/passport-script.mjs')
+  const site = existsSync(extra)
+    ? protect(await (await import(pathToFileURL(extra).href)).withPassport(page, 'arcade'))
+    : html
   mkdirSync(join(out, 'arcade'), { recursive: true })
-  write(join(out, 'arcade/index.html'), html)
+  write(join(out, 'arcade/index.html'), site)
   if (!inspect && entry === 'app.mjs') writeArcadeProject(root, out, html, files)
   console.log(
     'Fizz Riot · ' + Buffer.byteLength(html) + ' bytes · ' + program.length + ' bytes of Veyra',

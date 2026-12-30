@@ -562,6 +562,7 @@ export default async function runes(app) {
     $('memory').setAttribute('aria-pressed', String(memory))
     $('memory').classList.toggle('active', memory)
   }
+  player.result = () => (get('result') > 0 ? ['won'] : get('result') < 0 ? ['lost'] : null)
   return campaign(
     app,
     player,

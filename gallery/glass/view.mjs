@@ -1,6 +1,12 @@
 import { enterCampaign } from '../campaign-map.mjs'
 import { cantor } from './cantor.mjs'
 import { fresco } from './fresco.mjs'
+import { nightOffice } from './vespers.mjs'
+import { Air, nave, shine } from './light.mjs'
+import { runMode } from '../run.mjs'
+import { Sparks } from '../juice.mjs'
+import { tones } from '../tones.mjs'
+import { passport } from '../passport.mjs'
 import {
   circle,
   gradient,
@@ -53,43 +59,18 @@ const polygon = (x, y, r, n, angle = 0) =>
     x + r * Math.cos((i * tau) / n + angle),
     y + r * Math.sin((i * tau) / n + angle),
   ])
+// The walls and windows stand behind a floor that is drawn on its own layer,
+// so the shafts of light pass over the stone and under the brass.
 function backdrop(app, x, y, s, palette) {
   const px = app.c.width / app.w
   const p = surface(app.c.width, app.c.height)
   p.scale(px, px)
-  const { w, h } = app
   const rand = rng(501)
-  rect(p, 0, 0, w, h, gradient(p, 0, 0, 0, h, ...(palette ?? ['#10132e', '#202749', '#0a1021'])))
-  const unit = Math.max(36, h / 13)
-  for (let i = -1; i < w / unit; i++)
-    for (let j = -1; j < h / unit; j++) {
-      const a = unit * (i + 0.5 * (j % 2)),
-        b = unit * j
-      for (let k = 0; k < 4; k++) {
-        const pt = polygon(a, b, unit * 0.7, 4, tau / 8)
-        shape(
-          p,
-          [[a, b], pt[k], pt[(k + 1) % 4]],
-          ['#6a324427', '#28347a46', '#29749929', '#371d564b'][Math.floor(rand() * 4)],
-          '#10142655',
-          2,
-        )
-      }
-    }
-  glow(p, w / 2, h / 2, h * 0.85, '#475dbb55')
-  for (const z of [-1, 1]) {
-    const cx = w / 2 + z * s * 6.83
-    rose(p, cx, h * 0.5, h * 0.616, 18, '#d7ad6542')
-    rose(p, cx, h * 0.5, h * 0.486, 12, '#ffc47144')
-  }
-  for (let i = 0; i < 620; i++) circle(p, rand() * w, rand() * h, rand() * 1.1, '#ecd89551')
-  if (!app.phone) {
-    for (const z of [-1, 1]) {
-      const cx = w / 2 + z * (w / 2 - x / 2)
-      glow(p, cx, h / 2, h * 0.46, '#10152cfc')
-    }
-  }
   const b = 7 * s
+  p.shadowColor = '#02040dcc'
+  p.shadowBlur = 34 * px
+  rect(p, x - 19, y - 19, b + 38, b + 38, '#100f20')
+  p.shadowBlur = 0
   for (const j of [16, 9, 3])
     rect(p, x - j, y - j, b + 2 * j, b + 2 * j, j === 3 ? '#1e2c47' : '#100f20', j, null)
   for (const j of [19, 16, 6])
@@ -104,30 +85,24 @@ function backdrop(app, x, y, s, palette) {
       j === 16 ? gold : '#a4875c',
       j === 16 ? 2 : 1,
     )
+  const warm = palette?.[1] ?? '#354f86',
+    deep = palette?.[2] ?? '#1a2347'
   for (let i = 0; i < 49; i++) {
     const u = x + (i % 7) * s,
       v = y + Math.floor(i / 7) * s
-    rect(
-      p,
-      u + 1,
-      v + 1,
-      s - 2,
-      s - 2,
-      gradient(
-        p,
-        u,
-        v,
-        u + s,
-        v + s,
-        rand() < 0.5 ? (palette?.[1] ?? '#283c60') : '#273254',
-        palette?.[2] ?? '#131a32',
-      ),
-      5,
-      '#8e98b83b',
-    )
-    const tile = polygon(u + s / 2, v + s / 2, s * 0.47, 4)
-    shape(p, tile, null, '#8e9aca24')
-    circle(p, u + s / 2, v + s / 2, s * 0.062, '#9babc038')
+    const even = (i + Math.floor(i / 7)) % 2
+    rect(p, u + 1, v + 1, s - 2, s - 2, gradient(p, u, v, u + s, v + s, warm, deep), 5)
+    rect(p, u + 1, v + 1, s - 2, s - 2, even ? '#ffffff0f' : '#00000024', 5)
+    for (let j = 0; j < 9; j++)
+      circle(p, u + rand() * s, v + rand() * s, rand() * s * 0.05, '#ffffff0a')
+    const cx = u + s / 2,
+      cy = v + s / 2
+    shape(p, polygon(cx, cy, s * 0.47, 4), even ? '#ffffff0d' : null, '#ffe6b429', 1.2)
+    shape(p, polygon(cx, cy, s * 0.3, 8, tau / 16), null, '#ffe6b41c', 1)
+    circle(p, cx, cy, s * 0.055, '#ffe6b440')
+    rect(p, u + 2, v + 2, s - 4, 1.4, '#ffffff2e')
+    rect(p, u + 2, v + 2, 1.4, s - 4, '#ffffff1c')
+    rect(p, u + 2, v + s - 3.4, s - 4, 1.6, '#00000052')
   }
   for (let i = 0; i < 2; i++)
     for (let j = 0; j < 2; j++) {
@@ -136,11 +111,32 @@ function backdrop(app, x, y, s, palette) {
       shape(p, polygon(u, v, 16, 4), slate, gold, 2)
       circle(p, u, v, 3.8, gold)
     }
-  return p.canvas
+  return { floor: p.canvas, art: nave(app, { x, y, s, palette }) }
+}
+// Everything behind the pieces. A window that fills with colour lights the room.
+function chapel(app, bg, air, t) {
+  air.back(app, bg.art, t)
+  app.g.drawImage(bg.floor, 0, 0, app.w, app.h)
+}
+// A quiet plate keeps the words readable in front of coloured glass.
+function plate(g, cx, cy, w, h) {
+  const grad = g.createRadialGradient(cx, cy, 0, cx, cy, 1)
+  grad.addColorStop(0, '#0a0f24e8')
+  grad.addColorStop(0.62, '#0a0f24bd')
+  grad.addColorStop(1, '#0a0f2400')
+  g.save()
+  g.translate(cx, cy)
+  g.scale(w, h)
+  g.translate(-cx, -cy)
+  g.fillStyle = grad
+  g.fillRect(cx - 1, cy - 1, 2, 2)
+  g.restore()
 }
 export default function make(app) {
   document.body.classList.add('glass')
-  if (enterCampaign(app)) return cantor(app, { backdrop, boardArt, colors, labels, rose, gold })
+  const kit = { backdrop, boardArt, chapel, plate, colors, labels, rose, gold }
+  if (runMode()) return nightOffice(app, kit)
+  if (enterCampaign(app)) return cantor(app, kit)
   const { g, e, a, get, $, extra } = app
   const names = [
     'Matins',
@@ -205,7 +201,11 @@ export default function make(app) {
     announced = false,
     turnTime = 0,
     turnIndex = -1,
-    focus = false
+    focus = false,
+    litBefore = 0
+  const air = new Air(),
+    sparks = new Sparks(),
+    bloom = new Float32Array(49)
   const level = app.select(
     'room',
     names.map((_, i) => [i, () => roman[i] + ' · ' + names[i]]),
@@ -314,6 +314,9 @@ export default function make(app) {
     turnIndex = -1
     level.value = String(n)
     announced = false
+    litBefore = get('locked')
+    bloom.fill(0)
+    sparks.clear()
     sync()
   }
   const letters = ' ABCDE'
@@ -445,7 +448,16 @@ export default function make(app) {
       cell.setAttribute('aria-label', label)
       cell.title = label
     }
+    const lit = get('locked')
+    if (lit > litBefore && !timed) lightPane(app, a, { x, y, s }, sparks, lit)
+    litBefore = lit
     if (!announced && won) {
+      air.flash = 1
+      tones.play('win')
+      passport.report('glass', 'won', {
+        mode: 'classic',
+        stars: get('moves') <= get('perfect') && !get('help') ? 3 : get('help') ? 1 : 2,
+      })
       if (timed) showPicture()
       else
         app.say(
@@ -469,6 +481,7 @@ export default function make(app) {
     if (e.turnTile(i)) {
       turnIndex = i
       turnTime = app.time
+      tones.play('turn')
       if (get('moves') === 257) app.say('Keep playing. Undo retains the last 256 turns.', 2750)
       highlight = 0
       sync()
@@ -503,7 +516,13 @@ export default function make(app) {
       gate.style.top = gateY + 'px'
       gate.style.maxWidth = (phone ? w : x - 24) * px + 'px'
     }
-    g.drawImage(bg, 0, 0, w, h)
+    air.step(dt, get('locked') / Math.max(1, get('required')))
+    sparks.step(dt)
+    chapel(app, bg, air, t)
+    if (!phone) {
+      plate(g, x / 2, h / 2 - 4, x * 0.52, h * 0.44)
+      plate(g, w - x / 2, h / 2 + (get('timed') ? 0 : -8), x * 0.52, h * (get('timed') ? 0.3 : 0.4))
+    }
     highlight -= dt
     const stage = get('stage'),
       cx = x / 2,
@@ -520,6 +539,7 @@ export default function make(app) {
       panel.style.setProperty('--play', shown ? get('beat') / get('latest') : 0)
     }
     if (phone) {
+      plate(g, w / 2, y - 54, w * 0.46, 46)
       if (h - 7 * s > 280 && !timed && (gate.hidden || y * app.scale > 176))
         rose(g, w / 2, y - 119, 26, 8, gold, t * 0.04)
       const roomName = roman[stage] + '   ' + names[stage]
@@ -588,7 +608,9 @@ export default function make(app) {
         }
       }
     }
-    boardArt(app, { x, y, s, t, selected, focus, highlight, turnIndex, turnTime })
+    boardArt(app, { x, y, s, t, selected, focus, highlight, turnIndex, turnTime, bloom, dt })
+    sparks.draw(g)
+    air.front(app, t)
   }
   start(0)
   return {
@@ -631,10 +653,45 @@ export default function make(app) {
   }
 }
 
+// Shards fly from a pane in its own colour, with a note that climbs per pane.
+export function lightPane(app, a, { x, y, s }, sparks, lit, root = 60) {
+  for (let i = 0; i < 49; i++) {
+    if (a['tile.kind'][i] !== 4 || a['tile.received'][i] !== a['tile.target'][i]) continue
+    const u = x + ((i % 7) + 0.5) * s,
+      v = y + (0.5 + Math.floor(i / 7)) * s,
+      hue = colors[a['tile.target'][i]]
+    sparks.burst(u, v, {
+      n: 20,
+      speed: s * 3.1,
+      size: s * 0.055,
+      life: 0.9,
+      colors: [hue, '#ffffff'],
+      kind: 'glow',
+      drag: 2.4,
+    })
+    sparks.burst(u, v, {
+      n: 9,
+      speed: s * 2.2,
+      size: s * 0.09,
+      life: 1.1,
+      colors: [hue, gold],
+      gravity: s * 3.4,
+      kind: 'paper',
+    })
+  }
+  tones.chain(2 * lit, { root })
+  tones.chain(2 * lit + 2, { root, after: 0.06 })
+}
+const floorHue = new Uint8Array(49)
 // The traditional gallery and the travelling choir draw the same optics.
 // The diagram, the moving pulse and the recorded strike read the same edge.
-function boardArt(app, { x, y, s, t, selected, focus, highlight, turnIndex, turnTime }) {
-  const { g, e, a, get } = app
+// bloom holds how much light rests on each square. It fades in and out, so a
+// turned mirror leaves an afterglow on the floor it no longer reaches.
+function boardArt(
+  app,
+  { x, y, s, t, selected, focus, highlight, turnIndex, turnTime, bloom, dt = 0 },
+) {
+  const { g, a, get } = app
   const split = !!get('branched'),
     timed = !!get('timed'),
     letters = ' ABCDE'
@@ -646,6 +703,19 @@ function boardArt(app, { x, y, s, t, selected, focus, highlight, turnIndex, turn
     [-1, 0],
     [0, -1],
   ]
+  if (bloom) {
+    g.save()
+    g.globalCompositeOperation = 'lighter'
+    for (let i = 0; i < 49; i++) {
+      const hue = a['tile.received'][i] || (a['tile.kind'][i] === 3 ? a['tile.target'][i] : 0)
+      if (hue) floorHue[i] = hue
+      bloom[i] += ((hue ? 1 : 0) - bloom[i]) * Math.min(1, dt * (hue ? 9 : 3.4))
+      if (bloom[i] < 0.02) continue
+      const breathe = 0.86 + 0.14 * Math.sin(t * 2.3 + i)
+      shine(g, cx0(i), cy0(i), s * 1.02, colors[floorHue[i]], 0.38 * bloom[i] * breathe)
+    }
+    g.restore()
+  }
   for (let k = 0; k < 196; k++) {
     const col = a.light[k]
     if (!col) continue
@@ -662,17 +732,22 @@ function boardArt(app, { x, y, s, t, selected, focus, highlight, turnIndex, turn
     ]
     const p = timed ? get('beat') - a.departure[k] : (t * 1.52 + k * 0.713) % 1
     if (split && get('firing')) g.globalAlpha = p < 0 ? 0.26 : p > 1 ? 0.58 : 1
+    g.globalCompositeOperation = 'lighter'
+    const pulse = 1 + 0.1 * Math.sin(t * 5.1 - (dx * u + dy * v) * 0.03)
     for (const [width, alpha] of [
-      [0.28, '16'],
-      [0.15, '40'],
-      [0.063, 'ef'],
+      [0.42, '14'],
+      [0.24, '2e'],
+      [0.13, '5c'],
     ])
-      line(g, pts, colors[col] + alpha, s * width)
-    line(g, pts, '#ffffffcd', 1.25)
+      line(g, pts, colors[col] + alpha, s * width * pulse)
+    g.globalCompositeOperation = 'source-over'
+    line(g, pts, colors[col], s * 0.058)
+    line(g, pts, '#fffffff0', Math.max(1.4, s * 0.022))
     g.globalAlpha = 1
     if (!timed || (get('firing') && p >= 0 && p <= 1)) {
       if (timed) glow(g, u + dx * p * len, v + dy * p * len, s * 0.37, '#ffffaae8')
       circle(g, u + dx * p * len, v + dy * p * len, timed ? s * 0.115 : 2.4, '#ffffff')
+      if (!timed) shine(g, u + dx * p * len, v + dy * p * len, s * 0.16, colors[col], 0.9)
     }
   }
   for (let i = 0; i < 49; i++) {

@@ -1,3 +1,4 @@
+import { games } from '../gallery/passport-book.mjs'
 import { gallerySource } from './lib/gallery-source.mjs'
 import { highlightFor } from '../gallery/highlights.mjs'
 import { protect } from './policy.mjs'
@@ -74,6 +75,7 @@ export async function buildEntry(meta, study, strict = true) {
   const css =
     fonts +
     text('gallery/shell.css') +
+    (Object.hasOwn(games, meta.id) ? text('gallery/passport.css') : '') +
     text('web/site/term-help.css') +
     (existsSync(base + '/style.css') ? text(base + '/style.css') : '')
   const licenses = [...new Set(['manrope', 'ibm-plex-mono', meta.face])].map(

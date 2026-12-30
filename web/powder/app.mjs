@@ -542,6 +542,7 @@ function panel() {
     const hot = s.mode === GUIDE
     const clean = !s.expedition && won && !s.assisted && !s.branched && !loaded
     if (clean && atEnd && s.mode === RACE) journey.saveTime(s.course, s.tick)
+    if (atEnd && s.phase === FINISHED && s.mode === RACE && !loaded) tell(won)
     hide('outcome-note', true)
     const title = atEnd
       ? s.outcome === 2
@@ -765,6 +766,19 @@ function hud() {
     }
   } else direct(0, false)
   hide('undo', !s.tip)
+}
+// One finished run reaches the passport once, however often the menu redraws.
+let told = -1
+function tell(won) {
+  const key = s.course * 1e6 + s.tick + s.expedition * 1e8
+  if (told === key) return
+  told = key
+  const arches = s.captured / Math.max(1, s.arches)
+  globalThis.veyraPassport?.report(won ? 'won' : 'lost', {
+    mode: s.expedition ? 'trail' : 'slope',
+    ...(s.expedition ? { level: s.expedition, stars: Math.max(1, e.trailRank?.() ?? 1) } : {}),
+  })
+  if (won && arches === 1) globalThis.veyraPassport?.report('feat', { id: 'arches' })
 }
 function move(fn) {
   if (!fn()) return
