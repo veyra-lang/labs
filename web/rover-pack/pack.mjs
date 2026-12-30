@@ -30,6 +30,10 @@ import { light } from './light.mjs'
 import { perf } from './perf.mjs'
 import { sound } from './sound.mjs'
 import { weather } from './weather.mjs'
+import { editor } from './editor.mjs'
+import { music as songs } from './music.mjs'
+import { drama } from './drama.mjs'
+import { types } from './types.mjs'
 
 const BOTH = { cells: true, nuts: true }
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -533,6 +537,10 @@ export function create(host) {
     perf,
     sound,
     weather,
+    editor,
+    songs,
+    drama,
+    types,
   ])
     area(host, pack)
   return pack
