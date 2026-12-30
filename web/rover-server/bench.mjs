@@ -362,7 +362,10 @@ export async function measure(options = {}) {
           ? c.driver(me, w.now, dt)
           : { throttle: 0, brake: 1, steer: 0 }
       if (o.flip && c.i === o.flip.player && begun && w.now >= begun) {
-        if (++c.turns === o.flip.frame) input = { ...input, steer: input.steer > 0 ? -1 : 1 }
+        // Against the way the wheels turn now: their speed is limited, so a turn
+        // in the same direction would not show.
+        if (++c.turns === o.flip.frame)
+          input = { ...input, steer: me && input.steer >= me.steer ? -1 : 1 }
       }
       const from = performance.now()
       const view = c.page.advance(dt, input)
