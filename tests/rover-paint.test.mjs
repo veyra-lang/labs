@@ -377,6 +377,9 @@ test('the shop shows the side it names, however the garage left the rover', () =
   }
   const off = side => Math.cos(yaw + (LOOKS[side][0] * Math.PI) / 180)
   eye.turned(yaw)
+  eye.look('left')
+  eye.step(-0.6) // a picture from before the page was opened
+  assert.ok(Math.abs(eye.now.high) < 90)
   for (const side of ['left', 'back', 'right', 'front', 'lid']) {
     eye.look(side)
     settle()

@@ -200,7 +200,8 @@ export function editor(host, pack, store) {
     function frame(time) {
       if (closed) return
       ticking = requestAnimationFrame(frame)
-      const dt = Math.min(0.06, (time - last) / 1000)
+      // The first picture can carry a time from before the page was opened.
+      const dt = clamp((time - last) / 1000, 0, 0.06)
       last = time
       const turned = eye.step(dt)
       if (paint) {
