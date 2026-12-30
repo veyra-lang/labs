@@ -137,7 +137,7 @@ export function band(context, destination, song, sounds, room) {
       last.connect(pan).connect(sum)
     } else last.connect(sum)
     if (echo && p.room) last.connect(gain(p.room, echo))
-    players[who] = { ...p, gate, level: db(p.gain + 20), last: null, turn: 0 }
+    players[who] = { ...p, gate, level: db(p.gain + 8), last: null, turn: 0 }
   }
 
   // ---- the whistle: one tone that glides, and the breath around it ----
