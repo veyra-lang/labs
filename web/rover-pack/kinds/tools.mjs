@@ -48,6 +48,7 @@ export function tools({ Build, ink, lens, bolt }) {
     screen: ink(0x5f6a94, 0.2, 0.1, 0.5),
     mint: ink(0x54f0a8, 0.3, 0, 1.1),
     lime: ink(0xd8f03c, 0.45, 0, 0.25),
+    flag: ink(0xe0120c, 0.36, 0.02, 0.06),
     amber: ink(0xe07a10, 0.3, 0.05, 0.12),
     lining: ink(0x363638, 0.8, 0.14),
     seal: ink(0x8c8278, 0.48),
@@ -383,6 +384,7 @@ export function tools({ Build, ink, lens, bolt }) {
   function foot(b, [x, y, z]) {
     const s = Math.sign(x)
     b.region = REGION.trim
+    if (!s) return b.disk(0, y - 0.002, z, 0.0125, 0.012, INK.grey)
     b.at(x, y, z, 0, 0, -s * QUARTER, () => {
       b.box(0, -0.014, 0, 0.05, 0.016, 0.034, 0.012, INK.black, 0.003)
       b.disk(0, -0.004, 0, 0.0145, 0.014, INK.deep)
@@ -441,6 +443,68 @@ export function tools({ Build, ink, lens, bolt }) {
     b.rod(low, high, 0.0055, INK.steel, 8)
     b.rod(mid, high, 0.0105, spring, 10)
   }
+  /**
+   * Moves up everything built since the vertex `from`: full(z) in metres at the
+   * height y1 and above, nothing at y0 and below.
+   */
+  function swell(b, from, [y0, y1], full) {
+    const { points: p, normals: n } = b
+    const e = 1e-4
+    const up = (y, z) => y + full(z) * clamp((y - y0) / (y1 - y0))
+    for (let i = from * 3; i < p.length; i += 3) {
+      const [y, z] = [p[i + 1], p[i + 2]]
+      const yy = Math.max(0.2, (up(y + e, z) - up(y - e, z)) / (2 * e))
+      const yz = (up(y, z + e) - up(y, z - e)) / (2 * e)
+      const v = [n[i], n[i + 1] / yy, n[i + 2] - (yz / yy) * n[i + 1]]
+      const l = Math.hypot(...v) || 1
+      p[i + 1] = up(y, z)
+      for (let k = 0; k < 3; k++) n[i + k] = v[k] / l
+    }
+  }
+  /**
+   * A thin patch on a side wall between four corners [z, y]: front low, back low,
+   * back high, front high. `x(z, y)` is the outside of the wall.
+   */
+  function patch(b, side, corners, x, colour, out = 0.0015) {
+    const n = [2, 4, 6, 8][b.detail]
+    const [p, q, r, s] = corners
+    const from = b.count
+    const mix = (a, c, t) => a.map((v, i) => v + (c[i] - v) * t)
+    for (let i = 0; i <= n; i++)
+      for (let k = 0; k <= n; k++) {
+        const [z, y] = mix(mix(p, q, k / n), mix(s, r, k / n), i / n)
+        const e = 0.004
+        const [dz, dy] = [(x(z + e, y) - x(z - e, y)) / (2 * e), (x(z, y + e) - x(z, y - e)) / (2 * e)]
+        const l = Math.hypot(1, dz, dy)
+        b.vertex(side * (x(z, y) + out), y, z, side / l, -dy / l, -dz / l, colour)
+      }
+    for (let i = 0; i < n; i++)
+      for (let k = 0; k < n; k++) {
+        const a = from + i * (n + 1) + k
+        const c = a + n + 1
+        if (side > 0) b.quad(a, c, c + 1, a + 1)
+        else b.quad(a, a + 1, c + 1, c)
+      }
+  }
+  /** The outside of a wall between the rings of wall() over z and y, for patch(). */
+  const skinOf = (rows, bow) => {
+    const sides = rows.map(r => sideOf(r, bow))
+    return (z, y) => {
+      let i = 0
+      while (i < rows.length - 2 && rows[i + 1][0] < y) i++
+      const t = clamp((y - rows[i][0]) / (rows[i + 1][0] - rows[i][0]))
+      return sides[i](z) * (1 - t) + sides[i + 1](z) * t
+    }
+  }
+  /** A plain black wheel cover with a round hub. */
+  function cap(b, m) {
+    const [k, w] = [m.wheel.r / 0.103, m.wheel.w / 0.037]
+    const n = [14, 28, 40, 56][b.detail]
+    const ring = (rows, ink, caps) =>
+      b.lathe(rows.map(([y, r]) => [y * w, r * k]), ink, n, caps)
+    ring([[0.034, 0.0735], [0.0385, 0.0722], [0.0395, 0.069], [0.0385, 0.049]], INK.matt, 0)
+    ring([[0.0385, 0.0495], [0.0435, 0.0475], [0.0455, 0.0435], [0.0462, 0.012]], INK.grey, 2)
+  }
   /** Rings in from a ring, for the crown of a lid: [[up, in, shade?], ...]. */
   const crown = (row, steps) =>
     steps.map(([dy, d, shade]) => {
@@ -476,6 +540,10 @@ export function tools({ Build, ink, lens, bolt }) {
     foot,
     parcel,
     crown,
+    cap,
+    swell,
+    patch,
+    skinOf,
     trail,
   }
 }

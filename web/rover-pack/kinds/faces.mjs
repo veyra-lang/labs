@@ -1,8 +1,7 @@
 // The faces of rovers, drawn in the material of the rover: no texture, no draw
 // call. vPrint runs from -1 to 1 over the face, u to the right of the rover, so
 // everything here is seen from inside the head. The number of a face stands in
-// the light of its finish: 1 Pip, 2 an eye of Barrow, 3 an eye of Gulp,
-// 4 an eye of Burro, 5 Cupid.
+// the light of its finish: 1 Pip, 2 an eye of Barrow, any other Cupid.
 export const FACES = `  float inkOf(float d,float w) { return 1.0-smoothstep(-w,w,d); }
   float roundBox(vec2 p,vec2 b,float r) {
     vec2 q=abs(p)-b+r;
@@ -34,18 +33,6 @@ export const FACES = `  float inkOf(float d,float w) { return 1.0-smoothstep(-w,
       base=mix(vec3(0.1,0.104,0.112),vec3(0.03,0.032,0.036),iris);
       vec3 tint=mix(vec3(0.86,0.97,1.0),vec3(0.35,1.0,0.66),joy);
       return tint*(2.3*ring+0.5*inkOf(length(uv-gaze*vec2(0.2,0.16)-vec2(0.1,0.12))-0.07,w));
-    }
-    if(style==3) {
-      vec2 p=uv-gaze*vec2(0.26,0.18);
-      float ball=max(length(uv)-0.88,abs(uv.y)-open);
-      float pupil=length(p)-0.42;
-      float spark=length(p-vec2(0.16,0.17))-0.12;
-      float shut=mix(-1.0,length(uv+vec2(0.0,0.95))-0.8,step(0.5,joy));
-      return vec3(1.0,0.96,0.88)*1.7*inkOf(max(ball,-shut),w)*max(1.0-inkOf(pupil,w),inkOf(spark,w));
-    }
-    if(style==4) {
-      float bar=roundBox(uv-gaze*vec2(0.1,0.0),vec2(0.86,0.8*open),0.6*open);
-      return vec3(0.55,0.82,1.0)*1.7*inkOf(bar,w*1.5)*(0.75+0.25*uv.y);
     }
     vec2 p=(uv-gaze*vec2(0.1,0.08))*vec2(1.14,1.0);
     vec2 q=vec2(abs(p.x)-0.46,(p.y-0.26)/mix(open,1.0,0.12));

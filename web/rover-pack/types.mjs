@@ -1,7 +1,7 @@
 // Kinds of rovers: another body, other wheels, the same parts and the same paint.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import * as kinds from './kinds.mjs'
-import { LINK, knee, models } from './kinds/models.mjs'
+import { models } from './kinds/models.mjs'
 import { addKind } from './paint/shell.mjs'
 
 export * from './kinds.mjs'
@@ -50,7 +50,7 @@ export function types(host, pack) {
     const m = MOUNTS[now]
     const n = m.axles.length * 2
     const tires = new T.Instanced(make.wheel(detail, now, loadout), material, n)
-    const legs = new T.Instanced(make.leg(detail, now), material, m.hip ? 2 * n : n)
+    const legs = new T.Instanced(make.leg(detail, now), material, n)
     tires.name = 'Six independently driven tires'
     legs.name = 'Independent dampers and drive arms'
     for (const mesh of [tires, legs]) mesh.castShadow = mesh.receiveShadow = true
@@ -60,14 +60,6 @@ export function types(host, pack) {
     const lay = new T.Quat()
     const [axis, across] = [new T.V3(0, 0, 1), new T.V3(1, 0, 0)]
     const [spot, size] = [new T.V3(), new T.V3(1, 1, 1)]
-    const [x, y, z] = [new T.V3(), new T.V3(), new T.V3()]
-    const link = (i, from, to) => {
-      y.set(to[0] - from[0], to[1] - from[1], to[2] - from[2]).normalize()
-      z.copy(across).cross(y).normalize()
-      x.copy(y).cross(z)
-      at.makeBasis(x, y, z).setPosition(from[0], from[1], from[2])
-      legs.setMatrixAt(i, at)
-    }
     function update(car) {
       for (let i = 0; i < n; i++) {
         const wheel = car.wheels?.[i]
@@ -79,15 +71,6 @@ export function types(host, pack) {
         lay.setFromAxisAngle(axis, -side * QUARTER)
         at.compose(spot.set(side * m.wheel.x, height, along), turn.multiply(lay), size)
         tires.setMatrixAt(i, at)
-        if (m.hip) {
-          const end = Math.sign(along)
-          const hip = [side * m.hip[0], m.hip[1], end * m.hip[2]]
-          const foot = [side * (m.wheel.x - m.wheel.w - 0.022), height, along]
-          const middle = knee(hip, foot, LINK, -end)
-          link(2 * i, hip, middle)
-          link(2 * i + 1, middle, foot)
-          continue
-        }
         const long = m.leg.y - m.wheel.y
         at.makeRotationY(side < 0 ? Math.PI : 0)
         at.elements[5] = Math.max(0.3, (long - up) / long)
