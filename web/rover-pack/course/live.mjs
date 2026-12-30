@@ -261,7 +261,14 @@ export function live(race, track, options = {}) {
   /** Put the rover i on the road at s, d: at rest and straight. */
   function place(i, s, d) {
     s = around(s, track.length)
-    if (race.place) return race.place(i, s, d)
+    if (race.place) {
+      const done = race.place(i, s, d)
+      // Whoever is put forward has passed the marks of the lap that lie between.
+      const lap = track.length * body.lap[i]
+      while (body.next[i] < 16 && body.progress[i] > lap + (track.length * body.next[i]) / 16)
+        body.next[i]++
+      return done
+    }
     const p = track.sample(s, d)
     body.progress[i] += wrap(s - body.s[i])
     body.s[i] = s
@@ -299,7 +306,7 @@ export function live(race, track, options = {}) {
           // The first place on the way there where nobody stands.
           // Who fell in twice goes on behind the thing.
           const over = state[at + 2] > 1
-          let s = over ? l.s + l.length + 1 : l.s - (l.sit ?? 4)
+          let s = over ? Math.min(l.s + l.length + 1, track.length - 9) : l.s - (l.sit ?? 4)
           let d = 0
           for (let tries = 0; tries < 6; tries++, s += over ? 1.4 : -1.4) {
             const w = widthAt(around(s, track.length))
