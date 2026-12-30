@@ -1,6 +1,270 @@
-// Sound: the motors, first of all.
+// Sound: the motors, the turbines and the mix.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
+//
+// sound/motors.vey makes the sound of six rovers on the audio thread, engines.mjs
+// says what each engine is, crank.mjs what it does between two frames, rack.mjs
+// brings the numbers there. The game keeps its own sounds of wheels, road, lid
+// and wind, and its own place for every rover in the room.
+import { crank } from './sound/crank.mjs'
+import { onRoom, play } from './sound/cues.mjs'
+import { engineOf } from './sound/engines.mjs'
+import { rack as makeRack } from './sound/rack.mjs'
+import { preview } from './sound/preview.mjs'
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+const EAR = 1.15 // metres over the road
+
+/** The top speed of a loadout of the old garage, for builds that do not say it. */
+function oldTop(loadout = {}) {
+  const h = 0.82 + 0.36 * (loadout.gear ?? 0.5)
+  return [8.98, 8.52, 10.64][loadout.motor | 0] * h * (loadout.tires === 3 ? 0.862 : 1)
+}
+
 export function sound(host, pack) {
-  void host
-  pack.sound = {}
+  const effects = pack.sound // the cues of radio.mjs
+  const rack = makeRack()
+  const riders = [] // per rover: its crank and what the ear needs
+  let grid = null
+  let pedal = 0
+  let desk = null
+  let trial = null
+
+  function riderOf(i) {
+    const race = host.race()
+    if (race !== grid) {
+      grid = race
+      riders.length = 0
+    }
+    let r = riders[i]
+    const loadout = race?.players?.[i]?.loadout
+    if (!r || r.loadout !== loadout) {
+      const build = loadout?.build ?? { engine: 'electric', turbine: 1 }
+      r = riders[i] = {
+        loadout,
+        build,
+        crank: crank(build),
+        top: { gear: undefined, top: oldTop(loadout) },
+        where: { gain: 1, far: 3, ground: 0.0008, spin: 0, burn: 0, lite: 0 },
+        jet: build.turbine | 0,
+        blip: 0.4 + i * 0.31,
+        slot: -1,
+      }
+      if (race && !race.results && race.countdown > 1.2) r.crank.start(0.15 + ((i * 7) % 6) * 0.22)
+    }
+    return r
+  }
+
+  /** What a rover that waits for the green light does with its throttle. */
+  function waiting(i, race, r, time) {
+    if (race.countdown <= 0 || race.results) return undefined
+    if (i === race.me) return pedal
+    // The others play with the throttle, more and more towards the start.
+    const t = race.countdown + r.blip
+    const beat = t * (0.9 + 0.13 * (i % 3))
+    const on = beat - Math.floor(beat)
+    void time
+    return race.countdown < 0.5 ? 0.55 : on < 0.24 && race.countdown < 4 ? 0.45 + 0.1 * (i % 4) : 0
+  }
+
+  function ride(cars, time, dt) {
+    const race = host.race()
+    if (!race?.players) return
+    const actual = race.results ? null : race.local?.actual
+    for (let i = 0; i < cars.length; i++) {
+      const car = cars[i]
+      const r = riderOf(i)
+      const motor = actual?.motor?.(i)
+      r.top.gear = motor?.gear
+      if (motor?.top) r.top.top = motor.top
+      r.crank.step(dt, car, r.top, race.countdown > 0 ? waiting(i, race, r, time) : undefined)
+      const jet = pack.parts?.turbine?.(i)
+      const burns = car.boost > 0 && r.jet ? 1 : 0
+      const ease = 1 - Math.exp(-dt * (burns ? 7 : 1.2))
+      r.where.spin = jet?.spin ?? r.where.spin + (burns - r.where.spin) * ease
+      r.where.burn = r.jet ? (jet ? jet.burn : burns) : 0
+      if (burns && !r.burns && i === race.me && !rack.ready) pack.cue?.('burner')
+      r.burns = burns
+      if (!r.jet) r.where.spin = 0
+    }
+  }
+
+  const effectsOf = pack.effects
+  pack.effects = (cars, me, time, dt) => {
+    ride(cars, time, dt)
+    return effectsOf(cars, me, time, dt)
+  }
+  const inputOf = pack.input
+  pack.input = (race, input) => {
+    pedal = clamp(input.throttle || 0)
+    return inputOf(race, input)
+  }
+
+  /**
+   * The motor of one rover for the sound code of the game: it makes one when a
+   * rover comes near and stops it when it is gone. `to` is a node that already
+   * has the volume of motors and the place in the room.
+   */
+  function motor(context, to, loadout, i) {
+    const fuel = !engineOf(loadout?.build).electric
+    let slot = -1
+    let gone = false
+    return {
+      fuel,
+      /** How much of the recorded motor of the game stays. */
+      get bed() {
+        return slot < 0 ? 1 : fuel ? 0 : 0.3
+      },
+      update(car, ear) {
+        const r = riderOf(i)
+        const w = r.where
+        const x = car.x - ear.x
+        const y = car.y + 0.23 - ear.y
+        const z = car.z - ear.z
+        const flat = Math.sqrt(x * x + z * z)
+        w.far = Math.sqrt(flat * flat + y * y)
+        // The second way to the ear goes over the road.
+        const tall = clamp(ear.y - car.y, 0.4, 6)
+        w.ground =
+          (Math.sqrt(flat * flat + (tall + 0.3) ** 2) -
+            Math.sqrt(flat * flat + (tall - 0.3) ** 2)) /
+          343
+        if (slot < 0 && rack.ready && !gone) slot = rack.take(r, r.build, to, r.crank.at, w)
+        if (slot >= 0) {
+          r.slot = slot
+          rack.set(slot, r.crank.at, w)
+        }
+      },
+      stop() {
+        gone = true
+        if (slot >= 0) rack.drop(slot, to)
+        if (riders[i]?.slot === slot) riders[i].slot = -1
+        slot = -1
+      },
+    }
+  }
+
+  /** Everything meets here: the game, the music, the effects. Nothing clips. */
+  function master(context) {
+    if (desk?.context === context) return desk.input
+    const input = context.createGain()
+    const guard = context.createDynamicsCompressor()
+    guard.threshold.value = -4
+    guard.knee.value = 3
+    guard.ratio.value = 18
+    guard.attack.value = 0.002
+    guard.release.value = 0.09
+    const trialBus = context.createGain()
+    trialBus.connect(input)
+    // The browser lifts the output of a compressor; this takes the lift back.
+    const trim = context.createGain()
+    trim.gain.value = 0.77
+    // What is still too high after that bends softly instead of being cut.
+    const bend = context.createWaveShaper()
+    bend.curve = Float32Array.from({ length: 4097 }, (_, k) => {
+      const x = (k / 2048 - 1) * 2
+      const a = Math.abs(x)
+      return a < 0.7 ? x : Math.sign(x) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28))
+    })
+    const half = context.createGain()
+    half.gain.value = 0.5
+    input.connect(guard).connect(trim).connect(half).connect(bend).connect(context.destination)
+    const game = context.createGain()
+    game.connect(input)
+    // The effects of the game itself: clicks, starting lamps, its horn.
+    const effects = context.createGain()
+    effects.connect(input)
+    desk = { context, input, guard, trialBus, game, effects, until: 0 }
+    onRoom(context, room)
+    return input
+  }
+  /** Motors and road step back to `left` of their loudness for some seconds. */
+  function room(at, left, seconds) {
+    if (!desk) return
+    const gain = desk.game.gain
+    at = Math.max(at, desk.context.currentTime)
+    const end = Math.max(desk.until, at + seconds)
+    desk.until = end
+    gain.cancelScheduledValues(at)
+    gain.setTargetAtTime(left, at, 0.012)
+    gain.setTargetAtTime(1, end, 0.14)
+  }
+  /** Motors, wheels, road and wind of the game. */
+  function game(context) {
+    master(context)
+    return desk.game
+  }
+  function level() {
+    if (!desk) return
+    const s = host.settings()
+    desk.trialBus.gain.setTargetAtTime(
+      s.muted ? 0 : (s.motors ?? 0.78) * 0.9,
+      desk.context.currentTime,
+      0.02,
+    )
+    desk.effects.gain.setTargetAtTime(
+      s.muted ? 0 : (s.effects ?? 0.77) * 0.62,
+      desk.context.currentTime,
+      0.02,
+    )
+  }
+
+  pack.sound = Object.assign(
+    context => {
+      master(context)
+      level()
+      rack.wake(context)
+      effects?.(context)
+    },
+    {
+      master,
+      game,
+      /** For a hard hit: room(0.7, 0.15) lets it through the roar. */
+      room: (left, seconds) => room(0, left, seconds),
+      motor,
+      send: () => rack.send(),
+      /** An effect of the game itself: a click, a starting lamp, the horn. */
+      cue(context, to, samples, name, at) {
+        level()
+        return play(
+          context,
+          desk.effects,
+          name,
+          undefined,
+          at,
+          samples && { shot: (_, ...all) => samples.shot(to, ...all) },
+        )
+      },
+      ride,
+      /** The rev counter of a rover in the race. */
+      tach: i => riderOf(i).crank.at,
+      preview(build, how) {
+        trial?.cut()
+        level()
+        return (trial = preview(rack, () => desk?.trialBus, build, how))
+      },
+      rack,
+    },
+  )
+  const beginOf = pack.begin
+  pack.begin = race => {
+    trial?.stop()
+    pedal = 0
+    return beginOf(race)
+  }
+  // The flame and its bang belong together.
+  let ears = false
+  const listen = () => {
+    if (ears || !pack.parts?.on) return
+    ears = true
+    pack.parts.on(e => {
+      const slot = riders[e.rover]?.slot ?? -1
+      if (e.kind === 'pop') rack.bang(slot, 0.5 + 0.8 * (e.power ?? 0.5))
+      else if (e.kind === 'backfire') rack.bang(slot, 1.1 + 0.9 * (e.power ?? 0.5))
+    })
+  }
+  const mountOf = pack.mount
+  pack.mount = stage => {
+    listen()
+    return mountOf(stage)
+  }
 }

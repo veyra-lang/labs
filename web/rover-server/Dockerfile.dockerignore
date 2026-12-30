@@ -1,0 +1,7 @@
+*
+!rover-server
+!rover-pack
+rover-server/node_modules
+rover-server/data
+rover-pack/files/*
+!rover-pack/files/*.wasm

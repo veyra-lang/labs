@@ -273,7 +273,7 @@ export function winter() {
         Math.cos(5.5 * s + 5.721 * d) * 0.48)
     if (surface === SNOW) {
       const rut = d + 0.141 * Math.sin(0.52 * s + 50)
-      y += 0.03 * Math.min(1, Math.abs(rut) * 0.4) - 0.014 * Math.cos(rut * 13.37)
+      y += 0.03 * Math.min(1, Math.abs(rut) * 0.4)
     }
     return { y, surface }
   }
@@ -330,8 +330,14 @@ export function winter() {
     const s = around(marks[mark] + after, length)
     return { kind, s, d: side * (sample(s).width - inset), turn, scale }
   })
+  // How snow lies: thin and wet between the houses, deep and white outside. The
+  // wind comes over the lake, so drifts lie on the side of the wood.
+  const paved = s =>
+    Math.max(within(s, marks.town - 6, length + 40, 8), within(s, -40, marks.tree + 14, 8))
+  const snow = { depth: 1.1, wind: 0.9, thaw: 0, town: s => 0.85 * paved(around(s, length)) }
   // The list above is all: no cones and barriers of a building site here.
   const autoProps = false
-  made = { ...WINTER, ...line, features, boosts, marks, planks, goods, props, autoProps, sample }
+  const things = { features, boosts, goods, props, autoProps }
+  made = { ...WINTER, ...line, ...things, marks, planks, snow, sample }
   return made
 }
