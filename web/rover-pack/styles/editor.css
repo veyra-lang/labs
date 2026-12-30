@@ -814,10 +814,6 @@
   .built-page .footer .action {
     font-size: min(6.5vw, 3.8vh);
   }
-  .built-info .medal-row.tall {
-    gap: 0.25em;
-    font-size: clamp(15px, 2.3vh, 24px);
-  }
   .built-info .title,
   .share-info .title {
     position: static;
@@ -864,5 +860,44 @@
   }
   .test-drive .to-desk kbd {
     display: none;
+  }
+}
+
+/* Phones: the medals in two columns, so that the table of times is on the screen too. */
+@media (max-aspect-ratio: 91/100), (max-height: 500px) {
+  .built-info .medal-row.tall {
+    grid-template-columns: repeat(2, max-content);
+    gap: 0.35em 1.3em;
+    font-size: 16px;
+  }
+  .built-info .medal-row.tall li {
+    grid-template-columns: 1.5em auto auto;
+    justify-content: space-between;
+    gap: 0.45em;
+  }
+  .built-info .medal-row .medal-art {
+    font-size: 1.3em;
+  }
+  .built-facts {
+    margin-bottom: 1.6vh;
+  }
+  #built-board {
+    margin-top: 1.6vh;
+  }
+  .own-best {
+    margin-top: 1.2vh;
+  }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .built-info {
+    top: 11vh;
+    bottom: calc(var(--foot) + 3.4em);
+  }
+  .built-info .title {
+    font-size: 11vh;
+  }
+  .built-info .medal-row.tall {
+    gap: 0.25em 0.9em;
+    font-size: 14px;
   }
 }
