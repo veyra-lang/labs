@@ -1,3 +1,4 @@
+import { candle } from './candle.mjs'
 import { circle, ellipse, gradient, line, rect, rng, shape, surface } from '../paint.mjs'
 
 // Hand-drawn profiles share a turned foot. The bevel and the enamel are
@@ -271,10 +272,13 @@ export function engraving(app) {
   }
   const felt = g.createPattern(cloth.canvas, 'repeat')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const flame = candle(app)
   let dirty = true,
-    animation = null
+    animation = null,
+    place = null
   function move(motion) {
     animation = reduced ? null : { ...motion, start: app.time }
+    if (place) flame.play(motion, place.at, place.u)
     dirty = true
   }
   function paint(state) {
@@ -321,6 +325,7 @@ export function engraving(app) {
         g.fillText(String(i + 1), x + size + border * 0.5, cy)
       }
     }
+    place = { at: p, u }
     function square(s, fill, stroke = '', weight = 2) {
       if (s == null || s < 0) return
       const [cx, cy] = p(s)
@@ -471,10 +476,13 @@ export function engraving(app) {
     paint,
     move,
     icons,
+    light: (t, state) => flame.draw(t, state),
+    burst: (...o) => flame.air.sparks.burst(...o),
     invalidate() {
       dirty = true
     },
     stop() {
+      flame.learn()
       animation = null
       dirty = true
     },

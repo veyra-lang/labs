@@ -75,6 +75,8 @@ export const games = {
     tone: '#ffd085',
     line: 'Find the mate.',
     campaign,
+    daily: 'Daily ten',
+    rush: 'Mate rush',
     glyph: 'M8 21h9M9 18h7l-1-5c2-6-2-9-6-9l.5 2.500L6 10l1 2.500 3-.5c0 2-1.500 3-1 6',
   },
   frost: {
@@ -83,6 +85,8 @@ export const games = {
     tone: '#9fd4ff',
     line: 'Guard the winter mail.',
     campaign,
+    daily: 'Daily post',
+    rush: 'Long winter',
     glyph:
       'M12 2v20M3.500 7l17 10M20.500 7l-17 10M9.500 3.500 12 6l2.500-2.500M9.500 20.500 12 18l2.500 2.500',
   },
@@ -183,6 +187,8 @@ export const tasks = [
   moment('rail', 'three', 'Earn three stars on a shift', { event: 'won', stars: 3, to: campaign }),
   moment('echo', 'three', 'Earn three stars on a job', { event: 'won', stars: 3, to: campaign }),
   moment('bridge', 'three', 'Earn three stars on a site', { event: 'won', stars: 3, to: campaign }),
+  moment('frost', 'tenwaves', 'Hold ten waves of the Long winter', { to: '?rush=1' }),
+  moment('chess', 'eight', 'Solve eight in a row in Mate rush', { to: '?rush=1' }),
   moment('runes', 'pair', 'Win two duels', { event: 'won', times: 2 }),
   moment('silk', 'chain', 'Make 12 releases on cue in a row', { to: '?rush=1' }),
 ]

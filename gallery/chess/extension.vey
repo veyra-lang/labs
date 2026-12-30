@@ -590,3 +590,181 @@ fn fileBoard(n: int) {
         board[42] = -3
     }
 }
+
+// Puzzle rush. A seed draws a position, and it is used only when exactly one
+// legal move gives mate. Longer studies come from the sealed files, mirrored
+// so that a known answer moves to another square.
+rng rushDraw = xorshift32(1)
+state rushTries = 0
+state rushAnswer = -1
+
+fn chance(n: int) -> int = (rushDraw.next() >>> 1) % n
+
+fn seat(piece: int, near: int, spread: int) -> bool {
+    repeat 40 {
+        let f = near % 8 + chance(2 * spread + 1) - spread
+        let r = near / 8 + chance(2 * spread + 1) - spread
+        if f < 0 || f > 7 || r < 0 || r > 7 {
+            continue
+        }
+        if abs(piece) == PAWN && (r == 0 || r == 7) {
+            continue
+        }
+        if board[r * 8 + f] == 0 {
+            board[r * 8 + f] = piece
+            return true
+        }
+    }
+    return false
+}
+
+fn onlyMate() -> int {
+    var found = -1
+    let count = legalCount
+    for i in 0..count {
+        let move = moves[i]
+        push(move, 0)
+        let mate = attacker(royal(side), -side) >= 0 && generate(1, true) == 0
+        pop(move, 0)
+        if mate {
+            if found >= 0 {
+                return -1
+            }
+            found = move
+        }
+    }
+    return found
+}
+
+fn mirrorFiles() {
+    for r in 0..8 {
+        for f in 0..4 {
+            let a = board[r * 8 + f]
+            board[r * 8 + f] = board[r * 8 + 7 - f]
+            board[r * 8 + 7 - f] = a
+        }
+    }
+}
+
+fn swapSides() {
+    for r in 0..4 {
+        for f in 0..8 {
+            let a = board[r * 8 + f]
+            board[r * 8 + f] = -board[(7 - r) * 8 + f]
+            board[(7 - r) * 8 + f] = -a
+        }
+    }
+}
+
+fn fileReset(limit: int) {
+    fileLimit, fileLeft = limit, limit
+    fileVersion, filePhase = 0, 0
+    fileHint, fileChoices = 0, 0
+    fileReview, fileBranches = 0, 0
+    fileFault = false
+    fileDefence, fileAdvice = -1, -1
+    for i in 0..64 {
+        board[i] = 0
+    }
+}
+
+// rank 1 has four or five pieces. Each rank adds one attacker or defender.
+pub fn rushOpen(seed: int, rank: int) -> bool {
+    let level = clamp(rank, 1, 10)
+    rushDraw.seed(seed | 1)
+    repeat 4 {
+        rushDraw.next()
+    }
+    rushTries = 0
+    rushAnswer = -1
+    while rushTries < 4000 {
+        rushTries += 1
+        fileReset(1)
+        fileId = 1
+        filePlayer = 1
+        // The lone king stands near an edge, where most mates happen.
+        let edge = chance(4)
+        let along = chance(8)
+        let king = edge < 2 ? 56 + along : edge == 2 ? along * 8 : 48 + along
+        board[king] = -KING
+        if !seat(KING, level < 4 ? king : 4 + chance(4), level < 4 ? 3 : 2) {
+            continue
+        }
+        let army = 1 + (level + 1) / 3 + chance(2)
+        seat(chance(3) == 0 ? ROOK : QUEEN, 27 + chance(2), 4)
+        for i in 1..army {
+            let kind = chance(5)
+            seat(kind == 0 ? QUEEN : kind < 3 ? ROOK : kind == 3 ? BISHOP : KNIGHT, 27, 5)
+        }
+        for i in 0..level / 3 {
+            seat(PAWN, 20, 5)
+        }
+        for i in 0..min(3, 1 + level / 3) {
+            if chance(3) > 0 {
+                seat(-PAWN, king, 2)
+            }
+        }
+        for i in 0..level / 2 {
+            let kind = chance(4)
+            seat(kind == 0 ? -ROOK : kind == 1 ? -BISHOP : kind == 2 ? -KNIGHT : -PAWN, king, 3)
+        }
+        if !setup(1, 0, -1, 0) || result != 0 || checked >= 0 || legalCount < 9 {
+            continue
+        }
+        let answer = onlyMate()
+        if answer < 0 {
+            continue
+        }
+        // A capture gives itself away. Keep a few of them at low ranks.
+        if board[endSquare(answer)] != 0 && chance(level < 3 ? 2 : 5) != 0 {
+            continue
+        }
+        if chance(2) == 0 {
+            swapSides()
+            filePlayer = -1
+        }
+        if setup(filePlayer, 0, -1, 0) && result == 0 {
+            rushAnswer = onlyMate()
+            return rushAnswer >= 0
+        }
+    }
+    return false
+}
+
+// form 0 is the original, 1 mirrored, 2 with colours exchanged, 3 both.
+pub fn rushFile(n: int, form: int) -> bool {
+    if n < 1 || n > 50 {
+        return false
+    }
+    fileReset(n <= 10 ? 1 : n <= 30 ? 2 : 3)
+    fileId = n
+    filePlayer = 1
+    fileBoard(n)
+    if form % 2 == 1 {
+        mirrorFiles()
+    }
+    if form >= 2 {
+        swapSides()
+        filePlayer = -filePlayer
+    }
+    rushTries = 0
+    let ok = setup(filePlayer, 0, -1, 0) && result == 0
+    rushAnswer = ok ? fileForces(fileLimit, 1, false) : -1
+    return rushAnswer >= 0
+}
+
+test "a rush position has exactly one mating move" {
+    for rank in 1..8 {
+        assert rushOpen(rank * 7717, rank)
+        assert result == 0 && fileProof(1) == rushAnswer && fileChoices == 1
+        assert filePlay(source(rushAnswer), endSquare(rushAnswer), replacement(rushAnswer)) == 0
+        assert filePhase == 3
+    }
+}
+
+test "a mirrored study keeps its forced mate" {
+    for form in 0..4 {
+        assert rushFile(14, form)
+        assert fileLimit == 2 && rushAnswer >= 0
+    }
+}

@@ -1,4 +1,5 @@
 import { enterCampaign } from '../campaign-map.mjs'
+import { runMode } from '../run.mjs'
 import { brassCases } from './casework.mjs'
 import { download } from '../paint.mjs'
 import { engraving } from './engraving.mjs'
@@ -21,7 +22,7 @@ const icon = k =>
   '"/></svg>'
 
 export default function make(app) {
-  if (enterCampaign(app)) return brassCases(app)
+  if (runMode() || enterCampaign(app)) return brassCases(app)
   const { $, extra } = app
   let { vm, e, a } = app
   const get = name => e[name].value
@@ -1136,7 +1137,10 @@ export default function make(app) {
   resize()
   return {
     update: tick,
-    draw: () => art.paint(view),
+    draw(t) {
+      art.paint(view)
+      art.light(t, view)
+    },
     reset,
     resize,
     pause,

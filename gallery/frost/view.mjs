@@ -1,5 +1,7 @@
 import { enterCampaign } from '../campaign-map.mjs'
 import { northernDispatch } from './dispatch.mjs'
+import { longWinter } from './winter.mjs'
+import { flurry, aurora } from './flurry.mjs'
 import { crossing, glints, paintRiver, routeCard } from './sled.mjs'
 import { surface, rng, tau } from '../paint.mjs'
 const pine = [
@@ -149,7 +151,12 @@ export default function make(app) {
     prev = '',
     z = 0
   const cache = new Map()
-  const campaign = enterCampaign(app)
+  const long = longWinter(app)
+  const campaign = !long && enterCampaign(app)
+  const fx = flurry(app, point, pt)
+  let homes = [],
+    seen = 0,
+    ground = 0
   let patrol = null
   if (campaign) {
     patrol = northernDispatch(app, {
@@ -196,8 +203,15 @@ export default function make(app) {
     zone('post-' + i, 'Plot ' + (i + 1), () => e.choose(i)),
   )
   const bags = Array.from({ length: 8 }, (_, i) =>
-    zone('bag-' + i, 'Recover bag ' + (i + 1), () => e.recover(i)),
+    zone('bag-' + i, 'Recover bag ' + (i + 1), () => collect(i)),
   )
+  // Bags that fell on one spot come home with one tap.
+  function collect(i) {
+    const at = [a['bag.x'][i], a['bag.y'][i]]
+    for (let j = 0; j < 8; j++)
+      if (a['bag.count'][j] && Math.hypot(a['bag.x'][j] - at[0], a['bag.y'][j] - at[1]) < 1.2)
+        (long ? e.winterRecover : e.recover)(j)
+  }
   function place(node, kind, index, diameter) {
     if (!W) return
     const [x, y] = point(kind, index)
@@ -225,7 +239,8 @@ export default function make(app) {
       const phase = get('phase')
       if (get('sled') >= 0) e.relocate()
       else if (phase < 0 || phase === 2) reset()
-      else if (get('loose')) e.recover(a['bag.count'].findIndex(v => v > 0))
+      else if (get('loose')) collect(a['bag.count'].findIndex(v => v > 0))
+      else if (long) long.start()
       else e.start()
       sync()
     },
@@ -238,7 +253,7 @@ export default function make(app) {
   })
   const buttons = names.map((_, i) => {
     const b = app.button('build' + i, '', () => {
-      if (!e.build(i + 1)) app.say('Not enough gold')
+      if (!(long ? e.winterBuild : e.build)(i + 1)) app.say('Not enough gold')
       sync()
     })
 
@@ -324,6 +339,8 @@ export default function make(app) {
       crossingNow,
       get('reserve'),
       get('intercepted'),
+      long?.busy,
+      long && get('winterCount'),
     ].join()
     if (prev === state) return
     prev = state
@@ -332,11 +349,12 @@ export default function make(app) {
       home +
       '/8</b><em>WAVE ' +
       q +
-      '/6</em><strong>' +
+      (long ? long.goal : '/6') +
+      '</em><strong>' +
       coin +
       ' G</strong>'
     const end = p < 0 || p === 2
-    forecast.hidden = end || moving || (!winter && q !== 0)
+    forecast.hidden = !!long || end || moving || (!winter && q !== 0)
     forecast.textContent = !winter
       ? 'River run'
       : weather > 0
@@ -359,7 +377,8 @@ export default function make(app) {
       loose +
       ' · Lost ' +
       lost
-    coach.classList.toggle('end', end)
+    coach.classList.toggle('end', end && !long)
+    coach.hidden = !!long && end
     if (end) {
       coach.innerHTML =
         '<b>' +
@@ -390,6 +409,7 @@ export default function make(app) {
     else if (crossingNow) coach.textContent = 'Stop the carrier before the gold arrow.'
     else if (stolen) coach.textContent = 'Stop the carrier before it gets back to the woods.'
     else if (transport) coach.textContent = 'The tower can fire after the sled arrives.'
+    else if (long && p === 0 && (q > 0 || type)) coach.textContent = long.preview()
     else if (winter && !type)
       coach.textContent = 'Build beside the river. Carriers escape on the ice.'
     else if (type)
@@ -412,7 +432,7 @@ export default function make(app) {
           : p === 1
             ? 'Wave active'
             : 'Wave ' + (q + 1)
-    next.disabled = moving ? !!type : p === 1 && !loose
+    next.disabled = moving ? !!type : (p === 1 && !loose) || !!long?.busy
     buttons.forEach((b, i) => {
       b.hidden = moving || !!type || end || p === 3
       b.disabled = coin < e.price(i + 1)
@@ -447,7 +467,7 @@ export default function make(app) {
       }
     }
     pace.disabled = end || moving
-    tally.hidden = !end && p !== 3
+    tally.hidden = !!long || (!end && p !== 3)
     if (!tally.hidden) tally.textContent = 'Stopped ' + get('caught') + ' · Letters lost ' + lost
     position()
   }
@@ -490,7 +510,12 @@ export default function make(app) {
     )
   }
   function layout() {
-    const climate = campaign ? Math.floor((get('delivery') - 1) / 10) : 0
+    const climate = campaign
+      ? Math.floor((get('delivery') - 1) / 10)
+      : long
+        ? long.climate
+        : Math.floor(Math.max(0, get('wave') - 1) / 2) * 2
+    ground = climate
     const snow = [
       ['#83afd9', '#85b1db', '#8cbae0', '#97c1e6', '#a1c9e6', '#bedfed'],
       ['#60b7db', '#80c6d3', '#85cadb', '#67bace', '#9fd9e7', '#cafbff'],
@@ -498,7 +523,8 @@ export default function make(app) {
       ['#7785bc', '#7c87bd', '#7886b5', '#8c9bc8', '#9ba0ce', '#a4b9cf'],
       ['#3b578a', '#425987', '#355381', '#436494', '#5477a6', '#6583ae'],
     ][climate]
-    const rand = rng(8763 + (campaign ? get('delivery') * 719 : 0))
+    const rand = rng(8763 + (campaign ? get('delivery') * 719 : long ? get('winterRoad') * 719 : 0))
+    homes = []
     phone = campaign ? app.py > app.px * 1.02 : app.phone
     document.body.classList.toggle('wideRoute', !phone)
     const scale = phone
@@ -571,7 +597,10 @@ export default function make(app) {
                     : {},
           rand() < 0.81 ? 1 : 1.35,
         )
-      else sprite(cottage, x, y, {}, 0.87)
+      else {
+        sprite(cottage, x, y, {}, 0.87)
+        homes.push([x, y])
+      }
     }
     for (let layer = 0; layer < 4; layer++)
       for (const [x, y] of road)
@@ -624,8 +653,32 @@ export default function make(app) {
     position()
   }
   function draw(t) {
-    if (!bg || frozen !== !!e.frozen()) layout()
+    if (
+      !bg ||
+      frozen !== !!e.frozen() ||
+      (!campaign &&
+        ground !== (long ? long.climate : Math.floor(Math.max(0, get('wave') - 1) / 2) * 2))
+    )
+      layout()
+    fx.frame(t - seen)
+    seen = t
+    g.setTransform(1, 0, 0, 1, Math.round(fx.shake.x), Math.round(fx.shake.y))
     g.drawImage(bg, 0, 0)
+    // Shadows of slow clouds.
+    g.fillStyle = '#17346b12'
+    for (let i = 0; i < 3; i++) {
+      const cx = ((t * 5 + i * W * 0.47) % (W * 1.6)) - W * 0.3,
+        cy = H * (0.22 + 0.29 * i)
+      for (const [dx, dy, r] of [
+        [-26, 3, 24],
+        [0, -5, 32],
+        [29, 4, 26],
+      ]) {
+        g.beginPath()
+        g.ellipse(cx + dx, cy + dy, r, r * 0.55, 0, 0, tau)
+        g.fill()
+      }
+    }
     if (stream.length) {
       if (!frozen) {
         const extent = Math.ceil((e.iceLeft() * unit) / 2)
@@ -725,9 +778,11 @@ export default function make(app) {
         ? { r: '#fff7dd', g: '#648bb1' }
         : a['thief.burn'][i] > 0
           ? { g: '#ff4b37', r: sun }
-          : a['thief.ice'][i] > 0
-            ? { g: '#286ece', r: '#6effff' }
-            : {}
+          : long && a['raider.bear'][i]
+            ? { g: '#5d83b8', b: '#dff4ff', r: '#b8e9ff', f: '#8fb4d8' }
+            : a['thief.ice'][i] > 0
+              ? { g: '#286ece', r: '#6effff' }
+              : {}
       const cargo = !!a['thief.parcels'][i]
       const size = k === 3 ? 1.44 : cargo ? 1.2 : k === 2 ? 1.1 : 1
       list.push([
@@ -771,12 +826,11 @@ export default function make(app) {
       const [x, y] = point('post', i),
         k = a['post.kind'][i],
         [u, v] = pt(a['post.hitX'][i], a['post.hitY'][i])
-      for (let j = 0; j < 20; j++) {
-        const o = j / 20
-        box(x + (u - x) * o, y - 8 + (v - y + 6) * o, 2, 2, colors[k])
-      }
-      disk(u, v, Math.round(1 + f * (k === 3 ? 1 : 0.4)), k === 2 ? '#e1fdff' : '#fff79a')
+      // The muzzle of the tower lights for a moment.
+      disk(x, y - 9, Math.round(1 + f * 0.4), k === 2 ? '#e1fdff' : '#fff79a')
+      if (k !== 3) disk(u, v, 2, k === 2 ? '#e1fdff' : '#fff79a')
     }
+    fx.paint(g, box, disk)
     for (let i = 0; i < 8; i++) {
       if (!a['bag.count'][i]) continue
       const [x, y] = point('bag', i)
@@ -799,19 +853,32 @@ export default function make(app) {
         i % 5 ? 1 : 2,
         i % 4 ? '#f7ffffa0' : 'white',
       )
+    fx.lights(g, [0, 0, 0.35, 0.6, 1][ground] ?? 0, t, homes)
+    if (ground === 4) aurora(g, W, H, t)
+    if (fx.alarm > 0) {
+      const red = g.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, W * 0.62)
+      red.addColorStop(0, '#e7434700')
+      red.addColorStop(1, '#e74347')
+      g.globalAlpha = fx.alarm * 0.42
+      g.fillStyle = red
+      g.fillRect(0, 0, W, H)
+      g.globalAlpha = 1
+    }
     app.g.imageSmoothingEnabled = false
     app.g.drawImage(g.canvas, 0, 0, app.w, app.h)
   }
   function update(dt) {
+    if (long) long.follow(dt)
     if (get('phase') === 1 && get('sled') < 0 && !guide.open) {
       delta += dt * rate * 60
       while (delta >= 1) {
-        e.tick()
+        if (long) e.winterTick()
+        else e.tick()
         z++
         delta--
       }
       sync()
-    }
+    } else if (long) sync()
   }
   function press(p) {
     let best = unit * 0.86,
@@ -833,13 +900,19 @@ export default function make(app) {
   function reset() {
     const winter = !!get('winter')
     if (guide.open) guide.close()
-    e.init()
+    if (long) long.open()
+    else e.init()
     if (winter) e.route(1)
+    fx.reset()
     bg = null
     prev = ''
     delta = 0
     z = 0
     sync()
+  }
+  if (long) {
+    long.retry = reset
+    long.refresh = sync
   }
   reset()
   return {
@@ -847,7 +920,8 @@ export default function make(app) {
     update,
     press,
     reset,
-    result: () => (get('phase') === 2 ? ['won'] : get('phase') === -1 ? ['lost'] : null),
+    result: () =>
+      long ? null : get('phase') === 2 ? ['won'] : get('phase') === -1 ? ['lost'] : null,
     resize() {
       bg = null
     },

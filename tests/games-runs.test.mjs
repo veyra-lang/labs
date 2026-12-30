@@ -7,7 +7,14 @@ import { gallerySource } from '../tools/lib/gallery-source.mjs'
 import { dailySeed, firstDay } from '../gallery/passport.mjs'
 import { medalFor } from '../gallery/run.mjs'
 import { rankFor, reward, vespersMarks, windowSeed, clock } from '../gallery/glass/vespers.mjs'
+import { position, dailyCount } from '../gallery/chess/rush.mjs'
 import { dailyHours, dailyMarks, expressMarks } from '../gallery/rail/night.mjs'
+import {
+  dailyWaves,
+  dailyMarks as postDay,
+  perfect,
+  winterMarks,
+} from '../gallery/frost/winter.mjs'
 import { dailyValleys, dailyMarks as roadDay, roadMarks, helpFor } from '../gallery/silk/road.mjs'
 
 const programs = new Map()
@@ -126,4 +133,59 @@ test('Red Thread: a hand that reacts late still earns the daily gold on most day
   assert.ok(medals[3] >= 7, String(medals))
   assert.ok(roadMarks[0] < roadMarks[1] && roadMarks[1] < roadMarks[2])
   assert.ok(helpFor(1) < helpFor(6) && helpFor(30) === 1)
+})
+test('Winter Post: a steady player keeps the daily gold and archers alone do not', () => {
+  const { e, get } = open('frost')
+  let plain = 0
+  for (let day = firstDay; day < firstDay + 14; day++) {
+    const seed = dailySeed('frost', day)
+    e.openWinter(seed)
+    let raiders = 0
+    for (let i = 1; i <= dailyWaves; i++) raiders += e.winterMuster(i)
+    const marks = postDay(raiders)
+    const points = e.winterRun(seed, dailyWaves, 1)
+    assert.equal(get('letters') + get('lost') + get('stolen') + get('loose'), 8)
+    assert.ok(points <= perfect(raiders))
+    assert.equal(medalFor(points, marks), 3)
+    plain += medalFor(e.winterRun(seed, dailyWaves, 0), marks) === 3 ? 1 : 0
+  }
+  assert.ok(plain <= 7, 'archers alone took gold on ' + plain + ' of 14 days')
+})
+test('Winter Post: the long winter ends, and gold is a wave a steady player reaches', () => {
+  const { e, get } = open('frost')
+  const waves = []
+  for (let seed = 1; seed <= 16; seed++) {
+    e.winterRun(seed * 7717, 60, 1)
+    assert.equal(get('phase'), -1)
+    waves.push(get('wave') - 1)
+  }
+  waves.sort((a, b) => a - b)
+  assert.ok(waves[0] >= winterMarks[0])
+  assert.ok(waves[8] >= winterMarks[2] - 1, String(waves))
+  assert.ok(waves[15] < 40)
+})
+test('Chess: every rush position is legal and has exactly one mating move', () => {
+  const { e, a, get } = open('chess')
+  const seen = new Set()
+  for (const daily of [false, true])
+    for (let seed = 1; seed <= 8; seed++)
+      for (let i = 0; i < (daily ? dailyCount : 30); i++) {
+        const next = position(seed * 7717, i, daily)
+        assert.ok(next.rank ? e.rushOpen(next.seed, next.rank) : e.rushFile(next.file, next.form))
+        seen.add([...a.board].join())
+        const answer = get('rushAnswer'),
+          depth = get('fileLimit')
+        assert.equal(e.fileProof(depth), answer)
+        if (next.rank) assert.equal(get('fileChoices'), 1)
+        assert.equal(e.filePlay(answer & 63, (answer >> 6) & 63, answer >> 12), 0)
+        assert.equal(get('fileFault'), 0)
+        assert.equal(get('filePhase'), depth === 1 ? 3 : 1)
+        if (depth === 2) {
+          assert.ok(e.fileReply())
+          const last = e.fileClue()
+          assert.equal(e.filePlay(last & 63, (last >> 6) & 63, last >> 12), 0)
+          assert.equal(get('filePhase'), 3)
+        }
+      }
+  assert.ok(seen.size > 270, 'positions repeat: ' + seen.size)
 })

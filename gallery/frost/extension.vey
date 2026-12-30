@@ -2459,3 +2459,381 @@ pub fn dispatchTry(rank: int, a: int, b: int, c: int) -> bool {
 pub fn dispatchReach() -> real {
     return reach(dispatchCrew[crewChoice].kind, dispatchCrew[crewChoice].stars)
 }
+
+// The long winter. Waves have no end and a seed decides the road, every
+// raider and the relics on offer. Weapons and carriers use the same ticks as
+// the six classic waves. Only the raiders and the prizes are new.
+const RELICS = 8
+
+rng winterDraw = xorshift32(1)
+rng winterGift = xorshift32(1)
+buffer relic: int[RELICS]
+buffer relicOffer: int[3]
+buffer raiderNext: int[40]
+field raider[36] { bear: bool }
+state winterLong = false
+state winterSeed = 1
+state winterRoad = 1
+state winterTwist = 0
+state winterPoints = 0
+state winterGap = 0
+state winterUntil = 0
+state winterCount = 0
+state winterDealt = 0
+state winterHome = 0
+state winterRolls = 0
+state winterBuilt = 0
+
+fn draw(n: int) -> int = (winterDraw.next() >>> 1) % n
+
+pub fn openWinter(seed: int) {
+    init()
+    winterLong = true
+    winterSeed = max(1, seed)
+    winterDraw.seed(winterSeed * 48271 | 1)
+    repeat 5 {
+        winterDraw.next()
+    }
+    winterRoad = 1 + draw(50)
+    dispatchRoad(winterRoad)
+    winter = false
+    bridgeX, bridgeY = -1, -1
+    winterPoints, winterHome = 0, 0
+    winterBuilt = 0
+    each r in raider {
+        r.bear = false
+    }
+    for i in 0..RELICS {
+        relic[i] = 0
+    }
+    winterDeal()
+}
+
+// 0 wolves, 1 foxes, 2 bears, 3 a chief, 4 snow foxes, 5 ice bears.
+fn twistOf(n: int) -> int {
+    if n % 5 == 0 {
+        return 3
+    }
+    if n < 3 {
+        return n - 1
+    }
+    return draw(n > 6 ? 6 : 5) == 3 ? 0 : (winterDraw.next() >>> 1) % (n > 6 ? 6 : 5)
+}
+
+fn winterDeal() {
+    let n = wave + 1
+    winterDraw.seed((winterSeed ^ n * 7919) | 1)
+    repeat 3 {
+        winterDraw.next()
+    }
+    winterTwist = twistOf(n)
+    if winterTwist == 3 && n % 5 != 0 {
+        winterTwist = 0
+    }
+    winterCount = min(30, 7 + 2 * n + (winterTwist == 1 ? 3 : 0) - (winterTwist == 2 ? 2 : 0))
+    for i in 0..winterCount {
+        let roll = draw(100)
+        var kind = roll < 46 ? 0 : roll < 74 ? 1 : 2
+        if n == 1 {
+            kind = roll < 80 ? 0 : 1
+        }
+        if winterTwist == 1 && roll < 70 {
+            kind = 1
+        }
+        if winterTwist == 2 && roll < 55 {
+            kind = 2
+        }
+        if winterTwist == 4 && i % 5 == 3 {
+            kind = 4
+        }
+        if winterTwist == 5 && i % 3 == 1 {
+            kind = 5
+        }
+        if winterTwist == 3 && i == winterCount - 1 {
+            kind = 3
+        }
+        raiderNext[i] = kind
+    }
+    winterDealt = 0
+    winterGap = max(17, 50 - 3 * n)
+}
+
+// The number of raiders in one wave, for the medals of a daily run.
+pub fn winterMuster(n: int) -> int {
+    let now = wave
+    wave = n - 1
+    winterDeal()
+    let count = winterCount
+    wave = now
+    winterDeal()
+    return count
+}
+
+pub fn winterLife(n: int) -> int = 16 + n * 9 + n * n * 5 + n * n * n / 6
+
+fn winterSpawn() {
+    each t in thief {
+        if t.life >= 1 {
+            continue
+        }
+        let kind = raiderNext[winterDealt]
+        let strength = winterLife(wave)
+        t.life = kind == 3 ? strength * 7 : kind == 5 ? strength * 5 / 2 : kind == 2 ? strength * 2 :
+            kind == 1 || kind == 4 ? strength * 2 / 3 : strength
+        t.enemy = kind == 5 ? 2 : kind == 4 ? 1 : kind
+        if relic[7] > 0 && winterDealt % 5 == 0 {
+            t.life = max(1, t.life / (1 + relic[7]))
+        }
+        t.d = .0
+        t.parcels = 0
+        t.skater = false
+        t.hidden = kind == 4
+        if t.hidden {
+            t.d = stop[7].start
+        }
+        t.ice = 0
+        t.burn = 0
+        t.initial = t.life
+        t.speed = ((kind == 3 ? .79 : kind == 2 || kind == 5 ? .95 : kind == 1 || kind == 4 ? 2.3 :
+            1.5) + .05 * real(min(wave, 14))) * (relic[0] == 0 ? 1.0 : relic[0] == 1 ? .91 : .84)
+        raider[t.index].bear = kind == 5
+        winterDealt += 1
+        waiting -= 1
+        active += 1
+        winterUntil = winterGap
+        break
+    }
+}
+
+pub fn winterStart() -> bool {
+    if phase != 0 || !winterLong {
+        return false
+    }
+    phase = 1
+    wave += 1
+    waiting = winterCount
+    until = 1000000
+    winterUntil = 0
+    return true
+}
+
+fn winterSettle() {
+    if phase == 1 || phase == 3 || phase == -1 {
+        return
+    }
+    // Every letter at home pays again after every wave.
+    phase = 0
+    winterHome = letters
+    winterPoints += 25 * letters
+    coins += 4 + 2 * min(wave, 12) + 14 * relic[4]
+    winterRolls = 0
+    winterDeal()
+}
+
+fn hasten(kind: int, times: int) {
+    if times > 0 && elapsed % 4 == 0 {
+        each p in post {
+            if p.kind == kind && p.wait > 0 {
+                p.wait = max(0, p.wait - min(3, times))
+            }
+        }
+    }
+}
+
+pub fn winterTick() {
+    if phase != 1 {
+        return
+    }
+    winterUntil -= 1
+    if waiting > 0 && winterUntil <= 0 {
+        winterSpawn()
+    }
+    each t in thief {
+        if raider[t.index].bear {
+            t.ice = 0
+        }
+    }
+    hasten(1, relic[1])
+    hasten(2, relic[2])
+    hasten(3, relic[3])
+    let before = caught
+    tick()
+    winterPoints += 10 * (caught - before)
+    winterSettle()
+}
+
+pub fn winterRecover(i: int) -> bool {
+    let ok = recover(i)
+    if ok {
+        winterSettle()
+    }
+    return ok
+}
+
+pub fn winterBuild(kind: int) -> bool {
+    let ok = build(kind)
+    if ok {
+        winterBuilt += 1
+        coins += 12 * relic[5]
+    }
+    return ok
+}
+
+// Three different relics. A lost letter can be found only if one is lost.
+pub fn winterOffer() {
+    winterGift.seed((winterSeed ^ wave * 104729) + winterRolls * 31 | 1)
+    repeat 3 {
+        winterGift.next()
+    }
+    var count = 0
+    repeat 200 {
+        if count == 3 {
+            break
+        }
+        let k = (winterGift.next() >>> 1) % RELICS
+        if k == 6 && lost == 0 || k == 0 && relic[0] > 1 || k == 7 && relic[7] > 2 {
+            continue
+        }
+        var free = true
+        for i in 0..count {
+            if relicOffer[i] == k {
+                free = false
+            }
+        }
+        if free {
+            relicOffer[count] = k
+            count += 1
+        }
+    }
+    winterRolls += 1
+}
+
+pub fn winterReroll() -> bool {
+    if coins < 30 {
+        return false
+    }
+    coins -= 30
+    winterOffer()
+    return true
+}
+
+pub fn winterTake(slot: int) -> bool {
+    if slot < 0 || slot > 2 || phase != 0 {
+        return false
+    }
+    let k = relicOffer[slot]
+    if k == 6 {
+        if lost == 0 {
+            return false
+        }
+        lost -= 1
+        letters += 1
+    }
+    relic[k] += 1
+    return true
+}
+
+// How much of the road a tower on this plot can reach.
+fn cover(i: int, reachNow: real) -> int {
+    var total = 0
+    for leg in 1..9 {
+        let long = stop[leg].start - stop[leg - 1].start
+        var at = .0
+        while at < long {
+            let u = mix(stop[leg - 1].x, stop[leg].x, at / long)
+            let v = mix(stop[leg - 1].y, stop[leg].y, at / long)
+            if sqr(u - post[i].x) + sqr(v - post[i].y) < sqr(reachNow) {
+                total += 1
+            }
+            at += .5
+        }
+    }
+    return total
+}
+
+// A plain player: fill the plots that see the most road, then upgrade them.
+// care 0 buys archers only and never upgrades, 1 is steady play.
+pub fn winterShop(care: int) {
+    repeat 24 {
+        var best = -1
+        var worth = 0
+        var built = 0
+        each p in post {
+            if p.kind > 0 {
+                built += 1
+                continue
+            }
+            let c = cover(p.index, 2.8)
+            if c > worth {
+                worth = c
+                best = p.index
+            }
+        }
+        let kind = care == 0 ? 1 : built % 4 == 1 ? 2 : built % 4 == 3 ? 3 : 1
+        var step = -1
+        if care > 0 {
+            var top = 0
+            each p in post {
+                if p.kind > 0 && p.level < 3 {
+                    let c = cover(p.index, 2.8) * 10 / p.level
+                    if c > top {
+                        top = c
+                        step = p.index
+                    }
+                }
+            }
+        }
+        if built < 4 || step < 0 || built < 10 && winterRolls % 2 == 1 && best >= 0 {
+            if best < 0 || coins < price(kind) {
+                return
+            }
+            selected = best
+            winterBuild(kind)
+        } else {
+            selected = step
+            if !upgrade() {
+                return
+            }
+        }
+    }
+}
+
+pub fn winterRun(seed: int, waves: int, care: int) -> int {
+    openWinter(seed)
+    repeat waves {
+        if wave > 0 {
+            winterOffer()
+            winterTake(care == 0 ? 0 : relicOffer[0] == 5 ? 1 : 0)
+        }
+        winterShop(care)
+        winterStart()
+        repeat 40000 {
+            if phase == 3 || phase == 1 && loose > 0 && elapsed % 90 == 0 {
+                for i in 0..8 {
+                    if bag[i].count > 0 {
+                        winterRecover(i)
+                    }
+                }
+            }
+            if phase != 1 {
+                break
+            }
+            if elapsed % 60 == 0 {
+                winterShop(care)
+            }
+            winterTick()
+        }
+        if phase < 0 {
+            break
+        }
+    }
+    let result = winterPoints
+    return result
+}
+
+test "a steady player gets through the first long winter waves" {
+    let points = winterRun(2026, 5, 1)
+    assert phase == 0 && wave == 5 && letters > 0
+    assert points > 0 && letters + lost + stolen + loose == 8
+    assert winterRun(2026, 5, 1) == points
+}

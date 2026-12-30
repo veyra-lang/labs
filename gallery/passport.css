@@ -742,3 +742,106 @@
 body[data-state]:not([data-state='look']) #passDock {
   display: none;
 }
+
+.offerSheet {
+  --offer-line: var(--a, #ffe980);
+  width: min(660px, 94vw);
+  box-sizing: border-box;
+  padding: 24px;
+  border: 2px solid var(--offer-line);
+  border-radius: 18px;
+  color: #fff6d8;
+  background: var(--offer-page, #10243d);
+  text-align: center;
+  font:
+    600 15px/1.4 Manrope,
+    sans-serif;
+}
+.offerSheet::backdrop {
+  background: #06101dbd;
+  backdrop-filter: blur(4px);
+}
+.offerSheet small {
+  color: var(--offer-line);
+  font:
+    800 14px Manrope,
+    sans-serif;
+}
+.offerSheet h2 {
+  margin: 4px 0 18px;
+  font:
+    700 27px/1.2 var(--offer-title, Title),
+    Manrope,
+    sans-serif;
+}
+.offerSheet .offers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.offerSheet .offer {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 7px;
+  min-height: 168px;
+  padding: 18px 12px;
+  border: 1px solid color-mix(in srgb, var(--offer-line) 35%, transparent);
+  border-radius: 13px;
+  color: inherit;
+  background: var(--offer-card, #1a3556);
+  white-space: normal;
+  font:
+    600 14px/1.35 Manrope,
+    sans-serif;
+}
+.offerSheet .offer:is(:hover, :focus-visible) {
+  border-color: var(--offer-line);
+  background: var(--offer-lit, #244872);
+  outline: none;
+}
+.offerSheet .offer svg {
+  width: 40px;
+  height: 40px;
+  color: var(--offer-line);
+}
+.offerSheet .offer b {
+  font:
+    800 16px/1.2 Manrope,
+    sans-serif;
+}
+.offerSheet .offerExtra {
+  min-height: 40px;
+  margin-top: 14px;
+  padding: 0 18px;
+  border: 1px solid color-mix(in srgb, var(--offer-line) 35%, transparent);
+  border-radius: 10px;
+  color: inherit;
+  background: none;
+  font:
+    800 14px Manrope,
+    sans-serif;
+}
+.offerSheet .offerExtra:disabled {
+  opacity: 0.45;
+}
+@media (max-width: 560px) {
+  .offerSheet {
+    padding: 18px 14px;
+  }
+  .offerSheet .offers {
+    grid-template-columns: 1fr;
+  }
+  .offerSheet .offer {
+    min-height: 0;
+    grid-template-columns: 40px 1fr;
+    justify-items: start;
+    text-align: left;
+    padding: 12px 14px;
+    column-gap: 14px;
+    row-gap: 1px;
+  }
+  .offerSheet .offer svg {
+    grid-row: 1 / 3;
+  }
+}

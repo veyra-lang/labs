@@ -1,5 +1,6 @@
 import { campaignBook } from '../campaign-map.mjs'
 import { cases } from './cases.mjs'
+import { puzzleRush, dailyCount, rushClock } from './rush.mjs'
 import { coach } from './coach.mjs'
 import { engraving } from './engraving.mjs'
 import { decode, square, notation } from './notation.mjs'
@@ -15,6 +16,7 @@ const colour = side => (side > 0 ? 'White' : 'Black')
 const asTurn = n => (n === 1 ? 'one' : n === 2 ? 'two' : 'three')
 const compact = m => [m.from, m.to, m.promote ?? 0]
 export function brassCases(app) {
+  const rush = puzzleRush(app)
   const { e, a, vm, $, get, extra } = app
   const art = engraving(app)
   const { piece, why } = coach()
@@ -36,13 +38,22 @@ export function brassCases(app) {
   crown.addEventListener('keydown', ev => ev.stopPropagation())
   document.body.append(crown)
   $('closeCrown').onclick = () => crown.close()
-  const book = campaignBook(app, {
-    chapters,
-    titles: cases.map(row => row[0]),
-    noun: 'Case',
-    stamps: 'files sealed',
-    open,
-  })
+  const book =
+    rush?.book ??
+    campaignBook(app, {
+      chapters,
+      titles: cases.map(row => row[0]),
+      noun: 'Case',
+      stamps: 'files sealed',
+      open,
+    })
+  if (rush) {
+    $('desk').classList.add('rushing')
+    $('caseTrail').innerHTML =
+      '<div id="rushClock"><i></i><b></b></div><div id="rushMarks" role="img"></div>'
+    rush.load = () => open(0, null)
+    rush.retry = () => rush.begin()
+  }
   const buttons = [],
     speeds = [1, 2, 4, 0.5]
   const view = {
@@ -75,7 +86,7 @@ export function brassCases(app) {
     brief = '',
     pointer = null,
     blocked = false
-  const legal = () => !blocked && !crown.open && !book.shown && stage() === 0
+  const legal = () => !blocked && !crown.open && !book.shown && !rush?.hold && stage() === 0
   function clear() {
     view.selected = -1
     view.tiles.clear()
@@ -88,7 +99,19 @@ export function brassCases(app) {
     art.invalidate()
   }
   function opening() {
-    title = get('checked') >= 0 ? 'Your king is in check' : 'Find the continuation'
+    title =
+      get('checked') >= 0
+        ? 'Your king is in check'
+        : rush
+          ? 'One move works'
+          : 'Find the continuation'
+    if (rush) {
+      brief =
+        get('fileLeft') === 1
+          ? 'Give mate. Every other move is a miss.'
+          : 'Mate in two. The first move must hold against every reply.'
+      return
+    }
     brief =
       book.current === 1
         ? 'Choose your queen on g4, then a square that gives mate.'
@@ -138,6 +161,7 @@ export function brassCases(app) {
   }
   function attempt(m, playback = false) {
     const text = notation(vm, ...compact(m))
+    rush?.wake()
     const code = e.filePlay(...compact(m))
     if (code !== 0) {
       if (playback) return false
@@ -158,10 +182,14 @@ export function brassCases(app) {
     log(m, text)
     moves.push(compact(m))
     if (!playback) art.move(m)
+    if (rush && stage() !== 3 && (stage() === 2 || get('fileFault'))) {
+      miss(text)
+      return true
+    }
     if (stage() === 3) {
       if (playback) return false
       book.finish()
-      title = book.practice ? 'Mate · practice' : 'Case sealed'
+      title = rush ? 'Checkmate' : book.practice ? 'Mate · practice' : 'Case sealed'
       brief =
         get('lessonCovered') +
         ' squares covered · ' +
@@ -185,12 +213,27 @@ export function brassCases(app) {
     }
     return true
   }
+  // Take the wrong move back and show the one that works.
+  function miss(text) {
+    rush.missed()
+    e.fileUndo()
+    const best = e.fileClue()
+    art.stop()
+    clear()
+    view.last = []
+    notes = []
+    title = text + ' is not mate'
+    brief =
+      best < 0 ? 'Another move was needed.' : notation(vm, ...compact(decode(best))) + ' works.'
+    if (best >= 0) view.hint = decode(best)
+    sync()
+  }
   function open(id, saved) {
     variant =
       Number.isInteger(saved?.variant) && saved.variant >= 0 && saved.variant <= 255
         ? saved.variant
         : 0
-    if (!e.fileOpen(id, variant)) throw Error('Invalid composition')
+    if (!(rush ? rush.deal() : e.fileOpen(id, variant))) throw Error('Invalid composition')
     art.stop()
     clear()
     view.flip = get('filePlayer') < 0
@@ -220,8 +263,10 @@ export function brassCases(app) {
         if (stage() === 1) reply(true)
       }
     }
-    $('caseMap').firstElementChild.textContent = book.label + ' ▾'
-    $('caseMap').lastElementChild.textContent = book.title
+    if (!rush) {
+      $('caseMap').firstElementChild.textContent = book.label + ' ▾'
+      $('caseMap').lastElementChild.textContent = book.title
+    }
     sync()
   }
   function sync() {
@@ -238,7 +283,8 @@ export function brassCases(app) {
     $('caseNote').dataset.mode = String(p)
     $('caseNote').firstElementChild.textContent = title
     $('caseNote').lastElementChild.textContent = brief
-    $('caseTrail').textContent = notes.length ? notes.join('   ·   ') : book.chapter
+    if (rush) meter()
+    else $('caseTrail').textContent = notes.length ? notes.join('   ·   ') : book.chapter
     $('caseUndo').disabled = p !== 3 && get('ply') === 0
     $('caseUndo').textContent = p === 3 ? 'Replay' : 'Back'
     $('caseHint').disabled = p !== 0 && (p !== 3 || !alternate)
@@ -274,7 +320,7 @@ export function brassCases(app) {
         (view.tiles.has(k) ? ' · legal destination' : '')
       b.setAttribute('aria-label', text)
       b.setAttribute('aria-pressed', String(k === view.selected))
-      b.disabled = p !== 0
+      b.disabled = p !== 0 || !!rush?.hold
       b.tabIndex =
         k ===
         (view.focus >= 0
@@ -286,6 +332,44 @@ export function brassCases(app) {
           : -1
     }
     art.invalidate()
+  }
+  function meter() {
+    const f = rush.facts
+    $('caseMap').firstElementChild.textContent = rush.daily
+      ? 'Position ' + Math.min(dailyCount, f.index + 1) + ' / ' + dailyCount
+      : f.streak > 1
+        ? f.streak + ' in a row'
+        : 'Solved'
+    $('caseMap').lastElementChild.textContent = f.solved + (rush.daily ? ' solved' : '')
+    $('rushClock').hidden = rush.daily
+    const row = $('rushMarks'),
+      slots = rush.daily ? dailyCount : 3
+    row.replaceChildren(
+      ...Array.from({ length: slots }, (_, i) => {
+        const mark = document.createElement('i')
+        mark.className = rush.daily
+          ? f.marks[i] === undefined
+            ? i === f.index
+              ? 'now'
+              : ''
+            : f.marks[i]
+              ? 'yes'
+              : 'no'
+          : i < f.strikes
+            ? 'no'
+            : ''
+        return mark
+      }),
+    )
+    row.setAttribute('aria-label', rush.daily ? f.solved + ' solved' : f.strikes + ' of 3 misses')
+  }
+  function clockFace() {
+    const { clock } = rush.facts
+    $('rushClock').firstElementChild.style.transform = 'scaleX(' + clock / rushClock + ')'
+    $('rushClock').classList.toggle('late', clock < 20)
+    const text = Math.floor(clock / 60) + ':' + String(Math.floor(clock % 60)).padStart(2, '0')
+    if ($('rushClock').lastElementChild.textContent !== text)
+      $('rushClock').lastElementChild.textContent = text
   }
   function select(k) {
     clear()
@@ -396,10 +480,15 @@ export function brassCases(app) {
     board.append(b)
   }
   function retry(version = 0) {
+    if (rush) {
+      rush.begin()
+      return
+    }
     open(book.current, { variant: version })
     save()
   }
   function undo() {
+    if (rush) return
     if (stage() === 3) {
       retry()
       return
@@ -417,6 +506,7 @@ export function brassCases(app) {
     sync()
   }
   function hint() {
+    if (rush) return
     if (stage() === 0) book.slip()
     if (stage() === 3 && alternate) {
       retry(alternate)
@@ -501,10 +591,16 @@ export function brassCases(app) {
   book.start()
   return {
     update(dt) {
+      if (rush && !blocked) {
+        rush.tick(dt)
+        clockFace()
+        if (rush.hold) return
+      }
       if (!blocked && !book.shown && stage() === 1 && (timer -= dt * speeds[speed]) <= 0) reply()
     },
-    draw() {
+    draw(t) {
       art.paint(view)
+      art.light(t, view)
     },
     resize,
     reset() {

@@ -1177,8 +1177,121 @@
   min-height: 34px;
   font-size: 11px;
 }
-.dossier #desk #caseMap{padding:10px 0 15px;border-left:none;border-right:none}
-.dossier #desk.stackFiles #caseMap{padding:0 0 4px;justify-content:center}
-.dossier #desk.closeFiles:not(.stackFiles) #caseMap{padding:4px 0 9px}
-.dossier #desk #caseActions button{min-width:0;padding:0 4px}
-.dossier #desk.closeFiles #caseActions button{min-height:34px;padding:0 2px}
+.dossier #desk #caseMap {
+  padding: 10px 0 15px;
+  border-left: none;
+  border-right: none;
+}
+.dossier #desk.stackFiles #caseMap {
+  padding: 0 0 4px;
+  justify-content: center;
+}
+.dossier #desk.closeFiles:not(.stackFiles) #caseMap {
+  padding: 4px 0 9px;
+}
+.dossier #desk #caseActions button {
+  min-width: 0;
+  padding: 0 4px;
+}
+.dossier #desk.closeFiles #caseActions button {
+  min-height: 34px;
+  padding: 0 2px;
+}
+.rushing #caseMap {
+  pointer-events: none;
+}
+.rushing #caseMap b {
+  font-size: clamp(30px, 4vw, 54px);
+  font-variant-numeric: tabular-nums;
+}
+.rushing #caseNote strong {
+  letter-spacing: 0.3px;
+  text-transform: none;
+}
+.rushing #caseTrail {
+  display: grid;
+  gap: 12px;
+  border: 0;
+}
+#rushClock {
+  position: relative;
+  height: 30px;
+  border: 1px solid var(--wire);
+  border-radius: 4px;
+  overflow: hidden;
+}
+#rushClock i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #8a6a3e, #f9d99b);
+  transform-origin: left;
+}
+#rushClock b {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: #fff8e6;
+  font: 700 15px Plex;
+  text-shadow: 0 1px 4px #000c;
+}
+#rushClock.late i {
+  background: #d0522f;
+}
+#rushMarks {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+#rushMarks i {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid #d6bd7e80;
+  border-radius: 50%;
+}
+#rushMarks .now {
+  border-color: #ffe0a0;
+  box-shadow: 0 0 0 3px #ffe0a02e;
+}
+#rushMarks .yes {
+  background: #e8c888;
+}
+#rushMarks .no {
+  border-color: #ff8a66;
+  background: #6d2c20;
+}
+#rushMarks .no::before,
+#rushMarks .no::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 9.2px;
+  height: 2.4px;
+  background: #ffc0a8;
+  transform: rotate(45deg);
+}
+#rushMarks .no::after {
+  transform: rotate(-45deg);
+}
+.rushing #caseActions > :not(#caseFlip) {
+  display: none;
+}
+.rushing #caseActions #caseFlip {
+  grid-column: 1 / -1;
+}
+.dossier #desk.rushing.stackFiles {
+  grid-template-rows: 56px 27px var(--extent) 76px 66px 41px;
+}
+.rushing.stackFiles #caseTrail {
+  gap: 7px;
+}
+.rushing.stackFiles #rushMarks i {
+  width: 20px;
+  height: 20px;
+}
+.rushing.stackFiles #rushMarks .no::before,
+.rushing.stackFiles #rushMarks .no::after {
+  top: 7.4px;
+}

@@ -2,6 +2,7 @@
 // timetable, the offers and the score. This file shows them.
 import { runFrame, runMode } from '../run.mjs'
 import { tones } from '../tones.mjs'
+import { offerSheet } from '../offer.mjs'
 import { passport } from '../passport.mjs'
 
 const dt = 1 / 60
@@ -56,15 +57,7 @@ export function nightExpress(app) {
   sign.className = 'nightSign'
   sign.setAttribute('role', 'status')
   extra.append(sign)
-  const shop = document.createElement('dialog')
-  shop.id = 'nightBreak'
-  shop.setAttribute('aria-labelledby', 'breakTitle')
-  document.body.append(shop)
-  shop.addEventListener('cancel', ev => ev.preventDefault())
-  shop.addEventListener('keydown', ev => {
-    ev.stopPropagation()
-    if (/^Digit[123]$/.test(ev.code)) shop.querySelectorAll('.offer')[ev.code.at(-1) - 1]?.click()
-  })
+  const shop = offerSheet('nightBreak')
   let over = false,
     signTimer = 0
   const api = {
@@ -100,7 +93,7 @@ export function nightExpress(app) {
     reset() {
       over = false
       run.cancel()
-      if (shop.open) shop.close()
+      shop.close()
       e.openNight(run.seed)
       begin()
     },
@@ -150,32 +143,16 @@ export function nightExpress(app) {
   }
   function offer(go) {
     e.nightBreak()
-    shop.innerHTML =
-      '<small></small><h2 id="breakTitle">Pick one for the next hour</h2><div class="offers"></div>'
-    shop.firstChild.textContent =
-      'Hour ' + get('nightHour') + ' done · ' + get('nightHome') + ' trains home'
-    const row = shop.lastChild
-    for (let i = 0; i < 3; i++) {
-      const k = a.nightChoice[i]
-      const b = document.createElement('button')
-      b.className = 'offer'
-      b.innerHTML =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
-        art[k] +
-        '"/></svg><b></b><span></span>'
-      b.children[1].textContent = perks[k][0]
-      b.children[2].textContent = perks[k][1]
-      b.onclick = () => {
-        if (!e.nightTake(i)) return
-        tones.play('coin')
-        shop.close()
-        go()
-      }
-      row.append(b)
-    }
     tones.play('win')
-    shop.showModal()
-    row.firstChild.focus({ preventScroll: true })
+    shop.show({
+      label: 'Hour ' + get('nightHour') + ' done · ' + get('nightHome') + ' trains home',
+      title: 'Pick one for the next hour',
+      cards: [0, 1, 2].map(i => [art[a.nightChoice[i]], ...perks[a.nightChoice[i]]]),
+      pick(i) {
+        if (!e.nightTake(i)) return false
+        go()
+      },
+    })
   }
   return api
 }
