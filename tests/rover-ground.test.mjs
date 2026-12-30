@@ -277,3 +277,53 @@ test('a circuit can say how deep its snow is, and turbo pads stay free', () => {
   assert.ok(Math.abs(field.at(20, -2) - 0.02) < 0.002)
   assert.equal(field.at(40, 1), 0)
 })
+
+test('town snow is thin, open snow is deep', () => {
+  const track = { ...ring([5]), snow: { town: s => (s < 80 ? 1 : 0) } }
+  const field = snowField(track)
+  const mean = from => {
+    let sum = 0
+    for (let s = from; s < from + 60; s += 0.5) sum += field.at(s, 0.4)
+    return sum / 120
+  }
+  assert.ok(mean(10) < 0.018, 'asphalt shows through')
+  assert.ok(mean(90) > mean(10) * 1.6)
+})
+
+test('a rover with four wheels leaves the lines of its own hubs, front wheels steer', () => {
+  const track = ring([5])
+  const log = treadLog(track)
+  const car = rover(track)
+  car.wheels.length = 4
+  car.wheels.forEach((w, k) => {
+    w.hub = [k % 2 ? 0.3 : -0.3, k < 2 ? -0.2 : 0.2]
+    w.radius = 0.12
+    w.omega = 6 / 0.12
+    w.turn = k < 2 ? 0.2 : 0
+  })
+  drive(log, [car], 200)
+  const map = nearMap(log, small)
+  map.show(1, 200)
+  assert.ok(map.at(6, 0.3).height < -0.02 && map.at(6, -0.3).height < -0.02)
+  assert.equal(map.at(6, 0.2).height, 0)
+  const skews = new Set(Array.from(log.skew.subarray(0, log.count)))
+  assert.ok(
+    skews.has(0) && [...skews].some(v => Math.abs(v) >= 19),
+    'the front wheels stand at an angle',
+  )
+})
+
+test('fresh snow fills a track slowly', () => {
+  const track = ring([5])
+  const log = treadLog(track)
+  log.snowfall = tick => tick * 1e-5
+  drive(log, [rover(track)], 200)
+  const deep = tick => {
+    const map = nearMap(log, small)
+    map.show(1, tick)
+    return map.at(6, 0.235).height
+  }
+  const [now, later, gone] = [200, 1300, 4000].map(deep)
+  assert.ok(now < later && later < gone, `${now} ${later} ${gone}`)
+  assert.ok(gone > -0.004)
+})
