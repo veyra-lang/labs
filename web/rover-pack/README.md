@@ -49,7 +49,8 @@ last one that holds it: the page after it already has the pack inside.
 | `driver.mjs`                           | Profile, levels, goals, stickers, unlocks                                                                       |
 | `duel.mjs`                             | Laps as links                                                                                                   |
 | `skies.mjs`, `post.mjs`, `scenery.mjs` | Light, finishing pass, effects                                                                                  |
-| `radio.mjs`                            | Music and cues                                                                                                  |
+| `radio.mjs`                            | Cues                                                                                                            |
+| `music.mjs`, `music/`                  | The songs and the band that follows the race, see below                                                         |
 | `director.mjs`                         | Opening flight, television and photo cameras                                                                    |
 | `hud.mjs`, `screens.mjs`, `pack.css`   | Display and menus                                                                                               |
 | `ride.mjs`, `hull.mjs`                 | The steady camera and the lower back of the rover                                                               |
@@ -70,3 +71,21 @@ find. To move the pack into the sources of the game, make the changes listed in
 node --test tests/rover-pack.test.mjs
 VEYRA_SITE=site node --test tests/rover-pack.test.mjs   # also checks every place
 ```
+
+## Music
+
+Every island has one song, the New Year circuit has its own. No recordings: `music/studio.mjs`
+computes every string, drum and pipe once per song in a worker, `music/band.mjs` plays the results
+with native audio nodes at exact times.
+
+- `music/songs/*.mjs` hold notes, rhythms and the order of the sections. The writing is explained
+  at the top of `music/score.mjs`. A bar that does not add up throws.
+- `music/conductor.mjs` walks through the form (grid, road, last lap, win, podium, lost, calm) and
+  gives every note a human place in time.
+- `music/mood.mjs` reads the race: speed, a rival within a second, air, crash, last lap, result.
+- `music/live.mjs` turns that into music on the next beat or bar and never cuts a sound.
+- `pack.music.duck(depth, seconds)` makes room for something that must be heard.
+
+A new song: copy a file in `music/songs`, add it to `music/songs/index.mjs` in the order of the
+regions and run `node --test tests/rover-music.test.mjs`. The tests ask for three minutes without a
+passage of eight bars that returns note for note, and for long notes that rest on their chords.

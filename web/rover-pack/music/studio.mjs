@@ -637,7 +637,22 @@ export function studio(rate) {
         [-3, 2],
       )
       // The third pair of the course is an octave higher.
-      mix(x, string({ f: f * 2.002, seconds: o.seconds, ring: 1.2, ringHigh: 0.3, high: 5000, at: 0.1, soft: 5200, width: 0.00016, scrape: 0.2 }), 0.3, 0.0021)
+      mix(
+        x,
+        string({
+          f: f * 2.002,
+          seconds: o.seconds,
+          ring: 1.2,
+          ringHigh: 0.3,
+          high: 5000,
+          at: 0.1,
+          soft: 5200,
+          width: 0.00016,
+          scrape: 0.2,
+        }),
+        0.3,
+        0.0021,
+      )
       const out = box(
         x,
         [
@@ -848,7 +863,12 @@ export function studio(rate) {
         o.seconds,
         touch(0.18, 0.6),
       )
-      return eq(mix(x, eq(puff(0.02, 0.0002, 0.006), 'band', 3400, 0.6), peak(x) * 0.8), 'high', 300, 0.7)
+      return eq(
+        mix(x, eq(puff(0.02, 0.0002, 0.006), 'band', 3400, 0.6), peak(x) * 0.8),
+        'high',
+        300,
+        0.7,
+      )
     },
     // A big bronze bell in a tower, with the minor third that every such bell has.
     tower(o) {
