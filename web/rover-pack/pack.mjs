@@ -23,6 +23,8 @@ import { scenery } from './scenery.mjs'
 import { radio } from './radio.mjs'
 import { director, INTRO } from './director.mjs'
 import { ride } from './ride.mjs'
+import { beacon } from './beacon.mjs'
+import { lookBack } from './behind.mjs'
 import { lower } from './hull.mjs'
 import { hud as display } from './hud.mjs'
 import { screens } from './screens.mjs'
@@ -31,6 +33,15 @@ import { ground } from './ground.mjs'
 import { world } from './world.mjs'
 import { online } from './online.mjs'
 import { menus } from './menus.mjs'
+import { paint } from './paint.mjs'
+import { parts } from './parts.mjs'
+import { smash } from './smash.mjs'
+import { tracks } from './tracks.mjs'
+import { physics } from './physics.mjs'
+import { light } from './light.mjs'
+import { perf } from './perf.mjs'
+import { sound } from './sound.mjs'
+import { weather } from './weather.mjs'
 
 const NAMES = {
   championship: 'Championship',
@@ -209,6 +220,8 @@ export function create(host) {
   /** Wrap a simulation. Live races also feed the style score. */
   pack.lower = lower
   pack.steady = ride()
+  pack.blink = beacon()
+  Object.assign(pack, lookBack())
   pack.wrap = (race, track, p, alive, skill) => {
     if (!p) return race
     const items = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
@@ -426,7 +439,6 @@ export function create(host) {
       const speed = info.cam < 2 && !reduced ? clamp((Math.abs(car.speed) - 7.2) / 4) : 0
       finisher.render(draw, camera, info.sunDir, look, {
         blur: push * 0.85 + speed * 0.25,
-        lines: push * 0.8,
         flash: flash * 0.05,
         time: info.time,
       })
@@ -813,6 +825,22 @@ export function create(host) {
     }
   }
   pack.setDuel = value => (duel = value)
-  for (const area of [garage, ground, world, online, menus]) area(host, pack)
+  for (const area of [
+    garage,
+    ground,
+    world,
+    online,
+    menus,
+    paint,
+    parts,
+    smash,
+    tracks,
+    physics,
+    light,
+    perf,
+    sound,
+    weather,
+  ])
+    area(host, pack)
   return pack
 }
