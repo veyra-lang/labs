@@ -6,7 +6,7 @@
   transform: translateX(-50%);
   display: grid;
   justify-items: center;
-  gap: 0.34em;
+  gap: 0.16em;
   font-size: min(2.05vw, 3.7vh);
   line-height: 1;
   white-space: nowrap;
@@ -39,12 +39,16 @@
 .survival.two .left {
   background: #3a2403e6;
 }
+.survival .who,
+.survival .road {
+  padding: 0.18em 0.6em 0.22em;
+  background: #100c0ad4;
+}
 .survival .who:empty,
 .survival-out[hidden] {
   display: none;
 }
 .survival.mine .who {
-  padding: 0.16em 0.6em 0.2em;
   background: #d0230f;
   animation: last-now 0.9s ease-in-out infinite alternate;
 }
@@ -58,7 +62,6 @@
   align-items: center;
   gap: 0.42em;
   font-size: 0.86em;
-  color: #ffc35a;
 }
 .survival .road.near {
   display: flex;
@@ -80,6 +83,7 @@
 }
 .survival .road em {
   font-style: normal;
+  color: #ffc35a;
 }
 .tags .last {
   background: #d0230f;
