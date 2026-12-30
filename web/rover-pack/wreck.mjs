@@ -34,7 +34,7 @@ const OWN = {
   lid: [3.4, 0.55, 1, 0.75, 0.75, 1.5, 0.5],
   pennant: [2.7, 0.7, 0.8, 1.1, 0.8, 2, 0.6],
   lidar: [4.4, 1, 0.3, 0.55, 0.55, 1.9, 0.35],
-  plate: [2.6, 0, 1.1, 0.35, 0.35, 0.3, 0.25],
+  plate: [2.6, 0.5, 0.6, 0.55, 0.55, 2, 0.4],
   bumper: [4, 0, 1.1, 0.4, 0.4, 0.2, 0.3],
 }
 export const PIECES = Object.keys(OWN)
@@ -155,6 +155,7 @@ export function wreck(race, track, options = {}) {
       ]
     }),
   ])
+  let version = 1
   const events = []
   const struck = []
   const spin = new Float64Array(2)
@@ -301,6 +302,7 @@ export function wreck(race, track, options = {}) {
 
   /** Remember a dent (kind 0) or a scrape (kind 1). Close ones grow together. */
   function mark(i, x, y, z, nx, ny, nz, s, kind) {
+    version++
     const r = row(i)
     const h = list(i)
     let best = -1
@@ -355,6 +357,7 @@ export function wreck(race, track, options = {}) {
     if (tick - state[r + LAST] < 16 && p < state[r + HARD] * 1.25) return
     state[r + LAST] = tick
     state[r + HARD] = p
+    version++
     const wheels = ny > 0.6 && y < 0.2
     if (!wheels) mark(i, x, y, z, nx, ny, nz, clamp((p - 0.6) * 13, 3, 100), 0)
     // How much of it comes from which side.
@@ -497,6 +500,7 @@ export function wreck(race, track, options = {}) {
   function wear(i, value) {
     const r = row(i)
     state.fill(0, r, r + ROVER)
+    version++
     state[r + LAST] = -1000
     const data = tidy(value)
     if (!data) return
@@ -539,6 +543,11 @@ export function wreck(race, track, options = {}) {
     feel,
     wear,
     names: i => names[i],
+    /** Changes with every new mark. Call touched() after the state was loaded. */
+    get version() {
+      return version
+    },
+    touched: () => version++,
     /** Things hit since the last call: [thing, rover, speed, x, z]. */
     struck: () => (struck.length ? struck.splice(0) : struck),
     /** Blows and lost parts since the last call. */

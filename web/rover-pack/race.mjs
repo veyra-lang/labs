@@ -297,6 +297,8 @@ export function tuned(race, track, options = {}) {
   const more = harm ? harm.state.byteLength : 0
   return {
     cars: race.cars,
+    data: race.data,
+    base: race,
     inputs: race.inputs,
     items,
     rules,
@@ -316,6 +318,7 @@ export function tuned(race, track, options = {}) {
       new Uint8Array(state.buffer).set(bytes.subarray(cut, cut + extra))
       if (harm) {
         new Uint8Array(harm.state.buffer).set(bytes.subarray(cut + extra))
+        harm.touched()
         harm.struck()
         harm.events()
       }

@@ -8,7 +8,8 @@ import { autoProps, tidyProps } from './props.mjs'
 import { EVERY, yard } from './yard.mjs'
 import { stock } from './stock.mjs'
 import { flecks } from './flecks.mjs'
-import { wreck } from './wreck.mjs'
+import { PIECES, wreck } from './wreck.mjs'
+import { FLIERS, dents } from './damage.mjs'
 
 const lists = new WeakMap()
 /** The things on a circuit: from its plan, else placed by rule. */
@@ -27,9 +28,17 @@ export function propsOf(track) {
 export function withYard(race, field) {
   const { step, save, load } = race
   race.yard = field
+  race.notes = []
   race.step = inputs => {
     const result = step(inputs)
-    if (race.tick % EVERY === 0) field.step(race.cars, race.tick, race.harm?.struck())
+    const { harm } = race
+    if (harm)
+      for (const e of harm.events()) {
+        const form = e.kind === 'part' ? FLIERS.findIndex(f => f.name === e.part) : -1
+        if (form >= 0) field.shed(race.cars[e.rover], e.rover, form, [e.nx, e.ny, e.nz], e.speed)
+        if (race.notes.length < 40) race.notes.push(e)
+      }
+    if (race.tick % EVERY === 0) field.step(race.cars, race.tick, harm?.struck())
     return result
   }
   race.save = () => {
@@ -114,19 +123,25 @@ export function smash(host, pack) {
 
   const wrap = pack.wrap
   pack.wrap = (race, track, p, alive, skill) => {
-    const field = yard(track, propsOf(track))
+    const field = yard(track, propsOf(track), { parts: FLIERS })
+    const all = withYard(wrap(race, track, p, alive, skill), field)
     if (alive) {
-      live = { field, track }
+      live = { field, track, race: all }
       past = null
-    } else past = { field, track }
-    return withYard(wrap(race, track, p, alive, skill), field)
+    } else past = { field, track, race: all }
+    return all
   }
 
+  function clear() {
+    if (!view) return
+    view.stock.dispose()
+    view.flecks.dispose()
+    for (const r of view.rovers) r.dispose()
+  }
   const mount = pack.mount
   pack.mount = stage => {
     mount(stage)
-    view?.stock.dispose()
-    view?.flecks.dispose()
+    clear()
     const { track, scene, camera, quality } = stage
     if (live?.track !== track) live = { field: yard(track, propsOf(track)), track, alone: true }
     view = {
@@ -134,6 +149,11 @@ export function smash(host, pack) {
       camera,
       stock: stock(host, scene, live.field, quality),
       flecks: flecks(host, scene, quality),
+      scene,
+      rovers: (stage.models ?? []).map((model, i) =>
+        dents(host, model, { quality, hero: i === stage.me }),
+      ),
+      seen: [],
     }
     fresh = true
     api.view = view
@@ -141,8 +161,7 @@ export function smash(host, pack) {
   const unmount = pack.unmount
   pack.unmount = () => {
     unmount()
-    view?.stock.dispose()
-    view?.flecks.dispose()
+    clear()
     view = api.view = null
     live = past = null
   }
@@ -179,6 +198,53 @@ export function smash(host, pack) {
     }
   }
 
+  const Q = new host.T.Quat()
+  const one = new host.T.V3(1, 1, 1)
+  const spot = new host.T.V3()
+  const shift = new host.T.Matrix()
+  const out = new Set()
+  /** Dents, bent and lost parts of all rovers. */
+  function wearRovers(field, harm, quick) {
+    const { rovers, seen, scene } = view
+    if (!harm) return
+    if (seen.harm !== harm) {
+      seen.length = 0
+      seen.harm = harm
+    }
+    let worked = false
+    rovers.forEach((r, i) => {
+      // One rover a frame, so that a crash of six costs no long frame.
+      if (seen[i] === harm.version || (worked && !quick)) return
+      seen[i] = harm.version
+      worked = r.show(harm.marks(i), (seen['how' + i] ??= k => harm.stress(i, k)), harm.lost(i))
+    })
+    // Parts that fly and lie about.
+    out.clear()
+    const b = field.bodies
+    for (let k = 0; k < field.count; k++) {
+      const o = k * field.SIZE
+      const owner = b[o + 16]
+      if (owner >= 0 || b[o + 17] === 3) continue
+      const id = -1 - owner
+      const flier = FLIERS[id % 64]
+      const rover = rovers[(id / 64) | 0]
+      const mesh = rover?.release(flier.name, scene)
+      if (!mesh) continue
+      out.add(id)
+      const foot = flier.name === 'pennant' ? [-0.25, 0.51, -0.076] : [0, 0, 0]
+      Q.set(b[o + 3], b[o + 4], b[o + 5], b[o + 6])
+      mesh.matrix.compose(spot.set(b[o], b[o + 1], b[o + 2]), Q, one)
+      mesh.matrix.multiply(
+        shift.makeTranslation(foot[0] - flier.at[0], foot[1] - flier.at[1], foot[2] - flier.at[2]),
+      )
+      mesh.matrixWorldNeedsUpdate = true
+    }
+    rovers.forEach((r, i) => {
+      for (const name of r.away)
+        if (!out.has(i * 64 + FLIERS.findIndex(f => f.name === name))) r.recall(name)
+    })
+  }
+
   const effects = pack.effects
   pack.effects = (cars, me, time, dt) => {
     effects(cars, me, time, dt)
@@ -204,6 +270,7 @@ export function smash(host, pack) {
         show(e, field, car)
         if (!replay) for (const fn of heard) fn({ ...e, live: true })
       }
+    wearRovers(field, now.race?.harm, fresh)
     view.camera.updateMatrixWorld()
     view.stock.update(
       field,

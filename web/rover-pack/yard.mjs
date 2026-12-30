@@ -384,10 +384,42 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
     things[o + COUNT] = count - things[o + FIRST]
   }
 
-  /** A part of a rover comes off. `form` counts the list `parts`. */
-  function shed(rover, form, x, y, z, q, vx, vy, vz, wx, wy, wz) {
+  const loosePose = { m: new Float64Array(9) }
+  /**
+   * A part of a rover comes off. `form` counts the list `parts`, `n` is the way
+   * the rover was pushed, in its own frame, `speed` how hard.
+   */
+  function shed(car, rover, form, n, speed) {
+    if (!parts[form]) return -1
+    const { m } = pose(car, loosePose)
+    const at = parts[form].at
+    const turn = (a, b, c) => [
+      m[0] * a + m[1] * b + m[2] * c,
+      m[3] * a + m[4] * b + m[5] * c,
+      m[6] * a + m[7] * b + m[8] * c,
+    ]
+    const r = turn(...at)
+    const x = car.x + r[0]
+    const y = car.y + r[1]
+    const z = car.z + r[2]
+    const q = still(m)
     const o = add(SHAPE_NAMES.length + form, -1 - rover * 64 - form, 1, x, y, z, q, 0)
     if (o < 0) return -1
+    // It keeps the speed that the rover had: thrown against the blow and up.
+    const a = noise(rover * 7 + form, clock) - 0.5
+    const b = noise(rover * 7 + form, clock + 5) - 0.5
+    const go = Math.min(5, speed)
+    const w = turn(
+      -n[0] * go * 0.45 + a,
+      1.1 + go * 0.28 + Math.max(0, -n[1]),
+      -n[2] * go * 0.45 + b,
+    )
+    const wx = (n[2] * -2.4 + b * 5) * Math.min(2, go * 0.5)
+    const wy = a * 9
+    const wz = (n[0] * 2.4 + a * 5) * Math.min(2, go * 0.5)
+    const vx = (car.vx || 0) + w[0]
+    const vy = Math.max(1.2, (car.vy || 0) * 0.5 + w[1])
+    const vz = (car.vz || 0) + w[2]
     // The first look at the road may have to walk far.
     let best = 0
     let most = 1e18
@@ -399,7 +431,8 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
       }
     }
     bodies[o + NODE] = best
-    bodies.set([vx, vy, vz, wx, wy, wz], o + 7)
+    const s = turn(wx, wy, wz)
+    bodies.set([vx, vy, vz, s[0], s[1], s[2]], o + 7)
     return o / SIZE
   }
 
@@ -1196,6 +1229,25 @@ export function spin(q, x, y, z) {
     y + q[3] * ty + q[2] * tx - q[0] * tz,
     z + q[3] * tz + q[0] * ty - q[1] * tx,
   ]
+}
+/** The turn of three axes. */
+function still(m) {
+  const t = m[0] + m[4] + m[8]
+  let q
+  if (t > 0) {
+    const s = Math.sqrt(t + 1) * 2
+    q = [(m[7] - m[5]) / s, (m[2] - m[6]) / s, (m[3] - m[1]) / s, s / 4]
+  } else if (m[0] > m[4] && m[0] > m[8]) {
+    const s = Math.sqrt(1 + m[0] - m[4] - m[8]) * 2
+    q = [s / 4, (m[1] + m[3]) / s, (m[2] + m[6]) / s, (m[7] - m[5]) / s]
+  } else if (m[4] > m[8]) {
+    const s = Math.sqrt(1 + m[4] - m[0] - m[8]) * 2
+    q = [(m[1] + m[3]) / s, s / 4, (m[5] + m[7]) / s, (m[2] - m[6]) / s]
+  } else {
+    const s = Math.sqrt(1 + m[8] - m[0] - m[4]) * 2
+    q = [(m[2] + m[6]) / s, (m[5] + m[7]) / s, s / 4, (m[3] - m[1]) / s]
+  }
+  return q
 }
 /** The turn that takes "up" to the direction v. */
 function arc(v) {
