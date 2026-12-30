@@ -51,8 +51,8 @@ hour[4] = {
     ['gap', '2>+8', 9, { height: 0.35, hole: 1.8, depth: 1.2, lane: 1.4, side: -1, by: 5 }],
     ['bowl', '3<', 24, { height: 1.1, side: 1 }],
     ['gap', '6>+8', 8, { height: 0.35, hole: 1.6, depth: 1.2, lane: 1.4, side: 1, by: 5 }],
-    ['gap', '6>+20', 9, { height: 0.45, hole: 2.2, depth: 1.2, lane: 1.4, side: -1, by: 5 }],
-    ['gap', '6>+33', 10, { height: 0.6, hole: 3, depth: 1.2, lane: 1.4, side: 1, by: 5 }],
+    ['gap', '6>+20', 9, { height: 0.45, hole: 2.2, depth: 1.2, lane: 1.4, side: 1, by: 5 }],
+    ['gap', '6>+34', 10, { height: 0.6, hole: 3, depth: 1.2, lane: 1.4, side: -1, by: 5 }],
   ],
   boosts: [['8<-20', 0]],
   places: [
