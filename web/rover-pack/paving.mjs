@@ -61,6 +61,7 @@ const SNOW_PARS =
   varying vec3 vLift;
   vec2 snowRise;
   float snowDeep;
+  float snowBand;   // packed from both sides
   float snowTop(vec2 m,vec2 at,vec2 metre,out vec4 t){
     t=texture2D(prints,at+m*metre);
     float v=t.r*255.-${LEVEL.toFixed(1)};
@@ -71,7 +72,8 @@ const SNOW_PARS =
     float thin=smoothstep(.026,.012,f);
     float floorAt=min(f,mix(.0075,-.001,thin)+t.g*(1.-t.b)*mix(.005,.0045,thin));
     gone=mix(gone,min(1.,gone*1.5),thin);
-    return mix(f,floorAt,gone)+max(0.,v)*${UNIT}*clamp(f*22.,.25,1.6)*step(.001,f);
+    // Many wheels crush the rims to a packed line.
+    return mix(f,floorAt,gone)+max(0.,v)*${UNIT}*clamp(f*22.,.25,1.6)*step(.001,f)*(1.-.6*t.a);
   }
 ` + SNOW_COMMON
 
@@ -117,6 +119,11 @@ const MAP = `
     vec4 field=texture2D(snowDepth,vec2(vMeters.x*FIELD+.5,vMeters.y/courseLength));
     snowDeep=field.r*DEEPEST+snowFresh*step(.99,field.a);
     snowRise=(field.gb*255.-128.)/127.;
+    // A ridge between two ruts crumbles: wheels on both sides have packed it.
+    vec2 past=vec2(vMeters.x*printSize.y+.5,vMeters.y/courseLength);
+    float both=min(texture2D(printsFar,past-vec2(.085*printSize.y,0.)).r,texture2D(printsFar,past+vec2(.085*printSize.y,0.)).r);
+    snowBand=smoothstep(.25,.75,both);
+    snowDeep*=1.-.5*snowBand;
     beside=field.a;
     thick=snowDeep;
     lean=-snowRise;
