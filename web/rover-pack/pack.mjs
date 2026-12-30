@@ -212,6 +212,8 @@ export function create(host) {
     intro = race.countdown > 3.05 ? INTRO : 0
     return null
   }
+  /** One short word in the middle of the picture. */
+  pack.call = (...word) => display2?.call(...word)
   pack.hud = (race, base) => {
     display2 = race.plan ? (race.plan.display ?? display)(host, race, pack) : null
     return (state, countdown, net, quiet) => {
