@@ -95,6 +95,9 @@
   font-style: normal;
   color: #ffc35a;
 }
+.survival.mine .shutting em {
+  color: #fff;
+}
 .tags .last {
   background: #d0230f;
   border-color: #fff;
