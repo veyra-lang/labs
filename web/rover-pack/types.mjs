@@ -50,7 +50,8 @@ export function types(host, pack) {
     const m = MOUNTS[now]
     const n = m.axles.length * 2
     const tires = new T.Instanced(make.wheel(detail, now, loadout), material, n)
-    const legs = new T.Instanced(make.leg(detail, now), material, n)
+    const legs = new T.Instanced(pack.leg?.(detail, loadout) ?? make.leg(detail, now), material, n)
+    root.userData.kind = now
     tires.name = 'Six independently driven tires'
     legs.name = 'Independent dampers and drive arms'
     for (const mesh of [tires, legs]) mesh.castShadow = mesh.receiveShadow = true
@@ -105,6 +106,35 @@ export function types(host, pack) {
     const view = Object.create(car)
     view.wheels = [w[0], w[1], between(w[0], w[2]), between(w[1], w[3]), w[2], w[3]]
     return view
+  }
+
+  // The belts of the game run around the wheels of its own rover: stretch them.
+  function belts(root, detail, material, usual) {
+    const kind = now ?? root.userData.kind
+    if (root.userData.belts || !kind) return null
+    const { wheel, axles } = MOUNTS[kind]
+    const group = new T.Group()
+    group.name = 'Independent linked tracks of a kind'
+    group.userData.belts = true
+    const size = [
+      wheel.x / 0.235,
+      wheel.r / 0.103,
+      (axles.at(-1) + wheel.r + 0.004) / (0.286 + 0.103),
+    ]
+    group.scale.set(...size)
+    root.add(group)
+    const made = usual(group, detail, material)
+    // Mud and snow look here for the links of the belts, in the frame of the rover.
+    const array = new Float32Array(made.belt.instanceMatrix.array.length)
+    return {
+      links: made.links,
+      belt: { instanceMatrix: { array } },
+      update(car) {
+        made.update(six(car))
+        const from = made.belt.instanceMatrix.array
+        for (let i = 0; i < array.length; i++) array[i] = from[i] * (size[i % 4] ?? 1)
+      },
+    }
   }
 
   let born = 0
@@ -165,6 +195,7 @@ export function types(host, pack) {
     },
     parcel: detail => now && make.parcel(detail, now),
     wheels,
+    belts,
     /** Dirt on the tires: where the axles are, how big the wheels, no lumps on arches. */
     dirt() {
       const m = MOUNTS[now ?? DEFAULT]

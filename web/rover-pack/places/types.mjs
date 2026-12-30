@@ -25,6 +25,11 @@ export const places = [
     'function tm(n,e,t,i){let KW=RP.types.wheels(n,e,t,i);if(KW)return KW;',
   ],
   [
+    'types: belts',
+    'function cm(n,e,t){',
+    'function cm(n,e,t){let KB=RP.types.belts(n,e,t,cm);if(KB)return KB;',
+  ],
+  [
     'types: the places of a kind',
     'b(i);function v(T,R=0,E=0){',
     'b(i);let KD=RP.types.dress({root:o,material:c.material});function v(T,R=0,E=0){T=KD.pose(T,R);',
