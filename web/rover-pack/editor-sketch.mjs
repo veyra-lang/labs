@@ -327,7 +327,7 @@ export function clean(raw) {
       .sort(byPlace),
   }
 }
-const tenth = v => Math.round(v * 10) / 10
+const tenth = v => Math.round(v * 10) / 10 + 0
 
 /** Numbers of an element on the steps of its sliders, without rounding dust. */
 function round(all, u) {
@@ -340,7 +340,7 @@ function round(all, u) {
   return out
 }
 export const step = (v, [least, most, by]) =>
-  Math.round(clamp(Math.round(v / by) * by, least, most) * 1e4) / 1e4
+  Math.round(clamp(Math.round(v / by) * by, least, most) * 1e4) / 1e4 + 0
 
 /** The value of the last knot at or before a place. */
 export function valueAt(knots, u) {
@@ -414,14 +414,14 @@ export function carry(sketch, from, to) {
     const all = new Map(list.map(([u, v]) => [move(u), v]))
     return [...all].sort(byPlace)
   }
-  return {
+  return clean({
     ...sketch,
     width: knots(sketch.width),
     ground: knots(sketch.ground),
-    items: sketch.items.map(a => ({ ...a, u: move(a.u) })).sort((a, b) => a.u - b.u),
-    props: sketch.props.map(([k, u, d]) => [k, move(u), d]).sort((a, b) => a[1] - b[1]),
-    boosts: sketch.boosts.map(([u, d]) => [move(u), d]).sort(byPlace),
-  }
+    items: sketch.items.map(a => ({ ...a, u: move(a.u) })),
+    props: sketch.props.map(([k, u, d]) => [k, move(u), d]),
+    boosts: sketch.boosts.map(([u, d]) => [move(u), d]),
+  })
 }
 
 /** Drive the lap the other way round. */
@@ -458,7 +458,7 @@ export function reverse(sketch, line) {
   turned.boosts = sketch.boosts
     .map(([u, d]) => [place(metresOf(line, u) + 1.5), -d || 0])
     .sort(byPlace)
-  return turned
+  return clean(turned)
 }
 /** The same element for the other side of the road. */
 export function mirror(item) {
@@ -540,8 +540,7 @@ export function goodPlace(sketch, line, item, s) {
 
 /** A new element with its usual numbers, fitted to the road at s. */
 export function element(type, line, s, sketch) {
-  const { s: _, ...item } = complete({ type, s: 0 })
-  void _
+  const item = round(complete({ type, s: 0 }), 0)
   const p = pose(line, s)
   const wide = valueAt(sketch.width, placeOf(line, s))
   // The high side of a bowl is outside of the bend, blocks leave a way of two metres.

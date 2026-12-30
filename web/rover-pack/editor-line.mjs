@@ -620,9 +620,10 @@ function thin(line, closed, room = 12) {
 
 /** Points sit on a grid of a quarter of a metre, heights on one of ten centimetres. */
 export const tidy = p => ({
-  x: clamp(round(p.x * 4) / 4, -LIMITS.size, LIMITS.size),
-  z: clamp(round(p.z * 4) / 4, -LIMITS.size, LIMITS.size),
-  h: clamp(round((p.h ?? 0) * 10) / 10, 0, LIMITS.top),
+  // Adding zero turns -0 into 0.
+  x: clamp(round(p.x * 4) / 4, -LIMITS.size, LIMITS.size) + 0,
+  z: clamp(round(p.z * 4) / 4, -LIMITS.size, LIMITS.size) + 0,
+  h: clamp(round((p.h ?? 0) * 10) / 10, 0, LIMITS.top) + 0,
 })
 /** Places along the lap sit on a grid of 1/64 of the way between two points. */
 export const notch = (u, n) => mod(round(u * 64) / 64, n)
