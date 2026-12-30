@@ -4,6 +4,8 @@
 // each tick and writes one input of the simulation: how long a boost still
 // lasts. Everything it remembers sits in one Float32Array that travels with
 // the race snapshot, so a replay from any point repeats the race exactly.
+import { underfoot } from './forecast.mjs'
+
 export const HZ = 120
 const DT = 1 / HZ
 
@@ -100,6 +102,8 @@ function bend(track, s, reach) {
  */
 export function tuned(race, track, options = {}) {
   const { skill = 1, me = 0, turbo = true, items = [], rules = { kind: 'race' } } = options
+  // Rain, snow and wind: see forecast.mjs.
+  const sky = options.weather && !options.weather.idle ? underfoot(options.weather, race) : null
   const { body, wheel, kit } = race.data
   const free = Float32Array.from(kit.free)
   const torque = Float32Array.from(kit.torque)
@@ -259,6 +263,7 @@ export function tuned(race, track, options = {}) {
       kit.free[i] = free[i] * (state[burn] ? TURBO.speed : 1)
       kit.torque[i] = torque[i] * (state[burn] ? TURBO.pull : 1)
     }
+    sky?.lay(tick)
     const result = race.step(inputs)
     charge(race.tick)
     referee(race.tick)
@@ -272,6 +277,7 @@ export function tuned(race, track, options = {}) {
     inputs: race.inputs,
     items,
     rules,
+    weather: options.weather ?? null,
     step,
     save() {
       const base = race.save()
