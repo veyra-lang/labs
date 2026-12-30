@@ -257,6 +257,23 @@ export function survival(race, track, { laps } = {}) {
   )
 }
 
+/**
+ * Things beside the road that the barriers would roll over are not there.
+ * `foot(prop)` answers with how far one reaches around its middle.
+ */
+export function unswept(props, track, foot) {
+  const plan = closing(track, 5) // the end is the same for any number of laps
+  return props.filter(p => {
+    const i = Math.min(plan.nodes - 1, Math.floor(p.s / plan.step))
+    const { width } = track.nodes[i]
+    const least = plan.half[plan.steps * plan.nodes + i]
+    if (width - least < 0.12) return true
+    const d = Math.abs(p.d)
+    const r = foot(p)
+    return d + r < least || d - r > width + 0.4
+  })
+}
+
 /** Goods stand where a rover can still reach them at the end. */
 export function reachable(items, track, laps) {
   const plan = closing(track, Math.max(1, laps - 1))

@@ -16,11 +16,11 @@ import { live } from './course/live.mjs'
 import { FLIERS, fitOf, sparesOf } from './damage.mjs'
 import { weatherOf } from './forecast.mjs'
 import { chassis, kindOf, mounts, rivalKinds } from './kinds.mjs'
-import { yardOf } from './props.mjs'
+import { KINDS, yardOf } from './props.mjs'
 import { layout } from './race.mjs'
 import { author, rivals } from './rivals.mjs'
 import { nearest } from './shop.mjs'
-import { survival } from './survival/rule.mjs'
+import { survival, unswept } from './survival/rule.mjs'
 import { outfit, tidy } from './upgrades.mjs'
 import { tidy as marks, wreck } from './wreck.mjs'
 
@@ -55,13 +55,20 @@ PLAYERS.push(p => ({ chassis: chassis(p) }))
 
 // ---- things on the road, dents and lost parts ----
 FIELDS.damage = { tidy: marks }
-/** The things on a circuit: from its plan, else placed by rule. */
-export const things = once(yardOf)
+const whole = once(yardOf)
+const kept = once(track =>
+  unswept(whole(track), track, p => Math.max(...KINDS[p.kind].foot) * p.scale),
+)
+/**
+ * The things on a circuit: from its plan, else placed by rule. A road that closes
+ * in has only those that its barriers do not meet.
+ */
+export const things = (track, rule) => (rule === 'survival' ? kept : whole)(track)
 /** `sound`: a run against the clock starts mechanically whole. */
-export function harm(track, players, sound) {
+export function harm(track, players, sound, rule) {
   return {
     wreck,
-    props: things(track),
+    props: things(track, rule),
     damage: true,
     worn: players.map(p => p?.damage ?? null),
     sound,
@@ -69,7 +76,7 @@ export function harm(track, players, sound) {
     bare: players.map(p => fitOf(mounts(p)).flatMap((at, k) => (at ? [] : [FLIERS[k].name]))),
   }
 }
-LAYERS.push((race, track, { players, mode }) => harm(track, players, mode !== 'race'))
+LAYERS.push((race, track, { players, mode, rule }) => harm(track, players, mode !== 'race', rule))
 
 // ---- rain, snow and wind ----
 const skies = once(() => new Map())
