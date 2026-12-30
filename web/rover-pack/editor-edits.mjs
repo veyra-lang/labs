@@ -144,8 +144,11 @@ function sameBridges(raw, line) {
 
 /** A stroke from road to road replaces that part. Any other stroke is a new line. */
 export function draw({ sketch, line }, stroke) {
-  const ends = [stroke[0], stroke.at(-1)].map(p => nearest(line, p.x, p.z).off)
-  if (Math.max(...ends) > 7) return drawNew(sketch, stroke)
+  const [a, b] = [stroke[0], stroke.at(-1)]
+  const ends = [a, b].map(p => nearest(line, p.x, p.z).off)
+  // One that comes back to where it began is a whole lap, wherever that is.
+  const loop = Math.hypot(a.x - b.x, a.z - b.z) < Math.min(14, lengthOf(stroke) * 0.12)
+  if (loop || Math.max(...ends) > 7) return drawNew(sketch, stroke)
   const made = patch(line, sketch.points, stroke, { over: sketch.over })
   if (!made) return no('stroke')
   const raw = { ...sketch, points: made.points, start: made.start }
@@ -177,7 +180,16 @@ export function swapBridge({ sketch }, k) {
   return redo({ ...sketch, over: sketch.over ^ (1 << k) })
 }
 export function turnRound({ sketch, line }) {
-  return redo(reverse(sketch, line))
+  const next = redo(reverse(sketch, line))
+  if (!next.no) return next
+  // Where parts of the road lie close together the points stand off the road that came out.
+  // Pull them onto it, then it comes out the same from the other side.
+  const points = sketch.points.map((p, k) => {
+    const q = pose(line, metresOf(line, k))
+    return tidy({ x: q.x, z: q.z, h: p.h })
+  })
+  const calm = redo({ ...sketch, points })
+  return calm.no ? next : redo(reverse(calm.sketch, calm.line))
 }
 
 // ---- heights ----
