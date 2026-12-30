@@ -14,21 +14,21 @@ export const WIDTH = {
 }
 
 /** Draws the livery and the number on a canvas and returns its board. */
-export function base(canvas, width, { skin, text, shell = SIX }) {
+export function base(canvas, width, { skin, text, shell = SIX, jets = 0 }) {
   const board = boardOf(shell, width)
   if (canvas.width !== board.width) canvas.width = board.width
   if (canvas.height !== board.height) canvas.height = board.height
   const ctx = canvas.getContext('2d', { alpha: false })
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, board.width, board.height)
-  livery(ctx, board, skin, text)
+  livery(ctx, board, skin, text, jets)
   plate(ctx, board, text)
   return board
 }
 
 /**
  * Draws a whole sheet: the livery, then the pictures and stickers.
- * look = { skin, text, shell, design, pics: { key: image }, room: { image, middle } }
+ * look = { skin, text, shell, jets, design, pics: { key: image }, room: { image, middle } }
  */
 export function bake(canvas, width, look) {
   const board = base(canvas, width, look)

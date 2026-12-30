@@ -431,6 +431,11 @@ export function rover(
       api.place(i, s, d)
       return race
     },
+    /** Rover i cannot go on where it is: once there again, once with a run-up, then past it. */
+    aid(i) {
+      api.aid(i)
+      return race
+    },
     /** Take rover i out of the race: no contacts, last place. */
     retire(i, on = true) {
       api.retire(i, on ? 1 : 0)

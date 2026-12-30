@@ -165,13 +165,14 @@ test('each tire has its weather', () => {
       assert.deepEqual([same.grip, same.drag, same.more], [row[c], 1, 0])
     }
   assert.ok(grip(SLICK, dry) > grip(ROWS[0], dry))
-  assert.ok(grip(RAIN, road) > grip(ROWS[0], road) * 1.25)
+  // More than this and rovers on road tires do not get up the climbs of North Terrace.
+  assert.ok(grip(RAIN, road) > grip(ROWS[0], road) * 1.12)
   assert.ok(grip(ROWS[0], road) > grip(SLICK, road) * 1.1)
   assert.ok(feel(0, RAIN, road).more > 0, 'standing water brakes')
   assert.ok(grip(RAIN, road, 3) > grip(RAIN, dry, 3), 'wet sand is firm')
   const white = { ...dry, snow: 1 }
   assert.ok(grip(ROWS[2], white, 6) > grip(ROWS[2], dry, 6), 'snow covers ice')
-  assert.ok(grip(ROWS[0], white) < 0.62)
+  assert.ok(grip(ROWS[0], white) < ROWS[0][0] * 0.72)
   const track = course()
   const w = weatherOf(track, { kind: 'storm', seed: 4 })
   assert.ok(worthOf(w, RAIN) > worthOf(w, ROWS[0]))

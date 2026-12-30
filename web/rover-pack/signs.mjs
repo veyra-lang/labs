@@ -1,45 +1,31 @@
-// Boards at bends. Only a bend where one must slow down has a board, at most
-// four a lap: one, two or three arrows for wide, tight and very tight. Every
-// island has a board of its own.
-const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
-const MOST = 4
-const TIGHT = 1 / 6 // a radius of six metres
-const LEAST = 0.36 // radians: a kink is not a bend
+// Boards at bends. Only a bend where one must brake has a board, at most four a
+// lap: one, two or three arrows for wide, tight and very tight. Every island has
+// a board of its own. Small arrows that break stand on the road (props.mjs).
+import { marked } from './course/bends.mjs'
 
-/** Bends that need a board: [{ s, side, arrows }], in the order of the lap. */
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+
+/** Bends that need a board: [{ s, from, way, width, side, arrows }], in the order of the lap. */
 export function bends(track) {
-  const { nodes, length, step } = track
-  const found = []
-  let bend = null
-  for (const n of nodes) {
-    const curve = n.curve || 0
-    // One bend goes on while it turns the same way, also where it opens for a moment.
-    if (bend && (Math.sign(curve) !== bend.way || Math.abs(curve) < TIGHT * 0.6)) bend = null
-    if (!bend && Math.abs(curve) > TIGHT)
-      found.push((bend = { from: n.s, way: Math.sign(curve), most: 0, angle: 0, width: n.width }))
-    if (!bend) continue
-    bend.to = n.s
-    bend.most = Math.max(bend.most, Math.abs(curve))
-    bend.angle += Math.abs(curve) * step
-  }
-  return found
-    .filter(b => b.angle > LEAST && b.from > 8 && b.to < length - 4)
-    .sort((a, b) => b.angle * b.most - a.angle * a.most)
-    .slice(0, MOST)
-    .sort((a, b) => a.from - b.from)
-    .map(b => {
-      // Where a rover that goes straight on would meet the edge of the road.
-      const r = 1 / b.most
-      const reach = r * Math.acos(r / (r + b.width))
-      return {
-        s: Math.min(b.from + reach, (b.from + b.to) / 2 + 1.5),
-        from: b.from,
-        way: b.way,
-        width: b.width,
-        side: -b.way,
-        arrows: r < 4 ? 3 : r < 5.1 ? 2 : 1,
-      }
-    })
+  const { nodes, step } = track
+  return marked(track).map(b => {
+    const from = Math.floor(b.from / step)
+    const to = Math.min(nodes.length - 1, Math.ceil(b.to / step))
+    let most = 0
+    for (let k = from; k <= to; k++) most = Math.max(most, Math.abs(nodes[k].curve || 0))
+    const { width } = nodes[Math.min(from, nodes.length - 1)]
+    // Where a rover that goes straight on would meet the edge of the road.
+    const r = 1 / Math.max(0.02, most)
+    const reach = r * Math.acos(r / (r + width))
+    return {
+      s: Math.min(b.from + reach, (b.from + b.to) / 2 + 1.5),
+      from: b.from,
+      way: b.way,
+      width,
+      side: -b.way,
+      arrows: b.allow < 4.4 ? 3 : b.allow < 5.8 ? 2 : 1,
+    }
+  })
 }
 
 /** Where the boards stand, for reserve(): [x, z, room]. */

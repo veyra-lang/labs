@@ -106,11 +106,12 @@ void main() {
     float knot = exp(-cell*cell*30.0-r*r/(0.075*lean.w*lean.w))*fade;
 
     // Blue, then nearly white where both burn, then the body, then the dark tip.
-    float cool = smoothstep(0.1,0.34,v);
+    // One fades while the other rises, over half of the length: no border, no pink between.
+    float cool = smoothstep(0.02,0.5,v);
     vec3 warm = mix(body,vec3(1.0,0.66,0.3),0.5);
-    vec3 hue = mix(mix(root,body,cool),warm,3.0*cool*(1.0-cool));
-    hue = mix(hue,tip,smoothstep(0.36,0.95,v));
-    vec3 hot = mix(0.5*max(root,vec3(0.35))+0.5,warm,smoothstep(0.16,0.42,v));
+    vec3 hue = root*(1.0-smoothstep(0.0,0.36,v))+body*smoothstep(0.1,0.52,v)+warm*1.6*cool*(1.0-cool);
+    hue = mix(hue,tip,smoothstep(0.42,0.98,v));
+    vec3 hot = mix(0.5*max(root,vec3(0.35))+0.5,warm,smoothstep(0.08,0.46,v));
     // The tail is thin: one sees the road through it.
     gas *= 1.0-0.78*smoothstep(0.2,0.95,u);
     vec3 glow = hue*gas+root*shell*0.5+hot*core*2.1+(hot*0.5+0.5)*knot*5.0;

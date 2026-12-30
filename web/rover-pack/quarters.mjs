@@ -19,10 +19,47 @@ const NAMES = [
   ['TEA HOUSE', 'GREENHOUSE', 'BOOKS', 'FLOWERS', 'MAPLE CAFE', 'RECORDS', 'CERAMICS', 'POST'],
   ['BOAT HIRE', 'FISH', 'ICE CREAM', 'SURF', 'NETS & ROPE', 'LEMONADE', 'CRAB SHACK', 'SHELLS'],
   ['FIREWOOD', 'MUSHROOMS', 'HONEY', 'RANGER', 'SAWMILL', 'TEA HUT', 'BERRIES', 'TRAIL MAP'],
-  ['BAKERY', 'SKI HIRE', 'COCOA', 'POST', 'WOOL', 'SLEDGES', 'HOT SOUP', 'CLOCKS'],
-  ['SPICES', 'NOODLES', 'RADIO PARTS', 'FISH', 'NIGHT CAFE', 'TOOLS', 'FRUIT', 'SHIP STORES'],
+  ['BAKERY', 'SKI HIRE', 'COCOA', 'FLOWERS', 'WOOL', 'SLEDGES', 'HOT SOUP', 'CLOCKS'],
+  ['SPICES', 'NOODLES', 'RADIO PARTS', 'FUEL', 'NIGHT CAFE', 'TOOLS', 'FRUIT', 'SHIP STORES'],
   ['GINGERBREAD', 'TOYS', 'HOT TEA', 'CANDLES', 'SKATES', 'BELLS', 'CHOCOLATE', 'MITTENS'],
 ]
+// Which of them suit a building: numbers of the lines above. A greenhouse on the
+// fair has no sign: nothing there is grown.
+const TRADES = {
+  greenhouse: [[1, 3], [], [], [3], [], []],
+  tea: [[0, 4], [5, 2], [5], [2, 6], [4], [2, 6]],
+  studio: [[6, 5, 2], [7], [3], [4, 7], [2], [7, 1]],
+  workshop: [
+    [6, 7],
+    [4, 0],
+    [4, 0],
+    [1, 5],
+    [5, 2],
+    [1, 4],
+  ],
+  narrow: [
+    [2, 5, 7],
+    [7, 1],
+    [2, 5],
+    [0, 4, 7],
+    [2, 4],
+    [0, 3, 6, 5],
+  ],
+  huts: [[], [0, 3, 7, 4], [], [], [], []],
+  bar: [[0, 4], [5, 2, 6], [5], [2, 6], [1, 4], [2, 6]],
+  cabin: [[], [], [0, 2, 5], [], [], []],
+  shelter: [[], [], [7, 3], [], [], []],
+  warehouse: [[], [], [], [], [7, 5], []],
+  tanks: [[], [], [], [], [3], []],
+  stall: [
+    [3, 2, 5],
+    [1, 2, 7, 5],
+    [1, 6, 2],
+    [0, 4, 6],
+    [0, 6, 2, 1],
+    [0, 3, 6, 7],
+  ],
+}
 const SHAPE = 5.2 // length of a sign for a height of 1
 
 export function quarters(T, W, n) {
@@ -33,7 +70,7 @@ export function quarters(T, W, n) {
   const chimneys = []
   const dark = !!n.style.late
   let turn = Math.floor(roll() * 5)
-  let name = Math.floor(roll() * 8)
+  const name = Math.floor(roll() * 8)
   let single = false // the one special building stands
   const pick = list => list[Math.floor(roll() * list.length)]
   const glow = power => W.tone(WARM, power * (dark ? 1 : 0.62))
@@ -51,14 +88,28 @@ export function quarters(T, W, n) {
       ...o,
     })
 
-  /** A sign with the next name. `at` gives points: (along, up, out). */
-  function sign(r, x, y, z, high, paper, side = r.side) {
+  /** The name for a kind of building: the one that was used least so far. */
+  const said = new Array(8).fill(0)
+  function called(kind) {
+    const list = TRADES[kind][region] ?? TRADES[kind][0]
+    let best = -1
+    for (let q = 0; q < list.length; q++) {
+      const line = list[(q + name) % list.length]
+      if (best < 0 || said[line] < said[best]) best = line
+    }
+    if (best >= 0) said[best]++
+    return best
+  }
+  /** A sign with a name that fits. `at` gives points: (along, up, out). */
+  function sign(r, x, y, z, high, paper, kind = 'bar') {
+    const line = called(kind)
+    if (line < 0) return
     const wide = high * SHAPE
     const p = (a, b) => r.at(x + (a * wide) / 2, y + (b * high) / 2, z)
     // Seen from the road the text runs against the race on the right side of the
     // road and with it on the left side.
-    const s = side
-    boards.push({ at: [p(s, -1), p(-s, -1), p(-s, 1), p(s, 1)], line: name++ % 8, paper })
+    const s = r.side
+    boards.push({ at: [p(s, -1), p(-s, -1), p(-s, 1), p(s, 1)], line, paper })
     r.box(x, y, z + 0.035, wide + 0.08, high + 0.08, 0.05, IRON, 10, r.detail)
   }
   /** A window: glass or warm light, a frame and one bar. */
@@ -130,7 +181,7 @@ export function quarters(T, W, n) {
     r.box(0.95, 1.3, -0.12, 1.75, 2.45, 0.09, 0x3f5568, 19)
     r.box(0, 2.62, -0.13, 4.2, 0.1, 0.1, IRON, 10)
     for (const x of [-2.75, 2.85]) pane(r, x, 1.55, 0.95, 1.1, roll() < 0.7)
-    sign(r, 0, 3.02, -0.2, 0.44, 0x24486f)
+    sign(r, 0, 3.02, -0.2, 0.44, 0x24486f, 'workshop')
     // A sledge and skis lean on the wall.
     for (let q = 0; q < 4; q++)
       r.beam(
@@ -191,7 +242,7 @@ export function quarters(T, W, n) {
       for (const y of [4.2, 6.6]) pane(r, x, y, 0.66, 1.15, roll() < 0.55)
     r.box(-1, 1.05, -0.04, 1.02, 2.1, 0.1, pick([0x7a2f28, 0x28503f, 0x2b4468]), 19)
     pane(r, 0.75, 1.35, 1.6, 1.3, true, 0x5c4a3c)
-    sign(r, 0.2, 2.86, -0.14, 0.38, pick([0x24486f, 0x7a2f28, 0x28503f]))
+    sign(r, 0.2, 2.86, -0.14, 0.38, pick([0x24486f, 0x7a2f28, 0x28503f]), 'narrow')
     chimney(r, 1.2, h + 0.7, 2.6, 1.6, true)
     rest(r, w, h - 0.2, 3.3)
     return true
@@ -292,7 +343,7 @@ export function quarters(T, W, n) {
     n.rand = rand
     if (dark) r.box(0, 3.3, 1.8, w - 1, 0.05, 0.1, glow(1.8), 16, r.lit)
     r.box(0, 1.1, -0.06, 2.4, 0.9, 0.08, 0xf3f0e8, 19)
-    sign(r, 0, 1.2, -0.12, 0.42, 0x2f6b4f)
+    sign(r, 0, 1.2, -0.12, 0.42, 0x2f6b4f, 'greenhouse')
     return true
   }
   /** A round tea house with a wide conical roof. */
@@ -351,7 +402,7 @@ export function quarters(T, W, n) {
       )
     }
     r.main.rod(r.at(0, 5.05, 2.5), r.at(0, 5.6, 2.5), 0.07, 0xb08a3a, 10, 0.02, 8)
-    sign(r, 0, 2.55, 0.32, 0.36, 0x7c2f22)
+    sign(r, 0, 2.55, 0.32, 0.36, 0x7c2f22, 'tea')
     return true
   }
   /** Two floors with a roof garden and a stair outside. */
@@ -372,7 +423,7 @@ export function quarters(T, W, n) {
     n.rand = roll
     for (let q = 0; q < 4; q++) W.bush(n, r.at(2.8 + roll() * 0.3, 3.12, 0.4 + q * 0.8), 0.8, 3)
     n.rand = rand
-    sign(r, -0.6, 2.78, -0.42, 0.4, pick([0x24486f, 0x2f6b4f, 0xc9581f]))
+    sign(r, -0.6, 2.78, -0.42, 0.4, pick([0x24486f, 0x2f6b4f, 0xc9581f]), 'studio')
     rest(r, w, 2.95, 3.6, { frame: 0x4a5258 })
     return true
   }
@@ -408,7 +459,7 @@ export function quarters(T, W, n) {
       r.box(x, 0.02, -0.4, 1.5, 0.14, 0.8, 0xb89a75, 19)
     }
     W.ring(n, r.at(-1.2, 1.5, -0.04), r.pos.yaw, 0.24)
-    sign(r, 0, 2.95, -0.2, 0.3, 0x2f6f8f)
+    sign(r, 0, 2.95, -0.2, 0.3, 0x2f6f8f, 'huts')
     return true
   }
   /** A bar of driftwood with a roof of palm leaves. */
@@ -496,7 +547,7 @@ export function quarters(T, W, n) {
           11,
           r.detail,
         )
-    sign(r, 0, 2.5, -0.32, 0.4, 0x5a3d26)
+    sign(r, 0, 2.5, -0.32, 0.4, 0x5a3d26, 'cabin')
     chimney(r, 1.7, 3.2, 2.9, 1.6, false)
     rest(r, w + 0.35, 2.7, 3.97, { front: 0.9, frame: 0xe9dcc0, lit: 0.6, wood: true })
     return true
@@ -527,7 +578,7 @@ export function quarters(T, W, n) {
       )
     for (const z of [0.9, 1.8]) r.box(0, 0.45, z, 2.6, 0.08, 0.35, 0xb98a55, 19)
     for (const x of [-1, 1]) r.box(x, 0.15, 1.35, 0.12, 0.5, 1.3, 0x8b6644, 19)
-    sign(r, 0, 2.42, -0.36, 0.36, 0x3f5a34)
+    sign(r, 0, 2.42, -0.36, 0.36, 0x3f5a34, 'shelter')
     return true
   }
 
@@ -556,7 +607,7 @@ export function quarters(T, W, n) {
     r.beam(0, h + 0.75, 1, 0, h + 0.75, -1.35, 0.16, 0.2, 0xe0a020, 10)
     r.rod(0, h + 0.65, -1.2, 0, 3.4, -1.2, 0.015, IRON, 10)
     r.box(0, 3, -1.2, 0.75, 0.7, 0.75, 0xb98a55, 19)
-    sign(r, 0, 3.05 + (rows - 1) * 0.02, -0.12, 0.5, 0xf1efe9)
+    sign(r, 0, 3.05 + (rows - 1) * 0.02, -0.12, 0.5, 0xf1efe9, 'warehouse')
     rest(r, w, h - 0.25, 4, { frame: 0x3d3a38, lit: 0.25 })
     return true
   }
@@ -579,7 +630,7 @@ export function quarters(T, W, n) {
       r.box(-3.4 + q * 0.24, 0.2 + q * 0.42, 0.05, 0.3, 0.05, 0.5, IRON, 10, r.detail)
     r.rod(-1.9, 0.8, 0.02, 2, 0.8, 0.3, 0.14, 0xe0a020, 10)
     r.rod(2, 0.8, 0.3, 2, 2.2, 0.3, 0.14, 0xe0a020, 10)
-    sign(r, -2.1, 2.9, 0.02, 0.5, 0x173b55)
+    sign(r, -2.1, 2.9, 0.02, 0.5, 0x173b55, 'tanks')
     return true
   }
   /** A noodle bar with a cloth over the door and stools. It replaces some stalls. */
@@ -698,7 +749,7 @@ export function quarters(T, W, n) {
       const at = (x, y, z) => W.turn(p, z * side, y, x, p.yaw)
       const box = (x, y, z, w, h, d, c, kind, out) => out.box(at(x, y, z), d, h, w, p.yaw, c, kind)
       if (!n.clear(p, 0.4)) return
-      sign({ at, box, side, detail: n.batch('detail', p) }, 0, 3.16, -0.36, 0.42, colour)
+      sign({ at, box, side, detail: n.batch('detail', p) }, 0, 3.16, -0.36, 0.42, colour, 'stall')
     },
     /** The second row, and an edge for roads that look like the land beside them. */
     behind() {

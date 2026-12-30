@@ -74,7 +74,8 @@ export function sound(host, pack) {
       const car = cars[i]
       const r = riderOf(i)
       const motor = actual?.motor?.(i)
-      r.top.gear = motor?.gear
+      // A race that drives without the builds has no gears for this engine.
+      r.top.gear = motor?.id === r.build.engine ? motor.gear : undefined
       if (motor?.top) r.top.top = motor.top
       r.crank.step(dt, car, r.top, race.countdown > 0 ? waiting(i, race, r, time) : undefined)
       const jet = pack.parts?.turbine?.(i)

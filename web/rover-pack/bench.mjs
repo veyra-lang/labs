@@ -406,7 +406,7 @@ export function bench(host, pack) {
   function light(kind) {
     pack.pit.show({
       trail: kind === 'trail' ? lookOf('trail') : null,
-      glow: kind === 'glow' || kind === 'trail' ? lookOf('glow') : null,
+      glow: lookOf('glow'),
     })
     kit()?.burn?.(kind === 'trail' && own().build.turbine > 0)
   }
@@ -614,7 +614,7 @@ export function bench(host, pack) {
       if (tall)
         return page === 'upgrades'
           ? { x: 0.5, y: 0.29, zoom: 0.82 }
-          : { x: 0.5, y: page === 'repair' ? 0.23 : 0.26, zoom: 0.86 }
+          : { x: 0.5, y: page === 'repair' ? 0.25 : 0.26, zoom: 0.86 }
       // Tires and kinds of rovers stand in two rows, so the rover stands higher.
       const rows =
         innerHeight > 520 && (page === 'rover' || (page === 'upgrades' && last.group === 'tires'))
@@ -676,7 +676,6 @@ export function bench(host, pack) {
     },
     'bench-do': apply,
     look(kind) {
-      tried = {}
       last.look = kind
       drawLooks(true)
       light(kind)

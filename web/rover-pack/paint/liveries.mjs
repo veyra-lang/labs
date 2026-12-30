@@ -60,9 +60,46 @@ export function plain(ctx, s, colour) {
   cover(ctx, s)
 }
 
+// The number on the dark cover below the wall.
+const COVER = [
+  '#edff00',
+  '#ffffff',
+  '#ffffff',
+  '#edff00',
+  '#fff2d6',
+  '#ffb84c',
+  '#ff942f',
+  '#ff9921',
+]
+const WALL = [0, 1, 3] // liveries that leave room for it on the wall of the first body
+
+/**
+ * Where the number stands at the back: { wall, x, y, h, colour, edge }, or null. A turbine
+ * hides the middle, so the number moves beside it; two and more leave no room.
+ * The first body has cameras on its cover: beside a turbine only the wall is free there.
+ * Other bodies have their brake strip lower on the wall: there the cover is the place,
+ * and its upper part, for on some of them the shell ends early or carries a vent.
+ */
+export function rearNumber({ shell }, n, jets = 0) {
+  if (jets > 1) return null
+  const free = WALL.includes(n)
+  const first = shell === SIX
+  const wall = first && (free || jets > 0)
+  return {
+    wall,
+    x: jets ? (first ? -132 : -120) : 0,
+    y: wall ? (n ? -382 : -381) : first ? -240 : -266,
+    h: jets ? (first ? 80 : 74) : wall ? (n ? 98 : 96) : first ? 92 : 78,
+    colour: !wall ? COVER[n] : free ? INK : n === 2 ? '#ffffff' : '#fff2d6',
+    edge: wall && !free ? INK : undefined,
+  }
+}
+/** The sides of the wall that carry stripes: the number beside a turbine needs the left one. */
+const flanks = ({ shell }, jets) => (shell === SIX && jets === 1 ? [1] : [-1, 1])
+
 const draw = [
   // Signal: a yellow flash that grows to the tail and fills it.
-  (ctx, s, n) => {
+  (ctx, s, n, jets) => {
     fill(ctx, s, '#ffffff')
     plastic(ctx, s)
     belt(ctx, s, (c, turn) => {
@@ -95,12 +132,11 @@ const draw = [
       digits(c, n, 226, -356, 178, INK, { slant: 0.2 * turn, turn })
     })
     back(ctx, s, c => {
-      for (const m of [-1, 1])
+      for (const m of flanks(s, jets))
         for (let i = 0; i < 3; i++) {
           const x = 108 + i * 34
           poly(c, INK, m * x, -330, m * (x + 18), -330, m * (x + 58), -440, m * (x + 40), -440)
         }
-      if (s.shell === SIX) digits(c, n, 0, -381, 96, INK, { slant: 0.12 })
     })
     top(ctx, s, c => {
       poly(c, ACID, 84, -400, 150, -400, 150, 200, 190, 400, 110, 400, 84, 260)
@@ -110,7 +146,7 @@ const draw = [
     })
   },
   // Redline: a white arrow around the car, its point at the nose.
-  (ctx, s, n) => {
+  (ctx, s, n, jets) => {
     fill(ctx, s, '#d5060b')
     plastic(ctx, s)
     belt(ctx, s, (c, turn) => {
@@ -143,8 +179,7 @@ const draw = [
       digits(c, n, 236, -379, 118, INK, { slant: 0.2 * turn, turn })
     })
     back(ctx, s, c => {
-      if (s.shell === SIX) digits(c, n, 0, -382, 98, INK, { slant: 0.12 })
-      for (const m of [-1, 1])
+      for (const m of flanks(s, jets))
         for (let i = 0; i < 3; i++) {
           const x = 100 + i * 30
           poly(
@@ -238,7 +273,7 @@ const draw = [
     })
   },
   // Contour: the lines of a map, the same hills on every side.
-  (ctx, s, n) => {
+  (ctx, s, n, jets) => {
     const acid = '#e9fb01'
     fill(ctx, s, acid)
     plastic(ctx, s)
@@ -247,11 +282,8 @@ const draw = [
       halo(c, 238, -372, 205, 1.25, acid)
       digits(c, n, 238, -368, 190, INK, { slant: 0.2 * turn, turn })
     })
-    back(ctx, s, c => {
-      if (s.shell !== SIX) return
-      halo(c, 0, -384, 98, 1.5, acid)
-      digits(c, n, 0, -382, 98, INK, { slant: 0.12 })
-    })
+    const rear = rearNumber(s, 3, jets)
+    if (rear?.wall) back(ctx, s, c => halo(c, rear.x, rear.y - 2, rear.h, 1.5, acid))
   },
   // Kingfisher: black wings on a blue back, the tail feathers on the wall.
   (ctx, s, n) => {
@@ -689,22 +721,18 @@ function contours(ctx, s) {
     })
 }
 
-/** Draws livery `n` with the number `text`. */
-export function livery(ctx, board, n, text) {
-  ;(draw[n] ?? draw[0])(ctx, board, text)
+/** Draws livery `n` with the number `text`, for a rover with `jets` turbines at its back. */
+export function livery(ctx, board, n, text, jets = 0) {
+  const which = draw[n] ? n : 0
+  draw[which](ctx, board, text, jets)
   cover(ctx, board)
-  back(ctx, board, c => {
-    // Where the wall has no room, the number stands on the dark cover. On other
-    // bodies it always does: their brake strip lies lower on the wall.
-    const more = board.shell === SIX ? {} : { 0: ACID, 1: '#ffffff', 3: ACID }
-    const colour = {
-      2: '#ffffff',
-      4: '#fff2d6',
-      5: '#ffb84c',
-      6: '#ff942f',
-      7: '#ff9921',
-      ...more,
-    }[n]
-    if (colour) digits(c, text, 0, -240, 92, colour, { slant: 0.12 })
-  })
+  const rear = rearNumber(board, which, jets)
+  if (rear)
+    back(ctx, board, c =>
+      digits(c, text, rear.x, rear.y, rear.h, rear.colour, {
+        slant: 0.12,
+        edge: rear.edge,
+        line: 22,
+      }),
+    )
 }

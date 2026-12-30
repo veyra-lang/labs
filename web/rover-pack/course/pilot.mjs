@@ -172,6 +172,8 @@ function way(track, bold) {
       for (let v = d[r]; v > lo[r]; v -= 0.1) if (steep(v - 0.1)) lo[r] = Math.min(d[r], v + 0.2)
     }
   }
+  // How wide the way is without the arrows.
+  const room = hi.map((v, r) => v - lo[r])
   // Over the arrows, if they are on the way.
   for (const b of pads) {
     const r = Math.round(b.s / step) % count
@@ -236,7 +238,7 @@ function way(track, bold) {
     slope[r] = (track.sample(rows[r].s + 0.5, d[r]).y - track.sample(rows[r].s - 0.5, d[r]).y) / 1
     lean[r] = p.bank * -Math.sign(rows[r].k)
   }
-  return { count, step, d, lo, hi, bend, ground, slope, lean, rows, busy, blocked }
+  return { count, step, d, lo, hi, room, bend, ground, slope, lean, rows, busy, blocked }
 }
 
 export function prepare(track) {
@@ -295,6 +297,8 @@ function speeds(track, w, kit, feel) {
   return v
 }
 
+/** On which side of something between a and b to pass: true is right. */
+const beside = (mine, plan, a, b) => (mine > a && mine < b ? plan : mine) >= (a + b) / 2
 const row0 = (w, s) => Math.floor(s / w.step) % w.count
 
 /** Drivers for the rovers of a race. options.skill 0 to 2, options.bold -1 none, 1 always. */
@@ -317,7 +321,7 @@ export function pilots(track, race, options = {}) {
   const talent = pick([0.86, 0.94, 1])
   const calm = pick([0.7, 0.4, 0.22])
   const sway = pick([0.22, 0.1, 0.03])
-  const daring = pick([0.25, 0.55, 0.85])
+  const daring = pick([0.45, 0.75, 0.92])
   const risky = track.shapes.map((l, k) => [l, k]).filter(([l]) => l.air?.some(a => a.lane))
   const waits = track.shapes.filter(l => l.wait || l.least)
   const wrap = d => d - Math.round(d / track.length) * track.length
@@ -445,10 +449,32 @@ export function pilots(track, race, options = {}) {
     const pace = skill > 1.6 ? 99 : kit.free[i] * FEEL.top * (own + 0.04)
     limit = Math.min(wait, narrow * talent, brave ? Math.max(limit, brave + 1) : limit)
 
+    // The best way is out of reach behind a hole or a rail: this side of it then, a bridge
+    // instead of its lane.
+    const mine = body.d[i]
+    const between = ([a, b]) => (mine <= b && d >= b) || (mine >= a && d <= a)
+    for (let m = 1; m <= 5; m += 0.5) {
+      const k = row(m)
+      const shut = w.rows[k].real
+      if (Math.abs(w.d[k] - mine) < 1 + 0.6 * m || !shut.some(between)) continue
+      let from = 0.3 - w.rows[k].w
+      let to = -from
+      for (const [a, b] of shut)
+        if (beside(mine, w.d[k], a, b)) from = Math.max(from, b + ROOM)
+        else to = Math.min(to, a - ROOM)
+      if (to < from - 0.1) continue
+      lo = from
+      hi = Math.max(from, to)
+      d = hi - lo < 1.5 ? (lo + hi) / 2 : clamp(d, lo, hi)
+      limit = Math.min(limit, 4.2)
+      break
+    }
+
     // Rovers in the way. On a plank nobody goes beside anybody, and who is not in line slows.
     const here = w.rows[r]
-    const plank = hi - lo < 1.5 && here.shut.length > 0
-    if (plank || (hi - lo < 1.5 && here.slow.some(a => a[3]))) {
+    const thin = hi - lo < 1.5 && w.room[r] < 1.5
+    const plank = thin && here.shut.length > 0
+    if (plank || (thin && here.slow.some(a => a[3]))) {
       const off = Math.max(lo - body.d[i], body.d[i] - hi) - (plank ? 0 : 0.08)
       if (off > -0.1) limit = Math.min(limit, 6.5 - 6 * clamp(off + 0.1, 0, 0.7))
     }
@@ -511,14 +537,23 @@ export function pilots(track, race, options = {}) {
     }
 
     // With a wall between here and there, keep to this side of it.
-    const mine = body.d[i]
     const near = speed < 3 ? [0.4, 0.9, 1.4] : [0.4]
-    const between = ([a, b]) => (mine <= b && d >= b) || (mine >= a && d <= a)
     if (near.some(m => w.rows[row(m)].real.some(between)))
       for (const m of [...near, ahead])
         for (const [a, b] of w.rows[row(m)].real)
-          if (mine >= (Math.max(a, -9) + Math.min(b, 9)) / 2) d = Math.max(d, b + ROOM)
+          if (beside(mine, w.d[row(m)], a, b)) d = Math.max(d, b + ROOM)
           else d = Math.min(d, a - ROOM)
+    // Coming out of a bend too wide, with something solid ahead: turn in harder, and slow
+    // down when that is not enough.
+    if (speed > 3)
+      out: for (let m = 0.9; m < 7; m += w.step)
+        for (const [a, b] of w.rows[row(m)].real) {
+          if (mine < a - ROOM + 0.05 || mine > b + ROOM - 0.05) continue
+          const off = beside(mine, w.d[row(m)], a, b) ? b + ROOM - mine : mine - a + ROOM
+          limit = Math.min(limit, Math.max(1.6, (1.6 * m) / Math.sqrt(off)))
+          d += clamp(d - mine, -0.7, 0.7)
+          break out
+        }
 
     // Beside a raised lane nobody gets up its side: stay below until it ends.
     if ((w.busy[r] || w.busy[row(0.5)]) && Math.abs(d - body.d[i]) > 0.25) {
@@ -536,7 +571,11 @@ export function pilots(track, race, options = {}) {
 
     const p = track.sample(s + ahead, clamp(d, -w.rows[r].w + 0.3, w.rows[r].w - 0.3))
     const drift = body.vx[i] * cos(body.yaw[i]) + body.vz[i] * sin(body.yaw[i])
-    const aim = turn(atan2(p.x - body.x[i], body.z[i] - p.z) - body.yaw[i])
+    // Never straight across the road: who comes off a wall goes along it as well.
+    const along = track.sample(s, mine).yaw
+    const way = clamp(turn(atan2(p.x - body.x[i], body.z[i] - p.z) - along), -0.95, 0.95)
+    const aim = turn(along + way - body.yaw[i])
+    const tilt = turn(body.yaw[i] - along)
     let steer = clamp(
       ((aim * FEEL.turn - 0.141 * drift - 0.11 * body.yawRate[i]) * (1 + 0.012 * speed * speed)) /
         1.97,
@@ -544,19 +583,20 @@ export function pilots(track, race, options = {}) {
       1,
     )
     // Who was turned round by a knock turns back slowly, not in a wide circle.
-    const lost = clamp((Math.abs(aim) - 0.4) / 0.6)
+    const lost = clamp((Math.max(Math.abs(aim), Math.abs(tilt) - 0.4) - 0.4) / 0.6)
     if (lost > 0) limit = Math.min(limit, mix(8.5, 2.4, lost))
     // Wheels that dig into soft ground pull best when they point straight ahead.
     const under = speed < 1.6 ? track.sample(s, mine).surface : 0
     const soft = under > 2 && under < 7
     if (soft && Math.abs(aim) < 1.2) steer *= 0.25 + 0.45 * speed
     // Against a wall: back off, then try again. After three tries somebody helps.
-    if (body.stuck[i] > (soft ? 1.7 : 0.6) && !memo(i, 0)) {
+    const patience = soft ? 1.7 : Math.abs(aim) > 0.6 ? 1.3 : 0.6
+    if (body.stuck[i] > patience && !memo(i, 0)) {
       const same = Math.abs(wrap(s - memo(i, 2))) < 3
       memo(i, 1, same ? memo(i, 1) + 1 : 1)
       memo(i, 2, s)
       // Every try backs off further, to have room for the turn.
-      memo(i, 0, 40 + 45 * memo(i, 1))
+      memo(i, 0, 55 + 45 * memo(i, 1))
       if (memo(i, 1) > 3) {
         memo(i, 0, 0)
         memo(i, 1, 0)
@@ -564,11 +604,24 @@ export function pilots(track, race, options = {}) {
       }
     }
     if (memo(i, 0)) {
-      memo(i, 0, memo(i, 0) - 1)
-      return { steer: soft ? 0 : -steer, throttle: 0, brake: 1, recover: false }
+      // Far enough, and the way looks free: go.
+      const clear = Math.abs(tilt) < 0.7 && Math.abs(wrap(s - memo(i, 2))) > 0.7
+      memo(i, 0, clear ? 0 : memo(i, 0) - 1)
+      const back = Math.abs(tilt) > 1.05 ? Math.sign(tilt) : -steer
+      return { steer: soft ? 0 : back, throttle: 0, brake: 1, recover: false }
     }
-    if (Math.abs(aim) > 1.25 && speed < 2)
-      return { steer: Math.sign(aim), throttle: 0.8, brake: 0, recover: false }
+    // Turned round: on the spot. With the nose at a wall, back off first; after that try it
+    // forwards again, because something may stand behind as well.
+    memo(i, 3, Math.max(0, memo(i, 3) - 1))
+    if (Math.abs(tilt) > 1.05 && speed < 2) {
+      const nose = (mine + 0.9 * sin(tilt)) * Math.sign(sin(tilt))
+      if (nose > w.rows[row(0)].w - 0.15 && !memo(i, 3)) {
+        memo(i, 0, 80)
+        memo(i, 3, 100)
+        return { steer: Math.sign(tilt), throttle: 0, brake: 1, recover: false }
+      }
+      return { steer: -Math.sign(tilt), throttle: 0.8, brake: 0, recover: false }
+    }
     const over = speed - limit
     let brake = over > 0.35 ? clamp((over - 0.2) * 0.7) : 0
     // A tap on the brake with the wheels turned starts a slide: brake softly there.

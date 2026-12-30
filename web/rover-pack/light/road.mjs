@@ -44,6 +44,8 @@ export function calm(shader) {
   const DAMP = `
   material.roughness=sqrt(sqrt(min(1.,pow(material.roughness,4.)+(.028*film+.004)*(1.-.92*liquid))));`
   f = put(f, '#include <lights_physical_fragment>', ROUGH + DAMP)
+  // The glitter of sun or moon has their colour and strength.
+  f = put(f, 'vec3(.68,.32,.13)*pow(', 'beamGlow*pow(')
   // The mirror: rough water shows a softer picture. Far away the small waves are averages.
   f = put(
     f,

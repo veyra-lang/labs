@@ -17,8 +17,9 @@ const HZ = 120
 const DT = 1 / HZ
 const FALL = 84 // ticks in the water before a rover is put back
 // fallen since (ticks), element, number of falls, water at the wheels; of the driver: ticks
-// of backing off that are left, number of tries at one place, the place
-const FIELDS = 7
+// of backing off that are left, number of tries at one place, the place, ticks until it may
+// back off from a wall again
+const FIELDS = 8
 const SOLIDS = 48
 const ROUND = 0.27 // a rover is two circles ...
 const HALF = 0.13 // ... this far before and behind its middle
@@ -73,6 +74,7 @@ export function live(race, track, options = {}) {
   const map = atlas(track)
   const state = new Float32Array(n * FIELDS)
   const inputs = Array(n).fill(null)
+  const put = new Int32Array(n)
   const drive =
     options.pilots === false
       ? null
@@ -81,7 +83,8 @@ export function live(race, track, options = {}) {
           falls,
           memo: (i, k, v) =>
             v === undefined ? state[i * FIELDS + 4 + k] : (state[i * FIELDS + 4 + k] = v),
-          help: i => place(i, body.s[i], guide(track, body.s[i], body.d[i])),
+          help: i =>
+            race.aid ? race.aid(i) : place(i, body.s[i], guide(track, body.s[i], body.d[i])),
         })
   const rows = track.shapes.filter(l => l.moving)
   const shown = rows.map(() => '')
@@ -307,10 +310,12 @@ export function live(race, track, options = {}) {
           // Who fell in twice goes on behind the thing.
           const over = state[at + 2] > 1
           let s = over ? Math.min(l.s + l.length + 1, track.length - 9) : l.s - (l.sit ?? 4)
+          const on = over ? 1.4 : -1.4
           let d = 0
-          for (let tries = 0; tries < 6; tries++, s += over ? 1.4 : -1.4) {
+          if (over) state[at + 2] = 0
+          for (let tries = 0; tries < 6; tries++, s += on) {
             const w = widthAt(around(s, track.length))
-            d = l.back && !over ? l.back(w) : 0
+            d = l.back && !over ? l.back(w) : guide(track, s, 0)
             const taken = body.s.subarray(0, n).some((o, j) => {
               return (
                 j !== i &&
@@ -343,7 +348,15 @@ export function live(race, track, options = {}) {
         }
       solid.count[0] = count
     }
+    for (let i = 0; i < n; i++) put[i] = body.falls?.[i] ?? 0
     const result = race.step(inputs)
+    // The simulation put a rover back: it knows the road, but not what stands on it.
+    if (race.aid)
+      for (let i = 0; i < n; i++) {
+        if (body.falls[i] === put[i]) continue
+        const d = guide(track, body.s[i], body.d[i])
+        if (Math.abs(d - body.d[i]) > 0.2) race.place(i, body.s[i], d)
+      }
     if (!solid)
       for (let i = 0; i < n; i++) {
         if (body.finished[i]) continue

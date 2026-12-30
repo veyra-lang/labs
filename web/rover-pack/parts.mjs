@@ -125,7 +125,9 @@ export function parts(host, pack) {
   }
   function skyOf(root, quality) {
     const scene = top(root)
-    if (scene === root) return null
+    return scene === root ? null : skyIn(scene, quality)
+  }
+  function skyIn(scene, quality) {
     let made = skies.get(scene)
     if (!made) {
       made = air(T, Data, scene, { room: quality ? 260 : 130 })
@@ -244,7 +246,7 @@ export function parts(host, pack) {
     let rev = null
     let test = false
     // Rivals dissolve when they stand between the camera and your rover.
-    const cover = hero ? null : pack.veil.over(root, material)
+    const cover = hero ? null : pack.veil.over(root, material, mounts)
     kit.rev = v => (rev = v || null)
     kit.burn = on => (test = on)
     Object.defineProperty(kit, 'live', {
@@ -302,7 +304,7 @@ export function parts(host, pack) {
       now.air = dt && root.visible && !pack.perf?.hidden ? sky : null
       now.near = far < 12
       now.index = kit.seat
-      const left = cover && sky ? cover.step(kit.seat) : 1
+      const left = cover && sky ? cover.step(kit.seat, dt) : 1
       now.left = left
       now.much = (pack.perf?.level ?? 1) * left
       now.rev = rev
@@ -346,6 +348,8 @@ export function parts(host, pack) {
   }
 
   pack.parts = {
+    /** Before the first picture of a circuit: smoke and sparks belong to it, so their shader is built there. */
+    ready: (scene, quality) => void skyIn(scene, quality),
     get kits() {
       return kits
     },

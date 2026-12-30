@@ -1,9 +1,10 @@
 // People and birds. People stand behind the edge of the road at three places a
-// lap: the start, the hardest bend and the jump. They turn to the rovers and
+// lap: the start, the best jump and the hardest bend. They turn to the rovers and
 // cheer when they pass. Birds sit on the road and fly off when a rover comes.
 //
 // All motion is in the shader. A frame sends a few numbers, not a buffer.
 import { Mold, SHADE_F, SHADE_V } from './goods.mjs'
+import { jumps } from './course/bends.mjs'
 import { bends } from './signs.mjs'
 import { CLOTH, DOG, PERSON, dogLook, dogShape, dressed, personShape } from './people.mjs'
 
@@ -15,20 +16,30 @@ const around = (a, b, length) => {
   return Math.min(d, length - d)
 }
 
-/** The three places of a lap where people stand: [{ s, side, reach }]. */
-export function places(track) {
+/**
+ * The three places of a lap where people stand: [{ s, side, reach }]. `free(s, side)`
+ * tells whether there is ground to stand on beside the road.
+ */
+export function places(track, free = () => true) {
   const list = [{ s: 3.5, side: 0, reach: 9 }]
   const add = (s, side, reach) => {
-    if (list.length < 3 && list.every(p => around(p.s, s, track.length) > 22))
-      list.push({ s, side, reach })
+    const far = list.length < 3 && list.every(p => around(p.s, s, track.length) > 22)
+    if (far) list.push({ s, side, reach })
+    return far
   }
   // The people on the lake watch from the ice.
   if (track.marks?.lake) add(track.marks.lake + 46, 0, 5)
+  // Beside the run to the jump, where the wheels leave the road. Never where they come down.
+  const run = [-7, -5.5, -4, -2.5, -1]
+  for (const j of jumps(track)) {
+    const room = side => run.filter(m => free(j.s + m, side)).length
+    const [left, right] = [room(-1), room(1)]
+    if (Math.max(left, right) < 3) continue
+    if (add(j.s - 4, Math.min(left, right) > 2 ? 0 : left > right ? -1 : 1, 2.2)) break
+  }
   const hard = [...bends(track)].sort((a, b) => b.arrows - a.arrows)
-  for (const b of hard.slice(0, 1)) add(b.s, b.side, 5)
-  for (const f of track.features ?? []) if (f.type === 'jump') add(f.s + 5, 0, 5)
+  for (const b of hard) add(b.s, b.side, 5)
   // A circuit without them has two calm places at a third and two thirds.
-  for (const b of hard.slice(1)) add(b.s, b.side, 5)
   for (const t of [0.36, 0.68, 0.52]) add(t * track.length, 0, 5)
   return list
 }
@@ -289,7 +300,12 @@ export function crowd(T, W, n, { dark = false } = {}) {
 
   const people = []
   const dogs = []
-  const spots = places(track)
+  const spots = places(track, (s, side) => {
+    if (n.covered(s) || ['quay', 'rail', 'dock'].includes(n.verge(s, side))) return false
+    const p = n.edge(s, side, 1.9)
+    const y = n.height(p.x, p.z)
+    return n.clear(p, 0.55) && y > n.seaLevel + 0.25 && Math.abs(y - p.y) < 1.1
+  })
   const full = solid(n, spots)
   /** A place beside the road where a person can stand, or null. */
   const stand = (s, side, out) => {
