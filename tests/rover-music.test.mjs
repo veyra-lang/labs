@@ -4,6 +4,7 @@ import test from 'node:test'
 import { band, needs } from '../web/rover-pack/music/band.mjs'
 import { conductor } from '../web/rover-pack/music/conductor.mjs'
 import { live } from '../web/rover-pack/music/live.mjs'
+import { workshop } from '../web/rover-pack/music/workshop.mjs'
 import { mood, verdict } from '../web/rover-pack/music/mood.mjs'
 import { chord, grip, line, section } from '../web/rover-pack/music/score.mjs'
 import { SONGS } from '../web/rover-pack/music/songs/index.mjs'
@@ -310,4 +311,58 @@ test('the band sounds, and no value on the way is broken', () => {
   for (let k = 1; k < 32768; k++)
     if (Math.hypot(re[k], im[k]) > Math.hypot(re[best], im[best])) best = k
   assert.ok((best * RATE) / 65536 < 250)
+})
+
+for (const song of Object.values(SONGS))
+  test(`${song.name}: the first sounds are enough for the menu`, () => {
+    const list = needs(song)
+    const stages = list.map(n => n.stage)
+    assert.deepEqual(
+      stages,
+      stages.toSorted((a, b) => a - b),
+    )
+    const first = list.filter(n => n.stage === 0)
+    assert.ok(first.length < list.length * 0.52, `${first.length} of ${list.length}`)
+    for (const name of new Set(song.forms.calm))
+      for (let turn = 0; turn < 3; turn++)
+        for (const n of section(song, name, turn).bars.flat()) {
+          const p = song.players[n.who]
+          const own = first.filter(x => x.who === n.who)
+          assert.ok(own.length || p.voice === 'whistle' || p.voice === 'clarinet', n.who)
+          if (!p.drum && own.length)
+            assert.ok(Math.min(...own.map(x => Math.abs(x.m - n.m))) <= 2.3, `${n.who} ${n.m}`)
+        }
+  })
+
+test('the studio: the quiet version first, then the rest, and the newest song before the old one', async () => {
+  // Without a worker the page makes the sounds itself.
+  const tiny = (id, high) => ({
+    ...SONGS.quay,
+    id,
+    room: { kind: 'wood', seconds: 0.1, size: 1, bright: 4000 },
+    players: { rim: { voice: 'rim', drum: 1, gain: 0 }, kick: { voice: 'kick', drum: 1, gain: 0 } },
+    drums: { a: { rim: '8...' }, b: { kick: '8...' } },
+    sections: {
+      calm: { chords: 'C', parts: { drums: 'a' } },
+      road: { chords: 'C', parts: { drums: high ? 'b' : 'a' } },
+    },
+    forms: Object.fromEntries(
+      ['calm', 'grid', 'road', 'last', 'win', 'podium', 'lost'].map(f => [
+        f,
+        [f === 'calm' ? 'calm' : 'road'],
+      ]),
+    ),
+  })
+  const shop = workshop({ one: tiny('one', true), two: tiny('two', true) })
+  shop.prepare('one')
+  const one = await shop.load('one')
+  assert.ok(one.sounds.length && one.sounds.every(s => s.who === 'rim' && s.data.length))
+  assert.equal(one.room.length, 2)
+  const more = []
+  one.more(list => more.push(...list))
+  const two = await shop.load('two')
+  assert.equal(two.song.id, 'two')
+  while (one.sounds.length < needs(tiny('one', true)).length)
+    await new Promise(r => setTimeout(r, 5))
+  assert.ok(more.some(s => s.who === 'kick'))
 })
