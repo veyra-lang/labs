@@ -125,7 +125,7 @@ export function ground(host, pack) {
           reject(new Error('Cannot load the ground ' + name)),
         )
         function ready() {
-          if (!quality) {
+          if (!quality && texture.image.width > 512) {
             // A weak phone takes a quarter of the picture.
             const small = document.createElement('canvas')
             small.width = small.height = 512
