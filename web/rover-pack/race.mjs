@@ -1,4 +1,4 @@
-// Turbo, pickups and race rules on top of the Wasm rover simulation.
+// Turbo and pickups on top of the Wasm rover simulation.
 //
 // The wrapper never invents motion. It reads the state of the rovers after
 // each tick and writes one input of the simulation: how long a boost still
@@ -92,37 +92,27 @@ function bend(track, s, reach) {
   return most
 }
 
-/**
- * Add turbo, pickups and rules to a race.
- *
- * rules.kind:
- *   'race'     a normal race
- *   'knockout' the last rover leaves every few seconds
- *   'express'  one parcel, damaged by knocks
- */
+/** Add turbo and pickups to a race. */
 export function tuned(race, track, options = {}) {
-  const { skill = 1, me = 0, turbo = true, items = [], rules = { kind: 'race' } } = options
+  const { skill = 1, me = 0, items = [], rule = null } = options
+  const turbo = options.turbo !== false && rule !== 'noturbo'
   const { body, wheel, kit } = race.data
   const free = Float32Array.from(kit.free)
   const torque = Float32Array.from(kit.torque)
   const n = race.cars.length
   const total = track.length
-  // 0 tank, 1 burning, 2 out at tick, 3 place on the last tick, 4 last bump
-  const FIELD = 5
-  const HEAD = 5 // over, parcel, knocks, air ticks of the player, nuts found
-  const state = new Float32Array(HEAD + n * FIELD + items.length)
-  const cars = HEAD
-  const taken = HEAD + n * FIELD
-  state[1] = 1
-  for (let i = 0; i < n; i++) state[cars + i * FIELD + 3] = i + 1
+  // For each rover: 0 tank, 1 burning, 2 place on the last tick
+  const FIELD = 3
+  const state = new Float32Array(n * FIELD + items.length)
+  const taken = n * FIELD
+  for (let i = 0; i < n; i++) state[i * FIELD + 2] = i + 1
   for (let k = 0; k < items.length; k++) state[taken + k] = -1e6
   const events = []
   let listen = null
-  const halt = { steer: 0, throttle: 0, brake: 1, recover: false }
   const inputs = Array(n).fill(null)
   const down = new Uint8Array(n)
   const say = (kind, data) => listen && events.push({ kind, ...data })
-  const field = (i, k) => cars + i * FIELD + k
+  const field = (i, k) => i * FIELD + k
 
   function give(i, amount) {
     const at = field(i, 0)
@@ -150,7 +140,6 @@ export function tuned(race, track, options = {}) {
       if (item.kind === 'nut') {
         if (i !== me || state[taken + k] >= 0) continue
         state[taken + k] = tick
-        state[4]++
         say('nut', { index: item.index })
       } else {
         if (tick - state[taken + k] < CELL_BACK) continue
@@ -163,7 +152,7 @@ export function tuned(race, track, options = {}) {
 
   function charge(tick) {
     for (let i = 0; i < n; i++) {
-      if (state[field(i, 2)] || body.finished[i]) continue
+      if (body.finished[i]) continue
       const speed = body.speed[i]
       let grip = 0
       for (let w = 0; w < 6; w++) if (wheel.load[i * 6 + w] > 0.04) grip++
@@ -185,54 +174,13 @@ export function tuned(race, track, options = {}) {
         }
       }
       const place = body.place[i]
-      const before = state[field(i, 3)]
+      const before = state[field(i, 2)]
       if (place !== before) {
         if (place < before && tick > HZ * 2) give(i, TURBO.pass)
         if (i === me && tick > HZ * 1.5) say(place < before ? 'pass' : 'passed', { place })
-        state[field(i, 3)] = place
+        state[field(i, 2)] = place
       }
       pickup(i, tick)
-    }
-  }
-
-  function referee(tick) {
-    if (state[0]) return
-    if (rules.kind === 'knockout') {
-      const since = tick - rules.first * HZ
-      if (since < 0 || since % (rules.every * HZ)) return
-      let last = -1
-      let alive = 0
-      for (let i = 0; i < n; i++) {
-        if (state[field(i, 2)]) continue
-        alive++
-        if (last < 0 || body.progress[i] < body.progress[last]) last = i
-      }
-      if (alive > 1) {
-        state[field(last, 2)] = tick
-        body.vx[last] = body.vz[last] = 0
-        // Clear the racing line: the rover that is out waits at the verge.
-        const edge = track.sample(body.s[last]).width - 0.3
-        const at = track.sample(body.s[last], body.d[last] < 0 ? -edge : edge)
-        body.x[last] = at.x
-        body.z[last] = at.z
-        say('out', { index: last, left: alive - 1 })
-      }
-      if (last === me || alive <= 2) state[0] = tick
-    } else if (rules.kind === 'express') {
-      const bump = body.bump[me]
-      const before = state[field(me, 4)]
-      state[field(me, 4)] = bump
-      if (bump > before + 0.1 && tick > HZ) {
-        const harm = Math.min(0.3, (bump - 0.08) * 0.2) * (rules.fragile ?? 1)
-        if (harm > 0.004) {
-          state[1] = Math.max(0, state[1] - harm)
-          state[2]++
-          say('knock', { harm })
-        }
-      }
-      if (body.tipped[me] && state[1] > 0)
-        state[1] = Math.max(0, state[1] - 0.12 * DT * (rules.fragile ?? 1))
-      if (state[1] <= 0) state[0] = tick
     }
   }
 
@@ -257,11 +205,13 @@ export function tuned(race, track, options = {}) {
     const tick = race.tick
     for (let i = 0; i < n; i++) {
       let input = list?.[i] ?? null
-      if (state[field(i, 2)]) input = halt
+      // Challenge of the day: without brakes there is no reverse either.
+      if (rule === 'nobrake' && input?.brake) input = { ...input, brake: 0 }
       inputs[i] = input
       if (!turbo || body.finished[i]) continue
       const tank = field(i, 0)
       const burn = field(i, 1)
+      if (rule === 'endless') state[tank] = 1
       if (tick === 0 && input?.turbo) {
         give(i, TURBO.launch)
         body.boost[i] = 0.7
@@ -284,7 +234,6 @@ export function tuned(race, track, options = {}) {
     const result = race.step(inputs)
     if (turbo) for (let i = 0; i < n; i++) upright(i, down[i])
     charge(race.tick)
-    referee(race.tick)
     if (listen && events.length) for (const e of events.splice(0)) listen(e)
     return result
   }
@@ -294,7 +243,6 @@ export function tuned(race, track, options = {}) {
     cars: race.cars,
     inputs: race.inputs,
     items,
-    rules,
     step,
     save() {
       const base = race.save()
@@ -312,25 +260,8 @@ export function tuned(race, track, options = {}) {
     get tick() {
       return race.tick
     },
-    /** True a moment after the rules ended the race. */
-    get over() {
-      return state[0] > 0 && race.tick >= state[0] + 0.9 * HZ
-    },
-    get ended() {
-      return state[0] > 0
-    },
-    get parcel() {
-      return state[1]
-    },
-    get knocks() {
-      return state[2]
-    },
-    get nuts() {
-      return state[4]
-    },
     tank: i => state[field(i, 0)],
     burning: i => state[field(i, 1)] > 0,
-    outAt: i => state[field(i, 2)] / HZ,
     ready: k => race.tick - state[taken + k] >= CELL_BACK || state[taken + k] < 0,
     found: () =>
       items.flatMap((item, k) =>
@@ -341,18 +272,4 @@ export function tuned(race, track, options = {}) {
       listen = fn
     },
   }
-}
-
-/** Finishing order of a race that may have dropped rovers on the way. */
-export function ranking(race, results, me = 0) {
-  if (race.rules?.kind !== 'knockout') return results
-  const list = results.map(r => ({ ...r, out: race.outAt(r.index) }))
-  list.sort((a, b) => (b.out || 1e9) - (a.out || 1e9) || b.progress - a.progress)
-  return list.map((r, k) => ({
-    ...r,
-    place: k + 1,
-    finished: r.out || race.tick / HZ,
-    dnf: false,
-    last: r.index === me,
-  }))
 }

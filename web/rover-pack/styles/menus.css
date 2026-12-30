@@ -1,1 +1,52 @@
 /* Home, modes, tables of records, achievements. */
+
+/* ---- medals and decals ---- */
+.medal {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  vertical-align: -0.14em;
+}
+.vinyl {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.vinyl text {
+  font-family: Sprint, Impact, sans-serif;
+  font-style: italic;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.03em;
+}
+.vinyl .cut {
+  fill: #fffdf2;
+  stroke: #fffdf2;
+  stroke-width: 11;
+  stroke-linejoin: round;
+}
+.vinyl[data-rare='2'] .cut,
+.vinyl[data-rare='1'] .cut {
+  stroke-width: 13;
+}
+.vinyl .foil {
+  mix-blend-mode: hard-light;
+  opacity: 0.62;
+}
+.vinyl.blank .cut {
+  fill: none;
+  stroke: #fffdf2;
+  stroke-opacity: 0.32;
+  stroke-width: 9;
+  stroke-dasharray: 5 6;
+  stroke-linecap: butt;
+}
+.vinyl .backing {
+  fill: #171a17;
+}
+.vinyl .print {
+  filter: grayscale(1) invert(1) contrast(0.6);
+  opacity: 0.2;
+}

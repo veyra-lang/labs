@@ -303,34 +303,15 @@ export function radio(context, destination, settings) {
           0.45,
         ),
       ),
-    bank: (t, n = 1) => {
-      for (let k = 0; k < Math.min(5, n + 1); k++)
-        voice(
-          sfx,
-          t + k * 0.045,
-          'square',
-          note(72 + [0, 4, 7, 12, 16][k]),
-          note(72 + [0, 4, 7, 12, 16][k]),
-          0,
-          0.06,
-          0.002,
-          0.03,
-          0.16,
-          3200,
-        )
+    ahead: t => {
+      voice(sfx, t, 'square', note(76), note(76), 0, 0.06, 0.002, 0.03, 0.14, 3200)
+      voice(sfx, t + 0.07, 'square', note(83), note(83), 0, 0.07, 0.002, 0.04, 0.18, 3200)
     },
-    lost: t => voice(sfx, t, 'square', 330, 120, 0.22, 0.09, 0.002, 0.1, 0.18, 1200),
+    behind: t => {
+      voice(sfx, t, 'square', note(71), note(71), 0, 0.06, 0.002, 0.03, 0.14, 1800)
+      voice(sfx, t + 0.09, 'square', note(66), note(65), 0, 0.07, 0.002, 0.04, 0.2, 1500)
+    },
     pass: t => hiss(sfx, t, 'bandpass', 900, 2, 0.25, 0.24, 2600, 0.02),
-    out: t => {
-      for (const k of [0, 0.17])
-        voice(sfx, t + k, 'square', 740, 560, 0.1, 0.12, 0.003, 0.08, 0.08, 2600)
-      voice(sfx, t + 0.34, 'sine', 180, 42, 0.3, 0.5, 0.003, 0.1, 0.4)
-    },
-    warn: t => voice(sfx, t, 'square', 980, 980, 0, 0.05, 0.002, 0.04, 0.05, 3000),
-    knock: t => {
-      voice(sfx, t, 'sine', 210, 70, 0.1, 0.35, 0.002, 0.02, 0.16)
-      hiss(sfx, t, 'highpass', 2400, 0.7, 0.13, 0.12)
-    },
     level: t =>
       [0, 4, 7, 12, 7, 12, 16, 19].forEach((n, k) =>
         voice(
