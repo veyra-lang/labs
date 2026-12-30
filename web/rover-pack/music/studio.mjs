@@ -614,6 +614,73 @@ export function studio(rate) {
       )
       return eq(eq(out, 'high', 72, 0.7), 'low', 8200, 0.7)
     },
+    // A long neck with three pairs of thin steel, struck close to the bridge. `fuzz` is the pedal.
+    saz(o) {
+      const f = hz(o.m)
+      const x = course(
+        {
+          f,
+          seconds: o.seconds,
+          ring: 2.1 * (220 / f) ** 0.4,
+          ringHigh: 0.5,
+          high: 5000,
+          at: 0.075,
+          soft: 3000 + 5600 * o.v,
+          width: 0.00018,
+          scrape: 0.32,
+          gap: 0.0012,
+        },
+        [-3, 2],
+      )
+      // The third pair of the course is an octave higher.
+      mix(x, string({ f: f * 2.002, seconds: o.seconds, ring: 1.2, ringHigh: 0.3, high: 5000, at: 0.1, soft: 5200, width: 0.00016, scrape: 0.2 }), 0.3, 0.0021)
+      const out = box(
+        x,
+        [
+          [235, 6, 0.5],
+          [430, 6, 0.6],
+          [690, 7, 0.5],
+          [1080, 7, 0.4],
+        ],
+        { from: 1400, to: 5600, count: 12, high: 0.14, dry: 0.5, id: 'saz' },
+      )
+      if (!o.fuzz) return eq(eq(out, 'high', 150, 0.7), 'low', 8200, 0.7)
+      eq(eq(out, 'high', 190, 0.7), 'low', 2600, 0.7)
+      const k = o.fuzz / peak(out)
+      for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * k + 0.25) - 0.245
+      eq(eq(out, 'high', 160, 0.7), 'peak', 950, 0.8, 4)
+      return eq(eq(out, 'low', 3900, 0.8), 'low', 5200, 0.7)
+    },
+    // Three strings on a triangle of spruce, played with the bare finger.
+    balalaika(o) {
+      const f = hz(o.m)
+      const x = course(
+        {
+          f,
+          seconds: o.seconds,
+          ring: 0.95 * (440 / f) ** 0.4,
+          ringHigh: 0.24,
+          high: 4000,
+          at: 0.12,
+          soft: 2800 + 5600 * o.v,
+          width: 0.00024,
+          scrape: 0.16,
+          gap: 0.0016,
+        },
+        [0, -4, 5],
+      )
+      const out = box(
+        x,
+        [
+          [280, 6, 0.5],
+          [455, 7, 0.8],
+          [720, 7, 0.7],
+          [1180, 7, 0.5],
+        ],
+        { from: 1500, to: 5200, count: 12, high: 0.13, dry: 0.42, id: 'balalaika' },
+      )
+      return eq(eq(out, 'high', 190, 0.7), 'low', 7600, 0.7)
+    },
     // Bars of metal over tubes. The first overtone sits two octaves up and is gone at once.
     vibes(o) {
       const f = hz(o.m)
@@ -728,6 +795,103 @@ export function studio(rate) {
         touch(0.35, 0.6),
       )
       return eq(x, 'high', 240, 0.7)
+    },
+    // A goblet drum of clay: the open middle, the edge, the finger of the other hand.
+    darbuka(o) {
+      if (o.hit === 'dum') {
+        const x = skin({
+          f: 92,
+          drop: 0.3,
+          fall: 0.018,
+          ring: 0.42,
+          seconds: o.seconds,
+          tones: [
+            [1, 1, 1],
+            [2.31, 0.3, 0.45],
+            [3.6, 0.12, 0.25],
+          ],
+        })
+        mix(x, eq(puff(0.05, 0.0005, 0.018), 'band', 640, 0.8), 0.5)
+        return eq(soft(x, 1.2), 'high', 50, 0.7)
+      }
+      const edge = o.hit === 'tek'
+      const base = edge ? 940 : 760
+      const x = modes(
+        [1, 1.52, 2.1, 2.74, 3.9, 5.3].map((r, k) => [
+          base * r * (1 + white() * 0.012),
+          1 / (1 + k * 0.5),
+          (edge ? 0.17 : 0.09) / (1 + k * 0.25),
+        ]),
+        o.seconds,
+        touch(edge ? 0.22 : 0.4, 0.5),
+      )
+      mix(x, eq(puff(0.03, 0.0002, edge ? 0.012 : 0.007), 'high', 2600, 0.7), 0.5 * peak(x) * 2)
+      return eq(x, 'high', 420, 0.7)
+    },
+    // A length of steel pipe on a rope, hit with a spanner.
+    pipe(o) {
+      const f = hz(o.m)
+      const x = modes(
+        [
+          [f, 0.8, 1.5],
+          [f * 1.006, 0.6, 1.2],
+          [f * 2.72, 1, 0.9],
+          [f * 2.745, 0.6, 0.8],
+          [f * 5.2, 0.7, 0.45],
+          [f * 8.35, 0.45, 0.22],
+          [f * 11.9, 0.25, 0.12],
+        ],
+        o.seconds,
+        touch(0.18, 0.6),
+      )
+      return eq(mix(x, eq(puff(0.02, 0.0002, 0.006), 'band', 3400, 0.6), peak(x) * 0.8), 'high', 300, 0.7)
+    },
+    // A big bronze bell in a tower, with the minor third that every such bell has.
+    tower(o) {
+      const f = hz(o.m)
+      const x = modes(
+        [
+          [f * 0.5, 0.5, 6],
+          [f, 0.8, 4.4],
+          [f * 1.004, 0.4, 3.9],
+          [f * 1.19, 0.85, 3.2],
+          [f * 1.5, 0.35, 2],
+          [f * 2, 1, 2.4],
+          [f * 2.009, 0.5, 2.1],
+          [f * 2.52, 0.4, 1.4],
+          [f * 3.01, 0.45, 1.1],
+          [f * 4.17, 0.4, 0.8],
+          [f * 5.43, 0.25, 0.5],
+          [f * 6.8, 0.15, 0.3],
+        ],
+        o.seconds,
+        touch(0.8, 0.2),
+      )
+      return mix(x, eq(puff(0.05, 0.0006, 0.02), 'band', 1500, 0.7), 0.4 * peak(x))
+    },
+    // Two little cymbals on two fingers.
+    zill(o) {
+      const list = [2870, 2925, 5480, 5560, 7350, 9150, 11300].map((f, k) => [
+        f * (1 + white() * 0.004),
+        [1, 0.8, 0.7, 0.5, 0.4, 0.3, 0.2][k],
+        0.9 / (1 + k * 0.28),
+      ])
+      return modes(list, o.seconds, touch(0.12, 0.4))
+    },
+    // A strap of small round bells on a horse.
+    jingle(o) {
+      const out = blank(o.seconds)
+      for (let k = 0; k < 16; k++) {
+        const base = 2500 + rnd() * 2900
+        const list = [1, 1.53, 2.31, 3.05].map((r, i) => [
+          base * r * (1 + white() * 0.01),
+          (0.5 + rnd()) / (1 + i * 0.5),
+          0.12 + 0.24 * rnd(),
+        ])
+        const late = rnd() ** 1.6 * (0.03 + 0.03 * (1 - o.v))
+        mix(out, modes(list, 0.4, touch(0.14, 0.3)), 0.35 + rnd() * 0.65, late)
+      }
+      return eq(out, 'high', 1900, 0.7)
     },
     // A stick or a stone: hollow wood at the pitch m.
     wood(o) {

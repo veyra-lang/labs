@@ -62,6 +62,7 @@ export function withYard(race, field, fits = []) {
 const MORE = {
   lantern: 'glass',
   sign: 'metal',
+  signLeft: 'metal',
   planter: 'soil',
   fruit: 'card',
   snowman: 'wood',
@@ -94,6 +95,7 @@ const SPILL = {
   sandbags: [['sand', 60, 1.2]],
   barrier: [['plastic', 9, 1.2]],
   sign: [['metal', 7, 1.2]],
+  signLeft: [['metal', 7, 1.2]],
   lantern: [['glass', 18, 1.5]],
   tree: [
     ['green', 30, 1.6],
@@ -310,6 +312,8 @@ export function smash(host, pack) {
     place.mass = mass
     place.late = late
     bang.play(what, speed, place)
+    // Motors and road step back for a moment, so that a hard hit is heard.
+    if (speed > 3 && place.far < 5) pack.sound.room?.(0.7, 0.15)
   }
   const CRISP = { wood: 'snap', card: 'card' }
   /** A hit of the yard. */

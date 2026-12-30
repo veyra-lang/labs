@@ -205,7 +205,7 @@ export function blaze(T, Data, kit, { steps, say }) {
           full * (1 - Math.exp(-t / 0.026)) * (1 + 0.6 * Math.exp(-t / 0.1)) * (1 + flicker(time))
         wide = 1 + 0.75 * Math.exp(-t / 0.055)
         torn = 0.75 * Math.exp(-t / 0.07) + 0.04 * (1 + Math.sin(time * 17.3))
-        light = 1.05 + 0.6 * Math.exp(-t / 0.1)
+        light = (1.05 + 0.6 * Math.exp(-t / 0.1)) * (1 + 0.8 * flicker(time + 0.3))
       } else if (s.off < 0.2) {
         // It leaves the nozzle and burns out on its way.
         const t = s.off / 0.2

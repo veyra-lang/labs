@@ -28,6 +28,7 @@ import {
   worth,
 } from '../web/rover-pack/attack.mjs'
 import {
+  CLOSING,
   LOANERS,
   RULES,
   SKIES,
@@ -265,21 +266,21 @@ test('the challenge of the day is the same for everybody and visits every circui
   assert.deepEqual(daily(DAY, CIRCUITS), daily(DAY, CIRCUITS))
   const rules = new Set()
   for (const [k, d] of deck.entries()) {
-    assert.ok(RULES[d.rule], d.rule)
-    assert.equal(d.laps, RULES[d.rule].laps)
+    assert.ok(ruleOf(d.rule).name, d.rule)
+    assert.equal(d.laps, RULES[d.rule]?.laps ?? CLOSING[d.track])
     assert.ok(SKIES[d.sky])
     assert.ok(d.loaner === -1 || LOANERS[d.loaner])
     if (k) assert.notEqual(d.rule, deck[k - 1].rule, 'a new rule every day')
     rules.add(d.rule)
     assert.deepEqual(JSON.parse(JSON.stringify(d)), d, 'plain data for the server')
   }
-  assert.equal(rules.size, Object.keys(RULES).length)
+  assert.equal(rules.size, Object.keys(RULES).length + 1)
   assert.equal(today(DAY * 864e5 + 5), DAY)
   assert.equal(left(DAY * 864e5 + 864e5 - 60000), 60000)
 })
 
 test('a day of the week can be a race with rivals', () => {
-  const closing = { 7: 5, 12: 6, 30: 5 }
+  const closing = Object.fromEntries(Array.from({ length: 17 }, (_, k) => [k * 3, 5 + (k % 2)]))
   const week = Array.from({ length: 70 }, (_, k) => daily(DAY + k, CIRCUITS, closing))
   const races = week.filter(d => d.rule === 'survival')
   assert.equal(races.length, 10)
@@ -288,7 +289,7 @@ test('a day of the week can be a race with rivals', () => {
     assert.equal(d.laps, closing[d.track])
     assert.equal(ruleOf(d.rule).field, 6)
   }
-  assert.ok(new Set(races.map(d => d.track)).size > 1)
+  assert.ok(new Set(races.map(d => d.track)).size > 5)
   assert.ok(week.every(d => d.rule === 'survival' || RULES[d.rule]))
 
   // The place gives the medal, only a win gives a time.
