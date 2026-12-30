@@ -53,33 +53,80 @@ fn put(c: int, s: real, d: real) {
     show(c)
 }
 
-// Stuck on its wheels in the same place again: then it needs a run-up. Every
-// time it stands a little further behind. The first time costs no way.
-fn runup(c: int) -> real {
-    let s = body[c].s
-    let same = body[c].tries > 0 && abs(apart(s - body[c].mired)) < 6.0
-    body[c].tries = same ? min(body[c].tries + 1, 5) : 1
+// It came to nothing near `s`. How often in a row is that now?
+fn again(c: int, s: real) -> int {
+    let same = body[c].tries > 0 && abs(apart(s - body[c].mired)) < 8.0
+    body[c].tries = same ? body[c].tries + 1 : 1
     if !same {
         body[c].mired = s
     }
-    return real(body[c].tries - 1) * 4.0
+    return body[c].tries
 }
 
-// Put a rover back, with the way it goes back counted.
-pub fn place(c: int, to: real, d: real) {
+// Past the place that stopped it: the next piece of road where it can start from
+// standing. That is 5 m without a step and without a hill, and nobody on it.
+fn past(c: int) -> real {
+    var far = 3.0
+    var good = 0
+    while far < 60.0 {
+        let s = body[c].mired + far
+        land(s, 0.0)
+        let here = height
+        land(s + .5, 0.0)
+        good = abs(height - here) < .08 ? good + 1 : 0
+        if good > 10 {
+            let at = around(s - 4.5)
+            look(at)
+            land(at, 0.0)
+            if vacant(c, roadX, height + .2, roadZ) {
+                return at
+            }
+        }
+        far += .5
+    }
+    return around(body[c].mired + 30.0)
+}
+
+// Bring a rover back that cannot go on at `s`. The first time it stands there again,
+// the second time 5 m behind, for a run-up, and the third time past the place. All of
+// it costs more time than to drive there.
+fn rescue(c: int, s: real, d: real) {
+    let times = again(c, s)
+    if times < 3 {
+        place(c, around(s - real(times - 1) * 5.0), times == 1 ? d : 0.0)
+        return
+    }
+    // Never over the finish line.
+    let at = past(c)
+    let left = length * real(body[c].lap + 1) - body[c].progress - 1.0
+    let way = min(around(at - body[c].s), max(0.0, left))
+    body[c].tries = 0
+    place(c, around(body[c].s + way), 0.0)
+}
+
+// Put a rover somewhere else on the road, with the way there counted.
+pub fn place(c: int, s: real, d: real) {
     if c < 0 || c >= fleet {
         return
     }
-    // Somebody wants it to stand where it stands already.
-    let here = abs(apart(to - body[c].s)) < .5 && body[c].tipped == 0 && body[c].off <= 0.0
-    let s = here ? around(to - runup(c)) : to
     body[c].progress += apart(s - body[c].s)
+    // The parts of the lap that it was carried over.
+    while body[c].next < 16 && body[c].progress > length * (real(body[c].lap) + real(body[c].next) / 16.0) {
+        body[c].next += 1
+    }
     // The road may be narrower than whoever asks knows.
     look(s)
     let room = margin()
     put(c, s, clamp(d, -room, room))
     body[c].ghost = .6
     body[c].falls += 1
+}
+
+// Somebody else saw that rover c cannot go on where it is.
+pub fn aid(c: int) {
+    if c >= 0 && c < fleet {
+        rescue(c, body[c].s, body[c].d)
+    }
 }
 
 // Take a rover out of the race, or bring it back.
@@ -110,15 +157,15 @@ fn margin() -> real = max(0.0, (beyond == 0 ? wide : min(open, wide)) - .72)
 
 // Jump up, turn in the air and come down on the wheels.
 fn leap(c: int) {
-    if body[c].tipped == 0 && body[c].off <= 0.0 {
-        let back_ = runup(c)
-        if back_ > 0.0 {
-            let far = around(body[c].s - back_)
-            place(c, far, 0.0)
-            return
-        }
-    }
     let s = body[c].s
+    // Once more in the same place: on its wheels a jump does not help, and who
+    // rolls over there for the third time is carried past it.
+    let same = body[c].tries > 0 && abs(apart(s - body[c].mired)) < 8.0
+    if same && (body[c].tries > 1 || body[c].tipped == 0) {
+        rescue(c, s, body[c].d)
+        return
+    }
+    again(c, s)
     var d = 0.0
     var far = s
     var found = false
@@ -380,13 +427,17 @@ fn help(c: int, ground_: real) {
     }
     body[c].recovery = 0.0
     if body[c].gy < ground_ - 7.0 || body[c].off > (beyond != 0 ? 1.6 : 3.0) {
-        place(c, body[c].safeS, body[c].safeD)
+        rescue(c, body[c].safeS, body[c].safeD)
         return
     }
     let now = fresh || (ask && body[c].down > .5) || body[c].down > EVER
     if now && helpless(c) && size(velocity(c)) < 7.0 {
         leap(c)
         return
+    }
+    // It got past the place.
+    if body[c].tries > 0 && apart(body[c].s - body[c].mired) > 8.0 {
+        body[c].tries = 0
     }
     if body[c].ghost > 0.0 {
         let less = body[c].ghost - TICK

@@ -26,7 +26,8 @@ import { clock1, clock2 } from './clock.mjs'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const nothing = () => {}
-const SETTINGS = ['track', 'laps', 'skill', 'fill', 'equal', 'rule']
+const FIRST = ['track', 'laps', 'skill', 'fill', 'equal'] // what the first server knows of a room
+const SETTINGS = [...FIRST, 'rule']
 
 export const idle = (status = 'online', message = '') => ({
   status,
@@ -134,6 +135,7 @@ export function link({
     }
     const { share, ...plain } = message
     if (share !== undefined) plain.player = who(share)
+    if (plain.settings && server.protocol === 1) plain.settings = only(plain.settings, FIRST)
     if (['quick', 'create', 'join', 'watch'].includes(message.op)) wanted = true
     if (!say(plain)) onError('Connection busy. Try again in a moment.')
   }

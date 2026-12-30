@@ -39,7 +39,7 @@ const EVENTS = {
   duck: [['duck', 0, 1]],
   ship: [['ship', 0, 1]],
   tune: [['tune', 0, 0.8]],
-  laser: [['laser', 0, 0.9]],
+  laser: [['laser', 0, 0.65]],
   horn: [['stock', 0, 1]],
   tick: [['lamp', 0, 1]],
   go: [['start', 0, 1]],

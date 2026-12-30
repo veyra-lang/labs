@@ -14,7 +14,7 @@ import { RULES } from '../rover-pack/arena.mjs'
 import { asks } from './asks.mjs'
 import { hall } from './hall.mjs'
 import { pool } from './pool.mjs'
-import { clock, world } from './racer.mjs'
+import { clock, warmer, world } from './racer.mjs'
 import { store } from './store.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -34,6 +34,7 @@ export async function serve(options = {}) {
     origins: [], // empty: pages from anywhere
     proxies: 0, // how many proxies of ours stand in front and add X-Forwarded-For
     lines: 4000, // connections in all
+    protocol: 2, // 1: only what the server of version 1.0 knew, to try pages against it
     perAddress: 40, // a school or an office shares one address
     log: line => console.log(new Date().toISOString().slice(0, 19) + 'Z ' + line),
     ...options,
@@ -63,6 +64,7 @@ export async function serve(options = {}) {
     now: clock,
     paint: (await optional('../rover-pack/paint/art.mjs'))?.checkPaint,
     features,
+    protocol: o.protocol,
   })
   questions.attach(lobby)
 
@@ -152,7 +154,11 @@ export async function serve(options = {}) {
     })
   })
 
+  // The roads for the bots of a room, while nobody races yet.
+  const warm = warmer(game, { races: false })
+  const idle = setInterval(() => lobby.running || warm() || clearInterval(idle), 120)
   const timers = [
+    idle,
     setInterval(() => lobby.step(), 250),
     // Lines whose other end is gone without a word.
     setInterval(() => {
@@ -210,6 +216,7 @@ async function main() {
     threads: number('ROVER_THREADS', undefined),
     origins: (env.ROVER_ORIGINS ?? '').split(',').filter(Boolean),
     proxies: number('ROVER_PROXIES', 0),
+    protocol: number('ROVER_PROTOCOL', 2),
     lines: number('ROVER_LINES', 4000),
     perAddress: number('ROVER_PER_ADDRESS', 40),
   })

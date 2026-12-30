@@ -184,13 +184,19 @@ export function build(plan) {
       d,
       x: p.x + cos(p.yaw) * d,
       z: p.z + sin(p.yaw) * d,
-      yaw: p.yaw + lean,
+      yaw: p.yaw + lean + (b.turn ?? 0),
       hx: b.across,
       hz: b.along,
       y0: base + b.low,
       y1: base + b.high,
       look: b.look ?? (b.island ? 'island' : b.hidden ? '' : 'block'),
     }
+  }
+  // The middle of an element, where a moving one stands: the simulation and the page use it.
+  for (const [no, l] of shapes.entries()) {
+    l.no = no
+    l.frame = sample(l.s + l.length / 2)
+    l.base = at(l.frame.s)
   }
   const solids = shapes.flatMap((l, item) => (l.solids ?? []).map(b => block(b, l, item)))
 
@@ -274,9 +280,12 @@ function firm(heights, codes, n, across, step) {
     if (many > soft * 0.3) for (let c = 0; c <= across; c++) steep[at(k, c)] = 1
   }
   const was = codes.slice()
+  const start = k => k * step < 13 || (n - k) * step < 9
   for (let k = 0; k < n; k++)
     for (let c = 0; c <= across; c++) {
       if (!HOLD[was[at(k, c)]]) continue
+      // Nobody starts in the mud.
+      if (was[at(k, c)] === 4 && start(k)) codes[at(k, c)] = 2
       for (let o = -grow; o <= reach; o++)
         if (steep[at(k - o, c)]) {
           codes[at(k, c)] = HOLD[was[at(k, c)]][1]

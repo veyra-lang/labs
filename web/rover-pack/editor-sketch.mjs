@@ -610,6 +610,14 @@ export function copyOf(track) {
   const copy = clean({
     name: track.name,
     place: Math.max(0, theme),
+    time: Math.max(
+      0,
+      TIMES.findIndex(t => t.id === plan.sky),
+    ),
+    sky: Math.max(
+      0,
+      SKIES.findIndex(t => t.id === plan.weather),
+    ),
     laps: plan.laps,
     points,
     start: place(0),

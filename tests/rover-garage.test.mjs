@@ -16,6 +16,8 @@ import { PROBES, truth, yard } from '../web/rover-pack/dyno.mjs'
 import { swing, whip } from '../web/rover-pack/whip.mjs'
 import { tuned } from '../web/rover-pack/race.mjs'
 
+const site = process.env.VEYRA_SITE
+const here = site && fs.existsSync(path.join(site, 'rover/rally.wasm'))
 const every = [
   ...U.TIRES.slice(1).map(t => 'tires:' + t.id),
   ...U.ENGINES.flatMap(e => shop.shelf(e.id)).filter(k => k !== 'engine:electric:0'),
@@ -250,6 +252,22 @@ test('a repair always costs less than the last place brings', () => {
   assert.ok(wreck.credits <= 20, 'the last place in a race brings 25')
   assert.ok(wreck.list.every(x => x.name && x.text))
   assert.equal(new Set(wreck.list.map(x => x.id)).size, wreck.list.length)
+  // What slows the rover stands first.
+  const order = wounds({ hits: [], lost: ['pennant', 'lid'], bent: [60, 0, 0, 0] }).list
+  assert.deepEqual(
+    order.map(x => x.id),
+    ['lid', 'toe0', 'pennant'],
+  )
+})
+
+test('the button "Not enough" names what a race really pays', { skip: !here }, () => {
+  assert.equal(shop.payday({}), 'The next podium pays 105')
+  assert.equal(shop.payday({ 0: 3, 1: 1 }), 'The next podium pays 105')
+  assert.match(shop.payday(Object.fromEntries(Array.from({ length: 50 }, (_, k) => [k, 1]))), /65/)
+  // The rule stands in the game itself. A podium: s = 2 stars, a = 0 before.
+  const page = fs.readFileSync(path.join(site, 'rover/index.html'), 'utf8')
+  assert.ok(page.includes('25+10*s+Math.max(0,s-a)*30'))
+  assert.match(page, /\.place===1\?65:30/)
 })
 
 // ---- the pennant ----
@@ -353,8 +371,6 @@ test('one swing is exact at any step', () => {
 })
 
 // ---- the simulation of the game, if there is a copy of the site ----
-const site = process.env.VEYRA_SITE
-const here = site && fs.existsSync(path.join(site, 'rover/rally.wasm'))
 const own = new URL('../web/rover-pack/files/rover.wasm', import.meta.url)
 const binary = new WebAssembly.Module(fs.readFileSync(own))
 // Did the simulation change? Then this command writes the numbers again:

@@ -10,6 +10,7 @@ import { network } from './net.mjs'
 
 const SECRET = 'rover-rally-key'
 const WAITING = 'rover-rally-laps'
+const LOOK = 10 * 60e3
 
 /** A place in the browser that may be closed (private window, full disk). */
 function drawer(name) {
@@ -106,6 +107,9 @@ export function online(host, pack) {
     await pack.fuel?.()
     net.connect()
   }, 1200)
+  // The first server gets a successor at the same address one day. A page that
+  // stays open finds it without a reload.
+  setInterval(() => !document.hidden && net.state.server === 1 && net.connect(), LOOK)
   addEventListener('online', () => net.connect())
   addEventListener('offline', () => net.disconnect())
   addEventListener('pagehide', () => net.disconnect())
