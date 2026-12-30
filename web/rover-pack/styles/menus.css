@@ -236,13 +236,13 @@
   top: 30%;
   display: grid;
   gap: 3vh;
-  width: min(52vw, 640px);
+  width: max(min(37vw, 66vh), 330px); /* as wide as the two choices of the start page */
 }
 .first-name input {
   width: 100%;
   font: var(--font);
-  font-size: clamp(26px, 6vh, 64px);
-  padding: 0.22em 0.3em 0.28em;
+  font-size: clamp(24px, 5vh, 54px);
+  padding: 0.3em 0.4em 0.34em;
   text-transform: none;
 }
 .first-name > div {
@@ -625,10 +625,6 @@
 }
 .tile:is(:hover, :focus-visible) b {
   color: var(--acid);
-}
-.tile.drawn .course-map {
-  position: absolute;
-  inset: 8% 8% 34%;
 }
 
 /* ---- one circuit ---- */
