@@ -13,8 +13,8 @@ const ease = (dt, rate) => 1 - Math.exp(-dt * rate)
 const KINDS = {
   petrol: {
     gas: [0.5, 0.5, 0.51],
-    idle: 0.1,
-    puff: 0.24,
+    idle: 0.2,
+    puff: 0.45,
     soot: 0,
     pops: [0, 0, 0.35, 0.9],
     shake: 0.0007,
@@ -22,17 +22,17 @@ const KINDS = {
   },
   diesel: {
     gas: [0.055, 0.05, 0.046],
-    idle: 0.06,
-    puff: 0.6,
-    soot: 0.5,
+    idle: 0.16,
+    puff: 0.95,
+    soot: 0.78,
     pops: [0, 0, 0, 0],
     shake: 0.0016,
     rate: 13,
   },
   v8: {
     gas: [0.42, 0.43, 0.46],
-    idle: 0.11,
-    puff: 0.3,
+    idle: 0.24,
+    puff: 0.52,
     soot: 0,
     pops: [0.45, 0.6, 0.8, 1],
     shake: 0.0013,
@@ -101,10 +101,10 @@ export function exhaust(T, kit, { say, tach }) {
       blow(air, car, q, 0.9, 0.12, {
         kind: KIND.smoke,
         life: 0.5,
-        from: q.r * 1.5,
-        to: q.r * 7,
+        from: q.r * 2.4,
+        to: q.r * 16,
         colour: kind.gas,
-        alpha: 0.22,
+        alpha: 0.42,
         rise: 0.4,
         late: 0.04,
       })
@@ -196,8 +196,8 @@ export function exhaust(T, kit, { say, tach }) {
         blow(air, car, p, push, 0.07, {
           kind: haze ? KIND.haze : KIND.smoke,
           life: (haze ? 0.35 : 0.6 + 0.55 * Math.random()) * (dark ? 1.35 : 1),
-          from: p.r * (haze ? 2 : 1.15),
-          to: p.r * (haze ? 5 : 5 + 4 * Math.random() + (dark ? 5 : 0)),
+          from: p.r * (haze ? 2 : 2.4),
+          to: p.r * (haze ? 5 : 13 + 8 * Math.random() + (dark ? 11 : 0)),
           colour: haze ? [1, 1, 1] : c,
           alpha: haze ? 0.09 : thick * (0.7 + 0.5 * Math.random()),
           rise: dark ? 0.5 : 0.42,
