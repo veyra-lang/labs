@@ -10,7 +10,6 @@
 //   front  u = -x          v = height, then along the slope
 //   lid    u = x           v = -z
 // This file has no browser code.
-import { bend } from '../hull.mjs'
 
 export const SIDES = ['left', 'right', 'lid', 'back', 'front']
 
@@ -19,7 +18,7 @@ const SPAN = {
   left: [-0.395, 0.405, 0.172, 0.612],
   right: [-0.405, 0.395, 0.172, 0.612],
   lid: [-0.25, 0.25, -0.378, 0.398],
-  back: [-0.247, 0.247, 0.172, 0.535],
+  back: [-0.247, 0.247, 0.172, 0.612],
   front: [-0.247, 0.247, 0.172, 0.615],
 }
 // The part that a player sees as the surface. Places of stickers are shares of it.
@@ -27,7 +26,7 @@ const FACE = {
   left: [-0.379, 0.379, 0.2, 0.598],
   right: [-0.379, 0.379, 0.2, 0.598],
   lid: [-0.236, 0.236, -0.362, 0.38],
-  back: [-0.224, 0.224, 0.178, 0.518],
+  back: [-0.224, 0.224, 0.178, 0.598],
   front: [-0.222, 0.222, 0.2, 0.562],
 }
 
@@ -139,8 +138,7 @@ const TAIL = { flat: 0.34, wide: 0.185, round: 0.05 }
 const HEAD = { flat: 0.331, wide: 0.173, round: 0.062 }
 
 /**
- * The place on a panel of a point of the body as the game builds it, before
- * its back is lowered. `part` is tub, lid, nose or face (a flat cover).
+ * The place on a panel of a point of the body as the game builds it. `part` is tub, lid, nose or face (a flat cover).
  */
 function place(side, part, [x, y, z], [nx, , nz]) {
   const mirror = x < 0 ? -1 : 1
@@ -158,17 +156,16 @@ function place(side, part, [x, y, z], [nx, , nz]) {
     const u = z > -HEAD.flat + 0.004 ? z : -HEAD.flat - HEAD.round * (nz < 0 ? turn : 0)
     return [side === 'left' ? u : -u, y + read(NOSE.up, y)]
   }
-  const [height, depth] = z > -0.12 ? bend(y, z) : [y, z]
-  if (part === 'face') return [side === 'front' ? -x : x, height]
+  if (part === 'face') return [side === 'front' ? -x : x, y]
   if (side === 'lid') {
     const out = read(LID.out, y)
-    return [x + mirror * ax * out, -(depth + az * out)]
+    return [x + mirror * ax * out, -(z + az * out)]
   }
   if (side === 'back')
-    return [mirror * (TAIL.wide + TAIL.round * (QUARTER - turn)), height + read(LID.up, y)]
+    return [mirror * (TAIL.wide + TAIL.round * (QUARTER - turn)), y + read(LID.up, y)]
   const round = nz > 0 && z > TAIL.flat - 0.03 ? TAIL.flat + TAIL.round * turn - z : 0
-  const u = depth + round
-  return [side === 'left' ? u : -u, height + read(LID.up, y)]
+  const u = z + round
+  return [side === 'left' ? u : -u, y + read(LID.up, y)]
 }
 
 const same = (a, b) => Math.abs(a - b) < 1e-4
@@ -291,7 +288,7 @@ export const NEXT = {
 }
 
 const ACROSS = [-0.18, -0.09, 0, 0.09, 0.18]
-/** The body of the game: a box with a black nose, its back lowered by hull.mjs. */
+/** The body of the game: a box with a black nose. */
 export const SIX = {
   name: 'courier',
   span: SPAN,

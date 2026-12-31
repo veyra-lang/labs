@@ -948,7 +948,7 @@ function electric(body, lid, stage) {
 
 /** Is something on the lid that would hide the number plate? */
 export const plateMoves = b =>
-  b.engine !== 'electric' || b.stage >= 3 || b.wing >= 2 || (b.turbine > 0 && b.intake >= 4)
+  b.engine !== 'electric' || b.stage >= 2 || b.wing >= 2 || (b.turbine > 0 && b.intake >= 4)
 
 /** The top of the engine, where a blower stands, or null: then it stands on the lid. */
 function topOf(lid, build) {
