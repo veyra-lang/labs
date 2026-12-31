@@ -1,0 +1,649 @@
+// What the server remembers: players, records, circuits, friends. One SQLite
+// file through node:sqlite. Every change is one transaction in a write-ahead
+// log, so a crash in the middle loses that change and nothing else.
+//
+// No e-mail, no address, no key of a player is in here: only the SHA-256 of a
+// key that the browser made up. `erase` removes a player and all that is theirs.
+import { randomInt } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import { look } from './names.mjs'
+
+const DAY = 864e5
+export const dayOf = now => Math.floor(now / DAY)
+export const weekOf = day => Math.floor((day + 3) / 7) // weeks start on Monday
+const RENAME = 7 * DAY
+const START = 1000
+const KNOWN = 30 // races after which nobody else may take a name that looks the same
+
+const SCHEMA = `
+CREATE TABLE players(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, tag TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+  look TEXT NOT NULL, skin INTEGER NOT NULL DEFAULT 0, rating REAL NOT NULL DEFAULT ${START},
+  races INTEGER NOT NULL DEFAULT 0, rated INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0,
+  podiums INTEGER NOT NULL DEFAULT 0, since INTEGER NOT NULL, named INTEGER NOT NULL DEFAULT 0,
+  recovery BLOB);
+CREATE INDEX player_look ON players(look);
+CREATE UNIQUE INDEX player_recovery ON players(recovery) WHERE recovery IS NOT NULL;
+CREATE TABLE keys(hash BLOB PRIMARY KEY, player INTEGER NOT NULL REFERENCES players ON DELETE CASCADE) WITHOUT ROWID;
+CREATE INDEX key_player ON keys(player);
+CREATE TABLE runs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, player INTEGER NOT NULL REFERENCES players ON DELETE CASCADE,
+  track INTEGER NOT NULL, laps INTEGER NOT NULL, rule TEXT, rules INTEGER NOT NULL, time REAL NOT NULL,
+  loadout TEXT NOT NULL, inputs BLOB NOT NULL, made INTEGER NOT NULL, how TEXT);
+CREATE INDEX run_player ON runs(player);
+CREATE TABLE best(
+  track INTEGER NOT NULL, kind TEXT NOT NULL, rules INTEGER NOT NULL, span TEXT NOT NULL,
+  player INTEGER NOT NULL REFERENCES players ON DELETE CASCADE, time REAL NOT NULL, made INTEGER NOT NULL,
+  run INTEGER, rover TEXT, PRIMARY KEY(track, kind, rules, span, player)) WITHOUT ROWID;
+CREATE INDEX best_time ON best(track, kind, rules, span, time, made, player);
+CREATE INDEX best_player ON best(player);
+CREATE INDEX best_run ON best(run);
+CREATE TABLE drives(
+  player INTEGER NOT NULL REFERENCES players ON DELETE CASCADE, track INTEGER NOT NULL,
+  count INTEGER NOT NULL, PRIMARY KEY(player, track)) WITHOUT ROWID;
+CREATE TABLE follows(
+  player INTEGER NOT NULL REFERENCES players ON DELETE CASCADE,
+  other INTEGER NOT NULL REFERENCES players ON DELETE CASCADE, PRIMARY KEY(player, other)) WITHOUT ROWID;
+CREATE INDEX follow_other ON follows(other);
+CREATE TABLE circuits(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, player INTEGER NOT NULL REFERENCES players ON DELETE CASCADE,
+  name TEXT NOT NULL, find TEXT NOT NULL, plan TEXT NOT NULL, region INTEGER NOT NULL, theme TEXT,
+  length REAL NOT NULL, made INTEGER NOT NULL, drives INTEGER NOT NULL DEFAULT 0,
+  likes INTEGER NOT NULL DEFAULT 0, flags INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX circuit_player ON circuits(player);
+CREATE TABLE marks(
+  circuit INTEGER NOT NULL REFERENCES circuits ON DELETE CASCADE, kind TEXT NOT NULL,
+  player INTEGER NOT NULL REFERENCES players ON DELETE CASCADE,
+  PRIMARY KEY(circuit, kind, player)) WITHOUT ROWID;
+CREATE INDEX mark_player ON marks(player);
+INSERT INTO sqlite_sequence(name, seq) VALUES('circuits', 999);
+`
+
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // no I, O, 0, 1: easy to read aloud
+export const letters = n => Array.from({ length: n }, () => LETTERS[randomInt(32)]).join('')
+
+const DIVISIONS = [
+  [1500, 'Master'],
+  [1300, 'Platinum'],
+  [1150, 'Gold'],
+  [1000, 'Silver'],
+  [0, 'Bronze'],
+]
+export const division = (rating, rated) =>
+  rated < 5 ? null : DIVISIONS.find(([from]) => rating >= from)[1]
+
+/** New ratings after a race: every pair of people is one game of Elo. */
+export function rate(field) {
+  const n = field.length
+  return field.map(a => {
+    if (n < 2) return a.rating
+    let sum = 0
+    for (const b of field) {
+      if (a === b) continue
+      const won = a.place < b.place ? 1 : a.place > b.place ? 0 : 0.5
+      sum += won - 1 / (1 + 10 ** ((b.rating - a.rating) / 400))
+    }
+    return Math.max(100, a.rating + ((a.rated < 10 ? 56 : 32) * sum) / (n - 1))
+  })
+}
+
+export function store(file, { now = Date.now, rules }) {
+  const db = new DatabaseSync(file)
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;')
+  db.exec('PRAGMA busy_timeout=2000; PRAGMA cache_size=-32000; PRAGMA secure_delete=ON;')
+  const { user_version: version } = db.prepare('PRAGMA user_version').get()
+  if (version > 1) throw Error('This file was written by a newer server.')
+  if (!version) db.exec('BEGIN;' + SCHEMA + 'PRAGMA user_version=1; COMMIT;')
+
+  const known = new Map()
+  const sql = text => {
+    let s = known.get(text)
+    if (!s) known.set(text, (s = db.prepare(text)))
+    return s
+  }
+  const one = (text, ...args) => sql(text).get(...args)
+  const all = (text, ...args) => sql(text).all(...args)
+  const run = (text, ...args) => sql(text).run(...args)
+  let deep = 0
+  function together(work) {
+    if (deep) return work()
+    db.exec('BEGIN IMMEDIATE')
+    deep++
+    try {
+      const out = work()
+      db.exec('COMMIT')
+      return out
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    } finally {
+      deep--
+    }
+  }
+
+  // ---- players ----
+  const byKey = hash =>
+    one('SELECT p.* FROM keys k JOIN players p ON p.id = k.player WHERE k.hash = ?', hash) ?? null
+  const byId = id => one('SELECT * FROM players WHERE id = ?', id) ?? null
+  const byTag = tag => one('SELECT * FROM players WHERE tag = ?', tag) ?? null
+
+  /** May this player take this name? Well-known names that look the same are safe. */
+  function free(name, id = 0) {
+    const others = all('SELECT id, races FROM players WHERE look = ? AND id <> ?', look(name), id)
+    return !others.some(
+      o =>
+        o.races >= KNOWN ||
+        one(
+          `SELECT 1 FROM best b WHERE b.player = ? AND b.span = 'a' AND b.rules = ? AND
+           (SELECT count(*) FROM best x WHERE x.track = b.track AND x.kind = b.kind AND
+            x.rules = b.rules AND x.span = 'a' AND x.time < b.time) < 3 AND
+           (SELECT count(*) FROM best x WHERE x.track = b.track AND x.kind = b.kind AND
+            x.rules = b.rules AND x.span = 'a') > 9 LIMIT 1`,
+          o.id,
+          rules,
+        ),
+    )
+  }
+  function create(hash, name, skin = 0) {
+    return together(() => {
+      let tag
+      do tag = letters(5)
+      while (byTag(tag))
+      const { lastInsertRowid: id } = run(
+        'INSERT INTO players(tag, name, look, skin, since) VALUES(?, ?, ?, ?, ?)',
+        tag,
+        name,
+        look(name),
+        skin,
+        now(),
+      )
+      run('INSERT INTO keys(hash, player) VALUES(?, ?)', hash, id)
+      return byId(id)
+    })
+  }
+  /** null, or the time from which the player may change the name again. */
+  function rename(id, name) {
+    const p = byId(id)
+    if (p.name === name) return null
+    if (p.named && now() - p.named < RENAME) return p.named + RENAME
+    run(
+      'UPDATE players SET name = ?, look = ?, named = ? WHERE id = ?',
+      name,
+      look(name),
+      now(),
+      id,
+    )
+    return null
+  }
+  const dress = (id, skin) =>
+    run('UPDATE players SET skin = ? WHERE id = ? AND skin <> ?', skin, id, skin)
+
+  const setRecovery = (id, hash) => run('UPDATE players SET recovery = ? WHERE id = ?', hash, id)
+  /**
+   * Another device takes over the player with this code. What the device had
+   * earned before goes along: better times replace worse ones.
+   */
+  function recover(hash, key) {
+    return together(() => {
+      const p = one('SELECT * FROM players WHERE recovery = ?', hash)
+      if (!p) return null
+      const old = byKey(key)
+      run('UPDATE players SET recovery = NULL WHERE id = ?', p.id)
+      if (old?.id === p.id) return byId(p.id)
+      if (old) {
+        for (const b of all('SELECT * FROM best WHERE player = ?', old.id))
+          put(b.track, b.kind, b.rules, b.span, p.id, b.time, b.made, b.run, b.rover)
+        run('UPDATE runs SET player = ? WHERE player = ?', p.id, old.id)
+        run('UPDATE circuits SET player = ? WHERE player = ?', p.id, old.id)
+        for (const d of all('SELECT * FROM drives WHERE player = ?', old.id))
+          drove(p.id, d.track, d.count)
+        run(
+          'INSERT OR IGNORE INTO follows SELECT ?, other FROM follows WHERE player = ? AND other <> ?',
+          p.id,
+          old.id,
+          p.id,
+        )
+        run(
+          'UPDATE players SET races = races + ?, wins = wins + ?, podiums = podiums + ?, since = min(since, ?) WHERE id = ?',
+          old.races,
+          old.wins,
+          old.podiums,
+          old.since,
+          p.id,
+        )
+        run('DELETE FROM players WHERE id = ?', old.id)
+        sweep()
+      }
+      run('INSERT INTO keys(hash, player) VALUES(?, ?)', key, p.id)
+      return byId(p.id)
+    })
+  }
+  function erase(id) {
+    together(() => {
+      for (const c of all('SELECT id FROM circuits WHERE player = ?', id)) unpublish(c.id)
+      for (const m of all('SELECT * FROM marks WHERE player = ?', id))
+        mark(m.circuit, m.kind, id, 0)
+      run('DELETE FROM players WHERE id = ?', id)
+    })
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+  }
+
+  // ---- records ----
+  const drove = (player, track, count = 1) => {
+    run(
+      `INSERT INTO drives(player, track, count) VALUES(?, ?, ?)
+       ON CONFLICT DO UPDATE SET count = count + excluded.count`,
+      player,
+      track,
+      count,
+    )
+    if (track > 999) run('UPDATE circuits SET drives = drives + ? WHERE id = ?', count, track)
+  }
+  /** Keep a time if it is the best of this player here. Returns true when it is. */
+  const put = (track, kind, rule, span, player, time, made, id, rover = null) =>
+    run(
+      `INSERT INTO best(track, kind, rules, span, player, time, made, run, rover)
+       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT DO UPDATE SET time = excluded.time, made = excluded.made, run = excluded.run,
+       rover = excluded.rover
+       WHERE excluded.time < time`,
+      track,
+      kind,
+      rule,
+      span,
+      player,
+      time,
+      made,
+      id,
+      rover,
+    ).changes > 0
+  // Inputs that no table needs any more.
+  const sweep = () =>
+    run('DELETE FROM runs WHERE NOT EXISTS (SELECT 1 FROM best WHERE best.run = runs.id)')
+
+  const spansOf = at => ['a', 'd' + dayOf(at), 'w' + weekOf(dayOf(at))]
+  const rankOf = (track, kind, span, player, rule = rules) => {
+    const own = one(
+      'SELECT time, made FROM best WHERE track = ? AND kind = ? AND rules = ? AND span = ? AND player = ?',
+      track,
+      kind,
+      rule,
+      span,
+      player,
+    )
+    if (!own) return null
+    return (
+      1 +
+      one(
+        `SELECT count(*) n FROM best WHERE track = ? AND kind = ? AND rules = ? AND span = ?
+         AND (time, made, player) < (?, ?, ?)`,
+        track,
+        kind,
+        rule,
+        span,
+        own.time,
+        own.made,
+        player,
+      ).n
+    )
+  }
+
+  /**
+   * A checked run. kind 'lap' belongs to a circuit, 'daily' to a day (track is
+   * the number of the day, real the circuit).
+   */
+  function record({
+    player,
+    kind,
+    track,
+    real = track,
+    laps,
+    rule = null,
+    time,
+    loadout,
+    inputs,
+    // What else the race needs to be driven again: a challenge against bots.
+    mode,
+    count,
+    seed,
+    skill,
+    sky,
+  }) {
+    return together(() => {
+      const at = now()
+      const before = one(
+        "SELECT time FROM best WHERE track = ? AND kind = ? AND rules = ? AND span = 'a' AND player = ?",
+        track,
+        kind,
+        rules,
+        player,
+      )?.time
+      drove(player, real)
+      const id = Number(
+        run(
+          `INSERT INTO runs(player, track, laps, rule, rules, time, loadout, inputs, made, how)
+           VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          player,
+          real,
+          laps,
+          rule,
+          rules,
+          time,
+          JSON.stringify(loadout),
+          inputs,
+          at,
+          mode ? JSON.stringify({ mode, count, seed, skill, sky }) : null,
+        ).lastInsertRowid,
+      )
+      const spans = kind === 'daily' ? ['a'] : spansOf(at)
+      const kept = spans.map(span =>
+        put(track, kind, rules, span, player, time, at, id, loadout.kind),
+      )
+      if (kept.some(Boolean))
+        run(
+          `DELETE FROM runs WHERE player = ? AND track = ? AND NOT EXISTS
+           (SELECT 1 FROM best WHERE best.run = runs.id)`,
+          player,
+          real,
+        )
+      else run('DELETE FROM runs WHERE id = ?', id)
+      return {
+        rank: rankOf(track, kind, 'a', player),
+        before: before ?? null,
+        best: kept[0],
+        run: kept.some(Boolean) ? id : null,
+      }
+    })
+  }
+
+  const ROW = `b.player AS id, p.tag, p.name, p.skin, b.time, b.made AS "when", b.run AS ghost,
+    b.rover AS kind`
+  function board({
+    track,
+    kind,
+    span,
+    player = 0,
+    around = false,
+    friends = false,
+    limit,
+    offset,
+  }) {
+    const at = now()
+    const s = span === 'day' ? 'd' + dayOf(at) : span === 'week' ? 'w' + weekOf(dayOf(at)) : 'a'
+    const from = 'FROM best b JOIN players p ON p.id = b.player'
+    let where = 'WHERE b.track = ? AND b.kind = ? AND b.rules = ? AND b.span = ?'
+    const args = [track, kind, rules, s]
+    if (friends) {
+      where += ' AND (b.player = ? OR b.player IN (SELECT other FROM follows WHERE player = ?))'
+      args.push(player, player)
+    }
+    const total = one(`SELECT count(*) n ${from} ${where}`, ...args).n
+    let mine = null
+    if (player) {
+      mine = one(`SELECT ${ROW} ${from} ${where} AND b.player = ?`, ...args, player) ?? null
+      if (mine)
+        mine.rank =
+          1 +
+          one(
+            `SELECT count(*) n ${from} ${where} AND (b.time, b.made, b.player) < (?, ?, ?)`,
+            ...args,
+            mine.time,
+            mine.when,
+            player,
+          ).n
+    }
+    if (around) offset = mine ? Math.max(0, mine.rank - 1 - Math.floor(limit / 2)) : 0
+    const rows = all(
+      `SELECT ${ROW} ${from} ${where} ORDER BY b.time, b.made, b.player LIMIT ? OFFSET ?`,
+      ...args,
+      limit,
+      offset,
+    ).map((r, k) => ({ rank: offset + k + 1, ...r }))
+    const finish = r => ({ ...r, day: dayOf(r.when), mine: r.id === player })
+    return { rows: rows.map(finish), me: mine && finish(mine), total }
+  }
+  const ghost = id =>
+    one(
+      `SELECT r.*, p.name, p.tag, p.skin FROM runs r JOIN players p ON p.id = r.player WHERE r.id = ?`,
+      id,
+    ) ?? null
+
+  /** The end of an online race. rows: [{ player, place, time, rover }], people only. */
+  function finished({ track, whole, rows }) {
+    return together(() => {
+      const at = now()
+      // Somebody may have erased their player during the race.
+      const field = rows
+        .filter(r => byId(r.player))
+        .map(r => ({ ...r, ...byId(r.player), place: r.place }))
+      const after = rate(field)
+      return field.map((p, k) => {
+        const met = field.length > 1
+        drove(p.player, track)
+        run(
+          `UPDATE players SET rating = ?, races = races + 1, rated = rated + ?, wins = wins + ?,
+           podiums = podiums + ? WHERE id = ?`,
+          after[k],
+          met ? 1 : 0,
+          met && p.time && p.place === 1 ? 1 : 0,
+          met && p.time && p.place <= 3 ? 1 : 0,
+          p.player,
+        )
+        if (whole && p.time)
+          for (const span of spansOf(at))
+            put(track, 'race', rules, span, p.player, p.time, at, null, p.rover)
+        return { player: p.player, before: Math.round(p.rating), after: Math.round(after[k]) }
+      })
+    })
+  }
+
+  function profile(id) {
+    const p = byId(id)
+    if (!p) return null
+    const records = all(
+      `SELECT track, time, rover AS kind FROM best WHERE player = ? AND kind = 'lap' AND rules = ? AND span = 'a'
+       ORDER BY track LIMIT 200`,
+      id,
+      rules,
+    )
+      .map(r => ({ track: r.track, rank: rankOf(r.track, 'lap', 'a', id), ...r }))
+      .sort((a, b) => a.rank - b.rank || a.track - b.track)
+    return {
+      tag: p.tag,
+      name: p.name,
+      skin: p.skin,
+      rating: Math.round(p.rating),
+      division: division(p.rating, p.rated),
+      races: p.races,
+      wins: p.wins,
+      podiums: p.podiums,
+      favourite:
+        one('SELECT track FROM drives WHERE player = ? ORDER BY count DESC, track LIMIT 1', id)
+          ?.track ?? null,
+      records,
+      since: p.since,
+    }
+  }
+
+  // ---- friends ----
+  const friends = id =>
+    all(
+      `SELECT p.id, p.tag, p.name, p.skin FROM follows f JOIN players p ON p.id = f.other
+       WHERE f.player = ? ORDER BY p.name, p.tag`,
+      id,
+    )
+  function follow(id, other, on, most = 200) {
+    if (!on) return void run('DELETE FROM follows WHERE player = ? AND other = ?', id, other)
+    if (one('SELECT count(*) n FROM follows WHERE player = ?', id).n >= most) return false
+    run('INSERT OR IGNORE INTO follows(player, other) VALUES(?, ?)', id, other)
+  }
+
+  // ---- circuits of players ----
+  const HIDDEN = 5 // flags of different players that take a circuit out of the lists
+  const LIST = `c.id, c.name, c.region, c.theme, c.length, c.made AS "when", c.drives, c.likes,
+    c.player, p.tag, p.name AS author`
+  const shape = (c, player) => {
+    const top = one(
+      `SELECT p.name, b.time FROM best b JOIN players p ON p.id = b.player
+       WHERE b.track = ? AND b.kind = 'lap' AND b.rules = ? AND b.span = 'a' ORDER BY b.time, b.made LIMIT 1`,
+      c.id,
+      rules,
+    )
+    const own = one(
+      "SELECT time FROM best WHERE track = ? AND kind = 'lap' AND rules = ? AND span = 'a' AND player = ?",
+      c.id,
+      rules,
+      c.player,
+    )
+    const { player: owner, tag, author, ...rest } = c
+    return {
+      ...rest,
+      by: { tag, name: author },
+      best: top ? { ...top } : null,
+      author: own?.time ?? 0, // the medals come from it
+      mine: owner === player,
+    }
+  }
+  const SORTS = {
+    new: 'c.id DESC',
+    driven: 'c.drives DESC, c.id DESC',
+    // Likes against drives, so that a good new circuit can pass an old one.
+    rated: '(c.likes + 1.0) / (c.drives + 12.0) DESC, c.id DESC',
+  }
+  function circuits({ sort = 'new', by = null, find = '', limit, offset, player = 0 }) {
+    let where = 'WHERE (c.flags < ? OR c.player = ?)'
+    const args = [HIDDEN, player]
+    if (by) {
+      where += ' AND p.tag = ?'
+      args.push(by)
+    }
+    if (find) {
+      where += " AND c.find LIKE ? ESCAPE '\\'"
+      args.push('%' + find.toLowerCase().replace(/[\\%_]/g, '\\$&') + '%')
+    }
+    const from = 'FROM circuits c JOIN players p ON p.id = c.player'
+    return {
+      rows: all(
+        `SELECT ${LIST} ${from} ${where} ORDER BY ${SORTS[sort] ?? SORTS.new} LIMIT ? OFFSET ?`,
+        ...args,
+        limit,
+        offset,
+      ).map(c => shape(c, player)),
+      total: one(`SELECT count(*) n ${from} ${where}`, ...args).n,
+    }
+  }
+  function circuit(id, player = 0) {
+    const c = one(
+      `SELECT ${LIST}, c.plan FROM circuits c JOIN players p ON p.id = c.player WHERE c.id = ?`,
+      id,
+    )
+    if (!c) return null
+    const { plan, ...rest } = c
+    const liked = !!one(
+      "SELECT 1 FROM marks WHERE circuit = ? AND kind = 'like' AND player = ?",
+      id,
+      player,
+    )
+    return { ...shape(rest, player), rev: 1, plan: JSON.parse(plan), liked }
+  }
+  const made = (player, since = 0) =>
+    one('SELECT count(*) n FROM circuits WHERE player = ? AND made >= ?', player, since).n
+  function publish({ player, name, plan, region, theme, length }) {
+    return Number(
+      run(
+        `INSERT INTO circuits(player, name, find, plan, region, theme, length, made)
+         VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
+        player,
+        name,
+        name.toLowerCase(),
+        JSON.stringify(plan),
+        region,
+        theme ?? null,
+        length,
+        now(),
+      ).lastInsertRowid,
+    )
+  }
+  function unpublish(id) {
+    together(() => {
+      run('DELETE FROM best WHERE track = ? AND kind IN (?, ?)', id, 'lap', 'race')
+      run('DELETE FROM runs WHERE track = ?', id)
+      run('DELETE FROM drives WHERE track = ?', id)
+      run('DELETE FROM circuits WHERE id = ?', id)
+    })
+  }
+  /** kind 'like' or 'flag'. Returns how many there are now. */
+  function mark(id, kind, player, on) {
+    return together(() => {
+      if (on)
+        run('INSERT OR IGNORE INTO marks(circuit, kind, player) VALUES(?, ?, ?)', id, kind, player)
+      else run('DELETE FROM marks WHERE circuit = ? AND kind = ? AND player = ?', id, kind, player)
+      const { n } = one('SELECT count(*) n FROM marks WHERE circuit = ? AND kind = ?', id, kind)
+      if (kind === 'like') run('UPDATE circuits SET likes = ? WHERE id = ?', n, id)
+      else run('UPDATE circuits SET flags = ? WHERE id = ?', n, id)
+      return n
+    })
+  }
+  const hasLap = (player, track) =>
+    !!one(
+      "SELECT 1 FROM best WHERE track = ? AND kind = 'lap' AND rules = ? AND span = 'a' AND player = ?",
+      track,
+      rules,
+      player,
+    )
+
+  /** Once a day: forget the tables of days and weeks that are over. */
+  function tidy() {
+    const day = dayOf(now())
+    together(() => {
+      for (const { span } of all("SELECT DISTINCT span FROM best WHERE span <> 'a'")) {
+        const at = Number(span.slice(1))
+        if (span[0] === 'd' ? at < day - 1 : at < weekOf(day) - 1)
+          run('DELETE FROM best WHERE span = ?', span)
+      }
+      run("DELETE FROM best WHERE kind = 'daily' AND track < ?", day - 30)
+      sweep()
+    })
+  }
+
+  return {
+    db,
+    byKey,
+    byId,
+    byTag,
+    free,
+    create,
+    rename,
+    dress,
+    setRecovery,
+    recover,
+    erase,
+    record,
+    board,
+    ghost,
+    rankOf,
+    finished,
+    profile,
+    friends,
+    follow,
+    circuits,
+    circuit,
+    made,
+    publish,
+    unpublish,
+    mark,
+    hasLap,
+    tidy,
+    counts: () => ({
+      players: one('SELECT count(*) n FROM players').n,
+      runs: one('SELECT count(*) n FROM runs').n,
+      circuits: one('SELECT count(*) n FROM circuits').n,
+    }),
+    /** A copy of the whole file while the server runs. */
+    backup: to => db.prepare('VACUUM INTO ?').run(to),
+    close() {
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+      db.close()
+    },
+  }
+}

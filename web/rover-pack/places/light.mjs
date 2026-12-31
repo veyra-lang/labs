@@ -3,6 +3,12 @@ import { GRAIN, TENT } from '../light/filter.mjs'
 
 export const places = [
   ['shadows: a soft edge without grain', GRAIN, TENT],
+  // The film curve turned everything below 2 % into black. Shade keeps its shapes now.
+  [
+    'picture: shade is dark, not black',
+    'color *= toneMappingExposure / 0.6;',
+    'color *= toneMappingExposure / 0.6;color *= 1.0 + 0.0183 / ( dot( max( color, vec3( 0.0 ) ), vec3( 0.2126, 0.7152, 0.0722 ) ) + 0.0075 );',
+  ],
   // ---- how rovers stand ----
   ['stand: the ground under a rover', 'g=am(o,r),', 'g=RP.contact(o,r),'],
   [
@@ -51,6 +57,11 @@ export const places = [
     's=n.batch("scatter",e),r=[13187091,15890462,14895391,15048751,13532453,16627011,9847071]',
     's=n.batch("scatter",(t*=.42,e)),r=[9065766,10249776,7287321,11039802,6175520,8204060,5192482]',
   ],
+  [
+    'light: lamps for circuits with an evening',
+    'A=["sails","park","glass","market","tunnel"].includes(a)?1:0,T=h',
+    'A=["sails","park","glass","market","tunnel"].includes(a)?1:0,T=RP.late(s)||h',
+  ],
   ['light: the scenery is complete', 'Xm(l);let h=!1,', 'Xm(l),RP.lit(l);let h=!1,'],
   [
     'light: the sun follows the rover in steps',
@@ -60,4 +71,4 @@ export const places = [
 ]
 
 // More parts of the game for the pack, as text of an object: 'name:part,'.
-export const host = 'light3d:{Data:zn,Room:Is},'
+export const host = 'light3d:{Data:zn,Room:Is,Depth:ns},'

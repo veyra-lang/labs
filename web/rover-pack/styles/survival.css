@@ -1,0 +1,206 @@
+/* The survival rule: who is left, who is last, when the road closes. */
+.survival {
+  position: absolute;
+  left: var(--edge-gap);
+  top: calc(var(--top-gap) + min(5.95vw, 11.1vh));
+  display: flex;
+  align-items: center;
+  font-size: min(2vw, 3.6vh);
+  line-height: 1;
+  padding: 0.28em 0.5em 0.34em 0;
+  white-space: nowrap;
+  isolation: isolate;
+}
+.survival::before {
+  content: '';
+  position: absolute;
+  inset: 0 -0.3em 0 -3.4em;
+  transform: skewX(-19deg);
+  background: #100c0ae0;
+  z-index: -1;
+}
+.pack-hud.waiting ~ .survival {
+  opacity: 0;
+}
+.survives .gaps {
+  top: calc(var(--top-gap) + min(10.4vw, 18.6vh));
+}
+.survival .pips {
+  display: flex;
+  gap: 0.2em;
+  transform: skewX(-19deg);
+}
+.survival .pips i {
+  width: 0.5em;
+  height: 0.8em;
+  background: var(--paint);
+  transition:
+    transform 0.35s cubic-bezier(0.3, 0, 0.6, 1),
+    opacity 0.35s;
+}
+.survival .pips .own {
+  box-shadow: 0 0.17em 0 -0.02em var(--acid);
+}
+.survival .pips .out {
+  transform: translateY(0.1em) scaleY(0.16);
+  opacity: 0.45;
+}
+.survival .hindmost,
+.survival .shutting {
+  border-left: 1.4px solid #fff9;
+  padding-left: 0.55em;
+  margin-left: 0.6em;
+}
+.survival .hindmost:empty,
+.survival-out[hidden] {
+  display: none;
+}
+/* The own rover is last: the whole plate says so. */
+.survival.mine::before {
+  background: #cf220e;
+  animation: last-now 0.9s ease-in-out infinite alternate;
+}
+@keyframes last-now {
+  to {
+    background: #7d1408;
+  }
+}
+.survival.two:not(.mine)::before {
+  background: #5a3a05f0;
+}
+.survival .shutting {
+  display: none;
+  align-items: center;
+  gap: 0.4em;
+}
+.survival .shutting.near {
+  display: flex;
+}
+.survival .shutting i {
+  width: 0.62em;
+  height: 0.62em;
+  border-radius: 50%;
+  background: #ffa012;
+}
+.survival .shutting.now i {
+  animation: lamp-now 0.66s linear infinite;
+}
+@keyframes lamp-now {
+  40%,
+  90% {
+    opacity: 0.16;
+  }
+}
+.survival .shutting em {
+  font-style: normal;
+  color: #ffc35a;
+}
+.survival.mine .shutting em {
+  color: #fff;
+}
+.tags .last {
+  background: #d0230f;
+  border-color: #fff;
+}
+/* The own rover is out. */
+.survival-out {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  line-height: 0.92;
+  animation: call 0.32s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.survival-out b {
+  font-size: min(11vw, 19vh);
+  letter-spacing: -0.04em;
+}
+.survival-out span {
+  font-size: min(3.6vw, 6.4vh);
+  text-transform: none;
+}
+.is-out .call,
+.is-out #event,
+.is-out #recover,
+.is-out .pedals,
+.is-out .shortcuts,
+.is-out .tank,
+.is-out .sketch,
+.is-out .gaps,
+.is-out .dial {
+  visibility: hidden;
+}
+.is-out.watching .call {
+  visibility: visible;
+}
+.survival-watch {
+  pointer-events: auto;
+}
+.survival-watch p {
+  display: grid;
+  justify-items: center;
+  min-width: 5.2em;
+  margin: 0;
+  line-height: 1;
+}
+.survival-watch small {
+  font-size: 0.62em;
+  opacity: 0.8;
+}
+.survival-watch.next-up > :not(p, .go) {
+  display: none;
+}
+.survival-watch.next-up p {
+  padding: 0 0.7em;
+}
+.survival-watch .go {
+  margin-left: 0.4em;
+  padding: 0.16em 0.7em 0.22em;
+  background: var(--acid);
+  color: #141714;
+  text-shadow: none;
+}
+@media (max-aspect-ratio: 91/100) {
+  .survival {
+    left: 5vw;
+    top: calc(var(--top-gap) + 12vw);
+    font-size: 3.7vw;
+  }
+  .survives .gaps {
+    top: calc(var(--top-gap) + 21vw);
+  }
+  .survives .nuts {
+    top: calc(var(--top-gap) + 20.5vw);
+  }
+  /* The plate takes the whole row, so the note goes under the rivals. */
+  .survives .race-note {
+    left: 5vw;
+    top: calc(var(--top-gap) + 34vw);
+    transform: none;
+    white-space: nowrap;
+  }
+  .survival-watch {
+    font-size: 4.4vw;
+    bottom: max(8vh, env(safe-area-inset-bottom));
+  }
+  .survival-out {
+    top: 26%;
+  }
+  .survival-out b {
+    font-size: 23vw;
+  }
+  .survival-out span {
+    font-size: 7vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .survival.mine::before {
+    animation: none;
+  }
+}
+.share:has(:disabled) {
+  opacity: 0.45;
+  cursor: default;
+}

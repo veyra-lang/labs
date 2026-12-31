@@ -1,4 +1,6 @@
-// The last step of a frame: bloom, shafts of light, speed and colour.
+// The last step of a frame: corners, bloom, shafts of light, speed and colour.
+import { APPLY, CALM, lensOf, LOOK } from './light/corners.mjs'
+
 const FULL = `varying vec2 at; void main(){ at=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`
 const DOWN = `
 varying vec2 at; uniform sampler2D map; uniform vec2 texel; uniform float first;
@@ -25,6 +27,7 @@ void main(){
 }`
 const FINAL = `
 varying vec2 at; uniform sampler2D map; uniform sampler2D glow; uniform sampler2D wide;
+${APPLY}
 uniform vec3 tint; uniform vec4 look; uniform vec4 sun; uniform vec4 rush; uniform float aspect; uniform float bloom;
 float grain(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){
@@ -35,7 +38,7 @@ void main(){
   if(rush.x>.002){
     // Speed: the edge of the view stretches away from the road ahead.
     // The road ahead and the rover stay sharp: it starts at two thirds of the half width.
-    float pull=rush.x*smoothstep(.3,1.,far)*.042;
+    float pull=rush.x*smoothstep(.3,1.,far)*.032;
     vec3 s=vec3(0.); float n=grain(gl_FragCoord.xy+rush.w)*.9;
     for(int i=0;i<7;i++){
       float k=(float(i)+n)/7.;
@@ -44,6 +47,7 @@ void main(){
     }
     c=mix(c,s/7.,smoothstep(.002,.05,rush.x)*smoothstep(.28,.36,far));
   }
+  c=cornered(c,at);
   vec3 g=texture2D(glow,at).rgb;
   c+=g*bloom;
   if(sun.w>.001){
@@ -68,7 +72,7 @@ void main(){
 const HALF = 1016
 const LINEAR = 1006
 
-export function post(T, renderer) {
+export function post(T, renderer, Depth) {
   const triangle = new T.Geometry()
   triangle.setAttribute(
     'position',
@@ -103,7 +107,12 @@ export function post(T, renderer) {
     rush: { value: new T.V4() },
     aspect: { value: 1 },
     bloom: { value: 0.5 },
+    corner: { value: null },
+    corners: { value: 0 },
   })
+  const lens = { value: new T.V4(1, 1, 0.1, 100) }
+  const look1 = make(LOOK, { depth: { value: null }, texel: { value: new T.V2() }, lens })
+  const calm = make(CALM, { map: { value: null }, texel: { value: new T.V2() } })
   const quad = new T.Mesh(triangle, final)
   quad.frustumCulled = false
   const scene = new T.Scene()
@@ -119,6 +128,7 @@ export function post(T, renderer) {
     })
   let main
   let chain = []
+  let half = []
   let size = ''
   let alive = true
   const sunAt = new T.V3()
@@ -128,8 +138,15 @@ export function post(T, renderer) {
     if (key === size) return
     size = key
     main?.dispose()
-    for (const t of chain) t.dispose()
+    for (const t of [...chain, ...half]) t.dispose()
+    half = []
     main = target(w, h, { depthBuffer: true, samples: 4 })
+    if (Depth) {
+      main.depthTexture = new Depth(w, h, 1014)
+      const a = Math.max(2, w >> 1)
+      const b = Math.max(2, h >> 1)
+      for (let k = 0; k < 2; k++) half.push(target(a, b, { type: 1009 }))
+    }
     chain = []
     for (let k = 1; k <= 6; k++) {
       const a = Math.max(2, Math.round(w / 2 ** k))
@@ -153,6 +170,15 @@ export function post(T, renderer) {
       renderer.setRenderTarget(main)
       draw()
       renderer.autoClear = false
+      if (half.length) {
+        lensOf(camera, lens.value)
+        look1.uniforms.depth.value = main.depthTexture
+        look1.uniforms.texel.value.set(1 / main.width, 1 / main.height)
+        pass(look1, half[0])
+        calm.uniforms.map.value = half[0].texture
+        calm.uniforms.texel.value.set(1 / half[0].width, 1 / half[0].height)
+        pass(calm, half[1])
+      }
       let from = main
       down.uniforms.first.value = 1
       for (const to of chain) {
@@ -169,6 +195,8 @@ export function post(T, renderer) {
         pass(up, chain[k])
       }
       const u = final.uniforms
+      u.corners.value = half.length ? 0.75 : 0
+      u.corner.value = half[1]?.texture ?? null
       u.map.value = main.texture
       u.glow.value = chain[0].texture
       u.wide.value = chain[Math.min(2, chain.length - 1)].texture
@@ -188,7 +216,9 @@ export function post(T, renderer) {
       if (!alive) return
       alive = false
       main?.dispose()
-      for (const t of chain) t.dispose()
+      for (const t of [...chain, ...half]) t.dispose()
+      look1.dispose()
+      calm.dispose()
       down.dispose()
       up.dispose()
       final.dispose()

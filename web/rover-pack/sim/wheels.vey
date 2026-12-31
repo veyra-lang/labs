@@ -1,0 +1,230 @@
+// Rover Rally · six independent wheels: spring, damper, tire and motor
+
+// Grip lost while sliding, how soft the ground is, and drag, by surface:
+// asphalt, brick, timber, sand, mud, snow, ice, wet, stone.
+buffer SLIDE: real[] = [.10, .10, .12, -.06, -.04, .02, .08, .13, .10]
+buffer STIFF: real[] = [1.0, .95, .9, .5, .45, .55, .7, .9, .95]
+buffer DEEP: real[] = [1.0, 1.0, 1.0, 1.05, 1.05, 1.1, 1.0, 1.1, 1.0]
+
+const GRIP = .69
+const PULL = 1.13
+const FREE = 1.16
+const SQUASH = 2.4
+const CRAWL = .85 // grip of a tire at rest, on any ground
+
+fn damper(v: real, c: real, bend: real) -> real = c * v / (1.0 + abs(v) / bend)
+
+const ROLL = 1.15 // half the track over the height of the centre of mass
+
+// Forces of all wheels of a rover on this part of a tick.
+fn roll(c: int) {
+    let m = 1.0 / axes[c].im
+    let a = right(c)
+    let u = over(c)
+    let b = back(c)
+    let at = centre(c)
+    // The rover seen from above.
+    var fh = V3(x: -b.x, y: 0.0, z: -b.z)
+    let flat = fh.x * fh.x + fh.z * fh.z
+    if flat < .01 {
+        // It stands on its nose or tail: the lid or the belly shows the way.
+        fh = V3(x: u.x * sign(b.y), y: 0.0, z: u.z * sign(b.y))
+    }
+    fh = unit(fh)
+    let rh = V3(x: -fh.z, y: 0.0, z: fh.x)
+    let springs = kit[c].springs
+    let count = shape[c].wheels
+    let still = m * G / real(count)
+    let soft6 = 6.0 / real(count)
+    let stiff = (1050.0 + 1300.0 * springs) * soft6
+    let squeeze = (78.0 + 40.0 * springs) * soft6
+    let extend = (128.0 + 70.0 * springs) * soft6
+    let want = wish[c].want
+    let twin = wish[c].twin
+    let fast = wish[c].cap
+    let stop = wish[c].stop
+    let coast = wish[c].coast
+    // Better springs are longer as well, not only harder.
+    let long = shape[c].travel * (1.0 + .7 * max(0.0, springs - .5))
+    let droop = DROOP * long
+    let bump = BUMP * long
+    let full = FULL * long
+    let s0 = body[c].s
+    look(s0)
+    // A tall kind would fall over in every fast corner. Its springs are built so
+    // that a corner pushes higher up. A hit or a bad landing can still roll it.
+    let low = shape[c].spanX / ROLL
+    let rise = .75 * max(0.0, shape[c].heavy - low)
+    let top = -1000.0
+    var best = top
+    var touching = 0
+    var sliding = 0.0
+    for w in 0..count {
+        let k = c * SPOKES + w
+        let side = hub[k].x
+        let z = hub[k].z
+        let radius = hub[k].radius
+        let r0 = arm(c, side, radius, z)
+        let p = add(at, r0)
+        locate(p.x, p.z, s0 - z * (fh.x * rightZ - fh.z * rightX), 1)
+        let s = roadS
+        let d = roadD
+        let k1 = 1.0 / max(.22, 1.0 - d * curve)
+        land(s, d)
+        let h0 = height
+        let on = surface
+        let gx = across * rightX + ahead * rightZ
+        let gz = across * rightZ - ahead * rightX
+        // Two more points, so that the tire feels the road as a round thing.
+        let e = .55 * radius
+        let es = e * (fh.x * rightZ - fh.z * rightX) * k1
+        let ed = e * (fh.x * rightX + fh.z * rightZ)
+        land(s + es, d + ed)
+        let h1 = height
+        land(s - es, d - ed)
+        let h2 = height
+        let slope = clamp((h1 - h2) / (2.0 * e), -4.0, 4.0)
+        let lean = clamp(gx * rh.x + gz * rh.z, -4.0, 4.0)
+        let h = h0 + max(0.0, (h1 + h2) * .5 - h0 - .008)
+        let n = unit(V3(x: -slope * fh.x - lean * rh.x, y: 1.0, z: -slope * fh.z - lean * rh.z))
+        patch[k].contactY = h
+        patch[k].grade = slope
+        patch[k].bank = lean
+        patch[k].surface = on
+        patch[k].nx = n.x
+        patch[k].ny = n.y
+        patch[k].nz = n.z
+        wheel[k].surface = on
+        best = max(best, h)
+        let na = inner(n, a)
+        let un = inner(n, u)
+        let reach = radius * sqrt(max(.03, 1.0 - na * na)) + hub[k].half * abs(na)
+        let gap = (p.y - h) * n.y - reach
+        var travel = wheel[k].travel
+        let soft = 1.0 - .6 * wheel[k].give
+        let spring = stiff * soft
+        let base = still * (1.0 - .3 * wheel[k].give)
+        var load = 0.0
+        if un > .42 && gap < .3 {
+            let need = -gap / un
+            // How fast this spring can push its wheel down against the damper.
+            let force = max(0.0, base + spring * travel)
+            // Deep in its travel the damper holds back harder: a landing squashes
+            // the springs and does not throw the rover up again.
+            let bend = .42 + SQUASH * sat(travel / .05)
+            let quick = force >= extend * bend ? 3.0 :
+                min(3.0, force / (extend - force / bend + .001))
+            let next = clamp(max(need, travel - quick * H), droop, full)
+            let rate = (next - travel) / H
+            if need > droop && next <= need + .0005 {
+                let v = clamp(rate, -3.0, 6.0)
+                var push = base + spring * next +
+                    (v > 0.0 ? damper(v, squeeze, 1.1) : damper(v, extend, bend)) * soft
+                if next > bump {
+                    push += (next - bump) * 15000.0 + max(0.0, v) * 60.0
+                }
+                load = clamp(push, 0.0, still * 16.0)
+                if need > full {
+                    // Steel on steel: the body itself feels the ground.
+                    touch(c, -1, 1, more(add(r0, scale(u, full)), n, -reach), n,
+                        (need - full) * un, 0.0, 0.0, V3(x: 0.0, y: 0.0, z: 0.0))
+                }
+            }
+            travel = next
+            wheel[k].rate = rate
+        } else {
+            if un <= .42 && gap < .0 {
+                // The wheel meets a wall, or the rover lies on it.
+                touch(c, -1, 1, more(r0, n, -reach), n, -gap, .35, 0.0,
+                    V3(x: 0.0, y: 0.0, z: 0.0))
+            }
+            travel = toward(travel, droop, .9 * H)
+            wheel[k].rate = 0.0
+        }
+        wheel[k].travel = travel
+        wheel[k].load = load / still
+
+        // The motor and its brake, measured at the rim. Soft ground gives way
+        // under the tire and eats a part of its speed.
+        let sinks = rubber[c * 9 + on].drag * film[k].wade + film[k].more
+        let cap = fast * (1.0 - .9 * sinks)
+        let side2 = side < 0.0 ? 1.0 : -1.0
+        var rim = wheel[k].omega * radius
+        var drive = want * clamp((cap - rim * sign(want)) * .6, 0.0, 1.0) + twin * side2
+        var lock = stop * (1.0 - (1.1 + 3.0 * (kit[c].bias - .5)) * z) + coast
+        var pull = 0.0
+        if load > .01 {
+            touching += 1
+            let r = more(add(r0, scale(u, travel)), n, -reach)
+            var v = moving(c, r)
+            v.x -= outer[c].bx
+            v.z -= outer[c].bz
+            let f0 = more(scale(b, -1.0), a, wheel[k].toe + wheel[k].turn)
+            let f = unit(more(f0, n, -inner(f0, n)))
+            let q = cross(f, n)
+            let vf = inner(v, f)
+            let vs = inner(v, q)
+            let slip = vf - rim
+            // Traction help: less power on a wheel that spins far too fast.
+            drive *= 1.0 - .75 * sat((abs(rim) - abs(vf) - 1.6 - .25 * abs(vf)) * .5)
+            // A brake that lets go a little before the wheel locks.
+            let lost = (abs(vf) - abs(rim)) / (abs(vf) + .6)
+            lock *= 1.0 - .8 * sat((lost - .10) * 7.0)
+            let firm = min(load, still * 2.5) * STIFF[on]
+            let way = max(abs(vf), abs(rim))
+            let fade = 1.0 / (1.0 + way * H / .075)
+            var x = (wheel[k].along + slip * H) * fade
+            var y = (wheel[k].across + vs * H) * fade
+            var fx = -firm * (145.0 * x + 2.7 * slip)
+            var fy = -firm * (145.0 * y + 2.7 * vs)
+            let speed = sqrt(slip * slip + vs * vs)
+            let much = sat((speed / (way + 1.0) - .12) * 2.0)
+            // Whoever hardly moves finds something to hold on to: no tire is stuck for good.
+            let hold = max(rubber[c * 9 + on].grip * film[k].hold, CRAWL * (1.0 - sat((abs(vf) + abs(vs)) * .26)))
+            let limit = hold * GRIP * axes[c].bite * (1.0 - wheel[k].worn) * load *
+                (z > .05 ? wish[c].rear : 1.0) *
+                clamp(1.05 - .05 * load / still, .8, 1.06) * (1.0 - SLIDE[on] * much) *
+                // A tire on its edge holds less, so a rover on two wheels comes down again.
+                clamp(1.0 - 1.7 * (abs(na) - .09), .15, 1.0)
+            let all = sqrt(fx * fx + fy * fy)
+            if all > limit {
+                let cut = limit / all
+                fx *= cut
+                fy *= cut
+                x *= cut
+                y *= cut
+            }
+            wheel[k].along = x
+            wheel[k].across = y
+            pull = fx
+            // Soft ground gives way slowly under a slow tire: whoever stands can leave.
+            let deep = sinks * DEEP[on] * (.45 + .55 * sat(abs(vf) * .3))
+            let drag = load * (deep + kit[c].drag) *
+                clamp(vf * 3.5, -1.0, 1.0)
+            press(c, r, add(scale(n, load), scale(f, fx - drag)))
+            press(c, more(r, u, rise), scale(q, fy))
+            let show = sat((abs(slip) + .8 * abs(vs)) / (1.3 + .25 * abs(vf)))
+            wheel[k].slip = show
+            sliding += show
+        } else {
+            wheel[k].along = 0.0
+            wheel[k].across = 0.0
+            wheel[k].slip = 0.0
+            lock += .4
+        }
+        let was = rim
+        rim += (drive - pull) * H / RIM
+        rim = toward(rim, 0.0, lock * H / RIM)
+        rim = clamp(rim, -30.0, 30.0)
+        wheel[k].omega = rim / radius
+        wheel[k].spin = turn(wheel[k].spin + rim / radius * H)
+        // A motor that turns a wheel turns the body the other way.
+        let back_ = (rim - was) / H * RIM * radius * .55
+        axes[c].mx += a.x * back_
+        axes[c].my += a.y * back_
+        axes[c].mz += a.z * back_
+    }
+    axes[c].top = best
+    body[c].grounded = touching
+    body[c].slip = sliding / real(count)
+}

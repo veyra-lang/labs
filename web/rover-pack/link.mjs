@@ -1,0 +1,835 @@
+// The connection to the rally server: rooms, the race and questions.
+//
+// It speaks protocol 1, which the server of the published game knows, and
+// protocol 2 of web/rover-server. The server says in its first message what it
+// can do. `link` keeps the shape of the old client, so the lobby and the race
+// screen of the game work with it unchanged.
+import {
+  BOT,
+  FRAME,
+  HZ,
+  LIMIT,
+  REST,
+  checkOf,
+  coarse,
+  input1,
+  pack,
+  putSpan,
+  reader,
+  takeSpan,
+  unpack,
+  writer,
+} from './wire.mjs'
+import { CLASSIC, RULES, classic, loadout as tidy } from './arena.mjs'
+import { play } from './play.mjs'
+import { clock1, clock2 } from './clock.mjs'
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+const nothing = () => {}
+const FIRST = ['track', 'laps', 'skill', 'fill', 'equal'] // what the first server knows of a room
+const SETTINGS = [...FIRST, 'rule']
+
+export const idle = (status = 'online', message = '') => ({
+  status,
+  message,
+  code: '',
+  round: 0,
+  private: false,
+  host: -1,
+  isHost: false,
+  me: -1,
+  players: [],
+  spectators: 0,
+  track: 0,
+  laps: 0,
+  skill: 1,
+  fill: true,
+  equal: false,
+  wait: 0,
+  rtt: 0,
+})
+
+const only = (from, keys) =>
+  Object.fromEntries(keys.filter(k => from?.[k] !== undefined).map(k => [k, from[k]]))
+
+/** An answer that says no: `why` is a word for the code, the text is for people. */
+export class No extends Error {
+  constructor(why, text) {
+    super(text)
+    this.why = why
+    this.text = text
+  }
+}
+
+/**
+ * game      { ps, Fs, Xf } of the page: copies of rovers for the screen
+ * arena     builds races: see arena.mjs
+ * hold      stay connected without a room, and come back whenever it is possible
+ * modern    () -> false when this page cannot drive by the new rules
+ */
+export function link({
+  url,
+  game,
+  arena,
+  player = {},
+  shareDecal = false,
+  decal = v => v,
+  key = null,
+  hold = false,
+  modern = () => true,
+  onState = nothing,
+  onStart = nothing,
+  onEnd = nothing,
+  onError = nothing,
+  onEvent = nothing,
+  onHello = nothing,
+  socket: open = u => new WebSocket(u),
+  timers = globalThis,
+  now = () => performance.now(),
+  tune = {},
+}) {
+  let state = idle('connecting')
+  let socket = null
+  let token = '' // the seat, for coming back
+  let race = null
+  let closed = false
+  let waiting = null // what to ask for as soon as the server is there
+  let tries = 0
+  let rtt = 0
+  let silent = null // when the first ping without an answer went out
+  let shownAt = now()
+  let retry
+  let patience
+  let live = false
+  let wanted = false // asked for a room
+  let leaving = 0 // rooms left, but the server has not said so yet
+  let serial = 0
+  let server = { protocol: 0, features: {}, online: null }
+  let asked = 0
+  const answers = new Map()
+  let wall = clock2(tune)
+  const quiet = tune.quiet ?? 48
+
+  function show(next) {
+    state = { ...next, rtt: Math.round(rtt) }
+    shownAt = now()
+    onState(state)
+  }
+  const send = data => {
+    if (socket?.readyState !== 1 || socket.bufferedAmount > 131072) return false
+    socket.send(data)
+    return true
+  }
+  const say = message => send(JSON.stringify(message))
+
+  function ask(message) {
+    if (closed) return
+    if (message.share && player.decal && !decal(player.decal.src)) {
+      onError('Use a still WebP decal up to 48 KiB. You can also race without sharing it.')
+      return
+    }
+    if (!live) {
+      if (['quick', 'create', 'join', 'watch'].includes(message.op)) waiting = message
+      else onError('Wait for the connection to return.')
+      return
+    }
+    const { share, ...plain } = message
+    if (share !== undefined) plain.player = who(share)
+    if (plain.settings && server.protocol === 1) plain.settings = only(plain.settings, FIRST)
+    if (['quick', 'create', 'join', 'watch'].includes(message.op)) wanted = true
+    if (!say(plain)) onError('Connection busy. Try again in a moment.')
+  }
+
+  // ---- questions of protocol 2: records, profiles, friends ----
+  function question(what, body = {}, limit = 8000) {
+    return new Promise((resolve, reject) => {
+      if (closed || !live) return reject(new No('offline', 'No connection.'))
+      if (server.protocol < 2) return reject(new No('old', 'This server keeps no records.'))
+      const id = ++asked
+      const timer = timers.setTimeout(() => {
+        answers.delete(id)
+        reject(new No('offline', 'The server did not answer.'))
+      }, limit)
+      answers.set(id, { resolve, reject, timer })
+      if (!say({ op: 'ask', id, what, ...body })) {
+        answers.delete(id)
+        timers.clearTimeout(timer)
+        reject(new No('offline', 'No connection.'))
+      }
+    })
+  }
+  function drop(text) {
+    for (const a of answers.values()) {
+      timers.clearTimeout(a.timer)
+      a.reject(new No('offline', text))
+    }
+    answers.clear()
+  }
+
+  // ---- the lobby ----
+  function lobby(message) {
+    const { op: _, ...next } = message
+    void _
+    if (race && next.round === race.id)
+      for (const [i, p] of (next.players ?? []).entries()) {
+        const art = race.players[i]?.decal
+        if (art) p.decal = art
+      }
+    if (next.status === 'lobby') race = null
+    show(next)
+  }
+
+  function begin(message) {
+    if (race?.id === message.round) {
+      lobby(message)
+      race.talk = false
+      if (race.loaded) loaded(race)
+      return
+    }
+    const r = (race = createRace(message))
+    lobby({ ...message, status: 'loading' })
+    Promise.resolve()
+      .then(() =>
+        onStart({
+          track: r.track,
+          players: r.players,
+          me: r.me,
+          race: r.play.view,
+          laps: r.laps,
+          seed: message.seed,
+          skill: message.skill,
+          watch: r.me < 0,
+          desc: r.desc,
+          play: r.play,
+        }),
+      )
+      .then(() => {
+        if (r !== race || closed) return
+        r.loaded = true
+        loaded(r)
+      })
+      .catch(() => {
+        if (r !== race || closed) return
+        onError('The track could not be loaded. Please try again.')
+        leave()
+      })
+  }
+  const loaded = r => {
+    if (!closed && r === race && live)
+      say({ op: 'loaded', round: r.id, from: r.protocol === 2 ? 0 : r.received })
+  }
+
+  function createRace(m) {
+    const protocol = m.wire === 2 ? 2 : 1
+    const players = m.players.map(p => p.loadout)
+    const { track: road, laps, seed, skill } = m
+    // The first server has one kind of race and says nothing about it.
+    const desc =
+      protocol === 2
+        ? { ...m.desc, players }
+        : { rules: CLASSIC, mode: 'race', track: road, laps, seed, skill, players }
+    if (protocol === 2 && desc.rules !== RULES) throw Error('Another version of the rules.')
+    const track = arena.track(desc)
+    const count = players.length
+    const make = () => arena.race(desc, { me: m.me })
+    const field = play({
+      make,
+      copy: game,
+      count,
+      me: m.me,
+      length: track.length,
+      ...tune,
+    })
+    m.players.forEach((p, j) => {
+      if (!p.bot) return
+      field.known[j].set(0, BOT)
+      if (protocol === 2) field.known[j].end = Infinity
+    })
+    const r = {
+      id: m.round,
+      me: m.me,
+      players: m.players,
+      track,
+      desc,
+      laps,
+      protocol,
+      make,
+      play: field,
+      clock: protocol === 2 ? wall.race() : clock1({ spectator: m.me < 0 }),
+      loaded: false,
+      ready: false,
+      ended: false,
+      start: null,
+      last: now(),
+      sentAt: -1e9,
+      sentWord: -1,
+      sent: 0,
+      talk: false, // the server knows how far the own inputs are
+      frame: 0,
+      received: 0,
+      history: protocol === 1 ? new Uint32Array(count * 1800) : null,
+      checks: new Map(),
+      asked: -1e9,
+      resyncs: 0,
+      agreed: 0,
+      out: writer(256),
+    }
+    field.check = (tick, save) => verify(r, tick, checkOf(save))
+    return r
+  }
+
+  // A check of the server and the state here meet at the same tick.
+  function verify(r, tick, mine, theirs) {
+    const pair = r.checks.get(tick) ?? {}
+    if (mine !== undefined) pair.mine = mine
+    if (theirs !== undefined) pair.theirs = theirs
+    if (pair.mine === undefined || pair.theirs === undefined) {
+      r.checks.set(tick, pair)
+      if (r.checks.size > 64) r.checks.delete(r.checks.keys().next().value)
+      return
+    }
+    r.checks.delete(tick)
+    if (pair.mine === pair.theirs) r.agreed++
+    else resync(r)
+  }
+  function resync(r) {
+    if (now() - r.asked < 890) return
+    r.asked = now()
+    r.resyncs++
+    say({ op: 'sync', round: r.id, from: r.received })
+  }
+
+  // ---- race data ----
+  function binary(data) {
+    const r = race
+    if (!r || r.ended || data.length < 3) return
+    if (data[0] > 5) return packet(r, data)
+    if (data.length < 9 || r.protocol !== 1) return
+    const src = reader(data)
+    const kind = src.byte()
+    if (src.word() !== r.id) return
+    const frame = src.word()
+    const n = r.players.length
+    if (frame * FRAME > LIMIT) throw Error('Frame outside the race.')
+    const field = r.play
+    const fit = size => {
+      if (size <= r.history.length) return
+      const next = new Uint32Array(Math.max(size, r.history.length * 2))
+      next.set(r.history)
+      r.history = next
+    }
+    if (kind === 3) {
+      const frames = (data.length - 9) / (4 * n)
+      if (frame > r.received || !Number.isInteger(frames) || (frame + frames) * FRAME > LIMIT)
+        throw Error('Incomplete input history.')
+      fit((frame + frames) * n)
+      for (let k = 0; k < frames * n; k++) r.history[frame * n + k] = src.word()
+      r.received = Math.max(r.received, frame + frames)
+      return
+    }
+    if (kind === 2) {
+      if (r.received < frame) throw Error('Missing race commands.')
+      const save = data.slice(9)
+      field.load(save)
+      if (field.sure.tick !== frame * FRAME) throw Error('Missing race commands.')
+      for (let j = 0; j < n; j++) {
+        const s = field.known[j]
+        s.cut(0)
+        s.words[0] = REST
+        for (let f = 0; f < frame; f++) s.set(f * FRAME, r.history[f * n + j])
+        s.end = frame * FRAME
+      }
+      r.frame = frame
+      if (!r.ready) r.clock.first(now(), frame * FRAME)
+      r.ready = true
+      return
+    }
+    if (kind !== 1 || data.length !== 13 + n * 4 || frame !== r.frame + 1) return resync(r)
+    const check = src.word()
+    fit(frame * n)
+    for (let j = 0; j < n; j++) {
+      const word = src.word()
+      r.history[(frame - 1) * n + j] = word
+      if (j === r.me) r.clock.applied((frame - 1) * FRAME, word)
+      field.learn(j, FRAME, [[(frame - 1) * FRAME, word]])
+    }
+    r.frame = r.received = frame
+    r.last = now()
+    r.clock.arrived(r.last, frame * FRAME)
+    if (check) {
+      field.settle(4 * 240)
+      if (field.sure.tick === frame * FRAME)
+        verify(r, frame * FRAME, checkOf(field.sure.save()), check)
+    } else if (field.ahead.tick < field.sure.tick || frame * FRAME - field.sure.tick > HZ)
+      field.settle(4 * 240)
+  }
+
+  function packet(r, data) {
+    if (r.protocol !== 2) return
+    const src = reader(data)
+    const kind = src.byte()
+    if (src.byte() !== (r.id & 255)) return
+    const field = r.play
+    const n = r.players.length
+    r.last = now()
+    if (kind === 7) {
+      if (!r.ready) return
+      const mask = src.byte()
+      for (let j = 0; j < n; j++) {
+        if (!(mask & (1 << j))) continue
+        const s = field.known[j]
+        field.learn(j, ...takeSpan(src, s.end, s.last))
+      }
+      if (mask & 64) verify(r, src.int(), undefined, src.word())
+      // A hidden page draws nothing. Keep the race close to the truth anyway.
+      if (Math.min(...field.known.map(s => s.end)) - field.sure.tick > 2 * HZ) field.settle(600)
+    } else if (kind === 8) {
+      if (src.int() !== n) throw Error('Another race.')
+      for (let j = 0; j < n; j++) {
+        const s = field.known[j]
+        if (src.byte()) continue
+        const [span, changes] = takeSpan(src, 0, REST)
+        s.cut(0)
+        s.words[0] = REST
+        for (const [tick, word] of changes) s.set(tick, word)
+        s.end = span
+        if (j === r.me && !r.talk) {
+          // After a break the own inputs go on from what the server has.
+          r.sent = span
+          field.mine.copy(s)
+        }
+      }
+      const tick = src.int()
+      if (tick) field.load(src.rest().slice())
+      else if (r.ready) resync(r)
+      if (field.sure.tick !== tick) throw Error('Another race.')
+      r.ready = r.talk = true
+    }
+  }
+
+  // The own inputs up to the picture on the screen.
+  function report(r, time) {
+    const field = r.play
+    if (r.protocol === 1) {
+      const word = field.mine.last
+      if (field.sure.cars[r.me].finished) return
+      if (time - r.sentAt < (word === r.sentWord ? 92 : 15)) return
+      if (send(input1(r.id, word))) {
+        r.clock.sent(field.ahead.tick, word)
+        r.sentAt = time
+        r.sentWord = word
+      }
+      return
+    }
+    if (!r.talk) return
+    const to = field.ahead.tick
+    const news = field.mine.ticks[field.mine.ticks.length - 1] >= r.sent
+    if (to <= r.sent || time - r.sentAt < (news ? 15 : quiet)) return
+    r.out
+      .clear()
+      .byte(6)
+      .byte(r.id & 255)
+    putSpan(r.out, field.mine, r.sent, to)
+    if (send(r.out.done())) {
+      r.sent = to
+      r.sentAt = time
+    }
+  }
+
+  function end(message) {
+    const r = race
+    if (!r || r.ended || r.id !== message.round) return
+    r.ended = true
+    r.play.settle(LIMIT)
+    state = { ...state, status: 'over' }
+    if (message.rows) onEvent({ type: 'results', rows: message.rows })
+    onEnd({
+      results: message.results,
+      replay: replay(game, r, message.results),
+      race: r.play.view,
+      me: r.me,
+    })
+  }
+
+  // ---- messages ----
+  function ping() {
+    if (say({ op: 'ping', stamp: now() })) silent ??= now()
+  }
+  function hello(m) {
+    if (m.protocol !== 1) throw Error('Incompatible game.')
+    timers.clearTimeout(patience)
+    server = { protocol: 1, features: {}, online: Number.isInteger(m.online) ? m.online : null }
+    ping()
+    if (m.upto >= 2 && modern()) {
+      // The new server: say who we are, then go on when it has answered.
+      wall = clock2(tune)
+      const { name, loadout } = player
+      const own = typeof key === 'function' ? key() : key
+      say({ op: 'speak', protocol: 2, key: own, rules: RULES, name, skin: loadout?.skin ?? 0 })
+      return
+    }
+    enter()
+  }
+  function enter() {
+    live = true
+    tries = 0
+    onHello(server)
+    if (token) say({ op: 'resume', token })
+    else {
+      show(idle())
+      if (waiting) {
+        const next = waiting
+        waiting = null
+        ask(next)
+      }
+    }
+  }
+  function receive(data) {
+    silent = null
+    if (typeof data !== 'string') return leaving || binary(new Uint8Array(data))
+    const m = JSON.parse(data)
+    // Words about a room that was left a moment ago.
+    if (leaving && m.op === 'online' && m.left) return void leaving--
+    if (leaving && ['state', 'begin', 'schedule', 'end', 'session', 'online'].includes(m.op)) return
+    switch (m.op) {
+      case 'hello':
+        hello(m)
+        break
+      case 'ready':
+        server = {
+          protocol: 2,
+          features: m.features ?? {},
+          online: m.online ?? null,
+          me: m.me ?? null,
+          rules: m.rules,
+        }
+        for (let k = 1; k < 5; k++) timers.setTimeout(ping, k * 120)
+        enter()
+        break
+      case 'online':
+        race = null
+        token = ''
+        wanted = false
+        show(idle('online', m.message))
+        if (m.message) onError(m.message)
+        break
+      case 'session':
+        token = m.token
+        break
+      case 'pong': {
+        const time = now()
+        const trip = clamp(time - m.stamp, 0, 5000)
+        rtt = rtt ? rtt * 0.78 + trip * 0.22 : trip
+        state.rtt = Math.round(rtt)
+        if (Number.isFinite(m.now)) wall.sample(time, trip, m.now)
+        race?.clock.trip?.(trip)
+        if (Number.isInteger(m.online) && m.online !== server.online) {
+          server.online = m.online
+          onEvent({ type: 'link' })
+        }
+        break
+      }
+      case 'state':
+        lobby(m)
+        break
+      case 'begin':
+        begin(m)
+        break
+      case 'schedule':
+        if (race?.id !== m.round) break
+        race.last = now()
+        if (race.protocol === 2) race.clock.go(m.at)
+        else race.clock.go(now() + m.delay - Math.min(250, rtt * 0.5))
+        race.start = true
+        if (state.status === 'loading') show({ ...state, status: 'racing' })
+        break
+      case 'end':
+        end(m)
+        break
+      case 'error':
+        onError(m.message)
+        break
+      case 'answer': {
+        const a = answers.get(m.id)
+        if (!a) break
+        answers.delete(m.id)
+        timers.clearTimeout(a.timer)
+        if (m.why) a.reject(new No(m.why, m.text))
+        else a.resolve(m.body)
+        break
+      }
+      case 'event':
+        if (m.event.type === 'me') server.me = m.event.me
+        onEvent(m.event)
+        break
+    }
+  }
+
+  // ---- the socket ----
+  function lost() {
+    timers.clearTimeout(patience)
+    silent = null
+    if (closed) return
+    const was = live
+    live = false
+    leaving = 0
+    if (race) race.talk = false
+    drop('The connection was lost.')
+    if (was) onEvent({ type: 'link' })
+    timers.clearTimeout(retry)
+    if (token && tries < 9)
+      show({ ...state, status: 'reconnecting', message: 'Restoring your grid position\u2026' })
+    else {
+      const message = 'Unable to connect. Try again.'
+      token = ''
+      wanted = false
+      race = null
+      if (state.status !== 'closed') {
+        show({ ...(hold ? idle() : state), status: 'closed', message })
+        if (waiting || !hold || was) onError(message)
+      }
+      waiting = null
+      if (!hold) return
+    }
+    // A server that starts again must not meet everybody in the same moment.
+    const pause = Math.min(token ? 2900 : 60000, 180 * 2 ** tries++)
+    retry = timers.setTimeout(connect, pause * (token ? 1 : 0.7 + 0.6 * Math.random()))
+  }
+  function connect() {
+    if (closed) return
+    timers.clearTimeout(retry)
+    const mine = ++serial
+    live = false
+    let s
+    try {
+      socket = s = open(url)
+      s.binaryType = 'arraybuffer'
+    } catch {
+      lost()
+      return
+    }
+    let due = now() + 5000
+    const enough = () => {
+      if (mine !== serial || live) return
+      // A page that was busy itself (loading, drawing) first reads what has arrived.
+      if (now() - due < 400) return s.close()
+      due = now() + 1500
+      patience = timers.setTimeout(enough, 1500)
+    }
+    patience = timers.setTimeout(enough, 5000)
+    s.onmessage = e => {
+      if (mine !== serial || closed) return
+      try {
+        receive(e.data)
+      } catch (error) {
+        link.log?.(error)
+        onError('The race data could not be verified. Reload the latest game.')
+        close()
+      }
+    }
+    s.onerror = nothing
+    s.onclose = () => mine === serial && lost()
+  }
+
+  /** The race at this moment. Called once for each picture, never waits. */
+  function advance(dt, input) {
+    const r = race
+    if (!r || !r.loaded || r.ended) return r?.play.view ?? null
+    const time = now()
+    const step = Number.isFinite(dt) ? clamp(dt, 0, 0.25) : 0
+    const word = coarse(pack(input))
+    const at = r.start && r.ready ? r.clock.tick(time, step, rtt, r.play.sure.tick) : -1
+    if (r.protocol === 1 && live && r.me >= 0 && at <= 0) {
+      // Before the green light the server only wants to know the pedals.
+      r.play.mine.set(0, word)
+      report(r, time)
+    }
+    if (at < 0 || !r.ready) return r.play.view
+    const view = r.play.advance(at, step, word)
+    if (live && r.me >= 0) report(r, time)
+    return view
+  }
+
+  function leave() {
+    waiting = null
+    race = null
+    const seated = !!token || wanted
+    token = ''
+    wanted = false
+    if (!hold) return void (live ? say({ op: 'leave' }) : reconnect())
+    if (live && seated && say({ op: 'leave' })) leaving++
+    state = idle(live ? 'online' : 'connecting')
+  }
+  function close() {
+    if (closed) return
+    if (live && token) say({ op: 'leave' })
+    closed = true
+    live = false
+    serial++
+    race = null
+    waiting = null
+    token = ''
+    drop('The connection was closed.')
+    timers.clearInterval(beat)
+    timers.clearTimeout(patience)
+    timers.clearTimeout(retry)
+    socket?.close()
+    show(idle('closed'))
+  }
+  function reconnect() {
+    if (closed || (live && socket?.readyState === 1)) return
+    tries = 0
+    serial++
+    timers.clearTimeout(patience)
+    socket?.close()
+    show({ ...state, status: token ? 'reconnecting' : 'connecting' })
+    connect()
+  }
+  let calm = 0
+  const beat = timers.setInterval(() => {
+    if (!live || closed) return
+    // Without a room a word every 20 seconds is enough.
+    const busy = !!(race || token || waiting)
+    if (!busy && ++calm < 14) return
+    calm = 0
+    // A page in the background may sleep for minutes, so only an unanswered
+    // ping counts, not the time since the last word.
+    if (silent !== null && now() - silent > 7600) {
+      socket.close()
+      return
+    }
+    ping()
+    if (state.status === 'lobby' && !state.private && state.wait > 0)
+      show({ ...state, wait: Math.max(0, state.wait - (now() - shownAt) / 1000) })
+  }, 1400)
+  beat.unref?.()
+
+  const who = share => {
+    const mine = server.protocol === 2 ? tidy : classic
+    const p = { name: player.name ?? 'Driver', loadout: mine(player.loadout) }
+    if (server.protocol === 2) {
+      p.level = player.level
+      if (player.paint) p.paint = player.paint
+    }
+    if (share && player.decal) {
+      p.shareDecal = true
+      p.decal = only(player.decal, ['x', 'y', 'scale', 'rotation', 'side'])
+      p.decal.src = decal(player.decal.src)
+    }
+    return p
+  }
+  timers.queueMicrotask(connect)
+
+  return {
+    get state() {
+      return state
+    },
+    get race() {
+      return race?.play.view ?? null
+    },
+    /** The running race with its two simulations, for the display. */
+    get play() {
+      return race?.play ?? null
+    },
+    get server() {
+      return server
+    },
+    get live() {
+      return live
+    },
+    get countdown() {
+      return race?.start ? Math.max(0, race.clock.wait(now(), rtt) / 1000) : 0
+    },
+    get metrics() {
+      return {
+        rtt: state.rtt,
+        confirmed: race?.play.sure.tick ?? 0,
+        checks: race?.agreed ?? 0,
+        corrections: race?.resyncs ?? 0,
+        ...race?.play.stats,
+      }
+    },
+    quick: (settings = {}) =>
+      ask({ op: 'quick', settings: only(settings, SETTINGS), share: false }),
+    create: (settings = {}) =>
+      ask({ op: 'create', settings: only(settings, SETTINGS), share: shareDecal }),
+    join: (code, { watch = false } = {}) =>
+      ask(watch ? { op: 'watch', code } : { op: 'join', code, share: shareDecal }),
+    watch: code => ask({ op: 'watch', code }),
+    configure: settings => ask({ op: 'configure', settings: only(settings, SETTINGS) }),
+    ready: (value = true) => ask({ op: 'ready', value }),
+    start: () => ask({ op: 'start' }),
+    rematch: () => ask({ op: 'rematch' }),
+    react: k => live && server.protocol === 2 && say({ op: 'react', k }),
+    /** Who drives from now on. */
+    dress(next, share = false) {
+      player = next
+      shareDecal = share
+    },
+    /** Stay connected without a room, or not. */
+    hold(value) {
+      hold = value
+    },
+    question,
+    leave,
+    close,
+    reconnect,
+    advance,
+  }
+}
+
+/** A replay from the inputs of all rovers, for the screen of the game. */
+export function replay({ ps, Fs, Xf }, r, results) {
+  const { play: field, me, make, track } = r
+  const n = r.players.length
+  const race = make()
+  const drawn = ps(race)
+  const before = ps(race)
+  const total = field.sure.tick
+  const anchors = new Map(field.checks)
+  anchors.set(0, race.save())
+  const list = r.players.map(() => ({}))
+  const inputs = Array(n).fill(null)
+  const winner = results.find(x => x.index === me && x.finished) || results.find(x => x.finished)
+  const flag = winner ? winner.finished * HZ : total
+  let half = -1
+  const step = () => {
+    for (let j = 0; j < n; j++) inputs[j] = unpack(field.known[j].at(race.tick), list[j])
+    race.step(inputs)
+  }
+  function seek(at) {
+    at = clamp(Number.isFinite(at) ? at : 0, 0, total)
+    const whole = Math.floor(at)
+    const part = at - whole
+    const same = half === whole && race.tick === whole + 1
+    if (!same) {
+      half = -1
+      if (whole < race.tick || whole - race.tick > 480) {
+        let from = 0
+        for (const t of anchors.keys()) if (t <= whole && t > from) from = t
+        race.load(anchors.get(from))
+      }
+      while (race.tick < whole) {
+        step()
+        if (race.tick % 480 === 0 && !anchors.has(race.tick)) anchors.set(race.tick, race.save())
+      }
+      if (part > 0) {
+        half = whole
+        for (let j = 0; j < n; j++) Fs(before.cars[j], race.cars[j])
+        step()
+      }
+    }
+    for (let j = 0; j < n; j++)
+      if (part > 0) Xf(drawn.cars[j], before.cars[j], race.cars[j], part, track.length)
+      else if (!same) Fs(drawn.cars[j], race.cars[j])
+      else Fs(drawn.cars[j], before.cars[j])
+    drawn.tick = at
+    return drawn
+  }
+  return {
+    tick: total,
+    photoStart: Math.max(0, Math.floor(flag) - 228),
+    photoEnd: Math.min(total, Math.ceil(flag) + 119),
+    seek,
+  }
+}

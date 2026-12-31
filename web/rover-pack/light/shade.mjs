@@ -4,15 +4,32 @@
 // three.js.
 import { STANDING } from './stand.mjs'
 import { calm, ROUGH, SANE } from './road.mjs'
+import { beams, BESIDE } from './heads.mjs'
+import { GLOW } from './glow.mjs'
+import { SWITCH } from './hours.mjs'
+import { TAILS } from './tails.mjs'
 
-/** Run `edit(shader)` after everything else that changes the shader of a material. */
-export function after(material, name, edit) {
+/**
+ * Run `edit(shader, world)` after everything else that changes the shader of a material.
+ * A material may come twice: under two names, or again with the next circuit. It is
+ * changed once. A new `world` (another quality) replaces the old one.
+ */
+const known = new WeakMap()
+export function after(material, name, world, edit) {
+  const old = known.get(material)
+  if (old) {
+    if (old.world !== world) material.needsUpdate = true
+    old.world = world
+    return
+  }
+  const state = { world }
+  known.set(material, state)
   const before = material.onBeforeCompile
   const key = material.customProgramCacheKey()
-  material.customProgramCacheKey = () => key + '+' + name
+  material.customProgramCacheKey = () => `${key}+${name}${state.world.count}`
   material.onBeforeCompile = function (shader, renderer) {
     before.call(this, shader, renderer)
-    edit(shader)
+    edit(shader, state.world)
   }
 }
 export const put = (text, mark, code) => {
@@ -23,9 +40,9 @@ export const put = (text, mark, code) => {
 const WORLD = `
   #include <project_vertex>
   #ifdef USE_INSTANCING
-    vAt=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+    vLtAt=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
   #else
-    vAt=(modelMatrix*vec4(transformed,1.)).xyz;
+    vLtAt=(modelMatrix*vec4(transformed,1.)).xyz;
   #endif
 `
 // The ground casts no shadow itself, so it needs no distance from the shadow map.
@@ -38,26 +55,63 @@ const TOUCH = `
   #endif
 `
 
+/**
+ * Give a shader the light of headlights and of what belongs to the time of day.
+ * `world` holds the uniforms. The rest is code for the shader: `gloss` the sharpness of
+ * highlights, `share` how much of them is seen, `beam` how a surface answers to
+ * headlights, `fill` to the moon. `seen` = beams that it looks at.
+ */
+function lit(s, world, o = {}) {
+  const { gloss = '0.', share = '0.', lamp = '', beam = 'diffuseColor.rgb*1.05', fill = '.6' } = o
+  const seen = o.seen ?? BESIDE[world.quality] ?? 1
+  Object.assign(s.uniforms, world.uniforms)
+  s.vertexShader = 'varying vec3 vLtAt;\n' + put(s.vertexShader, '#include <project_vertex>', WORLD)
+  const f = put(
+    s.fragmentShader,
+    'void main() {',
+    `varying vec3 vLtAt;\nuniform vec3 beamGlow;\nuniform vec3 moonFill;\nuniform float headGlow;\n${SWITCH}${GLOW}${beams(world.count, seen)}\nvoid main() {`,
+  )
+  s.fragmentShader = put(
+    f,
+    '#include <opaque_fragment>',
+    `if(headGlow+ltLampHigh.z>.004){
+      vec3 shine;
+      vec3 face=transformDirectionByInverseViewMatrix(normal,viewMatrix);
+      vec3 beam=headlights(vLtAt,face,normalize(cameraPosition-vLtAt),${gloss},shine);
+      outgoingLight+=${beam}*beam+diffuseColor.rgb*ltLampLight(vLtAt,face)${lamp}+shine*(${share});
+    }
+    outgoingLight+=diffuseColor.rgb*moonFill*${fill};
+    #include <opaque_fragment>`,
+  )
+}
+
 /** Ground that rovers stand on. */
-export function ground(material, stand) {
-  after(material, 'ground', s => {
+export function ground(material, stand, world) {
+  after(material, 'ground', world, (s, world) => {
     Object.assign(s.uniforms, stand.uniforms)
-    s.vertexShader =
-      'varying vec3 vAt;\n' +
-      put(
-        put(s.vertexShader, '#include <project_vertex>', WORLD),
-        '#include <shadowmap_vertex>',
-        TOUCH,
-      )
+    lit(s, world, {
+      gloss: 'mix(24.,700.,liquid)',
+      share: '.03+.55*clamp(.24*film+.88*liquid,0.,1.)',
+      lamp: '*(1.-.55*min(1.,streetLights))',
+      // Wet asphalt gives almost nothing back. Drivers must still see where the beam lies.
+      beam: '(.05+diffuseColor.rgb*.8)*3.6',
+      seen: world.count,
+      fill: '1.',
+    })
+    s.vertexShader = put(s.vertexShader, '#include <shadowmap_vertex>', TOUCH)
     calm(s)
-    let f = put(s.fragmentShader, 'void main() {', `varying vec3 vAt;\n${STANDING}\nvoid main() {`)
+    let f = put(s.fragmentShader, 'void main() {', `${STANDING}${TAILS}\nvoid main() {`)
     f = put(
       f,
       '#include <lights_fragment_end>',
-      `vec2 stood=standing(vAt);
+      `vec2 stood=standing(vLtAt);
       #include <lights_fragment_end>
-      float shade=max(.07,pow(stood.x,.9));
+      float shade=max(.15,pow(stood.x,.9));
       reflectedLight.indirectDiffuse*=sqrt(stood.x);
+      // Asphalt in the shade is about five times darker than in the sun, not twenty.
+      #ifndef SNOWY
+        reflectedLight.indirectDiffuse*=1.9;
+      #endif
       reflectedLight.indirectSpecular*=stood.x;
       float under=1.-smoothstep(.2,.85,stood.y);
       reflectedLight.directDiffuse*=under;
@@ -67,7 +121,15 @@ export function ground(material, stand) {
     f = put(
       f,
       '#include <opaque_fragment>',
-      `outgoingLight*=shade*(1.-.8*smoothstep(.15,.8,stood.y));
+      `vec3 glowing=vec3(0.);
+      if(tailOn>.002){
+        vec3 face=transformDirectionByInverseViewMatrix(normal,viewMatrix);
+        outgoingLight+=diffuseColor.rgb*tails(vLtAt,face,glowing)*14.;
+      }
+      // Wet mud is nearly black. In the shade it still shows its form.
+      outgoingLight+=max(vec3(0.),vec3(.085,.075,.062)-diffuseColor.rgb)*lightSky*.42;
+      outgoingLight*=shade*(1.-.8*smoothstep(.15,.8,stood.y));
+      outgoingLight+=glowing*(.12+diffuseColor.rgb*2.);
       #include <opaque_fragment>`,
     )
     s.fragmentShader = f
@@ -75,20 +137,36 @@ export function ground(material, stand) {
 }
 
 /** Walls, posts, trunks, stones: only calmer highlights. */
-export function calmer(material) {
-  after(material, 'calm', s => {
+export function calmer(material, world) {
+  after(material, 'calm', world, (s, world) => {
+    lit(s, world)
+    // Windows: one room after another.
+    s.fragmentShader = put(
+      s.fragmentShader,
+      'totalEmissiveRadiance=clouds*.24+vColor.rgb*light*',
+      'totalEmissiveRadiance=clouds*.24+ltSwitched(vSite)*vColor.rgb*light*',
+    )
     const f = put(s.fragmentShader, '#include <lights_physical_fragment>', ROUGH)
     s.fragmentShader = put(f, '#include <opaque_fragment>', SANE)
   })
 }
 
+/** Plants, gravel and small things: headlights reach them. */
+export function near(material, world) {
+  after(material, 'near', world, (s, world) => lit(s, world))
+}
+
 /** Strips of lamps: far away they are thinner than a pixel, so they must not be brighter than white. */
-export function lamps(material) {
-  after(material, 'lamps', s => {
+export function lamps(material, world) {
+  after(material, 'lamps', world, (s, world) => {
+    Object.assign(s.uniforms, world.uniforms)
+    s.vertexShader =
+      'varying vec3 vLtAt;\n' + put(s.vertexShader, '#include <project_vertex>', WORLD)
     s.fragmentShader = put(
-      s.fragmentShader,
+      put(s.fragmentShader, 'void main() {', `varying vec3 vLtAt;\n${SWITCH}\nvoid main() {`),
       '#include <opaque_fragment>',
-      `float most=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+      `outgoingLight*=mix(.42,1.,ltSwitched(vLtAt));
+      float most=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
       outgoingLight*=mix(1.,min(1.,1.1/max(.0001,most)),smoothstep(3.,16.,1./gl_FragCoord.w));
       #include <opaque_fragment>`,
     )
@@ -96,8 +174,17 @@ export function lamps(material) {
 }
 
 /** The rover itself: tires get darker towards the ground, the belly sees little sky. */
-export function skin(material) {
-  after(material, 'skin', s => {
+export function skin(material, world) {
+  after(material, 'skin', world, (s, world) => {
+    lit(s, world, { gloss: 'mix(220.,12.,roughnessFactor)', share: '.5*(1.-roughnessFactor)' })
+    // In the dark the strips at the front are lamps, and the tail lights are on.
+    s.fragmentShader = put(
+      s.fragmentShader,
+      'totalEmissiveRadiance *= 1.0 - 0.86*max(snow,dirt);',
+      `if(vShell.z<-.3 && vFinish.z>0.) totalEmissiveRadiance*=1.+3.*headGlow;
+      if(vFinish.z<-.5 && vFinish.z>-1.5) totalEmissiveRadiance+=vec3(1.,.006,.001)*.55*headGlow;
+      totalEmissiveRadiance *= 1.0 - 0.6*max(snow,dirt);`,
+    )
     let f = put(s.fragmentShader, '#include <lights_physical_fragment>', ROUGH)
     f = put(
       f,
@@ -106,7 +193,7 @@ export function skin(material) {
       {
         float foot=clamp(vShell.y/.15,0.,1.);
         float belly=1.-smoothstep(.13,.22,abs(vShell.x));
-        float seen=mix(mix(.55,.2,belly),1.,foot*foot*(3.-2.*foot));
+        float seen=mix(mix(.72,.42,belly),1.,foot*foot*(3.-2.*foot));
         reflectedLight.indirectDiffuse*=seen;
         reflectedLight.indirectSpecular*=seen;
         float touch=smoothstep(-.004,.035,vShell.y);

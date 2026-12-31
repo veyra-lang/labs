@@ -1,0 +1,359 @@
+// Rover Rally · numbers, vectors and storage of the rover simulation
+// Metres, seconds, kilograms, newtons. X and Z lie in the plane, Y points up.
+// A rover looks along -Z of its own frame. X points to its right, Y through its lid.
+// Nothing here calls the host: every engine gets the same bits.
+const HZ = 120
+const PARTS = 2
+const TICK = .008333333
+const H = .0041666667
+const G = 9.81
+const PI = 3.1415927
+const TAU = 6.2831855
+
+const CARS = 6
+const SPOKES = 8 // the most wheels a rover has
+const WHEELS = 48
+const NODES = 2048
+const ACROSS = 65
+const SOLIDS = 48
+
+// Travel of a wheel, for a rover with a travel of 1.
+const DROOP = -.082
+const BUMP = .05 // the bump stop starts here
+const FULL = .078 // steel on steel
+const RIM = 1.45 // what a wheel and its motor weigh at the rim
+
+struct V3 { x: real, y: real, z: real }
+
+field race[1] { tick: int }
+
+// The columns that the game reads. A rover stands on `x, y, z`.
+field body[CARS] {
+    x: real, y: real, z: real, vx: real, vy: real, vz: real,
+    yaw: real, pitch: real, roll: real,
+    yawRate: real, pitchRate: real, rollRate: real,
+    speed: real, steer: real, throttle: real, brake: real, reverse: real,
+    s: real, d: real, progress: real, next: int, lap: int, place: int,
+    finished: real, bestLap: real, lapTime: real, lapStart: real,
+    surface: int, slip: real, drive: real, charge: real, boost: real,
+    lastPad: int, bump: real, stuck: real, recovery: real, tipped: int,
+    grounded: int, lid: int, lidAngle: real, lidRate: real, latch: real,
+    splashLeft: real, splashRight: real, pass: real, aim: real,
+    patience: real, reverseTime: real, rest: real,
+    // New: the way it really stands.
+    qx: real, qy: real, qz: real, qw: real, // from the rover to the world
+    gx: real, gy: real, gz: real, // centre of mass
+    wx: real, wy: real, wz: real, // turning, in the world
+    upright: real, // 1 on its wheels, 0 on its side, -1 on its roof
+    heading: real, // yaw for cameras: does not jump when the rover rolls over
+    angle: real, // of a slide: from the way it looks to the way it goes
+    drift: real, // 1 while the driver holds a slide
+    daze: real, // seconds until the motors steer again after a knock
+    tail: real, // seconds until the rear wheels hold again after another rover turned it
+    down: real, // seconds on its side or roof
+    hop: real, // seconds left of the jump back onto the wheels
+    held: int, // the recover button on the last tick
+    safeS: real, safeD: real, // where it last stood well
+    air: real, // seconds without a wheel on the ground
+    fall: real, // speed towards the ground on the last tick in the air
+    hopX: real, hopY: real, hopZ: real, // turning of the jump
+    off: real, // seconds off the road
+    out: int, // taken out of the race
+    thrust: real, thrustTop: real, // nitro: m/s2 at rest, and the speed where it ends
+    weak: real, tow: real, // damage: 0..1 of the power is gone, extra drag in 1/s
+    pull: real, // damage: steering that the rover adds by itself
+    sway: real, // how fast the way it goes turns, in rad/s
+    ghost: real, // no contacts with other rovers for these seconds
+    falls: int, // how often it was put back on the road
+    mired: real, // where it could not go on
+    tries: int, // how often in a row that was there
+    press: real, // seconds the brake is down by now
+    // Seconds left in which a tap of the brake still starts a slide; below 0: seconds
+    // left after a long press, which only brakes.
+    tap: real
+}
+
+// Eight rows a rover, front left first, then front right. `hub` says how many count. `travel` is how far
+// a wheel sits above its place at rest, along the body.
+field wheel[WHEELS] {
+    travel: real, spin: real, omega: real, load: real, slip: real, surface: int,
+    mud: real, snow: real, archMud: real, archSnow: real, wet: real, shed: real,
+    rate: real, along: real, across: real,
+    turn: real, // the angle it steers, + is to the right
+    toe: real, give: real, worn: real // damage: angle, 0..1 softer, 0..1 less grip
+}
+
+// The kind of a rover: where its wheels sit and what its body is like.
+field hub[WHEELS] { x: real, z: real, radius: real, half: real }
+field shape[CARS] {
+    wheels: int, mass: real, heavy: real, // height of the centre of mass
+    wide: real, long: real, low: real, high: real, waist: real, // the box around it
+    spanX: real, spanZ: real, // from the middle to the outer wheels
+    agile: real, travel: real
+}
+
+// What the driver wants, worked out once a tick.
+field wish[CARS] {
+    want: real, twin: real, cap: real, stop: real, coast: real,
+    yaw: real, // turning speed
+    aid: real, // moment about the up axis
+    rear: real // grip of the wheels behind the middle
+}
+
+// Four joints of the mast, measured from the joint below, in the frame of the rover.
+field mast[24] { x: real, y: real, z: real, vx: real, vy: real, vz: real }
+
+field cargo[CARS] {
+    x: real, y: real, z: real, vx: real, vy: real, vz: real,
+    yaw: real, pitch: real, roll: real, yawRate: real, pitchRate: real, rollRate: real,
+    s: real, sleep: real
+}
+
+// The road, written by the host. `open` is the half width that is still there.
+field route[NODES] {
+    x: real, z: real, tx: real, tz: real, yaw: real, curve: real, width: real, open: real,
+    rough: int, soft: int,
+    line: real, bend: real // the way round for the built-in driver, and how it curves
+}
+field ground[133120] { y: real }
+buffer kind: byte[133120]
+
+field kit[CARS] {
+    mass: real, torque: real, free: real, range: real, springs: real, bias: real,
+    drag: real, wing: real, plate: real, tread: int, style: real, lane: real
+}
+field rubber[54] { grip: real, drag: real }
+field pad[8] { s: real, d: real, extent: real, width: real }
+field control[CARS] {
+    steer: real, throttle: real, brake: real, bot: int, recover: int
+}
+// From outside, for each rover: wind, water, and the speed of the floor.
+field outer[CARS] { ax: real, az: real, drag: real, bx: real, bz: real }
+// The weather, see film.mjs: how well each wheel holds and how hard it rolls, what
+// the built-in driver expects of each kind of road, and the push of the wind.
+field film[WHEELS] { hold: real, wade: real, more: real }
+field mood[54] { grip: real }
+field gust[CARS] { x: real, z: real }
+// Upright boxes on the road. They may move, and nothing moves them.
+field solid[SOLIDS] {
+    x: real, z: real, yaw: real, hx: real, hz: real, y0: real, y1: real, vx: real, vz: real
+}
+
+// What every wheel stands on.
+field patch[WHEELS] {
+    contactY: real, grade: real, bank: real, surface: int, nx: real, ny: real, nz: real
+}
+
+// Knocks of this tick, for damage and sound: the strongest per rover and thing.
+const KNOCKS = 48
+field knock[KNOCKS] {
+    rover: int, other: int, what: int, x: real, y: real, z: real,
+    nx: real, ny: real, nz: real, speed: real, slide: real, power: real
+}
+state knocks = 0
+
+// Worked out again on every step and after a load.
+field axes[CARS] {
+    ax: real, ay: real, az: real, ux: real, uy: real, uz: real,
+    bx: real, by: real, bz: real, // right, up, back
+    im: real, ix: real, iy: real, iz: real, // one over mass and inertia
+    fx: real, fy: real, fz: real, // force
+    mx: real, my: real, mz: real, // moment
+    top: real, // the highest ground under it
+    bite: real // grip by weight
+}
+field frame[CARS] {
+    vx: real, vy: real, vz: real, pitch: real, roll: real, hit: real, side: real,
+    spin: real, shoved: int // turning speed before the hits, touched by a rover
+}
+
+state fleet = 0
+state laps = 1
+state nodes = 0
+state length = 1.0
+state space = 1.0
+state inverse = 1.0
+state cells = 0
+state skill = 0
+state pads = 0
+state solids = 0
+state beyond = 0 // what is past `open`: 0 nothing special, 1 a wall, 2 no ground
+state wallTop = 1.7 // a rover higher than this flies over the edge
+
+fn inner(a: V3, b: V3) -> real = a.x * b.x + a.y * b.y + a.z * b.z
+fn cross(a: V3, b: V3) -> V3 =
+    V3(x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x)
+fn add(a: V3, b: V3) -> V3 = V3(x: a.x + b.x, y: a.y + b.y, z: a.z + b.z)
+fn sub(a: V3, b: V3) -> V3 = V3(x: a.x - b.x, y: a.y - b.y, z: a.z - b.z)
+fn scale(a: V3, k: real) -> V3 = V3(x: a.x * k, y: a.y * k, z: a.z * k)
+fn more(a: V3, b: V3, k: real) -> V3 =
+    V3(x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k)
+fn size(a: V3) -> real = sqrt(inner(a, a))
+fn unit(a: V3) -> V3 = scale(a, 1.0 / sqrt(max(inner(a, a), .000000000001)))
+fn sign(x: real) -> real = x < 0.0 ? -1.0 : 1.0
+fn toward(x: real, to: real, by: real) -> real = x + clamp(to - x, -by, by)
+fn turn(x: real) -> real = x - TAU * floor((x + PI) / TAU)
+
+// Sine by a polynomial on half a turn. The error stays under 1e-6.
+fn sinus(x: real) -> real {
+    let k = round(x / PI)
+    let r = (x - k * 3.140625) - k * .0009676536
+    let q = r * r
+    let y = r + r * q * (-.16666654 + q * (.0083321608 + q * -.00019515296))
+    return (int(k) & 1) == 0 ? y : -y
+}
+fn cosinus(x: real) -> real = sinus(x + 1.5707964)
+
+fn angleOf(y: real, x: real) -> real {
+    let a = abs(x)
+    let b = abs(y)
+    let hi = max(a, b)
+    if hi < .00000000001 {
+        return 0.0
+    }
+    let t = min(a, b) / hi
+    let q = t * t
+    var r = t * (.99997726 + q * (-.33262347 + q * (.19354346 +
+        q * (-.11643287 + q * (.05265332 + q * -.0119719)))))
+    if b > a {
+        r = 1.5707964 - r
+    }
+    if x < 0.0 {
+        r = PI - r
+    }
+    return y < 0.0 ? -r : r
+}
+
+fn around(s: real) -> real = s - length * floor(s / length)
+fn apart(d: real) -> real = around(d + length * .5) - length * .5
+
+fn right(c: int) -> V3 = V3(x: axes[c].ax, y: axes[c].ay, z: axes[c].az)
+fn over(c: int) -> V3 = V3(x: axes[c].ux, y: axes[c].uy, z: axes[c].uz)
+fn back(c: int) -> V3 = V3(x: axes[c].bx, y: axes[c].by, z: axes[c].bz)
+fn velocity(c: int) -> V3 = V3(x: body[c].vx, y: body[c].vy, z: body[c].vz)
+fn spinning(c: int) -> V3 = V3(x: body[c].wx, y: body[c].wy, z: body[c].wz)
+fn centre(c: int) -> V3 = V3(x: body[c].gx, y: body[c].gy, z: body[c].gz)
+
+// A point given in the frame of the rover, measured from the centre of mass.
+fn arm(c: int, x: real, y: real, z: real) -> V3 {
+    let h = y - shape[c].heavy
+    return V3(
+        x: axes[c].ax * x + axes[c].ux * h + axes[c].bx * z,
+        y: axes[c].ay * x + axes[c].uy * h + axes[c].by * z,
+        z: axes[c].az * x + axes[c].uz * h + axes[c].bz * z
+    )
+}
+
+// How fast a point of the rover moves. `r` starts at the centre of mass.
+fn moving(c: int, r: V3) -> V3 = V3(
+    x: body[c].vx + body[c].wy * r.z - body[c].wz * r.y,
+    y: body[c].vy + body[c].wz * r.x - body[c].wx * r.z,
+    z: body[c].vz + body[c].wx * r.y - body[c].wy * r.x
+)
+
+// Turn a moment into turning speed.
+fn twist(c: int, m: V3) -> V3 {
+    let a = right(c)
+    let u = over(c)
+    let b = back(c)
+    let p = inner(m, a) * axes[c].ix
+    let q = inner(m, u) * axes[c].iy
+    let r = inner(m, b) * axes[c].iz
+    return V3(x: a.x * p + u.x * q + b.x * r, y: a.y * p + u.y * q + b.y * r,
+        z: a.z * p + u.z * q + b.z * r)
+}
+
+// Push a rover: `j` in newton seconds at the point `r`.
+fn kick(c: int, r: V3, j: V3) {
+    let m = axes[c].im
+    body[c].vx += j.x * m
+    body[c].vy += j.y * m
+    body[c].vz += j.z * m
+    let w = twist(c, cross(r, j))
+    body[c].wx += w.x
+    body[c].wy += w.y
+    body[c].wz += w.z
+}
+
+fn press(c: int, r: V3, f: V3) {
+    axes[c].fx += f.x
+    axes[c].fy += f.y
+    axes[c].fz += f.z
+    axes[c].mx += r.y * f.z - r.z * f.y
+    axes[c].my += r.z * f.x - r.x * f.z
+    axes[c].mz += r.x * f.y - r.y * f.x
+}
+
+// Axes from the quaternion.
+fn stand(c: int) {
+    let x = body[c].qx
+    let y = body[c].qy
+    let z = body[c].qz
+    let w = body[c].qw
+    axes[c].ax = 1.0 - 2.0 * (y * y + z * z)
+    axes[c].ay = 2.0 * (x * y + z * w)
+    axes[c].az = 2.0 * (x * z - y * w)
+    axes[c].ux = 2.0 * (x * y - z * w)
+    axes[c].uy = 1.0 - 2.0 * (x * x + z * z)
+    axes[c].uz = 2.0 * (y * z + x * w)
+    axes[c].bx = 2.0 * (x * z + y * w)
+    axes[c].by = 2.0 * (y * z - x * w)
+    axes[c].bz = 1.0 - 2.0 * (x * x + y * y)
+}
+
+fn weigh(c: int) {
+    let m = max(12.0, kit[c].mass + shape[c].mass)
+    // Rubber holds a light rover better than a heavy one.
+    axes[c].bite = clamp(1.0 + .2 * (27.1 / m - 1.0), .88, 1.1)
+    let w = shape[c].wide * shape[c].wide
+    let l = shape[c].long * shape[c].long
+    let h = sqr(shape[c].high - shape[c].low) * .25
+    axes[c].im = 1.0 / m
+    axes[c].ix = 1.0 / (m * .268 * (l + h))
+    axes[c].iy = 1.0 / (m * .299 * (l + w))
+    axes[c].iz = 1.0 / (m * .298 * (w + h))
+}
+
+// The quaternion of a rover that looks along `yaw` on ground with normal `n`.
+fn pose(c: int, yaw: real, n: V3) {
+    let f = V3(x: sinus(yaw), y: 0.0, z: -cosinus(yaw))
+    let r = unit(cross(f, n))
+    let b = cross(r, n)
+    settle(c, r, n, b)
+}
+
+// A quaternion from three axes.
+fn settle(c: int, a: V3, u: V3, b: V3) {
+    let t = a.x + u.y + b.z
+    var x = 0.0
+    var y = 0.0
+    var z = 0.0
+    var w = 0.0
+    if t > 0.0 {
+        w = 1.0 + t
+        x = u.z - b.y
+        y = b.x - a.z
+        z = a.y - u.x
+    } else if a.x > u.y && a.x > b.z {
+        w = u.z - b.y
+        x = 1.0 + a.x - u.y - b.z
+        y = u.x + a.y
+        z = b.x + a.z
+    } else if u.y > b.z {
+        w = b.x - a.z
+        x = u.x + a.y
+        y = 1.0 + u.y - a.x - b.z
+        z = b.y + u.z
+    } else {
+        w = a.y - u.x
+        x = b.x + a.z
+        y = b.y + u.z
+        z = 1.0 + b.z - a.x - u.y
+    }
+    let k = 1.0 / sqrt(x * x + y * y + z * z + w * w)
+    body[c].qx = x * k
+    body[c].qy = y * k
+    body[c].qz = z * k
+    body[c].qw = w * k
+    stand(c)
+}

@@ -1,51 +1,45 @@
-// Boards at bends. Only a bend where one must slow down has a board, at most
-// four a lap: one, two or three arrows for wide, tight and very tight. Every
-// island has a board of its own.
-const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
-const MOST = 4
-const TIGHT = 1 / 6 // a radius of six metres
-const LEAST = 0.36 // radians: a kink is not a bend
+// Boards at bends. Only a bend where one must brake has a board, at most four a
+// lap: one, two or three arrows for wide, tight and very tight. Every island has
+// a board of its own. Small arrows that break stand on the road (props.mjs).
+import { marked } from './course/bends.mjs'
 
-/** Bends that need a board: [{ s, side, arrows }], in the order of the lap. */
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+
+/** Bends that need a board: [{ s, from, way, width, side, arrows }], in the order of the lap. */
 export function bends(track) {
-  const { nodes, length, step } = track
-  const found = []
-  let bend = null
-  for (const n of nodes) {
-    const curve = n.curve || 0
-    // One bend goes on while it turns the same way, also where it opens for a moment.
-    if (bend && (Math.sign(curve) !== bend.way || Math.abs(curve) < TIGHT * 0.6)) bend = null
-    if (!bend && Math.abs(curve) > TIGHT)
-      found.push((bend = { from: n.s, way: Math.sign(curve), most: 0, angle: 0, width: n.width }))
-    if (!bend) continue
-    bend.to = n.s
-    bend.most = Math.max(bend.most, Math.abs(curve))
-    bend.angle += Math.abs(curve) * step
-  }
-  return found
-    .filter(b => b.angle > LEAST && b.from > 8 && b.to < length - 4)
-    .sort((a, b) => b.angle * b.most - a.angle * a.most)
-    .slice(0, MOST)
-    .sort((a, b) => a.from - b.from)
-    .map(b => {
-      // Where a rover that goes straight on would meet the edge of the road.
-      const r = 1 / b.most
-      const reach = r * Math.acos(r / (r + b.width))
-      return {
-        s: Math.min(b.from + reach, (b.from + b.to) / 2 + 1.5),
-        from: b.from,
-        way: b.way,
-        side: -b.way,
-        arrows: r < 4 ? 3 : r < 5.1 ? 2 : 1,
-      }
-    })
+  const { nodes, step } = track
+  return marked(track).map(b => {
+    const from = Math.floor(b.from / step)
+    const to = Math.min(nodes.length - 1, Math.ceil(b.to / step))
+    let most = 0
+    for (let k = from; k <= to; k++) most = Math.max(most, Math.abs(nodes[k].curve || 0))
+    const { width } = nodes[Math.min(from, nodes.length - 1)]
+    // Where a rover that goes straight on would meet the edge of the road.
+    const r = 1 / Math.max(0.02, most)
+    const reach = r * Math.acos(r / (r + width))
+    return {
+      s: Math.min(b.from + reach, (b.from + b.to) / 2 + 1.5),
+      from: b.from,
+      way: b.way,
+      width,
+      side: -b.way,
+      arrows: b.allow < 4.4 ? 3 : b.allow < 5.8 ? 2 : 1,
+    }
+  })
 }
 
+/** Where the boards stand, for reserve(): [x, z, room]. */
+export const boardSpots = (track, list) =>
+  list.map(b => {
+    const p = track.sample(b.s, b.side * (b.width + 0.62))
+    return [p.x, p.z, 0.75]
+  })
+
 /** Build the boards with the tools of the game. */
-export function signs(n, W) {
+export function signs(n, W, list = bends(n.track)) {
   const { track } = n
   const design = BOARDS[track.region] ?? BOARDS[0]
-  for (const b of bends(track)) {
+  for (const b of list) {
     if (n.covered(b.s)) continue
     const p = n.edge(b.s, b.side, 0.62)
     // It looks at the driver who comes, not at the road beside it.
@@ -59,7 +53,7 @@ export function signs(n, W) {
 
 /** Tools in the frame of a board: u to the right, v up, w towards the driver. */
 function board(n, W, p, low) {
-  const at = (u, v, w = 0) => W.turn(p, u, v, w)
+  const at = (u, v, w = 0) => W.turn(p, u, v, -w)
   const main = n.batch('structure', p)
   return {
     n,
@@ -165,7 +159,7 @@ function snow(k, many, way) {
   for (const u of [-1, 1]) {
     k.rod([(u * wide) / 2, k.low - 0.2, 0], [(u * wide) / 2, 1.62, 0], 0.028, 0xf4f4f2, 16)
     k.rod([(u * wide) / 2, 1.3, 0], [(u * wide) / 2, 1.62, 0], 0.031, 0xd3302a, 16)
-    k.rod([(u * wide) / 2, k.low - 0.1, 0], [(u * wide) / 2, 0.22, 0], 0.2, 0xf2f6ff, 5, 0.05, 9)
+    k.rod([(u * wide) / 2, k.low - 0.1, 0], [(u * wide) / 2, 0.22, 0], 0.2, 0xffffff, 5, 0.05, 9)
   }
   // The cloth hangs in a shallow fold.
   const parts = 6
@@ -205,11 +199,11 @@ function fair(k, many, way) {
   const wide = 0.5 + many * 0.52
   for (const u of [-wide * 0.36, wide * 0.36]) {
     k.rod([u, k.low - 0.3, -0.05], [u, 1.4, -0.05], 0.055, 0x6b4a32, 11, 0.05, 8)
-    k.rod([u, 1.4, -0.05], [u, 1.48, -0.05], 0.075, 0xf2f6ff, 5, 0.03, 8)
+    k.rod([u, 1.4, -0.05], [u, 1.48, -0.05], 0.075, 0xffffff, 5, 0.03, 8)
   }
   for (let q = 0; q < 3; q++)
     k.box(0, 0.73 + q * 0.215, 0.03, wide, 0.205, 0.05, [0xa82a24, 0xb4302a, 0x9f2722][q], 19)
-  k.box(0, 1.3, 0.02, wide + 0.05, 0.1, 0.14, 0xf2f6ff, 5)
+  k.box(0, 1.3, 0.02, wide + 0.05, 0.1, 0.14, 0xffffff, 5)
   arrows(k, many, way, { v: 0.95, size: 0.3, gap: 0.5, thick: 0.075, w: 0.07, colour: 0xfff3dc })
   const glow = W.tone(0xffc46a, 2.6)
   for (let q = 0; q < many; q++)

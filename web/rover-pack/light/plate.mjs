@@ -1,15 +1,14 @@
 // The darkness under the rover in the garage: a plate just over the floor.
 import { REACH } from './bake.mjs'
 import { STANDING } from './stand.mjs'
-import { COURIER } from './bake.mjs'
 
-export function plate(T, root, standing) {
-  standing.shapesOf([COURIER])
+export function plate(T, root, standing, shape) {
+  standing.shapesOf([shape])
   const material = new T.Shader({
     uniforms: standing.uniforms,
-    vertexShader: `varying vec3 vAt; void main(){ vAt=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vAt,1.); }`,
-    fragmentShader: `varying vec3 vAt; ${STANDING}
-      void main(){ vec2 s=standing(vAt); gl_FragColor=vec4(.004,.003,.004,1.-s.x*(1.-.9*smoothstep(.25,.95,s.y))); }`,
+    vertexShader: `varying vec3 vLtAt; void main(){ vLtAt=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vLtAt,1.); }`,
+    fragmentShader: `varying vec3 vLtAt; ${STANDING}
+      void main(){ vec2 s=standing(vLtAt); gl_FragColor=vec4(.004,.003,.004,1.-s.x*(1.-.9*smoothstep(.25,.95,s.y))); }`,
     transparent: true,
     depthWrite: false,
     toneMapped: false,
