@@ -25,6 +25,7 @@ import {
   today,
 } from './calendar.mjs'
 import { chooser } from './choose.mjs'
+import { waiting } from './waiting.mjs'
 import { shine } from './decals.mjs'
 import { streakNow, turnTo } from './driver.mjs'
 import { moment } from './drama.mjs'
@@ -648,9 +649,10 @@ export function menus(host, pack) {
         else delete seen.circuit
         if (c && !seeking && host.screen() === 'online') screens.online()
       })
+    openRooms()
     if (net.can('friends'))
       net.ask('friends', []).then(friends => {
-        if (friends.length && !$('.crew'))
+        if (friends.length && !$('#crew'))
           $('.lounge')?.insertAdjacentHTML('beforeend', page.crew(friends))
       })
   }
@@ -805,7 +807,11 @@ export function menus(host, pack) {
     const room = net.room(host.net()?.state)
     if (room) host.net().configure({ laps: Math.max(1, Math.min(9, room.laps + +by)) })
   }
-  acts.create = () =>
+  acts.create = () => {
+    if (net.can('rooms')) {
+      const { track, laps, skill, fill, ...room } = waits.opening(wish())
+      return void seek('host', { track, laps, skill, fill, equal: room.parts === 'equal', room })
+    }
     seek('host', {
       track: wish(),
       laps: list[wish()].laps,
@@ -813,6 +819,22 @@ export function menus(host, pack) {
       fill: true,
       equal: true,
     })
+  }
+  acts['join-room'] = code => void seek('code', { code })
+  /** Rooms that their hosts have put on the list. */
+  async function openRooms() {
+    if (!net.can('rooms')) return
+    const rows = await net.ask('rooms', [])
+    const node = $('.lounge')
+    if (!node || host.screen() !== 'online') return
+    for (const r of rows) if (r.circuit) choose.learn(r.circuit)
+    const html = rows.length ? page.openRooms(rows, choose.about) : ''
+    const old = $('#open-rooms')
+    if (old?.contains(document.activeElement)) return
+    old?.remove()
+    if (html) $('.friends-row').insertAdjacentHTML('afterend', html)
+  }
+  setInterval(() => host.screen() === 'online' && !document.hidden && openRooms(), 8000)
   acts.join = () => {
     const code = ($('#ticket')?.value ?? '').trim().toUpperCase()
     if (!/^[A-Z2-9]{5}$/.test(code)) return host.notice('A code has five letters or numbers.')
@@ -839,6 +861,7 @@ export function menus(host, pack) {
     if (choose.open?.room && room?.isHost && room.status === 'waiting') return
     choose.close()
     if (room?.circuit) choose.learn(room.circuit)
+    if (room && waits.show(room)) return
     if (host.screen() === 'lobby' && room && patch(room)) return
     const held =
       host.screen() === 'lobby' &&
@@ -934,6 +957,15 @@ export function menus(host, pack) {
     requestAnimationFrame(stand)
   }
 
+  const waits = waiting(host, pack, {
+    page,
+    net,
+    choose,
+    pictureOf: look => looks.get(look),
+    stand,
+    openCard: (tag, row) => openCard(tag, row),
+  })
+
   // ---- other players ----
   let card = null
   function drawCard() {
@@ -964,6 +996,13 @@ export function menus(host, pack) {
     if (card !== mine) return
     Object.assign(card, { who, busy: false, following: crew.some(f => f.tag === tag) })
     drawCard()
+  }
+  for (const name of ['kick', 'crown']) {
+    const act = acts[name]
+    acts[name] = id => {
+      closeCard()
+      act(id)
+    }
   }
   acts.rival = k => {
     const row = k === 'me' ? shown.me : shown.rows[+k]
@@ -1008,13 +1047,18 @@ export function menus(host, pack) {
       return screens.online()
     }
     if (event?.type === 'room' && host.screen() === 'award') choose.ballot()
+    if (event?.type === 'pings') waits.pings(event.pings)
     if (event?.type === 'react') {
       const race = host.race()
       const who =
-        race?.players?.[event.player] ?? net.room(host.net()?.state)?.players[event.player]
+        net.room(host.net()?.state)?.players.find(p => event.seat && p.id === event.seat) ??
+        race?.players?.[event.player] ??
+        net.room(host.net()?.state)?.players[event.player]
       const text = REACTIONS.find(r => r[0] === event.k)?.[1]
       if (!who || !text) return
-      const node = ui.querySelectorAll('.slot, .finish li')[event.player]
+      const node =
+        ui.querySelector(`[data-seat="${event.seat}"]`) ??
+        ui.querySelectorAll('.slot, .finish li')[event.player]
       const say = document.createElement('q')
       say.textContent = text
       node?.querySelector('q')?.remove()
@@ -1066,6 +1110,7 @@ export function menus(host, pack) {
         ? page.lap(race, race.plan.course)
         : page.race(race, {
             reactions: !!race.net && net.can('reactions'),
+            room: !!race.net && !!net.room()?.private,
             vote: !!race.net && net.can('choice') && !net.room()?.private && !race.watch,
             next: race.mode === 'bots' && !race.watch ? ahead() : null,
           })

@@ -198,6 +198,7 @@ export function asks({
         return { ...listed(p), online: !!at, circuit: at?.circuit ?? null }
       })
     },
+    rooms: () => hall.listed(),
     follow(c, m) {
       const player = need(c)
       const other = typeof m.tag === 'string' ? store.byTag(m.tag.toUpperCase()) : null

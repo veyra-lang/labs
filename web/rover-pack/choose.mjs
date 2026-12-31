@@ -14,6 +14,7 @@ export function chooser(host, pack, { page, net }) {
 
   // ---- circuits of players ----
   const known = new Map() // number -> { id, name, by, region }, from lists and rooms
+  const ready = new Map() // number -> the built circuit
   const tracks = new Map() // number -> a promise of the built circuit, for its shape
   const learn = c => {
     if (c?.id > 999)
@@ -26,12 +27,18 @@ export function chooser(host, pack, { page, net }) {
     return known.get(c?.id)
   }
   function track(id) {
-    if (list[id]) return Promise.resolve(host.circuit(id))
+    if (list[id]) {
+      ready.set(id, host.circuit(id))
+      return Promise.resolve(ready.get(id))
+    }
     if (!tracks.has(id))
       tracks.set(
         id,
         net.ask('circuit', null, id).then(got => {
-          if (got?.plan) return build(got.plan)
+          if (got?.plan) {
+            ready.set(id, build(got.plan))
+            return ready.get(id)
+          }
           tracks.delete(id)
           return null
         }),
@@ -137,6 +144,9 @@ export function chooser(host, pack, { page, net }) {
   acts.vote = track => void host.net()?.vote(+track)
 
   return {
+    track,
+    /** A circuit that is built already, or nothing. */
+    built: id => ready.get(id),
     show,
     ballot,
     outline,

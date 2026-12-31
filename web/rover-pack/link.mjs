@@ -27,7 +27,20 @@ import { clock1, clock2 } from './clock.mjs'
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const nothing = () => {}
 const FIRST = ['track', 'laps', 'skill', 'fill', 'equal'] // what the first server knows of a room
-const SETTINGS = [...FIRST, 'rule']
+const SETTINGS = [
+  ...FIRST,
+  'rule',
+  'parts',
+  'tire',
+  'turbo',
+  'coins',
+  'sky',
+  'seats',
+  'grid',
+  'late',
+  'listed',
+  'random',
+]
 
 export const idle = (status = 'online', message = '') => ({
   status,
@@ -424,15 +437,17 @@ export function link({
     const field = r.play
     const n = r.players.length
     r.last = now()
-    if (kind === 7) {
+    if (kind === 7 || kind === 9) {
       if (!r.ready) return
-      const mask = src.byte()
+      // 9 is for more than six rovers.
+      const mask = kind === 9 ? src.int() : src.byte()
+      const has = bit => Math.floor(mask / 2 ** bit) % 2 === 1
       for (let j = 0; j < n; j++) {
-        if (!(mask & (1 << j))) continue
+        if (!has(j)) continue
         const s = field.known[j]
         field.learn(j, ...takeSpan(src, s.end, s.last))
       }
-      if (mask & 64) verify(r, src.int(), undefined, src.word())
+      if (has(kind === 9 ? n : 6)) verify(r, src.int(), undefined, src.word())
       // A hidden page draws nothing. Keep the race close to the truth anyway.
       if (Math.min(...field.known.map(s => s.end)) - field.sure.tick > 2 * HZ) field.settle(600)
     } else if (kind === 8) {
@@ -838,7 +853,11 @@ export function link({
     watch: code => ask({ op: 'watch', code }),
     configure: settings => ask({ op: 'configure', settings: only(settings, SETTINGS) }),
     ready: (value = true) => ask({ op: 'ready', value }),
-    start: () => ask({ op: 'start' }),
+    /** false calls it off again, as long as the countdown of the room runs. */
+    start: (go = true) => ask({ op: 'start', ...(go ? {} : { value: false }) }),
+    /** The host of a room: send somebody away, or make somebody else the host. */
+    kick: seat => ask({ op: 'kick', seat }),
+    crown: seat => ask({ op: 'crown', seat }),
     rematch: () => ask({ op: 'rematch' }),
     /** For the next circuit of a public room: one of its options, or -1 for any. */
     vote: track => live && server.protocol === 2 && say({ op: 'vote', track }),

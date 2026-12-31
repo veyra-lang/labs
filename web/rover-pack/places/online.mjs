@@ -23,7 +23,7 @@ export const places = [
   [
     'the rule of a new room',
     'r.create({track:o,laps:a,skill:c,fill:l,equal:h})',
-    'r.create({track:o,laps:a,skill:c,fill:l,equal:h,rule:Ai.rule})',
+    'r.create({track:o,laps:a,skill:c,fill:l,equal:h,rule:Ai.rule,...Ai.room})',
   ],
 ]
 

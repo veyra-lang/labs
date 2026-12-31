@@ -173,6 +173,7 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
   let over = false
   let check = null
   const out = writer(256)
+  const body = writer(256)
   const nowTick = now => Math.floor(((now - start) * HZ) / 1000)
 
   function drive(limit) {
@@ -192,24 +193,39 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
   // Everything the others do not know yet, in one packet.
   function share() {
     let mask = 0
-    out
-      .clear()
-      .byte(7)
-      .byte(round & 255)
-      .byte(0)
+    // Six rovers fit into one byte. A larger field says who is in the packet at its head.
+    const wide = n > 6
+    if (wide) body.clear()
+    else
+      out
+        .clear()
+        .byte(7)
+        .byte(round & 255)
+        .byte(0)
+    const to = wide ? body : out
     for (const i of humans) {
       const s = lines[i]
       if (s.sent === s.line.end) continue
-      mask |= 1 << i
-      putSpan(out, s.line, s.sent, s.line.end)
+      mask += 2 ** i
+      putSpan(to, s.line, s.sent, s.line.end)
       s.sent = s.line.end
     }
     if (check) {
-      mask |= 64
-      out.int(check[0]).word(check[1])
+      mask += wide ? 2 ** n : 64
+      to.int(check[0]).word(check[1])
       check = null
     }
     if (!mask) return
+    if (wide)
+      return send(
+        out
+          .clear()
+          .byte(9)
+          .byte(round & 255)
+          .int(mask)
+          .bytes(body.done())
+          .done(),
+      )
     const data = out.done()
     data[2] = mask
     send(data)

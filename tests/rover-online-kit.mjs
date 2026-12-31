@@ -26,6 +26,7 @@ const FEATURES = {
   reactions: true,
   daily: true,
   choice: true,
+  rooms: true,
 }
 
 /** What a page may say to the server of version 1.0: exactly what its own page says. */
