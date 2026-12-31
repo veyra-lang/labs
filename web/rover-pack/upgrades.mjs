@@ -13,7 +13,11 @@
 // part saves, in thousandths of a second per lap: measure.mjs runs the same
 // races on the circuits of the game before and after, and writes gains.mjs.
 //
-//   price = gain x RATE[level], rounded to 5 credits
+//   price = gain x RATE[level] x SCALE, rounded to 5 credits
+//
+// SCALE is one number for the whole shop: it makes the sum of all lines BUDGET
+// credits. So the way through the garage stays as long as it is when circuits get
+// longer or the simulation changes, and only the prices between parts move.
 //
 // So parts of the same level cost the same for the same gain, and each level
 // asks for much more than the level before. Half of the gain in this
@@ -23,25 +27,33 @@
 // level about 85 in all. A new player starts with 60, so the first turbine comes
 // after one or two races, and then a part every second or third race for a while.
 // The first step of every line is there after some 10 races. A rover with every
-// line at its last step, one engine and three sets of tires costs about 16,000
-// credits, 190 races. Every rover is bought for on its own. What one rover has
+// line at its last step, one engine and three sets of tires costs about 17,000
+// credits, 200 races. Every rover is bought for on its own. What one rover has
 // costs half on the next, so the second needs half the way, and it races rivals
 // of its own strength from the first day.
-// The first turbine is the one exception. It saves the most time of all, but it
-// opens the turbo, so everybody can buy it after one or two races.
+// The first turbine is the one exception. It saves more than its price
+// says, but it opens the turbo, so everybody can buy it after one or two races.
 import { GAINS } from './gains.mjs'
 
+const BUDGET = 13000 // every step of every line
 const RATE = [1.2, 2.2, 3.8, 6, 9]
 const FIRST = 120
+const LEAST = 65 // more than a new player has: the first turbine is the first thing to buy
 // Tires and engines are measured where they are at home, against the set that
-// every rover starts with. The right tires save whole seconds.
-const TIRE_RATE = 0.06
-const ENGINE_RATE = 1.2
-const price = (gain, rate) => Math.max(30, Math.round((gain * rate) / 5) * 5)
+// every rover starts with. The right tires save whole seconds, an engine two or three
+// on the circuits that suit it and much less elsewhere.
+const TIRE_RATE = 0.08
+const ENGINE_RATE = 0.45
 /** The gains of a line for its prices: half its own, half the mean of the line. */
 const even = list => {
   const mean = list.reduce((a, b) => a + b, 0) / Math.max(1, list.length)
   return list.map(g => (g + mean) / 2)
+}
+/** The gains of the steps of a line, as its prices use them. */
+const fairly = id => {
+  const steps = GAINS.steps[id]
+  // The first turbine opens a whole new thing; the others are compared with each other.
+  return id === 'turbine' ? [0, ...even(steps.slice(1))] : even(steps)
 }
 
 export const ROADS = ['Asphalt', 'Brick', 'Timber', 'Sand', 'Mud', 'Snow', 'Ice', 'Wet', 'Stone']
@@ -638,12 +650,16 @@ export const LINES = [
     ],
   },
 ]
+const SCALE =
+  (BUDGET - FIRST) /
+  LINES.flatMap(l => fairly(l.id).map((g, k) => g * RATE[k])).reduce((a, b) => a + b, 0)
+const price = (gain, rate) => Math.max(LEAST, Math.round((gain * rate * SCALE) / 5) * 5)
 for (const t of TIRES) {
   t.gain = GAINS.homes[t.id] ?? 0
   t.price = t.gain ? price(t.gain, TIRE_RATE) : 0
 }
 for (const e of ENGINES) {
-  const fair = even(GAINS.steps[e.id])
+  const fair = fairly(e.id)
   e.steps.forEach((step, k) => {
     step.level = k
     step.gain = (k ? GAINS.steps[e.id][k - 1] : GAINS.homes[e.id]) ?? 0
@@ -653,8 +669,7 @@ for (const e of ENGINES) {
 }
 for (const l of LINES) {
   const steps = GAINS.steps[l.id]
-  // The first turbine opens a whole new thing; the others are compared with each other.
-  const fair = l.id === 'turbine' ? [0, ...even(steps.slice(1))] : even(steps)
+  const fair = fairly(l.id)
   l.steps.forEach((step, k) => {
     step.level = k + 1
     step.gain = steps[k]
