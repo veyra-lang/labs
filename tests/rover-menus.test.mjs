@@ -201,11 +201,11 @@ test('a rover for a day has nothing of the own one but its colours', () => {
   assert.deepEqual(
     LOANERS.map(l => code(l.build)),
     [
-      'road.electric.0100000000',
-      'slick.petrol.1200101000',
-      'mud.diesel.1200010000',
-      'spikes.electric.2210000000',
-      'winter.v8.0200010000',
+      'road.electric.01000000000000',
+      'slick.petrol.12001010000000',
+      'mud.diesel.12000100000000',
+      'spikes.electric.22100000000000',
+      'winter.v8.02000100000000',
     ],
   )
   assert.equal(own.build.turbine, 5)

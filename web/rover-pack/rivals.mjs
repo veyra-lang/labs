@@ -12,13 +12,17 @@ const MINDS = [
   { engine: 'electric', frame: 3, wing: 3, springs: 2, stage: 1, turbine: 1 },
   { engine: 'electric', kit: 3, springs: 2, stage: 2, turbine: 2, tank: 1 },
 ]
+// Lines that make a rover faster. The others are for the eye: they do not count for how
+// strong a rover is, and bots get them from their own dice, so that the field drives as before.
+const SHOW = LINES.filter(l => l.steps[0].cost)
+const SPEED = LINES.filter(l => !l.steps[0].cost)
 const MOST = Object.fromEntries([['stage', 3], ...LINES.map(l => [l.id, l.steps.length])])
 
 /** How many steps a build has. The turbine counts double: it does the most. */
 export function steps(build) {
   const b = tidy(build)
   let n = b.stage + (b.engine === 'electric' ? 0 : 1) + b.turbine
-  for (const l of LINES) n += b[l.id]
+  for (const l of SPEED) n += b[l.id]
   return n
 }
 
@@ -68,7 +72,7 @@ export function rivals(count, skill = 1, seed = 1, mine = plain(), track = null,
     }
     const wishes = Object.keys(mind).filter(key => key !== 'engine')
     for (let guard = 0; left > 0 && guard < 90; guard++) {
-      const open = [...wishes, ...LINES.map(l => l.id)].filter(key => b[key] < MOST[key])
+      const open = [...wishes, ...SPEED.map(l => l.id)].filter(key => b[key] < MOST[key])
       if (!open.length) break
       const sum = open.reduce((a, key) => a + (mind[key] ?? 0.4) / (1 + b[key]), 0)
       let at = roll() * sum
@@ -78,6 +82,13 @@ export function rivals(count, skill = 1, seed = 1, mine = plain(), track = null,
     }
     // Good drivers look at the road before they choose their tires.
     b.tire = roll() < 0.35 + 0.3 * skill ? good[0] : roll() < 0.5 ? good[1] : 'road'
+    // A rich bot looks like one: noses, shells, lamps.
+    const luck = dice(Math.imul(seed | 0, 69621) + 31 * i + 5)
+    for (const l of SHOW)
+      b[l.id] = Math.max(
+        0,
+        Math.min(4, Math.round((budget / 30) * 4 * (0.4 + luck()) - 0.6 * luck())),
+      )
     return tidy(b)
   })
 }

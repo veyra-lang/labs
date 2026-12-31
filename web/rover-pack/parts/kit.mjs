@@ -5,6 +5,8 @@ import { turbines } from './turbo.mjs'
 import { engines } from './engines.mjs'
 import { intakes, tanks } from './air3d.mjs'
 import { bodykit, frames, wings } from './bodywork.mjs'
+import { lamps, noses } from './front.mjs'
+import { scope } from './scope.mjs'
 import { leg } from './legs.mjs'
 import { wheel } from './tires.mjs'
 import { LIME } from './metal.mjs'
@@ -31,8 +33,11 @@ export function models(build, detail, mounts = COURIER, accent = null) {
   wings(body, lid, deck, build, paint)
   bodykit(body, build, paint)
   frames(body, lid, deck, build)
+  noses(body, build, paint)
+  lamps(body, build)
+  scope(body, lid, build, paint)
   cradle(body, build)
-  pierce(lid, ['carbon-lid', 'rails'])
+  pierce(lid, ['ribs', 'rails'])
   lips(lid)
   const loose = play(deck, p, body.plan.holes)
   absorb(body, deck)
@@ -383,6 +388,7 @@ export function kit3d(
     else lost.delete(name)
     paint(name, on)
   }
+  kit.at = () => mounts
   kit.gone = name => lost.has(name)
   kit.mend = () => {
     for (const name of [...lost]) kit.hide(name, false)

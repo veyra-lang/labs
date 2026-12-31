@@ -6,7 +6,8 @@ import { calmer, ground, lamps, near, skin } from './light/shade.mjs'
 import { cone } from './light/cone.mjs'
 import { evening, wordsOf } from './light/day.mjs'
 import { glow } from './light/glow.mjs'
-import { heads } from './light/heads.mjs'
+import { barFor, heads } from './light/heads.mjs'
+import { spec } from './upgrades.mjs'
 import { hours } from './light/hours.mjs'
 import { tails } from './light/tails.mjs'
 import { pool, widen } from './light/pool.mjs'
@@ -133,7 +134,8 @@ export function light(host, pack) {
   // The turbo opens the view by up to 12 degrees after the mirror is drawn (pack.paint).
   pack.widen = (matrix, camera) => widen(matrix, camera.fov, 2 + 12 * (pack.push ?? 0))
   /** Light bars on a roof (area parts): 0 = none, 1 = the longest beam. */
-  api.bar = () => 0
+  api.bar = i => barsOf[i] ?? 0
+  const barsOf = []
   const LAMP = [0.104, 0.406, -0.42]
   const lampsOf = []
   api.lampOf = i => lampsOf[i] ?? LAMP
@@ -152,7 +154,12 @@ export function light(host, pack) {
       const power = level * (0.35 + 0.65 * (day?.dark ?? 1))
       beam.update(cars, me, host.stage().camera.position, power, dt, api.lampOf, api.bar, left)
       beam.uniforms.headGlow.value = level
-      if (cars[me]) mist?.update(cars[me], weak() ? 0 : (day?.mist ?? 0), cam === 0 || cam === 1)
+      if (cars[me])
+        mist?.update(
+          cars[me],
+          weak() ? 0 : (day?.mist ?? 0) * (1 - 0.4 * api.bar(me)),
+          cam === 0 || cam === 1,
+        )
     }
     if (api.count !== cars.length) {
       api.count = cars.length
@@ -160,6 +167,7 @@ export function light(host, pack) {
       standing.shapesOf(cars.map((_, i) => shapeOf(players[i]?.loadout)))
       for (let i = 0; i < cars.length; i++) {
         const { lamps = LAMP, up = 0 } = pack.types?.mounts?.(players[i]?.loadout ?? {}) ?? {}
+        barsOf[i] = barFor(spec(players[i]?.loadout?.build).reach)
         lampsOf[i] = up ? lamps.map((v, k) => (k === 1 ? v + up : v)) : lamps
       }
     }

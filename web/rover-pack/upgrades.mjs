@@ -27,8 +27,8 @@
 // level about 85 in all. A new player starts with 60, so the first turbine comes
 // after one or two races, and then a part every second or third race for a while.
 // The first step of every line is there after some 10 races. A rover with every
-// line at its last step, one engine and three sets of tires costs about 17,000
-// credits, 200 races. Every rover is bought for on its own. What one rover has
+// line at its last step, one engine and three sets of tires costs about 20,000
+// credits, 235 races. Every rover is bought for on its own. What one rover has
 // costs half on the next, so the second needs half the way, and it races rivals
 // of its own strength from the first day.
 // The first turbine is the one exception. It saves more than its price
@@ -656,15 +656,15 @@ export const LINES = [
         fx: { mass: -3 },
       },
       {
-        name: 'Carbon panels',
-        text: 'The lid and the sides in carbon.',
-        look: 'A carbon lid and carbon side panels with yellow edges.',
+        name: 'Truss frame',
+        text: 'Thin rods in place of solid walls.',
+        look: 'Ribs along both edges of the lid and an open truss on each side.',
         fx: { mass: -4.7 },
       },
       {
         name: 'Tube cage',
         text: 'Tubes carry the load, so everything else can be thin.',
-        look: 'A cage of thin tubes over the lid and what stands on it, carbon panels.',
+        look: 'A cage of thin tubes over the lid and what stands on it, ribs and trusses.',
         fx: { mass: -6.5 },
       },
     ],
@@ -703,10 +703,169 @@ export const LINES = [
       },
     ],
   },
+  // ---- lines with a price by hand ----
+  // What these give is not seconds per lap on an empty circuit: light, sight, looks and
+  // a little armour. So each step has its `cost` here, outside of BUDGET and SCALE, and
+  // the prices of all other lines stay as they are. New lines go to the end: see `code`.
+  {
+    id: 'nose',
+    group: 'body',
+    name: 'Nose',
+    text: 'Cuts the air, cools the motor and takes the first hit.',
+    at: 'the front of the body, below the lamps',
+    show: ['air', 'range'],
+    steps: [
+      {
+        name: 'Slotted nose',
+        text: 'A new face in satin black.',
+        look: 'A satin nose with one wide slot and a thin bright line.',
+        cost: 70,
+        fx: { air: -0.2, range: 1.03, plate: 0.1, mass: 0.1 },
+      },
+      {
+        name: 'Alloy nose',
+        text: 'Bare aluminium, riveted.',
+        look: 'Brushed aluminium with two slots and rows of rivets.',
+        cost: 110,
+        fx: { air: -0.35, range: 1.06, plate: 0.3, mass: 0.2 },
+      },
+      {
+        name: 'Carbon nose',
+        text: 'A lip below, and air for the brakes.',
+        look: 'Carbon with a round duct on each side and a lip under it.',
+        cost: 180,
+        fx: { air: -0.6, range: 1.1, plate: 0.25, mass: 0.3 },
+      },
+      {
+        name: 'Race nose',
+        text: 'A wedge with an open mouth.',
+        look: 'A carbon wedge with mesh in its mouth, stripes and small wings at the corners.',
+        cost: 280,
+        fx: { air: -0.9, range: 1.16, plate: 0.35, mass: 0.45 },
+      },
+    ],
+  },
+  {
+    id: 'shell',
+    group: 'body',
+    name: 'Body shell',
+    text: 'What the body is made of. Your paint and stickers stay on it.',
+    at: 'the skin of the body and the lid',
+    show: ['mass', 'armour'],
+    steps: [
+      {
+        name: 'Gloss composite',
+        text: 'Smooth, deep and shiny.',
+        look: 'Paint like glass, with fine panel lines.',
+        cost: 90,
+        fx: { mass: -0.3, plate: 0.05 },
+      },
+      {
+        name: 'Aluminium shell',
+        text: 'Metal under the paint.',
+        look: 'Brushed metal shines through the paint. A bare edge with rivets.',
+        cost: 150,
+        fx: { mass: -0.6, plate: 0.25 },
+      },
+      {
+        name: 'Carbon shell',
+        text: 'Light and stiff.',
+        look: 'Woven carbon under the lacquer, bare carbon along the edges.',
+        cost: 240,
+        fx: { mass: -1.3, plate: 0.15 },
+      },
+      {
+        name: 'Titanium shell',
+        text: 'As light as carbon, and walls hurt less.',
+        look: 'Panels of satin titanium with edges that heat has turned gold and blue.',
+        cost: 370,
+        fx: { mass: -1.4, plate: 0.5 },
+      },
+    ],
+  },
+  {
+    id: 'lights',
+    group: 'body',
+    name: 'Lights',
+    text: 'See further at night, in fog and in rain. By day they only look good.',
+    at: 'the nose and a rack above it',
+    show: ['light'],
+    steps: [
+      {
+        name: 'Light bars',
+        text: 'Two bright bars under the lamps.',
+        look: 'A row of small lamps on each side of the nose.',
+        cost: 80,
+        fx: { reach: 16, mass: 0.1 },
+      },
+      {
+        name: 'Rally spots',
+        text: 'Four big lamps on a rack.',
+        look: 'Four round lamps on a tube above the nose, and the light bars.',
+        cost: 140,
+        fx: { reach: 21, mass: 0.4 },
+      },
+      {
+        name: 'Roof bar',
+        text: 'A wall of light.',
+        look: 'One long bar under the four lamps.',
+        cost: 220,
+        fx: { reach: 28, mass: 0.6 },
+      },
+      {
+        name: 'Laser lights',
+        text: 'Cold light, almost to the next corner.',
+        look: 'Square lamps with a blue cross, and a double bar of cold light.',
+        cost: 340,
+        fx: { reach: 37, mass: 0.7 },
+      },
+    ],
+  },
+  {
+    id: 'lidar',
+    group: 'body',
+    name: 'Lidar',
+    text: 'Sees what you cannot, and tells you. It never steers.',
+    at: 'the top of the rover',
+    show: ['sight'],
+    steps: [
+      {
+        name: 'Fast lidar',
+        text: 'Marks a rover right beside you.',
+        look: 'A wider drum with a bright ring.',
+        cost: 90,
+        fx: { sight: 12, air: -0.1, mass: 0.1 },
+      },
+      {
+        name: 'Double lidar',
+        text: 'Warns of a rover that comes fast from behind.',
+        look: 'Two drums, one on top of the other.',
+        cost: 160,
+        fx: { sight: 20, air: -0.15, mass: 0.15 },
+      },
+      {
+        name: 'Dome',
+        text: 'Tells how sharp the next corner is.',
+        look: 'A glass dome with a sensor on each side.',
+        cost: 260,
+        fx: { sight: 30, air: -0.2, mass: 0.2 },
+      },
+      {
+        name: 'Mast head',
+        text: 'Shows where to brake.',
+        look: 'A wide head on a mast of carbon, high above everything.',
+        cost: 400,
+        fx: { sight: 45, air: -0.25, mass: 0.3 },
+      },
+    ],
+  },
 ]
+const byHand = l => l.steps[0].cost > 0
 const SCALE =
   (BUDGET - FIRST) /
-  LINES.flatMap(l => fairly(l.id).map((g, k) => g * RATE[k])).reduce((a, b) => a + b, 0)
+  LINES.filter(l => !byHand(l))
+    .flatMap(l => fairly(l.id).map((g, k) => g * RATE[k]))
+    .reduce((a, b) => a + b, 0)
 const price = (gain, rate) => Math.max(LEAST, Math.round((gain * rate * SCALE) / 5) * 5)
 for (const t of TIRES) {
   t.gain = GAINS.homes[t.id] ?? 0
@@ -722,6 +881,10 @@ for (const e of ENGINES) {
   })
 }
 for (const l of LINES) {
+  if (byHand(l)) {
+    l.steps.forEach((step, k) => Object.assign(step, { level: k + 1, gain: 0, price: step.cost }))
+    continue
+  }
   const steps = GAINS.steps[l.id]
   const fair = fairly(l.id)
   l.steps.forEach((step, k) => {
@@ -800,6 +963,8 @@ export function spec(build, kind) {
     plate: 0,
     tread: t.tread ?? t.old,
     press: 0,
+    reach: 12, // metres of light at night
+    sight: 0, // metres around the rover that a lidar watches
     curve: e.curve,
     engine: e.id,
     grip: t.grip,
@@ -812,7 +977,7 @@ export function spec(build, kind) {
       if (key === 'mass' || key === 'plate' || key === 'wing' || key === 'press') at[key] += v
       else if (key === 'air') at.wing += v
       else if (key === 'torque' || key === 'free' || key === 'range') at[key] *= v
-      else if (key === 'springs') at.springs = v
+      else if (key === 'springs' || key === 'reach' || key === 'sight') at[key] = v
       else if (key === 'rough') rough *= v
       else if (key === 'loose') loose *= v
       else if (key === 'lean') lean = v

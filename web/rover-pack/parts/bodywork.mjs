@@ -761,64 +761,51 @@ export function frames(body, lid, top, build) {
       ),
     )
   if (n >= 3)
-    f.part('carbon-lid', { ...own, title: 'Carbon lid', mass: 0.6, breaks: 7 }, () =>
+    f.part('ribs', { ...own, title: 'Ribs', mass: 0.6, breaks: 7 }, () =>
       f.bent(() => {
-        // A frame of carbon; the middle stays free for a picture.
-        const y = l.y + 0.0012
-        const inner = l.w * 0.6
-        const cells = 6
+        // A ladder along both edges; the middle stays free for a picture.
+        const y = l.y + 0.0022
+        const [x0, x1] = [l.w * 0.66, l.w - 0.02]
+        const cells = 8
+        const each = long / cells
         f.both(s => {
           for (let k = 0; k < cells; k++) {
-            const [a, b] = [z0 + (long * k) / cells, z0 + (long * (k + 1)) / cells]
-            const [x0, x1] = [s * inner, s * (l.w - 0.018)]
-            const q = [
-              [x0, y, a],
-              [x0, y, b],
-              [x1, y, b],
-              [x1, y, a],
-            ]
-            f.face(s > 0 ? q : [...q].reverse(), CARBON)
-            f.box(x0, y, (a + b) / 2, 0.0035, 0.002, long / cells + 0.0005, YELLOW)
+            const z = z0 + each * (k + 0.5)
+            for (const x of [x0, x1]) f.box(s * x, y, z, 0.006, 0.006, each + 0.0005, ALLOY)
+            const turn = Math.atan2((k % 2 ? -1 : 1) * s * (x1 - x0), each)
+            f.at((s * (x0 + x1)) / 2, y - 0.0006, z, 0, turn, 0, () =>
+              f.box(0, 0, 0, 0.0048, 0.0044, Math.hypot(x1 - x0, each), STEEL),
+            )
           }
         })
-        for (const [a, b] of [
-          [z0, z0 + 0.05],
-          [z1 - 0.055, z1],
-        ]) {
-          f.face(
-            [
-              [-inner, y, a],
-              [-inner, y, b],
-              [inner, y, b],
-              [inner, y, a],
-            ],
-            CARBON,
-          )
-          f.box(0, y, a === z0 ? b : a, inner * 2, 0.002, 0.0035, YELLOW)
-        }
+        for (const z of [z0 + 0.003, z1 - 0.003]) f.box(0, y, z, x0 * 2, 0.006, 0.006, ALLOY)
       }),
     )
-  if (n >= 3)
+  if (n >= 3 && body.detail)
     body.both(s =>
       body.part(
-        s < 0 ? 'panel-left' : 'panel-right',
-        { ...own, where: s < 0 ? 'left' : 'right', title: 'Carbon panel', mass: 0.5, breaks: 6 },
+        s < 0 ? 'truss-left' : 'truss-right',
+        { ...own, where: s < 0 ? 'left' : 'right', title: 'Truss', mass: 0.5, breaks: 6 },
         () => {
-          // A dagger of carbon under the number.
+          // A truss of thin rods under the number.
           const p = body.places
-          const x = s * (p.hull.w + 0.0015)
+          const x = s * (p.hull.w + 0.0035)
           const lift = how.arches ? 0.03 : 0
           const [y0, y1] = [p.arch.y + 0.008 + lift, p.number.y0 + 0.03 + lift]
           const a = p.hull.z0 + (p.hull.z1 - p.hull.z0) * 0.32
           const b = p.hull.z1 - (how.pods ? 0.19 : how.armour ? 0.09 : 0.03)
-          const q = [
-            [x, y0, a],
-            [x, y1, a + 0.04],
-            [x, y1, b],
-            [x, y0, b],
-          ]
-          body.face(s > 0 ? [...q].reverse() : q, CARBON)
-          body.box(x, y1, (a + b) / 2 + 0.02, 0.002, 0.0032, b - a - 0.04, YELLOW)
+          const rod = (from, to, r = 0.0032) =>
+            body.rod([x, ...from], [x, ...to], r, r > 0.003 ? ALLOY : STEEL, 6)
+          rod([y0, a], [y0, b])
+          rod([y1, a + 0.04], [y1, b])
+          rod([y0, a], [y1, a + 0.04])
+          rod([y0, b], [y1, b])
+          const many = Math.max(2, Math.round((b - a - 0.04) / (body.detail > 1 ? 0.06 : 0.1)))
+          const at = k => a + 0.04 + ((b - a - 0.04) * k) / many
+          for (let k = 0; k < many; k++) {
+            rod([y1, at(k)], [y0, (at(k) + at(k + 1)) / 2], 0.0026)
+            rod([y0, (at(k) + at(k + 1)) / 2], [y1, at(k + 1)], 0.0026)
+          }
         },
       ),
     )
