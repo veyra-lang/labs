@@ -48,11 +48,11 @@ export const FLIERS = [
   {
     name: 'bumper',
     type: 'box',
-    half: [0.204, 0.078, 0.014],
+    half: [0.166, 0.039, 0.014],
     mass: 0.8,
     of: 'plastic',
     hop: 0.35,
-    at: [0, 0.244, 0.385],
+    at: [0, 0.2215, 0.385],
   },
 ]
 // Parts from the garage. `take` finds their models by name, see parts/kit.mjs.
@@ -730,7 +730,7 @@ export function dents(
         Math.max(b.max[0] - b.min[0], b.max[2] - b.min[2]) < 0.5
     } else if (name === 'bumper') {
       if (places.id !== 'courier') return null
-      inside = b => b.min[2] > 0.366 && b.min[1] > 0.155 && b.max[1] < 0.335
+      inside = b => b.min[2] > 0.366 && b.min[1] > 0.155 && b.max[1] < 0.268
     } else return null
     const index = g.index.array
     const faces = islands(g)

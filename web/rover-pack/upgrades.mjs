@@ -34,6 +34,7 @@
 // The first turbine is the one exception. It saves more than its price
 // says, but it opens the turbo, so everybody can buy it after one or two races.
 import { GAINS } from './gains.mjs'
+import { natureOf } from './kinds.mjs'
 
 const BUDGET = 13000 // every step of every line
 const RATE = [1.2, 2.2, 3.8, 6, 9]
@@ -65,6 +66,8 @@ const DRAG = [0.022, 0.033, 0.039, 0.159, 0.192, 0.118, 0.016, 0.045, 0.066]
 
 // Roads with bumps, where the springs count: brick, timber, sand, mud, stone.
 const BUMPY = new Set([1, 2, 3, 4, 8])
+// What a kind of rover calls each road, see natureOf in kinds.mjs.
+const GROUND = ['firm', 'rough', 'rough', 'loose', 'loose', 'loose', 'ice', 'firm', 'rough']
 
 // grip: one number per road. sink: how much of the drag of sand, mud and snow
 // a tire keeps. old: the part of the original game with the same or the
@@ -107,7 +110,7 @@ export const TIRES = [
     id: 'studs',
     name: 'Studs',
     old: 2,
-    text: 'Short metal studs for snow with ice in it.',
+    text: 'Rows of short studs for hard snow with ice in it.',
     look: 'Medium blocks with rows of short bright metal studs.',
     grip: [0.87, 0.83, 0.77, 0.51, 0.58, 0.96, 0.78, 0.64, 0.81],
     sink: 0.85,
@@ -153,8 +156,8 @@ export const TIRES = [
     id: 'winter',
     name: 'Winter',
     old: 2,
-    text: 'Thousands of fine cuts hold snow, slush and a wet road.',
-    look: 'Small blocks full of fine cuts, a white snowflake ring.',
+    text: 'Steel pins in soft, finely cut blocks: for snow, slush and a wet road.',
+    look: 'Small blocks full of fine cuts, steel pins stand out of them.',
     grip: [0.95, 0.91, 0.84, 0.5, 0.55, 0.9, 0.58, 0.84, 0.86],
     sink: 0.88,
     roll: 0.007,
@@ -366,7 +369,7 @@ export const GROUPS = [
   { id: 'turbo', name: 'Turbo' },
   { id: 'engine', name: 'Engine' },
   { id: 'body', name: 'Body' },
-  { id: 'tires', name: 'Tires' },
+  { id: 'tires', name: 'Wheels' },
 ]
 export const LINES = [
   {
@@ -515,7 +518,7 @@ export const LINES = [
   },
   {
     id: 'springs',
-    group: 'body',
+    group: 'tires',
     name: 'Suspension',
     text: 'All six wheels stay down on planks, stone, sand and mud.',
     at: 'the legs, between body and wheels',
@@ -649,6 +652,40 @@ export const LINES = [
       },
     ],
   },
+  {
+    id: 'wheels',
+    group: 'tires',
+    name: 'Wheels',
+    text: 'Bigger wheels roll over what small ones fall into. They lift the rover, too.',
+    at: 'the wheels, and the body rises with them',
+    show: ['wheel', 'clear', 'loose'],
+    steps: [
+      {
+        name: 'Steel wheels',
+        text: 'A size up, on painted steel.',
+        look: 'Painted steel wheels with slots, a little bigger.',
+        fx: { rough: 1.012, loose: 1.02, free: 1.004, mass: 0.4 },
+      },
+      {
+        name: 'Alloy wheels',
+        text: 'Wide, light and polished.',
+        look: 'Machined spokes and a bright lip, wider tires.',
+        fx: { rough: 1.025, loose: 1.045, free: 1.009, mass: 1 },
+      },
+      {
+        name: 'Forged wheels',
+        text: 'Deep dish, bead locks, big brakes.',
+        look: 'A deep dish with a ring of bolts and a brake disc behind the spokes.',
+        fx: { rough: 1.04, loose: 1.075, free: 1.016, mass: 2 },
+      },
+      {
+        name: 'Monster wheels',
+        text: 'Taller than some of your rivals. Drives over the rest.',
+        look: 'Huge wheels with thick spokes and portal hubs. The body stands high above them.',
+        fx: { rough: 1.06, loose: 1.11, free: 1.024, mass: 3.4 },
+      },
+    ],
+  },
 ]
 const SCALE =
   (BUDGET - FIRST) /
@@ -725,11 +762,12 @@ export function decode(text) {
 }
 
 /** The numbers of the simulation for a build. */
-export function spec(build) {
+export function spec(build, kind) {
   const b = tidy(build)
   const t = tire(b.tire)
   const e = engine(b.engine)
   let rough = 1
+  let loose = 1
   let lean = 1
   const at = {
     mass: STOCK.mass + t.mass,
@@ -756,21 +794,36 @@ export function spec(build) {
       else if (key === 'air') at.wing += v
       else if (key === 'torque' || key === 'free' || key === 'range') at[key] *= v
       else if (key === 'springs') at.springs = v
-      else if (key === 'rough') rough = v
+      else if (key === 'rough') rough *= v
+      else if (key === 'loose') loose *= v
       else if (key === 'lean') lean = v
       else at.turbo[key] = v
   at.turbo.thirst *= lean
-  at.grip = at.grip.map((g, k) => g * e.hold[k] * (BUMPY.has(k) ? rough : 1))
+  at.grip = at.grip.map(
+    (g, k) => g * e.hold[k] * (BUMPY.has(k) ? rough : 1) * (GROUND[k] === 'loose' ? loose : 1),
+  )
+  if (kind) {
+    const n = natureOf(kind)
+    at.torque *= n.torque
+    at.free *= n.free
+    at.drag = Math.max(0, at.drag + n.roll)
+    at.plate += n.plate
+    at.grip = at.grip.map((g, k) => g * n[GROUND[k]])
+    at.road = at.road.map((d, k) => (GROUND[k] === 'loose' ? d * n.sink : d))
+  }
   return at
 }
 
 const KIT = ['mass', 'torque', 'free', 'range', 'springs', 'bias', 'drag', 'wing', 'plate', 'tread']
-/** Write the builds of a grid into a race. A rover without one stays as it is. */
-export function outfit(race, builds) {
+/**
+ * Write the builds of a grid into a race, each on its kind of rover. A rover
+ * without a build stays as it is.
+ */
+export function outfit(race, builds, kinds = []) {
   const { kit, rubber } = race.data
   return builds.map((build, i) => {
     if (!build || i >= race.cars.length) return null
-    const s = spec(build)
+    const s = spec(build, kinds[i])
     if (kit.mass) for (const key of KIT) kit[key][i] = s[key]
     if (rubber)
       for (let k = 0; k < 9; k++) {

@@ -39,6 +39,7 @@ LAYERS.push((race, track, { players }) => ({
   specs: outfit(
     race,
     players.map(p => p?.build ?? null),
+    players.map(kindOf),
   ),
 }))
 const good = once(author)
@@ -73,6 +74,7 @@ export function harm(track, players, sound, rule) {
     worn: players.map(p => p?.damage ?? null),
     sound,
     parts: players.map(p => sparesOf(p?.build)),
+    up: players.map(p => mounts(p).up ?? 0),
     bare: players.map(p => fitOf(mounts(p)).flatMap((at, k) => (at ? [] : [FLIERS[k].name]))),
   }
 }

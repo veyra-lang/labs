@@ -135,7 +135,17 @@ function wave(a, out) {
  * bare    per rover: names of PIECES that this kind of rover does not have
  */
 export function wreck(race, track, options = {}) {
-  const { props = [], damage = false, worn = [], sound = false, parts = [], bare = [] } = options
+  const {
+    props = [],
+    damage = false,
+    worn = [],
+    sound = false,
+    parts = [],
+    bare = [],
+    up: lifts = [],
+  } = options
+  /** How high the body of rover i stands above that of a new one. */
+  const raised = i => lifts[i] ?? 0
   const { body, wheel } = race.data
   const n = race.cars.length
   const per = race.per ?? 6
@@ -295,7 +305,7 @@ export function wreck(race, track, options = {}) {
         if (body.bump[i] < bump) body.bump[i] = bump
       }
       if (damage && v * p.loss > 0.22) {
-        const high = Math.min(0.42, p.h * 0.6)
+        const high = Math.max(0.2, Math.min(0.42, p.h * 0.6) - raised(i))
         const nz = mz < -0.2 ? 1 : mz > 0.2 ? -1 : 0
         const nx = nz ? 0 : mx < 0 ? 1 : -1
         mark(i, nz ? mx : -nx * 0.27, high, nz ? -nz * 0.39 : mz, nx, 0, nz, 6 + v * p.loss * 16, 1)
@@ -480,8 +490,9 @@ export function wreck(race, track, options = {}) {
         const p = c.power ?? c.speed
         // A wall touches the box of the simulation at its foot. The skin of the hull
         // begins higher, and a hard hit reaches further up.
-        const flat = c.ny < 0.4 && c.ny > -0.4 && c.y < 0.24 + p * 0.012
-        const y = flat ? 0.24 + p * 0.012 : c.y
+        const at = c.y - raised(c.rover)
+        const flat = c.ny < 0.4 && c.ny > -0.4 && at < 0.24 + p * 0.012
+        const y = flat ? 0.24 + p * 0.012 : at
         if (p > 0.9) blow(c.rover, tick, c.x, y, c.z, c.nx, c.ny, c.nz, p, c.with)
         if (c.slide > 1.4 && tick % 6 === c.rover % 6 && !(c.ny > 0.6 && c.y < 0.12))
           mark(c.rover, c.x, y, c.z, c.nx, c.ny, c.nz, 2 + c.slide * 0.7, 1)

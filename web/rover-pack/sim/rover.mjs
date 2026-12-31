@@ -76,6 +76,7 @@ export const CHASSIS = {
   body: { wide: 0.273, long: 0.391, low: 0.045, high: 0.61, waist: 0.235 },
   agile: 1,
   travel: 1,
+  air: 1,
 }
 
 /** A kind from anywhere, with every number inside its limits. */
@@ -107,6 +108,7 @@ export function chassis(c = {}) {
     body,
     agile: num(c?.agile, 0.7, 1.4, 1),
     travel: num(c?.travel, 0.5, 2, 1),
+    air: num(c?.air, 0.5, 1.6, 1),
   }
 }
 
@@ -225,6 +227,7 @@ function equip(data, players, seed) {
     shape.heavy[i] = frame.heavy
     shape.agile[i] = frame.agile
     shape.travel[i] = frame.travel
+    shape.air[i] = frame.air
     for (const k in frame.body) shape[k][i] = frame.body[k]
     shape.spanX[i] = Math.max(...frame.wheels.map(w => Math.abs(w[0])))
     shape.spanZ[i] = Math.max(...frame.wheels.map(w => Math.abs(w[1])))

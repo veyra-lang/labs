@@ -69,7 +69,7 @@ const wheel = (x, r, w = 0.037) => ({ x, y: r + 0.002, r, w })
 const BODIES = {
   courier: {
     hull: { w: 0.235, y0: 0.186, y1: 0.548, z0: -0.393, z1: 0.39 },
-    rear: { z: 0.389, y0: 0.18, y1: 0.49, w: 0.2 },
+    rear: { z: 0.396, y0: 0.18, y1: 0.485, w: 0.2 },
     nose: { z: -0.393, y0: 0.18, y1: 0.29, w: 0.2 },
     lid: { z0: -0.152, z1: 0.389, y: 0.609, w: 0.2 },
     floor: 0.111,
@@ -78,7 +78,7 @@ const BODIES = {
     arch: { x: 0.237, y: 0.255, half: 0.086 },
     leg: { y: 0.238 },
     mast: { y: 0.611, z: -0.248, r: 0.086 },
-    brake: { y0: 0.534, y1: 0.564, w: 0.176 },
+    brake: { y0: 0.488, y1: 0.556, w: 0.144 },
     number: { z0: -0.12, z1: 0.31, y0: 0.27, y1: 0.5 },
     pennant: [-0.25, 0.51, -0.076],
     lamps: [0.104, 0.406, -0.4, 0.05],
@@ -230,36 +230,110 @@ const BODIES = {
 }
 
 // How a kind drives. mass in kg without parts, heavy = height of the centre of
-// mass, agile = factor on the turning speed, travel = factor on the springs.
+// mass, agile = factor on the turning speed, travel = factor on the springs,
+// air = factor on the drag of the air: how big the nose is and how round.
 const DRIVE = {
-  courier: { mass: 27.1, heavy: 0.205, agile: 1, travel: 1 },
-  rookie: { mass: 26.3, heavy: 0.185, agile: 1, travel: 0.95 },
-  loaf: { mass: 26.5, heavy: 0.2, agile: 1, travel: 1 },
-  pebble: { mass: 26, heavy: 0.195, agile: 1.02, travel: 0.95 },
-  cupid: { mass: 24.5, heavy: 0.23, agile: 1.05, travel: 1 },
-  goose: { mass: 26.5, heavy: 0.21, agile: 1.05, travel: 1.05 },
-  picnic: { mass: 25.5, heavy: 0.225, agile: 1.02, travel: 1.05 },
-  pip: { mass: 23, heavy: 0.22, agile: 1.08, travel: 1 },
-  barrow: { mass: 26.5, heavy: 0.22, agile: 1.02, travel: 1.15 },
+  courier: { mass: 27.1, heavy: 0.205, agile: 1, travel: 1, air: 1 },
+  rookie: { mass: 26.3, heavy: 0.185, agile: 0.98, travel: 0.9, air: 0.84 },
+  loaf: { mass: 26.5, heavy: 0.2, agile: 0.97, travel: 1, air: 0.8 },
+  pebble: { mass: 25.2, heavy: 0.19, agile: 1.02, travel: 0.9, air: 0.72 },
+  picnic: { mass: 25.5, heavy: 0.225, agile: 1.08, travel: 1.05, air: 1.2 },
+  pip: { mass: 23, heavy: 0.22, agile: 1.16, travel: 1.05, air: 1 },
+  barrow: { mass: 27.5, heavy: 0.22, agile: 0.94, travel: 1.25, air: 1.12 },
+  cupid: { mass: 23.8, heavy: 0.23, agile: 1.12, travel: 1, air: 0.94 },
+  goose: { mass: 29.5, heavy: 0.21, agile: 1.06, travel: 1.05, air: 1.04 },
 }
+
+// What the wheels and the motors of a kind do to the parts in it, as factors.
+//   firm    grip on asphalt, wet asphalt      rough  on brick, timber, stone
+//   loose   on sand, mud, snow                ice    on ice
+//   sink    how deep it sinks into soft ground
+//   torque  the push of the motor             free   its top speed
+//   roll    added to the drag of the tires    plate  added to the armour
+const PLAIN = {
+  firm: 1,
+  rough: 1,
+  loose: 1,
+  ice: 1,
+  sink: 1,
+  torque: 1,
+  free: 1,
+  roll: 0,
+  plate: 0,
+}
+const NATURE = {
+  // Low, on small wheels: they start well and hate holes.
+  rookie: { firm: 1.02, rough: 0.96, loose: 0.97, torque: 1.05, sink: 1.05 },
+  // Round, with long gears. It takes its time to get there.
+  loaf: { torque: 0.92, free: 1.012, rough: 0.99 },
+  // The smallest nose and hard, narrow tires.
+  pebble: { firm: 1.03, rough: 0.94, loose: 0.93, ice: 0.95, sink: 1.1, free: 1.01 },
+  // Thin wheels roll easily and cut through water to the road, but sink in sand.
+  picnic: { firm: 0.99, torque: 1.09, free: 0.997, loose: 0.97, sink: 1.1, roll: -0.004 },
+  // Wide knobbly wheels on a light body.
+  pip: { firm: 0.95, rough: 1.05, loose: 1.09, ice: 1.02, sink: 0.88, free: 0.985 },
+  // Big wheels roll over what others fall into. Big wheels are also slow to spin up.
+  barrow: {
+    firm: 0.98,
+    rough: 1.08,
+    loose: 1.04,
+    sink: 0.9,
+    torque: 0.94,
+    free: 1.007,
+    plate: 0.35,
+  },
+  // Light, on city tires.
+  cupid: { firm: 1.02, rough: 0.96, loose: 0.94, ice: 0.97, torque: 1.02, free: 0.99 },
+  // Belts: a big foot on soft ground, and a lot of rubber to turn round.
+  goose: {
+    firm: 0.95,
+    rough: 1.04,
+    loose: 1.16,
+    ice: 1.22,
+    sink: 0.72,
+    torque: 1.12,
+    free: 0.975,
+    roll: 0.008,
+    plate: 0.35,
+  },
+}
+/** What a kind does to the parts in it: see PLAIN. */
+export const natureOf = kind => ({ ...PLAIN, ...NATURE[kind] })
 
 const WORDS = {
   courier: ['Courier', 'Six wheels, a low box and a sensor turret. Steady everywhere.'],
-  rookie: ['Rookie', 'The first of its family: low, narrow and quick to settle after a jump.'],
-  loaf: ['Loaf', 'The round one of the family, with its lidar up on the hump.'],
-  pebble: ['Pebble', 'Small, round and light. Stays low in fast corners.'],
-  picnic: ['Picnic', 'A tall cooler on four thin wheels. Leans in corners, easy to steer.'],
-  pip: ['Pip', 'A box with a screen for a face on the wheels of a model truck. Turns on a coin.'],
-  barrow: ['Barrow', 'A tub with two eyes on four big wheels. Rolls over bumps.'],
-  goose: ['Goose', 'Rubber tracks and a head on a neck that looks where it steers.'],
-  cupid: ['Cupid', 'All face, and it likes everybody. Light and quick to turn.'],
+  rookie: ['Rookie', 'The first of its family: low, on small wheels, strong uphill.'],
+  loaf: ['Loaf', 'Round and slippery with long gears. Slow to start, hard to catch.'],
+  pebble: ['Pebble', 'The smallest nose of all. Loves smooth roads, hates holes.'],
+  picnic: ['Picnic', 'A tall cooler on thin wheels. Jumps off the line, but pushes a lot of air.'],
+  pip: ['Pip', 'A light box on the wheels of a model truck. Turns on a coin.'],
+  barrow: ['Barrow', 'A tub on four big wheels. Rolls over what others fall into, turns wide.'],
+  goose: [
+    'Goose',
+    'Rubber belts and a head that looks where it steers. At home where others sink.',
+  ],
+  cupid: ['Cupid', 'All face and very light. The best grip in corners, little on dirt.'],
 }
 
-/** For the garage: [{ id, name, text }], the default first. */
+// Where a kind is at home, measured on circuits of every road.
+const HOMES = {
+  courier: 'A bit of everything',
+  rookie: 'Hills and dry asphalt',
+  loaf: 'Long straights',
+  pebble: 'Fast, smooth roads',
+  picnic: 'Standing starts and tight streets',
+  pip: 'Sand, mud and hairpins',
+  barrow: 'Stone, brick and holes',
+  goose: 'Snow, ice and deep mud',
+  cupid: 'Corner after corner',
+}
+
+/** For the garage: [{ id, name, text, home }], the default first. */
 export const KINDS = Object.keys(BODIES).map(id => ({
   id,
   name: WORDS[id][0],
   text: WORDS[id][1],
+  home: HOMES[id],
 }))
 export const DEFAULT = 'courier'
 export const MOUNTS = Object.fromEntries(
@@ -271,8 +345,68 @@ export const SHELLS = Object.fromEntries(Object.entries(MOUNTS).map(([id, m]) =>
 /** The id of the kind of a loadout. Missing or unknown = the default. */
 export const kindOf = loadout =>
   typeof loadout?.kind === 'string' && Object.hasOwn(MOUNTS, loadout.kind) ? loadout.kind : DEFAULT
-/** The attach points of a loadout. */
-export const mounts = loadout => MOUNTS[kindOf(loadout)]
+
+// ---- bigger wheels, longer springs ----
+// r, w = factors on the size of a wheel, out = how much wider it stands, apart =
+// how much farther the axles stand from each other, so that the wheels have room.
+const WHEELS = [
+  { r: 1, w: 1, out: 0, apart: 1 },
+  { r: 1.07, w: 1.1, out: 0.003, apart: 1 },
+  { r: 1.15, w: 1.22, out: 0.009, apart: 1 },
+  { r: 1.26, w: 1.38, out: 0.02, apart: 1.02 },
+  { r: 1.42, w: 1.58, out: 0.036, apart: 1.1 },
+]
+// How much each suspension lifts the body, in metres, and its travel as a factor.
+const LIFT = [0, 0.014, 0.03, 0.05, 0.076]
+const LONGER = [1, 1.04, 1.09, 1.16, 1.25]
+const step = (v, list) => (Number.isInteger(v) && v > 0 ? Math.min(v, list.length - 1) : 0)
+const stances = new Map()
+
+/**
+ * The attach points of a loadout with its wheels and springs. They are places in
+ * the frame of the body, which stands `up` metres higher than that of a new rover,
+ * so only the wheels and the legs move in it.
+ */
+export function mounts(loadout) {
+  const id = kindOf(loadout)
+  const m = MOUNTS[id]
+  const wheels = step(loadout?.build?.wheels, WHEELS)
+  const springs = step(loadout?.build?.springs, LIFT)
+  if (!wheels && !springs) return m
+  const key = [id, wheels, springs].join()
+  let made = stances.get(key)
+  if (made) return made
+  const size = WHEELS[wheels]
+  const { x, r, w } = m.wheel
+  let axles = m.axles
+  let big = r
+  let up = LIFT[springs]
+  if (m.track)
+    // A belt keeps its wheels. Bigger steps give it longer brackets.
+    up += [0, 0.01, 0.022, 0.036, 0.054][wheels]
+  else {
+    axles = m.axles.map(z => z * size.apart)
+    const gap = Math.min(...m.axles.slice(1).map((z, i) => z - m.axles[i]))
+    // A kind that has big wheels already grows in smaller steps to the same end.
+    const last = WHEELS.at(-1)
+    const most = Math.min(last.r, (gap * last.apart) / 2 / r - 0.006 / r, 0.156 / r)
+    big = r * (1 + ((size.r - 1) * (most - 1)) / (last.r - 1))
+    up += 2.1 * (big - r)
+  }
+  const wide = w * size.w
+  made = Object.freeze({
+    ...m,
+    key,
+    up,
+    axles,
+    wheel: { x: x + (wide - w) * 0.6 + size.out, y: big + 0.002 - up, r: big, w: wide },
+    // Longer legs start a little higher in the body, too.
+    travel: LONGER[springs],
+    stance: { wheels, springs },
+  })
+  stances.set(key, made)
+  return made
+}
 
 // The rover of today, exactly as the simulation knows it.
 const COURIER = {
@@ -285,9 +419,10 @@ const round = v => Math.round(v * 1000) / 1000
 /** What the simulation needs: `player.chassis` in the notes of the area physics. */
 export function chassis(loadout) {
   const id = kindOf(loadout)
-  const m = MOUNTS[id]
+  const m = mounts(loadout)
   const { x, r, w } = m.wheel
-  return {
+  const up = m.up ?? 0
+  const made = {
     wheels: m.axles.flatMap(z => [
       [-x, z],
       [x, z],
@@ -304,34 +439,56 @@ export function chassis(loadout) {
     ...(id === DEFAULT && COURIER),
     ...DRIVE[id],
   }
+  if (!m.stance) return made
+  const { body } = made
+  return {
+    ...made,
+    radius: round(r + 0.002),
+    tread: round((made.tread * w) / MOUNTS[id].wheel.w),
+    // Big wheels, long arms and their steel hang low, so the middle hardly rises. With
+    // half of the lift it would roll over twice a lap.
+    heavy: round(made.heavy + up * 0.06),
+    travel: round(made.travel * m.travel),
+    body: {
+      ...body,
+      wide: round(Math.max(body.wide, x + w)),
+      long: round(Math.max(body.long, m.axles.at(-1) + r)),
+      low: round(body.low + up),
+      high: round(body.high + up),
+    },
+  }
 }
 
+const shades = new Map()
 /**
  * What hides the sky from the ground, for the area light: the box, the frame
- * between the wheels and the wheels, right half, in metres. One object per kind.
+ * between the wheels and the wheels, right half, in metres. One object per shape.
  */
-export const SHADES = Object.fromEntries(
-  Object.entries(MOUNTS).map(([id, { hull, floor, lid, wheel, axles }]) => [
-    id,
-    {
-      body: {
-        x: hull.w - 0.02,
-        z0: hull.z0 + 0.018,
-        z1: hull.z1 - 0.015,
-        y0: hull.y0 + 0.01,
-        y1: lid.y - 0.03,
-      },
-      frame: {
-        x: wheel.x - wheel.w - 0.033,
-        z0: axles[0] - wheel.r * 0.7,
-        z1: axles.at(-1) + wheel.r * 0.7,
-        y0: floor,
-        y1: hull.y0 + 0.02,
-      },
-      wheels: axles.map(z => ({ x: wheel.x, z, r: wheel.r + 0.002, half: wheel.w - 0.003 })),
+export function shade(loadout) {
+  const m = mounts(loadout)
+  if (!shades.has(m)) shades.set(m, shadeOf(m))
+  return shades.get(m)
+}
+function shadeOf({ hull, floor, lid, wheel, axles, up = 0 }) {
+  return {
+    body: {
+      x: hull.w - 0.02,
+      z0: hull.z0 + 0.018,
+      z1: hull.z1 - 0.015,
+      y0: hull.y0 + 0.01 + up,
+      y1: lid.y - 0.03 + up,
     },
-  ]),
-)
+    frame: {
+      x: wheel.x - wheel.w - 0.033,
+      z0: axles[0] - wheel.r * 0.7,
+      z1: axles.at(-1) + wheel.r * 0.7,
+      y0: floor + up,
+      y1: hull.y0 + 0.02 + up,
+    },
+    wheels: axles.map(z => ({ x: wheel.x, z, r: wheel.r + 0.002, half: wheel.w - 0.003 })),
+  }
+}
+export const SHADES = Object.fromEntries(Object.entries(MOUNTS).map(([id, m]) => [id, shadeOf(m)]))
 
 const dice = seed => {
   let a = seed >>> 0 || 1

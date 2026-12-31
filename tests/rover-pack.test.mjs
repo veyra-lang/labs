@@ -261,17 +261,69 @@ test('the camera follows hills and ignores bumps', () => {
   assert.ok(swing(wave(60, 2), 14) > 3.7, 'a hill of 4 m is followed')
 })
 
-test('one hard hit is one soft dip', () => {
-  const road = { sample: () => ({ y: 0 }) }
+/** Drive along a straight road to the north; `change(k, car)` may hit the car. */
+function film(change, seconds = 4) {
+  const settings = { shake: true, reduced: false }
+  const road = { sample: () => ({ y: 0, yaw: 0, width: 3, curve: 0, x: 0, z: 0 }) }
   const steady = ride()
-  const kick = []
-  for (let k = 0; k < 90; k++) {
-    const car = { s: 0, d: 0, y: 0, bump: k < 5 ? 0 : Math.max(0, 1 - (k - 5) / 20) }
-    kick.push(steady(!k, car, road, 1 / 60, 0, { shake: true, reduced: false }).kick)
+  const car = { s: 0, d: 0, x: 0, y: 0, z: 0, yaw: 0, heading: 0, speed: 8, vx: 0, vz: -8 }
+  const out = []
+  for (let k = 0; k < seconds * 60; k++) {
+    change(k, car)
+    if (k) {
+      car.x += car.vx / 60
+      car.z += car.vz / 60
+      car.s -= car.vz / 60
+    }
+    const { x, y, z, yaw, kick } = steady(!k, car, road, 1 / 60, 0, settings)
+    out.push({ x, y: y + kick, z, yaw, car: { ...car } })
   }
-  assert.ok(Math.min(...kick) < -0.004 && Math.min(...kick) > -0.04)
-  assert.ok(Math.max(...kick) < 0.003, 'it does not swing back')
-  assert.ok(Math.abs(kick.at(-1)) < 5e-4)
+  return out
+}
+/** The largest jump of a speed between two frames. */
+const jolt = (path, of) => {
+  let most = 0
+  for (let k = 2; k < path.length; k++)
+    most = Math.max(most, Math.abs(of(path[k]) - 2 * of(path[k - 1]) + of(path[k - 2])))
+  return most
+}
+
+test('at a steady speed the camera is not late', () => {
+  const path = film(() => {})
+  for (const p of path) assert.ok(Math.abs(p.z - p.car.z) < 0.01 && Math.abs(p.x) < 1e-9)
+})
+
+test('a crash does not jolt the view', () => {
+  // From 8 m/s into a wall: it bounces back to one side, turned by 50 degrees.
+  const crash = film((k, car) => {
+    if (k === 60)
+      Object.assign(car, { vz: 1.5, vx: 2, speed: 2.5, yaw: 0.9, heading: 0.9, bump: 1 })
+    if (k === 90) Object.assign(car, { vz: 0, vx: 0, speed: 0 })
+  })
+  assert.ok(jolt(crash, p => p.car.z) > 0.15, 'the rover itself is stopped at once')
+  assert.ok(jolt(crash, p => p.z) < 0.033, 'the place')
+  assert.ok(jolt(crash, p => p.yaw) < 0.006, 'the direction')
+  assert.ok(jolt(crash, p => p.y) < 0.001, 'the height')
+  for (const p of crash) assert.ok(Math.hypot(p.x - p.car.x, p.z - p.car.z) < 0.7)
+  const end = crash.at(-1)
+  assert.ok(Math.hypot(end.x - end.car.x, end.z - end.car.z) < 0.01, 'and it finds the rover again')
+})
+
+test('walls push the camera softly', () => {
+  const node = { x: 0, z: 0, yaw: 0, width: 2, curve: 0, y: 0 }
+  const road = { sample: (s, d = 0) => ({ ...node, x: d, z: -s }) }
+  const steady = ride()
+  const out = steady(true, { s: 0, d: 0, x: 0, y: 0, z: 0, yaw: 0 }, road, 0, 0, {})
+  const path = []
+  for (let k = 0; k < 120; k++) {
+    // The place it wants jumps far outside of the road and stays there.
+    const p = { x: k < 20 ? 0 : 3, z: 2 }
+    out.keep(p, road, 0, 0.2, 1 / 60)
+    path.push(p.x)
+  }
+  const pushed = path.map((x, k) => (k < 20 ? 0 : 3) - x)
+  assert.ok(jolt(pushed.slice(20), x => x) < 0.05)
+  assert.ok(path.at(-1) > 1.5 && path.at(-1) < 1.8, 'it ends inside: ' + path.at(-1))
 })
 
 test('the lid of the default rover is level and its brake light stands high', () => {

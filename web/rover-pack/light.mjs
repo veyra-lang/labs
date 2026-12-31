@@ -138,8 +138,7 @@ export function light(host, pack) {
   const lampsOf = []
   api.lampOf = i => lampsOf[i] ?? LAMP
   /** The boxes of a kind of rover that darken the ground (area `types`). */
-  const shapeOf = kind => pack.types?.SHADES?.[kind || 'courier'] ?? COURIER
-  const kindOf = loadout => (loadout && pack.types?.kindOf?.(loadout)) || 'courier'
+  const shapeOf = loadout => pack.types?.shade?.(loadout ?? {}) ?? COURIER
   /** A rival in front of the camera dissolves (area parts), and its light with it. */
   const left = i => pack.veil?.left?.(i) ?? 1
   let last = 0
@@ -158,9 +157,11 @@ export function light(host, pack) {
     if (api.count !== cars.length) {
       api.count = cars.length
       const players = host.race()?.players ?? []
-      standing.shapesOf(cars.map((_, i) => shapeOf(kindOf(players[i]?.loadout))))
-      for (let i = 0; i < cars.length; i++)
-        lampsOf[i] = pack.types?.mounts?.(players[i]?.loadout ?? {}).lamps ?? LAMP
+      standing.shapesOf(cars.map((_, i) => shapeOf(players[i]?.loadout)))
+      for (let i = 0; i < cars.length; i++) {
+        const { lamps = LAMP, up = 0 } = pack.types?.mounts?.(players[i]?.loadout ?? {}) ?? {}
+        lampsOf[i] = up ? lamps.map((v, k) => (k === 1 ? v + up : v)) : lamps
+      }
     }
     const only = cam === 4 ? me : -1
     standing.place(cars, only, track, height)

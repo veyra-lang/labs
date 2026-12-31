@@ -89,7 +89,8 @@ field shape[CARS] {
     wheels: int, mass: real, heavy: real, // height of the centre of mass
     wide: real, long: real, low: real, high: real, waist: real, // the box around it
     spanX: real, spanZ: real, // from the middle to the outer wheels
-    agile: real, travel: real
+    agile: real, travel: real,
+    air: real // how much air it pushes away: 1 = the rover of the garage
 }
 
 // What the driver wants, worked out once a tick.

@@ -30,11 +30,23 @@ const LOOK = {
   tire: { yaw: 1.2, pitch: 0.12, distance: 1.2, y: 0.2 },
   gears: { yaw: 1.3, pitch: 0.1, distance: 1.1, y: 0.18 },
   springs: { yaw: 0.35, pitch: 0.02, distance: 1.25, y: 0.2 },
+  wheels: { yaw: 0.62, pitch: 0.06, distance: 1.7, y: 0.26 },
   wing: { yaw: 0.6, pitch: 0.3, distance: 1.5, y: 0.52 },
   kit: { yaw: 2.4, pitch: 0.22, distance: 1.7, y: 0.28 },
   frame: { yaw: 0.8, pitch: 0.5, distance: 1.5, y: 0.45 },
 }
-const LINES = ['stage', 'turbine', 'tank', 'intake', 'gears', 'springs', 'wing', 'kit', 'frame']
+const LINES = [
+  'stage',
+  'turbine',
+  'tank',
+  'intake',
+  'gears',
+  'springs',
+  'wing',
+  'kit',
+  'frame',
+  'wheels',
+]
 const TIRES = ['road', 'mud', 'studs', 'tracks']
 
 /** What a rover wears. A loadout of the old game has no build: then it is bare. */
@@ -71,7 +83,8 @@ export function parts(host, pack) {
   let fineness = 1 // how detailed the wheels of the last rover are
   pack.tire = (detail, loadout) => {
     fineness = detail
-    const rim = pack.types?.rim?.(detail, loadout) ?? null
+    // A kind has a rim of its own until it gets better wheels.
+    const rim = buildOf(loadout).wheels ? null : (pack.types?.rim?.(detail, loadout) ?? null)
     return geometry(
       T,
       running('wheel', detail, buildOf(loadout), places(loadout), accentOf(loadout), rim),
@@ -80,7 +93,8 @@ export function parts(host, pack) {
   pack.leg = (detail, loadout) => {
     const build = buildOf(loadout)
     const m = places(loadout)
-    if (m.ownLegs || !build.springs) return pack.types?.leg?.(detail, loadout) ?? null
+    const usual = m.ownLegs || !build.springs ? pack.types?.leg?.(detail, loadout) : null
+    if (usual) return usual
     const g = geometry(T, running('leg', detail, build, m))
     g.userData.hold = m.leg.y
     return g
@@ -190,6 +204,8 @@ export function parts(host, pack) {
     const { wear, hide, dispose } = kit
     // Other tires, hubs or springs: the wheels get new shapes, the belts come and go.
     let rolling = buildOf(loadout)
+    let up = mounts.up ?? 0 // how high the body has to stand
+    let high = up
     let track = null
     const change = (mesh, g) => {
       if (!g) return
@@ -200,9 +216,13 @@ export function parts(host, pack) {
       const old = rolling
       rolling = next
       const as = { ...loadout, build: next }
+      up = root.userData.stand?.(as)?.up ?? 0
       if (next.tire !== old.tire || next.gears !== old.gears)
         change(wheels.wheels, pack.tire(detail, as))
-      if (next.springs !== old.springs || next.gears !== old.gears)
+      const size = next.wheels !== old.wheels
+      if (size && next.tire === old.tire && next.gears === old.gears)
+        change(wheels.wheels, pack.tire(detail, as))
+      if (size || next.springs !== old.springs || next.gears !== old.gears)
         change(wheels.struts, pack.leg(detail, as) ?? host.parts3d.leg?.(detail, as))
       if (next.tire === old.tire) return
       const on = next.tire === 'tracks'
@@ -216,7 +236,7 @@ export function parts(host, pack) {
     }
     kit.wear = (build, how) => {
       const next = buildOf({ build })
-      wear(next, how)
+      wear(next, how, places({ ...loadout, build: next }))
       shoe(next)
       holes()
     }
@@ -318,7 +338,12 @@ export function parts(host, pack) {
       const lean = 0.034 * s.squat
       body.rotation.x = lean
       body.rotation.z = pipes.state.roll
-      body.position.y = -0.12 * lean + (kit.build.springs > 3 ? 0.01 : 0)
+      // In the garage the body rises to its new height.
+      high = hero ? high + (up - high) * ease(dt, 7) : up
+      if (!dt || Math.abs(up - high) < 0.0004) high = up
+      body.position.y = high - 0.12 * lean
+      // The game puts a lid that flew off into the frame of the wheels.
+      if (car.lid === 2 && car.cargo) lid.position.y -= high
       if (on || fire.state.on || fire.state.off < 2 || kit.pipes.length) {
         body.updateWorldMatrix(true, false)
         lid.updateWorldMatrix(false, false)

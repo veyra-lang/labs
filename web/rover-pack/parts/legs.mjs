@@ -68,7 +68,28 @@ export function leg(detail, { springs = 0, gears = 0 } = {}, mounts) {
       if (f.detail > 1) f.bolts(0.014, 0.021, 6, 0.0026, DARK)
     })
 
-  if (springs === 1) {
+  if (!springs) {
+    // What every rover comes with: a closed black arm with rubber in its joint.
+    const from = [0.096, -0.074, 0]
+    const to = [0.178, HUB, 0]
+    const tilt = Math.atan2(to[1] - from[1], to[0] - from[0])
+    f.at((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, 0, 0, 0, tilt, () =>
+      f.box(
+        0,
+        0,
+        0,
+        Math.hypot(to[0] - from[0], to[1] - from[1]) + 0.03,
+        0.034,
+        0.046,
+        BLACK,
+        0.009,
+      ),
+    )
+    f.at(from[0], from[1], 0, Math.PI / 2, 0, 0, () => {
+      f.drum(0, 0.0245, 0.066, BLACK, 18, 0.003)
+      if (f.detail) f.drum(0, 0.0125, 0.071, DARK, 14, 0.002)
+    })
+  } else if (springs === 1) {
     arm(f, { y0: -0.088, y1: HUB - 0.002, spread: 0.046, r: 0.0062, s: BLACK })
     coilover(f, [0.172, -0.118, 0.034], [0.14, -0.004, 0.034], {
       r: 0.0165,
@@ -128,14 +149,18 @@ export function leg(detail, { springs = 0, gears = 0 } = {}, mounts) {
         4,
       )
   }
-  // Other kinds: another track, another ride height.
+  // Another track, another ride height: the part at the wheel keeps its shape, what
+  // is above it gets longer.
   const m = mounts
   if (m) {
-    const kx = m.wheel.x / 0.235
-    const ky = (m.leg.y - m.wheel.y) / (HOLD - 0.105)
+    const out = m.wheel.x / 0.235
+    const long = m.leg.y - m.wheel.y
+    const knee = HUB + 0.042
+    const tall = (long + HUB - 0.0001 + -knee) / -knee
     for (let k = 0; k < f.p.length; k += 3) {
-      f.p[k] *= kx
-      f.p[k + 1] *= ky
+      f.p[k] *= out
+      const y = f.p[k + 1]
+      f.p[k + 1] = y > knee ? y * tall : y + knee * (tall - 1)
     }
   }
   return f

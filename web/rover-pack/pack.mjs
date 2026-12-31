@@ -145,7 +145,10 @@ export function create(host) {
   pack.palettes = PALETTES
 
   /** Wrap a simulation. Live races also count the moves of the player. */
-  pack.steady = ride()
+  pack.steady = ride(() => {
+    const race = host.race()
+    return pack.types?.mounts?.(race?.players?.[race.me ?? 0]?.loadout)?.up ?? 0
+  })
   pack.blink = beacon()
   Object.assign(pack, lookBack())
   pack.wrap = (race, track, p, alive, skill, players, seed, laps) => {

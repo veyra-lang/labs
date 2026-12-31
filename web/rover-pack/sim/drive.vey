@@ -146,7 +146,7 @@ fn weather(c: int) {
     let b = back(c)
     let u = over(c)
     let quick = size(v)
-    let drag = max(.05, AIR + .022 * kit[c].wing) * quick + (body[c].tow + outer[c].drag) * m
+    let drag = max(.05, AIR * shape[c].air + .022 * kit[c].wing) * quick + (body[c].tow + outer[c].drag) * m
     axes[c].fx = (outer[c].ax + gust[c].x) * m - drag * v.x
     axes[c].fy = -G * m - .4 * drag * v.y
     axes[c].fz = (outer[c].az + gust[c].z) * m - drag * v.z

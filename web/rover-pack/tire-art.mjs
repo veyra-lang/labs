@@ -41,8 +41,10 @@ export function tread(id) {
   const art =
     id === 'studs'
       ? dots(1.6, '#fffdf2')
-      : id === 'spikes'
-        ? dots(2.1, '#ebff00')
-        : `<path d="${PATTERN[id] ?? ''}" fill="none" stroke="#a9ad9f" stroke-width="${THICK[id] ?? 2}"/>`
+      : id === 'winter'
+        ? `<path d="${PATTERN.winter}" fill="none" stroke="#777c6f" stroke-width="1.7"/>${dots(1.7, '#fffdf2')}`
+        : id === 'spikes'
+          ? dots(2.1, '#ebff00')
+          : `<path d="${PATTERN[id] ?? ''}" fill="none" stroke="#a9ad9f" stroke-width="${THICK[id] ?? 2}"/>`
   return `<svg class="tread" viewBox="-6 -2 46 50" aria-hidden="true"><g transform="translate(${(34 - w) / 2} 0) skewX(-7) scale(${wide} 1)"><rect width="30" height="46" rx="${id === 'balloon' ? 13 : id === 'tracks' ? 2 : 6}" fill="#23271f"/><clipPath id="tread-${id}"><rect width="30" height="46" rx="6"/></clipPath><g clip-path="url(#tread-${id})">${art}</g>${id === 'slick' ? '<path d="M7 6v34" stroke="#575d50" stroke-width="4" stroke-linecap="round"/>' : ''}</g></svg>`
 }

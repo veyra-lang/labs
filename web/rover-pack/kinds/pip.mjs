@@ -175,7 +175,7 @@ export const rim = (b, m, t) => {
   b.disk(0, 0.0485 * w, 0, 0.0085, 0.005, INK.steel, 6)
 }
 
-/** Two flat arms and a long spring, as under a model truck. */
+/** Two flat arms and two dampers, as under a model truck. */
 export const leg = (b, m, t) => {
   const { INK } = t
   const hub = m.wheel.y - m.leg.y
@@ -203,19 +203,7 @@ export const leg = (b, m, t) => {
       [0.1, -0.006, z],
     ]
     b.rod(low, high, 0.0048, INK.steel, 8)
-    const turns = 6
-    const steps = turns * [0, 7, 10, 12][b.detail]
-    const [dx, dy] = [high[0] - low[0], high[1] - low[1]]
-    const l = Math.hypot(dx, dy)
-    const coil = Array.from({ length: steps + 1 }, (_, i) => {
-      const a = (i / steps) * turns * Math.PI * 2
-      const k = 0.18 + (0.72 * i) / steps
-      return [
-        low[0] + dx * k + (-dy / l) * Math.cos(a) * 0.011,
-        low[1] + dy * k + (dx / l) * Math.cos(a) * 0.011,
-        z + Math.sin(a) * 0.011,
-      ]
-    })
-    t.pipe(b, coil, 0.0024, INK.red, [0, 4, 5, 6][b.detail])
+    const mid = low.map((v, i) => v + (high[i] - v) * 0.45)
+    b.rod(mid, high, 0.0095, INK.dark, 10)
   }
 }
