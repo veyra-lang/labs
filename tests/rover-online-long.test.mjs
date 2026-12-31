@@ -501,6 +501,9 @@ test('a menu in an online race: a calm driver keeps the rover on the road until 
   const { results } = a.log.ends[0]
   assert.deepEqual(results, b.log.ends[0].results)
   const me = a.log.starts[0].me
-  assert.ok(results.find(r => r.index === me).finished, 'the rover of the player in the menu arrives')
+  assert.ok(
+    results.find(r => r.index === me).finished,
+    'the rover of the player in the menu arrives',
+  )
   assert.deepEqual(a.log.errors, [])
 })
