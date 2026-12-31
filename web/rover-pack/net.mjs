@@ -22,6 +22,7 @@ const FEATURES = [
   'survival',
   'choice',
   'rooms',
+  'tables',
 ]
 const SET = [
   'parts',
@@ -449,6 +450,12 @@ export function network({
     },
     player: tag => ask('player', { tag }),
     friends: () => ask('friends'),
+    fans: () => ask('fans'),
+    /** Who I am. The server makes the player when there is none yet. */
+    self: () => ask('self'),
+    drivers: (query = {}) => ask('drivers', query),
+    /** span: 'all' or 'week'. */
+    records: (query = {}) => ask('records', query),
     /** Rooms that everybody may join. */
     rooms: () => ask('rooms'),
     follow: (tag, on = true) => ask('follow', { tag, on: !!on }),

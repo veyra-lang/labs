@@ -1,0 +1,387 @@
+/* Leaderboards, and their door on the start page. */
+.door.low {
+  min-height: 10vh;
+  padding-block: 1vh 1.1vh;
+}
+.door.low b {
+  font-size: min(3vw, 5.3vh);
+}
+
+.tables {
+  position: absolute;
+  /* Room for the slanted ends of the buttons. */
+  inset: calc(var(--y) + 7vh) calc(var(--x) - 1.6vh) 0;
+  padding: 0 1.6vh calc(var(--foot) + 2vh);
+  display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 2vh;
+}
+.tables > .title {
+  font-size: min(5vw, 8.6vh);
+}
+.tables .tab {
+  min-height: 44px;
+}
+#table {
+  display: grid;
+  grid-template-columns: minmax(250px, 27%) minmax(0, 1fr);
+  align-items: start;
+  gap: 2vh 4vw;
+  margin-top: 1vh;
+}
+#table > :is(.quiet, .full) {
+  grid-column: 1 / -1;
+}
+#table .lead {
+  position: sticky;
+  top: 0;
+  display: grid;
+  justify-items: start;
+  gap: 1.3vh;
+}
+#table .lead > * {
+  margin: 0;
+}
+#table .lead .place {
+  font: var(--font);
+  font-size: min(8vw, 14vh);
+  line-height: 0.95;
+  color: var(--acid);
+}
+#table .lead .place.none {
+  color: #fff6;
+}
+#table .lead .tag-own {
+  font-size: min(5.4vw, 9.4vh);
+  letter-spacing: 0.02em;
+  color: var(--paper);
+}
+#table .lead .title {
+  font-size: min(3.6vw, 6.2vh);
+}
+#table .lead .subhead {
+  margin-top: 2.2vh;
+}
+[data-screen='tables'] .return,
+#table .lead .action {
+  min-height: 44px;
+}
+#table .lead .action {
+  margin-top: 1.4vh;
+}
+#table .friends-row input {
+  width: 6.4em;
+}
+#table .list {
+  min-width: 0;
+}
+#table .list > .subhead {
+  margin: 0 0 1vh;
+}
+#table .list > .subhead:not(:first-child) {
+  margin-top: 2.6vh;
+}
+.pair {
+  display: flex;
+  gap: 0.3em;
+  margin-bottom: 1.4vh;
+}
+
+/* ---- drivers and friends ---- */
+#table .row-line {
+  min-height: 44px;
+  gap: 0.8em;
+}
+.board.drivers .row-line {
+  grid-template-columns: 2.4em auto minmax(0, 1fr) 6em 6.4em 4.6em 3.4em;
+}
+.board.drivers em,
+.board.people em {
+  justify-self: end;
+}
+.board.drivers .wide {
+  justify-self: end;
+}
+.class {
+  padding: 0.22em 0.6em 0.26em;
+  background: #fff1;
+  transform: skewX(-9deg);
+}
+.class:empty {
+  visibility: hidden;
+}
+.class.master {
+  background: #1fbf86;
+  color: #04150e;
+}
+.class.platinum {
+  background: #bfe6ee;
+  color: #0b1a1e;
+}
+.class.gold {
+  background: #f2b632;
+  color: #1c1200;
+}
+.class.silver {
+  background: #b9c0c4;
+  color: #0e1112;
+}
+.class.bronze {
+  background: #b06a37;
+  color: #fff;
+}
+.board.people li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.6em;
+  align-items: center;
+  gap: 0.8em;
+}
+.board.people .row-line {
+  grid-template-columns: auto minmax(0, 1fr) 6em 3.4em;
+}
+.board.people strong small {
+  display: block;
+  margin-top: 0.15em;
+}
+.board.people .here strong small {
+  color: var(--acid);
+}
+.board.people .join {
+  min-width: 5em;
+}
+
+/* ---- the record of every circuit ---- */
+#table .full .head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2vw;
+}
+#table .full .pair {
+  margin: 0;
+}
+.records {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7vh 2.4vw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.record {
+  display: grid;
+  grid-template-columns: 5.6em minmax(0, 1fr) auto 4.6em;
+  align-items: center;
+  gap: 0.8em;
+  width: 100%;
+  min-height: max(50px, 7vh);
+  padding: 0 0.7em 0 0;
+  background: #0b0e0cb8;
+  font:
+    700 clamp(14px, 2.05vh, 24px) / 1.15 Barlow,
+    sans-serif;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.record:is(:hover, :focus-visible) {
+  background: #1d211c;
+}
+.record .shot {
+  align-self: stretch;
+  position: relative;
+  overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 1.2vh) 100%, 0 100%);
+}
+.record .shot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.record strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record strong small {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  margin-top: 0.2em;
+  font-size: max(12px, 0.84em);
+  color: #d3d6c8;
+}
+.record strong small i {
+  flex: none;
+  width: 0.5em;
+  height: 1em;
+  background: var(--paint);
+  transform: skewX(-12deg);
+}
+.record .kind {
+  margin-left: 0.2em;
+}
+.record .own {
+  display: grid;
+  justify-items: end;
+  font-size: 0.9em;
+}
+.record .own small {
+  font-size: max(12px, 0.86em);
+  color: #d3d6c8;
+}
+.record .own .top {
+  color: var(--acid);
+}
+.record em {
+  justify-self: end;
+}
+
+/* ---- upright phone ---- */
+@media (max-aspect-ratio: 91/100) {
+  .door.low {
+    min-height: 8.4vh;
+  }
+  .door.low b {
+    font-size: min(8vw, 4.3vh);
+  }
+  .tables {
+    inset: calc(var(--y) + 6vh) calc(var(--x) - 1.6vh) 0;
+  }
+  .tables > .title {
+    font-size: min(11vw, 6vh);
+  }
+  .tables .tabs {
+    flex-wrap: nowrap;
+  }
+  .tables .tabs .tab {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+    padding-inline: 1.6vw;
+    font-size: clamp(14px, 4.2vw, 24px);
+  }
+  #table {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.4vh;
+  }
+  #table .lead {
+    position: static;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.8vh 4vw;
+  }
+  #table .lead > * {
+    grid-column: 1;
+  }
+  #table .lead > .action {
+    grid-area: 2 / 2 / span 2;
+    margin: 0;
+    font-size: 5vw;
+  }
+  #table .lead > .tab {
+    grid-area: 2 / 2;
+  }
+  #table .lead > .friends-row,
+  #table .lead > .subhead {
+    grid-column: 1 / -1;
+  }
+  #table .lead .place {
+    font-size: 15vw;
+  }
+  #table .lead .tag-own {
+    font-size: 11vw;
+  }
+  #table .lead .title {
+    font-size: 8vw;
+  }
+  .board.drivers .row-line {
+    grid-template-columns: 1.7em auto minmax(0, 1fr) auto 2.8em;
+  }
+  .board.drivers .wide {
+    display: none;
+  }
+  .board.people .row-line {
+    grid-template-columns: auto minmax(0, 1fr) 2.8em;
+  }
+  .board.people li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .board.people .class {
+    display: none;
+  }
+  .records {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #table .full .head {
+    flex-wrap: wrap;
+  }
+  .record {
+    grid-template-columns: 3.8em minmax(0, 1fr) auto 3.9em;
+    gap: 0.6em;
+    min-height: 54px;
+  }
+}
+
+/* ---- phone on its side ---- */
+@media (min-aspect-ratio: 91/100) and (max-height: 610px) {
+  .doors:has(.low) .door {
+    min-height: 13.4vh;
+    padding-block: 2px 3px;
+  }
+  .doors:has(.low) .door b {
+    font-size: 6.6vh;
+  }
+  .doors:has(.low) {
+    gap: 1.2vh;
+  }
+  .tables {
+    inset: calc(var(--y) + 9vh) calc(var(--x) - 1.6vh) 0;
+  }
+  #table {
+    grid-template-columns: minmax(200px, 30%) minmax(0, 1fr);
+    gap: 2vh 3vw;
+  }
+  #table .lead .place {
+    font-size: 17vh;
+  }
+  #table .lead .tag-own {
+    font-size: 12vh;
+  }
+  #table .lead .title {
+    font-size: 8.6vh;
+  }
+  .board.drivers .row-line {
+    grid-template-columns: 1.9em auto minmax(0, 1fr) auto 3em;
+  }
+  .board.drivers .wide {
+    display: none;
+  }
+  .record {
+    grid-template-columns: 4em minmax(0, 1fr) auto 4em;
+    gap: 0.6em;
+  }
+}
+
+/* ---- the own place after a lap or a race ---- */
+.standing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 1.4em;
+}
+.standing:empty {
+  display: none;
+}
+.standing small {
+  margin-left: 0.3em;
+  font:
+    700 max(12px, 0.74em) / 1.2 Barlow,
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #d3d6c8;
+}

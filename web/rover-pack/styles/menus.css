@@ -111,15 +111,22 @@
     [data-screen='player'],
     [data-screen='achievements'],
     [data-screen='lobby'],
+    [data-screen='tables'],
     [data-screen='online']
   )
   #shade {
   background: linear-gradient(100deg, #080a09f0 0%, #080a09d6 52%, #080a0996 100%);
 }
-:is([data-screen='circuits'], [data-screen='circuit'], [data-screen='workshop']) #view {
+:is(
+    [data-screen='circuits'],
+    [data-screen='circuit'],
+    [data-screen='workshop'],
+    [data-screen='tables']
+  )
+  #view {
   visibility: hidden;
 }
-:is([data-screen='circuit'], [data-screen='player']) #shade {
+:is([data-screen='circuit'], [data-screen='player'], [data-screen='tables']) #shade {
   background: linear-gradient(100deg, #080a09f5 0%, #080a09eb 50%, #080a09d9 100%);
 }
 [data-screen='online'] #shade {

@@ -783,6 +783,13 @@ export function hall({
     hold(room)
     tell(room)
   }
+  /** The private room of a player that has a place for one more. */
+  const roomFor = set => {
+    const r = [...set].find(c => c.seat && c.room?.private && c.room.version === 2)?.room
+    if (!r || here(r).length >= seatsOf(r) || (r.status === 'racing' && !r.settings.late))
+      return null
+    return { code: r.code, track: r.settings.track, listed: !!r.settings.listed }
+  }
   /** Rooms that everybody may find. */
   const listed = () =>
     [...rooms.values()]
@@ -1183,7 +1190,7 @@ export function hall({
       const set = people.get(id)
       if (!set) return null
       const room = [...set].find(c => c.room?.status === 'racing')?.room
-      return { circuit: room ? room.settings.track : null }
+      return { circuit: room ? room.settings.track : null, room: roomFor(set) }
     },
     /** No new races. Running ones may end. */
     close() {
