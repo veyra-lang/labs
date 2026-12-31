@@ -30,9 +30,12 @@ export const QUIET = 1500 // ms without a word before a bot drives
 const EARLY = 1.5 * HZ // no honest page is further ahead than this
 const TAIL = 1.2 * HZ // the race runs on after the last player has finished
 const PATIENCE = 45 * HZ // for the others after the first player has finished
+const HOME = 90 * HZ // bots get this long to reach the line, reckoned ahead at once
+const HOME_LAST = 300 * HZ // the same for a race that puts one out on every lap
+const SLICE = 8 // ms of such reckoning in one call: other races wait for it
 
 /** When a race is over and who came where. Shared by both ways. */
-function judge(sim, humans, names, helped) {
+function judge(sim, humans, names, helped, late = () => false) {
   let end = 0
   return {
     /** Call after every tick. True when the race is over. */
@@ -60,16 +63,50 @@ function judge(sim, humans, names, helped) {
           index,
           name: names[index],
           place: c.place,
-          finished: c.finished,
+          finished: late(index) ? 0 : c.finished,
           bestLap: c.bestLap,
           progress: c.progress,
-          dnf: !c.finished,
+          dnf: late(index) || !c.finished,
           // Survival: the lap on which this rover was out.
           out: c.out ? (sim.survival?.lapOf(index) ?? 1) : 0,
           // A bot drove for this person for a while: no time for the tables.
           helped: helped(index),
         }))
         .sort((a, b) => a.place - b.place),
+  }
+}
+
+/**
+ * The people have finished, some bots are still on the road. Nobody should wait
+ * for them, and nobody should see a table without their times: the rest of the
+ * race is reckoned here, faster than it would be driven. People who did not make
+ * it in time stand still and stay without a time. Call `step` until it is true.
+ */
+function wayHome(sim, bots) {
+  const from = sim.tick
+  const state = sim.save()
+  const late = new Set(sim.cars.flatMap((c, i) => (bots[i] || c.finished || c.out ? [] : [i])))
+  const words = bots.map((_, i) => (late.has(i) ? REST : BOT))
+  const list = words.map(() => ({}))
+  const most = from + (sim.survival ? HOME_LAST : HOME)
+  const done = () =>
+    sim.tick >= most ||
+    sim.tick >= LIMIT ||
+    (sim.survival ? sim.over : sim.cars.every((c, i) => c.finished || late.has(i)))
+  return {
+    from,
+    state,
+    late,
+    step(limit = SLICE) {
+      const until = performance.now() + limit
+      while (!done()) {
+        sim.step(words.map((w, i) => unpack(w, list[i])))
+        sim.harm?.events()
+        sim.harm?.struck()
+        if (sim.tick % 16 === 0 && performance.now() > until) return false
+      }
+      return true
+    },
   }
 }
 
@@ -90,7 +127,9 @@ export function frames({ sim, seats, round, send }) {
     humans,
     seats.map(s => s.name),
     i => helped.has(i),
+    i => !!home?.late.has(i),
   )
+  let home = null
   let over = false
   return {
     sim,
@@ -119,11 +158,12 @@ export function frames({ sim, seats, round, send }) {
     welcome(from) {
       const out = []
       if (from < frame) out.push(history1(round, from, log.subarray(from * n, frame * n)))
-      out.push(snapshot1(round, frame, sim.save()))
+      out.push(snapshot1(round, frame, home?.state ?? sim.save()))
       return out
     },
     step(now) {
-      while (!over && now >= start + ((frame + 1) * FRAME * 1000) / HZ) {
+      if (home) return void (over ||= home.step())
+      while (!home && now >= start + ((frame + 1) * FRAME * 1000) / HZ) {
         for (const i of humans)
           if (now - seen[i] > QUIET && !sim.cars[i].finished) {
             words[i] = BOT
@@ -136,13 +176,18 @@ export function frames({ sim, seats, round, send }) {
         }
         log.set(words, frame * n)
         for (let i = 0; i < n; i++) inputs[i] = unpack(words[i], list[i])
+        let end = false
         for (let k = 0; k < FRAME; k++) {
           sim.step(inputs)
-          over = court.step() || over
+          end = court.step() || end
         }
         frame++
         send(frame1(round, frame, frame % 30 ? 0 : checkOf(sim.save()), words))
-        if ((frame + 1) * FRAME > LIMIT) over = true
+        if (end || (frame + 1) * FRAME > LIMIT)
+          home = wayHome(
+            sim,
+            seats.map(s => !!s.bot),
+          )
       }
     },
   }
@@ -167,7 +212,9 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
     humans,
     seats.map(s => s.name),
     i => !seats[i].bot && lines[i].helped,
+    i => !!home?.late.has(i),
   )
+  let home = null
   let start = Infinity
   let next = 0
   let over = false
@@ -179,14 +226,18 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
   function drive(limit) {
     let to = limit
     for (const i of humans) to = Math.min(to, lines[i].line.end)
-    while (!over && sim.tick < to) {
+    while (!home && sim.tick < to) {
       const t = sim.tick
       for (let i = 0; i < n; i++) inputs[i] = unpack(lines[i].line.at(t), list[i])
       sim.step(inputs)
       sim.harm?.events() // Nobody listens here.
       sim.harm?.struck()
-      over = court.step()
       if (sim.tick % 240 === 0) check = [sim.tick, checkOf(sim.save())]
+      if (court.step())
+        home = wayHome(
+          sim,
+          seats.map(s => !!s.bot),
+        )
     }
   }
 
@@ -239,7 +290,7 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
       return over
     },
     get tick() {
-      return sim.tick
+      return home?.from ?? sim.tick
     },
     results: court.results,
     go(at) {
@@ -288,8 +339,8 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
         data.byte(s.bot ? 1 : 0)
         if (!s.bot) putSpan(data, s.line, 0, end)
       }
-      data.int(sim.tick)
-      if (sim.tick) data.bytes(sim.save())
+      data.int(home?.from ?? sim.tick)
+      if (sim.tick) data.bytes(home?.state ?? sim.save())
       return [data.done()]
     },
     /** A page that comes back counts its inputs from what the server has. */
@@ -301,6 +352,7 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
     step(now) {
       const at = nowTick(now)
       if (!(at >= 0) || over) return
+      if (home) return void (over = home.step())
       for (const i of humans) {
         const s = lines[i]
         if (now - s.seen > QUIET && s.line.last !== BOT) {
@@ -310,7 +362,7 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
         if (s.line.end < at - wait) s.line.end = at - wait
       }
       drive(at)
-      if (now < next && !over) return
+      if (now < next && !home) return
       next = Math.max(next + rate, now + rate / 2)
       share()
     },
