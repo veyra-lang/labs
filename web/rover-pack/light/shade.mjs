@@ -40,9 +40,9 @@ export const put = (text, mark, code) => {
 const WORLD = `
   #include <project_vertex>
   #ifdef USE_INSTANCING
-    vAt=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+    vLtAt=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
   #else
-    vAt=(modelMatrix*vec4(transformed,1.)).xyz;
+    vLtAt=(modelMatrix*vec4(transformed,1.)).xyz;
   #endif
 `
 // The ground casts no shadow itself, so it needs no distance from the shadow map.
@@ -62,23 +62,23 @@ const TOUCH = `
  * headlights, `fill` to the moon. `seen` = beams that it looks at.
  */
 function lit(s, world, o = {}) {
-  const { gloss = '0.', share = '0.', lamp = '', beam = 'diffuseColor.rgb*1.3', fill = '.45' } = o
+  const { gloss = '0.', share = '0.', lamp = '', beam = 'diffuseColor.rgb*1.05', fill = '.6' } = o
   const seen = o.seen ?? BESIDE[world.quality] ?? 1
   Object.assign(s.uniforms, world.uniforms)
-  s.vertexShader = 'varying vec3 vAt;\n' + put(s.vertexShader, '#include <project_vertex>', WORLD)
+  s.vertexShader = 'varying vec3 vLtAt;\n' + put(s.vertexShader, '#include <project_vertex>', WORLD)
   const f = put(
     s.fragmentShader,
     'void main() {',
-    `varying vec3 vAt;\nuniform vec3 beamGlow;\nuniform vec3 moonFill;\nuniform float headGlow;\n${SWITCH}${GLOW}${beams(world.count, seen)}\nvoid main() {`,
+    `varying vec3 vLtAt;\nuniform vec3 beamGlow;\nuniform vec3 moonFill;\nuniform float headGlow;\n${SWITCH}${GLOW}${beams(world.count, seen)}\nvoid main() {`,
   )
   s.fragmentShader = put(
     f,
     '#include <opaque_fragment>',
-    `if(headGlow+lampHigh.z>.004){
+    `if(headGlow+ltLampHigh.z>.004){
       vec3 shine;
       vec3 face=transformDirectionByInverseViewMatrix(normal,viewMatrix);
-      vec3 beam=headlights(vAt,face,normalize(cameraPosition-vAt),${gloss},shine);
-      outgoingLight+=${beam}*beam+diffuseColor.rgb*lampLight(vAt,face)${lamp}+shine*(${share});
+      vec3 beam=headlights(vLtAt,face,normalize(cameraPosition-vLtAt),${gloss},shine);
+      outgoingLight+=${beam}*beam+diffuseColor.rgb*ltLampLight(vLtAt,face)${lamp}+shine*(${share});
     }
     outgoingLight+=diffuseColor.rgb*moonFill*${fill};
     #include <opaque_fragment>`,
@@ -104,7 +104,7 @@ export function ground(material, stand, world) {
     f = put(
       f,
       '#include <lights_fragment_end>',
-      `vec2 stood=standing(vAt);
+      `vec2 stood=standing(vLtAt);
       #include <lights_fragment_end>
       float shade=max(.15,pow(stood.x,.9));
       reflectedLight.indirectDiffuse*=sqrt(stood.x);
@@ -124,7 +124,7 @@ export function ground(material, stand, world) {
       `vec3 glowing=vec3(0.);
       if(tailOn>.002){
         vec3 face=transformDirectionByInverseViewMatrix(normal,viewMatrix);
-        outgoingLight+=diffuseColor.rgb*tails(vAt,face,glowing)*9.;
+        outgoingLight+=diffuseColor.rgb*tails(vLtAt,face,glowing)*9.;
       }
       outgoingLight*=shade*(1.-.8*smoothstep(.15,.8,stood.y));
       outgoingLight+=glowing*(.12+diffuseColor.rgb*2.);
@@ -142,7 +142,7 @@ export function calmer(material, world) {
     s.fragmentShader = put(
       s.fragmentShader,
       'totalEmissiveRadiance=clouds*.24+vColor.rgb*light*',
-      'totalEmissiveRadiance=clouds*.24+switched(vSite)*vColor.rgb*light*',
+      'totalEmissiveRadiance=clouds*.24+ltSwitched(vSite)*vColor.rgb*light*',
     )
     const f = put(s.fragmentShader, '#include <lights_physical_fragment>', ROUGH)
     s.fragmentShader = put(f, '#include <opaque_fragment>', SANE)
@@ -158,11 +158,12 @@ export function near(material, world) {
 export function lamps(material, world) {
   after(material, 'lamps', world, (s, world) => {
     Object.assign(s.uniforms, world.uniforms)
-    s.vertexShader = 'varying vec3 vAt;\n' + put(s.vertexShader, '#include <project_vertex>', WORLD)
+    s.vertexShader =
+      'varying vec3 vLtAt;\n' + put(s.vertexShader, '#include <project_vertex>', WORLD)
     s.fragmentShader = put(
-      put(s.fragmentShader, 'void main() {', `varying vec3 vAt;\n${SWITCH}\nvoid main() {`),
+      put(s.fragmentShader, 'void main() {', `varying vec3 vLtAt;\n${SWITCH}\nvoid main() {`),
       '#include <opaque_fragment>',
-      `outgoingLight*=mix(.42,1.,switched(vAt));
+      `outgoingLight*=mix(.42,1.,ltSwitched(vLtAt));
       float most=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
       outgoingLight*=mix(1.,min(1.,1.1/max(.0001,most)),smoothstep(3.,16.,1./gl_FragCoord.w));
       #include <opaque_fragment>`,

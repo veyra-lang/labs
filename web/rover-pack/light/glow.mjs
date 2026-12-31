@@ -62,9 +62,9 @@ export function glow(T, Data) {
   }
   const none = plain(new Uint8Array(4), 1)
   const uniforms = {
-    lampMap: { value: none },
-    lampBox: { value: new T.V4(0, 0, 0, 0) },
-    lampHigh: { value: new T.V3(0, 1, 0) }, // lowest lamp, range, strength
+    ltLampMap: { value: none },
+    ltLampBox: { value: new T.V4(0, 0, 0, 0) },
+    ltLampHigh: { value: new T.V3(0, 1, 0) }, // lowest lamp, range, strength
   }
   return {
     uniforms,
@@ -86,26 +86,26 @@ export function glow(T, Data) {
         box[3] = Math.max(box[3], n.z + 7)
       }
       const made = glowOf(all, box)
-      uniforms.lampMap.value = plain(made.data, made.size)
-      uniforms.lampBox.value.set(box[0], box[1], 1 / (box[2] - box[0]), 1 / (box[3] - box[1]))
-      uniforms.lampHigh.value.set(made.low, made.range, 0)
+      uniforms.ltLampMap.value = plain(made.data, made.size)
+      uniforms.ltLampBox.value.set(box[0], box[1], 1 / (box[2] - box[0]), 1 / (box[3] - box[1]))
+      uniforms.ltLampHigh.value.set(made.low, made.range, 0)
     },
     clear() {
-      if (uniforms.lampMap.value !== none) uniforms.lampMap.value.dispose()
-      uniforms.lampMap.value = none
-      uniforms.lampHigh.value.z = 0
+      if (uniforms.ltLampMap.value !== none) uniforms.ltLampMap.value.dispose()
+      uniforms.ltLampMap.value = none
+      uniforms.ltLampHigh.value.z = 0
     },
   }
 }
 
 export const GLOW = `
-uniform sampler2D lampMap;
-uniform vec4 lampBox;
-uniform vec3 lampHigh;
-vec3 lampLight(vec3 at,vec3 n){
-  vec4 pool=texture2D(lampMap,(at.xz-lampBox.xy)*lampBox.zw);
+uniform sampler2D ltLampMap;
+uniform vec4 ltLampBox;
+uniform vec3 ltLampHigh;
+vec3 ltLampLight(vec3 at,vec3 n){
+  vec4 pool=texture2D(ltLampMap,(at.xz-ltLampBox.xy)*ltLampBox.zw);
   // Nothing above the lamps, and less on faces that look down.
-  float under=1.-smoothstep(-.2,1.1,at.y-lampHigh.x-pool.a*lampHigh.y);
-  return pool.rgb*pool.rgb*2.*lampHigh.z*under*(.62+.38*n.y);
+  float under=1.-smoothstep(-.2,1.1,at.y-ltLampHigh.x-pool.a*ltLampHigh.y);
+  return pool.rgb*pool.rgb*2.*ltLampHigh.z*under*(.62+.38*n.y);
 }
 `

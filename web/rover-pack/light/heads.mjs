@@ -39,7 +39,7 @@ vec3 headlights(vec3 at,vec3 n,vec3 eye,float sharp,out vec3 shine){
     float light=power*(wide.x+wide.y)*cut*down*close*fade*fade/(1.+far*reach);
     vec3 l=-d*inversesqrt(max(far,1e-4));
     float facing=dot(n,l);
-    vec3 tone=mix(vec3(1.,.90,.74),vec3(.86,.94,1.),bar);
+    vec3 tone=mix(vec3(1.,.87,.66),vec3(.86,.94,1.),bar);
     sum+=tone*light*sqrt(max(0.,facing));
     if(sharp>0.){
       // The lamp itself in water or lacquer: a streak towards the eye.

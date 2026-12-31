@@ -55,8 +55,8 @@ export function light(host, pack) {
       uniforms: {
         ...beam.uniforms,
         ...bulbs.uniforms,
-        lampsOn: { value: 1 },
-        lampsAll: { value: 1 },
+        ltLampsOn: { value: 1 },
+        ltLampsAll: { value: 1 },
         beamGlow: { value: new host.T.V3(0.68, 0.32, 0.13) },
         // Cool light without a direction: at night one still reads the road far ahead.
         moonFill: { value: new host.T.V3() },
@@ -97,7 +97,9 @@ export function light(host, pack) {
     mist?.dispose()
     mist = cone(host.T, w)
     n.root.add(mist.mesh)
-    bulbs.take(n.root.getObjectByName('Lens scatter around bulbs'), track.nodes, extra)
+    // The fair of circuit 50 makes a finer picture of its lamps itself (fair.mjs).
+    if (!n.maps?.lamps)
+      bulbs.take(n.root.getObjectByName('Lens scatter around bulbs'), track.nodes, extra)
     day.always = extra.some(l => l.always)
     extra.length = 0
     const air = n.air
@@ -148,7 +150,9 @@ export function light(host, pack) {
       const dt = Math.min(1, time - last)
       last = time
       const level = day?.heads ?? 0
-      beam.update(cars, me, host.stage().camera.position, level, dt, api.lampOf, api.bar, left)
+      const power = level * (0.35 + 0.65 * (day?.dark ?? 1))
+      beam.update(cars, me, host.stage().camera.position, power, dt, api.lampOf, api.bar, left)
+      beam.uniforms.headGlow.value = level
       if (cars[me]) mist?.update(cars[me], weak() ? 0 : (day?.mist ?? 0), cam === 0 || cam === 1)
     }
     if (api.count !== cars.length) {
