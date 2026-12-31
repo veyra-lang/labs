@@ -4,6 +4,8 @@ The [Veyra licence](LICENSE) covers the original project. Third-party components
 
 ## Published site
 
+- Rover Rally generates local room and lap QR codes with [uqr](https://github.com/unjs/uqr). The game's HTML includes the MIT notice.
+
 - The in-browser project downloads use [fflate](https://github.com/101arrowz/fflate) for ZIP compression. Its MIT licence is included in the corresponding pages.
 - The [Khronos glTF validator](https://github.com/KhronosGroup/glTF-Validator) runs during export checks. The browser does not need it to save a model.
 

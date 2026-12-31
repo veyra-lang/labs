@@ -601,11 +601,17 @@
   overscroll-behavior: contain;
 }
 .handheld .closing-skip {
+  display: flex;
+  align-items: center;
   min-height: 44px;
   bottom: var(--foot);
   opacity: 1;
   background: #101417d9;
   padding-inline: 16px;
+}
+.handheld .closing-title {
+  bottom: calc(var(--foot) + 52px);
+  max-width: calc(100vw - 2 * var(--x));
 }
 @media (max-aspect-ratio: 91/100) {
   .handheld[data-screen='award'] .outcome {

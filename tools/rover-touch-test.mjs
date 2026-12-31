@@ -323,6 +323,13 @@ async function finish(p) {
     return r.race.cars[0].finished
   }, pilots)
   assert.ok(time > 0)
+  // A close finish can play a short film before the result. The lab clock
+  // is stopped, so exercise the actual tap-to-skip path after its grace period.
+  if (await p.locator('.closing-skip').count()) {
+    assert.equal(await p.locator('.closing-skip').textContent(), 'Tap to skip')
+    await p.waitForTimeout(540)
+    await p.touchscreen.tap(130, 170)
+  }
   await wait(p, 'award')
   await shot(p, 'finish')
   await act(p, 'replay')
@@ -371,6 +378,31 @@ async function multiplayer(a, b) {
   }
   await act(a, 'create')
   const code = await a.locator('.room-code .code').textContent()
+  await act(a, 'room-qr')
+  const dialog = a.locator('.invite-sheet')
+  await dialog.locator('figure svg').waitFor()
+  assert.equal(await dialog.locator('.invite-code').inputValue(), code)
+  const link = await dialog.locator('.invite-link').inputValue()
+  assert.equal(link, origin + route + '?room=' + code)
+  await shot(a, 'invite')
+  if (shots) await dialog.locator('figure svg').screenshot({ path: path.join(shots, 'qr.png') })
+  for (const [w, h] of [
+    [320, 568],
+    [568, 320],
+    [820, 1180],
+    [844, 390],
+  ]) {
+    await size(a, w, h)
+    await reachable(a, '.invite-sheet .action')
+    assert.ok(await dialog.evaluate(el => el.scrollHeight <= el.clientHeight + 1))
+    if (w === 320 || w === 568) await shot(a, 'invite-' + w)
+  }
+  await dialog.locator('.action').tap()
+  await dialog.waitFor({ state: 'detached' })
+  await b.goto(link)
+  await b.locator('#ticket:enabled').waitFor()
+  assert.equal(await b.locator('#ticket').inputValue(), code)
+  await b.locator('#ticket').fill('')
   await size(b, 568, 320)
   await b.locator('#ticket').tap()
   // Model a landscape software keyboard and a browser that has already
@@ -412,6 +444,11 @@ async function multiplayer(a, b) {
   assert.equal(await b.evaluate(() => rally.profile.name), 'Rae')
   await act(b, 'ready')
   await a.waitForFunction(() => document.querySelectorAll('.seat .ready').length > 0)
+  await act(a, 'room-qr')
+  await dialog.waitFor()
+  await a.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  assert.equal(await a.evaluate(() => rally.pack.net.room?.code), code)
   await shot(a, 'room')
   await shot(b, 'room-tablet')
   await size(b, 320, 568)

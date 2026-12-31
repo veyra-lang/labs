@@ -4,7 +4,10 @@ import { integrity } from './integrity.mjs'
 import { Resvg } from '@resvg/resvg-js'
 import { VERSION } from '../version.mjs'
 
-export const head = `<link rel="manifest" href="./manifest.webmanifest">
+const licence = fs.readFileSync(new URL('../LICENSE', import.meta.resolve('uqr')), 'utf8')
+export const head = `<!-- uqr
+${licence}-->
+<link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./pack/rover-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

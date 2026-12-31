@@ -9,11 +9,17 @@ import { batteryLimit } from '../web/rover-pack/perf.mjs'
 import { pacer, FLOOR } from '../web/rover-pack/pace.mjs'
 import { pack, unpack, coarse, REST } from '../web/rover-pack/wire.mjs'
 import { integrity, scriptPolicy } from '../web/rover-pack/app/integrity.mjs'
+import { roomLink } from '../web/rover-pack/invite.mjs'
 
 const wheel = { left: 20, width: 160 }
 const pedals = { split: 310, boost: 630, mirror: false }
 const neutral = () => unpack(REST)
 const tick = (pad, dt = 1 / 60) => pad.read(neutral(), dt)
+
+test('a room invitation carries only the new code and preserves the installation path', () => {
+  const game = 'https://example.test/games/rover-rally/'
+  assert.equal(roomLink(game + '?touch=1&room=F4X9A#duel=old', 'Z2LK3'), game + '?room=Z2LK3')
+})
 
 test('a local socket change renews just the script hash and preserves the offline content', () => {
   const body = 'const room = "Rover Rally · ws://127.0.0.1:8080/"'

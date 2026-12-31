@@ -19,8 +19,10 @@ and `offline.json`. Keep these files together when publishing under a subdirecto
 ## Phones and tablets
 
 **Race now** starts a local six-rover race. The first course is Sunshade Loop.
-Pick **Online** to race with friends. Paste a room code or the whole invitation
-into the Code field. A player can name their rover before joining.
+Pick **Online** to race with friends. In a room, tap **QR code**. A scan on the
+other device opens the game with the room code filled in, ready to join. The
+page makes the QR locally. The Code field also accepts the whole invitation.
+A player can name their rover before joining.
 
 - Steer with either arrow. Slide toward the middle for a finer turn. Move the
   other thumb between gas and brake, or slide up for turbo if fitted.

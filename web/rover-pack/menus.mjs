@@ -31,6 +31,7 @@ import { shine } from './decals.mjs'
 import { streakNow, turnTo } from './driver.mjs'
 import { moment } from './drama.mjs'
 import { decode, encode, line } from './duel.mjs'
+import { showInvite } from './invite.mjs'
 import { focus } from './focus.mjs'
 import { gates } from './gates.mjs'
 import { esc } from './hud.mjs'
@@ -245,6 +246,7 @@ export function menus(host, pack) {
   addEventListener(
     'keydown',
     e => {
+      if (e.target.closest?.('.invite-sheet')) return
       if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches?.('input,select,textarea')) return
       if (e.key === 'Escape') {
         if (closeCard()) e.stopImmediatePropagation()
@@ -659,8 +661,13 @@ export function menus(host, pack) {
     // The search ended without a room: race bots instead and say so.
     choose.close()
     if (seeking?.kind === 'queue' && !seeking.met) return bots(seeking.wish)
+    // An invite can arrive before the first handshake. Redraw the disabled
+    // Join button when the link comes up, keeping even a partly typed code.
+    const entered = mode === 'refresh' ? $('#ticket') : null
+    const editing = entered && entered === document.activeElement
     const code =
-      mode === 'code' && !seeking ? (new URLSearchParams(location.search).get('room') ?? '') : ''
+      entered?.value ??
+      (mode === 'code' && !seeking ? new URLSearchParams(location.search).get('room') : '')
     seeking = null
     drawn = loungeKey()
     host.menu(
@@ -675,13 +682,21 @@ export function menus(host, pack) {
       'online',
       shotOf(40),
     )
-    if (code) $('#ticket').value = code.toUpperCase()
+    if (code || editing) {
+      const ticket = $('#ticket')
+      ticket.value = code.toUpperCase()
+      if (editing && !ticket.disabled) {
+        ticket.focus({ preventScroll: true })
+        ticket.setSelectionRange(entered.selectionStart, entered.selectionEnd)
+      }
+      ticket.scrollIntoView({ block: 'nearest' })
+    }
     // One of a player: ask for its name once.
     if (seen.circuit > 999 && !mine() && net.can('circuits'))
       net.ask('circuit', null, seen.circuit).then(c => {
         if (c) choose.learn(c)
         else delete seen.circuit
-        if (c && !seeking && host.screen() === 'online') screens.online()
+        if (c && !seeking && host.screen() === 'online') pack.lounge('refresh')
       })
     openRooms()
     if (net.can('friends'))
@@ -1156,9 +1171,7 @@ export function menus(host, pack) {
       if (node) node.innerHTML = page.rating(race.rating)
       climbed(race)
     } else if (event?.type === 'link' && host.screen() === 'online') {
-      const ticket = $('#ticket')
-      if (!seeking && !ticket?.value && ticket !== document.activeElement && drawn !== loungeKey())
-        screens.online()
+      if (!seeking && drawn !== loungeKey()) pack.lounge('refresh')
     } else if (event?.type === 'link' && host.screen() === 'home') {
       const node = $('.door[data-act="online"] small')
       if (node)
@@ -1288,7 +1301,7 @@ export function menus(host, pack) {
         host.notice('Link copied')
       }
     } catch (error) {
-      if (error?.name !== 'AbortError') host.notice('Your browser blocked the clipboard.')
+      if (error?.name !== 'AbortError' && race === host.race()) showInvite(host, url.href)
     }
   }
 

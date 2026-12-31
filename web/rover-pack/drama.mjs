@@ -98,11 +98,12 @@ export function drama(host, pack) {
 
   const leave = () => {
     if (!reel) return
-    const { race, next } = reel
+    const { race, next, done } = reel
+    clearTimeout(done)
     reel = null
     removeEventListener('keydown', skip, true)
     removeEventListener('pointerdown', skip, true)
-    document.documentElement.classList.remove('closing')
+    document.documentElement.classList.remove('closing', 'crossed')
     race.cam = 0
     race.rate = 1
     host.finale.reset()
@@ -134,7 +135,7 @@ export function drama(host, pack) {
       'replay',
       `<div class="closing-bars" aria-hidden="true"></div>
 <div class="closing-title" role="status"><b>${close.title}</b><span>${close.gap < 9 ? `${close.gap.toFixed(3)} s ${mine.place < rival.place ? 'ahead of' : 'behind'} ${name}` : `Ahead of ${name}`}</span>${close.credits ? `<em>+${money(close.credits)}</em>` : ''}</div>
-<div class="closing-skip">Any key to skip</div>
+<div class="closing-skip">${pack.touch?.handheld ? 'Tap to skip' : 'Any key to skip'}</div>
 <div hidden><button data-act="toggle-play"></button><input id="seek"><output id="stamp"></output></div>`,
     )
     document.documentElement.classList.add('closing')
@@ -157,10 +158,7 @@ export function drama(host, pack) {
       }
       if (race.at >= race.to && !reel.over) {
         reel.over = true
-        setTimeout(() => {
-          document.documentElement.classList.remove('crossed')
-          leave()
-        }, 420)
+        reel.done = setTimeout(leave, 420)
       }
       return { rival: reel.close.rival, t: (race.at - reel.from) / (reel.to - reel.from) }
     },
