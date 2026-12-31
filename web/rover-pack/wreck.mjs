@@ -319,6 +319,8 @@ export function wreck(race, track, options = {}) {
 
   /** Remember a dent (kind 0) or a scrape (kind 1). Close ones grow together. */
   function mark(i, x, y, z, nx, ny, nz, s, kind) {
+    // Behind the line nobody steers: what happens there costs nothing.
+    if (body.finished[i]) return
     version++
     const r = row(i)
     const h = list(i)
@@ -371,6 +373,7 @@ export function wreck(race, track, options = {}) {
 
   /** A blow of p m/s that pushes the rover along (nx, ny, nz). */
   function blow(i, tick, x, y, z, nx, ny, nz, p, from) {
+    if (body.finished[i]) return
     const r = row(i)
     // One crash touches for many ticks. Only a harder one counts again.
     if (tick - state[r + LAST] < 16 && p < state[r + HARD] * 1.25) return
