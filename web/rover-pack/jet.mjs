@@ -8,6 +8,9 @@
 // rest, the speed where it ends, how much harder it hits in the first moment, and
 // how many ticks that takes to fade. The garage may give a rover its own jet.
 export const JET = { thrust: 6.5, peak: 14, kick: 1.4, fade: 36 }
+// The roads are too short for a full push at any speed. From 11 to 14 m/s every jet
+// eases down to `push`; a big one still kicks harder and ends later, at its own peak.
+const FAST = { from: 11, over: 3, push: 3 }
 
 export function gate(race, jets) {
   const { body, wheel } = race.data
@@ -48,7 +51,9 @@ export function gate(race, jets) {
     /** The turbine burns for `lit` ticks now; 0 = it is off. */
     blow(i, lit) {
       const jet = own[i]
-      body.thrust[i] = lit ? jet.thrust * hit(i, lit) : 0
+      const fast = Math.max(0, Math.min(1, (body.speed[i] - FAST.from) / FAST.over))
+      const push = jet.thrust - Math.max(0, jet.thrust - FAST.push) * fast
+      body.thrust[i] = lit ? push * hit(i, lit) : 0
       body.thrustTop[i] = jet.peak
     },
   }
