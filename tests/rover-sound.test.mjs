@@ -497,3 +497,35 @@ test('the sound of the pack opens the effects of the game and gives them the des
   for (const name of ['master', 'game', 'room', 'motor', 'send', 'cue', 'ride', 'tach', 'preview'])
     assert.equal(typeof pack.sound[name], 'function', name)
 })
+
+test('the rev counters live through a race, its results and builds that say little', async () => {
+  const { sound } = await import('../web/rover-pack/sound.mjs')
+  const builds = [{ engine: 'petrol', stage: 1 }, { turbine: 1 }, {}, undefined]
+  const cars = builds.map(() => rolling(6, 1))
+  const motor = i => ({ id: builds[i]?.engine ?? 'electric', gear: i ? 0 : 2, top: 9 })
+  const race = {
+    players: builds.map(build => ({ loadout: { build } })),
+    me: 0,
+    countdown: 0,
+    results: null,
+    local: { actual: { motor } },
+  }
+  const pack = { sound() {}, effects() {}, input() {}, begin() {} }
+  sound({ race: () => race, settings: () => ({ muted: false, effects: 0.8 }) }, pack)
+  const drive = () => {
+    for (let k = 0; k < 60; k++) pack.effects(cars, 0, k / 60, 1 / 60)
+    for (const i of builds.keys()) assert.ok(Number.isFinite(pack.sound.tach(i).rpm), `${i}`)
+  }
+  drive()
+  assert.equal(pack.sound.tach(0).gear, 2, 'the gear of the simulation')
+  // With the results the simulation is gone.
+  race.results = [{}]
+  drive()
+  race.results = null
+  race.local = null
+  drive()
+  // A race without the builds has no gears for this engine: it finds its own.
+  race.local = { actual: { motor: () => ({ id: 'electric', gear: 0, top: 9 }) } }
+  drive()
+  assert.ok(pack.sound.tach(0).gear > 0)
+})
