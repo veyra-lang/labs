@@ -4,7 +4,7 @@ import test from 'node:test'
 import { braking, jumps } from '../web/rover-pack/course/bends.mjs'
 import { circuit } from '../web/rover-pack/course/index.mjs'
 import { prepare } from '../web/rover-pack/course/pilot.mjs'
-import { birdShape, parkedShape, places } from '../web/rover-pack/crowd.mjs'
+import { birdShape, crowd, parkedShape, places } from '../web/rover-pack/crowd.mjs'
 import { bagShape, kefirShape } from '../web/rover-pack/goods.mjs'
 import { ferry } from '../web/rover-pack/motion.mjs'
 import { WEAR, dogShape, dressed, personShape } from '../web/rover-pack/people.mjs'
@@ -288,6 +288,110 @@ test('a person and a bird are small shapes', () => {
   assert.ok(Math.min(...y) >= 0 && Math.max(...y) < 1.9)
   assert.ok(birdShape(engine).index.array.length / 3 < 110)
   assert.ok(parkedShape(engine).index.array.length / 3 < 900)
+})
+
+/** A little more of the engine: things that stand many times in the scene. */
+class Matrix {
+  elements = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  compose() {
+    return this
+  }
+}
+class Point {
+  constructor(x = 0, y = 0, z = 0) {
+    Object.assign(this, { x, y, z })
+  }
+  add() {
+    return this
+  }
+  multiplyScalar() {
+    return this
+  }
+  distanceTo() {
+    return 1
+  }
+}
+const stage = {
+  ...engine,
+  Color: class extends engine.Color {
+    constructor(hex = 0) {
+      super()
+      this.set(hex)
+    }
+  },
+  Geometry: class extends engine.Geometry {
+    computeBoundingSphere() {
+      this.boundingSphere = { clone: () => ({ center: { copy() {} } }) }
+    }
+  },
+  Group: class {
+    children = []
+    add(...list) {
+      this.children.push(...list)
+    }
+    traverse() {}
+  },
+  Instanced: class {
+    places = []
+    constructor(geometry, material, count) {
+      Object.assign(this, { geometry, material, count })
+    }
+    setMatrixAt(k, matrix) {
+      this.places[k] = [...matrix.elements]
+    }
+    setColorAt() {}
+  },
+  InstancedAttribute: engine.Attribute,
+  Matrix,
+  Plane: class {},
+  Quat: class {
+    setFromAxisAngle() {}
+  },
+  Shader: class {},
+  V3: Point,
+}
+
+test('people and dogs are drawn where they stand', () => {
+  const track = circuit(1)
+  let seed = 7
+  const dice = () => () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const root = new stage.Group()
+  const lawn = {
+    track,
+    quality: 2,
+    root,
+    clock: { value: 0 },
+    seaLevel: -9,
+    covered: () => false,
+    verge: () => 'lawn',
+    clear: () => true,
+    height: () => 0,
+    edge(s, side, out) {
+      const p = track.sample(s, side * (track.sample(s).width + out))
+      return { x: p.x, y: 0, z: p.z, yaw: p.yaw }
+    },
+  }
+  crowd(stage, { dice, Lambert: class {} }, lawn)
+  const drawn = root.children[0].children
+  const own = drawn.filter(m => m.name === 'People' || m.name === 'Dogs')
+  assert.ok(own.some(m => m.name === 'Dogs'))
+  // The shader adds the place itself, so the matrix must not move or scale anything.
+  for (const m of own) {
+    assert.equal(m.places.length, m.count)
+    for (const place of m.places) assert.deepEqual(place, new Matrix().elements, m.name)
+  }
+  // Every foot has its shade.
+  const shades = drawn.find(m => m.name === 'Shade of people').places
+  for (const m of own) {
+    const at = m.geometry.attributes.place.array
+    for (let k = 0; k < m.count; k++) {
+      const [x, z] = [at[k * 4], at[k * 4 + 2]]
+      assert.ok(
+        shades.some(e => Math.hypot(e[12] - x, e[14] - z) < 0.01),
+        `${m.name} ${k}`,
+      )
+    }
+  }
 })
 
 // The simulation is not in this repository. RALLY_SIM names a module that

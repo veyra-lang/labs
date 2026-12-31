@@ -366,16 +366,16 @@ export function crowd(T, W, n, { dark = false } = {}) {
 
   const who = { value: [0, 0, 0, -1] }
   const uniforms = { seconds: n.clock, who }
-  const small = new T.Matrix()
   /** Many copies of one shape, each with its own numbers, and a true sphere around them. */
   const many = (shape, material, list, numbers, name) => {
     const g = new T.Geometry()
+    const still = new T.Matrix()
     for (const [key, a] of Object.entries(shape.attributes)) g.setAttribute(key, a)
     g.setIndex(shape.index)
     const m = new T.Instanced(g, material, list.length)
     const all = {}
     list.forEach((one, k) => {
-      m.setMatrixAt(k, small)
+      m.setMatrixAt(k, still)
       const own = { place: [one.p.x, one.p.y, one.p.z, one.face], ...numbers(one) }
       for (const [key, v] of Object.entries(own)) (all[key] ??= []).push(...v)
     })
@@ -418,8 +418,9 @@ export function crowd(T, W, n, { dark = false } = {}) {
       }),
       Math.max(1, feet.length),
     )
+    const flat = new T.Matrix()
     feet.forEach(({ p }, k) => {
-      const e = small.elements
+      const e = flat.elements
       e.fill(0)
       e[0] = e[10] = 0.66
       e[5] = 1
@@ -427,7 +428,7 @@ export function crowd(T, W, n, { dark = false } = {}) {
       e[13] = p.y + (winter ? 0.09 : 0.035)
       e[14] = p.z
       e[15] = dark ? 0.6 : 0.85
-      shades.setMatrixAt(k, small)
+      shades.setMatrixAt(k, flat)
     })
     shades.count = feet.length
     shades.frustumCulled = false
