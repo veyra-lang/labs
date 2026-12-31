@@ -232,15 +232,18 @@ const shapes = {
   },
 
   narrow(e) {
+    // The far end of the water is a ramp of planks. An upright wall there would throw
+    // everybody who fell in on the roof.
+    const rise = Math.min(e.length * 0.5, e.depth / CLIMB)
     const cut = w => e.side * (w - e.lane + 0.2) // where the lane at the side begins
     const f = (q, d, w, o) => {
-      const wall = Math.min(1, Math.min(q - 0.8, e.length - 0.8 - q) / 0.4)
+      const wall = Math.min(1, (q - 0.8) / 0.4, (e.length - 0.8 - q) / rise)
       const on = strip(d, e.d, e.bridge)
       const by = edge(d, w, e.lane, e.side)
       if (wall > 0) o.y -= e.depth * wall * (1 - Math.max(on, by))
       if (on > 0.5) o.g = e.ground
       else if (by > 0.5) o.g = q > 0.5 && q < e.length - 0.5 ? e.by : o.g
-      else if (wall > 0.5) o.g = 4
+      else if (wall > 0.02) o.g = q > e.length - 1.1 - rise ? 2 : 4
     }
     // Drivers leave a hand free at each edge.
     const low = e.d - e.bridge / 2 + 0.2
@@ -252,7 +255,7 @@ const shapes = {
       pools: [
         {
           from: 0.8,
-          to: e.length - 0.8,
+          to: e.length - 0.8 - rise * 0.45,
           level: -0.45 * e.depth,
           deep: true,
           inside: (d, w) =>

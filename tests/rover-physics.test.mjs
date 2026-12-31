@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { between, rescue } from '../web/rover-pack/physics.mjs'
+import { circuit as salvage } from '../web/rover-pack/course/index.mjs'
 import { feel, weatherOf } from '../web/rover-pack/forecast.mjs'
 import { KINDS, chassis } from '../web/rover-pack/kinds.mjs'
 import { dice, tuned } from '../web/rover-pack/race.mjs'
@@ -740,4 +741,25 @@ test('between two ticks a rover turns the short way, also over its roof', () => 
   assert.ok(Math.abs(Math.abs(to.roll) - 3) < 0.01, 'roll ' + to.roll)
   between(to, a, b, 0.5)
   assert.ok(Math.abs(Math.abs(to.roll) - 1.5) < 0.05, 'half way ' + to.roll)
+})
+
+test('the direction for the camera is right again after a spin', () => {
+  // Between the wrecks rovers are hit, spin round and roll over. One of them once kept
+  // looking backwards for the rest of the race, and the camera stood in front of it.
+  const race = rover(binary, salvage(12), {
+    players: Array(6).fill({}),
+    laps: 2,
+    skill: 2,
+    seed: 5,
+  })
+  const wrong = Array(6).fill(0)
+  for (let k = 0; k < 2400; k++) {
+    race.step([])
+    race.cars.forEach((c, i) => {
+      const upright = Math.cos(c.roll) * Math.cos(c.pitch) > 0.5
+      const off = Math.abs(Math.atan2(Math.sin(c.heading - c.yaw), Math.cos(c.heading - c.yaw)))
+      wrong[i] = upright && off > 0.6 ? wrong[i] + 1 : 0
+      assert.ok(wrong[i] < 60, `rover ${i} at tick ${k}: ${off.toFixed(2)} rad`)
+    })
+  }
 })

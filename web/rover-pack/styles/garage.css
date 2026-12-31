@@ -838,6 +838,25 @@
   [data-line='tires'] .figure {
     line-height: 1.12;
   }
+  /* Nine figures of a kind: all of them fit below the coins, so the story goes. */
+  [data-page='rover'] .bench-info .note {
+    display: none;
+  }
+  [data-page='rover'] .figures {
+    gap: 2px;
+  }
+  [data-page='rover'] .figures h3 {
+    gap: 0.6em;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  [data-page='rover'] .figure {
+    line-height: 1.08;
+    row-gap: 1px;
+  }
+  [data-page='rover'] .gauge {
+    height: 3px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .bench-info .action.shake,
