@@ -16,9 +16,9 @@ const BODIES = { rookie, loaf, pebble, picnic, pip, barrow, cupid, goose }
 /** game: { Build, ink, lens, bolt, tire(detail, loadout) -> { mesh, fits } } */
 export function models(game) {
   const t = tools(game)
-  const build = (detail, id, part) => {
+  const build = (detail, id, part, m = MOUNTS[id]) => {
     const b = new game.Build(detail)
-    const mark = BODIES[id][part](b, MOUNTS[id], t)
+    const mark = BODIES[id][part](b, m, t)
     b.region = 0
     return { b, mark }
   }
@@ -34,8 +34,8 @@ export function models(game) {
       return b.geometry()
     },
     /** A wheel in metres, its axis along y, the outer side up. */
-    wheel(detail, id, loadout) {
-      const { r, w } = MOUNTS[id].wheel
+    wheel(detail, id, loadout, m = MOUNTS[id]) {
+      const { r, w } = m.wheel
       const { mesh, fits } = game.tire(detail, loadout)
       // One that fits already has the rim of the kind.
       if (fits || !has(id, 'rim')) return mesh
@@ -73,6 +73,6 @@ export function models(game) {
       return b.geometry()
     },
     /** A leg in the frame of the game. */
-    leg: (detail, id) => build(detail, id, 'leg').b.geometry(),
+    leg: (detail, id, m) => build(detail, id, 'leg', m).b.geometry(),
   }
 }

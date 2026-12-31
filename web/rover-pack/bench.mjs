@@ -8,7 +8,7 @@ import { KINDS, livery, mounts } from './kinds.mjs'
 import { mend, wounds } from './repair.mjs'
 import { buy, count, equip, item, next, offer, payday, shelf } from './shop.mjs'
 import { tread } from './tire-art.mjs'
-import { ENGINES, GROUPS, LINES, ROADS, line, plain } from './upgrades.mjs'
+import { ENGINES, GROUPS, LINES, ROADS, line, plain, tire } from './upgrades.mjs'
 
 const num = n => Math.round(n).toLocaleString('en-US')
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
@@ -20,13 +20,14 @@ const ABOUT = {
   intake: ['refill'],
   engine: ['top', 'start', 'climb'],
   gears: ['top', 'start'],
-  springs: ['bumps'],
+  springs: ['clear', 'bumps'],
+  wheels: ['wheel', 'clear', 'loose', 'bumps'],
   wing: ['corner', 'top'],
   kit: ['top', 'armour'],
   frame: ['mass', 'start'],
 }
 // What tells one kind of rover from another.
-const KIND = ['top', 'start', 'corner', 'turn', 'loose', 'bumps', 'air', 'mass', 'armour']
+const KIND = ['top', 'start', 'corner', 'turn', 'loose', 'bumps', 'clear', 'air', 'mass', 'armour']
 const LOOKS = {
   trail: { name: 'Turbo trail', list: TRAILS },
   glow: { name: 'Underglow', list: GLOWS },
@@ -84,6 +85,15 @@ export function bench(host, pack) {
   function linesOf(group) {
     const b = own().build
     const list = []
+    if (group === 'tires')
+      list.push({
+        id: 'tires',
+        name: 'Tires',
+        have: own().tires.length,
+        worn: 0,
+        most: 0,
+        note: tire(b.tire).name,
+      })
     if (group === 'engine')
       for (const e of ENGINES) {
         const have = own().engines[e.id]
@@ -223,7 +233,7 @@ export function bench(host, pack) {
   const lineHtml = l =>
     button(
       'bench-line:' + l.id,
-      `<b>${l.name}</b>${pips(l.have, l.worn, l.most)}`,
+      `<b>${l.name}</b>${l.most ? pips(l.have, l.worn, l.most) : `<small>${esc(l.note)}</small>`}`,
       'bench-line' + (l.on ? ' is-on' : ''),
       `data-line="${l.id}" aria-pressed="${l.id === last.line[last.group]}"`,
     )
@@ -257,7 +267,8 @@ export function bench(host, pack) {
     const { group } = last
     const id = last.line[group]
     if (whole) {
-      $('.bench-lines').innerHTML = group === 'tires' ? '' : linesOf(group).map(lineHtml).join('')
+      $('.bench-lines').innerHTML = linesOf(group).map(lineHtml).join('')
+      $('.bench').dataset.line = id
       $('.bench').dataset.group = group
       mark('bench:' + group)
       $('.bench-steps').innerHTML = shelf(id).map(chip).join('')
@@ -634,7 +645,8 @@ export function bench(host, pack) {
           : { x: 0.5, y: page === 'repair' ? 0.25 : 0.26, zoom: 0.86 }
       // Tires and kinds of rovers stand in two rows, so the rover stands higher.
       const rows =
-        innerHeight > 520 && (page === 'rover' || (page === 'upgrades' && last.group === 'tires'))
+        innerHeight > 520 &&
+        (page === 'rover' || (page === 'upgrades' && last.line[last.group] === 'tires'))
       const low = page === 'upgrades' && last.group === 'body'
       return page === 'upgrades'
         ? { x: wide > 1.92 ? 0.455 : rows || low ? 0.48 : 0.47, y: rows ? 0.39 : 0.42, zoom: 0.88 }

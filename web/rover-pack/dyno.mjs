@@ -170,7 +170,12 @@ export function clear(track) {
 
 /** A race of a build alone on a circuit: seconds per lap. */
 export function* drive(sim, track, build, { seed = 7, laps = 1, max = 120, kind = DEFAULT } = {}) {
-  const base = sim(track, { players: [{ chassis: chassis({ kind }) }], laps, skill: 2, seed })
+  const base = sim(track, {
+    players: [{ chassis: chassis({ kind, build }) }],
+    laps,
+    skill: 2,
+    seed,
+  })
   const specs = outfit(base, [build], [kind])
   const race = tuned(base, track, { skill: 2, specs, items: layout(track, { nuts: false }) })
   const go = tester(base, track)
@@ -284,7 +289,7 @@ export function truth(sim, build, kind = DEFAULT) {
   }
   const go = (road, seconds) => {
     const base = sim(road, {
-      players: [{ chassis: chassis({ kind }) }],
+      players: [{ chassis: chassis({ kind, build }) }],
       laps: 9,
       skill: 2,
       seed: 7,

@@ -149,14 +149,18 @@ export function leg(detail, { springs = 0, gears = 0 } = {}, mounts) {
         4,
       )
   }
-  // Other kinds: another track, another ride height.
+  // Another track, another ride height: the part at the wheel keeps its shape, what
+  // is above it gets longer.
   const m = mounts
   if (m) {
-    const kx = m.wheel.x / 0.235
-    const ky = (m.leg.y - m.wheel.y) / (HOLD - 0.105)
+    const out = m.wheel.x / 0.235
+    const long = m.leg.y - m.wheel.y
+    const knee = HUB + 0.042
+    const tall = (long + HUB - 0.0001 + -knee) / -knee
     for (let k = 0; k < f.p.length; k += 3) {
-      f.p[k] *= kx
-      f.p[k + 1] *= ky
+      f.p[k] *= out
+      const y = f.p[k + 1]
+      f.p[k + 1] = y > knee ? y * tall : y + knee * (tall - 1)
     }
   }
   return f

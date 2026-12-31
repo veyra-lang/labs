@@ -2,7 +2,7 @@
 // on, worked out from the same numbers that go into the simulation. The test
 // drives the simulation and checks that they are true.
 import { GAINS } from './gains.mjs'
-import { DEFAULT, MOUNTS, chassis } from './kinds.mjs'
+import { DEFAULT, MOUNTS, chassis, mounts } from './kinds.mjs'
 import { JET } from './jet.mjs'
 import { HZ, TURBO } from './race.mjs'
 import { spec } from './upgrades.mjs'
@@ -69,6 +69,8 @@ export const FIGURES = {
   turn: { name: 'Turning at 30 km/h', unit: '°/s', low: 45, high: 76, digits: 0 },
   air: { name: 'Air drag', unit: '%', low: 150, high: 55, digits: 0, less: true },
   mass: { name: 'Weight', unit: 'kg', low: 36, high: 19, digits: 1, less: true },
+  wheel: { name: 'Wheels', unit: 'cm', low: 12, high: 32, digits: 1 },
+  clear: { name: 'Ground clearance', unit: 'cm', low: 5, high: 30, digits: 1 },
   range: { name: 'Full power for', unit: 's', low: 40, high: 480, digits: 0 },
   armour: { name: 'Hits softened by', unit: '%', low: 0, high: 30, digits: 0 },
   peak: { name: 'Turbo speed', unit: 'km/h', low: 24, high: 66, digits: 0 },
@@ -81,7 +83,8 @@ export const FIGURES = {
 // feel: what measure.mjs found when it drove some builds: how far the sums here
 // are from the simulation. So the bars stay true when the simulation changes.
 export function figures(build, kind = DEFAULT, feel = GAINS.feel) {
-  const frame = chassis({ kind })
+  const frame = chassis({ kind, build })
+  const m = mounts({ kind, build })
   const s = spec(build, kind)
   s.mass += frame.mass - 27.1
   s.air = frame.air
@@ -100,6 +103,8 @@ export function figures(build, kind = DEFAULT, feel = GAINS.feel) {
     air: ((0.158 * s.air + 0.022 * s.wing) / 0.158) * 100,
     mass: s.mass,
     range: s.range,
+    wheel: frame.radius * 200,
+    clear: (m.floor + (m.up ?? 0)) * 100,
     armour: Math.min(2, s.plate) * 13,
     peak: Math.max(free * feel.top, on ? peak : 0) * KMH,
     kick: on ? (thrust * (1 + JET.kick)) / G : 0,
