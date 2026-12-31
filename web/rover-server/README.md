@@ -239,6 +239,26 @@ the file.
   taken until 15 minutes after midnight UTC.
 - Quick match: closest rating and delay first, wider with every second, and after
   8 seconds, 10 at most, bots take the free places.
+- A quick match may carry a wish, `quick {wish: circuit}`. Players with the same wish
+  meet first, and the room opens on that circuit. Two different wishes never share a
+  room. Nobody waits longer because of a wish.
+- After a public race the seats vote: `vote {track}`, or `-1` for "anywhere". The
+  clock has 7 seconds from the first vote and 1.2 once everybody has voted. The
+  server decides a tie by chance, and those who voted go on together.
+- A private room starts only when its host sends `start`: three seconds that
+  everybody sees, called off by `start {value: false}`, by a change of a setting
+  or when the host leaves. `kick {seat}` closes the room for that player, `crown
+{seat}` hands it over. When the host leaves, whoever came first is the next one.
+- Settings of a private room, all with `configure`:
+  `track laps rule turbo coins sky random` for the race, `parts tire` for the
+  rovers, `fill grid skill` for the bots, `seats late listed` for the room. The
+  server checks each one and sends the result to everybody. Who comes during a race
+  watches and drives in the next one (`late`).
+- `rooms` answers with the private rooms whose hosts have put them on the list.
+- `most` in the greeting is the largest field this simulation takes. The server
+  tries 30 rovers once at its start and says 30 or 6. Public races have six.
+- More than six rovers come in packets of type 9: 30 seats, and only the inputs
+  that changed.
 - `hall.mjs` rooms, `asks.mjs` questions, `store.mjs` the file, `races.mjs` one
   race, `pool.mjs` threads, `server.mjs` sockets, `bench.mjs` measurements.
 

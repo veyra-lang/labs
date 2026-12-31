@@ -102,26 +102,27 @@
   color: var(--acid);
   font-variant-numeric: tabular-nums;
 }
-.options {
+.to-vote {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1.3vh;
 }
-.options .tile {
+.to-vote .tile {
   aspect-ratio: auto;
   height: 15.5vh;
   min-height: 68px;
 }
-.options .tile .line {
+.to-vote .tile .line {
   top: 9%;
   height: 48%;
 }
-.options .tile b {
+.to-vote .tile b {
   grid-row: 4;
   padding-bottom: 1.1vh;
 }
-.options .tile .votes {
+.to-vote .tile .votes {
   position: absolute;
+  grid-area: auto; /* measured from the whole picture */
   left: 0;
   top: 1.2vh;
   min-height: 0;
@@ -141,11 +142,11 @@
     transform: skewX(-12deg) scale(0.2);
   }
 }
-.options .tile.on::after {
+.to-vote .tile.on::after {
   background: linear-gradient(transparent 10%, #070907b3 74%);
   box-shadow: inset 0 -0.7vh 0 var(--acid);
 }
-.options .tile.on b {
+.to-vote .tile.on b {
   color: var(--acid);
 }
 .up-next > .tab {
@@ -166,10 +167,10 @@
     width: auto;
     bottom: calc(var(--foot) + 15.5vh);
   }
-  .options {
+  .to-vote {
     gap: 1vh 2vw;
   }
-  .options .tile {
+  .to-vote .tile {
     height: 8.6vh;
   }
   .outcome:has(+ .ballot:not(:empty)) {
@@ -273,7 +274,7 @@
   aspect-ratio: auto;
 }
 .tile.here,
-.options .tile {
+.to-vote .tile {
   grid-template-rows: minmax(0, 1fr) auto auto;
 }
 .tile.here b {
@@ -303,6 +304,7 @@
     sans-serif;
   letter-spacing: 0;
   text-transform: none;
+  white-space: normal;
 }
 .tile.here em {
   position: absolute;
@@ -742,8 +744,11 @@ dl .set {
     align-self: end;
   }
   .tile.here {
-    min-height: 84px;
-    height: 84px;
+    min-height: 104px;
+    height: 104px;
+  }
+  .tile.here > span {
+    padding-bottom: 5px;
   }
   .room-setup {
     padding: 8px 12px;

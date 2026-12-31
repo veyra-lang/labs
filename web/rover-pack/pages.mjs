@@ -336,7 +336,7 @@ export function pages(host, pack) {
         vote.mine !== null || vote.left !== null
           ? ` <b id="ballot-left">${Math.ceil(vote.left ?? 0)}</b>`
           : ''
-      return `<h2 class="subhead">Next circuit${said}</h2><div class="options">${vote.options
+      return `<h2 class="subhead">Next circuit${said}</h2><div class="to-vote">${vote.options
         .map(({ track }) => {
           const n = vote.votes.filter(v => v === track).length
           const name = esc(about(track)?.name ?? 'Circuit')

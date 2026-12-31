@@ -57,6 +57,7 @@ import { nearest } from '../web/rover-pack/focus.mjs'
 import { KINDS } from '../web/rover-pack/kinds.mjs'
 import { code, tidy } from '../web/rover-pack/upgrades.mjs'
 import { since } from '../web/rover-pack/rooms.mjs'
+import { USUAL, rows, stepped } from '../web/rover-pack/waiting.mjs'
 
 const CIRCUITS = 51
 const world = { circuits: CIRCUITS, region: id => Math.floor(id / 10) }
@@ -523,4 +524,47 @@ test('small texts', () => {
   assert.equal(since('nonsense', now), 'now')
   assert.match(medalArt('gold'), /data-medal="gold"/)
   assert.match(medalArt('none'), /data-medal="none"/)
+})
+
+test('the settings of a room: numbers end, words go round, nothing impossible is offered', () => {
+  const closing = +Object.keys(CLOSING)[0]
+  const open = [...Array(CIRCUITS).keys()].find(id => !CLOSING[id])
+  const room = (more, set) => ({
+    rule: null,
+    track: open,
+    laps: 3,
+    most: 30,
+    fill: true,
+    players: [{}, {}, {}],
+    ...more,
+    set: { ...USUAL, ...set },
+  })
+  const row = (r, key) => rows(r).find(q => q.key === key)
+  for (const r of rows(room())) {
+    assert.ok(r.values.includes(r.value), r.key)
+    for (const v of r.values)
+      assert.ok(String(r.text(v)).length < 26, r.key + ' has a name for ' + v)
+  }
+  // Numbers.
+  assert.equal(stepped(row(room({ laps: 9 }), 'laps'), 1), 9)
+  assert.equal(stepped(row(room(), 'seats'), 1), 8)
+  assert.equal(stepped(row(room({}, { seats: 7 }), 'seats'), -1), 6, 'a number between two steps')
+  assert.ok(Math.min(...row(room(), 'seats').values) >= 3, 'nobody loses a seat by a setting')
+  assert.equal(Math.max(...row(room({ most: 6 }), 'seats').values), 6, 'a server of six rovers')
+  // Words.
+  assert.equal(stepped(row(room({}, { parts: 'stock' }), 'parts'), 1), 'equal')
+  assert.equal(stepped(row(room(), 'turbo'), 1), false)
+  // Survival only where the road closes in, with its own laps and six rovers at most.
+  assert.ok(!row(room(), 'rule').values.includes('survival'))
+  const last = room({ rule: 'survival', track: closing })
+  assert.ok(row(last, 'rule').values.includes('survival'))
+  assert.equal(row(last, 'laps').off, true)
+  assert.equal(Math.max(...row(last, 'seats').values), 6)
+  assert.ok(
+    !row(room({ track: closing, players: Array(9).fill({}) }), 'rule').values.includes('survival'),
+  )
+  // Bots: none, or filled up to a number.
+  assert.deepEqual(row(room(), 'grid').set(0), { fill: false })
+  assert.deepEqual(row(room(), 'grid').set(12), { fill: true, grid: 12 })
+  assert.equal(row(room({ fill: false }), 'skill').off, true)
 })
