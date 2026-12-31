@@ -4,9 +4,9 @@ Online races, matchmaking, tables of records, players, friends, the challenge
 of the day and circuits of players. Node 22.13 or newer, one dependency (`ws`),
 one process, one file with the data. It runs the same simulation as the page.
 
-The server that runs today (`wss://mp.leonida-drive.io/rally/ws`) speaks
-protocol 1. This one speaks 1 and 2, so it can take its place: pages of version
-1.0 keep racing with the old rules among themselves, newer pages get the rest.
+The server at `wss://mp.leonida-drive.io/rally/ws` supports protocols 1 and 2.
+Older pages run classic races. New features require a compatible client and
+matching simulation fingerprint. A server release leaves GitHub Pages untouched.
 
 ## The page without this server, and with it
 
@@ -28,11 +28,9 @@ menus and pictures do not change it, so most releases of the page need no new se
 A search ends after 25 seconds, or ten seconds after the time that the server
 names, when no race has started. Then the page starts a race against bots.
 
-Tried with two pages in a browser, the published 1.0 and this one, on this server
-with `ROVER_PROTOCOL=1`, which then says and knows only what version 1.0 uses. The
-running server itself could not be reached for a test: its source is not here, and
-its messages are known from the page of version 1.0 alone. So look at one online
-race with the published page before you tell people about it.
+To check compatibility, open the published game and start a private race
+with bots. The server sends a greeting followed by the race schedule and
+the first simulation packets.
 
 ## Start it on your own machine
 
@@ -49,103 +47,28 @@ A page that talks to it:
 node web/rover-pack/build.mjs --from=<site> --out=<folder> --server=ws://localhost:8080/rally/ws
 ```
 
-## Take over mp.leonida-drive.io, step by step
+## Production server
 
-The name points to a virtual machine in Yandex Cloud. We expect nginx with TLS and an
-older game server answers at `/rally/ws`. It stays installed and running: only one
-place in nginx changes, and changing it back is the way back. No firewall rule and no
-certificate changes, and no page has to be published again.
+Each push to `main` triggers the [Rover Rally server workflow](../../.github/workflows/rover-server.yml).
+The workflow tests the server, the shared rules, recovery of records and the release process.
+Only the separate publish job has access to the `rover-server-production` environment.
+It sends the tested commit ID over SSH. The host checks it against the current
+tip of `veyra-lang/labs/main` before downloading and again before switching.
+The host runs Node.js 22 with systemd. Caddy keeps forwarding only
+`/rally/ws` and `/rally/health` to the loopback listener on port 8796.
 
-You need `git`, `docker` and `curl` on the machine, and about 500 MB of free memory.
-Nothing here was tried on that machine; steps 1 to 3 do not touch what runs there.
+The candidate starts on port 8091 with a private temporary database. It must
+pass health, version, WebSocket and origin checks before the old process
+receives SIGTERM. Existing races have up to four minutes to finish. New
+connections may briefly have to retry. Once the service stops, the host
+saves the database, switches the release symlink and checks the local and
+public endpoints. A failed activation restores the prior release and its
+snapshot. The failed state is retained separately for recovery.
 
-**1. Get the code and start the new server beside the old one.** It listens only
-inside the machine, on port 8091. When `ss` prints a line, that port is taken: use
-another number in all steps.
-
-```
-sudo ss -ltnp | grep ':8091 '
-git clone --depth 1 https://github.com/veyra-lang/labs.git ~/labs
-cd ~/labs
-sudo docker build -f web/rover-server/Dockerfile -t rover-rally web
-sudo docker run -d --name rover --restart unless-stopped \
-  -p 127.0.0.1:8091:8080 -v rover-data:/data \
-  -e ROVER_PROXIES=1 -e ROVER_ORIGINS=https://veyra-lang.github.io \
-  --stop-timeout 260 rover-rally
-```
-
-**2. Check it.** The first command must show `"ok":true`, and its `print` must be
-the fingerprint in the file that the second one shows. The third must begin with
-`HTTP/1.1 101` (it ends by itself after three seconds).
-
-```
-curl -s http://127.0.0.1:8091/rally/health; echo
-grep PRINT web/rover-server/game/print.mjs
-curl -sNi --http1.1 -m 3 -H 'Origin: https://veyra-lang.github.io' \
-  -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
-  -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' http://127.0.0.1:8091/rally/ws | head -1
-```
-
-**3. Find the place in nginx and keep a copy.** The first command names the file.
-Put that name into the second line.
-
-```
-sudo grep -Rn 'rally' /etc/nginx/
-CONF=/etc/nginx/sites-available/the-file-from-above
-sudo cp "$CONF" ~/nginx-before-rover.conf
-```
-
-When nothing is found, nginx is not what stands in front (perhaps Caddy, or nginx in
-a container: `sudo docker ps`). Then stop here; the target to change is there.
-
-**4. Change the target.** `sudo nano "$CONF"`: replace the block of `/rally/ws` (or
-of `/rally/`, when that is the one) by these two. Leave everything else as it is.
-
-```
-location = /rally/ws {
-  proxy_pass http://127.0.0.1:8091;
-  proxy_http_version 1.1;
-  proxy_set_header Upgrade $http_upgrade;
-  proxy_set_header Connection "upgrade";
-  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-  proxy_read_timeout 90s;
-}
-location = /rally/health {
-  proxy_pass http://127.0.0.1:8091;
-}
-```
-
-When the old block was `/rally/` and served more than the game, keep it and add the
-two: nginx prefers an exact `=`. Then:
-
-```
-sudo nginx -t && sudo systemctl reload nginx
-```
-
-**5. Check from outside**, on any computer:
-
-```
-curl -s https://mp.leonida-drive.io/rally/health
-```
-
-It must show the same `print` as in step 2. Then open the game, "Online". When the
-button "Find a race" no longer says "classic rules", page and server fit. When it
-still does after a reload, the published page is of another version: see "A release".
-Pages that were open find the new server within ten minutes.
-
-**To go back**, at any time. The old server has never stopped:
-
-```
-sudo cp ~/nginx-before-rover.conf "$CONF"
-sudo nginx -t && sudo systemctl reload nginx
-sudo docker stop rover
-```
-
-`CONF` is the file from step 3; set it again in a new terminal. Pages then race with
-the classic rules as before, and new laps wait in the browser. Records stay in the
-volume `rover-data`; `sudo docker start rover` and the change of step 4 bring them back.
-
-What the server does and any fault: `sudo docker logs --tail 50 rover`.
+Check the [running server](https://mp.leonida-drive.io/rally/health).
+`revision` is the Git commit, `print` is the simulation fingerprint and
+`rules` is the ruleset. None of these is the web menu version.
+See [host setup and recovery](../../.github/rover-server/README.md).
 
 ## Put it on another machine
 
@@ -262,7 +185,7 @@ git add web/rover-server/game && git commit
 When the page cannot be built where you are and only files of `web/rover-pack`
 changed, `node web/rover-server/extract.mjs --print` writes the fingerprint alone.
 
-### A release: first the page, right after it the server, both from one commit
+### Manual release for a separate Docker installation
 
 1. Build the page and look at the last line: it names the fingerprint, and it says
    so when the server folder does not fit.

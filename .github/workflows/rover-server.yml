@@ -1,0 +1,96 @@
+name: Rover Rally server
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rover-server-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'veyra-lang/labs' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      fingerprint: ${{ steps.rules.outputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/rover-server
+            tests
+            web/rover-server
+            web/rover-pack
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.x'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: |
+          npm ci --no-audit --no-fund --ignore-scripts
+          npm ci --no-audit --no-fund --ignore-scripts --omit=dev --prefix web/rover-server
+      - name: Multiplayer, old clients, tracks, physics and database recovery
+        run: |
+          node --disable-warning=ExperimentalWarning --test \
+            tests/rover-online*.test.mjs tests/rover-survival-room.test.mjs \
+            tests/rover-survival-same.test.mjs tests/rover-day.test.mjs \
+            tests/rover-tracks.test.mjs tests/rover-survival.test.mjs tests/rover-physics.test.mjs
+      - name: Check release and recovery
+        run: python3 -B .github/rover-server/test_rollout.py
+      - name: Read verified simulation fingerprint
+        id: rules
+        run: |
+          node --input-type=module -e "import {PRINT} from './web/rover-server/game/print.mjs'; if(!/^[a-f0-9]{16}$/.test(PRINT)) throw Error('print'); console.log('fingerprint='+PRINT)" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    environment:
+      name: rover-server-production
+      url: https://mp.leonida-drive.io/rally/health
+    steps:
+      - name: Check that the tested revision still heads main
+        id: current
+        run: |
+          head=$(git ls-remote --exit-code https://github.com/veyra-lang/labs.git refs/heads/main | cut -f1)
+          if [[ "$head" == "$GITHUB_SHA" ]]; then
+            echo 'publish=yes' >> "$GITHUB_OUTPUT"
+          else
+            echo "Superseded by $head. Leaving the running version alone."
+          fi
+      - name: Request this exact release from the restricted VM command
+        if: steps.current.outputs.publish == 'yes'
+        env:
+          ROVER_RELEASE_KEY: ${{ secrets.ROVER_RELEASE_KEY }}
+          ROVER_KNOWN_HOST: ${{ vars.ROVER_KNOWN_HOST }}
+        shell: bash
+        run: |
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -f "$dir/key" "$dir/known_hosts"; rmdir "$dir"' EXIT
+          printf '%s\n' "$ROVER_KNOWN_HOST" > "$dir/known_hosts"
+          printf '%s\n' "$ROVER_RELEASE_KEY" > "$dir/key"
+          unset ROVER_RELEASE_KEY
+          printf '%s\n' "$GITHUB_SHA" | ssh -T -F /dev/null -i "$dir/key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$dir/known_hosts" -o HostKeyAlgorithms=ssh-ed25519 \
+            -o ConnectTimeout=15 -o ConnectionAttempts=3 -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=4 rover-deploy@mp.leonida-drive.io
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.current.outputs.publish == 'yes'
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/rover-server
+      - name: Verify the public revision, allowed origin and both game protocols
+        if: steps.current.outputs.publish == 'yes'
+        env:
+          EXPECTED_PRINT: ${{ needs.verify.outputs.fingerprint }}
+        run: python3 -I .github/rover-server/probe.py "$GITHUB_SHA" "$EXPECTED_PRINT"
