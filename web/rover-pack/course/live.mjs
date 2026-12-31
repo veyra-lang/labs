@@ -17,8 +17,9 @@ const HZ = 120
 const DT = 1 / HZ
 const FALL = 84 // ticks in the water before a rover is put back
 // fallen since (ticks), element, number of falls, water at the wheels; of the driver: ticks
-// of backing off that are left, number of tries at one place, the place
-const FIELDS = 7
+// of backing off that are left, number of tries at one place, the place, ticks until it may
+// back off from a wall again
+const FIELDS = 8
 const SOLIDS = 48
 const ROUND = 0.27 // a rover is two circles ...
 const HALF = 0.13 // ... this far before and behind its middle
@@ -73,6 +74,7 @@ export function live(race, track, options = {}) {
   const map = atlas(track)
   const state = new Float32Array(n * FIELDS)
   const inputs = Array(n).fill(null)
+  const put = new Int32Array(n)
   const drive =
     options.pilots === false
       ? null
@@ -81,7 +83,8 @@ export function live(race, track, options = {}) {
           falls,
           memo: (i, k, v) =>
             v === undefined ? state[i * FIELDS + 4 + k] : (state[i * FIELDS + 4 + k] = v),
-          help: i => place(i, body.s[i], guide(track, body.s[i], body.d[i])),
+          help: i =>
+            race.aid ? race.aid(i) : place(i, body.s[i], guide(track, body.s[i], body.d[i])),
         })
   const rows = track.shapes.filter(l => l.moving)
   const shown = rows.map(() => '')
@@ -208,7 +211,7 @@ export function live(race, track, options = {}) {
     for (const p of map.pools[cell]) {
       const q = around(body.s[i] - p.s, track.length)
       if (q > p.length || !p.inside(body.d[i], widthAt(body.s[i]))) continue
-      if (p.deep) {
+      if (p.deep && !p.shallow) {
         const road = track.nodes[Math.floor(body.s[i] / track.step) % track.nodes.length]
         if (!state[at] && body.y[i] < road.floor + road.slope * body.d[i] - 0.3) {
           state[at + 2] = state[at + 1] === p.item + 1 ? state[at + 2] + 1 : 1
@@ -261,7 +264,14 @@ export function live(race, track, options = {}) {
   /** Put the rover i on the road at s, d: at rest and straight. */
   function place(i, s, d) {
     s = around(s, track.length)
-    if (race.place) return race.place(i, s, d)
+    if (race.place) {
+      const done = race.place(i, s, d)
+      // Whoever is put forward has passed the marks of the lap that lie between.
+      const lap = track.length * body.lap[i]
+      while (body.next[i] < 16 && body.progress[i] > lap + (track.length * body.next[i]) / 16)
+        body.next[i]++
+      return done
+    }
     const p = track.sample(s, d)
     body.progress[i] += wrap(s - body.s[i])
     body.s[i] = s
@@ -297,11 +307,15 @@ export function live(race, track, options = {}) {
           const item = state[at + 1] - 1
           const l = track.shapes[item]
           // The first place on the way there where nobody stands.
-          let s = l.s - (l.sit ?? 4)
+          // Who fell in twice goes on behind the thing.
+          const over = state[at + 2] > 1
+          let s = over ? Math.min(l.s + l.length + 1, track.length - 9) : l.s - (l.sit ?? 4)
+          const on = over ? 1.4 : -1.4
           let d = 0
-          for (let tries = 0; tries < 6; tries++, s -= 1.4) {
+          if (over) state[at + 2] = 0
+          for (let tries = 0; tries < 6; tries++, s += on) {
             const w = widthAt(around(s, track.length))
-            d = l.back ? l.back(w) : 0
+            d = l.back && !over ? l.back(w) : guide(track, s, 0)
             const taken = body.s.subarray(0, n).some((o, j) => {
               return (
                 j !== i &&
@@ -334,7 +348,15 @@ export function live(race, track, options = {}) {
         }
       solid.count[0] = count
     }
+    for (let i = 0; i < n; i++) put[i] = body.falls?.[i] ?? 0
     const result = race.step(inputs)
+    // The simulation put a rover back: it knows the road, but not what stands on it.
+    if (race.aid)
+      for (let i = 0; i < n; i++) {
+        if (body.falls[i] === put[i]) continue
+        const d = guide(track, body.s[i], body.d[i])
+        if (Math.abs(d - body.d[i]) > 0.2) race.place(i, body.s[i], d)
+      }
     if (!solid)
       for (let i = 0; i < n; i++) {
         if (body.finished[i]) continue
@@ -368,6 +390,9 @@ export function live(race, track, options = {}) {
     place,
     /** 0 dry, 1 deep in the water, for sound and spray. */
     wet: i => state[i * FIELDS + 3],
+    /** For a test: metres per second along the careful and the bold way. */
+    plan: i => drive?.plan(i),
+    pace: drive?.pace,
     fallen: i => state[i * FIELDS] > 0,
     falls: i => state[i * FIELDS + 2],
     get tick() {

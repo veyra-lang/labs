@@ -75,8 +75,11 @@ export function tidy(value) {
     if (/^[a-z][a-z0-9-]{1,19}$/i.test(name) && !lost.includes(name) && lost.length < PARTS)
       lost.push(name)
   const bent = [0, 1, 2, 3].map(k => number(value.bent?.[k], 0, 100))
-  if (!hits.length && !lost.length && !bent.some(v => v)) return null
-  return { v: 1, hits, lost, bent }
+  // How loose the parts of PIECES hang that are still there, in percent.
+  const loose = PIECES.map((name, k) => (lost.includes(name) ? 0 : number(value.loose?.[k], 0, 95)))
+  const shaken = loose.some(v => v)
+  if (!hits.length && !lost.length && !shaken && !bent.some(v => v)) return null
+  return { v: 1, hits, lost, bent, ...(shaken ? { loose } : null) }
 }
 /** What Repair costs, and why. */
 export function price(value) {
@@ -90,6 +93,7 @@ export function price(value) {
   if (scrapes) lines.push({ name: 'Scratches', credits: 2 + whole(scrapes / 14) })
   const wheels = data.bent.reduce((a, b) => a + b, 0)
   if (wheels) lines.push({ name: 'Wheels out of line', credits: 5 + whole(wheels / 5) })
+  if (data.loose) lines.push({ name: 'Loose parts', credits: 3 })
   for (const name of data.lost) {
     const text = SAY[name] ?? name[0].toUpperCase() + name.slice(1).replace(/-/g, ' ')
     lines.push({ name: text, credits: PRICE[name] ?? 35 })
@@ -388,10 +392,10 @@ export function wreck(race, track, options = {}) {
         t[0]
       const harm = p * share
       if (harm < 0.45) continue
-      // Weaker hits loosen it a little. It leans before it goes.
+      // Weaker hits loosen it a little, the lid most. It leans before it goes.
       state[o] = Math.min(
         harm < 1 && state[o] < 0.9 ? 0.9 : 1,
-        state[o] + harm * harm * harm * 0.28,
+        state[o] + (k ? harm * harm * harm * 0.28 : harm * harm * 0.42),
       )
       if (state[o] < 1 && harm < 1) continue
       felt[k] = harm
@@ -551,6 +555,10 @@ export function wreck(race, track, options = {}) {
       const k = names[i].indexOf(name)
       if (k >= 0) state[r + HEAD + k] = 2 // was already gone at the start
     }
+    // Against the clock a loose lid must not fly off sooner: it costs air.
+    data.loose?.forEach((v, k) => {
+      if (state[r + HEAD + k] < 1 && !(sound && !k)) state[r + HEAD + k] = v / 100
+    })
     if (data.lost.includes('lid') && body.lid) body.lid[i] = 2
     if (sound) state[r + 13] = data.lost.includes('lid') ? 1 : 0
     else
@@ -622,7 +630,11 @@ export function wreck(race, track, options = {}) {
       }
       const old = sound ? tidy(worn[i])?.bent : null
       const bent = [0, 1, 2, 3].map(k => Math.max(state[r + TOE_L + k] * 100, old?.[k] ?? 0))
-      return tidy({ hits, lost: api.lost(i), bent })
+      const loose = PIECES.map((_, k) => {
+        const v = state[r + HEAD + k]
+        return v >= 0.05 && v < 1 ? v * 100 : 0
+      })
+      return tidy({ hits, lost: api.lost(i), bent, loose })
     },
   }
   return api

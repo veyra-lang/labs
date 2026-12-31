@@ -143,6 +143,14 @@ export function needs(song) {
   return list.sort((a, b) => a.stage - b.stage)
 }
 
+/** The first part of an echo, going out softly. */
+function fade(x, part) {
+  const out = x.slice(0, Math.round(x.length * part))
+  const n = Math.round(out.length * 0.3)
+  for (let i = 0; i < n; i++) out[out.length - 1 - i] *= i / n
+  return out
+}
+
 /** The same echo with fewer or more samples: `step` old ones for each new one. */
 function refit(x, step) {
   const out = new Float32Array(Math.floor((x.length - 1) / step))
@@ -157,8 +165,9 @@ function refit(x, step) {
 /**
  * The instruments of a song on an audio context.
  * sounds: what the studio made for needs(song), as { ...need, data }, room: two sides of the echo.
+ * light: half the work for a small device, by a shorter echo from one side only.
  */
-export function band(context, destination, song, sounds, room) {
+export function band(context, destination, song, sounds, room, light = false) {
   const rate = sounds.rate ?? context.sampleRate
   const now = () => context.currentTime
   const gain = (value, to) => {
@@ -195,11 +204,29 @@ export function band(context, destination, song, sounds, room) {
     echo.normalize = false
     // An echo has to come at the rate of the context, unlike every other sound.
     const own = context.sampleRate
-    const sides = room.map(x => (own === rate ? x : refit(x, rate / own)))
-    const b = context.createBuffer(2, sides[0].length, own)
+    const sides = (light ? [fade(room[0], 0.6)] : room).map(x =>
+      own === rate ? x : refit(x, rate / own),
+    )
+    const b = context.createBuffer(sides.length, sides[0].length, own)
     sides.forEach((x, k) => b.copyToChannel(x, k))
     echo.buffer = b
-    echo.connect(sum)
+    if (!light || !context.createStereoPanner) echo.connect(sum)
+    else {
+      // The other ear hears the same echo with turned phases, which is wide enough.
+      const turn = [430, 1900].map(f => {
+        const a = context.createBiquadFilter()
+        a.type = 'allpass'
+        a.frequency.value = f
+        a.Q.value = 0.5
+        return a
+      })
+      const left = context.createStereoPanner()
+      const right = context.createStereoPanner()
+      left.pan.value = -1
+      right.pan.value = 1
+      echo.connect(left).connect(sum)
+      echo.connect(turn[0]).connect(turn[1]).connect(right).connect(sum)
+    }
   }
 
   const bank = new Map()

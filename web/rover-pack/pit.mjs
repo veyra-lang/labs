@@ -18,12 +18,12 @@ export const VIEWS = {
   tank: { see: 140, far: 2.55, high: 0.98, aim: 0.45 },
   intake: { see: -28, far: 2.6, high: 1.02, aim: 0.46 },
   engine: { see: -52, far: 2.6, high: 0.95, aim: 0.46 },
-  gears: { see: -82, far: 2.3, high: 0.42, aim: 0.3 },
-  springs: { see: -64, far: 2.6, high: 0.3, aim: 0.29 },
-  wing: { see: 132, far: 2.8, high: 0.86, aim: 0.48 },
-  kit: { see: -40, far: 2.7, high: 0.5, aim: 0.37 },
-  frame: { see: -58, far: 2.7, high: 0.8, aim: 0.42 },
-  tires: { see: -56, far: 2.65, high: 0.3, aim: 0.25 },
+  gears: { see: -82, far: 2.75, high: 0.42, aim: 0.38 },
+  springs: { see: -64, far: 2.8, high: 0.34, aim: 0.42 },
+  wing: { see: 132, far: 2.85, high: 0.86, aim: 0.5 },
+  kit: { see: -40, far: 2.8, high: 0.5, aim: 0.44 },
+  frame: { see: -58, far: 2.8, high: 0.8, aim: 0.47 },
+  tires: { see: -56, far: 2.9, high: 0.34, aim: 0.42 },
   trail: { see: 128, far: 3.5, high: 0.95, aim: 0.25 },
   glow: { see: -46, far: 3, high: 0.5, aim: 0.3 },
   horn: { see: -20, far: 2.9, high: 0.55, aim: 0.42 },
@@ -41,23 +41,34 @@ void main(){
   vec2 p=(st-.5)*vec2(1.55,1.95);
   // The light comes from tubes along the edges of the belly.
   vec2 d=max(abs(p)-vec2(.2,.36),0.); float r=length(d);
-  float a=pow(max(0.,1.-r/.55),2.6);
-  gl_FragColor=vec4(colour*a*power*1.2,a*power*.1);
+  float a=pow(max(0.,1.-r/.5),2.4);
+  // Under the middle of the belly it is darker than under the tubes.
+  a*=mix(.45,1.,smoothstep(.25,1.,max(abs(p.x)/.2,abs(p.y)/.36)));
+  gl_FragColor=vec4(colour*a*power*.8,a*power*.06);
   #include <colorspace_fragment>
 }`
 const TRAIL_F = `
 varying vec2 st; uniform vec3 colour; uniform vec3 colour2; uniform float power; uniform float clock;
-float hash(float n){ return fract(sin(n*91.7)*4375.85); }
+float hash(vec2 n){ return fract(sin(dot(n,vec2(91.7,37.3)))*4375.85); }
+float noise(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y); }
 void main(){
-  float along=1.-st.y; float side=abs(st.x-.5)*2.;
-  // A hot line under the wheel that spreads and tears into strips further back.
-  float wide=mix(.3,1.,smoothstep(.0,.5,along)); float e=clamp(1.-side/wide,0.,1.);
-  float lane=floor(st.x*7.); float run=fract(along*1.6-clock*(2.1+hash(lane)*1.3)+hash(lane+3.));
-  float strip=mix(1.,.38+.9*smoothstep(.0,.55,run)*smoothstep(1.,.72,run),smoothstep(.08,.55,along));
-  float a=(pow(e,1.7)*.95+pow(e,7.)*.8*(1.-along))*strip*pow(1.-along,1.25)*smoothstep(0.,.025,along);
-  vec3 c=mix(colour,colour2,smoothstep(.1,.8,along));
-  c=mix(c,vec3(1.),pow(e,9.)*.45*(1.-along));
-  gl_FragColor=vec4(c*a*power*1.8,a*power*.25);
+  float along=1.-st.y;
+  // Fire that streams away: a hot line under the wheel that sways, spreads and
+  // tears into tongues further back.
+  float loose=smoothstep(.02,.45,along);
+  float big=noise(vec2(st.x*3.,along*5.-clock*5.2)); float small=noise(vec2(st.x*9.,along*17.-clock*11.));
+  float side=abs(st.x-.5+(noise(vec2(along*6.-clock*4.,3.))-.5)*.3*loose)*2.;
+  float wide=mix(.28,.95,smoothstep(.0,.5,along)); float e=clamp(1.-side/wide+(big-.5)*.7*loose,0.,1.);
+  float torn=mix(1.,smoothstep(.22,.78,big*.6+small*.4)*1.5,loose);
+  float a=(pow(e,1.6)*.8+pow(e,6.)*.8*(1.-along))*torn*pow(1.-along,.95)*smoothstep(0.,.025,along);
+  // Sparks fly inside the stream.
+  vec2 cell=vec2(st.x*11.,along*30.-clock*17.); vec2 id=floor(cell);
+  float spark=step(.93,hash(id))*smoothstep(.34,.06,length(fract(cell)-.5))*(1.-along)*smoothstep(.02,.3,e)*loose;
+  vec3 c=mix(colour,colour2*1.5,smoothstep(.08,.5,along));
+  c=mix(c,vec3(1.),clamp(pow(e,8.)*.45*(1.-along)+spark*.5,0.,1.));
+  a+=spark*.8;
+  gl_FragColor=vec4(c*a*power*1.7,a*power*.2);
   #include <colorspace_fragment>
 }`
 
@@ -118,8 +129,8 @@ export function pit(host, pack) {
     pool.position.y = 0.006
     root.add(pool)
     const trails = [-0.235, 0.235].map(x => {
-      const m = make(0.34, 2.3, TRAIL_F, { colour2: { value: new T.V3() }, clock: { value: 0 } })
-      m.position.set(x, 0.012, 0.31 + 1.15)
+      const m = make(0.36, 2, TRAIL_F, { colour2: { value: new T.V3() }, clock: { value: 0 } })
+      m.position.set(x, 0.012, 0.31 + 1)
       root.add(m)
       return m
     })

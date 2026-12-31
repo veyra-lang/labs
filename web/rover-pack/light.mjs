@@ -2,8 +2,12 @@
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { COURIER } from './light/bake.mjs'
 import { stand, surface } from './light/stand.mjs'
-import { calmer, ground, lamps, skin } from './light/shade.mjs'
-import { sky } from './light/sky.mjs'
+import { calmer, ground, lamps, near, skin } from './light/shade.mjs'
+import { cone } from './light/cone.mjs'
+import { evening, wordsOf } from './light/day.mjs'
+import { glow } from './light/glow.mjs'
+import { heads } from './light/heads.mjs'
+import { hours } from './light/hours.mjs'
 import { pool, widen } from './light/pool.mjs'
 import { plate } from './light/plate.mjs'
 
@@ -20,63 +24,121 @@ export function light(host, pack) {
       ? plate(host.T, root, standing, shapeOf(root.userData?.kind))
       : { update() {}, dispose() {} }
 
+  // Uniforms that every material shares: headlights, lamps, the glitter of the sun.
+  let world = null
+  let day = null
+  let beam = null
+  let bulbs = null
+  let mist = null
+  const weak = () => (pack.perf?.level ?? 1) < 0.8
+  /** One set for all circuits of a quality, because the rovers live longer than a circuit. */
+  function worldOf(quality) {
+    if (world?.quality === quality) return world
+    beam = heads(host.T, quality)
+    bulbs = glow(host.T, host.light3d.Data)
+    world = {
+      quality,
+      count: beam.count,
+      uniforms: {
+        ...beam.uniforms,
+        ...bulbs.uniforms,
+        lampsOn: { value: 1 },
+        lampsAll: { value: 1 },
+        beamGlow: { value: new host.T.V3(0.68, 0.32, 0.13) },
+        // Cool light without a direction: at night one still reads the road far ahead.
+        moonFill: { value: new host.T.V3() },
+      },
+    }
+    return world
+  }
+  /** The game puts lamps only on circuits that are dark. Those with an evening get them too. */
+  pack.late = circuit => !circuit.sky && evening(circuit.id)
+  /** The circuit goes: no lamp shines into the garage. */
+  const leave = pack.unmount
+  pack.unmount = () => {
+    leave?.()
+    day?.dispose()
+    mist?.dispose()
+    api.day = day = mist = track = height = null
+    bulbs?.clear()
+    if (!beam) return
+    beam.uniforms.headGlow.value = 0
+    for (const v of beam.uniforms.headAt.value) v.w = 0
+  }
+  /** The light of a circuit in words, for the menus. */
+  api.card = (id, { mode, sky } = {}) =>
+    sky ? undefined : (wordsOf(id, mode === 'trial') ?? undefined)
+  /** Clouds, fog and lightning of area weather are applied here, with the time of day. */
+  api.weather = true
   /** The scenery is complete: `n` holds its meshes, materials and textures. */
   pack.lit = n => {
     track = n.track
     const road = n.root.getObjectByName('Rally course')
     height = road ? surface(track, road) : null
     api.count = 0
-    ground(n.materials.road, standing)
-    calmer(n.materials.structure)
-    lamps(n.materials.light)
-    airOf(n)
+    const w = worldOf(n.quality)
+    day?.dispose()
+    day = hours(host, pack, n, w.uniforms)
+    api.day = day
+    mist?.dispose()
+    mist = cone(host.T, w)
+    n.root.add(mist.mesh)
+    bulbs.take(n.root.getObjectByName('Lens scatter around bulbs'), track.nodes)
+    const air = n.air
+    n.air = () => {
+      air()
+      day?.apply(n.clock.value)
+    }
+    const m = n.materials
+    ground(m.road, standing, w)
+    calmer(m.structure, w)
+    lamps(m.light, w)
+    // One material can stand under two names.
+    for (const one of new Set(Object.values(m)))
+      if (one.isMeshLambertMaterial && one !== m.distant) near(one, w)
     // Leaves and grass: the share of a pixel that a leaf covers, instead of yes or no.
     if (n.quality > 0)
-      for (const name of ['foliage', 'groves'])
-        if (n.materials[name]) n.materials[name].alphaToCoverage = true
-  }
-  let air = null
-  /** Reflections and soft light come from the sky of this circuit. */
-  function airOf(n) {
-    air?.dispose()
-    air = null
-    const mesh = n.root.getObjectByName('Ocean sky')
-    if (!mesh || !n.renderer?.isWebGLRenderer) return
-    const pictures = [...n.pending]
+      for (const name of ['foliage', 'groves']) if (m[name]) m[name].alphaToCoverage = true
+    // Reflections come from the sky of this circuit, once its clouds are loaded.
+    const own = day
     n.pending.push(
-      Promise.all(pictures).then(([first]) => {
-        if (n.scene.environment === null || !mesh.parent) return first
-        air = sky(host.T, host.light3d.Room, n.renderer)
-        const land = new host.T.Color(n.hemi.groundColor.getHex()).multiplyScalar(0.55)
-        n.scene.environment = air.take(mesh, land)
-        n.scene.environmentIntensity = shareOf(n.style)
+      Promise.all([...n.pending]).then(([first]) => {
+        if (day === own) own.picture()
         return first
       }),
     )
   }
-  const luma = c => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
-  /** A picture of a night sky is so dark that black tires would vanish: keep a mean brightness. */
-  function shareOf(style) {
-    const of = hex => luma(new host.T.Color(hex))
-    const sky = 0.73 * of(style.horizon) + 0.54 * of(style.zenith)
-    const want = style.late ? 0.34 : 0.5
-    return Math.max(0.3, Math.min(3.4, want / (sky * (style.late ? 0.72 : 1.04))))
-  }
-  /** The boxes of a kind of rover that darken the ground (area `types`). */
-  const shapeOf = kind => pack.types?.SHADES?.[kind || 'courier'] ?? COURIER
-  const kindOf = loadout => (loadout && pack.types?.kindOf?.(loadout)) || 'courier'
   /** The material of a rover. */
-  pack.skin = material => skin(material)
+  pack.skin = material => skin(material, worldOf(host.stage()?.quality ?? 1))
   /** The picture that wet roads mirror. */
   pack.pool = quality => pool(host.T, quality)
   // The turbo opens the view by up to 12 degrees after the mirror is drawn (pack.paint).
   pack.widen = (matrix, camera) => widen(matrix, camera.fov, 2 + 12 * (pack.push ?? 0))
+  /** Light bars on a roof (area parts): 0 = none, 1 = the longest beam. */
+  api.bar = () => 0
+  const LAMP = [0.104, 0.406, -0.42]
+  const lampsOf = []
+  api.lampOf = i => lampsOf[i] ?? LAMP
+  /** The boxes of a kind of rover that darken the ground (area `types`). */
+  const shapeOf = kind => pack.types?.SHADES?.[kind || 'courier'] ?? COURIER
+  const kindOf = loadout => (loadout && pack.types?.kindOf?.(loadout)) || 'courier'
+  let last = 0
   /** Before the rovers of a frame are placed. */
   pack.stand = (cars, me, cam) => {
+    if (beam && track) {
+      const time = performance.now() / 1000
+      const dt = Math.min(1, time - last)
+      last = time
+      const level = day?.heads ?? 0
+      beam.update(cars, me, host.stage().camera.position, level, dt, api.lampOf, api.bar)
+      if (cars[me]) mist?.update(cars[me], weak() ? 0 : (day?.mist ?? 0), cam === 0 || cam === 1)
+    }
     if (api.count !== cars.length) {
       api.count = cars.length
       const players = host.race()?.players ?? []
       standing.shapesOf(cars.map((_, i) => shapeOf(kindOf(players[i]?.loadout))))
+      for (let i = 0; i < cars.length; i++)
+        lampsOf[i] = pack.types?.mounts?.(players[i]?.loadout ?? {}).lamps ?? LAMP
     }
     standing.place(cars, cam === 4 ? me : -1, track, height)
   }

@@ -1,55 +1,63 @@
 /* The survival rule: who is left, who is last, when the road closes. */
 .survival {
   position: absolute;
-  left: 50%;
-  top: var(--top-gap);
-  transform: translateX(-50%);
-  display: grid;
-  justify-items: center;
-  gap: 0.16em;
-  font-size: min(2.05vw, 3.7vh);
+  left: var(--edge-gap);
+  top: calc(var(--top-gap) + min(5.95vw, 11.1vh));
+  display: flex;
+  align-items: center;
+  font-size: min(2vw, 3.6vh);
   line-height: 1;
+  padding: 0.28em 0.5em 0.34em 0;
   white-space: nowrap;
+  isolation: isolate;
+}
+.survival::before {
+  content: '';
+  position: absolute;
+  inset: 0 -0.3em 0 -3.4em;
+  transform: skewX(-19deg);
+  background: #100c0ae0;
+  z-index: -1;
 }
 .pack-hud.waiting ~ .survival {
   opacity: 0;
 }
-.survival .left {
+.survives .gaps {
+  top: calc(var(--top-gap) + min(10.4vw, 18.6vh));
+}
+.survival .pips {
   display: flex;
-  gap: 0.24em;
-  padding: 0.3em 0.75em;
-  background: #100c0ad4;
+  gap: 0.2em;
   transform: skewX(-19deg);
 }
-.survival .left i {
-  width: 0.62em;
-  height: 0.74em;
+.survival .pips i {
+  width: 0.5em;
+  height: 0.8em;
   background: var(--paint);
   transition:
     transform 0.35s cubic-bezier(0.3, 0, 0.6, 1),
     opacity 0.35s;
 }
-.survival .left .own {
-  box-shadow: 0 0.16em 0 -0.02em var(--acid);
+.survival .pips .own {
+  box-shadow: 0 0.17em 0 -0.02em var(--acid);
 }
-.survival .left .out {
+.survival .pips .out {
   transform: translateY(0.1em) scaleY(0.16);
   opacity: 0.45;
 }
-.survival.two .left {
-  background: #3a2403e6;
+.survival .hindmost,
+.survival .shutting {
+  border-left: 1.4px solid #fff9;
+  padding-left: 0.55em;
+  margin-left: 0.6em;
 }
-.survival .who,
-.survival .road {
-  padding: 0.18em 0.6em 0.22em;
-  background: #100c0ad4;
-}
-.survival .who:empty,
+.survival .hindmost:empty,
 .survival-out[hidden] {
   display: none;
 }
-.survival.mine .who {
-  background: #d0230f;
+/* The own rover is last: the whole plate says so. */
+.survival.mine::before {
+  background: #cf220e;
   animation: last-now 0.9s ease-in-out infinite alternate;
 }
 @keyframes last-now {
@@ -57,22 +65,24 @@
     background: #7d1408;
   }
 }
-.survival .road {
+.survival.two:not(.mine)::before {
+  background: #5a3a05f0;
+}
+.survival .shutting {
   display: none;
   align-items: center;
-  gap: 0.42em;
-  font-size: 0.86em;
+  gap: 0.4em;
 }
-.survival .road.near {
+.survival .shutting.near {
   display: flex;
 }
-.survival .road i {
+.survival .shutting i {
   width: 0.62em;
   height: 0.62em;
   border-radius: 50%;
   background: #ffa012;
 }
-.survival .road.now i {
+.survival .shutting.now i {
   animation: lamp-now 0.66s linear infinite;
 }
 @keyframes lamp-now {
@@ -81,9 +91,12 @@
     opacity: 0.16;
   }
 }
-.survival .road em {
+.survival .shutting em {
   font-style: normal;
   color: #ffc35a;
+}
+.survival.mine .shutting em {
+  color: #fff;
 }
 .tags .last {
   background: #d0230f;
@@ -114,6 +127,7 @@
 .is-out .pedals,
 .is-out .shortcuts,
 .is-out .tank,
+.is-out .sketch,
 .is-out .gaps,
 .is-out .dial {
   visibility: hidden;
@@ -124,9 +138,22 @@
 .survival-watch {
   pointer-events: auto;
 }
-.survival-watch span {
-  min-width: 4.4em;
-  text-align: center;
+.survival-watch p {
+  display: grid;
+  justify-items: center;
+  min-width: 5.2em;
+  margin: 0;
+  line-height: 1;
+}
+.survival-watch small {
+  font-size: 0.62em;
+  opacity: 0.8;
+}
+.survival-watch.next-up > :not(p, .go) {
+  display: none;
+}
+.survival-watch.next-up p {
+  padding: 0 0.7em;
 }
 .survival-watch .go {
   margin-left: 0.4em;
@@ -135,14 +162,17 @@
   color: #141714;
   text-shadow: none;
 }
-.hurry .survival-watch {
-  opacity: 0.4;
-  pointer-events: none;
-}
 @media (max-aspect-ratio: 91/100) {
   .survival {
-    top: calc(var(--top-gap) + 15.5vw);
-    font-size: 4.1vw;
+    left: 5vw;
+    top: calc(var(--top-gap) + 12vw);
+    font-size: 3.7vw;
+  }
+  .survives .gaps {
+    top: calc(var(--top-gap) + 21vw);
+  }
+  .survives .nuts {
+    top: calc(var(--top-gap) + 20.5vw);
   }
   .survival-watch {
     font-size: 4.4vw;
@@ -159,7 +189,11 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .survival.mine .who {
+  .survival.mine::before {
     animation: none;
   }
+}
+.share:has(:disabled) {
+  opacity: 0.45;
+  cursor: default;
 }

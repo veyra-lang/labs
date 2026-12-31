@@ -78,6 +78,7 @@ export function blank() {
     music: 0.55,
     glow: true,
     intro: true,
+    slid: false, // has held one slide: the hint in the race is done
     stats: {
       races: 0,
       wins: 0,

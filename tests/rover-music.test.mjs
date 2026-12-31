@@ -367,3 +367,69 @@ test('the studio: the quiet version first, then the rest, and the newest song be
     await new Promise(r => setTimeout(r, 5))
   assert.ok(more.some(s => s.who === 'kick'))
 })
+
+test('another island: the old song plays in the menu until the new one is ready, never in a race', async () => {
+  const context = new TestContext(1)
+  const doors = {}
+  const load = name =>
+    new Promise(open => {
+      doors[name] = () => {
+        const song = SONGS[name]
+        const sounds = needs(song).map(n => ({ ...n, data: new Float32Array(480).fill(0.1) }))
+        sounds.rate = RATE
+        open({ song, sounds, room: null })
+      }
+    })
+  const stage = live(context, context.destination, load)
+  stage.volume(1)
+  const until = async (end, state) => {
+    for (; context.currentTime < end; context.currentTime += 0.05) {
+      stage.tick(state, context.currentTime)
+      await null
+      await null
+    }
+  }
+  await until(1, { song: 'quay', scene: 'menu' })
+  assert.equal(stage.act, null)
+  doors.quay()
+  await until(3, { song: 'quay', scene: 'menu' })
+  assert.equal(stage.act.song, 'quay')
+  await until(6, { song: 'blue', scene: 'menu' })
+  assert.equal(stage.act.song, 'quay')
+  assert.ok(stage.act.bar.at > 3, 'it goes on')
+  doors.blue()
+  await until(8, { song: 'blue', scene: 'menu' })
+  assert.equal(stage.act.song, 'blue')
+  // A race on a third island, whose song is late.
+  await until(12, { song: 'ember', scene: 'race', countdown: 5 })
+  assert.equal(stage.act.scene, 'wait')
+  assert.equal(stage.act.busy, 0)
+  doors.ember()
+  await until(13, { song: 'ember', scene: 'race', countdown: 3 })
+  assert.equal(stage.act.song, 'ember')
+  assert.equal(stage.act.scene, 'grid')
+  stage.stop()
+})
+
+test('a small device hears the same band with a cheaper echo', () => {
+  const song = SONGS.sandbar
+  const s = studio(RATE)
+  const sounds = needs(song)
+    .filter(n => n.who === 'twang' && n.stage < 3)
+    .map(n => ({ ...n, data: s.make(n) }))
+  sounds.rate = RATE
+  const room = s.room(song.room)
+  const [full, light] = [false, true].map(light => {
+    const context = new TestContext(4)
+    const b = band(context, context.destination, song, sounds, room, light)
+    const c = conductor(song, { seed: 1 })
+    c.cut('road')
+    for (const bar of [c.next(), c.next()])
+      for (const n of bar.notes) b.play(n, 0.2 + (bar.bar * 4 + n.at) * 0.36, n.len * 0.36)
+    return context.render().map(x => Math.sqrt(x.reduce((n, v) => n + v * v, 0) / x.length))
+  })
+  for (const k of [0, 1]) {
+    const db = 20 * Math.log10(light[k] / full[k])
+    assert.ok(Math.abs(db) < 1.2, `side ${k}: ${db} dB`)
+  }
+})

@@ -538,7 +538,7 @@
   --cut: 1.9vh;
   position: relative;
   display: grid;
-  grid-template-rows: 1fr auto auto;
+  grid-template-rows: 1fr auto auto auto;
   aspect-ratio: 16 / 11.4;
   padding: 0;
   grid-template-columns: minmax(0, 1fr);
@@ -560,7 +560,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(transparent 34%, #070907e8 82%);
+  background: linear-gradient(transparent 22%, #070907e8 76%);
 }
 .tile:is(:hover, :focus-visible) img {
   transform: scale(1.05);
@@ -587,6 +587,7 @@
   stroke-linejoin: round;
 }
 .tile b,
+.tile q,
 .tile > span {
   position: relative;
   z-index: 1;
@@ -605,8 +606,21 @@
   font-size: 0.8em;
   opacity: 0.7;
 }
-.tile > span {
+.tile q {
   grid-row: 3;
+  overflow: hidden;
+  quotes: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #e6e8dc;
+  font:
+    600 clamp(12px, 1.8vh, 20px) / 1.3 Barlow,
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.tile > span {
+  grid-row: 4;
   display: flex;
   align-items: center;
   gap: 0.4em;
@@ -662,6 +676,13 @@
   font-size: clamp(15px, 2.5vh, 30px);
   text-transform: uppercase;
   clip-path: polygon(0.4em 0, 100% 0, calc(100% - 0.4em) 100%, 0 100%);
+}
+.advice {
+  margin-top: 1vh;
+  color: var(--acid);
+  font:
+    700 clamp(13px, 2.1vh, 24px) / 1.25 Barlow,
+    sans-serif;
 }
 .facts {
   margin-top: 1.3vh;
@@ -917,6 +938,9 @@
   scrollbar-width: none;
   pointer-events: auto;
 }
+.outcome.more {
+  mask-image: linear-gradient(#000 calc(100% - 3em), #0003);
+}
 .lap-time {
   margin: 0.4vh 0 0;
   font: var(--font);
@@ -1103,6 +1127,36 @@
   letter-spacing: -0.04em;
   color: var(--acid);
   text-transform: none;
+}
+.up-next {
+  position: absolute;
+  right: var(--x);
+  bottom: calc(var(--foot) + 12.5vh);
+  max-width: min(40vw, 72vh);
+  display: grid;
+  gap: 0.9vh;
+  justify-items: end;
+  padding: 1.8vh 1.6vw 2vh 2.4vw;
+  background: #0b0e0cd9;
+  clip-path: polygon(2.2vh 0, 100% 0, 100% 100%, 0 100%);
+  text-align: right;
+  pointer-events: auto;
+}
+.up-next b {
+  font: var(--font);
+  font-size: clamp(22px, 4.2vh, 46px);
+}
+.up-next p {
+  margin: 0;
+  font:
+    700 clamp(13px, 2.05vh, 24px) / 1.2 Barlow,
+    sans-serif;
+}
+.up-next > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 0.4em;
 }
 .finish {
   list-style: none;
@@ -1442,6 +1496,34 @@ dl.stats dd {
     sans-serif;
   text-transform: none;
 }
+/* How to start a slide: once, before a bend of the first race. */
+.teach {
+  position: absolute;
+  left: 50%;
+  top: 33%;
+  transform: translateX(-50%);
+  padding: 0.35em 0.7em 0.4em;
+  background: #0b0c0be0;
+  white-space: nowrap;
+  font:
+    700 clamp(15px, 2.7vh, 30px) / 1.25 Barlow,
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* Key caps like those of the row at the start. */
+.teach :is(kbd, b) {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0.06em 0.36em 0.1em;
+  border: 1px solid #fff;
+  border-radius: 3px;
+  background: #111b;
+  color: #fff;
+  font: inherit;
+  text-align: center;
+  text-shadow: none;
+}
 .attack .race-top {
   justify-content: flex-end;
 }
@@ -1631,8 +1713,10 @@ dl.stats dd {
   .edition {
     display: none;
   }
+  /* Above the head of the rover and above the keys of the phone. */
   .first-name {
-    top: 16%;
+    top: 6%;
+    gap: 2vh;
     right: var(--x);
     width: auto;
   }
@@ -1712,9 +1796,20 @@ dl.stats dd {
     grid-template-columns: 1fr 1fr;
     gap: 1.4vh 2.4vw;
   }
+  .tile {
+    aspect-ratio: 16 / 12.4;
+  }
+  .tile .line {
+    top: 5%;
+    height: 34%;
+  }
   .tile b {
     font-size: clamp(16px, 4.4vw, 28px);
     padding-inline: 3vw 2vw;
+  }
+  .tile q {
+    font-size: clamp(12px, 3.15vw, 19px);
+    padding-inline: 2.9vw 1vw;
   }
   .tile > span {
     font-size: 5vw;
@@ -1868,7 +1963,7 @@ dl.stats dd {
     font-size: 17vw;
   }
   .place {
-    font-size: 18vw;
+    font-size: 15vw;
   }
   .delta {
     font-size: 9vw;
@@ -1885,6 +1980,7 @@ dl.stats dd {
     font-size: 5vw;
   }
   .finish li {
+    min-height: 2em;
     font-size: clamp(14px, 4vw, 22px);
   }
   .gains {
@@ -1979,6 +2075,33 @@ dl.stats dd {
     top: 17%;
     font-size: 13vw;
   }
+  .up-next {
+    left: var(--x);
+    max-width: none;
+    bottom: calc(var(--foot) + 15.5vh);
+    justify-items: start;
+    padding: 0;
+    background: none;
+    clip-path: none;
+    text-align: left;
+    gap: 0.5vh;
+  }
+  .up-next > div {
+    max-width: 100%;
+    flex-wrap: nowrap;
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .outcome:has(+ .up-next) {
+    max-height: calc(95% - var(--foot) - 31vh);
+  }
+  /* Under the plates of the place and the clock. */
+  .race-note {
+    top: calc(var(--top-gap) + 12vw);
+  }
+  [data-screen='award'] #shade {
+    background: linear-gradient(180deg, #0b0c0bc4 0%, #0b0c0ba6 50%, #0b0c0b4d 68%, #0b0c0bb3 100%);
+  }
   .again-now {
     right: 4vw;
     top: calc(var(--top-gap) + 14vw);
@@ -1999,6 +2122,10 @@ dl.stats dd {
   .first-name .action {
     min-height: 44px;
     font-size: 20px;
+  }
+  .first-name .tab,
+  .me {
+    min-height: 44px;
   }
   .door {
     min-height: 17vh;
@@ -2033,9 +2160,18 @@ dl.stats dd {
     inset: calc(var(--y) + 9vh) var(--x) calc(var(--foot) + 15vh);
     gap: 3vw;
   }
+  .course-page .tabs {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
   .course-page .tabs .tab {
-    font-size: 14px;
-    padding-inline: 0.42em;
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+    font-size: 13px;
+    margin-inline: 0;
+    padding-inline: 0.3em;
+    white-space: nowrap;
   }
   .ladder li {
     padding: 0.4em 0;
@@ -2064,7 +2200,7 @@ dl.stats dd {
     grid-template-columns: 1.9em auto minmax(0, 1fr) auto;
   }
   .player-card .stand {
-    height: 22vh;
+    height: 15vh;
   }
   .player-card .buttons {
     flex-wrap: nowrap;
@@ -2086,6 +2222,30 @@ dl.stats dd {
   }
   .again-now {
     font-size: 22px;
+  }
+  .up-next {
+    bottom: calc(var(--foot) + 17vh);
+    gap: 4px;
+    padding: 8px 14px 10px 22px;
+  }
+  /* Six rovers, the best lap, a close finish and the pay without a scroll. */
+  .outcome.field .kicker {
+    position: absolute;
+    right: 0;
+    top: 1.1em;
+  }
+  .finish {
+    margin-top: 4px;
+    gap: 1px;
+  }
+  .finish li {
+    min-height: 25px;
+  }
+  .outcome.field :is(.quiet, .rank-line) {
+    margin: 4px 0 0;
+  }
+  .outcome.field .gains {
+    margin-top: 5px;
   }
   /* New decals stand on the other side: the column is full. */
   .fresh {

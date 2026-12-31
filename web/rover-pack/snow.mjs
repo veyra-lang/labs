@@ -40,8 +40,8 @@ const COMMON = `
   }
   /** The warm light under a street lamp: soft, without an end that can be seen. */
   vec3 lampOn(float across,float along){
-    float pool=1./(1.+.24*(across*across+along*along));
-    return vec3(.52,.265,.095)*pool*pool;
+    float pool=1./(1.+.33*(across*across+along*along));
+    return vec3(.50,.295,.115)*pool*pool;
   }
   /** How much a slope looks at the lamp, 1 for flat snow. */
   float lampSide(vec3 way){
@@ -102,7 +102,7 @@ const BUILT_MAP = `
       vec3 fine=texture2D(snowSheet,st*.83).rgb;
       vec3 wide=texture2D(rallyNoise,vSite.xz*vec2(.043,.031)).rgb-.5;
       snowBase=normalize(transformDirectionByInverseViewMatrix(normalize(vNormal),viewMatrix));
-      if(dot(snowBase,face)<0.) snowBase=-snowBase;
+      if(own>.5?snowBase.y<0.:dot(snowBase,face)<0.) snowBase=-snowBase;
       if(own<.5) snowBase=normalize(mix(snowBase,vec3(0.,1.,0.),.4));
       vec2 slope=(coarse.xy*2.-1.)*.62+(fine.xy*2.-1.)*.36*(1.-smoothstep(.006,.03,pixel));
       vec3 grainy=snowBase+vec3(slope.x,0.,slope.y)*(.35+.65*abs(snowBase.y));
@@ -176,8 +176,8 @@ export function bank(T, stage, grid, side, land, colour, field) {
   const { track, quality } = stage
   if (!stage.style.snow) return false
   const ends = quality
-    ? [-0.02, 0.03, 0.08, 0.15, 0.24, 0.35, 0.48, 0.64, 0.84, 1.08, 1.36, 1.7]
-    : [-0.02, 0.06, 0.18, 0.4, 0.75, 1.2, 1.7]
+    ? [-0.05, 0.015, 0.07, 0.15, 0.24, 0.35, 0.48, 0.64, 0.84, 1.08, 1.36, 1.7]
+    : [-0.05, 0.02, 0.16, 0.4, 0.75, 1.2, 1.7]
   const rows = Math.ceil(track.length / (quality ? 0.2 : 0.42))
   const wave = (s, a, b) =>
     Math.sin((s / track.length) * Math.PI * 2 * Math.round(track.length / a) + b)
@@ -222,7 +222,8 @@ export function bank(T, stage, grid, side, land, colour, field) {
         (lump(s, k, 0.42) - 0.5) * 0.1 * body +
         (quality ? (lump(s, k, 0.19) - 0.45) * 0.055 : 0) * body
       const far = land(at.x, at.z) - at.y - 0.05
-      at.y += y + (far - y) * soft(0.9, 1.7, k) - (k < 0 ? 0.012 : 0)
+      // The foot lies a little below the road: there it neither throws a dotted shadow nor shows a gap.
+      at.y += y + (far - y) * soft(0.9, 1.7, k) - (k < 0 ? 0.024 : k < 0.03 ? 0.004 : 0)
       if (l === 1) at.y -= 0.09
       // The shader finds the street lamps with these: metres along (minus: left side) and away.
       u = side * (s + 0.001)

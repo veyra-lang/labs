@@ -61,6 +61,9 @@ export function tester(race, track, { limit = Infinity } = {}) {
     const sliding = v > 2 ? clamp((Math.abs(slide) / v - 0.07) * 9) : 0
     input.throttle = clamp(0.3 + 0.9 * (want - v)) * (1 - 0.75 * sliding)
     input.brake = clamp((v - want - 0.06) * 0.5)
+    // A firm tap on the brake with the wheels turned starts a slide. That is for
+    // players: here it would cost a second by chance.
+    if (Math.abs(input.steer) > 0.4) input.brake = Math.min(input.brake, 0.55)
     input.recover = !!car.tipped
     input.turbo = burning
     return input
@@ -219,7 +222,7 @@ function clock(sim, tracks) {
  * rest of the rover has the first step of everything, like in a young garage:
  * on a rover that has it all, one more part has little left to win.
  */
-export function gains(sim, tracks, want = () => true) {
+export function gains(sim, tracks, want = () => true, tell = () => {}) {
   const time = clock(sim, tracks)
   const young = {
     ...plain(),
@@ -232,8 +235,11 @@ export function gains(sim, tracks, want = () => true) {
     return at.slice(1).map((list, k) => Math.round(fair(list.map((t, i) => at[k][i] - t)) * 1000))
   }
   const out = {}
-  for (const l of LINES) if (want(l.id)) out[l.id] = steps(l.steps.length, k => ({ [l.id]: k }))
-  for (const e of ENGINES) if (want(e.id)) out[e.id] = steps(3, k => ({ engine: e.id, stage: k }))
+  const add = (id, count, put) => {
+    if (want(id)) tell(id, (out[id] = steps(count, put)))
+  }
+  for (const l of LINES) add(l.id, l.steps.length, k => ({ [l.id]: k }))
+  for (const e of ENGINES) add(e.id, 3, k => ({ engine: e.id, stage: k }))
   return out
 }
 

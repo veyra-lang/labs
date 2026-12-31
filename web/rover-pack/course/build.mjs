@@ -280,9 +280,12 @@ function firm(heights, codes, n, across, step) {
     if (many > soft * 0.3) for (let c = 0; c <= across; c++) steep[at(k, c)] = 1
   }
   const was = codes.slice()
+  const start = k => k * step < 13 || (n - k) * step < 9
   for (let k = 0; k < n; k++)
     for (let c = 0; c <= across; c++) {
       if (!HOLD[was[at(k, c)]]) continue
+      // Nobody starts in the mud.
+      if (was[at(k, c)] === 4 && start(k)) codes[at(k, c)] = 2
       for (let o = -grow; o <= reach; o++)
         if (steep[at(k - o, c)]) {
           codes[at(k, c)] = HOLD[was[at(k, c)]][1]

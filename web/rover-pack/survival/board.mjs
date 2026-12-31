@@ -17,18 +17,19 @@ export function board(host, race, pack, rule) {
   const wrap = document.createElement('div')
   wrap.className = 'survival'
   wrap.innerHTML = `
-  <div class="left" role="img" aria-label="Rovers left">${race.players.map((p, i) => `<i style="--paint:${host.paint[p.loadout.skin]}" class="${i === self && !race.watch ? 'own' : ''}"></i>`).join('')}</div>
-  <b class="who"></b>
-  <span class="road"><i></i><em></em></span>`
+  <div class="pips" role="img" aria-label="Rovers left">${race.players.map((p, i) => `<i style="--paint:${host.paint[p.loadout.skin]}" class="${i === self && !race.watch ? 'own' : ''}"></i>`).join('')}</div>
+  <b class="hindmost"></b>
+  <span class="shutting"><i></i><em></em></span>`
   root.append(wrap)
+  root.classList.add('survives')
   const over = document.createElement('div')
   over.className = 'survival-out'
   over.hidden = true
   over.innerHTML = `<b>Out</b><span></span>`
   root.append(over)
-  const pips = [...wrap.querySelectorAll('.left i')]
-  const who = wrap.querySelector('.who')
-  const road = wrap.querySelector('.road')
+  const pips = [...wrap.querySelectorAll('.pips i')]
+  const who = wrap.querySelector('.hindmost')
+  const road = wrap.querySelector('.shutting')
   const when = road.querySelector('em')
   const { text } = writer()
   const outs = Array(n).fill(false)
@@ -37,6 +38,7 @@ export function board(host, race, pack, rule) {
   let closing = false
   let mode = '' // '', 'out', 'watch'
   let bar = null
+  let chosen = self
   let next = 0
   let held = -1 // last now, and since when: two rovers side by side would make it flicker
   let heldAt = 0
@@ -62,22 +64,34 @@ export function board(host, race, pack, rule) {
     if (!list.length) return
     const at = list.indexOf(race.me)
     race.me = list[at < 0 ? 0 : (at + step + list.length) % list.length]
-    if (bar) text(bar.querySelector('span'), race.players[race.me].name)
+    label(race.me)
+  }
+  /** What comes next, from the moment the own rover is out: who one watches, and the way on. */
+  function ahead() {
+    bar = document.createElement('div')
+    bar.className = 'spectate survival-watch next-up'
+    bar.innerHTML = `<button data-act="survivor:-1" aria-label="Previous rover">${host.icon('back')}</button><p><small></small><b></b></p><button data-act="survivor:1" aria-label="Next rover">${host.icon('arrow')}</button>${
+      race.net
+        ? '<button class="go" data-act="leave">Leave</button>'
+        : `<button class="go" data-act="survivor:0">${race.plan?.course ? 'Again' : 'Next race'}</button>`
+    }`
+    root.append(bar)
+    chosen = driving(race.race.tick)[0] ?? self
+    label(chosen)
+  }
+  function label(i) {
+    if (!bar) return
+    text(bar.querySelector('small'), mode === 'watch' ? 'Watching' : 'Up next: watch')
+    text(bar.querySelector('b'), race.players[i].name)
   }
   function watch() {
     mode = 'watch'
     root.classList.add('watching')
     over.hidden = true
-    bar = document.createElement('div')
-    bar.className = 'spectate survival-watch'
-    bar.innerHTML = `<button data-act="survivor:-1" aria-label="Previous rover">${host.icon('back')}</button><span></span><button data-act="survivor:1" aria-label="Next rover">${host.icon('arrow')}</button>${
-      race.net
-        ? '<button class="go" data-act="leave">Leave</button>'
-        : '<button class="go" data-act="survivor:0">Results</button>'
-    }`
-    root.append(bar)
-    race.me = driving(race.race.tick)[0] ?? race.me
-    follow(0)
+    bar.classList.remove('next-up')
+    race.me = chosen
+    if (rule.outAt(chosen)) follow(0)
+    else label(chosen)
   }
 
   return {
@@ -96,7 +110,9 @@ export function board(host, race, pack, rule) {
           over.hidden = false
           root.classList.add('is-out')
           pack.survival.down()
-        } else if (mode === 'out' && since > WATCH && !rule.end) watch()
+          // The last two: the race is over with it.
+          if (!rule.end) ahead()
+        } else if (mode === 'out' && since > WATCH && bar) watch()
       }
       if (mode === 'watch' && rule.outAt(race.me) && tick - rule.outAt(race.me) > WATCH) follow(0)
       if (tick < next && tick > next - 40) return
@@ -111,6 +127,13 @@ export function board(host, race, pack, rule) {
         if (left === 2) {
           pack.call?.('Final two', 'gold', tick / HZ)
           pack.survival.two()
+        } else if (left === 1) {
+          const best = driving(tick)[0]
+          pack.call?.(
+            best === self && !race.watch ? 'You win' : name(best) + ' wins',
+            'gold',
+            tick / HZ,
+          )
         } else if (i !== self || race.watch) pack.call?.(name(i) + ' is out', '', tick / HZ)
       }
       wrap.classList.toggle('two', left === 2)

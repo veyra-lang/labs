@@ -3,7 +3,7 @@ export const places = [
   [
     'paint: one sheet for the whole shell',
     'let a=qp(s.skin,t?e>0?1024:512:256,i,s.plate),c=rm(a,r);',
-    'let a=RP.sheet({skin:s.skin,plate:s.plate,kind:s.kind,hero:t,quality:e,art:i}),c=rm(a,r);',
+    'let a=RP.sheet({skin:s.skin,plate:s.plate,kind:s.kind,build:s.build,hero:t,quality:e,art:i}),c=rm(a,r);',
   ],
   [
     'paint: the sheet as a uniform',
@@ -91,7 +91,7 @@ export const places = [
   [
     'paint: the camera of the editor',
     'function Y(){let Te=E/L,',
-    'function Y(){if(RP.paint3d.camera?.(i,E,L)){q=!1;return}let Te=E/L,',
+    'function Y(){if(RP.paint3d.camera?.(i,E,L,b)){q=!1;return}let Te=E/L,',
   ],
   [
     'paint: what others get to see',

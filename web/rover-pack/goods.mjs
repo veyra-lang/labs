@@ -742,6 +742,7 @@ export function goods(T, W, { root, items, camera, dark, quality, roll }) {
   }
 
   return {
+    meshes: [...kinds.map(k => k.mesh), shades, drops],
     /** `ready(k)` tells whether item k is on the road. */
     update(cars, time, dt, ready) {
       let shaded = 0

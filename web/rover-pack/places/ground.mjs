@@ -47,6 +47,55 @@ export const places = [
     'diffuseColor.rgb *= 0.66 + 0.53*grain.a+tooth*0.4;',
     'diffuseColor.rgb *= 1.05 + 0.4*grain.a+tooth*0.3;',
   ],
+  // The crust over the wheels is packed snow: flat, with a smooth outer side.
+  [
+    'snow on the rover: a smooth crust',
+    'M=.85+.07*Math.sin(d*.52+o)+.13*l()',
+    'M=.84+.13*Math.sin(d*.37+o)+.03*l()',
+  ],
+  [
+    'snow on the rover: no lumps in the crust',
+    'T=(M+.23*l()+A)*_,R=(.045+.008*g)*T,E=a*(m+R*v),L=w*(.03+.01*g)*(T+l()*.13),C=(l()-.5)*.009;',
+    'T=(M+.04*l()+A*.45)*_,R=(.031+.008*g)*T,E=a*(m+R*Math.pow(v,.6)),L=w*(.027+.01*g)*(T+l()*.02),C=(l()-.5)*.003;',
+  ],
+  ['snow on the rover: even crust', '(.73+.27*w)*(.82+l()*.27)', '(.76+.24*w)*(.93+l()*.09)'],
+  [
+    'snow on the rover: flat lumps',
+    'M(N*ot,Ue,De,Ne*(.78+ce.lateral*.58),Ne*(.63+ce.lift*1.23),Ne*1.32,ce.phase,uh)',
+    'M(N*(ot-(ae&&e?.016*W:0)),Ue,De,Ne*(ae?.42+ce.lateral*.3:.78+ce.lateral*.58),Ne*(ae?.8+ce.lift*.7:.63+ce.lift*1.23),Ne*(ae?2.1:1.32),ae?ce.phase*.06:ce.phase,uh)',
+  ],
+  [
+    'snow on the rover: pressed into the tread',
+    'z*1.36,z*Le,z*1.44*Le,Y,uh',
+    'z*1.7,z*(re?.6:1)*Le,z*1.75*Le,Y,uh',
+  ],
+  [
+    'snow on the rover: round lumps',
+    'u=1+.21*h;t.setXYZ(o,a*u,c*u,l*u),Qn.fromBufferAttribute(i,o).multiplyScalar(.61).addScaledVector(Tf.set(a,c,l),.39)',
+    'u=1+.21*h;t.setXYZ(o,a*u,c*u,l*u),Qn.fromBufferAttribute(i,o).multiplyScalar(.15).addScaledVector(Tf.set(a,c,l),.85)',
+  ],
+  // Tunnels with a lining, lamps and portals instead of a flat roof.
+  [
+    'tunnels',
+    'for(let r of n.tunnels)If(n,r.s-r.length*.5,r.length,t==="glass");',
+    'for(let r of n.tunnels)RP.pipe(n,r,On)||If(n,r.s-r.length*.5,r.length,t==="glass");',
+  ],
+  [
+    'tunnels: pipes hang on the lining',
+    'e===46&&jb(n)',
+    'e===46&&!RP.pipes(n.track).length&&jb(n)',
+  ],
+  [
+    'glass roofs: over the climbing side of the road',
+    'g=i?a+Math.cos(f*Math.PI*.5)*1.414:a;return tt(d,x,g,0)',
+    'g=i?a+Math.cos(f*Math.PI*.5)*1.414+RP.roofLift(r,u,f):a;return tt(d,x,g,0)',
+  ],
+  // In a ford the mirror lies on the water, not on the road under it.
+  [
+    'mirror: on the water of a ford',
+    'V=Math.cos(L.yaw),k=Math.sin(L.yaw);g.set(-V*N-k*C,1,-k*N+V*C).normalize(),L.y=.5*(R.y+E.y)-.016,',
+    'V=Math.cos(L.yaw),k=Math.sin(L.yaw),still=RP.stillWater(v.s);still===void 0?(g.set(-V*N-k*C,1,-k*N+V*C).normalize(),L.y=.5*(R.y+E.y)-.016):(g.set(0,1,0),L.y=still),',
+  ],
   ['spray from the wheels', 'p=Ym(r,C,i),', 'p=RP.spray(r,C,i),'],
 ]
 

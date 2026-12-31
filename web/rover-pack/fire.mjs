@@ -3,7 +3,7 @@
 // from the side and from above, and no surface shows an edge.
 //
 // Lengths in the shader are in radii of the nozzle: z = 0 is its mouth.
-const PLAIN = lit({ root: [0.1, 0.26, 1.5], body: [1, 0.24, 0.018], tip: [0.85, 0.07, 0.006] })
+const PLAIN = lit({ root: [0.13, 0.3, 1.2], body: [1, 0.24, 0.018], tip: [0.85, 0.07, 0.006] })
 const linear = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
 const rgb = hex => {
   const n = parseInt(hex.slice(1), 16)
@@ -103,15 +103,20 @@ void main() {
     float fade = exp(-u*4.2)*(1.0-0.75*torn);
     float cone = (0.46-0.5*u)*lean.w*(1.0-0.72*abs(cell));
     float core = u<0.8 ? exp(-1.5*r*r/(cone*cone+0.004))*fade : 0.0;
-    float knot = exp(-cell*cell*30.0-r*r/(0.075*lean.w*lean.w))*fade;
+    // Two cones, tip to tip with the next ones: that is what a shock diamond is.
+    float facet = abs(cell)*4.6+r/(0.3*lean.w);
+    float knot = exp(-facet*facet*0.9)*fade;
 
     // Blue, then nearly white where both burn, then the body, then the dark tip.
-    float cool = smoothstep(0.1,0.34,v);
+    // One fades while the other rises, over half of the length: no border, no pink between.
+    float cool = smoothstep(0.02,0.5,v);
     vec3 warm = mix(body,vec3(1.0,0.66,0.3),0.5);
-    vec3 hue = mix(mix(root,body,cool),warm,3.0*cool*(1.0-cool));
-    hue = mix(hue,tip,smoothstep(0.36,0.95,v));
-    vec3 hot = mix(0.5*max(root,vec3(0.35))+0.5,warm,smoothstep(0.16,0.42,v));
-    vec3 glow = hue*gas*(1.0-0.35*u)+root*shell*0.5+hot*core*2.1+(hot*0.5+0.5)*knot*5.0;
+    vec3 hue = root*(1.0-smoothstep(0.0,0.36,v))+body*smoothstep(0.1,0.52,v)+warm*1.6*cool*(1.0-cool);
+    hue = mix(hue,tip,smoothstep(0.42,0.98,v));
+    vec3 hot = mix(0.5*max(root,vec3(0.35))+0.5,warm,smoothstep(0.08,0.46,v));
+    // The tail is thin: one sees the road through it.
+    gas *= 1.0-0.78*smoothstep(0.2,0.95,u);
+    vec3 glow = hue*gas+root*shell*0.5+hot*core*2.1+(hot*0.5+0.5)*knot*5.0;
     float thick = (gas*0.42+core*0.5+knot*1.1)*start*step1;
     light += clear*glow*start*step1*(0.8+0.4*bite);
     clear *= exp(-thick*0.55);
@@ -236,6 +241,8 @@ export function jets(T, Data, { steps = 14 } = {}) {
         const e = m.elements
         e.fill(0)
         e[0] = e[5] = e[10] = n.r
+        // Neighbours lean together and flow into one tail.
+        if (Math.abs(n.x) < 0.2) e[8] = -0.7 * n.x * n.r
         e[12] = n.x
         e[13] = n.y
         e[14] = n.z - n.r * 0.25

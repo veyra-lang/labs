@@ -15,7 +15,8 @@ import { ride } from './ride.mjs'
 import { beacon } from './beacon.mjs'
 import { lookBack } from './behind.mjs'
 import { lower } from './hull.mjs'
-import { hud as display } from './hud.mjs'
+import { hooter, hud as display } from './hud.mjs'
+import { teacher } from './teach.mjs'
 import { screens } from './screens.mjs'
 import { garage } from './garage.mjs'
 import { author } from './rivals.mjs'
@@ -218,11 +219,15 @@ export function create(host) {
   }
   /** One short word in the middle of the picture. */
   pack.call = (...word) => display2?.call(...word)
+  const teach = teacher(host, pack)
   pack.hud = (race, base) => {
     display2 = race.plan ? (race.plan.display ?? display)(host, race, pack) : null
+    const hint = display2 && teach(race)
+    hooter(host, pack)
     return (state, countdown, net, quiet) => {
       base(state, countdown, net, quiet)
       display2?.update(countdown)
+      hint?.()
     }
   }
   /** Adds turbo to the input of a frame and judges the start. */
@@ -304,13 +309,20 @@ export function create(host) {
   pack.effects = (cars, me, time, dt) => {
     const race = host.race()
     const actual = race?.results ? null : race?.local?.actual
-    flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready, left: pack.veil?.left }) || 0 : 0
+    flash = fx ? fx.update(cars, time, dt, { ready: actual?.ready }) || 0 : 0
     if (flash > 0.7 && wasFlash <= 0.7 && !pack.weather.race) music?.cue('thunder')
     wasFlash = flash
     if (finish && !finish.done) {
       finish.done = true
       if (finish.party) fx?.confetti(cars[me].x, cars[me].y, cars[me].z)
     }
+  }
+  /** Beside the results nothing lies between the camera and the rover: no goods, no broken things. */
+  const tidyUp = scene => {
+    const loose = scene.children.filter(o => o.userData.loose)
+    const all = [...(fx?.goods ?? []), ...loose].filter(o => o.visible)
+    for (const o of all) o.visible = false
+    return all
   }
   let finisher = null
   /** Draw the frame: directly on small devices, else through the finishing pass. */
@@ -325,12 +337,13 @@ export function create(host) {
     const aside = info.cam === 4 && host.screen() === 'award' && camera.aspect > 1
     const full = 1000 * camera.aspect
     if (aside) camera.setViewOffset(full, 1000, -0.17 * full, 0, full, 1000)
+    const away = host.screen() === 'award' ? tidyUp(scene) : null
     const draw = () => {
       renderer.render(scene, camera)
       ghost()
     }
     if (info.quality > 0 && profile.glow && info.sunDir) {
-      finisher ??= post(host.T, renderer)
+      finisher ??= post(host.T, renderer, host.light3d.Depth)
       const look = GRADES[race?.track.sky] ?? GRADES.default
       const car = info.cars[info.me]
       const reduced = host.settings().reduced
@@ -342,6 +355,7 @@ export function create(host) {
         time: info.time,
       })
     } else draw()
+    if (away) for (const o of away) o.visible = true
     if (aside) camera.clearViewOffset()
     if (shotFov) {
       camera.fov = fov

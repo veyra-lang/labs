@@ -32,7 +32,6 @@ import {
   planOf,
   reverse,
   roadOf,
-  sorted,
   step,
   valueAt,
 } from './editor-sketch.mjs'
@@ -336,6 +335,3 @@ export function setPad({ sketch, line }, k, s, d) {
 export function dropPad({ sketch, line }, k) {
   return { sketch: { ...sketch, boosts: sketch.boosts.filter((_, i) => i !== k) }, line }
 }
-
-/** Knots by metres of the lap, for drawing. */
-export const stretches = ({ sketch, line }, what) => sorted(sketch[what], line)

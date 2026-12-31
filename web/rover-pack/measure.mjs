@@ -1,45 +1,62 @@
 // What does each part of the garage save? Measures it with the simulation of the
 // game and writes gains.mjs, where the prices come from.
 //
-//   node web/rover-pack/measure.mjs --site=<folder of the published game> [--every=3] [--old] [--dry]
+//   node web/rover-pack/measure.mjs [--every=3] [--only=turbine,v8] [--dry] [--old --site=<folder>]
 //
-// --every=3 takes every third circuit (a minute or two), --every=1 all of them.
-// --old measures the simulation of the published game, --dry writes nothing.
+// --every=3 takes every third circuit (two minutes), --every=1 all of them.
+// --only=... measures only these: lines and engines by their id, homes (what
+// tires and engines save where they are at home), feel (the bars of the
+// screen) and paces (tires on every road). The other numbers stay.
+// --old measures the simulation and the circuits that the game had before the
+// pack: --site is a folder with that game. --dry writes nothing.
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
-import { lab } from './lab.mjs'
+import { circuit } from './course/index.mjs'
 import { feel, gains, homes, paces } from './dyno.mjs'
+import { GAINS } from './gains.mjs'
+import { rover } from './sim/rover.mjs'
 
 const option = (name, usual) =>
   process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? usual
-const site = option('site', process.env.VEYRA_SITE)
-if (!site) throw Error('Say where the game is: --site=<folder>')
 const every = Number(option('every', 3))
-const only = option('only', '')
-const { sim, circuit, module, list } = lab(site)
+const only = option('only', '').split(',').filter(Boolean)
+const want = id => !only.length || only.includes(id)
 const here = path.dirname(fileURLToPath(import.meta.url))
-// The simulation of the pack, if it is there, else the one of the published game.
-const own = path.join(here, 'files/rover.wasm')
-const fresh = !process.argv.includes('--old') && fs.existsSync(own)
-const rover = fresh && (await import('./sim/rover.mjs')).rover
-const binary = fresh && new WebAssembly.Module(fs.readFileSync(own))
-const run = (track, options) =>
-  rover ? rover(binary, track, options) : sim(module, track, options)
-console.log(rover ? 'simulation: rover.wasm' : 'simulation: rally.wasm')
-const tracks = list.filter(c => c.id % every === (every > 1 ? 1 : 0)).map(c => circuit(c.id))
-const show = o =>
-  Object.entries(o).forEach(([k, v]) => console.log(k.padEnd(9), [v].flat().join(' ')))
+const ids = Array.from({ length: 50 }, (_, id) => id).filter(
+  id => id % every === (every > 1 ? 1 : 0),
+)
 
-const sums = only ? {} : feel(run)
-show(sums)
-const steps = gains(run, tracks, only ? id => only.split(',').includes(id) : undefined)
-show(steps)
-const at = only ? {} : homes(run, tracks)
-show(at)
-const speed = only && only !== 'paces' ? {} : paces(run)
-show(speed)
-if (!only && !process.argv.includes('--dry')) {
+/** What to measure: { run(track, options), tracks }. */
+async function subject() {
+  if (process.argv.includes('--old')) {
+    const site = option('site', process.env.VEYRA_SITE)
+    if (!site) throw Error('Say where the game is: --site=<folder>')
+    const { lab } = await import('./lab.mjs')
+    const old = lab(site)
+    return {
+      run: (track, options) => old.sim(old.module, track, options),
+      tracks: ids.map(old.circuit),
+    }
+  }
+  const binary = new WebAssembly.Module(fs.readFileSync(path.join(here, 'files/rover.wasm')))
+  return { run: (track, options) => rover(binary, track, options), tracks: ids.map(circuit) }
+}
+const { run, tracks } = await subject()
+const tell = (k, v) => console.log(k.padEnd(9), [v].flat().join(' '))
+/** One part of the numbers: measured now, or as it was. */
+const part = (id, measure) => {
+  if (!want(id)) return GAINS[id]
+  const found = measure()
+  Object.entries(found).forEach(([k, v]) => tell(k, v))
+  return found
+}
+
+const sums = part('feel', () => feel(run))
+const speed = part('paces', () => paces(run))
+const at = part('homes', () => homes(run, tracks))
+const steps = { ...GAINS.steps, ...gains(run, tracks, want, tell) }
+if (!process.argv.includes('--dry')) {
   const file = path.join(here, 'gains.mjs')
   const lines = o =>
     Object.entries(o)

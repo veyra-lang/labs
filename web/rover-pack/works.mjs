@@ -3,6 +3,7 @@
 // come from course/shapes.mjs, so a rover hits exactly what one sees.
 import { boxed } from './course/live.mjs'
 import { clamp, smooth } from './course/math.mjs'
+import { water } from './water.mjs'
 
 const TIMBER = 19
 const METAL = 10
@@ -323,6 +324,57 @@ export function works(T, W, n) {
     }
   }
 
+  /** Steep land beside the road: stones at its foot, roots and tufts over its upper edge. */
+  function banks() {
+    const roll = n.rand
+    const earth =
+      theme === 'pit'
+        ? 0xb5603f
+        : region === 1
+          ? 0xc2a070
+          : snow
+            ? 0x9fb0c0
+            : region === 2
+              ? 0x7c7a6d
+              : 0x8a8069
+    const most = n.quality ? 90 : 36
+    let count = 0
+    for (const side of [-1, 1])
+      for (let s = 0.7; s < length && count < most; s += n.quality ? 1.5 : 3) {
+        const a = node(s)
+        if (a.deck || a.under || inside(cuts, s, 1)) continue
+        const spot = o => {
+          const d = side * (a.width + o)
+          const p = vec(a.x + Math.cos(a.yaw) * d, 0, a.z + Math.sin(a.yaw) * d)
+          p.y = n.height(p.x, p.z)
+          return p
+        }
+        // The foot is where it begins to rise, the edge where it is level again.
+        let foot = 0
+        let last = spot(0.7)
+        for (let o = 1.3; o < 6; o += 0.6) {
+          const p = spot(o)
+          const near = n.nearest(p.x, p.z)
+          if (near.distance < Math.min(0.9, o - 0.3)) break
+          const rise = (p.y - last.y) / 0.6
+          if (rise > 1 && !foot) {
+            foot = o - 0.6
+            const b = spot(foot + (roll() - 0.3) * 0.5)
+            W.rock(n, b, 0.28 + roll() * 0.4, 0.2 + roll() * 0.34, earth, snow)
+            count++
+          } else if (foot && rise < 0.55) {
+            if (o - foot > 1 && !snow && roll() < 0.8) {
+              const b = spot(o - 0.5 + (roll() - 0.5) * 0.5)
+              W.bush(n, b, 0.45 + roll() * 0.5, region === 1 ? 5 : roll() < 0.6 ? 4 : 3)
+              count++
+            }
+            break
+          }
+          last = p
+        }
+      }
+  }
+
   /** The bridge where the road crosses itself: its sides, its bottom, the walls that carry it. */
   function bridge() {
     const every = Math.max(1, Math.round(0.9 / step))
@@ -372,7 +424,7 @@ export function works(T, W, n) {
 
   // ---- water ----
   const basin = { pos: [], deep: [], tide: [], index: [] }
-  function water(pool) {
+  function basinOf(pool) {
     const l = shapes[pool.item]
     const rows = Math.max(3, Math.round(pool.length / 0.7))
     const wide = node(pool.s).width + (pool.deep ? REACH + 1.5 : 2.6)
@@ -409,23 +461,8 @@ export function works(T, W, n) {
     g.setAttribute('tide', new T.Attribute(new Float32Array(basin.tide), 1))
     g.setIndex(basin.index)
     g.computeBoundingSphere()
-    sea = new T.Shader({
-      transparent: true,
-      depthWrite: false,
-      side: 2,
-      vertexShader: WATER_V,
-      fragmentShader: WATER_F,
-      uniforms: {
-        seconds: n.clock,
-        rise: { value: 0 },
-        swell: { value: n.maps.noise },
-        sky: { value: new T.Color(n.style.horizon) },
-        deepest: { value: new T.Color(n.style.late ? 0x0c2230 : snow ? 0x2a5672 : 0x155266) },
-        solar: { value: n.style.sunDir },
-        flare: { value: new T.Color(n.style.sunColor).multiplyScalar(n.style.late ? 0.4 : 1) },
-        fog: { value: n.scene.fog?.color ?? new T.Color(n.style.horizon) },
-      },
-    })
+    sea = water(T, n)
+    n.water = sea
     const m = new T.Mesh(g, sea)
     m.name = 'Water in the road'
     m.renderOrder = 1
@@ -834,7 +871,8 @@ export function works(T, W, n) {
         MOVERS[l.type]?.(l, l.s + l.length / 2)
       }
       if (track.decked) bridge()
-      for (const p of pools) water(p)
+      banks()
+      for (const p of pools) basinOf(p)
       flood()
       n.root.add(root)
     },
@@ -847,51 +885,3 @@ export function works(T, W, n) {
 
 /** Keeps rollers of the scenery away from a place: nothing may stand on a moving thing. */
 export const busy = (track, l, t) => l.clock(t, l.frame.width).boxes?.map(b => boxed(track, l, b))
-
-const WATER_V = `
-  attribute float deep;
-  attribute float tide;
-  uniform float rise;
-  varying float vDeep;
-  varying vec3 vSite;
-  void main(){
-    vDeep=deep+tide*rise;
-    vSite=position+vec3(0.,tide*rise,0.);
-    gl_Position=projectionMatrix*viewMatrix*vec4(vSite,1.);
-  }
-`
-const WATER_F = `
-  varying float vDeep;
-  varying vec3 vSite;
-  uniform sampler2D swell;
-  uniform float seconds;
-  uniform vec3 sky;
-  uniform vec3 deepest;
-  uniform vec3 solar;
-  uniform vec3 flare;
-  uniform vec3 fog;
-  void main(){
-    if(vDeep<-.012) discard;
-    vec3 eye=cameraPosition-vSite;
-    float far=length(eye);
-    eye/=far;
-    vec2 p=vSite.xz;
-    vec3 a=texture2D(swell,p*.17+seconds*vec2(.021,.013)).rgb-.5;
-    vec3 b=texture2D(swell,p*.41-seconds*vec2(.017,.034)).rgb-.5;
-    vec3 n=normalize(vec3(a.r*.34+b.g*.22,1.,a.g*.34+b.r*.22));
-    float rim=pow(1.-clamp(dot(eye,n),0.,1.),3.);
-    float glint=pow(max(0.,dot(reflect(-eye,n),solar)),160.);
-    float body=smoothstep(0.,.5,vDeep);
-    vec3 c=mix(deepest*vec3(1.7,2.1,1.9),deepest,body);
-    c=mix(c,sky,.12+.62*rim);
-    float line=vDeep+.03*a.b+.012*sin(seconds*1.7+a.r*9.);
-    float foam=smoothstep(.055,.012,line)*.75+smoothstep(.62,.78,a.r+b.r+.5)*.25;
-    c=mix(c,vec3(.86,.93,.95)*(.35+.65*clamp(sky.g*2.,0.,1.)),foam);
-    c+=flare*glint*1.4;
-    c=mix(c,fog,smoothstep(60.,220.,far));
-    float alpha=mix(.42,.93,max(body,rim));
-    gl_FragColor=vec4(c,max(alpha,foam)*smoothstep(-.012,.008,vDeep));
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-  }
-`

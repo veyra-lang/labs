@@ -13,7 +13,7 @@
 //                      from the centre line
 //
 // Heights are relative to the road that the plan gives. Nothing here knows a browser.
-import { TAU, around, clamp, cos, mix, sin, smooth, within } from './math.mjs'
+import { TAU, around, atan2, clamp, cos, far, mix, sin, smooth, within } from './math.mjs'
 
 const G = 9.81
 /** 1 on a strip around `at` that is `wide` metres wide, 0 beside it. */
@@ -21,6 +21,8 @@ const strip = (d, at, wide, soft = 0.24) => smooth((wide / 2 - Math.abs(d - at))
 /** 1 on the lane of `lane` metres at the side of the road. */
 const edge = (d, w, lane, side, soft = 0.24) =>
   lane > 0 ? smooth((side * d - (w - lane)) / soft + 0.5) : 0
+/** The steepest way out of a hole that every rover climbs from standing. */
+const CLIMB = 0.3
 /** The slowest speed that clears a hole. */
 export const needed = (hole, rise, slope, hill = 0) =>
   (1.05 * Math.sqrt((G / 2) * hole * hole)) /
@@ -49,13 +51,18 @@ const shapes = {
     const land = 2.6
     const lip = Math.max(2, e.length - e.hole - land)
     const far = lip + e.hole
-    const low = 0.45 * e.height
+    const low = 0.2 * e.height
     const slope = (1.88 * e.height) / lip
     const hill = (at.floor(e.s + lip) - at.floor(e.s + lip - 2)) / 2
     const least = needed(e.hole, e.height - low, slope, hill)
-    const wall = Math.min(0.55, e.hole * 0.2)
+    // Who falls in drives out again over a ramp of planks: slower than the lane, never stuck.
+    const floor = Math.min(0.9, e.hole * 0.18)
+    const deep = Math.min(e.depth, (e.hole - 0.25 - floor) * CLIMB - low)
+    const wall = (deep + low) / CLIMB
+    // The lane is flat as far as the rail, so that no wheel beside it meets the ramp.
+    const flat = e.lane && e.lane + 0.17
     const f = (q, d, w, o) => {
-      const safe = edge(d, w, e.lane, e.side)
+      const safe = edge(d, w, flat, e.side)
       let y
       if (q < lip) {
         const u = q / lip
@@ -63,13 +70,13 @@ const shapes = {
       } else if (q < far) {
         const down = clamp((q - lip) / 0.25)
         const up = clamp((far - q) / wall)
-        y = Math.max(mix(e.height, -e.depth, down), mix(low, -e.depth, up))
+        y = Math.max(mix(e.height, -deep, down), mix(low, -deep, up))
       } else y = low * (1 - smooth((q - far) / land))
       o.y += y * (1 - safe)
       if (safe > 0.5) {
         if (q > 0.6 && q < e.length - 0.6) o.g = e.by
       } else if (q < lip && q > 0.3) o.g = 2
-      else if (q > lip && q < far) o.g = 4
+      else if (q > lip && q < far + 0.4) o.g = o.g === 5 || o.g === 6 ? 8 : 2
     }
     const split = w => e.side * (w - e.lane)
     return {
@@ -78,8 +85,10 @@ const shapes = {
         {
           from: lip + 0.1,
           to: far - 0.1,
-          level: -0.45 * e.depth - 0.1,
+          level: 0.16 - deep,
           deep: true,
+          shallow: true,
+          drag: 0.9,
           inside: (d, w) => !e.lane || e.side * d < w - e.lane - 0.05,
         },
       ],
@@ -298,26 +307,29 @@ const shapes = {
   deck(e) {
     const a = e.d - e.width / 2
     const b = e.d + e.width / 2
+    const rise = q => {
+      const up = clamp(q / e.ramp)
+      return e.height * (0.5 * up + 0.5 * smooth(up))
+    }
     const f = (q, d, w, o) => {
       const on = strip(d, e.d, e.width, 0.2)
       if (!on) return
-      const up = clamp(q / e.ramp)
       const end = clamp((e.length - q) / 0.3)
-      o.y += e.height * (0.5 * up + 0.5 * smooth(up)) * end * on
+      o.y += rise(q) * end * on
       if (on > 0.5 && end > 0.4) o.g = e.ground
     }
-    const box = side => ({
-      ...{ low: -0.4, high: e.height - 0.12 },
-      from: e.ramp * 0.45,
+    // Under its top it is one solid block, as wide as it is: nothing gets caught on its edge.
+    const under = chain({
+      ...{ low: -0.4, high: q => rise(q) - 0.1 },
+      from: e.ramp * 0.35,
       to: e.length - 0.3,
-      at: () => (side < 0 ? a + 0.08 : b - 0.08),
-      half: 0.06,
+      at: () => e.d,
+      half: e.width / 2 - 0.05,
       hidden: true,
-      rim: side,
     })
     return {
       f,
-      solids: [...chain(box(-1)), ...chain(box(1))],
+      solids: under,
       bars: [{ from: 0, to: e.length, a, b, deck: true }],
       marks: [{ kind: 'deck', q: 0, d: e.d, wide: e.width, long: e.length }],
       flights: [{ q: e.length - 0.3, slope: 0, rise: e.height, d: e.d, wide: e.width }],
@@ -334,17 +346,31 @@ const shapes = {
       o.y += hill * on * smooth((Math.abs(d - e.d) - e.width * 0.1) / 0.3)
       if (own >= 0 && q > 1.5 && q < e.length - 1.5) o.g = own
     }
-    const taper = q => Math.min(1, 0.35 + Math.min(q - 1, e.length - 1 - q) / 3)
+    // It begins as a wedge, like the bow of a ship: who comes straight at it slides off.
+    const half = e.width / 2
+    const bow = clamp(half * 3, 2.4, Math.min(5.4, e.length * 0.3))
+    const high = 0.6 + Math.max(e.leftHill, e.rightHill) * 0.5
     const solids = chain({
-      from: 1,
+      from: 1 + bow * 0.3,
       to: e.length - 1,
       at: () => e.d,
-      half: q => (e.width / 2) * taper(q),
+      half: q => half * Math.min(clamp((q - 1.45) / bow, 0.06), 0.35 + (e.length - 1 - q) / 3, 1),
       low: -0.4,
-      high: 0.6 + Math.max(e.leftHill, e.rightHill) * 0.5,
+      high,
       island: true,
     })
-    solids.push(nose(1.05, () => e.d, (e.width / 2) * taper(1) * 0.78, solids[0].high))
+    for (const side of [-1, 1])
+      solids.push({
+        q: 1 + bow / 2,
+        d: () => e.d + side * (half / 2 - 0.06),
+        across: 0.08,
+        along: far(bow, half) / 2,
+        turn: side * atan2(half, bow),
+        low: -0.4,
+        high: high + 0.04,
+        look: 'island',
+      })
+    solids.push(nose(1, () => e.d, 0.14, high + 0.1))
     return {
       f,
       solids,
@@ -659,6 +685,7 @@ function chain(c) {
       q,
       d: c.at,
       across: typeof c.half === 'function' ? c.half(q) : c.half,
+      high: typeof c.high === 'function' ? c.high(q - cell / 2) : c.high,
       along: cell / 2 + 0.03,
     }
   })

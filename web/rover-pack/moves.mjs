@@ -3,10 +3,12 @@
 import { HZ } from './race.mjs'
 
 const NEAR = 1 * HZ
+const REST = 0.25 // seconds: a wheel in the air does not end a slide
 
 export function moves(me = 0) {
   const self = {
     live: null, // the move that fills the turbo tank right now
+    slid: 0, // metres of the longest slide
     count: {
       drift: 0,
       air: 0,
@@ -20,6 +22,9 @@ export function moves(me = 0) {
     },
   }
   let slide = 0
+  let rest = 0 // seconds since the rover slid
+  let way = 0 // metres of this slide
+  let seen = -1
   let fly = 0
   let draft = 0
   let bump = 0
@@ -34,6 +39,9 @@ export function moves(me = 0) {
   self.step = race => {
     const dt = 1 / HZ
     const car = race.cars[me]
+    // Online a race goes back and drives some ticks again. They count once.
+    if (race.tick <= seen) return
+    seen = race.tick
     self.live = null
     if (car.finished) return
     const grip = car.wheels.reduce((n, w) => n + (w.load > 0.04), 0)
@@ -42,14 +50,20 @@ export function moves(me = 0) {
     // A hard hit or a fall on the side is a crash. Lying there is not another one.
     if ((car.bump > bump + 0.42 && race.tick > HZ) || (car.tipped && !tipped)) {
       self.count.crash++
-      slide = fly = draft = 0
+      slide = way = fly = draft = 0
     }
     bump = car.bump
     tipped = !!car.tipped
 
-    const sliding = grip > 2 && speed > 3.4 && car.slip > 0.34 && Math.abs(car.yawRate) > 0.62
-    slide = sliding ? slide + dt : 0
-    if (sliding) self.count.drift += speed * dt
+    // The rule of the tank, and the metres that the rover really goes.
+    if (race.sliding(me)) {
+      const step = Math.hypot(car.vx, car.vz) * dt
+      rest = 0
+      slide += dt
+      way += step
+      self.count.drift += step
+      self.slid = Math.max(self.slid, way)
+    } else if (slide && (rest += dt) > REST) slide = way = 0
 
     fly = !grip && speed > 2 ? fly + dt : 0
     if (fly) self.count.air += dt
