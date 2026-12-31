@@ -83,11 +83,12 @@ const strut = (f, a, b, w, d, s) => {
   )
 }
 
-export function wings(body, lid, build, accent) {
+export function wings(body, lid, top, build, accent) {
   const n = build.wing
   if (!n) return
   const own = { line: 'wing', where: 'top' }
-  const f = lid
+  // A lip is a part of the lid. A wing pushes: it stands on the frame of the rover.
+  const f = n === 1 ? lid : top
   const { lid: l, roof, hull, wheel } = f.places
   const how = f.plan
   if (n === 1) {
@@ -672,7 +673,7 @@ function tailBottom({ middle, back }, level) {
 }
 
 // ---- the light frame ----
-export function frames(body, lid, build) {
+export function frames(body, lid, top, build) {
   const n = build.frame
   if (!n) return
   const own = { line: 'frame', where: 'top' }
@@ -821,106 +822,105 @@ export function frames(body, lid, build) {
         },
       ),
     )
-  if (n >= 4)
-    f.part('cage', { ...own, title: 'Tube cage', mass: 1.4, breaks: 9 }, () => {
-      const at = (x, z, h) => {
-        const p = f.places.onLid(z)
-        return [x, p.y + h, p.z]
-      }
-      const r = 0.0066 * roof
-      // Its feet stand on the shoulders of the lid, outside of everything else. The back
-      // hoop stays in front of a wing and behind a blower.
-      const a = z0 + 0.008
-      const tall = !!how.block || how.blown
-      const b = Math.max(
-        a + 0.12,
-        Math.min(z1 - 0.07 * roof, how.wingNose - 0.018),
-        tall ? how.engine + (how.blown && !how.block ? 0.106 : 0.13) * roof : -9,
+  if (n >= 4) cage(top, own, build)
+}
+function cage(f, own, build) {
+  const { lid: l, roof } = f.places
+  const how = f.plan
+  const z1 = l.z1 - 0.014
+  f.part('cage', { ...own, title: 'Tube cage', mass: 1.4, breaks: 9 }, () => {
+    const at = (x, z, h) => {
+      const p = f.places.onLid(z)
+      return [x, p.y + h, p.z]
+    }
+    const r = 0.0066 * roof
+    // Its feet stand outside of the lid, outside of everything else. The back hoop
+    // stays in front of a wing and behind a blower.
+    const tall = !!how.block || how.blown
+    const [a, mid, b] = how.hoops
+    const x = how.cage
+    const h = 0.128 * roof
+    const back = tall ? 0 : -0.03
+    const foot = x > l.w + 0.01 ? -0.014 : -0.004
+    // The wing needs the room above the back hoop, a long engine that before the front one.
+    const wing = [9, 9, 0.112, 0.128, 0.148][build.wing] * roof
+    const high = b > how.wingNose - 0.018 ? Math.min(h * 1.2, wing - 0.048 * roof) : h * 1.2
+    const open = tall && how.engine - (how.blown ? 0.165 : 0.142) * roof < a
+    const side = open && how.beside ? 0.94 : 0.8
+    // Bottles lie right beside the diagonals.
+    const lean = how.beside ? 0.95 : 0.86
+    const hoop = (z, top, lean) =>
+      f.hose(
+        [
+          at(-x, z, foot),
+          at(-x * 0.97, z + lean * 0.4, top * 0.5),
+          at(-x * 0.86, z + lean * 0.9, top * 0.93),
+          at(-x * 0.66, z + lean, top),
+          at(x * 0.66, z + lean, top),
+          at(x * 0.86, z + lean * 0.9, top * 0.93),
+          at(x * 0.97, z + lean * 0.4, top * 0.5),
+          at(x, z, foot),
+        ],
+        r,
+        DARK,
+        8,
+        4,
       )
-      const mid = (a + b) / 2
-      const x = how.cage
-      const h = 0.128 * roof
-      const back = tall ? 0 : -0.03
-      const foot = x > l.w + 0.01 ? -0.014 : -0.004
-      // The wing needs the room above the back hoop, a long engine that before the front one.
-      const wing = [9, 9, 0.112, 0.128, 0.148][build.wing] * roof
-      const high = b > how.wingNose - 0.018 ? Math.min(h * 1.2, wing - 0.048 * roof) : h * 1.2
-      const open = tall && how.engine - (how.blown ? 0.165 : 0.142) * roof < a
-      const side = open && how.beside ? 0.94 : 0.8
-      // Bottles lie right beside the diagonals.
-      const lean = how.beside ? 0.95 : 0.86
-      const hoop = (z, top, lean) =>
+    if (open)
+      f.both(s =>
         f.hose(
           [
-            at(-x, z, foot),
-            at(-x * 0.97, z + lean * 0.4, top * 0.5),
-            at(-x * 0.86, z + lean * 0.9, top * 0.93),
-            at(-x * 0.66, z + lean, top),
-            at(x * 0.66, z + lean, top),
-            at(x * 0.86, z + lean * 0.9, top * 0.93),
-            at(x * 0.97, z + lean * 0.4, top * 0.5),
-            at(x, z, foot),
+            at(s * x, a, foot),
+            at(s * x * 0.96, a, h * 0.5),
+            at(s * x * Math.max(0.88, side), a + 0.006, h * 0.86),
+            at(s * x * side, a + 0.022, h * 0.98),
           ],
           r,
           DARK,
           8,
           4,
-        )
-      if (open)
-        f.both(s =>
-          f.hose(
-            [
-              at(s * x, a, foot),
-              at(s * x * 0.96, a, h * 0.5),
-              at(s * x * Math.max(0.88, side), a + 0.006, h * 0.86),
-              at(s * x * side, a + 0.022, h * 0.98),
-            ],
-            r,
-            DARK,
-            8,
-            4,
+        ),
+      )
+    else hoop(a, h, tall ? 0.004 : 0.02)
+    hoop(b, high, back)
+    f.both(s => {
+      f.rod(
+        at(s * x * side, a + 0.02, h * 0.98),
+        at(s * x * 0.8, b + back, high * 0.98),
+        r,
+        DARK,
+        8,
+      )
+      f.rod(
+        at(s * x, mid, foot),
+        at(s * x * lean, a + 0.02, h * (how.beside ? 0.7 : 0.92)),
+        r * 0.8,
+        DARK,
+        7,
+      )
+      f.rod(
+        at(s * x, mid, foot),
+        at(s * x * lean, b + back, high * (how.beside ? 0.7 : 0.92)),
+        r * 0.8,
+        DARK,
+        7,
+      )
+      if (z1 - 0.03 > b)
+        f.rod(
+          at(
+            s * x * (how.wingNose < 9 ? 0.94 : 0.88),
+            b + back * (how.wingNose < 9 ? 0.6 : 1),
+            high * (how.wingNose < 9 ? 0.6 : 0.87),
           ),
-        )
-      else hoop(a, h, tall ? 0.004 : 0.02)
-      hoop(b, high, back)
-      f.both(s => {
-        f.rod(
-          at(s * x * side, a + 0.02, h * 0.98),
-          at(s * x * 0.8, b + back, high * 0.98),
-          r,
-          DARK,
-          8,
-        )
-        f.rod(
-          at(s * x, mid, foot),
-          at(s * x * lean, a + 0.02, h * (how.beside ? 0.7 : 0.92)),
+          at(s * x, z1, foot),
           r * 0.8,
           DARK,
           7,
         )
-        f.rod(
-          at(s * x, mid, foot),
-          at(s * x * lean, b + back, high * (how.beside ? 0.7 : 0.92)),
-          r * 0.8,
-          DARK,
-          7,
-        )
-        if (z1 - 0.03 > b)
-          f.rod(
-            at(
-              s * x * (how.wingNose < 9 ? 0.94 : 0.88),
-              b + back * (how.wingNose < 9 ? 0.6 : 1),
-              high * (how.wingNose < 9 ? 0.6 : 0.87),
-            ),
-            at(s * x, z1, foot),
-            r * 0.8,
-            DARK,
-            7,
-          )
-        for (const z of [a, b, mid]) {
-          const p = at(s * x, z, foot + 0.006)
-          f.box(...p, 0.026, 0.006, 0.026, STEEL, 0.002)
-        }
-      })
+      for (const z of [a, b, mid]) {
+        const p = at(s * x, z, foot + 0.006)
+        f.box(...p, 0.026, 0.006, 0.026, STEEL, 0.002)
+      }
     })
+  })
 }

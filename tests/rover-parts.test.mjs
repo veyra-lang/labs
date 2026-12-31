@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { models, bounds, running } from '../web/rover-pack/parts/kit.mjs'
+import { models, bounds, kit3d, running } from '../web/rover-pack/parts/kit.mjs'
 import { COURIER, places } from '../web/rover-pack/parts/mounts.mjs'
 import { plan } from '../web/rover-pack/parts/plan.mjs'
+import { cut, outline, room, skin } from '../web/rover-pack/parts/cradle.mjs'
+import { wheel } from '../web/rover-pack/parts/tires.mjs'
 import * as types from '../web/rover-pack/types.mjs'
 import { parts } from '../web/rover-pack/parts.mjs'
 import { Data, Paint, T } from './rover-parts-scene.mjs'
@@ -202,6 +204,7 @@ const TOUCH = 75
 const ON = [
   [/ × carbon-lid$/, Infinity], // everything stands on it
   [/ × rails$/, 260],
+  [/^cradle × |^(rails|carbon-lid) × lips$/, 700], // it carries them all, through the lips
   [/ × corner$/, 130],
   [/ × panel$/, 900],
   [/ × blower$/, 1700], // it sits on the engine
@@ -240,6 +243,117 @@ test('nothing hangs in front of a turbine or of an exhaust pipe', () => {
         }
 })
 
+// ---- what stands on the frame of the rover, and the lid around it ----
+/** Every engine with every wing and every scoop, with bottles and a cage too. */
+function* tops() {
+  for (const engine of ENGINES)
+    for (let stage = 0; stage < 4; stage++)
+      for (let wing = 0; wing <= 4; wing++)
+        for (let intake = 0; intake <= 4; intake++)
+          yield { ...bare, engine, stage, wing, intake, turbine: intake ? 1 : 0 }
+  for (const engine of ENGINES)
+    for (let tank = 1; tank <= 4; tank++) yield { ...full(engine), tank }
+}
+const LIGHT = /^(scoop|lip|lips|coils|rails|carbon-lid|cover)(-|$)/
+test('nothing heavy hangs on the lid, and fire comes from what stays', () => {
+  for (const mounts of bodies)
+    for (const b of tops()) {
+      const m = models(b, 0, mounts)
+      const what = name(b, mounts)
+      for (const p of m.lid.parts) assert.match(p.name, LIGHT, what)
+      if (m.body.plan.perched)
+        assert.ok(!m.lid.parts.some(p => p.name === 'scoop'), what + ': a scoop on an engine')
+      for (const h of [...m.nozzles, ...m.pipes]) assert.equal(h.lid, false, what)
+      const heavy = b.wing > 1 || b.engine !== 'electric' || b.stage > 1 || b.intake === 4
+      assert.equal(!!m.holes.length, !!(heavy || b.tank || b.frame === 4), what)
+      if (!m.holes.length) {
+        assert.equal(m.play, null, what)
+        continue
+      }
+      // The frame reaches from the walls of the box to the floor and up to the lid.
+      const frame = bounds(
+        { position: m.body.p },
+        m.body.parts.find(p => p.name === 'cradle'),
+      )
+      const box = room(places(mounts))
+      assert.ok(frame.min[1] < box.floor + 0.012, what + ': legs')
+      assert.ok(frame.min[0] < -box.w && frame.max[0] > box.w, what + ': bolted to the walls')
+      assert.ok(frame.max[1] > skin(places(mounts), 0, m.holes[0].z) - 0.03, what + ': posts')
+    }
+})
+
+test('a loose lid rattles around the engine, never through it', () => {
+  for (const mounts of bodies) {
+    const p = places(mounts)
+    const [hy, hz] = mounts.id === 'courier' ? [0.58, -0.155] : mounts.hinge
+    for (const b of tops()) {
+      const m = models(b, 0, mounts)
+      if (m.play === null) continue
+      const what = name(b, mounts)
+      assert.ok(m.play >= 0.012 && m.play <= 0.13, `${what}: ${m.play}`)
+      const [c, s] = [Math.cos(m.play), Math.sin(m.play)]
+      const free = (x, z) =>
+        m.holes.some(h => Math.abs(x - h.x) < h.w + 0.003 && Math.abs(z - h.z) < h.l + 0.006)
+      for (const part of m.body.parts) {
+        if (!/^(engine|motor|exhaust|wing|bottle|rack|blower|scoop|cage)/.test(part.name)) continue
+        for (let k = part.first; k < part.last; k++) {
+          const [x, y, z] = m.body.p.slice(k * 3, k * 3 + 3)
+          if (Math.abs(x) > p.lid.w || z < hz + 0.05 || z > p.lid.z1 - 0.01) continue
+          if (y < skin(p, x, z) + 0.001 || free(x, z)) continue
+          // The same place seen from the open lid.
+          const [u, v] = [z - hz, y - hy]
+          const [low, back] = [hy + v * c - u * s, hz + u * c + v * s]
+          assert.ok(low > skin(p, x, back) - 0.003, `${what}: ${part.name} in the lid`)
+        }
+      }
+    }
+  }
+})
+
+test('openings in the lid are really open, and the number plate stays whole', () => {
+  // A flat lid of 40 x 60 cm in strips, and a plate at the end.
+  const [position, index] = [[], []]
+  for (let k = 0; k < 6; k++) {
+    const [a, b] = [-0.3 + k * 0.1, -0.2 + k * 0.1]
+    const n = position.length / 3
+    position.push(-0.2, 0, a, 0.2, 0, a, 0.2, 0, b, -0.2, 0, b)
+    index.push(n, n + 2, n + 1, n, n + 3, n + 2)
+  }
+  const area = (p, i) => {
+    let sum = 0
+    for (let k = 0; k < i.length; k += 3) {
+      const [a, b, c] = [0, 1, 2].map(q => p.slice(i[k + q] * 3, i[k + q] * 3 + 3))
+      sum += Math.hypot(...cross(sub(b, a), sub(c, a))) / 2
+    }
+    return sum
+  }
+  const holes = [
+    { x: 0, z: 0.05, w: 0.12, l: 0.14, r: 0.02 },
+    { x: 0.16, z: -0.2, w: 0.01, l: 0.01, r: 0.006 },
+  ]
+  const size = holes.reduce((n, h) => n + 4 * h.w * h.l - 2 * h.r * h.r, 0)
+  const made = cut({ position: [position, 3] }, index, 0, index.length, holes)
+  assert.ok(Math.abs(area(made.lists.position, made.index) - (0.24 - size)) < 1e-9)
+  for (const h of holes) assert.equal(outline(h).length, 8)
+  const same = cut({ position: [position, 3] }, index, 0, index.length, [])
+  assert.deepEqual(same.index.length, index.length)
+  // On a rover: openings come with an engine and go with it.
+  const mesh = new T.Mesh(new T.Geometry(), new Paint())
+  mesh.geometry.setAttribute('position', new T.Attribute(new Float32Array(position), 3))
+  mesh.geometry.setIndex(new T.Attribute(new Uint16Array(index), 1))
+  mesh.geometry.userData.badgeStart = 30
+  const kit = kit3d(T, { build: bare, body: new T.Group(), lid: mesh, material: new Paint() })
+  const all = () => area([...mesh.geometry.attributes.position.array], mesh.geometry.index.array)
+  assert.ok(Math.abs(all() - 0.24) < 1e-6)
+  assert.equal(kit.play, null)
+  kit.wear({ ...bare, engine: 'v8', stage: 2 })
+  assert.ok(all() < 0.2 && kit.play > 0)
+  const { badgeStart } = mesh.geometry.userData
+  assert.equal(mesh.geometry.index.array.length - badgeStart, 6)
+  kit.wear(bare)
+  assert.ok(Math.abs(all() - 0.24) < 1e-6)
+})
+
 test('bigger wheels and longer springs turn free under every body kit', () => {
   for (const { id } of bodies)
     for (const [wheels, springs] of [
@@ -267,27 +381,65 @@ test('a full rover stays within its budget', () => {
       const m = models(full(engine), d)
       return (m.body.i.length + m.lid.i.length) / 3
     }
-    assert.ok(size(2) < 32000, `${engine}: ${size(2)} near`)
-    assert.ok(size(1) < 17000, `${engine}: ${size(1)} on a phone`)
-    assert.ok(size(0) < 7200, `${engine}: ${size(0)} far away`)
+    assert.ok(size(2) < 35000, `${engine}: ${size(2)} near`)
+    assert.ok(size(1) < 18500, `${engine}: ${size(1)} on a phone`)
+    assert.ok(size(0) < 8000, `${engine}: ${size(0)} far away`)
   }
 })
 
-test('twelve tires, each its own, none larger than the wheel of the simulation', () => {
+// Rubber may not reach farther than the wheel of the simulation, 0.105 m; steel
+// pins and needles stand out of it.
+const REACH = { winter: 0.1125, studs: 0.1125, spikes: 0.116 }
+const widest = (p, from = 0) => {
+  let r = 0
+  for (let k = from; k < p.length; k += 3) r = Math.max(r, Math.hypot(p[k], p[k + 2]))
+  return r
+}
+/** How wide a wheel is at the height of its tread, without hub and rim. */
+function broad(p) {
+  let [a, b] = [9, -9]
+  for (let k = 0; k < p.length; k += 3)
+    if (Math.hypot(p[k], p[k + 2]) > 0.08) {
+      a = Math.min(a, p[k + 1])
+      b = Math.max(b, p[k + 1])
+    }
+  return b - a
+}
+test('twelve tires on five rims, none larger than the wheel of the simulation', () => {
+  const accent = { c: [1, 0, 0], f: [0.4, 0, 0], region: 8 }
   const seen = new Set()
   for (const tire of TIRES)
-    for (const detail of [0, 1, 2]) {
-      const w = running('wheel', detail, { ...bare, tire })
-      assert.ok(w.position.every(Number.isFinite), tire)
-      let r = 0
-      for (let k = 0; k < w.position.length; k += 3)
-        r = Math.max(r, Math.hypot(w.position[k], w.position[k + 2]))
-      // The pins of the winter tire stand out by three millimetres.
-      assert.ok(r > 0.09 && r < (tire === 'winter' ? 0.111 : 0.1078), `${tire}: ${r}`)
-      for (let k = 3; k < w.finish.length; k += 4) assert.equal(w.finish[k], 4)
-      if (detail === 2) seen.add(w.position.length + ':' + w.index.length)
+    for (let wheels = 0; wheels < 5; wheels++)
+      for (const detail of [0, 1, 2]) {
+        const what = `${tire} ${wheels} ${detail}`
+        const f = wheel(detail, { tire, wheels }, { accent })
+        assert.ok(f.p.every(Number.isFinite) && f.n.every(Number.isFinite), what)
+        const r = widest(f.p)
+        const least = tire === 'tracks' ? 0.0925 : 0.0985
+        assert.ok(r > least && r < (REACH[tire] ?? 0.1078), `${what}: ${r}`)
+        for (let k = 0; k < f.p.length; k += 3)
+          assert.ok(f.p[k + 1] > -0.0435 && f.p[k + 1] < 0.072, `${what}: ${f.p[k + 1]}`)
+        for (let k = 3; k < f.f.length; k += 4) assert.equal(f.f[k], 4)
+        assert.ok(f.i.length / 3 < [1150, 3100, 7000][detail], `${what}: ${f.i.length / 3}`)
+        if (detail === 2) seen.add(f.p.length + ':' + f.i.length)
+      }
+  assert.ok(seen.size > 55, 'every pair is a model of its own')
+})
+
+test('one knows a tire by its width', () => {
+  const wide = id => broad(wheel(2, { tire: id }, { rim: false }).p)
+  assert.ok(wide('spikes') < 0.8 * wide('road'))
+  for (const id of ['slick', 'balloon']) assert.ok(wide(id) > 1.2 * wide('road'), id)
+})
+
+test('the hub of the gears sits in every rim, and only one hub does', () => {
+  for (let wheels = 0; wheels < 5; wheels++)
+    for (let gears = 0; gears < 5; gears++) {
+      const f = wheel(2, { tire: 'road', wheels, gears })
+      let top = -9
+      for (let k = 0; k < f.p.length; k += 3) top = Math.max(top, f.p[k + 1])
+      assert.ok(top < 0.062, `${wheels} ${gears}: ${top}`)
     }
-  assert.ok(seen.size >= 11)
 })
 
 test('a leg reaches the hub and stays inside of the wheel', () => {
@@ -314,6 +466,7 @@ function stand(build, { kind, hero = true, quality = 1, looks } = {}) {
   pack.parts.on(e => heard.push(e.kind))
   const loadout = { build, kind, skin: 0 }
   const [root, lid] = [new T.Group(), new T.Group()]
+  root.userData ??= {} // as every group of the game has
   const wheels = {
     wheels: new T.Mesh(pack.tire(1, loadout)),
     struts: new T.Mesh(pack.leg(1, loadout) ?? new T.Geometry()),

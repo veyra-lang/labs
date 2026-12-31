@@ -227,13 +227,20 @@ export function types(host, pack) {
     now = null
     const point = ([a, b, c]) => new T.V3(a, b, c)
     const m = root.userData.mounts ?? stand
+    // A lid that is loose rattles around an engine that stands on the frame. It opens
+    // only as far as there is room.
+    const held = car => {
+      const most = root.userData.play
+      if (most == null || car.lid === 2 || !(car.lidAngle > 0)) return car
+      return { ...car, lidAngle: Math.min(car.lidAngle, most * Math.min(1, car.lidAngle * 2.5)) }
+    }
     const uniforms = (material.userData.kind ??= kind ? look(m) : stock())
     root.userData.stand?.(root.userData.loadout)
     if (!kind) {
       return {
         hinge: point(STOCK.hinge),
         middle: point(STOCK.middle),
-        pose: car => car,
+        pose: held,
       }
     }
     root.getObjectByName('Flexible mast')?.position.set(...m.pennant)
@@ -253,7 +260,7 @@ export function types(host, pack) {
         const beat = (time + own) % 4.3
         eyes.z = beat < 0.16 ? Math.abs(beat / 0.08 - 1) : 1
         eyes.w += ((car.boost > 0 || car.finished ? 1 : 0) - eyes.w) * ease
-        return m.axles.length === 2 ? four(car, m.wheel.r + 0.002) : car
+        return held(m.axles.length === 2 ? four(car, m.wheel.r + 0.002) : car)
       },
     }
   }

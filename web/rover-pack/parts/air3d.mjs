@@ -57,6 +57,7 @@ function gauge(f, r = 0.012) {
 }
 
 const own = { line: 'tank', where: 'top' }
+/** lid: here and below what stands above the lid, on the frame. */
 export function tanks(body, lid, build) {
   const n = build.tank
   if (!n || !build.turbine) return
@@ -185,7 +186,7 @@ function rack(f, s, count) {
   f.hose(
     [
       ...from,
-      [out, f.places.edge + 0.012, l.z1 - 0.002],
+      [out, f.places.edge + 0.022, l.z1 + 0.004],
       [out, brake.y1 - 0.004, tail(brake.y1) + 0.012],
       // Fat pipes of air come around the corner: then the hose goes in above them.
       ...(f.plan.ram
@@ -280,39 +281,42 @@ function saddle(f, s) {
 }
 
 const air = { line: 'intake', where: 'top' }
-export function intakes(body, lid, build) {
+export function intakes(body, lid, deck, build) {
   const n = build.intake
   if (!n || !build.turbine) return
   const { roof, hull, free } = lid.places
   const { engine, top, block, burns, perched } = lid.plan
   const onTop = make => {
     // Motors lean with the lid, engines stand level.
-    if (!burns) return lid.onLid(engine, () => lid.grown(0, top / roof, 0, 0.92, make), roof)
-    const at = lid.places.onLid(engine)
-    lid.grown(0, at.y + top, at.z, roof * 0.92, make)
+    if (!burns) return deck.onLid(engine, () => deck.grown(0, top / roof, 0, 0.92, make), roof)
+    const at = deck.places.onLid(engine)
+    deck.grown(0, at.y + top, at.z, roof * 0.92, make)
   }
   // The scoop stands behind the mast, in front of everything else on the lid. Where
   // the lid is too short for both, it stands on the engine.
   if (n < 4)
-    lid.part('scoop', { ...air, title: 'Air scoop', mass: 0.7, breaks: 6 }, () =>
-      perched
-        ? onTop(() => {
-            stand(lid, block)
-            lid.at(0, 0, block === 'motor' ? -0.045 : 0, 0, 0, 0, () =>
-              lid.grown(0, 0, 0, 0.82, () => scoop(lid)),
-            )
-          })
-        : lid.onLid(free + 0.062 * roof, () => scoop(lid), roof),
+    (perched ? deck : lid).part(
+      'scoop',
+      { ...air, title: 'Air scoop', mass: 0.7, breaks: 6 },
+      () =>
+        perched
+          ? onTop(() => {
+              stand(deck, block)
+              deck.at(0, 0, block === 'motor' ? -0.045 : 0, 0, 0, 0, () =>
+                deck.grown(0, 0, 0, 0.82, () => scoop(deck)),
+              )
+            })
+          : lid.onLid(free + 0.062 * roof, () => scoop(lid), roof),
     )
   else
-    lid.part('blower', { ...air, title: 'Blower', mass: 2.6, breaks: 8 }, () => {
+    deck.part('blower', { ...air, title: 'Blower', mass: 2.6, breaks: 8 }, () => {
       const drive = burns ? { drop: top / (roof * 0.92) } : null
       if (block)
         onTop(() => {
-          stand(lid, block)
-          blower(lid, 0.86, drive)
+          stand(deck, block)
+          blower(deck, 0.86, drive)
         })
-      else lid.onLid(engine, () => blower(lid, 1, drive), roof)
+      else deck.onLid(engine, () => blower(deck, 1, drive), roof)
     })
   if (n >= 2)
     body.both(s =>

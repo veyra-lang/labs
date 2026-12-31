@@ -1,3 +1,5 @@
+import { openings } from './cradle.mjs'
+
 // Who stands where. The lid and the tail are small and everybody wants them: an
 // engine, bottles, pipes, a scoop, a wing, a cage. No part looks at the others;
 // all of them ask here. So a rule stands in one place and holds on every kind.
@@ -19,6 +21,10 @@ const TOPS = { petrol: 0.084, diesel: 0.111, v8: 0.058, motors: 0.066, motor: 0.
 const SCOOP = 0.126 // how long the scoop is
 
 export function plan(build, p) {
+  const how = places(build, p)
+  return Object.assign(how, openings(how, build, p))
+}
+function places(build, p) {
   const { lid: l, roof: k, hull, free, mast, pennant, wheel, axles, middle } = p
   const on = build.turbine > 0
   const tank = on ? build.tank : 0
@@ -105,7 +111,16 @@ export function plan(build, p) {
   const cagey = caged ? 0.012 : 0
   const edge = Math.max(wall, Math.min(0.176 * k, l.w - 0.02) - cagey)
 
+  // ---- the cage: front hoop, the feet between, back hoop ----
+  const a = Math.max(l.z0 + 0.012, free) + 0.008
+  const b = Math.max(
+    a + 0.12,
+    Math.min(l.z1 - 0.014 - 0.07 * k, nose - 0.018),
+    block || blown ? engine + (block ? 0.13 : 0.106) * k : -9,
+  )
+
   return {
+    hoops: [a, (a + b) / 2, b],
     burns,
     block,
     scoop,

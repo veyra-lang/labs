@@ -403,6 +403,13 @@ function shell(T, mesh, fine, more) {
   let base = null
   let normal = null
   let room = null
+  // Another build gave the lid another shape: start again from that one.
+  const fresh = () => {
+    if (base && mesh.geometry !== room.g) {
+      base = bent = null
+      known = new Map()
+    }
+  }
   function prepare() {
     const old = mesh.geometry
     room = roomy(T, old, more)
@@ -543,6 +550,7 @@ function shell(T, mesh, fine, more) {
     mesh,
     /** 1 = as damaged, 0 = whole. For the repair in the garage. */
     ease(f) {
+      fresh()
       if (!base) return
       if (!f) known = new Map()
       const g = mesh.geometry
@@ -558,7 +566,12 @@ function shell(T, mesh, fine, more) {
       })
     },
     prepare,
+    /** Has it a new shape that has not got its dents yet? */
+    get stale() {
+      return !!base && mesh.geometry !== room.g
+    },
     apply(marks) {
+      fresh()
       bent = null
       if (!marks.many && !base) return
       if (!base) prepare()
@@ -830,7 +843,9 @@ export function dents(
     const off = k => stress(k) >= 1 || gone.includes(PIECES[k])
     // 2 = it was gone before the race. A lid lost in the race flies by itself.
     if (lid && stress(0) >= 2) lid.visible = false
-    const ajar = stress(0) < 1 ? loose(stress(0)) : 0
+    // With an engine through it there is less room for that.
+    const room = model.kit?.play == null ? 1 : Math.min(1, model.kit.play / 0.14)
+    const ajar = stress(0) < 1 ? loose(stress(0)) * room : 0
     if (lid && ajar > 0) {
       // A lid that nearly came off sits crooked, one side up. Seen from behind.
       side()
@@ -941,7 +956,7 @@ export function dents(
         strip(s, off)
       }
       gone = lost
-      if (key === seen) return false
+      if (key === seen && !skins.some(s => s.stale)) return false
       seen = key
       for (const s of skins) s.apply(now)
       return true

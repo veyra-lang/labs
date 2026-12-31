@@ -10,6 +10,7 @@ import { wheel } from './tires.mjs'
 import { LIME } from './metal.mjs'
 import { Forge, stuff } from './forge.mjs'
 import { plan } from './plan.mjs'
+import { above, absorb, cradle, cut, lips, pierce, play } from './cradle.mjs'
 
 const clip = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const ease = (dt, rate) => 1 - Math.exp(-dt * rate)
@@ -19,19 +20,29 @@ export function models(build, detail, mounts = COURIER, accent = null) {
   const p = places(mounts)
   const body = new Forge(detail, p)
   const lid = new Forge(detail, p)
-  body.plan = lid.plan = plan(build, p)
+  // What stands above the lid, on a frame in the box: engines, tanks, wings, a cage.
+  const deck = new Forge(detail, above(p))
+  body.plan = lid.plan = deck.plan = plan(build, p)
   if (build.turbine) turbines(body, build.turbine)
   const paint = accent ? stuff(accent, 0.36, 0.05) : LIME
-  engines(body, lid, build)
-  tanks(body, lid, build)
-  intakes(body, lid, build)
-  wings(body, lid, build, paint)
+  engines(body, lid, deck, build)
+  tanks(body, deck, build)
+  intakes(body, lid, deck, build)
+  wings(body, lid, deck, build, paint)
   bodykit(body, build, paint)
-  frames(body, lid, build)
+  frames(body, lid, deck, build)
+  cradle(body, build)
+  pierce(lid, ['carbon-lid', 'rails'])
+  lips(lid)
+  const loose = play(deck, p, body.plan.holes)
+  absorb(body, deck)
   for (const f of [body, lid]) for (const hole of [...f.nozzles, ...f.pipes]) hole.lid = f === lid
   return {
     body,
     lid,
+    holes: body.plan.holes,
+    play: loose,
+    plate: body.plan.plate,
     nozzles: [...body.nozzles, ...lid.nozzles],
     pipes: [...body.pipes, ...lid.pipes],
   }
@@ -94,7 +105,15 @@ export function shape(build, detail, mounts = COURIER, accent = null) {
   if (made) shelf.delete(key)
   else {
     const m = models(build, detail, mounts, accent)
-    made = { body: pack(m.body), lid: pack(m.lid), nozzles: m.nozzles, pipes: m.pipes }
+    made = {
+      body: pack(m.body),
+      lid: pack(m.lid),
+      nozzles: m.nozzles,
+      pipes: m.pipes,
+      holes: m.holes,
+      play: m.play,
+      plate: m.plate,
+    }
   }
   shelf.set(key, made)
   if (shelf.size > 24) shelf.delete(shelf.keys().next().value)
@@ -138,30 +157,56 @@ export function bounds(made, part) {
 }
 
 /**
- * The number plate on the lid can stand at its back edge, so that a big engine
- * has room. Gives a function: a depth, or null for its own place.
+ * The lid of a rover for its build: openings for what comes up through it, and the
+ * number plate where it has room. Gives a function: openings, a depth of the plate
+ * or null for its own place, places. Null when this lid is not known.
  */
-function badge(lid) {
-  let geometry = null
+function cover(T, lid) {
+  let mesh = null
   lid.traverse(o => {
-    if (o.geometry?.userData.badgeStart !== undefined) geometry ??= o.geometry
+    if (o.geometry?.userData.badgeStart !== undefined) mesh ??= o
   })
-  if (!geometry?.index) return null
-  const { array } = geometry.index
-  const points = new Set(array.subarray(geometry.userData.badgeStart))
-  if (!points.size) return null
-  const place = geometry.attributes.position
-  const own = new Map([...points].map(k => [k, [place.getY(k), place.getZ(k)]]))
-  const depths = [...own.values()].map(p => p[1])
-  const middle = (Math.min(...depths) + Math.max(...depths)) / 2
-  let now = null
-  return (z, p) => {
-    if (z === now) return
-    now = z
-    const [a, b] = z === null ? [null, null] : [p.onLid(middle), p.onLid(z)]
-    const [dy, dz] = a ? [b.y - a.y, b.z - a.z] : [0, 0]
-    for (const [k, [y, at]] of own) place.setXYZ(k, place.getX(k), y + dy, at + dz)
-    place.needsUpdate = true
+  if (!mesh?.geometry.index) return null
+  const { attributes, index, userData } = mesh.geometry
+  const whole = Object.fromEntries(
+    Object.entries(attributes).map(([name, a]) => [name, [a.array.slice(), a.itemSize]]),
+  )
+  const faces = index.array.slice()
+  const from = userData.badgeStart
+  let now = '[[],null]'
+  return (holes, z, p) => {
+    const key = JSON.stringify([holes, z])
+    if (key === now) return
+    now = key
+    const top = cut(whole, faces, 0, from, holes)
+    const end = cut(whole, faces, from, faces.length, [])
+    const first = top.lists.position.length / 3
+    const place = end.lists.position
+    if (z !== null && place.length) {
+      const depths = place.filter((_, k) => k % 3 === 2)
+      const middle = (Math.min(...depths) + Math.max(...depths)) / 2
+      const [a, b] = [p.onLid(middle), p.onLid(z)]
+      for (let k = 0; k < place.length; k += 3) {
+        place[k + 1] += b.y - a.y
+        place[k + 2] += b.z - a.z
+      }
+    }
+    const g = new T.Geometry()
+    for (const [name, [array, size]] of Object.entries(whole)) {
+      const list = top.lists[name].concat(end.lists[name])
+      g.setAttribute(name, new T.Attribute(array.constructor.from(list), size))
+    }
+    const list = [...top.index, ...end.index.map(i => i + first)]
+    const wide = first + place.length / 3 > 65535
+    g.setIndex(new T.Attribute(new (wide ? Uint32Array : Uint16Array)(list), 1))
+    g.computeBoundingSphere()
+    const old = mesh.geometry
+    Object.assign(g.userData, { ...userData, badgeStart: top.index.length })
+    // A plate that is hidden stays hidden.
+    if (old.drawRange && old.drawRange.count === old.userData.badgeStart)
+      g.setDrawRange(0, top.index.length)
+    mesh.geometry = g
+    old.dispose()
   }
 }
 
@@ -173,7 +218,7 @@ export function kit3d(
   T,
   { build, body, lid, material, mounts = COURIER, accent = null, levels = [2], shadows = true },
 ) {
-  const plate = badge(lid)
+  const roof = cover(T, lid)
   let wearing = null
   let made = []
   let meshes = [] // { side, level, mesh }
@@ -220,8 +265,10 @@ export function kit3d(
   function assemble() {
     clear()
     const p = places(mounts)
-    plate?.(plan(wearing, p).plate, p)
     made = levels.map(level => shape(wearing, level, mounts, accent))
+    roof?.(made[0].holes, made[0].plate, p)
+    // How far the lid can open before it hits what comes through it, or null.
+    kit.play = made[0].play
     const rough = shadows && levels[0] > 0 ? shape(wearing, 0, mounts, accent) : null
     made.forEach((m, level) => {
       for (const side of ['body', 'lid']) {

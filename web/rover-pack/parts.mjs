@@ -189,6 +189,7 @@ export function parts(host, pack) {
     body.add(fire.mesh)
     kit.fire = fire
     const holes = () => {
+      root.userData.play = kit.play
       fire.nozzles()
       pipes.pipes()
       const u = material.userData.rig

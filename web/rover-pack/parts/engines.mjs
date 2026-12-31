@@ -356,7 +356,7 @@ function risers(f, stage, own) {
   const x = 0.103
   const top = 0.142 + stage * 0.006
   // They end in front of the wing.
-  const z = Math.min(0.103, (f.plan.wingNose - 0.048 - f.zc) / f.k)
+  const z = Math.min(0.103, (f.plan.wingNose - 0.056 - f.zc) / f.k)
   const info = { ...own, title: 'Exhaust pipe', mass: 0.7, breaks: 4.5 }
   f.part('exhaust-left', info, () => {
     exhaust(
@@ -989,7 +989,7 @@ function phases(f, apart, r, points) {
       5,
     )
 }
-function electric(body, lid, stage) {
+function electric(body, lid, deck, stage) {
   if (!stage) return
   const own = { line: 'engine', where: 'top' }
   const side = s => ({
@@ -1009,11 +1009,11 @@ function electric(body, lid, stage) {
   const wide = 0.036 * roof
   const x = how.beside
     ? Math.min(0.07 * roof, how.inner - wide - 0.006)
-    : Math.min(0.125 * roof, l.w - 0.019 - wide)
+    : Math.min((how.blown ? 0.141 : 0.125) * roof, l.w - 0.019 - wide)
   const from = (how.beside && how.scoop ? free + 0.13 * roof : Math.max(l.z0, free - 0.02)) + 0.034
   const long = Math.min(0.2 * roof, how.clear - from - 0.02 * roof)
   const longest = long
-  const hidden = (stage === 2 && how.beside) || (how.blown && x - wide < 0.067 * roof)
+  const hidden = (stage === 2 && how.beside) || (how.blown && x - wide < 0.1 * roof)
   if (stage < 3 && !hidden && long > 0.04)
     f.part('coils', { ...own, title: 'Coils', mass: 0.8, breaks: 8 }, () =>
       f.both(s =>
@@ -1040,12 +1040,12 @@ function electric(body, lid, stage) {
       ['motor-front', -0.5],
       ['motor-back', 0.5],
     ])
-      f.part(name, { ...own, title: 'Motor', mass: 1.8, breaks: 8 }, () =>
-        f.onLid(
+      deck.part(name, { ...own, title: 'Motor', mass: 1.8, breaks: 8 }, () =>
+        deck.onLid(
           how.engine + z * how.apart,
           () => {
-            motor(f, 0.031, 0.15, 0.6)
-            phases(f, 0.018, 0.0046, [
+            motor(deck, 0.031, 0.15, 0.6)
+            phases(deck, 0.018, 0.0046, [
               [0.067, 0.008],
               [0.064, 0.026],
               [0.036, 0.042],
@@ -1056,39 +1056,39 @@ function electric(body, lid, stage) {
         ),
       )
   if (stage === 3)
-    f.part('motor', { ...own, title: 'Race motor', mass: 3.4, breaks: 9 }, () =>
-      f.onLid(
+    deck.part('motor', { ...own, title: 'Race motor', mass: 3.4, breaks: 9 }, () =>
+      deck.onLid(
         how.engine,
         () => {
           const narrow = how.beside ? 0.222 : 0.25
-          f.box(0, 0.002, 0.024, narrow, 0.01, 0.205, BLACK, 0.003)
-          motor(f, 0.056, 0.21, 0.95)
+          deck.box(0, 0.002, 0.024, narrow, 0.01, 0.205, BLACK, 0.003)
+          motor(deck, 0.056, 0.21, 0.95)
           // The controller behind it: a finned box, three fat cables in, one out to
           // the batteries on each side.
-          f.box(0, 0.02, 0.095, 0.15, 0.03, 0.05, DARK, 0.004)
-          const n = f.detail > 1 ? 11 : 6
+          deck.box(0, 0.02, 0.095, 0.15, 0.03, 0.05, DARK, 0.004)
+          const n = deck.detail > 1 ? 11 : 6
           for (let k = 0; k < n; k++)
-            f.box((k / (n - 1) - 0.5) * 0.138, 0.04, 0.1, 0.0032, 0.014, 0.036, ALLOY)
-          phases(f, 0.026, 0.0072, [
+            deck.box((k / (n - 1) - 0.5) * 0.138, 0.04, 0.1, 0.0032, 0.014, 0.036, ALLOY)
+          phases(deck, 0.026, 0.0072, [
             [0.12, 0.014],
             [0.12, 0.044],
             [0.085, 0.07],
             [0.036, 0.078],
           ])
-          f.both(s => {
-            f.hose(
+          deck.both(s => {
+            deck.hose(
               [
                 [s * 0.074, 0.02, 0.095],
                 [s * 0.1, 0.018, 0.094],
                 [s * (narrow / 2 - 0.004), 0.012, 0.076],
-                [s * (narrow / 2 - (how.beside ? 0.004 : -0.022)), -0.004, 0.05],
+                [s * (narrow / 2 - 0.004), -0.004, 0.05],
               ],
               0.0072,
               ORANGE,
               8,
               5,
             )
-            f.at(s * 0.076, 0.02, 0.095, 0, 0, BACK, () => f.drum(0, 0.0105, 0.01, BLACK, 10))
+            deck.at(s * 0.076, 0.02, 0.095, 0, 0, BACK, () => deck.drum(0, 0.0105, 0.01, BLACK, 10))
           })
         },
         roof,
@@ -1097,17 +1097,18 @@ function electric(body, lid, stage) {
 }
 
 /** The engine of a build. `lid` collects what stands on the lid. */
-export function engines(body, lid, build) {
+/** top: what stands above the lid on the frame of the rover. */
+export function engines(body, lid, top, build) {
   const own = { line: 'engine', where: 'top' }
-  if (build.engine === 'electric') return electric(body, lid, build.stage)
-  const { roof } = lid.places
+  if (build.engine === 'electric') return electric(body, lid, top, build.stage)
+  const { roof } = top.places
   // The middle of the engine, and its size.
-  lid.zc = lid.plan.engine
-  lid.k = roof
-  const { y, z } = lid.places.onLid(lid.zc)
+  top.zc = top.plan.engine
+  top.k = roof
+  const { y, z } = top.places.onLid(top.zc)
   const make = { petrol, diesel, v8 }[build.engine]
   if (!make) return
-  const capped = lid.plan.blown || lid.plan.perched
-  lid.grown(0, y, z, roof, () => make(lid, build.stage, own, capped))
-  if (lid.plan.cooler) cooler(body, own)
+  const capped = top.plan.blown || top.plan.perched
+  top.grown(0, y, z, roof, () => make(top, build.stage, own, capped))
+  if (top.plan.cooler) cooler(body, own)
 }
