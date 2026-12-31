@@ -228,3 +228,5 @@ export function arena({ sim, wasm, old = null, build = null }) {
   }
 }
 export { REST }
+/** The most rovers in one race. A server says how many its simulation takes. */
+export const MOST = 30

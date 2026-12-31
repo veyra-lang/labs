@@ -102,7 +102,7 @@ export function play({
       if (hits.events.length < 60) hits.events.push(...events)
     }
     for (const hit of struck) {
-      const key = hit[0] * 8 + hit[1]
+      const key = hit[0] * 64 + hit[1]
       if (Math.abs(tick - (met.get(key) ?? -999)) < 60) continue
       met.set(key, tick)
       if (hits.struck.length < 60) hits.struck.push(hit)

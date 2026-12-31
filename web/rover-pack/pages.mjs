@@ -63,6 +63,30 @@ export function pages(host, pack) {
       .map(([s]) => host.surfaces[s])
   }
 
+  // ---- pictures of circuits ----
+  const photo = id =>
+    list[id]
+      ? `<img src="${host.asset(host.shot(id))}" alt="" loading="lazy" decoding="async">`
+      : ''
+  /** Filled in later, one per frame: see choose.mjs. */
+  const shape = id => `<i class="line" data-shape="${id}"></i>`
+  /** One tab for each region, and one for the circuits of players. */
+  const regionTabs = (now, note, act = 'island', { others = false, most = Infinity } = {}) => {
+    const tab = (k, name) =>
+      `<button role="tab" aria-selected="${k === now}" class="tab ${k === now ? 'on' : ''}" data-act="${act}:${k}">${name}</button>`
+    return `<div class="tabs" role="tablist">${islands.map((name, k) => (list.some(c => c.region === k && c.id < most) ? tab(k, name + note(k)) : '')).join('')}${others ? tab('players', 'Players') : ''}</div>`
+  }
+  const tiles = (region, now, act, most = Infinity) => {
+    const here = list.filter(c => c.region === region && c.id < most)
+    const first = here.find(c => c.id === now) ?? here[0]
+    return `<div class="tiles">${here
+      .map(
+        c =>
+          `<button class="tile" data-act="${act}:${c.id}" ${c === first ? 'data-first' : ''} data-track="${c.id}">${photo(c.id)}${shape(c.id)}<b><small>${two(c.id + 1)}</small>${esc(c.name)}</b><q>${what(c.id)}</q><span>${medal(byWorth(p.tops[c.id]))}<em>${p.laps[c.id] ? time(p.laps[c.id]) : 'No lap'}</em></span></button>`,
+      )
+      .join('')}</div>`
+  }
+
   // ---- pieces that change while a page stands ----
   const ladder = (reference, best, day) => {
     const at = reference ? medals(reference) : {}
@@ -176,11 +200,18 @@ export function pages(host, pack) {
       <div>${main('name-save', 'Save')}${button('name-skip', 'Skip')}</div></div>`
     },
 
-    online({ link, first, reload, pictures }) {
+    /** `mine` is the circuit of the last choice, `choice` says that the server knows wishes. */
+    online({ link, first, reload, pictures, mine, choice }) {
       const off = link === 'off'
+      const against = off || (link === 'on' && !choice)
       return `${top('home', 'Back')}<div class="lounge">
         <h1 class="title">Online</h1>
-        <button class="door acid" data-act="find" data-first><b>${off ? 'Race bots' : 'Find a race'}</b><small>${off ? 'No connection' : first ? '6 rovers, classic rules' : '6 rovers'}</small>${icon('arrow')}</button>
+        <div class="ways"><button class="door acid" data-act="find" ${mine?.last ? '' : 'data-first'}><b>${off ? 'Race bots' : 'Quick race'}</b><small>${off ? 'Any circuit, no connection' : first ? 'Any circuit, classic rules' : 'Any circuit, fastest start'}</small>${icon('arrow')}</button>
+        ${
+          mine
+            ? `<div class="chosen"><button class="door place" data-act="find-mine" ${mine.last ? 'data-first' : ''}>${photo(mine.id)}<b>${esc(mine.name)}</b><small>${against ? 'Your circuit, against bots' : 'Your circuit'}</small>${icon('arrow')}</button>${button('find-pick', 'Change')}</div>`
+            : `<button class="door" data-act="find-pick"><b>Choose circuit</b><small>${against ? 'Race bots there' : `${list.length} to pick from`}</small>${icon('arrow')}</button>`
+        }</div>
         ${reload ? button('new-version', 'Reload for the new version', 'tab') : ''}
         <h2 class="subhead">With friends</h2>
         <div class="friends-row"><input id="ticket" maxlength="5" placeholder="Code" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" ${off ? 'disabled' : ''}>${button('join', 'Join', 'tab', off ? 'disabled' : '')}${button('create', icon('plus') + 'Create room', 'tab', off ? 'disabled' : '')}</div>
@@ -189,13 +220,14 @@ export function pages(host, pack) {
       </div>`
     },
     crew: friends =>
-      `<ul class="crew">${friends.map(f => `<li>${button('card:' + f.tag, `<i ${paint(f.skin)}></i><strong>${esc(f.name)}</strong><small>${f.online ? (f.circuit === undefined || f.circuit === null ? 'Online' : esc(list[f.circuit]?.name)) : 'Away'}</small>`, 'row-line' + (f.online ? '' : ' away'))}</li>`).join('')}</ul>`,
+      `<ul class="crew" id="crew">${friends.map(f => `<li>${button('card:' + f.tag, `<i ${paint(f.skin)}></i><strong>${esc(f.name)}</strong><small>${f.online ? (f.circuit === undefined || f.circuit === null ? 'Online' : esc(list[f.circuit]?.name)) : 'Away'}</small>`, 'row-line' + (f.online ? '' : ' away'))}</li>`).join('')}</ul>`,
 
     /** The grid while a room fills. `room` comes from rooms.mjs or is null before the first answer. */
-    lobby(room, { reactions, circuits, survival }) {
+    lobby(room, { reactions, survival, about }) {
       if (!room)
         return `<div class="grid-page wait"><h1 class="title">Connecting</h1><input type="hidden" id="call-sign" value="${esc(host.profile().name)}"></div>${foot(button('leave-net', 'Cancel'), '')}`
-      const track = list[room.track]
+      const track = about(room.track)
+      const boss = room.private && room.isHost
       const seats = Math.max(
         room.players.length,
         room.fill || !room.private ? 6 : room.players.length,
@@ -203,7 +235,7 @@ export function pages(host, pack) {
       const me = room.players[room.me]
       const go = !room.private
         ? ''
-        : room.isHost
+        : boss
           ? main(
               'launch',
               'Start',
@@ -214,45 +246,50 @@ export function pages(host, pack) {
           : me
             ? main('ready', me.ready ? 'Ready' : 'Get ready')
             : ''
+      const rule = RACES[room.rule]
+      const facts = [plural(room.laps, 'lap'), ...(rule ? [rule.name] : [])].join(' · ')
+      const view = `${photo(room.track)}${shape(room.track)}<b>${esc(track?.name ?? 'Circuit')}</b><span>${esc(track?.by ? 'By ' + track.by : room.private ? facts : islands[track?.region])}</span>`
+      // The last rover wins on its own number of laps.
+      const laps = `<div class="laps-pick" role="group" aria-label="Laps">${button('laps:-1', '−', 'step', `aria-label="Fewer laps" ${rule || room.laps < 2 ? 'disabled' : ''}`)}<b>${plural(room.laps, 'lap')}</b>${button('laps:1', '+', 'step', `aria-label="More laps" ${rule || room.laps > 8 ? 'disabled' : ''}`)}</div>`
       return `<div class="grid-page"><div class="grid-head">
-        <div><h2 class="subhead">${[esc(track?.name), plural(room.laps, 'lap'), ...(RACES[room.rule] ? [RACES[room.rule].name] : [])].join(' · ')}</h2>
+        ${boss ? `<button class="tile here" data-act="room-pick" aria-label="Change circuit, now ${esc(track?.name)}">${view}<em>Change</em></button>` : `<div class="tile here">${view}</div>`}
+        <div class="grid-title">${room.private ? `<h2 class="subhead">Room code</h2>` : `<h2 class="subhead">${facts}</h2>`}
         <h1 class="title">${room.private ? `<span class="code">${room.code}</span>` : `Start in <span id="wait">${Math.ceil(room.wait ?? 0)}</span>`}</h1></div>
-        ${room.private ? button('copy-invite', icon('save') + 'Copy link') : ''}
         ${
-          room.private && room.isHost
-            ? `<label class="pick"><span>Circuit</span><select data-option="lobby-track">${list
-                .slice(0, circuits)
-                .map(
-                  c =>
-                    `<option value="${c.id}" ${c.id === room.track ? 'selected' : ''}>${two(c.id + 1)} ${esc(c.name)}</option>`,
-                )
-                .join(
-                  '',
-                )}</select></label><label class="share"><input type="checkbox" data-option="lobby-fill" ${room.fill ? 'checked' : ''}>Bots</label>${
-                survival
-                  ? `<label class="share"><input type="checkbox" id="room-survival" ${room.rule === 'survival' ? 'checked' : ''} ${CLOSING[room.track] ? '' : 'disabled'}>${RACES.survival.name}</label>`
-                  : ''
-              }`
+          room.private
+            ? `<div class="room-keys">${button('copy-invite', icon('save') + 'Copy link')}${
+                boss
+                  ? `${laps}<label class="share"><input type="checkbox" data-option="lobby-fill" ${room.fill ? 'checked' : ''}>Bots</label>${
+                      survival
+                        ? `<label class="share"><input type="checkbox" id="room-survival" ${rule === RACES.survival ? 'checked' : ''} ${CLOSING[room.track] ? '' : 'disabled'}>${RACES.survival.name}</label>`
+                        : ''
+                    }`
+                  : `<p class="quiet">${facts}</p>`
+              }</div>`
             : ''
         }</div>
         <ol class="grid">${Array.from({ length: seats }, (_, k) => slot(room.players[k], k, room.me)).join('')}</ol>
         ${room.message ? `<p class="quiet">${esc(room.message)}</p>` : ''}</div>
         ${foot(button('leave-net', 'Leave') + (reactions ? page.reactions() : ''), go)}`
     },
+    /** Rooms that are open for everybody. */
+    openRooms: (rows, about) =>
+      `<div id="open-rooms"><h2 class="subhead">Open rooms</h2><ul class="crew">${rows
+        .slice(0, 12)
+        .map(
+          r =>
+            `<li>${button('join-room:' + r.code, `<i ${paint(r.host.skin)}></i><strong>${esc(r.host.name)}</strong><small>${esc(about(r.track)?.name ?? '')}${r.racing ? ' · racing' : ''}</small><em>${r.people} / ${r.seats}</em>`, 'row-line', `aria-label="Join the room of ${esc(r.host.name)}, ${r.people} of ${r.seats}"`)}</li>`,
+        )
+        .join('')}</ul></div>`,
     reactions: () =>
       `<div class="reactions" role="group" aria-label="Quick messages">${REACTIONS.map(([id, text]) => button('react:' + id, text, 'say')).join('')}</div>`,
 
     circuits(region, today) {
-      const tabs = islands.map((name, k) => {
+      const tabs = regionTabs(region, k => {
         const all = list.filter(c => c.region === k)
-        const has = all.filter(c => p.tops[c.id]).length
-        return all.length
-          ? `<button role="tab" aria-selected="${k === region}" class="tab ${k === region ? 'on' : ''}" data-act="island:${k}">${name}<small>${has}/${all.length}</small></button>`
-          : ''
+        return `<small>${all.filter(c => p.tops[c.id]).length}/${all.length}</small>`
       })
       const now = host.profile().track
-      const here = list.filter(c => c.region === region)
-      const first = here.find(c => c.id === now) ?? here[0]
       const day = list[today.track]
       return `${top('home', 'Back')}<div class="circuits scroll"><div class="head"><h1 class="title">Time attack</h1>
         <div class="tally" aria-label="Medals">${tally()
@@ -261,13 +298,51 @@ export function pages(host, pack) {
         <button class="today" data-act="daily"><img src="${host.asset(host.shot(day.id))}" alt="" decoding="async"><span class="what"><small>Daily challenge</small><b>${esc(day.name)}</b><span>${[ruleOf(today.rule).name, today.rover].map(esc).join(' · ')}</span></span>
           <span class="state">${today.best ? medal(byWorth(today.medal)) + `<em>${time(today.best)}</em>` : today.medal ? medal(byWorth(today.medal)) : `<em>${today.done ? 'Done' : 'New'}</em>`}<small>${today.streak > 1 ? `${today.streak} days in a row` : ''}</small></span>
           <span class="until"><small>Next in</small><b data-next-day></b></span>${icon('arrow')}</button>
-        <div class="tabs" role="tablist">${tabs.join('')}</div>
-        <div class="tiles">${here
-          .map(
-            c =>
-              `<button class="tile" data-act="track:${c.id}" ${c === first ? 'data-first' : ''} data-track="${c.id}"><img src="${host.asset(host.shot(c.id))}" alt="" loading="lazy" decoding="async"><i class="line"></i><b><small>${two(c.id + 1)}</small>${esc(c.name)}</b><q>${what(c.id)}</q><span>${medal(byWorth(p.tops[c.id]))}<em>${p.laps[c.id] ? time(p.laps[c.id]) : 'No lap'}</em></span></button>`,
+        ${tabs}${tiles(region, now, 'track')}</div>`
+    },
+
+    /** The same pictures, to choose a circuit for a race with others. */
+    choose({ title, label, now, region, others, most }) {
+      return `${top('pick-back', label)}<div class="circuits choose scroll"><div class="head"><h1 class="title">${title}</h1></div>
+        ${regionTabs(region, () => '', 'pick-region', { others, most })}
+        ${region === 'players' ? '<div class="tiles"><p class="quiet">Loading…</p></div>' : tiles(region, now, 'pick', most)}</div>`
+    },
+    /** Circuits of players: { id, name, by }. */
+    published: (rows, now) =>
+      `<div class="tiles made">${
+        !rows
+          ? '<p class="quiet">No connection.</p>'
+          : rows.length
+            ? rows
+                .map(
+                  (c, k) =>
+                    `<button class="tile" data-act="pick:${c.id}" ${c.id === now || (!k && !rows.some(r => r.id === now)) ? 'data-first' : ''}>${shape(c.id)}<b>${esc(c.name)}</b><q>${esc(c.by)}</q></button>`,
+                )
+                .join('')
+            : `<p class="quiet">Nobody has published a circuit yet.</p>${button('workshop', 'Build one')}`
+      }</div>`,
+
+    /** Where the next race goes: pictures to vote with one tap, and who wants what. */
+    ballot({ vote, players, about }) {
+      const who = track =>
+        vote.votes
+          .map((v, k) =>
+            v === track && players[k]
+              ? `<i ${paint(players[k].skin)} title="${esc(players[k].name)}"></i>`
+              : '',
           )
-          .join('')}</div></div>`
+          .join('')
+      const said =
+        vote.mine !== null || vote.left !== null
+          ? ` <b id="ballot-left">${Math.ceil(vote.left ?? 0)}</b>`
+          : ''
+      return `<h2 class="subhead">Next circuit${said}</h2><div class="to-vote">${vote.options
+        .map(({ track }) => {
+          const n = vote.votes.filter(v => v === track).length
+          const name = esc(about(track)?.name ?? 'Circuit')
+          return `<button class="tile ${vote.mine === track ? 'on' : ''}" data-act="vote:${track}" aria-pressed="${vote.mine === track}" aria-label="${name}, ${plural(n, 'vote')}">${photo(track)}${shape(track)}<b>${name}</b><span class="votes">${who(track)}</span></button>`
+        })
+        .join('')}</div>`
     },
 
     /** One circuit, or the challenge of the day on one. */
@@ -316,7 +391,7 @@ export function pages(host, pack) {
         tires.length > 1
           ? `<div role="group" aria-label="Tires">${tires.map(t => button('tire:' + t.id, esc(t.name), 'tab' + (t.id === tire ? ' on' : ''), `aria-pressed="${t.id === tire}"`)).join('')}</div>`
           : ''
-      }</section>`
+      }${button('next-pick', 'Other circuit')}</section>`
     },
 
     /** The end of a lap in Time attack. */
@@ -367,7 +442,7 @@ export function pages(host, pack) {
     },
 
     /** The end of a race with others. */
-    race(race, { reactions, next }) {
+    race(race, { reactions, next, vote, room }) {
       const { run, settled, reward, results, players, me } = race
       const mine = results.find(r => r.index === me)
       const first = results.find(r => r.finished)
@@ -389,8 +464,8 @@ export function pages(host, pack) {
         <p id="rating" class="rank-line">${rating ? page.rating(rating) : ''}</p>
         ${run ? page.loot(run) : ''}
         <div class="gains">${run ? levelLine(settled) : ''}${reward?.credits ? `<span class="prize">+${money(reward.credits)}</span>` : ''}</div>
-        ${fresh(settled?.stickers)}</div>${next ? page.next(next) : ''}
-        ${foot(button('leave', course ? 'Challenge' : 'Leave') + button('replay', 'Replay') + (first && results.filter(r => r.finished).length > 1 ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch ? '' : course ? button('restart', icon('rematch') + 'Again', 'action', 'data-first') : main(race.net ? 'rematch' : 'next-race', 'Next race'))}`
+        ${fresh(settled?.stickers)}</div>${next ? page.next(next) : ''}${vote ? '<section class="ballot" id="ballot" aria-label="Next circuit"></section>' : ''}
+        ${foot(button('leave', course ? 'Challenge' : 'Leave') + button('replay', 'Replay') + (first && results.filter(r => r.finished).length > 1 ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch && !room ? '' : course ? button('restart', icon('rematch') + 'Again', 'action', 'data-first') : main(race.net ? 'rematch' : 'next-race', room ? 'Back to the room' : 'Next race'))}`
     },
     rating: ({ before, after }) =>
       `Rating <b>${after}</b> <em class="${after < before ? 'behind' : 'ahead'}">${after < before ? '−' : '+'}${Math.abs(after - before)}</em>`,
@@ -459,15 +534,16 @@ export function pages(host, pack) {
                 .slice(0, 5)
                 .map(
                   r =>
-                    `<li><div class="row-line"><b>${r.rank}</b><strong>${esc(list[r.track]?.name)}${rover(r.kind)}</strong><em>${time(r.time)}</em></div></li>`,
+                    `<li><div class="row-line"><b>${r.rank}</b><strong>${esc(list[r.track]?.name ?? 'Circuit of a player')}${rover(r.kind)}</strong><em>${time(r.time)}</em></div></li>`,
                 )
                 .join('')}</ol>`
             : ''
         }
+        ${row?.seat ? `<div class="buttons">${row.away ? '' : button('crown:' + row.seat, icon('star') + 'Make host')}${button('kick:' + row.seat, 'Remove')}</div>` : ''}
         <div class="buttons">${row?.ghost ? main('chase-rival', 'Race this lap') : ''}${friends && who?.tag ? button('follow', following ? 'Following' : 'Follow', 'tab' + (following ? ' on' : '')) : ''}${button('card-close', 'Close')}</div></section>`
     },
   }
-  return Object.assign(page, { ladder, ghostPick, board, own, medal })
+  return Object.assign(page, { ladder, ghostPick, board, own, medal, photo, shape, paint })
 }
 
 export const REACTIONS = [
