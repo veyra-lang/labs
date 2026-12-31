@@ -1,5 +1,7 @@
 // A whole online evening in one process and in virtual time: the lobby, the
 // races, the file with the records, and pages with the real client code.
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { PRINT } from '../web/rover-server/game/print.mjs'
 import { checkPaint } from '../web/rover-pack/paint/art.mjs'
 import { guide } from '../web/rover-pack/course/pilot.mjs'
@@ -400,3 +402,19 @@ export function follow(car, track) {
     recover: car.stuck > 1.2 || !!car.tipped,
   }
 }
+
+/** A rover with everything that the first version of the game did not have. */
+export const TUNED = {
+  skin: 3,
+  kind: 'pebble',
+  build: { tire: 'mud', engine: 'diesel', stage: 2, turbine: 3, tank: 1, springs: 2 },
+  damage: { v: 1, hits: [[10, 40, -50, 10, 60, 0]], lost: ['lid'], bent: [0, 20, 0, 0] },
+}
+
+export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+export const humans = players => players.filter(p => !p.bot).length
+export const never = promise =>
+  promise.then(
+    () => Promise.reject(Error('It should say no.')),
+    e => e,
+  )

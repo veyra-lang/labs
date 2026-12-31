@@ -22,22 +22,27 @@ export { pack, unpack } from '../../rover-pack/wire.mjs'
 export { daily, loan, LOANERS, RACES } from '../../rover-pack/calendar.mjs'
 `
 
-/** `sim` is the text of game/sim.mjs. */
-export async function fingerprint(sim) {
-  const { outputFiles } = await build({
+/** The code that is counted, and from which files. `sim` is the text of game/sim.mjs. */
+export async function counted(sim) {
+  const { outputFiles, metafile } = await build({
     stdin: { contents: DRIVES + sim, resolveDir: path.join(here, 'game'), loader: 'js' },
     bundle: true,
     minify: true,
+    metafile: true,
     write: false,
+    absWorkingDir: path.join(here, '..'),
     format: 'esm',
     platform: 'neutral',
     target: 'es2022',
     legalComments: 'none',
     logLevel: 'silent',
   })
-  return createHash('sha256')
-    .update(outputFiles[0].contents)
-    .update(fs.readFileSync(path.join(here, '../rover-pack/files/rover.wasm')))
-    .digest('hex')
-    .slice(0, 16)
+  const [{ inputs }] = Object.values(metafile.outputs)
+  const files = Object.keys(inputs).filter(f => inputs[f].bytesInOutput)
+  return { code: outputFiles[0].contents, files }
+}
+const WASM = path.join(here, '../rover-pack/files/rover.wasm')
+export async function fingerprint(sim, wasm = fs.readFileSync(WASM)) {
+  const { code } = await counted(sim)
+  return createHash('sha256').update(code).update(wasm).digest('hex').slice(0, 16)
 }
