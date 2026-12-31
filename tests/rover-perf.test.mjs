@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { FLOOR, pacer } from '../web/rover-pack/pace.mjs'
+import { coarse, drum, trim } from '../web/rover-pack/coarse.mjs'
 import { prepare } from '../web/rover-pack/prepare.mjs'
+import { acrossOf, bigFirst, endFor, rows, SIZES, strip } from '../web/rover-pack/thin.mjs'
 import { variants } from '../web/rover-pack/variant.mjs'
 
 /**
@@ -206,4 +208,176 @@ test('the first picture shows everything once and leaves the scene as it was', (
   assert.deepEqual(things, before)
   assert.throws(() => prepare({ Target: target }, renderer(true), scene, {}, true))
   assert.deepEqual(things, before, 'also after a fault')
+})
+
+test('rougher shapes: small pieces go, big ones and their places stay', () => {
+  // A plate of 1 m, a bolt of 1 cm and a part that came off (no size).
+  const position = new Float32Array([
+    0, 0, 0, 1, 0, 0, 0, 0, 1, 5, 0, 0, 5.01, 0, 0, 5, 0, 0.01, 7, 0, 0, 9, 0, 0, 7, 0, 2,
+  ])
+  const cut = trim(position, [0, 1, 2, 3, 4, 5, 6, 6, 6], 0.03)
+  assert.deepEqual([...cut.position], [0, 0, 0, 1, 0, 0, 0, 0, 1])
+  assert.deepEqual(cut.index, [0, 1, 2])
+})
+
+test('rougher shapes: a wheel is a closed drum of the same size', () => {
+  const { position, index } = drum(new Float32Array([0.1, -0.03, 0, 0, 0.04, -0.105]), 16)
+  assert.equal(index.length / 3, 16 * 2 + 14 * 2)
+  const edges = new Map()
+  let volume = 0
+  for (let i = 0; i < index.length; i += 3) {
+    const t = [index[i], index[i + 1], index[i + 2]]
+    const [a, b, c] = t.map(v => position.subarray(v * 3, v * 3 + 3))
+    volume +=
+      (a[0] * (b[1] * c[2] - b[2] * c[1]) +
+        a[1] * (b[2] * c[0] - b[0] * c[2]) +
+        a[2] * (b[0] * c[1] - b[1] * c[0])) /
+      6
+    for (let k = 0; k < 3; k++) {
+      const key = t[k] + '>' + t[(k + 1) % 3]
+      assert.ok(!edges.has(key), 'both sides of an edge look the same way')
+      edges.set(key, 1)
+    }
+  }
+  for (const key of edges.keys()) assert.ok(edges.has(key.split('>').reverse().join('>')), key)
+  // Outside is outside: the volume is positive and close to that of a wheel.
+  const round = Math.PI * 0.105 ** 2 * 0.07
+  assert.ok(volume > 0.96 * round && volume < round, String(volume / round))
+})
+
+test('rougher shapes: only during the pass, and never for a body that is cut open', () => {
+  class Geometry {
+    attributes = {}
+    userData = {}
+    drawRange = { start: 0, count: Infinity }
+    setAttribute(name, a) {
+      this.attributes[name] = a
+    }
+    setIndex(list) {
+      this.index = { array: Uint16Array.from(list), count: list.length }
+    }
+    dispose() {
+      this.gone = true
+    }
+  }
+  const T = {
+    Geometry,
+    Attribute: class {
+      constructor(array) {
+        this.array = array
+      }
+    },
+  }
+  const plate = () => {
+    const g = new Geometry()
+    g.setAttribute('position', new T.Attribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1])))
+    g.setIndex([0, 1, 2])
+    return g
+  }
+  const names = [
+    'Chassis, optics and cargo tub',
+    'Hinged cover and number plate',
+    'Six independently driven tires',
+    'Independent dampers and drive arms',
+    'Flexible mast',
+  ]
+  const one = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const rover = () => {
+    const parts = names.map(name => ({
+      name,
+      geometry: plate(),
+      castShadow: true,
+      visible: true,
+      count: 6,
+      instanceMatrix: { array: new Float32Array(Array(6).fill(one).flat()) },
+      position: { x: 0, y: 0, z: 0 },
+      quaternion: { x: 0, y: 0, z: 0 },
+    }))
+    return { parts, root: { getObjectByName: name => parts.find(p => p.name === name) } }
+  }
+  const [mine, rival] = [rover(), rover()]
+  const [body, lid, tires, legs, mast] = mine.parts
+  const shown = r => r.parts.map(p => p.geometry)
+  const dark = r => r.parts.map(p => p.castShadow)
+  const before = [shown(mine), shown(rival)]
+  const as = () => {
+    assert.deepEqual([shown(mine), shown(rival)], before)
+    assert.ok([...dark(mine), ...dark(rival)].every(Boolean))
+  }
+  const rough = coarse(T)
+  const low = { body: plate(), lid: plate(), tire: plate(), leg: plate() }
+  rough.rovers([mine, rival], [{ loadout: {} }, { loadout: {} }], 0, 0, () => low)
+  rough.use('mirror')
+  assert.deepEqual(shown(mine), [low.body, low.lid, low.tire, low.leg, mast.geometry])
+  assert.deepEqual(shown(rival), before[1])
+  rough.use(null)
+  as()
+  // Body, lid and six legs are one shape while the lid is shut.
+  rough.use('shade')
+  assert.equal(body.geometry.index.count, 3 * 8)
+  assert.deepEqual(dark(mine), [true, false, true, false, true])
+  assert.deepEqual(dark(rival), [true, false, true, false, false])
+  assert.notEqual(tires.geometry, before[0][2])
+  rough.use(null)
+  as()
+  lid.quaternion.x = 0.1
+  rough.use('shade')
+  assert.equal(body.geometry.index.count, 3 * 7)
+  assert.deepEqual(dark(mine), [true, true, true, false, true])
+  rough.use(null)
+  as()
+  body.geometry.userData.open = true
+  rough.use('shade')
+  assert.equal(body.geometry, before[0][0])
+  assert.ok(lid.castShadow && legs.castShadow)
+  rough.clear()
+  as()
+  assert.ok(low.body.gone && !before[0][0].gone)
+})
+
+test('far away: big pieces come first, and nothing is lost', () => {
+  const position = []
+  const index = []
+  // Triangles of 2 cm, 2 m, 10 cm, 0.7 m.
+  for (const size of [0.02, 2, 0.1, 0.7]) {
+    const n = position.length / 3
+    position.push(n, 0, 0, n + size, 0, 0, n, size, 0)
+    index.push(n, n + 1, n + 2)
+  }
+  const { index: sorted, ends } = bigFirst(new Float32Array(position), Uint16Array.from(index))
+  assert.deepEqual([...sorted], [3, 4, 5, 9, 10, 11, 6, 7, 8, 0, 1, 2])
+  assert.equal(endFor(0.001, ends, 12), 12)
+  assert.equal(endFor(0.05, ends, 12), 9)
+  assert.equal(endFor(0.2, ends, 12), 6)
+  assert.equal(endFor(9, ends, 12), 3)
+  // What is left out is always smaller than asked for.
+  for (const least of [0.03, 0.07, 0.4, 1.2])
+    assert.ok(SIZES.some(s => s <= least && endFor(least, ends, 12) >= 3))
+})
+
+test('far away: the road keeps its ends and every bump', () => {
+  const across = 4
+  const n = 24
+  const position = []
+  // Flat, with one step of 20 cm after row 13.
+  for (let r = 0; r <= n; r++)
+    for (let c = 0; c <= across; c++) position.push(c, r > 13 ? 0.2 : 0, r * 0.13)
+  const index = []
+  for (let r = 0; r < n; r++)
+    for (let c = 0; c < across; c++) {
+      const a = (r + 1) * (across + 1) + c + 1
+      index.push(a - across - 2, a - across - 1, a, a - across - 2, a, a - 1)
+    }
+  const list = Uint16Array.from(index)
+  assert.equal(acrossOf(list), across)
+  assert.equal(acrossOf(Uint16Array.from([0, 1, 2, 0, 2, 3])), 0)
+  const kept = rows(position, across, 0, n, 4, 0.025)
+  assert.equal(kept[0], 0)
+  assert.equal(kept.at(-1), n)
+  assert.ok(kept.includes(13) && kept.includes(14), 'both sides of the step stay')
+  assert.ok(kept.length < 10)
+  // Every row in the pattern of the grid gives the grid itself.
+  const all = Array.from({ length: n + 1 }, (_, r) => r)
+  assert.deepEqual(strip(list, across, all), index)
+  assert.equal(strip(list, across, kept).length, (kept.length - 1) * across * 6)
 })
