@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { CLASSIC, RULES, classic, loadout } from '../web/rover-pack/arena.mjs'
+import { CLASSIC, RULES, classic, loadout, trial } from '../web/rover-pack/arena.mjs'
 import { daily } from '../web/rover-pack/calendar.mjs'
 import { network } from '../web/rover-pack/net.mjs'
 import { pack, unpack } from '../web/rover-pack/wire.mjs'
@@ -438,6 +438,7 @@ const patient = {
 }
 function visitor(port, secret) {
   const net = network({
+    print: PRINT,
     url: `ws://127.0.0.1:${port}/rally/ws`,
     game: game.sim,
     arena: game,
