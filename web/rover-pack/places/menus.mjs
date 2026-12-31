@@ -52,5 +52,5 @@ export const host =
   'Object.assign(e,{local:h,race:h.race,me:0,countdown:count,results:null,replay:null,reward:null,cam:fi.camera});' +
   'At.pause();RP.begin(e);Zt.reset();A1();Zt.frame(e.race.cars,0,e.cam,0,0,!0);gd=4;Sr=0},' +
   // Ask the server for a race: queue, host or code.
-  'seek:(kind,o)=>{Mr=kind;Object.assign(Ai,{rule:void 0},o);return bd(!!o?.watch)},leaveNet:()=>tc(),' +
+  'seek:(kind,o)=>{Mr=kind;Object.assign(Ai,{rule:void 0,wish:void 0},o);return bd(!!o?.watch)},leaveNet:()=>tc(),' +
   'keyboard:()=>{xd=!0},'

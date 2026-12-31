@@ -6,6 +6,12 @@
 // together. After SOLO seconds bots take the free places: nobody waits longer
 // than LONG. Players of the first page (protocol 1) meet only each other, their
 // race has the old rules.
+//
+// Who asks for a circuit (a wish) meets those with the same wish first. Without
+// anybody the room opens on that circuit at once, so a wish never costs time.
+// Who does not mind joins any room. A room keeps the circuit that it showed.
+// After a race the room votes for the next circuit, and whoever voted goes on
+// together.
 import { createHash, randomBytes, randomInt } from 'node:crypto'
 import { CLASSIC, RULES, classic, equal, loadout as tidy, rival } from '../rover-pack/arena.mjs'
 import { calm } from './names.mjs'
@@ -15,6 +21,9 @@ import { letters } from './store.mjs'
 export const GRID = 6
 export const SOLO = 8000
 export const LONG = 10000
+export const VOTE = 7000 // from the first vote for the next circuit to the last
+const VOTED = 1200 // everybody has voted: time to see it
+const NEXT = 3000 // then the next race is near. All in all not longer than LONG.
 const COUNT = 3000 // the countdown
 const LOADING = 15000 // then the race starts without the slowest
 const GRACE = 20000 // a lost player keeps the place
@@ -225,6 +234,8 @@ export function hall({
         return launch(c)
       case 'rematch':
         return rematch(c)
+      case 'vote':
+        return vote(c, m.track)
       case 'react':
         return react(c, m.k)
     }
@@ -325,14 +336,16 @@ export function hall({
   }
   const pass = room => (room.host = room.seats.find(s => s.line) ?? null)
 
-  function open(c, { private: closed, settings }) {
+  /** `wish`: people chose the circuit of this room, so nobody may change it. */
+  function open(version, { private: closed, settings, wish = null }) {
     let code
     do code = letters(5)
     while (rooms.has(code))
     const room = {
       code,
       private: closed,
-      version: c.version,
+      version,
+      wish,
       seats: [],
       watchers: new Set(),
       host: null,
@@ -393,9 +406,21 @@ export function hall({
       })),
       spectators: room.watchers.size,
       ...settings,
+      ...(settings.track > 999 ? { circuit: label(settings.track) } : {}),
+      ...(status === 'over' && seat && room.ballot ? { vote: polls(room, seat) } : {}),
       wait: room.private ? 0 : Math.max(0, (room.deadline - now()) / 1000),
       ...extra,
     }
+  }
+  // What a page needs to show of a circuit of a player. A published circuit never changes.
+  const labels = new Map()
+  function label(id) {
+    if (!labels.has(id)) {
+      const c = store.circuit(id)
+      if (labels.size > 500) labels.delete(labels.keys().next().value)
+      if (c) labels.set(id, { id, name: c.name, by: c.by.name, region: c.region })
+    }
+    return labels.get(id) ?? null
   }
   function tell(room) {
     if (!rooms.has(room.code)) return
@@ -440,6 +465,7 @@ export function hall({
   const cost = (a, b) =>
     Math.abs(mean(a, 'rating') - mean(b, 'rating')) / 100 +
     Math.abs(mean(a, 'rtt') - mean(b, 'rtt')) / 150
+  const SAME = 3 // the same wish makes up for a larger difference
   const patience = room => 1.5 + (now() - room.born) / 2000
   const twice = (a, b) => a.some(s => s.player && b.some(t => t.player === s.player))
   const waiting = version =>
@@ -449,29 +475,29 @@ export function hall({
 
   function quick(c, m) {
     if (!ready(c)) return
+    const wish = c.version === 2 && m.wish !== undefined ? m.wish : null
+    if (wish !== null && !isTrack(wish, 2)) return refuse(c, 'This circuit is not here any more.')
     leave(c)
     const seat = who(c, m.player)
+    seat.wish = wish
     seat.decal = null // strangers never see each other's pictures
     if (seat.paint) seat.paint = { ...seat.paint, pics: [] }
     let best = null
     for (const room of waiting(c.version)) {
+      if (wish !== null && room.settings.track !== wish) continue
       const fit = cost(room.seats, [seat])
-      if (fit > patience(room) || twice(room.seats, [seat])) continue
+      if (fit > patience(room) * (wish === null ? 1 : SAME) || twice(room.seats, [seat])) continue
       if (!best || fit < best.fit) best = { room, fit }
     }
-    const room =
-      best?.room ??
-      open(c, {
-        private: false,
-        settings: { ...settingsOf(m.settings, c.version), fill: true, equal: false },
-      })
-    if (!best && c.version === 2) {
-      room.settings.track = pick([seat])
-      room.settings.laps = world.list[room.settings.track].laps
-    }
+    const room = best?.room ?? open(c.version, { private: false, settings: fresh(c, m, wish) })
+    room.wish ??= wish
     sit(room, seat)
     soon(room)
     tell(room)
+  }
+  function fresh(c, m, wish) {
+    const from = c.version === 1 ? m.settings : { track: wish ?? pick([c.player?.id]) }
+    return { ...settingsOf(from, c.version), fill: true, equal: false }
   }
   // The clock of a waiting room: a full grid starts at once, and somebody who
   // came in the last moment still sees who is there.
@@ -482,14 +508,17 @@ export function hall({
       room.deadline = Math.min(room.born + LONG, Math.max(room.deadline, time + 2500), time + SOLO)
   }
   const lately = new Map() // player -> the last circuits of quick matches
-  function pick(seats) {
-    const had = new Set(seats.flatMap(s => lately.get(s.player) ?? []))
-    const free = world.list.map(t => t.id).filter(id => !had.has(id))
-    const from = free.length ? free : world.list.map(t => t.id)
-    return from[Math.floor(random() * from.length)]
+  const any = list => list[Math.floor(random() * list.length)]
+  /** A circuit that these players have not driven lately, and none of `not`. */
+  function pick(players, not = []) {
+    const had = new Set([...not, ...players.flatMap(id => lately.get(id) ?? [])])
+    const all = world.list.map(t => t.id).filter(id => !not.includes(id))
+    const free = all.filter(id => !had.has(id))
+    return any(free.length ? free : all)
   }
-  /** Put two waiting rooms together. */
+  /** Put two waiting rooms together. The circuit that somebody chose stays. */
   function merge(into, from) {
+    if (into.wish === null && from.wish !== null) return merge(from, into)
     into.born = Math.min(into.born, from.born)
     for (const seat of from.seats.splice(0)) {
       into.seats.push(seat)
@@ -501,14 +530,18 @@ export function hall({
   }
   function gather(version) {
     const list = waiting(version).sort((a, b) => a.born - b.born)
-    for (const a of list)
-      for (const b of list) {
-        if (a === b || !a.seats.length || !b.seats.length) continue
+    const fits = (a, b) => a.wish === null || b.wish === null || a.wish === b.wish
+    const pairs = list.flatMap(a => list.filter(b => b !== a && fits(a, b)).map(b => [a, b]))
+    const alike = ([a, b]) => version === 2 && a.wish !== null && a.wish === b.wish
+    // Those with the same wish first.
+    for (const same of [true, false])
+      for (const [a, b] of pairs) {
+        if (alike([a, b]) !== same || !a.seats.length || !b.seats.length) continue
         if (!rooms.has(a.code) || !rooms.has(b.code)) continue
         if (a.seats.length + b.seats.length > GRID || twice(a.seats, b.seats)) continue
         // In the last second better anybody than bots.
         const late = Math.min(a.deadline, b.deadline) - now() < 1000
-        if (cost(a.seats, b.seats) <= (late ? 12 : patience(a))) merge(a, b)
+        if (cost(a.seats, b.seats) <= (late ? 12 : patience(a) * (same ? SAME : 1))) merge(a, b)
       }
   }
 
@@ -516,7 +549,7 @@ export function hall({
     if (!ready(c)) return
     leave(c)
     const seat = who(c, m.player)
-    const room = open(c, { private: true, settings: settingsOf(m.settings, c.version) })
+    const room = open(c.version, { private: true, settings: settingsOf(m.settings, c.version) })
     seat.ready = true
     sit(room, seat)
     tell(room)
@@ -611,6 +644,65 @@ export function hall({
     room.touched = now()
     tell(room)
   }
+
+  // ---- the vote for the next circuit, in public rooms ----
+  // Nobody is pushed out of the results: the clock starts with the first vote, and
+  // who has not voted by the end stays there and can still vote and follow later.
+  function ballot(room) {
+    const now = room.settings.track
+    const people = room.seats.filter(s => s.line).map(s => s.player)
+    const options = []
+    while (options.length < 3) options.push(pick(people, [now, ...options]))
+    // Somebody came for a circuit: it can be driven once more.
+    for (const { wish } of room.seats)
+      if (wish != null && !options.includes(wish)) options.push(wish)
+    return { options, until: null }
+  }
+  const ANY = -1 // goes on with the others and does not mind where
+  function vote(c, track) {
+    const { room, seat } = c
+    if (!seat || !room.ballot || room.status !== 'over' || !ready(c)) return
+    seat.vote = room.ballot.options.includes(track) ? track : ANY
+    room.ballot.until ??= now() + VOTE
+    room.touched = now()
+    tell(room)
+  }
+  const polls = ({ ballot: { options, until }, field }, seat) => ({
+    options: options.map(track => (track > 999 ? { track, circuit: label(track) } : { track })),
+    votes: field.map(s => s.vote ?? null), // one for each rover: a circuit, ANY or nothing yet
+    mine: seat.vote ?? null,
+    left: until === null ? null : Math.max(0, (until - now()) / 1000),
+  })
+  /** Count the votes. Those who voted wait together for the next race. */
+  function count(room) {
+    const { ballot } = room
+    const stay = room.seats.filter(s => s.line && s.vote != null)
+    ballot.until = null
+    if (!stay.length) return
+    const sum = id => stay.filter(s => s.vote === id).length
+    const most = Math.max(...ballot.options.map(sum))
+    const track = any(
+      most ? ballot.options.filter(id => sum(id) === most) : ballot.options.slice(0, 3),
+    )
+    const next = open(2, {
+      private: false,
+      settings: { ...settingsOf({ track }, 2), fill: true, equal: false },
+      wish: most ? track : null,
+    })
+    next.deadline = now() + NEXT
+    for (const old of stay) {
+      const c = old.line
+      const seat = { ...old, ready: false, left: false, vote: null, rtt: c.rtt }
+      Object.assign(old, { line: null, left: true, vote: null })
+      sit(next, seat)
+    }
+    room.seats = room.seats.filter(s => !stay.includes(s))
+    if (room.host && stay.includes(room.host)) pass(room)
+    if (room.seats.some(s => s.line)) tell(room)
+    else close(room)
+    tell(next)
+  }
+
   function react(c, k) {
     const { room, seat } = c
     if (!seat || !(whole(k, 0, 5, -1) >= 0) || now() - c.reacted < 1200) return
@@ -628,8 +720,6 @@ export function hall({
     if (!room.seats.length) return close(room)
     const people = room.seats
     if (!room.private && v2) {
-      settings.track = pick(people)
-      settings.laps = world.list[settings.track].laps
       for (const s of people)
         if (s.player)
           lately.set(s.player, [settings.track, ...(lately.get(s.player) ?? [])].slice(0, 12))
@@ -642,6 +732,7 @@ export function hall({
     const seed = 1 + randomInt(2 ** 31 - 2)
     const region = world.list[track]?.region ?? 0
     const circuit = track > 999 ? store.circuit(track) : null
+    if (track > 999 && !circuit) return close(room, 'This circuit is not here any more.')
     const road = v2 ? world.track({ rules: RULES, track, plan: circuit?.plan }) : null
     const field = [...people]
     for (const s of people)
@@ -804,6 +895,8 @@ export function hall({
       delete s.drives
     }
     room.seats = room.seats.filter(s => !s.left)
+    for (const s of room.seats) s.vote = null
+    if (v2 && !room.private && !closing) room.ballot = ballot(room)
     if (!room.seats.some(s => s.line)) close(room)
     else tell(room)
   }
@@ -828,6 +921,15 @@ export function hall({
         room.seats = room.seats.filter(s => !lost.includes(s))
         if (!room.seats.includes(room.host)) pass(room)
         tell(room)
+      }
+      if (room.ballot?.until) {
+        const there = room.seats.filter(s => s.line)
+        if (there.every(s => s.vote != null))
+          room.ballot.until = Math.min(room.ballot.until, time + VOTED)
+        if (time >= room.ballot.until) {
+          count(room)
+          continue
+        }
       }
       if (!room.seats.length) close(room)
       else if (time - room.touched > IDLE) close(room, 'The room closed because nothing happened.')

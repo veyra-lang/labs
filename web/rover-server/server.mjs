@@ -54,6 +54,7 @@ export async function serve(options = {}) {
     winter: game.list.length > 50,
     circuits: !!game.build,
     survival: !!game.survival,
+    choice: true, // a quick race on the circuit of one's choice
   }
   const questions = asks({ store: records, races, world: game, print: PRINT })
   questions.log = error => o.log('Question failed: ' + (error?.stack ?? error))

@@ -1,1 +1,205 @@
-/* The connection, rooms, records. */
+/* Choosing circuits for races with others, waiting rooms, the vote after a race. */
+
+/* ---- ways into a race ---- */
+.ways {
+  display: grid;
+  gap: 1.7vh;
+  width: min(37vw, 66vh);
+}
+.lounge .ways .door {
+  width: 100%;
+}
+.chosen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 0.5vw;
+}
+.chosen .tab {
+  min-width: 44px;
+}
+.door.place {
+  isolation: isolate;
+  overflow: hidden;
+}
+.door.place img {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.door.place::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #070907f2 12%, #070907a6 60%, #07090759);
+}
+.door.place:is(:hover, :focus-visible) img {
+  transform: scale(1.05);
+}
+.door.place b {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: min(2.9vw, 5.2vh);
+  line-height: 1.12;
+  text-overflow: ellipsis;
+}
+
+/* ---- pictures to choose from ---- */
+.choose .tab {
+  min-height: 44px;
+}
+.tiles.made .tile {
+  background: radial-gradient(circle at 50% 30%, #2a3029, #0d100e 78%);
+}
+.tiles.made .tile::after {
+  background: linear-gradient(transparent 45%, #070907d9 84%);
+}
+.tiles.made .tile .line {
+  top: 6%;
+  left: 0;
+  right: 0;
+  height: 56%;
+  margin: auto;
+}
+.tiles.made .tile q {
+  padding-bottom: 1.3vh;
+}
+.tiles.made > .quiet {
+  grid-column: 1 / -1;
+}
+.tiles.made > .tab {
+  justify-self: start;
+  min-height: 44px;
+}
+
+/* ---- where next? ---- */
+.ballot {
+  position: absolute;
+  right: var(--x);
+  bottom: calc(var(--foot) + 12.5vh);
+  width: min(38vw, 68vh);
+  pointer-events: auto;
+}
+.ballot:empty {
+  display: none;
+}
+.ballot .subhead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  margin-bottom: 1.2vh;
+  text-shadow: 0 2px 8px #000c;
+}
+.ballot .subhead b {
+  color: var(--acid);
+  font-variant-numeric: tabular-nums;
+}
+.options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.3vh;
+}
+.options .tile {
+  aspect-ratio: auto;
+  height: 15.5vh;
+  min-height: 68px;
+}
+.options .tile .line {
+  top: 9%;
+  height: 48%;
+}
+.options .tile b {
+  grid-row: 4;
+  padding-bottom: 1.1vh;
+}
+.options .tile .votes {
+  position: absolute;
+  left: 0;
+  top: 1.2vh;
+  min-height: 0;
+  padding: 0 0 0 1.8vh;
+  gap: 0.28em;
+}
+.votes i {
+  width: 0.62em;
+  height: 1.05em;
+  background: var(--paint);
+  box-shadow: 0 0 0 1px #0009;
+  transform: skewX(-12deg);
+  animation: say-vote 0.2s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+@keyframes say-vote {
+  from {
+    transform: skewX(-12deg) scale(0.2);
+  }
+}
+.options .tile.on::after {
+  background: linear-gradient(transparent 10%, #070907b3 74%);
+  box-shadow: inset 0 -0.7vh 0 var(--acid);
+}
+.options .tile.on b {
+  color: var(--acid);
+}
+.up-next > .tab {
+  min-height: 44px;
+  margin-top: 0.4vh;
+}
+
+/* ---- upright phone ---- */
+@media (max-aspect-ratio: 91/100) {
+  .ways {
+    width: 100%;
+  }
+  .door.place b {
+    font-size: min(7.4vw, 4.2vh);
+  }
+  .ballot {
+    left: var(--x);
+    width: auto;
+    bottom: calc(var(--foot) + 15.5vh);
+  }
+  .options {
+    gap: 1vh 2vw;
+  }
+  .options .tile {
+    height: 8.6vh;
+  }
+  .outcome:has(+ .ballot:not(:empty)) {
+    max-height: calc(95% - var(--foot) - 40vh);
+  }
+}
+
+/* ---- phone on its side ---- */
+@media (min-aspect-ratio: 91/100) and (max-height: 610px) {
+  .ways {
+    width: 41vw;
+    gap: 1.4vh;
+  }
+  .lounge {
+    gap: 1.8vh;
+  }
+  .lounge .subhead {
+    margin-top: 0.6vh;
+  }
+  .ballot {
+    bottom: calc(var(--foot) + 15vh);
+    width: 41vw;
+  }
+  .ballot .subhead {
+    margin-bottom: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .door.place:is(:hover, :focus-visible) img {
+    transform: none;
+  }
+  .votes i {
+    animation: none;
+  }
+}

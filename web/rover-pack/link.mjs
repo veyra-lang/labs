@@ -138,6 +138,7 @@ export function link({
     }
     const { share, ...plain } = message
     if (share !== undefined) plain.player = who(share)
+    if (!server.features.choice) delete plain.wish
     if (plain.settings && server.protocol === 1) plain.settings = only(plain.settings, FIRST)
     if (['quick', 'create', 'join', 'watch'].includes(message.op)) wanted = true
     if (!say(plain)) onError('Connection busy. Try again in a moment.')
@@ -822,8 +823,14 @@ export function link({
         ...race?.play.stats,
       }
     },
-    quick: (settings = {}) =>
-      ask({ op: 'quick', settings: only(settings, SETTINGS), share: false }),
+    /** `wish` is a circuit to race on. Only a server with the feature `choice` hears of it. */
+    quick: ({ wish, ...settings } = {}) =>
+      ask({
+        op: 'quick',
+        settings: only(settings, SETTINGS),
+        ...(Number.isInteger(wish) ? { wish } : {}),
+        share: false,
+      }),
     create: (settings = {}) =>
       ask({ op: 'create', settings: only(settings, SETTINGS), share: shareDecal }),
     join: (code, { watch = false } = {}) =>
@@ -833,6 +840,8 @@ export function link({
     ready: (value = true) => ask({ op: 'ready', value }),
     start: () => ask({ op: 'start' }),
     rematch: () => ask({ op: 'rematch' }),
+    /** For the next circuit of a public room: one of its options, or -1 for any. */
+    vote: track => live && server.protocol === 2 && say({ op: 'vote', track }),
     react: k => live && server.protocol === 2 && say({ op: 'react', k }),
     /** Who drives from now on. */
     dress(next, share = false) {

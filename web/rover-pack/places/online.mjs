@@ -16,6 +16,11 @@ export const places = [
   ],
   ['the code of an invitation', '(ei("ticket")?.value||"")', '(ei("ticket")?.value||Ai.code||"")'],
   [
+    'the circuit of a quick race',
+    'r.quick({track:o,skill:c})',
+    'r.quick({track:o,skill:c,wish:Ai.wish})',
+  ],
+  [
     'the rule of a new room',
     'r.create({track:o,laps:a,skill:c,fill:l,equal:h})',
     'r.create({track:o,laps:a,skill:c,fill:l,equal:h,rule:Ai.rule})',

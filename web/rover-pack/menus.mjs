@@ -24,6 +24,7 @@ import {
   skyFor,
   today,
 } from './calendar.mjs'
+import { chooser } from './choose.mjs'
 import { shine } from './decals.mjs'
 import { streakNow, turnTo } from './driver.mjs'
 import { moment } from './drama.mjs'
@@ -51,6 +52,7 @@ export function menus(host, pack) {
   let sharing = false
   pack.sharing = () => sharing
   pack.menus = { page, net }
+  const choose = chooser(host, pack, { page, net })
 
   // ---- Time attack: a course is a circuit, or the challenge of the day ----
   // What is known about the course on the screen: ghosts, table, reference.
@@ -421,16 +423,8 @@ export function menus(host, pack) {
     const here = list[host.profile().track]?.region ?? 0
     host.menu(page.circuits(region ?? here, todayCard()), 'circuits', shotOf(host.profile().track))
     tellTime()
-    outline()
+    choose.outline()
     measure()
-  }
-  /** The shape of every circuit on its tile, one per frame. */
-  function outline() {
-    const node = $('.tile .line:empty')
-    if (!node || host.screen() !== 'circuits') return
-    const { d } = host.spots(host.circuit(+node.parentNode.dataset.track))
-    node.innerHTML = `<svg viewBox="0 0 256 256" aria-hidden="true"><polygon points="${d}"/></svg>`
-    requestAnimationFrame(outline)
   }
   const tabsOf = c =>
     !hasTable(c)
@@ -615,20 +609,45 @@ export function menus(host, pack) {
   const pictures = () =>
     net.first ? host.custom() : !!pack.paint3d?.design?.()?.items.some(i => i.id[0] === '#')
   let drawn = ''
-  const loungeKey = () => [net.link === 'off', net.first, stale(), pictures()].join()
+  const loungeKey = () =>
+    [net.link, net.can('choice'), net.first, stale(), pictures(), mine()?.name].join()
+  // The circuit that the player chose for races with others, and whether it was the last way in.
+  const { seen } = profile
+  function mine() {
+    const id = seen.circuit
+    const c = Number.isInteger(id) ? choose.about(id) : null
+    return c && { id, name: c.name, last: !!seen.chose }
+  }
+  /** Can people meet on this circuit? Else it is a race against bots there. */
+  const meets = () => net.link !== 'off' && (net.link !== 'on' || net.can('choice'))
   pack.lounge = mode => {
     // The search ended without a room: race bots instead and say so.
-    if (seeking?.kind === 'queue' && !seeking.met) return bots()
+    choose.close()
+    if (seeking?.kind === 'queue' && !seeking.met) return bots(seeking.wish)
     const code =
       mode === 'code' && !seeking ? (new URLSearchParams(location.search).get('room') ?? '') : ''
     seeking = null
     drawn = loungeKey()
     host.menu(
-      page.online({ link: net.link, first: net.first, reload: stale(), pictures: pictures() }),
+      page.online({
+        link: net.link,
+        first: net.first,
+        reload: stale(),
+        pictures: pictures(),
+        mine: mine(),
+        choice: net.can('choice'),
+      }),
       'online',
       shotOf(40),
     )
     if (code) $('#ticket').value = code.toUpperCase()
+    // One of a player: ask for its name once.
+    if (seen.circuit > 999 && !mine() && net.can('circuits'))
+      net.ask('circuit', null, seen.circuit).then(c => {
+        if (c) choose.learn(c)
+        else delete seen.circuit
+        if (c && !seeking && host.screen() === 'online') screens.online()
+      })
     if (net.can('friends'))
       net.ask('friends', []).then(friends => {
         if (friends.length && !$('.crew'))
@@ -639,12 +658,16 @@ export function menus(host, pack) {
   let last = []
   let upcoming = null
   /** The next race against bots. It is known before it starts: weather decides about tires. */
-  function deal() {
+  function deal(wish) {
+    if (list[wish]) return against(list[wish], false)
     // One race of four has the survival rule, on a circuit that suits it.
     const hard = Math.random() < 0.25 && list.some(c => CLOSING[c.id])
     const free = list.filter(c => !last.includes(c.id) && (!hard || CLOSING[c.id]))
     const next = pick(free.length ? free : list.filter(c => !hard || CLOSING[c.id]), Math.random)
     last = [...last, next.id].slice(-Math.min(12, list.length - 1))
+    return against(next, hard)
+  }
+  function against(next, hard) {
     return {
       mode: 'bots',
       track: next.id,
@@ -656,12 +679,19 @@ export function menus(host, pack) {
       turbo: true,
       items: ITEMS,
       sky: skyFor(next.region, Math.random),
-      note: (hard ? RACES.survival.name + ' · ' : '') + 'Bots, no connection',
+      note:
+        (hard ? RACES.survival.name + ' · ' : '') +
+        (net.link === 'off' ? 'Bots, no connection' : 'Bots'),
     }
   }
-  function bots() {
+  function bots(wish) {
     seeking = null
-    const plan = upcoming ?? deal()
+    // A circuit of a player comes from the server, and there is none.
+    if (wish > 999) {
+      host.notice('No connection. Choose one of the circuits of the game.', 4500)
+      return screens.online()
+    }
+    const plan = Number.isInteger(wish) ? deal(wish) : (upcoming ?? deal())
     upcoming = null
     pack.plans.bots = () => plan
     later(() => host.start('bots'), 0)
@@ -694,18 +724,20 @@ export function menus(host, pack) {
   }
   async function seek(kind, options = {}) {
     if (net.link === 'off') {
-      if (kind === 'queue') return bots()
+      if (kind === 'queue') return bots(options.wish)
       return host.notice('No connection.')
     }
-    const me = (seeking = { kind, met: false })
+    const me = (seeking = { kind, met: false, wish: options.wish })
     if (pack.net?.join) {
       const got = await (kind === 'host'
         ? pack.net.host(options)
         : pack.net.join(
-            kind === 'queue' ? { kind: 'quick' } : { kind: 'code', code: options.code },
+            kind === 'queue'
+              ? { kind: 'quick', wish: options.wish }
+              : { kind: 'code', code: options.code },
           ))
       if (got && got.ok === false && seeking === me) {
-        if (kind === 'queue') return bots()
+        if (kind === 'queue') return bots(options.wish)
         seeking = null
         host.notice(got.text ?? 'This room is not open.')
         screens.online()
@@ -720,7 +752,59 @@ export function menus(host, pack) {
   }
   /** The circuit of the player, if the server knows it. */
   const wish = () => (host.profile().track < net.circuits ? host.profile().track : 0)
-  acts.find = () => seek('queue', { track: wish(), skill: 1 })
+  acts.find = () => {
+    seen.chose = false
+    save()
+    seek('queue', { track: wish(), skill: 1 })
+  }
+  acts['find-mine'] = (id = seen.circuit) => {
+    Object.assign(seen, { circuit: +id, chose: true })
+    save()
+    if (meets()) seek('queue', { track: wish(), skill: 1, wish: +id })
+    else bots(+id)
+  }
+  acts['find-pick'] = () =>
+    choose.show({
+      title: 'Choose circuit',
+      label: 'Online',
+      now: seen.circuit,
+      others: meets(),
+      pick: acts['find-mine'],
+      back: screens.online,
+    })
+  /** After a race against bots: the next one somewhere else. */
+  acts['next-pick'] = () => {
+    const now = host.race()?.track.id
+    host.leaveRace()
+    choose.show({
+      title: 'Next circuit',
+      label: 'Online',
+      now,
+      pick: id => bots(id),
+      back: screens.online,
+    })
+  }
+  // The host of a room chooses while the others wait in it.
+  acts['room-pick'] = () => {
+    const back = () => pack.lobby(host.net()?.state)
+    choose.show({
+      title: 'Choose circuit',
+      label: 'Room',
+      now: net.room(host.net()?.state)?.track,
+      others: true,
+      most: net.circuits,
+      room: true,
+      pick(id) {
+        host.net()?.configure({ track: id })
+        back()
+      },
+      back,
+    })
+  }
+  acts.laps = by => {
+    const room = net.room(host.net()?.state)
+    if (room) host.net().configure({ laps: Math.max(1, Math.min(9, room.laps + +by)) })
+  }
   acts.create = () =>
     seek('host', {
       track: wish(),
@@ -746,18 +830,32 @@ export function menus(host, pack) {
   pack.exits.daily = () => screens.daily()
   pack.lobby = state => {
     const room = net.room(state)
-    if (room && seeking) seeking.met = true
+    if (room && seeking && !seeking.met) {
+      seeking.met = true
+      if (Number.isInteger(seeking.wish) && !room.private && room.track !== seeking.wish)
+        host.notice('This server picks the circuit.', 4000)
+    }
+    // The host looks at the pictures.
+    if (choose.open?.room && room?.isHost && room.status === 'waiting') return
+    choose.close()
+    if (room?.circuit) choose.learn(room.circuit)
     if (host.screen() === 'lobby' && room && patch(room)) return
+    const held =
+      host.screen() === 'lobby' &&
+      ui.contains(document.activeElement) &&
+      document.activeElement.dataset.act
     host.menu(
       page.lobby(room, {
         reactions: net.can('reactions') && !!room,
-        circuits: net.circuits,
+        about: choose.about,
         survival: net.can('survival'),
       }),
       'lobby',
-      shotOf(room?.track ?? 40),
+      shotOf(list[room?.track] ? room.track : 40),
     )
     lobbyKey = keyOf(room)
+    if (held) $(`[data-act="${held}"]:not(:disabled)`)?.focus()
+    choose.outline()
     stand()
   }
   // The clock of the room ticks without drawing the page again: pictures stay and so does the focus.
@@ -909,6 +1007,7 @@ export function menus(host, pack) {
       host.notice('This race did not start.')
       return screens.online()
     }
+    if (event?.type === 'room' && host.screen() === 'award') choose.ballot()
     if (event?.type === 'react') {
       const race = host.race()
       const who =
@@ -957,6 +1056,7 @@ export function menus(host, pack) {
   addEventListener('resize', () => later(edge))
   pack.result = race => {
     later(edge)
+    if (race.net) later(choose.ballot, 0)
     return outcome(race)
   }
   const outcome = race =>
@@ -966,6 +1066,7 @@ export function menus(host, pack) {
         ? page.lap(race, race.plan.course)
         : page.race(race, {
             reactions: !!race.net && net.can('reactions'),
+            vote: !!race.net && net.can('choice') && !net.room()?.private && !race.watch,
             next: race.mode === 'bots' && !race.watch ? ahead() : null,
           })
 

@@ -20,6 +20,7 @@ const FEATURES = [
   'circuits',
   'reactions',
   'survival',
+  'choice',
 ]
 const OFFLINE = 'No connection.'
 const OLD = 'This server keeps no records yet.'
@@ -348,6 +349,8 @@ export function network({
         fill: s.fill,
         equal: s.equal,
         rule: s.rule ?? null,
+        circuit: s.circuit ?? null, // of a player: { id, name, by, region }
+        vote: s.vote ?? null, // for the next circuit, after a public race
         wait: s.private ? null : s.wait,
         me: s.me,
         message: s.message,
@@ -451,6 +454,7 @@ const PASS = [
   'ready',
   'start',
   'rematch',
+  'vote',
   'react',
   'leave',
   'reconnect',
