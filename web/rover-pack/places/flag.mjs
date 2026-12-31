@@ -39,8 +39,8 @@ export const places = [
   ],
   [
     'flag: names in the shader',
-    '  uniform vec4 rig, glow, flare, nest;\n',
-    '  uniform vec4 rig, glow, flare, nest;\n' + NAMES,
+    '  uniform vec4 rig, glow, flare, nest, crust, snout;\n',
+    '  uniform vec4 rig, glow, flare, nest, crust, snout;\n' + NAMES,
   ],
   ['flag: wind on the normals', '`,OM=`', NORMAL + '`,OM=`'],
   ['flag: wind', '  vPrint = uv;\n', PLACE + '  vPrint = uv;\n'],
