@@ -415,12 +415,14 @@ export function weather(host, pack) {
       shown = key
       sign.hidden = !key
       if (!key) return
-      if (same) sign.lastChild.textContent = next.text
-      else {
+      if (!same) {
         const steps = next ? [next.on ? next.kind : 'cloud'] : w.forecast.map(f => f.kind)
-        sign.innerHTML = steps.map(api.icon).join('<i></i>') + '<span></span>'
-        sign.lastChild.textContent = next ? next.text : w.text
+        sign.innerHTML = steps.map(api.icon).join('<i></i>') + '<span></span><small></small>'
       }
+      // A narrow screen has room for the icon and the seconds only.
+      const [words, brief] = [...sign.children].slice(-2)
+      words.textContent = next ? next.text : w.text
+      brief.textContent = next ? next.brief : ''
       sign.classList.toggle('soon', !!next?.on)
       sign.classList.toggle('early', !next)
     }

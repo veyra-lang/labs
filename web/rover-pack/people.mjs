@@ -23,6 +23,11 @@ export const WEAR = {
   phone: 15,
   cup: 16,
   flag: 17,
+  // Only on the coast: a board under the arm, a board on the water, its paddle, a towel.
+  board: 18,
+  raft: 19,
+  paddle: 20,
+  towel: 21,
 }
 // What a part hangs on.
 const BODY = 0
@@ -30,7 +35,18 @@ const UPPER = [1, 3] // right, left
 const LOWER = [2, 4]
 const NECK = 5
 
-export const POSE = { calm: 0, pockets: 1, film: 2, cup: 3, folded: 4, clap: 5, flag: 6 }
+export const POSE = {
+  calm: 0,
+  pockets: 1,
+  film: 2,
+  cup: 3,
+  folded: 4,
+  clap: 5,
+  flag: 6,
+  sit: 7,
+  carry: 8,
+  paddle: 9,
+}
 
 /**
  * Rings from the bottom to the top: [y, half width, half depth, x, z]. `square`
@@ -68,8 +84,8 @@ function brick(m, [x, y, z], [w, h, d], part, bone, tip = 0) {
   face((u, v) => [u, -0.5, v])
 }
 
-/** A person 1.76 m high who looks along +z. `level` 0 to 2: how round. */
-export function personShape(T, level = 2) {
+/** A person 1.76 m high who looks along +z. `level` 0 to 2: how round. `coast`: with boards. */
+export function personShape(T, level = 2, coast = false) {
   const m = new Mold(T)
   const n = many => Math.max(5, Math.round(many * [0.55, 0.75, 1][level]))
   for (const s of [-1, 1]) {
@@ -375,6 +391,47 @@ export function personShape(T, level = 2) {
     LOWER[0] / 8,
     0xffffff,
   ])
+  if (coast) {
+    // An outline with a point in front: two faces and the edge between them.
+    const plank = (long, wide, thick, part, put) => {
+      const line = t => (wide / 2) * Math.sin(Math.PI * Math.min(1, t * 0.94 + 0.06) ** 0.8) ** 0.55
+      for (const s of [-1, 1]) {
+        m.part++
+        m.sheet(1, 9, (u, v) => {
+          const x = (u - 0.5) * 2 * line(v) * 0.94
+          const p = put(x, (s * thick) / 2, (v - 0.5) * long)
+          return [p, part / 32, BODY / 8, 0xffffff, s > 0 ? 1 : 0.8]
+        })
+        m.part++
+        m.sheet(1, 9, (u, v) => {
+          const x = s * line(v) * (u ? 1 : 0.94)
+          const p = put(x, u ? 0 : thick / 2, (v - 0.5) * long)
+          return [p, part / 32, BODY / 8, 0xffffff, 0.9]
+        })
+      }
+    }
+    plank(2, 0.52, 0.06, WEAR.board, (x, y, z) => [0.3 + y, 0.98 + x, z + 0.1])
+    plank(3, 0.78, 0.12, WEAR.raft, (x, y, z) => [x, y - 0.05, z + 0.1])
+    rings(
+      m,
+      4,
+      [
+        [-0.42, 0.085, 0.012, 0.44, 0.42],
+        [-0.12, 0.075, 0.012, 0.4, 0.4],
+        [-0.02, 0.014, 0.014, 0.39, 0.39],
+        [1.52, 0.014, 0.014, 0.1, 0.27],
+      ],
+      WEAR.paddle,
+      BODY,
+    )
+    m.part++
+    m.sheet(1, 1, (u, v) => [
+      [(u - 0.5) * 0.95, 0.83, v * 1.75 - 0.6],
+      WEAR.towel / 32,
+      BODY / 8,
+      0xffffff,
+    ])
+  }
   return m.bake()
 }
 
@@ -420,11 +477,15 @@ const CLOTHES = [
   ],
 ]
 
+const ADULT = [0, 0, 1, 1, 2, 2, 3, 4, 5, 5, 6]
+const CHILD = [POSE.calm, POSE.clap, POSE.flag, POSE.flag]
+
 /**
- * What one person wears and does. `roll()` gives numbers from 0 to 1.
+ * What one person wears and does. `roll()` gives numbers from 0 to 1. `skate` is the
+ * circle of a skater; below zero it is half the way of a walker. `role` is a POSE.
  * Returns { look: 4 numbers, style: 4, dyeA: 3, dyeB: 3 } for the shader.
  */
-export function dressed(roll, region, { skate = 0, child = false } = {}) {
+export function dressed(roll, region, { skate = 0, child = false, role = null } = {}) {
   const pick = list => list[Math.floor(roll() * list.length)]
   const winter = region === 3 || region === 5
   const warm = region === 1
@@ -438,14 +499,15 @@ export function dressed(roll, region, { skate = 0, child = false } = {}) {
   if (winter ? chance < 0.72 : chance < 0.08) wear.push(WEAR.beanie)
   else if (chance > (region === 4 ? 0.5 : 0.8)) wear.push(WEAR.cap)
   if (roll() < (winter ? 0.62 : region === 0 ? 0.2 : 0)) wear.push(WEAR.scarf)
-  if (long && roll() < 0.42) wear.push(WEAR.skirt)
-  if (!skate && roll() < 0.22) wear.push(WEAR.pack)
-  let pose = pick([0, 0, 1, 1, 2, 2, 3, 4, 5, 5, 6])
-  if (skate) pose = POSE.calm
-  else if (child) pose = pick([POSE.calm, POSE.clap, POSE.flag, POSE.flag])
+  const pose = role ?? (skate ? POSE.calm : pick(child ? CHILD : ADULT))
+  if (long && pose < POSE.sit && roll() < 0.42) wear.push(WEAR.skirt)
+  if (skate <= 0 && pose < POSE.sit && roll() < 0.22) wear.push(WEAR.pack)
   if (pose === POSE.film) wear.push(WEAR.phone)
   if (pose === POSE.cup) wear.push(WEAR.cup)
   if (pose === POSE.flag) wear.push(WEAR.flag)
+  if (pose === POSE.sit) wear.push(WEAR.towel)
+  if (pose === POSE.carry) wear.push(WEAR.board)
+  if (pose === POSE.paddle) wear.push(WEAR.raft, WEAR.paddle)
   // 0 zip, 1 stripes, 2 two colours, 3 check, 4 down jacket, 5 a print. 8 more: short sleeves.
   let pattern = winter
     ? pick([0, 4, 4, 2, 3])
@@ -473,7 +535,9 @@ vec3 dye(float c){ vec3 v=vec3(mod(c,256.),mod(floor(c/256.),256.),floor(c/65536
 float worn(float mask,float part){ return mod(floor(mask/exp2(part-8.)+.001),2.); }
 vec3 person(inout vec3 n){
   vec3 p=position; float part=floor(uv.x*32.+.5); float bone=floor(uv.y*8.+.5);
-  float seed=look.x; float pose=floor(style.y+.5); float skate=look.w;
+  float seed=look.x; float pose=floor(style.y+.5); float skate=max(0.,look.w),walk=max(0.,-look.w);
+  // A walker goes to and fro on a line, gone is the way in metres.
+  float lap=fract(seconds*.21/max(1.,walk)+seed)*2.; float gone=lap*2.*walk; float pace=sin(gone*4.3);
   vAt=p;
   vec2 to=who.xy-place.xz; float far=length(to);
   float seen=smoothstep(30.,17.,far)*step(0.,who.w);
@@ -483,7 +547,7 @@ vec3 person(inout vec3 n){
   vec3 coat=dye(dyeA.x),skin=dye(dyeB.z),extra=dye(dyeB.y),hair=dye(dyeA.z);
   bool bare=style.z>7.5;
   vCloth=part<.5?skin:part<1.5?coat:part<2.5?dye(dyeA.y):part<3.5?coat:part<4.5?mix(vec3(.03),extra,step(.6,seed)):part<5.5?(worn(style.x,12.)>.5&&!bare?extra*.8:skin):
-    part<9.5?hair:part<11.5?dye(dyeB.x):part<12.5?extra:part<13.5?(seed>.5?coat:dye(dyeA.y)):part<14.5?mix(extra,vec3(.05,.07,.1),.5):extra;
+    part<9.5?hair:part<11.5?dye(dyeB.x):part<12.5?extra:part<13.5?(seed>.5?coat:dye(dyeA.y)):part<14.5?mix(extra,vec3(.05,.07,.1),.5):part<17.5?extra:part<19.5?mix(dye(dyeB.x),vec3(.8,.76,.66),.35):extra;
   vTrim=part<.5?hair:(part>1.5&&part<3.5&&bare)?skin:extra;
   vWho=vec4(part,seed,style.z,glad);
     // Long hair covers the ears.
@@ -509,6 +573,12 @@ vec3 person(inout vec3 n){
     up=clamp(up*1.6,0.,1.);
     f=mix(f,.12,up); b=mix(b,.3,up); o=mix(o,2.62+.08*sin(t*3.),up); w=mix(w,0.,up); z=up*.42*sin(t*8.);
     if(skate>0.){ f=.25*side*sin(t*2.7); b=.35; o=.42+.16*sin(t*1.7+side); w=0.; }
+    if(walk>0.&&pose<1.5){ f=mix(.42*side*pace,.12,up); b=mix(.35,b,up); w=.1; }
+    if(pose>6.5){
+      if(pose<7.5){ f=mix(1.02,.3,up*step(0.,side)); b=mix(.5,.3,up*step(0.,side)); o=mix(.04,2.4,up*step(0.,side)); w=.55*(1.-up*step(0.,side)); }
+      else if(pose<8.5){ if(side>0.){ f=-.02; b=.12; o=.4; w=0.; z=0.; } else f=mix(f,-.35*pace,step(.01,walk)*(1.-up)); }
+      else { z=0.; o=.02; f=(side>0.?.72:1.22)+.14*sin(t*1.5); b=side>0.?.35:.75; w=side>0.?-.12:.62; }
+    }
     if(mod(bone,2.)<.5){
       vec3 e=vec3(side*.232,1.115,-.012); p-=e;
       mat2 r=spin(b); p.zy=r*p.zy; n.zy=r*n.zy;
@@ -526,13 +596,26 @@ vec3 person(inout vec3 n){
     mat2 r=spin(-nod); p.zy=r*p.zy; n.zy=r*n.zy;
     r=spin(-(gaze-body)); p.xz=r*p.xz; n.xz=r*n.xz; p+=e;
   }
+  if(part>1.5&&part<4.5&&(part<2.5||part>3.5)){
+    float side=sign(p.x); mat2 r;
+    if(pose>6.5&&pose<7.5){
+      // Knees up, feet in front.
+      if(part>3.5){ p.yz-=vec2(.07,-.015); r=spin(-.75); p.zy=r*p.zy; n.zy=r*n.zy; p.yz+=vec2(.07,-.015); }
+      if(p.y<.45){ p.y-=.48; r=spin(-1.12); p.zy=r*p.zy; n.zy=r*n.zy; p.y+=.48; }
+      p.y-=.87; r=spin(2.08); p.zy=r*p.zy; n.zy=r*n.zy; p.y+=.87; p.x*=1.15;
+    } else if(walk>0.&&pose<8.5){
+      float swing=-side*pace; float lift=max(0.,-side*cos(gone*4.3));
+      if(p.y<.45){ float e=.75*lift; p.y-=.48; r=spin(-e); p.zy=r*p.zy; n.zy=r*n.zy; p.y+=.48; }
+      p.y-=.87; r=spin(.42*swing+.12*lift); p.zy=r*p.zy; n.zy=r*n.zy; p.y+=.87;
+    }
+  }
   // Breath in the chest, broad or slim people, the turn of the upper body.
   p.z*=1.+.012*sin(t*1.6)*smoothstep(1.,1.25,p.y)*step(bone,.5);
-  if(bone<4.5) p.xz*=style.w;
+  if(bone<4.5&&part<17.5) p.xz*=style.w;
   mat2 turn=spin(-body*(bone>.5?1.:smoothstep(.82,1.2,p.y))); p.xz=turn*p.xz; n.xz=turn*n.xz;
   // The weight goes from one leg to the other; the feet stay.
   p.x+=.03*sin(t*.42)*smoothstep(0.,.9,p.y); p.z+=.012*sin(t*.55)*p.y;
-  p.y+=(child*.09+.03)*glad*abs(sin(t*5.))*step(.45,seed);
+  if(pose>6.5&&pose<7.5) p.y-=.79; else p.y+=(child*.09+.03)*glad*abs(sin(t*5.))*step(.45,seed)*step(pose,8.5);
   if(skate>0.){
     // Long strokes, the body bent forward and into the circle.
     float stroke=sin(t*2.7);
@@ -541,6 +624,13 @@ vec3 person(inout vec3 n){
   }
   p*=look.z;
   float yaw=place.w; vec3 at=place.xyz;
+  if(walk>0.){
+    at+=((lap<1.?lap:2.-lap)*2.-1.)*walk*vec3(sin(yaw),0.,cos(yaw));
+    float w=.2/walk;
+    yaw+=3.14159*(smoothstep(-w,w,lap)-1.+smoothstep(1.-w,1.+w,lap)+smoothstep(2.-w,2.+w,lap));
+    if(pose<8.5) p.y+=.02*abs(cos(gone*4.3));
+    else { at.y+=.03*sin(t*1.1); p.x+=.05*sin(t*.9)*p.y; }
+  }
   if(skate>0.){
     float a=place.w+seconds*(1.2+look.y)/skate;
     yaw=a+1.5708; at+=(skate+.3*sin(a*2.+seed*6.))*vec3(sin(a),0.,cos(a));
@@ -645,6 +735,13 @@ vec3 dress(vec3 p,vec4 who,vec3 cloth,vec3 trim,float px){
     c=vec3(.025); if(p.z<.052) c=mix(c,vec3(.25,.5,.65),.0);
   } else if(part<16.5){
     c=vec3(.75,.7,.62); c=mix(c,cloth,smoothstep(.03,.035,p.z)*smoothstep(.1,.095,p.z)); if(p.z>.108) c=vec3(.05);
+  } else if(part>17.5){
+    if(part<19.5){
+      float across=part<18.5?p.y-.98:p.x; float long_=p.z-.1;
+      c=mix(c,trim,bar(across-.09,.035,px)); c=mix(c,trim,bar(across+.02,.012,px)); c*=1.-.5*bar(across,.003,px);
+      c=mix(c,vec3(.12),step(part,19.5)*step(18.5,part)*step(abs(p.x),.24)*step(abs(long_+.05),.62)*.75);
+    } else if(part<20.5) c=p.y<-.03?trim:vec3(.08,.085,.09);
+    else { c=mix(cloth,vec3(.85,.8,.7),smoothstep(.45,.55,abs(fract(p.z/.22)-.5)*2.)); c*=.94+.06*sin(p.x*60.); }
   } else {
     if(abs(p.z-.05)<.0075) c=vec3(.42,.27,.14); else c=mix(cloth,vec3(.85,.8,.7),step(.5,fract(p.z*9.)));
   }

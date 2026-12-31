@@ -217,6 +217,7 @@ test('a forecast and a sign say what comes', () => {
       for (const q of w.turns) {
         const sign = w.sign(q.t - 5)
         assert.ok(sign && sign.in <= 5.001)
+        assert.match(sign.brief, /^in [45] s$/)
       }
     }
 })

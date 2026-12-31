@@ -3,6 +3,7 @@
 // come from course/shapes.mjs, so a rover hits exactly what one sees.
 import { boxed } from './course/live.mjs'
 import { clamp, smooth } from './course/math.mjs'
+import { water } from './water.mjs'
 
 const TIMBER = 19
 const METAL = 10
@@ -423,7 +424,7 @@ export function works(T, W, n) {
 
   // ---- water ----
   const basin = { pos: [], deep: [], tide: [], index: [] }
-  function water(pool) {
+  function basinOf(pool) {
     const l = shapes[pool.item]
     const rows = Math.max(3, Math.round(pool.length / 0.7))
     const wide = node(pool.s).width + (pool.deep ? REACH + 1.5 : 2.6)
@@ -460,23 +461,8 @@ export function works(T, W, n) {
     g.setAttribute('tide', new T.Attribute(new Float32Array(basin.tide), 1))
     g.setIndex(basin.index)
     g.computeBoundingSphere()
-    sea = new T.Shader({
-      transparent: true,
-      depthWrite: false,
-      side: 2,
-      vertexShader: WATER_V,
-      fragmentShader: WATER_F,
-      uniforms: {
-        seconds: n.clock,
-        rise: { value: 0 },
-        swell: { value: n.maps.noise },
-        sky: { value: new T.Color(n.style.horizon) },
-        deepest: { value: new T.Color(n.style.late ? 0x0c2230 : snow ? 0x2a5672 : 0x155266) },
-        solar: { value: n.style.sunDir },
-        flare: { value: new T.Color(n.style.sunColor).multiplyScalar(n.style.late ? 0.4 : 1) },
-        fog: { value: n.scene.fog?.color ?? new T.Color(n.style.horizon) },
-      },
-    })
+    sea = water(T, n)
+    n.water = sea
     const m = new T.Mesh(g, sea)
     m.name = 'Water in the road'
     m.renderOrder = 1
@@ -886,7 +872,7 @@ export function works(T, W, n) {
       }
       if (track.decked) bridge()
       banks()
-      for (const p of pools) water(p)
+      for (const p of pools) basinOf(p)
       flood()
       n.root.add(root)
     },
@@ -899,51 +885,3 @@ export function works(T, W, n) {
 
 /** Keeps rollers of the scenery away from a place: nothing may stand on a moving thing. */
 export const busy = (track, l, t) => l.clock(t, l.frame.width).boxes?.map(b => boxed(track, l, b))
-
-const WATER_V = `
-  attribute float deep;
-  attribute float tide;
-  uniform float rise;
-  varying float vDeep;
-  varying vec3 vSite;
-  void main(){
-    vDeep=deep+tide*rise;
-    vSite=position+vec3(0.,tide*rise,0.);
-    gl_Position=projectionMatrix*viewMatrix*vec4(vSite,1.);
-  }
-`
-const WATER_F = `
-  varying float vDeep;
-  varying vec3 vSite;
-  uniform sampler2D swell;
-  uniform float seconds;
-  uniform vec3 sky;
-  uniform vec3 deepest;
-  uniform vec3 solar;
-  uniform vec3 flare;
-  uniform vec3 fog;
-  void main(){
-    if(vDeep<-.012) discard;
-    vec3 eye=cameraPosition-vSite;
-    float far=length(eye);
-    eye/=far;
-    vec2 p=vSite.xz;
-    vec3 a=texture2D(swell,p*.17+seconds*vec2(.021,.013)).rgb-.5;
-    vec3 b=texture2D(swell,p*.41-seconds*vec2(.017,.034)).rgb-.5;
-    vec3 n=normalize(vec3(a.r*.34+b.g*.22,1.,a.g*.34+b.r*.22));
-    float rim=pow(1.-clamp(dot(eye,n),0.,1.),3.);
-    float glint=pow(max(0.,dot(reflect(-eye,n),solar)),160.);
-    float body=smoothstep(0.,.5,vDeep);
-    vec3 c=mix(deepest*vec3(1.7,2.1,1.9),deepest,body);
-    c=mix(c,sky,.12+.62*rim);
-    float line=vDeep+.03*a.b+.012*sin(seconds*1.7+a.r*9.);
-    float foam=smoothstep(.055,.012,line)*.75+smoothstep(.62,.78,a.r+b.r+.5)*.25;
-    c=mix(c,vec3(.86,.93,.95)*(.35+.65*clamp(sky.g*2.,0.,1.)),foam);
-    c+=flare*glint*1.4;
-    c=mix(c,fog,smoothstep(60.,220.,far));
-    float alpha=mix(.42,.93,max(body,rim));
-    gl_FragColor=vec4(c,max(alpha,foam)*smoothstep(-.012,.008,vDeep));
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-  }
-`

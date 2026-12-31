@@ -55,7 +55,7 @@ import {
 } from '../web/rover-pack/driver.mjs'
 import { nearest } from '../web/rover-pack/focus.mjs'
 import { KINDS } from '../web/rover-pack/kinds.mjs'
-import { plain, tidy } from '../web/rover-pack/upgrades.mjs'
+import { code, tidy } from '../web/rover-pack/upgrades.mjs'
 import { since } from '../web/rover-pack/rooms.mjs'
 
 const CIRCUITS = 51
@@ -186,7 +186,7 @@ test('a rover for a day has nothing of the own one but its colours', () => {
       KINDS.some(k => k.id === l.kind && l.name.endsWith(' ' + k.name)),
       l.name,
     )
-    assert.deepEqual(tidy(l.build), { ...plain(), ...l.build }, 'every upgrade exists')
+    assert.deepEqual(l.build, tidy(l.build), 'every line of the build is there')
     assert.deepEqual(got.build, l.build)
     assert.equal(got.motor, l.parts.motor ?? 0)
     assert.equal(got.wing, l.parts.wing ?? false)
@@ -195,6 +195,17 @@ test('a rover for a day has nothing of the own one but its colours', () => {
     assert.ok(!('damage' in got))
     assert.ok(got.build.turbine > 0, 'a day with endless turbo needs a turbine')
   }
+  // tire . engine . step of it, then the lines: no name got lost.
+  assert.deepEqual(
+    LOANERS.map(l => code(l.build)),
+    [
+      'road.electric.010000000',
+      'slick.petrol.120010100',
+      'mud.diesel.120001000',
+      'spikes.electric.221000000',
+      'winter.v8.020001000',
+    ],
+  )
   assert.equal(own.build.turbine, 5)
 })
 
