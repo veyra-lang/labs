@@ -61,6 +61,11 @@ export const places = [
     '  float tooth = pennant ? 0.0 : grain.r-0.5;\n',
   ],
   [
+    'flag: rain runs off it without dark drops',
+    'float drops = smoothstep(0.23,0.58,grain.g) * soil.b;',
+    'float drops = pennant ? 0.0 : smoothstep(0.23,0.58,grain.g) * soil.b;',
+  ],
+  [
     'flag: light',
     '  if(face) totalEmissiveRadiance = faceLight;\n',
     '  if(face) totalEmissiveRadiance = faceLight;\n' + LIGHT,

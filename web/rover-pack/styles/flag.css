@@ -64,15 +64,83 @@
   stroke-width: 2.6;
   stroke-linejoin: round;
 }
-[data-look='flag'] .bench-steps {
+.bench[data-look='flag'] .bench-steps {
   grid-auto-flow: row;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.8vh 0.5vw;
 }
-[data-look='flag'] .gear {
+.bench[data-look='flag'] .gear {
   min-height: max(56px, 11vh);
   grid-template: 1fr auto auto / minmax(0, 1fr);
   gap: 0.55vh;
   padding: 1vh 1.4vh 1vh 2.1vh;
   font-size: clamp(13px, 2.2vh, 30px);
+}
+/* The rainbow shows its colours, and smoke is not a hole in the button. */
+.pennant-beat.is-rainbow path {
+  stroke: none;
+  fill: none;
+}
+.pennant-beat.is-rainbow {
+  background: linear-gradient(90deg, #ff3b1e, #ffc400, #35d84a, #16c8f0, #6a5cff, #ff3ba8) 0 28% /
+    100% 26% no-repeat;
+  aspect-ratio: 46 / 21;
+}
+.flag-ink {
+  box-shadow: inset 0 0 0 1px #ffffff2e;
+}
+/* The flag stands right of the middle: the shade there stays below it. */
+@media (min-aspect-ratio: 91/100) {
+  [data-screen='style']:has([data-look='flag']) #shade {
+    background:
+      linear-gradient(90deg, #060806d9 0%, #06080680 22%, transparent 38%),
+      radial-gradient(ellipse 62% 78% at 100% 100%, #060806f0 0%, #060806c0 45%, transparent 100%),
+      linear-gradient(0deg, #060806b0 0%, transparent 30%);
+  }
+}
+
+/* ---- a phone held upright: four lines and twelve shapes at once ---- */
+@media (max-aspect-ratio: 91/100) {
+  .bench[data-look='flag'] .bench-line {
+    flex-basis: calc((100vw - 2 * var(--x)) / 4 - 4px);
+    min-width: 0;
+    padding: 5px 4px 7px 11px;
+    font-size: 16px;
+  }
+  .bench[data-look='flag'] .bench-line small {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  [data-page='style'][data-look='flag'] .bench-steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .bench[data-look='flag'] .gear {
+    min-height: min(74px, 8.7vh);
+    gap: 3px;
+    padding: 6px 6px 6px 11px;
+    font-size: 13px;
+  }
+  .pennant {
+    height: min(34px, 4vh);
+    min-height: 0;
+  }
+  .pennant-beat {
+    height: 26px;
+  }
+  .flag-ink,
+  .flag-glow {
+    height: 24px;
+  }
+}
+
+/* ---- a phone on its side ---- */
+@media (min-aspect-ratio: 91/100) and (max-height: 520px) {
+  .bench[data-look='flag'] .gear {
+    flex: 0 0 88px;
+    min-height: 74px;
+    gap: 3px;
+    padding: 7px 6px 6px 12px;
+    font-size: 13px;
+  }
 }

@@ -43,11 +43,14 @@ export const PARS = `
   }
   // The colour of the lamp at a place of the flag.
   vec3 flagLight(float far) {
-    return flagInk.a>0.5 ? flagRainbow(far*0.55-flagWind.w) : flagGlow.rgb;
+    vec3 c = flagInk.a>0.5 ? flagRainbow(far*0.55-flagWind.w)*0.65 : flagGlow.rgb;
+    // Green is bright long before red is: all lamps look equally strong.
+    return c/(0.86+0.5*dot(c,vec3(0.2126,0.7152,0.0722)));
   }
-  // A lamp that is too bright for an eye: red turns to orange and yellow, blue to pale blue.
+  // A lamp that is too bright for an eye: red turns to yellow, green to lime, blue to ice.
   vec3 flagHot(vec3 c) {
-    return c+vec3(0.1,0.36,0.07)*max(c.r,max(c.g,c.b));
+    float m = max(0.001,max(c.r,max(c.g,c.b)));
+    return c+vec3(0.04*m+0.35*c.g,0.42*m-0.18*c.b,0.35*c.b-0.03*c.r+0.12*min(c.r,c.g));
   }
   vec3 flagCloth(vec2 at,int stuff) {
     if(stuff==1) {
@@ -82,16 +85,21 @@ export const LAYER = '  if(pennant) layerMetal = 0.0;\n'
  */
 export const LIGHT = `
   if(pennant) {
+    // Beside a lamp this bright the light of the day on the sheet hardly counts.
+    diffuseColor.rgb *= 1.0-0.7*flagGlow.a;
     float on = flagGlow.a, far = vColor.r, deep = vColor.g;
     vec3 to = normalize(vViewPosition);
     float face = abs(dot(normal,to));
     vec3 lamp = flagLight(far), hot = flagHot(lamp), all = vec3(0.0);
+    // Colours that run stay colours. And smoked plastic keeps the light for its rim.
+    if(flagInk.a>0.5) hot = mix(lamp,hot,0.25);
+    float clear = min(1.0,0.03+6.0*dot(flagInk.rgb,vec3(0.2126,0.7152,0.0722)));
     float near = exp(-1.9*far), rim = 1.0-deep;
     rim *= rim;
     if(vFinish.z>0.5) {
       // A body: light from its middle, less where one looks along its skin.
       float core = face*face;
-      all = mix(lamp*0.75,hot*1.9,core*core*on);
+      all = mix(lamp*0.75,hot*1.9*clear,core*core*on);
       if(stuff>2) all = diffuseColor.rgb*0.35;
     } else if(stuff==5) {
       // Behind a clear cover stands one small lamp above the other.
@@ -99,11 +107,11 @@ export const LIGHT = `
       float y = (fract(vPrint.y/gap)-0.5)*gap;
       float dots = exp(-squared(y/0.0021)-squared((vPrint.x-0.002)/0.0026));
       dots = mix(0.4,dots,clamp(1.6-w/0.0032,0.0,1.0));
-      all = lamp*1.1+(hot+0.25)*dots*4.0;
+      all = lamp*1.1+hot*dots*7.0;
     } else {
-      float pane = 1.0-0.5*vFinish.y;
-      // Coloured in the thin rim, hot in the middle beside the lamp.
-      all = lamp*(0.3+0.85*near+0.75*rim*pane)+hot*(1.5*near*near*deep*pane*on);
+      // Pure colour in the thin rim and far from the lamp, hot in the middle beside it.
+      float heat = smoothstep(0.1,1.0,deep)*mix(near,near*near,vFinish.y)*on;
+      all = mix(lamp*(0.5+0.75*near+0.35*rim),mix(lamp,hot,0.25+0.85*near)*(1.1+2.6*near),heat)*mix(clear,1.0,rim);
       if(stuff==1) all *= 0.04+0.96*dot(diffuseColor.rgb,vec3(0.3333))/max(0.02,dot(flagInk.rgb,vec3(0.3333)));
       if(stuff==2) all *= 1.2;
     }
@@ -113,7 +121,7 @@ export const LIGHT = `
       totalEmissiveRadiance += diffuseColor.rgb*diffuseColor.rgb*directionalLights[0].color*back*0.24*(1.0-vFinish.z);
     #endif
     // A pane that takes light on its whole face gives it back at its rim.
-    totalEmissiveRadiance += diffuseColor.rgb*(0.04+(vFinish.z>0.5 ? 0.05 : 0.2*rim*(1.0-vFinish.y)));
+    totalEmissiveRadiance += diffuseColor.rgb*(0.04+(vFinish.z>0.5 ? 0.05 : 0.45*rim*(1.0-vFinish.y)));
   } else if(flagLamp.a>0.002 && region!=6) {
     vec3 n = normalize(cross(dFdx(vShell),dFdy(vShell))), way = flagLamp.xyz-vShell;
     float d = dot(way,way);
@@ -138,8 +146,8 @@ export const HALO_V = `
     along = a;
     size = vec2(box.z,box.w);
     at = position.xy*2.0*reach;
-    // In front of the flag, so that the flag does not cut it.
-    middle.xyz *= 1.0-min(0.4,0.07/max(0.1,-middle.z));
+    // Behind the flag: the sheet keeps its pure colour, the glow stands around it.
+    middle.xyz *= 1.0+0.05/max(0.1,-middle.z);
     middle.xy += at;
     gl_Position = projectionMatrix*middle;
   }
@@ -157,7 +165,8 @@ export const HALO_F = `
     float d = sqrt(dot(q,q)+0.0004)/size.y;
     float rest = max(0.0,1.0-d);
     float a = (0.5*exp(-d*8.0)+0.3*exp(-d*3.2))*rest*rest;
-    gl_FragColor = vec4(colour.rgb*a*colour.a,0.0);
+    // It covers a little of what is behind it: light that is only added turns pink on a grey wall.
+    gl_FragColor = vec4((colour.rgb+vec3(0.0,0.05,0.0)*colour.r)*a*colour.a*1.3,min(0.8,a*colour.a*0.9));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }

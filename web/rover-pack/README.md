@@ -139,7 +139,8 @@ last one that holds it: the page after it already has the pack inside.
 | `measure.mjs`, `dyno.mjs`, `lab.mjs`    | `node web/rover-pack/measure.mjs` drives every part in the simulation and writes `gains.mjs` again                               |
 | `rivals.mjs`                            | What bots wear                                                                                                                   |
 | `garage.mjs`, `bench.mjs`, `repair.mjs` | The garage of the player, its screens, what is broken                                                                            |
-| `pit.mjs`, `whip.mjs`, `tire-art.mjs`   | Camera and light of the garage, the pennant, small drawings of tires                                                             |
+| `pit.mjs`, `whip.mjs`, `tire-art.mjs`   | Camera and light of the garage, the mast that swings, small drawings of tires                                                    |
+| `flag.mjs`, `flag/`, `places/flag.mjs`  | The pennant: its data (shared with the server), beat, shapes, shader, glow, and the page Style > Flag                            |
 | `skies.mjs`, `post.mjs`, `scenery.mjs`  | Light, finishing pass, effects                                                                                                   |
 | `sound.mjs`                             | Motors in the race: which rover sounds from where, the desk where all sound meets, the limiter                                   |
 | `sound/motors.vey`, `sound/worklet.js`  | The motors themselves, for the audio thread. `sound/make.mjs` turns them into `files/motors.wasm` and `files/motors.js`          |

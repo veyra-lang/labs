@@ -669,7 +669,12 @@ export function bench(host, pack) {
       if (tall)
         return page === 'upgrades'
           ? { x: 0.5, y: 0.29, zoom: 0.82 }
-          : { x: 0.5, y: page === 'repair' ? 0.25 : 0.26, zoom: 0.86 }
+          : {
+              // The pennant stands beside the rover: it comes to the middle, before the plain wall.
+              x: page === 'style' && last.look === 'flag' ? 0.24 : 0.5,
+              y: page === 'repair' ? 0.25 : 0.26,
+              zoom: 0.86,
+            }
       // Tires and kinds of rovers stand in two rows, so the rover stands higher.
       const rows =
         innerHeight > 520 &&

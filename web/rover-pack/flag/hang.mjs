@@ -85,7 +85,7 @@ export function flags(host, pack) {
       transparent: true,
       premultipliedAlpha: true,
       depthWrite: false,
-      blending: 2,
+      blending: 1,
       fog: false,
     })
     const mesh = new T.Mesh(square, material)
