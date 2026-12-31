@@ -3,7 +3,7 @@
 // courier, 0.105 m to the top of the tread; other kinds and bigger wheels scale
 // them. Each tire has a section of its own, and its blocks follow that section
 // over the shoulder. The rims are in rims.mjs.
-import { BRASS, CHROME, IRON, RED, STEEL, WHITE, YELLOW } from './metal.mjs'
+import { BRASS, CHROME, IRON, ORANGE, RED, STEEL, WHITE, YELLOW } from './metal.mjs'
 import { Forge, stuff } from './forge.mjs'
 import { hub, inside, rim } from './rims.mjs'
 
@@ -15,6 +15,7 @@ const GROOVE = stuff('#121214', 0.8)
 const BROWN = stuff('#6b4c33', 0.7)
 const TAN = stuff('#b28f62', 0.62)
 const BLUE = stuff('#2b7fd6', 0.42)
+const DUST = stuff('#4d483f', 0.6)
 const DEEP = stuff('#173a63', 0.4)
 const SOFT = stuff('#26262a', 0.27)
 const FAT = stuff('#3a3a3e', 0.66)
@@ -69,7 +70,9 @@ function skin(s) {
     return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
   }
   const e = 0.002
-  const on = (u, h) => {
+  const ends = lines.map(line => line.at(-1)[0] - e)
+  const on = (far, h) => {
+    const u = Math.max(-ends[0], Math.min(ends[1], far))
     const [y, r] = place(u)
     const [p, q] = [place(u - e), place(u + e)]
     const l = Math.hypot(q[0] - p[0], q[1] - p[1])
@@ -104,6 +107,23 @@ function casing(f, shape, { tread = RUBBER, side = RUBBER, look = null } = {}) {
   )
   return skin(section(shape, 8))
 }
+/** A band between two lines of points, smooth along its way: moulded rubber. */
+function strip(f, rows, i, j, s, shade = 1) {
+  const less = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+  const first = f.count
+  rows.forEach((row, k) => {
+    const [a, b] = [row[i], row[j]]
+    const [p, q] = [rows[Math.max(0, k - 1)], rows[Math.min(rows.length - 1, k + 1)]]
+    const u = less(b, a)
+    const v = less(q[i], p[i])
+    const w = less(q[j], p[j])
+    const m = [v[0] + w[0], v[1] + w[1], v[2] + w[2]]
+    const n = [u[1] * m[2] - u[2] * m[1], u[2] * m[0] - u[0] * m[2], u[0] * m[1] - u[1] * m[0]]
+    const l = Math.hypot(...n) || 1
+    for (const c of [a, b]) f.vertex(...c, n[0] / l, n[1] / l, n[2] / l, s, shade)
+    if (k) f.quad(first + 2 * k - 2, first + 2 * k - 1, first + 2 * k + 1, first + 2 * k)
+  })
+}
 /**
  * A block of rubber that follows the section. path: [u, along, long, height],
  * with `along` and `long` in metres around the wheel. It starts a little inside
@@ -132,12 +152,9 @@ function block(
     ]
   })
   if (path.at(-1)[0] < path[0][0]) rows.reverse()
-  for (let k = 0; k + 1 < rows.length; k++) {
-    const [p, q] = [rows[k], rows[k + 1]]
-    f.face([p[1], p[2], q[2], q[1]], s)
-    f.face([p[0], p[1], q[1], q[0]], side, 0.8)
-    f.face([p[2], p[3], q[3], q[2]], side, 0.8)
-  }
+  strip(f, rows, 1, 2, s)
+  strip(f, rows, 0, 1, side, 0.8)
+  strip(f, rows, 2, 3, side, 0.8)
   const [p, q] = [rows[0], rows.at(-1)]
   f.face([p[3], p[2], p[1], p[0]], side, 0.85)
   f.face([q[0], q[1], q[2], q[3]], side, 0.95)
@@ -193,7 +210,7 @@ const ring = (f, y, r, w, s) =>
   )
 /** A ring with gaps, as painted on a wall. */
 function arcs(f, y, r, w, s, count, long) {
-  const n = f.detail > 1 ? 9 : 4
+  const n = [3, 8, 10, 14][f.detail]
   const at = (a, q) => [q * Math.sin(a), y, q * Math.cos(a)]
   for (let q = 0; q < count; q++)
     for (let k = 0; k < n; k++) {
@@ -286,7 +303,8 @@ const flip = (s, path) => path.map(([u, ...rest]) => [u * s, ...rest])
 
 /**
  * Each draws the rubber on a rim of radius `b` and returns its section. `c` is
- * the size of the blocks and `big` tells that the wheel is a wide one.
+ * the size of the blocks, `big` tells that the wheel is a wide one, `lip` is where
+ * the wall comes out from under the rim, `own` is false under the rim of another kind.
  */
 const MODELS = {
   // Narrow and plain: three straight grooves and short notches in the shoulders.
@@ -337,13 +355,20 @@ const MODELS = {
     return shape
   },
   // Wide and square with a low wall: nothing but shining rubber and yellow paint.
-  slick(f, { b }) {
-    const shape = { i: 0.0405, o: 0.0505, b: b + 0.0075, r: 0.1048, sw: 0.0055, sh: 0.0065 }
+  slick(f, { b, own }) {
+    const shape = {
+      i: 0.0405,
+      o: 0.0505,
+      b: own ? b + 0.0075 : b,
+      r: 0.1048,
+      sw: 0.0055,
+      sh: 0.0065,
+    }
     const s = { ...shape, crown: 0.0002, fat: 0.0008 }
     casing(f, s, { tread: SOFT, side: SOFT })
     const r = (shape.b + shape.r - shape.sh) / 2 + 0.0012
-    arcs(f, shape.o + 0.0013, r, 0.0036, YELLOW, 2, f.detail > 1 ? 1.75 : 2.3)
-    if (f.detail > 1)
+    arcs(f, shape.o + 0.0013, r, 0.0036, YELLOW, 2, f.detail ? 1.75 : 2.3)
+    if (f.detail)
       around(2, a =>
         f.at(0, shape.o + 0.0014, 0, 0, a, 0, () => word(f, 0, r, 'SLICK', 0.0125, YELLOW)),
       )
@@ -351,7 +376,7 @@ const MODELS = {
   },
   // Round shoulders; long blades sweep from a rib in the middle, the water runs
   // out between them.
-  rain(f, { b, big }) {
+  rain(f, { b, big, lip }) {
     const h = 0.0092
     const shape = {
       i: 0.038,
@@ -363,17 +388,18 @@ const MODELS = {
       sh: 0.024,
     }
     const on = casing(f, shape, { look: (y, r) => (r > 0.0845 ? DEEP : null) })
-    f.lathe(
-      [
-        [-0.0042, TOP - h],
-        [-0.0036, TOP],
-        [0.0036, TOP],
-        [0.0042, TOP - h],
-      ],
-      TREAD,
-      60,
-      { open: true, sharp: f.detail > 2 },
-    )
+    if (f.detail)
+      f.lathe(
+        [
+          [-0.0042, TOP - h],
+          [-0.0036, TOP],
+          [0.0036, TOP],
+          [0.0042, TOP - h],
+        ],
+        TREAD,
+        60,
+        { open: true, sharp: f.detail > 2 },
+      )
     const n = some(f, 14)
     const d = ((TAU * TOP) / n) * 0.74
     const path = [
@@ -394,7 +420,7 @@ const MODELS = {
       }),
     )
     if (big) biters(f, on, n, 0.049, 0.007, 0.003, d * 0.6)
-    ring(f, shape.o + 0.0006, b + 0.0085, 0.0062, BLUE)
+    ring(f, shape.o + 0.0006, lip + 0.0062, 0.0062, BLUE)
     return shape
   },
   // Fat pillows close together over a tall tan wall.
@@ -425,7 +451,7 @@ const MODELS = {
     const h = 0.0215 * (0.6 + 0.4 * c)
     const shape = { i: 0.035, o: 0.0395, b, r: TOP - h, sw: 0.011, sh: 0.011 }
     const on = casing(f, shape, { tread: BROWN, side: BROWN })
-    const n = some(f, 9, c)
+    const n = Math.max(f.detail ? 6 : 4, some(f, 9, c))
     const d = 0.0195 * c
     const end = on.until(TOP - h - 0.006)
     around(n, a =>
@@ -440,7 +466,7 @@ const MODELS = {
             [end - 0.008, 0.0125, d * 1.1, h * 0.93],
             [end + 0.004, 0.0145, d * 1.12, h * 0.6],
             [end + 0.0125 * c, 0.0145, d * 0.95, h * 0.24],
-          ]).filter((_, k) => f.detail > 1 || (k !== 1 && (f.detail || k !== 3))),
+          ]).filter((_, k) => f.detail || k % 3 !== 1),
           TREAD,
           { slim: 0.78 },
         ),
@@ -449,10 +475,10 @@ const MODELS = {
     return shape
   },
   // Chunky blocks that lock into each other and bite over the shoulder; white letters.
-  terrain(f, { b, c, big }) {
-    const h = 0.014 * (0.5 + 0.5 * c)
+  terrain(f, { b, c, big, lip }) {
+    const h = 0.0155 * (0.5 + 0.5 * c)
     const shape = { i: 0.0355, o: 0.041, b, r: TOP - h, sw: 0.0095, sh: 0.0105 }
-    const on = casing(f, shape)
+    const on = casing(f, shape, { tread: GROOVE })
     const n = some(f, 13, c)
     const p = (TAU * TOP) / n
     const end = on.until(TOP - h - 0.006)
@@ -465,40 +491,42 @@ const MODELS = {
           on,
           turn + Math.PI / n,
           flip(s, [
-            [0.0014, 0.004, p * 0.66, h],
-            [0.0175, -0.003, p * 0.78, h],
+            [0.0014, 0.004, p * 0.56, h],
+            [0.0168, -0.003, p * 0.66, h],
           ]),
         )
         if (f.detail > 1)
           cut(f, on, turn + Math.PI / n, [s * 0.004, 0.006], [s * 0.016, -0.006], h + 0.0003, 0.002)
-        const long = k % 2 ? 1 : 0.35
+        // Long and short ends on the wall in turn; none where the letters stand.
+        const free = s > 0 && Math.abs(Math.sin(turn)) < 0.42
+        const long = free ? 0 : k % 2 ? 1 : 0.35
         block(
           f,
           on,
           turn,
           flip(s, [
-            [0.0195, 0, p * 0.62, h],
-            [end - 0.0015, 0, p * 0.7, h * 0.92],
-            [end + 0.0045, 0, p * 0.7, h * 0.5],
-            [end + 0.0065 + 0.0085 * long, 0, p * (0.3 + 0.25 * long), h * 0.26],
+            [0.0202, 0, p * 0.54, h],
+            [end - 0.0015, 0, p * 0.62, h * 0.94],
+            [end + (free ? 0.002 : 0.0045), 0, p * 0.62, h * 0.52],
+            [end + (free ? 0.003 : 0.0055 + 0.0055 * long), 0, p * (0.3 + 0.25 * long), h * 0.26],
           ]).filter((_, q) => f.detail > 1 || q !== 2),
           TREAD,
           { slim: 0.84 },
         )
       }),
     )
-    if (big) biters(f, on, n, end + 0.002, 0.008, 0.0045, 0.012, 0)
-    const r = b + 0.0078
-    if (f.detail > 1)
+    const room = on(end + 0.003, 0)[1] - lip
+    const [r, size] = [lip + room * 0.5, Math.min(0.0094, room * 0.72)]
+    if (f.detail)
       around(2, a =>
-        f.at(0, shape.o + 0.0006, 0, 0, a, 0, () => word(f, 0, r, 'TRAIL', 0.0092, WHITE)),
+        f.at(0, shape.o + 0.0007, 0, 0, a, 0, () => word(f, 0, r, 'TRAIL', size, WHITE)),
       )
     else arcs(f, shape.o + 0.0006, r, 0.0045, WHITE, 2, 0.8)
     return shape
   },
   // The wheel under a rubber belt: two bands with a gap for the teeth, a low wall.
-  tracks(f, { b }) {
-    const r = Math.min(b + 0.006, 0.0765)
+  tracks(f, { b, own }) {
+    const r = own ? Math.min(b + 0.006, 0.0765) : b
     f.lathe(
       [
         [-0.034, r],
@@ -520,14 +548,14 @@ const MODELS = {
     return { i: 0.034, o: 0.0365, b: r }
   },
   // Square knobs, far apart, with a big hexagon bolt in every one.
-  studs(f, { b, c, big }) {
+  studs(f, { b, c, big, lip }) {
     const h = 0.0135 * (0.5 + 0.5 * c)
     const shape = { i: 0.0335, o: 0.0365, b, r: TOP - 0.0006 - h, sw: 0.012, sh: 0.013 }
-    const on = casing(f, shape, { side: RUBBER })
+    const on = casing(f, shape, { tread: GROOVE })
     const n = some(f, 15, c)
     const d = ((TAU * TOP) / n) * 0.52
     const end = on.until(0.0865)
-    around(n, (a, k) => {
+    around(n, a => {
       const half = Math.PI / n
       const rows = [
         [-end + 0.006, 0],
@@ -548,7 +576,7 @@ const MODELS = {
           TREAD,
           { slim: 0.8 },
         )
-        if (f.detail > 1 || (f.detail && (k + q) % 2 === 0))
+        if (f.detail)
           pin(f, on, a + turn, u, q % 3 ? h : h * 0.93, () => {
             f.lathe(
               [
@@ -564,13 +592,13 @@ const MODELS = {
           })
       }
     })
-    if (big) biters(f, on, n, end + 0.003, 0.009, 0.005, d * 0.8, Math.PI / n)
-    ring(f, shape.o + 0.0006, b + 0.007, 0.0028, RED)
+    if (big) biters(f, on, n, end + 0.002, 0.0055, 0.005, d * 0.8, Math.PI / n)
+    ring(f, shape.o + 0.0006, lip + 0.0045, 0.0028, RED)
     return shape
   },
   // Many small blocks in an arrow, full of fine cuts, with thin steel pins, and a
   // white wall.
-  winter(f, { b, c, big }) {
+  winter(f, { b, c, big, lip }) {
     const h = 0.0085
     const shape = { i: 0.0345, o: 0.037, b, r: TOP - h - 0.001, crown: 0.001, sw: 0.013, sh: 0.016 }
     const on = casing(f, shape, { tread: GROOVE })
@@ -581,6 +609,16 @@ const MODELS = {
       f.both(s => {
         const turn = a + (s > 0 ? 0 : Math.PI / n)
         const [e0, e1] = [0.0145, 0.0168]
+        if (!f.detail)
+          return block(
+            f,
+            on,
+            turn,
+            flip(s, [
+              [0.001, 0.0085, d, h],
+              [end - 0.004, -0.0095, d, h * 0.8],
+            ]),
+          )
         block(
           f,
           on,
@@ -648,8 +686,8 @@ const MODELS = {
         })
       }),
     )
-    if (big) biters(f, on, n, end + 0.002, 0.006, 0.0035, d * 0.7)
-    ring(f, shape.o + 0.0007, b + 0.0082, 0.0085, WHITE)
+    if (big) biters(f, on, n, end + 0.0005, 0.0035, 0.0035, d * 0.7)
+    ring(f, shape.o + 0.0007, lip + 0.0062, 0.0085, WHITE)
     return shape
   },
   // Fat and round like a loaf, hardly any tread, a tiny rim.
@@ -704,27 +742,26 @@ const MODELS = {
       )
     return { ...shape, o: shape.o - 0.0095 }
   },
-  // Eight great scoops on a smooth round tire.
-  paddle(f, { b, c }) {
-    const h = 0.0235
-    const shape = { i: 0.035, o: 0.043, b, r: TOP - h - 0.004, crown: 0.004, sw: 0.024, sh: 0.016 }
+  // Seven great scoops on a smooth round tire.
+  paddle(f, { b, c, lip }) {
+    const h = 0.0245
+    const shape = { i: 0.035, o: 0.042, b, r: TOP - h - 0.005, crown: 0.005, sw: 0.026, sh: 0.014 }
     const on = casing(f, shape)
-    const n = c > 1.1 ? 7 : 8
-    const list =
-      f.detail > 1
-        ? [-1, -0.72, -0.36, 0, 0.36, 0.72, 1]
-        : f.detail
-          ? [-1, -0.55, 0, 0.55, 1]
-          : [-1, 0, 1]
-    around(n, a => {
-      // A curved wall: its ends run ahead, so it holds the sand.
+    const list = f.detail ? [-1, -0.8, -0.45, 0, 0.45, 0.8, 1] : [-1, 0, 1]
+    around(7, a => {
+      // A curved wall: its ends run far ahead, so it holds the sand like a hand.
       block(
         f,
         on,
         a,
-        list.map(v => [v * 0.0405 + 0.004, -0.027 * v * v, 0.0115 * c, h * (1 - 0.22 * v * v)]),
-        TREAD,
-        { slim: 0.5 },
+        list.map(v => [
+          v * 0.042 + 0.004,
+          -0.034 * v * v + 0.01,
+          0.0125 * c,
+          h * (1 - 0.3 * Math.abs(v) ** 3),
+        ]),
+        DUST,
+        { slim: 0.42, side: DUST },
       )
       if (f.detail)
         // Two ribs hold it from behind.
@@ -733,19 +770,17 @@ const MODELS = {
             f,
             on,
             a,
-            [
-              [0.004 + s * 0.0125 - 0.0022, 0.0125, 0.026, h * 0.62],
-              [0.004 + s * 0.0125 + 0.0022, 0.0125, 0.026, h * 0.62],
-            ],
+            [-0.002, 0.002].map(d => [0.004 + s * 0.013 + d, 0.021, 0.026, h * 0.6]),
             RUBBER,
             { slim: 0.3 },
           ),
         )
     })
+    ring(f, shape.o + 0.0004, lip + 0.0032, 0.0032, ORANGE)
     return shape
   },
   // A thin ring of ice speedway: hardly any rubber, long needles of steel.
-  spikes(f, { b }) {
+  spikes(f, { b, lip }) {
     const shape = { i: 0.0255, o: 0.0265, b, r: 0.0965, crown: 0.0025, sw: 0.014, sh: 0.017 }
     const on = casing(f, shape)
     const n = some(f, 17)
@@ -769,7 +804,7 @@ const MODELS = {
           )
         })
     })
-    ring(f, shape.o + 0.0006, b + 0.0085, 0.0034, RED)
+    ring(f, shape.o + 0.0006, lip + 0.0062, 0.0034, RED)
     return shape
   },
 }
@@ -777,6 +812,10 @@ const MODELS = {
 // The radius on which the tire sits, for every step of the wheels: sport wheels
 // have a low wall, the monster has a tall one again.
 const SEAT = [0.0635, 0.0645, 0.0715, 0.069, 0.0655]
+// Tires for soft ground have a taller wall.
+const TALL = { mud: 0.005, terrain: 0.0055, paddle: 0.005, cobble: 0.002 }
+/** How far each rim reaches over the wall. */
+const LIP = [0.002, 0.0025, 0.003, 0.0045, 0.008]
 const CHUNK = [1, 1, 1.05, 1.16, 1.3]
 
 /**
@@ -793,8 +832,10 @@ export function wheel(
   f.region = 4
   const step = SEAT[wheels] ? wheels : 0
   if (step) own = true
+  const b = SEAT[step] - (own ? (TALL[tire] ?? 0) : 0)
   const seat = (MODELS[tire] ?? MODELS.road)(f, {
-    b: SEAT[step],
+    b,
+    lip: b + LIP[step],
     c: CHUNK[step],
     big: step > 2,
     own,

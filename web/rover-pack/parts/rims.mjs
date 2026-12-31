@@ -136,7 +136,7 @@ const RIMS = [
       [o + 0.0016, R + 0.001, CREAM],
       [o + 0.0014, R - 0.0025, CREAM],
       ...(f.detail ? [[o - 0.003, R - 0.0045, CREAM]] : []),
-      ...face.map(r => [...r, CREAM]).filter((_, k) => f.detail || k !== 2),
+      ...face.map((r, k) => [...r, k < 3 ? CREAM : GRAPHITE]).filter((_, k) => f.detail || k !== 2),
     ])
     // A slot is a dark window that lies on the slope of the disc.
     const [[y0, r0], [y1, r1]] = face
@@ -170,15 +170,16 @@ const RIMS = [
       f.lathe(
         [
           [o - 0.0115, 0.0135],
-          [o - 0.002, 0.0125],
-          [o + 0.0005, 0.0095],
-          [o + 0.0005, 0.0005],
+          [o - 0.0035, 0.0128],
+          [o - 0.0015, 0.0108],
+          [o - 0.0015, 0.0005],
         ],
-        accent ?? CHROME,
+        CHROME,
         20,
         { open: true },
       )
-      bolts(f, 6, 0.0205, o - 0.0105, 0.0032, CHROME)
+      if (accent) f.disc(o - 0.0009, 0.0082, accent, 18)
+      bolts(f, 6, 0.0202, o - 0.0108, 0.0036, CHROME)
     }
     return o - 0.0455
   },
@@ -310,29 +311,34 @@ const RIMS = [
         f,
         a,
         [
-          [0.015, o - 0.009, 0.0115],
-          [R * 0.5, o - 0.0125, 0.0108],
-          [R * 0.72, o - 0.0215, 0.0125],
-          [edge - 0.004, o - 0.0245, 0.0215],
+          [0.015, o - 0.0075, 0.0135],
+          [R * 0.5, o - 0.0105, 0.0125],
+          [R * 0.72, o - 0.0175, 0.0145],
+          [edge - 0.004, o - 0.0205, 0.0245],
         ].filter((_, k) => f.detail > 1 || k % 3 === 0 || (f.detail && k === 2)),
         { s: SATIN, d: 0.0125, edge: accent ?? CUT, e: 0.0016 },
       ),
     )
-    // A milled window in every spoke.
-    if (f.detail > 1)
+    // A milled face on every spoke.
+    if (f.detail)
       around(8, a =>
-        beam(
-          f,
-          a,
-          [
-            [R * 0.53, o - 0.0128, 0.0052],
-            [R * 0.72, o - 0.0206, 0.0062],
-            [edge - 0.0055, o - 0.0234, 0.0125],
-          ],
-          { s: CUT, d: 0.001 },
-        ),
+        f.at(0, 0, 0, 0, a, 0, () => {
+          const row = (r, y, w) => [
+            [-w / 2, y, r],
+            [w / 2, y, r],
+          ]
+          const list = [
+            row(R * 0.52, o - 0.0104, 0.0068),
+            row(R * 0.72, o - 0.0168, 0.0082),
+            row(edge - 0.0055, o - 0.0196, 0.0165),
+          ]
+          for (let k = 0; k < 2; k++) {
+            const [p, q] = [list[k], list[k + 1]]
+            f.face([p[0], q[0], q[1], p[1]], CUT)
+          }
+        }),
       )
-    const wide = gears > 1 ? 0.0365 : gears ? 0.0285 : 0.0265
+    const wide = gears > 1 ? 0.0295 : gears ? 0.0235 : 0.0265
     // The drum of the portal axle.
     f.lathe(
       [
@@ -410,17 +416,19 @@ export function inside(f, { R, i }) {
     { open: true, sharp: f.detail > 2 },
   )
 }
+const SMALLER = [1, 0.96, 0.9, 0.86, 0.8]
 /** The rim of a step with the hub of the gears in it. */
 export function rim(f, step, seat, { gears = 0, accent = null } = {}) {
   const y = (RIMS[step] ?? RIMS[0])(f, { ...seat, gears, accent })
-  if (gears) hub(f, gears, accent, y)
+  // On a big wheel the hub grows less than the wheel does.
+  if (gears) hub(f, gears, accent, y, SMALLER[step])
 }
 
 // ---- hubs: the line of gears ----
 /** `y`: how much higher than usual the wheel carries it. */
-export function hub(f, gears, accent, y = 0) {
+export function hub(f, gears, accent, y = 0, k = 1) {
   if (!gears) return
-  f.at(0, y, 0, 0, 0, 0, () => cover(f, gears, accent))
+  f.grown(0, y + 0.026 * (1 - k), 0, k, () => cover(f, gears, accent))
   if (gears >= 3) shaft(f)
 }
 function cover(f, gears, accent) {
@@ -480,6 +488,8 @@ function cover(f, gears, accent) {
           f.box(0, 0, 0, 0.0022, 0.0055, 0.0095, CAST),
         ),
       )
+    // With the shafts comes a red band.
+    if (gears > 2 && f.detail) f.hoop(0.0488, 0.0232, 0.0062, 0.0014, RED, 30)
     f.at(0.0145, 0.0528, 0, 0, 0, 0, () => f.drum(0.0008, 0.0027, 0.003, RED, 7))
   } else {
     // An open planetary gear in gold: a ring with teeth, three planets, a sun.
