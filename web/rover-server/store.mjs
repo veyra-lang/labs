@@ -554,19 +554,19 @@ export function store(file, { now = Date.now, rules, print = '' }) {
 
   // ---- friends ----
   const FRIEND = `p.id, p.tag, p.name, p.skin, p.rating, p.rated,
-    EXISTS(SELECT 1 FROM follows b WHERE b.player = p.id AND b.other = ?1) AS mutual`
+    EXISTS(SELECT 1 FROM follows b WHERE b.player = p.id AND b.other = f.player) AS mutual`
   const friends = id =>
     all(
       `SELECT ${FRIEND} FROM follows f JOIN players p ON p.id = f.other
-       WHERE f.player = ?1 ORDER BY p.name, p.tag`,
+       WHERE f.player = ? ORDER BY p.name, p.tag`,
       id,
     ).map(({ mutual, ...p }) => ({ ...p, mutual: !!mutual }))
   /** Who follows this player and is not followed back. */
   const fans = (id, limit = 20) =>
     all(
       `SELECT p.id, p.tag, p.name, p.skin, p.rating, p.rated FROM follows f JOIN players p ON p.id = f.player
-       WHERE f.other = ?1 AND NOT EXISTS(SELECT 1 FROM follows b WHERE b.player = ?1 AND b.other = p.id)
-       ORDER BY p.races DESC, p.id LIMIT ?2`,
+       WHERE f.other = ? AND NOT EXISTS(SELECT 1 FROM follows b WHERE b.player = f.other AND b.other = p.id)
+       ORDER BY p.races DESC, p.id LIMIT ?`,
       id,
       limit,
     )
