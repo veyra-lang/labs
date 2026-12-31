@@ -190,6 +190,7 @@ export function pages(host, pack) {
       <nav class="doors">
         <button class="door acid" data-act="online" data-first><b>Online</b><small>${link === 'off' ? 'Bots, no connection' : people > 1 ? plural(people, 'player') + ' online' : 'Race up to 5 rivals'}</small>${icon('arrow')}</button>
         <button class="door" data-act="circuits"><b>Time attack</b><small>${open ? 'New daily challenge' : `${medalled} / ${list.length} medals`}</small>${icon('arrow')}</button>
+        <button class="door low" data-act="tables"><b>Leaderboards</b><small>Drivers, records, friends</small>${icon('arrow')}</button>
         <div>${button('garage', icon('garage') + 'Garage', 'side')}${editor ? button('workshop', icon('slope') + 'My circuits', 'side') : ''}${button('settings', icon('settings') + 'Settings', 'side')}</div>
       </nav><small class="edition">Version ${VERSION}</small>`
     },
@@ -424,7 +425,7 @@ export function pages(host, pack) {
         ${sectors.length ? `<ol class="sectors">${sectors.join('')}</ol>` : ''}
         ${lost >= 0.5 ? advice(list[race.track.id]) : ''}
         ${next && t ? `<p class="next-medal">${medal(next)}<span>${MEDAL_NAMES[next]}</span><b>${time(at[next])}</b><em>${signed(at[next] - best)}</em></p>` : ''}
-        <p id="rank" class="rank-line">${race.rank ?? ''}</p>
+        <p id="rank" class="rank-line standing">${race.rank ?? ''}</p>
         <div class="gains">${levelLine(settled)}${reward?.credits ? `<span class="prize">+${money(reward.credits)}</span>` : ''}</div>
         ${entry?.pay && p.days.streak > 1 ? `<p class="rank-line">${p.days.streak} days in a row <b>+${money(entry.pay)}</b></p>` : ''}
         ${fresh(settled?.stickers)}</div>
@@ -460,8 +461,8 @@ export function pages(host, pack) {
           .join('')}</ol>
         ${mine?.bestLap && race.laps > 1 ? `<p class="quiet">Best lap ${time(mine.bestLap)}</p>` : ''}
         ${race.close ? `<p class="rank-line close-one">${esc(race.close.title)}${race.close.credits ? ` <b>+${money(race.close.credits)}</b>` : ''}</p>` : ''}
-        ${course ? `<p id="rank" class="rank-line">${race.rank ?? ''}</p>` : ''}
         <p id="rating" class="rank-line">${rating ? page.rating(rating) : ''}</p>
+        ${course || race.net ? `<p id="rank" class="rank-line standing">${race.rank ?? ''}</p>` : ''}
         ${run ? page.loot(run) : ''}
         <div class="gains">${run ? levelLine(settled) : ''}${reward?.credits ? `<span class="prize">+${money(reward.credits)}</span>` : ''}</div>
         ${fresh(settled?.stickers)}</div>${next ? page.next(next) : ''}${vote ? '<section class="ballot" id="ballot" aria-label="Next circuit"></section>' : ''}
@@ -540,7 +541,7 @@ export function pages(host, pack) {
             : ''
         }
         ${row?.seat ? `<div class="buttons">${row.away ? '' : button('crown:' + row.seat, icon('star') + 'Make host')}${button('kick:' + row.seat, 'Remove')}</div>` : ''}
-        <div class="buttons">${row?.ghost ? main('chase-rival', 'Race this lap') : ''}${friends && who?.tag ? button('follow', following ? 'Following' : 'Follow', 'tab' + (following ? ' on' : '')) : ''}${button('card-close', 'Close')}</div></section>`
+        <div class="buttons">${row?.ghost ? main('chase-rival', 'Race this lap') : ''}${friends && who?.tag ? button('follow', following ? 'Following' : 'Follow', 'tab' + (following ? ' on' : '')) : ''}${button('card-close', 'Close', 'tab', row?.seat ? 'data-first' : '')}</div></section>`
     },
   }
   return Object.assign(page, { ladder, ghostPick, board, own, medal, photo, shape, paint })

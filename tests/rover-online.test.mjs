@@ -158,6 +158,7 @@ test('a time keeps the fingerprint of its day, and its ghost drives only where i
     // A file of the first version of this server gets the new columns, and loses nothing.
     peek('ALTER TABLE best DROP COLUMN print')
     peek('ALTER TABLE runs DROP COLUMN print')
+    peek('DROP INDEX player_order')
     peek('PRAGMA user_version = 1')
     const last = evening({ file, print: 'three' })
     assert.equal(last.records.board({ track: 1, kind: 'lap', limit: 9, offset: 0 }).total, 2)
@@ -404,7 +405,7 @@ test('players: friends, another device, a new name, and gone without a trace', a
   assert.match(tag, /^[A-Z2-9]{5}$/)
   assert.equal((await a.wait(a.net.follow(tag))).ok, true)
   assert.deepEqual(await a.wait(a.net.friends()), [
-    { tag, name: 'Bob', skin: 0, online: true, circuit: null },
+    { tag, name: 'Bob', skin: 0, division: null, online: true, circuit: null },
   ])
   assert.equal((await a.wait(a.net.board({ track: 1, friends: true }))).total, 2)
   assert.equal((await b.wait(b.net.board({ track: 1, friends: true }))).total, 1)

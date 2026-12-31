@@ -18,6 +18,7 @@ import {
   RACES,
   SKIES,
   loan,
+  ruleOf,
   daily,
   left,
   pick,
@@ -35,6 +36,7 @@ import { gates } from './gates.mjs'
 import { esc } from './hud.mjs'
 import { pages, REACTIONS } from './pages.mjs'
 import { rooms } from './rooms.mjs'
+import { among, standing, standingLine, tables } from './tables.mjs'
 import { clock, timed } from './splits.mjs'
 import { TIRES } from './upgrades.mjs'
 
@@ -337,13 +339,33 @@ export function menus(host, pack) {
       },
     )
     if (race.run !== run || !hasTable(c)) return
-    race.rank = answer.ok
-      ? `${c.day ? 'Today' : 'World'} <b>${answer.rank}</b>`
-      : answer.text
-        ? `<small>${esc(answer.text)}</small>`
-        : ''
-    const node = $('#rank')
-    if (node) node.innerHTML = race.rank
+    const label = c.day ? 'Today' : 'World'
+    const say = html => {
+      race.rank = html
+      const node = $('#rank')
+      if (node && host.race() === race) node.innerHTML = html
+    }
+    say(
+      answer.ok
+        ? standingLine(label, { rank: answer.rank })
+        : answer.text
+          ? `<small>${esc(answer.text)}</small>`
+          : '',
+    )
+    if (answer.ok) {
+      // Who is next, in the world and among friends.
+      const where = { ...(c.day ? { daily: c.day } : { track: c.id }), around: true, limit: 5 }
+      const [world, crew] = await Promise.all([
+        net.ask('board', null, where),
+        net.can('friends') ? net.ask('board', null, { ...where, friends: true }) : null,
+      ])
+      if (race.run !== run) return
+      const gap = s => s.toFixed(3)
+      say(
+        standingLine(label, standing(world) ?? { rank: answer.rank }, gap) +
+          (crew?.total > 1 ? standingLine('Friends', standing(crew), gap) : ''),
+      )
+    }
     await table(c, c.day ? 'all' : 'around')
     race.next = await chaseOf(c)
   }
@@ -412,6 +434,7 @@ export function menus(host, pack) {
     const d = daily(dayNow(), list.length)
     return {
       ...d,
+      name: ruleOf(d.rule).name,
       rover: LOANERS[d.loaner]?.name ?? 'Your rover',
       best: profile.dailyBest[d.day] || 0,
       done: profile.days.last === d.day,
@@ -492,6 +515,7 @@ export function menus(host, pack) {
     for (const node of ui.querySelectorAll('[data-next-day]')) node.textContent = text
   }
   setInterval(tellTime, 5000)
+  pack.menus.tell = tellTime
   /** Best laps from before Time attack count from now on. */
   let known = false
   function inheritOld() {
@@ -564,17 +588,24 @@ export function menus(host, pack) {
     host.credit(0)
     return true
   }
+  let onward = null // where to go once there is a name
+  function goOn() {
+    profile.seen.name = true
+    save()
+    const next = onward ?? pack.home
+    onward = null
+    next()
+  }
+  /** Before others see this player: ask for a name, once. */
+  function named(next) {
+    if (profile.seen.name || host.profile().name !== 'Racer') return next()
+    onward = next
+    screens.name()
+  }
   acts['name-save'] = async () => {
-    if (!(await rename($('#new-name')?.value ?? ''))) return
-    profile.seen.name = true
-    save()
-    pack.home()
+    if (await rename($('#new-name')?.value ?? '')) goOn()
   }
-  acts['name-skip'] = () => {
-    profile.seen.name = true
-    save()
-    pack.home()
-  }
+  acts['name-skip'] = goOn
   ui.addEventListener('change', e => {
     if (e.target.id === 'call-sign' && host.screen() === 'player')
       rename(e.target.value).then(() => (e.target.value = host.profile().name))
@@ -757,12 +788,12 @@ export function menus(host, pack) {
   acts.find = () => {
     seen.chose = false
     save()
-    seek('queue', { track: wish(), skill: 1 })
+    named(() => seek('queue', { track: wish(), skill: 1 }))
   }
   acts['find-mine'] = (id = seen.circuit) => {
     Object.assign(seen, { circuit: +id, chose: true })
     save()
-    if (meets()) seek('queue', { track: wish(), skill: 1, wish: +id })
+    if (meets()) named(() => seek('queue', { track: wish(), skill: 1, wish: +id }))
     else bots(+id)
   }
   acts['find-pick'] = () =>
@@ -807,10 +838,11 @@ export function menus(host, pack) {
     const room = net.room(host.net()?.state)
     if (room) host.net().configure({ laps: Math.max(1, Math.min(9, room.laps + +by)) })
   }
-  acts.create = () => {
+  acts.create = () => void named(create)
+  function create() {
     if (net.can('rooms')) {
       const { track, laps, skill, fill, ...room } = waits.opening(wish())
-      return void seek('host', { track, laps, skill, fill, equal: room.parts === 'equal', room })
+      return seek('host', { track, laps, skill, fill, equal: room.parts === 'equal', room })
     }
     seek('host', {
       track: wish(),
@@ -820,7 +852,7 @@ export function menus(host, pack) {
       equal: true,
     })
   }
-  acts['join-room'] = code => void seek('code', { code })
+  acts['join-room'] = code => void named(() => seek('code', { code }))
   /** Rooms that their hosts have put on the list. */
   async function openRooms() {
     if (!net.can('rooms')) return
@@ -838,7 +870,7 @@ export function menus(host, pack) {
   acts.join = () => {
     const code = ($('#ticket')?.value ?? '').trim().toUpperCase()
     if (!/^[A-Z2-9]{5}$/.test(code)) return host.notice('A code has five letters or numbers.')
-    seek('code', { code })
+    named(() => seek('code', { code }))
   }
   acts['leave-net'] = () => {
     seeking = null
@@ -966,6 +998,30 @@ export function menus(host, pack) {
     openCard: (tag, row) => openCard(tag, row),
   })
 
+  /** After a race with others: the place among all drivers, and among friends. */
+  async function climbed(race) {
+    if (!net.can('tables')) return
+    const [all, crew] = await Promise.all([
+      net.ask('drivers', null, { around: true, limit: 5 }),
+      net.ask('friends', []),
+    ])
+    if (!all?.me || host.race() !== race) return
+    const points = n => `${n} ${n === 1 ? 'point' : 'points'}`
+    const own = among(crew, all.me)
+    race.rank =
+      standingLine('Drivers', standing(all, 'rating'), points) +
+      (own.total > 1 ? standingLine('Friends', standing(own, 'rating'), points) : '')
+    const node = $('#rank')
+    if (node) node.innerHTML = race.rank
+  }
+  const charts = tables(host, pack, {
+    page,
+    net,
+    today: todayCard,
+    named,
+    keep: got => (shown = got),
+  })
+
   // ---- other players ----
   let card = null
   function drawCard() {
@@ -1048,6 +1104,7 @@ export function menus(host, pack) {
     }
     if (event?.type === 'room' && host.screen() === 'award') choose.ballot()
     if (event?.type === 'pings') waits.pings(event.pings)
+    if (event) charts.heard(event)
     if (event?.type === 'react') {
       const race = host.race()
       const who =
@@ -1072,6 +1129,7 @@ export function menus(host, pack) {
       race.rating = { before: mine.before, after: mine.after }
       const node = $('#rating')
       if (node) node.innerHTML = page.rating(race.rating)
+      climbed(race)
     } else if (event?.type === 'link' && host.screen() === 'online') {
       if (!seeking && !$('#ticket')?.value && drawn !== loungeKey()) screens.online()
     } else if (event?.type === 'link' && host.screen() === 'home') {

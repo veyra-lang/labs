@@ -57,6 +57,7 @@ export async function serve(options = {}) {
     survival: !!game.survival,
     choice: true, // a quick race on the circuit of one's choice
     rooms: true, // private rooms with all settings, and a list of open ones
+    tables: true, // drivers by rating, the record of every circuit, who follows me
   }
   const questions = asks({ store: records, races, world: game, print: PRINT })
   questions.log = error => o.log('Question failed: ' + (error?.stack ?? error))

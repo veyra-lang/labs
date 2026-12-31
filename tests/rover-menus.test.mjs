@@ -57,6 +57,7 @@ import { nearest } from '../web/rover-pack/focus.mjs'
 import { KINDS } from '../web/rover-pack/kinds.mjs'
 import { code, tidy } from '../web/rover-pack/upgrades.mjs'
 import { since } from '../web/rover-pack/rooms.mjs'
+import { among, sorted, standing, standingLine, tagOf } from '../web/rover-pack/tables.mjs'
 import { USUAL, rows, stepped } from '../web/rover-pack/waiting.mjs'
 
 const CIRCUITS = 51
@@ -567,4 +568,43 @@ test('the settings of a room: numbers end, words go round, nothing impossible is
   assert.deepEqual(row(room(), 'grid').set(0), { fill: false })
   assert.deepEqual(row(room(), 'grid').set(12), { fill: true, grid: 12 })
   assert.equal(row(room({ fill: false }), 'skill').off, true)
+})
+
+test('a place in a table: who is next and how much is missing', () => {
+  const row = (rank, name, time) => ({ rank, name, tag: name, time })
+  const table = { me: row(4, 'Ana', 30.5), rows: [row(3, 'Bob', 30.2), row(4, 'Ana', 30.5)] }
+  const at = standing(table)
+  assert.equal(at.rank, 4)
+  assert.equal(at.next.name, 'Bob')
+  assert.ok(Math.abs(at.next.gap - 0.3) < 1e-9)
+  assert.equal(standing({ me: row(1, 'Ana', 30), rows: [] }).next, null)
+  assert.equal(standing({ me: null, rows: [] }), null)
+  assert.equal(standing(null), null)
+  // Friends without a race have no rating and no place.
+  const me = { tag: 'ME', name: 'Me', rating: 1000, rank: 77 }
+  const all = [
+    { tag: 'A', name: 'A', rating: 1100 },
+    { tag: 'B', name: 'B', rating: 1000 },
+    { tag: 'C', name: 'C' },
+  ]
+  const own = standing(among(all, me), 'rating')
+  assert.deepEqual(own, { rank: 2, next: { name: 'A', gap: 100 } })
+  assert.match(
+    standingLine('World', at, s => s.toFixed(3)),
+    /World <b>4th<\/b> <small>0\.300 to Bob/,
+  )
+  assert.equal(standingLine('World', null), '')
+})
+
+test('tags and friends', () => {
+  assert.equal(tagOf(' #ab2cd '), 'AB2CD')
+  assert.equal(tagOf('AB2C'), null)
+  assert.equal(tagOf('AB2C1'), null, 'no 1, no 0')
+  const f = (name, online, room) => ({ name, online, ...(room ? { room: {} } : {}) })
+  assert.deepEqual(
+    sorted([f('Zoe', false), f('Bea', true), f('Cat', true, true), f('Abe', false)]).map(
+      x => x.name,
+    ),
+    ['Cat', 'Bea', 'Abe', 'Zoe'],
+  )
 })
