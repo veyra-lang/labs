@@ -34,12 +34,8 @@ export function paint(host, pack) {
   const at = host.paint3d
   useDigits(at.digits)
   const store = closet(host)
-  const lower = pack.lower
-  // The body of the game is lowered at the back; other kinds come in their own shape.
-  pack.lower = (mesh, kind) => {
-    const shell = shellOf(kind)
-    return shell === SIX ? lower(wrap(mesh)) : wrap(mesh, shell)
-  }
+  // Every part of a body goes through here and learns its place on the sheet.
+  pack.vinyl = (mesh, kind) => wrap(mesh, shellOf(kind))
 
   let pit = null // the sheet of the rover in the garage
   // The number at the back makes room for turbines. In the garage parts change without a new rover.

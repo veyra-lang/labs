@@ -4,6 +4,7 @@
 // row. Here every island gets three more, a changing rhythm with gaps, and one
 // building that stands only once on a circuit.
 import { house as gabled } from './fair.mjs'
+import { boulder } from './cliffs.mjs'
 import { around, dress } from './walls.mjs'
 import { smoke } from './fest.mjs'
 import { words } from './startgate.mjs'
@@ -463,11 +464,11 @@ export function quarters(T, W, n) {
       const x = (q - 1) * 2.45
       const c = colours[(first + q) % 4]
       const h = 2.2 + roll() * 0.25
-      r.box(x, h / 2 - 0.35, 1.2, 1.95, h + 0.7, 2.2, 0xf4efe2, 19)
+      r.box(x, h / 2 - 0.35, 1.2, 1.95, h + 0.7, 2.2, 0xf4efe2, 9)
       for (let k = 0; k < 4; k++)
-        r.box(x + (k - 1.5) * 0.5, h / 2 + 0.1, 0.07, 0.25, h - 0.2, 0.04, c, 19)
-      r.main.tri(r.at(x - 1, h, 0.09), r.at(x, h + 0.95, 0.09), r.at(x + 1, h, 0.09), c, 19)
-      r.main.tri(r.at(x - 1, h, 2.3), r.at(x, h + 0.95, 2.3), r.at(x + 1, h, 2.3), c, 19)
+        r.box(x + (k - 1.5) * 0.5, h / 2 + 0.1, 0.07, 0.25, h - 0.2, 0.04, c, 9)
+      r.main.tri(r.at(x - 1, h, 0.09), r.at(x, h + 0.95, 0.09), r.at(x + 1, h, 0.09), c, 9)
+      r.main.tri(r.at(x - 1, h, 2.3), r.at(x, h + 0.95, 2.3), r.at(x + 1, h, 2.3), c, 9)
       for (const k of [-1, 1])
         r.main.quad(
           r.at(x + k * 1.2, h - 0.16, -0.15),
@@ -479,11 +480,36 @@ export function quarters(T, W, n) {
           1.4,
           2,
         )
-      r.box(x, 0.95, 0.03, 0.85, 1.75, 0.05, W.tone(c, 0.62), 19)
+      r.box(x, 0.95, 0.03, 0.85, 1.75, 0.05, W.tone(c, 0.62), 9)
       r.box(x, 0.02, -0.4, 1.5, 0.14, 0.8, 0xb89a75, 19)
+      dress(r.main, (a, y, out) => r.at(x + a, y, 2.31 + out), {
+        wide: 1.95,
+        high: h,
+        roll,
+        warm: glow(1.2),
+        frame: 0xf4efe2,
+        door: q === 1,
+      })
     }
     W.ring(n, r.at(-1.2, 1.5, -0.04), r.pos.yaw, 0.24)
     sign(r, 0, 2.95, -0.2, 0.3, 0x2f6f8f, 'huts')
+    return true
+  }
+  /** A crag of layers with a smaller rock beside it and plants at its foot. */
+  function crag(s, side) {
+    const r = W.ls(n, s, side, 1.8, 7.6, 4.6, 0.7)
+    if (!r) return false
+    boulder(W, n, r.at(0.5, 0, 2.5), 5.6, 2.4 + roll() * 2, 1)
+    boulder(W, n, r.at(-2.9, 0, 1.3), 1.9 + roll() * 0.6, 0.9 + roll() * 0.6, 2)
+    const rand = n.rand
+    n.rand = roll
+    for (const [x, z] of [
+      [-1.7, 0.35],
+      [1.1, 0.05],
+      [3.2, 0.6],
+    ])
+      W.bush(n, r.at(x, 0, z), 0.5 + roll() * 0.4, 5)
+    n.rand = rand
     return true
   }
   /** A bar of driftwood with a roof of palm leaves. */
@@ -528,6 +554,21 @@ export function quarters(T, W, n) {
           1,
         )
       }
+    // The back: a door, a window and two boards that dry.
+    const back = (a, y, out) => r.at(a, y, 2.76 + out)
+    dress(r.main, back, {
+      wide: w - 0.5,
+      high: 2.35,
+      roll,
+      warm: glow(1.2),
+      frame: 0xd2bb9a,
+      door: true,
+    })
+    for (const [x, c] of [
+      [-0.75, 0xe4735a],
+      [-0.2, 0x3f9d98],
+    ])
+      r.beam(x, -0.1, 3.25, x + 0.12, 1.9, 2.86, 0.42, 0.05, c, 14)
     sign(r, 0, 2.35, -0.32, 0.42, 0xb7543c)
     for (const x of [-1.5, 0, 1.5]) {
       r.rod(x, -0.1, -0.35, x, 0.62, -0.35, 0.04, 0x8a6a48, 11)
@@ -716,7 +757,7 @@ export function quarters(T, W, n) {
     pavilion(s, side) {
       const which = turn++ % 4
       if (region === 1) {
-        if (which % 2) W.cliff(n, s, side, 1.7, 8.8, 4.2 + roll() * 3)
+        if (which % 2) crag(s, side)
         else if (which) shack(s, side)
         else huts(s, side)
         return true

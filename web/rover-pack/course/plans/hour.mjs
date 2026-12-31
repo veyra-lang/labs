@@ -291,7 +291,7 @@ hour[3] = {
   idea: 'Up the stairs, down the toboggan run.',
   hint: 'In the ice run let the walls steer. Every touch of the brake costs a metre.',
   path: [
-    [46, 38, 8],
+    [46, 38, 5],
     [44, -38, 9],
     [8, -42, 10],
     [-4, -20, 8],
@@ -348,7 +348,7 @@ hour[3] = {
   ],
   items: [
     ['steps', '1>+4', 16, { count: 18, lane: 1.4, side: 1 }],
-    ['steps', '1>+31', 14, { count: 11, lane: 1.4, side: -1 }],
+    ['steps', '1>+31', 14, { count: 11, lane: 1.4, side: 1 }],
     ['halfpipe', '3>+3', 78, { height: 1.2 }],
     ['camber', '9<', 14, { slope: 0.12, side: 1 }],
     ['rhythm', 22, 18, { count: 4, height: 0.45 }],

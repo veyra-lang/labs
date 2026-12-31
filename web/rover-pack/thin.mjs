@@ -128,13 +128,11 @@ const SHADE = [0.06, 0.03, 0.03] // metres: smaller pieces throw no shadow
 const HALF = [9, 13, 20] // metres: from here on every second row of the road
 const QUARTER = [22, 32, 50]
 const STRETCH = [Infinity, 45, 40] // metres of a bank in one mesh; a phone takes no more calls
-const CROWD = [14, 20, 30] // metres to the nearest of a group
 const TILE = [Infinity, 80, 64] // metres of land in one mesh
 
 export function thin(T) {
   let things = [] // { box, range, ends, all, shade, mesh }
   let roads = [] // { box, range, sets: [start, count] x 3, mesh }
-  let crowds = [] // groups of people with a simple shape for far away
   let level = 0
 
   function pieces(mesh) {
@@ -299,7 +297,6 @@ export function thin(T) {
         if (/^Rally (structure|detail|cable|scatter)/.test(mesh.name)) pieces(mesh)
         else if (mesh.name === 'Bank') bank(mesh)
         else if (mesh.name === 'Island terrain' && TILE[level] < Infinity) land(mesh)
-        else if (mesh.userData.low) crowds.push(mesh)
     },
     /** For each picture: `high` is the height of the picture in dots. */
     step(camera, high) {
@@ -312,11 +309,6 @@ export function thin(T) {
         one.now = endFor(away(one.box, at) * least, one.ends, one.all)
         one.range.count = one.now
       }
-      for (let i = 0; i < crowds.length; i++) {
-        const { boundingSphere: ball, userData } = crowds[i]
-        const far = ball.center.distanceTo(at) - ball.radius > CROWD[level]
-        crowds[i].geometry = far ? userData.low : userData.fine
-      }
       for (let i = 0; i < roads.length; i++) {
         const { box, range, sets } = roads[i]
         const d = away(box, at)
@@ -326,13 +318,11 @@ export function thin(T) {
       }
     },
     clear() {
-      for (const mesh of crowds) mesh.geometry = mesh.userData.fine
       things = []
       roads = []
-      crowds = []
     },
     get size() {
-      return { things: things.length, roads: roads.length, crowds: crowds.length }
+      return { things: things.length, roads: roads.length }
     },
   }
 }

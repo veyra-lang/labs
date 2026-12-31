@@ -164,12 +164,9 @@ export function coarse(T) {
         list.push({ mesh: legs, mirror: own.leg })
       })
     },
-    /** People, and the lumps of snow and mud on the wheels, which the reflection leaves out. */
+    /** The reflection leaves out the lumps of snow and mud on the wheels. */
     others(root) {
       root.traverse(mesh => {
-        const { low } = mesh.userData
-        if (low) made.add(low)
-        if (low) list.push({ mesh, mirror: low })
         if (/^Packed tread/.test(mesh.name)) hidden.push(mesh, true)
       })
     },

@@ -829,7 +829,7 @@ function candle(k, s, side) {
   fair.pools.push({ at: p, r: 1.1, power: 0.75 })
 }
 
-/** Clean ice for skaters, with a bank of snow and lamps on wires around it. */
+/** A round of clean ice, with a bank of snow and lamps on wires around it. */
 function rink(k, x, north, r) {
   const { n, W, roll, fair } = k
   const c = W.vec(x, LAKE.level, -north)
@@ -886,7 +886,6 @@ function rink(k, x, north, r) {
     fair.wires.push({ a, b, s: q, sag: 0.45, kind: q % 3 })
   })
   const p = W.vec(c.x, c.y, c.z)
-  n.rink = { p, r }
 }
 
 /** Two towers of ice blocks with light inside and a beam of fir between them. */
@@ -1137,7 +1136,7 @@ function wires(k) {
   const end = track.length
   const list = [end - 16, end - 9.5, end - 3.4, 5.2, 11.4, 17.8, 25.5, 33, 41]
   for (let s = m.town - 4; s < end - 20; s += 7.2) list.push(s)
-  // Four over the ice, close together where the people stand.
+  // Four over the ice, close together.
   for (const q of [30, 40, 47, 54]) list.push(m.lake + q)
   list.push(m.climb + 8, m.top - 6, m.landing + 5, m.landing + 14)
   /** The end of a wire: a hook on a house or a pole with a snow cap. */

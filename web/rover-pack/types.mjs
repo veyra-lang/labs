@@ -42,7 +42,7 @@ export function types(host, pack) {
   })
   const stock = () => ({
     kindAxles: { value: new T.V4(-0.286, 0, 0.286, 2) },
-    kindLight: { value: new T.V4(0.484, 0.361, 0.166, 0) },
+    kindLight: { value: new T.V4(0.549, 0.361, 0.166, 0) },
     kindBody: { value: new T.V4(1, 0.105, 1, 0) },
     kindLook: { value: new T.V4(0, 0, 1, 0) },
   })
@@ -229,12 +229,12 @@ export function types(host, pack) {
     tub(detail, loadout) {
       const kind = kindOf(loadout)
       now = make.has(kind, 'tub') ? kind : null
-      return now && pack.lower(make.tub(detail, now), now).geometry()
+      return now && pack.vinyl(make.tub(detail, now), now).geometry()
     },
     lid(detail) {
       if (!now) return null
       const { b, mark } = make.lid(detail, now)
-      const mesh = pack.lower(b, now).geometry()
+      const mesh = pack.vinyl(b, now).geometry()
       mesh.userData.badgeStart = mark
       return mesh
     },

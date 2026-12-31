@@ -105,7 +105,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
       return card('built:' + r.key, r.key, r.sketch.name, by + line)
     })
     return `<div class="shelf-grid"><button class="shelf-card blank" data-act="build" data-first><i>${pen}</i><b>New circuit</b></button>
-      <button class="shelf-card blank" data-act="shelf-copy"><i>${copyIcon}</i><b>Copy one of the game</b></button>${cards.join('')}</div>`
+      <button class="shelf-card blank" data-act="shelf-copy"><i>${copyIcon}</i><b>Copy a circuit</b></button>${cards.join('')}</div>`
   }
   /** The circuits of the game, to open as a copy. */
   function originals() {
