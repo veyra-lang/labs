@@ -62,6 +62,7 @@ INSERT INTO sqlite_sequence(name, seq) VALUES('circuits', 999);
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // no I, O, 0, 1: easy to read aloud
 export const letters = n => Array.from({ length: n }, () => LETTERS[randomInt(32)]).join('')
 
+const PLACED = 5 // races against people until a rating says something
 const DIVISIONS = [
   [1500, 'Master'],
   [1300, 'Platinum'],
@@ -70,7 +71,7 @@ const DIVISIONS = [
   [0, 'Bronze'],
 ]
 export const division = (rating, rated) =>
-  rated < 5 ? null : DIVISIONS.find(([from]) => rating >= from)[1]
+  rated < PLACED ? null : DIVISIONS.find(([from]) => rating >= from)[1]
 
 /** New ratings after a race: every pair of people is one game of Elo. */
 export function rate(field) {
@@ -92,6 +93,8 @@ const STEPS = [
   // With which simulation a time was driven.
   `ALTER TABLE runs ADD COLUMN print TEXT NOT NULL DEFAULT '';
    ALTER TABLE best ADD COLUMN print TEXT NOT NULL DEFAULT '';`,
+  // The table of drivers: those with a division first, then the others.
+  `CREATE INDEX player_order ON players((rated < ${PLACED}), (-rating), id) WHERE rated > 0;`,
 ]
 
 export function store(file, { now = Date.now, rules, print = '' }) {
@@ -475,12 +478,97 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     }
   }
 
+  // ---- the best drivers and the best laps ----
+  const ORDER = `(rated < ${PLACED}), (-rating), id`
+  const driver = (p, rank) => ({
+    rank,
+    id: p.id,
+    tag: p.tag,
+    name: p.name,
+    skin: p.skin,
+    rating: Math.round(p.rating),
+    division: division(p.rating, p.rated),
+    races: p.rated,
+    wins: p.wins,
+  })
+  const placeOf = p =>
+    p.rated > 0
+      ? 1 +
+        one(
+          `SELECT count(*) n FROM players WHERE rated > 0 AND (${ORDER}) < (?, ?, ?)`,
+          p.rated < PLACED ? 1 : 0,
+          -p.rating,
+          p.id,
+        ).n
+      : null
+  /** Everybody who has raced against people, by rating. Without five races one stands behind. */
+  function drivers({ player = 0, around = false, limit, offset = 0 }) {
+    const own = player ? byId(player) : null
+    const rank = own && placeOf(own)
+    if (around) offset = rank ? Math.max(0, rank - 1 - Math.floor(limit / 2)) : 0
+    const rows = all(
+      `SELECT * FROM players WHERE rated > 0 ORDER BY ${ORDER} LIMIT ? OFFSET ?`,
+      limit,
+      offset,
+    )
+    return {
+      rows: rows.map((p, k) => driver(p, offset + k + 1)),
+      me: rank ? driver(own, rank) : null,
+      total: one('SELECT count(*) n FROM players WHERE rated > 0').n,
+    }
+  }
+  /** The best lap of each circuit of the game, and how many have a time there. */
+  function records(circuits, span = 'all') {
+    const at = now()
+    const s = span === 'week' ? 'w' + weekOf(dayOf(at)) : 'a'
+    return Array.from({ length: circuits }, (_, track) => {
+      const top = one(
+        `SELECT p.name, p.tag, p.skin, b.time, b.rover AS kind, b.made AS "when"
+         FROM best b JOIN players p ON p.id = b.player
+         WHERE b.track = ? AND b.kind = 'lap' AND b.rules = ? AND b.span = ?
+         ORDER BY b.time, b.made, b.player LIMIT 1`,
+        track,
+        rules,
+        s,
+      )
+      if (!top) return null
+      const { n } = one(
+        "SELECT count(*) n FROM best WHERE track = ? AND kind = 'lap' AND rules = ? AND span = ?",
+        track,
+        rules,
+        s,
+      )
+      return { track, ...top, drivers: n }
+    }).filter(Boolean)
+  }
+  /** Where a player stands on each circuit: [[track, rank, time]]. */
+  const standings = (id, span = 'all') => {
+    const s = span === 'week' ? 'w' + weekOf(dayOf(now())) : 'a'
+    return all(
+      "SELECT track, time FROM best WHERE player = ? AND kind = 'lap' AND rules = ? AND span = ? AND track < 1000",
+      id,
+      rules,
+      s,
+    ).map(r => [r.track, rankOf(r.track, 'lap', s, id), r.time])
+  }
+
   // ---- friends ----
+  const FRIEND = `p.id, p.tag, p.name, p.skin, p.rating, p.rated,
+    EXISTS(SELECT 1 FROM follows b WHERE b.player = p.id AND b.other = ?1) AS mutual`
   const friends = id =>
     all(
-      `SELECT p.id, p.tag, p.name, p.skin FROM follows f JOIN players p ON p.id = f.other
-       WHERE f.player = ? ORDER BY p.name, p.tag`,
+      `SELECT ${FRIEND} FROM follows f JOIN players p ON p.id = f.other
+       WHERE f.player = ?1 ORDER BY p.name, p.tag`,
       id,
+    ).map(({ mutual, ...p }) => ({ ...p, mutual: !!mutual }))
+  /** Who follows this player and is not followed back. */
+  const fans = (id, limit = 20) =>
+    all(
+      `SELECT p.id, p.tag, p.name, p.skin, p.rating, p.rated FROM follows f JOIN players p ON p.id = f.player
+       WHERE f.other = ?1 AND NOT EXISTS(SELECT 1 FROM follows b WHERE b.player = ?1 AND b.other = p.id)
+       ORDER BY p.races DESC, p.id LIMIT ?2`,
+      id,
+      limit,
     )
   function follow(id, other, on, most = 200) {
     if (!on) return void run('DELETE FROM follows WHERE player = ? AND other = ?', id, other)
@@ -635,7 +723,11 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     finished,
     profile,
     friends,
+    fans,
     follow,
+    drivers,
+    records,
+    standings,
     circuits,
     circuit,
     made,

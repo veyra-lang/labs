@@ -255,6 +255,12 @@ the file.
   server checks each one and sends the result to everybody. Who comes during a race
   watches and drives in the next one (`late`).
 - `rooms` answers with the private rooms whose hosts have put them on the list.
+- `drivers` lists everybody who has raced against people, by rating; those with
+  fewer than five such races stand behind the others. `records` answers with the
+  best lap of each circuit and the own places, `fans` with those who follow a
+  player and are not followed back.
+- `friends` tells the code of a private room only when the room is on the list or
+  both players follow each other: anybody can follow anybody.
 - `most` in the greeting is the largest field this simulation takes. The server
   tries 30 rovers once at its start and says 30 or 6. Public races have six.
 - More than six rovers come in packets of type 9: 30 seats, and only the inputs

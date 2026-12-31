@@ -6,7 +6,7 @@ import * as calendar from '../rover-pack/calendar.mjs'
 import { RULES, WRAPS, loadout as tidy } from '../rover-pack/arena.mjs'
 import { hashOf } from './hall.mjs'
 import { check as nameOf } from './names.mjs'
-import { dayOf, letters } from './store.mjs'
+import { dayOf, division, letters } from './store.mjs'
 
 const RUN = 128 * 1024 // bytes of inputs. A lap of a person has two or three thousand.
 const PLAN = 32 * 1024
@@ -66,7 +66,23 @@ export function asks({
   function isTrack(id) {
     return Number.isInteger(id) && ((id >= 0 && id < world.list.length) || !!known(id))
   }
-  const listed = p => ({ tag: p.tag, name: p.name, skin: p.skin })
+  const listed = p => ({
+    tag: p.tag,
+    name: p.name,
+    skin: p.skin,
+    division: division(p.rating, p.rated),
+    ...(p.rated ? { rating: Math.round(p.rating) } : {}),
+  })
+  // The records of all circuits are the same for everybody and take fifty looks into the file.
+  const FRESH = 10000
+  const tops = new Map() // span -> { at, rows }
+  function recordsOf(span) {
+    const kept = tops.get(span)
+    if (kept && clock() - kept.at < FRESH && clock() >= kept.at) return kept.rows
+    const rows = store.records(world.list.length, span)
+    tops.set(span, { at: clock(), rows })
+    return rows
+  }
 
   /** The challenge of a day as a run. On most days everybody drives the same rover. */
   function challenge(day, own) {
@@ -195,8 +211,32 @@ export function asks({
       if (!c.player) return []
       return store.friends(c.player.id).map(p => {
         const at = hall.where(p.id)
-        return { ...listed(p), online: !!at, circuit: at?.circuit ?? null }
+        // The code of a private room only when it is on the list, or when both follow each other:
+        // anybody can follow anybody.
+        const room = at?.room && (at.room.listed || p.mutual) ? at.room : null
+        return {
+          ...listed(p),
+          online: !!at,
+          circuit: at?.circuit ?? null,
+          ...(room ? { room: { code: room.code, track: room.track } } : {}),
+        }
       })
+    },
+    self: c => hall.me(need(c)),
+    /** Those who follow this player and are not followed back. */
+    fans: c => (c.player ? store.fans(c.player.id).map(listed) : []),
+    /** Everybody who has raced against people, by rating. */
+    drivers: (c, m) =>
+      store.drivers({
+        player: c.player?.id,
+        around: !!m.around,
+        limit: whole(m.limit, 1, 100, 50),
+        offset: whole(m.offset, 0, 1e6, 0),
+      }),
+    /** The best lap on every circuit of the game, and where this player stands. */
+    records(c, m) {
+      const span = m.span === 'week' ? 'week' : 'all'
+      return { rows: recordsOf(span), mine: c.player ? store.standings(c.player.id, span) : [] }
     },
     rooms: () => hall.listed(),
     follow(c, m) {
@@ -232,6 +272,7 @@ export function asks({
         const { id } = c.player
         for (const [ghost, g] of ghosts) if (g.tag === c.player.tag) ghosts.delete(ghost)
         store.erase(id)
+        tops.clear()
         hall.renew(id)
       }
       return { ok: true }
