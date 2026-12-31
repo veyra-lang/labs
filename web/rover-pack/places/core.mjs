@@ -76,6 +76,22 @@ export const places = [
     'fd(t,t.countdown,Nt?.state)}function L1',
     'fd(t,t.countdown,Nt?.state),RP.mood(t)}function L1',
   ],
+  // An online race does not wait: behind a menu it is driven, drawn and heard as before.
+  [
+    'the menu of an online race: who drives',
+    'l=Nt?.advance(e,r(t.race.cars[t.me]))',
+    'l=Nt?.advance(e,i||t.watch?r(t.race.cars[t.me]):null)',
+  ],
+  [
+    'the menu of an online race: the picture goes on',
+    'if(!i||Mt!=="race")return;let o=Math.ceil(t.countdown)',
+    'const on=Mt==="race";if(!on&&!(t.net&&(Mt==="pause"||Mt==="settings")))return;let o=Math.ceil(t.countdown)',
+  ],
+  [
+    'the menu of an online race: no display under it',
+    'fd(t,t.countdown,Nt?.state),RP.mood(t)}function L1',
+    'on&&fd(t,t.countdown,Nt?.state),RP.mood(t)}function L1',
+  ],
   ['rewards', 'ye.reward=Tg(we,ye,r),', 'ye.reward=RP.reward(ye,r,()=>Tg(we,ye,r)),RP.mood(null),'],
   ['result screen', 'Ci("award",e1(we,ye))', 'Ci("award",RP.award(ye,e1(we,ye)))'],
   [
@@ -254,21 +270,6 @@ export const places = [
     'a bright strip while braking',
     'vec3(1.0,0.006,0.001) * (0.047+controls.x*3.1)',
     'vec3(1.0,0.006,0.001) * (0.07+controls.x*4.2) + vec3(0.9,0.1,0.05)*controls.x',
-  ],
-  [
-    'the pennant blinks',
-    't.set(Lt(l.brake||0),l.charge??1,l.boost>0?1:0,l.drive||0)',
-    't.set(Lt(l.brake||0),l.charge??1,l.boost>0?1:0,RP.blink(l))',
-  ],
-  [
-    'the pennant blinks: its light',
-    'gl_FragColor.rgb = vec3(1.0,0.051,0.013)+vec3(0.0,0.245,0.108)*hot;',
-    'gl_FragColor.rgb = mix(vec3(0.16,0.012,0.006),vec3(1.0,0.051,0.013)+vec3(0.0,0.245,0.108)*hot,controls.w);',
-  ],
-  [
-    'the pennant blinks: its reflection on the road',
-    '.78+.22*(o.brake||0))}else s[r].w=0',
-    '(.78+.22*(o.brake||0))*RP.blink(o))}else s[r].w=0',
   ],
   ['look back: the right stick', 'camera:e(2)>.5}', 'camera:e(2)>.5,look:e(11)>.5}'],
   [

@@ -68,7 +68,7 @@ export function loadout(raw) {
  * SAME: a value, or a function that knows the circuit.
  */
 export const SAME = {}
-const LOOKS = ['skin', 'kind', 'type', 'paint']
+const LOOKS = ['skin', 'kind', 'type', 'paint', 'flag']
 export const equal = (from, track) =>
   loadout({
     ...Object.fromEntries(

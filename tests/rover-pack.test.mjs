@@ -15,7 +15,6 @@ import {
 import { decode, encode, line } from '../web/rover-pack/duel.mjs'
 import { places, skies } from '../web/rover-pack/places.mjs'
 import { ride } from '../web/rover-pack/ride.mjs'
-import { beacon } from '../web/rover-pack/beacon.mjs'
 import { lookBack } from '../web/rover-pack/behind.mjs'
 import { MOUNTS } from '../web/rover-pack/kinds.mjs'
 import { places as mounted } from '../web/rover-pack/parts/mounts.mjs'
@@ -346,19 +345,6 @@ test('every place in the published game is found once', t => {
   }
   for (const [pattern, , name] of skies)
     assert.equal(html.match(new RegExp(pattern, 'g'))?.length, 1, name)
-})
-
-test('the lamp in the pennant is on for half a second and off for half a second', () => {
-  let now = 0
-  const lamp = beacon(() => now)
-  const rover = {}
-  const seen = []
-  for (; now < 4; now += 1 / 120) seen.push(lamp(rover) > 0.5)
-  const flips = seen.filter((on, k) => k && on !== seen[k - 1]).length
-  assert.equal(flips, 8)
-  assert.ok(Math.abs(seen.filter(Boolean).length / seen.length - 0.5) < 0.03)
-  now = 0.2
-  assert.notEqual(lamp({}), lamp(rover), 'another rover has another beat')
 })
 
 test('looking back replaces a driving view only while the key is held', () => {

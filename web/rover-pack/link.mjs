@@ -21,6 +21,7 @@ import {
   writer,
 } from './wire.mjs'
 import { CLASSIC, RULES, classic, loadout as tidy } from './arena.mjs'
+import { away } from './away.mjs'
 import { play } from './play.mjs'
 import { clock1, clock2 } from './clock.mjs'
 
@@ -719,13 +720,16 @@ export function link({
     s.onclose = () => mine === serial && lost()
   }
 
-  /** The race at this moment. Called once for each picture, never waits. */
+  /**
+   * The race at this moment. Called once for each picture, never waits. Without an
+   * input the player looks at a menu: a calm driver holds the wheel until they are back.
+   */
   function advance(dt, input) {
     const r = race
     if (!r || !r.loaded || r.ended) return r?.play.view ?? null
     const time = now()
     const step = Number.isFinite(dt) ? clamp(dt, 0, 0.25) : 0
-    const word = coarse(pack(input))
+    const word = coarse(pack(input ?? (r.away ??= away(r.track, r.play.ahead))(r.me)))
     const at = r.start && r.ready ? r.clock.tick(time, step, rtt, r.play.sure.tick) : -1
     if (r.protocol === 1 && live && r.me >= 0 && at <= 0) {
       // Before the green light the server only wants to know the pedals.

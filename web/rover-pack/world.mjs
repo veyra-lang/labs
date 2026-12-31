@@ -115,7 +115,7 @@ export function world(host, pack) {
       town.finish()
       flowers.finish()
       moving.finish()
-      flocks = birds(host.T, host.W, scene, { dark: !light })
+      flocks = birds(host.T, host.W, scene, { dark: !light, snow: pack.ground?.snow })
     },
     wire: (...a) => moving.wire(...a),
     flag: (...a) => moving.flag(...a),
