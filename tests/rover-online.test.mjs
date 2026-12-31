@@ -13,6 +13,7 @@ import { LOANERS, daily, loan } from '../web/rover-pack/calendar.mjs'
 import { network, wireRun } from '../web/rover-pack/net.mjs'
 import {
   BOT,
+  HZ,
   coarse,
   fromText,
   pack,
@@ -264,6 +265,11 @@ test('times count only when the server drives the same lap', async () => {
   await e.run(1)
   const run = lap({ track: 3 })
   const slow = lap({ track: 3, hold: 0.8 })
+  for (const drive of [run, slow]) {
+    assert.equal(drive.inputs.length, Math.ceil(drive.time * HZ))
+    assert.equal(drive.bestLap, drive.time)
+  }
+  assert.ok(run.time < slow.time)
   assert.deepEqual(await b.wait(b.net.submit(slow)), {
     ok: true,
     rank: 1,

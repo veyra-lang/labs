@@ -379,14 +379,17 @@ export function lap({
     inputs.push(word)
     race.step([unpack(word)])
   }
-  return {
+  // Keep the result of this drive separate from the next one. In a hot
+  // Node 25 run the second lap could overwrite the first pair of times,
+  // leaving the first lap's input stream attached to a different finish.
+  return Object.freeze({
     track,
     laps,
     loadout,
     inputs: Uint32Array.from(inputs),
     time: car.finished,
     bestLap: car.bestLap,
-  }
+  })
 }
 
 /** Steer along the middle of the road, and round what stands there. */
